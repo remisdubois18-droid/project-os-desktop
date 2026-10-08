@@ -269,3 +269,22 @@ Premier `npm run verify` post-MC93/94/95 : 5 fichiers, 6 essais en echec (2922 r
 
 - Un lancement sans option a produit 4502 faux signalements : la base par defaut de l'outil est la branche COORD du registre (`claude/cool-curie-c6snmd`, ancetre de la preparation) — `rev-list base..branche` compte alors toutes les livraisons deja integrees comme « non integrees » sur chaque branche `devin/*`. **Pour la vague locale, l'invocation correcte est `node scripts/controle/check-overlaps.mjs --base devin/preparation-locale`** — verdict : aucun chevauchement (0 bloquant nouveau, 0 connu).
 - Question a trancher ensuite : mettre a jour la branche COORD du registre vers `devin/preparation-locale` (fichier du registre, demande « Demandes au coordinateur ») ou documenter le `--base` dans la procedure — a reporter au proprietaire ou en EC suivant.
+
+### MC104 — L2 d/e/f : hors-portee au journal, copies recues, documents de copie (`af5f9b19`)
+
+- Livraison `1dc9469a` (agent `32ddfe12`, branche `devin/k-l2def`, base `6e26eb18` = L2-c) : 15 fichiers, perimetre K respecte (essais `hosting`/`point-package` alignes sur l'annonce `/2` — meme motif qu'a L2-a/b).
+- **d** : garde d'envoi `sync_journal` — operation `pending` dont tous les objets designes sont hors portee servie (aucun prouvable garde) → `local`/`out-of-scope`, jamais renvoyee ; `resend` refuse `out-of-scope`, n'autorise que `old-node`/`not-registered` ; conservatrice (objet non resolu ou a portee espace/compte → envoyee, le point reste autorite) ; idempotence P31-10 preservee (operation deja appliquee au point exempte).
+- **e** : `auditIntegrity` exclut desormais les plages `realign` des trous d'historique (retouche coordination d'`audit.ts`, message fourni par l'agent) ; details du realignement visibles au journal et a l'ecran (`SyncJournal.realigned`, `SyncRunResult.realigned`, compteurs + motifs).
+- **f** : copies recues (`sync_content_copies` + lignes recues) filtrees a la presence de la ligne de partage dans l'etat servi reduit ; copie orpheline retiree au lieu d'etre conservee silencieusement ; **protocole 2** : `sync.0014_copy_documents` (station) + `applyCopyDocuments` — `copyDocument` remplace par `(kind,id)`, `withdraw` retire, idempotent ; le point n'emet encore rien (`copies: []` — L4.4 le servira).
+- Revue orchestrateur levee ; controle sur l'assemblage : 93/94 puis 82/82 sensibles (realigned/conflits/protocole/replication/copies) + typecheck/lint:boundaries 0 ; rejeu audit 17/19 (2 ignores). Empreinte `sync.0014` ajoutee (conflit `INTEGRATED` resolu en gardant toutes les entrees).
+- Limite consignee : transitions invite/lecteur de bout en bout dependantes de L4.4+ ; `copies` vide tant que le point n'emet pas.
+
+### Vague 8 — L2-g et L4.4+4.5 (15ed58c3)
+
+| Agent | Mission | Branche / worktree |
+|---|---|---|
+| `a9a5d1a3` | **L2-g** : serialisation syncNow/realignement (D1 CTRL n7), reprise apres interruption a chaque etape, idempotence, concordance bornee a la portee, mesure temps/taille | `devin/k-l2g` / `k-afef7f9ea98c` |
+| `5d9e6e7c` | **L4.4+4.5** : replication/managedFiles meetings, emission `copyDocument`/`withdraw` au point, `listInvited`/`getGuestCopy` sur `sync_copy_documents` | `devin/k-l4-45` / `s-afef7f9ea98c` |
+
+- Arbitrages : `REP-20261008-1930-K-L2g.md` (d ecrit), `REP-20261008-1945-K-L4-45.md`. Perimetres disjoints : L2-g = `modules/sync/{service,realign,station,index,concordance,scopes}` ; L4.4/4.5 = `sync-server/**` + `meetings/**`.
+- Le `verify` de 16:52 (`verify-mc102.log`, 4 echecs : migrations-frozen, meetings, extensions-station, backup-interruptions) a **course avec les fusions MC103/MC104** — fichiers a mi-etat, tous rejoues verts apres fusion ; verify propre relance sur `15ed58c3`.
