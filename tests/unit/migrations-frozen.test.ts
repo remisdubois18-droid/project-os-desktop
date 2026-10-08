@@ -193,6 +193,9 @@ const INTEGRATED: Record<string, string> = {
   // Moment C local (2026-10-07, K, bloc L1 « état initial réduit ») : contexte `scope` et projet par plage dans le
   // relevé des lignes retirées ; INSERT SELECT dans le même `exec` (empreinte « lectures » identique).
   'sync.0011_scope_ranges': '5e054f31edcaa4940b8272be15f1939838e83bf78609039078fa895228feafdc',
+  // Moment C local (2026-10-08, K, suite L1 « tirage filtré par compte ») : mémoire des portées d'objets du journal
+  // du point, propre au point (table station) ; CREATE TABLE simple, aucune lecture préalable.
+  'sync.0012_entity_scope': '1cca8ae5533747cb1a21779d435cf2ea2e2f1a048593c6a7ec836a754517a458',
 };
 
 /**
