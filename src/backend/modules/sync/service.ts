@@ -1096,8 +1096,12 @@ export class SyncService {
   async reapplyAfterRealign(): Promise<{ applied: number; atReturn: number; present: number }> {
     const out = { applied: 0, atReturn: 0, present: 0 };
     if (!this.replay) return out;
-    const rows = this.s.db.all<{ id: string; method: string; params: string | null; created_ids: string; account_id: string; account_name: string; at: string }>(`SELECT * FROM sync_ops WHERE state = 'pending' ORDER BY local_seq`);
+    const rows = this.s.db.all<{ id: string; method: string; params: string | null; created_ids: string; account_id: string; account_name: string; at: string; reason: string | null }>(`SELECT * FROM sync_ops WHERE state = 'pending' ORDER BY local_seq`);
     const idTables = this.idKeyedTables();
+    const markAtReturn = (id: string, error: { code: string; message: string }): void => {
+      out.atReturn += 1;
+      this.s.tx(() => this.s.db.run(`UPDATE sync_ops SET reason = 'at-return', error = ?, updated_at = ? WHERE id = ?`, JSON.stringify(error), new Date().toISOString(), id));
+    };
     for (const r of rows) {
       let createdIds: string[] = [];
       try {
@@ -1109,14 +1113,29 @@ export class SyncService {
         out.present += 1;
         continue;
       }
-      const res = await this.replay({ id: r.id, method: r.method, params: r.params === null ? null : JSON.parse(r.params), createdIds, accountId: r.account_id, accountName: r.account_name, at: r.at, source: 'received' });
-      if (res.ok) {
-        out.applied += 1;
+      // Chaque opération est gardée pour soi (revue CTRL nº7, D2) : un paramètre illisible ou un rejeu qui
+      // échoue en dehors de son résultat ne doit ni casser la boucle ni laisser la ligne sans marque — la
+      // règle « connue » la sauterait au retour et son effet serait perdu en silence.
+      let params: unknown = null;
+      try {
+        params = r.params === null ? null : JSON.parse(r.params);
+      } catch (e) {
+        markAtReturn(r.id, { code: 'VALIDATION', message: `Paramètres de l’opération illisibles (${e instanceof Error ? e.message : String(e)}).` });
         continue;
       }
-      out.atReturn += 1;
-      const now = new Date().toISOString();
-      this.s.tx(() => this.s.db.run(`UPDATE sync_ops SET reason = 'at-return', error = ?, updated_at = ? WHERE id = ?`, JSON.stringify({ code: res.error.code, message: res.error.message }), now, r.id));
+      try {
+        const res = await this.replay({ id: r.id, method: r.method, params, createdIds, accountId: r.account_id, accountName: r.account_name, at: r.at, source: 'received' });
+        if (!res.ok) {
+          markAtReturn(r.id, { code: res.error.code, message: res.error.message });
+          continue;
+        }
+      } catch (e) {
+        markAtReturn(r.id, { code: 'INTERNAL', message: `Rejeu interrompu après réalignement (${e instanceof Error ? e.message : String(e)}).` });
+        continue;
+      }
+      // Rejouée : « à appliquer au retour » déjà tenue — une marque d'un échec antérieur ne survit pas.
+      if (r.reason === 'at-return') this.s.tx(() => this.s.db.run(`UPDATE sync_ops SET reason = NULL, error = NULL, updated_at = ? WHERE id = ? AND reason = 'at-return'`, new Date().toISOString(), r.id));
+      out.applied += 1;
     }
     return out;
   }
