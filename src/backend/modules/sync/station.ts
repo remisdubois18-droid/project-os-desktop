@@ -222,7 +222,11 @@ export function rmWithRetry(path: string): void {
   }
 }
 
-async function renameWithRetry(from: string, to: string): Promise<void> {
+/**
+ * Renommage avec reprises en cas de verrou passager ; exportée pour l'échange du réalignement (R-48, lot L2-c :
+ * dossier courant mis de côté, copie préparée renommée à sa place, même volume → opération atomique par renommage).
+ */
+export async function renameWithRetry(from: string, to: string): Promise<void> {
   for (let attempt = 1; ; attempt++) {
     try {
       await rename(from, to);
@@ -298,9 +302,11 @@ export interface RetiredStationEventRange {
   count: number;
   /**
    * `initial-state` : préparation de l'état initial par le point ; `join` : espace rejoint après `sync.join` ;
-   * `scope` : lignes hors de la portée du compte, retirées de l'état initial réduit (R-48, lot L1).
+   * `scope` : lignes hors de la portée du compte, retirées de l'état initial réduit (R-48, lot L1) ;
+   * `realign` : lignes propres au poste **ajoutées** à la copie préparée au réalignement (R-48, lot L2-c, §B.1/C-6 :
+   * nouveaux numéros en fin d'historique, ordre préservé, plage relevée — `sync.0013_realign_ranges`).
    */
-  context: 'initial-state' | 'join' | 'scope';
+  context: 'initial-state' | 'join' | 'scope' | 'realign';
   /** Projet des lignes retirées : posé pour le contexte `scope` seulement ; absent sinon et avant `sync.0011`. */
   projectId?: string;
   removedAt: string;
@@ -325,4 +331,33 @@ export function retiredStationEventRanges(db: { all<T>(sql: string, ...params: u
     if (e instanceof Error && /no such table/i.test(e.message)) return [];
     throw e;
   }
+}
+
+/**
+ * Reconstruction de `sync_station_event_ranges` admettant le contexte `realign` (R-48, lot L2-c, migration
+ * `sync.0013_realign_ranges`) : SQLite ne modifie pas un CHECK — même geste que `sync.0011_scope_ranges`. Idempotent
+ * (rien si le contexte est déjà admis ou si la table est absente) : employée par la migration **et** par le report
+ * du réalignement, dans la copie préparée jamais ouverte — une archive du point peut ne pas encore porter
+ * `sync.0011` : `project_id` est alors ajouté par la même reconstruction (NULL pour les plages existantes).
+ */
+export function upgradeStationRangesForRealign(db: { get<T>(sql: string, ...params: unknown[]): T | undefined; all<T>(sql: string, ...params: unknown[]): T[]; exec(sql: string): void }): void {
+  const ddl = db.get<{ sql: string }>(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'sync_station_event_ranges'`)?.sql;
+  if (ddl === undefined || ddl.includes("'realign'")) return;
+  const hasProject = db.all<{ name: string }>(`SELECT name FROM pragma_table_info('sync_station_event_ranges')`).some((c) => c.name === 'project_id');
+  db.exec(`
+    CREATE TABLE sync_station_event_ranges_v3 (
+      seq INTEGER PRIMARY KEY AUTOINCREMENT,
+      first_seq INTEGER NOT NULL,
+      last_seq INTEGER NOT NULL,
+      count INTEGER NOT NULL CHECK (count >= 1),
+      context TEXT NOT NULL CHECK (context IN ('initial-state', 'join', 'scope', 'realign')),
+      project_id TEXT,
+      removed_at TEXT NOT NULL,
+      CHECK (first_seq <= last_seq)
+    );
+    INSERT INTO sync_station_event_ranges_v3 (seq, first_seq, last_seq, count, context, project_id, removed_at)
+      SELECT seq, first_seq, last_seq, count, context, ${hasProject ? 'project_id' : 'NULL'}, removed_at FROM sync_station_event_ranges;
+    DROP TABLE sync_station_event_ranges;
+    ALTER TABLE sync_station_event_ranges_v3 RENAME TO sync_station_event_ranges;
+  `);
 }

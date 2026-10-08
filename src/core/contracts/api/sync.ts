@@ -244,6 +244,12 @@ export interface SyncRunResult {
    * comparaison locale `served_scope` : la copie doit être réalignée (L2-c). `false`/absent : rien à signaler.
    */
   needsRealign?: boolean;
+  /**
+   * Réalignement de la copie exécuté pendant cette synchronisation (R-48, lot L2-c) : `true` = la copie a été
+   * remplacée par l'état réduit du point, données propres au poste reportées ; `false` = réalignement tenté et
+   * refusé ou interrompu (la copie précédente est conservée) ; absent = aucun réalignement tenté ce cycle.
+   */
+  realigned?: boolean;
 }
 
 export const syncParams = {

@@ -49,6 +49,7 @@ import {
   SYNC_PROTOCOL_V2,
   POS_NODE_HEADER,
   POS_PROTOCOL_HEADER,
+  POS_REDUCED_HEADER,
   tick,
   tokenResponseSchema,
   CONFLICT_KIND_LABELS,
@@ -67,6 +68,7 @@ import { differingTables, replicatedFingerprints } from './concordance';
 import { CONTENT_RECEPTION_IN_CYCLE, ContentFlows, contentPath, type ContentCycle } from './contents';
 import type { SecretStore } from '../../app/secrets';
 import { isStationHistory, stationDataOf } from './station';
+import type { RealignOutcome } from './realign';
 import type { WorkspaceSession } from '../../workspace/session';
 
 
@@ -281,6 +283,11 @@ export class SyncService {
      * exécuteur de la file des modules (K14-8, §9.1 point 5).
      */
     private readonly topCall: ((method: string, params: unknown) => Promise<unknown>) | null = null,
+    /**
+     * Réalignement complet de la copie sur la portée du compte (R-48, lot L2-c ; `realignWorkspace`) : branché par
+     * le module à la construction ; `null` : `syncNow` constate la dérive de portée sans réaligner (L2-b).
+     */
+    private readonly realigner: (() => Promise<RealignOutcome>) | null = null,
   ) {}
 
   /** Lecture d'un secret du coffre de ce poste ; `UNREADABLE` si le coffre ne sait plus le déchiffrer. */
@@ -840,6 +847,9 @@ export class SyncService {
    * Identifiants du journal : ceux de l'opération (jamais `newEntityId`, consigne de la levée).
    */
   journalTransaction(tx: CaptureTransaction): void {
+    // Session fermée par le réalignement (L2-c) pendant l'opération : rien à écrire sur la base close (cf.
+    // `journalCallEnd`) ; la session nouvelle porte son propre service et son propre journal.
+    if (this.s.isClosed) return;
     if (tx.replayed) {
       this.receiveInReplay(tx);
       return;
@@ -895,7 +905,9 @@ export class SyncService {
    * P31-6 : une transaction seulement ; appel interrompu gardé, jamais envoyé ni rejoué en silence).
    */
   journalCallEnd(end: CaptureCallEnd): void {
-    if (end.replayed) return;
+    // Session remplacée par le réalignement (L2-c) pendant son opération : son journal est fermé — l'écriture
+    // est déjà reportée dans la copie nouvelle ; journaliser sur la base fermée est impossible et sans objet.
+    if (end.replayed || this.s.isClosed) return;
     const row = this.s.db.get<{ id: string }>('SELECT id FROM sync_ops WHERE id = ?', end.operationId);
     if (!row) return;
     const fs = finalState(end);
@@ -1005,7 +1017,9 @@ export class SyncService {
     // Protocole 2 (L2-a) : le poste annonce « /2 » sur chaque demande ; au tirage le nœud l'accompagne pour que le
     // point compare la portée servie à ce nœud et la portée courante du compte (signal `scopeChanged`, §B.1).
     headers[POS_PROTOCOL_HEADER] = SYNC_PROTOCOL_V2;
-    if (method === 'GET' && path.startsWith('/v1/ops')) {
+    // Nœud annoncé au tirage **et** à la demande d'état (L2-c : le point lie la portée servie à ce nœud —
+    // `authority.snapshot` ; le signal `scopeChanged` ne se répète pas après un état servi pour ce nœud).
+    if (method === 'GET' && (path.startsWith('/v1/ops') || path.startsWith('/v1/snapshot'))) {
       const n = this.node();
       if (n.state === 'registered' && n.node) headers[POS_NODE_HEADER] = n.node;
     }
@@ -1048,6 +1062,71 @@ export class SyncService {
     if (bound.state === 'other-address') throw new PosError('VALIDATION', SECRET_OTHER_ADDRESS);
     if (bound.state !== 'ok') throw new PosError('VALIDATION', 'Aucun jeton de compte sur ce poste pour ce point : saisissez-le.');
     return bound.secret;
+  }
+
+  /** Jeton de ce poste pour le point (mêmes refus que les échanges ; employé par le réalignement, lot L2-c). */
+  pointToken(): string {
+    return this.tokenFor();
+  }
+
+  /**
+   * État réduit du point pour le réalignement (R-48, L2-c, §B.1) : `GET /v1/snapshot?reduced=1`, nœud annoncé par
+   * `pointRequest` (`x-pos-node`) pour que le point lie la portée servie à ce nœud. Réduit exigé : un état complet
+   * (en-tête `x-pos-reduced` absent, point ancien) ne peut jamais remplacer une copie de portée — refus.
+   */
+  async fetchReducedSnapshot(token: string): Promise<{ body: Uint8Array; seq: number }> {
+    const res = await this.pointRequest('GET', '/v1/snapshot?reduced=1', token, undefined, { timeoutMs: 300_000, maxBytes: SNAPSHOT_MAX_BYTES });
+    if (res.status !== 200) throw this.pointError(res.status, res.body);
+    const seq = Number(res.headers.get('x-pos-sync-seq'));
+    if (!Number.isInteger(seq) || seq < 0) throw new PosError('VALIDATION', 'Réponse du point illisible : numéro d’ordre absent.');
+    if (res.headers.get(POS_REDUCED_HEADER) !== '1') {
+      throw new PosError('VALIDATION', 'Le point n’a pas servi un état réduit à la portée du compte : réalignement refusé, la copie précédente est conservée.');
+    }
+    return { body: res.body, seq };
+  }
+
+  /**
+   * Opérations en attente réappliquées dans la copie réalignée (R-48, lot L2-c, §B.1) : leur effet local manquait à
+   * l'état réduit du point — rejouées dans l'ordre du journal, sous leur compte auteur, identifiants imposés. Déjà
+   * présente (tous les `createdIds` dans la copie : envoyée et acceptée pendant le cycle, ou effet servi) : rien à
+   * rejouer. Échec : marque « à appliquer au retour » (`reason = 'at-return'`, exception à la règle de saut du
+   * tirage), gardée « à envoyer » — le point la fait venir puis l'effet s'applique à sa remise. Jamais une perte
+   * silencieuse : une opération qui n'a pu être ni rejouée ni gardée est dite dans le bilan.
+   */
+  async reapplyAfterRealign(): Promise<{ applied: number; atReturn: number; present: number }> {
+    const out = { applied: 0, atReturn: 0, present: 0 };
+    if (!this.replay) return out;
+    const rows = this.s.db.all<{ id: string; method: string; params: string | null; created_ids: string; account_id: string; account_name: string; at: string }>(`SELECT * FROM sync_ops WHERE state = 'pending' ORDER BY local_seq`);
+    const idTables = this.idKeyedTables();
+    for (const r of rows) {
+      let createdIds: string[] = [];
+      try {
+        createdIds = (JSON.parse(r.created_ids) as unknown[]).filter((x): x is string => typeof x === 'string');
+      } catch {
+        /* `createdIds` illisible : rejeu sans identifiants imposés */
+      }
+      if (createdIds.length > 0 && createdIds.every((id) => idTables.some((t) => this.s.db.get(`SELECT 1 AS x FROM ${t} WHERE id = ?`, id)))) {
+        out.present += 1;
+        continue;
+      }
+      const res = await this.replay({ id: r.id, method: r.method, params: r.params === null ? null : JSON.parse(r.params), createdIds, accountId: r.account_id, accountName: r.account_name, at: r.at, source: 'received' });
+      if (res.ok) {
+        out.applied += 1;
+        continue;
+      }
+      out.atReturn += 1;
+      const now = new Date().toISOString();
+      this.s.tx(() => this.s.db.run(`UPDATE sync_ops SET reason = 'at-return', error = ?, updated_at = ? WHERE id = ?`, JSON.stringify({ code: res.error.code, message: res.error.message }), now, r.id));
+    }
+    return out;
+  }
+
+  /** Tables de l'espace ayant une colonne `id` (recherche générique d'un objet déjà présent dans la copie). */
+  private idKeyedTables(): string[] {
+    return this.s.db
+      .all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`)
+      .filter((t) => this.s.db.all<{ name: string }>(`SELECT name FROM pragma_table_info(?)`, t.name).some((c) => c.name === 'id'))
+      .map((t) => t.name);
   }
 
   /**
@@ -1635,7 +1714,10 @@ export class SyncService {
             stopped = true;
             break;
           }
-          const known = this.s.db.get<{ x: number }>('SELECT 1 AS x FROM sync_received WHERE id = ? UNION SELECT 1 FROM sync_ops WHERE id = ?', op.id, op.id);
+          // « À appliquer au retour » (L2-c) : écriture de ce poste revenue du point après réalignement — reçue
+          // comme une opération nouvelle malgré sa ligne au journal ; sa marque est effacée au rejeu ci-dessous.
+          const atReturn = this.s.db.get<{ x: number }>(`SELECT 1 AS x FROM sync_ops WHERE id = ? AND reason = 'at-return'`, op.id);
+          const known = !atReturn && this.s.db.get<{ x: number }>('SELECT 1 AS x FROM sync_received WHERE id = ? UNION SELECT 1 FROM sync_ops WHERE id = ?', op.id, op.id);
           if (!known) {
             this.receiving.set(op.id, { seq: op.seq, method: op.method, accountId: op.accountId, accountName: op.accountName, refs: op.refs });
             let r: ApiResponse;
@@ -1667,6 +1749,12 @@ export class SyncService {
                   new Date().toISOString(),
                 );
               });
+            }
+            if (atReturn && r.ok) {
+              // L'opération est arrivée du point et a été rejouée : « à appliquer au retour » tenu — marque effacée
+              // sur la ligne « own » du journal ; `sync_received` (écrite par le rejeu ou juste au-dessus) garde l'issue.
+              // Un échec garde la marque : l'effet reste à appliquer, dit au journal.
+              this.s.tx(() => this.s.db.run(`UPDATE sync_ops SET reason = NULL, updated_at = ? WHERE id = ? AND reason = 'at-return'`, new Date().toISOString(), op.id));
             }
             if (row || r.ok) received += 1;
             else receivedFailed += 1;
@@ -1735,8 +1823,28 @@ export class SyncService {
     if (missing) parts.push(`${missing} objet(s) du point absent(s) de ce poste (les opérations reçues sur eux n’y sont pas appliquées ; rejoindre de nouveau l’espace les fait venir)`);
     // Portée (L2-b) : opérations retenues hors de la copie et différence de portée consignée — dits, jamais masqués.
     if (heldScope) parts.push(`${heldScope} opération(s) du point retenue(s) : hors de la portée de cette copie`);
+    // Réalignement de la copie sur la portée du compte (R-48, lot L2-c, §B.1) : exécuté ici, après envoi et tirage —
+    // le dossier courant est remplacé par la copie préparée (état réduit du point + données propres au poste
+    // reportées). `this.s` est fermé par l'échange : tout accès à la session est fait avant ; `lastSeq` et le drapeau
+    // sont ceux rendus par le réalignement.
+    let lastSeq = Number(this.stateGet('last_seq') ?? '0');
+    let realigned: boolean | undefined;
+    if (scopeDrift && this.realigner) {
+      try {
+        const rr = await this.realigner();
+        realigned = rr.realigned;
+        if (rr.message) parts.push(rr.message);
+        if (rr.realigned) {
+          scopeDrift = false;
+          lastSeq = rr.lastSeq ?? lastSeq;
+        }
+      } catch (e) {
+        realigned = false;
+        parts.push(`réalignement interrompu : ${PosError.is(e) ? e.message : 'erreur interne'} — la copie précédente est conservée`);
+      }
+    }
     if (scopeDrift) parts.push('portée de la copie différente de celle que le compte lit au point : réalignement de la copie requis');
-    return { ok: true, message: `${parts.join(', ')}.`, sent, refused, received, receivedFailed, waiting, lastSeq: Number(this.stateGet('last_seq') ?? '0'), ...(scopeDrift ? { needsRealign: true } : {}) };
+    return { ok: true, message: `${parts.join(', ')}.`, sent, refused, received, receivedFailed, waiting, lastSeq, ...(scopeDrift ? { needsRealign: true } : {}), ...(realigned === undefined ? {} : { realigned }) };
   }
 
   /** Nombre d'objets créés au point et absents de ce poste (conflits « objet présent d'un seul côté », MC16-K-8). */
@@ -2485,6 +2593,9 @@ export class SyncService {
 const MAX_BATCH_BYTES = 4 * 1024 * 1024;
 /** Réponse de réception admise par le poste : au-delà de la taille visée par le point (8 Mio) plus une opération. */
 const PULL_MAX_BYTES = 48 * 1024 * 1024;
+
+/** Taille maximale de l'état du point reçu (même borne que `sync.join` ; réalignement L2-c). */
+const SNAPSHOT_MAX_BYTES = 1024 * 1024 * 1024;
 
 /** Bornes de la réception (revue LK4-6) ; réglables pour les essais seulement. */
 export const SYNC_LIMITS = { pullRounds: 2000, pullMs: 30 * 60_000 };
