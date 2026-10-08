@@ -237,9 +237,11 @@ function opOutOfScope(
  */
 function stationFileOwner(oldDb: Db, prepDb: Db, prepPresent: ReadonlySet<string>, filePathTables: readonly string[], dir: string, name: string): string | null {
   // Une ligne qui désigne un fichier sous l'entrée donne le projet, dans la copie d'origine — y compris pour un
-  // projet perdu (ses lignes sont absentes de la copie servie).
+  // projet perdu (ses lignes sont absentes de la copie servie). Le nom d'entrée est échappé (revue CTRL nº7,
+  // D3) : `%`/`_`/`\` ne doivent pas jouer dans le LIKE ; ordre posé pour une lecture déterministe.
+  const escaped = name.replace(/[\\%_]/g, (c) => `\\${c}`);
   for (const t of filePathTables) {
-    const hit = oldDb.get<{ project_id: string }>(`SELECT project_id FROM ${t} WHERE file_path LIKE ? LIMIT 1`, `files/${dir}/${name}/%`);
+    const hit = oldDb.get<{ project_id: string }>(`SELECT project_id FROM ${t} WHERE file_path LIKE ? ESCAPE '\\' ORDER BY project_id LIMIT 1`, `files/${dir}/${escaped}/%`);
     if (hit) return hit.project_id;
   }
   // Entrée nommée par une réunion (`files/<d>/<réunion>/…`) : projet de la réunion dans la copie servie —
@@ -487,6 +489,8 @@ export function reportStationData(opts: { oldDirectory: string; prepDirectory: s
             added: report.addedProjects,
             stationEvents: report.stationEvents,
             stationTables: report.stationTables,
+            stationFiles: report.stationFiles,
+            contentsCarried: report.contentsCarried,
             ops: report.ops,
             conflictsDropped: report.conflictsDropped,
             divergencesDropped: report.divergencesDropped,
@@ -625,7 +629,9 @@ export async function realignWorkspace(ctx: ModuleContext, serviceOf: (session: 
         try {
           await renameWithRetry(retired, directory);
         } catch {
-          /* repli impossible : signalé par l'échec de réouverture ; l'ancienne copie est dans « .realign-ancien » */
+          // Repli impossible (revue CTRL nº7, D4) : l'ancienne copie reste dans « .realign-ancien » — le
+          // message le nomme pour que l'opérateur la remette à sa place avant de rouvrir l'espace.
+          throw new PosError('INTERNAL', `échange interrompu : la copie précédente est conservée dans le dossier « ${basename(retired)} » à côté de l'espace — remettez-la à sa place avant de le rouvrir`);
         }
         throw e;
       }
@@ -643,11 +649,22 @@ export async function realignWorkspace(ctx: ModuleContext, serviceOf: (session: 
       }
       // Réapplication : son échec ne remet pas l'échange en cause — la copie réalignée est ouverte ; les
       // opérations non rejouées restent « à envoyer » au journal, dites dans le bilan.
+      // Réapplication interrompue (revue CTRL nº7, D2) : les opérations « à envoyer » non traitées seraient
+      // sautées à leur retour du point par la règle « connue » — marquées « à appliquer au retour » pour être
+      // rejouées à la remise, jamais perdues en silence.
       const reapply = await serviceOf(ctx.app.requireSession())
         .reapplyAfterRealign()
         .then(
           (r) => r,
-          () => ({ applied: 0, atReturn: 0, present: 0 }),
+          () => {
+            try {
+              const db = ctx.app.requireSession().db;
+              const n = db.run(`UPDATE sync_ops SET reason = 'at-return', updated_at = ? WHERE state = 'pending'`, new Date().toISOString()).changes;
+              return { applied: 0, atReturn: n, present: 0 };
+            } catch {
+              return { applied: 0, atReturn: 0, present: 0 };
+            }
+          },
         );
       return { realigned: true, message: realignMessage(report, reapply), lastSeq: snap.seq };
     } catch (e) {
