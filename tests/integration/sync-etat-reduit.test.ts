@@ -7,8 +7,8 @@
  *   (comportement antérieur, inchangé) ;
  * - `reduceToScope` : portées `account` (valeur d'un autre compte ou « aucun compte »), « origine seule » (jonction
  *   absente ou nulle), fichiers gérés (`pathColumn`) et contenus du magasin reprunés après retrait des lignes.
- * Le tirage par compte (`pull`) et le réalignement réduit restent à faire dans L1 : le poste qui rejoint n'utilise
- * pas encore cette option (`sync.join` inchangé).
+ * Le tirage par compte (`pull`) et le réalignement réduit restent à faire dans L1 ; `sync.join` demande désormais
+ * l'état réduit au point et l'applique (bloc couvert par `sync-join-reduit.test.ts`).
  */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
