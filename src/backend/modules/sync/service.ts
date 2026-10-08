@@ -270,6 +270,24 @@ function tokenDigest(token: string): string {
   return createHash('sha256').update(`project-os-sync/jeton\u0000${token}`).digest('hex');
 }
 
+/**
+ * Refus propre d'un cycle demandé pendant qu'un autre tourne (R-48, lot L2-g, arbitrage 1) — le même résultat est
+ * rendu par la garde du service et par le gestionnaire quand la session est momentanément absente (échange de
+ * réalignement) : un second cycle n'est jamais lancé.
+ */
+export function syncBusyResult(lastSeq: number | null = null): SyncRunResult {
+  return {
+    ok: false,
+    message: 'Synchronisation déjà en cours pour cet espace : un seul cycle à la fois (réessayez dans un instant).',
+    sent: 0,
+    refused: 0,
+    received: 0,
+    receivedFailed: 0,
+    waiting: 0,
+    lastSeq,
+  };
+}
+
 export class SyncService {
   constructor(
     private readonly s: WorkspaceSession,
@@ -290,6 +308,13 @@ export class SyncService {
      * le module à la construction ; `null` : `syncNow` constate la dérive de portée sans réaligner (L2-b).
      */
     private readonly realigner: (() => Promise<RealignOutcome>) | null = null,
+    /**
+     * Cycles `syncNow` en cours par dossier d'espace, partagé entre les instances de l'application (L2-g,
+     * arbitrage 1 — revue CTRL nº7 D1) : la session est remplacée pendant le réalignement, un second appel pendant
+     * l'échange tombe sur la même garde. Garde en mémoire seulement — jamais un verrou fichier : elle ne survit pas
+     * au processus et n'a pas à le faire (la reprise des reliquats couvre l'arrêt en cours d'échange).
+     */
+    private readonly syncCycles: Set<string> = new Set(),
   ) {}
 
   /** Lecture d'un secret du coffre de ce poste ; `UNREADABLE` si le coffre ne sait plus le déchiffrer. */
@@ -1112,6 +1137,9 @@ export class SyncService {
         /* `createdIds` illisible : rejeu sans identifiants imposés */
       }
       if (createdIds.length > 0 && createdIds.every((id) => idTables.some((t) => this.s.db.get(`SELECT 1 AS x FROM ${t} WHERE id = ?`, id)))) {
+        // Effet déjà présent dans la copie : une marque « à appliquer au retour » d'un passage précédent (ou posée
+        // à l'ouverture par la reprise L2-g) est tenue — effacée, jamais un rejeu redondant au retour du point.
+        if (r.reason === 'at-return') this.s.tx(() => this.s.db.run(`UPDATE sync_ops SET reason = NULL, error = NULL, updated_at = ? WHERE id = ? AND reason = 'at-return'`, new Date().toISOString(), r.id));
         out.present += 1;
         continue;
       }
@@ -1602,8 +1630,23 @@ export class SyncService {
    * Synchronisation : envoie les opérations en attente de ce nœud (compte du jeton), puis reçoit et rejoue les
    * opérations du point sous leur compte auteur (revalidées par l'autorité). Idempotence (revue P31-10) : une
    * opération déjà appliquée n'est jamais rejouée ; un doublon reçu par le point est signalé, pas rejoué.
+   *
+   * Sérialisation (R-48, lot L2-g, arbitrage 1 — revue CTRL nº7 D1) : un seul cycle par espace à la fois, garde en
+   * mémoire `syncCycles` — un second appel pendant un cycle (réalignement compris : il est appelé par `syncNow`)
+   * rend un refus propre sans lancer un second cycle.
    */
   async syncNow(resend: readonly string[] = []): Promise<SyncRunResult> {
+    const directory = this.s.info.directory;
+    if (this.syncCycles.has(directory)) return syncBusyResult(Number(this.stateGet('last_seq') ?? '0'));
+    this.syncCycles.add(directory);
+    try {
+      return await this.syncNowCycle(resend);
+    } finally {
+      this.syncCycles.delete(directory);
+    }
+  }
+
+  private async syncNowCycle(resend: readonly string[] = []): Promise<SyncRunResult> {
     this.requireTeam();
     const node = this.node();
     if (node.state !== 'registered' || !node.node) {
