@@ -28,9 +28,10 @@ describe('portées des modules de la coordination', () => {
     const coord = new Set(['core', 'finance', 'portfolio', 'imports']);
     expect(report.unscoped.filter((u) => coord.has(u.module))).toEqual([]);
 
-    // Noyau : exactement ses tables répliquées et reproduites ; la table propre au poste n'a pas de portée.
+    // Noyau : ses tables répliquées et reproduites, plus `link_ends` (lot L5, §D1/D3 : lignes posées, jamais
+    // rejouées — hors `replicatedTables`, mais à portée déclarée) ; la table propre au poste n'a pas de portée.
     const core = moduleOf('core');
-    const coreTables = [...(core.replication?.replicatedTables ?? []), ...(core.replication?.reproducedTables ?? [])];
+    const coreTables = [...(core.replication?.replicatedTables ?? []), ...(core.replication?.reproducedTables ?? []), 'link_ends'];
     expect(Object.keys(core.tableScopes ?? {}).sort()).toEqual([...coreTables].sort());
     expect(core.tableScopes).not.toHaveProperty('actors');
 
@@ -63,6 +64,7 @@ describe('portées des modules de la coordination', () => {
         kind: 'link',
         ends: [{ column: 'project_id' }, { column: 'to_id', via: [{ table: 'items', key: 'id', column: 'project_id' }] }],
       },
+      link_ends: { kind: 'project', project: { column: 'link_id', via: [{ table: 'links', key: 'id', column: 'project_id' }] } },
       events: byProject,
     });
     expect(moduleOf('finance').tableScopes).toEqual({ finance_capacities: byProject });
