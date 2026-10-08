@@ -15,3 +15,6 @@
 .access-add-permission { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; margin-top: 12px; }
 .access .access-consequences { border: 1px solid var(--border); border-left-width: 4px; border-radius: var(--radius); padding: 8px 12px; margin: 8px 0; background: var(--surface-2); }
 .access .access-consequences ul { margin: 4px 0 0; padding-left: 18px; }
+.access .access-reach { margin: 8px 0; }
+.access .access-reach .table-wrap { margin-top: 6px; }
+.access .access-reach table { max-width: 560px; }
