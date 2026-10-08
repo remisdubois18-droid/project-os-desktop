@@ -206,6 +206,9 @@ const INTEGRATED: Record<string, string> = {
   // relevé des plages d'historique — la migration lit `sqlite_master` puis reconstruit seulement si besoin
   // (empreinte « écriture » vide sur la base factice ; protégée par son empreinte « lectures » ci-dessous).
   'sync.0013_realign_ranges': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+  // Moment C local (2026-10-08, K, lot L4.1 « réunions invitées ») : `account_id` NULL sur meeting_participants,
+  // sans REFERENCES vers access_accounts ; ALTER + CREATE INDEX, aucune lecture (empreinte « lectures » identique).
+  'meetings.0002_participant_account': 'c2d309786a65cff392ca9a9b117bb8f99756c2cdab8b1d62564e4ade34ea7feb',
 };
 
 /**
