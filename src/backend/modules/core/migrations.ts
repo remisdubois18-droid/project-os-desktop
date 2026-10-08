@@ -286,4 +286,46 @@ export const coreMigrations: Migration[] = [
       db.exec(`ALTER TABLE projects ADD COLUMN role_assignments TEXT;`);
     },
   },
+  {
+    id: 'core.0010_link_ends',
+    description:
+      'Extrémités de remplacement des liens (lot L5, gel L5-0 REP-20261008-1715 §D1) : `links.to_id` sans clé étrangère (reconstruction) ; `link_ends`, une ligne posée par lien dont la cible peut être hors portée, retirée avec lui',
+    up(db) {
+      // Reconstruction : SQLite ne retire pas une clé étrangère (même geste que sync.0011_scope_ranges). `from_id`
+      // garde sa clé vers `items` ; `to_id` la perd : sa cible peut être hors portée — l'extrémité de remplacement
+      // est alors posée dans `link_ends` et le contrôle de complétude de `reduceToScope` (lot L5-2) fait foi (D1).
+      db.exec(`
+        CREATE TABLE links_v2 (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          from_id TEXT NOT NULL REFERENCES items (id),
+          to_id TEXT NOT NULL,
+          kind TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          UNIQUE (from_id, to_id, kind)
+        );
+        INSERT INTO links_v2 (id, project_id, from_id, to_id, kind, created_at, created_by)
+          SELECT id, project_id, from_id, to_id, kind, created_at, created_by FROM links;
+        DROP TABLE links;
+        ALTER TABLE links_v2 RENAME TO links;
+        CREATE INDEX links_to ON links (to_id);
+
+        -- Charge D8 de l'extrémité de remplacement, calculée au point (référence, titre, état, catégorie,
+        -- suppression, horodatage du calcul ; jamais de nom ni de statut de projet, de type ni de dates — fuite,
+        -- §D8) ; item_id est l'identifiant réel de l'objet cible (D4) : links.to_id le désigne déjà.
+        CREATE TABLE link_ends (
+          link_id TEXT PRIMARY KEY REFERENCES links (id) ON DELETE CASCADE,
+          item_id TEXT NOT NULL,
+          project_id TEXT NOT NULL,
+          ref TEXT,
+          title TEXT,
+          state_label TEXT,
+          category TEXT,
+          deleted INTEGER,
+          computed_at TEXT
+        );
+      `);
+    },
+  },
 ];
