@@ -724,3 +724,37 @@
   36 ignorés ; 102 e2e réussis, 1 ignoré). Échec intermittent sous charge, non reproduit : non retenu comme anomalie faute
   de preuve, signalé à la coordination pour K. `check-overlaps --chantier Q` : 0 bloquant, 42 « à examiner » (CH-41).
   HOME, XDG_*, TMPDIR et `npm_config_cache` redirigés. Tête contrôlée seule à 17:49Z : `eef4ffcf`, déjà fusionnée.
+- 2026-10-08T10:08Z : passage 37 (compte rendu écrit à cette heure, branche `devin/q-l7-variantes`, base `311cb08`) :
+  **variantes L7 N1 à N4 de `.git/devin-parallel/q-l7-materiel.txt`** (N5 horloge non implémenté, réservé au manuel).
+  Fait : `coupure-point.spec.ts` (N1 : arrêt du **processus** du point — `point.stop()`, pas l'écran — pendant un
+  scénario à deux postes ; « Point injoignable » côté B, 1 opération gardée « pending », nœud conservé ; **nouveau**
+  point sur le MÊME `POS_SYNC_DATA` et le MÊME `POS_SYNC_PORT` : même adresse, reprise sans perte dans les deux sens) ;
+  `coffre-restart.spec.ts` (N2 : `sync.setToken` + inscription, `secrets.json` du `userData` inspecté — clés
+  `sync/point-*`/`sync/node-*`, **aucune valeur en clair** —, fermeture applicative complète puis relance avec le MÊME
+  `userData` : `sync.test` et `sync.syncNow` réussis sans ressaisie) ; `droits-propagations.spec.ts` (N3 : retrait de
+  toutes les attributions de Lou sur A, propagé : `items.create`, `items.list` et `access.assignments` refusés
+  `FORBIDDEN` sur B, 0 capacité accordée ; réattribution propagée : écriture retrouvée de bout en bout) ;
+  `reinscription-poste.spec.ts` (N4 : nœud de B retiré de `jetons-des-comptes.json` au point — relu à chaque requête :
+  envoi refusé `FORBIDDEN` « Nœud non attribué… inscrivez ce poste. » ; `register` sans `confirm:true` refusé
+  `VALIDATION` « Confirmez la réinscription. » ; `register` sous le compte Obs refusé `FORBIDDEN` « appartient au
+  compte « Lou »… » ; `register` confirmé sous Lou : NOUVEAU nœud, opération en attente passée « ancien nœud »
+  (`local`/`old-node`, `resendable`), jamais renvoyée en silence (`syncNow` : 0 envoyé), renvoyée sur demande
+  (`resend`) jusqu'à A). Aides étendues : `startPoint` (port imposé `opts.port`, archive facultative au redémarrage),
+  `equipeDeuxPostes` (`point` : `url`, `dir`, `stop()`, `restart()`), `launchAvecCoffre` (`proc` exposé) +
+  `attendreFin` (sortie applicative après `page.close()`).
+  **Constat N2** : une fermeture qui tue le processus avant le flush du profil laisse le coffre illisible
+  (`os_crypt.encrypted_key` dans `Local State` non écrit → nouvelle clé au démarrage suivant, `decryptString` en échec,
+  jeton « unreadable ») — reproduction hors test : écriture `safeStorage`, kill dur, relance → échec de
+  déchiffrement ; quit propre → déchiffrement réussi. Le test ferme donc par `page.close()` (sortie applicative
+  attendue, `attendreFin` → vrai), ce qui correspond à la fermeture réelle par l'utilisateur ; la fragilité d'un kill
+  dur est un fait de la plateforme (clé `Local State`), pas un défaut du produit : le coffre refuse alors la lecture
+  plutôt que de rendre un faux secret — comportement sain. Non une anomalie Q.
+  Vérifié sous Windows (DPAPI natif, pas de trousseau) : `node scripts/build.mjs` ; `npm run typecheck` sans erreur ;
+  les 4 variantes « 4 passed (19.1s) » ; non-régression des parcours à deux postes existants
+  (`equipe-deux-instances`, `point-sur-ce-poste`, `roles-projet-equipe`, `propositions-deux-postes`,
+  `arret-processus`, `demarrage-manque`) : « 22 passed, 1 skipped » — l'ignoré est `demarrage-manque` (relevé
+  `/proc`, Linux seulement) ; `arret-processus` (A à E) réussit sous Windows, dont l'assertion `signalCode` restée à
+  vérifier. Pas de `verify` (hors consigne). Limites : N4 simule la perte du nœud en éditant le fichier du point
+  (équivalent à `leave` côté point, sans appel d'API) ; N2 couvre le coffre DPAPI du même `userData` — la lecture
+  croisée depuis une autre session ou un autre poste (refus « autre session ou autre poste » du produit) n'est pas
+  rejouée ; N1 vérifie l'état repris par les échanges, pas le contenu binaire du dossier du point.
