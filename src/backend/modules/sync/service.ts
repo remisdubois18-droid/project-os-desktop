@@ -1088,6 +1088,19 @@ export class SyncService {
       this.stateSet('token_account', JSON.stringify({ id: r.accountId, name: r.accountName }));
       // Titulaire confirmé par le point (MC31-K14C-1).
       this.s.db.run(`DELETE FROM sync_state WHERE key = 'token_holder_unconfirmed'`);
+      // Portée servie enregistrée sous un AUTRE compte (réinscription sans nouvelle jonction, revue de cohérence L1) :
+      // périmée — elle décrit la copie reçue pour l'ancien compte ; effacée comme à `leave()` ou au changement de
+      // copie (`ensureCopy`). Une jonction la réécrit (`noteServedScope`).
+      const servedScope = this.stateGet('served_scope');
+      if (servedScope !== null) {
+        let servedAccount: unknown = undefined;
+        try {
+          servedAccount = (JSON.parse(servedScope) as { accountId?: unknown }).accountId;
+        } catch {
+          /* valeur illisible : périmée de même */
+        }
+        if (servedAccount !== r.accountId) this.s.db.run(`DELETE FROM sync_state WHERE key = 'served_scope'`);
+      }
       this.s.db.run(`UPDATE sync_ops SET state = 'local', reason = 'old-node', updated_at = ? WHERE state = 'pending' AND node IS NOT ? `, since, r.node);
       // Inscription d'origine concordante (revue LK3-4) : les écritures « poste non inscrit » sont déjà dans l'état
       // initial du point (mêmes tables répliquées) ; elles sont closes, jamais renvoyées.
@@ -1378,7 +1391,14 @@ export class SyncService {
         // Confirmation du titulaire sans nouveau nœud (MC32-K-3) : compte du jeton rendu en en-tête (MC36-KS-1).
         const holder = res.headers.get(POS_ACCOUNT_HEADER);
         if (holder) this.confirmHolder(holder, token);
-        if (!pull.ops.length) break;
+        if (!pull.ops.length) {
+          // Tirage filtré par compte (R-48, lot L1) : le dernier numéro appliqué du point est au-delà et rien n'est
+          // servi — les opérations qui suivent sont toutes hors de la portée du compte ; le poste saute ces numéros
+          // (admis au tirage, protocole 2 §A) au lieu de les redemander à chaque synchronisation. Un point non filtré
+          // (ancien) rend `last <= after` ici : rien n'est adopté.
+          if (pull.last > after) this.s.tx(() => this.stateSet('last_seq', String(pull.last)));
+          break;
+        }
         for (const op of pull.ops) {
           const known = this.s.db.get<{ x: number }>('SELECT 1 AS x FROM sync_received WHERE id = ? UNION SELECT 1 FROM sync_ops WHERE id = ?', op.id, op.id);
           if (!known) {

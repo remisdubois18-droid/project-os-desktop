@@ -24,6 +24,7 @@ import { setAuthorityJournal, syncCapturePort } from '../modules/sync';
 import { accessService } from '../modules/access';
 import { replicatedFingerprints } from '../modules/sync/concordance';
 import { stateLabelOf } from '../modules/sync/service';
+import { resolveProjectPath, rowVerdict, scopedTables, type ScopeView, type ViaCache } from '../modules/sync/scopes';
 import { ContentStore } from './contents';
 import { contentReferenced, goneCode, publishKeys, shareKeyOfStopOrPurge, sharedProjectsOf, sweepCandidates, type ContentKey } from './shared-contents';
 import { isStationHistory, removeStationData, restoreWithoutStationData, stationDataOf } from '../modules/sync/station';
@@ -31,7 +32,7 @@ import { reduceToScope } from '../modules/sync/reduced';
 import { createArchive } from '../modules/backup/archive';
 import { SqliteDb } from '../db/sqlite';
 import { workspacePaths } from '../workspace/layout';
-import type { CaptureTransaction } from '../modules/types';
+import type { CaptureTransaction, TableScope } from '../modules/types';
 import type { Db } from '../db/sqlite';
 
 export interface AuthorityAccount {
@@ -60,6 +61,15 @@ interface TokenFile {
 
 const digest = (s: string) => createHash('sha256').update(s, 'utf8').digest('hex');
 
+/** Identifiants SQL simples (tables et colonnes interpolées dans les requêtes de portée du tirage). */
+const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+/**
+ * Longueur maximale d'un identifiant (`id` du protocole : 64 caractères) : seules les valeurs de paramètres qui
+ * peuvent être des identifiants sont recherchées dans les tables à portée.
+ */
+const ID_MAX_LENGTH = 64;
+
 /** Interface vue par le serveur HTTP (`server.ts`). */
 export interface SyncAuthority {
   accountOfToken(token: string): AuthorityAccount | null;
@@ -71,7 +81,11 @@ export interface SyncAuthority {
    */
   snapshot(account: AuthorityAccount, opts?: { reduced?: boolean }): Promise<{ bytes: Buffer; seq: number; reduced?: boolean }>;
   push(account: AuthorityAccount, body: unknown): Promise<PushResponse>;
-  pull(after: number): Promise<PullResponse>;
+  /**
+   * Opérations appliquées après `after`, filtrées à la portée du compte du jeton (R-48, lot L1) : seules les
+   * opérations qui entrent dans sa vue sont servies ; les numéros des autres sont sautés (admis au tirage).
+   */
+  pull(account: AuthorityAccount, after: number): Promise<PullResponse>;
   issueToken(body: unknown): Promise<{ accountId: string; accountName: string; token: string }>;
   /** Identité du point (C7 (d)), rendue par `/v1/health` et `/v1/identity`. */
   readonly pointId: string;
@@ -206,7 +220,7 @@ export class PointAuthority implements SyncAuthority {
    * (contexte `initial-state`, comme le point à son premier démarrage), les lignes hors de la portée du compte
    * retirées (`reduceToScope`), puis l'archive refaite par les mêmes contrôles que `backup.create`. Le point garde
    * toujours toutes les lignes ; un échec ne sert rien (le demandeur peut reprendre l'état complet, comportement
-   * d'avant cette option). Tirage par compte (`pull`) et réalignement réduit : lots suivants de L1.
+   * d'avant cette option). Tirage par compte (`pull`) : même portée, fait ici ; réalignement réduit : lot L2.
    */
   snapshot(account: AuthorityAccount, opts?: { reduced?: boolean }): Promise<{ bytes: Buffer; seq: number; reduced?: boolean }> {
     return this.exclusive(async () => {
@@ -223,16 +237,24 @@ export class PointAuthority implements SyncAuthority {
     });
   }
 
-  /** Archive réduite à la portée du compte (R-48, lot L1) : la copie réduite n'existe que dans le dossier de travail. */
-  private async reducedArchive(source: string, workDir: string, account: AuthorityAccount): Promise<Buffer> {
-    const session = this.app.requireSession();
-    const access = accessService(session);
-    const readableProjects = new Set(
+  /**
+   * Projets lus par le compte au moment de la demande (mêmes règles d'accès que l'API : `accountReadsProject` du
+   * module `access`) — la même vue sert l'état réduit (`snapshot?reduced=1`) et le tirage filtré (`pull`, lot L1).
+   */
+  private readableProjectsOf(account: AuthorityAccount): ReadonlySet<string> {
+    const access = accessService(this.app.requireSession());
+    return new Set(
       this.db
         .all<{ id: string }>('SELECT id FROM projects')
         .map((r) => r.id)
         .filter((id) => access.accountReadsProject(account.accountId, id)),
     );
+  }
+
+  /** Archive réduite à la portée du compte (R-48, lot L1) : la copie réduite n'existe que dans le dossier de travail. */
+  private async reducedArchive(source: string, workDir: string, account: AuthorityAccount): Promise<Buffer> {
+    const session = this.app.requireSession();
+    const readableProjects = this.readableProjectsOf(account);
     const prep = join(workDir, 'espace');
     await this.app.call('backup.restore', { path: source, directory: prep });
     removeStationData(prep, this.app.modules, 'initial-state');
@@ -613,6 +635,11 @@ export class PointAuthority implements SyncAuthority {
     // Objets touchés par l'opération (toutes méthodes : `proposals.accept` modifie l'objet visé, par exemple), lus dans
     // les événements de sa transaction : base de la détection de concurrence (revue MC10-K-1).
     const entities = [...new Set(tx.notices.map((n) => n.entityId))];
+    // Portée résolue des objets touchés, gardée par identifiant (`sync_entity_scope`, tirage filtré lot L1) : une ligne
+    // retirée franchement dans cette transaction ou une suivante (`DELETE FROM links`, par exemple) ne répondra plus
+    // aux sondes du tirage — sa dernière portée connue reste consultable. Rien d'écrit quand aucune ligne à portée ne
+    // répond (objet d'espace : sa portée est « servi à tous », jamais besoin de mémoire).
+    this.rememberEntityScopes(tx.session.db, [...new Set([...entities, ...(tx.createdIds ?? [])])]);
     const seen = tx.session.db.get<{ entities: string | null }>('SELECT entities FROM sync_authority_log WHERE id = ?', tx.operationId);
     if (seen) {
       // Transaction suivante de la même opération (revue MC11-K-7) : ses objets touchés s'ajoutent à ceux déjà notés, et
@@ -653,21 +680,139 @@ export class PointAuthority implements SyncAuthority {
   }
 
   /**
-   * Opérations appliquées après `after`, bornées en octets (revue LK3-1) : au plus `pullTargetBytes` (au moins une
-   * opération, quelle que soit sa taille) et 500 opérations ; le poste redemande tant que son numéro avance vers `last`.
+   * Opérations appliquées après `after`, bornées en octets (revue LK3-1 : au plus `pullTargetBytes`, au moins une
+   * opération quelle que soit sa taille, et 500 opérations servies) et **filtrées à la portée du compte du jeton**
+   * (R-48, lot L1) : une opération dont une ligne à portée déclarée est hors de la vue du compte n'est pas servie,
+   * son numéro est sauté (admis au tirage, protocole 2 §A). Le balayage est fait par curseur sur tout le journal —
+   * une suite d'opérations hors portée n'empêche pas de rendre les opérations servables au-delà ; `last` reste le
+   * dernier numéro appliqué du point, que le poste adopte quand tout ce qui le précède lui est refusé.
    */
-  pull(after: number): Promise<PullResponse> {
+  pull(account: AuthorityAccount, after: number): Promise<PullResponse> {
     return Promise.resolve().then(() => {
+      const view: ScopeView = { accountId: account.accountId, readableProjects: this.readableProjectsOf(account) };
+      const tables = this.pullScopeTables();
+      const cache: ViaCache = new Map();
       const ops: PullResponse['ops'] = [];
       let size = 0;
-      for (const r of this.db.all<{ seq: number; op: string; refs: string | null }>(`SELECT seq, op, refs FROM sync_authority_log WHERE status = 'applied' AND seq > ? ORDER BY seq LIMIT 500`, after)) {
-        const bytes = Buffer.byteLength(r.op) + (r.refs ? Buffer.byteLength(r.refs) : 0);
-        if (ops.length && size + bytes > this.pullTargetBytes) break;
-        ops.push({ ...(JSON.parse(r.op) as SyncOperation), seq: r.seq, ...refsField(r.refs) });
-        size += bytes;
+      let cursor = after;
+      for (;;) {
+        const rows = this.db.all<{ seq: number; op: string; refs: string | null; entities: string | null }>(
+          `SELECT seq, op, refs, entities FROM sync_authority_log WHERE status = 'applied' AND seq > ? ORDER BY seq LIMIT 500`,
+          cursor,
+        );
+        if (!rows.length) break;
+        for (const r of rows) {
+          cursor = r.seq;
+          const op = JSON.parse(r.op) as SyncOperation;
+          if (!this.opWithinScope(op, r.entities, view, tables, cache)) continue;
+          const bytes = Buffer.byteLength(r.op) + (r.refs ? Buffer.byteLength(r.refs) : 0);
+          if (ops.length && size + bytes > this.pullTargetBytes) return { ops, last: this.lastSeq() };
+          ops.push({ ...op, seq: r.seq, ...refsField(r.refs) });
+          size += bytes;
+        }
+        if (ops.length >= 500 || rows.length < 500) break;
       }
       return { ops, last: this.lastSeq() };
     });
+  }
+
+  /**
+   * Tables à portée réductible présentes dans l'espace du point, avec la colonne qui y retrouve un objet touché :
+   * `id`, ou sa clé primaire quand elle est simple (`meeting_details.meeting_id`, `document_versions.document_id`…).
+   * Une clé composée n'identifie pas un objet seul (`import_rows`, `finance_capacities`) : les opérations qui la
+   * touchent portent l'identifiant de son parent (`batchId`, `projectId`…), résolu dans la table parente. Cache par
+   * connexion ouverte (déclarations des modules et schéma fixes pour la durée d'une session).
+   */
+  private pullScopeTables(): Map<string, { scope: TableScope; key: string }> {
+    const db = this.db;
+    if (this.pullScopeCache?.db === db) return this.pullScopeCache.map;
+    const map = new Map<string, { scope: TableScope; key: string }>();
+    for (const [table, { scope }] of scopedTables(this.app.modules)) {
+      if (!IDENT.test(table)) continue;
+      const cols = db.all<{ name: string; pk: number }>(`PRAGMA table_info("${table.replaceAll('"', '""')}")`);
+      if (!cols.length) continue;
+      const pk = cols.filter((c) => c.pk > 0);
+      const key = cols.some((c) => c.name === 'id') ? 'id' : pk.length === 1 && IDENT.test(pk[0]!.name) ? pk[0]!.name : null;
+      if (key !== null) map.set(table, { scope, key });
+    }
+    this.pullScopeCache = { db, map };
+    return map;
+  }
+
+  private pullScopeCache: { db: Db; map: Map<string, { scope: TableScope; key: string }> } | null = null;
+
+  /**
+   * Une opération est servie au compte si **toutes** les lignes à portée déclarée qu'elle désigne sont remises
+   * (`rowVerdict` — même calcul que l'état réduit) : une ligne hors portée (projet non lu), « origine seule » ou
+   * d'un autre compte la retient. Les objets désignés sont les identifiants touchés pendant le rejeu (colonne
+   * `entities` du journal), créés (`createdIds`), lus comme base de révision (`baseRevs`) et ceux des paramètres de
+   * premier niveau (`params.id`, `params.projectId`, `params.shareId`… ; les objets imbriqués — portée d'une
+   * assignation, par exemple — ne sont jamais lus comme des objets touchés).
+   *
+   * Aucune ligne trouvée : l'identifiant est d'abord cherché dans `sync_entity_scope` — portée apprise au rejeu,
+   * qui survit à une suppression franche (`links.delete` retire la ligne : son opération garde la portée des deux
+   * extrémités). Toujours rien : objet de portée espace (ou antérieur à ce journal) — servi, comme à l'état réduit
+   * où une écriture d'espace est remise à tous.
+   */
+  private opWithinScope(op: SyncOperation, entitiesJson: string | null, view: ScopeView, tables: Map<string, { scope: TableScope; key: string }>, cache: ViaCache): boolean {
+    const candidates = new Set<string>();
+    for (const id of op.createdIds ?? []) candidates.add(id);
+    if (entitiesJson) {
+      try {
+        for (const id of JSON.parse(entitiesJson) as unknown[]) if (typeof id === 'string' && id.length <= ID_MAX_LENGTH) candidates.add(id);
+      } catch {
+        /* colonne illisible : les autres sources restent */
+      }
+    }
+    if (op.baseRevs && typeof op.baseRevs === 'object') for (const id of Object.keys(op.baseRevs)) if (id.length <= ID_MAX_LENGTH) candidates.add(id);
+    if (op.params && typeof op.params === 'object') for (const v of Object.values(op.params)) if (typeof v === 'string' && v.length <= ID_MAX_LENGTH) candidates.add(v);
+    for (const id of candidates) {
+      let found = false;
+      for (const [table, { scope, key }] of tables) {
+        for (const row of this.db.all<Record<string, unknown>>(`SELECT * FROM ${table} WHERE ${key} = ? LIMIT 20`, id)) {
+          found = true;
+          if (rowVerdict(this.db, scope, row, view, cache) !== 'delivered') return false;
+        }
+      }
+      if (!found) {
+        const remembered = this.db.get<{ scope: string }>('SELECT scope FROM sync_entity_scope WHERE entity_id = ?', id);
+        if (remembered && !entityScopeServes(JSON.parse(remembered.scope) as EntityScopeMemory, view)) return false;
+      }
+    }
+    return true;
+  }
+
+  /**
+   * Portée résolue des objets touchés par une transaction de rejeu, gardée par identifiant (tirage filtré lot L1) :
+   * une ligne qui disparaît ensuite (suppression franche) laisse sa dernière portée connue au tirage. Relevée **dans
+   * la transaction du rejeu**, où les lignes écrites sont visibles ; un objet dont aucune ligne à portée déclarée ne
+   * répond (objet d'espace) n'y laisse rien — sa dernière trace gardée, s'il en avait une, reste la bonne.
+   */
+  private rememberEntityScopes(db: Db, entityIds: readonly string[]): void {
+    if (!entityIds.length) return;
+    const tables = this.pullScopeTables();
+    if (!tables.size) return;
+    const cache: ViaCache = new Map();
+    const at = new Date().toISOString();
+    for (const id of entityIds) {
+      if (typeof id !== 'string' || id.length > ID_MAX_LENGTH) continue;
+      let memory: EntityScopeMemory | null = null;
+      for (const [table, { scope, key }] of tables) {
+        for (const row of db.all<Record<string, unknown>>(`SELECT * FROM ${table} WHERE ${key} = ? LIMIT 20`, id)) {
+          memory = mergeEntityScope(memory, entityScopeOfRow(db, scope, row, cache));
+        }
+      }
+      // Aucune ligne à portée sous cet identifiant (objet d'espace, ou ligne déjà retirée dans cette transaction) :
+      // la dernière portée connue, s'il en existe une, est conservée.
+      if (memory === null) continue;
+      db.run(
+        `INSERT INTO sync_entity_scope (entity_id, scope, resolved_at) VALUES (?, ?, ?)
+         ON CONFLICT (entity_id) DO UPDATE SET scope = excluded.scope, resolved_at = excluded.resolved_at`,
+        id,
+        JSON.stringify(memory),
+        at,
+      );
+    }
   }
 
   /**
@@ -868,4 +1013,65 @@ function refsField(raw: string | null): { refs?: Record<string, string> } {
   if (!raw) return {};
   const refs = JSON.parse(raw) as Record<string, string>;
   return Object.keys(refs).length ? { refs } : {};
+}
+
+/**
+ * Portée résolue d'un objet touché, gardée dans `sync_entity_scope` (tirage filtré, lot L1) : projets de ses lignes à
+ * portée (`project`/`link`, toutes extrémités), comptes désignés (`account`), et les marques « jamais remise »
+ * (`origin` : jonction absente ; `noAccount` : valeur sans compte servable). Un objet espace n'y laisse rien.
+ */
+interface EntityScopeMemory {
+  projects?: string[];
+  accounts?: string[];
+  origin?: boolean;
+  noAccount?: boolean;
+}
+
+/** Portée d'une ligne d'une table à portée déclarée, résolue (chemins suivis) sans décider pour un compte. */
+function entityScopeOfRow(db: Db, scope: TableScope, row: Record<string, unknown>, cache: ViaCache): EntityScopeMemory {
+  switch (scope.kind) {
+    case 'project': {
+      const r = resolveProjectPath(db, row, scope.project, cache);
+      if (r === 'origin') return { origin: true };
+      if (r === 'workspace') return {};
+      return { projects: [r] };
+    }
+    case 'link': {
+      const projects: string[] = [];
+      for (const end of scope.ends) {
+        const r = resolveProjectPath(db, row, end, cache);
+        if (r === 'origin') return { origin: true };
+        if (r !== 'workspace') projects.push(r);
+      }
+      return projects.length ? { projects } : {};
+    }
+    case 'account': {
+      const v = row[scope.column];
+      if (typeof v !== 'string' || v === '' || (scope.noAccountValues ?? []).includes(v)) return { noAccount: true };
+      return { accounts: [v] };
+    }
+    default:
+      return {};
+  }
+}
+
+/** Union des portées résolues d'un même identifiant (plusieurs tables peuvent y répondre). */
+function mergeEntityScope(acc: EntityScopeMemory | null, add: EntityScopeMemory): EntityScopeMemory {
+  if (acc === null) return { ...add };
+  if (add.projects) acc.projects = [...new Set([...(acc.projects ?? []), ...add.projects])];
+  if (add.accounts) acc.accounts = [...new Set([...(acc.accounts ?? []), ...add.accounts])];
+  if (add.origin) acc.origin = true;
+  if (add.noAccount) acc.noAccount = true;
+  return acc;
+}
+
+/**
+ * Verdict d'une portée gardée en mémoire pour la vue du compte qui tire — mêmes décisions que `rowVerdict` sur la
+ * ligne vivante : « origine seule » et « sans compte » jamais remises ; un autre compte ou un projet non lu retient.
+ */
+function entityScopeServes(memory: EntityScopeMemory, view: ScopeView): boolean {
+  if (memory.origin || memory.noAccount) return false;
+  if ((memory.accounts ?? []).some((a) => a !== view.accountId)) return false;
+  if ((memory.projects ?? []).some((p) => !view.readableProjects.has(p))) return false;
+  return true;
 }
