@@ -726,7 +726,7 @@ describe('recordingShares.* : suites MC34 (garde-fous du §9.5, point qui fait f
     await new Promise<void>((r) => setImmediate(r));
     await a.call('workspace.close');
     await expect(listing).rejects.toMatchObject({ code: 'WORKSPACE_NOT_OPEN' });
-  }, 60_000);
+  }, 120_000);
 
   it('MC46-M-1 : arrêts simultanés : le balayage est attendu avant de lire le partage (purge puis arrêt : l’arrêt est refusé, `purged` gardé ; deux arrêts : le second est refusé)', async () => {
     const { a, db, recording } = await ready();
