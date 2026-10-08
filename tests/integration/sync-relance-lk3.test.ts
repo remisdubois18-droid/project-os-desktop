@@ -493,8 +493,11 @@ describe('robustesse de la réception (LK4-5, LK4-6)', () => {
     s.authority.pull = async (_account: AuthorityAccount, after: number) => {
       const r = await real(_account, after);
       const nodeX = 'noeud-defectueux';
+      // Forme du protocole 2 (le poste annonce « /2 » à chaque demande) : `copies` et `scopes` requis ; portée
+      // « workspace » pour que l'opération factice soit admise par le garde-fou de la copie.
       return {
-        ops: [{ id: newId(), method: 'items.create', params: { projectId: 'inconnu', typeKey: 'action', title: 'x' }, createdIds: [newId()], baseRevs: {}, accountId: s.louId, accountName: 'Lou', hlc: formatHlc({ wall: Date.now(), counter: 0, node: nodeX }), at: new Date().toISOString(), node: nodeX, seq: after + 1 }],
+        ops: [{ id: newId(), method: 'items.create', params: { projectId: 'inconnu', typeKey: 'action', title: 'x' }, createdIds: [newId()], baseRevs: {}, accountId: s.louId, accountName: 'Lou', hlc: formatHlc({ wall: Date.now(), counter: 0, node: nodeX }), at: new Date().toISOString(), node: nodeX, seq: after + 1, scopes: [{ kind: 'workspace' as const }] }],
+        copies: [],
         last: r.last + after + 1000,
       };
     };

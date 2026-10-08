@@ -19,12 +19,12 @@ import { join } from 'node:path';
 import type { BackendApp } from '../app/backend-app';
 import { PosError } from '../../core/contracts/errors';
 import { newId } from '../../core/domain/ids';
-import { analyzeDelete, CONTENT_GONE_STATUS, POS_DELIVERIES_HEADER, analyzeTransition, analyzeUpdate, CONFLICT_KIND_LABELS, contentKeySchema, leaveRequestSchema, SHARED_CONTENT_MAX_BYTES, parseHlc, PULL_TARGET_BYTES, sameValue, registerRequestSchema, type ConflictDetail, type ItemSnapshot, type UpdateAnalysis, pushRequestSchema, tokenRequestSchema, type PullResponse, type PushOutcome, type PushResponse, type RegisterResponse, type SyncOperation } from '../../core/sync';
+import { analyzeDelete, CONTENT_GONE_STATUS, POS_DELIVERIES_HEADER, analyzeTransition, analyzeUpdate, CONFLICT_KIND_LABELS, contentKeySchema, leaveRequestSchema, SHARED_CONTENT_MAX_BYTES, parseHlc, PULL_TARGET_BYTES, sameValue, registerRequestSchema, type ConflictDetail, type ItemSnapshot, type UpdateAnalysis, pushRequestSchema, tokenRequestSchema, type PullResponse, type PullResponseV2, type PushOutcome, type PushResponse, type RegisterResponse, type RowScope, type SyncOperation } from '../../core/sync';
 import { setAuthorityJournal, syncCapturePort } from '../modules/sync';
 import { accessService } from '../modules/access';
 import { replicatedFingerprints } from '../modules/sync/concordance';
 import { stateLabelOf } from '../modules/sync/service';
-import { resolveProjectPath, rowVerdict, scopedTables, type ScopeView, type ViaCache } from '../modules/sync/scopes';
+import { rowScopesOf, rowVerdict, scopedTables, type ScopeView, type ViaCache } from '../modules/sync/scopes';
 import { ContentStore } from './contents';
 import { contentReferenced, goneCode, publishKeys, shareKeyOfStopOrPurge, sharedProjectsOf, sweepCandidates, type ContentKey } from './shared-contents';
 import { isStationHistory, removeStationData, restoreWithoutStationData, stationDataOf } from '../modules/sync/station';
@@ -77,15 +77,18 @@ export interface SyncAuthority {
   /**
    * État initial servi au compte du jeton ; `reduced` : réduit à sa portée (R-48, lot L1). `reduced` du résultat dit
    * que l'état rendu a effectivement été réduit (posé en en-tête `x-pos-reduced` par le serveur ; jamais dans le corps
-   * binaire, leçon MC36-KS-1).
+   * binaire, leçon MC36-KS-1). `node` (protocole 2) : nœud lié au compte — la portée servie lui est enregistrée
+   * directement (`served_scope:<nœud>`, base du réalignement L2-c).
    */
-  snapshot(account: AuthorityAccount, opts?: { reduced?: boolean }): Promise<{ bytes: Buffer; seq: number; reduced?: boolean }>;
+  snapshot(account: AuthorityAccount, opts?: { reduced?: boolean; node?: string }): Promise<{ bytes: Buffer; seq: number; reduced?: boolean }>;
   push(account: AuthorityAccount, body: unknown): Promise<PushResponse>;
   /**
    * Opérations appliquées après `after`, filtrées à la portée du compte du jeton (R-48, lot L1) : seules les
    * opérations qui entrent dans sa vue sont servies ; les numéros des autres sont sautés (admis au tirage).
+   * `v2` + `node` (protocole 2, lot L2) : nœud lié au compte → tirage à l'intersection « portée servie à ce nœud » ∩
+   * « portée courante » et signal `scopeChanged` ; réponse `PullResponseV2`. Sans l'annonce « /2 » : forme 1 inchangée.
    */
-  pull(account: AuthorityAccount, after: number): Promise<PullResponse>;
+  pull(account: AuthorityAccount, after: number, opts?: { v2?: boolean; node?: string }): Promise<PullResponse | PullResponseV2>;
   issueToken(body: unknown): Promise<{ accountId: string; accountName: string; token: string }>;
   /** Identité du point (C7 (d)), rendue par `/v1/health` et `/v1/identity`. */
   readonly pointId: string;
@@ -209,6 +212,23 @@ export class PointAuthority implements SyncAuthority {
       const f = this.readTokens();
       f.nodes.push({ node, accountId: a.accountId, registeredAt: new Date().toISOString() });
       this.writeTokens(f);
+      // Portée servie à ce nœud (protocole 2, §B.1) : le dernier état initial servi au compte si la jonction vient de
+      // l'enregistrer (`snap_scope:<compte>`), la portée complète sinon (inscription de l'espace d'origine, qui tient
+      // tout). Le tirage v2 la compare à la portée courante (`scopeChanged`) ; un réalignement la réécrira (L2-c).
+      const snap = this.db.get<{ value: string }>(`SELECT value FROM sync_state WHERE key = ?`, `snap_scope:${a.accountId}`);
+      // Consommée à l'inscription : une portée de jonction n'est jamais réattribuée à un nœud inscrit plus tard sans
+      // nouvel état initial (il aurait la portée complète de l'espace dont il vient, pas celle d'une ancienne copie).
+      if (snap) this.db.run(`DELETE FROM sync_state WHERE key = ?`, `snap_scope:${a.accountId}`);
+      let projects: string[] | null = null;
+      if (snap) {
+        try {
+          const v = JSON.parse(snap.value) as { projects?: unknown };
+          if (Array.isArray(v.projects) && v.projects.every((p) => typeof p === 'string')) projects = v.projects as string[];
+        } catch {
+          /* valeur inattendue : portée complète ci-dessous */
+        }
+      }
+      this.writeServedScope(node, { accountId: a.accountId, projects: projects ?? this.allProjectIds() });
       return { node, seq: this.lastSeq(), accountId: a.accountId, accountName: a.accountName, lastEventId: this.lastContentEventId(), replicated: replicatedFingerprints(this.db, this.app.modules), pointId: this.pointId };
     });
   }
@@ -222,15 +242,25 @@ export class PointAuthority implements SyncAuthority {
    * toujours toutes les lignes ; un échec ne sert rien (le demandeur peut reprendre l'état complet, comportement
    * d'avant cette option). Tirage par compte (`pull`) : même portée, fait ici ; réalignement réduit : lot L2.
    */
-  snapshot(account: AuthorityAccount, opts?: { reduced?: boolean }): Promise<{ bytes: Buffer; seq: number; reduced?: boolean }> {
+  snapshot(account: AuthorityAccount, opts?: { reduced?: boolean; node?: string }): Promise<{ bytes: Buffer; seq: number; reduced?: boolean }> {
     return this.exclusive(async () => {
       const seq = this.lastSeq();
       const dir = mkdtempSync(join(tmpdir(), 'pos-point-etat-'));
       try {
         const file = join(dir, 'etat.zip');
         await this.app.call('backup.create', { destination: file });
-        if (!opts?.reduced) return { bytes: readFileSync(file), seq };
-        return { bytes: await this.reducedArchive(file, dir, account), seq, reduced: true };
+        // Nœud déclaré par le poste et attribué à ce compte (réalignement L2-c) : la portée servie est réécrite
+        // directement pour lui ; à la jonction (sans nœud) elle attend l'inscription (`snap_scope:<compte>`).
+        const node = typeof opts?.node === 'string' && this.readTokens().nodes.some((n) => n.node === opts.node && n.accountId === account.accountId) ? opts.node : null;
+        if (!opts?.reduced) {
+          this.noteServedSnapshot(account, this.allProjectIds(), node);
+          return { bytes: readFileSync(file), seq };
+        }
+        const readable = this.readableProjectsOf(account);
+        const bytes = await this.reducedArchive(file, dir, account, readable);
+        // Portée de l'état réellement servi, enregistrée seulement après sa fabrication (un échec ne sert rien).
+        this.noteServedSnapshot(account, [...readable].sort(), node);
+        return { bytes, seq, reduced: true };
       } finally {
         rmSync(dir, { recursive: true, force: true });
       }
@@ -252,9 +282,8 @@ export class PointAuthority implements SyncAuthority {
   }
 
   /** Archive réduite à la portée du compte (R-48, lot L1) : la copie réduite n'existe que dans le dossier de travail. */
-  private async reducedArchive(source: string, workDir: string, account: AuthorityAccount): Promise<Buffer> {
+  private async reducedArchive(source: string, workDir: string, account: AuthorityAccount, readableProjects: ReadonlySet<string>): Promise<Buffer> {
     const session = this.app.requireSession();
-    const readableProjects = this.readableProjectsOf(account);
     const prep = join(workDir, 'espace');
     await this.app.call('backup.restore', { path: source, directory: prep });
     removeStationData(prep, this.app.modules, 'initial-state');
@@ -686,13 +715,49 @@ export class PointAuthority implements SyncAuthority {
    * son numéro est sauté (admis au tirage, protocole 2 §A). Le balayage est fait par curseur sur tout le journal —
    * une suite d'opérations hors portée n'empêche pas de rendre les opérations servables au-delà ; `last` reste le
    * dernier numéro appliqué du point, que le poste adopte quand tout ce qui le précède lui est refusé.
+   *
+   * Protocole 2 (`opts.v2`, lot L2) : chaque opération servie porte sa portée (`scopes`, relevée des lignes qu'elle
+   * touche ou de la portée gardée au journal pour une ligne disparue) ; `copies` est rendu vide à ce lot. Avec un
+   * nœud **attribué à ce compte** (`opts.node`), le tirage tient de plus l'intersection « portée servie à ce nœud »
+   * (`served_scope:<nœud>`, gardée depuis l'inscription) ∩ « portée courante du compte » : un projet retiré au compte
+   * n'est plus remis ; un projet qui entre dans la copie par l'opération servie elle-même (`createdIds` : sa
+   * création) est remis et étend la portée servie. Servie ≠ courante : `scopeChanged` est rendu — le poste le
+   * consigne et pose `needs_realign` (le réalignement est L2-c ; rien n'est réaligné ici). Nœud absent ou non
+   * attribué : tirage à la portée courante, sans signal (comportement L1).
    */
-  pull(account: AuthorityAccount, after: number): Promise<PullResponse> {
+  pull(account: AuthorityAccount, after: number, opts?: { v2?: boolean; node?: string }): Promise<PullResponse | PullResponseV2> {
     return Promise.resolve().then(() => {
-      const view: ScopeView = { accountId: account.accountId, readableProjects: this.readableProjectsOf(account) };
+      const v2 = opts?.v2 === true;
+      const node =
+        v2 && typeof opts?.node === 'string' && this.readTokens().nodes.some((n) => n.node === opts.node && n.accountId === account.accountId) ? opts.node : null;
+      const current = this.readableProjectsOf(account);
+      const view: ScopeView = { accountId: account.accountId, readableProjects: current };
+      // Portée servie à ce nœud (protocole 2) : lue une fois ; étendue des projets entrés dans la copie par le tirage.
+      const served = node ? this.servedScopeOf(node, account.accountId) : null;
+      const extended = served ? new Set(served.projects) : null;
       const tables = this.pullScopeTables();
       const cache: ViaCache = new Map();
-      const ops: PullResponse['ops'] = [];
+      const ops: (SyncOperation & { seq: number; refs?: Record<string, string>; scopes?: RowScope[] })[] = [];
+      /** Admission d'une opération v2 : chaque portée servie est remise — espace : à tous ; compte : à ce compte ;
+       *  projet : lu par le compte, et (nœud suivi) servi à ce nœud ou entrant par l'opération elle-même. */
+      const admit = (scopes: RowScope[] | null, op: SyncOperation): scopes is RowScope[] =>
+        scopes !== null &&
+        scopes.every((s) =>
+          s.kind === 'workspace' ? true : s.kind === 'account' ? s.accountId === account.accountId : extended === null ? current.has(s.projectId) : current.has(s.projectId) && (extended.has(s.projectId) || op.createdIds.includes(s.projectId)),
+        );
+      const finish = (): PullResponse | PullResponseV2 => {
+        if (!v2) return { ops: ops as PullResponse['ops'], last: this.lastSeq() };
+        const out: PullResponseV2 = { ops: ops as PullResponseV2['ops'], copies: [], last: this.lastSeq() };
+        if (served && extended) {
+          const next = [...extended].sort();
+          if (next.length !== served.projects.length || next.some((p, i) => p !== served.projects[i])) this.writeServedScope(node!, { accountId: account.accountId, projects: next });
+          // §B.1 : servie ≠ courante (perte, ou gain non résorbé par ce tirage) — signalé ; le réalignement (L2-c)
+          // suit, jamais fait ici. Le signal est calculé à chaque tirage : idempotent par construction.
+          if (next.length !== current.size || !next.every((p) => current.has(p)))
+            out.scopeChanged = { served: { accountId: account.accountId, projects: next }, current: { accountId: account.accountId, projects: [...current].sort() } };
+        }
+        return out;
+      };
       let size = 0;
       let cursor = after;
       for (;;) {
@@ -704,15 +769,22 @@ export class PointAuthority implements SyncAuthority {
         for (const r of rows) {
           cursor = r.seq;
           const op = JSON.parse(r.op) as SyncOperation;
-          if (!this.opWithinScope(op, r.entities, view, tables, cache)) continue;
+          let scopes: RowScope[] | null = null;
+          if (v2) {
+            scopes = this.opScopes(op, r.entities, tables, cache);
+            if (!admit(scopes, op)) continue;
+          } else if (!this.opWithinScope(op, r.entities, view, tables, cache)) continue;
           const bytes = Buffer.byteLength(r.op) + (r.refs ? Buffer.byteLength(r.refs) : 0);
-          if (ops.length && size + bytes > this.pullTargetBytes) return { ops, last: this.lastSeq() };
-          ops.push({ ...op, seq: r.seq, ...refsField(r.refs) });
+          if (ops.length && size + bytes > this.pullTargetBytes) return finish();
+          ops.push({ ...op, seq: r.seq, ...refsField(r.refs), ...(v2 ? { scopes: scopes! } : {}) });
           size += bytes;
+          // Projet qui entre dans la copie par cette opération servie (sa création) : la portée servie au nœud
+          // s'étend — les opérations suivantes sur ce projet passent alors par l'intersection (§B.1).
+          if (extended && scopes) for (const s of scopes) if (s.kind === 'project' && current.has(s.projectId) && op.createdIds.includes(s.projectId)) extended.add(s.projectId);
         }
         if (ops.length >= 500 || rows.length < 500) break;
       }
-      return { ops, last: this.lastSeq() };
+      return finish();
     });
   }
 
@@ -755,18 +827,7 @@ export class PointAuthority implements SyncAuthority {
    * où une écriture d'espace est remise à tous.
    */
   private opWithinScope(op: SyncOperation, entitiesJson: string | null, view: ScopeView, tables: Map<string, { scope: TableScope; key: string }>, cache: ViaCache): boolean {
-    const candidates = new Set<string>();
-    for (const id of op.createdIds ?? []) candidates.add(id);
-    if (entitiesJson) {
-      try {
-        for (const id of JSON.parse(entitiesJson) as unknown[]) if (typeof id === 'string' && id.length <= ID_MAX_LENGTH) candidates.add(id);
-      } catch {
-        /* colonne illisible : les autres sources restent */
-      }
-    }
-    if (op.baseRevs && typeof op.baseRevs === 'object') for (const id of Object.keys(op.baseRevs)) if (id.length <= ID_MAX_LENGTH) candidates.add(id);
-    if (op.params && typeof op.params === 'object') for (const v of Object.values(op.params)) if (typeof v === 'string' && v.length <= ID_MAX_LENGTH) candidates.add(v);
-    for (const id of candidates) {
+    for (const id of this.candidatesOf(op, entitiesJson)) {
       let found = false;
       for (const [table, { scope, key }] of tables) {
         for (const row of this.db.all<Record<string, unknown>>(`SELECT * FROM ${table} WHERE ${key} = ? LIMIT 20`, id)) {
@@ -780,6 +841,105 @@ export class PointAuthority implements SyncAuthority {
       }
     }
     return true;
+  }
+
+  /**
+   * Portées servies d'une opération au protocole 2 (`op.scopes`, R-48 lot L2) : la liste des portées relevées des
+   * lignes à portée déclarée qu'elle désigne (`rowScopesOf` — même résolution que `rowVerdict`, sans décider pour un
+   * compte), ou de la portée gardée au journal pour une ligne disparue (`sync_entity_scope`). `null` : une ligne
+   * n'est remise à personne (« origine seule », « sans compte ») — l'opération entière est retenue. Une opération
+   * sans objet à portée déclarée porte `[{ kind: 'workspace' }]` : servie à tous.
+   */
+  private opScopes(op: SyncOperation, entitiesJson: string | null, tables: Map<string, { scope: TableScope; key: string }>, cache: ViaCache): RowScope[] | null {
+    const out: RowScope[] = [];
+    const seen = new Set<string>();
+    const push = (s: RowScope): void => {
+      const k = s.kind === 'workspace' ? 'w' : s.kind === 'project' ? `p${s.projectId}` : `a${s.accountId}`;
+      if (!seen.has(k)) {
+        seen.add(k);
+        out.push(s);
+      }
+    };
+    let touched = false;
+    for (const id of this.candidatesOf(op, entitiesJson)) {
+      let found = false;
+      for (const [table, { scope, key }] of tables) {
+        for (const row of this.db.all<Record<string, unknown>>(`SELECT * FROM ${table} WHERE ${key} = ? LIMIT 20`, id)) {
+          found = true;
+          const rs = rowScopesOf(this.db, scope, row, cache);
+          if (rs === null) return null;
+          for (const s of rs) push(s);
+        }
+      }
+      if (found) {
+        touched = true;
+        continue;
+      }
+      const remembered = this.db.get<{ scope: string }>('SELECT scope FROM sync_entity_scope WHERE entity_id = ?', id);
+      if (remembered) {
+        const memory = JSON.parse(remembered.scope) as EntityScopeMemory;
+        if (memory.origin || memory.noAccount) return null;
+        touched = true;
+        for (const p of memory.projects ?? []) push({ kind: 'project', projectId: p });
+        for (const a of memory.accounts ?? []) push({ kind: 'account', accountId: a });
+      }
+    }
+    if (!touched) push({ kind: 'workspace' });
+    return out;
+  }
+
+  /** Identifiants des objets touchés par l'opération (mêmes sources que `opWithinScope`). */
+  private candidatesOf(op: SyncOperation, entitiesJson: string | null): Set<string> {
+    const candidates = new Set<string>();
+    for (const id of op.createdIds ?? []) candidates.add(id);
+    if (entitiesJson) {
+      try {
+        for (const id of JSON.parse(entitiesJson) as unknown[]) if (typeof id === 'string' && id.length <= ID_MAX_LENGTH) candidates.add(id);
+      } catch {
+        /* colonne illisible : les autres sources restent */
+      }
+    }
+    if (op.baseRevs && typeof op.baseRevs === 'object') for (const id of Object.keys(op.baseRevs)) if (id.length <= ID_MAX_LENGTH) candidates.add(id);
+    if (op.params && typeof op.params === 'object') for (const v of Object.values(op.params)) if (typeof v === 'string' && v.length <= ID_MAX_LENGTH) candidates.add(v);
+    return candidates;
+  }
+
+  /** Portée servie à un nœud (`sync_state.served_scope:<nœud>`), liée au compte attendu ; `null` : non suivie. */
+  private servedScopeOf(node: string, accountId: string): { accountId: string; projects: string[] } | null {
+    const raw = this.db.get<{ value: string }>(`SELECT value FROM sync_state WHERE key = ?`, `served_scope:${node}`);
+    if (!raw) return null;
+    try {
+      const v = JSON.parse(raw.value) as { accountId?: unknown; projects?: unknown };
+      if (v.accountId !== accountId || !Array.isArray(v.projects) || !v.projects.every((p) => typeof p === 'string')) return null;
+      return { accountId: v.accountId, projects: v.projects as string[] };
+    } catch {
+      return null;
+    }
+  }
+
+  /** Portée servie à un nœud, (ré)écrite — inscription, extension au tirage, état initial de réalignement. */
+  private writeServedScope(node: string, scope: { accountId: string; projects: string[] }): void {
+    this.db.run(
+      `INSERT INTO sync_state (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+      `served_scope:${node}`,
+      JSON.stringify({ accountId: scope.accountId, projects: [...scope.projects].sort() }),
+    );
+  }
+
+  /** Tous les projets de l'espace du point (portée complète — inscription sans jonction réduite). */
+  private allProjectIds(): string[] {
+    return this.db.all<{ id: string }>('SELECT id FROM projects ORDER BY id').map((r) => r.id);
+  }
+
+  /**
+   * Portée du dernier état initial servi au compte (`snap_scope:<compte>`), lue par l'inscription qui suit ; et, pour
+   * un nœud lié (réalignement, L2-c), portée servie au nœud réécrite directement — la jonction elle-même n'a pas de
+   * nœud : l'inscription qui la suit reprend `snap_scope`.
+   */
+  private noteServedSnapshot(account: AuthorityAccount, projects: string[], node: string | null): void {
+    const value = JSON.stringify({ accountId: account.accountId, projects: [...projects].sort() });
+    this.db.run(`INSERT INTO sync_state (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, `snap_scope:${account.accountId}`, value);
+    if (node) this.writeServedScope(node, { accountId: account.accountId, projects });
   }
 
   /**
@@ -898,6 +1058,8 @@ export class PointAuthority implements SyncAuthority {
       const before = f.nodes.length;
       f.nodes = f.nodes.filter((n) => !(n.node === node && n.accountId === account.accountId));
       if (f.nodes.length !== before) this.writeTokens(f);
+      // Portée servie à ce nœud (protocole 2) : plus de nœud attribué, plus de portée suivie.
+      this.db.run(`DELETE FROM sync_state WHERE key = ?`, `served_scope:${node}`);
       return { node, left: f.nodes.length !== before };
     });
   }
@@ -1027,32 +1189,16 @@ interface EntityScopeMemory {
   noAccount?: boolean;
 }
 
-/** Portée d'une ligne d'une table à portée déclarée, résolue (chemins suivis) sans décider pour un compte. */
+/**
+ * Portée d'une ligne d'une table à portée déclarée, résolue (chemins suivis) sans décider pour un compte — la même
+ * résolution que `rowScopesOf` (L2 : une seule lecture des chemins, partagée entre la mémoire et le fil v2).
+ */
 function entityScopeOfRow(db: Db, scope: TableScope, row: Record<string, unknown>, cache: ViaCache): EntityScopeMemory {
-  switch (scope.kind) {
-    case 'project': {
-      const r = resolveProjectPath(db, row, scope.project, cache);
-      if (r === 'origin') return { origin: true };
-      if (r === 'workspace') return {};
-      return { projects: [r] };
-    }
-    case 'link': {
-      const projects: string[] = [];
-      for (const end of scope.ends) {
-        const r = resolveProjectPath(db, row, end, cache);
-        if (r === 'origin') return { origin: true };
-        if (r !== 'workspace') projects.push(r);
-      }
-      return projects.length ? { projects } : {};
-    }
-    case 'account': {
-      const v = row[scope.column];
-      if (typeof v !== 'string' || v === '' || (scope.noAccountValues ?? []).includes(v)) return { noAccount: true };
-      return { accounts: [v] };
-    }
-    default:
-      return {};
-  }
+  const rs = rowScopesOf(db, scope, row, cache);
+  if (rs === null) return scope.kind === 'account' ? { noAccount: true } : { origin: true };
+  const projects = rs.filter((s): s is { kind: 'project'; projectId: string } => s.kind === 'project').map((s) => s.projectId);
+  const accounts = rs.filter((s): s is { kind: 'account'; accountId: string } => s.kind === 'account').map((s) => s.accountId);
+  return { ...(projects.length ? { projects } : {}), ...(accounts.length ? { accounts } : {}) };
 }
 
 /** Union des portées résolues d'un même identifiant (plusieurs tables peuvent y répondre). */
