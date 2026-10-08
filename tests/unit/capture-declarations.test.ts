@@ -104,6 +104,11 @@ function walk(dir: string): string[] {
 
 describe('déclarations de réplication (P3-1)', () => {
   it('chaque table est déclarée au plus une fois ; toutes les tables du noyau sont déclarées', () => {
+    // Tables à lignes **posées** (lot L5, gel L5-0 REP-20261008-1715 §D1/D3) : du schéma de l'espace mais hors des
+    // trois listes — jamais rejouées (`replicatedTables`, concordance), jamais reproduites (`reproducedTables`),
+    // jamais propres au poste (`stationTables`) ; leur portée déclarée (`tableScopes`) les remet et les retire
+    // avec leur ligne parente.
+    const POSED = new Set(['link_ends']);
     const tables = tablesByModule();
     const declared = new Map<string, string>();
     const undeclared: string[] = [];
@@ -115,9 +120,10 @@ describe('déclarations de réplication (P3-1)', () => {
         expect(own.has(t), `table « ${t} » déclarée par « ${m.id} » sans lui appartenir`).toBe(true);
         declared.set(t, m.id);
       }
-      for (const t of own) if (!declared.has(t) && !t.startsWith('_')) undeclared.push(`${m.id}: ${t}`);
+      for (const t of own) if (!declared.has(t) && !t.startsWith('_') && !POSED.has(t)) undeclared.push(`${m.id}: ${t}`);
     }
-    const core = (tables.get('core') ?? []).filter((t) => !t.startsWith('_'));
+    for (const t of POSED) expect(declared.has(t), `table à lignes posées « ${t} » déclarée dans une liste de réplication`).toBe(false);
+    const core = (tables.get('core') ?? []).filter((t) => !t.startsWith('_') && !POSED.has(t));
     expect(core.length).toBeGreaterThan(0);
     for (const t of core) expect(declared.get(t), `table du noyau « ${t} » non déclarée`).toBe('core');
     console.info(`[P3-1] tables non encore déclarées (${undeclared.length}) :\n${undeclared.join('\n')}`);

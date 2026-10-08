@@ -340,6 +340,7 @@ export interface CoreResults {
   'items.transition': Item;
   'items.delete': Item;
   'items.restore': Item;
+  /** `toEnd` (additif, lot L5) : extrémité de remplacement servie quand l'objet cible est absent de la copie détenue. */
   'links.list': Link[];
   'links.create': Link;
   'links.delete': null;
