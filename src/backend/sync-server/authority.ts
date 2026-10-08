@@ -1057,9 +1057,13 @@ export class PointAuthority implements SyncAuthority {
       const f = this.readTokens();
       const before = f.nodes.length;
       f.nodes = f.nodes.filter((n) => !(n.node === node && n.accountId === account.accountId));
-      if (f.nodes.length !== before) this.writeTokens(f);
-      // Portée servie à ce nœud (protocole 2) : plus de nœud attribué, plus de portée suivie.
-      this.db.run(`DELETE FROM sync_state WHERE key = ?`, `served_scope:${node}`);
+      if (f.nodes.length !== before) {
+        this.writeTokens(f);
+        // Portée servie à ce nœud (protocole 2) : plus de nœud attribué, plus de portée suivie. Effacée seulement si
+        // le détachement a réellement eu lieu — un « leave » désignant le nœud d'un autre compte (refusé ci-dessus)
+        // ne doit jamais effacer la portée suivie de ce nœud (revue CTRL nº6, §c).
+        this.db.run(`DELETE FROM sync_state WHERE key = ?`, `served_scope:${node}`);
+      }
       return { node, left: f.nodes.length !== before };
     });
   }
