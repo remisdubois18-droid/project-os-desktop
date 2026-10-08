@@ -9,7 +9,7 @@
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, rmdirSync, statSync, writeFileSync } from 'node:fs';
-import type { Server } from 'node:http';
+import { createServer, request as httpRequest, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -27,7 +27,12 @@ const KIND = 'temoin_poste';
 let env: TestEnv;
 let server: Server | null = null;
 const authorities: PointAuthority[] = [];
+const relays: Server[] = [];
 afterEach(async () => {
+  for (const s of relays.splice(0)) {
+    s.closeAllConnections?.();
+    await new Promise<void>((r) => s.close(() => r()));
+  }
   if (server) {
     server.closeAllConnections?.();
     await new Promise<void>((r) => server!.close(() => r()));
@@ -36,6 +41,24 @@ afterEach(async () => {
   for (const a of authorities.splice(0)) a.close();
   env.cleanup();
 });
+
+/**
+ * Relais « point ancien » : retire `?reduced=1` des requêtes — un point d'avant le lot L1 ignore le paramètre et sert
+ * l'état complet (le retrait des données propres au poste est alors fait à la jonction, contexte `join`).
+ */
+async function oldPointRelay(url: string): Promise<string> {
+  const up = new URL(url);
+  const relay = createServer((req, res) => {
+    const u = httpRequest({ host: up.hostname, port: up.port, path: (req.url ?? '').replace('?reduced=1', ''), method: req.method, headers: req.headers }, (r) => {
+      res.writeHead(r.statusCode ?? 500, r.headers);
+      r.pipe(res);
+    });
+    req.pipe(u);
+  });
+  relays.push(relay);
+  await new Promise<void>((r) => relay.listen(0, '127.0.0.1', () => r()));
+  return `http://127.0.0.1:${(relay.address() as AddressInfo).port}`;
+}
 
 /**
  * Recette Windows RW2-K-1 : crée les dossiers un à un sous `dir` et rend, pour chaque entrée réellement créée, le nom
@@ -195,10 +218,13 @@ describe('K-14 : historique propre au poste retiré de la copie, plages gardées
     await o.a.call('sync.register');
     expect(await o.a.call('sync.node')).toMatchObject({ state: 'registered' });
 
-    // Une ligne de ce genre au point (écrite directement) : retirée de l'espace rejoint ; relevé cumulé (table reproduite).
+    // Une ligne de ce genre au point (écrite directement) : retirée de l'espace rejoint ; relevé cumulé (table
+    // reproduite). Jonction par un « point ancien » (relais sans `?reduced=1`) : l'état complet sert la ligne et le
+    // retrait est fait à la jonction — contexte `join` (un état réduit l'aurait déjà retirée, contexte
+    // `initial-state` relevé par le point).
     const sp = event(p, KIND);
     const b = app('Second-poste');
-    await b.call('sync.join', { url, profile: 'poste', token, directory: join(env.root, 'espaces', 'B') });
+    await b.call('sync.join', { url: await oldPointRelay(url), profile: 'poste', token, directory: join(env.root, 'espaces', 'B') });
     expect(kinds(b)).toEqual([]);
     expect(retiredStationEventRanges(b.requireSession().db).map((r) => [r.first, r.last, r.count, r.context])).toEqual([
       [s1, s2, 2, 'initial-state'],
