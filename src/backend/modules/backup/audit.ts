@@ -276,7 +276,11 @@ export class AuditService {
     const absentIn = (first: number, last: number) =>
       last - first + 1 - Number(this.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM events WHERE seq BETWEEN ? AND ?', first, last)?.n ?? 0);
     const groups: { first: number; last: number; terms: number }[] = [];
+    // Une plage `realign` (R-48, lot L2-c) recouvre par construction des lignes reportées, présentes sous de
+    // nouveaux numéros — elle n'explique rien et est exclue : une absence qu'elle recouvrirait reste une
+    // lacune signalée, jamais masquée sous un libellé « retirée » (retouche de coordination, REP-20261008-1900).
     for (const r of retiredStationEventRanges(this.db)
+      .filter((x) => x.context !== 'realign')
       .map((x) => ({ first: Math.max(1, x.first), last: Math.min(highest, x.last), count: x.count }))
       .filter((x) => x.first <= x.last)
       .sort((a, b) => a.first - b.first || a.last - b.last)) {
