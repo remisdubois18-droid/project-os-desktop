@@ -11,6 +11,8 @@ import type {
   AgendaPoint,
   Attachment,
   Attendance,
+  GuestMeetingDocument,
+  GuestMeetingSummary,
   MeetingDetail,
   MeetingProposal,
   MeetingsConfigState,
@@ -30,6 +32,7 @@ import { toIsoDate } from '../../../core/domain/dates';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import { newId } from '../../../core/domain/ids';
 import { findType, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
+import { buildGuestDocument } from '../../../core/meetings/guest';
 import { buildMinutes } from '../../../core/meetings/minutes';
 import { buildPreparation, meetingDate } from '../../../core/meetings/preparation';
 import { meetingTypeOf, resolveMeetingsConfig } from '../../../core/meetings/config';
@@ -71,6 +74,10 @@ interface ParticipantRow {
   name: string;
   role: string | null;
   attendance: Attendance;
+  /** Compte de l'équipe relié (invitation R-48, `meetings.0002`) ; NULL : nom libre. */
+  account_id: string | null;
+  /** Nom courant du compte relié (jointure `access_accounts`) ; NULL : sans compte ou compte disparu. */
+  account_name?: string | null;
 }
 interface AttachmentRow {
   id: string;
@@ -126,10 +133,14 @@ const toAgenda = (r: AgendaRow): AgendaPoint => ({
 const toParticipant = (r: ParticipantRow): Participant => ({
   id: r.id,
   meetingId: r.meeting_id,
-  name: r.name,
+  // Compte relié : le nom affiché est celui du compte, renommage suivi (R-48 L4.2) ; le nom stocké reste
+  // le repli si le compte venait à manquer de la table (données reçues avant le compte).
+  name: r.account_name ?? r.name,
   role: r.role,
   attendance: r.attendance,
   position: Number(r.position),
+  member: r.account_id !== null,
+  accountId: r.account_id,
 });
 const toDraft = (r: DraftRow): MinutesDraft => ({
   meetingId: r.meeting_id,
@@ -286,8 +297,20 @@ export class MeetingService {
     return this.s.db.all<AgendaRow>('SELECT * FROM meeting_agenda WHERE meeting_id = ? ORDER BY position', meetingId).map(toAgenda);
   }
 
+  /**
+   * Participants avec nom courant du compte relié : jointure sur `access_accounts` (table du module `access`,
+   * lue en SQL comme le fait `recordings` — aucun import inter-modules, frontière respectée). Un compte
+   * renommé est suivi ; un compte disparu laisse le nom stocké en repli.
+   */
   private participants(meetingId: string): Participant[] {
-    return this.s.db.all<ParticipantRow>('SELECT * FROM meeting_participants WHERE meeting_id = ? ORDER BY position', meetingId).map(toParticipant);
+    return this.s.db
+      .all<ParticipantRow>(
+        `SELECT p.*, a.name AS account_name FROM meeting_participants p
+         LEFT JOIN access_accounts a ON a.id = p.account_id
+         WHERE p.meeting_id = ? ORDER BY p.position`,
+        meetingId,
+      )
+      .map(toParticipant);
   }
 
   private toAttachment(r: AttachmentRow): Attachment {
@@ -590,9 +613,29 @@ export class MeetingService {
   /* ------------------------------------------------------------ Participants */
 
   private participantRow(id: string): ParticipantRow {
-    const row = this.s.db.get<ParticipantRow>('SELECT * FROM meeting_participants WHERE id = ?', id);
+    const row = this.s.db.get<ParticipantRow>(
+      `SELECT p.*, a.name AS account_name FROM meeting_participants p
+       LEFT JOIN access_accounts a ON a.id = p.account_id
+       WHERE p.id = ?`,
+      id,
+    );
     if (!row) throw new PosError('NOT_FOUND', 'Participant introuvable.', { id });
     return row;
+  }
+
+  /**
+   * Compte à relier à un participant (invitation R-48, lot L4.2) : le compte doit exister et être **actif** —
+   * un compte inactif ne reçoit jamais d'accès dérivé, donc inviter un compte désactivé serait sans effet.
+   */
+  private accountForInvitation(accountId: string): { id: string; name: string } {
+    const account = this.s.db.get<{ id: string; name: string; active: number }>('SELECT id, name, active FROM access_accounts WHERE id = ?', accountId);
+    if (!account) throw new PosError('NOT_FOUND', 'Compte introuvable.', [{ path: 'accountId', message: 'Compte introuvable.' }]);
+    if (!account.active) {
+      throw new PosError('VALIDATION', `Le compte « ${account.name} » est désactivé : réactivez-le avant de l’inviter à une réunion.`, [
+        { path: 'accountId', message: 'Compte désactivé.' },
+      ]);
+    }
+    return { id: account.id, name: account.name };
   }
 
   private assertUniqueName(meetingId: string, name: string, selfId?: string): void {
@@ -600,47 +643,99 @@ export class MeetingService {
     if (clash) throw new PosError('CONFLICT', `« ${name} » figure déjà parmi les participants.`);
   }
 
-  addParticipant(params: { meetingId: string; name: string; role?: string | undefined; attendance?: Attendance | undefined }): Participant {
+  /**
+   * Participant ajouté : nom libre (`name`, Q-8) ou compte de l'équipe invité (`accountId`, R-48 L4.2). Un
+   * compte relié donne à ce compte la lecture dérivée de la réunion (port `meetingGuests`) ; l'événement porte
+   * `accountId` pour la remise de la copie (L4.4+).
+   */
+  addParticipant(params: { meetingId: string; name?: string | undefined; role?: string | undefined; attendance?: Attendance | undefined; accountId?: string | undefined }): Participant {
     return this.s.tx(() => {
       const c = this.context(params.meetingId);
       this.assertContentWritable(c);
       this.ensureDetails(c);
-      const name = params.name.trim();
+      const account = params.accountId === undefined ? null : this.accountForInvitation(params.accountId);
+      const free = params.name?.trim() ?? '';
+      if (account && free && free !== account.name) {
+        throw new PosError('VALIDATION', `Le nom affiché d’un participant relié à un compte est celui du compte (« ${account.name} »).`, [
+          { path: 'name', message: `Le nom attendu est « ${account.name} ».` },
+        ]);
+      }
+      const name = account?.name ?? free;
+      if (!name) {
+        throw new PosError('VALIDATION', 'Indiquez un nom ou un compte de l’équipe à inviter.', [{ path: 'name', message: 'Nom obligatoire sans compte relié.' }]);
+      }
       this.assertUniqueName(c.meeting.id, name);
       const position = Number(this.s.db.get<{ p: number | null }>('SELECT MAX(position) AS p FROM meeting_participants WHERE meeting_id = ?', c.meeting.id)?.p ?? 0) + 1;
       const id = newId();
       this.s.db.run(
-        'INSERT INTO meeting_participants (id, meeting_id, position, name, role, attendance) VALUES (?, ?, ?, ?, ?, ?)',
+        'INSERT INTO meeting_participants (id, meeting_id, position, name, role, attendance, account_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
         id,
         c.meeting.id,
         position,
         name,
         params.role?.trim() || null,
         params.attendance ?? 'unknown',
+        account?.id ?? null,
       );
       this.touch(c.meeting.id);
-      this.record(c, 'participant_added', `Participant ajouté : ${name}`, { participantId: id });
+      this.record(c, 'participant_added', `Participant ajouté : ${name}`, { participantId: id, accountId: account?.id ?? null });
       return toParticipant(this.participantRow(id));
     });
   }
 
-  updateParticipant(params: { id: string; name?: string | undefined; role?: string | null | undefined; attendance?: Attendance | undefined }): Participant {
+  /**
+   * Modification d'un participant, dont la liaison à un compte (R-48 L4.2) : `accountId` = inviter un compte
+   * actif ou changer de compte ; `null` = délier (retrait de l'invitation). Le nom affiché d'un participant
+   * relié est celui du compte : refuser un `name` différent plutôt que le garder en silence. Le retrait
+   * d'invitation est signalé à l'historique par `withdrawnAccountId` (L4.5 y lira les retraits de copie).
+   */
+  updateParticipant(params: { id: string; name?: string | undefined; role?: string | null | undefined; attendance?: Attendance | undefined; accountId?: string | null | undefined }): Participant {
     return this.s.tx(() => {
       const row = this.participantRow(params.id);
       const c = this.context(row.meeting_id);
       this.assertContentWritable(c);
-      const name = params.name?.trim() || row.name;
-      if (name !== row.name) this.assertUniqueName(c.meeting.id, name, row.id);
+      const previousAccountId = row.account_id;
+      let nextAccountId = previousAccountId;
+      let nextAccountName: string | null = row.account_name ?? null;
+      if (params.accountId !== undefined) {
+        if (params.accountId === null) {
+          nextAccountId = null;
+          nextAccountName = null;
+        } else if (params.accountId !== previousAccountId) {
+          const account = this.accountForInvitation(params.accountId);
+          nextAccountId = account.id;
+          nextAccountName = account.name;
+        }
+      }
+      // Nom stocké : celui du compte tant qu'un compte est relié ; à la déliaison, repli sur le dernier nom
+      // connu du compte (jointure), puis le nom stocké ; un `name` fourni prime alors.
+      const name = nextAccountId ? (nextAccountName ?? row.name) : params.name?.trim() || (params.accountId === null ? (row.account_name ?? row.name) : row.name);
+      if (params.name !== undefined && nextAccountId && params.name.trim() !== name) {
+        throw new PosError('VALIDATION', 'Le nom affiché d’un participant relié à un compte est celui du compte.', [
+          { path: 'name', message: `Le nom attendu est « ${name} ».` },
+        ]);
+      }
+      if (name !== (row.account_name ?? row.name)) this.assertUniqueName(c.meeting.id, name, row.id);
       const role = params.role === undefined ? row.role : params.role?.trim() || null;
       const attendance = params.attendance ?? row.attendance;
-      if (name === row.name && role === row.role && attendance === row.attendance) return toParticipant(row);
-      this.s.db.run('UPDATE meeting_participants SET name = ?, role = ?, attendance = ? WHERE id = ?', name, role, attendance, row.id);
+      if (name === row.name && role === row.role && attendance === row.attendance && nextAccountId === previousAccountId) return toParticipant(row);
+      this.s.db.run('UPDATE meeting_participants SET name = ?, role = ?, attendance = ?, account_id = ? WHERE id = ?', name, role, attendance, nextAccountId, row.id);
       this.touch(c.meeting.id);
-      this.record(c, 'participant_updated', `Participant modifié : ${name}`, { participantId: row.id, attendance });
+      const linkNote = nextAccountId === previousAccountId ? '' : previousAccountId === null ? ' (compte invité)' : nextAccountId === null ? ' (compte délié)' : ' (compte changé)';
+      this.record(c, 'participant_updated', `Participant modifié : ${name}${linkNote}`, {
+        participantId: row.id,
+        attendance,
+        accountId: nextAccountId,
+        ...(previousAccountId !== null && previousAccountId !== nextAccountId ? { withdrawnAccountId: previousAccountId } : {}),
+      });
       return toParticipant(this.participantRow(row.id));
     });
   }
 
+  /**
+   * Participant retiré. Compte relié : la ligne disparait, l'invitation prend fin — `withdrawnAccountId` dans
+   * l'événement est le signal déterministe que la remise (L4.4+) lira pour retirer la copie de ce compte.
+   */
   removeParticipant(id: string): null {
     return this.s.tx(() => {
       const row = this.participantRow(id);
@@ -648,7 +743,7 @@ export class MeetingService {
       this.assertContentWritable(c);
       this.s.db.run('DELETE FROM meeting_participants WHERE id = ?', id);
       this.touch(c.meeting.id);
-      this.record(c, 'participant_removed', `Participant retiré : ${row.name}`, { participantId: id });
+      this.record(c, 'participant_removed', `Participant retiré : ${row.account_name ?? row.name}`, { participantId: id, withdrawnAccountId: row.account_id });
       return null;
     });
   }
@@ -967,5 +1062,55 @@ export class MeetingService {
       this.record(c, 'minutes_published', `Compte rendu publié (version ${version})${motive ? ` — ${motive}` : ''}`, { version, minutesId: id });
       return toVersion(this.s.db.get<MinutesRow>('SELECT * FROM meeting_minutes WHERE id = ?', id)!);
     });
+  }
+
+  /* ------------------------------------------------------------ Invités et copies (R-48, lot L4) */
+
+  /**
+   * Document de la réunion pour un invité (`MeetingGuestPorts.guestDocument`, L4.3) : construit par
+   * `buildGuestDocument` (noyau, déterministe) — intitulés neutres des points repris d'un élément, compte
+   * rendu et brouillon tels quels, métadonnées seules des pièces jointes. `null` si l'identifiant n'est pas
+   * une réunion (inconnue, objet d'un autre trait, supprimée) — jamais d'erreur au port.
+   */
+  guestDocument(meetingId: string): GuestMeetingDocument | null {
+    let c: MeetingContext;
+    try {
+      c = this.context(meetingId);
+    } catch (e) {
+      if (PosError.is(e)) return null;
+      throw e;
+    }
+    const details = this.details(meetingId);
+    const draft = this.draft(meetingId);
+    return buildGuestDocument({
+      method: c.def,
+      meeting: c.meeting,
+      projectName: c.project.name,
+      meetingTypeLabel: meetingTypeOf(c.config.config, details?.meeting_type).label,
+      category: c.category,
+      date: meetingDate(c.def, c.meeting),
+      generalNotes: details?.general_notes ?? '',
+      agenda: this.agenda(meetingId),
+      participants: this.participants(meetingId),
+      attachments: this.attachments(meetingId),
+      produced: this.produced(c),
+      minutesDraft: draft,
+      minutesVersions: this.versions(meetingId),
+      computedAt: this.s.now(),
+    });
+  }
+
+  /**
+   * « Réunions où je suis invité » (R-48) : liste les **copies de réunion reçues** par ce poste. Aucune copie
+   * n'est encore remise ni tenue (livraison L4.4+, tables de copies L4.5) : refus lisible plutôt qu'une liste
+   * vide qui ferait croire qu'aucune invitation n'existe.
+   */
+  listInvited(_params: { from?: string | undefined; to?: string | undefined; limit?: number | undefined }): GuestMeetingSummary[] {
+    throw new PosError('VALIDATION', '« Réunions où vous êtes invité » arrive avec la remise des réunions invitées : ce poste n’en détient encore aucune copie.');
+  }
+
+  /** Copie de lecture d'une réunion invitée : aucune copie n'est remise à ce lot — document absent proprement. */
+  getGuestCopy(meetingId: string): GuestMeetingDocument {
+    throw new PosError('NOT_FOUND', 'Aucune copie de cette réunion n’est remise à ce poste.', { meetingId });
   }
 }

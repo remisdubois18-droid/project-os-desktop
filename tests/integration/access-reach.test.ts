@@ -32,7 +32,9 @@ const guestsStub: BackendModule = {
 async function setup(withGuests = true) {
   guests.clear();
   env = testEnv();
-  const app = env.makeApp(withGuests ? { modules: [...BACKEND_MODULES, guestsStub] } : {});
+  // Le bouchon en tête : `guestPort` d'access lit le premier module déclarant `meetingGuests` — depuis L4.3 le
+  // vrai module des réunions en fournit un ; le bouchon doit donc le précéder pour rester celui lu ici.
+  const app = env.makeApp(withGuests ? { modules: [guestsStub, ...BACKEND_MODULES] } : {});
   const dir = join(env.workspacesDir, 'ws');
   await app.call('workspace.create', { directory: dir, name: 'Équipe' });
   const alpha = await app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
