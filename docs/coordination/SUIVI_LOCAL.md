@@ -327,6 +327,6 @@ Premier `npm run verify` post-MC93/94/95 : 5 fichiers, 6 essais en echec (2922 r
 
 | Agent | Mission | Branche / worktree |
 |---|---|---|
-| (a lancer) | **L5-2** : extrémités de remplacement servies avec leur lien (verdict, tirage `link-end`, application directe) — bloquant CTRL n7 | `devin/k-l5-2` / `k-afef7f9ea98c` |
+| `2b349777` | **L5-2** : extrémités de remplacement servies avec leur lien (verdict, tirage `link-end`, application directe) — bloquant CTRL n7 | `devin/k-l5-2` / `k-afef7f9ea98c` |
 
 - Arbitrage : `REP-20261008-2130-K-L5-2.md` (gel `REP-20261008-1715` applique, capacite annoncee au tirage precisee).
