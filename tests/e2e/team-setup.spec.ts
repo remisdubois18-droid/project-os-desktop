@@ -393,7 +393,9 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
     await welcome.getByLabel('Dossier où placer l’espace rejoint').fill(join(s2.workspaces, 'Rejoint'));
     await welcome.getByRole('button', { name: 'Rejoindre l’équipe' }).click();
     // Jeton révoqué plus haut : le point refuse, l'accueil reste affiché.
-    await expect(welcome.getByRole('alert')).toContainText('Le point refuse de fournir son état');
+    // Depuis L2-a/b (protocole 2), le jeton est refusé dès la porte de santé du point (FORBIDDEN),
+    // avant même la demande d'état — le message nomme le jeton plutôt que l'état.
+    await expect(welcome.getByRole('alert')).toContainText('Le point refuse ce jeton');
     await welcome.getByLabel('Jeton de votre compte').fill(bobToken2);
     await watchJoinToasts(second.page);
     await welcome.getByRole('button', { name: 'Rejoindre l’équipe' }).click();
