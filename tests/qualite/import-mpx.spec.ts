@@ -54,8 +54,8 @@ test('planification MPX : « ; », mois/jour/année, séparateur « . », date a
   await expect(counts.locator('[data-count="create"]')).toHaveText('3 à créer');
   console.log('Synthèse :', await counts.innerText());
   await expect(page.locator('.imports-preview tr[data-status="error"]')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Importer 3 ligne(s)' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Import terminé' })).toContainText('3 créé(s)');
+  await page.getByRole('button', { name: 'Importer 3 lignes' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Import terminé' })).toContainText('3 créés');
   const project = (await api<{ id: string; name: string }[]>(page, 'projects.list', undefined)).find((p) => p.name === 'Planning US')!;
   const items = await api<{ title: string; fields: Record<string, unknown> }[]>(page, 'items.list', { projectId: project.id });
   const dates = Object.fromEntries(items.map((i) => [i.title, [i.fields.debut, i.fields.echeance]]));
