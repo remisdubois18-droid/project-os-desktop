@@ -95,8 +95,10 @@ export async function arreterProcessus(proc: ChildProcess): Promise<void> {
  * (`playwright-core/lib/server/electron/loader.js`) et rend le coffre du poste indisponible sous Linux quel que soit le
  * trousseau. Même binaire, mêmes variables que `tests/e2e/app.ts` (`launch`), connexion à l'interface par CDP.
  * Pas d'accès au processus principal (dialogues natifs non simulables) : réservé aux parcours qui n'en ont pas besoin.
+ * `proc` : le processus Electron lancé (numéro, sortie) — pour attendre une fermeture applicative (variante N2 de L7 :
+ * `page.close()` laisse l'application quitter d'elle-même et écrire son coffre, ce qu'un `kill` immédiat empêche).
  */
-export async function launchAvecCoffre(s: Sandbox): Promise<{ page: Page; close: () => Promise<void> }> {
+export async function launchAvecCoffre(s: Sandbox): Promise<{ page: Page; proc: ChildProcess; close: () => Promise<void> }> {
   const { spawn } = await import('node:child_process');
   const { chromium } = await import('@playwright/test');
   const electronPath = (await import('electron')).default as unknown as string;
@@ -138,11 +140,27 @@ export async function launchAvecCoffre(s: Sandbox): Promise<{ page: Page; close:
   }
   return {
     page,
+    proc,
     close: async () => {
       await browser!.close().catch(() => undefined);
       await arreter();
     },
   };
+}
+
+/**
+ * Attend la fin naturelle d'un processus lancé (après `page.close()`, qui laisse l'application quitter d'elle-même) ;
+ * rend `false` au-delà du délai — l'appelant décide alors de l'arrêt (`close()`, qui tue si besoin).
+ */
+export function attendreFin(proc: ChildProcess, ms = 30_000): Promise<boolean> {
+  if (proc.exitCode !== null || proc.signalCode !== null) return Promise.resolve(true);
+  return new Promise((r) => {
+    const t = setTimeout(() => r(false), ms);
+    proc.once('exit', () => {
+      clearTimeout(t);
+      r(true);
+    });
+  });
 }
 
 /** Jeton d'amorçage jetable du point de synchronisation des parcours de Q (aucun secret réel). */
@@ -151,8 +169,10 @@ export const BOOT = 'jeton-amorcage-qualite-0123456789-abcdef-jetable';
 /**
  * Point de synchronisation réel : construit par esbuild depuis `src/backend/sync-server/main.ts` (sources jamais
  * modifiées), lancé en processus séparé sur la boucle locale, dossier `dir`, état initial = archive de sauvegarde.
+ * `archive` absente : le dossier de données contient déjà l'espace du point (redémarrage, variante N1 de L7).
+ * `opts.port` : port imposé (`POS_SYNC_PORT` fixe — redémarrage à la même adresse) ; défaut 0 : port libre.
  */
-export async function startPoint(dir: string, archive: string): Promise<{ proc: ChildProcess; url: string; log: string[]; stop: () => Promise<void> }> {
+export async function startPoint(dir: string, archive?: string, opts: { port?: number } = {}): Promise<{ proc: ChildProcess; url: string; log: string[]; stop: () => Promise<void> }> {
   const entry = join(dir, 'point.cjs');
   await build({
     entryPoints: [resolve('src/backend/sync-server/main.ts')],
@@ -166,7 +186,7 @@ export async function startPoint(dir: string, archive: string): Promise<{ proc: 
   });
   const log: string[] = [];
   const proc = spawn(process.execPath, [entry], {
-    env: { ...process.env, POS_SYNC_TOKEN: BOOT, POS_SYNC_HOST: '127.0.0.1', POS_SYNC_PORT: '0', POS_SYNC_DATA: join(dir, 'donnees'), POS_SYNC_ARCHIVE: archive },
+    env: { ...process.env, POS_SYNC_TOKEN: BOOT, POS_SYNC_HOST: '127.0.0.1', POS_SYNC_PORT: String(opts.port ?? 0), POS_SYNC_DATA: join(dir, 'donnees'), ...(archive === undefined ? {} : { POS_SYNC_ARCHIVE: archive }) },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   // Point non démarré (délai de 30 s, arrêt) : le processus lancé ici est arrêté et attendu avant de propager l'erreur
@@ -204,6 +224,20 @@ export interface EquipeDeuxPostes {
   camille: { id: string };
   lou: { id: string };
   obs: { id: string };
+  /**
+   * Point réel de l'équipe (processus séparé, dossier propre au test). `stop()` arrête le **processus** (coupure
+   * réseau simulée par disparition du point, variante N1 de L7 — pas l'arrêt par l'écran) ; `restart()` relance un
+   * point sur le MÊME dossier de données (`POS_SYNC_DATA`) et le MÊME port (`POS_SYNC_PORT` fixe) : même adresse,
+   * état repris. Le processus relancé est arrêté à la fin du scénario comme le premier.
+   */
+  point: {
+    /** Adresse du point (inchangée après `restart`). */
+    readonly url: string;
+    /** Dossier propre au point (`donnees/` : jetons et nœuds attribués — `jetons-des-comptes.json`, relu à chaque requête). */
+    readonly dir: string;
+    stop: () => Promise<void>;
+    restart: () => Promise<void>;
+  };
 }
 
 /**
@@ -254,7 +288,20 @@ export async function equipeDeuxPostes(
     await api(pb, 'access.selectAccount', { accountId: lou.id });
     await pb.reload();
     await expect(pb.locator('.sidebar-ws-name')).toHaveText('Équipe Q');
-    await corps({ pa, pb, project, camille, lou, obs });
+    const url = point.url;
+    const controle = {
+      url,
+      dir: pointDir,
+      stop: async () => {
+        await point?.stop();
+      },
+      // Redémarrage à la même adresse : même dossier de données (l'espace du point y est déjà, aucune archive) et
+      // port imposé (`point` réassigné : le finally arrête le processus courant, quel qu'il soit).
+      restart: async () => {
+        point = await startPoint(pointDir, undefined, { port: Number(new URL(url).port) });
+      },
+    };
+    await corps({ pa, pb, project, camille, lou, obs, point: controle });
   } finally {
     await A.close();
     await B.close();
