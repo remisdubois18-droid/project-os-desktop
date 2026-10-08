@@ -1371,6 +1371,15 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Écarts et suites : `9179b91e` clos (historique, consigné) ; nit `reduced.ts:117-118` corrigé par la coordination (commentaire `BEFORE DELETE` exact) ; nit `served_scope.accountId` pouvant rester périmé après ré-inscription sous un autre compte → consigné pour le lot L1 suivant (`pull` filtré) ; entrées `LIVRAISONS.md` ajoutées par la présente entrée.
 - Demandes portées : K (suite L1 : `pull` filtré par compte + portée par opération au point en lisant `served_scope`, y compris sa péremption au changement de compte ; règle P-6 sur les fichiers de N si le garde-fou exige une admission nouvelle) ; M (déclarer la portée des tables `recordings*`/`recording_consents` si elles doivent tenir dans un état réduit — la reprise sans `?reduced=1` masque ce trou) ; Q (relance humaine Windows : micro réel, Office, installateur signé).
 
+### LIV-20261008-2100-K — Moment C MC105 : L4.4/4.5 copies de réunion servies au point, lecture des copies (journal réduit, R-42)
+
+- Origine : sous-agent `7360c057` (relance de `5d9e6e7c`, annulé), commit `b4b130a5` sur `devin/k-l4-45` (base `15ed58c3`, fusion directe).
+- Revue (orchestrateur, diff complet) : **levée** — 10 fichiers, +628/−55. **L4.4** : `replication` déclarée (7 tables `meeting_*`, `meeting_attachments` en `managedFiles`) ; `addAttachment` non captée à juste titre (motif `local-path`) ; identifiants imposés au rejeu (`newEntityId`). **Émission au point** : `meetingCopies` à chaque tirage v2 avec nœud attribué — invité actif (`guestsOf` ou SQL équivalent) **non lecteur du projet** seulement ; `guestDocument` construit au point ; empreinte hors `computedAt` ; mémoire durable `sync_state.meeting_copies:<nœud>` liée au compte ; `withdraw` seulement pour remises connues ; borne 1000 correctement comptée ; effacée au `leave`. **L4.5** : `listInvited`/`getGuestCopy` lisent `sync_copy_documents` — schéma relu à la lecture (fail-closed), bornes/ordre déterministes, `NOT_FOUND` propre.
+- Écarts de périmètre **ratifiés** : `catalog.ts` (COORD) modifié par l'agent — entrées `always` correctes et nécessaires (méthodes sans entrée depuis L4.1) ; `service.ts` (fichier L2-g) touché en commentaires seulement.
+- Contrôle : sur l'assemblage — meetings-copies 2/2 (rejeu horloge fixe + chaîne poste→point→poste complète), meetings-guests, portees-declarees, sync-replication, access-reach, meetings **37/37** ; typecheck + lint:boundaries exit 0. Agent : 161/161 régressions sync/meetings/access.
+- Intégration **locale** : `b4b130a5`. Limites : copies `item`/`project` encore vides ; fichiers gérés = déclaration seule (C5/FileRef) ; jeton perdu → documents de copie gardés (comportement L2-f).
+- Livraison : aucune session Cloud ; arbitrages `REP-20261008-1800-K-L4.md` + `REP-20261008-1945-K-L4-45.md`.
+
 ### LIV-20261008-1930-K — Moment C MC104 : L2-d/e/f hors-portée au journal, copies reçues, documents de copie (journal réduit, R-42)
 
 - Origine : sous-agent `32ddfe12`, commit `1dc9469a` sur `devin/k-l2def` (base `6e26eb18` = L2-c, fusion `af5f9b19`).
