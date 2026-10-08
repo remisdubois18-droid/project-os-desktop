@@ -144,4 +144,10 @@ Verdicts : b851660d, 7eddfc80, 5a8cc062, 39b8add7, c65c8cb9, 4c189ad8, 87aa999c,
 - Controle des chevauchements EC-63 execute sur l'assemblage : **aucun chevauchement** ; verdict automatique operationnel sur les branches `devin/*`.
 - `npm run verify` complet relance sur `f62f8353` en arriere-plan (journal `$env:TEMP\verify-f62f8353.log`).
 
-Reste : L1 (pull filtre par compte + portee par operation au point, lecture de `served_scope`), puis L2 (dossier de conception `dossier-l2.txt` pret).
+### Revue CTRL nº3 (rapport .git/devin-parallel/ctrl-afef7f9ea98c/rapport-revue-3.txt)
+
+- Verdicts : MC93, MC94, P-6 (`f62f8353`), MC95, suivi — **CONFORMES** avec preuves fichier:ligne ; revue devenue **complete** apres execution par l'orchestrateur des trois commandes (overlaps aucun chevauchement, verifier-guide vert, vitest cibles verts).
+- Suites appliquees : nit `reduced.ts:117-118` corrige (commentaire `BEFORE DELETE` exact) ; entrees `LIVRAISONS.md` ajoutees pour MC93/94/95 et cette revue.
+- **A consigner pour le lot L1 suivant** : `served_scope.accountId` peut rester perime apres une re-inscription en place sous un autre compte (`register` pose `token_account` sans toucher `served_scope`) ; latent — rien ne lit encore `served_scope`, a traiter avec le `pull` filtre.
+
+Reste : L1 (pull filtre par compte + portee par operation au point, lecture de `served_scope` + sa peremption au changement de compte), puis L2 (dossier de conception `dossier-l2.txt` pret). Trou connu masque par la reprise `?reduced=1` : les tables `recordings*`/`recording_consents` de M n'ont pas de portee declaree — un etat reduit sur un espace qui en contient est refuse par `foreign_key_check` et retombe en etat complet ; a declarer par M si elles doivent tenir dans un etat reduit.
