@@ -50,8 +50,8 @@ test('UTF-16 LE avec BOM (« Texte Unicode » d’Excel, tabulations) : détect�
   await expect(page.getByLabel('Destination de la colonne « Échéance »')).toHaveValue('field:echeance');
   await page.getByRole('button', { name: 'Voir l’aperçu' }).click();
   await expect(page.getByRole('list', { name: 'Synthèse de l’aperçu' }).locator('[data-count="create"]')).toHaveText('2 à créer');
-  await page.getByRole('button', { name: 'Importer 2 ligne(s)' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Import terminé' })).toContainText('2 créé(s)');
+  await page.getByRole('button', { name: 'Importer 2 lignes' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Import terminé' })).toContainText('2 créés');
   await app.close();
 
   ({ app, page } = await launch(s));
