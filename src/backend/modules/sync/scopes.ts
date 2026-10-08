@@ -254,3 +254,56 @@ export function rowScopesOf(db: ScopeReader, scope: TableScope, row: Record<stri
     }
   }
 }
+
+/* ---------------------------------------------------- « Remis avec extrémité » (lot L5-2) */
+
+/**
+ * Décision prise **au point** à la réduction (L5-2, gel L5-0 §D1/D2) : une ligne à portée `link` que `rowVerdict`
+ * refuse (`out-of-scope`) est gardée **avec** l'extrémité de remplacement posée par l'appelant quand sa première
+ * extrémité est en vue (projet propriétaire du lien servi) et que la seconde désigne un objet d'un projet
+ * **hors** vue — la charge D8 est alors calculable. Toute autre figure reste au verdict d'origine et la ligne est
+ * retirée : première extrémité hors vue, ou seconde extrémité « origine seule » (jonction absente — la charge
+ * n'est pas calculable au point). `rowVerdict` est inchangé : ce prédicat ne joue qu'après lui, sur `links`.
+ */
+export function linkServedWithEnd(db: ScopeReader, scope: TableScope, row: Record<string, unknown>, view: ScopeView, cache?: ViaCache): boolean {
+  if (scope.kind !== 'link') return false;
+  const first = resolveProjectPath(db, row, scope.ends[0], cache);
+  if (first === 'origin' || (first !== 'workspace' && !view.readableProjects.has(first))) return false;
+  const second = resolveProjectPath(db, row, scope.ends[1], cache);
+  return second !== 'origin' && second !== 'workspace' && !view.readableProjects.has(second);
+}
+
+/** Verdict d'une ligne `links` dans une **copie servie** : `RowVerdict`, plus `with-end` et `incomplete`. */
+export type LinkEndStatus = RowVerdict | 'with-end' | 'incomplete';
+
+/**
+ * Statut de complétude D1 d'une ligne à portée `link` dans la base lue (L5-2, gel §D1 ; `rowVerdict` inchangé —
+ * évalué d'abord) :
+ *
+ * - `'delivered'` : remise inchangée (les deux extrémités jointes et lues) ;
+ * - `'with-end'` : première extrémité en vue et cible **non jointe** (`to_id` absent d'`items`) **avec** la ligne
+ *   `link_ends` posée pour le lien — la ligne est complète, servie avec son extrémité de remplacement ;
+ * - `'incomplete'` : même figure **sans** extrémité posée — la copie est refusée (complétude D1, « jamais servi
+ *   sans extrémité ») ;
+ * - sinon : le verdict d'origine (`'out-of-scope'`, `'origin-only'`, `'no-account'`), inchangé — en particulier
+ *   une cible jointe dont le projet est hors vue n'est **pas** une extrémité de remplacement.
+ *
+ * `hasEnd` rend la présence de la ligne `link_ends` pour l'identifiant du lien dans la base lue (table absente :
+ * `() => false`).
+ */
+export function linkEndStatus(
+  db: ScopeReader,
+  scope: TableScope,
+  row: Record<string, unknown>,
+  view: ScopeView,
+  hasEnd: (linkId: unknown) => boolean,
+  cache?: ViaCache,
+): LinkEndStatus {
+  const v = rowVerdict(db, scope, row, view, cache);
+  if (scope.kind !== 'link' || v === 'delivered' || v === 'no-account') return v;
+  const first = resolveProjectPath(db, row, scope.ends[0], cache);
+  if (first === 'origin' || (first !== 'workspace' && !view.readableProjects.has(first))) return v;
+  const second = resolveProjectPath(db, row, scope.ends[1], cache);
+  if (second !== 'origin') return v;
+  return hasEnd(row.id) ? 'with-end' : 'incomplete';
+}

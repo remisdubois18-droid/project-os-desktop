@@ -47,9 +47,11 @@ import {
   receive,
   registerResponseSchema,
   SYNC_PROTOCOL_V2,
+  POS_CAPS_HEADER,
   POS_NODE_HEADER,
   POS_PROTOCOL_HEADER,
   POS_REDUCED_HEADER,
+  SYNC_CAP_LINK_END,
   tick,
   tokenResponseSchema,
   CONFLICT_KIND_LABELS,
@@ -1050,6 +1052,9 @@ export class SyncService {
       const n = this.node();
       if (n.state === 'registered' && n.node) headers[POS_NODE_HEADER] = n.node;
     }
+    // Capacité `link-end` (lot L5-2, gel §D2 — choix consigné : en-tête `x-pos-caps`, liste à virgules) : annoncée
+    // au tirage par tout poste post-L5-2 ; un point ancien l'ignore et ne sert jamais de document `link-end`.
+    if (method === 'GET' && path.startsWith('/v1/ops')) headers[POS_CAPS_HEADER] = SYNC_CAP_LINK_END;
     // Contenu partagé (`PUT`, lot K-14) : octets bruts ; autres routes : JSON.
     if (body instanceof Uint8Array) headers['content-type'] = 'application/octet-stream';
     else if (body !== undefined) headers['content-type'] = 'application/json';
@@ -1450,12 +1455,25 @@ export class SyncService {
    * (genre, identifiant), `withdraw` retire ; table propre au poste, lecture seule. Les copies de réunion sont
    * servies par le point depuis le lot L4.4 (`meetingCopies`, autorité) et lues par `meetings.listInvited` et
    * `meetings.getGuestCopy` (L4.5).
+   *
+   * Lot L5-2 (« remis avec extrémité », gel §D2/D3) : un document `link-end` n'est jamais rangé dans
+   * `sync_copy_documents` — son genre n'y est pas admis (migration `sync.0014`, gelée) : il est posé
+   * **directement** dans `links` + `link_ends` par écriture non captée (file `pending_link_ends`, vidée en fin de
+   * tirage quand les objets reçus par le tirage lui-même sont posés) ; un `withdraw` `link-end` l'emporte sur une
+   * remise encore en file du même lien puis retire la ligne `links` — l'extrémité part par CASCADE.
    */
   private applyCopyDocuments(copies: readonly CopyDocument[]): void {
     this.s.tx(() => {
       for (const c of copies) {
         if (c.kind === 'withdraw') {
+          if (c.copyKind === 'link-end') {
+            this.dropPendingLinkEnd(c.id);
+            this.s.db.run(`DELETE FROM links WHERE id = ?`, c.id);
+            continue;
+          }
           this.s.db.run(`DELETE FROM sync_copy_documents WHERE kind = ? AND id = ?`, c.copyKind, c.id);
+        } else if (c.kind === 'link-end') {
+          this.queueLinkEnd(c);
         } else {
           this.s.db.run(
             `INSERT INTO sync_copy_documents (kind, id, seq, document, received_at) VALUES (?, ?, ?, ?, ?)
@@ -1468,6 +1486,95 @@ export class SyncService {
           );
         }
       }
+    });
+  }
+
+  /**
+   * Documents `link-end` reçus et en attente de pose (`sync_state.pending_link_ends`, lot L5-2) : un document
+   * n'est posé que si la ligne `links` tient ses clés étrangères dans la copie — projet du lien et objet source
+   * présents (l'objet peut arriver par une opération du même tirage, rejouée après les copies). La file est
+   * durable (propre au poste, effacée à la jonction), bornée par la file des liens servables ; vidée en fin de
+   * tirage par `flushPendingLinkEnds`.
+   */
+  private pendingLinkEnds(): Extract<CopyDocument, { kind: 'link-end' }>[] {
+    const raw = this.stateGet('pending_link_ends');
+    if (!raw) return [];
+    try {
+      const v = JSON.parse(raw) as unknown;
+      if (!Array.isArray(v)) return [];
+      return v.filter((d): d is Extract<CopyDocument, { kind: 'link-end' }> => d !== null && typeof d === 'object' && (d as { kind?: unknown }).kind === 'link-end');
+    } catch {
+      return [];
+    }
+  }
+
+  private writePendingLinkEnds(rest: readonly CopyDocument[]): void {
+    if (!rest.length) this.s.db.run(`DELETE FROM sync_state WHERE key = 'pending_link_ends'`);
+    else this.stateSet('pending_link_ends', JSON.stringify(rest));
+  }
+
+  /** Un document `link-end` remplace entier la remise en attente de même identifiant (même règle que la pose). */
+  private queueLinkEnd(doc: Extract<CopyDocument, { kind: 'link-end' }>): void {
+    this.writePendingLinkEnds([...this.pendingLinkEnds().filter((d) => d.id !== doc.id), doc]);
+  }
+
+  /** Un retrait `link-end` l'emporte sur toute remise encore en file du même lien. */
+  private dropPendingLinkEnd(linkId: string): void {
+    const pending = this.pendingLinkEnds();
+    if (pending.some((d) => d.id === linkId)) this.writePendingLinkEnds(pending.filter((d) => d.id !== linkId));
+  }
+
+  /**
+   * Pose des documents `link-end` en file (fin du tirage, lot L5-2 — gel §D3) : insertion directe **non captée**
+   * de la ligne `links` et de son extrémité `link_ends` — jamais de rejeu `links.create` (l'objet cible n'a pas
+   * d'existence dans la copie ; `items.get` échouerait) ; un document dont les clés étrangères ne tiennent pas
+   * encore (projet du lien ou objet source absents) reste en file — l'objet arrive au tirage suivant ou au
+   * réalignement, jamais de pose incomplète.
+   */
+  private flushPendingLinkEnds(): void {
+    const pending = this.pendingLinkEnds();
+    if (!pending.length) return;
+    this.s.tx(() => {
+      const rest: typeof pending = [];
+      for (const doc of pending) {
+        const { link, end } = doc.document;
+        const ready =
+          this.s.db.get<{ x: number }>(`SELECT 1 AS x FROM projects WHERE id = ?`, link.projectId) !== undefined &&
+          this.s.db.get<{ x: number }>(`SELECT 1 AS x FROM items WHERE id = ?`, link.fromId) !== undefined;
+        if (!ready) {
+          rest.push(doc);
+          continue;
+        }
+        this.s.db.run(
+          `INSERT INTO links (id, project_id, from_id, to_id, kind, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT (id) DO UPDATE SET project_id = excluded.project_id, from_id = excluded.from_id, to_id = excluded.to_id,
+             kind = excluded.kind, created_at = excluded.created_at, created_by = excluded.created_by`,
+          link.id,
+          link.projectId,
+          link.fromId,
+          link.toId,
+          link.kind,
+          link.createdAt,
+          link.createdBy,
+        );
+        this.s.db.run(
+          `INSERT INTO link_ends (link_id, item_id, project_id, ref, title, state_label, category, deleted, computed_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT (link_id) DO UPDATE SET item_id = excluded.item_id, project_id = excluded.project_id, ref = excluded.ref,
+             title = excluded.title, state_label = excluded.state_label, category = excluded.category, deleted = excluded.deleted,
+             computed_at = excluded.computed_at`,
+          link.id,
+          end.itemId,
+          end.projectId,
+          end.ref,
+          end.title,
+          end.stateLabel,
+          end.category,
+          end.deleted ? 1 : 0,
+          end.computedAt,
+        );
+      }
+      this.writePendingLinkEnds(rest);
     });
   }
 
@@ -1997,6 +2104,9 @@ export class SyncService {
         const reached = Number(this.stateGet('last_seq') ?? '0');
         if (reached <= after || reached >= pull.last) break;
       }
+      // Extrémités de liens reçues ce tirage (lot L5-2) : posées après le rejeu des opérations — un objet source
+      // arrivé par ce tirage rend la pose possible ; ce qui ne peut tenir ses clés étrangères reste en file.
+      this.flushPendingLinkEnds();
       // Changement de portée (R-48, L2-b) : signal rendu par le point, ou différence relevée ici entre la portée de la
       // copie et celle que le compte lit — consigné (`sync_state.scope_changed`, historique) ; `needs_realign` posé.
       // Aucun réalignement à ce lot (L2-c) : la copie n'est jamais retirée ni refaite en cours de route.

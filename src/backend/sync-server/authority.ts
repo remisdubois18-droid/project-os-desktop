@@ -19,9 +19,10 @@ import { join } from 'node:path';
 import type { BackendApp } from '../app/backend-app';
 import { PosError } from '../../core/contracts/errors';
 import { newId } from '../../core/domain/ids';
-import { analyzeDelete, CONTENT_GONE_STATUS, POS_DELIVERIES_HEADER, analyzeTransition, analyzeUpdate, CONFLICT_KIND_LABELS, contentKeySchema, leaveRequestSchema, SHARED_CONTENT_MAX_BYTES, parseHlc, PULL_TARGET_BYTES, sameValue, registerRequestSchema, type ConflictDetail, type CopyDocument, type ItemSnapshot, type UpdateAnalysis, pushRequestSchema, tokenRequestSchema, type PullResponse, type PullResponseV2, type PushOutcome, type PushResponse, type RegisterResponse, type RowScope, type SyncOperation } from '../../core/sync';
+import { analyzeDelete, CONTENT_GONE_STATUS, POS_DELIVERIES_HEADER, analyzeTransition, analyzeUpdate, CONFLICT_KIND_LABELS, contentKeySchema, leaveRequestSchema, SHARED_CONTENT_MAX_BYTES, parseHlc, PULL_TARGET_BYTES, sameValue, registerRequestSchema, SYNC_CAP_LINK_END, type ConflictDetail, type CopyDocument, type ItemSnapshot, type LinkEndDocument, type UpdateAnalysis, pushRequestSchema, tokenRequestSchema, type PullResponse, type PullResponseV2, type PushOutcome, type PushResponse, type RegisterResponse, type RowScope, type SyncOperation } from '../../core/sync';
 import { setAuthorityJournal, syncCapturePort } from '../modules/sync';
 import { accessService } from '../modules/access';
+import { linkEndFingerprint, linkEndOf } from '../modules/sync/link-ends';
 import { replicatedFingerprints } from '../modules/sync/concordance';
 import { stateLabelOf } from '../modules/sync/service';
 import { rowScopesOf, rowVerdict, scopedTables, type ScopeView, type ViaCache } from '../modules/sync/scopes';
@@ -87,8 +88,10 @@ export interface SyncAuthority {
    * opérations qui entrent dans sa vue sont servies ; les numéros des autres sont sautés (admis au tirage).
    * `v2` + `node` (protocole 2, lot L2) : nœud lié au compte → tirage à l'intersection « portée servie à ce nœud » ∩
    * « portée courante » et signal `scopeChanged` ; réponse `PullResponseV2`. Sans l'annonce « /2 » : forme 1 inchangée.
+   * `caps` (lot L5-2) : capacités annoncées par le poste (`x-pos-caps`) — les documents `link-end` ne sont servis
+   * qu'aux nœuds portant `SYNC_CAP_LINK_END`.
    */
-  pull(account: AuthorityAccount, after: number, opts?: { v2?: boolean; node?: string }): Promise<PullResponse | PullResponseV2>;
+  pull(account: AuthorityAccount, after: number, opts?: { v2?: boolean; node?: string; caps?: readonly string[] }): Promise<PullResponse | PullResponseV2>;
   issueToken(body: unknown): Promise<{ accountId: string; accountName: string; token: string }>;
   /** Identité du point (C7 (d)), rendue par `/v1/health` et `/v1/identity`. */
   readonly pointId: string;
@@ -220,15 +223,25 @@ export class PointAuthority implements SyncAuthority {
       // nouvel état initial (il aurait la portée complète de l'espace dont il vient, pas celle d'une ancienne copie).
       if (snap) this.db.run(`DELETE FROM sync_state WHERE key = ?`, `snap_scope:${a.accountId}`);
       let projects: string[] | null = null;
+      // Extrémités posées dans l'état servi à la jonction (lot L5-2) : notées servies à ce nœud dès l'inscription —
+      // jamais re-servies au premier tirage, et un retrait ultérieur est connu (mémoire liée au compte).
+      let snapEnds: { linkId: string; fingerprint: string }[] = [];
       if (snap) {
         try {
-          const v = JSON.parse(snap.value) as { projects?: unknown };
+          const v = JSON.parse(snap.value) as { projects?: unknown; linkEnds?: unknown };
           if (Array.isArray(v.projects) && v.projects.every((p) => typeof p === 'string')) projects = v.projects as string[];
+          if (Array.isArray(v.linkEnds)) {
+            for (const e of v.linkEnds as unknown[]) {
+              const o = e as { linkId?: unknown; fingerprint?: unknown } | null;
+              if (o && typeof o.linkId === 'string' && typeof o.fingerprint === 'string') snapEnds.push({ linkId: o.linkId, fingerprint: o.fingerprint });
+            }
+          }
         } catch {
           /* valeur inattendue : portée complète ci-dessous */
         }
       }
       this.writeServedScope(node, { accountId: a.accountId, projects: projects ?? this.allProjectIds() });
+      this.writeLinkEndMemory(node, a.accountId, new Map(snapEnds.map((e) => [e.linkId, e.fingerprint])));
       return { node, seq: this.lastSeq(), accountId: a.accountId, accountName: a.accountName, lastEventId: this.lastContentEventId(), replicated: replicatedFingerprints(this.db, this.app.modules), pointId: this.pointId };
     });
   }
@@ -253,14 +266,15 @@ export class PointAuthority implements SyncAuthority {
         // directement pour lui ; à la jonction (sans nœud) elle attend l'inscription (`snap_scope:<compte>`).
         const node = typeof opts?.node === 'string' && this.readTokens().nodes.some((n) => n.node === opts.node && n.accountId === account.accountId) ? opts.node : null;
         if (!opts?.reduced) {
-          this.noteServedSnapshot(account, this.allProjectIds(), node);
+          this.noteServedSnapshot(account, this.allProjectIds(), node, []);
           return { bytes: readFileSync(file), seq };
         }
         const readable = this.readableProjectsOf(account);
-        const bytes = await this.reducedArchive(file, dir, account, readable);
-        // Portée de l'état réellement servi, enregistrée seulement après sa fabrication (un échec ne sert rien).
-        this.noteServedSnapshot(account, [...readable].sort(), node);
-        return { bytes, seq, reduced: true };
+        const reducedResult = await this.reducedArchive(file, dir, account, readable);
+        // Portée de l'état réellement servi, enregistrée seulement après sa fabrication (un échec ne sert rien) ;
+        // les extrémités posées dedans sont notées servies au nœud (L5-2 : jamais re-servies ni retirées à tort).
+        this.noteServedSnapshot(account, [...readable].sort(), node, reducedResult.linkEnds);
+        return { bytes: reducedResult.bytes, seq, reduced: true };
       } finally {
         rmSync(dir, { recursive: true, force: true });
       }
@@ -281,13 +295,17 @@ export class PointAuthority implements SyncAuthority {
     );
   }
 
-  /** Archive réduite à la portée du compte (R-48, lot L1) : la copie réduite n'existe que dans le dossier de travail. */
-  private async reducedArchive(source: string, workDir: string, account: AuthorityAccount, readableProjects: ReadonlySet<string>): Promise<Buffer> {
+  /**
+   * Archive réduite à la portée du compte (R-48, lot L1) : la copie réduite n'existe que dans le dossier de
+   * travail. `linkEnds` du résultat (lot L5-2) : extrémités de remplacement posées dans l'état, avec l'empreinte
+   * du document `link-end` servi — semence de la mémoire de remise du nœud.
+   */
+  private async reducedArchive(source: string, workDir: string, account: AuthorityAccount, readableProjects: ReadonlySet<string>): Promise<{ bytes: Buffer; linkEnds: { linkId: string; fingerprint: string }[] }> {
     const session = this.app.requireSession();
     const prep = join(workDir, 'espace');
     await this.app.call('backup.restore', { path: source, directory: prep });
     removeStationData(prep, this.app.modules, 'initial-state');
-    const removal = reduceToScope(prep, this.app.modules, { accountId: account.accountId, readableProjects });
+    const removal = reduceToScope(prep, this.app.modules, { accountId: account.accountId, readableProjects }, (itemId) => linkEndOf(this.app.modules, session, itemId));
     // « Origine seule » (jonction absente ou nulle, MC86-K-1) : gardées au point, jamais remises — relevées ici.
     if (removal.originOnly.length) {
       const shown = removal.originOnly.slice(0, 5).map((x) => `${x.table}/${String(x.rowId)}`).join(', ');
@@ -300,7 +318,7 @@ export class PointAuthority implements SyncAuthority {
     } finally {
       db.close();
     }
-    return readFileSync(reduced);
+    return { bytes: readFileSync(reduced), linkEnds: removal.linkEnds };
   }
 
   push(account: AuthorityAccount, body: unknown): Promise<PushResponse> {
@@ -725,8 +743,12 @@ export class PointAuthority implements SyncAuthority {
    * création) est remis et étend la portée servie. Servie ≠ courante : `scopeChanged` est rendu — le poste le
    * consigne et pose `needs_realign` (le réalignement est L2-c ; rien n'est réaligné ici). Nœud absent ou non
    * attribué : tirage à la portée courante, sans signal (comportement L1).
+   *
+   * Capacités (`opts.caps`, lot L5-2 — en-tête `x-pos-caps` du tirage) : un nœud suivi annonçant `link-end` reçoit
+   * les documents d'extrémité de remplacement (`linkEndCopies`) après les copies de réunion, dans la même borne
+   * de 1000 ; un poste qui ne l'annonce pas reste sur la voie « invisible jusqu'au réalignement » (limite T1).
    */
-  pull(account: AuthorityAccount, after: number, opts?: { v2?: boolean; node?: string }): Promise<PullResponse | PullResponseV2> {
+  pull(account: AuthorityAccount, after: number, opts?: { v2?: boolean; node?: string; caps?: readonly string[] }): Promise<PullResponse | PullResponseV2> {
     return Promise.resolve().then(() => {
       const v2 = opts?.v2 === true;
       const node =
@@ -749,7 +771,15 @@ export class PointAuthority implements SyncAuthority {
       const finish = (): PullResponse | PullResponseV2 => {
         if (!v2) return { ops: ops as PullResponse['ops'], last: this.lastSeq() };
         const last = this.lastSeq();
-        const out: PullResponseV2 = { ops: ops as PullResponseV2['ops'], copies: node ? this.meetingCopies(account, node, last) : [], last };
+        const meetings = node ? this.meetingCopies(account, node, last) : [];
+        // Extrémités de remplacement (L5-2) : nœud suivi qui annonce la capacité `link-end` ; portée **servie** à
+        // ce nœud (la copie du poste — la clé étrangère du lien tient) ∩ portée courante, dans la même borne de
+        // 1000 copies, réunions d'abord.
+        const linkEnds =
+          node && served && (opts?.caps ?? []).includes(SYNC_CAP_LINK_END) && meetings.length < 1000
+            ? this.linkEndCopies(account, node, last, new Set(served.projects), current, 1000 - meetings.length)
+            : [];
+        const out: PullResponseV2 = { ops: ops as PullResponseV2['ops'], copies: [...meetings, ...linkEnds], last };
         if (served && extended) {
           const next = [...extended].sort();
           if (next.length !== served.projects.length || next.some((p, i) => p !== served.projects[i])) this.writeServedScope(node!, { accountId: account.accountId, projects: next });
@@ -1027,15 +1057,109 @@ export class PointAuthority implements SyncAuthority {
     );
   }
 
+  /* ----------------------------------------- Extrémités de remplacement des liens (lot L5-2) */
+
+  /**
+   * Documents `link-end` servis à un nœud **annonçant la capacité** (`x-pos-caps: link-end`, gel §D2), relevés à
+   * chaque tirage v2 : un lien `links` dont le projet est servi **et** lu par le compte (la copie du poste a le
+   * projet — la clé étrangère `links.project_id` est posable) et dont la cible `to_id` n'est pas une ligne de la
+   * copie (projet de la cible hors de la portée **servie** au nœud) part avec sa charge D8 — ligne `links`
+   * complète et extrémité, calculée au point (`linkEndOf`). Un lien dont la cible est servie au nœud (projet de
+   * la cible dans la copie, objet réel détenu) n'est jamais un `link-end` : sa remise antérieure reste notée —
+   * jamais de retrait tant que le lien est dans la copie. Une cible absente du point entier (jonction rompue,
+   * anomalie) rend le lien non servable : retiré s'il avait été servi.
+   *
+   * Mémoire (`sync_state.link_ends_served:<nœud>` — même discipline que `meeting_copies`, L4.4) : lien → empreinte
+   * du document servi **hors `computedAt`** ; liée au compte ; effacée au `leave` ; semée par l'état réduit
+   * (`snap_scope` à la jonction, `noteServedSnapshot` au réalignement). Seule une remise connue est retirée ;
+   * borne des copies (`budget` — les réunions d'abord) : les documents non émis ne sont pas notés servis (réémis
+   * au tirage suivant), les retraits non émis gardent leur remise (réémis aussi).
+   */
+  private linkEndCopies(account: AuthorityAccount, node: string, seq: number, copy: ReadonlySet<string>, current: ReadonlySet<string>, budget: number): CopyDocument[] {
+    const session = this.app.requireSession();
+    if (!this.db.get<{ x: number }>(`SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'links'`)) return [];
+    const memory = this.linkEndMemory(node, account.accountId);
+    const served = new Map<string, string>();
+    const copies: CopyDocument[] = [];
+    let missingCharge = 0;
+    for (const row of this.db.all<{ id: string; project_id: string; from_id: string; to_id: string; kind: string; created_at: string; created_by: string }>('SELECT * FROM links ORDER BY id')) {
+      const linkServable = copy.has(row.project_id) && current.has(row.project_id);
+      const target = this.db.get<{ project_id: string }>('SELECT project_id FROM items WHERE id = ?', row.to_id);
+      if (linkServable && target !== undefined && !copy.has(target.project_id)) {
+        const end = linkEndOf(this.app.modules, session, row.to_id);
+        if (end) {
+          const document: LinkEndDocument = {
+            link: { id: row.id, projectId: row.project_id, fromId: row.from_id, toId: row.to_id, kind: row.kind, createdAt: row.created_at, createdBy: row.created_by },
+            end,
+          };
+          const fingerprint = linkEndFingerprint(document);
+          served.set(row.id, fingerprint);
+          if (memory.get(row.id) !== fingerprint) copies.push({ kind: 'link-end', id: row.id, seq, document });
+          continue;
+        }
+        // Charge incalculable (anomalie du point) : pas de document ; une remise antérieure est retirée ci-dessous.
+        missingCharge += 1;
+      } else if (linkServable && target !== undefined && copy.has(target.project_id) && memory.has(row.id)) {
+        served.set(row.id, memory.get(row.id)!);
+      }
+    }
+    if (missingCharge) console.error(`[point] Extrémités de remplacement non calculables : ${missingCharge} lien(s) non servi(s) en document « link-end » ce tirage.`);
+    for (const id of [...memory.keys()].sort()) {
+      if (!served.has(id)) copies.push({ kind: 'withdraw', copyKind: 'link-end', id, seq });
+    }
+    // Borne des copies de la réponse : les documents non émis ne sont pas notés « servis » (réémis au tirage
+    // suivant) ; les retraits non émis gardent leur remise en mémoire (réémis aussi).
+    let emitted = copies;
+    if (copies.length > budget) {
+      emitted = copies.slice(0, Math.max(0, budget));
+      for (const c of copies.slice(Math.max(0, budget))) {
+        if (c.kind === 'link-end') served.delete(c.id);
+        else served.set(c.id, memory.get(c.id)!);
+      }
+    }
+    this.writeLinkEndMemory(node, account.accountId, served);
+    return emitted;
+  }
+
+  /** Mémoire de remise des extrémités d'un nœud : lien → empreinte du document `link-end` servi (hors `computedAt`). */
+  private linkEndMemory(node: string, accountId: string): Map<string, string> {
+    const raw = this.db.get<{ value: string }>(`SELECT value FROM sync_state WHERE key = ?`, `link_ends_served:${node}`);
+    const out = new Map<string, string>();
+    if (!raw) return out;
+    try {
+      const v = JSON.parse(raw.value) as { accountId?: unknown; links?: unknown };
+      // Liée au compte attendu (comme `served_scope`) : une valeur d'un autre compte n'est jamais reprise.
+      if (v.accountId !== accountId || !v.links || typeof v.links !== 'object' || Array.isArray(v.links)) return out;
+      for (const [id, fp] of Object.entries(v.links as Record<string, unknown>)) if (typeof fp === 'string') out.set(id, fp);
+    } catch {
+      /* valeur illisible : mémoire vide, tout est re-servi */
+    }
+    return out;
+  }
+
+  /** Mémoire des extrémités réécrite : ce que ce tirage sert (liens triés — valeur stable, durable au point). */
+  private writeLinkEndMemory(node: string, accountId: string, served: Map<string, string>): void {
+    this.db.run(
+      `INSERT INTO sync_state (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+      `link_ends_served:${node}`,
+      JSON.stringify({ accountId, links: Object.fromEntries([...served].sort(([a], [b]) => a.localeCompare(b))) }),
+    );
+  }
+
   /**
    * Portée du dernier état initial servi au compte (`snap_scope:<compte>`), lue par l'inscription qui suit ; et, pour
    * un nœud lié (réalignement, L2-c), portée servie au nœud réécrite directement — la jonction elle-même n'a pas de
-   * nœud : l'inscription qui la suit reprend `snap_scope`.
+   * nœud : l'inscription qui la suit reprend `snap_scope`. `linkEnds` (lot L5-2) : extrémités de remplacement posées
+   * dans l'état servi — notées servies au nœud dès sa connaissance, pour qu'un tirage ne les re-serve pas et qu'un
+   * retrait ultérieur soit connu ; un état sans extrémité (complet, ou vue entière) efface la mémoire.
    */
-  private noteServedSnapshot(account: AuthorityAccount, projects: string[], node: string | null): void {
-    const value = JSON.stringify({ accountId: account.accountId, projects: [...projects].sort() });
+  private noteServedSnapshot(account: AuthorityAccount, projects: string[], node: string | null, linkEnds: { linkId: string; fingerprint: string }[]): void {
+    const value = JSON.stringify({ accountId: account.accountId, projects: [...projects].sort(), linkEnds });
     this.db.run(`INSERT INTO sync_state (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, `snap_scope:${account.accountId}`, value);
-    if (node) this.writeServedScope(node, { accountId: account.accountId, projects });
+    if (node) {
+      this.writeServedScope(node, { accountId: account.accountId, projects });
+      this.writeLinkEndMemory(node, account.accountId, new Map(linkEnds.map((e) => [e.linkId, e.fingerprint])));
+    }
   }
 
   /**
@@ -1159,8 +1283,10 @@ export class PointAuthority implements SyncAuthority {
         // le détachement a réellement eu lieu — un « leave » désignant le nœud d'un autre compte (refusé ci-dessus)
         // ne doit jamais effacer la portée suivie de ce nœud (revue CTRL nº6, §c).
         this.db.run(`DELETE FROM sync_state WHERE key = ?`, `served_scope:${node}`);
-        // Mémoire de remise des copies de réunion (lot L4.4) : plus de nœud attribué, plus de remise suivie.
+        // Mémoire de remise des copies de réunion (lot L4.4) et des extrémités de liens (lot L5-2) : plus de nœud
+        // attribué, plus de remise suivie.
         this.db.run(`DELETE FROM sync_state WHERE key = ?`, `meeting_copies:${node}`);
+        this.db.run(`DELETE FROM sync_state WHERE key = ?`, `link_ends_served:${node}`);
       }
       return { node, left: f.nodes.length !== before };
     });

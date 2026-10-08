@@ -20,7 +20,7 @@ import { classifyAddress } from '../../core/extensions/addresses';
 import { isLoopbackHost } from '../../core/providers/endpoint';
 import { PosError } from '../../core/contracts/errors';
 import type { AuthorityAccount, SyncAuthority } from './authority';
-import { CONTENT_ROUTE_PREFIX, POS_ACCOUNT_HEADER, POS_ERROR_HEADER, POS_NODE_HEADER, POS_PROTOCOL_HEADER, POS_REASON_HEADER, POS_REDUCED_HEADER, SHARED_CONTENT_MAX_BYTES, SYNC_PROTOCOL, SYNC_PROTOCOL_V2 } from '../../core/sync';
+import { CONTENT_ROUTE_PREFIX, POS_ACCOUNT_HEADER, POS_CAPS_HEADER, POS_ERROR_HEADER, POS_NODE_HEADER, POS_PROTOCOL_HEADER, POS_REASON_HEADER, POS_REDUCED_HEADER, SHARED_CONTENT_MAX_BYTES, SYNC_PROTOCOL, SYNC_PROTOCOL_V2 } from '../../core/sync';
 
 export { SYNC_PROTOCOL, SYNC_PROTOCOL_V2 };
 
@@ -31,6 +31,17 @@ const speaksV2 = (req: IncomingMessage): boolean => req.headers[POS_PROTOCOL_HEA
 const nodeOf = (req: IncomingMessage): string | undefined => {
   const v = req.headers[POS_NODE_HEADER];
   return typeof v === 'string' && v.length <= 128 ? v : undefined;
+};
+
+/** Capacités du poste (`x-pos-caps`, lot L5-2 — liste à virgules : `link-end`, …) annoncées au tirage. */
+const capsOf = (req: IncomingMessage): string[] => {
+  const v = req.headers[POS_CAPS_HEADER];
+  const raw = Array.isArray(v) ? v.join(',') : (v ?? '');
+  return raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0 && s.length <= 64)
+    .slice(0, 32);
 };
 
 
@@ -278,7 +289,8 @@ export function createSyncServer(opts: SyncServerOptions): Server {
           // Compte du jeton en en-tête (MC32-K-3, MC36-KS-1) : confirmation du titulaire sur le poste, sans nouveau
           // nœud ; tirage filtré à sa portée (R-48, lot L1). Protocole 2 (lot L2) : le poste annonce « /2 » et porte
           // son nœud — réponse scopée (`scopes`, `copies`, `scopeChanged`) ; sans l'en-tête, forme 1 inchangée.
-          return void reply(a.pull(account!, after, { v2: speaksV2(req), node: nodeOf(req) }), { [POS_ACCOUNT_HEADER]: account!.accountId });
+          // Capacités (lot L5-2) : `x-pos-caps` annoncé par le poste (`link-end` → documents d'extrémité servis).
+          return void reply(a.pull(account!, after, { v2: speaksV2(req), node: nodeOf(req), caps: capsOf(req) }), { [POS_ACCOUNT_HEADER]: account!.accountId });
         }
         case 'snapshot': {
           // État réduit à la portée du compte du jeton (R-48, lot L1) : `?reduced=1` demandé par `sync.join` ; défaut

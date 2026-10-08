@@ -11796,3 +11796,90 @@ manifeste n'est pas touché par la reprise (l'ouverture refuse proprement). Un e
 qui n'est joignable ni par les récents ni par un dossier parent connu ni par le dossier d'espaces par défaut n'est
 pas restauré automatiquement : son ouverture est refusée proprement, jamais une copie à moitié servie. `unscoped`
 à l'audit du réalignement et la parité `readableProjectsNow` restent les réserves CTRL nº7 ouvertes.
+
+### 2026-10-08T23:16Z — K-L5-2 : extrémités de remplacement servies avec leur lien
+
+Sous-lot L5-2 du chantier K (R-48, gel L5-0 §D1–D8, arbitrage `REP-20261008-2130-K-L5-2.md` point 4 ; défaut nº7 de
+la revue CTRL : un lien `link` exigeait ses deux extrémités dans `items` — un état réduit pourtant valable avec la
+ligne `link_ends` était rejeté par la réduction comme par l'audit du réalignement). Un lien dont la cible `to_id`
+vit dans un projet hors de la portée servie n'est plus retiré : il est **remis si et seulement si** sa ligne
+`link_ends` est présente — post-traitement borné à `links`, `rowVerdict` inchangé — en réduction posée comme dans
+l'audit de portée du réalignement (complétude D1 : un lien gardé sans cible ni extrémité refuse l'état
+lisiblement). Au tirage, les documents de copie `link-end` (ligne `links` complète + charge D8, `id` = `link_id`)
+ne sont servis qu'aux nœuds annonçant la capacité `x-pos-caps: link-end` ; un poste qui ne l'annonce pas reste sur
+la voie « invisible jusqu'au réalignement » (limite T1 assumée). `link_ends` reste hors `replicatedTables` : ses
+lignes voyagent dans l'état réduit et les documents `link-end`, jamais par le journal des opérations.
+
+**Changement** — fichiers de K uniquement :
+
+- `src/backend/modules/sync/scopes.ts` : `linkServedWithEnd` (décision prise au point : première extrémité en vue,
+  seconde résolue vers un projet hors vue — la charge D8 est calculable) et `linkEndStatus` (statut d'une ligne
+  `links` dans une copie servie : `RowVerdict` + `with-end`/`incomplete` — cible non jointe **avec** extrémité
+  posée, ou sans) ; `rowVerdict` et `rowScopesOf` inchangés, la règle est un post-traitement.
+- `src/backend/modules/sync/link-ends.ts` (nouveau) : `linkEndCharge` (charge D8 calculée au point dans la session
+  donnée : référence, titre, libellé et catégorie de l'état, suppression logique, `computedAt` — jamais de nom ni
+  de statut de projet, de type ni de dates), `linkEndFingerprint` (empreinte du document servi, `computedAt`
+  exclu — même calcul à la réduction et au tirage) et `linkEndOf` (port déclaré, repli équivalent ; une charge qui
+  ne désigne pas l'objet demandé est rejetée — D4).
+- `src/backend/modules/types.ts` : `LinkEndPorts` additif sur `BackendModule` (précédent `MeetingGuestPorts`) —
+  port du point pour le calcul de la charge ; aucun module ne le déclare encore (le fichier du module noyau est
+  attribué à COORD, écart borné consigné : `linkEndCharge` fait office, même session, même charge).
+- `src/backend/modules/sync/reduced.ts` : `reduceToScope(directory, modules, view, linkEnd)` — un lien `links`
+  refusé par `rowVerdict` mais servable avec extrémité est gardé ; les lignes `link_ends` orphelines sont d'abord
+  enlevées (clés suspendues : CASCADE non jouée), l'extrémité est posée par écriture directe dans la même
+  transaction, la complétude D1 est contrôlée avant le `foreign_key_check` (un lien gardé dont la cible est
+  absente d'`items` sans `link_ends` → refus `VALIDATION`, copie intacte) ; le rapport `ScopeRemoval.linkEnds`
+  rend les empreintes des documents servis pour la mémoire du point.
+- `src/backend/modules/sync/realign.ts` : l'audit de portée du report (`reportStationData`) évalue les lignes
+  `links` par `linkEndStatus` — `with-end` accepté, `incomplete` refusé lisiblement (« cible absente sans
+  extrémité de remplacement »).
+- `src/backend/modules/sync/concordance.ts` : `replicatedFingerprintsInScope` inclut une ligne `links` servie avec
+  extrémité — au point (`linkServedWithEnd`) comme dans la copie (`linkEndStatus` = `with-end`) ; `link_ends`
+  n'entre jamais dans les empreintes (non répliquée).
+- `src/core/sync/protocol.ts` : en-tête `x-pos-caps` (`POS_CAPS_HEADER`, liste à virgules) et capacité
+  `SYNC_CAP_LINK_END = 'link-end'` ; schémas `linkEndChargeSchema`, `linkRowDocumentSchema`,
+  `linkEndDocumentSchema` ; genre `link-end` dans `copyDocumentSchema` et dans l'union `withdraw.copyKind` ;
+  protocole toujours versionné `project-os-sync/2` (champ additif).
+- `src/backend/sync-server/server.ts` : `capsOf` lit `x-pos-caps` (liste à virgules, bornée) et le passe à
+  `authority.pull` (`opts.caps`).
+- `src/backend/sync-server/authority.ts` : `snapshot`/`register` notent les extrémités posées dans l'état servi
+  (`snap_scope:<compte>` étendu par `linkEnds` ; `noteServedSnapshot` écrit `link_ends_served:<nœud>` pour un nœud
+  connu — réalignement) ; `reducedArchive` fournit la charge via `linkEndOf` ; `pull` sert `linkEndCopies` après
+  les copies de réunion quand le nœud est suivi **et** annonce `link-end`, dans la borne 1000 partagée ;
+  `linkEndCopies` : lien dont le projet est servi **et** lu et dont le projet de la cible n'est pas dans la copie
+  du nœud → document `{link, end}` ; charge renouvelée → re-servi ; lien disparu ou non servable → `withdraw` pour
+  les remises connues seulement ; borne : non émis non notés (réémis au tirage suivant) ; mémoire
+  `link_ends_served:<nœud>` liée au compte, effacée au `leave`.
+- `src/backend/modules/sync/service.ts` : le poste annonce `x-pos-caps: link-end` à chaque demande de tirage ;
+  `applyCopyDocuments` route `link-end` vers la file durable `pending_link_ends` (jamais `sync_copy_documents` —
+  la contrainte `sync.0014` n'admet pas ce genre) et `withdraw` `link-end` retire la ligne `links` (l'extrémité
+  part par CASCADE) après avoir purgé la file ; `flushPendingLinkEnds` (fin du tirage, après le rejeu) pose les
+  documents dont les clés étrangères tiennent (projet du lien et objet source présents — l'objet peut arriver par
+  une opération du même tirage) par insertion directe **non captée**, idempotente (`ON CONFLICT` pose/remplace) ;
+  un document non posable reste en file (tirage suivant ou réalignement), jamais de pose incomplète.
+
+**Essais** — `tests/integration/link-ends-remise.test.ts` (nouveau, 4 essais) : réduction posée (lien + `link_ends`
+dans la copie, empreinte rapportée, FK propres ; complétude : fournisseur nul → refus lisible, copie intacte) ;
+audit du réalignement (lien cible absente accepté avec `link_ends`, refusé sans) ; réalignement réduit
+(perte du projet cible → lien servi avec extrémité, `links.list` sert `toEnd`, FK propres ; gain → vrai objet,
+extrémité partie) ; tirage v2 (sans capacité : rien de servi au même nœud ; avec : document servi — posé via la
+file durable après le rejeu de l'opération créant l'objet source — idempotent au tirage suivant ; renommage de la
+cible → re-servi, empreinte changée au point ; `links.delete` → `withdraw` : lien et extrémité partis, autre lien
+intact, FK propres). `tests/integration/sync-etat-reduit.test.ts` et `sync-join-reduit.test.ts` mis à jour : le
+lien Alpha→Beta n'est plus retiré mais remis avec son extrémité (T1 dépassé).
+
+**Vérifié** (worktree `k-afef7f9ea98c`, base `06750a34`) : `npm.cmd run typecheck` exit 0 (node + web) ;
+`npm.cmd run lint:boundaries` conforme ; `vitest run` : `link-ends-remise` 4/4, `link-ends` 4/4,
+`sync-etat-reduit` 2/2, `sync-join-reduit` 4/4, `sync-realign` 15/15, `realign-reprise` 8/8,
+`sync-concordance-portee` 5/5, `sync-portees-coordination` 1/1, `meetings-copies` 2/2, `migrations-frozen`
+70+1 ignoré préexistant.
+
+**Limites** — un poste qui n'annonce pas la capacité ne reçoit jamais les documents `link-end` (voie « invisible
+jusqu'au réalignement », T1 assumée) ; un point ancien ignore l'en-tête et n'en sert jamais (le poste les applique
+néanmoins s'ils arrivent). La mémoire du point marque « servi » à l'émission : un document émis puis perdu avant
+application au poste n'est pas re-servi seul (même discipline que `meeting_copies` — le réalignement recouvre ;
+la file `pending_link_ends` couvre l'échec d'application, pas la perte de la réponse). Le port `linkEnds` n'est
+pas encore déclaré par un module noyau (fichier attribué à COORD) : le calcul équivalent `linkEndCharge` fait
+office — la déclaration future du port devra produire la même charge (D8) pour ne pas changer les empreintes
+mémorisées. Les liens dont la première extrémité est hors vue, ou dont la cible est « origine seule » (jonction
+absente au point — anomalie relevée), gardent le comportement antérieur : jamais servis.
