@@ -20,6 +20,8 @@ Tout ce chapitre, hors transcription par un moteur externe, fonctionne **sans IA
 L’entrée **Réunions** du menu latéral liste aussi, hors d’un projet, les réunions de tous les projets actifs que
 votre compte peut lire, et ouvre la réunion choisie dans son projet (voir le [chapitre 1](01-installer-demarrer.md)).
 
+![Réunions de tous les projets](images/s-01-reunions-globales.webp)
+
 ## Préparer une réunion
 
 1. Ouvrez le projet, onglet **Réunions**, puis **Planifier une réunion**.
