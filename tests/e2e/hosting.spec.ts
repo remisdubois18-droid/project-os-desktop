@@ -31,9 +31,15 @@ test('point sur ce poste : création, jeton affiché une seule fois, arrêt, sau
   await expect(page.locator('.badge', { hasText: 'Non vérifié sous Windows' })).toBeVisible();
   await expect(page.getByText('tests automatisés du dépôt')).toHaveCount(0);
   await expect(page.getByText('aucun point sur ce poste')).toBeVisible();
+  // L6-a : la responsabilité de l'hébergement est dite et la confirmation est exigée avant le lancement.
+  await expect(page.getByText(/hébergera les données de l’équipe sous votre responsabilité/)).toBeVisible();
   const dir = join(s.root, 'point');
   await page.getByLabel('Dossier du point').fill(dir);
-  await page.getByRole('button', { name: 'Créer et démarrer le point' }).click();
+  const createButton = page.getByRole('button', { name: 'Créer et démarrer le point' });
+  await expect(createButton).toBeDisabled();
+  await page.getByRole('checkbox', { name: /hébergera les données de l’équipe sous ma responsabilité/ }).check();
+  await expect(createButton).toBeEnabled();
+  await createButton.click();
   await expect(page.getByRole('alert')).toContainText('Passez d’abord l’espace en équipe');
 
   await nav(page, 'Membres et rôles');
@@ -43,6 +49,7 @@ test('point sur ce poste : création, jeton affiché une seule fois, arrêt, sau
 
   await nav(page, 'Point sur ce poste');
   await page.getByLabel('Dossier du point').fill(dir);
+  await page.getByRole('checkbox', { name: /hébergera les données de l’équipe sous ma responsabilité/ }).check();
   await page.getByRole('button', { name: 'Créer et démarrer le point' }).click();
   const tokenCard = page.getByRole('region', { name: 'Jeton d’amorçage du point' });
   await expect(tokenCard).toBeVisible({ timeout: 60_000 });
@@ -65,6 +72,13 @@ test('point sur ce poste : création, jeton affiché une seule fois, arrêt, sau
   await expect(page.getByRole('region', { name: 'Jeton d’amorçage du point' })).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText(token);
 
+  // L6-c : la sauvegarde planifiée est dite à l'écran (prochaine échéance, aucune archive encore).
+  const plan = page.getByRole('region', { name: 'Sauvegarde planifiée du point' });
+  await expect(plan).toBeVisible();
+  await expect(plan).toContainText('seule copie complète');
+  await expect(plan).toContainText('Prochaine sauvegarde');
+  await expect(plan).toContainText('aucune encore');
+
   // Arrêt, sauvegarde du dossier du point, relance à la même adresse.
   await page.getByRole('button', { name: 'Arrêter le point' }).click();
   await expect(page.getByText('arrêté', { exact: true })).toBeVisible({ timeout: 20_000 });
@@ -73,6 +87,8 @@ test('point sur ce poste : création, jeton affiché une seule fois, arrêt, sau
   await page.getByRole('button', { name: 'Sauvegarder', exact: true }).click();
   await expect(page.getByText(/Dossier du point sauvegardé/)).toBeVisible();
   expect(existsSync(archive)).toBe(true);
+  // L6-a : confirmation explicite exigée avant le lancement (boîte de dialogue de confirmation).
+  page.once('dialog', (d) => void d.accept());
   await page.getByRole('button', { name: 'Démarrer le point' }).click();
   await expect(page.getByText('en marche', { exact: true })).toBeVisible({ timeout: 60_000 });
   await expect(point).toContainText(url);

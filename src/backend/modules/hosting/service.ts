@@ -3,20 +3,26 @@
  * Le point est le processus du chantier K (lu seulement), lancé par l'entrée empaquetée de O (`point-admin/launcher.ts`).
  * Choix réversibles (ADR-O1 à O4 de la fiche) : jeton d'amorçage dans le coffre du poste, rendu une seule fois ; état
  * dans une table propre au poste ; un point par espace et par poste.
+ * Lot L6 (mission 4 de K, R-48 ; arbitrage `REP-20261008-1700-O-L6.md`) : refus de lancement sous un compte non
+ * réservé (L6-b, Q-17) et sauvegarde du point planifiée par le produit (L6-c, Q-20) — tick interne du module, jamais
+ * de tâche planifiée du système.
  */
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 import type { HostingBootstrapResult, HostingLocalPoint, HostingLocalState, HostingLocalStatus, HostingPointArchive } from '../../../core/contracts/api/hosting';
 import { PosError } from '../../../core/contracts/errors';
+import type { WorkspaceInfo } from '../../../core/contracts/entities';
 import { newId } from '../../../core/domain/ids';
 import { LOCAL_TESTED_LABEL } from '../../../core/providers/status';
+import type { BackendApp } from '../../app/backend-app';
 import { assertPointStopped, backupPointDirectory, restorePointDirectory } from '../../point-admin/archive';
 import { heldPointLock, POINT_LOCK, POINT_STOP, requestPointStop } from '../../point-admin/lock';
 import { isWithinDirectory, refuseInsideDirectory } from '../../util/paths';
 import { checkCertificatePair } from '../../point-admin/certificate';
 import { defaultPointEntry, LocalPointProcess } from '../../point-admin/process';
+import { MANIFEST_FILE } from '../../workspace/layout';
 import type { ModuleContext } from '../types';
 
 interface PointRow {
@@ -30,6 +36,13 @@ interface PointRow {
   certificate_sha256: string | null;
   created_at: string;
   created_by: string;
+  /** Sauvegarde planifiée (hosting.0002, L6-c) : `null` sur les lignes d'avant la migration. */
+  backup_due_at: string | null;
+  backup_attempt_at: string | null;
+  backup_last_at: string | null;
+  backup_last_path: string | null;
+  backup_last_sha256: string | null;
+  backup_last_error: string | null;
 }
 
 interface Running {
@@ -51,6 +64,14 @@ const memoryTokens = new Map<string, string>();
 const deadNonces = new Map<string, string>();
 /** Dernier refus ou arrêt inattendu, par point (mémoire du processus seulement). */
 const lastErrors = new Map<string, string>();
+/** Une sauvegarde planifiée en cours (un seul passage à la fois, tous points confondus). */
+let scheduledBackupRunning = false;
+
+/** Verrou tenu par un point en marche, sauf celui de notre point mort (MC11-O-7). */
+function liveLockOf(row: PointRow) {
+  const lock = heldPointLock(row.directory);
+  return lock && deadNonces.get(row.id) === lock.nonce ? null : lock;
+}
 
 const STATE_LABELS: Record<HostingLocalState, string> = {
   absent: 'aucun point sur ce poste',
@@ -64,8 +85,27 @@ const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
 const secretKey = (pointId: string) => `hosting/bootstrap-${pointId}`;
 const newToken = () => randomBytes(32).toString('base64url');
 
+/**
+ * Périodicité de la sauvegarde planifiée du point (lot L6-c, §G de K : le point peut être la seule copie complète de
+ * l'espace) : toutes les 24 heures, fixée par le produit. L'exécution reste subordonnée au point arrêté.
+ */
+export const HOSTING_BACKUP_EVERY_MS = 24 * 60 * 60 * 1000;
+/**
+ * Après un échec de la sauvegarde planifiée, nouvelle tentative espacée d'une heure ; l'échéance reste dépassée et
+ * affichée « en retard » jusqu'à une sauvegarde réussie.
+ */
+export const HOSTING_BACKUP_RETRY_MS = 60 * 60 * 1000;
+const isoPlus = (iso: string, ms: number) => new Date(Date.parse(iso) + ms).toISOString();
+
+/** Dossier des archives planifiées : voisin du dossier du point (jamais dedans, jamais dans l'espace ouvert). */
+export const scheduledBackupDir = (pointDirectory: string) => join(dirname(pointDirectory), 'sauvegardes-du-point');
+/** Archive roulante de la sauvegarde planifiée : une seule par point, écrasée à chaque passage. */
+export const scheduledBackupPath = (row: { id: string; directory: string }) => join(scheduledBackupDir(row.directory), `point-${row.id}.zip`);
+
 /** Chemins réels, liens symboliques résolus (règle commune EC-32 ; revue MC10-O-2). */
 const inside = (parent: string, child: string) => isWithinDirectory(parent, child);
+/** Même dossier, sur les chemins réels (liens résolus, casse ignorée sous Windows — EC-32). */
+const sameDirectory = (a: string, b: string) => inside(a, b) && inside(b, a);
 /**
  * Ancien emplacement de l'état initial dans le dossier du point (versions intégrées jusqu'à `a951ff8`) : toléré à la
  * reprise d'un dossier, jamais relu ni sauvegardé (MC11-O-1).
@@ -84,6 +124,43 @@ function urlOf(row: PointRow): string | null {
 
 /** Messages du point sans chemin local (les messages de K n'en portent pas ; garde-fou). */
 const clean = (m: string) => m.replace(/(?:[A-Za-z]:)?[\\/][^\s«»"']+/g, '…').slice(0, 300);
+
+/** État de la sauvegarde planifiée du point (lot L6-c), joint au résultat de `hosting.localStatus`. */
+export interface HostingBackupState {
+  /** Périodicité fixée par le produit, en heures. */
+  everyHours: number;
+  /** Dossier voisin du dossier du point où l'archive planifiée est écrite (une seule archive roulante par point). */
+  destinationDir: string;
+  /** Dernière sauvegarde planifiée réussie : date, chemin de l'archive et empreinte ; `null` tant qu'il n'y en a pas. */
+  lastAt: string | null;
+  lastPath: string | null;
+  lastSha256: string | null;
+  /** Prochaine échéance prévue ; `overdue` si elle est dépassée (point en marche ou dernier essai en échec). */
+  nextDueAt: string | null;
+  overdue: boolean;
+  /** Message lisible du dernier échec de la sauvegarde planifiée, sinon `null`. */
+  lastError: string | null;
+}
+
+/**
+ * `HostingLocalStatus` enrichi par l'état de la sauvegarde planifiée (lot L6-c). Le contrat
+ * `src/core/contracts/api/hosting.ts` n'est pas modifié (hors du périmètre du lot L6) : le champ `backup` est joint
+ * au résultat rendu par le module ; l'écran d'hébergement et les essais le déclarent de leur côté.
+ */
+export interface HostingStatusWithBackup extends HostingLocalStatus {
+  backup: HostingBackupState | null;
+}
+
+/** Identifiant du manifeste d'un dossier, s'il en porte un lisible ; `null` sinon (pas une preuve, L6-b). */
+function manifestIdOf(directory: string): string | null {
+  try {
+    const raw: unknown = JSON.parse(readFileSync(join(directory, MANIFEST_FILE), 'utf8'));
+    const id = (raw as { id?: unknown } | null)?.id;
+    return typeof id === 'string' && id ? id : null;
+  } catch {
+    return null;
+  }
+}
 
 export class HostingService {
   constructor(private readonly ctx: ModuleContext) {}
@@ -133,8 +210,8 @@ export class HostingService {
     return null;
   }
 
-  status(): HostingLocalStatus {
-    this.ctx.requireSession();
+  status(): HostingStatusWithBackup {
+    const session = this.ctx.requireSession();
     const row = this.row();
     const reason = this.unavailableReason();
     let state: HostingLocalState = 'absent';
@@ -159,9 +236,47 @@ export class HostingService {
       bootstrapToken: this.tokenState(row),
       startedAt,
       lastError: row ? (lastErrors.get(row.id) ?? null) : null,
+      backup: row ? this.backupState(row, session.clockNow()) : null,
       status: 'simulated',
       statusLabel: `${LOCAL_TESTED_LABEL} ; Windows et installation chez un exploitant : non vérifiés`,
     };
+  }
+
+  /** État de la sauvegarde planifiée de ce point, tel que l'écran le dit (L6-c). */
+  private backupState(row: PointRow, now: string): HostingBackupState {
+    const nextDueAt = row.backup_due_at ?? isoPlus(row.created_at, HOSTING_BACKUP_EVERY_MS);
+    return {
+      everyHours: HOSTING_BACKUP_EVERY_MS / 3_600_000,
+      destinationDir: scheduledBackupDir(row.directory),
+      lastAt: row.backup_last_at,
+      lastPath: row.backup_last_path,
+      lastSha256: row.backup_last_sha256,
+      nextDueAt,
+      overdue: nextDueAt <= now,
+      lastError: row.backup_last_error,
+    };
+  }
+
+  /**
+   * L6-b (Q-17, arbitrage `REP-20261008-1700-O-L6.md`) : le point ne se lance que depuis un poste ou un compte
+   * réservé à l'équipe. Le compte n'est pas réservé s'il a ouvert **un autre exemplaire du même espace** : la preuve
+   * détectable est un autre dossier des espaces récents du poste (réglages propres à ce compte système) portant
+   * l'identifiant du même manifeste. Lecture stricte (i) du dossier de conception, aux deux points de contrôle (iii) :
+   * `createLocal` et `startLocal` (`recent` évolue). Limites consignées : « machine réservée » n'est pas vérifiable —
+   * le contrôle ne voit que ce compte système ; la mémoire est la liste des espaces récents (10 derniers ouverts,
+   * l'espace ouvert excepté) ; un manifeste absent ou illisible n'est pas une preuve (entrée ignorée, sinon un dossier
+   * supprimé bloquerait le lancement). Le dossier `espace/` du point n'est jamais ouvert comme espace : s'il l'était
+   * par l'utilisateur, il compterait comme un autre exemplaire — refus voulu.
+   */
+  private requireReservedAccount(info: WorkspaceInfo): void {
+    for (const r of this.ctx.app.settings.get().recent) {
+      if (sameDirectory(r.directory, info.directory)) continue;
+      if (manifestIdOf(r.directory) !== info.id) continue;
+      throw new PosError(
+        'CONFLICT',
+        `Lancement refusé : ce compte a ouvert un autre exemplaire de cet espace (« ${r.name} »). Le point ne se lance que sur un poste ou un compte réservé à l’équipe. Supprimez l’autre exemplaire de ce poste, ou utilisez un poste réservé.`,
+      );
+    }
   }
 
   private pointOf(row: PointRow): HostingLocalPoint {
@@ -205,6 +320,8 @@ export class HostingService {
     if (inside(ws, directory) || inside(directory, ws)) throw new PosError('VALIDATION', 'Le dossier du point doit être hors du dossier de l’espace (et ne pas le contenir).');
     const access = await this.ctx.app.call('access.status');
     if (!access.team) throw new PosError('VALIDATION', 'Passez d’abord l’espace en équipe : le point sert un espace d’équipe.');
+    // L6-b : la création lance le point — le compte de ce poste doit être réservé à l'équipe (Q-17).
+    this.requireReservedAccount(session.info);
 
     const host = (p.host ?? '127.0.0.1').trim();
     const loopback = LOOPBACK.has(host);
@@ -236,10 +353,11 @@ export class HostingService {
     const id = newId();
     const token = newToken();
     this.keepToken(id, token);
+    const createdAt = session.now();
     session.db.run(
-      `INSERT INTO hosting_local_point (id, directory, host, port, tls, certificate_path, key_path, certificate_sha256, created_at, created_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      id, directory, host, p.port ?? 0, sha ? 1 : 0, p.certificatePath ?? null, p.keyPath ?? null, sha, session.now(), session.actor.name,
+      `INSERT INTO hosting_local_point (id, directory, host, port, tls, certificate_path, key_path, certificate_sha256, created_at, created_by, backup_due_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      id, directory, host, p.port ?? 0, sha ? 1 : 0, p.certificatePath ?? null, p.keyPath ?? null, sha, createdAt, session.actor.name, isoPlus(session.clockNow(), HOSTING_BACKUP_EVERY_MS),
     );
     try {
       let archive: string | undefined;
@@ -268,8 +386,7 @@ export class HostingService {
 
   /** Verrou tenu par un point en marche, sauf celui de notre point mort (MC11-O-7). */
   private liveLock(row: PointRow) {
-    const lock = heldPointLock(row.directory);
-    return lock && deadNonces.get(row.id) === lock.nonce ? null : lock;
+    return liveLockOf(row);
   }
 
   /** Archive de l'état initial de ce point, dans les réglages de ce poste (propre au poste). */
@@ -315,11 +432,19 @@ export class HostingService {
   }
 
   async startLocal(): Promise<HostingLocalStatus> {
-    this.ctx.requireSession();
+    const session = this.ctx.requireSession();
     this.requireAvailable();
     const row = this.requireRow();
     const r = processes.get(row.id);
     if (r?.proc.running || heldPointLock(row.directory)) throw new PosError('CONFLICT', 'Le point est déjà en marche.');
+    // L6-b : re-détection à chaque lancement, les espaces récents du compte évoluent (Q-17). Le refus est gardé comme
+    // dernier événement lisible du point (`lastError`), comme tout refus ou arrêt inattendu.
+    try {
+      this.requireReservedAccount(session.info);
+    } catch (e) {
+      if (e instanceof PosError) lastErrors.set(row.id, e.message);
+      throw e;
+    }
     const token = this.readToken(row.id);
     if (!token) throw new PosError('NOT_FOUND', 'Jeton d’amorçage absent de ce poste (coffre sans chiffrement : il n’est gardé que pendant la session de l’application) : renouvelez-le.');
     if (row.certificate_path && row.key_path) {
@@ -398,4 +523,70 @@ export async function stopAllLocalPoints(): Promise<void> {
   lastErrors.clear();
   deadNonces.clear();
   memoryTokens.clear();
+}
+
+/** Résultat d'un passage du planificateur de sauvegarde du point (L6-c ; essais, journal). */
+export interface HostingBackupTickResult {
+  /** Une archive planifiée a été écrite pendant ce passage. */
+  ran: boolean;
+  /** Échéance dépassée mais sauvegarde impossible pour l'instant (point en marche) : affichée « en retard ». */
+  overdue: boolean;
+  /** Message du dernier échec en date, s'il y en a un. */
+  error: string | null;
+}
+
+/**
+ * Tick de la sauvegarde planifiée du point (lot L6-c, §G de K ; appelé par `backup-schedule.ts`, et par les essais).
+ * Agit seulement sur le point de l'espace **actuellement ouvert** (la ligne `hosting_local_point` vit dans la base de
+ * l'espace) : un point d'un autre espace, même encore en marche, attend la réouverture de son espace — jamais de
+ * rattrapage hors application ouverte, jamais de tâche planifiée du système.
+ *
+ * - échéance dépassée **et** point arrêté : archive écrite dans `sauvegardes-du-point/` à côté du dossier du point
+ *   (archive roulante unique, réécrite en entier puis renommée) ; échéance suivante dans `HOSTING_BACKUP_EVERY_MS` ;
+ * - échéance dépassée **et** point en marche : report — jamais d'arrêt automatique du point (cela couperait la
+ *   synchronisation de l'équipe ; décision produit du dossier L6) ; l'échéance reste dépassée, affichée « en retard » ;
+ * - échec : message gardé dans `backup_last_error`, nouvelle tentative espacée de `HOSTING_BACKUP_RETRY_MS`, échéance
+ *   inchangée (« en retard » jusqu'à une sauvegarde réussie).
+ */
+export async function hostingBackupTick(app: BackendApp): Promise<HostingBackupTickResult> {
+  const session = app.currentSession;
+  if (!session || session.isClosed) return { ran: false, overdue: false, error: null };
+  let row: PointRow | null;
+  try {
+    row = session.db.get<PointRow>('SELECT * FROM hosting_local_point LIMIT 1') ?? null;
+  } catch {
+    return { ran: false, overdue: false, error: null };
+  }
+  if (!row) return { ran: false, overdue: false, error: null };
+  const now = session.clockNow();
+  const dueAt = row.backup_due_at ?? isoPlus(row.created_at, HOSTING_BACKUP_EVERY_MS);
+  if (dueAt > now) return { ran: false, overdue: false, error: null };
+  if (processes.get(row.id)?.proc.running || liveLockOf(row)) return { ran: false, overdue: true, error: null };
+  // Échec récent : nouvelle tentative espacée, l'échéance reste dépassée.
+  if (row.backup_last_error && row.backup_attempt_at && isoPlus(row.backup_attempt_at, HOSTING_BACKUP_RETRY_MS) > now) {
+    return { ran: false, overdue: true, error: row.backup_last_error };
+  }
+  if (scheduledBackupRunning) return { ran: false, overdue: true, error: null };
+  scheduledBackupRunning = true;
+  try {
+    session.db.run('UPDATE hosting_local_point SET backup_attempt_at = ? WHERE id = ?', now, row.id);
+    const destination = scheduledBackupPath(row);
+    mkdirSync(dirname(destination), { recursive: true });
+    const archive = await backupPointDirectory(row.directory, destination, { overwrite: true });
+    session.db.run(
+      'UPDATE hosting_local_point SET backup_last_at = ?, backup_last_path = ?, backup_last_sha256 = ?, backup_last_error = NULL, backup_due_at = ? WHERE id = ?',
+      now, destination, archive.sha256, isoPlus(now, HOSTING_BACKUP_EVERY_MS), row.id,
+    );
+    return { ran: true, overdue: false, error: null };
+  } catch (e) {
+    const message = clean(e instanceof Error ? e.message : String(e));
+    try {
+      session.db.run('UPDATE hosting_local_point SET backup_last_error = ? WHERE id = ?', message, row.id);
+    } catch {
+      // Espace fermé entre-temps : l'échec sera redit à la prochaine ouverture.
+    }
+    return { ran: false, overdue: true, error: message };
+  } finally {
+    scheduledBackupRunning = false;
+  }
 }

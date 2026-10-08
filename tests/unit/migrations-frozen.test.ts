@@ -196,6 +196,8 @@ const INTEGRATED: Record<string, string> = {
   // Moment C local (2026-10-08, K, suite L1 « tirage filtré par compte ») : mémoire des portées d'objets du journal
   // du point, propre au point (table station) ; CREATE TABLE simple, aucune lecture préalable.
   'sync.0012_entity_scope': '1cca8ae5533747cb1a21779d435cf2ea2e2f1a048593c6a7ec836a754517a458',
+  // Moment B local (2026-10-08, O, lot L6-c) : sauvegarde planifiée du point ; ALTER TABLE additifs, aucune lecture.
+  'hosting.0002_sauvegarde_planifiee': 'ed974e47dcbeb565c0045c6e574baf05a44e68dde4a1e46996fe1c61cb8ac861',
 };
 
 /**
