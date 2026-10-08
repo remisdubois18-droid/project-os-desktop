@@ -1,4 +1,4 @@
-﻿# Chantier K — Collaboration : comptes, rôles et permissions (lots C1, C2)
+# Chantier K — Collaboration : comptes, rôles et permissions (lots C1, C2)
 
 - **Branche** : `claude/chantier-k-collaboration` (créée depuis `origin/claude/cool-curie-c6snmd`)
 - **UC** : UC-36 (« Administrateur : gérer comptes, rôles et droits. Un utilisateur n'accède qu'aux opérations
@@ -11719,3 +11719,80 @@ l'assemblage).
 `listInvited`/`getGuestCopy` lisent la table telle que servie — un poste qui perd son jeton garde les lignes
 reçues (comportement des copies déjà décrit au lot L2-f ; le masquage des contenus partagés n'est pas étendu
 aux documents de copie à ce lot) ; pas d'écran (ergonomie, chantier U).
+### 2026-10-08T19:43Z - K-L2g (reprise locale Devin) : un seul cycle par espace, reprise après interruption, idempotence, concordance bornée
+
+Lot L2-g de la mission 4 (R-48, ADR-K11 §B.1, arbitrages `REP-20261008-1930-K-L2g.md`, intégrant le défaut D1 de la
+revue CTRL nº7) : un `syncNow` n'est jamais lancé deux fois sur le même espace, un réalignement interrompu ne laisse
+jamais un espace à moitié échangé, le cycle suivant un réalignement est un no-op quand la portée n'a pas bougé, un
+point qui avance pendant l'échange n'est pas masqué par `last_seq := n`, et la concordance d'un poste réduit est
+bornée à la portée servie.
+
+**Changement** — fichiers de K uniquement :
+
+- `src/backend/modules/sync/service.ts` : sérialisation (arbitrage 1, D1) — `SyncService.syncNow` pose une garde en
+  mémoire (`syncCycles`, ensemble de dossiers d'espace **partagé entre les instances** : la session est remplacée
+  pendant l'échange, un second appel tombe sur la même garde) ; un appel pendant un cycle rend `syncBusyResult`
+  (« synchronisation déjà en cours pour cet espace », `ok: false`, `SyncRunResult` complet), sans lancer de cycle ;
+  la garde est levée en `finally`, jamais laissée après un rejet. `reapplyAfterRealign` : une marque `at-return`
+  d'un passage précédent est effacée aussi sur le chemin « déjà présent » et après un rejeu réussi.
+- `src/backend/modules/sync/index.ts` : le `Set` est créé dans `createSyncHandlers` et passé à chaque service
+  (fabrique de session) ; le gestionnaire `sync.syncNow` rend le même refus propre quand la session est
+  momentanément absente (fenêtre d'échange, `currentSession` nul + cycle en cours) au lieu de « pas d'espace ».
+  Reprise des reliquats **sans toucher les gestionnaires du noyau** (un module n'installe rien sur l'app —
+  `capture-declarations.test.ts`, port réservé P31-9) : balayage au démarrage (`createSyncHandlers`, exécuté au
+  constructeur de l'app) du dernier espace et des récents, puis des dossiers parents de ces espaces et du dossier
+  d'espaces par défaut, où les reliquats `.<nom>.preparation-pos`/`.<nom>.realign-ancien` sont retrouvés par leur
+  nom même si l'espace est sorti des récents (la réouverture `reopenLast` n'emprunte aucun gestionnaire : le
+  dernier espace est restauré avant toute ouverture) ; à chaque ouverture d'un espace présent, `onSessionOpen`
+  retire les reliquats et consomme une marque `realign_prepared` restante.
+- `src/backend/modules/sync/station.ts` : `retiredDirOf` (`.<nom>.realign-ancien`) extrait à côté de
+  `preparationDirOf` ; `renameSyncWithRetry` synchrone pour la reprise.
+- `src/backend/modules/sync/realign.ts` : `realignDirsInProgress` (ensemble exporté) — l'échange en cours dans ce
+  processus n'est jamais touché par la reprise ; marque de complétude `REALIGN_PREPARED_KEY` posée dans la copie
+  préparée **en dernier** (après les fichiers) — une préparation sans marque est incomplète, jamais promue.
+  `recoverRealignResidues(directory)` (arbitrage 2 : la présence des dossiers voisins est le marqueur de
+  progression) : espace présent → reliquats retirés ; espace absent + `.realign-ancien` → remise en place (la copie
+  y garde `needs_realign` et le signal ouvert : le cycle suivant reprend) ; espace absent + préparation marquée
+  complète → **promue** (opérations « à envoyer » passées `at-return` : la réapplication n'a pas tourné, la règle
+  « connue » les sauterait sinon à leur remise) ; préparation non marquée → retirée ; dossier non espace → rien
+  touché. Mesure (arbitrage 6) : `RealignOutcome.durationMs/archiveBytes/preparedBytes`, dite dans le bilan du
+  cycle (« en 0,3 s (état reçu 34,8 Ko, copie préparée 1,1 Mo) » sur l'espace d'essai à deux projets).
+- `src/backend/modules/sync/concordance.ts` : `replicatedFingerprintsInScope(db, modules, view)` (arbitrage 5) —
+  pour chaque table répliquée à portée réductible, seules les lignes au verdict `delivered` (même `rowVerdict` que
+  l'état réduit et l'audit du réalignement, cache `via` partagé) entrent dans l'empreinte ; les tables sans portée
+  réductible (`workspace`, ou absente) sont hachées entières. La plein-tableau `replicatedFingerprints` ne joue
+  qu'à l'inscription d'origine — vérifié : `assertConcordance` n'est appelée que si `last_seq === null`
+  (`service.ts`), jamais réactivée après un réalignement.
+- `src/backend/modules/sync/index.ts` (`onSessionOpen`) : une copie promue qui porte encore `realign_prepared`
+  (réapplication jamais faite) passe ses `pending` à `at-return` puis consomme la marque — la réapplication d'un
+  réalignement en cours les efface au rejeu.
+
+**Essais** — `tests/integration/sync-realign.test.ts` (+8 essais, 15 au total) : deux `syncNow` en même temps →
+un cycle et un refus propre, garde levée ; idem pendant le réalignement (un seul échange) ; idempotence (second
+cycle sans réalignement : aucun second `/v1/snapshot`, `served_scope`/`scope_changed` inchangés, un seul
+`sync.scope_changed` à l'historique) ; reprise : reliquats retirés à l'ouverture, échange interrompu entre les
+renommages (copie mise de côté remise en place, `needs_realign` conservé), préparation complète seule promue avec
+`pending` → `at-return` ; point qui avance pendant l'échange (relais : assignation rendue au point après le service
+de l'état n) → le cycle suivant re-détecte la dérive et réaligne à n′ ; concordance bornée : copie réduite et point
+concordent sur la portée servie alors que la plein-tableau diverge. `tests/unit/realign-reprise.test.ts` (+8) :
+chaque cas de `recoverRealignResidues` (nettoyé, remise en place, promotion avec marquage, préparation incomplète
+retirée, non-espace intact, échange en cours non touché). `tests/unit/sync-concordance-portee.test.ts` (+5) : pas de
+fausse divergence copie réduite/point, différence en portée relevée, table espace hachée entière, « origine seule »
+et « sans compte » ignorés, élargissement de la vue refait diverger.
+
+**Vérifié** (worktree, base `15ed58c3`) : `npm.cmd run typecheck` exit 0 ; `vitest run
+tests/integration/sync-realign.test.ts` 15/15 ; `vitest run` des fichiers unitaires sync (realign-report, sync,
+empreinte, portees, point, passage, conflicts + les deux nouveaux) : 52/52 ; lots d'intégration voisins (sync.test,
+join-reduit, pull-filtre, move-leave, relance-lk3, station-verrou, historique-poste) : 80/80. Mesure du
+réalignement (espace d'essai : 2 projets, historique, fichier propre au poste, contenu) : ~0,3 s, archive 34,8 Ko,
+copie préparée 1,1 Mo — à recouper sur un espace réel de plus grande taille (borne CTRL nº6 : un réalignement par
+cycle si `readableProjects` diverge entre poste et point coûte un téléchargement de portée entière à chaque fois).
+
+**Limites** — la sérialisation est en mémoire du processus (jamais un verrou fichier) : la reprise des reliquats
+couvre l'arrêt en cours d'échange ; les appels `workspace.*` concurrents gardent le comportement existant (hors
+périmètre, arbitrage 1). La promotion d'une préparation complète ne rejoue pas les opérations à l'ouverture (elles
+passent `at-return`, rejouées à leur remise du point) — jamais de perte, effet différé. Un dossier présent sans
+manifeste n'est pas touché par la reprise (l'ouverture refuse proprement). Un espace dont le dossier a disparu et
+qui n'est joignable ni par les récents ni par un dossier parent connu ni par le dossier d'espaces par défaut n'est
+pas restauré automatiquement : son ouverture est refusée proprement, jamais une copie à moitié servie. `unscoped`
+à l'audit du réalignement et la parité `readableProjectsNow` restent les réserves CTRL nº7 ouvertes.
