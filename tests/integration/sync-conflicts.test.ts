@@ -204,16 +204,18 @@ describe('C4 : tableau des situations (COLLABORATION.md §6)', () => {
     expect(s.pointItem(s.item.id).deleted_at).toBeNull();
   });
 
-  it('droit retiré pendant un travail hors ligne : opération refusée, conservée, présentée (« garder celle du point » seulement)', async () => {
+  it('droit retiré pendant un travail hors ligne : opération refusée, conservée au journal ; le conflit part avec le projet perdu', async () => {
     const s = await setup();
     await s.b.call('items.update', { id: s.item.id, rev: (await s.get(s.b, s.item.id)).rev, title: 'Par Lou hors ligne' });
     await s.a.call('access.unassign', { id: s.assignment.id });
     await s.a.call('sync.syncNow');
-    expect(await s.b.call('sync.syncNow')).toMatchObject({ refused: 1 });
-    const [c] = await s.b.call('sync.conflicts');
-    expect(c).toMatchObject({ kind: 'right-removed', choices: ['acknowledge'] });
-    await expect(s.b.call('sync.resolveConflict', { id: c!.id, choice: 'mine' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/Choix « mine » non offert/) });
-    expect((await s.b.call('sync.journal')).entries.find((e) => e.state === 'refused')).toBeTruthy();
+    // Lou ne lit plus rien : la copie est réalignée (R-48, L2-c) — le conflit « droit retiré » du projet perdu est
+    // retiré avec elle (tracé dans `sync.realigned`) ; le refus reste au journal, jamais effacé.
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ refused: 1, realigned: true });
+    expect(await s.b.call('sync.conflicts')).toEqual([]);
+    expect(s.b.requireSession().db.get('SELECT 1 AS x FROM projects WHERE id = ?', s.alpha)).toBeUndefined();
+    expect(s.b.requireSession().db.get(`SELECT 1 AS x FROM events WHERE action = 'sync.realigned'`)).toBeTruthy();
+    expect((await s.b.call('sync.journal')).entries.find((e) => e.state === 'refused')).toMatchObject({ method: 'items.update' });
   });
 
   it('références créées hors ligne sur deux postes : écart présenté comme conflit « référence » (acquitté)', async () => {
@@ -365,15 +367,16 @@ describe('revue du moment C (MC10-K-1 à MC10-K-4)', () => {
     }
   });
 
-  it('MC10-K-4 (K4) : droit retiré et code en double : jamais « garder celle du point » (rien à réaligner) ; « prendre acte » tracé', async () => {
+  it('MC10-K-4 (K4) : droit retiré et code en double : projet perdu, le conflit part avec la copie réalignée (rien à arbitrer ici)', async () => {
     const s = await setup();
     await s.b.call('items.update', { id: s.item.id, rev: (await s.get(s.b, s.item.id)).rev, title: 'Par Lou hors ligne' });
     await s.a.call('access.unassign', { id: s.assignment.id });
     await s.a.call('sync.syncNow');
-    await s.b.call('sync.syncNow');
-    const [c] = await s.b.call('sync.conflicts');
-    await expect(s.b.call('sync.resolveConflict', { id: c!.id, choice: 'theirs' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/Choix « theirs » non offert/) });
-    expect(await s.b.call('sync.resolveConflict', { id: c!.id, choice: 'acknowledge' })).toMatchObject({ state: 'resolved', resolution: 'acknowledge', resolvedBy: 'Lou' });
+    // La seule attribution de Lou portait Alpha : portée vide, copie réalignée (L2-c) — le conflit du projet perdu
+    // est retiré avec elle ; rien n'est arbitrable ici, la trace `sync.realigned` garde le compte rendu.
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ refused: 1, realigned: true });
+    expect(await s.b.call('sync.conflicts')).toEqual([]);
+    expect(s.b.requireSession().db.get(`SELECT 1 AS x FROM events WHERE action = 'sync.realigned'`)).toBeTruthy();
   });
 });
 
@@ -458,15 +461,17 @@ describe('revue du moment C (MC11-K-1, MC11-K-2, MC11-K-7)', () => {
     await s.b.call('proposals.accept', { id: prop.id });
     await s.a.call('access.unassign', { id: s.assignment.id });
     await s.a.call('sync.syncNow');
-    await s.b.call('sync.syncNow');
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ refused: 2, realigned: true });
     const log = s.p.requireSession().db.all<{ method: string; code: string; message: string }>(`SELECT json_extract(op, '$.method') AS method, code, message FROM sync_authority_log WHERE status = 'refused' ORDER BY rowid`);
     // Création refusée (droit retiré) ; acceptation refusée à cause d'elle : motif réel, pas un second « droit retiré ».
     expect(log.map((l) => l.method)).toEqual(['proposals.create', 'proposals.accept']);
     // Motif « droit retiré » repris de l'origine, jamais « aucun droit n'est en cause » (MC12-K-4, E13b).
     expect(log[1]!.message).toMatch(/^Refusée : droit retiré — l’opération « proposals\.create » de ce poste dont elle dépend a été refusée au point/);
     expect(log[1]!.message).not.toMatch(/aucun droit/);
-    const kinds = (await s.b.call('sync.conflicts')).map((c) => c.kind);
-    expect(kinds).toEqual(['right-removed']);
+    // Projet perdu : le conflit est retiré avec la copie réalignée ; les deux refus restent au journal.
+    expect(await s.b.call('sync.conflicts')).toEqual([]);
+    const refused = (await s.b.call('sync.journal')).entries.filter((e) => e.state === 'refused');
+    expect(refused.map((e) => e.method).sort()).toEqual(['proposals.accept', 'proposals.create']);
   });
 
   it('MC11-K-7 : objets touchés de toutes les transactions d’une opération, fusionnés au journal du point', async () => {
@@ -490,18 +495,18 @@ describe('revue du moment C (MC12-K-1 à MC12-K-5)', () => {
     await x.call('proposals.accept', { id: prop.id });
   };
 
-  it('MC12-K-1 (E13) : droit retiré, proposition de modification acceptée hors ligne : « droit retiré », prise en acte possible', async () => {
+  it('MC12-K-1 (E13) : droit retiré, proposition de modification acceptée hors ligne : « droit retiré » au journal ; conflit retiré avec le projet perdu', async () => {
     const s = await setup();
     await acceptUpdate(s.b, s.alpha, s.item.id, { fields: { description: 'Acceptée sur B' } });
     await s.a.call('access.unassign', { id: s.assignment.id });
     await s.a.call('sync.syncNow');
-    expect(await s.b.call('sync.syncNow')).toMatchObject({ refused: 2 });
-    const conflicts = await s.b.call('sync.conflicts');
-    expect(conflicts.map((c) => [c.kind, c.choices])).toEqual([['right-removed', ['acknowledge']]]);
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ refused: 2, realigned: true });
+    // Portée vide → copie réalignée (L2-c) : le conflit « droit retiré » du projet perdu part avec elle (tracé dans
+    // `sync.realigned`) ; les refus gardent leur motif réel au journal — jamais un droit hors de cause.
+    expect(await s.b.call('sync.conflicts')).toEqual([]);
     const accept = (await s.b.call('sync.journal')).entries.find((e) => e.method === 'proposals.accept')!;
     expect(accept.error).toMatchObject({ code: 'FORBIDDEN', message: expect.stringMatching(/^Refusée : droit retiré/) });
     expect(accept.error!.message).not.toMatch(/modifié\(s\) sur un autre poste|aucun droit/);
-    expect(await s.b.call('sync.resolveConflict', { id: conflicts[0]!.id, choice: 'acknowledge' })).toMatchObject({ state: 'resolved', resolution: 'acknowledge' });
     expect(JSON.parse(s.pointItem(s.item.id).fields).description).toBe('Base');
   });
 
@@ -847,7 +852,7 @@ describe('revue du moment C (MC14-K-1 à MC14-K-3, QA-07)', () => {
     expect(status(s.p, pending.id)).toBe('pending');
   });
 
-  it('MC14-K-3 (E15b) : compte qui ne lit plus l’objet : « garder celle du point » refusé avec un message exact ; « prendre acte » possible', async () => {
+  it('MC14-K-3 (E15b) : compte qui ne lit plus l’objet : conflit retiré avec le projet perdu ; l’arbitrage est introuvable', async () => {
     const s = await setup();
     await s.a.call('items.update', { id: s.item.id, rev: (await s.get(s.a, s.item.id)).rev, title: 'Titre de A' });
     await s.b.call('items.update', { id: s.item.id, rev: (await s.get(s.b, s.item.id)).rev, title: 'Titre de B' });
@@ -857,9 +862,12 @@ describe('revue du moment C (MC14-K-1 à MC14-K-3, QA-07)', () => {
     await s.b.call('items.update', { id: s.item.id, rev: (await s.get(s.b, s.item.id)).rev, title: 'Titre de B' });
     await s.a.call('access.unassign', { id: s.assignment.id });
     await s.a.call('sync.syncNow');
-    await s.b.call('sync.syncNow');
-    await expect(s.b.call('sync.resolveConflict', { id: c!.id, choice: 'theirs' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/ce compte ne lit pas cet objet ; prenez acte/) });
-    expect(await s.b.call('sync.resolveConflict', { id: c!.id, choice: 'acknowledge' })).toMatchObject({ state: 'resolved' });
+    // Portée de Lou vide → réalignement (L2-c) : le conflit du projet perdu part avec la copie ; aucun arbitrage
+    // n'existe plus à prendre (« garder celle du point » et « prendre acte » sont tous deux introuvables).
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ realigned: true });
+    await expect(s.b.call('sync.resolveConflict', { id: c!.id, choice: 'theirs' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(s.b.call('sync.resolveConflict', { id: c!.id, choice: 'acknowledge' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(await s.b.call('sync.conflicts')).toEqual([]);
   });
 });
 

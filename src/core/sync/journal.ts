@@ -15,8 +15,10 @@ import type { UncapturedReason } from '../contracts/capture';
  */
 export type JournalState = 'open' | 'pending' | 'applied' | 'refused' | 'local' | 'interrupted';
 
-/** Raisons propres au journal, en plus des raisons du contrat (`UncapturedReason`). */
-export type JournalReason = UncapturedReason | 'multi-transaction' | 'interrupted' | 'stopped' | 'old-node' | 'too-large' | 'not-registered' | 'in-point-state' | null;
+/** Raisons propres au journal, en plus des raisons du contrat (`UncapturedReason`). « out-of-scope » : écriture hors
+ *  de la portée du compte au réalignement (R-48 §B.1, jamais envoyée) ; « at-return » : opération en attente non
+ *  réappliquée au réalignement — gardée à envoyer, effet à appliquer à son retour du point (marque sur `reason`). */
+export type JournalReason = UncapturedReason | 'multi-transaction' | 'interrupted' | 'stopped' | 'old-node' | 'too-large' | 'not-registered' | 'in-point-state' | 'out-of-scope' | 'at-return' | null;
 
 export interface CallEndFacts {
   uncaptured: UncapturedReason | null;
@@ -76,6 +78,8 @@ export const JOURNAL_REASON_LABELS: Record<Exclude<JournalReason, null>, string>
   // Revue MC30-K-3 : aussi les opérations écrites pendant l'inscription puis gardées à la sortie de l'équipe (`sync.leave`).
   'not-registered': 'poste non inscrit au point (à l’écriture, ou sorti de l’équipe avant l’envoi)',
   'in-point-state': 'déjà dans l’état initial du point (inscription concordante) : rien à renvoyer',
+  'out-of-scope': 'hors de votre portée (accès retiré)',
+  'at-return': 'non réappliquée au réalignement : son effet s’appliquera à son retour du point',
 };
 
 /**
