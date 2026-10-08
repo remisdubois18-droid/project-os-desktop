@@ -347,7 +347,7 @@ export class SyncService {
         // passent « ancien nœud » (renvoyables après inscription de cette copie).
         if (previous) {
           this.s.db.run(`UPDATE sync_ops SET state = 'local', reason = 'old-node', updated_at = ? WHERE state = 'pending'`, new Date().toISOString());
-          this.s.db.run(`DELETE FROM sync_state WHERE key = 'token_account'`);
+          this.s.db.run(`DELETE FROM sync_state WHERE key IN ('token_account', 'served_scope')`);
         }
       });
     } catch {
@@ -1134,6 +1134,22 @@ export class SyncService {
   }
 
   /**
+   * Portée de l'état servi au poste qui rejoint (R-48, ADR-K11 §A.6 ; lot L1) : appelée par `sync.join` après
+   * l'inscription confirmée. Le compte est le titulaire du jeton confirmé par le point ; les projets sont ceux gardés
+   * dans la copie reçue — une copie réduite contient exactement les projets lus par le compte (table `projects`,
+   * portée `project` sur sa clé) ; `reduced` dit que le point a posé l'en-tête `x-pos-reduced` (un point ancien
+   * ignore `?reduced=1`, sert l'état complet : portée alors non réduite, `reduced` faux). Gardée dans `sync_state`
+   * (propre au poste, effacée à chaque jonction) ; le tirage filtré par compte et le réalignement réduit s'en
+   * serviront (suites de L1 et L2). Poste non inscrit : rien d'enregistré.
+   */
+  noteServedScope(reduced: boolean): void {
+    const accountId = this.node().tokenAccountId;
+    if (!accountId) return;
+    const projects = this.s.db.all<{ id: string }>('SELECT id FROM projects ORDER BY id').map((r) => r.id);
+    this.stateSet('served_scope', JSON.stringify({ accountId, projects, reduced }));
+  }
+
+  /**
    * Synchronisation : envoie les opérations en attente de ce nœud (compte du jeton), puis reçoit et rejoue les
    * opérations du point sous leur compte auteur (revalidées par l'autorité). Idempotence (revue P31-10) : une
    * opération déjà appliquée n'est jamais rejouée ; un doublon reçu par le point est signalé, pas rejoué.
@@ -1878,7 +1894,7 @@ export class SyncService {
     }
     const waiting = this.s.tx(() => {
       const n = this.s.db.run(`UPDATE sync_ops SET state = 'local', reason = 'not-registered', updated_at = ? WHERE state = 'pending'`, new Date().toISOString()).changes;
-      this.s.db.run(`DELETE FROM sync_state WHERE key IN ('token_account', 'point_id')`);
+      this.s.db.run(`DELETE FROM sync_state WHERE key IN ('token_account', 'point_id', 'served_scope')`);
       return n;
     });
     // Copies reçues de contenus partagés retirées du poste (chemin (3) de K14-10, décision R-46 C ; dit avant la

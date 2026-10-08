@@ -64,8 +64,12 @@ const digest = (s: string) => createHash('sha256').update(s, 'utf8').digest('hex
 export interface SyncAuthority {
   accountOfToken(token: string): AuthorityAccount | null;
   register(account: AuthorityAccount, body?: unknown): Promise<RegisterResponse>;
-  /** État initial servi au compte du jeton ; `reduced` : réduit à sa portée (R-48, lot L1). */
-  snapshot(account: AuthorityAccount, opts?: { reduced?: boolean }): Promise<{ bytes: Buffer; seq: number }>;
+  /**
+   * État initial servi au compte du jeton ; `reduced` : réduit à sa portée (R-48, lot L1). `reduced` du résultat dit
+   * que l'état rendu a effectivement été réduit (posé en en-tête `x-pos-reduced` par le serveur ; jamais dans le corps
+   * binaire, leçon MC36-KS-1).
+   */
+  snapshot(account: AuthorityAccount, opts?: { reduced?: boolean }): Promise<{ bytes: Buffer; seq: number; reduced?: boolean }>;
   push(account: AuthorityAccount, body: unknown): Promise<PushResponse>;
   pull(after: number): Promise<PullResponse>;
   issueToken(body: unknown): Promise<{ accountId: string; accountName: string; token: string }>;
@@ -204,7 +208,7 @@ export class PointAuthority implements SyncAuthority {
    * toujours toutes les lignes ; un échec ne sert rien (le demandeur peut reprendre l'état complet, comportement
    * d'avant cette option). Tirage par compte (`pull`) et réalignement réduit : lots suivants de L1.
    */
-  snapshot(account: AuthorityAccount, opts?: { reduced?: boolean }): Promise<{ bytes: Buffer; seq: number }> {
+  snapshot(account: AuthorityAccount, opts?: { reduced?: boolean }): Promise<{ bytes: Buffer; seq: number; reduced?: boolean }> {
     return this.exclusive(async () => {
       const seq = this.lastSeq();
       const dir = mkdtempSync(join(tmpdir(), 'pos-point-etat-'));
@@ -212,7 +216,7 @@ export class PointAuthority implements SyncAuthority {
         const file = join(dir, 'etat.zip');
         await this.app.call('backup.create', { destination: file });
         if (!opts?.reduced) return { bytes: readFileSync(file), seq };
-        return { bytes: await this.reducedArchive(file, dir, account), seq };
+        return { bytes: await this.reducedArchive(file, dir, account), seq, reduced: true };
       } finally {
         rmSync(dir, { recursive: true, force: true });
       }
