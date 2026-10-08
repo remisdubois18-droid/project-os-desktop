@@ -187,6 +187,12 @@ export interface SyncJournal {
     deposits: { shareId: string; state: 'refused' | 'retry'; error: string | null; triedAt: string }[];
     outbox: { elementId: string; method: string; outcome: 'done' | 'kept'; error: string | null; triedAt: string; refusal: string | null }[];
   };
+  /**
+   * Dernier réalignement de la copie sur la portée du compte (R-48, lot L2, événement `sync.realigned`) :
+   * projets retirés/ajoutés, écritures gardées hors de portée. `null` si la copie n'a jamais été réalignée.
+   * Ajout facultatif.
+   */
+  realigned?: { at: string; removed: number; added: number; outOfScope: number } | null;
 }
 
 /** Sortes de conflits présentées (C4, tableau de `COLLABORATION.md` §6). */

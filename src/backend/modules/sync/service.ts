@@ -54,6 +54,7 @@ import {
   tokenResponseSchema,
   CONFLICT_KIND_LABELS,
   type ConflictDetail,
+  type CopyDocument,
   type FieldChange,
   type JournalReason,
   type JournalState,
@@ -66,6 +67,7 @@ import {
 import type { BackendModule, CaptureCallEnd, CaptureTransaction, ReplayRequest } from '../types';
 import { differingTables, replicatedFingerprints } from './concordance';
 import { CONTENT_RECEPTION_IN_CYCLE, ContentFlows, contentPath, type ContentCycle } from './contents';
+import { rowScopesOf, scopedLookup } from './scopes';
 import type { SecretStore } from '../../app/secrets';
 import { isStationHistory, stationDataOf } from './station';
 import type { RealignOutcome } from './realign';
@@ -1292,6 +1294,135 @@ export class SyncService {
     return new Set(this.s.db.all<{ id: string }>('SELECT id FROM projects').map((r) => r.id));
   }
 
+  /**
+   * Projets retirés de cette copie par un réalignement (trace `sync.realigned`, L2-d) et jamais revenus : la copie
+   * courante borne l'ensemble — un projet regagné ensuite n'y est plus.
+   */
+  private absentProjects(): Set<string> {
+    const out = new Set<string>();
+    for (const r of this.s.db.all<{ data: string | null }>(`SELECT data FROM events WHERE action = 'sync.realigned'`)) {
+      try {
+        const d = JSON.parse(r.data ?? '{}') as { removed?: unknown };
+        if (d && Array.isArray(d.removed)) for (const p of d.removed) if (typeof p === 'string') out.add(p);
+      } catch {
+        /* trace illisible : ignorée */
+      }
+    }
+    const present = this.copyProjects();
+    for (const p of present) out.delete(p);
+    return out;
+  }
+
+  /** Borne du garde-fou d'envoi (L2-d) : `null` tant qu'aucun projet n'a été retiré de la copie. */
+  private sendScopeGuard(): { absent: Set<string>; present: Set<string> } | null {
+    const absent = this.absentProjects();
+    return absent.size ? { absent, present: this.copyProjects() } : null;
+  }
+
+  /**
+   * Objets désignés par une opération (mêmes sources que la preuve hors-portée du réalignement, `realign.ts` :
+   * créés, révisés, paramètres textuels — un niveau d'objet inclus pour `scope.projectId` des accès).
+   */
+  private opCandidateIds(r: { created_ids: string; base_revs: string; params: string | null }): Set<string> {
+    const out = new Set<string>();
+    try {
+      for (const id of JSON.parse(r.created_ids) as unknown[]) if (typeof id === 'string') out.add(id);
+    } catch {
+      /* json mal formé : ignoré */
+    }
+    try {
+      const b = JSON.parse(r.base_revs) as Record<string, unknown> | null;
+      if (b && typeof b === 'object') for (const id of Object.keys(b)) if (id.length <= ID_MAX_LENGTH) out.add(id);
+    } catch {
+      /* idem */
+    }
+    try {
+      const p = r.params === null ? null : (JSON.parse(r.params) as Record<string, unknown> | null);
+      if (p && typeof p === 'object') {
+        for (const v of Object.values(p)) {
+          if (typeof v === 'string' && v.length <= ID_MAX_LENGTH) out.add(v);
+          else if (v !== null && typeof v === 'object' && !Array.isArray(v)) {
+            for (const v2 of Object.values(v)) if (typeof v2 === 'string' && v2.length <= ID_MAX_LENGTH) out.add(v2);
+          }
+        }
+      }
+    } catch {
+      /* idem */
+    }
+    return out;
+  }
+
+  /**
+   * Écriture qui porte sur un projet retiré de la copie, sans objet gardé prouvable (L2-d, arbitrage 1) : jamais
+   * envoyée — ni par `resend`, ni par un envoi ultérieur — elle est marquée `out-of-scope` au journal. Preuves de
+   * garde (envoyable, le point décide) : projet présent, objet créé par une autre écriture encore « à envoyer »,
+   * ligne résolue vers un projet présent. Objets neutres (identifiant non résolu, ligne de portée espace ou de
+   * compte) : ne bloquent ni ne débloquent — une telle écriture sans preuve d'absence part, le point reste
+   * l'autorité en cas de doute, jamais une perte silencieuse.
+   */
+  private opBearsOnlyOnAbsent(opId: string, r: { created_ids: string; base_revs: string; params: string | null }, guard: { absent: Set<string>; present: Set<string> } | null): boolean {
+    if (!guard) return false;
+    // Déjà revenue du point (`sync_received`, propre ou appliquée) : livrée — la retransmission après réponse
+    // perdue est le chemin d'idempotence (P31-10), jamais une écriture nouvelle hors de portée ; le point déduplique.
+    if (this.s.db.get('SELECT 1 AS x FROM sync_received WHERE id = ?', opId)) return false;
+    const candidates = this.opCandidateIds(r);
+    if (![...candidates].some((id) => guard.absent.has(id))) return false;
+    // Objets créés par d'autres écritures encore « à envoyer » (création en route : le point les aura avant) — les
+    // créés de l'opération jugée ne prouvent rien : l'opération porte sur son projet, pas sur ce qu'elle crée.
+    const creating = new Set<string>();
+    for (const o of this.s.db.all<{ id: string; created_ids: string }>(`SELECT id, created_ids FROM sync_ops WHERE state = 'pending'`)) {
+      if (o.id === opId) continue;
+      try {
+        for (const v of JSON.parse(o.created_ids) as unknown[]) if (typeof v === 'string') creating.add(v);
+      } catch {
+        /* json mal formé : ignoré */
+      }
+    }
+    const lookup = scopedLookup(this.s.db, this.modules);
+    let onAbsent = false;
+    for (const id of candidates) {
+      if (guard.absent.has(id)) {
+        onAbsent = true;
+        continue;
+      }
+      if (guard.present.has(id) || creating.has(id)) return false;
+      for (const [table, { scope, key }] of lookup) {
+        for (const row of this.s.db.all<Record<string, unknown>>(`SELECT * FROM ${table} WHERE ${key} = ? LIMIT 20`, id)) {
+          const scopes = rowScopesOf(this.s.db, scope, row);
+          if (scopes === null) continue;
+          if (scopes.some((sc) => sc.kind === 'project' && guard.present.has(sc.projectId))) return false;
+          if (scopes.some((sc) => sc.kind === 'project' && !guard.present.has(sc.projectId))) onAbsent = true;
+        }
+      }
+    }
+    return onAbsent;
+  }
+
+  /**
+   * Documents de copie du tirage (protocole 2, L2-f) : `copyDocument` est gardé ou remplacé entier par
+   * (genre, identifiant), `withdraw` retire ; table propre au poste, lecture seule. Le point ne sert pas encore
+   * ces documents (`copies: []` côté point) : la réception est prête, l'émission reste côté point.
+   */
+  private applyCopyDocuments(copies: readonly CopyDocument[]): void {
+    this.s.tx(() => {
+      for (const c of copies) {
+        if (c.kind === 'withdraw') {
+          this.s.db.run(`DELETE FROM sync_copy_documents WHERE kind = ? AND id = ?`, c.copyKind, c.id);
+        } else {
+          this.s.db.run(
+            `INSERT INTO sync_copy_documents (kind, id, seq, document, received_at) VALUES (?, ?, ?, ?, ?)
+             ON CONFLICT (kind, id) DO UPDATE SET seq = excluded.seq, document = excluded.document, received_at = excluded.received_at`,
+            c.kind,
+            c.id,
+            c.seq,
+            JSON.stringify(c.document),
+            new Date().toISOString(),
+          );
+        }
+      }
+    });
+  }
+
   /** Portée servie enregistrée à la jonction (`served_scope`, L1) — `reduced` est ignoré par la comparaison. */
   private servedScopeStored(): { accountId: string; projects: string[] } | null {
     const raw = this.stateGet('served_scope');
@@ -1495,13 +1626,24 @@ export class SyncService {
       }
       sender = this.sendingHolder();
     }
+    // Borne du garde-fou d'envoi (L2-d) : projets retirés de la copie par un réalignement ; `null` sinon.
+    const sendGuard = this.sendScopeGuard();
     // Renvoi explicite (M3-K-7) : opérations capturables gardées locales (ancien nœud, poste non inscrit) remises en
     // attente sous le nœud actuel, avec un nouvel horodatage.
     if (resend.length) {
       this.s.tx(() => {
         for (const id of resend) {
-          const row = this.s.db.get<{ reason: string | null; params: string | null }>(`SELECT reason, params FROM sync_ops WHERE id = ? AND state = 'local'`, id);
+          const row = this.s.db.get<{ reason: string | null; params: string | null; created_ids: string; base_revs: string }>(
+            `SELECT reason, params, created_ids, base_revs FROM sync_ops WHERE id = ? AND state = 'local'`,
+            id,
+          );
           if (!row || (row.reason !== 'old-node' && row.reason !== 'not-registered')) continue;
+          // Hors de portée (L2-d, arbitrage 1) : une écriture portant sur un projet retiré de cette copie n'est
+          // jamais renvoyée — marquée `out-of-scope` (visible au journal), jamais remise « à envoyer ».
+          if (this.opBearsOnlyOnAbsent(id, row, sendGuard)) {
+            this.s.db.run(`UPDATE sync_ops SET reason = 'out-of-scope', updated_at = ? WHERE id = ?`, new Date().toISOString(), id);
+            continue;
+          }
           this.s.db.run(`UPDATE sync_ops SET state = 'pending', reason = NULL, node = ?, hlc = ?, updated_at = ? WHERE id = ?`, node.node, this.nextHlc(node.node!), new Date().toISOString(), id);
         }
       });
@@ -1541,6 +1683,8 @@ export class SyncService {
     let executed = 0;
     let scopeDrift = false;
     let heldScope = 0;
+    let outOfScopeMarked = 0;
+    let copyDocs = 0;
     const cycle: ContentCycle = { notDeposited: new Set(), retryAfterPush: false, deposited: 0, depositRefused: new Set(), received: 0, removed: 0, tokenRefused: false };
     try {
       const flows = this.contentFlows(token);
@@ -1588,6 +1732,13 @@ export class SyncService {
       let batch: OpRow[] = [];
       let size = 0;
       for (const r of mine) {
+        // Écriture hors de la portée de cette copie (L2-d, arbitrage 1) : portant sur un projet retiré par un
+        // réalignement, sans objet gardé prouvable — jamais envoyée, gardée au journal sous « hors de votre portée ».
+        if (this.opBearsOnlyOnAbsent(r.id, r, sendGuard)) {
+          this.s.tx(() => this.s.db.run(`UPDATE sync_ops SET state = 'local', reason = 'out-of-scope', updated_at = ? WHERE id = ?`, new Date().toISOString(), r.id));
+          outOfScopeMarked += 1;
+          continue;
+        }
         if (awaitingContent || (publishMethods.has(r.method) && (JSON.parse(r.created_ids) as string[]).some((id) => cycle.notDeposited.has(id)))) {
           awaitingContent += 1;
           continue;
@@ -1696,6 +1847,12 @@ export class SyncService {
         if (holder) this.confirmHolder(holder, token);
         // Signal de changement de portée rendu par le point (ADR-K11 §B.1) : consigné après le tirage, ci-dessous.
         if (pull.scopeChanged) pointSignal = pull.scopeChanged;
+        // Documents de copie du protocole 2 (L2-f) : appliqués dans l'ordre servi, y compris quand le tour ne rend
+        // aucune opération — remplacement entier par (genre, identifiant), `withdraw` retire. Table propre au poste.
+        if (pull.copies.length) {
+          this.applyCopyDocuments(pull.copies);
+          copyDocs += pull.copies.length;
+        }
         if (!pull.ops.length) {
           // Tirage filtré par compte (R-48, lot L1) : le dernier numéro appliqué du point est au-delà et rien n'est
           // servi — les opérations qui suivent sont toutes hors de la portée du compte ; le poste saute ces numéros
@@ -1823,6 +1980,8 @@ export class SyncService {
     if (missing) parts.push(`${missing} objet(s) du point absent(s) de ce poste (les opérations reçues sur eux n’y sont pas appliquées ; rejoindre de nouveau l’espace les fait venir)`);
     // Portée (L2-b) : opérations retenues hors de la copie et différence de portée consignée — dits, jamais masqués.
     if (heldScope) parts.push(`${heldScope} opération(s) du point retenue(s) : hors de la portée de cette copie`);
+    if (outOfScopeMarked) parts.push(`${outOfScopeMarked} écriture(s) hors de votre portée gardée(s) au journal (jamais envoyées)`);
+    if (copyDocs) parts.push(`${copyDocs} document(s) de copie du point appliqué(s)`);
     // Réalignement de la copie sur la portée du compte (R-48, lot L2-c, §B.1) : exécuté ici, après envoi et tirage —
     // le dossier courant est remplacé par la copie préparée (état réduit du point + données propres au poste
     // reportées). `this.s` est fermé par l'échange : tout accès à la session est fait avant ; `lastSeq` et le drapeau
@@ -2528,7 +2687,19 @@ export class SyncService {
         'SELECT element_id, method, outcome, error, tried_at, refusal FROM sync_outbox_attempts WHERE error IS NOT NULL ORDER BY tried_at',
       )
       .map((r) => ({ elementId: r.element_id, method: r.method, outcome: r.outcome, error: r.error, triedAt: r.tried_at, refusal: r.refusal }));
-    return { counts, entries, received: { applied, failed }, divergences, lastSeq: last === null ? null : Number(last), contents: { deposits, outbox } };
+    // Dernier réalignement de la copie (L2-d, arbitrage 2) : présenté au journal — écritures hors portée gardées.
+    const realignRow = this.s.db.get<{ at: string; data: string | null }>(`SELECT at, data FROM events WHERE action = 'sync.realigned' ORDER BY seq DESC LIMIT 1`);
+    const realigned = (() => {
+      if (!realignRow) return null;
+      try {
+        const d = JSON.parse(realignRow.data ?? '{}') as { removed?: unknown; added?: unknown; ops?: { outOfScope?: unknown } };
+        const count = (v: unknown) => (Array.isArray(v) ? v.length : 0);
+        return { at: realignRow.at, removed: count(d.removed), added: count(d.added), outOfScope: typeof d.ops?.outOfScope === 'number' ? d.ops.outOfScope : 0 };
+      } catch {
+        return { at: realignRow.at, removed: 0, added: 0, outOfScope: 0 };
+      }
+    })();
+    return { counts, entries, received: { applied, failed }, divergences, lastSeq: last === null ? null : Number(last), contents: { deposits, outbox }, realigned };
   }
 
   /** Opération locale qui a créé une entité (`sync.operationState { createdId }`, revue MC38-M-2). */
@@ -2588,6 +2759,9 @@ export class SyncService {
   }
 
 }
+
+/** Longueur maximale d'un identifiant désigné par une opération (même borne que `realign.ts` et le point, L2-d). */
+const ID_MAX_LENGTH = 64;
 
 /** Taille maximale d'un envoi (octets JSON) et nombre d'opérations par envoi (revue M3-K-17 ; limite du point : 8 Mio). */
 const MAX_BATCH_BYTES = 4 * 1024 * 1024;

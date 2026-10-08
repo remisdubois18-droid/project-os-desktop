@@ -206,6 +206,10 @@ const INTEGRATED: Record<string, string> = {
   // relevé des plages d'historique — la migration lit `sqlite_master` puis reconstruit seulement si besoin
   // (empreinte « écriture » vide sur la base factice ; protégée par son empreinte « lectures » ci-dessous).
   'sync.0013_realign_ranges': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+  // Moment C local (2026-10-08, K, lot L2-f « copies reçues ») : `sync_copy_documents`, table propre au poste des
+  // documents de copie du protocole 2 (réception prête ; le point ne les sert pas encore) ; CREATE TABLE simple,
+  // aucune lecture (empreinte « lectures » identique).
+  'sync.0014_copy_documents': '3cb9a3384e164e44ee3aee3f1cb9d6f9aadce17a2cb896f7aa78feb35f531795',
 };
 
 /**

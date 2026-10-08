@@ -11595,3 +11595,67 @@ exécuté (réservé à l'assemblage).
 même volume pour les dossiers voisins ; un poste qui perd son dernier droit ne peut plus interroger `sync.status`
 (comportement existant de la permission, vérifié). Restent L2-d (copies partielles en lecture seule), L2-e, L2-f et
 L2-g.
+
+### 2026-10-08T18:30Z - K-L2d+e+f (reprise locale Devin) : jamais de renvoi hors portée, intégrité verte, copies de contenus filtrées
+
+Lots L2-d, L2-e et L2-f de la mission 4 (R-48, ADR-K11 §B.1, réponse `REP-20261008-1900-K-L2def.md`), sur la base
+L2-c intégrée (MC102) : le réalignement de la copie ne laisse plus partir une écriture hors de la portée du compte,
+l'audit de l'historique reste vert, et les copies reçues de contenus partagés suivent le sort de leur partage.
+
+**Changement** — fichiers de K uniquement :
+
+- `src/backend/modules/sync/service.ts` : garde-fou d'envoi (L2-d, arbitrage 1) — `absentProjects` lit les projets
+  retirés dans les traces `sync.realigned` (borne : la copie courante, un projet regagné n'y est plus) ;
+  `opBearsOnlyOnAbsent` juge une écriture sur les objets qu'elle désigne (créés, révisés, paramètres textuels, un
+  niveau pour `scope.projectId` ; mêmes sources que la preuve du réalignement, `scopedLookup` partagé de
+  `scopes.ts`) — tous « perdus » sans objet gardé prouvable → `local`/`out-of-scope` au journal, jamais envoyée.
+  Appliquée aux deux chemins : renvoi explicite (`syncNow resend`, seuls `old-node`/`not-registered` réarmables ;
+  une `out-of-scope` n'est jamais remise « à envoyer ») et envoi ordinaire des `pending` du titulaire. Une op déjà
+  revenue du point (`sync_received`) est exemptée : livrée, sa retransmission est l'idempotence P31-10, jamais une
+  écriture nouvelle hors portée. `resendWith` ne cible que les `refused` ; sa nouvelle opération passe le même
+  garde à l'envoi. Documents de copie du protocole 2 (L2-f) : `applyCopyDocuments` applique `pull.copies` au
+  tirage — `copyDocument` gardé ou remplacé entier par (genre, identifiant), `withdraw` retiré — comptés dans le
+  message. Journal : `SyncJournal.realigned` (dernier `sync.realigned` : retirés/ajoutés/hors-portée).
+- `src/backend/modules/sync/realign.ts` : locales encore renvoyables (`old-node`, `not-registered`) dont tous les
+  objets sont d'une portée perdue marquées `local`/`out-of-scope` au report (jamais renvoyables ensuite) ;
+  `params` sondés à un niveau d'objet (`scope.projectId`). Filtrage L2-f : `sync_content_copies` reportée seulement
+  si la ligne de partage existe dans l'état réduit servi (`contentCopiesDropped` relevé) ; lignes `received` des
+  `contentTable` déclarées reportées seulement si leur partage est servi — états (`masked`, `held`), notices et
+  contenus des copies gardées préservés ; l'orpheline (partage jamais servi) est retirée de même.
+- `src/backend/modules/sync/contents.ts` : copie reçue dont la ligne de partage est absente (`line === null`) :
+  supprimée avec son suivi `sync_content_copies` au cycle (avant : gardée silencieusement), comptée « retirée(s) ».
+- `src/backend/modules/sync/scopes.ts` : `scopedLookup` exporté (tables à portée déclarée → clé `id`/primaire),
+  partagé entre `realign.ts` et le garde-fou d'envoi.
+- `src/backend/modules/sync/index.ts` : migration `sync.0014_copy_documents` — `sync_copy_documents` (genre ∈
+  meeting/item/project, identifiant, `seq` du point, document, reçue le) ; table propre au poste, lecture seule.
+- `src/core/contracts/api/sync.ts` : `SyncJournal.realigned?` (facultatif).
+- `src/renderer/features/sync/SyncPage.tsx` : ligne « Copie réalignée … » sous le comptage du journal (retirés,
+  ajoutés, écritures hors de portée gardées) ; `reasonLabel` présente déjà `out-of-scope` (« hors de votre portée
+  (accès retiré) ») et `at-return`, et « Renvoyer » n'est offert qu'aux locales renvoyables (`resendable`).
+
+**Essais** — `tests/integration/sync-realign.test.ts` (2 essais ajoutés, 7 au total) : renvoi explicite d'une
+`out-of-scope` refusé ; locale « old-node » sur projet retiré marquée hors de portée au renvoi ; `pending` sur
+projet retiré jamais envoyée (marquée au cycle, message « hors de votre portée ») ; renvoyable du projet gardé
+partie et appliquée au point ; `backup.auditIntegrity` vert après réalignement avec plage `realign` présente ;
+copies reçues filtrées (gardée avec `masked`+notice, perdue et orpheline retirées, `sync_content_copies` de même) ;
+documents de copie injectés au tirage : posés, remplacés, `withdraw` retiré, rejoués idempotents. `realign-report`
+(unitaire) : `contentCopiesDropped`, `received` filtrées, orpheline, états préservés, locales `old-node` marquées.
+`migrations-frozen` : empreinte `sync.0014`. `extensions-station` : liste des sites de retrait générique complétée
+de `realign.ts` (geste encadré existant de L2-c, omis à l'intégration MC102).
+
+**Vérifié** (worktree) : `npm.cmd run typecheck` exit 0 ; `lint:boundaries` conforme ; `lint:overlaps` aucun
+chevauchement ; suite vitest complète : 2965 passés, 74 ignorés, 4 échecs tous expliqués — 3 environnementaux
+(`openssl`/`unzip` absents du PATH ; vérifiés verts avec `D:\Git\usr\bin` : access-review-m2 U4/U7,
+extensions-x3-securite M2-N-9) et 1 liste statique d'extensions-station préexistante à ce lot (corrigée ci-dessus ;
+les 39 essais des trois fichiers passent). Dont : sync-realign 7, sync-replication 4, sync-contents ×72 cumulés,
+realign-report 4, migrations-frozen 69+1 ignoré, unit-web sync ×10.
+
+**Limites** — le point ne sert pas encore `copies` (`copies: []` côté `authority.ts`) : la réception est prête et
+essayée par relais, l'émission reste côté point (pas de L2-g ici). Le garde-fou d'envoi borne par les traces
+`sync.realigned` locales — un projet perdu avant la première copie réalignée n'est pas connu de ce garde (le point
+décide, refus présenté). `audit.ts` (coordination) n'est pas modifié : le message exact des plages de retrait est
+« Lignes propres au poste d’origine retirées de cette copie (R-35, Q3) : `${retired}` numéro(s) (`${spans}`),
+gardés sans contenu ; ce n’est pas une lacune. » — une plage `realign` ne couvre que des numéros présents (les
+lignes reportées sont renumérotées), elle n'explique donc jamais une absence ; si la coordination veut un libellé
+dédié au contexte `realign`, c'est son fichier. Restent L2-g et la prise en compte des documents de copie par les
+écrans.
