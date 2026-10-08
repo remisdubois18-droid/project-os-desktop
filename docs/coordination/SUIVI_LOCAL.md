@@ -294,3 +294,20 @@ Premier `npm run verify` post-MC93/94/95 : 5 fichiers, 6 essais en echec (2922 r
 - Vitest : **2981 reussis, 72 ignores, 0 echec** (413 s) — tout vert sur l'assemblage post-MC104.
 - e2e : 105 reussis, 1 ignore, **1 echec** — `team-setup.spec.ts:396` attendait « Le point refuse de fournir son etat » pour le jeton revoque ; depuis MC98 (porte de sante lue avant la jonction), le jeton est refuse plus tot par `index.ts:374` (« Le point refuse ce jeton : verifiez son adresse et sa valeur. ») — refus lisible et plus precis, pas une regression. Attente alignee sur le nouveau message ; spec rejouee **verte** (E2E-EXIT=0). Commit `872ab03f`.
 - Dette doc consignee pour S : `docs/guide/13-comptes-equipe.md:138` cite encore l'ancien message et la capture `team-setup-04` le montre — a regenerer quand le guide sera retouche.
+
+### MC105 — L4.4/4.5 : copies de reunion servies au tirage v2, lecture des copies (`b4b130a5`)
+
+- Livraison `b4b130a5` (agent `7360c057`, branche `devin/k-l4-45`, base `15ed58c3`, fusion directe) : 10 fichiers, +628/-55.
+- **L4.4** : `replication` declaree sur le module meetings (7 tables `meeting_*`, `meeting_attachments` en `managedFiles`) ; `addAttachment` reste non captee (motif « chemin local » `sourcePath`, jamais rejouee — choix sain) ; 5x `newId()` → `newEntityId()` pour les identifiants imposes au rejeu.
+- **Emission au point** (`authority.ts`) : `meetingCopies` relevee a chaque tirage v2 avec noeud attribue — port `guestsOf` (repli SQL equivalent), exclusion du compte qui lit le projet (`accountReadsProject`), `guestDocument` construit au point, empreinte hors `computedAt`, memoire durable `sync_state.meeting_copies:<noeud>` liee au compte (meme discipline que `served_scope`), retrait seulement pour remises connues, borne 1000/reponse avec non-emis non notes « servis », effacement au `leave` (garde CTRL6 etendue).
+- **L4.5** : `listInvited`/`getGuestCopy` lisent `sync_copy_documents` (kind `meeting`), validation `guestMeetingDocumentSchema` a la lecture (fail-closed `INTERNAL` sur ligne corrompue/cle incoherente), bornes `from`/`to` sur la date, ordre date→id, `NOT_FOUND` propre.
+- **Ecarts de perimetre ratifies par la coordination** : `core/access/catalog.ts` modifie par l'agent (REP demandait de signaler) — entrees `always` correctes et **necessaires** (les methodes du contrat L4.1 n'avaient aucune entree ; lecture seule par construction, donnees propres au poste) ; `modules/sync/service.ts` touche en commentaires seulement (fichier de L2-g en cours — risque de conflit borne accepte).
+- Controle sur l'assemblage : meetings-copies 2/2 (rejeu a horloge fixe + chaine E2E poste→point→poste), meetings-guests 7/7, portees-declarees 1/1, sync-replication 4/4, access-reach, meetings unit **37/37** ; typecheck + lint:boundaries exit 0.
+- Limite consignee : copies `item`/`project` toujours vides (autres lots) ; remise des fichiers geres = declaration seule (canal C5/FileRef) ; un poste qui perd son jeton garde ses documents de copie (comportement L2-f).
+
+### Vague 8 bis — agents relances apres annulation
+
+| Agent | Mission | Branche / worktree |
+|---|---|---|
+| `36d5fefb` | **L2-g** (relance de `a9a5d1a3`, annule) | `devin/k-l2g` / `k-afef7f9ea98c` |
+| `7360c057` | **L4.4+4.5** (relance de `5d9e6e7c`, annule) — **livre, integre** | `devin/k-l4-45` / `s-afef7f9ea98c` |
