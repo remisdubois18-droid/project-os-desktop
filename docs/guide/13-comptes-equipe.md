@@ -135,7 +135,7 @@ test sous Linux, le coffre du poste est indisponible : l’enregistrement du jet
 l’application le dit ; sous Windows, où le coffre DPAPI est disponible, la recette du 2026-10-07 a exercé cette
 inscription avec succès (poste inscrit affiché). Tant qu’aucun compte n’est choisi sur ce poste, les opérations sont refusées : choisissez votre
 compte dans **Membres et rôles**. Sur la capture, Bob a choisi son compte dans **Membres et rôles** ; les
-notifications sont celle de l’essai précédent au jeton révoqué (« Le point refuse de fournir son état (HTTP 403) »),
+notifications sont celle de l’essai précédent au jeton révoqué (« Le point refuse ce jeton : vérifiez son adresse et sa valeur. »),
 celle du coffre indisponible, puis « Compte courant : Bob ».
 
 ![Rejoint depuis l’accueil : espace ouvert, inscription refusée faute de coffre, compte Bob choisi](images/team-setup-04-rejoint-depuis-accueil.webp)

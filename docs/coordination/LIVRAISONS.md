@@ -1371,6 +1371,15 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Écarts et suites : `9179b91e` clos (historique, consigné) ; nit `reduced.ts:117-118` corrigé par la coordination (commentaire `BEFORE DELETE` exact) ; nit `served_scope.accountId` pouvant rester périmé après ré-inscription sous un autre compte → consigné pour le lot L1 suivant (`pull` filtré) ; entrées `LIVRAISONS.md` ajoutées par la présente entrée.
 - Demandes portées : K (suite L1 : `pull` filtré par compte + portée par opération au point en lisant `served_scope`, y compris sa péremption au changement de compte ; règle P-6 sur les fichiers de N si le garde-fou exige une admission nouvelle) ; M (déclarer la portée des tables `recordings*`/`recording_consents` si elles doivent tenir dans un état réduit — la reprise sans `?reduced=1` masque ce trou) ; Q (relance humaine Windows : micro réel, Office, installateur signé).
 
+### LIV-20261009-0100-COORD — Revue CTRL nº8 traitée : corrections F1–F3 (`2e9a7c8a`) (journal réduit, R-42)
+
+- Origine : rapport `.git/devin-parallel/ctrl-afef7f9ea98c/rapport-revue-8.txt` (agent `6ddaf8a8`, lecture seule) sur MC103–MC107 ; corrections par la coordination sur `devin/preparation-locale`, commit `2e9a7c8a` (6 fichiers, +147/−26).
+- **MC103-1 (moyen)** : permission dérivée « invité » bornée à la liste positive `GUEST_READ_METHODS` (`access/reach.ts`) — l'objet lui-même seulement ; `meetings.get`/`preparation`/`checkProposal` refusées à un invité (rendu au-delà de la surface arbitrée REP-20261004-2330 §17). Variante masquée de `meetings.get` = travail possible, décision produit ouverte.
+- **MC104-1 (moyen)** : `pending_link_ends` et `realign_prepared` exclus du report verbatim de `sync_state` (`realign.ts`) — l'état servi fait foi pour les extrémités.
+- **MC106-1 (mineur)** : marque `realign_prepared` consommée après le renommage de promotion (`markPromotedCopy`), plus avant — un renommage bloqué ne détruit plus une copie complète.
+- Contrôle : unit `access-reach` 8/8, intégration `access-reach` 2/2, `meetings-guests` 7/7, `sync-realign` 17/17 (2 essais de régression ajoutés), meetings-copies + link-ends-remise + sync-etat-reduit 8/8 ; typecheck + lint:boundaries exit 0.
+- Guide : message de refus du jeton révoqué aligné (`13-comptes-equipe.md`) ; capture `team-setup-04` à régénérer (humain).
+
 ### LIV-20261008-2330-K — Moment C MC107 : L5-2 « remis avec extrémité » — bloquant CTRL nº7 levé (journal réduit, R-42)
 
 - Origine : sous-agent `2b349777`, commit `c6c77da7` sur `devin/k-l5-2` (base `06750a34`, fusion `a6eef74b`).
