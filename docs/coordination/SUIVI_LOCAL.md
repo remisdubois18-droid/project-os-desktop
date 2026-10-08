@@ -288,3 +288,9 @@ Premier `npm run verify` post-MC93/94/95 : 5 fichiers, 6 essais en echec (2922 r
 
 - Arbitrages : `REP-20261008-1930-K-L2g.md` (d ecrit), `REP-20261008-1945-K-L4-45.md`. Perimetres disjoints : L2-g = `modules/sync/{service,realign,station,index,concordance,scopes}` ; L4.4/4.5 = `sync-server/**` + `meetings/**`.
 - Le `verify` de 16:52 (`verify-mc102.log`, 4 echecs : migrations-frozen, meetings, extensions-station, backup-interruptions) a **course avec les fusions MC103/MC104** — fichiers a mi-etat, tous rejoues verts apres fusion ; verify propre relance sur `15ed58c3`.
+
+### Verify complet sur `15ed58c3` (`verify-mc104.log`) — 1 echec e2e corrige (`872ab03f`)
+
+- Vitest : **2981 reussis, 72 ignores, 0 echec** (413 s) — tout vert sur l'assemblage post-MC104.
+- e2e : 105 reussis, 1 ignore, **1 echec** — `team-setup.spec.ts:396` attendait « Le point refuse de fournir son etat » pour le jeton revoque ; depuis MC98 (porte de sante lue avant la jonction), le jeton est refuse plus tot par `index.ts:374` (« Le point refuse ce jeton : verifiez son adresse et sa valeur. ») — refus lisible et plus precis, pas une regression. Attente alignee sur le nouveau message ; spec rejouee **verte** (E2E-EXIT=0). Commit `872ab03f`.
+- Dette doc consignee pour S : `docs/guide/13-comptes-equipe.md:138` cite encore l'ancien message et la capture `team-setup-04` le montre — a regenerer quand le guide sera retouche.
