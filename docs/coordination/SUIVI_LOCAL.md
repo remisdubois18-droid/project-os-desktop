@@ -244,6 +244,16 @@ Premier `npm run verify` post-MC93/94/95 : 5 fichiers, 6 essais en echec (2922 r
 - Reporte a L2-f : filtrage fin des `sync_content_copies` ; a L2-g : reprise/idempotence + concordance bornee ; `audit.ts` (libelle des plages `realign`/`scope`) = retouche coordination (REP L2 point 1).
 - En cours : `bd2bafff` (L4.1-4.3).
 
+### MC103 — L4.1-4.3 : reunions invitees integrees (`e78bc4b3`)
+
+- Livraison `d221e3cd` (agent `bd2bafff`, branche `devin/k-l4-reunions`, base `dd36076e`) : 12 fichiers, +757/-40, perimetre meetings/K respecte.
+- L4.1 : `meetings.0002_participant_account` (`account_id` NULL = nom libre, index ; **sans REFERENCES** vers `access_accounts` — ordre de remise non garanti, meme choix que `recordings.0003`) ; `listInvited`/`getGuestCopy` branchees avec refus lisibles (jamais de liste/document faux).
+- L4.2 : participant relie a un **compte actif** (inactif refuse `VALIDATION`, inconnu `NOT_FOUND`) ; nom affiche = nom courant du compte, renommage suivi (jointure SQL `access_accounts`, aucun import inter-modules) ; nom libre toujours possible (Q-8) ; deliaison/retrait signalent `withdrawnAccountId` a l'historique (L4.5 le lira).
+- L4.3 : `buildGuestDocument` deterministe valide par `guestMeetingDocumentSchema` (fail-closed sur la forme) ; intitule neutre **seulement** sur les points repris d'un element (Q-21b) ; pieces jointes en metadonnees seules ; ni enregistrement ni transcription ni `item_id`/`account_id` ; produits tries par reference. Port `meetingGuests` reel (`guestsOf` trois sens : reunion, `produced_by`, piece jointe ; comptes actifs seulement) — `projectReach` rend desormais `'guest'` par le vrai port (bouchon du test access-reach passe en tete, attendu).
+- Choix consignes : `replication`/`managedFiles` non declares volontairement (activation de la capture differee a L4.4 — la declarer maintenant capturerait `meetings.*`) ; `meetings.get` rend le detail interne a l'invite (filtrage fin par methode = arbitrage a venir).
+- Controle sur l'assemblage : meetings-guests + meetings + access-reach + migrations-frozen **99/100** (1 ignore : dump d'empreintes) ; typecheck + lint:boundaries exit 0. Agent : 125 cibles + 2957 unit/integration + 92 unit-web verts.
+- Reste : L4.4 (replication/capture + remise des copies — **desormais debloque** par L2-c et le port `guestsOf`), L4.5 (tables de copies + libelles coordination), L4.8 (lecture des copies) ; libelles d'historique « copie recue/retiree » = coordination (arbitrage 7).
+
 ### Controle des chevauchements : invocation locale corrigee
 
 - Un lancement sans option a produit 4502 faux signalements : la base par defaut de l'outil est la branche COORD du registre (`claude/cool-curie-c6snmd`, ancetre de la preparation) — `rev-list base..branche` compte alors toutes les livraisons deja integrees comme « non integrees » sur chaque branche `devin/*`. **Pour la vague locale, l'invocation correcte est `node scripts/controle/check-overlaps.mjs --base devin/preparation-locale`** — verdict : aucun chevauchement (0 bloquant nouveau, 0 connu).
