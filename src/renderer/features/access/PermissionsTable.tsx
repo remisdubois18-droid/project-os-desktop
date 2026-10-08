@@ -1,6 +1,6 @@
 /** Aperçu des permissions effectives (UC-36) : décision par capacité et « pourquoi » (attribution, rôle, portée). */
 import { useMemo, useState } from 'react';
-import type { EffectiveCapability, EffectivePermissions } from '../../../core/contracts/api/access';
+import type { EffectiveCapability, EffectivePermissions, ProjectReach } from '../../../core/contracts/api/access';
 import { ACCESS_GROUPS, NATURE_LABELS, groupLabel } from '../../../core/access';
 import { Badge, FormField } from '../../components/ui';
 
@@ -11,6 +11,19 @@ const ACCESS_DECISION_LABELS: Record<EffectiveCapability['decision'], string> = 
   denied: 'refusée',
 };
 const DECISION_TONES: Record<EffectiveCapability['decision'], string> = { always: 'neutral', granted: 'success', partial: 'warning', denied: 'danger' };
+
+/**
+ * Ce que le poste du compte recevra d'un projet à la synchronisation (R-48, lot L3). « Partie en lecture seule » :
+ * seuls les éléments lisibles par le compte, et les écritures qu'il y détient ne passent pas d'un poste à l'autre.
+ * « Invité » : seules les réunions où le compte est invité (la liste par réunion arrivera avec les réunions partagées).
+ */
+const REACH_LABELS: Record<ProjectReach, string> = {
+  entire: 'Projet entier',
+  partial: 'Partie en lecture seule',
+  guest: 'Invité (réunions seulement)',
+  none: 'Rien',
+};
+const REACH_TONES: Record<ProjectReach, string> = { entire: 'success', partial: 'warning', guest: 'info', none: 'muted' };
 
 type Filter = 'all' | 'granted' | 'denied';
 
@@ -45,6 +58,35 @@ export function PermissionsTable({ data, idPrefix }: { data: EffectivePermission
               <li key={i}>{n}</li>
             ))}
           </ul>
+        </div>
+      )}
+      {data.reach.length > 0 && (
+        <div className="access-reach" aria-label="Reçu par le poste">
+          <strong>Reçu par le poste de ce compte à la synchronisation</strong>
+          <div className="table-wrap">
+            <table className="table" aria-label="Réception par projet">
+              <thead>
+                <tr>
+                  <th>Projet</th>
+                  <th>Reçu</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.reach.map((r, i) => (
+                  <tr key={r.projectId ?? `masked-${i}`}>
+                    <td>{r.projectName}</td>
+                    <td>
+                      <Badge tone={REACH_TONES[r.reach]}>{REACH_LABELS[r.reach]}</Badge>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="small muted">
+            « Partie en lecture seule » : seuls les éléments que le compte peut lire ; les écritures qu’il y détient ne passent pas d’un poste à l’autre. « Invité » :
+            seules les réunions où le compte est invité.
+          </p>
         </div>
       )}
       {data.notices.length > 0 && (
