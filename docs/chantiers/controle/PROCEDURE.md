@@ -132,11 +132,18 @@ faite ; sépare faits vérifiés, hypothèses et propositions.
 
 ## Contrôle automatique
 
-Commande : `node scripts/controle/check-overlaps.mjs [--chantier <Id>] [--base <réf>] [--registre <chemin>]
-[--racine <dossier>] [--sans-git | --statique] [--json]`. Codes de sortie : 0 « aucun chevauchement trouvé »,
-1 « chevauchement à résoudre », 2 « vérification incomplète ». Aucune écriture, aucun accès réseau (faire
-`git fetch` avant) ; la fusion à blanc textuelle utilise `git merge-tree --write-tree` (git 2.38 ou plus), qui ne
-touche ni aux branches ni à l'arbre de travail.
+Commande : `node scripts/controle/check-overlaps.mjs [--chantier <Id>] [--base <réf>] [--branche <Id>=<réf>]…
+[--registre <chemin>] [--racine <dossier>] [--sans-git | --statique] [--json]`. Codes de sortie : 0 « aucun
+chevauchement trouvé », 1 « chevauchement à résoudre », 2 « vérification incomplète ». Aucune écriture, aucun
+accès réseau (faire `git fetch` avant) ; la fusion à blanc textuelle utilise `git merge-tree --write-tree`
+(git 2.38 ou plus), qui ne touche ni aux branches ni à l'arbre de travail.
+
+Livraisons locales (EC-63) : chaque chantier est contrôlé sur sa branche du registre **et** sur les branches
+locales `devin/*` rattachées par convention (`devin/chantier-<id>-…`, `devin/<id>-…`, `devin/ctrl-…` ou
+`devin/controle-…` pour CTRL, `devin/docs-…`/`devin/coord-…` pour COORD ; une branche hors convention se déclare
+par `--branche <Id>=<réf>`). L'assemblage de référence se donne par `--base` (local : `--base
+devin/preparation-locale`) ; `devin/preparation-*` n'est jamais une branche de chantier. Une branche `devin/*`
+non rattachée est signalée en note.
 
 | Constat | Gravité | Ce qui est détecté |
 |---|---|---|
