@@ -91,7 +91,7 @@ describe('entrée empaquetée du point', () => {
     const port = await p.port;
     expect(JSON.parse(readFileSync(join(data, 'point-admin.lock'), 'utf8'))).toMatchObject({ pid: p.child.pid, nonce: expect.stringMatching(/^[0-9a-f]{32}$/) });
     const health = await fetch(`http://127.0.0.1:${port}/v1/health`, { headers: { authorization: `Bearer ${BOOT}` } });
-    expect(await health.json()).toMatchObject({ protocol: 'project-os-sync/1' });
+    expect(await health.json()).toMatchObject({ protocol: 'project-os-sync/2' });
     // Second point sur le même dossier : refusé.
     const second = startPoint({ POS_SYNC_DATA: data });
     second.port.catch(() => undefined);
@@ -119,7 +119,7 @@ describe('entrée empaquetée du point', () => {
       const r = startPoint({ POS_SYNC_DATA: data, POS_SYNC_PORT: String(port) });
       expect(await r.port).toBe(port);
       const health2 = await fetch(`http://127.0.0.1:${port}/v1/health`, { headers: { authorization: `Bearer ${BOOT}` } });
-      expect(await health2.json()).toMatchObject({ protocol: 'project-os-sync/1' });
+      expect(await health2.json()).toMatchObject({ protocol: 'project-os-sync/2' });
       return r;
     };
     let restarted = await restartAtSamePort();

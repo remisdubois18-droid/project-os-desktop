@@ -52,9 +52,9 @@ test('point sur ce poste : création, jeton affiché une seule fois, arrêt, sau
   const point = page.getByRole('region', { name: 'Point de ce poste' });
   await expect(point).toContainText(/http:\/\/127\.0\.0\.1:\d+/);
   const url = /http:\/\/127\.0\.0\.1:\d+/.exec((await point.textContent()) ?? '')![0];
-  // Le point répond réellement (protocole de K) avec le jeton affiché.
+  // Le point répond réellement (protocole 2 de K, lot L2) avec le jeton affiché.
   const health = await fetch(`${url}/v1/health`, { headers: { authorization: `Bearer ${token}` } });
-  expect(await health.json()).toMatchObject({ protocol: 'project-os-sync/1' });
+  expect(await health.json()).toMatchObject({ protocol: 'project-os-sync/2' });
   await shot(page, 'hosting-01-jeton');
 
   // Jeton affiché une seule fois : masqué après « J'ai noté », jamais réaffiché (ni après navigation).
