@@ -134,5 +134,14 @@ Verdicts : b851660d, 7eddfc80, 5a8cc062, 39b8add7, c65c8cb9, 4c189ad8, 87aa999c,
 
 | Agent | Mission | Etat |
 |---|---|---|
-| relance R-13 | finir le ton des ecrans d'import (modifs en cours conservees) | en cours |
-| relance K-L1 | finir le join reduit / pull filtre (modifs en cours conservees) | en cours |
+| relance R-13 (`3a1f2d23`) | finir le ton des ecrans d'import (modifs en cours conservees) | **livre `14c13585`, integre `d2e9424f` (MC94)** |
+| relance K-L1 (`42db5764`) | finir le join reduit (modifs en cours conservees) | **livre `c9971e18`, integre `91e01743` (MC95)** |
+
+### Integrations post-reprise (assemblage `f62f8353`)
+
+- **MC94 — R-13** (`d2e9424f`) : ton des ecrans d'import conforme a TON.md/GLOSSAIRE.md — `plural()` partout, « element » canonique, vouvoiement ; 18+2+2 attentes de specs adaptees ; `check` vert, 7/7 e2e imports verts. **Coordination (P-6, commit `f62f8353`)** : attentes de `tests/integration/imports.test.ts` (H) et `tests/qualite/import-{utf16,mpx}.spec.ts` (Q) alignees sur les nouveaux libelles — 27/27 (imports + formats-matrix) et 6/6 qualite verts sur l'assemblage.
+- **MC95 — K-L1c** (`91e01743`) : `sync.join` demande `?reduced=1`, en-tete `x-pos-reduced` (jamais corps strict), `served_scope` persiste dans `sync_state`, **reprise sans le parametre quand le point refuse la reduction** (evite une regression : compte restreint + tables sans portee du module M rendaient la jonction impossible). 97/98 cibles verts sur l'assemblage (1 ignore attendu).
+- Controle des chevauchements EC-63 execute sur l'assemblage : **aucun chevauchement** ; verdict automatique operationnel sur les branches `devin/*`.
+- `npm run verify` complet relance sur `f62f8353` en arriere-plan (journal `$env:TEMP\verify-f62f8353.log`).
+
+Reste : L1 (pull filtre par compte + portee par operation au point, lecture de `served_scope`), puis L2 (dossier de conception `dossier-l2.txt` pret).
