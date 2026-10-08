@@ -262,8 +262,9 @@ describe('réception « invité » par le vrai port (L3 débloqué par L4.3)', (
     await rejects(app.call('meetings.get', { meetingId }), 'FORBIDDEN');
     await rejects(app.call('meetings.preparation', { meetingId }), 'FORBIDDEN');
     expect((await app.call('items.get', { id: item.id })).id).toBe(item.id);
-    // Fichier joint : accordé (le chemin nomme la réunion) — le gestionnaire sans bureau refuse ensuite proprement.
-    await rejects(app.call('shell.openPath', { path: att.absolutePath }), 'UNSUPPORTED');
+    // Fichier joint refusé aussi (contre-revue CTRL : `files/recordings/<réunion>/…` résoudrait la réunion —
+    // contournement des accords R-31) ; la remise des pièces aux invités n'est pas construite.
+    await rejects(app.call('shell.openPath', { path: att.absolutePath }), 'FORBIDDEN');
 
     // Jamais davantage : autre réunion, projet, liste, écriture.
     await rejects(app.call('items.get', { id: betaMeeting.id }), 'FORBIDDEN');

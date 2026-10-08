@@ -166,14 +166,19 @@ describe('R-48 lot L1 : tirage filtré par compte', () => {
     expect(pourCamille.ops.map((o) => o.seq)).toEqual([seqAlpha, seqBeta, seqLien, seqBeta2]);
     expect(pourCamille.last).toBe(seqBeta2);
 
-    // Poste restreint : l'opération d'Alpha appliquée, celles de Beta et le lien jamais reçus ni rejoués ;
+    // Poste restreint : l'opération d'Alpha appliquée, celles de Beta jamais reçues ni rejouées ;
     // `last_seq` rejoint le dernier numéro du point en sautant les numéros hors portée (réponse vide adoptée).
     expect(await b.call('sync.syncNow')).toMatchObject({ ok: true, received: 1, receivedFailed: 0, lastSeq: seqBeta2 });
     const bdb = b.requireSession().db;
     expect(bdb.get('SELECT 1 AS x FROM items WHERE id = ?', alphaItem)).toBeTruthy();
     expect(bdb.get('SELECT 1 AS x FROM items WHERE id = ?', betaItem)).toBeUndefined();
     expect(bdb.get('SELECT 1 AS x FROM items WHERE id = ?', betaItem2)).toBeUndefined();
-    expect(bdb.get<{ n: number }>('SELECT COUNT(*) AS n FROM links')!.n).toBe(0);
+    // Le lien Alpha→Beta arrive sous forme de document `link-end` (L5-2) : la ligne `links` est posée
+    // directement avec son extrémité de remplacement `link_ends` nommant la cible — la cible elle-même reste
+    // absente de la copie (attente durcie : avant L5-2 le lien n'était pas remis du tout).
+    expect(bdb.get<{ n: number }>('SELECT COUNT(*) AS n FROM links')!.n).toBe(1);
+    const end = bdb.get<{ link_id: string; item_id: string; project_id: string }>(`SELECT link_id, item_id, project_id FROM link_ends`)!;
+    expect(end).toMatchObject({ link_id: lien, item_id: s.itemB, project_id: s.beta });
     expect(bdb.get<{ n: number }>(`SELECT COUNT(*) AS n FROM sync_received WHERE outcome = 'failed'`)!.n).toBe(0);
 
     // Poste du compte qui lit tout : toutes les opérations, lien compris.
