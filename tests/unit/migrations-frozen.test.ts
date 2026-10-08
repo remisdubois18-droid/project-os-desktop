@@ -198,6 +198,9 @@ const INTEGRATED: Record<string, string> = {
   'sync.0012_entity_scope': '1cca8ae5533747cb1a21779d435cf2ea2e2f1a048593c6a7ec836a754517a458',
   // Moment B local (2026-10-08, O, lot L6-c) : sauvegarde planifiée du point ; ALTER TABLE additifs, aucune lecture.
   'hosting.0002_sauvegarde_planifiee': 'ed974e47dcbeb565c0045c6e574baf05a44e68dde4a1e46996fe1c61cb8ac861',
+  // Moment C local (2026-10-08, K, lot L4.1 « réunions invitées ») : `account_id` NULL sur meeting_participants,
+  // sans REFERENCES vers access_accounts ; ALTER + CREATE INDEX, aucune lecture (empreinte « lectures » identique).
+  'meetings.0002_participant_account': 'c2d309786a65cff392ca9a9b117bb8f99756c2cdab8b1d62564e4ade34ea7feb',
 };
 
 /**
