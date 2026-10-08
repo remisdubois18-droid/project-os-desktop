@@ -1,42 +1,35 @@
-Vérification Project OS sur Windows — 2026-10-06 02:00:05
+﻿Vérification Project OS sur Windows — 2026-10-08 02:00:07
 Système : Microsoft Windows 10 Famille 10.0.19045
 Node : v24.21.0 · npm : 11.19.0
-Révision : cfcafd63 (recette-locale)
+Révision : fdf2c1a4 (recette-locale)
 
 === Installation des dépendances (npm ci) ===
--> OK (16 s)
+-> OK (24 s)
 
 === Contrôle des types ===
--> OK (6 s)
+-> OK (5 s)
 
 === Frontières d'architecture ===
 -> OK (1 s)
 
 === Tests unitaires et d'intégration ===
-Essais en échec (extrait, 17 lignes ; sortie complète gardée sur le poste : verification-windows-unitaires.log) :
-     × MC43-M-3 : mémoire des issues : `interrupted`, `local`, `pending` et lecture en échec relus ; `applied` et `unknown` non relus ; `refused` retiré ; la boucle est rendue entre les lectures 135533ms
-     × MC44-M-2 : espace fermé pendant le balayage de `list` : refus propre (`WORKSPACE_NOT_OPEN`), jamais une erreur interne 166374ms
-     × épuisement : exécution planifiée arrêtée à la limite, la suivante a lieu ; exécution déjà en cours : échéance reportée et tracée 45658ms
-       × instantané refusé par SQLite sur un chemin long : refus expliqué, longueur citée une fois, rien laissé 20ms
-       × défaut du logiciel : reste une erreur interne 12ms
+Essais en échec (extrait, 11 lignes ; sortie complète gardée sur le poste : verification-windows-unitaires.log) :
+     × MC43-M-3 : mémoire des issues : `interrupted`, `local`, `pending` et lecture en échec relus ; `applied` et `unknown` non relus ; `refused` retiré ; la boucle est rendue entre les lectures 122209ms
+     × MC44-M-2 : espace fermé pendant le balayage de `list` : refus propre (`WORKSPACE_NOT_OPEN`), jamais une erreur interne 151898ms
+     × épuisement : exécution planifiée arrêtée à la limite, la suivante a lieu ; exécution déjà en cours : échéance reportée et tracée 41570ms
  FAIL  tests/integration/extensions-schedule.test.ts > échéances > épuisement : exécution planifiée arrêtée à la limite, la suivante a lieu ; exécution déjà en cours : échéance reportée et tracée
 Error: Test timed out in 20000ms.
  FAIL  tests/integration/recordings-shares.test.ts > recordingShares.* : suites MC34 (garde-fous du §9.5, point qui fait foi, retrait hors rejeu, marge) > MC43-M-3 : mémoire des issues : `interrupted`, `local`, `pending` et lecture en échec relus ; `applied` et `unknown` non relus ; `refused` retiré ; la boucle est rendue entre les lectures
 Error: Test timed out in 60000ms.
  FAIL  tests/integration/recordings-shares.test.ts > recordingShares.* : suites MC34 (garde-fous du §9.5, point qui fait foi, retrait hors rejeu, marge) > MC44-M-2 : espace fermé pendant le balayage de `list` : refus propre (`WORKSPACE_NOT_OPEN`), jamais une erreur interne
 Error: Test timed out in 60000ms.
- FAIL  tests/integration/workspace-chemin-long.test.ts > EC-60 : création et ouverture d’un espace refusées par le système, expliquées > sauvegarde préalable à une mise à jour (MC78-CO-2, MC79-CO-2, MC79-CO-9) > instantané refusé par SQLite sur un chemin long : refus expliqué, longueur citée une fois, rien laissé
-AssertionError: expected PosError: La sauvegarde automatique préal… { …(2) } to match object { code: 'VALIDATION', …(1) }
- FAIL  tests/integration/workspace-chemin-long.test.ts > EC-60 : création et ouverture d’un espace refusées par le système, expliquées > sauvegarde préalable à une mise à jour (MC78-CO-2, MC79-CO-2, MC79-CO-9) > défaut du logiciel : reste une erreur interne
-AssertionError: expected PosError: La sauvegarde automatique préal… { …(2) } to match object { code: 'INTERNAL' }
- Test Files  3 failed | 262 passed | 4 skipped (269)
-      Tests  5 failed | 2770 passed | 70 skipped (2845)
+ Test Files  2 failed | 280 passed | 5 skipped (287)
+      Tests  3 failed | 2887 passed | 72 skipped (2962)
 -> ÉCHEC : code de sortie 1
 
 === Résumé ===
-OK     Installation des dépendances (npm ci) (16 s)
-OK     Contrôle des types (6 s)
+OK     Installation des dépendances (npm ci) (24 s)
+OK     Contrôle des types (5 s)
 OK     Frontières d'architecture (1 s)
 ÉCHEC  Tests unitaires et d'intégration : code de sortie 1
 Rapport : %USERPROFILE%\ProjectOS-nuit\verification-windows.txt
-Contrôles visuels 2026-10-06 : sources cfcafd63, application installée eef4ffcf (0.8.0) ; ouvertures réelles et réponses propriétaire consignées ; captures natives BLOQUÉ ; rapport rapports/2026-10-06-cfcafd63-controles-visuels.md
