@@ -5,7 +5,7 @@
  * point (premier démarrage) et par `sync.join` avant l'ouverture de l'espace rejoint : ces données ne quittent jamais le
  * poste d'origine par la synchronisation. Aucune liste codée en dur.
  */
-import { existsSync, lstatSync, mkdirSync, readdirSync, rmdirSync, rmSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, renameSync, rmdirSync, rmSync } from 'node:fs';
 import { rename } from 'node:fs/promises';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
@@ -203,6 +203,12 @@ export function preparationDirOf(directory: string): string {
   return join(dirname(target), `.${basename(target)}.preparation-pos`);
 }
 
+/** Dossier de retrait du réalignement (R-48, L2-c) : la copie courante y est mise de côté pendant l'échange, nom fixe. */
+export function retiredDirOf(directory: string): string {
+  const target = resolve(directory);
+  return join(dirname(target), `.${basename(target)}.realign-ancien`);
+}
+
 /** Erreurs d'un fichier verrouillé par un autre programme (antivirus, indexation), passagères le plus souvent. */
 const LOCKED = new Set(['EBUSY', 'EPERM', 'EACCES', 'ENOTEMPTY']);
 const codeOf = (e: unknown) => (e as { code?: string }).code ?? '';
@@ -234,6 +240,19 @@ export async function renameWithRetry(from: string, to: string): Promise<void> {
     } catch (e) {
       if (attempt >= ATTEMPTS || !LOCKED.has(codeOf(e))) throw e;
       await new Promise((r) => setTimeout(r, 50 * attempt));
+    }
+  }
+}
+
+/** Même reprise, synchrone : reprise des reliquats de réalignement à l'ouverture de l'espace (L2-g). */
+export function renameSyncWithRetry(from: string, to: string): void {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      renameSync(from, to);
+      return;
+    } catch (e) {
+      if (attempt >= ATTEMPTS || !LOCKED.has(codeOf(e))) throw e;
+      sleepSync(50 * attempt);
     }
   }
 }
