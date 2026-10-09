@@ -118,14 +118,16 @@ export function JournalPage() {
   const exportCsv = async () => {
     setError(null);
     try {
-      const destination = await call('shell.chooseSaveFile', {
+      // Destination choisie par la fenêtre du système (R-41) : `replaceConfirmed` dit si la personne a confirmé le
+      // remplacement d'un fichier existant ; il est passé en `overwrite` au service, qui seul écrit.
+      const target = await call('shell.chooseSaveTarget', {
         title: 'Exporter le journal (CSV)',
         defaultPath: 'journal.csv',
         filters: [{ name: 'Fichier CSV', extensions: ['csv'] }],
       });
-      if (!destination) return;
-      const r = await call('backup.auditExportCsv', { ...params, destination });
-      toast.success(`Journal exporté : ${plural(r.rows, 'événement', 'événements')}`);
+      if (!target) return;
+      const r = await call('backup.auditExportCsv', { ...params, destination: target.path, overwrite: target.replaceConfirmed });
+      toast.success(`Journal exporté : ${plural(r.rows, 'événement', 'événements')}${r.replaced ? ' ; fichier existant remplacé' : ''}`);
     } catch (e) {
       setError(toApiError(e));
     }
