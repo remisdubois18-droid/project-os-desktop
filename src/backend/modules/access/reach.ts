@@ -144,3 +144,67 @@ export function guestReadGranted(input: {
   if (!GUEST_READ_METHODS.has(method)) return false;
   return guestsOf(target.objectId).includes(account.id);
 }
+
+/**
+ * Lectures de la surface des copies partielles (lot L5-3b, REP-20261009-1330 §2 — liste positive, même discipline
+ * que `GUEST_READ_METHODS`) : seules les lectures rendant la copie elle-même — le projet et les objets copiés,
+ * les transitions affichées (un objet en copie n'en a pas de calculables : liste vide) — et les listes qui s'y
+ * bornent (`items.list` du projet copié, `links.list` et `history.list` filtrées ensuite par `filterResult`,
+ * même règle que le filtrage existant). Jamais une écriture, jamais une méthode hors liste.
+ */
+export const COPY_READ_METHODS: ReadonlySet<string> = new Set([
+  'projects.get',
+  'projects.list',
+  'items.get',
+  'items.list',
+  'items.availableTransitions',
+  'links.list',
+  'history.list',
+]);
+
+/**
+ * Permission dérivée « copie partielle » (lot L5-3b ; Q-10 (ii), Q-11) : une capacité de **lecture** de
+ * `COPY_READ_METHODS` dont la cible est **absente des tables réelles** (`unresolved` — jamais une cible résolue :
+ * le réel prime, la décision ordinaire a déjà tranché) mais détenue en copie partielle par ce poste est accordée —
+ * la copie reçue est l'autorisation (même principe que l'invité, L4/L5-5). Une cible d'espace (`projects.list`,
+ * `history.list` sans paramètre) est accordée dès qu'un projet est détenu en copie : le filtrage du résultat borne
+ * le rendu aux copies détenues.
+ *
+ * Jamais accordée : compte absent ou désactivé ; capacité d'écriture ou d'administration ; méthode hors liste ;
+ * cible résolue dans les tables réelles (projet ou objet présent — `unresolved` absent) ; identifiant absent et
+ * non détenu en copie.
+ */
+export function copyReadGranted(input: {
+  account: { id: string; active: boolean } | null;
+  method: string;
+  rule: CapabilityRule;
+  target: CallTarget;
+  /** Présence en copie partielle, relevée par le port `stationCopies` du poste (session reliée par l'appelant). */
+  held: {
+    /** Projet détenu en copie (document `project` reçu). */
+    project(projectId: string): boolean;
+    /** Objet détenu en copie (document `item` reçu). */
+    item(itemId: string): boolean;
+    /** Nombre d'objets détenus en copie d'un projet donné (documents `item` dont `projectId` le vise). */
+    itemsOf(projectId: string): number;
+    /** Nombre de projets détenus en copie (documents `project`). */
+    projects(): number;
+  };
+}): boolean {
+  const { account, method, rule, target, held } = input;
+  if (!account || !account.active || rule.nature !== 'read' || !COPY_READ_METHODS.has(method)) return false;
+  if (target.unresolved) {
+    // Identifiant fourni mais absent des tables réelles : la **cible demandée** doit être détenue — jamais
+    // accordé « parce que le projet a une copie » (Q-11) :
+    // - cible objet (`items.get`, `items.availableTransitions`, `history.list` d'entité) : l'objet copié, ou le
+    //   projet copié quand l'identifiant en est un (une entité peut être un projet — sinon NOT_FOUND, rien de servi) ;
+    // - cible projet (`projects.get`, `items.list`/`links.list`/`history.list` qui le visent) : le document `project`
+    //   détenu ; pour les listes, des objets copiés du projet valent aussi (servis avec lui, retirés avec lui —
+    //   borne le cas d'une mémoire incomplète).
+    if (target.objectId) return held.item(target.unresolved) || held.project(target.unresolved);
+    if (method === 'projects.get') return held.project(target.unresolved);
+    return held.project(target.unresolved) || held.itemsOf(target.unresolved) > 0;
+  }
+  if (target.projectId === null && !target.objectId) return held.projects() > 0;
+  return false;
+}
