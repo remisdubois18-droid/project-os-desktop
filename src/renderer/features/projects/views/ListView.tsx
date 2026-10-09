@@ -2,6 +2,9 @@
  * Vue Liste configurable : colonnes, tri et filtre sur les mêmes objets que les autres vues. Une colonne peut être
  * calculée par un module (`<module>.<colonne>`, écarts EC-09, EC-16) ; sans colonnes configurées, les colonnes
  * calculées qui concernent les types de la vue s'ajoutent à la référence, au titre et au statut.
+ *
+ * Copie partielle (`project.copy`, L5-3b) : aucun appel de colonne de module (leurs données ne sont pas rendues en
+ * copie), compteur et liste vide parlent du périmètre, jamais d'une consigne de création.
  */
 import { useMemo, useState } from 'react';
 import type { ViewDef } from '../../../../core/contracts/method';
@@ -13,6 +16,7 @@ import { EmptyState, ErrorBanner } from '../../../components/ui';
 import { OverdueTag, overdueIds } from '../../../components/overdue';
 import { plural } from '../../../components/text';
 import type { ProjectContext } from '../../types';
+import { COPY_EMPTY_DETAIL, COPY_EMPTY_TITLE, copyScopeCount, isCopy } from '../copy-text';
 import { StateBadge } from '../StateBadge';
 import { typesOf } from './common';
 import { ModuleCellView, useModuleColumnValues } from './module-columns';
@@ -20,13 +24,15 @@ import { ViewActions } from './view-actions';
 
 export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) {
   const def = ctx.method.definition;
+  const copy = isCopy(ctx.project);
   const types = typesOf(def, view.typeKeys);
   // Colonnes, libellés, filtre et tri : règle unique du noyau (`viewColumnKeys`, `viewColumn`, `viewRows`, P3-4),
   // partagée avec l'export des vues.
   const columns = viewColumnKeys(def, view);
+  // Copie : pas d'appel aux règles des modules — leurs données ne sont pas rendues en copie.
   const computed = useModuleColumnValues(
     ctx,
-    columns.filter((c) => isModuleColumn(c)),
+    copy ? [] : columns.filter((c) => isModuleColumn(c)),
   );
   const cells = computed.data;
   const [query, setQuery] = useState(DEFAULT_VIEW_TABLE_OPTIONS.query);
@@ -52,14 +58,18 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
           <input type="checkbox" checked={hideClosed} onChange={(e) => setHideClosed(e.target.checked)} />
           Masquer les éléments terminés ou annulés
         </label>
-        <span className="muted small">{plural(rows.length, 'élément', 'éléments', 'Aucun élément')}</span>
+        <span className="muted small">{copy ? copyScopeCount(rows.length) : plural(rows.length, 'élément', 'éléments', 'Aucun élément')}</span>
         <ViewActions view={view} ctx={ctx} options={options} />
       </div>
       {computed.error && <ErrorBanner error={computed.error} />}
       {rows.length === 0 ? (
-        <EmptyState title="Aucun élément à afficher">
-          Utilisez le bouton « + {types[0]?.label ?? 'Élément'} » pour commencer.
-        </EmptyState>
+        copy ? (
+          <EmptyState title={COPY_EMPTY_TITLE}>{COPY_EMPTY_DETAIL}</EmptyState>
+        ) : (
+          <EmptyState title="Aucun élément à afficher">
+            Utilisez le bouton « + {types[0]?.label ?? 'Élément'} » pour commencer.
+          </EmptyState>
+        )
       ) : (
         <div className="table-wrap">
           <table className="table">
