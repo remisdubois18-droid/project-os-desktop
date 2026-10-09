@@ -287,6 +287,11 @@ describe('copies de réunion servies par le point (L4.4) et lues au poste invit�
     await rejects(b.call('meetings.getGuestCopy', { meetingId: m1.id }), 'NOT_FOUND');
     await b.call('access.selectAccount', { accountId: lou.id });
     expect((await b.call('meetings.listInvited', {})).map((x) => x.meetingId)).toEqual([m1.id, m2.id].sort());
+    // M109-1b : plus aucun compte choisi sur ce poste (auteur = profil du poste, comme juste après `sync.join`)
+    // — les copies du titulaire restent listées ; elles ne sont masquées que pour un autre compte de l'espace.
+    b.requireSession().db.run('DELETE FROM access_local_choices');
+    expect((await b.call('meetings.listInvited', {})).map((x) => x.meetingId)).toEqual([m1.id, m2.id].sort());
+    await b.call('access.selectAccount', { accountId: lou.id });
 
     // La copie ne rend ni la réunion ni le projet accessibles au poste invité : lecture seule par construction.
     await rejects(b.call('meetings.get', { meetingId: m1.id }), 'FORBIDDEN');

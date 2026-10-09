@@ -1269,10 +1269,11 @@ export class MeetingService {
   private guestCopies(): { id: string; doc: GuestMeetingDocument }[] {
     if (!this.s.db.get<{ x: number }>(`SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'sync_copy_documents'`)) return [];
     // Attribution des copies (revue CTRL nº9, M109-1) : le point les remet au compte titulaire du jeton du nœud
-    // (`token_account`). Si le compte courant du poste en diffère, ces copies ne sont pas les siennes.
+    // (`token_account`). Si un autre compte de l'espace est choisi sur ce poste, ces copies ne sont pas les siennes ;
+    // tant qu'aucun compte n'y est choisi (auteur = profil du poste), elles restent listées.
     const holder = this.s.db.get<{ value: string }>(`SELECT value FROM sync_state WHERE key = 'token_account'`);
     const holderId = holder ? ((JSON.parse(holder.value) as { id?: string } | null)?.id ?? null) : null;
-    if (holderId !== null && holderId !== this.s.actor.id) return [];
+    if (holderId !== null && holderId !== this.s.actor.id && this.s.db.get<{ x: number }>('SELECT 1 AS x FROM access_accounts WHERE id = ?', this.s.actor.id)) return [];
     return this.s.db.all<{ id: string; document: string }>(`SELECT id, document FROM sync_copy_documents WHERE kind = 'meeting' ORDER BY id`).map((row) => {
       let doc: GuestMeetingDocument;
       try {
