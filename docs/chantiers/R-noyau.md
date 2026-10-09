@@ -49,7 +49,7 @@ vérifié ».
 
 ## Fichiers attribués (seuls modifiables)
 
-- R1 : `src/backend/modules/core/history.ts`, `src/renderer/features/projects/ProjectHistory.tsx`, `tests/integration/history-amont*.test.ts`, `tests/e2e/history-amont*.spec.ts`
+- R1 : `src/backend/modules/core/history.ts`, `tests/integration/history-amont*.test.ts`, `tests/e2e/history-amont*.spec.ts` — `src/renderer/features/projects/ProjectHistory.tsx` **transféré à U** le 2026-10-09 (mission MC119 : extraction de la table d'historique pour la vue copie ; la règle U4 « fichiers de R non modifiés » est levée pour ce fichier, coordination)
 - R2 : `src/core/domain/text.ts`, `src/core/studio/editing.ts`, `src/core/meetings/similarity.ts`, `src/core/meetings/config.ts`, `src/renderer/features/studio/ModulesEditor.tsx`, `src/core/portfolio/workload.ts`, `tests/unit/text*.test.ts`
 - R3 (registre `UC25.remplacer-export`, V7-08, LIV-20260930-1540-R) : `src/backend/util/export-target.ts`, `src/core/contracts/api/shell.ts` (ajout seul), `src/main/shell-handlers.ts`, `tests/unit/save-dialog*.test.ts`, `tests/e2e/save-dialog*.spec.ts`
 - R4 : `src/core/portfolio/indicators.ts`, `src/backend/modules/portfolio/service.ts`, `tests/integration/portfolio-bench*.test.ts`, `scripts/bench/**`
