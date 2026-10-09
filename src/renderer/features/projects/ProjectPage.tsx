@@ -80,7 +80,7 @@ export function ProjectPage({
   // Lectures facultatives : appelées seulement si le droit est acquis (lecture sans trace, MC69-U-2).
   const proposals = useQuery(
     () => (detail.data && !isCopy(detail.data.project) ? callIfAllowed('proposals.list', { projectId }, projectId) : Promise.resolve(null)),
-    [projectId, detail.data?.project.copy],
+    [projectId, detail.data],
     concerns,
   );
   const [tab, setTab] = useState<string | null>(initialTab ?? null);
