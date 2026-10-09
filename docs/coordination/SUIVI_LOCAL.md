@@ -438,3 +438,17 @@ Premier `npm run verify` post-MC93/94/95 : 5 fichiers, 6 essais en echec (2922 r
 - **Complement de coordination** : carte « Dernieres modifications » du cockpit — `history-text.ts` decrit desormais un evenement lien avec `data.toEnd` marquee (le fichier appartient a la coordination, le lot l'avait signale hors portee).
 - Controle assemblage : **43/43** cibles (link-ends-portfolio 8/8, portfolio-extremite 7/7, dep-graph 5/5, link-ends 4/4, remise 4/4, mask 3/3, history-amont 4/4, portfolio 8/8) + history-libelles 6/6 + typecheck/frontieres 0. Agent : e2e portfolio/vsdx/history-amont 3/3.
 - Limites : evenement `deleted` dont l'extremite est partie en CASCADE retombe sur le libelle generique (la donnee n'existe plus) ; `data.toEnd` reflete l'etat a la lecture (`computedAt` le rappelle).
+
+### MC114 — L4.7 integre (`fc970e92`, agent `9183d913`, worktree q-afef7f9ea98c)
+
+- **Deux formes** de `meetings.addAttachment` : `sourcePath` (premier niveau, jamais captee ni transportee — `files.stage` au magasin puis appel capturable de la meme methode en forme `fileRef`+`projectId` via `outsideOperation`) ; forme transportee/rejouee — chemin de materialisation deterministe depuis `newEntityId`, jamais le chemin source ni les octets dans les params.
+- **Canal C5** : `ManagedFiles` (`sync/contents.ts`) — meme magasin et routes `/v1/contents`, cle (empreinte, projet) via `managedFiles.projectColumn` (`meetings.0003`, colonne denormalisee + index) ; depot `HEAD` puis `PUT` avant l'envoi des ops (`blocksSend`/`filesPending` — ordre garde, jamais un envoi sans contenu) ; reprise de l'existant (fichier encore au chemin declare -> stage avec empreinte confirmee) ; `ensureForOp` au tirage recu (GET, empreinte+taille verifiees, tirage arrete sur l'operation) ; reception sous le titulaire du jeton + materialisation locale.
+- **Point** : borne transport `CONTENT_MAX_BYTES` (128 Mio ; `SHARED_CONTENT_MAX_BYTES` reste la borne module) ; decision invite dans `authority.ts` seulement quand aucun projet lisible — `guestsOf` sur la ligne `meeting_attachments` designant l'empreinte ; retrait/delie/desactive = `404` jamais `410`.
+- Controle assemblage : **102/103** cibles (1 ignore attendu) — attachments 3/3 dont chaine A->point->B, invite, retrait ; meetings/copies/guests/merge ; sync-contents, portees-declarees, migrations-frozen ; typecheck/frontieres 0.
+- Limites : PUT lit le contenu en memoire (<=100 Mio) ; ligne heritee sans fichier local = `filesPending` permanent (jamais d'envoi sans contenu) ; invite tire les octets a la demande ; pas d'ecran (U).
+
+### En vol — vague 10
+
+- Agent `34530ae0` : **L7** parcours complet R-48 (e2e/integration deux postes + invite + portee reduite), branche `devin/k-l7` (worktree q).
+- Agent `f7dcf14d` : **revue CTRL n9** de MC108-MC114 (lecture seule, worktree ctrl).
+- Exec : `verify` complet sur l'assemblage post-MC114 (journal `verify-mc114.log`).
