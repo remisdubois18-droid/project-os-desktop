@@ -131,8 +131,18 @@ describe('R-48 lot L1 : état initial réduit à la portée du compte', () => {
       reduced.close();
     }
 
-    // Sans le paramètre : état complet servi, comme avant ce lot (y compris à un compte restreint — limite connue d'avant L1).
-    const full = await restoreServed(s.a, await http(s.url, 'GET', '/v1/snapshot', s.louToken), 'copie-complete');
+    // Sans le paramètre : la réduction est déduite de la portée réelle du compte (audit 2026-10-09 — avant, un
+    // compte restreint recevait l'archive complète). Lou : réduit comme `?reduced=1` ; Camille (tout lit) : complet.
+    const louSansParam = await restoreServed(s.a, await http(s.url, 'GET', '/v1/snapshot', s.louToken), 'copie-lou-sans-param');
+    try {
+      expect(louSansParam.all<{ id: string }>('SELECT id FROM projects ORDER BY id').map((r) => r.id)).toEqual([s.alpha]);
+      expect(louSansParam.all<{ id: string }>('SELECT id FROM items ORDER BY id').map((r) => r.id)).toEqual([s.itemA]);
+      expect(louSansParam.get<{ n: number }>('SELECT COUNT(*) AS n FROM events WHERE project_id = ?', s.beta)!.n).toBe(0);
+      expect(louSansParam.all('PRAGMA foreign_key_check')).toEqual([]);
+    } finally {
+      louSansParam.close();
+    }
+    const full = await restoreServed(s.a, await http(s.url, 'GET', '/v1/snapshot', s.camilleToken), 'copie-complete');
     try {
       expect(full.all<{ id: string }>('SELECT id FROM projects ORDER BY id').map((r) => r.id).sort()).toEqual([s.alpha, s.beta].sort());
     } finally {
