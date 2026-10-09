@@ -5,8 +5,9 @@
  *   table `managedFiles` le désigne (sans `projectColumn` : pour tout projet) ; il n'est retiré du point que sinon ;
  * - un couple non référencé que désigne une ligne non active d'un `sharesTable` est **retiré** (`410`) : code d'après
  *   l'état de la ligne dont le changement d'état est le plus récent (choix réversible de K, R-42) ;
- * - le balayage ne vise que les couples désignés par une déclaration ; un contenu que rien ne déclare n'est jamais
- *   touché.
+ * - le balayage vise les couples désignés par une déclaration non active et les couples du magasin que l'appelant
+ *   lui soumet (`stored`, lot L5-3b : orphelins de toute déclaration — jamais retirés avant un délai de grâce tenu
+ *   par l'appelant).
  * Noms de tables et de colonnes : identifiants SQL simples (contrôlés ici avant toute requête).
  */
 import type { Db } from '../db/sqlite';
@@ -107,19 +108,37 @@ export function shareKeyOfStopOrPurge(db: Db, modules: readonly BackendModule[],
   return null;
 }
 
-/** Couples désignés par une ligne de partage non active et que plus rien ne référence : à retirer du magasin du point. */
-export function sweepCandidates(db: Db, modules: readonly BackendModule[]): ContentKey[] {
+/**
+ * Couples que plus rien ne référence (`contentReferenced` — partage `active` ou fichier géré présent) : candidats
+ * au retrait du magasin du point. Domaine des désignés : lignes non actives des `sharesTable` (règle existante),
+ * lignes des `managedFiles` (lot L5-3b — une ligne présente référence toujours son propre couple, jamais
+ * candidate ; son relevé couvre les formes où la référence ne se forme pas, colonne projet absente ou NULL) ; et
+ * `stored` — couples du magasin soumis par l'appelant (orphelins de toute déclaration, M114-1 : un contenu déposé
+ * dont la ligne gérée a disparu, ou dont l'opération déclarante a été refusée, devient candidat selon la même
+ * règle — une table `managedFiles` absente est sautée, jamais fautive).
+ */
+export function sweepCandidates(db: Db, modules: readonly BackendModule[], stored: readonly ContentKey[] = []): ContentKey[] {
   const out: ContentKey[] = [];
   const seen = new Set<string>();
+  const push = (sha256: string, projectId: string) => {
+    const k = `${sha256}\u0000${projectId}`;
+    if (seen.has(k)) return;
+    seen.add(k);
+    const key = { sha256, projectId };
+    if (!contentReferenced(db, modules, key)) out.push(key);
+  };
   for (const d of sharedDeclarations(modules)) {
     for (const r of db.all<{ sha256: string; project_id: string }>(`SELECT DISTINCT sha256, project_id FROM ${q(d.sharesTable)} WHERE state <> 'active'`)) {
-      const k = `${r.sha256}\u0000${r.project_id}`;
-      if (seen.has(k)) continue;
-      seen.add(k);
-      const key = { sha256: r.sha256, projectId: r.project_id };
-      if (!contentReferenced(db, modules, key)) out.push(key);
+      push(r.sha256, r.project_id);
     }
   }
+  for (const f of managedDeclarations(modules)) {
+    if (!f.projectColumn || !db.get<{ x: number }>(`SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = ?`, f.table)) continue;
+    for (const r of db.all<{ sha256: string; project_id: string }>(`SELECT DISTINCT ${q(f.sha256Column)} AS sha256, ${q(f.projectColumn)} AS project_id FROM ${q(f.table)} WHERE ${q(f.projectColumn)} IS NOT NULL`)) {
+      push(r.sha256, r.project_id);
+    }
+  }
+  for (const key of stored) push(key.sha256, key.projectId);
   return out;
 }
 

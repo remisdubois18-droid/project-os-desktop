@@ -49,9 +49,9 @@ import {
   type TargetLookup,
 } from '../../../core/access';
 import type { WorkspaceSession } from '../../workspace/session';
-import type { BackendModule, MeetingGuestPorts, ServiceWriteDecision, ServiceWriteInput } from '../types';
+import type { BackendModule, MeetingGuestPorts, ServiceWriteDecision, ServiceWriteInput, StationCopiesPorts } from '../types';
 import { relativeWithin } from '../../util/paths';
-import { guestReadGranted, projectReach } from './reach';
+import { copyReadGranted, guestReadGranted, projectReach } from './reach';
 
 /** Règles de toutes les méthodes connues (catalogue déduit, RC-03), calculées une fois. */
 export const ACCESS_RULES: Map<string, CapabilityRule> = buildRules(API_MODULE_PARAMS);
@@ -135,6 +135,8 @@ export class AccessService {
   private state: AccessState | null = null;
   private teamCache: { team: boolean; enabledAt: string | null; enabledBy: string | null } | null = null;
   private readonly denials = new Map<string, { at: number; repeated: number }>();
+  /** Modules vus au dernier contrôle d'appel — relus par `filterResult` (port `stationCopies`, lot L5-3b). */
+  private guardModules: readonly BackendModule[] = [];
 
   constructor(private readonly s: WorkspaceSession) {}
 
@@ -368,6 +370,17 @@ export class AccessService {
     return !!account && this.decideFor('items.create', { projectId }, account).allowed;
   }
 
+  /**
+   * Le compte (actif) lit-il cet objet (`items.get`, mêmes règles que l'API — la règle d'un rôle est évaluée sur
+   * les valeurs de l'objet) ? Décision par objet des copies partielles du point (lot L5-3b), sans trace de refus.
+   */
+  accountReadsItem(accountId: string, itemId: string): boolean {
+    const account = this.load().accounts.find((a) => a.id === accountId && a.active) ?? null;
+    if (!account) return false;
+    const rule = ACCESS_RULES.get('items.get')!;
+    return this.decideFor('items.get', resolveTarget(rule.target, { id: itemId }, this.lookup), account).allowed;
+  }
+
   /** Le compte (actif) administre-t-il l'espace (gestion des membres et rôles) ? Nombre de remises d'un contenu (K-14). */
   accountManagesWorkspace(accountId: string): boolean {
     const account = this.load().accounts.find((a) => a.id === accountId && a.active) ?? null;
@@ -384,6 +397,7 @@ export class AccessService {
   /** Contrôle d'un appel d'API en mode équipe : lève `FORBIDDEN` avec une explication, et trace le refus. */
   check(method: string, params: unknown, profile: Actor, modules: readonly BackendModule[] = []): void {
     if (!this.isTeam()) return;
+    this.guardModules = modules; // même liste que `ctx.app.modules` — relue par `filterResult` (copies, L5-3b).
     this.syncActor(profile);
     const rule = ACCESS_RULES.get(method);
     // Méthode inconnue du catalogue construit au lancement : impossible (le dispatcher la refuse avant), refus prudent.
@@ -414,6 +428,23 @@ export class AccessService {
           outcome: 'granted',
           reasons: [],
           message: `« ${rule.label} » (${rule.method}) accordée à « ${account!.name} » en tant qu’invité de cet élément (permission dérivée, lecture seule).`,
+        };
+      }
+    }
+    // Permission dérivée « copie partielle » (lot L5-3b, REP-20261009-1330 §2 ; Q-10 (ii)) : la copie reçue par ce
+    // poste est l'autorisation — lectures de la surface L5-3 dont la cible est absente des tables réelles
+    // (`unresolved`) mais détenue en copie (`stationCopies`, port du module `sync` ; `access` ne lit jamais
+    // `sync_copy_documents`). Le réel prime : une cible résolue n'y passe jamais ; jamais une écriture (le
+    // `FORBIDDEN` « copie reçue, en lecture seule » de la garde du noyau est gardé ; une cible d'espace n'est
+    // accordée que si le poste détient une copie — le filtrage borne ensuite le rendu).
+    if (!decision.allowed) {
+      const copies = this.copiesPort(modules);
+      if (copies && copyReadGranted({ account, method, rule, target, held: this.copyHeld(copies) })) {
+        decision = {
+          allowed: true,
+          outcome: 'granted',
+          reasons: [],
+          message: `« ${rule.label} » (${rule.method}) accordée à « ${account!.name} » : la copie partielle reçue par ce poste l’autorise (permission dérivée, lecture seule).`,
         };
       }
     }
@@ -504,18 +535,22 @@ export class AccessService {
     };
     switch (method) {
       case 'projects.list':
-        // Projet gardé s'il est lisible, ou si le compte y a une lecture de portée plus étroite (type, objet) (R1-K-8).
-        return result.filter((p: { id: string }) => canRead('projects.get', p.id) || this.readsWithin(account, p.id));
+        // Projet gardé s'il est lisible, ou si le compte y a une lecture de portée plus étroite (type, objet) (R1-K-8) ;
+        // ou s'il est détenu en copie partielle par ce poste (lot L5-3b — la copie reçue est l'autorisation).
+        return result.filter((p: { id: string }) => canRead('projects.get', p.id) || this.readsWithin(account, p.id) || this.copyProjectHeld(p.id));
       case 'history.list':
         // Événements des projets dont l'historique est lisible ; hors projet, seulement avec une lecture de tout l'espace (R1-K-5).
         // Relance 3 (R2-K-2) : un événement d'un objet reste visible si l'historique de cet objet est lisible (lecture
         // limitée à un type, à un objet, à une règle « @moi ») ; les autres événements des projets non lisibles restent
-        // masqués (dont les refus d'autres projets).
+        // masqués (dont les refus d'autres projets). Lot L5-3b : projet détenu en copie partielle — ses événements
+        // reçus (quand il était lu) restent rendus ; objet absent des tables réelles — détenu en copie seulement.
         return result.filter((e: { projectId: string | null; entityId: string }) => {
           if (canRead('history.list', e.projectId)) return true;
           if (!e.projectId) return false;
+          if (this.copyProjectHeld(e.projectId)) return true;
           const item = this.lookup.item(e.entityId);
-          if (!item || item.projectId !== e.projectId) return false;
+          if (!item) return this.copyItemHeld(e.entityId);
+          if (item.projectId !== e.projectId) return false;
           const target: CallTarget = { projectId: item.projectId, typeKey: item.typeKey, objectId: e.entityId, subject: item.subject };
           return this.decideFor('history.list', target, account).allowed;
         });
@@ -627,6 +662,42 @@ export class AccessService {
   private guestPort(modules: readonly BackendModule[] | undefined): MeetingGuestPorts | null {
     for (const m of modules ?? []) if (m.meetingGuests) return m.meetingGuests;
     return null;
+  }
+
+  /**
+   * Port des copies partielles détenues par ce poste (`stationCopies`, lot L5-3b) ; `null` tant qu'aucun module ne
+   * le déclare (avant L5-3, ou module `sync` absent : jamais accordée — comportement antérieur). Seul chemin
+   * d'`access` vers les copies : jamais de lecture directe de `sync_copy_documents` — le port décide, session
+   * reliée ici (ses lectures sont fail-closed : une ligne corrompue lève `INTERNAL` plutôt qu'un accord).
+   */
+  private copiesPort(modules: readonly BackendModule[] | undefined): StationCopiesPorts | null {
+    for (const m of modules ?? []) if (m.stationCopies) return m.stationCopies;
+    return null;
+  }
+
+  /** Présences en copie partielle, reliées à la session — entrée `held` de `copyReadGranted` (lot L5-3b). */
+  private copyHeld(copies: StationCopiesPorts) {
+    return {
+      project: (projectId: string) => copies.projectCopy(this.s, projectId) !== null,
+      item: (itemId: string) => copies.itemCopy(this.s, itemId) !== null,
+      itemsOf: (projectId: string) => copies.itemCopies(this.s, projectId).length,
+      projects: () => copies.projectCopies(this.s).length,
+    };
+  }
+
+  /**
+   * Projet/objet détenu en copie partielle par ce poste (lot L5-3b) — lectures du filtrage des listes, qui n'a pas
+   * de paramètre `modules` : le port est relu des modules vus au contrôle de l'appel (`guardModules`, même liste
+   * que `ctx.app.modules` ; absent sans `check` préalable — comportement antérieur).
+   */
+  private copyProjectHeld(projectId: string): boolean {
+    // Le réel prime : une copie du même identifiant qu'une ligne réelle n'ouvre rien (§D4) — comme
+    // `copyReadGranted` (cible résolue jamais dérivée), la présence réelle garde seule la décision ordinaire.
+    return !this.lookup.isProject(projectId) && this.copiesPort(this.guardModules)?.projectCopy(this.s, projectId) != null;
+  }
+
+  private copyItemHeld(itemId: string): boolean {
+    return !this.lookup.item(itemId) && this.copiesPort(this.guardModules)?.itemCopy(this.s, itemId) != null;
   }
 
   /** Objets du projet qui sont des réunions (types à trait « réunion » de sa méthode) — sondés par `guestsOf`. */
