@@ -8,7 +8,8 @@
  * - `reduceToScope` : portées `account` (valeur d'un autre compte ou « aucun compte »), « origine seule » (jonction
  *   absente ou nulle), fichiers gérés (`pathColumn`) et contenus du magasin reprunés après retrait des lignes.
  * Le tirage par compte (`pull` filtré à la portée du jeton, `sync-pull-filtre.test.ts`) est fait depuis la suite de
- * L1 ; le réalignement réduit reste à faire (L2) ; `sync.join` demande désormais
+ * L1 ; le réalignement réduit est livré (`src/backend/modules/sync/realign.ts`, lot L2-c : `served_scope`,
+ * `scope_changed` clos, `needs_realign` retiré à l'échange) ; `sync.join` demande
  * l'état réduit au point et l'applique (bloc couvert par `sync-join-reduit.test.ts`).
  */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';

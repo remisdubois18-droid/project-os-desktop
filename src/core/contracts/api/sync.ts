@@ -66,8 +66,9 @@ export interface SyncStatus {
   statusLabel: string;
   /**
    * Portée servie à cette copie différente de la portée que le compte lit au point (R-48, lot L2-b) : le signal
-   * `scopeChanged` est consigné (`sync_state.scope_changed`, entrée d'historique `sync.scope_changed`) et un
-   * réalignement de la copie est requis — à faire au lot L2-c ; absent chez un poste ancien, lu comme `false`.
+   * `scopeChanged` est consigné (`sync_state.scope_changed`, entrée d'historique `sync.scope_changed`) et le
+   * réalignement de la copie est déclenché (`src/backend/modules/sync/realign.ts`, lot L2-c) ; absent chez un
+   * poste ancien, lu comme `false`.
    */
   needsRealign?: boolean;
 }
