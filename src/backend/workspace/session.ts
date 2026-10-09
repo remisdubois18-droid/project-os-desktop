@@ -36,6 +36,7 @@ import type {
   WriteAuthorizer,
 } from '../modules/types';
 import type { WorkspaceLock } from './lock';
+import type { RowScope } from '../../core/sync';
 
 export interface RecordInput {
   projectId: Id | null;
@@ -66,6 +67,12 @@ export interface SessionCallInfo {
    * pas dite (le module applique alors la règle la plus stricte, celle du point).
    */
   replaySource: 'point' | 'received' | null;
+  /**
+   * Portée transmise par l'opération tirée (`ReplayRequest.scopes`, lot L3.3) : un rejeu reçu « le point fait foi »
+   * ne refait ni décision, ni délégation, ni existence quand elle couvre la cible — jamais déduite de la méthode.
+   * `null` hors rejeu ou si elle n'est pas dite (le module applique alors les contrôles complets).
+   */
+  replayScopes: readonly RowScope[] | null;
   service: ServiceOperation | null;
 }
 
@@ -165,6 +172,7 @@ export class WorkspaceSession {
       depth: op ? frame!.depth : 0,
       replayed: !!op?.replay,
       replaySource: op?.replay?.source ?? null,
+      replayScopes: op?.replay?.scopes ?? null,
       service: frame?.service ?? null,
     };
   }
