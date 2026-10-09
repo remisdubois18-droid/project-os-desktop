@@ -327,6 +327,8 @@ describe('X2 (M2R3-K-4) : client localhost en clair sous boundedFetch', () => {
     const closedPort = (closed.address() as AddressInfo).port;
     await new Promise<void>((r) => closed.close(() => r()));
     await expect(boundedFetch(plainLocalhostFetch, { method: 'GET', url: `http://localhost:${closedPort}/x`, headers: {} }, { timeoutMs: 400, maxBytes: 1024 })).rejects.toMatchObject({ kind: 'network' });
-    await expect(plainLocalhostFetch('http://127.0.0.1:1/x', { method: 'GET', headers: {} } as never)).rejects.toThrow(/Adresse hors du cas/);
+    // Littéraux de boucle acceptés depuis le lot transport-flux (règle `isLoopbackHost` de M) : port fermé → réseau.
+    await expect(plainLocalhostFetch('http://127.0.0.1:1/x', { method: 'GET', headers: {} } as never)).rejects.toThrow('fetch failed');
+    await expect(plainLocalhostFetch('http://192.0.2.1:1/x', { method: 'GET', headers: {} } as never)).rejects.toThrow(/Adresse hors du cas/);
   });
 });
