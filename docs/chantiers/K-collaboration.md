@@ -12278,3 +12278,49 @@ chaque cycle, jamais d'écrasement) ; la copie invitée ne transporte que les m�
 octets à la demande par `/v1/contents` (son poste le fera à la passe de réception s'il détient la ligne par
 la copie — non applicable : la copie n'écrit pas `meeting_attachments`, le `GET` reste la voie invité) ;
 pas d'écran (chantier U).
+
+### 2026-10-09T12:50Z — K-L7 : preuve bout à bout du parcours de collaboration R-48 (reprise locale Devin)
+
+Lot L7 « Preuve » du chantier K (R-48, arbitrage `REP-20261009-1200-K-L7`) : **aucune fonction nouvelle** —
+le lot assemble la preuve du parcours complet sur la chaîne réelle « poste ↔ point ↔ postes » (cinq
+applications backend réelles — A auteure, point sur `127.0.0.1` port éphémère via `createSyncServer`, B
+lecteur d'Alpha, C invitée non lectrice, D rédactrice d'Alpha, E compte tiers sans accès — espaces et
+réglages isolés, requêtes brutes du point relevées à l'écouteur `request`).
+
+**Essai** — `tests/integration/collaboration-l7-preuve.test.ts` (nouveau, 1 essai dense, ~80 assertions) :
+jonctions réduites (`GET /v1/snapshot?reduced=1` relevé, `served_scope` exact par compte : Bob `[Alpha]`,
+Lou `[]`, Dora `[Alpha]`, Mallory `[]`) ; réunion + pièce jointe créées hors ligne puis synchronisées —
+`PUT /v1/contents` relevé ; B reçoit la réunion, la ligne `meeting_attachments` et les octets par le vrai
+`GET /v1/contents` (fichier matérialisé au chemin déclaré) ; C reçoit la **copie** invitée (protocole 2,
+`sync_copy_documents` — zéro opération servie), lit le document invité (métadonnées de la pièce jointe
+comprises) et les octets `200` par la route HTTP réelle sous son jeton, sans jamais détenir le projet
+(`FORBIDDEN` partout) ; E reçoit `404`/`unknown_content`, corps sans identifiant ni nom du projet (existence
+non révélée), `copies` vides ; compte rendu publié distribué au lecteur et à la copie invitée
+(`minutesVersion: 1`) ; écritures concurrentes du brouillon **fusionnées** au poste (sections distinctes,
+texte transporté posé à l'identique — ligne du brouillon à l'octet identique entre B et le point), puis
+collision de révision : `CONFLICT` lisible au journal de D (opération refusée **et** réception en échec,
+rien d'écrasé) ; retrait de l'invitée : copie retirée (`withdraw`), contenu `404` **jamais `410`** pour
+Lou, `200` pour le lecteur, en HTTP comme à `authority.content` ; extrémités de remplacement servies à
+l'état initial **et** au tirage (`link_ends`, `toEnd` rendu par `links.list`), objet hors portée jamais
+remis, copies en lecture seule (`items.create`/`meetings.updateNotes` → `FORBIDDEN`) ; convergence finale :
+`replicatedFingerprintsInScope` identiques entre B et le point **et** entre C et le point (le plein tableau
+diverge volontairement — Beta reste au point), lignes du poste d'origine identiques au point hors
+horodatages d'écriture (`*_at`), `PRAGMA foreign_key_check` vide sur les copies.
+
+**Vérifié** (worktree `q-afef7f9ea98c`, base `9adb03e2`) : `vitest run` — `collaboration-l7-preuve` 1/1
+(3,8 s) ; régressions rejouées en une passe — 29 fichiers, **278 réussis, 18 ignorés, 0 échec** :
+`meetings{,-access,-attachments,-copies,-edge,-guests,-merge}`, `link-ends{,-remise,-portfolio}`,
+`access-reach`, `sync-join-reduit`, `sync-realign`, `sync-pull-filtre`, `sync-etat-reduit`,
+`sync-contents`, `sync-contenus-point`, `sync-conflicts`, `sync-move-leave`, `sync-portees-coordination`,
+`sync-portees-declarees`, `sync-protocole-negocie`, `sync-replication`, `sync-retrait-declencheurs`,
+`sync-k14-contrat`, `sync-magasin-espace`, `sync-point-magasin`, `sync-source-rejeu`,
+`collaboration-l7-preuve` ; `npm.cmd run typecheck` exit 0 ; `npm.cmd run lint:boundaries` conforme.
+Aucun fichier `src/**` modifié — la preuve n'a découvert aucun défaut borné à corriger.
+
+**Limites** — point en boucle locale HTTP (pas deux machines Windows réelles ni HTTPS, hors lot par
+l'arbitrage) ; preuve des données/API, pas d'écran invité (chantier U) ; la revue indépendante du moment A
+de la procédure de chevauchement n'a pas été re-lancée en session distincte — contrôle automatique exécuté
+(`check-overlaps --chantier K` : 0 bloquant, 9 rappels `UC_PARTAGE` préexistants) et registre consulté
+(`UC42.replication-partielle` attribuée à K) ; le poste D garde une divergence locale lisible après son
+conflit (`Faits D` contre `Faits A2` au point) — comportement voulu du brouillon (CONFLICT + rechargement),
+consigné tel quel.
