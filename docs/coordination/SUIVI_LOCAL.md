@@ -403,3 +403,12 @@ Premier `npm run verify` post-MC93/94/95 : 5 fichiers, 6 essais en echec (2922 r
 - Fusion : conflit de fin de journal K resolu (entrees L3.3+L5-5 puis L3.4 gardees, ordre chronologique).
 - Controle assemblage : e2e `access-consequences-reach` **2/2** (dont remise reelle d'une copie a un second poste via un vrai point sync v2) ; typecheck + lint:boundaries exit 0.
 - Limites consignees : le bloc invitations n'apparait que pour le compte courant ; `GuestMeetingSummary` n'a pas d'etat « non lu ».
+
+### MC110 — L4.6 integre (`4186f1b0`, agent `fc43e6bd`, worktree s-afef7f9ea98c)
+
+- Fusion du brouillon de compte rendu a trois points **par section** (`src/core/meetings/merge.ts`, node-diff3, pure/deterministe) ; base = texte memorise a `baseRev` (Map session, 8 rev./reunion, evincee → CONFLICT) ; recouvrement ou structure changee → CONFLICT + rechargement ; sections non chevauchantes fusionnent.
+- Rejeu deterministe (MA48-9) : `mergedSections` + `rev`/`baseRev` re-ancres ecrits dans les params valides avant capture — le rejeu pose, jamais de re-fusion ; divergeant → CONFLICT puis realignement C4.
+- Comportement modifie assume : ecriture a revision depassee SANS modification = no-op (plus de CONFLICT) ; ecriture depassee avec modifs non recouvertes = fusion (avant : CONFLICT sec).
+- Fusion : conflit de fin de journal resolu (entree L4.6 apres L3.4). Revue du diff levee (perimetre tenu ; seule la region saveMinutesDraft dans service.ts).
+- Controle assemblage : **41/41** (meetings-merge unit 11 + integration 8, meetings, guests, copies, capture-declarations) ; typecheck + lint:boundaries exit 0. Agent : suite complete 3026 verts (3 echecs `ENOENT` environnementaux rejoues verts avec le PATH Git).
+- Limite : memoire des bases en session — reouverture du poste entre l'edition et l'enregistrement → CONFLICT + rechargement (jamais d'ecrasement).
