@@ -3,13 +3,14 @@
  * Migrations : aucune (le module ne stocke rien en base ; les sauvegardes automatiques sont des fichiers
  * sous `files/backup/auto/`). Méthodes d'API : `backup.*` (contrat : src/core/contracts/api/backup.ts).
  */
-import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import type { BackupApi } from '../../../core/contracts/api';
 import type { AutomaticBackup } from '../../../core/contracts/api/backup';
 import { AUTO_BACKUP_DIR, BACKUP_EXTENSION } from '../../../core/backup/format';
 import { PosError } from '../../../core/contracts/errors';
-import { isWithinDirectory, refuseInsideDirectory } from '../../util/paths';
+import { prepareExportTarget, writeExportFile } from '../../util/export-target';
+import { refuseInsideDirectory } from '../../util/paths';
 import { LONG_WORKSPACE_PATH, systemFailure } from '../../workspace/fs-failure';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, BeforeMigrateInput, Handlers, ModuleContext } from '../types';
@@ -132,17 +133,6 @@ async function listAutomatic(s: WorkspaceSession): Promise<AutomaticBackup[]> {
   return out.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
-function writeAtomic(destination: string, content: string): void {
-  const tmp = `${destination}.tmp-${process.pid}`;
-  try {
-    writeFileSync(tmp, content, 'utf8');
-    renameSync(tmp, destination);
-  } catch (e) {
-    rmSync(tmp, { force: true });
-    throw new PosError('VALIDATION', 'Impossible d’écrire le fichier à l’emplacement choisi.', { destination, message: e instanceof Error ? e.message : String(e) });
-  }
-}
-
 export const backupModule: BackendModule = {
   id: 'backup',
   migrations: [],
@@ -196,12 +186,24 @@ export const backupModule: BackendModule = {
       'backup.exportData': (p) =>
         ops.run('export', 'Export des données', async (ctl) => {
           const s = ctx.requireSession();
-          const destination = resolve(p.destination);
-          refuseInsideWorkspace(ctx, destination, 'L’export');
-          const r = await exportData(s, destination, ctl);
+          // Destination contrôlée par l'aide commune des exports (R-41) : jamais dans l'espace ; remplacement atomique
+          // seulement s'il a été confirmé (`overwrite`, venu de `shell.chooseSaveTarget`) ; `CONFLICT` sinon.
+          const target = prepareExportTarget(p.destination, {
+            workspaceDir: s.info.directory,
+            overwrite: p.overwrite,
+            what: 'L’export',
+            example: 'C:\\Users\\vous\\Documents\\export.json',
+          });
+          const r = await exportData(s, target, ctl);
           if (ctx.app.currentSession === s && !s.isClosed) {
             s.tx(() =>
-              s.record({ projectId: null, entityKind: 'workspace', entityId: s.info.id, action: 'data.exported', data: { path: r.path, fileName: basename(r.path), counts: r.counts } }),
+              s.record({
+                projectId: null,
+                entityKind: 'workspace',
+                entityId: s.info.id,
+                action: 'data.exported',
+                data: { path: r.path, fileName: basename(r.path), counts: r.counts, ...(r.replaced ? { replaced: true } : {}) },
+              }),
             );
           }
           return r;
@@ -214,12 +216,18 @@ export const backupModule: BackendModule = {
       'backup.auditFacets': () => audit(ctx.requireSession()).facets(),
       'backup.auditExportCsv': (p) => {
         const s = ctx.requireSession();
-        const destination = resolve(p.destination);
-        refuseInsideWorkspace(ctx, destination, 'L’export du journal');
-        const { destination: _d, ...filters } = p;
+        // Destination contrôlée par l'aide commune des exports (R-41) : jamais dans l'espace ; remplacement atomique
+        // seulement s'il a été confirmé (`overwrite`, venu de `shell.chooseSaveTarget`) ; `CONFLICT` sinon.
+        const target = prepareExportTarget(p.destination, {
+          workspaceDir: s.info.directory,
+          overwrite: p.overwrite,
+          what: 'L’export du journal',
+          example: 'C:\\Users\\vous\\Documents\\journal.csv',
+        });
+        const { destination: _d, overwrite: _o, ...filters } = p;
         const r = audit(s).csv(filters);
-        writeAtomic(destination, r.content);
-        return { path: destination, rows: r.rows };
+        const written = writeExportFile(target, r.content, 'Impossible d’écrire le fichier à l’emplacement choisi.');
+        return { path: written.path, rows: r.rows, replaced: written.replaced };
       },
       'backup.auditIntegrity': () => audit(ctx.requireSession()).integrity(),
     };

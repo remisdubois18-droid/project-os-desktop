@@ -106,8 +106,13 @@ export const importsParams = {
    * modifiés depuis l'import et qu'aucun statut n'a été changé par une mise à jour ; refus expliqué sinon.
    */
   'imports.revert': z.strictObject({ id: idSchema, reason: z.string().trim().min(1).max(2000) }),
-  /** Écrit le compte rendu d'un lot en CSV (UTF-8 avec BOM, séparateur `;`) à l'emplacement choisi. */
-  'imports.exportReport': z.strictObject({ id: idSchema, targetPath: pathParam }),
+  /**
+   * Écrit le compte rendu d'un lot en CSV (UTF-8 avec BOM, séparateur `;`) à l'emplacement choisi, hors de l'espace ;
+   * un fichier existant n'est remplacé que si la personne l'a confirmé dans la fenêtre d'enregistrement (`overwrite`,
+   * venu de `shell.chooseSaveTarget` ; décision R-41, aide commune `export-target.ts`), de façon atomique ; dossier de
+   * destination absent : refus.
+   */
+  'imports.exportReport': z.strictObject({ id: idSchema, targetPath: pathParam, overwrite: z.boolean().optional() }),
   /**
    * Documents existants : liste les fichiers d'un dossier (sans sous-dossiers) comme documents à importer dans un
    * projet dont la méthode a un type de trait `document`, avec rapprochement par titre. Aucune écriture.
@@ -351,7 +356,8 @@ export interface ImportsResults {
   'imports.list': ImportBatch[];
   'imports.get': ImportBatchDetail;
   'imports.revert': ImportBatchDetail;
-  'imports.exportReport': { path: string };
+  /** `replaced` : un fichier existant a été remplacé (remplacement confirmé, R-41). */
+  'imports.exportReport': { path: string; replaced: boolean };
   'imports.scanDocuments': DocumentScan;
   'imports.recordDocuments': ImportBatchDetail;
 }

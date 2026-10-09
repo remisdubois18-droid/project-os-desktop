@@ -23,6 +23,9 @@ export function CreateDialog({ onClose }: { onClose: () => void }) {
   const [chosenMethods, setChosenMethods] = useState<string[]>([]);
   const [chosenTemplates, setChosenTemplates] = useState<Record<string, boolean>>({});
   const [target, setTarget] = useState('');
+  // Remplacement d'un fichier existant confirmé par la fenêtre du système (R-41) : il porte sur le nom choisi — un
+  // chemin retapé à la main n'est jamais confirmé ; le service refuse alors (`CONFLICT`, message affiché).
+  const [replaceConfirmed, setReplaceConfirmed] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -38,6 +41,7 @@ export function CreateDialog({ onClose }: { onClose: () => void }) {
     try {
       const r = await call('extensions.create', {
         targetPath: target.trim(),
+        overwrite: replaceConfirmed,
         id: id.trim(),
         name,
         version: version.trim(),
@@ -50,7 +54,7 @@ export function CreateDialog({ onClose }: { onClose: () => void }) {
         }),
         templates: Object.entries(chosenTemplates).map(([templateId, anonymize]) => ({ templateId, anonymize })),
       });
-      toast.success(`Extension créée : ${r.path}`);
+      toast.success(`Extension créée${r.replaced ? ' (fichier existant remplacé)' : ''} : ${r.path}`);
       onClose();
     } catch (err) {
       setError(toApiError(err));
@@ -156,12 +160,22 @@ export function CreateDialog({ onClose }: { onClose: () => void }) {
         </fieldset>
         <FormField label="Fichier de destination" htmlFor="ext-target" required hint={`Chemin complet, par exemple …/${id || 'extension'}-${version}.posext`}>
           <div className="input-row">
-            <input id="ext-target" value={target} onChange={(e) => setTarget(e.target.value)} />
+            <input
+              id="ext-target"
+              value={target}
+              onChange={(e) => {
+                setTarget(e.target.value);
+                setReplaceConfirmed(false);
+              }}
+            />
             <Button
               onClick={async () => {
                 try {
-                  const chosen = await call('shell.chooseSaveFile', { title: 'Enregistrer l’extension', filters: FILE_FILTERS, defaultPath: `${id || 'extension'}-${version}.posext` });
-                  if (chosen) setTarget(chosen);
+                  const chosen = await call('shell.chooseSaveTarget', { title: 'Enregistrer l’extension', filters: FILE_FILTERS, defaultPath: `${id || 'extension'}-${version}.posext` });
+                  if (chosen) {
+                    setTarget(chosen.path);
+                    setReplaceConfirmed(chosen.replaceConfirmed);
+                  }
                 } catch (err) {
                   setError(toApiError(err));
                 }
@@ -171,6 +185,7 @@ export function CreateDialog({ onClose }: { onClose: () => void }) {
             </Button>
           </div>
         </FormField>
+        {replaceConfirmed && <p className="banner banner-info">Le fichier choisi existe déjà : vous avez confirmé son remplacement.</p>}
       </form>
     </Modal>
   );
