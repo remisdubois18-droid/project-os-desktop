@@ -57,7 +57,7 @@ import {
   type PlannedRow,
 } from '../../../core/imports';
 import { writeFileAtomic } from '../../util/files';
-import { refuseInsideDirectory } from '../../util/paths';
+import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { ZipReader } from '../../util/zip';
 import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
@@ -847,14 +847,20 @@ export class ImportService {
     return this.get(id);
   }
 
-  exportReport(id: string, targetPath: string): { path: string } {
-    // Jamais dans l'espace : un compte rendu ne remplace ni la base ni un fichier d'un projet (R3-K-2).
-    refuseInsideDirectory(this.s.info.directory, targetPath, 'Le compte rendu d’import');
+  exportReport(id: string, targetPath: string, overwrite?: boolean | undefined): { path: string; replaced: boolean } {
+    // Destination contrôlée par l'aide commune des exports (R-41) : jamais dans l'espace (un compte rendu ne remplace
+    // ni la base ni un fichier d'un projet, R3-K-2) ; remplacement atomique seulement s'il a été confirmé.
+    const target = prepareExportTarget(targetPath, {
+      workspaceDir: this.s.info.directory,
+      overwrite,
+      what: 'Le compte rendu d’import',
+      example: 'C:\\Users\\vous\\Documents\\compte-rendu.csv',
+    });
     const text = reportCsv(this.get(id));
     const bom = '﻿';
-    // Écriture atomique commune (CH-11) : un fichier de l'utilisateur voisin de la cible n'est jamais touché.
-    writeFileAtomic(targetPath, bom + text, { failure: 'Le compte rendu n’a pas pu être écrit à cet emplacement.' });
-    return { path: targetPath };
+    // Écriture commune des exports : un fichier de l'utilisateur voisin de la cible n'est jamais touché.
+    const written = writeExportFile(target, bom + text, 'Le compte rendu n’a pas pu être écrit à cet emplacement.');
+    return { path: written.path, replaced: written.replaced };
   }
 
   /* ----------------------------------------------------------------------------- Documents */

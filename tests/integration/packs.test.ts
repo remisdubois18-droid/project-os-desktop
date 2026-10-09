@@ -3,7 +3,7 @@
  * méthode, exporter, importer par copie dans un autre espace, jamais de remplacement, nouvelle version à côté, pack
  * altéré refusé, références de modèles (correspondance par empreinte, aller-retour export → import), persistance.
  */
-import { chmodSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -263,7 +263,27 @@ describe('packs d’éléments (UC-13, EC-39)', () => {
     chmodSync(file, 0o644);
     await expect(app.call('packs.export', { key: 'suivi_taches', version: '1.0.0', path: file })).rejects.toMatchObject({ code: 'CONFLICT' });
     const ok = await app.call('packs.export', { key: 'suivi_taches', version: '1.0.0', path: file, overwrite: true });
+    expect(ok).toMatchObject({ replaced: true });
     expect(JSON.parse(readFileSync(file, 'utf8')).checksum).toBe(ok.checksum);
+    // Le remplacement confirmé est tracé dans l'historique du pack.
+    const events = await app.call('history.list', { entityId: 'suivi_taches@1.0.0' });
+    const lastExported = events.filter((e) => e.action === 'exported')[0]!;
+    expect(lastExported.data).toMatchObject({ file: 'protege.json', replaced: true });
+    expect((lastExported.data as { summary: string }).summary).toContain('fichier existant remplacé');
+  });
+
+  it('R-41 : destination hors espace seulement — `replaced` rendu, création tracée, espace refusé même confirmé', async () => {
+    await app.call('packs.create', baseCreate);
+    const file = join(env.root, 'pack.json');
+    // Création : `replaced` faux, tracée sans mention de remplacement.
+    const first = await app.call('packs.export', { key: 'suivi_taches', version: '1.0.0', path: file });
+    expect(first).toMatchObject({ path: file, replaced: false });
+    const created = (await app.call('history.list', { entityId: 'suivi_taches@1.0.0' })).filter((e) => e.action === 'exported')[0]!;
+    expect((created.data as { summary: string }).summary).not.toContain('remplacé');
+    // Destination dans l'espace : refusée même avec confirmation ; dossier absent : refus lisible.
+    await expect(app.call('packs.export', { key: 'suivi_taches', version: '1.0.0', path: join(env.workspacesDir, 'A', 'pack.json'), overwrite: true })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(existsSync(join(env.workspacesDir, 'A', 'pack.json'))).toBe(false);
+    await expect(app.call('packs.export', { key: 'suivi_taches', version: '1.0.0', path: join(env.root, 'absent', 'pack.json') })).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 
   it('cible d’accès : la bibliothèque est un contenu de l’espace', () => {
