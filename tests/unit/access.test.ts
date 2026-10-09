@@ -92,9 +92,10 @@ describe('catalogue des capacités déduit des méthodes (RC-03)', () => {
     // six méthodes `ui.*` de la disposition du compte courant ou du poste, motif commun vérifié ci-dessous.
     // 46 (MC105, L4.5) : `meetings.listInvited` et `meetings.getGuestCopy` — copies de réunion reçues par ce
     // poste pour le titulaire de son jeton (table propre au poste, lecture seule par construction).
-    // 49 (MC118b, REP-20261009-2230) : `sync.remoteHistory`, `sync.fetchContent`, `sync.fetchCopyAttachment` —
-    // lectures à la demande sous l'identité du compte du jeton : le point filtre et décide, le titulaire est
-    // requis côté poste (M109-1b), rien n'est accordé ici que le jeton ne permette déjà.
+    // 49 (MC118b, REP-20261009-2230 §2 et §3, « catalogue always ») : `sync.remoteHistory`, `sync.fetchContent`
+    // et `sync.fetchCopyAttachment` — lectures à la demande auprès du point sous l'identité du titulaire du
+    // jeton seulement (`FORBIDDEN` pour un autre compte choisi, M109-1b) ; le point filtre et décide, rien
+    // n'est accordé ici que le jeton ne permette déjà.
     expect(always.length).toBeLessThanOrEqual(49);
     const layout = always.filter((r) => r.method.startsWith('ui.'));
     expect(layout.map((r) => r.method).sort()).toEqual(['ui.adoptTemplate', 'ui.getPreferences', 'ui.listTemplates', 'ui.resetPreferences', 'ui.setPreferences', 'ui.setStationPreferences']);
