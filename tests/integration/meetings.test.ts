@@ -236,7 +236,10 @@ describe('compte rendu (UC-32)', () => {
 
     const edited = await app.call('meetings.saveMinutesDraft', { meetingId: m.meeting.id, rev: draft.rev, sections: [{ key: 'faits', body: '1. Budget\n   Budget tenu, marge de 5 %.' }] });
     expect(edited.rev).toBe(draft.rev + 1);
-    await expect(app.call('meetings.saveMinutesDraft', { meetingId: m.meeting.id, rev: draft.rev, sections: [] })).rejects.toMatchObject({ code: 'CONFLICT' });
+    // L4.6 : une écriture à révision dépassée fusionne contre le texte mémorisé de la base — ici sans
+    // modification, le résultat est le brouillon courant (rien d'écrasé, réponse idempotente).
+    const noop = await app.call('meetings.saveMinutesDraft', { meetingId: m.meeting.id, rev: draft.rev, sections: [] });
+    expect(noop.rev).toBe(edited.rev);
     await expect(app.call('meetings.saveMinutesDraft', { meetingId: m.meeting.id, rev: edited.rev, sections: [{ key: 'inconnue', body: 'x' }] })).rejects.toMatchObject({ code: 'VALIDATION' });
 
     const v1 = await app.call('meetings.publishMinutes', { meetingId: m.meeting.id });
