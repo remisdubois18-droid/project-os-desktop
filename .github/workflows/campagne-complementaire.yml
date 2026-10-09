@@ -1,0 +1,184 @@
+# Campagne complémentaire : essais ignorés par défaut (Linux, root, LibreOffice, Chromium, mesures) exécutés pour de
+# vrai, dans des jobs séparés, puis confrontés un à un à `scripts/campagne/manifeste.json` (aucun « skipped » compté
+# comme exécuté). La suite normale tourne à côté, sous Linux et sous Windows, sans aucune variable de campagne.
+name: Campagne complémentaire
+
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main, 'devin/**']
+
+concurrency:
+  group: campagne-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '24'
+
+jobs:
+  linux-libreoffice:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci
+      - name: LibreOffice réel (Writer, Calc, Impress, Draw)
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-draw
+          mkdir -p rapports
+          soffice --version | tee rapports/libreoffice-version.txt
+      - name: Essais LibreOffice
+        run: npx vitest run tests/integration/formats-libreoffice.test.ts --reporter=verbose --reporter=json --outputFile.json=rapports/libreoffice.json 2>&1 | tee rapports/libreoffice.log; exit ${PIPESTATUS[0]}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: campagne-libreoffice, path: rapports/ }
+
+  linux-stockage:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci
+      - name: Stockage, compte ordinaire (essais « hors root »)
+        run: mkdir -p rapports && id | tee rapports/stockage-compte.txt && npx vitest run tests/integration/sync-magasin-espace.test.ts --reporter=verbose --reporter=json --outputFile.json=rapports/stockage-ordinaire.json 2>&1 | tee rapports/stockage-ordinaire.log; exit ${PIPESTATUS[0]}
+      - name: "Stockage, root (essais « root » : comptes et liens d'autres utilisateurs)"
+        if: always()
+        run: sudo env "PATH=$PATH" HOME=/root npx vitest run tests/integration/sync-magasin-espace.test.ts --reporter=verbose --reporter=json --outputFile.json=rapports/stockage-root.json 2>&1 | tee rapports/stockage-root.log; exit ${PIPESTATUS[0]}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: campagne-stockage, path: rapports/ }
+
+  linux-https:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci
+      - name: Point HTTPS réel (certificats produits par deploy/point/generer-certificat.sh)
+        run: mkdir -p rapports && openssl version | tee rapports/openssl-version.txt && npx vitest run tests/integration/sync-epinglage.test.ts --reporter=verbose --reporter=json --outputFile.json=rapports/https.json 2>&1 | tee rapports/https.log; exit ${PIPESTATUS[0]}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: campagne-https, path: rapports/ }
+
+  linux-chromium-pdf:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Impression PDF par Chromium
+        run: mkdir -p rapports && npx vitest run tests/integration/documents-print-pdf-chromium.test.ts --reporter=verbose --reporter=json --outputFile.json=rapports/chromium.json 2>&1 | tee rapports/chromium.log; exit ${PIPESTATUS[0]}
+      - name: PDF conservé (même HTML imprimable, même page.pdf())
+        if: always()
+        run: |
+          node scripts/campagne/preuve-pdf-chromium.mjs rapports/pdf
+          sudo apt-get install -y -qq poppler-utils >/dev/null
+          pdfinfo rapports/pdf/planning.pdf | tee rapports/pdf/pdfinfo.txt
+          pdftotext -layout rapports/pdf/planning.pdf rapports/pdf/planning.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: campagne-chromium-pdf, path: rapports/ }
+
+  linux-performance:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci
+      - name: Mesures du portefeuille, trois passages (seuil UC-21 de 200 ms, sans assertion stricte)
+        env: { PORTFOLIO_BENCH: '1' }
+        run: |
+          mkdir -p rapports
+          nproc | tee rapports/perf-machine.txt; free -m | tee -a rapports/perf-machine.txt
+          code=0
+          for i in 1 2 3; do
+            npx vitest run tests/integration/portfolio-perf.test.ts tests/integration/portfolio-bench.test.ts --no-file-parallelism --disableConsoleIntercept --silent=false --reporter=verbose --reporter=json --outputFile.json=rapports/perf-passage$i.json > rapports/perf-passage$i.log 2>&1 || code=1
+            grep -E '^\||^## |✓|×' rapports/perf-passage$i.log
+          done
+          exit $code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: campagne-performance, path: rapports/ }
+
+  linux-e2e:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci
+      - run: sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq xvfb xauth
+      - run: test -x node_modules/electron/dist/electron || node node_modules/electron/install.js
+      - run: npm run build
+      # Lancé en root avec un utilisateur non root désigné (REP-20260928-0900-N-3) : le harnais passe par `su` et le bac
+      # à sable d'Electron est réellement actif ; le premier essai vérifie l'échec explicite en root avec --no-sandbox.
+      - name: Parcours de l'hôte isolé (root + POS_E2E_SANDBOX_USER)
+        run: |
+          mkdir -p rapports
+          sudo env -u DISPLAY "PATH=$PATH" HOME=/root POS_E2E_SANDBOX_USER=$(id -un) POS_X4_REPORT=$PWD/rapports/e2e-x4 PLAYWRIGHT_JSON_OUTPUT_NAME=$PWD/rapports/e2e.json \
+            node scripts/run-e2e.mjs tests/e2e/extensions-host.spec.ts --reporter=list,json 2>&1 | tee rapports/e2e.log; exit ${PIPESTATUS[0]}
+      - if: always()
+        run: sudo chown -R "$(id -u):$(id -g)" rapports test-results || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: campagne-e2e-linux, path: 'rapports/
+
+            test-results/' }
+
+  synthese:
+    needs: [linux-libreoffice, linux-stockage, linux-https, linux-chromium-pdf, linux-performance, linux-e2e]
+    if: always()
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}' }
+      - uses: actions/download-artifact@v4
+        with: { pattern: campagne-*, path: rapports }
+      - run: node scripts/campagne/synthese.mjs rapports synthese.md
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: synthese, path: synthese.md }
+
+  suite-normale-linux:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci
+      - run: npm run check
+
+  suite-normale-windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint:boundaries
+      - run: npm run lint:overlaps
+      - name: Unitaires et intégration (Windows)
+        shell: bash
+        run: mkdir -p rapports && npx vitest run --reporter=default --reporter=json --outputFile.json=rapports/windows.json 2>&1 | tee rapports/windows.log; exit ${PIPESTATUS[0]}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: suite-normale-windows, path: rapports/ }
