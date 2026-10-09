@@ -17,7 +17,13 @@ function createMeetingsHandlers(ctx: ModuleContext): Handlers<keyof MeetingsApi 
   // `attachDeps` pose le canal contenus (magasin de l'espace + appel capturable) sur l'instance en place.
   const m = () => {
     const svc = ctx.requireSession().service('meetings', (s) => new MeetingService(s));
-    svc.attachDeps({ files: ctx.files, call: (p) => ctx.app.call('meetings.addAttachment', p) });
+    svc.attachDeps({
+      files: ctx.files,
+      call: (p) => ctx.app.call('meetings.addAttachment', p),
+      // Méthodes facultatives d'un autre module (`sync.fetchContent`, K) : `invoke` rend `UNSUPPORTED` tant
+      // que la méthode n'est pas branchée — consommation défensive, jamais une erreur levée à l'appel.
+      invoke: (method, params) => ctx.app.invoke(method, params),
+    });
     return svc;
   };
   return {
@@ -39,6 +45,7 @@ function createMeetingsHandlers(ctx: ModuleContext): Handlers<keyof MeetingsApi 
     'meetings.removeParticipant': (p) => m().removeParticipant(p.id),
     'meetings.addAttachment': (p) => m().addAttachment(p),
     'meetings.removeAttachment': (p) => m().removeAttachment(p.id),
+    'meetings.restoreAttachmentFile': (p) => m().restoreAttachmentFile(p.id),
     'meetings.checkProposal': (p) => m().checkProposal(p),
     'meetings.createProposal': (p) => m().createProposal(p),
     'meetings.acceptProposal': (p) => m().acceptProposal(p),
@@ -73,6 +80,9 @@ export const meetingsModule: BackendModule = {
   replication: {
     replicatedTables: ['meeting_details', 'meeting_agenda', 'meeting_participants', 'meeting_attachments', 'meeting_proposals', 'meeting_minutes_drafts', 'meeting_minutes'],
     managedFiles: [{ table: 'meeting_attachments', pathColumn: 'relative_path', sha256Column: 'sha256', sizeColumn: 'size', projectColumn: 'project_id' }],
+    // Réparation propre au poste (REP-20261009-2130) : aucune ligne modifiée ni événement — déclarée pour
+    // qu'une écriture future dans ce gestionnaire ne soit jamais captée ni transportée.
+    uncapturedMethods: ['meetings.restoreAttachmentFile'],
   },
   tableScopes: {
     meeting_details: { kind: 'project', project: { column: 'project_id' } },

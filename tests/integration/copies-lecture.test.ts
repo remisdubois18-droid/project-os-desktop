@@ -113,6 +113,7 @@ describe('items.get / items.list sur les copies (L5-3)', () => {
     expect(i).toEqual({
       id: 'itm-c1',
       projectId: P_COPIE,
+      copy: true,
       typeKey: 'action',
       ref: 'C-1',
       title: 'Objet copié un',

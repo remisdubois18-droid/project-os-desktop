@@ -146,7 +146,7 @@ export function MeetingView({ meetingId, ctx }: { meetingId: string; ctx: Projec
       />
       <div role="tabpanel">
         {step === 'preparation' && <PreparationPanel detail={d} ctx={ctx} />}
-        {step === 'session' && <SessionPanel detail={d} ctx={ctx} />}
+        {step === 'session' && <SessionPanel detail={d} ctx={ctx} onRefresh={detail.reload} />}
         {step === 'review' && <ReviewPanel detail={d} ctx={ctx} />}
         {step === 'minutes' && <MinutesPanel detail={d} />}
         {/* Sous le compte rendu, là où l'on vient de publier (R3). */}
