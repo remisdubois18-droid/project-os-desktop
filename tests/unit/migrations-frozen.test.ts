@@ -213,6 +213,10 @@ const INTEGRATED: Record<string, string> = {
   // documents de copie du protocole 2 (réception prête ; le point ne les sert pas encore) ; CREATE TABLE simple,
   // aucune lecture (empreinte « lectures » identique).
   'sync.0014_copy_documents': '3cb9a3384e164e44ee3aee3f1cb9d6f9aadce17a2cb896f7aa78feb35f531795',
+  // Moment C local (2026-10-09, K, lot L4.7 « pièces jointes par empreinte ») : `project_id` sur
+  // `meeting_attachments` (clé (empreinte, projet) du contenu, remplie depuis meeting_details/items), index sha256
+  // ; ALTER + UPDATE + CREATE INDEX dans le même `exec`, aucune lecture préalable (empreinte « lectures » identique).
+  'meetings.0003_attachment_project': '3843ae1955d1d61ec4b4e0feffa6f5f56b798d324d3b0bae7d8d27989dd41cb2',
 };
 
 /**

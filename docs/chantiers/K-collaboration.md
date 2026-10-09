@@ -12197,3 +12197,84 @@ résolution d'objets partiels de L5-3 n'est pas requis par ce lot (décision §2
 ligne `link_ends` ; l’encart « Dernières modifications » du tableau de bord garde le libellé générique
 « link — création » pour un événement de lien : `history-text.ts` est un fichier de la coordination (libellés
 de l’historique « par demande à la coordination », registre) — hors portée du lot, demande signalée.
+### 2026-10-09T11:45Z — K-L4.7 (reprise locale Devin) : pièces jointes de réunion par empreinte (C5), servies aux invités actifs
+
+Sous-lot L4.7 de la mission 4 (R-48 ; arbitrage `REP-20261009-0920-K-L47.md` point 1) : `meetings.addAttachment`
+quitte la copie locale pour le modèle « fichier par empreinte » — le contenu est déposé dans le magasin de
+l'espace (`files.stage`), la ligne `meeting_attachments` répliquée porte la référence stricte (empreinte
+SHA-256, taille, **projet**), et la route `/v1/contents` du point sert les octets au lecteur du projet **et**
+à l'invité actif de la réunion. Jamais de chemin local ni d'octets dans une opération captée.
+
+**Changement** — fichiers de K uniquement :
+
+- `src/core/contracts/api/meetings.ts` : `meetings.addAttachment` à deux formes — `sourcePath` (premier niveau
+  seulement, motif « chemin local », jamais captée) ou `fileRef` + `projectId` (forme transportée, capturée).
+- `src/backend/modules/meetings/migrations.ts` : `meetings.0003` — colonne `project_id` sur
+  `meeting_attachments` (clé (empreinte, projet) du contenu), remplie depuis `meeting_details`/`items`, index
+  sur `sha256` ; NULL pour une ligne héritée orpheline (jamais déposée ni servie).
+- `src/backend/modules/meetings/service.ts` : `addAttachment` devient la façade — forme `sourcePath` :
+  validations inchangées (introuvable, dossier, 100 Mio), dépôt au magasin (`files.stage`, jamais une
+  opération), puis écriture demandée par un appel capturable de la même méthode en forme `fileRef`
+  (`outsideOperation`, parcours écrit de `FilesPort`) ; forme `fileRef` : projet du chemin de la réunion
+  contrôlé, ligne écrite avec `project_id`, fichier posé au chemin déclaré si le contenu est au magasin —
+  au rejeu, une absence ou un échec de pose n'empêche jamais l'écriture (la passe de réception le posera).
+  `attachDeps(files, call)` posé par le gestionnaire sur l'instance en cache (le port des invités peut
+  l'avoir créée sans contexte de module). `removeAttachment` inchangé : ligne retirée et fichier posé
+  enlevé ; le magasin n'est jamais touché (le point balaye ce que plus rien ne référence).
+- `src/backend/modules/meetings/index.ts` : câblage `ctx.files` + `ctx.app.call` ; `managedFiles` gagne
+  `projectColumn: 'project_id'`.
+- `src/core/sync/protocol.ts` : `CONTENT_MAX_BYTES` (128 Mio) — borne de transport commune de
+  `/v1/contents` ; les contenus partagés gardent leur borne de module (`SHARED_CONTENT_MAX_BYTES`, 4 Mio,
+  refusée avant l'envoi), les fichiers gérés passent sous la borne commune (pièces jointes jusqu'à
+  `MAX_ATTACHMENT_BYTES`, 100 Mio).
+- `src/backend/modules/sync/contents.ts` : classe `ManagedFiles` — **dépôt** avant l'envoi des opérations :
+  `HEAD` de présence au point puis `PUT` du contenu du magasin (reprise de l'existant : une ligne héritée
+  dont le fichier est encore au chemin déclaré est déposée au magasin, empreinte confirmée — arbitrage
+  point 2) ; chaque empreinte non confirmée rejoint `filesPending` et `blocksSend` retient l'opération qui
+  la porte (ordre gardé, jamais un envoi sans son contenu) ; `unknown_project` au dépôt → `retryAfterPush`.
+  **Réception** : `GET` sous le titulaire du jeton pour une ligne dont le contenu manque, empreinte et taille
+  vérifiées, puis matérialisation de tout fichier géré dont le contenu est au magasin et le chemin déclaré
+  absent (jonction par état initial, contenu reçu avant la ligne). `ensureForOp` : le contenu d'une référence
+  captée est requis avant le rejeu — absent et non recevable → l'opération attend, le tirage s'arrête sur
+  elle (transitoire, jamais ignorée).
+- `src/backend/modules/sync/service.ts` + `index.ts` : `FilesPort` injecté dans `SyncService` (`ctx.files`),
+  `managedFlows` (mêmes routes que les contenus partagés, borne `CONTENT_MAX_BYTES`) ; dépôt avant l'envoi,
+  retenue des opérations en `filesPending`, `ensureForOp` avant chaque rejeu reçu, passe de réception en fin
+  de cycle ; bilan du cycle étoffé (déposés, reçus, posés, opérations en attente de leur fichier).
+- `src/backend/sync-server/shared-contents.ts` : `managedRowsOf` (lignes gérées désignant une empreinte,
+  table absente sautée) ; `contentReferenced` considère déjà `managedFiles` — une ligne de pièce jointe
+  garde le couple au point.
+- `src/backend/sync-server/authority.ts` : borne de transport `CONTENT_MAX_BYTES` ; décision de lecture
+  d'abord (un compte sans projet lisible reçoit `404`, jamais `410`) — puis, sans projet lisible, un
+  **invité actif** d'une réunion dont une ligne gérée désigne l'empreinte lit le contenu sous le projet de
+  la ligne (`meetingGuests.guestsOf` sur `meeting_attachments.id` : un compte retiré, délié ou désactivé
+  n'y figure plus — `404`, existence non révélée).
+- `src/backend/sync-server/server.ts` : limite de corps des routes `/v1/contents` portée à
+  `CONTENT_MAX_BYTES`.
+
+**Essais** — `tests/integration/meetings-attachments.test.ts` (nouveau, 2 essais) : forme `sourcePath` —
+contenu au magasin, ligne portant la référence stricte et le projet, **une seule** fin d'appel captée
+(`fileRef`, sans chemin ni octets), rejeu manuel : lignes identiques et fichier posé à l'arrivée du contenu
+(passe de réception, `filesMaterialized`) ; forme transportée refusée sans contenu au magasin (`NOT_FOUND`)
+ou sous un autre projet (`VALIDATION`). Chaîne réelle poste → point → poste : pièce jointe créée hors ligne
+puis synchronisée — ligne au point avec sa référence, octets servis `200` au déposant, au lecteur du projet
+et à l'invitée active non lectrice (`GET` et `HEAD`), `404` à un compte sans accès ni invitation et à une
+empreinte inconnue ; la copie invitée porte les métadonnées de la pièce jointe ; poste B (lecteur) : opération
+rejouée après réception du contenu, ligne identique, fichier posé au chemin déclaré ; retrait du participant
+→ `404` (jamais `410`) pour l'invitée, `200` pour le lecteur. Mises à jour : `sync-portees-declarees`
+(`projectColumn`, `fileRef` captée), `migrations-frozen` (empreinte `meetings.0003`), `sync-contents`
+(413 sous la borne commune).
+
+**Vérifié** (worktree `q-afef7f9ea98c`, base `e50759cd`) : `vitest run` — `meetings-attachments` 2/2,
+`meetings` 28, `meetings-edge` 10, `meetings-access` 2, `meetings-guests` 7, `meetings-copies` 2,
+`sync-portees-declarees` 1/1, `migrations-frozen` 72+1 ignoré, `sync-contents` 5/5,
+`sync-magasin-espace` 25+17 ignorés préexistants, `sync-point-magasin` 4/4, `sync-k14-contrat` — **0 échec**.
+`typecheck` et `lint:boundaries` relancés avant le dépôt.
+
+**Limites** — le dépôt des pièces jointes volumineuses (jusqu'à 100 Mio) lit le contenu entier en mémoire
+(`PUT` en un corps, borne de transport) — acceptable à ce lot ; une ligne héritée dont le fichier local a
+disparu avant le dépôt reste `filesPending` tant que le contenu n'est ni local ni au point (nouvel essai à
+chaque cycle, jamais d'écrasement) ; la copie invitée ne transporte que les métadonnées — l'invité tire les
+octets à la demande par `/v1/contents` (son poste le fera à la passe de réception s'il détient la ligne par
+la copie — non applicable : la copie n'écrit pas `meeting_attachments`, le `GET` reste la voie invité) ;
+pas d'écran (chantier U).
