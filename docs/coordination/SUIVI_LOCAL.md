@@ -413,3 +413,19 @@ Premier `npm run verify` post-MC93/94/95 : 5 fichiers, 6 essais en echec (2922 r
 - Controle assemblage : **41/41** (meetings-merge unit 11 + integration 8, meetings, guests, copies, capture-declarations) ; typecheck + lint:boundaries exit 0. Agent : suite complete 3026 verts (3 echecs `ENOENT` environnementaux rejoues verts avec le PATH Git).
 - Limite : memoire des bases en session — reouverture du poste entre l'edition et l'enregistrement → CONFLICT + rechargement (jamais d'ecrasement).
 - **Relance dans la vague** : agent `c44bca6d` — **L5-4** historique/portefeuille et extremites (`devin/k-l5-4` / `u-l34`) ; dependance L5-3 levee par arbitrage : resolution des extremites en lecture directe de `link_ends`, raccordement du port de copies reporte a l'integration (`REP-20261009-1030-K-L54`). L4.8 deja couvert par MC105 (`meetingsR48Params` fondu dans `meetingsParams`).
+
+### MC111 — L5-3 integre (`d98b837b`, agent `b2ff772b`, worktree k-afef7f9ea98c)
+
+- Port `stationCopies` additif (`types.ts`, autorise) fourni par `modules/sync/copies.ts` : documents `item`/`project` de `sync_copy_documents` relus et valides par les schemas du protocole 2 + accord cle/document — ligne corrompue = `INTERNAL` (fail-closed), jamais d'absence silencieuse.
+- Noyau : `projects.get/list`, `items.get/list` replient sur la copie quand le reel est absent (le reel prime toujours) ; `items.availableTransitions` = `[]` sur copie ; `links.list`/`history.list` inchanges (L5-1/2 couvrent `toEnd`).
+- **Lecture seule verrouillee** : garde `write()` dans `handlers.ts` — toute ecriture visant une copie = `FORBIDDEN` « copie recue, en lecture seule » (items, projects, phases, baselines, links, proposals).
+- Fusion : conflit de fin de journal resolu ; `types.ts` auto-fusionne (ajouts disjoints).
+- Controle assemblage : **53/53** (copies-lecture 20/20, link-ends, remise, realign 17/17, etat-reduit, pull-filtre, meetings-copies, capture-declarations) ; typecheck + lint:boundaries exit 0.
+- Signale : `sync_ops` en file visant une ligne devenue copie → `FORBIDDEN` au rejeu (coherent, a observer aux realignements) ; lectures hors contrat du lot (`projects.columnValues`, `phases.overview`…) gardent `NOT_FOUND` — le port suffit pour L5-4 (`portfolio`/`history` le consommeront).
+
+### MC112 — S captures + EC-61 (`4fa04c64`, agent `8bc9d59d`, worktree ctrl-afef7f9ea98c)
+
+- **10 captures regenerees** dont `team-setup-04` (sous Windows la jonction inscrit le poste : la capture montre « Point de synchronisation » / « poste inscrit » — legende et paragraphe du guide reecrits en consequence) ; methode probante : deux passages e2e identiques + distance pixel croisee avec la variance de passage — les fichiers conserves le sont **avec preuve**.
+- **EC-61** : deja ecrite au chapitre 2 (encadre « Contenu complet » : export JSON et sauvegarde contiennent toutes les donnees de l'espace, y compris celles des autres comptes) — verifiee, conservee.
+- e2e complet par l'agent : 106/1 ignore ; `verifier-guide.mjs` vert (114 images citees) ; Chrome du poste employe pour la conversion WebP (Chromium Playwright non telecharge — meme code canvas que `reduire-captures.mjs`, consigne).
+- Reste : revue visuelle humaine des 10 images.
