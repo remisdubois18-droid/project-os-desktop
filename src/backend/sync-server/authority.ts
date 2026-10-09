@@ -302,11 +302,14 @@ export class PointAuthority implements SyncAuthority {
         // Nœud déclaré par le poste et attribué à ce compte (réalignement L2-c) : la portée servie est réécrite
         // directement pour lui ; à la jonction (sans nœud) elle attend l'inscription (`snap_scope:<compte>`).
         const node = typeof opts?.node === 'string' && this.readTokens().nodes.some((n) => n.node === opts.node && n.accountId === account.accountId) ? opts.node : null;
-        if (!opts?.reduced) {
+        // Portée réellement lue par le compte du jeton (mêmes règles que `pull`) : l'état complet n'est servi
+        // qu'à un compte qui lit entièrement **tous** les projets — le drapeau `?reduced` ne lève jamais une
+        // réduction (audit 2026-10-09 : sans lui, un compte à portée partielle recevait l'archive complète).
+        const readable = this.readableProjectsOf(account);
+        if (!opts?.reduced && readable.size === this.allProjectIds().length) {
           this.noteServedSnapshot(account, this.allProjectIds(), node, []);
           return { bytes: readFileSync(file), seq };
         }
-        const readable = this.readableProjectsOf(account);
         const reducedResult = await this.reducedArchive(file, dir, account, readable);
         // Portée de l'état réellement servi, enregistrée seulement après sa fabrication (un échec ne sert rien) ;
         // les extrémités posées dedans sont notées servies au nœud (L5-2 : jamais re-servies ni retirées à tort).
