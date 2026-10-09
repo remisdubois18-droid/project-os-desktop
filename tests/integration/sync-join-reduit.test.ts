@@ -173,10 +173,11 @@ describe('R-48 lot L1 : `sync.join` demande et applique l’état réduit', () =
 
     // La requête réelle porte le paramètre (jamais « serveur réduit » sans que le poste l'ait demandé).
     expect(s.seen).toContain('GET /v1/snapshot?reduced=1');
-    // L'en-tête distingue l'état réduit servi ; absent d'une réponse complète directe.
+    // L'en-tête distingue l'état réduit servi ; un compte restreint le reçoit aussi sans le paramètre (audit
+    // 2026-10-09 : la réduction suit la portée réelle du compte, le drapeau ne lève jamais une réduction).
     const direct = await fetch(`${s.url}/v1/snapshot?reduced=1`, { headers: { authorization: `Bearer ${s.louToken}` } });
     expect(direct.headers.get(POS_REDUCED_HEADER)).toBe('1');
-    expect((await fetch(`${s.url}/v1/snapshot`, { headers: { authorization: `Bearer ${s.louToken}` } })).headers.get(POS_REDUCED_HEADER)).toBeNull();
+    expect((await fetch(`${s.url}/v1/snapshot`, { headers: { authorization: `Bearer ${s.louToken}` } })).headers.get(POS_REDUCED_HEADER)).toBe('1');
 
     expect(joined.node).not.toBe('');
     expect(joined.seq).toBe(0);
@@ -244,7 +245,8 @@ describe('R-48 lot L1 : `sync.join` demande et applique l’état réduit', () =
   it('point qui ignore `?reduced=1` (ancien) : état complet servi, jonction réussie, portée servie non réduite', async () => {
     const s = await setup();
     // Relais qui retire le paramètre `reduced` de la requête (comportement d'un point ancien : il ignore l'option et
-    // sert l'état complet, sans l'en-tête `x-pos-reduced`).
+    // sert l'état complet, sans l'en-tête `x-pos-reduced`). Compte administrateur : la réduction déduite de la
+    // portée réelle (audit 2026-10-09) ne change rien — il lit entièrement les deux projets, l'état reste complet.
     const up = new URL(s.url);
     const relay = createServer((req, res) => {
       const u = httpRequest({ host: up.hostname, port: up.port, path: (req.url ?? '').replace('?reduced=1', ''), method: req.method, headers: req.headers }, (r) => {
@@ -259,15 +261,15 @@ describe('R-48 lot L1 : `sync.join` demande et applique l’état réduit', () =
 
     const b = app('B-vieux-point');
     const dir = join(root, 'espaces', 'B-vieux-point');
-    const joined = await b.call('sync.join', { url: relayUrl, profile: 'poste', token: s.louToken, directory: dir });
+    const joined = await b.call('sync.join', { url: relayUrl, profile: 'poste', token: s.camilleToken, directory: dir });
     expect(joined.node).not.toBe('');
     const db = b.requireSession().db;
     // État complet reçu (comportement d'avant L1) : les deux projets, le lien et les lignes hors portée présents.
     expect(db.all<{ id: string }>('SELECT id FROM projects ORDER BY id').map((r) => r.id).sort()).toEqual([s.alpha, s.beta].sort());
     expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM links')!.n).toBe(1);
     expect(db.all('PRAGMA foreign_key_check')).toEqual([]);
-    expect(await b.call('sync.node')).toMatchObject({ state: 'registered', tokenAccountId: s.lou.id });
-    expect(servedScope(b)).toMatchObject({ accountId: s.lou.id, reduced: false });
+    expect(await b.call('sync.node')).toMatchObject({ state: 'registered', tokenAccountId: s.camille.id });
+    expect(servedScope(b)).toMatchObject({ accountId: s.camille.id, reduced: false });
     expect(servedScope(b)!.projects.slice().sort()).toEqual([s.alpha, s.beta].sort());
   });
 
@@ -275,7 +277,8 @@ describe('R-48 lot L1 : `sync.join` demande et applique l’état réduit', () =
     const s = await setup();
     // Relais qui répond 500 à `?reduced=1` et relaie le reste : la réduction est refusée au point (état incohérent
     // pour la portée du compte, paramètre en échec) ; le poste reprend la demande sans le paramètre et reçoit l'état
-    // complet — comportement d'avant L1 (« un échec ne sert rien », le demandeur reprend l'état complet).
+    // complet — comportement d'avant L1 (« un échec ne sert rien », le demandeur reprend l'état complet). Compte
+    // administrateur : sans le paramètre, la portée réelle est entière — l'état servi reste complet.
     const up = new URL(s.url);
     const relay = createServer((req, res) => {
       if ((req.url ?? '') === '/v1/snapshot?reduced=1') {
@@ -295,15 +298,15 @@ describe('R-48 lot L1 : `sync.join` demande et applique l’état réduit', () =
 
     const b = app('B-refus-reduit');
     const dir = join(root, 'espaces', 'B-refus-reduit');
-    const joined = await b.call('sync.join', { url: relayUrl, profile: 'poste', token: s.louToken, directory: dir });
+    const joined = await b.call('sync.join', { url: relayUrl, profile: 'poste', token: s.camilleToken, directory: dir });
     expect(joined.node).not.toBe('');
     const db = b.requireSession().db;
     // État complet reçu (le point a servi sans le paramètre) : les deux projets et le lien présents.
     expect(db.all<{ id: string }>('SELECT id FROM projects ORDER BY id').map((r) => r.id).sort()).toEqual([s.alpha, s.beta].sort());
     expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM links')!.n).toBe(1);
     expect(db.all('PRAGMA foreign_key_check')).toEqual([]);
-    expect(await b.call('sync.node')).toMatchObject({ state: 'registered', tokenAccountId: s.lou.id });
-    expect(servedScope(b)).toMatchObject({ accountId: s.lou.id, reduced: false });
+    expect(await b.call('sync.node')).toMatchObject({ state: 'registered', tokenAccountId: s.camille.id });
+    expect(servedScope(b)).toMatchObject({ accountId: s.camille.id, reduced: false });
     expect(servedScope(b)!.projects.slice().sort()).toEqual([s.alpha, s.beta].sort());
   });
 });
