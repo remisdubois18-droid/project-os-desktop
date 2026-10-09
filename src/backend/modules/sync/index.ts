@@ -17,6 +17,7 @@ import type { BackendModule, CapturePort, CaptureTransaction, Handlers, ModuleCo
 import type { Migration } from '../../db/migrations';
 import { restoreWithoutStationData, upgradeStationRangesForRealign } from './station';
 import { REALIGN_PREPARED_KEY, recoverRealignResidues, realignWorkspace } from './realign';
+import { stationCopiesPorts } from './copies';
 import { checkPointEndpoint, passageCheck, HOSTING_PROFILES, isPinMismatch, PIN_MISMATCH_JOIN_MESSAGE, PIN_MISMATCH_MESSAGE, pinOf, pinnedFetch, plainLocalhostFetch, plainLocalhostTarget, stateLabelOf, SyncService, syncBusyResult, transportMessage } from './service';
 
 export const syncMigrations: Migration[] = [
@@ -721,4 +722,9 @@ export const syncModule: BackendModule = {
   },
   /** Portée (R-48, lot L0) : relevé cumulatif de tout l'espace, gardé partout (lu par le contrôle d'intégrité). */
   tableScopes: { sync_station_event_ranges: { kind: 'workspace' } },
+  /**
+   * Port de lecture des copies partielles (lot L5-3, REP-20261009-0930 point 2) : le noyau lit les documents
+   * `item`/`project` détenus dans `sync_copy_documents` quand la ligne réelle est absente — lecture seule.
+   */
+  stationCopies: stationCopiesPorts,
 };
