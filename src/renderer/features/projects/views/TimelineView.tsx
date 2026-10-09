@@ -5,12 +5,14 @@ import { addDays, dayNumber, formatDateFr, fromDayNumber, toIsoDate } from '../.
 import { stateCategory } from '../../../../core/domain/method-model';
 import { OverdueTag, overdueIds } from '../../../components/overdue';
 import type { ProjectContext } from '../../types';
+import { isCopy } from '../copy-text';
 import { dateOf, refNumber } from './common';
 
 const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 
 export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) {
   const def = ctx.method.definition;
+  const copy = isCopy(ctx.project);
   const today = toIsoDate(new Date());
   // Retard : règle du noyau (R1).
   const late = overdueIds(def, ctx.items, today);
@@ -48,7 +50,12 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
 
   return (
     <div className="view timeline" data-view={view.key}>
-      {planned.length === 0 && <p className="muted">Aucun élément daté. Renseignez un début ou une échéance pour l’afficher au planning.</p>}
+      {planned.length === 0 &&
+        (copy ? (
+          <p className="muted">Aucun élément daté dans votre périmètre.</p>
+        ) : (
+          <p className="muted">Aucun élément daté. Renseignez un début ou une échéance pour l’afficher au planning.</p>
+        ))}
       <div className="timeline-scroll" role="region" aria-label="Planning" tabIndex={0}>
         <div className="timeline-grid" style={{ width: width + 260 }}>
           <div className="timeline-header">

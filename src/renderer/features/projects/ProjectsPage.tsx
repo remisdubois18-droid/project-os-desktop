@@ -4,10 +4,11 @@ import type { ProjectReach } from '../../../core/contracts/api/access';
 import { toIsoDate } from '../../../core/domain/dates';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { Badge, Button, EmptyState, ErrorBanner, Spinner, formatDateTime } from '../../components/ui';
+import { Badge, Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { callIfAllowed } from '../../components/permissions';
 import { plural } from '../../components/text';
 import { useNavigation } from '../../shell/navigation';
+import { copyScopeCount, isCopy, neutralDateTime } from './copy-text';
 import { ModulePanels } from './module-panels';
 import { NewProjectWizard } from './NewProjectWizard';
 
@@ -94,9 +95,13 @@ export function ProjectsPage() {
       )}
       <ul className="project-grid">
         {projects.data?.map((p) => {
+          // Copie partielle (L5-3b) : compteurs et dates du périmètre seulement — jamais de totaux implicites
+          // (les éléments d'une copie ne portent pas d'état) ni de date invalide ; badge de réception conservé.
+          const copy = isCopy(p);
           const open = p.counts.todo + p.counts.active;
           const late = overdueByProject.get(p.id) ?? 0;
           const reach = reachByProject.get(p.id);
+          const modified = neutralDateTime(p.updatedAt);
           return (
             <li key={p.id}>
               <button type="button" className="project-card" onClick={() => navigate({ kind: 'project', projectId: p.id })}>
@@ -105,10 +110,13 @@ export function ProjectsPage() {
                   {p.code && <span className="muted"> · {p.code}</span>}
                 </span>
                 <span className="project-card-meta">
-                  <Badge>
-                    {p.methodName} v{p.methodVersion}
-                  </Badge>
+                  <Badge>{p.methodName ? `${p.methodName} v${p.methodVersion}` : 'Méthode inconnue sur ce poste'}</Badge>
                   {p.status !== 'active' && <Badge tone="warning">{STATUS_LABEL[p.status]}</Badge>}
+                  {copy && (
+                    <Badge tone="warning" title="Rendue d'une copie reçue du point : éléments du périmètre seulement, lecture seule">
+                      Copie partielle
+                    </Badge>
+                  )}
                   {reach && reach !== 'entire' && (
                     <Badge tone={REACH_BADGE[reach].tone} title="Ce que le poste reçoit de ce projet à la synchronisation">
                       {REACH_BADGE[reach].label}
@@ -116,17 +124,23 @@ export function ProjectsPage() {
                   )}
                 </span>
                 <span className="project-card-counts">
-                  {open} en cours ou à faire · {plural(p.counts.done, 'terminé', 'terminés')}
-                  {late > 0 && (
+                  {copy ? (
+                    copyScopeCount(p.counts.total)
+                  ) : (
                     <>
-                      {' · '}
-                      <span className="overdue-count" data-overdue="true">
-                        {plural(late, 'élément en retard', 'éléments en retard')}
-                      </span>
+                      {open} en cours ou à faire · {plural(p.counts.done, 'terminé', 'terminés')}
+                      {late > 0 && (
+                        <>
+                          {' · '}
+                          <span className="overdue-count" data-overdue="true">
+                            {plural(late, 'élément en retard', 'éléments en retard')}
+                          </span>
+                        </>
+                      )}
                     </>
                   )}
                 </span>
-                <span className="muted small">Modifié le {formatDateTime(p.updatedAt)}</span>
+                {modified && <span className="muted small">Modifié le {modified}</span>}
               </button>
             </li>
           );
