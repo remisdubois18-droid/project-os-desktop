@@ -109,11 +109,11 @@ async function origin() {
   await a.call('providers.enable', { id: c.id, rev: c.rev, consent: true });
   const pv = await a.call('recordings.previewSend', { recordingId: rec.id, configId: c.id });
   await a.call('recordings.transcribe', { recordingId: rec.id, configId: c.id, fingerprint: pv.fingerprint, consent: true });
-  await a.call('access.enableTeam', { confirm: true });
+  const camille = (await a.call('access.enableTeam', { confirm: true })).currentAccount!;
   const lou = await a.call('access.createAccount', { name: 'Lou' });
   const archive = join(root, 'etat-initial.zip');
   await a.call('backup.create', { destination: archive });
-  return { a, archive, louId: lou.id };
+  return { a, archive, louId: lou.id, camilleId: camille.id };
 }
 
 async function listen(p: App, dir: string): Promise<string> {
@@ -164,13 +164,15 @@ describe('verrou persistant : message exact, rien de créé (E3b, E3c, Q4, LK5-2
   });
 
   it('E3c : `sync.join` depuis un point ancien (audio dans son état) avec un verrou : rien de créé, espace précédent rouvert ; nouvel essai sans audio', async () => {
-    const { a, archive, louId } = await origin();
+    const { a, archive, camilleId } = await origin();
     const p = app('Point-ancien', OLD_MODULES);
     await openPointWorkspace(p, join(root, 'point'), archive);
     expect(audioBytesIn(join(root, 'point'))).toBe(true);
     const url = await listen(p, join(root, 'point'));
     await a.call('sync.configure', { url, profile: 'poste' });
-    const token = (await a.call('sync.issueAccountToken', { accountId: louId, bootstrapToken: BOOT })).token;
+    // Compte administrateur : la reprise non paramétrée sert l'état complet (audit 2026-10-09 : la réduction suit
+    // désormais la portée réelle — un compte restreint serait réduit aussi sans le paramètre, scénario autre).
+    const token = (await a.call('sync.issueAccountToken', { accountId: camilleId, bootstrapToken: BOOT })).token;
     // B a un espace ouvert avant de rejoindre.
     const b = app('Poste-de-Lou');
     const previous = join(root, 'espaces', 'B-perso');
@@ -198,12 +200,13 @@ describe('relance LK6 (LK6-2, LK6-b1, LK6-b3, LK6-b4)', () => {
   });
 
   it('S5, S6 (E3d) : verrou sur `files/recordings` puis sur la préparation : deux messages exacts, espace précédent rouvert, puis succès', async () => {
-    const { a, archive, louId } = await origin();
+    const { a, archive, camilleId } = await origin();
     const p = app('Point-ancien', OLD_MODULES);
     await openPointWorkspace(p, join(root, 'point'), archive);
     const url = await listen(p, join(root, 'point'));
     await a.call('sync.configure', { url, profile: 'poste' });
-    const token = (await a.call('sync.issueAccountToken', { accountId: louId, bootstrapToken: BOOT })).token;
+    // Compte administrateur : la reprise non paramétrée sert l'état complet (même raison qu'E3c ci-dessus).
+    const token = (await a.call('sync.issueAccountToken', { accountId: camilleId, bootstrapToken: BOOT })).token;
     const b = app('Poste-de-Lou');
     const previous = join(root, 'espaces', 'B-perso');
     await b.call('workspace.create', { directory: previous, name: 'Personnel' });
