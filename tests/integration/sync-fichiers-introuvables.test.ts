@@ -24,7 +24,7 @@ import { createSyncServer } from '../../src/backend/sync-server/server';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
-const INTRAUVABLES = /fichier\(s\) joint\(s\) introuvable\(s\) au point et sur ce poste : écriture\(s\) synchronisée\(s\) sans le fichier/;
+const INTROUVABLES = /fichier\(s\) joint\(s\) introuvable\(s\) au point et sur ce poste : écriture\(s\) synchronisée\(s\) sans le fichier/;
 const EN_ATTENTE_FICHIER = /en attente de leur fichier/;
 
 let env: TestEnv;
@@ -157,7 +157,7 @@ describe('L4.7b — canal des fichiers gérés sans blocage définitif (REP-2026
     expect(syncB).toMatchObject({ ok: true });
     expect(b.requireSession().db.get('SELECT 1 AS x FROM items WHERE id = ?', x.id)).toBeTruthy();
     expect(b.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM meeting_attachments')!.n).toBe(0);
-    expect(syncB.message).toMatch(INTRAUVABLES);
+    expect(syncB.message).toMatch(INTROUVABLES);
   });
 
   it('T3 (D3) : contenu absent du magasin local et du point — l’envoi n’attend pas, bilan « introuvable(s) »', async () => {
@@ -176,7 +176,7 @@ describe('L4.7b — canal des fichiers gérés sans blocage définitif (REP-2026
     const syncA = (await a.call('sync.syncNow')) as { ok: boolean; message: string; sent: number };
     console.info(`T3 bilan A : « ${syncA.message} »`);
     expect(syncA).toMatchObject({ ok: true });
-    expect(syncA.message).toMatch(INTRAUVABLES);
+    expect(syncA.message).toMatch(INTROUVABLES);
     // Les deux opérations sont parties : la ligne de pièce jointe est au point (sans fichier), X aussi.
     expect(syncA.sent).toBeGreaterThanOrEqual(2);
     expect(p.requireSession().db.get('SELECT 1 AS x FROM meeting_attachments WHERE id = ?', att.id)).toBeTruthy();
@@ -188,6 +188,6 @@ describe('L4.7b — canal des fichiers gérés sans blocage définitif (REP-2026
     expect(b.requireSession().db.get('SELECT 1 AS x FROM items WHERE id = ?', x.id)).toBeTruthy();
     const rowB = b.requireSession().db.get<{ relative_path: string; sha256: string }>('SELECT relative_path, sha256 FROM meeting_attachments WHERE id = ?', att.id);
     expect(rowB).toMatchObject({ sha256: sha });
-    expect(syncB.message).toMatch(INTRAUVABLES);
+    expect(syncB.message).toMatch(INTROUVABLES);
   });
 });
