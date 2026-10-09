@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react';
 import type { DependencyEdge, DependencyEnd } from '../../../core/contracts/api/portfolio';
 import { isMaskedEnd } from '../../../core/access/masking';
+import { REPLACEMENT_END_LABEL } from '../../../core/portfolio/dependencies';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { useNavigation } from '../../shell/navigation';
 
@@ -46,6 +47,23 @@ function EndCell({ end, currentProjectId, onItem }: { end: DependencyEnd; curren
     return (
       <div className="portfolio-end" data-masked-end="">
         <span className="muted">{end.title}</span>
+      </div>
+    );
+  }
+  // Extrémité de remplacement (lot L5-4, arbitrage REP-20261009-1030 §3) : la charge servie par le lien — référence,
+  // titre, état, « supprimé » — affichée mais **non ouvrable** (l'objet est hors de la copie détenue) ; jamais de nom
+  // ni de statut de projet cible, de type ni de dates. Visuellement distincte de l'extrémité masquée.
+  if (end.nature === 'replacement') {
+    return (
+      <div className="portfolio-end" data-replacement-end="">
+        <span>
+          <strong>{end.ref}</strong> {end.title}
+        </span>
+        {end.deleted && <span className="portfolio-flag portfolio-flag-danger">supprimé</span>}
+        <div className="muted small">
+          {end.stateLabel ? `${end.stateLabel} · ` : ''}
+          {REPLACEMENT_END_LABEL}
+        </div>
       </div>
     );
   }
