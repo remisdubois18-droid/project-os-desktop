@@ -6,21 +6,24 @@
  */
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { once } from 'node:events';
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeSync } from 'node:fs';
 import { request as httpRequest, type ClientRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { isIP } from 'node:net';
+import { dirname, join } from 'node:path';
 import { connect as tlsConnect } from 'node:tls';
 import { Readable } from 'node:stream';
-import type { SyncConflict, SyncConflictKind, SyncHostingProfile, SyncHostingProfileFacts, SyncJournal, SyncJournalEntry, SyncNode, SyncOperationState, SyncOperationStates, SyncRunResult, SyncStatus, SyncTestResult } from '../../../core/contracts/api/sync';
+import type { RemoteHistoryResult, SyncConflict, SyncConflictKind, SyncHostingProfile, SyncHostingProfileFacts, SyncJournal, SyncJournalEntry, SyncNode, SyncOperationState, SyncOperationStates, SyncRunResult, SyncStatus, SyncTestResult } from '../../../core/contracts/api/sync';
 import type { ApiResponse } from '../../../core/contracts/api';
-import { matchesMethodPattern, STATION_METHOD_PATTERNS } from '../../../core/contracts/capture';
+import { fileRefSchema, matchesMethodPattern, STATION_METHOD_PATTERNS } from '../../../core/contracts/capture';
 import { PosError } from '../../../core/contracts/errors';
 import { API_MODULE_PARAMS } from '../../../core/contracts/api';
 import { newId } from '../../../core/domain/ids';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { checkTransition } from '../../../core/domain/workflow';
 import { evaluateRules } from '../../../core/domain/rules';
-import type { FieldValues } from '../../../core/contracts/entities';
+import type { FieldValues, HistoryEvent } from '../../../core/contracts/entities';
+import { guestMeetingDocumentSchema, type GuestMeetingDocument } from '../../../core/contracts/api/meetings';
 import type { WorkflowDef } from '../../../core/contracts/method';
 import { checkEndpoint, destinationLabel, isLoopbackHost, originOf } from '../../../core/providers/endpoint';
 import { bindSecret, readBoundSecret, SECRET_OTHER_ADDRESS } from '../../../core/providers/secret-binding';
@@ -49,12 +52,14 @@ import {
   identityResponseSchema,
   receive,
   registerResponseSchema,
+  remoteHistoryResponseSchema,
   SYNC_PROTOCOL_V2,
   POS_CAPS_HEADER,
   POS_NODE_HEADER,
   POS_PROTOCOL_HEADER,
   POS_REDUCED_HEADER,
   SYNC_CAP_LINK_END,
+  SYNC_CAP_PARTIAL_V2,
   tick,
   tokenResponseSchema,
   CONFLICT_KIND_LABELS,
@@ -76,6 +81,7 @@ import { rowScopesOf, scopedLookup } from './scopes';
 import type { SecretStore } from '../../app/secrets';
 import { isStationHistory, stationDataOf } from './station';
 import type { RealignOutcome } from './realign';
+import { workspacePaths } from '../../workspace/layout';
 import type { WorkspaceSession } from '../../workspace/session';
 
 
@@ -369,6 +375,17 @@ export function syncBusyResult(lastSeq: number | null = null): SyncRunResult {
 /** Bilan vierge d'un cycle de contenus (partagés et fichiers gérés). */
 function newContentCycle(): ContentCycle {
   return { notDeposited: new Set(), retryAfterPush: false, deposited: 0, depositRefused: new Set(), received: 0, removed: 0, tokenRefused: false, filesDeposited: 0, filesReceived: 0, filesMaterialized: 0, filesPending: new Set(), filesMissing: new Set() };
+}
+
+/**
+ * Segment de nom sûr pour le cache `files/.copies` (REP-20261009-2230 §4) : la valeur vient d'un document de
+ * copie servi par le point ou de l'appelant — jamais de confiance. Tout caractère hors `[A-Za-z0-9_-]` (dont
+ * `.`, `/`, `\`, `:`) est remplacé par `_` : le segment ne peut jamais être `.`, `..`, ni traverser un dossier.
+ * Un identifiant hostile devient un nom inerte et distinct, borné à 80 caractères.
+ */
+function safeCacheSegment(value: string): string {
+  const s = value.normalize('NFKC').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 80);
+  return s || '_';
 }
 
 export class SyncService {
@@ -1157,9 +1174,10 @@ export class SyncService {
       const n = this.node();
       if (n.state === 'registered' && n.node) headers[POS_NODE_HEADER] = n.node;
     }
-    // Capacité `link-end` (lot L5-2, gel §D2 — choix consigné : en-tête `x-pos-caps`, liste à virgules) : annoncée
-    // au tirage par tout poste post-L5-2 ; un point ancien l'ignore et ne sert jamais de document `link-end`.
-    if (method === 'GET' && path.startsWith('/v1/ops')) headers[POS_CAPS_HEADER] = SYNC_CAP_LINK_END;
+    // Capacités du poste (en-tête `x-pos-caps`, liste à virgules) au tirage : `link-end` (lot L5-2) et `partial-v2`
+    // (REP-20261009-2230 §1 — le point sert alors `state` dans les documents `item`). Un point ancien ignore
+    // l'en-tête : jamais de document `link-end`, jamais le champ `state` — le poste lit les deux formes.
+    if (method === 'GET' && path.startsWith('/v1/ops')) headers[POS_CAPS_HEADER] = `${SYNC_CAP_LINK_END},${SYNC_CAP_PARTIAL_V2}`;
     // Contenu partagé (`PUT`, lot K-14) ou fichier géré en flux (lot transport-flux) : octets bruts ; autres : JSON.
     const streamBody = isStreamBody(body) ? body : null;
     if (body instanceof Uint8Array || streamBody) headers['content-type'] = 'application/octet-stream';
@@ -1237,6 +1255,235 @@ export class SyncService {
       throw new PosError('VALIDATION', 'Le point n’a pas servi un état réduit à la portée du compte : réalignement refusé, la copie précédente est conservée.');
     }
     return { body: res.body, seq };
+  }
+
+  /**
+   * Historique du point pour un projet de la copie (`GET /v1/history`, REP-20261009-2230 §2 ; appel direct —
+   * « Récupérer auprès du point » des vues partielles) : servi sous l'identité du compte du **jeton** de ce poste,
+   * filtré événement par événement au point (même règle que `filterResult`). Le résultat est rendu, jamais rangé :
+   * l'historique local reste celui des opérations reçues, un point injoignable ou ancien (404) ne dégrade rien —
+   * `unavailable` avec une raison lisible. Jamais persisté (§2).
+   */
+  async remoteHistory(params: { projectId?: string; entityId?: string; limit?: number }): Promise<RemoteHistoryResult> {
+    this.requireTeam();
+    this.requireTokenHolder();
+    let token: string;
+    try {
+      token = this.tokenFor();
+    } catch (e) {
+      if (e instanceof PosError) return { source: 'unavailable', reason: e.message };
+      throw e;
+    }
+    const q = new URLSearchParams();
+    if (params.projectId) q.set('projectId', params.projectId);
+    if (params.entityId) q.set('entityId', params.entityId);
+    if (params.limit !== undefined) q.set('limit', String(params.limit));
+    let res;
+    try {
+      res = await this.pointRequest('GET', `/v1/history?${q}`, token, undefined, { timeoutMs: 30_000, maxBytes: 16 * 1024 * 1024 });
+    } catch (e) {
+      // Point arrêté ou injoignable : indisponible, jamais une erreur — la vue garde l'historique local.
+      if (e instanceof PosError && e.code === 'UNSUPPORTED') return { source: 'unavailable', reason: e.message };
+      throw e;
+    }
+    // Point ancien sans cette route (404) : indisponible ; refus du jeton : erreur (compte à ressaisir).
+    if (res.status === 404) return { source: 'unavailable', reason: 'Historique du point non proposé par cette version du point.' };
+    if (res.status !== 200) throw this.pointError(res.status, res.body);
+    let raw: unknown;
+    try {
+      raw = JSON.parse(new TextDecoder().decode(res.body));
+    } catch {
+      // Corps non-JSON (point tronqué ou intermédiaire) : indisponible, jamais une erreur brute.
+      return { source: 'unavailable', reason: 'Réponse d’historique du point illisible.' };
+    }
+    const parsed = remoteHistoryResponseSchema.safeParse(raw);
+    if (!parsed.success) return { source: 'unavailable', reason: 'Réponse d’historique du point illisible.' };
+    return { source: 'point', fetchedAt: parsed.data.fetchedAt, events: parsed.data.events as unknown as HistoryEvent[] };
+  }
+
+  /**
+   * Contenu géré à la demande (`sync.fetchContent`, REP-20261009-2230 §3 ; « Récupérer » des pièces jointes
+   * indisponibles) : déjà au magasin — `present` **sans aucune demande** ; sinon `GET /v1/contents/<empreinte>`
+   * en flux vers un temporaire, taille et empreinte vérifiées, rangé au magasin de l'espace — `fetched`.
+   * `NOT_FOUND` pour `404`/`410` du point ; erreurs lisibles sans point ni jeton (`tokenFor`), transport
+   * `UNSUPPORTED` (`pointRequest`), contenu non conforme `VALIDATION` — jamais un fichier tronqué au magasin.
+   */
+  async fetchContent(params: { sha256: string; size: number }): Promise<{ state: 'present' | 'fetched' }> {
+    this.requireTeam();
+    this.requireTokenHolder();
+    const ref = fileRefSchema.parse({ sha256: params.sha256, size: params.size, fileName: 'contenu' });
+    if (!this.files) throw new PosError('INTERNAL', 'Magasin des contenus non branché : récupération impossible.');
+    if (this.files.has(ref)) return { state: 'present' };
+    const token = this.tokenFor();
+    const managed = new ManagedFiles(
+      this.s,
+      this.modules,
+      (method, sha256, projectId, body, sink) =>
+        this.pointRequest(method, projectId === null ? `${CONTENT_ROUTE_PREFIX}${sha256}` : contentPath(sha256, projectId), token, body, { timeoutMs: 120_000, maxBytes: CONTENT_MAX_BYTES + 64 * 1024 }, sink),
+      this.files,
+    );
+    const { res, staged } = await managed.fetchToStore(ref, null);
+    if (staged) return { state: 'fetched' };
+    if (res.status === 404 || res.status === CONTENT_GONE_STATUS) throw new PosError('NOT_FOUND', 'Contenu absent du point (jamais déposé, ou retiré).');
+    if (res.status !== 200) throw this.pointError(res.status, res.body);
+    throw new PosError('VALIDATION', 'Contenu reçu du point non conforme (taille ou empreinte différentes de la référence) : rien n’est rangé.');
+  }
+
+  /**
+   * Pièce jointe d'une **copie de réunion** détenue (`sync.fetchCopyAttachment`, REP-20261009-2230 §4 ; « Ouvrir »
+   * et « Récupérer » de la vue invitée). Seule une pièce **listée** par la copie est demandée — une pièce non
+   * listée est refusée `NOT_FOUND` sans aucune demande au point. Règle d'attribution des copies (M109-1b,
+   * `requireTokenHolder`) : le titulaire du jeton seulement — un autre compte choisi sur ce poste : `FORBIDDEN`.
+   * Cache propre au poste (`files/.copies/meeting-<copie>/<pièce>-<nom assaini>`, dossier déclaré
+   * `stationFileDirs` — jamais transporté par la synchronisation ; une sauvegarde de l'espace le porte comme le
+   * reste de `files/`) : un fichier déjà en cache s'ouvre hors ligne ; une nouvelle demande hors ligne répond
+   * l'erreur de transport lisible. Une copie retirée ou remplacée sans la pièce purge son cache
+   * (`purgeCopyAttachmentCache`, appelé du tirage).
+   */
+  async fetchCopyAttachment(params: { copyKind: 'meeting'; copyId: string; attachmentId: string }): Promise<{ absolutePath: string }> {
+    this.requireTeam();
+    this.requireTokenHolder();
+    const doc = this.heldMeetingCopy(params.copyId);
+    if (!doc) throw new PosError('NOT_FOUND', 'Aucune copie de cette réunion n’est remise à ce poste.');
+    const att = doc.attachments.find((a) => a.id === params.attachmentId);
+    if (!att) throw new PosError('NOT_FOUND', 'Cette pièce n’est pas listée par la copie détenue : rien n’est demandé au point.');
+    const cacheFile = this.copyAttachmentPath(doc.meetingId, att.id, att.fileName);
+    const dir = dirname(cacheFile);
+    const prefix = `${safeCacheSegment(att.id)}-`;
+    // Cache valide (taille conforme — l'écriture est atomique par renommage) : ouverture hors ligne, jamais de demande.
+    try {
+      if (existsSync(cacheFile) && statSync(cacheFile).size === att.size) return { absolutePath: cacheFile };
+      // Pièce renommée entre deux remises (même identifiant, autre nom) : ses fichiers sous l'ancien nom sont des
+      // reliquats, retirés avant la récupération — le cache d'une pièce n'a jamais qu'un fichier.
+      for (const name of readdirSync(dir)) {
+        if (name.startsWith(prefix)) {
+          try {
+            unlinkSync(join(dir, name));
+          } catch {
+            /* occupé : rattrapé par la purge ou la demande suivante */
+          }
+        }
+      }
+    } catch {
+      /* dossier absent ou cache illisible : récupération */
+    }
+    const token = this.tokenFor();
+    mkdirSync(dir, { recursive: true });
+    const tmp = join(dir, `.reception-${newId()}`);
+    const fd = openSync(tmp, 'w');
+    const hash = createHash('sha256');
+    let received = 0;
+    try {
+      const res = await this.pointRequest(
+        'GET',
+        `${CONTENT_ROUTE_PREFIX}${att.sha256}`,
+        token,
+        undefined,
+        { timeoutMs: 120_000, maxBytes: CONTENT_MAX_BYTES + 64 * 1024 },
+        (chunk) => {
+          received += chunk.byteLength;
+          hash.update(chunk);
+          writeSync(fd, chunk);
+        },
+      );
+      // Le corps d'erreur a transité par le même `sink` (statut fait foi ; le temporaire est retiré en `finally`).
+      if (res.status === 404 || res.status === CONTENT_GONE_STATUS) throw new PosError('NOT_FOUND', 'Pièce jointe absente du point (retirée, ou jamais déposée).');
+      if (res.status !== 200) throw this.pointError(res.status, new Uint8Array());
+      if (received !== att.size || hash.digest('hex') !== att.sha256) throw new PosError('VALIDATION', 'Pièce reçue non conforme (taille ou empreinte différentes de la copie) : rien n’est rangé.');
+      closeSync(fd);
+      renameSync(tmp, cacheFile);
+      return { absolutePath: cacheFile };
+    } finally {
+      try {
+        closeSync(fd);
+      } catch {
+        /* descripteur déjà fermé */
+      }
+      try {
+        unlinkSync(tmp);
+      } catch {
+        /* temporaire déjà rangé ou retiré */
+      }
+    }
+  }
+
+  /**
+   * Règle de compte des lectures à la demande auprès du point (REP-20261009-2230 §2 « titulaire du jeton ou aucun
+   * compte choisi », §3 « même règle de compte » ; attribution M109-1b, même décision que `meetings.guestCopies`) :
+   * le compte choisi sur ce poste doit être le titulaire du jeton (`token_account`, compte de l'inscription
+   * confirmée par le point) — ou aucun compte n'est choisi (auteur = profil du poste). Un autre compte de
+   * l'espace choisi est refusé `FORBIDDEN` : ces lectures se font sous l'identité du titulaire, jamais sous un
+   * compte dont ce poste n'a pas le jeton. Titulaire non encore confirmé (`token_account` absent) : pas de refus
+   * ici — `tokenFor` refuse d'abord toute demande sans jeton, et le point tranche au moment de la requête.
+   */
+  private requireTokenHolder(): void {
+    const holder = this.s.db.get<{ value: string }>(`SELECT value FROM sync_state WHERE key = 'token_account'`);
+    const holderId = holder ? ((JSON.parse(holder.value) as { id?: string } | null)?.id ?? null) : null;
+    if (holderId !== null && holderId !== this.s.actor.id && this.s.db.get<{ x: number }>('SELECT 1 AS x FROM access_accounts WHERE id = ?', this.s.actor.id)) {
+      throw new PosError('FORBIDDEN', 'Le compte choisi sur ce poste n’est pas le titulaire du jeton de ce poste : cette récupération se fait sous l’identité du titulaire. Choisissez ce compte, ou aucun compte.');
+    }
+  }
+
+  /**
+   * Copie `meeting` détenue par ce poste (règle d'attribution déjà appliquée par `requireTokenHolder`) : la ligne
+   * `sync_copy_documents` est relue et validée par le contrat ; une ligne illisible ou qui ne s'accorde pas à sa
+   * clé refuse la lecture (`INTERNAL`, comme `meetings.guestCopies`). `null` : aucune copie de cet identifiant.
+   */
+  private heldMeetingCopy(copyId: string): GuestMeetingDocument | null {
+    const row = this.s.db.get<{ document: string }>(`SELECT document FROM sync_copy_documents WHERE kind = 'meeting' AND id = ?`, copyId);
+    if (!row) return null;
+    let doc: GuestMeetingDocument;
+    try {
+      doc = guestMeetingDocumentSchema.parse(JSON.parse(row.document));
+    } catch {
+      throw new PosError('INTERNAL', `Une copie de réunion reçue est illisible sur ce poste (${copyId}).`, { meetingId: copyId });
+    }
+    if (doc.meetingId !== copyId) throw new PosError('INTERNAL', `Une copie de réunion reçue est illisible sur ce poste (${copyId}).`, { meetingId: copyId });
+    return doc;
+  }
+
+  /**
+   * Chemin du cache d'une pièce de copie de réunion : `files/.copies/meeting-<copie>/<pièce>-<nom assaini>`.
+   * `meetingId` et `attachmentId` viennent d'un document servi par le point ou de l'appelant — jamais de confiance :
+   * `safeCacheSegment` retire tout séparateur et tout point, un identifiant hostile ne peut ni traverser ni
+   * désigner un autre dossier. Le nom affiché est assaini (jamais de `..`, de séparateur, de caractère réservé ni
+   * de point final) ; l'identifiant de la pièce préfixe le nom — deux pièces homonymes ne partagent jamais un
+   * fichier.
+   */
+  private copyAttachmentPath(meetingId: string, attachmentId: string, fileName: string): string {
+    const safe = fileName
+      .normalize('NFKC')
+      .replace(/[<>:"\/\\|?*\u0000-\u001F]/g, '_')
+      .replace(/\.{2,}/g, '_')
+      .replace(/^[. ]+/, '')
+      .replace(/[. ]+$/, '')
+      .slice(0, 80);
+    const name = safe || 'piece-jointe';
+    return join(workspacePaths(this.s.info.directory).files, '.copies', `meeting-${safeCacheSegment(meetingId)}`, `${safeCacheSegment(attachmentId)}-${name}`);
+  }
+
+  /**
+   * Purge du cache des pièces d'une copie de réunion (`applyCopyDocuments`, §4) : `kept === null` — copie
+   * retirée, tout le dossier part ; sinon les fichiers dont la pièce n'est plus listée par la nouvelle copie.
+   * Le nom en cache commence par l'identifiant assaini de la pièce suivi de `-` — l'identifiant contient
+   * lui-même des `-`, la comparaison porte donc sur le préfixe entier, jamais sur un segment tronqué. Jamais
+   * d'erreur remontée : un cache impossible à retirer est réessayé à la prochaine purge (le document de copie,
+   * lui, est déjà remplacé — la pièce non listée n'est plus récupérable, le reliquat ne sert rien).
+   */
+  private purgeCopyAttachmentCache(meetingId: string, kept: ReadonlySet<string> | null): void {
+    const dir = join(workspacePaths(this.s.info.directory).files, '.copies', `meeting-${safeCacheSegment(meetingId)}`);
+    try {
+      if (kept === null) {
+        rmSync(dir, { recursive: true, force: true });
+        return;
+      }
+      const prefixes = [...kept].map((id) => `${safeCacheSegment(id)}-`);
+      for (const name of readdirSync(dir)) {
+        if (!prefixes.some((p) => name.startsWith(p))) rmSync(join(dir, name), { force: true });
+      }
+    } catch {
+      /* dossier absent ou occupé : rien à purger maintenant */
+    }
   }
 
   /**
@@ -1594,6 +1841,8 @@ export class SyncService {
             continue;
           }
           this.s.db.run(`DELETE FROM sync_copy_documents WHERE kind = ? AND id = ?`, c.copyKind, c.id);
+          // Cache des pièces de la copie retirée (REP-20261009-2230 §4) : tout le dossier de la copie part.
+          if (c.copyKind === 'meeting') this.purgeCopyAttachmentCache(c.id, null);
         } else if (c.kind === 'link-end') {
           this.queueLinkEnd(c);
         } else {
@@ -1606,6 +1855,9 @@ export class SyncService {
             JSON.stringify(c.document),
             new Date().toISOString(),
           );
+          // Copie de réunion remplacée (§4) : le cache des pièces qui ne sont plus listées part — une pièce
+          // toujours listée garde son fichier (ouverture hors ligne possible tant que la copie la liste).
+          if (c.kind === 'meeting') this.purgeCopyAttachmentCache(c.id, new Set(c.document.attachments.map((a) => a.id)));
         }
       }
     });
