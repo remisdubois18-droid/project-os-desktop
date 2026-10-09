@@ -1,0 +1,38 @@
+﻿Vérification Project OS sur Windows — 2026-10-09 02:00:05
+Système : Microsoft Windows 10 Famille 10.0.19045
+Node : v24.21.0 · npm : 11.19.0
+Révision : fdf2c1a4 (recette-locale)
+
+=== Installation des dépendances (npm ci) ===
+-> OK (26 s)
+
+=== Contrôle des types ===
+-> OK (6 s)
+
+=== Frontières d'architecture ===
+-> OK (1 s)
+
+=== Tests unitaires et d'intégration ===
+Essais en échec (extrait, 14 lignes ; sortie complète gardée sur le poste : verification-windows-unitaires.log) :
+     × MC43-M-3 : mémoire des issues : `interrupted`, `local`, `pending` et lecture en échec relus ; `applied` et `unknown` non relus ; `refused` retiré ; la boucle est rendue entre les lectures 153660ms
+     × MC44-M-2 : espace fermé pendant le balayage de `list` : refus propre (`WORKSPACE_NOT_OPEN`), jamais une erreur interne 182764ms
+     × L20 : plus de 200 opérations : envoyées par lots de 200 au plus (le point refuse un lot plus grand) 64210ms
+     × épuisement : exécution planifiée arrêtée à la limite, la suivante a lieu ; exécution déjà en cours : échéance reportée et tracée 46613ms
+ FAIL  tests/integration/extensions-schedule.test.ts > échéances > épuisement : exécution planifiée arrêtée à la limite, la suivante a lieu ; exécution déjà en cours : échéance reportée et tracée
+Error: Test timed out in 20000ms.
+ FAIL  tests/integration/recordings-shares.test.ts > recordingShares.* : suites MC34 (garde-fous du §9.5, point qui fait foi, retrait hors rejeu, marge) > MC43-M-3 : mémoire des issues : `interrupted`, `local`, `pending` et lecture en échec relus ; `applied` et `unknown` non relus ; `refused` retiré ; la boucle est rendue entre les lectures
+Error: Test timed out in 60000ms.
+ FAIL  tests/integration/recordings-shares.test.ts > recordingShares.* : suites MC34 (garde-fous du §9.5, point qui fait foi, retrait hors rejeu, marge) > MC44-M-2 : espace fermé pendant le balayage de `list` : refus propre (`WORKSPACE_NOT_OPEN`), jamais une erreur interne
+Error: Test timed out in 60000ms.
+ FAIL  tests/integration/sync-relance-lk3.test.ts > tests manquants (LK3-5) > L20 : plus de 200 opérations : envoyées par lots de 200 au plus (le point refuse un lot plus grand)
+Error: Test timed out in 60000ms.
+ Test Files  3 failed | 279 passed | 5 skipped (287)
+      Tests  4 failed | 2886 passed | 72 skipped (2962)
+-> ÉCHEC : code de sortie 1
+
+=== Résumé ===
+OK     Installation des dépendances (npm ci) (26 s)
+OK     Contrôle des types (6 s)
+OK     Frontières d'architecture (1 s)
+ÉCHEC  Tests unitaires et d'intégration : code de sortie 1
+Rapport : %USERPROFILE%\ProjectOS-nuit\verification-windows.txt
