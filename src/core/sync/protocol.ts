@@ -344,6 +344,7 @@ export const partialItemDocumentSchema = z.strictObject({
   rev: z.number().int().min(1),
   updatedAt: z.string().max(40),
 });
+export type PartialItemDocument = z.infer<typeof partialItemDocumentSchema>;
 
 /** En-tête d'un projet en copie partielle : nom et part de méthode nécessaire à l'affichage des objets copiés (§C). */
 export const partialProjectDocumentSchema = z.strictObject({
@@ -351,6 +352,7 @@ export const partialProjectDocumentSchema = z.strictObject({
   name: z.string().max(500),
   methodPart: z.unknown(),
 });
+export type PartialProjectDocument = z.infer<typeof partialProjectDocumentSchema>;
 
 /**
  * Charge D8 de l'extrémité de remplacement d'un lien (lot L5, gel L5-0 §D8 — mêmes champs que `LinkEnd` des

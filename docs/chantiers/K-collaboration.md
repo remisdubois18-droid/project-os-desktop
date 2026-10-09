@@ -11883,3 +11883,68 @@ pas encore déclaré par un module noyau (fichier attribué à COORD) : le calcu
 office — la déclaration future du port devra produire la même charge (D8) pour ne pas changer les empreintes
 mémorisées. Les liens dont la première extrémité est hors vue, ou dont la cible est « origine seule » (jonction
 absente au point — anomalie relevée), gardent le comportement antérieur : jamais servis.
+
+### 2026-10-09T10:15Z — K-L5-3 : lecture des copies partielles et des extrémités par le noyau
+
+Sous-lot L5-3 du chantier K (R-48, arbitrage `REP-20261009-0930-K-L53.md`, C-7 option A confirmée) : quand la
+ligne réelle est absente de `projects`/`items` mais qu'une copie est détenue dans `sync_copy_documents` (remise
+L2-f), les contrats `projects.get`/`projects.list`/`items.get`/`items.list` rendent la copie — **le réel prime
+toujours** (D4). `links.list` expose inchangé les extrémités `link_ends` (L5-1/L5-2 : une cible détenue
+seulement en copie reste « absente » — `toEnd` est servi) ; `history.list` n'a pas changé : les copies
+n'écrivent aucun événement, le filtrage existant suffit (« jamais plus que la copie »). Aucune migration
+(`sync.0014`/`core.0010` existent) ; aucun contrat externe modifié.
+
+**Changement** — fichiers du périmètre du lot :
+
+- `src/backend/modules/types.ts` : `StationCopiesPorts` additif sur `BackendModule` (`stationCopies?` —
+  précédent `meetingGuests`/`linkEnds`, autorisation ponctuelle du REP point 2) : `projectCopy`/`projectCopies`
+  et `itemCopy`/`itemCopies` — lectures seules des documents `project`/`item` détenus, typés
+  `core/sync` (`PartialProjectDocument`/`PartialItemDocument`, exports ajoutés dans `protocol.ts`).
+- `src/backend/modules/sync/copies.ts` (nouveau, ~80 lignes) : fournisseur du port — relit
+  `sync_copy_documents`, valide chaque document par le schéma du protocole 2 **et** l'accord clé/document
+  (`id`/`projectId`) ; ligne illisible ou incohérente → `INTERNAL` (fail-closed, règle `guestCopies`) ; sans la
+  table (module `sync` non monté) : aucune copie. Aucune écriture.
+- `src/backend/modules/sync/index.ts` : `stationCopies` déclaré sur `syncModule`.
+- `src/backend/modules/core/items.ts` : `itemFromCopy` — l'`Item` rendu porte seulement ce que le document
+  porte (id, projet, réf, type, titre, champs, `rev`, `updatedAt`) : `state`/`phase` `null`, provenance
+  `manual`, horodatages et auteurs vides, jamais supprimé.
+- `src/backend/modules/core/projects.ts` : `projectFromCopy`, `projectDetailFromCopy`, `projectSummaryFromCopy`
+  — `methodPart` du document lu comme définition embarquée (validée) ou pointeur `{key, version?}` résolu au
+  catalogue local (`method_versions`, portée espace) ; méthode non résolvable → définition synthétique minimale,
+  le projet n'en est pas masqué ; `moduleData` vide ; `counts` des résumés = objets détenus en copie (catégorie
+  `none`, aucun état servi).
+- `src/backend/modules/core/handlers.ts` : le port est cherché une fois au montage
+  (`ctx.app.modules` — aucun ordre requis) ; `projects.get`/`list` et `items.get`/`list` replient sur la copie
+  seulement quand le service jette `NOT_FOUND` avec l'identifiant demandé ; `items.availableTransitions` rend
+  `[]` sur une copie (pas de workflow calculable) plutôt qu'un `NOT_FOUND` qui contredirait `items.get`. La
+  lecture seule est verrouillée : toute écriture (`items.create`/`update`/`transition`/`delete`/`restore`,
+  `projects.update`/`close`/`reopen`/`archive`/`unarchive`/`migrate`/`revertMigration`, `phases.*`,
+  `baselines.capture`, `links.create`/`delete`, `proposals.create`/`accept`/`reject`) qui échoue `NOT_FOUND` sur
+  un identifiant détenu en copie est rejetée **`FORBIDDEN` « copie reçue, en lecture seule »** — rien n'est
+  créé ni tracé ; une absence sans copie garde le `NOT_FOUND` antérieur.
+
+**Essais** — `tests/integration/copies-lecture.test.ts` (nouveau, 20 essais) : `projects.get`/`list` et
+`items.get`/`list` rendent la copie (identité du document, méthode résolue ou synthétique, filtres
+`status`/`typeKeys`/`ids`, tri), objets copiés d'un projet jamais copié servis par `items.list` ; le réel prime
+(copie du même identifiant masquée) ; écritures `FORBIDDEN` lecture seule sans création ni événement ;
+`NOT_FOUND` conservé hors copie ; `links.list` sert la charge D8 d'une cible détenue seulement en copie et
+`[]` sur un projet copié ; `history.list` inchangé ; ligne corrompue ou à clé incohérente → `INTERNAL` (listes
+comprises, fail-closed) ; poste monté sans le port → comportement antérieur partout.
+
+**Vérifié** (worktree `k-afef7f9ea98c`, base `e50759cd`) : `npm.cmd run typecheck` exit 0 (node + web) ;
+`npm.cmd run lint:boundaries` conforme ; `vitest run` : `copies-lecture` 20/20 ; régressions rejouées —
+`link-ends-remise` 4/4, `link-ends` 4/4, `sync-etat-reduit` 2/2, `sync-join-reduit` 4/4, `sync-realign` 17/17,
+`sync-pull-filtre` 4/4, `meetings-copies` 2/2, `sync-portees-coordination` 1/1, `sync-portees` 4/4,
+`migrations-frozen` 70/70 (+1 ignoré préexistant), `capture-declarations` 5/5.
+
+**Limites et signalements** (REP §Signalements) — forme du port : propriété `stationCopies` de `BackendModule`,
+quatre lectures par session ; montage sans ordre (le port est résolu sur `ctx.app.modules` à la création des
+gestionnaires — `core/index.ts` n'impose rien). L5-4 consommera la même source pour `portfolio`/`history` ; le
+port suffit tel quel (`history` n'a pas d'adaptation à faire : aucune ligne `events` ne vise une copie). Choix
+d'implémentation consigné : l'écriture sur une copie est refusée `FORBIDDEN` (plus précis que `NOT_FOUND`, qui
+resterait exact ; le message dit la lecture seule). Les autres lectures hors contrat du lot
+(`projects.columnValues`, `phases.overview`, `baselines.list`, `projects.migrations`, `migrationPlan`…) gardent
+`NOT_FOUND` ou leur liste vide habituelle sur une copie — pas d'extension au-delà du REP. Une ligne `links` ne
+peut viser un projet en copie (clé étrangère `project_id` conservée) : `links.delete` sur une copie n'est
+qu'une garde défensive. Une opération en file (`sync_ops`) qui viserait une ligne devenue copie est refusée au
+rejeu comme une écriture (`FORBIDDEN`) — cohérent avec la lecture seule, à observer aux réalignements.
