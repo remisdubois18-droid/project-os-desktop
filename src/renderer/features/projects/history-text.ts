@@ -108,8 +108,28 @@ export function describeProjectEvent(ev: HistoryEvent, method: MethodVersionReco
     }
     return { subject: 'Projet', detail: ev.action === 'created' ? 'Création du projet' : ev.changes.map((c) => c.field).join(', ') };
   }
-  const data = (ev.data ?? {}) as { ref?: string; title?: string; comment?: string; derogation?: { reason: string; unmetConditions?: string[] } };
+  const data = (ev.data ?? {}) as { ref?: string; title?: string; comment?: string; derogation?: { reason: string; unmetConditions?: string[] }; fromId?: string; toId?: string; kind?: string; toEnd?: { ref?: string; title?: string } };
   const item = itemsById.get(ev.entityId);
+  if (ev.entityKind === 'link') {
+    // Extrémités résolues à la lecture (lot L5-4) : objet détenu d'abord, sinon la charge servie par le lien
+    // (`data.toEnd`) marquée — référence et titre seuls ; jamais de nom ni de statut de projet cible.
+    const label = (id: string | undefined, end?: { ref?: string; title?: string }) => {
+      const it = id ? itemsById.get(id) : undefined;
+      if (it) return { text: `${it.ref} « ${it.title} »`, charge: false };
+      if (end?.ref) return { text: `${end.ref} « ${end.title ?? ''} »`, charge: true };
+      return null;
+    };
+    const from = label(data.fromId);
+    const to = label(data.toId, data.toEnd);
+    const dependency = data.kind === 'depends_on';
+    const mark = (t: { text: string; charge: boolean } | null) => (t ? `${t.text}${t.charge ? ' (hors de la copie détenue)' : ''}` : 'un élément');
+    const verb = dependency
+      ? (ev.action === 'deleted' ? 'ne dépend plus de' : 'dépend de')
+      : ev.action === 'deleted'
+        ? 'n’est plus lié à'
+        : 'est lié à';
+    return { subject: dependency ? 'Dépendance' : 'Lien', detail: `${mark(from)} ${verb} ${mark(to)}` };
+  }
   const type = item ? findType(def, item.typeKey) : undefined;
   const subject = `${item?.ref ?? data.ref ?? MODULE_KIND_LABELS[ev.entityKind] ?? ev.entityKind}${item ? ` « ${item.title} »` : data.title ? ` « ${data.title} »` : ''}`;
   const summary = moduleSummary(ev);
