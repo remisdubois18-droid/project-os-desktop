@@ -365,3 +365,25 @@ Premier `npm run verify` post-MC93/94/95 : 5 fichiers, 6 essais en echec (2922 r
 - `test:e2e` : **106 réussis, 1 ignoré (attendu), 0 échec** (6,5 min) — `team-setup` verte avec l'attente corrigée.
 - Couvre MC98 → MC107, correctifs `d5aa2f13`/`872ab03f`/`edf7969b`, corrections CTRL nº8 `2e9a7c8a` + resserrement `79c6456b`.
 - Rappel environnement : `npm run verify` direct exige les outils Git for Windows au PATH et l'absence d'`ELECTRON_RUN_AS_NODE` — le lanceur `tools/devin-local.ps1` (DEVIN-VERIFIER.cmd) fait les deux.
+
+### Vague 9 lancee le 2026-10-09 ~09:10 — corrections de coordination + 6 agents
+
+**Corrections de coordination (problemes trouves regles) :**
+- Stash du worktree K resorbe : la retouche `K-collaboration.md` de l'agent L2-def (BOM + clotures markdown cassees) appliquee et generalisee — 92 clotures `` `` `` reparees en `` ``` `` dans tout le fichier (le stash n'en couvrait que 5 ; le BOM etait deja absent de HEAD) — `bec1a450`, stash supprime apres verification.
+- Registre : la ligne COORD declare `devin/preparation-locale` comme branche de coordination (`e50759cd`) — `check-overlaps.mjs` sans `--base` calcule desormais les bases communes contre l'assemblage reel au lieu de `fdf2c1a` perime ; controle rejoue : 0 bloquant.
+- `STATUS.md` aligne : mention MC98–MC107 + verify Windows final ; lignes UC-36 (portee `guest`) et UC-42 (L1/L2, L4.1–4.5, L5-1/2) precisees ; aucun etat d'UC change.
+- Arbitrages ecrits : `reponses/REP-20261009-0910-K-L46.md`, `-0920-K-L47`, `-0930-K-L53`, `-0940-K-L33-L55`, `-0950-U-L34`, `-1000-S-CAPTURES` (`19298a70`).
+
+**6 agents de fond demarres (tous confirmes lances) :**
+
+| Agent | Mission | Branche / worktree |
+|---|---|---|
+| `fc43e6bd` | L4.6 fusion du brouillon par sections (node-diff3, trois voies, rejeu deterministe) | `devin/k-l4-6` / `s-afef7f9ea98c` |
+| `9183d913` | L4.7 pieces jointes de reunion via C5 (FileRef, octets par `/v1/contents`, invite via `guestsOf`, 404 sans devoiler) | `devin/k-l4-7` / `q-afef7f9ea98c` |
+| `b2ff772b` | L5-3 lecture des copies partielles et extremites par le noyau (port de copies additif) | `devin/k-l5-3` / `k-afef7f9ea98c` |
+| `e2e54474` | L3.3 + L5-5 : rejeu recu « le point fait foi » (portee transmise) + non-masquage des extremites | `devin/k-l33-l55` / `k-retrait` |
+| `ff1bfb23` | L3.4 ecrans : reach par projet affiche, « partie/invite : lecture seule », invitations listees | `devin/u-l3-4` / `u-l34` (worktree neuf, npm ci requis) |
+| `8bc9d59d` | S : capture `team-setup-04` regeneree + audit des autres captures + EC-61 documente | `devin/s-captures-r48` / `ctrl-afef7f9ea98c` |
+
+- Recouvrement de fichier accepte et borne : L4.6 et L4.7 touchent `meetings/service.ts` sur des regions disjointes (saveMinutesDraft ~890-990 vs addAttachment ~650-740) — arbitrage ecrit dans les deux REP, conflit de fusion gere par la coordination.
+- Reste apres cette vague : L4.9 (assemblage bout en bout reunions), L5-4 (historique/portefeuille — depend de L5-3), L5-6/L7 (recette), consolidation doc deja integree (`devin/docs-consolidation-local` fusionnee).
