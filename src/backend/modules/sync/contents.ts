@@ -13,10 +13,14 @@
  * Écrivain unique des lignes `received` (K14-7) ; les lignes `published` ne sont jamais modifiées ici.
  */
 import { createHash } from 'node:crypto';
-import { SHARED_CONTENT_STATE_EFFECTS, SHARED_CONTENT_STATES, type SharedContentState } from '../../../core/contracts/capture';
-import { CONTENT_GONE_STATUS, CONTENT_ROUTE_PREFIX, contentKeySchema, POS_ERROR_HEADER, SHARED_CONTENT_MAX_BYTES } from '../../../core/sync';
+import { existsSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileRefsOf, fileRefSchema, SHARED_CONTENT_STATE_EFFECTS, SHARED_CONTENT_STATES, type FileRef, type SharedContentState } from '../../../core/contracts/capture';
+import { newId } from '../../../core/domain/ids';
+import { CONTENT_GONE_STATUS, CONTENT_MAX_BYTES, CONTENT_ROUTE_PREFIX, contentKeySchema, POS_ERROR_HEADER, SHARED_CONTENT_MAX_BYTES } from '../../../core/sync';
 import type { WorkspaceSession } from '../../workspace/session';
-import type { BackendModule, SharedContentDeclaration } from '../types';
+import type { BackendModule, FilesPort, ManagedFilesDeclaration, SharedContentDeclaration } from '../types';
 
 /**
  * Réception branchée dans le cycle de synchronisation : oui (réponse K-20, option (a), choix réversible de la
@@ -70,6 +74,17 @@ export interface ContentCycle {
   removed: number;
   /** Jeton refusé pendant le cycle : `HEAD` arrêtés, copies masquées. */
   tokenRefused: boolean;
+  /** Fichiers gérés (C5, L4.7) déposés au point pendant ce cycle. */
+  filesDeposited: number;
+  /** Fichiers gérés reçus au magasin pendant ce cycle. */
+  filesReceived: number;
+  /** Fichiers gérés posés au chemin déclaré pendant ce cycle (matérialisation). */
+  filesMaterialized: number;
+  /**
+   * Empreintes de fichiers gérés dont la présence au point n'est pas confirmée (dépôt impossible, refus passager,
+   * contenu local absent) : une opération qui porte la référence attend — jamais un envoi sans son contenu.
+   */
+  filesPending: Set<string>;
 }
 
 function declarations(modules: readonly BackendModule[]): SharedContentDeclaration[] {
@@ -383,4 +398,231 @@ function messageOf(r: ContentResponse): string | null {
 /** Chemin d'un contenu au point. */
 export function contentPath(sha256: string, projectId: string): string {
   return `${CONTENT_ROUTE_PREFIX}${sha256}?projectId=${encodeURIComponent(projectId)}`;
+}
+
+/* ------------------------------------------------------------------ Fichiers gérés (C5, L4.7) */
+
+/**
+ * Requête au point pour un fichier géré : `projectId` `null` admis (une ligne héritée sans projet n'est jamais
+ * déposée ni servie — le point exige la clé (empreinte, projet)).
+ */
+export type ManagedRequest = (method: 'GET' | 'HEAD' | 'PUT', sha256: string, projectId: string | null, body?: Uint8Array) => Promise<ContentResponse>;
+
+function managedDecls(modules: readonly BackendModule[]): ManagedFilesDeclaration[] {
+  return modules.flatMap((m) => m.replication?.managedFiles ?? []);
+}
+
+/** Ligne d'une table `managedFiles` ramenée à sa référence de contenu. */
+interface ManagedRow {
+  path: string;
+  sha256: string;
+  size: number;
+  fileName: string | null;
+  projectId: string | null;
+}
+
+/** Référence stricte d'une ligne gérée ; `null` si la ligne ne porte pas une référence valable. */
+function managedRef(r: ManagedRow): FileRef | null {
+  const v = fileRefSchema.safeParse({ sha256: r.sha256, size: r.size, fileName: r.fileName ?? 'fichier' });
+  return v.success ? v.data : null;
+}
+
+/**
+ * Canal des fichiers gérés (C5, L4.7, arbitrage REP-20261009-0920) : mêmes routes `/v1/contents` que les contenus
+ * partagés, un seul magasin de l'espace, clé (empreinte, projet) lue dans `projectColumn` de la déclaration.
+ * - **Dépôt** (avant l'envoi des opérations) : contenu au magasin de ce poste, présence au point contrôlée par
+ *   `HEAD`, `PUT` si absent ; la ligne répliquée arrive avec l'opération qui la porte — un envoi attend tant que
+ *   le contenu n'est pas confirmé au point (`cycle.filesPending`, ordre gardé).
+ * - **Reprise de l'existant** (arbitrage point 2) : une ligne héritée dont le fichier est encore au chemin déclaré
+ *   est déposée au magasin (`files.stage`), empreinte et taille confirmées par la ligne ; un écart attend — le
+ *   poste retente tant qu'il en est l'origine plausible, jamais un écrasement.
+ * - **Réception** : `GET` pour une ligne dont le contenu manque au magasin (décision de lecture faite par le
+ *   point — lecteur du projet ou invité actif), puis **matérialisation** de tout fichier géré dont le contenu est
+ *   au magasin et le fichier absent du chemin déclaré (état initial, contenu reçu avant la ligne, fichier supprimé
+ *   localement). Le chemin déclaré est une donnée locale dérivée, jamais transportée.
+ * - **Rejeu** : `ensureForOp` garantit le contenu d'une référence captée avant son application (état transitoire,
+ *   nouvel essai à chaque synchronisation — `FilesPort.materialize`, « jamais un échec silencieux »).
+ */
+export class ManagedFiles {
+  constructor(
+    private readonly s: WorkspaceSession,
+    private readonly modules: readonly BackendModule[],
+    private readonly request: ManagedRequest,
+    /** Magasin des contenus de l'espace (`ctx.files`). */
+    private readonly files: FilesPort,
+  ) {}
+
+  private rowsOf(d: ManagedFilesDeclaration): ManagedRow[] {
+    return this.s.db.all<Record<string, unknown>>(`SELECT * FROM ${q(d.table)}`).flatMap((r) => {
+      const path = r[d.pathColumn];
+      const sha256 = r[d.sha256Column];
+      const size = r[d.sizeColumn];
+      const pid = d.projectColumn ? r[d.projectColumn] : null;
+      const name = r['file_name'];
+      if (typeof path !== 'string' || typeof sha256 !== 'string' || typeof size !== 'number') return [];
+      return [{ path, sha256, size, fileName: typeof name === 'string' && name !== '' ? name : null, projectId: typeof pid === 'string' ? pid : null }];
+    });
+  }
+
+  private has(ref: FileRef): boolean {
+    try {
+      return this.files.has(ref);
+    } catch {
+      return false;
+    }
+  }
+
+  /** Dépose les octets reçus dans le magasin par un fichier temporaire ; empreinte et taille confirmées. */
+  private async stageBytes(body: Uint8Array, ref: FileRef): Promise<boolean> {
+    const tmp = join(tmpdir(), `pos-managed-${newId()}`);
+    try {
+      writeFileSync(tmp, body);
+      const staged = await this.files.stage(tmp, { maxBytes: CONTENT_MAX_BYTES });
+      return staged.sha256 === ref.sha256 && staged.size === ref.size;
+    } catch {
+      return false;
+    } finally {
+      try {
+        unlinkSync(tmp);
+      } catch {
+        /* temporaire déjà retiré */
+      }
+    }
+  }
+
+  /**
+   * Dépôt des contenus des lignes gérées dont ce poste détient les octets. `HEAD` contrôle la présence au point —
+   * un contenu déjà déposé avant la perte du fichier local n'a pas à être redéposé — puis `PUT` du contenu du
+   * magasin. `404 unknown_project` au dépôt : projet pas encore connu du point, dépôt refait après l'envoi des
+   * opérations qui précèdent (`cycle.retryAfterPush`). Chaque empreinte non confirmée rejoint `filesPending`.
+   */
+  async deposit(cycle: ContentCycle, opts: { holder: string | null }): Promise<void> {
+    if (!opts.holder) return;
+    for (const d of managedDecls(this.modules)) {
+      for (const r of this.rowsOf(d)) {
+        const ref = managedRef(r);
+        if (!ref || r.projectId === null) continue;
+        let have = this.has(ref);
+        if (!have) {
+          // Reprise de l'existant : fichier hérité encore au chemin déclaré → déposé au magasin (empreinte confirmée).
+          try {
+            const abs = join(this.s.info.directory, ...r.path.split('/'));
+            if (statSync(abs).isFile()) {
+              const staged = await this.files.stage(abs, { maxBytes: CONTENT_MAX_BYTES });
+              have = staged.sha256 === ref.sha256 && staged.size === ref.size;
+            }
+          } catch {
+            have = false;
+          }
+        }
+        if (cycle.tokenRefused) {
+          cycle.filesPending.add(ref.sha256);
+          continue;
+        }
+        try {
+          const head = await this.request('HEAD', ref.sha256, r.projectId);
+          if (head.status === 200) continue;
+          if (refused(head.status)) {
+            cycle.tokenRefused = true;
+            cycle.filesPending.add(ref.sha256);
+            continue;
+          }
+          if (head.status !== 404 && head.status !== CONTENT_GONE_STATUS) {
+            cycle.filesPending.add(ref.sha256);
+            continue;
+          }
+          if (!have) {
+            cycle.filesPending.add(ref.sha256);
+            continue;
+          }
+          const put = await this.request('PUT', ref.sha256, r.projectId, readFileSync(this.files.pathOf(ref)));
+          if (put.status === 200) {
+            cycle.filesDeposited += 1;
+            continue;
+          }
+          const code = put.headers.get(POS_ERROR_HEADER) ?? '';
+          if (put.status === 404 && code === 'unknown_project') cycle.retryAfterPush = true;
+          if (refused(put.status)) cycle.tokenRefused = true;
+          cycle.filesPending.add(ref.sha256);
+        } catch {
+          cycle.filesPending.add(ref.sha256);
+        }
+      }
+    }
+  }
+
+  /**
+   * Vrai si une opération captée porte une référence dont le contenu n'est pas confirmé au point (`filesPending`)
+   * ou absent de ce poste — l'envoi attend (ordre gardé), jamais une opération qui annoncerait un contenu que le
+   * point ne peut pas servir.
+   */
+  blocksSend(params: unknown, cycle: ContentCycle): boolean {
+    return fileRefsOf(params).some((ref) => cycle.filesPending.has(ref.sha256) || !this.has(ref));
+  }
+
+  /**
+   * Références de fichier d'une opération reçue : toutes présentes au magasin avant le rejeu, reçues par `GET`
+   * sinon (empreinte et taille vérifiées). `false` : l'opération attend — le tirage s'arrête sur elle, ordre gardé ;
+   * jamais un rejeu sans le contenu qu'elle annonce.
+   */
+  async ensureForOp(params: unknown, cycle: ContentCycle): Promise<boolean> {
+    let ok = true;
+    for (const ref of fileRefsOf(params)) {
+      if (this.has(ref)) continue;
+      const pid = params && typeof params === 'object' && typeof (params as { projectId?: unknown }).projectId === 'string' ? (params as { projectId: string }).projectId : null;
+      let got = false;
+      if (pid !== null && !cycle.tokenRefused) {
+        try {
+          const res = await this.request('GET', ref.sha256, pid);
+          if (refused(res.status)) cycle.tokenRefused = true;
+          if (res.status === 200 && res.body.length === ref.size && sha(res.body) === ref.sha256) {
+            got = await this.stageBytes(res.body, ref);
+            if (got) cycle.filesReceived += 1;
+          }
+        } catch {
+          /* transport : nouvel essai à la prochaine synchronisation */
+        }
+      }
+      if (!got) {
+        ok = false;
+        cycle.filesPending.add(ref.sha256);
+      }
+    }
+    return ok;
+  }
+
+  /**
+   * Réception et pose des fichiers gérés : `GET` des contenus absents du magasin (sous le titulaire confirmé du
+   * jeton, comme les copies — jamais une demande pour les droits d'un autre compte), puis matérialisation de tout
+   * fichier dont le contenu est au magasin et le chemin déclaré absent — passe locale, faite sous tout compte.
+   */
+  async receive(holder: string | null, chosen: string | null, cycle: ContentCycle): Promise<void> {
+    for (const d of managedDecls(this.modules)) {
+      for (const r of this.rowsOf(d)) {
+        const ref = managedRef(r);
+        if (!ref) continue;
+        let have = this.has(ref);
+        if (!have && holder !== null && holder === chosen && r.projectId !== null && !cycle.tokenRefused) {
+          try {
+            const res = await this.request('GET', ref.sha256, r.projectId);
+            if (refused(res.status)) cycle.tokenRefused = true;
+            if (res.status === 200 && res.body.length === ref.size && sha(res.body) === ref.sha256 && (await this.stageBytes(res.body, ref))) {
+              have = true;
+              cycle.filesReceived += 1;
+            }
+          } catch {
+            /* point injoignable : nouvel essai au cycle suivant */
+          }
+        }
+        if (!have) continue;
+        if (existsSync(join(this.s.info.directory, ...r.path.split('/')))) continue;
+        try {
+          await this.files.materialize(ref, r.path);
+          cycle.filesMaterialized += 1;
+        } catch {
+          /* nouvel essai à la passe suivante */
+        }
+      }
+    }
+  }
 }

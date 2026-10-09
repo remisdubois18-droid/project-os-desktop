@@ -15,6 +15,7 @@ import { z } from 'zod';
 import type { Item, Proposal, Timestamp } from '../entities';
 import type { Issue } from '../errors';
 import type { StateCategory } from '../method';
+import { fileRefSchema } from '../capture';
 import { fieldValuesSchema, idSchema, noParams, revSchema, type ModuleApi } from './common';
 
 /* ------------------------------------------------------------------ Configuration (bloc `modules.meetings`) */
@@ -307,8 +308,22 @@ export const meetingsParams = {
   }),
   'meetings.removeParticipant': z.strictObject({ id: idSchema }),
 
-  /** Copie un fichier du poste dans l'espace (`files/meetings/<réunion>/`). */
-  'meetings.addAttachment': z.strictObject({ meetingId: idSchema, sourcePath: z.string().min(1).max(4096) }),
+  /**
+   * Pièce jointe d'une réunion (L4.7 — C5 « fichier par empreinte », arbitrage REP-20261009-0920 point 1).
+   * Deux formes, exactement une (départage fait par le gestionnaire) :
+   * - `sourcePath` : fichier de ce poste — forme de premier niveau seulement, jamais captée ni transportée
+   *   (motif « chemin local ») : le gestionnaire dépose le contenu dans le magasin (`files.stage`), puis
+   *   l'écriture est demandée par un appel capturable qui porte la référence (`outsideOperation`,
+   *   parcours écrit de `FilesPort.stage`) ;
+   * - `fileRef` + `projectId` : forme transportée et rejouée — référence stricte du contenu déjà déposé ;
+   *   `projectId` est la clé du contenu au point ((empreinte, projet)) et la colonne `project_id` de la ligne.
+   */
+  'meetings.addAttachment': z.strictObject({
+    meetingId: idSchema,
+    sourcePath: z.string().min(1).max(4096).optional(),
+    fileRef: fileRefSchema.optional(),
+    projectId: idSchema.optional(),
+  }),
   'meetings.removeAttachment': z.strictObject({ id: idSchema }),
 
   /** Alertes de doublon / contradiction pour un titre, sans rien écrire (saisie en cours). */
