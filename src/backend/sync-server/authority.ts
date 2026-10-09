@@ -19,7 +19,8 @@ import { join } from 'node:path';
 import type { BackendApp } from '../app/backend-app';
 import { PosError } from '../../core/contracts/errors';
 import { newId } from '../../core/domain/ids';
-import { analyzeDelete, CONTENT_GONE_STATUS, CONTENT_MAX_BYTES, POS_DELIVERIES_HEADER, analyzeTransition, analyzeUpdate, CONFLICT_KIND_LABELS, contentKeySchema, leaveRequestSchema, parseHlc, PULL_TARGET_BYTES, sameValue, registerRequestSchema, SYNC_CAP_LINK_END, type ConflictDetail, type CopyDocument, type ItemSnapshot, type LinkEndDocument, type UpdateAnalysis, pushRequestSchema, tokenRequestSchema, type PullResponse, type PullResponseV2, type PushOutcome, type PushResponse, type RegisterResponse, type RowScope, type SyncOperation } from '../../core/sync';
+import { analyzeDelete, CONTENT_GONE_STATUS, CONTENT_MAX_BYTES, POS_DELIVERIES_HEADER, analyzeTransition, analyzeUpdate, CONFLICT_KIND_LABELS, contentKeySchema, leaveRequestSchema, parseHlc, PULL_TARGET_BYTES, sameValue, registerRequestSchema, SYNC_CAP_LINK_END, type ConflictDetail, type CopyDocument, type ItemSnapshot, type LinkEndDocument, type PartialItemDocument, type PartialProjectDocument, type UpdateAnalysis, pushRequestSchema, tokenRequestSchema, type PullResponse, type PullResponseV2, type PushOutcome, type PushResponse, type RegisterResponse, type RowScope, type SyncOperation } from '../../core/sync';
+import type { ProjectReach } from '../../core/contracts/api/access';
 import { setAuthorityJournal, syncCapturePort } from '../modules/sync';
 import { accessService } from '../modules/access';
 import { linkEndFingerprint, linkEndOf } from '../modules/sync/link-ends';
@@ -747,6 +748,11 @@ export class PointAuthority implements SyncAuthority {
    * Capacités (`opts.caps`, lot L5-2 — en-tête `x-pos-caps` du tirage) : un nœud suivi annonçant `link-end` reçoit
    * les documents d'extrémité de remplacement (`linkEndCopies`) après les copies de réunion, dans la même borne
    * de 1000 ; un poste qui ne l'annonce pas reste sur la voie « invisible jusqu'au réalignement » (limite T1).
+   *
+   * Copies partielles de projets (lot L5-3b, `partialCopies`) : documents `project`/`item` des projets reçus « en
+   * partie » par le compte (`accountReach` = `partial`), servis après réunions et extrémités dans la même borne de
+   * 1000. Ils arrivent au **premier tirage** après la jonction ou le réalignement : l'état réduit ne les porte pas
+   * et `served_scope` n'en fait pas partie (règle B du lot L5-3).
    */
   pull(account: AuthorityAccount, after: number, opts?: { v2?: boolean; node?: string; caps?: readonly string[] }): Promise<PullResponse | PullResponseV2> {
     return Promise.resolve().then(() => {
@@ -779,7 +785,10 @@ export class PointAuthority implements SyncAuthority {
           node && served && (opts?.caps ?? []).includes(SYNC_CAP_LINK_END) && meetings.length < 1000
             ? this.linkEndCopies(account, node, last, new Set(served.projects), current, 1000 - meetings.length)
             : [];
-        const out: PullResponseV2 = { ops: ops as PullResponseV2['ops'], copies: [...meetings, ...linkEnds], last };
+        // Copies partielles de projets (lot L5-3b) : après réunions et extrémités, dans la borne restante.
+        const partials =
+          node && meetings.length + linkEnds.length < 1000 ? this.partialCopies(account, node, last, current, 1000 - meetings.length - linkEnds.length) : [];
+        const out: PullResponseV2 = { ops: ops as PullResponseV2['ops'], copies: [...meetings, ...linkEnds, ...partials], last };
         if (served && extended) {
           const next = [...extended].sort();
           if (next.length !== served.projects.length || next.some((p, i) => p !== served.projects[i])) this.writeServedScope(node!, { accountId: account.accountId, projects: next });
@@ -1146,6 +1155,130 @@ export class PointAuthority implements SyncAuthority {
     );
   }
 
+  /* ----------------------------------------- Copies partielles de projets (lot L5-3b, M111-1) */
+
+  /**
+   * Documents `project`/`item` des projets reçus « en partie » par le compte du jeton (Q-10 (ii), Q-11 :
+   * `accountReach` = `partial` — une lecture de portée type/objet, ou une lecture à règle « seulement mes
+   * éléments »), relevés à chaque tirage v2 avec nœud attribué. Un projet lu entier n'a jamais de copie (le réel
+   * prime, §D4 — il est servi par les opérations) ; `guest`/`none` non plus. Le document `project` (en-tête : nom,
+   * référence de méthode `{key, version}` lue au catalogue — `method_versions` est de portée espace) part d'abord,
+   * puis les documents `item` des **seuls objets que le compte lit** (`items.get` décidé objet par objet par le
+   * service d'accès, mêmes règles que l'API — la règle est évaluée sur les valeurs ; jamais un objet refusé).
+   * Un projet en partie dont **aucun** objet n'est lisible ne part pas : son document ne ferait que révéler
+   * nom et existence d'un projet dont `projects.get` serait refusé (une remise passée est retirée).
+   *
+   * Mémoire (`sync_state.partial_copies:<nœud>` — même discipline que `meeting_copies`, L4.4) : projet/objet →
+   * empreinte du document servi (les schémas ne portent aucun champ volatil de service — l'empreinte est le
+   * document entier) ; liée au compte ; effacée au `leave`. Une copie inchangée n'est pas réémise ; une copie
+   * servie dont l'objet sort de la règle, ou dont le projet quitte la portée `partial` (lecture entière gagnée —
+   * le réel prime et la copie est retirée — ou lecture perdue), est retirée (`withdraw` du même genre) — seule
+   * une remise connue est retirée. Borne des copies (`budget` — réunions et extrémités d'abord) : les documents
+   * non émis ne sont pas notés servis (réémis au tirage suivant), les retraits non émis gardent leur remise
+   * (réémis aussi). Arrivée : premier tirage après la jonction ou le réalignement — l'état réduit ne les porte
+   * pas et `served_scope` n'en fait pas partie (règle B).
+   */
+  private partialCopies(account: AuthorityAccount, node: string, seq: number, current: ReadonlySet<string>, budget: number): CopyDocument[] {
+    const access = accessService(this.app.requireSession());
+    const memory = this.partialCopyMemory(node, account.accountId);
+    const projects = new Map<string, string>();
+    const items = new Map<string, string>();
+    const copies: CopyDocument[] = [];
+    for (const projectId of this.allProjectIds()) {
+      // Projet lu entier par le compte : jamais de copie — les lignes réelles sont servies par les opérations.
+      if (current.has(projectId)) continue;
+      let reach: ProjectReach;
+      try {
+        reach = access.accountReach(account.accountId, projectId, this.app.modules);
+      } catch {
+        continue; // portée incalculable (donnée du point illisible) : rien de servi ; une remise est retirée.
+      }
+      if (reach !== 'partial') continue;
+      // Le document `project` ne part qu'avec au moins un objet lisible : sans lui, il ne ferait que
+      // révéler l'existence et le nom d'un projet dont `projects.get` serait refusé au compte (besoin
+      // d'en connaître strict — même borne que la surface arbitrée).
+      const idocs: { row: { id: string; ref: string; type_key: string; title: string }; doc: PartialItemDocument }[] = [];
+      for (const row of this.db.all<{ id: string; ref: string; type_key: string; title: string; fields: string; rev: number; updated_at: string }>(
+        'SELECT id, ref, type_key, title, fields, rev, updated_at FROM items WHERE project_id = ? AND deleted_at IS NULL ORDER BY id',
+        projectId,
+      )) {
+        // Décision par objet, mêmes règles que `items.get` (règle évaluée sur les valeurs) : jamais un refusé.
+        if (!access.accountReadsItem(account.accountId, row.id)) continue;
+        let fields: Record<string, unknown>;
+        try {
+          fields = JSON.parse(row.fields) as Record<string, unknown>;
+        } catch {
+          continue; // ligne illisible (anomalie du point) : jamais servie ; une remise est retirée ci-dessous.
+        }
+        idocs.push({ row, doc: { id: row.id, projectId, ref: row.ref, typeKey: row.type_key, title: row.title, fields, rev: Number(row.rev), updatedAt: row.updated_at } });
+      }
+      if (!idocs.length) continue;
+      const p = this.db.get<{ name: string; method_key: string; method_version: string }>('SELECT name, method_key, method_version FROM projects WHERE id = ?', projectId)!;
+      const pdoc: PartialProjectDocument = { projectId, name: p.name, methodPart: { key: p.method_key, version: p.method_version } };
+      projects.set(projectId, digest(JSON.stringify(pdoc)));
+      if (memory.projects.get(projectId) !== projects.get(projectId)) copies.push({ kind: 'project', id: projectId, seq, document: pdoc });
+      for (const { doc: idoc } of idocs) {
+        items.set(idoc.id, digest(JSON.stringify(idoc)));
+        if (memory.items.get(idoc.id) !== items.get(idoc.id)) copies.push({ kind: 'item', id: idoc.id, seq, document: idoc });
+      }
+    }
+    for (const id of [...memory.projects.keys()].sort()) {
+      if (!projects.has(id)) copies.push({ kind: 'withdraw', copyKind: 'project', id, seq });
+    }
+    for (const id of [...memory.items.keys()].sort()) {
+      if (!items.has(id)) copies.push({ kind: 'withdraw', copyKind: 'item', id, seq });
+    }
+    // Borne des copies de la réponse (réunions et extrémités d'abord) : les documents non émis ne sont pas notés
+    // servis (réémis au tirage suivant) ; les retraits non émis gardent leur remise en mémoire (réémis aussi).
+    let emitted = copies;
+    if (copies.length > budget) {
+      emitted = copies.slice(0, Math.max(0, budget));
+      for (const c of copies.slice(Math.max(0, budget))) {
+        if (c.kind === 'project') projects.delete(c.id);
+        else if (c.kind === 'item') items.delete(c.id);
+        else if (c.kind === 'withdraw' && c.copyKind === 'project') projects.set(c.id, memory.projects.get(c.id)!);
+        else if (c.kind === 'withdraw') items.set(c.id, memory.items.get(c.id)!);
+      }
+    }
+    this.writePartialCopyMemory(node, account.accountId, projects, items);
+    return emitted;
+  }
+
+  /** Mémoire de remise des copies partielles d'un nœud : projets/objets → empreinte du document servi. */
+  private partialCopyMemory(node: string, accountId: string): { projects: Map<string, string>; items: Map<string, string> } {
+    const projects = new Map<string, string>();
+    const items = new Map<string, string>();
+    const raw = this.db.get<{ value: string }>(`SELECT value FROM sync_state WHERE key = ?`, `partial_copies:${node}`);
+    if (!raw) return { projects, items };
+    try {
+      const v = JSON.parse(raw.value) as { accountId?: unknown; projects?: unknown; items?: unknown };
+      // Liée au compte attendu (comme `served_scope`) : une valeur d'un autre compte n'est jamais reprise.
+      if (v.accountId !== accountId) return { projects, items };
+      for (const [map, doc] of [
+        [projects, v.projects],
+        [items, v.items],
+      ] as const) {
+        if (doc && typeof doc === 'object' && !Array.isArray(doc)) for (const [id, fp] of Object.entries(doc)) if (typeof fp === 'string') map.set(id, fp);
+      }
+    } catch {
+      /* valeur illisible : mémoire vide, tout est re-servi */
+    }
+    return { projects, items };
+  }
+
+  /** Mémoire des copies partielles réécrite : ce que ce tirage sert (identifiants triés — valeur stable, durable). */
+  private writePartialCopyMemory(node: string, accountId: string, projects: Map<string, string>, items: Map<string, string>): void {
+    this.db.run(
+      `INSERT INTO sync_state (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+      `partial_copies:${node}`,
+      JSON.stringify({
+        accountId,
+        projects: Object.fromEntries([...projects].sort(([a], [b]) => a.localeCompare(b))),
+        items: Object.fromEntries([...items].sort(([a], [b]) => a.localeCompare(b))),
+      }),
+    );
+  }
+
   /**
    * Portée du dernier état initial servi au compte (`snap_scope:<compte>`), lue par l'inscription qui suit ; et, pour
    * un nœud lié (réalignement, L2-c), portée servie au nœud réécrite directement — la jonction elle-même n'a pas de
@@ -1273,13 +1406,53 @@ export class PointAuthority implements SyncAuthority {
   }
 
   /**
-   * Balayage limité (§9.1 point 3) : seuls les couples désignés par une ligne de partage non active, et que plus rien ne
-   * référence, sont retirés ; un contenu que rien ne déclare n'est jamais touché. Rend le nombre de couples retirés.
+   * Balayage limité (§9.1 point 3) : couples désignés par une ligne non active (partage ou fichier géré), et que
+   * plus rien ne référence — retirés du magasin du point. Rend le nombre de couples retirés.
+   * Orphelins du magasin (M114-1, lot L5-3b) : un couple qu'**aucune** déclaration ne désigne (dépôt suivi d'une
+   * opération refusée ou jamais poussée, ligne gérée retirée) est **marqué** à un balayage et retiré au suivant —
+   * délai de grâce : le dépôt d'un contenu précède l'opération qui le déclare, un balayage trop tôt le retirerait
+   * sous la ligne. La marque (`sync_state.sweep_orphans`, état du serveur seul) est réécrite à chaque passage :
+   * un couple redevenu référencé en est effacé.
    */
   sweepContents(): number {
     let n = 0;
-    for (const key of sweepCandidates(this.db, this.app.modules)) if (this.contents.remove(key.sha256, key.projectId)) n += 1;
+    const marked = this.sweepMarks();
+    const orphans: string[] = [];
+    const served: ContentKey[] = [];
+    for (const key of this.contents.keys()) {
+      if (contentReferenced(this.db, this.app.modules, key)) continue;
+      const k = `${key.sha256}\u0000${key.projectId}`;
+      orphans.push(k);
+      if (marked.has(k)) served.push(key);
+    }
+    const removed = new Set<string>();
+    for (const key of sweepCandidates(this.db, this.app.modules, served)) {
+      if (this.contents.remove(key.sha256, key.projectId)) {
+        n += 1;
+        removed.add(`${key.sha256}\u0000${key.projectId}`);
+      }
+    }
+    // Marques réécrites hors des couples qui viennent d'être retirés : jamais une marque morte.
+    this.writeSweepMarks(orphans.filter((k) => !removed.has(k)));
     return n;
+  }
+
+  /** Couples orphelins marqués au balayage précédent (`sync_state.sweep_orphans`, mémoire du point seule). */
+  private sweepMarks(): Set<string> {
+    const raw = this.db.get<{ value: string }>(`SELECT value FROM sync_state WHERE key = 'sweep_orphans'`);
+    if (!raw) return new Set();
+    try {
+      const v = JSON.parse(raw.value) as unknown;
+      return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+    } catch {
+      return new Set(); // valeur illisible : aucune marque — les orphelins sont re-marqués, jamais retirés à tort.
+    }
+  }
+
+  /** Marques réécrites : les orphelins de ce passage (un couple redevenu référencé est démarqué). */
+  private writeSweepMarks(marks: readonly string[]): void {
+    if (!marks.length) this.db.run(`DELETE FROM sync_state WHERE key = 'sweep_orphans'`);
+    else this.db.run(`INSERT INTO sync_state (key, value) VALUES ('sweep_orphans', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, JSON.stringify([...marks].sort()));
   }
 
   /**
@@ -1298,10 +1471,11 @@ export class PointAuthority implements SyncAuthority {
         // le détachement a réellement eu lieu — un « leave » désignant le nœud d'un autre compte (refusé ci-dessus)
         // ne doit jamais effacer la portée suivie de ce nœud (revue CTRL nº6, §c).
         this.db.run(`DELETE FROM sync_state WHERE key = ?`, `served_scope:${node}`);
-        // Mémoire de remise des copies de réunion (lot L4.4) et des extrémités de liens (lot L5-2) : plus de nœud
-        // attribué, plus de remise suivie.
+        // Mémoire de remise des copies de réunion (lot L4.4), des extrémités de liens (lot L5-2) et des copies
+        // partielles de projets (lot L5-3b) : plus de nœud attribué, plus de remise suivie.
         this.db.run(`DELETE FROM sync_state WHERE key = ?`, `meeting_copies:${node}`);
         this.db.run(`DELETE FROM sync_state WHERE key = ?`, `link_ends_served:${node}`);
+        this.db.run(`DELETE FROM sync_state WHERE key = ?`, `partial_copies:${node}`);
       }
       return { node, left: f.nodes.length !== before };
     });
