@@ -40,7 +40,12 @@ export const packsParams = {
     forms: z.array(z.string().min(1).max(80)).max(50),
     templates: z.array(z.strictObject({ templateId: z.string().min(1).max(64), versionId: z.string().min(1).max(64).optional() })).max(100),
   }),
-  /** Écrit une version de pack dans un fichier choisi par l'utilisateur (hors du dossier de l'espace). */
+  /**
+   * Écrit une version de pack dans un fichier choisi par l'utilisateur (hors du dossier de l'espace) ; un fichier
+   * existant n'est remplacé que si la personne l'a confirmé dans la fenêtre d'enregistrement (`overwrite`, venu de
+   * `shell.chooseSaveTarget` ; décision R-41, aide commune `export-target.ts`), de façon atomique ; dossier de
+   * destination absent : refus.
+   */
   'packs.export': z.strictObject({ key: packKey, version, path: pathSchema, overwrite: z.boolean().optional() }),
   /** Lit et vérifie un fichier de pack, sans rien modifier : aperçu, situation dans la bibliothèque. */
   'packs.read': z.strictObject({ path: pathSchema }),
@@ -130,7 +135,8 @@ export interface PacksResults {
   'packs.list': PackSummary[];
   'packs.get': PackDetail;
   'packs.create': PackDetail;
-  'packs.export': { path: string; checksum: string; bytes: number };
+  /** `replaced` : un fichier existant a été remplacé (remplacement confirmé, R-41). */
+  'packs.export': { path: string; checksum: string; bytes: number; replaced: boolean };
   'packs.read': PackFilePreview;
   'packs.import': { detail: PackDetail; created: boolean };
   'packs.resolveTemplates': TemplateRefResolution[];

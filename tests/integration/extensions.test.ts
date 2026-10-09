@@ -1,5 +1,5 @@
 /** Extensions déclaratives (UC-38) au niveau de l'API, sur un espace réel. */
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -258,6 +258,34 @@ describe('création d’une extension depuis l’espace (partage)', () => {
     expect(source.version).toBe('2.0.0');
     expect((await app.call('documents.listTemplates'))[0]).toMatchObject({ name: 'Compte rendu', scope: 'library' });
   });
+
+  it('destination : un fichier existant n’est remplacé que si la personne l’a confirmé (R-41, EC-51)', async () => {
+    await app.call('methods.importDefinition', { definition: neutralMethod('2.0.0', 'partage.suivi', 'Suivi partagé') });
+    const target = file('partage.posext');
+    const params = { targetPath: target, id: 'partage.suivi', name: 'Suivi partagé', version: '1.0.0', methods: [{ key: 'partage.suivi', version: '2.0.0' }], templates: [] };
+    // Création : `replaced` faux.
+    const first = await app.call('extensions.create', params);
+    expect(first).toMatchObject({ path: target, replaced: false });
+    const bytes = readFileSync(target);
+    // Sans confirmation : CONFLICT, archive intacte, aucune trace d'échec (refus avant tout export).
+    for (const overwrite of [undefined, false]) {
+      await expect(app.call('extensions.create', { ...params, ...(overwrite === undefined ? {} : { overwrite }) })).rejects.toMatchObject({ code: 'CONFLICT' });
+      expect(readFileSync(target)).toEqual(bytes);
+    }
+    expect((await app.call('history.list', { entityId: 'partage.suivi' })).filter((e) => e.action === 'extensions.create_failed')).toEqual([]);
+    // Confirmé : archive remplacée et valide, empreinte et `replaced` rendus, remplacement tracé.
+    const second = await app.call('extensions.create', { ...params, overwrite: true });
+    expect(second).toMatchObject({ path: target, replaced: true, sha256: sha256(readFileSync(target)) });
+    const created = (await app.call('history.list', { entityId: 'partage.suivi' })).filter((e) => e.action === 'extensions.created')[0]!;
+    expect(created.data).toMatchObject({ replaced: true });
+    const zip = ZipReader.open(target);
+    expect(zip.entries.map((e) => e.name)).toEqual(['extension.json', 'methods/partage.suivi-2.0.0.json']);
+    zip.close();
+    // Jamais dans l'espace, même confirmé ; dossier absent : refus lisible ; aucun temporaire laissé.
+    await expect(app.call('extensions.create', { ...params, targetPath: join(ws, 'x.posext'), overwrite: true })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(app.call('extensions.create', { ...params, targetPath: join(env.root, 'absent', 'x.posext') })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(readdirSync(env.root).filter((n) => n.includes('project-os-tmp'))).toEqual([]);
+  });
 });
 
 describe('absence d’extension', () => {
@@ -496,19 +524,23 @@ describe('relance 3 du moment C', () => {
   it('NOUVEAU-R2-1 : écriture impossible à la destination après l’export → `extensions.create_failed` inscrit, rien de partiel', async () => {
     await share();
     const target = file('bloquee.posext');
-    mkdirSync(`${target}${TEMP_SUFFIX}`); // temporaire du logiciel occupé par un dossier : l'écriture échoue après l'export
+    // Fichier existant protégé en écriture : le remplacement confirmé échoue au moment de la publication, après que
+    // l'archive a été construite — échec tracé, fichier de la personne intact, rien de partiel (R-41).
+    writeFileSync(target, 'archive à garder');
+    chmodSync(target, 0o444);
     await expect(
-      app.call('extensions.create', { targetPath: target, id: 'partage.suivi', name: 'Suivi partagé', version: '1.0.0', methods: [{ key: 'partage.suivi', version: '2.0.0' }], templates: [] }),
-    ).rejects.toThrow(/^Extension non créée : le fichier n’a pas pu être écrit à l’emplacement choisi .*Rien n’a été créé\.$/);
-    expect(existsSync(target)).toBe(false);
+      app.call('extensions.create', { targetPath: target, overwrite: true, id: 'partage.suivi', name: 'Suivi partagé', version: '1.0.0', methods: [{ key: 'partage.suivi', version: '2.0.0' }], templates: [] }),
+    ).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('protégé en écriture') });
+    chmodSync(target, 0o644);
+    expect(readFileSync(target, 'utf8')).toBe('archive à garder');
     const exported = await exportedEvents('partage.suivi@2.0.0');
     expect(exported).toHaveLength(1);
     const failed = (await app.call('history.list', { entityId: 'partage.suivi' })).find((e) => e.action === 'extensions.create_failed')!;
     expect(failed).toBeDefined();
     expect((failed.data as { path: string; summary: string }).path).toBe(target);
-    expect((failed.data as { summary: string }).summary).toMatch(/échouée.*aucune archive écrite/);
-    // Cause technique gardée dans la trace (NOUVEAU-R5-1) ; jamais montrée telle quelle à l'utilisateur.
-    expect((failed.data as { detail: string | null }).detail).toContain(`bloquee.posext${TEMP_SUFFIX}`);
+    expect((failed.data as { summary: string }).summary).toMatch(/échouée.*protégé en écriture.*aucune archive écrite/);
+    // Aucun temporaire de copie laissé (`<cible>.<aléa>.project-os-tmp`, propre à l'appel).
+    expect(readdirSync(env.root).filter((n) => n.startsWith('bloquee.posext.') && n.endsWith(TEMP_SUFFIX))).toEqual([]);
   });
 
   it('NOUVEAU-R2-3 : modèle présentant des problèmes (emplacement dans un lien) → création refusée sans rien écrire', async () => {
@@ -714,10 +746,11 @@ describe('relance 5 du moment C', () => {
     });
     await expect(
       app.call('extensions.create', { targetPath: target, id: 'partage.suivi', name: 'Suivi partagé', version: '1.0.0', methods: [{ key: 'partage.suivi', version: '2.0.0' }], templates: [] }),
-    ).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('rien n’a été créé ni remplacé') });
+    ).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('rien n’a été remplacé') });
     off();
     expect(readFileSync(target, 'utf8')).toBe('fichier apparu entre-temps');
-    expect(existsSync(`${target}${TEMP_SUFFIX}`)).toBe(false);
+    // Temporaire de copie propre à l'appel (`<cible>.<aléa>.project-os-tmp`) : retiré, aucun reste.
+    expect(readdirSync(env.root).filter((n) => n.startsWith('apparue.posext.') && n.endsWith(TEMP_SUFFIX))).toEqual([]);
     const actions = (await app.call('history.list', { entityId: 'partage.suivi' })).map((e) => e.action);
     expect(actions).toContain('extensions.create_failed');
   });

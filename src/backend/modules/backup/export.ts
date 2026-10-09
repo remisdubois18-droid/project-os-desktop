@@ -4,11 +4,11 @@
  * docs/chantiers/A-resilience.md. Lecture par les services du noyau ; aucune écriture dans l'espace.
  */
 import { createHash } from 'node:crypto';
-import { renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { statSync } from 'node:fs';
 import type { ExportResult } from '../../../core/contracts/api/backup';
 import type { HistoryEvent } from '../../../core/contracts/entities';
-import { PosError } from '../../../core/contracts/errors';
 import type { WorkspaceSession } from '../../workspace/session';
+import { writeExportFile, type ExportTarget } from '../../util/export-target';
 import { listManagedFiles } from './archive';
 import { throwIfAborted, yieldToLoop, type RunControl } from './operation';
 import { readRangeChunks } from './stream-zip';
@@ -57,7 +57,11 @@ function otherTables(s: WorkspaceSession): TableDump[] {
     });
 }
 
-export async function exportData(s: WorkspaceSession, destination: string, ctl?: RunControl): Promise<ExportResult> {
+/**
+ * Écrit l'export à la destination contrôlée par l'appelant (`prepareExportTarget`, décision R-41 : jamais dans
+ * l'espace ; remplacement atomique seulement s'il a été confirmé, `CONFLICT` sinon).
+ */
+export async function exportData(s: WorkspaceSession, target: ExportTarget, ctl?: RunControl): Promise<ExportResult> {
   const methods = s.methods.list({ includeDrafts: true }).map((m) => s.methods.get(m.key, m.version));
   const projects = s.projects.list().map(({ counts: _c, methodName: _m, ...p }) => p);
   const items = projects.flatMap((p) => s.items.list({ projectId: p.id, includeDeleted: true }));
@@ -105,17 +109,12 @@ export async function exportData(s: WorkspaceSession, destination: string, ctl?:
     files,
     tables,
   };
-  const tmp = `${destination}.tmp-${process.pid}`;
-  try {
-    writeFileSync(tmp, JSON.stringify(doc, null, 2), { encoding: 'utf8', flag: 'w' });
-    renameSync(tmp, destination);
-  } catch (e) {
-    rmSync(tmp, { force: true });
-    throw new PosError('VALIDATION', 'Impossible d’écrire l’export à l’emplacement choisi.', { destination, message: e instanceof Error ? e.message : String(e) });
-  }
+  // Écriture commune des exports (R-41) : création, ou remplacement atomique confirmé ; rien de partiel.
+  const written = writeExportFile(target, JSON.stringify(doc, null, 2), 'Impossible d’écrire l’export à l’emplacement choisi.');
   return {
-    path: destination,
-    size: statSync(destination).size,
+    path: written.path,
+    size: written.size,
+    replaced: written.replaced,
     counts: {
       methods: methods.length,
       projects: projects.length,

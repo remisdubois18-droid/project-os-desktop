@@ -631,4 +631,31 @@ describe('export lisible des données (D-02)', () => {
     expect((await app.call('history.list', { limit: 1 }))[0]).toMatchObject({ action: 'data.exported' });
     await expect(app.call('backup.exportData', { destination: join(dir, 'export.json') })).rejects.toMatchObject({ code: 'VALIDATION' });
   });
+
+  it('remplace un fichier existant seulement si la personne l’a confirmé (R-41, EC-51)', async () => {
+    const r = root();
+    const dir = join(r, 'espaces', 'e');
+    const app = makeApp(r, 'poste1');
+    await populate(app, dir);
+    const dest = join(r, 'sorties', 'export.json');
+    // Création : `replaced` faux.
+    const first = await app.call('backup.exportData', { destination: dest });
+    expect(first).toMatchObject({ path: dest, replaced: false });
+    // Fichier existant sans confirmation : CONFLICT, fichier intact, aucun temporaire laissé.
+    for (const overwrite of [undefined, false]) {
+      await expect(app.call('backup.exportData', { destination: dest, ...(overwrite === undefined ? {} : { overwrite }) })).rejects.toMatchObject({ code: 'CONFLICT' });
+      expect(JSON.parse(readFileSync(dest, 'utf8'))).toMatchObject({ format: 'project-os/export' });
+    }
+    // Remplacement confirmé : atomique, `replaced` rendu et tracé dans l'historique.
+    const second = await app.call('backup.exportData', { destination: dest, overwrite: true });
+    expect(second).toMatchObject({ path: dest, replaced: true });
+    expect(second.size).toBe(statSync(dest).size);
+    const lastExport = (await app.call('history.list', { limit: 1 }))[0]!;
+    expect(lastExport).toMatchObject({ action: 'data.exported', data: { replaced: true } });
+    // Destination dans l'espace : refusée, même confirmée ; dossier absent : refus lisible.
+    await expect(app.call('backup.exportData', { destination: join(dir, 'dedans.json'), overwrite: true })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(existsSync(join(dir, 'dedans.json'))).toBe(false);
+    await expect(app.call('backup.exportData', { destination: join(r, 'absent', 'export.json') })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(readdirSync(join(r, 'sorties')).filter((n) => n.includes('project-os-tmp'))).toEqual([]);
+  });
 });
