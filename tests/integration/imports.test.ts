@@ -4,7 +4,7 @@
  * contrôles bloquants et conditions de transition respectés, empreinte d'aperçu, projet clôturé refusé, nouveau
  * projet créé seulement à l'exécution, annulation d'un lot, compte rendu, documents, persistance après réouverture.
  */
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -425,6 +425,28 @@ describe('lots', () => {
     expect(await app.call('items.list', { projectId })).toEqual(items);
     expect(await app.call('imports.list', { projectId })).toEqual(lots);
     expect(await app.call('imports.get', { id: batch.id })).toEqual(detail);
+  });
+
+  it('compte rendu : un fichier existant n’est remplacé que si la personne l’a confirmé (R-41, EC-51)', async () => {
+    const path = writeLegacy();
+    const batch = await execute(path, await preview(path));
+    const out = join(env.root, 'compte-rendu.csv');
+    writeFileSync(out, 'fichier de la personne');
+    // Sans confirmation : CONFLICT, fichier intact (compatibilité : `overwrite` omis ou faux).
+    for (const overwrite of [undefined, false]) {
+      await expect(app.call('imports.exportReport', { id: batch.id, targetPath: out, ...(overwrite === undefined ? {} : { overwrite }) })).rejects.toMatchObject({ code: 'CONFLICT' });
+      expect(readFileSync(out, 'utf8')).toBe('fichier de la personne');
+    }
+    // Confirmé : remplacement atomique, `replaced` et métadonnées rendus.
+    const r = await app.call('imports.exportReport', { id: batch.id, targetPath: out, overwrite: true });
+    expect(r).toMatchObject({ path: out, replaced: true });
+    const text = readFileSync(out, 'utf8');
+    expect(text.startsWith('﻿Compte rendu d’import')).toBe(true);
+    expect(text).toContain('2;Créé;A-1;Recenser les besoins;');
+    // Jamais dans l'espace, même confirmé ; dossier absent : refus lisible ; aucun temporaire laissé.
+    await expect(app.call('imports.exportReport', { id: batch.id, targetPath: join(wsDir, 'x.csv'), overwrite: true })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(app.call('imports.exportReport', { id: batch.id, targetPath: join(env.root, 'absent', 'x.csv') })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(readdirSync(env.root).filter((n) => n.includes('project-os-tmp'))).toEqual([]);
   });
 
   it('les résultats de ligne sont immuables', async () => {

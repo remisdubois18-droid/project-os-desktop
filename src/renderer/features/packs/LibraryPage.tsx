@@ -16,9 +16,8 @@ import { useToast } from '../../components/toast';
 
 const FILTERS = [{ name: 'Pack d’éléments Project OS', extensions: ['json'] }];
 
-async function browse(kind: 'open' | 'save', defaultPath?: string): Promise<string | null> {
-  const opts = { title: kind === 'open' ? 'Choisir un pack d’éléments' : 'Exporter le pack d’éléments', filters: FILTERS, ...(defaultPath ? { defaultPath } : {}) };
-  return kind === 'open' ? call('shell.chooseFile', opts) : call('shell.chooseSaveFile', opts);
+async function browse(): Promise<string | null> {
+  return call('shell.chooseFile', { title: 'Choisir un pack d’éléments', filters: FILTERS });
 }
 
 /** Situation des modèles référencés : trouvé (empreinte identique) ou absent, avec les modèles de même nom proposés. */
@@ -209,22 +208,33 @@ function CreateDialog({ packs, onClose }: { packs: PackSummary[]; onClose: () =>
 function ExportDialog({ pack, onClose }: { pack: PackSummary; onClose: () => void }) {
   const toast = useToast();
   const [path, setPath] = useState('');
+  // Remplacement confirmé par la fenêtre du système (R-41) : il porte sur le nom choisi — un chemin retapé à la main
+  // n'est jamais confirmé ; le service refuse alors (`CONFLICT`, message affiché) et rien n'est remplacé.
+  const [confirmed, setConfirmed] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
-  const [existing, setExisting] = useState(false);
   const [busy, setBusy] = useState(false);
-  const run = async (overwrite: boolean) => {
+  const run = async () => {
     setBusy(true);
     setError(null);
     try {
-      const r = await call('packs.export', { key: pack.key, version: pack.version, path: path.trim(), overwrite });
-      toast.success(`Pack exporté : ${r.path}`);
+      const r = await call('packs.export', { key: pack.key, version: pack.version, path: path.trim(), overwrite: confirmed });
+      toast.success(`Pack exporté${r.replaced ? ' (fichier existant remplacé)' : ''} : ${r.path}`);
       onClose();
     } catch (e) {
-      const err = toApiError(e);
-      if (err.code === 'CONFLICT' && !overwrite) setExisting(true);
-      else setError(err);
+      setError(toApiError(e));
     } finally {
       setBusy(false);
+    }
+  };
+  const choose = async () => {
+    try {
+      const target = await call('shell.chooseSaveTarget', { title: 'Exporter le pack d’éléments', defaultPath: `${pack.key}-${pack.version}.json`, filters: FILTERS });
+      if (target) {
+        setPath(target.path);
+        setConfirmed(target.replaceConfirmed);
+      }
+    } catch (e) {
+      setError(toApiError(e));
     }
   };
   return (
@@ -232,32 +242,30 @@ function ExportDialog({ pack, onClose }: { pack: PackSummary; onClose: () => voi
       title={`Exporter « ${pack.name} » v${pack.version}`}
       onClose={onClose}
       footer={
-        existing ? (
-          <>
-            <Button onClick={() => setExisting(false)}>Choisir un autre fichier</Button>
-            <Button variant="danger" disabled={busy} onClick={() => void run(true)}>
-              Remplacer le fichier existant
-            </Button>
-          </>
-        ) : (
-          <>
-            <Button onClick={onClose}>Annuler</Button>
-            <Button variant="primary" disabled={busy || !path.trim()} onClick={() => void run(false)}>
-              Exporter
-            </Button>
-          </>
-        )
+        <>
+          <Button onClick={onClose}>Annuler</Button>
+          <Button variant="primary" disabled={busy || !path.trim()} onClick={() => void run()}>
+            Exporter
+          </Button>
+        </>
       }
     >
       <ErrorBanner error={error} />
       <p className="muted">Le fichier contient les éléments, les références de modèles (sans leurs fichiers), l’auteur et l’empreinte d’intégrité.</p>
       <FormField label="Fichier de destination" htmlFor="packs-export-path" hint={`Chemin complet, par exemple …/${pack.key}-${pack.version}.json`}>
         <div className="input-row">
-          <input id="packs-export-path" value={path} onChange={(e) => { setPath(e.target.value); setExisting(false); }} />
-          <Button onClick={() => void browse('save', `${pack.key}-${pack.version}.json`).then((p) => p && setPath(p))}>Parcourir…</Button>
+          <input
+            id="packs-export-path"
+            value={path}
+            onChange={(e) => {
+              setPath(e.target.value);
+              setConfirmed(false);
+            }}
+          />
+          <Button onClick={() => void choose()}>Parcourir…</Button>
         </div>
       </FormField>
-      {existing && <p className="banner banner-warning">Ce fichier existe déjà.</p>}
+      {confirmed && <p className="banner banner-info">Le fichier choisi existe déjà : vous avez confirmé son remplacement.</p>}
     </Modal>
   );
 }
@@ -319,7 +327,7 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
       <FormField label="Fichier du pack" htmlFor="packs-import-path">
         <div className="input-row">
           <input id="packs-import-path" value={path} onChange={(e) => setPath(e.target.value)} />
-          <Button onClick={() => void browse('open').then((x) => x && setPath(x))}>Parcourir…</Button>
+          <Button onClick={() => void browse().then((x) => x && setPath(x))}>Parcourir…</Button>
           <Button disabled={busy || !path.trim()} onClick={() => void read()}>
             Lire le pack
           </Button>

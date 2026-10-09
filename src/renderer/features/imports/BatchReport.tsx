@@ -24,14 +24,16 @@ export function BatchReport({ batch }: { batch: ImportBatchDetail }) {
   const exportReport = async () => {
     setError(null);
     try {
-      const target = await call('shell.chooseSaveFile', {
+      // Destination choisie par la fenêtre du système (R-41) : `replaceConfirmed` dit si la personne a confirmé le
+      // remplacement d'un fichier existant ; il est passé en `overwrite` au service, qui seul écrit.
+      const target = await call('shell.chooseSaveTarget', {
         title: 'Enregistrer le compte rendu d’import',
         defaultPath: `compte-rendu-import-${batch.fileName.replace(/\.[^.]+$/, '')}.csv`,
         filters: [{ name: 'CSV', extensions: ['csv'] }],
       });
       if (!target) return;
-      await call('imports.exportReport', { id: batch.id, targetPath: target });
-      toast.success('Compte rendu enregistré.');
+      const r = await call('imports.exportReport', { id: batch.id, targetPath: target.path, overwrite: target.replaceConfirmed });
+      toast.success(`Compte rendu enregistré${r.replaced ? ' : fichier existant remplacé' : ''}.`);
     } catch (e) {
       setError(toApiError(e));
     }

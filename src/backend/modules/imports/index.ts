@@ -20,7 +20,7 @@ export const importsModule: BackendModule = {
     'imports.list': (p) => service(ctx.requireSession()).list(p.projectId),
     'imports.get': (p) => service(ctx.requireSession()).get(p.id),
     'imports.revert': (p) => service(ctx.requireSession()).revert(p.id, p.reason),
-    'imports.exportReport': (p) => service(ctx.requireSession()).exportReport(p.id, p.targetPath),
+    'imports.exportReport': (p) => service(ctx.requireSession()).exportReport(p.id, p.targetPath, p.overwrite),
     'imports.scanDocuments': (p) => service(ctx.requireSession()).scanDocuments(p),
     'imports.recordDocuments': (p) => service(ctx.requireSession()).recordDocuments(p),
   }),

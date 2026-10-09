@@ -9,7 +9,7 @@ import { RestoreBackupDialog } from './RestoreBackupDialog';
 import { BACKUP_FILTERS, InspectionSummary, OperationProgress, SummaryLine, defaultBackupName, formatBytes, isCancelled, useBackupProgress } from './common';
 import './backup.css';
 
-type Result = { kind: 'created'; info: BackupInfo } | { kind: 'inspected'; info: BackupInspection } | { kind: 'exported'; path: string; size: number };
+type Result = { kind: 'created'; info: BackupInfo } | { kind: 'inspected'; info: BackupInspection } | { kind: 'exported'; path: string; size: number; replaced: boolean };
 
 export function BackupPage() {
   const ws = useQuery(() => call('workspace.current'), []);
@@ -60,15 +60,17 @@ export function BackupPage() {
 
   const exportData = () =>
     run('Export en cours…', async () => {
-      const destination = await call('shell.chooseSaveFile', {
+      // Destination choisie par la fenêtre du système (R-41) : `replaceConfirmed` dit si la personne a confirmé le
+      // remplacement d'un fichier existant ; il est passé en `overwrite` au service, qui seul écrit.
+      const target = await call('shell.chooseSaveTarget', {
         title: 'Exporter les données de l’espace (JSON)',
         defaultPath: defaultBackupName(ws.data?.name ?? 'Espace', 'json', 'export'),
         filters: [{ name: 'Export JSON', extensions: ['json'] }],
       });
-      if (!destination) return;
-      const r = await call('backup.exportData', { destination });
-      setResult({ kind: 'exported', path: r.path, size: r.size });
-      toast.success('Données exportées');
+      if (!target) return;
+      const r = await call('backup.exportData', { destination: target.path, overwrite: target.replaceConfirmed });
+      setResult({ kind: 'exported', path: r.path, size: r.size, replaced: r.replaced });
+      toast.success(`Données exportées${r.replaced ? ' : fichier existant remplacé' : ''}`);
     });
 
   return (
@@ -110,7 +112,9 @@ export function BackupPage() {
             <>
               <h2 id="backup-result-title">Données exportées</h2>
               <p className="backup-path">{result.path}</p>
-              <p>{formatBytes(result.size)} · format JSON documenté « project-os/export » v1</p>
+              <p>
+                {formatBytes(result.size)} · format JSON documenté « project-os/export » v1{result.replaced ? ' · fichier existant remplacé' : ''}
+              </p>
             </>
           )}
         </section>

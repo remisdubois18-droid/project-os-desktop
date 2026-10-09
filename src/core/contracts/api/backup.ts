@@ -39,8 +39,13 @@ export const backupParams = {
     directory: filePath,
     copy: z.strictObject({ name: z.string().trim().min(1).max(120).optional() }).optional(),
   }),
-  /** Export JSON lisible et documenté de toutes les données de l'espace ouvert (format `project-os/export` v1). */
-  'backup.exportData': z.strictObject({ destination: filePath }),
+  /**
+   * Export JSON lisible et documenté de toutes les données de l'espace ouvert (format `project-os/export` v1).
+   * Hors de l'espace ; un fichier existant n'est remplacé que si la personne l'a confirmé dans la fenêtre
+   * d'enregistrement (`overwrite`, venu de `shell.chooseSaveTarget` ; décision R-41, aide commune `export-target.ts`),
+   * de façon atomique ; dossier de destination absent : refus.
+   */
+  'backup.exportData': z.strictObject({ destination: filePath, overwrite: z.boolean().optional() }),
   /** Sauvegardes automatiques créées avant migration dans l'espace ouvert (plus récentes d'abord). */
   'backup.listAutomatic': noParams,
   /** Progression de l'opération longue en cours (sauvegarde, vérification, restauration, export), ou `null`. */
@@ -56,8 +61,13 @@ export const backupParams = {
   }),
   /** Valeurs disponibles pour les filtres du journal. */
   'backup.auditFacets': noParams,
-  /** Export CSV de tous les événements correspondant aux filtres. */
-  'backup.auditExportCsv': z.strictObject({ ...auditFilters, destination: filePath }),
+  /**
+   * Export CSV de tous les événements correspondant aux filtres, à l'emplacement choisi hors de l'espace ; un fichier
+   * existant n'est remplacé que si la personne l'a confirmé dans la fenêtre d'enregistrement (`overwrite`, venu de
+   * `shell.chooseSaveTarget` ; décision R-41, aide commune `export-target.ts`), de façon atomique ; dossier de
+   * destination absent : refus.
+   */
+  'backup.auditExportCsv': z.strictObject({ ...auditFilters, destination: filePath, overwrite: z.boolean().optional() }),
   /** Contrôle d'intégrité du journal : protections actives et continuité des numéros. */
   'backup.auditIntegrity': noParams,
 } as const;
@@ -112,6 +122,8 @@ export interface ExportResult {
   size: number;
   /** `tables` : tables reprises ligne à ligne (phases, jalons, références, données des modules ; écart EC-28). */
   counts: { methods: number; projects: number; items: number; links: number; proposals: number; events: number; files: number; tables: number };
+  /** `replaced` : un fichier existant a été remplacé (remplacement confirmé, R-41). */
+  replaced: boolean;
 }
 
 export interface AutomaticBackup {
@@ -175,7 +187,8 @@ export interface BackupResults {
   'backup.cancel': { cancelled: boolean };
   'backup.auditQuery': AuditPage;
   'backup.auditFacets': AuditFacets;
-  'backup.auditExportCsv': { path: string; rows: number };
+  /** `replaced` : un fichier existant a été remplacé (remplacement confirmé, R-41). */
+  'backup.auditExportCsv': { path: string; rows: number; replaced: boolean };
   'backup.auditIntegrity': AuditIntegrity;
 }
 
