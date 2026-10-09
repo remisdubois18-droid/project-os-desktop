@@ -219,6 +219,10 @@ describe('l’opération transporte le texte fusionné ; le rejeu le pose tel qu
     const draftB = (await b.call('meetings.get', { meetingId: m.meeting.id })).minutesDraft!;
     expect(draftB.rev).toBe(merged.rev);
     expect(draftB.sections).toEqual(merged.sections);
+    // Journal concordant (revue CTRL nº9, M110-1) : le rejeu écrit le même événement que l'origine —
+    // mêmes données de fusion, portées par les paramètres ré-ancrés de l'opération.
+    const histB = (await b.call('history.list', { entityId: m.meeting.id })).filter((e) => e.action === 'meetings.minutes_edited');
+    expect(histB.some((e) => (e.data as { baseRev?: number; mergedOntoRev?: number }).baseRev === draft.rev && (e.data as { mergedOntoRev?: number }).mergedOntoRev === first.rev)).toBe(true);
     // Les révisions intermédiaires ont été mémorisées par le rejeu aussi : une fusion ultérieure trouve sa base.
     const further = await b.call('meetings.saveMinutesDraft', { meetingId: m.meeting.id, rev: first.rev, sections: [{ key: 'participants', body: 'Note B' }] });
     expect(further.sections.find((s) => s.key === 'participants')!.body).toBe('Note B');

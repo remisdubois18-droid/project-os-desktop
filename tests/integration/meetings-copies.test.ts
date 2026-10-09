@@ -279,6 +279,15 @@ describe('copies de réunion servies par le point (L4.4) et lues au poste invit�
     const copy = await b.call('meetings.getGuestCopy', { meetingId: m1.id });
     expect(copy).toEqual(doc1);
     await rejects(b.call('meetings.getGuestCopy', { meetingId: '01990000-0000-7000-8000-00000000000c' }), 'NOT_FOUND');
+
+    // Attribution au compte (revue CTRL nº9, M109-1) : les copies sont remises au compte titulaire du jeton du
+    // nœud (Lou) ; le poste qui choisit un autre compte ne les lui présente pas.
+    await b.call('access.selectAccount', { accountId: bob.id });
+    expect(await b.call('meetings.listInvited', {})).toEqual([]);
+    await rejects(b.call('meetings.getGuestCopy', { meetingId: m1.id }), 'NOT_FOUND');
+    await b.call('access.selectAccount', { accountId: lou.id });
+    expect((await b.call('meetings.listInvited', {})).map((x) => x.meetingId)).toEqual([m1.id, m2.id].sort());
+
     // La copie ne rend ni la réunion ni le projet accessibles au poste invité : lecture seule par construction.
     await rejects(b.call('meetings.get', { meetingId: m1.id }), 'FORBIDDEN');
     await rejects(b.call('meetings.updateNotes', { meetingId: m1.id, generalNotes: 'Écriture refusée' }), 'FORBIDDEN');
