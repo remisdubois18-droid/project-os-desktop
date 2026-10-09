@@ -13,7 +13,7 @@
  * d'amorçage émet des jetons ; opérations d'un compte envoyées seulement avec le jeton de ce compte.
  */
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BackendApp } from '../app/backend-app';
@@ -99,17 +99,49 @@ export interface SyncAuthority {
   /** Sortie d'un poste (C7 (e)) : nœud détaché de son compte. */
   leave(account: AuthorityAccount, body: unknown): Promise<{ node: string; left: boolean }>;
   /** Contenus (C5, ADR-K8) : dépôt, lecture ou état, décidés pour le compte du jeton au moment de la demande. */
-  content(account: AuthorityAccount, method: 'PUT' | 'GET' | 'HEAD', sha256: string, projectId: string | null, body: Uint8Array | null): Promise<ContentReply>;
+  content(account: AuthorityAccount, method: 'PUT' | 'GET' | 'HEAD', sha256: string, projectId: string | null, body: ContentBody): Promise<ContentReply>;
+  /**
+   * Chemin d'un fichier temporaire du dossier des contenus du point (lot transport-flux, REP-20261009-2100) : le
+   * serveur y écrit le corps d'un `PUT` en flux — même volume que le magasin, rangement par renommage atomique.
+   */
+  contentTempFile(): string;
   revokeToken(body: unknown): Promise<{ accountId: string; revoked: boolean }>;
   /** Arrêt du point : ressources propres fermées (magasin des contenus, revue MC11-K-11). */
   close?(): void;
 }
+
+/**
+ * Balayage des contenus orphelins en durée réelle (arbitrage REP-20261009-2100-BALAYAGE-DUREE, lot L8) : le
+ * délai de grâce entre la première observation d'un orphelin et son retrait, en millisecondes. Par défaut
+ * sept jours ; réglable par `POS_SYNC_SWEEP_GRACE_HOURS` (heures entières, 1 à 8760).
+ */
+export const SWEEP_GRACE_DEFAULT_MS = 168 * 3_600_000;
+
+/**
+ * Délai de grâce lu dans l'environnement du processus du point : `POS_SYNC_SWEEP_GRACE_HOURS`, entier de 1 à
+ * 8760 heures ; absent ou invalide : 168 h — une valeur invalide est signalée sans empêcher le démarrage.
+ */
+export function readSweepGraceMs(env: NodeJS.ProcessEnv = process.env, warn: (message: string) => void = (m) => process.stderr.write(`${m}\n`)): number {
+  const raw = env.POS_SYNC_SWEEP_GRACE_HOURS;
+  if (raw === undefined || raw.trim() === '') return SWEEP_GRACE_DEFAULT_MS;
+  const hours = Number(raw);
+  if (!Number.isInteger(hours) || hours < 1 || hours > 8760) {
+    warn(`Réglage POS_SYNC_SWEEP_GRACE_HOURS invalide (« ${raw} » : entier entre 1 et 8760 attendu) — délai de grâce du balayage fixé à 168 heures.`);
+    return SWEEP_GRACE_DEFAULT_MS;
+  }
+  return hours * 3_600_000;
+}
+
+/** Une marque d'orphelin observée plus de cinq minutes dans le futur (horloge reculée) repart à maintenant. */
+const SWEEP_CLOCK_TOLERANCE_MS = 5 * 60_000;
 
 export class PointAuthority implements SyncAuthority {
   private chain: Promise<unknown> = Promise.resolve();
   readonly pointId: string;
   private readonly contents: ContentStore;
   private readonly tokensPath: string;
+  private readonly sweepNow: () => number;
+  private readonly sweepGraceMs: number;
 
   /**
    * @param app backend du point, espace d'équipe ouvert, compte d'administration choisi (sauvegardes de l'état initial)
@@ -120,7 +152,11 @@ export class PointAuthority implements SyncAuthority {
     dataDir: string,
     /** Taille visée d'une réponse de `GET /v1/ops` (réglable pour les essais). */
     private readonly pullTargetBytes: number = PULL_TARGET_BYTES,
+    /** Horloge et délai de grâce du balayage, injectables pour les essais (défaut : horloge réelle, réglage lu). */
+    sweep: { now?: () => number; graceMs?: number } = {},
   ) {
+    this.sweepNow = sweep.now ?? (() => Date.now());
+    this.sweepGraceMs = sweep.graceMs ?? readSweepGraceMs();
     this.tokensPath = join(dataDir, 'jetons-des-comptes.json');
     // Identité du point, tirée au premier démarrage, gardée dans son dossier (hors de l'espace) : un déménagement du
     // dossier entier la garde (C7 (d)).
@@ -135,7 +171,7 @@ export class PointAuthority implements SyncAuthority {
     // Balayage limité au démarrage (§9.1 point 3) : contenus d'un partage arrêté ou purgé que plus rien ne désigne
     // (point arrêté entre le rejeu et le retrait, ou magasin repris d'une sauvegarde plus ancienne). Simple nettoyage :
     // une erreur est consignée sans arrêter le point (revue MC36-KP-2) ; le `410` garantit déjà que rien n'est servi,
-    // nouvel essai au démarrage suivant.
+    // nouvel essai au passage horaire (`main.ts`) ou au démarrage suivant.
     try {
       this.sweepContents();
     } catch (e) {
@@ -1332,68 +1368,97 @@ export class PointAuthority implements SyncAuthority {
    * Contenus (C5 partie protocole, ADR-K8 (b3), ADK9-8) : octets adressés par leur empreinte et rattachés à un projet,
    * rangés hors de l'espace du point. Dépôt : compte qui écrit dans le projet, empreinte et taille vérifiées. Lecture et
    * état : compte qui **lit** le projet au moment de la demande (mêmes règles que l'API) ; chaque remise est tracée.
+   *
+   * Corps d'un `PUT` (lot transport-flux, REP-20261009-2100) : `{ file, size }` — temporaire du dossier des contenus
+   * écrit en flux par le serveur — ou `Uint8Array` d'un appel direct (essais), rangé dans un temporaire de la même
+   * façon ; l'empreinte est toujours calculée sur le fichier, en flux. Le fichier est consommé par le magasin au
+   * rangement, retiré en cas de refus.
    */
-  content(account: AuthorityAccount, method: 'PUT' | 'GET' | 'HEAD', sha256: string, projectId: string | null, body: Uint8Array | null): Promise<ContentReply> {
-    return this.exclusive(() => {
-      if (!contentKeySchema.safeParse(sha256).success) return reply(400, 'invalid_key', 'Empreinte SHA-256 attendue (64 caractères hexadécimaux minuscules).');
-      const access = accessService(this.app.requireSession());
-      if (method === 'PUT') {
-        if (!projectId) return reply(400, 'project_required', 'Projet du contenu exigé (paramètre « projectId »).');
-        if (!this.db.get('SELECT 1 AS x FROM projects WHERE id = ?', projectId)) return reply(404, 'unknown_project', 'Projet inconnu du point.');
-        if (!access.accountWritesProject(account.accountId, projectId)) return reply(403, 'no_write_access', `Le compte « ${account.accountName} » n’écrit pas dans ce projet : dépôt refusé.`);
-        const bytes = body ?? new Uint8Array();
-        // Borne de transport commune (L4.7) : les contenus partagés restent bornés à SHARED_CONTENT_MAX_BYTES par
-        // leur module ; les fichiers gérés (pièces jointes, 100 Mio) passent sous CONTENT_MAX_BYTES.
-        if (bytes.length > CONTENT_MAX_BYTES) return reply(413, 'too_large', `Contenu trop volumineux (limite : ${CONTENT_MAX_BYTES} octets).`);
-        if (ContentStore.digest(bytes) !== sha256) return reply(400, 'sha_mismatch', 'L’empreinte ne correspond pas au contenu reçu : dépôt refusé.');
-        const stored = this.contents.put(sha256, projectId, account.accountId, bytes);
-        // Dépôt d'un couple qu'une ligne non active désigne et que plus rien ne référence (revue MC36-KP-7, choix R-42) :
-        // retiré aussitôt, comme au balayage ; jamais gardé au point (ni dans ses sauvegardes) le temps qu'il tourne.
-        if (goneCode(this.db, this.app.modules, { sha256, projectId })) this.contents.remove(sha256, projectId);
-        return { status: 200, json: { ...stored } };
-      }
-      // Projets candidats : ceux du magasin et ceux des lignes de partage (un contenu retiré n'est plus au magasin).
-      const modules = this.app.modules;
-      const shared = sharedProjectsOf(this.db, modules, sha256);
-      const all = [...new Set([...this.contents.projectsOf(sha256), ...shared])];
-      const candidates = projectId ? all.filter((p) => p === projectId) : all;
-      // Décision de lecture d'abord (§9.1 point 6) : aucun projet lisible → `404`, jamais `410` ni `400` (existence non
-      // révélée, MC11-K-6, revue MC38-K36-1).
-      const readable = candidates.filter((p) => access.accountReadsProject(account.accountId, p));
-      if (!readable.length) {
-        // L4.7 : un invité actif d'une réunion dont une pièce jointe désigne l'empreinte lit le contenu sous le
-        // projet de la ligne gérée, sans lire le projet (`meetingGuests.guestsOf` — un compte retiré, délié ou
-        // désactivé n'y figure plus : `404`, jamais `410`).
-        const session = this.app.requireSession();
-        const port = this.app.modules.find((m) => m.meetingGuests)?.meetingGuests ?? null;
-        if (port) {
-          for (const r of managedRowsOf(this.db, modules, sha256)) {
-            if (r.projectId === null || !candidates.includes(r.projectId)) continue;
-            if (port.guestsOf(session, r.id).includes(account.accountId)) readable.push(r.projectId);
+  content(account: AuthorityAccount, method: 'PUT' | 'GET' | 'HEAD', sha256: string, projectId: string | null, body: ContentBody): Promise<ContentReply> {
+    return this.exclusive(async () => {
+      // Corps en temporaire du dossier des contenus (jamais accumulé en mémoire) : `{file}` vient du serveur et est
+      // suivi dès l'entrée — un refus précoce le retire aussi ; un `Uint8Array` d'appel direct y est rangé après
+      // les contrôles d'accès. Rangé par renommage atomique au dépôt, retiré sur tout refus ou erreur.
+      let file: string | null = body !== null && !(body instanceof Uint8Array) ? body.file : null;
+      let consumed = false;
+      try {
+        if (!contentKeySchema.safeParse(sha256).success) return reply(400, 'invalid_key', 'Empreinte SHA-256 attendue (64 caractères hexadécimaux minuscules).');
+        const access = accessService(this.app.requireSession());
+        if (method === 'PUT') {
+          if (!projectId) return reply(400, 'project_required', 'Projet du contenu exigé (paramètre « projectId »).');
+          if (!this.db.get('SELECT 1 AS x FROM projects WHERE id = ?', projectId)) return reply(404, 'unknown_project', 'Projet inconnu du point.');
+          if (!access.accountWritesProject(account.accountId, projectId)) return reply(403, 'no_write_access', `Le compte « ${account.accountName} » n’écrit pas dans ce projet : dépôt refusé.`);
+          if (file === null) file = this.contents.stageBytes(body instanceof Uint8Array ? body : new Uint8Array());
+          // Borne de transport commune (L4.7) : les contenus partagés restent bornés à SHARED_CONTENT_MAX_BYTES par
+          // leur module ; les fichiers gérés (pièces jointes, 100 Mio) passent sous CONTENT_MAX_BYTES.
+          const announced = body instanceof Uint8Array ? body.length : body === null ? 0 : body.size;
+          if (announced > CONTENT_MAX_BYTES) return reply(413, 'too_large', `Contenu trop volumineux (limite : ${CONTENT_MAX_BYTES} octets).`);
+          const actual = await ContentStore.fileDigest(file);
+          if (actual.size !== announced || actual.sha256 !== sha256) return reply(400, 'sha_mismatch', 'L’empreinte ne correspond pas au contenu reçu : dépôt refusé.');
+          const s = this.contents.putFile(sha256, projectId, account.accountId, file);
+          consumed = true;
+          // Dépôt d'un couple qu'une ligne non active désigne et que plus rien ne référence (revue MC36-KP-7, choix R-42) :
+          // retiré aussitôt, comme au balayage ; jamais gardé au point (ni dans ses sauvegardes) le temps qu'il tourne.
+          if (goneCode(this.db, this.app.modules, { sha256, projectId })) this.contents.remove(sha256, projectId);
+          return { status: 200, json: { ...s } };
+        }
+        // Projets candidats : ceux du magasin et ceux des lignes de partage (un contenu retiré n'est plus au magasin).
+        const modules = this.app.modules;
+        const shared = sharedProjectsOf(this.db, modules, sha256);
+        const all = [...new Set([...this.contents.projectsOf(sha256), ...shared])];
+        const candidates = projectId ? all.filter((p) => p === projectId) : all;
+        // Décision de lecture d'abord (§9.1 point 6) : aucun projet lisible → `404`, jamais `410` ni `400` (existence non
+        // révélée, MC11-K-6, revue MC38-K36-1).
+        const readable = candidates.filter((p) => access.accountReadsProject(account.accountId, p));
+        if (!readable.length) {
+          // L4.7 : un invité actif d'une réunion dont une pièce jointe désigne l'empreinte lit le contenu sous le
+          // projet de la ligne gérée, sans lire le projet (`meetingGuests.guestsOf` — un compte retiré, délié ou
+          // désactivé n'y figure plus : `404`, jamais `410`).
+          const session = this.app.requireSession();
+          const port = this.app.modules.find((m) => m.meetingGuests)?.meetingGuests ?? null;
+          if (port) {
+            for (const r of managedRowsOf(this.db, modules, sha256)) {
+              if (r.projectId === null || !candidates.includes(r.projectId)) continue;
+              if (port.guestsOf(session, r.id).includes(account.accountId)) readable.push(r.projectId);
+            }
+          }
+        }
+        if (!readable.length) return reply(404, 'unknown_content', 'Contenu inconnu du point (jamais déposé, ou retiré).');
+        // Contenu partagé lisible : le projet est exigé (la clé du contrat est le couple, revue MC36-KP-6, choix R-42).
+        if (!projectId && shared.length) return reply(400, 'project_required', 'Projet du contenu exigé (paramètre « projectId ») : la clé d’un contenu partagé est le couple (empreinte, projet).');
+        const served = readable.find((p) => this.contents.get(sha256, p) && !goneCode(this.db, modules, { sha256, projectId: p }));
+        if (!served) {
+          // Retrait d'après la ligne de partage, seulement si aucune ligne `active` ni aucun fichier géré ne désigne le couple.
+          for (const p of readable) {
+            const gone = goneCode(this.db, modules, { sha256, projectId: p });
+            if (gone) return reply(CONTENT_GONE_STATUS, gone, gone === 'share_stopped' ? 'Partage arrêté : contenu retiré du point.' : 'Partage purgé : contenu retiré du point.');
+          }
+          return reply(404, 'unknown_content', 'Contenu inconnu du point (jamais déposé, ou retiré).');
+        }
+        const stored = this.contents.get(sha256, served)!;
+        if (method === 'HEAD') {
+          // Nombre de remises (K-14) : pour le déposant ou un administrateur de l'espace seulement.
+          const sees = this.contents.depositor(sha256, served) === account.accountId || access.accountManagesWorkspace(account.accountId);
+          return { status: 200, headers: { 'x-pos-content-size': String(stored.size), 'x-pos-project': served, ...(sees ? { [POS_DELIVERIES_HEADER]: String(this.contents.deliveries(sha256, served)) } : {}) } };
+        }
+        this.contents.recordDelivery(sha256, served, account.accountId);
+        // Octets servis par flux de fichier (lot transport-flux) : le serveur lit `file` morceau par morceau.
+        return { status: 200, file: stored.file, size: stored.size, headers: { 'x-pos-project': served } };
+      } finally {
+        if (!consumed && file !== null) {
+          try {
+            unlinkSync(file);
+          } catch {
+            /* temporaire déjà retiré */
           }
         }
       }
-      if (!readable.length) return reply(404, 'unknown_content', 'Contenu inconnu du point (jamais déposé, ou retiré).');
-      // Contenu partagé lisible : le projet est exigé (la clé du contrat est le couple, revue MC36-KP-6, choix R-42).
-      if (!projectId && shared.length) return reply(400, 'project_required', 'Projet du contenu exigé (paramètre « projectId ») : la clé d’un contenu partagé est le couple (empreinte, projet).');
-      const served = readable.find((p) => this.contents.get(sha256, p) && !goneCode(this.db, modules, { sha256, projectId: p }));
-      if (!served) {
-        // Retrait d'après la ligne de partage, seulement si aucune ligne `active` ni aucun fichier géré ne désigne le couple.
-        for (const p of readable) {
-          const gone = goneCode(this.db, modules, { sha256, projectId: p });
-          if (gone) return reply(CONTENT_GONE_STATUS, gone, gone === 'share_stopped' ? 'Partage arrêté : contenu retiré du point.' : 'Partage purgé : contenu retiré du point.');
-        }
-        return reply(404, 'unknown_content', 'Contenu inconnu du point (jamais déposé, ou retiré).');
-      }
-      const stored = this.contents.get(sha256, served)!;
-      if (method === 'HEAD') {
-        // Nombre de remises (K-14) : pour le déposant ou un administrateur de l'espace seulement.
-        const sees = this.contents.depositor(sha256, served) === account.accountId || access.accountManagesWorkspace(account.accountId);
-        return { status: 200, headers: { 'x-pos-content-size': String(stored.size), 'x-pos-project': served, ...(sees ? { [POS_DELIVERIES_HEADER]: String(this.contents.deliveries(sha256, served)) } : {}) } };
-      }
-      this.contents.recordDelivery(sha256, served, account.accountId);
-      return { status: 200, bytes: Buffer.from(stored.data), headers: { 'x-pos-project': served } };
     });
+  }
+
+  /** Temporaire du dossier des contenus pour un corps `PUT` écrit en flux par le serveur (même volume : rangement atomique). */
+  contentTempFile(): string {
+    return this.contents.tempPath();
   }
 
   /**
@@ -1408,51 +1473,78 @@ export class PointAuthority implements SyncAuthority {
   /**
    * Balayage limité (§9.1 point 3) : couples désignés par une ligne non active (partage ou fichier géré), et que
    * plus rien ne référence — retirés du magasin du point. Rend le nombre de couples retirés.
-   * Orphelins du magasin (M114-1, lot L5-3b) : un couple qu'**aucune** déclaration ne désigne (dépôt suivi d'une
-   * opération refusée ou jamais poussée, ligne gérée retirée) est **marqué** à un balayage et retiré au suivant —
-   * délai de grâce : le dépôt d'un contenu précède l'opération qui le déclare, un balayage trop tôt le retirerait
-   * sous la ligne. La marque (`sync_state.sweep_orphans`, état du serveur seul) est réécrite à chaque passage :
-   * un couple redevenu référencé en est effacé.
+   * Orphelins du magasin (M114-1, lots L5-3b puis L8 — REP-20261009-2100-BALAYAGE-DUREE) : un couple
+   * qu'**aucune** déclaration ne désigne (dépôt suivi d'une opération refusée ou jamais poussée, ligne gérée
+   * retirée) est **marqué** à sa première observation (horodatage ISO dans `sync_state.sweep_orphans`, format
+   * v2) et retiré une fois le délai de grâce réellement écoulé (`maintenant − première observation ≥ délai`,
+   * l'expiration exacte retire) — le dépôt d'un contenu précède l'opération qui le déclare, un retrait trop tôt
+   * le retirerait sous la ligne. Une marque observée plus de cinq minutes dans le futur (horloge reculée)
+   * repart à maintenant : jamais un retrait prématuré. La marque est réécrite à chaque passage : un couple
+   * redevenu référencé en est effacé, jamais une marque morte.
    */
   sweepContents(): number {
     let n = 0;
-    const marked = this.sweepMarks();
-    const orphans: string[] = [];
-    const served: ContentKey[] = [];
+    const now = this.sweepNow();
+    const marks = this.sweepMarks(now);
+    const orphans = new Map<string, number>();
+    const expired: ContentKey[] = [];
     for (const key of this.contents.keys()) {
       if (contentReferenced(this.db, this.app.modules, key)) continue;
       const k = `${key.sha256}\u0000${key.projectId}`;
-      orphans.push(k);
-      if (marked.has(k)) served.push(key);
+      let first = marks.get(k);
+      if (first === undefined || first > now + SWEEP_CLOCK_TOLERANCE_MS) first = now;
+      orphans.set(k, first);
+      if (now - first >= this.sweepGraceMs) expired.push(key);
     }
     const removed = new Set<string>();
-    for (const key of sweepCandidates(this.db, this.app.modules, served)) {
+    for (const key of sweepCandidates(this.db, this.app.modules, expired)) {
       if (this.contents.remove(key.sha256, key.projectId)) {
         n += 1;
         removed.add(`${key.sha256}\u0000${key.projectId}`);
       }
     }
     // Marques réécrites hors des couples qui viennent d'être retirés : jamais une marque morte.
-    this.writeSweepMarks(orphans.filter((k) => !removed.has(k)));
+    this.writeSweepMarks(orphans, removed);
     return n;
   }
 
-  /** Couples orphelins marqués au balayage précédent (`sync_state.sweep_orphans`, mémoire du point seule). */
-  private sweepMarks(): Set<string> {
+  /**
+   * Premières observations des orphelins (`sync_state.sweep_orphans`, mémoire du point seule) : clé → instant
+   * (ms). Ancien format (tableau JSON de clés, avant le lot L8) : chaque clé reçoit « maintenant » — le délai
+   * part de la reprise. Valeur illisible : aucune marque — rien n'est retiré, les orphelins sont re-marqués.
+   */
+  private sweepMarks(now: number): Map<string, number> {
     const raw = this.db.get<{ value: string }>(`SELECT value FROM sync_state WHERE key = 'sweep_orphans'`);
-    if (!raw) return new Set();
+    const marks = new Map<string, number>();
+    if (!raw) return marks;
     try {
       const v = JSON.parse(raw.value) as unknown;
-      return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+      if (Array.isArray(v)) {
+        for (const k of v) if (typeof k === 'string') marks.set(k, now);
+      } else if (v !== null && typeof v === 'object' && (v as { v?: unknown }).v === 2) {
+        const orphans = (v as { orphans?: unknown }).orphans;
+        if (orphans !== null && typeof orphans === 'object') {
+          for (const [k, iso] of Object.entries(orphans as Record<string, unknown>)) {
+            const t = typeof iso === 'string' ? Date.parse(iso) : NaN;
+            marks.set(k, Number.isFinite(t) ? t : now);
+          }
+        }
+      }
     } catch {
-      return new Set(); // valeur illisible : aucune marque — les orphelins sont re-marqués, jamais retirés à tort.
+      /* valeur illisible : aucune marque — jamais un retrait à tort. */
     }
+    return marks;
   }
 
-  /** Marques réécrites : les orphelins de ce passage (un couple redevenu référencé est démarqué). */
-  private writeSweepMarks(marks: readonly string[]): void {
-    if (!marks.length) this.db.run(`DELETE FROM sync_state WHERE key = 'sweep_orphans'`);
-    else this.db.run(`INSERT INTO sync_state (key, value) VALUES ('sweep_orphans', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, JSON.stringify([...marks].sort()));
+  /** Marques réécrites (format v2 horodaté) : les orphelins de ce passage (un redevenu référencé est démarqué). */
+  private writeSweepMarks(orphans: ReadonlyMap<string, number>, removed: ReadonlySet<string>): void {
+    const entries = [...orphans].filter(([k]) => !removed.has(k)).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    if (!entries.length) this.db.run(`DELETE FROM sync_state WHERE key = 'sweep_orphans'`);
+    else {
+      const kept: Record<string, string> = {};
+      for (const [k, t] of entries) kept[k] = new Date(t).toISOString();
+      this.db.run(`INSERT INTO sync_state (key, value) VALUES ('sweep_orphans', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, JSON.stringify({ v: 2, orphans: kept }));
+    }
   }
 
   /**
@@ -1551,10 +1643,21 @@ export async function openPointWorkspace(app: BackendApp, dataDir: string, archi
   await app.call('access.selectAccount', { accountId: owner.id });
 }
 
-/** Réponse d'une route de contenus : JSON, octets, ou en-têtes seuls (`HEAD`). */
+/**
+ * Corps d'un `PUT` de contenus : octets d'un appel direct (compatibilité, rangés en temporaire par l'autorité) ou
+ * fichier temporaire du dossier des contenus écrit en flux par le serveur (lot transport-flux, REP-20261009-2100).
+ * Dans les deux cas `content()` en prend le relais : rangé au magasin ou retiré.
+ */
+export type ContentBody = Uint8Array | { file: string; size: number } | null;
+
+/** Réponse d'une route de contenus : JSON, fichier servi en flux (`file` + `size`), octets, ou en-têtes seuls (`HEAD`). */
 export interface ContentReply {
   status: number;
   json?: Record<string, unknown>;
+  /** Fichier des octets à servir en flux (GET, magasin v2) ; `size` : sa longueur annoncée (`content-length`). */
+  file?: string;
+  size?: number;
+  /** Octets en mémoire (forme historique ; le serveur la sert telle quelle si `file` est absent). */
   bytes?: Buffer;
   headers?: Record<string, string>;
 }

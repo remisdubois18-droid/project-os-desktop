@@ -33,10 +33,13 @@ describe('adresse du point', () => {
     expect(checkPointEndpoint('http://127.8.9.10:4000').ok).toBe(true);
   });
 
-  it('localhost en clair (M2R2-K-2) : contacté par 127.0.0.1, en-tête Host inchangé ; aucun autre cas', () => {
+  it('boucle locale en clair (M2R2-K-2, étendue aux littéraux au lot transport-flux) : localhost par 127.0.0.1, littéraux tels quels, en-tête Host inchangé ; aucun autre cas', () => {
     expect(plainLocalhostTarget('http://LOCALHOST:4000/v1/health')).toEqual({ host: '127.0.0.1', port: 4000, path: '/v1/health', hostHeader: 'localhost:4000' });
     expect(plainLocalhostTarget('http://localhost/v1/health')).toMatchObject({ host: '127.0.0.1', port: 80, hostHeader: 'localhost' });
-    for (const other of ['https://localhost:4000/v1/health', 'http://127.0.0.1:4000/v1/health', 'http://[::1]:4000/', 'http://point.localhost:4000/', 'illisible']) {
+    // Littéraux de boucle (même règle `isLoopbackHost` que `checkPointEndpoint`) : adresse écrite, `Host` saisi.
+    expect(plainLocalhostTarget('http://127.0.0.1:4000/v1/health')).toEqual({ host: '127.0.0.1', port: 4000, path: '/v1/health', hostHeader: '127.0.0.1:4000' });
+    expect(plainLocalhostTarget('http://[::1]:4000/')).toEqual({ host: '::1', port: 4000, path: '/', hostHeader: '[::1]:4000' });
+    for (const other of ['https://localhost:4000/v1/health', 'https://127.0.0.1:4000/v1/health', 'http://point.localhost:4000/', 'http://192.0.2.2:4000/', 'illisible']) {
       expect(plainLocalhostTarget(other), other).toBeNull();
     }
   });
