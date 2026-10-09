@@ -429,3 +429,12 @@ Premier `npm run verify` post-MC93/94/95 : 5 fichiers, 6 essais en echec (2922 r
 - **EC-61** : deja ecrite au chapitre 2 (encadre « Contenu complet » : export JSON et sauvegarde contiennent toutes les donnees de l'espace, y compris celles des autres comptes) — verifiee, conservee.
 - e2e complet par l'agent : 106/1 ignore ; `verifier-guide.mjs` vert (114 images citees) ; Chrome du poste employe pour la conversion WebP (Chromium Playwright non telecharge — meme code canvas que `reduire-captures.mjs`, consigne).
 - Reste : revue visuelle humaine des 10 images.
+
+### MC113 — L5-4 integre (`87905a54`, agent `c44bca6d`, worktree u-l34)
+
+- **Contrat additif** : `DependencyEnd.nature` (`'real' | 'replacement' | 'masked'` ; absent = `real`).
+- **Portefeuille** : `replacementEnd(LinkEnd)` borne a la charge D8 (reference, titre, etat, categorie, « supprime » — jamais projet, type ni dates) ; `buildEdges` construit l'arete sur `Link.toEnd` quand `to` est absent (le reel prime, D4) ; libelle .vsdx = charge + « hors de la copie detenue » ; `maskEnd` pose `nature: 'masked'`, `isMaskedEnd` admet marque + triplet neutre.
+- **Historique** : `withEnd` joint `data.toEnd` a la lecture (ajout seul preserve) ; `describeEvent` du portefeuille resout les deux extremites (reel puis charge marquee) ; renderer : `EndCell` sans bouton (`data-replacement-end`), `linkEventDetail` pour propres + entrants (EC-14).
+- **Complement de coordination** : carte « Dernieres modifications » du cockpit — `history-text.ts` decrit desormais un evenement lien avec `data.toEnd` marquee (le fichier appartient a la coordination, le lot l'avait signale hors portee).
+- Controle assemblage : **43/43** cibles (link-ends-portfolio 8/8, portfolio-extremite 7/7, dep-graph 5/5, link-ends 4/4, remise 4/4, mask 3/3, history-amont 4/4, portfolio 8/8) + history-libelles 6/6 + typecheck/frontieres 0. Agent : e2e portfolio/vsdx/history-amont 3/3.
+- Limites : evenement `deleted` dont l'extremite est partie en CASCADE retombe sur le libelle generique (la donnee n'existe plus) ; `data.toEnd` reflete l'etat a la lecture (`computedAt` le rappelle).
