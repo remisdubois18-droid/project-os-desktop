@@ -226,6 +226,9 @@ export class AccessService {
    */
   private assertDelegation(method: string, wanted: GrantedPermission[], verb: string, projectId: string | null): void {
     if (!this.isTeam() || wanted.length === 0) return;
+    // Rejeu reçu « le point fait foi » (lot L3.3) : la délégation a été vérifiée au point pour l'auteur de
+    // l'opération — un poste qui ne détient pas le projet ne la re-refuse pas.
+    if (this.receivedReplayCovers(projectId ? { projectId } : WORKSPACE_TARGET)) return;
     const state = this.load();
     const grantor = state.accounts.find((a) => a.id === this.s.actor.id) ?? null;
     const held = grantor ? heldPermissions(state, grantor.id) : [];
@@ -275,6 +278,23 @@ export class AccessService {
     if (!this.isTeam()) return null;
     if (this.s.callInfo().replayed) return this.load().accounts.find((a) => a.id === this.s.actor.id) ?? null;
     return this.currentAccount(profileId);
+  }
+
+  /**
+   * Rejeu reçu « le point fait foi » (lot L3.3 ; arbitrage REP-20261009-0940 §1-3) : vrai si l'appel en cours est
+   * le rejeu, sur ce poste, d'une opération reçue du point (`source` = `'received'`) dont la **portée transmise
+   * par l'opération** (`scopes` de `pulledOperationV2Schema`, propagée au contexte de rejeu — jamais déduite du
+   * nom de la méthode) couvre la cible : le point l'a déjà décidée pour le compte auteur, ce poste ne refait ni
+   * décision, ni délégation, ni résolution d'existence.
+   * Couverture : `workspace` couvre toute cible ; `project` la cible du même projet (une cible non résolue —
+   * projet ou objet absent de la copie — n'est couverte que par `workspace`) ; `account` ne couvre rien (donnée
+   * propre au compte du poste, jamais une cible d'accès). Rejeu local (`source` absente), rejeu au point ou
+   * portée non transmise : faux — les contrôles restent entiers.
+   */
+  private receivedReplayCovers(target: CallTarget): boolean {
+    const info = this.s.callInfo();
+    if (!info.replayed || info.replaySource !== 'received' || !info.replayScopes) return false;
+    return info.replayScopes.some((s) => s.kind === 'workspace' || (s.kind === 'project' && target.projectId === s.projectId));
   }
 
   /**
@@ -370,6 +390,10 @@ export class AccessService {
     if (!rule) throw new PosError('FORBIDDEN', `Opération refusée : « ${method} » est absente du catalogue des capacités.`, { capability: method });
     if (rule.status === 'always') return;
     const target = resolveCallTarget(rule.target, method, params, this.lookupWith(modules));
+    // Rejeu reçu « le point fait foi » (lot L3.3) : la portée transmise par l'opération couvre la cible — le point
+    // l'a décidée ; ni la décision, ni la délégation ni l'existence ne sont refaites sur ce poste (le rejeu local
+    // et une opération sans portée couvrante gardent tous leurs contrôles).
+    if (this.receivedReplayCovers(target)) return;
     const account = this.callerAccount(profile.id);
     // Revue R3-K-4, K-10 (a), M2R1-K-1 (a) : un refus ne nomme un projet (ni ne donne son identifiant) que si ce projet
     // figure dans la liste des projets du compte (même règle que `filterResult`) ; sinon message neutre. La trace du refus
@@ -512,6 +536,9 @@ export class AccessService {
    * **le projet de l'objet** (décision de `projects.get`), ou (c) le compte a « Lire les dépendances » attribué **sans
    * condition** et **sur ce projet précisément** (portée de projet). La règle ne dépend pas du projet demandé : le
    * portefeuille entier et l'onglet d'un projet masquent les mêmes objets.
+   * Exception (lot L5-5, arbitrage REP-20261009-0940 §4-5) : une **extrémité de remplacement** (charge D8 livrée par le
+   * lien — marque structurelle `link_ends`) n'est **jamais** re-masquée : son contenu est déjà la version autorisée
+   * minimale (Q-12/Q-13), livrée au poste précisément parce qu'il ne peut pas lire la cible.
    */
   maskDependencies(overview: DependencyOverview, profile: Actor): DependencyOverview {
     if (!this.isTeam()) return overview;
@@ -524,7 +551,23 @@ export class AccessService {
     };
     return maskDependencyOverview(
       overview,
-      (end) => this.decideFor('items.get', resolveTarget(itemsGet.target, { id: end.itemId }, this.lookup), account).allowed || readsProject(end.projectId),
+      (end) =>
+        this.isReplacementEnd(end.itemId) ||
+        this.decideFor('items.get', resolveTarget(itemsGet.target, { id: end.itemId }, this.lookup), account).allowed ||
+        readsProject(end.projectId),
+    );
+  }
+
+  /**
+   * Extrémité de remplacement reconnue par sa structure (lot L5-5) : une ligne `link_ends` désigne cet objet cible
+   * **et** `items` ne le détient pas — le vrai objet primerait dès qu'il est présent (§D4 ; même condition que
+   * `links.list`, `replacementEnds`). Son contenu (référence, titre, état — jamais de nom ni de statut de projet)
+   * est la charge minimale autorisée D8, servie par le lien : la masquer retirerait ce que le lien livre déjà.
+   */
+  private isReplacementEnd(itemId: string): boolean {
+    return !!this.s.db.get(
+      'SELECT 1 AS x FROM link_ends e WHERE e.item_id = ? AND NOT EXISTS (SELECT 1 FROM items i WHERE i.id = e.item_id) LIMIT 1',
+      itemId,
     );
   }
 
@@ -920,8 +963,14 @@ export class AccessService {
       if (p.grant.kind === 'capability' && !ACCESS_RULES.has(p.grant.method)) issues.push({ path, message: `Capacité inconnue : « ${p.grant.method} ».` });
       if (p.grant.kind === 'group' && !groups.has(p.grant.group)) issues.push({ path, message: `Groupe de capacités inconnu : « ${p.grant.group} ».` });
       const projectId = p.scope.kind === 'project' ? p.scope.projectId : p.scope.kind === 'type' ? p.scope.projectId : undefined;
-      if (projectId && !this.lookup.isProject(projectId)) issues.push({ path, message: `Projet introuvable : ${projectId}.` });
-      if (p.scope.kind === 'object' && !this.lookup.item(p.scope.objectId) && !this.lookup.isProject(p.scope.objectId) && !this.lookup.projectOfEntity(p.scope.objectId)) {
+      if (projectId && !this.lookup.isProject(projectId) && !this.receivedReplayCovers({ projectId })) issues.push({ path, message: `Projet introuvable : ${projectId}.` });
+      if (
+        p.scope.kind === 'object' &&
+        !this.lookup.item(p.scope.objectId) &&
+        !this.lookup.isProject(p.scope.objectId) &&
+        !this.lookup.projectOfEntity(p.scope.objectId) &&
+        !this.receivedReplayCovers(WORKSPACE_TARGET)
+      ) {
         issues.push({ path, message: `Objet introuvable : ${p.scope.objectId}.` });
       }
     });
@@ -1106,7 +1155,9 @@ export class AccessService {
       if (!account) throw new PosError('NOT_FOUND', 'Compte introuvable.');
       const role = state.roles.find((r) => r.id === roleId);
       if (!role) throw new PosError('NOT_FOUND', 'Rôle introuvable.');
-      if (scope.kind === 'project' && !this.lookup.isProject(scope.projectId)) throw new PosError('NOT_FOUND', 'Projet introuvable.');
+      // Existence du projet cible : pas re-vérifiée pour un rejeu reçu couvrant la cible (lot L3.3, « le point
+      // fait foi » — un poste qui ne détient pas le projet applique quand même l'attribution décidée au point).
+      if (scope.kind === 'project' && !this.lookup.isProject(scope.projectId) && !this.receivedReplayCovers({ projectId: scope.projectId })) throw new PosError('NOT_FOUND', 'Projet introuvable.');
       const dup = state.assignments.some(
         (a) => a.accountId === accountId && a.roleId === roleId && a.scope.kind === scope.kind && (scope.kind === 'workspace' || (a.scope.kind === 'project' && a.scope.projectId === scope.projectId)),
       );
