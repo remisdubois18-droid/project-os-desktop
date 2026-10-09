@@ -452,3 +452,11 @@ Premier `npm run verify` post-MC93/94/95 : 5 fichiers, 6 essais en echec (2922 r
 - Agent `34530ae0` : **L7** parcours complet R-48 (e2e/integration deux postes + invite + portee reduite), branche `devin/k-l7` (worktree q).
 - Agent `f7dcf14d` : **revue CTRL n9** de MC108-MC114 (lecture seule, worktree ctrl).
 - Exec : `verify` complet sur l'assemblage post-MC114 (journal `verify-mc114.log`).
+
+### MC115 — L7 integre (`af838d63`, agent `34530ae0`, worktree q-afef7f9ea98c)
+
+- **Preuve bout en bout R-48** : `tests/integration/collaboration-l7-preuve.test.ts` (369 lignes, ~80 assertions) — cinq applications backend reelles + point de synchronisation reel en boucle locale, requetes HTTP brutes relevees.
+- Les 8 points de l'arbitrage prouves : jonction reduite + reunion + piece jointe (`PUT` releve) ; lecteur B recoit tout ; invitee C non lectrice : copie en protocole 2 (0 op), document invite, octets sous son jeton, jamais le projet ; tiers : 404 sans devoiler ; compte rendu publie remis aux deux ; brouillon : fusion concurrente transportee (rejeu a l'octet identique) puis collision = CONFLICT lisible ; retrait de l'invitee : copie retiree, contenu 404 jamais 410 pour elle, 200 pour le lecteur ; extremites `link_ends` a l'etat initial et au tirage ; copies en lecture seule ; concordance B<->point et C<->point par `replicatedFingerprintsInScope`.
+- Aucun `src/**` modifie — la preuve n'a decouvert aucun defaut borne.
+- Controle assemblage : essai **1/1** rejoue vert ; `verify` complet post-MC114 (`verify-mc114.log`) : **3 080 vitest reussis, 72 ignores, 0 echec ; 108 e2e reussis, sortie 0**.
+- Limites assumees : boucle locale seule (deux machines reelles + HTTPS hors boucle = recette humaine) ; ecran invite non exerce (spec L3.4 dediee deja verte).
