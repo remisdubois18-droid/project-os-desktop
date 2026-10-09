@@ -5,13 +5,15 @@
  * décisions issues d'une réunion sont des propositions acceptées ou rejetées par un humain.
  * Toute écriture est transactionnelle et tracée dans l'historique (entité `meeting`).
  */
-import { existsSync, statSync, unlinkSync } from 'node:fs';
+import { existsSync, lstatSync, statSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import type { FileRef } from '../../../core/contracts/capture';
+import type { ApiResponse } from '../../../core/contracts/api';
 import {
   guestMeetingDocumentSchema,
   type AgendaPoint,
   type Attachment,
+  type AttachmentFile,
   type Attendance,
   type GuestMeetingDocument,
   type GuestMeetingSummary,
@@ -220,7 +222,16 @@ export class MeetingService {
    * par session (`session.service`) et peut y avoir été créé par le port des invités sans contexte de module :
    * `attachDeps` complète alors l'instance en place, idempotent.
    */
-  private deps: { files: FilesPort; call: (params: AttachmentRefCall) => Promise<Attachment> } | null = null;
+  private deps: {
+    files: FilesPort;
+    call: (params: AttachmentRefCall) => Promise<Attachment>;
+    /**
+     * Appel d'une méthode facultative du poste (`sync.fetchContent`, lot transport de K) : rendue par
+     * `ctx.app.invoke`, qui répond `UNSUPPORTED` tant que la méthode n'est pas branchée — jamais d'erreur
+     * attendue levée, la méthode est consommée défensivement (REP-20261009-2230, point 3).
+     */
+    invoke?: (method: string, params: unknown) => Promise<ApiResponse>;
+  } | null = null;
   attachDeps(deps: NonNullable<MeetingService['deps']>): void {
     this.deps = deps;
   }
@@ -339,17 +350,73 @@ export class MeetingService {
       .map(toParticipant);
   }
 
+  /** Référence du contenu de la ligne, reconstruite des colonnes de la ligne (C5) — aucun identifiant inventé. */
+  private attachmentRef(r: AttachmentRow): FileRef {
+    return { sha256: r.sha256, size: Number(r.size), fileName: r.file_name };
+  }
+
+  /**
+   * Contenu au magasin de l'espace de ce poste (`files/.contents`) : le fichier peut être reposé sans réseau.
+   * `files.has` peut refuser (magasin refusé, espace en cours de fermeture) : toute erreur vaut « absent » —
+   * un faux « rétablissable » promettrait une action impossible (revue de la décision REP-20261009-2130).
+   */
+  private restorable(r: AttachmentRow): boolean {
+    const files = this.deps?.files;
+    if (!files) return false;
+    try {
+      return files.has(this.attachmentRef(r));
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * État du fichier au chemin déclaré, relevé par `lstatSync` **sans suivre de lien** (REP-20261009-2130) :
+   * rien (`ENOENT`/`ENOTDIR`) → `missing` ; lien → `inaccessible` (les liens ne sont jamais ouverts) ; autre
+   * chose qu'un fichier ordinaire → `inaccessible` ; taille différente → `modified` ; sinon `available`.
+   * Relevé à chaque lecture, jamais stocké : la ligne répliquée seule ne dit pas que le fichier est là.
+   */
+  private fileStateOf(r: AttachmentRow, absolutePath: string): AttachmentFile {
+    let state: AttachmentFile['state'];
+    let detail: string | null = null;
+    try {
+      const st = lstatSync(absolutePath);
+      if (st.isSymbolicLink()) {
+        state = 'inaccessible';
+        detail = 'lien : jamais ouvert par Project OS';
+      } else if (!st.isFile()) {
+        state = 'inaccessible';
+        detail = 'n’est pas un fichier ordinaire';
+      } else if (st.size !== Number(r.size)) {
+        state = 'modified';
+      } else {
+        state = 'available';
+      }
+    } catch (e) {
+      const code = ioCode(e);
+      if (code === 'ENOENT' || code === 'ENOTDIR') {
+        state = 'missing';
+      } else {
+        state = 'inaccessible';
+        detail = `accès refusé ou fichier verrouillé (${code ?? 'erreur inconnue'})`;
+      }
+    }
+    return { state, restorable: this.restorable(r), detail };
+  }
+
   private toAttachment(r: AttachmentRow): Attachment {
+    const absolutePath = join(this.s.info.directory, ...r.relative_path.split('/'));
     return {
       id: r.id,
       meetingId: r.meeting_id,
       fileName: r.file_name,
       relativePath: r.relative_path,
-      absolutePath: join(this.s.info.directory, ...r.relative_path.split('/')),
+      absolutePath,
       size: Number(r.size),
       sha256: r.sha256,
       addedAt: r.added_at,
       addedBy: r.added_by,
+      file: this.fileStateOf(r, absolutePath),
     };
   }
 
@@ -876,6 +943,51 @@ export class MeetingService {
       /* fichier verrouillé par une autre application : la référence est retirée, le fichier reste sur le disque */
     }
     return null;
+  }
+
+  /**
+   * Rétablit le fichier d'une pièce jointe dont la ligne est connue mais le fichier absent
+   * (REP-20261009-2130) : repose le contenu du magasin de ce poste au chemin déclaré, jamais par-dessus un
+   * élément présent ni en modifiant la ligne. Réparation propre au poste : **aucune écriture en base**, aucun
+   * événement, opération jamais captée ; ouverte quel que soit le statut du projet (réparation locale, pas
+   * une modification du contenu synchronisé — `assertContentWritable` n'est volontairement pas exigé).
+   *
+   * Contenu absent du magasin : `sync.fetchContent` (méthode facultative de K, REP-20261009-2230 point 3) est
+   * tentée une fois — son absence (`UNSUPPORTED`) ou son refus laissent le refus « contenu absent » exact.
+   */
+  async restoreAttachmentFile(id: string): Promise<Attachment> {
+    const row = this.s.db.get<AttachmentRow>('SELECT * FROM meeting_attachments WHERE id = ?', id);
+    if (!row) throw new PosError('NOT_FOUND', 'Pièce jointe introuvable.', { id });
+    const current = this.toAttachment(row);
+    if (current.file.state === 'available' || current.file.state === 'modified') {
+      throw new PosError('CONFLICT', 'Le fichier de cette pièce jointe est présent : rien à rétablir.');
+    }
+    if (current.file.state === 'inaccessible') {
+      throw new PosError('CONFLICT', 'Un élément occupe le chemin de cette pièce jointe : rétablissement impossible sans l’écraser.');
+    }
+    const files = this.deps?.files ?? null;
+    let present = files ? this.restorable(row) : false;
+    if (!present && this.deps?.invoke) {
+      // Une seule tentative, seulement quand le contenu manque : la méthode de K dépose le contenu au
+      // magasin de l'espace ; un échec lisible est confirmé par la présence réelle au magasin, pas au
+      // simple succès de l'appel (la forme de la réponse peut précéder la livraison de la méthode).
+      const r = await this.deps.invoke('sync.fetchContent', { sha256: row.sha256, size: Number(row.size) });
+      if (r.ok && files) present = this.restorable(row);
+    }
+    if (!present || !files) {
+      throw new PosError('CONFLICT', 'Le contenu de cette pièce jointe n’est pas sur ce poste : il ne peut pas être rétabli ici.');
+    }
+    try {
+      await files.materialize(this.attachmentRef(row), row.relative_path);
+    } catch (e) {
+      // Le chemin s'est occupé entre le relevé et la pose : jamais d'écrasement (même refus qu'un chemin
+      // déjà occupé), sinon cause lisible — la ligne n'est en aucun cas modifiée ni retirée.
+      if (this.fileStateOf(row, current.absolutePath).state !== 'missing') {
+        throw new PosError('CONFLICT', 'Un élément occupe le chemin de cette pièce jointe : rétablissement impossible sans l’écraser.');
+      }
+      throw new PosError('INTERNAL', `Le rétablissement du fichier a échoué (${copyFailureReason(e)}) ; la pièce jointe n’a pas été modifiée.`, { cause: ioCode(e) });
+    }
+    return this.toAttachment(row);
   }
 
   /* ------------------------------------------------------------ Propositions (UC-33, UC-34, UC-35) */

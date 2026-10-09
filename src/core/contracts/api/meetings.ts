@@ -98,18 +98,36 @@ export interface Participant {
   accountId: string | null;
 }
 
+/**
+ * État du fichier d'une pièce jointe au chemin déclaré sur ce poste (REP-20261009-2130-C-PJ-INDISPONIBLE) :
+ * relevé sur le disque à chaque lecture, **jamais stocké ni synchronisé** — la ligne répliquée seule ne dit
+ * pas que le fichier est là (rejeu avant l'arrivée du contenu, retrait manuel, dossier déplacé).
+ */
+export type AttachmentFileState = 'available' | 'modified' | 'missing' | 'inaccessible';
+
+export interface AttachmentFile {
+  /** `available` : fichier ordinaire de la taille de la ligne ; `modified` : taille différente ; `missing` : rien au chemin ; `inaccessible` : chemin occupé, lien ou illisible. */
+  state: AttachmentFileState;
+  /** Contenu présent au magasin de ce poste (`files/.contents`) : le fichier peut être rétabli sans réseau. */
+  restorable: boolean;
+  /** Motif lisible pour `inaccessible`, sinon `null`. */
+  detail: string | null;
+}
+
 export interface Attachment {
   id: string;
   meetingId: string;
   fileName: string;
   /** Chemin relatif au dossier de l'espace (`files/meetings/…`). */
   relativePath: string;
-  /** Chemin absolu, pour `shell.openPath`. */
+  /** Chemin absolu, pour `shell.openPath` (uniquement quand `file.state` permet l'ouverture). */
   absolutePath: string;
   size: number;
   sha256: string;
   addedAt: Timestamp;
   addedBy: string;
+  /** État du fichier sur ce poste, relevé à chaque lecture. */
+  file: AttachmentFile;
 }
 
 export const ALERT_KINDS = ['duplicate_item', 'duplicate_proposal', 'already_decided'] as const;
@@ -325,6 +343,12 @@ export const meetingsParams = {
     projectId: idSchema.optional(),
   }),
   'meetings.removeAttachment': z.strictObject({ id: idSchema }),
+  /**
+   * Répare le fichier d'une pièce jointe dont la ligne est connue mais le fichier absent (REP-20261009-2130) :
+   * repose le contenu du magasin de ce poste au chemin déclaré. Réparation propre au poste : aucune ligne
+   * modifiée, aucun événement, jamais captée ; ouverte quel que soit le statut du projet.
+   */
+  'meetings.restoreAttachmentFile': z.strictObject({ id: idSchema }),
 
   /** Alertes de doublon / contradiction pour un titre, sans rien écrire (saisie en cours). */
   'meetings.checkProposal': z.strictObject({
@@ -391,6 +415,7 @@ export interface MeetingsResults extends MeetingsR48Results {
   'meetings.removeParticipant': null;
   'meetings.addAttachment': Attachment;
   'meetings.removeAttachment': null;
+  'meetings.restoreAttachmentFile': Attachment;
   'meetings.checkProposal': ProposalAlert[];
   'meetings.createProposal': MeetingProposal;
   'meetings.acceptProposal': { proposal: Proposal; item: Item };

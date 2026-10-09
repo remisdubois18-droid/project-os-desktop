@@ -358,7 +358,18 @@ describe('document invité (R-48, lot L4.3)', () => {
       agenda: [point('A-1 — Recenser les besoins', { itemId: 'id-secret', position: 1 }), point('Questions diverses', { position: 2 })],
       participants: [{ ...person('Ève', 'present'), member: true, accountId: 'acc-1', position: 1 }, { ...person('Libre', 'absent'), position: 2 }],
       attachments: [
-        { id: '01990000-0000-7000-8000-00000000000a', meetingId: 'm', fileName: 's.txt', relativePath: 'files/meetings/m/x-s.txt', absolutePath: 'C:/x', size: 3, sha256: 'a'.repeat(64), addedAt: 't', addedBy: 'u' },
+        {
+          id: '01990000-0000-7000-8000-00000000000a',
+          meetingId: 'm',
+          fileName: 's.txt',
+          relativePath: 'files/meetings/m/x-s.txt',
+          absolutePath: 'C:/x',
+          size: 3,
+          sha256: 'a'.repeat(64),
+          addedAt: 't',
+          addedBy: 'u',
+          file: { state: 'available', restorable: true, detail: null },
+        },
       ],
       produced: [producedItem],
       minutesDraft: {

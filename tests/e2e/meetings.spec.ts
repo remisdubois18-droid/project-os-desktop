@@ -7,7 +7,7 @@
  * UC couverts : UC-29, UC-30, UC-32, UC-33, UC-34, UC-35.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { writeFileSync } from 'node:fs';
+import { readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isoToday, launch, sandbox, shot } from './app';
 
@@ -360,5 +360,79 @@ test('réunion : alertes, correction publiée, reprise après fermeture, réunio
   await expect(again.getByRole('button', { name: /Publier la version/ })).toHaveCount(0);
   await expect(again.locator('details[data-version="2"]')).toBeVisible();
   await shot(page, 'c08-reunion-annulee');
+  await app.close();
+});
+
+/**
+ * REP-20261009-2130 : deux pièces jointes, une retirée du dossier de l'espace à la main — seule sa ligne
+ * porte « Fichier indisponible » avec « Ouvrir » désactivé ; « Rétablir le fichier » repose le contenu du
+ * magasin de l'espace et la ligne redevient disponible, sans que l'autre pièce n'ait bougé.
+ */
+test('réunion : pièce jointe supprimée du dossier est signalée, rétablie, et l’autre pièce reste intacte', async () => {
+  const s = sandbox();
+  const one = join(s.root, 'piece-une.txt');
+  const two = join(s.root, 'piece-deux.txt');
+  writeFileSync(one, 'Première pièce');
+  writeFileSync(two, 'Seconde pièce');
+
+  const { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Espace pièces');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace pièces'));
+  await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('radio', { name: /Méthode simple/ }).check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill('Projet pièces');
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+
+  await meetingsTab(page).click();
+  await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Objet').fill('Séance pièces');
+  await dialog.getByRole('button', { name: 'Planifier' }).click();
+  const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
+  await r1.getByRole('tab', { name: 'Tenue' }).click();
+  await r1.getByLabel('Chemin du fichier à joindre').fill(one);
+  await r1.getByRole('button', { name: 'Joindre' }).click();
+  await expect(r1.locator('li[data-attachment="piece-une.txt"]')).toBeVisible();
+  await r1.getByLabel('Chemin du fichier à joindre').fill(two);
+  await r1.getByRole('button', { name: 'Joindre' }).click();
+  await expect(r1.locator('li[data-attachment="piece-deux.txt"]')).toBeVisible();
+  await expect(r1.locator('li[data-attachment][data-file-state="available"]')).toHaveCount(2);
+
+  // Une seule pièce retirée du dossier de l'espace, à la main (la ligne répliquée reste).
+  const managed = join(s.workspaces, 'Espace pièces', 'files', 'meetings');
+  const meetingDir = readdirSync(managed)[0]!;
+  const gone = readdirSync(join(managed, meetingDir)).find((f) => f.endsWith('-piece-une.txt'))!;
+  unlinkSync(join(managed, meetingDir, gone));
+
+  // L'état est relevé à la lecture : recharger puis relire la réunion.
+  await page.reload();
+  await page.getByRole('button', { name: 'Projet pièces' }).first().click();
+  await meetingsTab(page).click();
+  await page.locator('.meetings-row[data-item-ref="R-1"]').click();
+  const again = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
+  await again.getByRole('tab', { name: 'Tenue' }).click();
+
+  const missing = again.locator('li[data-attachment="piece-une.txt"]');
+  await expect(missing).toHaveAttribute('data-file-state', 'missing');
+  await expect(missing).toContainText('Fichier indisponible');
+  await expect(missing).toContainText('son contenu est conservé par Project OS');
+  await expect(missing.getByRole('button', { name: 'Ouvrir' })).toBeDisabled();
+  const intact = again.locator('li[data-attachment="piece-deux.txt"]');
+  await expect(intact).toHaveAttribute('data-file-state', 'available');
+  await expect(intact.getByRole('button', { name: 'Ouvrir' })).toBeEnabled();
+  await expect(again.getByRole('heading', { name: /Pièces jointes \(2, dont 1 indisponible\)/ })).toBeVisible();
+  await shot(page, 'c09-piece-indisponible');
+
+  // « Rétablir le fichier » repose le contenu du magasin : la ligne redevient disponible.
+  await missing.getByRole('button', { name: 'Rétablir le fichier' }).click();
+  await expect(again.locator('li[data-attachment="piece-une.txt"]')).toHaveAttribute('data-file-state', 'available');
+  await expect(again.locator('li[data-attachment="piece-une.txt"]')).not.toContainText('Fichier indisponible');
+  await expect(again.locator('li[data-attachment="piece-une.txt"]').getByRole('button', { name: 'Ouvrir' })).toBeEnabled();
+  await expect(again.getByRole('heading', { name: /Pièces jointes \(2\)/ })).toBeVisible();
+  await expect(again.locator('li[data-attachment="piece-deux.txt"]')).toHaveAttribute('data-file-state', 'available');
+  await shot(page, 'c10-piece-retablie');
   await app.close();
 });
