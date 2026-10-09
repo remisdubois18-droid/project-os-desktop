@@ -797,3 +797,37 @@
   la barre latérale, pas le contenu détaillé de chaque écran) ; recette humaine Windows inchangée (Word, micro
   réel, dialogues natifs) ; captures `u1-*`, `u3-01`, `u3-03`, `u3-06`, `u3-07` produites mais non citées —
   disponibles dans `test-results/screens/` si un chapitre veut s’en servir plus tard.
+
+- 2026-10-09T08:2xZ : **mission locale (rôle S) — captures comptes/équipe/sync/réunions/import auditées, dérives
+  régénérées** — worktree `project-os-wt/ctrl-afef7f9ea98c`, branche `devin/s-captures-r48`, assemblage `e50759cd`.
+  Demande `REP-20261009-1000-S-CAPTURES` : `team-setup-04` montrait encore l'ancien refus (« …fournir son état
+  (HTTP 403) ») au lieu de « Le point refuse ce jeton : vérifiez son adresse et sa valeur. » ; audit borné des captures
+  comptes, équipe, hébergement, synchronisation, réunions, connecteurs et import ; écart EC-61 à documenter.
+  **Fait** : `node scripts/build.mjs` puis deux passages e2e des specs productrices des captures auditées, puis la
+  suite complète `node scripts/run-e2e.mjs` (`ELECTRON_RUN_AS_NODE` retiré de l'environnement de chaque commande,
+  `D:\Git\usr\bin` au `PATH` pour OpenSSL) : **106 réussis, 1 ignoré (attendu), 0 échec**, 6,6 min. Détection de
+  dérive par pixels >64 entre le PNG courant (réduit à 900 px) et le WebP du guide, croisée avec la variance mesurée
+  entre deux passages e2e : une dérive diffuse ≤0,3 % vient de l'anticrénelage et des données variables (jetons,
+  chemins temporaires, adresses, dates) ; une dérive concentrée en lignes denses signe un libellé changé.
+  **10 captures remplacées** (900 px, qualité 0,5, même conversion canvas que `reduire-captures.mjs`, Chrome du poste
+  — le Chromium de Playwright n'est pas téléchargé ici) : `team-setup-04-rejoint-depuis-accueil` (sous Windows le
+  coffre DPAPI est disponible : la jonction inscrit le poste et la capture montre « Point de synchronisation » ;
+  légende et paragraphe dits en conséquence), `access-03-apercu`, `access-05-consequences`, `hosting-01-jeton`,
+  `hosting-02-en-marche`, `h01-correspondances`, `h02-apercu`, `h03-compte-rendu`, `h07-documents`,
+  `h09-decisions`.
+  **Auditées sans remplacement** : `access-01`, `access-02`, `team-setup-01/02/03/05`, `sync-01`,
+  `sync-move-01/02`, `sync-leave-01/02`, `c01` à `c08`, `s-01`, `m05-capture`, `m08`, `h04`, `h06`,
+  `j01` à `j04` (`j02b` compris), `m05-webdav-politique` — la dérive mesurée s'explique par les données du
+  passage ou l'anticrénelage, pas par un changement d'écran. Les autres captures citées (hors périmètre de la demande)
+  sont produites par la suite complète et laissées telles quelles.
+  **EC-61** (`docs/coordination/ECARTS.md:71`) : la limite est déjà écrite au chapitre 2
+  (`02-espace-sauvegarde.md`, encadré « Contenu complet » : export JSON et sauvegarde contiennent toutes les données
+  de l'espace, y compris celles des autres comptes) et rappelée dans `etats.md` (UC-03) — auditée, conservée sans
+  modification ; l'aide d'export dans le produit relève d'un autre chantier (`src/**` hors mission).
+  **Vérifié** : `node docs/guide/verifier-guide.mjs` → « Guide : liens et images valides (114 images citées, 2,61
+  Mio ; 42 états identiques à STATUS.md ; 45 citations retrouvées ; 25 extraits du produit retrouvés ; référence
+  afef7f9) » ; `npm run typecheck` → code 0 ; `git diff --check` : rien ; seuls `docs/guide/**` modifiés (+ cette
+  fiche) ; rapport : `.git/devin-parallel/rapport-s-captures.txt`.
+  **Reste** : revue visuelle humaine des 10 images remplacées ; les captures non remplacées gardent les données
+  d'essai du passage du 2026-10-08 (dates, jetons, chemins) ; recette humaine Windows inchangée (Word, micro réel,
+  dialogues natifs).
