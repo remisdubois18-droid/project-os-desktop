@@ -88,6 +88,7 @@ export function projectFromCopy(doc: PartialProjectDocument): Project {
     updatedAt: '',
     updatedBy: '',
     rev: 1,
+    copy: true,
   };
 }
 
