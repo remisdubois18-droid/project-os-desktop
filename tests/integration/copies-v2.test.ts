@@ -264,21 +264,22 @@ describe('MC118b — copies v2, historique du point, contenus à la demande (REP
     expect(docC.attachments.map((x) => x.id)).toEqual([att.id]);
 
     // Pièce listée → récupérée au cache de la copie, octets conformes.
-    const fetched = (await c.x.call('sync.fetchCopyAttachment', { copyKind: 'meeting', copyId: meetingId, attachmentId: att.id })) as { path: string };
-    expect(fetched.path).toContain(`meeting-${meetingId}`);
-    expect(readFileSync(fetched.path, 'utf8')).toBe(PIECE);
+    const fetched = (await c.x.call('sync.fetchCopyAttachment', { copyKind: 'meeting', copyId: meetingId, attachmentId: att.id })) as { absolutePath: string };
+    expect(fetched.absolutePath).toContain(`meeting-${meetingId}`);
+    expect(readFileSync(fetched.absolutePath, 'utf8')).toBe(PIECE);
     // Seconde demande : le cache répond (chemin identique).
-    const again = (await c.x.call('sync.fetchCopyAttachment', { copyKind: 'meeting', copyId: meetingId, attachmentId: att.id })) as { path: string };
-    expect(again.path).toBe(fetched.path);
+    const again = (await c.x.call('sync.fetchCopyAttachment', { copyKind: 'meeting', copyId: meetingId, attachmentId: att.id })) as { absolutePath: string };
+    expect(again.absolutePath).toBe(fetched.absolutePath);
 
     // Pièce non listée par la copie → NOT_FOUND (aucune demande possible : identifiant jamais cherché).
     await rejects(c.x.call('sync.fetchCopyAttachment', { copyKind: 'meeting', copyId: meetingId, attachmentId: 'piece-inconnue' }), 'NOT_FOUND');
     // Copie inconnue → NOT_FOUND.
     await rejects(c.x.call('sync.fetchCopyAttachment', { copyKind: 'meeting', copyId: 'reunion-inconnue', attachmentId: att.id }), 'NOT_FOUND');
 
-    // Autre compte choisi que le titulaire du jeton (Mallory existe dans l'espace de C) → NOT_FOUND.
+    // Autre compte choisi que le titulaire du jeton (Mallory existe dans l'espace de C) → FORBIDDEN : la
+    // récupération se fait sous l'identité du titulaire, jamais sous un compte dont ce poste n'a pas le jeton.
     await c.x.call('access.selectAccount', { accountId: mallory.id });
-    await rejects(c.x.call('sync.fetchCopyAttachment', { copyKind: 'meeting', copyId: meetingId, attachmentId: att.id }), 'NOT_FOUND');
+    await rejects(c.x.call('sync.fetchCopyAttachment', { copyKind: 'meeting', copyId: meetingId, attachmentId: att.id }), 'FORBIDDEN');
     await c.x.call('access.selectAccount', { accountId: eve.id });
 
     // Hors ligne : le fichier déjà en cache s'ouvre encore (le point est arrêté plus bas — ici on vérifie
@@ -288,12 +289,12 @@ describe('MC118b — copies v2, historique du point, contenus à la demande (REP
     p.requireSession().db.run(`UPDATE meeting_attachments SET file_name = ? WHERE id = ?`, '../../evil\\name.txt', att.id);
     expect(await a.call('sync.syncNow')).toMatchObject({ ok: true }); // pas d'op : la ligne du point change sans écriture de A
     expect(await c.x.call('sync.syncNow')).toMatchObject({ ok: true }); // copie re-servie (empreinte différente)
-    const hostile = (await c.x.call('sync.fetchCopyAttachment', { copyKind: 'meeting', copyId: meetingId, attachmentId: att.id })) as { path: string };
-    const base = hostile.path.split(/[\\/]/).pop()!;
+    const hostile = (await c.x.call('sync.fetchCopyAttachment', { copyKind: 'meeting', copyId: meetingId, attachmentId: att.id })) as { absolutePath: string };
+    const base = hostile.absolutePath.split(/[\\/]/).pop()!;
     expect(base.startsWith(`${att.id}-`)).toBe(true);
     expect(base).not.toContain('..');
     expect(base).not.toContain('\\');
-    expect(hostile.path).toContain(`meeting-${meetingId}`);
+    expect(hostile.absolutePath).toContain(`meeting-${meetingId}`);
 
     // Copie remplacée sans la pièce (`removeAttachment`) : le fichier en cache est purgé.
     const doc1 = guestMeetingDocumentSchema.parse(JSON.parse(copyRows(c.x, 'meeting')[0]!.document));
@@ -304,7 +305,7 @@ describe('MC118b — copies v2, historique du point, contenus à la demande (REP
     expect(await c.x.call('sync.syncNow')).toMatchObject({ ok: true });
     const doc2 = guestMeetingDocumentSchema.parse(JSON.parse(copyRows(c.x, 'meeting')[0]!.document));
     expect(doc2.attachments).toEqual([]);
-    expect(existsSync(hostile.path)).toBe(false);
+    expect(existsSync(hostile.absolutePath)).toBe(false);
 
     // Remise d'une nouvelle pièce puis retrait de l'invitée : le dossier entier de la copie est purgé.
     const piece2 = { id: 'piece-2' };
@@ -320,8 +321,8 @@ describe('MC118b — copies v2, historique du point, contenus à la demande (REP
     expect(await c.x.call('sync.syncNow')).toMatchObject({ ok: true });
     const doc3 = guestMeetingDocumentSchema.parse(JSON.parse(copyRows(c.x, 'meeting')[0]!.document));
     expect(doc3.attachments.map((x) => x.id)).toEqual([piece2.id]);
-    const second = (await c.x.call('sync.fetchCopyAttachment', { copyKind: 'meeting', copyId: meetingId, attachmentId: piece2.id })) as { path: string };
-    expect(existsSync(second.path)).toBe(true);
+    const second = (await c.x.call('sync.fetchCopyAttachment', { copyKind: 'meeting', copyId: meetingId, attachmentId: piece2.id })) as { absolutePath: string };
+    expect(existsSync(second.absolutePath)).toBe(true);
 
     // Hors ligne (poste G configuré sur un port mort, copie détenue insérée à la main) : le fichier déjà en
     // cache s'ouvre sans demande ; une pièce non en cache répond une erreur de transport lisible.
@@ -339,8 +340,8 @@ describe('MC118b — copies v2, historique du point, contenus à la demande (REP
     const gCache = join(env.root, 'espaces', 'G', 'files', '.copies', `meeting-${meetingId}`);
     mkdirSync(gCache, { recursive: true });
     writeFileSync(join(gCache, `${piece2.id}-annexe.txt`), PIECE);
-    const offline = (await g.call('sync.fetchCopyAttachment', { copyKind: 'meeting', copyId: meetingId, attachmentId: piece2.id })) as { path: string };
-    expect(offline.path).toBe(join(gCache, `${piece2.id}-annexe.txt`));
+    const offline = (await g.call('sync.fetchCopyAttachment', { copyKind: 'meeting', copyId: meetingId, attachmentId: piece2.id })) as { absolutePath: string };
+    expect(offline.absolutePath).toBe(join(gCache, `${piece2.id}-annexe.txt`));
 
     // Le poste de Mallory (aucun accès) : jamais de copie → NOT_FOUND, sans cache créé.
     const e = await joinPoste('E', mallory.id, tokMallory);
@@ -350,6 +351,6 @@ describe('MC118b — copies v2, historique du point, contenus à la demande (REP
     pdb.run(`UPDATE meeting_participants SET account_id = NULL WHERE meeting_id = ? AND account_id = ?`, meetingId, eve.id);
     expect(await c.x.call('sync.syncNow')).toMatchObject({ ok: true });
     expect(copyRows(c.x, 'meeting')).toEqual([]);
-    expect(existsSync(second.path)).toBe(false);
+    expect(existsSync(second.absolutePath)).toBe(false);
   });
 });
