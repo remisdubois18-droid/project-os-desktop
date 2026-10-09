@@ -174,12 +174,13 @@ export function pruneFailures(failures: Map<string, number[]>, now: number, wind
   }
 }
 
-type RouteName = 'register' | 'push' | 'pull' | 'snapshot' | 'issueToken' | 'revokeToken' | 'leave';
+type RouteName = 'register' | 'push' | 'pull' | 'snapshot' | 'history' | 'issueToken' | 'revokeToken' | 'leave';
 const ROUTES: { path: string; method: 'GET' | 'POST'; name: RouteName; who: 'account' | 'bootstrap' }[] = [
   { path: '/v1/register', method: 'POST', name: 'register', who: 'account' },
   { path: '/v1/ops', method: 'POST', name: 'push', who: 'account' },
   { path: '/v1/ops', method: 'GET', name: 'pull', who: 'account' },
   { path: '/v1/snapshot', method: 'GET', name: 'snapshot', who: 'account' },
+  { path: '/v1/history', method: 'GET', name: 'history', who: 'account' },
   { path: '/v1/tokens', method: 'POST', name: 'issueToken', who: 'bootstrap' },
   { path: '/v1/tokens/revoke', method: 'POST', name: 'revokeToken', who: 'bootstrap' },
   { path: '/v1/leave', method: 'POST', name: 'leave', who: 'account' },
@@ -395,6 +396,18 @@ export function createSyncServer(opts: SyncServerOptions): Server {
             },
             (e: unknown) => send(res, 500, { error: 'INTERNAL', message: PosError.is(e) ? e.message : 'État du point indisponible.' }),
           );
+        }
+        case 'history': {
+          // Historique du point filtré pour le compte du jeton (REP-20261009-2230 §2) : paramètres `projectId`,
+          // `entityId` (facultatif), `limit` (facultatif, borné à 500 par l'autorité). Jamais de corps. Un point
+          // ancien n'a pas cette route : 404 — le poste le rapporte « indisponible », jamais une erreur en clair.
+          const q = new URLSearchParams(query ?? '');
+          const projectId = q.get('projectId') ?? undefined;
+          const entityId = q.get('entityId') ?? undefined;
+          const rawLimit = q.get('limit');
+          const limit = rawLimit === null ? undefined : Number(rawLimit);
+          if (limit !== undefined && (!Number.isInteger(limit) || limit < 1)) return send(res, 400, { error: 'VALIDATION', message: 'Paramètre « limit » invalide.' });
+          return void reply(a.history(account!, { projectId, entityId, limit }));
         }
         case 'issueToken':
           return void reply(a.issueToken(body));
