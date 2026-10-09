@@ -25,6 +25,14 @@
 .meetings-dossier-section h4 { margin: 12px 0 4px; font-size: 0.95rem; }
 .meetings-dossier, .meetings-attachments, .meetings-produced, .meetings-proposals { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .meetings-dossier li, .meetings-attachments li { display: flex; justify-content: space-between; gap: 10px; align-items: center; border-bottom: 1px solid var(--border); padding: 4px 0; }
+/* État du fichier d'une pièce jointe (REP-20261009-2130) : nom et motif à gauche, actions à droite. */
+.meetings-attachment-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.meetings-attachment-info .badge { align-self: flex-start; }
+.meetings-attachment-actions { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+.meetings-attachment-detail { color: var(--text-2); }
+.meetings-invited { margin-top: 26px; }
+.meetings-invited h2 { font-size: 1.15rem; margin-bottom: 4px; }
+.meetings-guest-notes { white-space: pre-wrap; }
 .meetings-inline-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-top: 10px; }
 .meetings-inline-form label { display: block; font-weight: 560; margin-bottom: 4px; }
 .meetings-participants { margin-bottom: 6px; }
