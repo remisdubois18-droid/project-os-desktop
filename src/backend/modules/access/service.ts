@@ -539,27 +539,56 @@ export class AccessService {
         // ou s'il est détenu en copie partielle par ce poste (lot L5-3b — la copie reçue est l'autorisation).
         return result.filter((p: { id: string }) => canRead('projects.get', p.id) || this.readsWithin(account, p.id) || this.copyProjectHeld(p.id));
       case 'history.list':
-        // Événements des projets dont l'historique est lisible ; hors projet, seulement avec une lecture de tout l'espace (R1-K-5).
-        // Relance 3 (R2-K-2) : un événement d'un objet reste visible si l'historique de cet objet est lisible (lecture
-        // limitée à un type, à un objet, à une règle « @moi ») ; les autres événements des projets non lisibles restent
-        // masqués (dont les refus d'autres projets). Lot L5-3b : projet détenu en copie partielle — ses événements
-        // reçus (quand il était lu) restent rendus ; objet absent des tables réelles — détenu en copie seulement.
-        return result.filter((e: { projectId: string | null; entityId: string }) => {
-          if (canRead('history.list', e.projectId)) return true;
-          if (!e.projectId) return false;
-          if (this.copyProjectHeld(e.projectId)) return true;
-          const item = this.lookup.item(e.entityId);
-          if (!item) return this.copyItemHeld(e.entityId);
-          if (item.projectId !== e.projectId) return false;
-          const target: CallTarget = { projectId: item.projectId, typeKey: item.typeKey, objectId: e.entityId, subject: item.subject };
-          return this.decideFor('history.list', target, account).allowed;
-        });
+        // Même règle événement par événement que `filterHistoryEvents` (factorisée pour `GET /v1/history` du point).
+        return this.filterHistoryEvents(account, result as { projectId: string | null; entityId: string }[]);
       case 'portfolio.targets':
         // Objets candidats des seuls projets lisibles (R1-K-6).
         return result.filter((t: { projectId?: string }) => !t.projectId || canRead('projects.get', t.projectId));
       default:
         return result;
     }
+  }
+
+  /**
+   * Filtrage `history.list` événement par événement pour un compte (factorisé de `filterResult`, revue R2-K-2) :
+   * événements des projets dont l'historique est lisible ; hors projet, seulement avec une lecture de tout
+   * l'espace (R1-K-5) ; un événement d'un objet reste visible si l'historique de cet objet est lisible (lecture
+   * limitée à un type, à un objet, à une règle « @moi ») ; les autres événements des projets non lisibles restent
+   * masqués (dont les refus d'autres projets). Lot L5-3b : projet détenu en copie partielle — ses événements
+   * reçus (quand il était lu) restent rendus ; objet absent des tables réelles — détenu en copie seulement.
+   * Le point s'en sert pour `GET /v1/history` (REP-20261009-2230 §2) : mêmes décisions que le filtre du poste,
+   * jamais un événement que le compte ne verrait pas ici.
+   */
+  private filterHistoryEvents<T extends { projectId: string | null; entityId: string }>(account: AccessAccount | null, events: readonly T[]): T[] {
+    const readable = new Map<string, boolean>();
+    const canRead = (projectId: string | null) => {
+      const key = projectId ?? '';
+      if (!readable.has(key)) readable.set(key, this.decideFor('history.list', projectId ? { projectId } : WORKSPACE_TARGET, account).allowed);
+      return readable.get(key)!;
+    };
+    return events.filter((e) => {
+      if (canRead(e.projectId)) return true;
+      if (!e.projectId) return false;
+      if (this.copyProjectHeld(e.projectId)) return true;
+      const item = this.lookup.item(e.entityId);
+      if (!item) return this.copyItemHeld(e.entityId);
+      if (item.projectId !== e.projectId) return false;
+      const target: CallTarget = { projectId: item.projectId, typeKey: item.typeKey, objectId: e.entityId, subject: item.subject };
+      return this.decideFor('history.list', target, account).allowed;
+    });
+  }
+
+  /**
+   * Historique rendu au point pour le compte d'un jeton (`GET /v1/history`, REP-20261009-2230 §2) : le filtre
+   * événement par événement de `filterResult`, pour le compte **actif** désigné (compte du jeton, jamais le compte
+   * choisi sur le poste du point — le point sert sous l'identité du demandeur). Compte inconnu ou inactif : la
+   * décision sans compte — jamais d'événement rendu par une règle « accordée à tout compte » qui viserait en
+   * réalité le choix d'un autre poste.
+   */
+  filterHistoryForAccount<T extends { projectId: string | null; entityId: string }>(accountId: string, events: readonly T[]): T[] {
+    if (!this.isTeam()) return [...events];
+    const account = this.load().accounts.find((a) => a.id === accountId && a.active) ?? null;
+    return this.filterHistoryEvents(account, events);
   }
 
   /**

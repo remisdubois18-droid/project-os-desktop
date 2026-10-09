@@ -14,6 +14,7 @@
  */
 import { z } from 'zod';
 import type { ProviderStatus } from '../../providers/status';
+import type { HistoryEvent } from '../entities';
 import { noParams, type ModuleApi } from './common';
 
 /** Profils d'hébergement décrits par leurs faits (R-22, `COLLABORATION.md` §3.1) ; aucun n'est imposé ni recommandé. */
@@ -388,7 +389,38 @@ export const syncParams = {
   'sync.issueAccountToken': z.strictObject({ accountId: z.string().min(1).max(64), bootstrapToken: z.string().min(24).max(4096) }),
   /** Révoque le jeton d'un compte (premier administrateur). */
   'sync.revokeAccountToken': z.strictObject({ accountId: z.string().min(1).max(64), bootstrapToken: z.string().min(24).max(4096) }),
+  /**
+   * Historique du point pour un projet de la copie (`GET /v1/history`, REP-20261009-2230 §2 ; « Récupérer auprès du
+   * point » des vues partielles) : filtré événement par événement au point pour le compte du jeton, rendu, jamais
+   * persisté. `{ source: 'unavailable' }` pour un point ancien ou injoignable — jamais une erreur en clair.
+   */
+  'sync.remoteHistory': z.strictObject({
+    projectId: z.string().min(1).max(64),
+    entityId: z.string().min(1).max(64).optional(),
+    limit: z.number().int().min(1).max(500).optional(),
+  }),
+  /**
+   * Contenu géré désigné par son empreinte (`GET /v1/contents/<sha>`, REP-20261009-2230 §3) : présent au magasin,
+   * rien n'est demandé ; sinon téléchargé en flux, taille et empreinte vérifiées, rangé dans le magasin de
+   * l'espace. `NOT_FOUND` pour 404/410 du point ; erreur lisible sans point configuré.
+   */
+  'sync.fetchContent': z.strictObject({ sha256: z.string().regex(/^[0-9a-f]{64}$/), size: z.number().int().min(0).max(128 * 1024 * 1024) }),
+  /**
+   * Pièce jointe d'une **copie de réunion** détenue (`GET /v1/contents/<sha>`, REP-20261009-2230 §4) : seule une
+   * pièce **listée** par la copie est demandée — une pièce non listée est refusée `NOT_FOUND` sans aucune demande.
+   * Le fichier est rangé dans le cache de la copie (`files/.copies/`, propre au poste) ; une copie retirée ou
+   * remplacée sans la pièce purge son cache. Hors ligne : un fichier déjà en cache s'ouvre ; une nouvelle demande
+   * répond une erreur lisible.
+   */
+  'sync.fetchCopyAttachment': z.strictObject({ copyKind: z.literal('meeting'), copyId: z.string().min(1).max(64), attachmentId: z.string().min(1).max(64) }),
 } as const;
+
+/**
+ * Réponse de `sync.remoteHistory` (REP-20261009-2230 §2) : `point` — événements filtrés par le point pour le
+ * compte du jeton, rendus, jamais persistés au poste ; `unavailable` — point ancien (pas de route), injoignable
+ * ou sans jeton utilisable : la raison est lisible, la vue garde l'historique local.
+ */
+export type RemoteHistoryResult = { source: 'point'; fetchedAt: string; events: HistoryEvent[] } | { source: 'unavailable'; reason: string };
 
 export interface SyncResults {
   'sync.status': SyncStatus;
@@ -408,6 +440,9 @@ export interface SyncResults {
   'sync.operationStates': SyncOperationStates;
   'sync.issueAccountToken': { accountId: string; accountName: string; token: string };
   'sync.revokeAccountToken': { accountId: string; revoked: boolean };
+  'sync.remoteHistory': RemoteHistoryResult;
+  'sync.fetchContent': { state: 'present' | 'fetched' };
+  'sync.fetchCopyAttachment': { path: string };
   'sync.movePoint': SyncStatus;
   'sync.leave': { status: SyncStatus; message: string };
   'sync.conflicts': SyncConflict[];

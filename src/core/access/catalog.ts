@@ -538,6 +538,23 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
     'write',
   ),
   'sync.issueAccountToken': a('Émettre le jeton d’un compte (premier administrateur)', 'sync'),
+  // REP-20261009-2230 (MC118b) : lectures à la demande auprès du point, sous l'identité du compte du **jeton** de
+  // ce poste — le point filtre et décide ; rien n'est accordé ici que le jeton ne permette déjà.
+  'sync.remoteHistory': always(
+    'Récupérer l’historique autorisé auprès du point',
+    'sync',
+    'Le point filtre les événements pour le compte du jeton, événement par événement (même règle que « Lire l’historique ») ; le résultat est rendu, jamais rangé dans l’espace.',
+  ),
+  'sync.fetchContent': always(
+    'Récupérer un contenu auprès du point',
+    'sync',
+    'Contenu désigné par son empreinte seulement ; le point ne sert que si le compte du jeton lit un projet qui le désigne (ou en est invité) ; taille et empreinte vérifiées avant rangement.',
+  ),
+  'sync.fetchCopyAttachment': always(
+    'Récupérer la pièce d’une copie de réunion auprès du point',
+    'sync',
+    'Seule une pièce listée par la copie détenue est demandée (attribution au titulaire du jeton, M109-1b) ; le point ne la sert que si le compte est invité actif de la réunion.',
+  ),
   // Point lancé sur ce poste (chantier O, demande O-1 ; choix réversible, à revoir) : état en lecture ; tout ce qui lance
   // un processus sur ce poste ou produit le jeton du premier administrateur du point, en administration.
   'hosting.localStatus': r('Lire l’état du point lancé sur ce poste', 'sync', WS, { anyScope: true }),

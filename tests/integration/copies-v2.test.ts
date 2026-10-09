@@ -1,0 +1,355 @@
+/**
+ * MC118b du chantier K (arbitrage REP-20261009-2230, chaîne réelle poste ↔ point) :
+ * - §1 `partial-v2` : capacité `x-pos-caps` annoncée au tirage — les documents `item` portent `state`
+ *   (clé de l'état) ; sans la capacité, forme L5-3 inchangée ; le poste lit les deux formes ;
+ * - §2 `GET /v1/history` + `sync.remoteHistory` : historique du point filtré événement par événement pour
+ *   le compte du jeton, plafond 500, jamais persisté ; point ancien (404), arrêté ou sans jeton →
+ *   `unavailable` avec raison lisible ;
+ * - §3 `sync.fetchContent` : `present` sans demande, `fetched` en flux vérifié (taille + empreinte),
+ *   `NOT_FOUND` sur 404/410, erreurs lisibles ;
+ * - §4 `sync.fetchCopyAttachment` : seule une pièce **listée** par la copie de réunion détenue est
+ *   récupérable (attribution M109-1b) ; cache `files/.copies/` propre au poste, purgé au retrait ou au
+ *   remplacement sans la pièce ; nom hostile assaini ; ouverture hors ligne d'un fichier en cache.
+ */
+import { createHash } from 'node:crypto';
+import { createServer, type Server } from 'node:http';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
+import { createSyncServer } from '../../src/backend/sync-server/server';
+import { PosError } from '../../src/core/contracts/errors';
+import { guestMeetingDocumentSchema } from '../../src/core/contracts/api/meetings';
+import { partialItemDocumentSchema, SYNC_CAP_PARTIAL_V2, type PartialItemDocument, type PullResponseV2 } from '../../src/core/sync';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
+const PIECE = 'PIECE-JOINTE-MC118b : ordre du jour annexé.';
+const PIECE_BYTES = Buffer.byteLength(PIECE);
+const SHA = createHash('sha256').update(PIECE).digest('hex');
+const SHA_ABSENT = 'a'.repeat(64);
+
+let env: TestEnv;
+let server: Server | null = null;
+let fake: Server | null = null;
+afterEach(async () => {
+  for (const s of [server, fake]) if (s) await new Promise<void>((r) => s!.close(() => r()));
+  server = null;
+  fake = null;
+  env?.cleanup();
+});
+
+function app(name: string): BackendApp {
+  return env.makeApp({
+    settingsDir: join(env.root, `reglages-${name}`),
+    defaultWorkspacesDir: join(env.root, 'espaces'),
+    defaultUserName: name,
+  });
+}
+
+async function rejects(p: Promise<unknown>, code: string): Promise<PosError> {
+  try {
+    await p;
+  } catch (e) {
+    expect(e).toBeInstanceOf(PosError);
+    expect((e as PosError).code).toBe(code);
+    return e as PosError;
+  }
+  throw new Error(`Refus ${code} attendu`);
+}
+
+async function listen(authority: PointAuthority): Promise<number> {
+  server = createSyncServer({ token: BOOT, host: '127.0.0.1', authority });
+  server!.keepAliveTimeout = 120_000;
+  await new Promise<void>((r) => server!.listen(0, '127.0.0.1', () => r()));
+  return (server!.address() as AddressInfo).port;
+}
+
+/** Serveur factice « point ancien » : 404 à toute demande (route `/v1/history` inconnue). */
+async function listenFake404(): Promise<number> {
+  fake = createServer((_req, res) => {
+    res.writeHead(404, { 'content-type': 'application/json' });
+    res.end('{"error":"not_found"}');
+  });
+  await new Promise<void>((r) => fake!.listen(0, '127.0.0.1', () => r()));
+  return (fake!.address() as AddressInfo).port;
+}
+
+const copyRows = (x: BackendApp, kind: 'project' | 'item' | 'meeting') =>
+  x.requireSession().db.all<{ id: string; document: string }>(`SELECT id, document FROM sync_copy_documents WHERE kind = ? ORDER BY id`, kind);
+
+/**
+ * Poste A : équipe (Camille administratrice) ; Lou a la lecture réglée « seulement mes éléments »
+ * (portée `partial`) ; Ève est libre de rôle (invitée à venir) ; Mallory n'a rien. Puis le point
+ * (archive de A), son serveur réel, l'inscription de Camille et les jetons par compte.
+ */
+async function chain(seed: (a: BackendApp, alpha: { id: string }, ids: { lou: { id: string }; eve: { id: string }; mallory: { id: string } }) => Promise<void>) {
+  const root = env.root;
+  const a = app('Camille');
+  await a.call('workspace.create', { directory: join(root, 'espaces', 'A'), name: 'Équipe' });
+  const alpha = await a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
+  const camille = (await a.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
+  const lou = await a.call('access.createAccount', { name: 'Lou' });
+  const eve = await a.call('access.createAccount', { name: 'Ève' });
+  const mallory = await a.call('access.createAccount', { name: 'Mallory' });
+  const mesObjets = await a.call('access.createRole', {
+    name: 'Mes objets',
+    permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' }, rule: { op: 'eq', field: 'responsable', value: '@moi' } }],
+  });
+  await a.call('access.assign', { accountId: lou.id, roleId: mesObjets.id, scope: { kind: 'workspace' } });
+
+  await seed(a, alpha, { lou, eve, mallory });
+
+  const archive = join(root, 'etat-initial.zip');
+  await a.call('backup.create', { destination: archive });
+  const p = app('Point');
+  const pointDir = join(root, 'point');
+  await openPointWorkspace(p, pointDir, archive);
+  const authority = new PointAuthority(p, pointDir);
+  const url = `http://127.0.0.1:${await listen(authority)}`;
+
+  await a.call('sync.configure', { url, profile: 'poste' });
+  await a.call('sync.setToken', { token: (await a.call('sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT })).token });
+  await a.call('sync.register');
+  const issue = (accountId: string) => a.call('sync.issueAccountToken', { accountId, bootstrapToken: BOOT }).then((r) => r.token as string);
+  const [tokLou, tokEve, tokMallory] = await Promise.all([issue(lou.id), issue(eve.id), issue(mallory.id)]);
+
+  const joinPoste = async (name: string, accountId: string, token: string) => {
+    const x = app(name);
+    const dir = join(root, 'espaces', name);
+    const joined = await x.call('sync.join', { url, profile: 'poste', token, directory: dir });
+    await x.call('access.selectAccount', { accountId });
+    return { x, dir, joined: joined as { node: string } };
+  };
+  return { root, a, p, authority, url, alpha, camille, lou, eve, mallory, tokLou, tokEve, tokMallory, joinPoste };
+}
+
+describe('MC118b — copies v2, historique du point, contenus à la demande (REP-20261009-2230)', () => {
+  it('partial-v2 : `state` servi seulement au nœud qui l’annonce ; le poste le rend, forme L5-3 acceptée', { timeout: 120_000 }, async () => {
+    env = testEnv();
+    let i1!: { id: string; state: string | null };
+    const { authority, lou, tokLou, joinPoste } = await chain(async (a, alpha) => {
+      i1 = await a.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Objet de Lou', fields: { responsable: 'Lou' } });
+      await a.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Objet de Zoé', fields: { responsable: 'Zoé' } });
+    });
+    const louAuth = { accountId: lou.id, accountName: 'Lou', active: true };
+    const nodeV1 = (await authority.register(louAuth, {})).node;
+    const nodeV2 = (await authority.register(louAuth, {})).node;
+
+    // Sans la capacité : document `item` à la forme L5-3 — jamais la clé `state`.
+    const v1 = (await authority.pull(louAuth, 0, { v2: true, node: nodeV1 })) as PullResponseV2;
+    const doc1 = v1.copies.find((c) => c.kind === 'item' && c.id === i1.id);
+    expect(doc1 && 'document' in doc1 ? (doc1.document as PartialItemDocument) : null).toBeTruthy();
+    expect('state' in (doc1 as { document: object }).document).toBe(false);
+
+    // Avec `partial-v2` annoncé (mémoire d'un autre nœud) : le document porte la clé de l'état.
+    const v2 = (await authority.pull(louAuth, 0, { v2: true, node: nodeV2, caps: [SYNC_CAP_PARTIAL_V2] })) as PullResponseV2;
+    const doc2 = v2.copies.find((c) => c.kind === 'item' && c.id === i1.id) as { document: PartialItemDocument };
+    expect(doc2.document.state).toBe(i1.state);
+    expect(partialItemDocumentSchema.safeParse(doc2.document).success).toBe(true);
+    // Forme L5-3 toujours admise au contrat (poste ancien ou point sans la capacité).
+    const legacy: Record<string, unknown> = { ...doc2.document };
+    delete legacy.state;
+    expect(partialItemDocumentSchema.safeParse(legacy).success).toBe(true);
+
+    // Le poste annonce `link-end,partial-v2` : son tirage reçoit `state` et `items.get` le rend.
+    const b = await joinPoste('B', lou.id, tokLou);
+    expect(await b.x.call('sync.syncNow')).toMatchObject({ ok: true });
+    const stored = partialItemDocumentSchema.parse(JSON.parse(copyRows(b.x, 'item').find((r) => r.id === i1.id)!.document));
+    expect(stored.state).toBe(i1.state);
+    expect((await b.x.call('items.get', { id: i1.id })).state).toBe(i1.state);
+  });
+
+  it('remoteHistory : filtrage par compte au point, entityId/limit, point ancien ou arrêté → indisponible', { timeout: 180_000 }, async () => {
+    env = testEnv();
+    let i1!: { id: string };
+    let i2!: { id: string };
+    const { url, alpha, lou, tokLou, joinPoste } = await chain(async (a, alpha) => {
+      i1 = await a.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Objet de Lou', fields: { responsable: 'Lou' } });
+      i2 = await a.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Objet de Zoé', fields: { responsable: 'Zoé' } });
+    });
+    const b = await joinPoste('B', lou.id, tokLou);
+    expect(await b.x.call('sync.syncNow')).toMatchObject({ ok: true });
+
+    // Filtré pour le compte du jeton : l'événement de l'objet de Lou est servi, celui de l'objet de Zoé est masqué.
+    const rh = (await b.x.call('sync.remoteHistory', { projectId: alpha.id })) as { source: string; events?: { entityId: string }[]; fetchedAt?: string };
+    expect(rh.source).toBe('point');
+    expect(rh.fetchedAt).toBeTruthy();
+    const ids = rh.events!.map((e) => e.entityId);
+    expect(ids).toContain(i1.id);
+    expect(ids).not.toContain(i2.id);
+    // Jamais persisté : la table `events` du poste reste celle des opérations reçues (vide ici).
+    expect(b.x.requireSession().db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE project_id = ?`, alpha.id)!.n).toBe(0);
+    // `entityId` + `limit` : l'événement de l'objet de Lou seul, borné.
+    const one = (await b.x.call('sync.remoteHistory', { projectId: alpha.id, entityId: i1.id, limit: 1 })) as { source: string; events: unknown[] };
+    expect(one.source).toBe('point');
+    expect(one.events).toHaveLength(1);
+    // Preuve par la route HTTP réelle, sous le jeton de Lou : `limit` invalide refusé `400`.
+    const http = await fetch(`${url}/v1/history?projectId=${alpha.id}&entityId=${i1.id}`, { headers: { authorization: `Bearer ${tokLou}` } });
+    expect(http.status).toBe(200);
+    const served = (await http.json()) as { events: { entityId: string }[] };
+    expect(served.events.every((e) => e.entityId === i1.id)).toBe(true);
+    const bad = await fetch(`${url}/v1/history?projectId=${alpha.id}&limit=-1`, { headers: { authorization: `Bearer ${tokLou}` } });
+    expect(bad.status).toBe(400);
+
+    // Point ancien (404 à `/v1/history`) : « indisponible » avec raison, jamais une erreur en clair.
+    const g = app('G');
+    await g.call('workspace.create', { directory: join(env.root, 'espaces', 'G'), name: 'G' });
+    await g.call('access.enableTeam', { confirm: true, accountName: 'Gisèle' });
+    await g.call('sync.configure', { url: `http://127.0.0.1:${await listenFake404()}`, profile: 'poste' });
+    await g.call('sync.setToken', { token: 'x'.repeat(40) });
+    const old = (await g.call('sync.remoteHistory', { projectId: alpha.id })) as { source: string; reason: string };
+    expect(old.source).toBe('unavailable');
+    expect(old.reason).toBeTruthy();
+
+    // Point arrêté : indisponible ; jamais configuré : indisponible aussi (raison lisible).
+    const port = (server!.address() as AddressInfo).port;
+    await new Promise<void>((r) => server!.close(() => r()));
+    server = null;
+    const down = (await b.x.call('sync.remoteHistory', { projectId: alpha.id })) as { source: string };
+    expect(down.source).toBe('unavailable');
+    const h = app('H');
+    await h.call('workspace.create', { directory: join(env.root, 'espaces', 'H'), name: 'H' });
+    await h.call('access.enableTeam', { confirm: true, accountName: 'Henri' });
+    const none = (await h.call('sync.remoteHistory', { projectId: alpha.id })) as { source: string; reason: string };
+    expect(none).toMatchObject({ source: 'unavailable' });
+    expect(port).toBeGreaterThan(0);
+  });
+
+  it('fetchContent : présent sans demande, récupéré et vérifié, 404 → NOT_FOUND, taille fausse → VALIDATION', { timeout: 180_000 }, async () => {
+    env = testEnv();
+    const { a, alpha, lou, tokLou, joinPoste } = await chain(async (a, alpha, ids) => {
+      const { meeting } = await a.call('meetings.schedule', { projectId: alpha.id, title: 'Copil', date: '2026-10-10' });
+      await a.call('meetings.addParticipant', { meetingId: meeting.id, accountId: ids.lou.id });
+      const src = join(env.root, 'annexe.txt');
+      writeFileSync(src, PIECE);
+      await a.call('meetings.addAttachment', { meetingId: meeting.id, sourcePath: src });
+    });
+    expect(await a.call('sync.syncNow')).toMatchObject({ ok: true }); // dépôt PUT au point
+    const b = await joinPoste('B', lou.id, tokLou);
+    expect(await b.x.call('sync.syncNow')).toMatchObject({ ok: true });
+
+    // Absent du magasin → récupéré en flux vérifié ; seconde demande : `present` sans requête.
+    expect(await b.x.call('sync.fetchContent', { sha256: SHA, size: PIECE_BYTES })).toEqual({ state: 'fetched' });
+    expect(await b.x.call('sync.fetchContent', { sha256: SHA, size: PIECE_BYTES })).toEqual({ state: 'present' });
+    // Empreinte inconnue du point → NOT_FOUND ; taille fausse → VALIDATION (rien de rangé).
+    await rejects(b.x.call('sync.fetchContent', { sha256: SHA_ABSENT, size: 1 }), 'NOT_FOUND');
+    await rejects(b.x.call('sync.fetchContent', { sha256: SHA, size: PIECE_BYTES + 1 }), 'VALIDATION');
+    // Jamais configuré : erreur lisible (VALIDATION), pas de crash.
+    const h = app('H');
+    await h.call('workspace.create', { directory: join(env.root, 'espaces', 'H'), name: 'H' });
+    await h.call('access.enableTeam', { confirm: true, accountName: 'Henri' });
+    const e = await rejects(h.call('sync.fetchContent', { sha256: SHA, size: PIECE_BYTES }), 'VALIDATION');
+    expect(e.message).toContain('point');
+  });
+
+  it('fetchCopyAttachment : pièce listée récupérée au cache ; non listée, non titulaire, purge, hors ligne, nom hostile', { timeout: 240_000 }, async () => {
+    env = testEnv();
+    let meetingId!: string;
+    let att!: { id: string; fileName: string; size: number; sha256: string };
+    const { a, p, eve, tokEve, tokMallory, mallory, joinPoste } = await chain(async (a, alpha, ids) => {
+      const { meeting } = await a.call('meetings.schedule', { projectId: alpha.id, title: 'Copil', date: '2026-10-10' });
+      meetingId = meeting.id;
+      await a.call('meetings.addParticipant', { meetingId: meeting.id, accountId: ids.eve.id });
+      const src = join(env.root, 'annexe.txt');
+      writeFileSync(src, PIECE);
+      att = await a.call('meetings.addAttachment', { meetingId: meeting.id, sourcePath: src });
+    });
+    expect(await a.call('sync.syncNow')).toMatchObject({ ok: true });
+    const c = await joinPoste('C', eve.id, tokEve);
+    expect(await c.x.call('sync.syncNow')).toMatchObject({ ok: true });
+    const docC = guestMeetingDocumentSchema.parse(JSON.parse(copyRows(c.x, 'meeting').find((r) => r.id === meetingId)!.document));
+    expect(docC.attachments.map((x) => x.id)).toEqual([att.id]);
+
+    // Pièce listée → récupérée au cache de la copie, octets conformes.
+    const fetched = (await c.x.call('sync.fetchCopyAttachment', { copyKind: 'meeting', copyId: meetingId, attachmentId: att.id })) as { path: string };
+    expect(fetched.path).toContain(`meeting-${meetingId}`);
+    expect(readFileSync(fetched.path, 'utf8')).toBe(PIECE);
+    // Seconde demande : le cache répond (chemin identique).
+    const again = (await c.x.call('sync.fetchCopyAttachment', { copyKind: 'meeting', copyId: meetingId, attachmentId: att.id })) as { path: string };
+    expect(again.path).toBe(fetched.path);
+
+    // Pièce non listée par la copie → NOT_FOUND (aucune demande possible : identifiant jamais cherché).
+    await rejects(c.x.call('sync.fetchCopyAttachment', { copyKind: 'meeting', copyId: meetingId, attachmentId: 'piece-inconnue' }), 'NOT_FOUND');
+    // Copie inconnue → NOT_FOUND.
+    await rejects(c.x.call('sync.fetchCopyAttachment', { copyKind: 'meeting', copyId: 'reunion-inconnue', attachmentId: att.id }), 'NOT_FOUND');
+
+    // Autre compte choisi que le titulaire du jeton (Mallory existe dans l'espace de C) → NOT_FOUND.
+    await c.x.call('access.selectAccount', { accountId: mallory.id });
+    await rejects(c.x.call('sync.fetchCopyAttachment', { copyKind: 'meeting', copyId: meetingId, attachmentId: att.id }), 'NOT_FOUND');
+    await c.x.call('access.selectAccount', { accountId: eve.id });
+
+    // Hors ligne : le fichier déjà en cache s'ouvre encore (le point est arrêté plus bas — ici on vérifie
+    // l'absence de dépendance en coupant après l'ouverture du cache, voir fin du test).
+
+    // Nom hostile : la pièce renommée au point (`..\evil\name.txt`) est assainie dans le cache.
+    p.requireSession().db.run(`UPDATE meeting_attachments SET file_name = ? WHERE id = ?`, '../../evil\\name.txt', att.id);
+    expect(await a.call('sync.syncNow')).toMatchObject({ ok: true }); // pas d'op : la ligne du point change sans écriture de A
+    expect(await c.x.call('sync.syncNow')).toMatchObject({ ok: true }); // copie re-servie (empreinte différente)
+    const hostile = (await c.x.call('sync.fetchCopyAttachment', { copyKind: 'meeting', copyId: meetingId, attachmentId: att.id })) as { path: string };
+    const base = hostile.path.split(/[\\/]/).pop()!;
+    expect(base.startsWith(`${att.id}-`)).toBe(true);
+    expect(base).not.toContain('..');
+    expect(base).not.toContain('\\');
+    expect(hostile.path).toContain(`meeting-${meetingId}`);
+
+    // Copie remplacée sans la pièce (`removeAttachment`) : le fichier en cache est purgé.
+    const doc1 = guestMeetingDocumentSchema.parse(JSON.parse(copyRows(c.x, 'meeting')[0]!.document));
+    expect(doc1.attachments[0]!.fileName).toBe('../../evil\\name.txt'); // re-servi tel que porté
+    const pdb = p.requireSession().db;
+    pdb.run(`DELETE FROM meeting_attachments WHERE id = ?`, att.id);
+    // Le document d'invité est recalculé : l'empreinte change → nouvelle remise sans la pièce.
+    expect(await c.x.call('sync.syncNow')).toMatchObject({ ok: true });
+    const doc2 = guestMeetingDocumentSchema.parse(JSON.parse(copyRows(c.x, 'meeting')[0]!.document));
+    expect(doc2.attachments).toEqual([]);
+    expect(existsSync(hostile.path)).toBe(false);
+
+    // Remise d'une nouvelle pièce puis retrait de l'invitée : le dossier entier de la copie est purgé.
+    const piece2 = { id: 'piece-2' };
+    pdb.run(
+      `INSERT INTO meeting_attachments (id, meeting_id, file_name, relative_path, size, sha256, added_by, added_at, project_id)
+       VALUES (?, ?, 'annexe.txt', 'files/.factice/piece-2.txt', ?, ?, 'Point', 't', ?)`,
+      piece2.id,
+      meetingId,
+      PIECE_BYTES,
+      SHA,
+      doc2.projectId,
+    );
+    expect(await c.x.call('sync.syncNow')).toMatchObject({ ok: true });
+    const doc3 = guestMeetingDocumentSchema.parse(JSON.parse(copyRows(c.x, 'meeting')[0]!.document));
+    expect(doc3.attachments.map((x) => x.id)).toEqual([piece2.id]);
+    const second = (await c.x.call('sync.fetchCopyAttachment', { copyKind: 'meeting', copyId: meetingId, attachmentId: piece2.id })) as { path: string };
+    expect(existsSync(second.path)).toBe(true);
+
+    // Hors ligne (poste G configuré sur un port mort, copie détenue insérée à la main) : le fichier déjà en
+    // cache s'ouvre sans demande ; une pièce non en cache répond une erreur de transport lisible.
+    const g = app('G');
+    await g.call('workspace.create', { directory: join(env.root, 'espaces', 'G'), name: 'G' });
+    const gus = (await g.call('access.enableTeam', { confirm: true, accountName: 'Gus' })).currentAccount!;
+    await g.call('sync.configure', { url: 'http://127.0.0.1:1', profile: 'poste' });
+    await g.call('sync.setToken', { token: 'x'.repeat(40) });
+    const gdoc = copyRows(c.x, 'meeting')[0]!;
+    g.requireSession().db.run(`INSERT INTO sync_copy_documents (kind, id, seq, document, received_at) VALUES ('meeting', ?, 0, ?, 't')`, meetingId, gdoc.document);
+    // Titulaire du jeton = compte choisi sur G (règle M109-1b) : la copie insérée lui est attribuée.
+    g.requireSession().db.run(`INSERT INTO sync_state (key, value) VALUES ('token_account', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, JSON.stringify({ id: gus.id }));
+    const miss = await rejects(g.call('sync.fetchCopyAttachment', { copyKind: 'meeting', copyId: meetingId, attachmentId: piece2.id }), 'UNSUPPORTED');
+    expect(miss.message).toBeTruthy();
+    const gCache = join(env.root, 'espaces', 'G', 'files', '.copies', `meeting-${meetingId}`);
+    mkdirSync(gCache, { recursive: true });
+    writeFileSync(join(gCache, `${piece2.id}-annexe.txt`), PIECE);
+    const offline = (await g.call('sync.fetchCopyAttachment', { copyKind: 'meeting', copyId: meetingId, attachmentId: piece2.id })) as { path: string };
+    expect(offline.path).toBe(join(gCache, `${piece2.id}-annexe.txt`));
+
+    // Le poste de Mallory (aucun accès) : jamais de copie → NOT_FOUND, sans cache créé.
+    const e = await joinPoste('E', mallory.id, tokMallory);
+    await rejects(e.x.call('sync.fetchCopyAttachment', { copyKind: 'meeting', copyId: meetingId, attachmentId: piece2.id }), 'NOT_FOUND');
+
+    // Retrait de la participation au point : la copie est retirée au tirage → dossier purgé.
+    pdb.run(`UPDATE meeting_participants SET account_id = NULL WHERE meeting_id = ? AND account_id = ?`, meetingId, eve.id);
+    expect(await c.x.call('sync.syncNow')).toMatchObject({ ok: true });
+    expect(copyRows(c.x, 'meeting')).toEqual([]);
+    expect(existsSync(second.path)).toBe(false);
+  });
+});

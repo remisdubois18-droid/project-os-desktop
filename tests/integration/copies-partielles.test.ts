@@ -20,7 +20,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { AccessAccount } from '../../src/core/contracts/api/access';
 import { PosError } from '../../src/core/contracts/errors';
 import type { Item, Project } from '../../src/core/contracts/entities';
-import { copyDocumentSchema, partialItemDocumentSchema, partialProjectDocumentSchema, type PullResponseV2 } from '../../src/core/sync';
+import { copyDocumentSchema, partialItemDocumentSchema, partialProjectDocumentSchema, SYNC_CAP_LINK_END, SYNC_CAP_PARTIAL_V2, type PullResponseV2 } from '../../src/core/sync';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { createSyncServer } from '../../src/backend/sync-server/server';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -70,6 +70,9 @@ const copyRows = (x: BackendApp, kind: 'project' | 'item') =>
 /** Copies partielles de la réponse : documents `project`/`item` et leurs retraits. */
 const partialOf = (v: PullResponseV2) =>
   v.copies.filter((c) => c.kind === 'project' || c.kind === 'item' || (c.kind === 'withdraw' && (c.copyKind === 'project' || c.copyKind === 'item')));
+
+/** Capacités annoncées par un poste à jour à chaque tirage (`x-pos-caps`) — les tirages d'inspection le simulent. */
+const CAPS = [SYNC_CAP_LINK_END, SYNC_CAP_PARTIAL_V2];
 
 /**
  * Poste A : équipe (Camille administratrice) ; Lou a une lecture réglée « seulement mes éléments »
@@ -192,14 +195,14 @@ describe('copies partielles de projet servies par le point et lues au poste (L5-
     await rejects(b.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Écriture refusée' }), 'FORBIDDEN');
 
     // Mémoire : le tirage répété ne remet rien (documents identiques, empreintes connues).
-    const again = (await authority.pull(louAuth, 0, { v2: true, node: nodeB })) as PullResponseV2;
+    const again = (await authority.pull(louAuth, 0, { v2: true, node: nodeB, caps: CAPS })) as PullResponseV2;
     expect(partialOf(again)).toEqual([]);
     expect(await b.call('sync.syncNow')).toMatchObject({ ok: true });
     expect(copyRows(b, 'item').map((x) => [x.id, x.received_at])).toEqual([[i1.id, objets[0]!.received_at]]);
 
     // Mémoire d'un autre compte : jamais reprise — tout est re-servi, documents valides au contrat.
     p.requireSession().db.run(`UPDATE sync_state SET value = ? WHERE key = ?`, JSON.stringify({ accountId: 'compte-inconnu', projects: {}, items: {} }), `partial_copies:${nodeB}`);
-    const relu = (await authority.pull(louAuth, 0, { v2: true, node: nodeB })) as PullResponseV2;
+    const relu = (await authority.pull(louAuth, 0, { v2: true, node: nodeB, caps: CAPS })) as PullResponseV2;
     expect(relu.copies.map((c) => c.kind)).toEqual(['project', 'item']);
     for (const c of relu.copies) copyDocumentSchema.parse(c);
 
@@ -210,7 +213,7 @@ describe('copies partielles de projet servies par le point et lues au poste (L5-
     await a.call('items.update', { id: i2.id, rev: courant2.rev, fields: { responsable: 'Lou' } });
     expect(await a.call('sync.syncNow')).toMatchObject({ ok: true });
     const avant1 = snap();
-    const change = (await authority.pull(louAuth, 0, { v2: true, node: nodeB })) as PullResponseV2;
+    const change = (await authority.pull(louAuth, 0, { v2: true, node: nodeB, caps: CAPS })) as PullResponseV2;
     expect(change.copies.map((c) => (c.kind === 'withdraw' ? `retire:${c.copyKind}` : c.kind))).toEqual(['item', 'retire:item']);
     expect((change.copies[0] as { id: string }).id).toBe(i2.id);
     expect((change.copies[1] as { id: string }).id).toBe(i1.id);
@@ -225,7 +228,7 @@ describe('copies partielles de projet servies par le point et lues au poste (L5-
     await a.call('access.assign', { accountId: lou.id, roleId: lecture.id, scope: { kind: 'project', projectId: alpha.id } });
     expect(await a.call('sync.syncNow')).toMatchObject({ ok: true });
     const avant2 = snap();
-    const promu = (await authority.pull(louAuth, 0, { v2: true, node: nodeB })) as PullResponseV2;
+    const promu = (await authority.pull(louAuth, 0, { v2: true, node: nodeB, caps: CAPS })) as PullResponseV2;
     expect(promu.copies.map((c) => (c.kind === 'withdraw' ? `retire:${c.copyKind}` : c.kind))).toEqual(['retire:project', 'retire:item']);
     restore(avant2);
     const resync = await b.call('sync.syncNow');
@@ -239,20 +242,20 @@ describe('copies partielles de projet servies par le point et lues au poste (L5-
     // « invité » (Ève à la réunion, aucune autre lecture) : copie de réunion, jamais de copie de projet.
     const eveAuth = { accountId: eve.id, accountName: 'Ève', active: true };
     const nodeEve = (await authority.register(eveAuth, {})).node;
-    const pullEve = (await authority.pull(eveAuth, 0, { v2: true, node: nodeEve })) as PullResponseV2;
+    const pullEve = (await authority.pull(eveAuth, 0, { v2: true, node: nodeEve, caps: CAPS })) as PullResponseV2;
     expect(pullEve.copies.some((c) => c.kind === 'meeting' && c.id === meeting.id)).toBe(true);
     expect(partialOf(pullEve)).toEqual([]);
 
     // « entier » (Bob lit Alpha) : opérations servies, aucune copie de projet.
     const bobAuth = { accountId: bob.id, accountName: 'Bob', active: true };
     const nodeBob = (await authority.register(bobAuth, {})).node;
-    const pullBob = (await authority.pull(bobAuth, 0, { v2: true, node: nodeBob })) as PullResponseV2;
+    const pullBob = (await authority.pull(bobAuth, 0, { v2: true, node: nodeBob, caps: CAPS })) as PullResponseV2;
     expect(partialOf(pullBob)).toEqual([]);
 
     // « rien » (Zoé) : aucune copie d'aucun genre.
     const zoeAuth = { accountId: zoe.id, accountName: 'Zoé', active: true };
     const nodeZoe = (await authority.register(zoeAuth, {})).node;
-    expect(((await authority.pull(zoeAuth, 0, { v2: true, node: nodeZoe })) as PullResponseV2).copies).toEqual([]);
+    expect(((await authority.pull(zoeAuth, 0, { v2: true, node: nodeZoe, caps: CAPS })) as PullResponseV2).copies).toEqual([]);
 
     // Détachement du nœud : la mémoire des copies partielles est effacée (comme réunions et extrémités).
     await authority.leave(louAuth, { node: nodeB });
@@ -287,16 +290,16 @@ describe('copies partielles de projet servies par le point et lues au poste (L5-
     const louAuth = { accountId: lou.id, accountName: 'Lou', active: true };
     const node = (await authority.register(louAuth, {})).node;
     // 1006 documents candidats (1 projet + 1005 objets) : 1000 servis, 6 reportés — jamais notés servis.
-    const premier = (await authority.pull(louAuth, 0, { v2: true, node })) as PullResponseV2;
+    const premier = (await authority.pull(louAuth, 0, { v2: true, node, caps: CAPS })) as PullResponseV2;
     expect(premier.copies.length).toBe(1000);
     expect(premier.copies[0]).toMatchObject({ kind: 'project', id: alpha.id });
     const mem1 = JSON.parse(p.requireSession().db.get<{ value: string }>(`SELECT value FROM sync_state WHERE key = ?`, `partial_copies:${node}`)!.value) as { items: Record<string, string> };
     expect(Object.keys(mem1.items)).toHaveLength(999);
-    const suite = (await authority.pull(louAuth, 0, { v2: true, node })) as PullResponseV2;
+    const suite = (await authority.pull(louAuth, 0, { v2: true, node, caps: CAPS })) as PullResponseV2;
     expect(suite.copies.length).toBe(6);
     expect(suite.copies.every((c) => c.kind === 'item')).toBe(true);
     const mem2 = JSON.parse(p.requireSession().db.get<{ value: string }>(`SELECT value FROM sync_state WHERE key = ?`, `partial_copies:${node}`)!.value) as { items: Record<string, string> };
     expect(Object.keys(mem2.items)).toHaveLength(1005);
-    expect(((await authority.pull(louAuth, 0, { v2: true, node })) as PullResponseV2).copies).toEqual([]);
+    expect(((await authority.pull(louAuth, 0, { v2: true, node, caps: CAPS })) as PullResponseV2).copies).toEqual([]);
   });
 });

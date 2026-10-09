@@ -310,6 +310,14 @@ export const POS_CAPS_HEADER = 'x-pos-caps';
 export const SYNC_CAP_LINK_END = 'link-end';
 
 /**
+ * Capacité « copies partielles v2 » (arbitrage REP-20261009-2230, point 1) : annoncée par `POS_CAPS_HEADER` au
+ * tirage — les documents `item` servis à ce nœud portent alors le champ facultatif `state` (clé de l'état ; le
+ * libellé est calculé au poste par la méthode de la copie). Sans la capacité : documents inchangés (forme du lot
+ * L5-3). Un point ancien ignore l'en-tête et ne sert jamais le champ — `state` reste `null` au poste.
+ */
+export const SYNC_CAP_PARTIAL_V2 = 'partial-v2';
+
+/**
  * Portée d'une ligne écrite par une opération (A.2) : relevée au point pendant le rejeu, d'après la portée déclarée de
  * la table (`TableScope`). La portée d'une opération est la liste de ces portées, **jamais élargie par ses
  * événements** ; une liste vide = « origine seule » (A.5) : gardée au point, remise à aucun autre poste.
@@ -351,6 +359,8 @@ export const partialItemDocumentSchema = z.strictObject({
   fields: z.record(z.string(), z.unknown()),
   rev: z.number().int().min(1),
   updatedAt: z.string().max(40),
+  /** Forme v2 (`SYNC_CAP_PARTIAL_V2`) : clé de l'état de l'objet ; absent des documents servis aux postes sans la capacité. */
+  state: z.string().max(120).nullable().optional(),
 });
 export type PartialItemDocument = z.infer<typeof partialItemDocumentSchema>;
 
@@ -361,6 +371,30 @@ export const partialProjectDocumentSchema = z.strictObject({
   methodPart: z.unknown(),
 });
 export type PartialProjectDocument = z.infer<typeof partialProjectDocumentSchema>;
+
+/**
+ * Réponse de `GET /v1/history` (REP-20261009-2230 §2) : événements `HistoryEvent` du point filtrés pour le compte
+ * du jeton, jamais persistés au poste. Champs relus sans exiger la forme entière du contrat `HistoryEvent` (le
+ * point reste l'autorité ; un champ en plus ne casse rien).
+ */
+export const remoteHistoryEventSchema = z.looseObject({
+  seq: z.number(),
+  id: z.string(),
+  at: z.string(),
+  actorId: z.string().nullable(),
+  actorName: z.string().nullable(),
+  projectId: z.string().nullable(),
+  entityKind: z.string(),
+  entityId: z.string(),
+  action: z.string(),
+  changes: z.array(z.unknown()),
+  data: z.unknown(),
+  correlationId: z.string().nullable(),
+});
+export const remoteHistoryResponseSchema = z.strictObject({
+  events: z.array(remoteHistoryEventSchema).max(500),
+  fetchedAt: z.string().max(40),
+});
 
 /**
  * Charge D8 de l'extrémité de remplacement d'un lien (lot L5, gel L5-0 §D8 — mêmes champs que `LinkEnd` des

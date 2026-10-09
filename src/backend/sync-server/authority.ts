@@ -19,8 +19,9 @@ import { join } from 'node:path';
 import type { BackendApp } from '../app/backend-app';
 import { PosError } from '../../core/contracts/errors';
 import { newId } from '../../core/domain/ids';
-import { analyzeDelete, CONTENT_GONE_STATUS, CONTENT_MAX_BYTES, POS_DELIVERIES_HEADER, analyzeTransition, analyzeUpdate, CONFLICT_KIND_LABELS, contentKeySchema, leaveRequestSchema, parseHlc, PULL_TARGET_BYTES, sameValue, registerRequestSchema, SYNC_CAP_LINK_END, type ConflictDetail, type CopyDocument, type ItemSnapshot, type LinkEndDocument, type PartialItemDocument, type PartialProjectDocument, type UpdateAnalysis, pushRequestSchema, tokenRequestSchema, type PullResponse, type PullResponseV2, type PushOutcome, type PushResponse, type RegisterResponse, type RowScope, type SyncOperation } from '../../core/sync';
+import { analyzeDelete, CONTENT_GONE_STATUS, CONTENT_MAX_BYTES, POS_DELIVERIES_HEADER, analyzeTransition, analyzeUpdate, CONFLICT_KIND_LABELS, contentKeySchema, leaveRequestSchema, parseHlc, PULL_TARGET_BYTES, sameValue, registerRequestSchema, SYNC_CAP_LINK_END, SYNC_CAP_PARTIAL_V2, type ConflictDetail, type CopyDocument, type ItemSnapshot, type LinkEndDocument, type PartialItemDocument, type PartialProjectDocument, type UpdateAnalysis, pushRequestSchema, tokenRequestSchema, type PullResponse, type PullResponseV2, type PushOutcome, type PushResponse, type RegisterResponse, type RowScope, type SyncOperation } from '../../core/sync';
 import type { ProjectReach } from '../../core/contracts/api/access';
+import type { HistoryEvent } from '../../core/contracts/entities';
 import { setAuthorityJournal, syncCapturePort } from '../modules/sync';
 import { accessService } from '../modules/access';
 import { linkEndFingerprint, linkEndOf } from '../modules/sync/link-ends';
@@ -93,6 +94,11 @@ export interface SyncAuthority {
    * qu'aux nœuds portant `SYNC_CAP_LINK_END`.
    */
   pull(account: AuthorityAccount, after: number, opts?: { v2?: boolean; node?: string; caps?: readonly string[] }): Promise<PullResponse | PullResponseV2>;
+  /**
+   * Historique du point filtré pour le compte du jeton (`GET /v1/history`, REP-20261009-2230 §2) : mêmes décisions
+   * événement par événement que `filterResult('history.list')`, jamais persisté au poste. `limit` borné à 500.
+   */
+  history(account: AuthorityAccount, params: { projectId?: string; entityId?: string; limit?: number }): Promise<{ events: HistoryEvent[]; fetchedAt: string }>;
   issueToken(body: unknown): Promise<{ accountId: string; accountName: string; token: string }>;
   /** Identité du point (C7 (d)), rendue par `/v1/health` et `/v1/identity`. */
   readonly pointId: string;
@@ -330,6 +336,21 @@ export class PointAuthority implements SyncAuthority {
         .map((r) => r.id)
         .filter((id) => access.accountReadsProject(account.accountId, id)),
     );
+  }
+
+  /**
+   * Historique du point servi au compte du jeton (`GET /v1/history`, REP-20261009-2230 §2) : les événements du
+   * projet (et de l'objet, si demandé) filtrés **pour le compte** par la même règle que `filterResult` du poste —
+   * événement par événement, jamais un projet entier servi à une permission partielle. Plafond 500 (§2) : au-delà,
+   * `beforeSeq` n'est pas offert — la réponse dit simplement les 500 plus récents autorisés. Lecture seule, jamais
+   * enregistrée côté poste (le poste la reçoit, la montre, ne la range pas — §2).
+   */
+  async history(account: AuthorityAccount, params: { projectId?: string; entityId?: string; limit?: number }): Promise<{ events: HistoryEvent[]; fetchedAt: string }> {
+    const session = this.app.requireSession();
+    const access = accessService(session);
+    const limit = Math.min(Math.max(1, Math.trunc(params.limit ?? 200)), 500);
+    const events = session.history.list({ projectId: params.projectId, entityId: params.entityId, limit });
+    return { events: access.filterHistoryForAccount(account.accountId, events), fetchedAt: new Date().toISOString() };
   }
 
   /**
@@ -822,8 +843,11 @@ export class PointAuthority implements SyncAuthority {
             ? this.linkEndCopies(account, node, last, new Set(served.projects), current, 1000 - meetings.length)
             : [];
         // Copies partielles de projets (lot L5-3b) : après réunions et extrémités, dans la borne restante.
+        // `partial-v2` annoncé (REP-20261009-2230 §1) : les documents `item` portent `state` ; sinon forme L5-3.
         const partials =
-          node && meetings.length + linkEnds.length < 1000 ? this.partialCopies(account, node, last, current, 1000 - meetings.length - linkEnds.length) : [];
+          node && meetings.length + linkEnds.length < 1000
+            ? this.partialCopies(account, node, last, current, 1000 - meetings.length - linkEnds.length, (opts?.caps ?? []).includes(SYNC_CAP_PARTIAL_V2))
+            : [];
         const out: PullResponseV2 = { ops: ops as PullResponseV2['ops'], copies: [...meetings, ...linkEnds, ...partials], last };
         if (served && extended) {
           const next = [...extended].sort();
@@ -1214,7 +1238,7 @@ export class PointAuthority implements SyncAuthority {
    * (réémis aussi). Arrivée : premier tirage après la jonction ou le réalignement — l'état réduit ne les porte
    * pas et `served_scope` n'en fait pas partie (règle B).
    */
-  private partialCopies(account: AuthorityAccount, node: string, seq: number, current: ReadonlySet<string>, budget: number): CopyDocument[] {
+  private partialCopies(account: AuthorityAccount, node: string, seq: number, current: ReadonlySet<string>, budget: number, withState: boolean): CopyDocument[] {
     const access = accessService(this.app.requireSession());
     const memory = this.partialCopyMemory(node, account.accountId);
     const projects = new Map<string, string>();
@@ -1233,9 +1257,9 @@ export class PointAuthority implements SyncAuthority {
       // Le document `project` ne part qu'avec au moins un objet lisible : sans lui, il ne ferait que
       // révéler l'existence et le nom d'un projet dont `projects.get` serait refusé au compte (besoin
       // d'en connaître strict — même borne que la surface arbitrée).
-      const idocs: { row: { id: string; ref: string; type_key: string; title: string }; doc: PartialItemDocument }[] = [];
-      for (const row of this.db.all<{ id: string; ref: string; type_key: string; title: string; fields: string; rev: number; updated_at: string }>(
-        'SELECT id, ref, type_key, title, fields, rev, updated_at FROM items WHERE project_id = ? AND deleted_at IS NULL ORDER BY id',
+      const idocs: { row: { id: string; ref: string; type_key: string; title: string; state: string | null }; doc: PartialItemDocument }[] = [];
+      for (const row of this.db.all<{ id: string; ref: string; type_key: string; title: string; state: string | null; fields: string; rev: number; updated_at: string }>(
+        'SELECT id, ref, type_key, title, state, fields, rev, updated_at FROM items WHERE project_id = ? AND deleted_at IS NULL ORDER BY id',
         projectId,
       )) {
         // Décision par objet, mêmes règles que `items.get` (règle évaluée sur les valeurs) : jamais un refusé.
@@ -1246,7 +1270,9 @@ export class PointAuthority implements SyncAuthority {
         } catch {
           continue; // ligne illisible (anomalie du point) : jamais servie ; une remise est retirée ci-dessous.
         }
-        idocs.push({ row, doc: { id: row.id, projectId, ref: row.ref, typeKey: row.type_key, title: row.title, fields, rev: Number(row.rev), updatedAt: row.updated_at } });
+        // `state` n'est servi qu'aux nœuds annonçant `partial-v2` (REP-20261009-2230 §1) : sans la capacité, la
+        // forme du document reste celle du lot L5-3 — un poste ancien la lit sans rien perdre.
+        idocs.push({ row, doc: { id: row.id, projectId, ref: row.ref, typeKey: row.type_key, title: row.title, fields, rev: Number(row.rev), updatedAt: row.updated_at, ...(withState ? { state: row.state } : {}) } });
       }
       if (!idocs.length) continue;
       const p = this.db.get<{ name: string; method_key: string; method_version: string }>('SELECT name, method_key, method_version FROM projects WHERE id = ?', projectId)!;

@@ -488,6 +488,20 @@ export class ManagedFiles {
     }
   }
 
+  /** Présence au magasin, lisible hors du cycle (`sync.fetchContent`, REP-20261009-2230 §3). */
+  stored(ref: FileRef): boolean {
+    return this.has(ref);
+  }
+
+  /**
+   * Récupération à la demande d'un contenu (`sync.fetchContent`, §3) : `getToStore` sans la boucle du cycle — le
+   * statut de la réponse est rendu à l'appelant, qui code l'erreur (`NOT_FOUND` sur 404/410 ; le corps est vide
+   * avec `sink`, le statut fait foi).
+   */
+  fetchToStore(ref: FileRef, projectId: string | null): Promise<{ res: ContentResponse; staged: boolean }> {
+    return this.getToStore(ref, projectId);
+  }
+
   /**
    * Réception d'un fichier géré (lot transport-flux, REP-20261009-2100) : la réponse du point est écrite en flux
    * dans un fichier temporaire, empreinte et taille calculées au fil de l'eau — rien n'est accumulé en mémoire.
@@ -495,7 +509,7 @@ export class ManagedFiles {
    * ou taille fausse, erreur, délai dépassé ou abandon : le temporaire est retiré, rien n'est rangé, le
    * descripteur est toujours fermé.
    */
-  private async getToStore(ref: FileRef, projectId: string): Promise<{ res: ContentResponse; staged: boolean }> {
+  private async getToStore(ref: FileRef, projectId: string | null): Promise<{ res: ContentResponse; staged: boolean }> {
     const tmp = join(tmpdir(), `pos-managed-${newId()}`);
     const fd = openSync(tmp, 'w');
     const hash = createHash('sha256');
