@@ -2051,8 +2051,9 @@ export class SyncService {
             try {
               r = this.replay
                 ? // Opération acceptée au point : « le point fait foi » (MC34-M-3) ; les modules n'y refont pas les contrôles de
-                  // l'état local (`callInfo().replaySource === 'received'`).
-                  await this.replay({ id: op.id, method: op.method, params: op.params, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at, source: 'received' })
+                  // l'état local (`callInfo().replaySource === 'received'`). La portée transmise par l'opération est propagée
+                  // (L3.3) : une cible couverte ne refait ni décision, ni délégation, ni existence.
+                  await this.replay({ id: op.id, method: op.method, params: op.params, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at, source: 'received', scopes: op.scopes })
                 : ({ ok: false, error: { code: 'UNSUPPORTED', message: 'Rejeu indisponible.' } } as ApiResponse);
               // Réalignement (C4, ADR-K9) : l'état du point fait foi. Une opération reçue que ce poste ne peut pas appliquer
               // à cause de sa propre écriture non retenue (révision dépassée, objet supprimé ici seulement) est rejouée sur la
@@ -2233,7 +2234,7 @@ export class SyncService {
   }
 
   /** Réalignement d'une opération reçue sur un objet du noyau (C4) ; rend le résultat du nouvel essai, ou le premier. */
-  private async realign(op: SyncOperation & { seq: number }, first: ApiResponse): Promise<ApiResponse> {
+  private async realign(op: PulledOpV2, first: ApiResponse): Promise<ApiResponse> {
     if (first.ok || !this.replay) return first;
     const code = first.error.code;
     // Objet du point absent de ce poste, supprimé ensuite au point (MC17-K-4) : l'état concorde (absent des deux côtés),
@@ -2257,7 +2258,7 @@ export class SyncService {
       if (!q || (q.kind !== 'update' && q.kind !== 'transition') || typeof q.itemId !== 'string') return first;
       const item = this.s.db.get<{ rev: number; deleted_at: string | null }>('SELECT rev, deleted_at FROM items WHERE id = ?', q.itemId);
       if (!item || item.deleted_at || item.rev === q.baseRev) return first;
-      return this.replay({ id: op.id, method: op.method, params: { ...(op.params as object), baseRev: item.rev }, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at, source: 'received' });
+      return this.replay({ id: op.id, method: op.method, params: { ...(op.params as object), baseRev: item.rev }, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at, source: 'received', scopes: op.scopes });
     }
     // Acceptation reçue d'une proposition périmée ici (objet modifié sur ce poste depuis la réception de la proposition) :
     // jamais un échec silencieux (revue MC13-K-2) ; les clés dont la valeur ici diffère de celle du point sont présentées.
@@ -2270,7 +2271,7 @@ export class SyncService {
     let rev = local.rev;
     if (local.deleted_at && op.method !== 'items.delete' && op.method !== 'items.restore') {
       // Supprimé ici seulement (suppression de ce poste non retenue par le point) : restauré localement d'abord.
-      const restored = await this.replay({ id: newId(), method: 'items.restore', params: { id: p.id, rev }, createdIds: [], accountId: op.accountId, accountName: op.accountName, at: op.at, source: 'received' });
+      const restored = await this.replay({ id: newId(), method: 'items.restore', params: { id: p.id, rev }, createdIds: [], accountId: op.accountId, accountName: op.accountName, at: op.at, source: 'received', scopes: op.scopes });
       if (!restored.ok) return first;
       rev = this.s.db.get<{ rev: number }>('SELECT rev FROM items WHERE id = ?', p.id)!.rev;
     }
@@ -2280,7 +2281,7 @@ export class SyncService {
     if (op.method === 'items.transition' && this.s.db.get<{ state: string }>('SELECT state FROM items WHERE id = ?', p.id)?.state === to) {
       return { ok: true, data: null } as ApiResponse;
     }
-    return this.replay({ id: op.id, method: op.method, params: { ...(op.params as object), rev }, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at, source: 'received' });
+    return this.replay({ id: op.id, method: op.method, params: { ...(op.params as object), rev }, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at, source: 'received', scopes: op.scopes });
   }
 
   /**
@@ -2294,7 +2295,7 @@ export class SyncService {
    * `resetReplicatedDecision`, `recordReplicatedDecision`. Une décision du point de même statut qu'une décision déjà
    * prise ici ne remplace rien (MC18-R-2).
    */
-  private async alignReceivedDecision(op: SyncOperation & { seq: number }, first: ApiResponse): Promise<ApiResponse> {
+  private async alignReceivedDecision(op: PulledOpV2, first: ApiResponse): Promise<ApiResponse> {
     const q = (op.params ?? {}) as { id?: unknown; note?: unknown };
     if (typeof q.id !== 'string' || !this.replay) return first;
     const prop = this.s.db.get<{ id: string; status: string; kind: string; target_item_id: string | null; project_id: string; decision_operation: string | null }>(
@@ -2335,7 +2336,7 @@ export class SyncService {
     };
     if (point === 'accepted' && previous === 'rejected') {
       this.s.proposals.resetReplicatedDecision({ id: prop.id, pointOperationId: op.id, decidedBy: { accountId: op.accountId, name: op.accountName }, at: op.at });
-      const again = await this.replay({ id: op.id, method: op.method, params: op.params, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at, source: 'received' });
+      const again = await this.replay({ id: op.id, method: op.method, params: op.params, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at, source: 'received', scopes: op.scopes });
       if (again.ok) {
         decision();
         return again;
