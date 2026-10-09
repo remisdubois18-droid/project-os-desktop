@@ -235,6 +235,7 @@
 - `tests/unit/ui-*.test.ts`, `tests/unit-web/ux-*.test.ts`, `tests/integration/ui-*.test.ts`, `tests/e2e/ux-*.spec.ts`
 - `tests/unit-web/welcome-actions.test.ts`, `tests/unit-web/portfolio-extremite-masquee.test.ts`
 - `tests/e2e/meetings.spec.ts`, `tests/e2e/portfolio.spec.ts`, `tests/e2e/risks.spec.ts`, `tests/e2e/finance.spec.ts`, `tests/e2e/cockpit.spec.ts`, `tests/e2e/dashboard.spec.ts`, `tests/e2e/kanban-scroll.spec.ts`, `tests/e2e/resilience.spec.ts`
+- Mission MC119 (2026-10-09, arbitrage `REP-20261009-2200-K-U-VUE-PARTIELLE`, coordination) : `src/renderer/features/projects/copy*.ts*`, `remote-history.tsx`, `history-text.ts`, `ProjectHistory.tsx` (extraction de la table d'historique pour la vue copie, autorisée par la coordination — la limite U4 « fichiers de R non modifiés » est levée pour cette extraction seule), `tests/e2e/copie-partielle.spec.ts`, `tests/unit-web/ux-copie-partielle.test.ts`
 - `docs/ergonomie/**` (sans modifier l'audit publié `docs/ergonomie/2026-10-05-audit/**`), `docs/chantiers/U-ergonomie.md`
 
 Registre : transfert CH-48 (fichiers de la coordination et des chantiers clos A, C, E, F confiés à U pour la durée de
