@@ -1,7 +1,9 @@
 /** Aperçu des permissions effectives (UC-36) : décision par capacité et « pourquoi » (attribution, rôle, portée). */
 import { useMemo, useState } from 'react';
 import type { EffectiveCapability, EffectivePermissions, ProjectReach } from '../../../core/contracts/api/access';
+import type { GuestMeetingSummary } from '../../../core/contracts/api/meetings';
 import { ACCESS_GROUPS, NATURE_LABELS, groupLabel } from '../../../core/access';
+import { formatDateFr } from '../../../core/domain/dates';
 import { Badge, FormField } from '../../components/ui';
 
 const ACCESS_DECISION_LABELS: Record<EffectiveCapability['decision'], string> = {
@@ -15,19 +17,25 @@ const DECISION_TONES: Record<EffectiveCapability['decision'], string> = { always
 /**
  * Ce que le poste du compte recevra d'un projet à la synchronisation (R-48, lot L3). « Partie en lecture seule » :
  * seuls les éléments lisibles par le compte, et les écritures qu'il y détient ne passent pas d'un poste à l'autre.
- * « Invité » : seules les réunions où le compte est invité (la liste par réunion arrivera avec les réunions partagées).
+ * « Invité » : seules les réunions où le compte est invité, en lecture seule — celles déjà remises à ce poste sont
+ * listées sous « Réunions où ce compte est invité » (lot L3.4, `meetings.listInvited` — compte courant seulement).
  */
 const REACH_LABELS: Record<ProjectReach, string> = {
   entire: 'Projet entier',
   partial: 'Partie en lecture seule',
-  guest: 'Invité (réunions seulement)',
+  guest: 'Invité : lecture seule',
   none: 'Rien',
 };
 const REACH_TONES: Record<ProjectReach, string> = { entire: 'success', partial: 'warning', guest: 'info', none: 'muted' };
 
 type Filter = 'all' | 'granted' | 'denied';
 
-export function PermissionsTable({ data, idPrefix }: { data: EffectivePermissions; idPrefix: string }) {
+/**
+ * `invited` : copies de réunion reçues par ce poste où le **compte courant** est invité (`meetings.listInvited`,
+ * toujours permise) — n'est fourni que pour l'aperçu du compte courant (« Mes permissions ») : l'aperçu d'un autre
+ * compte (« Aperçu des permissions ») ne peut pas la lister, la donnée n'existe que pour le compte courant.
+ */
+export function PermissionsTable({ data, idPrefix, invited }: { data: EffectivePermissions; idPrefix: string; invited?: GuestMeetingSummary[] }) {
   const [filter, setFilter] = useState<Filter>('all');
   const [text, setText] = useState('');
   const rows = useMemo(() => {
@@ -85,8 +93,31 @@ export function PermissionsTable({ data, idPrefix }: { data: EffectivePermission
           </div>
           <p className="small muted">
             « Partie en lecture seule » : seuls les éléments que le compte peut lire ; les écritures qu’il y détient ne passent pas d’un poste à l’autre. « Invité » :
-            seules les réunions où le compte est invité.
+            seules les réunions où le compte est invité, en lecture seule.
           </p>
+        </div>
+      )}
+      {invited !== undefined && (
+        <div className="access-invited" role="note" aria-label="Réunions où ce compte est invité">
+          <strong>Réunions où ce compte est invité</strong>
+          {invited.length === 0 ? (
+            <p className="small muted">Aucune copie de réunion reçue sur ce poste.</p>
+          ) : (
+            <>
+              <ul className="access-invited-list">
+                {invited.map((m) => (
+                  <li key={m.meetingId}>
+                    <strong>{m.title}</strong>
+                    <span className="small muted">
+                      {' — '}
+                      {m.meetingTypeLabel}, {m.date ? formatDateFr(m.date) : 'sans date'}, projet « {m.projectName} »
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p className="small muted">Copies remises à ce poste à la synchronisation, en lecture seule.</p>
+            </>
+          )}
         </div>
       )}
       {data.notices.length > 0 && (
