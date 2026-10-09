@@ -723,7 +723,8 @@ export const syncModule: BackendModule = {
     // Relevé des numéros retirés (lot K-14, K14L-2) : reproduit comme `events`, cumulatif, ni répliqué ni propre au poste.
     reproducedTables: ['sync_station_event_ranges'],
     // Cache des pièces jointes des copies de réunion (`sync.fetchCopyAttachment`, REP-20261009-2230 §4) : propre
-    // au poste, récupérable à la demande — jamais transporté dans un état, une sauvegarde ou un export.
+    // au poste, récupérable à la demande — jamais transporté par la synchronisation (état, réalignement). Une
+    // sauvegarde ou un export de l'espace le porte comme le reste de `files/` (même règle que `recordings`).
     stationFileDirs: ['.copies'],
   },
   /** Portée (R-48, lot L0) : relevé cumulatif de tout l'espace, gardé partout (lu par le contrôle d'intégrité). */
