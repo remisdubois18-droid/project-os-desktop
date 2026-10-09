@@ -18,7 +18,7 @@ import type { Migration } from '../../db/migrations';
 import { restoreWithoutStationData, upgradeStationRangesForRealign } from './station';
 import { REALIGN_PREPARED_KEY, recoverRealignResidues, realignWorkspace } from './realign';
 import { stationCopiesPorts } from './copies';
-import { checkPointEndpoint, passageCheck, HOSTING_PROFILES, isPinMismatch, PIN_MISMATCH_JOIN_MESSAGE, PIN_MISMATCH_MESSAGE, pinOf, pinnedFetch, plainLocalhostFetch, plainLocalhostTarget, stateLabelOf, SyncService, syncBusyResult, transportMessage } from './service';
+import { checkPointEndpoint, httpsFetch, passageCheck, HOSTING_PROFILES, isPinMismatch, PIN_MISMATCH_JOIN_MESSAGE, PIN_MISMATCH_MESSAGE, pinOf, pinnedFetch, plainLocalhostFetch, plainLocalhostTarget, stateLabelOf, SyncService, syncBusyResult, transportMessage } from './service';
 
 export const syncMigrations: Migration[] = [
   {
@@ -415,7 +415,7 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
       let res: Awaited<ReturnType<typeof boundedFetch>>;
       try {
         // Épinglage (O-3) : le jeton n'est envoyé qu'après la vérification de l'empreinte du certificat.
-        const via = plainLocalhostTarget(url) ? plainLocalhostFetch : pin ? pinnedFetch(pin) : (fetch as never);
+        const via = plainLocalhostTarget(url) ? plainLocalhostFetch : pin ? pinnedFetch(pin) : check.url.startsWith('https:') ? httpsFetch : (fetch as never);
         // Protocole 2 exigé (R-48, L2-a) : la santé est lue avant la demande d'archive — contrôle de compatibilité
         // gratuit, juste avant le transfert coûteux de l'état initial. Un point « project-os-sync/1 » est refusé ici :
         // rien n'est créé sur ce poste.

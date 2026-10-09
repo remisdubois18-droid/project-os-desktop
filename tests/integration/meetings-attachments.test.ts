@@ -15,12 +15,13 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
+import { Readable } from 'node:stream';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
-import { ManagedFiles, type ContentCycle } from '../../src/backend/modules/sync/contents';
+import { ManagedFiles, type ContentCycle, type ManagedBody } from '../../src/backend/modules/sync/contents';
 import type { BackendModule, CaptureCallEnd, CaptureTransaction, ModuleContext } from '../../src/backend/modules/types';
 import { guestMeetingDocumentSchema } from '../../src/core/contracts/api/meetings';
 import { PosError } from '../../src/core/contracts/errors';
@@ -195,7 +196,7 @@ describe('forme sourcePath : dépôt au magasin, ligne FileRef, opération capt�
 
     // Dépôt : HEAD 404 → le contenu n'est pas au magasin — le fichier au chemin déclaré est déposé au magasin
     // (empreinte confirmée par la ligne), puis PUT au point sous (empreinte, projet).
-    const calls: { method: string; sha256: string; projectId: string | null; body?: Uint8Array }[] = [];
+    const calls: { method: string; sha256: string; projectId: string | null; body?: ManagedBody }[] = [];
     const managed = new ManagedFiles(
       a.requireSession(),
       BACKEND_MODULES,
@@ -209,7 +210,12 @@ describe('forme sourcePath : dépôt au magasin, ligne FileRef, opération capt�
     await managed.deposit(cycle, { holder: 'camille-id' });
     expect(calls.map((c) => c.method)).toEqual(['HEAD', 'PUT']);
     expect(calls[1]).toMatchObject({ sha256: sha, projectId: alpha.id });
-    expect(Buffer.from(calls[1]!.body!).toString('utf8')).toBe('ANCIENNE-PIECE');
+    // Lot transport-flux : le corps part en flux de fichier (jamais accumulé) — octets lus identiques.
+    const putBody = calls[1]!.body;
+    expect(putBody).not.toBeInstanceOf(Uint8Array);
+    const parts: Buffer[] = [];
+    for await (const chunk of Readable.fromWeb((putBody as { stream: ReadableStream<Uint8Array> }).stream)) parts.push(chunk as Buffer);
+    expect(Buffer.concat(parts).toString('utf8')).toBe('ANCIENNE-PIECE');
     expect(cycle.filesDeposited).toBe(1);
     expect(cycle.filesPending.size).toBe(0);
     // Le contenu est désormais au magasin de l'espace (la ligne reste telle quelle, jamais réécrite).
@@ -298,7 +304,8 @@ describe('chaîne poste → point → poste : octets servis au lecteur et à l�
     const get = (acc: typeof louAuth, projectId: string | null = alpha.id) => authority.content(acc, 'GET', sha, projectId, null);
     const head = (acc: typeof louAuth, projectId: string | null = alpha.id) => authority.content(acc, 'HEAD', sha, projectId, null);
     expect((await get(camilleAuth)).status).toBe(200);
-    expect(Buffer.from((await get(camilleAuth)).bytes!).toString('utf8')).toBe('CONTENU-L47');
+    // Magasin du point v2 (lot transport-flux) : la réponse porte le fichier des octets, lu tel quel.
+    expect(readFileSync((await get(camilleAuth)).file!, 'utf8')).toBe('CONTENU-L47');
     expect((await get(louAuth)).status).toBe(200); // invitée active : servie sans lecture du projet
     expect((await head(louAuth)).status).toBe(200);
     expect((await get(bobAuth)).status).toBe(200); // lecteur du projet, pas invité

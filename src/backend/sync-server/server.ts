@@ -13,13 +13,15 @@
  * - le jeton n'est jamais écrit dans un journal ni renvoyé.
  */
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { once } from 'node:events';
+import { createReadStream, createWriteStream, unlinkSync } from 'node:fs';
 import { createServer as createHttpServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { createServer as createHttpsServer } from 'node:https';
 import { isIP } from 'node:net';
 import { classifyAddress } from '../../core/extensions/addresses';
 import { isLoopbackHost } from '../../core/providers/endpoint';
 import { PosError } from '../../core/contracts/errors';
-import type { AuthorityAccount, SyncAuthority } from './authority';
+import type { AuthorityAccount, ContentReply, SyncAuthority } from './authority';
 import { CONTENT_MAX_BYTES, CONTENT_ROUTE_PREFIX, POS_ACCOUNT_HEADER, POS_CAPS_HEADER, POS_ERROR_HEADER, POS_NODE_HEADER, POS_PROTOCOL_HEADER, POS_REASON_HEADER, POS_REDUCED_HEADER, SYNC_PROTOCOL, SYNC_PROTOCOL_V2 } from '../../core/sync';
 
 export { SYNC_PROTOCOL, SYNC_PROTOCOL_V2 };
@@ -130,6 +132,39 @@ function contentError(req: IncomingMessage, code: string): Record<string, string
   return (req.url ?? '/').startsWith(CONTENT_ROUTE_PREFIX) ? { [POS_ERROR_HEADER]: code } : {};
 }
 
+/**
+ * Réponse d'une route de contenus (lot transport-flux, REP-20261009-2100) : `file` est servie par flux avec
+ * `content-length` annoncé (jamais accumulée, descripteur fermé à la fin comme à la coupure) ; `bytes` (forme
+ * historique) telle quelle ; sinon JSON ou en-têtes seuls. Code d'erreur en en-tête, `HEAD` compris (K14-2).
+ */
+function writeContentReply(req: IncomingMessage, res: ServerResponse, r: ContentReply): void {
+  if (r.file) {
+    // `pipe` (jamais `pipeline`, qui détruirait la réponse et sa socket keep-alive à la fin) : en-têtes posés une
+    // fois le fichier ouvert, flux morceau par morceau ; source arrêtée à la coupure du client, socket détruite
+    // seulement si les octets ne peuvent plus être lus ni rendus.
+    const src = createReadStream(r.file);
+    src.once('ready', () => {
+      res.writeHead(r.status, { 'content-type': 'application/octet-stream', 'cache-control': 'no-store', ...(r.size !== undefined ? { 'content-length': r.size } : {}), ...(r.headers ?? {}) });
+      src.pipe(res);
+    });
+    src.once('error', () => {
+      if (res.headersSent || res.destroyed) res.destroy();
+      else send(res, 500, { error: 'INTERNAL', message: 'Erreur du point.' }, { [POS_ERROR_HEADER]: 'INTERNAL' });
+    });
+    res.once('close', () => src.destroy());
+    return;
+  }
+  if (r.bytes) {
+    res.writeHead(r.status, { 'content-type': 'application/octet-stream', 'cache-control': 'no-store', 'content-length': r.bytes.length, ...(r.headers ?? {}) });
+    return void res.end(r.bytes);
+  }
+  if (!r.json) {
+    res.writeHead(r.status, { 'cache-control': 'no-store', ...(r.headers ?? {}) });
+    return void res.end();
+  }
+  send(res, r.status, r.json, { ...(r.headers ?? {}), ...(typeof r.json.error === 'string' ? { [POS_ERROR_HEADER]: r.json.error } : {}) });
+}
+
 /** Limiteur purgé (revue M2-K-10) : ne garde que les adresses qui ont des échecs dans la fenêtre. */
 export function pruneFailures(failures: Map<string, number[]>, now: number, windowMs: number): void {
   for (const [addr, times] of failures) {
@@ -208,6 +243,73 @@ export function createSyncServer(opts: SyncServerOptions): Server {
       return;
     }
     const [path, query] = (req.url ?? '/').split('?') as [string, string | undefined];
+    const a = opts.authority;
+    // Dépôt d'un contenu (lot transport-flux, REP-20261009-2100 point 3) : le corps est écrit en flux dans un
+    // fichier temporaire du dossier du point — jamais accumulé. Borne dépassée : `413`, requête détruite,
+    // temporaire retiré ; coupure ou erreur : temporaire retiré, rien rangé, aucun descripteur laissé.
+    if (a && account && path.startsWith(CONTENT_ROUTE_PREFIX) && req.method === 'PUT') {
+      const temp = a.contentTempFile();
+      const ws = createWriteStream(temp);
+      /** Temporaire retiré une fois le descripteur fermé (`closed` déjà vrai après une erreur : retrait aussitôt). */
+      const dropTemp = () => {
+        const rm = () => {
+          try {
+            unlinkSync(temp);
+          } catch {
+            /* déjà retiré */
+          }
+        };
+        if (ws.closed || ws.destroyed) return rm();
+        ws.once('close', rm);
+        ws.destroy();
+      };
+      let size = 0;
+      let tooLarge = false;
+      void (async () => {
+        try {
+          for await (const chunk of req) {
+            const b = chunk as Buffer;
+            size += b.length;
+            if (!tooLarge && size > CONTENT_MAX_BYTES) {
+              tooLarge = true;
+              send(res, 413, { error: 'too_large', message: `Requête trop volumineuse (limite : ${CONTENT_MAX_BYTES} octets).` }, contentError(req, 'too_large'));
+              // Le reste du corps est lu puis ignoré (jamais écrit) : détruire la socket tout de suite l'enverrait
+              // en RST avec des données non lues, et le `413` serait perdu — le poste le lit toujours.
+            }
+            if (!tooLarge && !ws.write(b)) await once(ws, 'drain');
+          }
+        } catch {
+          /* coupure ou erreur d'écriture : corps partiel, rien rangé */
+        }
+        if (tooLarge) {
+          dropTemp();
+          req.destroy(); // corps entièrement lu : destruction propre, après le `413`
+          return;
+        }
+        // Corps incomplet (connexion perdue avant la fin) : rien à répondre — le poste renverra au cycle suivant.
+        // `readableEnded` seul vaut preuve : `req.destroyed` est posé dès le message entièrement lu (message
+        // libéré pour la réutilisation keep-alive de la socket), pas seulement sur une coupure.
+        if (!req.readableEnded) {
+          dropTemp();
+          try {
+            res.destroy();
+          } catch {
+            /* socket déjà parti */
+          }
+          return;
+        }
+        const flushed = await new Promise<boolean>((ok) => ws.end((e: Error | null | undefined) => ok(!e)));
+        if (!flushed) {
+          dropTemp();
+          return send(res, 500, { error: 'INTERNAL', message: 'Erreur du point.' }, { [POS_ERROR_HEADER]: 'INTERNAL' });
+        }
+        void a
+          .content(account, 'PUT', path.slice(CONTENT_ROUTE_PREFIX.length), new URLSearchParams(query ?? '').get('projectId'), { file: temp, size })
+          .then((r) => writeContentReply(req, res, r), () => send(res, 500, { error: 'INTERNAL', message: 'Erreur du point.' }, { [POS_ERROR_HEADER]: 'INTERNAL' }));
+      })();
+      ws.on('error', () => req.destroy());
+      return;
+    }
     const limit = path === '/v1/ops' ? maxOpsBody : path.startsWith(CONTENT_ROUTE_PREFIX) ? CONTENT_MAX_BYTES : maxBody;
     const chunks: Buffer[] = [];
     let size = 0;
@@ -229,26 +331,14 @@ export function createSyncServer(opts: SyncServerOptions): Server {
         // annoncé : « project-os-sync/2 » (R-48, L2-a) — un poste ancien qui exige « /1 » refuse ici, comme voulu.
         return send(res, 200, { protocol: SYNC_PROTOCOL_V2, state: opts.authority ? 'simulated' : 'designed', time: now(), ...(opts.authority ? { pointId: opts.authority.pointId } : {}) });
       }
-      const a = opts.authority;
-      // Contenus (C5, ADR-K8) : jeton d'un compte seulement ; corps en octets bruts.
+      // Contenus (C5, ADR-K8) : jeton d'un compte seulement ; `PUT` est traité plus haut, en flux.
       if (a && path.startsWith(CONTENT_ROUTE_PREFIX)) {
         if (!account) return send(res, 403, { error: 'forbidden', message: 'Jeton d’un compte exigé.' }, { [POS_ERROR_HEADER]: 'forbidden' });
         const m = req.method ?? 'GET';
         if (m !== 'PUT' && m !== 'GET' && m !== 'HEAD') return send(res, 405, { error: 'method', message: 'Méthode non permise.' }, { [POS_ERROR_HEADER]: 'method' });
         const projectId = new URLSearchParams(query ?? '').get('projectId');
-        return void a.content(account, m, path.slice(CONTENT_ROUTE_PREFIX.length), projectId, m === 'PUT' ? Buffer.concat(chunks) : null).then(
-          (r) => {
-            if (r.bytes) {
-              res.writeHead(r.status, { 'content-type': 'application/octet-stream', 'cache-control': 'no-store', 'content-length': r.bytes.length, ...(r.headers ?? {}) });
-              return void res.end(r.bytes);
-            }
-            if (!r.json) {
-              res.writeHead(r.status, { 'cache-control': 'no-store', ...(r.headers ?? {}) });
-              return void res.end();
-            }
-            // Toute erreur des routes de contenus porte son code en en-tête, `HEAD` compris (sans corps, K14-2).
-            send(res, r.status, r.json, { ...(r.headers ?? {}), ...(typeof r.json.error === 'string' ? { [POS_ERROR_HEADER]: r.json.error } : {}) });
-          },
+        return void a.content(account, m, path.slice(CONTENT_ROUTE_PREFIX.length), projectId, null).then(
+          (r) => writeContentReply(req, res, r),
           () => send(res, 500, { error: 'INTERNAL', message: 'Erreur du point.' }, { [POS_ERROR_HEADER]: 'INTERNAL' }),
         );
       }
