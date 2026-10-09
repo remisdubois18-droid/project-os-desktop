@@ -377,6 +377,17 @@ function newContentCycle(): ContentCycle {
   return { notDeposited: new Set(), retryAfterPush: false, deposited: 0, depositRefused: new Set(), received: 0, removed: 0, tokenRefused: false, filesDeposited: 0, filesReceived: 0, filesMaterialized: 0, filesPending: new Set(), filesMissing: new Set() };
 }
 
+/**
+ * Segment de nom sûr pour le cache `files/.copies` (REP-20261009-2230 §4) : la valeur vient d'un document de
+ * copie servi par le point ou de l'appelant — jamais de confiance. Tout caractère hors `[A-Za-z0-9_-]` (dont
+ * `.`, `/`, `\`, `:`) est remplacé par `_` : le segment ne peut jamais être `.`, `..`, ni traverser un dossier.
+ * Un identifiant hostile devient un nom inerte et distinct, borné à 80 caractères.
+ */
+function safeCacheSegment(value: string): string {
+  const s = value.normalize('NFKC').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 80);
+  return s || '_';
+}
+
 export class SyncService {
   constructor(
     private readonly s: WorkspaceSession,
@@ -1255,6 +1266,7 @@ export class SyncService {
    */
   async remoteHistory(params: { projectId?: string; entityId?: string; limit?: number }): Promise<RemoteHistoryResult> {
     this.requireTeam();
+    this.requireTokenHolder();
     let token: string;
     try {
       token = this.tokenFor();
@@ -1277,7 +1289,14 @@ export class SyncService {
     // Point ancien sans cette route (404) : indisponible ; refus du jeton : erreur (compte à ressaisir).
     if (res.status === 404) return { source: 'unavailable', reason: 'Historique du point non proposé par cette version du point.' };
     if (res.status !== 200) throw this.pointError(res.status, res.body);
-    const parsed = remoteHistoryResponseSchema.safeParse(JSON.parse(new TextDecoder().decode(res.body)));
+    let raw: unknown;
+    try {
+      raw = JSON.parse(new TextDecoder().decode(res.body));
+    } catch {
+      // Corps non-JSON (point tronqué ou intermédiaire) : indisponible, jamais une erreur brute.
+      return { source: 'unavailable', reason: 'Réponse d’historique du point illisible.' };
+    }
+    const parsed = remoteHistoryResponseSchema.safeParse(raw);
     if (!parsed.success) return { source: 'unavailable', reason: 'Réponse d’historique du point illisible.' };
     return { source: 'point', fetchedAt: parsed.data.fetchedAt, events: parsed.data.events as unknown as HistoryEvent[] };
   }
@@ -1291,6 +1310,7 @@ export class SyncService {
    */
   async fetchContent(params: { sha256: string; size: number }): Promise<{ state: 'present' | 'fetched' }> {
     this.requireTeam();
+    this.requireTokenHolder();
     const ref = fileRefSchema.parse({ sha256: params.sha256, size: params.size, fileName: 'contenu' });
     if (!this.files) throw new PosError('INTERNAL', 'Magasin des contenus non branché : récupération impossible.');
     if (this.files.has(ref)) return { state: 'present' };
@@ -1312,28 +1332,42 @@ export class SyncService {
   /**
    * Pièce jointe d'une **copie de réunion** détenue (`sync.fetchCopyAttachment`, REP-20261009-2230 §4 ; « Ouvrir »
    * et « Récupérer » de la vue invitée). Seule une pièce **listée** par la copie est demandée — une pièce non
-   * listée est refusée `NOT_FOUND` sans aucune demande au point. Règle d'attribution des copies (M109-1b) : le
-   * titulaire du jeton seulement — un autre compte choisi sur ce poste ne voit rien.
+   * listée est refusée `NOT_FOUND` sans aucune demande au point. Règle d'attribution des copies (M109-1b,
+   * `requireTokenHolder`) : le titulaire du jeton seulement — un autre compte choisi sur ce poste : `FORBIDDEN`.
    * Cache propre au poste (`files/.copies/meeting-<copie>/<pièce>-<nom assaini>`, dossier déclaré
-   * `stationFileDirs` — jamais transporté ni sauvegardé) : un fichier déjà en cache s'ouvre hors ligne ; une
-   * nouvelle demande hors ligne répond l'erreur de transport lisible. Une copie retirée ou remplacée sans la
-   * pièce purge son cache (`purgeCopyAttachmentCache`, appelé du tirage).
+   * `stationFileDirs` — jamais transporté par la synchronisation ; une sauvegarde de l'espace le porte comme le
+   * reste de `files/`) : un fichier déjà en cache s'ouvre hors ligne ; une nouvelle demande hors ligne répond
+   * l'erreur de transport lisible. Une copie retirée ou remplacée sans la pièce purge son cache
+   * (`purgeCopyAttachmentCache`, appelé du tirage).
    */
-  async fetchCopyAttachment(params: { copyKind: 'meeting'; copyId: string; attachmentId: string }): Promise<{ path: string }> {
+  async fetchCopyAttachment(params: { copyKind: 'meeting'; copyId: string; attachmentId: string }): Promise<{ absolutePath: string }> {
     this.requireTeam();
+    this.requireTokenHolder();
     const doc = this.heldMeetingCopy(params.copyId);
     if (!doc) throw new PosError('NOT_FOUND', 'Aucune copie de cette réunion n’est remise à ce poste.');
     const att = doc.attachments.find((a) => a.id === params.attachmentId);
     if (!att) throw new PosError('NOT_FOUND', 'Cette pièce n’est pas listée par la copie détenue : rien n’est demandé au point.');
     const cacheFile = this.copyAttachmentPath(doc.meetingId, att.id, att.fileName);
+    const dir = dirname(cacheFile);
+    const prefix = `${safeCacheSegment(att.id)}-`;
     // Cache valide (taille conforme — l'écriture est atomique par renommage) : ouverture hors ligne, jamais de demande.
     try {
-      if (existsSync(cacheFile) && statSync(cacheFile).size === att.size) return { path: cacheFile };
+      if (existsSync(cacheFile) && statSync(cacheFile).size === att.size) return { absolutePath: cacheFile };
+      // Pièce renommée entre deux remises (même identifiant, autre nom) : ses fichiers sous l'ancien nom sont des
+      // reliquats, retirés avant la récupération — le cache d'une pièce n'a jamais qu'un fichier.
+      for (const name of readdirSync(dir)) {
+        if (name.startsWith(prefix)) {
+          try {
+            unlinkSync(join(dir, name));
+          } catch {
+            /* occupé : rattrapé par la purge ou la demande suivante */
+          }
+        }
+      }
     } catch {
-      /* cache illisible : récupération */
+      /* dossier absent ou cache illisible : récupération */
     }
     const token = this.tokenFor();
-    const dir = dirname(cacheFile);
     mkdirSync(dir, { recursive: true });
     const tmp = join(dir, `.reception-${newId()}`);
     const fd = openSync(tmp, 'w');
@@ -1358,7 +1392,7 @@ export class SyncService {
       if (received !== att.size || hash.digest('hex') !== att.sha256) throw new PosError('VALIDATION', 'Pièce reçue non conforme (taille ou empreinte différentes de la copie) : rien n’est rangé.');
       closeSync(fd);
       renameSync(tmp, cacheFile);
-      return { path: cacheFile };
+      return { absolutePath: cacheFile };
     } finally {
       try {
         closeSync(fd);
@@ -1374,14 +1408,28 @@ export class SyncService {
   }
 
   /**
-   * Copie `meeting` détenue pour le compte de ce poste (même règle d'attribution que `meetings.guestCopies`,
-   * M109-1b) : les copies remises appartiennent au titulaire du jeton (`token_account`) ; un autre compte de
-   * l'espace choisi sur ce poste n'y a pas accès. `null` : aucune copie de cet identifiant (ou pas la sienne).
+   * Règle de compte des lectures à la demande auprès du point (REP-20261009-2230 §2 « titulaire du jeton ou aucun
+   * compte choisi », §3 « même règle de compte » ; attribution M109-1b, même décision que `meetings.guestCopies`) :
+   * le compte choisi sur ce poste doit être le titulaire du jeton (`token_account`, compte de l'inscription
+   * confirmée par le point) — ou aucun compte n'est choisi (auteur = profil du poste). Un autre compte de
+   * l'espace choisi est refusé `FORBIDDEN` : ces lectures se font sous l'identité du titulaire, jamais sous un
+   * compte dont ce poste n'a pas le jeton. Titulaire non encore confirmé (`token_account` absent) : pas de refus
+   * ici — `tokenFor` refuse d'abord toute demande sans jeton, et le point tranche au moment de la requête.
    */
-  private heldMeetingCopy(copyId: string): GuestMeetingDocument | null {
+  private requireTokenHolder(): void {
     const holder = this.s.db.get<{ value: string }>(`SELECT value FROM sync_state WHERE key = 'token_account'`);
     const holderId = holder ? ((JSON.parse(holder.value) as { id?: string } | null)?.id ?? null) : null;
-    if (holderId !== null && holderId !== this.s.actor.id && this.s.db.get<{ x: number }>('SELECT 1 AS x FROM access_accounts WHERE id = ?', this.s.actor.id)) return null;
+    if (holderId !== null && holderId !== this.s.actor.id && this.s.db.get<{ x: number }>('SELECT 1 AS x FROM access_accounts WHERE id = ?', this.s.actor.id)) {
+      throw new PosError('FORBIDDEN', 'Le compte choisi sur ce poste n’est pas le titulaire du jeton de ce poste : cette récupération se fait sous l’identité du titulaire. Choisissez ce compte, ou aucun compte.');
+    }
+  }
+
+  /**
+   * Copie `meeting` détenue par ce poste (règle d'attribution déjà appliquée par `requireTokenHolder`) : la ligne
+   * `sync_copy_documents` est relue et validée par le contrat ; une ligne illisible ou qui ne s'accorde pas à sa
+   * clé refuse la lecture (`INTERNAL`, comme `meetings.guestCopies`). `null` : aucune copie de cet identifiant.
+   */
+  private heldMeetingCopy(copyId: string): GuestMeetingDocument | null {
     const row = this.s.db.get<{ document: string }>(`SELECT document FROM sync_copy_documents WHERE kind = 'meeting' AND id = ?`, copyId);
     if (!row) return null;
     let doc: GuestMeetingDocument;
@@ -1396,8 +1444,11 @@ export class SyncService {
 
   /**
    * Chemin du cache d'une pièce de copie de réunion : `files/.copies/meeting-<copie>/<pièce>-<nom assaini>`.
-   * Le nom affiché est assaini (nom hostile : jamais de `..`, de séparateur, de caractère réservé ni de point
-   * final) ; l'identifiant de la pièce préfixe le nom — deux pièces homonymes ne partagent jamais un fichier.
+   * `meetingId` et `attachmentId` viennent d'un document servi par le point ou de l'appelant — jamais de confiance :
+   * `safeCacheSegment` retire tout séparateur et tout point, un identifiant hostile ne peut ni traverser ni
+   * désigner un autre dossier. Le nom affiché est assaini (jamais de `..`, de séparateur, de caractère réservé ni
+   * de point final) ; l'identifiant de la pièce préfixe le nom — deux pièces homonymes ne partagent jamais un
+   * fichier.
    */
   private copyAttachmentPath(meetingId: string, attachmentId: string, fileName: string): string {
     const safe = fileName
@@ -1408,25 +1459,27 @@ export class SyncService {
       .replace(/[. ]+$/, '')
       .slice(0, 80);
     const name = safe || 'piece-jointe';
-    return join(workspacePaths(this.s.info.directory).files, '.copies', `meeting-${meetingId}`, `${attachmentId}-${name}`);
+    return join(workspacePaths(this.s.info.directory).files, '.copies', `meeting-${safeCacheSegment(meetingId)}`, `${safeCacheSegment(attachmentId)}-${name}`);
   }
 
   /**
    * Purge du cache des pièces d'une copie de réunion (`applyCopyDocuments`, §4) : `kept === null` — copie
    * retirée, tout le dossier part ; sinon les fichiers dont la pièce n'est plus listée par la nouvelle copie.
-   * Jamais d'erreur remontée : un cache impossible à retirer est réessayé à la prochaine purge (le document
-   * de copie, lui, est déjà remplacé — la pièce non listée n'est plus récupérable, le reliquat ne sert rien).
+   * Le nom en cache commence par l'identifiant assaini de la pièce suivi de `-` — l'identifiant contient
+   * lui-même des `-`, la comparaison porte donc sur le préfixe entier, jamais sur un segment tronqué. Jamais
+   * d'erreur remontée : un cache impossible à retirer est réessayé à la prochaine purge (le document de copie,
+   * lui, est déjà remplacé — la pièce non listée n'est plus récupérable, le reliquat ne sert rien).
    */
   private purgeCopyAttachmentCache(meetingId: string, kept: ReadonlySet<string> | null): void {
-    const dir = join(workspacePaths(this.s.info.directory).files, '.copies', `meeting-${meetingId}`);
+    const dir = join(workspacePaths(this.s.info.directory).files, '.copies', `meeting-${safeCacheSegment(meetingId)}`);
     try {
       if (kept === null) {
         rmSync(dir, { recursive: true, force: true });
         return;
       }
+      const prefixes = [...kept].map((id) => `${safeCacheSegment(id)}-`);
       for (const name of readdirSync(dir)) {
-        const id = name.split('-', 1)[0] ?? '';
-        if (!kept.has(id)) rmSync(join(dir, name), { force: true });
+        if (!prefixes.some((p) => name.startsWith(p))) rmSync(join(dir, name), { force: true });
       }
     } catch {
       /* dossier absent ou occupé : rien à purger maintenant */

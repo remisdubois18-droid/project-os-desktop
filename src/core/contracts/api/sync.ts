@@ -442,7 +442,7 @@ export interface SyncResults {
   'sync.revokeAccountToken': { accountId: string; revoked: boolean };
   'sync.remoteHistory': RemoteHistoryResult;
   'sync.fetchContent': { state: 'present' | 'fetched' };
-  'sync.fetchCopyAttachment': { path: string };
+  'sync.fetchCopyAttachment': { absolutePath: string };
   'sync.movePoint': SyncStatus;
   'sync.leave': { status: SyncStatus; message: string };
   'sync.conflicts': SyncConflict[];

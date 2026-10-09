@@ -349,8 +349,19 @@ export class PointAuthority implements SyncAuthority {
     const session = this.app.requireSession();
     const access = accessService(session);
     const limit = Math.min(Math.max(1, Math.trunc(params.limit ?? 200)), 500);
-    const events = session.history.list({ projectId: params.projectId, entityId: params.entityId, limit });
-    return { events: access.filterHistoryForAccount(account.accountId, events), fetchedAt: new Date().toISOString() };
+    // « Le point lit son historique puis le filtre » (§2) : la borne s'applique aux événements **autorisés** —
+    // lire `limit` lignes puis filtrer rendrait moins de `limit` événements pourtant lisibles. Pages de 500 en
+    // `beforeSeq` descendant jusqu'à `limit` autorisés ou épuisement de l'historique.
+    const events: HistoryEvent[] = [];
+    let beforeSeq: number | undefined;
+    for (;;) {
+      const batch = session.history.list({ projectId: params.projectId, entityId: params.entityId, limit: 500, beforeSeq });
+      if (!batch.length) break;
+      events.push(...access.filterHistoryForAccount(account.accountId, batch));
+      if (events.length >= limit || batch.length < 500) break;
+      beforeSeq = batch[batch.length - 1]!.seq;
+    }
+    return { events: events.slice(0, limit), fetchedAt: new Date().toISOString() };
   }
 
   /**
