@@ -90,7 +90,7 @@ function recorder(): { txs: CaptureTransaction[]; ends: CaptureCallEnd[]; hook: 
 const rowsOf = (app: BackendApp, table: string) => app.requireSession().db.all(`SELECT * FROM ${table}`);
 
 function blankCycle(): ContentCycle {
-  return { notDeposited: new Set(), retryAfterPush: false, deposited: 0, depositRefused: new Set(), received: 0, removed: 0, tokenRefused: false, filesDeposited: 0, filesReceived: 0, filesMaterialized: 0, filesPending: new Set() };
+  return { notDeposited: new Set(), retryAfterPush: false, deposited: 0, depositRefused: new Set(), received: 0, removed: 0, tokenRefused: false, filesDeposited: 0, filesReceived: 0, filesMaterialized: 0, filesPending: new Set(), filesMissing: new Set() };
 }
 
 describe('forme sourcePath : dépôt au magasin, ligne FileRef, opération captée sans chemin local', () => {

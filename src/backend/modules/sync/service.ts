@@ -293,7 +293,7 @@ export function syncBusyResult(lastSeq: number | null = null): SyncRunResult {
 
 /** Bilan vierge d'un cycle de contenus (partagés et fichiers gérés). */
 function newContentCycle(): ContentCycle {
-  return { notDeposited: new Set(), retryAfterPush: false, deposited: 0, depositRefused: new Set(), received: 0, removed: 0, tokenRefused: false, filesDeposited: 0, filesReceived: 0, filesMaterialized: 0, filesPending: new Set() };
+  return { notDeposited: new Set(), retryAfterPush: false, deposited: 0, depositRefused: new Set(), received: 0, removed: 0, tokenRefused: false, filesDeposited: 0, filesReceived: 0, filesMaterialized: 0, filesPending: new Set(), filesMissing: new Set() };
 }
 
 export class SyncService {
@@ -1911,8 +1911,10 @@ export class SyncService {
       const unsent = publications('pending');
       if (flows) await flows.deposit(cycle, { holder: sender, unsent, refused: publications('refused') });
       // Fichiers gérés (C5, L4.7) : contenus des lignes détenues déposés avant l'envoi — une opération qui porte une
-      // référence attend tant que son contenu n'est pas confirmé au point (`filesPending`, ordre gardé).
-      if (managed) await managed.deposit(cycle, { holder: sender });
+      // référence attend tant que son contenu n'est pas confirmé au point (`filesPending`, ordre gardé). Le dépôt
+      // couvre aussi les références des opérations en attente (`mine`, L4.7b : une pièce retirée avant l'envoi n'a
+      // plus de ligne) ; une référence définitivement absente des deux côtés est « introuvable », jamais retenue.
+      if (managed) await managed.deposit(cycle, { holder: sender, mine });
       const toOp = (r: OpRow): SyncOperation => ({
         id: r.id,
         method: r.method,
@@ -2182,6 +2184,8 @@ export class SyncService {
     if (cycle.filesDeposited) parts.push(`${cycle.filesDeposited} fichier(s) joint(s) déposé(s) au point`);
     if (cycle.filesReceived) parts.push(`${cycle.filesReceived} fichier(s) joint(s) reçu(s)`);
     if (cycle.filesMaterialized) parts.push(`${cycle.filesMaterialized} pièce(s) jointe(s) posée(s) dans l’espace`);
+    // L4.7b (arbitrage REP-20261009-1920) : contenu définitivement absent des deux côtés — synchronisé sans lui, dit.
+    if (cycle.filesMissing.size) parts.push(`${cycle.filesMissing.size} fichier(s) joint(s) introuvable(s) au point et sur ce poste : écriture(s) synchronisée(s) sans le fichier`);
     if (heldContent) parts.push(`${heldContent} opération(s) reçue(s) en attente de leur fichier (nouvel essai à la prochaine synchronisation)`);
     if (cycle.tokenRefused) parts.push('jeton refusé pour les contenus partagés : copies masquées');
     if (executed) parts.push(`${executed} élément(s) de file exécuté(s)`);
