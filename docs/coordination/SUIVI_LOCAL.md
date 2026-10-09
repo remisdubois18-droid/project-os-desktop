@@ -472,3 +472,11 @@ Premier `npm run verify` post-MC93/94/95 : 5 fichiers, 6 essais en echec (2922 r
   - **M111-1** : émetteur au point des copies partielles `item`/`project` (protocole et récepteur prêts, production absente — compte à portée `partial` hors de `readableProjects`).
   - **M111-2** : garde d'accès résolvant la cible dans les copies (`sync_copy_documents`) — lectures seules, réel toujours prioritaire.
   - **M114-1** : balayage des contenus gérés orphelins de pièces jointes.
+
+### MC116 — L5-3b intégré (`88bb7c8f`, agent `652fea06`, fusion `e4249d98`) — écarts majeurs CTRL nº9 levés
+
+- **M111-1 — émetteur au point** (`authority.ts` `partialCopies`, ~l.1158) : documents `project`/`item` servis au tirage v2 (après réunions et extrémités, même borne de 1000) pour les projets `accountReach === 'partial'` du compte du jeton ; décision par objet via `access.accountReadsItem` (règle `items.get` évaluée sur les valeurs, mêmes règles que l'API). Projet sans objet lisible jamais émis (existence/nom non révélés) ; projet lu entier jamais copié (le réel prime — promotion → `withdraw`). Mémoire `sync_state.partial_copies:<nœud>` liée au compte, empreintes, non émis non notés servis, effacée au `leave`.
+- **M111-2 — accès lecture des copies** (`access/reach.ts` `copyReadGranted` + `COPY_READ_METHODS`, `service.ts` `check`/`filterResult`) : permission dérivée, liste positive de lectures seules ; jamais une cible résolue (le réel prime), jamais une écriture (`FORBIDDEN` « copie reçue, en lecture seule » gardé) ; port `stationCopies` seul chemin, fail-closed.
+- **M114-1 — balayage des contenus gérés** : `sweepCandidates` étendu (lignes `managedFiles` + couples du magasin soumis par l'appelant) ; `sweepContents` marque les orphelins à un passage et les retire au suivant (délai de grâce : le dépôt précède la déclaration) ; marques réécrites, jamais de marque morte ; un contenu référencé n'est jamais retiré.
+- Contrôle assemblage : **31/31** (copies-partielles 2/2, acces-copies 6/6, point-balayage 1/1, copies-lecture, meetings-copies) + typecheck/frontières/diff-check 0. Agent : 265 vitest verts sur 26 fichiers.
+- Limites : point en boucle locale ; la copie partielle ne transporte pas les fichiers joints ; `history.list`/`links.list` ne rendent d'une copie que ce que les tables portent ; pas d'écran (chantier U).
