@@ -13,7 +13,13 @@ import { meetingsMigrations } from './migrations';
 import { MeetingService } from './service';
 
 function createMeetingsHandlers(ctx: ModuleContext): Handlers<keyof MeetingsApi & string> {
-  const m = () => ctx.requireSession().service('meetings', (s) => new MeetingService(s));
+  // Le service est gardé en cache par session ; le port des invités peut l'avoir créé sans contexte de module :
+  // `attachDeps` pose le canal contenus (magasin de l'espace + appel capturable) sur l'instance en place.
+  const m = () => {
+    const svc = ctx.requireSession().service('meetings', (s) => new MeetingService(s));
+    svc.attachDeps({ files: ctx.files, call: (p) => ctx.app.call('meetings.addAttachment', p) });
+    return svc;
+  };
   return {
     'meetings.config': (p) => m().config(p.projectId),
     'meetings.validateConfig': (p) => ({ issues: validateMeetingsConfig(p.block).issues }),
@@ -31,7 +37,7 @@ function createMeetingsHandlers(ctx: ModuleContext): Handlers<keyof MeetingsApi 
     'meetings.addParticipant': (p) => m().addParticipant(p),
     'meetings.updateParticipant': (p) => m().updateParticipant(p),
     'meetings.removeParticipant': (p) => m().removeParticipant(p.id),
-    'meetings.addAttachment': (p) => m().addAttachment(p.meetingId, p.sourcePath),
+    'meetings.addAttachment': (p) => m().addAttachment(p),
     'meetings.removeAttachment': (p) => m().removeAttachment(p.id),
     'meetings.checkProposal': (p) => m().checkProposal(p),
     'meetings.createProposal': (p) => m().createProposal(p),
@@ -59,15 +65,14 @@ export const meetingsModule: BackendModule = {
    * Portées (R-48, lot L0) : toutes de portée projet, par la réunion (objet du noyau).
    * Réplication déclarée au lot L4.4 : les sept tables `meeting_*` sont répliquées ; les identifiants des lignes
    * qu'écrivent les opérations captées sont créés par `session.newEntityId()` et imposés au rejeu (`createdIds`) —
-   * rejeu idempotent vérifié par les essais. `meetings.addAttachment` reste non captée (paramètre `sourcePath`,
-   * motif « chemin local » : le fichier et sa ligne restent propres au poste tant que la remise des fichiers
-   * gérés n'est pas en place — C5/FileRef) ; `meeting_attachments` est déclarée en `managedFiles` avec les
-   * colonnes en place depuis `meetings.0001` (`relative_path`, `sha256`, `size`) pour la règle de retrait des
-   * contenus au point quand le canal des fichiers gérés la servira.
+   * rejeu idempotent vérifié par les essais. L4.7 : `meetings.addAttachment` est capturée en forme `fileRef` (la
+   * forme `sourcePath`, non captée, dépose le contenu au magasin puis appelle la même méthode par `outsideOperation`)
+   * ; `meeting_attachments` est déclarée en `managedFiles` — empreinte, taille et **projet** (`project_id`,
+   * `meetings.0003`) forment la référence du contenu, `relative_path` son chemin de matérialisation propre au poste.
    */
   replication: {
     replicatedTables: ['meeting_details', 'meeting_agenda', 'meeting_participants', 'meeting_attachments', 'meeting_proposals', 'meeting_minutes_drafts', 'meeting_minutes'],
-    managedFiles: [{ table: 'meeting_attachments', pathColumn: 'relative_path', sha256Column: 'sha256', sizeColumn: 'size' }],
+    managedFiles: [{ table: 'meeting_attachments', pathColumn: 'relative_path', sha256Column: 'sha256', sizeColumn: 'size', projectColumn: 'project_id' }],
   },
   tableScopes: {
     meeting_details: { kind: 'project', project: { column: 'project_id' } },

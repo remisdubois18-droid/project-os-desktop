@@ -15,7 +15,7 @@ import { MemorySecretStore } from '../../src/backend/app/secrets';
 import type { SyncService } from '../../src/backend/modules/sync/service';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { createSyncServer } from '../../src/backend/sync-server/server';
-import { SHARED_CONTENT_MAX_BYTES } from '../../src/core/sync';
+import { CONTENT_MAX_BYTES, SHARED_CONTENT_MAX_BYTES } from '../../src/core/sync';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
@@ -170,7 +170,8 @@ describe('contenus du point (C5, protocole)', () => {
     expect((await s.http('GET', `/v1/contents/${sha}`, BOOT)).status).toBe(403);
     expect((await s.http('PUT', `/v1/contents/${sha}?projectId=${s.alpha}`, s.louToken, data)).status).toBe(200);
     await expect((await sync(s.b)).putContent(new Uint8Array(SHARED_CONTENT_MAX_BYTES + 1), s.alpha)).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/refusé avant l’envoi/) });
-    expect((await s.http('PUT', `/v1/contents/${sha}?projectId=${s.alpha}`, s.louToken, new Uint8Array(SHARED_CONTENT_MAX_BYTES + 1))).status).toBe(413);
+    // Borne serveur commune (L4.7, CONTENT_MAX_BYTES : pièces jointes jusqu'à 100 Mio) — au-delà : 413.
+    expect((await s.http('PUT', `/v1/contents/${sha}?projectId=${s.alpha}`, s.louToken, new Uint8Array(CONTENT_MAX_BYTES + 1))).status).toBe(413);
   });
 
   it('arrêt du point : magasin des contenus fermé (fichier retirable aussitôt, MC11-K-11)', async () => {

@@ -107,4 +107,22 @@ export const meetingsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'meetings.0003_attachment_project',
+    description: 'Réunions : projet porteur d’une pièce jointe (contenu adressé au point par (empreinte, projet), C5 lot L4.7)',
+    up(db) {
+      db.exec(`
+        -- Projet du contenu de la pièce jointe (clé (empreinte, projet) du magasin de l'espace et du canal
+        -- /v1/contents du point ; déclaration managedFiles.projectColumn). Pas de REFERENCES : colonne
+        -- dénormalisée écrite par le service ; NULL pour une ligne dont la réunion n'est plus joignable
+        -- (projet inconnu — jamais déposée ni servie, gardée telle quelle).
+        ALTER TABLE meeting_attachments ADD COLUMN project_id TEXT;
+        UPDATE meeting_attachments SET project_id = COALESCE(
+          (SELECT d.project_id FROM meeting_details d WHERE d.meeting_id = meeting_attachments.meeting_id),
+          (SELECT i.project_id FROM items i WHERE i.id = meeting_attachments.meeting_id)
+        ) WHERE project_id IS NULL;
+        CREATE INDEX meeting_attachments_sha256 ON meeting_attachments (sha256);
+      `);
+    },
+  },
 ];
