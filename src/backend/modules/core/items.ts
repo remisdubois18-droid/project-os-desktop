@@ -80,6 +80,7 @@ export function itemFromCopy(doc: PartialItemDocument): Item {
     updatedBy: '',
     rev: doc.rev,
     deletedAt: null,
+    copy: true,
   };
 }
 

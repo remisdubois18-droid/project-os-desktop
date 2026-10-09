@@ -127,6 +127,11 @@ export interface Project {
   updatedAt: Timestamp;
   updatedBy: string;
   rev: number;
+  /**
+   * Rendu d'une **copie partielle** reçue du point (lecture seule, L5-3) — jamais une ligne réelle. Présent et
+   * `true` seulement quand l'entité vient de `sync_copy_documents` ; absent ou indéfini pour toute donnée réelle.
+   */
+  copy?: true;
 }
 
 export interface ProjectSummary extends Project {
@@ -275,6 +280,8 @@ export interface Item {
   updatedBy: string;
   rev: number;
   deletedAt: Timestamp | null;
+  /** Rendu d'une copie partielle (voir `Project.copy`) — jamais une ligne réelle. */
+  copy?: true;
 }
 
 export interface TransitionOption {
