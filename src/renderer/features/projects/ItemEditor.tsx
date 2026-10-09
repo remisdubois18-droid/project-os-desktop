@@ -4,9 +4,7 @@
  */
 import { useMemo, useState, type FormEvent } from 'react';
 import type { FieldValue, HistoryEvent, Item, MethodVersionRecord, TransitionOption } from '../../../core/contracts/entities';
-import type { ObjectTypeDef } from '../../../core/contracts/method';
 import { applyFormulas } from '../../../core/domain/expressions';
-import { displayValue } from '../../../core/domain/fields';
 import { findState, findType, findWorkflow, formSections } from '../../../core/domain/method-model';
 import { evaluateRules } from '../../../core/domain/rules';
 import { ApiError, call, toApiError } from '../../api/client';
@@ -14,7 +12,8 @@ import { useQuery } from '../../api/hooks';
 import { FieldInput } from '../../components/FieldInput';
 import { Badge, Button, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
-import { moduleSummary, PROPOSAL_SOURCE_LABELS } from './history-text';
+import { describeItemEvent, PROPOSAL_SOURCE_LABELS } from './history-text';
+import { CopyItemView } from './copy';
 import { FormSections } from './FormSections';
 import { StateBadge } from './StateBadge';
 import { ATTENDANCE_LABELS } from '../../components/attendance';
@@ -22,44 +21,6 @@ import { callIfAllowed, permissionFor, type Permission } from '../../components/
 import { plural } from '../../components/text';
 
 export type EditorTarget = { mode: 'create'; typeKey: string; preset?: { title?: string; fields?: Record<string, unknown> } } | { mode: 'edit'; itemId: string };
-
-
-function describeEvent(ev: HistoryEvent, type: ObjectTypeDef | undefined, method: MethodVersionRecord, typeKey: string): string {
-  const summary = moduleSummary(ev);
-  if (summary) return summary;
-  const wf = findWorkflow(method.definition, typeKey);
-  const label = (field: string) => (field === 'title' ? 'Titre' : type?.fields.find((f) => `fields.${f.key}` === field)?.label ?? field);
-  const value = (field: string, v: unknown) => {
-    if (v === null || v === undefined || v === '') return '(vide)';
-    if (field === 'state') return findState(wf, String(v))?.label ?? String(v);
-    const def = type?.fields.find((f) => `fields.${f.key}` === field);
-    return displayValue(def, v as FieldValue) || String(v);
-  };
-  switch (ev.action) {
-    case 'created':
-      return 'Création';
-    case 'transitioned': {
-      const c = ev.changes[0];
-      const data = ev.data as { comment?: string; derogation?: { reason: string } } | null;
-      if (data?.derogation) return `Statut : ${value('state', c?.before)} → ${value('state', c?.after)} — dérogation : « ${data.derogation.reason} »`;
-      return `Statut : ${value('state', c?.before)} → ${value('state', c?.after)}${data?.comment ? ` — « ${data.comment} »` : ''}`;
-    }
-    case 'updated':
-      return ev.changes.map((c) => `${label(c.field)} : ${value(c.field, c.before)} → ${value(c.field, c.after)}`).join(' ; ');
-    case 'deleted':
-      return 'Suppression';
-    case 'restored':
-      return 'Restauration';
-    case 'migrated':
-    case 'migration_reverted': {
-      const d = ev.data as { fromVersion?: string; toVersion?: string } | null;
-      const what = ev.changes.map((c) => `${label(c.field)} : ${value(c.field, c.before)} → ${value(c.field, c.after)}`).join(' ; ');
-      return `${ev.action === 'migrated' ? `Migration ${d?.fromVersion ?? ''} → ${d?.toVersion ?? ''}` : 'Annulation de migration'}${what ? ` (${what})` : ''}`;
-    }
-    default:
-      return ev.action;
-  }
-}
 
 /**
  * Bouton de statut avec une saisie non enregistrée (R2, MC69-U-4, MC71-UB-3, UB-4) : enregistrer d'abord, sauf si le
@@ -147,6 +108,12 @@ export function ItemEditor({
   const issues = new Map((error?.issues ?? []).map((i) => [i.path, i.message]));
   const referenceOptions = (refType: string | undefined) =>
     items.filter((i) => i.typeKey === refType && i.id !== item?.id).map((i) => ({ id: i.id, label: `${i.ref} — ${i.title}` }));
+
+  // Élément d'une copie partielle (`copy`, L5-3b) : fiche en lecture seule, avant toute lecture de la méthode
+  // (le type peut être inconnu sur ce poste) et avant tout contrôle d'écriture ou de transition.
+  if (item?.copy === true) {
+    return <CopyItemView item={item} method={method} projectId={projectId} onClose={onClose} />;
+  }
 
   if (!type) {
     return (
@@ -477,7 +444,7 @@ export function ItemEditor({
                     <span className="small muted">
                       {formatDateTime(ev.at)} · {ev.actorName}
                     </span>
-                    <span className="small">{describeEvent(ev, type, method, type.key)}</span>
+                    <span className="small">{describeItemEvent(ev, type, method, type.key)}</span>
                   </li>
                 ))}
               </ol>

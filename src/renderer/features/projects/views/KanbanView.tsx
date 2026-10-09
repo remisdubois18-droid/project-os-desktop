@@ -15,11 +15,15 @@ import { Button, FormField, Modal } from '../../../components/ui';
 import { useToast } from '../../../components/toast';
 import { OverdueTag, overdueIds } from '../../../components/overdue';
 import type { ProjectContext } from '../../types';
+import { isCopy } from '../copy-text';
 import { dateOf, refNumber, roleOf } from './common';
 import { ModuleCellView, useModuleColumnValues } from './module-columns';
 
 export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) {
   const def = ctx.method.definition;
+  // Copie partielle (L5-3b) : lecture seule — pas de glisser-déposer ni d'ajout (aucune transition possible,
+  // les éléments d'une copie ne portent pas d'état), pas d'appel aux règles des modules.
+  const copy = isCopy(ctx.project);
   const toast = useToast();
   const workflow = findWorkflow(def, view.typeKeys[0]!);
   const [dragging, setDragging] = useState<string | null>(null);
@@ -30,7 +34,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const computedDefs = moduleColumnsFor(def, view.typeKeys);
   const computed = useModuleColumnValues(
     ctx,
-    computedDefs.map((c) => c.key),
+    copy ? [] : computedDefs.map((c) => c.key),
   );
 
   if (!workflow) return <p className="muted">Cette vue nécessite un workflow.</p>;
@@ -39,7 +43,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const late = overdueIds(def, ctx.items);
 
   const move = async (item: Item, to: string, withComment?: string) => {
-    if (item.state === to) return;
+    if (copy || item.state === to) return;
     try {
       const options = await call('items.availableTransitions', { id: item.id });
       const option = options.find((o) => o.to === to);
@@ -72,6 +76,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const onDrop = (e: DragEvent, state: string) => {
     e.preventDefault();
     setOver(null);
+    if (copy) return;
     const id = e.dataTransfer.getData('text/plain') || dragging;
     const item = items.find((i) => i.id === id);
     setDragging(null);
@@ -112,7 +117,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
               <span>{s.label}</span>
               <span className="count">{col.length}</span>
             </header>
-            {s.key === workflow.initial && view.typeKeys.length === 1 && (
+            {!copy && s.key === workflow.initial && view.typeKeys.length === 1 && (
               <Button size="sm" variant="ghost" className="kanban-add" onClick={() => ctx.createItem(view.typeKeys[0]!)}>
                 + Ajouter
               </Button>
@@ -128,9 +133,10 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
                   <li
                     key={i.id}
                     className={`kanban-card ${dragging === i.id ? 'dragging' : ''}${late.has(i.id) ? ' is-overdue' : ''}`}
-                    draggable
+                    draggable={!copy}
                     data-item-ref={i.ref}
                     onDragStart={(e) => {
+                      if (copy) return;
                       e.dataTransfer.setData('text/plain', i.id);
                       e.dataTransfer.effectAllowed = 'move';
                       setDragging(i.id);

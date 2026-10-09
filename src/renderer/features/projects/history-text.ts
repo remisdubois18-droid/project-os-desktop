@@ -1,7 +1,9 @@
-/** Mise en forme lisible des événements d'historique d'un projet (onglet Historique, cockpit). */
-import type { FieldValue, HistoryEvent, Item, MethodVersionRecord } from '../../../core/contracts/entities';
+/** Mise en forme lisible des événements d'historique d'un projet (onglet Historique, cockpit, fiche d'un objet). */
+import type { FieldValue, HistoryEvent, Item, LinkEnd, MethodVersionRecord } from '../../../core/contracts/entities';
+import type { ObjectTypeDef } from '../../../core/contracts/method';
 import { displayValue } from '../../../core/domain/fields';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
+import { REPLACEMENT_END_LABEL } from '../../../core/portfolio/dependencies';
 import { ACTION_LABELS as JOURNAL_ACTION_LABELS, KIND_ACTION_LABELS } from './action-labels';
 
 export const ACTION_LABELS: Record<string, string> = {
@@ -97,7 +99,87 @@ export function isDerogation(ev: HistoryEvent): boolean {
   return ev.action === 'transitioned' && !!(ev.data as { derogation?: unknown } | null)?.derogation;
 }
 
-export function describeProjectEvent(ev: HistoryEvent, method: MethodVersionRecord, itemsById: Map<string, Item>): { subject: string; detail: string } {
+/**
+ * Ligne d'un événement de lien (dépendance du projet ou dépendance entrante). `byId` : objets du projet courant ;
+ * `projectName` : projets visibles. La cible est résolue dans le projet, sinon par la charge `data.toEnd`
+ * (extrémité de remplacement, L5-4 — la charge seule, marquée ; jamais de nom ni de statut de projet cible).
+ */
+export function linkEventDetail(
+  ev: HistoryEvent,
+  byId: ReadonlyMap<string, Pick<Item, 'id' | 'ref' | 'title'>>,
+  projectName: ReadonlyMap<string, string>,
+  projectId: string,
+): { subject: string; targetId: string | null; detail: string } {
+  const data = (ev.data ?? {}) as { fromId?: string; toId?: string; kind?: string; toEnd?: LinkEnd };
+  const end = data.toEnd;
+  // Lien d'un autre projet visant ce projet (EC-14) : l'aval n'est jamais nommé (projet masqué : « d’un autre projet »).
+  if (ev.projectId !== projectId) {
+    const target = data.toId ? byId.get(data.toId) : undefined;
+    const from = ev.projectId ? projectName.get(ev.projectId) : undefined;
+    const what = target ? `${target.ref} « ${target.title} »` : end ? `${end.ref} « ${end.title} »` : 'un élément de ce projet';
+    const where = from ? `du projet « ${from} »` : 'd’un autre projet';
+    const suffix = !target && end ? ` (${REPLACEMENT_END_LABEL})` : '';
+    return {
+      subject: 'Dépendance entrante',
+      targetId: target?.id ?? null,
+      detail: ev.action === 'deleted' ? `Un élément ${where} ne dépend plus de ${what}${suffix}` : `Un élément ${where} dépend désormais de ${what}${suffix}`,
+    };
+  }
+  // Lien du projet : l'aval est un objet du projet ; la cible est un objet (détenu) ou la charge servie — non ouvrable.
+  const dependency = data.kind !== undefined ? data.kind === 'depends_on' : true;
+  const verb = dependency ? ('dépend de' as const) : ('est lié à' as const);
+  const undone = dependency ? ('ne dépend plus de' as const) : ('n’est plus lié à' as const);
+  const from = data.fromId ? byId.get(data.fromId) : undefined;
+  const to = data.toId ? byId.get(data.toId) : undefined;
+  const fromLabel = from ? `${from.ref} « ${from.title} »` : 'un élément';
+  const toLabel = to ? `${to.ref} « ${to.title} »` : end ? `${end.ref} « ${end.title} »` : 'un élément';
+  const suffix = !to && end ? ` (${REPLACEMENT_END_LABEL})` : '';
+  return {
+    subject: dependency ? 'Dépendance' : 'Lien',
+    targetId: from?.id ?? null,
+    detail: ev.action === 'deleted' ? `${fromLabel} ${undone} ${toLabel}${suffix}` : `${fromLabel} ${verb} ${toLabel}${suffix}`,
+  };
+}
+
+/** Détail d'un événement de la fiche d'un objet (historique local ou réponse du point, copies comprises). */
+export function describeItemEvent(ev: HistoryEvent, type: ObjectTypeDef | undefined, method: MethodVersionRecord, typeKey: string): string {
+  const summary = moduleSummary(ev);
+  if (summary) return summary;
+  const wf = findWorkflow(method.definition, typeKey);
+  const label = (field: string) => (field === 'title' ? 'Titre' : type?.fields.find((f) => `fields.${f.key}` === field)?.label ?? field);
+  const value = (field: string, v: unknown) => {
+    if (v === null || v === undefined || v === '') return '(vide)';
+    if (field === 'state') return findState(wf, String(v))?.label ?? String(v);
+    const def = type?.fields.find((f) => `fields.${f.key}` === field);
+    return displayValue(def, v as FieldValue) || String(v);
+  };
+  switch (ev.action) {
+    case 'created':
+      return 'Création';
+    case 'transitioned': {
+      const c = ev.changes[0];
+      const data = ev.data as { comment?: string; derogation?: { reason: string } } | null;
+      if (data?.derogation) return `Statut : ${value('state', c?.before)} → ${value('state', c?.after)} — dérogation : « ${data.derogation.reason} »`;
+      return `Statut : ${value('state', c?.before)} → ${value('state', c?.after)}${data?.comment ? ` — « ${data.comment} »` : ''}`;
+    }
+    case 'updated':
+      return ev.changes.map((c) => `${label(c.field)} : ${value(c.field, c.before)} → ${value(c.field, c.after)}`).join(' ; ');
+    case 'deleted':
+      return 'Suppression';
+    case 'restored':
+      return 'Restauration';
+    case 'migrated':
+    case 'migration_reverted': {
+      const d = ev.data as { fromVersion?: string; toVersion?: string } | null;
+      const what = ev.changes.map((c) => `${label(c.field)} : ${value(c.field, c.before)} → ${value(c.field, c.after)}`).join(' ; ');
+      return `${ev.action === 'migrated' ? `Migration ${d?.fromVersion ?? ''} → ${d?.toVersion ?? ''}` : 'Annulation de migration'}${what ? ` (${what})` : ''}`;
+    }
+    default:
+      return ev.action;
+  }
+}
+
+export function describeProjectEvent(ev: HistoryEvent, method: MethodVersionRecord, itemsById: ReadonlyMap<string, Pick<Item, 'id' | 'ref' | 'title' | 'typeKey'>>): { subject: string; detail: string } {
   const def = method.definition;
   if (ev.entityKind === 'project') {
     const projectSummary = moduleSummary(ev);
