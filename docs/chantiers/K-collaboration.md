@@ -12126,3 +12126,74 @@ resterait exact ; le message dit la lecture seule). Les autres lectures hors con
 peut viser un projet en copie (clé étrangère `project_id` conservée) : `links.delete` sur une copie n'est
 qu'une garde défensive. Une opération en file (`sync_ops`) qui viserait une ligne devenue copie est refusée au
 rejeu comme une écriture (`FORBIDDEN`) — cohérent avec la lecture seule, à observer aux réalignements.
+
+### 2026-10-09T11:40Z — K-L5-4 : historique, portefeuille et extrémités de remplacement
+
+Sous-lot L5-4 du chantier K (R-48, arbitrage `REP-20261009-1030-K-L54.md`) : les extrémités de remplacement posées
+par L5-1/L5-2 (`link_ends`, charge D8) entrent dans le portefeuille, l'historique et l'export `.vsdx`. Avant ce lot,
+`buildEdges` ignorait un lien dont la cible était hors de la copie détenue : la dépendance disparaissait de l'onglet,
+des conflits et du graphe exporté ; l'historique d'un lien posé se réduisait à « Création d'un lien ». Désormais
+l'arête est construite sur la charge servie par le lien (`Link.toEnd` — ligne `link_ends` présente et objet absent
+d'`items`, même condition structurelle que `isReplacementEnd`, MC108) et marquée par le champ additif
+`DependencyEnd.nature` (`'real' | 'replacement' | 'masked'` ; absent = `real`). La charge est la seule donnée montrée
+— référence, titre, état, « supprimé » — jamais de nom ni de statut de projet cible, de type ni de dates ; elle
+n'est pas ouvrable et `portfolio.targets` ne la propose jamais (les cibles restent les objets d'`items`). L'historique
+reste en ajout seul : `history.list` joint la charge à la lecture sous `data.toEnd` (rien de réécrit ; lien retiré
+ou objet présent : rien de joint) ; les événements entrants (EC-14) passent par la même résolution. L'extrémité
+masquée (MC19-K-8) garde son libellé neutre — `maskEnd` pose `nature: 'masked'`, `isMaskedEnd` la reconnaît — et
+l'extrémité de remplacement n'est jamais re-masquée (L5-5, `access/service.ts` inchangé).
+
+**Changement** — fichiers du lot uniquement :
+
+- `src/core/contracts/api/portfolio.ts` : `DependencyEndNature` additif ; `DependencyEnd.nature?` documenté
+  (compatibilité : absent = `real`).
+- `src/core/portfolio/dependencies.ts` : `REPLACEMENT_END_LABEL` (« hors de la copie détenue ») ; `dependencyEnd`
+  marque `nature: 'real'` ; `replacementEnd(LinkEnd)` borne la charge (`typeLabel: ''`, `start/due: null`,
+  `projectName: 'projet non accessible'`, `projectStatus: 'active'`) ; `name()` suffixe la charge par la marque en
+  place du projet ; `buildEdges` construit l'arête quand `to` est absent mais `l.toEnd` est servi ; règle ajoutée
+  aux `DEPENDENCY_RULES`.
+- `src/core/portfolio/dependency-graph.ts` : libellé d'une extrémité de remplacement = charge + marque, jamais le
+  projet (même troncation longue qu'avant, « [supprimé] » conservé).
+- `src/core/access/masking.ts` : `maskEnd` pose `nature: 'masked'` ; `isMaskedEnd` reconnaît la marque, le triplet
+  neutre reste admis (compatibilité) — une charge porte une vraie référence et n'est jamais confondue.
+- `src/backend/modules/core/history.ts` : `withEnd` joint `data.toEnd` à la lecture d'un événement `link` dont
+  `data.toId` est absent d'`items` (ligne `link_ends` du lien) — ajout seul respecté, `LinkEndRow` recopiée
+  (`links.ts` appartient à un autre lot en vol).
+- `src/backend/modules/portfolio/service.ts` : `ReadCache.replacementEnd(itemId)` (même condition structurelle) ;
+  `describeEvent` résout les deux extrémités d'un événement `link` — objet d'abord, charge ensuite marquée —
+  pour la dernière activité du tableau (« Création d'un lien : A-1 « … » dépend de B-12 « … » (hors de la copie
+  détenue) »).
+- `src/renderer/features/portfolio/shared.tsx` : `EndCell` affiche la charge (référence, titre, état, « supprimé »,
+  marque) sans bouton ni projet — branche distincte de l'extrémité masquée, `data-replacement-end` pour les essais.
+- `src/renderer/features/projects/ProjectHistory.tsx` : `linkEventDetail` (exporté pour les essais) décrit les
+  événements `link` du projet et entrants — cible résolue dans le projet, sinon par `data.toEnd` marquée ; seule
+  la cible détenue reste cliquable.
+
+**Essais** — `tests/integration/link-ends-portfolio.test.ts` (nouveau, 8 essais) : arête servie avec charge marquée
+(aucune donnée du projet cible), vrai objet primant sur une ligne `link_ends` périmée, conflits bornés à la charge
+(`upstream_cancelled`, `upstream_deleted`, conséquence comptée en nombre), `portfolio.targets` et `links.create`
+refusant l'extrémité, export `.vsdx` relu (« B-12 — Fournir le réseau (hors de la copie détenue) », rien du projet
+cible), `history.list` joignant `data.toEnd` sans réécrire l'événement stocké, historique entrant, dernière
+activité bornée. `tests/unit-web/portfolio-extremite-remplacement.test.ts` (nouveau, 7 essais) : rendu de la
+charge non ouvrable dans l'onglet et le portefeuille, distincte du masqué ; `linkEventDetail` (propre, suppression,
+entrant, objet présent primant). `tests/unit/portfolio-dependency-graph.test.ts` : +1 essai (libellé de la charge,
+« [supprimé] »). Le test partagé `portfolio-extremite-masquee.test.ts` n'a pas été adapté (labels inchangés).
+
+**Vérifié** (worktree `u-l34`, branche `devin/k-l5-4`) : `npm.cmd run typecheck` exit 0 (node + web) ;
+`npm.cmd run lint:boundaries` conforme ; `vitest run` : `link-ends-portfolio` 8/8,
+`portfolio-extremite-remplacement` 7/7, `portfolio-dependency-graph` 5/5, `portfolio` 8/8 intégration + 8/8
+unitaire, `portfolio-export-vsdx` 5/5, `portfolio-export-vsdx-droits` 3/3, `portfolio-capacity` 4/4,
+`portfolio-bench` 2/2 (+2 ignorés préexistants), `portfolio-bench-regles` 3/3, `portfolio-extremite-masquee` 6/6,
+`link-ends` 4/4, `link-ends-remise` 4/4, `access-link-ends-mask` 3/3, `access-masking` 2/2, `history-amont` 4/4,
+`history-libelles` 6/6 (`portfolio-perf` : 3 ignorés, préexistants). e2e (build fait, `ELECTRON_RUN_AS_NODE`
+retiré) : `portfolio` 1/1, `portfolio-export-vsdx` 1/1, `history-amont` 1/1.
+
+**Limites** — un événement `link` `deleted` dont l'extrémité est partie en CASCADE (le lien est retiré) ne peut
+plus résoudre la charge : le résumé retombe sur « Suppression d'un lien » (la donnée n'existe plus — l'événement
+n'est jamais réécrit, arbitrage §7) ; la charge jointe à `data.toEnd` reflète l'état **au moment de la lecture**
+(renouvelée au tirage), pas celui au moment de l'événement — accepté, `computedAt` le rappelle ; le port de
+résolution d'objets partiels de L5-3 n'est pas requis par ce lot (décision §2 de l'arbitrage) : si un usage en
+émerge, il reste à reporter ; `data.toEnd` n'est joint que pour l'événement dont `entityId` est le lien portant la
+ligne `link_ends` ; l’encart « Dernières modifications » du tableau de bord garde le libellé générique
+« link — création » pour un événement de lien : `history-text.ts` est un fichier de la coordination (libellés
+de l’historique « par demande à la coordination », registre) — hors portée du lot, demande signalée.
