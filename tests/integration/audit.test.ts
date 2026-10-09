@@ -1,5 +1,5 @@
 /** Chantier A — journal d'audit de l'espace (UC-37) : filtres, pagination, export CSV, intégrité. */
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -161,6 +161,27 @@ describe('journal de l’espace (UC-37)', () => {
     expect(text).toContain('A-1 → D-1 (relates)');
     expect(text).toContain('Déménagement');
     await expect(app.call('backup.auditExportCsv', { destination: join(r, 'espaces', 'e', 'x.csv') })).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+
+  it('export CSV : un fichier existant n’est remplacé que si la personne l’a confirmé (R-41, EC-51)', async () => {
+    const dest = join(r, 'journal.csv');
+    const first = await app.call('backup.auditExportCsv', { destination: dest });
+    expect(first).toMatchObject({ path: dest, replaced: false });
+    // Sans confirmation : CONFLICT, fichier intact.
+    const bytes = readFileSync(dest, 'utf8');
+    for (const overwrite of [undefined, false]) {
+      await expect(app.call('backup.auditExportCsv', { destination: dest, ...(overwrite === undefined ? {} : { overwrite }) })).rejects.toMatchObject({ code: 'CONFLICT' });
+      expect(readFileSync(dest, 'utf8')).toBe(bytes);
+    }
+    // Confirmé : remplacement atomique, contenu CSV lisible, `replaced` rendu.
+    const second = await app.call('backup.auditExportCsv', { destination: dest, overwrite: true });
+    expect(second).toMatchObject({ path: dest, replaced: true });
+    const text = readFileSync(dest, 'utf8');
+    expect(text.startsWith('﻿N°;Date (UTC);Auteur;Projet;')).toBe(true);
+    // Jamais dans l'espace, même confirmé ; dossier absent : refus lisible ; aucun temporaire laissé.
+    await expect(app.call('backup.auditExportCsv', { destination: join(r, 'espaces', 'e', 'x.csv'), overwrite: true })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(app.call('backup.auditExportCsv', { destination: join(r, 'absent', 'journal.csv') })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(readdirSync(r).filter((n) => n.includes('project-os-tmp'))).toEqual([]);
   });
 
   it('contrôle l’intégrité : protections actives, numérotation continue ; détecte une altération hors application', async () => {

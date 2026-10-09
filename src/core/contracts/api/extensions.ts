@@ -460,9 +460,15 @@ export const extensionsParams = {
   'extensions.uninstall': z.strictObject({ id: extensionIdSchema, reason: z.string().trim().max(1000).optional() }),
   /** Origine « extension » des méthodes (`clé@version`) et des modèles (identifiant) de l'espace. */
   'extensions.origins': z.strictObject({}).optional(),
-  /** Crée un fichier d'extension à partir de méthodes publiées et de modèles de l'espace (partage). */
+  /**
+   * Crée un fichier d'extension à partir de méthodes publiées et de modèles de l'espace (partage), à l'emplacement
+   * choisi hors de l'espace ; un fichier existant n'est remplacé que si la personne l'a confirmé dans la fenêtre
+   * d'enregistrement (`overwrite`, venu de `shell.chooseSaveTarget` ; décision R-41, aide commune `export-target.ts`),
+   * de façon atomique ; dossier de destination absent : refus.
+   */
   'extensions.create': z.strictObject({
     targetPath: pathSchema,
+    overwrite: z.boolean().optional(),
     id: z.string().min(1).max(120),
     name: z.string().trim().min(1, 'Le nom est obligatoire.').max(200),
     version: z.string().min(1).max(32),
@@ -528,7 +534,8 @@ export interface ExtensionsResults {
   'extensions.enable': ExtensionDetail;
   'extensions.uninstall': ExtensionDetail;
   'extensions.origins': { methods: Record<string, ContributionOrigin>; templates: Record<string, ContributionOrigin> };
-  'extensions.create': { path: string; sha256: string; bytes: number; manifest: ExtensionManifest; removed: string[] };
+  /** `replaced` : un fichier existant a été remplacé (remplacement confirmé, R-41). */
+  'extensions.create': { path: string; sha256: string; bytes: number; manifest: ExtensionManifest; removed: string[]; replaced: boolean };
   'extensions.grant': ExtensionDetail;
   'extensions.revoke': ExtensionDetail;
   /** Exécution terminée (`completed` : `result`) ou arrêtée (`failed`, `stopped`, `limit` : `result` vaut `null`). */

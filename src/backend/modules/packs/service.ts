@@ -5,7 +5,7 @@
  * écrits ; les modèles documentaires sont lus par l'API `documents.*` (lecture seule), jamais leurs tables.
  */
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { basename, dirname, resolve } from 'node:path';
+import { basename, resolve } from 'node:path';
 import type { TemplateDetail } from '../../../core/contracts/api/documents';
 import type { PackDetail, PackFilePreview, PackFileState, PackOrigin, PackSource, PackSummary, TemplateCandidate, TemplateRefResolution } from '../../../core/contracts/api/packs';
 import { PosError } from '../../../core/contracts/errors';
@@ -22,9 +22,9 @@ import {
   type TemplateRef,
 } from '../../../core/packs';
 import type { BackendApp } from '../../app/backend-app';
-import { writeFileAtomic } from '../../util/files';
+import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { checksumOf } from '../../util/hash';
-import { refuseInsideDirectory, requireAbsolute } from '../../util/paths';
+import { requireAbsolute } from '../../util/paths';
 import type { WorkspaceSession } from '../../workspace/session';
 
 const PATH_EXAMPLE = 'C:\\Dossier\\pack-elements.json';
@@ -177,34 +177,40 @@ export class PacksService {
     return this.insert(pack, 'created', `Pack d’éléments « ${pack.name} » v${pack.version} créé depuis ${def.name} ${def.version}`);
   }
 
-  export(p: { key: string; version: string; path: string; overwrite?: boolean | undefined }): { path: string; checksum: string; bytes: number } {
+  export(p: { key: string; version: string; path: string; overwrite?: boolean | undefined }): { path: string; checksum: string; bytes: number; replaced: boolean } {
     const d = this.get(p.key, p.version);
-    const path = requireAbsolute(p.path, PATH_EXAMPLE);
-    refuseInsideDirectory(this.s.info.directory, path, 'Le pack d’éléments exporté');
-    if (!existsSync(dirname(path)) || !statSync(dirname(path)).isDirectory()) throw new PosError('NOT_FOUND', `Le dossier de destination n’existe pas : ${dirname(path)}`);
-    if (existsSync(path)) {
-      if (statSync(path).isDirectory()) throw new PosError('VALIDATION', 'Le chemin indiqué est un dossier : ajoutez un nom de fichier.');
-      if (!p.overwrite) throw new PosError('CONFLICT', `Le fichier existe déjà : ${path}`, { path });
-    }
+    // Destination contrôlée par l'aide commune des exports (R-41) : jamais dans l'espace ; remplacement atomique
+    // seulement s'il a été confirmé (`overwrite`, venu de `shell.chooseSaveTarget`) ; `CONFLICT` sinon.
+    const target = prepareExportTarget(p.path, {
+      workspaceDir: this.s.info.directory,
+      overwrite: p.overwrite,
+      what: 'Le pack d’éléments exporté',
+      example: PATH_EXAMPLE,
+    });
     const pack: ElementPack = buildElementPack(
       { key: d.key, version: d.version, name: d.name, description: d.description, author: d.author, createdAt: d.createdAt, software: d.software },
       d.content,
       checksumOf,
     );
     const text = serializeElementPack(pack);
-    // Règle unique d'écriture atomique (CH-11, `TECH.ecriture-atomique`) ; le refus sans `overwrite` reste ci-dessus.
-    writeFileAtomic(path, text, { failure: `Impossible d’écrire le fichier du pack : ${path}` });
+    const written = writeExportFile(target, text, `Impossible d’écrire le fichier du pack : ${target.path}`);
     this.s.tx(() =>
       this.s.record({
         projectId: null,
         entityKind: PACK_ENTITY,
         entityId: `${d.key}@${d.version}`,
         action: 'exported',
-        // Nom du fichier seul : aucun chemin local du poste dans l'historique, qui part avec les sauvegardes (MC11-G-2).
-        data: { file: basename(path), checksum: pack.checksum, summary: `Pack d’éléments « ${d.name} » v${d.version} exporté (fichier « ${basename(path)} »)` },
+        // Nom du fichier seul : aucun chemin local du poste dans l'historique, qui part avec les sauvegardes (MC11-G-2) ;
+        // le remplacement confirmé d'un fichier existant y est tracé (R-41).
+        data: {
+          file: basename(written.path),
+          checksum: pack.checksum,
+          summary: `Pack d’éléments « ${d.name} » v${d.version} exporté (fichier « ${basename(written.path)} »${written.replaced ? ', fichier existant remplacé' : ''})`,
+          ...(written.replaced ? { replaced: true } : {}),
+        },
       }),
     );
-    return { path, checksum: pack.checksum, bytes: Buffer.byteLength(text, 'utf8') };
+    return { path: written.path, checksum: pack.checksum, bytes: written.size, replaced: written.replaced };
   }
 
   private readFile(path: string): { abs: string; pack: ElementPack } {

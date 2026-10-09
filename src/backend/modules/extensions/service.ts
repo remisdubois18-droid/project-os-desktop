@@ -27,7 +27,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, join } from 'node:path';
 import type {
   ContributionOrigin,
   ExtensionContributionDecl,
@@ -110,8 +110,9 @@ import {
 } from '../../../core/extensions';
 import { METHOD_PACK_FORMAT, METHOD_PACK_FORMAT_VERSION, METHOD_PACK_MAX_BYTES, buildPack, serializePack } from '../../../core/studio/pack';
 import type { BackendApp } from '../../app/backend-app';
+import { copyExportFile, prepareExportTarget, type ExportWritten } from '../../util/export-target';
 import { writeFileAtomic } from '../../util/files';
-import { refuseInsideDirectory, requireAbsolute } from '../../util/paths';
+import { requireAbsolute } from '../../util/paths';
 import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import { ZipReader, ZipWriter } from '../../util/zip';
@@ -1973,6 +1974,7 @@ export class ExtensionService {
 
   async create(p: {
     targetPath: string;
+    overwrite?: boolean | undefined;
     id: string;
     name: string;
     version: string;
@@ -1981,15 +1983,18 @@ export class ExtensionService {
     license?: string | undefined;
     methods: { key: string; version: string }[];
     templates: { templateId: string; anonymize: boolean }[];
-  }): Promise<{ path: string; sha256: string; bytes: number; manifest: ExtensionManifest; removed: string[] }> {
+  }): Promise<{ path: string; sha256: string; bytes: number; manifest: ExtensionManifest; removed: string[]; replaced: boolean }> {
     const problems = checkNewManifestFields(p);
     if (problems.length > 0) throw new PosError('VALIDATION', problems.join(' '), problems.map((m) => ({ message: m })));
     if (p.methods.length === 0 && p.templates.length === 0) throw new PosError('VALIDATION', 'Choisissez au moins une méthode publiée ou un modèle à partager.');
-    const target = requireAbsolute(p.targetPath, EXTENSION_PATH_EXAMPLE);
-    // Jamais dans le dossier de l'espace (règle commune des exports, revue R3-K-2).
-    refuseInsideDirectory(this.s.info.directory, target, 'Le fichier de l’extension');
-    if (!existsSync(dirname(target)) || !statSync(dirname(target)).isDirectory()) throw new PosError('NOT_FOUND', `Le dossier de destination n’existe pas : ${dirname(target)}`);
-    if (existsSync(target)) throw new PosError('CONFLICT', 'Un fichier porte déjà ce nom à cet emplacement : choisissez un autre nom.', { path: target });
+    // Destination contrôlée par l'aide commune des exports (R-41) : jamais dans le dossier de l'espace (règle commune,
+    // revue R3-K-2) ; un fichier existant n'est remplacé que si la personne l'a confirmé (`overwrite`), `CONFLICT` sinon.
+    const target = prepareExportTarget(p.targetPath, {
+      workspaceDir: this.s.info.directory,
+      overwrite: p.overwrite,
+      what: 'Le fichier de l’extension',
+      example: EXTENSION_PATH_EXAMPLE,
+    });
 
     const tmp = mkdtempSync(join(tmpdir(), 'pos-extension-new-'));
     try {
@@ -2110,15 +2115,16 @@ export class ExtensionService {
       // L'archive est construite et contrôlée dans le dossier temporaire du logiciel ; elle n'atteint la destination que
       // complète et dans les limites, par l'écriture atomique commune (temporaire `<destination>.project-os-tmp`, CH-11 :
       // aucun fichier de l'utilisateur voisin de la destination n'est touché).
-      const failure = `Extension non créée : le fichier n’a pas pu être écrit à l’emplacement choisi (${target}). Rien n’a été créé.`;
+      const failure = `Extension non créée : le fichier n’a pas pu être écrit à l’emplacement choisi (${target.path}). Rien n’a été créé.`;
       let manifest: ExtensionManifest;
+      let written: ExportWritten;
       try {
         const methodContributions: ExtensionContributionDecl[] = [];
         const methodPayload: { name: string; path: string }[] = [];
         for (const [n, m] of methodRecords.entries()) {
           const path = join(tmp, `${n}.json`);
           // Aucun nom de profil dans le fichier partagé : seul l'éditeur choisi par l'utilisateur y figure (C-I-7).
-          await this.app.call('studio.exportPack', { key: m.key, version: m.version, path, anonymous: true, forArchive: target });
+          await this.app.call('studio.exportPack', { key: m.key, version: m.version, path, anonymous: true, forArchive: target.path });
           methodContributions.push(methodDecl(m, sha256(readFileSync(path))));
           methodPayload.push({ name: `methods/${m.key}-${m.version}.json`, path });
         }
@@ -2139,21 +2145,22 @@ export class ExtensionService {
         if (statSync(archivePath).size > EXTENSION_MAX_BYTES) {
           throw new PosError('VALIDATION', `Extension non créée : l’archive dépasse la taille maximale d’une extension (${EXTENSION_MAX_BYTES / 1024 / 1024} Mo une fois compressée). Rien n’a été créé.`);
         }
-        if (existsSync(target)) throw new PosError('CONFLICT', 'Un fichier porte déjà ce nom à cet emplacement : rien n’a été créé ni remplacé.', { path: target });
-        writeFileAtomic(target, readFileSync(archivePath), { failure });
+        // L'archive complète atteint la destination par l'aide commune des exports (R-41) : copie atomique en flux
+        // vers un temporaire du même dossier puis publication ; sans remplacement confirmé, un fichier apparu depuis
+        // le contrôle n'est jamais remplacé (`CONFLICT`).
+        written = await copyExportFile(archivePath, target, failure);
       } catch (e) {
         const err = PosError.is(e) ? e : new PosError('INTERNAL', failure, { message: message(e) });
         this.traceInterruption(
           p.id,
           'extensions.create_failed',
-          `Création de l’extension « ${p.name.trim()} » ${p.version} échouée : ${err.message} (aucune archive écrite à ${target})`,
-          { path: target, methods: methodRecords.map((m) => `${m.key}@${m.version}`), detail: PosError.is(e) ? technicalDetail(e) : message(e) },
+          `Création de l’extension « ${p.name.trim()} » ${p.version} échouée : ${err.message} (aucune archive écrite à ${target.path})`,
+          { path: target.path, methods: methodRecords.map((m) => `${m.key}@${m.version}`), detail: PosError.is(e) ? technicalDetail(e) : message(e) },
         );
         throw err;
       }
       contributions.unshift(...manifest.contributions.filter((c) => c.kind === 'method'));
-      const bytes = readFileSync(target);
-      const checksum = sha256(bytes);
+      const checksum = written.sha256;
       this.s.tx(() =>
         this.s.record({
           projectId: null,
@@ -2162,13 +2169,15 @@ export class ExtensionService {
           action: 'extensions.created',
           data: {
             summary: `Extension « ${manifest.name} » ${manifest.version} créée pour partage (${p.methods.length} méthode(s), ${p.templates.length} modèle(s)${stripped ? `, métadonnées identifiantes retirées de ${stripped} modèle(s)` : ''})`,
-            path: target,
+            path: written.path,
             checksum,
+            // Remplacement d'un fichier existant confirmé par la personne : tracé (R-41).
+            ...(written.replaced ? { replaced: true } : {}),
             contributions: contributions.map((c) => ({ id: c.id, kind: c.kind, name: c.name })),
           },
         }),
       );
-      return { path: target, sha256: checksum, bytes: bytes.length, manifest, removed };
+      return { path: written.path, sha256: checksum, bytes: written.size, manifest, removed, replaced: written.replaced };
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
