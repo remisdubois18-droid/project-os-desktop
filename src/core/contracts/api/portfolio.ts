@@ -151,6 +151,17 @@ export interface PortfolioOverview {
 
 /* ------------------------------------------------------------------ Dépendances */
 
+/**
+ * Nature d'une extrémité de dépendance (champ additif, lot L5-4, arbitrage REP-20261009-1030 §2) :
+ * - `real` : objet lu dans la copie détenue (méthode de son projet appliquée) ;
+ * - `replacement` : extrémité de remplacement, charge D8 servie par le lien (`link_ends`) quand l'objet cible est
+ *   hors de la copie — référence, titre, état, catégorie, « supprimé » seulement : jamais de nom ni de statut de
+ *   projet, de type ni de dates (champs neutres ci-dessous) ; non ouvrable à l'écran ;
+ * - `masked` : objet d'un projet que le compte ne lit pas, remplacé par la règle neutre (MC19-K-8/MC20-K-2).
+ * Champ absent : `real` (compatibilité des lectures antérieures au lot).
+ */
+export type DependencyEndNature = 'real' | 'replacement' | 'masked';
+
 export interface DependencyEnd {
   itemId: Id;
   ref: string;
@@ -165,6 +176,8 @@ export interface DependencyEnd {
   projectId: Id;
   projectName: string;
   projectStatus: ProjectStatus;
+  /** Nature de l'extrémité ; absent = `real`. */
+  nature?: DependencyEndNature;
 }
 
 export type DependencyConflictKind = 'upstream_cancelled' | 'upstream_deleted' | 'upstream_overdue' | 'upstream_after_start' | 'upstream_after_due';
