@@ -242,3 +242,53 @@ cette fiche.
 - Exemples de types de rÃ©union : insertion depuis le Studio (recommandÃ©) ou nouvelle version de la mÃ©thode fournie â€”
   choix de la coordination et de l'utilisateur.
 - Seuil de similaritÃ© (0,6) et horizon Â« proche de l'Ã©chÃ©ance Â» (14 jours) : valeurs de travail, Ã  confirmer Ã  l'usage.
+
+## Compte rendu de reprise — 2026-10-09 (pièces jointes indisponibles, REP-20261009-2130)
+
+### Objet
+
+Une ligne `meeting_attachments` répliquée ne dit pas que le fichier est sur ce poste (rejeu avant l'arrivée du
+contenu, retrait manuel, chemin occupé). Chaque `Attachment` rend maintenant `file` — état relevé sur le
+disque à chaque lecture, jamais stocké ni synchronisé : `available` / `modified` (taille différente) /
+`missing` / `inaccessible` (lien, non-fichier, illisible — `lstatSync`, jamais suivi), plus `restorable`
+(contenu au magasin `files/.contents`) et `detail` (motif lisible). `meetings.restoreAttachmentFile` repose
+le contenu au chemin déclaré : réparation propre au poste — aucune ligne modifiée, aucun événement, méthode
+déclarée non captée ; jamais d'écrasement (refus exacts arrêtés). Si le contenu manque au magasin,
+`sync.fetchContent` (méthode de K, REP-20261009-2230 point 3) est tentée une fois par `invoke` — `UNSUPPORTED`
+ou refus laissent le refus « contenu absent ». Interface « Tenue » : état par ligne, badge et message,
+« Ouvrir » jamais actif sans fichier, « Rétablir le fichier » quand le contenu est là, « Réessayer » sinon,
+« Retirer » inchangé ; titre de section pluralisé. Copies invitées (R-48, point 4) : section « Réunions où
+je suis invité » sur l'écran « Toutes les réunions », document en lecture seule (`meetings.getGuestCopy`),
+pièces en métadonnées seules — « Récupérer » appelle `sync.fetchCopyAttachment` par le pont brut (méthode
+de K, consommée défensivement), puis « Ouvrir » depuis le chemin rendu ; aucun chemin local affiché.
+
+### Fichiers
+
+`src/core/contracts/api/meetings.ts` (`AttachmentFile`, `file`, `meetings.restoreAttachmentFile`) ;
+`src/core/access/catalog.ts` (droit « Rétablir le fichier d’une pièce jointe », cible résolue par la ligne) ;
+`src/backend/modules/meetings/service.ts`, `index.ts` (gestionnaire, `uncapturedMethods`) ;
+`src/renderer/features/meetings/SessionPanel.tsx`, `MeetingView.tsx`, `GuestCopyPanel.tsx` (nouveau),
+`AllMeetingsPage.tsx`, `meetings.css` ; `tests/unit/meetings.test.ts` (fixture), `tests/unit-web/meetings-pieces-indisponibles.test.ts` (nouveau), `tests/integration/meetings-attachments-indisponibles.test.ts` (nouveau), `tests/e2e/meetings.spec.ts` (parcours pièce supprimée), `tests/integration/copies-lecture.test.ts` (fixture `copy` antérieure), cette fiche.
+
+### Vérifications
+
+- `npm run typecheck` : OK. `lint:boundaries`, `lint:overlaps` : conformes, aucun chevauchement.
+- Vitest ciblé : `meetings-attachments-indisponibles` 12/12 ; `meetings*` + `sync-fichiers*` + `meetings-copies`
+  + `meetings-guests` 73/73 ; `copies-lecture` 20/20 ; `sync-contents` 5/5 ; `access`/`sync-portees-declarees`/`copies-partielles`/`acces-copies` verts ; `meetings-pieces-indisponibles` 9/9 (SSR).
+- Échec préexistant corrigé : `copies-lecture` attendait un `Item` sans le marqueur `copy` ajouté par 34eedc40.
+
+### Hypothèses de synchronisation
+
+- `sync.fetchContent { sha256, size }` dépose le contenu au magasin de l'espace ; `sync.fetchCopyAttachment
+  { copyKind:'meeting', copyId, attachmentId }` rend `{ absolutePath }` (cache propre au poste). Les deux sont
+  des méthodes de K non branchées dans cette arborescence : consommation défensive, refus lisible sinon.
+- Le cache des copies est purgé par la synchronisation (retrait de copie) — hors chantier.
+
+### Limites et points ouverts
+
+- Le lien symbolique n'est évalué que si la plateforme le permet (le test l'ignore sinon, motif consigné).
+- « Réessayer » sur `inaccessible` recharge le détail de la réunion ; pas de surveillance du disque.
+- `file` n'est pas dans le document invité (contrat figé, vérifié par test) ; les pièces d'une copie ne sont
+  pas matérialisées sans `sync.fetchCopyAttachment` branchée — l'écran montre le message lisible à la place.
+- Scénario e2e de la copie invitée non joué (injection d'une copie sans point de synchronisation impossible
+  dans le harnais actuel) ; couvert par les tests SSR et d'intégration existants.
