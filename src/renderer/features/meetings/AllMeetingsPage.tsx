@@ -6,7 +6,7 @@
  * sans rien afficher de lui. Ouvrir une réunion mène à l'onglet « Réunions » de son projet, réunion choisie.
  */
 import { useEffect, useMemo, useState } from 'react';
-import type { MeetingSummary } from '../../../core/contracts/api/meetings';
+import type { GuestMeetingSummary, MeetingSummary } from '../../../core/contracts/api/meetings';
 import type { ProjectSummary } from '../../../core/contracts/entities';
 import { addDays, formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { call } from '../../api/client';
@@ -16,6 +16,7 @@ import { loadGenerations, readProjectRights, SupersededLoadError } from '../../c
 import { plural } from '../../components/text';
 import { useNavigation } from '../../shell/navigation';
 import { requestMeeting } from '../../shell/menu/meeting-request';
+import { GuestCopyPanel } from './GuestCopyPanel';
 
 type Period = 'week' | 'upcoming' | 'past' | 'all';
 
@@ -71,6 +72,13 @@ export function AllMeetingsPage() {
   const { navigate } = useNavigation();
   useEffect(() => () => generations.cancel(), []);
   const data = useQuery(loadAllMeetings, [], (n) => n.some((x) => x.entityKind === 'project' || x.entityKind.startsWith('meeting') || x.entityKind === 'item' || x.entityKind.startsWith('access_')));
+  /**
+   * « Réunions où je suis invité » (R-48 ; écran des copies, REP-20261009-2230 point 4) : copies remises à ce
+   * poste par la synchronisation, propres au compte titulaire de son jeton — la section n'existe que s'il y a
+   * une copie (ou une erreur à montrer) ; lecture locale, sans droit particulier (`always` au catalogue).
+   */
+  const invited = useQuery(() => call('meetings.listInvited', {}), []);
+  const [guestCopy, setGuestCopy] = useState<GuestMeetingSummary | null>(null);
   const [period, setPeriod] = useState<Period>('week');
   const [query, setQuery] = useState('');
   const today = toIsoDate(new Date());
@@ -179,6 +187,46 @@ export function AllMeetingsPage() {
           </table>
         </div>
       )}
+      {(invited.error || (invited.data && invited.data.length > 0)) && (
+        <section className="meetings-invited" data-testid="meetings-invited" aria-labelledby="meetings-invited-h">
+          <h2 id="meetings-invited-h">Réunions où je suis invité</h2>
+          <p className="muted small">Copies de réunion reçues sur ce poste : lecture seule, elles ne remontent pas aux réunions vivantes des projets.</p>
+          <ErrorBanner error={invited.error} />
+          {invited.data && invited.data.length > 0 && (
+            <div className="table-wrap">
+              <table className="table meetings-all-table">
+                <caption className="sr-only">Copies de réunions reçues où votre compte est invité</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Date</th>
+                    <th scope="col">Réunion</th>
+                    <th scope="col">Projet</th>
+                    <th scope="col">État</th>
+                    <th scope="col">Compte rendu</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {invited.data.map((g) => (
+                    <tr key={g.meetingId} data-guest-meeting={g.meetingId}>
+                      <td>{g.date ? formatDateFr(g.date) : 'Sans date'}</td>
+                      <td>
+                        <button type="button" className="link-button" onClick={() => setGuestCopy(g)}>
+                          {g.title}
+                        </button>
+                        <span className="muted small"> · {g.meetingTypeLabel}</span>
+                      </td>
+                      <td>{g.projectName}</td>
+                      <td>{g.category ? <Badge tone={g.category === 'done' ? 'success' : g.category === 'cancelled' ? 'warning' : 'neutral'}>{CATEGORY_LABELS[g.category as keyof typeof CATEGORY_LABELS] ?? g.category}</Badge> : '—'}</td>
+                      <td>{g.minutesVersion !== null ? `Publié (version ${g.minutesVersion})` : <span className="muted">Non publié</span>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+      {guestCopy && <GuestCopyPanel invited={guestCopy} onClose={() => setGuestCopy(null)} />}
     </div>
   );
 }

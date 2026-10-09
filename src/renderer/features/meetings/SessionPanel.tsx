@@ -1,8 +1,10 @@
 /** Tenue (UC-30) : participants et présence, notes par point et générales, points incertains, pièces jointes. */
 import { useState, type FormEvent } from 'react';
-import { ATTENDANCES, type AgendaPoint, type Attendance, type MeetingDetail } from '../../../core/contracts/api/meetings';
+import { ATTENDANCES, type AgendaPoint, type Attachment, type Attendance, type MeetingDetail } from '../../../core/contracts/api/meetings';
 import { call, hasBridge } from '../../api/client';
-import { Button, ErrorBanner, formatDateTime } from '../../components/ui';
+import { useQuery } from '../../api/hooks';
+import { plural } from '../../components/text';
+import { Badge, Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { ATTENDANCE_LABELS, formatSize, useRecoverableText, useRunner } from './common';
 import { RecoveredBanner } from './RecoveredBanner';
@@ -172,7 +174,30 @@ function GeneralNotes({ detail, onPropose }: { detail: MeetingDetail; onPropose:
   );
 }
 
-function Attachments({ detail }: { detail: MeetingDetail }) {
+/**
+ * État du fichier d'une pièce jointe (REP-20261009-2130) : la ligne seule ne dit pas que le fichier est sur
+ * ce poste. « Ouvrir » n'est jamais une action active sans fichier ; l'état est relevé à chaque lecture et
+ * une pièce manquante peut être reposée depuis le magasin de l'espace (`meetings.restoreAttachmentFile`).
+ */
+
+/** Message de l'état, tel qu'arrêté par la décision (un seul par ligne). `pointConfigured` n'est demandé que si besoin. */
+function attachmentFileMessage(a: Attachment, pointConfigured: boolean): string | null {
+  switch (a.file.state) {
+    case 'modified':
+      return 'Le fichier a été modifié depuis son ajout ; les autres postes gardent la version jointe.';
+    case 'missing':
+      if (a.file.restorable) return 'Fichier supprimé du dossier de l’espace ; son contenu est conservé par Project OS.';
+      return pointConfigured
+        ? 'Pas encore reçu sur ce poste : il sera récupéré à la prochaine synchronisation.'
+        : 'Fichier introuvable : il a été supprimé du dossier de l’espace et son contenu n’est plus sur ce poste.';
+    case 'inaccessible':
+      return a.file.detail ? `Fichier inaccessible : ${a.file.detail}.` : 'Fichier inaccessible.';
+    default:
+      return null;
+  }
+}
+
+function Attachments({ detail, onRefresh }: { detail: MeetingDetail; onRefresh?: () => void }) {
   const [path, setPath] = useState('');
   const { run, error, busy } = useRunner();
   const editable = detail.editable.content;
@@ -184,29 +209,69 @@ function Attachments({ detail }: { detail: MeetingDetail }) {
     e.preventDefault();
     if (await run(() => call('meetings.addAttachment', { meetingId: detail.meeting.id, sourcePath: path }), (a) => `Pièce jointe copiée dans l’espace : ${a.fileName}`)) setPath('');
   };
+  const restore = async (a: Attachment) => {
+    if (await run(() => call('meetings.restoreAttachmentFile', { id: a.id }), `Fichier rétabli : ${a.fileName}`)) onRefresh?.();
+  };
+  const missingCount = detail.attachments.filter((a) => a.file.state === 'missing' || a.file.state === 'inaccessible').length;
+  // « Point configuré » n'est demandé que si une pièce manque sans contenu local (décision : appelé seulement
+  // si besoin ; une erreur de l'appel laisse le texte « sans point »).
+  const needsSyncCheck = detail.attachments.some((a) => a.file.state === 'missing' && !a.file.restorable);
+  const sync = useQuery(() => (needsSyncCheck ? call('sync.status') : Promise.resolve(null)), [needsSyncCheck]);
+  const pointConfigured = !!sync.data && sync.data.available && sync.data.point !== null && sync.data.node.state === 'registered';
   return (
     <section className="meetings-block" aria-labelledby="meetings-att-h">
-      <h3 id="meetings-att-h">Pièces jointes</h3>
+      <h3 id="meetings-att-h">
+        Pièces jointes ({detail.attachments.length}
+        {missingCount > 0 ? `, dont ${plural(missingCount, 'indisponible', 'indisponibles')}` : ''})
+      </h3>
       <ErrorBanner error={error} />
       {detail.attachments.length === 0 ? (
         <p className="muted">Aucune pièce jointe.</p>
       ) : (
         <ul className="meetings-attachments">
-          {detail.attachments.map((a) => (
-            <li key={a.id} data-attachment={a.fileName}>
-              <span>
-                {a.fileName} <span className="muted small">({formatSize(a.size)}, ajoutée par {a.addedBy} le {formatDateTime(a.addedAt)})</span>
-              </span>
-              <Button size="sm" onClick={() => void run(() => call('shell.openPath', { path: a.absolutePath }))} aria-label={`Ouvrir ${a.fileName}`}>
-                Ouvrir
-              </Button>
-              {editable && (
-                <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run(() => call('meetings.removeAttachment', { id: a.id }), 'Pièce jointe retirée')} aria-label={`Retirer ${a.fileName}`}>
-                  Retirer
-                </Button>
-              )}
-            </li>
-          ))}
+          {detail.attachments.map((a) => {
+            const openable = a.file.state === 'available' || a.file.state === 'modified';
+            const message = attachmentFileMessage(a, pointConfigured);
+            return (
+              <li key={a.id} data-attachment={a.fileName} data-file-state={a.file.state}>
+                <span className="meetings-attachment-info">
+                  <span>
+                    {a.fileName} <span className="muted small">({formatSize(a.size)}, ajoutée par {a.addedBy} le {formatDateTime(a.addedAt)})</span>
+                  </span>
+                  {a.file.state === 'modified' && <Badge tone="warning">Modifié sur ce poste</Badge>}
+                  {a.file.state === 'missing' && <Badge tone="danger">Fichier indisponible</Badge>}
+                  {a.file.state === 'inaccessible' && <Badge tone="danger">Fichier inaccessible</Badge>}
+                  {message && <span className="small meetings-attachment-detail">{message}</span>}
+                </span>
+                <span className="meetings-attachment-actions">
+                  {a.file.state === 'missing' && a.file.restorable && (
+                    <Button size="sm" disabled={busy} onClick={() => void restore(a)} aria-label={`Rétablir le fichier ${a.fileName}`}>
+                      Rétablir le fichier
+                    </Button>
+                  )}
+                  {a.file.state === 'inaccessible' && (
+                    <Button size="sm" disabled={busy} onClick={() => onRefresh?.()} aria-label={`Relire l’état du fichier ${a.fileName}`}>
+                      Réessayer
+                    </Button>
+                  )}
+                  {openable ? (
+                    <Button size="sm" onClick={() => void run(() => call('shell.openPath', { path: a.absolutePath }))} aria-label={`Ouvrir ${a.fileName}`}>
+                      Ouvrir
+                    </Button>
+                  ) : (
+                    <Button size="sm" disabled aria-disabled="true" title="Le fichier n’est pas disponible sur ce poste." aria-label={`Ouvrir ${a.fileName}`}>
+                      Ouvrir
+                    </Button>
+                  )}
+                  {editable && (
+                    <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run(() => call('meetings.removeAttachment', { id: a.id }), 'Pièce jointe retirée')} aria-label={`Retirer ${a.fileName}`}>
+                      Retirer
+                    </Button>
+                  )}
+                </span>
+              </li>
+            );
+          })}
         </ul>
       )}
       {editable && (
@@ -230,7 +295,7 @@ function Attachments({ detail }: { detail: MeetingDetail }) {
   );
 }
 
-export function SessionPanel({ detail, ctx }: { detail: MeetingDetail; ctx: ProjectContext }) {
+export function SessionPanel({ detail, ctx, onRefresh }: { detail: MeetingDetail; ctx: ProjectContext; onRefresh?: () => void }) {
   const [proposing, setProposing] = useState<ProposalSource | null>(null);
   const editable = detail.editable.content;
   return (
@@ -249,7 +314,7 @@ export function SessionPanel({ detail, ctx }: { detail: MeetingDetail; ctx: Proj
         )}
       </section>
       <GeneralNotes detail={detail} onPropose={setProposing} />
-      <Attachments detail={detail} />
+      <Attachments detail={detail} onRefresh={onRefresh} />
       {proposing && (
         <ProposalDialog
           ctx={ctx}
