@@ -12377,3 +12377,74 @@ de fichiers (les pièces jointes de la copie ne sont pas déposées au nom du co
 le demande) ; `history.list`/`links.list` n’ont rien à rendre d’une copie au-delà des lignes du poste (listes vides
 tant que rien de réel n’y figure) ; le retrait d’une copie ne purge pas l’historique d’événements déjà reçu quand
 le projet était lisible (même règle que le retrait ordinaire) ; pas d’écran (chantier U).
+
+### 2026-10-09T19:55Z — K-L4.7b (reprise locale Devin) : canal des fichiers gérés sans blocage définitif de la synchronisation (D1–D3)
+
+Arbitrage `docs/coordination/reponses/REP-20261009-1920-K-L4-7B.md` (moment B de L4.7, amende
+`REP-20261009-0920` sur ce seul point) : l'attente « ordre gardé » n'est légitime que tant que le contenu
+est **récupérable** ; définitivement absent (`404 unknown_content` ou `410` au point, rien au magasin ni au
+chemin déclaré), il est **introuvable** — l'écriture est synchronisée sans son fichier, présentée, jamais
+tenue.
+
+**Reproduction d'abord** (code non corrigé, chaîne réelle poste → point → poste,
+`tests/integration/sync-fichiers-introuvables.test.ts`, journal `l47b-repro-avant.log`) : les trois cas
+se sont écartés exactement comme prévu —
+
+```
+T1 (D1) : bilan B « 1 opération(s) reçue(s) en attente de leur fichier (nouvel essai à la prochaine
+          synchronisation). » à deux synchronisations de suite ; X jamais reçu (AssertionError : items vide).
+T2 (D2) : orphelin marqué puis retiré au point (sweepContents : 0 puis 1, GET → 404) ; même bilan figé chez B.
+T3 (D3) : bilan A « 0 opération(s) envoyée(s), …, 2 en attente du dépôt du contenu partagé » — rien n'est parti.
+```
+
+**Changement** (`src/backend/modules/sync/contents.ts`, `service.ts` — fichiers attribués, aucun autre `src` ;
+contrats, protocole et point inchangés) :
+
+- `ManagedFiles.deposit` couvre l'union : lignes gérées présentes **et** références des opérations en attente
+  du titulaire (`opts.mine` = l'ensemble `mine` de la boucle d'envoi, passé par `service.ts`, pas de seconde
+  requête ; projet = `params.projectId`, couples déjà arbitrés dédupliqués). Verdict par couple factorisé
+  (`depositVerdict`) : `HEAD 200` → confirmé ; `404`/`410` + contenu local → `PUT` (traitement inchangé :
+  `200` confirmé, `unknown_project` → `retryAfterPush` + en attente, refus → `tokenRefused` + en attente,
+  autre → en attente) ; `404`/`410` **sans contenu local** → `cycle.filesMissing` (jamais `filesPending`) ;
+  exception gardée : ligne héritée dont le fichier est présent au chemin déclaré d'empreinte différente → en
+  attente (origine plausible, jamais écrasé).
+- `blocksSend` : une référence de l'opération est dans `filesPending` — la condition `!this.has(ref)` est
+  retirée (toute référence d'une opération en attente a désormais un verdict de `deposit`).
+- `ensureForOp` : `GET` `404` avec l'en-tête `unknown_content`, ou `410` (`CONTENT_GONE_STATUS`) → la
+  référence ne retient pas l'opération (`filesMissing`, rejeu tolérant : ligne écrite sans le fichier,
+  `receive` la pose s'il arrive plus tard) ; jeton refusé, transport, `5xx`, autre statut ou corps non
+  conforme → retenue inchangée (`filesPending`, ordre gardé).
+- `ContentCycle` gagne `filesMissing: Set<string>` (`newContentCycle` l'initialise ; aucun contrat modifié) ;
+  bilan du cycle, texte exact du REP : « `N` fichier(s) joint(s) introuvable(s) au point et sur ce poste :
+  écriture(s) synchronisée(s) sans le fichier ».
+
+**Essais** — `tests/integration/sync-fichiers-introuvables.test.ts` (T1–T3, nouveaux) et
+`tests/unit/sync-fichiers-geres.test.ts` (T4, nouveau, `ManagedFiles` à requête simulée) ; littéral de cycle
+de `meetings-attachments.test.ts` complété du champ `filesMissing` (aucune attente changée — aucun essai
+existant n'exigeait l'ancien blocage).
+
+```
+Après correctif (l47b-apres.log, l47b-cibles.log, l47b-sync.log) :
+T1 : B « 3 reçue(s) et appliquée(s), 1 fichier(s) joint(s) reçu(s). » — X reçu, aucune ligne de pièce jointe,
+     aucun « en attente de leur fichier » ; contenu déposé au point (HEAD 200 pour (empreinte, Alpha)).
+T2 : B « 3 reçue(s) et appliquée(s), 1 fichier(s) joint(s) introuvable(s) au point et sur ce poste :
+     écriture(s) synchronisée(s) sans le fichier. » — rejeu tolérant, X reçu.
+T3 : A « 2 opération(s) envoyée(s), …, 1 fichier(s) joint(s) introuvable(s)… » ; B même bilan, ligne sans
+     fichier et X reçus.
+T4 : ensureForOp 503/transport → retenue ; 404 unknown_content / 410 → filesMissing ; deposit HEAD 404 +
+     local → PUT ; sans local → filesMissing ; 503 → filesPending ; héritée à empreinte différente →
+     filesPending. 3/3.
+```
+
+**Vérifié** (worktree `k-retrait`, branche `devin/k-l4-7b`, base `e353539b`) : `npm.cmd run typecheck` exit 0 ;
+`npm.cmd run lint:boundaries` conforme ; vitest ciblé — T1–T4 : 2 fichiers, 6/6 ; fichiers `sync-*` de
+l'intégration (25) : 289 réussis, 24 ignorés, 0 échec ; `meetings*` (7), `collaboration-l7-preuve`,
+`point-balayage`, `copies-partielles`, `copies-lecture`, `acces-copies`, `migrations-frozen` : 149 réussis,
+1 ignoré, 0 échec ; `check-overlaps --chantier K` : **aucun chevauchement trouvé** (9 rappels `UC_PARTAGE`
+et 6 informations `CH-49` préexistants). Pas de `verify` complet (assemblage, après fusion).
+
+**Limites** — point en boucle locale HTTP ; référence d'opération sans `params.projectId` : non évaluée par
+`deposit` (le point exige le couple), comportement d'envoi inchangé ; pas d'indicateur d'écran « pièce jointe
+sans fichier » (limite consignée du REP → chantier U) ; `filesPending` n'est plus gardé par `!this.has(ref)` :
+un contenu confirmé introuvable **après** le dépôt du cycle (retrait au point entre `deposit` et le tirage)
+relève du `ensureForOp` des lecteurs, désormais non bloquant.
