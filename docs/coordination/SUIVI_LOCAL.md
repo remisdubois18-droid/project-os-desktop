@@ -387,3 +387,11 @@ Premier `npm run verify` post-MC93/94/95 : 5 fichiers, 6 essais en echec (2922 r
 
 - Recouvrement de fichier accepte et borne : L4.6 et L4.7 touchent `meetings/service.ts` sur des regions disjointes (saveMinutesDraft ~890-990 vs addAttachment ~650-740) — arbitrage ecrit dans les deux REP, conflit de fusion gere par la coordination.
 - Reste apres cette vague : L4.9 (assemblage bout en bout reunions), L5-4 (historique/portefeuille — depend de L5-3), L5-6/L7 (recette), consolidation doc deja integree (`devin/docs-consolidation-local` fusionnee).
+
+### MC108 — L3.3 + L5-5 integres (`ca34707d` + cablage `be68f700`)
+
+- Livraison agent `e2e54474` (worktree k-retrait) : 8 fichiers, +514/-4.
+- **L3.3** : `receivedReplayCovers` — rejeu recu (`source`='received') dont la portee transmise couvre la cible ne refait ni decision, ni delegation, ni existence ; jamais deduite du nom de methode ; propagation `ReplayRequest.scopes` -> dispatcher (validation `rowScopeSchema`, <=1000) -> `ReplayState` -> `callInfo().replayScopes`. Touches hors perimetre `dispatcher.ts`/`session.ts`/`types.ts` : additives, ratifiees (precedent MC105).
+- **L5-5** : `isReplacementEnd` structurel (ligne `link_ends` + objet absent d'`items`) consulte avant la decision par extremite — une extremite de remplacement n'est jamais re-masquee ; `links.list` non filtre verrouille par test ; masking/catalog inchanges.
+- **Signal ouvert traite en coordination** : les appels `replay` du module sync ne transmettaient pas `scopes` — cable `be68f700` sur le chemin du tirage (`op.scopes`, 4 sites : pull, realign x3 dont la restauration de reparation, alignReceivedDecision) ; signatures `realign`/`alignReceivedDecision` elargies a `PulledOpV2`. Laisses : rejeu de mention (op locale sans portee) et reapplication des ops en attente (`sync_ops` ne stocke pas de portee — un refus reste `at-return`, l'effet revient par le tirage ; consigne).
+- Controle assemblage : **49/49** (access-replay-scope 5/5, link-ends-mask 3/3, reach, realign 17/17, source-rejeu, etat-reduit, guests) + typecheck + lint:boundaries exit 0.
