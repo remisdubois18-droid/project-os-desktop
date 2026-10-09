@@ -207,6 +207,9 @@ export function MyWorkPage() {
 
   const skipped = w ? w.projects.filter((p) => p.skipped.length > 0).length : 0;
   const failed = w ? w.projects.filter((p) => p.failed.length > 0).length : 0;
+  // Projets tenus en copie partielle (L5-3) : leurs totaux ne couvrent que le périmètre du compte — dit, pas un
+  // compte global masqué (arbitrage REP-20261009-2200, adaptation de la coordination).
+  const copies = w ? w.projects.filter((p) => p.project.copy === true).length : 0;
 
   return (
     <div className="page my-work">
@@ -267,6 +270,11 @@ export function MyWorkPage() {
             <div key={k}>{render[k]?.()}</div>
           ))}
         </div>
+      )}
+      {copies > 0 && (
+        <p className="muted small" role="status" data-testid="my-work-copy-note">
+          {plural(copies, 'projet affiché est une copie partielle : les nombres ne couvrent que les éléments visibles dans votre périmètre.', 'projets affichés sont des copies partielles : les nombres ne couvrent que les éléments visibles dans votre périmètre.')}
+        </p>
       )}
       {skipped > 0 && (
         <p className="muted small" role="status">
