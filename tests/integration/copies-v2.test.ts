@@ -149,10 +149,12 @@ describe('MC118b — copies v2, historique du point, contenus à la demande (REP
     const doc2 = v2.copies.find((c) => c.kind === 'item' && c.id === i1.id) as { document: PartialItemDocument };
     expect(doc2.document.state).toBe(i1.state);
     expect(partialItemDocumentSchema.safeParse(doc2.document).success).toBe(true);
-    // Forme L5-3 toujours admise au contrat (poste ancien ou point sans la capacité).
+    // Forme L5-3 toujours admise au contrat (poste ancien ou point sans la capacité) ; le schéma strict refuse
+    // tout champ non prévu.
     const legacy: Record<string, unknown> = { ...doc2.document };
     delete legacy.state;
     expect(partialItemDocumentSchema.safeParse(legacy).success).toBe(true);
+    expect(partialItemDocumentSchema.safeParse({ ...doc2.document, champImprevu: 1 }).success).toBe(false);
 
     // Le poste annonce `link-end,partial-v2` : son tirage reçoit `state` et `items.get` le rend.
     const b = await joinPoste('B', lou.id, tokLou);
@@ -166,12 +168,17 @@ describe('MC118b — copies v2, historique du point, contenus à la demande (REP
     env = testEnv();
     let i1!: { id: string };
     let i2!: { id: string };
-    const { url, alpha, lou, tokLou, joinPoste } = await chain(async (a, alpha) => {
+    const { url, p, alpha, lou, mallory, tokLou, joinPoste } = await chain(async (a, alpha) => {
       i1 = await a.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Objet de Lou', fields: { responsable: 'Lou' } });
       i2 = await a.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Objet de Zoé', fields: { responsable: 'Zoé' } });
     });
     const b = await joinPoste('B', lou.id, tokLou);
     expect(await b.x.call('sync.syncNow')).toMatchObject({ ok: true });
+
+    // Compte choisi non titulaire du jeton (règle M109-1b) : refus FORBIDDEN, jamais servi sous un autre compte.
+    await b.x.call('access.selectAccount', { accountId: mallory.id });
+    await rejects(b.x.call('sync.remoteHistory', { projectId: alpha.id }), 'FORBIDDEN');
+    await b.x.call('access.selectAccount', { accountId: lou.id });
 
     // Filtré pour le compte du jeton : l'événement de l'objet de Lou est servi, celui de l'objet de Zoé est masqué.
     const rh = (await b.x.call('sync.remoteHistory', { projectId: alpha.id })) as { source: string; events?: { entityId: string }[]; fetchedAt?: string };
@@ -186,6 +193,22 @@ describe('MC118b — copies v2, historique du point, contenus à la demande (REP
     const one = (await b.x.call('sync.remoteHistory', { projectId: alpha.id, entityId: i1.id, limit: 1 })) as { source: string; events: unknown[] };
     expect(one.source).toBe('point');
     expect(one.events).toHaveLength(1);
+    // Plafond 500 appliqué aux événements **autorisés** (§2 — « le point lit puis filtre », la borne suit le
+    // filtre) : 200 événements sur l'objet de Lou puis 400 sur celui de Zoé — les 400 plus récents sont masqués.
+    // Borner avant de filtrer ne rendrait que ~100 événements autorisés ; la pagination `beforeSeq` de
+    // l'autorité doit rendre **tous** les événements de l'objet de Lou (200 insérés + sa création).
+    const pdb = p.requireSession().db;
+    for (let n = 0; n < 200; n++) {
+      pdb.run(`INSERT INTO events (id, at, actor_id, actor_name, project_id, entity_kind, entity_id, action, changes) VALUES (?, 't', NULL, 'Camille', ?, 'item', ?, 'items.update', '[]')`, `ev-lou-${n}`, alpha.id, i1.id);
+    }
+    for (let n = 0; n < 400; n++) {
+      pdb.run(`INSERT INTO events (id, at, actor_id, actor_name, project_id, entity_kind, entity_id, action, changes) VALUES (?, 't', NULL, 'Camille', ?, 'item', ?, 'items.update', '[]')`, `ev-zoe-${n}`, alpha.id, i2.id);
+    }
+    const attendu = pdb.get<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE project_id = ? AND entity_id = ?`, alpha.id, i1.id)!.n;
+    const capped = (await b.x.call('sync.remoteHistory', { projectId: alpha.id, limit: 500 })) as { source: string; events: { entityId: string }[] };
+    expect(capped.source).toBe('point');
+    expect(capped.events.length).toBe(attendu);
+    expect(capped.events.every((e) => e.entityId === i1.id)).toBe(true);
     // Preuve par la route HTTP réelle, sous le jeton de Lou : `limit` invalide refusé `400`.
     const http = await fetch(`${url}/v1/history?projectId=${alpha.id}&entityId=${i1.id}`, { headers: { authorization: `Bearer ${tokLou}` } });
     expect(http.status).toBe(200);
@@ -220,7 +243,7 @@ describe('MC118b — copies v2, historique du point, contenus à la demande (REP
 
   it('fetchContent : présent sans demande, récupéré et vérifié, 404 → NOT_FOUND, taille fausse → VALIDATION', { timeout: 180_000 }, async () => {
     env = testEnv();
-    const { a, alpha, lou, tokLou, joinPoste } = await chain(async (a, alpha, ids) => {
+    const { a, alpha, lou, mallory, tokLou, joinPoste } = await chain(async (a, alpha, ids) => {
       const { meeting } = await a.call('meetings.schedule', { projectId: alpha.id, title: 'Copil', date: '2026-10-10' });
       await a.call('meetings.addParticipant', { meetingId: meeting.id, accountId: ids.lou.id });
       const src = join(env.root, 'annexe.txt');
@@ -230,6 +253,11 @@ describe('MC118b — copies v2, historique du point, contenus à la demande (REP
     expect(await a.call('sync.syncNow')).toMatchObject({ ok: true }); // dépôt PUT au point
     const b = await joinPoste('B', lou.id, tokLou);
     expect(await b.x.call('sync.syncNow')).toMatchObject({ ok: true });
+
+    // Compte choisi non titulaire du jeton (même règle de compte, §3) : FORBIDDEN, même pour un contenu présent.
+    await b.x.call('access.selectAccount', { accountId: mallory.id });
+    await rejects(b.x.call('sync.fetchContent', { sha256: SHA, size: PIECE_BYTES }), 'FORBIDDEN');
+    await b.x.call('access.selectAccount', { accountId: lou.id });
 
     // Absent du magasin → récupéré en flux vérifié ; seconde demande : `present` sans requête.
     expect(await b.x.call('sync.fetchContent', { sha256: SHA, size: PIECE_BYTES })).toEqual({ state: 'fetched' });
