@@ -1166,11 +1166,15 @@ export class MeetingService {
         params.baseRev = merged.baseRev;
         params.rev = merged.ontoRev;
       }
+      // Libellé et données de l'événement déterministes (revue CTRL nº9, M110-1) : à l'origine ils viennent de la
+      // fusion faite ici ; au rejeu nominal (première branche), des paramètres ré-ancrés transportés par
+      // l'opération — le journal de chaque poste écrit le même événement que celui de l'origine.
+      const mergeInfo = merged ?? (this.s.callInfo().replayed && params.baseRev !== undefined ? { baseRev: params.baseRev, ontoRev: params.rev } : null);
       this.record(
         c,
         'minutes_edited',
-        merged ? `Brouillon du compte rendu corrigé (éditions simultanées fusionnées depuis la révision ${merged.baseRev})` : 'Brouillon du compte rendu corrigé',
-        merged ? { baseRev: merged.baseRev, mergedOntoRev: merged.ontoRev } : {},
+        mergeInfo ? `Brouillon du compte rendu corrigé (éditions simultanées fusionnées depuis la révision ${mergeInfo.baseRev})` : 'Brouillon du compte rendu corrigé',
+        mergeInfo ? { baseRev: mergeInfo.baseRev, mergedOntoRev: mergeInfo.ontoRev } : {},
       );
       return saved;
     });
@@ -1264,6 +1268,11 @@ export class MeetingService {
    */
   private guestCopies(): { id: string; doc: GuestMeetingDocument }[] {
     if (!this.s.db.get<{ x: number }>(`SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'sync_copy_documents'`)) return [];
+    // Attribution des copies (revue CTRL nº9, M109-1) : le point les remet au compte titulaire du jeton du nœud
+    // (`token_account`). Si le compte courant du poste en diffère, ces copies ne sont pas les siennes.
+    const holder = this.s.db.get<{ value: string }>(`SELECT value FROM sync_state WHERE key = 'token_account'`);
+    const holderId = holder ? ((JSON.parse(holder.value) as { id?: string } | null)?.id ?? null) : null;
+    if (holderId !== null && holderId !== this.s.actor.id) return [];
     return this.s.db.all<{ id: string; document: string }>(`SELECT id, document FROM sync_copy_documents WHERE kind = 'meeting' ORDER BY id`).map((row) => {
       let doc: GuestMeetingDocument;
       try {
