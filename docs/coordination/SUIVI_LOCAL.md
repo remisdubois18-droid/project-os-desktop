@@ -395,3 +395,11 @@ Premier `npm run verify` post-MC93/94/95 : 5 fichiers, 6 essais en echec (2922 r
 - **L5-5** : `isReplacementEnd` structurel (ligne `link_ends` + objet absent d'`items`) consulte avant la decision par extremite — une extremite de remplacement n'est jamais re-masquee ; `links.list` non filtre verrouille par test ; masking/catalog inchanges.
 - **Signal ouvert traite en coordination** : les appels `replay` du module sync ne transmettaient pas `scopes` — cable `be68f700` sur le chemin du tirage (`op.scopes`, 4 sites : pull, realign x3 dont la restauration de reparation, alignReceivedDecision) ; signatures `realign`/`alignReceivedDecision` elargies a `PulledOpV2`. Laisses : rejeu de mention (op locale sans portee) et reapplication des ops en attente (`sync_ops` ne stocke pas de portee — un refus reste `at-return`, l'effet revient par le tirage ; consigne).
 - Controle assemblage : **49/49** (access-replay-scope 5/5, link-ends-mask 3/3, reach, realign 17/17, source-rejeu, etat-reduit, guests) + typecheck + lint:boundaries exit 0.
+
+### MC109 — L3.4 integre (`79812afd`, agent `ff1bfb23`, worktree u-l34)
+
+- Reception par projet affichee avant synchronisation : badge « Partie en lecture seule » / « Invite : lecture seule » / « Non recu par ce poste » sur les cartes (`ProjectsPage`, donnee `access.myPermissions.reach` — methode `always`, aucun refus inscrit) ; libelle `guest` corrige dans `PermissionsTable` ; bloc « Reunions ou ce compte est invite » dans `MineTab` via `meetings.listInvited` (copies recues du compte courant).
+- Aucun contrat ni backend touche ; aucun nom masque affiche (consequences en nombres seulement conservees).
+- Fusion : conflit de fin de journal K resolu (entrees L3.3+L5-5 puis L3.4 gardees, ordre chronologique).
+- Controle assemblage : e2e `access-consequences-reach` **2/2** (dont remise reelle d'une copie a un second poste via un vrai point sync v2) ; typecheck + lint:boundaries exit 0.
+- Limites consignees : le bloc invitations n'apparait que pour le compte courant ; `GuestMeetingSummary` n'a pas d'etat « non lu ».
