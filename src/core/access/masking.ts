@@ -13,17 +13,20 @@ export const MASKED_PROJECT_LABEL = 'projet non accessible';
  * Extrémité masquée (MC20-K-2) : ni référence, ni titre, ni projet, ni type, ni statut, ni dates ; statut du projet et
  * indicateur « supprimé » remplacés par des valeurs neutres (« actif », non supprimé), qui n'apprennent rien.
  * Limite : les identifiants (objet, projet) restent, opaques, pour les liens du graphe.
+ * La marque `nature: 'masked'` (lot L5-4) distingue cette règle neutre d'une extrémité de remplacement, qui montre sa
+ * charge et n'est jamais masquée (L5-5).
  */
 function maskEnd(end: DependencyEnd): DependencyEnd {
-  return { ...end, ref: '—', title: MASKED_ITEM_LABEL, typeLabel: '', stateLabel: null, category: null, start: null, due: null, projectName: MASKED_PROJECT_LABEL, projectStatus: 'active', deleted: false };
+  return { ...end, ref: '—', title: MASKED_ITEM_LABEL, typeLabel: '', stateLabel: null, category: null, start: null, due: null, projectName: MASKED_PROJECT_LABEL, projectStatus: 'active', deleted: false, nature: 'masked' };
 }
 
 /**
  * Vrai si l'extrémité est masquée (MC20-K-2) : à employer par l'onglet et l'export pour n'afficher ni statut du projet
- * ni bouton vers un projet illisible.
+ * ni bouton vers un projet illisible. Reconnue par sa marque `nature` (lot L5-4) ou, à défaut, par le triplet neutre
+ * (référence « — », libellés neutres) — une extrémité de remplacement porte une vraie référence et un vrai titre.
  */
-export function isMaskedEnd(end: Pick<DependencyEnd, 'ref' | 'title' | 'projectName'>): boolean {
-  return end.ref === '—' && end.title === MASKED_ITEM_LABEL && end.projectName === MASKED_PROJECT_LABEL;
+export function isMaskedEnd(end: Pick<DependencyEnd, 'ref' | 'title' | 'projectName' | 'nature'>): boolean {
+  return end.nature === 'masked' || (end.ref === '—' && end.title === MASKED_ITEM_LABEL && end.projectName === MASKED_PROJECT_LABEL);
 }
 
 /**

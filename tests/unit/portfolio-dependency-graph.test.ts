@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type { DependencyEdge, DependencyEnd, DependencyOverview } from '../../src/core/contracts/api/portfolio';
 import { vsdxParts } from '../../src/core/formats/vsdx-writer';
 import { dependencyGraph } from '../../src/core/portfolio/dependency-graph';
+import { replacementEnd } from '../../src/core/portfolio/dependencies';
 
 const end = (itemId: string, ref: string, title: string, projectId = 'p1', projectName = 'Infrastructure', deleted = false): DependencyEnd => ({
   itemId, ref, title, deleted, typeLabel: 'Action', stateLabel: null, category: null, start: null, due: null, projectId, projectName, projectStatus: 'active',
@@ -63,6 +64,29 @@ describe('graphe des dépendances (export .vsdx)', () => {
     expect(label.endsWith('… (Infrastructure) [supprimé]')).toBe(true);
     // Le libellé n'est plus recoupé par l'écrivain (borne de 300 caractères) : ce qui est écrit est ce qui est lu.
     expect(vsdxParts(g).find((p) => p.name === 'visio/pages/page1.xml')!.data).toContain('(Infrastructure) [supprimé]');
+  });
+
+  it('extrémité de remplacement (L5-4) : sa charge seule, marquée, jamais le nom ni le statut du projet cible', () => {
+    // Charge D8 servie par le lien (`link_ends`) — le projet cible n'y figure pas ; la forme borne le respecte.
+    const up = replacementEnd({
+      itemId: 'objet-de-b',
+      projectId: 'p-beta',
+      ref: 'B-12',
+      title: 'Fournir le réseau',
+      stateLabel: 'En cours',
+      category: 'active',
+      deleted: false,
+      computedAt: '2026-10-08T12:00:00Z',
+    });
+    const down = end('a', 'A-1', 'Commander', 'p-alpha', 'Alpha');
+    const g = dependencyGraph(overview([edge('l1', down, up)]), 'Dépendances du portefeuille');
+    expect(g.nodes.map((n) => n.label)).toEqual(['B-12 — Fournir le réseau (hors de la copie détenue)', 'A-1 — Commander (Alpha)']);
+    expect(JSON.stringify(g)).not.toContain('Beta');
+    expect(() => vsdxParts(g)).not.toThrow();
+    // Charge « supprimée » : l'indicateur est gardé, la marque reste en place du projet.
+    const gone = replacementEnd({ itemId: 'o2', projectId: 'p-beta', ref: 'B-13', title: 'Poser les baies', stateLabel: null, category: null, deleted: true, computedAt: '' });
+    const g2 = dependencyGraph(overview([edge('l2', down, gone)]), 'T');
+    expect(g2.nodes[0]!.label).toBe('B-13 — Poser les baies (hors de la copie détenue) [supprimé]');
   });
 
   it('aucune dépendance : graphe vide (le module refuse l’export avant l’écriture)', () => {
