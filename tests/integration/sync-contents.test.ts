@@ -4,7 +4,7 @@
  * remises tracées, octets rangés hors de l'espace du point (jamais dans l'état initial).
  */
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
@@ -149,10 +149,9 @@ describe('contenus du point (C5, protocole)', () => {
     const s = await setup();
     const data = Buffer.from('Contenu d’origine, jamais modifié');
     const { sha256 } = await (await sync(s.a)).putContent(data, s.alpha);
-    // Altération des octets servis (relais, disque du point) : même empreinte annoncée, autres octets.
-    const db = new DatabaseSync(join(root, 'point', 'contenus-du-point.sqlite'));
-    db.prepare('UPDATE contents SET data = ? WHERE sha256 = ?').run(Buffer.from('Contenu remplacé en chemin, même taille!!'), sha256);
-    db.close();
+    // Altération des octets servis (relais, disque du point) : même empreinte annoncée, autres octets —
+    // magasin v2 (lot transport-flux) : les octets sont le fichier `contenus-du-point/<empreinte>`.
+    writeFileSync(join(root, 'point', 'contenus-du-point', sha256), Buffer.from('Contenu remplacé en chemin, même taille!!'));
     await expect((await sync(s.b)).getContent(sha256)).rejects.toMatchObject({ code: 'VALIDATION', message: 'Contenu reçu altéré (empreinte différente) : écarté.' });
   });
 
