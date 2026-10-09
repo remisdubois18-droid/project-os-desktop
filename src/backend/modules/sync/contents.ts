@@ -546,7 +546,10 @@ export class ManagedFiles {
       }
       const pid = params !== null && typeof params === 'object' && typeof (params as { projectId?: unknown }).projectId === 'string' ? (params as { projectId: string }).projectId : null;
       for (const ref of fileRefsOf(params)) {
-        if (pid === null || !seen.add(`${pid}\u0000${ref.sha256}`)) continue;
+        if (pid === null) continue;
+        const key = `${pid}\u0000${ref.sha256}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
         await this.depositVerdict(cycle, ref, pid, this.has(ref), false);
       }
     }

@@ -150,6 +150,30 @@ describe('L4.7b — ManagedFiles à requête simulée : jamais de blocage défin
     }
   });
 
+  it('deposit : même couple désigné par une ligne présente et une opération en attente → une seule évaluation (un HEAD, un PUT)', async () => {
+    const { session, files, wsDir, projectId, meetingId } = await setup();
+    // Contenu au magasin ET ligne gérée présente (pièce ajoutée, pas encore retirée) : le couple est aussi
+    // porté par l'opération en attente — le dépôt ne l'évalue qu'une fois (revue : `!seen.add(…)` ne sautait rien).
+    const src = join(env.root, 'piece-doublee.txt');
+    writeFileSync(src, 'CONTENU-DOUBLE');
+    const ref = await files.stage(src);
+    const relPath = `files/meetings/${meetingId}/piece-doublee.txt`;
+    mkdirSync(join(wsDir, 'files', 'meetings', meetingId), { recursive: true });
+    writeFileSync(join(wsDir, ...relPath.split('/')), 'CONTENU-DOUBLE');
+    session.db.run(
+      'INSERT INTO meeting_attachments (id, meeting_id, project_id, file_name, relative_path, size, sha256, added_at, added_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      'att-t5', meetingId, projectId, 'piece-doublee.txt', relPath, ref.size, ref.sha256, AT, 'Camille',
+    );
+    const op = { params: JSON.stringify({ fileRef: ref, projectId }) };
+    const { m, calls } = managed(session, files, (method) => res(method === 'PUT' ? 200 : 404, 'unknown_content'));
+    const c = cycle();
+    await m.deposit(c, { holder: 'camille', mine: [op] });
+    expect(calls.map((x) => x.split(' ')[0])).toEqual(['HEAD', 'PUT']);
+    expect(c.filesDeposited).toBe(1);
+    expect(c.filesPending.size).toBe(0);
+    expect(c.filesMissing.size).toBe(0);
+  });
+
   it('deposit : ligne héritée dont le fichier est présent au chemin déclaré mais d’empreinte différente → en attente, jamais introuvable', async () => {
     const { session, files, wsDir, projectId, meetingId } = await setup();
     // Ligne gérée d'avant C5 : fichier toujours au chemin déclaré, contenu différent de celui désigné —
