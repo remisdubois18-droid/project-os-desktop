@@ -11883,3 +11883,70 @@ pas encore déclaré par un module noyau (fichier attribué à COORD) : le calcu
 office — la déclaration future du port devra produire la même charge (D8) pour ne pas changer les empreintes
 mémorisées. Les liens dont la première extrémité est hors vue, ou dont la cible est « origine seule » (jonction
 absente au point — anomalie relevée), gardent le comportement antérieur : jamais servis.
+
+### 2026-10-09T09:35Z — K-L3.3 + K-L5-5 : rejeu reçu « le point fait foi » ; extrémités de remplacement jamais re-masquées
+
+Deux sous-lots voisins du chantier K (arbitrage `REP-20261009-0940-K-L33-L55.md`, même responsable, mêmes fichiers).
+
+**L3.3** — Le poste qui tire une opération décidée par le point ne la re-refuse plus quand la **portée transmise
+par l'opération** couvre la cible : `check()` court-circuite décision, délégation et résolution d'existence (cas
+cible : `access.assign` faite par un administrateur de projet sur un projet absent de la copie — les tables
+`access_*` sont de portée espace, l'opération arrive donc avec `scopes` = espace). La portée vient de
+`pulledOperationV2Schema.scopes` (L1), propagée au contexte de rejeu — **jamais déduite du nom de méthode**.
+Couverture : `workspace` toute cible ; `project` la cible résolue du même projet (une cible non résolue — projet
+ou objet absent — n'est couverte que par l'espace) ; `account` ne couvre rien. Rejeu local (`source` absente),
+rejeu au point, portée non transmise ou non couvrante : tous les contrôles restent en place ; la forme du fil est
+validée au dispatcher (`VALIDATION` sinon, rien d'écrit). `authorizeServiceWrite` inchangé : jamais atteint
+pendant un rejeu (`service` nul dans le cadre de rejeu — retour anticipé de `session.authorizeServiceWrite`).
+
+**L5-5** — `maskDependencies` ne re-masque **jamais** une extrémité de remplacement : son contenu est déjà la
+charge D8 autorisée, livrée par le lien. Reconnaissance par la structure `link_ends` (`isReplacementEnd` : une
+ligne désigne l'objet cible et `items` ne le détient pas — même condition que `replacementEnds`, le vrai objet
+prime dès qu'il est présent, §D4). Un compte sans « Lire les dépendances » ni lecture du projet cible voit donc
+l'extrémité dans le graphe comme dans `links.list`, qui reste **non filtré** par résultat (confirmé acceptable :
+les extrémités sont déjà le minimum de la charge — verrouillé par test). Aucun additif à `core/access/masking.ts`
+(la marque est une donnée, le noyau pur reçoit l'exemption par le prédicat du service) ni à `core/access/catalog.ts`
+(les règles `links.list` et `portfolio.dependencies` existent déjà).
+
+**Changement** — fichiers du lot, plus la surface du contrat de rejeu (consigné) :
+
+- `src/backend/modules/access/service.ts` : `receivedReplayCovers(target)` (rejeu `received` + portée transmise
+  couvrante) consulté dans `check()` après résolution de la cible, dans `assertDelegation`, dans le contrôle
+  d'existence du projet de `assign()` et dans `validatePermissions` ; `isReplacementEnd` consulté avant tout
+  masquage dans `maskDependencies`.
+- `src/backend/workspace/call-context.ts` : `ReplayState.scopes` (fichier du contrat de rejeu, autorisé).
+- `src/backend/modules/types.ts` : `ReplayRequest.scopes` — **additif borné, consigné** (autorisé par
+  l'arbitrage « si la surface touche types.ts »).
+- `src/backend/api/dispatcher.ts` : validation de la forme du fil (`rowScopeSchema`, borne 1000) puis propagation
+  au `ReplayState` — surface du même contrat de rejeu, consignée.
+- `src/backend/workspace/session.ts` : `SessionCallInfo.replayScopes` exposé par `callInfo()` — surface du même
+  contrat, consignée.
+
+**Essais** — `tests/integration/access-replay-scope.test.ts` (nouveau, 5) : `access.assign` d'un admin de projet
+sur un projet absent du poste appliquée au rejeu reçu (identifiant imposé, aucun refus ajouté) ; même opération
+en rejeu local refusée `FORBIDDEN` et tracée ; rejeu reçu sans portée couvrante (projet d'un autre projet, liste
+vide, absente), au point ou sans portée maintenus ; portée malformée `VALIDATION` ; portée « projet » couvrant
+une cible résolue appliquée (`items.create` d'un compte en lecture seule) ; `access.createRole` citant un projet
+absent appliquée au rejeu reçu alors que le rejeu local garde `FORBIDDEN` (décision) et `VALIDATION`
+(existence). `tests/integration/access-link-ends-mask.test.ts` (nouveau, 3) : `links.list` sert `toEnd` entier à
+un compte sans droit de dépendance ni lecture du projet cible (verrou « non filtré ») ; `maskDependencies` laisse
+l'extrémité de remplacement en clair et masque le témoin ordinaire, FK propres, aucun refus ajouté ; ligne
+`link_ends` périmée (cible présente) : règle ordinaire.
+
+**Vérifié** (branche `devin/k-l33-l55`, base `e50759cd`) : `npm.cmd run typecheck` exit 0 ; `npm.cmd run
+lint:boundaries` conforme ; vitest — nouveaux essais 8/8 ; régressions `access*` (25 fichiers intégration +
+unitaires, dont `access-review-m2` 7/7 avec les outils de Git for Windows au `PATH` — `unzip`/`openssl`
+autrement absents : 2 échecs d'environnement sans eux, verts avec), `meetings-guests` 7/7, `meetings-access`
+2/2, `connectors-access` 6/6, `documents-access` 1/1, `providers-access` 2/2, `link-ends` 4/4,
+`link-ends-remise` 4/4, `links` 5/5, `sync-realign` 17/17, `sync-source-rejeu` 4/4, `sync-pull-filtre`,
+`sync-portees-coordination`, `sync-portees-declarees`, `sync-etat-reduit`, `sync-join-reduit`,
+`sync-k14-contrat` — tout vert.
+
+**Limites / signaux** — **le chemin de tirage n'active pas encore le court-circuit** : `modules/sync/service.ts`
+(fichier interdit pour ce lot, responsable K) appelle `replay({…, source: 'received'})` sans `scopes` (~l.2055,
+et les rejeux de `realign.ts`) ; le contrat est livré et validé au port `capture.replay`, une ligne
+`scopes: op.scopes` chez le responsable l'activera de bout en bout — sans elle, les contrôles actuels restent en
+place (aucune régression). Portée `account` jamais couvrante (donnée propre au compte du poste, prudence).
+`access.effective` et `access.projectReaderCount` gardent leur `NOT_FOUND` sur un projet absent (lectures, hors
+de la « décision » du lot). Aucune incohérence relevée entre la clause (c) et Q-12/Q-13 : la charge D8 est
+effectivement le minimum autorisé livré par le lien.
