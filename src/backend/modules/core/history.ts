@@ -1,5 +1,6 @@
 /** Lecture de l'historique (UC-37). L'écriture passe exclusivement par `WorkspaceSession.record`. */
-import type { Change, HistoryEvent } from '../../../core/contracts/entities';
+import type { Change, HistoryEvent, LinkEnd } from '../../../core/contracts/entities';
+import type { StateCategory } from '../../../core/contracts/method';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 
@@ -31,6 +32,32 @@ export const toEvent = (r: EventRow): HistoryEvent => ({
   changes: parseJson<Change[]>(r.changes, []),
   data: parseJson<unknown>(r.data, null),
   correlationId: r.correlation_id,
+});
+
+/**
+ * Ligne `link_ends` (lot L5, §D1/D8 — même lecture que `links.ts`, recopiée ici : ce fichier-là appartient au lot
+ * L5-3 en vol). La charge D8 est renvoyée telle que stockée ; les valeurs absentes replient plutôt que de mentir.
+ */
+interface LinkEndRow {
+  item_id: string;
+  project_id: string;
+  ref: string | null;
+  title: string | null;
+  state_label: string | null;
+  category: string | null;
+  deleted: number | null;
+  computed_at: string | null;
+}
+
+const toLinkEnd = (r: LinkEndRow): LinkEnd => ({
+  itemId: r.item_id,
+  projectId: r.project_id,
+  ref: r.ref ?? '',
+  title: r.title ?? '',
+  stateLabel: r.state_label,
+  category: (r.category ?? null) as StateCategory | null,
+  deleted: r.deleted === 1,
+  computedAt: r.computed_at ?? '',
 });
 
 /** Paramètres de lecture ; `includeIncomingLinks` n'a d'effet qu'avec `projectId` (EC-14, lot R1). */
@@ -71,6 +98,29 @@ export class HistoryService {
         params.beforeSeq ?? null,
         params.limit ?? 200,
       )
-      .map(toEvent);
+      .map((r) => this.withEnd(toEvent(r)));
+  }
+
+  /**
+   * Résolution d'extrémité **à la lecture** (lot L5-4, arbitrage REP-20261009-1030 §7 — `events` reste en ajout
+   * seul, rien n'est réécrit) : pour un événement de lien dont la cible (`data.toId`) n'est pas un objet de la
+   * copie détenue, la charge D8 posée avec le lien (`link_ends` — même condition structurelle que
+   * `isReplacementEnd`, MC108 : ligne pour la cible et objet absent d'`items`) est jointe au détail sous
+   * `data.toEnd`, pour un rendu borné (référence, titre, état — jamais de nom ni de statut de projet cible).
+   * Lien retiré (extrémité partie en CASCADE) ou objet présent : rien de joint, l'événement reste tel qu'écrit.
+   */
+  private withEnd(ev: HistoryEvent): HistoryEvent {
+    if (ev.entityKind !== 'link' || !ev.data || typeof ev.data !== 'object') return ev;
+    const data = ev.data as Record<string, unknown> & { toId?: unknown; toEnd?: unknown };
+    if (typeof data.toId !== 'string' || data.toEnd !== undefined) return ev;
+    const r = this.s.db.get<LinkEndRow>(
+      `SELECT e.item_id, e.project_id, e.ref, e.title, e.state_label, e.category, e.deleted, e.computed_at
+       FROM link_ends e
+       WHERE e.link_id = ? AND e.item_id = ? AND NOT EXISTS (SELECT 1 FROM items i WHERE i.id = e.item_id)
+       LIMIT 1`,
+      ev.entityId,
+      data.toId,
+    );
+    return r ? { ...ev, data: { ...data, toEnd: toLinkEnd(r) } } : ev;
   }
 }
