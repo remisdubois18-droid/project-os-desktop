@@ -5,8 +5,9 @@
  * décisions issues d'une réunion sont des propositions acceptées ou rejetées par un humain.
  * Toute écriture est transactionnelle et tracée dans l'historique (entité `meeting`).
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { existsSync, statSync, unlinkSync } from 'node:fs';
+import { join } from 'node:path';
+import type { FileRef } from '../../../core/contracts/capture';
 import {
   guestMeetingDocumentSchema,
   type AgendaPoint,
@@ -37,9 +38,9 @@ import { buildMinutes } from '../../../core/meetings/minutes';
 import { buildPreparation, meetingDate } from '../../../core/meetings/preparation';
 import { meetingTypeOf, resolveMeetingsConfig } from '../../../core/meetings/config';
 import { proposalAlerts } from '../../../core/meetings/similarity';
-import { checksumOf, sha256 } from '../../util/hash';
+import { checksumOf } from '../../util/hash';
 import { parseJson } from '../../util/json';
-import { workspacePaths } from '../../workspace/layout';
+import type { FilesPort } from '../types';
 import type { WorkspaceSession } from '../../workspace/session';
 
 /** Taille maximale d'une pièce jointe copiée dans l'espace. */
@@ -82,6 +83,8 @@ interface ParticipantRow {
 interface AttachmentRow {
   id: string;
   meeting_id: string;
+  /** Projet du contenu au point — clé (empreinte, projet), `meetings.0003` ; NULL pour une ligne héritée orpheline. */
+  project_id: string | null;
   file_name: string;
   relative_path: string;
   size: number;
@@ -170,8 +173,13 @@ export function safeFileName(name: string): string {
 
 const ioCode = (e: unknown): string | null => (e && typeof e === 'object' && 'code' in e ? String((e as { code: unknown }).code) : null);
 
-/** Cause lisible d'un échec d'écriture dans le dossier de l'espace. */
+/** Cause lisible d'un échec de pose du fichier dans le dossier de l'espace (message d'avant C5, inchangé). */
 export function copyFailureReason(e: unknown): string {
+  // Refus motivé du magasin (FilesPort) : sa cause est déjà lisible ; un parent occupé garde le libellé d'origine.
+  if (PosError.is(e)) {
+    if (/occupe ce chemin/.test(e.message)) return 'le dossier des pièces jointes est occupé par un fichier';
+    return e.message;
+  }
   switch (ioCode(e)) {
     case 'ENOSPC':
       return 'espace disque insuffisant';
@@ -196,8 +204,25 @@ function removeQuietly(path: string): void {
   }
 }
 
+/** Paramètres de l'appel capturable qui écrit la ligne de pièce jointe (forme transportée, L4.7). */
+export interface AttachmentRefCall {
+  meetingId: string;
+  fileRef: FileRef;
+  projectId: string;
+}
+
 export class MeetingService {
   constructor(private readonly s: WorkspaceSession) {}
+
+  /**
+   * Dépendances du canal « contenus » (C5), posées par le module à chaque gestionnaire. Le service est gardé en cache
+   * par session (`session.service`) et peut y avoir été créé par le port des invités sans contexte de module :
+   * `attachDeps` complète alors l'instance en place, idempotent.
+   */
+  private deps: { files: FilesPort; call: (params: AttachmentRefCall) => Promise<Attachment> } | null = null;
+  attachDeps(deps: NonNullable<MeetingService['deps']>): void {
+    this.deps = deps;
+  }
 
   /* ------------------------------------------------------------ Contexte et règles */
 
@@ -748,65 +773,87 @@ export class MeetingService {
     });
   }
 
-  /* ------------------------------------------------------------ Pièces jointes */
+  /* ------------------------------------------------------------ Pièces jointes (C5, L4.7) */
 
-  addAttachment(meetingId: string, sourcePath: string): Attachment {
-    const c = this.context(meetingId);
+  /**
+   * Pièce jointe — modèle « fichier par empreinte » (C5, arbitrage REP-20261009-0920 point 1) :
+   * - forme `sourcePath` (premier niveau seulement, jamais transportée — motif « chemin local ») : le contenu est
+   *   déposé dans le magasin de l'espace (`files.stage`, jamais une opération), puis l'écriture est demandée par un
+   *   appel capturable de la même méthode en forme `fileRef` (`outsideOperation`, parcours écrit de `FilesPort`) ;
+   * - forme `fileRef` + `projectId` : écriture capturée, rejouée au point et aux postes ; la ligne porte l'empreinte,
+   *   la taille et le projet (clé (empreinte, projet) du magasin), le nom affiché et le chemin de matérialisation
+   *   déterministes — jamais le chemin de la source ni les octets.
+   * Le fichier n'est posé au chemin déclaré que si le contenu est au magasin de ce poste ; la passe de réception de
+   * `sync` le posera sinon (rejeu avant l'arrivée du contenu).
+   */
+  async addAttachment(p: { meetingId: string; sourcePath?: string; fileRef?: FileRef; projectId?: string }): Promise<Attachment> {
+    if ((p.sourcePath === undefined) === (p.fileRef === undefined)) {
+      throw new PosError('VALIDATION', 'Donnez soit le fichier de ce poste (« sourcePath »), soit sa référence déjà déposée (« fileRef » et « projectId »).');
+    }
+    const c = this.context(p.meetingId);
     this.assertContentWritable(c);
-    let size: number;
-    try {
-      const st = statSync(sourcePath);
-      if (!st.isFile()) throw new PosError('VALIDATION', 'Le chemin indiqué n’est pas un fichier.');
-      size = st.size;
-    } catch (e) {
-      if (PosError.is(e)) throw e;
-      throw new PosError('NOT_FOUND', 'Fichier introuvable ou illisible.', { path: sourcePath });
+    if (p.sourcePath !== undefined) {
+      const deps = this.deps;
+      if (!deps) {
+        throw new PosError('UNSUPPORTED', 'Le magasin des contenus de l’espace n’est pas branché : pièce jointe impossible.');
+      }
+      let size: number;
+      try {
+        const st = statSync(p.sourcePath);
+        if (!st.isFile()) throw new PosError('VALIDATION', 'Le chemin indiqué n’est pas un fichier.');
+        size = st.size;
+      } catch (e) {
+        if (PosError.is(e)) throw e;
+        throw new PosError('NOT_FOUND', 'Fichier introuvable ou illisible.', { path: p.sourcePath });
+      }
+      if (size > MAX_ATTACHMENT_BYTES) {
+        throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale de ${MAX_ATTACHMENT_BYTES / 1024 / 1024} Mo.`);
+      }
+      // Dépôt dans le magasin : jamais une opération (empreinte calculée pendant la copie, borne confirmée).
+      const ref = await deps.files.stage(p.sourcePath, { maxBytes: MAX_ATTACHMENT_BYTES });
+      return this.s.outsideOperation(() => deps.call({ meetingId: p.meetingId, fileRef: ref, projectId: c.project.id }));
     }
-    if (size > MAX_ATTACHMENT_BYTES) {
-      throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale de ${MAX_ATTACHMENT_BYTES / 1024 / 1024} Mo.`);
+    const ref = p.fileRef!;
+    if (p.projectId !== c.project.id) {
+      throw new PosError('VALIDATION', 'Le projet de la référence n’est pas celui de la réunion : pièce refusée.');
     }
+    const fileName = safeFileName(ref.fileName);
+    // Identifiant de la ligne créé dans l'opération (imposé au rejeu) ; le chemin déclaré en découle, déterministe.
     const id = this.s.newEntityId();
-    const fileName = safeFileName(basename(sourcePath));
-    const relativePath = `files/meetings/${meetingId}/${id}-${fileName}`;
-    const dir = join(workspacePaths(this.s.info.directory).files, 'meetings', meetingId);
-    const target = join(dir, `${id}-${fileName}`);
-    const temp = `${target}.part`;
-    let content: Buffer;
-    try {
-      content = readFileSync(sourcePath);
-    } catch (e) {
-      throw new PosError('FORBIDDEN', 'Le fichier source ne peut pas être lu (droits insuffisants ou fichier verrouillé) ; rien n’a été joint.', { path: sourcePath, cause: ioCode(e) });
-    }
-    try {
-      mkdirSync(dir, { recursive: true });
-      writeFileSync(temp, content);
-      renameSync(temp, target);
-    } catch (e) {
-      removeQuietly(temp);
-      removeQuietly(target);
-      throw new PosError('INTERNAL', `La copie du fichier dans l’espace a échoué (${copyFailureReason(e)}) ; rien n’a été joint à la réunion.`, { cause: ioCode(e) });
+    const relativePath = `files/meetings/${c.meeting.id}/${id}-${fileName}`;
+    const files = this.deps?.files ?? null;
+    const replayed = this.s.callInfo().replayed;
+    let placed = false;
+    if (files) {
+      if (files.has(ref)) {
+        try {
+          await files.materialize(ref, relativePath);
+          placed = true;
+        } catch (e) {
+          // À l'origine (et tout appel direct) : rien n'est posé, rien n'est enregistré — la garantie « copie »
+          // d'avant C5. Au rejeu seulement, la ligne est écrite quand même : la passe de réception de `sync` posera
+          // le fichier — un dossier bloqué sur un poste ne doit pas faire échouer l'opération acceptée au point.
+          if (!replayed) {
+            throw new PosError('INTERNAL', `La copie du fichier dans l’espace a échoué (${copyFailureReason(e)}) ; rien n’a été joint à la réunion.`, { cause: ioCode(e) });
+          }
+        }
+      } else if (!replayed) {
+        throw new PosError('NOT_FOUND', 'Contenu de la pièce jointe absent du magasin de l’espace : déposez-le d’abord (files.stage).');
+      }
     }
     try {
       return this.s.tx(() => {
-        const ctx = this.context(meetingId);
-        this.ensureDetails(ctx);
+        this.ensureDetails(c);
         this.s.db.run(
-          'INSERT INTO meeting_attachments (id, meeting_id, file_name, relative_path, size, sha256, added_at, added_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-          id,
-          meetingId,
-          fileName,
-          relativePath,
-          size,
-          sha256(content),
-          this.s.now(),
-          this.s.actor.name,
+          'INSERT INTO meeting_attachments (id, meeting_id, project_id, file_name, relative_path, size, sha256, added_at, added_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          id, c.meeting.id, c.project.id, fileName, relativePath, ref.size, ref.sha256, this.s.now(), this.s.actor.name,
         );
-        this.touch(meetingId);
-        this.record(ctx, 'attachment_added', `Pièce jointe ajoutée : ${fileName}`, { attachmentId: id, fileName });
+        this.touch(c.meeting.id);
+        this.record(c, 'attachment_added', `Pièce jointe ajoutée : ${fileName}`, { attachmentId: id, fileName });
         return this.toAttachment(this.s.db.get<AttachmentRow>('SELECT * FROM meeting_attachments WHERE id = ?', id)!);
       });
     } catch (e) {
-      removeQuietly(target);
+      if (placed) removeQuietly(join(this.s.info.directory, ...relativePath.split('/')));
       throw e;
     }
   }
