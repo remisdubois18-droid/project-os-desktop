@@ -68,7 +68,8 @@ function managed(session: WorkspaceSession, files: FilesPort, respond: (method: 
     session,
     BACKEND_MODULES,
     (method, sha256, projectId, body) => {
-      calls.push(`${method} ${sha256.slice(0, 8)} ${projectId ?? '-'}${body ? ` +${body.length}o` : ''}`);
+      const size = body instanceof Uint8Array ? body.length : body?.size;
+      calls.push(`${method} ${sha256.slice(0, 8)} ${projectId ?? '-'}${size !== undefined ? ` +${size}o` : ''}`);
       return Promise.resolve(respond(method));
     },
     files,

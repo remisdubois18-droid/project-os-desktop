@@ -13,9 +13,10 @@
  * Écrivain unique des lignes `received` (K14-7) ; les lignes `published` ne sont jamais modifiées ici.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, createReadStream, existsSync, openSync, statSync, unlinkSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Readable } from 'node:stream';
 import { fileRefsOf, fileRefSchema, SHARED_CONTENT_STATE_EFFECTS, SHARED_CONTENT_STATES, type FileRef, type SharedContentState } from '../../../core/contracts/capture';
 import { newId } from '../../../core/domain/ids';
 import { CONTENT_GONE_STATUS, CONTENT_MAX_BYTES, CONTENT_ROUTE_PREFIX, contentKeySchema, POS_ERROR_HEADER, SHARED_CONTENT_MAX_BYTES } from '../../../core/sync';
@@ -411,10 +412,17 @@ export function contentPath(sha256: string, projectId: string): string {
 /* ------------------------------------------------------------------ Fichiers gérés (C5, L4.7) */
 
 /**
- * Requête au point pour un fichier géré : `projectId` `null` admis (une ligne héritée sans projet n'est jamais
- * déposée ni servie — le point exige la clé (empreinte, projet)).
+ * Corps d'un dépôt de fichier géré (lot transport-flux, REP-20261009-2100) : octets d'un coup, ou flux de fichier
+ * avec sa longueur annoncée — écrit en flux au socket, jamais accumulé en mémoire.
  */
-export type ManagedRequest = (method: 'GET' | 'HEAD' | 'PUT', sha256: string, projectId: string | null, body?: Uint8Array) => Promise<ContentResponse>;
+export type ManagedBody = Uint8Array | { stream: ReadableStream<Uint8Array>; size: number };
+
+/**
+ * Requête au point pour un fichier géré : `projectId` `null` admis (une ligne héritée sans projet n'est jamais
+ * déposée ni servie — le point exige la clé (empreinte, projet)). `sink` : la réponse est remise morceau par
+ * morceau sans être accumulée (`body` du résultat alors vide).
+ */
+export type ManagedRequest = (method: 'GET' | 'HEAD' | 'PUT', sha256: string, projectId: string | null, body?: ManagedBody, sink?: (chunk: Uint8Array) => void | Promise<void>) => Promise<ContentResponse>;
 
 function managedDecls(modules: readonly BackendModule[]): ManagedFilesDeclaration[] {
   return modules.flatMap((m) => m.replication?.managedFiles ?? []);
@@ -480,22 +488,47 @@ export class ManagedFiles {
     }
   }
 
-  /** Dépose les octets reçus dans le magasin par un fichier temporaire ; empreinte et taille confirmées. */
-  private async stageBytes(body: Uint8Array, ref: FileRef): Promise<boolean> {
+  /**
+   * Réception d'un fichier géré (lot transport-flux, REP-20261009-2100) : la réponse du point est écrite en flux
+   * dans un fichier temporaire, empreinte et taille calculées au fil de l'eau — rien n'est accumulé en mémoire.
+   * Contenu conforme (`200`, taille et empreinte de la référence) : rangé au magasin (`files.stage`). Empreinte
+   * ou taille fausse, erreur, délai dépassé ou abandon : le temporaire est retiré, rien n'est rangé, le
+   * descripteur est toujours fermé.
+   */
+  private async getToStore(ref: FileRef, projectId: string): Promise<{ res: ContentResponse; staged: boolean }> {
     const tmp = join(tmpdir(), `pos-managed-${newId()}`);
+    const fd = openSync(tmp, 'w');
+    const hash = createHash('sha256');
+    let received = 0;
     try {
-      writeFileSync(tmp, body);
-      const staged = await this.files.stage(tmp, { maxBytes: CONTENT_MAX_BYTES });
-      return staged.sha256 === ref.sha256 && staged.size === ref.size;
-    } catch {
-      return false;
+      const res = await this.request('GET', ref.sha256, projectId, undefined, (chunk) => {
+        received += chunk.byteLength;
+        hash.update(chunk);
+        writeSync(fd, chunk);
+      });
+      let staged = false;
+      if (res.status === 200 && received === ref.size && hash.digest('hex') === ref.sha256) {
+        const s = await this.files.stage(tmp, { maxBytes: CONTENT_MAX_BYTES });
+        staged = s.sha256 === ref.sha256 && s.size === ref.size;
+      }
+      return { res, staged };
     } finally {
+      try {
+        closeSync(fd);
+      } catch {
+        /* descripteur déjà fermé */
+      }
       try {
         unlinkSync(tmp);
       } catch {
         /* temporaire déjà retiré */
       }
     }
+  }
+
+  /** Flux de lecture du contenu `path` pour un `PUT` (longueur = taille de la référence, jamais accumulé). */
+  private fileBody(path: string, size: number): ManagedBody {
+    return { stream: Readable.toWeb(createReadStream(path)) as ReadableStream<Uint8Array>, size };
   }
 
   /**
@@ -584,7 +617,7 @@ export class ManagedFiles {
         else cycle.filesMissing.add(ref.sha256);
         return;
       }
-      const put = await this.request('PUT', ref.sha256, projectId, readFileSync(this.files.pathOf(ref)));
+      const put = await this.request('PUT', ref.sha256, projectId, this.fileBody(this.files.pathOf(ref), ref.size));
       if (put.status === 200) {
         cycle.filesDeposited += 1;
         return;
@@ -624,11 +657,11 @@ export class ManagedFiles {
       let missing = false;
       if (pid !== null && !cycle.tokenRefused) {
         try {
-          const res = await this.request('GET', ref.sha256, pid);
+          const { res, staged } = await this.getToStore(ref, pid);
           if (refused(res.status)) cycle.tokenRefused = true;
-          else if (res.status === 200 && res.body.length === ref.size && sha(res.body) === ref.sha256) {
-            got = await this.stageBytes(res.body, ref);
-            if (got) cycle.filesReceived += 1;
+          else if (res.status === 200 && staged) {
+            got = true;
+            cycle.filesReceived += 1;
           } else if ((res.status === 404 && res.headers.get(POS_ERROR_HEADER) === 'unknown_content') || res.status === CONTENT_GONE_STATUS) {
             missing = true;
             cycle.filesMissing.add(ref.sha256);
@@ -658,9 +691,9 @@ export class ManagedFiles {
         let have = this.has(ref);
         if (!have && holder !== null && holder === chosen && r.projectId !== null && !cycle.tokenRefused) {
           try {
-            const res = await this.request('GET', ref.sha256, r.projectId);
+            const { res, staged } = await this.getToStore(ref, r.projectId);
             if (refused(res.status)) cycle.tokenRefused = true;
-            if (res.status === 200 && res.body.length === ref.size && sha(res.body) === ref.sha256 && (await this.stageBytes(res.body, ref))) {
+            if (res.status === 200 && staged) {
               have = true;
               cycle.filesReceived += 1;
             }

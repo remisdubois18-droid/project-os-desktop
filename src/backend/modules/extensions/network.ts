@@ -7,8 +7,10 @@
  * l'adresse contrôlée). Aucun cookie, aucun identifiant de l'application, aucun mandataire du système.
  */
 import { lookup as dnsLookup, type LookupAddress } from 'node:dns';
+import { once } from 'node:events';
 import { request as httpsRequest } from 'node:https';
 import { isIP } from 'node:net';
+import { Readable } from 'node:stream';
 import { addressRefusal } from '../../../core/extensions/addresses';
 
 type FetchLike = Parameters<typeof import('../../../core/providers/transport').boundedFetch>[0];
@@ -58,7 +60,14 @@ export function pinnedFetch(allowLocal: boolean, refusal: AddressRefusal, opts: 
         {
           method: init.method,
           // Corps connu : longueur annoncée (M2-N-9), jamais d'envoi « par morceaux » pour un corps de taille fixe.
-          headers: init.body !== undefined ? { ...init.headers, 'content-length': String(Buffer.byteLength(init.body, 'utf8')) } : init.headers,
+          // Un corps en flux (ajout du transport commun, REP-20261009-2100 — aucun appelant d'extension n'en
+          // envoie) part « par morceaux », sans longueur annoncée.
+          headers:
+            init.body === undefined
+              ? init.headers
+              : init.body instanceof ReadableStream
+                ? init.headers
+                : { ...init.headers, 'content-length': String(Buffer.byteLength(init.body, 'utf8')) },
           signal: init.signal,
           agent: false,
           ...(opts.ca ? { ca: opts.ca } : {}),
@@ -102,8 +111,22 @@ export function pinnedFetch(allowLocal: boolean, refusal: AddressRefusal, opts: 
         },
       );
       req.on('error', (e) => reject(Object.assign(e, { cause: { code: (e as { code?: string }).code } })));
-      if (init.body !== undefined) req.write(init.body);
-      req.end();
+      if (init.body instanceof ReadableStream) {
+        const source = Readable.fromWeb(init.body as Parameters<typeof Readable.fromWeb>[0]);
+        void (async () => {
+          try {
+            for await (const chunk of source) {
+              if (!req.write(chunk)) await once(req, 'drain');
+            }
+            req.end();
+          } catch (e) {
+            req.destroy(e instanceof Error ? e : new Error(String(e)));
+          }
+        })();
+      } else {
+        if (init.body !== undefined) req.write(init.body);
+        req.end();
+      }
     });
 }
 
