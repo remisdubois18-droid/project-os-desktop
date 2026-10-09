@@ -81,10 +81,18 @@ export interface ContentCycle {
   /** Fichiers gérés posés au chemin déclaré pendant ce cycle (matérialisation). */
   filesMaterialized: number;
   /**
-   * Empreintes de fichiers gérés dont la présence au point n'est pas confirmée (dépôt impossible, refus passager,
-   * contenu local absent) : une opération qui porte la référence attend — jamais un envoi sans son contenu.
+   * Empreintes de fichiers gérés dont la présence au point n'est pas confirmée pour une raison passagère
+   * (dépôt impossible, refus passager, projet pas encore connu) : une opération qui porte la référence
+   * attend — jamais un envoi sans son contenu. Un contenu **définitivement** absent n'est jamais posé ici :
+   * il est introuvable (`filesMissing`), l'écriture est synchronisée sans lui (L4.7b).
    */
   filesPending: Set<string>;
+  /**
+   * Empreintes de fichiers gérés définitivement absentes — `404` `unknown_content` ou `410` au point et rien
+   * au magasin ni au chemin déclaré de ce poste (L4.7b, arbitrage REP-20261009-1920) : présentées au bilan,
+   * l'opération est envoyée ou rejouée sans le fichier (rejeu tolérant), jamais figée.
+   */
+  filesMissing: Set<string>;
 }
 
 function declarations(modules: readonly BackendModule[]): SharedContentDeclaration[] {
@@ -491,23 +499,34 @@ export class ManagedFiles {
   }
 
   /**
-   * Dépôt des contenus des lignes gérées dont ce poste détient les octets. `HEAD` contrôle la présence au point —
-   * un contenu déjà déposé avant la perte du fichier local n'a pas à être redéposé — puis `PUT` du contenu du
-   * magasin. `404 unknown_project` au dépôt : projet pas encore connu du point, dépôt refait après l'envoi des
-   * opérations qui précèdent (`cycle.retryAfterPush`). Chaque empreinte non confirmée rejoint `filesPending`.
+   * Dépôt des contenus désignés par les lignes gérées présentes **et** par les références des opérations en
+   * attente du titulaire (`opts.mine`, l'ensemble `mine` de la boucle d'envoi — une pièce ajoutée puis retirée
+   * avant l'envoi n'a plus de ligne : son contenu est déposé quand même pour que le rejeu des lecteurs le
+   * serve, L4.7b). `HEAD` contrôle la présence au point — un contenu déjà déposé avant la perte du fichier
+   * local n'a pas à être redéposé — puis `PUT` du contenu du magasin. `404 unknown_project` au dépôt : projet
+   * pas encore connu du point, dépôt refait après l'envoi des opérations qui précèdent (`cycle.retryAfterPush`).
+   * Verdict par couple : confirmé (`200`), **en attente** (`filesPending` : jeton refusé, transport, autre
+   * statut, ou ligne héritée dont le fichier est encore au chemin déclaré d'empreinte différente — origine
+   * plausible, jamais écrasé), ou **introuvable** (`filesMissing` : `404`/`410` au point et rien sur ce poste).
    */
-  async deposit(cycle: ContentCycle, opts: { holder: string | null }): Promise<void> {
+  async deposit(cycle: ContentCycle, opts: { holder: string | null; mine?: readonly { params: string | null }[] }): Promise<void> {
     if (!opts.holder) return;
+    // Couples (projet, empreinte) déjà arbitrés ce cycle : une référence portée à la fois par une ligne
+    // présente et par une opération en attente n'est évaluée qu'une fois.
+    const seen = new Set<string>();
     for (const d of managedDecls(this.modules)) {
       for (const r of this.rowsOf(d)) {
         const ref = managedRef(r);
         if (!ref || r.projectId === null) continue;
+        seen.add(`${r.projectId}\u0000${ref.sha256}`);
         let have = this.has(ref);
+        let presentAtPath = false;
         if (!have) {
           // Reprise de l'existant : fichier hérité encore au chemin déclaré → déposé au magasin (empreinte confirmée).
           try {
             const abs = join(this.s.info.directory, ...r.path.split('/'));
             if (statSync(abs).isFile()) {
+              presentAtPath = true;
               const staged = await this.files.stage(abs, { maxBytes: CONTENT_MAX_BYTES });
               have = staged.sha256 === ref.sha256 && staged.size === ref.size;
             }
@@ -515,55 +534,83 @@ export class ManagedFiles {
             have = false;
           }
         }
-        if (cycle.tokenRefused) {
-          cycle.filesPending.add(ref.sha256);
-          continue;
-        }
-        try {
-          const head = await this.request('HEAD', ref.sha256, r.projectId);
-          if (head.status === 200) continue;
-          if (refused(head.status)) {
-            cycle.tokenRefused = true;
-            cycle.filesPending.add(ref.sha256);
-            continue;
-          }
-          if (head.status !== 404 && head.status !== CONTENT_GONE_STATUS) {
-            cycle.filesPending.add(ref.sha256);
-            continue;
-          }
-          if (!have) {
-            cycle.filesPending.add(ref.sha256);
-            continue;
-          }
-          const put = await this.request('PUT', ref.sha256, r.projectId, readFileSync(this.files.pathOf(ref)));
-          if (put.status === 200) {
-            cycle.filesDeposited += 1;
-            continue;
-          }
-          const code = put.headers.get(POS_ERROR_HEADER) ?? '';
-          if (put.status === 404 && code === 'unknown_project') cycle.retryAfterPush = true;
-          if (refused(put.status)) cycle.tokenRefused = true;
-          cycle.filesPending.add(ref.sha256);
-        } catch {
-          cycle.filesPending.add(ref.sha256);
-        }
+        await this.depositVerdict(cycle, ref, r.projectId, have, presentAtPath);
+      }
+    }
+    for (const op of opts.mine ?? []) {
+      let params: unknown;
+      try {
+        params = op.params === null ? null : JSON.parse(op.params);
+      } catch {
+        continue;
+      }
+      const pid = params !== null && typeof params === 'object' && typeof (params as { projectId?: unknown }).projectId === 'string' ? (params as { projectId: string }).projectId : null;
+      for (const ref of fileRefsOf(params)) {
+        if (pid === null || !seen.add(`${pid}\u0000${ref.sha256}`)) continue;
+        await this.depositVerdict(cycle, ref, pid, this.has(ref), false);
       }
     }
   }
 
   /**
-   * Vrai si une opération captée porte une référence dont le contenu n'est pas confirmé au point (`filesPending`)
-   * ou absent de ce poste — l'envoi attend (ordre gardé), jamais une opération qui annoncerait un contenu que le
-   * point ne peut pas servir.
+   * Verdict d'un couple (empreinte, projet) au dépôt : confirmé (absent ici ni au bilan), en attente
+   * (`filesPending`), ou introuvable (`filesMissing`, L4.7b) — jamais un blocage définitif.
+   */
+  private async depositVerdict(cycle: ContentCycle, ref: FileRef, projectId: string, have: boolean, presentAtPath: boolean): Promise<void> {
+    if (cycle.tokenRefused) {
+      cycle.filesPending.add(ref.sha256);
+      return;
+    }
+    try {
+      const head = await this.request('HEAD', ref.sha256, projectId);
+      if (head.status === 200) return;
+      if (refused(head.status)) {
+        cycle.tokenRefused = true;
+        cycle.filesPending.add(ref.sha256);
+        return;
+      }
+      if (head.status !== 404 && head.status !== CONTENT_GONE_STATUS) {
+        cycle.filesPending.add(ref.sha256);
+        return;
+      }
+      if (!have) {
+        // Absent du point et de ce poste : définitivement introuvable, présenté — sauf une ligne gérée dont le
+        // fichier est encore au chemin déclaré d'empreinte différente (exception L4.7 : origine plausible,
+        // nouvel essai, jamais écrasé).
+        if (presentAtPath) cycle.filesPending.add(ref.sha256);
+        else cycle.filesMissing.add(ref.sha256);
+        return;
+      }
+      const put = await this.request('PUT', ref.sha256, projectId, readFileSync(this.files.pathOf(ref)));
+      if (put.status === 200) {
+        cycle.filesDeposited += 1;
+        return;
+      }
+      const code = put.headers.get(POS_ERROR_HEADER) ?? '';
+      if (put.status === 404 && code === 'unknown_project') cycle.retryAfterPush = true;
+      if (refused(put.status)) cycle.tokenRefused = true;
+      cycle.filesPending.add(ref.sha256);
+    } catch {
+      cycle.filesPending.add(ref.sha256);
+    }
+  }
+
+  /**
+   * Vrai si une opération captée porte une référence encore **en attente** au point (`filesPending`) — l'envoi
+   * attend (ordre gardé), jamais une opération qui annoncerait un contenu que le point ne peut pas servir.
+   * Toute référence d'une opération en attente a reçu un verdict de `deposit` (L4.7b) : confirmée, en attente,
+   * ou introuvable — une empreinte introuvable ne retient pas l'envoi.
    */
   blocksSend(params: unknown, cycle: ContentCycle): boolean {
-    return fileRefsOf(params).some((ref) => cycle.filesPending.has(ref.sha256) || !this.has(ref));
+    return fileRefsOf(params).some((ref) => cycle.filesPending.has(ref.sha256));
   }
 
   /**
    * Références de fichier d'une opération reçue : toutes présentes au magasin avant le rejeu, reçues par `GET`
-   * sinon (empreinte et taille vérifiées). `false` : l'opération attend — le tirage s'arrête sur elle, ordre gardé ;
-   * jamais un rejeu sans le contenu qu'elle annonce.
+   * sinon (empreinte et taille vérifiées). `false` : l'opération attend — le tirage s'arrête sur elle, ordre
+   * gardé ; jamais un rejeu sans le contenu qu'elle annonce. **Exception (L4.7b)** : `404` `unknown_content` ou
+   * `410` au point — contenu définitivement absent → la référence ne retient pas (`filesMissing`, présenté) :
+   * le rejeu tolérant écrit la ligne sans le fichier, la passe `receive` le pose s'il arrive plus tard.
    */
   async ensureForOp(params: unknown, cycle: ContentCycle): Promise<boolean> {
     let ok = true;
@@ -571,19 +618,23 @@ export class ManagedFiles {
       if (this.has(ref)) continue;
       const pid = params && typeof params === 'object' && typeof (params as { projectId?: unknown }).projectId === 'string' ? (params as { projectId: string }).projectId : null;
       let got = false;
+      let missing = false;
       if (pid !== null && !cycle.tokenRefused) {
         try {
           const res = await this.request('GET', ref.sha256, pid);
           if (refused(res.status)) cycle.tokenRefused = true;
-          if (res.status === 200 && res.body.length === ref.size && sha(res.body) === ref.sha256) {
+          else if (res.status === 200 && res.body.length === ref.size && sha(res.body) === ref.sha256) {
             got = await this.stageBytes(res.body, ref);
             if (got) cycle.filesReceived += 1;
+          } else if ((res.status === 404 && res.headers.get(POS_ERROR_HEADER) === 'unknown_content') || res.status === CONTENT_GONE_STATUS) {
+            missing = true;
+            cycle.filesMissing.add(ref.sha256);
           }
         } catch {
           /* transport : nouvel essai à la prochaine synchronisation */
         }
       }
-      if (!got) {
+      if (!got && !missing) {
         ok = false;
         cycle.filesPending.add(ref.sha256);
       }
