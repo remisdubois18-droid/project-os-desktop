@@ -126,6 +126,7 @@ describe('items.get / items.list sur les copies (L5-3)', () => {
       updatedBy: '',
       rev: 4,
       deletedAt: null,
+      copy: true,
     });
   });
 
