@@ -469,6 +469,9 @@ function MineTab() {
   const [projectId, setProjectId] = useState('');
   const projects = useQuery(() => call('projects.list').catch(() => []), []);
   const mine = useQuery(() => call('access.myPermissions', projectId ? { projectId } : {}), [projectId]);
+  // Invitations du compte courant (R-48, lot L3.4) : copies de réunion remises à ce poste (`meetings.listInvited`,
+  // toujours permise). Listées avec la réception par projet — la donnée n'existe que pour le compte courant.
+  const invited = useQuery(() => call('meetings.listInvited', {}), []);
   return (
     <div>
       {projects.data && projects.data.length > 0 && (
@@ -483,8 +486,8 @@ function MineTab() {
           </select>
         </FormField>
       )}
-      <ErrorBanner error={mine.error} />
-      {mine.data && <PermissionsTable data={mine.data} idPrefix={`${id}-table`} />}
+      <ErrorBanner error={mine.error ?? invited.error} />
+      {mine.data && <PermissionsTable data={mine.data} idPrefix={`${id}-table`} invited={invited.data} />}
     </div>
   );
 }
