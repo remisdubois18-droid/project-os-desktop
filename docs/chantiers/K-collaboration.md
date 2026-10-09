@@ -12448,3 +12448,40 @@ et 6 informations `CH-49` préexistants). Pas de `verify` complet (assemblage, a
 sans fichier » (limite consignée du REP → chantier U) ; `filesPending` n'est plus gardé par `!this.has(ref)` :
 un contenu confirmé introuvable **après** le dépôt du cycle (retrait au point entre `deposit` et le tirage)
 relève du `ensureForOp` des lecteurs, désormais non bloquant.
+
+### 2026-10-09T22:20Z — K-L8a : délai de grâce du balayage en durée réelle (reprise locale Devin)
+
+Lot L8a (chantier K, arbitrage `REP-20261009-2100-K-BALAYAGE-DUREE`) : le délai de grâce du balayage des
+orphelins n'est plus « deux redémarrages » mais une **durée réelle** — un point qui tourne sans redémarrer
+ne purgeait jamais, et deux redémarrages rapides purgeaient un dépôt de quelques secondes.
+
+- **Marques horodatées** (`authority.ts`) : `sync_state.sweep_orphans` passe du tableau JSON de clés à
+  `{"v":2,"orphans":{"<empreinte>\u0000<projet>":"<ISO 8601 UTC>"}}` — la valeur est la première observation.
+  `sweepContents` retire un orphelin quand `maintenant − première observation ≥ délai` (expiration exacte
+  retirée) ; les couples désignés par une ligne non active restent retirés sans délai (règle inchangée,
+  `sweepCandidates`). Reprise de l'ancien format : chaque clé reçoit « maintenant » à la première lecture —
+  le délai part de la migration. Valeur illisible : aucune marque, rien retiré. Une marque plus de cinq
+  minutes dans le futur (horloge reculée) repart à maintenant : jamais de retrait prématuré. Un couple
+  redevenu désigné est démarqué ; jamais de marque morte.
+- **Délai** : 168 h par défaut ; `POS_SYNC_SWEEP_GRACE_HOURS` (entier 1–8760) lu au démarrage de l'autorité —
+  valeur invalide : erreur lisible sur stderr, 168 h retenue, le point démarre (`readSweepGraceMs`).
+- **Horloge et délai injectables** : 4ᵉ paramètre facultatif `{ now, graceMs }` de `PointAuthority` — les
+  appels existants à deux ou trois arguments sont inchangés.
+- **Passage horaire** (`main.ts`) : `setInterval(sweepContents, 3_600_000)` en mode autorité, `unref()` (la
+  minuterie ne retient pas le processus), `clearInterval` à la fermeture du serveur ; une erreur est
+  consignée, rien retiré.
+
+**Essais** — `tests/integration/point-balayage-duree.test.ts` (nouveau, 9 essais : avant/à/après expiration,
+plusieurs redémarrages avant expiration, passage périodique sans redémarrage, horloge reculée — délai
+relancé, ancien format repris — gardé puis retiré après le délai, couple redevenu désigné démarqué, valeur
+illisible sans retrait, `POS_SYNC_SWEEP_GRACE_HOURS` valide/absent/invalide, réglage invalide signalé sans
+arrêter le point) ; `point-balayage.test.ts` et `sync-fichiers-introuvables.test.ts` adaptés à l'horloge et
+au délai injectés (format de marques v2).
+
+**Vérifié** (worktree `k-retrait`, branche `devin/k-limites`, base `f6574248`) : `npm.cmd run typecheck`
+exit 0 ; `vitest run` `point-balayage` + `point-balayage-duree` + `sync-fichiers-introuvables` +
+`sync-contenus-point` + `sync-point-magasin` : **57 réussis, 1 ignoré, 0 échec**.
+
+**Limites** — le passage horaire n'est exercé qu'au travers de `sweepContents` (même méthode, même règle) ;
+la minuterie elle-même n'a pas d'essai dédié (unref + clearInterval à la fermeture). Balayage et délai ne
+concernent que les orphelins du magasin : le retrait immédiat des lignes non actives est inchangé.
