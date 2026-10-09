@@ -61,6 +61,20 @@ async function main(): Promise<void> {
     process.exit(2);
   }
   delete process.env.POS_SYNC_TOKEN;
+  // Balayage horaire des contenus orphelins (lot L8, REP-20261009-2100-BALAYAGE-DUREE) : le démarrage seul ne
+  // suffit pas — un point qui tourne des semaines doit retirer un orphelin une fois son délai de grâce écoulé.
+  // `unref()` : la minuterie ne retient jamais le processus ; `clearInterval` à la fermeture du serveur.
+  if (auth) {
+    const sweepTimer = setInterval(() => {
+      try {
+        auth.sweepContents();
+      } catch (e) {
+        console.error(`[point] Balayage horaire des contenus impossible (${e instanceof Error ? e.message : String(e)}) : rien d’un partage arrêté n’est servi ; nouvel essai à l’heure suivante.`);
+      }
+    }, 3_600_000);
+    sweepTimer.unref();
+    server.on('close', () => clearInterval(sweepTimer));
+  }
   // Écoute impossible (adresse absente de ce poste, IPv6 indisponible, port pris) : message lisible, sortie 2 (M2R4-K-2).
   server.on('error', (e: NodeJS.ErrnoException) => {
     process.stderr.write(`Écoute impossible sur « ${host} » (${e.code ?? 'erreur'}) : vérifiez l’adresse et le port du point.\n`);

@@ -5,7 +5,8 @@
  * `PointAuthority` + serveur HTTP en boucle locale) :
  * - T1 (D1) : pièce jointe ajoutée puis retirée avant la synchronisation — son contenu est déposé quand
  *   même (référence portée par l'opération en attente), le tirage du lecteur n'est pas arrêté ;
- * - T2 (D2) : contenu balayé au point (orphelin, deux passages de `sweepContents`) avant le tirage d'un
+ * - T2 (D2) : contenu balayé au point (orphelin marqué, délai de grâce écoulé, retiré — lot L8 : durée
+ *   réelle injectée par `{ now, graceMs }`) avant le tirage d'un
  *   lecteur en retard — `404 unknown_content` / `410` ne retient pas l'opération : rejeu tolérant, ligne
  *   écrite sans le fichier ;
  * - T3 (D3) : contenu absent du magasin local **et** du point — l'envoi n'attend pas (`filesPending`
@@ -60,7 +61,7 @@ async function listen(a: PointAuthority): Promise<number> {
  * Chaîne réelle : poste A (Camille administratrice, Bob lecteur d'Alpha), point ouvert sur l'archive de
  * l'espace de A, serveur HTTP ; A inscrite au point, poste B joint sous le jeton de Bob.
  */
-async function chain() {
+async function chain(sweep?: { now?: () => number; graceMs?: number }) {
   env = testEnv();
   const root = env.root;
   const a = app('Camille');
@@ -77,7 +78,7 @@ async function chain() {
   const p = app('Point');
   const pointDir = join(root, 'point');
   await openPointWorkspace(p, pointDir, archive);
-  authority = new PointAuthority(p, pointDir);
+  authority = new PointAuthority(p, pointDir, undefined, sweep);
   const url = `http://127.0.0.1:${await listen(authority)}`;
 
   await a.call('sync.configure', { url, profile: 'poste' });
@@ -133,7 +134,9 @@ describe('L4.7b — canal des fichiers gérés sans blocage définitif (REP-2026
   });
 
   it('T2 (D2) : contenu balayé au point avant le tirage d’un lecteur en retard — rejeu tolérant, bilan « introuvable(s) »', async () => {
-    const { root, a, alpha, camille, auth, b } = await chain();
+    // Horloge pilotée : délai de grâce d'une heure — marqué à `now`, retiré à `now + 1 h` (lot L8).
+    let now = Date.parse('2026-10-09T12:00:00Z');
+    const { root, a, alpha, camille, auth, b } = await chain({ now: () => now, graceMs: 3_600_000 });
     const { meeting } = await a.call('meetings.schedule', { projectId: alpha.id, title: 'Copil', date: '2026-10-12' });
     await a.call('sync.syncNow');
     expect((await b.call('sync.syncNow')) as { ok: boolean }).toMatchObject({ ok: true });
@@ -143,9 +146,11 @@ describe('L4.7b — canal des fichiers gérés sans blocage définitif (REP-2026
     expect(await a.call('sync.syncNow')).toMatchObject({ ok: true });
     await a.call('meetings.removeAttachment', { id: att.id });
     expect(await a.call('sync.syncNow')).toMatchObject({ ok: true });
-    // Le couple n'est plus désigné au point : balayé (marqué puis retiré) — `GET` répond `404`.
-    expect(authority!.sweepContents()).toBe(0); // marqué
-    expect(authority!.sweepContents()).toBe(1); // retiré
+    // Le couple n'est plus désigné au point : orphelin marqué à `now`, retiré au passage suivant
+    // une heure plus tard (délai de grâce réel écoulé) — `GET` répond `404`.
+    expect(authority!.sweepContents()).toBe(0); // marqué (première observation)
+    now += 3_600_000;
+    expect(authority!.sweepContents()).toBe(1); // retiré (expiration exacte du délai)
     expect((await authority!.content(auth(camille.id, 'Camille'), 'GET', sha, alpha.id, null)).status).toBe(404);
 
     const x = await a.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Objet X' });

@@ -105,11 +105,38 @@ export interface SyncAuthority {
   close?(): void;
 }
 
+/**
+ * Balayage des contenus orphelins en durée réelle (arbitrage REP-20261009-2100-BALAYAGE-DUREE, lot L8) : le
+ * délai de grâce entre la première observation d'un orphelin et son retrait, en millisecondes. Par défaut
+ * sept jours ; réglable par `POS_SYNC_SWEEP_GRACE_HOURS` (heures entières, 1 à 8760).
+ */
+export const SWEEP_GRACE_DEFAULT_MS = 168 * 3_600_000;
+
+/**
+ * Délai de grâce lu dans l'environnement du processus du point : `POS_SYNC_SWEEP_GRACE_HOURS`, entier de 1 à
+ * 8760 heures ; absent ou invalide : 168 h — une valeur invalide est signalée sans empêcher le démarrage.
+ */
+export function readSweepGraceMs(env: NodeJS.ProcessEnv = process.env, warn: (message: string) => void = (m) => process.stderr.write(`${m}\n`)): number {
+  const raw = env.POS_SYNC_SWEEP_GRACE_HOURS;
+  if (raw === undefined || raw.trim() === '') return SWEEP_GRACE_DEFAULT_MS;
+  const hours = Number(raw);
+  if (!Number.isInteger(hours) || hours < 1 || hours > 8760) {
+    warn(`Réglage POS_SYNC_SWEEP_GRACE_HOURS invalide (« ${raw} » : entier entre 1 et 8760 attendu) — délai de grâce du balayage fixé à 168 heures.`);
+    return SWEEP_GRACE_DEFAULT_MS;
+  }
+  return hours * 3_600_000;
+}
+
+/** Une marque d'orphelin observée plus de cinq minutes dans le futur (horloge reculée) repart à maintenant. */
+const SWEEP_CLOCK_TOLERANCE_MS = 5 * 60_000;
+
 export class PointAuthority implements SyncAuthority {
   private chain: Promise<unknown> = Promise.resolve();
   readonly pointId: string;
   private readonly contents: ContentStore;
   private readonly tokensPath: string;
+  private readonly sweepNow: () => number;
+  private readonly sweepGraceMs: number;
 
   /**
    * @param app backend du point, espace d'équipe ouvert, compte d'administration choisi (sauvegardes de l'état initial)
@@ -120,7 +147,11 @@ export class PointAuthority implements SyncAuthority {
     dataDir: string,
     /** Taille visée d'une réponse de `GET /v1/ops` (réglable pour les essais). */
     private readonly pullTargetBytes: number = PULL_TARGET_BYTES,
+    /** Horloge et délai de grâce du balayage, injectables pour les essais (défaut : horloge réelle, réglage lu). */
+    sweep: { now?: () => number; graceMs?: number } = {},
   ) {
+    this.sweepNow = sweep.now ?? (() => Date.now());
+    this.sweepGraceMs = sweep.graceMs ?? readSweepGraceMs();
     this.tokensPath = join(dataDir, 'jetons-des-comptes.json');
     // Identité du point, tirée au premier démarrage, gardée dans son dossier (hors de l'espace) : un déménagement du
     // dossier entier la garde (C7 (d)).
@@ -135,7 +166,7 @@ export class PointAuthority implements SyncAuthority {
     // Balayage limité au démarrage (§9.1 point 3) : contenus d'un partage arrêté ou purgé que plus rien ne désigne
     // (point arrêté entre le rejeu et le retrait, ou magasin repris d'une sauvegarde plus ancienne). Simple nettoyage :
     // une erreur est consignée sans arrêter le point (revue MC36-KP-2) ; le `410` garantit déjà que rien n'est servi,
-    // nouvel essai au démarrage suivant.
+    // nouvel essai au passage horaire (`main.ts`) ou au démarrage suivant.
     try {
       this.sweepContents();
     } catch (e) {
@@ -1408,51 +1439,78 @@ export class PointAuthority implements SyncAuthority {
   /**
    * Balayage limité (§9.1 point 3) : couples désignés par une ligne non active (partage ou fichier géré), et que
    * plus rien ne référence — retirés du magasin du point. Rend le nombre de couples retirés.
-   * Orphelins du magasin (M114-1, lot L5-3b) : un couple qu'**aucune** déclaration ne désigne (dépôt suivi d'une
-   * opération refusée ou jamais poussée, ligne gérée retirée) est **marqué** à un balayage et retiré au suivant —
-   * délai de grâce : le dépôt d'un contenu précède l'opération qui le déclare, un balayage trop tôt le retirerait
-   * sous la ligne. La marque (`sync_state.sweep_orphans`, état du serveur seul) est réécrite à chaque passage :
-   * un couple redevenu référencé en est effacé.
+   * Orphelins du magasin (M114-1, lots L5-3b puis L8 — REP-20261009-2100-BALAYAGE-DUREE) : un couple
+   * qu'**aucune** déclaration ne désigne (dépôt suivi d'une opération refusée ou jamais poussée, ligne gérée
+   * retirée) est **marqué** à sa première observation (horodatage ISO dans `sync_state.sweep_orphans`, format
+   * v2) et retiré une fois le délai de grâce réellement écoulé (`maintenant − première observation ≥ délai`,
+   * l'expiration exacte retire) — le dépôt d'un contenu précède l'opération qui le déclare, un retrait trop tôt
+   * le retirerait sous la ligne. Une marque observée plus de cinq minutes dans le futur (horloge reculée)
+   * repart à maintenant : jamais un retrait prématuré. La marque est réécrite à chaque passage : un couple
+   * redevenu référencé en est effacé, jamais une marque morte.
    */
   sweepContents(): number {
     let n = 0;
-    const marked = this.sweepMarks();
-    const orphans: string[] = [];
-    const served: ContentKey[] = [];
+    const now = this.sweepNow();
+    const marks = this.sweepMarks(now);
+    const orphans = new Map<string, number>();
+    const expired: ContentKey[] = [];
     for (const key of this.contents.keys()) {
       if (contentReferenced(this.db, this.app.modules, key)) continue;
       const k = `${key.sha256}\u0000${key.projectId}`;
-      orphans.push(k);
-      if (marked.has(k)) served.push(key);
+      let first = marks.get(k);
+      if (first === undefined || first > now + SWEEP_CLOCK_TOLERANCE_MS) first = now;
+      orphans.set(k, first);
+      if (now - first >= this.sweepGraceMs) expired.push(key);
     }
     const removed = new Set<string>();
-    for (const key of sweepCandidates(this.db, this.app.modules, served)) {
+    for (const key of sweepCandidates(this.db, this.app.modules, expired)) {
       if (this.contents.remove(key.sha256, key.projectId)) {
         n += 1;
         removed.add(`${key.sha256}\u0000${key.projectId}`);
       }
     }
     // Marques réécrites hors des couples qui viennent d'être retirés : jamais une marque morte.
-    this.writeSweepMarks(orphans.filter((k) => !removed.has(k)));
+    this.writeSweepMarks(orphans, removed);
     return n;
   }
 
-  /** Couples orphelins marqués au balayage précédent (`sync_state.sweep_orphans`, mémoire du point seule). */
-  private sweepMarks(): Set<string> {
+  /**
+   * Premières observations des orphelins (`sync_state.sweep_orphans`, mémoire du point seule) : clé → instant
+   * (ms). Ancien format (tableau JSON de clés, avant le lot L8) : chaque clé reçoit « maintenant » — le délai
+   * part de la reprise. Valeur illisible : aucune marque — rien n'est retiré, les orphelins sont re-marqués.
+   */
+  private sweepMarks(now: number): Map<string, number> {
     const raw = this.db.get<{ value: string }>(`SELECT value FROM sync_state WHERE key = 'sweep_orphans'`);
-    if (!raw) return new Set();
+    const marks = new Map<string, number>();
+    if (!raw) return marks;
     try {
       const v = JSON.parse(raw.value) as unknown;
-      return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+      if (Array.isArray(v)) {
+        for (const k of v) if (typeof k === 'string') marks.set(k, now);
+      } else if (v !== null && typeof v === 'object' && (v as { v?: unknown }).v === 2) {
+        const orphans = (v as { orphans?: unknown }).orphans;
+        if (orphans !== null && typeof orphans === 'object') {
+          for (const [k, iso] of Object.entries(orphans as Record<string, unknown>)) {
+            const t = typeof iso === 'string' ? Date.parse(iso) : NaN;
+            marks.set(k, Number.isFinite(t) ? t : now);
+          }
+        }
+      }
     } catch {
-      return new Set(); // valeur illisible : aucune marque — les orphelins sont re-marqués, jamais retirés à tort.
+      /* valeur illisible : aucune marque — jamais un retrait à tort. */
     }
+    return marks;
   }
 
-  /** Marques réécrites : les orphelins de ce passage (un couple redevenu référencé est démarqué). */
-  private writeSweepMarks(marks: readonly string[]): void {
-    if (!marks.length) this.db.run(`DELETE FROM sync_state WHERE key = 'sweep_orphans'`);
-    else this.db.run(`INSERT INTO sync_state (key, value) VALUES ('sweep_orphans', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, JSON.stringify([...marks].sort()));
+  /** Marques réécrites (format v2 horodaté) : les orphelins de ce passage (un redevenu référencé est démarqué). */
+  private writeSweepMarks(orphans: ReadonlyMap<string, number>, removed: ReadonlySet<string>): void {
+    const entries = [...orphans].filter(([k]) => !removed.has(k)).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    if (!entries.length) this.db.run(`DELETE FROM sync_state WHERE key = 'sweep_orphans'`);
+    else {
+      const kept: Record<string, string> = {};
+      for (const [k, t] of entries) kept[k] = new Date(t).toISOString();
+      this.db.run(`INSERT INTO sync_state (key, value) VALUES ('sweep_orphans', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, JSON.stringify({ v: 2, orphans: kept }));
+    }
   }
 
   /**
