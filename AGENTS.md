@@ -26,6 +26,10 @@ Ne fusionner aucune branche automatiquement au seul motif qu'elle contient davan
 - `DEVIN-VERIFIER.cmd` : suite complète existante (`npm run verify`).
 - Electron 44 nécessite ici `node node_modules/electron/install.js` après `npm ci`.
 - Certains tests HTTPS nécessitent OpenSSL ; le lanceur ajoute les outils de Git for Windows au PATH de sa session si nécessaire.
+- Un `npm.cmd run verify` lancé directement (hors `DEVIN-VERIFIER.cmd`) exige le même environnement que le lanceur : sur ce poste
+  `$env:PATH = "D:\Git\usr\bin;$env:PATH"` (`openssl`, `unzip`) et `Remove-Item Env:ELECTRON_RUN_AS_NODE` (hérité d'un processus
+  Electron, il empêche le démarrage de l'application). Sans cela, trois essais échouent (`spawnSync openssl/unzip ENOENT`) et les e2e
+  ne sont pas joués : échec d'environnement, pas du produit.
 - Ne pas réinstaller les dépendances pendant un test, un build ou une application ouverte dans ce clone : Windows peut verrouiller des fichiers natifs.
 
 Les profils et espaces créés par le lanceur sont des données de développement locales, exclues de Git.
