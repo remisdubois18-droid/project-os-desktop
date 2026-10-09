@@ -460,3 +460,15 @@ Premier `npm run verify` post-MC93/94/95 : 5 fichiers, 6 essais en echec (2922 r
 - Aucun `src/**` modifie — la preuve n'a decouvert aucun defaut borne.
 - Controle assemblage : essai **1/1** rejoue vert ; `verify` complet post-MC114 (`verify-mc114.log`) : **3 080 vitest reussis, 72 ignores, 0 echec ; 108 e2e reussis, sortie 0**.
 - Limites assumees : boucle locale seule (deux machines reelles + HTTPS hors boucle = recette humaine) ; ecran invite non exerce (spec L3.4 dediee deja verte).
+
+### CTRL nº9 — traitement des écarts (revue `f7dcf14d`, rapport `.git/devin-parallel/ctrl-afef7f9ea98c/rapport-revue-9.txt`)
+
+- Verdicts : MC108, MC109, MC110, MC113, MC114 conformes ; **MC111** deux écarts majeurs.
+- **Corrigés en coordination (`fa8255a4`)** :
+  - **M110-1** (mineur) : journal `meetings.minutes_edited` déterministe — au rejeu nominal, données de fusion relues des paramètres ré-ancrés (`service.ts`) ; assertion de concordance ajoutée à `meetings-merge.test.ts`.
+  - **M109-1** (mineur) : `meetings.listInvited`/`getGuestCopy` n'attribuent les copies qu'au compte titulaire du jeton (`sync_state.token_account`) ; régression ajoutée à `meetings-copies.test.ts`. 17/17 + typecheck/frontières 0.
+- **M114-2 — décision** : borne transport 128 Mio conservée (canal `/v1/contents` générique, pas spécifique aux pièces jointes) ; la borne métier 100 Mio des pièces jointes reste au module — pas de changement.
+- **Confiés au lot L5-3b** (arbitrage `REP-20261009-1330-K-L5-3B`, agent `652fea06`, branche `devin/k-l5-3b`) :
+  - **M111-1** : émetteur au point des copies partielles `item`/`project` (protocole et récepteur prêts, production absente — compte à portée `partial` hors de `readableProjects`).
+  - **M111-2** : garde d'accès résolvant la cible dans les copies (`sync_copy_documents`) — lectures seules, réel toujours prioritaire.
+  - **M114-1** : balayage des contenus gérés orphelins de pièces jointes.
