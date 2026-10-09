@@ -1,5 +1,6 @@
 /** Liste des projets de l'espace et création (UC-04, UC-05). */
 import { useMemo, useState } from 'react';
+import type { ProjectReach } from '../../../core/contracts/api/access';
 import { toIsoDate } from '../../../core/domain/dates';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -12,11 +13,31 @@ import { NewProjectWizard } from './NewProjectWizard';
 
 const STATUS_LABEL = { active: 'Actif', closed: 'Clôturé', archived: 'Archivé' } as const;
 
+/**
+ * Réception d'un projet par le poste du compte courant quand elle n'est pas entière (R-48, lot L3.4) : dit « partie »
+ * ou « invité » en lecture seule sur la carte du projet — même donnée que la réception détaillée de « Membres et
+ * rôles » (`EffectivePermissions.reach`). Un projet listé a toujours une réception `entire` ou `partial` (`guest` et
+ * `none` gardés pour la forme ; un projet non listé n'a de toute façon pas de carte ici).
+ */
+const REACH_BADGE: Record<Exclude<ProjectReach, 'entire'>, { label: string; tone: string }> = {
+  partial: { label: 'Partie en lecture seule', tone: 'warning' },
+  guest: { label: 'Invité : lecture seule', tone: 'info' },
+  none: { label: 'Non reçu par ce poste', tone: 'muted' },
+};
+
 export function ProjectsPage() {
   const { navigate } = useNavigation();
   const [filter, setFilter] = useState<'active' | 'closed' | 'archived' | 'all'>('active');
   const projects = useQuery(() => call('projects.list', filter === 'all' ? {} : { status: [filter] }), [filter]);
   const [creating, setCreating] = useState(false);
+  // Réception par projet du compte courant (L3.4) : `access.myPermissions` est toujours permise — aucun refus inscrit.
+  // Mode individuel ou aucun compte choisi : `reach` vide, aucun badge.
+  const mine = useQuery(() => call('access.myPermissions', {}), []);
+  const reachByProject = useMemo(() => {
+    const map = new Map<string, ProjectReach>();
+    for (const e of mine.data?.reach ?? []) if (e.projectId !== null) map.set(e.projectId, e.reach);
+    return map;
+  }, [mine.data]);
   // Retards par projet (R1) : calcul du noyau servi par `portfolio.overview`, appelé seulement si le droit est acquis
   // (lecture sans trace, MC69-U-2) ; sinon les cartes restent sans mention (aucun calcul refait à l'écran).
   const overview = useQuery(() => callIfAllowed('portfolio.overview', { today: toIsoDate(new Date()), includeClosed: filter !== 'active' }), [filter]);
@@ -75,6 +96,7 @@ export function ProjectsPage() {
         {projects.data?.map((p) => {
           const open = p.counts.todo + p.counts.active;
           const late = overdueByProject.get(p.id) ?? 0;
+          const reach = reachByProject.get(p.id);
           return (
             <li key={p.id}>
               <button type="button" className="project-card" onClick={() => navigate({ kind: 'project', projectId: p.id })}>
@@ -87,6 +109,11 @@ export function ProjectsPage() {
                     {p.methodName} v{p.methodVersion}
                   </Badge>
                   {p.status !== 'active' && <Badge tone="warning">{STATUS_LABEL[p.status]}</Badge>}
+                  {reach && reach !== 'entire' && (
+                    <Badge tone={REACH_BADGE[reach].tone} title="Ce que le poste reçoit de ce projet à la synchronisation">
+                      {REACH_BADGE[reach].label}
+                    </Badge>
+                  )}
                 </span>
                 <span className="project-card-counts">
                   {open} en cours ou à faire · {plural(p.counts.done, 'terminé', 'terminés')}
