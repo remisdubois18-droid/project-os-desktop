@@ -255,8 +255,8 @@ du moment A ; résumé et limites conservées (R-32) ci-dessous.
   `src/backend/modules/types.ts` (ajouts, et le seul commentaire de règle de `stationEventKinds` (C-6) ; types et signatures existants inchangés) et `docs/CONTRACTS.md` §9
 - Mission MC118 (R-48 « défauts et limites », arbitrages `REP-20261009-2100-K-BALAYAGE-DUREE`,
   `REP-20261009-2100-K-TRANSPORT-FLUX`, `REP-20261009-2230-K-COPIES-PJ-HISTORIQUE`) : en plus des chemins déjà
-  attribués (`src/backend/sync-server/**`, `src/backend/modules/sync/**`, `src/core/sync/**`, `tests/**`,
-  `docs/chantiers/K-collaboration.md`, `src/core/contracts/api/sync.ts`, `src/core/access/**`) —
+  attribués (`src/backend/sync-server/**`, `src/backend/modules/sync/**`, `src/core/sync/**`, essais `sync*`
+  ci-dessus, `docs/chantiers/K-collaboration.md`, `src/core/contracts/api/sync.ts`, `src/core/access/**`) —
   `src/core/providers/transport.ts` (ajout `bodyStream`/`sink`, arbitrage TRANSPORT-FLUX),
   `src/backend/modules/extensions/network.ts` (`pinnedFetch`/`httpsFetch` : transport https partagé dont
   dépend le transport des fichiers gérés — élargissement ponctuel autorisé par la coordination, rapporté par
