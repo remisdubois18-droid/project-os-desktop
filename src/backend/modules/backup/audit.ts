@@ -136,6 +136,12 @@ export class AuditService {
     if (linkItemIds.size > 0) {
       const ids = [...linkItemIds];
       for (const x of this.db.all<{ id: string; ref: string }>(`SELECT id, ref FROM items WHERE id IN (${ids.map(() => '?').join(', ')})`, ...ids)) refs.set(x.id, x.ref);
+      // Extrémité de remplacement (lot L5, table `link_ends`) : la cible du lien n'est pas dans `items` sur ce
+      // poste mais sa référence est livrée par le lien — l'audit la nomme au lieu d'un « ? » muet.
+      const missing = ids.filter((id) => !refs.has(id));
+      if (missing.length > 0) {
+        for (const x of this.db.all<{ item_id: string; ref: string }>(`SELECT item_id, ref FROM link_ends WHERE item_id IN (${missing.map(() => '?').join(', ')})`, ...missing)) refs.set(x.item_id, x.ref);
+      }
     }
     const proposals = new Map<string, string>();
     if (proposalIds.length > 0) {

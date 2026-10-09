@@ -64,6 +64,28 @@ describe('journal de l’espace (UC-37)', () => {
     expect(upd.changes).toEqual([{ field: 'title', before: 'Rédiger la note', after: 'Rédiger la note de cadrage' }]);
   });
 
+  it('nomme une extrémité de remplacement (`link_ends`) dans le sujet d’un lien', async () => {
+    // Lot L5 : la cible du lien n'est pas dans `items` sur ce poste (copie réduite) mais sa référence est
+    // livrée par la ligne `link_ends` — l'audit la nomme au lieu d'un « ? » muet.
+    const db = app.requireSession().db;
+    const from = db.get<{ id: string; ref: string }>(`SELECT id, ref FROM items WHERE project_id = ? AND type_key = 'action'`, p2)!;
+    db.run(`INSERT INTO links (id, project_id, from_id, to_id, kind, created_at, created_by) VALUES ('l-posed', ?, ?, 'objet-de-b', 'depends_on', '2026-10-09T00:00:00Z', 'Point')`, p2, from.id);
+    db.run(
+      `INSERT INTO link_ends (link_id, item_id, project_id, ref, title, state_label, category, deleted, computed_at)
+       VALUES ('l-posed', 'objet-de-b', ?, 'B-12', 'Fournir le réseau', 'En cours', 'active', 0, '2026-10-09T12:00:00Z')`,
+      p2,
+    );
+    db.run(
+      `INSERT INTO events (id, at, actor_id, actor_name, project_id, entity_kind, entity_id, action, data)
+       VALUES ('ev-link-posed', '2026-10-09T12:00:00Z', NULL, 'Point', ?, 'link', 'l-posed', 'created', ?)`,
+      p2,
+      JSON.stringify({ fromId: from.id, toId: 'objet-de-b', kind: 'depends_on' }),
+    );
+    const page = await app.call('backup.auditQuery', { elementTypes: ['link'] });
+    const posed = page.events.find((e) => e.entityId === 'l-posed')!;
+    expect(posed.subject).toBe(`${from.ref} → B-12 (depends_on)`);
+  });
+
   it('filtre par projet, hors projet, type d’élément, auteur, période et texte', async () => {
     const byProject = await app.call('backup.auditQuery', { projectId: p1 });
     expect(byProject.total).toBeGreaterThan(0);
