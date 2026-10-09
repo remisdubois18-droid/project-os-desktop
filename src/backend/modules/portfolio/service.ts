@@ -12,12 +12,13 @@ import type {
   SharedCapacity,
   SharedWorkload,
 } from '../../../core/contracts/api/portfolio';
-import type { HistoryEvent, Item, Link, Project, ProjectStatus, ProjectSummary } from '../../../core/contracts/entities';
+import type { HistoryEvent, Item, Link, LinkEnd, Project, ProjectStatus, ProjectSummary } from '../../../core/contracts/entities';
+import type { StateCategory } from '../../../core/contracts/method';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 import { formatAmount } from '../../../core/finance/format';
 import { foldText } from '../../../core/domain/text';
-import { buildEdges, computeProjectRow, computeSharedWorkload, computeTotals, DEPENDENCY_KIND, DEPENDENCY_RULES, portfolioRules } from '../../../core/portfolio';
+import { buildEdges, computeProjectRow, computeSharedWorkload, computeTotals, DEPENDENCY_KIND, DEPENDENCY_RULES, portfolioRules, REPLACEMENT_END_LABEL } from '../../../core/portfolio';
 import type { WorkspaceSession } from '../../workspace/session';
 
 interface CapacityRow {
@@ -60,11 +61,38 @@ const ACTIVE: ProjectStatus[] = ['active'];
 
 const normalize = foldText;
 
+/**
+ * Ligne `link_ends` (lot L5, §D8 — même lecture que `links.ts`, recopiée ici : ce fichier-là appartient au lot
+ * L5-3 en vol). La charge servie par le lien est renvoyée telle que stockée ; les valeurs absentes replient.
+ */
+interface LinkEndRow {
+  item_id: string;
+  project_id: string;
+  ref: string | null;
+  title: string | null;
+  state_label: string | null;
+  category: string | null;
+  deleted: number | null;
+  computed_at: string | null;
+}
+
+const toLinkEnd = (r: LinkEndRow): LinkEnd => ({
+  itemId: r.item_id,
+  projectId: r.project_id,
+  ref: r.ref ?? '',
+  title: r.title ?? '',
+  stateLabel: r.state_label,
+  category: (r.category ?? null) as StateCategory | null,
+  deleted: r.deleted === 1,
+  computedAt: r.computed_at ?? '',
+});
+
 /** Cache de lecture d'un appel : projets, définitions et objets chargés une seule fois. */
 class ReadCache {
   private readonly defs = new Map<string, MethodDefinition>();
   private readonly itemsByProject = new Map<string, Item[]>();
   private readonly itemById = new Map<string, Item | null>();
+  private readonly endByItemId = new Map<string, LinkEnd | null>();
   readonly projects: ProjectSummary[];
   private readonly projectById: Map<string, Project>;
 
@@ -108,6 +136,25 @@ class ReadCache {
     const project = this.project(item.projectId);
     return project ? { item, def: this.def(project), project } : null;
   }
+
+  /**
+   * Extrémité de remplacement désignant cet objet cible (lot L5-4, §1 du REP) : une ligne `link_ends` existe et
+   * `items` ne détient pas l'objet — même condition structurelle que `isReplacementEnd` (MC108 ; le vrai objet
+   * primerait, D4). La charge D8 (référence, titre, état, catégorie, « supprimé ») est la seule donnée rendue.
+   */
+  replacementEnd(itemId: string): LinkEnd | null {
+    if (!this.endByItemId.has(itemId)) {
+      const r = this.s.db.get<LinkEndRow>(
+        `SELECT e.item_id, e.project_id, e.ref, e.title, e.state_label, e.category, e.deleted, e.computed_at
+         FROM link_ends e
+         WHERE e.item_id = ? AND NOT EXISTS (SELECT 1 FROM items i WHERE i.id = e.item_id)
+         LIMIT 1`,
+        itemId,
+      );
+      this.endByItemId.set(itemId, r ? toLinkEnd(r) : null);
+    }
+    return this.endByItemId.get(itemId)!;
+  }
 }
 
 export class PortfolioService {
@@ -145,7 +192,25 @@ export class PortfolioService {
       if (found) return `${action} : ${found.item.ref} « ${found.item.title} »`;
     }
     if (ev.entityKind === 'project') return `${action} du projet`;
-    if (ev.entityKind === 'link') return `${action} d’un lien`;
+    if (ev.entityKind === 'link') {
+      // Extrémités résolues à la lecture (lot L5-4) : objet réel d'abord (D4), sinon la charge D8 servie par le
+      // lien — référence et titre seuls, marqués ; jamais de nom ni de statut de projet cible (rien au-delà de la charge).
+      const d = (ev.data ?? {}) as { fromId?: unknown; toId?: unknown; kind?: unknown };
+      const text = (id: unknown): { label: string; charge: boolean } | null => {
+        if (typeof id !== 'string') return null;
+        const found = cache.item(id);
+        if (found) return { label: `${found.item.ref} « ${found.item.title} »`, charge: false };
+        const end = cache.replacementEnd(id);
+        return end ? { label: `${end.ref} « ${end.title} »`, charge: true } : null;
+      };
+      const from = text(d.fromId);
+      const to = text(d.toId);
+      if (from && to) {
+        const mark = (t: { label: string; charge: boolean }) => (t.charge ? `${t.label} (${REPLACEMENT_END_LABEL})` : t.label);
+        return `${action} d’un lien : ${mark(from)} ${d.kind === 'depends_on' ? 'dépend de' : 'lié à'} ${mark(to)}`;
+      }
+      return `${action} d’un lien`;
+    }
     return action;
   }
 
