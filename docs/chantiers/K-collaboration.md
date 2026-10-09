@@ -11950,3 +11950,51 @@ place (aucune régression). Portée `account` jamais couvrante (donnée propre a
 `access.effective` et `access.projectReaderCount` gardent leur `NOT_FOUND` sur un projet absent (lectures, hors
 de la « décision » du lot). Aucune incohérence relevée entre la clause (c) et Q-12/Q-13 : la charge D8 est
 effectivement le minimum autorisé livré par le lien.
+### 2026-10-09T09:50Z - K-L3.4 (reprise locale Devin) : conséquences et informations affichées avant synchronisation — réception par projet, badges « lecture seule », invitations listées
+
+Lot L3.4 du chantier R-48 (arbitrage `REP-20261009-0950-U-L34`) : un compte voit, **avant synchronisation**, ce que
+son poste recevra de chaque projet. Exigence reprise : « Reach affiché par projet ; "partie" et "invité" dits en
+lecture seule ; invitations listées » et « conséquences en nombres seulement : jamais de nom de projet masqué à
+l'écran ». Aucun changement de contrat ni de noyau : la donnée `EffectivePermissions.reach` et la méthode
+`meetings.listInvited` (toujours permise) existaient déjà ; le renderer ne fait que les afficher.
+
+#### Forme choisie
+
+- **Réception par projet** (« Réception par projet », tableau dans l'aperçu des droits — « Mes permissions » et
+  « Aperçu des permissions » de `Membres et rôles`) : une ligne par projet avec un libellé de réception —
+  `Projet entier` / `Partie en lecture seule` / `Invité : lecture seule` / `Rien`. Le libellé invité dit
+  désormais « lecture seule » (avant : « Invité (réunions seulement) »). Un projet qui ne livre rien au compte
+  n'est pas listé ; un projet masqué qui livre quelque chose reste « (projet non visible) » — jamais de vrai nom.
+- **Réunions où ce compte est invité** (nouveau bloc dans « Mes permissions » seulement) : liste les copies de
+  réunion déjà remises à ce poste (`meetings.listInvited`) — titre, type, date, projet de la copie — suivies de
+  la mention « en lecture seule ». Vide : « Aucune copie de réunion reçue sur ce poste. »
+- **Badge borné sur la carte projet** (`Projets`) : un badge `Partie en lecture seule` / `Invité : lecture
+  seule` / `Non reçu par ce poste` quand la réception n'est pas entière, même donnée `reach` relue via
+  `access.myPermissions` (toujours permise — mode individuel ou aucun compte : `reach` vide, aucun badge).
+  Aucun import entre features : les libellés sont locaux à `projects` (frontière `features` respectée).
+- **Conséquences** : inchangées — phrases à compteurs produites par le noyau (`conséquences en nombres
+  seulement`), affichées telles quelles avant le tableau de réception ; aucune clé de projet n'y figure.
+
+#### Vérifié (worktree `u-l34`, base `e50759cd`)
+
+- `npm.cmd run typecheck` : exit 0 (node + web).
+- `npm.cmd run lint:boundaries` : conforme.
+- `npm.cmd run test:e2e -- access-consequences-reach` (nouveau, 2 essais) : réception par projet affichée chez
+  l'administratrice (2 lignes « Projet entier »), en aperçu et chez le compte — Max : Alpha « Partie en lecture
+  seule », Beta absent ; Léa : « (projet non visible) » « Invité : lecture seule », ni « Beta » ni « Alpha »
+  affichés ; badge « Partie en lecture seule » sur la carte d'Alpha ; second poste réel joint à un point réel
+  (boucle locale, protocole 2) : la copie de réunion remise est listée chez Léa (titre, projet, lecture seule)
+  et aucun projet n'y est listé — 2/2.
+- `npm.cmd run test:e2e -- access` : 4/4 (inclut `access.spec.ts`, `access-consequences.spec.ts`).
+- `npm.cmd run test:e2e -- project-form` : 1/1 (régression de l'écran Projets).
+
+#### Limites et données manquantes côté contrat (signalées, pas contournées)
+
+- `meetings.listInvited` ne décrit que les copies **reçues par ce poste pour le compte courant** : l'aperçu
+  d'un autre compte (« Aperçu des permissions ») ne peut pas lister ses invitations — le bloc n'y est pas
+  affiché (prop optionnelle). Idem pour une réception `Invité` dont aucune copie n'a encore été remise :
+  la liste reste vide sans faux positif.
+- La carte d'un projet affiche la réception du **compte courant** ; `projectId: null` (projet masqué) ne peut
+  pas être rattaché à une carte — ligne ignorée, rien d'affiché (conforme : jamais de nom masqué).
+- `GuestMeetingSummary` ne porte pas d'indication « non lu / nouveau » ; le bloc liste simplement les copies
+  présentes (titre, type, date, projet), sans état de lecture.
