@@ -326,7 +326,7 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
           // autre espace que celui de ce service (revue MC37-KF-6).
           if (ctx.app.currentSession !== s) return Promise.reject(new PosError('CONFLICT', 'Espace changé pendant la synchronisation : élément gardé.'));
           return s.outsideOperation(() => ctx.app.call(method as never, params as never));
-        }, () => realignWorkspace(ctx, serviceOf, s), syncCycles),
+        }, () => realignWorkspace(ctx, serviceOf, s), syncCycles, ctx.files),
     );
   const svc = () => serviceOf(ctx.requireSession());
   capturePorts.set(ctx.app, ctx.capture);

@@ -19,7 +19,7 @@ import { join } from 'node:path';
 import type { BackendApp } from '../app/backend-app';
 import { PosError } from '../../core/contracts/errors';
 import { newId } from '../../core/domain/ids';
-import { analyzeDelete, CONTENT_GONE_STATUS, POS_DELIVERIES_HEADER, analyzeTransition, analyzeUpdate, CONFLICT_KIND_LABELS, contentKeySchema, leaveRequestSchema, SHARED_CONTENT_MAX_BYTES, parseHlc, PULL_TARGET_BYTES, sameValue, registerRequestSchema, SYNC_CAP_LINK_END, type ConflictDetail, type CopyDocument, type ItemSnapshot, type LinkEndDocument, type UpdateAnalysis, pushRequestSchema, tokenRequestSchema, type PullResponse, type PullResponseV2, type PushOutcome, type PushResponse, type RegisterResponse, type RowScope, type SyncOperation } from '../../core/sync';
+import { analyzeDelete, CONTENT_GONE_STATUS, CONTENT_MAX_BYTES, POS_DELIVERIES_HEADER, analyzeTransition, analyzeUpdate, CONFLICT_KIND_LABELS, contentKeySchema, leaveRequestSchema, parseHlc, PULL_TARGET_BYTES, sameValue, registerRequestSchema, SYNC_CAP_LINK_END, type ConflictDetail, type CopyDocument, type ItemSnapshot, type LinkEndDocument, type UpdateAnalysis, pushRequestSchema, tokenRequestSchema, type PullResponse, type PullResponseV2, type PushOutcome, type PushResponse, type RegisterResponse, type RowScope, type SyncOperation } from '../../core/sync';
 import { setAuthorityJournal, syncCapturePort } from '../modules/sync';
 import { accessService } from '../modules/access';
 import { linkEndFingerprint, linkEndOf } from '../modules/sync/link-ends';
@@ -27,7 +27,7 @@ import { replicatedFingerprints } from '../modules/sync/concordance';
 import { stateLabelOf } from '../modules/sync/service';
 import { rowScopesOf, rowVerdict, scopedTables, type ScopeView, type ViaCache } from '../modules/sync/scopes';
 import { ContentStore } from './contents';
-import { contentReferenced, goneCode, publishKeys, shareKeyOfStopOrPurge, sharedProjectsOf, sweepCandidates, type ContentKey } from './shared-contents';
+import { contentReferenced, goneCode, managedRowsOf, publishKeys, shareKeyOfStopOrPurge, sharedProjectsOf, sweepCandidates, type ContentKey } from './shared-contents';
 import { isStationHistory, removeStationData, restoreWithoutStationData, stationDataOf } from '../modules/sync/station';
 import { reduceToScope } from '../modules/sync/reduced';
 import { createArchive } from '../modules/backup/archive';
@@ -1209,7 +1209,9 @@ export class PointAuthority implements SyncAuthority {
         if (!this.db.get('SELECT 1 AS x FROM projects WHERE id = ?', projectId)) return reply(404, 'unknown_project', 'Projet inconnu du point.');
         if (!access.accountWritesProject(account.accountId, projectId)) return reply(403, 'no_write_access', `Le compte « ${account.accountName} » n’écrit pas dans ce projet : dépôt refusé.`);
         const bytes = body ?? new Uint8Array();
-        if (bytes.length > SHARED_CONTENT_MAX_BYTES) return reply(413, 'too_large', `Contenu trop volumineux (limite : ${SHARED_CONTENT_MAX_BYTES} octets).`);
+        // Borne de transport commune (L4.7) : les contenus partagés restent bornés à SHARED_CONTENT_MAX_BYTES par
+        // leur module ; les fichiers gérés (pièces jointes, 100 Mio) passent sous CONTENT_MAX_BYTES.
+        if (bytes.length > CONTENT_MAX_BYTES) return reply(413, 'too_large', `Contenu trop volumineux (limite : ${CONTENT_MAX_BYTES} octets).`);
         if (ContentStore.digest(bytes) !== sha256) return reply(400, 'sha_mismatch', 'L’empreinte ne correspond pas au contenu reçu : dépôt refusé.');
         const stored = this.contents.put(sha256, projectId, account.accountId, bytes);
         // Dépôt d'un couple qu'une ligne non active désigne et que plus rien ne référence (revue MC36-KP-7, choix R-42) :
@@ -1225,6 +1227,19 @@ export class PointAuthority implements SyncAuthority {
       // Décision de lecture d'abord (§9.1 point 6) : aucun projet lisible → `404`, jamais `410` ni `400` (existence non
       // révélée, MC11-K-6, revue MC38-K36-1).
       const readable = candidates.filter((p) => access.accountReadsProject(account.accountId, p));
+      if (!readable.length) {
+        // L4.7 : un invité actif d'une réunion dont une pièce jointe désigne l'empreinte lit le contenu sous le
+        // projet de la ligne gérée, sans lire le projet (`meetingGuests.guestsOf` — un compte retiré, délié ou
+        // désactivé n'y figure plus : `404`, jamais `410`).
+        const session = this.app.requireSession();
+        const port = this.app.modules.find((m) => m.meetingGuests)?.meetingGuests ?? null;
+        if (port) {
+          for (const r of managedRowsOf(this.db, modules, sha256)) {
+            if (r.projectId === null || !candidates.includes(r.projectId)) continue;
+            if (port.guestsOf(session, r.id).includes(account.accountId)) readable.push(r.projectId);
+          }
+        }
+      }
       if (!readable.length) return reply(404, 'unknown_content', 'Contenu inconnu du point (jamais déposé, ou retiré).');
       // Contenu partagé lisible : le projet est exigé (la clé du contrat est le couple, revue MC36-KP-6, choix R-42).
       if (!projectId && shared.length) return reply(400, 'project_required', 'Projet du contenu exigé (paramètre « projectId ») : la clé d’un contenu partagé est le couple (empreinte, projet).');

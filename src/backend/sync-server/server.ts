@@ -20,7 +20,7 @@ import { classifyAddress } from '../../core/extensions/addresses';
 import { isLoopbackHost } from '../../core/providers/endpoint';
 import { PosError } from '../../core/contracts/errors';
 import type { AuthorityAccount, SyncAuthority } from './authority';
-import { CONTENT_ROUTE_PREFIX, POS_ACCOUNT_HEADER, POS_CAPS_HEADER, POS_ERROR_HEADER, POS_NODE_HEADER, POS_PROTOCOL_HEADER, POS_REASON_HEADER, POS_REDUCED_HEADER, SHARED_CONTENT_MAX_BYTES, SYNC_PROTOCOL, SYNC_PROTOCOL_V2 } from '../../core/sync';
+import { CONTENT_MAX_BYTES, CONTENT_ROUTE_PREFIX, POS_ACCOUNT_HEADER, POS_CAPS_HEADER, POS_ERROR_HEADER, POS_NODE_HEADER, POS_PROTOCOL_HEADER, POS_REASON_HEADER, POS_REDUCED_HEADER, SYNC_PROTOCOL, SYNC_PROTOCOL_V2 } from '../../core/sync';
 
 export { SYNC_PROTOCOL, SYNC_PROTOCOL_V2 };
 
@@ -208,7 +208,7 @@ export function createSyncServer(opts: SyncServerOptions): Server {
       return;
     }
     const [path, query] = (req.url ?? '/').split('?') as [string, string | undefined];
-    const limit = path === '/v1/ops' ? maxOpsBody : path.startsWith(CONTENT_ROUTE_PREFIX) ? SHARED_CONTENT_MAX_BYTES : maxBody;
+    const limit = path === '/v1/ops' ? maxOpsBody : path.startsWith(CONTENT_ROUTE_PREFIX) ? CONTENT_MAX_BYTES : maxBody;
     const chunks: Buffer[] = [];
     let size = 0;
     let tooLarge = false;

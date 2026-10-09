@@ -69,6 +69,23 @@ export function goneCode(db: Db, modules: readonly BackendModule[], key: Content
     : CONTENT_GONE_CODES.purged;
 }
 
+/**
+ * Lignes de fichiers gérés qui désignent cette empreinte (L4.7) : identifiant de la ligne et projet déclaré —
+ * lus par la décision de lecture du point (un invité actif de la réunion lit la pièce jointe). Une table absente
+ * (migrations non jouées) est sautée, jamais fautive.
+ */
+export function managedRowsOf(db: Db, modules: readonly BackendModule[], sha256: string): { table: string; id: string; projectId: string | null }[] {
+  const out: { table: string; id: string; projectId: string | null }[] = [];
+  for (const f of managedDeclarations(modules)) {
+    if (!db.get<{ x: number }>(`SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = ?`, f.table)) continue;
+    const sql = f.projectColumn
+      ? `SELECT id, ${q(f.projectColumn)} AS project_id FROM ${q(f.table)} WHERE ${q(f.sha256Column)} = ?`
+      : `SELECT id, NULL AS project_id FROM ${q(f.table)} WHERE ${q(f.sha256Column)} = ?`;
+    for (const r of db.all<{ id: string; project_id: string | null }>(sql, sha256)) out.push({ table: f.table, id: r.id, projectId: r.project_id });
+  }
+  return out;
+}
+
 /** Projets dont une ligne de partage (tout état) désigne cette empreinte. */
 export function sharedProjectsOf(db: Db, modules: readonly BackendModule[], sha256: string): string[] {
   const out = new Set<string>();

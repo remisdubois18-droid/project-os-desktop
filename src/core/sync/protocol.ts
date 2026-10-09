@@ -62,6 +62,14 @@ export const contentKeySchema = z.string().regex(/^[0-9a-f]{64}$/);
  */
 export const SHARED_CONTENT_MAX_BYTES = 4 * 1024 * 1024;
 
+/**
+ * Taille maximale d'un contenu transporté par `/v1/contents`, tout usage (L4.7) : les contenus partagés restent
+ * bornés à `SHARED_CONTENT_MAX_BYTES` par leur module ; les **fichiers gérés** (`managedFiles`, pièces jointes de
+ * réunion jusqu'à 100 Mio — `MAX_ATTACHMENT_BYTES`) passent par la même route sous cette borne plus large. Borne de
+ * transport seulement : chaque producteur impose la sienne, en-deçà.
+ */
+export const CONTENT_MAX_BYTES = 128 * 1024 * 1024;
+
 /** Codes d'erreur des routes de contenus (champ `error` et en-tête `x-pos-error`, lot K-14 §9.3). */
 export const CONTENT_ERROR_CODES = [
   'invalid_key',

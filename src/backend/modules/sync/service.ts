@@ -34,6 +34,7 @@ import {
   parseHlc,
   CONTENT_ROUTE_PREFIX,
   CONTENT_GONE_STATUS,
+  CONTENT_MAX_BYTES,
   CERTIFICATE_SHA256_INVALID_MESSAGE,
   normalizeCertificateSha256,
   POS_ACCOUNT_HEADER,
@@ -66,9 +67,9 @@ import {
   type SyncOperation,
   sameValue,
 } from '../../../core/sync';
-import type { BackendModule, CaptureCallEnd, CaptureTransaction, ReplayRequest } from '../types';
+import type { BackendModule, CaptureCallEnd, CaptureTransaction, FilesPort, ReplayRequest } from '../types';
 import { differingTables, replicatedFingerprints } from './concordance';
-import { CONTENT_RECEPTION_IN_CYCLE, ContentFlows, contentPath, type ContentCycle } from './contents';
+import { CONTENT_RECEPTION_IN_CYCLE, ContentFlows, contentPath, ManagedFiles, type ContentCycle } from './contents';
 import { rowScopesOf, scopedLookup } from './scopes';
 import type { SecretStore } from '../../app/secrets';
 import { isStationHistory, stationDataOf } from './station';
@@ -290,6 +291,11 @@ export function syncBusyResult(lastSeq: number | null = null): SyncRunResult {
   };
 }
 
+/** Bilan vierge d'un cycle de contenus (partagés et fichiers gérés). */
+function newContentCycle(): ContentCycle {
+  return { notDeposited: new Set(), retryAfterPush: false, deposited: 0, depositRefused: new Set(), received: 0, removed: 0, tokenRefused: false, filesDeposited: 0, filesReceived: 0, filesMaterialized: 0, filesPending: new Set() };
+}
+
 export class SyncService {
   constructor(
     private readonly s: WorkspaceSession,
@@ -317,6 +323,12 @@ export class SyncService {
      * au processus et n'a pas à le faire (la reprise des reliquats couvre l'arrêt en cours d'échange).
      */
     private readonly syncCycles: Set<string> = new Set(),
+    /**
+     * Magasin des contenus de l'espace (`ctx.files`, C5, L4.7) : canal des fichiers gérés — dépôt, réception,
+     * matérialisation et garantie du contenu avant le rejeu d'une opération qui porte une référence. `null` sans
+     * magasin branché : les lignes gérées attendent (jamais un envoi sans son contenu).
+     */
+    private readonly files: FilesPort | null = null,
   ) {}
 
   /** Lecture d'un secret du coffre de ce poste ; `UNREADABLE` si le coffre ne sait plus le déchiffrer. */
@@ -580,10 +592,21 @@ export class SyncService {
    */
   async receiveContents(): Promise<ContentCycle> {
     this.requireTeam();
-    const cycle: ContentCycle = { notDeposited: new Set(), retryAfterPush: false, deposited: 0, depositRefused: new Set(), received: 0, removed: 0, tokenRefused: false };
+    const cycle = newContentCycle();
     const flows = this.contentFlows(this.tokenFor());
     if (flows) await flows.receive(this.node().tokenAccountId ?? null, this.s.actor.id, cycle);
+    const managed = this.managedFlows(this.tokenFor());
+    if (managed) await managed.receive(this.node().tokenAccountId ?? null, this.s.actor.id, cycle);
     return cycle;
+  }
+
+  /**
+   * Canal des fichiers gérés (C5, L4.7) ; `null` sans déclaration `managedFiles` ni magasin branché. Mêmes routes
+   * `/v1/contents` que les contenus partagés — borne de transport `CONTENT_MAX_BYTES` (pièces jointes à 100 Mio).
+   */
+  private managedFlows(token: string): ManagedFiles | null {
+    if (!this.files || !this.modules.some((m) => m.replication?.managedFiles?.length)) return null;
+    return new ManagedFiles(this.s, this.modules, (method, sha256, projectId, body) => this.pointRequest(method, projectId === null ? `${CONTENT_ROUTE_PREFIX}${sha256}` : contentPath(sha256, projectId), token, body, { timeoutMs: 120_000, maxBytes: CONTENT_MAX_BYTES + 64 * 1024 }), this.files);
   }
 
   /** Flux des contenus partagés (lot K-14) ; `null` si aucun module ne déclare `sharedContent`. */
@@ -1853,11 +1876,13 @@ export class SyncService {
     let executed = 0;
     let scopeDrift = false;
     let heldScope = 0;
+    let heldContent = 0;
     let outOfScopeMarked = 0;
     let copyDocs = 0;
-    const cycle: ContentCycle = { notDeposited: new Set(), retryAfterPush: false, deposited: 0, depositRefused: new Set(), received: 0, removed: 0, tokenRefused: false };
+    const cycle = newContentCycle();
     try {
       const flows = this.contentFlows(token);
+      const managed = this.managedFlows(token);
       const accepted = new Set<string>();
       const publishMethods = new Set(this.modules.flatMap((m) => m.replication?.sharedContent?.methods.publish ?? []));
       // 1. Envoi, par lots bornés (revue M3-K-17) ; une opération trop volumineuse seule est présentée, jamais bloquante.
@@ -1867,6 +1892,7 @@ export class SyncService {
       const sentBefore = sent;
       cycle.notDeposited.clear();
       cycle.retryAfterPush = false;
+      cycle.filesPending.clear();
       awaitingContent = 0;
       const rows = this.s.db.all<OpRow>(`SELECT * FROM sync_ops WHERE state = 'pending' AND node = ? ORDER BY local_seq LIMIT 2000`, node.node);
       const mine = rows.filter((r) => sender !== null && r.account_id === sender);
@@ -1884,6 +1910,9 @@ export class SyncService {
         );
       const unsent = publications('pending');
       if (flows) await flows.deposit(cycle, { holder: sender, unsent, refused: publications('refused') });
+      // Fichiers gérés (C5, L4.7) : contenus des lignes détenues déposés avant l'envoi — une opération qui porte une
+      // référence attend tant que son contenu n'est pas confirmé au point (`filesPending`, ordre gardé).
+      if (managed) await managed.deposit(cycle, { holder: sender });
       const toOp = (r: OpRow): SyncOperation => ({
         id: r.id,
         method: r.method,
@@ -1909,7 +1938,14 @@ export class SyncService {
           outOfScopeMarked += 1;
           continue;
         }
-        if (awaitingContent || (publishMethods.has(r.method) && (JSON.parse(r.created_ids) as string[]).some((id) => cycle.notDeposited.has(id)))) {
+        const fileRefWait = managed !== null && (() => {
+          try {
+            return managed.blocksSend(r.params === null ? null : JSON.parse(r.params), cycle);
+          } catch {
+            return false;
+          }
+        })();
+        if (awaitingContent || fileRefWait || (publishMethods.has(r.method) && (JSON.parse(r.created_ids) as string[]).some((id) => cycle.notDeposited.has(id)))) {
           awaitingContent += 1;
           continue;
         }
@@ -2046,6 +2082,14 @@ export class SyncService {
           const atReturn = this.s.db.get<{ x: number }>(`SELECT 1 AS x FROM sync_ops WHERE id = ? AND reason = 'at-return'`, op.id);
           const known = !atReturn && this.s.db.get<{ x: number }>('SELECT 1 AS x FROM sync_received WHERE id = ? UNION SELECT 1 FROM sync_ops WHERE id = ?', op.id, op.id);
           if (!known) {
+            // Référence de fichier portée par l'opération (C5, L4.7) : son contenu est requis au magasin avant le
+            // rejeu — reçu du point ici, sinon l'opération attend et le tirage s'arrête sur elle (ordre gardé) ;
+            // jamais un rejeu sans le contenu, jamais un échec silencieux (`FilesPort.materialize`, « retry »).
+            if (managed && !(await managed.ensureForOp(op.params, cycle))) {
+              heldContent += 1;
+              stopped = true;
+              break;
+            }
             this.receiving.set(op.id, { seq: op.seq, method: op.method, accountId: op.accountId, accountName: op.accountName, refs: op.refs });
             let r: ApiResponse;
             try {
@@ -2112,8 +2156,10 @@ export class SyncService {
       // copie et celle que le compte lit — consigné (`sync_state.scope_changed`, historique) ; `needs_realign` posé.
       // Aucun réalignement à ce lot (L2-c) : la copie n'est jamais retirée ni refaite en cours de route.
       scopeDrift = await this.noteScopeChange(pointSignal);
-      // 3. Contenus reçus et état des copies (réponse K-20, option (a)), puis file des modules.
+      // 3. Contenus reçus et état des copies (réponse K-20, option (a)), puis fichiers gérés (réception et pose
+      // au chemin déclaré, L4.7), puis file des modules.
       if (flows && CONTENT_RECEPTION_IN_CYCLE) await flows.receive(this.node().tokenAccountId ?? null, this.s.actor.id, cycle);
+      if (managed && CONTENT_RECEPTION_IN_CYCLE) await managed.receive(this.node().tokenAccountId ?? null, this.s.actor.id, cycle);
       executed = await this.runOutbox();
     } catch (e) {
       const message = PosError.is(e) ? e.message : 'Synchronisation interrompue.';
@@ -2133,6 +2179,10 @@ export class SyncService {
     if (cycle.depositRefused.size) parts.push(`${cycle.depositRefused.size} dépôt(s) de contenu partagé refusé(s) : motif au journal`);
     if (cycle.received) parts.push(`${cycle.received} contenu(s) partagé(s) reçu(s)`);
     if (cycle.removed) parts.push(`${cycle.removed} copie(s) retirée(s)`);
+    if (cycle.filesDeposited) parts.push(`${cycle.filesDeposited} fichier(s) joint(s) déposé(s) au point`);
+    if (cycle.filesReceived) parts.push(`${cycle.filesReceived} fichier(s) joint(s) reçu(s)`);
+    if (cycle.filesMaterialized) parts.push(`${cycle.filesMaterialized} pièce(s) jointe(s) posée(s) dans l’espace`);
+    if (heldContent) parts.push(`${heldContent} opération(s) reçue(s) en attente de leur fichier (nouvel essai à la prochaine synchronisation)`);
     if (cycle.tokenRefused) parts.push('jeton refusé pour les contenus partagés : copies masquées');
     if (executed) parts.push(`${executed} élément(s) de file exécuté(s)`);
     // Revue LK6-b2 : les opérations passées « ancien nœud » par cette synchronisation sont dites.
