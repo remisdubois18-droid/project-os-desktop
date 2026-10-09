@@ -5,7 +5,9 @@
  * l'espace, l'historique, la sauvegarde ou l'export.
  */
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
-import { request as httpRequest } from 'node:http';
+import { once } from 'node:events';
+import { request as httpRequest, type ClientRequest } from 'node:http';
+import { request as httpsRequest } from 'node:https';
 import { isIP } from 'node:net';
 import { connect as tlsConnect } from 'node:tls';
 import { Readable } from 'node:stream';
@@ -20,7 +22,7 @@ import { checkTransition } from '../../../core/domain/workflow';
 import { evaluateRules } from '../../../core/domain/rules';
 import type { FieldValues } from '../../../core/contracts/entities';
 import type { WorkflowDef } from '../../../core/contracts/method';
-import { checkEndpoint, destinationLabel, originOf } from '../../../core/providers/endpoint';
+import { checkEndpoint, destinationLabel, isLoopbackHost, originOf } from '../../../core/providers/endpoint';
 import { bindSecret, readBoundSecret, SECRET_OTHER_ADDRESS } from '../../../core/providers/secret-binding';
 import { PROVIDER_STATUS_LABELS } from '../../../core/providers/status';
 import { boundedFetch, scrubSecrets, TransportError } from '../../../core/providers/transport';
@@ -134,8 +136,9 @@ export function checkPointEndpoint(url: string): ReturnType<typeof checkEndpoint
 }
 
 /**
- * Liaison en clair vers le nom `localhost` (décision M2R2-K-2) : aucune résolution de nom, la connexion va à
- * `127.0.0.1` ; l'en-tête `Host` reste celui de l'adresse saisie. `null` si l'adresse n'est pas dans ce cas.
+ * Liaison en clair vers la boucle locale (décision M2R2-K-2, règle `isLoopbackHost` de M) : aucune résolution de
+ * nom — `localhost` connecte à `127.0.0.1`, un littéral (`127.x.x.x`, `[::1]`) à l'adresse écrite ; l'en-tête
+ * `Host` reste celui de l'adresse saisie. `null` si l'adresse n'est pas dans ce cas.
  */
 export function plainLocalhostTarget(url: string): { host: string; port: number; path: string; hostHeader: string } | null {
   let u: URL;
@@ -144,13 +147,52 @@ export function plainLocalhostTarget(url: string): { host: string; port: number;
   } catch {
     return null;
   }
-  if (u.protocol !== 'http:' || u.hostname.toLowerCase() !== 'localhost') return null;
-  return { host: '127.0.0.1', port: u.port ? Number(u.port) : 80, path: `${u.pathname}${u.search}`, hostHeader: u.host };
+  if (u.protocol !== 'http:') return null;
+  const h = u.hostname.toLowerCase();
+  if (h === 'localhost') return { host: '127.0.0.1', port: u.port ? Number(u.port) : 80, path: `${u.pathname}${u.search}`, hostHeader: u.host };
+  if (!isLoopbackHost(h)) return null;
+  // Littéral de boucle (crochets retirés pour la connexion ; `Host` garde la forme saisie).
+  return { host: h.replace(/^\[|\]$/g, ''), port: u.port ? Number(u.port) : 80, path: `${u.pathname}${u.search}`, hostHeader: u.host };
+}
+
+/** Corps en flux d'un fichier géré (lot transport-flux) : `{ stream, size }`, reconnu structurellement. */
+function isStreamBody(body: unknown): body is { stream: ReadableStream<Uint8Array>; size: number } {
+  return typeof body === 'object' && body !== null && (body as { stream?: unknown }).stream instanceof ReadableStream;
 }
 
 /**
- * Requête en clair vers `localhost` par `127.0.0.1` (le `fetch` du poste ne permet pas de garder l'en-tête `Host`) ;
+ * Corps d'une requête HTTP écrit au socket : octets d'un coup, ou **flux** (`ReadableStream` posée par
+ * `boundedFetch`, lot transport-flux REP-20261009-2100) lu morceau par morceau avec contre-pression (`drain`) ;
+ * une erreur de lecture détruit la requête (le serveur retire son fichier temporaire, rien n'est rangé).
+ */
+function writeRequestBody(req: ClientRequest, body: string | Uint8Array | ReadableStream<Uint8Array> | undefined): void {
+  if (body === undefined || body === null) {
+    req.end();
+    return;
+  }
+  if (body instanceof ReadableStream) {
+    const source = Readable.fromWeb(body as Parameters<typeof Readable.fromWeb>[0]);
+    void (async () => {
+      try {
+        for await (const chunk of source) {
+          if (!req.write(chunk)) await once(req, 'drain');
+        }
+        req.end();
+      } catch (e) {
+        req.destroy(e instanceof Error ? e : new Error(String(e)));
+      }
+    })();
+    return;
+  }
+  req.write(body);
+  req.end();
+}
+
+/**
+ * Requête en clair vers la boucle locale (`plainLocalhostTarget` : `localhost` par `127.0.0.1`, littéraux tels
+ * quels — le `fetch` du poste ne permet pas de garder l'en-tête `Host` et accumule un corps en flux entier) ;
  * même forme que `fetch` pour que `boundedFetch` (M) borne l'échange (délai, taille, aucune redirection suivie).
+ * Corps en flux écrit morceau par morceau avec contre-pression (`writeRequestBody`) — jamais accumulé.
  */
 export const plainLocalhostFetch: FetchFn = (url, init) =>
   new Promise((resolve, reject) => {
@@ -172,8 +214,42 @@ export const plainLocalhostFetch: FetchFn = (url, init) =>
       });
     });
     req.on('error', (e) => reject(Object.assign(new TypeError('fetch failed'), { cause: e })));
-    if (init.body !== undefined) req.write(init.body);
-    req.end();
+    writeRequestBody(req, init.body);
+  });
+
+/**
+ * Requête https sans épinglage (lot transport-flux, REP-20261009-2100) : même forme que `fetch` pour
+ * `boundedFetch`, par `https.request` — le `fetch` du poste accumule un corps en flux **entier** avant l'envoi
+ * (mesuré : le fichier complet en mémoire), ce transport l'écrit morceau par morceau avec contre-pression et la
+ * réponse est lue en flux. Validation TLS habituelle (chaîne et nom d'hôte), aucune redirection suivie.
+ */
+export const httpsFetch: FetchFn = (url, init) =>
+  new Promise((resolve, reject) => {
+    let u: URL;
+    try {
+      u = new URL(url);
+    } catch {
+      reject(new TypeError('Adresse illisible.'));
+      return;
+    }
+    if (u.protocol !== 'https:') {
+      reject(new TypeError('Adresse https attendue.'));
+      return;
+    }
+    const req = httpsRequest({ hostname: u.hostname, port: u.port ? Number(u.port) : 443, path: `${u.pathname}${u.search}`, method: init.method, headers: init.headers, signal: init.signal }, (res) => {
+      resolve({
+        status: res.statusCode ?? 0,
+        headers: {
+          get: (name: string) => {
+            const v = res.headers[name.toLowerCase()];
+            return v === undefined ? null : Array.isArray(v) ? v.join(', ') : String(v);
+          },
+        },
+        body: Readable.toWeb(res) as unknown as ReadableStream<Uint8Array>,
+      });
+    });
+    req.on('error', (e) => reject(Object.assign(new TypeError('fetch failed'), { cause: e })));
+    writeRequestBody(req, init.body);
   });
 
 
@@ -262,8 +338,7 @@ export function pinnedFetch(fingerprint: string): FetchFn {
           },
         );
         req.on('error', (e) => fail(e));
-        if (init.body !== undefined) req.write(init.body);
-        req.end();
+        writeRequestBody(req, init.body);
       });
     });
 }
@@ -424,7 +499,9 @@ export class SyncService {
    */
   private viaFor(url: string, pin: string | null = this.point()?.certificate_sha256 ?? null): FetchFn {
     if (plainLocalhostTarget(url)) return this.localhostFetch;
-    return pin && url.startsWith('https:') ? pinnedFetch(pin) : this.fetchFn;
+    // https : épinglé ou transport en flux — jamais `fetch` (corps en flux accumulé entier, lot transport-flux).
+    if (url.startsWith('https:')) return pin ? pinnedFetch(pin) : httpsFetch;
+    return this.fetchFn;
   }
 
   private point(): PointRow | null {
@@ -606,7 +683,7 @@ export class SyncService {
    */
   private managedFlows(token: string): ManagedFiles | null {
     if (!this.files || !this.modules.some((m) => m.replication?.managedFiles?.length)) return null;
-    return new ManagedFiles(this.s, this.modules, (method, sha256, projectId, body) => this.pointRequest(method, projectId === null ? `${CONTENT_ROUTE_PREFIX}${sha256}` : contentPath(sha256, projectId), token, body, { timeoutMs: 120_000, maxBytes: CONTENT_MAX_BYTES + 64 * 1024 }), this.files);
+    return new ManagedFiles(this.s, this.modules, (method, sha256, projectId, body, sink) => this.pointRequest(method, projectId === null ? `${CONTENT_ROUTE_PREFIX}${sha256}` : contentPath(sha256, projectId), token, body, { timeoutMs: 120_000, maxBytes: CONTENT_MAX_BYTES + 64 * 1024 }, sink), this.files);
   }
 
   /** Flux des contenus partagés (lot K-14) ; `null` si aucun module ne déclare `sharedContent`. */
@@ -1057,8 +1134,13 @@ export class SyncService {
     }
   }
 
-  /** Requête au point (JSON ou octets), bornée ; jamais le jeton dans un message. */
-  private async pointRequest(method: 'GET' | 'POST' | 'HEAD' | 'PUT', path: string, token: string, body: unknown, limits = { timeoutMs: 30_000, maxBytes: 16 * 1024 * 1024 }) {
+  /**
+   * Requête au point (JSON ou octets), bornée ; jamais le jeton dans un message. `body` peut être un flux de
+   * fichier (`{ stream, size }`, fichiers gérés — `duplex: 'half'`, `content-length` annoncé) ; `sink` reçoit la
+   * réponse morceau par morceau sans l'accumuler. Ni flux ni destination ne sont rejouables : la reprise unique
+   * d'une requête idempotente est réservée aux corps matériels.
+   */
+  private async pointRequest(method: 'GET' | 'POST' | 'HEAD' | 'PUT', path: string, token: string, body: unknown, limits = { timeoutMs: 30_000, maxBytes: 16 * 1024 * 1024 }, sink?: (chunk: Uint8Array) => void | Promise<void>) {
     const p = this.point();
     if (!p) throw new PosError('VALIDATION', 'Aucune adresse de point configurée.');
     const check = checkPointEndpoint(p.url);
@@ -1078,15 +1160,32 @@ export class SyncService {
     // Capacité `link-end` (lot L5-2, gel §D2 — choix consigné : en-tête `x-pos-caps`, liste à virgules) : annoncée
     // au tirage par tout poste post-L5-2 ; un point ancien l'ignore et ne sert jamais de document `link-end`.
     if (method === 'GET' && path.startsWith('/v1/ops')) headers[POS_CAPS_HEADER] = SYNC_CAP_LINK_END;
-    // Contenu partagé (`PUT`, lot K-14) : octets bruts ; autres routes : JSON.
-    if (body instanceof Uint8Array) headers['content-type'] = 'application/octet-stream';
+    // Contenu partagé (`PUT`, lot K-14) ou fichier géré en flux (lot transport-flux) : octets bruts ; autres : JSON.
+    const streamBody = isStreamBody(body) ? body : null;
+    if (body instanceof Uint8Array || streamBody) headers['content-type'] = 'application/octet-stream';
     else if (body !== undefined) headers['content-type'] = 'application/json';
     // Une reprise, une seule, d'une requête idempotente (lecture, ou envoi dédoublonné par identifiant) quand la
     // connexion réutilisée a été fermée par le point au même moment (revue LK4-5 : `UND_ERR_SOCKET`, `ECONNRESET`).
-    const idempotent = method === 'GET' || method === 'HEAD' || method === 'PUT' || path === '/v1/ops';
+    // Ni un corps en flux (consommé) ni une réponse en flux (morceaux déjà remis) ne sont rejouables : le cycle
+    // suivant de synchronisation refait la demande entière (`HEAD` d'abord), jamais une reprise partielle.
+    const idempotent = (method === 'GET' || method === 'HEAD' || method === 'PUT' || path === '/v1/ops') && !streamBody && !sink;
     for (let attempt = 0; ; attempt++) {
       try {
-        return await boundedFetch(via, { method, url, headers, ...(body !== undefined ? { body: body instanceof Uint8Array ? body : JSON.stringify(body) } : {}) }, limits);
+        return await boundedFetch(
+          via,
+          {
+            method,
+            url,
+            headers,
+            ...(body !== undefined
+              ? streamBody
+                ? { bodyStream: streamBody.stream, bodyLength: streamBody.size }
+                : { body: body instanceof Uint8Array ? body : JSON.stringify(body) }
+              : {}),
+            ...(sink ? { sink } : {}),
+          },
+          limits,
+        );
       } catch (e) {
         if (attempt === 0 && idempotent && e instanceof TransportError && e.kind === 'network' && RETRIED_CODES.has(e.code ?? '')) continue;
         // Message exact selon la cause (revue LK3-1) : injoignable, délai dépassé, réponse trop volumineuse.

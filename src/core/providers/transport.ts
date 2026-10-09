@@ -8,6 +8,10 @@
  * - taille du corps bornée (lecture interrompue au-delà) ;
  * - redirections jamais suivies (`redirect: 'manual'`) : un secret ne part jamais vers une autre adresse ;
  * - erreurs classées (`network`, `timeout`, `too_large`) ; chaque module en tire son message.
+ *
+ * Ajout du lot transport-flux (REP-20261009-2100, comportement inchangé pour les appelants existants) : un corps
+ * peut être envoyé en flux (`bodyStream` + `bodyLength`, `duplex: 'half'`) et une réponse reçue en flux (`sink`
+ * appelée par morceau) — rien n'est jamais accumulé en mémoire sur ces chemins.
  */
 
 export type TransportErrorKind = 'network' | 'timeout' | 'too_large';
@@ -29,6 +33,19 @@ export interface BoundedRequest {
   url: string;
   headers: Record<string, string>;
   body?: string | Uint8Array | null | undefined;
+  /**
+   * Corps en flux (ajout du lot transport-flux, REP-20261009-2100) : octets lus morceau par morceau, jamais
+   * accumulés ; envoyé avec `duplex: 'half'` et l'en-tête `content-length` de `bodyLength` quand elle est donnée.
+   * Exclusif avec `body`.
+   */
+  bodyStream?: ReadableStream<Uint8Array>;
+  /** Longueur annoncée du corps en flux (`content-length`). */
+  bodyLength?: number;
+  /**
+   * Destination de la réponse en flux (même lot) : chaque morceau est remis à la fonction aussitôt lu — rien
+   * n'est accumulé, `body` du résultat est alors vide ; la borne `maxBytes` reste appliquée.
+   */
+  sink?: (chunk: Uint8Array) => void | Promise<void>;
 }
 
 export interface BoundedResponse {
@@ -44,7 +61,7 @@ export interface BoundedLimits {
   maxBytes: number;
 }
 
-type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body?: string | Uint8Array; redirect: 'manual'; signal: AbortSignal }) => Promise<{
+type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body?: string | Uint8Array | ReadableStream<Uint8Array>; redirect: 'manual'; signal: AbortSignal; duplex?: 'half' }) => Promise<{
   status: number;
   headers: { get(name: string): string | null };
   body: { getReader(): { read(): Promise<{ done: boolean; value?: Uint8Array }>; cancel(): Promise<void> } } | null;
@@ -57,10 +74,15 @@ export async function boundedFetch(fetchFn: FetchLike, req: BoundedRequest, limi
   try {
     let res: Awaited<ReturnType<FetchLike>>;
     try {
+      const headers = { ...req.headers };
+      if (req.bodyStream !== undefined && req.bodyLength !== undefined && !Object.keys(headers).some((k) => k.toLowerCase() === 'content-length')) {
+        headers['content-length'] = String(req.bodyLength);
+      }
       res = await fetchFn(req.url, {
         method: req.method,
-        headers: req.headers,
+        headers,
         ...(req.body !== undefined && req.body !== null ? { body: req.body } : {}),
+        ...(req.bodyStream !== undefined ? { body: req.bodyStream, duplex: 'half' as const } : {}),
         redirect: 'manual',
         signal: controller.signal,
       });
@@ -88,10 +110,19 @@ export async function boundedFetch(fetchFn: FetchLike, req: BoundedRequest, limi
           await reader.cancel().catch(() => undefined);
           throw new TransportError('too_large', `Réponse trop volumineuse (plus de ${Math.round(limits.maxBytes / 1024 / 1024)} Mo).`);
         }
-        chunks.push(value);
+        if (req.sink) {
+          try {
+            await req.sink(value);
+          } catch (e) {
+            await reader.cancel().catch(() => undefined);
+            throw e;
+          }
+        } else chunks.push(value);
       }
     }
-    const body = new Uint8Array(total);
+    // Réponse remise à `sink` morceau par morceau : rien n'a été accumulé — jamais un tampon de la taille
+    // du contenu alloué pour un corps vide (`Uint8Array(total)` peserait le contenu entier).
+    const body = new Uint8Array(req.sink ? 0 : total);
     let at = 0;
     for (const c of chunks) {
       body.set(c, at);

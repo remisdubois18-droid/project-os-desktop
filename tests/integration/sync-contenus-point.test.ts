@@ -11,7 +11,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join, resolve } from 'node:path';
@@ -308,10 +308,12 @@ describe('K-14, point : 410 d’après la ligne de partage et retrait par compte
     expect((await w.req(w.tokens.camille, 'PUT', KEY, w.alpha, TEXT)).status).toBe(200);
     expect(w.stored()).toEqual([`${sha(other).slice(0, 6)}:alpha`]);
     expect((await w.req(w.tokens.lou, 'GET', KEY)).status).toBe(410);
-    // Reste d'un magasin plus ancien (ligne écrite directement) : balayé au démarrage ; le contenu non déclaré reste.
+    // Reste d'un magasin plus ancien (ligne écrite directement, octets dans le fichier de l'empreinte —
+    // magasin v2, lot transport-flux) : balayé au démarrage ; le contenu non déclaré reste.
     const db = new DatabaseSync(join(w.pointDir, 'contenus-du-point.sqlite'));
-    db.prepare('INSERT INTO contents (sha256, project_id, size, account_id, uploaded_at, data) VALUES (?, ?, ?, ?, ?, ?)').run(KEY, w.alpha, TEXT.length, w.camille.id, new Date().toISOString(), TEXT);
+    db.prepare('INSERT INTO contents (sha256, project_id, size, account_id, uploaded_at) VALUES (?, ?, ?, ?, ?)').run(KEY, w.alpha, TEXT.length, w.camille.id, new Date().toISOString());
     db.close();
+    writeFileSync(join(w.pointDir, 'contenus-du-point', KEY), TEXT);
     authorities.push(new PointAuthority(w.p, w.pointDir));
     expect(w.stored()).toEqual([`${sha(other).slice(0, 6)}:alpha`]);
     expect((await w.req(w.tokens.lou, 'GET', sha(other))).status).toBe(200);
@@ -599,9 +601,8 @@ describe('K-14, poste : réception et état des copies (`receiveContents`)', () 
     const w = await world();
     const b = await joinAs(w, 'B', w.tokens.lou, w.lou.id);
     await w.publish(KEY, TEXT.length);
-    const db = new DatabaseSync(join(w.pointDir, 'contenus-du-point.sqlite'));
-    db.prepare('UPDATE contents SET data = ? WHERE sha256 = ?').run(new TextEncoder().encode('Contenu partagé de tesT'), KEY);
-    db.close();
+    // Octets servis altérés sur le disque du point (magasin v2 : fichier `contenus-du-point/<empreinte>`).
+    writeFileSync(join(w.pointDir, 'contenus-du-point', KEY), new TextEncoder().encode('Contenu partagé de tesT'));
     await b.call('sync.syncNow');
     expect(await svcOf(b).receiveContents()).toMatchObject({ received: 0 });
     expect(copies(b)).toEqual([expect.objectContaining({ state: 'pending', content: null })]);

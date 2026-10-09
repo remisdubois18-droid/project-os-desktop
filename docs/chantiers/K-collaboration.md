@@ -12485,3 +12485,82 @@ exit 0 ; `vitest run` `point-balayage` + `point-balayage-duree` + `sync-fichiers
 **Limites** — le passage horaire n'est exercé qu'au travers de `sweepContents` (même méthode, même règle) ;
 la minuterie elle-même n'a pas d'essai dédié (unref + clearInterval à la fermeture). Balayage et délai ne
 concernent que les orphelins du magasin : le retrait immédiat des lignes non actives est inchangé.
+
+### 2026-10-09T21:35Z — K-L8b : transport des fichiers gérés en flux et magasin du point v2 (reprise locale Devin)
+
+Lot L8b (chantier K, arbitrage `REP-20261009-2100-K-TRANSPORT-FLUX`) : les contenus des fichiers gérés
+(pièces jointes, `CONTENT_MAX_BYTES` = 128 Mio) ne sont plus jamais tenus entiers en mémoire, à aucun
+maillon de la chaîne — ni au poste (envoi comme réception), ni au point (corps reçu, magasin, service).
+
+- **Transport commun** (`core/providers/transport.ts`, ajout sans effet pour les appelants actuels) :
+  `boundedFetch` accepte `bodyStream` (`ReadableStream<Uint8Array>` + `bodyLength` annoncé, `duplex:
+  'half'` pour le `fetch` injecté) et une destination `sink` appelée morceau par morceau — borne
+  `maxBytes` et délai inchangés, rien d'accumulé sur ces chemins ; sans `sink`, comportement d'avant.
+- **Poste** (`modules/sync/service.ts`, `modules/sync/contents.ts`) : `deposit` envoie le fichier du
+  magasin par `createReadStream` (longueur = taille de la référence) ; `writeRequestBody` écrit le flux
+  au socket avec contre-pression dans les transports maison. Trois transports maison, jamais `fetch`
+  pour un corps en flux (mesuré : le `fetch` du poste accumule un corps en flux **entier** avant
+  l'envoi) — `plainLocalhostFetch` en clair (étendu aux littéraux de boucle `127.x`/`[::1]`, même règle
+  `isLoopbackHost` que `checkPointEndpoint` ; `localhost` toujours par `127.0.0.1`), `pinnedFetch`
+  https épinglé, `httpsFetch` https sans épinglage (validation TLS habituelle) — tous trois par
+  `http`/`https.request`, corps écrit morceau par morceau avec contre-pression, réponse lue en flux.
+  Réception (`ensureForOp`, `receive`) : la réponse est remise en flux à un `sink` qui écrit un
+  temporaire en calculant empreinte et taille ; conforme ? `files.stage`, sinon temporaire retiré,
+  rien rangé ; descripteur toujours fermé (succès, erreur, délai, abandon). Ni corps en flux ni
+  réponse en flux ne sont rejoués : la reprise unique des requêtes idempotentes leur est refusée
+  (`pointRequest`). Le corps `{ stream, size }` est reconnu structurellement ; un `Uint8Array`
+  d'appel direct reste admis.
+- **Serveur du point** (`sync-server/server.ts`) : `PUT /v1/contents/…` écrit le corps en flux dans un
+  temporaire du dossier des contenus ; borne dépassée ? `413` (réponse écrite avant la destruction de la
+  requête : le reste du corps est lu-ignoré puis la requête détruite — un `destroy` immédiat enverrait un
+  RST qui perdrait le `413`) ; coupure ou erreur ? temporaire retiré, rien rangé. `GET` sert le fichier
+  par flux avec `content-length` ; `HEAD` inchangé. Le code d'erreur reste en `x-pos-error`.
+- **Autorité** (`sync-server/authority.ts`) : `content()` accepte `{ file, size }` (temporaire du serveur,
+  suivi dès l'entrée — un refus précoce le retire aussi) ou `Uint8Array` d'appel direct (essais, rangé
+  par temporaire) ; empreinte et taille calculées sur le fichier en flux (`ContentStore.fileDigest`).
+  `ContentReply.file`/`size` : octets servis depuis le fichier ; `bytes` reste admis.
+- **Magasin v2** (`sync-server/contents.ts`, `user_version` 2) : métadonnées seules en SQLite (table
+  `contents` sans `data`) ; octets en fichiers nommés par l'empreinte validée dans
+  `<dossier du point>/contenus-du-point/`, **hors de l'espace** — jamais dans l'état initial ni dans les
+  sauvegardes. Rangé par temporaire exclusif (`wx`) puis renommage atomique ; dédoublonné entre projets ;
+  dernier couple retiré : fichier réécrit de zéros puis supprimé (au mieux, comme `secure_delete`).
+  Migration 1 → 2 à l'ouverture : chaque BLOB vers son fichier (un à la fois, temporaire + renommage),
+  table reconstruite en transaction, `user_version = 2`, `VACUUM` ; reprise sûre (fichier déjà écrit et
+  complet sauté, table basculée non reconstruite). Version plus récente : refusée inchangée. Temporaires
+  `.tmp-*` laissés : retirés à l'ouverture.
+- **Compatibilité transport** (`modules/extensions/network.ts`, annoncée à fichier hors périmètre du REP,
+  nécessitée par l'élargissement du type `body` du transport partagé) : `content-length` n'est calculé
+  que pour les corps `string`/`Uint8Array` ; un `ReadableStream` est écrit morceau par morceau à la
+  requête HTTPS (contre-pression). Comportement inchangé pour les appelants existants.
+
+**Essais** — nouveaux : `tests/integration/sync-flux.test.ts` (7 : envois successifs réels + GET en flux
+avec `content-length` + dossier des contenus absent de l'état initial servi et d'une sauvegarde de
+l'espace du point ; coupure pendant l'envoi réel — contenu en attente, renvoyé au cycle suivant, rien
+laissé au point ; coupure brute du socket ; `413` borne réelle et taille annoncée ; `400 sha_mismatch` ;
+erreur de lecture du flux poste ; réception altérée — rien rangé, aucun temporaire `pos-managed-*` ni
+descripteur laissé) ; `sync-point-magasin.test.ts` +3 (nouvelle installation v2 sans `data`, dédoublonné
+et effacé ; migration réelle v1 → v2 — octets à l'identique, deux projets dédoublonnés, remises gardées ;
+reprise après interruption — fichiers sautés, table basculée reprise, temporaires retirés) ;
+`sync-flux-memoire.test.ts` (harnais 1 Kio/10 Mio/99 Mio, borne `arrayBuffers` 64 Mio — échoue sur
+l'ancien code : ~88 Mio à 10 Mio, ~400 Mio à 99 Mio). Modifiés : `meetings-attachments.test.ts` (corps
+PUT en flux lu, réponse GET par `file`), `sync-fichiers-geres.test.ts` (taille du corps en flux),
+`sync-contents.test.ts` et `sync-contenus-point.test.ts` (altération simulée via le fichier
+`contenus-du-point/<empreinte>` — plus de colonne `data`), `sync-point-magasin.test.ts` (bornes de
+version 2 → 3), `sync-point.test.ts` et `sync-review-m2r2.test.ts` (littéraux de boucle acceptés par
+`plainLocalhostTarget`).
+
+**Mesures mémoire** (harnais `sync-flux-memoire.test.ts`, chaîne réelle, point en processus enfant,
+gc mineur forcé avant chaque relevé des trois mesures) : `arrayBuffers` au pic, avant → après —
+envoi 99 Mio : ~396 → 10,7 Mio ; réception 99 Mio : ~410 → 53,6 Mio ; point 99 Mio : ~297 → 3,5 Mio
+(1,6 Mio à 1 Kio, 2,4 Mio à 10 Mio : plat). La consommation ne croît plus avec la taille du fichier.
+Correction du transport en cours de lot : `viaFor` n'envoie plus jamais un corps en flux au `fetch`
+du poste (il l'accumulait entier — réception 99 Mio ~203 Mio, envoi ~99 Mio) — `httpsFetch` ajouté
+et `plainLocalhostTarget` étendu aux littéraux de boucle ; le pic du point sans gc forcé affichait
+~68 Mio de tampons morts non repris, d'où `--expose-gc` dans l'enveloppe.
+
+**Limites** — une extrémité qui ne terminerait jamais son corps est lue-ignorée indéfiniment après le
+`413` (la destruction n'intervient qu'une fois le corps lu entier, pour que le `413` arrive) ; reprise
+partielle non prévue (protocole : renvoi entier après `HEAD`) ; les contenus partagés restent bornés en
+mémoire (4 Mio, hors lot, consigné) ; effacement de fichier au mieux, non garanti (SSD, journalisé) ;
+`httpsFetch` sans épinglage couvert par les essais uniquement via `viaFor` (les points réels des essais
+sont en boucle locale ; le chemin épinglé est couvert sous Linux par `sync-epinglage`).
