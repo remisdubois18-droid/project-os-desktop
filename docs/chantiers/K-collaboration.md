@@ -262,7 +262,12 @@ du moment A ; résumé et limites conservées (R-32) ci-dessous.
   dépend le transport des fichiers gérés — élargissement ponctuel autorisé par la coordination, rapporté par
   l'agent comme hors périmètre du REP mais nécessaire ; limité au chemin de flux, appelants existants
   inchangés), `tests/integration/point-balayage*.test.ts` (essais du balayage, hors du préfixe `sync*`),
-  `docs/CONTRACTS.md` (registre des extensions de contrat du lot).
+  `docs/CONTRACTS.md` (registre des extensions de contrat du lot) ; pour `REP-20261009-2230` (le REP attribue
+  aussi `src/backend/modules/access/service.ts` — déjà couvert par la ligne `src/backend/modules/access/**` —,
+  `src/backend/modules/core/items.ts` pour `itemFromCopy`, et les essais — inscrits ici par le motif précis
+  `tests/integration/copies*.test.ts`, hors du préfixe `sync*`, pour ne pas recouvrir les motifs de tests des
+  autres chantiers) : `src/backend/modules/core/items.ts` (`itemFromCopy` seulement, élargissement ponctuel
+  du REP — fichier de R sinon) et `tests/integration/copies*.test.ts`.
 - `docs/chantiers/K-collaboration.md`
 
 Tout autre fichier est en lecture seule, en particulier le dispatcher, `src/backend/modules/types.ts` (hors autorisation de L0), la session, le
@@ -12574,3 +12579,73 @@ partielle non prévue (protocole : renvoi entier après `HEAD`) ; les contenus p
 mémoire (4 Mio, hors lot, consigné) ; effacement de fichier au mieux, non garanti (SSD, journalisé) ;
 `httpsFetch` sans épinglage couvert par les essais uniquement via `viaFor` (les points réels des essais
 sont en boucle locale ; le chemin épinglé est couvert sous Linux par `sync-epinglage`).
+
+### 2026-10-10T01:50Z — K-MC118b : copies partielles v2 (`state`), historique du point et contenus à la demande (reprise locale Devin)
+
+Suite de la mission MC118 (arbitrage `REP-20261009-2230-K-COPIES-PJ-HISTORIQUE`, deux commits : capacité
+`partial-v2` puis lectures à la demande) : un poste qui ne détient que des copies peut lire l'historique du
+projet au point, récupérer un contenu géré et ouvrir une pièce jointe de copie de réunion — sans jamais copier
+les octets automatiquement (la pièce vient à la demande, sa mise en cache est propre au poste).
+
+- **§1 `partial-v2`** (`core/sync/protocol.ts`, `sync-server/authority.ts`, `modules/sync/service.ts`,
+  `modules/core/items.ts`) : `SYNC_CAP_PARTIAL_V2` annoncée par `x-pos-caps` avec `link-end` au tirage
+  (`GET /v1/ops`). Le document `item` d'une copie partielle porte `state` (clé de l'état, `string | null`)
+  **seulement** quand le nœud l'annonce ; sans la capacité, la forme L5-3 est servie à l'identique (jamais la
+  clé). `partialItemDocumentSchema` reste strict : la clé est facultative, un champ non prévu est refusé ; le
+  poste lit les deux formes (`itemFromCopy` : `doc.state ?? null`).
+- **§2 Historique du point** (`sync-server/server.ts` `GET /v1/history`, `authority.ts` `history`,
+  `access/service.ts` `filterHistoryEvents`/`filterHistoryForAccount`, poste `remoteHistory`) : le point filtre
+  événement par événement pour le compte **du jeton** — la règle `history.list` factorisée, jamais le compte
+  choisi sur le poste demandeur n'est consulté ; la borne (500) s'applique **après** le filtre (pagination
+  `beforeSeq` jusqu'à `limit` autorisés — borne avant filtre perdrait des événements lisibles derrière des
+  événements masqués). Le poste rend `{ source: 'point', fetchedAt, events }`, **jamais persisté** ; point ancien
+  (404), arrêté, sans jeton ou réponse illisible → `{ source: 'unavailable', reason }`. `projectId` obligatoire,
+  `entityId`/`limit` facultatifs (`limit` ≤ 500, `400` si invalide).
+- **§3 `sync.fetchContent`** (`sha256`, `size`) : contenu déjà au magasin → `present` **sans aucune demande** ;
+  sinon `GET /v1/contents/<sha>` en flux (`ManagedFiles.fetchToStore`), taille et empreinte vérifiées, rangement
+  atomique dans `CONTENTS_DIR` → `fetched`. `404`/`410` → `NOT_FOUND` ; corps non conforme → `VALIDATION`, rien
+  rangé ; transport → `UNSUPPORTED` lisible. L'autorisation reste celle du point (`/v1/contents` : lecteur du
+  projet ou invité actif).
+- **§4 `sync.fetchCopyAttachment`** (`copyKind: 'meeting'`, `copyId`, `attachmentId`) : la copie relue est
+  validée par `guestMeetingDocumentSchema` — une ligne illisible est `INTERNAL` (fail-closed, jamais une absence
+  silencieuse). Seule une pièce **listée** est demandée ; non listée → `NOT_FOUND` sans requête. Téléchargement
+  en flux vers un temporaire, taille + empreinte de la copie vérifiées, renommage atomique dans le cache
+  `files/.copies/meeting-<copie>/<pièce>-<nom assaini>` ; réponse `{ absolutePath }`. Segments de chemin par
+  liste blanche `[A-Za-z0-9_-]` (`safeCacheSegment`) + nom affiché assaini (NFKC, ni séparateur, ni `..`, ni
+  point final) — `idSchema` permissif sans danger de traversée. Cache déjà valide (taille conforme) → réponse
+  sans demande (ouverture hors ligne) ; pièce retirée de la copie ou copie retirée → `purgeCopyAttachmentCache`
+  (appelée du tirage) ; pièce renommée sous le même identifiant → reliquat retiré avant la récupération.
+- **Règle de compte commune** (`requireTokenHolder`, §2/§3/§4) : le compte choisi doit être le titulaire du
+  jeton (`sync_state.token_account`) ou aucun compte choisi — sinon `FORBIDDEN` avant toute demande (attribution
+  M109-1b des copies : un autre compte du même poste ne lit pas les copies du titulaire). Catalogue `access` :
+  les trois méthodes sous `always` (le seuil du test de catalogue passe de 46 à 49, commenté).
+- **Cache `files/.copies`** : déclaré `stationFileDirs` sur le module `sync` — jamais transporté par la
+  synchronisation ; une sauvegarde de l'espace le porte comme le reste de `files/` (contrairement au magasin du
+  point, hors espace — précision d'un commentaire qui affirmait à tort « jamais sauvegardé »).
+
+**Essais** — `tests/integration/copies-v2.test.ts` (nouveau, 4 essais, chaîne réelle poste ↔ point) :
+`partial-v2` servi au seul nœud qui l'annonce, forme L5-3 gardée, schéma strict refusant un champ imprévu,
+`items.get` rendant l'état ; `remoteHistory` filtré par compte (objet de Lou servi, objet de Zoé masqué),
+`entityId`/`limit`, **plafond 500 après filtre** (200 événements autorisés + 400 masqués plus récents insérés
+au point → les 201 autorisés tous servis), FORBIDDEN non titulaire, point ancien/arrêté/non configuré →
+`unavailable`, `limit` invalide → 400 HTTP, jamais persisté (`events` du poste vide) ; `fetchContent` `present`
+sans demande, `fetched` vérifié, `404` → `NOT_FOUND`, taille fausse → `VALIDATION`, FORBIDDEN non titulaire ;
+`fetchCopyAttachment` pièce listée au cache + relecture cache, non listée et copie inconnue → `NOT_FOUND`,
+FORBIDDEN non titulaire, nom hostile assaini, purge au remplacement sans la pièce et au retrait de la copie,
+ouverture hors ligne du cache, poste d'un autre compte sans copie → `NOT_FOUND`.
+
+**Vérifié** (worktree `k-retrait`, branche `devin/k-v2`, base `84a9263a`) : `npm.cmd run typecheck` exit 0 ;
+`npm.cmd run lint:boundaries` conforme ; `vitest run` `copies-v2` 4/4 ; régressions rejouées — copies
+(`copies-lecture` 20/20, `copies-partielles` 2/2, `acces-copies` 6/6, `meetings-copies` 2/2), sync et point
+(25 fichiers, 301 réussis, 1 ignoré ; `sync-relance-lk3` « L20 > 200 opérations » a dépassé le délai de 60 s
+sous charge parallèle puis réussi seul en ~24 s — instabilité de charge, pas du produit), accès
+(`access*` unitaire 19/19 après mise à jour du plafond de catalogue 46 → 49 pour les trois méthodes nouvelles),
+`collaboration-l7-preuve` 1/1. `lint:overlaps --statique` : **conforme** — verdict « aucun chevauchement
+trouvé » ; les élargissements ponctuels documentés restent listés en simples notices (`transport.ts` K/M,
+`network.ts` K/N, `core/items.ts` K pour `itemFromCopy`).
+
+**Limites et signalements** — `remoteHistory` ne pagine pas côté poste : la réponse porte au plus 500
+événements autorisés (le REP borne à 500, `beforeSeq` n'est pas offert au poste). Le cache `.copies` grandit au
+rythme des pièces ouvertes (borne d'une pièce = `CONTENT_MAX_BYTES` du transport ; pas de quota de dossier —
+les purges suivent les retraits/remplacements de copies). Aucun consommateur d'interface dans ce lot (U/C :
+vues projet/historique et réunion — les méthodes sont câblées au catalogue pour eux).

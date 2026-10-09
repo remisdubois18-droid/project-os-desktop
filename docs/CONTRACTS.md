@@ -402,6 +402,7 @@ transitions dérogeables ; en attendant, il doit **conserver** ces propriétés 
 | 2026-10-06 | `src/core/contracts/api/documents.ts` (chantier L, lot `bdfb00e`, moment C MC89 ; demande L-17, décision Q-23 ; demande L-18 (1)) | `VIEW_EXPORT_FORMATS` += `pdf` : `documents.exportView` imprime la table de la vue par `ctx.print` (A4 paysage ; 20 000 lignes au plus par impression, refus `VALIDATION` avant l'impression ; sans imprimeur `UNSUPPORTED`) ; méthode `documents.exportPlanningPdf` (`documentId`, `versionId?`, `targetPath`, `overwrite?`) → `{ path, sha256, size, version, tasks, resources, replaced }` : PDF d'un planning importé comme pièce, écrit par l'aide R-41, jamais une nouvelle version ; refus : pas un planning `UNSUPPORTED`, planning coupé ou plus de 20 000 lignes `VALIDATION`. Précision d'accès : voir `REP-20261006-1820-L-18.md` (à poser par K). | Additif |
 | 2026-10-09 | `src/core/contracts/api/meetings.ts`, `src/core/sync/protocol.ts` (chantier K, lot L4.7, arbitrage `REP-20261009-0920-K-L47.md` point 1) | `meetings.addAttachment` à deux formes : `sourcePath` (premier niveau seulement, motif « chemin local », jamais captée — dépôt au magasin puis appel capturable par `outsideOperation`, §9 point 9) **ou** `fileRef` + `projectId` (forme transportée et rejouée ; `projectId` = clé (empreinte, projet) du contenu au point, colonne `project_id` par `meetings.0003`) ; `CONTENT_MAX_BYTES` (128 Mio) : borne de transport commune de `/v1/contents` — `SHARED_CONTENT_MAX_BYTES` (4 Mio) reste la borne de module des contenus partagés ; `managedFiles` gagne l'emploi de `projectColumn` (`meeting_attachments`). Lecture d'une pièce jointe au point : lecteur du projet ou **invité actif** de la réunion (`meetingGuests.guestsOf` sur `meeting_attachments.id`) ; tout autre compte `404`, jamais `410`. | Additif (champs facultatifs, constante nouvelle) ; migration `meetings.0003` nouvelle et figée |
 | 2026-10-09 | `src/core/providers/transport.ts`, `src/backend/sync-server/authority.ts`, `src/backend/modules/sync/contents.ts` (chantier K, lot L8b, arbitrage `REP-20261009-2100-K-TRANSPORT-FLUX`) | `BoundedRequest` gagne `bodyStream` (`ReadableStream<Uint8Array>` + `bodyLength` → `content-length`, `duplex: 'half'` pour le `fetch` injecté) et `sink` (réponse remise morceau par morceau, jamais accumulée — `body` du résultat alors vide ; bornes délai/`maxBytes` inchangées) ; `FetchLike.body` accepte `ReadableStream`. Point : `SyncAuthority.content` reçoit `ContentBody` (`Uint8Array` d'appel direct, ou `{ file, size }` — temporaire du dossier des contenus écrit en flux par le serveur) et `contentTempFile()` ; `ContentReply` gagne `file`/`size` (octets servis en flux). Poste : `ManagedRequest` reçoit `ManagedBody` (`Uint8Array` ou `{ stream, size }`) et un `sink` facultatif. Magasin des contenus du point **version 2** : métadonnées seules en SQLite (table `contents` sans `data`), octets en fichiers `<dossier du point>/contenus-du-point/<empreinte>` dédoublonnés entre projets, hors de l'espace ; migration 1 → 2 à l'ouverture, reprise sûre. | Additif (champs facultatifs) ; `ManagedRequest`/`SyncAuthority.content` resserrés (appelants du lot adaptés) ; schéma du magasin v2 nouveau, migration interne au point |
+| 2026-10-10 | `src/core/sync/protocol.ts`, `src/core/contracts/api/sync.ts`, `src/core/access/catalog.ts` (chantier K, lot MC118b, arbitrage `REP-20261009-2230-K-COPIES-PJ-HISTORIQUE`) | Capacité `SYNC_CAP_PARTIAL_V2` (`'partial-v2'`, annoncée par `x-pos-caps` avec `link-end` au tirage) : le document `item` d'une copie partielle gagne `state` (clé de l'état, `string \| null`, facultative — la forme sans la clé reste admise et reste servie aux postes sans la capacité ; schéma strict) ; `remoteHistoryResponseSchema`. API : `sync.remoteHistory` (`projectId`, `entityId?`, `limit?` ≤ 500) → `RemoteHistoryResult` (`{ source: 'point', fetchedAt, events }` rendus jamais persistés, ou `{ source: 'unavailable', reason }` — point ancien, arrêté ou sans jeton) ; `sync.fetchContent` (`sha256`, `size`) → `{ state: 'present' \| 'fetched' }` ; `sync.fetchCopyAttachment` (`copyKind: 'meeting'`, `copyId`, `attachmentId`) → `{ absolutePath }` (cache propre au poste `files/.copies/meeting-<copie>/<pièce>-<nom assaini>`, purgé au retrait ou au remplacement sans la pièce). Les trois sont au catalogue sous `always` ; le compte choisi doit être le titulaire du jeton ou aucun compte n'est choisi, sinon `FORBIDDEN`. Route du point `GET /v1/history` : mêmes décisions événement par événement que `filterResult('history.list')` pour le compte du jeton, borne 500 appliquée après filtrage. | Additif (capacité, méthodes, route) ; document de copie `item` étendu sous négociation — compatibilité conservée |
 
 ## 9. Partage des transcriptions et fichiers par empreinte (lot K-14 et C5, 2026-10-02) ; réplication partielle (R-48, §9.7)
 
@@ -806,3 +807,38 @@ seul**, formes figées et non branchées, sauf les déclarations de portée des 
    report de tout l'historique propre au poste au réalignement ; contrôle d'intégrité des deux (A, en L2 si nécessaire).
 6. **Ce qu'un poste reçoit d'un projet** (`ProjectReach`, `src/core/contracts/api/access.ts`) : projet entier, partie
    en lecture seule (Q-10 (ii), Q-11), invité, rien ; calculé au lot L3.
+
+### 9.8 Lectures à la demande auprès du point (lot MC118b de K, arbitrage `REP-20261009-2230`)
+
+Compléments du protocole 2 et de l'API `sync` pour les postes qui ne détiennent que des copies : historique du
+projet servi par le point, contenus gérés récupérés à la demande, pièces jointes des copies de réunion. Trois
+méthodes au catalogue sous `always` ; chacune exige que le compte choisi soit **le titulaire du jeton** du poste
+(`sync_state.token_account`, attribution M109-1b) — ou qu'aucun compte ne soit choisi — sinon `FORBIDDEN`,
+jamais `NOT_FOUND` maquillé. Le point reste l'autorité : il sert sous l'identité du compte du jeton, jamais sous
+celle du compte choisi au poste.
+
+1. **Capacité `partial-v2`** (`SYNC_CAP_PARTIAL_V2`, annoncée par `x-pos-caps` avec `link-end` au `GET /v1/ops`) :
+   le document `item` d'une copie partielle porte alors `state` (clé de l'état, `string | null`). Sans la
+   capacité le point sert la forme antérieure, sans la clé ; le poste lit les deux formes (`doc.state ?? null`
+   dans `itemFromCopy`). Schéma strict : un champ non prévu est toujours refusé.
+2. **`GET /v1/history`** (paramètres `projectId`, `entityId?`, `limit?` ; 400 si `limit` invalide, plafond 500) :
+   le point lit son historique puis filtre événement par événement pour le compte du jeton — mêmes décisions que
+   `filterResult('history.list')` du poste —, la borne s'appliquant aux événements **autorisés** (pagination
+   interne, jamais « 500 lignes puis filtre »). `sync.remoteHistory` rend `{ source: 'point', fetchedAt, events }`
+   sans rien persister ; un point ancien (404), arrêté ou sans jeton utilisable répond
+   `{ source: 'unavailable', reason }`, jamais une erreur en clair.
+3. **`sync.fetchContent`** (`sha256`, `size`) : contenu déjà au magasin de l'espace → `{ state: 'present' }` sans
+   aucune demande ; sinon `GET /v1/contents/<sha>` en flux, taille et empreinte vérifiées, rangement atomique dans
+   `CONTENTS_DIR` → `{ state: 'fetched' }`. `404`/`410` du point → `NOT_FOUND` ; corps non conforme → `VALIDATION`,
+   rien n'est rangé. L'autorisation au point est celle déjà en place pour `/v1/contents` (lecture du projet ou
+   invité actif).
+4. **`sync.fetchCopyAttachment`** (`copyKind: 'meeting'`, `copyId`, `attachmentId`) : seule une pièce **listée** par
+   la copie de réunion détenue est demandée — une pièce non listée ou une copie absente → `NOT_FOUND` sans requête
+   ; une copie stockée illisible (contrat violé) → `INTERNAL`, jamais une absence silencieuse. Le fichier est vérifié
+   (taille + empreinte de la copie) puis rangé par renommage atomique dans le cache propre au poste
+   `files/.copies/meeting-<copie>/<pièce>-<nom assaini>` — dossier déclaré `stationFileDirs` : jamais transporté
+   comme état de synchronisation ; une sauvegarde de l'espace le porte comme le reste de `files/` (à distinguer du
+   magasin du point, hors espace). Identifiants et nom assainis (NFKC, liste blanche `[A-Za-z0-9_-]` pour les
+   segments de chemin, nom affiché sans séparateur ni `..` ni point final) : aucune traversée possible malgré la
+   permissivité de `idSchema`. Cache valide → `{ absolutePath }` sans demande (ouverture hors ligne) ; retrait de la
+   copie ou remplacement sans la pièce → purge du cache.
