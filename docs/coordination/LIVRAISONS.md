@@ -1398,6 +1398,17 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - **`npm run verify` sur l'assemblage post-MC114** (PATH `D:\Git\usr\bin`, `ELECTRON_RUN_AS_NODE` retiré, journal `verify-mc114.log`) : **3 080 tests réussis, 72 ignorés, 0 échec (314 fichiers) ; 108 e2e réussis, sortie 0**.
 - En vol : **revue CTRL nº9** de MC108–MC114 (agent `f7dcf14d`, lecture seule). Reste : traitement de ses écarts éventuels, puis bilan global.
 
+### LIV-20261009-1430-COORD — Revue CTRL nº9 traitée : MC116 (L5-3b) + correctifs mineurs ; tous les écarts levés (journal réduit, R-42)
+
+- Verdicts : MC108, MC109, MC110, MC113, MC114 conformes ; **MC111** deux écarts majeurs (émetteur absent, garde d'accès ne résolvant pas les copies) ; mineurs M109-1, M110-1, M114-1 ; observation M114-2.
+- **MC116 — L5-3b** (`88bb7c8f`, agent `652fea06`, `devin/k-l5-3b`, fusion `e4249d98`) :
+  - **M111-1** — émetteur `partialCopies` au point : documents `project`/`item` au tirage v2 pour les projets `accountReach === 'partial'` du compte ; décision par objet (`accountReadsItem`, règle `items.get` sur les valeurs) ; projet sans objet lisible jamais émis ; `withdraw` à la sortie de portée ou à la promotion « entier » ; mémoire `partial_copies:<nœud>` liée au compte, effacée au `leave` ; borne 1000 partagée, non émis non notés servis.
+  - **M111-2** — permission dérivée « copie partielle » : `copyReadGranted` + `COPY_READ_METHODS` (lectures seules, liste positive), repli après la décision ordinaire, jamais une cible résolue ni une écriture ; `filterResult` étendu (`projects.list`, `history.list`) ; port `stationCopies` seul chemin, fail-closed.
+  - **M114-1** — balayage : `sweepCandidates` étendu (lignes `managedFiles` + orphelins soumis) ; `sweepContents` à deux passages (marque puis retrait — délai de grâce) ; jamais un contenu référencé.
+  - Contrôle : **31/31** ciblés sur l'assemblage + typecheck/frontières/diff-check 0 ; agent : 265 vitest verts.
+- **Correctifs mineurs en coordination** (`fa8255a4`) : **M110-1** journal `minutes_edited` déterministe au rejeu (données de fusion relues des paramètres ré-ancrés) ; **M109-1** `listInvited`/`getGuestCopy` attribués au compte titulaire du jeton (`token_account`). **M114-2** tranché : borne transport 128 Mio conservée (canal générique), borne métier 100 Mio inchangée au module.
+- Reste : verify complet post-MC116 en cours, puis bilan global. Limites L5-3b : copie partielle sans fichiers joints ; `history`/`links` bornés aux tables du poste ; pas d'écran (U).
+
 ### LIV-20261008-2330-K — Moment C MC107 : L5-2 « remis avec extrémité » — bloquant CTRL nº7 levé (journal réduit, R-42)
 
 - Origine : sous-agent `2b349777`, commit `c6c77da7` sur `devin/k-l5-2` (base `06750a34`, fusion `a6eef74b`).
