@@ -12324,3 +12324,56 @@ de la procédure de chevauchement n'a pas été re-lancée en session distincte 
 (`UC42.replication-partielle` attribuée à K) ; le poste D garde une divergence locale lisible après son
 conflit (`Faits D` contre `Faits A2` au point) — comportement voulu du brouillon (CONFLICT + rechargement),
 consigné tel quel.
+
+### 2026-10-09T14:15Z — K-L5-3b : émetteur de copies partielles au point, accès lecture des copies, balayage des contenus gérés (reprise locale Devin)
+
+Lot L5-3b (chantier K, arbitrage `REP-20261009-1330-K-L5-3B`, revue CTRL nº9 — écarts M111-1/M111-2 de MC111, cas
+d’usage Q-10 (ii)) : le contrat `project`/`item` copy du protocole 2 était livré côté récepteur sans émetteur, et
+`access.check` refusait `FORBIDDEN` avant tout repli copie — la fonction était inatteignable.
+
+**Émetteur au point** (`src/backend/sync-server/authority.ts`, `PointAuthority.partialCopies`) : au tirage v2 d’un
+nœud attribué, pour chaque projet dont `accountReach` vaut `partial` (lecture à règle « seulement mes éléments »,
+portée type/objet) — hors `entire` (réel servi par les opérations), `guest` et `none` — le document `project`
+(en-tête nom + part de méthode) part d’abord, puis les documents `item` des seuls objets lus par le compte
+(`items.get` décidé objet par objet, règle évaluée sur les valeurs). Un projet en partie **sans objet lisible** ne
+part pas : ni nom ni existence. Mémoire `sync_state.partial_copies:<nœud>` (empreinte du document entier, liée au
+compte, effacée au `leave`) : l’inchangé n’est pas réémis ; la sortie de règle, la perte de `partial` et la
+promotion `entire` émettent `withdraw`. Borne : après réunions et extrémités dans les 1000 copies ; non émis non
+notés servis (réémis ensuite), retraits non émis gardés en mémoire. Arrivée : premier tirage après jonction ou
+réalignement (l’état réduit ne les porte pas — règle B).
+
+**Accès lecture des copies** (`access/reach.ts` `copyReadGranted` + `access/service.ts` `check`/`filterResult`) :
+permission dérivée sur la liste positive `projects.get`, `projects.list`, `items.get`, `items.list`,
+`items.availableTransitions`, `links.list`, `history.list` — cible **absente des tables réelles** (`unresolved`)
+et détenue en copie (`stationCopies`, port du module `sync` ; jamais de lecture directe de `sync_copy_documents`).
+Le réel prime (cible résolue jamais dérivée ; `copyProjectHeld`/`copyItemHeld` exigent l’absence réelle) ; jamais
+une écriture ; une cible d’espace exige une copie détenue et le filtrage borne le rendu aux copies.
+
+**Balayage des contenus gérés** (`sync-server/shared-contents.ts` `sweepCandidates` + `sweepContents`) : les couples
+désignés par les lignes `managedFiles` entrent dans le domaine balayé, et les couples du magasin que l’appelant
+soumet (orphelins de toute déclaration — dépôt suivi d’une op refusée, ligne gérée retirée). Un orphelin est
+**marqué** à un passage (`sync_state.sweep_orphans`) et retiré au suivant — délai de grâce : le dépôt précède
+l’opération qui le déclare ; une table `managedFiles` absente est sautée, jamais fautive.
+
+**Essais** — `tests/integration/copies-partielles.test.ts` (nouveau, 2 essais, chaîne réelle poste → point → poste :
+copies `project`+`item` des seuls objets de la règle `responsable = '@moi'`, lectures du poste accordées par la
+copie, écritures `FORBIDDEN`, re-servi à mémoire d’un autre compte, remplacement et retraits à la sortie de règle,
+promotion `entire` — copies retirées et réel distribué — , `guest`/`entire`/`none` sans copie, mémoire effacée au
+`leave`, borne 1000 partagée) ; `tests/integration/acces-copies.test.ts` (nouveau, 6 essais : surface de lecture,
+cibles inconnues/non détenues refusées, réel primant, écritures refusées, corrompu fail-closed, port absent —
+comportement antérieur) ; `tests/integration/point-balayage.test.ts` (nouveau : géré gardé, orphelin marqué puis
+retiré, redéclaration démarquée, marque morte jamais gardée).
+
+**Vérifié** (worktree `k-retrait`, base `106959f6`) : `vitest run` — `copies-partielles` 2/2, `acces-copies` 6/6,
+`point-balayage` 1/1 ; régressions : `copies-lecture`+`meetings-copies`+`link-ends-remise`+
+`sync-retrait-declencheurs`+`sync-contenus-point` 68 réussis 1 ignoré ; `access`+`access-reach`+`sync-move-leave`+
+`sync-pull-filtre`+`sync-portees-declarees`+`sync-portees-coordination` 37/37 ; `access-reach`+`sync-point`+
+`access` (unit)+`sync`+`sync-replication`+`sync-realign`+`access-service-writes`+`sync-join-reduit` 67/67 ;
+`migrations-frozen`+`sync-k14-contrat`+`sync-protocole-negocie`+`sync-etat-reduit` 82 réussis 1 ignoré.
+`npm.cmd run typecheck` exit 0 ; `npm.cmd run lint:boundaries` conforme. **0 échec.**
+
+**Limites** — point en boucle locale HTTP ; la copie partielle transporte les métadonnées d’objet, pas les contenus
+de fichiers (les pièces jointes de la copie ne sont pas déposées au nom du compte restreint — à borner si le besoin
+le demande) ; `history.list`/`links.list` n’ont rien à rendre d’une copie au-delà des lignes du poste (listes vides
+tant que rien de réel n’y figure) ; le retrait d’une copie ne purge pas l’historique d’événements déjà reçu quand
+le projet était lisible (même règle que le retrait ordinaire) ; pas d’écran (chantier U).
