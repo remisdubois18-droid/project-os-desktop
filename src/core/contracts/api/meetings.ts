@@ -337,10 +337,18 @@ export const meetingsParams = {
 
   /** (Re)génère le brouillon du compte rendu à partir des données de la réunion. */
   'meetings.generateMinutes': z.strictObject({ meetingId: idSchema }),
+  /**
+   * Enregistre le brouillon (R-48, lot L4.6, MA48-9) : `rev` = révision attendue ; `baseRev` = révision lue au début
+   * de l'édition quand elle diffère de `rev` (base de la fusion, faite au poste qui enregistre). `mergedSections`
+   * n'est jamais envoyé par l'appelant : le service y écrit le texte fusionné retenu — l'opération le transporte
+   * alors et le rejeu le pose tel quel, sans refaire de fusion.
+   */
   'meetings.saveMinutesDraft': z.strictObject({
     meetingId: idSchema,
     rev: revSchema,
+    baseRev: revSchema.optional(),
     sections: z.array(z.strictObject({ key: z.string().min(1).max(64), body: z.string().max(200_000) })).max(50),
+    mergedSections: z.array(z.strictObject({ key: z.string().min(1).max(64), body: z.string().max(200_000) })).max(50).optional(),
   }),
   /** Publie le brouillon comme nouvelle version figée ; `reason` obligatoire pour une correction. */
   'meetings.publishMinutes': z.strictObject({ meetingId: idSchema, reason: text(2000).optional() }),

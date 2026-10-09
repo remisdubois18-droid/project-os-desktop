@@ -11883,3 +11883,68 @@ pas encore déclaré par un module noyau (fichier attribué à COORD) : le calcu
 office — la déclaration future du port devra produire la même charge (D8) pour ne pas changer les empreintes
 mémorisées. Les liens dont la première extrémité est hors vue, ou dont la cible est « origine seule » (jonction
 absente au point — anomalie relevée), gardent le comportement antérieur : jamais servis.
+
+### 2026-10-09T10:05Z — K-L4.6 : fusion du brouillon partagé au poste qui enregistre
+
+Sous-lot L4.6 du chantier K (R-48, arbitrage `REP-20261009-0910-K-L46.md`). Deux postes qui enregistrent le
+brouillon d'un compte rendu depuis la même révision ne perdent plus le second texte : `saveMinutesDraft` fusionne
+à trois points **par section** (clé stable, corps éditable seul — clés, genres et titres viennent toujours du
+brouillon courant) entre le texte mémorisé à la révision lue, les sections proposées et le brouillon courant.
+Un seul côté modifié → son texte ; deux côtés sans recouvrement → `node-diff3` ligne à ligne ; recouvrement dans
+une même section ou base introuvable → `CONFLICT` + rechargement, jamais d'écrasement silencieux. La fusion se
+fait au poste qui **enregistre** ; l'opération porte le texte fusionné et le rejeu le pose tel quel, **jamais**
+une nouvelle fusion.
+
+**MA48-9 (forme des paramètres retenue)** — `meetings.saveMinutesDraft` reçoit en additif `baseRev` (révision lue
+au début de l'édition ; `rev` à défaut) et `mergedSections` (sections `{key, body}` complètes — forme structurée
+retenue plutôt qu'un `mergedText` opaque : le brouillon est structuré, le schéma valide chaque clé et borne les
+corps). `mergedSections` n'est jamais envoyé par l'appelant : le service l'écrit dans les paramètres validés
+**dans la transaction**, avant la capture de l'opération (même objet `parsed.data`, `dispatcher.ts:183,207`), et
+quand une fusion a eu lieu `rev`/`baseRev` sont ré-ancrés (`rev` := révision fusionnée, `baseRev` := base lue) —
+l'opération captée transporte alors le texte retenu et sa base ; les postes et le point à cette révision le posent
+sans refusionner (l'analyse du point passe `meetings.*` telle quelle, `authority.ts:469`). Au rejeu (`replayed`),
+le texte transporté se pose sur la révision concordante ; révision divergée : application seulement si le contenu
+est déjà celui voulu, sinon `CONFLICT` — présenté, rattrapé par le réalignement C4, jamais de re-fusion ni
+d'écrasement. Choix écarté : refaire la fusion à chaque rejeu (non retenu : « jamais de re-fusion » — et la
+convergence est déjà tenue par le texte transporté plus le refus→réalignement existant).
+
+**Changement** — fichiers du lot uniquement :
+
+- `src/core/meetings/merge.ts` (nouveau, fonction pure) : `mergeMinutesSections(base, mine, theirs)` →
+  `{ text } | { conflict: { section, mine, theirs } }` ; repérage par clé (jamais par position), ordre du
+  résultat = celui du brouillon courant ; `merge` de `node-diff3` (`excludeFalseConflicts`) par section dont les
+  deux côtés ont bougé différemment ; section absente d'une entrée (structure régénérée) → conflit sur sa clé.
+- `src/core/contracts/api/meetings.ts` : params de `meetings.saveMinutesDraft` enrichis additivement (`baseRev`,
+  `mergedSections` facultatifs) — appelants existants `{meetingId, rev, sections}` inchangés.
+- `src/backend/modules/meetings/service.ts` : région `saveMinutesDraft`/rejeu seule — pose directe sur `rev`
+  concordante ; fusion sur `rev` dépassée hors rejeu ; pose transportée/idempotente/`CONFLICT` au rejeu ;
+  `mergedSections` + ré-ancrage écrits dans les params avant capture ; historique `minutes_edited` avec
+  `{baseRev, mergedOntoRev}` quand une fusion a eu lieu ; mémoire des bases écrite aussi à la régénération.
+- Mémoire des bases : `Map` en mémoire du service (rattaché à la session par `session.service`), bornée aux 8
+  dernières révisions par réunion — aucune migration ni table ; à chaque texte posé (enregistrement,
+  régénération, rejeu), chaque poste mémorise ce qu'il a appliqué. Limite assumée : réouverture ou réalignement
+  → base oubliée → fusion demandée refusée `CONFLICT` puis rechargement (chemin prévu par l'arbitrage).
+
+**Essais** — `tests/unit/meetings-merge.test.ts` (nouveau, 11 essais : un côté, deux sections, même section non
+recouverte et texte identique dans les deux sens, recouvrement → conflit nommé, mêmes éditions sans faux
+conflit, repérage par clé — entrées mélangées — et structure divergée → conflit) ;
+`tests/integration/meetings-merge.test.ts` (nouveau, 8 essais : fusion par section avec rev incrémentée et trace
+`{baseRev, mergedOntoRev}`, même section non recouverte, recouvrement → `CONFLICT` + rien d'écrit, base
+introuvable ou perdue à la réouverture → `CONFLICT`, `baseRev` explicite, versions publiées immuables, params
+captés portant `mergedSections` + `rev`/`baseRev` ré-ancrés, rejeu à l'identique sur un second espace et mémoire
+reconstituée au rejeu, `CONFLICT` au rejeu sur révision divergée sans re-fusion, pose du texte transporté).
+`tests/integration/meetings.test.ts` mis à jour : une écriture à révision dépassée **sans modification**
+fusionne en no-op (n'était que `CONFLICT` avant — comportement voulu, rien n'est perdu).
+
+**Vérifié** (worktree `k-afef7f9ea98c`, base `e50759cd`) : `npm.cmd run typecheck` exit 0 (node + web) ;
+`npm.cmd run lint:boundaries` conforme ; `vitest run` : `meetings-merge` unitaire 11/11,
+`meetings-merge` intégration 8/8, `meetings` 13/13, `meetings-edge` 10/10, `meetings-guests` 7/7,
+`meetings-copies` 2/2, `meetings` unitaire 21/21, `capture-declarations` 5/5.
+
+**Limites** — la mémoire des bases vit en mémoire de session (8 révisions/réunion) : hors session, la fusion
+demandée refuse `CONFLICT` + rechargement (arbitrage) ; une régénération entre la lecture et l'enregistrement
+donne presque toujours un conflit de structure ou de contenu (comportement sûr) ; un poste dont l'écriture locale
+non retenue a fait diverger sa révision voit l'opération reçue refusée au rejeu — convergence par le refus au
+point puis réalignement/re-enregistrement (machinerie C4 existante), pas par une fusion au point ; l'écran du
+brouillon (`MinutesPanel.tsx`, responsable C) n'est pas touché par ce lot — il envoie `{rev, sections}` et
+bénéficie de la fusion sans changement, le `mergedSections` reçu au rejeu ne le concerne pas.

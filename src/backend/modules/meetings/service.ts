@@ -33,6 +33,7 @@ import { toIsoDate } from '../../../core/domain/dates';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import { findType, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
 import { buildGuestDocument } from '../../../core/meetings/guest';
+import { mergeMinutesSections } from '../../../core/meetings/merge';
 import { buildMinutes } from '../../../core/meetings/minutes';
 import { buildPreparation, meetingDate } from '../../../core/meetings/preparation';
 import { meetingTypeOf, resolveMeetingsConfig } from '../../../core/meetings/config';
@@ -945,6 +946,35 @@ export class MeetingService {
 
   /* ------------------------------------------------------------ Compte rendu (UC-32) */
 
+  /**
+   * Mémoire bornée des textes du brouillon par révision (R-48, lot L4.6, MA48-9) : base de la fusion à
+   * trois points faite **ici**, au poste qui enregistre. Propre à la session (le service est rattaché à
+   * elle par `session.service`) — réouverture ou réalignement de l'espace : la base est oubliée, la
+   * fusion demandée est refusée `CONFLICT` et le brouillon rechargé, jamais écrasé en silence.
+   * `MINUTES_BASE_KEEP` dernières révisions par réunion ; écrite à chaque texte posé (enregistrement,
+   * régénération, rejeu — chaque poste mémorise ce qu'il a appliqué).
+   */
+  private readonly minutesBase = new Map<string, Map<number, MinutesSection[]>>();
+  private static readonly MINUTES_BASE_KEEP = 8;
+
+  /** Texte du brouillon mémorisé à `rev` ; `null` : base introuvable (éviction, session neuve). */
+  private minutesBaseAt(meetingId: string, rev: number): MinutesSection[] | null {
+    const found = this.minutesBase.get(meetingId)?.get(rev);
+    return found ? found.map((s) => ({ ...s })) : null;
+  }
+
+  /** Mémorise le texte du brouillon à `rev` (borne : les `MINUTES_BASE_KEEP` dernières révisions). */
+  private rememberMinutesBase(meetingId: string, rev: number, sections: MinutesSection[]): void {
+    let mem = this.minutesBase.get(meetingId);
+    if (!mem) {
+      mem = new Map();
+      this.minutesBase.set(meetingId, mem);
+    }
+    mem.set(rev, sections.map((s) => ({ ...s })));
+    const revs = [...mem.keys()].sort((a, b) => b - a);
+    for (const r of revs.slice(MeetingService.MINUTES_BASE_KEEP)) mem.delete(r);
+  }
+
   generateMinutes(meetingId: string): MinutesDraft {
     return this.s.tx(() => {
       const c = this.context(meetingId);
@@ -970,6 +1000,7 @@ export class MeetingService {
       const now = this.s.now();
       const existing = this.draft(meetingId);
       if (existing) {
+        this.rememberMinutesBase(meetingId, existing.rev, existing.sections);
         this.s.db.run(
           'UPDATE meeting_minutes_drafts SET meeting_type = ?, sections = ?, generated_at = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE meeting_id = ?',
           meetingType.key,
@@ -991,24 +1022,87 @@ export class MeetingService {
         );
       }
       this.record(c, 'minutes_generated', `Brouillon du compte rendu généré (${meetingType.label})`);
-      return this.draft(meetingId)!;
+      const draft = this.draft(meetingId)!;
+      this.rememberMinutesBase(meetingId, draft.rev, draft.sections);
+      return draft;
     });
   }
 
-  saveMinutesDraft(params: { meetingId: string; rev: number; sections: { key: string; body: string }[] }): MinutesDraft {
+  /**
+   * Enregistre le brouillon partagé (R-48, lot L4.6, décision MA48-9) :
+   * - `rev` concordante : pose directe, comportement historique (`rev` reste le contrôle optimiste) ;
+   * - `rev` dépassée : fusion à trois points **par section** (`mergeMinutesSections`, `node-diff3`) entre le
+   *   texte mémorisé à `baseRev` — la révision lue au début de l'édition, `rev` à défaut —, les sections
+   *   proposées et le brouillon courant. Base introuvable ou recouvrement dans une même section :
+   *   `CONFLICT` + rechargement, jamais d'écrasement silencieux ;
+   * - l'opération transporte le texte retenu : `mergedSections` est écrit dans les paramètres validés
+   *   avant la capture de la transaction (avec `rev`/`baseRev` ré-ancrés sur la révision fusionnée), et le
+   *   rejeu le pose tel quel — `CONFLICT` si la révision a divergé entre-temps — **jamais une nouvelle
+   *   fusion**. `mergedSections` présent : corps posés tels quels (forme du rejeu), sans refusionner.
+   */
+  saveMinutesDraft(params: {
+    meetingId: string;
+    rev: number;
+    baseRev?: number | undefined;
+    sections: { key: string; body: string }[];
+    mergedSections?: { key: string; body: string }[] | undefined;
+  }): MinutesDraft {
     return this.s.tx(() => {
       const c = this.context(params.meetingId);
       this.assertContentWritable(c);
       const draft = this.draft(params.meetingId);
       if (!draft) throw new PosError('NOT_FOUND', 'Aucun brouillon de compte rendu : générez-le d’abord.');
-      if (draft.rev !== params.rev) {
-        throw new PosError('CONFLICT', 'Le brouillon a été modifié entre-temps. Rechargez-le puis recommencez.', { currentRev: draft.rev, expectedRev: params.rev });
-      }
-      const bodies = new Map(params.sections.map((s) => [s.key, s.body]));
+      // Corps proposés : le texte fusionné transporté par l'opération (`mergedSections`) sinon l'édition.
+      const bodies = new Map((params.mergedSections ?? params.sections).map((s) => [s.key, s.body]));
       const unknown = [...bodies.keys()].filter((k) => !draft.sections.some((s) => s.key === k));
       if (unknown.length) throw new PosError('VALIDATION', `Section inconnue : ${unknown.join(', ')}.`);
-      const sections = draft.sections.map((s) => (bodies.has(s.key) ? { ...s, body: bodies.get(s.key)!.replace(/\s+$/u, '') } : s));
+      let sections: MinutesSection[];
+      let merged: { baseRev: number; ontoRev: number } | null = null;
+      if (draft.rev === params.rev) {
+        sections = draft.sections.map((s) => (bodies.has(s.key) ? { ...s, body: bodies.get(s.key)!.replace(/\s+$/u, '') } : s));
+      } else if (this.s.callInfo().replayed) {
+        // Rejeu : jamais une nouvelle fusion — le texte transporté se pose tel quel quand la révision
+        // concorde ; divergée, il ne s'applique que si le brouillon porte déjà ce contenu (même effet
+        // obtenu autrement), sinon `CONFLICT` — présenté au poste, jamais d'écrasement silencieux.
+        const replayed = draft.sections.map((s) => (bodies.has(s.key) ? { ...s, body: bodies.get(s.key)!.replace(/\s+$/u, '') } : s));
+        if (JSON.stringify(replayed) !== JSON.stringify(draft.sections)) {
+          throw new PosError('CONFLICT', 'Le brouillon a été modifié entre-temps. Rechargez-le puis recommencez.', { currentRev: draft.rev, expectedRev: params.rev });
+        }
+        // Contenu déjà présent : l'effet de l'opération est tenu ; l'événement d'historique écrit à
+        // l'origine est reproduit ici (données de la fusion portées par les paramètres ré-ancrés).
+        this.record(
+          c,
+          'minutes_edited',
+          params.baseRev === undefined ? 'Brouillon du compte rendu corrigé' : `Brouillon du compte rendu corrigé (éditions simultanées fusionnées depuis la révision ${params.baseRev})`,
+          params.baseRev === undefined ? {} : { baseRev: params.baseRev, mergedOntoRev: params.rev },
+        );
+        return draft;
+      } else {
+        const baseRev = params.baseRev ?? params.rev;
+        const base = this.minutesBaseAt(params.meetingId, baseRev);
+        if (!base) {
+          throw new PosError('CONFLICT', 'Le brouillon a été modifié entre-temps. Rechargez-le puis recommencez.', { currentRev: draft.rev, expectedRev: params.rev, baseRev });
+        }
+        const baseBody = new Map(base.map((s) => [s.key, s.body]));
+        const result = mergeMinutesSections(
+          draft.sections.map((s) => ({ key: s.key, body: baseBody.get(s.key) ?? s.body })),
+          draft.sections.map((s) => ({ key: s.key, body: (bodies.get(s.key) ?? baseBody.get(s.key) ?? s.body).replace(/\s+$/u, '') })),
+          draft.sections.map((s) => ({ key: s.key, body: s.body })),
+        );
+        if ('conflict' in result) {
+          throw new PosError('CONFLICT', `Le brouillon a été modifié entre-temps sur la même partie (section « ${result.conflict.section} »). Rechargez-le puis recommencez.`, {
+            currentRev: draft.rev,
+            expectedRev: params.rev,
+            baseRev,
+            section: result.conflict.section,
+          });
+        }
+        const mergedBody = new Map(result.text.map((s) => [s.key, s.body]));
+        sections = draft.sections.map((s) => ({ ...s, body: mergedBody.get(s.key) ?? s.body }));
+        merged = { baseRev, ontoRev: draft.rev };
+      }
       if (JSON.stringify(sections) === JSON.stringify(draft.sections)) return draft;
+      this.rememberMinutesBase(params.meetingId, draft.rev, draft.sections);
       this.s.db.run(
         'UPDATE meeting_minutes_drafts SET sections = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE meeting_id = ?',
         JSON.stringify(sections),
@@ -1016,8 +1110,22 @@ export class MeetingService {
         this.s.actor.name,
         params.meetingId,
       );
-      this.record(c, 'minutes_edited', 'Brouillon du compte rendu corrigé');
-      return this.draft(params.meetingId)!;
+      const saved = this.draft(params.meetingId)!;
+      this.rememberMinutesBase(params.meetingId, saved.rev, saved.sections);
+      // Texte retenu transporté par l'opération (posé tel quel au rejeu, jamais refusionné) ; `rev` et
+      // `baseRev` ré-ancrés sur la révision fusionnée pour que les postes à cette révision posent aussi.
+      params.mergedSections = saved.sections.map((s) => ({ key: s.key, body: s.body }));
+      if (merged) {
+        params.baseRev = merged.baseRev;
+        params.rev = merged.ontoRev;
+      }
+      this.record(
+        c,
+        'minutes_edited',
+        merged ? `Brouillon du compte rendu corrigé (éditions simultanées fusionnées depuis la révision ${merged.baseRev})` : 'Brouillon du compte rendu corrigé',
+        merged ? { baseRev: merged.baseRev, mergedOntoRev: merged.ontoRev } : {},
+      );
+      return saved;
     });
   }
 
