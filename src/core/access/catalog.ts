@@ -240,6 +240,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'meetings.removeParticipant': w('Retirer un participant', 'meetings', entity()),
   'meetings.addAttachment': w('Joindre un fichier à une réunion', 'meetings', item('meetingId'), { sources: ['sourcePath'] }),
   'meetings.removeAttachment': w('Retirer une pièce jointe', 'meetings', entity()),
+  // Réparation propre au poste (REP-20261009-2130) : aucune donnée synchronisée modifiée, écriture pour la permission.
+  'meetings.restoreAttachmentFile': w('Rétablir le fichier d’une pièce jointe', 'meetings', entity()),
   'meetings.checkProposal': r('Contrôler une proposition de réunion', 'meetings', item('meetingId')),
   'meetings.createProposal': w('Créer une proposition depuis une réunion', 'meetings', item('meetingId')),
   'meetings.acceptProposal': w('Accepter une proposition de réunion', 'meetings', entity()),
