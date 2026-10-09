@@ -8,6 +8,7 @@ import type { Actor, FieldValues, LinkEnd, ModuleCell, Project, WorkspaceOpening
 import type { Issue, PosErrorData } from '../../core/contracts/errors';
 import type { GuestMeetingDocument } from '../../core/contracts/api/meetings';
 import type { MethodDefinition } from '../../core/contracts/method';
+import type { PartialItemDocument, PartialProjectDocument } from '../../core/sync';
 import type { Migration } from '../db/migrations';
 import type { Db } from '../db/sqlite';
 import type { BackendApp } from '../app/backend-app';
@@ -377,6 +378,26 @@ export interface LinkEndPorts {
   linkEnd(session: WorkspaceSession, itemId: string): LinkEnd | null;
 }
 
+/**
+ * Port de lecture des **copies partielles** détenues par le poste (lot L5-3, REP-20261009-0930 point 2 —
+ * additif minimal autorisé, précédent `MeetingGuestPorts`/`LinkEndPorts`) : fourni par le module `sync`, seul
+ * lecteur de `sync_copy_documents` (table propre au poste, écrite par la synchronisation seule — lot L2-f), et
+ * consulté par le noyau quand la ligne réelle est absente (`projects.get`/`list`, `items.get`/`list`). Le réel
+ * prime toujours ; sans le port, comportement antérieur (`NOT_FOUND` ou liste inchangée). **Lecture seule** :
+ * aucune méthode d'écriture ne vise les tables des copies ; les documents rendus sont validés par les schémas
+ * du protocole 2 (fail-closed : une ligne corrompue lève `INTERNAL`, jamais une absence silencieuse).
+ */
+export interface StationCopiesPorts {
+  /** Copie partielle d'un projet (document `project` du tirage v2) ; `null` si le poste n'en détient pas. */
+  projectCopy(session: WorkspaceSession, projectId: string): PartialProjectDocument | null;
+  /** Copies partielles de projets détenues par le poste (tous les documents `project`), ordre déterministe. */
+  projectCopies(session: WorkspaceSession): readonly PartialProjectDocument[];
+  /** Copie partielle d'un objet (document `item`) ; `null` si le poste n'en détient pas. */
+  itemCopy(session: WorkspaceSession, itemId: string): PartialItemDocument | null;
+  /** Objets détenus en copie partielle d'un projet donné (documents `item` dont `projectId` vaut celui demandé). */
+  itemCopies(session: WorkspaceSession, projectId: string): readonly PartialItemDocument[];
+}
+
 /* ------------------------------------------------------------------ Contenus : fichiers gérés (C5) et partages (ADR-K8) */
 
 /*
@@ -644,6 +665,11 @@ export interface BackendModule {
   meetingGuests?: MeetingGuestPorts;
   /** Port de l'extrémité de remplacement des liens pour le point (lot L5-2, gel §D8) ; à fournir par le module noyau. */
   linkEnds?: LinkEndPorts;
+  /**
+   * Port de lecture des copies partielles détenues par le poste (lot L5-3, REP-20261009-0930 point 2) ; fourni
+   * par le seul module `sync`, consulté par le noyau quand la ligne réelle est absente.
+   */
+  stationCopies?: StationCopiesPorts;
 }
 
 /** Contrôleurs des blocs de modules d'une définition de méthode, par identifiant de module. */

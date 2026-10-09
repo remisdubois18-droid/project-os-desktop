@@ -1,9 +1,128 @@
 /** Gestionnaires de l'API du noyau : traduction directe vers les services. */
-import type { CoreApi } from '../../../core/contracts/api';
+import type { ApiParsedParams, CoreApi } from '../../../core/contracts/api';
+import type { Item, ProjectDetail, ProjectSummary, TransitionOption } from '../../../core/contracts/entities';
+import { PosError } from '../../../core/contracts/errors';
 import type { Handlers, ModuleContext } from '../types';
+import { itemFromCopy } from './items';
+import { projectDetailFromCopy, projectSummaryFromCopy } from './projects';
 
+/**
+ * Copies partielles lues par le noyau (lot L5-3, REP-20261009-0930, C-7 option A) : quand la ligne réelle est
+ * absente (`projects`/`items`), le port `stationCopies` du module `sync` est consulté — jamais l'inverse (le
+ * réel prime, D4). Sans port déclaré : comportement antérieur (`NOT_FOUND`, liste inchangée). Les copies sont
+ * en **lecture seule** : une écriture qui vise une ligne absente mais détenue en copie est refusée `FORBIDDEN`
+ * (« copie reçue, en lecture seule ») ; une absence sans copie garde le `NOT_FOUND` antérieur.
+ */
 export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi & string> {
   const s = () => ctx.requireSession();
+  /** Port des copies détenues par ce poste ; `null` sans module qui le fournit (pas de `sync` monté). */
+  const copies = ctx.app.modules.find((m) => m.stationCopies)?.stationCopies ?? null;
+
+  /** Identifiant porté par le `NOT_FOUND` du noyau (`details.id`) ; `undefined` pour toute autre erreur. */
+  const missingId = (e: unknown): string | undefined => {
+    if (!PosError.is(e) || e.code !== 'NOT_FOUND') return undefined;
+    const id = (e.details as { id?: unknown } | undefined)?.id;
+    return typeof id === 'string' ? id : undefined;
+  };
+
+  /** `projects.list` : projets réels, puis les projets détenus en copie partielle (ordre : nom puis identifiant). */
+  const projectsList = (p: ApiParsedParams<'projects.list'>): ProjectSummary[] => {
+    const session = s();
+    const rows = session.projects.list(p ?? {});
+    if (!copies) return rows;
+    const present = new Set(rows.map((r) => r.id));
+    const extras = copies
+      .projectCopies(session)
+      .filter((d) => !present.has(d.projectId))
+      .map((d) => projectSummaryFromCopy(session, d, copies.itemCopies(session, d.projectId).length))
+      .filter((r) => !p?.status || p.status.includes(r.status))
+      .sort((a, b) => a.name.localeCompare(b.name, 'fr') || a.id.localeCompare(b.id));
+    return [...rows, ...extras];
+  };
+
+  /** `projects.get` : le détail réel, ou la copie détenue quand le projet est absent de `projects`. */
+  const projectDetail = (id: string): ProjectDetail => {
+    const session = s();
+    try {
+      return session.projects.detail(id);
+    } catch (e) {
+      if (missingId(e) === id) {
+        const doc = copies?.projectCopy(session, id);
+        if (doc) return projectDetailFromCopy(session, doc);
+      }
+      throw e;
+    }
+  };
+
+  /** `items.get` : l'objet réel, ou sa copie détenue quand il est absent d'`items`. */
+  const itemGet = (id: string): Item => {
+    const session = s();
+    try {
+      return session.items.get(id);
+    } catch (e) {
+      if (missingId(e) === id) {
+        const doc = copies?.itemCopy(session, id);
+        if (doc) return itemFromCopy(doc);
+      }
+      throw e;
+    }
+  };
+
+  /**
+   * `items.list` : les objets réels du projet ; projet absent de `projects` → les seuls objets détenus en
+   * copie de ce projet (filtres `typeKeys`/`ids` identiques) — `[]` si le projet est détenu en copie sans
+   * objet, `NOT_FOUND` antérieur si rien n'est détenu du tout.
+   */
+  const itemsList = (p: ApiParsedParams<'items.list'>): Item[] => {
+    const session = s();
+    try {
+      return session.items.list(p);
+    } catch (e) {
+      if (missingId(e) === p.projectId && copies) {
+        const docs = copies.itemCopies(session, p.projectId);
+        if (docs.length > 0 || copies.projectCopy(session, p.projectId)) {
+          return docs
+            .filter((d) => !p.typeKeys || p.typeKeys.includes(d.typeKey))
+            .filter((d) => !p.ids || p.ids.includes(d.id))
+            .map(itemFromCopy)
+            .sort((a, b) => a.typeKey.localeCompare(b.typeKey) || a.ref.localeCompare(b.ref, 'fr', { numeric: true }));
+        }
+      }
+      throw e;
+    }
+  };
+
+  /**
+   * `items.availableTransitions` : un objet en copie n'a pas de workflow calculable ici — liste vide plutôt
+   * qu'un `NOT_FOUND` qui contredirait `items.get`.
+   */
+  const itemTransitions = (id: string): TransitionOption[] => {
+    const session = s();
+    try {
+      return session.items.availableTransitions(id);
+    } catch (e) {
+      if (missingId(e) === id && copies?.itemCopy(session, id)) return [];
+      throw e;
+    }
+  };
+
+  /**
+   * Écriture refusée quand la ligne visée est absente des tables réelles mais détenue en copie : `FORBIDDEN`
+   * « lecture seule » au lieu du `NOT_FOUND` — la copie n'est jamais une cible d'écriture (REP point 3).
+   */
+  const write = <T>(fn: () => T): T => {
+    try {
+      return fn();
+    } catch (e) {
+      const id = missingId(e);
+      if (id !== undefined && copies) {
+        if (copies.itemCopy(s(), id)) throw new PosError('FORBIDDEN', 'Cet élément n’existe sur ce poste que comme copie reçue, en lecture seule.', { copy: id });
+        if (copies.projectCopy(s(), id)) throw new PosError('FORBIDDEN', 'Ce projet n’existe sur ce poste que comme copie reçue, en lecture seule.', { copy: id });
+      }
+      throw e;
+    }
+  };
+
   return {
     'app.info': () => ctx.app.info(),
     'app.startup': () => ctx.app.startupStatus(),
@@ -31,22 +150,22 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'methods.reinstate': (p) => s().methods.reinstate(p.key, p.version),
     'methods.importDefinition': (p) => s().methods.importDefinition(p.definition),
 
-    'projects.list': (p) => s().projects.list(p ?? {}),
-    'projects.get': (p) => s().projects.detail(p.id),
+    'projects.list': (p) => projectsList(p),
+    'projects.get': (p) => projectDetail(p.id),
     'projects.columnValues': (p) => s().projects.columnValues(p.projectId, p.keys),
     'projects.create': (p) => s().projects.create(p),
-    'projects.update': (p) => s().projects.update(p),
+    'projects.update': (p) => write(() => s().projects.update(p)),
     'projects.migrationPlan': (p) => s().projectMigrations.plan(p.id, p.toVersion),
-    'projects.migrate': (p) => s().projectMigrations.migrate(p),
+    'projects.migrate': (p) => write(() => s().projectMigrations.migrate(p)),
     'projects.migrations': (p) => s().projectMigrations.list(p.id),
-    'projects.revertMigration': (p) => s().projectMigrations.revert(p),
+    'projects.revertMigration': (p) => write(() => s().projectMigrations.revert(p)),
     'projects.closureOverview': (p) => s().phases.closureOverview(p.id),
-    'projects.close': (p) => s().phases.close(p),
-    'projects.reopen': (p) => s().phases.reopen(p),
-    'projects.archive': (p) => s().phases.archive(p),
-    'projects.unarchive': (p) => s().phases.unarchive(p),
+    'projects.close': (p) => write(() => s().phases.close(p)),
+    'projects.reopen': (p) => write(() => s().phases.reopen(p)),
+    'projects.archive': (p) => write(() => s().phases.archive(p)),
+    'projects.unarchive': (p) => write(() => s().phases.unarchive(p)),
     'baselines.list': (p) => s().baselines.list(p.projectId),
-    'baselines.capture': (p) => s().baselines.capture(p),
+    'baselines.capture': (p) => write(() => s().baselines.capture(p)),
     // Coût prévu (EC-55) : rendu seulement si le compte peut lire le budget du projet (revue MC10-R-6) ; décision lue
     // dans l'aperçu des permissions du compte (`access.myPermissions`), qui n'écrit aucune trace de refus (MC11-R-1) ;
     // sinon `budget: null`, `budgetCaptured` inchangé.
@@ -59,27 +178,27 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
       return budget && (budget.decision === 'always' || budget.decision === 'granted') ? r : { ...r, budget: null };
     },
     'phases.overview': (p) => s().phases.overview(p.projectId),
-    'phases.decide': (p) => s().phases.decide(p),
-    'phases.plan': (p) => s().phases.plan(p),
-    'phases.assignRole': (p) => s().phases.assignRole(p),
+    'phases.decide': (p) => write(() => s().phases.decide(p)),
+    'phases.plan': (p) => write(() => s().phases.plan(p)),
+    'phases.assignRole': (p) => write(() => s().phases.assignRole(p)),
 
-    'items.list': (p) => s().items.list(p),
-    'items.get': (p) => s().items.get(p.id),
-    'items.create': (p) => s().items.create(p),
-    'items.update': (p) => s().items.update(p),
-    'items.availableTransitions': (p) => s().items.availableTransitions(p.id),
-    'items.transition': (p) => s().items.transition(p),
-    'items.delete': (p) => s().items.delete(p),
-    'items.restore': (p) => s().items.restore(p),
+    'items.list': (p) => itemsList(p),
+    'items.get': (p) => itemGet(p.id),
+    'items.create': (p) => write(() => s().items.create(p)),
+    'items.update': (p) => write(() => s().items.update(p)),
+    'items.availableTransitions': (p) => itemTransitions(p.id),
+    'items.transition': (p) => write(() => s().items.transition(p)),
+    'items.delete': (p) => write(() => s().items.delete(p)),
+    'items.restore': (p) => write(() => s().items.restore(p)),
 
     'links.list': (p) => s().links.list(p),
-    'links.create': (p) => s().links.create(p),
-    'links.delete': (p) => s().links.delete(p.id),
+    'links.create': (p) => write(() => s().links.create(p)),
+    'links.delete': (p) => write(() => s().links.delete(p.id)),
 
     'proposals.list': (p) => s().proposals.list(p),
-    'proposals.create': (p) => s().proposals.create(p),
-    'proposals.accept': (p) => s().proposals.accept(p),
-    'proposals.reject': (p) => s().proposals.reject(p),
+    'proposals.create': (p) => write(() => s().proposals.create(p)),
+    'proposals.accept': (p) => write(() => s().proposals.accept(p)),
+    'proposals.reject': (p) => write(() => s().proposals.reject(p)),
 
     'history.list': (p) => s().history.list(p ?? {}),
   };
