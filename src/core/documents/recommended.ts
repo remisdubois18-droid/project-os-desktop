@@ -12,13 +12,18 @@ export const RECOMMENDED_DOCUMENT_TYPE: ObjectTypeDef = {
   label: 'Document',
   pluralLabel: 'Documents',
   refPrefix: 'DOC',
-  description: 'Document géré (module Documents) : généré depuis un modèle ou importé, versionné. Exemple modifiable.',
+  description: 'Document généré depuis un modèle ou importé, puis versionné (note de cadrage, compte rendu…). Configuration d’exemple, modifiable dans le Studio.',
   traits: ['document'],
   workflow: 'document',
   fields: [
-    { key: 'redacteur', label: 'Rédacteur', type: 'person' },
-    { key: 'echeance', label: 'Échéance', type: 'date' },
-    { key: 'description', label: 'Description', type: 'longtext' },
+    { key: 'redacteur', label: 'Rédacteur', type: 'person', description: 'Personne qui écrit le document. Exemple : « Alex Durand ».' },
+    { key: 'echeance', label: 'Échéance', type: 'date', description: 'Date limite de rédaction ou de validation. Exemple : « 19/10/2026 ».' },
+    {
+      key: 'description',
+      label: 'Description',
+      type: 'longtext',
+      description: 'Rôle ou contenu du document. Exemple : « note qui présente les objectifs du projet ».',
+    },
   ],
   roles: { assignee: 'redacteur', due: 'echeance', description: 'description' },
 };
