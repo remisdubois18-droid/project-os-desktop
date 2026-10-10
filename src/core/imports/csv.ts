@@ -60,12 +60,31 @@ export const CSV_MAX_RECORD_CELLS = 20_000;
  */
 export const CSV_MAX_RECORD_CELLS_WIDE = 100_000;
 
+/**
+ * Cellules cumulées en lecture non bornée (revue CH-60, constat « CSV lignes larges ») : `parseCsv` bornait chaque
+ * enregistrement (`CSV_MAX_RECORD_CELLS*`) et le nombre d'enregistrements (`maxRecords`), mais pas leur produit — 524
+ * lignes de 20 000 cellules coûtaient environ 145 Mo, lus en entier par la lecture MPX. 5 000 000 : la borne du
+ * tableau lu (`TABLE_MAX_CELLS`), au-delà de laquelle le tableau est de toute façon refusé ; lire davantage de
+ * cellules ne servirait à rien. Ne s'applique qu'aux lectures qui ne demandent ni `maxRecords` ni `maxTotalCells`
+ * (MPX borne le sien explicitement) ; la détection du séparateur lit 64 Kio au plus et n'atteint jamais la borne.
+ * Choix réversible, à revoir.
+ */
+export const CSV_MAX_TOTAL_CELLS = 5_000_000;
+
 /** Refus d'un enregistrement de plus de `max` cellules : numéro de ligne, séparateur et limite, aucun contenu du fichier. */
 const recordTooWide = (line: number, delimiter: ImportDelimiter, max: number): PosError =>
   new PosError(
     'VALIDATION',
     `La ligne ${line} compte plus de ${formatCount(max)} valeurs (séparateur : ${DELIMITER_LABELS[delimiter]}) : la limite est de ${formatCount(max)} par ligne. Vérifiez le séparateur ; sinon, retirez les valeurs ou séparateurs en trop.`,
     { line, maxRecordCells: max },
+  );
+
+/** Refus d'un texte de plus de `max` cellules au total (lecture non bornée) : ligne où la lecture s'arrête, aucun contenu. */
+const fileTooWide = (line: number, delimiter: ImportDelimiter, max: number): PosError =>
+  new PosError(
+    'VALIDATION',
+    `Le fichier compte plus de ${formatCount(max)} valeurs au total (séparateur : ${DELIMITER_LABELS[delimiter]}, atteint à la ligne ${formatCount(line)}) : il est trop grand pour être lu en entier. Découpez-le en plusieurs fichiers.`,
+    { line, maxTotalCells: max },
   );
 
 /**
@@ -80,15 +99,21 @@ const recordTooWide = (line: number, delimiter: ImportDelimiter, max: number): P
  * dépasse la borne, sans lire la suite de la ligne. Toujours une borne par défaut : `CSV_MAX_RECORD_CELLS` en lecture
  * bornée (`maxRecords` donné : import et connecteurs), `CSV_MAX_RECORD_CELLS_WIDE` sinon (lecture MPX, détection du
  * séparateur) ; seul un `maxRecordCells` explicite la change ou la lève (`Infinity`).
+ * `maxTotalCells` (CH-60) : cellules cumulées de tous les enregistrements lus ; la lecture s'arrête à la borne et le
+ * résultat porte `truncated` (et `blankTail` si le reste du texte est sans valeur). Sans `maxTotalCells` ni
+ * `maxRecords`, la borne par défaut `CSV_MAX_TOTAL_CELLS` s'applique et son dépassement est refusé (`VALIDATION`),
+ * jamais tronqué en silence — l'appelant d'une lecture non bornée n'a aucun signal à consommer.
  */
 export function parseCsv(
   text: string,
   delimiter: ImportDelimiter,
-  opts: { raw?: boolean; maxRecords?: number; maxRecordCells?: number } = {},
+  opts: { raw?: boolean; maxRecords?: number; maxRecordCells?: number; maxTotalCells?: number } = {},
 ): CsvParseResult {
   const maxCells = opts.maxRecordCells ?? (opts.maxRecords !== undefined ? CSV_MAX_RECORD_CELLS : CSV_MAX_RECORD_CELLS_WIDE);
+  const maxTotal = opts.maxTotalCells ?? (opts.maxRecords === undefined ? CSV_MAX_TOTAL_CELLS : Number.POSITIVE_INFINITY);
   const records: CsvRecord[] = [];
   const issues: CsvIssue[] = [];
+  let total = 0; // cellules des enregistrements déjà lus
   let cells: string[] = [];
   let from = 0; // début du texte du champ courant non encore repris (après le guillemet fermant, s'il y en a un)
   let head = ''; // partie entre guillemets du champ courant, décodée
@@ -129,6 +154,7 @@ export function parseCsv(
   const endRecord = (end: string) => {
     endCell();
     records.push(opts.raw ? { line: recordLine, cells, raw: text.slice(recordStart, i), end } : { line: recordLine, cells });
+    total += cells.length;
     cells = [];
   };
 
@@ -189,6 +215,13 @@ export function parseCsv(
       recordLine = line;
       if (opts.maxRecords !== undefined && records.length >= opts.maxRecords && i < n) {
         return { records, issues, truncated: true, ...(blankRest(text, i, delimiter) ? { blankTail: true as const } : {}) };
+      }
+      // Borne cumulée : explicite → lecture arrêtée signalée (`truncated`) ; défaut de la lecture non bornée → refus.
+      if (total >= maxTotal && i < n) {
+        if (opts.maxTotalCells !== undefined) {
+          return { records, issues, truncated: true, ...(blankRest(text, i, delimiter) ? { blankTail: true as const } : {}) };
+        }
+        throw fileTooWide(recordLine, delimiter, maxTotal);
       }
       continue;
     }

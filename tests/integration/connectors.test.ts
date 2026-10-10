@@ -112,6 +112,27 @@ describe('connexion', () => {
     });
     expect(await snapshot()).toEqual(before);
   });
+
+  it('colonne enregistrée renommée par la numérotation des doublons : rapprochement normalisé annoncé, jamais basculé en silence (MC17-EC58-7, MC16-EC58-2)', async () => {
+    // En-têtes ne différant que par la casse : la numérotation renomme le littéral « STATUT (2) » en « STATUT (2) (2) » ;
+    // la résolution par nom normalisé lirait alors « statut (2) » à sa place. Le problème est annoncé dans le plan.
+    writeFileSync(file, 'Ref;Titre;statut (2);STATUT (2)\r\nA-1;Un;x;y\r\n');
+    const cfg: SpreadsheetConfig = {
+      typeKey: 'action',
+      idColumn: 'Ref',
+      fields: [
+        { target: 'title', column: 'Titre', master: 'project' },
+        { target: 'state', column: 'STATUT (2)', master: 'file' },
+      ],
+    };
+    const c = await connect(cfg);
+    const a = await analyse(c.id);
+    expect(a.problems).toEqual([expect.stringContaining('La colonne « STATUT (2) » est absente du fichier sous ce nom exact ; elle est rapprochée de « statut (2) » (casse ou accents près)')]);
+    // En-tête littéralement identique à la colonne enregistrée : aucun problème ajouté.
+    writeFileSync(file, 'Ref;Titre;STATUT (2)\r\nA-1;Un;x\r\n');
+    const b = await analyse(c.id);
+    expect(b.problems).toEqual([]);
+  });
 });
 
 describe('tableur d’échange', () => {
