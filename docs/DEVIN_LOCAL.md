@@ -50,6 +50,11 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/devin-local.ps1 -A
 Elle exécute `npm.cmd ci --no-audit --no-fund`, l'installateur du moteur Electron puis `npm.cmd run build`.
 `npm ci` seul n'a pas installé l'exécutable Electron 44 dans l'environnement constaté ; le lanceur exécute donc
 explicitement `node node_modules/electron/install.js`.
+
+Le moteur de transcription local (R-34, sherpa-onnx + Whisper small int8) télécharge ses modèles (~390 Mo)
+dans `build/engine/` — dossier local non suivi — par `npm run fetch:local-stt` (empreintes sha256 épinglées
+dans `scripts/fetch-local-stt.mjs`) ; c'est un prérequis de `npm run dist:win` et de l'auto-test « Tester le
+moteur embarqué » dans Fournisseurs.
 Ne pas préparer pendant que des tests, un build ou l'application du même clone utilisent `node_modules` :
 Windows peut verrouiller les composants natifs. Fermer uniquement les processus de ce clone avant de recommencer.
 Les lanceurs partagent un verrou local : une préparation, un démarrage et une vérification ne peuvent pas tourner

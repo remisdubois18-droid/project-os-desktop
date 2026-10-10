@@ -59,7 +59,17 @@ interface ProposalSource {
   sourceExcerpt?: string | null | undefined;
 }
 export type ProposalCreateParams =
-  | (ProposalSource & { kind?: 'create' | undefined; targetTypeKey: string; payload: { title: string; fields?: FieldValues | undefined } })
+  | (ProposalSource & {
+      kind?: 'create' | undefined;
+      /**
+       * Identifiant imposé à la création (EC-54 : celui du brouillon, porté par les paramètres de
+       * `recordingShares.publishProposals`, identique sur tous les postes) ; sinon créé par `newEntityId()` et imposé
+       * au rejeu par `createdIds`.
+       */
+      id?: string | undefined;
+      targetTypeKey: string;
+      payload: { title: string; fields?: FieldValues | undefined };
+    })
   | (ProposalSource & { kind: 'update'; itemId: string; baseRev: number; payload: { title?: string | undefined; fields?: FieldValues | undefined } })
   | (ProposalSource & { kind: 'transition'; itemId: string; baseRev: number; to: string });
 
@@ -195,7 +205,7 @@ export class ProposalService {
         proposalKind: kind,
       });
       const sourceLabel = this.s.callInfo().service?.label?.trim().slice(0, 500) || null;
-      const id = this.s.newEntityId();
+      const id = params.kind === 'update' || params.kind === 'transition' ? this.s.newEntityId() : (params.id ?? this.s.newEntityId());
       this.s.db.run(
         `INSERT INTO proposals (id, project_id, source_kind, source_id, source_excerpt, target_type_key, payload, status, created_at, created_by, kind, target_item_id, base_rev, expected, to_state, source_label)
          VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?)`,

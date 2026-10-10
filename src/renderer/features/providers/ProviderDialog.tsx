@@ -52,6 +52,7 @@ export function ProviderDialog({
   onSaved: (c: ProviderConfig) => void;
 }) {
   const uid = useId();
+  const embedded = descriptor.transcriptionProtocol === 'local-sherpa';
   const [current, setCurrent] = useState<ProviderConfig | null>(config);
   const [label, setLabel] = useState(config?.label ?? descriptor.label);
   const [baseUrl, setBaseUrl] = useState(config?.baseUrl ?? descriptor.defaultBaseUrl ?? '');
@@ -148,10 +149,14 @@ export function ProviderDialog({
         <FormField label="Nom" htmlFor={`${uid}-label`}>
           <input id={`${uid}-label`} value={label} onChange={(e) => setLabel(e.target.value)} />
         </FormField>
-        <FormField label="Adresse du point d’accès" htmlFor={`${uid}-url`} hint={descriptor.defaultBaseUrl ? `Proposée : ${descriptor.defaultBaseUrl} (à vérifier)` : 'À saisir.'}>
-          <input id={`${uid}-url`} value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://…" />
-        </FormField>
-        {(insecure || allowInsecure) && (
+        {embedded ? (
+          <p className="muted small">Moteur embarqué : la transcription se fait sur ce poste, sans adresse ni clé ; le modèle est celui livré avec l’application.</p>
+        ) : (
+          <FormField label="Adresse du point d’accès" htmlFor={`${uid}-url`} hint={descriptor.defaultBaseUrl ? `Proposée : ${descriptor.defaultBaseUrl} (à vérifier)` : 'À saisir.'}>
+            <input id={`${uid}-url`} value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://…" />
+          </FormField>
+        )}
+        {!embedded && (insecure || allowInsecure) && (
           <label className="providers-check">
             <input type="checkbox" checked={allowInsecure} onChange={(e) => setAllowInsecure(e.target.checked)} /> Liaison non chiffrée (http) vers un autre poste acceptée : les données et la clé y circulent en clair.
           </label>
@@ -161,6 +166,7 @@ export function ProviderDialog({
             <input id={`${uid}-apiv`} value={apiVersion} onChange={(e) => setApiVersion(e.target.value)} />
           </FormField>
         )}
+        {!embedded && (
         <FormField
           label={descriptor.protocol === 'azure-openai' ? 'Déploiement (modèle)' : 'Modèle'}
           htmlFor={`${uid}-model`}
@@ -175,7 +181,8 @@ export function ProviderDialog({
             ))}
           </datalist>
         </FormField>
-        {model.trim() && !selected && current && (
+        )}
+        {!embedded && model.trim() && !selected && current && (
           <Button size="sm" disabled={busy} onClick={addManualModel}>
             Ajouter « {model.trim()} » à la liste (saisie explicite)
           </Button>
@@ -216,17 +223,21 @@ export function ProviderDialog({
             </tbody>
           </table>
         )}
-        <div className="providers-row">
-          <FormField label="Délai maximal (secondes)" htmlFor={`${uid}-timeout`} hint="Par défaut : 60.">
-            <input id={`${uid}-timeout`} type="number" min={1} max={600} value={timeoutSeconds} onChange={(e) => setTimeoutSeconds(e.target.value)} />
-          </FormField>
-          <FormField label="Jetons produits au plus" htmlFor={`${uid}-tokens`} hint="Par défaut : 2048.">
-            <input id={`${uid}-tokens`} type="number" min={16} value={maxTokens} onChange={(e) => setMaxTokens(e.target.value)} />
-          </FormField>
-        </div>
-        <FormField label="Coûts et limites" htmlFor={`${uid}-cost`} hint="À saisir d’après les conditions du fournisseur ; affiché « inconnu » sinon (jamais estimé par Project OS).">
-          <textarea id={`${uid}-cost`} rows={2} value={costNote} onChange={(e) => setCostNote(e.target.value)} />
-        </FormField>
+        {!embedded && (
+          <>
+            <div className="providers-row">
+              <FormField label="Délai maximal (secondes)" htmlFor={`${uid}-timeout`} hint="Par défaut : 60.">
+                <input id={`${uid}-timeout`} type="number" min={1} max={600} value={timeoutSeconds} onChange={(e) => setTimeoutSeconds(e.target.value)} />
+              </FormField>
+              <FormField label="Jetons produits au plus" htmlFor={`${uid}-tokens`} hint="Par défaut : 2048.">
+                <input id={`${uid}-tokens`} type="number" min={16} value={maxTokens} onChange={(e) => setMaxTokens(e.target.value)} />
+              </FormField>
+            </div>
+            <FormField label="Coûts et limites" htmlFor={`${uid}-cost`} hint="À saisir d’après les conditions du fournisseur ; affiché « inconnu » sinon (jamais estimé par Project OS).">
+              <textarea id={`${uid}-cost`} rows={2} value={costNote} onChange={(e) => setCostNote(e.target.value)} />
+            </FormField>
+          </>
+        )}
 
         <fieldset className="providers-key">
           <legend>Clé du fournisseur (coffre du poste)</legend>
@@ -288,8 +299,12 @@ export function ProviderDialog({
         </fieldset>
 
         <fieldset className="providers-key">
-          <legend>Test de connexion</legend>
-          <p className="muted small">Appel réseau explicite : liste des modèles si le protocole la fournit, puis un court message fixe au modèle choisi (aucune donnée de l’espace).</p>
+          <legend>{embedded ? 'Auto-test du moteur embarqué' : 'Test de connexion'}</legend>
+          <p className="muted small">
+            {embedded
+              ? 'Chargement du moteur et des modèles livrés, puis inférence sur un court silence généré — aucun appel réseau, aucune donnée de l’espace. Peut durer une minute.'
+              : 'Appel réseau explicite : liste des modèles si le protocole la fournit, puis un court message fixe au modèle choisi (aucune donnée de l’espace).'}
+          </p>
           <Button
             disabled={busy}
             onClick={() =>
@@ -303,7 +318,7 @@ export function ProviderDialog({
               })
             }
           >
-            {busy ? 'Test en cours…' : 'Tester la connexion'}
+            {busy ? 'Test en cours…' : embedded ? 'Tester le moteur embarqué' : 'Tester la connexion'}
           </Button>
           {test && <TestSteps test={test} />}
         </fieldset>

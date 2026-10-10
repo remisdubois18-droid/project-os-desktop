@@ -1,0 +1,146 @@
+/**
+ * Pilote du moteur de transcription local (R-34, CH-T) : lance `src/backend/stt-worker.ts` en processus séparé
+ * (`child_process.fork` — Node dans les tests, `ELECTRON_RUN_AS_NODE=1` sous le binaire Electron), une transcription
+ * à la fois, délai borné, aucun réseau. Le modèle et le VAD vivent dans le dossier moteur :
+ * `engine/models/whisper-small/` et `engine/vad/` (installateur : `resources/engine/` ; développement :
+ * `build/engine/`). Remplaçables par `POS_STT_ENGINE_DIR` et `POS_STT_WORKER` (essais, moteur factice).
+ */
+import { fork, type ChildProcess } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { LOCAL_STT_DEFAULT_TIMEOUT_MS, LOCAL_STT_MODEL_FILES, LOCAL_STT_VAD_FILE } from '../../../core/providers/localStt';
+
+export interface LocalSttJob {
+  wavPath: string;
+  language: string | null;
+  maxSeconds: number;
+  threads: number;
+}
+
+export interface LocalSttOutput {
+  text: string;
+  segments: { startMs: number; endMs: number; text: string; speaker: null }[];
+  language: string | null;
+  seconds: number;
+}
+
+export class LocalSttError extends Error {
+  constructor(
+    readonly kind: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'LocalSttError';
+  }
+}
+
+/** Dossier moteur : variable d'essai, sinon `resources/engine` (installateur), sinon `build/engine` (dépôt). */
+export function engineDir(): string {
+  if (process.env.POS_STT_ENGINE_DIR) return process.env.POS_STT_ENGINE_DIR;
+  const res = (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath;
+  if (res && existsSync(join(res, 'engine', 'models'))) return join(res, 'engine');
+  return join(process.cwd(), 'build', 'engine');
+}
+
+/** Script du processus de travail : variable d'essai, sinon à côté du dossier moteur, sinon `dist/` du dépôt. */
+export function workerPath(): string {
+  if (process.env.POS_STT_WORKER) return process.env.POS_STT_WORKER;
+  const dir = engineDir();
+  if (existsSync(join(dir, 'stt-worker.js'))) return join(dir, 'stt-worker.js');
+  return join(process.cwd(), 'dist', 'stt-worker.js');
+}
+
+/** Présence lisible des fichiers du moteur embarqué (étapes du « test de connexion » local). */
+export function engineReadiness(): { ok: boolean; detail: string } {
+  const dir = engineDir();
+  const expected = [join('models', 'whisper-small', LOCAL_STT_MODEL_FILES.encoder), join('models', 'whisper-small', LOCAL_STT_MODEL_FILES.decoder), join('models', 'whisper-small', LOCAL_STT_MODEL_FILES.tokens), join('vad', LOCAL_STT_VAD_FILE)];
+  const missing = expected.filter((p) => !existsSync(join(dir, p)));
+  if (!existsSync(workerPath())) missing.push('stt-worker.js');
+  return missing.length
+    ? { ok: false, detail: `absent(s) dans ${dir} : ${missing.join(', ')}` }
+    : { ok: true, detail: `moteur et modèle présents (${dir})` };
+}
+
+/** Une seule transcription locale à la fois (mémoire et processeur bornés, conception M). */
+let running: Promise<unknown> | null = null;
+
+/** Lance le processus de travail et lit son protocole JSON sur la sortie standard. */
+function spawnWorker(job: Record<string, unknown>, timeoutMs: number, progress: ((done: number, of: number) => void) | null): Promise<{ line: Record<string, unknown>; child: ChildProcess }> {
+  return new Promise((resolve, reject) => {
+    const child = fork(workerPath(), [], {
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', POS_STT_JOB: JSON.stringify(job) },
+      silent: true,
+    });
+    let buf = '';
+    let lastLine: Record<string, unknown> | null = null;
+    const stderr: string[] = [];
+    const timer = setTimeout(() => {
+      child.kill();
+      reject(new LocalSttError('timeout', `Transcription locale arrêtée après ${Math.round(timeoutMs / 60000)} min (délai maximal).`));
+    }, timeoutMs);
+    child.stdout!.on('data', (d: Buffer) => {
+      buf += d.toString('utf8');
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i).trim();
+        buf = buf.slice(i + 1);
+        if (!line) continue;
+        try {
+          const j = JSON.parse(line) as Record<string, unknown>;
+          lastLine = j;
+          const p = j.progress as { done?: number; of?: number } | undefined;
+          if (p && progress && typeof p.done === 'number' && typeof p.of === 'number') progress(p.done, p.of);
+        } catch {
+          /* ligne de diagnostic non JSON : ignorée */
+        }
+      }
+    });
+    child.stderr!.on('data', (d: Buffer) => {
+      stderr.push(d.toString('utf8'));
+      if (stderr.join('').length > 64 * 1024) stderr.splice(0, 1);
+    });
+    child.on('error', (e) => {
+      clearTimeout(timer);
+      reject(new LocalSttError('spawn_failed', `Processus de travail non lancé : ${e.message}`));
+    });
+    child.on('exit', (code) => {
+      clearTimeout(timer);
+      if (lastLine && lastLine.ok === true) resolve({ line: lastLine, child });
+      else if (lastLine && lastLine.ok === false) {
+        const err = lastLine.error as { kind?: string; message?: string } | undefined;
+        reject(new LocalSttError(err?.kind ?? 'failed', err?.message ?? 'Transcription locale échouée.'));
+      } else reject(new LocalSttError('crashed', `Processus de travail terminé sans résultat (code ${code}). ${stderr.join('').slice(-400)}`.trim()));
+    });
+  });
+}
+
+async function exclusive<T>(fn: () => Promise<T>): Promise<T> {
+  if (running) throw new LocalSttError('busy', 'Une transcription locale est déjà en cours sur ce poste : elle se termine avant la suivante.');
+  const p = fn();
+  running = p.catch(() => undefined);
+  try {
+    return await p;
+  } finally {
+    running = null;
+  }
+}
+
+/** Transcription par le moteur embarqué ; `progress` (facultatif) reçoit les morceaux traités. */
+export async function runLocalTranscription(job: LocalSttJob, timeoutMs = LOCAL_STT_DEFAULT_TIMEOUT_MS, progress: ((done: number, of: number) => void) | null = null): Promise<LocalSttOutput> {
+  return exclusive(async () => {
+    const { line } = await spawnWorker({ mode: 'transcribe', engineDir: engineDir(), ...job }, timeoutMs, progress);
+    return (line.result ?? {}) as LocalSttOutput;
+  });
+}
+
+/** Auto-test du moteur embarqué (« test de connexion » d'une connexion locale) : chargement, fichiers, inférence. */
+export async function localSelfTest(timeoutMs = 5 * 60 * 1000): Promise<{ ok: boolean; detail: string; engine: Record<string, unknown> | null }> {
+  try {
+    const { line } = await spawnWorker({ mode: 'selftest', engineDir: engineDir(), maxSeconds: 0, threads: 2 }, timeoutMs, null);
+    const r = line.result as { engine?: Record<string, unknown> } | undefined;
+    const v = r?.engine ? `sherpa-onnx ${r.engine.sherpa ?? '?'}, ONNX Runtime ${r.engine.onnxruntime ?? '?'}` : 'moteur embarqué';
+    return { ok: true, detail: `Inférence de contrôle réussie (${v}).`, engine: r?.engine ?? null };
+  } catch (e) {
+    return { ok: false, detail: e instanceof Error ? e.message : String(e), engine: null };
+  }
+}
