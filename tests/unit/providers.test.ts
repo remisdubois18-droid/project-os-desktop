@@ -45,18 +45,18 @@ describe('états des fournisseurs', () => {
     for (const p of PROVIDER_CATALOG) {
       expect(p).not.toHaveProperty('model');
       expect(p).not.toHaveProperty('defaultModel');
-      if (p.status !== 'designed') expect(p.evidence).toMatch(/^tests\/integration\/(providers-simulated|recordings)\.test\.ts$/);
+      if (p.status !== 'designed') expect(p.evidence).toMatch(/^tests\/integration\/(providers-simulated|recordings|local-transcription)\.test\.ts$/);
       expect(p.status).not.toBe('verified');
       if (p.capability === 'assistant') expect(ASSISTANT_PROTOCOLS).toContain(p.protocol);
-      else expect(p.status === 'designed' || p.transcriptionProtocol === 'openai-audio').toBe(true);
+      else expect(p.status === 'designed' || p.transcriptionProtocol === 'openai-audio' || p.transcriptionProtocol === 'local-sherpa').toBe(true);
     }
-    // Mission 2 : moteur local seulement conçu (jamais activable) ; moteur externe testé sur serveur simulé.
-    expect(isActivatable(PROVIDER_CATALOG.find((p) => p.id === 'transcription-local')!.status)).toBe(false);
-    // R-34 : évaluation en cours, aucun moteur local choisi ni annoncé (LM5-5).
+    // Mission 2 (R-34, CH-T) : moteur local sherpa-onnx embarqué, activable après auto-test ; état « testé (tests
+    // automatisés du dépôt) » — la qualité en français reste à constater en recette ; moteur externe testé sur serveur simulé.
     const local = PROVIDER_CATALOG.find((p) => p.id === 'transcription-local')!;
-    expect(local.compatibility).toMatch(/Évaluation des moteurs locaux en cours/);
-    expect(local.compatibility).toMatch(/aucun n’est choisi/);
-    expect(local.label).toBe('Transcription locale (moteur à choisir)');
+    expect(isActivatable(local.status)).toBe(true);
+    expect(local.compatibility).toMatch(/sherpa-onnx embarqué/);
+    expect(local.compatibility).toMatch(/non faite/);
+    expect(local.label).toBe('Transcription locale (moteur sherpa-onnx embarqué)');
     expect(PROVIDER_CATALOG.find((p) => p.id === 'transcription-external')).toMatchObject({ status: 'simulated', evidence: 'tests/integration/recordings.test.ts' });
   });
 });

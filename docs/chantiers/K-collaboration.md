@@ -257,7 +257,8 @@ du moment A ; résumé et limites conservées (R-32) ci-dessous.
   `REP-20261009-2100-K-TRANSPORT-FLUX`, `REP-20261009-2230-K-COPIES-PJ-HISTORIQUE`) : en plus des chemins déjà
   attribués (`src/backend/sync-server/**`, `src/backend/modules/sync/**`, `src/core/sync/**`, essais `sync*`
   ci-dessus, `docs/chantiers/K-collaboration.md`, `src/core/contracts/api/sync.ts`, `src/core/access/**`) —
-  `src/core/providers/transport.ts` (ajout `bodyStream`/`sink`, arbitrage TRANSPORT-FLUX),
+  le transport HTTP borné des fournisseurs (ajout `bodyStream`/`sink`, arbitrage TRANSPORT-FLUX) — intégré
+  (`80944fcd`) : attribution ponctuelle close, le fichier reste à M,
   `src/backend/modules/extensions/network.ts` (`pinnedFetch`/`httpsFetch` : transport https partagé dont
   dépend le transport des fichiers gérés — élargissement ponctuel autorisé par la coordination, rapporté par
   l'agent comme hors périmètre du REP mais nécessaire ; limité au chemin de flux, appelants existants

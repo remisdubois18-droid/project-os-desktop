@@ -135,7 +135,16 @@ export const providersParams = {
    * d'enregistrement et le jeton d'un accord d'envoi émis par `recordings` ; sans accord tracé pour cet envoi, refus.
    * Appelée par `recordings.transcribe` (dispatcher) ; rend le texte, sans rien conserver.
    */
-  'providers.transcribe': z.strictObject({ recordingId: idSchema, configId: idSchema, consentToken: z.string().min(16).max(200) }),
+  'providers.transcribe': z.strictObject({
+    recordingId: idSchema,
+    configId: idSchema,
+    consentToken: z.string().min(16).max(200),
+    /**
+     * Moteur embarqué seulement (`local-sherpa`) : fichier WAV décodé (16 kHz mono) écrit par `recordings.transcribe`
+     * dans le dossier des enregistrements de l'espace ; absent ou refusé pour un moteur externe.
+     */
+    localWavPath: z.string().min(1).max(600).optional(),
+  }),
   /** Envois d'assistants (réussis et échoués), du plus récent au plus ancien. */
   'providers.runs': z.strictObject({ projectId: idSchema.optional(), configId: idSchema.optional() }).optional(),
 } as const;
@@ -178,9 +187,11 @@ export interface ProviderConfig {
   baseUrl: string | null;
   model: string | null;
   options: ProviderOptions;
-  /** Destination des données (poste ou hors du poste), déduite de l'adresse. */
+  /** Destination des données (poste ou hors du poste), déduite de l'adresse ; moteur embarqué : « ce poste ». */
   destination: string;
   sendsOutside: boolean;
+  /** Moteur embarqué dans l'application (transcription locale, R-34) : aucune adresse ni clé, aucune donnée envoyée. */
+  embedded: boolean;
   /** Présence d'une clé dans le coffre du poste (jamais sa valeur). */
   hasKey: boolean;
   /** Une clé existe sur ce poste mais a été saisie pour une autre adresse : jamais envoyée, à ressaisir (R1-M-1). */
