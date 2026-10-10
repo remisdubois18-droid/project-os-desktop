@@ -40,6 +40,13 @@ import {
   mergeActions,
   splitForAssistant,
   TRANSCRIPTION_MAX_UPLOAD_BYTES,
+  LOCAL_STT_DEFAULT_TIMEOUT_MS,
+  LOCAL_STT_DESTINATION,
+  LOCAL_STT_MAX_WAV_BYTES,
+  LOCAL_STT_MODEL_ID,
+  LOCAL_STT_MODEL_LABEL,
+  LOCAL_STT_PROTOCOL,
+  LOCAL_TESTED_LABEL,
   buildTranscriptionRequest,
   parseTranscriptionResponse,
   notActivatableReason,
@@ -58,6 +65,7 @@ import {
   type AssistantErrorKind,
   type AssistantKind,
   type AssistantUsage,
+  type TranscriptionResult,
   type CapabilitySource,
   type ModelInfo,
   type ProviderDescriptor,
@@ -69,8 +77,10 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { requireRev } from '../core/errors';
 import { sendHttp } from './http';
 import { UNSHARED_RECORDING_MENTION } from '../../../core/contracts/api/recordingShares';
-import { readFileSync, realpathSync, statSync } from 'node:fs';
+import { closeSync, openSync, readFileSync, readSync, realpathSync, statSync } from 'node:fs';
 import { join, relative, isAbsolute } from 'node:path';
+import { engineReadiness, LocalSttError, localSelfTest, runLocalTranscription } from './localEngine';
+import { localWavHeaderProblem, LOCAL_STT_MAX_SECONDS } from '../../../core/providers/localStt';
 
 export const PROVIDER_ENTITY = 'provider';
 export const PROVIDER_RUN_ENTITY = 'provider_run';
@@ -134,7 +144,7 @@ interface RunRow {
   model: string;
   sent_chars: number;
   sent_sha256: string;
-  outcome: 'proposed' | 'failed';
+  outcome: 'proposed' | 'drafted' | 'failed';
   error: string | null;
   error_kind: string | null;
   proposal_ids: string;
@@ -149,7 +159,7 @@ interface AssistantInput {
   targetTypeKey: string;
   text: string;
   sourceItemId?: string | undefined;
-  recordingGuard?: { transcriptId: string; consentId: string } | undefined;
+  recordingGuard?: { transcriptId: string; consentId: string; defer?: boolean | undefined } | undefined;
 }
 
 /** Préparation complète d'un envoi (publique et données d'exécution). */
@@ -164,7 +174,8 @@ interface Prepared {
 
 const catalogEntry = (d: ProviderDescriptor): ProviderCatalogEntry => ({
   ...d,
-  statusLabel: PROVIDER_STATUS_LABELS[d.status],
+  // Moteur embarqué sans serveur : son état testé se lit « testé (tests automatisés du dépôt) » (status.ts).
+  statusLabel: d.transcriptionProtocol === LOCAL_STT_PROTOCOL && d.status === 'simulated' ? LOCAL_TESTED_LABEL : PROVIDER_STATUS_LABELS[d.status],
   activatable: isActivatable(d.status),
   notActivatableReason: notActivatableReason(d.label, d.status),
 });
@@ -260,19 +271,23 @@ export class ProviderService {
     if (r.archived_at) return ['Cette connexion est retirée.'];
     const reason = notActivatableReason(d.label, d.status);
     if (reason) out.push(reason);
-    if (!r.base_url) out.push('Saisissez l’adresse du point d’accès.');
-    else out.push(...checkEndpoint(r.base_url, o.allowInsecure ?? false).problems);
-    if (!r.model) out.push('Choisissez ou saisissez un modèle.');
-    if (d.requires.includes('apiVersion') && !o.apiVersion) out.push('Saisissez la version d’API (aucune valeur n’est supposée).');
-    if (key.state === 'other-address') out.push('Clé à ressaisir : celle de ce poste a été saisie pour une autre adresse.');
-    else if (d.auth === 'api-key' && key.state !== 'ok') out.push('Enregistrez la clé du fournisseur (coffre du poste).');
-    if (!lastTest || !lastTest.ok || !lastTest.current) out.push('Lancez un test de connexion réussi sur ce réglage (adresse et modèle actuels).');
+    const local = d.transcriptionProtocol === LOCAL_STT_PROTOCOL;
+    if (!local) {
+      if (!r.base_url) out.push('Saisissez l’adresse du point d’accès.');
+      else out.push(...checkEndpoint(r.base_url, o.allowInsecure ?? false).problems);
+      if (!r.model) out.push('Choisissez ou saisissez un modèle.');
+      if (d.requires.includes('apiVersion') && !o.apiVersion) out.push('Saisissez la version d’API (aucune valeur n’est supposée).');
+      if (key.state === 'other-address') out.push('Clé à ressaisir : celle de ce poste a été saisie pour une autre adresse.');
+      else if (d.auth === 'api-key' && key.state !== 'ok') out.push('Enregistrez la clé du fournisseur (coffre du poste).');
+    } else if (!engineReadiness().ok) out.push(`Moteur embarqué incomplet : ${engineReadiness().detail} (l’auto-test le redit).`);
+    if (!lastTest || !lastTest.ok || !lastTest.current) out.push(local ? 'Lancez l’auto-test du moteur (section « Test de connexion ») : il n’utilise pas le réseau.' : 'Lancez un test de connexion réussi sur ce réglage (adresse et modèle actuels).');
     return out;
   }
 
   private toConfig(r: ConfigRow): ProviderConfig {
     const d = this.descriptor(r);
     const o = this.options(r);
+    const embedded = d.transcriptionProtocol === LOCAL_STT_PROTOCOL;
     const endpoint = r.base_url ? checkEndpoint(r.base_url, o.allowInsecure ?? false) : null;
     const lastTest = this.lastTest(r);
     // Une seule lecture déchiffrée du coffre par réglage affiché (R2-M-7).
@@ -283,13 +298,14 @@ export class ProviderService {
       providerLabel: d.label,
       capability: d.capability,
       status: d.status,
-      statusLabel: PROVIDER_STATUS_LABELS[d.status],
+      statusLabel: embedded ? LOCAL_TESTED_LABEL : PROVIDER_STATUS_LABELS[d.status],
       label: r.label,
       baseUrl: r.base_url,
       model: r.model,
       options: o,
-      destination: endpoint ? destinationLabel(endpoint) : 'adresse à saisir',
-      sendsOutside: endpoint ? !endpoint.loopback : true,
+      destination: embedded ? LOCAL_STT_DESTINATION : endpoint ? destinationLabel(endpoint) : 'adresse à saisir',
+      sendsOutside: embedded ? false : endpoint ? !endpoint.loopback : true,
+      embedded,
       hasKey: key.state === 'ok',
       keyToReEnter: key.state === 'other-address',
       vaultAvailable: this.secrets.available(),
@@ -334,7 +350,8 @@ export class ProviderService {
     const reason = notActivatableReason(d.label, d.status);
     if (reason) throw new PosError('VALIDATION', reason);
     const options = p.options ?? {};
-    const baseUrl = p.baseUrl?.trim() || d.defaultBaseUrl;
+    const local = d.transcriptionProtocol === LOCAL_STT_PROTOCOL;
+    const baseUrl = local ? null : p.baseUrl?.trim() || d.defaultBaseUrl;
     this.checkSettings(d, baseUrl, options);
     const id = newId();
     const label = p.label?.trim() || d.label;
@@ -348,7 +365,7 @@ export class ProviderService {
         d.id,
         label,
         baseUrl,
-        p.model?.trim() || null,
+        local ? LOCAL_STT_MODEL_ID : p.model?.trim() || null,
         JSON.stringify(options),
         now,
         who,
@@ -369,8 +386,9 @@ export class ProviderService {
       const d = this.descriptor(r);
       const before = this.options(r);
       const options = p.options ?? before;
-      const baseUrl = p.baseUrl !== undefined ? p.baseUrl.trim() || null : r.base_url;
-      const model = p.model !== undefined ? p.model.trim() || null : r.model;
+      const local = d.transcriptionProtocol === LOCAL_STT_PROTOCOL;
+      const baseUrl = local ? r.base_url : p.baseUrl !== undefined ? p.baseUrl.trim() || null : r.base_url;
+      const model = local ? r.model : p.model !== undefined ? p.model.trim() || null : r.model;
       this.checkSettings(d, baseUrl, options);
       const label = p.label?.trim() ?? r.label;
       const scopeChanged = scopeOf(r, before) !== scopeOf({ base_url: baseUrl, model }, options);
@@ -434,6 +452,7 @@ export class ProviderService {
   setKey(p: { id: string; key: string }): ProviderConfig {
     const r = this.row(p.id);
     if (r.archived_at) throw new PosError('IMMUTABLE', 'Cette connexion est retirée.');
+    if (this.descriptor(r).auth === 'none') throw new PosError('VALIDATION', `« ${r.label} » ne demande aucune clé (moteur embarqué ou sans authentification).`);
     const key = p.key.trim();
     if (!key) throw new PosError('VALIDATION', 'Clé vide.');
     const origin = originOf(r.base_url);
@@ -479,56 +498,69 @@ export class ProviderService {
     let measured = false;
     const timeoutMs = Math.min(o.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS, TEST_TIMEOUT_SECONDS) * 1000;
     try {
-      // Transcription (API compatible OpenAI) : même liste des modèles ; le test n'envoie jamais d'audio.
-      const listProtocol = d.protocol ?? (d.transcriptionProtocol === 'openai-audio' ? 'openai' : null);
-      if (!listProtocol) throw new AssistantError('bad_request', `« ${d.label} » n’a pas encore d’adaptateur.`);
-      if (!r.base_url) throw new AssistantError('bad_request', 'Saisissez l’adresse du point d’accès.');
-      const endpoint = checkEndpoint(r.base_url, o.allowInsecure ?? false);
-      steps.push({ label: 'Adresse', ok: endpoint.ok, detail: endpoint.ok ? destinationLabel(endpoint) : endpoint.problems.join(' ') });
-      if (!endpoint.ok) throw new AssistantError('bad_request', endpoint.problems.join(' '));
-      let secret: string | null = null;
-      try {
-        secret = this.secretFor(r, d);
-      } catch (e) {
-        steps.push({ label: 'Clé', ok: false, detail: errorMessages(e).join(' ') });
-        throw new AssistantError('auth', errorMessages(e).join(' '));
-      }
-      if (d.auth === 'api-key' && !secret) {
-        steps.push({ label: 'Clé', ok: false, detail: 'Aucune clé enregistrée dans le coffre du poste.' });
-        throw new AssistantError('auth', 'Enregistrez la clé du fournisseur avant le test.');
-      }
-      const settings = { baseUrl: endpoint.url!, model: r.model ?? '', apiVersion: o.apiVersion ?? null };
-      const modelsReq = buildModelsRequest(listProtocol, settings, secret);
-      if (modelsReq) {
-        try {
-          const res = await sendHttp(modelsReq, timeoutMs);
-          listed = parseModelsResponse(listProtocol, res.status, res.text);
-          steps.push({ label: 'Liste des modèles', ok: true, detail: `${listed.length} modèle(s) lu(s) auprès du fournisseur.` });
-        } catch (e) {
-          const err = e instanceof AssistantError ? e : new AssistantError('invalid_response', errorMessages(e).join(' '));
-          // Une liste indisponible n'empêche pas la saisie explicite ; une erreur d'accès ou de réseau arrête le test.
-          if (err.kind === 'auth' || err.kind === 'network' || err.kind === 'timeout' || err.kind === 'redirect') {
-            steps.push({ label: 'Liste des modèles', ok: false, detail: err.message });
-            throw err;
-          }
-          steps.push({ label: 'Liste des modèles', ok: false, detail: `${err.message} Saisissez le modèle explicitement.` });
-        }
-      } else {
-        steps.push({ label: 'Liste des modèles', ok: true, detail: 'Non fournie par ce protocole : modèle (déploiement) saisi explicitement.' });
-      }
-      if (!r.model) {
-        steps.push({ label: 'Requête de test', ok: false, detail: 'Choisissez un modèle, puis relancez le test.' });
-        throw new AssistantError('bad_request', 'Choisissez un modèle, puis relancez le test.');
-      }
-      if (!d.protocol) {
-        // Transcription : le test n'envoie aucun audio ; la transcription se vérifie au premier envoi, après accord.
-        steps.push({ label: 'Modèle', ok: true, detail: `Modèle « ${r.model} » retenu. Le test n’envoie aucun audio : la transcription se vérifie au premier envoi, après votre accord.` });
-      } else {
-        const chat = buildChatRequest(d.protocol, settings, secret, { system: 'Test de connexion.', messages: [{ role: 'user', content: TEST_PROMPT }], maxTokens: 16 });
-        const res = await sendHttp(chat, timeoutMs);
-        const answer = parseChatResponse(d.protocol, res.status, res.text, r.model);
+      // Moteur embarqué (R-34) : auto-test sans réseau — présence des fichiers, chargement, inférence sur un silence.
+      if (d.transcriptionProtocol === LOCAL_STT_PROTOCOL) {
+        const ready = engineReadiness();
+        steps.push({ label: 'Moteur embarqué', ok: ready.ok, detail: ready.detail });
+        if (!ready.ok) throw new AssistantError('bad_request', ready.detail);
+        const st = await localSelfTest(Math.max(timeoutMs, 60_000));
+        steps.push({ label: 'Modèle embarqué', ok: st.ok, detail: st.ok ? `${LOCAL_STT_MODEL_LABEL} : chargé, inférence de contrôle réussie.` : st.detail });
+        if (!st.ok) throw new AssistantError('invalid_response', st.detail);
+        listed = [{ id: LOCAL_STT_MODEL_ID, label: LOCAL_STT_MODEL_LABEL, capabilities: {} }];
         measured = true;
-        steps.push({ label: 'Requête de test', ok: true, detail: `Réponse reçue du modèle « ${answer.model} » (message fixe, aucune donnée de l’espace).` });
+        steps.push({ label: 'Requête de test', ok: true, detail: 'Auto-test mené sans aucun envoi : aucune donnée de l’espace ni audio n’a quitté le poste.' });
+      } else {
+        // Transcription (API compatible OpenAI) : même liste des modèles ; le test n'envoie jamais d'audio.
+        const listProtocol = d.protocol ?? (d.transcriptionProtocol === 'openai-audio' ? 'openai' : null);
+        if (!listProtocol) throw new AssistantError('bad_request', `« ${d.label} » n’a pas encore d’adaptateur.`);
+        if (!r.base_url) throw new AssistantError('bad_request', 'Saisissez l’adresse du point d’accès.');
+        const endpoint = checkEndpoint(r.base_url, o.allowInsecure ?? false);
+        steps.push({ label: 'Adresse', ok: endpoint.ok, detail: endpoint.ok ? destinationLabel(endpoint) : endpoint.problems.join(' ') });
+        if (!endpoint.ok) throw new AssistantError('bad_request', endpoint.problems.join(' '));
+        let secret: string | null = null;
+        try {
+          secret = this.secretFor(r, d);
+        } catch (e) {
+          steps.push({ label: 'Clé', ok: false, detail: errorMessages(e).join(' ') });
+          throw new AssistantError('auth', errorMessages(e).join(' '));
+        }
+        if (d.auth === 'api-key' && !secret) {
+          steps.push({ label: 'Clé', ok: false, detail: 'Aucune clé enregistrée dans le coffre du poste.' });
+          throw new AssistantError('auth', 'Enregistrez la clé du fournisseur avant le test.');
+        }
+        const settings = { baseUrl: endpoint.url!, model: r.model ?? '', apiVersion: o.apiVersion ?? null };
+        const modelsReq = buildModelsRequest(listProtocol, settings, secret);
+        if (modelsReq) {
+          try {
+            const res = await sendHttp(modelsReq, timeoutMs);
+            listed = parseModelsResponse(listProtocol, res.status, res.text);
+            steps.push({ label: 'Liste des modèles', ok: true, detail: `${listed.length} modèle(s) lu(s) auprès du fournisseur.` });
+          } catch (e) {
+            const err = e instanceof AssistantError ? e : new AssistantError('invalid_response', errorMessages(e).join(' '));
+            // Une liste indisponible n'empêche pas la saisie explicite ; une erreur d'accès ou de réseau arrête le test.
+            if (err.kind === 'auth' || err.kind === 'network' || err.kind === 'timeout' || err.kind === 'redirect') {
+              steps.push({ label: 'Liste des modèles', ok: false, detail: err.message });
+              throw err;
+            }
+            steps.push({ label: 'Liste des modèles', ok: false, detail: `${err.message} Saisissez le modèle explicitement.` });
+          }
+        } else {
+          steps.push({ label: 'Liste des modèles', ok: true, detail: 'Non fournie par ce protocole : modèle (déploiement) saisi explicitement.' });
+        }
+        if (!r.model) {
+          steps.push({ label: 'Requête de test', ok: false, detail: 'Choisissez un modèle, puis relancez le test.' });
+          throw new AssistantError('bad_request', 'Choisissez un modèle, puis relancez le test.');
+        }
+        if (!d.protocol) {
+          // Transcription : le test n'envoie aucun audio ; la transcription se vérifie au premier envoi, après accord.
+          steps.push({ label: 'Modèle', ok: true, detail: `Modèle « ${r.model} » retenu. Le test n’envoie aucun audio : la transcription se vérifie au premier envoi, après votre accord.` });
+        } else {
+          const chat = buildChatRequest(d.protocol, settings, secret, { system: 'Test de connexion.', messages: [{ role: 'user', content: TEST_PROMPT }], maxTokens: 16 });
+          const res = await sendHttp(chat, timeoutMs);
+          const answer = parseChatResponse(d.protocol, res.status, res.text, r.model);
+          measured = true;
+          steps.push({ label: 'Requête de test', ok: true, detail: `Réponse reçue du modèle « ${answer.model} » (message fixe, aucune donnée de l’espace).` });
+        }
       }
     } catch (e) {
       error = e instanceof AssistantError ? e : new AssistantError('invalid_response', errorMessages(e).join(' '));
@@ -580,7 +612,9 @@ export class ProviderService {
       if (p.consent !== true) throw new PosError('VALIDATION', 'L’accord explicite sur les données envoyées est obligatoire.');
       const dataSent =
         config.capability === 'transcription'
-          ? ['l’audio de l’enregistrement choisi, à chaque envoi et seulement après votre accord pour cet envoi', 'une demande de la liste des modèles lors du test de connexion (aucun audio)']
+          ? config.embedded
+            ? ['l’audio de l’enregistrement choisi, décodé et transcrit sur ce poste à chaque demande et seulement après votre accord pour cet envoi — aucune donnée ne quitte le poste', 'un auto-test du moteur embarqué lors du test de connexion (aucun réseau, aucun audio de l’espace)']
+            : ['l’audio de l’enregistrement choisi, à chaque envoi et seulement après votre accord pour cet envoi', 'une demande de la liste des modèles lors du test de connexion (aucun audio)']
           : [...new Set(ASSISTANTS.flatMap((a) => a.dataSent)), 'un court message fixe lors du test de connexion'];
       const consent = { by: this.s.actor.name, at: this.s.now(), destination: config.destination, dataSent };
       this.s.db.run('UPDATE provider_configs SET enabled = 1, consent = ?, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?', JSON.stringify(consent), this.s.now(), this.s.actor.name, r.id);
@@ -740,7 +774,7 @@ export class ProviderService {
           data: { ref: 'Assistant', title: preview.assistant.label, summary: `Assistant « ${preview.assistant.label} » (${preview.config.label}) : échec, aucune proposition créée — ${err.message}` },
         });
       });
-      return { run: this.getRun(runId), proposals: [] };
+      return { run: this.getRun(runId), proposals: [], drafts: [] };
     };
     if (failure) return fail(failure);
     const project = this.s.projects.get(p.projectId);
@@ -765,6 +799,32 @@ export class ProviderService {
     if (late) return fail(new AssistantError('bad_request', `${late} Reçu après l’arrêt de l’envoi : non conservé ; aucune proposition créée.`));
     const current = this.row(preview.config.id);
     if (current.enabled !== 1 || current.archived_at) return fail(new AssistantError('bad_request', 'La connexion a été désactivée pendant l’envoi : aucune proposition créée.'));
+    // Mode équipe (EC-54) : les propositions ne sont **pas** créées par cet appel non capté — brouillons présentés
+    // (citation rangée dans `recording_excerpts` tout de suite, identifiant du brouillon = celui de la proposition),
+    // puis publiées par l'appel capté `recordingShares.publishProposals`. Aucune écriture de service ici.
+    if (p.recordingGuard?.defer) {
+      const recordingIdDraft =
+        this.s.db.get<{ recording_id: string }>('SELECT recording_id FROM recording_transcripts WHERE id = ?', p.recordingGuard.transcriptId)?.recording_id ?? null;
+      const drafts = parsed.actions.map((a) => ({ proposalId: newId(), title: a.title, fields: a.fields as FieldValues, excerpt: a.excerpt ?? null }));
+      try {
+        this.s.tx(() => {
+          for (const d of drafts) {
+            if (d.excerpt) this.s.db.run('INSERT INTO recording_excerpts (proposal_id, excerpt, recording_id, created_at) VALUES (?, ?, ?, ?)', d.proposalId, d.excerpt, recordingIdDraft, this.s.now());
+          }
+          this.insertRun({ ...base, at: this.s.now(), outcome: 'drafted', error: null, error_kind: null, proposal_ids: JSON.stringify(drafts.map((x) => x.proposalId)), warnings: JSON.stringify([...parsed.warnings, 'Mode équipe : les propositions ne sont pas créées ici — à publier dans l’équipe depuis la transcription.']) });
+          this.s.record({
+            projectId: p.projectId,
+            entityKind: PROVIDER_RUN_ENTITY,
+            entityId: runId,
+            action: 'created',
+            data: { ref: 'Assistant', title: preview.assistant.label, summary: `Assistant « ${preview.assistant.label} » (${preview.config.label}, ${preview.config.destination}) : ${drafts.length} proposition(s) à publier dans l’équipe — aucun objet ni proposition créée` },
+          });
+        });
+      } catch (e) {
+        return fail(new AssistantError('invalid_response', `Les brouillons n’ont pas pu être enregistrés : ${errorMessages(e).join(' ; ')}. Aucun brouillon conservé.`));
+      }
+      return { run: this.getRun(runId), proposals: [], drafts };
+    }
     const proposals: Proposal[] = [];
     const warnings = [...parsed.warnings];
     // Propositions créées au nom du compte qui a lancé l'assistant (décision d'accès des écritures de service, D3-3) ;
@@ -832,7 +892,7 @@ export class ProviderService {
       proposals.length = 0;
       return fail(new AssistantError('invalid_response', `Les propositions n’ont pas pu être enregistrées : ${errorMessages(e).join(' ; ')}. Aucune proposition créée.`));
     }
-    return { run: this.getRun(runId), proposals };
+    return { run: this.getRun(runId), proposals, drafts: [] };
   }
 
   /* ------------------------------------------------------------------------------- Transcription */
@@ -842,12 +902,15 @@ export class ProviderService {
    * L'audio est remis par `recordings.redeemSendConsent` (dispatcher) contre ce jeton, valable une fois ; sans accord
    * tracé pour cet envoi, refus et rien n'est envoyé. Le résultat n'est pas conservé ici (le module `recordings` le fait).
    */
-  async transcribe(p: { recordingId: string; configId: string; consentToken: string }): Promise<TranscribeResult> {
+  async transcribe(p: { recordingId: string; configId: string; consentToken: string; localWavPath?: string | undefined }): Promise<TranscribeResult> {
     const r = this.row(p.configId);
     const d = this.descriptor(r);
     const o = this.options(r);
-    if (d.capability !== 'transcription' || d.transcriptionProtocol !== 'openai-audio') throw new PosError('VALIDATION', `« ${r.label} » n’est pas un moteur de transcription utilisable.`);
+    if (d.capability !== 'transcription' || (d.transcriptionProtocol !== 'openai-audio' && d.transcriptionProtocol !== LOCAL_STT_PROTOCOL)) throw new PosError('VALIDATION', `« ${r.label} » n’est pas un moteur de transcription utilisable.`);
     if (r.archived_at || r.enabled !== 1) throw new PosError('VALIDATION', `La connexion « ${r.label} » n’est pas activée : activez-la dans « Fournisseurs » (données envoyées acceptées) avant tout envoi.`);
+    // Moteur embarqué (R-34) : aucune adresse ni clé ; l'accord d'envoi est le même, la destination est « ce poste ».
+    if (d.transcriptionProtocol === LOCAL_STT_PROTOCOL) return this.transcribeLocal(p, r, d, o);
+    if (p.localWavPath !== undefined) throw new PosError('VALIDATION', 'Un WAV décodé ne se remet qu’au moteur embarqué : rien n’a été envoyé.');
     if (!r.base_url || !r.model) throw new PosError('VALIDATION', 'Réglage incomplet : adresse et modèle sont nécessaires.');
     const endpoint = checkEndpoint(r.base_url, o.allowInsecure ?? false);
     if (!endpoint.ok) throw new PosError('VALIDATION', 'Adresse du point d’accès refusée.', endpoint.problems.map((message) => ({ message })));
@@ -871,6 +934,43 @@ export class ProviderService {
     } catch (e) {
       const err = e instanceof AssistantError ? e : new AssistantError('invalid_response', errorMessages(e).join(' '));
       throw new PosError('CONFLICT', this.scrub(r.id, err.message), { kind: err.kind });
+    }
+  }
+
+  /**
+   * Transcription par le moteur embarqué (R-34, `local-sherpa`) : l'accord d'envoi est vérifié et consommé comme pour
+   * un envoi externe (trace identique, destination « ce poste ») ; le WAV décodé par l'écran (`localWavPath`, écrit
+   * par `recordings.transcribe` sous `files/recordings/`) est confiné, borné et contrôlé avant le processus de
+   * travail ; aucune donnée ne quitte le poste.
+   */
+  private async transcribeLocal(p: { recordingId: string; configId: string; consentToken: string; localWavPath?: string | undefined }, r: ConfigRow, d: ProviderDescriptor, o: ProviderOptions): Promise<TranscribeResult> {
+    if (!p.localWavPath) throw new PosError('VALIDATION', 'Audio décodé absent : relancez la transcription depuis l’aperçu (le moteur embarqué lit le WAV produit à la demande).');
+    const audio = await this.call('recordings.redeemSendConsent', { recordingId: p.recordingId, configId: p.configId, consentToken: p.consentToken });
+    const root = realpathSync(join(this.s.info.directory, 'files', 'recordings'));
+    const real = realpathSync(p.localWavPath);
+    const rel = relative(root, real);
+    if (!rel || rel.startsWith('..') || isAbsolute(rel)) throw new PosError('VALIDATION', 'WAV de travail hors du dossier des enregistrements de l’espace : refusé.');
+    if (statSync(real).size > LOCAL_STT_MAX_WAV_BYTES) throw new PosError('VALIDATION', `Le WAV décodé dépasse la borne du moteur local (${Math.round(LOCAL_STT_MAX_WAV_BYTES / 1024 / 1024)} Mio) : rien n’a été transcrit.`);
+    // En-tête contrôlé ici ; le contenu complet est relu par le processus de travail (défense en profondeur).
+    const head = new Uint8Array(64);
+    let fd: number | null = null;
+    try {
+      fd = openSync(real, 'r');
+      readSync(fd, head, 0, head.length, 0);
+    } catch {
+      throw new PosError('VALIDATION', 'WAV de travail illisible : rien n’a été transcrit.');
+    } finally {
+      if (fd !== null) closeSync(fd);
+    }
+    const problem = localWavHeaderProblem(head);
+    if (problem) throw new PosError('VALIDATION', `WAV de travail refusé (${problem}).`);
+    try {
+      const out = await runLocalTranscription({ wavPath: real, language: audio.language ?? null, maxSeconds: LOCAL_STT_MAX_SECONDS, threads: 2 }, (o.timeoutSeconds ? o.timeoutSeconds * 1000 : LOCAL_STT_DEFAULT_TIMEOUT_MS));
+      const result: TranscriptionResult = { language: out.language, text: out.text, segments: out.segments, model: LOCAL_STT_MODEL_ID };
+      return { result, configLabel: r.label, providerLabel: d.label, model: LOCAL_STT_MODEL_ID, destination: LOCAL_STT_DESTINATION };
+    } catch (e) {
+      if (e instanceof LocalSttError) throw new PosError('CONFLICT', `Transcription locale échouée : ${e.message}`, { kind: e.kind });
+      throw new PosError('CONFLICT', `Transcription locale échouée : ${e instanceof Error ? e.message : String(e)}`, { kind: 'failed' });
     }
   }
 

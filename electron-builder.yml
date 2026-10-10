@@ -11,6 +11,15 @@ files:
   - '!dist/**/*.map'
   - package.json
 asar: true
+# Moteur de transcription local (R-34, CH-T) : hors asar — addon natif et modèles chargés à l'exécution par un
+# processus de travail (fork). resources/engine/ = modèles + VAD + worker compilé (+ sherpa par plateforme ci-dessous)
+# + avis des licences. build/engine est produit par scripts/fetch-local-stt.mjs (empreintes sha256 épinglées) ;
+# absent → la construction échoue.
+extraResources:
+  - from: build/engine
+    to: engine
+  - from: dist/stt-worker.js
+    to: engine/stt-worker.js
 # Aucune publication ni fichier de mise à jour (latest.yml) : pas de mise à jour automatique (aucune dépendance à un
 # serveur). La construction ne dépend donc plus des métadonnées git (copie de travail liée, archive ZIP des sources).
 publish: null
@@ -18,6 +27,14 @@ win:
   target:
     - target: nsis
       arch: [x64]
+  # Runtime sherpa-onnx Windows x64 du moteur local (résolu par createRequire depuis resources/engine/node_modules).
+  # Autres plateformes : le paquet natif correspondant est à embarquer de la même façon (non fait — la transcription
+  # locale y reste indisponible, l'auto-test le dit honnêtement).
+  extraResources:
+    - from: node_modules/sherpa-onnx-node
+      to: engine/node_modules/sherpa-onnx-node
+    - from: node_modules/sherpa-onnx-win-x64
+      to: engine/node_modules/sherpa-onnx-win-x64
   # Pas de signature ni d'édition des métadonnées de l'exécutable tant que la politique de
   # distribution n'est pas décidée (permet aussi la construction depuis Linux sans Wine).
   signAndEditExecutable: false

@@ -40,18 +40,34 @@
  *   (`callInfo().replaySource === 'point'`, horloge du point), toujours sur `session.clockNow()`, jamais sur `now()`
  *   (heure de l'opération pendant un rejeu) ; **jamais** au rejeu, sur un poste, d'une opération reçue du point
  *   (`replaySource === 'received'` : le point fait foi) ; rejeu sans source dite (`null`) : contrôlée, règle du point ;
- * - **audio** : refusé (`audio_until_c5`) jusqu'aux fichiers par empreinte (C5) ; l'ajout de `audio` à
- *   `RECORDING_SHARE_KINDS` sera additif (un poste ancien présente une sorte inconnue comme un échec reçu).
+ * - **audio** : admis depuis que les fichiers par empreinte (C5) sont livrés — mêmes règles que la transcription
+ *   (autorisation, accord, conservation, arrêt, purge) ; borne propre `RECORDING_SHARE_AUDIO_MAX_BYTES` ; l'ajout
+ *   de `audio` à `RECORDING_SHARE_KINDS` est additif (un poste ancien présente une sorte inconnue comme un échec
+ *   reçu ; la cause de refus `audio_until_c5` est gardée pour l'historique, plus jamais émise).
  */
 import { z } from 'zod';
 import { SHA256_HEX, type SharedContentState, type SharedCopyState } from '../capture';
 import { PosError } from '../errors';
 import { SHARED_CONTENT_MAX_BYTES } from '../../sync/protocol';
-import { idSchema, noParams, type ModuleApi } from './common';
+import { fieldValuesSchema, idSchema, noParams, type ModuleApi } from './common';
+import type { Proposal } from '../entities';
 
-/** Sortes de contenu partageables. `audio` viendra après C5 (ajout). */
-export const RECORDING_SHARE_KINDS = ['transcript'] as const;
+/** Sortes de contenu partageables : transcription ; audio (ajout après C5, borné par `RECORDING_SHARE_AUDIO_MAX_BYTES`). */
+export const RECORDING_SHARE_KINDS = ['transcript', 'audio'] as const;
 export type RecordingShareKind = (typeof RECORDING_SHARE_KINDS)[number];
+
+/**
+ * Borne de l'audio utile d'un partage `audio` (octets du fichier, hors en-tête d'enveloppe ; choix réversible de la
+ * coordination : ~3 h d'enregistrement Opus/WebM à 64–80 kbit/s, sous la borne de transport `CONTENT_MAX_BYTES`).
+ * Le module refuse avant l'envoi ; le transport n'impose que `CONTENT_MAX_BYTES`.
+ */
+export const RECORDING_SHARE_AUDIO_MAX_BYTES = 96 * 1024 * 1024;
+
+/**
+ * Borne de l'enveloppe complète déposée pour un partage `audio` (octets utiles + en-tête JSON, ~8 Kio de marge :
+ * titre ≤ 500 caractères, nom et type MIME). Employée pour `publish.sizeBytes` et la borne déclarée `maxContentBytes`.
+ */
+export const RECORDING_SHARE_AUDIO_ENVELOPE_MAX_BYTES = RECORDING_SHARE_AUDIO_MAX_BYTES + 8192;
 
 /**
  * Causes de refus (`details.cause`), liste fermée : mode individuel ; aucune autorisation du responsable ; portée qui ne
@@ -71,6 +87,12 @@ export const RECORDING_SHARE_REFUSALS = [
   'deadline_not_reached',
   'audio_until_c5',
   'queue_only',
+  /**
+   * Publication de propositions (EC-54) : l'extraction est déjà publiée (ou a déjà produit ses propositions), ou les
+   * propositions de l'appel ne sont plus celles présentées (écran à recharger).
+   */
+  'already_published',
+  'drafts_mismatch',
 ] as const;
 export type RecordingShareRefusal = (typeof RECORDING_SHARE_REFUSALS)[number];
 
@@ -93,6 +115,8 @@ export const RECORDING_SHARE_CAPTURED_METHODS = [
   'recordingShares.purgeAsManager',
   'recordingShares.flagConsentWithdrawn',
   'recordingShares.retire',
+  'recordingShares.setAutoRetention',
+  'recordingShares.publishProposals',
 ] as const;
 
 /** Lectures, jamais captées : M les déclare dans `uncapturedMethods` du module `recordings`. */
@@ -102,7 +126,10 @@ export const RECORDING_SHARE_READ_METHODS = [
   'recordingShares.list',
   'recordingShares.received',
   'recordingShares.content',
+  'recordingShares.copyFile',
   'recordingShares.preview',
+  'recordingShares.autoRetention',
+  'recordingShares.retireNow',
 ] as const;
 
 /** Méthodes « file seulement » : jamais d'un geste direct de l'interface (K14-8). */
@@ -123,6 +150,9 @@ export function authorizationSinces(
 
 /** Durée maximale saisissable d'une règle de conservation portée (jours) : une borne de saisie, pas une règle. */
 export const RECORDING_SHARE_RETENTION_MAX_DAYS = 36_500;
+
+/** Borne de saisie du nombre de propositions publiées en un seul appel (EC-54 ; une extraction en produit peu). */
+export const RECORDING_SHARE_PUBLISH_PROPOSALS_MAX = 50;
 
 /** Formats des dates et heures des paramètres (date d'une réunion ; heure ISO 8601 UTC). */
 export const RECORDING_SHARE_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -213,18 +243,29 @@ export const recordingSharesParams = {
    * table répliquée, et **refus au point** d'un partage fait sous une autorisation retirée ou remplacée (référence qui
    * n'est plus celle en vigueur pour la portée invoquée, ou demande qui n'est plus acceptée).
    */
-  'recordingShares.publish': z.strictObject({
-    recordingId: idSchema,
-    projectId: idSchema,
-    kind: z.enum(RECORDING_SHARE_KINDS),
-    version: z.number().int().min(1),
-    sizeBytes: z.number().int().min(1).max(SHARED_CONTENT_MAX_BYTES),
-    contentSha256: sha256Schema,
-    coveringScope: z.enum(RECORDING_SHARE_COVERING_SCOPES),
-    authorizationRef: idSchema,
-    authorAccountId: idSchema,
-    retention: recordingShareRetentionSchema,
-  }),
+  'recordingShares.publish': z
+    .strictObject({
+      recordingId: idSchema,
+      projectId: idSchema,
+      kind: z.enum(RECORDING_SHARE_KINDS),
+      /** Version de la transcription ; pour `audio` : `1` (le fichier n'est pas versionné). */
+      version: z.number().int().min(1),
+      /** Taille des octets déposés (l'enveloppe complète), bornée par sorte : `SHARED_CONTENT_MAX_BYTES` ou l'enveloppe audio. */
+      sizeBytes: z.number().int().min(1).max(RECORDING_SHARE_AUDIO_ENVELOPE_MAX_BYTES),
+      contentSha256: sha256Schema,
+      coveringScope: z.enum(RECORDING_SHARE_COVERING_SCOPES),
+      authorizationRef: idSchema,
+      authorAccountId: idSchema,
+      retention: recordingShareRetentionSchema,
+    })
+    .superRefine((p, ctx) => {
+      if (p.kind === 'transcript' && p.sizeBytes > SHARED_CONTENT_MAX_BYTES) {
+        ctx.addIssue({ code: 'custom', path: ['sizeBytes'], message: `Transcription bornée à ${SHARED_CONTENT_MAX_BYTES} octets.` });
+      }
+      if (p.kind === 'audio' && p.version !== 1) {
+        ctx.addIssue({ code: 'custom', path: ['version'], message: 'Un partage audio porte la version 1 (le fichier n’est pas versionné).' });
+      }
+    }),
   /** Arrêt par l'auteur du partage (copies gardées et signalées, Q4). */
   'recordingShares.stop': shareRef,
   /** Arrêt par le responsable (administration de l'espace, ADK9-10). */
@@ -237,6 +278,43 @@ export const recordingSharesParams = {
   'recordingShares.flagConsentWithdrawn': shareRef,
   /** Copie échue (R-31) : **file seulement** ; admis quel que soit le compte, échéance atteinte à l'heure du point. */
   'recordingShares.retire': shareRef,
+  /**
+   * Réglage du responsable (R-31, ADK9-7) : `retention.automatic` n'est admis à la publication que si ce réglage est
+   * actif — vérifié **à l'origine seulement** (§9.1 point 1) ; la règle portée au partage fait ensuite foi partout,
+   * un partage automatique existant se retire à son échéance même si le réglage est retiré ensuite. Jamais actif par
+   * défaut (aucune ligne : interdit).
+   */
+  'recordingShares.setAutoRetention': z.strictObject({ enabled: z.boolean() }),
+  /**
+   * Publication des propositions tirées d'une transcription par un assistant (EC-54 ; conception §EC-54 de la fiche M).
+   * En mode équipe, `recordings.extractActions` (non capté : il envoie le texte à un moteur) ne crée **pas** les
+   * propositions : il les présente (brouillons propres au poste, `recording_extractions`, état « à publier »). Cet
+   * appel de premier niveau, capté, les crée **dans une seule transaction** sous la décision d'accès des écritures de
+   * service au nom du compte qui publie (droit de proposer sur le type visé — `proposals.create`).
+   * - `extractionId` : ligne propre au poste qui porte les brouillons ; relue à l'origine seulement (au rejeu, aucune
+   *   table propre au poste n'est lue ni écrite).
+   * - `proposals[].proposalId` : identifiant de la proposition créée — celui porté par le brouillon dès l'extraction
+   *   (identifiants imposés : ceux des paramètres), ce qui relie la citation propre au poste (`recording_excerpts`)
+   *   à la proposition, identiquement sur tous les postes.
+   * - `payload.title` et `payload.fields` : contenu de la proposition, répliqué (une proposition est une donnée de
+   *   l'équipe à valider — **jamais** la citation ni le texte de la transcription, qui restent sur le poste).
+   * - Refus partiel (choix réversible, conception (v)) : une proposition refusée (droit, type, champ) refuse **toute**
+   *   la publication ; rien ne part au point ; l'écran dit laquelle.
+   */
+  'recordingShares.publishProposals': z.strictObject({
+    extractionId: idSchema,
+    projectId: idSchema,
+    proposals: z
+      .array(
+        z.strictObject({
+          proposalId: idSchema,
+          targetTypeKey: z.string().min(1).max(120),
+          payload: z.strictObject({ title: z.string().trim().min(1).max(500), fields: fieldValuesSchema }),
+        }),
+      )
+      .min(1)
+      .max(RECORDING_SHARE_PUBLISH_PROPOSALS_MAX),
+  }),
 
   /* ---------------------------------------------------------------- Lectures (jamais captées) */
   /** Autorisation en vigueur (`null` : aucune). */
@@ -247,10 +325,24 @@ export const recordingSharesParams = {
   'recordingShares.list': z.strictObject({ projectId: idSchema.optional(), recordingId: idSchema.optional() }).optional(),
   /** Copies détenues par ce poste et lisibles par le compte choisi. */
   'recordingShares.received': z.strictObject({ projectId: idSchema.optional() }).optional(),
-  /** Texte d'une copie détenue (`held` seulement), présenté en texte seul, jamais interprété. */
+  /** Texte d'une copie détenue (`held` seulement), présenté en texte seul, jamais interprété ; pour `audio` : métadonnées. */
   'recordingShares.content': shareRef,
+  /**
+   * Chemin local du fichier audio d'une copie `audio` détenue (`held` seulement) : la copie est matérialisée sous
+   * `files/recordings/share-copies/` (propre au poste, jamais transportée) puis le chemin est rendu pour
+   * `shell.openPath`. Mêmes conditions que `content` (lecteur du projet).
+   */
+  'recordingShares.copyFile': shareRef,
   /** Ce que l'auteur voit avant de partager (notice, point, lecteurs, taille et borne, conservation, portée, limites). */
-  'recordingShares.preview': z.strictObject({ recordingId: idSchema }),
+  'recordingShares.preview': z.strictObject({ recordingId: idSchema, kind: z.enum(RECORDING_SHARE_KINDS) }),
+  /** Réglage en vigueur de l'application automatique de la conservation (`null` : jamais réglée, interdite). */
+  'recordingShares.autoRetention': noParams,
+  /**
+   * Application **explicite** de la conservation d'un partage échu ((c) « copie échue ») : dépose `retire` dans la
+   * file du poste ; le partage est retiré à l'exécution de l'élément (échéance contrôlée à l'origine et au point).
+   * Partage déjà échu porté « automatique » : même effet (un seul élément par partage).
+   */
+  'recordingShares.retireNow': shareRef,
 } as const;
 
 /* ------------------------------------------------------------------ Formes rendues (de départ ; extensions additives par M) */
@@ -327,14 +419,23 @@ export interface RecordingShareCopy {
   sharedAt: string;
   receivedAt: string | null;
   meetingDate: string | null;
+  /** Échéance de la règle portée (compte qui lit le projet seulement, même masquage que `meetingDate`), sinon `null`. */
+  retentionDueAt: string | null;
   /** Annonce présentée (retrait, arrêt, accord retiré, copie échue…), sinon `null`. */
   notice: string | null;
 }
 
-/** Texte d'une copie détenue, lu dans l'enveloppe reçue (`decodeRecordingShareEnvelope`). */
+/** Contenu d'une copie détenue, lu dans l'enveloppe reçue (`decodeRecordingShareEnvelope`). */
 export interface RecordingShareContent {
   shareId: string;
-  text: string;
+  kind: RecordingShareKind;
+  /** Texte de la transcription partagée (`transcript` seulement ; texte seul, jamais interprété). */
+  text: string | null;
+  /** Type MIME et nom du fichier (`audio` seulement ; octets obtenus par `copyFile`). */
+  mime: string | null;
+  fileName: string | null;
+  /** Taille utile de l'audio en octets (`audio` seulement). */
+  audioBytes: number | null;
   sharedByAccountId: string;
   sharedAt: string;
   meetingTitle: string | null;
@@ -345,6 +446,8 @@ export interface RecordingShareContent {
 export interface RecordingSharePreview {
   recordingId: string;
   projectId: string;
+  /** Sorte préparée (`transcript` : version de transcription ; `audio` : fichier, `version` vaut 1). */
+  kind: RecordingShareKind;
   allowed: boolean;
   refusal: RecordingShareRefusal | null;
   /** Portée qui couvre l'enregistrement : à venir, anciens, enregistrement choisi. */
@@ -365,6 +468,13 @@ export interface RecordingSharePreview {
   limits: string[];
 }
 
+/** Réglage en vigueur de l'application automatique de la conservation des partages (responsable, répliqué espace). */
+export interface RecordingShareAutoRetention {
+  enabled: boolean;
+  setAt: string;
+  setByAccountId: string;
+}
+
 export interface RecordingSharesResults {
   'recordingShares.setAuthorization': RecordingShareAuthorization;
   'recordingShares.requestGrant': RecordingShareGrant;
@@ -376,12 +486,17 @@ export interface RecordingSharesResults {
   'recordingShares.purgeAsManager': RecordingShare;
   'recordingShares.flagConsentWithdrawn': RecordingShare;
   'recordingShares.retire': RecordingShare;
+  'recordingShares.setAutoRetention': RecordingShareAutoRetention;
+  'recordingShares.publishProposals': { proposals: Proposal[] };
   'recordingShares.authorization': RecordingShareAuthorization | null;
   'recordingShares.grants': RecordingShareGrant[];
   'recordingShares.list': RecordingShare[];
   'recordingShares.received': RecordingShareCopy[];
   'recordingShares.content': RecordingShareContent;
+  'recordingShares.copyFile': { absolutePath: string };
   'recordingShares.preview': RecordingSharePreview;
+  'recordingShares.autoRetention': RecordingShareAutoRetention | null;
+  'recordingShares.retireNow': null;
 }
 
 export type RecordingSharesApi = ModuleApi<typeof recordingSharesParams, RecordingSharesResults>;
@@ -392,24 +507,48 @@ export type RecordingSharesApi = ModuleApi<typeof recordingSharesParams, Recordi
 export const RECORDING_SHARE_ENVELOPE_FORMAT = 'project-os/recording-share';
 
 /**
- * Enveloppe du contenu partagé : seuls octets déposés au point et remis aux lecteurs (UTF-8, JSON). Le titre de la
- * réunion voyage ici, jamais dans une opération (K14-12). Lecture **stricte** : taille bornée, UTF-8 strict, objet strict.
+ * Enveloppe du contenu partagé `transcript` : seuls octets déposés au point et remis aux lecteurs (UTF-8, JSON).
+ * Le titre de la réunion voyage ici, jamais dans une opération (K14-12). Lecture **stricte** : taille bornée, UTF-8
+ * strict, objet strict.
  */
 export const recordingShareEnvelopeSchema = z.strictObject({
   format: z.literal(RECORDING_SHARE_ENVELOPE_FORMAT),
   version: z.literal(1),
-  kind: z.enum(RECORDING_SHARE_KINDS),
+  kind: z.literal('transcript'),
   meetingTitle: z.string().trim().min(1).max(500).nullable(),
   meetingDate: isoDate.nullable(),
   text: z.string().min(1),
 });
-export type RecordingShareEnvelope = z.infer<typeof recordingShareEnvelopeSchema>;
 
 /**
- * Octets de l'enveloppe (UTF-8), après validation : enveloppe non conforme → `VALIDATION` avec le champ en cause (jamais
- * une erreur interne, K14L-11) ; au-delà de `SHARED_CONTENT_MAX_BYTES` → `VALIDATION`, cause `too_large`.
+ * En-tête JSON d'une enveloppe `audio` (version 2) : la première ligne des octets déposés, suivie d'un `\n` puis des
+ * octets bruts du fichier audio — pas de base64 (C5 « fichiers par empreinte »). `bytes` déclare la taille utile,
+ * revérifiée à la lecture. Même rôle que l'enveloppe v1 : titre et date de la réunion pour les lecteurs (K14-12).
  */
-export function encodeRecordingShareEnvelope(envelope: RecordingShareEnvelope): Uint8Array {
+export const recordingShareAudioHeaderSchema = z.strictObject({
+  format: z.literal(RECORDING_SHARE_ENVELOPE_FORMAT),
+  version: z.literal(2),
+  kind: z.literal('audio'),
+  meetingTitle: z.string().trim().min(1).max(500).nullable(),
+  meetingDate: isoDate.nullable(),
+  mime: z.string().trim().min(3).max(120),
+  fileName: z.string().trim().min(1).max(300),
+  bytes: z.number().int().min(1).max(RECORDING_SHARE_AUDIO_MAX_BYTES),
+});
+export type RecordingShareAudioHeader = z.infer<typeof recordingShareAudioHeaderSchema>;
+
+/** Enveloppe v1 `transcript` (document JSON complet). */
+export type RecordingShareTranscriptEnvelope = z.infer<typeof recordingShareEnvelopeSchema> & { kind: 'transcript' };
+
+/** Enveloppe lue : v1 `transcript` (texte) ou v2 `audio` (en-tête + octets bruts). */
+export type RecordingShareEnvelope = RecordingShareTranscriptEnvelope | (RecordingShareAudioHeader & { kind: 'audio'; audio: Uint8Array });
+
+/**
+ * Octets de l'enveloppe `transcript` (UTF-8), après validation : enveloppe non conforme → `VALIDATION` avec le champ
+ * en cause (jamais une erreur interne, K14L-11) ; au-delà de `SHARED_CONTENT_MAX_BYTES` → `VALIDATION`, cause
+ * `too_large`.
+ */
+export function encodeRecordingShareEnvelope(envelope: RecordingShareTranscriptEnvelope): Uint8Array {
   const parsed = recordingShareEnvelopeSchema.safeParse(envelope);
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => ({ path: i.path.map(String).join('.'), message: i.message }));
@@ -424,11 +563,55 @@ export function encodeRecordingShareEnvelope(envelope: RecordingShareEnvelope): 
 }
 
 /**
- * Lecture stricte d'une enveloppe reçue d'un autre poste (contenu non fiable) : taille bornée, décodage UTF-8 strict
- * (`fatal`), JSON, schéma strict. Toute anomalie : `VALIDATION`, rien n'est rendu. Le texte est ensuite montré en texte
- * seul, jamais interprété (ni HTML ni Markdown).
+ * Octets de l'enveloppe `audio` (v2) : en-tête JSON stricte sur une ligne, `\n`, puis les octets bruts du fichier.
+ * En-tête non conforme → `VALIDATION` avec le champ en cause ; total au-delà de l'enveloppe audio → `too_large`.
+ */
+export function encodeRecordingShareAudioEnvelope(header: RecordingShareAudioHeader, audio: Uint8Array): Uint8Array {
+  const parsed = recordingShareAudioHeaderSchema.safeParse(header);
+  if (!parsed.success) {
+    const issues = parsed.error.issues.map((i) => ({ path: i.path.map(String).join('.'), message: i.message }));
+    const first = issues[0];
+    throw new PosError('VALIDATION', `Contenu à partager non conforme${first ? ` (champ « ${first.path || 'enveloppe'} » : ${first.message})` : ''}.`, { issues });
+  }
+  if (audio.length !== parsed.data.bytes) {
+    throw new PosError('VALIDATION', 'La taille déclarée de l’audio ne correspond pas aux octets fournis.');
+  }
+  const head = new TextEncoder().encode(JSON.stringify(parsed.data));
+  const out = new Uint8Array(head.length + 1 + audio.length);
+  out.set(head, 0);
+  out[head.length] = 0x0a;
+  out.set(audio, head.length + 1);
+  if (out.length > RECORDING_SHARE_AUDIO_ENVELOPE_MAX_BYTES) {
+    throw new PosError('VALIDATION', `Audio trop volumineux pour être partagé (limite : ${RECORDING_SHARE_AUDIO_MAX_BYTES} octets utiles).`, { cause: 'too_large', size: out.length });
+  }
+  return out;
+}
+
+/**
+ * Lecture stricte d'une enveloppe reçue d'un autre poste (contenu non fiable) : taille bornée par sorte, décodage
+ * UTF-8 strict (`fatal`), JSON, schéma strict — v1 : document JSON complet ; v2 : en-tête JSON puis octets bruts
+ * (le JSON compact d'une v1 ne contient jamais d'octet `\n` brut, la première ligne suffit à distinguer). Toute
+ * anomalie : `VALIDATION`, rien n'est rendu. Le texte est ensuite montré en texte seul, jamais interprété.
  */
 export function decodeRecordingShareEnvelope(bytes: Uint8Array): RecordingShareEnvelope {
+  if (bytes.length > RECORDING_SHARE_AUDIO_ENVELOPE_MAX_BYTES) {
+    throw new PosError('VALIDATION', 'Contenu reçu trop volumineux : ignoré.', { cause: 'too_large', size: bytes.length });
+  }
+  const nl = bytes.indexOf(0x0a);
+  if (nl > 0 && nl <= 4096) {
+    let raw: unknown;
+    try {
+      raw = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, nl)));
+    } catch {
+      raw = undefined;
+    }
+    const head = recordingShareAudioHeaderSchema.safeParse(raw);
+    if (head.success) {
+      const audio = bytes.subarray(nl + 1);
+      if (audio.length !== head.data.bytes) throw new PosError('VALIDATION', 'Contenu reçu tronqué ou rallongé (taille déclarée différente) : ignoré.');
+      return { ...head.data, audio };
+    }
+  }
   if (bytes.length > SHARED_CONTENT_MAX_BYTES) {
     throw new PosError('VALIDATION', 'Contenu reçu trop volumineux : ignoré.', { cause: 'too_large', size: bytes.length });
   }

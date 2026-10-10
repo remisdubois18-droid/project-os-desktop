@@ -399,6 +399,9 @@ export const syncParams = {
     projectId: z.string().min(1).max(64),
     entityId: z.string().min(1).max(64).optional(),
     limit: z.number().int().min(1).max(500).optional(),
+    // Page suivante (CH-56) : curseur opaque rendu par `nextBefore` de la page précédente (dernier seq brut
+    // balayé au point, pas celui d'un événement rendu — des événements masqués peuvent le suivre).
+    before: z.number().int().min(1).optional(),
   }),
   /**
    * Contenu géré désigné par son empreinte (`GET /v1/contents/<sha>`, REP-20261009-2230 §3) : présent au magasin,
@@ -421,7 +424,9 @@ export const syncParams = {
  * compte du jeton, rendus, jamais persistés au poste ; `unavailable` — point ancien (pas de route), injoignable
  * ou sans jeton utilisable : la raison est lisible, la vue garde l'historique local.
  */
-export type RemoteHistoryResult = { source: 'point'; fetchedAt: string; events: HistoryEvent[] } | { source: 'unavailable'; reason: string };
+export type RemoteHistoryResult =
+  | { source: 'point'; fetchedAt: string; events: HistoryEvent[]; nextBefore?: number | undefined }
+  | { source: 'unavailable'; reason: string };
 
 export interface SyncResults {
   'sync.status': SyncStatus;

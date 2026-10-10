@@ -70,7 +70,16 @@ function EnableDialog({ config, onClose, onDone }: { config: ProviderConfig; onC
   const [ok, setOk] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const catalog = useQuery(() => call('providers.catalog'), []);
-  const dataSent = [...new Set((catalog.data?.assistants ?? []).flatMap((a) => a.dataSent))];
+  // Mêmes données que celles tracées par `providers.enable` : l'accord affiché est celui réellement enregistré.
+  const dataSent =
+    config.capability === 'transcription'
+      ? config.embedded
+        ? [
+            'l’audio de l’enregistrement choisi, décodé et transcrit sur ce poste à chaque demande et seulement après votre accord pour cet envoi — aucune donnée ne quitte le poste',
+            'un auto-test du moteur embarqué lors du test de connexion (aucun réseau, aucun audio de l’espace)',
+          ]
+        : ['l’audio de l’enregistrement choisi, à chaque envoi et seulement après votre accord pour cet envoi', 'une demande de la liste des modèles lors du test de connexion (aucun audio)']
+      : [...new Set((catalog.data?.assistants ?? []).flatMap((a) => a.dataSent)), 'un court message fixe lors du test de connexion'];
   return (
     <Modal
       title={`Activer « ${config.label} »`}
@@ -104,11 +113,11 @@ function EnableDialog({ config, onClose, onDone }: { config: ProviderConfig; onC
         {dataSent.map((d) => (
           <li key={d}>{d}</li>
         ))}
-        <li>un court message fixe lors du test de connexion</li>
       </ul>
-      <p className="small muted">Coûts et limites : {config.options.costNote ?? 'inconnus (aucune information saisie)'}.</p>
+      {!config.embedded && <p className="small muted">Coûts et limites : {config.options.costNote ?? 'inconnus (aucune information saisie)'}.</p>}
       <label className="providers-check" htmlFor={`${uid}-ok`}>
-        <input id={`${uid}-ok`} type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} /> J’accepte que ces données soient envoyées à cette destination.
+        <input id={`${uid}-ok`} type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} />{' '}
+        {config.embedded ? 'J’accepte ce traitement de ces données sur ce poste.' : 'J’accepte que ces données soient envoyées à cette destination.'}
       </label>
     </Modal>
   );

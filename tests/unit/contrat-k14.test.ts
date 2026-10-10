@@ -12,6 +12,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { API_MODULE_PARAMS, API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
 import {
+  RECORDING_SHARE_AUDIO_ENVELOPE_MAX_BYTES,
+  RECORDING_SHARE_AUDIO_MAX_BYTES,
   RECORDING_SHARE_CAPTURED_METHODS,
   RECORDING_SHARE_DATE_PATTERN,
   RECORDING_SHARE_ENVELOPE_FORMAT,
@@ -22,9 +24,11 @@ import {
   RECORDING_SHARE_TIMESTAMP_PATTERN,
   UNSHARED_RECORDING_MENTION,
   decodeRecordingShareEnvelope,
+  encodeRecordingShareAudioEnvelope,
   encodeRecordingShareEnvelope,
   recordingSharesParams,
-  type RecordingShareEnvelope,
+  type RecordingShareAudioHeader,
+  type RecordingShareTranscriptEnvelope,
 } from '../../src/core/contracts/api/recordingShares';
 import {
   SHARED_CONTENT_STATES,
@@ -77,8 +81,9 @@ describe('K-14 : clé de l’API et répartition des méthodes', () => {
     expect(captured.filter((m) => (reads as string[]).includes(m))).toEqual([]);
     expect([...RECORDING_SHARE_QUEUE_ONLY_METHODS]).toEqual(['recordingShares.flagConsentWithdrawn', 'recordingShares.retire']);
     for (const m of RECORDING_SHARE_QUEUE_ONLY_METHODS) expect(captured as string[], m).toContain(m);
-    // EC-54 (`publishProposals`) n'est pas dans ce lot : ajout additif de M, plus tard.
-    expect(METHODS).not.toContain('recordingShares.publishProposals');
+    // EC-54 livré par la coordination : `publishProposals` est capté, dans la partition ci-dessus.
+    expect(METHODS).toContain('recordingShares.publishProposals');
+    expect(captured as string[]).toContain('recordingShares.publishProposals');
   });
 });
 
@@ -102,8 +107,8 @@ function deepKeys(schema: unknown, path = '', out: string[] = [], depth = 0): st
 
 /** Formats admis d'une chaîne captée autre qu'un identifiant (motifs de date, d'heure et d'empreinte). */
 const ALLOWED_PATTERNS = new Set([RECORDING_SHARE_DATE_PATTERN.source, RECORDING_SHARE_TIMESTAMP_PATTERN.source, SHA256_HEX.source]);
-/** Seul texte libre admis dans une opération (R-31). */
-const FREE_TEXT_ALLOWED = new Set(['retention.justification']);
+/** Seul texte libre admis dans une opération (R-31 ; EC-54 : contenu d'une proposition publiée — donnée d'équipe). */
+const FREE_TEXT_ALLOWED = new Set(['retention.justification', 'proposals[].targetTypeKey', 'proposals[].payload.title', 'proposals[].payload.fields']);
 
 /**
  * Chaînes et valeurs libres des paramètres (K14L-5) : chemins des chaînes qui ne sont ni un identifiant (64 caractères au
@@ -145,7 +150,7 @@ function freeStrings(schema: unknown, path = '', out: string[] = [], depth = 0):
       break;
     default:
       if (def.innerType) next(def.innerType, path);
-      else out.push(path);
+      else if (!FREE_TEXT_ALLOWED.has(path)) out.push(path);
   }
   return out;
 }
@@ -158,7 +163,10 @@ describe('K-14 : schémas des opérations captées', () => {
     for (const m of RECORDING_SHARE_CAPTURED_METHODS) {
       const keys = deepKeys(API_PARAM_SCHEMAS[m]);
       const textual = keys.filter((k) => TEXT_KEY.test(k.split(/[.[\]]+/).filter(Boolean).pop()!));
-      expect(textual, m).toEqual([]);
+      // EC-54 (conception §EC-54 de M) : `payload.title` est le titre de la **proposition publiée** — donnée d'équipe
+      // répliquée par nature (une proposition à valider), jamais le titre de la réunion ni le texte de la transcription.
+      const allowed = m === 'recordingShares.publishProposals' ? ['proposals[].payload.title'] : [];
+      expect(textual.filter((k) => !allowed.includes(k)), m).toEqual([]);
     }
     expect(deepKeys(API_PARAM_SCHEMAS['recordingShares.publish'])).not.toContain('shareId');
     expect(deepKeys(API_PARAM_SCHEMAS['recordingShares.requestGrant'])).not.toContain('grantId');
@@ -184,15 +192,21 @@ describe('K-14 : schémas des opérations captées', () => {
     expect(freeStrings(witness)).toEqual(['meetingLabel', 'subject', 'note', 'motif', 'libre', 'dico', 'autre.justification']);
   });
 
-  it('publish : forme acceptée ; titre, texte, identifiant, audio et champs inconnus refusés', () => {
+  it('publish : forme acceptée ; titre, texte, identifiant, octets audio et champs inconnus refusés', () => {
     expect(parse('recordingShares.publish', publish)).toBe(true);
     expect(parse('recordingShares.publish', { ...publish, coveringScope: 'grant' })).toBe(true);
     expect(parse('recordingShares.publish', { ...publish, retention: { durationDays: null, justification: '', dueAt: null, automatic: false } })).toBe(true);
+    // Sorte `audio` (additive, CH-P2) : version 1 seulement (fichier non versionné), borne d'enveloppe propre.
+    expect(parse('recordingShares.publish', { ...publish, kind: 'audio', version: 1 })).toBe(true);
+    expect(parse('recordingShares.publish', { ...publish, kind: 'audio', version: 1, sizeBytes: RECORDING_SHARE_AUDIO_ENVELOPE_MAX_BYTES })).toBe(true);
     for (const [label, bad] of Object.entries({
       shareId: { ...publish, shareId: 's1' },
       meetingTitle: { ...publish, meetingTitle: 'Comité de pilotage' },
       text: { ...publish, text: 'bonjour' },
-      audio: { ...publish, kind: 'audio' },
+      audioOctets: { ...publish, audio: 'AAAA' },
+      sorteInconnue: { ...publish, kind: 'video' },
+      audioVersion2: { ...publish, kind: 'audio', version: 2 },
+      audioTropGrand: { ...publish, kind: 'audio', version: 1, sizeBytes: RECORDING_SHARE_AUDIO_ENVELOPE_MAX_BYTES + 1 },
       version0: { ...publish, version: 0 },
       majuscules: { ...publish, contentSha256: SHA.toUpperCase() },
       courte: { ...publish, contentSha256: SHA.slice(1) },
@@ -205,10 +219,11 @@ describe('K-14 : schémas des opérations captées', () => {
     })) expect(parse('recordingShares.publish', bad), label).toBe(false);
   });
 
-  it('publish : taille bornée par SHARED_CONTENT_MAX_BYTES (protocole de K, 4 Mio)', () => {
+  it('publish : taille bornée par sorte — SHARED_CONTENT_MAX_BYTES (4 Mio) pour `transcript`, enveloppe audio pour `audio`', () => {
     expect(SHARED_CONTENT_MAX_BYTES).toBe(4 * 1024 * 1024);
     expect(parse('recordingShares.publish', { ...publish, sizeBytes: SHARED_CONTENT_MAX_BYTES })).toBe(true);
     expect(parse('recordingShares.publish', { ...publish, sizeBytes: SHARED_CONTENT_MAX_BYTES + 1 })).toBe(false);
+    expect(parse('recordingShares.publish', { ...publish, kind: 'audio', version: 1, sizeBytes: SHARED_CONTENT_MAX_BYTES + 1 })).toBe(true);
     expect(parse('recordingShares.publish', { ...publish, sizeBytes: 0 })).toBe(false);
     expect(parse('recordingShares.publish', { ...publish, sizeBytes: 10.5 })).toBe(false);
   });
@@ -257,14 +272,17 @@ describe('K-14 : schémas des opérations captées', () => {
     expect(parse('recordingShares.list', { projectId: 'p', recordingId: 'r' })).toBe(true);
     expect(parse('recordingShares.received', { projectId: 'p' })).toBe(true);
     expect(parse('recordingShares.received', { recordingId: 'r' })).toBe(false);
-    expect(parse('recordingShares.preview', { recordingId: 'r' })).toBe(true);
+    expect(parse('recordingShares.preview', { recordingId: 'r', kind: 'transcript' })).toBe(true);
+    expect(parse('recordingShares.preview', { recordingId: 'r', kind: 'audio' })).toBe(true);
+    expect(parse('recordingShares.preview', { recordingId: 'r' })).toBe(false);
     expect(parse('recordingShares.preview', {})).toBe(false);
   });
 });
 
 describe('K-14 : constantes et états communs', () => {
   it('sortes, refus, mention, états', () => {
-    expect([...RECORDING_SHARE_KINDS]).toEqual(['transcript']);
+    // `audio` ajouté par CH-P2 (additif : un poste ancien présente la sorte inconnue comme un échec reçu).
+    expect([...RECORDING_SHARE_KINDS]).toEqual(['transcript', 'audio']);
     expect([...RECORDING_SHARE_REFUSALS]).toEqual([
       'individual_mode',
       'no_authorization',
@@ -277,6 +295,8 @@ describe('K-14 : constantes et états communs', () => {
       'deadline_not_reached',
       'audio_until_c5',
       'queue_only',
+      'already_published',
+      'drafts_mismatch',
     ]);
     expect(UNSHARED_RECORDING_MENTION).toBe('issue d’un enregistrement non partagé');
     expect([...SHARED_CONTENT_STATES]).toEqual(['active', 'stopped', 'consent_withdrawn', 'purged', 'retired']);
@@ -314,7 +334,7 @@ describe('K-14 : file des appels nés hors d’un appel (K14-8, K14L-3)', () => 
 });
 
 describe('K-14 : enveloppe du contenu (titre hors des opérations, lecture stricte)', () => {
-  const envelope: RecordingShareEnvelope = { format: RECORDING_SHARE_ENVELOPE_FORMAT, version: 1, kind: 'transcript', meetingTitle: 'Comité de pilotage', meetingDate: '2026-10-01', text: 'Bonjour à tous.' };
+  const envelope: RecordingShareTranscriptEnvelope = { format: RECORDING_SHARE_ENVELOPE_FORMAT, version: 1, kind: 'transcript', meetingTitle: 'Comité de pilotage', meetingDate: '2026-10-01', text: 'Bonjour à tous.' };
   const bytes = (v: unknown) => new TextEncoder().encode(typeof v === 'string' ? v : JSON.stringify(v));
 
   it('aller-retour ; titre et date dans le contenu seulement', () => {
@@ -352,7 +372,7 @@ describe('K-14 : enveloppe du contenu (titre hors des opérations, lecture stric
   });
 
   it('écriture d’une enveloppe non conforme : `VALIDATION` avec le champ en cause, jamais une erreur interne (K14L-11)', () => {
-    const encodeError = (e: RecordingShareEnvelope) => {
+    const encodeError = (e: RecordingShareTranscriptEnvelope) => {
       try {
         encodeRecordingShareEnvelope(e);
         return null;
@@ -366,11 +386,68 @@ describe('K-14 : enveloppe du contenu (titre hors des opérations, lecture stric
       ['meetingTitle', { ...envelope, meetingTitle: 'x'.repeat(501) }],
       ['meetingDate', { ...envelope, meetingDate: '2 octobre' }],
     ] as const) {
-      const err = encodeError(bad as RecordingShareEnvelope);
+      const err = encodeError(bad as RecordingShareTranscriptEnvelope);
       expect(err, field).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining(`« ${field} »`) });
       expect(err?.name, field).not.toBe('ZodError');
     }
     expect(encodeError(envelope)).toBeNull();
+  });
+});
+
+describe('K-14 : enveloppe audio v2 (CH-P2, en-tête JSON + octets bruts)', () => {
+  const audio = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0x01, 0x02, 0x03, 0x00, 0xff]);
+  const head: RecordingShareAudioHeader = {
+    format: RECORDING_SHARE_ENVELOPE_FORMAT,
+    version: 2,
+    kind: 'audio',
+    meetingTitle: 'Comité de pilotage',
+    meetingDate: '2026-10-01',
+    mime: 'audio/wav',
+    fileName: 'reunion.wav',
+    bytes: audio.length,
+  };
+  const refused = (b: Uint8Array) => {
+    try {
+      decodeRecordingShareEnvelope(b);
+      return null;
+    } catch (e) {
+      return (e as { code?: string }).code;
+    }
+  };
+
+  it('aller-retour : octets et métadonnées identiques ; aucune transcription lue comme audio', () => {
+    const b = encodeRecordingShareAudioEnvelope(head, audio);
+    const d = decodeRecordingShareEnvelope(b);
+    expect(d.kind).toBe('audio');
+    if (d.kind !== 'audio') return;
+    expect({ ...d, audio: undefined }).toEqual({ ...head, audio: undefined });
+    expect(d.audio).toEqual(audio);
+    const t = encodeRecordingShareEnvelope({ format: RECORDING_SHARE_ENVELOPE_FORMAT, version: 1, kind: 'transcript', meetingTitle: 'x', meetingDate: null, text: 'ligne\nautre' });
+    expect(decodeRecordingShareEnvelope(t).kind).toBe('transcript');
+  });
+
+  it('refus : en-tête non conforme, sorte inconnue, octets tronqués ou rallongés, taille', () => {
+    const env = (h: unknown, tail = audio) => new Uint8Array([...new TextEncoder().encode(JSON.stringify(h)), 0x0a, ...tail]);
+    // En-tête v2 dont la sorte n'est pas `audio` : ni v2 ni v1 (poste ancien idem — échec, jamais de lecture).
+    expect(refused(env({ ...head, kind: 'video' }))).toBe('VALIDATION');
+    expect(refused(env({ ...head, version: 1 }))).toBe('VALIDATION');
+    expect(refused(env({ ...head, mime: 'x' }))).toBe('VALIDATION');
+    expect(refused(env({ ...head, fileName: '' }))).toBe('VALIDATION');
+    expect(refused(env({ ...head, extra: 1 }))).toBe('VALIDATION');
+    expect(refused(env(head, audio.subarray(0, audio.length - 1)))).toBe('VALIDATION');
+    expect(refused(env(head, new Uint8Array([...audio, 0x00])))).toBe('VALIDATION');
+    expect(refused(env({ ...head, bytes: audio.length + 1 }))).toBe('VALIDATION');
+    expect(refused(new Uint8Array(RECORDING_SHARE_AUDIO_ENVELOPE_MAX_BYTES + 1))).toBe('VALIDATION');
+    // `bytes` au-delà de la borne utile : en-tête refusé même avec les bons octets.
+    expect(refused(env({ ...head, bytes: RECORDING_SHARE_AUDIO_MAX_BYTES + 1 }, new Uint8Array(1)))).toBe('VALIDATION');
+  });
+
+  it('écriture : taille déclarée contrôlée ; borne utile audio ; en-tête non conforme → VALIDATION', () => {
+    expect(() => encodeRecordingShareAudioEnvelope({ ...head, bytes: audio.length + 1 }, audio)).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
+    expect(() => encodeRecordingShareAudioEnvelope({ ...head, fileName: '' }, audio)).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
+    expect(() => encodeRecordingShareAudioEnvelope({ ...head, bytes: 1 }, new Uint8Array([0x00]))).not.toThrow();
+    expect(RECORDING_SHARE_AUDIO_MAX_BYTES).toBe(96 * 1024 * 1024);
+    expect(RECORDING_SHARE_AUDIO_ENVELOPE_MAX_BYTES).toBeGreaterThan(RECORDING_SHARE_AUDIO_MAX_BYTES);
   });
 });
 

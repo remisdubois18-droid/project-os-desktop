@@ -21,29 +21,39 @@
  *   est inconnu (`tokenAccountId` `null`, MC32-K-2) ; une écriture locale n'est jamais refusée faute de titulaire.
  */
 import { createHash } from 'node:crypto';
+import { mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { join, resolve, sep } from 'node:path';
 import type { ApiMethod, ApiParams, ApiResult } from '../../../core/contracts/api';
 import {
   decodeRecordingShareEnvelope,
+  encodeRecordingShareAudioEnvelope,
   encodeRecordingShareEnvelope,
+  RECORDING_SHARE_AUDIO_ENVELOPE_MAX_BYTES,
+  RECORDING_SHARE_AUDIO_MAX_BYTES,
   RECORDING_SHARE_ENVELOPE_FORMAT,
   type RecordingShare,
   type RecordingShareAuthorization,
+  type RecordingShareAutoRetention,
   type RecordingShareContent,
   type RecordingShareCopy,
   type RecordingShareCoveringScope,
   type RecordingShareGrant,
   type RecordingShareGrantState,
+  type RecordingShareKind,
   type RecordingSharePreview,
   type RecordingShareRefusal,
   type RecordingShareRetention,
+  UNSHARED_RECORDING_MENTION,
 } from '../../../core/contracts/api/recordingShares';
 import { outboxCallMatches, type SharedContentState, type SharedCopyState } from '../../../core/contracts/capture';
 import { PosError } from '../../../core/contracts/errors';
+import type { FieldValues, Proposal } from '../../../core/contracts/entities';
 import { findType } from '../../../core/domain/method-model';
 import { newId } from '../../../core/domain/ids';
 import { SHARED_CONTENT_MAX_BYTES } from '../../../core/sync/protocol';
 import { OPERATION_STATE_BATCH_MAX } from '../../../core/contracts/api/sync';
 import type { WorkspaceSession } from '../../workspace/session';
+import { parseJson } from '../../util/json';
 
 type Call = <M extends ApiMethod>(method: M, params: ApiParams<M>) => Promise<ApiResult<M>>;
 
@@ -101,6 +111,14 @@ interface GrantRow {
   decided_at: string | null;
 }
 
+/** Réglage du responsable pour l'application automatique de la conservation (répliquée, portée espace, `recordings.0007`). */
+interface AutoRetentionRow {
+  id: string;
+  enabled: number;
+  set_at: string;
+  set_by_account_id: string;
+}
+
 interface ContentRow {
   share_id: string;
   direction: 'published' | 'received';
@@ -121,6 +139,12 @@ interface LocalRecording {
   project_id: string;
   created_at: string;
   created_by_account_id: string | null;
+  file_path: string;
+  file_name: string;
+  mime_type: string;
+  size: number;
+  sha256: string;
+  audio_deleted_at: string | null;
 }
 
 const REFUSAL_MESSAGES: Record<RecordingShareRefusal, string> = {
@@ -130,11 +154,13 @@ const REFUSAL_MESSAGES: Record<RecordingShareRefusal, string> = {
   not_author: 'Seul l’auteur de l’enregistrement peut faire cette opération.',
   unknown_author: 'L’auteur de cet enregistrement n’est pas connu (enregistrement ancien) : il ne peut pas être partagé.',
   consent_withdrawn: 'L’accord d’enregistrement de la réunion n’est pas en vigueur : rien n’est partagé.',
-  too_large: `Transcription trop volumineuse pour être partagée (limite : ${SHARED_CONTENT_MAX_BYTES} octets).`,
+  too_large: `Contenu trop volumineux pour être partagé (limites : transcription ${SHARED_CONTENT_MAX_BYTES} octets, audio ${RECORDING_SHARE_AUDIO_MAX_BYTES} octets utiles).`,
   not_active: 'Ce partage n’est plus dans un état qui permet cette opération.',
   deadline_not_reached: 'L’échéance de conservation de ce partage n’est pas atteinte.',
   audio_until_c5: 'Le partage de l’audio n’est pas encore disponible.',
   queue_only: 'Cette opération ne naît que de la file du poste, jamais d’un geste direct.',
+  already_published: 'Les propositions de cette extraction sont déjà publiées.',
+  drafts_mismatch: 'Les propositions de l’appel ne sont plus celles présentées pour cette extraction : rechargez la transcription.',
 };
 
 /** Refus du partage (codes existants, `details.cause` pris dans `RECORDING_SHARE_REFUSALS`). */
@@ -198,6 +224,29 @@ export class RecordingShareService {
     return !!c && (c.decision === 'always' || c.decision === 'granted');
   }
 
+  /** Réglage en vigueur de l'application automatique : la ligne la plus récente (même ordre que `currentAuthorization`). */
+  private currentAutoRetention(): AutoRetentionRow | null {
+    return this.s.db.get<AutoRetentionRow>('SELECT * FROM recording_share_auto_retention ORDER BY set_at DESC, id DESC LIMIT 1') ?? null;
+  }
+
+  /** Le responsable a-t-il activé l'application automatique de la conservation (jamais sans réglage, R-31) ? */
+  private autoRetentionEnabled(): boolean {
+    return this.currentAutoRetention()?.enabled === 1;
+  }
+
+  private toAutoRetention(r: AutoRetentionRow): RecordingShareAutoRetention {
+    return { enabled: r.enabled === 1, setAt: r.set_at, setByAccountId: r.set_by_account_id };
+  }
+
+  /** Balayage opportuniste des partages échus « automatique » dans les lectures : jamais au détriment de la lecture. */
+  private sweepDueOpportunistic(): void {
+    try {
+      if (!this.s.db.inTransaction) sweepRetentionDue(this.s);
+    } catch {
+      /* espace fermé ou occupé : repris au prochain balayage */
+    }
+  }
+
   /**
    * Autorisation en vigueur : la ligne la plus récente (heure de l'opération, puis identifiant : même ordre partout),
    * **hors lignes dont l'opération locale a été refusée par le point** (MC36-M-2, choix MC38-M-2 : lues par
@@ -248,7 +297,10 @@ export class RecordingShareService {
 
   /** Enregistrement de ce poste (origine seulement : `recordings` est propre au poste). */
   private localRecording(id: string): LocalRecording {
-    const r = this.s.db.get<LocalRecording>('SELECT id, meeting_id, project_id, created_at, created_by_account_id FROM recordings WHERE id = ?', id);
+    const r = this.s.db.get<LocalRecording>(
+      'SELECT id, meeting_id, project_id, created_at, created_by_account_id, file_path, file_name, mime_type, size, sha256, audio_deleted_at FROM recordings WHERE id = ?',
+      id,
+    );
     if (!r) throw new PosError('NOT_FOUND', 'Enregistrement introuvable sur ce poste.');
     return r;
   }
@@ -357,6 +409,53 @@ export class RecordingShareService {
       meetingDate: m.date && /^\d{4}-\d{2}-\d{2}$/.test(m.date) ? m.date : null,
       text: t.text,
     });
+  }
+
+  /**
+   * Contenu à partager (origine, sorte `audio`) : octets bruts du fichier de l'enregistrement sous
+   * `files/recordings/…`, intégrité revérifiée sur la ligne locale (taille et empreinte de l'import ou de la
+   * capture, jamais recalculées ailleurs) — comme la transcription : rien n'est partagé d'un audio supprimé par la
+   * conservation, illisible ou altéré. Enveloppe v2 : en-tête JSON (mêmes titre et date que la transcription,
+   * type MIME et nom du fichier pour le lecteur) puis octets bruts.
+   */
+  private async audioEnvelopeOf(rec: LocalRecording): Promise<Uint8Array> {
+    if (rec.audio_deleted_at) throw new PosError('CONFLICT', 'L’audio de cet enregistrement a été supprimé (conservation) : rien n’est partagé.');
+    if (rec.size > RECORDING_SHARE_AUDIO_MAX_BYTES) {
+      throw shareRefusal('too_large', 'VALIDATION', `Audio trop volumineux pour être partagé (limite : ${RECORDING_SHARE_AUDIO_MAX_BYTES} octets utiles).`);
+    }
+    // Le chemin vient de la ligne locale : jamais hors de l'espace (même définition que `sendAudio`, défensif).
+    const root = resolve(this.s.info.directory, 'files', 'recordings');
+    const path = resolve(this.s.info.directory, rec.file_path);
+    if (!path.startsWith(root + sep)) throw new PosError('CONFLICT', 'Le fichier audio de cet enregistrement est hors des fichiers de l’espace : rien n’est partagé.');
+    let audio: Uint8Array;
+    try {
+      audio = readFileSync(path);
+    } catch {
+      throw new PosError('CONFLICT', 'Le fichier audio de cet enregistrement est introuvable sur ce poste : rien n’est partagé.');
+    }
+    if (audio.length !== rec.size || createHash('sha256').update(audio).digest('hex') !== rec.sha256) {
+      throw new PosError('CONFLICT', 'Le fichier audio ne correspond plus à l’enregistrement (taille ou empreinte différentes) : rien n’est partagé.');
+    }
+    const m = await this.call('meetings.get', { meetingId: rec.meeting_id });
+    const title = m.meeting.title.trim().slice(0, 500);
+    return encodeRecordingShareAudioEnvelope(
+      {
+        format: RECORDING_SHARE_ENVELOPE_FORMAT,
+        version: 2,
+        kind: 'audio',
+        meetingTitle: title || null,
+        meetingDate: m.date && /^\d{4}-\d{2}-\d{2}$/.test(m.date) ? m.date : null,
+        mime: rec.mime_type,
+        fileName: rec.file_name,
+        bytes: audio.length,
+      },
+      audio,
+    );
+  }
+
+  /** Enveloppe à déposer selon la sorte demandée (origine) ; `version` est la version de transcription (`audio` : 1). */
+  private async envelopeFor(rec: LocalRecording, kind: RecordingShareKind, version: number): Promise<Uint8Array> {
+    return kind === 'audio' ? this.audioEnvelopeOf(rec) : this.envelopeOf(rec, version);
   }
 
   private latestVersion(recordingId: string): number | null {
@@ -533,7 +632,7 @@ export class RecordingShareService {
   async publish(p: {
     recordingId: string;
     projectId: string;
-    kind: 'transcript';
+    kind: RecordingShareKind;
     version: number;
     sizeBytes: number;
     contentSha256: string;
@@ -543,7 +642,6 @@ export class RecordingShareService {
     retention: RecordingShareRetention;
   }): Promise<RecordingShare> {
     const t = await this.requireTeam();
-    if ((p.kind as string) === 'audio') throw shareRefusal('audio_until_c5', 'VALIDATION');
     if (p.authorAccountId !== this.s.actor.id) throw shareRefusal('not_author');
     // Échéance comptée **depuis le partage** (MC33-M-1, §9.1 point 1, option (a)) : `dueAt − durationDays` doit tomber à
     // l'heure du partage (heure de l'opération, `now()`, la même au rejeu), à une marge près pour le temps de la
@@ -555,8 +653,12 @@ export class RecordingShareService {
         throw new PosError('VALIDATION', 'L’échéance de conservation d’un partage court depuis le partage : préparez-le de nouveau.', { field: 'retention.dueAt' });
       }
     }
-    // Application automatique : réglage du responsable pas encore disponible (choix réversible, à revoir).
-    if (p.retention.automatic) throw new PosError('VALIDATION', 'L’application automatique de la conservation d’un partage n’est pas encore disponible.');
+    // Application automatique (R-31, ADK9-7) : admise seulement si le responsable l'a activée ; vérifiée **à
+    // l'origine seulement** (§9.1 point 1) — la règle portée au partage fait ensuite foi partout : un partage
+    // « automatique » se retire à son échéance même si le réglage est retiré après sa publication.
+    if (p.retention.automatic && !this.replayed && !this.autoRetentionEnabled()) {
+      throw new PosError('VALIDATION', 'Le responsable n’a pas activé l’application automatique de la conservation : publiez sans elle (la copie échue se retire par une application explicite), ou demandez-lui de l’activer.');
+    }
     // Lignes d'autorisation refusées au point (MC36-M-2), lues avant toute transaction.
     const refused = await this.refusedAuthorizations();
     let bytes: Uint8Array | null = null;
@@ -568,11 +670,12 @@ export class RecordingShareService {
       const covering = this.coverings(rec, p.projectId, refused);
       if (covering.length === 0) throw shareRefusal(this.currentAuthorization(refused) ? 'scope' : 'no_authorization');
       if (!covering.some((c) => c.scope === p.coveringScope && c.ref === p.authorizationRef)) throw shareRefusal('scope');
-      bytes = await this.envelopeOf(rec, p.version);
-      if (bytes.length > SHARED_CONTENT_MAX_BYTES) throw shareRefusal('too_large', 'VALIDATION');
+      bytes = await this.envelopeFor(rec, p.kind, p.version);
+      const max = p.kind === 'audio' ? RECORDING_SHARE_AUDIO_ENVELOPE_MAX_BYTES : SHARED_CONTENT_MAX_BYTES;
+      if (bytes.length > max) throw shareRefusal('too_large', 'VALIDATION');
       const digest = createHash('sha256').update(bytes).digest('hex');
       if (digest !== p.contentSha256 || bytes.length !== p.sizeBytes) {
-        throw new PosError('CONFLICT', 'La transcription a changé depuis la préparation du partage : préparez-le de nouveau.');
+        throw new PosError('CONFLICT', `${p.kind === 'audio' ? 'L’audio' : 'La transcription'} a changé depuis la préparation du partage : préparez-le de nouveau.`);
       }
     }
     const id = this.s.newEntityId();
@@ -616,7 +719,11 @@ export class RecordingShareService {
           bytes,
         );
       }
-      this.record(p.projectId, RECORDING_SHARE_ENTITY, id, 'published', 'Transcription partagée avec l’équipe', { recordingId: p.recordingId, version: p.version, coveringScope: p.coveringScope });
+      this.record(p.projectId, RECORDING_SHARE_ENTITY, id, 'published', p.kind === 'audio' ? 'Audio partagé avec l’équipe' : 'Transcription partagée avec l’équipe', {
+        recordingId: p.recordingId,
+        version: p.version,
+        coveringScope: p.coveringScope,
+      });
     });
     return this.toShare(this.share(id), { masked: false, canManage: t.canManage });
   }
@@ -701,7 +808,123 @@ export class RecordingShareService {
     return this.changeState(p.shareId, 'retired', { from: PURGEABLE, queueMethod: 'recordingShares.retire', deadline: true });
   }
 
+  /**
+   * Réglage du responsable (R-31, ADK9-7) : `retention.automatic` n'est admis à la publication que si ce réglage est
+   * actif (à l'origine seulement) ; jamais actif par défaut. Une ligne par réglage ; la plus récente est en vigueur.
+   */
+  async setAutoRetention(p: { enabled: boolean }): Promise<RecordingShareAutoRetention> {
+    await this.requireTeam();
+    const prev = this.currentAutoRetention();
+    // Réglage identique à l'origine : rien n'est écrit ; au rejeu, la ligne est écrite quand même (MC34-M-7).
+    if (!this.replayed && prev && (prev.enabled === 1) === p.enabled) return this.toAutoRetention(prev);
+    const at = this.s.now();
+    // Ordre des réglages, comme `setAuthorization` : un réglage dont l'heure ne dépasse pas l'en vigueur est refusé à
+    // l'origine et au point ; au rejeu reçu, l'ordre accepté au point est appliqué.
+    if (prev && at <= prev.set_at && this.checkedHere) {
+      throw new PosError('CONFLICT', `L’horloge de ce poste est en retard sur le dernier réglage de la conservation automatique (${prev.set_at.slice(0, 16).replace('T', ' ')}) : vérifiez l’heure du poste, puis recommencez.`);
+    }
+    const row: AutoRetentionRow = { id: this.s.newEntityId(), enabled: p.enabled ? 1 : 0, set_at: at, set_by_account_id: this.s.actor.id };
+    this.s.tx(() => {
+      this.s.db.run('INSERT INTO recording_share_auto_retention (id, enabled, set_at, set_by_account_id) VALUES (?, ?, ?, ?)', row.id, row.enabled, row.set_at, row.set_by_account_id);
+      this.record(null, RECORDING_SHARE_AUTHORIZATION_ENTITY, row.id, 'auto_retention_set', `Application automatique de la conservation des partages : ${p.enabled ? 'activée' : 'désactivée'}`, { enabled: p.enabled });
+    });
+    return this.toAutoRetention(row);
+  }
+
   /* ------------------------------------------------------------------------------ Lectures */
+
+  /** Réglage en vigueur de l'application automatique de la conservation (`null` : jamais réglée). */
+  autoRetention(): RecordingShareAutoRetention | null {
+    this.sweepDueOpportunistic();
+    const r = this.currentAutoRetention();
+    return r ? this.toAutoRetention(r) : null;
+  }
+
+  /**
+   * Application explicite de la conservation d'un partage échu ((c) « copie échue ») : `retire` est déposé dans la
+   * file du poste, dans la transaction de l'appel ; l'élément est exécuté sous le compte titulaire du jeton à la
+   * prochaine synchronisation. Un seul élément par partage : un second dépôt est sans effet.
+   */
+  retireNow(p: { shareId: string }): null {
+    const r = this.share(p.shareId);
+    if (r.state !== 'active') throw shareRefusal('not_active', 'CONFLICT');
+    if (!r.retention_due_at || r.retention_due_at > this.s.clockNow()) throw shareRefusal('deadline_not_reached', 'CONFLICT');
+    this.s.tx(() => {
+      if (!queuedRetire(this.s, r.id)) enqueueShareCall(this.s, { method: 'recordingShares.retire', shareId: r.id }, tokenAccountIdOf(this.s));
+    });
+    return null;
+  }
+
+  /**
+   * Publication des propositions extraites d'une transcription (EC-54, conception §EC-54 de la fiche M) — appel capté.
+   * - **origine** : la ligne `recording_extractions` (propre au poste) est relue — extraction « à publier », appartenant
+   *   au projet indiqué, et les paramètres couvrant **exactement** ses brouillons (`already_published` /
+   *   `drafts_mismatch`) — puis marquée « publiée » dans la même transaction ;
+   * - **rejeu** : aucune table propre au poste lue ni écrite — les paramètres seuls portent le contenu ; une
+   *   proposition déjà créée (rejeu après panne) est sautée, jamais dupliquée (identifiants imposés) ;
+   * - **une seule transaction** (conception (ii)) : une proposition refusée (droit, type, champ) refuse **toute** la
+   *   publication, l'erreur nomme laquelle (refus partiel, conception (v)) ;
+   * - **décision d'accès** : écritures de service au nom du compte qui publie (« droit de proposer » du type visé,
+   *   D3-3) ; `sourceKind 'ai'`, `sourceId null` (ADK9-12 — la réunion n'est pas répliquée), mention à la place de la
+   *   citation (Q3, ADK9-6 : celle-ci reste sur le poste dans `recording_excerpts`).
+   */
+  async publishProposals(p: {
+    extractionId: string;
+    projectId: string;
+    proposals: { proposalId: string; targetTypeKey: string; payload: { title: string; fields: FieldValues } }[];
+  }): Promise<{ proposals: Proposal[] }> {
+    await this.requireTeam();
+    if (!this.replayed) {
+      const ex = this.s.db.get<{ transcript_id: string; state: string; drafts: string | null }>(
+        'SELECT transcript_id, state, drafts FROM recording_extractions WHERE id = ?',
+        p.extractionId,
+      );
+      if (!ex) throw new PosError('NOT_FOUND', 'Cette extraction n’existe plus sur ce poste : rechargez la transcription.');
+      if (ex.state === 'published') throw shareRefusal('already_published', 'CONFLICT');
+      if (ex.state !== 'to_publish') throw shareRefusal('drafts_mismatch', 'CONFLICT');
+      const rec = this.s.db.get<{ project_id: string }>(
+        'SELECT r.project_id FROM recording_transcripts t JOIN recordings r ON r.id = t.recording_id WHERE t.id = ?',
+        ex.transcript_id,
+      );
+      if (rec?.project_id !== p.projectId) throw new PosError('VALIDATION', 'Cette extraction n’appartient pas au projet indiqué.');
+      const drafts = parseJson<{ proposalId: string }[]>(ex.drafts ?? '[]', []);
+      const wanted = new Set(p.proposals.map((x) => x.proposalId));
+      if (drafts.length !== wanted.size || !drafts.every((d) => wanted.has(d.proposalId))) throw shareRefusal('drafts_mismatch', 'CONFLICT');
+    }
+    const actor = this.s.actor;
+    const proposals: Proposal[] = [];
+    this.s.runServiceOperation(
+      { kind: 'assistant', operationId: this.s.callInfo().operationId ?? p.extractionId, accountId: actor.id, accountName: actor.name, label: 'Publication des actions extraites d’un enregistrement' },
+      () =>
+        this.s.tx(() => {
+          for (const [i, d] of p.proposals.entries()) {
+            const existing = this.s.db.get<{ id: string }>('SELECT id FROM proposals WHERE id = ?', d.proposalId);
+            if (existing) {
+              proposals.push(this.s.proposals.get(existing.id));
+              continue;
+            }
+            try {
+              proposals.push(
+                this.s.proposals.create({
+                  id: d.proposalId,
+                  projectId: p.projectId,
+                  sourceKind: 'ai',
+                  sourceId: null,
+                  sourceExcerpt: `Assistant — ${UNSHARED_RECORDING_MENTION}`,
+                  targetTypeKey: d.targetTypeKey,
+                  payload: d.payload,
+                }),
+              );
+            } catch (e) {
+              if (!PosError.is(e)) throw e;
+              throw new PosError(e.code, `Proposition ${i + 1} sur ${p.proposals.length} (« ${d.payload.title.slice(0, 80)} ») : ${e.message}`, e.details);
+            }
+          }
+          if (!this.replayed) this.s.db.run('UPDATE recording_extractions SET state = ? WHERE id = ?', 'published', p.extractionId);
+        }),
+    );
+    return { proposals };
+  }
 
   async authorization(): Promise<RecordingShareAuthorization | null> {
     const a = this.currentAuthorization(await this.refusedAuthorizations());
@@ -731,6 +954,8 @@ export class RecordingShareService {
     const t = await this.team();
     // Lecture de premier niveau non captée : les lignes `published` des publications refusées au point sont retirées.
     if (!this.replayed) await sweepRefusedPublished(this.s, this.call).catch(() => 0);
+    // Partages échus « automatique » : `retire` déposé dans la file à la lecture de l'écran aussi ((c), balayage).
+    if (!this.replayed) this.sweepDueOpportunistic();
     // Espace fermé pendant le balayage (la main a été rendue) : refus propre, jamais une erreur interne (MC44-M-2).
     if (this.s.isClosed) throw new PosError('WORKSPACE_NOT_OPEN', 'L’espace a été fermé pendant la lecture des partages.');
     const rows = this.s.db
@@ -755,8 +980,9 @@ export class RecordingShareService {
   }
 
   async received(p: { projectId?: string | undefined } = {}): Promise<RecordingShareCopy[]> {
-    const rows = this.s.db.all<ContentRow & { shared_by: string | null; shared_at: string | null }>(
-      `SELECT c.*, s.author_account_id AS shared_by, s.created_at AS shared_at FROM recording_share_contents c
+    this.sweepDueOpportunistic();
+    const rows = this.s.db.all<ContentRow & { shared_by: string | null; shared_at: string | null; retention_due_at: string | null }>(
+      `SELECT c.*, s.author_account_id AS shared_by, s.created_at AS shared_at, s.retention_due_at FROM recording_share_contents c
          LEFT JOIN recording_shares s ON s.id = c.share_id
         WHERE c.direction = 'received' AND c.account_id = ? ORDER BY s.created_at DESC, c.share_id`,
       this.s.actor.id,
@@ -776,6 +1002,8 @@ export class RecordingShareService {
         receivedAt: r.received_at,
         // Date de la réunion : seulement pour qui lit le projet (même définition que `list`, MC34-M-8).
         meetingDate: reads.get(r.project_id) && r.state === 'held' && r.content ? (envelopeOrNull(r.content)?.meetingDate ?? null) : null,
+        // Échéance de la règle portée : même masquage que la date (lecteur du projet seulement, copie en clair).
+        retentionDueAt: reads.get(r.project_id) && r.state !== 'masked' ? r.retention_due_at : null,
         notice: r.notice,
       });
     }
@@ -795,10 +1023,61 @@ export class RecordingShareService {
     // Titre, date et texte : seulement pour qui lit le projet (même définition que `list`, MC34-M-8).
     if (!(await this.readsProject(r.project_id))) throw new PosError('FORBIDDEN', 'Vous ne lisez pas le projet de ce partage : la copie n’est pas lisible.');
     const e = decodeRecordingShareEnvelope(r.content);
-    return { shareId: r.share_id, text: e.text, sharedByAccountId: r.shared_by ?? '', sharedAt: r.shared_at ?? '', meetingTitle: e.meetingTitle, meetingDate: e.meetingDate };
+    if (e.kind === 'audio') {
+      return { shareId: r.share_id, kind: 'audio', text: null, mime: e.mime, fileName: e.fileName, audioBytes: e.audio.length, sharedByAccountId: r.shared_by ?? '', sharedAt: r.shared_at ?? '', meetingTitle: e.meetingTitle, meetingDate: e.meetingDate };
+    }
+    return { shareId: r.share_id, kind: 'transcript', text: e.text, mime: null, fileName: null, audioBytes: null, sharedByAccountId: r.shared_by ?? '', sharedAt: r.shared_at ?? '', meetingTitle: e.meetingTitle, meetingDate: e.meetingDate };
   }
 
-  async preview(p: { recordingId: string }): Promise<RecordingSharePreview> {
+  /**
+   * Fichier audio d'une copie `audio` détenue : les octets de l'enveloppe sont écrits sous
+   * `files/recordings/share-copies/` (dossier du module, propre au poste — `stationFileDirs`, jamais transporté) et le
+   * chemin absolu est rendu pour `shell.openPath`. Mêmes conditions que `content`. Un fichier par partage (réécrit à
+   * chaque demande) ; les fichiers d'un partage dont la copie n'est plus détenue sont retirés au passage.
+   */
+  async copyFile(p: { shareId: string }): Promise<{ absolutePath: string }> {
+    const r = this.s.db.get<ContentRow & { shared_by: string | null }>(
+      "SELECT c.*, s.author_account_id AS shared_by FROM recording_share_contents c LEFT JOIN recording_shares s ON s.id = c.share_id WHERE c.share_id = ? AND c.direction = 'received' AND c.account_id = ?",
+      p.shareId,
+      this.s.actor.id,
+    );
+    if (!r) throw new PosError('NOT_FOUND', 'Aucune copie de ce partage sur ce poste pour ce compte.');
+    if (r.state !== 'held' || !r.content) throw shareRefusal('not_active', 'CONFLICT', 'Cette copie n’est pas lisible (en attente, masquée, arrêtée ou échue).');
+    if (!(await this.readsProject(r.project_id))) throw new PosError('FORBIDDEN', 'Vous ne lisez pas le projet de ce partage : la copie n’est pas lisible.');
+    const e = decodeRecordingShareEnvelope(r.content);
+    if (e.kind !== 'audio') throw new PosError('VALIDATION', 'Seule une copie audio donne un fichier : la transcription se lit en texte.');
+    const dir = join(this.s.info.directory, 'files', 'recordings', 'share-copies');
+    mkdirSync(dir, { recursive: true });
+    // Copies de ce compte encore détenues : tout autre fichier du dossier (partage retiré, copie supprimée) est un
+    // reliquat ré-téléchargeable — retiré au passage, jamais d'erreur remontée.
+    const held = this.s.db.all<{ share_id: string }>("SELECT share_id FROM recording_share_contents WHERE direction = 'received' AND account_id = ?", this.s.actor.id).map((x) => x.share_id);
+    for (const name of readdirSync(dir)) {
+      if (!held.some((id) => name.startsWith(`${id}-`))) {
+        try {
+          unlinkSync(join(dir, name));
+        } catch {
+          /* occupé : repris à la prochaine demande */
+        }
+      }
+    }
+    const target = join(dir, `${r.share_id}-${safeFileName(e.fileName)}`);
+    // Écriture atomique (temporaire puis renommage) : un fichier partiel n'est jamais servi.
+    const tmp = `${target}.part-${newId()}`;
+    try {
+      writeFileSync(tmp, e.audio);
+      renameSync(tmp, target);
+    } catch {
+      try {
+        unlinkSync(tmp);
+      } catch {
+        /* temporaire déjà parti */
+      }
+      throw new PosError('INTERNAL', 'La copie audio n’a pas pu être écrite sur ce poste.');
+    }
+    return { absolutePath: target };
+  }
+
+  async preview(p: { recordingId: string; kind: RecordingShareKind }): Promise<RecordingSharePreview> {
     const t = await this.team();
     const rec = this.localRecording(p.recordingId);
     const settings = this.s.db.get<{ value: string }>("SELECT value FROM recording_settings WHERE key = 'notice'");
@@ -806,6 +1085,7 @@ export class RecordingShareService {
     const base: RecordingSharePreview = {
       recordingId: rec.id,
       projectId: rec.project_id,
+      kind: p.kind,
       allowed: false,
       refusal: null,
       coveringScope: null,
@@ -819,7 +1099,7 @@ export class RecordingShareService {
       ),
       projectReaderCount: t.team ? await this.call('access.projectReaderCount', { projectId: rec.project_id }).then((r) => r.count, () => null) : null,
       sizeBytes: null,
-      maxBytes: SHARED_CONTENT_MAX_BYTES,
+      maxBytes: p.kind === 'audio' ? RECORDING_SHARE_AUDIO_ENVELOPE_MAX_BYTES : SHARED_CONTENT_MAX_BYTES,
       retention: null,
       limits: [...RECORDING_SHARE_LIMITS],
     };
@@ -828,11 +1108,15 @@ export class RecordingShareService {
     if (!rec.created_by_account_id) return refuse('unknown_author');
     if (rec.created_by_account_id !== this.s.actor.id) return refuse('not_author');
     if (!this.consentInForce(rec.meeting_id)) return refuse('consent_withdrawn');
-    const version = this.latestVersion(rec.id);
-    if (version === null) throw new PosError('CONFLICT', 'Aucune transcription à partager pour cet enregistrement.');
-    const bytes = await this.envelopeOf(rec, version);
+    if (p.kind === 'audio') {
+      if (rec.audio_deleted_at) throw new PosError('CONFLICT', 'L’audio de cet enregistrement a été supprimé (conservation) : rien n’est partagé.');
+    } else if (this.latestVersion(rec.id) === null) {
+      throw new PosError('CONFLICT', 'Aucune transcription à partager pour cet enregistrement.');
+    }
+    const version = p.kind === 'audio' ? 1 : this.latestVersion(rec.id)!;
+    const bytes = await this.envelopeFor(rec, p.kind, version);
     const sized = { ...base, version, sizeBytes: bytes.length, contentSha256: createHash('sha256').update(bytes).digest('hex') };
-    if (bytes.length > SHARED_CONTENT_MAX_BYTES) return { ...sized, refusal: 'too_large' };
+    if (bytes.length > sized.maxBytes) return { ...sized, refusal: 'too_large' };
     const refused = await this.refusedAuthorizations();
     const covering = this.coverings(rec, rec.project_id, refused)[0];
     if (!covering) return { ...sized, refusal: this.currentAuthorization(refused) ? 'scope' : 'no_authorization' };
@@ -862,6 +1146,12 @@ function envelopeOrNull(bytes: Uint8Array) {
   } catch {
     return null;
   }
+}
+
+/** Segment de nom sûr pour le fichier d'une copie audio (valeur venue de l'enveloppe, non fiable). */
+function safeFileName(name: string): string {
+  const s = name.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 120);
+  return s === '' || /^\.+$/.test(s) ? 'audio' : s;
 }
 
 /**
@@ -917,6 +1207,71 @@ export function watchInactivePublished(s: WorkspaceSession): () => void {
     setImmediate(() => {
       try {
         sweepInactivePublished(s);
+      } catch {
+        /* espace fermé ou occupé : repris à la prochaine ouverture */
+      }
+    });
+  });
+}
+
+/** Titulaire confirmé du jeton du poste (`sync_state.token_account`, MC32-K-2) ; `null` s'il n'est pas encore connu. */
+export function tokenAccountIdOf(s: WorkspaceSession): string | null {
+  const row = s.db.get<{ value: string }>(`SELECT value FROM sync_state WHERE key = 'token_account'`);
+  if (!row) return null;
+  try {
+    const v = JSON.parse(row.value) as { id?: unknown } | null;
+    return v && typeof v.id === 'string' ? v.id : null;
+  } catch {
+    return null;
+  }
+}
+
+/** `retire` déjà dans la file du poste pour ce partage (tout compte attendu confondu) ? Un seul élément par partage. */
+function queuedRetire(s: WorkspaceSession, shareId: string): boolean {
+  return s.db
+    .all<{ params: string }>("SELECT params FROM recording_share_outbox WHERE method = 'recordingShares.retire'")
+    .some((e) => (safeJson(e.params) as { shareId?: unknown } | null)?.shareId === shareId);
+}
+
+/**
+ * Partages échus dont la règle portée est « automatique » ((c), R-31, ADK9-7) : `retire` déposé dans la file du poste,
+ * hors de toute opération — à l'ouverture, après les changements d'état (`watchRetentionDue`) et dans les lectures de
+ * l'écran (`sweepDueOpportunistic`). Un seul élément par partage (la course entre deux postes qui le déposent est
+ * tranchée par le point, élément gardé et présenté, §9.6). Titulaire du jeton inconnu : rien n'est déposé (l'élément
+ * resterait sans exécutant) — repris au prochain balayage, une fois le titulaire confirmé. Rend le nombre d'éléments
+ * déposés.
+ */
+export function sweepRetentionDue(s: WorkspaceSession): number {
+  if (s.isClosed) return 0;
+  const tokenAccountId = tokenAccountIdOf(s);
+  if (!tokenAccountId) return 0;
+  return s.outsideOperation(() =>
+    s.tx(() => {
+      let n = 0;
+      for (const d of s.db.all<{ id: string }>(
+        "SELECT id FROM recording_shares WHERE state = 'active' AND retention_auto = 1 AND retention_due_at IS NOT NULL AND retention_due_at <= ?",
+        s.clockNow(),
+      )) {
+        if (queuedRetire(s, d.id)) continue;
+        enqueueShareCall(s, { method: 'recordingShares.retire', shareId: d.id }, tokenAccountId);
+        n++;
+      }
+      return n;
+    }),
+  );
+}
+
+/**
+ * Surveille les changements des partages (notices : publication ou changement d'état reçu ou fait ici) et dépose
+ * ensuite, hors de l'opération qui les a faits, `retire` pour les partages échus « automatique » ((c)). Rend la
+ * fonction de retrait.
+ */
+export function watchRetentionDue(s: WorkspaceSession): () => void {
+  return s.onChange((notices) => {
+    if (!notices.some((n) => n.entityKind === RECORDING_SHARE_ENTITY)) return;
+    setImmediate(() => {
+      try {
+        sweepRetentionDue(s);
       } catch {
         /* espace fermé ou occupé : repris à la prochaine ouverture */
       }

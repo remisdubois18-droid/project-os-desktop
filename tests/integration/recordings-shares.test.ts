@@ -11,19 +11,21 @@
  * - Bout à bout avec un vrai point : partage capté, accepté au point et reçu par un second poste sans texte ;
  *   **origine en retard** (autorisation « à venir » retirée puis réactivée sur l'autre poste) : partage refusé au point.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import { enqueueShareCall, SHARE_DUE_MARGIN_AFTER_MS, SHARE_DUE_MARGIN_BEFORE_MS, SWEEP_BATCH, isUnreadHere, sweepReadsOf, sweepRefusedPublished } from '../../src/backend/modules/recordings/shares';
+import { enqueueShareCall, SHARE_DUE_MARGIN_AFTER_MS, SHARE_DUE_MARGIN_BEFORE_MS, SWEEP_BATCH, isUnreadHere, sweepReadsOf, sweepRefusedPublished, sweepRetentionDue } from '../../src/backend/modules/recordings/shares';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule, ModuleContext } from '../../src/backend/modules/types';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { createSyncServer } from '../../src/backend/sync-server/server';
-import { authorizationSinces, decodeRecordingShareEnvelope, RECORDING_SHARE_CAPTURED_METHODS } from '../../src/core/contracts/api/recordingShares';
+import { authorizationSinces, decodeRecordingShareEnvelope, RECORDING_SHARE_AUDIO_ENVELOPE_MAX_BYTES, RECORDING_SHARE_AUDIO_MAX_BYTES, RECORDING_SHARE_CAPTURED_METHODS } from '../../src/core/contracts/api/recordingShares';
+import type { FieldValues } from '../../src/core/contracts/entities';
 import { newId } from '../../src/core/domain/ids';
 import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -127,7 +129,7 @@ const retention = { durationDays: null, justification: '', dueAt: null, automati
 
 /** Paramètres de `publish` tirés de l'aperçu (ce que fait l'écran). */
 async function prepared(a: BackendApp, recordingId: string, extra: Record<string, unknown> = {}) {
-  const pv = await a.call('recordingShares.preview', { recordingId });
+  const pv = await a.call('recordingShares.preview', { recordingId, kind: 'transcript' });
   expect(pv.allowed, `aperçu : ${pv.refusal}`).toBe(true);
   return {
     recordingId,
@@ -160,18 +162,20 @@ describe('recordingShares.* : mode individuel', () => {
     const a = app('Camille');
     const { recording } = await space(a, false);
     const { rec } = await recording();
-    // Les 10 opérations captées, paramètres valides : toutes refusées `individual_mode` (MC34-MG-5).
+    // Les opérations captées, paramètres valides : toutes refusées `individual_mode` (MC34-MG-5).
     const shareRef = { shareId: newId() };
     const calls: [string, unknown][] = [
       ['recordingShares.setAuthorization', { future: true, past: true, futureSince: new Date().toISOString(), pastSince: new Date().toISOString() }],
+      ['recordingShares.setAutoRetention', { enabled: true }],
       ['recordingShares.requestGrant', { recordingId: rec.id, projectId: rec.projectId, meetingId: rec.meetingId }],
       ['recordingShares.decideGrant', { grantId: newId(), accepted: true }],
       ['recordingShares.publish', { recordingId: rec.id, projectId: rec.projectId, kind: 'transcript', version: 1, sizeBytes: 10, contentSha256: 'a'.repeat(64), coveringScope: 'future', authorizationRef: newId(), authorAccountId: newId(), retention }],
+      ['recordingShares.publishProposals', { extractionId: newId(), projectId: rec.projectId, proposals: [{ proposalId: newId(), targetTypeKey: 'action', payload: { title: 'T', fields: {} } }] }],
       ...['stop', 'stopAsManager', 'purge', 'purgeAsManager', 'flagConsentWithdrawn', 'retire'].map((m) => [`recordingShares.${m}`, shareRef] as [string, unknown]),
     ];
     expect(calls.map(([m]) => m).sort()).toEqual([...RECORDING_SHARE_CAPTURED_METHODS].sort());
     for (const [m, params] of calls) expect(await cause((a.call as (x: string, y: unknown) => Promise<unknown>)(m, params)), m).toBe('FORBIDDEN individual_mode');
-    expect((await a.call('recordingShares.preview', { recordingId: rec.id })).refusal).toBe('individual_mode');
+    expect((await a.call('recordingShares.preview', { recordingId: rec.id, kind: 'transcript' })).refusal).toBe('individual_mode');
     const db = a.requireSession().db;
     for (const t of ['recording_share_authorizations', 'recording_shares', 'recording_share_grants', 'recording_share_outbox', 'recording_share_contents']) expect(db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${t}`)!.n, t).toBe(0);
     expect(await a.call('recordingShares.authorization')).toBeNull();
@@ -196,7 +200,7 @@ describe('recordingShares.* : origine et rejeu sur un poste', () => {
     expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM recording_share_authorizations')!.n).toBe(1);
     now = new Date(Date.now() + 1000);
     const { rec } = await recording();
-    const pv = await a.call('recordingShares.preview', { recordingId: rec.id });
+    const pv = await a.call('recordingShares.preview', { recordingId: rec.id, kind: 'transcript' });
     expect(pv).toMatchObject({ allowed: true, refusal: null, coveringScope: 'future', version: 1, maxBytes: 4 * 1024 * 1024 });
     expect(pv.limits.some((l) => /sauvegardes du dossier du point/.test(l))).toBe(true);
     const params = await prepared(a, rec.id);
@@ -244,7 +248,7 @@ describe('recordingShares.* : origine et rejeu sur un poste', () => {
     await a.call('access.selectAccount', { accountId: max.id });
     expect(await cause(a.call('recordingShares.publish', { ...params, authorAccountId: max.id }))).toBe('FORBIDDEN not_author');
     expect(await cause(a.call('recordingShares.requestGrant', { recordingId: rec.id, projectId, meetingId }))).toBe('FORBIDDEN not_author');
-    expect((await a.call('recordingShares.preview', { recordingId: rec.id })).refusal).toBe('not_author');
+    expect((await a.call('recordingShares.preview', { recordingId: rec.id, kind: 'transcript' })).refusal).toBe('not_author');
     await a.call('access.selectAccount', { accountId: owner.id });
     db.run('UPDATE recordings SET created_by_account_id = NULL WHERE id = ?', rec.id);
     expect(await cause(a.call('recordingShares.publish', params))).toBe('FORBIDDEN unknown_author');
@@ -257,7 +261,7 @@ describe('recordingShares.* : origine et rejeu sur un poste', () => {
   it('demande pour un enregistrement choisi : réunion et projet vérifiés à l’origine ; acceptée, elle couvre le partage ; décidée une fois', async () => {
     const { a, owner, projectId, meetingId, recording } = await ready();
     const { rec } = await recording();
-    expect((await a.call('recordingShares.preview', { recordingId: rec.id })).refusal).toBe('no_authorization');
+    expect((await a.call('recordingShares.preview', { recordingId: rec.id, kind: 'transcript' })).refusal).toBe('no_authorization');
     const other = (await a.call('meetings.schedule', { projectId, title: 'Autre', date: DATE })).meeting.id;
     expect(await cause(a.call('recordingShares.requestGrant', { recordingId: rec.id, projectId, meetingId: other }))).toBe('VALIDATION');
     const beta = (await a.call('projects.create', { name: 'Bêta', methodKey: 'builtin.simple' })).id;
@@ -303,7 +307,7 @@ describe('recordingShares.* : origine et rejeu sur un poste', () => {
     const current = (await a.call('recordingShares.authorization'))!;
     // Réactivée : nouvelle date d'effet (l'enregistrement, plus ancien, n'est plus couvert par « à venir » à l'origine).
     expect(Date.parse(current.future.since!)).toBeGreaterThan(Date.parse(rec.createdAt));
-    expect((await a.call('recordingShares.preview', { recordingId: rec.id })).refusal).toBe('scope');
+    expect((await a.call('recordingShares.preview', { recordingId: rec.id, kind: 'transcript' })).refusal).toBe('scope');
     const ref = db.get<{ id: string }>('SELECT id FROM recording_share_authorizations ORDER BY set_at DESC, id DESC LIMIT 1')!.id;
     const ok = await replay(a, 'recordingShares.publish', { ...stale, authorizationRef: ref }, account, 'point', [newId()]);
     expect(ok).toMatchObject({ ok: true });
@@ -459,7 +463,7 @@ describe('recordingShares.* : suites MC34 (garde-fous du §9.5, point qui fait f
     // Portée `grant` avec la demande acceptée d'un **autre** enregistrement : refusée à l'origine et au point.
     await authorize(a, false, false);
     const { rec: other } = await recording();
-    const pv = await a.call('recordingShares.preview', { recordingId: other.id });
+    const pv = await a.call('recordingShares.preview', { recordingId: other.id, kind: 'transcript' });
     expect(pv.refusal).toBe('scope');
     const params = { recordingId: other.id, projectId, kind: 'transcript' as const, version: pv.version!, sizeBytes: pv.sizeBytes!, contentSha256: pv.contentSha256!, coveringScope: 'grant' as const, authorizationRef: g.id, authorAccountId: account.id, retention };
     expect(await cause(a.call('recordingShares.publish', params))).toBe('FORBIDDEN scope');
@@ -1044,11 +1048,11 @@ describe('recordingShares.* : bout à bout avec un vrai point (capture, réplica
     now = new Date(Date.now() + 42_000);
     await authorize(a, true, true);
     const refusedRef = a.requireSession().db.get<{ id: string }>('SELECT id FROM recording_share_authorizations ORDER BY set_at DESC, id DESC LIMIT 1')!.id;
-    const beforeRefusal = await a.call('recordingShares.preview', { recordingId: third.id });
+    const beforeRefusal = await a.call('recordingShares.preview', { recordingId: third.id, kind: 'transcript' });
     expect(beforeRefusal.allowed).toBe(true);
     await a.call('sync.syncNow');
     expect((await a.call('sync.operationState', { createdId: refusedRef })).state).toBe('refused');
-    const afterRefusal = await a.call('recordingShares.preview', { recordingId: third.id });
+    const afterRefusal = await a.call('recordingShares.preview', { recordingId: third.id, kind: 'transcript' });
     expect(afterRefusal.allowed).toBe(false);
     const withRefused = { ...(await (async () => ({
       recordingId: third.id, projectId, kind: 'transcript' as const, version: afterRefusal.version!, sizeBytes: afterRefusal.sizeBytes!, contentSha256: afterRefusal.contentSha256!,
@@ -1069,5 +1073,417 @@ describe('recordingShares.* : bout à bout avec un vrai point (capture, réplica
     // Premier appel de la session : l'arrêt attend le balayage et reste refusé.
     expect(await cause(a.call('recordingShares.stopAsManager', { shareId: late.id }))).toBe('CONFLICT not_active');
     expect((await a.call('recordingShares.list')).find((x) => x.id === late.id)?.state).toBe('refused_at_point');
+  }, 120_000);
+});
+
+describe('recordingShares.* : conservation automatique (R-31, ADK9-7 — réglage du responsable, file `retire`, application explicite)', () => {
+  async function ready() {
+    env = testEnv();
+    root = env.root;
+    const a = app('Camille');
+    const ctx = await space(a);
+    await authorize(a, true, true);
+    const account = { id: ctx.owner!.id, name: ctx.owner!.name };
+    const db = a.requireSession().db;
+    /** Titulaire du jeton confirmé (`sync_state`), comme le ferait K après un aller-retour au point. */
+    const holder = () =>
+      db.run(`INSERT INTO sync_state (key, value) VALUES ('token_account', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, JSON.stringify({ id: account.id, name: account.name }));
+    const outbox = () => db.all<{ id: string; method: string; params: string; account_id: string }>('SELECT * FROM recording_share_outbox ORDER BY created_at, id');
+    return { a, db, account, holder, outbox, ...ctx };
+  }
+
+  it('réglage du responsable : lu, idempotent, rejoué ; « automatic » refusé tant qu’il est inactif ou retiré', async () => {
+    const { a, db, account, recording } = await ready();
+    expect(await a.call('recordingShares.autoRetention')).toBeNull();
+    const { rec } = await recording();
+    const due = new Date(Date.now() + 86_400_000).toISOString().replace(/\.\d+Z$/, 'Z');
+    const retentionAuto = { durationDays: 1, justification: 'Suivi du comité', dueAt: due, automatic: true };
+    // Jamais activée (aucune ligne) : refus à la publication, rien n’est écrit.
+    expect(await cause(a.call('recordingShares.publish', await prepared(a, rec.id, { retention: retentionAuto })))).toBe('VALIDATION');
+    expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM recording_shares')!.n).toBe(0);
+    // Activation : le réglage est lu, une seconde écriture identique n’ajoute pas de ligne ; rejouable tel quel.
+    const set = await a.call('recordingShares.setAutoRetention', { enabled: true });
+    expect(set).toMatchObject({ enabled: true, setByAccountId: account.id });
+    const n = db.get<{ n: number }>('SELECT COUNT(*) AS n FROM recording_share_auto_retention')!.n;
+    await a.call('recordingShares.setAutoRetention', { enabled: true });
+    expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM recording_share_auto_retention')!.n).toBe(n);
+    expect(await replay(a, 'recordingShares.setAutoRetention', { enabled: true }, account, 'point', [newId()])).toMatchObject({ ok: true });
+    expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM recording_share_auto_retention')!.n).toBe(n + 1);
+    // Partage « automatique » admis : la règle portée est écrite (retention_auto = 1) et rendue.
+    const share = await a.call('recordingShares.publish', await prepared(a, rec.id, { retention: retentionAuto }));
+    expect(share.retention).toMatchObject({ automatic: true, dueAt: due, durationDays: 1 });
+    expect(db.get<{ retention_auto: number }>('SELECT retention_auto FROM recording_shares WHERE id = ?', share.id)!.retention_auto).toBe(1);
+    // Réglage retiré : les publications « automatic » suivantes sont refusées, la règle portée des partages faits tient.
+    await a.call('recordingShares.setAutoRetention', { enabled: false });
+    expect((await a.call('recordingShares.autoRetention'))?.enabled).toBe(false);
+    const { rec: second } = await recording();
+    expect(await cause(a.call('recordingShares.publish', await prepared(a, second.id, { retention: retentionAuto })))).toBe('VALIDATION');
+    expect((await a.call('recordingShares.list'))[0]!.retention?.automatic).toBe(true);
+  }, 60_000);
+
+  it('balayage : partage « automatique » échu → `retire` en file, exécuté sous le titulaire ; un seul élément ; non automatique ou non échu : rien', async () => {
+    const { a, account, holder, outbox, recording } = await ready();
+    await a.call('recordingShares.setAutoRetention', { enabled: true });
+    const { rec } = await recording();
+    const due = new Date(Date.now() + 86_400_000).toISOString().replace(/\.\d+Z$/, 'Z');
+    const auto1 = await a.call('recordingShares.publish', await prepared(a, rec.id, { retention: { durationDays: 1, justification: 'Suivi', dueAt: due, automatic: true } }));
+    const { rec: rec3 } = await recording();
+    const manual = await a.call('recordingShares.publish', await prepared(a, rec3.id, { retention: { durationDays: 1, justification: 'Suivi', dueAt: due, automatic: false } }));
+    // Titulaire du jeton inconnu : le balayage ne dépose rien (l’élément resterait sans exécutant).
+    now = new Date(Date.parse(due) + 1000);
+    expect(sweepRetentionDue(a.requireSession())).toBe(0);
+    expect(outbox()).toEqual([]);
+    // Titulaire confirmé : le partage « automatique » échu est mis en file, une seule fois, sous le titulaire.
+    holder();
+    expect(sweepRetentionDue(a.requireSession())).toBe(1);
+    expect(sweepRetentionDue(a.requireSession())).toBe(0);
+    const els = outbox();
+    expect(els.length).toBe(1);
+    expect(els[0]).toMatchObject({ method: 'recordingShares.retire', account_id: account.id });
+    expect(JSON.parse(els[0]!.params)).toEqual({ shareId: auto1.id });
+    // L’élément s’exécute comme appel de premier niveau : le partage se retire, l’élément est consommé.
+    expect((await a.call('recordingShares.retire', { shareId: auto1.id })).state).toBe('retired');
+    expect(outbox()).toEqual([]);
+    const shown = await a.call('recordingShares.list');
+    expect(shown.find((x) => x.id === auto1.id)?.state).toBe('retired');
+    expect(shown.find((x) => x.id === manual.id)?.state).toBe('active');
+  }, 60_000);
+
+  it('application explicite : `retireNow` dépose `retire` (un seul élément) ; pas échu → `deadline_not_reached` ; inactif → `not_active` ; inconnu → NOT_FOUND', async () => {
+    const { a, outbox, recording } = await ready();
+    const { rec } = await recording();
+    const due = new Date(Date.now() + 86_400_000).toISOString().replace(/\.\d+Z$/, 'Z');
+    const share = await a.call('recordingShares.publish', await prepared(a, rec.id, { retention: { durationDays: 1, justification: 'Suivi', dueAt: due, automatic: false } }));
+    expect(await cause(a.call('recordingShares.retireNow', { shareId: share.id }))).toBe('CONFLICT deadline_not_reached');
+    now = new Date(Date.parse(due) + 1000);
+    expect(await a.call('recordingShares.retireNow', { shareId: share.id })).toBeNull();
+    expect(await a.call('recordingShares.retireNow', { shareId: share.id })).toBeNull();
+    expect(outbox().length).toBe(1);
+    expect((await a.call('recordingShares.retire', { shareId: share.id })).state).toBe('retired');
+    expect(await cause(a.call('recordingShares.retireNow', { shareId: share.id }))).toBe('CONFLICT not_active');
+    expect(await cause(a.call('recordingShares.retireNow', { shareId: newId() }))).toBe('NOT_FOUND');
+  }, 60_000);
+
+  it('le partage « automatique » existant se retire même si le réglage est retiré entre-temps (règle portée, (c))', async () => {
+    const { a, holder, outbox, recording } = await ready();
+    await a.call('recordingShares.setAutoRetention', { enabled: true });
+    const { rec } = await recording();
+    const due = new Date(Date.now() + 86_400_000).toISOString().replace(/\.\d+Z$/, 'Z');
+    const share = await a.call('recordingShares.publish', await prepared(a, rec.id, { retention: { durationDays: 1, justification: 'Suivi', dueAt: due, automatic: true } }));
+    await a.call('recordingShares.setAutoRetention', { enabled: false });
+    holder();
+    now = new Date(Date.parse(due) + 1000);
+    expect(sweepRetentionDue(a.requireSession())).toBe(1);
+    expect(outbox().length).toBe(1);
+    expect((await a.call('recordingShares.retire', { shareId: share.id })).state).toBe('retired');
+  }, 60_000);
+});
+
+describe('recordingShares.publishProposals : publication des propositions extraites (EC-54)', () => {
+  /** Espace équipe + transcription + assistant ; extraction en brouillons. */
+  async function ready() {
+    env = testEnv();
+    root = env.root;
+    const a = app('Camille');
+    const ctx = await space(a);
+    let c = await a.call('providers.create', { providerId: 'openai', baseUrl: assistant.base.openai, model: 'modele-simule-a' });
+    c = await a.call('providers.setKey', { id: c.id, key: KEY });
+    await a.call('providers.test', { id: c.id });
+    c = await a.call('providers.get', { id: c.id });
+    const assistantCfg = await a.call('providers.enable', { id: c.id, rev: c.rev, consent: true });
+    const extracted = async () => {
+      const { t } = await ctx.recording();
+      const input = { transcriptId: t.id, configId: assistantCfg.id, targetTypeKey: 'action' };
+      const ex = await a.call('recordings.previewExtraction', input);
+      const r = await a.call('recordings.extractActions', { ...input, fingerprint: ex.assistant.fingerprint });
+      const detail = await a.call('recordings.transcript', { id: t.id });
+      return { t, r, detail };
+    };
+    const paramsOf = (extractionId: string, drafts: { proposalId: string; targetTypeKey: string; title: string; fields: FieldValues }[]) => ({
+      extractionId,
+      projectId: ctx.projectId,
+      proposals: drafts.map((d) => ({ proposalId: d.proposalId, targetTypeKey: d.targetTypeKey, payload: { title: d.title, fields: d.fields } })),
+    });
+    return { a, db: a.requireSession().db, extracted, paramsOf, ...ctx };
+  }
+
+  it('brouillons présentés, publication en une opération, déjà publiée, brouillons modifiés, refus partiel nommé', async () => {
+    const { a, db, projectId, extracted, paramsOf } = await ready();
+    const { t, r } = await extracted();
+    // Extraction en équipe : propositions présentées, **pas** créées (EC-54).
+    expect(r.run.outcome).toBe('drafted');
+    expect(r.proposals).toEqual([]);
+    expect(r.drafts.map((d) => d.title)).toEqual(['Envoyer le compte rendu aux participants', 'Préparer le budget révisé']);
+    expect(await a.call('proposals.list', { projectId })).toEqual([]);
+    // La citation du texte est rangée sur le poste, clé du futur identifiant de proposition.
+    const first = r.drafts[0]!;
+    expect(db.get<{ excerpt: string }>('SELECT excerpt FROM recording_excerpts WHERE proposal_id = ?', first.proposalId)!.excerpt).toContain('TEXTE-PRIVE');
+    const extraction = (await a.call('recordings.transcript', { id: t.id })).extractions.find((x) => x.state === 'to_publish')!;
+    expect(extraction.drafts.map((d) => [d.title, d.targetTypeKey])).toEqual([
+      ['Envoyer le compte rendu aux participants', 'action'],
+      ['Préparer le budget révisé', 'action'],
+    ]);
+
+    // Brouillons modifiés ou incomplets : refus, rien n'est écrit.
+    const wrong = paramsOf(extraction.id, extraction.drafts);
+    wrong.proposals[0]!.proposalId = newId();
+    expect(await cause(a.call('recordingShares.publishProposals', wrong))).toBe('CONFLICT drafts_mismatch');
+    const subset = paramsOf(extraction.id, extraction.drafts.slice(0, 1));
+    expect(await cause(a.call('recordingShares.publishProposals', subset))).toBe('CONFLICT drafts_mismatch');
+    // Refus partiel (conception (v)) : le type de la 2e proposition n'existe pas — toute la publication est refusée,
+    // l'erreur nomme la proposition ; l'extraction reste à publier.
+    const badType = paramsOf(extraction.id, extraction.drafts);
+    badType.proposals[1]!.targetTypeKey = 'type_inexistant';
+    await expect(a.call('recordingShares.publishProposals', badType)).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/Proposition 2 sur 2/) });
+    expect(await a.call('proposals.list', { projectId })).toEqual([]);
+    expect((await a.call('recordings.transcript', { id: t.id })).extractions.find((x) => x.id === extraction.id)!.state).toBe('to_publish');
+
+    // Publication nominale : les deux propositions en une opération, identifiants des brouillons imposés.
+    const published = await a.call('recordingShares.publishProposals', paramsOf(extraction.id, extraction.drafts));
+    expect(published.proposals.map((x) => x.id)).toEqual(extraction.drafts.map((d) => d.proposalId));
+    expect(published.proposals.map((x) => [x.sourceKind, x.sourceId, x.status])).toEqual([
+      ['ai', null, 'pending'],
+      ['ai', null, 'pending'],
+    ]);
+    for (const p of published.proposals) expect(p.sourceExcerpt).toMatch(/enregistrement non partagé/);
+    expect((await a.call('recordings.transcript', { id: t.id })).extractions.find((x) => x.id === extraction.id)!.state).toBe('published');
+    // Ni citation ni texte de transcription dans la ligne répliquée.
+    expect(JSON.stringify(published.proposals)).not.toContain('TEXTE-PRIVE');
+    // Déjà publiée : refus, aucune proposition en double.
+    expect(await cause(a.call('recordingShares.publishProposals', paramsOf(extraction.id, extraction.drafts)))).toBe('CONFLICT already_published');
+    expect(await a.call('proposals.list', { projectId })).toHaveLength(2);
+    // Extraction et brouillons : propres au poste (jamais répliqués).
+    expect(db.get<{ state: string }>('SELECT state FROM recording_extractions WHERE id = ?', extraction.id)!.state).toBe('published');
+  }, 60_000);
+
+  it('compte sans le droit de proposer sur le type : publication refusée, erreur nommée', async () => {
+    const { a, projectId, extracted, paramsOf } = await ready();
+    const { t, r } = await extracted();
+    expect(r.run.outcome).toBe('drafted');
+    const extraction = (await a.call('recordings.transcript', { id: t.id })).extractions.find((x) => x.state === 'to_publish')!;
+    // Lou : lecture de l'espace + la capacité `publishProposals`, SANS `proposals.create` — l'appel est admis, la
+    // décision « droit de proposer » des écritures de service (D3-3) refuse la première proposition.
+    const owner = (await a.call('access.status', undefined)).currentAccount!;
+    const lou = await a.call('access.createAccount', { name: 'Lou' });
+    const role = await a.call('access.createRole', {
+      name: 'Sans proposition',
+      permissions: [
+        { grant: { kind: 'nature' as const, nature: 'read' as const }, scope: { kind: 'workspace' as const } },
+        { grant: { kind: 'capability' as const, method: 'recordingShares.publishProposals' }, scope: { kind: 'workspace' as const } },
+      ],
+    });
+    await a.call('access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'workspace' } });
+    await a.call('access.selectAccount', { accountId: lou.id });
+    const res = await a.call('recordingShares.publishProposals', paramsOf(extraction.id, extraction.drafts)).then(() => 'OK', (e: { code?: string; message?: string }) => `${e.code} ${e.message}`);
+    expect(res).toMatch(/FORBIDDEN.*Proposition 1 sur 2|Proposition 1 sur 2.*FORBIDDEN|FORBIDDEN/);
+    expect(await a.call('proposals.list', { projectId })).toEqual([]);
+    await a.call('access.selectAccount', { accountId: owner.id });
+    // Le propriétaire peut publier ensuite (l'extraction est restée à publier).
+    const published = await a.call('recordingShares.publishProposals', paramsOf(extraction.id, extraction.drafts));
+    expect(published.proposals).toHaveLength(2);
+  }, 60_000);
+});
+
+describe('recordingShares.* : sorte audio (CH-P2 — enveloppe v2, borne propre, copie en fichier)', () => {
+  /** Paramètres d'un `publish` audio tirés de l'aperçu (même parcours que l'écran). */
+  async function preparedAudio(a: BackendApp, recordingId: string, extra: Record<string, unknown> = {}) {
+    const pv = await a.call('recordingShares.preview', { recordingId, kind: 'audio' });
+    expect(pv.allowed, `aperçu audio : ${pv.refusal}`).toBe(true);
+    expect(pv.kind).toBe('audio');
+    expect(pv.version).toBe(1);
+    expect(pv.maxBytes).toBe(RECORDING_SHARE_AUDIO_ENVELOPE_MAX_BYTES);
+    return {
+      recordingId,
+      projectId: pv.projectId,
+      kind: 'audio' as const,
+      version: pv.version!,
+      sizeBytes: pv.sizeBytes!,
+      contentSha256: pv.contentSha256!,
+      coveringScope: pv.coveringScope!,
+      authorizationRef: pv.authorizationRef!,
+      authorAccountId: a.requireSession().actor.id,
+      retention,
+      ...extra,
+    };
+  }
+  const audioRow = (a: BackendApp, id: string) =>
+    a.requireSession().db.get<{ file_path: string; file_name: string; mime_type: string; size: number; sha256: string }>(
+      'SELECT file_path, file_name, mime_type, size, sha256 FROM recordings WHERE id = ?',
+      id,
+    )!;
+
+  it('origine : aperçu, enveloppe v2 déposée (octets du fichier), aucun octet audio dans les opérations ni l’historique ; refus fichier manquant, altéré, supprimé, hors espace ou trop grand', async () => {
+    env = testEnv();
+    root = env.root;
+    const a = app('Camille');
+    const { meetingId, recording } = await space(a);
+    await authorize(a, true, false);
+    const { rec } = await recording();
+    const row = audioRow(a, rec.id);
+    const source = readFileSync(join(a.requireSession().info.directory, row.file_path));
+
+    // Aperçu audio : taille et empreinte de l'enveloppe v2, borne propre.
+    const pv = await a.call('recordingShares.preview', { recordingId: rec.id, kind: 'audio' });
+    expect(pv.sizeBytes).toBeGreaterThan(source.length);
+    expect(pv.contentSha256).toMatch(/^[0-9a-f]{64}$/);
+
+    // Publication : ligne `published` avec l'enveloppe v2 (en-tête JSON + octets bruts du fichier).
+    const share = await a.call('recordingShares.publish', await preparedAudio(a, rec.id));
+    expect(share.kind).toBe('audio');
+    expect(share.version).toBe(1);
+    const content = a.requireSession().db.get<{ content: Uint8Array; kind: string }>("SELECT content, kind FROM recording_share_contents WHERE share_id = ? AND direction = 'published'", share.id)!;
+    expect(content.kind).toBe('audio');
+    const e = decodeRecordingShareEnvelope(content.content);
+    expect(e.kind).toBe('audio');
+    if (e.kind !== 'audio') throw new Error('enveloppe attendue : audio');
+    expect(Buffer.compare(Buffer.from(e.audio), source)).toBe(0);
+    expect(e.mime).toBe(row.mime_type);
+    expect(e.fileName).toBe(row.file_name);
+    expect(e.meetingTitle).toBe(TITLE);
+
+    // Aucun octet audio, nom de fichier ni titre dans les opérations captées ni l'historique répliqué.
+    const ops = a.requireSession().db.all<{ params: string }>("SELECT params FROM sync_ops WHERE method LIKE 'recordingShares.%'");
+    for (const o of ops) {
+      expect(o.params).not.toContain(row.file_name);
+      expect(o.params).not.toContain('RIFF');
+    }
+    expect(JSON.stringify(a.requireSession().db.all("SELECT data FROM events WHERE entity_kind LIKE 'recording_share%'"))).not.toContain(row.file_name);
+
+    // Empreinte préparée périmée : refus de préparer à nouveau.
+    const params = await preparedAudio(a, rec.id);
+    expect(await cause(a.call('recordingShares.publish', { ...params, contentSha256: 'f'.repeat(64) }))).toMatch(/^CONFLICT/);
+
+    // Fichier altéré ou manquant : rien n'est partagé (intégrité revérifiée à la lecture).
+    const abs = join(a.requireSession().info.directory, row.file_path);
+    writeFileSync(abs, Buffer.concat([Buffer.from(source.subarray(0, 4)), Buffer.alloc(source.length - 4, 9)]));
+    expect(await cause(a.call('recordingShares.publish', params))).toBe('CONFLICT');
+    writeFileSync(abs, source);
+    rmSync(abs);
+    expect(await cause(a.call('recordingShares.publish', params))).toBe('CONFLICT');
+    writeFileSync(abs, source);
+
+    // Audio supprimé par la conservation : refus à l'aperçu comme à la publication.
+    a.requireSession().db.run('UPDATE recordings SET audio_deleted_at = ? WHERE id = ?', now?.toISOString() ?? new Date().toISOString(), rec.id);
+    expect(await cause(a.call('recordingShares.preview', { recordingId: rec.id, kind: 'audio' }))).toBe('CONFLICT');
+    a.requireSession().db.run('UPDATE recordings SET audio_deleted_at = NULL WHERE id = ?', rec.id);
+
+    // Chemin hors des fichiers de l'espace : refus (défense en profondeur).
+    a.requireSession().db.run('UPDATE recordings SET file_path = ? WHERE id = ?', join('..', '..', 'dehors.wav'), rec.id);
+    expect(await cause(a.call('recordingShares.publish', params))).toBe('CONFLICT');
+    a.requireSession().db.run('UPDATE recordings SET file_path = ? WHERE id = ?', row.file_path, rec.id);
+
+    // Borne propre : au-delà de RECORDING_SHARE_AUDIO_MAX_BYTES (déclaré), refus `too_large` avant lecture.
+    a.requireSession().db.run('UPDATE recordings SET size = ? WHERE id = ?', RECORDING_SHARE_AUDIO_MAX_BYTES + 1, rec.id);
+    expect(await cause(a.call('recordingShares.publish', params))).toBe('VALIDATION too_large');
+    a.requireSession().db.run('UPDATE recordings SET size = ? WHERE id = ?', row.size, rec.id);
+
+    // La sorte `audio` respecte les mêmes gardes que la transcription : accord retiré.
+    a.requireSession().db.run('UPDATE recording_consents SET decision = ? WHERE meeting_id = ?', 'withdrawn', meetingId);
+    expect((await a.call('recordingShares.preview', { recordingId: rec.id, kind: 'audio' })).refusal).toBe('consent_withdrawn');
+  }, 60_000);
+
+  it('deux postes : copie audio reçue, métadonnées lues, fichier matérialisé sous share-copies (octets et empreinte identiques, chemin dans l’espace) ; sorte inconnue tolérée', async () => {
+    env = testEnv();
+    root = env.root;
+    const a = app('Camille');
+    const { projectId, owner, recording } = await space(a);
+    await authorize(a, true, false);
+    const lou = await a.call('access.createAccount', { name: 'Lou' });
+    const role = await a.call('access.createRole', { name: 'Administration', permissions: (['read', 'write', 'admin'] as const).map((nature) => ({ grant: { kind: 'nature' as const, nature }, scope: { kind: 'workspace' as const } })) });
+    await a.call('access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'workspace' } });
+    const archive = join(root, 'etat-initial.zip');
+    await a.call('backup.create', { destination: archive });
+    const p = app('Point');
+    await openPointWorkspace(p, join(root, 'point'), archive);
+    const server = createSyncServer({ token: BOOT, host: '127.0.0.1', authority: new PointAuthority(p, join(root, 'point')) });
+    server.keepAliveTimeout = 120_000;
+    servers.push(server);
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    await a.call('sync.configure', { url, profile: 'poste' });
+    await a.call('sync.setToken', { token: (await a.call('sync.issueAccountToken', { accountId: owner!.id, bootstrapToken: BOOT })).token });
+    await a.call('sync.register');
+    const b = app('Poste-de-Lou');
+    await b.call('sync.join', { url, profile: 'poste', token: (await a.call('sync.issueAccountToken', { accountId: lou.id, bootstrapToken: BOOT })).token, directory: join(root, 'espaces', 'B') });
+    await b.call('access.selectAccount', { accountId: lou.id });
+
+    // Partage audio sur A : copie `held` reçue sur B avec métadonnées, jamais les octets dans une opération.
+    const { rec } = await recording();
+    const row = audioRow(a, rec.id);
+    const source = readFileSync(join(a.requireSession().info.directory, row.file_path));
+    const share = await a.call('recordingShares.publish', await preparedAudio(a, rec.id));
+    await a.call('sync.syncNow');
+    await b.call('sync.syncNow');
+    expect(a.requireSession().db.get<{ state: string }>("SELECT state FROM sync_ops WHERE method = 'recordingShares.publish'")!.state).toBe('applied');
+    const copy = b.requireSession().db.get<{ kind: string; state: string; sha256: string; size: number; content: Uint8Array }>(
+      "SELECT kind, state, sha256, size, content FROM recording_share_contents WHERE share_id = ? AND direction = 'received'",
+      share.id,
+    )!;
+    expect(copy.kind).toBe('audio');
+    expect(copy.state).toBe('held');
+    // Intégrité : empreinte du couple (contenu adressé), revérifiée à la réception.
+    expect(createHash('sha256').update(copy.content).digest('hex')).toBe(copy.sha256);
+    expect(copy.size).toBe(copy.content.length);
+    expect(b.requireSession().db.get<{ kind: string }>('SELECT kind FROM recording_shares WHERE id = ?', share.id)!.kind).toBe('audio');
+    for (const o of b.requireSession().db.all<{ params: string }>('SELECT params FROM sync_ops')) {
+      expect(o.params).not.toContain(row.file_name);
+    }
+
+    // `received` distingue la sorte ; `content` rend les métadonnées seulement (texte null).
+    const received = await b.call('recordingShares.received');
+    expect(received.find((x) => x.shareId === share.id)).toMatchObject({ kind: 'audio', state: 'held', meetingDate: DATE });
+    const meta = await b.call('recordingShares.content', { shareId: share.id });
+    expect(meta).toMatchObject({ kind: 'audio', text: null, mime: row.mime_type, fileName: row.file_name, audioBytes: source.length, meetingTitle: TITLE, meetingDate: DATE });
+
+    // `copyFile` : octets identiques écrits sous share-copies, chemin rendu dans l'espace (pour shell.openPath).
+    const dirB = b.requireSession().info.directory;
+    const f = await b.call('recordingShares.copyFile', { shareId: share.id });
+    expect(f.absolutePath.startsWith(join(dirB, 'files', 'recordings', 'share-copies') + sep)).toBe(true);
+    expect(f.absolutePath.endsWith(`-${row.file_name}`)).toBe(true);
+    expect(Buffer.compare(readFileSync(f.absolutePath), source)).toBe(0);
+    // `copyFile` sur un partage `transcript` : refus propre ; `content` d'une copie audio : jamais de texte.
+    const { rec: second } = await recording();
+    const share2 = await a.call('recordingShares.publish', await prepared(a, second.id));
+    await a.call('sync.syncNow');
+    await b.call('sync.syncNow');
+    expect(await cause(b.call('recordingShares.copyFile', { shareId: share2.id }))).toBe('VALIDATION');
+    expect((await b.call('recordingShares.content', { shareId: share2.id })).text).toBe(TEXT);
+
+    // Sorte inconnue (poste ancien face à une sorte future) : la copie est listée, la lecture refuse proprement, rien ne plante.
+    const fakeId = newId();
+    b.requireSession().db.run(
+      "INSERT INTO recording_shares (id, project_id, kind, author_account_id, sha256, size, state, state_at, state_by_account_id, recording_id, version, covering_scope, authorization_ref, created_at) VALUES (?, ?, 'video', ?, ?, ?, 'active', ?, ?, ?, 1, 'future', ?, ?)",
+      fakeId,
+      projectId,
+      owner!.id,
+      'a'.repeat(64),
+      10,
+      new Date().toISOString(),
+      owner!.id,
+      rec.id,
+      'ref-inconnue',
+      new Date().toISOString(),
+    );
+    b.requireSession().db.run(
+      "INSERT INTO recording_share_contents (share_id, direction, account_id, project_id, kind, sha256, size, content, state, received_at, notice) VALUES (?, 'received', ?, ?, 'video', ?, ?, ?, 'held', ?, NULL)",
+      fakeId,
+      lou.id,
+      projectId,
+      'a'.repeat(64),
+      3,
+      new Uint8Array([1, 2, 3]),
+      new Date().toISOString(),
+    );
+    const listed = await b.call('recordingShares.received');
+    expect(listed.find((x) => x.shareId === fakeId)).toMatchObject({ kind: 'video', state: 'held' });
+    expect(await cause(b.call('recordingShares.content', { shareId: fakeId }))).toBe('VALIDATION');
+    expect(await cause(b.call('recordingShares.copyFile', { shareId: fakeId }))).toBe('VALIDATION');
+    // Le partage audio reste lisible : arrêt par l'auteur, copie gardée et signalée.
+    await a.call('recordingShares.stop', { shareId: share.id });
+    await a.call('sync.syncNow');
+    await b.call('sync.syncNow');
+    await settled();
+    expect((await b.call('recordingShares.received')).find((x) => x.shareId === share.id)?.state).not.toBe('held');
+    expect(await cause(b.call('recordingShares.copyFile', { shareId: share.id }))).toBe('CONFLICT not_active');
   }, 120_000);
 });

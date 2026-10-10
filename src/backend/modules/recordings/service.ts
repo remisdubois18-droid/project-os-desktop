@@ -10,7 +10,7 @@
  * - Conservation : deux règles séparées, sans durée par défaut ; aperçu, application explicite, trace.
  */
 import { createHash, randomBytes } from 'node:crypto';
-import { closeSync, existsSync, openSync, readSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { extname, isAbsolute, join, relative } from 'node:path';
 import type { ApiMethod, ApiParams, ApiResult } from '../../../core/contracts/api';
 import type { AssistantRunResult } from '../../../core/contracts/api/providers';
@@ -25,6 +25,7 @@ import {
   RECORDING_MAX_BYTES,
   type ExtractionPreview,
   type MeetingRecordingState,
+  type RecordingAudioData,
   type RecordingConsent,
   type RecordingConsentState,
   type RecordingNotice,
@@ -35,6 +36,7 @@ import {
   type RetentionPreview,
   type RetentionRule,
   type RetentionRun,
+  type RecordingExtractionInfo,
   type SendPreview,
   type TranscriptDetail,
   type TranscriptSummary,
@@ -42,6 +44,7 @@ import {
 import { PosError, errorMessages } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
 import { TRANSCRIPTION_MAX_UPLOAD_BYTES } from '../../../core/providers/transcription';
+import { LOCAL_STT_MAX_WAV_BYTES, localWavProblem } from '../../../core/providers/localStt';
 import { AUDIO_SIGNATURE_BYTES, audioSignatureProblem, audioStoredName } from '../../../core/recordings/audio';
 import { RECORDING_NOTES, RETENTION_LABELS, retentionCandidates, retentionRuleProblems } from '../../../core/recordings/retention';
 import type { MediaGate } from '../../app/media-gate';
@@ -529,8 +532,15 @@ export class RecordingService {
 
   private toTranscriptSummary(t: TranscriptRow): TranscriptSummary {
     const extractions = this.s.db
-      .all<{ id: string; at: string; by_name: string; proposal_ids: string }>('SELECT * FROM recording_extractions WHERE transcript_id = ? AND text_sha256 = ? ORDER BY at', t.id, t.text_sha256)
-      .map((e) => ({ id: e.id, at: e.at, by: e.by_name, proposals: parseJson<string[]>(e.proposal_ids, []).length }));
+      .all<{ id: string; at: string; by_name: string; proposal_ids: string; state: string; drafts: string | null }>('SELECT * FROM recording_extractions WHERE transcript_id = ? AND text_sha256 = ? ORDER BY at', t.id, t.text_sha256)
+      .map((e) => ({
+        id: e.id,
+        at: e.at,
+        by: e.by_name,
+        proposals: parseJson<string[]>(e.proposal_ids, []).length,
+        state: (e.state || 'created') as 'created' | 'to_publish' | 'published',
+        drafts: e.state === 'to_publish' ? parseJson<RecordingExtractionInfo['drafts']>(e.drafts ?? '[]', []) : [],
+      }));
     return {
       id: t.id,
       recordingId: t.recording_id,
@@ -1066,14 +1076,16 @@ export class RecordingService {
     if (config.capability !== 'transcription') throw new PosError('VALIDATION', `« ${config.label} » n’est pas un moteur de transcription.`);
     if (!config.enabled) throw new PosError('VALIDATION', `La connexion « ${config.label} » n’est pas activée : activez-la dans « Fournisseurs » avant tout envoi.`);
     if (Number(r.size) > TRANSCRIPTION_MAX_UPLOAD_BYTES) throw new PosError('VALIDATION', `L’audio dépasse la taille maximale d’envoi (${TRANSCRIPTION_MAX_UPLOAD_BYTES / 1024 / 1024} Mo) : il ne peut pas être envoyé.`);
-    const dataSent = [`le fichier audio « ${r.file_name} » (${Math.ceil(Number(r.size) / 1024)} Ko)`, `son type (${r.mime_type})${p.language ? ` et la langue demandée (${p.language})` : ''}`];
+    const dataSent = config.embedded
+      ? [`le fichier audio « ${r.file_name} » (${Math.ceil(Number(r.size) / 1024)} Ko), décodé et transcrit sur ce poste`, `la langue demandée${p.language ? ` (${p.language})` : ' si elle est choisie'}`, 'aucune donnée ne quitte le poste : le moteur est embarqué dans l’application']
+      : [`le fichier audio « ${r.file_name} » (${Math.ceil(Number(r.size) / 1024)} Ko)`, `son type (${r.mime_type})${p.language ? ` et la langue demandée (${p.language})` : ''}`];
     const preview: SendPreview = {
       recording: { id: r.id, fileName: r.file_name, mimeType: r.mime_type, size: Number(r.size) },
       recordingConsent,
-      config: { id: config.id, label: config.label, providerLabel: config.providerLabel, model: config.model ?? '', destination: config.destination, sendsOutside: config.sendsOutside },
+      config: { id: config.id, label: config.label, providerLabel: config.providerLabel, model: config.model ?? '', destination: config.destination, sendsOutside: config.sendsOutside, embedded: config.embedded },
       language: p.language ?? null,
       dataSent,
-      url: `${(config.baseUrl ?? '').replace(/\/+$/, '')}/audio/transcriptions`,
+      url: config.embedded ? 'aucune adresse — moteur embarqué sur ce poste' : `${(config.baseUrl ?? '').replace(/\/+$/, '')}/audio/transcriptions`,
       maxUploadBytes: TRANSCRIPTION_MAX_UPLOAD_BYTES,
       fingerprint: checksumOf({ recording: [r.id, r.sha256], config: [config.id, config.rev, config.baseUrl, config.model], language: p.language ?? null }),
     };
@@ -1084,11 +1096,28 @@ export class RecordingService {
     return (await this.sendContext(p)).preview;
   }
 
-  async transcribe(p: { recordingId: string; configId: string; language?: string | undefined; fingerprint: string; consent: true }): Promise<TranscriptDetail> {
+  async transcribe(p: { recordingId: string; configId: string; language?: string | undefined; fingerprint: string; consent: true; decodedWav?: Uint8Array | undefined }): Promise<TranscriptDetail> {
     const { r, preview } = await this.sendContext(p);
     if (preview.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', 'L’audio ou le réglage du moteur a changé depuis l’aperçu : rien n’a été envoyé. Revoyez l’aperçu.');
     this.requireRecordingConsent(r.meeting_id);
     if (p.consent !== true) throw new PosError('VALIDATION', 'L’accord explicite pour cet envoi est obligatoire.');
+    // Moteur embarqué (R-34) : l'audio décodé par l'écran (WAV 16 kHz mono, borné) est écrit dans le dossier des
+    // enregistrements le temps de la transcription, puis effacé ; pour un moteur externe il est refusé.
+    const embedded = preview.config.embedded;
+    let wavPath: string | null = null;
+    if (embedded) {
+      if (!(p.decodedWav instanceof Uint8Array) || p.decodedWav.byteLength === 0) throw new PosError('VALIDATION', 'L’audio décodé est exigé par le moteur embarqué : relancez la transcription depuis l’aperçu.');
+      if (p.decodedWav.byteLength > LOCAL_STT_MAX_WAV_BYTES) throw new PosError('VALIDATION', `L’audio décodé dépasse la borne du moteur local (${Math.round(LOCAL_STT_MAX_WAV_BYTES / 1024 / 1024)} Mio) : rien n’a été transcrit.`);
+      const problem = localWavProblem(p.decodedWav);
+      if (problem) throw new PosError('VALIDATION', `Audio décodé refusé (${problem}).`);
+      const dir = join(this.s.info.directory, 'files', 'recordings', '.local-stt');
+      mkdirSync(dir, { recursive: true });
+      wavPath = join(dir, `${newId()}.wav`);
+      writeFileSync(wavPath, p.decodedWav);
+    } else if (p.decodedWav !== undefined) {
+      throw new PosError('VALIDATION', 'L’audio décodé ne se remet qu’au moteur embarqué : rien n’a été envoyé.');
+    }
+    try {
     // Accord d'envoi tracé pour CET envoi : jeton à usage unique, seulement son empreinte est conservée.
     const token = randomBytes(32).toString('hex');
     const consentId = newId();
@@ -1110,11 +1139,20 @@ export class RecordingService {
         this.s.now(),
         this.s.actor.name,
       );
-      this.record(r.project_id, RECORDING_CONSENT_ENTITY, consentId, 'send_granted', `Envoi de l’audio « ${r.file_name} » (réunion « ${title} ») accordé vers ${preview.config.destination} (${preview.config.label}, modèle ${preview.config.model})`, { recordingId: r.id });
+      this.record(
+        r.project_id,
+        RECORDING_CONSENT_ENTITY,
+        consentId,
+        'send_granted',
+        embedded
+          ? `Transcription locale de « ${r.file_name} » (réunion « ${title} ») accordée (${preview.config.label}, modèle ${preview.config.model}) : aucune donnée ne quitte le poste`
+          : `Envoi de l’audio « ${r.file_name} » (réunion « ${title} ») accordé vers ${preview.config.destination} (${preview.config.label}, modèle ${preview.config.model})`,
+        { recordingId: r.id },
+      );
     });
     let out;
     try {
-      out = await this.call('providers.transcribe', { recordingId: r.id, configId: p.configId, consentToken: token });
+      out = await this.call('providers.transcribe', { recordingId: r.id, configId: p.configId, consentToken: token, ...(wavPath ? { localWavPath: wavPath } : {}) });
     } catch (e) {
       const text = errorMessages(e).join(' ');
       // Cause en donnée (M2R5-M-4), comme la trace `discarded` : celle du refus à la remise, sinon échec de l'envoi.
@@ -1160,6 +1198,29 @@ export class RecordingService {
       this.record(r.project_id, RECORDING_TRANSCRIPT_ENTITY, id, 'created', `Transcription v${version} de « ${r.file_name} » (réunion « ${title} ») par ${out.configLabel} : ${out.result.text.length} caractères`, { recordingId: r.id });
     });
     return this.transcript(id);
+    } finally {
+      // Fichier de travail du moteur embarqué : toujours effacé (succès, refus, panne), jamais laissé dans l'espace.
+      if (wavPath) rmSync(wavPath, { force: true });
+    }
+  }
+
+  /**
+   * Octets de l'audio (décodage pour le moteur embarqué, R-34) : mêmes contrôles de dossier, de taille et d'empreinte
+   * qu'à la remise au moteur ; l'accord d'envoi reste exigé à la transcription (`recordings.transcribe`).
+   */
+  audioData(p: { recordingId: string }): RecordingAudioData {
+    const r = this.row(p.recordingId);
+    if (r.audio_deleted_at) throw new PosError('VALIDATION', 'L’audio de cet enregistrement a été supprimé (conservation) : rien à lire.');
+    const abs = join(this.s.info.directory, r.file_path);
+    if (!existsSync(abs)) throw new PosError('NOT_FOUND', 'Le fichier audio de cet enregistrement est introuvable dans l’espace.');
+    const root = realpathSync(join(this.s.info.directory, 'files', 'recordings'));
+    const real = realpathSync(abs);
+    const rel = relative(root, real);
+    if (!rel || rel.startsWith('..') || isAbsolute(rel)) throw new PosError('VALIDATION', 'Audio hors du dossier des enregistrements de l’espace : refusé.');
+    if (statSync(real).size > RECORDING_MAX_BYTES) throw new PosError('VALIDATION', 'Audio au-delà de la taille maximale d’un enregistrement : refusé.');
+    const data = new Uint8Array(readFileSync(real));
+    if (sha256(data) !== r.sha256) throw new PosError('CONFLICT', 'L’audio a changé depuis son import : lecture refusée.');
+    return { fileName: r.file_name, mimeType: r.mime_type, size: Number(r.size), sha256: r.sha256, data };
   }
 
   /** Remise de l'audio contre le jeton d'un accord d'envoi (appelée par `providers.transcribe`) : une seule fois. */
@@ -1264,22 +1325,37 @@ export class RecordingService {
     if (previous.length && p.confirmRepeat !== true) {
       throw new PosError('VALIDATION', `Des actions ont déjà été extraites de cette version de la transcription (${previous.map((x) => `${x.at.slice(0, 16).replace('T', ' ')} par ${x.by}, ${x.proposals} proposition(s)`).join(' ; ')}) : confirmez pour recommencer (risque de doublons).`);
     }
-    // Circuit unique des sorties d'IA : l'assistant existant crée des propositions du noyau (source : la réunion).
-    const result = await this.call('providers.run', { ...this.extractionInput(t, p), fingerprint: p.fingerprint, recordingGuard: { transcriptId: t.id, consentId: consentAtStart.id } });
-    if (result.run.outcome === 'proposed') {
+    // Mode équipe (EC-54) : cet appel n'est pas capté — les propositions n'y sont pas créées mais présentées
+    // (brouillons propres au poste), puis publiées par l'appel capté `recordingShares.publishProposals`.
+    // Mode individuel : propositions créées tout de suite, comme avant.
+    const team = (await this.call('access.status', undefined)).team;
+    const result = await this.call('providers.run', { ...this.extractionInput(t, p), fingerprint: p.fingerprint, recordingGuard: { transcriptId: t.id, consentId: consentAtStart.id, defer: team } });
+    if (result.run.outcome === 'proposed' || result.run.outcome === 'drafted') {
+      const drafted = result.run.outcome === 'drafted';
       this.s.tx(() => {
         const id = newId();
         this.s.db.run(
-          'INSERT INTO recording_extractions (id, transcript_id, text_sha256, run_id, proposal_ids, at, by_name) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          'INSERT INTO recording_extractions (id, transcript_id, text_sha256, run_id, proposal_ids, at, by_name, state, drafts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
           id,
           t.id,
           t.text_sha256,
           result.run.id,
-          JSON.stringify(result.run.proposalIds),
+          JSON.stringify(drafted ? result.drafts.map((d) => d.proposalId) : result.run.proposalIds),
           this.s.now(),
           this.s.actor.name,
+          drafted ? 'to_publish' : 'created',
+          drafted ? JSON.stringify(result.drafts.map((d) => ({ proposalId: d.proposalId, targetTypeKey: p.targetTypeKey, title: d.title, fields: d.fields }))) : null,
         );
-        this.record(t.project_id, RECORDING_TRANSCRIPT_ENTITY, t.id, 'actions_extracted', `Actions extraites de la transcription v${t.version} : ${result.run.proposalIds.length} proposition(s) à valider${previous.length ? ' (extraction répétée, confirmée)' : ''}`, { runId: result.run.id });
+        this.record(
+          t.project_id,
+          RECORDING_TRANSCRIPT_ENTITY,
+          t.id,
+          'actions_extracted',
+          drafted
+            ? `Actions extraites de la transcription v${t.version} : ${result.drafts.length} proposition(s) à publier dans l’équipe${previous.length ? ' (extraction répétée, confirmée)' : ''}`
+            : `Actions extraites de la transcription v${t.version} : ${result.run.proposalIds.length} proposition(s) à valider${previous.length ? ' (extraction répétée, confirmée)' : ''}`,
+          { runId: result.run.id },
+        );
       });
     }
     return result;

@@ -304,4 +304,37 @@ export const recordingsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'recordings.0007_share_auto_retention',
+    description: 'Réglage du responsable pour l’application automatique de la conservation des partages (R-31, ADK9-7), table répliquée portée espace',
+    up(db) {
+      // Réglage du responsable (répliquée, portée espace comme `recording_share_authorizations`) : une ligne par
+      // réglage ; la plus récente est en vigueur. Aucune ligne : application automatique interdite, jamais activée
+      // par défaut (R-31). Une partage publié « automatique » garde sa règle portée : il se retire à son échéance
+      // même si le réglage est retiré ensuite ((c), « retrait automatique seulement si la règle portée est
+      // automatique »).
+      db.exec(`
+        CREATE TABLE recording_share_auto_retention (
+          id TEXT PRIMARY KEY,
+          enabled INTEGER NOT NULL,
+          set_at TEXT NOT NULL,
+          set_by_account_id TEXT NOT NULL
+        );
+      `);
+    },
+  },
+  {
+    id: 'recordings.0008_extraction_drafts',
+    description: 'EC-54 : brouillons de propositions propres au poste — `recording_extractions` gagne `state` (created | to_publish | published) et `drafts` (JSON)',
+    up(db) {
+      // Table **propre au poste**. `state` : `created` = propositions créées à l'extraction (mode individuel et
+      // lignes existantes) ; `to_publish` = brouillons présentés en mode équipe, non publiés (EC-54) ;
+      // `published` = publiés par `recordingShares.publishProposals`. `drafts` : JSON des brouillons
+      // [{ proposalId, targetTypeKey, title, fields }] — l'identifiant du brouillon est celui de la proposition.
+      db.exec(`
+        ALTER TABLE recording_extractions ADD COLUMN state TEXT NOT NULL DEFAULT 'created';
+        ALTER TABLE recording_extractions ADD COLUMN drafts TEXT;
+      `);
+    },
+  },
 ];

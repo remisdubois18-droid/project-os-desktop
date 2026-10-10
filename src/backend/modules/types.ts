@@ -499,6 +499,12 @@ export interface SharedContentDeclaration {
   outboxTable: string;
   /** Méthodes admises dans la file (chacune captée et déclarée dans `methods`). */
   outboxMethods: readonly string[];
+  /**
+   * Borne du producteur sur les octets déposés (enveloppe complète), par déclaration : défaut
+   * `SHARED_CONTENT_MAX_BYTES`. Jamais au-delà de `CONTENT_MAX_BYTES` (borne de transport, imposée au point).
+   * Introduite pour le partage `audio` (enveloppe v2, ~96 Mio) : chaque producteur impose la sienne, en-deçà.
+   */
+  maxContentBytes?: number;
 }
 
 /**

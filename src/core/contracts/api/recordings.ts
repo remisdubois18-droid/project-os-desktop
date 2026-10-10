@@ -21,6 +21,7 @@
 import { z } from 'zod';
 import type { TranscriptionRequest, TranscriptionSegment } from '../../providers/catalog';
 import type { AssistantPreview, AssistantRunResult } from './providers';
+import type { FieldValues } from '../entities';
 import { idSchema, noParams, type ModuleApi } from './common';
 
 /** Taille maximale d'un fichier audio importé (octets), affichée avant l'import. */
@@ -133,7 +134,23 @@ export const recordingsParams = {
    * avant sa réception, l'accord d'enregistrement a été retiré ou refusé (même redonné depuis) ou l'audio supprimé par
    * la conservation ; trace `discarded` ou `failed` avec la cause en donnée (`cause`).
    */
-  'recordings.transcribe': z.strictObject({ ...sendInput, fingerprint: z.string().min(1).max(128), consent: z.literal(true) }),
+  'recordings.transcribe': z.strictObject({
+    ...sendInput,
+    fingerprint: z.string().min(1).max(128),
+    consent: z.literal(true),
+    /**
+     * Moteur embarqué seulement (`local-sherpa`, R-34) : l'audio décodé par l'écran en WAV PCM 16 bits mono 16 kHz
+     * (borné par `LOCAL_STT_MAX_WAV_BYTES`), écrit dans le dossier des enregistrements le temps de la transcription,
+     * puis effacé. Refusé pour un moteur externe ; exigé pour un moteur embarqué.
+     */
+    decodedWav: z.instanceof(Uint8Array).optional(),
+  }),
+  /**
+   * Octets de l'audio d'un enregistrement (décodage pour le moteur embarqué, R-34) : lus après les mêmes contrôles
+   * de dossier, de taille et d'empreinte que la remise au moteur ; aucun accord d'envoi requis — aucune donnée ne
+   * quitte le poste (l'accord reste exigé à la transcription, jeton à usage unique).
+   */
+  'recordings.audioData': z.strictObject({ recordingId: idSchema }),
   /**
    * Remise de l'audio contre le jeton d'un accord d'envoi (appelée par `providers.transcribe`, toujours permise :
    * l'autorisation est portée par le jeton). Contrôles, dans cet ordre : jeton valable une seule fois, pour cet
@@ -228,6 +245,21 @@ export interface RecordingConsent {
   by: string;
 }
 
+/** Extraction d'actions d'une transcription, propre au poste (jamais répliquée). */
+export interface RecordingExtractionInfo {
+  id: string;
+  at: string;
+  by: string;
+  proposals: number;
+  /**
+   * `created` : propositions créées à l'extraction (mode individuel) ; `to_publish` : brouillons présentés, à publier
+   * par `recordingShares.publishProposals` (mode équipe, EC-54) ; `published` : publiés.
+   */
+  state: 'created' | 'to_publish' | 'published';
+  /** Brouillons (`to_publish`) : contenu complet repris tel quel dans les paramètres de publication ; vide sinon. */
+  drafts: { proposalId: string; targetTypeKey: string; title: string; fields: FieldValues }[];
+}
+
 export interface TranscriptSummary {
   id: string;
   recordingId: string;
@@ -242,7 +274,7 @@ export interface TranscriptSummary {
   createdBy: string;
   deletedAt: string | null;
   /** Extractions déjà faites pour cette version du texte. */
-  extractions: { id: string; at: string; by: string; proposals: number }[];
+  extractions: RecordingExtractionInfo[];
 }
 
 export interface RecordingSummary {
@@ -284,10 +316,19 @@ export interface RecordingConsentState {
   by: string | null;
 }
 
+/** Octets de l'audio d'un enregistrement (moteur embarqué : décodage côté écran, R-34). */
+export interface RecordingAudioData {
+  fileName: string;
+  mimeType: string;
+  size: number;
+  sha256: string;
+  data: Uint8Array;
+}
+
 export interface SendPreview {
   recording: { id: string; fileName: string; mimeType: string; size: number };
   recordingConsent: RecordingConsentState;
-  config: { id: string; label: string; providerLabel: string; model: string; destination: string; sendsOutside: boolean };
+  config: { id: string; label: string; providerLabel: string; model: string; destination: string; sendsOutside: boolean; embedded: boolean };
   language: string | null;
   /** Genres de données envoyées. */
   dataSent: string[];
@@ -310,7 +351,7 @@ export interface TranscriptDetail extends TranscriptSummary {
 export interface ExtractionPreview {
   assistant: AssistantPreview;
   transcript: { id: string; version: number; characters: number; textSha256: string };
-  previous: { id: string; at: string; by: string; proposals: number }[];
+  previous: RecordingExtractionInfo[];
   recordingConsent: RecordingConsentState;
 }
 
@@ -375,6 +416,7 @@ export interface RecordingsResults {
   'recordings.importAudio': RecordingSummary;
   'recordings.list': RecordingSummary[];
   'recordings.previewSend': SendPreview;
+  'recordings.audioData': RecordingAudioData;
   'recordings.transcribe': TranscriptDetail;
   'recordings.redeemSendConsent': RedeemedSend;
   'recordings.startCapture': CaptureStarted;

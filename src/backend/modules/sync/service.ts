@@ -6,7 +6,7 @@
  */
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { once } from 'node:events';
-import { closeSync, existsSync, mkdirSync, openSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, utimesSync, writeSync } from 'node:fs';
 import { request as httpRequest, type ClientRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { isIP } from 'node:net';
@@ -46,7 +46,6 @@ import {
   POS_DELIVERIES_HEADER,
   POS_REASON_HEADER,
   MAX_PUSH_OPS,
-  SHARED_CONTENT_MAX_BYTES,
   pullResponseV2Schema,
   pushResponseSchema,
   identityResponseSchema,
@@ -388,6 +387,28 @@ function safeCacheSegment(value: string): string {
   return s || '_';
 }
 
+/**
+ * Borne du cache `files/.copies` (CH-56, choix réversible) : 512 Mio par défaut — plusieurs pièces de taille
+ * maximale (`CONTENT_MAX_BYTES` = 128 Mio) y tiennent sans croissance non bornée. Réglable par
+ * `POS_COPIES_CACHE_MAX_MIB` (mébioctets entiers, 16 à 8192) — même convention que `POS_SYNC_SWEEP_GRACE_HOURS`.
+ */
+export const COPIES_CACHE_DEFAULT_MAX_BYTES = 512 * 1024 * 1024;
+
+/**
+ * Borne du cache des pièces de copie lue dans l'environnement du poste : `POS_COPIES_CACHE_MAX_MIB`, entier de
+ * 16 à 8192 Mio ; absent ou invalide : 512 Mio — une valeur invalide est signalée, jamais fatale.
+ */
+export function readCopiesCacheMaxBytes(env: NodeJS.ProcessEnv = process.env, warn: (message: string) => void = (m) => process.stderr.write(`${m}\n`)): number {
+  const raw = env.POS_COPIES_CACHE_MAX_MIB;
+  if (raw === undefined || raw.trim() === '') return COPIES_CACHE_DEFAULT_MAX_BYTES;
+  const mib = Number(raw);
+  if (!Number.isInteger(mib) || mib < 16 || mib > 8192) {
+    warn(`Réglage POS_COPIES_CACHE_MAX_MIB invalide (« ${raw} » : entier entre 16 et 8192 attendu) — borne du cache des copies fixée à 512 Mio.`);
+    return COPIES_CACHE_DEFAULT_MAX_BYTES;
+  }
+  return mib * 1024 * 1024;
+}
+
 export class SyncService {
   constructor(
     private readonly s: WorkspaceSession,
@@ -709,7 +730,9 @@ export class SyncService {
     return new ContentFlows(
       this.s,
       this.modules,
-      (method, sha256, projectId, body) => this.pointRequest(method, contentPath(sha256, projectId), token, body, { timeoutMs: 60_000, maxBytes: SHARED_CONTENT_MAX_BYTES + 64 * 1024 }),
+      // Borne de transport commune (L4.7), comme les fichiers gérés : chaque module impose sa borne de producteur
+      // (`sharedContent.maxContentBytes`, défaut 4 Mio) ; le partage `audio` dépose jusqu'à ~96 Mio.
+      (method, sha256, projectId, body) => this.pointRequest(method, contentPath(sha256, projectId), token, body, { timeoutMs: 60_000, maxBytes: CONTENT_MAX_BYTES + 64 * 1024 }),
       // Lecture du projet décidée par le dispatcher (contrôle d'accès réel, état d'accès répliqué de ce poste), pour le
       // compte choisi seulement : les copies ne sont reçues que pour le compte choisi, titulaire confirmé du jeton.
       // Projets listés d'abord (résultat filtré par l'accès, aucun refus tracé), puis lecture du projet lui-même ; une
@@ -1264,7 +1287,7 @@ export class SyncService {
    * l'historique local reste celui des opérations reçues, un point injoignable ou ancien (404) ne dégrade rien —
    * `unavailable` avec une raison lisible. Jamais persisté (§2).
    */
-  async remoteHistory(params: { projectId?: string; entityId?: string; limit?: number }): Promise<RemoteHistoryResult> {
+  async remoteHistory(params: { projectId?: string; entityId?: string; limit?: number; before?: number }): Promise<RemoteHistoryResult> {
     this.requireTeam();
     this.requireTokenHolder();
     let token: string;
@@ -1278,6 +1301,8 @@ export class SyncService {
     if (params.projectId) q.set('projectId', params.projectId);
     if (params.entityId) q.set('entityId', params.entityId);
     if (params.limit !== undefined) q.set('limit', String(params.limit));
+    // Page suivante (CH-56) : curseur opaque `nextBefore` de la page précédente.
+    if (params.before !== undefined) q.set('before', String(params.before));
     let res;
     try {
       res = await this.pointRequest('GET', `/v1/history?${q}`, token, undefined, { timeoutMs: 30_000, maxBytes: 16 * 1024 * 1024 });
@@ -1298,7 +1323,7 @@ export class SyncService {
     }
     const parsed = remoteHistoryResponseSchema.safeParse(raw);
     if (!parsed.success) return { source: 'unavailable', reason: 'Réponse d’historique du point illisible.' };
-    return { source: 'point', fetchedAt: parsed.data.fetchedAt, events: parsed.data.events as unknown as HistoryEvent[] };
+    return { source: 'point', fetchedAt: parsed.data.fetchedAt, events: parsed.data.events as unknown as HistoryEvent[], nextBefore: parsed.data.nextBefore };
   }
 
   /**
@@ -1351,8 +1376,16 @@ export class SyncService {
     const dir = dirname(cacheFile);
     const prefix = `${safeCacheSegment(att.id)}-`;
     // Cache valide (taille conforme — l'écriture est atomique par renommage) : ouverture hors ligne, jamais de demande.
+    // L'usage est horodaté (mtime) : l'éviction au quota retire les pièces les plus anciennement servies (CH-56).
     try {
-      if (existsSync(cacheFile) && statSync(cacheFile).size === att.size) return { absolutePath: cacheFile };
+      if (existsSync(cacheFile) && statSync(cacheFile).size === att.size) {
+        try {
+          utimesSync(cacheFile, new Date(), new Date());
+        } catch {
+          /* horodatage impossible (verrouillage) : le hit sert quand même */
+        }
+        return { absolutePath: cacheFile };
+      }
       // Pièce renommée entre deux remises (même identifiant, autre nom) : ses fichiers sous l'ancien nom sont des
       // reliquats, retirés avant la récupération — le cache d'une pièce n'a jamais qu'un fichier.
       for (const name of readdirSync(dir)) {
@@ -1369,6 +1402,9 @@ export class SyncService {
     }
     const token = this.tokenFor();
     mkdirSync(dir, { recursive: true });
+    // Quota du dossier (CH-56) : avant la récupération, les pièces les moins récemment servies partent jusqu'à
+    // ce que la nouvelle tienne — tout fichier du cache est re-téléchargeable auprès du point, jamais perdu.
+    this.evictCopiesCache(att.size);
     const tmp = join(dir, `.reception-${newId()}`);
     const fd = openSync(tmp, 'w');
     const hash = createHash('sha256');
@@ -1470,6 +1506,49 @@ export class SyncService {
    * d'erreur remontée : un cache impossible à retirer est réessayé à la prochaine purge (le document de copie,
    * lui, est déjà remplacé — la pièce non listée n'est plus récupérable, le reliquat ne sert rien).
    */
+  /**
+   * Quota du dossier `.copies` (CH-56) : borne `readCopiesCacheMaxBytes()` ; avant l'écriture d'une pièce de
+   * `incomingBytes`, les fichiers du cache les moins récemment servis (mtime — horodaté à chaque hit) sont
+   * retirés jusqu'à ce que la nouvelle pièce tienne. Jamais d'éviction pendant une écriture (`.reception-*`
+   * ignorés), jamais hors de `.copies`, jamais d'erreur remontée : un fichier impossible à retirer (verrou)
+   * est sauté, la borne se rattrapera à la prochaine récupération. Une pièce évincée se re-télécharge
+   * proprement auprès du point — rien n'est perdu.
+   */
+  private evictCopiesCache(incomingBytes: number): void {
+    const root = join(workspacePaths(this.s.info.directory).files, '.copies');
+    const files: { path: string; size: number; mtimeMs: number }[] = [];
+    const walk = (dir: string): void => {
+      for (const name of readdirSync(dir)) {
+        const p = join(dir, name);
+        try {
+          const st = statSync(p);
+          if (st.isDirectory()) walk(p);
+          else if (!name.startsWith('.reception-')) files.push({ path: p, size: st.size, mtimeMs: st.mtimeMs });
+        } catch {
+          /* entrée mouvante : ignorée */
+        }
+      }
+    };
+    try {
+      walk(root);
+    } catch {
+      return;
+    }
+    const quota = readCopiesCacheMaxBytes();
+    let used = files.reduce((n, f) => n + f.size, 0);
+    if (used + incomingBytes <= quota) return;
+    files.sort((a, b) => a.mtimeMs - b.mtimeMs);
+    for (const f of files) {
+      if (used + incomingBytes <= quota) break;
+      try {
+        unlinkSync(f.path);
+        used -= f.size;
+      } catch {
+        /* occupé : le suivant est tenté */
+      }
+    }
+  }
+
   private purgeCopyAttachmentCache(meetingId: string, kept: ReadonlySet<string> | null): void {
     const dir = join(workspacePaths(this.s.info.directory).files, '.copies', `meeting-${safeCacheSegment(meetingId)}`);
     try {
@@ -3158,7 +3237,9 @@ export class SyncService {
    * enregistrements (ADR-K8) ; aucune donnée n'est jamais mise dans le journal des opérations.
    */
   async putContent(bytes: Uint8Array, projectId: string): Promise<{ sha256: string; size: number }> {
-    if (bytes.length > SHARED_CONTENT_MAX_BYTES) throw new PosError('VALIDATION', `Contenu trop volumineux (limite : ${SHARED_CONTENT_MAX_BYTES} octets) : refusé avant l’envoi.`);
+    // Borne de transport commune : la borne propre à chaque partage est imposée par son module en amont
+    // (`sharedContent.maxContentBytes` et la borne de la sorte dans `recordingShares.publish`).
+    if (bytes.length > CONTENT_MAX_BYTES) throw new PosError('VALIDATION', `Contenu trop volumineux (limite : ${CONTENT_MAX_BYTES} octets) : refusé avant l’envoi.`);
     const sha256 = createHash('sha256').update(bytes).digest('hex');
     const res = await this.contentRequest('PUT', sha256, projectId, bytes);
     if (res.status !== 200) throw this.pointError(res.status, res.body);
@@ -3185,7 +3266,7 @@ export class SyncService {
       return await boundedFetch(
         via,
         { method, url, headers: { authorization: `Bearer ${token}`, ...(body ? { 'content-type': 'application/octet-stream' } : {}) }, ...(body ? { body } : {}) },
-        { timeoutMs: 120_000, maxBytes: SHARED_CONTENT_MAX_BYTES + 64 * 1024 },
+        { timeoutMs: 120_000, maxBytes: CONTENT_MAX_BYTES + 64 * 1024 },
       );
     } catch (e) {
       if (isPinMismatch(e)) throw new PosError('FORBIDDEN', PIN_MISMATCH_MESSAGE);

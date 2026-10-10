@@ -22,6 +22,7 @@
     "formats:matrice": "node scripts/formats-matrix.mjs",
     "check": "npm run typecheck && npm run lint:boundaries && npm run lint:overlaps && npm run test",
     "verify": "npm run check && npm run test:e2e",
+    "fetch:local-stt": "node scripts/fetch-local-stt.mjs",
     "dist:win": "node scripts/dist-win.mjs",
     "dist:linux": "node scripts/dist-linux.mjs"
   },
@@ -43,6 +44,7 @@
     "nodemailer": "10.0.15",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
+    "sherpa-onnx-node": "1.13.8",
     "typescript": "^7.0.2",
     "vite": "^8.3.1",
     "vitest": "^5.0.2",

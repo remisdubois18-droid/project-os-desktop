@@ -171,7 +171,7 @@ export class ContentFlows {
             hold();
             continue;
           }
-          if (!r.content || r.content.length > SHARED_CONTENT_MAX_BYTES || sha(r.content) !== r.sha256) {
+          if (!r.content || r.content.length > (d.maxContentBytes ?? SHARED_CONTENT_MAX_BYTES) || sha(r.content) !== r.sha256) {
             this.noteDeposit(r.share_id, 'refused', 'Contenu publié absent ou altéré sur ce poste : dépôt impossible.');
             cycle.depositRefused.add(r.share_id);
             continue;
