@@ -407,7 +407,11 @@ export function createSyncServer(opts: SyncServerOptions): Server {
           const rawLimit = q.get('limit');
           const limit = rawLimit === null ? undefined : Number(rawLimit);
           if (limit !== undefined && (!Number.isInteger(limit) || limit < 1)) return send(res, 400, { error: 'VALIDATION', message: 'Paramètre « limit » invalide.' });
-          return void reply(a.history(account!, { projectId, entityId, limit }));
+          // Page suivante (CH-56) : `before` = curseur opaque `nextBefore` de la page précédente.
+          const rawBefore = q.get('before');
+          const before = rawBefore === null ? undefined : Number(rawBefore);
+          if (before !== undefined && (!Number.isInteger(before) || before < 1)) return send(res, 400, { error: 'VALIDATION', message: 'Paramètre « before » invalide.' });
+          return void reply(a.history(account!, { projectId, entityId, limit, before }));
         }
         case 'issueToken':
           return void reply(a.issueToken(body));
