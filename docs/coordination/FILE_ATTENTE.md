@@ -29,9 +29,9 @@ Coupe-circuit manuel : créer le fichier `.git/devin-local/relance/STOP` (le sup
 - [x] CH-V : protocole de validation humaine multi-postes (prérequis, scénarios dont audio/propositions/conservation/transcription locale, grille, fiche anomalies) + vérifications d'ensemble (clôturé le 2026-10-10, commit `14d224ce` sur `devin/coord-limites-partage2` — protocole 18 étapes prêt ; vitest 3207/72/0, e2e 115/1, dist:win inspecté ; l'exécution humaine deux-PC reste ouverte par nature)
 - [x] Intégration de `devin/coord-limites-partage2` (7 commits livrés : CH-L, CH-P, CH-T, CH-V + clôtures documentaires) dans `devin/preparation-locale` — **autorisée par le propriétaire le 2026-10-10** (« s'il y a aucune perte tu peux fusionner ») : fusion réalisée, 3 conflits documentaires équivalents résolus sans perte.
 - [ ] CH-60 (EC-58) : bornes restantes de la lecture de tableaux (IMP-6, IMPV-1, CSV lignes larges, IMP-9, MC17-EC58-7) — branche `devin/ec-58-bornes`.
-- [ ] CH-61 (EC-59) : essai du libellé d'action selon le genre dans le CSV du journal (MC66-CO-2).
+- [x] CH-61 (EC-59) : essai du libellé d'action selon le genre dans le CSV du journal (MC66-CO-2) — clôturé le 2026-10-10, commit `31e39847` (3/3).
 - [ ] CH-62 (EC-60) : restes des chemins longs Windows (MC66-CO-4/5, MC80-CO-5, mineurs MC79/MC80).
-- [ ] CH-63 (EC-61) : limites écrites de l'export/sauvegarde (données de tous les comptes).
-- [ ] CH-64 (EC-49) : vérification de clôture (limite « parties binaires » écrite).
+- [x] CH-63 (EC-61) : limites écrites de l'export/sauvegarde (données de tous les comptes) — clôturé le 2026-10-10, commit `31e39847` (carte Sauvegarder + guide 14 ; question de l'export filtré posée au propriétaire).
+- [x] CH-64 (EC-49) : vérification de clôture — la limite « parties binaires comptées » est écrite dans `docs/formats/MATRICE.md` ; restes M2R6-L-5/L-7 déjà levés (clôturé le 2026-10-10, commit `31e39847`).
 - [ ] CH-65 (EC-19) : optimisation du premier calcul du portefeuille — branche `devin/ec-19-perf`.
 - [ ] CH-66 (EC-12) : `docs/ergonomie/ECHELLES.md` + exemples junior (risques, budget, documents) — branche `devin/ec-12-exemples`.
