@@ -21,10 +21,16 @@ export const LONG_WORKSPACE_PATH = 200;
 const SQLITE_SYSTEM: Readonly<Record<number, string>> = { 8: 'SQLITE_READONLY', 10: 'SQLITE_IOERR', 13: 'SQLITE_FULL', 14: 'SQLITE_CANTOPEN' };
 const SQLITE_IOERR_NOMEM = 3082;
 
-/** Code du système (`ENAMETOOLONG`…), y compris celui porté par une `SystemError` de Node (`ERR_FS_EISDIR` → `EISDIR`). */
+/**
+ * Code du système (`ENAMETOOLONG`…), y compris celui porté par une `SystemError` de Node (`ERR_FS_EISDIR` →
+ * `EISDIR`). Le code libuv `UNKNOWN` (lecteur réseau ou support amovible interrompu sous Windows) est admis :
+ * `fsErrorMessage` le connaît ; sinon il resterait une erreur interne sans explication (revue MC66-CO-5).
+ */
 function systemCode(e: unknown): string | null {
   const x = e as { code?: unknown; info?: { code?: unknown } } | null;
-  for (const code of [x?.code, x?.info?.code]) if (typeof code === 'string' && /^E[A-Z]+$/.test(code)) return code;
+  for (const code of [x?.code, x?.info?.code]) {
+    if (typeof code === 'string' && (/^E[A-Z]+$/.test(code) || code === 'UNKNOWN')) return code;
+  }
   return null;
 }
 

@@ -21,9 +21,9 @@ import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
 import { open as openAsync, rename as renameAsync } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { fsErrorMessage, formatBytesFr, isTransientFsError } from '../../../core/backup/errors';
-import { sqliteSystemCode } from '../../workspace/fs-failure';
+import { LONG_WORKSPACE_PATH, sqliteSystemCode } from '../../workspace/fs-failure';
 import {
   BACKUP_FORMAT,
   BACKUP_FORMAT_VERSION,
@@ -114,14 +114,46 @@ const SQLITE_REASONS: Readonly<Record<string, string>> = {
   SQLITE_IOERR: fsErrorMessage('EIO') ?? '',
 };
 
+/**
+ * Causes liées au chemin pour lesquelles la longueur constatée est citée en tête du message (revue MC80-CO-5) :
+ * sinon le `ENOENT` d'un chemin trop long commencerait par « le support a peut-être été retiré ou le lecteur
+ * réseau déconnecté », l'information réelle (le chemin long) n'arrivant qu'ensuite.
+ */
+const PATH_LENGTH_CODES = new Set(['ENOENT', 'ENAMETOOLONG', 'SQLITE_CANTOPEN', 'SQLITE_IOERR']);
+
+/** Chemin comparable (préfixe `\\?\` retiré ; casse repliée sous Windows). */
+const comparablePath = (p: string) => {
+  const s = resolve(p.startsWith('\\\\?\\') ? p.slice(4) : p);
+  return process.platform === 'win32' ? s.toLowerCase() : s;
+};
+
+/**
+ * Phrase de longueur constatée à placer avant la cause (information d'abord) ; vide si le dossier n'est pas long,
+ * si la cause n'a pas de lien avec le chemin, ou si l'échec porte un chemin hors de l'arborescence du dossier
+ * (`failingPath` : `err.path` du système — un `ENOENT` sur l'archive elle-même n'est pas imputé au dossier ;
+ * sans `err.path`, un refus SQLite de la restauration touche la préparation, voisine du dossier).
+ */
+function pathLengthPhrase(path: unknown, code: unknown, failingPath: unknown): string {
+  if (typeof path !== 'string' || typeof code !== 'string' || !PATH_LENGTH_CODES.has(code) || path.length <= LONG_WORKSPACE_PATH) return '';
+  if (typeof failingPath === 'string') {
+    const parent = comparablePath(dirname(path));
+    const fp = comparablePath(failingPath);
+    if (fp !== parent && !fp.startsWith(`${parent}${sep}`) && !parent.startsWith(`${fp}${sep}`)) return '';
+  }
+  return code === 'ENAMETOOLONG'
+    ? `Le chemin du dossier choisi est long (${path.length} caractères). `
+    : `Le chemin du dossier choisi est long (${path.length} caractères) : choisissez un emplacement plus proche de la racine du disque ou un nom plus court. `;
+}
+
 /** Convertit une erreur système en erreur explicite (`PosError` inchangées). */
 function explain(e: unknown, action: string, details: Record<string, unknown>): PosError {
   if (PosError.is(e)) return e;
+  const failingPath = (e as NodeJS.ErrnoException | undefined)?.path;
   const known = fsErrorMessage(errCode(e));
-  if (known) return new PosError('VALIDATION', `${action} : ${known}`, { ...details, code: errCode(e), message: errMessage(e) });
+  if (known) return new PosError('VALIDATION', `${action} : ${pathLengthPhrase(details.directory, errCode(e), failingPath)}${known}`, { ...details, code: errCode(e), message: errMessage(e) });
   const sqlite = sqliteSystemCode(e);
   const reason = sqlite ? SQLITE_REASONS[sqlite] : undefined;
-  if (sqlite && reason) return new PosError('VALIDATION', `${action} : ${reason}`, { ...details, code: sqlite, message: errMessage(e) });
+  if (sqlite && reason) return new PosError('VALIDATION', `${action} : ${pathLengthPhrase(details.directory, sqlite, failingPath)}${reason}`, { ...details, code: sqlite, message: errMessage(e) });
   return new PosError('INTERNAL', `${action} : ${errMessage(e)}`, details);
 }
 
