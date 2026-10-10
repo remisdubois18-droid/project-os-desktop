@@ -10,6 +10,7 @@ import type { RecordingConsentState, RecordingNotice, RetentionRule, RecordingSu
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner, formatDateTime } from '../../components/ui';
+import { ShareBlock, SharesSection } from './RecordingShares';
 import { TranscriptExcerpts } from './TranscriptExcerpts';
 
 function ConsentState({ st }: { st: RecordingConsentState }) {
@@ -365,6 +366,7 @@ export function RecordingCard({ rec, onChanged }: { rec: RecordingSummary; onCha
       {rec.transcripts.map((t) => (
         <TranscriptPanel key={t.id} transcriptId={t.id} projectId={rec.projectId} />
       ))}
+      <ShareBlock rec={rec} />
     </li>
   );
 }
@@ -565,6 +567,7 @@ export function RecordingsPage() {
         </div>
         {projectId && meetings.length === 0 && <EmptyState title="Aucune réunion dans ce projet" />}
       </section>
+      <SharesSection projectId={projectId} />
       {meetingId && <MeetingPanel key={meetingId} meetingId={meetingId} />}
     </div>
   );
