@@ -436,6 +436,9 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'recordingShares.retire': r('Retirer une copie échue (file du poste seulement)', 'recordings', moduleEntity('shareId'), {
     note: 'née de la file du poste seulement ; tout compte qui lit le projet du partage (échéance contrôlée par le gestionnaire)',
   }),
+  'recordingShares.setAutoRetention': a('Régler l’application automatique de la conservation des partages (responsable)', 'recordings'),
+  'recordingShares.autoRetention': r('Voir le réglage d’application automatique de la conservation des partages', 'recordings', WS, { anyScope: true }),
+  'recordingShares.retireNow': a('Retirer un partage échu (conservation)', 'recordings'),
   'recordingShares.authorization': r('Voir l’autorisation de partage en vigueur', 'recordings', WS, { anyScope: true }),
   'recordingShares.grants': r('Voir les demandes de partage', 'recordings', WS, { anyScope: true, note: 'responsable : toutes ; sinon les siennes' }),
   'recordingShares.list': r('Lister les partages de transcriptions', 'recordings', optProject(), { anyScope: true, note: 'par ligne : masquées hors des projets lus (MC24)' }),

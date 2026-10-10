@@ -18,7 +18,7 @@ import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import { enqueueShareCall, SHARE_DUE_MARGIN_AFTER_MS, SHARE_DUE_MARGIN_BEFORE_MS, SWEEP_BATCH, isUnreadHere, sweepReadsOf, sweepRefusedPublished } from '../../src/backend/modules/recordings/shares';
+import { enqueueShareCall, SHARE_DUE_MARGIN_AFTER_MS, SHARE_DUE_MARGIN_BEFORE_MS, SWEEP_BATCH, isUnreadHere, sweepReadsOf, sweepRefusedPublished, sweepRetentionDue } from '../../src/backend/modules/recordings/shares';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule, ModuleContext } from '../../src/backend/modules/types';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
@@ -160,10 +160,11 @@ describe('recordingShares.* : mode individuel', () => {
     const a = app('Camille');
     const { recording } = await space(a, false);
     const { rec } = await recording();
-    // Les 10 opérations captées, paramètres valides : toutes refusées `individual_mode` (MC34-MG-5).
+    // Les opérations captées, paramètres valides : toutes refusées `individual_mode` (MC34-MG-5).
     const shareRef = { shareId: newId() };
     const calls: [string, unknown][] = [
       ['recordingShares.setAuthorization', { future: true, past: true, futureSince: new Date().toISOString(), pastSince: new Date().toISOString() }],
+      ['recordingShares.setAutoRetention', { enabled: true }],
       ['recordingShares.requestGrant', { recordingId: rec.id, projectId: rec.projectId, meetingId: rec.meetingId }],
       ['recordingShares.decideGrant', { grantId: newId(), accepted: true }],
       ['recordingShares.publish', { recordingId: rec.id, projectId: rec.projectId, kind: 'transcript', version: 1, sizeBytes: 10, contentSha256: 'a'.repeat(64), coveringScope: 'future', authorizationRef: newId(), authorAccountId: newId(), retention }],
@@ -1070,4 +1071,107 @@ describe('recordingShares.* : bout à bout avec un vrai point (capture, réplica
     expect(await cause(a.call('recordingShares.stopAsManager', { shareId: late.id }))).toBe('CONFLICT not_active');
     expect((await a.call('recordingShares.list')).find((x) => x.id === late.id)?.state).toBe('refused_at_point');
   }, 120_000);
+});
+
+describe('recordingShares.* : conservation automatique (R-31, ADK9-7 — réglage du responsable, file `retire`, application explicite)', () => {
+  async function ready() {
+    env = testEnv();
+    root = env.root;
+    const a = app('Camille');
+    const ctx = await space(a);
+    await authorize(a, true, true);
+    const account = { id: ctx.owner!.id, name: ctx.owner!.name };
+    const db = a.requireSession().db;
+    /** Titulaire du jeton confirmé (`sync_state`), comme le ferait K après un aller-retour au point. */
+    const holder = () =>
+      db.run(`INSERT INTO sync_state (key, value) VALUES ('token_account', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, JSON.stringify({ id: account.id, name: account.name }));
+    const outbox = () => db.all<{ id: string; method: string; params: string; account_id: string }>('SELECT * FROM recording_share_outbox ORDER BY created_at, id');
+    return { a, db, account, holder, outbox, ...ctx };
+  }
+
+  it('réglage du responsable : lu, idempotent, rejoué ; « automatic » refusé tant qu’il est inactif ou retiré', async () => {
+    const { a, db, account, recording } = await ready();
+    expect(await a.call('recordingShares.autoRetention')).toBeNull();
+    const { rec } = await recording();
+    const due = new Date(Date.now() + 86_400_000).toISOString().replace(/\.\d+Z$/, 'Z');
+    const retentionAuto = { durationDays: 1, justification: 'Suivi du comité', dueAt: due, automatic: true };
+    // Jamais activée (aucune ligne) : refus à la publication, rien n’est écrit.
+    expect(await cause(a.call('recordingShares.publish', await prepared(a, rec.id, { retention: retentionAuto })))).toBe('VALIDATION');
+    expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM recording_shares')!.n).toBe(0);
+    // Activation : le réglage est lu, une seconde écriture identique n’ajoute pas de ligne ; rejouable tel quel.
+    const set = await a.call('recordingShares.setAutoRetention', { enabled: true });
+    expect(set).toMatchObject({ enabled: true, setByAccountId: account.id });
+    const n = db.get<{ n: number }>('SELECT COUNT(*) AS n FROM recording_share_auto_retention')!.n;
+    await a.call('recordingShares.setAutoRetention', { enabled: true });
+    expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM recording_share_auto_retention')!.n).toBe(n);
+    expect(await replay(a, 'recordingShares.setAutoRetention', { enabled: true }, account, 'point', [newId()])).toMatchObject({ ok: true });
+    expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM recording_share_auto_retention')!.n).toBe(n + 1);
+    // Partage « automatique » admis : la règle portée est écrite (retention_auto = 1) et rendue.
+    const share = await a.call('recordingShares.publish', await prepared(a, rec.id, { retention: retentionAuto }));
+    expect(share.retention).toMatchObject({ automatic: true, dueAt: due, durationDays: 1 });
+    expect(db.get<{ retention_auto: number }>('SELECT retention_auto FROM recording_shares WHERE id = ?', share.id)!.retention_auto).toBe(1);
+    // Réglage retiré : les publications « automatic » suivantes sont refusées, la règle portée des partages faits tient.
+    await a.call('recordingShares.setAutoRetention', { enabled: false });
+    expect((await a.call('recordingShares.autoRetention'))?.enabled).toBe(false);
+    const { rec: second } = await recording();
+    expect(await cause(a.call('recordingShares.publish', await prepared(a, second.id, { retention: retentionAuto })))).toBe('VALIDATION');
+    expect((await a.call('recordingShares.list'))[0]!.retention?.automatic).toBe(true);
+  }, 60_000);
+
+  it('balayage : partage « automatique » échu → `retire` en file, exécuté sous le titulaire ; un seul élément ; non automatique ou non échu : rien', async () => {
+    const { a, account, holder, outbox, recording } = await ready();
+    await a.call('recordingShares.setAutoRetention', { enabled: true });
+    const { rec } = await recording();
+    const due = new Date(Date.now() + 86_400_000).toISOString().replace(/\.\d+Z$/, 'Z');
+    const auto1 = await a.call('recordingShares.publish', await prepared(a, rec.id, { retention: { durationDays: 1, justification: 'Suivi', dueAt: due, automatic: true } }));
+    const { rec: rec3 } = await recording();
+    const manual = await a.call('recordingShares.publish', await prepared(a, rec3.id, { retention: { durationDays: 1, justification: 'Suivi', dueAt: due, automatic: false } }));
+    // Titulaire du jeton inconnu : le balayage ne dépose rien (l’élément resterait sans exécutant).
+    now = new Date(Date.parse(due) + 1000);
+    expect(sweepRetentionDue(a.requireSession())).toBe(0);
+    expect(outbox()).toEqual([]);
+    // Titulaire confirmé : le partage « automatique » échu est mis en file, une seule fois, sous le titulaire.
+    holder();
+    expect(sweepRetentionDue(a.requireSession())).toBe(1);
+    expect(sweepRetentionDue(a.requireSession())).toBe(0);
+    const els = outbox();
+    expect(els.length).toBe(1);
+    expect(els[0]).toMatchObject({ method: 'recordingShares.retire', account_id: account.id });
+    expect(JSON.parse(els[0]!.params)).toEqual({ shareId: auto1.id });
+    // L’élément s’exécute comme appel de premier niveau : le partage se retire, l’élément est consommé.
+    expect((await a.call('recordingShares.retire', { shareId: auto1.id })).state).toBe('retired');
+    expect(outbox()).toEqual([]);
+    const shown = await a.call('recordingShares.list');
+    expect(shown.find((x) => x.id === auto1.id)?.state).toBe('retired');
+    expect(shown.find((x) => x.id === manual.id)?.state).toBe('active');
+  }, 60_000);
+
+  it('application explicite : `retireNow` dépose `retire` (un seul élément) ; pas échu → `deadline_not_reached` ; inactif → `not_active` ; inconnu → NOT_FOUND', async () => {
+    const { a, outbox, recording } = await ready();
+    const { rec } = await recording();
+    const due = new Date(Date.now() + 86_400_000).toISOString().replace(/\.\d+Z$/, 'Z');
+    const share = await a.call('recordingShares.publish', await prepared(a, rec.id, { retention: { durationDays: 1, justification: 'Suivi', dueAt: due, automatic: false } }));
+    expect(await cause(a.call('recordingShares.retireNow', { shareId: share.id }))).toBe('CONFLICT deadline_not_reached');
+    now = new Date(Date.parse(due) + 1000);
+    expect(await a.call('recordingShares.retireNow', { shareId: share.id })).toBeNull();
+    expect(await a.call('recordingShares.retireNow', { shareId: share.id })).toBeNull();
+    expect(outbox().length).toBe(1);
+    expect((await a.call('recordingShares.retire', { shareId: share.id })).state).toBe('retired');
+    expect(await cause(a.call('recordingShares.retireNow', { shareId: share.id }))).toBe('CONFLICT not_active');
+    expect(await cause(a.call('recordingShares.retireNow', { shareId: newId() }))).toBe('NOT_FOUND');
+  }, 60_000);
+
+  it('le partage « automatique » existant se retire même si le réglage est retiré entre-temps (règle portée, (c))', async () => {
+    const { a, holder, outbox, recording } = await ready();
+    await a.call('recordingShares.setAutoRetention', { enabled: true });
+    const { rec } = await recording();
+    const due = new Date(Date.now() + 86_400_000).toISOString().replace(/\.\d+Z$/, 'Z');
+    const share = await a.call('recordingShares.publish', await prepared(a, rec.id, { retention: { durationDays: 1, justification: 'Suivi', dueAt: due, automatic: true } }));
+    await a.call('recordingShares.setAutoRetention', { enabled: false });
+    holder();
+    now = new Date(Date.parse(due) + 1000);
+    expect(sweepRetentionDue(a.requireSession())).toBe(1);
+    expect(outbox().length).toBe(1);
+    expect((await a.call('recordingShares.retire', { shareId: share.id })).state).toBe('retired');
+  }, 60_000);
 });
