@@ -103,6 +103,20 @@ CTRL, qui n'en est pas l'auteur. Une recette Electron et un `verify` ne tournent
 - **CH-66 (EC-12)** `63ee636a` → fusion `ebb47453` : zone respectée (ECHELLES.md + 3 `recommended.ts`) ; conflits de consignation résolus (annotations des agents conservées — exactes) ; assemblage : tsc 0, 69/69 essais de zone verts. Limite notée par l'agent : ECHELLES.md non relié depuis un écran (lot UI futur) ; `FieldInput.tsx:26` pose un `aria-describedby` vers un id inexistant (préexistant, signalé).
 - **CH-65 (EC-19)** `36e0d0f5` → fusion `d4632645` : zone respectée (4 fichiers portefeuille/banc) ; `overview` 219,7→161,2 ms à froid à 12 000 objets (sous le seuil UC-21 de 200 ms ; 105,9 ms en répété) ; `dependencies` et `targets` sous le seuil à 30 000 ; équivalence épinglée par oracles champ à champ + test d'invalidation de la synthèse ; reste documenté : `overview` ~312 ms et `workload` ~307-397 ms à 30 000 objets — au-delà du seuil, hors cible prioritaire ; assemblage : tsc 0, banc 3/3 + 2 sauts (mode `PORTFOLIO_BENCH`), fonctionnelles portefeuille 21/21 + 3 sauts. **Vague EC terminée : les 7 écarts techniques sont livrés et fusionnés.**
 
+
+### Vérification d'ensemble post-vague — 2026-10-10 (branche `devin/preparation-locale`, après les 4 fusions EC)
+
+`npm run verify` complet exécuté (`D:\Git\usr\bin` dans PATH, `ELECTRON_RUN_AS_NODE` retiré) :
+
+- typecheck node + web : **0 erreur** ;
+- `lint:boundaries` : conformes (un écart de chaîne « document. » introduit par CH-66 corrigé en `9f4a1e1d` — reformulation de description, sans changement de sens) ;
+- `lint:overlaps` : **aucun chevauchement** (15 bloquants apparus à la restauration des états C/G « actif » — zone `meetings/**` doublée avec K/R/U — résorbés : C passé « clos » car sa mission `devin/c-pj-ui` est ancêtre de la branche et sa zone portée par les attributions K/R/U ; ligne `UC18.capacite-reference` retirée comme sa note le consignait ; G « actif » conservé — sa mission 2 EC-39 reste prévue et sa zone transférée ne double rien) ;
+- vitest : **3 239 réussis / 72 ignorés / 0 échec** (330 fichiers) ;
+- e2e Playwright/Electron : **115 réussis / 1 ignoré** ;
+- journal brut : `.git/devin-local/verify-final-vague-ec.log`.
+
+Écarts traités dans la vague : EC-58, EC-59, EC-60, EC-61, EC-49, EC-63, EC-19, EC-12 + clôtures EC-51, MC11-O-1 ; recommandation EC-23 consignée (ratification propriétaire ouverte).
+
 ## Vague 3 — 2026-10-08 05:48Z (11 agents natifs en parallèle)
 
 Assemblage de référence `0dfc8e88` (devin/preparation-locale, verify ~3 000 en cours). Chaque agent : worktree, branche, attributions propres. Verify complet réservé à l'agent Q et à l'assemblage par l'orchestrateur.
