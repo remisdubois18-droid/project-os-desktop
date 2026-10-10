@@ -124,6 +124,10 @@ export function BackupPage() {
         <section className="card backup-card" aria-labelledby="backup-save">
           <h2 id="backup-save">Sauvegarder cet espace</h2>
           <p className="muted">Instantané cohérent de toutes les données, relu et vérifié avant d’être enregistré.</p>
+          <p className="muted small">
+            Comme l’export, la sauvegarde contient les données de tous les comptes : à remettre seulement à une
+            personne ayant le droit de tout lire.
+          </p>
           <Button variant="primary" disabled={running} onClick={() => void create()}>
             Créer une sauvegarde…
           </Button>
