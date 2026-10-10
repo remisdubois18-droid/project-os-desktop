@@ -93,6 +93,7 @@ export const RECORDING_SHARE_CAPTURED_METHODS = [
   'recordingShares.purgeAsManager',
   'recordingShares.flagConsentWithdrawn',
   'recordingShares.retire',
+  'recordingShares.setAutoRetention',
 ] as const;
 
 /** Lectures, jamais captées : M les déclare dans `uncapturedMethods` du module `recordings`. */
@@ -103,6 +104,8 @@ export const RECORDING_SHARE_READ_METHODS = [
   'recordingShares.received',
   'recordingShares.content',
   'recordingShares.preview',
+  'recordingShares.autoRetention',
+  'recordingShares.retireNow',
 ] as const;
 
 /** Méthodes « file seulement » : jamais d'un geste direct de l'interface (K14-8). */
@@ -237,6 +240,13 @@ export const recordingSharesParams = {
   'recordingShares.flagConsentWithdrawn': shareRef,
   /** Copie échue (R-31) : **file seulement** ; admis quel que soit le compte, échéance atteinte à l'heure du point. */
   'recordingShares.retire': shareRef,
+  /**
+   * Réglage du responsable (R-31, ADK9-7) : `retention.automatic` n'est admis à la publication que si ce réglage est
+   * actif — vérifié **à l'origine seulement** (§9.1 point 1) ; la règle portée au partage fait ensuite foi partout,
+   * un partage automatique existant se retire à son échéance même si le réglage est retiré ensuite. Jamais actif par
+   * défaut (aucune ligne : interdit).
+   */
+  'recordingShares.setAutoRetention': z.strictObject({ enabled: z.boolean() }),
 
   /* ---------------------------------------------------------------- Lectures (jamais captées) */
   /** Autorisation en vigueur (`null` : aucune). */
@@ -251,6 +261,14 @@ export const recordingSharesParams = {
   'recordingShares.content': shareRef,
   /** Ce que l'auteur voit avant de partager (notice, point, lecteurs, taille et borne, conservation, portée, limites). */
   'recordingShares.preview': z.strictObject({ recordingId: idSchema }),
+  /** Réglage en vigueur de l'application automatique de la conservation (`null` : jamais réglée, interdite). */
+  'recordingShares.autoRetention': noParams,
+  /**
+   * Application **explicite** de la conservation d'un partage échu ((c) « copie échue ») : dépose `retire` dans la
+   * file du poste ; le partage est retiré à l'exécution de l'élément (échéance contrôlée à l'origine et au point).
+   * Partage déjà échu porté « automatique » : même effet (un seul élément par partage).
+   */
+  'recordingShares.retireNow': shareRef,
 } as const;
 
 /* ------------------------------------------------------------------ Formes rendues (de départ ; extensions additives par M) */
@@ -327,6 +345,8 @@ export interface RecordingShareCopy {
   sharedAt: string;
   receivedAt: string | null;
   meetingDate: string | null;
+  /** Échéance de la règle portée (compte qui lit le projet seulement, même masquage que `meetingDate`), sinon `null`. */
+  retentionDueAt: string | null;
   /** Annonce présentée (retrait, arrêt, accord retiré, copie échue…), sinon `null`. */
   notice: string | null;
 }
@@ -365,6 +385,13 @@ export interface RecordingSharePreview {
   limits: string[];
 }
 
+/** Réglage en vigueur de l'application automatique de la conservation des partages (responsable, répliqué espace). */
+export interface RecordingShareAutoRetention {
+  enabled: boolean;
+  setAt: string;
+  setByAccountId: string;
+}
+
 export interface RecordingSharesResults {
   'recordingShares.setAuthorization': RecordingShareAuthorization;
   'recordingShares.requestGrant': RecordingShareGrant;
@@ -376,12 +403,15 @@ export interface RecordingSharesResults {
   'recordingShares.purgeAsManager': RecordingShare;
   'recordingShares.flagConsentWithdrawn': RecordingShare;
   'recordingShares.retire': RecordingShare;
+  'recordingShares.setAutoRetention': RecordingShareAutoRetention;
   'recordingShares.authorization': RecordingShareAuthorization | null;
   'recordingShares.grants': RecordingShareGrant[];
   'recordingShares.list': RecordingShare[];
   'recordingShares.received': RecordingShareCopy[];
   'recordingShares.content': RecordingShareContent;
   'recordingShares.preview': RecordingSharePreview;
+  'recordingShares.autoRetention': RecordingShareAutoRetention | null;
+  'recordingShares.retireNow': null;
 }
 
 export type RecordingSharesApi = ModuleApi<typeof recordingSharesParams, RecordingSharesResults>;

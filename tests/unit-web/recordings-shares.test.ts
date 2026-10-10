@@ -33,6 +33,16 @@ describe('conservation portée saisie à l’écran (MC33-M-1)', () => {
       automatic: false,
     });
   });
+
+  it('retrait automatique coché : porté « automatic » avec une durée seulement (R-31, ADK9-7)', () => {
+    expect(retentionFromInputs('30', 'fin de mission', () => NOW, true)).toEqual({
+      durationDays: 30,
+      justification: 'fin de mission',
+      dueAt: '2026-11-09T12:00:00.000Z',
+      automatic: true,
+    });
+    expect((retentionFromInputs('', 'tout', () => NOW, true) as { automatic: boolean }).automatic).toBe(false);
+  });
 });
 
 describe('libellés des refus et états du contrat recordingShares', () => {

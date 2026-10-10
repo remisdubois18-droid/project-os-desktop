@@ -28,6 +28,7 @@ import {
   RECORDING_SHARE_ENVELOPE_FORMAT,
   type RecordingShare,
   type RecordingShareAuthorization,
+  type RecordingShareAutoRetention,
   type RecordingShareContent,
   type RecordingShareCopy,
   type RecordingShareCoveringScope,
@@ -99,6 +100,14 @@ interface GrantRow {
   state: RecordingShareGrantState;
   decided_by_account_id: string | null;
   decided_at: string | null;
+}
+
+/** Réglage du responsable pour l'application automatique de la conservation (répliquée, portée espace, `recordings.0007`). */
+interface AutoRetentionRow {
+  id: string;
+  enabled: number;
+  set_at: string;
+  set_by_account_id: string;
 }
 
 interface ContentRow {
@@ -196,6 +205,29 @@ export class RecordingShareService {
     if (!mine.account) return true;
     const c = mine.capabilities.find((x) => x.method === 'projects.get');
     return !!c && (c.decision === 'always' || c.decision === 'granted');
+  }
+
+  /** Réglage en vigueur de l'application automatique : la ligne la plus récente (même ordre que `currentAuthorization`). */
+  private currentAutoRetention(): AutoRetentionRow | null {
+    return this.s.db.get<AutoRetentionRow>('SELECT * FROM recording_share_auto_retention ORDER BY set_at DESC, id DESC LIMIT 1') ?? null;
+  }
+
+  /** Le responsable a-t-il activé l'application automatique de la conservation (jamais sans réglage, R-31) ? */
+  private autoRetentionEnabled(): boolean {
+    return this.currentAutoRetention()?.enabled === 1;
+  }
+
+  private toAutoRetention(r: AutoRetentionRow): RecordingShareAutoRetention {
+    return { enabled: r.enabled === 1, setAt: r.set_at, setByAccountId: r.set_by_account_id };
+  }
+
+  /** Balayage opportuniste des partages échus « automatique » dans les lectures : jamais au détriment de la lecture. */
+  private sweepDueOpportunistic(): void {
+    try {
+      if (!this.s.db.inTransaction) sweepRetentionDue(this.s);
+    } catch {
+      /* espace fermé ou occupé : repris au prochain balayage */
+    }
   }
 
   /**
@@ -555,8 +587,12 @@ export class RecordingShareService {
         throw new PosError('VALIDATION', 'L’échéance de conservation d’un partage court depuis le partage : préparez-le de nouveau.', { field: 'retention.dueAt' });
       }
     }
-    // Application automatique : réglage du responsable pas encore disponible (choix réversible, à revoir).
-    if (p.retention.automatic) throw new PosError('VALIDATION', 'L’application automatique de la conservation d’un partage n’est pas encore disponible.');
+    // Application automatique (R-31, ADK9-7) : admise seulement si le responsable l'a activée ; vérifiée **à
+    // l'origine seulement** (§9.1 point 1) — la règle portée au partage fait ensuite foi partout : un partage
+    // « automatique » se retire à son échéance même si le réglage est retiré après sa publication.
+    if (p.retention.automatic && !this.replayed && !this.autoRetentionEnabled()) {
+      throw new PosError('VALIDATION', 'Le responsable n’a pas activé l’application automatique de la conservation : publiez sans elle (la copie échue se retire par une application explicite), ou demandez-lui de l’activer.');
+    }
     // Lignes d'autorisation refusées au point (MC36-M-2), lues avant toute transaction.
     const refused = await this.refusedAuthorizations();
     let bytes: Uint8Array | null = null;
@@ -701,7 +737,52 @@ export class RecordingShareService {
     return this.changeState(p.shareId, 'retired', { from: PURGEABLE, queueMethod: 'recordingShares.retire', deadline: true });
   }
 
+  /**
+   * Réglage du responsable (R-31, ADK9-7) : `retention.automatic` n'est admis à la publication que si ce réglage est
+   * actif (à l'origine seulement) ; jamais actif par défaut. Une ligne par réglage ; la plus récente est en vigueur.
+   */
+  async setAutoRetention(p: { enabled: boolean }): Promise<RecordingShareAutoRetention> {
+    await this.requireTeam();
+    const prev = this.currentAutoRetention();
+    // Réglage identique à l'origine : rien n'est écrit ; au rejeu, la ligne est écrite quand même (MC34-M-7).
+    if (!this.replayed && prev && (prev.enabled === 1) === p.enabled) return this.toAutoRetention(prev);
+    const at = this.s.now();
+    // Ordre des réglages, comme `setAuthorization` : un réglage dont l'heure ne dépasse pas l'en vigueur est refusé à
+    // l'origine et au point ; au rejeu reçu, l'ordre accepté au point est appliqué.
+    if (prev && at <= prev.set_at && this.checkedHere) {
+      throw new PosError('CONFLICT', `L’horloge de ce poste est en retard sur le dernier réglage de la conservation automatique (${prev.set_at.slice(0, 16).replace('T', ' ')}) : vérifiez l’heure du poste, puis recommencez.`);
+    }
+    const row: AutoRetentionRow = { id: this.s.newEntityId(), enabled: p.enabled ? 1 : 0, set_at: at, set_by_account_id: this.s.actor.id };
+    this.s.tx(() => {
+      this.s.db.run('INSERT INTO recording_share_auto_retention (id, enabled, set_at, set_by_account_id) VALUES (?, ?, ?, ?)', row.id, row.enabled, row.set_at, row.set_by_account_id);
+      this.record(null, RECORDING_SHARE_AUTHORIZATION_ENTITY, row.id, 'auto_retention_set', `Application automatique de la conservation des partages : ${p.enabled ? 'activée' : 'désactivée'}`, { enabled: p.enabled });
+    });
+    return this.toAutoRetention(row);
+  }
+
   /* ------------------------------------------------------------------------------ Lectures */
+
+  /** Réglage en vigueur de l'application automatique de la conservation (`null` : jamais réglée). */
+  autoRetention(): RecordingShareAutoRetention | null {
+    this.sweepDueOpportunistic();
+    const r = this.currentAutoRetention();
+    return r ? this.toAutoRetention(r) : null;
+  }
+
+  /**
+   * Application explicite de la conservation d'un partage échu ((c) « copie échue ») : `retire` est déposé dans la
+   * file du poste, dans la transaction de l'appel ; l'élément est exécuté sous le compte titulaire du jeton à la
+   * prochaine synchronisation. Un seul élément par partage : un second dépôt est sans effet.
+   */
+  retireNow(p: { shareId: string }): null {
+    const r = this.share(p.shareId);
+    if (r.state !== 'active') throw shareRefusal('not_active', 'CONFLICT');
+    if (!r.retention_due_at || r.retention_due_at > this.s.clockNow()) throw shareRefusal('deadline_not_reached', 'CONFLICT');
+    this.s.tx(() => {
+      if (!queuedRetire(this.s, r.id)) enqueueShareCall(this.s, { method: 'recordingShares.retire', shareId: r.id }, tokenAccountIdOf(this.s));
+    });
+    return null;
+  }
 
   async authorization(): Promise<RecordingShareAuthorization | null> {
     const a = this.currentAuthorization(await this.refusedAuthorizations());
@@ -731,6 +812,8 @@ export class RecordingShareService {
     const t = await this.team();
     // Lecture de premier niveau non captée : les lignes `published` des publications refusées au point sont retirées.
     if (!this.replayed) await sweepRefusedPublished(this.s, this.call).catch(() => 0);
+    // Partages échus « automatique » : `retire` déposé dans la file à la lecture de l'écran aussi ((c), balayage).
+    if (!this.replayed) this.sweepDueOpportunistic();
     // Espace fermé pendant le balayage (la main a été rendue) : refus propre, jamais une erreur interne (MC44-M-2).
     if (this.s.isClosed) throw new PosError('WORKSPACE_NOT_OPEN', 'L’espace a été fermé pendant la lecture des partages.');
     const rows = this.s.db
@@ -755,8 +838,9 @@ export class RecordingShareService {
   }
 
   async received(p: { projectId?: string | undefined } = {}): Promise<RecordingShareCopy[]> {
-    const rows = this.s.db.all<ContentRow & { shared_by: string | null; shared_at: string | null }>(
-      `SELECT c.*, s.author_account_id AS shared_by, s.created_at AS shared_at FROM recording_share_contents c
+    this.sweepDueOpportunistic();
+    const rows = this.s.db.all<ContentRow & { shared_by: string | null; shared_at: string | null; retention_due_at: string | null }>(
+      `SELECT c.*, s.author_account_id AS shared_by, s.created_at AS shared_at, s.retention_due_at FROM recording_share_contents c
          LEFT JOIN recording_shares s ON s.id = c.share_id
         WHERE c.direction = 'received' AND c.account_id = ? ORDER BY s.created_at DESC, c.share_id`,
       this.s.actor.id,
@@ -776,6 +860,8 @@ export class RecordingShareService {
         receivedAt: r.received_at,
         // Date de la réunion : seulement pour qui lit le projet (même définition que `list`, MC34-M-8).
         meetingDate: reads.get(r.project_id) && r.state === 'held' && r.content ? (envelopeOrNull(r.content)?.meetingDate ?? null) : null,
+        // Échéance de la règle portée : même masquage que la date (lecteur du projet seulement, copie en clair).
+        retentionDueAt: reads.get(r.project_id) && r.state !== 'masked' ? r.retention_due_at : null,
         notice: r.notice,
       });
     }
@@ -917,6 +1003,71 @@ export function watchInactivePublished(s: WorkspaceSession): () => void {
     setImmediate(() => {
       try {
         sweepInactivePublished(s);
+      } catch {
+        /* espace fermé ou occupé : repris à la prochaine ouverture */
+      }
+    });
+  });
+}
+
+/** Titulaire confirmé du jeton du poste (`sync_state.token_account`, MC32-K-2) ; `null` s'il n'est pas encore connu. */
+export function tokenAccountIdOf(s: WorkspaceSession): string | null {
+  const row = s.db.get<{ value: string }>(`SELECT value FROM sync_state WHERE key = 'token_account'`);
+  if (!row) return null;
+  try {
+    const v = JSON.parse(row.value) as { id?: unknown } | null;
+    return v && typeof v.id === 'string' ? v.id : null;
+  } catch {
+    return null;
+  }
+}
+
+/** `retire` déjà dans la file du poste pour ce partage (tout compte attendu confondu) ? Un seul élément par partage. */
+function queuedRetire(s: WorkspaceSession, shareId: string): boolean {
+  return s.db
+    .all<{ params: string }>("SELECT params FROM recording_share_outbox WHERE method = 'recordingShares.retire'")
+    .some((e) => (safeJson(e.params) as { shareId?: unknown } | null)?.shareId === shareId);
+}
+
+/**
+ * Partages échus dont la règle portée est « automatique » ((c), R-31, ADK9-7) : `retire` déposé dans la file du poste,
+ * hors de toute opération — à l'ouverture, après les changements d'état (`watchRetentionDue`) et dans les lectures de
+ * l'écran (`sweepDueOpportunistic`). Un seul élément par partage (la course entre deux postes qui le déposent est
+ * tranchée par le point, élément gardé et présenté, §9.6). Titulaire du jeton inconnu : rien n'est déposé (l'élément
+ * resterait sans exécutant) — repris au prochain balayage, une fois le titulaire confirmé. Rend le nombre d'éléments
+ * déposés.
+ */
+export function sweepRetentionDue(s: WorkspaceSession): number {
+  if (s.isClosed) return 0;
+  const tokenAccountId = tokenAccountIdOf(s);
+  if (!tokenAccountId) return 0;
+  return s.outsideOperation(() =>
+    s.tx(() => {
+      let n = 0;
+      for (const d of s.db.all<{ id: string }>(
+        "SELECT id FROM recording_shares WHERE state = 'active' AND retention_auto = 1 AND retention_due_at IS NOT NULL AND retention_due_at <= ?",
+        s.clockNow(),
+      )) {
+        if (queuedRetire(s, d.id)) continue;
+        enqueueShareCall(s, { method: 'recordingShares.retire', shareId: d.id }, tokenAccountId);
+        n++;
+      }
+      return n;
+    }),
+  );
+}
+
+/**
+ * Surveille les changements des partages (notices : publication ou changement d'état reçu ou fait ici) et dépose
+ * ensuite, hors de l'opération qui les a faits, `retire` pour les partages échus « automatique » ((c)). Rend la
+ * fonction de retrait.
+ */
+export function watchRetentionDue(s: WorkspaceSession): () => void {
+  return s.onChange((notices) => {
+    if (!notices.some((n) => n.entityKind === RECORDING_SHARE_ENTITY)) return;
+    setImmediate(() => {
+      try {
+        sweepRetentionDue(s);
       } catch {
         /* espace fermé ou occupé : repris à la prochaine ouverture */
       }

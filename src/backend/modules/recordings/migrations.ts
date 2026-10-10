@@ -304,4 +304,23 @@ export const recordingsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'recordings.0007_share_auto_retention',
+    description: 'Réglage du responsable pour l’application automatique de la conservation des partages (R-31, ADK9-7), table répliquée portée espace',
+    up(db) {
+      // Réglage du responsable (répliquée, portée espace comme `recording_share_authorizations`) : une ligne par
+      // réglage ; la plus récente est en vigueur. Aucune ligne : application automatique interdite, jamais activée
+      // par défaut (R-31). Une partage publié « automatique » garde sa règle portée : il se retire à son échéance
+      // même si le réglage est retiré ensuite ((c), « retrait automatique seulement si la règle portée est
+      // automatique »).
+      db.exec(`
+        CREATE TABLE recording_share_auto_retention (
+          id TEXT PRIMARY KEY,
+          enabled INTEGER NOT NULL,
+          set_at TEXT NOT NULL,
+          set_by_account_id TEXT NOT NULL
+        );
+      `);
+    },
+  },
 ];

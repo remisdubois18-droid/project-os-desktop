@@ -10,7 +10,7 @@ import { RECORDING_SHARE_READ_METHODS } from '../../../core/contracts/api/record
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers, SharedContentDeclaration } from '../types';
 import { recordingsMigrations } from './migrations';
-import { RECORDING_SHARE_GAP_ENTITY, RecordingShareService, sweepInactivePublished, sweepRefusedPublished, watchInactivePublished } from './shares';
+import { RECORDING_SHARE_GAP_ENTITY, RecordingShareService, sweepInactivePublished, sweepRefusedPublished, sweepRetentionDue, watchInactivePublished, watchRetentionDue } from './shares';
 import { PosError } from '../../../core/contracts/errors';
 import {
   RECORDING_CAPTURE_ENTITY,
@@ -65,7 +65,7 @@ export const RECORDINGS_STATION_TABLES = [
 ] as const;
 
 /** Tables répliquées du partage (lot K-14, docs/CONTRACTS.md §9.4 point 3) : métadonnées seulement, sans texte ni titre. */
-export const RECORDINGS_REPLICATED_TABLES = ['recording_shares', 'recording_share_authorizations', 'recording_share_grants'] as const;
+export const RECORDINGS_REPLICATED_TABLES = ['recording_shares', 'recording_share_authorizations', 'recording_share_grants', 'recording_share_auto_retention'] as const;
 
 /**
  * Genres d'historique propres au poste (ADK9-5, `stationEventKinds`) : tous les genres que le module écrit dans
@@ -109,6 +109,7 @@ export const recordingsModule: BackendModule = {
     recording_shares: { kind: 'project', project: { column: 'project_id' } },
     recording_share_grants: { kind: 'project', project: { column: 'project_id' } },
     recording_share_authorizations: { kind: 'workspace' },
+    recording_share_auto_retention: { kind: 'workspace' },
   },
   hasProjectData: (session, projectId) => !!session.db.get('SELECT 1 FROM recordings WHERE project_id = ? LIMIT 1', projectId),
   resolveAccessTarget: resolveRecordingsAccessTarget,
@@ -134,6 +135,8 @@ export const recordingsModule: BackendModule = {
     try {
       sweepInactivePublished(session);
       watchInactivePublished(session);
+      sweepRetentionDue(session);
+      watchRetentionDue(session);
     } catch (e) {
       try {
         session.tx(() =>
@@ -210,12 +213,15 @@ export const recordingsModule: BackendModule = {
       'recordingShares.purgeAsManager': (p) => diverged(() => shares().purgeAsManager(p)),
       'recordingShares.flagConsentWithdrawn': (p) => diverged(() => shares().flagConsentWithdrawn(p)),
       'recordingShares.retire': (p) => diverged(() => shares().retire(p)),
+      'recordingShares.setAutoRetention': (p) => diverged(() => shares().setAutoRetention(p)),
       'recordingShares.authorization': () => shares().authorization(),
       'recordingShares.grants': (p) => shares().grants(p ?? {}),
       'recordingShares.list': (p) => shares().list(p ?? {}),
       'recordingShares.received': (p) => shares().received(p ?? {}),
       'recordingShares.content': (p) => shares().content(p),
       'recordingShares.preview': (p) => shares().preview(p),
+      'recordingShares.autoRetention': () => shares().autoRetention(),
+      'recordingShares.retireNow': (p) => shares().retireNow(p),
     };
   },
 };
