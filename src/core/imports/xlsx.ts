@@ -11,7 +11,7 @@
  * forme conditionnelle, plusieurs tableaux dans une même feuille, calcul des formules (valeur enregistrée seulement).
  */
 import { PosError } from '../contracts/errors';
-import { attr, innerText, parseXml, rootElement, type XmlElement } from '../documents/xml';
+import { attr, innerText, MAX_XML_ELEMENTS, parseXml, rawElementsExceed, rootElement, type XmlElement } from '../documents/xml';
 import { formatCount, type CsvIssue, type CsvParseResult, type CsvRecord } from './csv';
 
 const localName = (name: string): string => (name.includes(':') ? name.slice(name.indexOf(':') + 1) : name);
@@ -263,26 +263,15 @@ function closeOf(xml: string, re: RegExp, name: string, from: number): { start: 
 const isRowName = (name: string): boolean => localName(name) === 'row';
 
 /**
- * Texte de la feuille coupé avant sa ligne numéro `maxRows + 1` (EC-58, MC18-R-1) : une feuille plus longue n'est plus
- * analysée en entier (l'arbre XML d'un million de lignes coûtait plus d'un gigaoctet au processus principal). Une ligne
- * est un enfant direct de `sheetData` de nom local `row` (`isRowName`, même règle que la lecture complète) : ni les
- * `xdr:row` d'ancrage écrits après `sheetData` (MC18-XLSX-1), ni un élément nommé `row` imbriqué dans une ligne
- * (`extLst`, MC19-M-8). Le contenu de chaque enfant de `sheetData` est sauté jusqu'à sa balise fermante, sans analyse et
- * sans expression compilée par nom (IMP-3) ; aucune portée d'espaces de noms n'est tenue (IMP-1). Prudence : au-delà de
- * `maxRows` enfants de `sheetData` qui ne sont pas des lignes (non conformes), coupe aussi, pour qu'une feuille fabriquée
- * de millions d'éléments étrangers ne soit jamais analysée en entier. Les éléments ouverts autour des lignes
- * (`sheetData` et tous ses ancêtres, MC18-XLSX-2) sont refermés ; ce qui suit les lignes (fusions, mise en page) n'est
- * pas lu. Commentaires, sections CDATA et instructions sont sautés (« <row » n'y est que du texte) ; une déclaration
- * `<!…>` (DTD), une section non refermée ou une balise mal formée : `null` (lecture complète, bornée par `maxCells`, que
- * l'analyseur refuse alors). `blankTail` : aucune valeur de cellule ne suit la coupe dans `sheetData` (MC19-R-1).
+ * Premier `sheetData` ouvert du texte (le premier sous la racine, dans l'ordre du document, comme `descendants`) :
+ * noms des éléments ouverts jusqu'à lui compris, et position après sa balise ouvrante. `'empty'` : `<sheetData/>`
+ * écrit vide, aucun enfant à parcourir ; `null` : introuvable ou texte non sûr (déclaration `<!…>` telle qu'une DTD,
+ * section non refermée, balise mal formée) — l'appelant choisit alors la conduite prudente.
  */
-function cutSheetXml(xml: string, maxRows: number): { xml: string; truncated: boolean; blankTail: boolean } | null {
-  // Noms des éléments ouverts jusqu'à `sheetData` compris (le premier sous la racine, dans l'ordre du document, comme
-  // `descendants`).
+function openSheetData(xml: string): { open: string[]; data: string; p: number } | 'empty' | null {
   const open: string[] = [];
   let p = 0;
-  let data: string | null = null;
-  while (data === null) {
+  for (;;) {
     const m = nextTag(xml, TAG, p);
     if (!m) return null;
     p = m.index + m[0].length;
@@ -297,12 +286,34 @@ function cutSheetXml(xml: string, maxRows: number): { xml: string; truncated: bo
     p = t.end;
     const isData = open.length > 0 && localName(m[2]!) === 'sheetData';
     if (t.empty) {
-      if (isData) return { xml, truncated: false, blankTail: false };
+      if (isData) return 'empty';
       continue;
     }
     open.push(m[2]!);
-    if (isData) data = m[2]!;
+    if (isData) return { open, data: m[2]!, p };
   }
+}
+
+/**
+ * Texte de la feuille coupé avant sa ligne numéro `maxRows + 1` (EC-58, MC18-R-1) : une feuille plus longue n'est plus
+ * analysée en entier (l'arbre XML d'un million de lignes coûtait plus d'un gigaoctet au processus principal). Une ligne
+ * est un enfant direct de `sheetData` de nom local `row` (`isRowName`, même règle que la lecture complète) : ni les
+ * `xdr:row` d'ancrage écrits après `sheetData` (MC18-XLSX-1), ni un élément nommé `row` imbriqué dans une ligne
+ * (`extLst`, MC19-M-8). Le contenu de chaque enfant de `sheetData` est sauté jusqu'à sa balise fermante, sans analyse et
+ * sans expression compilée par nom (IMP-3) ; aucune portée d'espaces de noms n'est tenue (IMP-1). Prudence : au-delà de
+ * `maxRows` enfants de `sheetData` qui ne sont pas des lignes (non conformes), coupe aussi, pour qu'une feuille fabriquée
+ * de millions d'éléments étrangers ne soit jamais analysée en entier. Les éléments ouverts autour des lignes
+ * (`sheetData` et tous ses ancêtres, MC18-XLSX-2) sont refermés ; ce qui suit les lignes (fusions, mise en page) n'est
+ * pas lu. Commentaires, sections CDATA et instructions sont sautés (« <row » n'y est que du texte) ; une déclaration
+ * `<!…>` (DTD), une section non refermée ou une balise mal formée : `null` (lecture complète, bornée par `maxCells`, que
+ * l'analyseur refuse alors). `blankTail` : aucune valeur de cellule ne suit la coupe dans `sheetData` (MC19-R-1).
+ */
+function cutSheetXml(xml: string, maxRows: number): { xml: string; truncated: boolean; blankTail: boolean } | null {
+  const head = openSheetData(xml);
+  if (head === null) return null;
+  if (head === 'empty') return { xml, truncated: false, blankTail: false };
+  const { open, data } = head;
+  let p = head.p;
   // Enfants directs de `sheetData`, chacun sauté jusqu'à sa balise fermante.
   let rows = 0;
   let others = 0;
@@ -336,6 +347,78 @@ function cutSheetXml(xml: string, maxRows: number): { xml: string; truncated: bo
   }
 }
 
+/**
+ * Enfants directs de `sheetData` de nom local `row` (règle de la lecture complète, revue IMP-9), parcourus sur le texte
+ * sans l'analyser — même navigation que `cutSheetXml` : commentaires, sections CDATA et instructions sautés ; éléments
+ * `row` écrits hors de `sheetData` ou imbriqués dans un autre enfant (`extLst`) jamais vus. `visit` reçoit le numéro de
+ * ligne du tableur de chaque enfant (attribut `r`, sinon précédent + 1, comme `readSheet`) et peut arrêter le parcours
+ * en rendant `false`. Rend `false` si le texte n'est pas sûr ou si `sheetData` manque : l'appelant choisit alors la
+ * conduite prudente.
+ */
+function eachSheetRow(xml: string, visit: (line: number) => boolean | void): boolean {
+  const head = openSheetData(xml);
+  if (head === null) return false;
+  if (head === 'empty') return true;
+  let p = head.p;
+  let current = 0;
+  for (;;) {
+    const m = nextTag(xml, TAG, p);
+    if (!m) return false;
+    p = m.index + m[0].length;
+    if (m[1]) {
+      // Fin de `sheetData` : parcours complet.
+      END_REST.lastIndex = p;
+      return END_REST.test(xml) && m[2] === head.data;
+    }
+    const t = startTagEnd(xml, p);
+    if (!t) return false;
+    if (isRowName(m[2]!)) {
+      const r = /(?:^|\s)r\s*=\s*(["'])(\d+)\1/.exec(xml.slice(p, t.end));
+      current = r ? Number(r[2]) : current + 1;
+      if (visit(current) === false) return true;
+    }
+    if (t.empty) {
+      p = t.end;
+      continue;
+    }
+    const close = closeOf(xml, tagsOf(m[2]!), m[2]!, t.end);
+    if (!close) return false;
+    p = close.end;
+  }
+}
+
+/**
+ * Lignes d'une feuille comptées sur le texte, sans analyse : enfants directs de `sheetData` de nom local `row`
+ * (même règle que la lecture complète — revue IMP-9 : un `<row>` cité en commentaire ou un `x:row` imbriqué dans une
+ * ligne ne compte plus). Comptage arrêté à `limit + 1` ; texte non sûr ou `sheetData` absent : `limit + 1`
+ * (prudent : le texte n'est alors pas traité comme une feuille « petite »).
+ */
+export function countSheetRows(xml: string, limit: number): number {
+  let n = 0;
+  const safe = eachSheetRow(xml, () => ++n <= limit);
+  return safe ? n : limit + 1;
+}
+
+/**
+ * Lignes d'une feuille situées avant la ligne `line` du tableur, comptées sans analyse comme `countSheetRows`
+ * (attribut `r` lu — guillemets doubles ou simples, blancs autour de `=` — sinon numéro implicite, comme `readSheet`,
+ * MC24-M-1 ; attribut préfixé `x:r`, non conforme, non lu, MC25-M-2). `line - 1` si la ligne n'est pas trouvée ou si
+ * le texte n'est pas sûr (prudent : une coupe alors plus courte, jamais plus longue que le comptage vrai).
+ */
+export function sheetRowsBefore(xml: string, line: number): number {
+  let n = 0;
+  let found = false;
+  const safe = eachSheetRow(xml, (current) => {
+    if (current >= line) {
+      found = true;
+      return false;
+    }
+    n++;
+    return true;
+  });
+  return safe && found ? n : line - 1;
+}
+
 const hasValue = (row: XmlElement): boolean => children(row, 'c').some((c) => ['v', 'is', 'f'].some((n) => children(c, n).length > 0));
 
 /**
@@ -344,15 +427,22 @@ const hasValue = (row: XmlElement): boolean => children(row, 'c').some((c) => ['
  * lecture arrêtée après ce nombre de lignes (lignes vides écrites dans le fichier comprises) ; s'il en reste, le
  * résultat porte `truncated` (même sens que `parseCsv`) et l'appelant le refuse ou l'annonce, jamais en silence ;
  * `blankTail` en plus si aucune des lignes restantes ne porte de valeur (MC19-R-1).
+ * `maxElements` (IMP-6) : éléments XML au plus dans le texte analysé, comptés avant de construire l'arbre — une feuille
+ * peut déclarer des millions d'éléments imbriqués dans une seule ligne sans jamais atteindre la borne de cellules ;
+ * `parseXml` les matérialiserait tous (~180 octets chacun). Par défaut le budget suit `maxCells` (au moins 3 éléments
+ * par cellule rendue : `<c>`, sa valeur, un enfant de plus — formule, texte en ligne), jamais moins de 100 000 (marge
+ * des éléments de la feuille hors lignes : vues, colonnes, mise en page, extensions) et jamais plus de
+ * `MAX_XML_ELEMENTS` (borne des parties XML du noyau). Dépassement : refus `VALIDATION`, aucun élément construit.
  */
 export function readSheet(
   sheetXml: string,
   strings: string[],
   dates: Set<number>,
   date1904: boolean,
-  opts: { maxCells?: number; maxRows?: number } = {},
+  opts: { maxCells?: number; maxRows?: number; maxElements?: number } = {},
 ): CsvParseResult {
   const maxCells = opts.maxCells ?? MAX_SHEET_CELLS;
+  const maxElements = opts.maxElements ?? Math.min(Math.max(3 * maxCells, 100_000), MAX_XML_ELEMENTS);
   // Borne hors domaine (MC18-XLSX-2 (3), revue IMP-8) : `NaN` lisait toute la feuille sans borne ; erreur de l'appelant.
   if (opts.maxRows !== undefined && !(Number.isInteger(opts.maxRows) && opts.maxRows >= 0)) {
     throw new TypeError(`readSheet : maxRows doit être un entier positif ou nul (reçu ${String(opts.maxRows)}).`);
@@ -367,6 +457,13 @@ export function readSheet(
       truncated = true;
       blankTail = cut.blankTail;
     }
+  }
+  if (rawElementsExceed(xml, maxElements)) {
+    throw new PosError(
+      'VALIDATION',
+      `Feuille trop grande : plus de ${formatCount(maxElements)} éléments XML à lire (fichier anormal ou fabriqué : une feuille courante en compte bien moins que sa borne de cellules). Réduisez la zone utilisée du classeur ou découpez-le.`,
+      { maxElements },
+    );
   }
   const root = rootElement(parseXml(xml));
   const data = descendants(root, 'sheetData')[0];
