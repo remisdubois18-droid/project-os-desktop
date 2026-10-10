@@ -7,6 +7,7 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { concernsProject, useRunner } from './common';
+import { Participants } from './Participants';
 
 function AgendaTitle({ id, title, editable }: { id: string; title: string; editable: boolean }) {
   const [editing, setEditing] = useState(false);
@@ -68,6 +69,9 @@ export function PreparationPanel({ detail, ctx }: { detail: MeetingDetail; ctx: 
 
   return (
     <div className="meetings-prep">
+      {/* Inviter avant la réunion (CH-53) : même section « Participants » qu'en tenue — la copie du membre
+          invité est remise par le point à la prochaine synchronisation. */}
+      <Participants detail={detail} />
       <section className="meetings-block" aria-labelledby="meetings-agenda-h">
         <h3 id="meetings-agenda-h">Ordre du jour</h3>
         <ErrorBanner error={error} />
