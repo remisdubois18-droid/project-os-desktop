@@ -6,7 +6,7 @@
  * dispatcher (`ctx.app.call`), jamais un second client dans ce module ; la réunion est lue par `meetings.get`.
  */
 import type { RecordingsApi, RecordingSharesApi } from '../../../core/contracts/api';
-import { RECORDING_SHARE_READ_METHODS } from '../../../core/contracts/api/recordingShares';
+import { RECORDING_SHARE_AUDIO_ENVELOPE_MAX_BYTES, RECORDING_SHARE_READ_METHODS } from '../../../core/contracts/api/recordingShares';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers, SharedContentDeclaration } from '../types';
 import { recordingsMigrations } from './migrations';
@@ -91,6 +91,9 @@ export const RECORDINGS_SHARED_CONTENT: SharedContentDeclaration = {
   contentTable: 'recording_share_contents',
   outboxTable: 'recording_share_outbox',
   outboxMethods: ['recordingShares.flagConsentWithdrawn', 'recordingShares.purge', 'recordingShares.retire'],
+  // Borne du producteur (enveloppe complète) : partage `audio` — enveloppe v2 (~96 Mio d'octets utiles + en-tête),
+  // sous la borne de transport `CONTENT_MAX_BYTES`.
+  maxContentBytes: RECORDING_SHARE_AUDIO_ENVELOPE_MAX_BYTES,
 };
 
 export const recordingsModule: BackendModule = {
@@ -220,6 +223,7 @@ export const recordingsModule: BackendModule = {
       'recordingShares.list': (p) => shares().list(p ?? {}),
       'recordingShares.received': (p) => shares().received(p ?? {}),
       'recordingShares.content': (p) => shares().content(p),
+      'recordingShares.copyFile': (p) => shares().copyFile(p),
       'recordingShares.preview': (p) => shares().preview(p),
       'recordingShares.autoRetention': () => shares().autoRetention(),
       'recordingShares.retireNow': (p) => shares().retireNow(p),

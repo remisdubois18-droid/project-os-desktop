@@ -9,7 +9,7 @@
 | # | Chantier | Contenu | Dépendances | Taille | Statut |
 |---|---|---|---|---|---|
 | CH-L | Limites connues | Pagination `remoteHistory` ; quota `.copies` ; vérification MC11-N-3 | — | Petit | **Livré** `b025e4a5` (intégration 5/5 ; MC11-N-3 confirmé résolu, 12/12) |
-| CH-P | Partage | `publishProposals` (EC-54) ; `kind: 'audio'` ; `retention.automatic` | CH-L indépendant ; audio débloqué par C5 (livré) | Moyen | CH-P3 **livré** `cdcd4608` (intégration 31/31) ; CH-P1 et CH-P2 à faire |
+| CH-P | Partage | `publishProposals` (EC-54) ; `kind: 'audio'` ; `retention.automatic` | CH-L indépendant ; audio débloqué par C5 (livré) | Moyen | **Livré** : CH-P3 `cdcd4608`, CH-P1 `a9032d82`, CH-P2 `9ccd6de9` (audio) — intégration 35/35, e2e 2/2 |
 | CH-T | Moteur de transcription local | sherpa-onnx + modèle dans l'installateur hors ligne (UC-31, R-34) | Réseau npm (vérifié OK) ; choix du modèle | Grand | À faire |
 | CH-V | Validation humaine multi-postes | Protocole de recette exécutable | Après stabilisation des lots ci-dessus | Transversal | À faire |
 
@@ -142,7 +142,38 @@ l'écran, recherche brute des citations.
 
 </details>
 
-### CH-P2 — Partage audio (`kind: 'audio'`)
+### CH-P2 — Partage audio (`kind: 'audio'`) — **LIVRÉ `9ccd6de9`** (2026-10-10)
+
+Implanté : `'audio'` ajouté à `RECORDING_SHARE_KINDS` (additif ; `audio_until_c5` gardé pour
+l'historique, plus jamais émis) ; **enveloppe v2** (en-tête JSON stricte `{format, version: 2,
+kind: 'audio', meetingTitle, meetingDate, mime, fileName, bytes}` sur une ligne, `\n`, puis les
+octets bruts — pas de base64 ; `decodeRecordingShareEnvelope` distingue v1/v2 par la première
+ligne, lecture stricte dans les deux cas, sorte inconnue → `VALIDATION`) ; borne propre
+`RECORDING_SHARE_AUDIO_MAX_BYTES` = 96 Mio utiles (+ en-tête : `…_ENVELOPE_MAX_BYTES`, < borne de
+transport `CONTENT_MAX_BYTES` = 128 Mio) ; `sharedContent.maxContentBytes` optionnel dans la
+déclaration (défaut 4 Mio) ; `putContent`/`contentRequest` du poste relevés à la borne de
+transport (la borne par sorte reste imposée par `publish`) ; `publish` : `version: 1` imposée
+(fichier non versionné), lecture du fichier `files/recordings/…` avec confinement dans l'espace,
+existence, non-suppression conservation, taille et empreinte SHA-256 revérifiées ; `preview`
+exige `kind` (taille, empreinte, autorisation et borne de la sorte) ; `content` rend les
+métadonnées audio (jamais de texte) ; `copyFile` (nouvelle lecture, `read` sur la ligne) :
+octets écrits en atomique sous `files/recordings/share-copies/` (propre au poste, reliquats
+retirés au passage), chemin rendu pour `shell.openPath` (confiné à l'espace) ; écran : boutons
+« Partager la transcription… » / « Partager l'audio… » (masqué si audio supprimé), aperçu
+différencié, copie reçue « audio » + « Ouvrir », « Lire » inchangé pour la transcription ; mêmes
+règles (autorisation, consentement, conservation, arrêt, purge). Aucune migration.
+
+Tests : intégration `recordings-shares` 35/35 (2 scénarios audio : origine — enveloppe v2,
+octets hors des opérations et de l'historique, refus fichier manquant/altéré/supprimé/hors
+espace/trop grand/consentement retiré ; deux postes réels — copie `held`, métadonnées, fichier
+matérialisé octets et empreinte identiques, `copyFile` refusé sur transcription, sorte
+inconnue `'video'` tolérée sans casse) ; `sync-contents` 5/5 ; unit : contrat-k14 23/23
+(enveloppe v2 : aller-retour, en-tête non conforme, tronqué/rallongé, sorte inconnue, bornes),
+déclaration+accès+gel 39/39 ; unit-web 9/9 ; sync-flux + extraits + migrations 92/92 (1 ignoré) ;
+typecheck 0 erreur ; e2e partages 2/2 (parcours audio complet dans l'app : bouton, aperçu
+autorisé, publication, ligne « audio » active).
+
+<details><summary>Diagnostic d'origine</summary>
 
 **État constaté.** Contrat : `RECORDING_SHARE_KINDS = ['transcript']`, `publish` refuse
 `audio_until_c5` (`shares.ts:543`) ; l'ajout de `audio` est prévu **additif** (un poste ancien
@@ -162,6 +193,8 @@ l'audio reçu ; (5) règles identiques (autorisation, consentement, conservation
 consentement retiré → même comportement que la transcription.
 
 **Vérifications.** intégration deux postes audio, e2e de l'écran, limites de taille.
+
+</details>
 
 ### CH-P3 — `retention.automatic` — **LIVRÉ `cdcd4608`** (2026-10-10)
 
@@ -286,3 +319,9 @@ humaine n'est déclarée terminée qu'après ses résultats réels.
   `.copies` sans règle de quota ; MC11-N-3 déjà tranché (N-12), à re-vérifier seulement ;
   moteur local : programme sherpa-onnx recommandé par M, choix de modèle non consigné,
   mission déléguée → choix réversible à consigner ; npm joignable (PONG 330 ms).
+- **2026-10-10 (suite)** — CH-L livré `b025e4a5` ; CH-P3 `cdcd4608` ; CH-P1 `a9032d82` ;
+  CH-P2 (partage audio) livré `9ccd6de9` : enveloppe v2, borne 96 Mio, `copyFile`, écran et
+  tests (intégration 35/35, e2e 2/2, typecheck 0) ; gel `connectors-portees` mis à jour
+  (table `recording_share_auto_retention` de CH-P3) ; `npm run verify` complet sous Windows :
+  3 191 tests réussis / 72 ignorés / 0 échec, 114 parcours e2e réussis / 1 ignoré.
+  Reste : CH-T (moteur local), version installable, CH-V (protocole de validation humaine).

@@ -33,6 +33,8 @@ describe('portées des tables de M sur un espace réel', () => {
       recording_shares: { kind: 'project', project: { column: 'project_id' } },
       recording_share_grants: { kind: 'project', project: { column: 'project_id' } },
       recording_share_authorizations: { kind: 'workspace' },
+      // CH-P3 : réglage responsable de l'application automatique de la conservation, portée espace comme l'autorisation.
+      recording_share_auto_retention: { kind: 'workspace' },
     });
 
     const connectors = BACKEND_MODULES.find((m) => m.id === 'connectors')!;

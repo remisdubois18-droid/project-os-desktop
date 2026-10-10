@@ -21,10 +21,15 @@
  *   est inconnu (`tokenAccountId` `null`, MC32-K-2) ; une écriture locale n'est jamais refusée faute de titulaire.
  */
 import { createHash } from 'node:crypto';
+import { mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { join, resolve, sep } from 'node:path';
 import type { ApiMethod, ApiParams, ApiResult } from '../../../core/contracts/api';
 import {
   decodeRecordingShareEnvelope,
+  encodeRecordingShareAudioEnvelope,
   encodeRecordingShareEnvelope,
+  RECORDING_SHARE_AUDIO_ENVELOPE_MAX_BYTES,
+  RECORDING_SHARE_AUDIO_MAX_BYTES,
   RECORDING_SHARE_ENVELOPE_FORMAT,
   type RecordingShare,
   type RecordingShareAuthorization,
@@ -34,6 +39,7 @@ import {
   type RecordingShareCoveringScope,
   type RecordingShareGrant,
   type RecordingShareGrantState,
+  type RecordingShareKind,
   type RecordingSharePreview,
   type RecordingShareRefusal,
   type RecordingShareRetention,
@@ -133,6 +139,12 @@ interface LocalRecording {
   project_id: string;
   created_at: string;
   created_by_account_id: string | null;
+  file_path: string;
+  file_name: string;
+  mime_type: string;
+  size: number;
+  sha256: string;
+  audio_deleted_at: string | null;
 }
 
 const REFUSAL_MESSAGES: Record<RecordingShareRefusal, string> = {
@@ -142,7 +154,7 @@ const REFUSAL_MESSAGES: Record<RecordingShareRefusal, string> = {
   not_author: 'Seul l’auteur de l’enregistrement peut faire cette opération.',
   unknown_author: 'L’auteur de cet enregistrement n’est pas connu (enregistrement ancien) : il ne peut pas être partagé.',
   consent_withdrawn: 'L’accord d’enregistrement de la réunion n’est pas en vigueur : rien n’est partagé.',
-  too_large: `Transcription trop volumineuse pour être partagée (limite : ${SHARED_CONTENT_MAX_BYTES} octets).`,
+  too_large: `Contenu trop volumineux pour être partagé (limites : transcription ${SHARED_CONTENT_MAX_BYTES} octets, audio ${RECORDING_SHARE_AUDIO_MAX_BYTES} octets utiles).`,
   not_active: 'Ce partage n’est plus dans un état qui permet cette opération.',
   deadline_not_reached: 'L’échéance de conservation de ce partage n’est pas atteinte.',
   audio_until_c5: 'Le partage de l’audio n’est pas encore disponible.',
@@ -285,7 +297,10 @@ export class RecordingShareService {
 
   /** Enregistrement de ce poste (origine seulement : `recordings` est propre au poste). */
   private localRecording(id: string): LocalRecording {
-    const r = this.s.db.get<LocalRecording>('SELECT id, meeting_id, project_id, created_at, created_by_account_id FROM recordings WHERE id = ?', id);
+    const r = this.s.db.get<LocalRecording>(
+      'SELECT id, meeting_id, project_id, created_at, created_by_account_id, file_path, file_name, mime_type, size, sha256, audio_deleted_at FROM recordings WHERE id = ?',
+      id,
+    );
     if (!r) throw new PosError('NOT_FOUND', 'Enregistrement introuvable sur ce poste.');
     return r;
   }
@@ -394,6 +409,53 @@ export class RecordingShareService {
       meetingDate: m.date && /^\d{4}-\d{2}-\d{2}$/.test(m.date) ? m.date : null,
       text: t.text,
     });
+  }
+
+  /**
+   * Contenu à partager (origine, sorte `audio`) : octets bruts du fichier de l'enregistrement sous
+   * `files/recordings/…`, intégrité revérifiée sur la ligne locale (taille et empreinte de l'import ou de la
+   * capture, jamais recalculées ailleurs) — comme la transcription : rien n'est partagé d'un audio supprimé par la
+   * conservation, illisible ou altéré. Enveloppe v2 : en-tête JSON (mêmes titre et date que la transcription,
+   * type MIME et nom du fichier pour le lecteur) puis octets bruts.
+   */
+  private async audioEnvelopeOf(rec: LocalRecording): Promise<Uint8Array> {
+    if (rec.audio_deleted_at) throw new PosError('CONFLICT', 'L’audio de cet enregistrement a été supprimé (conservation) : rien n’est partagé.');
+    if (rec.size > RECORDING_SHARE_AUDIO_MAX_BYTES) {
+      throw shareRefusal('too_large', 'VALIDATION', `Audio trop volumineux pour être partagé (limite : ${RECORDING_SHARE_AUDIO_MAX_BYTES} octets utiles).`);
+    }
+    // Le chemin vient de la ligne locale : jamais hors de l'espace (même définition que `sendAudio`, défensif).
+    const root = resolve(this.s.info.directory, 'files', 'recordings');
+    const path = resolve(this.s.info.directory, rec.file_path);
+    if (!path.startsWith(root + sep)) throw new PosError('CONFLICT', 'Le fichier audio de cet enregistrement est hors des fichiers de l’espace : rien n’est partagé.');
+    let audio: Uint8Array;
+    try {
+      audio = readFileSync(path);
+    } catch {
+      throw new PosError('CONFLICT', 'Le fichier audio de cet enregistrement est introuvable sur ce poste : rien n’est partagé.');
+    }
+    if (audio.length !== rec.size || createHash('sha256').update(audio).digest('hex') !== rec.sha256) {
+      throw new PosError('CONFLICT', 'Le fichier audio ne correspond plus à l’enregistrement (taille ou empreinte différentes) : rien n’est partagé.');
+    }
+    const m = await this.call('meetings.get', { meetingId: rec.meeting_id });
+    const title = m.meeting.title.trim().slice(0, 500);
+    return encodeRecordingShareAudioEnvelope(
+      {
+        format: RECORDING_SHARE_ENVELOPE_FORMAT,
+        version: 2,
+        kind: 'audio',
+        meetingTitle: title || null,
+        meetingDate: m.date && /^\d{4}-\d{2}-\d{2}$/.test(m.date) ? m.date : null,
+        mime: rec.mime_type,
+        fileName: rec.file_name,
+        bytes: audio.length,
+      },
+      audio,
+    );
+  }
+
+  /** Enveloppe à déposer selon la sorte demandée (origine) ; `version` est la version de transcription (`audio` : 1). */
+  private async envelopeFor(rec: LocalRecording, kind: RecordingShareKind, version: number): Promise<Uint8Array> {
+    return kind === 'audio' ? this.audioEnvelopeOf(rec) : this.envelopeOf(rec, version);
   }
 
   private latestVersion(recordingId: string): number | null {
@@ -570,7 +632,7 @@ export class RecordingShareService {
   async publish(p: {
     recordingId: string;
     projectId: string;
-    kind: 'transcript';
+    kind: RecordingShareKind;
     version: number;
     sizeBytes: number;
     contentSha256: string;
@@ -580,7 +642,6 @@ export class RecordingShareService {
     retention: RecordingShareRetention;
   }): Promise<RecordingShare> {
     const t = await this.requireTeam();
-    if ((p.kind as string) === 'audio') throw shareRefusal('audio_until_c5', 'VALIDATION');
     if (p.authorAccountId !== this.s.actor.id) throw shareRefusal('not_author');
     // Échéance comptée **depuis le partage** (MC33-M-1, §9.1 point 1, option (a)) : `dueAt − durationDays` doit tomber à
     // l'heure du partage (heure de l'opération, `now()`, la même au rejeu), à une marge près pour le temps de la
@@ -609,11 +670,12 @@ export class RecordingShareService {
       const covering = this.coverings(rec, p.projectId, refused);
       if (covering.length === 0) throw shareRefusal(this.currentAuthorization(refused) ? 'scope' : 'no_authorization');
       if (!covering.some((c) => c.scope === p.coveringScope && c.ref === p.authorizationRef)) throw shareRefusal('scope');
-      bytes = await this.envelopeOf(rec, p.version);
-      if (bytes.length > SHARED_CONTENT_MAX_BYTES) throw shareRefusal('too_large', 'VALIDATION');
+      bytes = await this.envelopeFor(rec, p.kind, p.version);
+      const max = p.kind === 'audio' ? RECORDING_SHARE_AUDIO_ENVELOPE_MAX_BYTES : SHARED_CONTENT_MAX_BYTES;
+      if (bytes.length > max) throw shareRefusal('too_large', 'VALIDATION');
       const digest = createHash('sha256').update(bytes).digest('hex');
       if (digest !== p.contentSha256 || bytes.length !== p.sizeBytes) {
-        throw new PosError('CONFLICT', 'La transcription a changé depuis la préparation du partage : préparez-le de nouveau.');
+        throw new PosError('CONFLICT', `${p.kind === 'audio' ? 'L’audio' : 'La transcription'} a changé depuis la préparation du partage : préparez-le de nouveau.`);
       }
     }
     const id = this.s.newEntityId();
@@ -657,7 +719,11 @@ export class RecordingShareService {
           bytes,
         );
       }
-      this.record(p.projectId, RECORDING_SHARE_ENTITY, id, 'published', 'Transcription partagée avec l’équipe', { recordingId: p.recordingId, version: p.version, coveringScope: p.coveringScope });
+      this.record(p.projectId, RECORDING_SHARE_ENTITY, id, 'published', p.kind === 'audio' ? 'Audio partagé avec l’équipe' : 'Transcription partagée avec l’équipe', {
+        recordingId: p.recordingId,
+        version: p.version,
+        coveringScope: p.coveringScope,
+      });
     });
     return this.toShare(this.share(id), { masked: false, canManage: t.canManage });
   }
@@ -957,10 +1023,61 @@ export class RecordingShareService {
     // Titre, date et texte : seulement pour qui lit le projet (même définition que `list`, MC34-M-8).
     if (!(await this.readsProject(r.project_id))) throw new PosError('FORBIDDEN', 'Vous ne lisez pas le projet de ce partage : la copie n’est pas lisible.');
     const e = decodeRecordingShareEnvelope(r.content);
-    return { shareId: r.share_id, text: e.text, sharedByAccountId: r.shared_by ?? '', sharedAt: r.shared_at ?? '', meetingTitle: e.meetingTitle, meetingDate: e.meetingDate };
+    if (e.kind === 'audio') {
+      return { shareId: r.share_id, kind: 'audio', text: null, mime: e.mime, fileName: e.fileName, audioBytes: e.audio.length, sharedByAccountId: r.shared_by ?? '', sharedAt: r.shared_at ?? '', meetingTitle: e.meetingTitle, meetingDate: e.meetingDate };
+    }
+    return { shareId: r.share_id, kind: 'transcript', text: e.text, mime: null, fileName: null, audioBytes: null, sharedByAccountId: r.shared_by ?? '', sharedAt: r.shared_at ?? '', meetingTitle: e.meetingTitle, meetingDate: e.meetingDate };
   }
 
-  async preview(p: { recordingId: string }): Promise<RecordingSharePreview> {
+  /**
+   * Fichier audio d'une copie `audio` détenue : les octets de l'enveloppe sont écrits sous
+   * `files/recordings/share-copies/` (dossier du module, propre au poste — `stationFileDirs`, jamais transporté) et le
+   * chemin absolu est rendu pour `shell.openPath`. Mêmes conditions que `content`. Un fichier par partage (réécrit à
+   * chaque demande) ; les fichiers d'un partage dont la copie n'est plus détenue sont retirés au passage.
+   */
+  async copyFile(p: { shareId: string }): Promise<{ absolutePath: string }> {
+    const r = this.s.db.get<ContentRow & { shared_by: string | null }>(
+      "SELECT c.*, s.author_account_id AS shared_by FROM recording_share_contents c LEFT JOIN recording_shares s ON s.id = c.share_id WHERE c.share_id = ? AND c.direction = 'received' AND c.account_id = ?",
+      p.shareId,
+      this.s.actor.id,
+    );
+    if (!r) throw new PosError('NOT_FOUND', 'Aucune copie de ce partage sur ce poste pour ce compte.');
+    if (r.state !== 'held' || !r.content) throw shareRefusal('not_active', 'CONFLICT', 'Cette copie n’est pas lisible (en attente, masquée, arrêtée ou échue).');
+    if (!(await this.readsProject(r.project_id))) throw new PosError('FORBIDDEN', 'Vous ne lisez pas le projet de ce partage : la copie n’est pas lisible.');
+    const e = decodeRecordingShareEnvelope(r.content);
+    if (e.kind !== 'audio') throw new PosError('VALIDATION', 'Seule une copie audio donne un fichier : la transcription se lit en texte.');
+    const dir = join(this.s.info.directory, 'files', 'recordings', 'share-copies');
+    mkdirSync(dir, { recursive: true });
+    // Copies de ce compte encore détenues : tout autre fichier du dossier (partage retiré, copie supprimée) est un
+    // reliquat ré-téléchargeable — retiré au passage, jamais d'erreur remontée.
+    const held = this.s.db.all<{ share_id: string }>("SELECT share_id FROM recording_share_contents WHERE direction = 'received' AND account_id = ?", this.s.actor.id).map((x) => x.share_id);
+    for (const name of readdirSync(dir)) {
+      if (!held.some((id) => name.startsWith(`${id}-`))) {
+        try {
+          unlinkSync(join(dir, name));
+        } catch {
+          /* occupé : repris à la prochaine demande */
+        }
+      }
+    }
+    const target = join(dir, `${r.share_id}-${safeFileName(e.fileName)}`);
+    // Écriture atomique (temporaire puis renommage) : un fichier partiel n'est jamais servi.
+    const tmp = `${target}.part-${newId()}`;
+    try {
+      writeFileSync(tmp, e.audio);
+      renameSync(tmp, target);
+    } catch {
+      try {
+        unlinkSync(tmp);
+      } catch {
+        /* temporaire déjà parti */
+      }
+      throw new PosError('INTERNAL', 'La copie audio n’a pas pu être écrite sur ce poste.');
+    }
+    return { absolutePath: target };
+  }
+
+  async preview(p: { recordingId: string; kind: RecordingShareKind }): Promise<RecordingSharePreview> {
     const t = await this.team();
     const rec = this.localRecording(p.recordingId);
     const settings = this.s.db.get<{ value: string }>("SELECT value FROM recording_settings WHERE key = 'notice'");
@@ -968,6 +1085,7 @@ export class RecordingShareService {
     const base: RecordingSharePreview = {
       recordingId: rec.id,
       projectId: rec.project_id,
+      kind: p.kind,
       allowed: false,
       refusal: null,
       coveringScope: null,
@@ -981,7 +1099,7 @@ export class RecordingShareService {
       ),
       projectReaderCount: t.team ? await this.call('access.projectReaderCount', { projectId: rec.project_id }).then((r) => r.count, () => null) : null,
       sizeBytes: null,
-      maxBytes: SHARED_CONTENT_MAX_BYTES,
+      maxBytes: p.kind === 'audio' ? RECORDING_SHARE_AUDIO_ENVELOPE_MAX_BYTES : SHARED_CONTENT_MAX_BYTES,
       retention: null,
       limits: [...RECORDING_SHARE_LIMITS],
     };
@@ -990,11 +1108,15 @@ export class RecordingShareService {
     if (!rec.created_by_account_id) return refuse('unknown_author');
     if (rec.created_by_account_id !== this.s.actor.id) return refuse('not_author');
     if (!this.consentInForce(rec.meeting_id)) return refuse('consent_withdrawn');
-    const version = this.latestVersion(rec.id);
-    if (version === null) throw new PosError('CONFLICT', 'Aucune transcription à partager pour cet enregistrement.');
-    const bytes = await this.envelopeOf(rec, version);
+    if (p.kind === 'audio') {
+      if (rec.audio_deleted_at) throw new PosError('CONFLICT', 'L’audio de cet enregistrement a été supprimé (conservation) : rien n’est partagé.');
+    } else if (this.latestVersion(rec.id) === null) {
+      throw new PosError('CONFLICT', 'Aucune transcription à partager pour cet enregistrement.');
+    }
+    const version = p.kind === 'audio' ? 1 : this.latestVersion(rec.id)!;
+    const bytes = await this.envelopeFor(rec, p.kind, version);
     const sized = { ...base, version, sizeBytes: bytes.length, contentSha256: createHash('sha256').update(bytes).digest('hex') };
-    if (bytes.length > SHARED_CONTENT_MAX_BYTES) return { ...sized, refusal: 'too_large' };
+    if (bytes.length > sized.maxBytes) return { ...sized, refusal: 'too_large' };
     const refused = await this.refusedAuthorizations();
     const covering = this.coverings(rec, rec.project_id, refused)[0];
     if (!covering) return { ...sized, refusal: this.currentAuthorization(refused) ? 'scope' : 'no_authorization' };
@@ -1024,6 +1146,12 @@ function envelopeOrNull(bytes: Uint8Array) {
   } catch {
     return null;
   }
+}
+
+/** Segment de nom sûr pour le fichier d'une copie audio (valeur venue de l'enveloppe, non fiable). */
+function safeFileName(name: string): string {
+  const s = name.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 120);
+  return s === '' || /^\.+$/.test(s) ? 'audio' : s;
 }
 
 /**

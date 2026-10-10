@@ -100,6 +100,15 @@ test('partage R-35 : autorisation du responsable, demande acceptée, aperçu ref
     // Aperçu du partage : refus propre faute de transcription (moteur non activable en e2e, limite documentée).
     await block.getByRole('button', { name: 'Partager la transcription…' }).click();
     await expect(block.getByText('Aucune transcription à partager pour cet enregistrement.')).toBeVisible();
+
+    // CH-P2 : l'audio importé se partage sans transcription — aperçu autorisé (taille, borne audio), publication,
+    // ligne « audio » active dans les partages (couverture par la demande acceptée).
+    await block.getByRole('button', { name: 'Partager l’audio…' }).click();
+    const apercu = block.locator('.recordings-preview', { hasText: 'Audio —' });
+    await expect(apercu.getByText(/Audio — 2 Ko \(limite 96 Mo\) — couverte par l’autorisation « cet enregistrement \(demande acceptée\) »/)).toBeVisible();
+    await apercu.getByRole('button', { name: 'Partager avec l’équipe' }).click();
+    await expect(block.getByText('audio — réunion du 2026-10-10')).toBeVisible();
+    await expect(block.locator('li', { hasText: 'audio — réunion du 2026-10-10' }).getByRole('button', { name: 'Arrêter le partage' })).toBeVisible();
   } finally {
     await app.close();
   }

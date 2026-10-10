@@ -168,7 +168,8 @@ describe('contenus du point (C5, protocole)', () => {
     expect(await code(await s.http('GET', '/v1/contents/pas-une-empreinte', s.louToken))).toEqual([400, 'invalid_key']);
     expect((await s.http('GET', `/v1/contents/${sha}`, BOOT)).status).toBe(403);
     expect((await s.http('PUT', `/v1/contents/${sha}?projectId=${s.alpha}`, s.louToken, data)).status).toBe(200);
-    await expect((await sync(s.b)).putContent(new Uint8Array(SHARED_CONTENT_MAX_BYTES + 1), s.alpha)).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/refusé avant l’envoi/) });
+    // Borne producteur = borne de transport (la borne propre à chaque partage est imposée par son module en amont).
+    await expect((await sync(s.b)).putContent(new Uint8Array(CONTENT_MAX_BYTES + 1), s.alpha)).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/refusé avant l’envoi/) });
     // Borne serveur commune (L4.7, CONTENT_MAX_BYTES : pièces jointes jusqu'à 100 Mio) — au-delà : 413.
     expect((await s.http('PUT', `/v1/contents/${sha}?projectId=${s.alpha}`, s.louToken, new Uint8Array(CONTENT_MAX_BYTES + 1))).status).toBe(413);
   });

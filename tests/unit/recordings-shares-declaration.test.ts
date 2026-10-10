@@ -10,6 +10,7 @@ import { SqliteDb } from '../../src/backend/db/sqlite';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { RECORDINGS_STATION_EVENT_KINDS } from '../../src/backend/modules/recordings';
 import {
+  RECORDING_SHARE_AUDIO_ENVELOPE_MAX_BYTES,
   RECORDING_SHARE_CAPTURED_METHODS,
   RECORDING_SHARE_DATE_PATTERN,
   RECORDING_SHARE_QUEUE_ONLY_METHODS,
@@ -128,6 +129,8 @@ describe('partage des transcriptions : tables et déclaration (lot K-14)', () =>
       contentTable: 'recording_share_contents',
       outboxTable: 'recording_share_outbox',
       outboxMethods: ['recordingShares.flagConsentWithdrawn', 'recordingShares.purge', 'recordingShares.retire'],
+      // Borne producteur portée à l'enveloppe audio (CH-P2) ; la borne par sorte reste imposée dans `publish`.
+      maxContentBytes: RECORDING_SHARE_AUDIO_ENVELOPE_MAX_BYTES,
     });
     // Méthodes du contenu partagé et de la file : toutes captées ; « file seulement » dans la file.
     for (const m of [...shared.methods.publish, ...shared.methods.stop, ...shared.methods.purge, ...shared.outboxMethods]) expect(RECORDING_SHARE_CAPTURED_METHODS as readonly string[]).toContain(m);
