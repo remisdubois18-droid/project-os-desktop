@@ -15,10 +15,22 @@ import { DatabaseSync } from 'node:sqlite';
 import { performance } from 'node:perf_hooks';
 import { afterAll, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { PortfolioOverview } from '../../src/core/contracts/api/portfolio';
-import { computeCockpit } from '../../src/core/domain/cockpit';
+import type {
+  Indicator,
+  PortfolioBudget,
+  PortfolioItemRef,
+  PortfolioMilestone,
+  PortfolioOverview,
+  PortfolioPhase,
+  PortfolioProgress,
+  PortfolioProjectRow,
+  PortfolioRisks,
+} from '../../src/core/contracts/api/portfolio';
+import type { Item, Project } from '../../src/core/contracts/entities';
+import type { MethodDefinition } from '../../src/core/contracts/method';
+import { computeCockpit, type CockpitEntry } from '../../src/core/domain/cockpit';
 import { computeBudget, resolveFinanceConfig } from '../../src/core/finance';
-import { buildEdges, computeProjectRow, computeTotals, DEPENDENCY_KIND } from '../../src/core/portfolio';
+import { buildEdges, computeProjectRow, computeTotals, DEPENDENCY_KIND, type PortfolioPhasesView, type ProjectInput } from '../../src/core/portfolio';
 import { computeRiskRegister, resolveRisksConfig } from '../../src/core/risks';
 import { buildPortfolioBench, BENCH_TODAY } from '../../scripts/bench/portfolio-data';
 import { DB_FILE } from '../../src/backend/workspace/layout';
@@ -80,6 +92,142 @@ function reference(app: BackendApp) {
   return { rows, totals: computeTotals(rows) };
 }
 
+/* ------------------------------------------------------------ oracle des règles (EC-19)
+ * `computeProjectRow` calcule désormais les indicateurs en une seule passe avec des accès par clé. L'oracle
+ * ci-dessous récrit la composition d'origine des modules (`computeCockpit`, `computeRiskRegister`,
+ * `computeBudget`) dont les règles sont reprises : la ligne calculée doit lui être identique, champ à champ. */
+
+const oNa = <T,>(reason: string): Indicator<T> => ({ applicable: false, reason });
+const oOk = <T,>(value: T): Indicator<T> => ({ applicable: true, value });
+const oRefOf = (e: CockpitEntry): PortfolioItemRef => ({ id: e.id, ref: e.ref, title: e.title, date: e.date });
+const OPEN_CATEGORIES = ['todo', 'active', null];
+
+function oraclePhase(def: MethodDefinition, phases: PortfolioPhasesView | null): Indicator<PortfolioPhase> {
+  if (def.phases.length === 0 || !phases) return oNa('Sans objet : la méthode n’a pas de phases.');
+  const index = phases.phases.findIndex((p) => p.key === phases.current);
+  if (index < 0) return oOk({ key: null, label: 'Toutes les phases sont passées', position: null, count: phases.phases.length });
+  return oOk({ key: phases.current, label: phases.phases[index]!.label, position: index + 1, count: phases.phases.length });
+}
+
+function oracleMilestone(
+  def: MethodDefinition,
+  project: Project,
+  phases: PortfolioPhasesView | null,
+  next: CockpitEntry | null,
+  noMilestoneType: boolean,
+  today: string,
+): Indicator<PortfolioMilestone | null> {
+  if (phases && phases.current && phases.milestoneLabel) {
+    const date = phases.phases.find((p) => p.key === phases.current)?.plannedEnd ?? null;
+    return oOk({ label: phases.milestoneLabel, date, late: !!date && date < today && project.status === 'active', item: null, source: 'phase' });
+  }
+  if (!noMilestoneType) return oOk(next ? { label: next.title, date: next.date, late: false, item: oRefOf(next), source: 'item' } : null);
+  if (def.phases.length > 0) return oOk(null);
+  return oNa('Sans objet : la méthode n’a pas de jalons.');
+}
+
+function oracleProgress(cockpit: ReturnType<typeof computeCockpit>, def: MethodDefinition): Indicator<PortfolioProgress> {
+  const workTypes = def.objectTypes.filter((t) => t.workflow && !t.traits.some((x) => x === 'risk' || x === 'cost'));
+  if (workTypes.length === 0) return oNa('Sans objet : la méthode n’a pas d’éléments à suivre (hors risques et lignes budgétaires).');
+  const byType = cockpit.progress.map((p) => ({ typeKey: p.typeKey, label: p.label, done: p.done, counted: p.total - p.cancelled }));
+  const done = byType.reduce((a, t) => a + t.done, 0);
+  const counted = byType.reduce((a, t) => a + t.counted, 0);
+  return oOk({ done, counted, ratio: counted > 0 ? done / counted : null, byType });
+}
+
+function oracleRisks(def: MethodDefinition, items: Item[]): Indicator<PortfolioRisks> {
+  const state = resolveRisksConfig(def);
+  if (!state.config) {
+    return oNa(state.issues.length ? 'La configuration des risques de la méthode est invalide.' : 'Sans objet : la méthode n’a pas de registre des risques.');
+  }
+  const levels = [...state.config.levels].sort((a, b) => a.min - b.min);
+  const rank = (key: string) => levels.findIndex((l) => l.key === key);
+  let open = 0;
+  let unrated = 0;
+  let best: { key: string; label: string; color: string | null; rank: number; items: PortfolioItemRef[] } | null = null;
+  for (const cfg of state.config.types) {
+    const reg = computeRiskRegister(def, state, items, { typeKey: cfg.typeKey, scope: 'open' });
+    if (reg.typeKey !== cfg.typeKey) continue;
+    for (const row of reg.rows) {
+      if (!OPEN_CATEGORIES.includes(row.category)) continue;
+      open++;
+      if (!row.level) {
+        unrated++;
+        continue;
+      }
+      const r = rank(row.level.key);
+      const ref: PortfolioItemRef = { id: row.id, ref: row.ref, title: row.title, date: null };
+      if (!best || r > best.rank) best = { ...row.level, rank: r, items: [ref] };
+      else if (r === best.rank) best.items.push(ref);
+    }
+  }
+  return oOk({
+    open,
+    unrated,
+    highest: best ? { key: best.key, label: best.label, color: best.color, count: best.items.length, isTopOfScale: best.rank === levels.length - 1 } : null,
+    items: best?.items ?? [],
+  });
+}
+
+function oracleBudget(def: MethodDefinition, items: Item[], project: Project): Indicator<PortfolioBudget> {
+  const state = resolveFinanceConfig(def);
+  if (!state.config?.budget) {
+    return oNa(state.issues.length ? 'La configuration du budget ou de la charge de la méthode est invalide.' : 'La méthode du projet ne configure pas de budget.');
+  }
+  const b = computeBudget(def, state, items, project.fields);
+  const has = (k: 'planned' | 'committed' | 'actual') => b.measures.find((m) => m.key === k)?.available ?? false;
+  const overrun = b.lines.some((l) => !l.excluded && l.overruns.length > 0) || b.alerts.some((a) => a.level === 'danger');
+  return oOk({
+    currency: b.currency,
+    planned: has('planned') ? b.totals.planned : null,
+    committed: has('committed') ? b.totals.committed : null,
+    actual: has('actual') ? b.totals.actual : null,
+    overrun,
+    alerts: b.alerts.map((a) => a.message),
+  });
+}
+
+/** L'assemblage de `computeProjectRow` tel qu'il était avant EC-19 (une passe par module). */
+function oracleRow(input: ProjectInput, today: string): PortfolioProjectRow {
+  const { project, def, items } = input;
+  const live = items.filter((i) => !i.deletedAt);
+  const cockpit = computeCockpit(def, live, today);
+  const hasDue = def.objectTypes.some((t) => t.workflow && t.roles?.due);
+  const hasBlocked = def.workflows.some((w) => w.states.some((s) => s.blocked));
+  const hasDecision = def.objectTypes.some((t) => t.traits.includes('decision'));
+  return {
+    projectId: project.id,
+    code: project.code,
+    name: project.name,
+    status: project.status,
+    methodKey: project.methodKey,
+    methodName: input.methodName,
+    methodVersion: project.methodVersion,
+    phase: oraclePhase(def, input.phases),
+    nextMilestone: oracleMilestone(def, project, input.phases, cockpit.nextMilestone, cockpit.noMilestoneType, today),
+    progress: oracleProgress(cockpit, def),
+    overdue: hasDue ? oOk(cockpit.overdue.map(oRefOf)) : oNa('Sans objet : la méthode ne donne pas d’échéance à ses éléments.'),
+    blocked: hasBlocked ? oOk(cockpit.blocked.map(oRefOf)) : oNa('Sans objet : la méthode n’a pas d’état « bloqué ».'),
+    pendingDecisions: hasDecision ? oOk(cockpit.pendingDecisions.map(oRefOf)) : oNa('Sans objet : la méthode n’a pas de type de décision.'),
+    risks: oracleRisks(def, live),
+    budget: oracleBudget(def, live, project),
+    dependencyConflicts: input.dependencyConflicts,
+    lastActivity: input.lastEvent ? { at: input.lastEvent.at, actorName: input.lastEvent.actorName, summary: input.lastEventSummary ?? input.lastEvent.action } : null,
+    tabs: {
+      phase: 'phases',
+      nextMilestone: def.phases.length > 0 ? 'phases' : 'cockpit',
+      progress: 'cockpit',
+      overdue: 'cockpit',
+      blocked: 'cockpit',
+      pendingDecisions: 'cockpit',
+      risks: 'tab:risks',
+      budget: 'tab:finance',
+      dependencies: 'tab:dependencies',
+      lastActivity: 'history',
+    },
+  };
+}
+
 describe('portefeuille : équivalence des optimisations (EC-19)', () => {
   it('overview identique à la composition directe des fonctions pures (hors libellé du dernier événement)', async () => {
     const app = await freshApp();
@@ -89,6 +237,26 @@ describe('portefeuille : équivalence des optimisations (EC-19)', () => {
     const strip = (r: (typeof ref.rows)[number]) => ({ ...r, lastActivity: r.lastActivity ? { ...r.lastActivity, summary: '' } : null });
     expect(o.rows.map(strip)).toEqual(ref.rows.map(strip));
     expect(o.totals).toEqual(ref.totals);
+  }, 120_000);
+
+  it('computeProjectRow identique à la composition des modules (oracle : cockpit, registre des risques, budget)', async () => {
+    const app = await freshApp();
+    await buildPortfolioBench(app, 9, 40);
+    const s = app.requireSession();
+    for (const p of s.projects.list()) {
+      const def = s.projects.methodOf(p);
+      const items = s.items.list({ projectId: p.id, includeDeleted: true });
+      const input: ProjectInput = {
+        project: p,
+        methodName: p.methodName,
+        def,
+        items,
+        phases: def.phases.length ? s.phases.overview(p.id) : null,
+        lastEvent: null,
+        dependencyConflicts: 0,
+      };
+      expect(computeProjectRow(input, BENCH_TODAY), `ligne du projet ${p.name}`).toEqual(oracleRow(input, BENCH_TODAY));
+    }
   }, 120_000);
 });
 
