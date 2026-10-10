@@ -92,13 +92,19 @@ function shareBadgeTone(state: RecordingShare['state']): 'success' | 'warning' |
   return 'neutral';
 }
 
-function ShareRow({ share, busy, onAct }: { share: RecordingShare; busy: boolean; onAct: (method: 'recordingShares.stop' | 'recordingShares.purge' | 'recordingShares.stopAsManager' | 'recordingShares.purgeAsManager') => void }) {
+type ShareAction = 'recordingShares.stop' | 'recordingShares.purge' | 'recordingShares.stopAsManager' | 'recordingShares.purgeAsManager' | 'recordingShares.retireNow';
+
+function ShareRow({ share, canManage, busy, onAct }: { share: RecordingShare; canManage: boolean; busy: boolean; onAct: (method: ShareAction) => void }) {
+  const due = share.state === 'active' && !!share.retention?.dueAt && share.retention.dueAt <= new Date().toISOString();
   return (
     <li>
       <Badge tone={shareBadgeTone(share.state)}>{SHARE_STATE_LABELS[share.state]}</Badge> transcription v{share.version ?? '?'}
       {share.meetingDate ? ` — réunion du ${share.meetingDate}` : ''}
       {share.retention?.dueAt ? ` — conservation jusqu’au ${formatDateTime(share.retention.dueAt)}` : ''}
+      {share.retention?.automatic ? ' (retrait automatique)' : ''}
       {share.retention?.justification ? ` (« ${share.retention.justification} »)` : ''}
+      {due ? ' — ' : ''}
+      {due && <Badge tone="warning">échue</Badge>}
       {share.masked ? ' — détails masqués (projet non lu)' : ''}
       <span className="recordings-actions">
         {share.actions.stop && (
@@ -121,6 +127,11 @@ function ShareRow({ share, busy, onAct }: { share: RecordingShare; busy: boolean
             Supprimer partout (responsable)
           </Button>
         )}
+        {due && canManage && (
+          <Button size="sm" disabled={busy} onClick={() => onAct('recordingShares.retireNow')}>
+            Retirer la copie échue
+          </Button>
+        )}
       </span>
     </li>
   );
@@ -128,25 +139,26 @@ function ShareRow({ share, busy, onAct }: { share: RecordingShare; busy: boolean
 
 /**
  * Conservation portée par le partage (R-31) : durée en jours facultative, justification exigée avec une durée et
- * visible de toute l'équipe ; échéance calculée à l'écran depuis l'heure du partage (MC33-M-1) ; l'application
- * automatique n'est pas encore disponible (le gestionnaire la refuse) : `automatic` reste `false`.
+ * visible de toute l'équipe ; échéance calculée à l'écran depuis l'heure du partage (MC33-M-1) ; `automatic` seulement
+ * si le responsable a activé l'application automatique (`recordingShares.setAutoRetention`) et qu'une durée est posée.
  */
-export function retentionFromInputs(days: string, justification: string, now: () => number = Date.now): RecordingShareRetention | { error: string } {
+export function retentionFromInputs(days: string, justification: string, now: () => number = Date.now, automatic = false): RecordingShareRetention | { error: string } {
   const d = days.trim();
   if (!d) return { durationDays: null, justification: justification.trim(), dueAt: null, automatic: false };
   const n = Number(d);
   if (!Number.isInteger(n) || n < 1) return { error: 'La durée de conservation doit être un nombre entier de jours.' };
   if (!justification.trim()) return { error: 'La justification de la conservation est exigée avec une durée (R-31).' };
-  return { durationDays: n, justification: justification.trim(), dueAt: new Date(now() + n * 86_400_000).toISOString(), automatic: false };
+  return { durationDays: n, justification: justification.trim(), dueAt: new Date(now() + n * 86_400_000).toISOString(), automatic };
 }
 
-function PreviewPanel({ preview, accountId, busy, onPublished, onCancel }: { preview: RecordingSharePreview; accountId: string; busy: boolean; onPublished: () => void; onCancel: () => void }) {
+function PreviewPanel({ preview, accountId, autoRetention, busy, onPublished, onCancel }: { preview: RecordingSharePreview; accountId: string; autoRetention: boolean; busy: boolean; onPublished: () => void; onCancel: () => void }) {
   const uid = useId();
   const [days, setDays] = useState('');
   const [justification, setJustification] = useState('');
+  const [automatic, setAutomatic] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const publish = async () => {
-    const retention = retentionFromInputs(days, justification);
+    const retention = retentionFromInputs(days, justification, Date.now, automatic && autoRetention);
     if ('error' in retention) {
       setError(retention.error);
       return;
@@ -187,6 +199,11 @@ function PreviewPanel({ preview, accountId, busy, onPublished, onCancel }: { pre
           <input id={`${uid}-j`} value={justification} onChange={(e) => setJustification(e.target.value)} />
         </FormField>
       </div>
+      {autoRetention && days.trim() !== '' && (
+        <label className="recordings-check">
+          <input type="checkbox" checked={automatic} onChange={(e) => setAutomatic(e.target.checked)} /> Retirer ce partage automatiquement à l’échéance (réglage du responsable)
+        </label>
+      )}
       {error && <p className="recordings-warning" role="alert">{error}</p>}
       <div className="recordings-actions">
         <Button variant="primary" disabled={busy} onClick={() => void publish().catch((e) => setError(toApiError(e).message))}>
@@ -205,12 +222,13 @@ export function ShareBlock({ rec }: { rec: RecordingSummary }) {
   const status = useQuery(() => call('access.status'), []);
   const shares = useQuery(() => call('recordingShares.list', { recordingId: rec.id }), [rec.id], shareNotices);
   const grants = useQuery(() => call('recordingShares.grants'), [], shareNotices);
+  const auto = useQuery(() => call('recordingShares.autoRetention'), [], shareNotices);
   const [preview, setPreview] = useState<RecordingSharePreview | null>(null);
   const { busy, error, run } = useRunner();
   if (!status.data?.team) return null;
   const accountId = status.data.currentAccount?.id;
   const pending = (grants.data ?? []).filter((g) => g.recordingId === rec.id && g.state === 'pending');
-  const act = (shareId: string, method: 'recordingShares.stop' | 'recordingShares.purge' | 'recordingShares.stopAsManager' | 'recordingShares.purgeAsManager') =>
+  const act = (shareId: string, method: ShareAction) =>
     run(async () => {
       await call(method, { shareId });
       shares.reload();
@@ -222,7 +240,7 @@ export function ShareBlock({ rec }: { rec: RecordingSummary }) {
       {(shares.data ?? []).length > 0 && (
         <ul className="small">
           {(shares.data ?? []).map((s) => (
-            <ShareRow key={s.id} share={s} busy={busy} onAct={(m) => act(s.id, m)} />
+            <ShareRow key={s.id} share={s} canManage={status.data!.canManage} busy={busy} onAct={(m) => act(s.id, m)} />
           ))}
         </ul>
       )}
@@ -258,6 +276,7 @@ export function ShareBlock({ rec }: { rec: RecordingSummary }) {
         <PreviewPanel
           preview={preview}
           accountId={accountId!}
+          autoRetention={!!auto.data?.enabled}
           busy={busy}
           onPublished={() => (setPreview(null), shares.reload())}
           onCancel={() => setPreview(null)}
@@ -312,6 +331,34 @@ function AuthorizationBlock({ onChanged }: { onChanged: () => void }) {
   );
 }
 
+/**
+ * Réglage du responsable (R-31, ADK9-7) : quand il est actif, l'auteur peut porter une règle « automatique » au
+ * partage — la copie et le partage se retirent seuls à l'échéance ; quand il est retiré, seules les publications
+ * suivantes sont concernées (les partages « automatique » existants se retirent quand même, règle portée).
+ */
+function AutoRetentionBlock() {
+  const auto = useQuery(() => call('recordingShares.autoRetention'), [], shareNotices);
+  const { busy, error, run } = useRunner();
+  if (auto.data === undefined) return null;
+  const a = auto.data;
+  return (
+    <fieldset className="recordings-box" data-share-auto-retention="">
+      <legend>Application automatique de la conservation (responsable)</legend>
+      <p className="small">
+        {a?.enabled
+          ? `Activée le ${formatDateTime(a.setAt)} : l’auteur peut porter « automatique » à la conservation d’un partage.`
+          : a
+            ? `Désactivée le ${formatDateTime(a.setAt)} : la conservation d’un partage se retire par une application explicite.`
+            : 'Jamais réglée : la conservation d’un partage se retire par une application explicite (comportement par défaut).'}
+      </p>
+      <ErrorBanner error={error} />
+      <Button size="sm" disabled={busy} onClick={() => run(async () => void (await call('recordingShares.setAutoRetention', { enabled: !(a?.enabled ?? false) }), auto.reload()))}>
+        {a?.enabled ? 'Désactiver l’application automatique' : 'Activer l’application automatique'}
+      </Button>
+    </fieldset>
+  );
+}
+
 function GrantRow({ grant, canManage, busy, onDecide }: { grant: RecordingShareGrant; canManage: boolean; busy: boolean; onDecide: (accepted: boolean) => void }) {
   return (
     <li>
@@ -332,11 +379,13 @@ function GrantRow({ grant, canManage, busy, onDecide }: { grant: RecordingShareG
   );
 }
 
-function ReceivedCopyRow({ copy, busy, onRead }: { copy: RecordingShareCopy; busy: boolean; onRead: () => void }) {
+function ReceivedCopyRow({ copy, canManage, busy, onRead, onRetire }: { copy: RecordingShareCopy; canManage: boolean; busy: boolean; onRead: () => void; onRetire: () => void }) {
+  const due = copy.state === 'held' && !!copy.retentionDueAt && copy.retentionDueAt <= new Date().toISOString();
   return (
     <li>
-      <Badge tone={copy.state === 'held' ? 'success' : 'neutral'}>{COPY_STATE_LABELS[copy.state]}</Badge> transcription partagée le {formatDateTime(copy.sharedAt)}
+      <Badge tone={copy.state === 'held' && !due ? 'success' : 'neutral'}>{due ? 'échue' : COPY_STATE_LABELS[copy.state]}</Badge> transcription partagée le {formatDateTime(copy.sharedAt)}
       {copy.meetingDate ? ` — réunion du ${copy.meetingDate}` : ''}
+      {copy.retentionDueAt ? ` — conservation jusqu’au ${formatDateTime(copy.retentionDueAt)}` : ''}
       {copy.receivedAt ? ` — reçue le ${formatDateTime(copy.receivedAt)}` : ''}
       {copy.notice ? ` — ${copy.notice}` : ''}
       {copy.state === 'held' && (
@@ -344,6 +393,11 @@ function ReceivedCopyRow({ copy, busy, onRead }: { copy: RecordingShareCopy; bus
           <Button size="sm" disabled={busy} onClick={onRead}>
             Lire
           </Button>
+          {due && canManage && (
+            <Button size="sm" disabled={busy} onClick={onRetire}>
+              Retirer la copie échue
+            </Button>
+          )}
         </span>
       )}
     </li>
@@ -377,6 +431,7 @@ export function SharesSection({ projectId }: { projectId: string }) {
       </p>
       <ErrorBanner error={error ?? grants.error ?? shares.error ?? received.error} />
       {canManage && <AuthorizationBlock onChanged={() => grants.reload()} />}
+      {canManage && <AutoRetentionBlock />}
       <fieldset className="recordings-box">
         <legend>Demandes d’autorisation</legend>
         {(grants.data ?? []).length === 0 ? (
@@ -405,6 +460,7 @@ export function SharesSection({ projectId }: { projectId: string }) {
               <ShareRow
                 key={s.id}
                 share={s}
+                canManage={canManage}
                 busy={busy}
                 onAct={(m) =>
                   run(async () => {
@@ -427,11 +483,18 @@ export function SharesSection({ projectId }: { projectId: string }) {
               <ReceivedCopyRow
                 key={c.shareId}
                 copy={c}
+                canManage={canManage}
                 busy={busy}
                 onRead={() =>
                   run(async () => {
                     const r = await call('recordingShares.content', { shareId: c.shareId });
                     setText({ title: r.meetingTitle, date: r.meetingDate, body: r.text });
+                  })
+                }
+                onRetire={() =>
+                  run(async () => {
+                    await call('recordingShares.retireNow', { shareId: c.shareId });
+                    received.reload();
                   })
                 }
               />
