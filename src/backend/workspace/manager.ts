@@ -113,7 +113,10 @@ export class WorkspaceManager {
 
   private createIn(directory: string, name: string, actor: Actor): WorkspaceSession {
     const paths = workspacePaths(directory);
-    let createdDir = false;
+    // Premier dossier créé par cette tentative (mkdir récursif le rend) : en cas d'échec, toute la chaîne créée ici
+    // est retirée, jamais un dossier préexistant (revue MC66-CO-4) — même règle que la restauration
+    // (`backup/archive.ts`).
+    let createdRoot: string | undefined;
     if (existsSync(directory)) {
       if (!statSync(directory).isDirectory()) throw new PosError('WORKSPACE_EXISTS', 'Un fichier porte déjà ce nom.', { directory });
       if (existsSync(paths.manifest)) throw new PosError('WORKSPACE_EXISTS', 'Un espace de travail existe déjà dans ce dossier.', { directory });
@@ -121,16 +124,19 @@ export class WorkspaceManager {
         throw new PosError('WORKSPACE_EXISTS', 'Le dossier choisi n’est pas vide. Choisissez un dossier vide ou un nouveau dossier.', { directory });
       }
     } else {
-      mkdirSync(directory, { recursive: true });
-      createdDir = true;
+      createdRoot = mkdirSync(directory, { recursive: true });
     }
 
     let db: Db | null = null;
     let lock: WorkspaceLock | null = null;
+    // Dans un dossier préexistant (vide, vérifié ci-dessus), ce que la tentative y a laissé : dossier `files/`
+    // créé ici (mkdir rend le nom seulement s'il l'a créé), manifeste posé ici.
+    let filesCreated: string | undefined;
+    let manifestWritten = false;
     try {
       const now = this.now();
       lock = WorkspaceLock.acquire(paths.lock, this.opts.appVersion, now, { user: actor.name });
-      mkdirSync(paths.files, { recursive: true });
+      filesCreated = mkdirSync(paths.files, { recursive: true });
       db = new SqliteDb(paths.db);
       migrate(db, this.migrations(), this.opts.appVersion, now);
       const manifest: WorkspaceManifest = { format: WORKSPACE_FORMAT, formatVersion: WORKSPACE_FORMAT_VERSION, id: newId(), createdAt: now };
@@ -150,13 +156,29 @@ export class WorkspaceManager {
       const tmp = `${paths.manifest}.tmp`;
       writeFileSync(tmp, JSON.stringify(manifest, null, 2), 'utf8');
       renameSync(tmp, paths.manifest);
+      manifestWritten = true;
       const session = this.startSession(db, directory, actor, lock);
       session.tx(() => session.record({ projectId: null, entityKind: 'workspace', entityId: manifest.id, action: 'created', data: { name: name.trim() } }));
       return session;
     } catch (e) {
       db?.close();
       lock?.release();
-      if (createdDir) rmSync(directory, { recursive: true, force: true });
+      // Nettoyage borné à la tentative (revue MC66-CO-4) : la chaîne de dossiers qu'elle a créée, ou, dans un
+      // dossier préexistant, seulement les éléments qu'elle y a laissés — un nouvel essai au même endroit n'est
+      // alors pas refusé « dossier pas vide ». Jamais un dossier ni un fichier préexistant.
+      if (createdRoot) {
+        rmSync(createdRoot, { recursive: true, force: true });
+      } else {
+        if (filesCreated) rmSync(filesCreated, { recursive: true, force: true });
+        // Dossier vérifié vide avant la tentative : la base et le manifeste provisoire ne peuvent venir que
+        // d'elle (ouverture de la base refusée en cours de route possible).
+        rmSync(paths.db, { force: true });
+        rmSync(`${paths.db}-journal`, { force: true });
+        rmSync(`${paths.db}-wal`, { force: true });
+        rmSync(`${paths.db}-shm`, { force: true });
+        rmSync(`${paths.manifest}.tmp`, { force: true });
+        if (manifestWritten) rmSync(paths.manifest, { force: true });
+      }
       throw e;
     }
   }
