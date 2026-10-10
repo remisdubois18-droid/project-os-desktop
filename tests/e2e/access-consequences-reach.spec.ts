@@ -99,7 +99,7 @@ async function chooseAccount(page: Page, name: string) {
   await expect(page.getByTestId('access-current-account')).toHaveText(name);
 }
 
-/** Relie la réunion `meetingId` au compte `accountId` (invitation R-48 — la liaison n'a pas d'écran dédié). */
+/** Relie la réunion `meetingId` au compte `accountId` (invitation R-48 — par l'API ; l'écran dédié existe depuis CH-53 dans « Préparation » et « Tenue »). */
 async function inviteAccount(page: Page, projectName: string, meetingTitle: string, accountName: string) {
   const projects = await invoke<{ id: string; name: string }[]>(page, 'projects.list', {});
   const projectId = projects.find((p) => p.name === projectName)!.id;

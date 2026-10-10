@@ -1,111 +1,17 @@
 /** Tenue (UC-30) : participants et présence, notes par point et générales, points incertains, pièces jointes. */
 import { useState, type FormEvent } from 'react';
-import { ATTENDANCES, type AgendaPoint, type Attachment, type Attendance, type MeetingDetail } from '../../../core/contracts/api/meetings';
+import { type AgendaPoint, type Attachment, type MeetingDetail } from '../../../core/contracts/api/meetings';
 import { call, hasBridge } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { plural } from '../../components/text';
 import { Badge, Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import type { ProjectContext } from '../types';
-import { ATTENDANCE_LABELS, formatSize, useRecoverableText, useRunner } from './common';
+import { formatSize, useRecoverableText, useRunner } from './common';
+import { Participants } from './Participants';
 import { RecoveredBanner } from './RecoveredBanner';
 import { ProposalDialog } from './ProposalDialog';
 
 type ProposalSource = { agendaId?: string; label: string; excerpt: string };
-
-function Participants({ detail }: { detail: MeetingDetail }) {
-  const [name, setName] = useState('');
-  const [role, setRole] = useState('');
-  const [attendance, setAttendance] = useState<Attendance>('present');
-  const { run, error, busy } = useRunner();
-  const editable = detail.editable.content;
-  const add = async (e: FormEvent) => {
-    e.preventDefault();
-    const r = await run(() => call('meetings.addParticipant', { meetingId: detail.meeting.id, name, attendance, ...(role.trim() ? { role } : {}) }));
-    if (r) {
-      setName('');
-      setRole('');
-    }
-  };
-  return (
-    <section className="meetings-block" aria-labelledby="meetings-participants-h">
-      <h3 id="meetings-participants-h">Participants</h3>
-      <ErrorBanner error={error} />
-      {detail.participants.length === 0 ? (
-        <p className="muted">Aucun participant renseigné.</p>
-      ) : (
-        <table className="table meetings-participants">
-          <thead>
-            <tr>
-              <th scope="col">Nom</th>
-              <th scope="col">Rôle</th>
-              <th scope="col">Présence</th>
-              <th scope="col">
-                <span className="sr-only">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {detail.participants.map((p) => (
-              <tr key={p.id} data-participant={p.name}>
-                <td>{p.name}</td>
-                <td>{p.role ?? '—'}</td>
-                <td>
-                  <label className="sr-only" htmlFor={`meetings-att-${p.id}`}>
-                    Présence de {p.name}
-                  </label>
-                  <select
-                    id={`meetings-att-${p.id}`}
-                    value={p.attendance}
-                    disabled={!editable || busy}
-                    onChange={(e) => void run(() => call('meetings.updateParticipant', { id: p.id, attendance: e.target.value as Attendance }))}
-                  >
-                    {ATTENDANCES.map((a) => (
-                      <option key={a} value={a}>
-                        {ATTENDANCE_LABELS[a]}
-                      </option>
-                    ))}
-                  </select>
-                </td>
-                <td>
-                  {editable && (
-                    <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run(() => call('meetings.removeParticipant', { id: p.id }))} aria-label={`Retirer ${p.name}`}>
-                      Retirer
-                    </Button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      {editable && (
-        <form className="meetings-inline-form" onSubmit={add}>
-          <div>
-            <label htmlFor="meetings-part-name">Nom du participant</label>
-            <input id="meetings-part-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} />
-          </div>
-          <div>
-            <label htmlFor="meetings-part-role">Rôle (facultatif)</label>
-            <input id="meetings-part-role" value={role} onChange={(e) => setRole(e.target.value)} maxLength={200} />
-          </div>
-          <div>
-            <label htmlFor="meetings-part-att">Présence</label>
-            <select id="meetings-part-att" value={attendance} onChange={(e) => setAttendance(e.target.value as Attendance)}>
-              {ATTENDANCES.map((a) => (
-                <option key={a} value={a}>
-                  {ATTENDANCE_LABELS[a]}
-                </option>
-              ))}
-            </select>
-          </div>
-          <Button type="submit" disabled={busy || !name.trim()}>
-            Ajouter le participant
-          </Button>
-        </form>
-      )}
-    </section>
-  );
-}
 
 function PointNotes({ point, index, editable, onPropose }: { point: AgendaPoint; index: number; editable: boolean; onPropose: (s: ProposalSource) => void }) {
   const text = useRecoverableText(`notes:${point.id}`, point.notes);
