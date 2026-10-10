@@ -95,6 +95,14 @@ CTRL, qui n'en est pas l'auteur. Une recette Electron et un `verify` ne tournent
 - 2026-10-07 vers 22:10Z : revue CTRL (`063d66f5`) terminée — MC90 et K-L1a conformes ; N et M conformes avec réserve. Deux écarts : **EC-62** (empreintes de `connectors.0004`, `extensions.0008`, `connectors.0005` absentes de `migrations-frozen.test.ts`) **corrigé dans la foulée** — trois empreintes ajoutées à `INTEGRATED`, essai 62 réussis ; **EC-63** (`check-overlaps` aveugle aux branches `devin/*` : résolution par la colonne « Branche » du registre qui vise `claude/chantier-*` ; compensation = relecture complète des diffs + liste des fichiers autorisés) ouvert, consigné dans `ECARTS.md`. Rapport versé `.git/devin-parallel/ctrl-afef7f9ea98c/rapport-revue.txt`.
 - 2026-10-07 vers 23:05Z : E1 corrigé et vérifié sous Git bash (`5a8cc062`) ; EC-61 : limite écrite à l'écran d'export (`BackupPage.tsx`) et dans `STATUS.md` UC-03 (`39b8add7`) ; agent de fond `0ea26ce3` lancé pour la consolidation documentaire (fiches P et R, guide) sur `devin/docs-consolidation-local`.
 
+
+### Intégrations de la vague (moment C, revue coordination) — 2026-10-10
+
+- **CH-60 (EC-58)** `f8af5208` → fusion `40acf1bb` : zone respectée (8 fichiers imports/connectors/essais seulement) ; conflit de registre résolu en gardant les annotations exactes ; assemblage : tsc 0, 22/22 essais de zone rejoués verts.
+- **CH-62 (EC-60)** `c1f2a388` → fusion `3ea18725` : zone respectée (6 fichiers workspace/backup/essais) ; assemblage : tsc 0, 20/20 essais + 1 saut Windows attendu.
+- **CH-66 (EC-12)** `63ee636a` → fusion `ebb47453` : zone respectée (ECHELLES.md + 3 `recommended.ts`) ; conflits de consignation résolus (annotations des agents conservées — exactes) ; assemblage : tsc 0, 69/69 essais de zone verts. Limite notée par l'agent : ECHELLES.md non relié depuis un écran (lot UI futur) ; `FieldInput.tsx:26` pose un `aria-describedby` vers un id inexistant (préexistant, signalé).
+- **CH-65 (EC-19)** : agent encore en cours dans `project-os-wt/ec-19` (optimisation portefeuille, 4 fichiers modifiés non commités à ce point).
+
 ## Vague 3 — 2026-10-08 05:48Z (11 agents natifs en parallèle)
 
 Assemblage de référence `0dfc8e88` (devin/preparation-locale, verify ~3 000 en cours). Chaque agent : worktree, branche, attributions propres. Verify complet réservé à l'agent Q et à l'assemblage par l'orchestrateur.
