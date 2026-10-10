@@ -1,0 +1,5 @@
+{
+  "Stop": [
+    { "matcher": "", "hooks": [ { "type": "command", "command": "node .devin/hooks/relance.mjs", "timeout": 10 } ] }
+  ]
+}

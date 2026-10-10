@@ -35,6 +35,14 @@ Ne fusionner aucune branche automatiquement au seul motif qu'elle contient davan
 Les profils et espaces créés par le lanceur sont des données de développement locales, exclues de Git.
 Ne jamais utiliser les espaces personnels du propriétaire pour les tests ; ne pas supprimer `.git/devin-local/espaces`.
 
+## Relance automatique (hook Stop)
+
+Un hook Devin CLI `Stop` (`.devin/hooks.v1.json` → `.devin/hooks/relance.mjs`) relance la session quand Devin s'arrête.
+Il lit `docs/coordination/FILE_ATTENTE.md` : `- [ ]` = lot en attente, `- [x]` = fait, `- [!]` = bloqué (décision humaine requise).
+La relance est limitée à 5 passages par session (env `DEVIN_RELANCE_MAX`), compteur dans `.git/devin-local/relance/<session_id>.count`.
+Elle s'interrompt aussi dès qu'une ligne `- [!]` existe, ou si le fichier `.git/devin-local/relance/STOP` existe (coupe-circuit manuel).
+Avant d'ouvrir un lot : consigner le lot clos dans `SUIVI_LOCAL.md`, cocher sa ligne `- [x]`, appliquer `docs/chantiers/controle/PROCEDURE.md`.
+
 ## Restitution
 
 Exécuter réellement les vérifications et distinguer les tests réussis, échoués, ignorés et non exécutés.
