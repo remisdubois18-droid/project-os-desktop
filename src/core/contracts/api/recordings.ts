@@ -134,7 +134,23 @@ export const recordingsParams = {
    * avant sa réception, l'accord d'enregistrement a été retiré ou refusé (même redonné depuis) ou l'audio supprimé par
    * la conservation ; trace `discarded` ou `failed` avec la cause en donnée (`cause`).
    */
-  'recordings.transcribe': z.strictObject({ ...sendInput, fingerprint: z.string().min(1).max(128), consent: z.literal(true) }),
+  'recordings.transcribe': z.strictObject({
+    ...sendInput,
+    fingerprint: z.string().min(1).max(128),
+    consent: z.literal(true),
+    /**
+     * Moteur embarqué seulement (`local-sherpa`, R-34) : l'audio décodé par l'écran en WAV PCM 16 bits mono 16 kHz
+     * (borné par `LOCAL_STT_MAX_WAV_BYTES`), écrit dans le dossier des enregistrements le temps de la transcription,
+     * puis effacé. Refusé pour un moteur externe ; exigé pour un moteur embarqué.
+     */
+    decodedWav: z.instanceof(Uint8Array).optional(),
+  }),
+  /**
+   * Octets de l'audio d'un enregistrement (décodage pour le moteur embarqué, R-34) : lus après les mêmes contrôles
+   * de dossier, de taille et d'empreinte que la remise au moteur ; aucun accord d'envoi requis — aucune donnée ne
+   * quitte le poste (l'accord reste exigé à la transcription, jeton à usage unique).
+   */
+  'recordings.audioData': z.strictObject({ recordingId: idSchema }),
   /**
    * Remise de l'audio contre le jeton d'un accord d'envoi (appelée par `providers.transcribe`, toujours permise :
    * l'autorisation est portée par le jeton). Contrôles, dans cet ordre : jeton valable une seule fois, pour cet
@@ -300,10 +316,19 @@ export interface RecordingConsentState {
   by: string | null;
 }
 
+/** Octets de l'audio d'un enregistrement (moteur embarqué : décodage côté écran, R-34). */
+export interface RecordingAudioData {
+  fileName: string;
+  mimeType: string;
+  size: number;
+  sha256: string;
+  data: Uint8Array;
+}
+
 export interface SendPreview {
   recording: { id: string; fileName: string; mimeType: string; size: number };
   recordingConsent: RecordingConsentState;
-  config: { id: string; label: string; providerLabel: string; model: string; destination: string; sendsOutside: boolean };
+  config: { id: string; label: string; providerLabel: string; model: string; destination: string; sendsOutside: boolean; embedded: boolean };
   language: string | null;
   /** Genres de données envoyées. */
   dataSent: string[];
@@ -391,6 +416,7 @@ export interface RecordingsResults {
   'recordings.importAudio': RecordingSummary;
   'recordings.list': RecordingSummary[];
   'recordings.previewSend': SendPreview;
+  'recordings.audioData': RecordingAudioData;
   'recordings.transcribe': TranscriptDetail;
   'recordings.redeemSendConsent': RedeemedSend;
   'recordings.startCapture': CaptureStarted;

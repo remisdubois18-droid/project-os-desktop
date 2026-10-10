@@ -45,9 +45,10 @@ test('fournisseur local simulé : test, activation consentie, assistant, proposi
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
     await nav.getByRole('button', { name: 'Fournisseurs', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Fournisseurs', exact: true })).toBeVisible();
-    // Badges courts (guide du ton, règle 6 ; demande U-4) : « Conçu », « Testé sur serveur simulé ».
-    await expect(page.locator('[data-provider="transcription-local"] .badge')).toHaveText('Conçu');
-    await expect(page.locator('[data-provider="transcription-local"]').getByRole('button')).toHaveCount(0);
+    // Badges courts (guide du ton, règle 6 ; demande U-4). Moteur local (R-34) : implémenté, « Testé (tests
+    // automatisés du dépôt) », configurable — son parcours complet est dans `local-stt.spec.ts` (moteur factice).
+    await expect(page.locator('[data-provider="transcription-local"] .badge')).toHaveText('Testé (tests automatisés du dépôt)');
+    await expect(page.locator('[data-provider="transcription-local"]').getByRole('button', { name: 'Configurer…' })).toBeVisible();
     await expect(page.locator('tr[data-provider="openai"] .badge')).toHaveText('Testé sur serveur simulé');
     await expect(page.locator('tr[data-connector-catalog="webdav"] .badge')).toHaveText('Testé sur serveur simulé');
     await expect(page.locator('tr[data-connector-catalog="caldav"] .badge')).toHaveText('Testé sur serveur simulé');
