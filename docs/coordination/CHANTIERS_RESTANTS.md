@@ -8,8 +8,8 @@
 
 | # | Chantier | Contenu | Dépendances | Taille | Statut |
 |---|---|---|---|---|---|
-| CH-L | Limites connues | Pagination `remoteHistory` ; quota `.copies` ; vérification MC11-N-3 | — | Petit | À faire |
-| CH-P | Partage | `publishProposals` (EC-54) ; `kind: 'audio'` ; `retention.automatic` | CH-L indépendant ; audio débloqué par C5 (livré) | Moyen | À faire |
+| CH-L | Limites connues | Pagination `remoteHistory` ; quota `.copies` ; vérification MC11-N-3 | — | Petit | **Livré** `b025e4a5` (intégration 5/5 ; MC11-N-3 confirmé résolu, 12/12) |
+| CH-P | Partage | `publishProposals` (EC-54) ; `kind: 'audio'` ; `retention.automatic` | CH-L indépendant ; audio débloqué par C5 (livré) | Moyen | CH-P3 **livré** `cdcd4608` (intégration 31/31) ; CH-P1 et CH-P2 à faire |
 | CH-T | Moteur de transcription local | sherpa-onnx + modèle dans l'installateur hors ligne (UC-31, R-34) | Réseau npm (vérifié OK) ; choix du modèle | Grand | À faire |
 | CH-V | Validation humaine multi-postes | Protocole de recette exécutable | Après stabilisation des lots ci-dessus | Transversal | À faire |
 
@@ -85,7 +85,35 @@ droit (déjà garanti par EC-46).
 
 ## CH-P — Partage
 
-### CH-P1 — `recordingShares.publishProposals` (EC-54)
+### CH-P1 — `recordingShares.publishProposals` (EC-54) — **LIVRÉ** (2026-10-10)
+
+Implanté : contrat capté `recordingShares.publishProposals { extractionId, projectId,
+proposals: [{ proposalId, targetTypeKey, payload: { title, fields } }] }` (20ᵉ méthode du
+contrat, catalogue accès `write` portée projet — le « droit de proposer » de chaque type est
+décidé dans le gestionnaire par les écritures de service au nom du compte qui publie) ;
+`providers.run` gagne `recordingGuard.defer` + issue `drafted` + `drafts` (migration
+`providers.0002` : la table propre au poste `provider_runs` est reconstruite pour admettre
+l'issue) ; `recording_extractions` gagne `state` (`created`/`to_publish`/`published`) et
+`drafts` (migration additive `recordings.0008`, propre au poste) ; `extractActions` passe
+`defer` en mode équipe → brouillons présentés (citation rangée dès l'extraction dans
+`recording_excerpts`, clé = `proposalId` du brouillon) ; `publishProposals` crée les
+propositions **en une transaction** (`s.proposals.create` avec `id` imposé = celui du
+brouillon, `sourceKind 'ai'`, `sourceId null`, mention à la place de la citation) — origine :
+extraction « à publier » relue + couverture exacte des brouillons (`already_published`,
+`drafts_mismatch`) ; rejeu : aucune table propre au poste, proposition déjà créée sautée ;
+refus partiel : une proposition refusée refuse tout, l'erreur la nomme ; écran : section
+« Propositions à publier dans l'équipe » + bouton « Publier » par extraction, message de
+résultat différencié ; mode individuel inchangé (`proposed`, création immédiate).
+
+Tests : intégration `recordings-shares` 33/33 (2 scénarios EC-54 : brouillons/publication/
+doublons/refus partiel nommé ; compte sans droit de proposer → FORBIDDEN, extraction intacte) ;
+intégration `recordings-excerpts` 11/11 (deux postes réels : proposition répliquée avec le
+même identifiant, mention, citation absente des tables répliquées, de `sync_ops`, du point et
+du poste B ; extractions absentes de B) ; `recordings` (extraction individuelle inchangée),
+`access-recordings`/`access-precisions-m` 8/8 ; unit : contrat-k14 20/20, déclaration+accès
+15/15 ; unit-web OK ; typecheck 0 erreur ; e2e partages 2/2.
+
+<details><summary>Diagnostic d'origine</summary>
 
 **État constaté.** Conception complète (`docs/chantiers/M-fournisseurs.md` § « EC-54 ») :
 en mode équipe, `recordings.extractActions` crée les propositions par l'appel imbriqué
@@ -112,6 +140,8 @@ publication refusée ; publication rejouée deux fois → pas de doublon ; mode 
 **Vérifications.** intégration deux postes (harnais `recordings-shares.test.ts`), unit-web de
 l'écran, recherche brute des citations.
 
+</details>
+
 ### CH-P2 — Partage audio (`kind: 'audio'`)
 
 **État constaté.** Contrat : `RECORDING_SHARE_KINDS = ['transcript']`, `publish` refuse
@@ -133,7 +163,26 @@ consentement retiré → même comportement que la transcription.
 
 **Vérifications.** intégration deux postes audio, e2e de l'écran, limites de taille.
 
-### CH-P3 — `retention.automatic`
+### CH-P3 — `retention.automatic` — **LIVRÉ `cdcd4608`** (2026-10-10)
+
+Implanté : réglage du responsable (table répliquée `recording_share_auto_retention`, migration
+`recordings.0007`, `setAutoRetention` captée admin/espace — comme prescrit par MC34-MG-6) ;
+`publish` admet `automatic: true` à l'origine seulement quand le réglage est actif, la règle portée
+fait ensuite foi partout ; `retire` déposé dans la file du poste pour les partages `automatic`
+échus (`sweepRetentionDue` : à l'ouverture, sur notices `watchRetentionDue`, et en lecture
+opportuniste ; titulaire du jeton inconnu → rien déposé) ; `retireNow` lecture admin pour
+l'application explicite (`deadline_not_reached`, `not_active`) ; `autoRetention` lecture ;
+`RecordingShareCopy.retentionDueAt` (masquage identique à la date) ; écran : bloc du réglage
+responsable, case « automatique » au partage (visible si le réglage est actif), badges « échue »,
+bouton « Retirer la copie échue » (responsable). Décision réversible « pas encore disponible »
+levée (commentaire `shares.ts` remplacé par le contrôle réel).
+
+Tests : intégration 31/31 dont 4 scénarios nouveaux (réglage lu/idempotent/rejoué + refus tant
+qu'inactif ; balayage → file → exécution sous le titulaire ; `retireNow` ; règle portée tenue
+après retrait du réglage) ; unit 15/15 déclaration+accès ; unit-web 9/9 ; sync/extraits 151/151 ;
+e2e partages 2/2 ; typecheck 0 erreur.
+
+<details><summary>Détail du diagnostic d'origine</summary>
 
 **État constaté.** `retention_auto` est déjà stocké (`recording_shares`, défaut 0) mais `publish`
 refuse `automatic: true` (« pas encore disponible », choix réversible `shares.ts:559`). L'échéance
@@ -156,6 +205,8 @@ de l'auteur et propagé au point ; jamais retiré avant l'échéance ; `automati
 retrait automatique ; rejeu inchangé ; pas de retrait en double (refus `not_active` absorbé).
 
 **Vérifications.** intégration (horloge contrôlée) + unit sur la mise en file.
+
+</details>
 
 ---
 

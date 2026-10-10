@@ -214,6 +214,7 @@ export const recordingsModule: BackendModule = {
       'recordingShares.flagConsentWithdrawn': (p) => diverged(() => shares().flagConsentWithdrawn(p)),
       'recordingShares.retire': (p) => diverged(() => shares().retire(p)),
       'recordingShares.setAutoRetention': (p) => diverged(() => shares().setAutoRetention(p)),
+      'recordingShares.publishProposals': (p) => diverged(() => shares().publishProposals(p)),
       'recordingShares.authorization': () => shares().authorization(),
       'recordingShares.grants': (p) => shares().grants(p ?? {}),
       'recordingShares.list': (p) => shares().list(p ?? {}),

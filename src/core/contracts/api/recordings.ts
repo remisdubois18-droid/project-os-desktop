@@ -21,6 +21,7 @@
 import { z } from 'zod';
 import type { TranscriptionRequest, TranscriptionSegment } from '../../providers/catalog';
 import type { AssistantPreview, AssistantRunResult } from './providers';
+import type { FieldValues } from '../entities';
 import { idSchema, noParams, type ModuleApi } from './common';
 
 /** Taille maximale d'un fichier audio importé (octets), affichée avant l'import. */
@@ -228,6 +229,21 @@ export interface RecordingConsent {
   by: string;
 }
 
+/** Extraction d'actions d'une transcription, propre au poste (jamais répliquée). */
+export interface RecordingExtractionInfo {
+  id: string;
+  at: string;
+  by: string;
+  proposals: number;
+  /**
+   * `created` : propositions créées à l'extraction (mode individuel) ; `to_publish` : brouillons présentés, à publier
+   * par `recordingShares.publishProposals` (mode équipe, EC-54) ; `published` : publiés.
+   */
+  state: 'created' | 'to_publish' | 'published';
+  /** Brouillons (`to_publish`) : contenu complet repris tel quel dans les paramètres de publication ; vide sinon. */
+  drafts: { proposalId: string; targetTypeKey: string; title: string; fields: FieldValues }[];
+}
+
 export interface TranscriptSummary {
   id: string;
   recordingId: string;
@@ -242,7 +258,7 @@ export interface TranscriptSummary {
   createdBy: string;
   deletedAt: string | null;
   /** Extractions déjà faites pour cette version du texte. */
-  extractions: { id: string; at: string; by: string; proposals: number }[];
+  extractions: RecordingExtractionInfo[];
 }
 
 export interface RecordingSummary {
@@ -310,7 +326,7 @@ export interface TranscriptDetail extends TranscriptSummary {
 export interface ExtractionPreview {
   assistant: AssistantPreview;
   transcript: { id: string; version: number; characters: number; textSha256: string };
-  previous: { id: string; at: string; by: string; proposals: number }[];
+  previous: RecordingExtractionInfo[];
   recordingConsent: RecordingConsentState;
 }
 

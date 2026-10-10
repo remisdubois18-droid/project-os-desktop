@@ -24,6 +24,7 @@ import type { BackendModule, ModuleContext } from '../../src/backend/modules/typ
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { createSyncServer } from '../../src/backend/sync-server/server';
 import { authorizationSinces, decodeRecordingShareEnvelope, RECORDING_SHARE_CAPTURED_METHODS } from '../../src/core/contracts/api/recordingShares';
+import type { FieldValues } from '../../src/core/contracts/entities';
 import { newId } from '../../src/core/domain/ids';
 import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -168,6 +169,7 @@ describe('recordingShares.* : mode individuel', () => {
       ['recordingShares.requestGrant', { recordingId: rec.id, projectId: rec.projectId, meetingId: rec.meetingId }],
       ['recordingShares.decideGrant', { grantId: newId(), accepted: true }],
       ['recordingShares.publish', { recordingId: rec.id, projectId: rec.projectId, kind: 'transcript', version: 1, sizeBytes: 10, contentSha256: 'a'.repeat(64), coveringScope: 'future', authorizationRef: newId(), authorAccountId: newId(), retention }],
+      ['recordingShares.publishProposals', { extractionId: newId(), projectId: rec.projectId, proposals: [{ proposalId: newId(), targetTypeKey: 'action', payload: { title: 'T', fields: {} } }] }],
       ...['stop', 'stopAsManager', 'purge', 'purgeAsManager', 'flagConsentWithdrawn', 'retire'].map((m) => [`recordingShares.${m}`, shareRef] as [string, unknown]),
     ];
     expect(calls.map(([m]) => m).sort()).toEqual([...RECORDING_SHARE_CAPTURED_METHODS].sort());
@@ -1173,5 +1175,110 @@ describe('recordingShares.* : conservation automatique (R-31, ADK9-7 — réglag
     expect(sweepRetentionDue(a.requireSession())).toBe(1);
     expect(outbox().length).toBe(1);
     expect((await a.call('recordingShares.retire', { shareId: share.id })).state).toBe('retired');
+  }, 60_000);
+});
+
+describe('recordingShares.publishProposals : publication des propositions extraites (EC-54)', () => {
+  /** Espace équipe + transcription + assistant ; extraction en brouillons. */
+  async function ready() {
+    env = testEnv();
+    root = env.root;
+    const a = app('Camille');
+    const ctx = await space(a);
+    let c = await a.call('providers.create', { providerId: 'openai', baseUrl: assistant.base.openai, model: 'modele-simule-a' });
+    c = await a.call('providers.setKey', { id: c.id, key: KEY });
+    await a.call('providers.test', { id: c.id });
+    c = await a.call('providers.get', { id: c.id });
+    const assistantCfg = await a.call('providers.enable', { id: c.id, rev: c.rev, consent: true });
+    const extracted = async () => {
+      const { t } = await ctx.recording();
+      const input = { transcriptId: t.id, configId: assistantCfg.id, targetTypeKey: 'action' };
+      const ex = await a.call('recordings.previewExtraction', input);
+      const r = await a.call('recordings.extractActions', { ...input, fingerprint: ex.assistant.fingerprint });
+      const detail = await a.call('recordings.transcript', { id: t.id });
+      return { t, r, detail };
+    };
+    const paramsOf = (extractionId: string, drafts: { proposalId: string; targetTypeKey: string; title: string; fields: FieldValues }[]) => ({
+      extractionId,
+      projectId: ctx.projectId,
+      proposals: drafts.map((d) => ({ proposalId: d.proposalId, targetTypeKey: d.targetTypeKey, payload: { title: d.title, fields: d.fields } })),
+    });
+    return { a, db: a.requireSession().db, extracted, paramsOf, ...ctx };
+  }
+
+  it('brouillons présentés, publication en une opération, déjà publiée, brouillons modifiés, refus partiel nommé', async () => {
+    const { a, db, projectId, extracted, paramsOf } = await ready();
+    const { t, r } = await extracted();
+    // Extraction en équipe : propositions présentées, **pas** créées (EC-54).
+    expect(r.run.outcome).toBe('drafted');
+    expect(r.proposals).toEqual([]);
+    expect(r.drafts.map((d) => d.title)).toEqual(['Envoyer le compte rendu aux participants', 'Préparer le budget révisé']);
+    expect(await a.call('proposals.list', { projectId })).toEqual([]);
+    // La citation du texte est rangée sur le poste, clé du futur identifiant de proposition.
+    const first = r.drafts[0]!;
+    expect(db.get<{ excerpt: string }>('SELECT excerpt FROM recording_excerpts WHERE proposal_id = ?', first.proposalId)!.excerpt).toContain('TEXTE-PRIVE');
+    const extraction = (await a.call('recordings.transcript', { id: t.id })).extractions.find((x) => x.state === 'to_publish')!;
+    expect(extraction.drafts.map((d) => [d.title, d.targetTypeKey])).toEqual([
+      ['Envoyer le compte rendu aux participants', 'action'],
+      ['Préparer le budget révisé', 'action'],
+    ]);
+
+    // Brouillons modifiés ou incomplets : refus, rien n'est écrit.
+    const wrong = paramsOf(extraction.id, extraction.drafts);
+    wrong.proposals[0]!.proposalId = newId();
+    expect(await cause(a.call('recordingShares.publishProposals', wrong))).toBe('CONFLICT drafts_mismatch');
+    const subset = paramsOf(extraction.id, extraction.drafts.slice(0, 1));
+    expect(await cause(a.call('recordingShares.publishProposals', subset))).toBe('CONFLICT drafts_mismatch');
+    // Refus partiel (conception (v)) : le type de la 2e proposition n'existe pas — toute la publication est refusée,
+    // l'erreur nomme la proposition ; l'extraction reste à publier.
+    const badType = paramsOf(extraction.id, extraction.drafts);
+    badType.proposals[1]!.targetTypeKey = 'type_inexistant';
+    await expect(a.call('recordingShares.publishProposals', badType)).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/Proposition 2 sur 2/) });
+    expect(await a.call('proposals.list', { projectId })).toEqual([]);
+    expect((await a.call('recordings.transcript', { id: t.id })).extractions.find((x) => x.id === extraction.id)!.state).toBe('to_publish');
+
+    // Publication nominale : les deux propositions en une opération, identifiants des brouillons imposés.
+    const published = await a.call('recordingShares.publishProposals', paramsOf(extraction.id, extraction.drafts));
+    expect(published.proposals.map((x) => x.id)).toEqual(extraction.drafts.map((d) => d.proposalId));
+    expect(published.proposals.map((x) => [x.sourceKind, x.sourceId, x.status])).toEqual([
+      ['ai', null, 'pending'],
+      ['ai', null, 'pending'],
+    ]);
+    for (const p of published.proposals) expect(p.sourceExcerpt).toMatch(/enregistrement non partagé/);
+    expect((await a.call('recordings.transcript', { id: t.id })).extractions.find((x) => x.id === extraction.id)!.state).toBe('published');
+    // Ni citation ni texte de transcription dans la ligne répliquée.
+    expect(JSON.stringify(published.proposals)).not.toContain('TEXTE-PRIVE');
+    // Déjà publiée : refus, aucune proposition en double.
+    expect(await cause(a.call('recordingShares.publishProposals', paramsOf(extraction.id, extraction.drafts)))).toBe('CONFLICT already_published');
+    expect(await a.call('proposals.list', { projectId })).toHaveLength(2);
+    // Extraction et brouillons : propres au poste (jamais répliqués).
+    expect(db.get<{ state: string }>('SELECT state FROM recording_extractions WHERE id = ?', extraction.id)!.state).toBe('published');
+  }, 60_000);
+
+  it('compte sans le droit de proposer sur le type : publication refusée, erreur nommée', async () => {
+    const { a, projectId, extracted, paramsOf } = await ready();
+    const { t, r } = await extracted();
+    expect(r.run.outcome).toBe('drafted');
+    const extraction = (await a.call('recordings.transcript', { id: t.id })).extractions.find((x) => x.state === 'to_publish')!;
+    // Lou : lecture de l'espace + la capacité `publishProposals`, SANS `proposals.create` — l'appel est admis, la
+    // décision « droit de proposer » des écritures de service (D3-3) refuse la première proposition.
+    const owner = (await a.call('access.status', undefined)).currentAccount!;
+    const lou = await a.call('access.createAccount', { name: 'Lou' });
+    const role = await a.call('access.createRole', {
+      name: 'Sans proposition',
+      permissions: [
+        { grant: { kind: 'nature' as const, nature: 'read' as const }, scope: { kind: 'workspace' as const } },
+        { grant: { kind: 'capability' as const, method: 'recordingShares.publishProposals' }, scope: { kind: 'workspace' as const } },
+      ],
+    });
+    await a.call('access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'workspace' } });
+    await a.call('access.selectAccount', { accountId: lou.id });
+    const res = await a.call('recordingShares.publishProposals', paramsOf(extraction.id, extraction.drafts)).then(() => 'OK', (e: { code?: string; message?: string }) => `${e.code} ${e.message}`);
+    expect(res).toMatch(/FORBIDDEN.*Proposition 1 sur 2|Proposition 1 sur 2.*FORBIDDEN|FORBIDDEN/);
+    expect(await a.call('proposals.list', { projectId })).toEqual([]);
+    await a.call('access.selectAccount', { accountId: owner.id });
+    // Le propriétaire peut publier ensuite (l'extraction est restée à publier).
+    const published = await a.call('recordingShares.publishProposals', paramsOf(extraction.id, extraction.drafts));
+    expect(published.proposals).toHaveLength(2);
   }, 60_000);
 });

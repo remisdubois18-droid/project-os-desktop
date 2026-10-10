@@ -217,6 +217,17 @@ const INTEGRATED: Record<string, string> = {
   // `meeting_attachments` (clé (empreinte, projet) du contenu, remplie depuis meeting_details/items), index sha256
   // ; ALTER + UPDATE + CREATE INDEX dans le même `exec`, aucune lecture préalable (empreinte « lectures » identique).
   'meetings.0003_attachment_project': '3843ae1955d1d61ec4b4e0feffa6f5f56b798d324d3b0bae7d8d27989dd41cb2',
+  // Moment C local (2026-10-10, coordination, chantier partage CH-P3, commit `cdcd4608`) : réglage responsable de
+  // conservation automatique des partages — `recording_share_auto_retention`, table répliquée ; CREATE TABLE simple,
+  // aucune lecture (empreinte « lectures » identique).
+  'recordings.0007_share_auto_retention': 'ab75220eae9ba5e24cf2db0fcdee8763c15c37bf20467b7099b5c74802b2d773',
+  // Moment C local (2026-10-10, coordination, chantier partage CH-P1, EC-54) : brouillons d'extraction propres au
+  // poste — `recording_extractions` gagne `state` et `drafts` ; deux ALTER TABLE additifs, aucune lecture.
+  'recordings.0008_extraction_drafts': '0c06cd43eee0b1216a83c8485cda94652ba9b538f88db01ab4dda47ef79f12f0',
+  // Moment C local (2026-10-10, coordination, chantier partage CH-P1, EC-54) : issue `drafted` des envois
+  // d'assistant — `provider_runs` (propre au poste) reconstruite sans perte ; INSERT SELECT dans le même `exec`,
+  // aucune lecture préalable (empreinte « lectures » identique).
+  'providers.0002_run_drafted': 'd01c633bc1d893931a2be13563ced384831681ddfe11748de56512132f8a140e',
 };
 
 /**

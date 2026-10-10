@@ -23,7 +23,7 @@ import type { AssistantDefinition, AssistantKind } from '../../providers/assista
 import type { AssistantErrorKind, AssistantUsage, CapabilitySource, ModelCapabilityKey } from '../../providers/protocols';
 import { ASSISTANT_KINDS } from '../../providers/assistants';
 import { MODEL_CAPABILITY_KEYS } from '../../providers/protocols';
-import type { Proposal } from '../entities';
+import type { FieldValues, Proposal } from '../entities';
 import { idSchema, noParams, revSchema, type ModuleApi } from './common';
 
 const capabilitySchema = z.strictObject({
@@ -118,7 +118,17 @@ export const providersParams = {
      * `recordings.sendAllowed` avant CHAQUE partie et avant de créer les propositions ; retiré → envoi arrêté, rien de
      * reçu n'est conservé (M2R1-M-1, M2R1-M-2).
      */
-    recordingGuard: z.strictObject({ transcriptId: idSchema, consentId: idSchema }).optional(),
+    recordingGuard: z
+      .strictObject({
+        transcriptId: idSchema,
+        consentId: idSchema,
+        /**
+         * Mode équipe (EC-54) : les propositions ne sont **pas** créées ici — elles sont présentées (brouillons propres
+         * au poste, `drafts` du résultat), puis publiées par l'appel capté `recordingShares.publishProposals`.
+         */
+        defer: z.boolean().optional(),
+      })
+      .optional(),
   }),
   /**
    * Transcription d'un enregistrement par un moteur externe (mission 2, D2-7) : ne reçoit qu'une **référence**
@@ -224,7 +234,8 @@ export interface AssistantRun {
   destination: string;
   model: string;
   sentChars: number;
-  outcome: 'proposed' | 'failed';
+  /** `drafted` : brouillons rendus sans créer les propositions (mode équipe, EC-54 ; publication à part). */
+  outcome: 'proposed' | 'drafted' | 'failed';
   error: string | null;
   errorKind: AssistantErrorKind | null;
   proposalIds: string[];
@@ -232,9 +243,21 @@ export interface AssistantRun {
   usage: AssistantUsage | null;
 }
 
+/** Brouillon de proposition présenté sans être créé (mode équipe, EC-54) : publié par `recordingShares.publishProposals`. */
+export interface AssistantDraft {
+  /** Identifiant de la proposition à créer — celui porté par le brouillon (imposé à la publication). */
+  proposalId: string;
+  title: string;
+  fields: FieldValues;
+  /** Citation du texte envoyé : rangée dans `recording_excerpts` dès l'extraction, jamais dans la proposition. */
+  excerpt: string | null;
+}
+
 export interface AssistantRunResult {
   run: AssistantRun;
   proposals: Proposal[];
+  /** Brouillons quand `run.outcome === 'drafted'` ; vide sinon. */
+  drafts: AssistantDraft[];
 }
 
 export interface TranscribeResult {
