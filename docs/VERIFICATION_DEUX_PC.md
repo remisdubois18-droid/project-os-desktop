@@ -170,23 +170,12 @@ sur `127.0.0.1`, sans TLS), même horloge, même disque. Elle ne peut pas prouve
 ### 8. Réunion, invitée : sa réunion et rien d'autre
 
 - PC A : projet « Recette deux PC » → onglet **Réunions** → **Planifier une réunion** → Objet
-  « Réunion réseau » → **Planifier**. Inviter le compte `Léa` : **la liaison d'un participant à un
-  compte n'a pas d'écran dédié** (limite connue — même constat dans
-  `tests/e2e/access-consequences-reach.spec.ts`). Ouvrir la console :
-  application en développement → menu **Affichage → Outils de développement** ; application installée
-  → la fermer puis la relancer par `"<chemin>\Project OS.exe" --remote-debugging-port=8315` et ouvrir
-  `http://localhost:8315` dans un navigateur Chromium sur PC A, page « Project OS », onglet Console.
-  Exécuter :
-  ```js
-  const comptes = (await projectOs.invoke('access.accounts')).data;
-  const projets = (await projectOs.invoke('projects.list')).data;
-  const reunions = (await projectOs.invoke('meetings.list', { projectId: projets.find(p => p.name === 'Recette deux PC').id })).data;
-  const reunion = reunions.find(m => m.item.fields?.title === 'Réunion réseau');
-  await projectOs.invoke('meetings.addParticipant', { meetingId: reunion.item.id, accountId: comptes.find(a => a.name === 'Léa').id });
-  ```
-  Attendu de l'appel : `{ ok: true, data: … }`. Puis **Synchroniser maintenant**.
-  (Si la console n'est pas ouvrable : étape à classer FAIL « blocage produit », la suite reste
-  valable.)
+  « Réunion réseau » → **Planifier**. Ouvrir la réunion → section **Participants** (étape
+  « Préparation » ou « Tenue ») → **Inviter un membre de l’équipe** → choisir `Léa` → **Inviter le
+  membre**. Attendu : la ligne `Léa` porte le badge « Membre ». Puis **Synchroniser maintenant**.
+  (Écran ajouté par CH-53 — avant, la liaison n'avait pas d'écran dédié et passait par la console ;
+  si le sélecteur est absent, vérifier que l'espace est en équipe et que le compte courant peut
+  lister les comptes, sinon classer FAIL « blocage produit ».)
 - PC B : **Changer d'espace** (accueil) → **Rejoindre une équipe…** → même adresse, profil et
   empreinte → jeton de `Léa` → autre dossier vide (`Espace invité`) → **Rejoindre l'équipe** →
   **Membres et rôles → Choisir mon compte → `Léa` → Utiliser ce compte** → **Synchroniser
