@@ -46,7 +46,6 @@ import {
   POS_DELIVERIES_HEADER,
   POS_REASON_HEADER,
   MAX_PUSH_OPS,
-  SHARED_CONTENT_MAX_BYTES,
   pullResponseV2Schema,
   pushResponseSchema,
   identityResponseSchema,
@@ -731,7 +730,9 @@ export class SyncService {
     return new ContentFlows(
       this.s,
       this.modules,
-      (method, sha256, projectId, body) => this.pointRequest(method, contentPath(sha256, projectId), token, body, { timeoutMs: 60_000, maxBytes: SHARED_CONTENT_MAX_BYTES + 64 * 1024 }),
+      // Borne de transport commune (L4.7), comme les fichiers gérés : chaque module impose sa borne de producteur
+      // (`sharedContent.maxContentBytes`, défaut 4 Mio) ; le partage `audio` dépose jusqu'à ~96 Mio.
+      (method, sha256, projectId, body) => this.pointRequest(method, contentPath(sha256, projectId), token, body, { timeoutMs: 60_000, maxBytes: CONTENT_MAX_BYTES + 64 * 1024 }),
       // Lecture du projet décidée par le dispatcher (contrôle d'accès réel, état d'accès répliqué de ce poste), pour le
       // compte choisi seulement : les copies ne sont reçues que pour le compte choisi, titulaire confirmé du jeton.
       // Projets listés d'abord (résultat filtré par l'accès, aucun refus tracé), puis lecture du projet lui-même ; une
@@ -3236,7 +3237,9 @@ export class SyncService {
    * enregistrements (ADR-K8) ; aucune donnée n'est jamais mise dans le journal des opérations.
    */
   async putContent(bytes: Uint8Array, projectId: string): Promise<{ sha256: string; size: number }> {
-    if (bytes.length > SHARED_CONTENT_MAX_BYTES) throw new PosError('VALIDATION', `Contenu trop volumineux (limite : ${SHARED_CONTENT_MAX_BYTES} octets) : refusé avant l’envoi.`);
+    // Borne de transport commune : la borne propre à chaque partage est imposée par son module en amont
+    // (`sharedContent.maxContentBytes` et la borne de la sorte dans `recordingShares.publish`).
+    if (bytes.length > CONTENT_MAX_BYTES) throw new PosError('VALIDATION', `Contenu trop volumineux (limite : ${CONTENT_MAX_BYTES} octets) : refusé avant l’envoi.`);
     const sha256 = createHash('sha256').update(bytes).digest('hex');
     const res = await this.contentRequest('PUT', sha256, projectId, bytes);
     if (res.status !== 200) throw this.pointError(res.status, res.body);
@@ -3263,7 +3266,7 @@ export class SyncService {
       return await boundedFetch(
         via,
         { method, url, headers: { authorization: `Bearer ${token}`, ...(body ? { 'content-type': 'application/octet-stream' } : {}) }, ...(body ? { body } : {}) },
-        { timeoutMs: 120_000, maxBytes: SHARED_CONTENT_MAX_BYTES + 64 * 1024 },
+        { timeoutMs: 120_000, maxBytes: CONTENT_MAX_BYTES + 64 * 1024 },
       );
     } catch (e) {
       if (isPinMismatch(e)) throw new PosError('FORBIDDEN', PIN_MISMATCH_MESSAGE);
