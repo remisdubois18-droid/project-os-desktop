@@ -12,7 +12,7 @@ export const RECOMMENDED_ENVELOPE_FIELD: FieldDef = {
   label: 'Enveloppe budgétaire',
   type: 'number',
   min: 0,
-  description: 'Montant total alloué au projet (exemple).',
+  description: 'Budget maximum du projet, toutes dépenses confondues. Exemple : « 50 000 ».',
 };
 
 export const RECOMMENDED_BUDGET_TYPE: ObjectTypeDef = {
@@ -21,7 +21,7 @@ export const RECOMMENDED_BUDGET_TYPE: ObjectTypeDef = {
   pluralLabel: 'Lignes budgétaires',
   refPrefix: 'B',
   titleLabel: 'Objet de la dépense',
-  description: 'Dépense prévue, engagée puis réalisée ; son cycle d’achat est le workflow du type. Exemple modifiable.',
+  description: 'Dépense prévue, engagée puis réalisée. Exemple : « achat de licences ». Son cycle d’achat est le workflow du type ; exemple modifiable.',
   traits: ['cost'],
   workflow: 'achat',
   fields: [
@@ -29,6 +29,7 @@ export const RECOMMENDED_BUDGET_TYPE: ObjectTypeDef = {
       key: 'categorie',
       label: 'Catégorie',
       type: 'enum',
+      description: 'Famille de dépense, pour regrouper les lignes. Exemple : « Logiciel » pour un achat de licences.',
       options: [
         { key: 'materiel', label: 'Matériel' },
         { key: 'logiciel', label: 'Logiciel' },
@@ -37,20 +38,31 @@ export const RECOMMENDED_BUDGET_TYPE: ObjectTypeDef = {
         { key: 'autre', label: 'Autre' },
       ],
     },
-    { key: 'montant_prevu', label: 'Montant prévu', type: 'number', min: 0 },
-    { key: 'montant_engage', label: 'Montant engagé', type: 'number', min: 0 },
-    { key: 'montant_realise', label: 'Montant réalisé', type: 'number', min: 0 },
+    { key: 'montant_prevu', label: 'Montant prévu', type: 'number', min: 0, description: 'Somme prévue pour cette dépense, avant toute commande. Exemple : « 1 500 ».' },
+    {
+      key: 'montant_engage',
+      label: 'Montant engagé',
+      type: 'number',
+      min: 0,
+      description: 'Somme commandée mais pas encore payée. Exemple : bon de commande de 1 200 € signé.',
+    },
+    { key: 'montant_realise', label: 'Montant réalisé', type: 'number', min: 0, description: 'Somme réellement payée. Exemple : facture de 1 200 € réglée.' },
     {
       key: 'reste_a_engager',
       label: 'Reste à engager',
       type: 'number',
-      description: 'Calculé : montant prévu − montant engagé.',
+      description: 'Calculé : montant prévu − montant engagé. Exemple : 1 500 € prévus, 1 200 € commandés → 300 € restent à engager.',
       formula: { op: 'sub', args: [{ field: 'montant_prevu' }, { op: 'coalesce', args: [{ field: 'montant_engage' }, { value: 0 }] }] },
     },
-    { key: 'fournisseur', label: 'Fournisseur', type: 'text' },
-    { key: 'date_commande', label: 'Date de commande', type: 'date' },
-    { key: 'responsable', label: 'Responsable', type: 'person' },
-    { key: 'description', label: 'Description', type: 'longtext' },
+    { key: 'fournisseur', label: 'Fournisseur', type: 'text', description: 'Qui fournit le bien ou le service. Exemple : « Fournitures Durand ».' },
+    { key: 'date_commande', label: 'Date de commande', type: 'date', description: 'Date où la commande est passée. Exemple : « 12/10/2026 ».' },
+    { key: 'responsable', label: 'Responsable', type: 'person', description: 'Personne qui suit la dépense. Exemple : « Alex Durand ».' },
+    {
+      key: 'description',
+      label: 'Description',
+      type: 'longtext',
+      description: 'Précision sur la dépense. Exemple : « licences du logiciel de dessin pour l’équipe ».',
+    },
   ],
   roles: { date: 'date_commande', assignee: 'responsable', description: 'description' },
 };
@@ -81,7 +93,7 @@ export const RECOMMENDED_LOAD_FIELD: FieldDef = {
   label: 'Charge (j)',
   type: 'number',
   min: 0,
-  description: 'Charge estimée en jours, répartie entre la date de début et l’échéance.',
+  description: 'Durée de travail estimée, en jours, répartie entre la date de début et l’échéance. Exemple : « 3 » pour trois jours.',
 };
 
 export function recommendedFinanceBlock(actionTypeKey: string | null): FinanceConfig {

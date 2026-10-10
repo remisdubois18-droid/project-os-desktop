@@ -12,16 +12,21 @@ export const RECOMMENDED_RISK_TYPE: ObjectTypeDef = {
   label: 'Risque',
   pluralLabel: 'Risques',
   refPrefix: 'RQ',
-  description: 'Événement incertain qui pourrait affecter le projet. Exemple de configuration, modifiable dans le Studio.',
+  description: 'Événement incertain qui pourrait affecter le projet (par exemple, un retard de livraison). Configuration d’exemple, modifiable dans le Studio.',
   traits: ['risk'],
   workflow: 'risque',
   fields: [
-    { key: 'description', label: 'Description', type: 'longtext' },
+    {
+      key: 'description',
+      label: 'Description',
+      type: 'longtext',
+      description: 'Ce qui pourrait arriver et sa conséquence. Exemple : « retard de livraison d’un matériau, qui bloque la pose ».',
+    },
     {
       key: 'probabilite',
       label: 'Probabilité',
       type: 'enum',
-      description: 'Échelle d’exemple, de la plus faible à la plus forte.',
+      description: 'Chance que le risque arrive. Exemple : « Possible » pour un retard déjà arrivé sur un autre projet.',
       options: [
         { key: 'rare', label: 'Rare' },
         { key: 'possible', label: 'Possible' },
@@ -33,7 +38,7 @@ export const RECOMMENDED_RISK_TYPE: ObjectTypeDef = {
       key: 'impact',
       label: 'Impact',
       type: 'enum',
-      description: 'Échelle d’exemple, du plus faible au plus fort.',
+      description: 'Effet sur le projet si le risque arrive. Exemple : « Fort » si le retard bloque d’autres travaux.',
       options: [
         { key: 'faible', label: 'Faible' },
         { key: 'modere', label: 'Modéré' },
@@ -45,7 +50,7 @@ export const RECOMMENDED_RISK_TYPE: ObjectTypeDef = {
       key: 'criticite',
       label: 'Criticité',
       type: 'number',
-      description: 'Calculée : rang de la probabilité × rang de l’impact (1 à 16).',
+      description: 'Calculée : rang de la probabilité × rang de l’impact (1 à 16). Exemple : Possible (2) × Fort (3) = 6.',
       formula: {
         op: 'mul',
         args: [
@@ -58,6 +63,7 @@ export const RECOMMENDED_RISK_TYPE: ObjectTypeDef = {
       key: 'strategie',
       label: 'Stratégie de traitement',
       type: 'enum',
+      description: 'Façon de traiter le risque. Exemple : « Réduire » si vous pouvez commander le matériau plus tôt.',
       options: [
         { key: 'reduire', label: 'Réduire' },
         { key: 'eviter', label: 'Éviter' },
@@ -65,9 +71,14 @@ export const RECOMMENDED_RISK_TYPE: ObjectTypeDef = {
         { key: 'accepter', label: 'Accepter' },
       ],
     },
-    { key: 'plan_traitement', label: 'Plan de traitement', type: 'longtext' },
-    { key: 'proprietaire', label: 'Propriétaire', type: 'person' },
-    { key: 'echeance_traitement', label: 'Échéance du traitement', type: 'date' },
+    {
+      key: 'plan_traitement',
+      label: 'Plan de traitement',
+      type: 'longtext',
+      description: 'Actions concrètes pour appliquer la stratégie. Exemple : « commander le matériau deux semaines plus tôt ».',
+    },
+    { key: 'proprietaire', label: 'Propriétaire', type: 'person', description: 'Personne qui suit le risque. Exemple : « Alex Durand ».' },
+    { key: 'echeance_traitement', label: 'Échéance du traitement', type: 'date', description: 'Date limite pour traiter le risque. Exemple : « 05/11/2026 ».' },
   ],
   roles: { assignee: 'proprietaire', due: 'echeance_traitement', description: 'description' },
   rules: [
