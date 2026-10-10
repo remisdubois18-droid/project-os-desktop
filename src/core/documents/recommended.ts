@@ -16,13 +16,13 @@ export const RECOMMENDED_DOCUMENT_TYPE: ObjectTypeDef = {
   traits: ['document'],
   workflow: 'document',
   fields: [
-    { key: 'redacteur', label: 'Rédacteur', type: 'person', description: 'Personne qui écrit le document. Exemple : « Alex Durand ».' },
+    { key: 'redacteur', label: 'Rédacteur', type: 'person', description: 'Personne qui écrit le document — exemple : « Alex Durand ».' },
     { key: 'echeance', label: 'Échéance', type: 'date', description: 'Date limite de rédaction ou de validation. Exemple : « 19/10/2026 ».' },
     {
       key: 'description',
       label: 'Description',
       type: 'longtext',
-      description: 'Rôle ou contenu du document. Exemple : « note qui présente les objectifs du projet ».',
+      description: 'Rôle ou contenu du document — exemple : « note qui présente les objectifs du projet ».',
     },
   ],
   roles: { assignee: 'redacteur', due: 'echeance', description: 'description' },
