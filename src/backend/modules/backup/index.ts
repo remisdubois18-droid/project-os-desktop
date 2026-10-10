@@ -77,7 +77,10 @@ export async function backupBeforeMigrate(input: BeforeMigrateInput, now: Date =
     }
     // Refus du système (droits, chemin trop long, disque plein) : expliqué, jamais une erreur interne (revue MC78-CO-2) ;
     // le sous-dossier de la sauvegarde est nommé, la longueur du chemin citée seulement pour une cause liée au chemin
-    // (revue MC79-CO-9).
+    // (revue MC79-CO-9). Verbe neutre : l'échec peut venir de la lecture de l'espace, pas seulement de l'écriture
+    // (revue MC79-B-2). Pour une cause liée au chemin, la longueur constatée est dite d'abord : sinon le message
+    // commencerait par « le support a peut-être été retiré » alors que la cause réelle est le chemin (revue
+    // MC80-CO-5, information d'abord).
     const failure = systemFailure(e, input.directory, 'ouvert', false);
     const archived = PosError.is(e) && e.code === 'VALIDATION' ? e : null;
     if (failure || archived) {
@@ -86,11 +89,11 @@ export async function backupBeforeMigrate(input: BeforeMigrateInput, now: Date =
       const length = input.directory.length;
       const long =
         length > LONG_WORKSPACE_PATH && typeof code === 'string' && PATH_CAUSES.has(code)
-          ? ` Le chemin du dossier de l’espace est long (${length} caractères) et la sauvegarde écrit plus loin encore, dans « ${AUTO_BACKUP_DIR} » : déplacez l’espace plus près de la racine du disque.`
+          ? `Le chemin du dossier de l’espace est long (${length} caractères) et la sauvegarde écrit plus loin encore, dans « ${AUTO_BACKUP_DIR} » : déplacez l’espace plus près de la racine du disque. `
           : '';
       throw new PosError(
         'VALIDATION',
-        `La sauvegarde automatique préalable à la mise à jour de l’espace n’a pas pu être écrite dans son sous-dossier « ${AUTO_BACKUP_DIR} » : ouverture annulée, l’espace n’a pas été modifié. ${failure?.reason ?? archived?.message ?? ''}${long}`,
+        `La sauvegarde automatique préalable à la mise à jour de l’espace (sous-dossier « ${AUTO_BACKUP_DIR} ») n’a pas pu être menée : ouverture annulée, l’espace n’a pas été modifié. ${long}${failure?.reason ?? archived?.message ?? ''}`,
         {
           ...details,
           ...(failure ? { code: failure.code, ...(failure.code !== failure.reported ? { systemCode: failure.reported } : {}), message: e instanceof Error ? e.message : String(e) } : {}),
