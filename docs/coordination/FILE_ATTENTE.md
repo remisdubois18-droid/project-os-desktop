@@ -34,4 +34,4 @@ Coupe-circuit manuel : créer le fichier `.git/devin-local/relance/STOP` (le sup
 - [ ] CH-63 (EC-61) : limites écrites de l'export/sauvegarde (données de tous les comptes).
 - [ ] CH-64 (EC-49) : vérification de clôture (limite « parties binaires » écrite).
 - [ ] CH-65 (EC-19) : optimisation du premier calcul du portefeuille — branche `devin/ec-19-perf`.
-- [ ] CH-66 (EC-12) : `docs/ergonomie/ECHELLES.md` + exemples junior (risques, budget, documents) — branche `devin/ec-12-exemples`.
+- [x] CH-66 (EC-12) : `docs/ergonomie/ECHELLES.md` + exemples junior (risques, budget, documents) — branche `devin/ec-12-exemples` (clôturé le 2026-10-10, commit `63ee636a` : ECHELLES.md + descriptions d'exemples ; tsc 0 erreur, 234/234 tests de zone)
