@@ -28,7 +28,9 @@ relevées au serveur**. Y sont prouvés :
 
 De plus, le parcours e2e `team-setup.spec.ts` (jonction HTTPS avec épinglage, poste inscrit dans le
 coffre DPAPI réel) a été **exercé sous Windows** le 2026-10-07, et `npm run verify` complet passe
-sous Windows (3 097 tests, 108 e2e, 0 échec au commit `5aac9c15`).
+sous Windows sur cette branche (3 207 tests réussis / 72 ignorés / 0 échec ; 115 parcours e2e
+réussis / 1 ignoré ; installateur `dist:win` construit et inspecté, moteur de transcription local
+empaqueté vérifié en inférence réelle).
 
 ## b) Pourquoi deux PC restent nécessaires
 
@@ -250,6 +252,75 @@ sur `127.0.0.1`, sans TLS), même horloge, même disque. Elle ne peut pas prouve
 - PC B : **Synchroniser maintenant**.
 - Attendu : synchronisation ok à la **même adresse**, sans rien reconfigurer sur B.
 - ☐ PASS ☐ FAIL
+
+### 14. Moteur de transcription local : auto-test et transcription hors ligne (R-34)
+
+Critère de CH-T : depuis une installation propre, l'application transcrit un enregistrement **sans connexion ni
+service externe**.
+
+- PC A : menu **Fournisseurs** → ligne « Transcription locale — embarquée » → **Configurer…** : le dialogue n'a
+  ni adresse ni clé ; cliquer **Tester le moteur embarqué**.
+- Attendu : « Test réussi » avec les versions du moteur (sherpa-onnx, ONNX Runtime) — aucun réseau sollicité.
+- PC A : **Fermer**, puis **Activer…** sur la connexion « Transcription locale » : l'accord affiche « sur ce
+  poste / aucune donnée ne quitte le poste » ; cocher l'acceptation, **Activer**.
+- PC A : **couper le réseau** de PC A (Wi-Fi/carte désactivée — la preuve doit être hors ligne).
+- PC A : **Enregistrements** → projet et réunion de l'étape 8 → **Importer un fichier audio…** (un WAV/MP3
+  réel, en français si possible) → sur la carte : **Voir le traitement local** → l'aperçu indique
+  « ce poste (moteur embarqué, aucune donnée envoyée) » → cocher l'accord → **Transcrire sur ce poste**.
+- Attendu : la transcription s'affiche (texte et segments horodatés) **réseau coupé** ; la carte indique le
+  modèle « whisper-small-int8 » et la destination « ce poste ».
+- Noter : durée de l'audio et durée de la transcription (mesure de vitesse R-34 sur poste réel), qualité du
+  texte français obtenu, mémoire/consommation observables (Gestionnaire des tâches).
+- PC A : **rétablir le réseau**.
+- ☐ PASS ☐ FAIL — pièces : capture du résultat + mesures notées.
+
+### 15. Partage de la transcription entre postes (R-35)
+
+- PC A (compte responsable) : **Enregistrements** → section « Partage entre postes » : cocher **Autoriser le
+  partage des enregistrements à venir** → **Enregistrer l'autorisation** → **Synchroniser maintenant**.
+- PC A : sur la carte de l'enregistrement transcrit à l'étape 14 : **Demander l'autorisation de partager cet
+  enregistrement** ; dans « Demandes » : **Accepter** (le responsable décide) ; puis **Partager la
+  transcription.** → aperçu (portée, conservation éventuelle) → **Partager avec l'équipe** → **Synchroniser
+  maintenant**.
+- PC B : **Synchroniser maintenant** → **Enregistrements** : la copie reçue apparaît dans « Copies reçues »
+  (transcription v1, réunion d'origine) ; **Lire** affiche le texte reçu.
+- Attendu : le texte lu sur B est identique à celui transcrit sur A ; B n'a jamais eu le fichier audio ; le
+  journal de A trace la publication, celui de B la réception.
+- ☐ PASS ☐ FAIL
+
+### 16. Partage de l'audio entre postes (R-35, sorte audio)
+
+- PC A : sur la même carte : **Partager l'audio.** → aperçu « Audio — …(limite 96 Mo) » → **Partager avec
+  l'équipe** → **Synchroniser maintenant**.
+- PC B : **Synchroniser maintenant** → « Copies reçues » : la ligne **audio** est présente ; **Ouvrir** ouvre
+  le fichier matérialisé dans le lecteur du poste (le fichier reçu est identique à l'original).
+- Attendu : écoute possible sur B ; l'audio n'a transité que par le point (jamais en clair : HTTPS épinglé) ;
+  la copie reçue vit dans `files/recordings/share-copies/`.
+- ☐ PASS ☐ FAIL
+
+### 17. Conservation portée par le partage et arrêts
+
+- PC A : republier une transcription avec **une durée de conservation** (1 jour) + justification ; si le
+  responsable a activé « Application automatique de la conservation », cocher le retrait automatique.
+- PC B : synchroniser → la copie reçue indique sa date de fin de conservation.
+- Attendu : à l'échéance (le lendemain si la recette dure), la copie passe « copies retirées (conservation) »
+  sans action ; avant l'échéance, « Retirer la copie échue » refuse avec « L'échéance de conservation n'est
+  pas atteinte. »
+- PC A : **Arrêter le partage** sur l'un des partages → **Synchroniser maintenant** ; PC B : synchroniser →
+  la copie affiche « arrêté (copies gardées) » ; **purger** ensuite si souhaité : la copie disparaît de B à la
+  synchronisation suivante.
+- ☐ PASS ☐ FAIL — noter les états affichés des deux côtés.
+
+### 18. Propositions extraites d'une transcription en équipe (EC-54)
+
+- PC A : sur la transcription de l'étape 14, lancer l'assistant « Réunion — actions » si un fournisseur
+  assistant est activé (sinon étape non jouable : noter « non exécutée — aucun assistant activé »).
+- Attendu : les actions extraites apparaissent comme **brouillons à publier** (pas de proposition directe en
+  équipe) ; bouton « Publier les propositions ».
+- PC A : **Publier les propositions** → **Synchroniser maintenant**.
+- PC B : **Synchroniser maintenant** → onglet **Propositions** du projet : les propositions publiées sont
+  visibles, attribuées à l'auteur d'A.
+- ☐ PASS ☐ FAIL ou ☐ NON EXÉCUTÉE (assistant indisponible)
 
 ## Consignes de fin
 

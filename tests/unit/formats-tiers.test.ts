@@ -36,8 +36,21 @@ describe('fichiers d’essai tiers repris sous licence libre (R-44)', () => {
     expect(config['files']).toEqual([{ filter: ['dist/**/*', '!dist/**/*.map', 'package.json'] }]);
     const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as Record<string, unknown>;
     expect(pkg['build'], 'clé build de package.json').toBeUndefined();
+    // `extraResources` n'est permis que pour le moteur de transcription local (R-34/CH-T) : liste exhaustive des
+    // seules ressources hors asar autorisées (modèles, worker, runtime sherpa-onnx — aucun fichier d'essai possible).
+    const ALLOWED_EXTRA = new Set(['build/engine', 'dist/stt-worker.js', 'node_modules/sherpa-onnx-node', 'node_modules/sherpa-onnx-win-x64']);
+    const extras: unknown[] = [];
+    const collectExtras = (value: unknown) => {
+      if (Array.isArray(value)) value.forEach(collectExtras);
+      else if (value && typeof value === 'object') {
+        for (const [k, v] of Object.entries(value)) if (k === 'extraResources') extras.push(v); else collectExtras(v);
+      }
+    };
+    collectExtras(config);
+    const extraFroms = extras.flat().map((e) => (e && typeof e === 'object' ? (e as Record<string, unknown>)['from'] : null));
+    expect(extraFroms.every((f) => typeof f === 'string' && ALLOWED_EXTRA.has(f)), JSON.stringify(extraFroms)).toBe(true);
     // Toute autre clé d'inclusion, à n'importe quelle profondeur (plateformes `win`, `linux`, `nsis`…) : refusée.
-    const FORBIDDEN = new Set(['files', 'extraResources', 'extraFiles', 'asarUnpack', 'extraMetadata', 'extends']);
+    const FORBIDDEN = new Set(['files', 'extraFiles', 'asarUnpack', 'extraMetadata', 'extends']);
     const found: string[] = [];
     const walk = (value: unknown, path: string) => {
       if (Array.isArray(value)) value.forEach((v, k) => walk(v, `${path}[${k}]`));

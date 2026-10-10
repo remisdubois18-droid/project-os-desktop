@@ -13,7 +13,7 @@
  */
 import { createHash } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -23,6 +23,7 @@ import { createSyncServer } from '../../src/backend/sync-server/server';
 import { PosError } from '../../src/core/contracts/errors';
 import { guestMeetingDocumentSchema } from '../../src/core/contracts/api/meetings';
 import { partialItemDocumentSchema, SYNC_CAP_PARTIAL_V2, type PartialItemDocument, type PullResponseV2 } from '../../src/core/sync';
+import { readCopiesCacheMaxBytes } from '../../src/backend/modules/sync/service';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
@@ -209,6 +210,37 @@ describe('MC118b — copies v2, historique du point, contenus à la demande (REP
     expect(capped.source).toBe('point');
     expect(capped.events.length).toBe(attendu);
     expect(capped.events.every((e) => e.entityId === i1.id)).toBe(true);
+
+    // CH-56 : pagination `before`/`nextBefore` au-delà de 500 événements **autorisés** — 600 événements de plus
+    // sur l'objet de Lou (insérés après ceux de Zoé : les plus récents remplissent le premier lot brut de 500
+    // à eux seuls, ce qui force un `nextBefore` dès la première page).
+    for (let n = 200; n < 800; n++) {
+      pdb.run(`INSERT INTO events (id, at, actor_id, actor_name, project_id, entity_kind, entity_id, action, changes) VALUES (?, 't', NULL, 'Camille', ?, 'item', ?, 'items.update', '[]')`, `ev-lou-${n}`, alpha.id, i1.id);
+    }
+    const attendu2 = pdb.get<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE project_id = ? AND entity_id = ?`, alpha.id, i1.id)!.n;
+    expect(attendu2).toBeGreaterThan(500);
+    const page1 = (await b.x.call('sync.remoteHistory', { projectId: alpha.id, limit: 500 })) as { source: string; events: { id: string; seq: number; entityId: string }[]; nextBefore?: number };
+    expect(page1.source).toBe('point');
+    expect(page1.events.length).toBe(500);
+    expect(page1.nextBefore).toBeTypeOf('number');
+    // Page suivante : le reste, sans `nextBefore` (fin de l'historique autorisé), ordre descendant continu,
+    // aucune perte ni doublon, les événements de l'objet de Zoé toujours masqués.
+    const page2 = (await b.x.call('sync.remoteHistory', { projectId: alpha.id, limit: 500, before: page1.nextBefore })) as { source: string; events: { id: string; seq: number; entityId: string }[]; nextBefore?: number };
+    expect(page2.source).toBe('point');
+    expect(page2.events.length).toBe(attendu2 - 500);
+    expect(page2.nextBefore).toBeUndefined();
+    const all = [...page1.events, ...page2.events];
+    expect(new Set(all.map((e) => e.id)).size).toBe(all.length);
+    for (let i = 1; i < all.length; i++) expect(all[i - 1]!.seq).toBeGreaterThan(all[i]!.seq);
+    expect(all.every((e) => e.entityId === i1.id)).toBe(true);
+    // Le curseur passe aussi par la route HTTP réelle ; `before` invalide → 400 comme `limit`.
+    const suite = await fetch(`${url}/v1/history?projectId=${alpha.id}&limit=500&before=${page1.nextBefore}`, { headers: { authorization: `Bearer ${tokLou}` } });
+    expect(suite.status).toBe(200);
+    const suiteBody = (await suite.json()) as { events: { entityId: string }[]; nextBefore?: number };
+    expect(suiteBody.events.length).toBe(attendu2 - 500);
+    expect(suiteBody.nextBefore).toBeUndefined();
+    const badBefore = await fetch(`${url}/v1/history?projectId=${alpha.id}&before=abc`, { headers: { authorization: `Bearer ${tokLou}` } });
+    expect(badBefore.status).toBe(400);
     // Preuve par la route HTTP réelle, sous le jeton de Lou : `limit` invalide refusé `400`.
     const http = await fetch(`${url}/v1/history?projectId=${alpha.id}&entityId=${i1.id}`, { headers: { authorization: `Bearer ${tokLou}` } });
     expect(http.status).toBe(200);
@@ -380,5 +412,57 @@ describe('MC118b — copies v2, historique du point, contenus à la demande (REP
     expect(await c.x.call('sync.syncNow')).toMatchObject({ ok: true });
     expect(copyRows(c.x, 'meeting')).toEqual([]);
     expect(existsSync(second.absolutePath)).toBe(false);
+  });
+
+  it('quota .copies (CH-56) : borne par env, éviction des moins récemment servies, re-fetch propre', { timeout: 240_000 }, async () => {
+    env = testEnv();
+    // Borne volontairement basse pour la mesure : 16 Mio (plancher du réglage) contre 3 pièces de ~6 Mio.
+    const previous = process.env.POS_COPIES_CACHE_MAX_MIB;
+    process.env.POS_COPIES_CACHE_MAX_MIB = '16';
+    // La borne lue depuis l'environnement : absente/invalide → 512 Mio, valeur valide → appliquée.
+    expect(readCopiesCacheMaxBytes({}, () => {})).toBe(512 * 1024 * 1024);
+    expect(readCopiesCacheMaxBytes({ POS_COPIES_CACHE_MAX_MIB: 'abc' }, () => {})).toBe(512 * 1024 * 1024);
+    expect(readCopiesCacheMaxBytes({ POS_COPIES_CACHE_MAX_MIB: '1' }, () => {})).toBe(512 * 1024 * 1024);
+    expect(readCopiesCacheMaxBytes({ POS_COPIES_CACHE_MAX_MIB: '16' })).toBe(16 * 1024 * 1024);
+    try {
+      const P = (byte: string) => Buffer.alloc(6 * 1024 * 1024, byte);
+      let meetingId!: string;
+      const atts: { id: string }[] = [];
+      const { a, eve, tokEve, joinPoste } = await chain(async (a, alpha, ids) => {
+        const { meeting } = await a.call('meetings.schedule', { projectId: alpha.id, title: 'Copil', date: '2026-10-10' });
+        meetingId = meeting.id;
+        await a.call('meetings.addParticipant', { meetingId: meeting.id, accountId: ids.eve.id });
+        for (const [i, byte] of ['a', 'b', 'c'].entries()) {
+          const src = join(env.root, `piece-${i}.bin`);
+          writeFileSync(src, P(byte));
+          atts.push(await a.call('meetings.addAttachment', { meetingId: meeting.id, sourcePath: src }));
+        }
+      });
+      expect(await a.call('sync.syncNow')).toMatchObject({ ok: true });
+      const c = await joinPoste('C', eve.id, tokEve);
+      expect(await c.x.call('sync.syncNow')).toMatchObject({ ok: true });
+
+      const fetchAtt = (id: string) => c.x.call('sync.fetchCopyAttachment', { copyKind: 'meeting', copyId: meetingId, attachmentId: id }) as Promise<{ absolutePath: string }>;
+      const p1 = await fetchAtt(atts[0]!.id);
+      const p2 = await fetchAtt(atts[1]!.id);
+      // Ordre LRU déterministe : la première pièce est marquée la plus ancienne.
+      const old = new Date('2020-01-01T00:00:00Z');
+      utimesSync(p1.absolutePath, old, old);
+      const recent = new Date('2020-06-01T00:00:00Z');
+      utimesSync(p2.absolutePath, recent, recent);
+      // La troisième fait dépasser la borne (18 > 16) : la moins récemment servie (p1) est évincée, les autres restent.
+      const p3 = await fetchAtt(atts[2]!.id);
+      expect(existsSync(p1.absolutePath)).toBe(false);
+      expect(existsSync(p2.absolutePath)).toBe(true);
+      expect(existsSync(p3.absolutePath)).toBe(true);
+      // Re-téléchargement propre de la pièce évincée : p2 (la moins récente des restantes) part à son tour.
+      const p1b = await fetchAtt(atts[0]!.id);
+      expect(readFileSync(p1b.absolutePath)).toEqual(P('a'));
+      expect(existsSync(p2.absolutePath)).toBe(false);
+      expect(existsSync(p3.absolutePath)).toBe(true);
+    } finally {
+      if (previous === undefined) delete process.env.POS_COPIES_CACHE_MAX_MIB;
+      else process.env.POS_COPIES_CACHE_MAX_MIB = previous;
+    }
   });
 });

@@ -32,25 +32,30 @@ const SECTION_9_5: Record<string, [nature: string, target: string, anyScope?: tr
   'recordingShares.setAuthorization': ['admin', 'workspace'],
   'recordingShares.decideGrant': ['admin', 'workspace'],
   'recordingShares.stopAsManager': ['admin', 'workspace'],
+  'recordingShares.setAutoRetention': ['admin', 'workspace'],
+  'recordingShares.retireNow': ['admin', 'workspace'],
   'recordingShares.purgeAsManager': ['admin', 'workspace'],
   'recordingShares.requestGrant': ['write', 'project'],
   'recordingShares.publish': ['write', 'project'],
+  'recordingShares.publishProposals': ['write', 'project'],
   'recordingShares.stop': ['write', 'moduleEntity'],
   'recordingShares.purge': ['write', 'moduleEntity'],
   'recordingShares.flagConsentWithdrawn': ['read', 'moduleEntity'],
   'recordingShares.retire': ['read', 'moduleEntity'],
+  'recordingShares.autoRetention': ['read', 'workspace', true],
   'recordingShares.authorization': ['read', 'workspace', true],
   'recordingShares.grants': ['read', 'workspace', true],
   'recordingShares.list': ['read', 'optionalProject', true],
   'recordingShares.received': ['read', 'optionalProject', true],
   'recordingShares.content': ['read', 'moduleEntity'],
+  'recordingShares.copyFile': ['read', 'moduleEntity'],
   'recordingShares.preview': ['write', 'moduleEntity'],
 };
 
 describe('K-14 §9.5 : précisions d’accès des méthodes `recordingShares.*`', () => {
-  it('les 16 méthodes du contrat sont précisées par K, comme au §9.5 (jamais la règle par défaut, jamais « toujours »)', () => {
+  it('les 21 méthodes du contrat sont précisées par K, comme au §9.5 (jamais la règle par défaut, jamais « toujours »)', () => {
     const methods = [...RECORDING_SHARE_CAPTURED_METHODS, ...RECORDING_SHARE_READ_METHODS].sort();
-    expect(methods).toEqual(Object.keys(SECTION_9_5).sort());
+    expect(methods, '21 méthodes du contrat (16 + autoRetention, retireNow, setAutoRetention — ADK9-7 ; publishProposals — EC-54 ; copyFile — CH-P2)').toEqual(Object.keys(SECTION_9_5).sort());
     for (const m of methods) {
       const r = RULES.get(m)!;
       expect(r.status, m).toBe('precise');

@@ -264,7 +264,8 @@ describe('RW3-M-1 : un seul accord en vigueur', () => {
 describe('UC-31 : transcription, accord à chaque envoi', () => {
   it('moteur local seulement conçu ; externe testé sur serveur simulé ; aperçu sans envoi ; envoi accordé, tracé, stocké', async () => {
     const cat = await app.call('providers.catalog');
-    expect(cat.providers.find((p) => p.id === 'transcription-local')).toMatchObject({ statusLabel: 'conçu', activatable: false });
+    // Moteur embarqué (R-34) implémenté : état honnête « testé (tests automatisés du dépôt) », activable après auto-test.
+    expect(cat.providers.find((p) => p.id === 'transcription-local')).toMatchObject({ statusLabel: 'testé (tests automatisés du dépôt)', activatable: true });
     expect(cat.providers.find((p) => p.id === 'transcription-external')).toMatchObject({ statusLabel: 'testé sur serveur simulé', activatable: true });
     await granted();
     const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });

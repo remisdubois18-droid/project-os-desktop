@@ -10,6 +10,7 @@ import { SqliteDb } from '../../src/backend/db/sqlite';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { RECORDINGS_STATION_EVENT_KINDS } from '../../src/backend/modules/recordings';
 import {
+  RECORDING_SHARE_AUDIO_ENVELOPE_MAX_BYTES,
   RECORDING_SHARE_CAPTURED_METHODS,
   RECORDING_SHARE_DATE_PATTERN,
   RECORDING_SHARE_QUEUE_ONLY_METHODS,
@@ -36,6 +37,7 @@ const REPLICATED_COLUMNS: Record<string, string[]> = {
   ],
   recording_share_authorizations: ['id', 'future_active', 'future_since', 'past_active', 'past_since', 'set_at', 'set_by_account_id'],
   recording_share_grants: ['id', 'recording_id', 'meeting_id', 'project_id', 'requested_by_account_id', 'requested_at', 'state', 'decided_by_account_id', 'decided_at'],
+  recording_share_auto_retention: ['id', 'enabled', 'set_at', 'set_by_account_id'],
 };
 
 /**
@@ -65,6 +67,7 @@ function datedPaths(schema: unknown, path = '', out: string[] = [], depth = 0): 
  */
 const CAPTURED_PATHS: Record<string, string[]> = {
   'recordingShares.setAuthorization': ['future', 'past', 'futureSince', 'pastSince'],
+  'recordingShares.setAutoRetention': ['enabled'],
   'recordingShares.requestGrant': ['recordingId', 'projectId', 'meetingId'],
   'recordingShares.decideGrant': ['grantId', 'accepted'],
   'recordingShares.publish': [
@@ -77,6 +80,12 @@ const CAPTURED_PATHS: Record<string, string[]> = {
   'recordingShares.purgeAsManager': ['shareId'],
   'recordingShares.flagConsentWithdrawn': ['shareId'],
   'recordingShares.retire': ['shareId'],
+  // EC-54 : titre et champs des propositions partent dans `sync_ops` — données d'équipe (la citation et le texte de la
+  // transcription restent sur le poste : `recording_excerpts`, `drafts` propres au poste).
+  'recordingShares.publishProposals': [
+    'extractionId', 'projectId', 'proposals', 'proposals[].proposalId', 'proposals[].targetTypeKey',
+    'proposals[].payload', 'proposals[].payload.title', 'proposals[].payload.fields',
+  ],
 };
 
 /** Tous les chemins de clés d'un schéma (objets, listes, unions, options, enveloppes). */
@@ -108,7 +117,7 @@ function schema() {
 
 describe('partage des transcriptions : tables et déclaration (lot K-14)', () => {
   it('tables répliquées et propres au poste déclarées ; contenu partagé et file conformes au §9.4', () => {
-    expect([...(rep.replicatedTables ?? [])]).toEqual(['recording_shares', 'recording_share_authorizations', 'recording_share_grants']);
+    expect([...(rep.replicatedTables ?? [])]).toEqual(['recording_shares', 'recording_share_authorizations', 'recording_share_grants', 'recording_share_auto_retention']);
     expect(rep.stationTables).toEqual(expect.arrayContaining(['recording_share_contents', 'recording_share_outbox']));
     expect(shared).toEqual({
       sharesTable: 'recording_shares',
@@ -120,6 +129,8 @@ describe('partage des transcriptions : tables et déclaration (lot K-14)', () =>
       contentTable: 'recording_share_contents',
       outboxTable: 'recording_share_outbox',
       outboxMethods: ['recordingShares.flagConsentWithdrawn', 'recordingShares.purge', 'recordingShares.retire'],
+      // Borne producteur portée à l'enveloppe audio (CH-P2) ; la borne par sorte reste imposée dans `publish`.
+      maxContentBytes: RECORDING_SHARE_AUDIO_ENVELOPE_MAX_BYTES,
     });
     // Méthodes du contenu partagé et de la file : toutes captées ; « file seulement » dans la file.
     for (const m of [...shared.methods.publish, ...shared.methods.stop, ...shared.methods.purge, ...shared.outboxMethods]) expect(RECORDING_SHARE_CAPTURED_METHODS as readonly string[]).toContain(m);
@@ -193,7 +204,7 @@ describe('partage des transcriptions : tables et déclaration (lot K-14)', () =>
     expect(datedPaths(z.strictObject({ recordedAt: z.string().regex(RECORDING_SHARE_TIMESTAMP_PATTERN).optional(), jour: z.string().regex(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/), id: z.string().max(64) }))).toEqual(['recordedAt', 'jour']);
   });
 
-  it('gestionnaires recordingShares.* enregistrés par le module recordings : exactement les 16 méthodes du contrat (§9.4 point 5)', () => {
+  it('gestionnaires recordingShares.* enregistrés par le module recordings : exactement les 20 méthodes du contrat (§9.4 point 5)', () => {
     const handlers = Object.keys(mod.createHandlers?.({} as never) ?? {});
     expect(handlers.filter((m) => m.startsWith('recordingShares.')).sort()).toEqual([...RECORDING_SHARE_CAPTURED_METHODS, ...RECORDING_SHARE_READ_METHODS].sort());
   });

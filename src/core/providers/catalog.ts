@@ -212,24 +212,27 @@ export const PROVIDER_CATALOG: readonly ProviderDescriptor[] = [
     status: 'simulated',
     evidence: SIMULATED,
   },
-  // Transcription (mission 2, UC-31, R-31) : moteur local seulement « conçu » (évaluation des candidats en cours, R-34 ;
-  // aucun choisi ni intégré) ; moteur externe par l'API « audio/transcriptions » compatible OpenAI, testé sur
-  // serveur simulé. Chaque envoi d'audio exige un accord tracé par le module `recordings` (D2-7).
+  // Transcription (mission 2, UC-31, R-31) : moteur local sherpa-onnx embarqué dans l'installateur (R-34 : Whisper
+  // « small » int8 + VAD Silero, licences Apache-2.0/MIT) — aucune adresse ni clé, aucune donnée ne quitte le poste ;
+  // testé par les tests automatisés du dépôt (processus de travail réel ou simulé) ; la qualité et la vitesse en
+  // français restent à constater en recette sur un poste réel. Moteur externe par l'API « audio/transcriptions »
+  // compatible OpenAI, testé sur serveur simulé. Chaque envoi d'audio exige un accord tracé par `recordings` (D2-7).
   {
     id: 'transcription-local',
-    label: 'Transcription locale (moteur à choisir)',
+    label: 'Transcription locale (moteur sherpa-onnx embarqué)',
     capability: 'transcription',
     protocol: null,
-    transcriptionProtocol: null,
+    transcriptionProtocol: 'local-sherpa',
     defaultBaseUrl: null,
     auth: 'none',
     runsLocally: true,
     models: 'manual',
     requires: [],
-    compatibility: 'Évaluation des moteurs locaux en cours (licence, taille des modèles, vitesse, qualité en français, poste Windows courant) ; aucun n’est choisi : conçu, jamais activable. Accord avant tout enregistrement ; conservation fixée par le responsable de l’espace, sans durée par défaut (R-31).',
+    compatibility:
+      'Moteur sherpa-onnx embarqué (modèle Whisper « small » int8, VAD Silero) : aucune donnée ne quitte le poste, aucun réseau. Le « test de connexion » est un auto-test du moteur (fichiers du modèle, inférence sur un silence) — sans modèle embarqué il échoue honnêtement. Qualité et vitesse en français à constater en recette sur un poste réel (non faite). Accord avant tout enregistrement ; conservation fixée par le responsable de l’espace, sans durée par défaut (R-31).',
     docsUrl: null,
-    status: 'designed',
-    evidence: null,
+    status: 'simulated',
+    evidence: 'tests/integration/local-transcription.test.ts',
   },
   {
     id: 'transcription-external',
@@ -249,8 +252,11 @@ export const PROVIDER_CATALOG: readonly ProviderDescriptor[] = [
   },
 ];
 
-/** Protocoles de transcription : API « audio/transcriptions » compatible OpenAI (envoi d'un fichier audio). */
-export const TRANSCRIPTION_PROTOCOLS = ['openai-audio'] as const;
+/**
+ * Protocoles de transcription : API « audio/transcriptions » compatible OpenAI (envoi d'un fichier audio) et moteur
+ * embarqué sherpa-onnx (R-34 : aucune donnée ne quitte le poste ; l'audio décodé est remis au processus de travail).
+ */
+export const TRANSCRIPTION_PROTOCOLS = ['openai-audio', 'local-sherpa'] as const;
 export type TranscriptionProtocol = (typeof TRANSCRIPTION_PROTOCOLS)[number];
 
 export function findProvider(id: string): ProviderDescriptor | undefined {

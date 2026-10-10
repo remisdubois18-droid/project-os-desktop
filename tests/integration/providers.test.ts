@@ -66,9 +66,10 @@ function filesUnder(dir: string): string[] {
 describe('catalogue et activation', () => {
   it('fournisseur conçu : visible, jamais configurable ni activable ; testés : activables', async () => {
     const cat = await app.call('providers.catalog');
+    // Moteur embarqué (R-34) : implémenté, activable après auto-test — état honnête « testé (tests automatisés) ».
     const tr = cat.providers.find((p) => p.id === 'transcription-local')!;
-    expect(tr).toMatchObject({ status: 'designed', statusLabel: 'conçu', activatable: false });
-    await expect(app.call('providers.create', { providerId: 'transcription-local' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/conçu/) });
+    expect(tr).toMatchObject({ status: 'simulated', statusLabel: 'testé (tests automatisés du dépôt)', activatable: true, transcriptionProtocol: 'local-sherpa' });
+    await expect(app.call('providers.create', { providerId: 'inconnu-inexistant' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
     expect(cat.providers.find((p) => p.id === 'openai')).toMatchObject({ statusLabel: 'testé sur serveur simulé', activatable: true });
     expect(cat.assistants.map((a) => a.kind)).toEqual(['meeting-actions']);
   });
