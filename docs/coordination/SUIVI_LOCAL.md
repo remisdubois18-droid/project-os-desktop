@@ -101,7 +101,7 @@ CTRL, qui n'en est pas l'auteur. Une recette Electron et un `verify` ne tournent
 - **CH-60 (EC-58)** `f8af5208` → fusion `40acf1bb` : zone respectée (8 fichiers imports/connectors/essais seulement) ; conflit de registre résolu en gardant les annotations exactes ; assemblage : tsc 0, 22/22 essais de zone rejoués verts.
 - **CH-62 (EC-60)** `c1f2a388` → fusion `3ea18725` : zone respectée (6 fichiers workspace/backup/essais) ; assemblage : tsc 0, 20/20 essais + 1 saut Windows attendu.
 - **CH-66 (EC-12)** `63ee636a` → fusion `ebb47453` : zone respectée (ECHELLES.md + 3 `recommended.ts`) ; conflits de consignation résolus (annotations des agents conservées — exactes) ; assemblage : tsc 0, 69/69 essais de zone verts. Limite notée par l'agent : ECHELLES.md non relié depuis un écran (lot UI futur) ; `FieldInput.tsx:26` pose un `aria-describedby` vers un id inexistant (préexistant, signalé).
-- **CH-65 (EC-19)** : agent encore en cours dans `project-os-wt/ec-19` (optimisation portefeuille, 4 fichiers modifiés non commités à ce point).
+- **CH-65 (EC-19)** `36e0d0f5` → fusion `d4632645` : zone respectée (4 fichiers portefeuille/banc) ; `overview` 219,7→161,2 ms à froid à 12 000 objets (sous le seuil UC-21 de 200 ms ; 105,9 ms en répété) ; `dependencies` et `targets` sous le seuil à 30 000 ; équivalence épinglée par oracles champ à champ + test d'invalidation de la synthèse ; reste documenté : `overview` ~312 ms et `workload` ~307-397 ms à 30 000 objets — au-delà du seuil, hors cible prioritaire ; assemblage : tsc 0, banc 3/3 + 2 sauts (mode `PORTFOLIO_BENCH`), fonctionnelles portefeuille 21/21 + 3 sauts. **Vague EC terminée : les 7 écarts techniques sont livrés et fusionnés.**
 
 ## Vague 3 — 2026-10-08 05:48Z (11 agents natifs en parallèle)
 
