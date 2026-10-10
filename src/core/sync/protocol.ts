@@ -394,6 +394,10 @@ export const remoteHistoryEventSchema = z.looseObject({
 export const remoteHistoryResponseSchema = z.strictObject({
   events: z.array(remoteHistoryEventSchema).max(500),
   fetchedAt: z.string().max(40),
+  // Curseur de suite (CH-56) : dernier seq **brut** balayé quand la page est pleine et que d'autres événements
+  // peuvent suivre ; absent sinon. Le reprendre à `before` du poste — jamais le seq d'un événement rendu
+  // (des événements masqués peuvent le suivre : re-partir du dernier autorisé doublerait la page).
+  nextBefore: z.number().int().positive().optional(),
 });
 
 /**

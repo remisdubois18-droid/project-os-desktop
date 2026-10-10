@@ -96,9 +96,10 @@ export interface SyncAuthority {
   pull(account: AuthorityAccount, after: number, opts?: { v2?: boolean; node?: string; caps?: readonly string[] }): Promise<PullResponse | PullResponseV2>;
   /**
    * Historique du point filtré pour le compte du jeton (`GET /v1/history`, REP-20261009-2230 §2) : mêmes décisions
-   * événement par événement que `filterResult('history.list')`, jamais persisté au poste. `limit` borné à 500.
+   * événement par événement que `filterResult('history.list')`, jamais persisté au poste. `limit` borné à 500 ;
+   * `before` reprend la suite (CH-56) et `nextBefore` est rendu quand d'autres événements peuvent suivre.
    */
-  history(account: AuthorityAccount, params: { projectId?: string; entityId?: string; limit?: number }): Promise<{ events: HistoryEvent[]; fetchedAt: string }>;
+  history(account: AuthorityAccount, params: { projectId?: string; entityId?: string; limit?: number; before?: number }): Promise<{ events: HistoryEvent[]; fetchedAt: string; nextBefore?: number }>;
   issueToken(body: unknown): Promise<{ accountId: string; accountName: string; token: string }>;
   /** Identité du point (C7 (d)), rendue par `/v1/health` et `/v1/identity`. */
   readonly pointId: string;
@@ -344,11 +345,13 @@ export class PointAuthority implements SyncAuthority {
   /**
    * Historique du point servi au compte du jeton (`GET /v1/history`, REP-20261009-2230 §2) : les événements du
    * projet (et de l'objet, si demandé) filtrés **pour le compte** par la même règle que `filterResult` du poste —
-   * événement par événement, jamais un projet entier servi à une permission partielle. Plafond 500 (§2) : au-delà,
-   * `beforeSeq` n'est pas offert — la réponse dit simplement les 500 plus récents autorisés. Lecture seule, jamais
-   * enregistrée côté poste (le poste la reçoit, la montre, ne la range pas — §2).
+   * événement par événement, jamais un projet entier servi à une permission partielle. Plafond 500 autorisés par
+   * page (§2) ; au-delà, `before` reprend la suite : `nextBefore` rend le dernier seq **brut** balayé quand la
+   * page est pleine et que des événements peuvent suivre (CH-56 — repartir du dernier événement autorisé rendu
+   * doublerait la page : des événements masqués peuvent le suivre). Lecture seule, jamais enregistrée côté poste
+   * (le poste la reçoit, la montre, ne la range pas — §2).
    */
-  async history(account: AuthorityAccount, params: { projectId?: string; entityId?: string; limit?: number }): Promise<{ events: HistoryEvent[]; fetchedAt: string }> {
+  async history(account: AuthorityAccount, params: { projectId?: string; entityId?: string; limit?: number; before?: number }): Promise<{ events: HistoryEvent[]; fetchedAt: string; nextBefore?: number }> {
     const session = this.app.requireSession();
     const access = accessService(session);
     const limit = Math.min(Math.max(1, Math.trunc(params.limit ?? 200)), 500);
@@ -356,15 +359,23 @@ export class PointAuthority implements SyncAuthority {
     // lire `limit` lignes puis filtrer rendrait moins de `limit` événements pourtant lisibles. Pages de 500 en
     // `beforeSeq` descendant jusqu'à `limit` autorisés ou épuisement de l'historique.
     const events: HistoryEvent[] = [];
-    let beforeSeq: number | undefined;
+    let beforeSeq: number | undefined = params.before;
+    let nextBefore: number | undefined;
     for (;;) {
       const batch = session.history.list({ projectId: params.projectId, entityId: params.entityId, limit: 500, beforeSeq });
       if (!batch.length) break;
       events.push(...access.filterHistoryForAccount(account.accountId, batch));
-      if (events.length >= limit || batch.length < 500) break;
+      if (events.length >= limit || batch.length < 500) {
+        // Page pleine d'événements autorisés et le lot brut était plein : des événements peuvent suivre —
+        // le curseur reprend au dernier seq **brut** balayé (lot entièrement consommé).
+        if (events.length >= limit && batch.length === 500) nextBefore = batch[batch.length - 1]!.seq;
+        break;
+      }
       beforeSeq = batch[batch.length - 1]!.seq;
     }
-    return { events: events.slice(0, limit), fetchedAt: new Date().toISOString() };
+    const out: { events: HistoryEvent[]; fetchedAt: string; nextBefore?: number } = { events: events.slice(0, limit), fetchedAt: new Date().toISOString() };
+    if (nextBefore !== undefined) out.nextBefore = nextBefore;
+    return out;
   }
 
   /**

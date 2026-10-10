@@ -16,20 +16,23 @@ import { neutralDateTime } from './copy-text';
 import { actionLabel, describeProjectEvent, isDerogation, linkEventDetail } from './history-text';
 
 /** Réponse relue de `sync.remoteHistory` (contrat prévu, encore facultatif côté module sync). */
-export type RemoteHistoryReply = { source: 'point'; fetchedAt: string; events: HistoryEvent[] } | { source: 'unavailable'; reason: string };
+export type RemoteHistoryReply =
+  | { source: 'point'; fetchedAt: string; events: HistoryEvent[]; nextBefore?: number | undefined }
+  | { source: 'unavailable'; reason: string };
 
-/** État du panneau « Récupérer auprès du point ». */
+/** État du panneau « Récupérer auprès du point ». `pendingMore` : page suivante en cours (CH-56). */
 export type RemoteHistoryState =
   | { status: 'idle' }
   | { status: 'loading' }
-  | { status: 'done'; result: RemoteHistoryReply }
+  | { status: 'done'; result: RemoteHistoryReply; pendingMore?: boolean }
   | { status: 'failed'; reason: string };
 
 /** Relit une réponse inconnue du pont : jamais un événement inventé, jamais d'exception sur une forme inattendue. */
 export function parseRemoteHistoryReply(data: unknown): RemoteHistoryReply {
-  const d = data as { source?: unknown; fetchedAt?: unknown; events?: unknown; reason?: unknown } | null | undefined;
+  const d = data as { source?: unknown; fetchedAt?: unknown; events?: unknown; reason?: unknown; nextBefore?: unknown } | null | undefined;
   if (d && d.source === 'point' && Array.isArray(d.events)) {
-    return { source: 'point', fetchedAt: typeof d.fetchedAt === 'string' ? d.fetchedAt : '', events: d.events as HistoryEvent[] };
+    const nextBefore = typeof d.nextBefore === 'number' && Number.isInteger(d.nextBefore) && d.nextBefore > 0 ? d.nextBefore : undefined;
+    return { source: 'point', fetchedAt: typeof d.fetchedAt === 'string' ? d.fetchedAt : '', events: d.events as HistoryEvent[], nextBefore };
   }
   if (d && d.source === 'unavailable') {
     const reason = typeof d.reason === 'string' && d.reason.trim() ? d.reason.trim() : 'le point n’a pas rendu d’historique';
@@ -45,18 +48,21 @@ export function remoteHistoryReason(err: unknown): string {
   return e.message;
 }
 
-/** Texte de succès : « Historique complet autorisé, récupéré du point le <date> » (date omise si absente). */
-export function remoteHistorySuccessText(fetchedAt: string): string {
+/** Texte de succès : « Historique complet autorisé, récupéré du point le <date> » ; suite disponible signalée (CH-56). */
+export function remoteHistorySuccessText(fetchedAt: string, hasMore = false): string {
   const when = neutralDateTime(fetchedAt);
+  if (hasMore) return when ? `Historique autorisé récupéré du point le ${when} — la suite est disponible.` : 'Historique autorisé récupéré du point — la suite est disponible.';
   return when ? `Historique complet autorisé, récupéré du point le ${when}.` : 'Historique complet autorisé, récupéré du point.';
 }
 
 /**
- * Appel non typé `sync.remoteHistory({ projectId, entityId? })` : la méthode peut ne pas exister dans le
- * contrat (autre chantier) ; le pont répond alors `UNSUPPORTED`, remonté en `ApiError`.
+ * Appel non typé `sync.remoteHistory({ projectId, entityId?, before? })` : la méthode peut ne pas exister dans le
+ * contrat (autre chantier) ; le pont répond alors `UNSUPPORTED`, remonté en `ApiError`. `before` reprend la
+ * page précédente (curseur `nextBefore`, CH-56).
  */
-export async function fetchRemoteHistory(params: { projectId: string; entityId?: string }): Promise<RemoteHistoryReply> {
-  const args = params.entityId ? { projectId: params.projectId, entityId: params.entityId } : { projectId: params.projectId };
+export async function fetchRemoteHistory(params: { projectId: string; entityId?: string; before?: number }): Promise<RemoteHistoryReply> {
+  const args: { projectId: string; entityId?: string; before?: number } = params.entityId ? { projectId: params.projectId, entityId: params.entityId } : { projectId: params.projectId };
+  if (params.before !== undefined) args.before = params.before;
   const r = await bridge().invoke('sync.remoteHistory', args);
   if (!r.ok) throw new ApiError(r.error.code, r.error.message, r.error.details);
   return parseRemoteHistoryReply(r.data);
@@ -144,6 +150,7 @@ export function HistoryEventsTable({
 export function RemoteHistoryStatus({
   state,
   onFetch,
+  onMore,
   method,
   byId,
   projectName,
@@ -152,6 +159,7 @@ export function RemoteHistoryStatus({
 }: {
   state: RemoteHistoryState;
   onFetch: () => void;
+  onMore?: ((before: number) => void) | undefined;
   method: MethodVersionRecord;
   byId: ReadonlyMap<string, Item>;
   projectName: ReadonlyMap<string, string>;
@@ -159,6 +167,7 @@ export function RemoteHistoryStatus({
   openItem?: ((id: string) => void) | undefined;
 }) {
   const succeeded = state.status === 'done' && state.result.source === 'point';
+  const pointResult = state.status === 'done' && state.result.source === 'point' ? state.result : null;
   return (
     <section className="remote-history" aria-label="Historique complet auprès du point" data-testid="remote-history">
       {state.status === 'loading' && <Spinner label="Récupération auprès du point…" />}
@@ -177,15 +186,20 @@ export function RemoteHistoryStatus({
           Historique non disponible : {state.result.reason}
         </p>
       )}
-      {state.status === 'done' && state.result.source === 'point' && (
+      {pointResult && (
         <>
           <p className="banner banner-info" role="status" data-testid="remote-history-point">
-            {remoteHistorySuccessText(state.result.fetchedAt)}
+            {remoteHistorySuccessText(pointResult.fetchedAt, pointResult.nextBefore !== undefined)}
           </p>
-          {state.result.events.length === 0 ? (
+          {pointResult.events.length === 0 ? (
             <p className="muted small">Aucun événement rendu par le point.</p>
           ) : (
-            <HistoryEventsTable events={state.result.events} method={method} byId={byId} projectName={projectName} projectId={projectId} openItem={openItem} />
+            <HistoryEventsTable events={pointResult.events} method={method} byId={byId} projectName={projectName} projectId={projectId} openItem={openItem} />
+          )}
+          {pointResult.nextBefore !== undefined && onMore && (
+            <Button size="sm" variant="secondary" disabled={state.status === 'done' && state.pendingMore === true} onClick={() => onMore(pointResult.nextBefore!)} data-testid="remote-history-more">
+              {state.status === 'done' && state.pendingMore === true ? 'Chargement de la suite…' : 'Charger la suite de l’historique'}
+            </Button>
           )}
         </>
       )}
@@ -217,10 +231,18 @@ export function RemoteHistory({
   const syncStatus = useQuery(() => callIfAllowed('sync.status', undefined), [projectId]);
   const [state, setState] = useState<RemoteHistoryState>({ status: 'idle' });
   const asked = useRef(false);
-  const fetchRemote = useCallback(() => {
-    setState({ status: 'loading' });
-    fetchRemoteHistory(entityId ? { projectId, entityId } : { projectId }).then(
-      (result) => setState({ status: 'done', result }),
+  // `before` absent : première page (écran « attente ») ; présent : page suivante ajoutée à la liste (CH-56).
+  const fetchRemote = useCallback((before?: number) => {
+    if (before === undefined) setState({ status: 'loading' });
+    else setState((s) => (s.status === 'done' ? { ...s, pendingMore: true } : s));
+    fetchRemoteHistory({ projectId, ...(entityId ? { entityId } : {}), ...(before !== undefined ? { before } : {}) }).then(
+      (result) =>
+        setState((s) => {
+          if (before !== undefined && s.status === 'done' && s.result.source === 'point' && result.source === 'point') {
+            return { status: 'done', result: { ...result, events: [...s.result.events, ...result.events] } };
+          }
+          return { status: 'done', result };
+        }),
       (e) => setState({ status: 'failed', reason: remoteHistoryReason(e) }),
     );
   }, [projectId, entityId]);
@@ -231,5 +253,5 @@ export function RemoteHistory({
     fetchRemote();
   }, [syncStatus.data, fetchRemote]);
 
-  return <RemoteHistoryStatus state={state} onFetch={fetchRemote} method={method} byId={byId} projectName={projectName ?? new Map()} projectId={projectId} openItem={openItem} />;
+  return <RemoteHistoryStatus state={state} onFetch={() => fetchRemote()} onMore={(before) => fetchRemote(before)} method={method} byId={byId} projectName={projectName ?? new Map()} projectId={projectId} openItem={openItem} />;
 }
