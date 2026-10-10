@@ -16,3 +16,7 @@ Coupe-circuit manuel : créer le fichier `.git/devin-local/relance/STOP` (le sup
 ## Lots
 
 - [x] Exemple : vague MC118–MC122 (clôturée le 2026-10-10 02:10, commit 78f5e11a)
+- [x] Écran d’invitation à une réunion (CH-53) — fusion `feed562b`, vérifié 6/6 e2e + 22/22 unit (clôturé le 2026-10-10, commit 6a2508c4)
+- [x] Retrait du reliquat `devin/k-limites` (CH-54 résolu, décision du propriétaire) + mécanisme de relance consigné (clôturé le 2026-10-10, commits 58344b65/ff95f2a3)
+- [x] Écrans du partage de transcriptions (R-35, CH-55) — fusion `1d1f9df4`, vérifié e2e 2/2 + unit 8/8 + intégration 123/123 (clôturé le 2026-10-10, commit 08cd28af)
+
