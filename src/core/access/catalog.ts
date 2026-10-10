@@ -467,6 +467,7 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'recordings.meeting': r('Lire les enregistrements d’une réunion', 'recordings', item('meetingId')),
   'recordings.transcript': r('Lire une transcription', 'recordings', moduleEntity()),
   'recordings.previewSend': r('Préparer l’envoi d’un enregistrement', 'recordings', moduleEntity('recordingId')),
+  'recordings.audioData': r('Lire l’audio d’un enregistrement (décodage pour le moteur local)', 'recordings', moduleEntity('recordingId')),
   'recordings.previewExtraction': r('Préparer l’extraction des actions', 'recordings', moduleEntity('transcriptId'), { note: EXTRACTION_NOTE }),
   'recordings.sendAllowed': r('Vérifier l’accord d’envoi d’une transcription', 'recordings', moduleEntity('transcriptId')),
   'recordings.recordConsent': w('Consigner l’accord d’enregistrement', 'recordings', item('meetingId')),

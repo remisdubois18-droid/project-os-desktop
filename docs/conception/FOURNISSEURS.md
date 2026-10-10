@@ -161,6 +161,19 @@ effet sur les applications bureautiques utilisées en même temps, taille de l'i
 téléchargement) ; résultats, limites et recommandation argumentée présentés avant l'intégration. Le résumé ou
 l'extraction d'actions par une IA produisent des propositions (D-08).
 
+**Mise en œuvre (CH-58/CH-T, livrée le 2026-10-10, choix réversible)** : le moteur embarqué est
+**sherpa-onnx** (Apache-2.0, runtime ONNX MIT) avec **Whisper « small » int8** (MIT) et le VAD **Silero** (MIT) —
+recommandation de l'évaluation de la mission 3 de M. Le fournisseur `transcription-local` (protocole
+`local-sherpa`) n'a ni adresse ni clé : l'auto-test du moteur remplace le test de connexion (présence des fichiers,
+chargement, inférence sur un silence généré) et l'activation exige son succès plus l'accord. Chaque transcription
+suit le même accord tracé à usage unique que l'envoi externe, avec la destination « ce poste (moteur embarqué,
+aucune donnée envoyée) » ; l'audio est décodé dans l'écran (WAV 16 kHz mono), confiné dans
+`files/recordings/.local-stt/` le temps de l'inférence et toujours effacé ; l'exécution est isolée dans un processus
+de travail borné (une transcription à la fois, 4 h/460 Mio max, délai réglable). L'installateur embarque runtime et
+modèles (`resources/engine/`, `extraResources` ; Windows x64 — autres plateformes non embarquées). **Limite** : la
+qualité et la vitesse en français sur poste bureautique représentatif restent à mesurer en recette (R-34) ; le
+modèle retenu peut changer sans casser le contrat (modèle substituable).
+
 ### 4.3 Assistants IA (R-19, R-27)
 
 Assistants Projet, Réunion, Administration (UC-41), **désactivés par défaut**, réponses sourcées quand c'est

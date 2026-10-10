@@ -12,6 +12,7 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner, formatDateTime } from '../../components/ui';
 import { ShareBlock, SharesSection } from './RecordingShares';
 import { TranscriptExcerpts } from './TranscriptExcerpts';
+import { decodeAudioToWav } from './decodeAudio';
 
 function ConsentState({ st }: { st: RecordingConsentState }) {
   return st.inForce ? (
@@ -373,7 +374,7 @@ export function RecordingCard({ rec, onChanged }: { rec: RecordingSummary; onCha
                 </FormField>
               </div>
               <Button disabled={busy} onClick={() => run(async () => (setOk(false), setPreview(await call('recordings.previewSend', input))))}>
-                Voir les données envoyées
+                {engines.find((e) => e.id === input.configId)?.embedded ? 'Voir le traitement local' : 'Voir les données envoyées'}
               </Button>
               {preview && (
                 <div className="recordings-preview" aria-label="Données envoyées au moteur de transcription">
@@ -387,21 +388,28 @@ export function RecordingCard({ rec, onChanged }: { rec: RecordingSummary; onCha
                     ))}
                   </ul>
                   <label className="recordings-check">
-                    <input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} /> J’accepte l’envoi de cet audio à cette destination, pour cet envoi.
+                    <input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} />{' '}
+                    {preview.config.embedded ? 'Je lance la transcription de cet audio sur ce poste, pour cette fois.' : 'J’accepte l’envoi de cet audio à cette destination, pour cet envoi.'}
                   </label>
                   <Button
                     variant="primary"
                     disabled={busy || !ok || !preview.recordingConsent.inForce}
                     onClick={() =>
                       run(async () => {
-                        await call('recordings.transcribe', { ...input, fingerprint: preview.fingerprint, consent: true });
+                        if (preview.config.embedded) {
+                          const audio = await call('recordings.audioData', { recordingId: rec.id });
+                          const decodedWav = await decodeAudioToWav(audio.data, audio.fileName);
+                          await call('recordings.transcribe', { ...input, fingerprint: preview.fingerprint, consent: true, decodedWav });
+                        } else {
+                          await call('recordings.transcribe', { ...input, fingerprint: preview.fingerprint, consent: true });
+                        }
                         setPreview(null);
                         setOk(false);
                         onChanged();
                       })
                     }
                   >
-                    Envoyer et transcrire
+                    {preview.config.embedded ? (busy ? 'Transcription locale en cours…' : 'Transcrire sur ce poste') : 'Envoyer et transcrire'}
                   </Button>
                 </div>
               )}

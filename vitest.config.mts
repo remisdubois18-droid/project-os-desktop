@@ -3,6 +3,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     include: ['tests/unit/**/*.test.ts', 'tests/unit-web/**/*.test.ts', 'tests/integration/**/*.test.ts'],
+    setupFiles: ['tests/setup-tmpdir.ts'],
     environment: 'node',
     pool: 'forks',
     // Chaque worker écrit dans SQLite avec synchronous FULL. Sur Windows, une concurrence

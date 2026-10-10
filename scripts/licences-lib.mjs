@@ -8,7 +8,9 @@ export const PERMISSIVE = new Set(['MIT', 'MIT-0', 'Apache-2.0', 'BSD-2-Clause',
 // de ces paquets (ordinaires, facultatives installées, pairs installées) sont embarquées avec eux et contrôlées de même,
 // sauf celles d'`electron` (téléchargement du binaire, non distribuées). Bibliothèques reprises sur décision Q-23 du
 // propriétaire (2026-10-06, revue dans docs/DEPENDENCIES.md) : lucide-react, node-diff3, imapflow, nodemailer.
-export const SHIPPED = ['electron', 'react', 'react-dom', 'scheduler', 'zod', 'lucide-react', 'node-diff3', 'imapflow', 'nodemailer'];
+// `sherpa-onnx-node` (R-34) n'est pas regroupé : chargé à l'exécution par le processus de travail de la transcription
+// locale (`createRequire` depuis resources/engine/node_modules) — listé ici car distribué et à inventaire de licences.
+export const SHIPPED = ['electron', 'react', 'react-dom', 'scheduler', 'zod', 'lucide-react', 'node-diff3', 'imapflow', 'nodemailer', 'sherpa-onnx-node'];
 export const RUNTIME_ONLY = new Set(['electron']);
 
 /**

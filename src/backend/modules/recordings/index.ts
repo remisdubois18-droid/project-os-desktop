@@ -191,6 +191,7 @@ export const recordingsModule: BackendModule = {
       'recordings.importAudio': (p) => svc().importAudio(p),
       'recordings.list': (p) => svc().list(p ?? {}),
       'recordings.previewSend': (p) => svc().previewSend(p),
+      'recordings.audioData': (p) => svc().audioData(p),
       'recordings.transcribe': (p) => svc().transcribe(p),
       'recordings.redeemSendConsent': (p) => svc().redeemSendConsent(p),
       'recordings.sendAllowed': (p) => svc().sendAllowed(p),
