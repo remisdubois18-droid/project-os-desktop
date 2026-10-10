@@ -82,11 +82,11 @@ async function transcript(a: BackendApp, projectId: string) {
   return { meetingId, rec, t, config };
 }
 
-async function extract(a: BackendApp, transcriptId: string, configId: string, repeat = false) {
+async function extract(a: BackendApp, transcriptId: string, configId: string, repeat = false, outcome: 'proposed' | 'drafted' = 'proposed') {
   const input = { transcriptId, configId, targetTypeKey: 'action' };
   const ex = await a.call('recordings.previewExtraction', input);
   const r = await a.call('recordings.extractActions', { ...input, fingerprint: ex.assistant.fingerprint, ...(repeat ? { confirmRepeat: true } : {}) });
-  expect(r.run.outcome).toBe('proposed');
+  expect(r.run.outcome).toBe(outcome);
   return r;
 }
 
@@ -135,11 +135,33 @@ describe('citation d’enregistrement propre au poste dans tous les modes (ADK9-
       expect(x.requireSession().db.get<{ source_excerpt: string }>('SELECT source_excerpt FROM proposals WHERE id = ?', withCitation.id)?.source_excerpt, who).toMatch(new RegExp(`${UNSHARED_RECORDING_MENTION}$`));
     }
 
-    // 3. Mode équipe : nouvelle extraction sur A (confirmée) ; les deux propositions sont acceptées sur A (opérations
-    // captées qui touchent les propositions), puis synchronisation des deux postes. La publication des propositions
-    // d'une extraction en mode équipe relève du lot du contrat unique (`recordingShares.publishProposals`).
-    const team = await extract(a, t.id, config.id, true);
-    const teamProposal = team.proposals.find((x) => x.payload.title === 'Envoyer le compte rendu')!;
+    // 3. Mode équipe (EC-54) : nouvelle extraction sur A (confirmée) — brouillons présentés, **pas** de proposition
+    // créée ; publication par l'appel capté `recordingShares.publishProposals` (identifiants des brouillons imposés),
+    // acceptation des deux propositions, puis synchronisation des deux postes.
+    const team = await extract(a, t.id, config.id, true, 'drafted');
+    expect(team.proposals).toEqual([]);
+    expect(team.drafts.map((d) => d.title)).toEqual(['Envoyer le compte rendu', 'Préparer le budget']);
+    expect(await a.call('proposals.list', { projectId, sourceKind: 'ai' })).toHaveLength(2); // celles du mode individuel seulement
+    const extraction = (await a.call('recordings.transcript', { id: t.id })).extractions.find((x) => x.state === 'to_publish')!;
+    expect(extraction.drafts.map((d) => [d.title, d.targetTypeKey])).toEqual([
+      ['Envoyer le compte rendu', 'action'],
+      ['Préparer le budget', 'action'],
+    ]);
+    const publishParams = () => ({
+      extractionId: extraction.id,
+      projectId,
+      proposals: extraction.drafts.map((d) => ({ proposalId: d.proposalId, targetTypeKey: d.targetTypeKey, payload: { title: d.title, fields: d.fields } })),
+    });
+    const published = await a.call('recordingShares.publishProposals', publishParams());
+    expect(published.proposals).toHaveLength(2);
+    const teamProposal = published.proposals.find((x) => x.payload.title === 'Envoyer le compte rendu')!;
+    // ADK9-12 : sourceKind 'ai', sourceId null (la réunion n'est pas répliquée) ; mention à la place de la citation.
+    expect(teamProposal.sourceKind).toBe('ai');
+    expect(teamProposal.sourceId).toBeNull();
+    expect(teamProposal.sourceExcerpt).toContain(UNSHARED_RECORDING_MENTION);
+    expect(teamProposal.sourceExcerpt).not.toContain(CITATION);
+    // Une seconde publication de la même extraction : refusée (déjà publiée), aucune proposition en double.
+    await expect(a.call('recordingShares.publishProposals', publishParams())).rejects.toMatchObject({ code: 'CONFLICT', details: expect.objectContaining({ cause: 'already_published' }) });
     await a.call('proposals.accept', { id: withCitation.id });
     await a.call('proposals.accept', { id: teamProposal.id });
     await a.call('sync.syncNow');
@@ -153,6 +175,12 @@ describe('citation d’enregistrement propre au poste dans tous les modes (ADK9-
     expect(tablesWith(b, CITATION), 'poste B').toEqual([]);
     // L'acceptation de la proposition partie avec l'état initial est arrivée sur B.
     expect(b.requireSession().db.get<{ status: string }>('SELECT status FROM proposals WHERE id = ?', withCitation.id)!.status, 'acceptation répliquée').toBe('accepted');
+    // La proposition publiée en mode équipe est arrivée sur B : même identifiant (imposé), mention, jamais la citation.
+    const onB = b.requireSession().db.get<{ status: string; source_kind: string; source_id: string | null; source_excerpt: string }>('SELECT status, source_kind, source_id, source_excerpt FROM proposals WHERE id = ?', teamProposal.id)!;
+    expect(onB, 'publication répliquée sur B').toMatchObject({ status: 'accepted', source_kind: 'ai', source_id: null });
+    expect(onB.source_excerpt).toContain(UNSHARED_RECORDING_MENTION);
+    // Brouillon propre au poste : la ligne d'extraction n'existe que sur A.
+    expect(b.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM recording_extractions')!.n, 'extractions propres au poste').toBe(0);
     // Compte auteur des enregistrements et transcriptions (ADK9-4) : rempli à la création.
     expect(db.get<{ created_by_account_id: string }>('SELECT created_by_account_id FROM recordings WHERE id = ?', rec.id)!.created_by_account_id).toBe(camilleId);
     expect(db.get<{ created_by_account_id: string }>('SELECT created_by_account_id FROM recording_transcripts WHERE id = ?', t.id)!.created_by_account_id).toBe(camilleId);

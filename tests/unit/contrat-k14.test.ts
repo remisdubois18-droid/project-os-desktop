@@ -77,8 +77,9 @@ describe('K-14 : clé de l’API et répartition des méthodes', () => {
     expect(captured.filter((m) => (reads as string[]).includes(m))).toEqual([]);
     expect([...RECORDING_SHARE_QUEUE_ONLY_METHODS]).toEqual(['recordingShares.flagConsentWithdrawn', 'recordingShares.retire']);
     for (const m of RECORDING_SHARE_QUEUE_ONLY_METHODS) expect(captured as string[], m).toContain(m);
-    // EC-54 (`publishProposals`) n'est pas dans ce lot : ajout additif de M, plus tard.
-    expect(METHODS).not.toContain('recordingShares.publishProposals');
+    // EC-54 livré par la coordination : `publishProposals` est capté, dans la partition ci-dessus.
+    expect(METHODS).toContain('recordingShares.publishProposals');
+    expect(captured as string[]).toContain('recordingShares.publishProposals');
   });
 });
 
@@ -102,8 +103,8 @@ function deepKeys(schema: unknown, path = '', out: string[] = [], depth = 0): st
 
 /** Formats admis d'une chaîne captée autre qu'un identifiant (motifs de date, d'heure et d'empreinte). */
 const ALLOWED_PATTERNS = new Set([RECORDING_SHARE_DATE_PATTERN.source, RECORDING_SHARE_TIMESTAMP_PATTERN.source, SHA256_HEX.source]);
-/** Seul texte libre admis dans une opération (R-31). */
-const FREE_TEXT_ALLOWED = new Set(['retention.justification']);
+/** Seul texte libre admis dans une opération (R-31 ; EC-54 : contenu d'une proposition publiée — donnée d'équipe). */
+const FREE_TEXT_ALLOWED = new Set(['retention.justification', 'proposals[].targetTypeKey', 'proposals[].payload.title', 'proposals[].payload.fields']);
 
 /**
  * Chaînes et valeurs libres des paramètres (K14L-5) : chemins des chaînes qui ne sont ni un identifiant (64 caractères au
@@ -145,7 +146,7 @@ function freeStrings(schema: unknown, path = '', out: string[] = [], depth = 0):
       break;
     default:
       if (def.innerType) next(def.innerType, path);
-      else out.push(path);
+      else if (!FREE_TEXT_ALLOWED.has(path)) out.push(path);
   }
   return out;
 }
@@ -158,7 +159,10 @@ describe('K-14 : schémas des opérations captées', () => {
     for (const m of RECORDING_SHARE_CAPTURED_METHODS) {
       const keys = deepKeys(API_PARAM_SCHEMAS[m]);
       const textual = keys.filter((k) => TEXT_KEY.test(k.split(/[.[\]]+/).filter(Boolean).pop()!));
-      expect(textual, m).toEqual([]);
+      // EC-54 (conception §EC-54 de M) : `payload.title` est le titre de la **proposition publiée** — donnée d'équipe
+      // répliquée par nature (une proposition à valider), jamais le titre de la réunion ni le texte de la transcription.
+      const allowed = m === 'recordingShares.publishProposals' ? ['proposals[].payload.title'] : [];
+      expect(textual.filter((k) => !allowed.includes(k)), m).toEqual([]);
     }
     expect(deepKeys(API_PARAM_SCHEMAS['recordingShares.publish'])).not.toContain('shareId');
     expect(deepKeys(API_PARAM_SCHEMAS['recordingShares.requestGrant'])).not.toContain('grantId');
@@ -277,6 +281,8 @@ describe('K-14 : constantes et états communs', () => {
       'deadline_not_reached',
       'audio_until_c5',
       'queue_only',
+      'already_published',
+      'drafts_mismatch',
     ]);
     expect(UNSHARED_RECORDING_MENTION).toBe('issue d’un enregistrement non partagé');
     expect([...SHARED_CONTENT_STATES]).toEqual(['active', 'stopped', 'consent_withdrawn', 'purged', 'retired']);

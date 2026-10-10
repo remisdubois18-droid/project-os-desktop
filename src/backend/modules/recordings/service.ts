@@ -35,6 +35,7 @@ import {
   type RetentionPreview,
   type RetentionRule,
   type RetentionRun,
+  type RecordingExtractionInfo,
   type SendPreview,
   type TranscriptDetail,
   type TranscriptSummary,
@@ -529,8 +530,15 @@ export class RecordingService {
 
   private toTranscriptSummary(t: TranscriptRow): TranscriptSummary {
     const extractions = this.s.db
-      .all<{ id: string; at: string; by_name: string; proposal_ids: string }>('SELECT * FROM recording_extractions WHERE transcript_id = ? AND text_sha256 = ? ORDER BY at', t.id, t.text_sha256)
-      .map((e) => ({ id: e.id, at: e.at, by: e.by_name, proposals: parseJson<string[]>(e.proposal_ids, []).length }));
+      .all<{ id: string; at: string; by_name: string; proposal_ids: string; state: string; drafts: string | null }>('SELECT * FROM recording_extractions WHERE transcript_id = ? AND text_sha256 = ? ORDER BY at', t.id, t.text_sha256)
+      .map((e) => ({
+        id: e.id,
+        at: e.at,
+        by: e.by_name,
+        proposals: parseJson<string[]>(e.proposal_ids, []).length,
+        state: (e.state || 'created') as 'created' | 'to_publish' | 'published',
+        drafts: e.state === 'to_publish' ? parseJson<RecordingExtractionInfo['drafts']>(e.drafts ?? '[]', []) : [],
+      }));
     return {
       id: t.id,
       recordingId: t.recording_id,
@@ -1264,22 +1272,37 @@ export class RecordingService {
     if (previous.length && p.confirmRepeat !== true) {
       throw new PosError('VALIDATION', `Des actions ont déjà été extraites de cette version de la transcription (${previous.map((x) => `${x.at.slice(0, 16).replace('T', ' ')} par ${x.by}, ${x.proposals} proposition(s)`).join(' ; ')}) : confirmez pour recommencer (risque de doublons).`);
     }
-    // Circuit unique des sorties d'IA : l'assistant existant crée des propositions du noyau (source : la réunion).
-    const result = await this.call('providers.run', { ...this.extractionInput(t, p), fingerprint: p.fingerprint, recordingGuard: { transcriptId: t.id, consentId: consentAtStart.id } });
-    if (result.run.outcome === 'proposed') {
+    // Mode équipe (EC-54) : cet appel n'est pas capté — les propositions n'y sont pas créées mais présentées
+    // (brouillons propres au poste), puis publiées par l'appel capté `recordingShares.publishProposals`.
+    // Mode individuel : propositions créées tout de suite, comme avant.
+    const team = (await this.call('access.status', undefined)).team;
+    const result = await this.call('providers.run', { ...this.extractionInput(t, p), fingerprint: p.fingerprint, recordingGuard: { transcriptId: t.id, consentId: consentAtStart.id, defer: team } });
+    if (result.run.outcome === 'proposed' || result.run.outcome === 'drafted') {
+      const drafted = result.run.outcome === 'drafted';
       this.s.tx(() => {
         const id = newId();
         this.s.db.run(
-          'INSERT INTO recording_extractions (id, transcript_id, text_sha256, run_id, proposal_ids, at, by_name) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          'INSERT INTO recording_extractions (id, transcript_id, text_sha256, run_id, proposal_ids, at, by_name, state, drafts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
           id,
           t.id,
           t.text_sha256,
           result.run.id,
-          JSON.stringify(result.run.proposalIds),
+          JSON.stringify(drafted ? result.drafts.map((d) => d.proposalId) : result.run.proposalIds),
           this.s.now(),
           this.s.actor.name,
+          drafted ? 'to_publish' : 'created',
+          drafted ? JSON.stringify(result.drafts.map((d) => ({ proposalId: d.proposalId, targetTypeKey: p.targetTypeKey, title: d.title, fields: d.fields }))) : null,
         );
-        this.record(t.project_id, RECORDING_TRANSCRIPT_ENTITY, t.id, 'actions_extracted', `Actions extraites de la transcription v${t.version} : ${result.run.proposalIds.length} proposition(s) à valider${previous.length ? ' (extraction répétée, confirmée)' : ''}`, { runId: result.run.id });
+        this.record(
+          t.project_id,
+          RECORDING_TRANSCRIPT_ENTITY,
+          t.id,
+          'actions_extracted',
+          drafted
+            ? `Actions extraites de la transcription v${t.version} : ${result.drafts.length} proposition(s) à publier dans l’équipe${previous.length ? ' (extraction répétée, confirmée)' : ''}`
+            : `Actions extraites de la transcription v${t.version} : ${result.run.proposalIds.length} proposition(s) à valider${previous.length ? ' (extraction répétée, confirmée)' : ''}`,
+          { runId: result.run.id },
+        );
       });
     }
     return result;
