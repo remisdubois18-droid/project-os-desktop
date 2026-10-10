@@ -10,6 +10,7 @@ import { PosError } from '../../src/core/contracts/errors';
 import { DB_FILE, LOCK_FILE } from '../../src/backend/workspace/layout';
 import { SqliteDb, type Db } from '../../src/backend/db/sqlite';
 import { backupBeforeMigrate } from '../../src/backend/modules/backup';
+import { restoreArchive } from '../../src/backend/modules/backup/archive';
 import { LONG_WORKSPACE_PATH, explainWorkspaceFsFailure } from '../../src/backend/workspace/fs-failure';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -177,9 +178,9 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
           throw error;
         },
       }) as unknown as Db;
-    const prefix = 'La sauvegarde automatique préalable à la mise à jour de l’espace n’a pas pu être écrite dans son sous-dossier « files/backup/auto » : ouverture annulée, l’espace n’a pas été modifié. ';
+    const prefix = 'La sauvegarde automatique préalable à la mise à jour de l’espace (sous-dossier « files/backup/auto ») n’a pas pu être menée : ouverture annulée, l’espace n’a pas été modifié. ';
 
-    it('instantané refusé par SQLite sur un chemin long : refus expliqué, longueur citée une fois, rien laissé', async () => {
+    it('sauvegarde préalable refusée par le système sur un chemin long : expliquée, rien laissé', async () => {
       const dir = longDir();
       mkdirSync(join(dir, 'files'), { recursive: true });
       const cantOpen = Object.assign(new Error('unable to open database file'), { code: 'ERR_SQLITE_ERROR', errcode: 14 });
@@ -192,13 +193,21 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
       expect((err!.message.match(/caractères\)/g) ?? []).length).toBeLessThanOrEqual(1);
       expect(existsSync(join(dir, 'files', 'backup'))).toBe(false);
       // Sous Windows, le dossier temporaire de la sauvegarde dépasse déjà la borne d'un chemin avant l'instantané : le
-      // refus vient plus tôt, expliqué de même (recette de nuit du 2026-10-06 sur cfcafd63). Ailleurs, l'instantané
-      // est atteint et refusé par SQLite.
+      // refus vient de `mkdtemp` (sans préfixe de chemin long), expliqué de même (recette de nuit du 2026-10-06 sur
+      // cfcafd63). Ailleurs, l'instantané est atteint et refusé par SQLite.
       if (process.platform !== 'win32') {
         expect(err!.details).toMatchObject({ code: 'SQLITE_CANTOPEN' });
-        expect(err!.message.startsWith(`${prefix}La sauvegarde n’a pas pu être créée : Fichier impossible à créer ou à ouvrir à cet emplacement`)).toBe(true);
         expect(err!.message.match(/caractères\)/g)).toHaveLength(1);
-        expect(err!.message).toContain(`Le chemin du dossier de l’espace est long (${dir.length} caractères)`);
+        // Cause liée au chemin : la longueur constatée est dite avant la cause (revue MC80-CO-5).
+        expect(err!.message.startsWith(`${prefix}Le chemin du dossier de l’espace est long (${dir.length} caractères)`)).toBe(true);
+        expect(err!.message).toContain('La sauvegarde n’a pas pu être créée : Fichier impossible à créer ou à ouvrir à cet emplacement');
+      } else {
+        // Sous Windows : la cause réelle est le refus de `mkdtemp` — ENOENT ou ENAMETOOLONG ; pour ENOENT, la
+        // longueur est citée exactement une fois (revue MC80-CO-1).
+        expect(['ENOENT', 'ENAMETOOLONG']).toContain((err!.details as { code?: string }).code);
+        if ((err!.details as { code?: string }).code === 'ENOENT') {
+          expect(err!.message.match(/caractères\)/g)).toHaveLength(1);
+        }
       }
     });
 
@@ -214,14 +223,101 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
       expect(err!.message).not.toContain('caractères');
     });
 
+    // Revue MC80-CO-5 : un ENOENT de chemin long ne commence plus par « le support a peut-être été retiré » — la
+    // longueur constatée est dite d'abord. ENOENT réel, partout : dossier sans manifeste (sa lecture rend ENOENT
+    // après l'instantané, sous Linux) ou `mkdtemp` refusé (sans préfixe de chemin long, sous Windows : ENOENT
+    // relevé en recette, ENAMETOOLONG toléré).
+    it('refus ENOENT sur un chemin long : la longueur constatée est dite avant la cause', async () => {
+      const dir = longDir();
+      expect(dir.length).toBeGreaterThan(LONG_WORKSPACE_PATH);
+      mkdirSync(join(dir, 'files'), { recursive: true }); // pas de manifeste : sa lecture rend ENOENT
+      const db = new SqliteDb(':memory:');
+      try {
+        const err = await backupBeforeMigrate({ directory: dir, db, pending: ['demo.0001_table'], appVersion: '0.0.0-test' }).then(
+          () => null,
+          (e: unknown) => e as PosError,
+        );
+        expect(err).toMatchObject({ code: 'VALIDATION' });
+        const code = (err!.details as { code?: string }).code;
+        if (process.platform === 'win32') expect(['ENOENT', 'ENAMETOOLONG']).toContain(code);
+        else expect(code).toBe('ENOENT');
+        if (code === 'ENOENT') {
+          expect((err!.message.match(/caractères\)/g) ?? []).length).toBe(1);
+          const longueur = err!.message.indexOf('est long');
+          const introuvable = err!.message.indexOf('introuvable');
+          expect(longueur).toBeGreaterThanOrEqual(0);
+          expect(introuvable).toBeGreaterThan(longueur);
+        }
+      } finally {
+        db.close();
+      }
+    });
+
     it('défaut du logiciel : reste une erreur interne', async () => {
       // Chemin court : le défaut est atteint sur tous les systèmes (un chemin long est refusé plus tôt sous Windows).
       const dir = join(env.root, 'Espace court');
       mkdirSync(join(dir, 'files'), { recursive: true });
+      // Le message du défaut simulé est exigé : un refus plus tôt, d'une autre cause, donnerait aussi INTERNAL
+      // (revue MC80-CO-4).
       await expect(
         backupBeforeMigrate({ directory: dir, db: failing(new TypeError('Cannot read properties of undefined')), pending: ['demo.0001_table'], appVersion: '0.0.0-test' }),
-      ).rejects.toMatchObject({ code: 'INTERNAL' });
+      ).rejects.toMatchObject({ code: 'INTERNAL', message: expect.stringContaining('Cannot read properties of undefined') });
       expect(existsSync(join(dir, 'files', 'backup'))).toBe(false);
+    });
+
+    // Revue MC79-B-4 (correction MC79-CO-1 sans essai) : `SQLITE_READONLY` rendu par la base pendant l'instantané
+    // est un défaut du logiciel (la connexion de la sauvegarde écrit) — erreur interne, jamais une faute de
+    // l'utilisateur expliquée.
+    it('lecture seule rendue par SQLite pendant l’instantané : erreur interne (SQLITE_READONLY hors des raisons)', async () => {
+      const dir = join(env.root, 'Espace');
+      mkdirSync(join(dir, 'files'), { recursive: true });
+      const readOnly = Object.assign(new Error('attempt to write a readonly database'), { code: 'ERR_SQLITE_ERROR', errcode: 8 });
+      await expect(backupBeforeMigrate({ directory: dir, db: failing(readOnly), pending: ['demo.0001_table'], appVersion: '0.0.0-test' })).rejects.toMatchObject({
+        code: 'INTERNAL',
+        message: expect.stringContaining('readonly'),
+      });
+      expect(existsSync(join(dir, 'files', 'backup'))).toBe(false);
+    });
+  });
+
+  describe('restauration refusée par le système (revue MC80-CO-5 : longueur constatée citée, information d’abord)', () => {
+    it('dossier de restauration au chemin trop long (nom > 255) : refus expliqué, longueur constatée en tête', async () => {
+      const target = join(env.root, 'x'.repeat(300), 'Espace restauré');
+      const err = await restoreArchive('archive-inexistante.posbackup', target, []).then(
+        () => null,
+        (e: unknown) => e as PosError,
+      );
+      expect(err).toMatchObject({ code: 'VALIDATION', details: expect.objectContaining({ directory: target }) });
+      // Sous Windows le refus d'un nom de plus de 255 peut rendre ENOENT (recette :26) : les deux mènent à la
+      // phrase de longueur en tête.
+      expect(['ENOENT', 'ENAMETOOLONG']).toContain((err!.details as { code?: string }).code);
+      expect(err!.message).toMatch(new RegExp(`^La restauration a échoué : Le chemin du dossier choisi est long \\(${target.length} caractères\\)`));
+    });
+
+    it('dossier de restauration long au-delà de la borne Windows : refus du temporaire expliqué ; archive introuvable non imputée au dossier', async () => {
+      const target = join(env.root, ...Array<string>(12).fill('dossier-au-nom-assez-long'), 'Espace restauré');
+      expect(target.length).toBeGreaterThan(LONG_WORKSPACE_PATH);
+      const archive = join(env.root, 'archive-inexistante.posbackup');
+      const err = await restoreArchive(archive, target, []).then(
+        () => null,
+        (e: unknown) => e as PosError,
+      );
+      expect(err).toMatchObject({ code: 'VALIDATION' });
+      const code = (err!.details as { code?: string }).code;
+      if (process.platform === 'win32') {
+        // `mkdtemp` (sans préfixe de chemin long) est refusé avant l'ouverture de l'archive — longueur en tête.
+        expect(['ENOENT', 'ENAMETOOLONG']).toContain(code);
+        expect(err!.message.startsWith(`La restauration a échoué : Le chemin du dossier choisi est long (${target.length} caractères)`)).toBe(true);
+        if (code === 'ENOENT') {
+          expect(err!.message.indexOf('est long')).toBeLessThan(err!.message.indexOf('introuvable'));
+        }
+      } else {
+        // Ailleurs le temporaire est créé et l'archive introuvable est atteinte : ce `ENOENT` porte l'archive,
+        // hors de l'arborescence du dossier — la longueur du dossier n'est pas citée.
+        expect(code).toBe('ENOENT');
+        expect(err!.message).toContain('introuvable');
+        expect(err!.message).not.toContain('caractères');
+      }
     });
   });
 
@@ -237,6 +333,23 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
     expect(eacces.message).toContain(`(${longDir.length} caractères)`);
     const odd = explainWorkspaceFsFailure(Object.assign(new Error('EWHATEVER'), { code: 'EWHATEVER' }), '/court', 'ouvert') as PosError;
     expect(odd.message).toBe('L’espace n’a pas pu être ouvert dans ce dossier. Le système a refusé l’opération (EWHATEVER).');
+  });
+
+  it('code libuv UNKNOWN (lecteur réseau ou support amovible interrompu sous Windows) : expliqué, jamais une erreur interne (MC66-CO-5)', () => {
+    const e = explainWorkspaceFsFailure(Object.assign(new Error('UNKNOWN: unknown error, mkdir'), { code: 'UNKNOWN' }), '/Espaces/E', 'créé') as PosError;
+    expect(PosError.is(e)).toBe(true);
+    expect(e.message).toBe(
+      'L’espace n’a pas pu être créé dans ce dossier. Erreur inconnue du système de fichiers (lecteur réseau ou support amovible interrompu ?).',
+    );
+    expect(e.details).toMatchObject({ code: 'UNKNOWN', message: 'UNKNOWN: unknown error, mkdir' });
+    // Le code porté par `info.code` est admis de même.
+    const viaInfo = explainWorkspaceFsFailure(
+      Object.assign(new Error('x'), { code: 'ERR_FS_UNKNOWN', info: { code: 'UNKNOWN' } }),
+      '/Espaces/E',
+      'ouvert',
+    ) as PosError;
+    expect(PosError.is(viaInfo)).toBe(true);
+    expect(viaInfo.details).toMatchObject({ code: 'UNKNOWN' });
   });
 
   it('défaut du logiciel ou refus déjà expliqué : rendus tels quels', () => {
