@@ -98,4 +98,36 @@ describe('EC-59 : journal exporté en CSV avec les libellés de l’écran', () 
     // Action d'un module sans libellé propre : nom du module, jamais le code brut.
     expect(journalActionText('meetings.agenda_added')).toBe('Réunion');
   });
+
+  it('libellé selon le genre (MC66-CO-2) : le genre d’élément l’emporte sur le libellé générique, dans le CSV', async () => {
+    // Mêmes codes d'action qu'ailleurs, autre sens pour les partages d'enregistrements (demande M-17) : l'export
+    // doit montrer le libellé du genre, pas le libellé générique ni le code brut.
+    expect(journalActionText('accepted', 'recording_share_grant')).toBe('Demande de partage acceptée');
+    expect(journalActionText('accepted')).toBe('Proposition acceptée');
+    expect(journalActionText('published', 'recording_share')).toBe('Transcription partagée');
+    expect(journalActionText('published')).toBe('Publication');
+    expect(journalActionText('set', 'recording_share_authorization')).toBe('Autorisation de partage réglée');
+    expect(journalActionText('gap', 'recording_share_gap')).toBe('Écart avec le point');
+    await app.call('workspace.create', { directory: join(r, 'espaces', 'e'), name: 'Espace genres' });
+    const session = app.requireSession();
+    session.tx(() => {
+      session.record({ projectId: null, entityKind: 'recording_share', entityId: 's1', action: 'published', data: { ref: 'Partage', summary: 'Transcription partagée avec l’équipe' } });
+      session.record({ projectId: null, entityKind: 'recording_share_grant', entityId: 'g1', action: 'accepted', data: { ref: 'Partage', summary: 'Demande de partage acceptée' } });
+      session.record({ projectId: null, entityKind: 'recording_share_authorization', entityId: 'a1', action: 'set', data: { ref: 'Partage', summary: 'Autorisation de partage réglée' } });
+    });
+    const dest = join(r, 'journal-genres.csv');
+    await app.call('backup.auditExportCsv', { destination: dest });
+    const [header, ...rows] = parseCsv(readFileSync(dest, 'utf8'));
+    const action = header!.indexOf('Action');
+    const genre = header!.indexOf('Genre');
+    const rowOf = (g: string, a: string) => rows.find((row) => row[genre] === g && row[header!.indexOf('Code de l’action')] === a);
+    // Le genre affiché est la clé technique (ENTITY_KIND_LABELS ne couvre pas ces genres) ; la colonne Action,
+    // elle, porte le libellé du genre — jamais le libellé générique du même code.
+    expect(rowOf('recording_share', 'published')![action]).toBe('Transcription partagée');
+    expect(rowOf('recording_share_grant', 'accepted')![action]).toBe('Demande de partage acceptée');
+    expect(rowOf('recording_share_authorization', 'set')![action]).toBe('Autorisation de partage réglée');
+    const labels = rows.map((row) => row[action]);
+    expect(labels).not.toContain('Publication');
+    expect(labels).not.toContain('Proposition acceptée');
+  });
 });
