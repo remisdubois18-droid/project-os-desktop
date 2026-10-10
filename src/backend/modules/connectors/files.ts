@@ -13,7 +13,7 @@ import { PosError } from '../../../core/contracts/errors';
 import { CsvVerbatim, readCsvCell } from '../../../core/domain/csv';
 import { slugify } from '../../../core/domain/text';
 import { countText, editSheetXml, headerStart, minimalWorkbook, requestRecalcOnLoad, sheetHasFormula, type SheetPart, type SheetTable, type XlsxSheetEdits } from '../../../core/connectors';
-import { MAX_SHEET_CELLS, dateStyles, decodeBytes, detectDelimiter, hasNulBytes, encodeWindows1252, parseCsv, readSheet, sharedStrings, tableFromRecords, workbookSheets, type DecodedText } from '../../../core/imports';
+import { MAX_SHEET_CELLS, countSheetRows, dateStyles, decodeBytes, detectDelimiter, hasNulBytes, encodeWindows1252, normalizeLabel, parseCsv, readSheet, sharedStrings, sheetRowsBefore, tableFromRecords, workbookSheets, type DecodedText } from '../../../core/imports';
 import { writeFileAtomic } from '../../util/files';
 import { sha256 } from '../../util/hash';
 import { ZipReader, ZipWriter } from '../../util/zip';
@@ -95,7 +95,8 @@ export function exchangeFormat(path: string): ExchangeFormat | null {
  * sections CDATA et instructions sautés par la coupe, MC19-M-1). Le fichier lui-même est lu (au plus 10 Mo, décompressé
  * au plus 256 Mo), jamais analysé en entier ni modifié — sauf feuille malformée (DTD, section non refermée), analysée
  * puis refusée par l'analyseur XML (MC19-M-2). **Feuille petite** (MC20-M-1, choix de la coordination) : partie de la
- * feuille d'au plus 8 Mio décompressés et d'au plus 100 000 éléments `row` (comptés sur le texte, sans analyse) : lue en
+ * feuille d'au plus 8 Mio décompressés et d'au plus 100 000 lignes (`countSheetRows` : enfants directs de `sheetData`
+ * de nom local `row`, comptés sur le texte sans analyse — même règle que la lecture complète, IMP-9) : lue en
  * entier, sans coupe, et synchronisée normalement (lignes seulement mises en forme comprises). Au-delà, coupe : classeur
  * coupé dont aucune ligne restante ne porte de valeur (`blankTail`, MC19-M-5) : lu comme complet, mais sa réécriture
  * est refusée (elle analyserait toute la feuille) et présentée dans le plan (`truncatedSheetProblem`, MC20-M-2).
@@ -107,7 +108,8 @@ export const EXCHANGE_MAX_RECORDS = 2 * (CONNECTOR_MAX_ROWS + 1);
 
 /**
  * Feuille lue en entier sans coupe (MC20-M-1) : taille décompressée de la partie (proposition de la coordination) et
- * nombre d'éléments `row`. La seconde borne est ajoutée par M : 8 Mio de `<row/>` font 1,4 million de lignes, dont la
+ * nombre de lignes (enfants directs de `sheetData` de nom local `row`). La seconde borne est ajoutée par M : 8 Mio de
+ * `<row/>` font 1,4 million de lignes, dont la
  * lecture entière coûte environ un demi-gigaoctet (494 Mo mesurés par la revue MC21, MC21-M-3) ; 100 000 lignes vides en
  * coûtent quelques dizaines de Mo. Une feuille petite qui dépasse la borne de cellules rendues est lue coupée (MC21-M-1).
  * Choix réversible, à revoir.
@@ -123,32 +125,30 @@ const cellLimitOf = (e: unknown): { line: number; cell: string | null } | null =
 };
 
 /**
- * Éléments `row` placés avant celui de la ligne `line` du tableur, comptés sans analyse : numéro lu dans l'attribut `r`
- * (guillemets doubles ou simples, blancs autour de `=`), sinon numéro implicite (précédent + 1), comme `readSheet`
- * (MC24-M-1). Commentaires, sections CDATA et instructions sont sautés, comme par la coupe (`cutSheetXml`, MC25-M-1) :
- * un `<row …>` qui n'y est que du texte ne compte pas. Attribut préfixé (`x:r`, non conforme) : non lu (MC25-M-2).
- * Ligne non trouvée : `line - 1`.
+ * Colonnes attendues retrouvées sans correspondance exacte (MC17-EC58-7, MC16-EC58-2) : la lecture associe une colonne
+ * enregistrée par nom normalisé quand l'exact manque — « STATUT (2) » est alors lu sur « statut (2) » si la
+ * numérotation des doublons a renommé l'en-tête littéral (« STATUT (2) » devenu « STATUT (2) (2) »). Une autre colonne
+ * serait lue et écrite à sa place sans rien dire : signalé comme un problème du tableau (bloquant dans le plan), pour
+ * que l'utilisateur corrige l'en-tête ou l'association plutôt que de basculer en silence.
  */
-function rowsBefore(xml: string, line: number): number {
-  const tag = /<!--[\s\S]*?(?:-->|$)|<!\[CDATA\[[\s\S]*?(?:\]\]>|$)|<\?[\s\S]*?(?:\?>|$)|<(?:[\w.-]+:)?row(?=[\s/>])([^>]*)>/g;
-  let n = 0;
-  let current = 0;
-  for (let m = tag.exec(xml); m; m = tag.exec(xml)) {
-    if (m[1] === undefined) continue;
-    const r = /(?:^|\s)r\s*=\s*(["'])(\d+)\1/.exec(m[1]);
-    current = r ? Number(r[2]) : current + 1;
-    if (current >= line) return n;
-    n++;
+function approximateColumnIssues(headers: string[], expected: string[], headerLine: number) {
+  const issues: { line: number; message: string }[] = [];
+  const announced = new Set<string>();
+  for (const column of expected) {
+    const k = normalizeLabel(column);
+    if (k === '' || announced.has(k)) continue;
+    announced.add(k);
+    // Même règle que la résolution de `columnIndex` : exact d'abord, nom normalisé ensuite (premier en-tête qui rend la clé).
+    if (headers.includes(column)) continue;
+    const found = headers.find((h) => normalizeLabel(h) === k);
+    if (found !== undefined) {
+      issues.push({
+        line: headerLine,
+        message: `La colonne « ${column} » est absente du fichier sous ce nom exact ; elle est rapprochée de « ${found} » (casse ou accents près). Corrigez l’en-tête du fichier ou l’association de la connexion : sans cela, une autre colonne serait lue et écrite à sa place.`,
+      });
+    }
   }
-  return line - 1;
-}
-
-/** Éléments `row` du texte d'une feuille, comptés sans analyse (au plus `limit + 1`) ; un `row` cité dans un commentaire compte aussi (sens prudent). */
-function countRowTags(xml: string, limit: number): number {
-  const re = /<(?:[\w.-]+:)?row[\s/>]/g;
-  let n = 0;
-  while (re.exec(xml) && n <= limit) n++;
-  return n;
+  return issues;
 }
 
 /** Réécriture refusée d'une feuille coupée à fin vide (MC19-M-5, MC20-M-1) : texte du problème présenté dans le plan. */
@@ -200,6 +200,7 @@ export function readExchangeBytes(bytes: Uint8Array | null, format: ExchangeForm
   if (parsed.truncated) throw tooManyRecords('csv');
   const start = headerStart(parsed.records, expected);
   const table: SheetTable = { ...tableFromRecords({ records: parsed.records.slice(start), issues: parsed.issues }), raw: { records: parsed.records, delimiter } };
+  table.issues.push(...approximateColumnIssues(table.headers, expected, table.headerLine));
   if (ownFile) for (const r of table.rows) r.cells = r.cells.map(readCsvCell);
   // Fin de ligne des lignes ajoutées : celle qui termine les enregistrements (pas celle d'une cellule, NOUVEAU-J2-5).
   const eol = (parsed.records.find((r) => r.end)?.end ?? '\r\n') as ExchangeFile['eol'];
@@ -262,7 +263,7 @@ function readWorkbook(bytes: Uint8Array, sheetName: string | undefined, expected
     // Feuille petite : lue en entier (MC20-M-1). Sinon coupée avant l'analyse XML (MC18-M-1) : un classeur de quelques
     // Ko à des millions de lignes est refusé sans construire son arbre.
     const sheetXml = part(chosen.path)!;
-    const small = Buffer.byteLength(sheetXml, 'utf8') <= EXCHANGE_FULL_SHEET_BYTES && countRowTags(sheetXml, EXCHANGE_FULL_SHEET_ROWS) <= EXCHANGE_FULL_SHEET_ROWS;
+    const small = Buffer.byteLength(sheetXml, 'utf8') <= EXCHANGE_FULL_SHEET_BYTES && countSheetRows(sheetXml, EXCHANGE_FULL_SHEET_ROWS) <= EXCHANGE_FULL_SHEET_ROWS;
     const read = (opts: { maxRows?: number }) => readSheet(sheetXml, strings ? sharedStrings(strings) : [], dates, date1904, opts);
     let parsed: ReturnType<typeof readSheet>;
     let cellLimitAt: string | undefined;
@@ -280,7 +281,7 @@ function readWorkbook(bytes: Uint8Array, sheetName: string | undefined, expected
         if (!limit || attempt >= 16) throw e;
         // Coupe juste avant l'élément `row` de la ligne où la borne est atteinte : `limit.line` est un numéro de ligne du
         // tableur, la coupe compte des éléments `row` (numéros qui sautent, MC23-M-1). Toujours strictement plus court.
-        const next = Math.min(rowsBefore(sheetXml, limit.line), (maxRows ?? Infinity) - 1, EXCHANGE_MAX_RECORDS);
+        const next = Math.min(sheetRowsBefore(sheetXml, limit.line), (maxRows ?? Infinity) - 1, EXCHANGE_MAX_RECORDS);
         if (next < 1) throw e;
         cellLimitAt = limit.cell ?? '';
         maxRows = next;
@@ -296,6 +297,7 @@ function readWorkbook(bytes: Uint8Array, sheetName: string | undefined, expected
     // Enregistrements par numéro de ligne du tableur : les lignes conservées gardent leur numéro à la réécriture.
     const start = headerStart(parsed.records, expected);
     const table: SheetTable = { ...tableFromRecords({ records: parsed.records.slice(start), issues: parsed.issues }), raw: { records: parsed.records, delimiter: ';' } };
+    table.issues.push(...approximateColumnIssues(table.headers, expected, table.headerLine));
     return {
       format: 'xlsx',
       workbook: { bytes, sheets: sheets.map((x) => x.name), sheet: chosen.name, sheetPath: chosen.path, dates, date1904, ...(parsed.truncated ? { blankTail: true as const } : {}), ...(parsed.truncated && cellLimitAt !== undefined ? { cellLimitAt } : {}) },

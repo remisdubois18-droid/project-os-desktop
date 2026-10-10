@@ -14,7 +14,7 @@
  */
 import type { ImportDelimiter } from '../contracts/api/imports';
 import { LONGTEXT_MAX } from '../domain/fields';
-import { parseCsv, type CsvIssue, type CsvTable } from './csv';
+import { CSV_MAX_RECORD_CELLS_WIDE, CSV_MAX_TOTAL_CELLS, parseCsv, type CsvIssue, type CsvTable } from './csv';
 
 /** Numéros de champ de tâche (enregistrement 61) : libellés utilisés quand le fichier ne donne pas le sien (60). */
 export const MPX_TASK_FIELDS: Readonly<Record<number, string>> = {
@@ -196,7 +196,15 @@ export function parseMpx(text: string, limits: Readonly<PlanningLimits> = PLANNI
     issues.push({ line: 1, message: `Séparateur MPX « ${delimiter} » non pris en charge (virgule, point-virgule ou tabulation seulement).` });
     return project;
   }
-  const parsed = parseCsv(src, delimiter as ImportDelimiter);
+  // Bornes de la lecture partagée (revue IMPV-1, chantier CH-60) : la lecture CSV voyait tout le fichier avant que les
+  // bornes du planning ne s'appliquent — un MPX de 50 Mio coûtait plus d'un gigaoctet d'enregistrements et de cellules
+  // à l'aperçu. Enregistrements : quelques fois la borne de lignes (en-têtes, deux tables, redéfinitions, notes,
+  // enregistrements inconnus), jamais moins de 20 000 ; cellules : quelques fois la borne gardée (codes
+  // d'enregistrement, champs hors déclaration, notes), jamais moins que la borne cumulée du CSV. Une coupure est
+  // signalée dans `cut` et `issues`, jamais en silence ; une fin sans valeur (`blankTail`) reste un fichier complet.
+  const maxRecords = Math.max(4 * limits.maxRows, 20_000);
+  const maxTotalCells = Math.max(4 * limits.maxCells, CSV_MAX_TOTAL_CELLS);
+  const parsed = parseCsv(src, delimiter as ImportDelimiter, { maxRecords, maxRecordCells: CSV_MAX_RECORD_CELLS_WIDE, maxTotalCells });
   issues.push(...parsed.issues);
   let dateSeparator = '/';
   let taskLabels: string[] | null = null;
@@ -218,6 +226,16 @@ export function parseMpx(text: string, limits: Readonly<PlanningLimits> = PLANNI
   // Tables dont la lecture s'est arrêtée : les notes qui suivent sont ignorées sans message « note sans tâche » (MC15-R-4).
   const stopped = new Set<MpxTable>();
   const notesCut = new Set<CsvTable['rows'][number]>();
+  // Lecture arrêtée à une borne totale alors que du texte à valeur restait (IMPV-1) : la suite n'a pas été lue, la
+  // coupure est signalée comme les autres (un fichier à fin sans valeur, `blankTail`, reste complet).
+  if (parsed.truncated && !parsed.blankTail) {
+    const line = parsed.records[parsed.records.length - 1]?.line ?? 1;
+    const tooLong =
+      parsed.records.length >= maxRecords
+        ? `Ligne ${line} : plus de ${maxRecords} enregistrements lus ; la lecture du fichier s'arrête ici (le reste n'est pas lu).`
+        : `Ligne ${line} : plus de ${maxTotalCells} valeurs lues ; la lecture du fichier s'arrête ici (le reste n'est pas lu).`;
+    cut('lecture', line, tooLong);
+  }
   const declare = (kind: '41' | '61', raw: string[], line: number): number[] | null => {
     if (defined.has(kind)) {
       cut(`redef-${kind}`, line, `Ligne ${line} : nouvelle définition des champs (enregistrement ${kind}) ignorée ; la première définition est gardée.`);
