@@ -268,7 +268,13 @@ function TranscriptPanel({ transcriptId, projectId }: { transcriptId: string; pr
                     onClick={() =>
                       run(async () => {
                         const r = await call('recordings.extractActions', { ...input, fingerprint: preview.assistant.fingerprint, ...(repeat ? { confirmRepeat: true } : {}) });
-                        setResult(r.run.outcome === 'failed' ? `Aucune proposition créée : ${r.run.error}` : `${r.proposals.length} proposition(s) à valider (onglet « Assistants » du projet). Aucun objet n’a été créé.`);
+                        setResult(
+                          r.run.outcome === 'failed'
+                            ? `Aucune proposition : ${r.run.error}`
+                            : r.run.outcome === 'drafted'
+                              ? `${r.drafts.length} proposition(s) présentée(s) ci-dessous : publiez-les dans l’équipe. Aucun objet ni proposition n’a été créé.`
+                              : `${r.proposals.length} proposition(s) à valider (onglet « Assistants » du projet). Aucun objet n’a été créé.`,
+                        );
                         setPreview(null);
                         setRepeat(false);
                         transcript.reload();
@@ -282,6 +288,46 @@ function TranscriptPanel({ transcriptId, projectId }: { transcriptId: string; pr
               {result && <p role="status">{result}</p>}
             </>
           )}
+        </fieldset>
+      )}
+      {t.extractions.some((x) => x.state === 'to_publish') && (
+        <fieldset className="recordings-box">
+          <legend>Propositions à publier dans l’équipe</legend>
+          <p className="small muted">
+            Ces propositions sont présentées sur ce poste seulement : aucun objet ni proposition n’existe encore dans l’équipe. La publication les crée pour tous les
+            membres, en une seule opération ; la citation reste sur ce poste.
+          </p>
+          {t.extractions
+            .filter((x) => x.state === 'to_publish')
+            .map((x) => (
+              <div key={x.id} className="recordings-draft">
+                <p className="small">
+                  Extraction du {formatDateTime(x.at)} par {x.by} — {x.drafts.length} proposition(s) :
+                </p>
+                <ul className="small">
+                  {x.drafts.map((d) => (
+                    <li key={d.proposalId}>{d.title}</li>
+                  ))}
+                </ul>
+                <Button
+                  variant="primary"
+                  disabled={busy}
+                  onClick={() =>
+                    run(async () => {
+                      await call('recordingShares.publishProposals', {
+                        extractionId: x.id,
+                        projectId,
+                        proposals: x.drafts.map((d) => ({ proposalId: d.proposalId, targetTypeKey: d.targetTypeKey, payload: { title: d.title, fields: d.fields } })),
+                      });
+                      setResult(`${x.drafts.length} proposition(s) publiée(s) dans l’équipe : à valider dans l’onglet « Assistants » du projet.`);
+                      transcript.reload();
+                    })
+                  }
+                >
+                  Publier dans l’équipe
+                </Button>
+              </div>
+            ))}
         </fieldset>
       )}
     </div>

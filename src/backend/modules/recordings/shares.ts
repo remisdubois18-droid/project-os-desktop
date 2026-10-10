@@ -37,14 +37,17 @@ import {
   type RecordingSharePreview,
   type RecordingShareRefusal,
   type RecordingShareRetention,
+  UNSHARED_RECORDING_MENTION,
 } from '../../../core/contracts/api/recordingShares';
 import { outboxCallMatches, type SharedContentState, type SharedCopyState } from '../../../core/contracts/capture';
 import { PosError } from '../../../core/contracts/errors';
+import type { FieldValues, Proposal } from '../../../core/contracts/entities';
 import { findType } from '../../../core/domain/method-model';
 import { newId } from '../../../core/domain/ids';
 import { SHARED_CONTENT_MAX_BYTES } from '../../../core/sync/protocol';
 import { OPERATION_STATE_BATCH_MAX } from '../../../core/contracts/api/sync';
 import type { WorkspaceSession } from '../../workspace/session';
+import { parseJson } from '../../util/json';
 
 type Call = <M extends ApiMethod>(method: M, params: ApiParams<M>) => Promise<ApiResult<M>>;
 
@@ -144,6 +147,8 @@ const REFUSAL_MESSAGES: Record<RecordingShareRefusal, string> = {
   deadline_not_reached: 'L’échéance de conservation de ce partage n’est pas atteinte.',
   audio_until_c5: 'Le partage de l’audio n’est pas encore disponible.',
   queue_only: 'Cette opération ne naît que de la file du poste, jamais d’un geste direct.',
+  already_published: 'Les propositions de cette extraction sont déjà publiées.',
+  drafts_mismatch: 'Les propositions de l’appel ne sont plus celles présentées pour cette extraction : rechargez la transcription.',
 };
 
 /** Refus du partage (codes existants, `details.cause` pris dans `RECORDING_SHARE_REFUSALS`). */
@@ -782,6 +787,77 @@ export class RecordingShareService {
       if (!queuedRetire(this.s, r.id)) enqueueShareCall(this.s, { method: 'recordingShares.retire', shareId: r.id }, tokenAccountIdOf(this.s));
     });
     return null;
+  }
+
+  /**
+   * Publication des propositions extraites d'une transcription (EC-54, conception §EC-54 de la fiche M) — appel capté.
+   * - **origine** : la ligne `recording_extractions` (propre au poste) est relue — extraction « à publier », appartenant
+   *   au projet indiqué, et les paramètres couvrant **exactement** ses brouillons (`already_published` /
+   *   `drafts_mismatch`) — puis marquée « publiée » dans la même transaction ;
+   * - **rejeu** : aucune table propre au poste lue ni écrite — les paramètres seuls portent le contenu ; une
+   *   proposition déjà créée (rejeu après panne) est sautée, jamais dupliquée (identifiants imposés) ;
+   * - **une seule transaction** (conception (ii)) : une proposition refusée (droit, type, champ) refuse **toute** la
+   *   publication, l'erreur nomme laquelle (refus partiel, conception (v)) ;
+   * - **décision d'accès** : écritures de service au nom du compte qui publie (« droit de proposer » du type visé,
+   *   D3-3) ; `sourceKind 'ai'`, `sourceId null` (ADK9-12 — la réunion n'est pas répliquée), mention à la place de la
+   *   citation (Q3, ADK9-6 : celle-ci reste sur le poste dans `recording_excerpts`).
+   */
+  async publishProposals(p: {
+    extractionId: string;
+    projectId: string;
+    proposals: { proposalId: string; targetTypeKey: string; payload: { title: string; fields: FieldValues } }[];
+  }): Promise<{ proposals: Proposal[] }> {
+    await this.requireTeam();
+    if (!this.replayed) {
+      const ex = this.s.db.get<{ transcript_id: string; state: string; drafts: string | null }>(
+        'SELECT transcript_id, state, drafts FROM recording_extractions WHERE id = ?',
+        p.extractionId,
+      );
+      if (!ex) throw new PosError('NOT_FOUND', 'Cette extraction n’existe plus sur ce poste : rechargez la transcription.');
+      if (ex.state === 'published') throw shareRefusal('already_published', 'CONFLICT');
+      if (ex.state !== 'to_publish') throw shareRefusal('drafts_mismatch', 'CONFLICT');
+      const rec = this.s.db.get<{ project_id: string }>(
+        'SELECT r.project_id FROM recording_transcripts t JOIN recordings r ON r.id = t.recording_id WHERE t.id = ?',
+        ex.transcript_id,
+      );
+      if (rec?.project_id !== p.projectId) throw new PosError('VALIDATION', 'Cette extraction n’appartient pas au projet indiqué.');
+      const drafts = parseJson<{ proposalId: string }[]>(ex.drafts ?? '[]', []);
+      const wanted = new Set(p.proposals.map((x) => x.proposalId));
+      if (drafts.length !== wanted.size || !drafts.every((d) => wanted.has(d.proposalId))) throw shareRefusal('drafts_mismatch', 'CONFLICT');
+    }
+    const actor = this.s.actor;
+    const proposals: Proposal[] = [];
+    this.s.runServiceOperation(
+      { kind: 'assistant', operationId: this.s.callInfo().operationId ?? p.extractionId, accountId: actor.id, accountName: actor.name, label: 'Publication des actions extraites d’un enregistrement' },
+      () =>
+        this.s.tx(() => {
+          for (const [i, d] of p.proposals.entries()) {
+            const existing = this.s.db.get<{ id: string }>('SELECT id FROM proposals WHERE id = ?', d.proposalId);
+            if (existing) {
+              proposals.push(this.s.proposals.get(existing.id));
+              continue;
+            }
+            try {
+              proposals.push(
+                this.s.proposals.create({
+                  id: d.proposalId,
+                  projectId: p.projectId,
+                  sourceKind: 'ai',
+                  sourceId: null,
+                  sourceExcerpt: `Assistant — ${UNSHARED_RECORDING_MENTION}`,
+                  targetTypeKey: d.targetTypeKey,
+                  payload: d.payload,
+                }),
+              );
+            } catch (e) {
+              if (!PosError.is(e)) throw e;
+              throw new PosError(e.code, `Proposition ${i + 1} sur ${p.proposals.length} (« ${d.payload.title.slice(0, 80)} ») : ${e.message}`, e.details);
+            }
+          }
+          if (!this.replayed) this.s.db.run('UPDATE recording_extractions SET state = ? WHERE id = ?', 'published', p.extractionId);
+        }),
+    );
+    return { proposals };
   }
 
   async authorization(): Promise<RecordingShareAuthorization | null> {

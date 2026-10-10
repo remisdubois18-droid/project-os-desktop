@@ -81,12 +81,13 @@ it('mode équipe : lecture et écriture sur le projet → extraction ; écriture
   const max = await role('Écriture seule', [WRITES], 'Max');
   const input = { transcriptId: t.id, configId: assistant.id, targetTypeKey: 'action' };
 
-  // Lou : préparation et extraction permises (cibles résolues à la portée du projet), propositions créées.
+  // Lou : préparation et extraction permises (cibles résolues à la portée du projet) ; en mode équipe (EC-54), les
+  // propositions sont présentées en brouillons à publier (`drafted`), pas créées par cet appel.
   await app.call('access.selectAccount', { accountId: lou.id });
   const ex = await app.call('recordings.previewExtraction', input);
   const before = chats();
   const done = await app.call('recordings.extractActions', { ...input, fingerprint: ex.assistant.fingerprint });
-  expect(done.run.outcome).toBe('proposed');
+  expect(done.run.outcome).toBe('drafted');
   expect(chats()).toBeGreaterThan(before);
 
   // Max : aucune lecture ; la préparation est refusée, l'extraction aussi (ou échoue), et rien n'est envoyé.
@@ -98,7 +99,7 @@ it('mode équipe : lecture et écriture sur le projet → extraction ; écriture
     (e: { code?: string }) => ({ ok: false, code: e.code }),
   );
   console.info('[access] extraction par Max (écriture sans lecture) :', JSON.stringify(r));
-  expect(r).not.toMatchObject({ ok: true, outcome: 'proposed' });
+  if (r.ok) expect((r as { outcome: string }).outcome).toBe('failed');
   expect(chats()).toBe(beforeMax);
 });
 

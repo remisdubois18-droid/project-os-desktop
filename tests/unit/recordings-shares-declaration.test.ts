@@ -79,6 +79,12 @@ const CAPTURED_PATHS: Record<string, string[]> = {
   'recordingShares.purgeAsManager': ['shareId'],
   'recordingShares.flagConsentWithdrawn': ['shareId'],
   'recordingShares.retire': ['shareId'],
+  // EC-54 : titre et champs des propositions partent dans `sync_ops` — données d'équipe (la citation et le texte de la
+  // transcription restent sur le poste : `recording_excerpts`, `drafts` propres au poste).
+  'recordingShares.publishProposals': [
+    'extractionId', 'projectId', 'proposals', 'proposals[].proposalId', 'proposals[].targetTypeKey',
+    'proposals[].payload', 'proposals[].payload.title', 'proposals[].payload.fields',
+  ],
 };
 
 /** Tous les chemins de clés d'un schéma (objets, listes, unions, options, enveloppes). */
@@ -195,7 +201,7 @@ describe('partage des transcriptions : tables et déclaration (lot K-14)', () =>
     expect(datedPaths(z.strictObject({ recordedAt: z.string().regex(RECORDING_SHARE_TIMESTAMP_PATTERN).optional(), jour: z.string().regex(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/), id: z.string().max(64) }))).toEqual(['recordedAt', 'jour']);
   });
 
-  it('gestionnaires recordingShares.* enregistrés par le module recordings : exactement les 19 méthodes du contrat (§9.4 point 5)', () => {
+  it('gestionnaires recordingShares.* enregistrés par le module recordings : exactement les 20 méthodes du contrat (§9.4 point 5)', () => {
     const handlers = Object.keys(mod.createHandlers?.({} as never) ?? {});
     expect(handlers.filter((m) => m.startsWith('recordingShares.')).sort()).toEqual([...RECORDING_SHARE_CAPTURED_METHODS, ...RECORDING_SHARE_READ_METHODS].sort());
   });

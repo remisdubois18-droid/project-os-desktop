@@ -47,7 +47,8 @@ import { z } from 'zod';
 import { SHA256_HEX, type SharedContentState, type SharedCopyState } from '../capture';
 import { PosError } from '../errors';
 import { SHARED_CONTENT_MAX_BYTES } from '../../sync/protocol';
-import { idSchema, noParams, type ModuleApi } from './common';
+import { fieldValuesSchema, idSchema, noParams, type ModuleApi } from './common';
+import type { Proposal } from '../entities';
 
 /** Sortes de contenu partageables. `audio` viendra après C5 (ajout). */
 export const RECORDING_SHARE_KINDS = ['transcript'] as const;
@@ -71,6 +72,12 @@ export const RECORDING_SHARE_REFUSALS = [
   'deadline_not_reached',
   'audio_until_c5',
   'queue_only',
+  /**
+   * Publication de propositions (EC-54) : l'extraction est déjà publiée (ou a déjà produit ses propositions), ou les
+   * propositions de l'appel ne sont plus celles présentées (écran à recharger).
+   */
+  'already_published',
+  'drafts_mismatch',
 ] as const;
 export type RecordingShareRefusal = (typeof RECORDING_SHARE_REFUSALS)[number];
 
@@ -94,6 +101,7 @@ export const RECORDING_SHARE_CAPTURED_METHODS = [
   'recordingShares.flagConsentWithdrawn',
   'recordingShares.retire',
   'recordingShares.setAutoRetention',
+  'recordingShares.publishProposals',
 ] as const;
 
 /** Lectures, jamais captées : M les déclare dans `uncapturedMethods` du module `recordings`. */
@@ -126,6 +134,9 @@ export function authorizationSinces(
 
 /** Durée maximale saisissable d'une règle de conservation portée (jours) : une borne de saisie, pas une règle. */
 export const RECORDING_SHARE_RETENTION_MAX_DAYS = 36_500;
+
+/** Borne de saisie du nombre de propositions publiées en un seul appel (EC-54 ; une extraction en produit peu). */
+export const RECORDING_SHARE_PUBLISH_PROPOSALS_MAX = 50;
 
 /** Formats des dates et heures des paramètres (date d'une réunion ; heure ISO 8601 UTC). */
 export const RECORDING_SHARE_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -247,6 +258,36 @@ export const recordingSharesParams = {
    * défaut (aucune ligne : interdit).
    */
   'recordingShares.setAutoRetention': z.strictObject({ enabled: z.boolean() }),
+  /**
+   * Publication des propositions tirées d'une transcription par un assistant (EC-54 ; conception §EC-54 de la fiche M).
+   * En mode équipe, `recordings.extractActions` (non capté : il envoie le texte à un moteur) ne crée **pas** les
+   * propositions : il les présente (brouillons propres au poste, `recording_extractions`, état « à publier »). Cet
+   * appel de premier niveau, capté, les crée **dans une seule transaction** sous la décision d'accès des écritures de
+   * service au nom du compte qui publie (droit de proposer sur le type visé — `proposals.create`).
+   * - `extractionId` : ligne propre au poste qui porte les brouillons ; relue à l'origine seulement (au rejeu, aucune
+   *   table propre au poste n'est lue ni écrite).
+   * - `proposals[].proposalId` : identifiant de la proposition créée — celui porté par le brouillon dès l'extraction
+   *   (identifiants imposés : ceux des paramètres), ce qui relie la citation propre au poste (`recording_excerpts`)
+   *   à la proposition, identiquement sur tous les postes.
+   * - `payload.title` et `payload.fields` : contenu de la proposition, répliqué (une proposition est une donnée de
+   *   l'équipe à valider — **jamais** la citation ni le texte de la transcription, qui restent sur le poste).
+   * - Refus partiel (choix réversible, conception (v)) : une proposition refusée (droit, type, champ) refuse **toute**
+   *   la publication ; rien ne part au point ; l'écran dit laquelle.
+   */
+  'recordingShares.publishProposals': z.strictObject({
+    extractionId: idSchema,
+    projectId: idSchema,
+    proposals: z
+      .array(
+        z.strictObject({
+          proposalId: idSchema,
+          targetTypeKey: z.string().min(1).max(120),
+          payload: z.strictObject({ title: z.string().trim().min(1).max(500), fields: fieldValuesSchema }),
+        }),
+      )
+      .min(1)
+      .max(RECORDING_SHARE_PUBLISH_PROPOSALS_MAX),
+  }),
 
   /* ---------------------------------------------------------------- Lectures (jamais captées) */
   /** Autorisation en vigueur (`null` : aucune). */
@@ -404,6 +445,7 @@ export interface RecordingSharesResults {
   'recordingShares.flagConsentWithdrawn': RecordingShare;
   'recordingShares.retire': RecordingShare;
   'recordingShares.setAutoRetention': RecordingShareAutoRetention;
+  'recordingShares.publishProposals': { proposals: Proposal[] };
   'recordingShares.authorization': RecordingShareAuthorization | null;
   'recordingShares.grants': RecordingShareGrant[];
   'recordingShares.list': RecordingShare[];

@@ -436,6 +436,9 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'recordingShares.retire': r('Retirer une copie échue (file du poste seulement)', 'recordings', moduleEntity('shareId'), {
     note: 'née de la file du poste seulement ; tout compte qui lit le projet du partage (échéance contrôlée par le gestionnaire)',
   }),
+  // EC-54 : le « droit de proposer » sur chaque type visé est décidé dans le gestionnaire (écritures de service au nom
+  // du compte qui publie, D3-3) ; ici, portée du projet qui reçoit les propositions.
+  'recordingShares.publishProposals': w('Publier les propositions extraites d’une transcription', 'recordings', project()),
   'recordingShares.setAutoRetention': a('Régler l’application automatique de la conservation des partages (responsable)', 'recordings'),
   'recordingShares.autoRetention': r('Voir le réglage d’application automatique de la conservation des partages', 'recordings', WS, { anyScope: true }),
   'recordingShares.retireNow': a('Retirer un partage échu (conservation)', 'recordings'),

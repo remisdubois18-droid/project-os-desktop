@@ -35,6 +35,8 @@ export const SHARE_REFUSAL_LABELS: Record<RecordingShareRefusal, string> = {
   deadline_not_reached: 'L’échéance de conservation n’est pas atteinte.',
   audio_until_c5: 'Le partage de l’audio n’est pas encore disponible.',
   queue_only: 'Cette opération n’est possible que depuis la file du poste.',
+  already_published: 'Les propositions de cette extraction sont déjà publiées.',
+  drafts_mismatch: 'Les propositions présentées ont changé : rechargez la transcription.',
 };
 
 export const SHARE_STATE_LABELS: Record<SharedContentState | 'refused_at_point', string> = {

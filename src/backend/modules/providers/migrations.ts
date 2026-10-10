@@ -66,4 +66,35 @@ export const providersMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'providers.0002_run_drafted',
+    description: 'EC-54 : issue « drafted » des envois d’assistant (brouillons présentés, propositions publiées à part — table propre au poste reconstruite)',
+    up(db) {
+      // Table **propre au poste** : reconstruction sans perte (aucune réplication à coordonner).
+      db.exec(`
+        CREATE TABLE provider_runs_new (
+          id TEXT PRIMARY KEY,
+          config_id TEXT NOT NULL REFERENCES provider_configs(id),
+          project_id TEXT NOT NULL REFERENCES projects(id),
+          assistant TEXT NOT NULL,
+          at TEXT NOT NULL,
+          by_name TEXT NOT NULL,
+          destination TEXT NOT NULL,
+          model TEXT NOT NULL,
+          sent_chars INTEGER NOT NULL,
+          sent_sha256 TEXT NOT NULL,
+          outcome TEXT NOT NULL CHECK (outcome IN ('proposed', 'drafted', 'failed')),
+          error TEXT,
+          error_kind TEXT,
+          proposal_ids TEXT NOT NULL,
+          warnings TEXT NOT NULL,
+          usage TEXT
+        );
+        INSERT INTO provider_runs_new SELECT * FROM provider_runs;
+        DROP TABLE provider_runs;
+        ALTER TABLE provider_runs_new RENAME TO provider_runs;
+        CREATE INDEX provider_runs_project ON provider_runs (project_id, at);
+      `);
+    },
+  },
 ];

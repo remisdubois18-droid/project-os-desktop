@@ -134,7 +134,7 @@ interface RunRow {
   model: string;
   sent_chars: number;
   sent_sha256: string;
-  outcome: 'proposed' | 'failed';
+  outcome: 'proposed' | 'drafted' | 'failed';
   error: string | null;
   error_kind: string | null;
   proposal_ids: string;
@@ -149,7 +149,7 @@ interface AssistantInput {
   targetTypeKey: string;
   text: string;
   sourceItemId?: string | undefined;
-  recordingGuard?: { transcriptId: string; consentId: string } | undefined;
+  recordingGuard?: { transcriptId: string; consentId: string; defer?: boolean | undefined } | undefined;
 }
 
 /** Préparation complète d'un envoi (publique et données d'exécution). */
@@ -740,7 +740,7 @@ export class ProviderService {
           data: { ref: 'Assistant', title: preview.assistant.label, summary: `Assistant « ${preview.assistant.label} » (${preview.config.label}) : échec, aucune proposition créée — ${err.message}` },
         });
       });
-      return { run: this.getRun(runId), proposals: [] };
+      return { run: this.getRun(runId), proposals: [], drafts: [] };
     };
     if (failure) return fail(failure);
     const project = this.s.projects.get(p.projectId);
@@ -765,6 +765,32 @@ export class ProviderService {
     if (late) return fail(new AssistantError('bad_request', `${late} Reçu après l’arrêt de l’envoi : non conservé ; aucune proposition créée.`));
     const current = this.row(preview.config.id);
     if (current.enabled !== 1 || current.archived_at) return fail(new AssistantError('bad_request', 'La connexion a été désactivée pendant l’envoi : aucune proposition créée.'));
+    // Mode équipe (EC-54) : les propositions ne sont **pas** créées par cet appel non capté — brouillons présentés
+    // (citation rangée dans `recording_excerpts` tout de suite, identifiant du brouillon = celui de la proposition),
+    // puis publiées par l'appel capté `recordingShares.publishProposals`. Aucune écriture de service ici.
+    if (p.recordingGuard?.defer) {
+      const recordingIdDraft =
+        this.s.db.get<{ recording_id: string }>('SELECT recording_id FROM recording_transcripts WHERE id = ?', p.recordingGuard.transcriptId)?.recording_id ?? null;
+      const drafts = parsed.actions.map((a) => ({ proposalId: newId(), title: a.title, fields: a.fields as FieldValues, excerpt: a.excerpt ?? null }));
+      try {
+        this.s.tx(() => {
+          for (const d of drafts) {
+            if (d.excerpt) this.s.db.run('INSERT INTO recording_excerpts (proposal_id, excerpt, recording_id, created_at) VALUES (?, ?, ?, ?)', d.proposalId, d.excerpt, recordingIdDraft, this.s.now());
+          }
+          this.insertRun({ ...base, at: this.s.now(), outcome: 'drafted', error: null, error_kind: null, proposal_ids: JSON.stringify(drafts.map((x) => x.proposalId)), warnings: JSON.stringify([...parsed.warnings, 'Mode équipe : les propositions ne sont pas créées ici — à publier dans l’équipe depuis la transcription.']) });
+          this.s.record({
+            projectId: p.projectId,
+            entityKind: PROVIDER_RUN_ENTITY,
+            entityId: runId,
+            action: 'created',
+            data: { ref: 'Assistant', title: preview.assistant.label, summary: `Assistant « ${preview.assistant.label} » (${preview.config.label}, ${preview.config.destination}) : ${drafts.length} proposition(s) à publier dans l’équipe — aucun objet ni proposition créée` },
+          });
+        });
+      } catch (e) {
+        return fail(new AssistantError('invalid_response', `Les brouillons n’ont pas pu être enregistrés : ${errorMessages(e).join(' ; ')}. Aucun brouillon conservé.`));
+      }
+      return { run: this.getRun(runId), proposals: [], drafts };
+    }
     const proposals: Proposal[] = [];
     const warnings = [...parsed.warnings];
     // Propositions créées au nom du compte qui a lancé l'assistant (décision d'accès des écritures de service, D3-3) ;
@@ -832,7 +858,7 @@ export class ProviderService {
       proposals.length = 0;
       return fail(new AssistantError('invalid_response', `Les propositions n’ont pas pu être enregistrées : ${errorMessages(e).join(' ; ')}. Aucune proposition créée.`));
     }
-    return { run: this.getRun(runId), proposals };
+    return { run: this.getRun(runId), proposals, drafts: [] };
   }
 
   /* ------------------------------------------------------------------------------- Transcription */

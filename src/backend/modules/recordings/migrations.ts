@@ -323,4 +323,18 @@ export const recordingsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'recordings.0008_extraction_drafts',
+    description: 'EC-54 : brouillons de propositions propres au poste — `recording_extractions` gagne `state` (created | to_publish | published) et `drafts` (JSON)',
+    up(db) {
+      // Table **propre au poste**. `state` : `created` = propositions créées à l'extraction (mode individuel et
+      // lignes existantes) ; `to_publish` = brouillons présentés en mode équipe, non publiés (EC-54) ;
+      // `published` = publiés par `recordingShares.publishProposals`. `drafts` : JSON des brouillons
+      // [{ proposalId, targetTypeKey, title, fields }] — l'identifiant du brouillon est celui de la proposition.
+      db.exec(`
+        ALTER TABLE recording_extractions ADD COLUMN state TEXT NOT NULL DEFAULT 'created';
+        ALTER TABLE recording_extractions ADD COLUMN drafts TEXT;
+      `);
+    },
+  },
 ];
