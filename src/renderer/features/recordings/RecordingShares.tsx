@@ -100,7 +100,8 @@ function ShareRow({ share, canManage, busy, onAct }: { share: RecordingShare; ca
   const due = share.state === 'active' && !!share.retention?.dueAt && share.retention.dueAt <= new Date().toISOString();
   return (
     <li>
-      <Badge tone={shareBadgeTone(share.state)}>{SHARE_STATE_LABELS[share.state]}</Badge> transcription v{share.version ?? '?'}
+      <Badge tone={shareBadgeTone(share.state)}>{SHARE_STATE_LABELS[share.state]}</Badge>{' '}
+      {share.kind === 'audio' ? 'audio' : share.kind === 'transcript' ? `transcription v${share.version ?? '?'}` : `« ${share.kind} »`}
       {share.meetingDate ? ` — réunion du ${share.meetingDate}` : ''}
       {share.retention?.dueAt ? ` — conservation jusqu’au ${formatDateTime(share.retention.dueAt)}` : ''}
       {share.retention?.automatic ? ' (retrait automatique)' : ''}
@@ -168,7 +169,7 @@ function PreviewPanel({ preview, accountId, autoRetention, busy, onPublished, on
     await call('recordingShares.publish', {
       recordingId: preview.recordingId,
       projectId: preview.projectId,
-      kind: 'transcript',
+      kind: preview.kind,
       version: preview.version!,
       sizeBytes: preview.sizeBytes!,
       contentSha256: preview.contentSha256!,
@@ -182,7 +183,7 @@ function PreviewPanel({ preview, accountId, autoRetention, busy, onPublished, on
   return (
     <div className="recordings-preview" aria-label="Aperçu du partage">
       <p className="small">
-        Transcription v{preview.version} — {Math.ceil((preview.sizeBytes ?? 0) / 1024)} Ko (limite {Math.round(preview.maxBytes / 1024)} Ko) — couverte par l’autorisation «{' '}
+        {preview.kind === 'audio' ? 'Audio' : `Transcription v${preview.version}`} — {preview.sizeBytes !== null && preview.sizeBytes > 1024 * 1024 ? `${(preview.sizeBytes / 1048576).toFixed(1)} Mo` : `${Math.ceil((preview.sizeBytes ?? 0) / 1024)} Ko`} (limite {Math.round(preview.maxBytes / 1048576)} Mo) — couverte par l’autorisation «{' '}
         {preview.coveringScope ? SCOPE_LABELS[preview.coveringScope] : '?'} »
         {preview.projectReaderCount !== null ? ` — lue par ${preview.projectReaderCount} compte(s) du projet` : ''}
         {preview.point.url ? ` — remise par le point ${preview.point.url}` : ' — remise à la prochaine synchronisation'}.
@@ -256,9 +257,18 @@ export function ShareBlock({ rec }: { rec: RecordingSummary }) {
         <Button
           size="sm"
           disabled={busy || !!preview}
-          onClick={() => run(async () => setPreview(await call('recordingShares.preview', { recordingId: rec.id })))}
+          onClick={() => run(async () => setPreview(await call('recordingShares.preview', { recordingId: rec.id, kind: 'transcript' })))}
         >
           Partager la transcription…
+        </Button>
+      )}
+      {accountId && !rec.audioDeletedAt && (
+        <Button
+          size="sm"
+          disabled={busy || !!preview}
+          onClick={() => run(async () => setPreview(await call('recordingShares.preview', { recordingId: rec.id, kind: 'audio' })))}
+        >
+          Partager l’audio…
         </Button>
       )}
       {preview && !preview.allowed && (
@@ -381,20 +391,27 @@ function GrantRow({ grant, canManage, busy, onDecide }: { grant: RecordingShareG
   );
 }
 
-function ReceivedCopyRow({ copy, canManage, busy, onRead, onRetire }: { copy: RecordingShareCopy; canManage: boolean; busy: boolean; onRead: () => void; onRetire: () => void }) {
+function ReceivedCopyRow({ copy, canManage, busy, onRead, onOpen, onRetire }: { copy: RecordingShareCopy; canManage: boolean; busy: boolean; onRead: () => void; onOpen: () => void; onRetire: () => void }) {
   const due = copy.state === 'held' && !!copy.retentionDueAt && copy.retentionDueAt <= new Date().toISOString();
   return (
     <li>
-      <Badge tone={copy.state === 'held' && !due ? 'success' : 'neutral'}>{due ? 'échue' : COPY_STATE_LABELS[copy.state]}</Badge> transcription partagée le {formatDateTime(copy.sharedAt)}
+      <Badge tone={copy.state === 'held' && !due ? 'success' : 'neutral'}>{due ? 'échue' : COPY_STATE_LABELS[copy.state]}</Badge>{' '}
+      {copy.kind === 'audio' ? 'audio' : copy.kind === 'transcript' ? 'transcription' : `« ${copy.kind} »`} partagé{copy.kind === 'transcript' ? 'e' : ''} le {formatDateTime(copy.sharedAt)}
       {copy.meetingDate ? ` — réunion du ${copy.meetingDate}` : ''}
       {copy.retentionDueAt ? ` — conservation jusqu’au ${formatDateTime(copy.retentionDueAt)}` : ''}
       {copy.receivedAt ? ` — reçue le ${formatDateTime(copy.receivedAt)}` : ''}
       {copy.notice ? ` — ${copy.notice}` : ''}
       {copy.state === 'held' && (
         <span className="recordings-actions">
-          <Button size="sm" disabled={busy} onClick={onRead}>
-            Lire
-          </Button>
+          {copy.kind === 'audio' ? (
+            <Button size="sm" disabled={busy} onClick={onOpen}>
+              Ouvrir
+            </Button>
+          ) : (
+            <Button size="sm" disabled={busy} onClick={onRead}>
+              Lire
+            </Button>
+          )}
           {due && canManage && (
             <Button size="sm" disabled={busy} onClick={onRetire}>
               Retirer la copie échue
@@ -490,7 +507,13 @@ export function SharesSection({ projectId }: { projectId: string }) {
                 onRead={() =>
                   run(async () => {
                     const r = await call('recordingShares.content', { shareId: c.shareId });
-                    setText({ title: r.meetingTitle, date: r.meetingDate, body: r.text });
+                    setText({ title: r.meetingTitle, date: r.meetingDate, body: r.text ?? '' });
+                  })
+                }
+                onOpen={() =>
+                  run(async () => {
+                    const r = await call('recordingShares.copyFile', { shareId: c.shareId });
+                    await call('shell.openPath', { path: r.absolutePath });
                   })
                 }
                 onRetire={() =>
