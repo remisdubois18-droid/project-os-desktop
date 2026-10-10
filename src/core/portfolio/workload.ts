@@ -9,7 +9,7 @@
  */
 import type { Item, Project } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
-import type { WorkloadPeriodKind } from '../contracts/api/finance';
+import type { FinanceConfigState, WorkloadPeriodKind } from '../contracts/api/finance';
 import type { SharedCapacity, SharedContribution, SharedNameWarning, SharedResource, SharedWorkload, SharedWorkloadGroup } from '../contracts/api/portfolio';
 import { foldText } from '../domain/text';
 import { computeWorkload, formatAmount, periodsBetween, resolveFinanceConfig, roundAmount } from '../finance';
@@ -18,6 +18,22 @@ export interface WorkloadProjectInput {
   project: Project;
   def: MethodDefinition;
   items: Item[];
+}
+
+/**
+ * `resolveFinanceConfig` est pure sur la définition ; les définitions publiées lues en base sont partagées et
+ * immuables : une entrée par objet est exacte (EC-19 — évite de relire la config pour chaque projet de la même
+ * méthode). Clés faibles : une définition abandonnée ne garde rien.
+ */
+const FINANCE_STATES = new WeakMap<MethodDefinition, FinanceConfigState>();
+
+function financeStateOf(def: MethodDefinition): FinanceConfigState {
+  let state = FINANCE_STATES.get(def);
+  if (!state) {
+    state = resolveFinanceConfig(def);
+    FINANCE_STATES.set(def, state);
+  }
+  return state;
 }
 
 interface Acc {
@@ -68,7 +84,7 @@ export function computeSharedWorkload(projects: WorkloadProjectInput[], period: 
   let includeDoneProjects = 0;
 
   for (const { project, def, items } of projects) {
-    const state = resolveFinanceConfig(def);
+    const state = financeStateOf(def);
     const config = state.config?.workload;
     if (!config) {
       status.push({

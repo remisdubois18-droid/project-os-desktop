@@ -5,9 +5,14 @@
  * Règles reprises des modules existants (aucune règle nouvelle) : avancement, retards, blocages et décisions du
  * tableau de bord (`computeCockpit`), niveaux du module Risques, totaux du module Finance.
  * Fonctions pures : la date du jour est un paramètre.
+ *
+ * EC-19 : la ligne d'un projet est calculée en une seule passe sur les objets vivants, avec des accès par clé
+ * préparés une fois par définition (types, états de workflow, échelles de risque, configs budgétaires). Le résultat
+ * est identique à la composition computeCockpit + computeRiskRegister + computeBudget (l'équivalence est épinglée
+ * par le banc `portfolio-bench.test.ts` : la composition directe reste la référence).
  */
-import type { HistoryEvent, Item, PhaseOverview, Project, ProjectStatus } from '../contracts/entities';
-import type { MethodDefinition } from '../contracts/method';
+import type { FieldValues, HistoryEvent, Item, Project, ProjectStatus } from '../contracts/entities';
+import type { MethodDefinition, ObjectTypeDef, RoleKey, WorkflowStateDef } from '../contracts/method';
 import type {
   Indicator,
   PortfolioActivity,
@@ -20,10 +25,22 @@ import type {
   PortfolioRisks,
   PortfolioTotal,
 } from '../contracts/api/portfolio';
-import { computeCockpit, type CockpitEntry } from '../domain/cockpit';
+import type { BudgetMeasure, BudgetTypeConfig, FinanceConfigState } from '../contracts/api/finance';
+import type { RiskLevelRef, RisksConfigState, RiskTypeConfig } from '../contracts/api/risks';
+import { isIsoDate } from '../domain/dates';
 import { plural } from '../domain/text';
-import { computeBudget, formatAmount, resolveFinanceConfig } from '../finance';
-import { computeRiskRegister, resolveRisksConfig } from '../risks';
+import { formatAmount, resolveFinanceConfig, roundAmount } from '../finance';
+import { levelOf, resolveRisksConfig } from '../risks';
+
+/**
+ * Vue des phases suffisante aux indicateurs (EC-19) : seuls les champs lus par `phaseIndicator` et
+ * `milestoneIndicator`. Le `PhaseOverview` complet du noyau est accepté tel quel (sur-ensemble structurel).
+ */
+export interface PortfolioPhasesView {
+  phases: readonly { key: string; label: string; plannedEnd: string | null }[];
+  current: string | null;
+  milestoneLabel: string | null;
+}
 
 export interface ProjectInput {
   project: Project;
@@ -32,7 +49,7 @@ export interface ProjectInput {
   /** Objets non supprimés du projet. */
   items: Item[];
   /** Vue des phases (méthodes à phases) ; null sans phase. */
-  phases: PhaseOverview | null;
+  phases: PortfolioPhasesView | null;
   /** Dernier événement d'historique du projet. */
   lastEvent: HistoryEvent | null;
   /** Libellé lisible du dernier événement (calculé par l'appelant, qui connaît les objets). */
@@ -44,11 +61,152 @@ export interface ProjectInput {
 const na = <T>(reason: string): Indicator<T> => ({ applicable: false, reason });
 const ok = <T>(value: T): Indicator<T> => ({ applicable: true, value });
 
-const refOf = (e: CockpitEntry): PortfolioItemRef => ({ id: e.id, ref: e.ref, title: e.title, date: e.date });
+/** Ordre des références : même règle que `localeCompare(…, 'fr', { numeric: true })` des modules d'origine. */
+const REF_ORDER = new Intl.Collator('fr', { numeric: true });
 
-const OPEN_CATEGORIES = ['todo', 'active', null];
+const byDateThenRef = (a: PortfolioItemRef, b: PortfolioItemRef): number => {
+  if (a.date !== b.date) return (a.date ?? '9999') < (b.date ?? '9999') ? -1 : 1;
+  return REF_ORDER.compare(a.ref, b.ref);
+};
 
-function phaseIndicator(def: MethodDefinition, phases: PhaseOverview | null): Indicator<PortfolioPhase> {
+/* ----------------------------------------------------- préparation par méthode (EC-19) */
+
+/** Type de la méthode et les états de son workflow par clé (accès direct, sans balayage). */
+interface TypeSlot {
+  type: ObjectTypeDef;
+  states: ReadonlyMap<string, WorkflowStateDef>;
+  /** Type « travail » pour l'avancement : workflow déclaré, hors risques et lignes budgétaires. */
+  work: boolean;
+}
+
+/** Échelles d'une config de risque, clé d'option → rang (1..n), comme `scale`/`optionOf` du registre. */
+interface RiskSlot {
+  cfg: RiskTypeConfig;
+  probabilities: ReadonlyMap<string, number>;
+  impacts: ReadonlyMap<string, number>;
+}
+
+interface Prepared {
+  types: Map<string, TypeSlot>;
+  workTypes: ObjectTypeDef[];
+  noMilestoneType: boolean;
+  hasDue: boolean;
+  hasBlocked: boolean;
+  hasDecision: boolean;
+  risks: RisksConfigState;
+  /** Config du registre par type existant (les types inconnus sont ignorés, comme le registre). */
+  riskSlots: Map<string, RiskSlot>;
+  finance: FinanceConfigState;
+  /** Configs budgétaires dont le type existe (tableau, pour les drapeaux de mesure). */
+  budgetCfgs: BudgetTypeConfig[];
+  /** Config budgétaire par type (dernière gagnante, comme `cfgOf` de `computeBudget`). */
+  budgetCfgByType: Map<string, BudgetTypeConfig>;
+  budgetHas: Record<BudgetMeasure, boolean>;
+  /** Libellé du champ enveloppe quand il est configuré. */
+  envelopeLabel: string | null;
+}
+
+/**
+ * Préparation mémoïsée par objet définition (les définitions publiées lues en base sont partagées et immuables :
+ * un calcul pur d'une donnée figée ne peut pas vieillir — une autre instance donnerait sa propre entrée).
+ */
+const PREPARED = new WeakMap<MethodDefinition, Prepared>();
+
+function prepare(def: MethodDefinition): Prepared {
+  const hit = PREPARED.get(def);
+  if (hit) return hit;
+
+  const workflows = new Map<string, (typeof def.workflows)[number]>();
+  for (const w of def.workflows) if (!workflows.has(w.key)) workflows.set(w.key, w);
+  const types = new Map<string, TypeSlot>();
+  const workTypes: ObjectTypeDef[] = [];
+  let noMilestoneType = true;
+  let hasDue = false;
+  let hasDecision = false;
+  for (const t of def.objectTypes) {
+    const workflow = t.workflow ? workflows.get(t.workflow) : undefined;
+    const work = !!t.workflow && !t.traits.some((x) => x === 'risk' || x === 'cost');
+    // Premier gagnant, comme `findType`/`findState` (une clé dupliquée garderait sa première déclaration).
+    const states = new Map<string, WorkflowStateDef>();
+    for (const s of workflow?.states ?? []) if (!states.has(s.key)) states.set(s.key, s);
+    if (!types.has(t.key)) types.set(t.key, { type: t, states, work });
+    if (work) workTypes.push(t);
+    if (t.traits.includes('milestone')) noMilestoneType = false;
+    if (t.workflow && t.roles?.due) hasDue = true;
+    if (t.traits.includes('decision')) hasDecision = true;
+  }
+  const hasBlocked = def.workflows.some((w) => w.states.some((s) => s.blocked));
+
+  const risks = resolveRisksConfig(def);
+  const riskSlots = new Map<string, RiskSlot>();
+  if (risks.config) {
+    for (const cfg of risks.config.types) {
+      const type = types.get(cfg.typeKey)?.type;
+      if (!type) continue;
+      const options = (key: string | undefined): ReadonlyMap<string, number> => {
+        const m = new Map<string, number>();
+        // Premier gagnant, comme `optionOf` (première option de la clé dans l'échelle).
+        (type.fields.find((f) => f.key === key)?.options ?? []).forEach((o, i) => {
+          if (!m.has(o.key)) m.set(o.key, i + 1);
+        });
+        return m;
+      };
+      riskSlots.set(cfg.typeKey, { cfg, probabilities: options(cfg.probabilityField), impacts: options(cfg.impactField) });
+    }
+  }
+
+  const finance = resolveFinanceConfig(def);
+  const budget = finance.config?.budget;
+  const budgetCfgs = (budget?.types ?? []).filter((c) => types.has(c.typeKey));
+  const budgetCfgByType = new Map(budgetCfgs.map((c) => [c.typeKey, c]));
+  const budgetHas: Record<BudgetMeasure, boolean> = {
+    planned: budgetCfgs.some((c) => c.plannedField),
+    committed: budgetCfgs.some((c) => c.committedField),
+    actual: budgetCfgs.some((c) => c.actualField),
+  };
+  const envelopeField = budget?.envelopeField;
+  const envelopeLabel = envelopeField ? (def.projectFields.find((x) => x.key === envelopeField)?.label ?? envelopeField) : null;
+
+  const prepared: Prepared = {
+    types,
+    workTypes,
+    noMilestoneType,
+    hasDue,
+    hasBlocked,
+    hasDecision,
+    risks,
+    riskSlots,
+    finance,
+    budgetCfgs,
+    budgetCfgByType,
+    budgetHas,
+    envelopeLabel,
+  };
+  PREPARED.set(def, prepared);
+  return prepared;
+}
+
+/** Date (AAAA-MM-JJ) du premier rôle renseigné — même règle que `roleDate` (rôles dans l'ordre, `isIsoDate`). */
+function roleDateOf(slot: TypeSlot | undefined, fields: FieldValues, ...roles: RoleKey[]): string | null {
+  for (const r of roles) {
+    const key = slot?.type.roles?.[r];
+    if (!key) continue;
+    const v = fields[key];
+    if (isIsoDate(v)) return v;
+  }
+  return null;
+}
+
+/** Nombre fini du champ, comme `num` de `computeBudget`. */
+const numOf = (values: FieldValues, key: string | undefined): number | null => {
+  if (!key) return null;
+  const v = values[key];
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+};
+
+/* ----------------------------------------------------------- indicateurs */
+
+function phaseIndicator(def: MethodDefinition, phases: PortfolioPhasesView | null): Indicator<PortfolioPhase> {
   if (def.phases.length === 0 || !phases) return na('Sans objet : la méthode n’a pas de phases.');
   const index = phases.phases.findIndex((p) => p.key === phases.current);
   if (index < 0) return ok({ key: null, label: 'Toutes les phases sont passées', position: null, count: phases.phases.length });
@@ -58,8 +216,8 @@ function phaseIndicator(def: MethodDefinition, phases: PhaseOverview | null): In
 function milestoneIndicator(
   def: MethodDefinition,
   project: Project,
-  phases: PhaseOverview | null,
-  next: CockpitEntry | null,
+  phases: PortfolioPhasesView | null,
+  next: PortfolioItemRef | null,
   noMilestoneType: boolean,
   today: string,
 ): Indicator<PortfolioMilestone | null> {
@@ -69,22 +227,36 @@ function milestoneIndicator(
     return ok({ label: phases.milestoneLabel, date, late: !!date && date < today && project.status === 'active', item: null, source: 'phase' });
   }
   // Prochain objet jalon : le tableau de bord ne retient que les dates à venir (jamais dépassé ici).
-  if (!noMilestoneType) return ok(next ? { label: next.title, date: next.date, late: false, item: refOf(next), source: 'item' } : null);
+  if (!noMilestoneType) return ok(next ? { label: next.title, date: next.date, late: false, item: next, source: 'item' } : null);
   if (def.phases.length > 0) return ok(null);
   return na('Sans objet : la méthode n’a pas de jalons.');
 }
 
-function progressIndicator(cockpit: ReturnType<typeof computeCockpit>, def: MethodDefinition): Indicator<PortfolioProgress> {
-  const workTypes = def.objectTypes.filter((t) => t.workflow && !t.traits.some((x) => x === 'risk' || x === 'cost'));
+function progressIndicator(prepared: Prepared, buckets: Map<string, { total: number; done: number; cancelled: number }>, def: MethodDefinition): Indicator<PortfolioProgress> {
+  const workTypes = prepared.workTypes;
   if (workTypes.length === 0) return na('Sans objet : la méthode n’a pas d’éléments à suivre (hors risques et lignes budgétaires).');
-  const byType = cockpit.progress.map((p) => ({ typeKey: p.typeKey, label: p.label, done: p.done, counted: p.total - p.cancelled }));
+  const byType = workTypes
+    .map((t) => {
+      const b = buckets.get(t.key) ?? { total: 0, done: 0, cancelled: 0 };
+      return { typeKey: t.key, label: t.pluralLabel, done: b.done, counted: b.total - b.cancelled, total: b.total };
+    })
+    .filter((t) => t.total > 0)
+    .map(({ typeKey, label, done, counted }) => ({ typeKey, label, done, counted }));
   const done = byType.reduce((a, t) => a + t.done, 0);
   const counted = byType.reduce((a, t) => a + t.counted, 0);
   return ok({ done, counted, ratio: counted > 0 ? done / counted : null, byType });
 }
 
-function risksIndicator(def: MethodDefinition, items: Item[]): Indicator<PortfolioRisks> {
-  const state = resolveRisksConfig(def);
+interface RiskRowLite {
+  id: string;
+  ref: string;
+  title: string;
+  score: number | null;
+  level: RiskLevelRef | null;
+}
+
+function risksIndicator(prepared: Prepared, rows: Map<string, RiskRowLite[]>): Indicator<PortfolioRisks> {
+  const state = prepared.risks;
   if (!state.config) {
     return na(state.issues.length ? 'La configuration des risques de la méthode est invalide.' : 'Sans objet : la méthode n’a pas de registre des risques.');
   }
@@ -93,12 +265,12 @@ function risksIndicator(def: MethodDefinition, items: Item[]): Indicator<Portfol
   let open = 0;
   let unrated = 0;
   let best: { key: string; label: string; color: string | null; rank: number; items: PortfolioItemRef[] } | null = null;
-  // Le registre ne calcule qu'un type à la fois : on le calcule pour chaque type de risque configuré.
+  // Même parcours que le registre calculé type à type : lignes « ouvertes » triées par criticité puis référence.
   for (const cfg of state.config.types) {
-    const reg = computeRiskRegister(def, state, items, { typeKey: cfg.typeKey, scope: 'open' });
-    if (reg.typeKey !== cfg.typeKey) continue;
-    for (const row of reg.rows) {
-      if (!OPEN_CATEGORIES.includes(row.category)) continue;
+    const list = rows.get(cfg.typeKey);
+    if (!list) continue;
+    list.sort((a, b) => (b.score ?? -Infinity) - (a.score ?? -Infinity) || REF_ORDER.compare(a.ref, b.ref));
+    for (const row of list) {
       open++;
       if (!row.level) {
         unrated++;
@@ -118,21 +290,71 @@ function risksIndicator(def: MethodDefinition, items: Item[]): Indicator<Portfol
   });
 }
 
-function budgetIndicator(def: MethodDefinition, items: Item[], project: Project): Indicator<PortfolioBudget> {
-  const state = resolveFinanceConfig(def);
+interface BudgetLineLite {
+  ref: string;
+  title: string;
+  typeKey: string;
+  planned: number | null;
+  committed: number | null;
+  actual: number | null;
+  overruns: BudgetMeasure[];
+}
+
+const MEASURE_FR: Record<BudgetMeasure, string> = { planned: 'prévu', committed: 'engagé', actual: 'réalisé' };
+
+/** Totaux et alertes de `computeBudget` réduits à ce que la ligne consomme (mêmes règles, même ordre d'alertes). */
+function budgetIndicator(prepared: Prepared, lines: BudgetLineLite[], project: Project): Indicator<PortfolioBudget> {
+  const state = prepared.finance;
   if (!state.config?.budget) {
     return na(state.issues.length ? 'La configuration du budget ou de la charge de la méthode est invalide.' : 'La méthode du projet ne configure pas de budget.');
   }
-  const b = computeBudget(def, state, items, project.fields);
-  const has = (k: 'planned' | 'committed' | 'actual') => b.measures.find((m) => m.key === k)?.available ?? false;
-  const overrun = b.lines.some((l) => !l.excluded && l.overruns.length > 0) || b.alerts.some((a) => a.level === 'danger');
+  const config = state.config.budget;
+  const currency = config.currency ?? '€';
+  const money = (n: number) => `${formatAmount(n)} ${currency}`;
+  const has = prepared.budgetHas;
+  // Lignes comptées triées par référence : l'ordre des sommes et des alertes de `computeBudget`.
+  lines.sort((a, b) => REF_ORDER.compare(a.ref, b.ref));
+  const totals = { planned: 0, committed: 0, actual: 0 };
+  for (const l of lines) {
+    totals.planned = roundAmount(totals.planned + (l.planned ?? 0));
+    totals.committed = roundAmount(totals.committed + (l.committed ?? 0));
+    totals.actual = roundAmount(totals.actual + (l.actual ?? 0));
+  }
+  const alerts: { level: 'danger' | 'warning'; message: string }[] = [];
+  if (has.planned) {
+    for (const m of ['committed', 'actual'] as const) {
+      if (!has[m]) continue;
+      if (totals[m] > totals.planned) {
+        alerts.push({ level: 'danger', message: `Dépassement : le total ${MEASURE_FR[m]} (${money(totals[m])}) dépasse le total prévu (${money(totals.planned)}) de ${money(roundAmount(totals[m] - totals.planned))}.` });
+      } else if (config.warningRatio !== undefined && totals.planned > 0 && totals[m] >= config.warningRatio * totals.planned) {
+        alerts.push({ level: 'warning', message: `Seuil d’alerte atteint : le total ${MEASURE_FR[m]} (${money(totals[m])}) atteint ${Math.round((totals[m] / totals.planned) * 100)} % du prévu (seuil : ${Math.round(config.warningRatio * 100)} %).` });
+      }
+    }
+  }
+  const envelopeValue = config.envelopeField ? numOf(project.fields, config.envelopeField) : null;
+  if (config.envelopeField && envelopeValue !== null) {
+    for (const m of ['planned', 'committed', 'actual'] as const) {
+      if (has[m] && totals[m] > envelopeValue) {
+        alerts.push({ level: 'danger', message: `Le total ${MEASURE_FR[m]} (${money(totals[m])}) dépasse « ${prepared.envelopeLabel} » (${money(envelopeValue)}).` });
+      }
+    }
+  }
+  for (const l of lines) {
+    for (const m of l.overruns) {
+      alerts.push({ level: 'danger', message: `${l.ref} « ${l.title} » : ${MEASURE_FR[m]} ${money(l[m]!)} supérieur au prévu ${money(l.planned!)}.` });
+    }
+    if (l.planned === null && prepared.budgetCfgByType.get(l.typeKey)?.plannedField && ((l.committed ?? 0) > 0 || (l.actual ?? 0) > 0)) {
+      alerts.push({ level: 'warning', message: `${l.ref} « ${l.title} » : montant engagé ou réalisé sans montant prévu.` });
+    }
+  }
+  const overrun = lines.some((l) => l.overruns.length > 0) || alerts.some((a) => a.level === 'danger');
   return ok({
-    currency: b.currency,
-    planned: has('planned') ? b.totals.planned : null,
-    committed: has('committed') ? b.totals.committed : null,
-    actual: has('actual') ? b.totals.actual : null,
+    currency,
+    planned: has.planned ? totals.planned : null,
+    committed: has.committed ? totals.committed : null,
+    actual: has.actual ? totals.actual : null,
     overrun,
-    alerts: b.alerts.map((a) => a.message),
+    alerts: alerts.map((a) => a.message),
   });
 }
 
@@ -141,14 +363,80 @@ function activity(ev: HistoryEvent | null, summary: string | undefined): Portfol
   return { at: ev.at, actorName: ev.actorName, summary: summary ?? ev.action };
 }
 
-/** Indicateurs d'un projet. */
+/** Indicateurs d'un projet : une seule passe sur les objets vivants (EC-19, mêmes règles que les modules). */
 export function computeProjectRow(input: ProjectInput, today: string): PortfolioProjectRow {
   const { project, def, items } = input;
   const live = items.filter((i) => !i.deletedAt);
-  const cockpit = computeCockpit(def, live, today);
-  const hasDue = def.objectTypes.some((t) => t.workflow && t.roles?.due);
-  const hasBlocked = def.workflows.some((w) => w.states.some((s) => s.blocked));
-  const hasDecision = def.objectTypes.some((t) => t.traits.includes('decision'));
+  const prep = prepare(def);
+
+  const progressBuckets = new Map<string, { total: number; done: number; cancelled: number }>();
+  const overdue: PortfolioItemRef[] = [];
+  const blocked: PortfolioItemRef[] = [];
+  const decisions: PortfolioItemRef[] = [];
+  let nextMilestone: PortfolioItemRef | null = null;
+  const riskRows = new Map<string, RiskRowLite[]>();
+  const budgetLines: BudgetLineLite[] = [];
+
+  for (const i of live) {
+    const slot = prep.types.get(i.typeKey);
+    const st = slot && i.state !== null ? slot.states.get(i.state) : undefined;
+    const category = st?.category ?? null;
+    const open = category === null || category === 'todo' || category === 'active';
+
+    if (slot?.work) {
+      const b = progressBuckets.get(i.typeKey) ?? { total: 0, done: 0, cancelled: 0 };
+      b.total += 1;
+      if (category === 'done') b.done += 1;
+      else if (category === 'cancelled') b.cancelled += 1;
+      progressBuckets.set(i.typeKey, b);
+    }
+    // États bloquants : sans condition « ouvert » (règle du tableau de bord).
+    if (st?.blocked === true) blocked.push({ id: i.id, ref: i.ref, title: i.title, date: roleDateOf(slot, i.fields, 'due') });
+    if (open) {
+      const due = roleDateOf(slot, i.fields, 'due');
+      if (due !== null && due < today) overdue.push({ id: i.id, ref: i.ref, title: i.title, date: due });
+      const t = slot?.type;
+      if (t?.traits.includes('decision')) decisions.push({ id: i.id, ref: i.ref, title: i.title, date: roleDateOf(slot, i.fields, 'date', 'due') });
+      if (t?.traits.includes('milestone')) {
+        const d = roleDateOf(slot, i.fields, 'date', 'due', 'start');
+        if (d !== null && d >= today) {
+          const cand: PortfolioItemRef = { id: i.id, ref: i.ref, title: i.title, date: d };
+          if (nextMilestone === null || byDateThenRef(cand, nextMilestone) < 0) nextMilestone = cand;
+        }
+      }
+      const risk = prep.riskSlots.get(i.typeKey);
+      if (risk) {
+        const cfg = risk.cfg;
+        const pv = i.fields[cfg.probabilityField];
+        const iv = i.fields[cfg.impactField];
+        const probability = typeof pv === 'string' ? risk.probabilities.get(pv) : undefined;
+        const impact = typeof iv === 'string' ? risk.impacts.get(iv) : undefined;
+        const rated = probability !== undefined && impact !== undefined;
+        let score: number | null = null;
+        if (cfg.scoreField) {
+          const v = i.fields[cfg.scoreField];
+          score = typeof v === 'number' && Number.isFinite(v) ? v : null;
+        } else if (rated) score = probability! * impact!;
+        const list = riskRows.get(i.typeKey) ?? [];
+        list.push({ id: i.id, ref: i.ref, title: i.title, score, level: levelOf(prep.risks.config!.levels, score) });
+        riskRows.set(i.typeKey, list);
+      }
+    }
+    const bc = prep.budgetCfgByType.get(i.typeKey);
+    if (bc && category !== 'cancelled') {
+      const planned = numOf(i.fields, bc.plannedField);
+      const committed = numOf(i.fields, bc.committedField);
+      const actual = numOf(i.fields, bc.actualField);
+      const overruns: BudgetMeasure[] = [];
+      if (planned !== null && committed !== null && committed > planned) overruns.push('committed');
+      if (planned !== null && actual !== null && actual > planned) overruns.push('actual');
+      budgetLines.push({ ref: i.ref, title: i.title, typeKey: i.typeKey, planned, committed, actual, overruns });
+    }
+  }
+  overdue.sort(byDateThenRef);
+  blocked.sort(byDateThenRef);
+  decisions.sort(byDateThenRef);
+
   return {
     projectId: project.id,
     code: project.code,
@@ -158,13 +446,13 @@ export function computeProjectRow(input: ProjectInput, today: string): Portfolio
     methodName: input.methodName,
     methodVersion: project.methodVersion,
     phase: phaseIndicator(def, input.phases),
-    nextMilestone: milestoneIndicator(def, project, input.phases, cockpit.nextMilestone, cockpit.noMilestoneType, today),
-    progress: progressIndicator(cockpit, def),
-    overdue: hasDue ? ok(cockpit.overdue.map(refOf)) : na('Sans objet : la méthode ne donne pas d’échéance à ses éléments.'),
-    blocked: hasBlocked ? ok(cockpit.blocked.map(refOf)) : na('Sans objet : la méthode n’a pas d’état « bloqué ».'),
-    pendingDecisions: hasDecision ? ok(cockpit.pendingDecisions.map(refOf)) : na('Sans objet : la méthode n’a pas de type de décision.'),
-    risks: risksIndicator(def, live),
-    budget: budgetIndicator(def, live, project),
+    nextMilestone: milestoneIndicator(def, project, input.phases, nextMilestone, prep.noMilestoneType, today),
+    progress: progressIndicator(prep, progressBuckets, def),
+    overdue: prep.hasDue ? ok(overdue) : na('Sans objet : la méthode ne donne pas d’échéance à ses éléments.'),
+    blocked: prep.hasBlocked ? ok(blocked) : na('Sans objet : la méthode n’a pas d’état « bloqué ».'),
+    pendingDecisions: prep.hasDecision ? ok(decisions) : na('Sans objet : la méthode n’a pas de type de décision.'),
+    risks: risksIndicator(prep, riskRows),
+    budget: budgetIndicator(prep, budgetLines, project),
     dependencyConflicts: input.dependencyConflicts,
     lastActivity: activity(input.lastEvent, input.lastEventSummary),
     tabs: {

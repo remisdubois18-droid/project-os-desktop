@@ -12,13 +12,15 @@ import type {
   SharedCapacity,
   SharedWorkload,
 } from '../../../core/contracts/api/portfolio';
-import type { HistoryEvent, Item, Link, LinkEnd, Project, ProjectStatus, ProjectSummary } from '../../../core/contracts/entities';
-import type { StateCategory } from '../../../core/contracts/method';
+import type { FieldValues, HistoryEvent, Item, Link, LinkEnd, Project, ProjectStatus, ProjectSummary, Provenance } from '../../../core/contracts/entities';
+import type { ObjectTypeDef, StateCategory, WorkflowStateDef } from '../../../core/contracts/method';
 import type { MethodDefinition } from '../../../core/contracts/method';
-import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
+import type { PhaseStatus } from '../../../core/contracts/entities';
 import { formatAmount } from '../../../core/finance/format';
 import { foldText } from '../../../core/domain/text';
-import { buildEdges, computeProjectRow, computeSharedWorkload, computeTotals, DEPENDENCY_KIND, DEPENDENCY_RULES, portfolioRules, REPLACEMENT_END_LABEL } from '../../../core/portfolio';
+import { toEvent } from '../core/history';
+import { parseJson } from '../../util/json';
+import { buildEdges, computeProjectRow, computeSharedWorkload, computeTotals, DEPENDENCY_KIND, DEPENDENCY_RULES, portfolioRules, REPLACEMENT_END_LABEL, type PortfolioPhasesView } from '../../../core/portfolio';
 import type { WorkspaceSession } from '../../workspace/session';
 
 interface CapacityRow {
@@ -87,12 +89,93 @@ const toLinkEnd = (r: LinkEndRow): LinkEnd => ({
   computedAt: r.computed_at ?? '',
 });
 
+/** Ligne `items` (mêmes colonnes que `ItemService`, recopiées pour la lecture groupée EC-19). */
+interface ItemRow {
+  id: string;
+  project_id: string;
+  type_key: string;
+  ref: string;
+  seq: number;
+  title: string;
+  state: string | null;
+  fields: string;
+  origin: string;
+  created_at: string;
+  created_by: string;
+  updated_at: string;
+  updated_by: string;
+  rev: number;
+  deleted_at: string | null;
+  phase: string | null;
+}
+
+/** Même construction que `toItem` du noyau (`items.list`) : lecture groupée seulement, aucune règle nouvelle. */
+const toCachedItem = (r: ItemRow): Item => ({
+  id: r.id,
+  projectId: r.project_id,
+  typeKey: r.type_key,
+  ref: r.ref,
+  title: r.title,
+  state: r.state,
+  fields: parseJson<FieldValues>(r.fields, {}),
+  phase: r.phase ?? null,
+  origin: parseJson<Provenance>(r.origin, { kind: 'manual' }),
+  createdAt: r.created_at,
+  createdBy: r.created_by,
+  updatedAt: r.updated_at,
+  updatedBy: r.updated_by,
+  rev: Number(r.rev),
+  deletedAt: r.deleted_at,
+});
+
+/** Ligne `links` (même lecture que `LinkService`, pour la requête groupée EC-19). */
+interface LinkRow {
+  id: string;
+  project_id: string;
+  from_id: string;
+  to_id: string;
+  kind: string;
+  created_at: string;
+  created_by: string;
+}
+
+const toLink = (r: LinkRow): Link => ({
+  id: r.id,
+  projectId: r.project_id,
+  fromId: r.from_id,
+  toId: r.to_id,
+  kind: r.kind,
+  createdAt: r.created_at,
+  createdBy: r.created_by,
+});
+
+/** Ligne `project_phases` (même lecture que `PhaseService.rows`, recopiée). */
+interface ProjectPhaseRow {
+  project_id: string;
+  phase_key: string;
+  position: number;
+  status: PhaseStatus;
+  entered_at: string | null;
+  exited_at: string | null;
+  planned_end: string | null;
+}
+
+/** Morceaux de requêtes `IN (…)` : sous la borne des variables SQLite, une seule passe par lot. */
+const chunksOf = <T>(list: readonly T[], size = 400): T[][] => {
+  const out: T[][] = [];
+  for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
+  return out;
+};
+const marks = (n: number): string => new Array<number>(n).fill(0).map(() => '?').join(', ');
+
 /** Cache de lecture d'un appel : projets, définitions et objets chargés une seule fois. */
 class ReadCache {
   private readonly defs = new Map<string, MethodDefinition>();
   private readonly itemsByProject = new Map<string, Item[]>();
   private readonly itemById = new Map<string, Item | null>();
   private readonly endByItemId = new Map<string, LinkEnd | null>();
+  /** Type et états par clé, par définition (EC-19 : accès direct en place des `find` répétés). */
+  private readonly typeLookups = new Map<MethodDefinition, Map<string, { type: ObjectTypeDef; states: Map<string, WorkflowStateDef> }>>();
   readonly projects: ProjectSummary[];
   private readonly projectById: Map<string, Project>;
 
@@ -111,13 +194,62 @@ class ReadCache {
     return this.defs.get(key)!;
   }
 
+  /** Accès par clé aux types et états d'une méthode (même résolution que `findType`/`findState`). */
+  typeInfo(def: MethodDefinition): Map<string, { type: ObjectTypeDef; states: Map<string, WorkflowStateDef> }> {
+    let m = this.typeLookups.get(def);
+    if (!m) {
+      m = new Map();
+      const workflows = new Map<string, (typeof def.workflows)[number]>();
+      for (const w of def.workflows) if (!workflows.has(w.key)) workflows.set(w.key, w);
+      for (const t of def.objectTypes) {
+        if (m.has(t.key)) continue; // premier gagnant, comme `findType` en cas de clé dupliquée
+        const wf = t.workflow ? workflows.get(t.workflow) : undefined;
+        const states = new Map<string, WorkflowStateDef>();
+        for (const s of wf?.states ?? []) if (!states.has(s.key)) states.set(s.key, s);
+        m.set(t.key, { type: t, states });
+      }
+      this.typeLookups.set(def, m);
+    }
+    return m;
+  }
+
+  /**
+   * Objets de plusieurs projets en une requête par lot (EC-19) : même lecture que `items.list`
+   * (`includeDeleted`, ordre `type_key, seq` par projet) — les projets sont déjà connus, la sonde
+   * d'existence de `items.list` n'a pas lieu d'être rejouée pour chacun.
+   */
+  preloadItems(projectIds: readonly string[]): void {
+    const missing = projectIds.filter((id) => !this.itemsByProject.has(id));
+    for (const ids of chunksOf(missing)) {
+      for (const id of ids) this.itemsByProject.set(id, []);
+      const rows = this.s.db.all<ItemRow>(`SELECT * FROM items WHERE project_id IN (${marks(ids.length)}) ORDER BY project_id, type_key, seq`, ...ids);
+      for (const r of rows) {
+        const item = toCachedItem(r);
+        this.itemsByProject.get(r.project_id)!.push(item);
+        this.itemById.set(item.id, item);
+      }
+    }
+  }
+
+  /**
+   * Objets désignés par identifiant (extrémités de liens) en une requête par lot (EC-19) : mêmes lignes
+   * qu'`items.get`, sans recharger le projet entier. Les absents sont notés `null` (résolution figée pour l'appel).
+   */
+  ensureItems(ids: Iterable<string>): void {
+    const missing = [...new Set(ids)].filter((id) => !this.itemById.has(id));
+    for (const chunk of chunksOf(missing)) {
+      const rows = this.s.db.all<ItemRow>(`SELECT * FROM items WHERE id IN (${marks(chunk.length)})`, ...chunk);
+      for (const r of rows) {
+        const item = toCachedItem(r);
+        this.itemById.set(item.id, item);
+      }
+      for (const id of chunk) if (!this.itemById.has(id)) this.itemById.set(id, null);
+    }
+  }
+
   /** Objets du projet, y compris supprimés (les extrémités de dépendance supprimées restent visibles). */
   allItems(projectId: string): Item[] {
-    if (!this.itemsByProject.has(projectId)) {
-      const list = this.s.items.list({ projectId, includeDeleted: true });
-      this.itemsByProject.set(projectId, list);
-      for (const i of list) this.itemById.set(i.id, i);
-    }
+    if (!this.itemsByProject.has(projectId)) this.preloadItems([projectId]);
     return this.itemsByProject.get(projectId)!;
   }
 
@@ -126,15 +258,30 @@ class ReadCache {
   }
 
   item(id: string): { item: Item; def: MethodDefinition; project: Project } | null {
-    if (!this.itemById.has(id)) {
-      const row = this.s.db.get<{ project_id: string }>('SELECT project_id FROM items WHERE id = ?', id);
-      if (row) this.allItems(row.project_id);
-      if (!this.itemById.has(id)) this.itemById.set(id, null);
-    }
+    if (!this.itemById.has(id)) this.ensureItems([id]);
     const item = this.itemById.get(id);
     if (!item) return null;
     const project = this.project(item.projectId);
     return project ? { item, def: this.def(project), project } : null;
+  }
+
+  /**
+   * Dernier événement de chaque projet en une requête par lot (EC-19) : `seq` est la clé primaire auto-incrémentée
+   * des événements, `MAX(seq)` désigne exactement la ligne que `history.list(limit: 1)` rendait. La charge jointe
+   * `toEnd` des événements de lien n'est pas lue ici : `describeEvent` résout les extrémités lui-même.
+   */
+  lastEvents(projectIds: readonly string[]): Map<string, HistoryEvent> {
+    const out = new Map<string, HistoryEvent>();
+    for (const ids of chunksOf(projectIds)) {
+      const rows = this.s.db.all<Parameters<typeof toEvent>[0]>(
+        `SELECT e.* FROM events e
+         JOIN (SELECT project_id, MAX(seq) AS mx FROM events WHERE project_id IN (${marks(ids.length)}) GROUP BY project_id) t
+           ON e.project_id = t.project_id AND e.seq = t.mx`,
+        ...ids,
+      );
+      for (const r of rows) if (r.project_id) out.set(r.project_id, toEvent(r));
+    }
+    return out;
   }
 
   /**
@@ -178,9 +325,85 @@ export class PortfolioService {
     return cache.projects.filter((p) => includeClosed || ACTIVE.includes(p.status)).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
   }
 
-  /** Liens de dépendance possédés par les projets donnés (chaque lien appartient au projet de son objet aval). */
-  private ownedLinks(projectIds: string[]): Link[] {
-    return projectIds.flatMap((id) => this.s.links.list({ projectId: id, kind: DEPENDENCY_KIND }));
+  /**
+   * Liens de dépendance possédés par les projets donnés (chaque lien appartient au projet de son objet aval) :
+   * même lecture que `links.list` projet par projet, regroupée en une requête par lot et ordre conservé (EC-19).
+   * Les extrémités de remplacement (`link_ends`, objet cible absent — même condition que `replacementEnds`) sont
+   * jointes dans la même passe.
+   */
+  private ownedLinks(projectIds: readonly string[]): Link[] {
+    const byProject = new Map<string, LinkRow[]>();
+    const rows: LinkRow[] = [];
+    for (const ids of chunksOf(projectIds)) {
+      for (const r of this.s.db.all<LinkRow>(`SELECT * FROM links WHERE project_id IN (${marks(ids.length)}) AND kind = ? ORDER BY created_at, id`, ...ids, DEPENDENCY_KIND)) {
+        const list = byProject.get(r.project_id) ?? [];
+        list.push(r);
+        byProject.set(r.project_id, list);
+        rows.push(r);
+      }
+    }
+    const ends = new Map<string, LinkEnd>();
+    for (const chunk of chunksOf(rows)) {
+      for (const e of this.s.db.all<LinkEndRow & { link_id: string }>(
+        `SELECT e.link_id, e.item_id, e.project_id, e.ref, e.title, e.state_label, e.category, e.deleted, e.computed_at
+         FROM link_ends e
+         JOIN links l ON l.id = e.link_id
+         LEFT JOIN items i ON i.id = l.to_id
+         WHERE i.id IS NULL AND e.link_id IN (${marks(chunk.length)})`,
+        ...chunk.map((r) => r.id),
+      )) {
+        ends.set(e.link_id, toLinkEnd(e));
+      }
+    }
+    return projectIds.flatMap((id) =>
+      (byProject.get(id) ?? []).map((r) => {
+        const link = toLink(r);
+        const end = ends.get(link.id);
+        return end ? { ...link, toEnd: end } : link;
+      }),
+    );
+  }
+
+  /**
+   * Vue des phases suffisante aux indicateurs de ligne (EC-19) : lignes `project_phases` lues en une requête par
+   * lot. Si les lignes dérivent de la méthode (manquantes ou positions décalées — la condition exacte de
+   * `PhaseService.sync`), l'aperçu complet du noyau est calculé : son `sync` répare puis lit, rien n'est sauté.
+   */
+  private phaseViews(projects: readonly ProjectSummary[], cache: ReadCache): Map<string, PortfolioPhasesView | null> {
+    const out = new Map<string, PortfolioPhasesView | null>();
+    const phased = projects.filter((p) => cache.def(p).phases.length > 0);
+    const rowsByProject = new Map<string, ProjectPhaseRow[]>();
+    for (const ids of chunksOf(phased.map((p) => p.id))) {
+      for (const r of this.s.db.all<ProjectPhaseRow>(`SELECT * FROM project_phases WHERE project_id IN (${marks(ids.length)})`, ...ids)) {
+        const list = rowsByProject.get(r.project_id) ?? [];
+        list.push(r);
+        rowsByProject.set(r.project_id, list);
+      }
+    }
+    for (const p of projects) {
+      const def = cache.def(p);
+      if (def.phases.length === 0) {
+        out.set(p.id, null);
+        continue;
+      }
+      const rows = rowsByProject.get(p.id) ?? [];
+      const byKey = new Map(rows.map((r) => [r.phase_key, r]));
+      const drift = rows.length === 0 || def.phases.some((ph, i) => {
+        const r = byKey.get(ph.key);
+        return !r || r.position !== i;
+      });
+      if (drift) {
+        out.set(p.id, this.s.phases.overview(p.id));
+        continue;
+      }
+      const current = def.phases.find((ph) => ph.key === p.currentPhase) ?? null;
+      out.set(p.id, {
+        phases: def.phases.map((ph) => ({ key: ph.key, label: ph.label, plannedEnd: byKey.get(ph.key)?.planned_end ?? null })),
+        current: current?.key ?? null,
+        milestoneLabel: current ? (current.exit?.label ?? `Fin de la phase « ${current.label} »`) : null,
+      });
+    }
+    return out;
   }
 
   private describeEvent(ev: HistoryEvent, cache: ReadCache): string {
@@ -231,20 +454,27 @@ export class PortfolioService {
   private computeOverview(today: string, includeClosed: boolean): PortfolioOverview {
     const cache = new ReadCache(this.s);
     const selected = this.selected(cache, includeClosed);
-    const edges = buildEdges(this.ownedLinks(selected.map((p) => p.id)), cache, today);
+    const ids = selected.map((p) => p.id);
+    // Chargement groupé avant tout calcul : mêmes lignes que les lectures projet par projet (EC-19).
+    cache.preloadItems(ids);
+    const links = this.ownedLinks(ids);
+    cache.ensureItems(links.flatMap((l) => [l.fromId, l.toId]));
+    const edges = buildEdges(links, cache, today);
     const conflictsByProject = new Map<string, number>();
     for (const e of edges) if (e.conflicts.length) conflictsByProject.set(e.downstream.projectId, (conflictsByProject.get(e.downstream.projectId) ?? 0) + 1);
 
+    const phases = this.phaseViews(selected, cache);
+    const lastEvents = cache.lastEvents(ids);
     const rows = selected.map((p) => {
       const def = cache.def(p);
-      const lastEvent = this.s.history.list({ projectId: p.id, limit: 1 })[0] ?? null;
+      const lastEvent = lastEvents.get(p.id) ?? null;
       return computeProjectRow(
         {
           project: p,
           methodName: p.methodName,
           def,
           items: cache.liveItems(p.id),
-          phases: def.phases.length ? this.s.phases.overview(p.id) : null,
+          phases: phases.get(p.id) ?? null,
           lastEvent,
           lastEventSummary: lastEvent ? this.describeEvent(lastEvent, cache) : undefined,
           dependencyConflicts: conflictsByProject.get(p.id) ?? 0,
@@ -268,10 +498,15 @@ export class PortfolioService {
     let edges: DependencyEdge[];
     if (projectId) {
       this.s.projects.get(projectId);
-      edges = buildEdges(this.s.links.list({ projectId, kind: DEPENDENCY_KIND, includeIncoming: true }), cache, today);
+      const links = this.s.links.list({ projectId, kind: DEPENDENCY_KIND, includeIncoming: true });
+      cache.preloadItems([projectId]);
+      cache.ensureItems(links.flatMap((l) => [l.fromId, l.toId]));
+      edges = buildEdges(links, cache, today);
     } else {
       const ids = this.selected(cache, includeClosed).map((p) => p.id);
-      edges = buildEdges(this.ownedLinks(ids), cache, today);
+      const links = this.ownedLinks(ids);
+      cache.ensureItems(links.flatMap((l) => [l.fromId, l.toId]));
+      edges = buildEdges(links, cache, today);
     }
     return {
       today,
@@ -286,33 +521,39 @@ export class PortfolioService {
     const cache = new ReadCache(this.s);
     if (!cache.project(projectId)) this.s.projects.get(projectId); // NOT_FOUND
     const q = normalize(query?.trim() ?? '');
+    const lim = limit ?? 50;
     const out: DependencyTarget[] = [];
     const projects = this.selected(cache, false).sort((a, b) => Number(b.id === projectId) - Number(a.id === projectId));
+    cache.preloadItems(projects.map((p) => p.id));
     for (const p of projects) {
-      const def = cache.def(p);
+      const lookup = cache.typeInfo(cache.def(p));
       for (const it of cache.liveItems(p.id)) {
         if (it.id === fromId) continue;
-        const type = findType(def, it.typeKey);
-        const state = findState(findWorkflow(def, it.typeKey), it.state);
+        const slot = lookup.get(it.typeKey);
+        const state = slot && it.state !== null ? slot.states.get(it.state) : undefined;
         const t: DependencyTarget = {
           itemId: it.id,
           ref: it.ref,
           title: it.title,
-          typeLabel: type?.label ?? it.typeKey,
+          typeLabel: slot?.type.label ?? it.typeKey,
           stateLabel: state?.label ?? null,
           projectId: p.id,
           projectName: p.name,
         };
         if (q && !normalize(`${t.ref} ${t.title} ${t.projectName} ${t.typeLabel}`).includes(q)) continue;
         out.push(t);
+        // Même troncature que `slice(0, lim)` : les `lim` premiers retenus, dans l'ordre de parcours (EC-19).
+        if (out.length >= lim) return out;
       }
     }
-    return out.slice(0, limit ?? 50);
+    return out.slice(0, lim);
   }
 
   workload(period: WorkloadPeriodKind, includeClosed: boolean): SharedWorkload {
     const cache = new ReadCache(this.s);
-    const projects = this.selected(cache, includeClosed).map((p) => ({ project: p as Project, def: cache.def(p), items: cache.liveItems(p.id) }));
+    const selected = this.selected(cache, includeClosed);
+    cache.preloadItems(selected.map((p) => p.id));
+    const projects = selected.map((p) => ({ project: p as Project, def: cache.def(p), items: cache.liveItems(p.id) }));
     return computeSharedWorkload(projects, period, this.capacities(), includeClosed);
   }
 
