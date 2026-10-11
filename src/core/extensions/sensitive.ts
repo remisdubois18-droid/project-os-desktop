@@ -51,7 +51,8 @@ export function isCommonCategory(id: string): id is SensitiveOperationCategoryId
 /**
  * Motif, rendu au code, d'une proposition laissée en attente alors qu'un accord « Appliquer sans confirmation » la
  * couvre (M3-N-1) : liste FERMÉE, sans texte. Le texte exact n'est écrit qu'au journal des appels.
- * - `confirmation_required` : opération sensible, ou accord « Proposer des écritures » absent ;
+ * - `confirmation_required` : opération sensible, accord « Proposer des écritures » absent, version qui relaie la
+ *   sortie d'une IA (EC-53), ou accord réseau en vigueur (SEC-G-1, CH-86) ;
  * - `not_read` : révision de base non remise à l'extension pendant l'exécution — défense en profondeur, inatteignable
  *   depuis LN3-1 (une telle proposition est refusée avant sa création) ;
  * - `refused` : application refusée (noyau, règle bloquante, contrôle d'accès du compte).

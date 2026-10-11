@@ -43,7 +43,7 @@ export const EXTENSION_PERMISSIONS: readonly ExtensionPermissionDef[] = [
     id: 'data.apply',
     label: 'Appliquer sans confirmation',
     description:
-      'Appliquer, dans la portée choisie, les propositions de l’extension sans confirmation ligne à ligne (politique de l’espace), sous le compte qui l’a lancée ; jamais une décision arrivant dans un état terminé ni une opération sensible, toujours confirmées par une personne. Exige aussi « Proposer des écritures ».',
+      'Appliquer, dans la portée choisie, les propositions de l’extension sans confirmation ligne à ligne (politique de l’espace), sous le compte qui l’a lancée ; jamais une décision arrivant dans un état terminé ni une opération sensible, toujours confirmées par une personne. Sans effet tant que l’extension a l’accès au réseau (accord « Réseau : hôtes déclarés » en vigueur), et jamais accordée à une extension qui relaie la sortie d’un assistant (IA) : tout contenu qui en vient exige une acceptation humaine consignée. Exige aussi « Proposer des écritures ».',
     available: true,
     scoped: true,
   },
@@ -217,8 +217,12 @@ export const NETWORK_TIMEOUT_MS = 8_000;
 export const EXTENSION_CODE_MAX_BYTES = 1024 * 1024;
 
 /**
- * Avertissement EC-53 (proposition de texte, choix réversible de la coordination sous D-08) : « Appliquer sans
- * confirmation » pour une extension qui demande aussi le réseau.
+ * SEC-G-1 (CH-86, décision du propriétaire) : « Appliquer sans confirmation » est incompatible avec l’accès au
+ * réseau — une extension reliée au réseau ne peut pas appliquer elle-même ses résultats. Constat BLOQUANT à
+ * l’inspection (`apply_network` : la combinaison est refusée, jamais accordée) ; texte repris dans la fenêtre
+ * d’accord. Défense en profondeur : tant qu’un accord réseau est en vigueur, le courtier laisse toute proposition
+ * en attente d’une acceptation humaine consignée (motif fermé `confirmation_required`), même pour une version
+ * installée avant la règle.
  */
 export const APPLY_NETWORK_WARNING =
-  'Cette extension demande aussi l’accès au réseau : si « Appliquer sans confirmation » lui est accordé, tout ce qu’elle reçoit du réseau, y compris la réponse d’un assistant (IA), pourra être appliqué sans confirmation d’une personne.';
+  'Cette extension demande aussi l’accès au réseau : une extension reliée au réseau ne peut pas appliquer elle-même ses résultats — tout contenu obtenu par le réseau, y compris la réponse d’un assistant (IA), exige une acceptation humaine consignée. « Appliquer sans confirmation » ne peut donc pas être déclarée ni accordée avec l’accès au réseau.';

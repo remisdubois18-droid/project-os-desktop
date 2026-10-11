@@ -1,8 +1,10 @@
 /**
  * Avertissement au moment des écritures (décision R-36 du propriétaire, EC-53) : compte rendu visible de chaque
  * exécution qui a appliqué des écritures SANS confirmation (politique « Appliquer sans confirmation ») — nombre, objets
- * touchés, lien vers l'historique — avec un rappel quand l'extension a aussi accès au réseau. Rien n'est bloqué ; rien
- * n'est affiché quand rien n'a été appliqué. Référence et titre des objets lus par l'interface sous le compte.
+ * touchés, lien vers l'historique — avec un rappel quand l'accès au réseau de l'extension était en vigueur pendant une
+ * partie de l'exécution. Rien n'est affiché quand rien n'a été appliqué ; tant qu'un accord réseau est en vigueur,
+ * rien ne peut être appliqué (SEC-G-1, CH-86 : acceptation humaine consignée exigée). Référence et titre des objets
+ * lus par l'interface sous le compte.
  */
 import { useContext } from 'react';
 import type { ExtensionAppliedWrites } from '../../../core/contracts/api/extensions';
@@ -64,8 +66,9 @@ export function AppliedWritesNotice({
         ))}
       {applied.networkOrigins.length > 0 && (
         <p className="small" aria-label="Rappel : accès au réseau">
-          Rappel : cette extension a aussi accès au réseau ({applied.networkOrigins.join(', ')}) ; ce qu’elle en a reçu, y compris la réponse d’un
-          assistant (IA), a pu être appliqué sans confirmation d’une personne.
+          Rappel : l’accès au réseau de cette extension ({applied.networkOrigins.join(', ')}) était en vigueur pendant une partie de cette
+          exécution ; tout contenu qui en vient, y compris la réponse d’un assistant (IA), exige une acceptation humaine consignée. Les
+          écritures ci-dessus ont été appliquées sans confirmation en dehors de cette période d’accès.
         </p>
       )}
     </div>
