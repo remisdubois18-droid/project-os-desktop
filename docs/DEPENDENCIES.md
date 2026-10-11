@@ -9,7 +9,7 @@ Tout le code applicatif est regroupé par esbuild/Vite : l'application installé
 
 | Composant | Version | Licence | Rôle | Revue |
 |---|---|---|---|---|
-| Electron (Chromium + Node) | 44.4.5 | MIT (+ licences Chromium fournies dans `LICENSES.chromium.html`) | Shell desktop | 2026-09-26 |
+| Electron (Chromium + Node) | 44.7.0 | MIT (+ licences Chromium fournies dans `LICENSES.chromium.html`) | Shell desktop — épinglé exactement (politique « versions fixées exactement ») ; montée 44.4.5 → 44.7.0 pour les backports de correctifs amont (SEC-H-4, décision propriétaire actée) | 2026-10-11 |
 | React, React DOM, scheduler | 19.3 / 0.28 | MIT | Interface | 2026-09-26 |
 | zod | 4.6.5 | MIT | Validation des contrats | 2026-09-26 |
 | SQLite (via `node:sqlite` d'Electron) | 3.53 | Domaine public | Base locale | 2026-09-26 |
