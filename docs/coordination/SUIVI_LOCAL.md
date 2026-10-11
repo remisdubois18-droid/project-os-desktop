@@ -675,3 +675,11 @@ Premier `npm run verify` post-MC93/94/95 : 5 fichiers, 6 essais en echec (2922 r
 - **VÃ©rifications** : `tsc` 0 erreur ; `lint:boundaries` conforme ; `lint:overlaps` Â« aucun chevauchement trouvÃ© Â» ; `vitest run` complet : **3 386 rÃ©ussis / 3 Ã©checs initiaux tous corrigÃ©s et revÃ©rifiÃ©s / 72 ignorÃ©s** (sauts plateforme). e2e non jouÃ©s dans ce worktree.
 - **Limites** : `sync_received` ne porte pas dâ€™`account_id` â€” deux comptes de mÃªme nom partageraient leurs lignes (schÃ©ma) ; sous Windows la marche dâ€™ascendance POSIX est Ã©teinte (relevÃ© `lstat` refuse les jonctions, contrÃ´le de propriÃ©tÃ© absent â€” limite Ã©crite du chantier K reprise) ; archives saines antÃ©rieures aux migrations actuelles : le catalogue suit lâ€™ensemble `applied` de lâ€™archive, pas la version du logiciel.
 - **Reste** : intÃ©gration par la coordination (moment C, revue indÃ©pendante + fusion non automatique) ; ligne CH-80 cochÃ©e dans FILE_ATTENTE.
+
+## SEC-01 — verify complet sur l'assemblage post-CH-80/86 (log `.git/devin-local/verify-post-sec01.log`)
+
+- Unitaires+intégration : **362 fichiers / 3470 réussis**, 73 ignorés (plateforme), 0 échec.
+- e2e : **122 réussis / 2 échoués / 1 ignoré** au premier passage ; les deux échecs diagnostiqués et résolus :
+  - `team-setup` : **vraie régression produit** — `useRef`/`useEffect` placés après le retour anticipé de `PromoteWizard` (introduit par `3f9fda0c`) ? React #310, écran « Mise en place de l'équipe » entièrement en panne. Corrigé en déplaçant `closeIssued`+hooks avant le retour (`ef245a6b`) ; rejoué vert.
+  - `studio` : toast d'erreur **persistant par conception** recouvrant le bouton « Nouvelle version » ; spec réalignée — fermeture explicite après assertion (rejoué vert 3/3).
+- Bilan corrigé : **e2e 124/124** (122 + 2 réparés) + 1 ignoré.
