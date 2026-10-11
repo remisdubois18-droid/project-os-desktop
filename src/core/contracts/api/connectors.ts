@@ -220,8 +220,15 @@ export const connectorsParams = {
   }),
   /** Catalogue des connecteurs d'outils : standards, capacités déclarées, état (seul un état testé est choisi). */
   'connectors.catalog': noParams,
-  /** Secret d'une connexion réseau (mot de passe d'application, jeton) dans le coffre du poste ; refus sans chiffrement. */
-  'connectors.setSecret': z.strictObject({ id: idSchema, secret: z.string().min(1).max(4000) }),
+  /**
+   * Secret d'une connexion réseau (mot de passe d'application, jeton) dans le coffre du poste ; refus sans
+   * chiffrement. Plancher de 4 caractères (SEC-C-3) : `scrubSecrets` ne masque jamais un secret plus court — il
+   * reviendrait en clair dans un message du serveur ; refus avant toute écriture.
+   */
+  'connectors.setSecret': z.strictObject({
+    id: idSchema,
+    secret: z.string().min(4, 'Le secret fait moins de 4 caractères : il ne pourrait pas être masqué dans les messages du serveur.').max(4000),
+  }),
   'connectors.clearSecret': z.strictObject({ id: idSchema }),
   /** Test d'une connexion réseau (appel explicite) : accès au serveur, présence du fichier, droits. Aucune écriture. */
   'connectors.testRemote': z.strictObject({ id: idSchema }),
@@ -246,7 +253,12 @@ export const connectorsParams = {
     smtp: mailServerSchema.extend({ from: z.string().trim().min(3).max(320) }).optional(),
   }),
   'connectors.mailArchive': z.strictObject({ id: idSchema, rev: revSchema }),
-  /** Mot de passe (d'application) du compte, commun à IMAP et SMTP, dans le coffre du poste ; refus sans chiffrement. */
+  /**
+   * Mot de passe (d'application) du compte, commun à IMAP et SMTP, dans le coffre du poste ; refus sans chiffrement.
+   * Plancher de 4 caractères (SEC-C-3) tenu par le service (`MAIL_SECRET_MIN`, MC17-M-2), qui rend le motif dédié
+   * « Mot de passe trop court : 4 caractères au moins … » ; le contrat garde `min(1)` pour laisser remonter ce
+   * refus précis plutôt que « Paramètres invalides. ».
+   */
   'connectors.mailSetSecret': z.strictObject({ id: idSchema, secret: z.string().min(1).max(4000) }),
   /** Test explicite : liaison, identification, boîte ouverte en lecture seule, présentation SMTP. Rien n'est lu ni envoyé. */
   'connectors.mailTest': z.strictObject({ id: idSchema }),
