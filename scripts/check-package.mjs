@@ -6,18 +6,46 @@
 //   2. aucun fichier du paquet (dans `app.asar` ou hors de lui) n'a le contenu d'un fichier de `tests/` (fichiers tiers
 //      d'essai de R-44 compris) ; les fichiers de moins de 64 octets ne sont pas comparés (contenus trop communs) ;
 //   3. archive complète et lisible (`dist/` et `package.json` présents, données entières), aucun lien symbolique dans le
-//      dossier dépaqueté (MC26-COORD-P-4, P-8).
+//      dossier dépaqueté (MC26-COORD-P-4, P-8) ;
+//   4. `resources/engine` (extraResources du moteur de transcription, SEC-H-3) : fichiers attendus présents et non
+//      vides (modèles Whisper, VAD Silero, worker, avis de licences ; runtime sherpa-onnx exigé dans un paquet
+//      Windows), aucune archive brute ni dossier `dl/` ni échantillon média de téléchargement, taille totale bornée.
 // Les commandes de construction suppriment le dossier dépaqueté avant electron-builder : un dossier périmé d'une
 // construction précédente n'est jamais inspecté à la place du nouveau (MC26-COORD-P-3) ; cet ordre est tenu par
 // `tests/unit/dist-dossier-perime.test.ts` (MC26-COORD-P-13).
 // Usage : node scripts/check-package.mjs [dossier-dépaqueté…] (par défaut : `release/*-unpacked`). Sortie 1 si refus.
 import { createHash } from 'node:crypto';
 import { existsSync, openSync, readFileSync, readSync, closeSync, readdirSync, realpathSync, statSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { basename, join, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const MIN_COMPARED = 64;
 const ASAR_ROOT = new Set(['dist', 'package.json']);
+
+// Fichiers du moteur de transcription attendus dans `resources/engine` (noms et tailles exacts :
+// scripts/fetch-local-stt.mjs ; chemins `extraResources` : electron-builder.yml). Contrôle de présence seulement :
+// l'empreinte sha256 de chaque modèle est déjà vérifiée au téléchargement ; à une montée de version du modèle, les
+// noms sont à reprendre dans fetch-local-stt.mjs.
+const ENGINE_FILES = [
+  'models/whisper-small/small-encoder.int8.onnx',
+  'models/whisper-small/small-decoder.int8.onnx',
+  'models/whisper-small/small-tokens.txt',
+  'vad/silero_vad.onnx',
+  'stt-worker.js',
+  'THIRD_PARTY_NOTICES.txt',
+];
+// Runtime sherpa-onnx embarqué par les `extraResources` propres à Windows (electron-builder.yml, clé `win:`).
+const SHERPA_ADDON = 'node_modules/sherpa-onnx-win-x64/sherpa-onnx.node';
+const SHERPA_MODULE = 'node_modules/sherpa-onnx-node';
+const SHERPA_MODULES = new Set(['sherpa-onnx-node', 'sherpa-onnx-win-x64']);
+// Reliquats de téléchargement ou d'essai qui ne doivent jamais être livrés (SEC-H-3 : `build/engine/dl/` périmé,
+// archive brute et WAV de test livrés — ~640 Mio).
+const ARCHIVE = /\.(tar|bz2|tbz2|gz|tgz|zip|7z|rar|part)$/i;
+const MEDIA_SAMPLE = /\.(wav|mp3|ogg|flac|m4a|webm|mp4|mov)$/i;
+// Borne de taille de `resources/engine` : le contenu attendu vaut ≈ 0,4 Gio (modèles ≈ 358 Mio dont décodeur
+// ~250 Mio, runtime sherpa-onnx-win-x64 ≈ 23 Mio, worker) ; la borne (~2,7×) refuse un reliquat de téléchargement
+// volumineux même hors `dl/` tout en laissant de la marge à une montée de version des modèles.
+const ENGINE_MAX_BYTES = 1024 * 1024 * 1024;
 
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 const posix = (p) => p.split(sep).join('/');
@@ -113,6 +141,73 @@ export function inspectUnpacked(dir, prints) {
     const hit = prints.get(sha256(readFileSync(f)));
     if (hit) problems.push(`${posix(relative(dir, f))} a le contenu de ${hit}.`);
   }
+  // extraResources (SEC-H-3). `win` : paquet Windows (exécutable `.exe` à la racine) — le runtime sherpa-onnx y est
+  // embarqué par les extraResources de la clé `win:` et la transcription n'existe pas sans lui. Le moteur est exigé
+  // dans tout paquet réel (dossier `*-unpacked`) : electron-builder échoue déjà si `build/engine` manque ; son
+  // absence ici signe un contenu retiré après construction. Un dossier inspecté autrement (essai) n'est contrôlé
+  // que s'il contient un `resources/engine`.
+  const win = readdirSync(dir).some((n) => n.toLowerCase().endsWith('.exe'));
+  problems.push(...inspectExtraResources(dir, { win, required: win || basename(dir).endsWith('-unpacked') }));
+  return problems;
+}
+
+/**
+ * `resources/engine` du paquet (extraResources du moteur de transcription local, SEC-H-3) :
+ *   - fichiers attendus présents et non vides (ENGINE_FILES ; sur Windows aussi l'addon sherpa-onnx et le module
+ *     JavaScript de liaison, embarqués par les extraResources `win:`) ;
+ *   - `engine/node_modules` ne contient que les paquets sherpa-onnx attendus ;
+ *   - aucun reliquat de téléchargement ou d'essai : dossier `dl/`, archive brute (`*.tar.bz2`, `*.zip`, `*.part`…),
+ *     échantillon média (`*.wav`…) ;
+ *   - taille totale bornée par `max` (ENGINE_MAX_BYTES par défaut).
+ * `required` : le moteur est obligatoire (paquet réel) ; sinon un `resources/engine` absent n'est pas un constat,
+ * mais un moteur présent est toujours contrôlé. Liste vide : conforme.
+ */
+export function inspectExtraResources(dir, { win = false, required = false, max = ENGINE_MAX_BYTES } = {}) {
+  const problems = [];
+  const engine = join(dir, 'resources', 'engine');
+  if (!existsSync(engine)) {
+    if (required) problems.push(`resources/engine : dossier absent — moteur de transcription local non embarqué (modèles, VAD, worker${win ? ', runtime sherpa-onnx' : ''} attendus des extraResources).`);
+    return problems;
+  }
+  for (const rel of [...ENGINE_FILES, ...(win ? [SHERPA_ADDON] : [])]) {
+    const p = join(engine, rel);
+    if (!existsSync(p) || !statSync(p).isFile() || statSync(p).size === 0) problems.push(`resources/engine/${rel} : fichier absent ou vide (produit par fetch-local-stt / la construction, embarqué par extraResources).`);
+  }
+  if (win) {
+    const mod = join(engine, SHERPA_MODULE);
+    if (!existsSync(mod) || !statSync(mod).isDirectory() || !readdirSync(mod).some((n) => n.toLowerCase().endsWith('.js')))
+      problems.push(`resources/engine/${SHERPA_MODULE} : module JavaScript sherpa-onnx absent ou vide (liaison de l'addon natif non embarquée).`);
+  }
+  const modules = join(engine, 'node_modules');
+  if (existsSync(modules)) {
+    for (const n of readdirSync(modules)) {
+      if (!SHERPA_MODULES.has(n)) problems.push(`resources/engine/node_modules/${n} : paquet inattendu (seuls sherpa-onnx-node et sherpa-onnx-win-x64 sont embarqués).`);
+    }
+  }
+  const junkDirs = new Set();
+  // `dl/` est refusé même vide (la boucle de fichiers ci-dessous ne voit pas un dossier sans fichier).
+  if (existsSync(join(engine, 'dl'))) {
+    junkDirs.add('dl');
+    problems.push('resources/engine/dl/ : dossier de téléchargement brut livré (reliquat à supprimer de build/engine avant la construction).');
+  }
+  let total = 0;
+  for (const { path: f, link } of walk(engine)) {
+    if (link) continue; // déjà refusé par le contrôle des liens symboliques
+    total += statSync(f).size;
+    const segs = posix(relative(engine, f)).split('/');
+    const di = segs.slice(0, -1).findIndex((s) => s.toLowerCase() === 'dl');
+    if (di >= 0) {
+      const d = segs.slice(0, di + 1).join('/');
+      if (!junkDirs.has(d)) {
+        junkDirs.add(d);
+        problems.push(`resources/engine/${d}/ : dossier de téléchargement brut livré (reliquat à supprimer de build/engine avant la construction).`);
+      }
+    }
+    const name = segs[segs.length - 1];
+    if (ARCHIVE.test(name)) problems.push(`resources/engine/${segs.join('/')} : archive ou téléchargement brut (n'appartient pas au paquet).`);
+    else if (MEDIA_SAMPLE.test(name)) problems.push(`resources/engine/${segs.join('/')} : fichier média d'essai (n'appartient pas au paquet).`);
+  }
+  if (total > max) problems.push(`resources/engine : ${total} octets au-delà de la borne de ${max} (contenu attendu ≈ 0,4 Gio) — reliquats ou contenu superflu.`);
   return problems;
 }
 
