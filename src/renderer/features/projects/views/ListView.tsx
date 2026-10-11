@@ -6,17 +6,18 @@
  * Copie partielle (`project.copy`, L5-3b) : aucun appel de colonne de module (leurs données ne sont pas rendues en
  * copie), compteur et liste vide parlent du périmètre, jamais d'une consigne de création.
  */
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { displayValue } from '../../../../core/domain/fields';
 import { findType, findWorkflow } from '../../../../core/domain/method-model';
 import { isModuleColumn } from '../../../../core/domain/view-columns';
-import { DEFAULT_VIEW_TABLE_OPTIONS, viewColumn, viewColumnKeys, viewRows, type ViewTableOptions } from '../../../../core/domain/view-table';
+import { viewColumn, viewColumnKeys, viewRows } from '../../../../core/domain/view-table';
 import { EmptyState, ErrorBanner } from '../../../components/ui';
 import { OverdueTag, overdueIds } from '../../../components/overdue';
 import { plural } from '../../../components/text';
 import type { ProjectContext } from '../../types';
 import { COPY_EMPTY_DETAIL, COPY_EMPTY_TITLE, copyScopeCount, isCopy } from '../copy-text';
+import { useViewTableOptions } from '../projectNavAdapter';
 import { StateBadge } from '../StateBadge';
 import { typesOf } from './common';
 import { ModuleCellView, useModuleColumnValues } from './module-columns';
@@ -35,20 +36,27 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
     copy ? [] : columns.filter((c) => isModuleColumn(c)),
   );
   const cells = computed.data;
-  const [query, setQuery] = useState(DEFAULT_VIEW_TABLE_OPTIONS.query);
-  const [hideClosed, setHideClosed] = useState(DEFAULT_VIEW_TABLE_OPTIONS.hideClosed);
-  const [sort, setSort] = useState<ViewTableOptions['sort']>(DEFAULT_VIEW_TABLE_OPTIONS.sort);
-  const options: ViewTableOptions = useMemo(() => ({ query, hideClosed, sort }), [query, hideClosed, sort]);
+  // UI-10 : recherche, masquage et tri mémorisés pour la session — la liste filtrée est retrouvée à la
+  // fermeture d'une fiche ou au retour sur le projet ; un tri devenu incompatible est remis à zéro et dit.
+  const { options, set: setOptions, resetNote } = useViewTableOptions(ctx.project.id, view.key, columns);
+  const { query, hideClosed, sort } = options;
+  const setQuery = (q: string) => setOptions({ ...options, query: q });
+  const setHideClosed = (h: boolean) => setOptions({ ...options, hideClosed: h });
+  const toggleSort = (key: string) =>
+    setOptions({ ...options, sort: sort.key === key ? { key, dir: sort.dir === 1 ? -1 : 1 } : { key, dir: 1 } });
 
   const rows = useMemo(() => viewRows(def, view, ctx.items, options, cells), [def, view, ctx.items, options, cells]);
   // Retard : règle du noyau (R1), affiché à côté du statut (ou du titre sans colonne de statut).
   const late = useMemo(() => overdueIds(def, ctx.items), [def, ctx.items]);
   const lateColumn = columns.includes('state') ? 'state' : 'title';
 
-  const toggleSort = (key: string) => setSort((s) => (s.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: 1 }));
-
   return (
     <div className="view view-list" data-view={view.key}>
+      {resetNote && (
+        <p className="muted small" role="status" data-testid="view-options-reset">
+          {resetNote}
+        </p>
+      )}
       <div className="view-toolbar">
         <label className="sr-only" htmlFor={`search-${view.key}`}>
           Rechercher
