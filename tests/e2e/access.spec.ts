@@ -96,6 +96,8 @@ test('espace d’équipe : rôle personnalisé, attribution, changement de compt
   await expect(refusal).toContainText('Opération refusée : le compte « Bob » n’a pas la permission « Créer un projet » (projects.create)');
   await shot(page, 'access-02-refus');
   await page.keyboard.press('Escape');
+  // Saisie modifiée : Échap ouvre la garde de sortie ; abandonner ferme l'assistant.
+  await page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' }).getByRole('button', { name: 'Abandonner les modifications' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
 
   // Aperçu de ses permissions : le pourquoi.
