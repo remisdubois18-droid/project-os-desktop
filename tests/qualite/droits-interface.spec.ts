@@ -3,8 +3,20 @@
  * projet. On relève ce que l'interface lui propose (boutons d'écriture) et ce qui se passe s'il les utilise : refus
  * clair attendu, rien d'écrit.
  */
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { api, createWorkspace, launch, nav, sandbox } from './aides';
+
+/**
+ * Échap sur un formulaire modifié ouvre la garde de sortie (UI-02, « Quitter sans enregistrer ? ») au lieu de
+ * fermer : il faut « Abandonner les modifications » pour sortir. Sur un formulaire non modifié, Échap ferme
+ * directement — la garde est attendue un court instant seulement.
+ */
+async function quitterFormulaire(page: Page): Promise<void> {
+  await page.keyboard.press('Escape');
+  const garde = page.getByRole('dialog', { name: 'Quitter sans enregistrer' });
+  const visible = await garde.waitFor({ state: 'visible', timeout: 2_000 }).then(() => true).catch(() => false);
+  if (visible) await garde.getByRole('button', { name: 'Abandonner les modifications' }).click();
+}
 
 test('observateur : actions d’écriture proposées ou non, refus expliqué, rien d’écrit', async () => {
   const s = sandbox();
@@ -33,7 +45,9 @@ test('observateur : actions d’écriture proposées ou non, refus expliqué, ri
     await dialog.getByRole('button', { name: 'Créer' }).click();
     await expect(dialog.getByRole('alert')).toContainText('Opération refusée');
     await expect(dialog.getByRole('alert')).toContainText('« Créer un objet » (items.create)');
-    await page.keyboard.press('Escape');
+    // Le titre saisi rend le formulaire « modifié » : Échap ouvre la garde de sortie, qui est abandonnée.
+    await quitterFormulaire(page);
+    await expect(dialog).toBeHidden();
   }
   // Fiche de l'objet : modification proposée ? refus expliqué, rien d'écrit.
   await page.locator(`.view-list tr[data-item-ref="${item.ref}"]`).getByRole('button', { name: 'Action existante' }).click();
@@ -49,7 +63,7 @@ test('observateur : actions d’écriture proposées ou non, refus expliqué, ri
       await expect(fiche.getByRole('alert')).toContainText('Opération refusée');
     }
   }
-  await page.keyboard.press('Escape');
+  await quitterFormulaire(page);
   const items = await api<{ title: string }[]>(page, 'items.list', { projectId: project.id });
   expect(items.map((i) => i.title)).toEqual(['Action existante']);
   await app.close();
