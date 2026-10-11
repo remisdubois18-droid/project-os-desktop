@@ -652,3 +652,9 @@ Premier `npm run verify` post-MC93/94/95 : 5 fichiers, 6 essais en echec (2922 r
 - **CH-83** `devin/sec-divers` `4ff8aae0` ? fusion `8170c89d` : `providers.setKey`/`connectors.setSecret` `min(4)` (mailSetSecret déjà à 4 côté service — motif dédié préservé) ; jetons hosting oubliés après 60 s (minuterie injectable + e2e Electron réel). Écart justifié : `mailSetSecret` garde `min(1)` contrat (plancher service éprouvé). Reste signalé : `PromoteWizard.tsx` retient aussi un jeton affiché — même classe que C-6, hors zone CH-83.
 
 **Assemblage** : tsc node+web 0 ; vitest ciblé 75/76 (1 skip POSIX) ; build OK ; e2e `securite-ipc` 3/3 + `hosting` 1/1 + `documents-pdf` 1/1 + `extensions-host` fail-closed attendu sous Windows.
+
+## SEC-01 — CH-84 intégré (`sec-pipeline` ? fusion)
+
+- `7a3e8c34` : garde extraResources dans `check-package.mjs` — présence exigée (modèles whisper-small, vad, stt-worker, sherpa-onnx sous Windows), absences refusées (`dl/`, archives brutes, médias d'essai), borne 1 Gio ; 3 cas factices exécutés (refus sans sherpa / avec dl/ / acceptation complète), 15/15 tests unitaires.
+- `e05d093e` : Electron **44.7.0** épinglé exact (était `^44.4.5`), lockfile resynchronisé (`sherpa` `^1.13.8`?`1.13.8`), `DEPENDENCIES.md` revue consignée. `npx electron --version` = v44.7.0 sur le poste.
+- Limite : garde vérifiée sur arborescences factices — à exercer sur le `win-unpacked` réel du prochain `dist:win`.
