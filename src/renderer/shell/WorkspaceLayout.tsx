@@ -47,8 +47,21 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
       setRoute(next);
     },
   );
-  const go = (next: Route) => void navigator.current!.go(next);
+  // Menu repliable (UI-12) : sous ~720 px la barre latérale se replie derrière le bouton « Menu » (clavier :
+  // Entrée/Espace ouvre, Échap replie, le voile referme au pointeur ; voir `.nav-toggle` dans styles.css).
+  const [navOpen, setNavOpen] = useState(false);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const navToggleRef = useRef<HTMLButtonElement>(null);
+  // À l'ouverture le focus va sur la première entrée du menu : sans lui, le clavier devrait remonter toute la page.
+  useEffect(() => {
+    if (navOpen) sidebarRef.current?.querySelector<HTMLElement>('.nav-item')?.focus();
+  }, [navOpen]);
+  const go = (next: Route) => {
+    setNavOpen(false);
+    void navigator.current!.go(next);
+  };
   const openEntry = (key: string) => {
+    setNavOpen(false);
     const next = routeOf(key);
     if (next.kind === 'section' && route.kind === 'section' && route.key === next.key) {
       if (navigator.current!.reselect()) setReselected((n) => n + 1);
@@ -139,8 +152,21 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   return (
     <NavigationContext.Provider value={nav}>
       <PreferencesContext.Provider value={prefs}>
-      <div className="layout">
-        <nav className="sidebar" aria-label="Navigation de l’espace">
+      <div className={navOpen ? 'layout nav-open' : 'layout'}>
+        <nav
+          className="sidebar"
+          id="workspace-menu"
+          aria-label="Navigation de l’espace"
+          ref={sidebarRef}
+          onKeyDown={(e) => {
+            // Échap replie le menu ouvert (petite fenêtre) et rend le focus au bouton « Menu ».
+            if (e.key === 'Escape' && navOpen) {
+              e.stopPropagation();
+              setNavOpen(false);
+              navToggleRef.current?.focus();
+            }
+          }}
+        >
           <div className="sidebar-ws">
             <span className="sidebar-ws-label">Espace</span>
             <strong className="sidebar-ws-name" title={workspace.directory}>
@@ -185,7 +211,14 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
               <li key={e.key}>{entryButton(e.key, e.label)}</li>
             ))}
             <li>
-              <button type="button" className="sidebar-link sidebar-customize" onClick={() => setCustomizing(true)}>
+              <button
+                type="button"
+                className="sidebar-link sidebar-customize"
+                onClick={() => {
+                  setNavOpen(false);
+                  setCustomizing(true);
+                }}
+              >
                 Personnaliser le menu
               </button>
             </li>
@@ -215,6 +248,8 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             </Button>
           </div>
         </nav>
+        {/* Voile du menu replié (petite fenêtre) : un clic replie ; hors de la tabulation, Échap et « Menu » suffisent. */}
+        <button type="button" className="nav-scrim" tabIndex={-1} aria-label="Fermer le menu" onClick={() => setNavOpen(false)} />
         {editingName !== null && (
           <Modal
             title="Votre nom"
@@ -236,6 +271,17 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           </Modal>
         )}
         <div className="content">
+          {/* Replié sous ~720 px : ouvre la barre latérale par-dessus le contenu (styles.css, `.nav-toggle`). */}
+          <button
+            type="button"
+            className="nav-toggle"
+            ref={navToggleRef}
+            aria-expanded={navOpen}
+            aria-controls="workspace-menu"
+            onClick={() => setNavOpen((v) => !v)}
+          >
+            Menu ▾
+          </button>
           {workspace.networkShare && <NetworkShareNotice />}
           {showModelChoice(prefs, choiceDismissed) && <MenuModelChoice prefs={prefs} available={available} right={rights.right} onClose={dismissModelChoice} />}
           {route.kind === 'my-work' && <MyWorkPage />}

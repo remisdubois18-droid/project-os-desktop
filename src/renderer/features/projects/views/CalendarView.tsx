@@ -68,6 +68,9 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
         </span>
         {undated > 0 && <span className="muted small">{plural(undated, 'élément sans date non affiché', 'éléments sans date non affichés')}</span>}
       </div>
+      {/* Cadre défilant (UI-12) : la grille garde ~80 px par jour plutôt que d'écraser le texte ; la barre
+          d'outils au-dessus ne défile pas avec. */}
+      <div className="calendar-wrap">
       <table className="calendar-grid">
         <thead>
           <tr>
@@ -116,6 +119,7 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }
