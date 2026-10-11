@@ -45,10 +45,17 @@ l’espace). L’application vérifie la sauvegarde aussitôt : « Sauvegarde cr
 une sauvegarde Project OS, tronqué ou altéré est refusé sans rien laisser. Les sauvegardes ne sont **jamais purgées**
 automatiquement.
 
-> **Contenu complet** : la sauvegarde contient **toutes les données de l’espace, y compris celles des autres
-> comptes** (historique, opérations de synchronisation, transcriptions) : à remettre seulement à une personne
-> ayant le droit de tout lire. L’export JSON aussi, sauf si l’option d’anonymisation est cochée (voir
-> [Exporter](#exporter)).
+> **Contenu complet — fichier sensible, non chiffré** : la sauvegarde contient **toutes les données de l’espace, y
+> compris celles des autres comptes** (historique, opérations de synchronisation, transcriptions) **et le journal
+> des opérations du poste** (paramètres des appels, envois aux assistants, destinataires des courriels, appels
+> d’extensions). Elle est écrite **en clair** : à remettre seulement à une personne ayant le droit de tout lire, et à
+> conserver comme un actif sensible (emplacement protégé, disque chiffré). L’export JSON suit le même principe, sauf
+> si l’option d’anonymisation est cochée (voir [Exporter](#exporter)). Les secrets d’accès (clés, jetons) n’y sont
+> jamais : ils restent dans le coffre chiffré du poste, hors de l’espace.
+>
+> **Authenticité** : les empreintes vérifient que le fichier n’est ni tronqué ni altéré ; elles ne prouvent pas son
+> origine — une sauvegarde peut être fabriquée de toutes pièces. Ne restaurez que des fichiers dont vous connaissez
+> la provenance.
 
 ## Restaurer
 
@@ -68,8 +75,11 @@ Depuis l’accueil (nouvelle installation) ou le menu **Sauvegarde et restaurati
 ## Exporter
 
 Menu **Sauvegarde et restauration**, **Exporter les données (JSON)…** : fichier lisible reprenant tout l’espace
-(méthodes, projets, objets, liens, propositions, historique et tables des modules). À ne pas confondre avec la
-sauvegarde `.posbackup`, qui est toujours complète et sert à restaurer l’espace.
+(méthodes, projets, objets, liens, propositions, historique et tables des modules) **ainsi que les journaux du
+poste** (opérations de synchronisation, tests et exécutions des assistants, envois des connecteurs, appels
+d’extensions — aucun secret de coffre n’y figure jamais). À ne pas confondre avec la sauvegarde `.posbackup`, qui
+est toujours complète et sert à restaurer l’espace. Le fichier exporté n’est **pas chiffré** : conservez-le comme
+un actif sensible.
 
 - **Export complet** (par défaut) : contient les noms et identifiants de tous les comptes — comme la sauvegarde,
   à remettre seulement à une personne ayant le droit de tout lire.
