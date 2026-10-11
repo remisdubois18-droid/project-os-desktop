@@ -559,12 +559,14 @@ export class RunBroker {
   /**
    * Application par politique (RC-01, RC-04 ; ADR-N9) : seulement si un accord `data.apply` en vigueur, dans le plafond,
    * couvre l'objet visé ; si un accord `data.write` le couvre aussi ; hors des catégories sensibles confirmées
-   * (`sensitive.ts`) ; et, pour une modification ou un changement d'état, si la révision de base est une révision
-   * **remise à l'extension pendant cette exécution** (`items.get`, `items.list` ; M3-N-3). Le noyau refuse aussi une
-   * transition vers un état terminé ou qui exige un commentaire, et le contrôle d'accès du compte s'applique : **tout**
-   * refus laisse la proposition en attente (M3-N-2). Au code : un code fermé (`pending`, M3-N-1) ; le texte exact va au
-   * seul journal des appels (`note`). Dans l'opération de service en cours (même source). Jamais `proposals.accept` :
-   * aucune décision humaine n'est simulée.
+   * (`sensitive.ts`) ; jamais quand la version relaie la sortie d'une IA (EC-53, D-08) ni tant qu'un accord
+   * `network.hosts` en vigueur couvre des hôtes non vides (SEC-G-1, CH-86) ; et, pour une modification ou un
+   * changement d'état, si la révision de base est une révision **remise à l'extension pendant cette exécution**
+   * (`items.get`, `items.list` ; M3-N-3). Le noyau refuse aussi une transition vers un état terminé ou qui exige un
+   * commentaire, et le contrôle d'accès du compte s'applique : **tout** refus laisse la proposition en attente
+   * (M3-N-2). Au code : un code fermé (`pending`, M3-N-1) ; le texte exact va au seul journal des appels (`note`).
+   * Dans l'opération de service en cours (même source). Jamais `proposals.accept` : aucune décision humaine n'est
+   * simulée.
    */
   private applyByPolicy(
     proposal: { id: string; status: string },
@@ -574,6 +576,15 @@ export class RunBroker {
   ): { status?: string; itemId?: string; pending?: ExtensionPendingReason; note?: string } {
     if (!this.run.permissions.includes('data.apply')) return {};
     if (this.run.relaysAiOutput) return { pending: 'confirmation_required', note: 'Accepté, en attente : l’extension relaie la sortie d’un assistant (IA), validation par une personne (D-08).' };
+    // SEC-G-1 (CH-86, décision du propriétaire) : tant qu'un accord « Réseau : hôtes déclarés » en vigueur couvre des
+    // hôtes non vides, le contenu peut venir du réseau (sortie d'assistant comprise) — jamais d'application directe :
+    // la proposition attend l'acceptation d'une personne, consignée avec le compte autorisé (proposals.accept). Un
+    // manifeste déclarant les deux permissions est refusé à l'inspection (constat bloquant `apply_network`) ; ce
+    // verrou couvre les accords encore en vigueur (version installée avant la règle, accord donné pendant
+    // l'exécution) et est relu en base à chaque appel — il est levé dès le retrait de l'accord réseau.
+    if (this.activeGrants('network.hosts').some((g) => (g.hosts ?? []).length > 0)) {
+      return { pending: 'confirmation_required', note: 'Accepté, en attente : l’extension a un accord « Réseau : hôtes déclarés » en vigueur — tout contenu obtenu par le réseau exige une acceptation humaine consignée (SEC-G-1).' };
+    }
     const policy = this.activeGrantRows('data.apply').find((g) => g.scope && scopeCovers(g.scope, target));
     if (!policy) return {};
     if (!this.scopes('data.write').some((x) => scopeCovers(x, target))) {
