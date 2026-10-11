@@ -82,6 +82,20 @@ test('point sur ce poste : création, jeton affiché une seule fois, arrêt, sau
   // Arrêt, sauvegarde du dossier du point, relance à la même adresse.
   await page.getByRole('button', { name: 'Arrêter le point' }).click();
   await expect(page.getByText('arrêté', { exact: true })).toBeVisible({ timeout: 20_000 });
+
+  // SEC-C-6 : le jeton renouvelé, affiché une seule fois, est oublié de l'état (et de l'écran) passé le délai borné
+  // (60 s, `HOSTING_TOKEN_DISPLAY_MS`) — horloge simulée installée avant l'affichage, puis avancée au-delà du délai.
+  await page.clock.install();
+  page.once('dialog', (d) => void d.accept());
+  await page.getByRole('button', { name: 'Renouveler le jeton d’amorçage' }).click();
+  const renewedCard = page.getByRole('region', { name: 'Jeton d’amorçage du point' });
+  await expect(renewedCard).toBeVisible();
+  const token2 = await renewedCard.getByLabel('Jeton d’amorçage').inputValue();
+  expect(token2).not.toBe(token);
+  await page.clock.fastForward(65_000);
+  await expect(renewedCard).toHaveCount(0);
+  await expect(page.locator('body')).not.toContainText(token2);
+
   const archive = join(s.root, 'point.zip');
   await page.getByLabel('Archive à créer').fill(archive);
   await page.getByRole('button', { name: 'Sauvegarder', exact: true }).click();
