@@ -99,8 +99,15 @@ export const providersParams = {
   }),
   /** Retrait (désactive, efface la clé du coffre ; historique conservé). */
   'providers.archive': z.strictObject({ id: idSchema, rev: revSchema }),
-  /** Enregistre la clé dans le coffre du poste (refus explicite si le poste ne peut pas chiffrer). */
-  'providers.setKey': z.strictObject({ id: idSchema, key: z.string().min(1).max(4000) }),
+  /**
+   * Enregistre la clé dans le coffre du poste (refus explicite si le poste ne peut pas chiffrer).
+   * Plancher de 4 caractères (SEC-C-3) : `scrubSecrets` ne masque jamais un secret plus court — une clé de 1 à 3
+   * caractères reviendrait en clair dans un message du fournisseur ; refus avant toute écriture.
+   */
+  'providers.setKey': z.strictObject({
+    id: idSchema,
+    key: z.string().min(4, 'La clé fait moins de 4 caractères : elle ne pourrait pas être masquée dans les messages du fournisseur.').max(4000),
+  }),
   'providers.clearKey': z.strictObject({ id: idSchema }),
   /** Test de connexion (appel réseau explicite) : liste des modèles si possible, puis courte requête au modèle choisi. */
   'providers.test': z.strictObject({ id: idSchema }),
