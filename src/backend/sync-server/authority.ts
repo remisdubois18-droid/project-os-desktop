@@ -33,8 +33,7 @@ import { contentReferenced, goneCode, managedRowsOf, publishKeys, shareKeyOfStop
 import { isStationHistory, removeStationData, restoreWithoutStationData, stationDataOf } from '../modules/sync/station';
 import { reduceToScope } from '../modules/sync/reduced';
 import { createArchive } from '../modules/backup/archive';
-import { quoteIdent } from './sql-ident';
-import { SqliteDb } from '../db/sqlite';
+import { quoteIdent, SqliteDb } from '../db/sqlite';
 import { workspacePaths } from '../workspace/layout';
 import type { CaptureTransaction, TableScope } from '../modules/types';
 import type { Db } from '../db/sqlite';
@@ -77,6 +76,9 @@ export const MAX_NODES_PER_ACCOUNT = 16;
  * peuvent être des identifiants sont recherchées dans les tables à portée.
  */
 const ID_MAX_LENGTH = 64;
+
+/** Identifiants SQL simples (tables et colonnes interpolées dans les requêtes de portée du tirage). */
+const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 /**
  * État initial fabriqué par l'autorité (SEC-F-3) : un **fichier temporaire** du dossier du point (`.etat-*.zip`),
@@ -978,6 +980,7 @@ export class PointAuthority implements SyncAuthority {
     if (this.pullScopeCache?.db === db) return this.pullScopeCache.map;
     const map = new Map<string, { scope: TableScope; key: string }>();
     for (const [table, { scope }] of scopedTables(this.app.modules)) {
+      if (!IDENT.test(table)) continue;
       const cols = db.all<{ name: string; pk: number }>(`PRAGMA table_info(${quoteIdent(table)})`);
       if (!cols.length) continue;
       const pk = cols.filter((c) => c.pk > 0);

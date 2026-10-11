@@ -47,15 +47,13 @@ Coupe-circuit manuel : crÃ©er le fichier `.git/devin-local/relance/STOP` (le sup
 - [x] CH-69 (Lot UI, UI-08) : choix du modÃ¨le de menu au premier lancement â€” clÃ´turÃ© le 2026-10-11, commit `c5105d24` sur `devin/ui-08-choix`, fusion `17d7ff73` (panneau non bloquant : Â« Essentiel Â» conseillÃ© sobre, aperÃ§u des rubriques rÃ©elles via `resolveMenu`, modÃ¨les d'Ã©quipe proposÃ©s, enregistrement `ui.*` jamais `localStorage`, Â« DÃ©cider plus tard Â» sans rien graver, refus expliquÃ© ; 149/149 unit-web dont 14 nouveaux, e2e 2/2, tsc 0 ; limites Ã©crites : rÃ©apparition tant qu'aucune disposition enregistrÃ©e, synchro inter-postes hors mission)
 - [x] CH-76 (Lot UI tranche D) â€” `39ade659` intÃ©grÃ© : panneau premier lancement compactÃ© (aperÃ§us repliÃ©s, 189 px mesurÃ©s e2e vs ~500), e2e `ux-mon-travail-liste` 3/3 (UI-09), cahier UI-15 pour L, guide + 5 captures Ã  jour, protocole de recette humaine R01â€“R16 prÃ©parÃ© (non exÃ©cutÃ©).
 - [x] SEC-01 / CH-77 : audit transversal sÃ©curitÃ© (menaces + constats SEC-A Ã  SEC-H) puis corrections par propriÃ©taire â€” phase audit confiÃ©e Ã  la coordination (7 auditeurs parallÃ¨les en lecture seule) : ne pas rÃ©attribuer.
-- [x] CH-78 (SEC-01) : aiguillages et confiance du processus principal (`src/main/**`) — confié à l'agent SEC-MAIN (worktree project-os-wt/sec-main) : ne pas réattribuer.
-- [x] CH-79 (SEC-01) : aiguillages env/processus backend + modes POSIX bootstrap (R) — confié à l'agent SEC-PROCS (worktree project-os-wt/sec-procs) : ne pas réattribuer.
-- [ ] CH-80 (SEC-01) : restauration hostile, confinement fichiers, tx, journal par compte (R) — confié à l'agent SEC-DB (worktree project-os-wt/sec-db) : ne pas réattribuer.
-- [x] CH-81 (SEC-01) : budgets XML/XLSX + bornes contrats (L) — confié à l'agent SEC-FORMATS (worktree project-os-wt/sec-formats) : ne pas réattribuer.
-- [x] CH-82 (SEC-01) : robustesse point de synchronisation (K) — confié à l'agent SEC-POINT (worktree project-os-wt/sec-point) : ne pas réattribuer.
-- [x] CH-83 (SEC-01) : bornes secrets contrats + jetons React — confié à l'agent SEC-DIVERS (worktree project-os-wt/sec-divers) : ne pas réattribuer.
-- [ ] CH-84 (SEC-01) : garde extraResources du pipeline + montée Electron 44.7.x + lockfile — traité par la coordination après intégration des correctifs.
-- [ ] SEC-01 décisions : C-1/C-2/C-4 (périmètre journal+export), D-4 (authenticité archives), D-5 (ACL/chiffrement repos), B-15/B-16 (auth locale, expiration jetons), G-1 (verrou IA déclaratif), F-8 (expiration sous épinglage), E-5 (avertissement anonymisation), H-1/H-10 (signature/distribution).
-- [ ] CH-84 (SEC-01) : garde extraResources + Electron 44.7.x — confié à l'agent SEC-PIPELINE (worktree project-os-wt/sec-pipeline) : ne pas réattribuer.
-- [ ] CH-85 (SEC-01) : chiffrement par mot de passe des sauvegardes/exports (décision propriétaire) — après intégration de CH-80 (même zone) : à lancer ensuite.
-- [ ] CH-86 (SEC-01) : `data.apply` sous `network.hosts` ? validation humaine tracée obligatoire (décision propriétaire) — confié à l'agent SEC-IA (worktree project-os-wt/sec-ia) : ne pas réattribuer.
-- [x] SEC-01 décisions actées : C-1/C-2/C-4 = tout garder + avertir (doc + UI) ; D-4/E-6 = option de chiffrement (CH-85) ; H-4 = Electron 44.7.x (CH-84) ; G-1 = validation humaine tracée obligatoire (CH-86).
+- [x] CH-78 (SEC-01) : aiguillages et confiance du processus principal (`src/main/**`) â€” intÃ©grÃ© `f1608de5`.
+- [x] CH-79 (SEC-01) : aiguillages env/processus backend + modes POSIX bootstrap (R) â€” intÃ©grÃ© `a2732692`.
+- [x] CH-80 (SEC-01) : restauration hostile, confinement fichiers, tx, journal par compte (R) â€” intÃ©grÃ© `98bfbede` (conflit `authority.ts` rÃ©solu : `quoteIdent` canonique dans `db/sqlite.ts`, `sql-ident.ts` retirÃ©, garde `IDENT` conservÃ©e).
+- [x] CH-81 (SEC-01) : budgets XML/XLSX + bornes contrats (L) â€” intÃ©grÃ© `a9124977`.
+- [x] CH-82 (SEC-01) : robustesse point de synchronisation (K) â€” intÃ©grÃ© `f5e58862`.
+- [x] CH-83 (SEC-01) : bornes secrets contrats + jetons React â€” intÃ©grÃ© `4ff8aae0` + minuteur partagÃ© `3f9fda0c`.
+- [x] CH-84 (SEC-01) : garde extraResources + Electron 44.7.x â€” intÃ©grÃ© `7a3e8c34`/`e05d093e`.
+- [ ] CH-85 (SEC-01) : chiffrement par mot de passe des sauvegardes/exports (dÃ©cision propriÃ©taire) â€” aprÃ¨s intÃ©gration de CH-80 (mÃªme zone) : Ã  lancer ensuite.
+- [x] CH-86 (SEC-01) : `data.apply` sous `network.hosts` â†’ validation humaine tracÃ©e obligatoire (dÃ©cision propriÃ©taire) â€” intÃ©grÃ© `81fa33e4`, fusion `dbeaf5b7`.
+- [x] SEC-01 dÃ©cisions actÃ©es : C-1/C-2/C-4 = tout garder + avertir (doc + UI) ; D-4/E-6 = option de chiffrement (CH-85) ; H-4 = Electron 44.7.x (CH-84) ; G-1 = validation humaine tracÃ©e obligatoire (CH-86).
