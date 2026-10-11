@@ -1,12 +1,17 @@
 /**
- * Tableau du portefeuille : indicateurs par projet (selon la méthode de chaque projet) et synthèses avec leur règle.
- * Chaque valeur ouvre le projet source sur l'onglet pertinent ; « Non applicable » n'est jamais présenté comme 0.
+ * Tableau du portefeuille (UC-21 ; UI-14, constat C09) : la synthèse « priorités » d'abord — projet, avancement,
+ * retards, blocages (éléments bloqués, décisions en attente, dépendances en conflit), prochain jalon — puis les
+ * indicateurs détaillés (méthode, phase, décisions, risques, budget, dépendances, activité) dans le repli
+ * « Détails par projet ». Recherche par nom ou code et filtres sur les indicateurs déjà retournés par
+ * `portfolio.overview` : les données chargées sont réutilisées, aucune lecture ni calcul nouveau ; le nombre
+ * affiché (« N projets affichés sur M ») et le périmètre des synthèses sont explicites. Chaque valeur ouvre le
+ * projet source sur l'onglet pertinent ; « Non applicable » n'est jamais présenté comme 0.
  */
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Indicator, PortfolioItemRef, PortfolioOverview, PortfolioProjectRow } from '../../../core/contracts/api/portfolio';
 import { formatDateFr } from '../../../core/domain/dates';
 import { formatAmount } from '../../../core/finance/format';
-import { formatDateTime } from '../../components/ui';
+import { Button, formatDateTime } from '../../components/ui';
 import { NotApplicable, Rules, SourceLink, useOpenProject } from './shared';
 import { plural } from '../../components/text';
 
@@ -29,7 +34,118 @@ function CountLink({ row, k, one, many }: { row: PortfolioProjectRow; k: 'overdu
   );
 }
 
-function ProjectRow({ row }: { row: PortfolioProjectRow }) {
+/* ------------------------------------------------------------------ Synthèse « priorités » (UI-14) */
+
+/** Signaux de la synthèse, tous lus sur les indicateurs déjà retournés par `portfolio.overview` — aucun calcul nouveau. */
+export type PriorityFilter = 'overdue' | 'blocked' | 'pendingDecisions' | 'lateMilestone' | 'budgetOverrun' | 'dependencyConflicts';
+
+export interface PriorityFilterDef {
+  key: PriorityFilter;
+  label: string;
+  /** Vrai quand le signal est présent sur la ligne (indicateur applicable et non vide). */
+  active: (row: PortfolioProjectRow) => boolean;
+}
+
+const signalCount = (ind: Indicator<unknown[]>): number => (ind.applicable ? ind.value.length : 0);
+
+export const PRIORITY_FILTERS: readonly PriorityFilterDef[] = [
+  { key: 'overdue', label: 'En retard', active: (r) => signalCount(r.overdue) > 0 },
+  { key: 'blocked', label: 'Éléments bloqués', active: (r) => signalCount(r.blocked) > 0 },
+  { key: 'pendingDecisions', label: 'Décisions en attente', active: (r) => signalCount(r.pendingDecisions) > 0 },
+  { key: 'lateMilestone', label: 'Jalon dépassé', active: (r) => r.nextMilestone.applicable && r.nextMilestone.value?.late === true },
+  { key: 'budgetOverrun', label: 'Dépassement de budget', active: (r) => r.budget.applicable && r.budget.value.overrun },
+  { key: 'dependencyConflicts', label: 'Dépendances en conflit', active: (r) => r.dependencyConflicts > 0 },
+];
+
+/**
+ * Recherche par nom ou code de projet, puis filtres de la synthèse : sélection non destructive sur les lignes
+ * déjà retournées. Comparaison sans casse (`toLocaleLowerCase`, même convention que la liste de « Mon travail ») ;
+ * un critère inconnu est ignoré, jamais destructeur.
+ */
+export function filterProjects(rows: readonly PortfolioProjectRow[], query: string, filters: ReadonlySet<PriorityFilter>): PortfolioProjectRow[] {
+  const q = query.trim().toLocaleLowerCase('fr');
+  const wanted = PRIORITY_FILTERS.filter((f) => filters.has(f.key));
+  return rows.filter((r) => (!q || `${r.name} ${r.code ?? ''}`.toLocaleLowerCase('fr').includes(q)) && wanted.every((f) => f.active(r)));
+}
+
+/** Ligne de la synthèse : projet, avancement, retards, blocages, prochain jalon. */
+function PriorityRow({ row }: { row: PortfolioProjectRow }) {
+  const open = useOpenProject();
+  const decisions = row.pendingDecisions.applicable ? row.pendingDecisions.value : [];
+  return (
+    <tr data-synthese={row.name}>
+      <th scope="row">
+        <button type="button" className="link-button" onClick={() => open(row.projectId, 'cockpit')}>
+          {row.code ? `${row.code} — ` : ''}
+          {row.name}
+        </button>
+        {row.status !== 'active' && <span className="portfolio-flag">{row.status === 'closed' ? 'Clôturé' : 'Archivé'}</span>}
+      </th>
+      <td>
+        <Cell
+          ind={row.progress}
+          render={(p) => (
+            <SourceLink
+              projectId={row.projectId}
+              tab={row.tabs.progress}
+              label={`Avancement ${p.ratio === null ? 'sans objet de travail' : `${Math.round(p.ratio * 100)} %`} — ouvrir le tableau de bord du projet ${row.name}`}
+              title={p.byType.map((t) => `${t.label} : ${t.done} / ${t.counted}`).join('\n') || 'Aucun objet de travail'}
+              testId="progress"
+            >
+              {p.ratio === null ? '—' : `${Math.round(p.ratio * 100)} %`}
+              <span className="muted small"> ({p.done}/{p.counted})</span>
+            </SourceLink>
+          )}
+        />
+      </td>
+      <td className="portfolio-num">
+        <CountLink row={row} k="overdue" one="élément en retard" many="éléments en retard" />
+      </td>
+      <td className="portfolio-num">
+        <CountLink row={row} k="blocked" one="élément bloqué" many="éléments bloqués" />
+        {/* Autres signaux de blocage déjà retournés : décisions en attente et dépendances en conflit. */}
+        <div className="portfolio-sub">
+          {decisions.length > 0 && (
+            <SourceLink
+              projectId={row.projectId}
+              tab={row.tabs.pendingDecisions}
+              label={`${plural(decisions.length, 'décision en attente', 'décisions en attente')} — ouvrir le projet ${row.name}`}
+              title={refsTitle(decisions)}
+              testId="decisions"
+            >
+              {plural(decisions.length, 'décision en attente', 'décisions en attente')}
+            </SourceLink>
+          )}
+          {row.dependencyConflicts > 0 && (
+            <SourceLink projectId={row.projectId} tab={row.tabs.dependencies} label={`${plural(row.dependencyConflicts, 'dépendance en conflit', 'dépendances en conflit')} — ouvrir les dépendances du projet ${row.name}`} testId="dependencies">
+              ⚠ {plural(row.dependencyConflicts, 'dépendance en conflit', 'dépendances en conflit')}
+            </SourceLink>
+          )}
+        </div>
+      </td>
+      <td>
+        <Cell
+          ind={row.nextMilestone}
+          render={(m) =>
+            m ? (
+              <SourceLink projectId={row.projectId} tab={row.tabs.nextMilestone} label={`Prochain jalon : ${m.label}${m.date ? `, prévu le ${formatDateFr(m.date)}` : ''}${m.late ? ', date dépassée' : ''} — ouvrir le projet ${row.name}`} testId="milestone">
+                {m.label}
+                {m.date && <span className="muted small"> ({formatDateFr(m.date)})</span>}
+                {m.late && <span className="portfolio-flag portfolio-flag-danger">Date dépassée</span>}
+              </SourceLink>
+            ) : (
+              <span className="muted">Aucun</span>
+            )
+          }
+        />
+      </td>
+    </tr>
+  );
+}
+
+/* ------------------------------------------------------------------ Détails par projet (second niveau) */
+
+function DetailRow({ row }: { row: PortfolioProjectRow }) {
   const open = useOpenProject();
   const money = (n: number | null, c: string) => (n === null ? '—' : `${formatAmount(n)} ${c}`);
   return (
@@ -161,45 +277,123 @@ function ProjectRow({ row }: { row: PortfolioProjectRow }) {
   );
 }
 
-export function IndicatorsPanel({ data }: { data: PortfolioOverview }) {
+export function IndicatorsPanel({
+  data,
+  initialQuery = '',
+  initialFilters = [],
+}: {
+  data: PortfolioOverview;
+  /** Valeurs initiales des filtres d'affichage (recherche vide, aucun critère par défaut) — pour les tests. */
+  initialQuery?: string;
+  initialFilters?: readonly PriorityFilter[];
+}) {
   const open = useOpenProject();
+  const [query, setQuery] = useState(initialQuery);
+  const [filters, setFilters] = useState<ReadonlySet<PriorityFilter>>(() => new Set(initialFilters));
+  const shown = filterProjects(data.rows, query, filters);
+  const filtering = query.trim() !== '' || filters.size > 0;
   const nameOf = (id: string) => data.rows.find((r) => r.projectId === id)?.name ?? id;
+  const toggle = (key: PriorityFilter) =>
+    setFilters((s) => {
+      const next = new Set(s);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  const reset = () => {
+    setQuery('');
+    setFilters(new Set());
+  };
+
   return (
     <div className="portfolio-panel">
-      {data.rows.length === 0 ? (
-        <p className="muted">Aucun projet retenu par le filtre.</p>
-      ) : (
-        <div className="table-wrap">
-          <table className="table portfolio-table" data-portfolio="projets">
-            <caption className="sr-only">Indicateurs par projet</caption>
-            <thead>
-              <tr>
-                <th scope="col">Projet</th>
-                <th scope="col">Méthode</th>
-                <th scope="col">Phase</th>
-                <th scope="col">Prochain jalon</th>
-                <th scope="col">Avancement</th>
-                <th scope="col">En retard</th>
-                <th scope="col">Bloqués</th>
-                <th scope="col">Décisions attendues</th>
-                <th scope="col">Risques</th>
-                <th scope="col">Budget</th>
-                <th scope="col">Dépendances en conflit</th>
-                <th scope="col">Dernière activité</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.rows.map((r) => (
-                <ProjectRow key={r.projectId} row={r} />
-              ))}
-            </tbody>
-          </table>
-        </div>
+      <div className="view-toolbar" role="group" aria-label="Recherche et filtres du portefeuille">
+        <label className="sr-only" htmlFor="portfolio-search">
+          Rechercher un projet par nom ou code
+        </label>
+        <input id="portfolio-search" type="search" placeholder="Rechercher un projet (nom ou code)" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <fieldset className="portfolio-filters">
+          <legend className="sr-only">Filtrer par indicateur</legend>
+          {PRIORITY_FILTERS.map((f) => (
+            <label key={f.key} className="portfolio-filter">
+              <input type="checkbox" checked={filters.has(f.key)} onChange={() => toggle(f.key)} data-filter={f.key} />
+              {f.label} <span className="muted">({data.rows.filter(f.active).length})</span>
+            </label>
+          ))}
+        </fieldset>
+        <Button size="sm" variant="ghost" disabled={!filtering} onClick={reset}>
+          Réinitialiser
+        </Button>
+        <span className="muted small" role="status" data-portfolio="compteur">
+          {filtering ? `${plural(shown.length, 'projet affiché', 'projets affichés')} sur ${data.rows.length}` : plural(shown.length, 'projet', 'projets')}
+        </span>
+      </div>
+      <section aria-labelledby="portfolio-priorites-title">
+        <h2 id="portfolio-priorites-title">Priorités par projet</h2>
+        {data.rows.length === 0 ? (
+          <p className="muted">Aucun projet retenu par le filtre.</p>
+        ) : shown.length === 0 ? (
+          <p className="muted">Aucun projet ne correspond à la recherche ou aux filtres.</p>
+        ) : (
+          <div className="table-wrap">
+            <table className="table portfolio-table portfolio-synthese" data-portfolio="priorites">
+              <caption className="sr-only">Priorités par projet : avancement, retards, blocages et prochain jalon</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Projet</th>
+                  <th scope="col">Avancement</th>
+                  <th scope="col">En retard</th>
+                  <th scope="col">Blocages</th>
+                  <th scope="col">Prochain jalon</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((r) => (
+                  <PriorityRow key={r.projectId} row={r} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+      {shown.length > 0 && (
+        <details className="portfolio-details-panel" open>
+          <summary>Détails par projet — méthode, phase, décisions, risques, budget, dépendances, activité</summary>
+          <p className="muted small">Les mêmes projets que la synthèse ci-dessus : la recherche et les filtres s’y appliquent aussi.</p>
+          <div className="table-wrap">
+            <table className="table portfolio-table" data-portfolio="projets">
+              <caption className="sr-only">Indicateurs détaillés par projet</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Projet</th>
+                  <th scope="col">Méthode</th>
+                  <th scope="col">Phase</th>
+                  <th scope="col">Prochain jalon</th>
+                  <th scope="col">Avancement</th>
+                  <th scope="col">En retard</th>
+                  <th scope="col">Bloqués</th>
+                  <th scope="col">Décisions attendues</th>
+                  <th scope="col">Risques</th>
+                  <th scope="col">Budget</th>
+                  <th scope="col">Dépendances en conflit</th>
+                  <th scope="col">Dernière activité</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((r) => (
+                  <DetailRow key={r.projectId} row={r} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
       )}
       <section aria-labelledby="portfolio-totals-title">
-        <h2 id="portfolio-totals-title" className="sr-only">
-          Synthèses du portefeuille
-        </h2>
+        <h2 id="portfolio-totals-title">Synthèses du portefeuille</h2>
+        <p className="muted small" data-portfolio="totaux-perimetre">
+          Recalculées par le noyau sur les {plural(data.rows.length, 'projet retenu', 'projets retenus')} par le filtre du portefeuille (
+          {data.includeClosed ? 'actifs, clôturés et archivés' : 'actifs'}) ; la recherche et les filtres d’affichage ne modifient pas ces valeurs.
+        </p>
         <div className="portfolio-totals">
           {data.totals.map((t) => (
             <div key={t.key} className="portfolio-total" data-total={t.key}>
