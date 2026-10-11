@@ -86,7 +86,8 @@ fieldset.form-section > legend { font-weight: 650; padding: 0 6px; }
 details.form-section > summary { font-weight: 650; cursor: pointer; margin-bottom: 8px; }
 details.form-section:not([open]) { padding-bottom: 8px; }
 details.form-section:not([open]) > summary { margin-bottom: 0; }
-.span-2 { grid-column: span 2; }
+/* « Toute la ligne » quel que soit le nombre de colonnes (une seule en petite fenêtre, UI-12). */
+.span-2 { grid-column: 1 / -1; }
 .input-row { display: flex; gap: 8px; align-items: center; }
 .checkbox { display: inline-flex; gap: 6px; align-items: center; font-weight: normal; }
 .checkbox-group { display: flex; flex-wrap: wrap; gap: 4px 14px; }
@@ -206,7 +207,7 @@ details.form-section:not([open]) > summary { margin-bottom: 0; }
 .menu button:hover { background: var(--surface-2); }
 
 /* ---------- Projets ---------- */
-.project-grid { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.project-grid { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 14px; }
 .project-card { width: 100%; height: 100%; display: grid; gap: 6px; text-align: left; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; cursor: pointer; font: inherit; color: inherit; box-shadow: var(--shadow); }
 .project-card:hover { border-color: var(--primary); }
 .project-card-title { font-weight: 650; font-size: 1.05rem; }
@@ -220,7 +221,7 @@ details.form-section:not([open]) > summary { margin-bottom: 0; }
 .method-summary { font-size: 0.88rem; color: var(--text-2); display: grid; gap: 2px; margin-top: 4px; }
 
 /* ---------- Onglets ---------- */
-.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); margin-bottom: 16px; overflow-x: auto; }
+.tabs { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--border); margin-bottom: 16px; overflow-x: auto; }
 .tab { background: none; border: none; border-bottom: 3px solid transparent; padding: 8px 11px; font: inherit; font-weight: 560; color: var(--text-2); cursor: pointer; white-space: nowrap; }
 .tab:hover { color: var(--text); background: var(--surface-2); }
 .tab.active { color: var(--primary); border-bottom-color: var(--primary); }
@@ -254,14 +255,14 @@ details.form-section:not([open]) > summary { margin-bottom: 0; }
 /* ---------- Vues ---------- */
 .view-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
 .view-toolbar input[type='search'] { max-width: 320px; }
-.table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.table-wrap { overflow: auto; max-height: 78vh; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
 .table { width: 100%; border-collapse: collapse; background: var(--surface); }
 .table th, .table td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
 .table th { background: var(--surface-2); font-weight: 600; font-size: 0.88rem; }
 .table tbody tr:hover { background: #f8f9fb; }
 .th-sort { background: none; border: none; font: inherit; font-weight: 600; cursor: pointer; padding: 0; color: inherit; }
 
-.kanban { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(200px, 1fr); gap: 12px; overflow-x: auto; align-items: start; padding-bottom: 8px; }
+.kanban { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(min(200px, 100%), 1fr); gap: 12px; overflow-x: auto; align-items: start; padding-bottom: 8px; }
 .kanban-col { background: var(--surface-2); border-radius: var(--radius); padding: 10px; min-height: 280px; border: 2px solid transparent; }
 .kanban-col.drop-target { border-color: var(--primary); background: var(--primary-soft); }
 .kanban-col-header { display: flex; justify-content: space-between; font-weight: 650; margin-bottom: 8px; }
@@ -468,3 +469,97 @@ details.form-section:not([open]) > summary { margin-bottom: 0; }
 .toast-success > .icon-success { color: var(--success); }
 .toast-info > .icon-info { color: var(--info); }
 .empty > .icon-empty { display: block; margin: 0 auto 8px; color: var(--muted); }
+
+/* ---------------------------------------------------------------- Chantier U, tranche B.3 — UI-12 « petite
+   fenêtre et zoom » : en-têtes, commandes et formulaires passent à la ligne ou en colonne plutôt que de déborder ;
+   le menu se replie sous ~720 px (bouton « Menu », Échap, voile) ; les tableaux en deux dimensions défilent dans
+   leur cadre avec repères conservés (en-têtes fixes en haut, première colonne fixe à gauche) ; cibles ≥ 24 px,
+   confort ~36 px de hauteur. Aucun texte n'est rapetissé ; la conformité WCAG 1.4.10 complète n'est pas revendiquée. */
+
+/* Cibles : 24 × 24 px au moins ; ~36 px de hauteur proposée pour les commandes courantes. */
+.btn { min-height: 36px; }
+.btn-sm { min-height: 24px; }
+input:not([type='checkbox']):not([type='radio']), select { min-height: 36px; }
+.modal-close, .toast-close { min-width: 24px; min-height: 24px; }
+.th-sort { min-height: 24px; }
+.checkbox { min-height: 24px; }
+.calendar-chip { min-height: 24px; padding-top: 2px; padding-bottom: 2px; }
+.timeline-bar { min-height: 24px; top: 5px; }
+
+/* En-têtes et commandes : retour à la ligne plutôt que débordement horizontal. */
+.page-header, .page-header-actions, .create-group, .section-header, .closure-actions,
+.input-row, .all-sections-row, .computed-value, .my-work-customize-row,
+.modal-footer { flex-wrap: wrap; }
+h1, h2, h3 { overflow-wrap: anywhere; }
+.method-choice-body { min-width: 0; }
+
+/* Tableaux en deux dimensions (UI-12) : le cadre défile ; l'en-tête reste visible en haut et la première colonne
+   (référence, nom du projet…) reste visible à gauche. */
+.table-wrap .table thead th { position: sticky; top: 0; z-index: 2; }
+.table-wrap .table thead th:first-child { z-index: 3; }
+.table-wrap .table tr > :first-child { position: sticky; left: 0; z-index: 1; }
+/* La cellule fixe doit rester opaque : elle prend la couleur de sa ligne (survol, sélection, dérogation, détail). */
+.table-wrap .table tbody tr { background: var(--surface); }
+.table-wrap .table tbody tr:hover { background: #f8f9fb; }
+.table-wrap .table tr > td:first-child { background: inherit; }
+.table-wrap .table tr.row-derogation { background: var(--warning-soft); }
+.table-wrap .table tr[aria-current='true'] { background: var(--primary-soft); }
+.table-wrap .table tr.packs-selected { background: var(--primary-soft); }
+.table-wrap .table tr.history-audit-detail { background: var(--surface-2); }
+
+/* Calendrier : tableau en deux dimensions — son cadre défile plutôt que d'écraser les jours (~80 px par jour
+   minimum) ; la barre d'outils de la vue reste en place. */
+.calendar-wrap { overflow-x: auto; }
+.calendar-grid { min-width: 560px; }
+
+/* Menu repliable (UI-12) : le bouton « Menu » et le voile n'existent que sous ~720 px ; au-delà, la barre latérale
+   reste affichée en permanence. Pas de transition (instantané, compatible « réduire les animations »). */
+.nav-toggle, .nav-scrim { display: none; }
+
+@media (max-width: 720px) {
+  .layout { grid-template-columns: 1fr; }
+  .sidebar {
+    position: fixed; inset: 0 auto 0 0; z-index: 45;
+    width: min(var(--sidebar), 86vw);
+    transform: translateX(-102%); visibility: hidden;
+  }
+  .layout.nav-open .sidebar { transform: none; visibility: visible; box-shadow: var(--shadow-lg); }
+  .nav-toggle {
+    display: inline-flex; align-items: center; gap: 6px;
+    position: sticky; top: 8px; z-index: 19;
+    margin: 8px 0 6px 8px; padding: 6px 12px; min-height: 36px;
+    font: inherit; cursor: pointer;
+    color: var(--sidebar-text); background: var(--sidebar-bg);
+    border: 1px solid var(--sidebar-border); border-radius: 6px;
+  }
+  .nav-toggle:hover { background: var(--sidebar-hover); }
+  .nav-toggle:focus-visible { outline-color: var(--sidebar-focus); }
+  .layout.nav-open .nav-scrim {
+    display: block; position: fixed; inset: 0; z-index: 44;
+    padding: 0; border: 0; cursor: default;
+    background: rgba(16, 24, 40, 0.45);
+  }
+  .page { padding: 12px 14px; }
+  .welcome { padding: 20px 14px; }
+}
+
+@media (max-width: 640px) {
+  .form-grid { grid-template-columns: 1fr; }
+  .menu-entry-edit { grid-template-columns: 1fr; }
+  .menu-entry-edit select { width: 100%; }
+}
+
+@media (max-width: 480px) {
+  .modal-backdrop { padding: 12px 8px; }
+  .modal-header, .modal-body { padding: 12px 14px; }
+  .modal-footer { padding: 10px 14px; }
+  .toasts { left: 16px; }
+  .btn { white-space: normal; }
+  .empty { padding: 24px 12px; }
+}
+
+/* Fenêtre courte (échelle 150 %, zoom 200 %) : la boîte de dialogue garde toute sa hauteur utile. */
+@media (max-height: 560px) {
+  .modal-backdrop { padding-top: 12px; padding-bottom: 12px; }
+  .modal { max-height: calc(100vh - 24px); }
+}
