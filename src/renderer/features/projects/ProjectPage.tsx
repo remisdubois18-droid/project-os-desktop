@@ -19,7 +19,8 @@ import { confirmLeaveGuards } from '../../components/leave-guard';
 import { MenuButton } from '../../components/Menu';
 import { plural } from '../../components/text';
 import { projectTabs } from '../registry';
-import type { ProjectContext, ProjectTabGroup } from '../types';
+import type { ProjectContext } from '../types';
+import { projectNavGroups, rememberedNavTab, rememberNavTab, navScopeChanged } from './projectNavAdapter';
 import { BaselinesTab, hasChangeType } from './BaselinesTab';
 import { CockpitView } from './CockpitView';
 import { CopyBanner, CopyItemView, CopyItemsTable, CopyProjectSheet } from './copy';
@@ -38,8 +39,9 @@ import { ViewActions } from './views/view-actions';
 import { DEFAULT_VIEW_TABLE_OPTIONS } from '../../../core/domain/view-table';
 import { callIfAllowed } from '../../components/permissions';
 
-/** Onglets de l'écran du projet, hors modules, accessibles par `ProjectContext.showTab`. */
-const SCREEN_TABS: ReadonlySet<string> = new Set(['sheet', 'history']);
+/** Onglets propres à l'écran du projet (hors modules et vues), accessibles par `ProjectContext.showTab` —
+ *  chaque clé produite par `projectNavAdapter` sans préfixe `tab:`/`view:` y figure. */
+const SCREEN_TABS: ReadonlySet<string> = new Set(['cockpit', 'elements', 'phases', 'baselines', 'proposals', 'sheet', 'history']);
 
 function renderView(view: ViewDef, ctx: ProjectContext) {
   switch (view.kind) {
@@ -65,7 +67,16 @@ export function ProjectPage({
   initialItemId?: string | undefined;
 }) {
   const { navigate } = useNavigation();
-  const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === projectId);
+  // Changement de compte ou d'espace : les lectures du projet repartent sous le nouveau compte (UI-10 —
+  // aucun résultat de l'ancien compte), et les repères de session sont effacés (plus bas).
+  const concerns = (n: ChangeNotice[]) =>
+    n.some((x) => x.projectId === projectId || x.entityKind.startsWith('access_') || x.entityKind === 'workspace');
+  const access = useQuery(
+    () => call('access.status'),
+    [],
+    (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
+  );
+  const accountKey = access.data ? (access.data.team ? `account:${access.data.currentAccount?.id ?? 'none'}` : 'local') : null;
   const detail = useQuery(() => call('projects.get', { id: projectId }), [projectId], concerns);
   const items = useQuery(() => call('items.list', { projectId }), [projectId], concerns);
   // Copie partielle : ni phases ni propositions ne sont rendues — aucun appel (les données ne sont pas rendues en copie).
@@ -84,7 +95,8 @@ export function ProjectPage({
     [projectId, detail.data],
     concerns,
   );
-  const [tab, setTab] = useState<string | null>(initialTab ?? null);
+  // UI-10 : sous-onglet repris de la session à l'arrivée (le lien demandé, `initialTab`, prime toujours).
+  const [tab, setTab] = useState<string | null>(initialTab ?? rememberedNavTab(projectId));
   const [editor, setEditor] = useState<EditorTarget | null>(null);
   const [pendingItem, setPendingItem] = useState<string | null>(initialItemId ?? null);
   const [itemNotice, setItemNotice] = useState<string | null>(null);
@@ -133,64 +145,47 @@ export function ProjectPage({
     setPendingItem(null);
   }, [pendingItem, items.data, detail.data]);
 
+  // UI-10 : les repères mémorisés appartiennent au compte observé ; à un changement de compte ils sont
+  // effacés et l'écran repart du premier onglet (ou du lien explicitement demandé).
+  useEffect(() => {
+    if (navScopeChanged(accountKey)) setTab(initialTab ?? null);
+  }, [accountKey]);
+
+  // Lien profond arrivé pendant que la page reste montée (autre onglet du même projet) ou changement de
+  // projet : le repère demandé gagne ; sans lien, la mémoire du projet (vidée pour un autre projet).
+  useEffect(() => {
+    setTab(initialTab ?? rememberedNavTab(projectId));
+  }, [projectId, initialTab]);
+
+  // UI-06 : les onglets affichés sont rangés en six familles par l'adaptateur de présentation — les clés
+  // restent celles attendues par `showTab`, `showView`, `initialTab` et les liens réunions/portefeuille.
+  const copy = ctx ? isCopy(ctx.project) : false;
+  const moduleTabs = ctx && !copy ? projectTabs().filter((t) => t.isAvailable(ctx)) : [];
+  const groups = ctx
+    ? projectNavGroups({
+        def: ctx.method.definition,
+        items: ctx.items,
+        moduleTabs,
+        baselines: hasChangeType(ctx),
+        proposals: (proposals.data?.length ?? 0) > 0,
+        copy,
+      })
+    : [];
+  const tabs = groups.flatMap((g) => g.tabs);
+  const active = tabs.length === 0 ? null : tab && tabs.some((t) => t.key === tab) ? tab : tabs[0]!.key;
+
+  // UI-10 : le dernier sous-onglet ouvert est mémorisé et repris à la prochaine ouverture dans la session.
+  useEffect(() => {
+    if (active) rememberNavTab(projectId, active);
+  }, [projectId, active]);
+
   if (detail.error) return <div className="page"><ErrorBanner error={detail.error} /></div>;
   if (!ctx) return <div className="page"><Spinner /></div>;
 
   const def = ctx.method.definition;
   const { project } = ctx;
-  const copy = isCopy(project);
-  // Copie partielle : les onglets de module ne sont jamais évalués (leurs données ne sont pas rendues en copie).
-  const moduleTabs = copy ? [] : projectTabs().filter((t) => t.isAvailable(ctx));
-  const moduleTabsOf = (group: ProjectTabGroup) =>
-    moduleTabs.filter((t) => (t.group ?? 'suivi') === group).map((t) => ({ key: `tab:${t.key}`, label: t.label }));
-  // Copie : vues de la méthode honnêtes seulement — un kanban serait toujours vide (les éléments d'une copie ne
-  // portent pas d'état) ; « Éléments » (liste complète du périmètre) quand la méthode est inconnue ou qu'un
-  // élément détenu n'entre dans aucune vue retenue.
-  const copyViews = def.views.filter((v) => v.kind !== 'kanban');
-  const needsElementsTab = copyViews.length === 0 || ctx.items.some((i) => !copyViews.some((v) => v.typeKeys.includes(i.typeKey)));
-  const groups = copy
-    ? [
-        {
-          key: 'vues',
-          label: 'Vues',
-          tabs: [...(needsElementsTab ? [{ key: 'elements', label: 'Éléments' }] : []), ...copyViews.map((v) => ({ key: `view:${v.key}`, label: v.label }))],
-        },
-        {
-          key: 'projet',
-          label: 'Projet',
-          tabs: [
-            { key: 'sheet', label: 'Fiche projet' },
-            { key: 'history', label: 'Historique' },
-          ],
-        },
-      ]
-    : [
-        {
-          key: 'pilotage',
-          label: 'Pilotage',
-          tabs: [
-            { key: 'cockpit', label: 'Tableau de bord' },
-            ...(def.phases.length > 0 ? [{ key: 'phases', label: 'Phases et jalons' }] : []),
-            ...(hasChangeType(ctx) ? [{ key: 'baselines', label: 'Références' }] : []),
-            ...moduleTabsOf('pilotage'),
-          ],
-        },
-        { key: 'vues', label: 'Vues', tabs: [...def.views.map((v) => ({ key: `view:${v.key}`, label: v.label })), ...moduleTabsOf('vues')] },
-        {
-          key: 'suivi',
-          label: 'Suivi',
-          tabs: [...((proposals.data?.length ?? 0) > 0 ? [{ key: 'proposals', label: 'Propositions' }] : []), ...moduleTabsOf('suivi')],
-        },
-        {
-          key: 'projet',
-          label: 'Projet',
-          tabs: [{ key: 'sheet', label: 'Fiche projet' }, { key: 'history', label: 'Historique' }, ...moduleTabsOf('projet')],
-        },
-      ];
-  const tabs = groups.flatMap((g) => g.tabs);
-  const active = tab && tabs.some((t) => t.key === tab) ? tab : tabs[0]!.key;
-  const activeView = active.startsWith('view:') ? def.views.find((v) => `view:${v.key}` === active) : undefined;
-  const activeModuleTab = active.startsWith('tab:') ? moduleTabs.find((t) => `tab:${t.key}` === active) : undefined;
+  const activeView = active?.startsWith('view:') ? def.views.find((v) => `view:${v.key}` === active) : undefined;
+  const activeModuleTab = active?.startsWith('tab:') ? moduleTabs.find((t) => `tab:${t.key}` === active) : undefined;
   const creatable = def.objectTypes;
   const primaryType =
     (activeView && creatable.find((t) => activeView.typeKeys.includes(t.key))) ?? creatable.find((t) => t.traits.includes('action')) ?? creatable[0];
@@ -235,7 +230,8 @@ export function ProjectPage({
       <TabGroups
         label="Rubriques du projet"
         groups={groups}
-        active={active}
+        // `ctx` non nul : la famille « Projet » fournit toujours au moins deux onglets — `active` est défini.
+        active={active!}
         onChange={(k) => {
           // Onglet changé : un formulaire « sali » (fiche projet, autre panneau) demande d'abord (UI-02).
           if (confirmLeaveGuards()) setTab(k);

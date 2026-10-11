@@ -77,7 +77,8 @@ function GettingStarted({ ctx }: { ctx: ProjectContext }) {
   const action = def.objectTypes.find((t) => t.traits.includes('action')) ?? def.objectTypes.find((t) => !t.traits.includes('meeting'));
   const meeting = def.objectTypes.find((t) => t.traits.includes('meeting'));
   const meetingsTab = cockpitTabAvailable(ctx, 'meetings');
-  if (ctx.items.length > 0 || ctx.project.status !== 'active') return null;
+  // Copie partielle : aucune action proposée — les gestes affichés écriraient (lecture seule ; bandeau copie déjà visible).
+  if (ctx.items.length > 0 || ctx.project.status !== 'active' || ctx.project.copy === true) return null;
   return (
     <section className="cockpit-start" aria-labelledby="cockpit-start-h" data-testid="cockpit-start">
       <h2 id="cockpit-start-h">Commencez par</h2>
