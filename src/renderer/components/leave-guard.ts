@@ -1,0 +1,92 @@
+/**
+ * Gardes de saisie non enregistrée (UI-02) : registre des formulaires « salis » de l'écran courant. La navigation
+ * (`setLeaveGuard`, synchrone) reçoit une confirmation unique composée ; l'écran consulte aussi les gardes avant un
+ * changement de contexte interne (onglet, autre fiche) pour proposer le dialogue de sortie (`ConfirmClose`).
+ */
+import { useContext, useEffect, useRef } from 'react';
+import type { FieldValue } from '../../core/contracts/entities';
+import type { FieldDef } from '../../core/contracts/method';
+import { NavigationContext } from '../shell/navigation';
+
+export const LEAVE_FORM_MESSAGE = 'Des modifications ne sont pas enregistrées. Quitter sans les enregistrer ?';
+
+/** Garde d'un formulaire : `dirty` dit s'il y a quelque chose à perdre ; `save` tente d'enregistrer (facultatif). */
+export interface DirtyGuard {
+  dirty(): boolean;
+  /** « Enregistrer et fermer » proposé seulement quand la fonction est présente ; vrai si l'enregistrement a réussi. */
+  save?(): Promise<boolean>;
+}
+
+const guards = new Map<number, DirtyGuard>();
+let seq = 0;
+
+/** Gardes « sales » en ce moment, dans l'ordre d'enregistrement (la fiche au premier plan en dernier). */
+export function dirtyGuards(): DirtyGuard[] {
+  return [...guards.values()].filter((g) => g.dirty());
+}
+
+/** Confirmation synchrone pour la navigation : aucun dialogue quand rien n'est à perdre. */
+export function confirmLeaveGuards(): boolean {
+  return dirtyGuards().length === 0 || window.confirm(LEAVE_FORM_MESSAGE);
+}
+
+/**
+ * Enregistre une garde ; rend sa fonction de retrait. Hors React : l'appelant repousse lui-même la composition
+ * (`setLeaveGuard`) si l'écran doit la consulter — `useDirtyGuard` le fait pour un formulaire.
+ */
+export function registerDirtyGuard(guard: DirtyGuard): () => void {
+  const id = ++seq;
+  guards.set(id, guard);
+  return () => {
+    guards.delete(id);
+  };
+}
+
+/**
+ * Déclare la garde du formulaire (diff effectif calculé par l'appelant) : composée dans la garde de l'écran
+ * (`setLeaveGuard` — chaque déclaration repousse la composition) et retirée au démontage. `dirty` paresseux : relu à
+ * chaque consultation — une navigation juste après un enregistrement voit alors « propre » avant le re-rendu.
+ */
+export function useDirtyGuard(dirty: boolean | (() => boolean), save?: (() => Promise<boolean>) | undefined): void {
+  const setLeaveGuard = useContext(NavigationContext)?.setLeaveGuard;
+  const ref = useRef({ dirty, save });
+  ref.current = { dirty, save };
+  useEffect(() => {
+    const release = registerDirtyGuard({ dirty: () => (typeof ref.current.dirty === 'function' ? ref.current.dirty() : ref.current.dirty), get save() { return ref.current.save; } });
+    setLeaveGuard?.(() => confirmLeaveGuards());
+    return () => {
+      release();
+      setLeaveGuard?.(guards.size > 0 ? () => confirmLeaveGuards() : null);
+    };
+  }, [setLeaveGuard]);
+}
+
+/** Diff effectif d'un champ saisi : même comparaison que le correctif envoyé à l'enregistrement. */
+export function fieldDiffers(before: FieldValue | undefined, after: FieldValue | undefined): boolean {
+  return JSON.stringify(before ?? null) !== JSON.stringify(after ?? null);
+}
+
+/** Vrai si un champ saisissable diffère des valeurs initiales ; un champ calculé seul n'est jamais une modification. */
+export function fieldsDiffer(defs: FieldDef[], before: Record<string, FieldValue>, after: Record<string, FieldValue>): boolean {
+  return defs.some((f) => !f.formula && fieldDiffers(before[f.key], after[f.key]));
+}
+
+/**
+ * Cible de focus pour un problème de validation : un champ racine connu du formulaire (`title`, `name`, `code`,
+ * `description` selon les identifiants déclarés par l'appelant), puis `fields.<clé>` vers le préfixe du champ.
+ */
+export function issueTargetId(path: string | undefined, topLevelIds: Record<string, string>, fieldPrefix: string): string | null {
+  if (!path) return null;
+  if (topLevelIds[path]) return topLevelIds[path];
+  if (path.startsWith('fields.')) return `${fieldPrefix}${path.slice('fields.'.length)}`;
+  return null;
+}
+
+/** Focus sur le premier champ invalide : le contrôle lui-même, ou le premier contrôle du groupe (multi-valeurs). */
+export function focusField(id: string | null): void {
+  if (!id) return;
+  const el = document.getElementById(id);
+  if (!el) return;
+  const target = el.matches('input, textarea, select, button') ? (el as HTMLElement) : el.querySelector<HTMLElement>('input, textarea, select, button, [tabindex]');
+  target?.focus();
+}

@@ -1,5 +1,5 @@
 /** Composants d'interface partagés (responsable : coordination). Les modules les réutilisent. */
-import { cloneElement, isValidElement, useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { cloneElement, isValidElement, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import type { ApiError } from '../api/client';
 import { StatusIcon } from './icons';
 
@@ -78,23 +78,29 @@ export function FormField({
   children: ReactNode;
   htmlFor: string;
 }) {
-  // L'aide ou l'erreur est reliée au champ (`aria-describedby`) quand l'enfant est le champ lui-même (MC73-P-2) ;
-  // une description déjà donnée par l'appelant est gardée en tête.
-  const describedBy = error ? `${htmlFor}-error` : hint ? `${htmlFor}-hint` : undefined;
+  // Aide et erreur reliées au champ (`aria-describedby`) quand l'enfant est le champ lui-même (MC73-P-2) : l'aide
+  // reste décrite quand l'erreur la remplace visuellement (UI-01, l'élément reste présent mais masqué) ; une
+  // description déjà donnée par l'appelant est gardée en tête.
+  const describedBy = [error ? `${htmlFor}-error` : null, hint ? `${htmlFor}-hint` : null].filter(Boolean).join(' ') || undefined;
   let field = children;
-  if (describedBy && isValidElement<{ id?: string; 'aria-describedby'?: string }>(children) && children.props.id === htmlFor) {
+  if (isValidElement<{ id?: string; 'aria-describedby'?: string; 'aria-labelledby'?: string; 'aria-invalid'?: boolean }>(children) && children.props.id === htmlFor) {
     const own = children.props['aria-describedby'];
-    field = cloneElement(children, { 'aria-describedby': own ? `${own} ${describedBy}` : describedBy });
+    field = cloneElement(children, {
+      // Nom explicite : le libellé rendu juste au-dessus (identique au `htmlFor`) ; un nom d'appelant est gardé.
+      'aria-labelledby': children.props['aria-labelledby'] ?? `${htmlFor}-label`,
+      ...(describedBy ? { 'aria-describedby': own ? `${own} ${describedBy}` : describedBy } : {}),
+      ...(error ? { 'aria-invalid': true } : {}),
+    });
   }
   return (
     <div className={`form-field ${error ? 'has-error' : ''}`}>
-      <label htmlFor={htmlFor}>
+      <label htmlFor={htmlFor} id={`${htmlFor}-label`}>
         {label}
         {required && <span className="required" aria-hidden="true"> *</span>}
       </label>
       {field}
-      {hint && !error && (
-        <div className="hint" id={`${htmlFor}-hint`}>
+      {hint && (
+        <div className="hint" id={`${htmlFor}-hint`} hidden={!!error}>
           {hint}
         </div>
       )}
@@ -105,6 +111,28 @@ export function FormField({
       )}
     </div>
   );
+}
+
+/**
+ * Dialogues empilés (UI-03, référence W3C APG dialog-modal) : chaque boîte montée est empilée ; seule celle du dessus
+ * répond à Échap et retient le focus. Éléments de la pile : identifiant et racine du dialogue.
+ */
+const modalStack: { id: number; el: HTMLDivElement }[] = [];
+let modalSeq = 0;
+
+/** Vrai si `id` est le dialogue au-dessus de la pile (le seul qui réponde au clavier). */
+export function topModalIs(id: number): boolean {
+  return modalStack.length > 0 && modalStack[modalStack.length - 1]!.id === id;
+}
+
+/** Contrôles visibles et disponibles du dialogue : ni désactivés (fieldset compris), ni masqués, ni inertes. */
+function focusablesOf(root: HTMLElement): HTMLElement[] {
+  return [...root.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], [tabindex]')].filter((el) => {
+    if (el.tabIndex < 0 || el.matches(':disabled') || el.closest('[inert]')) return false;
+    // `checkVisibility` exclut display:none, visibility:hidden et content-visibility (repli : boîte non nulle).
+    const visible = (el as HTMLElement & { checkVisibility?: () => boolean }).checkVisibility;
+    return visible ? visible.call(el) : el.getClientRects().length > 0;
+  });
 }
 
 export function Modal({
@@ -123,28 +151,50 @@ export function Modal({
   const titleId = useId();
   const ref = useRef<HTMLDivElement>(null);
   const previous = useRef<Element | null>(null);
+  const [me] = useState(() => ++modalSeq);
 
   useEffect(() => {
     previous.current = document.activeElement;
-    const first = ref.current?.querySelector<HTMLElement>('input, textarea, select, button:not(.modal-close)');
+    const el = ref.current!;
+    modalStack.push({ id: me, el });
+    // Focus initial dans le dialogue : `data-autofocus` visible si l'appelant désigne un contrôle, sinon le premier
+    // champ ou bouton autre que la croix, sinon le premier contrôle visible et disponible.
+    const focusables = focusablesOf(el);
+    const first =
+      focusables.find((x) => x.hasAttribute('data-autofocus')) ??
+      focusables.find((x) => x.matches('input, textarea, select') || (x.tagName === 'BUTTON' && !x.classList.contains('modal-close'))) ??
+      focusables[0];
     first?.focus();
-    return () => (previous.current as HTMLElement | null)?.focus?.();
-  }, []);
+    return () => {
+      const i = modalStack.findIndex((m) => m.id === me);
+      if (i >= 0) modalStack.splice(i, 1);
+      const prev = previous.current as HTMLElement | null;
+      // Retour au déclencheur ; repli logique (dialogue encore ouvert, sinon la page) s'il a disparu.
+      const fallback = modalStack.length > 0 ? modalStack[modalStack.length - 1]!.el : null;
+      (prev?.isConnected ? prev : ((fallback && (focusablesOf(fallback)[0] ?? fallback)) ?? document.body)).focus();
+    };
+  }, [me]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (!topModalIs(me) || !ref.current) return; // un dialogue au-dessus répond seul (Échap, Tab)
       if (e.key === 'Escape') {
         e.stopPropagation();
         onClose();
+        return;
       }
-      if (e.key === 'Tab' && ref.current) {
-        const focusables = [...ref.current.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])')].filter(
-          (el) => !el.hasAttribute('disabled'),
-        );
-        if (focusables.length === 0) return;
+      if (e.key === 'Tab') {
+        const focusables = focusablesOf(ref.current);
+        if (focusables.length === 0) {
+          e.preventDefault();
+          return;
+        }
         const first = focusables[0]!;
         const last = focusables[focusables.length - 1]!;
-        if (e.shiftKey && document.activeElement === first) {
+        if (!ref.current.contains(document.activeElement)) {
+          e.preventDefault();
+          (e.shiftKey ? last : first).focus();
+        } else if (e.shiftKey && document.activeElement === first) {
           e.preventDefault();
           last.focus();
         } else if (!e.shiftKey && document.activeElement === last) {
@@ -155,11 +205,11 @@ export function Modal({
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [me, onClose]);
 
   return (
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`modal ${wide ? 'modal-wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId} ref={ref}>
+    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && topModalIs(me) && onClose()}>
+      <div className={`modal ${wide ? 'modal-wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId} ref={ref} tabIndex={-1}>
         <header className="modal-header">
           <h2 id={titleId}>{title}</h2>
           <button type="button" className="modal-close" aria-label="Fermer" onClick={onClose}>
@@ -173,73 +223,210 @@ export function Modal({
   );
 }
 
+/**
+ * Demande de sortie d'un formulaire modifié (UI-02) : « Continuer la saisie » (choix par défaut, focus et Échap),
+ * « Abandonner les modifications », et « Enregistrer et fermer » seulement quand l'enregistrement est proposé
+ * (formulaire valide et droit acquis). Empilée au-dessus du formulaire : Échap et le fond n'annulent qu'elle.
+ */
+export function ConfirmClose({
+  onContinue,
+  onDiscard,
+  onSave,
+  busy,
+  saveLabel = 'Enregistrer et fermer',
+  message = 'Des modifications ne sont pas enregistrées. Que souhaitez-vous faire ?',
+}: {
+  /** Rester dans le formulaire, rien n'est perdu. */
+  onContinue: () => void;
+  /** Fermer sans enregistrer : la saisie est perdue, jamais sauvegardée au passage. */
+  onDiscard: () => void;
+  /** « Enregistrer et fermer » : proposé seulement si le formulaire est valide et le droit acquis. */
+  onSave?: (() => void) | undefined;
+  busy?: boolean | undefined;
+  saveLabel?: string | undefined;
+  message?: string | undefined;
+}) {
+  return (
+    <Modal
+      title="Quitter sans enregistrer ?"
+      onClose={onContinue}
+      footer={
+        <>
+          {onSave && (
+            <Button variant="primary" disabled={busy} onClick={onSave}>
+              {saveLabel}
+            </Button>
+          )}
+          <Button variant="danger" disabled={busy} onClick={onDiscard}>
+            Abandonner les modifications
+          </Button>
+          <Button onClick={onContinue} data-autofocus>
+            Continuer la saisie
+          </Button>
+        </>
+      }
+    >
+      <p>{message}</p>
+    </Modal>
+  );
+}
+
+/** Touche de déplacement entre onglets (référence W3C APG tabs, activation manuelle). */
+export type TabNavKey = 'ArrowLeft' | 'ArrowRight' | 'Home' | 'End';
+
+const TAB_NAV_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'Home', 'End']);
+
+/** Onglet suivant après une touche de déplacement : boucle aux extrémités, repli sur le premier si l'onglet courant a disparu. */
+export function nextTabKey<K extends string>(keys: readonly K[], current: K | null, key: TabNavKey): K | null {
+  if (keys.length === 0) return null;
+  if (key === 'Home') return keys[0]!;
+  if (key === 'End') return keys[keys.length - 1]!;
+  const i = current === null ? -1 : keys.indexOf(current);
+  if (i < 0) return keys[0]!;
+  return keys[(i + (key === 'ArrowRight' ? 1 : -1) + keys.length) % keys.length]!;
+}
+
+/**
+ * Navigation clavier d'une liste d'onglets (UI-04) : un seul onglet dans la séquence Tab — celui qui a le focus,
+ * sinon l'actif (roving tabindex ; un onglet disparu ou un actif changé dehors replie sur l'actif, puis le premier).
+ * Flèches G/D pour déplacer le focus, Début/Fin aux bornes ; Entrée/Espace activent (comportement du bouton).
+ */
+function useTabNav<K extends string>(keys: readonly K[], active: K, base: string) {
+  const listRef = useRef<HTMLDivElement>(null);
+  // L'onglet déplaçable est mémorisé avec l'actif du moment : tout changement d'actif rebase la séquence sur lui.
+  const [focusKey, setFocusKey] = useState<{ for: K; key: K } | null>(null);
+  const focusable = (focusKey && focusKey.for === active && keys.includes(focusKey.key) ? focusKey.key : keys.includes(active) ? active : keys[0]) ?? null;
+  const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (!TAB_NAV_KEYS.has(e.key)) return;
+    const from = (e.target as HTMLElement).dataset.tab ?? focusable;
+    const next = nextTabKey(keys, from as K | null, e.key as TabNavKey);
+    if (next === null) return;
+    e.preventDefault();
+    setFocusKey({ for: active, key: next });
+    listRef.current?.querySelector<HTMLElement>(`[data-tab="${next}"]`)?.focus();
+  };
+  return {
+    listRef,
+    focusable,
+    onKeyDown,
+    tabProps: (key: K) => ({
+      id: `${base}-tab-${key}`,
+      'data-tab': key,
+      role: 'tab' as const,
+      type: 'button' as const,
+      tabIndex: key === focusable ? 0 : -1,
+      'aria-selected': key === active,
+      onFocus: () => setFocusKey({ for: active, key }),
+    }),
+  };
+}
+
+/** Panneau associé à la liste d'onglets : un seul (`id` unique référencé par tous les onglets), nommé par l'onglet actif. */
+function TabPanel({ base, labelledBy, className, children }: { base: string; labelledBy: string; className?: string | undefined; children: ReactNode }) {
+  return (
+    <div role="tabpanel" id={`${base}-panel`} aria-labelledby={labelledBy} tabIndex={0} className={className}>
+      {children}
+    </div>
+  );
+}
+
 export function Tabs<K extends string>({
   tabs,
   active,
   onChange,
   label,
+  panelClassName,
+  children,
 }: {
   tabs: { key: K; label: string }[];
   active: K;
   onChange: (key: K) => void;
   label: string;
+  /** Classe du panneau rendu quand `children` est fourni (ex. `tab-panel`). */
+  panelClassName?: string | undefined;
+  /** Contenu du panneau de l'onglet actif ; quand il est fourni, onglet et panneau sont reliés par leurs identifiants. */
+  children?: ReactNode;
 }) {
+  const base = useId();
+  const keys = tabs.map((t) => t.key);
+  const nav = useTabNav(keys, active, base);
+  const labelledBy = `${base}-tab-${keys.includes(active) ? active : keys[0]}`;
   return (
-    <div className="tabs" role="tablist" aria-label={label}>
-      {tabs.map((t) => (
-        <button
-          key={t.key}
-          type="button"
-          role="tab"
-          aria-selected={t.key === active}
-          className={t.key === active ? 'tab active' : 'tab'}
-          onClick={() => onChange(t.key)}
-        >
-          {t.label}
-        </button>
-      ))}
-    </div>
+    <>
+      <div className="tabs" role="tablist" aria-label={label} onKeyDown={nav.onKeyDown} ref={nav.listRef}>
+        {tabs.map((t) => (
+          <button
+            key={t.key}
+            {...nav.tabProps(t.key)}
+            aria-controls={children !== undefined ? `${base}-panel` : undefined}
+            className={t.key === active ? 'tab active' : 'tab'}
+            onClick={() => onChange(t.key)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {children !== undefined && (
+        <TabPanel base={base} labelledBy={labelledBy} className={panelClassName}>
+          {children}
+        </TabPanel>
+      )}
+    </>
   );
 }
 
 /**
  * Onglets regroupés sous des intitulés visibles, sans défilement horizontal : une seule liste d'onglets qui passe
  * à la ligne si nécessaire ; les intitulés de groupe sont décoratifs (le nom de chaque onglet reste explicite).
- * Les groupes vides ne sont pas affichés.
+ * Les groupes vides ne sont pas affichés. Même navigation clavier que `Tabs` (UI-04).
  */
 export function TabGroups<K extends string>({
   groups,
   active,
   onChange,
   label,
+  panelClassName,
+  children,
 }: {
   groups: { key: string; label: string; tabs: { key: K; label: string }[] }[];
   active: K;
   onChange: (key: K) => void;
   label: string;
+  panelClassName?: string | undefined;
+  children?: ReactNode;
 }) {
+  const base = useId();
+  const keys = groups.flatMap((g) => g.tabs.map((t) => t.key));
+  const nav = useTabNav(keys, active, base);
+  const labelledBy = `${base}-tab-${keys.includes(active) ? active : keys[0]}`;
   return (
-    <div className="tabs tab-groups" role="tablist" aria-label={label}>
-      {groups
-        .filter((g) => g.tabs.length > 0)
-        .flatMap((g, i) => [
-          <span key={`label:${g.key}`} className={i === 0 ? 'tab-group-label' : 'tab-group-label tab-group-next'} data-group={g.key} aria-hidden="true">
-            {g.label}
-          </span>,
-          ...g.tabs.map((t) => (
-            <button
-              key={t.key}
-              type="button"
-              role="tab"
-              aria-selected={t.key === active}
-              className={t.key === active ? 'tab active' : 'tab'}
-              onClick={() => onChange(t.key)}
-            >
-              {t.label}
-            </button>
-          )),
-        ])}
-    </div>
+    <>
+      <div className="tabs tab-groups" role="tablist" aria-label={label} onKeyDown={nav.onKeyDown} ref={nav.listRef}>
+        {groups
+          .filter((g) => g.tabs.length > 0)
+          .flatMap((g, i) => [
+            <span key={`label:${g.key}`} className={i === 0 ? 'tab-group-label' : 'tab-group-label tab-group-next'} data-group={g.key} aria-hidden="true">
+              {g.label}
+            </span>,
+            ...g.tabs.map((t) => (
+              <button
+                key={t.key}
+                {...nav.tabProps(t.key)}
+                aria-controls={children !== undefined ? `${base}-panel` : undefined}
+                className={t.key === active ? 'tab active' : 'tab'}
+                onClick={() => onChange(t.key)}
+              >
+                {t.label}
+              </button>
+            )),
+          ])}
+      </div>
+      {children !== undefined && (
+        <TabPanel base={base} labelledBy={labelledBy} className={panelClassName}>
+          {children}
+        </TabPanel>
+      )}
+    </>
   );
 }
 

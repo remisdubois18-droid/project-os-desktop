@@ -8,6 +8,11 @@ export interface ReferenceOption {
   label: string;
 }
 
+/**
+ * Champ éditable. `FormField` (ou tout conteneur) fournit les identifiants réels de la description et de l'erreur
+ * via `aria-describedby`, et le nom du groupe d'un champ multi-valeurs via `aria-labelledby` (UI-01) ; ils sont
+ * propagés à l'élément de saisie (ou au groupe), jamais inventés.
+ */
 export function FieldInput({
   def,
   id,
@@ -15,6 +20,9 @@ export function FieldInput({
   onChange,
   referenceOptions,
   disabled,
+  'aria-describedby': describedBy,
+  'aria-labelledby': labelledBy,
+  'aria-invalid': invalid,
 }: {
   def: FieldDef;
   id: string;
@@ -22,12 +30,15 @@ export function FieldInput({
   onChange: (value: FieldValue) => void;
   referenceOptions?: ReferenceOption[];
   disabled?: boolean;
+  'aria-describedby'?: string | undefined;
+  'aria-labelledby'?: string | undefined;
+  'aria-invalid'?: boolean | undefined;
 }) {
-  const common = { id, name: def.key, disabled, 'aria-describedby': def.description ? `${id}-desc` : undefined };
+  const common = { id, name: def.key, disabled, 'aria-describedby': describedBy, 'aria-invalid': invalid, 'aria-required': def.required === true || undefined };
   if (def.formula) {
     const shown = displayValue(def, value ?? null);
     return (
-      <output id={id} className="computed-value" aria-live="polite">
+      <output id={id} className="computed-value" aria-live="polite" aria-describedby={describedBy} aria-labelledby={labelledBy}>
         {shown || '—'}
         <span className="computed-tag">calculé</span>
       </output>
@@ -67,7 +78,17 @@ export function FieldInput({
     case 'multienum': {
       const selected = Array.isArray(value) ? value : [];
       return (
-        <div className="checkbox-group" role="group" aria-labelledby={`${id}-label`}>
+        // Groupe nommé : `aria-labelledby` si le conteneur désigne son libellé, sinon le libellé du champ.
+        <div
+          className="checkbox-group"
+          role="group"
+          id={id}
+          aria-labelledby={labelledBy}
+          aria-label={labelledBy ? undefined : def.label}
+          aria-describedby={describedBy}
+          aria-invalid={invalid}
+          aria-required={def.required === true || undefined}
+        >
           {(def.options ?? []).map((o) => (
             <label key={o.key} className="checkbox">
               <input

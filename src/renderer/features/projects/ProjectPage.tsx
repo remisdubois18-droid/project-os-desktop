@@ -15,6 +15,7 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { useNavigation } from '../../shell/navigation';
 import { Badge, Button, ErrorBanner, Spinner, TabGroups } from '../../components/ui';
+import { confirmLeaveGuards } from '../../components/leave-guard';
 import { MenuButton } from '../../components/Menu';
 import { plural } from '../../components/text';
 import { projectTabs } from '../registry';
@@ -96,12 +97,24 @@ export function ProjectPage({
             method: detail.data.method,
             items: items.data,
             moduleData: detail.data.moduleData,
-            openItem: (id) => setEditor({ mode: 'edit', itemId: id }),
+            // Contexte interne (autre fiche, création, onglet) : la saisie non enregistrée demande d'abord (UI-02).
+            openItem: (id) => {
+              if (confirmLeaveGuards()) setEditor({ mode: 'edit', itemId: id });
+            },
             // Copie partielle : aucune création n'est proposée ; la commande reste sans effet par sécurité.
-            createItem: detail.data.project.copy === true ? () => {} : (typeKey, preset) => setEditor({ mode: 'create', typeKey, ...(preset ? { preset } : {}) }),
+            createItem:
+              detail.data.project.copy === true
+                ? () => {}
+                : (typeKey, preset) => {
+                    if (confirmLeaveGuards()) setEditor({ mode: 'create', typeKey, ...(preset ? { preset } : {}) });
+                  },
             // Onglets propres à l'écran du projet (« Fiche projet », « Historique ») atteints aussi par leur clé (R11).
-            showTab: (tabKey) => setTab(SCREEN_TABS.has(tabKey) ? tabKey : `tab:${tabKey}`),
-            showView: (viewKey) => setTab(`view:${viewKey}`),
+            showTab: (tabKey) => {
+              if (confirmLeaveGuards()) setTab(SCREEN_TABS.has(tabKey) ? tabKey : `tab:${tabKey}`);
+            },
+            showView: (viewKey) => {
+              if (confirmLeaveGuards()) setTab(`view:${viewKey}`);
+            },
           }
         : null,
     [detail.data, items.data],
@@ -110,8 +123,8 @@ export function ProjectPage({
   // Fiche demandée par un panneau de module (P3-7) : un objet absent de ce projet n'est jamais ouvert ici.
   useEffect(() => {
     if (!pendingItem || !items.data) return;
-    if (items.data.some((i) => i.id === pendingItem)) setEditor({ mode: 'edit', itemId: pendingItem });
-    else
+    if (items.data.some((i) => i.id === pendingItem) && confirmLeaveGuards()) setEditor({ mode: 'edit', itemId: pendingItem });
+    else if (!items.data.some((i) => i.id === pendingItem))
       setItemNotice(
         isCopy(detail.data?.project)
           ? 'L’élément demandé n’est pas visible dans votre périmètre.'
@@ -219,8 +232,16 @@ export function ProjectPage({
           {itemNotice}
         </p>
       )}
-      <TabGroups label="Rubriques du projet" groups={groups} active={active} onChange={setTab} />
-      <div className="tab-panel" role="tabpanel">
+      <TabGroups
+        label="Rubriques du projet"
+        groups={groups}
+        active={active}
+        onChange={(k) => {
+          // Onglet changé : un formulaire « sali » (fiche projet, autre panneau) demande d'abord (UI-02).
+          if (confirmLeaveGuards()) setTab(k);
+        }}
+        panelClassName="tab-panel"
+      >
         {active === 'cockpit' && <CockpitView ctx={ctx} />}
         {active === 'cockpit' && (
           <ModulePanels
@@ -243,7 +264,7 @@ export function ProjectPage({
         {active === 'baselines' && <BaselinesTab ctx={ctx} />}
         {active === 'history' && <ProjectHistory ctx={ctx} />}
         {active === 'proposals' && <ProposalsTab ctx={ctx} />}
-      </div>
+      </TabGroups>
       {editor &&
         (copy || editingItem?.copy === true ? (
           editingItem && <CopyItemView item={editingItem} method={ctx.method} projectId={project.id} onClose={() => setEditor(null)} />
@@ -255,7 +276,9 @@ export function ProjectPage({
             items={ctx.items}
             projectId={project.id}
             onClose={() => setEditor(null)}
-            onOpenItem={(id) => setEditor({ mode: 'edit', itemId: id })}
+            onOpenItem={(id) => {
+              if (confirmLeaveGuards()) setEditor({ mode: 'edit', itemId: id });
+            }}
           />
         ))}
     </div>

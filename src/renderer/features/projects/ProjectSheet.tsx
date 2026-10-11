@@ -1,8 +1,9 @@
 /** Fiche projet : informations générales et champs définis par la méthode, dans ses sections (UC-08, EC-10). */
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import type { FieldValue, MethodVersionRecord, Project } from '../../../core/contracts/entities';
 import { ApiError, call, toApiError } from '../../api/client';
 import { FieldInput } from '../../components/FieldInput';
+import { fieldDiffers, focusField, issueTargetId, useDirtyGuard } from '../../components/leave-guard';
 import { Button, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
@@ -18,11 +19,25 @@ export function ProjectSheet({ project, method, ctx }: { project: Project; metho
   const [description, setDescription] = useState(project.description);
   const [fields, setFields] = useState<Record<string, FieldValue>>(project.fields);
   const [error, setError] = useState<ApiError | null>(null);
+  const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
   const readOnly = project.status !== 'active';
   const issues = new Map((error?.issues ?? []).map((i) => [i.path, i.message]));
 
+  // Saisie non enregistrée (UI-02) : diff effectif avec la fiche chargée — revenir aux valeurs enregistrées
+  // n'est plus une modification. La garde protège le changement de contexte (onglet, section, projet).
+  const dirty =
+    name !== project.name ||
+    code !== (project.code ?? '') ||
+    description !== project.description ||
+    method.definition.projectFields.some((f) => fieldDiffers(project.fields[f.key], fields[f.key]));
+  useDirtyGuard(!readOnly && dirty);
+
   const save = async (e: FormEvent) => {
     e.preventDefault();
+    if (inFlight.current) return; // double soumission empêchée
+    inFlight.current = true;
+    setBusy(true);
     setError(null);
     try {
       const patch: Record<string, FieldValue> = {};
@@ -32,7 +47,13 @@ export function ProjectSheet({ project, method, ctx }: { project: Project; metho
       await call('projects.update', { id: project.id, rev: project.rev, name, code: code.trim() || null, description, fields: patch });
       toast.success('Fiche projet enregistrée');
     } catch (err) {
-      setError(toApiError(err));
+      const apiErr = toApiError(err);
+      setError(apiErr);
+      // Saisie conservée après l'échec ; focus sur le premier champ invalide une fois la section dépliée.
+      requestAnimationFrame(() => focusField(issueTargetId(apiErr.issues[0]?.path, { name: 'ps-name', code: 'ps-code', description: 'ps-desc' }, 'ps-f-')));
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
     }
   };
 
@@ -59,7 +80,7 @@ export function ProjectSheet({ project, method, ctx }: { project: Project; metho
         hasError={(f) => issues.has(`fields.${f.key}`)}
         renderField={(f) => (
           <div key={f.key} className={f.type === 'longtext' ? 'span-2' : ''}>
-            <FormField label={f.label} htmlFor={`ps-f-${f.key}`} required={f.required} error={issues.get(`fields.${f.key}`)}>
+            <FormField label={f.label} htmlFor={`ps-f-${f.key}`} required={f.required} hint={f.description} error={issues.get(`fields.${f.key}`)}>
               <FieldInput def={f} id={`ps-f-${f.key}`} value={fields[f.key]} onChange={(v) => setFields({ ...fields, [f.key]: v })} disabled={readOnly} />
             </FormField>
           </div>
@@ -69,9 +90,14 @@ export function ProjectSheet({ project, method, ctx }: { project: Project; metho
         Méthode : {method.name}, version {project.methodVersion} · créé par {project.createdBy} le {formatDateTime(project.createdAt)} · révision {project.rev}
       </p>
       {!readOnly && (
-        <Button variant="primary" type="submit">
-          Enregistrer la fiche
-        </Button>
+        <>
+          <span className="muted small" role="status" data-testid="sheet-save-state">
+            {busy ? 'Enregistrement en cours…' : dirty ? 'Modifications non enregistrées' : 'Toutes les modifications sont enregistrées'}
+          </span>{' '}
+          <Button variant="primary" type="submit" disabled={busy}>
+            {busy ? 'Enregistrement…' : 'Enregistrer la fiche'}
+          </Button>
+        </>
       )}
     </form>
     <MigrationPanel project={project} methodName={method.name} />
