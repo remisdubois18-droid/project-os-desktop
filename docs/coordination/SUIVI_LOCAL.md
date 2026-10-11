@@ -166,6 +166,17 @@ UI-01/03/04/02 + base UI-11 livrés `5d7c79de` sur `devin/ui-tranche-a`, fusion 
 - preuves : tsc web 0 ; unit-web 176/176 (14 nouveaux) ; frontières conformes ; contrôle moment C 0 blocage ;
 - limites : aucune spec e2e (parcours réel sur `Modal` existant — `ux-mon-travail-liste.spec.ts` à écrire en tranche D) ; filtre d'affectation personnel hors lot (pas de contrat personne/compte) ; jonction `node_modules` de dev dans le worktree (non commitée).
 
+### CH-70 (Lot UI, tranche B.1 : UI-06/07/10) — livré et fusionné, 2026-10-11
+
+Livré `26ca2989` sur `devin/ui-tranche-b1` :
+
+- **UI-06** : `projectNavAdapter.ts` — six familles (Synthèse/Travail/Pilotage/Réunions/Documents/Projet) ; clés `tab:*`/`view:*`/nues conservées ; `showTab`/`showView`/`initialTab` ouvrent le bon niveau ; groupe inconnu → repli visible ; vues `meeting`→Réunions (registre 2e niveau), `document`→Documents, mixte→Travail ; familles vides masquées ; copie partielle sans tableau de bord/modules/kanban ;
+- **UI-07** : « Étape 1 sur 2 / 2 sur 2 » (`data-testid=wizard-step`) ; obligatoires calculés (`requiredFieldsSentence` — jamais « seul le nom » si la méthode en exige d'autres, mêmes règles que `projects.create`) ; `GettingStarted` exclu des copies ;
+- **UI-10** : mémoire session (Map module, pas de `localStorage`/`ui.*`) — sous-onglet + options Liste (recherche/masquage/tri) ; tri incompatible remis à zéro avec note ; effacement au changement projet/compte ;
+- preuves agent : tsc web+node 0 ; unit-web 178/178 (16 nouveaux) ; frontières + overlaps statique conformes ; e2e `ux-six-familles` 2/2, `ux-garde-sortie` et `copie-partielle` rejoués verts ;
+- **intégration** : `tranche1.spec.ts:176` figeait l'ordre plat — attente réalignée sur l'ordre prescrit (`Dépendances` après `Calendrier`, même ensemble d'onglets) ; assemblage : 192/192 unit-web, tsc web 0, frontières conformes ;
+- limites : familles rendues en `tab-group-label` dans le tablist unique (contrat `TabGroups` non modifié — un second tablist aurait exigé un moment B) ; pas de bouton « retour » inter-pages (shell) ; effacement compte effectif après relecture `access.status` (fenêtre courte, même limite que `permissions.ts`) ; persistance au redémarrage volontairement absente ; e2e `tranche1` corrigé non rejoué (verify en cours sur l'ancien build, rejeu dédié à suivre).
+
 ## Vague 3 — 2026-10-08 05:48Z (11 agents natifs en parallèle)
 
 Assemblage de référence `0dfc8e88` (devin/preparation-locale, verify ~3 000 en cours). Chaque agent : worktree, branche, attributions propres. Verify complet réservé à l'agent Q et à l'assemblage par l'orchestrateur.
