@@ -49,6 +49,13 @@ export interface ManagerOptions {
    * passée au crochet `beforeMigrate` (`BeforeMigrateInput.secrets`, SEC-01 : clé des sauvegardes automatiques).
    */
   secretsForModule?: (moduleId: string) => SecretStore;
+  /**
+   * État du coffre chiffré du poste au moment de l'appel (CH-87) : `BeforeMigrateInput.vault` —
+   * repli en clair des sauvegardes automatiques permis seulement sous acceptation tracée, erreur
+   * dédiée quand le coffre applicatif est verrouillé. Absent : le module tranche par la seule
+   * disponibilité du coffre (comportement CH-85).
+   */
+  vaultInfo?: () => { usable: boolean; locked: boolean; riskAccepted: boolean };
 }
 
 function readMeta(db: Db): Record<string, string> {
@@ -240,6 +247,7 @@ export class WorkspaceManager {
             appVersion: this.opts.appVersion,
             progress: (step) => report(step),
             ...(this.opts.secretsForModule ? { secrets: this.opts.secretsForModule(m.id) } : {}),
+            ...(this.opts.vaultInfo ? { vault: this.opts.vaultInfo() } : {}),
             ...(opts.signal ? { signal: opts.signal } : {}),
           });
         }

@@ -30,7 +30,9 @@ import { PosError } from '../../../core/contracts/errors';
 
 export const POSENC_FORMAT = 'project-os/encrypted';
 export const POSENC_VERSION = 1;
-export const POSENC_KINDS = ['posbackup', 'export', 'audit-csv'] as const;
+// `vault` (CH-87) : coffre applicatif du poste `.posvault` — même enveloppe, contenu = JSON des secrets
+// (`src/backend/app/vault.ts`, `docs/formats/POSVAULT.md`) ; il ne quitte pas l'espace, il est déclaré ou incorporé.
+export const POSENC_KINDS = ['posbackup', 'export', 'audit-csv', 'vault'] as const;
 export type PosencKind = (typeof POSENC_KINDS)[number];
 
 /** Paramètres KDF émis (scrypt). */

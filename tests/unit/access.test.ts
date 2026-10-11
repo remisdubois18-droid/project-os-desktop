@@ -96,7 +96,10 @@ describe('catalogue des capacités déduit des méthodes (RC-03)', () => {
     // et `sync.fetchCopyAttachment` — lectures à la demande auprès du point sous l'identité du titulaire du
     // jeton seulement (`FORBIDDEN` pour un autre compte choisi, M109-1b) ; le point filtre et décide, rien
     // n'est accordé ici que le jeton ne permette déjà.
-    expect(always.length).toBeLessThanOrEqual(49);
+    // 57 (CH-87, SEC-01) : les huit méthodes `vault.*` du coffre des secrets du poste — état, création,
+    // déclaration, (dé)verrouillage, oubli et acceptation/retrait du risque « sans coffre chiffré » ;
+    // réglage du poste lui-même, jamais les données de l'espace (même motif que `profile.*` et `shell.*`).
+    expect(always.length).toBeLessThanOrEqual(57);
     const layout = always.filter((r) => r.method.startsWith('ui.'));
     expect(layout.map((r) => r.method).sort()).toEqual(['ui.adoptTemplate', 'ui.getPreferences', 'ui.listTemplates', 'ui.resetPreferences', 'ui.setPreferences', 'ui.setStationPreferences']);
     for (const r of layout) expect(r.always, r.method).toMatch(/jamais celle d’un autre compte/);
