@@ -157,6 +157,15 @@ UI-01/03/04/02 + base UI-11 livrés `5d7c79de` sur `devin/ui-tranche-a`, fusion 
 - preuves agent : tsc web 0 ; unit-web 148/148 (13 nouveaux `ux-saisie-fiable` + `ux-gains-rapides` étendu) ; e2e 3/3 (`ux-garde-sortie`, `ux-personnalisation`, `studio-garde-sortie`) ; build OK ; frontières conformes ; assemblage orchestrateur après fusion CH-69+CH-68 : **162/162 unit-web, tsc web+node 0, frontières conformes** ; contrôle moment C : 0 blocage nouveau, 1 `FICHIER_ATTRIBUE_AILLEURS` connu couvert par le transfert CH-48 ;
 - limites écrites : **fermeture native non couverte** (hors zone, signalée à COORD) ; garde de navigation = `window.confirm` binaire (dialogue 3 boutons réservé aux fermetures explicites ; `DirtyGuard.save` exposé pour tranche B) ; onglets Réunion sans garde interne (reprise de brouillon `meetings-recovered` existante) ; `requestAnimationFrame` pour le focus post-échec ; `tsc node` non exécuté par l'agent (aucun code node modifié — exécuté par l'orchestrateur : 0).
 
+### CH-71 (Lot UI, UI-09) — livré et fusionné, 2026-10-11
+
+« Mon travail » : tous les éléments atteignables, livré `db357198` sur `devin/ui-tranche-b2` :
+
+- « Voir les N éléments » sur « En retard » et « Décisions à prendre » ouvre `MyWorkFullList.tsx` (Modal) : recherche, filtre par projet, total « N affichés sur M », réinitialisation ; périmètre affiché (« projets actifs accessibles à votre compte ») ; états chargement/vide/aucun résultat/partiel/échec distincts ;
+- `data.ts` : aides pures `workRows`/`filterWorkRows`/`listCoverage`/`rowMeta` — aucune API nouvelle, calculs noyau inchangés ; mêmes lignes encart/liste ;
+- preuves : tsc web 0 ; unit-web 176/176 (14 nouveaux) ; frontières conformes ; contrôle moment C 0 blocage ;
+- limites : aucune spec e2e (parcours réel sur `Modal` existant — `ux-mon-travail-liste.spec.ts` à écrire en tranche D) ; filtre d'affectation personnel hors lot (pas de contrat personne/compte) ; jonction `node_modules` de dev dans le worktree (non commitée).
+
 ## Vague 3 — 2026-10-08 05:48Z (11 agents natifs en parallèle)
 
 Assemblage de référence `0dfc8e88` (devin/preparation-locale, verify ~3 000 en cours). Chaque agent : worktree, branche, attributions propres. Verify complet réservé à l'agent Q et à l'assemblage par l'orchestrateur.
