@@ -14,7 +14,7 @@
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import { closeSync, constants, copyFileSync, createReadStream, existsSync, mkdirSync, openSync, readdirSync, renameSync, statSync, unlinkSync, writeSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, constants, copyFileSync, createReadStream, existsSync, mkdirSync, openSync, readdirSync, renameSync, statSync, unlinkSync, writeSync, writeFileSync } from 'node:fs';
 import { PosError } from '../../core/contracts/errors';
 import { SqliteDb } from '../db/sqlite';
 
@@ -40,6 +40,34 @@ function unreadableStore(file: string, e: unknown): PosError {
 function contentFile(dir: string, sha256: string): string {
   if (!/^[0-9a-f]{64}$/.test(sha256)) throw new PosError('VALIDATION', 'Empreinte de contenu illisible.');
   return join(dir, sha256);
+}
+
+/** POSIX seulement : les modes `0700`/`0600` n'ont pas d'effet utile sous Windows (ACL du profil). */
+const POSIX = process.platform !== 'win32';
+
+/**
+ * Dossier privé du point (SEC-F-5) : créé `0700`, resserré `0700` s'il existait déjà plus large — le magasin
+ * n'appartient qu'au compte qui fait tourner le point (comme le fichier des jetons, écrit `0600`). Au mieux :
+ * un `chmod` refusé n'arrête jamais le démarrage.
+ */
+function privateDir(path: string): void {
+  mkdirSync(path, { recursive: true, mode: 0o700 });
+  if (!POSIX) return;
+  try {
+    chmodSync(path, 0o700);
+  } catch {
+    /* droits au mieux : dossier monté sans chmod */
+  }
+}
+
+/** Fichier privé du point (SEC-F-5) : `0600` — lu et écrit seulement par le compte du point. */
+function privateFile(path: string): void {
+  if (!POSIX) return;
+  try {
+    chmodSync(path, 0o600);
+  } catch {
+    /* droits au mieux : fichier monté sans chmod */
+  }
 }
 
 export class ContentStore {
@@ -96,7 +124,9 @@ export class ContentStore {
         );
       `);
       if (version < CONTENT_STORE_VERSION) db.exec(`PRAGMA user_version = ${CONTENT_STORE_VERSION}`);
-      mkdirSync(this.dir, { recursive: true });
+      privateDir(this.dir);
+      // La base du magasin est privée comme le fichier des jetons (SEC-F-5) — métadonnées des contenus comprises.
+      privateFile(file);
       // Temporaires d'un rangement ou d'un envoi interrompu : retirés à l'ouverture (au mieux).
       for (const name of readdirSync(this.dir)) {
         if (!name.startsWith('.tmp-')) continue;
@@ -115,7 +145,7 @@ export class ContentStore {
 
   /** Migration v1 → v2 : octets des `BLOB` vers leurs fichiers, table reconstruite sans `data`, place rendue. */
   private migrateV1(db: SqliteDb): void {
-    mkdirSync(this.dir, { recursive: true });
+    privateDir(this.dir);
     const hasData = db.all<{ name: string }>('PRAGMA table_info(contents)').some((c) => c.name === 'data');
     // Table déjà basculée (interruption entre la reconstruction et la bosse de version) : rien à réécrire.
     if (!hasData) {
@@ -128,7 +158,7 @@ export class ContentStore {
       if (existsSync(target) && statSync(target).size === r.size) continue; // déjà écrit avant l'interruption
       const tmp = `${target}.tmp-${randomUUID()}`;
       try {
-        writeFileSync(tmp, r.data, { flag: 'wx' });
+        writeFileSync(tmp, r.data, { flag: 'wx', mode: 0o600 });
         renameSync(tmp, target);
       } finally {
         try {
@@ -176,14 +206,14 @@ export class ContentStore {
 
   /** Chemin neuf d'un fichier temporaire du dossier des contenus (même volume : renommage atomique au rangement). */
   tempPath(): string {
-    mkdirSync(this.dir, { recursive: true });
+    privateDir(this.dir);
     return join(this.dir, `.tmp-${randomUUID()}`);
   }
 
   /** Octets écrits dans un temporaire du dossier des contenus ; le chemin rendu est consommé par `putFile`. */
   stageBytes(bytes: Uint8Array): string {
     const tmp = this.tempPath();
-    writeFileSync(tmp, bytes, { flag: 'wx' });
+    writeFileSync(tmp, bytes, { flag: 'wx', mode: 0o600 });
     return tmp;
   }
 
@@ -220,6 +250,8 @@ export class ContentStore {
           }
         }
       }
+      // Le contenu rangé est privé (SEC-F-5) même quand sa source venait d'ailleurs (copie d'un autre volume).
+      privateFile(target);
     }
     try {
       this.db.run(
