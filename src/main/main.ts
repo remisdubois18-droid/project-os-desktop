@@ -13,15 +13,38 @@ import { createExtensionHost } from './extension-host';
 import { ElectronHtmlPrinter } from './print-host';
 import { createShellHandlers } from './shell-handlers';
 import { deferQuitForSecret, SecretClipboard } from './secret-clipboard';
+import { devUrlOk, IPC_PARAMS_MAX_BYTES, isTrustedSender as trustedUrl, measureIpcBytes, weakeningSwitchesPresent } from './trust';
 
 const APP_NAME = 'Project OS';
-const DEV_URL = process.env.PROJECT_OS_DEV_URL;
+// En mode empaqueté, aucune variable d'environnement n'aiguille la page chargée ni les dossiers de données
+// (SEC-A-1 : `PROJECT_OS_DEV_URL` chargeait du contenu arbitraire — distant ou fichier — avec le pont
+// privilégié). En développement, l'URL doit désigner une boucle locale http(s) avec port explicite ; toute
+// autre origine est refusée et l'interface embarquée est chargée à la place.
+const rawDevUrl = app.isPackaged ? undefined : process.env.PROJECT_OS_DEV_URL;
+const DEV_ORIGIN = rawDevUrl && devUrlOk(rawDevUrl) ? new URL(rawDevUrl).origin : null;
+const DEV_URL = DEV_ORIGIN === null ? undefined : rawDevUrl;
+if (rawDevUrl && DEV_ORIGIN === null) {
+  console.warn(`[securite] PROJECT_OS_DEV_URL refusée (origine locale http(s) avec port attendue) : chargement des fichiers embarqués.`);
+}
 
-// Isolation des tests de bout en bout et des profils portables.
-if (process.env.PROJECT_OS_USER_DATA) app.setPath('userData', process.env.PROJECT_OS_USER_DATA);
+// Isolation des tests de bout en bout et des profils portables (développement seulement, SEC-A-1).
+if (!app.isPackaged && process.env.PROJECT_OS_USER_DATA) app.setPath('userData', process.env.PROJECT_OS_USER_DATA);
 app.setName(APP_NAME);
 // Interface en français : formats de date et libellés natifs de Chromium.
 app.commandLine.appendSwitch('lang', 'fr');
+
+// Aiguillages de développement présents mais ignorés en empaqueté : relevés, jamais honorés (SEC-A-1).
+if (app.isPackaged) {
+  const ignored = ['PROJECT_OS_DEV_URL', 'PROJECT_OS_USER_DATA', 'PROJECT_OS_WORKSPACES_DIR'].filter((v) => process.env[v]);
+  if (ignored.length > 0) console.warn(`[securite] variables de développement ignorées en mode empaqueté : ${ignored.join(', ')}.`);
+}
+
+// Options de lancement qui affaiblissent l'application (SEC-A-8 ; même liste que l'hôte des extensions, complétée
+// du débogage et de webSecurity) : en empaqueté elles n'ont rien à faire, elles sont donc relevées.
+if (app.isPackaged) {
+  const weakening = weakeningSwitchesPresent((s) => app.commandLine.hasSwitch(s));
+  if (weakening.length > 0) console.warn(`[securite] options de lancement affaiblissantes détectées : ${weakening.map((s) => `--${s}`).join(', ')}.`);
+}
 
 let mainWindow: BrowserWindow | null = null;
 let backend: BackendApp | null = null;
@@ -34,8 +57,11 @@ function send<E extends keyof AppEventMap>(event: E, payload: AppEventMap[E]): v
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(IPC_EVENT_CHANNEL, { event, payload });
 }
 
+/** Origines admises au canal privilégié (SEC-A-3 : exactes, `file:` confiné au dossier du renderer). */
+const trustContext = { devOrigin: DEV_ORIGIN, appDir: join(__dirname, '../renderer') };
+
 function isTrustedSender(url: string): boolean {
-  return url.startsWith('file://') || (!!DEV_URL && url.startsWith(DEV_URL));
+  return trustedUrl(url, trustContext);
 }
 
 function safeUserName(): string {
@@ -108,13 +134,28 @@ function createWindow(): void {
       nodeIntegration: false,
       webSecurity: true,
       spellcheck: true,
+      // Garde-fous des hôtes isolés, adaptés à la fenêtre visible (SEC-A-4, SEC-H-11) : outils de développement
+      // coupés en empaqueté, navigation par glisser-déposer refusée, dialogues JavaScript bornés.
+      devTools: !app.isPackaged,
+      navigateOnDragDrop: false,
+      safeDialogs: true,
     },
   });
   mainWindow.once('ready-to-show', () => mainWindow?.show());
-  mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  mainWindow.webContents.on('will-navigate', (e, url) => {
-    if (!isTrustedSender(url)) e.preventDefault();
+  const wc = mainWindow.webContents;
+  wc.setWindowOpenHandler(() => ({ action: 'deny' }));
+  wc.on('will-navigate', (e) => {
+    if (!isTrustedSender(e.url)) e.preventDefault();
   });
+  // Redirections et sous-frames : même règle d'origine exacte que la navigation (SEC-A-4).
+  wc.on('will-redirect', (e) => {
+    if (!isTrustedSender(e.url)) e.preventDefault();
+  });
+  wc.on('will-frame-navigate', (e) => {
+    if (!isTrustedSender(e.url)) e.preventDefault();
+  });
+  // Fuites d'adresses locales par WebRTC : interface publique par défaut seulement (SEC-A-4).
+  wc.setWebRTCIPHandlingPolicy('default_public_interface_only');
   mainWindow.on('closed', () => {
     mainWindow = null;
     // Les fenêtres cachées des exécutions isolées ne doivent ni survivre à l'interface ni empêcher la fermeture.
@@ -159,13 +200,17 @@ if (!app.requestSingleInstanceLock()) {
       const url = details.requestingUrl || contents?.getURL() || '';
       return !!backend && isTrustedSender(url) && backend.microphone.allows(permission, details.mediaType ? [details.mediaType] : undefined);
     });
+    // Périphériques (USB, série, HID, Bluetooth…) et téléchargements : jamais depuis l'interface (SEC-A-4).
+    session.defaultSession.setDevicePermissionHandler(() => false);
+    session.defaultSession.on('will-download', (event) => event.preventDefault());
     backend = new BackendApp({
       settingsDir: app.getPath('userData'),
       appName: APP_NAME,
       appVersion: process.env.POS_APP_VERSION ?? app.getVersion(),
       platform: process.platform,
       desktop: true,
-      defaultWorkspacesDir: process.env.PROJECT_OS_WORKSPACES_DIR ?? join(app.getPath('documents'), APP_NAME),
+      // `PROJECT_OS_WORKSPACES_DIR` est un aiguillage de développement (SEC-A-1) : ignoré en empaqueté.
+      defaultWorkspacesDir: (app.isPackaged ? undefined : process.env.PROJECT_OS_WORKSPACES_DIR) ?? join(app.getPath('documents'), APP_NAME),
       defaultUserName: safeUserName(),
       // Coffre des secrets du poste, chiffré par le système (jamais en clair ; refus si indisponible, y compris le
       // repli « texte simple » de Linux).
@@ -190,6 +235,11 @@ if (!app.requestSingleInstanceLock()) {
       }
       if (typeof payload?.method !== 'string') {
         return { ok: false, error: { code: 'VALIDATION', message: 'Appel invalide.' } };
+      }
+      // Charge utile bornée avant distribution (SEC-A-6 : la borne couvre le plus grand binaire contractuel,
+      // l'audio décodé de la transcription locale ; profondeur bornée aussi).
+      if (measureIpcBytes(payload) > IPC_PARAMS_MAX_BYTES) {
+        return { ok: false, error: { code: 'VALIDATION', message: `Charge utile trop volumineuse (${Math.round(IPC_PARAMS_MAX_BYTES / 1024 / 1024)} Mio au plus).` } };
       }
       return b.invoke(payload.method, payload.params);
     });
