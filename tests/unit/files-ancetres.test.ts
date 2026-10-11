@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { PosError } from '../../src/core/contracts/errors';
 import { copyFileAtomic, createAppendWriter, publishWithoutReplace, writeFileAtomic } from '../../src/backend/util/files';
+import { requireTrustedAncestry } from '../../src/backend/util/ancestry';
 
 let root = '';
 afterEach(() => {
@@ -116,5 +117,18 @@ describe('confinement des écritures sous une racine (D-6)', () => {
     const cible = join(within, 'sous', 'dossier', 'f.txt');
     writeFileAtomic(cible, 'contenu', { within, failure: 'échec' });
     expect(existsSync(cible)).toBe(true);
+  });
+
+  it('limite SEC-01 vérifiée (CH-91) : marche d’ascendance éteinte sous Windows, active sous POSIX', () => {
+    const { within } = layout();
+    const walk = requireTrustedAncestry(within);
+    if (process.platform === 'win32') {
+      // Documenté : `null` sous Windows — aucune marche, aucun contrôle de propriété ; le refus des
+      // jonctions repose sur le relevé `lstat` de chaque élément (essais ci-dessus).
+      expect(walk).toBeNull();
+    } else {
+      expect(walk).not.toBeNull();
+      expect(walk!.stoppedAt).toBeNull();
+    }
   });
 });
