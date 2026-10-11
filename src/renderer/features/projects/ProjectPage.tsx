@@ -8,7 +8,8 @@
  * aucun onglet de module (leurs données ne sont pas rendues en copie) et aucune écriture (création, modification,
  * transitions, phases, références, propositions). La liste des objets et l'historique restent des lectures.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ApiMethod, ApiParams, ApiResult } from '../../../core/contracts/api';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import type { ViewDef } from '../../../core/contracts/method';
 import { call } from '../../api/client';
@@ -37,7 +38,7 @@ import { ListView } from './views/ListView';
 import { TimelineView } from './views/TimelineView';
 import { ViewActions } from './views/view-actions';
 import { DEFAULT_VIEW_TABLE_OPTIONS } from '../../../core/domain/view-table';
-import { callIfAllowed } from '../../components/permissions';
+import { callIfAllowed, callOrIfAllowed } from '../../components/permissions';
 
 /** Onglets propres à l'écran du projet (hors modules et vues), accessibles par `ProjectContext.showTab` —
  *  chaque clé produite par `projectNavAdapter` sans préfixe `tab:`/`view:` y figure. */
@@ -77,10 +78,24 @@ export function ProjectPage({
     (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
   );
   const accountKey = access.data ? (access.data.team ? `account:${access.data.currentAccount?.id ?? 'none'}` : 'local') : null;
-  // Lectures de base : aussi par `callIfAllowed` (sans trace, MC69-U-2) — au changement de compte, le projet encore
-  // affiché peut être illisible pour le nouveau compte ; la lecture s'abstient plutôt que d'inscrire un refus (R08).
-  const detail = useQuery(() => callIfAllowed('projects.get', { id: projectId }, projectId), [projectId], concerns);
-  const items = useQuery(() => callIfAllowed('items.list', { projectId }, projectId), [projectId], concerns);
+  // Lectures de base : une copie invitée est servie par le noyau sous la règle de copie alors que l'aperçu des
+  // droits peut la dire « refusée » (rôle limité à un type/objet — `effectiveCapability` ne modélise pas la
+  // copie). `projects.list` — accordée dès qu'un droit existe (`anyScope`) — donne l'ensemble des copies une fois
+  // par montage ; hors copie, `callIfAllowed` : au changement de compte le projet encore affiché peut être
+  // illisible pour le nouveau compte et l'abstention évite un refus inscrit au Journal (R08).
+  const copies = useRef<Set<string> | null>(null);
+  const baseRead = async <M extends ApiMethod>(method: M, params: ApiParams<M>): Promise<ApiResult<M> | null> => {
+    if (copies.current === null) {
+      try {
+        copies.current = new Set((await call('projects.list', {})).filter((p) => p.copy).map((p) => p.id));
+      } catch {
+        copies.current = new Set();
+      }
+    }
+    return callOrIfAllowed(copies.current.has(projectId), method, params, projectId);
+  };
+  const detail = useQuery(() => baseRead('projects.get', { id: projectId }), [projectId], concerns);
+  const items = useQuery(() => baseRead('items.list', { projectId }), [projectId], concerns);
   // Copie partielle : ni phases ni propositions ne sont rendues — aucun appel (les données ne sont pas rendues en copie).
   const phases = useQuery(
     () =>
