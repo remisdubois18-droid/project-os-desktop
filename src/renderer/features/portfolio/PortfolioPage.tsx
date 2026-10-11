@@ -60,17 +60,17 @@ export function PortfolioPage() {
         label="Vues du portefeuille"
         active={panel}
         onChange={setPanel}
+        panelClassName="tab-panel"
         tabs={[
           { key: 'indicators', label: 'Indicateurs' },
           { key: 'dependencies', label: 'Dépendances' },
           { key: 'workload', label: 'Charge partagée' },
         ]}
-      />
-      <div className="tab-panel" role="tabpanel">
+      >
         {panel === 'indicators' && (overview.error ? <ErrorBanner error={overview.error} /> : overview.data ? <IndicatorsPanel data={overview.data} /> : <Spinner />)}
         {panel === 'dependencies' && <DependenciesPanel includeClosed={includeClosed} />}
         {panel === 'workload' && <WorkloadPanel includeClosed={includeClosed} />}
-      </div>
+      </Tabs>
     </div>
   );
 }
