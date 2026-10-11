@@ -53,6 +53,9 @@ test('espace d’équipe riche : sauvegarde, restauration à l’identique et co
   const note = join(s1.root, 'Note de cadrage déjà rédigée.txt');
   writeFileSync(note, 'Objectif : moderniser l’accueil.\n');
   const archive = join(s1.root, 'Sauvegarde équipe.posbackup');
+  // CH-85 : une sauvegarde « .posbackup » est toujours chiffrée — mot de passe exigé à la création, à
+  // l'inspection et à la restauration (aucun secret réel, jetable propre au test).
+  const mdp = 'mot-de-passe-qualite-jetable-0123456789';
 
   // 1. Espace d'équipe riche sur l'installation 1.
   let { app, page } = await launch(s1);
@@ -68,15 +71,15 @@ test('espace d’équipe riche : sauvegarde, restauration à l’identique et co
   const role = await api<{ id: string }>(page, 'access.createRole', { name: 'Lecteur du projet', fromPreset: 'observateur' });
   await api(page, 'access.assign', { accountId: bob.id, roleId: role.id, scope: { kind: 'project', projectId: project.id } });
   const before = await snapshot(page, 'Été — Œuvres');
-  await api(page, 'backup.create', { destination: archive });
-  await api(page, 'backup.inspect', { path: archive }); // lève une erreur si l'archive est invalide
+  await api(page, 'backup.create', { destination: archive, password: mdp });
+  await api(page, 'backup.inspect', { path: archive, password: mdp }); // lève une erreur si l'archive est invalide
   await app.close();
 
   // 2. Installation neuve : restauration à l'identique, ouverture, comparaison.
   const s2 = sandbox();
   ({ app, page } = await launch(s2));
   const same = join(s2.workspaces, 'Équipe restaurée');
-  await api(page, 'backup.restore', { path: archive, directory: same });
+  await api(page, 'backup.restore', { path: archive, directory: same, password: mdp });
   await api(page, 'workspace.open', { directory: same });
   const status = await api<{ team: boolean; currentAccount: { name: string } | null; selectableAccounts: { id: string; name: string }[] }>(page, 'access.status', undefined);
   expect(status.team).toBe(true);
@@ -95,7 +98,7 @@ test('espace d’équipe riche : sauvegarde, restauration à l’identique et co
   // 3. Restauration comme copie : nouvel identifiant d'espace, même contenu, mêmes droits.
   const copyDir = join(s2.workspaces, 'Équipe copie');
   const firstId = (await api<{ id: string }>(page, 'workspace.current', undefined)).id;
-  await api(page, 'backup.restore', { path: archive, directory: copyDir, copy: { name: 'Équipe sauvegarde (copie)' } });
+  await api(page, 'backup.restore', { path: archive, directory: copyDir, password: mdp, copy: { name: 'Équipe sauvegarde (copie)' } });
   await api(page, 'workspace.open', { directory: copyDir });
   const current = await api<{ id: string; name: string }>(page, 'workspace.current', undefined);
   expect(current.id).not.toBe(firstId);
