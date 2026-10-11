@@ -658,3 +658,12 @@ Premier `npm run verify` post-MC93/94/95 : 5 fichiers, 6 essais en echec (2922 r
 - `7a3e8c34` : garde extraResources dans `check-package.mjs` — présence exigée (modèles whisper-small, vad, stt-worker, sherpa-onnx sous Windows), absences refusées (`dl/`, archives brutes, médias d'essai), borne 1 Gio ; 3 cas factices exécutés (refus sans sherpa / avec dl/ / acceptation complète), 15/15 tests unitaires.
 - `e05d093e` : Electron **44.7.0** épinglé exact (était `^44.4.5`), lockfile resynchronisé (`sherpa` `^1.13.8`?`1.13.8`), `DEPENDENCIES.md` revue consignée. `npx electron --version` = v44.7.0 sur le poste.
 - Limite : garde vérifiée sur arborescences factices — à exercer sur le `win-unpacked` réel du prochain `dist:win`.
+
+## SEC-01 — CH-86 intégré (`sec-ia` `81fa33e4` ? fusion `dbeaf5b7`)
+
+- SEC-G-1 corrigé : accord `network.hosts` en vigueur (hôtes non vides) ? `applyByPolicy` renvoie `pending: confirmation_required` avec note au journal ; relu en base à chaque appel (couvre accord donné/retiré en cours d'exécution, versions installées avant la règle, insertions directes).
+- Constat `apply_network` désormais **bloquant** à l'inspection (était avertissement) : `data.apply` + `network.hosts` = installation refusée ; `checkGrant` refuse aussi `data.apply` si la version déclare le réseau.
+- Textes réalignés (permissions, sensitive, CodePanel, AppliedWrites : les écritures affichées ont eu lieu « en dehors de la période d'accès »).
+- Validation humaine consignée : `proposals.accept` enregistre le compte qui autorise — aucune décision simulée.
+- Preuves : 195/195 tests extensions (15 fichiers), 51/51 ciblés relus ici, e2e 5/5 après réalignement des 2 specs obsolètes (`extensions-apply` = refus d'installation, `extensions-applied` = extension locale).
+- Limite : commentaire de contrat `ExtensionAppliedWrites.networkOrigins` (sémantique ancienne) laissé au responsable N — signalé au registre.
