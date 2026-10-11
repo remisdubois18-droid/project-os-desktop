@@ -11,7 +11,7 @@
  * La mesure mémoire des trois tailles (≈ 1 Kio, ≈ 10 Mio, ≈ 99 Mio) est dans `sync-flux-memoire.test.ts`.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { request as httpRequest, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -171,7 +171,8 @@ describe('transport en flux des fichiers gérés (REP-20261009-2100-TRANSPORT-FL
 
     // Le dossier des contenus est hors de l'espace du point : absent de l'état initial servi et des sauvegardes.
     const snap = await authority!.snapshot(authCamille);
-    const names = ZipReader.fromBytes(new Uint8Array(snap.bytes)).entries.map((e) => e.name);
+    const names = ZipReader.fromBytes(new Uint8Array(readFileSync(snap.file))).entries.map((e) => e.name);
+    unlinkSync(snap.file); // temporaire du point : consommé par le lecteur dans les essais, par le serveur en réel
     expect(names.some((n) => n.includes('contenus-du-point') || n.includes(sha1))).toBe(false);
     const pointBackup = join(root, 'sauvegarde-point.zip');
     await p.call('backup.create', { destination: pointBackup });
