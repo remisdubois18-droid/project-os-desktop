@@ -254,23 +254,30 @@ describe('accord d’un autre poste : sans effet ici (MC10-N-3)', () => {
     await expect(a.call('extensions.panelAction', { id: ID, placement: 'workspace', projectId: null })).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 
-  it('MC10-N-2 : rappel réseau d’une exécution passée gardé après l’inscription du poste', async () => {
+  it('MC10-N-2 (réaligné CH-86) : rappel réseau d’une exécution passée gardé après l’inscription du poste', async () => {
     const { a, host, projectId, itemId } = await setupStation();
     nodeResult = () => ({ state: 'individual', node: null, since: null });
+    // SEC-G-1 (CH-86) : un manifeste déclarant « data.apply » et l'accès au réseau est refusé (constat bloquant) —
+    // l'extension déclare seulement les écritures ; l'accord réseau est posé en base PENDANT l'exécution, après
+    // l'écriture appliquée (accord en vigueur d'une version installée avant la règle).
     const path = buildCodeExtension(join(root, 'n.posext'), 'return 1;', {
-      permissions: ['data.read', 'data.write', 'data.apply', 'network.hosts'],
-      network: { hosts: [{ url: 'https://api.exemple.org' }] },
+      permissions: ['data.read', 'data.write', 'data.apply'],
     });
     const i = await a.call('extensions.inspect', { path });
     await a.call('extensions.install', {
       path,
       checksum: i.checksum,
       acceptUnsigned: true,
-      grants: [readGrant, { permission: 'data.write', scope: WS }, { permission: 'data.apply', scope: WS }, { permission: 'network.hosts', scope: WS, hosts: ['https://api.exemple.org'] }],
+      grants: [readGrant, { permission: 'data.write', scope: WS }, { permission: 'data.apply', scope: WS }],
     });
     host.program = async (ctx) => {
       await ctx.call('items.get', { id: itemId });
-      return ctx.call('proposals.create', { kind: 'update', itemId, baseRev: 1, title: 'Appliquée' });
+      const r = await ctx.call('proposals.create', { kind: 'update', itemId, baseRev: 1, title: 'Appliquée' });
+      const row = a.requireSession().db.get<Record<string, unknown>>("SELECT * FROM extension_grants WHERE extension_id = ? AND permission = 'data.write' AND revoked_at IS NULL", ID)!;
+      const values: Record<string, unknown> = { ...row, id: 'net-run', permission: 'network.hosts', granted_at: new Date().toISOString(), hosts: JSON.stringify([{ origin: 'https://api.exemple.org', local: false }]) };
+      const cols = Object.keys(values);
+      a.requireSession().db.run(`INSERT INTO extension_grants (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`, ...cols.map((c) => values[c] as never));
+      return r;
     };
     const done = await a.call('extensions.run', { id: ID, input: { projectId } });
     expect(done.run.appliedWrites).toMatchObject({ count: 1, networkOrigins: ['https://api.exemple.org'] });
