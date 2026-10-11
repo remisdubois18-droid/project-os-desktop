@@ -12,8 +12,7 @@
  * processus n'est pas dédié, le code n'est pas transmis et l'issue est `isolation_unavailable`.
  */
 import { createHash } from 'node:crypto';
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { app, BrowserWindow, session, webContents as allWebContents, type Session } from 'electron';
 import type { IsolationCheck, IsolationReport, IsolationStatus } from '../../core/contracts/api/extensions';
@@ -36,6 +35,22 @@ interface Running {
   finish: (o: HostRunOutcome) => void;
 }
 
+/**
+ * Dossier privé du preload du canal (`userData/extension-channel/run-*`, 0700) — SEC-A-9 : hors du dossier
+ * temporaire partagé. Les reliquats d'exécutions précédentes (arrêt brutal) sont balayés à la création.
+ */
+function preparePreloadDir(): string {
+  const parent = join(app.getPath('userData'), 'extension-channel');
+  mkdirSync(parent, { recursive: true, mode: 0o700 });
+  chmodSync(parent, 0o700);
+  for (const name of readdirSync(parent)) {
+    if (name.startsWith('run-')) rmSync(join(parent, name), { recursive: true, force: true });
+  }
+  const dir = mkdtempSync(join(parent, 'run-'));
+  chmodSync(dir, 0o700);
+  return dir;
+}
+
 export interface ExtensionHostOptions {
   /** Sonde injectable (tests) ; par défaut, celle de la plateforme. */
   probe?: (pid: number) => IsolationCheck[];
@@ -45,7 +60,9 @@ export class ElectronExtensionHost implements ExtensionHost {
   private readonly runs = new Map<string, Running>();
   private ses: Session | null = null;
   private sessionReady: Promise<void> | null = null;
-  private readonly preloadDir = mkdtempSync(join(tmpdir(), 'pos-extension-host-'));
+  // SEC-A-9 : le canal est écrit sous le profil de l'application (dossier privé, pas le temporaire partagé),
+  // à nom unique, 0700 ; son intégrité est de toute façon revérifiée avant chaque exécution (`preloadIntact`).
+  private readonly preloadDir = preparePreloadDir();
   private readonly preloadPath = join(this.preloadDir, 'channel-preload.js');
   private readonly preloadHash = createHash('sha256').update(PRELOAD_SOURCE).digest('hex');
   /** Requêtes réseau annulées par la session, par processus (compte rendu). */
