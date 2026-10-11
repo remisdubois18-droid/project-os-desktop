@@ -30,10 +30,15 @@ import type {
 import { MILESTONE_DECISIONS, PROJECT_STATUSES, PROPOSAL_STATUSES } from '../entities';
 import type { Issue, PosErrorData } from '../errors';
 import { MODULE_COLUMN_PATTERN } from '../method';
-import { fieldValuesSchema, idSchema, noParams, revSchema, type ModuleApi } from './common';
+import { fieldValuesSchema, idSchema, jsonDocumentSchema, METHOD_DEFINITION_MAX_BYTES, noParams, revSchema, type ModuleApi } from './common';
 
 const methodRef = z.strictObject({ key: z.string().min(1).max(120), version: z.string().min(1).max(32) });
 const shortText = (max: number) => z.string().trim().max(max);
+
+/** Définition de méthode transmise à l'API : document JSON borné (SEC-D-7) ; la forme est jugée en aval. */
+const methodDefinition = jsonDocumentSchema(METHOD_DEFINITION_MAX_BYTES);
+/** Clé déclarée dans une méthode — type d'objet, état ou phase (SEC-D-7) : marge des clés de champs (`FIELD_KEY_MAX`). */
+const methodLocalKey = z.string().min(1).max(200);
 
 /** Longueur maximale du motif de dépréciation d'une version de méthode (`methods.deprecate`). */
 export const METHOD_DEPRECATION_REASON_MAX = 1000;
@@ -77,7 +82,7 @@ export const coreParams = {
 
   'methods.list': z.strictObject({ includeDrafts: z.boolean().optional() }).optional(),
   'methods.get': methodRef,
-  'methods.validate': z.strictObject({ definition: z.unknown() }),
+  'methods.validate': z.strictObject({ definition: methodDefinition }),
   /** Crée un brouillon, vide ou copié d'une version existante (nouvelle clé ou nouvelle version). */
   'methods.createDraft': z.strictObject({
     from: methodRef.optional(),
@@ -85,7 +90,7 @@ export const coreParams = {
     version: z.string().min(1).max(32).optional(),
     name: shortText(120).min(1).optional(),
   }),
-  'methods.updateDraft': z.strictObject({ key: z.string(), version: z.string(), definition: z.unknown() }),
+  'methods.updateDraft': z.strictObject({ key: z.string().min(1).max(120), version: z.string().min(1).max(32), definition: methodDefinition }),
   'methods.deleteDraft': methodRef,
   'methods.publish': methodRef,
   /** Déprécie une version publiée (motif obligatoire) : plus proposée pour les nouveaux projets ni les migrations. */
@@ -96,9 +101,9 @@ export const coreParams = {
    * Importe une définition publiée ailleurs (UC-13). Jamais de remplacement silencieux :
    * même clé et version déjà présentes → aucun changement si identique, CONFLICT sinon.
    */
-  'methods.importDefinition': z.strictObject({ definition: z.unknown() }),
+  'methods.importDefinition': z.strictObject({ definition: methodDefinition }),
 
-  'projects.list': z.strictObject({ status: z.array(z.enum(PROJECT_STATUSES)).optional() }).optional(),
+  'projects.list': z.strictObject({ status: z.array(z.enum(PROJECT_STATUSES)).max(PROJECT_STATUSES.length).optional() }).optional(),
   'projects.get': z.strictObject({ id: idSchema }),
   /**
    * Valeurs des colonnes calculées par les modules pour les objets du projet (écarts EC-09, EC-16) : chaque module
@@ -133,7 +138,17 @@ export const coreParams = {
     id: idSchema,
     rev: revSchema,
     toVersion: z.string().min(1).max(32),
-    stateMappings: z.record(z.string(), z.record(z.string(), z.string())).optional(),
+    /**
+     * SEC-D-7 : une méthode n'a pas 200 types ni un type 200 états ; les clés sont bornées comme les clés de
+     * champs. `z.record` ne borne pas le nombre de clés : la cardinalité est contrôlée par `refine`.
+     */
+    stateMappings: z
+      .record(
+        z.string().max(200),
+        z.record(z.string().max(200), z.string().max(200)).refine((m) => Object.keys(m).length <= 200, 'Trop de correspondances pour un type.'),
+      )
+      .refine((m) => Object.keys(m).length <= 200, 'Trop de types en correspondance d’états.')
+      .optional(),
     acceptDataLoss: z.boolean().optional(),
   }),
   'projects.migrations': z.strictObject({ id: idSchema }),
@@ -160,7 +175,7 @@ export const coreParams = {
   'phases.decide': z.strictObject({
     projectId: idSchema,
     rev: revSchema,
-    phaseKey: z.string().min(1),
+    phaseKey: methodLocalKey,
     kind: z.enum(MILESTONE_DECISIONS),
     comment: shortText(5000).optional(),
     reserves: shortText(5000).optional(),
@@ -168,7 +183,7 @@ export const coreParams = {
   /** Planifie (ou déplanifie avec `null`) la date prévue du jalon de sortie d'une phase non passée. */
   'phases.plan': z.strictObject({
     projectId: idSchema,
-    phaseKey: z.string().min(1),
+    phaseKey: methodLocalKey,
     plannedEnd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.').nullable(),
   }),
   /**
@@ -186,18 +201,19 @@ export const coreParams = {
 
   'items.list': z.strictObject({
     projectId: idSchema,
-    typeKeys: z.array(z.string()).optional(),
-    ids: z.array(idSchema).optional(),
+    /** SEC-D-7 : les types d'une méthode ; `ids` jusqu'à la taille d'un import complet (`IMPORT_MAX_ROWS`). */
+    typeKeys: z.array(z.string().max(200)).max(500).optional(),
+    ids: z.array(idSchema).max(5000).optional(),
     includeDeleted: z.boolean().optional(),
   }),
   'items.get': z.strictObject({ id: idSchema }),
   'items.create': z.strictObject({
     projectId: idSchema,
-    typeKey: z.string().min(1),
+    typeKey: methodLocalKey,
     title: shortText(500).min(1),
     fields: fieldValuesSchema.optional(),
     /** Phase de rattachement ; par défaut la phase courante du projet. */
-    phase: z.string().min(1).nullable().optional(),
+    phase: methodLocalKey.nullable().optional(),
   }),
   'items.update': z.strictObject({
     id: idSchema,
@@ -205,13 +221,13 @@ export const coreParams = {
     title: shortText(500).min(1).optional(),
     /** Correctif partiel : clé absente = inchangé ; `null` = effacer la valeur. */
     fields: fieldValuesSchema.optional(),
-    phase: z.string().min(1).nullable().optional(),
+    phase: methodLocalKey.nullable().optional(),
   }),
   'items.availableTransitions': z.strictObject({ id: idSchema }),
   'items.transition': z.strictObject({
     id: idSchema,
     rev: revSchema,
-    to: z.string().min(1),
+    to: methodLocalKey,
     comment: shortText(2000).optional(),
     /** Dérogation justifiée à des conditions non remplies (transition déclarée `derogable`). */
     derogation: z.strictObject({ reason: shortText(2000).min(1) }).optional(),
@@ -222,7 +238,8 @@ export const coreParams = {
   'links.list': z.strictObject({
     projectId: idSchema,
     itemId: idSchema.optional(),
-    kind: z.string().optional(),
+    /** SEC-D-7 : comme `links.create` — une nature plus longue ne peut correspondre à aucun lien. */
+    kind: z.string().max(64).optional(),
     /** Inclure aussi les liens d'autres projets qui visent un objet de ce projet (dépendances entrantes). */
     includeIncoming: z.boolean().optional(),
   }),
@@ -231,8 +248,9 @@ export const coreParams = {
 
   'proposals.list': z.strictObject({
     projectId: idSchema,
-    status: z.array(z.enum(PROPOSAL_STATUSES)).optional(),
-    sourceKind: z.string().optional(),
+    status: z.array(z.enum(PROPOSAL_STATUSES)).max(PROPOSAL_STATUSES.length).optional(),
+    /** SEC-D-7 : comme `sourceKind` à l'écriture (`proposalSource`). */
+    sourceKind: z.string().max(64).optional(),
     sourceId: idSchema.optional(),
   }),
   /**
@@ -249,7 +267,7 @@ export const coreParams = {
     z.strictObject({
       ...proposalSource,
       kind: z.literal('create').optional(),
-      targetTypeKey: z.string().min(1),
+      targetTypeKey: methodLocalKey,
       payload: z.strictObject({ title: shortText(500).min(1), fields: fieldValuesSchema.optional() }),
     }),
     z.strictObject({
@@ -272,7 +290,7 @@ export const coreParams = {
   'history.list': z
     .strictObject({
       projectId: idSchema.optional(),
-      entityId: z.string().optional(),
+      entityId: idSchema.optional(),
       limit: z.number().int().min(1).max(1000).optional(),
       beforeSeq: z.number().int().optional(),
       /**

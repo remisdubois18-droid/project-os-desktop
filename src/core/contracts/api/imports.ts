@@ -59,9 +59,19 @@ export const importSettingsSchema = z.strictObject({
    * (telle qu'écrite dans le fichier, espaces de bord retirés) → clé retenue (état, phase ou option). `''` = laisser
    * vide (choix explicite, affiché dans l'aperçu).
    */
-  valueMappings: z.record(z.string().max(80), z.record(z.string().max(500), z.string().max(80))).optional(),
+  /**
+   * SEC-D-7 : au plus une cible par colonne du fichier (borne de `mapping`), et au plus une correspondance par
+   * valeur lue — `IMPORT_MAX_ROWS` lignes au plus par import.
+   */
+  valueMappings: z
+    .record(
+      z.string().max(80),
+      z.record(z.string().max(500), z.string().max(80)).refine((m) => Object.keys(m).length <= IMPORT_MAX_ROWS, 'Trop de correspondances pour une cible.'),
+    )
+    .refine((m) => Object.keys(m).length <= 500, 'Trop de cibles en correspondance de valeurs.')
+    .optional(),
   /** Décision par ligne (clé : index de la ligne de données, à partir de 0). Absent : décision proposée. */
-  decisions: z.record(z.string().regex(/^\d+$/), z.enum(IMPORT_DECISIONS)).optional(),
+  decisions: z.record(z.string().regex(/^\d+$/), z.enum(IMPORT_DECISIONS)).refine((m) => Object.keys(m).length <= IMPORT_MAX_ROWS, 'Trop de décisions de lignes.').optional(),
 });
 export type ImportSettings = z.infer<typeof importSettingsSchema>;
 

@@ -6,8 +6,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { PosError } from '../../src/core/contracts/errors';
-import { MAX_SHEET_CELLS, countSheetRows, readSheet, sheetRowsBefore } from '../../src/core/imports';
-import { MAX_XML_ELEMENTS } from '../../src/core/documents/xml';
+import { MAX_SHEET_CELLS, countSheetRows, dateStyles, readSheet, sharedStrings, sheetRowsBefore, workbookSheets } from '../../src/core/imports';
+import { MAX_XML_DEPTH, MAX_XML_ELEMENTS } from '../../src/core/documents/xml';
 
 const sheet = (body: string) => `<worksheet><sheetData>${body}</sheetData></worksheet>`;
 
@@ -50,6 +50,57 @@ describe('budget d’éléments XML de la feuille (IMP-6)', () => {
     const r = readSheet(sheet(rows), [], new Set(), false, { maxRows: 10, maxElements: 10_000 });
     expect(r.truncated).toBe(true);
     expect(r.records).toHaveLength(10);
+  });
+});
+
+describe('budget des parties compagnons du classeur (SEC-E-2)', () => {
+  /**
+   * Une partie décompressée jusqu'à 64 Mio (`IMPORT_MAX_XLSX_PART_BYTES`) était analysée sans aucun budget : le
+   * chemin import/connecteur refusait seulement la feuille (`readSheet`, IMP-6). Les trois lectures compagnons
+   * appliquent maintenant les mêmes gardes que l'adaptateur des modèles (`backend/modules/documents/xlsx.ts`) :
+   * profondeur et nombre d'éléments mesurés sur le texte brut, refus avant toute construction d'arbre.
+   */
+  const over = MAX_XML_ELEMENTS + 10;
+  const deep = MAX_XML_DEPTH + 10;
+  const nested = (n: number) => '<d>'.repeat(n) + 'x' + '</d>'.repeat(n);
+
+  it('textes partagés : trop d’éléments ou trop profond → refus VALIDATION, la partie nommée, aucun arbre construit', () => {
+    const many = `<sst>${'<si/>'.repeat(over)}</sst>`;
+    const started = Date.now();
+    let error: unknown;
+    try {
+      sharedStrings(many);
+    } catch (e) {
+      error = e;
+    }
+    expect(Date.now() - started).toBeLessThan(10_000);
+    expect(PosError.is(error) && error.code).toBe('VALIDATION');
+    expect((error as Error).message).toMatch(/partie xl\/sharedStrings\.xml contient plus de 3\D?000\D?000 éléments XML \(fichier anormal ou fabriqué\)/);
+    expect(() => sharedStrings(`<sst>${nested(deep)}</sst>`)).toThrow(/partie xl\/sharedStrings\.xml contient des éléments imbriqués sur plus de 256 niveaux/);
+  });
+
+  it('classeur et relations : chaque partie est gardée avant son analyse', () => {
+    const rels = '<Relationships><Relationship Id="r" Target="worksheets/sheet1.xml"/></Relationships>';
+    const wb = `<workbook><sheets><sheet name="F1" r:id="r"/></sheets></workbook>`;
+    // Rels trop profondes : refus qui nomme la partie.
+    expect(() => workbookSheets(wb, `<Relationships>${nested(deep)}</Relationships>`)).toThrow(/partie xl\/_rels\/workbook\.xml\.rels contient des éléments imbriqués/);
+    // Classeur à trop d'éléments : refus qui nomme la partie ; les rels saines ont été analysées avant sans arbre pour lui.
+    const manyWb = `<workbook>${'<s/>'.repeat(over)}<sheets><sheet name="F1" r:id="r"/></sheets></workbook>`;
+    const started = Date.now();
+    expect(() => workbookSheets(manyWb, rels)).toThrow(/partie xl\/workbook\.xml contient plus de 3\D?000\D?000 éléments XML/);
+    expect(Date.now() - started).toBeLessThan(10_000);
+    // Parties saines : lecture inchangée.
+    expect(workbookSheets(wb, rels)).toEqual({ sheets: [{ name: 'F1', path: 'xl/worksheets/sheet1.xml' }], date1904: false });
+  });
+
+  it('styles de date : trop d’éléments → refus avant analyse', () => {
+    const many = `<styleSheet>${'<xf/>'.repeat(over)}</styleSheet>`;
+    const started = Date.now();
+    expect(() => dateStyles(many)).toThrow(/partie xl\/styles\.xml contient plus de 3\D?000\D?000 éléments XML/);
+    expect(Date.now() - started).toBeLessThan(10_000);
+    expect(() => dateStyles(`<styleSheet>${nested(deep)}</styleSheet>`)).toThrow(/partie xl\/styles\.xml contient des éléments imbriqués/);
+    // Une feuille de styles ordinaire reste lue (formats de date intégrés).
+    expect(dateStyles('<styleSheet><cellXfs><xf numFmtId="0"/><xf numFmtId="14"/></cellXfs></styleSheet>')).toEqual(new Set([1]));
   });
 });
 
