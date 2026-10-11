@@ -9,7 +9,7 @@
 import type { MeetingSummary } from '../../../core/contracts/api/meetings';
 import type { ProjectSummary, Proposal } from '../../../core/contracts/entities';
 import { computeCockpit, type CockpitEntry } from '../../../core/domain/cockpit';
-import { addDays, toIsoDate } from '../../../core/domain/dates';
+import { addDays, formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { call } from '../../api/client';
 import { loadGenerations, readProjectRights, type ProjectRights } from '../../components/permissions';
 
@@ -34,6 +34,61 @@ export interface MyWork {
   projects: ProjectWork[];
   /** Projets actifs listés (avant lecture du détail). */
   activeCount: number;
+}
+
+/**
+ * Listes complètes de « Mon travail » (UI-09, constat C04) : les encarts « En retard » et « Décisions à prendre »
+ * sont tronqués à douze lignes ; « Voir les N éléments » ouvre la catégorie entière. Tout est calculé ici sur les
+ * données déjà chargées — aucune API d'agrégation nouvelle, aucun calcul de retard ou de décision modifié.
+ */
+
+/** Catégories dont la liste peut être ouverte en entier (les deux encarts tronqués à douze lignes). */
+export type MyWorkListKind = 'overdue' | 'decisions';
+
+/** Élément d'une liste complète : l'entrée du cockpit et son projet d'origine (avec son état de lecture). */
+export interface MyWorkRow {
+  p: ProjectWork;
+  e: CockpitEntry;
+}
+
+/**
+ * Lectures dont dépend chaque catégorie (`loadProject`) : leur refus ou leur échec rend la liste incomplète —
+ * la liste complète le dit, comme l'écran le fait déjà au niveau des projets.
+ */
+export const MY_WORK_LIST_READS: Record<MyWorkListKind, readonly string[]> = {
+  overdue: ['projects.get', 'items.list'],
+  decisions: ['projects.get', 'items.list'],
+};
+
+/** Tous les éléments d'une catégorie, dans le même ordre que l'encart (projets puis ordre du noyau), sans limite. */
+export function workRows(w: MyWork | undefined, kind: MyWorkListKind): MyWorkRow[] {
+  return (w?.projects ?? []).flatMap((p) => p[kind].map((e) => ({ p, e })));
+}
+
+/**
+ * Filtre non destructif de la liste complète : recherche sur la référence, le titre et le nom du projet (même
+ * triptyque que l'écran « Réunions ») ; `projectId` vide = tous les projets. La liste passée n'est pas modifiée.
+ */
+export function filterWorkRows(rows: readonly MyWorkRow[], query: string, projectId: string): MyWorkRow[] {
+  const q = query.trim().toLocaleLowerCase('fr');
+  return rows.filter(
+    ({ p, e }) => (projectId === '' || p.project.id === projectId) && (!q || `${e.ref} ${e.title} ${p.project.name}`.toLocaleLowerCase('fr').includes(q)),
+  );
+}
+
+/** Projets dont la lecture de la catégorie est partielle (droit refusé) ou en échec : la liste peut être incomplète. */
+export function listCoverage(w: MyWork, kind: MyWorkListKind): { partial: number; failed: number } {
+  const reads = MY_WORK_LIST_READS[kind];
+  return {
+    partial: w.projects.filter((p) => p.skipped.some((m) => reads.includes(m))).length,
+    failed: w.projects.filter((p) => p.failed.some((m) => reads.includes(m))).length,
+  };
+}
+
+/** Ligne secondaire d'un élément (projet, puis assignée et échéance ou état) — identique dans l'encart et la liste. */
+export function rowMeta(kind: MyWorkListKind, { p, e }: MyWorkRow): string {
+  const parts = kind === 'overdue' ? [p.project.name, e.assignee, e.date ? `échéance ${formatDateFr(e.date)}` : null] : [p.project.name, e.stateLabel];
+  return parts.filter(Boolean).join(' · ');
 }
 
 /** Un seul chargement actif : une relecture plus récente, ou l'écran quitté, arrête le précédent (LIV-20261006-0735-U). */
