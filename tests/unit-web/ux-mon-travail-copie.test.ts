@@ -41,7 +41,9 @@ vi.mock('../../src/renderer/shell/menu/usePreferences', () => ({ usePrefs: () =>
 vi.mock('../../src/renderer/shell/navigation', () => ({ useNavigation: () => ({ navigate: () => undefined }) }));
 vi.mock('../../src/renderer/features/projects/module-panels', () => ({ ModulePanels: () => null }));
 vi.mock('../../src/renderer/features/projects/NewProjectWizard', () => ({ NewProjectWizard: () => null }));
-vi.mock('../../src/renderer/features/my-work/data', () => ({
+vi.mock('../../src/renderer/features/my-work/data', async () => ({
+  // Sélections réelles (UI-09) : seuls le chargement et l'annulation sont simulés.
+  ...(await vi.importActual('../../src/renderer/features/my-work/data')),
   loadMyWork: () => Promise.resolve(W),
   cancelMyWork: () => undefined,
 }));

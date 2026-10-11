@@ -2,7 +2,8 @@
  * « Mon travail », écran d'arrivée (chantier U, lot U3 ; R-50 Q2) : retards, réunions de la semaine, décisions à
  * prendre, propositions à valider, tous projets actifs lisibles. Encarts personnalisables (ordre, affichage), selon la
  * disposition du compte (ADR-U1 v3). Le bouton « Nouveau projet » garde son nom ; les panneaux d'espace des extensions
- * restent affichés (jamais masqués, R-51).
+ * restent affichés (jamais masqués, R-51). Au-delà de douze éléments, « Voir les N éléments » ouvre la liste complète
+ * de la catégorie (UI-09, `MyWorkFullList`) — le treizième élément est atteignable comme le premier.
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import type { HomeLayout } from '../../../core/ui/layout';
@@ -17,7 +18,8 @@ import { useNavigation } from '../../shell/navigation';
 import { requestMeeting } from '../../shell/menu/meeting-request';
 import { ModulePanels } from '../projects/module-panels';
 import { NewProjectWizard } from '../projects/NewProjectWizard';
-import { cancelMyWork, loadMyWork, type MyWork } from './data';
+import { cancelMyWork, loadMyWork, rowMeta, workRows, type MyWork, type MyWorkListKind } from './data';
+import { MyWorkFullList } from './MyWorkFullList';
 
 const ENCART_LABELS: Record<string, string> = {
   overdue: 'En retard',
@@ -96,6 +98,8 @@ export function MyWorkPage() {
   const data = useQuery(loadMyWork, [], (n) => n.some((x) => RELOAD_KINDS.test(x.entityKind)));
   const [creating, setCreating] = useState(false);
   const [customizing, setCustomizing] = useState(false);
+  // Liste complète ouverte (UI-09) : catégorie de l'encart tronqué, ou rien.
+  const [fullList, setFullList] = useState<MyWorkListKind | null>(null);
   const home = prefs?.home;
   const encarts = home ? visibleEncarts(home) : [...MY_WORK_ENCARTS];
   const openItem = (projectId: string, itemId: string) => navigate({ kind: 'project', projectId, itemId });
@@ -103,7 +107,7 @@ export function MyWorkPage() {
 
   const render: Record<string, () => ReactNode> = {
     overdue: () => {
-      const rows = w?.projects.flatMap((p) => p.overdue.map((e) => ({ p, e }))) ?? [];
+      const rows = workRows(w, 'overdue');
       return (
         <DashboardCard title="En retard" count={rows.length} testId="my-work-overdue">
           {rows.length === 0 ? (
@@ -115,12 +119,17 @@ export function MyWorkPage() {
                   <button type="button" className="link-button" onClick={() => openItem(p.project.id, e.id)}>
                     <span className="ref">{e.ref}</span> {e.title}
                   </button>
-                  <span className="small muted">
-                    {[p.project.name, e.assignee, e.date ? `échéance ${formatDateFr(e.date)}` : null].filter(Boolean).join(' · ')}
-                  </span>
+                  <span className="small muted">{rowMeta('overdue', { p, e })}</span>
                 </li>
               ))}
-              {rows.length > 12 && <li className="small muted">… et {plural(rows.length - 12, 'autre', 'autres')}</li>}
+              {rows.length > 12 && (
+                <li className="cockpit-entry">
+                  <Button variant="ghost" size="sm" onClick={() => setFullList('overdue')}>
+                    Voir les {rows.length} éléments
+                    <span className="sr-only"> en retard</span>
+                  </Button>
+                </li>
+              )}
             </ul>
           )}
         </DashboardCard>
@@ -161,7 +170,7 @@ export function MyWorkPage() {
       );
     },
     decisions: () => {
-      const rows = w?.projects.flatMap((p) => p.decisions.map((e) => ({ p, e }))) ?? [];
+      const rows = workRows(w, 'decisions');
       return (
         <DashboardCard title="Décisions à prendre" count={rows.length} testId="my-work-decisions">
           {rows.length === 0 ? (
@@ -173,9 +182,17 @@ export function MyWorkPage() {
                   <button type="button" className="link-button" onClick={() => openItem(p.project.id, e.id)}>
                     <span className="ref">{e.ref}</span> {e.title}
                   </button>
-                  <span className="small muted">{[p.project.name, e.stateLabel].filter(Boolean).join(' · ')}</span>
+                  <span className="small muted">{rowMeta('decisions', { p, e })}</span>
                 </li>
               ))}
+              {rows.length > 12 && (
+                <li className="cockpit-entry">
+                  <Button variant="ghost" size="sm" onClick={() => setFullList('decisions')}>
+                    Voir les {rows.length} éléments
+                    <span className="sr-only"> à prendre (décisions)</span>
+                  </Button>
+                </li>
+              )}
             </ul>
           )}
         </DashboardCard>
@@ -285,6 +302,18 @@ export function MyWorkPage() {
         <p className="muted small" role="status">
           {plural(failed, 'projet n’a pas pu être lu en entier (erreur).', 'projets n’ont pas pu être lus en entier (erreur).')}
         </p>
+      )}
+      {fullList && w && (
+        <MyWorkFullList
+          kind={fullList}
+          title={ENCART_LABELS[fullList] ?? fullList}
+          work={w}
+          onClose={() => setFullList(null)}
+          onOpen={(projectId, itemId) => {
+            setFullList(null);
+            openItem(projectId, itemId);
+          }}
+        />
       )}
       <ModulePanels placement="workspace" projectId={null} openItem={openItem} />
       {creating && (
