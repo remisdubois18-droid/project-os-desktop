@@ -1,0 +1,149 @@
+/**
+ * Panneau de premier choix du modèle de menu (UI-08, lot UI ; chantier U ; ADR-U1 v3 §6.1) : affiché tant que le
+ * compte courant n'a aucune disposition de menu enregistrée, quand il peut en enregistrer une. Choix explicite entre
+ * les modèles proposés (« Essentiel », « Complet », modèles d'équipe) avec l'aperçu réel des rubriques de chacun ;
+ * « Essentiel » est conseillé pour débuter. Jamais bloquant : « Décider plus tard » écarte le panneau pour ce compte
+ * sur cette ouverture, le modèle par défaut s'applique alors. Le choix est enregistré par `ui.adoptTemplate` (sur le
+ * poste en mode « poste », comme « Personnaliser le menu ») — jamais `localStorage`.
+ */
+import { useEffect, useState } from 'react';
+import type { UiTemplate } from '../../../core/contracts/api/ui';
+import type { MenuLayout } from '../../../core/ui/layout';
+import { resolveMenu, type AvailableEntry, type EntryRight, type ResolvedGroup } from '../../../core/ui/resolve';
+import { providedMenu } from '../../../core/ui/templates';
+import { callIfAllowed } from '../../components/permissions';
+import { useToast } from '../../components/toast';
+import { Badge, Button } from '../../components/ui';
+import type { Preferences } from './usePreferences';
+
+/** Un modèle proposé au premier choix (fourni ou d'équipe), avec sa disposition de menu quand elle existe. */
+export interface ModelCandidate {
+  ref: string;
+  name: string;
+  kind: 'provided' | 'team';
+  menu: MenuLayout | null;
+}
+
+/**
+ * Modèles du premier choix : ceux de `ui.listTemplates` (fournis d'abord, « Essentiel » en tête car conseillé pour
+ * débuter, puis les modèles d'équipe proposés par l'espace) ; repli sur les deux modèles fournis si la liste n'est
+ * pas lisible (droit refusé — les modèles fournis restent adoptables).
+ */
+export function modelCandidates(templates: UiTemplate[] | null, team: boolean): ModelCandidate[] {
+  if (!templates || templates.length === 0) {
+    return (['essentiel', 'complet'] as const).map((ref) => ({
+      ref,
+      name: ref === 'essentiel' ? 'Essentiel' : 'Complet',
+      kind: 'provided',
+      menu: providedMenu(ref, { team }),
+    }));
+  }
+  const order = (t: UiTemplate) => (t.kind === 'provided' ? (t.ref === 'essentiel' ? 0 : 1) : 2);
+  return templates
+    .filter((t) => t.kind === 'provided' || t.kind === 'team')
+    .sort((a, b) => order(a) - order(b))
+    .map((t) => ({ ref: t.ref, name: t.name, kind: t.kind, menu: t.menu }));
+}
+
+/** Aperçu des rubriques d'un modèle : groupes et entrées du menu tel qu'il s'affichera (droits du compte compris). */
+export function previewOf(menu: MenuLayout | null, available: AvailableEntry[], right: (key: string) => EntryRight): ResolvedGroup[] {
+  return menu ? resolveMenu(menu, available, right).groups : [];
+}
+
+/**
+ * Le panneau s'affiche : compte lu, qui peut enregistrer une disposition, aucune disposition de menu enregistrée et
+ * choix non écarté pour ce compte (`dismissed`, propre à l'ouverture de l'espace). Un compte qui ne peut pas
+ * enregistrer n'est pas sollicité : sa raison est déjà lisible dans « Personnaliser le menu ».
+ */
+export function showModelChoice(
+  prefs: Pick<Preferences, 'loading' | 'canSave' | 'accountKey' | 'saved'>,
+  dismissed: ReadonlySet<string>,
+): boolean {
+  return !prefs.loading && prefs.canSave && !!prefs.accountKey && !prefs.saved('menu') && !dismissed.has(prefs.accountKey);
+}
+
+export function MenuModelChoice({
+  prefs,
+  available,
+  right = () => 'yes',
+  onClose,
+}: {
+  prefs: Preferences;
+  available: AvailableEntry[];
+  right?: (key: string) => EntryRight;
+  onClose: () => void;
+}) {
+  const toast = useToast();
+  const [templates, setTemplates] = useState<UiTemplate[] | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    void callIfAllowed('ui.listTemplates', undefined).then(
+      (r) => setTemplates(r?.templates ?? []),
+      () => setTemplates([]),
+    );
+  }, []);
+
+  const candidates = modelCandidates(templates, prefs.team);
+  const disabled = busy || !prefs.canSave;
+
+  const choose = async (c: ModelCandidate) => {
+    setBusy(true);
+    try {
+      await prefs.adopt(c.ref);
+      toast.success(`Modèle « ${c.name} » appliqué`);
+      onClose();
+    } catch (e) {
+      toast.error('Impossible d’enregistrer votre choix', [String((e as Error).message)]);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="card model-choice" data-testid="menu-model-choice" aria-labelledby="menu-model-choice-h">
+      <h2 id="menu-model-choice-h">Choisissez votre menu</h2>
+      <p className="muted">
+        « Essentiel » garde les rubriques de chaque jour ; « Complet » affiche tout. Le modèle choisi règle aussi la page « Mon travail ». Vous pourrez
+        changer ce choix à tout moment par « Personnaliser le menu », en bas du menu.
+      </p>
+      {!prefs.canSave && prefs.cannotSaveReason && <div className="banner banner-warning">{prefs.cannotSaveReason}</div>}
+      {prefs.savedOn === 'station' && (
+        <p className="muted small">Ce poste est synchronisé avec un autre compte : votre disposition est gardée sur ce poste seulement.</p>
+      )}
+      <ul className="plain-list">
+        {candidates.map((c) => {
+          const preview = previewOf(c.menu, available, right);
+          return (
+            <li key={c.ref} className="model-choice-model" data-model={c.ref}>
+              <h3>
+                {c.name} {c.ref === 'essentiel' && <Badge tone="info">Conseillé pour débuter</Badge>}
+                {c.kind === 'team' && <Badge>Modèle d’équipe</Badge>}
+              </h3>
+              {preview.length > 0 ? (
+                <ul className="plain-list small">
+                  {preview.map((g) => (
+                    <li key={g.key}>
+                      <strong>{g.label}</strong> : {g.entries.map((e) => e.label).join(', ')}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="muted small">Ce modèle ne range pas le menu.</p>
+              )}
+              <Button variant={c.ref === 'essentiel' ? 'primary' : 'secondary'} disabled={disabled} onClick={() => void choose(c)}>
+                {`Choisir « ${c.name} »`}
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="muted small">« Toutes les rubriques », « Aide », votre compte et les alertes restent accessibles avec chaque modèle.</p>
+      <div className="menu-templates">
+        <Button variant="ghost" disabled={busy} onClick={onClose}>
+          Décider plus tard
+        </Button>
+      </div>
+    </section>
+  );
+}
