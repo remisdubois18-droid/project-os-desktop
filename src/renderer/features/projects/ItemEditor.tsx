@@ -20,6 +20,7 @@ import { StateBadge } from './StateBadge';
 import { ATTENDANCE_LABELS } from '../../components/attendance';
 import { callIfAllowed, permissionFor, type Permission } from '../../components/permissions';
 import { plural } from '../../components/text';
+import { FIELDS_HELP_TITLE, FieldsHelpModal, fieldsHelpApplies } from './fields-help';
 
 export type EditorTarget = { mode: 'create'; typeKey: string; preset?: { title?: string; fields?: Record<string, unknown> } } | { mode: 'edit'; itemId: string };
 
@@ -120,6 +121,8 @@ export function ItemEditor({
   const saveFirst = saveBeforeTransition(dirty, updateRight);
   const inFlight = useRef(false);
   const [confirmExit, setConfirmExit] = useState(false);
+  // « Comprendre les champs » (UI-05) : dialogue ouvert par-dessus la fiche — la saisie n'est ni perdue ni modifiée.
+  const [fieldsHelpOpen, setFieldsHelpOpen] = useState(false);
   /** « Enregistrer et fermer » proposé seulement si le formulaire est valide et le droit acquis (UI-02). */
   const canSave = type !== undefined && currentTitle.trim() !== '' && updateRight !== 'no' && (target.mode === 'create' || item !== null);
   /** Enregistre puis ferme ; l'appelant garde la fiche ouverte en cas d'échec. */
@@ -299,6 +302,15 @@ export function ItemEditor({
       {item?.deletedAt && <div className="banner banner-warning">Cet élément a été supprimé le {formatDateTime(item.deletedAt)}.</div>}
       <div className="editor">
         <form id="item-form" className="editor-main" onSubmit={save}>
+          {/* Aide au bon endroit (UI-05) : risques et lignes budgétaires — probabilité, impact, prévu, engagé,
+              réalisé. Le dialogue se superpose à la fiche ; la saisie en cours n'est ni perdue ni modifiée. */}
+          {fieldsHelpApplies(type) && (
+            <p className="fields-help-link">
+              <button type="button" className="link-button" onClick={() => setFieldsHelpOpen(true)}>
+                {FIELDS_HELP_TITLE}
+              </button>
+            </p>
+          )}
           {(ruleCheck.errors.length > 0 || ruleCheck.warnings.length > 0) && (
             <div className="rule-panel" role="status" aria-live="polite">
               {ruleCheck.errors.map((e) => (
@@ -487,6 +499,7 @@ export function ItemEditor({
         )}
       </div>
     </Modal>
+    {fieldsHelpOpen && <FieldsHelpModal type={type} method={method.definition} onClose={() => setFieldsHelpOpen(false)} />}
     {confirmExit && (
       <ConfirmClose
         onContinue={() => setConfirmExit(false)}
