@@ -111,14 +111,17 @@ export class BackendApp {
     this.opts = opts;
     this.settings = new AppSettingsStore(opts.settingsDir);
     this.modules = opts.modules ?? BACKEND_MODULES;
-    this.manager = new WorkspaceManager({
-      appVersion: opts.appVersion,
-      modules: this.modules,
-      ...(opts.clock ? { clock: opts.clock } : {}),
-    });
     // Coffre complet gardé dans cette seule fermeture : aucun champ ni aucune API ne l'expose ; chaque module reçoit son
     // propre contexte avec une vue limitée à ses clés `<id>/…` (revue du moment A du 2026-09-28, NOUVEAU-KLMN-10).
     const store = secrets ?? new MemorySecretStore();
+    this.manager = new WorkspaceManager({
+      appVersion: opts.appVersion,
+      modules: this.modules,
+      // SEC-01 : le crochet `beforeMigrate` reçoit la même vue scopée que le contexte du module
+      // (clé des sauvegardes automatiques dans le coffre du poste).
+      secretsForModule: (moduleId) => scopedSecrets(store, moduleId),
+      ...(opts.clock ? { clock: opts.clock } : {}),
+    });
     const contexts = new Map<BackendModule, ModuleContext>(
       this.modules.map((m) => [
         m,

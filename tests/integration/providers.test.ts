@@ -12,6 +12,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { ZipReader } from '../../src/backend/util/zip';
+import { decryptPayload } from '../../src/backend/modules/backup/crypto';
 import type { ProviderConfig } from '../../src/core/contracts/api/providers';
 import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -121,10 +122,12 @@ describe('coffre des secrets', () => {
     const backup = join(env.root, 'sauvegarde.zip');
     await app.call('backup.create', { destination: backup });
     const exported = join(env.root, 'export.json');
-    await app.call('backup.exportData', { destination: exported });
+    await app.call('backup.exportData', { destination: exported, password: 'mot-de-passe-de-test' });
     await app.call('workspace.close');
     for (const f of filesUnder(wsDir)) expect(readFileSync(f).includes(Buffer.from(KEY)), f).toBe(false);
+    // Export chiffré (SEC-01) : la clé n'apparaît ni dans l'enveloppe ni dans le contenu déchiffré.
     expect(readFileSync(exported).includes(Buffer.from(KEY))).toBe(false);
+    expect((await decryptPayload(exported, { password: 'mot-de-passe-de-test' })).plain.includes(Buffer.from(KEY))).toBe(false);
     const zip = ZipReader.open(backup);
     try {
       for (const e of zip.entries) expect(zip.read(e).includes(Buffer.from(KEY)), e.name).toBe(false);
@@ -283,8 +286,11 @@ describe('relance 1 (revue du moment C)', () => {
     const backup = join(env.root, 'sauvegarde.zip');
     await app.call('backup.create', { destination: backup });
     const exported = join(env.root, 'export.json');
-    await app.call('backup.exportData', { destination: exported });
+    await app.call('backup.exportData', { destination: exported, password: 'mot-de-passe-de-test' });
+    // Enveloppe POSENC et contenu déchiffré : aucun fragment de la clé (SEC-01).
     for (const f of fragments) expect(readFileSync(exported).includes(Buffer.from(f)), f).toBe(false);
+    const plain = (await decryptPayload(exported, { password: 'mot-de-passe-de-test' })).plain;
+    for (const f of fragments) expect(plain.includes(Buffer.from(f)), f).toBe(false);
     const zip = ZipReader.open(backup);
     try {
       for (const e of zip.entries) for (const f of fragments) expect(zip.read(e).includes(Buffer.from(f)), `${e.name} ${f}`).toBe(false);

@@ -9,6 +9,7 @@ import type { Actor, WorkspaceInfo } from '../../core/contracts/entities';
 import { newId } from '../../core/domain/ids';
 import { migrate, pendingMigrations, type ModuleMigrations } from '../db/migrations';
 import { SqliteDb, type Db } from '../db/sqlite';
+import type { SecretStore } from '../app/secrets';
 import type { BackendModule, BeforeMigrateStep } from '../modules/types';
 import { TEMP_SUFFIX, writeFileAtomic } from '../util/files';
 import { explainWorkspaceFsFailure } from './fs-failure';
@@ -43,6 +44,11 @@ export interface ManagerOptions {
   appVersion: string;
   modules: BackendModule[];
   clock?: Clock;
+  /**
+   * Coffre des secrets du poste, vue limitée au module demandé (même vue que `ModuleContext.secrets`) —
+   * passée au crochet `beforeMigrate` (`BeforeMigrateInput.secrets`, SEC-01 : clé des sauvegardes automatiques).
+   */
+  secretsForModule?: (moduleId: string) => SecretStore;
 }
 
 function readMeta(db: Db): Record<string, string> {
@@ -233,6 +239,7 @@ export class WorkspaceManager {
             pending,
             appVersion: this.opts.appVersion,
             progress: (step) => report(step),
+            ...(this.opts.secretsForModule ? { secrets: this.opts.secretsForModule(m.id) } : {}),
             ...(opts.signal ? { signal: opts.signal } : {}),
           });
         }

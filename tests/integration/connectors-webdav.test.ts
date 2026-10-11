@@ -16,6 +16,7 @@ import type { ConnectorAnalysis, SpreadsheetConfig, SyncChoices } from '../../sr
 import { CSV_BOM, csvLines, readCsvCell } from '../../src/core/domain/csv';
 import { dateStyles, decodeBytes, readSheet as readXlsxSheet, readTable, sharedStrings, workbookSheets } from '../../src/core/imports';
 import { ZipReader } from '../../src/backend/util/zip';
+import { decryptPayload } from '../../src/backend/modules/backup/crypto';
 import { startSimulatedWebdav, type SimulatedWebdav } from '../helpers/simulated/webdav-server';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -426,10 +427,12 @@ describe('relance 1 (revue du moment C)', () => {
     const backup = join(env.root, 'sauvegarde.zip');
     await app.call('backup.create', { destination: backup });
     const exported = join(env.root, 'export.json');
-    await app.call('backup.exportData', { destination: exported });
+    await app.call('backup.exportData', { destination: exported, password: 'mot-de-passe-de-test' });
     const visible = JSON.stringify([t, await app.call('connectors.syncs', { connectionId: c.id }), await app.call('history.list', { limit: 1000 }), await app.call('connectors.list')]);
     for (const fragment of [PASSWORD, PASSWORD.slice(0, 8), PASSWORD.slice(-8)]) expect(visible).not.toContain(fragment);
+    // Export chiffré (SEC-01) : le secret n'apparaît ni dans l'enveloppe ni dans le contenu déchiffré.
     expect(readFileSync(exported).includes(Buffer.from(PASSWORD))).toBe(false);
+    expect((await decryptPayload(exported, { password: 'mot-de-passe-de-test' })).plain.includes(Buffer.from(PASSWORD))).toBe(false);
     const zip = ZipReader.open(backup);
     try {
       for (const e of zip.entries) expect(zip.read(e).includes(Buffer.from(PASSWORD)), e.name).toBe(false);
