@@ -85,3 +85,27 @@
 - `tests/security/extensions/**` (17 fichiers), `api-guard`, `access-*`, `sync-*`, `secrets-*`, `backup*`, `capture-*`, `extensions-*`, `point-package`, `sync-contenus-point`.
 - e2e : `extensions-host.spec.ts` (échec explicite attendu sous Windows), `sync-epinglage`-réels, `coffre-restart`, `access-consequences`, `connectors-*`, `providers`, `recordings`.
 - Nouveaux tests de régression exigés par chaque chantier (échouer avant, passer après).
+
+## CH-90 — revue cryptographique indépendante POSENC/POSVAULT + fuzz (2026-10-12)
+
+Revue des formats maison (`crypto.ts`, `vault.ts`, `stream-zip.ts`) + batterie de fuzz déterministe
+(`tests/unit/backup-posenc-fuzz.test.ts`, 107 essais, graine fixe mulberry32, contrefacteur POSENC v1
+indépendant) : troncature à chaque offset, corruption octet par octet, en-têtes JSON hostiles,
+réordonnancement/suppression/duplication de blocs, même batterie sur `.posvault`, structure ZIP menteuse
+sur source déchiffrée. Verdicts par point : (1) nonce unique par écriture et par bloc — conforme ;
+(2) AAD en-tête+index+dernier — conforme ; (3) bornes d'en-tête avant KDF/allocation — conforme ;
+(4) oracle : message, code et coût identiques — conforme ; (5) stream-zip borné — conforme après
+corrections C-1/C-2 ; (6) coffre : verrouillage/scope/erreurs conformes — limites documentées C-5 à C-8 ;
+(7) frein = scrypt mesuré ~100 ms/essai, pas de plafond de tentatives — documenté C-6.
+
+| Constat | Titre | Gravité | Type | Emplacement | Statut |
+|---|---|---|---|---|---|
+| CH-90-C-1 | `PosencReader.chunks()` acceptait une position négative **silencieusement** (repli `subarray` → morceau vide/autre, pas d'erreur) ; `readAt`/`chunks` après `close()` levaient `EBADF` brut ; `readSync` en défaut propageait l'erreur brute | faible | démontrée (fuzz + reproduction) | `crypto.ts` | **corrigé** : bornes identiques à `readAt`, lecteur fermé → `PosError INTERNAL`, E/S → `invalidBody`/`invalidHeader` (tests (h)) |
+| CH-90-C-2 | `FileZipSource` : `chunks(-5)` → `RangeError` brut, lecture après `close()` → `EBADF`, `chunks`/`stream` sans borne `position+length ≤ size` | faible | démontrée | `stream-zip.ts` | **corrigé** : `checkRange` commun, `readSync` normalisé (`corrupted`), fermeture → `INTERNAL` (tests (h)) |
+| CH-90-C-3 | `closeSync(fd)` dans le `catch` d'ouverture pouvait masquer l'erreur d'origine si le descripteur est lui-même en défaut | info | défense | `crypto.ts` `open`/`openSync` | **corrigé** (try/catch) |
+| CH-90-C-4 | Cache des blocs déchiffrés ≤ 8 : jusqu'à ~512 Mio si `chunkBytes` 64 Mio sur un fichier hostile aux bornes — borné mais massif | info | défense en profondeur | `crypto.ts` `plainBlock` | inchangé (allocation bornée par le format ; lecteur local d'archives — noté) |
+| CH-90-C-5 | Acceptation « sans coffre » forgeable par écriture directe de `vault.json` (réglage du poste) — contournement de l'API et de son refus « coffre présent » | faible | **documentée** — modèle de menace | `vault.ts` `loadConfig` | risque accepté : poste compromis hors périmètre (`SEC01_MODELE_MENACES` §4) ; atténué par la trace `security.vault.risk_accepted`/`cleartext_backup` au journal de l'espace |
+| CH-90-C-6 | Aucune temporisation ni plafond de tentatives à `vault.unlock` : le frein est scrypt (~100 ms/essai mesuré) ; un attaquant copiant le fichier attaque hors-ligne où aucune tempo applicative ne tient | info | **documentée** | `vault.ts` `unlock` | assumé : protection du mot de passe ≥ 8 car. (contrat) ; option de délai progressif in-app laissée à une décision ultérieure |
+| CH-90-C-7 | `readPayload` refuse un coffre > 4 Mio **avant** authentification GCM (message distinct, même code `VALIDATION`) : distingue « gros fichier bien trame » — visible en clair, pas d'info sur le mot de passe | info | documentée | `vault.ts` `readPayload` | conforme : ordre refus-structurel avant coût de lecture est voulu |
+| CH-90-C-8 | Mot de passe et clé dérivée vivent dans le tas JS jusqu'au GC (chaînes immuables, aucune zeroisation possible ; la clé dérivée n'existe que pendant une opération) | info | documentée — limite Node.js | `vault.ts`, `crypto.ts` | hors portée applicative (modèle de menace) |
+| CH-90-C-9 | `create()` du coffre : `existsSync` puis tmp+rename — TOCTOU inter-processus (POSIX remplacerait un fichier apparu entre-temps) | info | documentée — mono-instance applicative supposée | `vault.ts` `writePayload` | hors portée (verrou d'instance Electron) |

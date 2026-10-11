@@ -381,21 +381,35 @@ export class FileZipSource implements ZipSource {
     this.fd = openSync(path, 'r');
   }
 
+  /** Mêmes bornes que `readAt` sur chaque voie de lecture : position/longueur hors du fichier = erreur, jamais d'octets ailleurs (revue CH-90). */
+  private checkRange(position: number, length: number): void {
+    if (this.closed) throw new PosError('INTERNAL', 'Cette source d’archive est fermée : rouvrez le fichier pour lire son contenu.');
+    if (position < 0 || length < 0 || position + length > this.size) throw corrupted('lecture hors des bornes du fichier');
+  }
+
   readAt(position: number, length: number): Buffer {
+    this.checkRange(position, length);
     return readAt(this.fd, this.size, position, length);
   }
 
   stream(position: number, length: number): AsyncIterable<Buffer> {
+    this.checkRange(position, length);
     if (length === 0) return (async function* () {})();
     // Flux dédié (descripteur propre au flux) : la position partagée conviendrait mal aux lectures concurrentes.
     return createReadStream(this.path, { start: position, end: position + length - 1, highWaterMark: CHUNK });
   }
 
   *chunks(position: number, length: number): Iterable<Buffer> {
+    this.checkRange(position, length);
     const buf = Buffer.allocUnsafe(CHUNK);
     let done = 0;
     while (done < length) {
-      const n = readSync(this.fd, buf, 0, Math.min(CHUNK, length - done), position + done);
+      let n: number;
+      try {
+        n = readSync(this.fd, buf, 0, Math.min(CHUNK, length - done), position + done);
+      } catch (e) {
+        throw corrupted(`lecture impossible : ${e instanceof Error ? e.message : String(e)}`);
+      }
       if (n === 0) throw corrupted('fin de fichier inattendue à la relecture');
       done += n;
       yield buf.subarray(0, n);
@@ -520,7 +534,12 @@ function readAt(fd: number, fileSize: number, position: number, length: number):
   const buf = Buffer.alloc(length);
   let done = 0;
   while (done < length) {
-    const n = readSync(fd, buf, done, length - done, position + done);
+    let n: number;
+    try {
+      n = readSync(fd, buf, done, length - done, position + done);
+    } catch (e) {
+      throw corrupted(`lecture impossible : ${e instanceof Error ? e.message : String(e)}`);
+    }
     if (n === 0) throw corrupted('fin de fichier inattendue');
     done += n;
   }
@@ -643,7 +662,12 @@ export function* readRangeChunks(path: string, position: number, length: number)
     const buf = Buffer.allocUnsafe(CHUNK);
     let done = 0;
     while (done < length) {
-      const n = readSync(fd, buf, 0, Math.min(CHUNK, length - done), position + done);
+      let n: number;
+      try {
+        n = readSync(fd, buf, 0, Math.min(CHUNK, length - done), position + done);
+      } catch (e) {
+        throw corrupted(`lecture impossible : ${e instanceof Error ? e.message : String(e)}`);
+      }
       if (n === 0) throw corrupted('fin de fichier inattendue à la relecture');
       done += n;
       yield buf.subarray(0, n);
