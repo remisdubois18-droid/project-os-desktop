@@ -53,11 +53,15 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   await expect(dialog).toBeHidden();
   await expect(row).toContainText('Recenser les besoins des services');
 
-  // Sauvegarde depuis l'écran, avec le dialogue d'enregistrement simulé.
+  // Sauvegarde depuis l'écran, avec le dialogue d'enregistrement simulé : mot de passe + confirmation (SEC-01).
+  const PW = 'mot-de-passe-e2e';
   await page.getByRole('button', { name: 'Sauvegarde et restauration' }).click();
   await expect(page.getByRole('heading', { name: 'Sauvegarde et restauration', level: 1 })).toBeVisible();
   await stubDialogs(app, { save: archive });
-  await page.getByRole('button', { name: 'Créer une sauvegarde…' }).click();
+  const saveCard = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Sauvegarder cet espace' }) });
+  await saveCard.getByLabel('Mot de passe de la sauvegarde').fill(PW);
+  await saveCard.getByLabel('Confirmation').fill(PW);
+  await saveCard.getByRole('button', { name: 'Créer une sauvegarde…' }).click();
   await expect(page.getByRole('heading', { name: 'Sauvegarde créée et vérifiée' })).toBeVisible();
   await expect(page.locator('.backup-result')).toContainText(archive);
   await expect(page.locator('.backup-result')).toContainText('1 projet, 1 objet');
@@ -65,9 +69,13 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   expect(readdirSync(sorties)).toEqual(['Espace DSI.posbackup']);
   await shot(page, 'a-01-sauvegarde');
 
-  // Vérification d'une archive valide, puis refus explicite d'un fichier qui n'est pas une sauvegarde.
+  // Vérification d'une archive valide : l'enveloppe chiffrée demande son mot de passe, puis s'ouvre.
   await stubDialogs(app, { open: archive });
   await page.getByRole('button', { name: 'Vérifier une sauvegarde…' }).click();
+  const pwCard = page.getByRole('heading', { name: 'Mot de passe requis' });
+  await expect(pwCard).toBeVisible();
+  await page.getByLabel('Mot de passe du fichier chiffré').fill(PW);
+  await page.getByRole('button', { name: 'Vérifier', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Sauvegarde valide' })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Contrôles réalisés' })).toContainText('Empreintes SHA-256 conformes');
   const garbage = join(sorties, 'faux.posbackup');
@@ -92,6 +100,9 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   const restore = page.getByRole('dialog', { name: 'Restaurer une sauvegarde' });
   await stubDialogs(app, { open: archive });
   await restore.getByRole('button', { name: 'Parcourir…' }).first().click();
+  // Enveloppe chiffrée : le mot de passe est exigé avant la vérification.
+  await restore.getByLabel('Mot de passe de la sauvegarde').fill(PW);
+  await restore.getByRole('button', { name: 'Vérifier la sauvegarde' }).click();
   await expect(restore.getByText('Sauvegarde valide.')).toBeVisible();
   await expect(restore).toContainText('Camille Test');
   const target = join(poste2.root, 'restaurations', 'Espace DSI');
@@ -157,7 +168,11 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   const csv = join(poste2.root, 'journal2.csv');
   await stubDialogs(app, { save: csv });
   await page.getByRole('button', { name: 'Exporter en CSV…' }).click();
-  await expect(page.getByText('Journal exporté : 1 événement')).toBeVisible();
+  // Export CSV toujours chiffré (SEC-01) : mot de passe + confirmation demandés avant l'écriture.
+  await page.getByLabel('Mot de passe de l’export', { exact: true }).fill(PW);
+  await page.getByLabel('Confirmation', { exact: true }).fill(PW);
+  await page.getByRole('button', { name: 'Exporter', exact: true }).click();
+  await expect(page.getByText('Journal exporté (chiffré) : 1 événement')).toBeVisible();
   expect(existsSync(csv)).toBe(true);
   await app.close();
 
@@ -175,6 +190,8 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   const restoreCopy = page.getByRole('dialog', { name: 'Restaurer une sauvegarde' });
   await stubDialogs(app, { open: archive });
   await restoreCopy.getByRole('button', { name: 'Parcourir…' }).first().click();
+  await restoreCopy.getByLabel('Mot de passe de la sauvegarde').fill(PW);
+  await restoreCopy.getByRole('button', { name: 'Vérifier la sauvegarde' }).click();
   await expect(restoreCopy.getByText('Sauvegarde valide.')).toBeVisible();
   const copyTarget = join(poste2.root, 'restaurations', 'Espace DSI copie');
   await restoreCopy.getByLabel('Dossier du nouvel espace').fill(copyTarget);

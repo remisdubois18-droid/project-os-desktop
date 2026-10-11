@@ -289,7 +289,7 @@ describe('concordance du poste d’origine (LK3-3, LK3-4)', () => {
   it('E24 : un export des données après l’archive ne fait pas refuser l’inscription', async () => {
     const s = await setup({ registerA: false, withB: false });
     mkdirSync(join(root, 'sorties'));
-    await s.a.call('backup.exportData', { destination: join(root, 'sorties', 'export.json') });
+    await s.a.call('backup.exportData', { destination: join(root, 'sorties', 'export.json'), password: 'mot-de-passe-de-test' });
     expect((await s.a.call('sync.register')).node).toMatchObject({ state: 'registered' });
   });
 

@@ -20,6 +20,9 @@ import { BackendApp } from '../../src/backend/app/backend-app';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule } from '../../src/backend/modules/types';
 
+/** Mot de passe des archives `.posbackup` de l'essai (chiffrement obligatoire, SEC-01). */
+const PW = 'mot-de-passe-de-test';
+
 const roots: string[] = [];
 const apps: BackendApp[] = [];
 afterEach(() => {
@@ -82,13 +85,13 @@ async function populated(r: string, mb = 48) {
 const CHILD_SOURCE = `
 import { BackendApp } from './src/backend/app/backend-app';
 import { BACKEND_MODULES } from './src/backend/modules/registry';
-const [mode, settingsDir, a, b] = process.argv.slice(2);
+const [mode, settingsDir, a, b, pw] = process.argv.slice(2);
 const demo = { id: 'demo', migrations: [{ id: 'demo.0001_table', description: 'x', up: (db: any) => db.exec('CREATE TABLE demo_x (id TEXT)') }] };
 const app = new BackendApp({ settingsDir, appName: 'Project OS', appVersion: '0.0.0-test', platform: process.platform, desktop: false,
   defaultWorkspacesDir: settingsDir, defaultUserName: 'Enfant', modules: mode === 'open-migrate' ? [...BACKEND_MODULES, demo] : BACKEND_MODULES });
 async function main() {
-  if (mode === 'create') { await app.call('workspace.open', { directory: a }); await app.call('backup.create', { destination: b }); }
-  if (mode === 'restore') await app.call('backup.restore', { path: a, directory: b });
+  if (mode === 'create') { await app.call('workspace.open', { directory: a }); await app.call('backup.create', { destination: b, password: pw }); }
+  if (mode === 'restore') await app.call('backup.restore', { path: a, directory: b, password: pw });
   if (mode === 'open-migrate') await app.call('workspace.open', { directory: a });
   process.stdout.write('TERMINE');
 }
@@ -172,7 +175,7 @@ describe('arrêt brutal pendant une opération (processus tué)', () => {
     const sorties = join(r, 'sorties');
     const dest = join(sorties, 'espace.posbackup');
 
-    await runAndKill(['create', join(r, 'reglages-enfant'), dir, dest], () => tempDirs(sorties, '.posbackup-en-cours-').some((t) => bytesUnder(join(sorties, t)) > 4 * 1024 * 1024));
+    await runAndKill(['create', join(r, 'reglages-enfant'), dir, dest, PW], () => tempDirs(sorties, '.posbackup-en-cours-').some((t) => bytesUnder(join(sorties, t)) > 4 * 1024 * 1024));
     // Jamais de fichier de sauvegarde à la destination tant qu'il n'est pas complet et relu.
     expect(existsSync(dest)).toBe(false);
     expect(tempDirs(sorties, '.posbackup-en-cours-')).toHaveLength(1);
@@ -180,22 +183,22 @@ describe('arrêt brutal pendant une opération (processus tué)', () => {
     // Relance : l'espace (verrou orphelin repris) et la sauvegarde fonctionnent ; les restes sont supprimés.
     const again = makeApp(r, 'poste1');
     await again.call('workspace.open', { directory: dir });
-    const info = await again.call('backup.create', { destination: dest });
+    const info = await again.call('backup.create', { destination: dest, password: PW });
     expect(info.summary.files).toBe(1);
     expect(readdirSync(sorties)).toEqual(['espace.posbackup']);
-    await expect(again.call('backup.inspect', { path: dest })).resolves.toMatchObject({ valid: true });
+    await expect(again.call('backup.inspect', { path: dest, password: PW })).resolves.toMatchObject({ valid: true });
   });
 
   it('restauration interrompue : pas d’espace à la cible, dossier temporaire non ouvrable ; nouvelle restauration propre', async () => {
     const r = root();
     const { app, projectId } = await populated(r);
     const archive = join(r, 'sorties', 'espace.posbackup');
-    await app.call('backup.create', { destination: archive });
+    await app.call('backup.create', { destination: archive, password: PW });
     app.dispose();
     const parent = join(r, 'restaurations');
     const target = join(parent, 'Espace restauré');
 
-    await runAndKill(['restore', join(r, 'reglages-enfant'), archive, target], () =>
+    await runAndKill(['restore', join(r, 'reglages-enfant'), archive, target, PW], () =>
       tempDirs(parent, '.Espace restauré.restauration-').some((t) => bytesUnder(join(parent, t)) > 8 * 1024 * 1024),
     );
     expect(existsSync(target)).toBe(false);
@@ -205,7 +208,7 @@ describe('arrêt brutal pendant une opération (processus tué)', () => {
     const other = makeApp(r, 'poste2');
     await expect(other.call('workspace.open', { directory: join(parent, leftovers[0]!) })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID' });
 
-    const restored = await other.call('backup.restore', { path: archive, directory: target });
+    const restored = await other.call('backup.restore', { path: archive, directory: target, password: PW });
     expect(restored.directory).toBe(target);
     expect(readdirSync(parent)).toEqual(['Espace restauré']);
     await other.call('workspace.open', { directory: target });
@@ -246,7 +249,7 @@ describe('espace ouvert préservé pendant les opérations longues', () => {
     const r = root();
     const { app, projectId } = await populated(r);
     const dest = join(r, 'sorties', 'pendant.posbackup');
-    const running = app.call('backup.create', { destination: dest });
+    const running = app.call('backup.create', { destination: dest, password: PW });
     // Écritures et lectures servies pendant la sauvegarde (l'interface n'est pas figée).
     let servedWhileRunning = 0;
     for (let i = 0; i < 3; i++) {
@@ -254,7 +257,7 @@ describe('espace ouvert préservé pendant les opérations longues', () => {
       if (await app.call('backup.progress')) servedWhileRunning++;
     }
     expect(servedWhileRunning).toBeGreaterThan(0);
-    await expect(app.call('backup.create', { destination: join(r, 'sorties', 'seconde.posbackup') })).rejects.toMatchObject({ code: 'CONFLICT' });
+    await expect(app.call('backup.create', { destination: join(r, 'sorties', 'seconde.posbackup'), password: PW })).rejects.toMatchObject({ code: 'CONFLICT' });
     const info = await running;
     expect(info.summary.items).toBe(1);
     expect(await app.call('backup.progress')).toBeNull();
@@ -266,12 +269,12 @@ describe('espace ouvert préservé pendant les opérations longues', () => {
     const r = root();
     const { app, dir, projectId } = await populated(r);
     const dest = join(r, 'sorties', 'fermeture.posbackup');
-    const running = app.call('backup.create', { destination: dest });
+    const running = app.call('backup.create', { destination: dest, password: PW });
     while (!(await app.call('backup.progress'))?.doneBytes) await new Promise((x) => setTimeout(x, 1));
     await app.call('workspace.close');
     const info = await running;
     expect(info.summary.items).toBe(1);
-    await expect(app.call('backup.inspect', { path: dest })).resolves.toMatchObject({ valid: true });
+    await expect(app.call('backup.inspect', { path: dest, password: PW })).resolves.toMatchObject({ valid: true });
     await app.call('workspace.open', { directory: dir });
     expect((await app.call('items.list', { projectId })).map((i) => i.title)).toEqual(['Avant interruption']);
     // Pas d'inscription de la sauvegarde au journal : l'espace était fermé à la fin de l'opération.
@@ -282,10 +285,10 @@ describe('espace ouvert préservé pendant les opérations longues', () => {
     const r = root();
     const { app, projectId } = await populated(r);
     const archive = join(r, 'sorties', 'espace.posbackup');
-    await app.call('backup.create', { destination: archive });
+    await app.call('backup.create', { destination: archive, password: PW });
     const eventsBefore = await app.call('history.list', { limit: 1000 });
     const parent = join(r, 'restaurations');
-    const running = app.call('backup.restore', { path: archive, directory: join(parent, 'Copie') });
+    const running = app.call('backup.restore', { path: archive, directory: join(parent, 'Copie'), password: PW });
     while (!(await app.call('backup.progress'))?.doneBytes) await new Promise((x) => setTimeout(x, 1));
     expect(await app.call('backup.cancel')).toEqual({ cancelled: true });
     await expect(running).rejects.toMatchObject({ code: 'CANCELLED', details: { cancelled: true } });

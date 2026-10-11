@@ -1,0 +1,622 @@
+/**
+ * Format chiffré « POSENC » des fichiers de données qui quittent l'espace (CH-85 / SEC-01, constats
+ * D-4 et E-6) : `.posbackup` manuelles, export JSON (`backup.exportData`), export CSV du journal
+ * (`backup.auditExportCsv`) et sauvegardes automatiques avant migration.
+ *
+ * Format v1 (voir `docs/formats/POSENC.md`) :
+ *
+ * - ligne 1 (terminée par `\n`) : en-tête JSON **en clair** qui déclare `format`, version, genre
+ *   (`kind`), paramètres KDF scrypt (`N`, `r`, `p`, sel base64), algorithme de chiffrement
+ *   (AES-256-GCM), taille des blocs en clair et préfixe de nonce base64 ; peut contenir `keyId`
+ *   (référence d'une clé gardée dans le coffre du poste, jamais la clé) et `documentation`
+ *   (rappel de spécification pour un déchiffrement tiers) ;
+ * - corps : blocs `[uint32 LE longueur][chiffré + étiquette GCM 16 octets]` ; le nonce du bloc `i`
+ *   est `préfixe 4 octets || index 8 octets gros-boutien` ; la donnée authentifiée (AAD) lie
+ *   l'en-tête exacte, l'index du bloc et le marqueur « dernier bloc ».
+ *
+ * Tout ce qui relève du mot de passe est borné à l'ouverture : version et algorithmes exacts,
+ * `N ≤ 2^20`, `r ≤ 8`, `p ≤ 8`, mémoire KDF plafonnée, `chunkBytes ≤ 64 Mio`, sel 16 à 64 octets.
+ * Chaque bloc authentifié rend un mauvais mot de passe, une troncature ou une falsification
+ * indiscernables : **un seul message** « mot de passe incorrect ou fichier modifié/endommagé »,
+ * jamais l'erreur brute de la bibliothèque de chiffrement. Les entrées non conformes rendent
+ * `PosError('VALIDATION', …)`.
+ */
+import { randomBytes, scrypt, scryptSync, createCipheriv, createDecipheriv } from 'node:crypto';
+import { closeSync, fstatSync, fsyncSync, openSync, readSync, writeSync } from 'node:fs';
+import { promisify } from 'node:util';
+import { PosError } from '../../../core/contracts/errors';
+
+/* ------------------------------------------------------------------ constantes du format */
+
+export const POSENC_FORMAT = 'project-os/encrypted';
+export const POSENC_VERSION = 1;
+export const POSENC_KINDS = ['posbackup', 'export', 'audit-csv'] as const;
+export type PosencKind = (typeof POSENC_KINDS)[number];
+
+/** Paramètres KDF émis (scrypt). */
+export const POSENC_KDF = { N: 2 ** 15, r: 8, p: 1, saltBytes: 16 } as const;
+/** Taille d'un bloc en clair à l'écriture. */
+export const POSENC_CHUNK_BYTES = 4 * 1024 * 1024;
+const NONCE_PREFIX_BYTES = 4;
+const GCM_TAG_BYTES = 16;
+
+/* Bornes de validation à l'ouverture (anti en-tête hostile : aucune allocation ni KDF démesuré). */
+export const POSENC_LIMITS = {
+  headerBytes: 64 * 1024,
+  kdfN: 2 ** 20,
+  kdfR: 8,
+  kdfP: 8,
+  /** Mémoire maximale autorisée pour le KDF (scrypt ≈ 128·N·r + marge) : au-delà, refus. */
+  kdfMaxMem: 512 * 1024 * 1024,
+  saltMin: 16,
+  saltMax: 64,
+  chunkBytes: 64 * 1024 * 1024,
+} as const;
+
+/** Forme autorisée d'un `keyId` (la clé elle-même ne figure jamais dans le fichier). */
+const KEY_ID_PATTERN = /^[A-Za-z0-9._:@-]{1,200}$/;
+
+const DOC =
+  'project-os/encrypted v1 — ligne 1 : en-tête JSON ; corps : blocs [uint32 LE longueur][AES-256-GCM(clé scrypt, nonce = préfixe||index BE)] ; AAD = en-tête || index || dernier.';
+
+/* ------------------------------------------------------------------ erreurs normalisées */
+
+/** En-tête ou paramètres hors des bornes du format. */
+const invalidHeader = (detail: string) =>
+  new PosError('VALIDATION', 'Ce fichier chiffré n’est pas un fichier Project OS valide ou il est endommagé.', { detail });
+
+/** Corps incohérent (bloc hors bornes, fin de fichier inattendue, bloc intermédiaire incomplet). */
+const invalidBody = (detail: string) =>
+  new PosError('VALIDATION', 'Mot de passe incorrect ou fichier modifié/endommagé.', { detail });
+
+/** Mot de passe faux, étiquette d'authentification invalide ou contenu altéré : un seul message. */
+export const invalidKey = () =>
+  new PosError('VALIDATION', 'Mot de passe incorrect ou fichier modifié/endommagé.', { decryptionFailed: true });
+
+/** Le fichier est chiffré et aucun mot de passe n'a été fourni (interface : demander puis réessayer). */
+export const passwordRequired = () =>
+  new PosError('VALIDATION', 'Ce fichier est chiffré : indiquez son mot de passe.', { passwordRequired: true });
+
+/** Sauvegarde automatique dont la clé d'espace n'est pas dans le coffre de ce poste. */
+export const keyMissing = () =>
+  new PosError('VALIDATION', 'Sauvegarde automatique chiffrée, clé absente du coffre de ce poste : elle ne peut pas être lue ici.', {
+    keyMissing: true,
+  });
+
+/* ------------------------------------------------------------------ en-tête */
+
+export interface PosencHeader {
+  format: typeof POSENC_FORMAT;
+  v: typeof POSENC_VERSION;
+  kind: PosencKind;
+  kdf: { algo: 'scrypt'; N: number; r: number; p: number; salt: string };
+  cipher: { algo: 'aes-256-gcm'; chunkBytes: number; noncePrefix: string };
+  keyId?: string;
+  documentation: string;
+}
+
+const record = (v: unknown): Record<string, unknown> | null =>
+  v !== null && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+
+const int = (v: unknown): number | null => (typeof v === 'number' && Number.isInteger(v) ? v : null);
+
+/**
+ * Valide la forme et les bornes d'une en-tête analysée. Toute entorse à la forme attendue est refusée
+ * (`VALIDATION`) ; les champs supplémentaires sont tolérés (liés par l'AAD).
+ */
+function validateHeader(raw: unknown): PosencHeader {
+  const h = record(raw);
+  if (!h || h.format !== POSENC_FORMAT) throw invalidHeader('en-tête absente ou format inconnu');
+  if (h.v !== POSENC_VERSION) throw invalidHeader(`version ${String(h.v)} non prise en charge`);
+  if (!POSENC_KINDS.includes(h.kind as PosencKind)) throw invalidHeader('genre de fichier inconnu');
+  const kdf = record(h.kdf);
+  const cipher = record(h.cipher);
+  if (!kdf || kdf.algo !== 'scrypt') throw invalidHeader('algorithme KDF non pris en charge');
+  const N = int(kdf.N);
+  const r = int(kdf.r);
+  const p = int(kdf.p);
+  if (N === null || N <= 0 || N > POSENC_LIMITS.kdfN || (N & (N - 1)) !== 0) throw invalidHeader('paramètre N du KDF hors bornes');
+  if (r === null || r <= 0 || r > POSENC_LIMITS.kdfR) throw invalidHeader('paramètre r du KDF hors bornes');
+  if (p === null || p <= 0 || p > POSENC_LIMITS.kdfP) throw invalidHeader('paramètre p du KDF hors bornes');
+  if (typeof kdf.salt !== 'string') throw invalidHeader('sel KDF absent');
+  const salt = Buffer.from(kdf.salt, 'base64');
+  if (salt.length < POSENC_LIMITS.saltMin || salt.length > POSENC_LIMITS.saltMax || salt.toString('base64') !== kdf.salt) {
+    throw invalidHeader('sel KDF invalide');
+  }
+  if (!cipher || cipher.algo !== 'aes-256-gcm') throw invalidHeader('algorithme de chiffrement non pris en charge');
+  const chunkBytes = int(cipher.chunkBytes);
+  if (chunkBytes === null || chunkBytes <= 0 || chunkBytes > POSENC_LIMITS.chunkBytes) {
+    throw invalidHeader('taille de bloc hors bornes');
+  }
+  if (typeof cipher.noncePrefix !== 'string') throw invalidHeader('préfixe de nonce absent');
+  const noncePrefix = Buffer.from(cipher.noncePrefix, 'base64');
+  if (noncePrefix.length !== NONCE_PREFIX_BYTES || noncePrefix.toString('base64') !== cipher.noncePrefix) {
+    throw invalidHeader('préfixe de nonce invalide');
+  }
+  const keyId = h.keyId;
+  if (keyId !== undefined && (typeof keyId !== 'string' || !KEY_ID_PATTERN.test(keyId))) throw invalidHeader('keyId invalide');
+  const header: PosencHeader = {
+    format: POSENC_FORMAT,
+    v: POSENC_VERSION,
+    kind: h.kind as PosencKind,
+    kdf: { algo: 'scrypt', N, r, p, salt: kdf.salt },
+    cipher: { algo: 'aes-256-gcm', chunkBytes, noncePrefix: cipher.noncePrefix },
+    documentation: typeof h.documentation === 'string' ? h.documentation : '',
+    ...(typeof keyId === 'string' ? { keyId } : {}),
+  };
+  return header;
+}
+
+/** Préfixe écrit par cette version : détection rapide avant analyse complète. */
+const POSENC_PREFIX = `{"format":"${POSENC_FORMAT}"`;
+
+/**
+ * Lit la première ligne (en-tête) d'un fichier candidat POSENC.
+ * Rend `{ header, line }` quand la ligne déclare notre format ; `null` pour un fichier qui ne le
+ * déclare pas (archive ZIP héritée, autre contenu) ; lève `VALIDATION` pour une en-tête reconnue
+ * mais non conforme ou tronquée.
+ */
+export function readPosencHeader(fd: number): { header: PosencHeader; line: Buffer } | null {
+  const probe = Buffer.allocUnsafe(POSENC_LIMITS.headerBytes);
+  const n = readSync(fd, probe, 0, POSENC_LIMITS.headerBytes, 0);
+  if (n === 0) return null;
+  const buf = probe.subarray(0, n);
+  const end = buf.indexOf(0x0a);
+  const startsPosenc = buf.subarray(0, Math.min(buf.length, POSENC_PREFIX.length)).toString('utf8').startsWith(POSENC_PREFIX);
+  let parsed: unknown = null;
+  if (end >= 0) {
+    const text = buf.subarray(0, end).toString('utf8');
+    if (text.trimStart().startsWith('{')) {
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        if (startsPosenc) throw invalidHeader('en-tête illisible');
+        return null;
+      }
+    }
+  } else if (startsPosenc) {
+    throw invalidHeader(n === POSENC_LIMITS.headerBytes ? 'en-tête trop grande' : 'fichier tronqué avant la fin de l’en-tête');
+  }
+  const obj = record(parsed);
+  if (!obj || obj.format !== POSENC_FORMAT) return null;
+  return { header: validateHeader(obj), line: Buffer.from(buf.subarray(0, end + 1)) };
+}
+
+/** Détecte un fichier POSENC sans l'ouvrir (en-tête analysée et validée). `null` sinon. */
+export function peekPosencHeader(path: string): PosencHeader | null {
+  const fd = openSync(path, 'r');
+  try {
+    return readPosencHeader(fd)?.header ?? null;
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/* ------------------------------------------------------------------ chiffrement */
+
+const u64be = (n: number): Buffer => {
+  const b = Buffer.alloc(8);
+  b.writeBigUInt64BE(BigInt(n));
+  return b;
+};
+
+const scryptAsync = promisify(scrypt) as (password: string, salt: Buffer, keylen: number, options: { N: number; r: number; p: number; maxmem: number }) => Promise<Buffer<ArrayBufferLike>>;
+
+function deriveKeySync(password: string, header: PosencHeader): Buffer {
+  try {
+    return scryptSync(password, Buffer.from(header.kdf.salt, 'base64'), 32, {
+      N: header.kdf.N,
+      r: header.kdf.r,
+      p: header.kdf.p,
+      maxmem: POSENC_LIMITS.kdfMaxMem,
+    });
+  } catch (e) {
+    throw invalidHeader(`paramètres KDF impossibles sur ce poste : ${e instanceof Error ? e.message : String(e)}`);
+  }
+}
+
+async function deriveKey(password: string, header: PosencHeader): Promise<Buffer> {
+  try {
+    return await scryptAsync(password, Buffer.from(header.kdf.salt, 'base64'), 32, {
+      N: header.kdf.N,
+      r: header.kdf.r,
+      p: header.kdf.p,
+      maxmem: POSENC_LIMITS.kdfMaxMem,
+    });
+  } catch (e) {
+    throw invalidHeader(`paramètres KDF impossibles sur ce poste : ${e instanceof Error ? e.message : String(e)}`);
+  }
+}
+
+/** Options d'écriture : `password` est la matière de la clé (mot de passe choisi ou clé d'espace). */
+export interface PosencEncryptOptions {
+  kind: PosencKind;
+  password: string;
+  /** Référence d'une clé gardée dans le coffre du poste (sauvegardes automatiques) ; jamais la clé. */
+  keyId?: string;
+}
+
+/** Chiffre un flux d'octets vers la trame POSENC : `headerLine` puis `update()`/`final()`. */
+export class PosencEncryptor {
+  readonly header: PosencHeader;
+  /** Ligne d'en-tête à écrire en premier (terminée par `\n`, liée par l'AAD de chaque bloc). */
+  readonly headerLine: Buffer;
+  private readonly key: Buffer;
+  private readonly salt: Buffer;
+  private readonly noncePrefix: Buffer;
+  /** Octets en clair en attente d'un bloc complet : file de segments (concaténer à chaque appel serait O(n²)). */
+  private pending: Buffer[] = [];
+  private pendingLen = 0;
+  private index = 0;
+  private sealed = false;
+
+  constructor(opts: PosencEncryptOptions) {
+    this.salt = randomBytes(POSENC_KDF.saltBytes);
+    this.noncePrefix = randomBytes(NONCE_PREFIX_BYTES);
+    this.header = {
+      format: POSENC_FORMAT,
+      v: POSENC_VERSION,
+      kind: opts.kind,
+      kdf: { algo: 'scrypt', N: POSENC_KDF.N, r: POSENC_KDF.r, p: POSENC_KDF.p, salt: this.salt.toString('base64') },
+      cipher: { algo: 'aes-256-gcm', chunkBytes: POSENC_CHUNK_BYTES, noncePrefix: this.noncePrefix.toString('base64') },
+      ...(opts.keyId !== undefined ? { keyId: opts.keyId } : {}),
+      documentation: DOC,
+    };
+    this.headerLine = Buffer.from(`${JSON.stringify(this.header)}\n`, 'utf8');
+    this.key = deriveKeySync(opts.password, this.header);
+  }
+
+  private aad(index: number, last: boolean): Buffer {
+    return Buffer.concat([this.headerLine, u64be(index), Buffer.from([last ? 1 : 0])]);
+  }
+
+  private nonce(index: number): Buffer {
+    return Buffer.concat([this.noncePrefix, u64be(index)]);
+  }
+
+  private seal(plain: Buffer, last: boolean): Buffer {
+    const cipher = createCipheriv('aes-256-gcm', this.key, this.nonce(this.index), { authTagLength: GCM_TAG_BYTES });
+    cipher.setAAD(this.aad(this.index, last));
+    const body = Buffer.concat([cipher.update(plain), cipher.final()]);
+    const tag = cipher.getAuthTag();
+    const len = Buffer.alloc(4);
+    len.writeUInt32LE(body.length + GCM_TAG_BYTES, 0);
+    this.index += 1;
+    return Buffer.concat([len, body, tag]);
+  }
+
+  /** Consomme `n` octets en tête de la file d'attente (une seule concaténation par bloc émis). */
+  private takePending(n: number): Buffer {
+    const out = Buffer.allocUnsafe(n);
+    let done = 0;
+    while (done < n) {
+      const head = this.pending[0]!;
+      const take = Math.min(head.length, n - done);
+      head.copy(out, done, 0, take);
+      done += take;
+      if (take === head.length) this.pending.shift();
+      else this.pending[0] = head.subarray(take);
+    }
+    this.pendingLen -= n;
+    return out;
+  }
+
+  /** Chiffre un bout de flux ; rend les blocs complets (non terminaux) à écrire, sinon `[]`. */
+  update(data: Buffer): Buffer {
+    if (this.sealed) throw new Error('POSENC : flux déjà terminé');
+    if (data.length === 0) return Buffer.alloc(0);
+    this.pending.push(data);
+    this.pendingLen += data.length;
+    const out: Buffer[] = [];
+    // Garde le dernier bloc plein en réserve : seul `final()` sait le marquer « dernier ».
+    while (this.pendingLen > POSENC_CHUNK_BYTES) {
+      out.push(this.seal(this.takePending(POSENC_CHUNK_BYTES), false));
+    }
+    return out.length === 0 ? Buffer.alloc(0) : Buffer.concat(out);
+  }
+
+  /** Termine le flux : un bloc « dernier » même si le reste est vide (au moins un bloc au corps). */
+  final(): Buffer {
+    if (this.sealed) throw new Error('POSENC : flux déjà terminé');
+    this.sealed = true;
+    const out = this.seal(this.takePending(this.pendingLen), true);
+    return out;
+  }
+}
+
+/** Chiffre un contenu complet déjà en mémoire (export JSON, CSV) : en-tête + corps complet. */
+export function encryptPayload(kind: PosencKind, password: string, data: Buffer, keyId?: string): Buffer {
+  const enc = new PosencEncryptor({ kind, password, ...(keyId !== undefined ? { keyId } : {}) });
+  return Buffer.concat([enc.headerLine, enc.update(data), enc.final()]);
+}
+
+/* ------------------------------------------------------------------ déchiffrement */
+
+export interface PosencKeySource {
+  /** Mot de passe saisi ; prioritaire sur la résolution de `keyId`. */
+  password?: string;
+  /** Résout la matière d'une clé d'espace depuis le coffre ; `null` si absente. */
+  resolveKey?: (keyId: string) => string | null | Promise<string | null>;
+}
+
+interface Block {
+  /** Position du chiffré (après ses 4 octets de longueur). */
+  offset: number;
+  /** Octets chiffrés + étiquette. */
+  length: number;
+  /** Position du bloc en clair dans le contenu. */
+  plainOffset: number;
+}
+
+/**
+ * Source d'octets en clair d'un fichier POSENC, positionnelle et en flux (`ZipSource` de
+ * `stream-zip.ts`). La clé est dérivée une fois à l'ouverture ; chaque bloc est authentifié au
+ * déchiffrement : toute erreur rend « mot de passe incorrect ou fichier modifié/endommagé ».
+ */
+export class PosencReader {
+  private readonly cache = new Map<number, Buffer>();
+  private closed = false;
+
+  private constructor(
+    readonly path: string,
+    private readonly fd: number,
+    readonly header: PosencHeader,
+    private readonly headerLine: Buffer,
+    private readonly key: Buffer,
+    private readonly blocks: Block[],
+    /** Taille du contenu en clair (ZIP déchiffré). */
+    readonly size: number,
+  ) {}
+
+  /**
+   * Ouvre un fichier POSENC : en-tête validée, matière de clé résolue (mot de passe ou `keyId`
+   * résolu par le coffre) et trame des blocs contrôlée — sans déchiffrer.
+   */
+  static async open(path: string, opts: PosencKeySource = {}): Promise<PosencReader> {
+    let fd: number;
+    try {
+      fd = openSync(path, 'r');
+    } catch (e) {
+      throw new PosError('NOT_FOUND', 'Le fichier de sauvegarde est introuvable ou illisible.', {
+        path,
+        message: e instanceof Error ? e.message : String(e),
+      });
+    }
+    try {
+      const st = fstatSync(fd);
+      if (!st.isFile()) throw new PosError('VALIDATION', 'Le chemin indiqué n’est pas un fichier de sauvegarde.', { path });
+      const found = readPosencHeader(fd);
+      if (!found) throw new PosError('VALIDATION', 'Ce fichier n’est pas un fichier Project OS chiffré.', { path });
+      const { header, line } = found;
+      let material: string | null = opts.password ?? null;
+      if (material === null && header.keyId !== undefined) {
+        material = opts.resolveKey ? ((await opts.resolveKey(header.keyId)) ?? null) : null;
+        if (material === null) throw keyMissing();
+      } else if (material === null) {
+        throw passwordRequired();
+      }
+      const key = await deriveKey(material, header);
+      const { blocks, plainSize } = scanBlocks(fd, st.size, line.length, header.cipher.chunkBytes);
+      return new PosencReader(path, fd, header, line, key, blocks, plainSize);
+    } catch (e) {
+      closeSync(fd);
+      throw e;
+    }
+  }
+
+  /** Variante synchrone (relecture de contrôle à la création, boucles en générateurs). */
+  static openSync(path: string, opts: { password?: string; resolveKey?: (keyId: string) => string | null } = {}): PosencReader {
+    let fd: number;
+    try {
+      fd = openSync(path, 'r');
+    } catch (e) {
+      throw new PosError('NOT_FOUND', 'Le fichier de sauvegarde est introuvable ou illisible.', {
+        path,
+        message: e instanceof Error ? e.message : String(e),
+      });
+    }
+    try {
+      const st = fstatSync(fd);
+      if (!st.isFile()) throw new PosError('VALIDATION', 'Le chemin indiqué n’est pas un fichier de sauvegarde.', { path });
+      const found = readPosencHeader(fd);
+      if (!found) throw new PosError('VALIDATION', 'Ce fichier n’est pas un fichier Project OS chiffré.', { path });
+      const { header, line } = found;
+      let material: string | null = opts.password ?? null;
+      if (material === null && header.keyId !== undefined) {
+        material = opts.resolveKey?.(header.keyId) ?? null;
+        if (material === null) throw keyMissing();
+      } else if (material === null) {
+        throw passwordRequired();
+      }
+      const key = deriveKeySync(material, header);
+      const { blocks, plainSize } = scanBlocks(fd, st.size, line.length, header.cipher.chunkBytes);
+      return new PosencReader(path, fd, header, line, key, blocks, plainSize);
+    } catch (e) {
+      closeSync(fd);
+      throw e;
+    }
+  }
+
+  private aad(index: number, last: boolean): Buffer {
+    return Buffer.concat([this.headerLine, u64be(index), Buffer.from([last ? 1 : 0])]);
+  }
+
+  private nonce(index: number): Buffer {
+    return Buffer.concat([Buffer.from(this.header.cipher.noncePrefix, 'base64'), u64be(index)]);
+  }
+
+  /** Déchiffre et authentifie le bloc `index` (petit cache pour les lectures positionnelles voisines). */
+  private plainBlock(index: number): Buffer {
+    const hit = this.cache.get(index);
+    if (hit) return hit;
+    const b = this.blocks[index]!;
+    const buf = Buffer.allocUnsafe(b.length);
+    let done = 0;
+    while (done < b.length) {
+      const n = readSync(this.fd, buf, done, b.length - done, b.offset + done);
+      if (n === 0) throw invalidBody('fin de fichier inattendue dans un bloc');
+      done += n;
+    }
+    const cipher = createDecipheriv('aes-256-gcm', this.key, this.nonce(index), { authTagLength: GCM_TAG_BYTES });
+    cipher.setAAD(this.aad(index, index === this.blocks.length - 1));
+    cipher.setAuthTag(buf.subarray(b.length - GCM_TAG_BYTES));
+    let plain: Buffer;
+    try {
+      plain = Buffer.concat([cipher.update(buf.subarray(0, b.length - GCM_TAG_BYTES)), cipher.final()]);
+    } catch {
+      throw invalidKey();
+    }
+    if (this.cache.size >= 8) this.cache.delete(this.cache.keys().next().value!);
+    this.cache.set(index, plain);
+    return plain;
+  }
+
+  /** Index du bloc contenant la position `pos` en clair. */
+  private blockAt(plainPos: number): number {
+    let lo = 0;
+    let hi = this.blocks.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (this.blocks[mid]!.plainOffset <= plainPos) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo;
+  }
+
+  /** Lit `length` octets en clair à `position` (répertoire central, en-têtes locaux). */
+  readAt(position: number, length: number): Buffer {
+    if (position < 0 || length < 0 || position + length > this.size) throw invalidBody('lecture hors des bornes du contenu');
+    const out = Buffer.allocUnsafe(length);
+    let done = 0;
+    while (done < length) {
+      const i = this.blockAt(position + done);
+      const b = this.blocks[i]!;
+      const plain = this.plainBlock(i);
+      const start = position + done - b.plainOffset;
+      const take = Math.min(plain.length - start, length - done);
+      plain.copy(out, done, start, start + take);
+      done += take;
+    }
+    return out;
+  }
+
+  /** Octets en clair `[position, position+length)` — itérateur synchrone (relecture de contrôle). */
+  *chunks(position: number, length: number): Iterable<Buffer> {
+    let remaining = length;
+    let pos = position;
+    while (remaining > 0) {
+      if (pos + remaining > this.size) throw invalidBody('lecture au-delà du contenu');
+      const i = this.blockAt(pos);
+      const plain = this.plainBlock(i);
+      const start = pos - this.blocks[i]!.plainOffset;
+      const take = Math.min(plain.length - start, remaining);
+      yield plain.subarray(start, start + take);
+      pos += take;
+      remaining -= take;
+    }
+  }
+
+  /** Flux séquentiel des octets en clair de `[position, position+length)`. */
+  async *stream(position: number, length: number): AsyncIterable<Buffer> {
+    yield* this.chunks(position, length);
+  }
+
+  close(): void {
+    if (this.closed) return;
+    this.closed = true;
+    this.cache.clear();
+    closeSync(this.fd);
+  }
+}
+
+/** Vérifie la trame `[uint32 longueur][bloc]` et rend la table des blocs (aucun déchiffrement). */
+function scanBlocks(fd: number, fileSize: number, bodyStart: number, chunkBytes: number): { blocks: Block[]; plainSize: number } {
+  if (bodyStart >= fileSize) throw invalidBody('aucun bloc chiffré');
+  const blocks: Block[] = [];
+  const head = Buffer.allocUnsafe(4);
+  let pos = bodyStart;
+  let plainOffset = 0;
+  for (;;) {
+    if (pos + 4 > fileSize) throw invalidBody('longueur de bloc tronquée');
+    if (readSync(fd, head, 0, 4, pos) !== 4) throw invalidBody('fin de fichier inattendue');
+    const len = head.readUInt32LE(0);
+    const plainLen = len - GCM_TAG_BYTES;
+    if (plainLen < 0 || plainLen > chunkBytes) throw invalidBody('longueur de bloc hors bornes');
+    if (pos + 4 + len > fileSize) throw invalidBody('bloc tronqué');
+    const last = pos + 4 + len === fileSize;
+    if (!last && plainLen !== chunkBytes) throw invalidBody('bloc intermédiaire incomplet');
+    blocks.push({ offset: pos + 4, length: len, plainOffset });
+    plainOffset += plainLen;
+    pos += 4 + len;
+    if (last) break;
+  }
+  return { blocks, plainSize: plainOffset };
+}
+
+/* ------------------------------------------------------------------ réceptacle chiffré */
+
+/**
+ * Puits d'écriture POSENC pour `StreamZipWriter` (`ZipSink`) : le ZIP est chiffré **au fil de
+ * l'écriture**, jamais écrit en clair sur disque — y compris le fichier temporaire.
+ */
+export class PosencSink {
+  private readonly fd: number;
+  private headerWritten = false;
+  private closed = false;
+
+  constructor(
+    path: string,
+    private readonly enc: PosencEncryptor,
+  ) {
+    this.fd = openSync(path, 'wx');
+  }
+
+  private raw(buf: Buffer): void {
+    let done = 0;
+    while (done < buf.length) done += writeSync(this.fd, buf, done, buf.length - done);
+  }
+
+  write(buf: Buffer): void {
+    if (!this.headerWritten) {
+      this.headerWritten = true;
+      this.raw(this.enc.headerLine);
+    }
+    const out = this.enc.update(buf);
+    if (out.length > 0) this.raw(out);
+  }
+
+  /** Appelé après le répertoire central : écrit le bloc GCM terminal. */
+  finish(): void {
+    if (!this.headerWritten) {
+      this.headerWritten = true;
+      this.raw(this.enc.headerLine);
+    }
+    this.raw(this.enc.final());
+  }
+
+  fsync(): void {
+    fsyncSync(this.fd);
+  }
+
+  close(): void {
+    if (this.closed) return;
+    this.closed = true;
+    closeSync(this.fd);
+  }
+}
+
+/**
+ * Déchiffre entièrement un fichier POSENC en mémoire (petits contenus : exports à relire en test,
+ * utilitaires). Pour les archives, passer par `PosencReader` (lecture bornée).
+ */
+export async function decryptPayload(path: string, opts: PosencKeySource = {}): Promise<{ header: PosencHeader; plain: Buffer }> {
+  const reader = await PosencReader.open(path, opts);
+  try {
+    const parts: Buffer[] = [];
+    for await (const c of reader.stream(0, reader.size)) parts.push(Buffer.from(c));
+    return { header: reader.header, plain: Buffer.concat(parts) };
+  } finally {
+    reader.close();
+  }
+}
+

@@ -25,7 +25,10 @@ const SIG_CENTRAL = 0x02014b50;
 const SIG_END = 0x06054b50;
 const SIG_Z64_END = 0x06064b50;
 const SIG_Z64_LOCATOR = 0x07064b50;
+const SIG_DATA_DESCRIPTOR = 0x08074b50;
 const FLAG_UTF8 = 0x0800;
+/** Bit 3 : CRC et tailles annoncés dans un descripteur après les données (écriture en un seul passage). */
+const FLAG_DATA_DESCRIPTOR = 0x0008;
 export const METHOD_STORE = 0;
 export const METHOD_DEFLATE = 8;
 const U32 = 0xffffffff;
@@ -79,30 +82,55 @@ export interface WrittenEntry {
   payloadSha256: string;
 }
 
+/**
+ * Puits d'écriture d'un fichier ZIP (SEC-01) : reçoit les octets au fil de l'écriture, en un seul
+ * passage — le flux ne peut pas être relu pour compléter les en-têtes locaux, donc l'écrivain émet
+ * alors des descripteurs de données (bit 3) et le puits termine le fichier (`finish` appelé après le
+ * répertoire central). Sert au chiffrement POSENC : le ZIP n'existe jamais en clair sur disque.
+ */
+export interface ZipSink {
+  write(buf: Buffer): void;
+  /** Termine le flux après le répertoire central (ex. bloc GCM final). */
+  finish(): void;
+  fsync(): void;
+  close(): void;
+}
+
 export class StreamZipWriter {
-  private readonly fd: number;
+  private readonly fd: number | null;
+  private readonly sink: ZipSink | null;
   private offset = 0;
   private readonly records: Record_[] = [];
   private closed = false;
   readonly written: WrittenEntry[] = [];
 
-  /** `forceZip64` : écrit les structures ZIP64 même pour une petite archive (contrôle de compatibilité). */
+  /**
+   * `forceZip64` : écrit les structures ZIP64 même pour une petite archive (contrôle de compatibilité).
+   * `sink` : puits en un seul passage (chiffrement) — le descripteur de fichier n'est pas ouvert ici
+   * mais par le puits, et les en-têtes locaux sont suivis d'un descripteur de données.
+   */
   constructor(
     path: string,
-    private readonly opts: { forceZip64?: boolean } = {},
+    private readonly opts: { forceZip64?: boolean; sink?: ZipSink } = {},
   ) {
-    this.fd = openSync(path, 'wx');
+    this.sink = opts.sink ?? null;
+    this.fd = this.sink === null ? openSync(path, 'wx') : null;
   }
 
   private write(buf: Buffer): void {
-    let done = 0;
-    while (done < buf.length) done += writeSync(this.fd, buf, done, buf.length - done);
+    if (this.sink !== null) {
+      this.sink.write(buf);
+    } else {
+      let done = 0;
+      while (done < buf.length) done += writeSync(this.fd!, buf, done, buf.length - done);
+    }
     this.offset += buf.length;
   }
 
   private writeAt(buf: Buffer, position: number): void {
+    if (this.sink !== null) throw new Error('writeAt impossible en écriture à puits unique');
     let done = 0;
-    while (done < buf.length) done += writeSync(this.fd, buf, done, buf.length - done, position + done);
+    while (done < buf.length) done += writeSync(this.fd!, buf, done, buf.length - done, position + done);
   }
 
   /**
@@ -124,6 +152,9 @@ export class StreamZipWriter {
     const method = firstChunk.length > 0 && trial >= firstChunk.length * 0.97 ? METHOD_STORE : METHOD_DEFLATE;
 
     const headerOffset = this.offset;
+    // Écriture à puits unique (chiffrement) : pas de retour en arrière → CRC et tailles partent dans
+    // un descripteur de données après le contenu (bit 3), et l'en-tête local les annonce à zéro.
+    const descriptor = this.sink !== null;
     const extra = zip64 ? Buffer.alloc(20) : Buffer.alloc(0);
     if (zip64) {
       extra.writeUInt16LE(0x0001, 0);
@@ -132,7 +163,7 @@ export class StreamZipWriter {
     const header = Buffer.alloc(30);
     header.writeUInt32LE(SIG_LOCAL, 0);
     header.writeUInt16LE(zip64 ? 45 : 20, 4);
-    header.writeUInt16LE(FLAG_UTF8, 6);
+    header.writeUInt16LE(descriptor ? FLAG_UTF8 | FLAG_DATA_DESCRIPTOR : FLAG_UTF8, 6);
     header.writeUInt16LE(method, 8);
     header.writeUInt16LE(time, 10);
     header.writeUInt16LE(date, 12);
@@ -178,17 +209,32 @@ export class StreamZipWriter {
       throw new PosError('CONFLICT', `Le fichier ${name} a grossi pendant la sauvegarde. Recommencez la sauvegarde.`, { path: name });
     }
 
-    // Complète l'en-tête local (CRC et tailles connus après écriture).
-    const fix = Buffer.alloc(12);
-    fix.writeUInt32LE(crc, 0);
-    fix.writeUInt32LE(zip64 ? U32 : compressedSize, 4);
-    fix.writeUInt32LE(zip64 ? U32 : size, 8);
-    this.writeAt(fix, headerOffset + 14);
-    if (zip64) {
-      const sizes = Buffer.alloc(16);
-      sizes.writeBigUInt64LE(BigInt(size), 0);
-      sizes.writeBigUInt64LE(BigInt(compressedSize), 8);
-      this.writeAt(sizes, headerOffset + 30 + nameBuf.length + 4);
+    if (descriptor) {
+      // Descripteur de données (signature + CRC + tailles) : l'en-tête local reste à zéro.
+      const dd = Buffer.alloc(zip64 ? 28 : 16);
+      dd.writeUInt32LE(SIG_DATA_DESCRIPTOR, 0);
+      dd.writeUInt32LE(crc, 4);
+      if (zip64) {
+        dd.writeBigUInt64LE(BigInt(compressedSize), 8);
+        dd.writeBigUInt64LE(BigInt(size), 16);
+      } else {
+        dd.writeUInt32LE(compressedSize, 8);
+        dd.writeUInt32LE(size, 12);
+      }
+      this.write(dd);
+    } else {
+      // Complète l'en-tête local (CRC et tailles connus après écriture).
+      const fix = Buffer.alloc(12);
+      fix.writeUInt32LE(crc, 0);
+      fix.writeUInt32LE(zip64 ? U32 : compressedSize, 4);
+      fix.writeUInt32LE(zip64 ? U32 : size, 8);
+      this.writeAt(fix, headerOffset + 14);
+      if (zip64) {
+        const sizes = Buffer.alloc(16);
+        sizes.writeBigUInt64LE(BigInt(size), 0);
+        sizes.writeBigUInt64LE(BigInt(compressedSize), 8);
+        this.writeAt(sizes, headerOffset + 30 + nameBuf.length + 4);
+      }
     }
     const rec: Record_ = { name: nameBuf, crc, method, compressedSize, size, offset: headerOffset, time, date, zip64: zip64 || headerOffset >= U32 };
     this.records.push(rec);
@@ -213,7 +259,7 @@ export class StreamZipWriter {
       h.writeUInt32LE(SIG_CENTRAL, 0);
       h.writeUInt16LE((3 << 8) | (r.zip64 ? 45 : 20), 4);
       h.writeUInt16LE(r.zip64 ? 45 : 20, 6);
-      h.writeUInt16LE(FLAG_UTF8, 8);
+      h.writeUInt16LE(FLAG_UTF8 | (this.sink !== null ? FLAG_DATA_DESCRIPTOR : 0), 8);
       h.writeUInt16LE(r.method, 10);
       h.writeUInt16LE(r.time, 12);
       h.writeUInt16LE(r.date, 14);
@@ -256,14 +302,20 @@ export class StreamZipWriter {
     end.writeUInt32LE(zip64 ? U32 : cdSize, 12);
     end.writeUInt32LE(zip64 ? U32 : cdStart, 16);
     this.write(end);
-    fsyncSync(this.fd);
+    if (this.sink !== null) {
+      this.sink.finish();
+      this.sink.fsync();
+    } else {
+      fsyncSync(this.fd!);
+    }
     this.close();
   }
 
   close(): void {
     if (this.closed) return;
     this.closed = true;
-    closeSync(this.fd);
+    if (this.sink !== null) this.sink.close();
+    else closeSync(this.fd!);
   }
 }
 
@@ -296,16 +348,84 @@ export interface StreamZipEntry {
   dataOffset: number;
 }
 
+/**
+ * Source d'octets d'une archive : un fichier ZIP du disque ou le contenu déchiffré d'un fichier
+ * POSENC (`PosencReader`, mêmes formes). Les positions sont celles du contenu **en clair**.
+ */
+export interface ZipSource {
+  /** Taille du contenu (taille du fichier, ou taille déchiffrée pour POSENC). */
+  readonly size: number;
+  /** Lecture positionnelle bornée (répertoire central, en-têtes locaux). */
+  readAt(position: number, length: number): Buffer;
+  /** Flux des octets de `[position, position+length)` — lecture d'une entrée (asynchrone). */
+  stream(position: number, length: number): AsyncIterable<Buffer>;
+  /** Mêmes octets en itérateur synchrone (relecture de contrôle de `createArchive`). */
+  chunks(position: number, length: number): Iterable<Buffer>;
+  /** Libère les ressources gardées ouvertes (descripteur POSENC) ; sans effet pour un fichier. */
+  close(): void;
+}
+
+/**
+ * Source d'octets d'un fichier ZIP du disque. Le descripteur est gardé ouvert : la lecture du
+ * répertoire central fait deux lectures positionnelles par entrée — rouvrir le fichier à chacune
+ * coûtait des dizaines de milliers d'ouvertures sur les grosses archives (Windows, indexation).
+ */
+export class FileZipSource implements ZipSource {
+  private readonly fd: number;
+  private closed = false;
+
+  constructor(
+    readonly path: string,
+    readonly size: number,
+  ) {
+    this.fd = openSync(path, 'r');
+  }
+
+  readAt(position: number, length: number): Buffer {
+    return readAt(this.fd, this.size, position, length);
+  }
+
+  stream(position: number, length: number): AsyncIterable<Buffer> {
+    if (length === 0) return (async function* () {})();
+    // Flux dédié (descripteur propre au flux) : la position partagée conviendrait mal aux lectures concurrentes.
+    return createReadStream(this.path, { start: position, end: position + length - 1, highWaterMark: CHUNK });
+  }
+
+  *chunks(position: number, length: number): Iterable<Buffer> {
+    const buf = Buffer.allocUnsafe(CHUNK);
+    let done = 0;
+    while (done < length) {
+      const n = readSync(this.fd, buf, 0, Math.min(CHUNK, length - done), position + done);
+      if (n === 0) throw corrupted('fin de fichier inattendue à la relecture');
+      done += n;
+      yield buf.subarray(0, n);
+    }
+  }
+
+  close(): void {
+    if (this.closed) return;
+    this.closed = true;
+    closeSync(this.fd);
+  }
+}
+
 /** Répertoire d'une archive ZIP (ZIP64 compris), contrôlé ; le contenu se lit en flux par `readEntry`. */
 export class StreamZipReader {
   readonly entries: StreamZipEntry[];
   readonly path: string;
   readonly fileSize: number;
+  private readonly source: ZipSource;
 
-  private constructor(path: string, fd: number, fileSize: number) {
+  private constructor(path: string, source: ZipSource) {
     this.path = path;
-    this.fileSize = fileSize;
-    this.entries = readDirectory(fd, fileSize);
+    this.source = source;
+    this.fileSize = source.size;
+    try {
+      this.entries = readDirectory(source.readAt.bind(source), source.size);
+    } catch (e) {
+      source.close();
+      throw e;
+    }
   }
 
   static open(path: string): StreamZipReader {
@@ -315,17 +435,38 @@ export class StreamZipReader {
     } catch (e) {
       throw new PosError('NOT_FOUND', 'Le fichier de sauvegarde est introuvable ou illisible.', { path, message: e instanceof Error ? e.message : String(e) });
     }
+    let st;
     try {
-      const st = fstatSync(fd);
+      st = fstatSync(fd);
       if (!st.isFile()) throw new PosError('VALIDATION', 'Le chemin indiqué n’est pas un fichier de sauvegarde.', { path });
-      return new StreamZipReader(path, fd, st.size);
     } finally {
       closeSync(fd);
     }
+    try {
+      return new StreamZipReader(path, new FileZipSource(path, st.size));
+    } catch (e) {
+      if (PosError.is(e)) throw e;
+      throw new PosError('NOT_FOUND', 'Le fichier de sauvegarde est introuvable ou illisible.', { path, message: e instanceof Error ? e.message : String(e) });
+    }
+  }
+
+  /** Lecteur sur une source d'octets quelconque (contenu déchiffré POSENC, mémoire de test…). */
+  static fromSource(path: string, source: ZipSource): StreamZipReader {
+    return new StreamZipReader(path, source);
+  }
+
+  /** Libère la source (descripteur d'un `PosencReader`) ; à appeler après usage. */
+  close(): void {
+    this.source.close();
   }
 
   find(name: string): StreamZipEntry | undefined {
     return this.entries.find((e) => e.name === name);
+  }
+
+  /** Octets compressés d'une entrée, en itérateur synchrone borné (relecture de contrôle). */
+  rawChunks(entry: StreamZipEntry): Iterable<Buffer> {
+    return this.source.chunks(entry.dataOffset, entry.compressedSize);
   }
 
   /**
@@ -335,9 +476,9 @@ export class StreamZipReader {
   async readEntry(entry: StreamZipEntry, onChunk: (chunk: Buffer) => void | Promise<void>, signal?: AbortSignal): Promise<void> {
     let crc = 0;
     let size = 0;
-    const source = createReadStream(this.path, entry.compressedSize === 0 ? { start: 0, end: -1 } : { start: entry.dataOffset, end: entry.dataOffset + entry.compressedSize - 1, highWaterMark: CHUNK });
-    const consume = async (input: AsyncIterable<Buffer>) => {
-      for await (const chunk of input) {
+    const input = this.source.stream(entry.dataOffset, entry.compressedSize);
+    const consume = async (it: AsyncIterable<Buffer>) => {
+      for await (const chunk of it) {
         size += chunk.length;
         if (size > entry.size) throw corrupted(`taille décompressée supérieure à la taille déclarée (${entry.name})`);
         crc = crc32(chunk, crc);
@@ -346,11 +487,11 @@ export class StreamZipReader {
     };
     try {
       if (entry.compressedSize === 0) {
-        source.destroy();
+        // rien à lire : le contrôle de taille et de CRC ci-dessous valide l'entrée vide
       } else if (entry.method === METHOD_STORE) {
-        await pipeline(source, consume, signal ? { signal } : {});
+        await pipeline(input, consume, signal ? { signal } : {});
       } else {
-        await pipeline(source, createInflateRaw({ chunkSize: 64 * 1024 }), consume, signal ? { signal } : {});
+        await pipeline(input, createInflateRaw({ chunkSize: 64 * 1024 }), consume, signal ? { signal } : {});
       }
     } catch (e) {
       if (PosError.is(e)) throw e;
@@ -392,7 +533,8 @@ const num64 = (b: Buffer, at: number): number => {
   return Number(v);
 };
 
-function readDirectory(fd: number, fileSize: number): StreamZipEntry[] {
+/** `read` : lecture positionnelle bornée de la source (fichier ou contenu déchiffré). */
+function readDirectory(read: (position: number, length: number) => Buffer, fileSize: number): StreamZipEntry[] {
   const incomplete = () =>
     new PosError(
       'WORKSPACE_INVALID',
@@ -401,7 +543,7 @@ function readDirectory(fd: number, fileSize: number): StreamZipEntry[] {
   if (fileSize < 22) throw new PosError('WORKSPACE_INVALID', 'Ce fichier n’est pas une sauvegarde Project OS (archive vide ou tronquée).');
   const tailLen = Math.min(fileSize, 22 + 0xffff);
   const tailStart = fileSize - tailLen;
-  const tail = readAt(fd, fileSize, tailStart, tailLen);
+  const tail = read(tailStart, tailLen);
   let endPos = -1;
   for (let i = tail.length - 22; i >= 0; i--) {
     if (tail.readUInt32LE(i) === SIG_END && i + 22 + tail.readUInt16LE(i + 20) === tail.length) {
@@ -420,10 +562,10 @@ function readDirectory(fd: number, fileSize: number): StreamZipEntry[] {
   let cdEnd = endAbs;
   if (count === U16 || cdSize === U32 || cdOffset === U32) {
     if (endAbs < 20) throw corrupted('localisateur ZIP64 absent');
-    const loc = readAt(fd, fileSize, endAbs - 20, 20);
+    const loc = read(endAbs - 20, 20);
     if (loc.readUInt32LE(0) !== SIG_Z64_LOCATOR) throw corrupted('localisateur ZIP64 absent');
     const z64Offset = num64(loc, 8);
-    const z = readAt(fd, fileSize, z64Offset, 56);
+    const z = read(z64Offset, 56);
     if (z.readUInt32LE(0) !== SIG_Z64_END) throw corrupted('fin d’archive ZIP64 invalide');
     count = num64(z, 32);
     cdSize = num64(z, 40);
@@ -433,7 +575,7 @@ function readDirectory(fd: number, fileSize: number): StreamZipEntry[] {
   }
   if (cdOffset + cdSize !== cdEnd) throw corrupted('répertoire central incohérent');
   if (cdSize > 512 * 1024 * 1024) throw corrupted('répertoire central trop volumineux');
-  const cd = readAt(fd, fileSize, cdOffset, cdSize);
+  const cd = read(cdOffset, cdSize);
   const entries: StreamZipEntry[] = [];
   let p = 0;
   for (let i = 0; i < count; i++) {
@@ -479,11 +621,13 @@ function readDirectory(fd: number, fileSize: number): StreamZipEntry[] {
       }
       if (!found) throw corrupted(`champ ZIP64 absent (${name})`);
     }
-    const local = readAt(fd, fileSize, offset, 30);
-    if (local.readUInt32LE(0) !== SIG_LOCAL) throw corrupted(`en-tête local invalide (${name})`);
+    // En-tête local lu en une seule lecture positionnelle (en-tête + nom) : une ouverture de moins
+    // par entrée — déterminant sur les archives de plusieurs dizaines de milliers d'entrées.
+    const local = read(offset, 30 + nameLen);
+    if (local.length < 30 || local.readUInt32LE(0) !== SIG_LOCAL) throw corrupted(`en-tête local invalide (${name})`);
     const localNameLen = local.readUInt16LE(26);
     const localExtraLen = local.readUInt16LE(28);
-    if (readAt(fd, fileSize, offset + 30, localNameLen).toString('utf8') !== name) throw corrupted(`nom incohérent (${name})`);
+    if (localNameLen !== nameLen || local.subarray(30, 30 + localNameLen).toString('utf8') !== name) throw corrupted(`nom incohérent (${name})`);
     const dataOffset = offset + 30 + localNameLen + localExtraLen;
     if (dataOffset + compressedSize > cdOffset) throw corrupted(`données hors des bornes (${name})`);
     entries.push({ name, size, compressedSize, crc, method, dataOffset });

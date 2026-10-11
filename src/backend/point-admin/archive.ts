@@ -143,7 +143,14 @@ function safeEntryName(name: string): boolean {
 export async function isPointArchive(path: string): Promise<boolean> {
   try {
     if (!statSync(path).isFile()) return false;
-    await readManifest(StreamZipReader.open(path));
+    // Le lecteur garde un descripteur ouvert : le fermer, sinon le fichier reste verrouillé (Windows)
+    // et le renommage du remplacement échouerait.
+    const reader = StreamZipReader.open(path);
+    try {
+      await readManifest(reader);
+    } finally {
+      reader.close();
+    }
     return true;
   } catch {
     return false;
@@ -175,7 +182,13 @@ export async function restorePointDirectory(archive: string, directory: string):
   }
   if (inside(directory, archive)) throw new PosError('VALIDATION', 'L’archive ne peut pas se trouver dans le dossier de destination.');
   const reader = StreamZipReader.open(archive);
-  const manifest = await readManifest(reader);
+  let manifest: PointManifest;
+  try {
+    manifest = await readManifest(reader);
+  } catch (e) {
+    reader.close();
+    throw e;
+  }
   const expected = new Map(manifest.files.map((f) => [f.name, f]));
   const names = reader.entries.map((e) => e.name).filter((n) => n !== POINT_MANIFEST);
   if (names.length !== expected.size || names.some((n) => !expected.has(n))) throw new PosError('VALIDATION', 'Sauvegarde du point incomplète ou modifiée (contenu différent du manifeste).');
@@ -214,6 +227,9 @@ export async function restorePointDirectory(archive: string, directory: string):
   } catch (e) {
     rmSync(staging, { recursive: true, force: true });
     throw e;
+  } finally {
+    // Descripteur de l'archive relâché dans tous les cas (verrou Windows).
+    reader.close();
   }
   return { files: expected.size, bytes, sha256: sha256File(archive) };
 }
