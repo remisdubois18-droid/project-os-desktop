@@ -21,7 +21,7 @@
  *   est inconnu (`tokenAccountId` `null`, MC32-K-2) ; une écriture locale n'est jamais refusée faute de titulaire.
  */
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, unlinkSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import type { ApiMethod, ApiParams, ApiResult } from '../../../core/contracts/api';
 import {
@@ -53,6 +53,7 @@ import { newId } from '../../../core/domain/ids';
 import { SHARED_CONTENT_MAX_BYTES } from '../../../core/sync/protocol';
 import { OPERATION_STATE_BATCH_MAX } from '../../../core/contracts/api/sync';
 import type { WorkspaceSession } from '../../workspace/session';
+import { writeFileAtomic } from '../../util/files';
 import { parseJson } from '../../util/json';
 
 type Call = <M extends ApiMethod>(method: M, params: ApiParams<M>) => Promise<ApiResult<M>>;
@@ -1046,8 +1047,14 @@ export class RecordingShareService {
     if (!(await this.readsProject(r.project_id))) throw new PosError('FORBIDDEN', 'Vous ne lisez pas le projet de ce partage : la copie n’est pas lisible.');
     const e = decodeRecordingShareEnvelope(r.content);
     if (e.kind !== 'audio') throw new PosError('VALIDATION', 'Seule une copie audio donne un fichier : la transcription se lit en texte.');
-    const dir = join(this.s.info.directory, 'files', 'recordings', 'share-copies');
-    mkdirSync(dir, { recursive: true });
+    // Écriture atomique confinée sous `files/` (CH-80, constats D-6 et E-4) : le contrôle d'ancienneté
+    // précède `mkdir` — un ancêtre ou le dossier des copies remplacé par un lien (symbolique ou
+    // jonction) refuse l'écriture avant tout effet, jamais suivie au-dehors ; le temporaire exclusif,
+    // synchronisé puis renommé, conserve le mode de la cible et ne sert jamais un fichier partiel.
+    const filesRoot = join(this.s.info.directory, 'files');
+    const dir = join(filesRoot, 'recordings', 'share-copies');
+    const target = join(dir, `${r.share_id}-${safeFileName(e.fileName)}`);
+    writeFileAtomic(target, e.audio, { within: filesRoot, failure: 'La copie audio n’a pas pu être écrite sur ce poste.' });
     // Copies de ce compte encore détenues : tout autre fichier du dossier (partage retiré, copie supprimée) est un
     // reliquat ré-téléchargeable — retiré au passage, jamais d'erreur remontée.
     const held = this.s.db.all<{ share_id: string }>("SELECT share_id FROM recording_share_contents WHERE direction = 'received' AND account_id = ?", this.s.actor.id).map((x) => x.share_id);
@@ -1059,20 +1066,6 @@ export class RecordingShareService {
           /* occupé : repris à la prochaine demande */
         }
       }
-    }
-    const target = join(dir, `${r.share_id}-${safeFileName(e.fileName)}`);
-    // Écriture atomique (temporaire puis renommage) : un fichier partiel n'est jamais servi.
-    const tmp = `${target}.part-${newId()}`;
-    try {
-      writeFileSync(tmp, e.audio);
-      renameSync(tmp, target);
-    } catch {
-      try {
-        unlinkSync(tmp);
-      } catch {
-        /* temporaire déjà parti */
-      }
-      throw new PosError('INTERNAL', 'La copie audio n’a pas pu être écrite sur ce poste.');
     }
     return { absolutePath: target };
   }

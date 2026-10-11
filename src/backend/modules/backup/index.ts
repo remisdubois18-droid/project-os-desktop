@@ -174,7 +174,7 @@ export const backupModule: BackendModule = {
       'backup.inspect': (p) =>
         ops.run('inspect', 'Vérification de la sauvegarde', async (ctl) => {
           const path = resolve(p.path);
-          const v = await inspectArchive(path, knownMigrations(ctx), ctl);
+          const v = await inspectArchive(path, knownMigrations(ctx), ctx.app.modules, ctl);
           return { ...toInfo(path, v.manifest), valid: true as const, migrationsToApply: v.migrationsToApply, checks: v.checks };
         }),
       'backup.restore': (p) =>
@@ -183,7 +183,7 @@ export const backupModule: BackendModule = {
           refuseInsideWorkspace(ctx, directory, 'Le dossier de restauration');
           // Comme copie (R-14, écart EC-35) : nouvel identifiant et nom distinct ; auteur = profil local du poste.
           const copy = p.copy ? { name: p.copy.name, actor: ctx.app.profile(), at: ctx.app.opts.clock?.() ?? new Date() } : undefined;
-          const r = await restoreArchive(resolve(p.path), directory, knownMigrations(ctx), ctl, copy);
+          const r = await restoreArchive(resolve(p.path), directory, knownMigrations(ctx), ctx.app.modules, ctl, copy);
           return { directory: r.directory, workspace: r.workspace, summary: r.manifest.summary, copiedFrom: r.copiedFrom };
         }),
       'backup.exportData': (p) =>
@@ -239,7 +239,7 @@ export const backupModule: BackendModule = {
         const written = writeExportFile(target, r.content, 'Impossible d’écrire le fichier à l’emplacement choisi.');
         return { path: written.path, rows: r.rows, replaced: written.replaced };
       },
-      'backup.auditIntegrity': () => audit(ctx.requireSession()).integrity(),
+      'backup.auditIntegrity': () => audit(ctx.requireSession()).integrity(ctx.app.modules),
     };
   },
 };

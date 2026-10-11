@@ -8,6 +8,7 @@ import { statSync } from 'node:fs';
 import type { ExportResult } from '../../../core/contracts/api/backup';
 import type { HistoryEvent } from '../../../core/contracts/entities';
 import type { WorkspaceSession } from '../../workspace/session';
+import { quoteIdent } from '../../db/sqlite';
 import { writeExportFile, type ExportTarget } from '../../util/export-target';
 import { buildExportAnonymizer } from './anonymize';
 import { listManagedFiles } from './archive';
@@ -44,7 +45,7 @@ function otherTables(s: WorkspaceSession): TableDump[] {
   return all
     .filter((t) => !STRUCTURED_TABLES.has(t.name) && !shadow(t.name))
     .map((t) => {
-      const quoted = `"${t.name.replace(/"/g, '""')}"`;
+      const quoted = quoteIdent(t.name);
       const columns = s.db.all<{ name: string }>(`PRAGMA table_info(${quoted})`).map((c) => c.name);
       const rows = s.db.all<Record<string, unknown>>(`SELECT * FROM ${quoted} ORDER BY rowid`).map((row) => {
         const out: Record<string, unknown> = {};

@@ -33,7 +33,7 @@ import { contentReferenced, goneCode, managedRowsOf, publishKeys, shareKeyOfStop
 import { isStationHistory, removeStationData, restoreWithoutStationData, stationDataOf } from '../modules/sync/station';
 import { reduceToScope } from '../modules/sync/reduced';
 import { createArchive } from '../modules/backup/archive';
-import { SqliteDb } from '../db/sqlite';
+import { quoteIdent, SqliteDb } from '../db/sqlite';
 import { workspacePaths } from '../workspace/layout';
 import type { CaptureTransaction, TableScope } from '../modules/types';
 import type { Db } from '../db/sqlite';
@@ -927,7 +927,7 @@ export class PointAuthority implements SyncAuthority {
     const map = new Map<string, { scope: TableScope; key: string }>();
     for (const [table, { scope }] of scopedTables(this.app.modules)) {
       if (!IDENT.test(table)) continue;
-      const cols = db.all<{ name: string; pk: number }>(`PRAGMA table_info("${table.replaceAll('"', '""')}")`);
+      const cols = db.all<{ name: string; pk: number }>(`PRAGMA table_info(${quoteIdent(table)})`);
       if (!cols.length) continue;
       const pk = cols.filter((c) => c.pk > 0);
       const key = cols.some((c) => c.name === 'id') ? 'id' : pk.length === 1 && IDENT.test(pk[0]!.name) ? pk[0]!.name : null;
@@ -956,7 +956,7 @@ export class PointAuthority implements SyncAuthority {
     for (const id of this.candidatesOf(op, entitiesJson)) {
       let found = false;
       for (const [table, { scope, key }] of tables) {
-        for (const row of this.db.all<Record<string, unknown>>(`SELECT * FROM ${table} WHERE ${key} = ? LIMIT 20`, id)) {
+        for (const row of this.db.all<Record<string, unknown>>(`SELECT * FROM ${quoteIdent(table)} WHERE ${quoteIdent(key)} = ? LIMIT 20`, id)) {
           found = true;
           if (rowVerdict(this.db, scope, row, view, cache) !== 'delivered') return false;
         }
@@ -990,7 +990,7 @@ export class PointAuthority implements SyncAuthority {
     for (const id of this.candidatesOf(op, entitiesJson)) {
       let found = false;
       for (const [table, { scope, key }] of tables) {
-        for (const row of this.db.all<Record<string, unknown>>(`SELECT * FROM ${table} WHERE ${key} = ? LIMIT 20`, id)) {
+        for (const row of this.db.all<Record<string, unknown>>(`SELECT * FROM ${quoteIdent(table)} WHERE ${quoteIdent(key)} = ? LIMIT 20`, id)) {
           found = true;
           const rs = rowScopesOf(this.db, scope, row, cache);
           if (rs === null) return null;
@@ -1398,7 +1398,7 @@ export class PointAuthority implements SyncAuthority {
       if (typeof id !== 'string' || id.length > ID_MAX_LENGTH) continue;
       let memory: EntityScopeMemory | null = null;
       for (const [table, { scope, key }] of tables) {
-        for (const row of db.all<Record<string, unknown>>(`SELECT * FROM ${table} WHERE ${key} = ? LIMIT 20`, id)) {
+        for (const row of db.all<Record<string, unknown>>(`SELECT * FROM ${quoteIdent(table)} WHERE ${quoteIdent(key)} = ? LIMIT 20`, id)) {
           memory = mergeEntityScope(memory, entityScopeOfRow(db, scope, row, cache));
         }
       }
