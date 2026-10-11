@@ -10,7 +10,10 @@ jamais vu l’application.
 > sur l’assemblage `0dfc8e8` (menu rangé en groupes, barre latérale sombre et icônes visibles), y compris les écrans
 > nouveaux : **Mon travail**, **Toutes les rubriques**, **Personnaliser le menu**, **Aide** (captures `u2-charte-*`
 > et `u3-*` des e2e du chantier U, `s-*` du parcours `guide-captures.spec.ts` du chantier S ; journal du chantier S).
-> Guide rédigé par le chantier S à partir du 2026-09-30.
+> Complété le 2026-10-11 pour les tranches A–C du lot UI (assemblage `devin/ui-tranche-d`) : premier choix du menu,
+> six familles du projet, listes complètes de « Mon travail », réunion en trois zones, portefeuille « Priorités »
+> (captures `ui-d-*` de `ux-mon-travail-liste.spec.ts` ; états non encore recopiés dans STATUS.md — recette humaine
+> Windows non faite). Guide rédigé par le chantier S à partir du 2026-09-30.
 
 ## Ce que le guide promet, et ce qu’il ne promet pas
 

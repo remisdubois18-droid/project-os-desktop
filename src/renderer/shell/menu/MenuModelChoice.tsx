@@ -5,8 +5,11 @@
  * « Essentiel » est conseillé pour débuter. Jamais bloquant : « Décider plus tard » écarte le panneau pour ce compte
  * sur cette ouverture, le modèle par défaut s'applique alors. Le choix est enregistré par `ui.adoptTemplate` (sur le
  * poste en mode « poste », comme « Personnaliser le menu ») — jamais `localStorage`.
+ * Compacté en tranche D (CH-76) : l'aperçu de chaque modèle est replié par défaut (« Aperçu des rubriques », ouverture
+ * au clic) pour borner la hauteur du panneau — le contenu repoussait ~500 px (voir `MenuModelChoice.css`).
  */
 import { useEffect, useState } from 'react';
+import './MenuModelChoice.css';
 import type { UiTemplate } from '../../../core/contracts/api/ui';
 import type { MenuLayout } from '../../../core/ui/layout';
 import { resolveMenu, type AvailableEntry, type EntryRight, type ResolvedGroup } from '../../../core/ui/resolve';
@@ -102,48 +105,61 @@ export function MenuModelChoice({
 
   return (
     <section className="card model-choice" data-testid="menu-model-choice" aria-labelledby="menu-model-choice-h">
-      <h2 id="menu-model-choice-h">Choisissez votre menu</h2>
+      <div className="model-choice-head">
+        <h2 id="menu-model-choice-h">Choisissez votre menu</h2>
+        <Button variant="ghost" size="sm" disabled={busy} onClick={onClose}>
+          Décider plus tard
+        </Button>
+      </div>
       <p className="muted">
-        « Essentiel » garde les rubriques de chaque jour ; « Complet » affiche tout. Le modèle choisi règle aussi la page « Mon travail ». Vous pourrez
-        changer ce choix à tout moment par « Personnaliser le menu », en bas du menu.
+        « Essentiel » garde les rubriques de chaque jour ; « Complet » affiche tout. Vous pourrez changer ce choix par « Personnaliser le menu », en bas du
+        menu.
       </p>
       {!prefs.canSave && prefs.cannotSaveReason && <div className="banner banner-warning">{prefs.cannotSaveReason}</div>}
       {prefs.savedOn === 'station' && (
         <p className="muted small">Ce poste est synchronisé avec un autre compte : votre disposition est gardée sur ce poste seulement.</p>
       )}
-      <ul className="plain-list">
+      <ul className="model-choice-list">
         {candidates.map((c) => {
           const preview = previewOf(c.menu, available, right);
           return (
             <li key={c.ref} className="model-choice-model" data-model={c.ref}>
-              <h3>
+              <span className="model-choice-name">
                 {c.name} {c.ref === 'essentiel' && <Badge tone="info">Conseillé pour débuter</Badge>}
                 {c.kind === 'team' && <Badge>Modèle d’équipe</Badge>}
-              </h3>
-              {preview.length > 0 ? (
-                <ul className="plain-list small">
-                  {preview.map((g) => (
-                    <li key={g.key}>
-                      <strong>{g.label}</strong> : {g.entries.map((e) => e.label).join(', ')}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="muted small">Ce modèle ne range pas le menu.</p>
-              )}
-              <Button variant={c.ref === 'essentiel' ? 'primary' : 'secondary'} disabled={disabled} onClick={() => void choose(c)}>
+              </span>
+              {/* Aperçu réel du modèle, replié par défaut (CH-76) : ouverture au clic, droits du compte reflétés. */}
+              <details className="model-choice-preview">
+                <summary>Aperçu des rubriques</summary>
+                {preview.length > 0 ? (
+                  <ul className="plain-list small">
+                    {preview.map((g) => (
+                      <li key={g.key}>
+                        <strong>{g.label}</strong> : {g.entries.map((e) => e.label).join(', ')}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="muted small">Ce modèle ne range pas le menu.</p>
+                )}
+              </details>
+              <Button
+                variant={c.ref === 'essentiel' ? 'primary' : 'secondary'}
+                size="sm"
+                className="model-choice-choose"
+                disabled={disabled}
+                onClick={() => void choose(c)}
+              >
                 {`Choisir « ${c.name} »`}
               </Button>
             </li>
           );
         })}
       </ul>
-      <p className="muted small">« Toutes les rubriques », « Aide », votre compte et les alertes restent accessibles avec chaque modèle.</p>
-      <div className="menu-templates">
-        <Button variant="ghost" disabled={busy} onClick={onClose}>
-          Décider plus tard
-        </Button>
-      </div>
+      <p className="muted small model-choice-note">
+        Le modèle choisi règle aussi la page « Mon travail ». « Toutes les rubriques », « Aide », votre compte et les alertes restent accessibles avec chaque
+        modèle.
+      </p>
     </section>
   );
 }
