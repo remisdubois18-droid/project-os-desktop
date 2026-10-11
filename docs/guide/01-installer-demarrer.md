@@ -11,6 +11,7 @@ Cas d’usage : UC-01, UC-04, UC-05. [Retour au sommaire](README.md)
 | Gains rapides du lot U1 (ergonomie) | `STATUS.md`, paragraphe sur l’ergonomie : « Vérifié sous Linux (e2e `ux-gains-rapides.spec.ts`, `ux-droits-sans-trace.spec.ts`, essais unitaires de U) » ; **Windows non vérifié** |
 | Lot U3 du chantier U (ergonomie) : arrivée sur **Mon travail**, menu rangé et personnalisable, **Toutes les rubriques**, entrée **Réunions** de tous les projets lisibles, **Aide** | `STATUS.md`, paragraphe sur l’ergonomie : « Lot U3 de la personnalisation intégré au moment C MC73 … vérifié sous Linux seulement (e2e `ux-personnalisation.spec.ts`, essais `ui-*`) » ; arrivée sur **Mon travail** sans disposition enregistrée, « bascule intégrée au moment C MC75 » ; **préférences non synchronisées entre postes** ; **Windows non vérifié** |
 | Charte appliquée et icônes du menu : barre latérale sombre, bleu sobre, une icône par entrée principale | `STATUS.md`, paragraphe sur l’ergonomie : « Charte appliquée et icônes du menu (Q-22) intégrées au moment C MC86 … une icône (`lucide-react`, Q-23) par entrée principale du menu et dans les états vides, bandeaux et notifications » ; **Windows non vérifié** |
+| Lot UI (ergonomie) : panneau de premier choix du menu, projet rangé en six familles, repères de session, listes complètes de « Mon travail », réunion en trois zones, portefeuille « Priorités par projet », aide « Comprendre les champs », menu repliable sur petite fenêtre | Intégré à l’assemblage local (branche `devin/ui-tranche-d`, tranches A–C du lot UI, CH-66 à CH-75) ; vérifié par les tests automatisés du lot (e2e `ux-*.spec.ts`, essais unitaires) ; état non encore recopié dans STATUS.md ; **Windows non vérifié par la recette humaine** |
 
 Project OS Desktop s’utilise **sur votre PC, sans serveur, sans abonnement et sans IA**.
 
@@ -55,6 +56,27 @@ Les messages de l’application s’affichent en notifications, en bas à droite
 vous la fermiez ; les trois plus récentes sont affichées, les plus anciennes sont comptées. Les autres messages
 disparaissent seuls, trois au plus à la fois. Dès deux notifications, **Tout fermer** les ferme ensemble.
 
+## Le choix du menu au premier lancement
+
+À la première ouverture d’un espace, tant qu’aucune disposition de menu n’est enregistrée pour votre compte, un
+panneau **Choisissez votre menu** s’affiche en haut de l’écran. Il propose les modèles disponibles :
+
+- **Essentiel** — un menu court, marqué « Conseillé pour débuter » ;
+- **Complet** — toutes les rubriques ;
+- les éventuels **modèles d’équipe** publiés dans l’espace (signalés « Modèle d’équipe »).
+
+Chaque modèle tient sur une ligne ; le détail de ses rubriques est replié sous **Aperçu des rubriques** — ouvrez-le
+pour voir le menu tel qu’il s’affichera pour votre compte (vos droits sont déjà pris en compte). **Choisir « … »**
+enregistre le modèle : il règle aussi votre page « Mon travail ». Si votre compte ne peut pas enregistrer de
+disposition, le panneau n’apparaît pas. Sur un poste synchronisé, le panneau rappelle que la disposition est gardée
+sur ce poste seulement.
+
+![Panneau de premier choix du menu, aperçus repliés](images/ui-d-01-premier-choix-menu.webp)
+
+**Décider plus tard** écarte le panneau sans rien enregistrer : il revient à la prochaine ouverture de l’espace, tant
+qu’aucun choix n’est enregistré. Vous pouvez changer ce choix à tout moment par **Personnaliser le menu** (voir plus
+bas).
+
 ## L’écran d’arrivée : « Mon travail »
 
 À l’ouverture d’un espace — y compris au démarrage, quand l’application rouvre le dernier espace utilisé — vous
@@ -74,6 +96,16 @@ Le bouton **Personnaliser** de « Mon travail » ouvre une section où chaque en
 réordonné (**↑** / **↓**) ; **Enregistrer la disposition** applique, **Revenir au modèle** restaure la disposition
 fournie.
 
+Quand un encart dépasse douze lignes, il n’en affiche que douze et propose **Voir les N éléments** : un dialogue
+liste alors **tous** les éléments de la catégorie, avec le périmètre rappelé en haut. Vous pouvez **rechercher**
+(par référence, titre ou nom de projet), **filtrer par projet**, puis **Réinitialiser les filtres**. Le total est
+toujours lisible : « 25 éléments » sans filtre, « 12 éléments affichés sur 25 » avec un filtre. Une recherche sans
+résultat dit « Aucun élément ne correspond aux filtres. » — distinct du « Aucun élément dans ce périmètre. » d’une
+liste réellement vide. Cliquez un élément pour ouvrir sa fiche dans son projet : le dialogue se ferme, le même
+chemin que les cartes du tableau de bord est suivi.
+
+![Dialogue complet d’un encart de « Mon travail »](images/ui-d-03-mon-travail-liste.webp)
+
 ## Le menu latéral
 
 La barre latérale, sombre, donne le nom de l’espace puis les rubriques rangées par groupes (avec le modèle fourni
@@ -90,6 +122,10 @@ petite icône, toujours à côté de son libellé ; la couleur ne remplace jamai
   menu** ;
 - le pied du menu rappelle votre nom (« Connecté localement : … », **Modifier mon nom**) ou votre compte en espace
   d’équipe (**Choisir mon compte** / **Changer de compte**), puis le bouton **Changer d’espace**.
+
+Sur une fenêtre étroite (moins d’environ 720 px de large), la barre latérale se replie derrière un bouton **Menu ▾**
+en haut du contenu : ouvrez-le (ou appuyez sur Entrée) pour déplier le menu par-dessus la page ; **Échap** ou un
+clic sur le voile grisé le replie. Les tableaux larges défilent dans leur cadre, sans rapetisser le texte.
 
 **Toutes les rubriques** montre chaque rubrique de l’application, même absente de votre menu, triée par nom, avec une
 recherche. Pour une rubrique hors de votre menu, l’écran dit pourquoi : « Retirée de votre menu. », ou droit
