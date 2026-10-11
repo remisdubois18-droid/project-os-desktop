@@ -32,6 +32,10 @@ export interface Preferences {
   canSave: boolean;
   /** Raison affichée si elle ne le peut pas. */
   cannotSaveReason: string | null;
+  /** Clé du compte courant (`local` en espace individuel) ; `null` sans compte choisi ou lecture refusée. */
+  accountKey: string | null;
+  /** Vrai si une disposition est enregistrée pour la portée (ex. `menu`) ; sinon le modèle par défaut s'applique. */
+  saved(scope: string): boolean;
   team: boolean;
   menu: MenuLayout;
   home: HomeLayout;
@@ -122,6 +126,8 @@ export function usePreferences(): Preferences {
     loading: q.loading && !q.data,
     canSave,
     cannotSaveReason,
+    accountKey: prefs?.accountKey ?? null,
+    saved: (scope) => !!prefs && prefs.entries.some((e) => e.scope === scope),
     team,
     menu,
     home,
