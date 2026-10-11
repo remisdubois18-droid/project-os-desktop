@@ -37,8 +37,13 @@ test('point hébergé par l’application de A : création par l’écran, deux 
     await api(pa, 'access.assign', { accountId: lou.id, roleId: rw.id, scope: { kind: 'project', projectId: project.id } });
 
     // 1. A crée et démarre le point par l'écran « Point sur ce poste » ; jeton d'amorçage affiché une fois.
+    //    Les dialogues natifs `window.confirm` de l'écran (« Démarrer le point », étape 5) sont acceptés : sans
+    //    gestionnaire, Playwright les refuse et l'action n'est jamais envoyée.
+    pa.on('dialog', (d) => void d.accept());
     await nav(pa).getByRole('button', { name: 'Point sur ce poste', exact: true }).click();
     await pa.getByLabel('Dossier du point').fill(join(sA.root, 'point'));
+    // Confirmation explicite d'hébergement (O-L6) : sans elle « Créer et démarrer le point » reste désactivé.
+    await pa.getByRole('checkbox', { name: 'Je confirme que ce poste hébergera les données de l’équipe sous ma responsabilité.' }).check();
     await pa.getByRole('button', { name: 'Créer et démarrer le point' }).click();
     const tokenCard = pa.getByRole('region', { name: 'Jeton d’amorçage du point' });
     await expect(tokenCard).toBeVisible({ timeout: 60_000 });
