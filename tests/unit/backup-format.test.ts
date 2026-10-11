@@ -1,7 +1,7 @@
 /** Chantier A — règles pures du format de sauvegarde et de l'export CSV. */
 import { describe, expect, it } from 'vitest';
 import { csvCell, toCsv } from '../../src/core/domain/csv';
-import { compareEntries, isExcludedFromBackup, isSafeEntryPath, migrationCompatibility, parseBackupManifest, unwritableEntries } from '../../src/core/backup/format';
+import { BACKUP_MAX_ENTRIES, compareEntries, isExcludedFromBackup, isSafeEntryPath, migrationCompatibility, parseBackupManifest, unwritableEntries } from '../../src/core/backup/format';
 
 const h = (c: string) => c.repeat(64);
 
@@ -56,6 +56,35 @@ describe('manifeste de sauvegarde', () => {
     expect(parseBackupManifest(null)).toMatchObject({ ok: false, reason: 'unknown-format' });
     expect(parseBackupManifest({ format: 'project-os/backup', formatVersion: 2 })).toMatchObject({ ok: false, reason: 'too-new' });
     expect(parseBackupManifest({ format: 'project-os/backup', formatVersion: 1 })).toMatchObject({ ok: false, reason: 'invalid' });
+  });
+
+  /**
+   * SEC-E-3 : le manifeste ne peut pas déclarer un nombre d'entrées sans borne — chaque entrée validée
+   * (chemin, empreinte) serait ensuite contrôlée et extraite par la restauration ; la borne couvre le contenu
+   * réaliste (objets, documents, fichiers) bien au-delà des espaces courants.
+   */
+  it(`refuse un manifeste déclarant plus de ${BACKUP_MAX_ENTRIES.toLocaleString('fr-FR')} entrées, accepte la borne`, () => {
+    const manifest = (entries: unknown[]) => ({
+      format: 'project-os/backup',
+      formatVersion: 1,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      createdBy: null,
+      appVersion: '0.8.0',
+      reason: 'manual',
+      workspace: { id: 'w1', name: 'Espace', formatVersion: 1, createdAt: '2026-01-01T00:00:00.000Z' },
+      migrations: [],
+      pendingMigrations: [],
+      summary: { projects: 0, items: 0, links: 0, proposals: 0, methods: 0, events: 0, lastEventSeq: 0, files: entries.length },
+      entries,
+    });
+    const entries = [
+      { path: 'project-os-workspace.json', size: 1, sha256: h('a') },
+      { path: 'workspace.sqlite', size: 2, sha256: h('b') },
+      ...Array.from({ length: BACKUP_MAX_ENTRIES - 2 }, (_, i) => ({ path: `files/f${i}.bin`, size: 0, sha256: h('c') })),
+    ];
+    // À la borne : manifeste valide ; une entrée de plus : refus à la validation.
+    expect(parseBackupManifest(manifest(entries))).toMatchObject({ ok: true });
+    expect(parseBackupManifest(manifest([...entries, { path: 'files/trop', size: 0, sha256: h('d') }]))).toMatchObject({ ok: false, reason: 'invalid' });
   });
 });
 
