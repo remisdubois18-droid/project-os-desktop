@@ -16,7 +16,7 @@ import type { Item, Proposal, Timestamp } from '../entities';
 import type { Issue } from '../errors';
 import type { StateCategory } from '../method';
 import { fileRefSchema } from '../capture';
-import { fieldValuesSchema, idSchema, noParams, revSchema, type ModuleApi } from './common';
+import { fieldValuesSchema, idSchema, jsonDocumentSchema, METHOD_DEFINITION_MAX_BYTES, noParams, revSchema, type ModuleApi } from './common';
 
 /* ------------------------------------------------------------------ Configuration (bloc `modules.meetings`) */
 
@@ -269,8 +269,8 @@ export const addParticipantAccountSchema = z.strictObject({ accountId: idSchema.
 export const meetingsParams = {
   /** Configuration effective des réunions pour la méthode du projet. */
   'meetings.config': z.strictObject({ projectId: idSchema }),
-  /** Valide un bloc `modules.meetings` (Studio, import). */
-  'meetings.validateConfig': z.strictObject({ block: z.unknown() }),
+  /** Valide un bloc `modules.meetings` (Studio, import) : document JSON borné (SEC-D-7), forme jugée par le module. */
+  'meetings.validateConfig': z.strictObject({ block: jsonDocumentSchema(METHOD_DEFINITION_MAX_BYTES) }),
   /** Exemples génériques de types de réunion (pilotage, point d'équipe, atelier), à copier et adapter. N'écrit rien. */
   'meetings.examples': noParams,
 

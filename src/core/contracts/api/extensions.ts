@@ -521,7 +521,11 @@ export const extensionsParams = {
     projectId: entityIdSchema.nullable().optional(),
     instanceId: z.string().min(1).max(64).nullable().optional(),
     action: z.string().min(1).max(40).nullable().optional(),
-    values: z.record(z.string().max(64), z.string().max(2000)).optional(),
+    /** SEC-D-7 : les champs saisis d'un panneau — un panneau n'en déclare jamais une centaine. */
+    values: z
+      .record(z.string().max(64), z.string().max(2000))
+      .refine((v) => Object.keys(v).length <= 100, 'Trop de valeurs saisies.')
+      .optional(),
   }),
 } as const;
 

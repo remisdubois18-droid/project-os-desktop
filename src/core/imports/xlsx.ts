@@ -11,7 +11,8 @@
  * forme conditionnelle, plusieurs tableaux dans une même feuille, calcul des formules (valeur enregistrée seulement).
  */
 import { PosError } from '../contracts/errors';
-import { attr, innerText, MAX_XML_ELEMENTS, parseXml, rawElementsExceed, rootElement, type XmlElement } from '../documents/xml';
+import { depthError, sizeError } from '../documents/active-content';
+import { attr, innerText, MAX_XML_ELEMENTS, parseXml, rawDepthExceeds, rawElementsExceed, rootElement, type XmlElement } from '../documents/xml';
 import { formatCount, type CsvIssue, type CsvParseResult, type CsvRecord } from './csv';
 
 const localName = (name: string): string => (name.includes(':') ? name.slice(name.indexOf(':') + 1) : name);
@@ -48,6 +49,19 @@ function attrLocal(e: XmlElement, name: string): string | undefined {
   return a ? attr(e, a.name) : undefined;
 }
 
+/**
+ * Analyse une partie compagnon du classeur (`workbook.xml`, ses relations, `sharedStrings.xml`, `styles.xml`)
+ * avec les mêmes gardes que l'adaptateur des modèles (`backend/modules/documents/xlsx.ts`) : profondeur et nombre
+ * d'éléments mesurés sur le texte brut, sans construire d'arbre — une partie hostile (gros fichier de textes
+ * partagés, imbrication profonde) est refusée avant l'analyse complète (SEC-E-2). La feuille elle-même garde son
+ * budget propre dans `readSheet` (IMP-6), aligné sur sa borne de cellules.
+ */
+function partXml(text: string, part: string): XmlElement {
+  if (rawDepthExceeds(text)) throw depthError(part);
+  if (rawElementsExceed(text)) throw sizeError(part);
+  return rootElement(parseXml(text));
+}
+
 export interface XlsxSheetRef {
   name: string;
   /** Chemin de la partie dans l'archive (ex. `xl/worksheets/sheet1.xml`). */
@@ -57,12 +71,12 @@ export interface XlsxSheetRef {
 /** Feuilles du classeur (dans l'ordre des onglets) et système de dates (1900 ou 1904). */
 export function workbookSheets(workbookXml: string, relsXml: string): { sheets: XlsxSheetRef[]; date1904: boolean } {
   const rels = new Map<string, string>();
-  for (const r of descendants(rootElement(parseXml(relsXml)), 'Relationship')) {
+  for (const r of descendants(partXml(relsXml, 'xl/_rels/workbook.xml.rels'), 'Relationship')) {
     const id = attrLocal(r, 'Id');
     const target = attrLocal(r, 'Target');
     if (id && target) rels.set(id, target);
   }
-  const wb = rootElement(parseXml(workbookXml));
+  const wb = partXml(workbookXml, 'xl/workbook.xml');
   const pr = descendants(wb, 'workbookPr')[0];
   const date1904 = pr ? ['1', 'true'].includes(attrLocal(pr, 'date1904') ?? '') : false;
   const sheets: XlsxSheetRef[] = [];
@@ -96,7 +110,7 @@ export function decodeXstring(s: string): string {
 
 /** Table des textes partagés (texte enrichi concaténé, indications phonétiques ignorées). */
 export function sharedStrings(xml: string): string[] {
-  return children(rootElement(parseXml(xml)), 'si').map((si) =>
+  return children(partXml(xml, 'xl/sharedStrings.xml'), 'si').map((si) =>
     decodeXstring(
       descendants(si, 't', ['rPh', 'phoneticPr'])
         .map((t) => innerText(t))
@@ -123,7 +137,7 @@ export function isDateFormat(code: string): boolean {
 
 /** Index des styles de cellule (`cellXfs`) dont le format de nombre est une date. */
 export function dateStyles(stylesXml: string): Set<number> {
-  const root = rootElement(parseXml(stylesXml));
+  const root = partXml(stylesXml, 'xl/styles.xml');
   const custom = new Map<number, string>();
   for (const f of descendants(root, 'numFmt')) custom.set(Number(attrLocal(f, 'numFmtId')), attrLocal(f, 'formatCode') ?? '');
   const xfs = descendants(root, 'cellXfs')[0];
