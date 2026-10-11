@@ -2,7 +2,7 @@
  * Fiche d'un objet (création ou modification) : champs configurés, statut et transitions
  * expliquées, provenance et historique. Même fiche quelle que soit la vue d'origine (UC-16).
  */
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
 import type { FieldValue, HistoryEvent, Item, MethodVersionRecord, TransitionOption } from '../../../core/contracts/entities';
 import { applyFormulas } from '../../../core/domain/expressions';
 import { findState, findType, findWorkflow, formSections } from '../../../core/domain/method-model';
@@ -10,7 +10,8 @@ import { evaluateRules } from '../../../core/domain/rules';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { FieldInput } from '../../components/FieldInput';
-import { Badge, Button, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
+import { Badge, Button, ConfirmClose, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
+import { fieldsDiffer, focusField, issueTargetId, useDirtyGuard } from '../../components/leave-guard';
 import { useToast } from '../../components/toast';
 import { describeItemEvent, PROPOSAL_SOURCE_LABELS } from './history-text';
 import { CopyItemView } from './copy';
@@ -105,6 +106,31 @@ export function ItemEditor({
   // Historique de l'élément : lu seulement si le droit est acquis (lecture sans trace, MC69-U-2).
   const history = useQuery(() => (item ? callIfAllowed('history.list', { entityId: item.id, limit: 50 }, projectId) : Promise.resolve([] as HistoryEvent[])), [item?.id, item?.rev]);
 
+  // Garde de sortie (UI-02) : diff effectif avec les valeurs initiales — création comme modification ; revenir aux
+  // valeurs initiales n'est plus une modification, et un champ calculé seul n'en est jamais une.
+  const dirty = useMemo(() => {
+    const baseTitle = item ? item.title : target.mode === 'create' ? (target.preset?.title ?? '') : '';
+    if (currentTitle !== baseTitle) return true;
+    // Phase : un choix explicite compte seulement s'il diffère de la phase enregistrée (« — »/« phase en cours » = `null`).
+    if (phase !== undefined && phase !== (item?.phase ?? null)) return true;
+    return fieldsDiffer(type?.fields ?? [], initialValues, currentValues);
+  }, [item, target, currentTitle, phase, type, initialValues, currentValues]);
+  // Saisie non enregistrée (R2) : les conditions d'un changement de statut sont évaluées par le noyau sur l'élément
+  // enregistré ; un bouton de statut enregistre alors d'abord la saisie, puis vérifie à nouveau, sans fermer la fiche.
+  const saveFirst = saveBeforeTransition(dirty, updateRight);
+  const inFlight = useRef(false);
+  const [confirmExit, setConfirmExit] = useState(false);
+  /** « Enregistrer et fermer » proposé seulement si le formulaire est valide et le droit acquis (UI-02). */
+  const canSave = type !== undefined && currentTitle.trim() !== '' && updateRight !== 'no' && (target.mode === 'create' || item !== null);
+  /** Enregistre puis ferme ; l'appelant garde la fiche ouverte en cas d'échec. */
+  const saveAndClose = async () => (await persist()) !== null;
+  useDirtyGuard(dirty, canSave ? saveAndClose : undefined);
+  /** Fermeture demandée : directe si aucun changement, sinon le dialogue de sortie. Jamais de sauvegarde automatique. */
+  const requestClose = () => {
+    if (!dirty) onClose();
+    else setConfirmExit(true);
+  };
+
   const issues = new Map((error?.issues ?? []).map((i) => [i.path, i.message]));
   const referenceOptions = (refType: string | undefined) =>
     items.filter((i) => i.typeKey === refType && i.id !== item?.id).map((i) => ({ id: i.id, label: `${i.ref} — ${i.title}` }));
@@ -123,13 +149,10 @@ export function ItemEditor({
     );
   }
 
-  // Saisie non enregistrée (R2) : les conditions d'un changement de statut sont évaluées par le noyau sur l'élément
-  // enregistré ; un bouton de statut enregistre alors d'abord la saisie, puis vérifie à nouveau, sans fermer la fiche.
-  const dirty = target.mode === 'edit' && (title !== null || values !== null || phase !== undefined);
-  const saveFirst = saveBeforeTransition(dirty, updateRight);
-
   /** Enregistre la saisie ; rend l'élément enregistré, ou `null` (erreur affichée). La fiche reste ouverte. */
   const persist = async (): Promise<Item | null> => {
+    if (inFlight.current) return null; // double soumission empêchée (double clic, double validation)
+    inFlight.current = true;
     setError(null);
     try {
       let saved: Item;
@@ -157,7 +180,11 @@ export function ItemEditor({
       const apiErr = toApiError(err);
       setError(apiErr);
       if (apiErr.code === 'CONFLICT') existing.reload();
+      // Saisie conservée après l'échec ; focus sur le premier champ invalide une fois la section dépliée.
+      requestAnimationFrame(() => focusField(issueTargetId(apiErr.issues[0]?.path, { title: 'item-title' }, 'item-f-')));
       return null;
+    } finally {
+      inFlight.current = false;
     }
   };
 
@@ -242,10 +269,14 @@ export function ItemEditor({
 
   const heading = target.mode === 'create' ? `${type.label} — création` : item ? `${item.ref} — ${item.title}` : type.label;
 
+  // Sortie protégée (UI-02) : croix, Échap, fond et « Annuler » passent par `requestClose` ; fermeture directe si
+  // aucun changement, sinon le dialogue « Continuer / Abandonner / Enregistrer et fermer ». Jamais de sauvegarde
+  // automatique en quittant.
   return (
+    <>
     <Modal
       title={heading}
-      onClose={onClose}
+      onClose={requestClose}
       wide
       footer={
         <>
@@ -254,7 +285,10 @@ export function ItemEditor({
               Supprimer
             </Button>
           )}
-          <Button onClick={onClose}>Annuler</Button>
+          <span className="muted small footer-left" role="status" data-testid="item-save-state">
+            {busy ? 'Enregistrement en cours…' : dirty ? 'Modifications non enregistrées' : target.mode === 'edit' && item ? 'Toutes les modifications sont enregistrées' : ''}
+          </span>
+          <Button onClick={requestClose}>Annuler</Button>
           <Button variant="primary" type="submit" form="item-form" disabled={busy || !currentTitle.trim() || (target.mode === 'edit' && !item)}>
             {target.mode === 'create' ? 'Créer' : 'Enregistrer'}
           </Button>
@@ -453,6 +487,18 @@ export function ItemEditor({
         )}
       </div>
     </Modal>
+    {confirmExit && (
+      <ConfirmClose
+        onContinue={() => setConfirmExit(false)}
+        onDiscard={() => {
+          setConfirmExit(false);
+          onClose();
+        }}
+        onSave={canSave ? () => void saveAndClose().then((ok) => ok && onClose()) : undefined}
+        busy={busy}
+      />
+    )}
+    </>
   );
 }
 
