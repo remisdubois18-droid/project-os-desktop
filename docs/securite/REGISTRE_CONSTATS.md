@@ -1,0 +1,86 @@
+﻿# SEC-01 — Registre consolidé des constats
+
+> Consolidation des 8 audits en lecture seule (SEC-A à SEC-H), commit de base `381f36be`+. Chaque constat : gravité, type, emplacement, reproduction (données fictives), propriétaire, correctif proposé, exigence de test. Gravité : critique / élevée / moyenne / faible / info. Type : démontrée (code), soupçon (à investiguer), défense (durcissement), décision (produit requis), documentée (risque accepté écrit).
+>
+> Aucune vulnérabilité **critique** n'a été trouvée. **3 élevées** : A-1, A-2, A-3 — toutes dans les aiguillages et la confiance du processus principal, correctifs localisés.
+
+## Élevées — à corriger avant clôture du lot
+
+| Constat | Titre | Gravité | Type | Emplacement | Chantier | Correctif |
+|---|---|---|---|---|---|---|
+| SEC-A-1 (=H-2a) | `PROJECT_OS_DEV_URL` honoré en empaqueté → contenu distant/fichier arbitraire chargé avec pont privilégié ; famille : `PROJECT_OS_USER_DATA`, `PROJECT_OS_WORKSPACES_DIR` | élevée | démontrée | `src/main/main.ts:18,37-39,123,168` ; `app/settings.ts`, `workspace/manager.ts` | CH-78/79 | Ignorer en `isPackaged` ; en dev, valider origine locale explicite |
+| SEC-A-2 (=H-2b, H-5, H-9) | Variables désignant du code : `POS_STT_WORKER`, `POS_STT_ENGINE_DIR`, `POS_POINT_ENTRY`, `PROJECT_OS_CONVERTER` ; repli `cwd()` ; worker hérite tout `process.env`+`execArgv` | élevée | démontrée | `localEngine.ts:39-71`, `point-admin/process.ts:29-30`, `documents/converter.ts:28,61-66` | CH-79 | Ignorer en empaqueté ; env liste blanche + `execArgv:[]` ; pas de repli cwd en prod |
+| SEC-A-3 (=B-14) | Confiance d'origine par préfixe : `startsWith('file://')` / `startsWith(DEV_URL)` → tout fichier local ou origine-suffixe devient « de confiance » (pont IPC + micro) | élevée | démontrée, latente | `main.ts:37-39` + consommateurs 115-117,153-161,187-194 | CH-78 | Origines exactes parsées ; `file:` limité à l'arborescence applicative |
+
+## Moyennes
+
+| Constat | Titre | Gravité | Type | Emplacement | Chantier | Correctif |
+|---|---|---|---|---|---|---|
+| SEC-D-1 | Identifiants SQL issus du schéma d'une base hostile interpolés non cités (`SELECT … FROM ${t}`, `INSERT INTO ${table} (${cols})`, clés PK, étapes `via`) | moyenne | démontrée | `sync/service.ts:1592`, `realign.ts:150,172`, `scopes.ts:131-164`, `authority.ts:959,993,1401` | CH-80 (+CH-82 pour authority) | Liste blanche `[A-Za-z_][\w]*` + guillemets sur tout identifiant d'introspection |
+| SEC-D-2 | Déclencheurs/vues hostiles préservés à la restauration et à la jointure ; `integrity()` ne contrôle que les noms, pas le SQL | moyenne | démontrée | `sync/station.ts:109-131`, `backup/audit.ts:270-309`, `db/migrations.ts` | CH-80 | Liste attendue d'objets de schéma ; comparer le texte `sql` |
+| SEC-E-2 | Parties compagnons XLSX (`sharedStrings`, `workbook`, `dateStyles`) sans budget d'éléments → OOM backend | moyenne | démontrée | `core/imports/xlsx.ts:58-137` (vs garde IMP-6 :437-468) | CH-81 | Helper `partXml` appliquant `rawDepthExceeds`+`rawElementsExceed` |
+| SEC-A-4 | Fenêtre principale sans les garde-fous des hôtes isolés (`will-redirect`, `will-frame-navigate`, `will-download`, device perms, WebRTC, `navigateOnDragDrop`, `devTools`, `safeDialogs`) | moyenne | défense | `main.ts:95-125,153-161` | CH-78 | Aligner sur le modèle des hôtes |
+| SEC-F-1 | Crash du point si `accountOfToken` lève (jetons corrompus) — DoS durable, sans filet processus | modéré | vulnérabilité confirmée | `authority.ts:197-233`, `server.ts:233`, `main.ts:79-95` | CH-82 | try/catch→500 + `uncaughtException`/`unhandledRejection` |
+| SEC-F-2 | Inscriptions de nœuds non bornées + fichier de jetons relu/réécrit entier par requête | faible-modéré | vulnérabilité confirmée | `authority.ts:196-261` | CH-82 | Plafond de nœuds/compte + purge |
+| SEC-F-3 | Snapshot servie entièrement en mémoire, non bornée côté point | faible-modéré | vulnérabilité confirmée | `authority.ts:318,404`, `server.ts:394-395` | CH-82 | `createReadStream` + borne configurable |
+| SEC-F-5 | Permissions POSIX non resserrées sur le dossier/espace/contenus du point (~0644/0755) | faible-modéré | vulnérabilité confirmée | `contents.ts:99-186`, `hosting/service.ts` | CH-82 | 0700 dossiers / 0600 fichiers |
+| SEC-C-1 | `sync_ops` conserve le texte intégral des envois IA (`providers.run` non capté) — persiste en clair, voyage dans export/`.posbackup` | moyenne | démontrée + **décision** | `sync/service.ts:1036-1050`, `capture.ts:91` | décision → CH-80 | Selon décision : retenir (documenter) ou `PARAMS_WITHHELD` pour ops non rejouées |
+| SEC-C-2 | Export JSON inclut toutes les tables de poste (`sync_ops`, `provider_*`, `connector_*`, `recording_*`, `extension_*`, `hosting_*`) | moyenne | démontrée + **décision** | `backup/export.ts:40-129` | décision → CH-80 | Selon décision : exclusion ou section « poste » documentée + avertissement |
+| SEC-G-1 | Verrous anti-sortie-IA indexés sur `relaysAiOutput` **déclaré** — extension qui ne déclare pas obtient `data.apply` via `network.hosts` | moyenne | structurel — **décision** | `manifest.ts:225-228`, `service.ts:823-827,1309`, `broker.ts:576` | décision | Documenter risque accepté OU restreindre `data.apply` quand `network.hosts` accordé |
+| SEC-H-1 | Installateur/exécutable non signés ; `signAndEditExecutable:false` prive aussi l'ancrage `asarIntegrity` | moyenne | défense + décision distribution (ouverte) | `electron-builder.yml:40` | décision (OPEN_QUESTIONS) | `signExecutable:false` si seule la signature est indécise ; sinon certificat |
+| SEC-H-3 | `dist:win` produirait un installateur dégradé : sherpa absent de node_modules (warn non bloquant), `build/engine/dl/` périmé ~640 Mio, `check-package.mjs` ne contrôle pas les extraResources | moyenne | démontrée (état du poste) | `electron-builder.yml:18-37`, `scripts/check-package.mjs` | CH-84 | Garde extraResources dans le pipeline ; `npm ci`+`fetch-local-stt` avant build |
+| SEC-H-4 | Electron 44.4.5 alors que 44.7.0 existe (44.5.1 = backports sécurité amont) ; exposition limitée sans contenu distant | faible-moyenne | composant obsolète | `package.json:38`, lock | CH-84 | `npm update electron` + revue + verify |
+| SEC-D-5 | Aucun durcissement ACL Windows ; modes POSIX restrictifs seulement sur le magasin de contenus | faible-moyenne | **décision** (modèle de menace) | `workspace/manager.ts:127,139`, `backup/archive.ts:497-514`, `util/files.ts` | CH-79 (POSIX) + décision (ACL/chiffrement disque documenté) | Modes POSIX ; documenter l'hypothèse Windows |
+| SEC-D-4 | `.posbackup` sans authenticité (anti-corruption, pas anti-falsification) | faible-moyenne | **décision** | `core/backup/format.ts:54-75` | décision | Documenter ; option empreinte affichée/MAC |
+| SEC-B-15 | Choix de compte sans authentification locale (conçu, non construit ; écritures jamais émises sans jeton du titulaire) | moyenne | **décision** documentée | `access/service.ts:913-958`, guide 13 | décision | Acter dette ouverte ou planifier verrouillage |
+| SEC-B-16 | Jetons de compte sans expiration | moyenne | **décision** | `authority.ts:52-63,1636-1668` | décision → CH-82 si adopté | `expiresAt` + rotation, ou durée de vie documentée |
+
+## Faibles — corrections groupées
+
+| Constat | Titre | Emplacement | Chantier |
+|---|---|---|---|
+| SEC-A-5 (=E-1) | `shell.showItemInFolder` sans confinement (vs `openPath` borné) ; usage légitime : aperçu PDF en %TEMP% | `shell-handlers.ts:95-98` | CH-78 |
+| SEC-A-6 (=D-7a) | Charge IPC non bornée avant distribution | `main.ts:187-195` | CH-78 |
+| SEC-A-7 | `shell.copySecret` copie une chaîne arbitraire du renderer | `shell-handlers.ts:99` | CH-78 |
+| SEC-A-8 | Drapeaux affaiblissants (`--disable-web-security`, `--inspect`…) non détectés pour l'app | `main.ts:24` | CH-78 |
+| SEC-A-9 | Preload du canal extensions écrit dans %TEMP% (TOCTOU) | `extension-host/host.ts:48-59` | CH-78 (info — documenter ou renforcer) |
+| SEC-A-10 | = SEC-H-1 | `electron-builder.yml:40` | décision |
+| SEC-D-3 | Pas de borne absolue de taille décompressée à la restauration | `backup/archive.ts:188-195,469-486`, `stream-zip.ts:362` | CH-80 |
+| SEC-D-6 | Pas de contrôle d'ascendance sur les écritures hors magasin (`files/**`) | `util/files.ts:23-255` | CH-80 |
+| SEC-D-7 | Entrées API résiduelles non bornées (`fieldValues`, `definition`…) | `contracts/api/common.ts:10-17`, `core.ts:88,136,189`, `shell.ts:8` | CH-81 |
+| SEC-D-8 | `settings.json` sans mode restrictif | `app/settings.ts` | CH-79 |
+| SEC-D-9 | Manifeste d'espace et écritures directes sans `fsync` | `workspace/manager.ts:156-158`, `recordings/shares.ts:1067` | CH-79 |
+| SEC-D-10 | Transactions imbriquées sans SAVEPOINT | `db/sqlite.ts:96-122`, `session.ts:227` | CH-80 |
+| SEC-E-3 | Cardinalité `entries` du manifeste `.posbackup` non bornée | `core/backup/format.ts:73` | CH-81 |
+| SEC-E-4 | Copies de partage d'enregistrements écrites hors garde-fous du magasin | `recordings/shares.ts:1049-1077` | CH-80 |
+| SEC-C-3 | Secrets <4 car. acceptés mais jamais masqués (`scrubSecrets` ≥4) | `contracts/api/providers.ts:103`, `connectors.ts` | CH-83 |
+| SEC-C-4 | `.posbackup` embarque le journal de poste complet — non documenté | `backup/archive.ts:199-280` | décision C-2 + doc O |
+| SEC-C-5 | `details.message` IPC peut renvoyer des chemins natifs au rendu | `dispatcher.ts:27-36,250-280` | CH-80 |
+| SEC-C-6 | Jetons « une fois » retenus dans l'état React | `HostingPage.tsx:62-74,148,269` | CH-83 |
+| SEC-C-7 | `0o600 secrets.json` sans effet NTFS (protection = profil) | `app/secrets.ts` | doc |
+| SEC-C-8 | Anonymisation ne masque pas un secret posé dans l'espace | `anonymize.ts` | doc |
+| SEC-F-4 | Aucune borne de connexions ni timeouts explicites du point | `server.ts:425` | CH-82 |
+| SEC-F-6 | `POS_SYNC_PORT` invalide → crash au lieu du refus lisible | `sync-server/main.ts:83` | CH-82 |
+| SEC-F-11 | `opts.token` (bootstrap clair) capturé par la closure | `server.ts:197` | CH-82 |
+| SEC-F-15 | Lacunes de tests (400, PUT tronqué, en-têtes, port, jetons corrompus…) | `sync-server/**` | CH-82 |
+| SEC-H-5 | Repli `process.cwd()` moteur STT | `localEngine.ts` | CH-79 |
+| SEC-H-8 | Dérive package.json↔lock + plages `^` assumées | `package-lock.json` | CH-84 |
+| SEC-H-9 | Worker STT hérite tout env + `execArgv` | `localEngine.ts` | CH-79 |
+| SEC-H-11 | DevTools/`--inspect` accessibles en production | `main.ts:95-112` | CH-78 |
+
+## Risques acceptés à documenter (pas de code)
+
+| Constat | Décision | Où |
+|---|---|---|
+| SEC-G-2 | Extensions inertes hors Linux (fail-closed testé) ; X4 avant activation Windows | registre N |
+| SEC-G-3 | WebDAV sans ETag admis (asymétrie vs CalDAV) | docs connecteurs |
+| SEC-G-4..G-10 | `data.apply`+réseau averti, mode individuel, overwrite_both_sides, collection CalDAV partagée, coffre ≠ bac à sable, couverture à exécuter, restauration distante | docs securite |
+| SEC-F-7/8/9/10/12/13/14 | Rotation bootstrap à l'arrêt, épinglage sans dates, `/v1/identity`, point-admin=détenteur du dossier, GET ops hors file, limitation par IP, point voit tout en clair | `POINT_SYNCHRONISATION.md` (O) |
+| SEC-H-6/7/10 | 10 CVE outillage non livrées, binaires builder anciens, pas de canal de diffusion signée | `DEPENDENCIES.md` + OPEN_QUESTIONS |
+| SEC-E-5 | Anonymisation : texte libre non repérable | doc export |
+
+## Suites de tests à rejouer sur l'assemblage final
+
+- `tests/security/extensions/**` (17 fichiers), `api-guard`, `access-*`, `sync-*`, `secrets-*`, `backup*`, `capture-*`, `extensions-*`, `point-package`, `sync-contenus-point`.
+- e2e : `extensions-host.spec.ts` (échec explicite attendu sous Windows), `sync-epinglage`-réels, `coffre-restart`, `access-consequences`, `connectors-*`, `providers`, `recordings`.
+- Nouveaux tests de régression exigés par chaque chantier (échouer avant, passer après).
