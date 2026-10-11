@@ -27,7 +27,7 @@ import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
-import { SqliteDb, type Db } from '../../db/sqlite';
+import { quoteIdent, SqliteDb, type Db } from '../../db/sqlite';
 import { MANIFEST_FILE, workspacePaths } from '../../workspace/layout';
 import type { BackendModule, ModuleContext, TableScope } from '../types';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -147,7 +147,8 @@ const stateSet = (db: Db, key: string, value: string): void => {
 };
 
 function insertRow(db: Db, table: string, columns: readonly string[], row: Record<string, unknown>): void {
-  db.run(`INSERT INTO ${table} (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`, ...columns.map((c) => row[c]));
+  // Identifiants cités (CH-80, D-1) : noms issus de l'introspection du schéma, jamais interpolés bruts.
+  db.run(`INSERT INTO ${quoteIdent(table)} (${columns.map(quoteIdent).join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`, ...columns.map((c) => row[c]));
 }
 
 type Evidence = 'kept' | 'lost' | 'unknown' | null;
@@ -169,7 +170,7 @@ function candidateEvidence(
   const saw = { kept: false, lost: false, unknown: false };
   let found = false;
   for (const [table, { scope, key }] of lookup) {
-    for (const row of db.all<Record<string, unknown>>(`SELECT * FROM ${table} WHERE ${key} = ? LIMIT 20`, id)) {
+    for (const row of db.all<Record<string, unknown>>(`SELECT * FROM ${quoteIdent(table)} WHERE ${quoteIdent(key)} = ? LIMIT 20`, id)) {
       found = true;
       const scopes = rowScopesOf(db, scope, row);
       if (scopes === null) {
@@ -254,7 +255,7 @@ function stationFileOwner(oldDb: Db, prepDb: Db, prepPresent: ReadonlySet<string
   // D3) : `%`/`_`/`\` ne doivent pas jouer dans le LIKE ; ordre posé pour une lecture déterministe.
   const escaped = name.replace(/[\\%_]/g, (c) => `\\${c}`);
   for (const t of filePathTables) {
-    const hit = oldDb.get<{ project_id: string }>(`SELECT project_id FROM ${t} WHERE file_path LIKE ? ESCAPE '\\' ORDER BY project_id LIMIT 1`, `files/${dir}/${escaped}/%`);
+    const hit = oldDb.get<{ project_id: string }>(`SELECT project_id FROM ${quoteIdent(t)} WHERE file_path LIKE ? ESCAPE '\\' ORDER BY project_id LIMIT 1`, `files/${dir}/${escaped}/%`);
     if (hit) return hit.project_id;
   }
   // Entrée nommée par une réunion (`files/<d>/<réunion>/…`) : projet de la réunion dans la copie servie —
@@ -401,7 +402,7 @@ export function reportStationData(opts: { oldDirectory: string; prepDirectory: s
         for (const t of ['sync_received', 'sync_received_entities', 'sync_content_deposits', 'sync_outbox_attempts']) {
           const cols = common(t);
           if (!cols.length || !oldPresent.has(t)) continue;
-          for (const r of oldDb.all<Record<string, unknown>>(`SELECT * FROM ${t}`)) insertRow(prepDb, t, cols, r);
+          for (const r of oldDb.all<Record<string, unknown>>(`SELECT * FROM ${quoteIdent(t)}`)) insertRow(prepDb, t, cols, r);
         }
         // 5. Copies de contenus partagés (L2-f, arbitrage 4) : `sync_content_copies` et les lignes
         // `direction='received'` des tables de contenu déclarées ne sont reportées que si la ligne de partage est
@@ -412,7 +413,7 @@ export function reportStationData(opts: { oldDirectory: string; prepDirectory: s
         for (const m of modules) {
           const q = m.replication?.sharedContent;
           if (!q || !IDENT.test(q.sharesTable) || !IDENT.test(q.contentTable)) continue;
-          const shares = prepPresent.has(q.sharesTable) ? new Set(prepDb.all<{ id: string }>(`SELECT id FROM ${q.sharesTable}`).map((r) => r.id)) : new Set<string>();
+          const shares = prepPresent.has(q.sharesTable) ? new Set(prepDb.all<{ id: string }>(`SELECT id FROM ${quoteIdent(q.sharesTable)}`).map((r) => r.id)) : new Set<string>();
           contentShares.set(q.contentTable, shares);
           for (const id of shares) servedShares.add(id);
         }
@@ -463,7 +464,7 @@ export function reportStationData(opts: { oldDirectory: string; prepDirectory: s
           let copied = 0;
           let dropped = 0;
           const hasProject = columnsOf(oldDb, t)!.has('project_id');
-          for (const r of oldDb.all<Record<string, unknown>>(`SELECT * FROM ${t}`)) {
+          for (const r of oldDb.all<Record<string, unknown>>(`SELECT * FROM ${quoteIdent(t)}`)) {
             if (hasProject && typeof r.project_id === 'string' && !kept.has(r.project_id)) {
               dropped += 1;
               continue;
@@ -487,7 +488,7 @@ export function reportStationData(opts: { oldDirectory: string; prepDirectory: s
         if (stationEvents.length && !eventCols.length) throw new PosError('VALIDATION', 'Copie servie sans colonnes d’historique communes : réalignement refusé, la copie précédente est conservée.');
         for (const e of stationEvents) {
           if (prepDb.get<{ x: number }>(`SELECT 1 AS x FROM events WHERE id = ?`, e.id)) continue;
-          const r = prepDb.run(`INSERT INTO events (${eventCols.join(', ')}) VALUES (${eventCols.map(() => '?').join(', ')})`, ...eventCols.map((c) => e[c]));
+          const r = prepDb.run(`INSERT INTO events (${eventCols.map(quoteIdent).join(', ')}) VALUES (${eventCols.map(() => '?').join(', ')})`, ...eventCols.map((c) => e[c]));
           if (report.stationEvents.first === null) report.stationEvents.first = r.lastInsertRowid;
           report.stationEvents.last = r.lastInsertRowid;
           report.stationEvents.count += 1;
@@ -517,8 +518,8 @@ export function reportStationData(opts: { oldDirectory: string; prepDirectory: s
             const triggers = prepDb
               .all<{ name: string; sql: string }>(`SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ?`, t)
               .filter((r) => /\bBEFORE\s+DELETE\b/i.test(r.sql));
-            for (const tr of triggers) prepDb.exec(`DROP TRIGGER "${tr.name.replaceAll('"', '""')}"`);
-            for (const rid of rids) prepDb.run(`DELETE FROM ${t} WHERE rowid = ?`, rid);
+            for (const tr of triggers) prepDb.exec(`DROP TRIGGER ${quoteIdent(tr.name)}`);
+            for (const rid of rids) prepDb.run(`DELETE FROM ${quoteIdent(t)} WHERE rowid = ?`, rid);
             for (const tr of triggers) prepDb.exec(tr.sql);
             report.fkDropped += rids.length;
           }
@@ -579,8 +580,8 @@ export function reportStationData(opts: { oldDirectory: string; prepDirectory: s
             if (!prepPresent.has(table)) continue;
             const ddl = prepDb.get<{ sql: string }>(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?`, table)?.sql ?? '';
             const rows = /WITHOUT\s+ROWID/i.test(ddl)
-              ? prepDb.all<Record<string, unknown>>(`SELECT * FROM ${table}`)
-              : prepDb.all<Record<string, unknown>>(`SELECT rowid AS __rid, * FROM ${table}`);
+              ? prepDb.all<Record<string, unknown>>(`SELECT * FROM ${quoteIdent(table)}`)
+              : prepDb.all<Record<string, unknown>>(`SELECT rowid AS __rid, * FROM ${quoteIdent(table)}`);
             for (const row of rows) {
               if (table === 'events' && report.stationEvents.first !== null && typeof row.seq === 'number' && row.seq >= report.stationEvents.first && row.seq <= report.stationEvents.last!) continue;
               const v = rowVerdict(prepDb, scope, row, view, cache);

@@ -10,6 +10,8 @@ import type { Db } from '../../db/sqlite';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { retiredStationEventRanges } from '../sync/station';
+import { readMigrations } from './archive';
+import { expectedSchemaObjects, type MigrationsModule, type SchemaObject } from './schema';
 
 /** Genres d'éléments dont le sujet affiché est le résumé du module (demandes K-1, M-1). */
 const SUMMARY_SUBJECT = /^(access_|provider)/;
@@ -266,10 +268,28 @@ export class AuditService {
     return { projects, actors, elementTypes, hasWorkspaceEvents };
   }
 
-  integrity(): AuditIntegrity {
-    const triggers = new Set(
-      this.db.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'events'`).map((t) => t.name),
+  /**
+   * `modules` (migrations installées) : fournis, chaque déclencheur du journal est vérifié **au corps
+   * près** — catalogue `trigger:<nom>` dérivé des migrations déclarées appliquées (CH-80, constat D-2 :
+   * un déclencheur attendu au texte modifié est une protection absente, jamais « active ») ; absents,
+   * la présence seule est relevée (appels internes sans catalogue).
+   */
+  integrity(modules?: readonly MigrationsModule[]): AuditIntegrity {
+    const triggers = new Map(
+      this.db.all<{ name: string; sql: string }>(`SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'events'`).map((t) => [t.name, t.sql]),
     );
+    let expectedTriggers: ReadonlyMap<string, SchemaObject> | null = null;
+    if (modules) {
+      const applied = readMigrations(this.db).map((m) => m.id);
+      const expected = expectedSchemaObjects(modules, applied);
+      if (!expected.error) expectedTriggers = expected.objects;
+    }
+    const protectionOn = (name: string): boolean => {
+      const actual = triggers.get(name);
+      if (actual === undefined) return false;
+      if (expectedTriggers === null) return true; // pas de catalogue : présence seule relevée
+      return actual === (expectedTriggers.get(`trigger:${name}`)?.sql ?? null);
+    };
     const stats = this.db.get<{ n: number; lo: number | null; hi: number | null }>('SELECT COUNT(*) AS n, MIN(seq) AS lo, MAX(seq) AS hi FROM events');
     const n = Number(stats?.n ?? 0);
     const seqRow = this.db.get<{ seq: number }>(`SELECT seq FROM sqlite_sequence WHERE name = 'events'`);
@@ -306,7 +326,7 @@ export class AuditService {
       explainedSpans.push(g.first === g.last ? `n° ${g.first}` : `n° ${g.first} à ${g.last}`);
     }
     const missing = Math.max(0, highest - n - retired);
-    const protections = { noUpdate: triggers.has('events_no_update'), noDelete: triggers.has('events_no_delete') };
+    const protections = { noUpdate: protectionOn('events_no_update'), noDelete: protectionOn('events_no_delete') };
     const messages: string[] = [];
     messages.push(
       protections.noUpdate && protections.noDelete

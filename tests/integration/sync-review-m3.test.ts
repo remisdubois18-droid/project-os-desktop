@@ -203,7 +203,12 @@ describe('gardes et comportements annoncés (M3-K-8)', () => {
     const run = await s.b!.call('sync.syncNow');
     expect(run).toMatchObject({ ok: true, sent: 0 });
     expect(run.message).toMatch(/en attente \(autre compte ou ancien nœud\)/);
+    // CH-80 / constat B-17 : le journal est filtré par compte choisi — l'opération en attente de Camille n'est
+    // pas visible sous le compte de Lou ; elle reste en attente et réapparaît sous son propre compte.
+    expect((await s.b!.call('sync.journal')).counts.pending).toBe(0);
+    await s.b!.call('access.selectAccount', { accountId: s.camille.id });
     expect((await s.b!.call('sync.journal')).counts.pending).toBe(1);
+    await s.b!.call('access.selectAccount', { accountId: s.lou.id });
 
     // K14 : une opération de Lou en attente, puis réinscription : ancien nœud → locale, jamais renvoyée en silence.
     const lou = await s.b!.call('items.create', { projectId: s.alpha.id, typeKey: 'action', title: 'Avant réinscription' });

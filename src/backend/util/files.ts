@@ -10,16 +10,76 @@
  * `readOnly` : version figée, mise en lecture seule, jamais écrite par-dessus une version existante.
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { chmodSync, closeSync, existsSync, fsyncSync, linkSync, mkdirSync, openSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, existsSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { open } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
+import { requireTrustedAncestry } from './ancestry';
 import { sha256File } from './hash';
 
 /** Suffixe du temporaire d'une écriture atomique (`CONTRACTS.md` §3 : fichier temporaire du logiciel, supprimé après usage). */
 export const TEMP_SUFFIX = '.project-os-tmp';
 
-export function writeFileAtomic(target: string, content: Uint8Array | string, opts: { readOnly?: boolean; replaceReadOnly?: boolean; failure: string }): void {
+/**
+ * `lstat` sans suivre de lien ; `null` quand l'élément (ou un parent) est absent — un chemin dont un
+ * élément manque ne cache rien : les éléments créés ensuite le seront sous le dernier dossier vérifié.
+ */
+function lstatIfExists(path: string): ReturnType<typeof lstatSync> | null {
+  try {
+    return lstatSync(path);
+  } catch (e) {
+    const code = (e as { code?: string }).code;
+    if (code === 'ENOENT' || code === 'ENOTDIR') return null;
+    throw e;
+  }
+}
+
+const LINK_REFUSED = 'Un lien (symbolique ou jonction) occupe un élément du chemin : écriture refusée, jamais hors de la racine déclarée.';
+
+/**
+ * Confinement d'une écriture sous `within` (CH-80, constat D-6) : la cible doit être **strictement**
+ * sous la racine déclarée ; la racine, chaque ancêtre existant de la cible et la cible elle-même sont
+ * relevés par `lstat` — un lien (symbolique, ou jonction sous Windows) refuse l'écriture **avant tout
+ * effet**, de même qu'un ancêtre existant qui n'est pas un dossier. POSIX : la marche de
+ * `requireTrustedAncestry` applique en outre la politique du magasin de contenus (lien d'un autre
+ * compte, dossier étranger ou inscriptible par tous) ; sous Windows, où cette marche est éteinte, le
+ * relevé `lstat` de chaque élément refuse les jonctions. Appelée avant toute création : une marche
+ * interrompue sur un élément absent est admise — `mkdirSync` créera les dossiers sous le dernier
+ * ancêtre vérifié.
+ */
+export function requireConfinedPath(target: string, within: string): void {
+  const root = resolve(within);
+  const full = resolve(target);
+  const rel = relative(root, full);
+  if (rel === '' || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+    throw new PosError('VALIDATION', 'La cible est hors de la racine déclarée : écriture refusée.', { target, within });
+  }
+  // Ancêtres **au-dessus** de la racine : politique du magasin (lien d'un autre compte, dossier étranger
+  // ou inscriptible par tous), POSIX seulement — sous Windows : limite écrite seulement (même règle que
+  // le magasin de contenus). Un fichier à la place d'un dossier y refuse aussi l'écriture.
+  const above = requireTrustedAncestry(dirname(root));
+  if (above?.notDir) {
+    throw new PosError('VALIDATION', 'Un fichier occupe un élément du chemin : écriture refusée.', { target, within });
+  }
+  // **Dans** la racine (elle-même incluse) : aucun lien n'est admis, même posé par l'utilisateur — il
+  // détournerait l'écriture hors de `within`. `lstat` de chaque élément, arrêt au premier absent.
+  const pending = dirname(full).slice(root.length).split(sep).filter((p) => p.length > 0);
+  let cur = root;
+  for (;;) {
+    const st = lstatIfExists(cur);
+    if (!st) break;
+    if (st.isSymbolicLink()) throw new PosError('VALIDATION', LINK_REFUSED, { target, within });
+    if (!st.isDirectory()) throw new PosError('VALIDATION', 'Un fichier occupe un élément du chemin : écriture refusée.', { target, within });
+    const part = pending.shift();
+    if (part === undefined) break;
+    cur = join(cur, part);
+  }
+  const st = lstatIfExists(full);
+  if (st?.isSymbolicLink()) throw new PosError('VALIDATION', LINK_REFUSED, { target, within });
+}
+
+export function writeFileAtomic(target: string, content: Uint8Array | string, opts: { readOnly?: boolean; replaceReadOnly?: boolean; within?: string; failure: string }): void {
+  if (opts.within !== undefined) requireConfinedPath(target, opts.within);
   mkdirSync(dirname(target), { recursive: true });
   const temp = `${target}${TEMP_SUFFIX}`;
   let created = false;
@@ -67,11 +127,12 @@ const conflict = (target: string) => new PosError('CONFLICT', 'Un fichier existe
 export async function copyFileAtomic(
   source: string,
   target: string,
-  opts: { failure: string; maxBytes?: number; readOnly?: boolean },
+  opts: { failure: string; maxBytes?: number; readOnly?: boolean; within?: string },
 ): Promise<{ size: number; sha256: string }> {
   if (opts.maxBytes !== undefined && !(Number.isFinite(opts.maxBytes) && opts.maxBytes >= 0)) {
     throw new PosError('INTERNAL', 'Taille maximale de copie invalide.', { maxBytes: opts.maxBytes });
   }
+  if (opts.within !== undefined) requireConfinedPath(target, opts.within);
   mkdirSync(dirname(target), { recursive: true });
   const temp = `${target}.${randomUUID()}${TEMP_SUFFIX}`;
   let created = false;
@@ -104,7 +165,7 @@ export async function copyFileAtomic(
       await input.close();
     }
     if (opts.readOnly) chmodSync(temp, 0o444);
-    publishWithoutReplace(temp, target);
+    publishWithoutReplace(temp, target, { within: opts.within });
     return { size, sha256: hash.digest('hex') };
   } catch (e) {
     if (created) removeQuietly(temp);
@@ -137,8 +198,9 @@ export interface AppendWriter {
  * jamais remplacer une cible existante (`CONFLICT`) ; après un arrêt brutal, le fichier partiel reste avec tout ce qui
  * a été synchronisé (reprise : `publishPartialFile`). Une cible ou un fichier partiel déjà présents : `CONFLICT`.
  */
-export async function createAppendWriter(target: string, opts: { failure: string; maxBytes: number; readOnly?: boolean }): Promise<AppendWriter> {
+export async function createAppendWriter(target: string, opts: { failure: string; maxBytes: number; readOnly?: boolean; within?: string }): Promise<AppendWriter> {
   if (!(Number.isFinite(opts.maxBytes) && opts.maxBytes > 0)) throw new PosError('INTERNAL', 'Taille maximale d’écriture invalide.', { maxBytes: opts.maxBytes });
+  if (opts.within !== undefined) requireConfinedPath(target, opts.within);
   mkdirSync(dirname(target), { recursive: true });
   const partialPath = `${target}${PARTIAL_SUFFIX}`;
   if (existsSync(target)) throw conflict(target);
@@ -197,7 +259,7 @@ export async function createAppendWriter(target: string, opts: { failure: string
           await handle.sync();
           await closeHandle();
           if (opts.readOnly) chmodSync(partialPath, 0o444);
-          publishWithoutReplace(partialPath, target);
+          publishWithoutReplace(partialPath, target, { within: opts.within });
         } catch (e) {
           fail(e);
         }
@@ -240,7 +302,8 @@ export async function publishPartialFile(target: string, opts: { failure: string
  * contrôle puis renommage — il reste alors une fenêtre de concurrence, limitée par le verrou de l'espace.
  * Exportée pour les écritures qui ne doivent jamais remplacer un fichier apparu entre-temps (demande R-7).
  */
-export function publishWithoutReplace(temp: string, target: string): void {
+export function publishWithoutReplace(temp: string, target: string, opts: { within?: string } = {}): void {
+  if (opts.within !== undefined) requireConfinedPath(target, opts.within);
   try {
     linkSync(temp, target);
   } catch (e) {

@@ -46,7 +46,8 @@ import type { BackupInfo } from '../../../core/contracts/api/backup';
 import type { Actor } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
-import { SqliteDb, type Db } from '../../db/sqlite';
+import { quoteIdent, SqliteDb, type Db } from '../../db/sqlite';
+import { expectedSchemaObjects, requireExpectedSchema, type MigrationsModule } from './schema';
 import { CONTENTS_DIR, FILES_DIR, ManifestSchema, WORKSPACE_FORMAT_VERSION, workspacePaths } from '../../workspace/layout';
 import { MARKER_FILE, cleanStaleTemps, runAsync, throwIfAborted, writeMarker, type RunControl } from './operation';
 import { StreamZipReader, StreamZipWriter, readRangeChunks, type StreamZipEntry } from './stream-zip';
@@ -65,7 +66,7 @@ function tableExists(db: Db, name: string): boolean {
 }
 
 function countRows(db: Db, table: string): number {
-  return tableExists(db, table) ? Number(db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`)?.n ?? 0) : 0;
+  return tableExists(db, table) ? Number(db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${quoteIdent(table)}`)?.n ?? 0) : 0;
 }
 
 export function readMeta(db: Db): Record<string, string> {
@@ -404,6 +405,11 @@ export interface VerifyOptions {
   workDir: string;
   /** Si fourni, toutes les entrées (sauf le manifeste de sauvegarde) y sont extraites. */
   extractTo?: string;
+  /**
+   * Modules installés (migrations) : fournis, le schéma de la base est confronté au catalogue attendu
+   * dérivé des migrations (CH-80, constat D-2) ; absents, ce contrôle n'est pas mené.
+   */
+  modules?: readonly MigrationsModule[];
   ctl?: RunControl | undefined;
 }
 
@@ -412,6 +418,15 @@ export interface VerifiedArchive {
   migrationsToApply: string[];
   checks: string[];
 }
+
+/**
+ * Borne de produit absolue du total des octets utiles **déclarés** d'une sauvegarde (CH-80 / SEC-01,
+ * constat D-3) : 256 Gio, très au-delà de tout espace réel, refuse une bombe de décompression avant
+ * toute extraction — le répertoire central d'une archive peut annoncer des centaines de gigaoctets
+ * nuls ; le contrôle d'espace disque ne suffit pas (illisible sur certains postes, contournable par
+ * déclaration partielle). Documentée dans `docs/CONTRACTS.md`-adjacent CH-80.
+ */
+export const BACKUP_MAX_TOTAL_BYTES = 256 * 1024 * 1024 * 1024;
 
 const invalid = (message: string, details?: unknown) => new PosError('WORKSPACE_INVALID', message, details);
 
@@ -467,6 +482,14 @@ export async function verifyArchive(path: string, opts: VerifyOptions): Promise<
   checks.push(`Structure conforme au manifeste (${content.length} éléments).`);
 
   const total = content.reduce((n, e) => n + e.size, 0);
+  // Borne de produit absolue (constat D-3) : refus **avant** toute extraction, y compris sans `extractTo`.
+  if (total > BACKUP_MAX_TOTAL_BYTES) {
+    throw new PosError(
+      'VALIDATION',
+      `La sauvegarde déclare ${formatBytesFr(total)} d’octets utiles, au-delà de la taille maximale admise (${formatBytesFr(BACKUP_MAX_TOTAL_BYTES)}) : restauration refusée, rien n’a été extrait.`,
+      { total, max: BACKUP_MAX_TOTAL_BYTES },
+    );
+  }
   if (opts.extractTo) {
     // Nom réservé par Windows (espace venu de macOS ou Linux) : restauration refusée sur ce poste avant toute écriture.
     const unwritable = unwritableEntries(content.map((e) => e.name), process.platform);
@@ -478,7 +501,11 @@ export async function verifyArchive(path: string, opts: VerifyOptions): Promise<
       );
     }
     const free = freeSpace(opts.extractTo);
-    if (free !== null && free < total + 16 * 1024 * 1024) {
+    if (free === null) {
+      // Espace disponible illisible (constat D-3) : choix explicite, jamais silencieux — l'extraction
+      // est tentée ; chaque écriture reste bornée par sa taille déclarée et la borne ci-dessus.
+      checks.push('Espace disque disponible illisible : restauration tentée sans contrôle de place.');
+    } else if (free < total + 16 * 1024 * 1024) {
       throw new PosError('VALIDATION', `Espace disque insuffisant pour restaurer : ${formatBytesFr(total)} nécessaires, ${formatBytesFr(free)} disponibles.`, {
         required: total,
         available: free,
@@ -584,6 +611,9 @@ export async function verifyArchive(path: string, opts: VerifyOptions): Promise<
         ? `Compatible : ${compat.pending.length} mise(s) à jour de structure seront appliquées à l’ouverture.`
         : 'Compatible avec cette version du logiciel.',
     );
+    // Objets de schéma (CH-80, constat D-2) : catalogue dérivé des migrations déclarées appliquées —
+    // objet inattendu, corps modifié ou attendu absent : refus, avant que l'espace ne soit servi.
+    if (opts.modules) checks.push(requireExpectedSchema(db, expectedSchemaObjects(opts.modules, applied)));
     const summary = summarize(db, manifest.entries.filter((e) => e.path.startsWith(FILES_PREFIX)).length);
     if (JSON.stringify(summary) !== JSON.stringify(manifest.summary)) {
       throw invalid('Le contenu de la base ne correspond pas au résumé de la sauvegarde.', { expected: manifest.summary, actual: summary });
@@ -596,12 +626,12 @@ export async function verifyArchive(path: string, opts: VerifyOptions): Promise<
 }
 
 /** Vérification complète sans rien modifier (extraction de contrôle de la base dans le dossier temporaire du système). */
-export async function inspectArchive(path: string, known: string[], ctl?: RunControl): Promise<VerifiedArchive> {
+export async function inspectArchive(path: string, known: string[], modules?: readonly MigrationsModule[], ctl?: RunControl): Promise<VerifiedArchive> {
   cleanStaleTemps(tmpdir(), 'pos-controle-');
   const work = mkdtempSync(join(tmpdir(), 'pos-controle-'));
   writeMarker(work, 'vérification');
   try {
-    return await verifyArchive(resolve(path), { known, workDir: work, ctl });
+    return await verifyArchive(resolve(path), { known, workDir: work, modules, ctl });
   } catch (e) {
     throw explain(e, 'La vérification n’a pas pu être menée', { path });
   } finally {
@@ -677,6 +707,7 @@ export async function restoreArchive(
   path: string,
   directoryInput: string,
   known: string[],
+  modules?: readonly MigrationsModule[],
   ctl?: RunControl,
   copy?: RestoreCopy,
 ): Promise<RestoredArchive> {
@@ -700,7 +731,7 @@ export async function restoreArchive(
     cleanStaleTemps(parent, restoreTempPrefix(target), { legacyWithoutMarker: true });
     staging = mkdtempSync(join(parent, restoreTempPrefix(target)));
     writeMarker(staging, 'restauration');
-    const verified = await verifyArchive(resolve(path), { known, workDir: staging, extractTo: staging, ctl });
+    const verified = await verifyArchive(resolve(path), { known, workDir: staging, extractTo: staging, modules, ctl });
     throwIfAborted(ctl);
     const { manifest } = verified;
     let workspace = { id: manifest.workspace.id, name: manifest.workspace.name };

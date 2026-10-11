@@ -138,14 +138,25 @@ export class WorkspaceSession {
   }
 
   /**
-   * Compte des écritures : le compte auteur pendant un rejeu (réservé au module `sync`), sinon le compte actif du poste
-   * (ou le profil du poste en mode individuel). Il décide des droits et nomme les colonnes d'auteur du contenu ;
-   * l'historique peut nommer un auteur distinct pendant un rejeu (`historyActor`, EC-56). Propre à chaque appel : un
-   * rejeu ne change pas le compte d'un appel concurrent.
+   * Compte d'une opération de service en cours (CH-80, constat B-18 ; D3-3) : celui qui a configuré ou lancé
+   * l'opération — les écritures faites en son nom lui sont attribuées (historique, journal de synchronisation),
+   * jamais au compte actif du poste au moment de l'écriture. Compte inconnu (`null`, titulaire du jeton non
+   * résolu) : le compte du poste reste l'acteur.
+   */
+  private get serviceActor(): Actor | null {
+    const service = currentCall()?.service;
+    return service?.accountId ? { id: service.accountId, name: service.accountName } : null;
+  }
+
+  /**
+   * Compte des écritures : le compte auteur pendant un rejeu (réservé au module `sync`) ; celui de l'opération de
+   * service en cours (B-18) ; sinon le compte actif du poste (ou le profil du poste en mode individuel). Il décide
+   * des droits et nomme les colonnes d'auteur du contenu ; l'historique peut nommer un auteur distinct pendant un
+   * rejeu (`historyActor`, EC-56). Propre à chaque appel : un rejeu ne change pas le compte d'un appel concurrent.
    */
   get actor(): Actor {
     const op = currentCall()?.operation;
-    return op && !op.ended && op.replay ? op.replay.actor : this.baseActor;
+    return op && !op.ended && op.replay ? op.replay.actor : (this.serviceActor ?? this.baseActor);
   }
 
   /** Change le compte actif du poste (jamais l'auteur d'un rejeu en cours). */
@@ -159,7 +170,7 @@ export class WorkspaceSession {
    */
   private get historyActor(): Actor {
     const op = currentCall()?.operation;
-    return op && !op.ended && op.replay ? (op.replay.historyActor ?? op.replay.actor) : this.baseActor;
+    return op && !op.ended && op.replay ? (op.replay.historyActor ?? op.replay.actor) : (this.serviceActor ?? this.baseActor);
   }
 
   /** Appel en cours, vu par les modules. */
@@ -219,12 +230,25 @@ export class WorkspaceSession {
   }
 
   /**
-   * Transaction atomique ; les notifications ne partent qu'après validation. Transaction de premier niveau qui a écrit
-   * dans l'historique : signalée au crochet de capture **avant la validation** (P3-1) ; annulée, elle ne laisse aucune
-   * trace dans l'opération (identifiants créés et rang de rejeu rétablis).
+   * Transaction atomique ; les notifications ne partent qu'après validation. Appelée dans une transaction déjà ouverte :
+   * ouvre un SAVEPOINT (CH-80, constat D-10) dont l'échec annule les seules écritures et notifications de `fn`.
+   * Transaction de premier niveau qui a écrit dans l'historique : signalée au crochet de capture **avant la
+   * validation** (P3-1) ; annulée, elle ne laisse aucune trace dans l'opération (identifiants créés et rang de rejeu
+   * rétablis).
    */
   tx<T>(fn: () => T): T {
-    if (this.db.inTransaction) return fn();
+    if (this.db.inTransaction) {
+      // Imbriquée : SAVEPOINT (CH-80, D-10). Si l'échec est rattrapé par l'extérieur, les notifications
+      // déjà accumulées par `fn` sont annulées aussi — sinon elles partirait au commit externe pour des
+      // écritures qui n'existent plus.
+      const noticesBefore = this.pending.length;
+      try {
+        return this.db.transaction(fn);
+      } catch (e) {
+        this.pending.length = noticesBefore;
+        throw e;
+      }
+    }
     const op = currentOperation();
     const idsBefore = op?.createdIds.length ?? 0;
     const replayBefore = op?.replay?.next ?? 0;

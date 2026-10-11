@@ -280,7 +280,7 @@ describe('SEC-F-5 : droits POSIX du magasin du point (ignoré sous Windows)', ()
 
 describe('SEC-D-1 (sync-server) : identifiants SQL d’introspection cités', () => {
   it('quoteIdent : toute valeur devient un identifiant inerte (guillemets échappés) — vérifiable en base', async () => {
-    const { quoteIdent } = await import('../../src/backend/sync-server/sql-ident');
+    const { quoteIdent } = await import('../../src/backend/db/sqlite');
     env = testEnv();
     const a = app('Camille');
     await a.call('workspace.create', { directory: join(env.root, 'espaces', 'A'), name: 'Équipe' });
@@ -295,42 +295,17 @@ describe('SEC-D-1 (sync-server) : identifiants SQL d’introspection cités', ()
     expect(db.get('SELECT name FROM sqlite_master WHERE name = ?', hostile)).toBeFalsy();
   });
 
-  it('table à portée dont la clé primaire a un nom hostile : lue sans injection, verdict de portée conservé au tirage', async () => {
-    const w = await world({
-      beforeArchive: async (a) => {
-        // Clé primaire au nom hostile (guillemet double) : la base du point est « hostile » par construction.
-        a.requireSession().db.exec(`ALTER TABLE temoin_cibles RENAME COLUMN id TO "odd""pk"`);
-      },
-    });
-    // Ligne hostile-schéma rattachée à Beta (que Lou ne lit pas), sous sa clé primaire renommée.
-    w.p.requireSession().db.run(`INSERT INTO temoin_cibles ("odd""pk", project_id) VALUES ('hote-1', ?)`, w.beta);
-    // Camille inscrit un nœud puis pousse une opération qui touche 'hote-1' (baseRevs) — appliquée au point.
-    const reg = await w.http('POST', '/v1/register', w.tokCamille, { expectedAccountId: w.camille.id });
-    const node = reg.json!.node as string;
-    const itemId = newId();
-    const op = {
-      id: newId(),
-      method: 'items.create',
-      params: { projectId: w.alpha, typeKey: 'action', title: 'Objet Alpha' },
-      createdIds: [itemId],
-      baseRevs: { 'hote-1': 1 },
-      accountId: w.camille.id,
-      accountName: 'Camille',
-      hlc: formatHlc({ wall: Date.now(), counter: 0, node }),
-      at: new Date().toISOString(),
-      node,
-    };
-    const pushed = await w.http('POST', '/v1/ops', w.tokCamille, { node, ops: [op] });
-    expect((pushed.json!.results as { status: string }[])[0]!.status).toBe('applied');
-    // Tirage de Camille (lit Alpha et Beta) : l'opération est servie.
-    const pullCamille = await w.http('GET', '/v1/ops?after=0', w.tokCamille);
-    expect((pullCamille.json!.ops as { id: string }[]).map((o) => o.id)).toContain(op.id);
-    // Tirage de Lou (ne lit que Alpha) : 'hote-1' est une ligne de projet Beta — l'opération est retenue, sans
-    // erreur SQL ni injection (la clé hostile est citée, pas interpolée).
-    const pullLou = await w.http('GET', '/v1/ops?after=0', w.tokLou);
-    expect(pullLou.status).toBe(200);
-    expect((pullLou.json!.ops as { id: string }[]).map((o) => o.id)).not.toContain(op.id);
-    // La table témoin reste en place : la requête était un SELECT cité, jamais un DROP injecté.
-    expect(w.p.requireSession().db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM temoin_cibles`)!.n).toBe(1);
+  it('base du point à schéma modifié (clé primaire au nom hostile) : restauration refusée avant toute introspection (SEC-D-2)', async () => {
+    // Avant CH-80, cet essai vérifiait que la clé hostile était citée sans injection au tirage. Depuis SEC-D-2, la
+    // défense est plus stricte : une base dont un objet de schéma diffère des migrations (clé primaire renommée en
+    // identifiant hostile compris) est REFUSÉE à la restauration — jamais introspectée.
+    await expect(
+      world({
+        beforeArchive: async (a) => {
+          // Clé primaire au nom hostile (guillemet double) : la base du point est « hostile » par construction.
+          a.requireSession().db.exec(`ALTER TABLE temoin_cibles RENAME COLUMN id TO "odd""pk"`);
+        },
+      }),
+    ).rejects.toThrow(/objets de schéma non conformes/);
   });
 });

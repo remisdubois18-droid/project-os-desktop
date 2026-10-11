@@ -10,7 +10,7 @@ import { rename } from 'node:fs/promises';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { isStationEvent } from '../../../core/sync';
-import { SqliteDb } from '../../db/sqlite';
+import { quoteIdent, SqliteDb } from '../../db/sqlite';
 import { isReservedFilesEntry, isShortNameAlias, workspacePaths } from '../../workspace/layout';
 import type { BackendApp } from '../../app/backend-app';
 import type { BackendModule } from '../types';
@@ -108,8 +108,8 @@ export function removeStationData(directory: string, modules: readonly BackendMo
           const triggers = db
             .all<{ name: string; sql: string }>(`SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ?`, t)
             .filter((r) => /\bBEFORE\s+DELETE\b/i.test(r.sql));
-          for (const tr of triggers) db.exec(`DROP TRIGGER "${tr.name.replaceAll('"', '""')}"`);
-          out.tables[t] = db.run(`DELETE FROM ${t}`).changes;
+          for (const tr of triggers) db.exec(`DROP TRIGGER ${quoteIdent(tr.name)}`);
+          out.tables[t] = db.run(`DELETE FROM ${quoteIdent(t)}`).changes;
           for (const tr of triggers) db.exec(tr.sql);
         } catch (e) {
           if (PosError.is(e)) throw e;
@@ -191,7 +191,7 @@ export function designatedContents(db: SqliteDb, modules: readonly BackendModule
     for (const f of m.replication?.managedFiles ?? []) {
       if (!IDENT.test(f.table) || !IDENT.test(f.sha256Column)) throw new PosError('INTERNAL', `Déclaration de fichiers gérés mal nommée (module ${m.id}).`);
       if (!present.has(f.table)) continue;
-      for (const r of db.all<{ sha: string }>(`SELECT ${f.sha256Column} AS sha FROM ${f.table}`)) if (typeof r.sha === 'string') out.add(r.sha);
+      for (const r of db.all<{ sha: string }>(`SELECT ${quoteIdent(f.sha256Column)} AS sha FROM ${quoteIdent(f.table)}`)) if (typeof r.sha === 'string') out.add(r.sha);
     }
   }
   return out;
