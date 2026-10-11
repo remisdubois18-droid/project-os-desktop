@@ -54,6 +54,6 @@ Coupe-circuit manuel : créer le fichier `.git/devin-local/relance/STOP` (le sup
 - [x] CH-82 (SEC-01) : robustesse point de synchronisation (K) — intégré `f5e58862`.
 - [x] CH-83 (SEC-01) : bornes secrets contrats + jetons React — intégré `4ff8aae0` + minuteur partagé `3f9fda0c`.
 - [x] CH-84 (SEC-01) : garde extraResources + Electron 44.7.x — intégré `7a3e8c34`/`e05d093e`.
-- [ ] CH-85 (SEC-01) : chiffrement par mot de passe des sauvegardes/exports (décision propriétaire) — après intégration de CH-80 (même zone) : à lancer ensuite.
+- [ ] CH-85 (SEC-01) : chiffrement obligatoire des sauvegardes/exports (décision propriétaire) — confié à l'agent SEC-ENC (worktree project-os-wt/sec-enc) : ne pas réattribuer.
 - [x] CH-86 (SEC-01) : `data.apply` sous `network.hosts` → validation humaine tracée obligatoire (décision propriétaire) — intégré `81fa33e4`, fusion `dbeaf5b7`.
 - [x] SEC-01 décisions actées : C-1/C-2/C-4 = tout garder + avertir (doc + UI) ; D-4/E-6 = option de chiffrement (CH-85) ; H-4 = Electron 44.7.x (CH-84) ; G-1 = validation humaine tracée obligatoire (CH-86).
