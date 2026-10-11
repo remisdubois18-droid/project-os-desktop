@@ -7,7 +7,7 @@
  * l'équipe sous la responsabilité de l'utilisateur et exige une confirmation explicite (L6-a) ; l'état de la
  * sauvegarde planifiée est affiché (L6-c).
  */
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { HostingLocalStatus } from '../../../core/contracts/api/hosting';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -58,9 +58,35 @@ const TOKEN_LABELS: Record<HostingLocalStatus['bootstrapToken'], string> = {
   unreadable: 'coffre illisible : renouvelez-le',
 };
 
-/** Jeton d'amorçage rendu par la création ou le renouvellement : gardé en mémoire de l'écran jusqu'à « J'ai noté ». */
-function BootstrapToken({ token, onDone }: { token: string; onDone: () => void }) {
+/**
+ * Durée pendant laquelle le jeton « affiché une seule fois » reste à l'écran (SEC-C-6) : passé ce délai, il est
+ * oublié de l'état de l'écran — exporté pour les essais (`tests/unit-web/hosting-token-oubli.test.ts`).
+ */
+export const HOSTING_TOKEN_DISPLAY_MS = 60_000;
+
+/** Minuteries injectables (motif `TimerLike` de `secret-clipboard`) : essais sans horloge réelle. */
+export interface TokenForgetTimers {
+  setTimeout(fn: () => void, ms?: number): number;
+  clearTimeout(handle: number): void;
+}
+
+/** Arme l'oubli du jeton affiché : rappelle `onForget` au délai borné ; l'annulation rendue arrête la minuterie. */
+export function scheduleTokenForget(onForget: () => void, timers: TokenForgetTimers = globalThis): () => void {
+  const handle = timers.setTimeout(onForget, HOSTING_TOKEN_DISPLAY_MS);
+  return () => timers.clearTimeout(handle);
+}
+
+/**
+ * Jeton d'amorçage rendu par la création ou le renouvellement : gardé en mémoire de l'écran jusqu'à « J'ai noté »
+ * ou, au plus tard, jusqu'à la minuterie d'oubli (SEC-C-6 : jamais retenu tant que la page vit). Exporté pour les
+ * essais de rendu statique.
+ */
+export function BootstrapToken({ token, onDone }: { token: string; onDone: () => void }) {
   const id = useId();
+  const doneRef = useRef(onDone);
+  doneRef.current = onDone;
+  // Oubli borné de l'état : armé au montage, annulé au démontage (« J'ai noté » ou effacement déjà fait).
+  useEffect(() => scheduleTokenForget(() => doneRef.current()), []);
   return (
     <section className="card banner banner-warning" aria-label="Jeton d’amorçage du point">
       <h2>Jeton d’amorçage du point</h2>
@@ -73,6 +99,10 @@ function BootstrapToken({ token, onDone }: { token: string; onDone: () => void }
       <FormField label="Jeton d’amorçage" htmlFor={`${id}-boot`} hint="Sélectionné entièrement au clic : copiez-le avec Ctrl+C.">
         <input id={`${id}-boot`} readOnly value={token} onFocus={(e) => e.target.select()} autoComplete="off" spellCheck={false} />
       </FormField>
+      <p className="small muted">
+        Effacé de l’écran au bout de {Math.round(HOSTING_TOKEN_DISPLAY_MS / 1000)} s, même sans « J’ai noté le jeton » : copiez-le sans tarder ; passé ce
+        délai, il faudra le renouveler.
+      </p>
       <Button variant="primary" onClick={onDone}>
         J’ai noté le jeton
       </Button>

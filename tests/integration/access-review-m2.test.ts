@@ -219,7 +219,7 @@ describe('revue M2 K — point de synchronisation', () => {
     const cB = (await mk(beta.id, 'b')) as { id: string; rev: number };
     const calls = (c: { id: string; rev: number }) => ({
       get: app.call('connectors.get', { id: c.id }),
-      setSecret: app.call('connectors.setSecret', { id: c.id, secret: 'x' }),
+      setSecret: app.call('connectors.setSecret', { id: c.id, secret: 'xxxx' }),
       clearSecret: app.call('connectors.clearSecret', { id: c.id }),
       setPolicy: app.call('connectors.setPolicy', { id: c.id, rev: c.rev, policy: { mode: 'confirm' } } as never),
       catalog: app.call('connectors.catalog'),
