@@ -11,7 +11,7 @@
 | SEC-E-3 | Cardinalité du manifeste `.posbackup` non bornée (`entries` sans `.max()`) — création massive de fichiers vides à la restauration | faible | DoS restauration | `core/backup/format.ts:73`, `backup/archive.ts:439-458` | L |
 | SEC-E-4 | Copies de partage d'enregistrements écrites hors des garde-fous du magasin (pas d'lstat/parents/mode) | info | durcissement | `recordings/shares.ts:1049-1077` | COORD |
 | SEC-E-5 | Anonymisation : noms en texte libre seul restent en clair (limite documentée — envisager avertissement/revue des noms) | info | confidentialité (limite) | `backup/anonymize.ts:20-28` | COORD |
-| SEC-E-6 | Exports/sauvegardes non chiffrés — vérifié : **aucun secret n'y transite** (coffre hors espace, jetons en empreintes seulement) ; documenter « fichier non chiffré, à protéger » ; option : chiffrement facultatif | info | confidentialité/documentation | `backup/service.ts`, `app/secrets.ts`, `schema/tables.ts` | COORD |
+| SEC-E-6 | Exports/sauvegardes non chiffrés — vérifié : **aucun secret n'y transite** (coffre hors espace, jetons en empreintes seulement) ; documenter « fichier non chiffré, à protéger » ; option : chiffrement facultatif | info | **corrigé** (CH-85 : POSENC obligatoire — `.posbackup` manuelles, exports JSON/CSV, sauvegardes automatiques par clé du coffre ; hérité en clair toujours lisible) | `backup/crypto.ts`, `backup/archive.ts`, `backup/index.ts`, `app/secrets.ts`, `schema/tables.ts` | CH-85 |
 
 ## Vérifié sûr (pas de constat)
 

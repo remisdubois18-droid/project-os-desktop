@@ -417,9 +417,9 @@ describe('génération, modification externe, divergences, statut (UC-25 à UC-2
     await app.call('documents.syncExternal', { projectId });
     const before = await app.call('documents.get', { documentId: g.document.item.id });
     const archive = join(env.root, 'sauvegarde.posbackup');
-    await app.call('backup.create', { destination: archive });
+    await app.call('backup.create', { destination: archive, password: 'mot-de-passe-de-test' });
     const restored = join(env.workspacesDir, 'restaure');
-    await app.call('backup.restore', { path: archive, directory: restored });
+    await app.call('backup.restore', { path: archive, directory: restored, password: 'mot-de-passe-de-test' });
     await app.call('workspace.open', { directory: restored });
     const after = await app.call('documents.get', { documentId: g.document.item.id });
     expect(after.versions.map((v) => [v.version, v.source, v.sha256, v.intact])).toEqual(before.versions.map((v) => [v.version, v.source, v.sha256, true]));

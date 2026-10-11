@@ -36,31 +36,37 @@ fonctionne sans réseau.
 
 ## Sauvegarder
 
-Menu **Sauvegarde et restauration**, **Créer une sauvegarde…**, choisissez l’emplacement (hors du dossier de
-l’espace). L’application vérifie la sauvegarde aussitôt : « Sauvegarde créée et vérifiée ».
+Menu **Sauvegarde et restauration**, choisissez un **mot de passe de la sauvegarde** (8 caractères minimum,
+confirmé), **Créer une sauvegarde…**, puis l’emplacement (hors du dossier de l’espace). L’application vérifie la
+sauvegarde aussitôt : « Sauvegarde créée et vérifiée ». La sauvegarde est **toujours chiffrée** (format POSENC,
+`docs/formats/POSENC.md`) : sans ce mot de passe le fichier est illisible et **aucune récupération n’est
+possible** — il n’est gardé ni affiché nulle part.
 
 ![Sauvegarde créée et vérifiée](images/a-01-sauvegarde.webp)
 
-**Vérifier une sauvegarde…** contrôle un fichier existant (empreintes) sans rien restaurer. Un fichier qui n’est pas
-une sauvegarde Project OS, tronqué ou altéré est refusé sans rien laisser. Les sauvegardes ne sont **jamais purgées**
-automatiquement.
+**Vérifier une sauvegarde…** contrôle un fichier existant (empreintes) sans rien restaurer. Pour une sauvegarde
+chiffrée, son mot de passe est demandé ; un mot de passe faux, un fichier qui n’est pas une sauvegarde Project OS,
+un fichier tronqué ou altéré sont refusés sans rien laisser (« Mot de passe incorrect ou fichier
+modifié/endommagé »). Les sauvegardes ne sont **jamais purgées** automatiquement. Les anciennes sauvegardes en
+clair (versions antérieures) restent vérifiables et restaurables sans mot de passe.
 
-> **Contenu complet — fichier sensible, non chiffré** : la sauvegarde contient **toutes les données de l’espace, y
-> compris celles des autres comptes** (historique, opérations de synchronisation, transcriptions) **et le journal
-> des opérations du poste** (paramètres des appels, envois aux assistants, destinataires des courriels, appels
-> d’extensions). Elle est écrite **en clair** : à remettre seulement à une personne ayant le droit de tout lire, et à
-> conserver comme un actif sensible (emplacement protégé, disque chiffré). L’export JSON suit le même principe, sauf
-> si l’option d’anonymisation est cochée (voir [Exporter](#exporter)). Les secrets d’accès (clés, jetons) n’y sont
+> **Contenu complet — fichier sensible** : la sauvegarde contient **toutes les données de l’espace, y compris
+> celles des autres comptes** (historique, opérations de synchronisation, transcriptions) **et le journal des
+> opérations du poste** (paramètres des appels, envois aux assistants, destinataires des courriels, appels
+> d’extensions). Elle est écrite **chiffrée** : le mot de passe est à transmettre séparément du fichier, et à la
+> même personne seulement — celle qui a le droit de tout lire. L’export JSON suit le même principe, sauf si
+> l’option d’anonymisation est cochée (voir [Exporter](#exporter)). Les secrets d’accès (clés, jetons) n’y sont
 > jamais : ils restent dans le coffre chiffré du poste, hors de l’espace.
 >
-> **Authenticité** : les empreintes vérifient que le fichier n’est ni tronqué ni altéré ; elles ne prouvent pas son
-> origine — une sauvegarde peut être fabriquée de toutes pièces. Ne restaurez que des fichiers dont vous connaissez
-> la provenance.
+> **Authenticité** : le chiffrement authentifié garantit que le fichier n’est ni tronqué ni altéré ; il ne prouve
+> pas son origine — une sauvegarde peut être fabriquée de toutes pièces. Ne restaurez que des fichiers dont vous
+> connaissez la provenance.
 
 ## Restaurer
 
 Depuis l’accueil (nouvelle installation) ou le menu **Sauvegarde et restauration** : **Restaurer une sauvegarde…**,
-**Parcourir…**, puis choisissez le **Dossier du nouvel espace** et le mode :
+**Parcourir…**, saisissez le **mot de passe de la sauvegarde** si le fichier est chiffré, vérifiez, puis choisissez
+le **Dossier du nouvel espace** et le mode :
 
 - **Comme copie** (proposé par défaut) : nouvel identifiant d’espace et nom distinct (par exemple « … (copie) ») ;
   l’historique est conservé et la restauration est inscrite au journal ;
@@ -74,12 +80,13 @@ Depuis l’accueil (nouvelle installation) ou le menu **Sauvegarde et restaurati
 
 ## Exporter
 
-Menu **Sauvegarde et restauration**, **Exporter les données (JSON)…** : fichier lisible reprenant tout l’espace
-(méthodes, projets, objets, liens, propositions, historique et tables des modules) **ainsi que les journaux du
-poste** (opérations de synchronisation, tests et exécutions des assistants, envois des connecteurs, appels
-d’extensions — aucun secret de coffre n’y figure jamais). À ne pas confondre avec la sauvegarde `.posbackup`, qui
-est toujours complète et sert à restaurer l’espace. Le fichier exporté n’est **pas chiffré** : conservez-le comme
-un actif sensible.
+Menu **Sauvegarde et restauration**, choisissez un **mot de passe de l’export** (8 caractères minimum, confirmé),
+**Exporter les données (JSON chiffré)…** : fichier lisible reprenant tout l’espace (méthodes, projets, objets,
+liens, propositions, historique et tables des modules) **ainsi que les journaux du poste** (opérations de
+synchronisation, tests et exécutions des assistants, envois des connecteurs, appels d’extensions — aucun secret
+de coffre n’y figure jamais). À ne pas confondre avec la sauvegarde `.posbackup`, qui est toujours complète et
+sert à restaurer l’espace. Le fichier exporté est **chiffré** (même enveloppe POSENC) : sans son mot de passe il
+est illisible, aucune récupération possible.
 
 - **Export complet** (par défaut) : contient les noms et identifiants de tous les comptes — comme la sauvegarde,
   à remettre seulement à une personne ayant le droit de tout lire.

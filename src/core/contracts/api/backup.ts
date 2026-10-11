@@ -24,23 +24,42 @@ const auditFilters = {
   text: z.string().trim().max(200).optional(),
 };
 
+/** Mot de passe d'un fichier chiffré POSENC (SEC-01) : jamais capté ni journalisé (`SECRET_PARAM`). */
+const backupPassword = z.string().min(8, 'Le mot de passe fait au moins 8 caractères : sans lui le fichier sera illisible, aucune récupération possible.').max(1024);
+
 export const backupParams = {
-  /** Crée une archive `.posbackup` de l'espace ouvert à l'emplacement choisi (hors du dossier de l'espace). */
-  'backup.create': z.strictObject({ destination: filePath }),
-  /** Contrôle complet d'une archive sans rien modifier (format, empreintes, base, migrations). */
-  'backup.inspect': z.strictObject({ path: filePath }),
+  /**
+   * Crée une archive **chiffrée** (POSENC v1) de l'espace ouvert à l'emplacement choisi
+   * (hors du dossier de l'espace). Sauvegarde **manuelle** : `password` est requis par l'interface —
+   * sans ce mot de passe le fichier est illisible, aucune récupération possible.
+   * L'extension `.posbackup` est réservée aux archives chiffrées : `password` absent avec une
+   * destination `*.posbackup` est refusé (`VALIDATION`). `password` absent avec un autre nom :
+   * archive **héritée en clair** (`*.zip`), réservée aux instantanés internes produits par
+   * l'application elle-même (état servi par un point de synchronisation, archive initiale d'un
+   * point — transport interne hors périmètre SEC-01, restauré sans mot de passe sur un autre poste).
+   */
+  'backup.create': z.strictObject({ destination: filePath, password: backupPassword.optional() }),
+  /**
+   * Contrôle complet d'une archive sans rien modifier (format, empreintes, base, migrations).
+   * `password` exigé pour une archive chiffrée (sinon erreur « mot de passe requis ») ; ignoré pour
+   * une archive héritée en clair — une sauvegarde automatique chiffrée se lit par la clé du coffre.
+   */
+  'backup.inspect': z.strictObject({ path: filePath, password: z.string().min(1).max(1024).optional() }),
   /**
    * Restaure une archive dans un dossier vide ou inexistant ; n'ouvre pas l'espace restauré. Sans `copy` : à
    * l'identique (même identifiant d'espace). Avec `copy` : comme copie (R-14, écart EC-35) — nouvel identifiant,
    * nom distinct (`copy.name`, sinon « <nom> (copie) »), historique conservé et restauration inscrite au journal.
+   * `password` exigé pour une archive chiffrée (sinon erreur « mot de passe requis »).
    */
   'backup.restore': z.strictObject({
     path: filePath,
     directory: filePath,
+    password: z.string().min(1).max(1024).optional(),
     copy: z.strictObject({ name: z.string().trim().min(1).max(120).optional() }).optional(),
   }),
   /**
-   * Export JSON lisible et documenté de toutes les données de l'espace ouvert (format `project-os/export` v1).
+   * Export **chiffré** (POSENC v1 `kind: 'export'`, mot de passe obligatoire) de toutes les données
+   * de l'espace ouvert : le document JSON `project-os/export` v1 est le contenu déchiffré.
    * Hors de l'espace ; un fichier existant n'est remplacé que si la personne l'a confirmé dans la fenêtre
    * d'enregistrement (`overwrite`, venu de `shell.chooseSaveTarget` ; décision R-41, aide commune `export-target.ts`),
    * de façon atomique ; dossier de destination absent : refus.
@@ -52,6 +71,7 @@ export const backupParams = {
    */
   'backup.exportData': z.strictObject({
     destination: filePath,
+    password: backupPassword,
     overwrite: z.boolean().optional(),
     privacy: z.strictObject({ anonymizeOthers: z.boolean().optional() }).optional(),
   }),
@@ -71,12 +91,13 @@ export const backupParams = {
   /** Valeurs disponibles pour les filtres du journal. */
   'backup.auditFacets': noParams,
   /**
-   * Export CSV de tous les événements correspondant aux filtres, à l'emplacement choisi hors de l'espace ; un fichier
+   * Export CSV **chiffré** (POSENC v1 `kind: 'audit-csv'`, mot de passe obligatoire) de tous les
+   * événements correspondant aux filtres, à l'emplacement choisi hors de l'espace ; un fichier
    * existant n'est remplacé que si la personne l'a confirmé dans la fenêtre d'enregistrement (`overwrite`, venu de
    * `shell.chooseSaveTarget` ; décision R-41, aide commune `export-target.ts`), de façon atomique ; dossier de
    * destination absent : refus.
    */
-  'backup.auditExportCsv': z.strictObject({ ...auditFilters, destination: filePath, overwrite: z.boolean().optional() }),
+  'backup.auditExportCsv': z.strictObject({ ...auditFilters, destination: filePath, password: backupPassword, overwrite: z.boolean().optional() }),
   /** Contrôle d'intégrité du journal : protections actives et continuité des numéros. */
   'backup.auditIntegrity': noParams,
 } as const;
@@ -99,6 +120,8 @@ export interface BackupInfo {
   path: string;
   /** Taille de l'archive en octets. */
   size: number;
+  /** Enveloppe POSENC ; `false` : archive ZIP héritée en clair (écrite avant SEC-01). */
+  encrypted: boolean;
   createdAt: string;
   createdBy: { id: string; name: string } | null;
   appVersion: string;
@@ -129,6 +152,8 @@ export interface RestoreResult {
 export interface ExportResult {
   path: string;
   size: number;
+  /** Enveloppe POSENC (toujours `true` depuis SEC-01). */
+  encrypted: boolean;
   /** `tables` : tables reprises ligne à ligne (phases, jalons, références, données des modules ; écart EC-28). */
   counts: { methods: number; projects: number; items: number; links: number; proposals: number; events: number; files: number; tables: number };
   /** `replaced` : un fichier existant a été remplacé (remplacement confirmé, R-41). */
@@ -147,6 +172,8 @@ export interface AutomaticBackup {
   /** Faux si l'archive est illisible (le message est dans `error`). */
   valid: boolean;
   error: string | null;
+  /** Enveloppe POSENC ; absent quand l'enveloppe n'a pas pu être reconnue (archive illisible). */
+  encrypted?: boolean;
 }
 
 export interface AuditEvent extends HistoryEvent {
@@ -198,8 +225,8 @@ export interface BackupResults {
   'backup.cancel': { cancelled: boolean };
   'backup.auditQuery': AuditPage;
   'backup.auditFacets': AuditFacets;
-  /** `replaced` : un fichier existant a été remplacé (remplacement confirmé, R-41). */
-  'backup.auditExportCsv': { path: string; rows: number; replaced: boolean };
+  /** `replaced` : un fichier existant a été remplacé (remplacement confirmé, R-41). Enveloppe POSENC. */
+  'backup.auditExportCsv': { path: string; rows: number; replaced: boolean; encrypted: boolean };
   'backup.auditIntegrity': AuditIntegrity;
 }
 

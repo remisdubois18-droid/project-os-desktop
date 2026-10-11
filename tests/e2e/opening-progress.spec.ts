@@ -23,7 +23,9 @@ function pendingMigrationPresent(dir: string): boolean {
 }
 
 test('mise à jour d’un espace à l’ouverture : progression, annulation sans modification, puis sauvegarde et ouverture (EC-25)', async () => {
-  test.setTimeout(180_000);
+  // 30 000 fichiers → sauvegarde chiffrée longue par nature (blocs authentifiés + relecture) ; les bornes
+  // laissent de la marge aux postes lents (indexation, antivirus) sans masquer un vrai blocage.
+  test.setTimeout(300_000);
   const s = sandbox();
   const dir = join(s.workspaces, 'Ancien espace');
   let { app, page } = await launch(s);
@@ -62,7 +64,7 @@ test('mise à jour d’un espace à l’ouverture : progression, annulation sans
   await page.locator('.recent-open', { hasText: 'Ancien espace' }).click();
   await expect(overlay).toBeVisible();
   await expect(overlay.locator('[data-opening-phase]')).toHaveText('Sauvegarde de sécurité avant mise à jour…');
-  await expect(page.locator('.sidebar-ws-name')).toHaveText('Ancien espace', { timeout: 120_000 });
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Ancien espace', { timeout: 240_000 });
   await expect(overlay).toHaveCount(0);
   expect(pendingMigrationPresent(dir)).toBe(true);
   await page.getByRole('button', { name: 'Sauvegarde et restauration' }).click();

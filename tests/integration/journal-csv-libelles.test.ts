@@ -2,12 +2,18 @@
  * EC-59 (recette Windows du 2026-10-05, M6) : la colonne « Action » du journal exporté en CSV porte le libellé de l'écran
  * du journal (« Création », « Clé enregistrée »…), jamais le code interne ; le code reste dans la dernière colonne.
  */
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
+import { decryptPayload } from '../../src/backend/modules/backup/crypto';
 import { journalActionText } from '../../src/core/journal/action-labels';
+
+/** Mot de passe des exports chiffrés du test (SEC-01). */
+const PW = 'mot-de-passe-de-test';
+/** Texte en clair d'un export chiffré POSENC produit par le test. */
+const decryptedText = async (path: string) => (await decryptPayload(path, { password: PW })).plain.toString('utf8');
 
 let r: string;
 let app: BackendApp;
@@ -69,8 +75,8 @@ describe('EC-59 : journal exporté en CSV avec les libellés de l’écran', () 
     const a = await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Rédiger la note' });
     await app.call('items.update', { id: a.id, rev: a.rev, title: 'Rédiger la note de cadrage' });
     const dest = join(r, 'journal.csv');
-    const res = await app.call('backup.auditExportCsv', { destination: dest });
-    const [header, ...rows] = parseCsv(readFileSync(dest, 'utf8'));
+    const res = await app.call('backup.auditExportCsv', { destination: dest, password: PW });
+    const [header, ...rows] = parseCsv(await decryptedText(dest));
     expect(header).toEqual(['N°', 'Date (UTC)', 'Auteur', 'Projet', 'Genre', 'Type d’objet', 'Élément', 'Action', 'Changements', 'Données', 'Identifiant de l’élément', 'Code de l’action']);
     expect(rows).toHaveLength(res.rows);
     const action = header!.indexOf('Action');
@@ -116,8 +122,8 @@ describe('EC-59 : journal exporté en CSV avec les libellés de l’écran', () 
       session.record({ projectId: null, entityKind: 'recording_share_authorization', entityId: 'a1', action: 'set', data: { ref: 'Partage', summary: 'Autorisation de partage réglée' } });
     });
     const dest = join(r, 'journal-genres.csv');
-    await app.call('backup.auditExportCsv', { destination: dest });
-    const [header, ...rows] = parseCsv(readFileSync(dest, 'utf8'));
+    await app.call('backup.auditExportCsv', { destination: dest, password: PW });
+    const [header, ...rows] = parseCsv(await decryptedText(dest));
     const action = header!.indexOf('Action');
     const genre = header!.indexOf('Genre');
     const rowOf = (g: string, a: string) => rows.find((row) => row[genre] === g && row[header!.indexOf('Code de l’action')] === a);

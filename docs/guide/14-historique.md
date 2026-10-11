@@ -19,9 +19,10 @@ d’accès. Filtres : **Projet**, type, **Auteur**, période, texte. **Détail**
 
 ![Journal filtré](images/a-03-journal-filtre.webp)
 
-- **Exporter en CSV…** enregistre la sélection affichée. Sans filtre, le fichier contient l'historique de tous les
-  comptes de l'espace (y compris les refus d'accès et les opérations de synchronisation) : à remettre seulement à une
-  personne ayant le droit de tout lire, comme la sauvegarde et l'export JSON ([chapitre 2](02-espace-sauvegarde.md)).
+- **Exporter en CSV…** enregistre la sélection affichée après un **mot de passe** (8 caractères minimum, confirmé)
+  : le fichier est toujours chiffré. Sans filtre, il contient l'historique de tous les comptes de l'espace (y
+  compris les refus d'accès et les opérations de synchronisation) : à remettre seulement à une personne ayant le
+  droit de tout lire, comme la sauvegarde et l'export JSON ([chapitre 2](02-espace-sauvegarde.md)).
 - Le journal ne peut être que complété : un utilisateur ne peut ni modifier ni supprimer une entrée depuis
   l’application. Le contrôle d’intégrité est affiché (« Intégrité vérifiée »).
 

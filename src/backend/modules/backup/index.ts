@@ -3,18 +3,21 @@
  * Migrations : aucune (le module ne stocke rien en base ; les sauvegardes automatiques sont des fichiers
  * sous `files/backup/auto/`). Méthodes d'API : `backup.*` (contrat : src/core/contracts/api/backup.ts).
  */
+import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import type { BackupApi } from '../../../core/contracts/api';
 import type { AutomaticBackup } from '../../../core/contracts/api/backup';
 import { AUTO_BACKUP_DIR, BACKUP_EXTENSION } from '../../../core/backup/format';
 import { PosError } from '../../../core/contracts/errors';
+import type { SecretStore } from '../../app/secrets';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { refuseInsideDirectory } from '../../util/paths';
 import { LONG_WORKSPACE_PATH, systemFailure } from '../../workspace/fs-failure';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, BeforeMigrateInput, Handlers, ModuleContext } from '../types';
-import { LEGACY_CREATE_TEMP_PREFIX, createArchive, inspectArchive, readArchiveManifest, restoreArchive, toInfo } from './archive';
+import { LEGACY_CREATE_TEMP_PREFIX, createArchive, inspectArchive, openArchiveSource, readManifestEntry, readMeta, restoreArchive, toInfo } from './archive';
+import { encryptPayload, peekPosencHeader } from './crypto';
 import { OperationTracker, cleanStaleTemps } from './operation';
 import { AuditService } from './audit';
 import { exportData } from './export';
@@ -34,6 +37,47 @@ const PATH_CAUSES = new Set(['ENOENT', 'SQLITE_CANTOPEN', 'SQLITE_IOERR']);
 /** Étape affichée à l'ouverture pendant la sauvegarde automatique (EC-25). */
 export const BEFORE_MIGRATE_PHASE = 'Sauvegarde de sécurité avant mise à jour';
 
+/* ------------------------------------------------------------------ clé des sauvegardes automatiques */
+
+/**
+ * Sauvegardes automatiques avant migration (CH-85 / SEC-01) : chiffrées par une **clé d'espace**
+ * tirée au sort, gardée dans le coffre du poste sous `backup/auto-<id d'espace>` — aucune saisie
+ * possible à l'ouverture. La clé n'est jamais dans l'archive ni l'espace : `keyId` dans l'en-tête
+ * POSENC la référence seulement. Coffre indisponible (pas de chiffrement du poste) : la sauvegarde
+ * reste produite **en clair** — comportement antérieur conservé, limite documentée (le coffre n'est
+ * pas le seul poste à pouvoir manquer ; une archive automatique lue sur un autre poste rend « clé
+ * absente »).
+ */
+const AUTO_KEY_ID_PREFIX = 'auto-';
+const autoKeyId = (workspaceId: string) => `${AUTO_KEY_ID_PREFIX}${workspaceId}`;
+const autoSecretKey = (keyId: string) => `backup/${keyId}`;
+
+/** Lit (ou crée) la clé d'espace de la sauvegarde automatique ; `null` si le coffre ne peut pas la garder. */
+function workspaceAutoKey(store: SecretStore, workspaceId: string): { password: string; keyId: string } | null {
+  const key = autoSecretKey(autoKeyId(workspaceId));
+  try {
+    const found = store.get(key);
+    if (found !== null) return { password: found, keyId: autoKeyId(workspaceId) };
+    const secret = randomBytes(32).toString('base64');
+    store.set(key, secret);
+    return { password: secret, keyId: autoKeyId(workspaceId) };
+  } catch {
+    // Coffre illisible ou indisponible : repli documenté sur le comportement antérieur (archive en clair).
+    return null;
+  }
+}
+
+/** Résout la clé d'espace `keyId` dans le coffre vu par ce module (`backup/…`). */
+const resolveAutoKey = (ctx: ModuleContext) => (keyId: string): string | null => {
+  try {
+    return ctx.secrets.get(autoSecretKey(keyId));
+  } catch (e) {
+    // Coffre incapable de garder un secret ou clé hostile : elle ne peut pas contenir la clé.
+    if (PosError.is(e) && (e.code === 'UNSUPPORTED' || e.code === 'VALIDATION')) return null;
+    throw e;
+  }
+};
+
 /**
  * Sauvegarde automatique avant migration (crochet `beforeMigrate`), asynchrone depuis l'écart EC-25 : l'application
  * reste réactive et affiche la progression ; l'annulation (`input.signal`) ou un échec annule l'ouverture, sans
@@ -47,6 +91,12 @@ export async function backupBeforeMigrate(input: BeforeMigrateInput, now: Date =
     cleanAutoTemps(input.directory);
     const stamp = now.toISOString().replace(/[:.]/g, '-');
     const destination = join(dir, `avant-migration-${stamp}.${BACKUP_EXTENSION}`);
+    // Chiffrement par clé d'espace dans le coffre du poste (CH-85 / SEC-01), reçu dans
+    // `BeforeMigrateInput.secrets` (vue limitée au module) ; `null` : coffre non branché ou
+    // indisponible → archive héritée en clair, repli documenté.
+    const store = input.secrets ?? null;
+    const workspaceId = store !== null ? (readMeta(input.db).id ?? '') : '';
+    const encryption = store !== null && store.available() && workspaceId !== '' ? workspaceAutoKey(store, workspaceId) : null;
     input.progress?.({ phase: BEFORE_MIGRATE_PHASE, detail: null, doneBytes: 0, totalBytes: 0, currentEntry: null });
     await createArchive(
       {
@@ -58,6 +108,7 @@ export async function backupBeforeMigrate(input: BeforeMigrateInput, now: Date =
         reason: 'before-migration',
         pendingMigrations: input.pending,
         now,
+        ...(encryption !== null ? { encryption } : {}),
       },
       {
         signal: input.signal,
@@ -119,18 +170,51 @@ function cleanAutoTemps(directory: string): string[] {
   return cleanStaleTemps(autoDir(directory), LEGACY_CREATE_TEMP_PREFIX, { legacyWithoutMarker: true });
 }
 
-async function listAutomatic(s: WorkspaceSession): Promise<AutomaticBackup[]> {
+async function listAutomatic(s: WorkspaceSession, ctx: ModuleContext): Promise<AutomaticBackup[]> {
   const dir = autoDir(s.info.directory);
   if (!existsSync(dir)) return [];
+  const resolveKey = resolveAutoKey(ctx);
   const out: AutomaticBackup[] = [];
   for (const fileName of readdirSync(dir).filter((f) => f.endsWith(`.${BACKUP_EXTENSION}`))) {
     const path = join(dir, fileName);
     const st = statSync(path);
     try {
-      const m = await readArchiveManifest(path);
-      out.push({ path, fileName, size: st.size, createdAt: m.createdAt, appVersion: m.appVersion, pendingMigrations: m.pendingMigrations, valid: true, error: null });
+      // Archives automatiques chiffrées (clé d'espace du coffre) comme héritées en clair.
+      const opened = await openArchiveSource(path, { resolveKey });
+      try {
+        const m = await readManifestEntry(opened.reader);
+        out.push({
+          path,
+          fileName,
+          size: st.size,
+          createdAt: m.createdAt,
+          appVersion: m.appVersion,
+          pendingMigrations: m.pendingMigrations,
+          valid: true,
+          error: null,
+          encrypted: opened.encrypted,
+        });
+      } finally {
+        opened.reader.close();
+      }
     } catch (e) {
-      out.push({ path, fileName, size: st.size, createdAt: st.mtime.toISOString(), appVersion: '', pendingMigrations: [], valid: false, error: e instanceof Error ? e.message : String(e) });
+      let encrypted: boolean | undefined;
+      try {
+        encrypted = peekPosencHeader(path) !== null;
+      } catch {
+        encrypted = undefined;
+      }
+      out.push({
+        path,
+        fileName,
+        size: st.size,
+        createdAt: st.mtime.toISOString(),
+        appVersion: '',
+        pendingMigrations: [],
+        valid: false,
+        error: e instanceof Error ? e.message : String(e),
+        ...(encrypted !== undefined ? { encrypted } : {}),
+      });
     }
   }
   return out.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -147,14 +231,36 @@ export const backupModule: BackendModule = {
   },
   createHandlers: (ctx): Handlers<keyof BackupApi & string> => {
     const ops = new OperationTracker();
+    const decrypt = (password: string | undefined) => ({
+      ...(password !== undefined ? { password } : {}),
+      resolveKey: resolveAutoKey(ctx),
+    });
     return {
       'backup.create': (p) =>
         ops.run('create', 'Préparation de la sauvegarde', async (ctl) => {
           const s = ctx.requireSession();
           const destination = resolve(p.destination);
           refuseInsideWorkspace(ctx, destination, 'La sauvegarde');
+          // « .posbackup » est réservé aux archives chiffrées (SEC-01) : sans mot de passe, seuls les
+          // instantanés internes (état servi par un point, archive initiale d'un point) sont produits,
+          // et jamais sous ce nom — transport interne hors périmètre SEC-01, convention « .zip ».
+          if (p.password === undefined && basename(destination).toLowerCase().endsWith(`.${BACKUP_EXTENSION}`)) {
+            throw new PosError('VALIDATION', 'Une sauvegarde « .posbackup » est toujours chiffrée : choisissez un mot de passe (sans lui le fichier sera illisible, aucune récupération possible).', { destination });
+          }
+          // Mot de passe fourni (sauvegarde manuelle, toujours par l'interface) : POSENC ; absent :
+          // archive héritée en clair pour les instantanés internes (point de synchronisation, archive
+          // initiale d'un point) — transport interne hors périmètre SEC-01.
           const info = await createArchive(
-            { db: s.db, directory: s.info.directory, destination, appVersion: s.appVersion, createdBy: s.actor, reason: 'manual', now: new Date(s.now()) },
+            {
+              db: s.db,
+              directory: s.info.directory,
+              destination,
+              appVersion: s.appVersion,
+              createdBy: s.actor,
+              reason: 'manual',
+              now: new Date(s.now()),
+              ...(p.password !== undefined ? { encryption: { password: p.password } } : {}),
+            },
             ctl,
           );
           // L'espace a pu être fermé pendant la copie des fichiers : la sauvegarde reste valable, sans inscription au journal.
@@ -165,7 +271,7 @@ export const backupModule: BackendModule = {
                 entityKind: 'workspace',
                 entityId: s.info.id,
                 action: 'backup.created',
-                data: { path: info.path, fileName: basename(info.path), size: info.size, summary: info.summary },
+                data: { path: info.path, fileName: basename(info.path), size: info.size, summary: info.summary, encrypted: info.encrypted },
               }),
             );
           }
@@ -174,8 +280,8 @@ export const backupModule: BackendModule = {
       'backup.inspect': (p) =>
         ops.run('inspect', 'Vérification de la sauvegarde', async (ctl) => {
           const path = resolve(p.path);
-          const v = await inspectArchive(path, knownMigrations(ctx), ctx.app.modules, ctl);
-          return { ...toInfo(path, v.manifest), valid: true as const, migrationsToApply: v.migrationsToApply, checks: v.checks };
+          const v = await inspectArchive(path, knownMigrations(ctx), ctx.app.modules, ctl, decrypt(p.password));
+          return { ...toInfo(path, v.manifest, v.encrypted), valid: true as const, migrationsToApply: v.migrationsToApply, checks: v.checks };
         }),
       'backup.restore': (p) =>
         ops.run('restore', 'Restauration', async (ctl) => {
@@ -183,7 +289,7 @@ export const backupModule: BackendModule = {
           refuseInsideWorkspace(ctx, directory, 'Le dossier de restauration');
           // Comme copie (R-14, écart EC-35) : nouvel identifiant et nom distinct ; auteur = profil local du poste.
           const copy = p.copy ? { name: p.copy.name, actor: ctx.app.profile(), at: ctx.app.opts.clock?.() ?? new Date() } : undefined;
-          const r = await restoreArchive(resolve(p.path), directory, knownMigrations(ctx), ctx.app.modules, ctl, copy);
+          const r = await restoreArchive(resolve(p.path), directory, knownMigrations(ctx), ctx.app.modules, ctl, copy, decrypt(p.password));
           return { directory: r.directory, workspace: r.workspace, summary: r.manifest.summary, copiedFrom: r.copiedFrom };
         }),
       'backup.exportData': (p) =>
@@ -197,7 +303,7 @@ export const backupModule: BackendModule = {
             what: 'L’export',
             example: 'C:\\Users\\vous\\Documents\\export.json',
           });
-          const r = await exportData(s, target, ctl, p.privacy);
+          const r = await exportData(s, target, ctl, p.privacy, { password: p.password });
           if (ctx.app.currentSession === s && !s.isClosed) {
             s.tx(() =>
               s.record({
@@ -218,7 +324,7 @@ export const backupModule: BackendModule = {
           }
           return r;
         }),
-      'backup.listAutomatic': () => listAutomatic(ctx.requireSession()),
+      'backup.listAutomatic': () => listAutomatic(ctx.requireSession(), ctx),
       'backup.progress': () => ops.progress(),
       'backup.cancel': () => ({ cancelled: ops.cancel() }),
 
@@ -234,10 +340,11 @@ export const backupModule: BackendModule = {
           what: 'L’export du journal',
           example: 'C:\\Users\\vous\\Documents\\journal.csv',
         });
-        const { destination: _d, overwrite: _o, ...filters } = p;
+        const { destination: _d, overwrite: _o, password: _pw, ...filters } = p;
         const r = audit(s).csv(filters);
-        const written = writeExportFile(target, r.content, 'Impossible d’écrire le fichier à l’emplacement choisi.');
-        return { path: written.path, rows: r.rows, replaced: written.replaced };
+        // Enveloppe POSENC `kind: 'audit-csv'` (SEC-01) : jamais de CSV en clair sur disque.
+        const written = writeExportFile(target, encryptPayload('audit-csv', p.password, Buffer.from(r.content, 'utf8')), 'Impossible d’écrire le fichier à l’emplacement choisi.');
+        return { path: written.path, rows: r.rows, replaced: written.replaced, encrypted: true };
       },
       'backup.auditIntegrity': () => audit(ctx.requireSession()).integrity(ctx.app.modules),
     };
