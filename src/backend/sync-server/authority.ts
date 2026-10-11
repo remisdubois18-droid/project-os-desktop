@@ -13,7 +13,7 @@
  * d'amorçage émet des jetons ; opérations d'un compte envoyées seulement avec le jeton de ce compte.
  */
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BackendApp } from '../app/backend-app';
@@ -33,6 +33,7 @@ import { contentReferenced, goneCode, managedRowsOf, publishKeys, shareKeyOfStop
 import { isStationHistory, removeStationData, restoreWithoutStationData, stationDataOf } from '../modules/sync/station';
 import { reduceToScope } from '../modules/sync/reduced';
 import { createArchive } from '../modules/backup/archive';
+import { quoteIdent } from './sql-ident';
 import { SqliteDb } from '../db/sqlite';
 import { workspacePaths } from '../workspace/layout';
 import type { CaptureTransaction, TableScope } from '../modules/types';
@@ -64,14 +65,31 @@ interface TokenFile {
 
 const digest = (s: string) => createHash('sha256').update(s, 'utf8').digest('hex');
 
-/** Identifiants SQL simples (tables et colonnes interpolées dans les requêtes de portée du tirage). */
-const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
+/**
+ * Nœuds (postes) qu'un compte peut inscrire auprès du point (SEC-F-2) : un poste par appareil du titulaire, plus
+ * une marge pour le remplacement, la réinstallation et les essais. Sans borne, chaque `register` grossissait le
+ * fichier des jetons et le suivi des nœuds indéfiniment — épuisement de ressource local, sans limite ni refus.
+ */
+export const MAX_NODES_PER_ACCOUNT = 16;
 
 /**
  * Longueur maximale d'un identifiant (`id` du protocole : 64 caractères) : seules les valeurs de paramètres qui
  * peuvent être des identifiants sont recherchées dans les tables à portée.
  */
 const ID_MAX_LENGTH = 64;
+
+/**
+ * État initial fabriqué par l'autorité (SEC-F-3) : un **fichier temporaire** du dossier du point (`.etat-*.zip`),
+ * jamais un tampon en mémoire — le serveur le sert par flux (`content-length` = `size`) puis le retire. Sous la
+ * même contrainte que les temporaires des contenus : même volume que la destination d'une sauvegarde.
+ */
+export interface SnapshotFile {
+  /** Chemin du fichier temporaire de l'archive (retiré par le serveur après envoi ou refus). */
+  file: string;
+  size: number;
+  seq: number;
+  reduced?: boolean;
+}
 
 /** Interface vue par le serveur HTTP (`server.ts`). */
 export interface SyncAuthority {
@@ -83,7 +101,7 @@ export interface SyncAuthority {
    * binaire, leçon MC36-KS-1). `node` (protocole 2) : nœud lié au compte — la portée servie lui est enregistrée
    * directement (`served_scope:<nœud>`, base du réalignement L2-c).
    */
-  snapshot(account: AuthorityAccount, opts?: { reduced?: boolean; node?: string }): Promise<{ bytes: Buffer; seq: number; reduced?: boolean }>;
+  snapshot(account: AuthorityAccount, opts?: { reduced?: boolean; node?: string }): Promise<SnapshotFile>;
   push(account: AuthorityAccount, body: unknown): Promise<PushResponse>;
   /**
    * Opérations appliquées après `after`, filtrées à la portée du compte du jeton (R-48, lot L1) : seules les
@@ -156,7 +174,7 @@ export class PointAuthority implements SyncAuthority {
    */
   constructor(
     private readonly app: BackendApp,
-    dataDir: string,
+    private readonly dataDir: string,
     /** Taille visée d'une réponse de `GET /v1/ops` (réglable pour les essais). */
     private readonly pullTargetBytes: number = PULL_TARGET_BYTES,
     /** Horloge et délai de grâce du balayage, injectables pour les essais (défaut : horloge réelle, réglage lu). */
@@ -173,6 +191,20 @@ export class PointAuthority implements SyncAuthority {
     else {
       this.pointId = randomUUID();
       writeFileSync(idPath, JSON.stringify({ pointId: this.pointId }), { mode: 0o600 });
+    }
+    // Temporaires d'état initial abandonnés (point arrêté entre fabrication et envoi, SEC-F-3) : retirés à
+    // l'ouverture, au mieux — ils ne retournent jamais dans l'état servi et ne s'accumulent pas.
+    try {
+      for (const name of readdirSync(dataDir)) {
+        if (!name.startsWith('.etat-') || !name.endsWith('.zip')) continue;
+        try {
+          unlinkSync(join(dataDir, name));
+        } catch {
+          /* fichier parti ou verrouillé : oubli */
+        }
+      }
+    } catch {
+      /* dossier du point illisible : l'autorité ouverte lèvera plus loin */
     }
     setAuthorityJournal(app, (tx) => this.journalInReplay(tx));
     // Balayage limité au démarrage (§9.1 point 3) : contenus d'un partage arrêté ou purgé que plus rien ne désigne
@@ -255,8 +287,15 @@ export class PointAuthority implements SyncAuthority {
         const other = this.db.get<{ name: string }>('SELECT name FROM access_accounts WHERE id = ?', req.expectedAccountId)?.name ?? 'inconnu du point';
         throw new PosError('FORBIDDEN', `Le jeton de ce poste appartient au compte « ${a.accountName} » ; le compte choisi sur ce poste est « ${other} » : seul le titulaire du jeton inscrit ce poste. Choisissez ce compte, ou saisissez votre propre jeton.`);
       }
-      const node = newId();
       const f = this.readTokens();
+      // Plafond de nœuds par compte (SEC-F-2) : un poste par appareil plus marge — au-delà l'inscription est
+      // refusée lisiblement plutôt que de laisser grossir le fichier des jetons sans borne. Un nœud détaché
+      // (`leave`) ne compte plus : la place libérée sert une nouvelle inscription.
+      const registered = f.nodes.filter((n) => n.accountId === a.accountId).length;
+      if (registered >= MAX_NODES_PER_ACCOUNT) {
+        throw new PosError('FORBIDDEN', `Ce compte a déjà ${MAX_NODES_PER_ACCOUNT} postes inscrits auprès du point (un poste par appareil, marge comprise) : inscription refusée. Détachez un ancien poste (sortie du poste) ou faites retirer les inscriptions abandonnées avant d’en inscrire un nouveau.`);
+      }
+      const node = newId();
       f.nodes.push({ node, accountId: a.accountId, registeredAt: new Date().toISOString() });
       this.writeTokens(f);
       // Portée servie à ce nœud (protocole 2, §B.1) : le dernier état initial servi au compte si la jonction vient de
@@ -299,13 +338,13 @@ export class PointAuthority implements SyncAuthority {
    * toujours toutes les lignes ; un échec ne sert rien (le demandeur peut reprendre l'état complet, comportement
    * d'avant cette option). Tirage par compte (`pull`) : même portée, fait ici ; réalignement réduit : lot L2.
    */
-  snapshot(account: AuthorityAccount, opts?: { reduced?: boolean; node?: string }): Promise<{ bytes: Buffer; seq: number; reduced?: boolean }> {
+  snapshot(account: AuthorityAccount, opts?: { reduced?: boolean; node?: string }): Promise<SnapshotFile> {
     return this.exclusive(async () => {
       const seq = this.lastSeq();
-      const dir = mkdtempSync(join(tmpdir(), 'pos-point-etat-'));
+      // Temporaire du dossier du point (SEC-F-3 : fichier servi en flux, jamais un tampon en mémoire) ; retiré par
+      // le serveur après envoi, ou ici-même si la fabrication échoue — rien n'est laissé dans le dossier du point.
+      const file = join(this.dataDir, `.etat-${newId()}.zip`);
       try {
-        const file = join(dir, 'etat.zip');
-        await this.app.call('backup.create', { destination: file });
         // Nœud déclaré par le poste et attribué à ce compte (réalignement L2-c) : la portée servie est réécrite
         // directement pour lui ; à la jonction (sans nœud) elle attend l'inscription (`snap_scope:<compte>`).
         const node = typeof opts?.node === 'string' && this.readTokens().nodes.some((n) => n.node === opts.node && n.accountId === account.accountId) ? opts.node : null;
@@ -314,16 +353,30 @@ export class PointAuthority implements SyncAuthority {
         // réduction (audit 2026-10-09 : sans lui, un compte à portée partielle recevait l'archive complète).
         const readable = this.readableProjectsOf(account);
         if (!opts?.reduced && readable.size === this.allProjectIds().length) {
+          await this.app.call('backup.create', { destination: file });
           this.noteServedSnapshot(account, this.allProjectIds(), node, []);
-          return { bytes: readFileSync(file), seq };
+          return { file, size: statSync(file).size, seq };
         }
-        const reducedResult = await this.reducedArchive(file, dir, account, readable);
-        // Portée de l'état réellement servi, enregistrée seulement après sa fabrication (un échec ne sert rien) ;
-        // les extrémités posées dedans sont notées servies au nœud (L5-2 : jamais re-servies ni retirées à tort).
-        this.noteServedSnapshot(account, [...readable].sort(), node, reducedResult.linkEnds);
-        return { bytes: reducedResult.bytes, seq, reduced: true };
-      } finally {
-        rmSync(dir, { recursive: true, force: true });
+        const workDir = mkdtempSync(join(tmpdir(), 'pos-point-etat-'));
+        try {
+          const full = join(workDir, 'etat-complet.zip');
+          await this.app.call('backup.create', { destination: full });
+          const reduced = await this.reducedArchive(full, workDir, file, account, readable);
+          // Portée de l'état réellement servi, enregistrée seulement après sa fabrication (un échec ne sert
+          // rien) ; les extrémités posées dedans sont notées servies au nœud (L5-2 : jamais re-servies ni
+          // retirées à tort).
+          this.noteServedSnapshot(account, [...readable].sort(), node, reduced.linkEnds);
+          return { file, size: statSync(file).size, seq, reduced: true };
+        } finally {
+          rmSync(workDir, { recursive: true, force: true });
+        }
+      } catch (e) {
+        try {
+          unlinkSync(file);
+        } catch {
+          /* archive jamais écrite ou déjà retirée */
+        }
+        throw e;
       }
     });
   }
@@ -383,7 +436,7 @@ export class PointAuthority implements SyncAuthority {
    * travail. `linkEnds` du résultat (lot L5-2) : extrémités de remplacement posées dans l'état, avec l'empreinte
    * du document `link-end` servi — semence de la mémoire de remise du nœud.
    */
-  private async reducedArchive(source: string, workDir: string, account: AuthorityAccount, readableProjects: ReadonlySet<string>): Promise<{ bytes: Buffer; linkEnds: { linkId: string; fingerprint: string }[] }> {
+  private async reducedArchive(source: string, workDir: string, destination: string, account: AuthorityAccount, readableProjects: ReadonlySet<string>): Promise<{ linkEnds: { linkId: string; fingerprint: string }[] }> {
     const session = this.app.requireSession();
     const prep = join(workDir, 'espace');
     await this.app.call('backup.restore', { path: source, directory: prep });
@@ -394,14 +447,13 @@ export class PointAuthority implements SyncAuthority {
       const shown = removal.originOnly.slice(0, 5).map((x) => `${x.table}/${String(x.rowId)}`).join(', ');
       console.error(`[point] État réduit : ${removal.originOnly.length} ligne(s) « origine seule » non remise(s) (jonction absente) : ${shown}`);
     }
-    const reduced = join(workDir, 'etat-reduit.zip');
     const db = new SqliteDb(workspacePaths(prep).db);
     try {
-      await createArchive({ db, directory: prep, destination: reduced, appVersion: session.appVersion, createdBy: session.actor, reason: 'manual' });
+      await createArchive({ db, directory: prep, destination, appVersion: session.appVersion, createdBy: session.actor, reason: 'manual' });
     } finally {
       db.close();
     }
-    return { bytes: readFileSync(reduced), linkEnds: removal.linkEnds };
+    return { linkEnds: removal.linkEnds };
   }
 
   push(account: AuthorityAccount, body: unknown): Promise<PushResponse> {
@@ -926,11 +978,12 @@ export class PointAuthority implements SyncAuthority {
     if (this.pullScopeCache?.db === db) return this.pullScopeCache.map;
     const map = new Map<string, { scope: TableScope; key: string }>();
     for (const [table, { scope }] of scopedTables(this.app.modules)) {
-      if (!IDENT.test(table)) continue;
-      const cols = db.all<{ name: string; pk: number }>(`PRAGMA table_info("${table.replaceAll('"', '""')}")`);
+      const cols = db.all<{ name: string; pk: number }>(`PRAGMA table_info(${quoteIdent(table)})`);
       if (!cols.length) continue;
       const pk = cols.filter((c) => c.pk > 0);
-      const key = cols.some((c) => c.name === 'id') ? 'id' : pk.length === 1 && IDENT.test(pk[0]!.name) ? pk[0]!.name : null;
+      // Nom de colonne cité (`quoteIdent`, SEC-D-1) : une clé primaire au nom hostile de la base restaurée est lue
+      // comme un identifiant inerte — jamais interpolée telle quelle, jamais écartée (elle garderait son verdict).
+      const key = cols.some((c) => c.name === 'id') ? 'id' : pk.length === 1 ? pk[0]!.name : null;
       if (key !== null) map.set(table, { scope, key });
     }
     this.pullScopeCache = { db, map };
@@ -956,7 +1009,7 @@ export class PointAuthority implements SyncAuthority {
     for (const id of this.candidatesOf(op, entitiesJson)) {
       let found = false;
       for (const [table, { scope, key }] of tables) {
-        for (const row of this.db.all<Record<string, unknown>>(`SELECT * FROM ${table} WHERE ${key} = ? LIMIT 20`, id)) {
+        for (const row of this.db.all<Record<string, unknown>>(`SELECT * FROM ${quoteIdent(table)} WHERE ${quoteIdent(key)} = ? LIMIT 20`, id)) {
           found = true;
           if (rowVerdict(this.db, scope, row, view, cache) !== 'delivered') return false;
         }
@@ -990,7 +1043,7 @@ export class PointAuthority implements SyncAuthority {
     for (const id of this.candidatesOf(op, entitiesJson)) {
       let found = false;
       for (const [table, { scope, key }] of tables) {
-        for (const row of this.db.all<Record<string, unknown>>(`SELECT * FROM ${table} WHERE ${key} = ? LIMIT 20`, id)) {
+        for (const row of this.db.all<Record<string, unknown>>(`SELECT * FROM ${quoteIdent(table)} WHERE ${quoteIdent(key)} = ? LIMIT 20`, id)) {
           found = true;
           const rs = rowScopesOf(this.db, scope, row, cache);
           if (rs === null) return null;
@@ -1398,7 +1451,7 @@ export class PointAuthority implements SyncAuthority {
       if (typeof id !== 'string' || id.length > ID_MAX_LENGTH) continue;
       let memory: EntityScopeMemory | null = null;
       for (const [table, { scope, key }] of tables) {
-        for (const row of db.all<Record<string, unknown>>(`SELECT * FROM ${table} WHERE ${key} = ? LIMIT 20`, id)) {
+        for (const row of db.all<Record<string, unknown>>(`SELECT * FROM ${quoteIdent(table)} WHERE ${quoteIdent(key)} = ? LIMIT 20`, id)) {
           memory = mergeEntityScope(memory, entityScopeOfRow(db, scope, row, cache));
         }
       }
