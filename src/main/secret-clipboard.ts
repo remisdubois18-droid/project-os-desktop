@@ -6,6 +6,7 @@
  * contient encore ce secret** : un texte copié ensuite par la personne n'est jamais effacé.
  */
 import { createHash } from 'node:crypto';
+import { PosError } from '../core/contracts/errors';
 
 /** Partie du presse-papiers d'Electron utilisée (asynchrone depuis Electron 44) : remplaçable dans les tests. */
 export interface ClipboardLike {
@@ -26,6 +27,12 @@ export interface TimerLike {
 
 /** Délai d'effacement d'un secret copié, en secondes. */
 export const SECRET_CLEAR_AFTER_SECONDS = 60;
+
+/**
+ * Longueur maximale d'un secret copié (SEC-A-7) : même borne que le contrat `shell.copySecret`, revérifiée ici
+ * — la chaîne vient du moteur de rendu et n'est retenue que dans le presse-papiers (jamais gardée).
+ */
+export const SECRET_COPY_MAX_CHARS = 4096;
 
 const digest = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex');
 
@@ -49,6 +56,9 @@ export class SecretClipboard {
    * Si l'écriture échoue, le secret copié avant reste suivi et son effacement programmé est gardé (MC19-P-5).
    */
   async copy(text: string): Promise<{ clearAfterSeconds: number }> {
+    if (text.length < 1 || text.length > SECRET_COPY_MAX_CHARS) {
+      throw new PosError('VALIDATION', `Le secret à copier fait 1 à ${SECRET_COPY_MAX_CHARS} caractères.`);
+    }
     await this.clipboard.writeText(text);
     this.cancelTimer();
     this.owned = digest(text);
