@@ -108,7 +108,7 @@ export function ProposalDialog({
           <div className="form-grid">
             {type.fields.map((f) => (
               <div key={`${type.key}-${f.key}`} className={f.type === 'longtext' || f.type === 'multienum' ? 'span-2' : ''}>
-                <FormField label={f.label} htmlFor={`meetings-prop-f-${f.key}`} error={issues.get(`fields.${f.key}`)}>
+                <FormField label={f.label} htmlFor={`meetings-prop-f-${f.key}`} hint={f.description} error={issues.get(`fields.${f.key}`)}>
                   <FieldInput
                     def={f}
                     id={`meetings-prop-f-${f.key}`}

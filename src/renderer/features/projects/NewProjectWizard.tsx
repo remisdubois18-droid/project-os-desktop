@@ -2,13 +2,14 @@
  * Création guidée d'un projet (UC-04, UC-05) : 1) choix explicite d'une méthode et de sa version,
  * 2) informations minimales, avec paramètres avancés facultatifs sans perte de saisie.
  */
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { FieldValue, MethodVersionRecord, MethodVersionSummary } from '../../../core/contracts/entities';
 import { compareSemver } from '../../../core/domain/semver';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { FieldInput } from '../../components/FieldInput';
-import { Button, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
+import { Button, ConfirmClose, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
+import { fieldDiffers, focusField, issueTargetId, useDirtyGuard } from '../../components/leave-guard';
 import { useExtensionOrigins } from './extension-origins';
 import { latestPublishedMethods } from './method-choices';
 
@@ -60,9 +61,28 @@ export function NewProjectWizard({ onClose, onCreated }: { onClose: () => void; 
   );
   const fieldIssues = new Map((error?.issues ?? []).map((i) => [i.path, i.message]));
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!selectedKey || !selectedVersion) return;
+  // Garde de sortie (UI-02) : diff effectif — nom, code, description ou un champ de la fiche projet renseigné.
+  const dirty =
+    name !== '' ||
+    code !== '' ||
+    description !== '' ||
+    Object.keys(fields).some((k) => fieldDiffers(undefined, fields[k]));
+  const inFlight = useRef(false);
+  const createdOk = useRef(false); // projet créé : plus rien à perdre — la navigation qui suit part sans dialogue
+  const [confirmExit, setConfirmExit] = useState(false);
+  /** « Créer le projet et fermer » proposé seulement à l'étape des informations, formulaire valide (UI-02). */
+  const canSave = step === 2 && name.trim() !== '' && selectedKey !== null && selectedVersion !== null;
+  const createAndClose = async () => (await create()) !== null;
+  useDirtyGuard(() => !createdOk.current && dirty, canSave ? createAndClose : undefined);
+  const requestClose = () => {
+    if (!dirty) onClose();
+    else setConfirmExit(true);
+  };
+
+  /** Crée le projet ; rend l'identifiant créé, ou `null` (erreur affichée, saisie conservée). */
+  const create = async (): Promise<string | null> => {
+    if (inFlight.current || !selectedKey || !selectedVersion) return null; // double soumission empêchée
+    inFlight.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -74,31 +94,65 @@ export function NewProjectWizard({ onClose, onCreated }: { onClose: () => void; 
         ...(description.trim() ? { description } : {}),
         fields,
       });
-      onCreated(p.id);
+      createdOk.current = true;
+      return p.id;
     } catch (err) {
-      setError(toApiError(err));
+      const apiErr = toApiError(err);
+      setError(apiErr);
       // Une erreur sur un champ avancé (code du projet) ouvre la section pour la montrer.
-      if (toApiError(err).issues.some((i) => i.path === 'code')) setAdvanced(true);
+      if (apiErr.issues.some((i) => i.path === 'code')) setAdvanced(true);
+      // Focus sur le premier champ invalide (section « Paramètres avancés » dépliée si besoin).
+      requestAnimationFrame(() => focusField(issueTargetId(apiErr.issues[0]?.path, { name: 'np-name', code: 'np-code', description: 'np-desc' }, 'np-f-')));
+      return null;
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   };
 
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const id = await create();
+    if (id) onCreated(id);
+  };
+
+  /** Méthode changée à l'étape 1 : les champs que la nouvelle méthode ne connaît pas sont perdus — averti d'abord. */
+  const chooseMethod = (key: string) => {
+    const filled = Object.keys(fields).some((k) => fieldDiffers(undefined, fields[k]));
+    if (filled && !window.confirm('Changer de méthode : les valeurs saisies dans des champs que la nouvelle méthode ne connaît pas seront perdues. Continuer ?')) return;
+    setMethodKey(key);
+    setVersion(null);
+  };
+  // Champs gardés au changement de méthode : seulement ceux que la nouvelle version connaît (les autres, signalés,
+  // sont retirés dès que la version choisie est lue).
+  const prunedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!record.data || !selectedKey || prunedFor.current === `${selectedKey}@${selectedVersion}`) return;
+    prunedFor.current = `${selectedKey}@${selectedVersion}`;
+    const known = new Set(record.data.definition.projectFields.map((f) => f.key));
+    setFields((fs) => Object.fromEntries(Object.entries(fs).filter(([k]) => known.has(k))));
+  }, [record.data, selectedKey, selectedVersion]);
+
   return (
+    <>
     <Modal
       title={step === 1 ? 'Nouveau projet — choisir une méthode' : 'Nouveau projet — informations'}
-      onClose={onClose}
+      onClose={requestClose}
       wide
       footer={
         step === 1 ? (
           <>
-            <Button onClick={onClose}>Annuler</Button>
+            <Button onClick={requestClose}>Annuler</Button>
             <Button variant="primary" disabled={!selectedKey} onClick={() => setStep(2)}>
               Continuer
             </Button>
           </>
         ) : (
           <>
+            <span className="muted small footer-left" role="status" data-testid="wizard-save-state">
+              {busy ? 'Création en cours…' : dirty ? 'Modifications non enregistrées' : ''}
+            </span>
+            <Button onClick={requestClose}>Annuler</Button>
             <Button onClick={() => setStep(1)}>Retour</Button>
             <Button variant="primary" type="submit" form="new-project-form" disabled={busy || !name.trim()}>
               Créer le projet
@@ -119,11 +173,7 @@ export function NewProjectWizard({ onClose, onCreated }: { onClose: () => void; 
                 name="method"
                 value={m.key}
                 checked={m.key === selectedKey}
-                onChange={() => {
-                  setMethodKey(m.key);
-                  setVersion(null);
-                  setFields({});
-                }}
+                onChange={() => chooseMethod(m.key)}
               />
               <span className="method-choice-body">
                 <span className="method-choice-title">
@@ -179,5 +229,17 @@ export function NewProjectWizard({ onClose, onCreated }: { onClose: () => void; 
         </form>
       )}
     </Modal>
+    {confirmExit && (
+      <ConfirmClose
+        onContinue={() => setConfirmExit(false)}
+        onDiscard={() => {
+          setConfirmExit(false);
+          onClose();
+        }}
+        onSave={canSave ? () => void createAndClose().then((id) => id && onClose()) : undefined}
+        busy={busy}
+      />
+    )}
+    </>
   );
 }
