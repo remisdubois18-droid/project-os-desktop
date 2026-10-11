@@ -11,6 +11,7 @@ import type { AutomaticBackup } from '../../../core/contracts/api/backup';
 import { AUTO_BACKUP_DIR, BACKUP_EXTENSION } from '../../../core/backup/format';
 import { PosError } from '../../../core/contracts/errors';
 import type { SecretStore } from '../../app/secrets';
+import { isVaultLockedError, vaultLockedError } from '../../app/secrets';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { refuseInsideDirectory } from '../../util/paths';
 import { LONG_WORKSPACE_PATH, systemFailure } from '../../workspace/fs-failure';
@@ -43,10 +44,16 @@ export const BEFORE_MIGRATE_PHASE = 'Sauvegarde de sécurité avant mise à jour
  * Sauvegardes automatiques avant migration (CH-85 / SEC-01) : chiffrées par une **clé d'espace**
  * tirée au sort, gardée dans le coffre du poste sous `backup/auto-<id d'espace>` — aucune saisie
  * possible à l'ouverture. La clé n'est jamais dans l'archive ni l'espace : `keyId` dans l'en-tête
- * POSENC la référence seulement. Coffre indisponible (pas de chiffrement du poste) : la sauvegarde
- * reste produite **en clair** — comportement antérieur conservé, limite documentée (le coffre n'est
- * pas le seul poste à pouvoir manquer ; une archive automatique lue sur un autre poste rend « clé
- * absente »).
+ * POSENC la référence seulement.
+ *
+ * Repli en clair (CH-87, décision propriétaire) : permis **seulement** quand l'état du coffre calculé
+ * par l'application (`BeforeMigrateInput.vault`) dit `riskAccepted` — acceptation explicite tracée
+ * « sans coffre chiffré » ; l'écriture en clair est alors relevée dans le journal de l'espace à
+ * l'ouverture (`security.vault.cleartext_backup`). Coffre applicatif verrouillé : erreur dédiée
+ * (`details.vaultLocked`), jamais le repli ; aucun coffre utilisable et aucune acceptation : échec
+ * explicite (`details.vaultRequired`), aucune écriture en clair silencieuse. `input.vault` absent
+ * (coffre non branché par l'appelant) : le coffre tranche par sa disponibilité et le repli en clair
+ * documenté de CH-85 s'applique — une archive automatique lue sur un autre poste rend « clé absente ».
  */
 const AUTO_KEY_ID_PREFIX = 'auto-';
 const autoKeyId = (workspaceId: string) => `${AUTO_KEY_ID_PREFIX}${workspaceId}`;
@@ -61,8 +68,10 @@ function workspaceAutoKey(store: SecretStore, workspaceId: string): { password: 
     const secret = randomBytes(32).toString('base64');
     store.set(key, secret);
     return { password: secret, keyId: autoKeyId(workspaceId) };
-  } catch {
-    // Coffre illisible ou indisponible : repli documenté sur le comportement antérieur (archive en clair).
+  } catch (e) {
+    // Coffre applicatif verrouillé : l'erreur dédiée remonte (déverrouillage paresseux), jamais le repli (CH-87).
+    if (isVaultLockedError(e)) throw e;
+    // Coffre illisible ou incapable malgré l'annonce : `null`, l'appelant tranche selon l'état du coffre.
     return null;
   }
 }
@@ -72,11 +81,20 @@ const resolveAutoKey = (ctx: ModuleContext) => (keyId: string): string | null =>
   try {
     return ctx.secrets.get(autoSecretKey(keyId));
   } catch (e) {
+    // Coffre applicatif verrouillé : l'erreur dédiée remonte (déverrouillage paresseux), jamais « clé absente ».
+    if (isVaultLockedError(e)) throw e;
     // Coffre incapable de garder un secret ou clé hostile : elle ne peut pas contenir la clé.
     if (PosError.is(e) && (e.code === 'UNSUPPORTED' || e.code === 'VALIDATION')) return null;
     throw e;
   }
 };
+
+/**
+ * Sauvegardes automatiques produites en clair sous acceptation de risque tracée (CH-87) : clé = dossier
+ * de l'espace, valeur = nom du fichier. Le journal de l'espace en est noté à l'ouverture (`onSessionOpen`,
+ * événement `security.vault.cleartext_backup`) : l'écriture en clair n'est jamais silencieuse.
+ */
+const cleartextBackupsPending = new Map<string, string>();
 
 /**
  * Sauvegarde automatique avant migration (crochet `beforeMigrate`), asynchrone depuis l'écart EC-25 : l'application
@@ -92,11 +110,36 @@ export async function backupBeforeMigrate(input: BeforeMigrateInput, now: Date =
     const stamp = now.toISOString().replace(/[:.]/g, '-');
     const destination = join(dir, `avant-migration-${stamp}.${BACKUP_EXTENSION}`);
     // Chiffrement par clé d'espace dans le coffre du poste (CH-85 / SEC-01), reçu dans
-    // `BeforeMigrateInput.secrets` (vue limitée au module) ; `null` : coffre non branché ou
-    // indisponible → archive héritée en clair, repli documenté.
+    // `BeforeMigrateInput.secrets` (vue limitée au module). Repli en clair (CH-87) : seulement sous
+    // acceptation de risque tracée ; coffre verrouillé → l'erreur dédiée remonte (déverrouillage
+    // paresseux) ; sinon échec explicite. `input.vault` absent : le coffre tranche seul (CH-85).
     const store = input.secrets ?? null;
     const workspaceId = store !== null ? (readMeta(input.db).id ?? '') : '';
-    const encryption = store !== null && store.available() && workspaceId !== '' ? workspaceAutoKey(store, workspaceId) : null;
+    const v = input.vault;
+    // Sous acceptation tracée, le poste fonctionne « sans coffre chiffré » : la clé d'espace n'aurait
+    // nulle part chiffré où vivre (le coffre en clair n'en est pas un) — l'archive est produite en
+    // clair, le seul repli permis, journalisé à l'ouverture.
+    const encryption = v?.riskAccepted !== true && store !== null && store.available() && workspaceId !== '' ? workspaceAutoKey(store, workspaceId) : null;
+    if (encryption === null && v !== undefined) {
+      if (v.locked) {
+        // En principe déjà jeté par workspaceAutoKey (un coffre déclaré rend available() vrai) ;
+        // garde-fou si la vue limitée au module annonçait le coffre indisponible.
+        throw vaultLockedError();
+      }
+      if (v.riskAccepted) {
+        // Repli en clair permis : l'écriture en clair est relevée dans le journal de l'espace à
+        // l'ouverture (`onSessionOpen`, événement `security.vault.cleartext_backup`).
+        cleartextBackupsPending.set(input.directory, basename(destination));
+      } else if (!v.usable) {
+        throw new PosError(
+          'VALIDATION',
+          'La sauvegarde automatique de sécurité demande un coffre chiffré : aucun n’est utilisable sur ce poste et le repli en clair n’a pas été accepté. Ouvrez « Coffre et secrets » pour créer ou déclarer un coffre chiffré, ou acceptez explicitement le risque de fonctionner sans coffre.',
+          { vaultRequired: true, pending: input.pending },
+        );
+      } else {
+        throw new PosError('INTERNAL', 'Le coffre des secrets du poste a refusé de garder la clé de sauvegarde alors qu’il est déclaré utilisable : ouverture annulée, l’espace n’a pas été modifié.', { pending: input.pending });
+      }
+    }
     input.progress?.({ phase: BEFORE_MIGRATE_PHASE, detail: null, doneBytes: 0, totalBytes: 0, currentEntry: null });
     await createArchive(
       {
@@ -119,6 +162,9 @@ export async function backupBeforeMigrate(input: BeforeMigrateInput, now: Date =
     return destination;
   } catch (e) {
     if (created) rmSync(created, { recursive: true, force: true });
+    // Coffre verrouillé (CH-87) : l'erreur dédiée remonte telle quelle — l'interface la traduit en
+    // invite de déverrouillage puis réessaie (déverrouillage paresseux), jamais de repli en clair.
+    if (isVaultLockedError(e)) throw e;
     if (PosError.is(e) && e.code === 'CANCELLED') {
       throw new PosError(
         'CANCELLED',
@@ -228,6 +274,22 @@ export const backupModule: BackendModule = {
   },
   onSessionOpen: (session) => {
     cleanAutoTemps(session.info.directory);
+    // Repli en clair sous acceptation de risque tracée (CH-87) : la sauvegarde produite en clair pendant
+    // `beforeMigrate` est relevée ici — l'événement vit dans le journal de l'espace, la décision dans
+    // les réglages du poste. L'écriture en clair n'est jamais silencieuse.
+    const cleartext = cleartextBackupsPending.get(session.info.directory);
+    if (cleartext !== undefined) {
+      cleartextBackupsPending.delete(session.info.directory);
+      session.tx(() =>
+        session.record({
+          projectId: null,
+          entityKind: 'workspace',
+          entityId: session.info.id,
+          action: 'security.vault.cleartext_backup',
+          data: { fileName: cleartext },
+        }),
+      );
+    }
   },
   createHandlers: (ctx): Handlers<keyof BackupApi & string> => {
     const ops = new OperationTracker();

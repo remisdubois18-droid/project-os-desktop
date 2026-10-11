@@ -19,6 +19,7 @@ import type { Clock, WorkspaceSession } from '../workspace/session';
 import type { LockTakeOver } from '../workspace/lock';
 import { AppSettingsStore, MAX_RECENT } from './settings';
 import { MemorySecretStore, scopedSecrets, type SecretStore } from './secrets';
+import { createVaultHandlers, type VaultManager } from './vault';
 import { MicrophoneGate, scopedMediaGate } from './media-gate';
 import { scopedPrintPort, type HtmlPrinter } from './print-gate';
 
@@ -37,9 +38,18 @@ export interface BackendAppOptions {
   /**
    * Coffre des secrets du poste (`secrets.ts`) : le processus principal fournit un coffre chiffré ; sans lui (tests,
    * environnement sans poste), un coffre en mémoire, non persistant. Jamais conservé sur l'application : chaque module
-   * n'en reçoit que sa vue (`ModuleContext.secrets`).
+   * n'en reçoit que sa vue (`ModuleContext.secrets`). Ignoré quand `vault` est fourni (le gestionnaire délègue déjà
+   * au coffre actif : trousseau OS, applicatif ou clair accepté).
    */
   secrets?: SecretStore;
+  /**
+   * Gestionnaire du coffre du poste (CH-87, `app/vault.ts`) : quand il est fourni, c'est son coffre
+   * **délégué** qui sert les vues des modules — le changement de coffre en session les suit — et son
+   * état alimente `BeforeMigrateInput.vault` (repli en clair des sauvegardes seulement sous acceptation
+   * tracée). Ses opérations sont exposées par `vault.*` (le processus principal l'instancie avec le
+   * coffre `safeStorage` comme trousseau OS ; les tests peuvent l'instancier avec un coffre en mémoire).
+   */
+  vault?: VaultManager;
   /**
    * Imprimeur en PDF du processus principal (`src/main/print-host.ts`, demande L-17) ; sans lui (essais, assistant hors
    * ligne), `ctx.print` répond `UNSUPPORTED`. Jamais conservé sur l'application : seul le module `documents` l'atteint,
@@ -71,8 +81,8 @@ export function sanitizeFileName(name: string): string {
 export class BackendApp {
   readonly settings: AppSettingsStore;
   readonly dispatcher = new ApiDispatcher();
-  /** Options de lancement, **sans** le coffre des secrets (jamais conservé sur l'application, voir le constructeur). */
-  readonly opts: Omit<BackendAppOptions, 'secrets' | 'printer'>;
+  /** Options de lancement, **sans** le coffre des secrets ni le gestionnaire du coffre (jamais conservés, voir le constructeur). */
+  readonly opts: Omit<BackendAppOptions, 'secrets' | 'printer' | 'vault'>;
   /**
    * Accès de l'interface au micro (P3-3) : armé seulement par le module `recordings` pendant une capture ; consulté par
    * les gestionnaires de permissions du processus principal (`allows`).
@@ -95,6 +105,13 @@ export class BackendApp {
   /** Magasin des contenus de chaque session rattachée (C5, K-21) : une instance par session, construite au rattachement. */
   private readonly contentStores = new WeakMap<WorkspaceSession, WorkspaceContentStore>();
   /**
+   * Événements du coffre survenus sans espace ouvert (acceptation du risque sur l'accueil, CH-87) :
+   * inscrits au journal du premier espace ouvert ensuite — la trace du risque existe là où il s'applique.
+   */
+  private pendingVaultEvents: { action: string; data?: Record<string, unknown> }[] = [];
+  /** Gestionnaire du coffre du poste (CH-87) : gardé pour verrouiller le coffre applicatif à l'arrêt. */
+  private readonly vault: VaultManager | null;
+  /**
    * `ModuleContext.files` (C5, K-21) : port délégué, le même pour tous les modules ; chaque appel agit sur le magasin de
    * l'espace ouvert **au moment de l'appel** (`WORKSPACE_NOT_OPEN` sans espace ouvert, y compris dans `onSessionOpen`,
    * appelé avant le rattachement). Un dépôt ou une écriture en cours garde le magasin de son début.
@@ -107,19 +124,25 @@ export class BackendApp {
   };
 
   constructor(options: BackendAppOptions) {
-    const { secrets, printer, ...opts } = options;
+    const { secrets, printer, vault, ...opts } = options;
     this.opts = opts;
+    this.vault = vault ?? null;
     this.settings = new AppSettingsStore(opts.settingsDir);
     this.modules = opts.modules ?? BACKEND_MODULES;
     // Coffre complet gardé dans cette seule fermeture : aucun champ ni aucune API ne l'expose ; chaque module reçoit son
     // propre contexte avec une vue limitée à ses clés `<id>/…` (revue du moment A du 2026-09-28, NOUVEAU-KLMN-10).
-    const store = secrets ?? new MemorySecretStore();
+    // CH-87 : le gestionnaire du coffre délègue au coffre actif (OS, applicatif, clair accepté) — les
+    // vues des modules suivent un changement de coffre en session sans recâblage.
+    const store = vault ? vault.store : (secrets ?? new MemorySecretStore());
     this.manager = new WorkspaceManager({
       appVersion: opts.appVersion,
       modules: this.modules,
       // SEC-01 : le crochet `beforeMigrate` reçoit la même vue scopée que le contexte du module
       // (clé des sauvegardes automatiques dans le coffre du poste).
       secretsForModule: (moduleId) => scopedSecrets(store, moduleId),
+      // CH-87 : et l'état du coffre au moment de l'appel (repli en clair seulement sous acceptation
+      // tracée ; coffre verrouillé → erreur dédiée, déverrouillage paresseux).
+      ...(vault ? { vaultInfo: () => vault.state() } : {}),
       ...(opts.clock ? { clock: opts.clock } : {}),
     });
     const contexts = new Map<BackendModule, ModuleContext>(
@@ -164,6 +187,9 @@ export class BackendApp {
         }),
       );
     });
+    // Coffre du poste (CH-87) : ses opérations appartiennent à l'application, pas à un module ; elles
+    // ne rendent que l'état du coffre (aucune valeur de secret ne traverse l'API).
+    if (vault) this.dispatcher.register(createVaultHandlers(vault, (action, data) => this.recordVaultEvent(action, data)));
     for (const m of this.modules) if (m.createHandlers) this.dispatcher.register(m.createHandlers(contexts.get(m)!), { module: m.id });
     this.dispatcher.setGuards(this.modules.flatMap((m) => (m.guardApi ? [m.guardApi(contexts.get(m)!)] : [])));
     this.dispatcher.setResultFilters(this.modules.flatMap((m) => (m.filterApiResult ? [m.filterApiResult(contexts.get(m)!)] : [])));
@@ -294,6 +320,19 @@ export class BackendApp {
     });
   }
 
+  /**
+   * Inscrit un événement du coffre au journal de l'espace ouvert (`security.vault.*`, CH-87) ; sans
+   * session, mis en file et inscrit au premier espace ouvert ensuite (`attach`).
+   */
+  private recordVaultEvent(action: string, data?: Record<string, unknown>): void {
+    const s = this.session;
+    if (!s || s.isClosed) {
+      this.pendingVaultEvents.push({ action, ...(data ? { data } : {}) });
+      return;
+    }
+    s.tx(() => s.record({ projectId: null, entityKind: 'workspace', entityId: s.info.id, action, ...(data ? { data } : {}) }));
+  }
+
   private attach(session: WorkspaceSession): WorkspaceInfo {
     // Magasin des contenus (C5, K-21) : temporaires d'un arrêt brutal retirés à l'ouverture, jamais par le constructeur
     // (revue MC48-K-7). Un magasin refusé (lien, fichier, dossier non sûr) n'empêche pas l'ouverture : ses temporaires
@@ -314,6 +353,13 @@ export class BackendApp {
     });
     const info = { ...session.info };
     this.rememberRecent(info);
+    // Événements du coffre survenus sans espace ouvert (CH-87) : le journal du premier espace ouvert
+    // les reçoit — une seule fois, là où le risque accepté s'appliquera (sauvegardes en clair).
+    for (const e of this.pendingVaultEvents.splice(0)) {
+      session.tx(() =>
+        session.record({ projectId: null, entityKind: 'workspace', entityId: session.info.id, action: e.action, ...(e.data ? { data: e.data } : {}) }),
+      );
+    }
     for (const l of this.workspaceListeners) l(info);
     return info;
   }
@@ -505,6 +551,8 @@ export class BackendApp {
   dispose(): void {
     this.opening?.controller.abort();
     this.detach();
+    // CH-87 : le mot de passe du coffre applicatif ne survit pas à l'arrêt (verrouillage).
+    this.vault?.dispose();
   }
 
   /**
@@ -518,5 +566,6 @@ export class BackendApp {
       await o.settled;
     }
     this.detach();
+    this.vault?.dispose();
   }
 }

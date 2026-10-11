@@ -24,6 +24,11 @@ export function sandbox(): Sandbox {
  */
 export interface LaunchOptions {
   fakeMedia?: boolean;
+  /**
+   * CH-87 : `PROJECT_OS_NO_KEYRING=1` — simule un poste sans trousseau système (coffre applicatif,
+   * acceptation du risque) ; ignoré en empaqueté, aiguillage de développement seulement.
+   */
+  noKeyring?: boolean;
 }
 
 export async function launch(s: Sandbox, opts: LaunchOptions = {}): Promise<{ app: ElectronApplication; page: Page }> {
@@ -35,7 +40,7 @@ export async function launch(s: Sandbox, opts: LaunchOptions = {}): Promise<{ ap
   const app = await electron.launch({
     ...(executablePath ? { executablePath } : {}),
     args,
-    env: { ...process.env, PROJECT_OS_USER_DATA: s.userData, PROJECT_OS_WORKSPACES_DIR: s.workspaces },
+    env: { ...process.env, PROJECT_OS_USER_DATA: s.userData, PROJECT_OS_WORKSPACES_DIR: s.workspaces, ...(opts.noKeyring ? { PROJECT_OS_NO_KEYRING: '1' } : {}) },
   });
   const page = await app.firstWindow();
   page.on('pageerror', (e) => console.error('[renderer error]', e));

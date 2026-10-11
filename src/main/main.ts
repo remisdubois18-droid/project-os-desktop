@@ -7,6 +7,7 @@ import { userInfo } from 'node:os';
 import { join } from 'node:path';
 import { BackendApp } from '../backend/app/backend-app';
 import { FileSecretStore, safeStorageCipher } from '../backend/app/secrets';
+import { refusedSecrets, VaultManager } from '../backend/app/vault';
 import { registerExtensionHost } from '../backend/modules/extensions/host-port';
 import { IPC_EVENT_CHANNEL, IPC_INVOKE_CHANNEL, type AppEventMap } from '../core/contracts/bridge';
 import { createExtensionHost } from './extension-host';
@@ -212,9 +213,18 @@ if (!app.requestSingleInstanceLock()) {
       // `PROJECT_OS_WORKSPACES_DIR` est un aiguillage de développement (SEC-A-1) : ignoré en empaqueté.
       defaultWorkspacesDir: (app.isPackaged ? undefined : process.env.PROJECT_OS_WORKSPACES_DIR) ?? join(app.getPath('documents'), APP_NAME),
       defaultUserName: safeUserName(),
-      // Coffre des secrets du poste, chiffré par le système (jamais en clair ; refus si indisponible, y compris le
-      // repli « texte simple » de Linux).
-      secrets: new FileSecretStore(join(app.getPath('userData'), 'secrets.json'), safeStorageCipher(safeStorage, process.platform)),
+      // Coffre des secrets du poste (CH-87, SEC-01, décision propriétaire) : le gestionnaire délègue au
+      // coffre actif — trousseau du système (`secrets.json`, chiffrement safeStorage réel, jamais le
+      // repli « texte simple » de Linux), coffre applicatif `.posvault` déclaré/créé, ou clair seulement
+      // sous acceptation de risque tracée. Aiguillage de développement (ignoré en empaqueté) :
+      // `PROJECT_OS_NO_KEYRING=1` simule un poste sans trousseau (coffre applicatif, acceptation du risque).
+      vault: new VaultManager({
+        settingsDir: app.getPath('userData'),
+        osStore:
+          !app.isPackaged && process.env.PROJECT_OS_NO_KEYRING === '1'
+            ? refusedSecrets()
+            : new FileSecretStore(join(app.getPath('userData'), 'secrets.json'), safeStorageCipher(safeStorage, process.platform)),
+      }),
       // Impression en PDF des documents produits en HTML (L-17) : fenêtre cachée sur une session dédiée, sans réseau.
       printer: new ElectronHtmlPrinter(),
     });

@@ -79,6 +79,11 @@ export const ACTION_LABELS: Record<string, string> = {
   actions_extracted: 'Actions extraites',
   // Partage des transcriptions : écart avec le point appliqué au rejeu reçu (demande M-17, MC38-M-1).
   gap: 'Écart avec le point',
+  // Coffre des secrets du poste (CH-87, SEC-01, décision propriétaire) : acceptation tracée du risque
+  // « sans coffre chiffré », son retrait, et le repli en clair qu'il autorise sur les sauvegardes automatiques.
+  'security.vault.risk_accepted': 'Risque « sans coffre chiffré » accepté',
+  'security.vault.risk_revoked': 'Risque « sans coffre » retiré',
+  'security.vault.cleartext_backup': 'Sauvegarde automatique en clair (poste sans coffre)',
   // Modèles d'équipe de l'interface (chantier U, lot U3 ; REP-20261005-1415-U, U-13 (2)).
   'ui.template.published': 'Modèle d’équipe publié',
   'ui.template.retired': 'Modèle d’équipe retiré',
