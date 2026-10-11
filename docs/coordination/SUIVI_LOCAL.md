@@ -145,6 +145,18 @@ Choix du modèle de menu au premier lancement livré `c5105d24` sur `devin/ui-08
 - preuves : tsc 0 ; unit-web 149/149 (14 nouveaux `menu-choix`) ; e2e `ux-personnalisation` + `ux-gains-rapides` 2/2 sur l'app construite ; `check-boundaries` + `check-overlaps` conformes ;
 - limites écrites : panneau réapparaît tant qu'aucune disposition n'est enregistrée (contrat sans portée « écarté ») ; compte sans droit d'enregistrement : panneau masqué, raison lisible dans « Personnaliser le menu » ; synchronisation inter-postes hors mission ; guide S à mettre à jour (écran nouveau au premier lancement).
 
+### CH-68 (Lot UI, tranche A « saisie fiable ») — livré et fusionné, 2026-10-11
+
+UI-01/03/04/02 + base UI-11 livrés `5d7c79de` sur `devin/ui-tranche-a`, fusion sur `devin/preparation-locale` :
+
+- **UI-01** : `FormField` pose `id="{htmlFor}-label` + `aria-labelledby`/`aria-describedby` combinant erreur **et** aide (l'aide reste annoncée quand l'erreur la masque) ; `FieldInput` : `-desc` fantôme supprimé, associations propagées à tous les types (multi-choix = `role="group"` nommé, calculé = `<output>`) ; `hint={f.description}` ajouté dans `ProjectSheet`, `ProposalDialog`, `ReviewPanel` ;
+- **UI-03** : pile `modalStack` (seul le dialogue du dessus répond à Échap/Tab/fond) ; `focusablesOf` filtre `:disabled`, `[inert]`, `checkVisibility()` ; focus initial `data-autofocus` > premier contrôle ; retour au déclencheur avec repli logique ;
+- **UI-04** : `useTabNav` roving `tabIndex`, flèches, Début/Fin, Entrée/Espace, ids uniques `useId`, `aria-controls`/`aria-labelledby` réciproques ; `ProjectPage`, `MeetingView` (corrigé), `PortfolioPage` câblés ;
+- **UI-02** : `components/leave-guard.ts` (nouveau) — `useDirtyGuard`, `fieldsDiffer` (retour aux initiales = propre, champ `formula` seul jamais sale), `focusField`/`issueTargetId` ; `ConfirmClose` à 3 boutons (« Enregistrer et fermer » seulement si `onSave` + droit) ; gardes sur `ItemEditor` (création et édition), `NewProjectWizard` (changement de méthode averti), `ProjectSheet`, `ProjectPage` (changements de contexte) ; jamais d'enregistrement automatique en quittant ;
+- **UI-11** : états `role="status"` distincts, verrou `inFlight` anti double soumission (prouvé e2e), saisie conservée après échec, section en erreur dépliée, focus premier champ invalide ;
+- preuves agent : tsc web 0 ; unit-web 148/148 (13 nouveaux `ux-saisie-fiable` + `ux-gains-rapides` étendu) ; e2e 3/3 (`ux-garde-sortie`, `ux-personnalisation`, `studio-garde-sortie`) ; build OK ; frontières conformes ; assemblage orchestrateur après fusion CH-69+CH-68 : **162/162 unit-web, tsc web+node 0, frontières conformes** ; contrôle moment C : 0 blocage nouveau, 1 `FICHIER_ATTRIBUE_AILLEURS` connu couvert par le transfert CH-48 ;
+- limites écrites : **fermeture native non couverte** (hors zone, signalée à COORD) ; garde de navigation = `window.confirm` binaire (dialogue 3 boutons réservé aux fermetures explicites ; `DirtyGuard.save` exposé pour tranche B) ; onglets Réunion sans garde interne (reprise de brouillon `meetings-recovered` existante) ; `requestAnimationFrame` pour le focus post-échec ; `tsc node` non exécuté par l'agent (aucun code node modifié — exécuté par l'orchestrateur : 0).
+
 ## Vague 3 — 2026-10-08 05:48Z (11 agents natifs en parallèle)
 
 Assemblage de référence `0dfc8e88` (devin/preparation-locale, verify ~3 000 en cours). Chaque agent : worktree, branche, attributions propres. Verify complet réservé à l'agent Q et à l'assemblage par l'orchestrateur.
