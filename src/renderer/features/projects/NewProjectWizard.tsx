@@ -4,6 +4,8 @@
  */
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { FieldValue, MethodVersionRecord, MethodVersionSummary } from '../../../core/contracts/entities';
+import { applyFormulas } from '../../../core/domain/expressions';
+import { initialFieldValues, missingRequired } from '../../../core/domain/fields';
 import { compareSemver } from '../../../core/domain/semver';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -15,6 +17,16 @@ import { latestPublishedMethods } from './method-choices';
 
 /** Méthode proposée par défaut pour un nouveau projet (R4). */
 const RECOMMENDED_FIRST_METHOD = 'builtin.simple';
+
+/**
+ * UI-07 : phrase « obligatoire » de l'étape 2, calculée sur la définition de la méthode choisie — jamais
+ * « seul le nom » quand la méthode impose d'autres champs de fiche projet. `null` : définition pas encore lue.
+ */
+export function requiredFieldsSentence(record: MethodVersionRecord | undefined): string | null {
+  if (!record) return null;
+  const required = record.definition.projectFields.filter((f) => f.required).map((f) => f.label);
+  return required.length === 0 ? 'Seul le nom du projet est obligatoire.' : `Champs obligatoires : ${['Nom du projet', ...required].join(', ')}.`;
+}
 
 function MethodSummary({ record }: { record: MethodVersionRecord | undefined }) {
   if (!record) return null;
@@ -60,6 +72,15 @@ export function NewProjectWizard({ onClose, onCreated }: { onClose: () => void; 
     [selectedKey, selectedVersion],
   );
   const fieldIssues = new Map((error?.issues ?? []).map((i) => [i.path, i.message]));
+  // Requis exacts de la méthode choisie (UI-07) : mêmes valeurs que `projects.create` — défauts de la
+  // définition puis saisie, puis formules — et même règle `missingRequired`. Prévision d'écran seulement :
+  // la validation du noyau reste l'autorité à la création.
+  const requiredMissing = useMemo(() => {
+    if (!record.data) return [];
+    const defs = record.data.definition.projectFields;
+    const values = applyFormulas(defs, initialFieldValues(defs, fields).values, name);
+    return missingRequired(defs, values);
+  }, [record.data, fields, name]);
 
   // Garde de sortie (UI-02) : diff effectif — nom, code, description ou un champ de la fiche projet renseigné.
   const dirty =
@@ -70,8 +91,9 @@ export function NewProjectWizard({ onClose, onCreated }: { onClose: () => void; 
   const inFlight = useRef(false);
   const createdOk = useRef(false); // projet créé : plus rien à perdre — la navigation qui suit part sans dialogue
   const [confirmExit, setConfirmExit] = useState(false);
-  /** « Créer le projet et fermer » proposé seulement à l'étape des informations, formulaire valide (UI-02). */
-  const canSave = step === 2 && name.trim() !== '' && selectedKey !== null && selectedVersion !== null;
+  /** « Créer le projet et fermer » proposé seulement à l'étape des informations, formulaire valide (UI-02) —
+   *  tous les champs obligatoires de la méthode choisie renseignés, pas seulement le nom (UI-07). */
+  const canSave = step === 2 && name.trim() !== '' && selectedKey !== null && selectedVersion !== null && requiredMissing.length === 0;
   const createAndClose = async () => (await create()) !== null;
   useDirtyGuard(() => !createdOk.current && dirty, canSave ? createAndClose : undefined);
   const requestClose = () => {
@@ -161,6 +183,10 @@ export function NewProjectWizard({ onClose, onCreated }: { onClose: () => void; 
         )
       }
     >
+      {/* UI-07 : étape annoncée à l'écran (« Étape 1 sur 2 », « Étape 2 sur 2 »). */}
+      <p className="muted small" data-testid="wizard-step">
+        Étape {step} sur 2
+      </p>
       {methods.loading && !methods.data && <Spinner />}
       <ErrorBanner error={methods.error} />
       {step === 1 && (
@@ -192,7 +218,8 @@ export function NewProjectWizard({ onClose, onCreated }: { onClose: () => void; 
         <form id="new-project-form" onSubmit={submit}>
           <ErrorBanner error={error} />
           <p className="muted">
-            Méthode : <strong>{record.data?.name}</strong> v{selectedVersion}. Seul le nom est obligatoire.
+            Méthode : <strong>{record.data?.name}</strong> v{selectedVersion}
+            {requiredFieldsSentence(record.data) ? `. ${requiredFieldsSentence(record.data)}` : '.'}
           </p>
           <FormField label="Nom du projet" htmlFor="np-name" required error={fieldIssues.get('name')}>
             <input id="np-name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={200} autoFocus />
