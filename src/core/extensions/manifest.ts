@@ -220,12 +220,14 @@ export function parseManifest(text: string): ParsedManifest {
   if (permissions.includes('network.hosts') && m.execution !== undefined && m.network === undefined) {
     findings.push(blocking('network', 'La permission « network.hosts » exige la liste des hôtes joints (champ « network.hosts » du manifeste).'));
   }
-  // EC-53 (D-08) : sortie d'IA relayée → jamais d'application sans confirmation ; réseau + application sans
-  // confirmation → tout ce qui est reçu du réseau (IA comprise) pourra être appliqué sans confirmation.
+  // EC-53 (D-08) : sortie d'IA relayée → jamais d'application sans confirmation.
   if (m.relaysAiOutput === true && permissions.includes('data.apply')) {
     findings.push({ severity: 'warning', code: 'ai_output_apply', message: 'L’extension déclare relayer la sortie d’un assistant (IA) : la permission « Appliquer sans confirmation » ne lui sera jamais accordée ; ses propositions attendent toujours la validation d’une personne.' });
-  } else if (permissions.includes('data.apply') && permissions.includes('network.hosts')) {
-    findings.push({ severity: 'warning', code: 'apply_network', message: APPLY_NETWORK_WARNING });
+  }
+  // SEC-G-1 (CH-86, décision du propriétaire) : « Appliquer sans confirmation » + accès au réseau → tout contenu
+  // obtenu par le réseau exige une acceptation humaine consignée ; la combinaison est REFUSÉE (constat bloquant).
+  if (permissions.includes('data.apply') && permissions.includes('network.hosts')) {
+    findings.push(blocking('apply_network', APPLY_NETWORK_WARNING));
   }
   for (const p of permissions) {
     if (m.execution === undefined) {
