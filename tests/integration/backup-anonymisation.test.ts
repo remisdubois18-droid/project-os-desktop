@@ -4,10 +4,15 @@
  * et aux tables ligne à ligne ; le compte exportateur garde son nom ; l'espace n'est pas modifié ;
  * l'export sans l'option reste complet et inchangé.
  */
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { decryptPayload } from '../../src/backend/modules/backup/crypto';
 import { testEnv, type TestEnv } from '../helpers/backend';
+
+/** Mot de passe des exports chiffrés du test (SEC-01) ; le JSON n'est lisible qu'au déchiffrement. */
+const PW = 'mot-de-passe-de-test';
+const decryptedText = async (path: string) => (await decryptPayload(path, { password: PW })).plain.toString('utf8');
 
 let env: TestEnv;
 afterEach(() => env?.cleanup());
@@ -60,10 +65,10 @@ describe('export anonymisé des autres comptes (EC-61 bis)', () => {
   it('pseudonymes stables, nom de l’exportateur conservé, espace inchangé', async () => {
     const { app, byBernard, bernard, sorties } = await populate();
     const dest = join(sorties, 'export.json');
-    const res = await app.call('backup.exportData', { destination: dest, privacy: { anonymizeOthers: true } });
+    const res = await app.call('backup.exportData', { destination: dest, password: PW, privacy: { anonymizeOthers: true } });
     expect(res.anonymized).toBe(true);
 
-    const raw = readFileSync(dest, 'utf8');
+    const raw = await decryptedText(dest);
     // Recherche en texte brut : aucun nom ni identifiant des autres comptes ne subsiste.
     expect(raw).not.toContain('Bernard');
     expect(raw).not.toContain('Alex');
@@ -112,9 +117,9 @@ describe('export anonymisé des autres comptes (EC-61 bis)', () => {
   it('sans l’option, l’export reste complet et inchangé', async () => {
     const { app, bernard, sorties } = await populate();
     const dest = join(sorties, 'export-complet.json');
-    const res = await app.call('backup.exportData', { destination: dest });
+    const res = await app.call('backup.exportData', { destination: dest, password: PW });
     expect(res.anonymized).toBe(false);
-    const raw = readFileSync(dest, 'utf8');
+    const raw = await decryptedText(dest);
     expect(raw).toContain('Bernard');
     expect(raw).toContain('Alex');
     expect(raw).toContain(bernard.id);

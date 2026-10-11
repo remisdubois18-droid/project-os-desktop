@@ -50,7 +50,8 @@ import { quoteIdent, SqliteDb, type Db } from '../../db/sqlite';
 import { expectedSchemaObjects, requireExpectedSchema, type MigrationsModule } from './schema';
 import { CONTENTS_DIR, FILES_DIR, ManifestSchema, WORKSPACE_FORMAT_VERSION, workspacePaths } from '../../workspace/layout';
 import { MARKER_FILE, cleanStaleTemps, runAsync, throwIfAborted, writeMarker, type RunControl } from './operation';
-import { StreamZipReader, StreamZipWriter, readRangeChunks, type StreamZipEntry } from './stream-zip';
+import { StreamZipReader, StreamZipWriter, type StreamZipEntry } from './stream-zip';
+import { PosencEncryptor, PosencReader, PosencSink, peekPosencHeader } from './crypto';
 
 /** Préfixes des dossiers temporaires (voisins de la destination), reconnus pour le nettoyage après interruption. */
 export const CREATE_TEMP_PREFIX = '.posbackup-en-cours-';
@@ -246,6 +247,14 @@ export interface CreateArchiveInput {
   now?: Date;
   /** Contrôle de compatibilité : structures ZIP64 même pour une petite archive. */
   forceZip64?: boolean;
+  /**
+   * Chiffrement POSENC (CH-85 / SEC-01, constats D-4 et E-6) : l'archive est chiffrée **au fil de
+   * l'écriture** — jamais un ZIP en clair sur disque, même temporaire. `password` est la matière de
+   * la clé (mot de passe choisi par la personne, ou clé d'espace tirée au sort pour les sauvegardes
+   * automatiques) ; `keyId` référence cette clé dans le coffre du poste pour les archives
+   * automatiques (jamais la clé elle-même dans le fichier).
+   */
+  encryption?: { password: string; keyId?: string };
 }
 
 /**
@@ -301,7 +310,12 @@ function* createSteps(input: CreateArchiveInput, ctl?: RunControl): Generator<vo
     let done = 0;
     const zipPath = join(tmp, 'archive.zip');
     const entries: BackupEntry[] = [];
-    const writer = new StreamZipWriter(zipPath, input.forceZip64 ? { forceZip64: true } : {});
+    // Chiffrement demandé : le ZIP part dans un puits POSENC — octets chiffrés seulement, dès le
+    // temporaire. Sans chiffrement (archives héritées, instantanés internes), écriture directe.
+    const enc = input.encryption
+      ? new PosencEncryptor({ kind: 'posbackup', password: input.encryption.password, ...(input.encryption.keyId !== undefined ? { keyId: input.encryption.keyId } : {}) })
+      : null;
+    const writer = new StreamZipWriter(zipPath, { ...(input.forceZip64 ? { forceZip64: true } : {}), ...(enc ? { sink: new PosencSink(zipPath, enc) } : {}) });
     try {
       const add = function* (path: string, source: { kind: 'file'; path: string; size: number } | { kind: 'buffer'; data: Buffer }, mtime: Date) {
         const hash = createHash('sha256');
@@ -345,27 +359,35 @@ function* createSteps(input: CreateArchiveInput, ctl?: RunControl): Generator<vo
       writer.finish();
 
       // 3. Relecture sur le disque : répertoire central et octets compressés de chaque entrée.
-      const reread = StreamZipReader.open(zipPath);
-      if (reread.entries.length !== writer.written.length) throw new Error('relecture : nombre d’entrées incohérent');
-      let checked = 0;
-      const checkTotal = writer.written.reduce((n, w) => n + w.compressedSize, 0);
-      for (let i = 0; i < writer.written.length; i++) {
-        const w = writer.written[i]!;
-        const r = reread.entries[i]!;
-        if (r.name !== w.name || r.size !== w.size || r.compressedSize !== w.compressedSize || r.crc !== w.crc || r.dataOffset !== w.dataOffset) {
-          throw new Error(`relecture : entrée ${w.name} incohérente`);
+      //    Chiffrée, l'archive est relue **en la déchiffrant** : la même chose que ce qu'une
+      //    restauration fera (blocs authentifiés), jamais une comparaison du ZIP en clair absent.
+      const reread = enc
+        ? StreamZipReader.fromSource(zipPath, PosencReader.openSync(zipPath, { password: input.encryption!.password }))
+        : StreamZipReader.open(zipPath);
+      try {
+        if (reread.entries.length !== writer.written.length) throw new Error('relecture : nombre d’entrées incohérent');
+        let checked = 0;
+        const checkTotal = writer.written.reduce((n, w) => n + w.compressedSize, 0);
+        for (let i = 0; i < writer.written.length; i++) {
+          const w = writer.written[i]!;
+          const r = reread.entries[i]!;
+          if (r.name !== w.name || r.size !== w.size || r.compressedSize !== w.compressedSize || r.crc !== w.crc || r.dataOffset !== w.dataOffset) {
+            throw new Error(`relecture : entrée ${w.name} incohérente`);
+          }
+          const h = createHash('sha256');
+          for (const chunk of reread.rawChunks(r)) {
+            h.update(chunk);
+            checked += chunk.length;
+            progress('Relecture de contrôle', checked, checkTotal, w.name);
+            yield;
+          }
+          if (h.digest('hex') !== w.payloadSha256) throw new Error(`relecture : contenu écrit différent pour ${w.name} (support défaillant ?)`);
         }
-        const h = createHash('sha256');
-        for (const chunk of readRangeChunks(zipPath, w.dataOffset, w.compressedSize)) {
-          h.update(chunk);
-          checked += chunk.length;
-          progress('Relecture de contrôle', checked, checkTotal, w.name);
-          yield;
-        }
-        if (h.digest('hex') !== w.payloadSha256) throw new Error(`relecture : contenu écrit différent pour ${w.name} (support défaillant ?)`);
+      } finally {
+        reread.close();
       }
       renameWithRetrySync(zipPath, destination);
-      return toInfo(destination, manifest);
+      return toInfo(destination, manifest, enc !== null);
     } finally {
       writer.close();
     }
@@ -381,10 +403,11 @@ export function createArchive(input: CreateArchiveInput, ctl?: RunControl): Prom
   return runAsync(createSteps(input, ctl), ctl);
 }
 
-export function toInfo(path: string, m: BackupManifest): BackupInfo {
+export function toInfo(path: string, m: BackupManifest, encrypted = false): BackupInfo {
   return {
     path,
     size: statSync(path).size,
+    encrypted,
     createdAt: m.createdAt,
     createdBy: m.createdBy,
     appVersion: m.appVersion,
@@ -411,12 +434,36 @@ export interface VerifyOptions {
    */
   modules?: readonly MigrationsModule[];
   ctl?: RunControl | undefined;
+  /** Mot de passe saisi ; exigé seulement pour un fichier chiffré (ignoré sinon). */
+  password?: string | undefined;
+  /** Résout la clé d'espace d'une sauvegarde automatique depuis le coffre (`null` : absente). */
+  resolveKey?: ((keyId: string) => string | null | Promise<string | null>) | undefined;
 }
 
 export interface VerifiedArchive {
   manifest: BackupManifest;
+  /** Vrai pour une enveloppe POSENC ; faux pour une archive ZIP héritée en clair. */
+  encrypted: boolean;
   migrationsToApply: string[];
   checks: string[];
+}
+
+/**
+ * Ouvre une archive de sauvegarde quel que soit son enveloppe : POSENC (`peekPosencHeader`, mot de
+ * passe ou `keyId` résolu via le coffre — sinon erreur dédiée) ou ZIP hérité en clair (`PK…`,
+ * toujours accepté). Le mot de passe fourni pour une archive en clair est ignoré.
+ */
+export async function openArchiveSource(path: string, decrypt?: { password?: string; resolveKey?: (keyId: string) => string | null | Promise<string | null> }): Promise<{ reader: StreamZipReader; encrypted: boolean }> {
+  let posenc;
+  try {
+    posenc = peekPosencHeader(path);
+  } catch (e) {
+    if (PosError.is(e)) throw e;
+    throw new PosError('NOT_FOUND', 'Le fichier de sauvegarde est introuvable ou illisible.', { path, message: e instanceof Error ? e.message : String(e) });
+  }
+  if (posenc === null) return { reader: StreamZipReader.open(path), encrypted: false };
+  const source = await PosencReader.open(path, { ...(decrypt?.password !== undefined ? { password: decrypt.password } : {}), ...(decrypt?.resolveKey !== undefined ? { resolveKey: decrypt.resolveKey } : {}) });
+  return { reader: StreamZipReader.fromSource(path, source), encrypted: true };
 }
 
 /**
@@ -431,11 +478,16 @@ export const BACKUP_MAX_TOTAL_BYTES = 256 * 1024 * 1024 * 1024;
 const invalid = (message: string, details?: unknown) => new PosError('WORKSPACE_INVALID', message, details);
 
 /** Lit le manifeste de sauvegarde seul (liste des sauvegardes automatiques) ; ne contrôle pas le contenu. */
-export async function readArchiveManifest(path: string): Promise<BackupManifest> {
-  return readManifestEntry(StreamZipReader.open(path));
+export async function readArchiveManifest(path: string, decrypt?: { password?: string; resolveKey?: (keyId: string) => string | null | Promise<string | null> }): Promise<BackupManifest> {
+  const opened = await openArchiveSource(path, decrypt);
+  try {
+    return await readManifestEntry(opened.reader);
+  } finally {
+    opened.reader.close();
+  }
 }
 
-async function readManifestEntry(reader: StreamZipReader): Promise<BackupManifest> {
+export async function readManifestEntry(reader: StreamZipReader): Promise<BackupManifest> {
   const entry = reader.find(BACKUP_MANIFEST_ENTRY);
   if (!entry) throw invalid('Ce fichier n’est pas une sauvegarde Project OS (manifeste de sauvegarde absent).');
   let raw: unknown;
@@ -473,9 +525,18 @@ function checkStructure(reader: StreamZipReader, manifest: BackupManifest): Stre
 }
 
 export async function verifyArchive(path: string, opts: VerifyOptions): Promise<VerifiedArchive> {
+  const opened = await openArchiveSource(path, opts);
+  try {
+    return await verifyArchiveContent(opened.reader, opened.encrypted, opts);
+  } finally {
+    opened.reader.close();
+  }
+}
+
+async function verifyArchiveContent(reader: StreamZipReader, encrypted: boolean, opts: VerifyOptions): Promise<VerifiedArchive> {
   const ctl = opts.ctl;
-  const reader = StreamZipReader.open(path);
   const checks: string[] = [];
+  checks.push(encrypted ? 'Archive chiffrée (POSENC v1).' : 'Archive non chiffrée (format ZIP hérité) — acceptée pour compatibilité.');
   const manifest = await readManifestEntry(reader);
   checks.push('Format de sauvegarde reconnu (project-os/backup v1).');
   const content = checkStructure(reader, manifest);
@@ -622,16 +683,22 @@ export async function verifyArchive(path: string, opts: VerifyOptions): Promise<
   } finally {
     db.close();
   }
-  return { manifest, migrationsToApply, checks };
+  return { manifest, encrypted, migrationsToApply, checks };
 }
 
 /** Vérification complète sans rien modifier (extraction de contrôle de la base dans le dossier temporaire du système). */
-export async function inspectArchive(path: string, known: string[], modules?: readonly MigrationsModule[], ctl?: RunControl): Promise<VerifiedArchive> {
+export async function inspectArchive(
+  path: string,
+  known: string[],
+  modules?: readonly MigrationsModule[],
+  ctl?: RunControl,
+  decrypt?: { password?: string; resolveKey?: (keyId: string) => string | null | Promise<string | null> },
+): Promise<VerifiedArchive> {
   cleanStaleTemps(tmpdir(), 'pos-controle-');
   const work = mkdtempSync(join(tmpdir(), 'pos-controle-'));
   writeMarker(work, 'vérification');
   try {
-    return await verifyArchive(resolve(path), { known, workDir: work, modules, ctl });
+    return await verifyArchive(resolve(path), { known, workDir: work, modules, ctl, ...(decrypt?.password !== undefined ? { password: decrypt.password } : {}), ...(decrypt?.resolveKey !== undefined ? { resolveKey: decrypt.resolveKey } : {}) });
   } catch (e) {
     throw explain(e, 'La vérification n’a pas pu être menée', { path });
   } finally {
@@ -710,6 +777,7 @@ export async function restoreArchive(
   modules?: readonly MigrationsModule[],
   ctl?: RunControl,
   copy?: RestoreCopy,
+  decrypt?: { password?: string; resolveKey?: (keyId: string) => string | null | Promise<string | null> },
 ): Promise<RestoredArchive> {
   const target = resolve(directoryInput);
   if (existsSync(target)) {
@@ -731,7 +799,15 @@ export async function restoreArchive(
     cleanStaleTemps(parent, restoreTempPrefix(target), { legacyWithoutMarker: true });
     staging = mkdtempSync(join(parent, restoreTempPrefix(target)));
     writeMarker(staging, 'restauration');
-    const verified = await verifyArchive(resolve(path), { known, workDir: staging, extractTo: staging, modules, ctl });
+    const verified = await verifyArchive(resolve(path), {
+      known,
+      workDir: staging,
+      extractTo: staging,
+      modules,
+      ctl,
+      ...(decrypt?.password !== undefined ? { password: decrypt.password } : {}),
+      ...(decrypt?.resolveKey !== undefined ? { resolveKey: decrypt.resolveKey } : {}),
+    });
     throwIfAborted(ctl);
     const { manifest } = verified;
     let workspace = { id: manifest.workspace.id, name: manifest.workspace.name };

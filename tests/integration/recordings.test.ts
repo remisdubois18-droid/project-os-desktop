@@ -21,6 +21,7 @@ import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { RecordingService, resolveRecordingsAccessTarget } from '../../src/backend/modules/recordings/service';
+import { decryptPayload } from '../../src/backend/modules/backup/crypto';
 import { ZipReader } from '../../src/backend/util/zip';
 import { DEFAULT_REPLY, DEFAULT_TRANSCRIPT, startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 
@@ -1695,8 +1696,10 @@ describe('secrets', () => {
     const backup = join(root, 'sauvegarde.zip');
     await app.call('backup.create', { destination: backup });
     const exported = join(root, 'export.json');
-    await app.call('backup.exportData', { destination: exported });
+    await app.call('backup.exportData', { destination: exported, password: 'mot-de-passe-de-test' });
+    // Enveloppe POSENC et contenu déchiffré : la clé n'apparaît nulle part (SEC-01).
     expect(readFileSync(exported).includes(Buffer.from(KEY))).toBe(false);
+    expect((await decryptPayload(exported, { password: 'mot-de-passe-de-test' })).plain.includes(Buffer.from(KEY))).toBe(false);
     const zip = ZipReader.open(backup);
     try {
       for (const e of zip.entries) expect(zip.read(e).includes(Buffer.from(KEY)), e.name).toBe(false);

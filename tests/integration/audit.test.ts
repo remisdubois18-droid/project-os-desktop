@@ -4,6 +4,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
+import { decryptPayload } from '../../src/backend/modules/backup/crypto';
+
+/** Mot de passe des fichiers chiffrés produits par les tests (SEC-01). */
+const PW = 'mot-de-passe-de-test';
+/** Texte en clair d'un export chiffré POSENC produit par le test. */
+const decryptedText = async (path: string) => (await decryptPayload(path, { password: PW })).plain.toString('utf8');
 
 let r: string;
 const apps: BackendApp[] = [];
@@ -149,38 +155,41 @@ describe('journal de l’espace (UC-37)', () => {
     expect(f.hasWorkspaceEvents).toBe(true);
   });
 
-  it('exporte en CSV tous les événements filtrés (formats:csv:export)', async () => {
+  it('exporte en CSV tous les événements filtrés (formats:csv:export), fichier chiffré', async () => {
     const dest = join(r, 'journal.csv');
-    const res = await app.call('backup.auditExportCsv', { projectId: p2, destination: dest });
+    const res = await app.call('backup.auditExportCsv', { projectId: p2, destination: dest, password: PW });
     const total = (await app.call('backup.auditQuery', { projectId: p2 })).total;
     expect(res.rows).toBe(total);
-    const text = readFileSync(dest, 'utf8');
+    expect(res.encrypted).toBe(true);
+    // L'enveloppe POSENC n'est pas du CSV : le texte n'apparaît qu'au déchiffrement.
+    expect(readFileSync(dest, 'utf8')).not.toContain('N°;Date');
+    const text = await decryptedText(dest);
     expect(text.startsWith('﻿N°;Date (UTC);Auteur;Projet;')).toBe(true);
     const lines = text.trim().split('\r\n');
     expect(lines).toHaveLength(total + 1);
     expect(text).toContain('A-1 → D-1 (relates)');
     expect(text).toContain('Déménagement');
-    await expect(app.call('backup.auditExportCsv', { destination: join(r, 'espaces', 'e', 'x.csv') })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(app.call('backup.auditExportCsv', { destination: join(r, 'espaces', 'e', 'x.csv'), password: PW })).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 
   it('export CSV : un fichier existant n’est remplacé que si la personne l’a confirmé (R-41, EC-51)', async () => {
     const dest = join(r, 'journal.csv');
-    const first = await app.call('backup.auditExportCsv', { destination: dest });
+    const first = await app.call('backup.auditExportCsv', { destination: dest, password: PW });
     expect(first).toMatchObject({ path: dest, replaced: false });
     // Sans confirmation : CONFLICT, fichier intact.
     const bytes = readFileSync(dest, 'utf8');
     for (const overwrite of [undefined, false]) {
-      await expect(app.call('backup.auditExportCsv', { destination: dest, ...(overwrite === undefined ? {} : { overwrite }) })).rejects.toMatchObject({ code: 'CONFLICT' });
+      await expect(app.call('backup.auditExportCsv', { destination: dest, password: PW, ...(overwrite === undefined ? {} : { overwrite }) })).rejects.toMatchObject({ code: 'CONFLICT' });
       expect(readFileSync(dest, 'utf8')).toBe(bytes);
     }
-    // Confirmé : remplacement atomique, contenu CSV lisible, `replaced` rendu.
-    const second = await app.call('backup.auditExportCsv', { destination: dest, overwrite: true });
+    // Confirmé : remplacement atomique, contenu CSV lisible au déchiffrement, `replaced` rendu.
+    const second = await app.call('backup.auditExportCsv', { destination: dest, password: PW, overwrite: true });
     expect(second).toMatchObject({ path: dest, replaced: true });
-    const text = readFileSync(dest, 'utf8');
+    const text = await decryptedText(dest);
     expect(text.startsWith('﻿N°;Date (UTC);Auteur;Projet;')).toBe(true);
     // Jamais dans l'espace, même confirmé ; dossier absent : refus lisible ; aucun temporaire laissé.
-    await expect(app.call('backup.auditExportCsv', { destination: join(r, 'espaces', 'e', 'x.csv'), overwrite: true })).rejects.toMatchObject({ code: 'VALIDATION' });
-    await expect(app.call('backup.auditExportCsv', { destination: join(r, 'absent', 'journal.csv') })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(app.call('backup.auditExportCsv', { destination: join(r, 'espaces', 'e', 'x.csv'), password: PW, overwrite: true })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(app.call('backup.auditExportCsv', { destination: join(r, 'absent', 'journal.csv'), password: PW })).rejects.toMatchObject({ code: 'NOT_FOUND' });
     expect(readdirSync(r).filter((n) => n.includes('project-os-tmp'))).toEqual([]);
   });
 

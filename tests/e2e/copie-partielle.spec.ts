@@ -118,7 +118,8 @@ test('copie partielle : bandeau permanent, onglets réduits, aucune écriture, c
   await pageA.getByRole('button', { name: 'Attribuer' }).click();
 
   // Point réel amorcé sur l'état courant ; jeton de compte pour Max.
-  const archive = join(sA.root, 'etat-initial.posbackup');
+  // État initial du point : transport interne en clair sous un nom « .zip » (« .posbackup » = chiffré, SEC-01).
+  const archive = join(sA.root, 'etat-initial.zip');
   await invoke(pageA, 'backup.create', { destination: archive });
   const port = await startPoint(sA.root, archive);
   await invoke(pageA, 'sync.configure', { url: `http://127.0.0.1:${port}`, profile: 'poste' });

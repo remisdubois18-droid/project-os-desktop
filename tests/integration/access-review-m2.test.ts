@@ -5,7 +5,7 @@
  * boucle locale, plus d'accord « liaison non chiffrée »), M2-K-5 (U6 : compteur distant refusé).
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import type { AddressInfo } from 'node:net';
@@ -15,6 +15,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { FileSecretStore, type SecretStore } from '../../src/backend/app/secrets';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
+import { decryptPayload } from '../../src/backend/modules/backup/crypto';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { PosError } from '../../src/core/contracts/errors';
 import { compareHlc, formatHlc, initialHlc, receive, tick, type Hlc } from '../../src/core/sync';
@@ -190,10 +191,13 @@ describe('revue M2 K — point de synchronisation', () => {
     };
     const out = join(env.root, 'sorties');
     mkdirSync(out);
-    await app.call('backup.create', { destination: join(out, 'espace.posbackup') });
-    await app.call('backup.exportData', { destination: join(out, 'export.json') });
+    await app.call('backup.create', { destination: join(out, 'espace.posbackup'), password: 'mot-de-passe-de-test' });
+    await app.call('backup.exportData', { destination: join(out, 'export.json'), password: 'mot-de-passe-de-test' });
     const unz = join(env.root, 'sauvegarde-ouverte');
-    execFileSync('unzip', ['-q', '-o', join(out, 'espace.posbackup'), '-d', unz]);
+    // Sauvegarde chiffrée (SEC-01) : le contenu ZIP en clair est reconstitué en mémoire pour le scan.
+    const clearZip = join(env.root, 'sauvegarde-claire.zip');
+    writeFileSync(clearZip, (await decryptPayload(join(out, 'espace.posbackup'), { password: 'mot-de-passe-de-test' })).plain);
+    execFileSync('unzip', ['-q', '-o', clearZip, '-d', unz]);
     const history = JSON.stringify(await app.call('history.list', { limit: 1000 }));
     app.currentSession!.db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
     // Le coffre garde la forme liée (`bindSecret`) chiffrée puis en base64 : décodée ici pour prouver que l'essai détecte le jeton là où il est.

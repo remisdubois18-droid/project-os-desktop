@@ -206,7 +206,8 @@ test('invitations listées chez l’invité après remise par le point (second p
   const { accountId: leaId } = await inviteAccount(pageA, 'Beta', 'Comité de suivi', 'Léa');
 
   // État initial du point : sauvegarde de l'espace, puis point réel de test (boucle locale).
-  const archive = join(sA.root, 'etat-initial.posbackup');
+  // État initial du point : transport interne en clair sous un nom « .zip » (« .posbackup » = chiffré, SEC-01).
+  const archive = join(sA.root, 'etat-initial.zip');
   await invoke(pageA, 'backup.create', { destination: archive });
   const port = await startPoint(sA.root, archive);
   await invoke(pageA, 'sync.configure', { url: `http://127.0.0.1:${port}`, profile: 'poste' });
