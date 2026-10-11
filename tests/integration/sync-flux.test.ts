@@ -178,6 +178,7 @@ describe('transport en flux des fichiers gérés (REP-20261009-2100-TRANSPORT-FL
     await p.call('backup.create', { destination: pointBackup });
     const zip = StreamZipReader.open(pointBackup);
     expect(zip.entries.some((e) => e.name.includes('contenus-du-point') || e.name.includes(sha1))).toBe(false);
+    zip.close();
   });
 
   it('coupure pendant l’envoi réel : contenu en attente sur le poste, rien rangé ni laissé au point, renvoyé au cycle suivant', async () => {

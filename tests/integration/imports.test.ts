@@ -184,7 +184,7 @@ describe('exécution', () => {
     expect(readFileSync(join(wsDir, batch.storedPath!))).toEqual(readFileSync(path));
     // L'espace reste sauvegardable et restaurable sous Windows.
     mkdirSync(join(env.root, 'sorties'), { recursive: true });
-    await app.call('backup.create', { destination: join(env.root, 'sorties', 'apres-import.posbackup') });
+    await app.call('backup.create', { destination: join(env.root, 'sorties', 'apres-import.posbackup'), password: 'mot-de-passe-de-test' });
   });
 
   it('crée les objets avec leur provenance, n’importe pas les lignes en erreur, trace le lot et l’historique (formats:csv:import)', async () => {

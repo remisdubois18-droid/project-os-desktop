@@ -389,9 +389,9 @@ export class HostingService {
     return liveLockOf(row);
   }
 
-  /** Archive de l'état initial de ce point, dans les réglages de ce poste (propre au poste). */
+  /** Archive de l'état initial de ce point, dans les réglages de ce poste (propre au poste). Transport interne en clair : jamais un nom `.posbackup` (réservé aux archives chiffrées, SEC-01). */
   private initialArchivePath(pointId: string): string {
-    return join(this.ctx.app.opts.settingsDir, 'hosting', `etat-initial-${pointId}.posbackup`);
+    return join(this.ctx.app.opts.settingsDir, 'hosting', `etat-initial-${pointId}.zip`);
   }
 
   private async launch(row: PointRow, token: string, archive?: string): Promise<void> {

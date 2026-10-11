@@ -135,6 +135,10 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
   await app.evaluate(({ dialog }, p) => {
     (dialog as unknown as Record<string, unknown>).showSaveDialog = async () => ({ canceled: false, filePath: p });
   }, before);
+  // SEC-01 : mot de passe dédié + confirmation avant la création (toujours chiffrée).
+  const pw1 = step(page, 1);
+  await pw1.getByLabel('Mot de passe de la sauvegarde').fill('mot-de-passe-e2e');
+  await pw1.getByLabel('Confirmation du mot de passe').fill('mot-de-passe-e2e');
   await step(page, 1).getByRole('button', { name: 'Sauvegarder l’espace maintenant…' }).click();
   await expect(page.getByTestId('team-backup-path')).toContainText('avant-equipe.posbackup');
   await shot(page, 'team-setup-01-sauvegarde');
@@ -196,13 +200,14 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
     await expect(hostingButton).toHaveCount(0);
   }
 
-  // État initial du point : une sauvegarde de l'espace d'équipe, faite par l'assistant.
-  const archive = join(s.root, 'etat-initial.posbackup');
-  await app.evaluate(({ dialog }, p) => {
-    (dialog as unknown as Record<string, unknown>).showSaveDialog = async () => ({ canceled: false, filePath: p });
+  // État initial du point : archive de l'espace d'équipe produite par l'API sans mot de passe — transport
+  // interne en clair sous un nom « .zip » (comme `hosting.createPoint` en production ; « .posbackup » est
+  // réservé aux archives chiffrées, SEC-01 ; le point la restaure sans connaître de clé).
+  const archive = join(s.root, 'etat-initial.zip');
+  await page.evaluate(async (destination) => {
+    const r = await (globalThis as unknown as { projectOs: { invoke(m: string, p?: unknown): Promise<{ ok: boolean; error?: { message: string } }> } }).projectOs.invoke('backup.create', { destination });
+    if (!r.ok) throw new Error(r.error?.message ?? 'backup.create a échoué');
   }, archive);
-  await step(page, 1).getByRole('button', { name: 'Sauvegarder l’espace maintenant…' }).click();
-  await expect(page.getByTestId('team-backup-path')).toContainText('etat-initial.posbackup');
   const port = await startPoint(s.root, archive);
 
   // Adresse du point : schéma du contrat d'abord (adresse vide refusée sans appel), puis contrôle du module.

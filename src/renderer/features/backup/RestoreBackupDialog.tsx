@@ -10,10 +10,14 @@ import { call, joinPath, toApiError, type ApiError } from '../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { BACKUP_FILTERS, InspectionSummary, OperationProgress, SummaryLine, isCancelled, useBackupProgress } from './common';
 
+/** Erreur « mot de passe requis » d'un fichier chiffré (details.passwordRequired, module backup). */
+const asksPassword = (e: unknown) => !!(e as { details?: { passwordRequired?: unknown } } | null)?.details?.passwordRequired;
+
 export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: string | null; onClose: () => void }) {
   const fileId = useId();
   const dirId = useId();
   const nameId = useId();
+  const pwId = useId();
   const [path, setPath] = useState(initialPath ?? '');
   const [inspection, setInspection] = useState<BackupInspection | null>(null);
   const [directory, setDirectory] = useState('');
@@ -23,6 +27,9 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
   const [busy, setBusy] = useState<string | null>(null);
   const [done, setDone] = useState<RestoreResult | null>(null);
   const [cancelled, setCancelled] = useState(false);
+  // SEC-01 : mot de passe de l'enveloppe chiffrée, demandé avant vérification puis réutilisé à la restauration.
+  const [pwNeeded, setPwNeeded] = useState(false);
+  const [password, setPassword] = useState('');
   const progress = useBackupProgress(!!busy);
   // Fermer le dialogue pendant une vérification ou une restauration l'annule : rien ne se termine en silence.
   const close = () => {
@@ -44,13 +51,24 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
     }
   };
 
-  const check = (p: string) =>
+  const check = (p: string, pw?: string) =>
     run('Vérification de la sauvegarde…', async () => {
       setInspection(null);
-      const info = await call('backup.inspect', { path: p });
-      setInspection(info);
-      setName(`${info.workspace.name} (copie)`.slice(0, 120));
-      if (!directory) setDirectory(await call('workspace.suggestDirectory', { name: `${info.workspace.name} (restauré)` }));
+      try {
+        const info = await call('backup.inspect', pw !== undefined ? { path: p, password: pw } : { path: p });
+        setInspection(info);
+        // Vrai seulement si l'enveloppe est chiffrée par un mot de passe : le même mot de passe servira à la restauration.
+        setPwNeeded(pw !== undefined);
+        setName(`${info.workspace.name} (copie)`.slice(0, 120));
+        if (!directory) setDirectory(await call('workspace.suggestDirectory', { name: `${info.workspace.name} (restauré)` }));
+      } catch (e) {
+        // Enveloppe chiffrée sans mot de passe : afficher le champ ; mot de passe faux ou clé absente : l'erreur reste visible.
+        if (pw === undefined && asksPassword(e)) {
+          setPwNeeded(true);
+          return;
+        }
+        throw e;
+      }
     });
 
   useEffect(() => {
@@ -63,6 +81,8 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
       const p = await call('shell.chooseFile', { title: 'Choisir la sauvegarde à restaurer', filters: BACKUP_FILTERS });
       if (!p) return;
       setPath(p);
+      setPwNeeded(false);
+      setPassword('');
       setBusy(null);
       await check(p);
     });
@@ -76,11 +96,12 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!inspection) {
-      void check(path.trim());
+      void check(path.trim(), pwNeeded ? password : undefined);
       return;
     }
     void run('Restauration en cours…', async () => {
-      setDone(await call('backup.restore', { path: inspection.path, directory: directory.trim(), ...(asCopy ? { copy: { name: name.trim() } } : {}) }));
+      // Le mot de passe n'est transmis que pour une enveloppe chiffrée ; ignoré côté service sinon.
+      setDone(await call('backup.restore', { path: inspection.path, directory: directory.trim(), ...(pwNeeded ? { password } : {}), ...(asCopy ? { copy: { name: name.trim() } } : {}) }));
     });
   };
 
@@ -142,7 +163,7 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
             variant="primary"
             type="submit"
             form={`${fileId}-form`}
-            disabled={!!busy || !path.trim() || (!!inspection && (!directory.trim() || (asCopy && !name.trim())))}
+            disabled={!!busy || !path.trim() || (pwNeeded && !password) || (!!inspection && (!directory.trim() || (asCopy && !name.trim())))}
           >
             {inspection ? 'Restaurer' : 'Vérifier la sauvegarde'}
           </Button>
@@ -158,6 +179,8 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
               onChange={(e) => {
                 setPath(e.target.value);
                 setInspection(null);
+                setPwNeeded(false);
+                setPassword('');
               }}
               required
             />
@@ -166,6 +189,16 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
             </Button>
           </div>
         </FormField>
+        {pwNeeded && (
+          <FormField
+            label="Mot de passe de la sauvegarde"
+            htmlFor={pwId}
+            required
+            hint="Cette sauvegarde est chiffrée : le mot de passe choisi à sa création est requis pour la vérifier et la restaurer."
+          >
+            <input id={pwId} type="password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          </FormField>
+        )}
         {inspection && (
           <>
             <section className="backup-restore-check" aria-label="Résultat de la vérification">

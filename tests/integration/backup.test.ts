@@ -9,17 +9,35 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
+import { MemorySecretStore, type SecretStore } from '../../src/backend/app/secrets';
 import { readArchiveManifest } from '../../src/backend/modules/backup/archive';
+import { decryptPayload } from '../../src/backend/modules/backup/crypto';
 import { ZipReader, ZipWriter } from '../../src/backend/util/zip';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule } from '../../src/backend/modules/types';
 import type { WorkspaceOpening } from '../../src/core/contracts/entities';
 
+/** Mot de passe des sauvegardes et exports chiffrés produits par les tests (SEC-01). */
+const PW = 'mot-de-passe-de-test';
+/** Document JSON en clair d'un export chiffré POSENC produit par le test. */
+const decryptedJson = async (path: string) => JSON.parse((await decryptPayload(path, { password: PW })).plain.toString('utf8'));
+
 const roots: string[] = [];
 const apps: BackendApp[] = [];
+/** Coffre par poste simulé : deux instances sur le même poste partagent la même voûte (comme le fichier de production). */
+const vaults = new Map<string, SecretStore>();
+const vault = (key: string) => {
+  let v = vaults.get(key);
+  if (!v) {
+    v = new MemorySecretStore();
+    vaults.set(key, v);
+  }
+  return v;
+};
 afterEach(() => {
   for (const a of apps.splice(0)) a.dispose();
   for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true });
+  vaults.clear();
 });
 
 function root(): string {
@@ -39,6 +57,8 @@ function makeApp(r: string, installation: string, modules: BackendModule[] = BAC
     defaultWorkspacesDir: join(r, 'espaces'),
     defaultUserName: userName,
     modules,
+    // SEC-01 : la clé des sauvegardes automatiques vit dans le coffre du poste — partagée entre instances d'un même poste.
+    secrets: vault(`${r}:${installation}`),
   });
   apps.push(app);
   return app;
@@ -121,8 +141,9 @@ describe('sauvegarde et restauration sur une nouvelle installation (UC-03)', () 
     const filesBefore = filesOf(source);
 
     const archive = join(r, 'sorties', 'sauvegarde.posbackup');
-    const info = await app1.call('backup.create', { destination: archive });
+    const info = await app1.call('backup.create', { destination: archive, password: PW });
     expect(info.path).toBe(archive);
+    expect(info.encrypted).toBe(true);
     expect(info.reason).toBe('manual');
     expect(info.createdBy?.name).toBe('Camille');
     expect(info.summary).toMatchObject({ projects: 2, items: 4, links: 1, proposals: 2, files: 2, events: before.history.length, lastEventSeq: before.history[0]!.seq });
@@ -131,19 +152,27 @@ describe('sauvegarde et restauration sur une nouvelle installation (UC-03)', () 
     expect((await app1.call('history.list', { limit: 1 }))[0]).toMatchObject({ action: 'backup.created', entityKind: 'workspace' });
     // Aucun fichier temporaire ne subsiste à côté de l'archive ; verrou exclu.
     expect(readdirSync(join(r, 'sorties'))).toEqual(['sauvegarde.posbackup']);
-    const entries = (await readArchiveManifest(archive)).entries.map((e) => e.path).sort();
+    // Enveloppe POSENC : le ZIP n'apparaît pas en clair ; le manifeste se lit avec le mot de passe.
+    expect(readFileSync(archive).subarray(0, 4)).not.toEqual(Buffer.from('PK\x03\x04'));
+    const entries = (await readArchiveManifest(archive, { password: PW })).entries.map((e) => e.path).sort();
     expect(entries).toEqual(['files/demo/compte-rendu.txt', 'files/demo/sous-dossier/image.bin', 'project-os-workspace.json', 'workspace.sqlite']);
+    // Sans mot de passe : refus explicite « mot de passe requis » ; faux mot de passe : erreur normalisée.
+    await expect(app1.call('backup.inspect', { path: archive })).rejects.toMatchObject({ code: 'VALIDATION', details: { passwordRequired: true } });
     app1.dispose();
 
     // Nouvelle installation : autres réglages, autre profil, aucun espace connu.
     const app2 = makeApp(r, 'poste2', BACKEND_MODULES, 'Dominique');
     expect(await app2.call('workspace.recent')).toEqual([]);
-    const inspection = await app2.call('backup.inspect', { path: archive });
-    expect(inspection).toMatchObject({ valid: true, workspace: { name: 'Espace à sauvegarder' }, migrationsToApply: [] });
+    await expect(app2.call('backup.inspect', { path: archive, password: 'mauvais mot de passe' })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: 'Mot de passe incorrect ou fichier modifié/endommagé.',
+    });
+    const inspection = await app2.call('backup.inspect', { path: archive, password: PW });
+    expect(inspection).toMatchObject({ valid: true, encrypted: true, workspace: { name: 'Espace à sauvegarder' }, migrationsToApply: [] });
     expect(inspection.checks.length).toBeGreaterThanOrEqual(4);
 
     const target = join(r, 'restauration', 'espace restauré');
-    const restored = await app2.call('backup.restore', { path: archive, directory: target });
+    const restored = await app2.call('backup.restore', { path: archive, directory: target, password: PW });
     expect(restored.directory).toBe(target);
     expect(restored.workspace.id).toBe(before.workspace.id);
     expect(existsSync(join(target, '.project-os.lock'))).toBe(false);
@@ -167,11 +196,11 @@ describe('sauvegarde et restauration sur une nouvelle installation (UC-03)', () 
     const before = await snapshot(app);
     const filesBefore = filesOf(source);
     const archive = join(r, 'sorties', 'sauvegarde.posbackup');
-    const info = await app.call('backup.create', { destination: archive });
+    const info = await app.call('backup.create', { destination: archive, password: PW });
 
     // L'original reste ouvert : deux copies de la même sauvegarde, nom par défaut puis nom choisi.
-    const c1 = await app.call('backup.restore', { path: archive, directory: join(r, 'copies', 'c1'), copy: {} });
-    const c2 = await app.call('backup.restore', { path: archive, directory: join(r, 'copies', 'c2'), copy: { name: '  Espace de reprise  ' } });
+    const c1 = await app.call('backup.restore', { path: archive, directory: join(r, 'copies', 'c1'), copy: {}, password: PW });
+    const c2 = await app.call('backup.restore', { path: archive, directory: join(r, 'copies', 'c2'), copy: { name: '  Espace de reprise  ' }, password: PW });
     expect(c1.copiedFrom).toEqual({ id: before.workspace.id, name: 'Espace à sauvegarder' });
     expect(c1.workspace.name).toBe('Espace à sauvegarder (copie)');
     expect(c2.workspace.name).toBe('Espace de reprise');
@@ -179,8 +208,8 @@ describe('sauvegarde et restauration sur une nouvelle installation (UC-03)', () 
     expect(readdirSync(join(r, 'copies')).sort()).toEqual(['c1', 'c2']);
     expect(JSON.parse(readFileSync(join(r, 'copies', 'c1', 'project-os-workspace.json'), 'utf8')).id).toBe(c1.workspace.id);
     // La sauvegarde n'est pas modifiée : elle reste restaurable à l'identique.
-    expect((await app.call('backup.inspect', { path: archive })).workspace.id).toBe(before.workspace.id);
-    const identical = await app.call('backup.restore', { path: archive, directory: join(r, 'copies', 'identique') });
+    expect((await app.call('backup.inspect', { path: archive, password: PW })).workspace.id).toBe(before.workspace.id);
+    const identical = await app.call('backup.restore', { path: archive, directory: join(r, 'copies', 'identique'), password: PW });
     expect(identical).toMatchObject({ workspace: { id: before.workspace.id, name: 'Espace à sauvegarder' }, copiedFrom: null });
 
     // Copie ouverte : mêmes données et fichiers, nouvelle identité, historique complet plus l'inscription de la copie.
@@ -206,7 +235,7 @@ describe('sauvegarde et restauration sur une nouvelle installation (UC-03)', () 
     expect(await app.call('backup.auditIntegrity')).toMatchObject({ ok: true, missing: 0 });
     // La copie est pleinement utilisable et se sauvegarde sous sa nouvelle identité.
     await app.call('items.create', { projectId: before.projects[0]!.id, typeKey: 'action', title: 'Dans la copie' });
-    const copyBackup = await app.call('backup.create', { destination: join(r, 'sorties', 'copie.posbackup') });
+    const copyBackup = await app.call('backup.create', { destination: join(r, 'sorties', 'copie.posbackup'), password: PW });
     expect(copyBackup.workspace).toMatchObject({ id: c1.workspace.id, name: 'Espace à sauvegarder (copie)' });
 
     // Seconde copie et original : chacun garde son identité, rien de la copie n'a touché l'original.
@@ -219,7 +248,7 @@ describe('sauvegarde et restauration sur une nouvelle installation (UC-03)', () 
     expect(recent.map((w) => w.name).sort()).toEqual(['Espace de reprise', 'Espace à sauvegarder', 'Espace à sauvegarder (copie)']);
 
     // Nom vide refusé par le contrat ; échec de copie : rien ne subsiste.
-    await expect(app.call('backup.restore', { path: archive, directory: join(r, 'copies', 'c3'), copy: { name: '   ' } })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(app.call('backup.restore', { path: archive, directory: join(r, 'copies', 'c3'), copy: { name: '   ' }, password: PW })).rejects.toMatchObject({ code: 'VALIDATION' });
     expect(existsSync(join(r, 'copies', 'c3'))).toBe(false);
   });
 
@@ -235,10 +264,10 @@ describe('sauvegarde et restauration sur une nouvelle installation (UC-03)', () 
     writeFileSync(join(source, 'files', 'note.txt'), 'note');
     const archive = join(r, 'sorties', 'magasin.posbackup');
     mkdirSync(join(r, 'sorties'), { recursive: true });
-    await app.call('backup.create', { destination: archive });
+    await app.call('backup.create', { destination: archive, password: PW });
     await app.call('workspace.close', {});
     const target = join(r, 'restauration', 'magasin');
-    await app.call('backup.restore', { path: archive, directory: target });
+    await app.call('backup.restore', { path: archive, directory: target, password: PW });
     expect(statSync(join(target, 'files', '.contents')).mode & 0o777).toBe(0o700);
     expect(statSync(join(target, 'files', '.contents', sha)).mode & 0o777).toBe(0o400);
     expect(readFileSync(join(target, 'files', '.contents', sha), 'utf8')).toBe('contenu rangé');
@@ -260,16 +289,16 @@ describe('sauvegarde et restauration sur une nouvelle installation (UC-03)', () 
       writeFileSync(join(avec, 'files', '-tot.txt'), 'avant le magasin');
       writeFileSync(join(avec, 'files', '.DS_Store'), 'Finder');
       mkdirSync(join(r, 'sorties'), { recursive: true });
-      await app.call('backup.create', { destination: join(r, 'sorties', 'avec.posbackup') });
+      await app.call('backup.create', { destination: join(r, 'sorties', 'avec.posbackup'), password: PW });
       await app.call('workspace.close', {});
       const sans = join(r, 'espaces', 'sans');
       await app.call('workspace.create', { directory: sans, name: 'Sans magasin' });
       writeFileSync(join(sans, 'files', '-tot.txt'), 'aucun contenu rangé');
-      await app.call('backup.create', { destination: join(r, 'sorties', 'sans.posbackup') });
+      await app.call('backup.create', { destination: join(r, 'sorties', 'sans.posbackup'), password: PW });
       await app.call('workspace.close', {});
       for (const name of ['avec', 'sans']) {
         const target = join(r, 'restauration', name);
-        await app.call('backup.restore', { path: join(r, 'sorties', `${name}.posbackup`), directory: target });
+        await app.call('backup.restore', { path: join(r, 'sorties', `${name}.posbackup`), directory: target, password: PW });
         expect(statSync(join(target, 'files')).mode & 0o777).toBe(0o755);
         // Les fichiers ordinaires suivent toujours l'umask du poste.
         expect(statSync(join(target, 'files', '-tot.txt')).mode & 0o777).toBe(0o666);
@@ -286,23 +315,23 @@ describe('sauvegarde et restauration sur une nouvelle installation (UC-03)', () 
     const app = makeApp(r, 'poste1');
     await populate(app, source);
     const archive = join(r, 'sorties', 's.posbackup');
-    await app.call('backup.create', { destination: archive });
+    await app.call('backup.create', { destination: archive, password: PW });
 
     const empty = join(r, 'vide');
     mkdirSync(empty);
-    await app.call('backup.restore', { path: archive, directory: empty });
+    await app.call('backup.restore', { path: archive, directory: empty, password: PW });
     expect(existsSync(join(empty, 'workspace.sqlite'))).toBe(true);
 
     const occupied = join(r, 'occupe');
     mkdirSync(occupied);
     writeFileSync(join(occupied, 'note.txt'), 'à conserver');
-    await expect(app.call('backup.restore', { path: archive, directory: occupied })).rejects.toMatchObject({ code: 'WORKSPACE_EXISTS' });
+    await expect(app.call('backup.restore', { path: archive, directory: occupied, password: PW })).rejects.toMatchObject({ code: 'WORKSPACE_EXISTS' });
     expect(readdirSync(occupied)).toEqual(['note.txt']);
     // Par-dessus un espace existant (l'espace restauré juste avant) : refus, rien n'est touché.
-    await expect(app.call('backup.restore', { path: archive, directory: empty })).rejects.toMatchObject({ code: 'WORKSPACE_EXISTS' });
+    await expect(app.call('backup.restore', { path: archive, directory: empty, password: PW })).rejects.toMatchObject({ code: 'WORKSPACE_EXISTS' });
     writeFileSync(join(r, 'fichier'), 'x');
-    await expect(app.call('backup.restore', { path: archive, directory: join(r, 'fichier') })).rejects.toMatchObject({ code: 'WORKSPACE_EXISTS' });
-    await expect(app.call('backup.restore', { path: archive, directory: join(source, 'files', 'dedans') })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(app.call('backup.restore', { path: archive, directory: join(r, 'fichier'), password: PW })).rejects.toMatchObject({ code: 'WORKSPACE_EXISTS' });
+    await expect(app.call('backup.restore', { path: archive, directory: join(source, 'files', 'dedans'), password: PW })).rejects.toMatchObject({ code: 'VALIDATION' });
     await expect(app.call('backup.create', { destination: join(source, 'files', 'x.posbackup') })).rejects.toMatchObject({ code: 'VALIDATION' });
     await expect(app.call('backup.create', { destination: join(r, 'absent', 'x.posbackup') })).rejects.toMatchObject({ code: 'VALIDATION' });
     // Chemin réel (écart EC-32) : un dossier nommé « ..x » dans l'espace, ou un lien vers l'espace, restent « dedans ».
@@ -311,12 +340,12 @@ describe('sauvegarde et restauration sur une nouvelle installation (UC-03)', () 
     expect(readdirSync(join(source, '..x'))).toEqual([]);
     symlinkSync(source, join(r, 'lien-espace'), 'dir');
     await expect(app.call('backup.create', { destination: join(r, 'lien-espace', 'c.posbackup') })).rejects.toMatchObject({ code: 'VALIDATION' });
-    await expect(app.call('backup.exportData', { destination: join(r, 'lien-espace', 'nouveau', 'export.json') })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(app.call('backup.exportData', { destination: join(r, 'lien-espace', 'nouveau', 'export.json'), password: PW })).rejects.toMatchObject({ code: 'VALIDATION' });
     expect(existsSync(join(source, 'c.posbackup'))).toBe(false);
     // Noms de fichiers en conflit de casse : refus explicite à la création (archive non restaurable sous Windows).
     writeFileSync(join(source, 'files', 'demo', 'COMPTE-RENDU.txt'), 'y');
     if (readdirSync(join(source, 'files', 'demo')).length === 3) {
-      await expect(app.call('backup.create', { destination: join(r, 'sorties', 'casse.posbackup') })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/casse/) });
+      await expect(app.call('backup.create', { destination: join(r, 'sorties', 'casse.posbackup'), password: PW })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/casse/) });
       expect(existsSync(join(r, 'sorties', 'casse.posbackup'))).toBe(false);
     }
   });
@@ -332,12 +361,12 @@ describe('sauvegarde et restauration sur une nouvelle installation (UC-03)', () 
     writeFileSync(join(dir, 'files', 'pieces', 'aux', 'note.txt'), 'dossier au nom réservé');
     mkdirSync(join(r, 'sorties'), { recursive: true });
     const dest = join(r, 'sorties', 'reserve.posbackup');
-    await app.call('backup.create', { destination: dest });
+    await app.call('backup.create', { destination: dest, password: PW });
     await app.call('workspace.close');
-    expect((await app.call('backup.inspect', { path: dest })).checks.length).toBeGreaterThan(0);
+    expect((await app.call('backup.inspect', { path: dest, password: PW })).checks.length).toBeGreaterThan(0);
     if (process.platform !== 'win32') {
       const target = join(r, 'restaure');
-      await app.call('backup.restore', { path: dest, directory: target });
+      await app.call('backup.restore', { path: dest, directory: target, password: PW });
       expect(readFileSync(join(target, 'files', 'pieces', 'nul.txt'), 'utf8')).toBe('nom de périphérique réservé sous Windows');
       expect(readFileSync(join(target, 'files', 'pieces', 'aux', 'note.txt'), 'utf8')).toBe('dossier au nom réservé');
     }
@@ -346,8 +375,8 @@ describe('sauvegarde et restauration sur une nouvelle installation (UC-03)', () 
   it('exige un espace ouvert pour sauvegarder ou exporter, mais pas pour vérifier ou restaurer', async () => {
     const r = root();
     const app = makeApp(r, 'poste1');
-    await expect(app.call('backup.create', { destination: join(r, 'sorties', 'x.posbackup') })).rejects.toMatchObject({ code: 'WORKSPACE_NOT_OPEN' });
-    await expect(app.call('backup.exportData', { destination: join(r, 'sorties', 'x.json') })).rejects.toMatchObject({ code: 'WORKSPACE_NOT_OPEN' });
+    await expect(app.call('backup.create', { destination: join(r, 'sorties', 'x.posbackup'), password: PW })).rejects.toMatchObject({ code: 'WORKSPACE_NOT_OPEN' });
+    await expect(app.call('backup.exportData', { destination: join(r, 'sorties', 'x.json'), password: PW })).rejects.toMatchObject({ code: 'WORKSPACE_NOT_OPEN' });
     await expect(app.call('backup.inspect', { path: join(r, 'sorties', 'absent.posbackup') })).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 });
@@ -358,7 +387,9 @@ describe('archives invalides : refusées avant toute écriture, espace ouvert in
     const source = join(r, 'espaces', 'source');
     const app = makeApp(r, 'poste1');
     const { p1 } = await populate(app, source);
-    const good = join(r, 'sorties', 'bonne.posbackup');
+    // Archive héritée en clair (nom « .zip » : « .posbackup » est réservé au chiffré, SEC-01) — le
+    // casse-tête des anomalies fabriquées ci-dessous porte sur le format ZIP hérité, toujours accepté.
+    const good = join(r, 'sorties', 'bonne.zip');
     await app.call('backup.create', { destination: good });
     const bytes = readFileSync(good);
     const reference = await snapshot(app);
@@ -444,7 +475,7 @@ describe('archives invalides : refusées avant toute écriture, espace ouvert in
     const future: BackendModule = { id: 'futur', migrations: [{ id: 'futur.0001_table', description: 'x', up: (db) => db.exec('CREATE TABLE futur_x (id TEXT)') }] };
     const newer = makeApp(r, 'poste1', [...BACKEND_MODULES, future]);
     await newer.call('workspace.open', { directory: source });
-    const fromFuture = join(r, 'sorties', 'future.posbackup');
+    const fromFuture = join(r, 'sorties', 'future.zip');
     await newer.call('backup.create', { destination: fromFuture });
     newer.dispose();
 
@@ -497,8 +528,8 @@ describe('sauvegarde automatique avant migration (crochet beforeMigrate)', () =>
 
     // La sauvegarde manuelle suivante n'embarque pas les sauvegardes automatiques.
     const manual = join(r, 'sorties', 'apres.posbackup');
-    await v2.call('backup.create', { destination: manual });
-    expect((await readArchiveManifest(manual)).entries.some((e) => e.path.startsWith('files/backup/'))).toBe(false);
+    await v2.call('backup.create', { destination: manual, password: PW });
+    expect((await readArchiveManifest(manual, { password: PW })).entries.some((e) => e.path.startsWith('files/backup/'))).toBe(false);
 
     // Réouverture sans nouvelle migration : pas de nouvelle sauvegarde automatique.
     v2.dispose();
@@ -605,9 +636,10 @@ describe('export lisible des données (D-02)', () => {
     await populate(app, dir);
     const events = await app.call('history.list', { limit: 1000 });
     const dest = join(r, 'sorties', 'export.json');
-    const res = await app.call('backup.exportData', { destination: dest });
+    const res = await app.call('backup.exportData', { destination: dest, password: PW });
     expect(res.counts).toMatchObject({ projects: 2, items: 4, links: 1, proposals: 2, events: events.length, files: 2 });
-    const doc = JSON.parse(readFileSync(dest, 'utf8'));
+    expect(res.encrypted).toBe(true);
+    const doc = await decryptedJson(dest);
     expect(doc).toMatchObject({ format: 'project-os/export', formatVersion: 1, workspace: { name: 'Espace à sauvegarder' } });
     expect(Object.keys(doc.documentation)).toEqual(expect.arrayContaining(['methods', 'projects', 'items', 'links', 'proposals', 'events', 'files']));
     expect(doc.methods.some((m: { status: string; definition: unknown }) => m.status === 'draft' && m.definition)).toBe(true);
@@ -629,7 +661,7 @@ describe('export lisible des données (D-02)', () => {
     expect(Object.keys(doc.documentation)).toContain('tables');
     expect(readdirSync(join(r, 'sorties'))).toEqual(['export.json']);
     expect((await app.call('history.list', { limit: 1 }))[0]).toMatchObject({ action: 'data.exported' });
-    await expect(app.call('backup.exportData', { destination: join(dir, 'export.json') })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(app.call('backup.exportData', { destination: join(dir, 'export.json'), password: PW })).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 
   it('remplace un fichier existant seulement si la personne l’a confirmé (R-41, EC-51)', async () => {
@@ -639,23 +671,23 @@ describe('export lisible des données (D-02)', () => {
     await populate(app, dir);
     const dest = join(r, 'sorties', 'export.json');
     // Création : `replaced` faux.
-    const first = await app.call('backup.exportData', { destination: dest });
+    const first = await app.call('backup.exportData', { destination: dest, password: PW });
     expect(first).toMatchObject({ path: dest, replaced: false });
     // Fichier existant sans confirmation : CONFLICT, fichier intact, aucun temporaire laissé.
     for (const overwrite of [undefined, false]) {
-      await expect(app.call('backup.exportData', { destination: dest, ...(overwrite === undefined ? {} : { overwrite }) })).rejects.toMatchObject({ code: 'CONFLICT' });
-      expect(JSON.parse(readFileSync(dest, 'utf8'))).toMatchObject({ format: 'project-os/export' });
+      await expect(app.call('backup.exportData', { destination: dest, password: PW, ...(overwrite === undefined ? {} : { overwrite }) })).rejects.toMatchObject({ code: 'CONFLICT' });
+      expect(await decryptedJson(dest)).toMatchObject({ format: 'project-os/export' });
     }
     // Remplacement confirmé : atomique, `replaced` rendu et tracé dans l'historique.
-    const second = await app.call('backup.exportData', { destination: dest, overwrite: true });
+    const second = await app.call('backup.exportData', { destination: dest, password: PW, overwrite: true });
     expect(second).toMatchObject({ path: dest, replaced: true });
     expect(second.size).toBe(statSync(dest).size);
     const lastExport = (await app.call('history.list', { limit: 1 }))[0]!;
     expect(lastExport).toMatchObject({ action: 'data.exported', data: { replaced: true } });
     // Destination dans l'espace : refusée, même confirmée ; dossier absent : refus lisible.
-    await expect(app.call('backup.exportData', { destination: join(dir, 'dedans.json'), overwrite: true })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(app.call('backup.exportData', { destination: join(dir, 'dedans.json'), password: PW, overwrite: true })).rejects.toMatchObject({ code: 'VALIDATION' });
     expect(existsSync(join(dir, 'dedans.json'))).toBe(false);
-    await expect(app.call('backup.exportData', { destination: join(r, 'absent', 'export.json') })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(app.call('backup.exportData', { destination: join(r, 'absent', 'export.json'), password: PW })).rejects.toMatchObject({ code: 'NOT_FOUND' });
     expect(readdirSync(join(r, 'sorties')).filter((n) => n.includes('project-os-tmp'))).toEqual([]);
   });
 });

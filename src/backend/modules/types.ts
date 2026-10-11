@@ -39,6 +39,12 @@ export interface BeforeMigrateInput {
   progress?: (step: BeforeMigrateStep) => void;
   /** Annulation demandée par l'utilisateur : un crochet asynchrone s'arrête et lève `CANCELLED` (EC-25). */
   signal?: AbortSignal;
+  /**
+   * Coffre des secrets du poste, **vue limitée au module** (même vue que `ModuleContext.secrets`,
+   * clés `<id>/…`) : SEC-01 l'utilise pour la clé des sauvegardes automatiques. Absent quand le
+   * lanceur n'a pas branché le coffre (le crochet applique alors son repli documenté).
+   */
+  secrets?: SecretStore;
 }
 
 /** Étape d'un crochet `beforeMigrate`, telle qu'affichée à l'ouverture. */

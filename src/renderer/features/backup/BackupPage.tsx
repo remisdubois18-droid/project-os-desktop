@@ -11,6 +11,9 @@ import './backup.css';
 
 type Result = { kind: 'created'; info: BackupInfo } | { kind: 'inspected'; info: BackupInspection } | { kind: 'exported'; path: string; size: number; replaced: boolean };
 
+/** Erreur « mot de passe requis » d'un fichier chiffré (details.passwordRequired, module backup). */
+const asksPassword = (e: unknown) => !!(e as { details?: { passwordRequired?: unknown } } | null)?.details?.passwordRequired;
+
 export function BackupPage() {
   const ws = useQuery(() => call('workspace.current'), []);
   const autos = useQuery(() => call('backup.listAutomatic'), [], (n) => n.some((x) => x.entityKind === 'workspace'));
@@ -21,9 +24,19 @@ export function BackupPage() {
   const [restore, setRestore] = useState<{ path: string | null } | null>(null);
   // EC-61 bis : anonymisation des autres comptes à l'export (décochée par défaut = export complet).
   const [anonymize, setAnonymize] = useState(false);
+  // SEC-01 : mot de passe + confirmation pour la sauvegarde et l'export (jamais affiché, jamais conservé).
+  const [createPw, setCreatePw] = useState('');
+  const [createPw2, setCreatePw2] = useState('');
+  const [exportPw, setExportPw] = useState('');
+  const [exportPw2, setExportPw2] = useState('');
+  /** Fichier en attente d'un mot de passe avant vérification (enveloppe chiffrée). */
+  const [inspectPending, setInspectPending] = useState<string | null>(null);
+  const [inspectPw, setInspectPw] = useState('');
   // Suivi permanent : une opération lancée avant l'affichage de l'écran (navigation) reste visible et annulable.
   const progress = useBackupProgress(true);
   const running = !!busy || !!progress;
+
+  const passwordOk = (pw: string, pw2: string) => pw.length >= 8 && pw === pw2;
 
   const run = async (label: string, fn: () => Promise<void>) => {
     setBusy(label);
@@ -46,18 +59,29 @@ export function BackupPage() {
         filters: BACKUP_FILTERS,
       });
       if (!destination) return;
-      const info = await call('backup.create', { destination });
+      const info = await call('backup.create', { destination, password: createPw });
+      setCreatePw('');
+      setCreatePw2('');
       setResult({ kind: 'created', info });
-      toast.success('Sauvegarde créée et vérifiée');
+      toast.success('Sauvegarde chiffrée créée et vérifiée');
     });
 
-  const inspect = (path?: string) =>
+  const inspect = (path?: string, password?: string) =>
     run('Vérification en cours…', async () => {
       const chosen = path ?? (await call('shell.chooseFile', { title: 'Choisir une sauvegarde à vérifier', filters: BACKUP_FILTERS }));
       if (!chosen) return;
       setResult(null);
-      const info = await call('backup.inspect', { path: chosen });
-      setResult({ kind: 'inspected', info });
+      try {
+        const info = await call('backup.inspect', password !== undefined ? { path: chosen, password } : { path: chosen });
+        setInspectPending(null);
+        setInspectPw('');
+        setResult({ kind: 'inspected', info });
+      } catch (e) {
+        // Enveloppe chiffrée sans mot de passe : le demander, puis réessayer ; clé de poste absente ou
+        // mot de passe faux : l'erreur s'affiche telle quelle.
+        if (password === undefined && asksPassword(e)) setInspectPending(chosen);
+        else throw e;
+      }
     });
 
   const exportData = () =>
@@ -65,16 +89,18 @@ export function BackupPage() {
       // Destination choisie par la fenêtre du système (R-41) : `replaceConfirmed` dit si la personne a confirmé le
       // remplacement d'un fichier existant ; il est passé en `overwrite` au service, qui seul écrit.
       const target = await call('shell.chooseSaveTarget', {
-        title: 'Exporter les données de l’espace (JSON)',
+        title: 'Exporter les données de l’espace (JSON chiffré)',
         defaultPath: defaultBackupName(ws.data?.name ?? 'Espace', 'json', 'export'),
-        filters: [{ name: 'Export JSON', extensions: ['json'] }],
+        filters: [{ name: 'Export JSON chiffré', extensions: ['json'] }],
       });
       if (!target) return;
       // EC-61 bis : case d'anonymisation décochée par défaut (export complet) ; cochée, les autres comptes
       // sont remplacés par des pseudonymes stables « Personne N » dans le fichier produit.
-      const r = await call('backup.exportData', { destination: target.path, overwrite: target.replaceConfirmed, privacy: { anonymizeOthers: anonymize } });
+      const r = await call('backup.exportData', { destination: target.path, password: exportPw, overwrite: target.replaceConfirmed, privacy: { anonymizeOthers: anonymize } });
+      setExportPw('');
+      setExportPw2('');
       setResult({ kind: 'exported', path: r.path, size: r.size, replaced: r.replaced });
-      toast.success(`Données exportées${r.anonymized ? ' (autres comptes anonymisés)' : ''}${r.replaced ? ' : fichier existant remplacé' : ''}`);
+      toast.success(`Données exportées (chiffrées)${r.anonymized ? ' (autres comptes anonymisés)' : ''}${r.replaced ? ' : fichier existant remplacé' : ''}`);
     });
 
   return (
@@ -100,6 +126,7 @@ export function BackupPage() {
               <p className="backup-path">{result.info.path}</p>
               <p>
                 {formatBytes(result.info.size)} · <SummaryLine summary={result.info.summary} />
+                {result.info.encrypted ? ' · chiffrée (POSENC v1)' : ''}
               </p>
             </>
           )}
@@ -117,28 +144,72 @@ export function BackupPage() {
               <h2 id="backup-result-title">Données exportées</h2>
               <p className="backup-path">{result.path}</p>
               <p>
-                {formatBytes(result.size)} · format JSON documenté « project-os/export » v1{result.replaced ? ' · fichier existant remplacé' : ''}
+                {formatBytes(result.size)} · JSON « project-os/export » v1 chiffré (POSENC v1)
+                {result.replaced ? ' · fichier existant remplacé' : ''}
               </p>
             </>
           )}
         </section>
       )}
 
+      {inspectPending && (
+        <section className="card" aria-labelledby="backup-pw-title">
+          <h2 id="backup-pw-title">Mot de passe requis</h2>
+          <p className="muted small">
+            Le fichier <span className="backup-path">{inspectPending}</span> est chiffré : saisissez son mot de passe pour le vérifier.
+          </p>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (inspectPending) void inspect(inspectPending, inspectPw);
+            }}
+          >
+            <div className="input-row">
+              <input
+                type="password"
+                autoComplete="off"
+                required
+                value={inspectPw}
+                onChange={(e) => setInspectPw(e.target.value)}
+                aria-label="Mot de passe du fichier chiffré"
+                autoFocus
+              />
+              <Button variant="primary" type="submit" disabled={running || inspectPw.length === 0}>
+                Vérifier
+              </Button>
+              <Button onClick={() => setInspectPending(null)} disabled={running}>
+                Annuler
+              </Button>
+            </div>
+          </form>
+        </section>
+      )}
+
       <div className="backup-grid">
         <section className="card backup-card" aria-labelledby="backup-save">
           <h2 id="backup-save">Sauvegarder cet espace</h2>
-          <p className="muted">Instantané cohérent de toutes les données, relu et vérifié avant d’être enregistré.</p>
+          <p className="muted">Instantané cohérent de toutes les données, relu et vérifié avant d’être enregistré — toujours chiffré.</p>
           <p className="muted small">
             Comme l’export, la sauvegarde contient les données de tous les comptes : à remettre seulement à une
             personne ayant le droit de tout lire.
           </p>
-          <Button variant="primary" disabled={running} onClick={() => void create()}>
+          <div className="form-field">
+            <label htmlFor="backup-create-pw">Mot de passe de la sauvegarde</label>
+            <input id="backup-create-pw" type="password" autoComplete="off" value={createPw} onChange={(e) => setCreatePw(e.target.value)} />
+          </div>
+          <div className="form-field">
+            <label htmlFor="backup-create-pw2">Confirmation</label>
+            <input id="backup-create-pw2" type="password" autoComplete="off" value={createPw2} onChange={(e) => setCreatePw2(e.target.value)} />
+          </div>
+          {createPw2.length > 0 && createPw !== createPw2 && <p className="field-error">Les deux mots de passe ne correspondent pas.</p>}
+          <p className="muted small">8 caractères minimum ; sans ce mot de passe le fichier est illisible, aucune récupération possible.</p>
+          <Button variant="primary" disabled={running || !passwordOk(createPw, createPw2)} onClick={() => void create()}>
             Créer une sauvegarde…
           </Button>
         </section>
         <section className="card backup-card" aria-labelledby="backup-check">
           <h2 id="backup-check">Vérifier une sauvegarde</h2>
-          <p className="muted">Contrôle le format, les empreintes, la base et la compatibilité, sans rien modifier.</p>
+          <p className="muted">Contrôle le format, les empreintes, la base et la compatibilité, sans rien modifier. Les sauvegardes chiffrées demandent leur mot de passe.</p>
           <Button disabled={running} onClick={() => void inspect()}>
             Vérifier une sauvegarde…
           </Button>
@@ -152,7 +223,7 @@ export function BackupPage() {
         </section>
         <section className="card backup-card" aria-labelledby="backup-export">
           <h2 id="backup-export">Exporter les données</h2>
-          <p className="muted">Fichier JSON lisible : méthodes, projets, objets, liens, propositions et historique.</p>
+          <p className="muted">Fichier JSON chiffré : méthodes, projets, objets, liens, propositions et historique.</p>
           <p className="muted small">
             L’export contient toutes les données de l’espace, y compris celles des autres comptes (historique,
             opérations de synchronisation, transcriptions) : à remettre seulement à une personne ayant le droit de
@@ -163,8 +234,18 @@ export function BackupPage() {
             données des autres comptes (recommandé pour transmettre l’export)
           </label>
           <p className="muted small">Cochée : noms et identifiants des autres comptes remplacés par « Personne 1 », « Personne 2 »… ; votre nom reste. Décochée : export complet.</p>
-          <Button disabled={running} onClick={() => void exportData()}>
-            Exporter les données (JSON)…
+          <div className="form-field">
+            <label htmlFor="backup-export-pw">Mot de passe de l’export</label>
+            <input id="backup-export-pw" type="password" autoComplete="off" value={exportPw} onChange={(e) => setExportPw(e.target.value)} />
+          </div>
+          <div className="form-field">
+            <label htmlFor="backup-export-pw2">Confirmation</label>
+            <input id="backup-export-pw2" type="password" autoComplete="off" value={exportPw2} onChange={(e) => setExportPw2(e.target.value)} />
+          </div>
+          {exportPw2.length > 0 && exportPw !== exportPw2 && <p className="field-error">Les deux mots de passe ne correspondent pas.</p>}
+          <p className="muted small">8 caractères minimum ; sans ce mot de passe le fichier est illisible, aucune récupération possible.</p>
+          <Button disabled={running || !passwordOk(exportPw, exportPw2)} onClick={() => void exportData()}>
+            Exporter les données (JSON chiffré)…
           </Button>
         </section>
       </div>

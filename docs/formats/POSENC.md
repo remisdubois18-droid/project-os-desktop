@@ -1,0 +1,84 @@
+# POSENC — enveloppe chiffrée des fichiers de données (v1)
+
+> Chantier CH-85 (SEC-01, constats SEC-D-4 et SEC-E-6). Implémentation : `src/backend/modules/backup/crypto.ts`.
+> S'applique à tout fichier de données qui **quitte l'espace** : sauvegardes `.posbackup` manuelles, export JSON
+> (`backup.exportData`), export CSV du journal (`backup.auditExportCsv`) et sauvegardes automatiques avant
+> migration. Règle produit : aucun `.posbackup` n'est jamais écrit en clair sur disque, même temporaire —
+> le ZIP est chiffré **au fil de l'écriture**, et `backup.create` refuse une destination `*.posbackup`
+> sans mot de passe (`VALIDATION`). Les archives ZIP en clair des versions antérieures restent lisibles
+> (inspection et restauration inchangées).
+>
+> Instantanés internes en clair, hors périmètre SEC-01 : l'état initial servi par un point de
+> synchronisation et l'archive initiale d'un point local restent des ZIP **en clair** — le point les
+> restaure sans connaître de mot de passe. Ils ne prennent jamais le nom `.posbackup` (convention
+> `.zip` : `etat-initial-*.zip`, `.etat-*.zip`), ce qui rend la règle vérifiable mécaniquement.
+
+## Principe
+
+- Première ligne (terminée par `\n`) : **en-tête JSON en clair** qui déclare le format, la version, le genre
+  de contenu, les paramètres de dérivation de clé et de chiffrement. Lisible par un outil tiers pour
+  déchiffrer hors de l'application.
+- Corps : blocs chiffrés indépendants — la lecture positionnelle (répertoire central d'un ZIP) ne demande
+  que le déchiffrement des blocs concernés, et chaque bloc est **authentifié séparément** : une troncature,
+  une permutation ou une falsification est détectée à la première lecture du bloc touché.
+
+## En-tête (ligne 1, JSON)
+
+```json
+{
+  "format": "project-os/encrypted",
+  "v": 1,
+  "kind": "posbackup",
+  "kdf": { "algo": "scrypt", "N": 32768, "r": 8, "p": 1, "salt": "<base64>" },
+  "cipher": { "algo": "aes-256-gcm", "chunkBytes": 4194304, "noncePrefix": "<base64 4 octets>" },
+  "keyId": "auto-<id d'espace>",
+  "documentation": "…"
+}
+```
+
+| Champ | Rôle |
+|---|---|
+| `format` | toujours `project-os/encrypted` (toute autre valeur → le fichier n'est pas POSENC) |
+| `v` | `1` seulement |
+| `kind` | `posbackup`, `export` ou `audit-csv` |
+| `kdf` | paramètres scrypt : `N` puissance de 2, `r`, `p`, `salt` base64 — dérive une clé de 32 octets |
+| `cipher` | `aes-256-gcm`, taille en clair d'un bloc (`chunkBytes`), préfixe de nonce base64 (4 octets) |
+| `keyId` | *optionnel* — référence d'une clé gardée dans le coffre du poste (`backup/<keyId>`), jamais la clé ; utilisé par les sauvegardes automatiques |
+| `documentation` | rappel de la spécification pour un déchiffrement tiers |
+
+**Bornes à l'ouverture** (refus avant toute dérivation, anti en-tête hostile) : `N ≤ 2^20`, `r ≤ 8`, `p ≤ 8`,
+mémoire KDF ≤ 512 Mio, `chunkBytes ≤ 64 Mio`, sel de 16 à 64 octets, en-tête ≤ 64 Kio. Les champs
+supplémentaires sont tolérés mais liés par l'AAD.
+
+## Corps
+
+Répétition de : `[uint32 petit-boutien : longueur][chiffré][étiquette GCM 16 octets]`.
+
+- `longueur` = octets chiffrés + 16 (étiquette). Chaque bloc non terminal contient exactement `chunkBytes`
+  octets en clair ; le dernier en contient de 0 à `chunkBytes` (un fichier vide produit un bloc final vide).
+- **Nonce** du bloc `i` : `noncePrefix (4 o) || index 8 octets gros-boutien`.
+- **AAD** du bloc `i` : `ligne d'en-tête exacte (avec son \n) || index 8 octets gros-boutien || 1 octet
+  valant 1 si dernier bloc, sinon 0`.
+
+La trame est contrôlée avant tout déchiffrement : longueurs dans les bornes, blocs intermédiaires complets,
+fin de fichier pile sur un bloc. Toute entorse, mauvaise clé ou étiquette invalide rend **un seul message** :
+« Mot de passe incorrect ou fichier modifié/endommagé. » — jamais l'erreur brute de la bibliothèque.
+
+## Clés
+
+- **Mot de passe** : saisi par la personne (8 caractères minimum avec confirmation dans l'interface) ; jamais
+  stocké, jamais journalé, jamais dans le fichier. Sans lui le contenu est irrécupérable — aucune récupération
+  n'est possible.
+- **Sauvegardes automatiques** : clé d'espace de 32 octets tirée au sort, conservée dans le coffre du poste
+  sous `backup/auto-<id d'espace>` ; l'en-tête porte seulement `keyId`. Sur un poste sans coffre chiffré, la
+  sauvegarde automatique reste produite **en clair** — repli documenté (elle reste lisible partout). Sur un
+  autre poste, une archive automatique chiffrée rend « clé absente du coffre ».
+- **Instantanés internes** (état initial d'un point de synchronisation, transport hébergement) : produits en
+  clair par des appels internes sans mot de passe — transport lisible par le point, qui ne connaît ni mot de
+  passe ni coffre. Jamais proposés comme sauvegarde à la personne.
+
+## Compatibilité
+
+Un `.posbackup` ZIP en clair (versions ≤ 0.8) s'ouvre sans mot de passe ; un fichier POSENC exige le mot de
+passe (ou la clé référencée par `keyId` présente dans le coffre). La distinction se fait à la première ligne
+(JSON `{"format":"project-os/encrypted"`).
