@@ -177,6 +177,18 @@ Livré `26ca2989` sur `devin/ui-tranche-b1` :
 - **intégration** : `tranche1.spec.ts:176` figeait l'ordre plat — attente réalignée sur l'ordre prescrit (`Dépendances` après `Calendrier`, même ensemble d'onglets) ; assemblage : 192/192 unit-web, tsc web 0, frontières conformes ;
 - limites : familles rendues en `tab-group-label` dans le tablist unique (contrat `TabGroups` non modifié — un second tablist aurait exigé un moment B) ; pas de bouton « retour » inter-pages (shell) ; effacement compte effectif après relecture `access.status` (fenêtre courte, même limite que `permissions.ts`) ; persistance au redémarrage volontairement absente ; e2e `tranche1` corrigé non rejoué (verify en cours sur l'ancien build, rejeu dédié à suivre).
 
+### Tranches B.3 + C (CH-72/73/74/75) — livrées et fusionnées, 2026-10-11
+
+- **CH-72** `3a714f5a` : nav repliable au clavier <720 px (Échap, voile, focus), tableaux 2D `thead`/1re colonne figés, `.calendar-wrap` isolé, cibles 36/24 px, aucun texte rapetissé — WCAG 1.4.10 non revendiquée (statique préparé, pas audit rendu) ;
+- **CH-73** `98194846` : « Comprendre les champs » dans Aide + lien depuis ItemEditor (types à trait risque/coût) — méthode réelle lue (descriptions, rôles, seuils noyau), ECHELLES balisé « Exemple » (90 % jamais universel), hors ligne, saisie/focus préservés ;
+- **CH-74** `deb3e9dd` : réunion en trois zones avant/pendant/après (TabGroups), en-tête état/date/participants/lecture-seule, copie invitée zonée avec compte rendu affiché, aucune transition forcée, `meetings-recovered` préservé ;
+- **CH-75** `dfe173c8` : synthèse « Priorités » 5 colonnes (projet/avancement/retards/blocages/jalon) + détails en repli, recherche nom/code, 6 filtres sur indicateurs retournés, compteur N/M, périmètre explicite — aucun score ni calcul nouveau, perf 30 000 non revendiquée ;
+- **correctif produit pendant le rejeu e2e** : `projects.get`/`items.list` passés par `callIfAllowed` — au changement de compte, la lecture s'abstient au lieu d'inscrire un refus au Journal (R08 « refus dû au rendu », motif MC69-U-2) ;
+- **spécimens réalignés** : `access`, `ux-droits-sans-trace`, `rules` (gardes de sortie confirmées + `dispatchEvent` pour les clics ouvrant l'éditeur — course retentée/fond) ; `kanban-scroll` (panneau de premier lancement écarté — géométrie du glisser) ; `tranche1` (ordre six familles) ;
+- assemblage : **231/231 unit-web**, tsc web+node 0, frontières conformes ; e2e rejoués verts : tranche1, access, rules, kanban-scroll, ux-droits-sans-trace, ux-six-familles, ux-garde-sortie, ux-personnalisation + meetings 3/3 & invite 4/4 (rapport CH-74) ;
+- **point ouvert produit** : le panneau de premier lancement repousse ~500 px le contenu — non bloquant mais visuellement envahissant ; compaction préconisée (repli des aperçus ou bannière) — candidat tranche D ;
+- limites : WCAG complète non revendiquée ; aperçus UI-08 non repliés (ci-dessus) ; e2e `ux-mon-travail-liste` restant à écrire (tranche D) ; verify complet à relancer sur l'assemblage final.
+
 ## Vague 3 — 2026-10-08 05:48Z (11 agents natifs en parallèle)
 
 Assemblage de référence `0dfc8e88` (devin/preparation-locale, verify ~3 000 en cours). Chaque agent : worktree, branche, attributions propres. Verify complet réservé à l'agent Q et à l'assemblage par l'orchestrateur.
