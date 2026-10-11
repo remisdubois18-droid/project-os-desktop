@@ -160,7 +160,14 @@ const POSENC_PREFIX = `{"format":"${POSENC_FORMAT}"`;
  */
 export function readPosencHeader(fd: number): { header: PosencHeader; line: Buffer } | null {
   const probe = Buffer.allocUnsafe(POSENC_LIMITS.headerBytes);
-  const n = readSync(fd, probe, 0, POSENC_LIMITS.headerBytes, 0);
+  let n: number;
+  try {
+    n = readSync(fd, probe, 0, POSENC_LIMITS.headerBytes, 0);
+  } catch (e) {
+    // Erreur d'E/S en cours de lecture (descripteur refermé, support défaillant) : normalisée,
+    // jamais l'erreur brute (revue CH-90).
+    throw invalidHeader(`en-tête illisible : ${e instanceof Error ? e.message : String(e)}`);
+  }
   if (n === 0) return null;
   const buf = probe.subarray(0, n);
   const end = buf.indexOf(0x0a);
@@ -401,7 +408,11 @@ export class PosencReader {
       const { blocks, plainSize } = scanBlocks(fd, st.size, line.length, header.cipher.chunkBytes);
       return new PosencReader(path, fd, header, line, key, blocks, plainSize);
     } catch (e) {
-      closeSync(fd);
+      try {
+        closeSync(fd);
+      } catch {
+        // Descripteur déjà en défaut : l'erreur d'origine prime (revue CH-90).
+      }
       throw e;
     }
   }
@@ -434,7 +445,11 @@ export class PosencReader {
       const { blocks, plainSize } = scanBlocks(fd, st.size, line.length, header.cipher.chunkBytes);
       return new PosencReader(path, fd, header, line, key, blocks, plainSize);
     } catch (e) {
-      closeSync(fd);
+      try {
+        closeSync(fd);
+      } catch {
+        // Descripteur déjà en défaut : l'erreur d'origine prime (revue CH-90).
+      }
       throw e;
     }
   }
@@ -447,15 +462,26 @@ export class PosencReader {
     return Buffer.concat([Buffer.from(this.header.cipher.noncePrefix, 'base64'), u64be(index)]);
   }
 
+  /** Lecture hors contrat (lecteur fermé, erreur d'E/S) : erreur normalisée, jamais l'erreur brute (revue CH-90). */
+  private requireOpen(): void {
+    if (this.closed) throw new PosError('INTERNAL', 'Ce lecteur de fichier chiffré est fermé : rouvrez le fichier pour lire son contenu.');
+  }
+
   /** Déchiffre et authentifie le bloc `index` (petit cache pour les lectures positionnelles voisines). */
   private plainBlock(index: number): Buffer {
     const hit = this.cache.get(index);
     if (hit) return hit;
+    this.requireOpen();
     const b = this.blocks[index]!;
     const buf = Buffer.allocUnsafe(b.length);
     let done = 0;
     while (done < b.length) {
-      const n = readSync(this.fd, buf, done, b.length - done, b.offset + done);
+      let n: number;
+      try {
+        n = readSync(this.fd, buf, done, b.length - done, b.offset + done);
+      } catch (e) {
+        throw invalidBody(`bloc illisible : ${e instanceof Error ? e.message : String(e)}`);
+      }
       if (n === 0) throw invalidBody('fin de fichier inattendue dans un bloc');
       done += n;
     }
@@ -487,6 +513,7 @@ export class PosencReader {
 
   /** Lit `length` octets en clair à `position` (répertoire central, en-têtes locaux). */
   readAt(position: number, length: number): Buffer {
+    this.requireOpen();
     if (position < 0 || length < 0 || position + length > this.size) throw invalidBody('lecture hors des bornes du contenu');
     const out = Buffer.allocUnsafe(length);
     let done = 0;
@@ -504,10 +531,13 @@ export class PosencReader {
 
   /** Octets en clair `[position, position+length)` — itérateur synchrone (relecture de contrôle). */
   *chunks(position: number, length: number): Iterable<Buffer> {
+    this.requireOpen();
+    // Mêmes bornes que `readAt` : une position négative ou hors contenu est refusée explicitement,
+    // jamais lue comme une autre tranche (revue CH-90 — `subarray` repliant un indice négatif).
+    if (position < 0 || length < 0 || position + length > this.size) throw invalidBody('lecture hors des bornes du contenu');
     let remaining = length;
     let pos = position;
     while (remaining > 0) {
-      if (pos + remaining > this.size) throw invalidBody('lecture au-delà du contenu');
       const i = this.blockAt(pos);
       const plain = this.plainBlock(i);
       const start = pos - this.blocks[i]!.plainOffset;
@@ -540,7 +570,13 @@ function scanBlocks(fd: number, fileSize: number, bodyStart: number, chunkBytes:
   let plainOffset = 0;
   for (;;) {
     if (pos + 4 > fileSize) throw invalidBody('longueur de bloc tronquée');
-    if (readSync(fd, head, 0, 4, pos) !== 4) throw invalidBody('fin de fichier inattendue');
+    let n: number;
+    try {
+      n = readSync(fd, head, 0, 4, pos);
+    } catch (e) {
+      throw invalidBody(`trame illisible : ${e instanceof Error ? e.message : String(e)}`);
+    }
+    if (n !== 4) throw invalidBody('fin de fichier inattendue');
     const len = head.readUInt32LE(0);
     const plainLen = len - GCM_TAG_BYTES;
     if (plainLen < 0 || plainLen > chunkBytes) throw invalidBody('longueur de bloc hors bornes');
