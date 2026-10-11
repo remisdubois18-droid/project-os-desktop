@@ -133,6 +133,18 @@ Décision du propriétaire du 2026-10-11 : les deux cas — sauvegarde complète
 
 Le propriétaire a ratifié l'option « copie » pour la continuité des versions d'un modèle publié qui change d'association : le comportement déjà implémenté devient la décision définitive. Motif consigné : **traçabilité complète comme preuve** — rien de perdu, l'utilisateur protégé en cas de conflit (la provenance exacte modèle+version+association de chaque document généré est inaltérable). Aucun changement de code : refus `CONFLICT` de réassociation/dissociation, `template_version_id` épinglé, correspondances reprises par nom et nature. EC-23 fermé.
 
+
+### CH-69 (Lot UI, UI-08) — livré et fusionné, 2026-10-11
+
+Choix du modèle de menu au premier lancement livré `c5105d24` sur `devin/ui-08-choix`, fusion `17d7ff73` :
+
+- `MenuModelChoice.tsx` (nouveau, 149 lignes) : panneau non bloquant en tête de `.content` de `WorkspaceLayout` (aucun écran de premier lancement n'existait — `features/onboarding/` non créé) ; conditions : lecture terminée, compte qui peut enregistrer, aucune disposition `menu` enregistrée, choix non écarté ;
+- candidats : « Essentiel » en tête (badge « Conseillé pour débuter », bouton primaire), « Complet », puis modèles `kind: team` ; aperçu des rubriques réelles via `resolveMenu` (libellés + droits du compte, aucun texte en dur) ;
+- enregistrement via `ui.adoptTemplate`/`ui.setStationPreferences` — jamais `localStorage` ; « Décider plus tard » écarte pour l'ouverture courante sans rien graver ; refus de sauvegarde expliqué en bandeau ; note « gardée sur ce poste » en mode poste ;
+- `usePreferences.ts` : + `accountKey` et `saved(scope)` (additif) ; `WorkspaceLayout.tsx` : 3 insertions (sous transfert CH-48, même responsable U) ;
+- preuves : tsc 0 ; unit-web 149/149 (14 nouveaux `menu-choix`) ; e2e `ux-personnalisation` + `ux-gains-rapides` 2/2 sur l'app construite ; `check-boundaries` + `check-overlaps` conformes ;
+- limites écrites : panneau réapparaît tant qu'aucune disposition n'est enregistrée (contrat sans portée « écarté ») ; compte sans droit d'enregistrement : panneau masqué, raison lisible dans « Personnaliser le menu » ; synchronisation inter-postes hors mission ; guide S à mettre à jour (écran nouveau au premier lancement).
+
 ## Vague 3 — 2026-10-08 05:48Z (11 agents natifs en parallèle)
 
 Assemblage de référence `0dfc8e88` (devin/preparation-locale, verify ~3 000 en cours). Chaque agent : worktree, branche, attributions propres. Verify complet réservé à l'agent Q et à l'assemblage par l'orchestrateur.
