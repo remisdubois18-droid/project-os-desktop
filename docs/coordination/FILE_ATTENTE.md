@@ -57,3 +57,5 @@ Coupe-circuit manuel : cr√©er le fichier `.git/devin-local/relance/STOP` (le sup
 - [x] CH-85 (SEC-01) : chiffrement par mot de passe des sauvegardes/exports (d√©cision propri√©taire) ‚Äî int√©gr√© `50c0ba23`/`9ce869e1` (enveloppe POSENC v1, `.posbackup` et exports JSON/CSV chiffr√©s obligatoires ; instantan√©s internes du point en `.zip`).
 - [x] CH-86 (SEC-01) : `data.apply` sous `network.hosts` ‚Üí validation humaine trac√©e obligatoire (d√©cision propri√©taire) ‚Äî int√©gr√© `81fa33e4`, fusion `dbeaf5b7`.
 - [x] SEC-01 d√©cisions act√©es : C-1/C-2/C-4 = tout garder + avertir (doc + UI) ; D-4/E-6 = option de chiffrement (CH-85) ; H-4 = Electron 44.7.x (CH-84) ; G-1 = validation humaine trac√©e obligatoire (CH-86).
+
+- [ ] CH-87 (SEC-01, dÈcision propriÈtaire) : coffre chiffrÈ applicatif sur tout poste ó coffre ‡ mot de passe quand le trousseau OS est absent ou par choix, dÈclaration d'un coffre existant, et acceptation de risque explicite tracÈe dans le journal `events` quand aucune solution n'est retenue ó confiÈ ‡ l'agent SEC-VAULT (worktree project-os-wt/sec-vault) : ne pas rÈattribuer.

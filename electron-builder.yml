@@ -18,6 +18,11 @@ asar: true
 extraResources:
   - from: build/engine
     to: engine
+    # build/engine/dl/ = cache de téléchargement des modèles (fetch-local-stt.mjs), jamais livré :
+    # archives brutes et échantillons de test refusés par scripts/check-package.mjs.
+    filter:
+      - '**/*'
+      - '!dl/**'
   - from: dist/stt-worker.js
     to: engine/stt-worker.js
 # Aucune publication ni fichier de mise à jour (latest.yml) : pas de mise à jour automatique (aucune dépendance à un
