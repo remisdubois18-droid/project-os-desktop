@@ -43,6 +43,17 @@ export async function callIfAllowed<M extends ApiMethod>(method: M, params: ApiP
   return (call as (m: M, p: ApiParams<M>) => Promise<ApiResult<M>>)(method, params);
 }
 
+/**
+ * Lecture nécessaire à un écran dont l'aperçu des droits ne connaît pas la règle qui s'applique réellement
+ * (copie invitée : le noyau la sert alors que `effectiveCapability` peut la dire « refusée » — le rôle ne couvre
+ * qu'un type/objet ; voir `ProjectPage.baseRead`) : l'appel part si `known` est vrai, sinon passe par
+ * `callIfAllowed` (abstention au lieu d'un refus inscrit quand le droit est partiel ou absent — MC69-U-2).
+ */
+export async function callOrIfAllowed<M extends ApiMethod>(known: boolean, method: M, params: ApiParams<M>, projectId?: string | null): Promise<ApiResult<M> | null> {
+  if (known) return (call as (m: M, p: ApiParams<M>) => Promise<ApiResult<M>>)(method, params);
+  return callIfAllowed(method, params, projectId);
+}
+
 /** Un chargement plus récent du même écran a commencé, ou l'écran a été quitté : celui-ci s'arrête sans autre appel. */
 // Jamais affichée : un chargement n'est dépassé que si l'écran a relancé un chargement (nouvelle génération de
 // `useQuery`, qui ignore le résultat de l'ancienne) ou a été démonté (plus rien n'est affiché) ; chaque chargeur n'a
