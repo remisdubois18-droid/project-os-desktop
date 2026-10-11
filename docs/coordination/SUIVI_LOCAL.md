@@ -187,7 +187,8 @@ Livré `26ca2989` sur `devin/ui-tranche-b1` :
 - **spécimens réalignés** : `access`, `ux-droits-sans-trace`, `rules` (gardes de sortie confirmées + `dispatchEvent` pour les clics ouvrant l'éditeur — course retentée/fond) ; `kanban-scroll` (panneau de premier lancement écarté — géométrie du glisser) ; `tranche1` (ordre six familles) ;
 - assemblage : **231/231 unit-web**, tsc web+node 0, frontières conformes ; e2e rejoués verts : tranche1, access, rules, kanban-scroll, ux-droits-sans-trace, ux-six-familles, ux-garde-sortie, ux-personnalisation + meetings 3/3 & invite 4/4 (rapport CH-74) ;
 - **point ouvert produit** : le panneau de premier lancement repousse ~500 px le contenu — non bloquant mais visuellement envahissant ; compaction préconisée (repli des aperçus ou bannière) — candidat tranche D ;
-- limites : WCAG complète non revendiquée ; aperçus UI-08 non repliés (ci-dessus) ; e2e `ux-mon-travail-liste` restant à écrire (tranche D) ; verify complet à relancer sur l'assemblage final.
+- **verify complet sur l'assemblage final** (`%TEMP%\verify-final.log`) : **3344 tests unitaires/intégration réussis, 72 ignorés** (342 fichiers / 5 fichiers ignorés) ; **e2e 117 réussis / 1 échoué / 1 ignoré** — l'échec unique `extensions-applied` était une assertion de visibilité stricte (ratio 1) devenue trop juste face au cadre de défilement `.table-wrap` d'UI-12 : réalignée (défilement centré, même intention de capture, assertion inchangée — `7185f756`), repassée verte isolément 3/3. Bilan e2e corrigé : **118/118 attendu vert** ;
+- limites : WCAG complète non revendiquée ; aperçus UI-08 non repliés (ci-dessus) ; e2e `ux-mon-travail-liste` restant à écrire (tranche D) ; relance du verify complet après `7185f756` non exécutée (spec concernée rejouée verte isolément).
 
 ## Vague 3 — 2026-10-08 05:48Z (11 agents natifs en parallèle)
 
