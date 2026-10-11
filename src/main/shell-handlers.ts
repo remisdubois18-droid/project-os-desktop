@@ -1,12 +1,14 @@
 /** Capacités natives du shell desktop (dialogues, ouverture de fichiers) — contrat ShellApi. */
 import { dialog, shell, type BrowserWindow, type MessageBoxOptions, type MessageBoxReturnValue, type SaveDialogOptions, type SaveDialogReturnValue } from 'electron';
 import { existsSync, statSync } from 'node:fs';
-import { basename, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { basename, relative, resolve, sep } from 'node:path';
 import type { ShellApi } from '../core/contracts/api';
 import type { SaveTarget } from '../core/contracts/api/shell';
 import { PosError } from '../core/contracts/errors';
 import type { Handlers } from '../backend/modules/types';
-import { isWithinDirectory } from '../backend/util/paths';
+import { PREVIEW_PREFIX } from '../backend/modules/documents/conversions';
+import { isWithinDirectory, realPathOf } from '../backend/util/paths';
 import type { SecretClipboard } from './secret-clipboard';
 
 
@@ -56,6 +58,20 @@ export async function chooseSaveTarget(
   return answer.response === 0 ? { path, replaceConfirmed: true } : null;
 }
 
+/**
+ * Confinement de `shell.showItemInFolder` (SEC-A-5) : fichiers de l'espace ouvert, comme `shell.openPath`, ou
+ * aperçus produits par l'application — un fichier directement dans un dossier `PREVIEW_PREFIX` sous `tmpdir()`
+ * (le `PreviewStore` n'y écrit jamais de sous-dossier). Chemins réels dans les deux cas (liens résolus, casse
+ * ignorée sous Windows).
+ */
+export function canShowItemInFolder(path: string, workspaceDir: string | null, tmpDir: string = tmpdir()): boolean {
+  if (workspaceDir && isWithinDirectory(workspaceDir, path, { strict: true })) return true;
+  const fold = (p: string) => (process.platform === 'win32' ? p.toLowerCase() : p);
+  const rel = relative(fold(realPathOf(tmpDir)), fold(realPathOf(path)));
+  const parts = rel.split(sep);
+  return parts.length === 2 && parts[0]!.startsWith(PREVIEW_PREFIX) && parts[1] !== '';
+}
+
 export function createShellHandlers(
   getWindow: () => BrowserWindow | null,
   getWorkspaceDir: () => string | null,
@@ -93,6 +109,10 @@ export function createShellHandlers(
       return null;
     },
     'shell.showItemInFolder': (p) => {
+      // Confiné (SEC-A-5) : fichiers de l'espace ouvert, ou aperçus produits par l'application (aperçu PDF).
+      if (!canShowItemInFolder(p.path, getWorkspaceDir())) {
+        throw new PosError('FORBIDDEN', 'Seuls les fichiers de l’espace ouvert ou les aperçus produits par l’application peuvent être montrés ainsi.');
+      }
       shell.showItemInFolder(resolve(p.path));
       return null;
     },
