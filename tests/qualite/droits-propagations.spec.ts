@@ -36,7 +36,14 @@ test('N3 droits retirés puis rendus pendant la session : FORBIDDEN sur B après
     const retire = await sync(pb);
     console.log('Réception du retrait sur B :', JSON.stringify(retire));
     expect(retire.ok).toBe(true);
-    const effB = await api<Effectif>(pb, 'access.myPermissions', { projectId: project.id });
+    // Réalignement de la copie (R-48 §B.1, MC102/L2-c) : Lou n'a plus aucune portée — le projet est **retiré de la
+    // copie de B** (« 1 projet(s) retiré(s) » dans le bilan). `access.myPermissions` avec `projectId` répond donc
+    // NOT_FOUND (le projet n'existe plus localement) : l'aperçu se lit à la portée espace ; même la liste des
+    // projets est refusée à Lou (aucun rôle ne la lui accorde).
+    const listeProjets = await apiRaw(pb, 'projects.list', undefined);
+    console.log('Liste des projets sur B après retrait :', JSON.stringify(listeProjets));
+    expect(listeProjets).toMatchObject({ ok: false, code: 'FORBIDDEN' });
+    const effB = await api<Effectif>(pb, 'access.myPermissions', undefined);
     console.log('Droits effectifs de Lou sur B après retrait :', JSON.stringify(effB.counts));
     expect(effB.capabilities.find((c) => c.method === 'items.create')?.decision).toBe('denied');
     expect(effB.counts.granted).toBe(0);
