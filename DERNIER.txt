@@ -1,62 +1,35 @@
-﻿Vérification Project OS sur Windows — 2026-10-10 02:00:05
+﻿Vérification Project OS sur Windows — 2026-10-11 02:00:04
 Système : Microsoft Windows 10 Famille 10.0.19045
 Node : v24.21.0 · npm : 11.19.0
 Révision : fdf2c1a4 (recette-locale)
 
 === Installation des dépendances (npm ci) ===
--> OK (313 s)
+-> OK (25 s)
 
 === Contrôle des types ===
--> OK (17 s)
+-> OK (6 s)
 
 === Frontières d'architecture ===
 -> OK (1 s)
 
 === Tests unitaires et d'intégration ===
-Essais en échec (extrait, 38 lignes ; sortie complète gardée sur le poste : verification-windows-unitaires.log) :
-     × aperçu, propositions en attente (source : la réunion), extraction répétée signalée puis confirmée 29557ms
-     × balayage limité : un contenu que rien ne déclare n’est jamais retiré ; un contenu d’un partage retiré déposé de nouveau l’est 20198ms
-     × MC36-KP-1 : couple avec une ligne arrêtée et une ligne active : gardé au balayage et servi 26629ms
-     × MC36-KP-1 : même empreinte dans deux projets : l’arrêt dans l’un ne garde ni ne sert le contenu par l’autre 20052ms
-     × MC43-M-3 : mémoire des issues : `interrupted`, `local`, `pending` et lecture en échec relus ; `applied` et `unknown` non relus ; `refused` retiré ; la boucle est rendue entre les lectures 198740ms
-     × MC44-M-2 : espace fermé pendant le balayage de `list` : refus propre (`WORKSPACE_NOT_OPEN`), jamais une erreur interne 182163ms
-     × transition devenue invalide : refusée avec sa cause, présentée ; rien n’est perdu 20466ms
-     × suppression d’un côté, modification de l’autre : conflit présenté ; restauration possible (« garder la mienne ») 26259ms
-     × suppression d’un objet modifié ailleurs depuis la lecture : conflit ; « garder celle du point » garde l’objet 20113ms
-     × droit retiré pendant un travail hors ligne : opération refusée, conservée, présentée (« garder celle du point » seulement) 20775ms
-     × L20 : plus de 200 opérations : envoyées par lots de 200 au plus (le point refuse un lot plus grand) 60246ms
-     × épuisement : exécution planifiée arrêtée à la limite, la suivante a lieu ; exécution déjà en cours : échéance reportée et tracée 38920ms
+Essais en échec (extrait, 11 lignes ; sortie complète gardée sur le poste : verification-windows-unitaires.log) :
+     × MC43-M-3 : mémoire des issues : `interrupted`, `local`, `pending` et lecture en échec relus ; `applied` et `unknown` non relus ; `refused` retiré ; la boucle est rendue entre les lectures 114379ms
+     × MC44-M-2 : espace fermé pendant le balayage de `list` : refus propre (`WORKSPACE_NOT_OPEN`), jamais une erreur interne 141822ms
+     × épuisement : exécution planifiée arrêtée à la limite, la suivante a lieu ; exécution déjà en cours : échéance reportée et tracée 37697ms
  FAIL  tests/integration/extensions-schedule.test.ts > échéances > épuisement : exécution planifiée arrêtée à la limite, la suivante a lieu ; exécution déjà en cours : échéance reportée et tracée
 Error: Test timed out in 20000ms.
  FAIL  tests/integration/recordings-shares.test.ts > recordingShares.* : suites MC34 (garde-fous du §9.5, point qui fait foi, retrait hors rejeu, marge) > MC43-M-3 : mémoire des issues : `interrupted`, `local`, `pending` et lecture en échec relus ; `applied` et `unknown` non relus ; `refused` retiré ; la boucle est rendue entre les lectures
 Error: Test timed out in 60000ms.
  FAIL  tests/integration/recordings-shares.test.ts > recordingShares.* : suites MC34 (garde-fous du §9.5, point qui fait foi, retrait hors rejeu, marge) > MC44-M-2 : espace fermé pendant le balayage de `list` : refus propre (`WORKSPACE_NOT_OPEN`), jamais une erreur interne
 Error: Test timed out in 60000ms.
- FAIL  tests/integration/recordings.test.ts > actions extraites : propositions du noyau (D2-6) > aperçu, propositions en attente (source : la réunion), extraction répétée signalée puis confirmée
-Error: Test timed out in 20000ms.
- FAIL  tests/integration/sync-conflicts.test.ts > C4 : tableau des situations (COLLABORATION.md §6) > transition devenue invalide : refusée avec sa cause, présentée ; rien n’est perdu
-Error: Test timed out in 20000ms.
- FAIL  tests/integration/sync-conflicts.test.ts > C4 : tableau des situations (COLLABORATION.md §6) > suppression d’un côté, modification de l’autre : conflit présenté ; restauration possible (« garder la mienne »)
-Error: Test timed out in 20000ms.
- FAIL  tests/integration/sync-conflicts.test.ts > C4 : tableau des situations (COLLABORATION.md §6) > suppression d’un objet modifié ailleurs depuis la lecture : conflit ; « garder celle du point » garde l’objet
-Error: Test timed out in 20000ms.
- FAIL  tests/integration/sync-conflicts.test.ts > C4 : tableau des situations (COLLABORATION.md §6) > droit retiré pendant un travail hors ligne : opération refusée, conservée, présentée (« garder celle du point » seulement)
-Error: Test timed out in 20000ms.
- FAIL  tests/integration/sync-contenus-point.test.ts > K-14, point : 410 d’après la ligne de partage et retrait par compte des références > balayage limité : un contenu que rien ne déclare n’est jamais retiré ; un contenu d’un partage retiré déposé de nouveau l’est
-Error: Test timed out in 20000ms.
- FAIL  tests/integration/sync-contenus-point.test.ts > K-14, point : 410 d’après la ligne de partage et retrait par compte des références > MC36-KP-1 : couple avec une ligne arrêtée et une ligne active : gardé au balayage et servi
-Error: Test timed out in 20000ms.
- FAIL  tests/integration/sync-contenus-point.test.ts > K-14, point : 410 d’après la ligne de partage et retrait par compte des références > MC36-KP-1 : même empreinte dans deux projets : l’arrêt dans l’un ne garde ni ne sert le contenu par l’autre
-Error: Test timed out in 20000ms.
- FAIL  tests/integration/sync-relance-lk3.test.ts > tests manquants (LK3-5) > L20 : plus de 200 opérations : envoyées par lots de 200 au plus (le point refuse un lot plus grand)
-Error: Test timed out in 60000ms.
- Test Files  6 failed | 276 passed | 5 skipped (287)
-      Tests  12 failed | 2878 passed | 72 skipped (2962)
+ Test Files  2 failed | 280 passed | 5 skipped (287)
+      Tests  3 failed | 2887 passed | 72 skipped (2962)
 -> ÉCHEC : code de sortie 1
 
 === Résumé ===
-OK     Installation des dépendances (npm ci) (313 s)
-OK     Contrôle des types (17 s)
+OK     Installation des dépendances (npm ci) (25 s)
+OK     Contrôle des types (6 s)
 OK     Frontières d'architecture (1 s)
 ÉCHEC  Tests unitaires et d'intégration : code de sortie 1
 Rapport : %USERPROFILE%\ProjectOS-nuit\verification-windows.txt
