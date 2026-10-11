@@ -135,6 +135,9 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   await expect(alert).toContainText('Le champ « Responsable » doit être renseigné.');
   await expect(page.locator('.kanban-col[data-state="en_cours"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
   await shot(page, 'studio-06-kanban-bloque');
+  // Une notification d'erreur est persistante par conception : l'utilisateur la ferme avant de poursuivre.
+  await alert.getByRole('button', { name: 'Fermer la notification' }).click();
+  await expect(page.getByRole('alert')).toHaveCount(0);
 
   // 10. Nouvelle version 1.1.0 modifiée et publiée ; le projet existant reste en 1.0.0.
   await openMethods(page);
