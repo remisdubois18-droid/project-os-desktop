@@ -58,23 +58,10 @@ const TOKEN_LABELS: Record<HostingLocalStatus['bootstrapToken'], string> = {
   unreadable: 'coffre illisible : renouvelez-le',
 };
 
-/**
- * Durée pendant laquelle le jeton « affiché une seule fois » reste à l'écran (SEC-C-6) : passé ce délai, il est
- * oublié de l'état de l'écran — exporté pour les essais (`tests/unit-web/hosting-token-oubli.test.ts`).
- */
-export const HOSTING_TOKEN_DISPLAY_MS = 60_000;
-
-/** Minuteries injectables (motif `TimerLike` de `secret-clipboard`) : essais sans horloge réelle. */
-export interface TokenForgetTimers {
-  setTimeout(fn: () => void, ms?: number): number;
-  clearTimeout(handle: number): void;
-}
-
-/** Arme l'oubli du jeton affiché : rappelle `onForget` au délai borné ; l'annulation rendue arrête la minuterie. */
-export function scheduleTokenForget(onForget: () => void, timers: TokenForgetTimers = globalThis): () => void {
-  const handle = timers.setTimeout(onForget, HOSTING_TOKEN_DISPLAY_MS);
-  return () => timers.clearTimeout(handle);
-}
+/* SEC-C-6 : le minuteur d'oubli vit dans `token-forget.ts` (partagé avec `team-setup/PromoteWizard`) ; réexporté
+ * pour les essais (`tests/unit-web/hosting-token-oubli.test.ts`). */
+export { HOSTING_TOKEN_DISPLAY_MS, scheduleTokenForget, type TokenForgetTimers } from '../../components/token-forget';
+import { HOSTING_TOKEN_DISPLAY_MS, scheduleTokenForget } from '../../components/token-forget';
 
 /**
  * Jeton d'amorçage rendu par la création ou le renouvellement : gardé en mémoire de l'écran jusqu'à « J'ai noté »

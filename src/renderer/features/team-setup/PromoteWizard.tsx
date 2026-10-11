@@ -5,7 +5,7 @@
  * « Point de synchronisation » (K) pour le détail et le journal ; écran d'hébergement (O) pour lancer un point sur ce
  * poste, dès qu'il existe (NOUVEAU-V7-03). Paramètres validés par les schémas du contrat (NOUVEAU-V7-02).
  */
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { SyncHostingProfile } from '../../../core/contracts/api/sync';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -13,6 +13,7 @@ import { Badge, Button, ErrorBanner, FormField, Modal, Spinner } from '../../com
 import { useNavigation } from '../../shell/navigation';
 import { workspaceSections } from '../registry';
 import { TokenCopyFlow, type CopyOutcome } from './copy-messages';
+import { HOSTING_TOKEN_DISPLAY_MS, scheduleTokenForget } from '../../components/token-forget';
 import { contractProblems } from './validation';
 
 /** Clé de la section d'hébergement du chantier O (module `hosting`) ; renvoi affiché seulement si elle existe. */
@@ -184,6 +185,15 @@ export function PromoteWizard() {
     const note = await copyFlow.close();
     if (note) setClipboardNote(note);
   };
+
+  // SEC-C-6 : le jeton émis affiché « une seule fois » est oublié de l'écran au délai borné, même sans « J'ai remis »
+  // (même minuteur partagé que l'hébergement). closeIssued efface aussi la copie éventuelle du presse-papiers.
+  const closeIssuedRef = useRef(closeIssued);
+  closeIssuedRef.current = closeIssued;
+  useEffect(() => {
+    if (!issued) return;
+    return scheduleTokenForget(() => void closeIssuedRef.current());
+  }, [issued]);
 
   return (
     <div className="team-wizard">
@@ -425,6 +435,10 @@ export function PromoteWizard() {
           <p className="small muted" data-testid="team-clipboard-note">
             Le jeton peut aussi être sélectionné en un clic et copié au clavier (Ctrl+C) ; l’application ne l’efface alors pas. Une fois copié, il passe par le
             presse-papiers du système : son historique peut le garder, et sa synchronisation entre appareils, si elle est activée, l’envoyer hors de ce poste.
+          </p>
+          <p className="small muted">
+            Effacé de l’écran au bout de {Math.round(HOSTING_TOKEN_DISPLAY_MS / 1000)} s, même sans « J’ai remis le jeton » : remettez-le sans tarder ;
+            passé ce délai, il faudra en émettre un nouveau.
           </p>
         </Modal>
       )}
