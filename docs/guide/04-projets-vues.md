@@ -11,13 +11,23 @@ Cas d’usage : UC-05, UC-08, UC-15, UC-16. [Retour au sommaire](README.md)
 | Export d’une vue en `.xlsx`, `.ods`, `.csv` — UC-16 | Vérifié sous Linux (e2e `documents-export-vues.spec.ts`) ; ouverture réelle dans Excel et Calc non vérifiée |
 | Gains rapides du lot U1 (ergonomie) | `STATUS.md`, paragraphe sur l’ergonomie : « Vérifié sous Linux (e2e `ux-gains-rapides.spec.ts`, `ux-droits-sans-trace.spec.ts`, essais unitaires de U) » ; **Windows non vérifié** |
 | Tableau de bord du projet personnalisable (lot U3) | `STATUS.md`, paragraphe sur l’ergonomie : « tableau de bord du projet personnalisable » ; vérifié sous Linux seulement (e2e `ux-personnalisation.spec.ts`) ; **Windows non vérifié** |
+| Onglets du projet rangés en six familles, repères de session entre les vues, aide « Comprendre les champs » (lot UI) | Intégré à l’assemblage local (branche `devin/ui-tranche-d`, tranches A–C du lot UI) ; vérifié par les tests automatisés du lot (e2e `ux-six-familles.spec.ts`, essais unitaires) ; état non encore recopié dans STATUS.md ; **Windows non vérifié par la recette humaine** |
 
 La création d’un projet est décrite au [chapitre 1](01-installer-demarrer.md).
 
-Dans l’écran d’un projet, les onglets sont rangés sous quatre intitulés : **Pilotage** (Tableau de bord, Phases et
-jalons, Références selon la méthode), **Vues** (les vues de la méthode : Liste, Kanban, Planning, Calendrier…),
-**Suivi** (Propositions quand il y en a, Réunions, Documents…), **Projet** (Fiche projet, Historique…). L’onglet
-**Actions** du texte ci-dessous est la vue qui liste les actions — son nom exact vient de la méthode.
+Dans l’écran d’un projet, les onglets sont rangés sous **six familles nommées** : **Synthèse** (Tableau de bord),
+**Travail** (les vues de la méthode : Liste, Kanban, Planning, Calendrier…), **Pilotage** (Phases et jalons,
+Références, Dépendances, Propositions selon la méthode), **Réunions** (Réunions, Registre des réunions),
+**Documents** (quand la méthode prévoit un type documentaire — famille masquée sinon) et **Projet** (Fiche projet,
+Historique…). Une famille vide n’est pas affichée. L’onglet **Actions** du texte ci-dessous est la vue qui liste les
+actions — son nom exact vient de la méthode.
+
+![Projet rangé en six familles d’onglets](images/ui-d-02-six-familles.webp)
+
+Les **repères de session** vous évitent de repartir de zéro : quand vous rouvrez le même projet dans la même session,
+l’application reprend le dernier sous-onglet ouvert et les options de la vue en cours (recherche, éléments terminés
+masqués, tri). Ces repères sont gardés **en mémoire seulement** : ils sont effacés au changement de projet ou de
+compte, et ne sont **pas** retrouvés après une fermeture complète de l’application.
 
 ## Créer et modifier des actions
 
@@ -33,6 +43,12 @@ Dans la fiche, les boutons de **Statut** restent utilisables pendant une saisie 
 d’abord vos modifications, vérifient à nouveau les conditions, puis changent le statut, sans fermer la fiche. Pendant
 cette saisie, les raisons d’un statut refusé sont précédées de « Selon la version enregistrée : ». Un compte qui ne peut pas enregistrer
 change le statut de la version enregistrée, et la fiche le dit.
+
+Sur les fiches qui ont des champs de risque ou de budget, le lien **Comprendre les champs** ouvre une aide hors ligne
+par-dessus la fiche (votre saisie et le focus sont conservés) : elle nomme le rôle de chaque champ **dans votre
+méthode** (probabilité, impact, criticité ; prévu, engagé, réalisé…), avec les libellés et options réels, puis un
+exemple générique de cotation et de seuils — marqué « Exemple », car il ne vaut pas pour toutes les méthodes. La
+même aide est accessible depuis l’entrée **Aide** du menu, onglet **Comprendre les champs**.
 
 ![Formulaire en sections](images/16-formulaire-sections.webp)
 
