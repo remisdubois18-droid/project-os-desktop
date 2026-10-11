@@ -143,15 +143,14 @@ export function MeetingView({ meetingId, ctx }: { meetingId: string; ctx: Projec
           { key: 'review', label: `Propositions${pending ? ` (${pending} en attente)` : ''}` },
           { key: 'minutes', label: 'Compte rendu' },
         ]}
-      />
-      <div role="tabpanel">
+      >
         {step === 'preparation' && <PreparationPanel detail={d} ctx={ctx} />}
         {step === 'session' && <SessionPanel detail={d} ctx={ctx} onRefresh={detail.reload} />}
         {step === 'review' && <ReviewPanel detail={d} ctx={ctx} />}
         {step === 'minutes' && <MinutesPanel detail={d} />}
         {/* Sous le compte rendu, là où l'on vient de publier (R3). */}
         {suggestHeld && step === 'minutes' && <MarkHeldSuggestion meeting={m} ctx={ctx} />}
-      </div>
+      </Tabs>
     </article>
   );
 }

@@ -139,8 +139,13 @@ describe('champ de formulaire et libellés', () => {
           children: createElement('input', { id: 'adresse', 'aria-describedby': props.describedBy }),
         }),
       );
-    expect(field({ hint: 'Exemple : point.example' })).toMatch(/<input id="adresse" aria-describedby="adresse-hint"\/>[\s\S]*id="adresse-hint"/);
-    expect(field({ hint: 'Aide', error: 'Adresse invalide.' })).toContain('aria-describedby="adresse-error"');
+    const withHint = field({ hint: 'Exemple : point.example' });
+    expect(withHint).toMatch(/<input id="adresse"[^>]*aria-describedby="adresse-hint"[^>]*aria-labelledby="adresse-label"\/>[\s\S]*id="adresse-hint"/);
+    // Erreur affichée : l'aide reste associée (`aria-describedby`), seulement masquée visuellement (UI-01).
+    const withError = field({ hint: 'Aide', error: 'Adresse invalide.' });
+    expect(withError).toContain('aria-describedby="adresse-error adresse-hint"');
+    expect(withError).toContain('id="adresse-hint" hidden=""');
+    expect(withError).toContain('aria-invalid="true"');
     expect(field({ hint: 'Aide', describedBy: 'autre' })).toContain('aria-describedby="autre adresse-hint"');
     expect(field({})).not.toContain('aria-describedby');
   });

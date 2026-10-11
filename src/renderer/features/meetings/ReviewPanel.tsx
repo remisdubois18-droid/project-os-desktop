@@ -75,7 +75,7 @@ function AcceptDialog({ mp, ctx, onClose }: { mp: MeetingProposal; ctx: ProjectC
         <div className="form-grid">
           {(type?.fields ?? []).map((f) => (
             <div key={f.key} className={f.type === 'longtext' || f.type === 'multienum' ? 'span-2' : ''}>
-              <FormField label={f.label} htmlFor={`meetings-acc-f-${f.key}`} error={issues.get(`fields.${f.key}`)}>
+              <FormField label={f.label} htmlFor={`meetings-acc-f-${f.key}`} hint={f.description} error={issues.get(`fields.${f.key}`)}>
                 <FieldInput
                   def={f}
                   id={`meetings-acc-f-${f.key}`}
