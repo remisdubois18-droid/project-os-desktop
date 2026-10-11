@@ -29,6 +29,7 @@
  */
 import { UUID_PATTERN } from '../../../core/domain/ids';
 import type { FieldValue, HistoryEvent, Item, Link, MethodVersionRecord, Project, Proposal } from '../../../core/contracts/entities';
+import { quoteIdent } from '../../db/sqlite';
 import type { WorkspaceSession } from '../../workspace/session';
 
 export interface ExportAnonymizer {
@@ -153,7 +154,7 @@ export function buildExportAnonymizer(
   // Liaisons identifiant ↔ nom propres aux modules (alias du même compte).
   for (const [table, idColumn, nameColumn] of ID_NAME_BINDINGS) {
     if (!tableExists(s, table)) continue;
-    for (const r of s.db.all<Record<string, unknown>>(`SELECT "${idColumn}" AS i, "${nameColumn}" AS n FROM "${table}" WHERE "${idColumn}" IS NOT NULL`)) {
+    for (const r of s.db.all<Record<string, unknown>>(`SELECT ${quoteIdent(idColumn)} AS i, ${quoteIdent(nameColumn)} AS n FROM ${quoteIdent(table)} WHERE ${quoteIdent(idColumn)} IS NOT NULL`)) {
       addIdentity(r.i, r.n);
     }
   }

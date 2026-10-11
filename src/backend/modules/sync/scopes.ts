@@ -5,6 +5,7 @@
  */
 import { PosError } from '../../../core/contracts/errors';
 import type { RowScope } from '../../../core/sync';
+import { quoteIdent } from '../../db/sqlite';
 import type { BackendModule, ProjectPath, TableScope } from '../types';
 
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -149,19 +150,30 @@ export type ViaCache = Map<string, string | number | bigint | Uint8Array | null>
  * - `'origin'` : jonction absente (aucune ligne de `table` pour la valeur courante) **ou valeur nulle à une étape
  *   `via`** : « origine seule » — gardée au point, remise à aucun autre poste, relevée comme anomalie ;
  * - chaîne : identifiant du projet résolu.
- * Les noms (tables, colonnes) sont supposés déjà contrôlés par `checkTableScopes` (identifiants simples) ; une valeur
- * non textuelle en dernière étape est rendue par `String` (les identifiants de projet sont du texte).
+ * Les noms (tables, colonnes) sont revérifiés **à l'emploi** — `INTERNAL` sur une déclaration invalide (CH-80, D-1 :
+ * `checkTableScopes` relève sans lever ; jamais de SQL bâti sur un identifiant hostile) ; une valeur non textuelle en
+ * dernière étape est rendue par `String` (les identifiants de projet sont du texte).
  */
 export function resolveProjectPath(db: ScopeReader, row: Record<string, unknown>, path: ProjectPath, cache?: ViaCache): 'workspace' | 'origin' | string {
   let value: unknown = row[path.column];
   if (value === null || value === undefined) return 'workspace';
   for (const step of path.via ?? []) {
+    // Contrôle **à l'emploi** (CH-80, constat D-1), pas seulement à la déclaration : une étape hostile
+    // (`x" WHERE 1=1;--`) est une faute interne — refusée, jamais interpolée dans le SQL. Les noms
+    // validés restent cités par `quoteIdent` (défense en profondeur).
+    if (!IDENT.test(step.table) || !IDENT.test(step.key) || !IDENT.test(step.column)) {
+      throw new PosError('INTERNAL', 'Chemin de portée invalide : étape de jonction refusée (déclaration de module).', {
+        table: step.table,
+        key: step.key,
+        column: step.column,
+      });
+    }
     const key = `${step.table}\u0000${step.key}\u0000${String(value)}`;
     let next: unknown;
     if (cache?.has(key)) {
       next = cache.get(key) ?? undefined;
     } else {
-      next = db.get<{ v: unknown }>(`SELECT ${step.column} AS v FROM ${step.table} WHERE ${step.key} = ?`, value)?.v;
+      next = db.get<{ v: unknown }>(`SELECT ${quoteIdent(step.column)} AS v FROM ${quoteIdent(step.table)} WHERE ${quoteIdent(step.key)} = ?`, value)?.v;
       cache?.set(key, (next ?? null) as string | null);
     }
     if (next === null || next === undefined) return 'origin';

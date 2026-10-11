@@ -95,16 +95,25 @@ describe('retrait générique face aux déclencheurs BEFORE DELETE (K-L1a)', () 
     const { a } = await originWithSync(root);
     const before = Object.fromEntries(['connector_connections', 'connector_links', 'connector_syncs'].map((t) => [t, count(a, t)]));
     for (const [t, n] of Object.entries(before)) expect(n, t).toBeGreaterThan(0);
-    a.requireSession().db.exec(`
+    const archive = join(root, 'copie.zip');
+    await a.call('backup.create', { destination: archive });
+    // Espace restauré fermé (copie, comme la préparation du point) : appel direct du retrait.
+    // CH-80 / constat D-2 : une archive portant un objet de schéma inattendu est refusée à la restauration —
+    // le déclencheur simulé est donc injecté **après** la restauration, directement dans la copie,
+    // pour exercer le retrait générique face à un AFTER DELETE (couvert par ailleurs : restauration
+    // refusée, voir sec-d2-objets-schema.test.ts).
+    const restored = join(root, 'restaure');
+    await a.call('backup.restore', { path: archive, directory: restored });
+    const rdb = new SqliteDb(workspacePaths(restored).db);
+    try {
+      rdb.exec(`
 CREATE TRIGGER refus_simule AFTER DELETE ON connector_syncs BEGIN
   SELECT RAISE(ABORT, 'refus simulé');
 END;
 `);
-    const archive = join(root, 'copie.zip');
-    await a.call('backup.create', { destination: archive });
-    // Espace restauré fermé (copie, comme la préparation du point) : appel direct du retrait.
-    const restored = join(root, 'restaure');
-    await a.call('backup.restore', { path: archive, directory: restored });
+    } finally {
+      rdb.close();
+    }
 
     let err: unknown;
     try {
