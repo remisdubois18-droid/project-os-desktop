@@ -1,7 +1,8 @@
 /**
- * Chantier N, mission 3 (ADR-N9, EC-53) dans l'application assemblée : la fenêtre d'accord de « Appliquer sans
- * confirmation » (`data.apply`) avertit quand l'extension demande aussi le réseau ; aucun bandeau pour « Proposer des
- * écritures » (LN3-3).
+ * Chantier N, mission 3 (ADR-N9, EC-53) + SEC-G-1 (CH-86, décision du propriétaire) dans l'application assemblée : une
+ * extension qui déclare « Appliquer sans confirmation » (`data.apply`) ET l'accès au réseau est refusée à l'inspection
+ * (constat bloquant `apply_network`) — tout contenu obtenu par le réseau, IA comprise, exige une acceptation humaine
+ * consignée. Une extension qui demande le réseau sans `data.apply` reste installable.
  */
 import { expect, test, type ElectronApplication } from '@playwright/test';
 import { join } from 'node:path';
@@ -14,7 +15,7 @@ async function stubOpenDialog(app: ElectronApplication, path: string): Promise<v
   }, path);
 }
 
-test('accord « Appliquer sans confirmation » à une extension réseau : bandeau d’avertissement ; absent pour « Proposer des écritures »', async () => {
+test('extension déclarant « Appliquer sans confirmation » + réseau : constat bloquant à l’inspection, installation refusée (SEC-G-1)', async () => {
   const s = sandbox();
   const ext = buildCodeExtension(join(s.root, 'appliquer.posext'), 'return 1;', {
     id: 'exemple.appliquer',
@@ -30,23 +31,16 @@ test('accord « Appliquer sans confirmation » à une extension réseau : bandea
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Extensions', exact: true }).click();
   await stubOpenDialog(app, ext);
   await page.getByRole('button', { name: 'Installer une extension…' }).click();
-  let dialog = page.getByRole('dialog');
+  const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Parcourir…' }).click();
-  // Avertissement de l'inspection (apply_network).
-  await expect(dialog).toContainText('y compris la réponse d’un assistant (IA)');
-  await dialog.getByRole('button', { name: 'Installer l’extension' }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  const code = page.getByRole('region', { name: 'Exécution isolée' });
-  await code.getByRole('button', { name: 'Accorder « data.apply »…' }).click();
-  dialog = page.getByRole('dialog');
-  await expect(dialog.getByRole('note')).toContainText('tout ce qu’elle reçoit du réseau, y compris la réponse d’un assistant (IA), pourra être appliqué sans confirmation');
-  await shot(page, 'extensions-apply-01-avertissement');
+  // Constat bloquant de l'inspection (apply_network) : la combinaison est refusée, l'extension n'est pas installable.
+  await expect(dialog.getByRole('alert')).toContainText('y compris la réponse d’un assistant (IA)');
+  await expect(dialog.getByRole('alert')).toContainText('ne peut donc pas être déclarée ni accordée avec l’accès au réseau');
+  await expect(dialog).toContainText('L’extension ne peut pas être installée tant que les points bloquants ne sont pas corrigés par son auteur.');
+  await expect(dialog.getByRole('button', { name: 'Installer l’extension' })).toBeDisabled();
+  await shot(page, 'extensions-apply-01-refus');
   await dialog.getByRole('button', { name: 'Annuler' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await code.getByRole('button', { name: 'Accorder « data.write »…' }).click();
-  dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('L’accord est tracé');
-  await expect(dialog.getByRole('note')).toHaveCount(0);
   await app.close();
 });
 

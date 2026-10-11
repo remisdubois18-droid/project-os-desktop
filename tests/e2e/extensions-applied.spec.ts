@@ -1,7 +1,8 @@
 /**
  * Chantier N, décision R-36 du propriétaire (avertissement au moment des écritures) dans l'application assemblée : une
- * exécution qui a appliqué des écritures sans confirmation est signalée dans l'activité de l'extension, avec le rappel
- * réseau ; une exécution qui n'a rien appliqué ne l'est pas.
+ * exécution qui a appliqué des écritures sans confirmation est signalée dans l'activité de l'extension ; une exécution
+ * qui n'a rien appliqué ne l'est pas. Depuis SEC-G-1 (CH-86), une extension qui déclare l'accès au réseau ne peut plus
+ * appliquer sans confirmation : l'extension de ce scénario est donc locale (sans `network.hosts`).
  *
  * Dans le Cloud (root, `--no-sandbox`), l'application assemblée n'exécute aucun code d'extension : l'espace est donc
  * préparé AVANT le lancement par le backend réel avec le DOUBLE DE TEST de l'hôte (`FakeHost`, aucune isolation), puis
@@ -20,7 +21,7 @@ import { FakeHost } from '../fixtures/extensions/fake-host';
 import { testEnv } from '../helpers/backend';
 import { launch, sandbox, shot } from './app';
 
-test('activité : écritures appliquées sans confirmation signalées, avec rappel réseau ; rien pour une exécution sans application', async () => {
+test('activité : écritures appliquées sans confirmation signalées ; rien pour une exécution sans application', async () => {
   const s = sandbox();
   const directory = join(s.workspaces, 'Appliquées');
   // Préparation par le helper commun (MC18-N-2) ; réglages et espace dans le bac à sable `s` du parcours.
@@ -33,9 +34,8 @@ test('activité : écritures appliquées sans confirmation signalées, avec rapp
   const action = (await backend.call('items.create', { projectId: p1, typeKey: 'action', title: 'Action à reformuler' })).id;
   const ext = buildCodeExtension(join(s.root, 'appliquer.posext'), 'return 1;', {
     id: 'exemple.appliquer',
-    name: 'Application réseau',
-    permissions: ['data.write', 'data.apply', 'data.read', 'network.hosts', 'schedule'],
-    network: { hosts: [{ url: 'https://api.exemple.org' }] },
+    name: 'Application locale',
+    permissions: ['data.write', 'data.apply', 'data.read', 'schedule'],
   });
   const i = await backend.call('extensions.inspect', { path: ext });
   const scope = { kind: 'project' as const, projectId: p1 };
@@ -47,7 +47,6 @@ test('activité : écritures appliquées sans confirmation signalées, avec rapp
       { permission: 'data.write', scope },
       { permission: 'data.apply', scope },
       { permission: 'data.read', scope },
-      { permission: 'network.hosts', scope: { kind: 'workspace' }, hosts: ['https://api.exemple.org'] },
       { permission: 'schedule', scope: { kind: 'workspace' }, schedule: { everyMinutes: 60 } },
     ],
   });
@@ -75,13 +74,13 @@ test('activité : écritures appliquées sans confirmation signalées, avec rapp
   await page.getByLabel('Chemin d’un espace existant').fill(directory);
   await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Extensions', exact: true }).click();
-  await page.getByRole('button', { name: 'Détails de Application réseau' }).click();
+  await page.getByRole('button', { name: 'Détails de Application locale' }).click();
   const activity = page.getByRole('table', { name: 'Activité de l’extension' });
   const rows = activity.getByRole('row');
   // En-tête, puis la planifiée (la plus récente), celle qui n'a rien appliqué et la manuelle qui a appliqué.
   await expect(rows).toHaveCount(4);
   await expect(rows.nth(2)).not.toContainText('sans confirmation');
-  await expect(rows.nth(3)).toContainText('1 appliquée(s) sans confirmation — accès au réseau');
+  await expect(rows.nth(3)).toContainText('1 appliquée(s) sans confirmation');
   // Dans l'activité, conteneur non vivant (LN6-4) : aucune région `status`.
   await expect(activity.getByRole('status')).toHaveCount(0);
   // Exécution planifiée (LN6-2) : compte rendu complet, daté, dans sa ligne.
@@ -98,7 +97,8 @@ test('activité : écritures appliquées sans confirmation signalées, avec rapp
   // Titre lu sous le compte à l'ouverture : l'objet porte aujourd'hui le titre de la planifiée.
   await expect(notice).toContainText('Action replanifiée par l’extension');
   await expect(notice).toContainText('(modifié)');
-  await expect(notice).toContainText('Rappel : cette extension a aussi accès au réseau (https://api.exemple.org)');
+  // SEC-G-1 : extension sans accord réseau — aucun rappel « accès au réseau ».
+  await expect(notice).not.toContainText('accès au réseau');
   // MC17-S-2 : la capture montre le compte rendu (défilement jusqu'à la ligne de l'exécution manuelle qui a appliqué).
   // UI-12 : la ligne vit dans `.table-wrap`, cadre à défilement propre — un défilement « au besoin » peut la laisser
   // à quelques pixels du bord du cadre (ratio < 1) ; le centrage fait défiler cadre et page.
@@ -170,7 +170,7 @@ app.whenReady().then(() => {
           await expect(notice).toContainText('ACT-1 — Action reformulée');
           await expect(notice).toContainText('(modifié, état changé)');
           await expect(notice).toContainText('ACT-2 — Action créée');
-          await expect(notice).toContainText('Rappel : cette extension a aussi accès au réseau (https://api.exemple.org)');
+          await expect(notice).toContainText('Rappel : l’accès au réseau de cette extension (https://api.exemple.org) était en vigueur pendant une partie de cette exécution');
           await expect(notice.getByRole('button', { name: 'Voir l’historique du projet' })).toHaveCount(1);
         }
         await code.getByRole('status').getByRole('button', { name: 'Voir l’historique du projet' }).click();

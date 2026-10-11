@@ -111,8 +111,10 @@ describe('compte rendu des écritures appliquées sans confirmation (décision R
     expect(shown).not.toContain('Rappel');
     const withNetwork = html({ count: 1, items: items.slice(0, 1), networkOrigins: ['https://api.exemple.org'] });
     expect(withNetwork).toContain('1 écriture appliquée sans confirmation');
-    expect(withNetwork).toContain('Rappel : cette extension a aussi accès au réseau (https://api.exemple.org)');
+    // SEC-G-1 (CH-86) : l'accès réseau était en vigueur pendant une partie de l'exécution ; acceptation humaine exigée.
+    expect(withNetwork).toContain('Rappel : l’accès au réseau de cette extension (https://api.exemple.org) était en vigueur pendant une partie de cette exécution');
     expect(withNetwork).toContain('y compris la réponse d’un assistant (IA)');
+    expect(withNetwork).toContain('acceptation humaine consignée');
     expect(html(null)).toBe('');
     expect(html({ count: 0, items: [], networkOrigins: ['https://api.exemple.org'] })).toBe('');
   });

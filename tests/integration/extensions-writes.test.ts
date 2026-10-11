@@ -63,6 +63,24 @@ const run = async (program: (ctx: Parameters<FakeHost['program']>[0]) => Promise
 };
 const proj = (projectId: string): AccessScope => ({ kind: 'project', projectId });
 
+/**
+ * SEC-G-1 (CH-86) : accord « network.hosts » posé en base, hôtes non vides (copie de l'accord data.write en vigueur,
+ * `granted_at` réel au moment de l'insertion — comme tout accord de l'API, pour que le compte rendu `appliedWrites`
+ * ne le lise pas rétroactivement dans des exécutions antérieures). Un manifeste déclarant les deux permissions est
+ * refusé à l'inspection depuis CH-86 : l'accord simule une version installée avant la règle, ou un contournement.
+ */
+const insertNetworkGrant = (id = 'net-force') => {
+  const db = app.currentSession!.db;
+  const w = db.get<{ id: string }>("SELECT id FROM extension_grants WHERE extension_id = ? AND permission = 'data.write' AND revoked_at IS NULL", ID)!.id;
+  db.run(
+    "INSERT INTO extension_grants (id, extension_id, permission, scope, version, granted_at, granted_by, hosts) SELECT ?, extension_id, 'network.hosts', scope, version, ?, granted_by, ? FROM extension_grants WHERE id = ?",
+    id,
+    new Date().toISOString(),
+    JSON.stringify([{ origin: 'https://api.exemple.org', local: false }]),
+    w,
+  );
+};
+
 describe('propositions de modification et de changement d’état (P3-6)', () => {
   it('révision lue exposée ; proposition créée dans l’opération de l’extension (source lisible), en attente ; rien n’est modifié', async () => {
     await install([{ permission: 'data.write', scope: proj(p1) }, { permission: 'data.read', scope: proj(p1) }]);
@@ -407,7 +425,7 @@ describe('version et plafond sans data.apply (essais E11, E7 ; M3-N-4)', () => {
 });
 
 describe('sortie d’IA relayée et réseau (EC-53, choix réversible sous D-08 ; M3-N-11)', () => {
-  it('extension qui déclare relayer une IA : avertie, data.apply jamais accordé ; data.apply + réseau : avertissement', async () => {
+  it('extension qui déclare relayer une IA : avertie, data.apply jamais accordé ; data.apply + réseau : refusée (bloquant, CH-86)', async () => {
     const ai = buildCodeExtension(file('ia.posext'), 'return 1;', { permissions: ['data.write', 'data.apply'], mutate: (m) => (m.relaysAiOutput = true) });
     const i = await app.call('extensions.inspect', { path: ai });
     expect(i.findings.filter((f) => f.severity === 'blocking')).toEqual([]);
@@ -426,7 +444,9 @@ describe('sortie d’IA relayée et réseau (EC-53, choix réversible sous D-08 
       network: { hosts: [{ url: 'https://api.example.org' }] },
     });
     const n = await app.call('extensions.inspect', { path: net });
-    expect(n.findings.find((f) => f.code === 'apply_network')).toMatchObject({ severity: 'warning', message: expect.stringContaining('y compris la réponse d’un assistant (IA)') });
+    // SEC-G-1 (CH-86) : le constat est devenu bloquant — la combinaison est refusée, jamais accordée.
+    expect(n.findings.find((f) => f.code === 'apply_network')).toMatchObject({ severity: 'blocking', message: expect.stringContaining('y compris la réponse d’un assistant (IA)') });
+    expect(n.installable).toBe(false);
   });
 });
 
@@ -522,6 +542,85 @@ describe('EC-53 à la mise à jour (LN3-2, essai L6a)', () => {
   });
 });
 
+describe('SEC-G-1 (CH-86, décision du propriétaire) : accord réseau en vigueur — jamais d’application sans validation humaine consignée', () => {
+  const all = ['data.write', 'data.apply', 'data.read'];
+  const applyAll = () => [
+    { permission: 'data.write', scope: proj(p1) },
+    { permission: 'data.apply', scope: proj(p1) },
+    { permission: 'data.read', scope: proj(p1) },
+  ];
+  const writeRead = async (ctx: Parameters<FakeHost['program']>[0]) => {
+    const item = (await ctx.call('items.get', { id: action1 })) as Reply;
+    const rev = (item.data as { rev: number }).rev;
+    return {
+      u: await ctx.call('proposals.create', { kind: 'update', itemId: action1, baseRev: rev, title: `Appliquée ${rev}` }),
+      c: await ctx.call('proposals.create', { projectId: p1, targetTypeKey: 'action', title: 'Créée par politique' }),
+    };
+  };
+
+  it('accord réseau en vigueur : propositions en attente (motif fermé), rien d’écrit, tracé au journal ; retiré : appliqué', async () => {
+    await install(applyAll(), all);
+    insertNetworkGrant();
+    const r = await run(writeRead);
+    expect(r.u).toMatchObject({ ok: true, data: { status: 'pending', pendingReason: 'confirmation_required' } });
+    expect(r.c).toMatchObject({ ok: true, data: { status: 'pending', pendingReason: 'confirmation_required' } });
+    expect((await app.call('items.get', { id: action1 })).title).toBe('Action 1');
+    expect((await app.call('proposals.list', { projectId: p1 })).map((p) => p.status)).toEqual(['pending', 'pending']);
+    expect((await app.call('extensions.activity', { id: ID })).calls.filter((c) => c.capability === 'proposals.create').map((c) => c.message).join(' ')).toMatch(/Réseau : hôtes déclarés.*en vigueur|accord réseau/i);
+    // Retiré : l'application par politique reprend aussitôt (l'accord est relu à chaque appel) — rien ne change
+    // pour une extension sans réseau ni relais d'IA (cas négatif, absence de régression).
+    await app.call('extensions.revoke', { id: ID, grantId: 'net-force' });
+    const r2 = await run(writeRead);
+    expect(r2.u).toMatchObject({ ok: true, data: { status: 'accepted', itemId: action1 } });
+    expect(r2.c).toMatchObject({ ok: true, data: { status: 'accepted', itemId: expect.any(String) } });
+    expect((await app.call('items.get', { id: action1 })).title).toBe('Appliquée 1');
+  });
+
+  it('réseau déclaré par la version en service mais non accordé : appliqué — seul l’accord en vigueur verrouille', async () => {
+    await install(applyAll(), all);
+    // Version en service qui déclare le réseau (installée avant la règle, manifeste conservé) : posée en base.
+    const db = app.currentSession!.db;
+    const row = db.get<{ manifest: string }>('SELECT manifest FROM extension_versions WHERE extension_id = ? AND version = ?', ID, '1.0.0')!;
+    const m = JSON.parse(row.manifest) as { permissions: string[]; network?: unknown };
+    m.permissions = [...m.permissions, 'network.hosts'];
+    m.network = { hosts: [{ origin: 'https://api.exemple.org', local: false }] };
+    db.run('UPDATE extension_versions SET manifest = ? WHERE extension_id = ? AND version = ?', JSON.stringify(m), ID, '1.0.0');
+    // Déclaré non accordé : rien ne peut venir du réseau, l'application par politique fonctionne.
+    const r = await run(writeRead);
+    expect(r.u).toMatchObject({ ok: true, data: { status: 'accepted' } });
+    expect((await app.call('items.get', { id: action1 })).title).toBe('Appliquée 1');
+    // Accordé : tout bascule en attente (défense en profondeur pour une version installée avant la règle).
+    insertNetworkGrant();
+    const r2 = await run(writeRead);
+    expect(r2.u).toMatchObject({ ok: true, data: { status: 'pending', pendingReason: 'confirmation_required' } });
+  });
+
+  it('« Appliquer sans confirmation » refusé à l’accord quand la version en service déclare l’accès au réseau', async () => {
+    await install([{ permission: 'data.write', scope: proj(p1) }, { permission: 'data.read', scope: proj(p1) }], all);
+    const db = app.currentSession!.db;
+    const row = db.get<{ manifest: string }>('SELECT manifest FROM extension_versions WHERE extension_id = ? AND version = ?', ID, '1.0.0')!;
+    const m = JSON.parse(row.manifest) as { permissions: string[]; network?: unknown };
+    m.permissions = [...m.permissions, 'network.hosts'];
+    m.network = { hosts: [{ origin: 'https://api.exemple.org', local: false }] };
+    db.run('UPDATE extension_versions SET manifest = ? WHERE extension_id = ? AND version = ?', JSON.stringify(m), ID, '1.0.0');
+    await expect(app.call('extensions.grant', { id: ID, grant: { permission: 'data.apply', scope: proj(p1) } })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('réseau') });
+  });
+
+  it('manifeste déclarant « data.apply » et l’accès au réseau : constat bloquant, installation refusée', async () => {
+    const net = buildCodeExtension(file('net-both.posext'), 'return 1;', {
+      id: 'exemple.reseau',
+      permissions: ['data.write', 'data.apply', 'network.hosts'],
+      network: { hosts: [{ url: 'https://api.exemple.org' }] },
+    });
+    const n = await app.call('extensions.inspect', { path: net });
+    expect(n.findings.find((f) => f.code === 'apply_network')).toMatchObject({ severity: 'blocking', message: expect.stringContaining('y compris la réponse d’un assistant (IA)') });
+    expect(n.installable).toBe(false);
+    await expect(
+      app.call('extensions.install', { path: net, checksum: n.checksum, acceptUnsigned: true, grants: [{ permission: 'data.write', scope: proj(p1) }] }),
+    ).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('constats bloquants') });
+  });
+});
+
 describe('avertissement au moment des écritures (décision R-36 du propriétaire)', () => {
   const all = ['data.write', 'data.apply', 'data.read'];
   // Fonction : `p1` n'est connu qu'après `beforeEach`.
@@ -567,20 +666,23 @@ describe('avertissement au moment des écritures (décision R-36 du propriétair
     expect(runs.map((r) => r.appliedWrites?.count ?? 0)).toEqual([0, 2]);
   });
 
-  it('rappel réseau : origines accordées pendant l’exécution ; rien n’est bloqué', async () => {
-    const path = buildCodeExtension(file('net.posext'), 'return 1;', { permissions: [...all, 'network.hosts'], network: { hosts: [{ url: 'https://api.exemple.org' }] } });
-    const i = await app.call('extensions.inspect', { path });
-    expect(i.findings.map((f) => f.code)).toContain('apply_network');
-    await app.call('extensions.install', {
-      path,
-      checksum: i.checksum,
-      acceptUnsigned: true,
-      grants: [...apply(), { permission: 'network.hosts', scope: { kind: 'workspace' }, hosts: ['https://api.exemple.org'] }],
-    });
-    host.program = writeRead;
+  it('rappel réseau (réaligné CH-86) : origine accordée pendant l’exécution rapportée ; les écritures qui suivent restent en attente', async () => {
+    // Avant SEC-G-1 : un manifeste « data.apply » + « network.hosts » accordé appliquait les écritures et rapportait
+    // les origines. La combinaison est désormais refusée à l'inspection (constat bloquant) : le manifeste déclare
+    // seulement les écritures ; l'accord réseau est posé en base PENDANT l'exécution (accord en vigueur d'une
+    // version installée avant la règle) — l'écriture faite avant est appliquée et rapportée, la suivante attend.
+    await install(apply(), all);
+    host.program = async (ctx) => {
+      const item = (await ctx.call('items.get', { id: action1 })) as Reply;
+      const u = await ctx.call('proposals.create', { kind: 'update', itemId: action1, baseRev: (item.data as { rev: number }).rev, title: 'Appliquée' });
+      insertNetworkGrant('net-run');
+      const c = await ctx.call('proposals.create', { projectId: p1, targetTypeKey: 'action', title: 'Après l’accord réseau' });
+      return { u, c };
+    };
     const done = await app.call('extensions.run', { id: ID });
     expect((done.result as { u: Reply }).u).toMatchObject({ ok: true, data: { status: 'accepted' } });
-    expect(done.run.appliedWrites).toMatchObject({ count: 2, networkOrigins: ['https://api.exemple.org'] });
+    expect((done.result as { c: Reply }).c).toMatchObject({ ok: true, data: { status: 'pending', pendingReason: 'confirmation_required' } });
+    expect(done.run.appliedWrites).toMatchObject({ count: 1, networkOrigins: ['https://api.exemple.org'] });
     expect((await app.call('items.get', { id: action1 })).title).toBe('Appliquée');
   });
 
@@ -604,25 +706,29 @@ describe('avertissement au moment des écritures (décision R-36 du propriétair
     expect(JSON.parse(ev.data)).toMatchObject({ trigger: 'schedule', appliedWrites: 2, summary: expect.stringMatching(/^Exécution planifiée .*2 écriture\(s\) appliquée\(s\) sans confirmation/) });
   });
 
-  it('E4 (LN5-2) : rappel réseau limité aux accords en vigueur pendant l’exécution (déclaré non accordé, accordé, retiré)', async () => {
-    const path = buildCodeExtension(file('net.posext'), 'return 1;', { permissions: [...all, 'network.hosts'], network: { hosts: [{ url: 'https://api.exemple.org' }] } });
-    const i = await app.call('extensions.inspect', { path });
-    await app.call('extensions.install', { path, checksum: i.checksum, acceptUnsigned: true, grants: apply() });
-    let rev = 1;
+  it('E4 (LN5-2, réaligné CH-86) : accord réseau posé puis retiré — rien d’appliqué tant qu’il est en vigueur', async () => {
+    // Avant : « déclaré non accordé / accordé / retiré » via un manifeste déclarant les deux permissions — combinaison
+    // désormais refusée à l'inspection. L'accord réseau est posé en base (version installée avant la règle) puis retiré.
+    await install(apply(), all);
     host.program = async (ctx) => {
-      await ctx.call('items.get', { id: action1 });
+      const item = (await ctx.call('items.get', { id: action1 })) as Reply;
+      const rev = (item.data as { rev: number }).rev;
       return { u: await ctx.call('proposals.create', { kind: 'update', itemId: action1, baseRev: rev, title: `v${rev}` }) };
     };
-    const origins = async () => (await app.call('extensions.run', { id: ID })).run.appliedWrites!.networkOrigins;
-    expect(await origins()).toEqual([]);
-    rev = 2;
-    const granted = await app.call('extensions.grant', { id: ID, grant: { permission: 'network.hosts', scope: { kind: 'workspace' }, hosts: ['https://api.exemple.org'] } });
-    expect(await origins()).toEqual(['https://api.exemple.org']);
-    rev = 3;
-    await app.call('extensions.revoke', { id: ID, grantId: granted.grants.find((g) => g.permission === 'network.hosts' && g.revokedAt === null)!.id });
-    expect(await origins()).toEqual([]);
+    const once = async () => app.call('extensions.run', { id: ID });
+    let done = await once();
+    expect((done.result as { u: Reply }).u).toMatchObject({ ok: true, data: { status: 'accepted' } });
+    expect(done.run.appliedWrites).toMatchObject({ count: 1, networkOrigins: [] });
+    insertNetworkGrant('net-force');
+    done = await once();
+    expect((done.result as { u: Reply }).u).toMatchObject({ ok: true, data: { status: 'pending', pendingReason: 'confirmation_required' } });
+    expect(done.run.appliedWrites).toBeNull();
+    await app.call('extensions.revoke', { id: ID, grantId: 'net-force' });
+    done = await once();
+    expect((done.result as { u: Reply }).u).toMatchObject({ ok: true, data: { status: 'accepted' } });
+    expect(done.run.appliedWrites).toMatchObject({ count: 1, networkOrigins: [] });
     const runs = (await app.call('extensions.activity', { id: ID })).runs;
-    expect(runs.map((r) => r.appliedWrites!.networkOrigins)).toEqual([[], ['https://api.exemple.org'], []]);
+    expect(runs.map((r) => r.appliedWrites?.networkOrigins ?? null)).toEqual([[], null, []]);
   });
 
   it('E5 (LN5-2, LN5-3) : même objet modifié puis changé d’état — 2 écritures, un objet, genres réunis', async () => {
