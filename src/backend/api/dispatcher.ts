@@ -24,6 +24,20 @@ import { rowScopeSchema } from '../../core/sync';
 import { REPLAY_SOURCES, type ApiGuard, type ApiResultFilter, type HandlerFn, type HandlerTable, type ReplayRequest } from '../modules/types';
 import { currentCall, runInCall, type CallFrame, type OperationState } from '../workspace/call-context';
 
+/**
+ * Erreur interne expurgée pour l'appelant (CH-80, constat C-5) : le message natif (`ENOENT: … open
+ * 'C:\\…'`, erreur SQLite, pile…) reste au journal du poste (`console.error` à l'appelant) ; la
+ * frontière de l'API ne reçoit que le code système (`ENOENT`, `ERR_SQLITE_ERROR`…) quand il existe.
+ */
+function internalErrorData(e: unknown, message: string): PosErrorData {
+  const code = e instanceof Error ? (e as { code?: unknown }).code : undefined;
+  return {
+    code: 'INTERNAL',
+    message,
+    details: typeof code === 'string' && code !== '' ? { systemCode: code } : undefined,
+  };
+}
+
 export function toErrorData(e: unknown): PosErrorData {
   if (PosError.is(e)) return e.toData();
   const message = e instanceof Error ? e.message : String(e);
@@ -33,7 +47,7 @@ export function toErrorData(e: unknown): PosErrorData {
   if (message.includes('UNIQUE constraint failed')) {
     return { code: 'CONFLICT', message: 'Cette valeur est déjà utilisée.', details: { message } };
   }
-  return { code: 'INTERNAL', message: 'Erreur interne inattendue. L’opération n’a pas été enregistrée.', details: { message } };
+  return internalErrorData(e, 'Erreur interne inattendue. L’opération n’a pas été enregistrée.');
 }
 
 export class ApiDispatcher {
@@ -256,7 +270,7 @@ export class ApiDispatcher {
         // Refus explicite (PosError) rendu tel quel ; toute autre erreur d'un contrôle est une panne : INTERNAL, refus.
         if (PosError.is(e)) return { ok: false, error: e.toData() };
         console.error(`[api] contrôle d'accès ${method}`, e);
-        return { ok: false, error: { code: 'INTERNAL', message: 'Le contrôle des droits a échoué : l’opération est refusée.', details: { message: e instanceof Error ? e.message : String(e) } } };
+        return { ok: false, error: internalErrorData(e, 'Le contrôle des droits a échoué : l’opération est refusée.') };
       }
     }
     let data: unknown;
@@ -274,7 +288,7 @@ export class ApiDispatcher {
       } catch (e) {
         if (PosError.is(e)) return { ok: false, error: e.toData() };
         console.error(`[api] filtrage des droits ${method}`, e);
-        return { ok: false, error: { code: 'INTERNAL', message: 'Le contrôle des droits a échoué : l’opération est refusée.', details: { message: e instanceof Error ? e.message : String(e) } } };
+        return { ok: false, error: internalErrorData(e, 'Le contrôle des droits a échoué : l’opération est refusée.') };
       }
     }
     return { ok: true, data: data === undefined ? null : data };

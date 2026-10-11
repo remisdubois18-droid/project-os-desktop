@@ -24,7 +24,7 @@ import { existsSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 import type { LinkEnd } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
-import { SqliteDb } from '../../db/sqlite';
+import { quoteIdent, SqliteDb } from '../../db/sqlite';
 import { isUnderContentsDir, workspacePaths } from '../../workspace/layout';
 import { checkTableScopes, linkServedWithEnd, rowVerdict, scopedTables, type ScopeView, type ViaCache } from './scopes';
 import { designatedContents, pruneUndesignatedContents, rmWithRetry } from './station';
@@ -88,7 +88,7 @@ export function reduceToScope(directory: string, modules: readonly BackendModule
   try {
     const present = new Set(db.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table'`).map((r) => r.name));
     // Déclarations contrôlées contre le schéma réel de la copie (lot L0) : une déclaration incohérente refuse l'état.
-    const report = checkTableScopes(modules, (t) => (present.has(t) ? db.all<{ name: string }>(`PRAGMA table_info("${t.replaceAll('"', '""')}")`).map((c) => c.name) : null));
+    const report = checkTableScopes(modules, (t) => (present.has(t) ? db.all<{ name: string }>(`PRAGMA table_info(${quoteIdent(t)})`).map((c) => c.name) : null));
     if (report.problems.length) {
       throw new PosError('INTERNAL', `Portées de tables incohérentes avec la copie : ${report.problems.map((p) => `${p.module}.${p.table} : ${p.message}`).join(' ; ')}`);
     }
@@ -104,7 +104,7 @@ export function reduceToScope(directory: string, modules: readonly BackendModule
     const pendingEnds: { linkId: string; itemId: string; row: Record<string, unknown> }[] = [];
     for (const [table, { scope }] of scoped) {
       if (!present.has(table)) continue;
-      const rows = db.all<Record<string, unknown>>(`SELECT rowid AS __rid, * FROM ${table}`);
+      const rows = db.all<Record<string, unknown>>(`SELECT rowid AS __rid, * FROM ${quoteIdent(table)}`);
       const drop = { rids: [] as number[], eventSeqs: [] as { seq: number; projectId: string }[] };
       for (const row of rows) {
         const v = rowVerdict(db, scope, row, view, cache);
@@ -135,10 +135,10 @@ export function reduceToScope(directory: string, modules: readonly BackendModule
           .all<{ name: string; sql: string }>(`SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ?`, table)
           .filter((r) => /\bBEFORE\s+DELETE\b/i.test(r.sql));
         try {
-          for (const tr of triggers) db.exec(`DROP TRIGGER "${tr.name.replaceAll('"', '""')}"`);
+          for (const tr of triggers) db.exec(`DROP TRIGGER ${quoteIdent(tr.name)}`);
           for (let i = 0; i < drop.rids.length; i += 500) {
             const part = drop.rids.slice(i, i + 500);
-            db.run(`DELETE FROM ${table} WHERE rowid IN (${part.map(() => '?').join(',')})`, ...part);
+            db.run(`DELETE FROM ${quoteIdent(table)} WHERE rowid IN (${part.map(() => '?').join(',')})`, ...part);
           }
           for (const tr of triggers) db.exec(tr.sql);
         } catch (e) {

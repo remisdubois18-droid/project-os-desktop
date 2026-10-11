@@ -18,11 +18,25 @@ export interface Db {
   run(sql: string, ...params: unknown[]): RunResult;
   get<T = Row>(sql: string, ...params: unknown[]): T | undefined;
   all<T = Row>(sql: string, ...params: unknown[]): T[];
-  /** Exécute `fn` dans une transaction ; les appels imbriqués rejoignent la transaction en cours. */
+  /**
+   * Exécute `fn` dans une transaction ; un appel imbriqué ouvre un SAVEPOINT (CH-80, constat D-10) : son
+   * échec annule ses seules écritures quand l'appelant rattrape l'erreur, au lieu d'être un passage à
+   * vide qui laisserait croire qu'une annulation partielle n'a pas eu lieu.
+   */
   transaction<T>(fn: () => T): T;
   readonly inTransaction: boolean;
   readonly path: string;
   close(): void;
+}
+
+/**
+ * Identifiant SQL cité (CH-80, constat D-1) : encadré de guillemets, tout guillemet interne doublé —
+ * forme qui ne peut jamais rompre la chaîne ni s'interpréter comme mot-clé. À employer pour tout nom
+ * interpolé dans le SQL dynamique (tables ou colonnes venant d'une introspection ou d'une déclaration
+ * de module : un nom hostile comme `x" WHERE 1=1;--` devient un identifiant ordinaire, jamais du SQL).
+ */
+export function quoteIdent(name: string): string {
+  return `"${name.replaceAll('"', '""')}"`;
 }
 
 function bind(params: unknown[]): SqlValue[] {
@@ -38,6 +52,7 @@ export class SqliteDb implements Db {
   private readonly db: DatabaseSync;
   private readonly cache = new Map<string, StatementSync>();
   private depth = 0;
+  private spCounter = 0;
   readonly path: string;
 
   constructor(path: string, options: { readOnly?: boolean } = {}) {
@@ -95,9 +110,24 @@ export class SqliteDb implements Db {
 
   transaction<T>(fn: () => T): T {
     if (this.depth > 0) {
+      // Savepoint unique par appel imbriqué (D-10) : `fn` qui lève annule ses seules écritures — le
+      // point de sauvegarde est toujours relâché, et le `depth` rendu quoi qu'il arrive.
+      const name = `pos_sp_${++this.spCounter}`;
       this.depth++;
+      this.db.exec(`SAVEPOINT ${quoteIdent(name)}`);
       try {
-        return fn();
+        const result = fn();
+        if (result instanceof Promise) throw new Error('Une transaction SQLite doit être synchrone.');
+        this.db.exec(`RELEASE SAVEPOINT ${quoteIdent(name)}`);
+        return result;
+      } catch (e) {
+        try {
+          this.db.exec(`ROLLBACK TO SAVEPOINT ${quoteIdent(name)}`);
+          this.db.exec(`RELEASE SAVEPOINT ${quoteIdent(name)}`);
+        } catch {
+          /* transaction extérieure déjà annulée par SQLite : rien à relâcher */
+        }
+        throw e;
       } finally {
         this.depth--;
       }
