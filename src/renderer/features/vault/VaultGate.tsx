@@ -1,0 +1,165 @@
+/**
+ * Porte du coffre (CH-87) : montée au niveau de l'application, visible à l'accueil comme dans
+ * l'espace. Deux rôles :
+ * - bannière persistante quand le coffre demande attention (applicatif verrouillé, aucun coffre,
+ *   risque « sans coffre » accepté) — jamais masquée silencieusement : le risque accepté reste visible ;
+ * - déverrouillage paresseux : une opération de secret rendant `details.vaultLocked` ouvre la modale
+ *   de mot de passe (`onVaultUnlockRequest` dans `api/client.ts`), puis l'appel est rejoué.
+ */
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { call, onAppEvent, onVaultUnlockRequest, toApiError } from '../../api/client';
+import { Button, FormField, Modal } from '../../components/ui';
+import { refreshVaultStatus, useVaultStatus, vaultMutate } from './vault-state';
+import { VaultPanel } from './VaultPanel';
+
+interface PendingUnlock {
+  resolve: (ok: boolean) => void;
+}
+
+export function VaultGate() {
+  const { status, loading } = useVaultStatus();
+  const [pending, setPending] = useState<PendingUnlock | null>(null);
+  const [password, setPassword] = useState('');
+  const [failure, setFailure] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const pendingRef = useRef<PendingUnlock | null>(null);
+  pendingRef.current = pending;
+
+  // État initial, puis relecture aux changements d'espace (ouverture, fermeture) : un `vaultRequired`
+  // de la sauvegarde automatique ou un repli en clair accepté entre-temps s'y reflète.
+  useEffect(() => {
+    void refreshVaultStatus();
+    return onAppEvent('workspace.changed', () => void refreshVaultStatus());
+  }, []);
+
+  // Déverrouillage paresseux (CH-87) : le client rejoue l'appel quand on rend vrai.
+  useEffect(() => {
+    onVaultUnlockRequest(
+      () =>
+        new Promise<boolean>((resolve) => {
+          setFailure(null);
+          setPassword('');
+          setPending({ resolve });
+        }),
+    );
+    return () => {
+      onVaultUnlockRequest(null);
+      pendingRef.current?.resolve(false);
+    };
+  }, []);
+
+  const finishUnlock = (ok: boolean) => {
+    setPending((p) => {
+      p?.resolve(ok);
+      return null;
+    });
+    setPassword('');
+    setFailure(null);
+  };
+
+  const unlock = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setFailure(null);
+    try {
+      await vaultMutate(() => call('vault.unlock', { password }));
+      finishUnlock(true);
+    } catch (err) {
+      // Mot de passe faux : l'invite reste ouverte (même erreur normalisée qu'une falsification, pas d'oracle).
+      setFailure(toApiError(err).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const s = status?.status;
+  const showBanner = !loading && status !== null && (s === 'app-vault-locked' || s === 'none' || s === 'risk-accepted' || (s !== 'os-keyring' && status.vaultPath !== null && !status.vaultExists));
+
+  return (
+    <>
+      {showBanner && (
+        <div className="banner banner-warning vault-banner" role="note" data-vault={s}>
+          {s === 'app-vault-locked' && (
+            <>
+              <strong>Coffre applicatif verrouillé.</strong> Les secrets du poste sont gardés dans « {status.vaultPath} » : les
+              opérations qui en ont besoin demanderont son mot de passe.{' '}
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  setFailure(null);
+                  setPassword('');
+                  setPending({ resolve: () => undefined });
+                }}
+              >
+                Déverrouiller…
+              </Button>
+            </>
+          )}
+          {s === 'none' && (
+            <>
+              <strong>Aucun coffre chiffré en service.</strong> Les secrets du poste ne peuvent pas être gardés : choisissez un coffre
+              chiffré (applicatif à mot de passe, ou fichier « .posvault » existant) ou acceptez explicitement le risque « sans coffre »
+              — choix tracé.{' '}
+              <Button size="sm" variant="secondary" onClick={() => setPanelOpen(true)}>
+                Coffre des secrets…
+              </Button>
+            </>
+          )}
+          {s === 'risk-accepted' && (
+            <>
+              <strong>Risque « sans coffre chiffré » accepté</strong>
+              {status.riskAcceptedAt ? ` le ${new Date(status.riskAcceptedAt).toLocaleString()}` : ''} : secrets gardés non chiffrés au
+              repos et sauvegardes automatiques en clair.{' '}
+              <Button size="sm" variant="secondary" onClick={() => setPanelOpen(true)}>
+                Gérer le coffre…
+              </Button>
+            </>
+          )}
+          {s === 'app-vault-unlocked' && status.vaultPath !== null && !status.vaultExists && (
+            <>
+              <strong>Fichier du coffre introuvable.</strong> « {status.vaultPath} » n’existe plus.{' '}
+              <Button size="sm" variant="secondary" onClick={() => setPanelOpen(true)}>
+                Coffre des secrets…
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+
+      {pending && (
+        <Modal title="Déverrouiller le coffre" onClose={() => finishUnlock(false)}>
+          <form onSubmit={unlock}>
+            <p className="muted">
+              Le coffre applicatif{status?.vaultPath ? ` « ${status.vaultPath} »` : ''} est verrouillé : l’opération demandée en a
+              besoin. Saisissez son mot de passe ; l’opération sera ensuite rejouée.
+            </p>
+            {failure && (
+              <div className="banner banner-error" role="alert">
+                {failure}
+              </div>
+            )}
+            <FormField label="Mot de passe du coffre" htmlFor="vault-gate-password" required>
+              <input id="vault-gate-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required autoFocus />
+            </FormField>
+            <div className="actions">
+              <Button type="submit" variant="primary" disabled={busy || password === ''}>
+                Déverrouiller et réessayer
+              </Button>
+              <Button variant="ghost" onClick={() => finishUnlock(false)}>
+                Annuler
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {panelOpen && (
+        <Modal title="Coffre des secrets" onClose={() => setPanelOpen(false)} wide>
+          <VaultPanel onDone={() => setPanelOpen(false)} />
+        </Modal>
+      )}
+    </>
+  );
+}

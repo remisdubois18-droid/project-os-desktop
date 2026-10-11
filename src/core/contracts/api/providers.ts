@@ -203,7 +203,11 @@ export interface ProviderConfig {
   hasKey: boolean;
   /** Une clé existe sur ce poste mais a été saisie pour une autre adresse : jamais envoyée, à ressaisir (R1-M-1). */
   keyToReEnter: boolean;
-  /** Le poste peut chiffrer les secrets (sinon aucune clé n'est enregistrée). */
+  /**
+   * Un coffre est en service sur ce poste (CH-87 : trousseau OS, applicatif déclaré — y compris
+   * verrouillé : l'écriture rend alors l'erreur dédiée `details.vaultLocked` et l'interface invite à
+   * déverrouiller — ou clair sous acceptation tracée). Faux : aucune clé n'est enregistrée.
+   */
   vaultAvailable: boolean;
   enabled: boolean;
   consent: { by: string; at: string; destination: string; dataSent: string[] } | null;

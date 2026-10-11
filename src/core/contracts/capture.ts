@@ -52,7 +52,7 @@ export interface CapturedCall {
  * `workspace_meta` (répliquée) sans être captée : le nom de l'espace reste propre à chaque poste tant qu'il n'est pas
  * rendu capturable.
  */
-export const STATION_METHOD_PATTERNS: readonly string[] = ['app.*', 'profile.*', 'workspace.*', 'shell.*', 'backup.*', 'sync.*'];
+export const STATION_METHOD_PATTERNS: readonly string[] = ['app.*', 'profile.*', 'workspace.*', 'shell.*', 'backup.*', 'sync.*', 'vault.*'];
 
 /**
  * Noms de paramètres qui désignent un **chemin local** du poste (fichier ou dossier) : une méthode dont les paramètres

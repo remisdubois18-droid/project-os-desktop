@@ -45,6 +45,26 @@ export interface BeforeMigrateInput {
    * lanceur n'a pas branché le coffre (le crochet applique alors son repli documenté).
    */
   secrets?: SecretStore;
+  /**
+   * État du coffre chiffré du poste (CH-87, SEC-01), calculé par l'application au moment de l'appel :
+   * - `usable` — un coffre chiffré est prêt (trousseau OS ou applicatif déverrouillé) : la clé d'espace
+   *   y est gardée (comportement CH-85) ;
+   * - `locked` — un coffre applicatif est déclaré mais verrouillé : le crochet rend l'erreur dédiée
+   *   « verrouillé » (`details.vaultLocked`) pour le déverrouillage paresseux, **jamais** le repli en clair ;
+   * - `riskAccepted` — l'utilisateur a accepté explicitement, choix tracé, de fonctionner sans coffre
+   *   chiffré : le repli en clair est permis et journalisé (`security.vault.cleartext_backup`).
+   * Sans `usable`, ni `locked`, ni `riskAccepted` : échec explicite (`details.vaultRequired`), aucune
+   * écriture en clair silencieuse. Absent : comportement CH-85 (le coffre tranche par sa disponibilité,
+   * repli en clair documenté) — seuls les appelants n'ayant pas branché l'état du coffre.
+   */
+  vault?: BeforeMigrateVault;
+}
+
+/** État du coffre du poste fourni au crochet `beforeMigrate` (voir `BeforeMigrateInput.vault`). */
+export interface BeforeMigrateVault {
+  usable: boolean;
+  locked: boolean;
+  riskAccepted: boolean;
 }
 
 /** Étape d'un crochet `beforeMigrate`, telle qu'affichée à l'ouverture. */
