@@ -44,8 +44,17 @@ export const backupParams = {
    * Hors de l'espace ; un fichier existant n'est remplacé que si la personne l'a confirmé dans la fenêtre
    * d'enregistrement (`overwrite`, venu de `shell.chooseSaveTarget` ; décision R-41, aide commune `export-target.ts`),
    * de façon atomique ; dossier de destination absent : refus.
+   * `privacy.anonymizeOthers` (EC-61 bis) : les données personnelles des **autres** comptes — identifiants et
+   * noms, sections structurées et tables ligne à ligne — sont remplacées par des pseudonymes stables
+   * « Personne N » ; le compte exportateur garde son nom. Le document le déclare (`anonymized`, `documentation`).
+   * Absent : export complet, inchangé. Sans effet sur `backup.create` (.posbackup toujours complet) ni
+   * `backup.auditExportCsv`.
    */
-  'backup.exportData': z.strictObject({ destination: filePath, overwrite: z.boolean().optional() }),
+  'backup.exportData': z.strictObject({
+    destination: filePath,
+    overwrite: z.boolean().optional(),
+    privacy: z.strictObject({ anonymizeOthers: z.boolean().optional() }).optional(),
+  }),
   /** Sauvegardes automatiques créées avant migration dans l'espace ouvert (plus récentes d'abord). */
   'backup.listAutomatic': noParams,
   /** Progression de l'opération longue en cours (sauvegarde, vérification, restauration, export), ou `null`. */
@@ -124,6 +133,8 @@ export interface ExportResult {
   counts: { methods: number; projects: number; items: number; links: number; proposals: number; events: number; files: number; tables: number };
   /** `replaced` : un fichier existant a été remplacé (remplacement confirmé, R-41). */
   replaced: boolean;
+  /** EC-61 bis : l'export a anonymisé les données personnelles des autres comptes (`privacy.anonymizeOthers`). */
+  anonymized: boolean;
 }
 
 export interface AutomaticBackup {
