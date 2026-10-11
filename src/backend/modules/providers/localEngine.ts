@@ -3,12 +3,14 @@
  * (`child_process.fork` — Node dans les tests, `ELECTRON_RUN_AS_NODE=1` sous le binaire Electron), une transcription
  * à la fois, délai borné, aucun réseau. Le modèle et le VAD vivent dans le dossier moteur :
  * `engine/models/whisper-small/` et `engine/vad/` (installateur : `resources/engine/` ; développement :
- * `build/engine/`). Remplaçables par `POS_STT_ENGINE_DIR` et `POS_STT_WORKER` (essais, moteur factice).
+ * `build/engine/`). Remplaçables par `POS_STT_ENGINE_DIR` et `POS_STT_WORKER` (essais, moteur factice) —
+ * ignorées dans l'application installée, où seul le moteur livré est admis (SEC-A-2).
  */
 import { fork, type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { LOCAL_STT_DEFAULT_TIMEOUT_MS, LOCAL_STT_MODEL_FILES, LOCAL_STT_VAD_FILE } from '../../../core/providers/localStt';
+import { appIsPackaged } from '../../app/packaged';
 
 export interface LocalSttJob {
   wavPath: string;
@@ -34,16 +36,21 @@ export class LocalSttError extends Error {
   }
 }
 
-/** Dossier moteur : variable d'essai, sinon `resources/engine` (installateur), sinon `build/engine` (dépôt). */
+/** Dossier moteur : `resources/engine` seul dans l'application installée (jamais la variable d'essai ni le répertoire courant — SEC-A-2, SEC-H-5) ; variable d'essai, `resources/engine`, puis `build/engine` du dépôt ailleurs. */
 export function engineDir(): string {
-  if (process.env.POS_STT_ENGINE_DIR) return process.env.POS_STT_ENGINE_DIR;
   const res = (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath;
+  if (appIsPackaged()) {
+    if (!res) throw new LocalSttError('engine_missing', 'Dossier des ressources introuvable : moteur local indisponible (installation incomplète).');
+    return join(res, 'engine');
+  }
+  if (process.env.POS_STT_ENGINE_DIR) return process.env.POS_STT_ENGINE_DIR;
   if (res && existsSync(join(res, 'engine', 'models'))) return join(res, 'engine');
   return join(process.cwd(), 'build', 'engine');
 }
 
-/** Script du processus de travail : variable d'essai, sinon à côté du dossier moteur, sinon `dist/` du dépôt. */
+/** Script du processus de travail : à côté du dossier moteur seul dans l'application installée ; variable d'essai, puis `dist/` du dépôt ailleurs. */
 export function workerPath(): string {
+  if (appIsPackaged()) return join(engineDir(), 'stt-worker.js');
   if (process.env.POS_STT_WORKER) return process.env.POS_STT_WORKER;
   const dir = engineDir();
   if (existsSync(join(dir, 'stt-worker.js'))) return join(dir, 'stt-worker.js');
@@ -52,7 +59,12 @@ export function workerPath(): string {
 
 /** Présence lisible des fichiers du moteur embarqué (étapes du « test de connexion » local). */
 export function engineReadiness(): { ok: boolean; detail: string } {
-  const dir = engineDir();
+  let dir: string;
+  try {
+    dir = engineDir();
+  } catch (e) {
+    return { ok: false, detail: e instanceof Error ? e.message : String(e) };
+  }
   const expected = [join('models', 'whisper-small', LOCAL_STT_MODEL_FILES.encoder), join('models', 'whisper-small', LOCAL_STT_MODEL_FILES.decoder), join('models', 'whisper-small', LOCAL_STT_MODEL_FILES.tokens), join('vad', LOCAL_STT_VAD_FILE)];
   const missing = expected.filter((p) => !existsSync(join(dir, p)));
   if (!existsSync(workerPath())) missing.push('stt-worker.js');
@@ -64,11 +76,29 @@ export function engineReadiness(): { ok: boolean; detail: string } {
 /** Une seule transcription locale à la fois (mémoire et processeur bornés, conception M). */
 let running: Promise<unknown> | null = null;
 
+/**
+ * Environnement du processus de travail (SEC-H-9) : liste blanche comme celle du point
+ * (`point-admin/process.ts`) — PATH et variables système nécessaires au démarrage, plus les clés métier ;
+ * jamais tout `process.env`. Les aiguillages du processus factice (`POS_STUB_*`) ne passent qu'hors de
+ * l'application installée.
+ */
+function workerEnv(job: Record<string, unknown>): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {
+    PATH: process.env.PATH ?? '',
+    ELECTRON_RUN_AS_NODE: '1',
+    POS_STT_JOB: JSON.stringify(job),
+  };
+  for (const k of ['SystemRoot', 'TEMP', 'TMP', 'HOME', 'USERPROFILE', 'LANG']) if (process.env[k]) env[k] = process.env[k];
+  if (!appIsPackaged()) for (const [k, v] of Object.entries(process.env)) if (k.startsWith('POS_STUB_') && v !== undefined) env[k] = v;
+  return env;
+}
+
 /** Lance le processus de travail et lit son protocole JSON sur la sortie standard. */
 function spawnWorker(job: Record<string, unknown>, timeoutMs: number, progress: ((done: number, of: number) => void) | null): Promise<{ line: Record<string, unknown>; child: ChildProcess }> {
   return new Promise((resolve, reject) => {
     const child = fork(workerPath(), [], {
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', POS_STT_JOB: JSON.stringify(job) },
+      env: workerEnv(job),
+      execArgv: [],
       silent: true,
     });
     let buf = '';

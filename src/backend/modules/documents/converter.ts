@@ -4,7 +4,8 @@
  * licence sur le code du produit). Sans convertisseur, les conversions restent « à faire » et le disent.
  *
  * - Détection : variable `PROJECT_OS_CONVERTER` (chemin de `soffice`, ou `none` pour n'en utiliser aucun ; choix
- *   réversible, à revoir : un réglage à l'écran pourra la remplacer), sinon `soffice` du `PATH`, sinon les chemins
+ *   réversible, à revoir : un réglage à l'écran pourra la remplacer ; ignorée dans l'application installée,
+ *   SEC-A-2), sinon `soffice` du `PATH`, sinon les chemins
  *   usuels de Windows, macOS et Linux. Version relevée par `--version`. Une **conversion témoin** par famille (texte,
  *   classeur, présentation, fichiers ODF à plat générés ici) dit ce que le convertisseur sait réellement faire : un
  *   LibreOffice installé sans Writer, Calc ou Impress est « incomplet », jamais « disponible ».
@@ -22,9 +23,10 @@ import { basename, delimiter, extname, join, win32 } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { ConverterFamily, ConverterStatus } from '../../../core/contracts/api/documents';
 import { PosError } from '../../../core/contracts/errors';
+import { appIsPackaged } from '../../app/packaged';
 import { MAX_DOCUMENT_BYTES } from './package';
 
-/** Variable d'environnement qui désigne le convertisseur (`none` : aucun). */
+/** Variable d'environnement qui désigne le convertisseur (`none` : aucun) ; ignorée dans l'application installée (SEC-A-2). */
 export const CONVERTER_ENV = 'PROJECT_OS_CONVERTER';
 
 /**
@@ -59,7 +61,7 @@ function executable(path: string): boolean {
 
 /** Chemin du convertisseur retenu, `null` s'il n'y en a aucun ; `disabled` si la variable vaut `none`. */
 export function locateConverter(): { path: string | null; disabled: boolean; configured: boolean } {
-  const env = process.env[CONVERTER_ENV]?.trim();
+  const env = appIsPackaged() ? undefined : process.env[CONVERTER_ENV]?.trim();
   if (env) {
     if (env.toLowerCase() === 'none') return { path: null, disabled: true, configured: true };
     return { path: executable(env) ? env : null, disabled: false, configured: true };

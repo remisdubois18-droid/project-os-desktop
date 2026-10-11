@@ -1,8 +1,8 @@
 /**
  * Réglages du poste (hors espace) : profil local, espaces récents, dernier espace ouvert.
- * Écriture atomique (fichier temporaire puis renommage).
+ * Écriture atomique (fichier temporaire puis renommage), privée (0o600, comme le coffre — SEC-D-8).
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 
@@ -44,9 +44,10 @@ export class AppSettingsStore {
     const draft = structuredClone(this.data);
     fn(draft);
     this.data = SettingsSchema.parse(draft);
-    mkdirSync(this.dir, { recursive: true });
+    mkdirSync(this.dir, { recursive: true, mode: 0o700 });
     const tmp = `${this.file}.tmp`;
-    writeFileSync(tmp, JSON.stringify(this.data, null, 2), 'utf8');
+    writeFileSync(tmp, JSON.stringify(this.data, null, 2), { encoding: 'utf8', mode: 0o600 });
+    chmodSync(tmp, 0o600); // Un temporaire préexistant garderait sinon son ancien mode.
     renameSync(tmp, this.file);
     return this.get();
   }

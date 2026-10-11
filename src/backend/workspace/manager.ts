@@ -2,7 +2,7 @@
  * Création et ouverture d'espaces de travail (UC-02). Un espace invalide, verrouillé ou trop
  * récent est refusé sans être modifié.
  */
-import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import type { Actor, WorkspaceInfo } from '../../core/contracts/entities';
@@ -10,6 +10,7 @@ import { newId } from '../../core/domain/ids';
 import { migrate, pendingMigrations, type ModuleMigrations } from '../db/migrations';
 import { SqliteDb, type Db } from '../db/sqlite';
 import type { BackendModule, BeforeMigrateStep } from '../modules/types';
+import { TEMP_SUFFIX, writeFileAtomic } from '../util/files';
 import { explainWorkspaceFsFailure } from './fs-failure';
 import { WorkspaceLock, type LockTakeOver } from './lock';
 import { isNetworkDirectory } from './network';
@@ -124,7 +125,8 @@ export class WorkspaceManager {
         throw new PosError('WORKSPACE_EXISTS', 'Le dossier choisi n’est pas vide. Choisissez un dossier vide ou un nouveau dossier.', { directory });
       }
     } else {
-      createdRoot = mkdirSync(directory, { recursive: true });
+      // Restrictif sous POSIX (SEC-D-5 : l'espace appartient à l'utilisateur seul) ; `mode` ignoré sous Windows.
+      createdRoot = mkdirSync(directory, { recursive: true, mode: 0o700 });
     }
 
     let db: Db | null = null;
@@ -136,7 +138,7 @@ export class WorkspaceManager {
     try {
       const now = this.now();
       lock = WorkspaceLock.acquire(paths.lock, this.opts.appVersion, now, { user: actor.name });
-      filesCreated = mkdirSync(paths.files, { recursive: true });
+      filesCreated = mkdirSync(paths.files, { recursive: true, mode: 0o700 });
       db = new SqliteDb(paths.db);
       migrate(db, this.migrations(), this.opts.appVersion, now);
       const manifest: WorkspaceManifest = { format: WORKSPACE_FORMAT, formatVersion: WORKSPACE_FORMAT_VERSION, id: newId(), createdAt: now };
@@ -152,10 +154,10 @@ export class WorkspaceManager {
         for (const [k, v] of Object.entries(meta)) database.run('INSERT INTO workspace_meta (key, value) VALUES (?, ?)', k, v);
         this.upsertActor(database, actor);
       });
-      // Manifeste écrit en dernier : un dossier sans manifeste n'est jamais pris pour un espace.
-      const tmp = `${paths.manifest}.tmp`;
-      writeFileSync(tmp, JSON.stringify(manifest, null, 2), 'utf8');
-      renameSync(tmp, paths.manifest);
+      // Manifeste écrit en dernier (synchronisé sur le disque avant publication, privé sous POSIX — SEC-D-5/D-9) :
+      // un dossier sans manifeste n'est jamais pris pour un espace.
+      writeFileAtomic(paths.manifest, JSON.stringify(manifest, null, 2), { failure: 'Le manifeste de l’espace n’a pas pu être écrit : l’espace n’a pas été créé.' });
+      chmodSync(paths.manifest, 0o600);
       manifestWritten = true;
       const session = this.startSession(db, directory, actor, lock);
       session.tx(() => session.record({ projectId: null, entityKind: 'workspace', entityId: manifest.id, action: 'created', data: { name: name.trim() } }));
@@ -176,7 +178,7 @@ export class WorkspaceManager {
         rmSync(`${paths.db}-journal`, { force: true });
         rmSync(`${paths.db}-wal`, { force: true });
         rmSync(`${paths.db}-shm`, { force: true });
-        rmSync(`${paths.manifest}.tmp`, { force: true });
+        rmSync(`${paths.manifest}${TEMP_SUFFIX}`, { force: true });
         if (manifestWritten) rmSync(paths.manifest, { force: true });
       }
       throw e;
