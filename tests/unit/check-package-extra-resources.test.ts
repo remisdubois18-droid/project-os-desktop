@@ -1,0 +1,156 @@
+/**
+ * SEC-H-3 : garde des extraResources de `scripts/check-package.mjs` (`inspectExtraResources`, intégrée à
+ * `inspectUnpacked`). Sans elle, `dist:win` acceptait un installateur dégradé : runtime sherpa-onnx absent
+ * (avertissement non bloquant d'electron-builder) ou reliquats de `build/engine/dl/` (archive brute et WAV de
+ * test, ~640 Mio). Dossiers dépaquetés factices : exécutable `.exe` à la racine = paquet Windows, nom en
+ * `*-unpacked` = paquet réel (moteur exigé) ; les autres noms restent des dossiers d'essai (moteur contrôlé
+ * seulement s'il est présent, pour garder les usages ad hoc du script).
+ */
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { inspectExtraResources, inspectUnpacked, testFingerprints } from '../../scripts/check-package.mjs';
+
+const root = join(__dirname, '..', '..');
+const prints = testFingerprints(join(root, 'tests'));
+const dirs: string[] = [];
+afterEach(() => {
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+
+/** Archive asar minimale au format d'Electron (comme dans check-package.test.ts : racine dist/ + package.json). */
+function asar(): Buffer {
+  const json = Buffer.from(JSON.stringify({ files: { dist: { files: { 'main.js': { size: 4, offset: '0' } } }, 'package.json': { size: 4, offset: '4' } } }), 'utf8');
+  const padded = Math.ceil(json.length / 4) * 4;
+  const header = Buffer.alloc(8 + padded);
+  header.writeUInt32LE(4 + padded, 0);
+  header.writeUInt32LE(json.length, 4);
+  json.copy(header, 8);
+  const size = Buffer.alloc(8);
+  size.writeUInt32LE(4, 0);
+  size.writeUInt32LE(header.length, 4);
+  return Buffer.concat([size, header, Buffer.alloc(8, 1)]);
+}
+
+type Opts = { win?: boolean; engine?: boolean; real?: boolean; extra?: Record<string, Buffer> };
+
+/**
+ * Dossier dépaqueté factice : resources/app.asar (+ `Project OS.exe` si `win`, ce qui marque un paquet Windows)
+ * + contenu de `resources/engine`. `real` suffixe le nom par `-unpacked` (comme `release/*-unpacked`, pour lequel
+ * le moteur est exigé).
+ */
+function unpacked(opts: Opts = {}): string {
+  const tag = `${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
+  const dir = join(tmpdir(), `paquet-${tag}${opts.real ? '-unpacked' : ''}`);
+  dirs.push(dir);
+  mkdirSync(join(dir, 'resources'), { recursive: true });
+  writeFileSync(join(dir, 'resources', 'app.asar'), asar());
+  if (opts.win) writeFileSync(join(dir, 'Project OS.exe'), Buffer.alloc(64, 7));
+  if (opts.engine !== false) {
+    const engine: Record<string, Buffer> = {
+      'models/whisper-small/small-encoder.int8.onnx': Buffer.from('encodeur'),
+      'models/whisper-small/small-decoder.int8.onnx': Buffer.from('décodeur'),
+      'models/whisper-small/small-tokens.txt': Buffer.from('jetons'),
+      'vad/silero_vad.onnx': Buffer.from('vad'),
+      'stt-worker.js': Buffer.from('worker'),
+      'THIRD_PARTY_NOTICES.txt': Buffer.from('avis'),
+      ...(opts.win
+        ? {
+            'node_modules/sherpa-onnx-win-x64/sherpa-onnx.node': Buffer.from('addon'),
+            'node_modules/sherpa-onnx-node/sherpa-onnx.js': Buffer.from('liaison'),
+          }
+        : {}),
+      ...opts.extra,
+    };
+    for (const [p, content] of Object.entries(engine)) {
+      const f = join(dir, 'resources', 'engine', p);
+      mkdirSync(join(f, '..'), { recursive: true });
+      writeFileSync(f, content);
+    }
+  }
+  return dir;
+}
+
+const run = (dir: string) => spawnSync(process.execPath, [join(root, 'scripts/check-package.mjs'), dir], { encoding: 'utf8' });
+
+describe('SEC-H-3 : garde des extraResources (resources/engine)', () => {
+  it('paquet Windows complet : moteur, VAD, worker et runtime sherpa-onnx acceptés, sortie 0', () => {
+    const dir = unpacked({ win: true, real: true });
+    expect(inspectExtraResources(dir, { win: true, required: true })).toEqual([]);
+    expect(inspectUnpacked(dir, prints)).toEqual([]);
+    expect(run(dir).status).toBe(0);
+  });
+
+  it('paquet Windows sans runtime sherpa-onnx : refusé (addon .node et module JS exigés), sortie 1', () => {
+    const dir = unpacked({ win: true, real: true });
+    rmSync(join(dir, 'resources', 'engine', 'node_modules'), { recursive: true, force: true });
+    const problems = inspectUnpacked(dir, prints);
+    expect(problems).toEqual([
+      'resources/engine/node_modules/sherpa-onnx-win-x64/sherpa-onnx.node : fichier absent ou vide (produit par fetch-local-stt / la construction, embarqué par extraResources).',
+      "resources/engine/node_modules/sherpa-onnx-node : module JavaScript sherpa-onnx absent ou vide (liaison de l'addon natif non embarquée).",
+    ]);
+    const r = run(dir);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('sherpa-onnx');
+  });
+
+  it('reliquats de téléchargement : dossier dl/, archive tar.bz2 et WAV de test refusés, sortie 1', () => {
+    const dir = unpacked({
+      win: true,
+      real: true,
+      extra: {
+        'dl/sherpa-onnx-whisper-small.tar.bz2': Buffer.from('archive brute'),
+        'dl/echantillon.wav': Buffer.from('wav de test'),
+        'autre.tar.bz2': Buffer.from('archive brute'),
+      },
+    });
+    // `dl/` est signalé avant la boucle de fichiers (un dossier vide serait déjà refusé) ; les fichiers suivent
+    // ensuite l'ordre de `walk` (noms triés : autre.tar.bz2, puis le contenu de dl/).
+    const problems = inspectUnpacked(dir, prints);
+    expect(problems).toEqual([
+      'resources/engine/dl/ : dossier de téléchargement brut livré (reliquat à supprimer de build/engine avant la construction).',
+      "resources/engine/autre.tar.bz2 : archive ou téléchargement brut (n'appartient pas au paquet).",
+      "resources/engine/dl/echantillon.wav : fichier média d'essai (n'appartient pas au paquet).",
+      "resources/engine/dl/sherpa-onnx-whisper-small.tar.bz2 : archive ou téléchargement brut (n'appartient pas au paquet).",
+    ]);
+    expect(run(dir).status).toBe(1);
+  });
+
+  it('resources/engine absent : refusé pour un paquet réel (-unpacked ou .exe), ignoré pour un dossier d’essai', () => {
+    const linux = unpacked({ engine: false, real: true });
+    expect(inspectUnpacked(linux, prints)).toEqual([
+      'resources/engine : dossier absent — moteur de transcription local non embarqué (modèles, VAD, worker attendus des extraResources).',
+    ]);
+    const win = unpacked({ engine: false, win: true });
+    expect(inspectUnpacked(win, prints)[0]).toContain('runtime sherpa-onnx');
+    // Dossier d'essai (ni -unpacked ni .exe), comme les utilisations ad hoc du script : le moteur n'est pas exigé.
+    const essai = unpacked({ engine: false });
+    expect(inspectUnpacked(essai, prints)).toEqual([]);
+  });
+
+  it('fichier attendu présent mais vide ou manquant : refusé (modèle tronqué ou non copié)', () => {
+    const dir = unpacked({ win: true, real: true });
+    rmSync(join(dir, 'resources', 'engine', 'models', 'whisper-small', 'small-decoder.int8.onnx'));
+    writeFileSync(join(dir, 'resources', 'engine', 'vad', 'silero_vad.onnx'), Buffer.alloc(0));
+    expect(inspectUnpacked(dir, prints)).toEqual([
+      'resources/engine/models/whisper-small/small-decoder.int8.onnx : fichier absent ou vide (produit par fetch-local-stt / la construction, embarqué par extraResources).',
+      'resources/engine/vad/silero_vad.onnx : fichier absent ou vide (produit par fetch-local-stt / la construction, embarqué par extraResources).',
+    ]);
+  });
+
+  it('borne de taille des extraResources : dépassement refusé (seuil injectable pour l’essai)', () => {
+    const dir = unpacked({ win: true, real: true, extra: { 'volumineux.bin': Buffer.alloc(2048, 1) } });
+    const problems = inspectExtraResources(dir, { win: true, required: true, max: 1024 });
+    expect(problems).toEqual([expect.stringMatching(/^resources\/engine : \d+ octets au-delà de la borne de 1024 \(contenu attendu ≈ 0,4 Gio\) — reliquats ou contenu superflu\.$/)]);
+    expect(inspectExtraResources(dir, { win: true, required: true })).toEqual([]);
+  });
+
+  it('paquet inattendu sous engine/node_modules : refusé (seuls les deux sherpa-onnx sont embarqués)', () => {
+    const dir = unpacked({ win: true, real: true, extra: { 'node_modules/autre/index.js': Buffer.from('x') } });
+    expect(inspectUnpacked(dir, prints)).toEqual([
+      'resources/engine/node_modules/autre : paquet inattendu (seuls sherpa-onnx-node et sherpa-onnx-win-x64 sont embarqués).',
+    ]);
+  });
+});
