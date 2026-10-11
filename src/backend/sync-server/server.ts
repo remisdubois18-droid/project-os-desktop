@@ -48,8 +48,11 @@ const capsOf = (req: IncomingMessage): string[] => {
 
 
 export interface SyncServerOptions {
-  /** Jeton d'accès du point (au moins 24 caractères). Jamais journalisé. */
-  token: string;
+  /**
+   * Jeton d'accès du point (au moins 24 caractères). Jamais journalisé. **Vidé par `createSyncServer`** (SEC-F-11 :
+   * la propriété est retirée une fois l'empreinte calculée, la closure du traitant ne retient pas le clair).
+   */
+  token?: string;
   host?: string;
   port?: number;
   /** Certificat et clé TLS (PEM) : obligatoires hors de la boucle locale. */
@@ -67,11 +70,35 @@ export interface SyncServerOptions {
   authority?: SyncAuthority;
   /** Taille maximale du corps d'un envoi d'opérations (défaut : 8 Mio). */
   maxOpsBodyBytes?: number;
+  /** Borne de l'état initial servi (SEC-F-3 ; défaut `POINT_SNAPSHOT_MAX_BYTES`) ; au-delà : refus `413` lisible. */
+  maxSnapshotBytes?: number;
 }
 
 export class SyncServerConfigError extends Error {}
 
 export const MIN_TOKEN_LENGTH = 24;
+
+/**
+ * Bornes de durée et de volume posées explicitement à la création du serveur (SEC-F-4) — jamais les valeurs par
+ * défaut de Node prises au hasard d'une version :
+ * - `headersTimeout` 30 s : en-têtes jamais envoyés → connexion libérée (slowloris ; moitié du défaut Node 60 s) ;
+ * - `requestTimeout` 300 s : durée totale d'une requête (défaut Node, conservé — les dépôts volumineux en flux
+ *   restent possibles ; le corps est déjà borné en octets, pas en durée utile) ;
+ * - `keepAliveTimeout` 5 s : connexions keep-alive libérées vite — le point sert quelques postes, pas un public ;
+ * - `maxConnections` 256 : nombre de sockets ouvertes borné ; au-delà, les nouvelles sont refusées.
+ */
+export const POINT_HEADERS_TIMEOUT_MS = 30_000;
+export const POINT_REQUEST_TIMEOUT_MS = 300_000;
+export const POINT_KEEP_ALIVE_TIMEOUT_MS = 5_000;
+export const POINT_MAX_CONNECTIONS = 256;
+
+/**
+ * Borne par défaut de l'état initial servi (SEC-F-3) : 1 Gio — alignée sur la borne de réception côté poste
+ * (`service.ts`, l'état initial y est refusé au-delà) ; servir plus ne ferait qu'envoyer une archive que le poste
+ * refuserait, en épuisant la mémoire du processus à la fabrication comme à l'envoi. Réglable par
+ * `maxSnapshotBytes` (essais).
+ */
+export const POINT_SNAPSHOT_MAX_BYTES = 1024 * 1024 * 1024;
 
 const digest = (s: string) => createHash('sha256').update(s, 'utf8').digest();
 
@@ -79,6 +106,11 @@ const digest = (s: string) => createHash('sha256').update(s, 'utf8').digest();
 export function checkServerOptions(opts: SyncServerOptions): void {
   if (typeof opts.token !== 'string' || opts.token.length < MIN_TOKEN_LENGTH) {
     throw new SyncServerConfigError(`Jeton du point absent ou trop court (${MIN_TOKEN_LENGTH} caractères au moins) : démarrage refusé.`);
+  }
+  // SEC-F-6 : un port illisible ou hors plage refuse le démarrage lisiblement — jamais un `listen(NaN)` ni une
+  // écoute sur un port autre que celui annoncé.
+  if (opts.port !== undefined && (!Number.isInteger(opts.port) || opts.port < 0 || opts.port > 65535)) {
+    throw new SyncServerConfigError(`Port « ${String(opts.port)} » refusé : un numéro de port entier entre 0 et 65535 est attendu (0 : port libre choisi par le système).`);
   }
   const host = opts.host ?? '127.0.0.1';
   // Hôte vide ou crochets mal formés, avec ou sans TLS (M2R6-K-1) : refus lisible avant l'écoute.
@@ -191,18 +223,46 @@ function routeOf(method: string, path: string): (typeof ROUTES)[number] | null {
   return ROUTES.find((r) => r.path === path && r.method === method) ?? ROUTES.find((r) => r.path === path) ?? null;
 }
 
+/**
+ * Réponses en vol par serveur (SEC-F-1) : l'arrêt d'urgence du processus (`main.ts`, exception ou rejet non
+ * rattrapé) y pioche les requêtes encore servies pour répondre `500` avant la fermeture, quand c'est possible.
+ */
+const inflightResponses = new WeakMap<Server, Set<ServerResponse>>();
+
+/**
+ * `500` générique à chaque requête encore en vol (arrêt d'urgence du point, SEC-F-1) ; déjà répondue ou socket
+ * partie : rien à faire. Jamais de pile ni de détail interne.
+ */
+export function failInflightRequests(server: Server): void {
+  for (const res of inflightResponses.get(server) ?? []) {
+    try {
+      if (!res.headersSent && !res.destroyed) send(res, 500, { error: 'INTERNAL', message: 'Erreur du point.' });
+    } catch {
+      /* socket déjà partie */
+    }
+  }
+}
+
 /** Crée le serveur (non démarré) du point de synchronisation. */
 export function createSyncServer(opts: SyncServerOptions): Server {
   checkServerOptions(opts);
-  const expected = digest(opts.token);
+  const expected = digest(opts.token!);
+  // SEC-F-11 : le jeton d'amorçage en clair n'est pas retenu par la closure du traitant — la propriété est
+  // retirée de l'objet d'options dès l'empreinte calculée (comparaisons en temps constant sur l'empreinte seule).
+  delete opts.token;
   const maxBody = opts.maxBodyBytes ?? 64 * 1024;
   const maxOpsBody = opts.maxOpsBodyBytes ?? 8 * 1024 * 1024;
   const maxFailed = opts.maxFailedAuth ?? 5;
   const windowMs = opts.failedAuthWindowMs ?? 60_000;
   const now = opts.now ?? (() => Date.now());
+  const maxSnapshotBytes = opts.maxSnapshotBytes ?? POINT_SNAPSHOT_MAX_BYTES;
   const failures = new Map<string, number[]>();
+  // SEC-F-1 : réponses encore en vol — suivies pour l'arrêt d'urgence du processus (`failInflightRequests`).
+  const inflight = new Set<ServerResponse>();
 
   const handler = (req: IncomingMessage, res: ServerResponse) => {
+    inflight.add(res);
+    res.once('close', () => inflight.delete(res));
     const who = req.socket.remoteAddress ?? '?';
     pruneFailures(failures, now(), windowMs);
     const recent = failures.get(who) ?? [];
@@ -230,7 +290,19 @@ export function createSyncServer(opts: SyncServerOptions): Server {
     }
     // Jeton d'amorçage (premier administrateur) ou jeton d'un compte émis par le point (mission 3).
     const bootstrap = timingSafeEqual(digest(m[1]!), expected);
-    const account: AuthorityAccount | null = bootstrap ? null : (opts.authority?.accountOfToken(m[1]!) ?? null);
+    // SEC-F-1 : l'identification lit le fichier des jetons et la base du point — un fichier corrompu ou une base
+    // indisponible lève ici ; le point répond `500` générique et reste en marche, jamais l'exception ne remonte
+    // au processus (elle fermerait le point entier pour une seule requête).
+    let account: AuthorityAccount | null = null;
+    if (!bootstrap) {
+      try {
+        account = opts.authority?.accountOfToken(m[1]!) ?? null;
+      } catch (e) {
+        console.error(`[point] identification impossible (${e instanceof Error ? e.message : String(e)})`);
+        send(res, 500, { error: 'INTERNAL', message: 'Erreur du point.' }, contentError(req, 'INTERNAL'));
+        return;
+      }
+    }
     if (!bootstrap && !account) {
       fail();
       // Motif du refus (lot K-14) : champ `reason` et en-tête, code `forbidden` inchangé.
@@ -250,7 +322,8 @@ export function createSyncServer(opts: SyncServerOptions): Server {
     // temporaire retiré ; coupure ou erreur : temporaire retiré, rien rangé, aucun descripteur laissé.
     if (a && account && path.startsWith(CONTENT_ROUTE_PREFIX) && req.method === 'PUT') {
       const temp = a.contentTempFile();
-      const ws = createWriteStream(temp);
+      // Temporaire privé dès sa création (SEC-F-5, comme le fichier des jetons ; ignoré sous Windows).
+      const ws = createWriteStream(temp, { mode: 0o600 });
       /** Temporaire retiré une fois le descripteur fermé (`closed` déjà vrai après une erreur : retrait aussitôt). */
       const dropTemp = () => {
         const rm = () => {
@@ -390,9 +463,33 @@ export function createSyncServer(opts: SyncServerOptions): Server {
           // pour lequel la portée servie est enregistrée (réalignement, lot L2-c — absent à la jonction).
           const reduced = ['1', 'true', 'oui'].includes((new URLSearchParams(query ?? '').get('reduced') ?? '').toLowerCase());
           return void a.snapshot(account!, { reduced, node: nodeOf(req) }).then(
-            ({ bytes, seq, reduced: served }) => {
-              res.writeHead(200, { 'content-type': 'application/zip', 'cache-control': 'no-store', 'content-length': bytes.length, 'x-pos-sync-seq': String(seq), ...(served ? { [POS_REDUCED_HEADER]: '1' } : {}) });
-              res.end(bytes);
+            (snap) => {
+              // SEC-F-3 : le fichier temporaire rendu par l'autorité est **servi en flux** (jamais accumulé en
+              // mémoire — un état peut peser des centaines de Mio) puis retiré dans tous les cas. Au-delà de la
+              // borne (`maxSnapshotBytes`, défaut aligné sur la borne de réception du poste) : `413` lisible,
+              // temporaire retiré, rien servi.
+              const cleanup = () => {
+                try {
+                  unlinkSync(snap.file);
+                } catch {
+                  /* déjà retiré */
+                }
+              };
+              if (snap.size > maxSnapshotBytes) {
+                cleanup();
+                return send(res, 413, { error: 'too_large', message: `État initial trop volumineux pour ce point (limite : ${maxSnapshotBytes} octets).` });
+              }
+              const src = createReadStream(snap.file);
+              src.once('ready', () => {
+                res.writeHead(200, { 'content-type': 'application/zip', 'cache-control': 'no-store', 'content-length': snap.size, 'x-pos-sync-seq': String(snap.seq), ...(snap.reduced ? { [POS_REDUCED_HEADER]: '1' } : {}) });
+                src.pipe(res);
+              });
+              src.once('error', () => {
+                if (res.headersSent || res.destroyed) res.destroy();
+                else send(res, 500, { error: 'INTERNAL', message: 'État du point indisponible.' });
+              });
+              res.once('close', () => src.destroy());
+              src.once('close', cleanup); // descripteur fermé (fin ou destruction) : le temporaire peut être retiré
             },
             (e: unknown) => send(res, 500, { error: 'INTERNAL', message: PosError.is(e) ? e.message : 'État du point indisponible.' }),
           );
@@ -423,7 +520,13 @@ export function createSyncServer(opts: SyncServerOptions): Server {
     });
   };
   const server = opts.tls ? createHttpsServer({ cert: opts.tls.cert, key: opts.tls.key }, handler) : createHttpServer(handler);
+  // Bornes explicites (SEC-F-4, constantes nommées plus haut) : jamais les valeurs par défaut prises au hasard.
+  server.headersTimeout = POINT_HEADERS_TIMEOUT_MS;
+  server.requestTimeout = POINT_REQUEST_TIMEOUT_MS;
+  server.keepAliveTimeout = POINT_KEEP_ALIVE_TIMEOUT_MS;
+  server.maxConnections = POINT_MAX_CONNECTIONS;
   // Arrêt du serveur = arrêt du point : ressources de l'autorité fermées (magasin des contenus, revue MC11-K-11).
   server.on('close', () => opts.authority?.close?.());
+  inflightResponses.set(server, inflight);
   return server;
 }
