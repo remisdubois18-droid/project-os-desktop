@@ -109,6 +109,25 @@ export function PromoteWizard() {
     }
   };
 
+  /** Fermeture (bouton, Échap, croix, fond) : le déroulé décide de l'effacement (`shell.clearCopiedSecret`). */
+  const closeIssued = async () => {
+    setIssued(null);
+    setCopy(null);
+    setClipboardNote(null);
+    const note = await copyFlow.close();
+    if (note) setClipboardNote(note);
+  };
+
+  // SEC-C-6 : le jeton émis affiché « une seule fois » est oublié de l'écran au délai borné, même sans « J'ai remis »
+  // (même minuteur partagé que l'hébergement). closeIssued efface aussi la copie éventuelle du presse-papiers.
+  // Crochets AVANT le retour anticipé « données pas encore chargées » : l'ordre des hooks ne doit jamais varier.
+  const closeIssuedRef = useRef(closeIssued);
+  closeIssuedRef.current = closeIssued;
+  useEffect(() => {
+    if (!issued) return;
+    return scheduleTokenForget(() => void closeIssuedRef.current());
+  }, [issued]);
+
   const a = access.data;
   const s = sync.data;
   if (!a || !s) return <>{access.error || sync.error ? <ErrorBanner error={access.error ?? sync.error} /> : <Spinner />}</>;
@@ -176,24 +195,6 @@ export function PromoteWizard() {
   const copyIssued = async () => {
     if (issued) setCopy(await copyFlow.copy(issued.token));
   };
-
-  /** Fermeture (bouton, Échap, croix, fond) : le déroulé décide de l'effacement (`shell.clearCopiedSecret`). */
-  const closeIssued = async () => {
-    setIssued(null);
-    setCopy(null);
-    setClipboardNote(null);
-    const note = await copyFlow.close();
-    if (note) setClipboardNote(note);
-  };
-
-  // SEC-C-6 : le jeton émis affiché « une seule fois » est oublié de l'écran au délai borné, même sans « J'ai remis »
-  // (même minuteur partagé que l'hébergement). closeIssued efface aussi la copie éventuelle du presse-papiers.
-  const closeIssuedRef = useRef(closeIssued);
-  closeIssuedRef.current = closeIssued;
-  useEffect(() => {
-    if (!issued) return;
-    return scheduleTokenForget(() => void closeIssuedRef.current());
-  }, [issued]);
 
   return (
     <div className="team-wizard">
