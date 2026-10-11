@@ -22,7 +22,22 @@ test('personnalisation : Mon travail, menu rangé, modèles, Toutes les rubrique
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Perso'));
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
 
-  // Sans disposition enregistrée, arrivée sur « Mon travail » (R-50 Q2, U-15), en tête du menu.
+  // UI-08 : sans disposition de menu enregistrée, le choix du modèle est proposé — « Essentiel » conseillé pour
+  // débuter, aperçu des rubriques réelles de chaque modèle ; jamais bloquant. « Complet » est choisi ici : le reste
+  // du parcours suppose le menu complet.
+  const choix = page.getByTestId('menu-model-choice');
+  await expect(choix).toBeVisible();
+  await expect(choix.getByRole('button', { name: 'Choisir « Essentiel »' })).toBeVisible();
+  await expect(choix.getByRole('button', { name: 'Choisir « Complet »' })).toBeVisible();
+  await expect(choix.getByRole('button', { name: 'Décider plus tard' })).toBeVisible();
+  await expect(choix).toContainText('Conseillé pour débuter');
+  await expect(choix.locator('[data-model="essentiel"]')).toContainText('Mon travail');
+  await expect(choix.locator('[data-model="complet"]')).toContainText('Méthodes');
+  await shot(page, 'u3-00-choix-modele-menu', { hideNotifications: true });
+  await choix.getByRole('button', { name: 'Choisir « Complet »' }).click();
+  await expect(choix).toHaveCount(0);
+
+  // Modèle « Complet » choisi : arrivée sur « Mon travail » (R-50 Q2, U-15), en tête du menu.
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
   await expect(page.getByText('Aucun projet pour l’instant')).toBeVisible();
   await expect(nav(page).locator('.sidebar-group-label', { hasText: 'Réglages' })).toBeVisible();
