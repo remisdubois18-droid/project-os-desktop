@@ -90,7 +90,8 @@ export function ProjectsPage() {
             </Button>
           }
         >
-          Choisissez une méthode fournie ou la méthode vierge, puis donnez un nom au projet.
+          Choisissez une méthode fournie ou la méthode vierge : l’assistant explique chaque choix et annonce
+          les champs obligatoires de la méthode retenue. La méthode simple fonctionne sans serveur ni service externe.
         </EmptyState>
       )}
       <ul className="project-grid">
