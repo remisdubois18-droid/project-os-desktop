@@ -173,15 +173,26 @@ describe('classeur XLSX (feuille simple)', () => {
     expect(() => readSheet(three, [], new Set(), false, { maxCells: 3 })).toThrow(/Feuille trop grande/);
   });
 
-  it('classeur imbriqué très profondément : lu sans dépasser la pile, dans l’ordre du document (revue M2R2-L-6)', () => {
+  it('classeur imbriqué très profondément : feuille lue sans dépasser la pile, parties compagnons refusées au-delà de 256 niveaux (revue M2R2-L-6, borne SEC-E-2)', () => {
     const deep = (inner: string) => `${'<x:g>'.repeat(20_000)}${inner}${'</x:g>'.repeat(20_000)}`;
     const sheet = `<worksheet>${deep('')}<sheetData><row r="1"><c r="A1" t="inlineStr"><is>${deep('<t>un</t>')}<t>deux</t></is></c></row></sheetData></worksheet>`;
+    // La feuille reste lue dans l'ordre du document : parcours itératif et budget de cellules (M2R2-L-6, IMP-6).
     expect(readSheet(sheet, [], new Set(), false).records).toEqual([{ line: 1, cells: ['undeux'] }]);
-    const wb = workbookSheets(
-      `<workbook xmlns:r="rel">${deep('<sheets><sheet name="Profonde" r:id="rId1"/></sheets>')}</workbook>`,
-      '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
-    );
-    expect(wb.sheets).toEqual([{ name: 'Profonde', path: 'xl/worksheets/sheet1.xml' }]);
+    // Les parties compagnons appliquent depuis SEC-E-2 le garde de profondeur des documents (256 niveaux) :
+    // un classeur imbriqué si profondément est « anormal ou fabriqué » — refus expliqué avant analyse,
+    // toujours jamais d'erreur de pile. Une imbrication réaliste est lue comme avant.
+    expect(() =>
+      workbookSheets(
+        `<workbook xmlns:r="rel">${deep('<sheets><sheet name="Profonde" r:id="rId1"/></sheets>')}</workbook>`,
+        '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
+      ),
+    ).toThrow(/partie xl\/workbook\.xml contient des éléments imbriqués sur plus de 256 niveaux/);
+    expect(
+      workbookSheets(
+        '<workbook xmlns:r="rel"><sheets><sheet name="Normale" r:id="rId1"/></sheets></workbook>',
+        '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
+      ).sheets,
+    ).toEqual([{ name: 'Normale', path: 'xl/worksheets/sheet1.xml' }]);
   });
 });
 

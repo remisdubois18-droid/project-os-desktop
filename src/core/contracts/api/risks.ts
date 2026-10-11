@@ -13,7 +13,7 @@
 import { z } from 'zod';
 import type { Issue } from '../errors';
 import type { StateCategory } from '../method';
-import { idSchema, type ModuleApi } from './common';
+import { idSchema, jsonDocumentSchema, METHOD_DEFINITION_MAX_BYTES, type ModuleApi } from './common';
 
 /* ------------------------------------------------------------------ Configuration (bloc `modules.risks`) */
 
@@ -144,8 +144,12 @@ export interface RiskRegister {
 export const risksParams = {
   /** Configuration effective du module pour la méthode du projet. */
   'risks.config': z.strictObject({ projectId: idSchema }),
-  /** Valide un bloc `modules.risks` ; avec une définition de méthode, vérifie aussi les types et champs désignés. */
-  'risks.validateConfig': z.strictObject({ block: z.unknown(), definition: z.unknown().optional() }),
+  /**
+   * Valide un bloc `modules.risks` ; avec une définition de méthode, vérifie aussi les types et champs désignés.
+   * SEC-D-7 : bloc et définition sont des documents JSON bornés — un bloc n'est jamais plus grand que la
+   * définition qui le porte ; la forme est jugée par la validation du module.
+   */
+  'risks.validateConfig': z.strictObject({ block: jsonDocumentSchema(METHOD_DEFINITION_MAX_BYTES), definition: jsonDocumentSchema(METHOD_DEFINITION_MAX_BYTES).optional() }),
   /** Registre et matrice d'un projet, calculés sur la même sélection. */
   'risks.register': z.strictObject({
     projectId: idSchema,
