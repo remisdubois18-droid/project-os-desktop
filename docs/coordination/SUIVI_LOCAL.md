@@ -703,3 +703,10 @@ Premier `npm run verify` post-MC93/94/95 : 5 fichiers, 6 essais en echec (2922 r
 - **Corrections en cours de route** : borne du catalogue « always » relevée 49 → 57 (`tests/unit/access.test.ts`, motif CH-87 consigné : les huit `vault.*` sont des réglages du poste, jamais les données de l'espace) ; ambiguïté de localisateur e2e — le bouton de sortie du panneau renommé « Fermer le panneau » (le × de la modale porte déjà `aria-label="Fermer"`).
 - **Limites** : `secrets.json` existant n'est pas migré automatiquement vers un coffre applicatif (le trousseau OS reste prioritaire quand utilisable ; bascule possible par « retirer la déclaration » côté coffre applicatif — les secrets OS restent dans le fichier d'origine, coexistence assumée par `activeStore()`) ; `docs/securite/REGISTRE_CONSTATS.md` : ligne SEC-C à ajouter par la coordination si un constat est rattaché.
 - **Reste** : revue indépendante + fusion par la coordination ; ligne CH-87 de FILE_ATTENTE cochée.
+
+### CH-87 (SEC-01) intégré — coffre applicatif + acceptation de risque tracée (fusion en avance directe)
+
+- **Moment C** : branche `devin/sec-vault` en avance sur `devin/preparation-locale` → fusion sans conflit de contenu ; typecheck 0 ; tests coffre sur l'arbre fusionné : **66/66** (vault unit+intégration+posenc+access).
+- **Preuve de branche** (arbre identique au fusionné) : 3 531 réussis / 0 échec / 73 ignorés ; e2e **125/125 + 1 ignoré** dont `vault.spec.ts` (poste sans trousseau simulé via `PROJECT_OS_NO_KEYRING=1` : risque accepté tracé → coffre créé → verrouillage/déverrouillage → relance).
+- **Paquet distribué** (`dist-win-sec01-b.log`) : `Project-OS-Setup-0.8.0.exe` (309,4 Mio) construit ; `check-package` passé (asar conforme, aucun fichier d'essai, engine sous la borne après filtre `dl/` ajouté dans `electron-builder.yml` — le premier paquet avait été **refusé** pour le cache de téléchargement embarqué, preuve d'efficacité de la garde SEC-H-3). Signature propre : `signAndEditExecutable:false` — décision H-10 ouverte (documentée).
+- **REGISTRE_CONSTATS** : ligne SEC-C-9 ajoutée (coffre applicatif / déclaré / acceptation tracée).

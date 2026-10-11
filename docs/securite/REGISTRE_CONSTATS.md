@@ -59,6 +59,7 @@
 | SEC-C-6 | Jetons « une fois » retenus dans l'état React | `HostingPage.tsx:62-74,148,269` | CH-83 |
 | SEC-C-7 | `0o600 secrets.json` sans effet NTFS (protection = profil) | `app/secrets.ts` | doc |
 | SEC-C-8 | Anonymisation ne masque pas un secret posé dans l'espace | `anonymize.ts` | doc |
+| SEC-C-9 | Poste sans trousseau OS : refus sec par défaut ; coffre applicatif `.posvault` (POSENC, mot de passe), coffre déclaré, ou acceptation de risque explicite tracée dans `events` + réglages poste (révocable) | `app/vault.ts`, `features/vault/` | CH-87 (décision propriétaire) |
 | SEC-F-4 | Aucune borne de connexions ni timeouts explicites du point | `server.ts:425` | CH-82 |
 | SEC-F-6 | `POS_SYNC_PORT` invalide → crash au lieu du refus lisible | `sync-server/main.ts:83` | CH-82 |
 | SEC-F-11 | `opts.token` (bootstrap clair) capturé par la closure | `server.ts:197` | CH-82 |
