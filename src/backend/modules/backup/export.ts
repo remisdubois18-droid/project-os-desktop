@@ -9,6 +9,7 @@ import type { ExportResult } from '../../../core/contracts/api/backup';
 import type { HistoryEvent } from '../../../core/contracts/entities';
 import type { WorkspaceSession } from '../../workspace/session';
 import { writeExportFile, type ExportTarget } from '../../util/export-target';
+import { buildExportAnonymizer } from './anonymize';
 import { listManagedFiles } from './archive';
 import { throwIfAborted, yieldToLoop, type RunControl } from './operation';
 import { readRangeChunks } from './stream-zip';
@@ -58,10 +59,24 @@ function otherTables(s: WorkspaceSession): TableDump[] {
 }
 
 /**
+ * Phrase de `documentation` quand l'export est anonymisé (EC-61 bis) : le fichier le déclare lui-même
+ * (`anonymized: true` à la racine + cette explication).
+ */
+const ANONYMIZATION_DOC =
+  'Export anonymisé (EC-61 bis) : les identifiants et les noms des comptes autres que celui de l’exportateur sont remplacés par des pseudonymes stables — « Personne 1 », « Personne 2 »… — identiques dans tout le document (sections structurées et tables ligne à ligne, textes libres compris). Le compte exportateur garde son nom. La correspondance n’est pas réversible depuis ce seul fichier.';
+
+/**
  * Écrit l'export à la destination contrôlée par l'appelant (`prepareExportTarget`, décision R-41 : jamais dans
  * l'espace ; remplacement atomique seulement s'il a été confirmé, `CONFLICT` sinon).
+ * `privacy.anonymizeOthers` (EC-61 bis) : anonymise les données personnelles des autres comptes dans le
+ * document seul — jamais d'écriture dans l'espace.
  */
-export async function exportData(s: WorkspaceSession, target: ExportTarget, ctl?: RunControl): Promise<ExportResult> {
+export async function exportData(
+  s: WorkspaceSession,
+  target: ExportTarget,
+  ctl?: RunControl,
+  privacy?: { anonymizeOthers?: boolean },
+): Promise<ExportResult> {
   const methods = s.methods.list({ includeDrafts: true }).map((m) => s.methods.get(m.key, m.version));
   const projects = s.projects.list().map(({ counts: _c, methodName: _m, ...p }) => p);
   const items = projects.flatMap((p) => s.items.list({ projectId: p.id, includeDeleted: true }));
@@ -92,6 +107,10 @@ export async function exportData(s: WorkspaceSession, target: ExportTarget, ctl?
     }
     files.push({ path: f.rel, size: f.size, sha256: h.digest('hex') });
   }
+  // EC-61 bis : pseudonymage déterministe des autres comptes, calculé sur les données lues puis appliqué
+  // au document entier ; l'espace n'est jamais modifié.
+  const anonymizer = privacy?.anonymizeOthers ? buildExportAnonymizer(s, { methods, projects, items, links, proposals, events, tables }) : null;
+  const anonymized = anonymizer !== null;
   const doc = {
     format: EXPORT_FORMAT,
     formatVersion: EXPORT_FORMAT_VERSION,
@@ -109,12 +128,16 @@ export async function exportData(s: WorkspaceSession, target: ExportTarget, ctl?
     files,
     tables,
   };
+  const out = anonymizer
+    ? anonymizer.deep({ ...doc, anonymized: true, documentation: { ...DOCUMENTATION, anonymization: ANONYMIZATION_DOC } })
+    : doc;
   // Écriture commune des exports (R-41) : création, ou remplacement atomique confirmé ; rien de partiel.
-  const written = writeExportFile(target, JSON.stringify(doc, null, 2), 'Impossible d’écrire l’export à l’emplacement choisi.');
+  const written = writeExportFile(target, JSON.stringify(out, null, 2), 'Impossible d’écrire l’export à l’emplacement choisi.');
   return {
     path: written.path,
     size: written.size,
     replaced: written.replaced,
+    anonymized,
     counts: {
       methods: methods.length,
       projects: projects.length,
