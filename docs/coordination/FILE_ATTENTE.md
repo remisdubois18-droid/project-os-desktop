@@ -55,3 +55,7 @@ Coupe-circuit manuel : crÃ©er le fichier `.git/devin-local/relance/STOP` (le sup
 - [ ] CH-83 (SEC-01) : bornes secrets contrats + jetons React — confié à l'agent SEC-DIVERS (worktree project-os-wt/sec-divers) : ne pas réattribuer.
 - [ ] CH-84 (SEC-01) : garde extraResources du pipeline + montée Electron 44.7.x + lockfile — traité par la coordination après intégration des correctifs.
 - [ ] SEC-01 décisions : C-1/C-2/C-4 (périmètre journal+export), D-4 (authenticité archives), D-5 (ACL/chiffrement repos), B-15/B-16 (auth locale, expiration jetons), G-1 (verrou IA déclaratif), F-8 (expiration sous épinglage), E-5 (avertissement anonymisation), H-1/H-10 (signature/distribution).
+- [ ] CH-84 (SEC-01) : garde extraResources + Electron 44.7.x — confié à l'agent SEC-PIPELINE (worktree project-os-wt/sec-pipeline) : ne pas réattribuer.
+- [ ] CH-85 (SEC-01) : chiffrement par mot de passe des sauvegardes/exports (décision propriétaire) — après intégration de CH-80 (même zone) : à lancer ensuite.
+- [ ] CH-86 (SEC-01) : `data.apply` sous `network.hosts` ? validation humaine tracée obligatoire (décision propriétaire) — confié à l'agent SEC-IA (worktree project-os-wt/sec-ia) : ne pas réattribuer.
+- [x] SEC-01 décisions actées : C-1/C-2/C-4 = tout garder + avertir (doc + UI) ; D-4/E-6 = option de chiffrement (CH-85) ; H-4 = Electron 44.7.x (CH-84) ; G-1 = validation humaine tracée obligatoire (CH-86).
