@@ -117,6 +117,17 @@ CTRL, qui n'en est pas l'auteur. Une recette Electron et un `verify` ne tournent
 
 Écarts traités dans la vague : EC-58, EC-59, EC-60, EC-61, EC-49, EC-63, EC-19, EC-12 + clôtures EC-51, MC11-O-1 ; recommandation EC-23 consignée (ratification propriétaire ouverte).
 
+
+### CH-67 (EC-61 bis, RGPD) — livré et fusionné, 2026-10-11
+
+Décision du propriétaire du 2026-10-11 : les deux cas — sauvegarde complète ET export filtré des données personnelles des autres comptes. Livré `9097ad9e` sur `devin/ec-61-rgpd`, fusion `152c2ae3` :
+
+- `backup.exportData` accepte `privacy.anonymizeOthers` ; le document anonymisé porte `anonymized: true` + une phrase `documentation.anonymization` ;
+- pseudonymes déterministes « Personne N » (annuaire `actors`/`access_accounts`/alias `events.actor_*` + noms orphelins des positions personne ; UUID triés puis noms triés) ; l'exportateur (`s.actor`) garde son identité ; remplacement générique sur tout le document, clés `base64` exclues ;
+- écran Sauvegarde : case « Anonymiser les données des autres comptes » décochée par défaut ; `.posbackup` et `auditExportCsv` restent complets par conception ;
+- essais : `backup-anonymisation.test.ts` 2/2 (aucune trace des autres noms dans le texte brut, pseudonymes stables entre sections, base inchangée) ; zone 22/24 (2 sauts préexistants) ; tsc 0/0 sur l'assemblage ;
+- limites écrites (guide 02 + en-tête du module) : noms cités en texte libre non repérables ; correspondance sensible à la casse ; homonymes partagent un pseudonyme.
+
 ## Vague 3 — 2026-10-08 05:48Z (11 agents natifs en parallèle)
 
 Assemblage de référence `0dfc8e88` (devin/preparation-locale, verify ~3 000 en cours). Chaque agent : worktree, branche, attributions propres. Verify complet réservé à l'agent Q et à l'assemblage par l'orchestrateur.
