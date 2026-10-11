@@ -15,13 +15,25 @@
  * message explicite. Sous Linux, le repli « texte simple » d'Electron (`basic_text`, clé connue) ne compte pas comme
  * un chiffrement (`safeStorageCipher`). Un coffre illisible ou d'une version inconnue n'est jamais réécrit : rien
  * n'est perdu (revue du moment A du 2026-09-28, NOUVEAU-KLMN-10).
+ *
+ * CH-87 (SEC-01, décision propriétaire) : le coffre actif est choisi par `VaultManager` (`app/vault.ts`) —
+ * trousseau OS, coffre applicatif `.posvault` chiffré par mot de passe, ou stockage en clair **sous acceptation
+ * de risque explicite et tracée**. `available()` rend vrai quand le coffre actif peut garder des secrets — y
+ * compris en clair sous acceptation tracée (le choix appartient à l'utilisateur, pas au module : son écriture
+ * n'est jamais refusée, c'est le niveau de protection qui change). Un coffre applicatif **verrouillé** rend
+ * l'erreur dédiée `vaultLockedError` (`details.vaultLocked`) sur chaque opération de secret : l'interface la
+ * traduit en invite de déverrouillage puis réessaie (déverrouillage paresseux, jamais de repli en clair).
  */
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 
 export interface SecretStore {
-  /** Vrai si le poste peut chiffrer les secrets ; sinon toute écriture est refusée. */
+  /**
+   * Vrai si le coffre actif peut garder des secrets (chiffré utilisable, coffre applicatif déclaré —
+   * y compris verrouillé, voir `vaultLockedError` — ou stockage en clair sous acceptation tracée) ;
+   * sinon toute écriture est refusée.
+   */
   available(): boolean;
   /** Enregistre (ou remplace) un secret. */
   set(key: string, value: string): void;
@@ -118,6 +130,17 @@ export function scopedSecrets(store: SecretStore, moduleId: string): SecretStore
     keys: (sub = '') => store.keys(prefix + sub),
   };
 }
+
+/**
+ * Coffre applicatif déclaré mais verrouillé (CH-87) : erreur dédiée (`details.vaultLocked`) que l'interface
+ * traduit en invite de déverrouillage puis réessaie — le déverrouillage paresseux. Jamais un repli en clair.
+ */
+export const vaultLockedError = () =>
+  new PosError('VALIDATION', 'Le coffre applicatif est verrouillé : déverrouillez-le avec son mot de passe puis réessayez.', { vaultLocked: true });
+
+/** Vrai pour l'erreur « coffre verrouillé » (au fil de l'API, `PosError` ou sa forme sérialisée). */
+export const isVaultLockedError = (e: unknown): boolean =>
+  PosError.is(e) && e.code === 'VALIDATION' && (e.details as { vaultLocked?: unknown } | undefined)?.vaultLocked === true;
 
 const unreadable = (file: string) =>
   new PosError('INTERNAL', 'Le coffre des secrets du poste est illisible ou d’une version inconnue : il n’a pas été modifié et aucun secret n’a été perdu.', { file });

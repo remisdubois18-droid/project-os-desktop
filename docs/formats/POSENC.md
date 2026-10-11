@@ -8,6 +8,9 @@
 > sans mot de passe (`VALIDATION`). Les archives ZIP en clair des versions antérieures restent lisibles
 > (inspection et restauration inchangées).
 >
+> CH-87 : l'enveloppe sert aussi au **coffre applicatif** `.posvault` (`kind: 'vault'`, `docs/formats/POSVAULT.md`) —
+> un fichier du poste, jamais de l'espace : il ne quitte rien, mais réutilise la même trame prouvée.
+>
 > Instantanés internes en clair, hors périmètre SEC-01 : l'état initial servi par un point de
 > synchronisation et l'archive initiale d'un point local restent des ZIP **en clair** — le point les
 > restaure sans connaître de mot de passe. Ils ne prennent jamais le nom `.posbackup` (convention
@@ -40,7 +43,7 @@
 |---|---|
 | `format` | toujours `project-os/encrypted` (toute autre valeur → le fichier n'est pas POSENC) |
 | `v` | `1` seulement |
-| `kind` | `posbackup`, `export` ou `audit-csv` |
+| `kind` | `posbackup`, `export`, `audit-csv` ou `vault` (coffre applicatif, CH-87) |
 | `kdf` | paramètres scrypt : `N` puissance de 2, `r`, `p`, `salt` base64 — dérive une clé de 32 octets |
 | `cipher` | `aes-256-gcm`, taille en clair d'un bloc (`chunkBytes`), préfixe de nonce base64 (4 octets) |
 | `keyId` | *optionnel* — référence d'une clé gardée dans le coffre du poste (`backup/<keyId>`), jamais la clé ; utilisé par les sauvegardes automatiques |
@@ -70,8 +73,11 @@ fin de fichier pile sur un bloc. Toute entorse, mauvaise clé ou étiquette inva
   stocké, jamais journalé, jamais dans le fichier. Sans lui le contenu est irrécupérable — aucune récupération
   n'est possible.
 - **Sauvegardes automatiques** : clé d'espace de 32 octets tirée au sort, conservée dans le coffre du poste
-  sous `backup/auto-<id d'espace>` ; l'en-tête porte seulement `keyId`. Sur un poste sans coffre chiffré, la
-  sauvegarde automatique reste produite **en clair** — repli documenté (elle reste lisible partout). Sur un
+  sous `backup/auto-<id d'espace>` ; l'en-tête porte seulement `keyId`. Sur un poste sans coffre chiffré
+  **utilisable** (CH-87) : le repli en clair n'existe que sous **acceptation explicite et tracée** du risque
+  « sans coffre » — l'archive en clair produite est alors relevée dans le journal de l'espace
+  (`security.vault.cleartext_backup`) ; sans acceptation, l'ouverture échoue (`details.vaultRequired`) ; coffre
+  applicatif verrouillé : erreur dédiée (`details.vaultLocked`), jamais le repli. Sur un
   autre poste, une archive automatique chiffrée rend « clé absente du coffre ».
 - **Instantanés internes** (état initial d'un point de synchronisation, transport hébergement) : produits en
   clair par des appels internes sans mot de passe — transport lisible par le point, qui ne connaît ni mot de

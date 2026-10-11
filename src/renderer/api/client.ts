@@ -42,9 +42,30 @@ export function hasBridge(): boolean {
 
 type Args<M extends ApiMethod> = undefined extends ApiParams<M> ? [params?: ApiParams<M>] : [params: ApiParams<M>];
 
+/**
+ * Coffre applicatif verrouillé (CH-87) : une opération de secret rend `VALIDATION` avec
+ * `details.vaultLocked`. Le geste installé par l'interface (`VaultGate`) invite à saisir le mot de
+ * passe, déverrouille (`vault.unlock`) et rend vrai : l'appel est alors rejoué une fois — le
+ * déverrouillage paresseux, sans repli en clair. Rend faux si l'utilisateur renonce.
+ */
+export type VaultUnlockHandler = () => Promise<boolean>;
+let vaultUnlockHandler: VaultUnlockHandler | null = null;
+export function onVaultUnlockRequest(handler: VaultUnlockHandler | null): void {
+  vaultUnlockHandler = handler;
+}
+
+const isVaultLocked = (code: ErrorCode, details: unknown): boolean =>
+  code === 'VALIDATION' && (details as { vaultLocked?: unknown } | undefined)?.vaultLocked === true;
+
 export async function call<M extends ApiMethod>(method: M, ...args: Args<M>): Promise<ApiResult<M>> {
   const r = await bridge().invoke(method, args[0]);
-  if (!r.ok) throw new ApiError(r.error.code, r.error.message, r.error.details);
+  if (!r.ok) {
+    // Jamais pour les méthodes du coffre elles-mêmes (vault.unlock échouant ne doit pas se relancer).
+    if (isVaultLocked(r.error.code, r.error.details) && vaultUnlockHandler && !method.startsWith('vault.')) {
+      if (await vaultUnlockHandler()) return call(method, ...args);
+    }
+    throw new ApiError(r.error.code, r.error.message, r.error.details);
+  }
   return r.data as ApiResult<M>;
 }
 

@@ -17,6 +17,7 @@
 
 ## Défenses démontrées
 
+- Coffre du poste (CH-87, décision propriétaire) : trousseau `safeStorage` quand il existe ; **coffre applicatif** `.posvault` (POSENC `kind: 'vault'`, mot de passe seul en mémoire, erreur normalisée sans oracle, `docs/formats/POSVAULT.md`) créé, déclaré ou incorporé par l'utilisateur — changement de coffre en session (`VaultManager` + `DelegatingSecretStore`, les vues scoppées suivent) ; coffre verrouillé → erreur dédiée `details.vaultLocked` et déverrouillage paresseux, jamais de repli ; sans coffre utilisable, écritures refusées et sauvegarde automatique en échec `details.vaultRequired` ; clair seulement sous **acceptation tracée** (`vault.json` 0o600 + journal `security.vault.*`, révocable avec migration ou suppression des secrets gardés en clair). Prouvé : `appvault.test.ts`, `vault-manager.test.ts`, `vault.test.ts`, `vault-deverrouillage.test.ts`.
 - Coffre chiffré `safeStorage` hors espace ; refus d'écrire sans chiffrement réel et des backends `basic_text` ; tmp+rename 0600 ; corrompu → erreur jamais écrasé ; `scopedSecrets` inter-modules (prouvé `secrets-context.test.ts`).
 - Paramètres à secret jamais captés : `SECRET_METHOD_PATTERNS`+`SECRET_PARAM` → `PARAMS_WITHHELD` → `sync_ops.params=NULL` ; méthodes de poste supprimées de `sync_ops` ; test : clé `providers.setKey` absente de la capture ; invariant « aucun paramètre imbriqué à nom de secret » prouvé.
 - Jetons : brut rendu une fois, empreinte seule persistée ; coffre lié à l'origine ; erreurs de transport génériques ; `transportMessage` filtre le jeton.
