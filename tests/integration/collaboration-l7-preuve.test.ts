@@ -310,7 +310,10 @@ describe('L7 — preuve de collaboration R-48, chaîne réelle poste ↔ point �
     const refused = journalD.entries.find((x) => x.state === 'refused')!;
     expect(refused.method).toBe('meetings.saveMinutesDraft');
     expect(refused.error!.code).toBe('CONFLICT');
-    expect(journalD.received.failed[0]).toMatchObject({ method: 'meetings.saveMinutesDraft', error: { code: 'CONFLICT' } });
+    // CH-80 / constat B-17 : `received.failed` est filtré sur le compte choisi — l'opération échouée
+    // rédigée par le compte d'A appartient à un **autre** compte et n'est plus montrée sur le poste D
+    // (avant : visible par tout compte choisi).
+    expect(journalD.received.failed.find((x) => x.method === 'meetings.saveMinutesDraft')).toBeUndefined();
     // Lisible : le conflit est un résultat, pas un silence — D garde « Faits D » (rien d'écrasé localement) ;
     // B tire l'opération d'A et converge sur « Faits A2 », comme le point (rejeu déterministe à l'octet).
     expect(dbD.get<{ sections: string }>('SELECT sections FROM meeting_minutes_drafts WHERE meeting_id = ?', meeting.id)!.sections).toContain('Faits D');

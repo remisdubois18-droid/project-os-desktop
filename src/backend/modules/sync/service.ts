@@ -74,6 +74,7 @@ import {
   sameValue,
 } from '../../../core/sync';
 import type { BackendModule, CaptureCallEnd, CaptureTransaction, FilesPort, ReplayRequest } from '../types';
+import { quoteIdent } from '../../db/sqlite';
 import { differingTables, replicatedFingerprints } from './concordance';
 import { CONTENT_RECEPTION_IN_CYCLE, ContentFlows, contentPath, ManagedFiles, type ContentCycle } from './contents';
 import { rowScopesOf, scopedLookup } from './scopes';
@@ -801,7 +802,7 @@ export class SyncService {
     for (const m of this.modules) {
       const d = m.replication?.sharedContent;
       if (!d || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(d.outboxTable)) continue;
-      for (const r of this.s.db.all<{ id: string; method: string; params: string; account_id: string }>(`SELECT id, method, params, account_id FROM ${d.outboxTable} ORDER BY created_at, id`)) {
+      for (const r of this.s.db.all<{ id: string; method: string; params: string; account_id: string }>(`SELECT id, method, params, account_id FROM ${quoteIdent(d.outboxTable)} ORDER BY created_at, id`)) {
         present.add(r.id);
         // Compte choisi et titulaire relus avant **chaque** appel (revue MC37-KF-6).
         const holder = this.node().tokenAccountId ?? null;
@@ -1077,7 +1078,7 @@ export class SyncService {
     // Session remplacée par le réalignement (L2-c) pendant son opération : son journal est fermé — l'écriture
     // est déjà reportée dans la copie nouvelle ; journaliser sur la base fermée est impossible et sans objet.
     if (end.replayed || this.s.isClosed) return;
-    const row = this.s.db.get<{ id: string }>('SELECT id FROM sync_ops WHERE id = ?', end.operationId);
+    const row = this.s.db.get<{ id: string; account_id: string | null; account_name: string | null }>('SELECT id, account_id, account_name FROM sync_ops WHERE id = ?', end.operationId);
     if (!row) return;
     const fs = finalState(end);
     const node = this.node();
@@ -1101,8 +1102,10 @@ export class SyncService {
         end.error ? JSON.stringify({ code: end.error.code, message: end.error.message }) : null,
         JSON.stringify(end.createdIds),
         JSON.stringify(baseRevsOf(end.params)),
-        end.actor.id,
-        end.actor.name,
+        // Compte de l'opération (CH-80, constat B-18) : celui inscrit par la transaction fait foi — une fin
+        // d'appel tardive (compte choisi changé entre-temps) n'écrase jamais l'auteur réel de l'écriture.
+        row.account_id ?? end.actor.id,
+        row.account_name ?? end.actor.name,
         end.transactions,
         hlc,
         node.node,
@@ -1589,7 +1592,7 @@ export class SyncService {
       } catch {
         /* `createdIds` illisible : rejeu sans identifiants imposés */
       }
-      if (createdIds.length > 0 && createdIds.every((id) => idTables.some((t) => this.s.db.get(`SELECT 1 AS x FROM ${t} WHERE id = ?`, id)))) {
+      if (createdIds.length > 0 && createdIds.every((id) => idTables.some((t) => this.s.db.get(`SELECT 1 AS x FROM ${quoteIdent(t)} WHERE id = ?`, id)))) {
         // Effet déjà présent dans la copie : une marque « à appliquer au retour » d'un passage précédent (ou posée
         // à l'ouverture par la reprise L2-g) est tenue — effacée, jamais un rejeu redondant au retour du point.
         if (r.reason === 'at-return') this.s.tx(() => this.s.db.run(`UPDATE sync_ops SET reason = NULL, error = NULL, updated_at = ? WHERE id = ? AND reason = 'at-return'`, new Date().toISOString(), r.id));
@@ -1887,7 +1890,7 @@ export class SyncService {
       }
       if (guard.present.has(id) || creating.has(id)) return false;
       for (const [table, { scope, key }] of lookup) {
-        for (const row of this.s.db.all<Record<string, unknown>>(`SELECT * FROM ${table} WHERE ${key} = ? LIMIT 20`, id)) {
+        for (const row of this.s.db.all<Record<string, unknown>>(`SELECT * FROM ${quoteIdent(table)} WHERE ${quoteIdent(key)} = ? LIMIT 20`, id)) {
           const scopes = rowScopesOf(this.s.db, scope, row);
           if (scopes === null) continue;
           if (scopes.some((sc) => sc.kind === 'project' && guard.present.has(sc.projectId))) return false;
@@ -3307,10 +3310,16 @@ export class SyncService {
   journal(limit = 200): SyncJournal {
     // Lecture seule (revue LK6-3) : aucun retrait ici ; les méthodes du poste (dont cet appel) ne sont jamais présentées.
     const station = (m: string) => matchesMethodPattern(m, STATION_METHOD_PATTERNS);
+    // Filtré par compte (CH-80, constat B-17) : seules les opérations du compte choisi sont présentées — jamais
+    // celles d'un autre compte. Les sections sans compte (divergences, dépôts, file d'envoi, réalignement) sont
+    // des lignes opérationnelles du poste : conservées. Poste sans compte (mode individuel) : pas de filtre.
+    const acc = this.s.actor;
+    const mine = acc.id ? ' AND account_id = ?' : '';
+    const args = acc.id ? [acc.id] : [];
     const counts = { open: 0, pending: 0, applied: 0, refused: 0, local: 0, interrupted: 0 } as SyncJournal['counts'];
-    for (const r of this.s.db.all<{ state: JournalState; method: string }>('SELECT state, method FROM sync_ops')) if (!station(r.method)) counts[r.state] += 1;
+    for (const r of this.s.db.all<{ state: JournalState; method: string }>(`SELECT state, method FROM sync_ops WHERE 1=1${mine}`, ...args)) if (!station(r.method)) counts[r.state] += 1;
     const rows = this.s.db
-      .all<OpRow>(`SELECT * FROM sync_ops WHERE state <> 'applied' OR origin_at IS NOT NULL ORDER BY local_seq DESC LIMIT ?`, limit + 20)
+      .all<OpRow>(`SELECT * FROM sync_ops WHERE (state <> 'applied' OR origin_at IS NOT NULL)${mine} ORDER BY local_seq DESC LIMIT ?`, ...args, limit + 20)
       .filter((r) => !station(r.method))
       .slice(0, limit);
     const entries: SyncJournalEntry[] = rows.map((r) => {
@@ -3331,9 +3340,16 @@ export class SyncService {
         resendable: r.state === 'local' && (reason === 'old-node' || reason === 'not-registered'),
       };
     });
+    // Opérations reçues du point (B-17) : celles d'un autre compte ne sont jamais montrées au compte choisi.
+    // `sync_received` ne porte que le nom du compte auteur (schéma) : le filtre s'y applique ; deux comptes de
+    // même nom partageraient ces lignes — limite documentée, le schéma ne permet pas mieux.
+    const receivedFilter = acc.name ? ' AND account_name = ?' : '';
+    const receivedArgs = acc.name ? [acc.name] : [];
     const failed = this.s.db
-      .all<{ id: string; method: string; account_name: string; point_seq: number; error: string }>(`SELECT id, method, account_name, point_seq, error FROM sync_received WHERE outcome = 'failed' ORDER BY point_seq`)
+      .all<{ id: string; method: string; account_name: string; point_seq: number; error: string }>(`SELECT id, method, account_name, point_seq, error FROM sync_received WHERE outcome = 'failed'${receivedFilter} ORDER BY point_seq`, ...receivedArgs)
       .map((r) => ({ id: r.id, method: r.method, accountName: r.account_name, pointSeq: r.point_seq, error: JSON.parse(r.error) as { code: string; message: string } }));
+    // Compteur des opérations appliquées du point : ligne opérationnelle du poste (sans détail par compte),
+    // jamais filtrée — comme `lastSeq`, les divergences, les dépôts et la file d'envoi ci-dessous.
     const applied = this.s.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM sync_received WHERE outcome = 'applied'`)?.n ?? 0;
     const last = this.stateGet('last_seq');
     const divergences = this.s.db

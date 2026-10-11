@@ -11,7 +11,7 @@
  * un réalignement.
  */
 import { createHash } from 'node:crypto';
-import type { Db } from '../../db/sqlite';
+import { quoteIdent, type Db } from '../../db/sqlite';
 import type { BackendModule } from '../types';
 import { linkEndStatus, linkServedWithEnd, rowVerdict, scopedTables, type ScopeView, type ViaCache } from './scopes';
 
@@ -39,7 +39,7 @@ export function replicatedFingerprints(db: Db, modules: readonly BackendModule[]
   const out: Record<string, string> = {};
   for (const t of replicatedTablesOf(modules)) {
     if (!present.has(t)) continue;
-    out[t] = rowsFingerprint(db.all<Record<string, unknown>>(`SELECT * FROM ${t}`));
+    out[t] = rowsFingerprint(db.all<Record<string, unknown>>(`SELECT * FROM ${quoteIdent(t)}`));
   }
   return out;
 }
@@ -72,10 +72,10 @@ export function replicatedFingerprintsInScope(db: Db, modules: readonly BackendM
     if (!present.has(t)) continue;
     const scope = scoped.get(t)?.scope;
     if (!scope) {
-      out[t] = rowsFingerprint(db.all<Record<string, unknown>>(`SELECT * FROM ${t}`));
+      out[t] = rowsFingerprint(db.all<Record<string, unknown>>(`SELECT * FROM ${quoteIdent(t)}`));
       continue;
     }
-    const rows = db.all<Record<string, unknown>>(`SELECT * FROM ${t}`).filter((r) => {
+    const rows = db.all<Record<string, unknown>>(`SELECT * FROM ${quoteIdent(t)}`).filter((r) => {
       if (rowVerdict(db, scope, r, view, cache) === 'delivered') return true;
       if (t === 'links' && scope.kind === 'link') {
         return linkServedWithEnd(db, scope, r, view, cache) || linkEndStatus(db, scope, r, view, hasEnd, cache) === 'with-end';
