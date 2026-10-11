@@ -1309,6 +1309,14 @@ export class ExtensionService {
     if (g.permission === 'data.apply' && manifest.relaysAiOutput === true) {
       throw new PosError('VALIDATION', 'Cette extension déclare relayer la sortie d’un assistant (IA) : « Appliquer sans confirmation » ne lui est pas accordé ; ses propositions attendent la validation d’une personne.');
     }
+    // SEC-G-1 (CH-86, décision du propriétaire) : idem pour une version qui déclare l'accès au réseau — tout contenu
+    // qui en vient exige une acceptation humaine consignée. Les versions déclarant les deux permissions sont refusées
+    // à l'inspection (constat bloquant `apply_network`) ; cette règle vaut les versions déjà installées qui les
+    // déclarent encore. Un accord réseau en vigueur rend ailleurs l'accord inerte (courtier, motif fermé), sans le
+    // retirer : il est conservé comme politique et redevient effectif au retrait de l'accord réseau.
+    if (g.permission === 'data.apply' && manifest.permissions.includes('network.hosts')) {
+      throw new PosError('VALIDATION', 'Cette version déclare l’accès au réseau : une extension reliée au réseau ne peut pas appliquer elle-même ses résultats — « Appliquer sans confirmation » ne lui est pas accordé ; ses propositions exigent une acceptation humaine consignée.');
+    }
     // `data.write` (P3-6) : une portée « objet » ne couvre que la modification ou le changement d'état de cet objet
     // (jamais une création) ; elle est donc permise.
     let hosts: ExtensionGrantHost[] | undefined;
@@ -1911,7 +1919,8 @@ export class ExtensionService {
   /**
    * Écritures appliquées par politique pendant l'exécution (R-36) : propositions acceptées en mode `policy` dans
    * l'opération de service de l'exécution (`decision_operation` = identifiant de l'exécution) ; origines réseau dont
-   * l'accord était en vigueur pendant l'exécution.
+   * l'accord était en vigueur pendant l'exécution — depuis SEC-G-1 (CH-86), seulement un accord donné (ou retiré) en
+   * cours d'exécution : tant qu'il est en vigueur, rien ne peut être appliqué (courtier, motif fermé).
    */
   private appliedWrites(r: RunRow): ExtensionAppliedWrites | null {
     if (this.s.isClosed || !r.started_at) return null;

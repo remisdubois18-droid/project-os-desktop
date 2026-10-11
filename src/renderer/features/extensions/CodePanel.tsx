@@ -253,7 +253,8 @@ function GrantDialog({ ext, permission, onClose }: { ext: ExtensionDetail; permi
       <p>L’accord est tracé et peut être retiré à tout moment ; le retrait arrête aussitôt une exécution en cours.</p>
       <TeamGrantNotice />
       {permission === 'data.apply' && (manifest?.permissions ?? []).includes('network.hosts') && (
-        // EC-53 : réseau + application sans confirmation (proposition de texte, choix réversible de la coordination).
+        // SEC-G-1 (CH-86) : réseau + application sans confirmation — combinaison refusée ; atteignable seulement pour
+        // une version installée avant la règle qui déclare encore les deux permissions.
         <div className="banner banner-warning" role="note">
           {APPLY_NETWORK_WARNING}
         </div>
