@@ -1,11 +1,18 @@
-/** Réunion sélectionnée : en-tête et étapes (préparation, tenue, propositions, compte rendu). */
+/**
+ * Réunion sélectionnée : en-tête et zones (UI-13, CH-74) — « avant » (préparation), « pendant » (notes),
+ * « après » (compte rendu et suites). Les zones sont les intitulés de groupe des onglets (`TabGroups`,
+ * tranche A) : aucune transition forcée — la zone active ne change que sur choix de la personne ; l'état,
+ * la date, les participants et l'état de saisie (modifiable / lecture seule) restent visibles en en-tête.
+ */
 import { Fragment, useState } from 'react';
+import type { MeetingDetail, MeetingTypeConfig } from '../../../core/contracts/api/meetings';
 import type { Item } from '../../../core/contracts/entities';
 import { formatDateFr } from '../../../core/domain/dates';
 import { findState, findWorkflow } from '../../../core/domain/method-model';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { Badge, Button, ErrorBanner, FormField, Spinner, Tabs } from '../../components/ui';
+import { plural } from '../../components/text';
+import { Badge, Button, ErrorBanner, FormField, Spinner, TabGroups } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import { meetingPanels } from '../registry';
 import type { ProjectContext } from '../types';
@@ -57,18 +64,27 @@ function MarkHeldSuggestion({ meeting: m, ctx }: { meeting: Item; ctx: ProjectCo
   );
 }
 
-export function MeetingView({ meetingId, ctx }: { meetingId: string; ctx: ProjectContext }) {
-  const detail = useQuery(() => call('meetings.get', { meetingId }), [meetingId], concernsProject(ctx.project.id));
-  const config = useQuery(() => call('meetings.config', { projectId: ctx.project.id }), [ctx.project.id]);
+/**
+ * Corps de l'écran de réunion, données déjà chargées : en-tête (état, date, participants, type, saisie)
+ * puis les trois zones avant / pendant / après en onglets groupés. Exporté pour les essais statiques.
+ */
+export function MeetingContent({
+  detail: d,
+  ctx,
+  types,
+  reload,
+}: {
+  detail: MeetingDetail;
+  ctx: ProjectContext;
+  /** Types de réunion proposés (configuration du projet). */
+  types: MeetingTypeConfig[];
+  reload: () => void;
+}) {
   const [step, setStep] = useState<Step>('preparation');
   const { run, error } = useRunner();
-
-  if (detail.error) return <ErrorBanner error={detail.error} />;
-  const d = detail.data;
-  if (!d) return <Spinner />;
   const m = d.meeting;
+  const meetingId = m.id;
   const pending = d.proposals.filter((p) => p.proposal.status === 'pending').length;
-  const types = config.data?.config.meetingTypes ?? [d.meetingType];
   const panels = meetingPanels();
   const suggestHeld = d.minutesVersions.length > 0 && (d.category === 'todo' || d.category === 'active' || d.category === null) && d.editable.content;
 
@@ -83,6 +99,15 @@ export function MeetingView({ meetingId, ctx }: { meetingId: string; ctx: Projec
             <span>{d.date ? formatDateFr(d.date) : 'Sans date'}</span>
             <StateBadge workflow={findWorkflow(ctx.method.definition, m.typeKey)} state={m.state} />
             <Badge title="Type de réunion : sections du compte rendu">{d.meetingType.label}</Badge>
+            {/* UI-13 : participants et état de saisie lisibles sans ouvrir une zone. */}
+            <Badge title="Participants inscrits à la réunion (zone « Avant », onglet « Préparation »)">
+              {plural(d.participants.length, 'participant', 'participants', 'Aucun participant')}
+            </Badge>
+            {!d.editable.content && (
+              <Badge tone="neutral" title="Contenu en lecture seule : réunion annulée, ou projet clôturé ou archivé">
+                Lecture seule
+              </Badge>
+            )}
             {d.minutesVersions.length > 0 && <Badge tone="success">Compte rendu publié v{d.minutesVersions.at(-1)!.version}</Badge>}
           </div>
         </div>
@@ -133,24 +158,44 @@ export function MeetingView({ meetingId, ctx }: { meetingId: string; ctx: Projec
         </div>
       )}
       <ErrorBanner error={error} />
-      <Tabs<Step>
-        label="Étapes de la réunion"
+      {/* UI-13 : trois zones nommées autour des onglets existants — préparation (avant), notes (pendant),
+          propositions et compte rendu (après : validation humaine des suites et publication). Les clés et
+          libellés d'onglets sont inchangés ; le changement de zone reste un choix de la personne. */}
+      <TabGroups<Step>
+        label="Zones de la réunion — avant : préparation ; pendant : notes ; après : compte rendu et suites"
         active={step}
         onChange={setStep}
-        tabs={[
-          { key: 'preparation', label: `Préparation (${d.agenda.length})` },
-          { key: 'session', label: 'Tenue' },
-          { key: 'review', label: `Propositions${pending ? ` (${pending} en attente)` : ''}` },
-          { key: 'minutes', label: 'Compte rendu' },
+        groups={[
+          { key: 'avant', label: 'Avant — préparation', tabs: [{ key: 'preparation', label: `Préparation (${d.agenda.length})` }] },
+          { key: 'pendant', label: 'Pendant — notes', tabs: [{ key: 'session', label: 'Tenue' }] },
+          {
+            key: 'apres',
+            label: 'Après — compte rendu et suites',
+            tabs: [
+              { key: 'review', label: `Propositions${pending ? ` (${pending} en attente)` : ''}` },
+              { key: 'minutes', label: 'Compte rendu' },
+            ],
+          },
         ]}
       >
         {step === 'preparation' && <PreparationPanel detail={d} ctx={ctx} />}
-        {step === 'session' && <SessionPanel detail={d} ctx={ctx} onRefresh={detail.reload} />}
+        {step === 'session' && <SessionPanel detail={d} ctx={ctx} onRefresh={reload} />}
         {step === 'review' && <ReviewPanel detail={d} ctx={ctx} />}
         {step === 'minutes' && <MinutesPanel detail={d} />}
         {/* Sous le compte rendu, là où l'on vient de publier (R3). */}
         {suggestHeld && step === 'minutes' && <MarkHeldSuggestion meeting={m} ctx={ctx} />}
-      </Tabs>
+      </TabGroups>
     </article>
   );
+}
+
+export function MeetingView({ meetingId, ctx }: { meetingId: string; ctx: ProjectContext }) {
+  const detail = useQuery(() => call('meetings.get', { meetingId }), [meetingId], concernsProject(ctx.project.id));
+  const config = useQuery(() => call('meetings.config', { projectId: ctx.project.id }), [ctx.project.id]);
+
+  if (detail.error) return <ErrorBanner error={detail.error} />;
+  const d = detail.data;
+  if (!d) return <Spinner />;
+  const types = config.data?.config.meetingTypes ?? [d.meetingType];
+  return <MeetingContent detail={d} ctx={ctx} types={types} reload={detail.reload} />;
 }
