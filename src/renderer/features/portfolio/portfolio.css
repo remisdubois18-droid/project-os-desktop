@@ -44,4 +44,12 @@
 .portfolio-alerts .portfolio-flag { margin-left: 0; }
 .portfolio-rules summary { cursor: pointer; font-weight: 560; }
 .portfolio-rules ul { margin: 6px 0; padding-left: 20px; display: grid; gap: 4px; }
+/* UI-14 — synthèse « priorités » : filtres par indicateur et repli des détails. */
+.portfolio-filters { display: flex; flex-wrap: wrap; gap: 6px 14px; border: 0; margin: 0; padding: 0; }
+.portfolio-filter { display: inline-flex; gap: 5px; align-items: center; font-weight: 400; }
+.portfolio-sub { display: grid; gap: 2px; margin-top: 2px; font-size: 0.86rem; text-align: left; }
+.portfolio-sub .portfolio-link { font-weight: 400; }
+.portfolio-details-panel { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 10px 12px; }
+.portfolio-details-panel > summary { cursor: pointer; font-weight: 560; }
+.portfolio-details-panel > p { margin: 8px 0 10px; }
 @media (max-width: 1100px) { .portfolio-add-grid { grid-template-columns: 1fr; } }
