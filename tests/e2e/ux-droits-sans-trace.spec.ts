@@ -103,6 +103,8 @@ test('comptes limités à un projet : écran Projets, fiche de réunion, Valideu
   await expect(dialog.locator('[data-state="prise"]')).toBeVisible();
   await expect(dialog.getByLabel('Titre')).toHaveValue('Choisir le prestataire (modifié)');
   await dialog.getByRole('button', { name: 'Annuler' }).click();
+  // Titre modifié : la garde de sortie demande confirmation avant de fermer.
+  await page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' }).getByRole('button', { name: 'Abandonner les modifications' }).click();
 
   // Écrans du cadre avec des comptes limités (MC73-UB-2) : « Mon travail », « Réunions », « Toutes les rubriques » ;
   // « Membres et rôles » toujours dans le menu (elle porte « Choisir mon compte »).

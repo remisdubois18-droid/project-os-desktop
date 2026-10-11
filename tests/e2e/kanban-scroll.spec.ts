@@ -42,6 +42,8 @@ test('glisser une carte vers une colonne hors écran : défilement automatique p
   await page.getByLabel('Nom de l’espace').fill('Kanban');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Kanban'));
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  // Panneau de premier lancement (UI-08) : écarté pour garder la géométrie du glisser-déposer aux coordonnées.
+  await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
   await publishWideMethod(page);
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode de test Kanban/ }).check();

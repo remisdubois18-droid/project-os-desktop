@@ -77,8 +77,10 @@ export function ProjectPage({
     (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
   );
   const accountKey = access.data ? (access.data.team ? `account:${access.data.currentAccount?.id ?? 'none'}` : 'local') : null;
-  const detail = useQuery(() => call('projects.get', { id: projectId }), [projectId], concerns);
-  const items = useQuery(() => call('items.list', { projectId }), [projectId], concerns);
+  // Lectures de base : aussi par `callIfAllowed` (sans trace, MC69-U-2) — au changement de compte, le projet encore
+  // affiché peut être illisible pour le nouveau compte ; la lecture s'abstient plutôt que d'inscrire un refus (R08).
+  const detail = useQuery(() => callIfAllowed('projects.get', { id: projectId }, projectId), [projectId], concerns);
+  const items = useQuery(() => callIfAllowed('items.list', { projectId }, projectId), [projectId], concerns);
   // Copie partielle : ni phases ni propositions ne sont rendues — aucun appel (les données ne sont pas rendues en copie).
   const phases = useQuery(
     () =>
