@@ -9,15 +9,29 @@ Cas d’usage : UC-21. [Retour au sommaire](README.md)
 | Charge partagée et capacité appliquée | Vérifié sous Linux (e2e `portfolio.spec.ts`) |
 | Export du graphe des dépendances en `.vsdx` (onglet **Dépendances** d’un projet et Portefeuille) | `STATUS.md`, UC-21 : intégré ; fichier relu par le lecteur du produit (test d’intégration) ; e2e `portfolio-export-vsdx.spec.ts` ; ouverture dans Visio et LibreOffice Draw **non vérifiée** ; en mode équipe, un compte exporte les dépendances des projets qu’il lit (déclaré au catalogue des droits) ; depuis le moment C MC20, un élément d’un projet que le compte ne lit pas est masqué (« élément d’un projet non accessible », ni référence, ni titre, ni projet) dans l’onglet et dans le fichier `.vsdx` ; depuis le moment C MC25 (règle définitive), un élément n’est en clair que si le compte peut lire cet élément ou son projet, ou a « Lire les dépendances » attribué sans condition sur ce projet ; « Lire les dépendances » attribué sur tout l’espace ou sous condition ne lève jamais le masque (lire l’élément ou son projet, même par une permission sur tout l’espace, le met en clair) ; les mêmes éléments sont masqués dans le portefeuille et dans l’onglet d’un projet ; un élément masqué est transmis « sans statut de projet ni « supprimé » » ; depuis le moment C MC26, un élément masqué s’affiche dans l’onglet d’un projet et dans le portefeuille par son seul libellé neutre, sans bouton vers le projet illisible, « ni projet, statut, type, état, dates ou « supprimé » » ; Windows non vérifié |
 | Gains rapides du lot U1 (ergonomie) | `STATUS.md`, paragraphe sur l’ergonomie : « Vérifié sous Linux (e2e `ux-gains-rapides.spec.ts`, `ux-droits-sans-trace.spec.ts`, essais unitaires de U) » ; **Windows non vérifié** |
+| Synthèse « Priorités par projet », recherche et filtres sur les indicateurs (lot UI) | Intégré à l’assemblage local (branche `devin/ui-tranche-d`, tranche C du lot UI) ; vérifié par les tests automatisés du lot (essais unitaires de U) ; état non encore recopié dans STATUS.md ; **Windows non vérifié par la recette humaine** |
 
 ## Indicateurs
 
-Menu **Portefeuille**, onglet **Indicateurs** : une ligne par projet (méthode, phase, prochain jalon et date
-dépassée, budget, dépendances…). Les projets peuvent suivre des méthodes différentes : un indicateur sans objet est
-marqué « Non applicable », avec l’explication. Le tableau des projets vient en premier, puis les synthèses ; la règle
-de calcul de chaque synthèse est repliée sous « Comment est-ce calculé ? ». Dans la liste des projets, la carte d’un
-projet indique le nombre d’éléments en retard, si votre compte peut lire le portefeuille. **Chaque valeur ouvre le
-projet source** sur le bon onglet.
+Menu **Portefeuille**, onglet **Indicateurs** : la synthèse **Priorités par projet** vient en premier — une ligne
+par projet, cinq colonnes (Projet, Avancement, En retard, Blocages, Prochain jalon) pour repérer une décision sans
+lire douze colonnes. **Chaque valeur ouvre le projet source** sur le bon onglet.
+
+Au-dessus du tableau, une **recherche** (nom ou code de projet) et des **filtres par signal** — En retard, Éléments
+bloqués, Décisions en attente, Jalon dépassé, Dépassement de budget, Dépendances en conflit, chacun avec le nombre de
+projets concernés — restreignent l’affichage sans rien modifier. Le compteur reste explicite (« 3 projets affichés
+sur 12 ») et **Réinitialiser** rend la liste entière. Le détail complet (méthode, phase, risques, budget,
+dépendances, activité — une ligne par projet, douze colonnes) est replié sous **Détails par projet** ; la recherche
+et les filtres s’y appliquent aussi.
+
+![Synthèse « Priorités par projet » du portefeuille](images/ui-d-05-portefeuille-priorites.webp)
+
+Viennent ensuite les **synthèses du portefeuille**, recalculées par le noyau sur les projets retenus par le filtre du
+portefeuille (actifs, ou actifs + clôturés et archivés si la case « Inclure les projets clôturés et archivés » est
+cochée — le périmètre est écrit au-dessus des totaux ; la recherche et les filtres d’affichage ne modifient pas ces
+valeurs). La règle de calcul de chaque synthèse est repliée sous « Comment est-ce calculé ? ». Dans la liste des
+projets, la carte d’un projet indique le nombre d’éléments en retard, si votre compte peut lire le portefeuille. Un
+indicateur sans objet est marqué « Non applicable », avec l’explication.
 
 ![Portefeuille](images/f02-portefeuille.webp)
 

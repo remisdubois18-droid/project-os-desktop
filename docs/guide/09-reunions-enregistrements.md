@@ -14,6 +14,7 @@ Cas d’usage : UC-29 à UC-35. [Retour au sommaire](README.md)
 | Examiner les propositions — UC-33, UC-34 | Vérifié sous Linux (e2e `meetings.spec.ts`, `proposals.spec.ts`) |
 | Retrouver les éléments validés dans le projet — UC-35 | Vérifié sous Linux |
 | Gains rapides du lot U1 (ergonomie) | `STATUS.md`, paragraphe sur l’ergonomie : « Vérifié sous Linux (e2e `ux-gains-rapides.spec.ts`, `ux-droits-sans-trace.spec.ts`, essais unitaires de U) » ; **Windows non vérifié** |
+| Réunion en trois zones nommées « avant / pendant / après » (lot UI) | Intégré à l’assemblage local (branche `devin/ui-tranche-d`, tranche C du lot UI) ; vérifié par les tests automatisés du lot (essai unitaire `ux-reunion-avant-pendant-apres.test.ts`, zones retrouvées à l’écran par `ux-mon-travail-liste.spec.ts`) ; état non encore recopié dans STATUS.md ; **Windows non vérifié par la recette humaine** |
 
 Tout ce chapitre, hors transcription par un moteur externe, fonctionne **sans IA et sans réseau**.
 
@@ -21,6 +22,20 @@ L’entrée **Réunions** du menu latéral liste aussi, hors d’un projet, les 
 votre compte peut lire, et ouvre la réunion choisie dans son projet (voir le [chapitre 1](01-installer-demarrer.md)).
 
 ![Réunions de tous les projets](images/s-01-reunions-globales.webp)
+
+## L’écran d’une réunion : trois zones
+
+L’écran d’une réunion range ses onglets sous **trois zones nommées**, dans l’ordre du déroulement :
+
+- **Avant — préparation** : ordre du jour, dossier ;
+- **Pendant — notes** : la tenue (participants, notes, pièces jointes, propositions) ;
+- **Après — compte rendu et suites** : propositions à examiner et compte rendu.
+
+L’en-tête de la réunion résume l’essentiel sans ouvrir une zone : type, date, état, nombre de participants, marque
+« compte rendu publié », lecture seule éventuelle. Passer d’une zone à l’autre reste votre choix — aucune transition
+n’est forcée ; les noms des onglets eux-mêmes sont inchangés.
+
+![Réunion en trois zones : avant, pendant, après](images/ui-d-04-reunion-zones.webp)
 
 ## Préparer une réunion
 
