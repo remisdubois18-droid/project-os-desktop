@@ -14,8 +14,9 @@
  */
 import { z } from 'zod';
 import type { ProviderStatus } from '../../providers/status';
+import { SHARED_CONTENT_MAX_BYTES } from '../../sync/protocol';
 import type { HistoryEvent } from '../entities';
-import { noParams, type ModuleApi } from './common';
+import { FIELD_VALUES_MAX_KEYS, jsonDocumentSchema, noParams, type ModuleApi } from './common';
 
 /** Profils d'hébergement décrits par leurs faits (R-22, `COLLABORATION.md` §3.1) ; aucun n'est imposé ni recommandé. */
 export const SYNC_HOSTING_PROFILES = ['poste', 'serveur-local', 'cloud'] as const;
@@ -353,7 +354,14 @@ export const syncParams = {
   'sync.resolveConflict': z.strictObject({
     id: z.string().min(1).max(64),
     choice: z.enum(['mine', 'theirs', 'manual', 'acknowledge']),
-    values: z.record(z.string().max(200), z.unknown()).optional(),
+    /**
+     * SEC-D-7 : chaque valeur est un document JSON borné à `SHARED_CONTENT_MAX_BYTES` — au-delà, l'écriture
+     * d'arbitrage ne serait de toute façon pas partageable ; le nombre de clés suit celui des champs d'une entité.
+     */
+    values: z
+      .record(z.string().max(200), jsonDocumentSchema(SHARED_CONTENT_MAX_BYTES))
+      .refine((v) => Object.keys(v).length <= FIELD_VALUES_MAX_KEYS, `Trop de valeurs arbitrées (${FIELD_VALUES_MAX_KEYS} au plus).`)
+      .optional(),
   }),
   /**
    * Envoie les opérations en attente, puis reçoit et rejoue celles du point (sous leur compte auteur). `resend` : renvoi

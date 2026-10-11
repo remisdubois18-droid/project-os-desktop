@@ -14,7 +14,7 @@ import { z } from 'zod';
 import type { Timestamp } from '../entities';
 import type { Issue } from '../errors';
 import type { StateCategory } from '../method';
-import { idSchema, type ModuleApi } from './common';
+import { idSchema, jsonDocumentSchema, METHOD_DEFINITION_MAX_BYTES, type ModuleApi } from './common';
 
 /* ------------------------------------------------------------------ Configuration (bloc `modules.finance`) */
 
@@ -220,8 +220,11 @@ const resourceSchema = z.string().trim().min(1, 'Ressource obligatoire.').max(20
 export const financeParams = {
   /** Configuration effective du module pour la méthode du projet. */
   'finance.config': z.strictObject({ projectId: idSchema }),
-  /** Valide un bloc `modules.finance` ; avec une définition de méthode, vérifie aussi les types et champs désignés. */
-  'finance.validateConfig': z.strictObject({ block: z.unknown(), definition: z.unknown().optional() }),
+  /**
+   * Valide un bloc `modules.finance` ; avec une définition de méthode, vérifie aussi les types et champs désignés.
+   * SEC-D-7 : documents JSON bornés à la frontière ; la forme est jugée par la validation du module.
+   */
+  'finance.validateConfig': z.strictObject({ block: jsonDocumentSchema(METHOD_DEFINITION_MAX_BYTES), definition: jsonDocumentSchema(METHOD_DEFINITION_MAX_BYTES).optional() }),
   /** Budget du projet : totaux, écarts, alertes, ventilations et explications. */
   'finance.budget': z.strictObject({ projectId: idSchema }),
   /** Charge par ressource et par période, avec capacités et surcharges. */
