@@ -59,3 +59,9 @@ Coupe-circuit manuel : crÃ©er le fichier `.git/devin-local/relance/STOP` (le sup
 - [x] SEC-01 dÃ©cisions actÃ©es : C-1/C-2/C-4 = tout garder + avertir (doc + UI) ; D-4/E-6 = option de chiffrement (CH-85) ; H-4 = Electron 44.7.x (CH-84) ; G-1 = validation humaine tracÃ©e obligatoire (CH-86).
 
 - [x] CH-87 (SEC-01, dÃ©cision propriÃ©taire) : coffre chiffrÃ© applicatif sur tout poste â€” coffre Ã  mot de passe quand le trousseau OS est absent ou par choix, dÃ©claration d'un coffre existant, et acceptation de risque explicite tracÃ©e dans le journal `events` quand aucune solution n'est retenue â€” intÃ©grÃ© `9316bb07`/`6073ab7f` (revue moment C : fusion en avance directe, typecheck 0, tests coffre fusionnÃ©s 66/66).
+
+- [ ] CH-88 (audit SEC-01) : vérifier l'application **distribuée** — e2e contre `release/win-unpacked/Project OS.exe` (`PROJECT_OS_E2E_EXECUTABLE`), install NSIS isolée, aiguillages dev inopérants en empaqueté — agent SEC-PKG (worktree sec-pkg).
+- [ ] CH-89 (audit SEC-01) : exécuter `tests/qualite/` (18 specs, dont parcours deux-instances) — classer réussi/échoué/sauté/env — agent SEC-QUAL (worktree sec-qualite).
+- [ ] CH-90 (audit SEC-01) : revue cryptographique POSENC/POSVAULT + fuzz (en-têtes hostiles, troncatures, réordonnancement de blocs, oracle, force brute déverrouillage) — agent SEC-CRYPT (worktree sec-crypto).
+- [ ] CH-91 (audit SEC-01) : vérifier dans le code chaque limite documentée + inertie des extensions sous Windows à tous les points d'entrée (SEC-G-2) + delta `npm audit` post-Electron 44.7 — agent SEC-LIMIT (worktree sec-limites).
+- [ ] CH-92 (audit SEC-01) : analyse décisionnelle B-15 (auth locale) et B-16 (expiration jetons) — documents d'aide à la décision, pas de code produit — agent SEC-DECIDE (worktree sec-decisions).
