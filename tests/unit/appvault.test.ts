@@ -1,0 +1,185 @@
+/**
+ * Coffre applicatif du poste (CH-87, SEC-01, décision propriétaire) : fichier `.posvault` — enveloppe
+ * POSENC (`docs/formats/POSENC.md`, genre `vault`) dont le contenu chiffré est le JSON des secrets.
+ * États : absent, verrouillé, déverrouillé. Le mot de passe ne vit qu'en mémoire ; un mot de passe faux,
+ * une falsification ou une troncature rendent la même erreur normalisée, sans oracle.
+ */
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { isVaultLockedError } from '../../src/backend/app/secrets';
+import { AppVaultSecretStore } from '../../src/backend/app/vault';
+import { encryptPayload } from '../../src/backend/modules/backup/crypto';
+
+const dirs: string[] = [];
+afterEach(() => {
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+function dir(): string {
+  const d = mkdtempSync(join(tmpdir(), 'pos-appvault-'));
+  dirs.push(d);
+  return d;
+}
+
+const PW = 'mot-de-passe-du-coffre';
+const lockError = /coffre.*verrouill|verrouillé/i;
+const authError = /Mot de passe incorrect ou fichier modifié|endommagé|n’est pas un fichier Project OS/i;
+
+describe('coffre applicatif du poste (.posvault)', () => {
+  it('états absent → déverrouillé → verrouillé : aller-retour complet, aucune valeur en clair sur disque', () => {
+    const file = join(dir(), 'secrets.posvault');
+    const store = new AppVaultSecretStore(file);
+    expect(store.exists()).toBe(false);
+    expect(store.available()).toBe(false);
+    store.create(PW);
+    expect(store.exists()).toBe(true);
+    expect(store.available()).toBe(true);
+    store.set('providers/openai', 'sk-valeur-secrete');
+    store.set('connectors/agenda-equipe', 'mot de passe é');
+    expect(store.get('providers/openai')).toBe('sk-valeur-secrete');
+    expect(store.keys()).toEqual(['connectors/agenda-equipe', 'providers/openai']);
+    expect(store.keys('providers/')).toEqual(['providers/openai']);
+    // Le fichier ne contient ni la valeur ni le mot de passe en clair.
+    const raw = readFileSync(file);
+    expect(raw.toString('utf8')).not.toContain('sk-valeur-secrete');
+    expect(raw.toString('utf8')).not.toContain('mot de passe é');
+    expect(raw.toString('utf8')).toContain('project-os/encrypted');
+    // Persistance : une nouvelle instance est verrouillée, puis lit après déverrouillage.
+    const again = new AppVaultSecretStore(file);
+    expect(again.available()).toBe(true);
+    expect(() => again.get('providers/openai')).toThrow(lockError);
+    again.unlock(PW);
+    expect(again.get('providers/openai')).toBe('sk-valeur-secrete');
+    expect(again.delete('providers/openai')).toBe(true);
+    expect(again.get('providers/openai')).toBeNull();
+    // Verrouillage : le mot de passe n'est plus en mémoire, les opérations rendent l'erreur dédiée.
+    again.lock();
+    expect(() => again.get('providers/openai')).toThrow(lockError);
+    expect(() => again.keys()).toThrow(lockError);
+  });
+
+  it('mot de passe faux : même erreur normalisée qu’une falsification, jamais d’oracle', () => {
+    const file = join(dir(), 'secrets.posvault');
+    const store = new AppVaultSecretStore(file);
+    store.create(PW);
+    store.set('providers/openai', 'sk');
+    const locked = new AppVaultSecretStore(file);
+    let wrong: unknown;
+    try {
+      locked.unlock('autre-mot-de-passe');
+    } catch (e) {
+      wrong = e;
+    }
+    expect(wrong).toBeInstanceOf(Error);
+    expect((wrong as Error).message).toMatch(authError);
+    // Falsification du corps : exactement le même message (indiscernable d'un mot de passe faux).
+    const raw = readFileSync(file);
+    raw[raw.length - 20] = raw[raw.length - 20]! ^ 0xff;
+    writeFileSync(file, raw);
+    const tampered = new AppVaultSecretStore(file);
+    let tamperedError: unknown;
+    try {
+      tampered.unlock(PW);
+    } catch (e) {
+      tamperedError = e;
+    }
+    expect((tamperedError as Error).message).toBe((wrong as Error).message);
+  });
+
+  it('falsification, troncature, format inconnu, autre genre POSENC : toujours refusé en VALIDATION', () => {
+    const d = dir();
+    const file = join(d, 'secrets.posvault');
+    const store = new AppVaultSecretStore(file);
+    store.create(PW);
+    store.set('providers/openai', 'sk');
+    // Troncature.
+    const trunc = join(d, 'tronque.posvault');
+    writeFileSync(trunc, readFileSync(file));
+    truncateSync(trunc, 40);
+    expect(() => new AppVaultSecretStore(trunc).unlock(PW)).toThrow(authError);
+    // Contenu quelconque.
+    const garbage = join(d, 'rien.txt');
+    writeFileSync(garbage, 'ceci n’est pas un coffre');
+    expect(() => new AppVaultSecretStore(garbage).unlock(PW)).toThrow(authError);
+    // Fichier POSENC d'un autre genre (sauvegarde/export), jamais accepté comme coffre.
+    const other = join(d, 'export.posenc');
+    writeFileSync(other, encryptPayload('export', PW, Buffer.from('données')));
+    expect(() => new AppVaultSecretStore(other).unlock(PW)).toThrow(/pas un coffre|genre/i);
+  });
+
+  it('opérations verrouillées : erreur dédiée `vaultLocked`, jamais de lecture ni d’écriture', () => {
+    const file = join(dir(), 'secrets.posvault');
+    const store = new AppVaultSecretStore(file);
+    store.create(PW);
+    store.set('providers/openai', 'sk');
+    const locked = new AppVaultSecretStore(file);
+    for (const act of [() => locked.get('providers/openai'), () => locked.set('providers/x', 'y'), () => locked.delete('providers/openai'), () => locked.keys()]) {
+      let thrown: unknown;
+      try {
+        act();
+      } catch (e) {
+        thrown = e;
+      }
+      expect(isVaultLockedError(thrown), `opération ${act}`).toBe(true);
+    }
+  });
+
+  it('création sur un fichier existant : refus CONFLICT, jamais écrasé', () => {
+    const d = dir();
+    const file = join(d, 'secrets.posvault');
+    new AppVaultSecretStore(file).create(PW);
+    const before = readFileSync(file);
+    expect(() => new AppVaultSecretStore(file).create(PW)).toThrow(expect.objectContaining({ code: 'CONFLICT' }));
+    expect(readFileSync(file)).toEqual(before);
+    // Un fichier quelconque n'est pas écrasé non plus.
+    const other = join(d, 'deja-la.txt');
+    writeFileSync(other, 'précieux');
+    expect(() => new AppVaultSecretStore(other).create(PW)).toThrow(expect.objectContaining({ code: 'CONFLICT' }));
+    expect(readFileSync(other, 'utf8')).toBe('précieux');
+  });
+
+  it('clés de secrets contrôlées comme le coffre du système', () => {
+    const file = join(dir(), 'secrets.posvault');
+    const store = new AppVaultSecretStore(file);
+    store.create(PW);
+    for (const bad of ['sans-module', '../providers/x', 'Providers/x', 'providers/', 'providers/a b']) {
+      expect(() => store.set(bad, 'x')).toThrow(/Clé de secret invalide/);
+    }
+  });
+
+  it('contenu JSON du coffre non conforme : refus, jamais lu comme vide', () => {
+    const d = dir();
+    // Un coffre chiffré valable au sens POSENC mais dont le contenu n'est pas le format v1 attendu.
+    const wrong = (content: unknown) => {
+      const f = join(d, `c${Math.random().toString(36).slice(2)}.posvault`);
+      writeFileSync(f, encryptPayload('vault', PW, Buffer.from(JSON.stringify(content))));
+      return f;
+    };
+    for (const content of [{ version: 2, secrets: {} }, { secrets: {} }, { version: 1, secrets: ['a'] }, 'texte', 12]) {
+      expect(() => new AppVaultSecretStore(wrong(content)).unlock(PW)).toThrow(/illisible|inconnu|endommagé|conforme/i);
+    }
+  });
+
+  it('fichier du coffre déclaré disparu : erreur explicite, jamais vide', () => {
+    const file = join(dir(), 'secrets.posvault');
+    const store = new AppVaultSecretStore(file);
+    store.create(PW);
+    rmSync(file);
+    expect(() => store.get('providers/openai')).toThrow(/introuvable|illisible/i);
+    expect(store.exists()).toBe(false);
+    expect(store.available()).toBe(false);
+  });
+
+  it('réécriture atomique : aucun temporaire ne reste après une modification', () => {
+    const d = dir();
+    const file = join(d, 'secrets.posvault');
+    const store = new AppVaultSecretStore(file);
+    store.create(PW);
+    store.set('providers/openai', 'sk');
+    store.set('providers/mistral', 'sk2');
+    const leftovers = readdirSync(d).filter((n) => n.includes('.tmp'));
+    expect(leftovers).toEqual([]);
+    expect(store.keys()).toEqual(['providers/mistral', 'providers/openai']);
+  });
+});

@@ -247,7 +247,9 @@ export function ProviderDialog({
             <p className="muted small">Enregistrez d’abord le réglage.</p>
           ) : !current.vaultAvailable ? (
             <p className="providers-error" role="alert">
-              Le chiffrement des secrets n’est pas disponible sur ce poste : aucune clé ne peut être enregistrée (jamais en clair). Sous Linux, un trousseau (libsecret) est nécessaire.
+              Aucun coffre n’est en service sur ce poste : aucune clé ne peut être enregistrée. Ouvrez « Coffre des secrets » pour
+              créer ou déclarer un coffre chiffré — trousseau du système ou applicatif à mot de passe — ou acceptez explicitement le
+              risque « sans coffre » (choix tracé).
             </p>
           ) : (
             <>
