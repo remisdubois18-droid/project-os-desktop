@@ -30,6 +30,14 @@ export const AUTO_BACKUP_DIR = 'files/backup/auto';
 export const BACKUP_REASONS = ['manual', 'before-migration'] as const;
 export type BackupReason = (typeof BACKUP_REASONS)[number];
 
+/**
+ * Nombre maximal d'entrées déclarées dans le manifeste (SEC-E-3) : chaque entrée validée serait contrôlée puis
+ * écrite par la restauration ; un manifeste fabriqué en déclarerait des millions. La borne couvre le contenu
+ * réaliste d'un espace (objets, documents et fichiers gérés) avec une large marge — un espace courant en
+ * compte des milliers, jamais des centaines de milliers.
+ */
+export const BACKUP_MAX_ENTRIES = 200_000;
+
 const sha256Schema = z.string().regex(/^[0-9a-f]{64}$/);
 
 export const BackupEntrySchema = z.object({
@@ -69,8 +77,8 @@ export const BackupManifestSchema = z.object({
   /** Sauvegarde automatique : migrations qui allaient être appliquées. */
   pendingMigrations: z.array(z.string()),
   summary: BackupSummarySchema,
-  /** Toutes les entrées de l'archive sauf ce manifeste, avec empreinte SHA-256 du contenu. */
-  entries: z.array(BackupEntrySchema),
+  /** Toutes les entrées de l'archive sauf ce manifeste, avec empreinte SHA-256 du contenu (`BACKUP_MAX_ENTRIES`). */
+  entries: z.array(BackupEntrySchema).max(BACKUP_MAX_ENTRIES),
 });
 export type BackupManifest = z.infer<typeof BackupManifestSchema>;
 
