@@ -1,0 +1,556 @@
+/**
+ * Coffre des secrets du poste — sélection et états (CH-87, SEC-01, décision propriétaire).
+ *
+ * Un **coffre chiffré sur tout poste** : trousseau du système (`safeStorage`, coffre `secrets.json`
+ * existant) quand il existe ; sinon — ou par choix — un **coffre applicatif** `.posvault` chiffré par
+ * mot de passe (enveloppe POSENC, `docs/formats/POSVAULT.md`). L'utilisateur peut aussi **déclarer ou
+ * incorporer un coffre existant** (fichier choisi par lui, chemin gardé dans `vault.json`). Quand aucune
+ * solution n'est retenue, il peut **accepter explicitement le risque** : secrets gardés non chiffrés au
+ * repos (`secrets.plaintext.json`) et sauvegardes automatiques en clair — l'acceptation est tracée dans
+ * le journal de l'espace (`security.vault.risk_accepted` / `security.vault.risk_revoked`, par l'appelant)
+ * et dans les réglages du poste.
+ *
+ * États du coffre applicatif : absent, **verrouillé**, **déverrouillé**. Le mot de passe ne vit qu'en
+ * mémoire (jamais sur disque, dans les journaux ni dans l'espace) ; un mot de passe faux, une
+ * falsification ou une troncature rendent la même erreur normalisée POSENC — pas d'oracle. Verrouillé,
+ * les opérations de secret rendent `vaultLockedError` (`details.vaultLocked`) : déverrouillage paresseux,
+ * jamais de repli en clair.
+ *
+ * `DelegatingSecretStore` : la racine injectée partout (`ModuleContext.secrets`, `beforeMigrate`) ; les
+ * vues scoppées (`scopedSecrets`) la capturent et restent valides quand le coffre actif change en cours
+ * de session — chaque appel est routé vers le coffre courant.
+ */
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { z } from 'zod';
+import type { VaultApi, VaultStatus, VaultStatusInfo } from '../../core/contracts/api/vault';
+import { PosError } from '../../core/contracts/errors';
+import { encryptPayload, peekPosencHeader, PosencReader } from '../modules/backup/crypto';
+import type { Handlers } from '../modules/types';
+import type { Clock } from '../workspace/session';
+import { assertSecretKey, FileSecretStore, isVaultLockedError, vaultLockedError, type SecretCipher, type SecretStore } from './secrets';
+
+/* ------------------------------------------------------------------ constantes */
+
+/** Coffre applicatif par défaut, dans les réglages du poste. */
+export const DEFAULT_VAULT_FILE = 'secrets.posvault';
+/** Secrets gardés non chiffrés sous acceptation de risque tracée. */
+export const PLAINTEXT_SECRETS_FILE = 'secrets.plaintext.json';
+/** Réglage du coffre (déclaration + acceptation), dans les réglages du poste, privé 0o600. */
+export const VAULT_CONFIG_FILE = 'vault.json';
+
+/** Bornes du contenu du coffre : un coffre tient des secrets, pas des mégaoctets (revue SEC-D-7). */
+const VAULT_PAYLOAD_MAX_BYTES = 4 * 1024 * 1024;
+const VAULT_SECRETS_MAX = 5000;
+
+/* ------------------------------------------------------------------ coffre applicatif (.posvault) */
+
+interface VaultPayload {
+  version: 1;
+  secrets: Record<string, string>;
+}
+
+/** Contenu du coffre non conforme (forme, bornes, valeurs) : jamais lu comme vide, jamais réécrit. */
+const invalidVaultPayload = (path: string) =>
+  new PosError('VALIDATION', 'Le contenu du coffre n’est pas conforme au format attendu : il n’a pas été modifié.', { path });
+
+function parseVaultPayload(text: string, path: string): VaultPayload {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    throw invalidVaultPayload(path);
+  }
+  const p = raw as { version?: unknown; secrets?: unknown } | null;
+  if (p === null || typeof p !== 'object' || p.version !== 1 || p.secrets === null || typeof p.secrets !== 'object' || Array.isArray(p.secrets)) {
+    throw invalidVaultPayload(path);
+  }
+  const entries = Object.entries(p.secrets as Record<string, unknown>);
+  if (entries.length > VAULT_SECRETS_MAX) throw invalidVaultPayload(path);
+  for (const [k, v] of entries) {
+    // Même règle de clés que le coffre du système et valeurs texte seulement : autre chose n'est pas un coffre.
+    try {
+      assertSecretKey(k);
+    } catch {
+      throw invalidVaultPayload(path);
+    }
+    if (typeof v !== 'string') throw invalidVaultPayload(path);
+  }
+  return { version: 1, secrets: Object.fromEntries(entries) as Record<string, string> };
+}
+
+/**
+ * Coffre applicatif : fichier `.posvault` — enveloppe POSENC genre `vault` dont le contenu chiffré est le
+ * JSON `{ version: 1, secrets }`. États : absent, verrouillé, déverrouillé. `available()` rend vrai dès que
+ * le fichier existe — un coffre déclaré peut garder des secrets, le verrouillage se paie par l'erreur
+ * dédiée `vaultLockedError` sur chaque opération (déverrouillage paresseux ; `SecretStore.available`,
+ * contrat CH-87). Chaque opération relit le fichier (dérivation scrypt) : les secrets sont rares et la
+ * lenteur du KDF est voulue ; rien du contenu n'est gardé en mémoire hors du mot de passe.
+ */
+export class AppVaultSecretStore implements SecretStore {
+  private password: string | null = null;
+
+  constructor(readonly file: string) {}
+
+  /** Le fichier du coffre existe-t-il (déclaré ou créé puis disparu : `false`). */
+  exists(): boolean {
+    return existsSync(this.file);
+  }
+
+  get locked(): boolean {
+    return this.password === null;
+  }
+
+  /** Un coffre déclaré peut garder des secrets, y compris verrouillé (voir l'en-tête du fichier). */
+  available(): boolean {
+    return this.exists();
+  }
+
+  /** Crée le coffre (refus `CONFLICT` si le fichier existe — jamais réécrit) et le déverrouille. */
+  create(password: string): void {
+    if (existsSync(this.file)) {
+      throw new PosError('CONFLICT', 'Un fichier existe déjà à cet emplacement : rien n’a été écrasé.', { path: this.file });
+    }
+    this.writePayload({ version: 1, secrets: {} }, password);
+    this.password = password;
+  }
+
+  /** Déverrouille : mot de passe faux = falsification, une seule erreur normalisée POSENC. */
+  unlock(password: string): void {
+    this.readPayload(password);
+    this.password = password;
+  }
+
+  /** Verrouille : le mot de passe n'est plus en mémoire. */
+  lock(): void {
+    this.password = null;
+  }
+
+  private requirePassword(): string {
+    if (this.password === null) throw vaultLockedError();
+    return this.password;
+  }
+
+  private requireFile(): void {
+    if (!this.exists()) {
+      throw new PosError('NOT_FOUND', 'Le fichier du coffre déclaré est introuvable : il a peut-être été déplacé ou supprimé. Déclarez son nouvel emplacement ou retirez la déclaration.', { path: this.file });
+    }
+  }
+
+  /** `NOT_FOUND` de la couche POSENC dit « sauvegarde » : le message du coffre nomme le bon objet. */
+  private openReader(password: string): PosencReader {
+    try {
+      return PosencReader.openSync(this.file, { password });
+    } catch (e) {
+      if (PosError.is(e) && e.code === 'NOT_FOUND') {
+        throw new PosError('NOT_FOUND', 'Le fichier du coffre est introuvable ou illisible : il a peut-être été déplacé ou supprimé.', { path: this.file });
+      }
+      throw e;
+    }
+  }
+
+  private readPayload(password: string): VaultPayload {
+    const reader = this.openReader(password);
+    try {
+      if (reader.header.kind !== 'vault') {
+        throw new PosError('VALIDATION', 'Ce fichier chiffré n’est pas un coffre Project OS : déclarez un fichier « .posvault ».', { path: this.file });
+      }
+      if (reader.size > VAULT_PAYLOAD_MAX_BYTES) throw invalidVaultPayload(this.file);
+      return parseVaultPayload(reader.readAt(0, reader.size).toString('utf8'), this.file);
+    } finally {
+      reader.close();
+    }
+  }
+
+  private writePayload(payload: VaultPayload, password: string): void {
+    const text = JSON.stringify(payload);
+    if (Buffer.byteLength(text, 'utf8') > VAULT_PAYLOAD_MAX_BYTES) {
+      throw new PosError('VALIDATION', 'Le coffre dépasse la taille attendue : écriture refusée, rien n’a été modifié.', { path: this.file });
+    }
+    mkdirSync(dirname(this.file), { recursive: true, mode: 0o700 });
+    const tmp = `${this.file}.tmp-${process.pid}`;
+    try {
+      writeFileSync(tmp, encryptPayload('vault', password, Buffer.from(text, 'utf8')), { mode: 0o600 });
+      chmodSync(tmp, 0o600);
+      renameSync(tmp, this.file);
+    } catch (e) {
+      rmSync(tmp, { force: true });
+      throw e;
+    }
+  }
+
+  set(key: string, value: string): void {
+    assertSecretKey(key);
+    this.requireFile();
+    const password = this.requirePassword();
+    const payload = this.readPayload(password);
+    payload.secrets[key] = value;
+    this.writePayload(payload, password);
+  }
+
+  get(key: string): string | null {
+    assertSecretKey(key);
+    this.requireFile();
+    const password = this.requirePassword();
+    return this.readPayload(password).secrets[key] ?? null;
+  }
+
+  delete(key: string): boolean {
+    assertSecretKey(key);
+    this.requireFile();
+    const password = this.requirePassword();
+    const payload = this.readPayload(password);
+    if (!(key in payload.secrets)) return false;
+    delete payload.secrets[key];
+    this.writePayload(payload, password);
+    return true;
+  }
+
+  keys(prefix = ''): string[] {
+    this.requireFile();
+    const password = this.requirePassword();
+    return Object.keys(this.readPayload(password).secrets)
+      .filter((k) => k.startsWith(prefix))
+      .sort();
+  }
+}
+
+/* ------------------------------------------------------------------ coffre délégué et repli */
+
+/** Coffre racine injecté partout : route chaque appel vers le coffre actif courant (changement en session). */
+export class DelegatingSecretStore implements SecretStore {
+  constructor(public current: SecretStore) {}
+  available(): boolean {
+    return this.current.available();
+  }
+  set(key: string, value: string): void {
+    this.current.set(key, value);
+  }
+  get(key: string): string | null {
+    return this.current.get(key);
+  }
+  delete(key: string): boolean {
+    return this.current.delete(key);
+  }
+  keys(prefix?: string): string[] {
+    return this.current.keys(prefix);
+  }
+}
+
+/** Chiffrement « identité » : le stockage en clair n'existe que sous acceptation de risque tracée. */
+const plaintextCipher = (): SecretCipher => ({
+  available: () => true,
+  encrypt: (plain) => Buffer.from(plain, 'utf8'),
+  decrypt: (encrypted) => encrypted.toString('utf8'),
+});
+
+/**
+ * Aucun coffre en service (ni OS, ni applicatif, ni acceptation) : les écritures sont refusées avec un
+ * message qui guide vers le choix — jamais d'écriture en clair silencieuse ; lectures et liste vides.
+ * Sert aussi de trousseau OS « absente » (aiguillage de développement `PROJECT_OS_NO_KEYRING`).
+ */
+export const refusedSecrets = (): SecretStore => ({
+  available: () => false,
+  set: () => {
+    throw new PosError(
+      'UNSUPPORTED',
+      'Aucun coffre chiffré n’est en service sur ce poste : créez ou déclarez un coffre applicatif dans « Coffre des secrets », ou acceptez explicitement le risque « sans coffre » (choix tracé dans le journal). Rien n’a été enregistré.',
+    );
+  },
+  get: () => null,
+  delete: () => false,
+  keys: () => [],
+});
+
+/* ------------------------------------------------------------------ réglage persisté (vault.json) */
+
+const VaultConfigSchema = z.object({
+  version: z.literal(1),
+  vault: z.object({ kind: z.literal('app-vault'), path: z.string() }).nullable(),
+  risk: z.object({ acceptedAt: z.string() }).nullable(),
+});
+type VaultConfig = z.infer<typeof VaultConfigSchema>;
+const VAULT_CONFIG_DEFAULTS: VaultConfig = { version: 1, vault: null, risk: null };
+
+/** État du coffre tel que le crochet `beforeMigrate` le consomme (`BeforeMigrateInput.vault`, CH-87). */
+export interface VaultAvailability {
+  /** Coffre chiffré prêt (trousseau OS ou applicatif déverrouillé) : la clé d'espace y est gardée. */
+  usable: boolean;
+  /** Coffre applicatif déclaré mais verrouillé : l'opération rend l'erreur « verrouillé », jamais le repli. */
+  locked: boolean;
+  /** Acceptation tracée en vigueur : le repli en clair est permis et journalisé. */
+  riskAccepted: boolean;
+}
+
+export interface VaultManagerOptions {
+  settingsDir: string;
+  /** Coffre du système (safeStorage ou équivalent de test) : le « trousseau OS » de l'interface. */
+  osStore: SecretStore;
+  clock?: Clock;
+}
+
+export class VaultManager {
+  /** Racine injectée partout (`scopedSecrets`) : suit le coffre actif. */
+  readonly store: DelegatingSecretStore;
+  private readonly configFile: string;
+  private readonly plaintext: FileSecretStore;
+  private readonly refused = refusedSecrets();
+  private config: VaultConfig;
+  private appVault: AppVaultSecretStore | null = null;
+
+  constructor(private readonly opts: VaultManagerOptions) {
+    this.configFile = join(opts.settingsDir, VAULT_CONFIG_FILE);
+    this.plaintext = new FileSecretStore(join(opts.settingsDir, PLAINTEXT_SECRETS_FILE), plaintextCipher());
+    this.config = this.loadConfig();
+    if (this.config.vault !== null) this.appVault = new AppVaultSecretStore(this.config.vault.path);
+    this.store = new DelegatingSecretStore(this.activeStore());
+  }
+
+  private now(): string {
+    return (this.opts.clock ?? (() => new Date()))().toISOString();
+  }
+
+  private loadConfig(): VaultConfig {
+    if (!existsSync(this.configFile)) return structuredClone(VAULT_CONFIG_DEFAULTS);
+    try {
+      const parsed = VaultConfigSchema.safeParse(JSON.parse(readFileSync(this.configFile, 'utf8')));
+      return parsed.success ? parsed.data : structuredClone(VAULT_CONFIG_DEFAULTS);
+    } catch {
+      return structuredClone(VAULT_CONFIG_DEFAULTS);
+    }
+  }
+
+  private saveConfig(): void {
+    mkdirSync(dirname(this.configFile), { recursive: true, mode: 0o700 });
+    const tmp = `${this.configFile}.tmp-${process.pid}`;
+    try {
+      writeFileSync(tmp, JSON.stringify(this.config, null, 2), { encoding: 'utf8', mode: 0o600 });
+      chmodSync(tmp, 0o600);
+      renameSync(tmp, this.configFile);
+    } catch (e) {
+      rmSync(tmp, { force: true });
+      throw e;
+    }
+  }
+
+  /** Coffre actif : applicatif déclaré (verrouillé ou non), sinon trousseau OS, sinon clair accepté, sinon refus. */
+  private activeStore(): SecretStore {
+    if (this.appVault !== null) return this.appVault;
+    if (this.opts.osStore.available()) return this.opts.osStore;
+    if (this.config.risk !== null) return this.plaintext;
+    return this.refused;
+  }
+
+  private refresh(): void {
+    this.store.current = this.activeStore();
+  }
+
+  status(): VaultStatusInfo {
+    const status: VaultStatus =
+      this.appVault !== null
+        ? this.appVault.locked
+          ? 'app-vault-locked'
+          : 'app-vault-unlocked'
+        : this.opts.osStore.available()
+          ? 'os-keyring'
+          : this.config.risk !== null
+            ? 'risk-accepted'
+            : 'none';
+    let plaintextKeys: number;
+    try {
+      plaintextKeys = this.plaintext.keys().length;
+    } catch {
+      plaintextKeys = -1; // fichier en clair illisible : signalé par la valeur sentinelle, jamais relu comme vide.
+    }
+    return {
+      status,
+      osKeyring: this.opts.osStore.available(),
+      vaultPath: this.config.vault?.path ?? null,
+      vaultExists: this.appVault?.exists() ?? false,
+      riskAcceptedAt: this.config.risk?.acceptedAt ?? null,
+      plaintextKeys,
+    };
+  }
+
+  /** État du coffre consommé par `beforeMigrate` (module `backup`, CH-87). */
+  state(): VaultAvailability {
+    const s = this.status().status;
+    return { usable: s === 'os-keyring' || s === 'app-vault-unlocked', locked: s === 'app-vault-locked', riskAccepted: s === 'risk-accepted' };
+  }
+
+  /** Crée un coffre applicatif (fichier `.posvault`), le déclare et le garde déverrouillé. */
+  create(params: { path?: string; password: string; migratePlaintext?: boolean }): VaultStatusInfo {
+    if (this.appVault !== null) {
+      throw new PosError('VALIDATION', 'Un coffre applicatif est déjà déclaré : retirez-le d’abord (« Retirer la déclaration »), ou déverrouillez-le.', { vaultPath: this.config.vault?.path });
+    }
+    const target = resolve(params.path ?? join(this.opts.settingsDir, DEFAULT_VAULT_FILE));
+    const store = new AppVaultSecretStore(target);
+    store.create(params.password); // CONFLICT si le fichier existe : jamais écrasé.
+    this.appVault = store;
+    this.config = { ...this.config, vault: { kind: 'app-vault', path: target } };
+    this.saveConfig();
+    this.refresh();
+    let migratedKeys = 0;
+    if (params.migratePlaintext) migratedKeys = this.migratePlaintextInto(store);
+    return { ...this.status(), migratedKeys };
+  }
+
+  /** Incorpore un coffre existant choisi par l'utilisateur (déverrouillage à part, `vault.unlock`). */
+  declare(params: { path: string }): VaultStatusInfo {
+    if (this.appVault !== null) {
+      throw new PosError('VALIDATION', 'Un coffre applicatif est déjà déclaré : retirez-le d’abord (« Retirer la déclaration »).', { vaultPath: this.config.vault?.path });
+    }
+    const target = resolve(params.path);
+    if (!existsSync(target)) {
+      throw new PosError('NOT_FOUND', 'Le fichier indiqué est introuvable : choisissez un fichier coffre « .posvault » existant.', { path: target });
+    }
+    let kind: string | null = null;
+    try {
+      kind = peekPosencHeader(target)?.kind ?? null;
+    } catch (e) {
+      throw new PosError('VALIDATION', `Ce fichier n’est pas un coffre Project OS lisible : ${e instanceof Error ? e.message : String(e)}`, { path: target });
+    }
+    if (kind !== 'vault') {
+      throw new PosError('VALIDATION', 'Ce fichier n’est pas un coffre Project OS (« .posvault ») : déclarez un coffre créé par l’application.', { path: target });
+    }
+    this.appVault = new AppVaultSecretStore(target);
+    this.config = { ...this.config, vault: { kind: 'app-vault', path: target } };
+    this.saveConfig();
+    this.refresh();
+    return this.status();
+  }
+
+  /** Déverrouille le coffre applicatif déclaré (erreur normalisée si le mot de passe est faux). */
+  unlock(params: { password: string }): VaultStatusInfo {
+    if (this.appVault === null) {
+      throw new PosError('VALIDATION', 'Aucun coffre applicatif n’est déclaré : créez-en un ou déclarez un fichier « .posvault » d’abord.');
+    }
+    this.appVault.unlock(params.password);
+    this.refresh();
+    return this.status();
+  }
+
+  /** Verrouille le coffre applicatif : le mot de passe n'est plus en mémoire. */
+  lock(): VaultStatusInfo {
+    this.appVault?.lock();
+    this.refresh();
+    return this.status();
+  }
+
+  /** Retire la déclaration du coffre applicatif (le fichier n'est pas touché). */
+  forget(): VaultStatusInfo {
+    this.appVault = null;
+    if (this.config.vault !== null) {
+      this.config = { ...this.config, vault: null };
+      this.saveConfig();
+    }
+    this.refresh();
+    return this.status();
+  }
+
+  /**
+   * Acceptation explicite du risque « sans coffre chiffré » (tracée ici dans `vault.json`, et dans le
+   * journal de l'espace par le gestionnaire `vault.acceptRisk`). Refusée quand un coffre chiffré est
+   * utilisable ou déclaré : elle serait sans objet. Idempotente (une seule trace).
+   */
+  acceptRisk(): { status: VaultStatusInfo; recorded: boolean; acceptedAt: string } {
+    if (this.config.risk !== null) return { status: this.status(), recorded: false, acceptedAt: this.config.risk.acceptedAt };
+    if (this.appVault !== null || this.opts.osStore.available()) {
+      throw new PosError('VALIDATION', 'Un coffre chiffré est disponible ou déclaré sur ce poste : l’acceptation du risque « sans coffre » est sans objet.');
+    }
+    const acceptedAt = this.now();
+    this.config = { ...this.config, risk: { acceptedAt } };
+    this.saveConfig();
+    this.refresh();
+    return { status: this.status(), recorded: true, acceptedAt };
+  }
+
+  /**
+   * Retire l'acceptation du risque (tracée par le gestionnaire `vault.revokeRisk`) et coupe le stockage en
+   * clair : `migrate` — les secrets gardés en clair sont copiés dans le coffre actif (refus s'il n'est pas
+   * déverrouillé) puis leur fichier est supprimé ; `delete` — supprimés sans copie.
+   */
+  revokeRisk(params: { plaintext: 'migrate' | 'delete' }): { status: VaultStatusInfo; migratedKeys: number; deletedFile: boolean } {
+    if (this.config.risk === null) {
+      throw new PosError('VALIDATION', 'Aucune acceptation du risque « sans coffre » n’est en vigueur sur ce poste.');
+    }
+    let migratedKeys = 0;
+    let deletedFile = false;
+    if (params.plaintext === 'migrate') {
+      const target = this.appVault !== null ? (this.appVault.locked ? null : this.appVault) : this.opts.osStore.available() ? this.opts.osStore : null;
+      if (target === null) {
+        throw new PosError('VALIDATION', 'La migration demande un coffre déverrouillé : déverrouillez ou créez un coffre d’abord, ou choisissez « Supprimer les secrets en clair ».');
+      }
+      migratedKeys = this.migratePlaintextInto(target);
+      deletedFile = true;
+    } else if (existsSync(this.plaintext.file)) {
+      rmSync(this.plaintext.file);
+      deletedFile = true;
+    }
+    this.config = { ...this.config, risk: null };
+    this.saveConfig();
+    this.refresh();
+    return { status: this.status(), migratedKeys, deletedFile };
+  }
+
+  /** Copie les secrets gardés en clair vers `target` puis supprime leur fichier (jamais sur échec partiel). */
+  private migratePlaintextInto(target: SecretStore): number {
+    const keys = this.plaintext.keys(); // fichier illisible : erreur explicite, rien n'est supprimé ni copié.
+    let done = 0;
+    for (const k of keys) {
+      const v = this.plaintext.get(k);
+      if (v !== null) {
+        target.set(k, v);
+        done += 1;
+      }
+    }
+    if (existsSync(this.plaintext.file)) rmSync(this.plaintext.file);
+    return done;
+  }
+
+  /** Fin de session applicative : le mot de passe du coffre applicatif n'est plus en mémoire. */
+  dispose(): void {
+    this.appVault?.lock();
+  }
+}
+
+/* ------------------------------------------------------------------ gestionnaires d'API `vault.*` */
+
+/**
+ * Gestionnaires `vault.*` (CH-87) : construits par `BackendApp` (le coffre appartient à l'application,
+ * pas à un module) ; `record` inscrit l'événement d'espace quand une session est ouverte — l'acceptation
+ * du risque et sa révocation sont tracées au journal (`security.vault.*`).
+ */
+export function createVaultHandlers(vault: VaultManager, record: (action: string, data?: Record<string, unknown>) => void): Handlers<keyof VaultApi & string> {
+  return {
+    'vault.status': () => vault.status(),
+    'vault.create': (p) => vault.create(p),
+    'vault.declare': (p) => vault.declare(p),
+    'vault.unlock': (p) => vault.unlock(p),
+    'vault.lock': () => vault.lock(),
+    'vault.forget': () => vault.forget(),
+    'vault.acceptRisk': () => {
+      const r = vault.acceptRisk();
+      if (r.recorded) {
+        record('security.vault.risk_accepted', {
+          acceptedAt: r.acceptedAt,
+          summary: 'Acceptation explicite du risque « sans coffre chiffré » sur ce poste : les secrets sont gardés non chiffrés au repos et les sauvegardes automatiques sont écrites en clair, jusqu’à révocation.',
+        });
+      }
+      return r.status;
+    },
+    'vault.revokeRisk': (p) => {
+      const r = vault.revokeRisk(p);
+      record('security.vault.risk_revoked', {
+        plaintext: p.plaintext,
+        migratedKeys: r.migratedKeys,
+        deletedFile: r.deletedFile,
+        summary:
+          p.plaintext === 'migrate'
+            ? `Retrait de l’acceptation du risque « sans coffre » : ${r.migratedKeys} secret(s) en clair migré(s) vers le coffre, fichier en clair supprimé.`
+            : 'Retrait de l’acceptation du risque « sans coffre » : les secrets gardés en clair ont été supprimés.',
+      });
+      return r.status;
+    },
+  };
+}

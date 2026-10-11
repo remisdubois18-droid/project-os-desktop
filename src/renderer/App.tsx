@@ -7,6 +7,7 @@ import { ToastProvider } from './components/toast';
 import { OpeningOverlay } from './shell/OpeningOverlay';
 import { Welcome } from './shell/Welcome';
 import { WorkspaceLayout } from './shell/WorkspaceLayout';
+import { VaultGate } from './features/vault/VaultGate';
 
 export function App() {
   const [workspace, setWorkspace] = useState<WorkspaceInfo | null | undefined>(undefined);
@@ -69,6 +70,9 @@ export function App() {
     <ToastProvider>
       {/* Écran courant rendu inerte pendant une ouverture qui met l'espace à jour (EC-25), sans être démonté. */}
       <div className="app-content" inert={!!opening}>
+        {/* Coffre du poste (CH-87) : bannière des états qui demandent attention + déverrouillage
+            paresseux, à l'accueil comme dans l'espace. */}
+        <VaultGate />
         {workspace === undefined ? (
           <main className="center-page">
             <Spinner label="Ouverture…" />

@@ -1,0 +1,199 @@
+/**
+ * Coffre des secrets du poste (CH-87, SEC-01, décision propriétaire) — intégration : `vault.*` par
+ * l'API réelle, journal de l'espace (`security.vault.*`), sauvegarde automatique avant migration
+ * conditionnée à l'état du coffre (chiffrée, erreur « verrouillé », échec « coffre requis », repli en
+ * clair tracé seulement sous acceptation).
+ */
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { BackendApp } from '../../src/backend/app/backend-app';
+import { MemorySecretStore, isVaultLockedError, type SecretStore } from '../../src/backend/app/secrets';
+import { refusedSecrets, VaultManager } from '../../src/backend/app/vault';
+import { BACKEND_MODULES } from '../../src/backend/modules/registry';
+import type { BackendModule } from '../../src/backend/modules/types';
+import { peekPosencHeader } from '../../src/backend/modules/backup/crypto';
+
+const PW = 'mot-de-passe-de-test';
+
+const roots: string[] = [];
+const apps: BackendApp[] = [];
+afterEach(() => {
+  for (const a of apps.splice(0)) a.dispose();
+  for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true, maxRetries: 3 });
+});
+
+function root(): string {
+  const r = mkdtempSync(join(tmpdir(), 'pos-vault-'));
+  roots.push(r);
+  return r;
+}
+
+/** Poste simulé : `osStore` partagé entre instances (comme le fichier de production). */
+function makeApp(r: string, installation: string, opts: { osStore: SecretStore; modules?: BackendModule[] }): { app: BackendApp; vault: VaultManager; settingsDir: string } {
+  const settingsDir = join(r, `reglages-${installation}`);
+  const vault = new VaultManager({ settingsDir, osStore: opts.osStore });
+  const app = new BackendApp({
+    settingsDir,
+    appName: 'Project OS',
+    appVersion: '0.0.0-test',
+    platform: process.platform,
+    desktop: false,
+    defaultWorkspacesDir: join(r, 'espaces'),
+    defaultUserName: 'Testeur',
+    modules: opts.modules ?? BACKEND_MODULES,
+    vault,
+  });
+  apps.push(app);
+  return { app, vault, settingsDir };
+}
+
+/** Module factice qui ajoute une migration en attente : déclenche la sauvegarde automatique à l'ouverture. */
+const demo: BackendModule = {
+  id: 'demo',
+  migrations: [{ id: 'demo.0001_table', description: 'table de démonstration', up: (db) => db.exec('CREATE TABLE demo_x (id TEXT)') }],
+};
+
+const actions = async (app: BackendApp) => (await app.call('history.list', { limit: 1000 })).map((e) => e.action);
+
+describe('coffre du poste : états et opérations vault.*', () => {
+  it('trousseau OS en service : statut os-keyring, les vues des modules gardent les secrets', async () => {
+    const r = root();
+    const os = new MemorySecretStore();
+    const { app } = makeApp(r, 'p1', { osStore: os });
+    expect(await app.call('vault.status')).toMatchObject({ status: 'os-keyring', osKeyring: true, vaultPath: null });
+    // Acceptation sans objet tant qu'un coffre chiffré est utilisable.
+    await expect(app.call('vault.acceptRisk')).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+
+  it('aucun coffre : statut none, écritures de secrets refusées, puis acceptation tracée en vigueur', async () => {
+    const r = root();
+    const { app } = makeApp(r, 'p1', { osStore: refusedSecrets() });
+    expect(await app.call('vault.status')).toMatchObject({ status: 'none', osKeyring: false });
+    const accepted = await app.call('vault.acceptRisk');
+    expect(accepted.status).toBe('risk-accepted');
+    expect(accepted.riskAcceptedAt).not.toBeNull();
+    // L'acceptation persiste dans les réglages du poste (vault.json) : une nouvelle instance la retrouve.
+    app.dispose();
+    const { app: again } = makeApp(r, 'p1', { osStore: refusedSecrets() });
+    expect((await again.call('vault.status')).status).toBe('risk-accepted');
+    // Révocation tracée : secrets en clair supprimés, coffre requis à nouveau.
+    const revoked = await again.call('vault.revokeRisk', { plaintext: 'delete' });
+    expect(revoked.status).toBe('none');
+  });
+
+  it('acceptation et révocation tracées au journal de l’espace ouvert', async () => {
+    const r = root();
+    const { app } = makeApp(r, 'p1', { osStore: refusedSecrets() });
+    await app.call('workspace.create', { directory: join(r, 'espaces', 'e'), name: 'E' });
+    await app.call('vault.acceptRisk');
+    // Deuxième appel : idempotent, une seule trace.
+    await app.call('vault.acceptRisk');
+    await app.call('vault.revokeRisk', { plaintext: 'delete' });
+    const seen = await actions(app);
+    expect(seen.filter((a) => a === 'security.vault.risk_accepted')).toHaveLength(1);
+    expect(seen).toContain('security.vault.risk_revoked');
+  });
+
+  it('acceptation sans espace ouvert : l’événement est inscrit au journal du premier espace ouvert ensuite', async () => {
+    const r = root();
+    const { app } = makeApp(r, 'p1', { osStore: refusedSecrets() });
+    await app.call('vault.acceptRisk'); // aucun espace ouvert : l'événement attend
+    await app.call('workspace.create', { directory: join(r, 'espaces', 'e'), name: 'E' });
+    expect(await actions(app)).toContain('security.vault.risk_accepted');
+  });
+
+  it('coffre applicatif : création, verrouillage/déverrouillage, déclaration sur un autre poste', async () => {
+    const r = root();
+    const { app } = makeApp(r, 'p1', { osStore: refusedSecrets() });
+    const created = await app.call('vault.create', { password: PW });
+    expect(created.status).toBe('app-vault-unlocked');
+    const vaultPath = created.vaultPath!;
+    expect(vaultPath.endsWith('.posvault')).toBe(true);
+    expect(existsSync(vaultPath)).toBe(true);
+    expect(peekPosencHeader(vaultPath)?.kind).toBe('vault');
+    // Verrouillage : l'état le dit, et une opération de secret rendrait l'erreur dédiée.
+    expect((await app.call('vault.lock')).status).toBe('app-vault-locked');
+    // Mot de passe faux : erreur normalisée, pas d'oracle.
+    await expect(app.call('vault.unlock', { password: 'faux-mot-de-passe' })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect((await app.call('vault.unlock', { password: PW })).status).toBe('app-vault-unlocked');
+    // Déclaration du même fichier sur un autre poste : coffre « incorporé », à déverrouiller.
+    const { app: other } = makeApp(r, 'p2', { osStore: refusedSecrets() });
+    const declared = await other.call('vault.declare', { path: vaultPath });
+    expect(declared.status).toBe('app-vault-locked');
+    expect(declared.vaultPath).toBe(vaultPath);
+    expect((await other.call('vault.unlock', { password: PW })).status).toBe('app-vault-unlocked');
+    // Retrait de la déclaration : le fichier n'est pas touché.
+    expect((await other.call('vault.forget')).status).toBe('none');
+    expect(existsSync(vaultPath)).toBe(true);
+  });
+});
+
+describe('sauvegarde automatique avant migration : l’état du coffre tranche (CH-87)', () => {
+  const prepare = async (r: string) => {
+    const dir = join(r, 'espaces', 'e');
+    const { app } = makeApp(r, 'p1', { osStore: new MemorySecretStore() });
+    await app.call('workspace.create', { directory: dir, name: 'E' });
+    app.dispose();
+    return dir;
+  };
+
+  it('aucun coffre et pas d’acceptation : l’ouverture échoue explicitement (vaultRequired), rien n’est modifié', async () => {
+    const r = root();
+    const dir = await prepare(r);
+    const { app } = makeApp(r, 'p1', { osStore: refusedSecrets(), modules: [...BACKEND_MODULES, demo] });
+    await expect(app.call('workspace.open', { directory: dir })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      details: expect.objectContaining({ vaultRequired: true }),
+    });
+    expect(app.currentSession).toBeNull();
+    expect(existsSync(join(dir, 'files', 'backup'))).toBe(false);
+    // Pas d'écriture en clair silencieuse : aucune sauvegarde produite.
+  });
+
+  it('repli en clair seulement sous acceptation tracée : archive en clair, journal de l’espace noté', async () => {
+    const r = root();
+    const dir = await prepare(r);
+    const { app } = makeApp(r, 'p1', { osStore: refusedSecrets(), modules: [...BACKEND_MODULES, demo] });
+    await app.call('vault.acceptRisk');
+    const info = await app.call('workspace.open', { directory: dir });
+    expect(info.modules).toContain('demo');
+    const autos = await app.call('backup.listAutomatic');
+    expect(autos).toHaveLength(1);
+    expect(autos[0]!.encrypted).toBe(false);
+    const seen = await actions(app);
+    expect(seen).toContain('security.vault.cleartext_backup');
+    expect(seen).toContain('security.vault.risk_accepted');
+  });
+
+  it('coffre applicatif verrouillé : erreur dédiée vaultLocked (déverrouillage paresseux), jamais le repli', async () => {
+    const r = root();
+    const dir = await prepare(r);
+    const { app } = makeApp(r, 'p1', { osStore: refusedSecrets() });
+    await app.call('vault.create', { password: PW });
+    await app.call('vault.lock');
+    app.dispose();
+    const { app: again } = makeApp(r, 'p1', { osStore: refusedSecrets(), modules: [...BACKEND_MODULES, demo] });
+    await expect(again.call('workspace.open', { directory: dir }).catch((e) => {
+      expect(isVaultLockedError(e)).toBe(true);
+      throw e;
+    })).rejects.toMatchObject({ code: 'VALIDATION', details: expect.objectContaining({ vaultLocked: true }) });
+    expect(again.currentSession).toBeNull();
+    expect(existsSync(join(dir, 'files', 'backup'))).toBe(false);
+    // Déverrouillé : l'ouverture réussit et la clé de la sauvegarde vit dans le coffre applicatif.
+    await again.call('vault.unlock', { password: PW });
+    const info = await again.call('workspace.open', { directory: dir });
+    expect(info.modules).toContain('demo');
+    const autos = await again.call('backup.listAutomatic');
+    expect(autos).toHaveLength(1);
+    expect(autos[0]!.encrypted).toBe(true);
+    // L'archive se ré-inspecte par la clé résolue dans le coffre (resolveKey), sans mot de passe.
+    const inspected = await again.call('backup.inspect', { path: autos[0]!.path });
+    expect(inspected.valid).toBe(true);
+    // La clé est gardée dans le coffre applicatif, pas en clair ni dans le trousseau simulé.
+    const probe = new VaultManager({ settingsDir: join(r, 'reglages-p1'), osStore: refusedSecrets() });
+    probe.unlock({ password: PW });
+    expect(probe.status().status).toBe('app-vault-unlocked');
+  });
+});
