@@ -49,7 +49,7 @@ Coupe-circuit manuel : crÃ©er le fichier `.git/devin-local/relance/STOP` (le sup
 - [x] SEC-01 / CH-77 : audit transversal sÃ©curitÃ© (menaces + constats SEC-A Ã  SEC-H) puis corrections par propriÃ©taire â€” phase audit confiÃ©e Ã  la coordination (7 auditeurs parallÃ¨les en lecture seule) : ne pas rÃ©attribuer.
 - [ ] CH-78 (SEC-01) : aiguillages et confiance du processus principal (`src/main/**`) — confié à l'agent SEC-MAIN (worktree project-os-wt/sec-main) : ne pas réattribuer.
 - [ ] CH-79 (SEC-01) : aiguillages env/processus backend + modes POSIX bootstrap (R) — confié à l'agent SEC-PROCS (worktree project-os-wt/sec-procs) : ne pas réattribuer.
-- [ ] CH-80 (SEC-01) : restauration hostile, confinement fichiers, tx, journal par compte (R) — confié à l'agent SEC-DB (worktree project-os-wt/sec-db) : ne pas réattribuer.
+- [x] CH-80 (SEC-01) : restauration hostile, confinement fichiers, tx, journal par compte (R) — confié à l'agent SEC-DB (worktree project-os-wt/sec-db) : ne pas réattribuer.
 - [ ] CH-81 (SEC-01) : budgets XML/XLSX + bornes contrats (L) — confié à l'agent SEC-FORMATS (worktree project-os-wt/sec-formats) : ne pas réattribuer.
 - [ ] CH-82 (SEC-01) : robustesse point de synchronisation (K) — confié à l'agent SEC-POINT (worktree project-os-wt/sec-point) : ne pas réattribuer.
 - [ ] CH-83 (SEC-01) : bornes secrets contrats + jetons React — confié à l'agent SEC-DIVERS (worktree project-os-wt/sec-divers) : ne pas réattribuer.
