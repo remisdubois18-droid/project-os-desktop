@@ -190,6 +190,12 @@ Livré `26ca2989` sur `devin/ui-tranche-b1` :
 - **verify complet sur l'assemblage final** (`%TEMP%\verify-final.log`) : **3344 tests unitaires/intégration réussis, 72 ignorés** (342 fichiers / 5 fichiers ignorés) ; **e2e 117 réussis / 1 échoué / 1 ignoré** — l'échec unique `extensions-applied` était une assertion de visibilité stricte (ratio 1) devenue trop juste face au cadre de défilement `.table-wrap` d'UI-12 : réalignée (défilement centré, même intention de capture, assertion inchangée — `7185f756`), repassée verte isolément 3/3. Bilan e2e corrigé : **118/118 attendu vert** ;
 - limites : WCAG complète non revendiquée ; aperçus UI-08 non repliés (ci-dessus) ; e2e `ux-mon-travail-liste` restant à écrire (tranche D) ; relance du verify complet après `7185f756` non exécutée (spec concernée rejouée verte isolément).
 
+### Tranche D (CH-76) — livrée et fusionnée, 2026-10-11
+
+- **CH-76** `39ade659` : panneau de premier choix compacté (modèles en ligne, aperçus `<details>` repliés, « Décider plus tard » en en-tête — 189 px mesurés en e2e vs ~500, garde-fou <280 px dans la spec) ; e2e `ux-mon-travail-liste` 3/3 couvrant UI-09 (dialogue complet, recherche, filtre, compteur, navigation, captures UI-16) ; cahier UI-15 rédigé pour L (`docs/ergonomie/CAHIER_UI15_DOCUMENTS_STUDIO.md`, moment B exigé avant réalisation) ; guide utilisateur + 5 captures webp à jour ; protocole de recette `docs/coordination/recette/RECETTE_UI_LOT.md` (R01–R16 + limites L1–L9) **préparé, non exécuté** ;
+- assemblage : 231/231 unit-web, tsc web 0, frontières conformes, e2e ciblés 8/8 (ux-mon-travail-liste, ux-personnalisation, kanban-scroll, ux-six-familles, copie-partielle) ;
+- le lot UI est inscrit dans STATUS.md (ligne de session) ; la recette humaine R01–R16 + les limites visuelles L1–L9 restent à exécuter à la main — jamais revendiquées.
+
 ## Vague 3 — 2026-10-08 05:48Z (11 agents natifs en parallèle)
 
 Assemblage de référence `0dfc8e88` (devin/preparation-locale, verify ~3 000 en cours). Chaque agent : worktree, branche, attributions propres. Verify complet réservé à l'agent Q et à l'assemblage par l'orchestrateur.
