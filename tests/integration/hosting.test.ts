@@ -275,7 +275,7 @@ describe('point lancé sur ce poste (`hosting.*`)', () => {
     const dir = join(root, 'point');
     const created = await a.call('hosting.createLocal', { directory: dir });
     // État initial conservé dans les réglages de ce poste, hors du dossier du point (MC10-O-6, MC11-O-1).
-    expect(existsSync(join(root, 'reglages-Camille', 'hosting', `etat-initial-${created.status.point!.pointId}.posbackup`))).toBe(true);
+    expect(existsSync(join(root, 'reglages-Camille', 'hosting', `etat-initial-${created.status.point!.pointId}.zip`))).toBe(true);
     expect(existsSync(join(dir, 'etat-initial.posbackup'))).toBe(false);
     await a.call('hosting.stopLocal');
     const base = readFileSync(join(ws, 'workspace.sqlite'));
@@ -301,13 +301,13 @@ describe('point lancé sur ce poste (`hosting.*`)', () => {
     const other = await teamApp('Dominique');
     const dir = join(root, 'point');
     mkdirSync(dir);
-    await other.a.call('backup.create', { destination: join(dir, 'etat-initial.posbackup') });
+    await other.a.call('backup.create', { destination: join(dir, 'etat-initial.posbackup'), password: 'mot-de-passe-de-test' });
     const { status, bootstrapToken } = await a.call('hosting.createLocal', { directory: dir });
     const camille = (await a.call('access.status')).currentAccount!;
     await a.call('sync.configure', { url: status.point!.url!, profile: 'poste' });
     // Le point sert bien cet espace (compte connu), pas celui de l'archive trouvée sur place.
     expect((await a.call('sync.issueAccountToken', { accountId: camille.id, bootstrapToken })).accountId).toBe(camille.id);
-    const kept = join(root, 'reglages-Camille', 'hosting', `etat-initial-${status.point!.pointId}.posbackup`);
+    const kept = join(root, 'reglages-Camille', 'hosting', `etat-initial-${status.point!.pointId}.zip`);
     expect(existsSync(kept)).toBe(true);
     await a.call('hosting.stopLocal');
     const names = (d: string): string[] =>
@@ -315,7 +315,9 @@ describe('point lancé sur ce poste (`hosting.*`)', () => {
     expect(names(dir).filter((n) => n.includes('audio-du-poste'))).toEqual([]);
     const archive = join(root, 'point.zip');
     await a.call('hosting.backupPoint', { destination: archive });
-    const entries = StreamZipReader.open(archive).entries.map((e) => e.name);
+    const archiveReader = StreamZipReader.open(archive);
+    const entries = archiveReader.entries.map((e) => e.name);
+    archiveReader.close();
     expect(entries.some((n) => n.includes('audio-du-poste') || n.includes('recordings/'))).toBe(false);
     expect(entries).not.toContain('etat-initial.posbackup');
     // Oubli du point : l'état initial gardé sur ce poste est retiré.
@@ -506,7 +508,9 @@ describe('point lancé sur ce poste (`hosting.*`)', () => {
     const dest = join(root, 'sauvegardes-du-point', `point-${pointId}.zip`);
     expect(await hostingBackupTick(a)).toMatchObject({ ran: true, overdue: false, error: null });
     expect(existsSync(dest)).toBe(true);
-    expect(StreamZipReader.open(dest).entries.some((e) => e.name === 'project-os-point.json')).toBe(true);
+    const destReader = StreamZipReader.open(dest);
+    expect(destReader.entries.some((e) => e.name === 'project-os-point.json')).toBe(true);
+    destReader.close();
     const s1 = await statusOf(a);
     expect(s1.backup).toMatchObject({ overdue: false, lastAt: new Date(t).toISOString(), lastPath: dest, lastError: null });
     expect(Date.parse(s1.backup!.nextDueAt!)).toBeGreaterThan(t);

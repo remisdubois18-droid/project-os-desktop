@@ -104,6 +104,10 @@ export function JournalPage() {
   const [offset, setOffset] = useState(0);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [error, setError] = useState<ApiError | null>(null);
+  // SEC-01 : l'export CSV est toujours chiffré ; le mot de passe (8+ caractères, confirmé) est demandé avant l'écriture.
+  const [exportForm, setExportForm] = useState(false);
+  const [exportPw, setExportPw] = useState('');
+  const [exportPw2, setExportPw2] = useState('');
   const toast = useToast();
   const params = useMemo(() => toParams(filters), [filters]);
   const facets = useQuery(() => call('backup.auditFacets'), []);
@@ -115,19 +119,22 @@ export function JournalPage() {
     setOffset(0);
   };
 
-  const exportCsv = async () => {
+  const exportCsv = async (password: string) => {
     setError(null);
     try {
       // Destination choisie par la fenêtre du système (R-41) : `replaceConfirmed` dit si la personne a confirmé le
       // remplacement d'un fichier existant ; il est passé en `overwrite` au service, qui seul écrit.
       const target = await call('shell.chooseSaveTarget', {
-        title: 'Exporter le journal (CSV)',
+        title: 'Exporter le journal (CSV chiffré)',
         defaultPath: 'journal.csv',
-        filters: [{ name: 'Fichier CSV', extensions: ['csv'] }],
+        filters: [{ name: 'Fichier CSV chiffré', extensions: ['csv'] }],
       });
       if (!target) return;
-      const r = await call('backup.auditExportCsv', { ...params, destination: target.path, overwrite: target.replaceConfirmed });
-      toast.success(`Journal exporté : ${plural(r.rows, 'événement', 'événements')}${r.replaced ? ' ; fichier existant remplacé' : ''}`);
+      const r = await call('backup.auditExportCsv', { ...params, destination: target.path, password, overwrite: target.replaceConfirmed });
+      setExportForm(false);
+      setExportPw('');
+      setExportPw2('');
+      toast.success(`Journal exporté (chiffré) : ${plural(r.rows, 'événement', 'événements')}${r.replaced ? ' ; fichier existant remplacé' : ''}`);
     } catch (e) {
       setError(toApiError(e));
     }
@@ -152,8 +159,39 @@ export function JournalPage() {
           <h1>Journal</h1>
           <p className="muted">Tous les événements de l’espace : qui a changé quoi, quand, avec les valeurs avant et après. Lecture seule.</p>
         </div>
-        <Button onClick={() => void exportCsv()}>Exporter en CSV…</Button>
+        <Button onClick={() => setExportForm((v) => !v)} aria-expanded={exportForm}>
+          Exporter en CSV…
+        </Button>
       </header>
+
+      {exportForm && (
+        <form
+          className="history-audit-filters"
+          aria-label="Paramètres de l’export CSV chiffré"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void exportCsv(exportPw);
+          }}
+        >
+          <div className="form-field">
+            <label htmlFor="journal-export-pw">Mot de passe de l’export</label>
+            <input id="journal-export-pw" type="password" autoComplete="off" value={exportPw} onChange={(e) => setExportPw(e.target.value)} required />
+          </div>
+          <div className="form-field">
+            <label htmlFor="journal-export-pw2">Confirmation</label>
+            <input id="journal-export-pw2" type="password" autoComplete="off" value={exportPw2} onChange={(e) => setExportPw2(e.target.value)} required />
+          </div>
+          <Button size="sm" variant="primary" type="submit" disabled={exportPw.length < 8 || exportPw !== exportPw2}>
+            Exporter
+          </Button>
+          {exportPw2.length > 0 && exportPw !== exportPw2 && (
+            <p className="field-error" role="alert">
+              Les deux mots de passe ne correspondent pas.
+            </p>
+          )}
+          <p className="hint">Le CSV est toujours chiffré ; 8 caractères minimum, sans ce mot de passe le fichier est illisible, aucune récupération possible.</p>
+        </form>
+      )}
 
       {integrity.data && (
         <p className="history-audit-integrity" role="status">

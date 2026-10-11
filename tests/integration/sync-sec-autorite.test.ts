@@ -159,7 +159,7 @@ async function initialArchive(tag: string): Promise<{ archive: string; ownerId: 
   const app0 = env.makeApp({ secrets: new MemorySecretStore(), settingsDir: join(env.root, `reglages-${tag}`), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: 'Camille' });
   await app0.call('workspace.create', { directory: join(env.root, 'espaces', tag), name: 'Équipe' });
   const ownerId = (await app0.call('access.enableTeam', { confirm: true })).currentAccount!.id;
-  const archive = join(env.root, `etat-initial-${tag}.posbackup`);
+  const archive = join(env.root, `etat-initial-${tag}.zip`);
   await app0.call('backup.create', { destination: archive });
   await app0.call('workspace.close');
   return { archive, ownerId };

@@ -42,7 +42,8 @@ async function space(): Promise<{ a: BackendApp; dir: string }> {
 async function backupOf(a: BackendApp, mutate: (db: ReturnType<BackendApp['requireSession']>['db']) => void): Promise<string> {
   tmp = mkdtempSync(join(tmpdir(), 'pos-d2-'));
   mutate(a.requireSession().db);
-  const dest = join(tmp, 's.posbackup');
+  // Nom « .zip » : archive en clair de transport/essai (« .posbackup » est réservé au chiffré, SEC-01).
+  const dest = join(tmp, 's.zip');
   await a.call('backup.create', { destination: dest });
   return dest;
 }

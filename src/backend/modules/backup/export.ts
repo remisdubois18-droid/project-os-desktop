@@ -12,6 +12,7 @@ import { quoteIdent } from '../../db/sqlite';
 import { writeExportFile, type ExportTarget } from '../../util/export-target';
 import { buildExportAnonymizer } from './anonymize';
 import { listManagedFiles } from './archive';
+import { encryptPayload } from './crypto';
 import { throwIfAborted, yieldToLoop, type RunControl } from './operation';
 import { readRangeChunks } from './stream-zip';
 
@@ -27,7 +28,7 @@ const DOCUMENTATION = {
   links: 'Liens typés entre objets (fromId → toId, genre).',
   proposals: 'Propositions (réunion, import, IA, extension) : création, modification ou changement d’état d’un objet, et leur décision (par une personne, ou application par une politique : politique, opération et compte).',
   events: 'Historique complet en ajout seul, dans l’ordre (seq) : auteur, date, action, changements avant/après, données.',
-  files: 'Inventaire des fichiers gérés (chemin relatif au dossier de l’espace, taille, SHA-256). Leur contenu figure dans la sauvegarde .posbackup (archive ZIP standard) ou dans le dossier de l’espace.',
+  files: 'Inventaire des fichiers gérés (chemin relatif au dossier de l’espace, taille, SHA-256). Leur contenu figure dans la sauvegarde .posbackup (format chiffré POSENC) ou dans le dossier de l’espace.',
   tables:
     'Toutes les autres tables de l’espace, ligne à ligne, triées par nom (colonnes telles qu’enregistrées ; un texte JSON reste un texte ; un contenu binaire est donné en base64) : phases, décisions et dates prévues des jalons, références (instantanés), migrations de méthode des projets, compteurs de références, réunions, documents et modèles, capacités, lots d’import, extensions, connecteurs, et les tables des modules à venir.',
 };
@@ -75,8 +76,10 @@ const ANONYMIZATION_DOC =
 export async function exportData(
   s: WorkspaceSession,
   target: ExportTarget,
-  ctl?: RunControl,
-  privacy?: { anonymizeOthers?: boolean },
+  ctl: RunControl | undefined,
+  privacy: { anonymizeOthers?: boolean } | undefined,
+  /** Chiffrement POSENC obligatoire (CH-85 / SEC-01) : jamais de JSON en clair sur disque, même temporaire. */
+  encryption: { password: string },
 ): Promise<ExportResult> {
   const methods = s.methods.list({ includeDrafts: true }).map((m) => s.methods.get(m.key, m.version));
   const projects = s.projects.list().map(({ counts: _c, methodName: _m, ...p }) => p);
@@ -133,10 +136,14 @@ export async function exportData(
     ? anonymizer.deep({ ...doc, anonymized: true, documentation: { ...DOCUMENTATION, anonymization: ANONYMIZATION_DOC } })
     : doc;
   // Écriture commune des exports (R-41) : création, ou remplacement atomique confirmé ; rien de partiel.
-  const written = writeExportFile(target, JSON.stringify(out, null, 2), 'Impossible d’écrire l’export à l’emplacement choisi.');
+  // Enveloppe POSENC `kind: 'export'` (SEC-01) : le JSON en clair n'existe qu'en mémoire, jamais sur
+  // disque — le temporaire intermédiaire de `writeExportFile` est lui-même chiffré.
+  const payload = encryptPayload('export', encryption.password, Buffer.from(JSON.stringify(out, null, 2), 'utf8'));
+  const written = writeExportFile(target, payload, 'Impossible d’écrire l’export à l’emplacement choisi.');
   return {
     path: written.path,
     size: written.size,
+    encrypted: true,
     replaced: written.replaced,
     anonymized,
     counts: {

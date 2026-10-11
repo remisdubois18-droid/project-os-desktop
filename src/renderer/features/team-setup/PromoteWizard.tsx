@@ -73,6 +73,9 @@ export function PromoteWizard() {
   const sync = useQuery(() => call('sync.status'), []);
   const profiles = useQuery(() => call('sync.profiles'), [], () => false);
   const [backup, setBackup] = useState<{ kind: 'done'; path: string } | { kind: 'skipped' } | null>(null);
+  // SEC-01 : la sauvegarde avant le passage en équipe est chiffrée par un mot de passe dédié (jamais réutilisé ailleurs).
+  const [backupPw, setBackupPw] = useState('');
+  const [backupPw2, setBackupPw2] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [problems, setProblems] = useState<string[] | null>(null);
@@ -109,6 +112,11 @@ export function PromoteWizard() {
     }
   };
 
+  /** Copie par le processus principal (`shell.copySecret`, P-8) : le moteur de rendu n'a pas accès au presse-papiers. */
+  const copyIssued = async () => {
+    if (issued) setCopy(await copyFlow.copy(issued.token));
+  };
+
   /** Fermeture (bouton, Échap, croix, fond) : le déroulé décide de l'effacement (`shell.clearCopiedSecret`). */
   const closeIssued = async () => {
     setIssued(null);
@@ -120,7 +128,7 @@ export function PromoteWizard() {
 
   // SEC-C-6 : le jeton émis affiché « une seule fois » est oublié de l'écran au délai borné, même sans « J'ai remis »
   // (même minuteur partagé que l'hébergement). closeIssued efface aussi la copie éventuelle du presse-papiers.
-  // Crochets AVANT le retour anticipé « données pas encore chargées » : l'ordre des hooks ne doit jamais varier.
+  // Hooks avant tout retour anticipé : leur ordre ne dépend jamais de l'état des requêtes.
   const closeIssuedRef = useRef(closeIssued);
   closeIssuedRef.current = closeIssued;
   useEffect(() => {
@@ -148,7 +156,9 @@ export function PromoteWizard() {
         filters: [{ name: 'Sauvegarde Project OS', extensions: ['posbackup'] }],
       });
       if (!destination) return;
-      const info = await call('backup.create', { destination });
+      const info = await call('backup.create', { destination, password: backupPw });
+      setBackupPw('');
+      setBackupPw2('');
       setBackup({ kind: 'done', path: info.path });
     });
 
@@ -191,11 +201,6 @@ export function PromoteWizard() {
     });
   };
 
-  /** Copie par le processus principal (`shell.copySecret`, P-8) : le moteur de rendu n'a pas accès au presse-papiers. */
-  const copyIssued = async () => {
-    if (issued) setCopy(await copyFlow.copy(issued.token));
-  };
-
   return (
     <div className="team-wizard">
       <ErrorBanner error={error} />
@@ -208,8 +213,15 @@ export function PromoteWizard() {
         </p>
         {backup?.kind === 'done' && <p data-testid="team-backup-path">Sauvegarde créée et vérifiée : {backup.path}</p>}
         {backup?.kind === 'skipped' && <p>Vous avez choisi de continuer sans sauvegarde.</p>}
+        <FormField label="Mot de passe de la sauvegarde" htmlFor={`${id}-backup-pw`} hint="8 caractères minimum ; sans ce mot de passe le fichier est illisible, aucune récupération possible.">
+          <input id={`${id}-backup-pw`} type="password" autoComplete="off" value={backupPw} onChange={(e) => setBackupPw(e.target.value)} />
+        </FormField>
+        <FormField label="Confirmation du mot de passe" htmlFor={`${id}-backup-pw2`}>
+          <input id={`${id}-backup-pw2`} type="password" autoComplete="off" value={backupPw2} onChange={(e) => setBackupPw2(e.target.value)} />
+        </FormField>
+        {backupPw2.length > 0 && backupPw !== backupPw2 && <p className="field-error">Les deux mots de passe ne correspondent pas.</p>}
         <div className="row">
-          <Button variant="primary" disabled={busy} onClick={saveBackup}>
+          <Button variant="primary" disabled={busy || backupPw.length < 8 || backupPw !== backupPw2} onClick={saveBackup}>
             Sauvegarder l’espace maintenant…
           </Button>
           {!team && backup === null && (
