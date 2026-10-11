@@ -7,6 +7,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { appIsPackaged } from '../app/packaged';
 
 export interface PointLaunch {
   entry: string;
@@ -24,9 +25,9 @@ export interface PointLaunch {
 
 export type PointExit = { code: number | null; signal: string | null; message: string | null };
 
-/** Chemin de l'entrée du point : `POS_POINT_ENTRY`, sinon `../point/point.js` à côté du bundle principal. */
+/** Chemin de l'entrée du point : `POS_POINT_ENTRY` (ignorée dans l'application installée, SEC-A-2), sinon `../point/point.js` à côté du bundle principal. */
 export function defaultPointEntry(): string | null {
-  const fromEnv = process.env.POS_POINT_ENTRY;
+  const fromEnv = appIsPackaged() ? undefined : process.env.POS_POINT_ENTRY;
   if (fromEnv) return fromEnv;
   const here = typeof __dirname === 'string' ? __dirname : null;
   if (!here) return null;
