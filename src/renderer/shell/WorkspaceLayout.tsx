@@ -22,6 +22,7 @@ import { resolveMenu } from '../../core/ui/resolve';
 import { SHELL_KEYS } from '../../core/ui/templates';
 import { AllSectionsPage } from './menu/AllSectionsPage';
 import { MenuCustomizer } from './menu/MenuCustomizer';
+import { MenuModelChoice, showModelChoice } from './menu/MenuModelChoice';
 import { closeWorkspaceGuarded, guardedNavigator, keyOfRoute, routeOf, SHELL_ENTRIES, type GuardedNavigator } from './menu/model';
 import { useMenuRights } from './menu/rights';
 import { DEFAULT_LANDING, PreferencesContext, usePreferences } from './menu/usePreferences';
@@ -58,6 +59,13 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   const prefs = usePreferences();
   const rights = useMenuRights();
   const [customizing, setCustomizing] = useState(false);
+  // Premier choix du modèle de menu (UI-08) : proposé tant que le compte n'a pas de disposition de menu enregistrée ;
+  // « Décider plus tard » l'écarte pour ce compte sur cette ouverture (le modèle par défaut s'applique, rien d'écrit).
+  const [choiceDismissed, setChoiceDismissed] = useState<ReadonlySet<string>>(new Set());
+  const dismissModelChoice = () => {
+    const key = prefs.accountKey;
+    if (key) setChoiceDismissed((s) => (s.has(key) ? s : new Set(s).add(key)));
+  };
   const sections = useMemo(() => workspaceSections(), []);
   const available = useMemo(
     () => [...SHELL_ENTRIES.map((e) => ({ key: e.key, label: e.label })), ...sections.map((x) => ({ key: x.key, label: x.label }))],
@@ -229,6 +237,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
         )}
         <div className="content">
           {workspace.networkShare && <NetworkShareNotice />}
+          {showModelChoice(prefs, choiceDismissed) && <MenuModelChoice prefs={prefs} available={available} right={rights.right} onClose={dismissModelChoice} />}
           {route.kind === 'my-work' && <MyWorkPage />}
           {route.kind === 'meetings' && <AllMeetingsPage />}
           {route.kind === 'all-sections' && (
