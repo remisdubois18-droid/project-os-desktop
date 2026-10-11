@@ -19,6 +19,8 @@ export function BackupPage() {
   const [error, setError] = useState<ApiError | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [restore, setRestore] = useState<{ path: string | null } | null>(null);
+  // EC-61 bis : anonymisation des autres comptes à l'export (décochée par défaut = export complet).
+  const [anonymize, setAnonymize] = useState(false);
   // Suivi permanent : une opération lancée avant l'affichage de l'écran (navigation) reste visible et annulable.
   const progress = useBackupProgress(true);
   const running = !!busy || !!progress;
@@ -68,9 +70,11 @@ export function BackupPage() {
         filters: [{ name: 'Export JSON', extensions: ['json'] }],
       });
       if (!target) return;
-      const r = await call('backup.exportData', { destination: target.path, overwrite: target.replaceConfirmed });
+      // EC-61 bis : case d'anonymisation décochée par défaut (export complet) ; cochée, les autres comptes
+      // sont remplacés par des pseudonymes stables « Personne N » dans le fichier produit.
+      const r = await call('backup.exportData', { destination: target.path, overwrite: target.replaceConfirmed, privacy: { anonymizeOthers: anonymize } });
       setResult({ kind: 'exported', path: r.path, size: r.size, replaced: r.replaced });
-      toast.success(`Données exportées${r.replaced ? ' : fichier existant remplacé' : ''}`);
+      toast.success(`Données exportées${r.anonymized ? ' (autres comptes anonymisés)' : ''}${r.replaced ? ' : fichier existant remplacé' : ''}`);
     });
 
   return (
@@ -154,6 +158,11 @@ export function BackupPage() {
             opérations de synchronisation, transcriptions) : à remettre seulement à une personne ayant le droit de
             tout lire.
           </p>
+          <label className="checkbox">
+            <input type="checkbox" checked={anonymize} onChange={(e) => setAnonymize(e.target.checked)} disabled={running} /> Anonymiser les
+            données des autres comptes (recommandé pour transmettre l’export)
+          </label>
+          <p className="muted small">Cochée : noms et identifiants des autres comptes remplacés par « Personne 1 », « Personne 2 »… ; votre nom reste. Décochée : export complet.</p>
           <Button disabled={running} onClick={() => void exportData()}>
             Exporter les données (JSON)…
           </Button>
