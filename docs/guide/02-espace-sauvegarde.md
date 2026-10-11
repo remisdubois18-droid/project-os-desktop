@@ -45,9 +45,10 @@ l’espace). L’application vérifie la sauvegarde aussitôt : « Sauvegarde cr
 une sauvegarde Project OS, tronqué ou altéré est refusé sans rien laisser. Les sauvegardes ne sont **jamais purgées**
 automatiquement.
 
-> **Contenu complet** : la sauvegarde comme l’export JSON contiennent **toutes les données de l’espace, y compris
-> celles des autres comptes** (historique, opérations de synchronisation, transcriptions) : à remettre seulement à
-> une personne ayant le droit de tout lire.
+> **Contenu complet** : la sauvegarde contient **toutes les données de l’espace, y compris celles des autres
+> comptes** (historique, opérations de synchronisation, transcriptions) : à remettre seulement à une personne
+> ayant le droit de tout lire. L’export JSON aussi, sauf si l’option d’anonymisation est cochée (voir
+> [Exporter](#exporter)).
 
 ## Restaurer
 
@@ -66,5 +67,16 @@ Depuis l’accueil (nouvelle installation) ou le menu **Sauvegarde et restaurati
 
 ## Exporter
 
-L’export lisible (JSON) de l’espace et l’export du journal en CSV sont décrits dans `STATUS.md` (UC-03, UC-37) ; le
-journal est présenté au [chapitre 14](14-historique.md).
+Menu **Sauvegarde et restauration**, **Exporter les données (JSON)…** : fichier lisible reprenant tout l’espace
+(méthodes, projets, objets, liens, propositions, historique et tables des modules). À ne pas confondre avec la
+sauvegarde `.posbackup`, qui est toujours complète et sert à restaurer l’espace.
+
+- **Export complet** (par défaut) : contient les noms et identifiants de tous les comptes — comme la sauvegarde,
+  à remettre seulement à une personne ayant le droit de tout lire.
+- **« Anonymiser les données des autres comptes »** (recommandé pour transmettre l’export) : les noms et
+  identifiants des autres comptes sont remplacés par des pseudonymes stables — « Personne 1 », « Personne 2 »…,
+  le même libellé partout pour un même compte — y compris dans les transcriptions et les textes qui les citent.
+  Votre nom reste (c’est vous qui exportez) ; le fichier le déclare lui-même (`anonymized: true`). Les noms de
+  personnes qui ne sont pas des comptes de l’espace et n’apparaissent que dans des textes libres peuvent subsister.
+
+L’export du journal en CSV est décrit au [chapitre 14](14-historique.md).

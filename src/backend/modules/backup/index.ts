@@ -197,7 +197,7 @@ export const backupModule: BackendModule = {
             what: 'L’export',
             example: 'C:\\Users\\vous\\Documents\\export.json',
           });
-          const r = await exportData(s, target, ctl);
+          const r = await exportData(s, target, ctl, p.privacy);
           if (ctx.app.currentSession === s && !s.isClosed) {
             s.tx(() =>
               s.record({
@@ -205,7 +205,14 @@ export const backupModule: BackendModule = {
                 entityKind: 'workspace',
                 entityId: s.info.id,
                 action: 'data.exported',
-                data: { path: r.path, fileName: basename(r.path), counts: r.counts, ...(r.replaced ? { replaced: true } : {}) },
+                data: {
+                  path: r.path,
+                  fileName: basename(r.path),
+                  counts: r.counts,
+                  ...(r.replaced ? { replaced: true } : {}),
+                  // EC-61 bis : l'export anonymisé est tracé comme tel (les pseudonymes ne livrent rien).
+                  ...(r.anonymized ? { anonymized: true } : {}),
+                },
               }),
             );
           }
