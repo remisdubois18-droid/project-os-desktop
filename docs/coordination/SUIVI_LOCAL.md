@@ -128,6 +128,11 @@ Décision du propriétaire du 2026-10-11 : les deux cas — sauvegarde complète
 - essais : `backup-anonymisation.test.ts` 2/2 (aucune trace des autres noms dans le texte brut, pseudonymes stables entre sections, base inchangée) ; zone 22/24 (2 sauts préexistants) ; tsc 0/0 sur l'assemblage ;
 - limites écrites (guide 02 + en-tête du module) : noms cités en texte libre non repérables ; correspondance sensible à la casse ; homonymes partagent un pseudonyme.
 
+
+### Décision EC-23 ratifiée — 2026-10-11
+
+Le propriétaire a ratifié l'option « copie » pour la continuité des versions d'un modèle publié qui change d'association : le comportement déjà implémenté devient la décision définitive. Motif consigné : **traçabilité complète comme preuve** — rien de perdu, l'utilisateur protégé en cas de conflit (la provenance exacte modèle+version+association de chaque document généré est inaltérable). Aucun changement de code : refus `CONFLICT` de réassociation/dissociation, `template_version_id` épinglé, correspondances reprises par nom et nature. EC-23 fermé.
+
 ## Vague 3 — 2026-10-08 05:48Z (11 agents natifs en parallèle)
 
 Assemblage de référence `0dfc8e88` (devin/preparation-locale, verify ~3 000 en cours). Chaque agent : worktree, branche, attributions propres. Verify complet réservé à l'agent Q et à l'assemblage par l'orchestrateur.
