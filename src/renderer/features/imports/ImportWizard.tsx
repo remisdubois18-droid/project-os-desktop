@@ -78,7 +78,7 @@ function StepIndicator({ step }: { step: Step }) {
 export function ImportWizard({ fixedProjectId, onFinished, onOpenProject }: { fixedProjectId?: string; onFinished?: () => void; onOpenProject?: (projectId: string) => void }) {
   const projects = useQuery(() => call('projects.list', { status: ['active'] }), []);
   const accessReader = useQuery(() => call('imports.accessStatus', {}), []);
-  const odbReader = useQuery(() => call('imports.odbStatus', {}), []);
+  const odbReader = useQuery(() => call('imports.odbStatus', { refresh: true }), [], () => false);
   const methods = useQuery(() => call('methods.list'), []);
   const [step, setStep] = useState<Step>('source');
   const [mode, setMode] = useState<'existing' | 'new'>('existing');
@@ -255,6 +255,8 @@ export function ImportWizard({ fixedProjectId, onFinished, onOpenProject }: { fi
           </div>
           {accessReader.data && <p className="small" role="status">{accessReader.data.message}</p>}
           {odbReader.data && <p className="small" role="status">{odbReader.data.message}</p>}
+          <ErrorBanner error={odbReader.error} />
+          <Button size="sm" onClick={odbReader.reload} disabled={odbReader.loading || busy}>{odbReader.loading ? 'Vérification du lecteur ODB…' : 'Réessayer le lecteur ODB'}</Button>
           <div className="imports-actions">
             <Button type="submit" variant="primary" disabled={!target || !sourcePath.trim() || !selectedType || busy}>
               {busy ? 'Analyse…' : 'Analyser le fichier'}
