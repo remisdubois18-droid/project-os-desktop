@@ -157,6 +157,9 @@ export class ZipWriter {
 
 export interface ZipEntry {
   name: string;
+  /** Version/système créateur et attributs bruts du répertoire central, sans extraction. */
+  madeBy: number;
+  externalAttributes: number;
   size: number;
   compressedSize: number;
   crc: number;
@@ -246,6 +249,8 @@ export class ZipReader {
     let p = 0;
     for (let i = 0; i < count; i++) {
       if (p + 46 > cd.length || cd.readUInt32LE(p) !== SIG_CENTRAL) throw corrupted('entrée du répertoire central invalide');
+      const madeBy = cd.readUInt16LE(p + 4);
+      const externalAttributes = cd.readUInt32LE(p + 38);
       const flags = cd.readUInt16LE(p + 8);
       const method = cd.readUInt16LE(p + 10);
       const crc = cd.readUInt32LE(p + 16);
@@ -268,7 +273,7 @@ export class ZipReader {
       if (this.readAt(offset + 30, localNameLen).toString('utf8') !== name) throw corrupted(`nom incohérent (${name})`);
       const dataOffset = offset + 30 + localNameLen + localExtraLen;
       if (dataOffset + compressedSize > cdOffset) throw corrupted(`données hors des bornes (${name})`);
-      entries.push({ name, size, compressedSize, crc, method, dataOffset });
+      entries.push({ name, madeBy, externalAttributes, size, compressedSize, crc, method, dataOffset });
     }
     if (p !== cd.length) throw corrupted('répertoire central incohérent');
     return entries;
