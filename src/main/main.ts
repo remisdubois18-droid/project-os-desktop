@@ -7,6 +7,7 @@ import { userInfo } from 'node:os';
 import { join } from 'node:path';
 import { BackendApp } from '../backend/app/backend-app';
 import { FileSecretStore, safeStorageCipher } from '../backend/app/secrets';
+import { aclStatusMessage, hardenStationStorage } from '../backend/util/acl';
 import { refusedSecrets, VaultManager } from '../backend/app/vault';
 import { registerExtensionHost } from '../backend/modules/extensions/host-port';
 import { IPC_EVENT_CHANNEL, IPC_INVOKE_CHANNEL, type AppEventMap } from '../core/contracts/bridge';
@@ -204,6 +205,13 @@ if (!app.requestSingleInstanceLock()) {
     // Périphériques (USB, série, HID, Bluetooth…) et téléchargements : jamais depuis l'interface (SEC-A-4).
     session.defaultSession.setDevicePermissionHandler(() => false);
     session.defaultSession.on('will-download', (event) => event.preventDefault());
+    // SEC-D-5 (CH-102) : durcissement NTFS du dossier des réglages du poste **avant** la construction du
+    // backend — `secrets.json`, `*.posvault`, `vault.json`, jetons et l'état initial des points héritent les
+    // deux ACE (compte courant + SYSTEM) ; un coffre `.posvault` déclaré hors du dossier est durci à part.
+    // Jamais bloquant (le lancement ne casse pas), jamais silencieux : toute anomalie est affichée.
+    for (const r of hardenStationStorage(app.getPath('userData'))) {
+      if (r.kind !== 'applied' && r.kind !== 'skipped') console.warn(`[securite] ${aclStatusMessage(r.path, r)}`);
+    }
     const keyringStore = new FileSecretStore(join(app.getPath('userData'), 'secrets.json'), safeStorageCipher(safeStorage, process.platform));
     backend = new BackendApp({
       settingsDir: app.getPath('userData'),

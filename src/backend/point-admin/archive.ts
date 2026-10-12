@@ -17,6 +17,7 @@ import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readdirSync, rea
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import { StreamZipReader, StreamZipWriter } from '../modules/backup/stream-zip';
+import { ACL_MARKER_FILE } from '../util/acl';
 import { isWithinDirectory } from '../util/paths';
 import { heldPointLock, POINT_LOCK, POINT_STOP } from './lock';
 
@@ -63,8 +64,11 @@ function listFiles(root: string): { name: string; path: string; size: number; mt
       if (st.isSymbolicLink()) throw new PosError('VALIDATION', 'Le dossier du point contient un lien symbolique : sauvegarde refusée.', { entry: name });
       if (st.isDirectory()) walk(path);
       else if (st.isFile()) {
-        // Verrou, demande d'arrêt et ancien état initial (données propres au poste, MC11-O-1) : jamais sauvegardés.
-        if (name === POINT_LOCK || name === POINT_STOP || name === LEGACY_INITIAL_ARCHIVE) continue;
+        // Verrou, demande d'arrêt, ancien état initial (données propres au poste, MC11-O-1) et marqueur du
+        // durcissement NTFS (propre au poste, lié au chemin, à quelque profondeur que ce soit ; CH-102,
+        // SEC-D-5) : jamais sauvegardés.
+        const leaf = name.split('/').pop()!;
+        if (name === POINT_LOCK || name === POINT_STOP || name === LEGACY_INITIAL_ARCHIVE || leaf === ACL_MARKER_FILE) continue;
         out.push({ name, path, size: st.size, mtime: st.mtime });
       }
     }
