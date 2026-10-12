@@ -2102,3 +2102,10 @@ aucune intégration finale ni case de format couverte ne découle du contrat seu
 2026-10-12 — COORD reprend temporairement la sélection des modèles convertis
 (`src/core/formats/matrix.ts`, test matrice existant), annonce dans CORR-FORMATS.
 PUB reste pièce importable avec aperçu ; aucune génération de modèle PUB promise.
+
+### LIV-20261013-ODB-AB — Proposition de tranche ODB Linux
+
+Périmètre exact dans CORR-ODB ; propriétaire ODB pour lecteur/enveloppe/passerelle/recettes.
+COORD garde contrats et intégration après levée NULL Access. Sous-tâches COORD
+annoncées : extraction pure par la session DATA, plan Linux par la session IDENTITE.
+Pas de code avant revue A/B, pas de réécriture ZIP/XML/SQL ni second runner.
