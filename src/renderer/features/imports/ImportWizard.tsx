@@ -38,6 +38,7 @@ const ENCODING_LABELS: Record<string, string> = { 'utf-8': 'UTF-8', 'windows-125
 const CSV_FILTERS = [
   { name: 'Fichiers CSV, texte ou classeurs XLSX', extensions: ['csv', 'txt', 'tsv', 'xlsx'] },
   { name: 'Contacts (vCard), agenda (ICS) et planification (MPX, XML de projet)', extensions: ['vcf', 'mpx', 'xml', 'ics'] },
+  { name: 'Bases Access (MDB et ACCDB)', extensions: ['mdb', 'accdb'] },
   { name: 'Tous les fichiers', extensions: ['*'] },
 ];
 
@@ -75,6 +76,7 @@ function StepIndicator({ step }: { step: Step }) {
 
 export function ImportWizard({ fixedProjectId, onFinished, onOpenProject }: { fixedProjectId?: string; onFinished?: () => void; onOpenProject?: (projectId: string) => void }) {
   const projects = useQuery(() => call('projects.list', { status: ['active'] }), []);
+  const accessReader = useQuery(() => call('imports.accessStatus', {}), []);
   const methods = useQuery(() => call('methods.list'), []);
   const [step, setStep] = useState<Step>('source');
   const [mode, setMode] = useState<'existing' | 'new'>('existing');
@@ -231,7 +233,7 @@ export function ImportWizard({ fixedProjectId, onFinished, onOpenProject }: { fi
             <FormField
               label="Fichier à importer (CSV ou XLSX)"
               htmlFor="imports-file"
-              hint="Export d’un tableur ou d’un autre outil : CSV (UTF-8 ou Windows-1252 ; point-virgule, virgule ou tabulation) ou feuille simple d’un classeur XLSX."
+              hint="CSV, feuille XLSX, contacts, agenda, planification ou table locale d’une base Access (MDB/ACCDB)."
               required
             >
               <div className="input-row">
@@ -249,6 +251,7 @@ export function ImportWizard({ fixedProjectId, onFinished, onOpenProject }: { fi
               </select>
             </FormField>
           </div>
+          {accessReader.data && <p className="small" role="status">{accessReader.data.message}</p>}
           <div className="imports-actions">
             <Button type="submit" variant="primary" disabled={!target || !sourcePath.trim() || !selectedType || busy}>
               {busy ? 'Analyse…' : 'Analyser le fichier'}
@@ -258,7 +261,7 @@ export function ImportWizard({ fixedProjectId, onFinished, onOpenProject }: { fi
         </form>
       )}
       {step === 'mapping' && preview && (
-        <MappingStep preview={preview} settings={settings} busy={busy} onChange={(s) => void analyse(s)} onBack={() => setStep('source')} onNext={() => setStep('preview')} />
+        <MappingStep preview={preview} settings={settings} busy={busy} onChange={(s) => void analyse(s)} onBack={() => setStep('source')} onNext={() => preview.source.format === 'accdb' ? void analyse({ ...settings, mapping: preview.columns.map((c) => c.target) }, 'preview') : setStep('preview')} />
       )}
       {step === 'preview' && preview && (
         <PreviewStep preview={preview} settings={settings} busy={busy} onChange={(s) => void analyse(s)} onBack={() => setStep('mapping')} onConfirm={(confirmDecisionsTaken) => void execute(confirmDecisionsTaken)} />
@@ -291,9 +294,9 @@ function SourceSummary({ preview, settings, onChange }: { preview: ImportPreview
     <div className="imports-source">
       <p>
         <strong>{s.fileName}</strong>
-        {s.format === 'xlsx' ? ` (feuille « ${s.sheet} »)` : s.format === 'mpx' || s.format === 'mspdi' ? ` (${FORMAT_LABELS[s.format]}, table « ${s.sheet} »)` : s.format === 'vcf' || s.format === 'ics' ? ` (${FORMAT_LABELS[s.format]})` : ''} — {unread ? 'aucune ligne lue (voir le problème signalé)' : (
+        {s.format === 'accdb' ? ` (Access, table « ${s.sheet} »)` : s.format === 'xlsx' ? ` (feuille « ${s.sheet} »)` : s.format === 'mpx' || s.format === 'mspdi' ? ` (${FORMAT_LABELS[s.format]}, table « ${s.sheet} »)` : s.format === 'vcf' || s.format === 'ics' ? ` (${FORMAT_LABELS[s.format]})` : ''} — {unread ? 'aucune ligne lue (voir le problème signalé)' : (
           <>
-            {plural(s.dataRows, 'ligne de données', 'lignes de données')} (en-tête ligne {fr(s.headerLine)}
+            {plural(s.dataRows, 'ligne de données', 'lignes de données')} ({s.format === 'accdb' ? 'enregistrements de la table' : `en-tête ligne ${fr(s.headerLine)}`}
             {s.emptyLines ? `, ${plural(s.emptyLines, 'ligne vide ignorée', 'lignes vides ignorées')}` : ''})
           </>
         )} — projet « {preview.project.name} »
@@ -301,7 +304,18 @@ function SourceSummary({ preview, settings, onChange }: { preview: ImportPreview
       </p>
       <div className="imports-grid imports-grid-3">
         {s.format === 'ics' && <p className="small">Les dates et heures sont celles du fichier ; les fuseaux ne sont pas convertis. La fin d’un événement sur journée entière est exclusive. Les agendas récurrents sont refusés pour éviter de perdre leurs occurrences. Choisissez les colonnes à importer ; les autres restent dans le fichier source conservé.</p>}
-        {s.format === 'xlsx' ? (
+        {s.format === 'accdb' ? (
+          <div>
+            <FormField label="Table de la base Access" htmlFor="imports-sheet" hint="Une table locale par import ; les tables liées ne sont pas ouvertes.">
+              <select id="imports-sheet" value={s.sheet ?? ''} onChange={(e) => onChange({ ...omit(settings, 'mapping', 'decisions', 'valueMappings'), sheet: e.target.value })}>
+                {s.sheets.map((name) => <option key={name} value={name}>{name}</option>)}
+              </select>
+            </FormField>
+            <p className="small">NULL signifie valeur absente : aucun effacement d’un champ existant. Texte vide et espaces restent distincts et sont refusés s’ils seraient perdus. Confirmez les colonnes non importées dans les correspondances.</p>
+            <p className="small">{s.access?.fileFormat} · Jackcess {s.access?.engineVersion} · Java 21 minimum</p>
+            {s.access?.diagnostics.filter((d) => d.severity === 'warning').map((d, i) => <p key={i} className="small">{d.message}</p>)}
+          </div>
+        ) : s.format === 'xlsx' ? (
           <FormField label="Feuille du classeur" htmlFor="imports-sheet" hint={`${plural(s.sheets.length, 'feuille', 'feuilles')} ; les valeurs lues sont celles enregistrées par le tableur.`}>
             <select id="imports-sheet" value={s.sheet ?? ''} onChange={(e) => onChange({ ...omit(settings, 'mapping', 'decisions', 'valueMappings'), sheet: e.target.value })}>
               {s.sheets.map((name) => (
@@ -420,7 +434,7 @@ function MappingStep({
           <tbody>
             {preview.columns.map((c) => (
               <tr key={c.index} data-column={c.header}>
-                <th scope="row">{c.header}</th>
+                <th scope="row">{c.header}{c.sourceType && <div className="small muted">{c.sourceType}</div>}</th>
                 <td className="small">{c.samples.join(' · ') || <span className="muted">(vide)</span>}</td>
                 <td>
                   <label className="sr-only" htmlFor={`imports-col-${c.index}`}>
@@ -654,7 +668,7 @@ function PreviewStep({
                       .map((c) => (
                         <div key={c.target}>
                           <dt>{c.label}</dt>
-                          <dd>{c.display || (c.raw.trim() ? <span className="imports-error">non converti</span> : <span className="muted">—</span>)}</dd>
+                          <dd>{c.sourceKind === 'null' ? <span className="muted">NULL (valeur absente)</span> : c.sourceKind === 'text' && c.raw === '' ? <span className="imports-error">Texte vide ("")</span> : c.sourceKind === 'text' && !c.raw.trim() ? <span className="imports-error">Espaces ({c.raw.length})</span> : c.display || (c.raw.trim() ? <span className="imports-error">non converti</span> : <span className="muted">—</span>)}</dd>
                         </div>
                       ))}
                   </dl>
