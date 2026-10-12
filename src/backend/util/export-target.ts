@@ -19,6 +19,7 @@ import { chmodSync, existsSync, lstatSync, renameSync, rmSync, statSync } from '
 import { basename, dirname, extname } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import { copyFileAtomic, publishWithoutReplace, TEMP_SUFFIX, writeFileAtomic } from './files';
+import { sha256File } from './hash';
 import { refuseInsideDirectory, requireAbsolute } from './paths';
 
 export interface ExportTarget {
@@ -117,6 +118,41 @@ export function writeExportFile(target: ExportTarget, content: Uint8Array | stri
     }
   }
   return { path: target.path, size: bytes.byteLength, sha256: createHash('sha256').update(bytes).digest('hex'), replaced: exists };
+}
+
+/**
+ * Écriture **en flux** d'un export (CH-100, levée de la limite CH-85) : le producteur écrit le fichier
+ * temporaire exclusif `<cible>.<aléa>.project-os-tmp` **au fil de l'eau** — jamais le document entier
+ * matérialisé en mémoire ni deux fois sur disque. Le rappel `write` reçoit le chemin du temporaire et
+ * possède son cycle de vie complet (ouverture, écritures, synchronisation, fermeture) ; au retour le
+ * temporaire doit être complet et fermé. Publication ensuite identique à `writeExportFile` : renommage
+ * seul (aucune recopie) — `publishWithoutReplace` pour une création, `replaceWithTemp` pour un
+ * remplacement confirmé. Une écriture interrompue (annulation, erreur) : le temporaire est supprimé
+ * et rien ne subsiste à la destination, comme pour les archives `.posbackup`.
+ */
+export async function streamExportFile(
+  target: ExportTarget,
+  failure: string,
+  write: (tempPath: string) => void | Promise<void>,
+): Promise<ExportWritten> {
+  const exists = existsSync(target.path);
+  if (exists && !target.replacing) throw new PosError('CONFLICT', `Le fichier « ${basename(target.path)} » existe déjà : rien n’a été remplacé.`, { path: target.path });
+  const temp = `${target.path}.${randomUUID()}${TEMP_SUFFIX}`;
+  try {
+    await write(temp);
+    if (target.replacing) {
+      replaceWithTemp(temp, target.path, failure);
+    } else {
+      publishWithoutReplace(temp, target.path);
+    }
+  } catch (e) {
+    rmSync(temp, { force: true });
+    if (PosError.is(e)) throw e;
+    throw new PosError('INTERNAL', failure, { message: e instanceof Error ? e.message : String(e) });
+  }
+  const size = statSync(target.path).size;
+  const sha256 = await sha256File(target.path);
+  return { path: target.path, size, sha256, replaced: exists };
 }
 
 /**
