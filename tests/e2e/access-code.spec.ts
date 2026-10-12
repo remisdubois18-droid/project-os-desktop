@@ -7,7 +7,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import { launch, sandbox, shot } from './app';
+import { ensureTestVault, launch, sandbox, shot } from './app';
 
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
 
@@ -25,6 +25,7 @@ test('code local de compte : épreuve à la sélection, invitation sous la polit
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Partage'));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await ensureTestVault(page);
   await nav(page, 'Membres et rôles');
   await page.getByRole('button', { name: 'Passer en espace d’équipe…' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Passer en équipe' }).click();
@@ -60,7 +61,11 @@ test('code local de compte : épreuve à la sélection, invitation sous la polit
 
   // Politique du poste : « exiger un code » — sélectionner un compte sans code invite à le poser.
   await page.getByRole('button', { name: 'Quitter ce compte' }).click();
-  await page.getByLabel('Exiger un code pour choisir un compte sur ce poste').check();
+  const requireCode = page.getByLabel('Exiger un code pour choisir un compte sur ce poste');
+  await expect(requireCode).not.toBeChecked();
+  // L’IPC persiste la politique avant de rafraîchir cette case contrôlée : attendre l’état confirmé.
+  await requireCode.click();
+  await expect(requireCode).toBeChecked();
   await chooseAccountOption(page, 'Camille Test');
   await page.getByRole('button', { name: 'Utiliser ce compte' }).click();
   dialog = page.getByRole('dialog', { name: 'Définir le code du compte « Camille Test »' });
@@ -93,6 +98,7 @@ test('code local de compte : épreuve à la sélection, invitation sous la polit
   // Relance : le code de Camille persiste dans le coffre du poste — la sélection le demande encore.
   const again = await launch(s);
   const page2 = again.page;
+  await ensureTestVault(page2);
   await nav(page2, 'Membres et rôles');
   await chooseAccountOption(page2, 'Camille Test');
   await page2.getByRole('button', { name: 'Utiliser ce compte' }).click();

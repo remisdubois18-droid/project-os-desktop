@@ -62,7 +62,8 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
     );
     expect(err).not.toBeNull();
     expect(err?.code).not.toBe('INTERNAL');
-    expect(err?.message).toMatch(/^L’espace n’a pas pu être ouvert dans ce dossier\. /);
+    expect(err?.code).toBe('WORKSPACE_LOCKED');
+    expect(err?.message).toContain('Le verrou de cet espace est incomplet ou illisible.');
     app2.dispose();
   });
 
@@ -306,9 +307,9 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
         () => null,
         (e: unknown) => e as PosError,
       );
-      expect(err).toMatchObject({ code: 'VALIDATION' });
       const code = (err!.details as { code?: string }).code;
       if (process.platform === 'win32') {
+        expect(err).toMatchObject({ code: 'VALIDATION' });
         // `mkdtemp` (sans préfixe de chemin long) est refusé avant l'ouverture de l'archive — longueur en tête.
         expect(['ENOENT', 'ENAMETOOLONG']).toContain(code);
         expect(err!.message.startsWith(`La restauration a échoué : Le chemin du dossier choisi est long (${target.length} caractères)`)).toBe(true);
@@ -318,7 +319,7 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
       } else {
         // Ailleurs le temporaire est créé et l'archive introuvable est atteinte : ce `ENOENT` porte l'archive,
         // hors de l'arborescence du dossier — la longueur du dossier n'est pas citée.
-        expect(code).toBe('ENOENT');
+        expect(err).toMatchObject({ code: 'NOT_FOUND', details: expect.objectContaining({ path: archive, message: expect.stringContaining('ENOENT') }) });
         expect(err!.message).toContain('introuvable');
         expect(err!.message).not.toContain('caractères');
       }
