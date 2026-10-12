@@ -52,7 +52,7 @@ export async function loadAllMeetings(): Promise<{ rows: Row[]; refused: number;
       // Droits du projet lus dans le `try` : une erreur sur un projet le compte « en échec », sans faire échouer l'écran
       // (MC84-U-2) ; un chargement dépassé s'arrête, lui, en entier.
       try {
-        if (!(await rights.forProject(project.id))('meetings.list')) return { project, meetings: [] as MeetingSummary[], refused: true, failed: false };
+        if (!(await rights.forProject(project.id, project.copy))('meetings.list')) return { project, meetings: [] as MeetingSummary[], refused: true, failed: false };
         rights.ensureCurrent();
         return { project, meetings: await call('meetings.list', { projectId: project.id }), refused: false, failed: false };
       } catch (e) {

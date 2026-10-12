@@ -1,49 +1,55 @@
 ﻿<#
 .SYNOPSIS
-  Vérification nocturne automatique de Project OS sur ce poste Windows.
-.DESCRIPTION
-  Récupère la dernière version de la branche de coordination, lance verifier-windows.ps1
-  (tests, installateur, installation silencieuse, parcours sur l'application installée),
-  puis publie le rapport sur la branche claude/recette-windows pour que les agents corrigent.
-  Lancé par la tâche planifiée créée par installer-nuit.ps1 ; aucune action manuelle.
+  Vérification d'une branche explicitement choisie, dans un compte Windows jetable.
+  Le rapport reste local sauf -PublierRapport. Aucune branche historique n'est implicite.
 #>
-param([string]$Branche = 'claude/cool-curie-c6snmd')
-$ErrorActionPreference = 'Continue'
+param(
+  [Parameter(Mandatory = $true)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._/-]*$')][string]$Branche,
+  [ValidatePattern('^[0-9a-fA-F]{40}$')][string]$RevisionAttendue,
+  [switch]$CompteJetable,
+  [switch]$PublierRapport
+)
+$ErrorActionPreference = 'Stop'
+if (-not $CompteJetable) { throw 'Recette installée : utilisez un compte Windows jetable ou une VM dédiée et indiquez -CompteJetable. Les variables PROJECT_OS_* ne protègent pas le binaire installé.' }
 $racine = Resolve-Path (Join-Path $PSScriptRoot '..\..')
 Set-Location $racine
-
-git fetch origin $Branche
-git checkout -f -B recette-locale "origin/$Branche"
-$commit = git rev-parse --short HEAD
-
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\windows\verifier-windows.ps1
+function Invoke-RecipeGit([string[]]$GitArguments) {
+  $sortie = & git @GitArguments
+  if ($LASTEXITCODE -ne 0) { throw "Git a échoué ($LASTEXITCODE) : $($GitArguments[0]). Recette arrêtée." }
+  return $sortie
+}
+Invoke-RecipeGit -GitArguments @('check-ref-format', '--branch', $Branche) | Out-Null
+if (Invoke-RecipeGit -GitArguments @('status', '--porcelain')) { throw 'Le clone contient des modifications : utilisez un clone réservé à la recette. Rien ne sera écrasé.' }
+Invoke-RecipeGit -GitArguments @('fetch', 'origin', $Branche) | Out-Null
+$commit = (Invoke-RecipeGit -GitArguments @('rev-parse', '--verify', 'FETCH_HEAD^{commit}')).Trim()
+if ($commit -notmatch '^[0-9a-f]{40}$') { throw 'Révision complète introuvable.' }
+if ($RevisionAttendue -and $commit -ne $RevisionAttendue) { throw "Révision récupérée différente de celle attendue : $commit." }
+Invoke-RecipeGit -GitArguments @('checkout', '--detach', $commit) | Out-Null
+# Le SHA attendu est également vérifié par le script réellement présent dans cette révision.
+& powershell -NoProfile -ExecutionPolicy Bypass -File scripts\windows\verifier-windows.ps1 -CompteJetable -RevisionAttendue $commit
 $code = $LASTEXITCODE
+if (-not $PublierRapport) { Write-Host "Rapport local : verification-windows.txt ; révision $commit."; exit $code }
 
-$date = Get-Date -Format 'yyyy-MM-dd-HHmm'
-# Seule une copie masquée quitte le poste (nom du compte et du poste remplacés, R-49).
-$anonyme = Join-Path $env:TEMP 'pos-verification-anonyme.txt'
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\windows\anonymiser.ps1 verification-windows.txt $anonyme
-$masque = ($LASTEXITCODE -eq 0)
-if (-not $masque) {
-  Set-Content -Path $anonyme -Encoding UTF8 -Value "Recette Windows nocturne $date sur $commit : rapport gardé sur le poste (absent, ou masquage du nom du compte, du poste ou du domaine en échec). Rien d'autre n'est publié."
+$date = Get-Date -Format 'yyyy-MM-dd-HHmmss'
+$dossier = Join-Path $env:TEMP ('pos-rapports-' + [guid]::NewGuid().ToString('N'))
+$anonyme = Join-Path $env:TEMP ('pos-verification-' + [guid]::NewGuid().ToString('N') + '.txt')
+try {
+  & powershell -NoProfile -ExecutionPolicy Bypass -File scripts\windows\anonymiser.ps1 verification-windows.txt $anonyme
+  if ($LASTEXITCODE -ne 0) { throw 'Masquage du rapport en échec : aucune publication.' }
+  $origine = Invoke-RecipeGit -GitArguments @('remote', 'get-url', 'origin')
+  Invoke-RecipeGit -GitArguments @('clone', '--quiet', '--branch', 'claude/recette-windows', $origine, $dossier) | Out-Null
+  New-Item -ItemType Directory -Force (Join-Path $dossier 'rapports') | Out-Null
+  Copy-Item $anonyme (Join-Path $dossier "rapports\$date-$commit.txt")
+  Copy-Item $anonyme (Join-Path $dossier 'DERNIER.txt')
+  Push-Location $dossier
+  try {
+    Invoke-RecipeGit -GitArguments @('add', '-A') | Out-Null
+    $etat = if ($code -eq 0) { 'OK' } else { 'ÉCHEC' }
+    Invoke-RecipeGit -GitArguments @('-c', 'user.name=Recette Windows', '-c', 'user.email=recette-windows@invalid', 'commit', '-qm', "Recette Windows $date sur $commit : $etat") | Out-Null
+    Invoke-RecipeGit -GitArguments @('push', 'origin', 'claude/recette-windows') | Out-Null
+  } finally { Pop-Location }
+} finally {
+  if (Test-Path $anonyme) { Remove-Item -LiteralPath $anonyme -Force }
+  if (Test-Path $dossier) { Remove-Item -LiteralPath $dossier -Recurse -Force }
 }
-$dossier = Join-Path $env:TEMP 'pos-rapports'
-if (Test-Path $dossier) { Remove-Item -Recurse -Force $dossier }
-$origine = git remote get-url origin
-git clone --quiet --branch claude/recette-windows $origine $dossier 2>$null
-if ($LASTEXITCODE -ne 0) {
-  git clone --quiet $origine $dossier
-  Push-Location $dossier; git checkout -q --orphan claude/recette-windows; git rm -rfq .; Pop-Location
-}
-New-Item -ItemType Directory -Force (Join-Path $dossier 'rapports') | Out-Null
-Copy-Item $anonyme (Join-Path $dossier "rapports\$date-$commit.txt")
-Copy-Item $anonyme (Join-Path $dossier 'DERNIER.txt')
-Remove-Item $anonyme
-Push-Location $dossier
-git add -A
-$etat = if (-not $masque) { 'BLOQUÉ (masquage)' } elseif ($code -eq 0) { 'OK' } else { 'ÉCHEC' }
-# Identité neutre : ni le nom ni l'adresse configurés sur le poste dans l'historique publié.
-git -c "user.name=Recette Windows" -c "user.email=recette-windows@invalid" commit -qm "Recette Windows nocturne $date sur $commit : $etat"
-git push -q origin claude/recette-windows
-Pop-Location
 exit $code

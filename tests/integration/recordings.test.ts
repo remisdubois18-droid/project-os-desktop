@@ -1671,6 +1671,7 @@ describe('capture du micro (mission 3, point 1 ; R-31, D3-6)', () => {
     const mod = BACKEND_MODULES.find((m) => m.id === 'recordings')!;
     expect(mod.replication).toMatchObject({ stationFileDirs: ['recordings'], uncapturedMethods: ['recordings.*', ...RECORDING_SHARE_READ_METHODS] });
     expect([...mod.replication!.stationTables!].sort()).toEqual([
+      'recording_audio_purges',
       'recording_captures',
       'recording_consents',
       'recording_excerpts',

@@ -100,8 +100,9 @@ describe('proposition de migration (legacyKeys)', () => {
     const mgr = withoutKeyring(settings, legacy);
     expect(mgr.status().legacyKeys).toBe(-1);
     // La migration refusée sur fichier illisible : erreur remontée, rien supprimé ni copié.
-    mgr.create({ password: PW });
-    expect(() => mgr.migrateSecrets()).toThrow(expect.objectContaining({ code: 'INTERNAL' }));
+    expect(() => mgr.create({ password: PW })).toThrow();
+    expect(mgr.status().legacyKeys).toBe(-1);
+    expect(mgr.status().status).toBe('none');
     expect(readFileSync(join(settings, 'secrets.json'), 'utf8')).toBe('{ pas du json');
   });
 });

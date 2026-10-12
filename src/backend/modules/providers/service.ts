@@ -170,6 +170,7 @@ interface Prepared {
   /** Une requête par partie du texte. */
   requests: { method: 'GET' | 'POST'; url: string; headers: Record<string, string>; body: string | null }[];
   timeoutMs: number;
+  sourceParts: string[];
 }
 
 const catalogEntry = (d: ProviderDescriptor): ProviderCatalogEntry => ({
@@ -689,7 +690,7 @@ export class ProviderService {
       costs: o.costNote?.trim() ? o.costNote.trim() : 'inconnu (aucune information saisie ; consultez les conditions du fournisseur)',
       fingerprint,
     };
-    return { preview, row: r, descriptor: d, requests: specs, timeoutMs: (o.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS) * 1000 };
+    return { preview, row: r, descriptor: d, requests: specs, sourceParts: parts, timeoutMs: (o.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS) * 1000 };
   }
 
   preview(p: AssistantInput): AssistantPreview {
@@ -779,7 +780,7 @@ export class ProviderService {
     if (failure) return fail(failure);
     const project = this.s.projects.get(p.projectId);
     const type = findType(this.s.projects.methodOf(project), p.targetTypeKey)!;
-    const parsedParts = responses.map((t) => parseMeetingActions(t, type));
+    const parsedParts = responses.map((t, i) => parseMeetingActions(t, type, { text: prepared.sourceParts[i]!, part: i + 1 }));
     const parsed = parsedParts.every((x) => x !== null) ? mergeActions(parsedParts as NonNullable<(typeof parsedParts)[number]>[]) : null;
     if (parsed && responses.length > 1) parsed.warnings.unshift(`Texte envoyé en ${responses.length} parties (20 000 caractères au plus chacune).`);
     if (!parsed) return fail(new AssistantError('invalid_response', 'La réponse de l’assistant n’est pas exploitable (liste d’actions JSON attendue) : aucune proposition créée.'));
@@ -845,7 +846,7 @@ export class ProviderService {
               projectId: p.projectId,
               sourceKind: 'ai',
               sourceId: p.sourceItemId ?? null,
-              sourceExcerpt: p.recordingGuard ? `${source} — ${UNSHARED_RECORDING_MENTION}` : `${source}${a.excerpt ? ` — « ${a.excerpt} »` : ''}`,
+              sourceExcerpt: p.recordingGuard ? `${source} — ${UNSHARED_RECORDING_MENTION}` : `${source}${a.excerpt && a.citation ? ` — Passage retrouvé dans la partie ${a.citation.part} envoyée (caractères ${a.citation.start} à ${a.citation.end}, SHA-256 ${sha256(prepared.sourceParts[a.citation.part - 1]!)}), à interpréter : « ${a.excerpt} »` : ' — Aucune citation vérifiée : justification à contrôler avant validation.'}`,
               targetTypeKey: type.key,
               payload: { title: a.title, fields },
             });

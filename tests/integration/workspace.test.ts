@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -81,7 +82,9 @@ describe('espace de travail local (UC-02)', () => {
     await a.call('workspace.create', { directory: dir, name: 'Partagé' });
     // Verrou tenu par un autre processus vivant : on simule avec le PID du processus parent.
     a.dispose();
-    writeFileSync(join(dir, LOCK_FILE), JSON.stringify({ pid: process.ppid, host: (await import('node:os')).hostname(), since: 'x', appVersion: 'x' }));
+    const nonce = randomUUID();
+    mkdirSync(join(dir, LOCK_FILE));
+    writeFileSync(join(dir, LOCK_FILE, `${nonce}.json`), JSON.stringify({ nonce, pid: process.ppid, host: (await import('node:os')).hostname(), since: 'x', appVersion: 'x' }));
     const b = env.makeApp();
     await expect(b.call('workspace.open', { directory: dir })).rejects.toMatchObject({ code: 'WORKSPACE_LOCKED' });
   });
@@ -91,7 +94,9 @@ describe('espace de travail local (UC-02)', () => {
     const a = env.makeApp();
     await a.call('workspace.create', { directory: dir, name: 'Orphelin' });
     a.dispose();
-    writeFileSync(join(dir, LOCK_FILE), JSON.stringify({ pid: 999_999_999, host: (await import('node:os')).hostname(), since: 'x', appVersion: 'x' }));
+    const nonce = randomUUID();
+    mkdirSync(join(dir, LOCK_FILE));
+    writeFileSync(join(dir, LOCK_FILE, `${nonce}.json`), JSON.stringify({ nonce, pid: 999_999_999, host: (await import('node:os')).hostname(), since: 'x', appVersion: 'x' }));
     const b = env.makeApp();
     await expect(b.call('workspace.open', { directory: dir })).resolves.toMatchObject({ name: 'Orphelin' });
   });

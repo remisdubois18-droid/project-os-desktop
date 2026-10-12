@@ -117,6 +117,8 @@ export interface ProposedAction {
   title: string;
   fields: FieldValues;
   excerpt: string | null;
+  /** Position UTF-16 dans la partie réellement envoyée, calculée localement, jamais crue sur parole. */
+  citation?: { part: number; start: number; end: number };
 }
 
 export interface ParsedActions {
@@ -150,7 +152,7 @@ const str = (v: unknown, max: number): string | null => (typeof v === 'string' &
  * responsable (rôle `assignee`, champ texte ou personne) seulement si le type les déclare et si la valeur est valide.
  * `null` si la réponse n'est pas exploitable.
  */
-export function parseMeetingActions(text: string, type: ObjectTypeDef): ParsedActions | null {
+export function parseMeetingActions(text: string, type: ObjectTypeDef, source?: { text: string; part: number }): ParsedActions | null {
   const json = extractJsonObject(text);
   if (!json || typeof json !== 'object' || !Array.isArray((json as { actions?: unknown }).actions)) return null;
   const raw = (json as { actions: unknown[] }).actions;
@@ -181,7 +183,18 @@ export function parseMeetingActions(text: string, type: ObjectTypeDef): ParsedAc
       if (!assigneeField) warnings.push(`« ${title} » : responsable « ${assignee} » non repris (le type ne déclare pas de champ de responsable).`);
       else fields[assigneeField.key] = assignee;
     }
-    actions.push({ title, fields, excerpt: str(e.excerpt, 2000) });
+    let excerpt = str(e.excerpt, 2000);
+    let citation: ProposedAction['citation'];
+    if (source) {
+      const start = excerpt ? source.text.indexOf(excerpt) : -1;
+      if (start < 0) {
+        warnings.push(`« ${title} » : citation ${excerpt ? 'non retrouvée mot pour mot dans la partie envoyée, retirée' : 'absente'} ; vérifiez la justification avant de valider.`);
+        excerpt = null;
+      } else {
+        citation = { part: source.part, start, end: start + excerpt!.length };
+      }
+    }
+    actions.push({ title, fields, excerpt, ...(citation ? { citation } : {}) });
   });
   return { actions, warnings };
 }

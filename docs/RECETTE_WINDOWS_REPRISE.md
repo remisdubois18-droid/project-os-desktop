@@ -12,14 +12,14 @@ valides rien à sa place. Rédige tout en français.
 ## Avant tout
 
 1. Clone neuf du dépôt dans un dossier de travail à toi (pas dans un dossier du propriétaire), branche
-   `claude/cool-curie-c6snmd`, tête égale ou postérieure à `ec39a26`. Note la révision exacte.
+   la branche candidate désignée explicitement pour cette campagne. Note le SHA complet attendu et celui exécuté ; aucune branche historique par défaut.
 2. Lis dans ce clone `docs/RECETTE_WINDOWS_AGENT.md` :
    - **§1 (règles impératives) : elles s'appliquent entièrement** ;
    - §0.3 (recette de nuit) et §0.4 (ce qu'il faut revérifier) ;
    - les phases citées plus bas ;
    - §8 (rapport et publication).
 3. Rappels de §1 :
-   - profils et espaces fictifs isolés seulement (`PROJECT_OS_USER_DATA`, `PROJECT_OS_WORKSPACES_DIR`) ;
+   - compte Windows jetable ou VM dédiée pour le binaire installé, dossiers connus et registre compris ; `PROJECT_OS_*` est ignoré en empaqueté et ne prouve pas l’isolation ;
    - n'ouvre, ne copie, ne migre jamais un espace ou une sauvegarde du propriétaire ;
    - ne modifie ni le code du produit ni ses tests ;
    - ne publie jamais l'installateur, un jeton ou un fichier Office brut ;
@@ -79,3 +79,6 @@ absent ou ne répond pas : `HUMAIN — non fait`. Ne décide jamais à sa place.
    contrôle de la **copie masquée** par `scripts\windows\anonymiser.ps1`, plus le fichier brut. Ajoute au rapport la
    section « Recette de nuit » (verdict de chaque point, heure du premier essai, commit publié) et republie.
 3. **Fin** : dis au propriétaire en quelques lignes ce qui passe, ce qui échoue, et ce qui reste à faire par lui.
+
+
+Mise à jour du 2026-10-12 : lancer `verifier-windows.ps1 -CompteJetable -RevisionAttendue <SHA-complet>` dans cet environnement jetable. Les scripts nocturnes exigent aussi `-Branche` explicite. Conserver les SHA-256 de l’installateur et du app.asar construit/installé. Aucune nouvelle recette Windows n’a été exécutée par la correction cloud.

@@ -349,7 +349,9 @@ export class BackendApp {
     session.captureHook = this.captureHook;
     session.writeAuthorizer = this.writeAuthorizer;
     this.unsubscribeSession = session.onChange((n) => {
-      for (const l of this.changeListeners) l(n);
+      for (const l of this.changeListeners) {
+        try { l(n); } catch { /* Une notification ne remet pas en cause une transaction durable. */ }
+      }
     });
     const info = { ...session.info };
     this.rememberRecent(info);

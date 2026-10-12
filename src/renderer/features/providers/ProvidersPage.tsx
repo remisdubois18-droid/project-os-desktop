@@ -276,8 +276,8 @@ export function ProvidersPage() {
       <section className="card" aria-labelledby="providers-transcription">
         <h2 id="providers-transcription">Transcription</h2>
         <p className="muted small">
-          Chaque envoi d’un audio exige votre accord pour cet envoi (section « Enregistrements »). Le moteur local n’est pas encore disponible : une évaluation des
-          candidats est en cours (licence, taille, vitesse, qualité en français, poste Windows courant) ; aucun n’est choisi à ce jour.
+          Le moteur embarqué sherpa-onnx transcrit sur ce poste, sans envoi réseau. Configurez-le puis lancez son auto-test pour vérifier les modèles installés.
+          Sa qualité en français et ses performances restent à vérifier sur votre matériel. Chaque envoi à un fournisseur externe exige votre accord pour cet envoi (section « Enregistrements »).
         </p>
         <ul className="providers-list">
           {transcription.map((p) => (

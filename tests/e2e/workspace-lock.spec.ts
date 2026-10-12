@@ -4,7 +4,8 @@
  * apparaît dans le journal ; l'espace se rouvre ensuite normalement.
  */
 import { expect, test } from '@playwright/test';
-import { writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
 
@@ -20,10 +21,12 @@ test('espace ouvert sur un autre poste : reprise confirmée, tracée, puis réou
   await expect(page.locator('[data-network-share]')).toHaveCount(0);
   await page.getByRole('button', { name: 'Changer d’espace' }).click();
 
-  // Un autre poste a laissé son verrou (arrêt brutal, fermeture oubliée).
+  // Un autre poste a laissé un verrou au protocole nonce (arrêt brutal, fermeture oubliée).
+  const nonce = randomUUID();
+  mkdirSync(join(wsDir, ".project-os.lock"));
   writeFileSync(
-    join(wsDir, '.project-os.lock'),
-    JSON.stringify({ pid: 4242, host: 'poste-bureau-2', since: '2026-09-26T17:30:00.000Z', appVersion: '0.4.0', user: 'Camille' }),
+    join(wsDir, '.project-os.lock', `${nonce}.json`),
+    JSON.stringify({ nonce, pid: 4242, host: 'poste-bureau-2', since: '2026-09-26T17:30:00.000Z', appVersion: '0.4.0', user: 'Camille' }),
   );
   await page.locator('.recent-open', { hasText: 'Espace partagé' }).click();
   const panel = page.locator('[data-lock-takeover]');

@@ -9,6 +9,7 @@ import type { ConnectorSummary } from '../../../core/contracts/api/connectors';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
+import { confirmLeaveGuards } from '../../components/leave-guard';
 import { ConnectionAccess } from './ConnectionAccess';
 import { ConnectionForm } from './ConnectionForm';
 import { SYNC_FAILURE_LABELS, SYNC_KIND_LABELS, SYNC_MASTER_LABELS } from './labels';
@@ -41,7 +42,8 @@ export function StateCell({ c }: { c: ConnectorSummary }) {
 
 export function ConnectorsPage() {
   const uid = useId();
-  const [mode, setMode] = useState<Mode>({ kind: 'none' });
+  const [mode, setModeState] = useState<Mode>({ kind: 'none' });
+  const setMode = (next: Mode) => { if (confirmLeaveGuards()) setModeState(next); };
   const [archiving, setArchiving] = useState<ConnectorSummary | null>(null);
   const list = useQuery(() => call('connectors.list'), [], (n) => n.some((x) => x.entityKind === 'connector' || x.entityKind === 'connector_sync' || x.entityKind === 'project'));
   const selected = 'id' in mode ? list.data?.find((c) => c.id === mode.id) ?? null : null;
@@ -70,7 +72,7 @@ export function ConnectorsPage() {
         </Button>
       </header>
 
-      {mode.kind === 'new' && <ConnectionForm onDone={(c) => setMode({ kind: 'detail', id: c.id })} onCancel={() => setMode({ kind: 'none' })} />}
+      {mode.kind === 'new' && <ConnectionForm onDone={(c) => setModeState({ kind: 'detail', id: c.id })} onCancel={() => setModeState({ kind: 'none' })} />}
 
       {list.loading && !list.data && <Spinner />}
       <ErrorBanner error={list.error} />
@@ -127,7 +129,7 @@ export function ConnectorsPage() {
 
       {selected && mode.kind === 'sync' && <SyncPanel key={selected.id} connection={selected} onClose={() => setMode({ kind: 'detail', id: selected.id })} />}
       {selected && mode.kind === 'edit' && (
-        <ConnectionForm existing={selected} onDone={(c) => setMode({ kind: 'detail', id: c.id })} onCancel={() => setMode({ kind: 'detail', id: selected.id })} />
+        <ConnectionForm existing={selected} onDone={(c) => setModeState({ kind: 'detail', id: c.id })} onCancel={() => setModeState({ kind: 'detail', id: selected.id })} />
       )}
       {selected && (mode.kind === 'detail' || mode.kind === 'sync') && (
         <section className="connectors-card" aria-labelledby={`${uid}-detail`}>
