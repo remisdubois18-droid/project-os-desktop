@@ -99,11 +99,16 @@ Marqués « non vérifié » avec raison — une dérogation ne transforme pas u
   conforme sur 7 points, 3 corrections réelles, 107 essais de fuzz ; CH-91 — les 8 limites documentées
   vérifiées **vraies** dans le code, delta `npm audit` nul ; CH-102 — SEC-D-5 **implémenté** (ACL NTFS
   « compte courant + SYSTEM » sur espaces, réglages du poste et dossiers de point, rattrapage à
-  l'ouverture, repli non-NTFS documenté — `docs/securite/SEC102_ACL_NTFS.md`).
-- **Limites assumées et documentées** : `sync_received` sans `account_id` (comptes homonymes) ; marche
-  d'ascendance POSIX éteinte sous Windows ; exports JSON/CSV matérialisés en mémoire ; `.posbackup` hérité en
-  clair accepté (compatibilité) ; `secrets.json` (trousseau OS) non migré automatiquement vers un coffre
-  applicatif (coexistence documentée).
+  l'ouverture, repli non-NTFS documenté — `docs/securite/SEC102_ACL_NTFS.md`) ; CH-95 — temporisation
+  anti-force-brute du coffre ; CH-100 — exports JSON/CSV en flux borné ; CH-101 — migration guidée
+  `secrets.json` → `.posvault`.
+- **Limites assumées et documentées** : ~~`sync_received` sans `account_id` (comptes homonymes)~~ — levée
+  par CH-99 (`sync.0015_received_account`, `account_id` porté à l'écriture et au filtre ; résidu documenté :
+  les seules lignes écrites avant la colonne et non remplies gardent le repli par nom) ; marche
+  d'ascendance POSIX éteinte sous Windows ; ~~exports JSON/CSV matérialisés en mémoire~~ — levée par
+  CH-100 (flux borné via `PosencSink`, pic heap vivant +18,7 Mio pour 33,5 Mio exportés) ; `.posbackup`
+  hérité en clair accepté (compatibilité) ; `secrets.json` (trousseau OS) non migré automatiquement vers
+  un coffre applicatif — migration **guidée et consentie** livrée par CH-101 (`vault.migrateSecrets`).
 - **Recette humaine hors SEC-01 inchangée** : R-34, W2, EC-41/42, test d'intuitivité, EC-18.
 
 ## 7. Procédure courte — vulnérabilité future

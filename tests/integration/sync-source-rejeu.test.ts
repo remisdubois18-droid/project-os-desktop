@@ -116,6 +116,15 @@ describe('MC34-M-3 : source du rejeu posée au point et sur le poste qui reçoit
     ]);
     expect(await w.b.call('items.get', { id: item.id })).toMatchObject({ title: 'Préparer le comité' });
     expect(w.p.requireSession().db.get<{ title: string }>('SELECT title FROM items WHERE id = ?', item.id)).toEqual({ title: 'Préparer le comité' });
+    // CH-99 : le compte auteur est porté par identifiant à l'écriture du journal de réception — ligne « own »
+    // sur l'émetteur (compte de l'opération locale), ligne « applied » sur le récepteur (compte de l'opération).
+    const camille = (await w.a.call('access.status')).currentAccount!;
+    expect(
+      w.a.requireSession().db.all<{ account_id: string; outcome: string }>('SELECT account_id, outcome FROM sync_received'),
+    ).toEqual([{ account_id: camille.id, outcome: 'own' }]);
+    expect(
+      w.b.requireSession().db.get<{ account_id: string; outcome: string }>(`SELECT account_id, outcome FROM sync_received WHERE outcome = 'applied'`),
+    ).toEqual({ account_id: camille.id, outcome: 'applied' });
   });
 
   it('refus au rejeu reçu : consigné, compté, présenté au journal (divergence visible), jamais renvoyé', async () => {
@@ -129,7 +138,14 @@ describe('MC34-M-3 : source du rejeu posée au point et sur le poste qui reçoit
     expect(w.p.requireSession().db.get<{ title: string }>('SELECT title FROM items WHERE id = ?', item.id)).toEqual({ title: 'À refuser sur B' });
     expect(w.b.requireSession().db.get('SELECT 1 AS x FROM items WHERE id = ?', item.id)).toBeUndefined();
     const journal = await w.b.call('sync.journal');
-    expect(journal.received.failed).toEqual([expect.objectContaining({ method: 'items.create', accountName: 'Camille', error: expect.objectContaining({ message: REFUSED_HERE }) })]);
+    const camille = (await w.a.call('access.status')).currentAccount!;
+    expect(journal.received.failed).toEqual([
+      expect.objectContaining({ method: 'items.create', accountName: 'Camille', accountId: camille.id, error: expect.objectContaining({ message: REFUSED_HERE }) }),
+    ]);
+    // CH-99 : la ligne « failed » porte l'identifiant du compte auteur, pas seulement son nom.
+    expect(
+      w.b.requireSession().db.get<{ account_id: string }>(`SELECT account_id FROM sync_received WHERE outcome = 'failed'`),
+    ).toEqual({ account_id: camille.id });
     // Jamais renvoyée au point (ni dans la file du poste) ; une synchronisation suivante ne la rejoue pas en silence.
     expect(w.b.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM sync_ops')).toEqual({ n: 0 });
     expect(await w.b.call('sync.syncNow')).toMatchObject({ ok: true, sent: 0, received: 0, receivedFailed: 0 });

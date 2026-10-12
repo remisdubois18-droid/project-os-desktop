@@ -286,6 +286,28 @@ export const syncMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'sync.0015_received_account',
+    description:
+      'Compte auteur des opérations reçues du point (CH-99, fin de la limite documentée du constat B-17) : `account_id` sur `sync_received` — le journal se filtre par identifiant et deux comptes homonymes ne partagent plus leurs lignes. Lignes anciennes remplies quand le compte est déductible : celui de l’opération locale pour les réceptions « own » (et toute ligne dont l’identifiant est une opération du journal), celui relevé par objet touché (EC-56, sync.0007) pour les appliquées ; NULL sinon (auteur non déductible : filtre par nom conservé pour ces seules lignes).',
+    up(db) {
+      // Idempotent (règle du module, comme sync.0013) : rejouable sans erreur — la colonne est ajoutée seulement
+      // si absente, le remplissage ne touche que les lignes encore sans identifiant.
+      if (!db.all<{ name: string }>(`SELECT name FROM pragma_table_info('sync_received')`).some((c) => c.name === 'account_id')) {
+        db.exec('ALTER TABLE sync_received ADD COLUMN account_id TEXT');
+      }
+      db.exec(`
+        -- Compte exact pour une réception dont l'identifiant est une opération du journal de ce poste (« own »,
+        -- ou une opération « à appliquer au retour » revenue du point : L2-c).
+        UPDATE sync_received SET account_id = (SELECT account_id FROM sync_ops WHERE sync_ops.id = sync_received.id)
+          WHERE account_id IS NULL AND EXISTS (SELECT 1 FROM sync_ops WHERE sync_ops.id = sync_received.id);
+        -- Compte relevé par objet touché (EC-56) pour les opérations reçues appliquées : toutes les lignes d'une
+        -- même opération portent son compte auteur ; « seq » ordonne pour la déterminité.
+        UPDATE sync_received SET account_id = (SELECT account_id FROM sync_received_entities WHERE sync_received_entities.op_id = sync_received.id ORDER BY seq LIMIT 1)
+          WHERE account_id IS NULL AND EXISTS (SELECT 1 FROM sync_received_entities WHERE sync_received_entities.op_id = sync_received.id);
+      `);
+    },
+  },
 ];
 
 /**
