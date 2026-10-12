@@ -22,7 +22,7 @@ import { classifyAddress } from '../../core/extensions/addresses';
 import { isLoopbackHost } from '../../core/providers/endpoint';
 import { PosError } from '../../core/contracts/errors';
 import type { AuthorityAccount, ContentReply, SyncAuthority } from './authority';
-import { CONTENT_MAX_BYTES, CONTENT_ROUTE_PREFIX, POS_ACCOUNT_HEADER, POS_CAPS_HEADER, POS_ERROR_HEADER, POS_NODE_HEADER, POS_PROTOCOL_HEADER, POS_REASON_HEADER, POS_REDUCED_HEADER, SYNC_PROTOCOL, SYNC_PROTOCOL_V2 } from '../../core/sync';
+import { CONTENT_MAX_BYTES, CONTENT_ROUTE_PREFIX, POS_ACCOUNT_HEADER, POS_CAPS_HEADER, POS_ERROR_HEADER, POS_NODE_HEADER, POS_PROTOCOL_HEADER, POS_REASON_HEADER, POS_REDUCED_HEADER, POS_TOKEN_EXPIRES_HEADER, POS_TOKEN_ISSUED_HEADER, SYNC_PROTOCOL, SYNC_PROTOCOL_V2 } from '../../core/sync';
 
 export { SYNC_PROTOCOL, SYNC_PROTOCOL_V2 };
 
@@ -206,7 +206,7 @@ export function pruneFailures(failures: Map<string, number[]>, now: number, wind
   }
 }
 
-type RouteName = 'register' | 'push' | 'pull' | 'snapshot' | 'history' | 'issueToken' | 'revokeToken' | 'leave';
+type RouteName = 'register' | 'push' | 'pull' | 'snapshot' | 'history' | 'issueToken' | 'revokeToken' | 'rotateToken' | 'leave';
 const ROUTES: { path: string; method: 'GET' | 'POST'; name: RouteName; who: 'account' | 'bootstrap' }[] = [
   { path: '/v1/register', method: 'POST', name: 'register', who: 'account' },
   { path: '/v1/ops', method: 'POST', name: 'push', who: 'account' },
@@ -215,12 +215,25 @@ const ROUTES: { path: string; method: 'GET' | 'POST'; name: RouteName; who: 'acc
   { path: '/v1/history', method: 'GET', name: 'history', who: 'account' },
   { path: '/v1/tokens', method: 'POST', name: 'issueToken', who: 'bootstrap' },
   { path: '/v1/tokens/revoke', method: 'POST', name: 'revokeToken', who: 'bootstrap' },
+  // Renouvellement par le titulaire du jeton (CH-97, SEC-B-16 — « mono-poste par compte ») : grâce bornée du jeton
+  // sortant, jamais infinie.
+  { path: '/v1/tokens/rotate', method: 'POST', name: 'rotateToken', who: 'account' },
   { path: '/v1/leave', method: 'POST', name: 'leave', who: 'account' },
 ];
 
 /** Route du protocole (méthode exacte si elle existe, sinon la première du chemin, pour répondre 405). */
 function routeOf(method: string, path: string): (typeof ROUTES)[number] | null {
   return ROUTES.find((r) => r.path === path && r.method === method) ?? ROUTES.find((r) => r.path === path) ?? null;
+}
+
+/**
+ * Émission et échéance du jeton servi (CH-97) : en-têtes additifs posés sur les réponses d'inscription et de
+ * tirage — `x-pos-token-expires` vaut `never` pour un jeton sans échéance (grand-père). Absents chez une autorité
+ * qui ne les porte pas : le poste lit alors « échéance inconnue » et ne tente aucun renouvellement.
+ */
+function tokenHeaders(account: AuthorityAccount): Record<string, string> {
+  if (account.tokenIssuedAt === undefined) return {};
+  return { [POS_TOKEN_ISSUED_HEADER]: account.tokenIssuedAt, [POS_TOKEN_EXPIRES_HEADER]: account.tokenExpiresAt ?? 'never' };
 }
 
 /**
@@ -305,8 +318,20 @@ export function createSyncServer(opts: SyncServerOptions): Server {
     }
     if (!bootstrap && !account) {
       fail();
-      // Motif du refus (lot K-14) : champ `reason` et en-tête, code `forbidden` inchangé.
-      send(res, 403, { error: 'forbidden', message: 'Jeton refusé.', reason: 'token_refused' }, { [POS_REASON_HEADER]: 'token_refused', ...contentError(req, 'forbidden') });
+      // Motif du refus (lot K-14 ; `token_expired`, CH-97) : champ `reason` et en-tête, code `forbidden` inchangé.
+      // Un jeton arrivé à échéance est distingué d'un jeton inconnu ou révoqué : le poste peut dire la
+      // ré-authentification (saisir un nouveau jeton) au lieu d'un refus muet.
+      let reason: 'token_refused' | 'token_expired' = 'token_refused';
+      let message = 'Jeton refusé.';
+      try {
+        if (opts.authority?.tokenDeniedReason?.(m[1]!) === 'expired') {
+          reason = 'token_expired';
+          message = 'Jeton arrivé à échéance : demandez un nouveau jeton à la personne qui administre le point.';
+        }
+      } catch {
+        /* motif indécidable : refus ordinaire */
+      }
+      send(res, 403, { error: 'forbidden', message, reason }, { [POS_REASON_HEADER]: reason, ...contentError(req, 'forbidden') });
       return;
     }
     // Compte désactivé : toutes les routes de compte refusées, lecture comprise (revue M3-K-3). Jamais compté comme un
@@ -444,7 +469,7 @@ export function createSyncServer(opts: SyncServerOptions): Server {
         );
       switch (route.name) {
         case 'register':
-          return void reply(a.register(account!, body));
+          return void reply(a.register(account!, body), tokenHeaders(account!));
         case 'push':
           return void reply(a.push(account!, body));
         case 'pull': {
@@ -454,7 +479,7 @@ export function createSyncServer(opts: SyncServerOptions): Server {
           // nœud ; tirage filtré à sa portée (R-48, lot L1). Protocole 2 (lot L2) : le poste annonce « /2 » et porte
           // son nœud — réponse scopée (`scopes`, `copies`, `scopeChanged`) ; sans l'en-tête, forme 1 inchangée.
           // Capacités (lot L5-2) : `x-pos-caps` annoncé par le poste (`link-end` → documents d'extrémité servis).
-          return void reply(a.pull(account!, after, { v2: speaksV2(req), node: nodeOf(req), caps: capsOf(req) }), { [POS_ACCOUNT_HEADER]: account!.accountId });
+          return void reply(a.pull(account!, after, { v2: speaksV2(req), node: nodeOf(req), caps: capsOf(req) }), { [POS_ACCOUNT_HEADER]: account!.accountId, ...tokenHeaders(account!) });
         }
         case 'snapshot': {
           // État réduit à la portée du compte du jeton (R-48, lot L1) : `?reduced=1` demandé par `sync.join` ; défaut
@@ -514,6 +539,11 @@ export function createSyncServer(opts: SyncServerOptions): Server {
           return void reply(a.issueToken(body));
         case 'revokeToken':
           return void reply(a.revokeToken(body));
+        case 'rotateToken':
+          // Route connue du serveur mais non portée par l'autorité (point ancien ou factice) : 404 lisible, jamais
+          // une erreur interne — le poste n'en tient pas rigueur (marque « rotation non proposée »).
+          if (!a.rotateToken) return send(res, 404, { error: 'not_found', message: 'Renouvellement de jeton non proposé par ce point.' });
+          return void reply(a.rotateToken(account!, m[1]!));
         case 'leave':
           return void reply(a.leave(account!, body));
       }
