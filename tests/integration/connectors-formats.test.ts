@@ -69,7 +69,7 @@ describe('déclarations des formats des connecteurs', () => {
     expect(declarationProblems(FORMAT_INVENTORY, CONNECTORS_FORMATS)).toEqual([]);
     const missing = requiredProofs(CONNECTORS_FORMATS).filter((p) => !existsSync(join(ROOT, p.file)) || !readFileSync(join(ROOT, p.file), 'utf8').includes(p.tag));
     expect(missing).toEqual([]);
-    expect(CONNECTORS_FORMATS.find((d) => d.format === 'ics')!.operations.import).toBeUndefined();
+    expect(CONNECTORS_FORMATS.find((d) => d.format === 'ics')!.operations.import).toMatchObject({ state: 'covered', fidelity: 2, proofs: ['tests/integration/connectors-calendar-import.test.ts'] });
   });
 });
 
