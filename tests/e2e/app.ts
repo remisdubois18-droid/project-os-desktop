@@ -1,5 +1,7 @@
 /** Lancement de l'application Electron réelle avec un profil et des espaces isolés. */
 import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
+import type { VaultStatusInfo } from '../../src/core/contracts/api/vault';
+import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -104,4 +106,24 @@ export async function shot(page: Page, name: string, options: { hideNotification
 export function isoToday(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** Précondition explicite des seuls scénarios qui ont besoin de secrets, sans accepter de stockage en clair. */
+export async function ensureTestVault(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const bridge = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
+    const first = await bridge.invoke('vault.status', undefined);
+    if (!first.ok) throw new Error(first.error.message);
+    const password = 'mot-de-passe-coffre-fictif-QA-004';
+    if ((first.data as VaultStatusInfo).status === 'none') {
+      const created = await bridge.invoke('vault.create', { password });
+      if (!created.ok) throw new Error(created.error.message);
+    } else if ((first.data as VaultStatusInfo).status === 'app-vault-locked') {
+      const unlocked = await bridge.invoke('vault.unlock', { password });
+      if (!unlocked.ok) throw new Error(unlocked.error.message);
+    }
+    const ready = await bridge.invoke('vault.status', undefined);
+    if (!ready.ok) throw new Error(ready.error.message);
+    if (!['os-keyring', 'app-vault-unlocked'].includes((ready.data as VaultStatusInfo).status)) throw new Error('Le scénario exige un coffre chiffré utilisable.');
+  });
 }

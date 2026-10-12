@@ -15,9 +15,10 @@
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File scripts\windows\verifier-windows.ps1
 #>
-param([switch]$SansInstallateur)
+param([switch]$SansInstallateur, [switch]$CompteJetable, [ValidatePattern('^[0-9a-fA-F]{40}$')][string]$RevisionAttendue)
 
 $ErrorActionPreference = 'Stop'
+if (-not $SansInstallateur -and -not $CompteJetable) { throw 'Installation refusée : utilisez un compte Windows jetable ou une VM dédiée et indiquez -CompteJetable. PROJECT_OS_* est ignoré par le binaire installé et ne protège pas les dossiers connus ni le registre du compte.' }
 $racine = Resolve-Path (Join-Path $PSScriptRoot '..\..')
 Set-Location $racine
 # Une session ouverte avant l'installation de Node peut avoir un PATH ancien.
@@ -49,6 +50,7 @@ function Etape([string]$nom, [scriptblock]$bloc) {
   Ecrire "=== $nom ==="
   $debut = Get-Date
   try {
+    $global:LASTEXITCODE = 0
     & $bloc
     if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { throw "code de sortie $LASTEXITCODE" }
     $duree = [int]((Get-Date) - $debut).TotalSeconds
@@ -105,7 +107,13 @@ foreach ($outil in 'node', 'npm', 'git') {
   }
 }
 Ecrire "Node : $(node --version) · npm : $(npm --version)"
-Ecrire "Révision : $(git rev-parse --short HEAD) ($(git rev-parse --abbrev-ref HEAD))"
+$revision = git rev-parse --verify HEAD
+if ($LASTEXITCODE -ne 0 -or $revision -notmatch '^[0-9a-f]{40}$') { throw 'Révision complète introuvable.' }
+if ($RevisionAttendue -and $revision -ne $RevisionAttendue) { throw 'Le clone ne correspond pas à la révision attendue.' }
+$modifications = git status --porcelain
+if ($LASTEXITCODE -ne 0 -or $modifications) { throw 'La recette exige un clone propre ; aucune modification ne sera effacée.' }
+Ecrire "Révision complète : $revision"
+Ecrire "Compte de recette jetable déclaré : $CompteJetable"
 
 Etape 'Installation des dépendances (npm ci)' { npm ci --no-audit --no-fund }
 Etape 'Contrôle des types' { npm run typecheck }
@@ -114,15 +122,25 @@ Etape 'Tests unitaires et d''intégration' { Essais 'unitaires' 'npm test' }
 Etape 'Parcours de bout en bout (sources)' { Essais 'e2e-sources' 'npm run test:e2e' }
 
 if (-not $SansInstallateur) {
+  $debutConstruction = Get-Date
   Etape 'Construction de l''installateur' { npm run dist:win }
   $script:exe = $null
   Etape 'Installation silencieuse (profil utilisateur)' {
-    $setup = Get-ChildItem (Join-Path $racine 'release') -Filter 'Project-OS-Setup-*.exe' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    $version = (Get-Content -Raw (Join-Path $racine 'package.json') | ConvertFrom-Json).version
+    $setup = Get-Item (Join-Path $racine "release\Project-OS-Setup-$version.exe")
+    if ($setup.LastWriteTime -lt $debutConstruction) { throw 'Installateur antérieur à cette construction : refus de valider un ancien artefact.' }
+    Ecrire "SHA-256 installateur : $((Get-FileHash $setup.FullName -Algorithm SHA256).Hash)"
     if (-not $setup) { throw 'installateur introuvable dans release\' }
     Ecrire "Installateur : $($setup.Name) ($([math]::Round($setup.Length / 1MB)) Mo)"
     $p = Start-Process -FilePath $setup.FullName -ArgumentList '/S' -WindowStyle Hidden -Wait -PassThru
     if ($p.ExitCode -ne 0) { throw "l'installateur a renvoyé $($p.ExitCode)" }
-    $script:exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'Project OS.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+    $script:exe = Get-Item "$env:LOCALAPPDATA\Programs\Project OS\Project OS.exe"
+    $asarConstruit = Join-Path $racine 'release\win-unpacked\resources\app.asar'
+    $asarInstalle = Join-Path $script:exe.DirectoryName 'resources\app.asar'
+    $hashConstruit = (Get-FileHash $asarConstruit -Algorithm SHA256).Hash
+    $hashInstalle = (Get-FileHash $asarInstalle -Algorithm SHA256).Hash
+    if ($hashConstruit -ne $hashInstalle) { throw 'Le code installé diffère du code construit : recette arrêtée.' }
+    Ecrire "SHA-256 app.asar construit et installé : $hashInstalle"
     if (-not $script:exe) { throw 'application installée introuvable' }
     Ecrire "Installée : $(SansProfil $script:exe.FullName)"
     $global:LASTEXITCODE = 0

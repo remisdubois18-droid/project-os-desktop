@@ -2,13 +2,15 @@
  * Création de brouillons (UC-07) : méthode vierge, copie d'une méthode (nouvelle clé `user.*`),
  * nouvelle version d'une méthode de l'espace.
  */
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import type { MethodVersionRecord, MethodVersionSummary } from '../../../core/contracts/entities';
 import { METHOD_KEY_PATTERN, SEMVER_PATTERN } from '../../../core/contracts/method';
 import { bumpMinor, maxSemver } from '../../../core/domain/semver';
 import { slugify } from '../../../core/domain/text';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
+
+import { confirmLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 
 function uniqueMethodKey(name: string, methods: MethodVersionSummary[]): string {
   const taken = new Set(methods.map((m) => m.key));
@@ -41,6 +43,10 @@ export function CreateDialog({
   const [version, setVersion] = useState(request.kind === 'version' ? bumpMinor(maxSemver(versions) ?? request.from.version) : '1.0.0');
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
+  const snapshot = JSON.stringify([name, key, version]);
+  const savedSnapshot = useRef(snapshot);
+  useDirtyGuard(() => snapshot !== savedSnapshot.current);
+  const close = () => { if (!busy && confirmLeaveGuards()) onClose(); };
   const effectiveKey = key ?? uniqueMethodKey(name || 'nouvelle methode', methods);
   const keyInvalid = request.kind !== 'version' && (!METHOD_KEY_PATTERN.test(effectiveKey) || effectiveKey.startsWith('builtin.'));
   const versionInvalid = !SEMVER_PATTERN.test(version);
@@ -58,6 +64,7 @@ export function CreateDialog({
         request.kind === 'version'
           ? await call('methods.createDraft', { from: from!, version, name: name.trim() || request.from.name })
           : await call('methods.createDraft', { ...(from ? { from } : {}), key: effectiveKey, version, name: name.trim() });
+      savedSnapshot.current = snapshot;
       onCreated(record);
     } catch (err) {
       setError(toApiError(err));
@@ -69,10 +76,10 @@ export function CreateDialog({
   return (
     <Modal
       title={title}
-      onClose={onClose}
+      onClose={close}
       footer={
         <>
-          <Button onClick={onClose}>Annuler</Button>
+          <Button disabled={busy} onClick={close}>Annuler</Button>
           <Button variant="primary" type="submit" form="studio-create-form" disabled={busy || !name.trim() || keyInvalid || versionInvalid}>
             Créer le brouillon
           </Button>
