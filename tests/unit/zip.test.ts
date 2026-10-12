@@ -36,6 +36,25 @@ describe('ZIP en mémoire', () => {
     r.close();
   });
 
+  it('expose les attributs Unix d’un lien sans suivre ni extraire sa cible', () => {
+    const w = ZipWriter.inMemory();
+    w.add('database/link', Buffer.from('../cible-externe'));
+    w.finish();
+    const bytes = Buffer.from(w.bytes());
+    const central = bytes.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
+    expect(central).toBeGreaterThan(0);
+    const mode = (0o120777 << 16) >>> 0;
+    bytes.writeUInt16LE((3 << 8) | 20, central + 4);
+    bytes.writeUInt32LE(mode, central + 38);
+    const reader = ZipReader.fromBytes(bytes);
+    try {
+      const entry = reader.find('database/link')!;
+      expect(entry).toMatchObject({ madeBy: (3 << 8) | 20, externalAttributes: mode });
+      expect((entry.externalAttributes >>> 16) & 0o170000).toBe(0o120000);
+      expect(reader.read(entry).toString()).toBe('../cible-externe');
+    } finally { reader.close(); }
+  });
+
   it('octet altéré : refus contrôlé', () => {
     const w = ZipWriter.inMemory();
     w.add('a.txt', Buffer.from('bonjour'));
