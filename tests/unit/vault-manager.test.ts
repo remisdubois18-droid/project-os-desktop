@@ -22,8 +22,8 @@ function dir(): string {
 }
 
 const PW = 'mot-de-passe-du-coffre';
-const make = (settingsDir: string, osAvailable: boolean) =>
-  new VaultManager({ settingsDir, osStore: new MemorySecretStore(osAvailable) });
+const make = (settingsDir: string, osAvailable: boolean, clock?: () => Date) =>
+  new VaultManager({ settingsDir, osStore: new MemorySecretStore(osAvailable), ...(clock === undefined ? {} : { clock }) });
 
 describe('gestionnaire du coffre du poste', () => {
   it('poste avec trousseau : « os-keyring », les secrets vont au coffre du système', () => {
@@ -65,7 +65,8 @@ describe('gestionnaire du coffre du poste', () => {
   });
 
   it('verrouillage/déverrouillage : les opérations rendent `vaultLocked`, la vue scoppée reste valide', () => {
-    const mgr = make(dir(), false);
+    let t = 1_000_000;
+    const mgr = make(dir(), false, () => new Date(t));
     mgr.create({ password: PW });
     // Vue capturée avant tout verrouillage : elle suit le coffre actif courant.
     const view = scopedSecrets(mgr.store, 'providers');
@@ -83,6 +84,7 @@ describe('gestionnaire du coffre du poste', () => {
     // Mot de passe faux : VALIDATION, toujours verrouillé.
     expect(() => mgr.unlock({ password: 'faux-mot-de-passe' })).toThrow(/Mot de passe incorrect|endommagé/);
     expect(mgr.status().status).toBe('app-vault-locked');
+    t += 600; // fenêtre d'attente CH-95 (0,5 s) passée : la tentative suivante est vérifiée.
     mgr.unlock({ password: PW });
     expect(mgr.status().status).toBe('app-vault-unlocked');
     expect(mgr.state().usable).toBe(true);

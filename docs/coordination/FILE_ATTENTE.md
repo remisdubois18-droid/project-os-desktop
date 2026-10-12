@@ -67,7 +67,7 @@ Coupe-circuit manuel : créer le fichier `.git/devin-local/relance/STOP` (le sup
 - [x] CH-92 (audit SEC-01) : analyse décisionnelle B-15 (auth locale) et B-16 (expiration jetons) → documents d'aide à la décision, pas de code produit — clôturé le 2026-11-11, intégré `32d0e7a8` : `docs/securite/SEC92_B15_ANALYSE.md` + `docs/securite/SEC92_B16_ANALYSE.md` ; reste : arbitrages du propriétaire (recommandé B-15 = code local opt-in par compte ; B-16 = `expiresAt` additif + rotation, sous-décision jeton par nœud si multi-poste par compte).
 
 - [ ] CH-93 : re-vérifier le paquet sur build fraîche post-CH-87..91 (dist:win + e2e empaqueté vault/resilience/aiguillages) → agent (worktree sec-pkg2).
-- [ ] CH-95 : temporisation progressive anti-force-brute du déverrouillage du coffre (C-6, option actée) → agent (worktree sec-throttle).
+- [x] CH-95 : temporisation progressive anti-force-brute du déverrouillage du coffre (C-6, option actée) → livrée sur `devin/sec-throttle` (worktree sec-throttle) : fenêtre d'attente 0,5 s→30 s plafond avant chaque tentative après échec, VALIDATION + `details.retryAfterMs` sans oracle, état session par chemin (reset au succès, jamais par lock/forget/declare), horloge injectable ; 174 essais coffre verts, typecheck 0, frontières conformes ; registre C-6 → corrigée ; revue + fusion par la coordination.
 - [ ] CH-99 : sync_received + ccount_id — migration de schéma corrigeant les comptes homonymes → agent (worktree sec-syncid).
 - [ ] CH-100 : exports JSON/CSV en flux borné (comme les archives POSENC) au lieu de la matérialisation mémoire → agent (worktree sec-stream).
 - [ ] CH-102 : durcissement ACL NTFS réel des espaces sous Windows (SEC-D-5) → agent (worktree sec-acl).
