@@ -12,7 +12,7 @@
  */
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
-import { request as httpRequest, type Server } from 'node:http';
+import { request as httpRequest, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -242,12 +242,17 @@ describe('transport en flux des fichiers gérés (REP-20261009-2100-TRANSPORT-FL
       const pump = () => {
         while (sent < target && !req.destroyed) {
           sent += chunk.length;
+          // Terminer le dernier fragment sans attendre un « drain » supplémentaire : après le 413
+          // anticipé, cet événement peut ne plus venir et laisser le corps HTTP inachevé.
+          if (sent >= target) {
+            req.end(chunk);
+            return;
+          }
           if (!req.write(chunk)) {
             req.once('drain', pump);
             return;
           }
         }
-        if (sent >= target && !req.destroyed) req.end();
       };
       req.on('response', (r) => {
         seen = { status: r.statusCode ?? 0, error: (r.headers['x-pos-error'] as string | undefined) ?? null };
@@ -271,6 +276,53 @@ describe('transport en flux des fichiers gérés (REP-20261009-2100-TRANSPORT-FL
     expect(refused.status).toBe(413);
     expect(existsSync(tmp)).toBe(false);
     expect(storeRows(pointDir, sha)).toBe(0);
+  }, 120_000);
+
+  it('413 avec corps laissé ouvert : temporaire retiré avant toute fermeture du client, aucune ligne', async () => {
+    const { alpha, camilleToken, pointDir, url } = await chain();
+    const port = Number(new URL(url).port);
+    const sha = 'a'.repeat(64);
+    const incoming = new Promise<IncomingMessage>((resolve) => server!.once('request', resolve));
+    const req = rawPut(port, camilleToken, sha, alpha.id);
+    const response = new Promise<{ status: number; error: string | null }>((resolve, reject) => {
+      req.once('response', (r) => {
+        const result = { status: r.statusCode ?? 0, error: (r.headers['x-pos-error'] as string | undefined) ?? null };
+        r.once('error', reject);
+        r.once('end', () => resolve(result));
+        r.resume();
+      });
+      req.on('error', reject);
+      const chunk = Buffer.alloc(4 * 1024 * 1024, 0x61);
+      const target = CONTENT_MAX_BYTES + 1;
+      let sent = 0;
+      const pump = () => {
+        while (sent < target && !req.destroyed) {
+          const bytes = chunk.subarray(0, Math.min(chunk.length, target - sent));
+          sent += bytes.length;
+          const accepted = req.write(bytes);
+          // Client adversarial : assez d’octets pour le 413, mais jamais de fin du corps HTTP.
+          if (sent === target) return;
+          if (!accepted) {
+            req.once('drain', pump);
+            return;
+          }
+        }
+      };
+      pump();
+    });
+    try {
+      const [res, received] = await Promise.all([response, incoming]);
+      expect(res).toEqual({ status: 413, error: 'too_large' });
+      expect(req.writableEnded).toBe(false);
+      expect(received.complete).toBe(false);
+      // Le retrait ne doit pas attendre end(), la déconnexion du client ni l’expiration du socket.
+      await expect.poll(() => storeDirClean(pointDir, sha), { timeout: 10_000, interval: 25 }).toEqual([]);
+      expect(storeRows(pointDir, sha)).toBe(0);
+      expect(req.writableEnded).toBe(false);
+      expect(received.complete).toBe(false);
+    } finally {
+      req.destroy(); // nettoyage du témoin seulement après toutes les assertions, ou après leur échec
+    }
   }, 120_000);
 
   it('empreinte fausse : 400 sha_mismatch, rien rangé ni laissé', async () => {
