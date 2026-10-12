@@ -2,7 +2,7 @@
 
 - **Branche** : `codex/corrections-odb-linux`
 - **UC** : UC-06
-- **État** : prévu
+- **État** : actif
 - **Mission** : FONC-002, adaptateur facultatif Linux Debian 13 qualifié, Base/UNO déjà installé séparément, bwrap obligatoire ; aucun repli non confiné ni activation Windows.
 
 ## Fichiers attribués (seuls modifiables)
@@ -24,7 +24,9 @@
 `proposition-odb-linux-attribution-ab.md`, revue A/B demandée avant code. ODB
 est réalisé par la session correction_audio dans un clone distinct après feu vert.
 Aucune archive Debian, LibreOffice, JRE ou bibliothèque tierce redistribuée.
-Le générateur et les sondes permissives ne font pas partie des ressources produit.
+Le générateur, le corpus et les sondes permissives restent exclus du produit.
+Deux témoins fictifs de capacité distincts sont livrés avec la passerelle et leur
+manifeste ; le paquet ne contient aucun runtime tiers.
 
 COORD conserve les contrats API, le statut d’accès, l’intégration service/index/écran,
 les déclarations de formats, la préparation et l’empaquetage. Ces derniers chemins
@@ -64,3 +66,62 @@ Avis A/B favorable avant édition ; empreintes et copies privées toujours requi
 13 octobre — COORD reprend tests/unit/formats-tiers.test.ts : autoriser
 uniquement les deux sources ODB fermées, avec filtres et destinations exacts ;
 aucune exception aux exclusions de corpus, empreintes ou fichiers additionnels.
+## Livraison locale et recette (13 octobre 2026)
+
+Accord A/B fermé reçu avant code (`accord-odb-runtime-bridge-v1.md`, revue des ports).
+Sous-commit ressources propres : `42e185bf` ; passerelle SHA256
+`8176b96f1090f09ebc5c53aab323376ca5ad3ad008ce99eb7e3f6e5a7c1aac68`.
+DATA/COORD assurent séparément leur empaquetage et les octets LF.
+
+Le lecteur utilise le plan pur IDENTITE et son seul inventaire 203 slots, le runner
+commun, le lecteur FD commun avec `noFollow/checkMtime`, les parseurs ZIP/XML et la
+table typée commune. Aucun fichier service/index/UI/plan n’a été modifié par AUDIO.
+Les contrats, l’intégration COORD, l’extraction DATA et les deux fichiers du plan
+ont été consommés par commits distincts avant les essais.
+
+Les versions réelles observées sont Base 25.2.3.2, HSQLDB 1.8.0 (métadonnée du
+pilote 1.8.0.10), Firebird 4.0.5, Python 3.13 et Java 21. La pré-revue indépendante
+a demandé de fermer les versions moteurs/interpréteurs avant `available` : sondes
+Python/Java fixes sans document via `runExternal`, env vide et bornes 5 s/1 Kio,
+plus formes moteurs strictes. Les tests négatifs de versions futures sont
+explicitement synthétiques ; aucune installation HSQLDB 2/Firebird 5 n’est prétendue.
+
+Preuves externes dans `corrections-project-os-2026-10-12/preuves` :
+
+- `odb-product-final-real-v3-1` : **25/25** cas réels, lecteurs, quotas, CPU, mémoire
+  virtuelle, réseau, descendants, Java SQL/macros avec contrôles positifs, tables
+  externes réelles, types et API (transaction/provenance/annulation).
+- `odb-product-e2e-4` : **2/2** Electron, import/annulation et refus sans vrai bwrap
+  intérieur. Le montage extérieur est une installation de recette, réseau partagé
+  et alias hôte exposé à Electron ; il ne fournit pas la sécurité du lecteur.
+- `odb-product-final-checks-v3-2` : Node/Web, frontières et **83/83** tests unitaires
+  avec l’empreinte runtime cadrée (type/longueur, témoin de collision structurelle).
+- `odb-product-final-hash-api-v3-2` : les deux imports/annulations réels après ce
+  cadrage d’empreinte ; marque `formats:odb:import` sur les cas API nominaux.
+- `odb-product-overlaps-2` : contrôle statique ciblé ODB, « aucun chevauchement
+  trouvé ». Le premier appel conservé utilisait le mauvais identifiant CORR-ODB.
+
+Les essais intermédiaires rouges sont conservés : placeholders du runtime de
+recette (ELF/stdlib), métadonnées HSQLDB de vues, métadonnée Base Type=simple,
+attente FORBIDDEN remplacée par le refus plus précoce et exact CONFLICT lorsque le
+compte change, puis chemins/propriétaires/symlinks de la recette Electron. Aucun
+refus de sécurité n’a été désactivé pour les verdir. La recette nécessite des
+espaces de noms utilisateur réels, indisponibles dans le sandbox cloud remappé ;
+les exécutions qualifiées utilisent l’escalade d’environnement autorisée.
+
+Pour l’assemblage : dépendances corrigées `runtime-deps-v3/node_modules`, variable
+de test `PROJECT_OS_ODB_TEST_RUNTIME` vers `cache/odb-prototype/product-runtime`.
+Aucune autre variable produit, installation système ou modification globale de HOME.
+Windows non qualifié et volontairement indisponible. Revue C et vérification globale
+sur l’assemblage COORD restent les préconditions d’intégration finale.
+
+Clôture de la réserve de versions : `odb-product-final-versions-v3-3` donne
+**98/98** tests unitaires communs/ODB, typage Node/Web et frontières verts ;
+`odb-product-final-versions-real-3` donne **3/3** statut et imports/annulations
+réels (22 cas filtrés, distincts de la campagne complète 25/25). Les probes
+négatives synthétiques ont ensuite été renforcées pour prouver qu’elles atteignent
+bien chaque moteur, puis rejouées avec succès (`odb-product-final-unit-v3-4`).
+Le nouveau typage après raccord du bouton COORD est vert (`final-types-4`).
+La recette du réessai tient compte du libellé accessible qui devient
+« Vérification du lecteur ODB… » pendant le chargement ; elle exige toujours
+l’état désactivé pendant la vraie sonde, puis activé à sa fin.
