@@ -306,6 +306,7 @@ export function parseIcs(text: string): IcsParseResult {
       }
       case 'DTEND': {
         const d = parseDateValue(l);
+        if (!d) problems.push(`Ligne ${n + 1} : date de fin illisible (« ${l.value.slice(0, 40)} »).`);
         cur.endDate = d ? d.date : null;
         break;
       }
