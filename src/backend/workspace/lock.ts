@@ -2,7 +2,8 @@
  * Exclusion d'ouverture : publication atomique d'un répertoire déjà rempli, propriétaire
  * identifié par un nonce. Un retrait ne vise que ce nonce puis un rmdir NON récursif :
  * un ancien handle ne peut jamais enlever le verrou du propriétaire suivant.
- * Les anciens verrous fichiers restent lisibles ; un fichier incomplet n'est pas orphelin.
+ * Les anciens verrous fichiers restent lisibles mais ne sont jamais repris automatiquement :
+ * un ancien binaire peut encore les remplacer sans protocole de génération.
  */
 import { randomUUID } from 'node:crypto';
 import { lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -52,16 +53,13 @@ function readOwner(path: string): { info: LockInfo; token: string | null } | nul
 }
 
 /** Retire seulement la génération nommée. Un successeur contient un AUTRE fichier. */
-function retire(path: string, token: string | null): void {
-  try { unlinkSync(token ? join(path, token) : path); }
+function retire(path: string, token: string): void {
+  try { unlinkSync(join(path, token)); }
   catch (e) {
-    // EISDIR/EPERM : un ancien verrou fichier a déjà été remplacé par un répertoire.
-    if (!['ENOENT', 'EISDIR', 'EPERM'].includes(codeOf(e) ?? '')) throw e;
+    if (!['ENOENT', 'ENOTDIR'].includes(codeOf(e) ?? '')) throw e;
   }
-  if (token) {
-    try { rmdirSync(path); }
-    catch (e) { if (!['ENOENT', 'ENOTEMPTY', 'EEXIST', 'ENOTDIR'].includes(codeOf(e) ?? '')) throw e; }
-  }
+  try { rmdirSync(path); }
+  catch (e) { if (!['ENOENT', 'ENOTEMPTY', 'EEXIST', 'ENOTDIR'].includes(codeOf(e) ?? '')) throw e; }
 }
 
 export class WorkspaceLock {
@@ -95,6 +93,14 @@ export class WorkspaceLock {
             continue;
           }
           const current = owner.info;
+          if (owner.token === null) {
+            // Aucun unlink conditionnel portable ne permet de reprendre un fichier
+            // qu'un ancien binaire pourrait remplacer entre lecture et retrait.
+            // Revalider son contenu juste avant unlink laisserait la même course.
+            throw new PosError('WORKSPACE_LOCKED',
+              'Cet espace porte un verrou d’une ancienne version. Sa reprise automatique est refusée, même après confirmation, pour éviter une ouverture simultanée. Vérifiez l’arrêt de toutes les anciennes instances sur tous les postes, conservez une copie du dossier de l’espace, puis faites retirer uniquement le fichier « .project-os.lock » avant de rouvrir.',
+              { legacyLock: true, host: current.host, since: current.since, user: current.user ?? null });
+          }
           const otherHost = current.host !== info.host;
           const stale = !otherHost && !processAlive(current.pid);
           const confirmed = otherHost && opts.takeOver?.host === current.host && opts.takeOver.since === current.since;
