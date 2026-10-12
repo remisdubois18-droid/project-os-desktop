@@ -39,6 +39,7 @@ const CSV_FILTERS = [
   { name: 'Fichiers CSV, texte ou classeurs XLSX', extensions: ['csv', 'txt', 'tsv', 'xlsx'] },
   { name: 'Contacts (vCard), agenda (ICS) et planification (MPX, XML de projet)', extensions: ['vcf', 'mpx', 'xml', 'ics'] },
   { name: 'Bases Access (MDB et ACCDB)', extensions: ['mdb', 'accdb'] },
+  { name: 'Bases OpenDocument (ODB)', extensions: ['odb'] },
   { name: 'Tous les fichiers', extensions: ['*'] },
 ];
 
@@ -77,6 +78,7 @@ function StepIndicator({ step }: { step: Step }) {
 export function ImportWizard({ fixedProjectId, onFinished, onOpenProject }: { fixedProjectId?: string; onFinished?: () => void; onOpenProject?: (projectId: string) => void }) {
   const projects = useQuery(() => call('projects.list', { status: ['active'] }), []);
   const accessReader = useQuery(() => call('imports.accessStatus', {}), []);
+  const odbReader = useQuery(() => call('imports.odbStatus', {}), []);
   const methods = useQuery(() => call('methods.list'), []);
   const [step, setStep] = useState<Step>('source');
   const [mode, setMode] = useState<'existing' | 'new'>('existing');
@@ -231,9 +233,9 @@ export function ImportWizard({ fixedProjectId, onFinished, onOpenProject }: { fi
           )}
           <div className="imports-grid">
             <FormField
-              label="Fichier à importer (CSV ou XLSX)"
+              label="Fichier à importer"
               htmlFor="imports-file"
-              hint="CSV, feuille XLSX, contacts, agenda, planification ou table locale d’une base Access (MDB/ACCDB)."
+              hint="CSV, feuille XLSX, contacts, agenda, planification ou table locale d’une base Access (MDB/ACCDB) ou OpenDocument (ODB)."
               required
             >
               <div className="input-row">
@@ -252,6 +254,7 @@ export function ImportWizard({ fixedProjectId, onFinished, onOpenProject }: { fi
             </FormField>
           </div>
           {accessReader.data && <p className="small" role="status">{accessReader.data.message}</p>}
+          {odbReader.data && <p className="small" role="status">{odbReader.data.message}</p>}
           <div className="imports-actions">
             <Button type="submit" variant="primary" disabled={!target || !sourcePath.trim() || !selectedType || busy}>
               {busy ? 'Analyse…' : 'Analyser le fichier'}
@@ -261,7 +264,7 @@ export function ImportWizard({ fixedProjectId, onFinished, onOpenProject }: { fi
         </form>
       )}
       {step === 'mapping' && preview && (
-        <MappingStep preview={preview} settings={settings} busy={busy} onChange={(s) => void analyse(s)} onBack={() => setStep('source')} onNext={() => preview.source.format === 'accdb' ? void analyse({ ...settings, mapping: preview.columns.map((c) => c.target) }, 'preview') : setStep('preview')} />
+        <MappingStep preview={preview} settings={settings} busy={busy} onChange={(s) => void analyse(s)} onBack={() => setStep('source')} onNext={() => (preview.source.format === 'accdb' || preview.source.format === 'odb') ? void analyse({ ...settings, mapping: preview.columns.map((c) => c.target) }, 'preview') : setStep('preview')} />
       )}
       {step === 'preview' && preview && (
         <PreviewStep preview={preview} settings={settings} busy={busy} onChange={(s) => void analyse(s)} onBack={() => setStep('mapping')} onConfirm={(confirmDecisionsTaken) => void execute(confirmDecisionsTaken)} />
@@ -294,9 +297,9 @@ function SourceSummary({ preview, settings, onChange }: { preview: ImportPreview
     <div className="imports-source">
       <p>
         <strong>{s.fileName}</strong>
-        {s.format === 'accdb' ? ` (Access, table « ${s.sheet} »)` : s.format === 'xlsx' ? ` (feuille « ${s.sheet} »)` : s.format === 'mpx' || s.format === 'mspdi' ? ` (${FORMAT_LABELS[s.format]}, table « ${s.sheet} »)` : s.format === 'vcf' || s.format === 'ics' ? ` (${FORMAT_LABELS[s.format]})` : ''} — {unread ? 'aucune ligne lue (voir le problème signalé)' : (
+        {(s.format === 'accdb' || s.format === 'odb') ? ` (${s.format === 'odb' ? 'ODB' : 'Access'}, table « ${s.sheet} »)` : s.format === 'xlsx' ? ` (feuille « ${s.sheet} »)` : s.format === 'mpx' || s.format === 'mspdi' ? ` (${FORMAT_LABELS[s.format]}, table « ${s.sheet} »)` : s.format === 'vcf' || s.format === 'ics' ? ` (${FORMAT_LABELS[s.format]})` : ''} — {unread ? 'aucune ligne lue (voir le problème signalé)' : (
           <>
-            {plural(s.dataRows, 'ligne de données', 'lignes de données')} ({s.format === 'accdb' ? 'enregistrements de la table' : `en-tête ligne ${fr(s.headerLine)}`}
+            {plural(s.dataRows, 'ligne de données', 'lignes de données')} ({(s.format === 'accdb' || s.format === 'odb') ? 'enregistrements de la table' : `en-tête ligne ${fr(s.headerLine)}`}
             {s.emptyLines ? `, ${plural(s.emptyLines, 'ligne vide ignorée', 'lignes vides ignorées')}` : ''})
           </>
         )} — projet « {preview.project.name} »
@@ -304,16 +307,16 @@ function SourceSummary({ preview, settings, onChange }: { preview: ImportPreview
       </p>
       <div className="imports-grid imports-grid-3">
         {s.format === 'ics' && <p className="small">Les dates et heures sont celles du fichier ; les fuseaux ne sont pas convertis. La fin d’un événement sur journée entière est exclusive. Les agendas récurrents sont refusés pour éviter de perdre leurs occurrences. Choisissez les colonnes à importer ; les autres restent dans le fichier source conservé.</p>}
-        {s.format === 'accdb' ? (
+        {s.format === 'accdb' || s.format === 'odb' ? (
           <div>
-            <FormField label="Table de la base Access" htmlFor="imports-sheet" hint="Une table locale par import ; les tables liées ne sont pas ouvertes.">
+            <FormField label={s.format === 'odb' ? 'Table de la base ODB' : 'Table de la base Access'} htmlFor="imports-sheet" hint="Une table locale par import ; les tables liées ne sont pas ouvertes.">
               <select id="imports-sheet" value={s.sheet ?? ''} onChange={(e) => onChange({ ...omit(settings, 'mapping', 'decisions', 'valueMappings'), sheet: e.target.value })}>
                 {s.sheets.map((name) => <option key={name} value={name}>{name}</option>)}
               </select>
             </FormField>
             <p className="small">NULL signifie valeur absente : aucun effacement d’un champ existant. Texte vide et espaces restent distincts et sont refusés s’ils seraient perdus. Confirmez les colonnes non importées dans les correspondances.</p>
-            <p className="small">{s.access?.fileFormat} · Jackcess {s.access?.engineVersion} · Java 21 minimum</p>
-            {s.access?.diagnostics.filter((d) => d.severity === 'warning').map((d, i) => <p key={i} className="small">{d.message}</p>)}
+            {s.format === 'accdb' ? <p className="small">{s.access?.fileFormat} · Jackcess {s.access?.engineVersion} · Java 21 minimum</p> : <p className="small">{s.odb?.fileFormat} · LibreOffice {s.odb?.libreOfficeVersion} · {s.odb?.databaseVersion}</p>}
+            {(s.access ?? s.odb)?.diagnostics.filter((d) => d.severity === 'warning').map((d, i) => <p key={i} className="small">{d.message}</p>)}
           </div>
         ) : s.format === 'xlsx' ? (
           <FormField label="Feuille du classeur" htmlFor="imports-sheet" hint={`${plural(s.sheets.length, 'feuille', 'feuilles')} ; les valeurs lues sont celles enregistrées par le tableur.`}>

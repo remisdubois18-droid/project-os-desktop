@@ -9,6 +9,7 @@ import type { BackendModule, Handlers } from '../types';
 import { importsMigrations } from './migrations';
 import { ImportService } from './service';
 import { accessStatus } from './access';
+import { odbStatus } from './odb';
 import { PosError } from '../../../core/contracts/errors';
 
 const service = (s: WorkspaceSession, active: () => WorkspaceSession) => s.service('imports', (x) => new ImportService(x, () => {
@@ -20,6 +21,7 @@ export const importsModule: BackendModule = {
   migrations: importsMigrations,
   createHandlers: (ctx): Handlers<keyof ImportsApi & string> => ({
     'imports.accessStatus': (p) => accessStatus(p?.refresh ?? false),
+    'imports.odbStatus': (p) => odbStatus(p?.refresh ?? false),
     'imports.preview': (p) => service(ctx.requireSession(), ctx.requireSession).preview(p),
     'imports.execute': (p) => service(ctx.requireSession(), ctx.requireSession).execute(p),
     'imports.list': (p) => service(ctx.requireSession(), ctx.requireSession).list(p.projectId),
