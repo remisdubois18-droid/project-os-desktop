@@ -102,8 +102,8 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   await nav.getByRole('button', { name: 'Formats pris en charge', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Formats pris en charge', exact: true })).toBeVisible();
   // Demande U-4 (guide du ton) : tableau principal sans module, lot ni fidélité ; état court ; phrase sans « (s) ».
-  // Formats distincts, pas les lignes format × module (MC73-L-1) : 31 formats sur 34 inventoriés, 39 lignes couvertes.
-  await expect(page.locator('[data-formats-summary]')).toHaveText('31 formats pris en charge.');
+  // Formats distincts, pas les lignes format × module (MC73-L-1) : 30 formats couverts ; MPP/MPX partiel reste visible dans le tableau complet.
+  await expect(page.locator('[data-formats-summary]')).toHaveText('30 formats pris en charge.');
   const main = page.locator('.documents-formats-table').first();
   await expect(main.locator('thead')).not.toContainText('Module');
   await expect(main.locator('thead')).not.toContainText('Lot');
@@ -133,14 +133,14 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   await expect(page.locator('.documents-formats-tech tr[data-format="xlsx"][data-module="imports"] td[data-operation="import"]')).toHaveText('couvert F2');
   await expect(page.locator('.documents-formats-tech tr[data-format="xlsx"][data-module="connectors"] td[data-operation="import"]')).toHaveText('couvert F2');
   // Lot R6 (chantier R), branché par L : planification importée (MPX, XML de projet).
-  await expect(page.locator('.documents-formats-tech tr[data-format="mpp"][data-module="imports"] td[data-operation="import"]')).toHaveText('couvert F2');
-  await expect(page.locator('.documents-formats-tech tr[data-format="mpp"][data-module="documents"] td[data-operation="export"]')).toHaveText('couvert F2');
+  await expect(page.locator('.documents-formats-tech tr[data-format="mpp"][data-module="imports"] td[data-operation="import"]')).toHaveText('partiel F2 — MPX et XML de projet seulement ; MPP binaire non pris en charge');
+  await expect(page.locator('.documents-formats-tech tr[data-format="mpp"][data-module="documents"] td[data-operation="export"]')).toHaveText('partiel F2 — MPX et XML de projet seulement ; MPP binaire non pris en charge');
   // Ligne `.vsdx` : export du graphe des dépendances couvert, libellé et case cohérents (MC19-L-1, MC19-L-4).
   await expect(page.locator('.documents-formats-table tr[data-format="vsdx"][data-module="documents"]')).toContainText('export du graphe des dépendances');
   const vsdx = page.locator('.documents-formats-tech tr[data-format="vsdx"][data-module="documents"]');
   await expect(vsdx.locator('td[data-operation="export"]')).toHaveText('couvert F2');
   await expect(vsdx.locator('td[data-operation="import"]')).toHaveText('couvert F1');
-  await expect(page.locator('.documents-formats-tech tr[data-format="mpp"][data-module="documents"] td[data-operation="preview"]')).toHaveText('couvert F1');
+  await expect(page.locator('.documents-formats-tech tr[data-format="mpp"][data-module="documents"] td[data-operation="preview"]')).toHaveText('partiel F1 — MPX et XML de projet seulement ; MPP binaire non pris en charge');
   await page.getByLabel('État').selectOption('covered');
   // Mission 3 de L : variantes avec macros (.docm, .xlsm, .pptm), documents ODF à plat (.fodt, .fods, .fodp) et export
   // des vues de la méthode (.xlsx, .ods, .csv : module « Export des vues ») ; mission 4 : export PDF avec convertisseur,
@@ -153,8 +153,8 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   await page.getByLabel('Famille').selectOption({ label: 'Tableur' });
   // Import CSV et XLSX, export CSV du journal (coordination, EC-45), classeur et tableur d'échange (connecteurs, M),
   // modèles de classeurs .xlsx, .xltx et .ods (documents, mission 2 du chantier L), .xlsm et .fods (mission 3), export
-  // des vues en .xlsx, .ods et .csv (mission 3) ; .xls et .xlsb par conversion (mission 4).
-  await expect(page.locator('.documents-formats-table tbody tr')).toHaveCount(15);
+  // des vues en .xlsx, .ods et .csv ; .xls et .xlsb par conversion ; export .xlt ajouté après audit.
+  await expect(page.locator('.documents-formats-table tbody tr')).toHaveCount(16);
   for (const format of ['xlsx', 'xltx', 'ods']) await expect(page.locator(`.documents-formats-tech tr[data-format="${format}"][data-module="documents"] td[data-operation="generate"]`)).toHaveText('couvert F3');
   await page.getByLabel('Famille').selectOption({ label: 'Présentation' });
   // Modèles de présentations .pptx (et .potx, .ppsx) et .odp (et .otp) (documents, mission 2 du chantier L), .pptm et
