@@ -4010,3 +4010,9 @@ Les dates/heures/fuseaux restent distincts, aucune conversion UTC devinée.
 Réseau et automatisation refusés dans cette tranche ; aucune case distante fermée.
 Exiger créations/mises à jour/idempotence/conflits/droits/rollback/persistance,
 source en lecture seule et un parcours Electron. Revue A/B avant code, puis C.
+
+2026-10-12 — Complément d’attribution ICS entrant :
+`src/renderer/features/connectors/ConnectorsPage.tsx`, uniquement la carte agenda
+qui distingue maintenant entrant/sortant et les commandes applicables. M seul
+éditeur, nécessaire au typage de l’union et à l’annonce exacte de la fonction.
+Aucun réglage de synchronisation réseau entrant ajouté. Revue A/B complémentaire.
