@@ -15,6 +15,7 @@ import { ACL_MARKER_FILE, aclJournalAction, aclStatusMessage, hardenDirectory } 
 import { TEMP_SUFFIX, writeFileAtomic } from '../util/files';
 import { explainWorkspaceFsFailure } from './fs-failure';
 import { WorkspaceLock, type LockTakeOver } from './lock';
+import { requireDataIntegrity, requireFilesOnDisk } from './integrity';
 import { isNetworkDirectory } from './network';
 import {
   MANIFEST_FILE,
@@ -254,6 +255,8 @@ export class WorkspaceManager {
           message: e instanceof Error ? e.message : String(e),
         });
       }
+      requireDataIntegrity(db);
+      requireFilesOnDisk(db, directory);
       const pending = pendingMigrations(db, this.migrations());
       if (pending.length > 0) {
         const report = (step: BeforeMigrateStep, cancellable = true) => opts.onProgress?.({ ...step, cancellable });
