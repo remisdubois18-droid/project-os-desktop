@@ -33,3 +33,8 @@ Reproductions indépendantes du dossier d’audit, cas nominaux témoins et test
 2026-10-12 — Attribution proposée avant code. Sources antérieures : révision 6d2fb072 ; aucune autre branche applicative concurrente hors ascendance identifiée par la revue indépendante.
 
 2026-10-12 — Lancement autorisé après revue indépendante : aucun chevauchement trouvé ; attribution statique vérifiée. Les corrections ne sont pas encore intégrées ni validées.
+
+2026-10-12 — Diagnostic DATA en lecture seule de l’intégration : export JSON toujours borné à 500 lignes ;
+24 tests intégrité/export passent. Le sondeur de heap comptait les déchets entre collectes (32,14 Mo brut contre
+2,81 Mo vivant). COORD reprend `tests/integration/backup-export-stream.test.ts` pour mesurer le heap vivant
+après collecte, avant/après le démarrage fourni en fonction ; seuil et assertions des 8 000 lignes conservés.
