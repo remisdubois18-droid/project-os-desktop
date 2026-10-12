@@ -66,7 +66,22 @@ async function launchWithFakeMic(s: Sandbox, wav: string): Promise<{ app: Electr
   const app = await electron.launch({
     ...(executablePath ? { executablePath } : {}),
     args,
-    env: { ...process.env, PROJECT_OS_USER_DATA: s.userData, PROJECT_OS_WORKSPACES_DIR: s.workspaces },
+    env: {
+      ...process.env,
+      PROJECT_OS_USER_DATA: s.userData,
+      PROJECT_OS_WORKSPACES_DIR: s.workspaces,
+      // CH-88 : en empaqueté, les aiguillages PROJECT_OS_* sont ignorés (SEC-A-1) ; l'isolement du poste passe
+      // par les variables de profil du système — identique à `launch()` de app.ts. Sans elles, l'exécutable
+      // empaqueté utiliserait le vrai profil utilisateur (constat CH-93 : réouverture du dernier espace).
+      ...(executablePath
+        ? {
+            USERPROFILE: s.profile,
+            HOME: s.profile,
+            APPDATA: join(s.profile, 'AppData', 'Roaming'),
+            LOCALAPPDATA: join(s.profile, 'AppData', 'Local'),
+          }
+        : {}),
+    },
   });
   const page = await app.firstWindow();
   page.on('pageerror', (e) => console.error('[renderer error]', e));
