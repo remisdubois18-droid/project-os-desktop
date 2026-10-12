@@ -200,3 +200,30 @@ Un jeton de compte volé doit-il expirer de lui-même ?
 - Lecture seule du code (chemins cités dans le document) ; aucun test produit exécuté — changement
   documentaire uniquement.
 - Les faits de §1 ont été vérifiés à HEAD `3c0a819d` (branche `devin/sec-decisions`).
+
+## 8. Statut — décision adoptée et implémentée (CH-97, branche `devin/sec-b16`)
+
+Le propriétaire a acté : **« mono-poste par compte » — un jeton par compte suffit ; implémenter `expiresAt` +
+rotation** (option B2 avec jeton unique par compte, recommandation §6 point 2 premier cas).
+
+Implémentation (vérifiée, tests `tests/integration/sync-jetons-b16.test.ts`, 14 essais) :
+
+- **émission** : `expiresAt = issuedAt + POS_SYNC_TOKEN_TTL_DAYS` (90 jours par défaut, 1–3650 réglable),
+  fichier des jetons en format `v: 2` (migration idempotente posée à l'ouverture) ;
+- **grand-père** : les jetons émis avant cette version, sans `expiresAt`, restent valables jusqu'à révocation,
+  remplacement ou rotation — la rotation leur donne une échéance ; le point les annonce `x-pos-token-expires:
+  never` au tirage et à l'inscription ;
+- **rotation** : `POST /v1/tokens/rotate` par le titulaire du jeton — nouveau jeton à échéance, l'ancien refuse
+  au-delà d'une grâce bornée de 30 s (`TOKEN_ROTATE_GRACE_MS`) ; une révocation décidée tue immédiatement,
+  grâce comprise ; un seul jeton actif par compte reste la règle ;
+- **échéance** : refus passé `expiresAt + 2 min` (`TOKEN_CLOCK_TOLERANCE_MS`, tolérance bornée poste ↔ point),
+  motif normalisé `token_expired` (corps et en-tête `x-pos-reason`), message de ré-authentification au poste ;
+- **poste** : émission et échéance apprises en en-têtes (`x-pos-token-issued`, `x-pos-token-expires`) et gardées
+  dans `sync_state` ; renouvellement seul dans le dernier quart de la durée de vie (ou sous la marge d'horloge) ;
+  nouveau jeton lié à la même origine dans le coffre, empreinte du nœud réécrite — le titulaire confirmé ne
+  change pas ; point sans la route (`404`) : une seule tentative, synchronisation inchangée ; jeton expiré :
+  erreur normalisée « demandez un nouveau jeton », jamais de boucle ;
+- **jeton d'amorçage : inchangé** (point 5 de la recommandation) — pas d'échéance, rotation manuelle à l'arrêt.
+
+Documentation exploitant : `docs/exploitation/POINT_SYNCHRONISATION.md` (variable `POS_SYNC_TOKEN_TTL_DAYS`,
+§2 et §9). Registre : ligne SEC-B-16 de `REGISTRE_CONSTATS.md` passée « corrigé ».
