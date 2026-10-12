@@ -5,6 +5,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isPermissive, shippedClosure } from './licences-lib.mjs';
+import { inspectAccessComponent } from './check-package.mjs';
 
 function pkgs(dir, out = new Map()) {
   if (!existsSync(dir)) return out;
@@ -25,6 +26,9 @@ function pkgs(dir, out = new Map()) {
 }
 
 let failed = false;
+const accessProblems = inspectAccessComponent('build/access');
+if (accessProblems.length) { failed = true; console.error(accessProblems.join('\n')); }
+else console.log(existsSync('build/access') ? 'Lecteur Access préparé : Jackcess 5.0.3, Apache-2.0 ; avis et empreintes vérifiés.' : 'Lecteur Access facultatif non préparé ; aucune bibliothèque Access distribuée.');
 console.log('Composants embarqués dans le logiciel distribué :');
 const shown = new Set();
 for (const e of shippedClosure()) {

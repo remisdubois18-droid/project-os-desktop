@@ -9,6 +9,8 @@ export function readAsarHeader(path: string): { header: { files?: Record<string,
 export function listAsar(path: string): { root: string[]; files: AsarFile[] };
 export function testFingerprints(testsDir: string): Map<string, string>;
 export function inspectUnpacked(dir: string, prints: Map<string, string>): string[];
+/** Répertoire du composant Access ; absence permise sauf required=true. */
+export function inspectAccessComponent(dir: string, required?: boolean): string[];
 /** Options de `inspectExtraResources` (garde SEC-H-3) : `win` paquet Windows (sherpa-onnx exigé), `required` moteur
  *  obligatoire (paquet réel), `max` borne de taille de `resources/engine` en octets (défaut : 1 Gio). */
 export function inspectExtraResources(dir: string, opts?: { win?: boolean; required?: boolean; max?: number }): string[];
