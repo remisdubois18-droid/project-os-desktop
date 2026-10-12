@@ -125,3 +125,15 @@ noms historiques et comportement LibreOffice conservés. Aucun autre chantier ne
 modifie ce lanceur ni ces fichiers pendant cette extraction. L’agent FORMATS
 intervient ensuite au titre de M pour le connecteur ICS, dans les seuls chemins
 annoncés dans M-fournisseurs ; aucune attribution de fichier en double.
+
+### 2026-10-12 — Sélection des modèles après ajout PUB
+
+Le verify assemblé révèle PUB dans le sélecteur de modèles, alors que seules
+l’importation et la prévisualisation sont prises en charge. Adaptation COORD
+bornée à `src/core/formats/matrix.ts` et `tests/unit/formats-matrix.test.ts` :
+les déclarations distinguent explicitement l’import comme modèle converti
+(`types.ts`, `conversions.ts` également repris pour cette seule propriété).
+XLSB reste un modèle converti en XLSX, sans promettre de génération binaire XLSB.
+Ce champ évite de confondre une pièce convertie comme PUB avec un modèle.
+FORMATS informé ; aucune édition concurrente de ces chemins. L’assertion E2E
+existante est conservée. Revue indépendante avant intégration.

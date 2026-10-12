@@ -15,7 +15,7 @@ import { ADAPTERS } from '../../src/backend/modules/documents/adapters';
 import { FORMAT_DECLARATIONS } from '../../src/core/formats/declarations';
 import { DOCUMENTS_FORMATS } from '../../src/core/formats/documents';
 import { FORMAT_INVENTORY } from '../../src/core/formats/inventory';
-import { buildMatrix, cellLabel, cellShortLabel, declarationProblems, renderMatrixMarkdown, requiredProofs } from '../../src/core/formats/matrix';
+import { buildMatrix, convertedTemplateExtensions, templateExtensions, cellLabel, cellShortLabel, declarationProblems, renderMatrixMarkdown, requiredProofs } from '../../src/core/formats/matrix';
 import { FORMAT_OPERATIONS, proofTag, type FormatDeclaration, type FormatOperation, type InventoryFormat } from '../../src/core/formats/types';
 import { buildCorpusFile, CORPUS, CORPUS_DIR, corpusContent } from '../fixtures/formats/corpus';
 
@@ -102,6 +102,15 @@ describe('déclarations et preuves (formats:matrice)', () => {
     }
     // La liste agrégée contient les déclarations du module Documents.
     for (const d of DOCUMENTS_FORMATS) expect(FORMAT_DECLARATIONS).toContain(d);
+  });
+
+  it('PUB reste une pièce lisible et ne devient pas un modèle ; DOC et XLSB restent des modèles convertis', () => {
+    const pub = FORMAT_DECLARATIONS.find((d) => d.module === 'documents' && d.format === 'pub');
+    expect(pub?.operations.import?.state).toBe('covered');
+    expect(pub?.operations.preview?.state).toBe('covered');
+    expect(convertedTemplateExtensions()).not.toContain('.pub');
+    expect(templateExtensions()).not.toContain('.pub');
+    expect(convertedTemplateExtensions()).toEqual(expect.arrayContaining(['.doc', '.xlsb']));
   });
 
   it('aucune réduction silencieuse : chaque extension de FORMATS.md §3 figure à l’inventaire et dans la matrice', () => {
