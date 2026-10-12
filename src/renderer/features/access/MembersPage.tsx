@@ -103,7 +103,7 @@ function DisableTeamDialog({ onClose, onDone }: { onClose: () => void; onDone: (
 }
 
 /** Sous-type d'une erreur d'épreuve de code (`details.accountCode` du contrat `access.*`, CH-96). */
-type AccountCodeError = 'required' | 'invalid' | 'throttled' | 'setup-required' | 'current-required' | 'unexpected' | 'unreadable';
+type AccountCodeError = 'required' | 'invalid' | 'throttled' | 'setup-required' | 'current-required' | 'unexpected' | 'unreadable' | 'missing-verifier';
 
 function accountCodeError(e: unknown): { kind: AccountCodeError | null; retryAfterMs: number } {
   const ae = e instanceof ApiError ? e : toApiError(e);

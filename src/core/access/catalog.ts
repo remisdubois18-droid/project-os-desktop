@@ -303,6 +303,7 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   // que L n'est pas intégré (précisions préparées, méthodes absentes de l'assemblage).
   'documents.converterStatus': r('État des convertisseurs de documents', 'documents', WS, { anyScope: true }),
   'documents.exportPdf': r('Exporter un document en PDF', 'documents', item('documentId')),
+  'documents.exportOfficeFile': r('Exporter un document vers un format Office', 'documents', item('documentId')),
   // L-18 (2) (`REP-20261006-1820-L-18.md`) : même précision que `exportPdf` (lecture du projet de la pièce).
   'documents.exportPlanningPdf': r('Exporter un planning en PDF', 'documents', item('documentId')),
   'documents.exportProjectXml': r('Exporter un planning en XML de projet', 'documents', item('documentId')),
