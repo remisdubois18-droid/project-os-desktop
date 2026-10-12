@@ -1,5 +1,5 @@
 /** Optional Java Access reader. The common runner owns process lifetime; this module owns private copies. */
-import { accessSync, closeSync, constants, existsSync, fstatSync, mkdtempSync, openSync, readSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { accessSync, constants, existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, isAbsolute, join, resolve } from 'node:path';
 import { z } from 'zod';
@@ -10,6 +10,7 @@ import { ACCESS_MAX_OUTPUT_BYTES, parseAccessResult, type AccessResult } from '.
 import { appIsPackaged } from '../../app/packaged';
 import { sha256 } from '../../util/hash';
 import { runExternal } from '../../util/external-process';
+import { readBoundedFile } from '../../util/bounded-file';
 
 const ENGINE_HASH = 'e2b74b2b5bec1a0bef7673161660a6d85ed52f2815fbc51a80ed1a66ec06b6af';
 const identitySchema = z.object({ protocol: z.literal(1), engineVersion: z.literal('5.0.3'), engineSha256: z.literal(ENGINE_HASH), bridgeSha256: z.string().regex(/^[a-f0-9]{64}$/), javaMin: z.literal(21) });
@@ -22,22 +23,9 @@ function componentDirectory(): string {
   if (appIsPackaged()) return resources ? join(resources, 'access') : fail('Ressources Access introuvables : installation incomplète.');
   return process.env.PROJECT_OS_ACCESS_DIR ? resolve(process.env.PROJECT_OS_ACCESS_DIR) : join(process.cwd(), 'build', 'access');
 }
-/** Read from the opened descriptor, with a fixed allocation even if a file grows between stat and read. */
+/** Export historique Access ; le lecteur de fichier borné est partagé. */
 export function boundedAccessFile(path: string, max: number): Buffer {
-  const fd = openSync(path, 'r');
-  try {
-    const st = fstatSync(fd);
-    if (!st.isFile() || st.size > max) return fail('Le fichier Access dépasse la limite autorisée ou n’est pas un fichier ordinaire.');
-    const bytes = Buffer.alloc(Math.min(st.size + 1, max + 1));
-    let count = 0;
-    while (count < bytes.length) {
-      const n = readSync(fd, bytes, count, bytes.length - count, null);
-      if (n === 0) break;
-      count += n;
-    }
-    if (count !== st.size || fstatSync(fd).size !== st.size) return fail('Le fichier Access a changé pendant la lecture. Relancez l’aperçu.');
-    return bytes.subarray(0, count);
-  } finally { closeSync(fd); }
+  return readBoundedFile(path, max, 'Le fichier Access');
 }
 function loadComponent(): Component {
   const root = componentDirectory();
