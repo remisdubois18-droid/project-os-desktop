@@ -232,10 +232,10 @@
 - `src/renderer/features/meetings/**`, `src/renderer/features/portfolio/**`, `src/renderer/features/risks/**`, `src/renderer/features/finance/**`, `src/renderer/features/history/**`, `src/renderer/features/backup/**`
 - chemin transféré le 2026-10-12 (voir CORR-DATA/IDENTITE/AUDIO), `src/renderer/features/help/**`
 - `src/core/contracts/api/ui.ts`, `src/core/ui/**`, `src/backend/modules/ui/**` (migrations `ui.NNNN_nom`)
-- `tests/unit/ui-*.test.ts`, `tests/unit-web/ux-*.test.ts`, `tests/integration/ui-*.test.ts`, `tests/e2e/ux-*.spec.ts`
+- `tests/unit/ui-*.test.ts`, `tests/unit-web/ux-*.test.ts`, `tests/integration/ui-*.test.ts`, `tests/e2e/ux-six-familles.spec.ts`, `tests/e2e/ux-gains-rapides.spec.ts`, `tests/e2e/ux-charte-captures.spec.ts`, `tests/e2e/ux-garde-sortie.spec.ts`, `tests/e2e/ux-personnalisation.spec.ts`, `tests/e2e/ux-mon-travail-liste.spec.ts`
 - `tests/unit-web/welcome-actions.test.ts`, `tests/unit-web/portfolio-extremite-masquee.test.ts`
-- `tests/e2e/meetings.spec.ts`, `tests/e2e/portfolio.spec.ts`, `tests/e2e/risks.spec.ts`, `tests/e2e/finance.spec.ts`, `tests/e2e/cockpit.spec.ts`, `tests/e2e/dashboard.spec.ts`, `tests/e2e/kanban-scroll.spec.ts`, `tests/e2e/resilience.spec.ts`
-- Mission MC119 (2026-10-09, arbitrage `REP-20261009-2200-K-U-VUE-PARTIELLE`, coordination) : `src/renderer/features/projects/copy*.ts*`, `src/renderer/features/projects/remote-history.tsx`, `src/renderer/features/projects/history-text.ts`, `src/renderer/features/projects/ProjectHistory.tsx` (extraction de la table d'historique pour la vue copie, autorisée par la coordination — la limite U4 « fichiers de R non modifiés » est levée pour cette extraction seule), `tests/e2e/copie-partielle.spec.ts`, `tests/unit-web/ux-copie-partielle.test.ts`
+- (transféré à QA, correction QA-004), `tests/e2e/portfolio.spec.ts`, `tests/e2e/risks.spec.ts`, `tests/e2e/finance.spec.ts`, `tests/e2e/cockpit.spec.ts`, `tests/e2e/dashboard.spec.ts`, `tests/e2e/kanban-scroll.spec.ts`, `tests/e2e/resilience.spec.ts`
+- Mission MC119 (2026-10-09, arbitrage `REP-20261009-2200-K-U-VUE-PARTIELLE`, coordination) : `src/renderer/features/projects/copy*.ts*`, `src/renderer/features/projects/remote-history.tsx`, `src/renderer/features/projects/history-text.ts`, `src/renderer/features/projects/ProjectHistory.tsx` (extraction de la table d'historique pour la vue copie, autorisée par la coordination — la limite U4 « fichiers de R non modifiés » est levée pour cette extraction seule), (transféré à QA, correction QA-004), `tests/unit-web/ux-copie-partielle.test.ts`
 - `docs/ergonomie/**` (sans modifier l'audit publié `docs/ergonomie/2026-10-05-audit/**`), `docs/chantiers/U-ergonomie.md`
 
 Registre : transfert CH-48 (fichiers de la coordination et des chantiers clos A, C, E, F confiés à U pour la durée de
@@ -970,3 +970,6 @@ La coordination reprend de façon bornée les adaptations dans ses fichiers part
 - `src/renderer/styles.css`
 - `tests/unit/ui-charte-contrastes.test.ts`
 - `src/renderer/features/projects/ProposalsTab.tsx`
+
+
+2026-10-12 — QA-004 : tests historiques nommés dans CORR-QA.md transférés au lot QA. Corrections des seules fixtures/préconditions et attentes selon plateforme ; assertions de sécurité conservées. Helpers communs sous contrôle COORD. Aucun fichier produit transféré.

@@ -54,7 +54,7 @@ vérifié ».
 - R3 (registre `UC25.remplacer-export`, V7-08, LIV-20260930-1540-R) : `src/backend/util/export-target.ts`, `src/core/contracts/api/shell.ts` (ajout seul), `src/main/shell-handlers.ts`, `tests/unit/save-dialog*.test.ts`, `tests/e2e/save-dialog*.spec.ts`
 - R4 : `src/core/portfolio/indicators.ts`, `src/backend/modules/portfolio/service.ts`, `tests/integration/portfolio-bench*.test.ts`, `scripts/bench/**`
 - R5 : `src/core/domain/baselines.ts`, `src/backend/modules/core/baselines.ts`, `src/renderer/features/projects/BaselinesTab.tsx`, `src/core/finance/budget.ts`, `src/backend/modules/finance/service.ts`, `tests/integration/baselines-cost*.test.ts`, `tests/e2e/baselines-cost*.spec.ts`
-- R6 : `src/core/imports/vcard.ts`, `src/core/imports/mspdi.ts`, lecture seule FORMATS pour les déclarations complémentaires (nouveaux, non branchés), `src/backend/modules/imports/service.ts`, `src/renderer/features/imports/**`, `tests/unit/imports-*.test.ts`, `tests/integration/imports-*.test.ts`, `tests/e2e/imports-*.spec.ts` (nouveaux fichiers seulement)
+- R6 : `src/core/imports/vcard.ts`, `src/core/imports/mspdi.ts`, lecture seule FORMATS pour les déclarations complémentaires (nouveaux, non branchés), service imports transféré à FORMATS pour ICS, écrans imports transférés à FORMATS pour ICS, `tests/unit/imports-*.test.ts`, `tests/integration/imports-*.test.ts`, `tests/e2e/imports-*.spec.ts` (nouveaux fichiers seulement)
 - R7 (après la revue de l'ADR et le contrat) : `src/core/domain/method-validation.ts`, `src/core/studio/simulation.ts`, `src/renderer/features/studio/ViewsPhasesEditor.tsx`, `src/backend/modules/core/phases.ts`, `src/renderer/features/projects/PhasesTab.tsx`, `tests/unit/phase-roles*.test.ts`, `tests/integration/phase-roles*.test.ts`, `tests/e2e/phase-roles*.spec.ts`
 - K-15 (R-9, option a, LIV-20261001-1200-R ; registre : CH-44, réponse R-10) : chemin transféré le 2026-10-12 (voir CORR-DATA/IDENTITE/AUDIO) (ajout seul de `recordedAs?`), `src/backend/modules/core/proposals.ts` (méthodes `recordReplicatedDecision`, `resetReplicatedDecision` seulement), `tests/integration/proposals-point-decision*.test.ts`
 - U-6, U-8 (LIV-20261005-1430-R) : `src/core/contracts/api/portfolio.ts` (ajout seul du champ facultatif `exclusion` de `PortfolioTotal` ; registre : demande R-12)
@@ -1008,3 +1008,8 @@ Les seules implémentations et chemins énumérés dans les fiches CORR-DATA, CO
 
 
 2026-10-12 — Transfert à FORMATS des lecteurs MPX et déclarations de formats complémentaires pour FONC-001/003. Réutilisation des parseurs existants obligatoire.
+
+
+2026-10-12 — QA-004 : tests historiques nommés dans CORR-QA.md transférés au lot QA. Corrections des seules fixtures/préconditions et attentes selon plateforme ; assertions de sécurité conservées. Helpers communs sous contrôle COORD. Aucun fichier produit transféré.
+
+2026-10-12 — Extension ICS de FORMATS, transfert borné service/écrans imports et réutilisation du lecteur iCalendar existant.
