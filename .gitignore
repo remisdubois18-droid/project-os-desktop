@@ -11,4 +11,6 @@ verification-windows.txt
 verification-windows-*.log
 __pycache__/
 *.pyc
-build/
+build/*
+# Ressource de construction suivie (script NSIS CH-98, SEC-H-12) ; le reste de build/ (moteur téléchargé) reste ignoré.
+!build/installer.nsh
