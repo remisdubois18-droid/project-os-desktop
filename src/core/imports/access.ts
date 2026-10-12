@@ -2,10 +2,10 @@
 import { z } from 'zod';
 import { IMPORT_MAX_ROWS } from '../contracts/api/imports';
 import { PosError } from '../contracts/errors';
-import { typedColumnSchema, typedDiagnosticSchema, typedRowSchema, type TypedCell } from './typed-table';
+import { typedColumnSchema, typedDiagnosticSchema, typedRowSchema, TYPED_IMPORT_MAX_OUTPUT_BYTES, type TypedCell } from './typed-table';
 export { typedTableToCsv as accessTable, typedCellDisplay as accessCellDisplay, typedMappingDiagnostics as accessMappingDiagnostics } from './typed-table';
 
-export const ACCESS_MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
+export const ACCESS_MAX_OUTPUT_BYTES = TYPED_IMPORT_MAX_OUTPUT_BYTES;
 const name = z.string().min(1).max(200);
 const result = z.strictObject({
   protocol: z.literal(1), engineVersion: z.literal('5.0.3'), fileFormat: z.enum(['V1997', 'GENERIC_JET4', 'V2000', 'V2003', 'V2007', 'V2010', 'V2016', 'V2019']),

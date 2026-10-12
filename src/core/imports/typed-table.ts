@@ -4,6 +4,8 @@ import type { TypedImportDiagnostic, ImportColumn, ImportSettings, ImportTargetO
 import { IMPORT_MAX_ROWS } from '../contracts/api/imports';
 import type { CsvTable } from './csv';
 
+export const TYPED_IMPORT_MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
+
 const name = z.string().min(1).max(200);
 export const typedCellSchema = z.union([
   z.null(),
@@ -20,6 +22,7 @@ export const typedDiagnosticSchema = z.strictObject({ code: z.string().min(1).ma
 export const typedRowSchema = z.strictObject({ index: z.number().int().min(0).max(IMPORT_MAX_ROWS - 1), cells: z.array(typedCellSchema).max(500) });
 
 export type TypedCell = z.infer<typeof typedCellSchema>;
+export type TypedImportCell = TypedCell;
 /** Validated table payload only: no engine, file format, component identity or table-list claim. */
 export interface TypedImportTable {
   table: string | null;
