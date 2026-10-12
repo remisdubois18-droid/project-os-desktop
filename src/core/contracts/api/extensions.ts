@@ -275,7 +275,8 @@ export interface ExtensionAppliedWrites {
   }[];
   /**
    * Origines réseau (`network.hosts`) accordées pendant l'exécution : rappel que ce que l'extension a reçu du réseau,
-   * réponse d'un assistant (IA) comprise, a pu être appliqué sans confirmation. Vide sans accès au réseau.
+   * réponse d'un assistant (IA) comprise, n'a pu être appliqué qu'après confirmation explicite (CH-86 : tout accord
+   * `network.hosts` actif rend l'application automatique `confirmation_required`). Vide sans accès au réseau.
    */
   networkOrigins: string[];
 }
