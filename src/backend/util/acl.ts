@@ -67,6 +67,17 @@ const tail = (s: string) => s.trim().split(/\r?\n/).filter((l) => l.trim().lengt
 let cachedUserSid: string | null | undefined;
 
 /**
+ * Outil de `System32` par chemin absolu : un exécutable POSIX du même nom en tête de `PATH`
+ * (`whoami.exe` de Git for Windows rejette `/user` et masque celui de Windows — l'environnement de
+ * vérification du projet le met justement en premier) rendrait le service silencieusement
+ * indisponible. Repli sur le nom nu si `System32` est introuvable.
+ */
+function systemTool(name: string): string {
+  const root = process.env.SystemRoot;
+  return root ? join(root, 'System32', name) : name;
+}
+
+/**
  * SID de l'utilisateur courant (`whoami /user`, lu une fois par processus) : la subvention par SID
  * survit au renommage du compte et n'exige ni `DOMAINE\` ni nom lisible. `null` hors Windows ou si
  * l'identité n'a pas pu être relevée (le durcissement se refuse alors plutôt que d'accorder mal).
@@ -74,14 +85,17 @@ let cachedUserSid: string | null | undefined;
 export function currentUserSid(): string | null {
   if (cachedUserSid !== undefined) return cachedUserSid;
   if (process.platform !== 'win32') return (cachedUserSid = null);
-  try {
-    const r = spawnSync('whoami', ['/user'], { encoding: 'utf8', timeout: 10_000, windowsHide: true });
-    const sid = /S-1-5-\d+(?:-\d+)+/.exec(r.stdout ?? '')?.[0];
-    cachedUserSid = r.status === 0 && sid ? sid : null;
-  } catch {
-    cachedUserSid = null;
+  for (const exe of [systemTool('whoami.exe'), 'whoami']) {
+    try {
+      const r = spawnSync(exe, ['/user'], { encoding: 'utf8', timeout: 10_000, windowsHide: true });
+      const sid = /S-1-5-\d+(?:-\d+)+/.exec(r.stdout ?? '')?.[0];
+      if (r.status === 0 && sid) return (cachedUserSid = sid);
+      if (exe === 'whoami' || (r.error as { code?: unknown } | undefined)?.code !== 'ENOENT') break;
+    } catch {
+      break;
+    }
   }
-  return cachedUserSid;
+  return (cachedUserSid = null);
 }
 
 /* ------------------------------------------------------------------ système de fichiers du volume */
@@ -111,8 +125,10 @@ export function volumeFileSystem(path: string): string | null {
   if (!fsCache.has(letter)) {
     let fs: string | null = null;
     try {
+      const root = process.env.SystemRoot;
+      const exe = root ? join(root, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe') : 'powershell.exe';
       const r = spawnSync(
-        'powershell.exe',
+        exe,
         ['-NoProfile', '-NonInteractive', '-Command', `(Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='${letter}'" | Select-Object -First 1).FileSystem`],
         { encoding: 'utf8', timeout: 15_000, windowsHide: true },
       );
@@ -185,7 +201,7 @@ function runIcacls(path: string, sid: string, dir: boolean): AclStatus {
   const grant = dir ? `${sid}:(OI)(CI)F` : `${sid}:F`;
   const grantSystem = dir ? `${SYSTEM_SID}:(OI)(CI)F` : `${SYSTEM_SID}:F`;
   try {
-    const r = spawnSync('icacls', [path, '/inheritance:r', '/grant:r', `*${grant}`, `*${grantSystem}`], {
+    const r = spawnSync(systemTool('icacls.exe'), [path, '/inheritance:r', '/grant:r', `*${grant}`, `*${grantSystem}`], {
       encoding: 'utf8',
       timeout: 60_000,
       windowsHide: true,
