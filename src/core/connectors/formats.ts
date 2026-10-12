@@ -41,8 +41,14 @@ export const CONNECTORS_FORMATS: readonly FormatDeclaration[] = [
     format: 'ics',
     module: 'connectors',
     operations: {
+      import: { state: 'covered', fidelity: 2, proofs: ['tests/integration/connectors-calendar-import.test.ts'], detail: 'Agenda entrant local : événements individuels reliés par UID exact, champs associés repris dans le projet après analyse et confirmation, conflits explicites et mises à jour répétées sans doublon.' },
       export: { state: 'covered', fidelity: 2, proofs: [PROOF], detail: 'Agenda sortant : échéances, jalons et réunions, identifiants stables, séquence incrémentée.' },
     },
-    limits: ['Import d’un fichier .ics : lecture et rapport seulement (événements modifiés dans l’agenda ou d’autres sources signalés, aucun objet créé) ; Project OS reste maître de l’agenda.'],
+    limits: [
+      'Agenda entrant : fichier local UTF-8 uniquement, confirmation manuelle ; pas de CalDAV entrant ni de politique automatique. Fichier jamais écrit ; seuls les champs associés sont repris.',
+      'Récurrences et fichiers malformés refusés en entier. Annulations et événements disparus signalés, sans suppression ni changement de statut automatique. UID comparés exactement tels que lus, sans rapprochement par titre.',
+      'Dates civiles, heures et fuseaux distincts, sans conversion UTC ; fin de journée entière exclusive. Un statut vide associé est refusé : retirer cette correspondance pour conserver l’état initial de la méthode.',
+      'Agenda sortant : Project OS reste maître ; les changements externes sont signalés et ne sont pas repris dans les objets.',
+    ],
   },
 ];

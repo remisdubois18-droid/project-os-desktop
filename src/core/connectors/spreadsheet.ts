@@ -103,6 +103,9 @@ export function sheetText(parts: SheetPart[], delimiter: string): string {
 }
 
 export interface SheetInput {
+  /** Agenda local entrant : UID exact, aucun rapprochement ni écriture du fichier. */
+  mode?: 'calendar-incoming';
+  cancelledKeys?: ReadonlySet<string>;
   def: MethodDefinition;
   type: ObjectTypeDef;
   config: SpreadsheetConfig;
@@ -206,6 +209,7 @@ function checkWrite(
   type: ObjectTypeDef,
   current: { title: string; state: string | null; fields: FieldValues } | null,
   patch: Record<string, TargetValue>,
+  emptyFieldsExplicit = false,
 ): CheckResult {
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -216,7 +220,7 @@ function checkWrite(
     ? applyFieldPatch(type.fields, current.fields, fieldPatch)
     : initialFieldValues(
         type.fields,
-        Object.fromEntries(Object.entries(fieldPatch).filter(([, v]) => v !== null)),
+        Object.fromEntries(Object.entries(fieldPatch).filter(([, v]) => emptyFieldsExplicit || v !== null)),
       );
   errors.push(...normalized.issues.map((i) => i.message));
   const values = applyFormulas(type.fields, normalized.values, title);
@@ -272,8 +276,13 @@ function chosen(allowed: ConnectorRowDecision[], proposed: ConnectorRowDecision,
 
 export function planSheetSync(input: SheetInput): SheetPlan {
   const { def, type, config, table, items, first, choices } = input;
+  const incoming = input.mode === 'calendar-incoming';
+  const keyOf = (key: string) => incoming ? key : key.toUpperCase();
   const ctx: ValueContext = { def, type, items, valueMappings: config.valueMappings };
   const problems = [...configProblems(def, type, config)];
+  if (incoming && (config.idColumn !== 'UID' || config.fields.some((f) => f.master !== 'file'))) problems.push('Agenda entrant : UID est la clé et le fichier est maître des champs associés.');
+  if (incoming && Object.values(choices.conflicts ?? {}).some((choice) => choice === 'project')) problems.push('Agenda entrant : prenez la valeur du fichier ou ignorez le conflit ; le fichier ne peut pas être réécrit.');
+  if (incoming && Object.values(choices.rows ?? {}).some((choice) => !['create', 'skip', 'keep'].includes(choice))) problems.push('Agenda entrant : aucune écriture du fichier ni suppression d’objet n’est permise.');
   const warnings: string[] = [];
   if (!input.projectWritable) problems.push('Ce projet est clôturé ou archivé : il est consultable mais plus modifiable, la synchronisation est impossible.');
 
@@ -284,7 +293,7 @@ export function planSheetSync(input: SheetInput): SheetPlan {
   if (input.unreadable) {
     // Cause déjà rendue par l'appelant : rien d'autre à dire du contenu.
   } else if (!table) {
-    if (!first) problems.push(`Le fichier d’échange « ${input.fileName} » est introuvable (déplacé, renommé ou supprimé ?) : rien n’est écrit. Rétablissez-le ou modifiez le chemin de la connexion.`);
+    if (!first || incoming) problems.push(`Le fichier d’échange « ${input.fileName} » est introuvable (déplacé, renommé ou supprimé ?) : rien n’est écrit. Rétablissez-le ou modifiez le chemin de la connexion.`);
   } else {
     for (const issue of table.issues) problems.push(issue.message);
     if (table.headers.length === 0) {
@@ -306,7 +315,7 @@ export function planSheetSync(input: SheetInput): SheetPlan {
   const typeItems = items.filter((i) => i.typeKey === type.key);
   const itemById = new Map(items.map((i) => [i.id, i]));
   const linkByItem = new Map(input.links.map((l) => [l.itemId, l]));
-  const linkByKey = new Map(input.links.map((l) => [l.rowKey.toUpperCase(), l]));
+  const linkByKey = new Map(input.links.map((l) => [keyOf(l.rowKey), l]));
   const pairs = new Map<number, { item: Item; by: 'link' | 'ref' | 'title' }>();
   const rowNotes = new Map<number, { errors: string[]; warnings: string[]; proposeSkip: boolean }>();
   const note = (i: number) => {
@@ -321,7 +330,7 @@ export function planSheetSync(input: SheetInput): SheetPlan {
     table.rows.forEach((r, i) => {
       if (r.issue) note(i).errors.push(r.issue);
     });
-    if (first) {
+    if (first && !incoming) {
       // Première synchronisation avec un fichier existant : rapprochement de l'import (référence, puis titre).
       const mapping = headers.map((_, ci) => (ci === idIdx ? 'ref' : config.fields.find((f) => colIdx.get(f.target) === ci)?.target ?? ''));
       const plan = buildPlan({
@@ -354,9 +363,9 @@ export function planSheetSync(input: SheetInput): SheetPlan {
       const seen = new Map<string, number>();
       const unlinkedByRef = new Map(typeItems.filter((it) => !it.deletedAt && !linkByItem.has(it.id)).map((it) => [it.ref.toUpperCase(), it]));
       table.rows.forEach((r, i) => {
-        const key = idIdx >= 0 ? r.cells[idIdx]!.trim() : '';
+        const key = idIdx >= 0 ? (incoming ? r.cells[idIdx]! : r.cells[idIdx]!.trim()) : '';
         if (!key) return;
-        const k = key.toUpperCase();
+        const k = keyOf(key);
         const firstLine = seen.get(k);
         if (firstLine !== undefined) {
           note(i).errors.push(`Référence « ${key} » en double : déjà présente à la ligne ${firstLine}. Retirez ou corrigez l’une des deux lignes.`);
@@ -370,14 +379,14 @@ export function planSheetSync(input: SheetInput): SheetPlan {
           paired.add(linked.id);
           return;
         }
-        const byRef = unlinkedByRef.get(k);
+        const byRef = incoming ? undefined : unlinkedByRef.get(k);
         if (byRef) {
           pairs.set(i, { item: byRef, by: 'ref' });
           paired.add(byRef.id);
           note(i).warnings.push(`Ligne reliée à ${byRef.ref} par sa référence.`);
           return;
         }
-        note(i).warnings.push(`Référence « ${key} » inconnue pour ce type : la ligne est traitée comme une nouvelle ligne.`);
+        if (!incoming) note(i).warnings.push(`Référence « ${key} » inconnue pour ce type : la ligne est traitée comme une nouvelle ligne.`);
       });
     }
   }
@@ -402,6 +411,13 @@ export function planSheetSync(input: SheetInput): SheetPlan {
     linkOp: null,
     ...over,
   });
+  const cancelled = (i: number) => incoming && input.cancelledKeys?.has(cellsOf(i)[idIdx]!);
+  const cancelledRow = (i: number, item?: Item) => base({
+    id: item ? `item:${item.id}` : `line:${table!.rows[i]!.line}`, kind: 'event',
+    title: item?.title ?? cellsOf(i)[columnIndex(headers, 'Titre')] ?? '(sans titre)',
+    itemId: item?.id ?? null, ref: item?.ref ?? null, line: table!.rows[i]!.line, fileIndex: i,
+    status: 'signal', warnings: ['Événement annulé dans l’agenda : aucun objet créé, modifié ou supprimé. Examinez l’objet dans Project OS.'],
+  });
 
   if (!blocked) {
     // 1. Lignes reliées ou rapprochées.
@@ -411,8 +427,8 @@ export function planSheetSync(input: SheetInput): SheetPlan {
         if (!pair) return;
         const n = rowNotes.get(i);
         rows.push(
-          pair.item.deletedAt
-            ? deletedRow(pair.item, r.line, i, n?.warnings ?? [], choices)
+          cancelled(i) ? cancelledRow(i, pair.item) : pair.item.deletedAt
+            ? deletedRow(pair.item, r.line, i, n?.warnings ?? [], choices, incoming)
             : compareRow(ctx, input, pair.item, r.line, i, cellsOf(i), idIdx, colIdx, linkByItem.get(pair.item.id) ?? null, pair.by, n),
         );
       });
@@ -421,7 +437,7 @@ export function planSheetSync(input: SheetInput): SheetPlan {
     for (const link of input.links) {
       const item = itemById.get(link.itemId);
       if (!item || item.deletedAt || paired.has(item.id)) continue;
-      const allowed: ConnectorRowDecision[] = ['keep', 'restore_row', 'delete_item', 'unlink'];
+      const allowed: ConnectorRowDecision[] = incoming ? ['keep'] : ['keep', 'restore_row', 'delete_item', 'unlink'];
       const decision = chosen(allowed, 'keep', choices.rows?.[`item:${item.id}`]);
       rows.push(
         base({
@@ -434,7 +450,7 @@ export function planSheetSync(input: SheetInput): SheetPlan {
           allowed,
           decision,
           warnings: [
-            `La ligne de ${item.ref} a disparu du fichier. Rien n’est supprimé sans votre choix : garder (signalé à nouveau), remettre la ligne, supprimer l’objet ou ne plus le synchroniser.`,
+            incoming ? `L’événement relié à ${item.ref} a disparu de l’agenda : objet conservé, absence signalée à nouveau à la prochaine analyse.` : `La ligne de ${item.ref} a disparu du fichier. Rien n’est supprimé sans votre choix : garder (signalé à nouveau), remettre la ligne, supprimer l’objet ou ne plus le synchroniser.`,
           ],
           op: decision === 'delete_item' ? { kind: 'delete', itemId: item.id, rev: item.rev } : null,
           fileOp: decision === 'restore_row' ? { kind: 'fill' } : null,
@@ -443,7 +459,7 @@ export function planSheetSync(input: SheetInput): SheetPlan {
       );
     }
     // 3. Objets du type encore jamais synchronisés : ajoutés au fichier.
-    for (const item of typeItems) {
+    for (const item of incoming ? [] : typeItems) {
       if (item.deletedAt || paired.has(item.id) || linkByItem.has(item.id)) continue;
       const allowed: ConnectorRowDecision[] = ['add', 'skip'];
       const decision = chosen(allowed, 'add', choices.rows?.[`item:${item.id}`]);
@@ -470,7 +486,7 @@ export function planSheetSync(input: SheetInput): SheetPlan {
     if (table) {
       table.rows.forEach((r, i) => {
         if (pairs.has(i)) return;
-        rows.push(newFileRow(ctx, input, r.line, i, cellsOf(i), idIdx, colIdx, rowNotes.get(i)));
+        rows.push(cancelled(i) ? cancelledRow(i) : newFileRow(ctx, input, r.line, i, cellsOf(i), idIdx, colIdx, rowNotes.get(i)));
       });
     }
   }
@@ -521,8 +537,8 @@ function fieldChange(
   return { target: f.target, label: targetLabel(ctx.type, f.target), master: f.master, base: baseShown, project, file, result, direction, conflictId, resolution, note: noteText };
 }
 
-function deletedRow(item: Item, line: number, fileIndex: number, warnings: string[], choices: SyncChoices): PlannedSheetRow {
-  const allowed: ConnectorRowDecision[] = ['keep', 'remove_row'];
+function deletedRow(item: Item, line: number, fileIndex: number, warnings: string[], choices: SyncChoices, incoming = false): PlannedSheetRow {
+  const allowed: ConnectorRowDecision[] = incoming ? ['keep'] : ['keep', 'remove_row'];
   const id = `item:${item.id}`;
   const decision = chosen(allowed, 'keep', choices.rows?.[id]);
   return {
@@ -538,7 +554,7 @@ function deletedRow(item: Item, line: number, fileIndex: number, warnings: strin
     decision,
     allowed,
     errors: [],
-    warnings: [...warnings, `${item.ref} a été supprimé dans Project OS : sa ligne est conservée dans le fichier, sauf si vous choisissez de la retirer.`],
+    warnings: [...warnings, incoming ? `${item.ref} a été supprimé dans Project OS : l’événement source est conservé, l’objet n’est pas recréé.` : `${item.ref} a été supprimé dans Project OS : sa ligne est conservée dans le fichier, sauf si vous choisissez de la retirer.`],
     decisionTaken: false,
     fileIndex,
     op: null,
@@ -634,7 +650,7 @@ function compareRow(
   }
 
   const idCell = idIdx >= 0 ? cells[idIdx]!.trim() : '';
-  const needsId = idIdx < 0 || idCell.toUpperCase() !== item.ref.toUpperCase();
+  const needsId = input.mode !== 'calendar-incoming' && (idIdx < 0 || idCell.toUpperCase() !== item.ref.toUpperCase());
   if (needsId && !idCell) warnings.push(`La référence ${item.ref} sera écrite dans la colonne « ${input.config.idColumn} ».`);
   if (needsId && idCell) {
     warnings.push(`Réécriture : l’identifiant « ${idCell} » de la colonne « ${input.config.idColumn} » sera remplacé par la référence ${item.ref}.`);
@@ -691,7 +707,7 @@ function compareRow(
   }
   if (Object.keys(filePatch).length || needsId) row.fileOp = { kind: 'set', values: filePatch, id: needsId };
   row.linkOp = { kind: 'set', base: newBase };
-  row.status = row.op || row.fileOp ? 'update' : 'unchanged';
+  row.status = row.op || row.fileOp ? 'update' : input.mode === 'calendar-incoming' && changes.some((c) => c.direction === 'conflict') ? 'signal' : 'unchanged';
   return row;
 }
 
@@ -750,9 +766,11 @@ function newFileRow(
   };
   if (cells.every((c) => c.trim() === '')) return { ...row, status: 'skip' };
   if (errors.length === 0) {
-    // Création : un statut ou une phase vides laissent l'état initial et la phase par défaut du noyau.
-    const patch = Object.fromEntries(Object.entries(values).filter(([k, v]) => !((k === 'state' || k === 'phase') && v === null)));
-    const check = checkWrite(ctx.def, ctx.type, null, patch);
+    // Tableur : les blancs seront remplis avec les valeurs initiales du noyau. Agenda entrant :
+    // rien ne sera réécrit, donc une valeur vide associée doit être respectée dès la création.
+    const incoming = input.mode === 'calendar-incoming';
+    const patch = Object.fromEntries(Object.entries(values).filter(([k, v]) => incoming || !((k === 'state' || k === 'phase') && v === null)));
+    const check = checkWrite(ctx.def, ctx.type, null, patch, incoming);
     row.warnings.push(...check.warnings);
     row.errors.push(...check.errors);
     row.state = check.state;
@@ -764,23 +782,23 @@ function newFileRow(
       row.status = decision === 'create' ? 'create' : 'skip';
       row.decisionTaken = decision === 'create' && check.decisionTaken;
       if (decision === 'create') {
-        const fields = Object.fromEntries(Object.entries(values).filter(([k, v]) => k.startsWith('field:') && v !== null).map(([k, v]) => [k.slice(6), v]));
+        const fields = Object.fromEntries(Object.entries(values).filter(([k, v]) => k.startsWith('field:') && (incoming || v !== null)).map(([k, v]) => [k.slice(6), v]));
         row.op = {
           kind: 'create',
           title,
           fields,
-          ...('phase' in values && values.phase !== null ? { phase: values.phase as string } : {}),
+          ...('phase' in values && (incoming || values.phase !== null) ? { phase: values.phase as string | null } : {}),
           path: check.path,
           // Référence d'origine d'un autre outil : conservée dans la provenance (comme l'import).
           sourceLabel: `${input.fileName}, ligne ${line}${originalId ? ` (référence d’origine « ${originalId} »)` : ''}`,
         };
-        if (originalId) {
+        if (originalId && input.mode !== 'calendar-incoming') {
           row.warnings.push(`Réécriture : l’identifiant « ${originalId} » sera remplacé par la référence Project OS de l’objet créé ; il reste dans la provenance de l’objet.`);
         }
-        row.fileOp = { kind: 'fill' };
+        if (input.mode !== 'calendar-incoming') row.fileOp = { kind: 'fill' };
         // Toutes les valeurs écrites vers le fichier, annoncées avant confirmation (NOUVEAU-J2-1) : état initial,
         // valeurs et phase par défaut du noyau comprises (NOUVEAU-J2-2).
-        const written = describeFill(fillEntries(ctx, input.config, colIdx, idIdx, cells, predictedItem(ctx.def, ctx.type, row.op, input.currentPhase, 'X-0')));
+        const written = input.mode === 'calendar-incoming' ? [] : describeFill(fillEntries(ctx, input.config, colIdx, idIdx, cells, predictedItem(ctx.def, ctx.type, row.op, input.currentPhase, 'X-0')));
         if (written.length) row.warnings.push(`Écriture dans le fichier (cellules de la ligne) : ${written.join(' ; ')}.`);
         row.linkOp = { kind: 'fromItem' };
       } else {

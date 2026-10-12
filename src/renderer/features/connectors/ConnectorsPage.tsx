@@ -105,7 +105,7 @@ export function ConnectorsPage() {
                     {c.typeLabel && <div className="muted">{c.typeLabel}</div>}
                   </td>
                   <td>{c.projectName}</td>
-                  <td>{SYNC_KIND_LABELS[c.kind]}</td>
+                  <td>{c.calendar?.direction === 'incoming' ? 'Agenda entrant (ICS)' : SYNC_KIND_LABELS[c.kind]}</td>
                   <td title={c.filePath}>{c.fileName}</td>
                   <td>
                     <StateCell c={c} />
@@ -154,7 +154,7 @@ export function ConnectorsPage() {
             </div>
             <div>
               <dt>Genre</dt>
-              <dd>{SYNC_KIND_LABELS[selected.kind]}</dd>
+              <dd>{selected.calendar?.direction === 'incoming' ? 'Agenda entrant (ICS)' : SYNC_KIND_LABELS[selected.kind]}</dd>
             </div>
             <div>
               <dt>{selected.transport === 'webdav' ? 'Fichier sur le serveur' : 'Fichier'}</dt>
@@ -169,11 +169,11 @@ export function ConnectorsPage() {
               <dd>{selected.linked}</dd>
             </div>
           </dl>
-          {selected.spreadsheet && (
+          {(selected.spreadsheet || selected.calendar?.direction === 'incoming') && (
             <div className="table-wrap">
               <table className="table">
                 <caption className="connectors-caption">
-                  Correspondances ({selected.typeLabel}) — colonne des références : « {selected.spreadsheet.idColumn} »
+                  Correspondances ({selected.typeLabel}) — {selected.calendar?.direction === 'incoming' ? 'UID exact, fichier en lecture seule' : `colonne des références : « ${selected.spreadsheet!.idColumn} »`}
                 </caption>
                 <thead>
                   <tr>
@@ -183,7 +183,7 @@ export function ConnectorsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {selected.spreadsheet.fields.map((f) => (
+                  {(selected.spreadsheet?.fields ?? (selected.calendar?.direction === 'incoming' ? selected.calendar.fields.map((f) => ({ ...f, master: 'file' as const })) : [])).map((f) => (
                     <tr key={f.target}>
                       <td>{f.column}</td>
                       <td>{fieldLabel(f.target)}</td>
@@ -194,7 +194,7 @@ export function ConnectorsPage() {
               </table>
             </div>
           )}
-          {selected.calendar && (
+          {selected.calendar && selected.calendar.direction !== 'incoming' && (
             <p>
               Agenda « {selected.calendar.calendarName} » :{' '}
               {[selected.calendar.include.actions && 'échéances des actions', selected.calendar.include.milestones && 'jalons de phase', selected.calendar.include.meetings && 'réunions']
@@ -203,7 +203,8 @@ export function ConnectorsPage() {
               (Project OS maître).
             </p>
           )}
-          {!selected.archivedAt && <ConnectionAccess key={`${selected.id}-${selected.rev}`} connection={selected} onChanged={() => list.reload()} />}
+          {selected.calendar?.direction === 'incoming' && <p>Agenda entrant local : confirmation manuelle, fichier conservé à l’identique. Récurrences refusées ; annulations et disparitions signalées sans supprimer les objets.</p>}
+          {!selected.archivedAt && selected.calendar?.direction !== 'incoming' && <ConnectionAccess key={`${selected.id}-${selected.rev}`} connection={selected} onChanged={() => list.reload()} />}
           <h3>Historique des synchronisations</h3>
           <SyncHistory connectionId={selected.id} />
         </section>
