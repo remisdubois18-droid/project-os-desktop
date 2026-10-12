@@ -1,0 +1,9 @@
+{
+  "protocol": 1,
+  "profile": "debian13-amd64-base25.2-v1",
+  "bridgeSha256": "8176b96f1090f09ebc5c53aab323376ca5ad3ad008ce99eb7e3f6e5a7c1aac68",
+  "probes": {
+    "hsqldb": "414c6787c77ae0b30486c018ed66d3ea1b453f6830eb0e4e505d8398a9143dc0",
+    "firebird": "5e13a6d2b53643eb9d07533faf8d11855a108de2de61dea41dcd2145d2256572"
+  }
+}
