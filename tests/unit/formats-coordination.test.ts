@@ -29,7 +29,7 @@ describe('déclarations de formats de la coordination (EC-45)', () => {
     }
   });
 
-  it('import CSV et XLSX, aperçu, export du journal : couverts ; aucun autre format déclaré par ces fichiers de la coordination', () => {
+  it('import CSV, XLSX et Access, aperçu CSV/XLSX, export du journal : couverts ; autres imports de la coordination à faire', () => {
     const cell = (format: string, module: string, op: 'import' | 'preview' | 'export') =>
       rows.find((r) => r.format.key === format && r.module === module)?.cells[op].state;
     expect(cell('csv', 'imports', 'import')).toBe('covered');
@@ -37,7 +37,9 @@ describe('déclarations de formats de la coordination (EC-45)', () => {
     expect(cell('xlsx', 'imports', 'import')).toBe('covered');
     expect(cell('xlsx', 'imports', 'preview')).toBe('covered');
     expect(cell('csv', 'audit', 'export')).toBe('covered');
-    const importRows = rows.filter((r) => r.module === 'imports' && !['csv', 'xlsx'].includes(r.format.key));
+    expect(cell('accdb', 'imports', 'import')).toBe('covered');
+    expect(IMPORTS_FORMATS.find((d) => d.format === 'accdb')!.operations.import).toMatchObject({ fidelity: 2, proofs: ['tests/integration/imports-access.test.ts'] });
+    const importRows = rows.filter((r) => r.module === 'imports' && !['csv', 'xlsx', 'accdb'].includes(r.format.key));
     for (const r of importRows) expect(r.cells.import.state, r.format.key).toBe('todo');
   });
 
