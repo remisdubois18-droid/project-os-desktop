@@ -198,3 +198,31 @@ distinct : core/imports/typed-table.ts et core/imports/access.ts seulement.
 Schéma/enveloppe Access et noms exportés conservés ; aucun comportement CSV modifié.
 Service/index/écran restent DATA pendant la reprise NULL ; COORD n’y raccorde
 ODB qu’après cette livraison, sans mutation concurrente.
+
+### Contre-revue Access — NULL et valeur par défaut
+
+La contre-preuve indépendante `review-access-null` a identifié une lacune du
+premier lot : un NULL mappé vers un champ avec défaut non vide était absent du
+patch de création, ce qui faisait appliquer ce défaut par le noyau. L’aperçu
+annonçait pourtant NULL. Correction ciblée avant simulation : une décision de
+création fournit désormais explicitement `null` pour ce champ mappé. Le noyau
+conserve ainsi l’absence et vérifie les champs obligatoires. Les mises à jour,
+les colonnes explicitement exclues et tous les formats non Access conservent
+leurs règles existantes. Aucun changement du noyau ni des règles CSV.
+
+Six nouveaux témoins réels vérifient le défaut non vide, la création, les deux
+décisions explicites création/mise à jour sur un objet rapproché, l’exclusion,
+le témoin CSV et le champ obligatoire. NULL requis apparaît comme erreur de
+ligne avant écriture ; il ne crée jamais d’objet grâce au défaut. Le pipeline
+permet toujours de confirmer les autres lignes valides selon leurs compteurs
+explicites (témoin : 2 créations, 1 erreur), puis d’annuler le lot. Le test de
+panne tardive/rollback SQL et fichiers reste actif.
+
+Preuves : `access-null-default-targeted` (5 témoins réussis, 19 autres filtrés),
+`access-null-required-targeted` (1 témoin réussi, 24 autres filtrés), puis
+`access-null-default-regressions` : **89 tests réussis, aucun ignoré**, dont
+42 Access et 47 imports existants. `access-null-default-types` garde les cinq
+diagnostics calendrier entrant de cette ancienne base, aucun diagnostic Access ;
+le typage assemblé reste sous responsabilité COORD. Aucun nouveau build ou
+parcours Electron revendiqué pour ce correctif backend ciblé. Contre-revue et
+intégration restent à effectuer sur ce commit de suite indépendant.
