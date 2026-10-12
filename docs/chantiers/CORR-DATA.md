@@ -249,3 +249,10 @@ cas défaut non vide, required et rollback tardif. `access-system-null-types`
 retrouve seulement les cinq erreurs calendrier de cette base, aucun diagnostic
 Access. Contre-revue indépendante de cette suite requise avant l’extraction
 commune des tables typées.
+
+13 octobre 2026 — Adaptation COORD de raccord ODB, après livraison DATA :
+la lecture bornée par descripteur est déplacée une fois de backend/imports/access.ts
+vers backend/util/bounded-file.ts ; l’export boundedAccessFile reste compatible
+(par défaut ses messages Access). Service ODB utilise le même helper avec libellé
+générique, aucun deuxième lecteur de fichiers. Tests Access restent la régression.
+Aucun éditeur DATA concurrent dans ce chemin ; revue A/B complémentaire.

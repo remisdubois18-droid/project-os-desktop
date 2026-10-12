@@ -50,3 +50,8 @@ dans ZipEntry ; aucun nouveau parseur ni extraction. Test existant unit/zip.test
 complété pour lire les attributs Unix d’un lien dans une archive réellement
 construite. Le refus propre ODB reste dans son précontrôle. Aucun autre chantier
 ne modifie ces deux chemins pendant cette adaptation. Revue A/B complémentaire.
+
+13 octobre 2026 — COORD extrait la lecture FD bornée vers util/bounded-file.ts
+et conserve l’alias backend/imports/access.ts ; constante 64 Mio commune et alias
+TypedImportCell dans core/imports/typed-table.ts/access.ts. Comportement Access
+conservé ; utilitaire commun utilisé par le raccord service ODB, pas de duplication.
