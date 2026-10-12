@@ -172,14 +172,14 @@ describe.skipIf(!available)('LibreOffice sous Linux : chaîne du produit avec le
     const g = await app.call('documents.generate', { projectId, templateId: t.id, title: 'Note générée' });
     const pdf = await app.call('documents.exportPdf', { documentId: g.document.item.id, targetPath: join(env.root, 'note.pdf') });
     expect(readFileSync(pdf.path).subarray(0, 5).toString('latin1')).toBe('%PDF-');
-    expect(pdf.converter).toMatch(/^LibreOffice \d+\.\d+/);
+    expect(pdf.converter).toMatch(/^LibreOffice(?:Dev)? \d+\.\d+/);
 
     const doc = lo(join(CORPUS_DIR, 'texte/note.docx'), 'doc:MS Word 97').out;
     const legacy = join(env.root, 'ancien.doc');
     copyFileSync(doc, legacy);
     const imported = await app.call('documents.importTemplate', { sourcePath: legacy, name: 'Ancien', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
     expect(imported.format).toBe('docx');
-    expect(imported.description).toMatch(/^Converti depuis « ancien\.doc » par LibreOffice \d/);
+    expect(imported.description).toMatch(/^Converti depuis « ancien\.doc » par LibreOffice(?:Dev)? \d/);
     expect(imported.versions[0]!.slots.map((s) => s.slot)).toEqual(expect.arrayContaining(['objectif', 'projet']));
     expect(existsSync(legacy)).toBe(true);
   }, 300_000);
@@ -232,24 +232,58 @@ describe.skipIf(!available)('LibreOffice sous Linux : chaîne du produit avec le
 });
 
 describe.skipIf(!available)('LibreOffice sous Linux : aucun réseau avec le profil jetable du produit (MC10-L-3)', () => {
-  it('image liée par HTTP (serveur local) : deux requêtes sans le profil du produit, aucune avec lui', async () => {
+  it('image liée par HTTP : témoin autorisant les liens joignable, aucune requête avec le profil du produit', async (context) => {
     let hits = 0;
-    const server = createServer((_q, r) => {
+    const server = createServer((q, r) => {
       hits++;
+      if (q.url === '/temoin.txt') {
+        r.writeHead(200, { 'content-type': 'text/plain' });
+        r.end('Document fictif du contrôle positif HTTP');
+        return;
+      }
       r.writeHead(200, { 'content-type': 'image/png' });
       r.end(Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082', 'hex'));
     });
     await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
     try {
       const port = (server.address() as { port: number }).port;
+      // Certains paquets headless (dont LibreOfficeDev du runtime cloud) n'incluent pas
+      // le fournisseur HTTP. Une ouverture directe doit d'abord joindre ce même serveur :
+      // son absence rend l'essai de sécurité non concluant, jamais réussi par zéro requête.
+      const directOut = mkdtempSync(join(dir, 'http-direct-'));
+      await new Promise<void>((resolve, reject) => {
+        const child = spawn(soffice, conversionArgs(join(directOut, 'profil'), 'pdf', directOut, [`http://127.0.0.1:${port}/temoin.txt`]), { stdio: 'ignore', detached: true });
+        const timer = setTimeout(() => {
+          try { if (child.pid) process.kill(-child.pid, 'SIGKILL'); }
+          catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ESRCH') { reject(error); return; } }
+          resolve();
+        }, 10_000);
+        child.once('error', (e) => { clearTimeout(timer); reject(e); });
+        child.once('close', () => { clearTimeout(timer); resolve(); });
+      });
+      if (hits === 0) context.skip('LibreOffice ne joint pas le serveur HTTP du contrôle positif (fournisseur HTTP absent ou inaccessible) : protection réseau non vérifiée.');
+      expect(hits).toBeGreaterThan(0);
+      hits = 0;
       const linked = join(dir, 'image-liee.fodt');
       writeFileSync(
         linked,
         `<?xml version="1.0" encoding="UTF-8"?><office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text"><office:body><office:text><text:p>Image <draw:frame svg:width="1cm" svg:height="1cm"><draw:image xlink:href="http://127.0.0.1:${port}/suivi.png" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/></draw:frame></text:p></office:text></office:body></office:document>`,
       );
-      // Témoin : profil neuf de LibreOffice (réglages par défaut) : l'image est chargée.
+      // Les versions récentes bloquent aussi les liens dans un profil neuf. Le contrôle positif
+      // autorise explicitement ce seul document fictif ; le produit garde son profil sécurisé.
       const plainOut = mkdtempSync(join(dir, 'reseau-'));
-      await new Promise<void>((r) => spawn(soffice, [`-env:UserInstallation=${pathToFileURL(join(plainOut, 'profil')).href}`, '--headless', '--convert-to', 'pdf', '--outdir', plainOut, linked], { stdio: 'ignore' }).on('close', () => r()));
+      mkdirSync(join(plainOut, 'profil', 'user'), { recursive: true });
+      writeFileSync(join(plainOut, 'profil', 'user', 'registrymodifications.xcu'), `<?xml version="1.0"?>
+<oor:items xmlns:oor="http://openoffice.org/2001/registry">
+<item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="BlockUntrustedRefererLinks" oor:op="fuse"><value>false</value></prop></item>
+<item oor:path="/org.openoffice.Office.Writer/Content/Update"><prop oor:name="Link" oor:op="fuse"><value>2</value></prop></item>
+</oor:items>`);
+      await new Promise<void>((resolve, reject) => {
+        const child = spawn(soffice, [`-env:UserInstallation=${pathToFileURL(join(plainOut, 'profil')).href}`, '--headless', '--convert-to', 'pdf', '--outdir', plainOut, linked], { stdio: 'ignore' });
+        const timer = setTimeout(() => { child.kill('SIGKILL'); reject(new Error('Le témoin LibreOffice n’a pas terminé.')); }, 120_000);
+        child.once('error', (e) => { clearTimeout(timer); reject(e); });
+        child.once('close', (code) => { clearTimeout(timer); code === 0 ? resolve() : reject(new Error(`Témoin LibreOffice : code ${code}`)); });
+      });
       expect(hits).toBeGreaterThan(0);
       hits = 0;
       const pdf = await convertFile(soffice, linked, 'pdf', 'Essai réseau');

@@ -12,6 +12,7 @@ import { exportView } from './export-view';
 import { converterStatus } from './converter';
 import { conversionNote, exportPdf, PreviewStore, previewFileText, previewPdf, withImportableSource } from './conversions';
 import { exportPlanningPdf, exportProjectXml } from './planning-export';
+import { exportOfficeFile } from './office-export';
 import { DocumentService } from './service';
 
 function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsApi & string> {
@@ -31,6 +32,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.exportTemplateFile': (p) => d().exportTemplateFile(p),
     'documents.exportView': (p) => exportView(ctx, p),
     'documents.converterStatus': (p) => converterStatus(p?.refresh ?? false),
+    'documents.exportOfficeFile': (p) => exportOfficeFile(ctx, d(), p),
     'documents.exportPdf': (p) => exportPdf(ctx, d(), p),
     'documents.exportProjectXml': (p) => exportProjectXml(ctx, d(), p),
     'documents.exportPlanningPdf': (p) => exportPlanningPdf(ctx, d(), p),

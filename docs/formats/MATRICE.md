@@ -8,6 +8,7 @@ G = générer, E = exporter. Fidélité : F1 texte seul, F2 structure conservée
 
 États : **couvert Fn** = prouvé par les tests cités (fichiers exécutés par le test de la matrice ; la marque
 `formats:<format>:<opération>` figure dans le titre d’un test réellement passé) ;
+« partiel Fn » = seul le sous-ensemble indiqué est pris en charge ; les formats exclus restent visibles ;
 « non testé » = accepté par le code sans preuve ; « à faire » = cible de l’inventaire, rien de livré ;
 « non déclaré par son module » = le module responsable n’a pas encore publié ses déclarations (jamais « couvert ») ;
 « sans objet » = opération non attendue de ce module ; **couvert Fn avec convertisseur** = disponible seulement si un
@@ -24,7 +25,7 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 | Texte ODF | `.odt` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | FMT-1 |
 | Modèle de texte ODF — un modèle produit un document .odt | `.ott` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | FMT-1 |
 | Document ou modèle Word avec macros — macros jamais exécutées, signalées ; EC-31 | `.docm`, `.dotm` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F2] | **couvert F3** | **couvert F3** | mission 3 de L |
-| Word 97-2003 (binaire) — par conversion (convertisseur facultatif) | `.doc`, `.dot` | Documents (chantier L) | **couvert F2 avec convertisseur** | **couvert F1 avec convertisseur** [cible F2] | **couvert F2 avec convertisseur** | à faire (cible F2) | FMT-5 |
+| Word 97-2003 (binaire) — par conversion (convertisseur facultatif) | `.doc`, `.dot` | Documents (chantier L) | **couvert F2 avec convertisseur** | **couvert F1 avec convertisseur** [cible F2] | **couvert F2 avec convertisseur** | **couvert F2 avec convertisseur** | FMT-5 |
 | Texte enrichi | `.rtf` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F2] | **couvert F3** | **couvert F3** | FMT-5 |
 | Texte ODF à plat | `.fodt` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F2] | **couvert F3** | **couvert F3** | mission 3 de L |
 | XML Word 2003 | `.xml` | Documents (chantier L) | **couvert F1** | **couvert F1** | sans objet | sans objet | FMT-6 |
@@ -40,12 +41,13 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 | Modèle Excel — un modèle produit un classeur .xlsx | `.xltx` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | FMT-2 |
 | Classeur ou modèle Excel avec macros — macros jamais exécutées | `.xlsm`, `.xltm` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F2] | **couvert F3** | **couvert F3** | mission 3 de L |
 | Classeur Excel binaire — par conversion | `.xlsb` | Documents (chantier L) | **couvert F2 avec convertisseur** | **couvert F1 avec convertisseur** [cible F2] | sans objet | à faire (cible F2) | FMT-5 |
-| Excel 97-2003 (binaire) — par conversion | `.xls`, `.xlt` | Documents (chantier L) | **couvert F2 avec convertisseur** | **couvert F1 avec convertisseur** [cible F2] | **couvert F2 avec convertisseur** | à faire (cible F2) | FMT-5 |
+| Excel 97-2003 (binaire) — par conversion | `.xls`, `.xlt` | Documents (chantier L) | **couvert F2 avec convertisseur** | **couvert F1 avec convertisseur** [cible F2] | **couvert F2 avec convertisseur** | **couvert F2 avec convertisseur** | FMT-5 |
 | Classeur ODF | `.ods`, `.ots` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F2] | **couvert F3** | **couvert F3** | FMT-2 |
 | Classeur ODF | `.ods`, `.ots` | Export des vues (chantier L) | sans objet | sans objet | sans objet | **couvert F2** | FMT-2 |
 | Classeur ODF à plat | `.fods` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F2] | **couvert F3** | **couvert F3** | mission 3 de L |
 | Valeurs séparées (CSV) | `.csv` | Import de projets (coordination) | **couvert F2** | **couvert F1** | sans objet | sans objet | existant |
 | Valeurs séparées (CSV) | `.csv` | Connecteurs (chantier M) | **couvert F2** | sans objet | sans objet | **couvert F2** | existant |
+| Valeurs séparées (CSV) | `.csv` | Import de projets (coordination) | **couvert F2** | **couvert F1** | sans objet | sans objet | existant |
 | Valeurs séparées (CSV) | `.csv` | Journal (coordination) | sans objet | sans objet | sans objet | **couvert F2** | existant |
 | Valeurs séparées (CSV) | `.csv` | Export des vues (chantier L) | sans objet | sans objet | sans objet | **couvert F2** | existant |
 
@@ -55,7 +57,7 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 |---|---|---|---|---|---|---|---|
 | Présentation PowerPoint | `.pptx`, `.potx`, `.ppsx` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | FMT-3 |
 | Présentation PowerPoint avec macros — macros jamais exécutées | `.pptm`, `.potm` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F2] | **couvert F3** | **couvert F3** | mission 3 de L |
-| PowerPoint 97-2003 (binaire) — par conversion | `.ppt`, `.pot`, `.pps` | Documents (chantier L) | **couvert F2 avec convertisseur** | **couvert F1 avec convertisseur** [cible F2] | **couvert F2 avec convertisseur** | à faire (cible F2) | FMT-5 |
+| PowerPoint 97-2003 (binaire) — par conversion | `.ppt`, `.pot`, `.pps` | Documents (chantier L) | **couvert F2 avec convertisseur** | **couvert F1 avec convertisseur** [cible F2] | **couvert F2 avec convertisseur** | **couvert F2 avec convertisseur** | FMT-5 |
 | Présentation ODF (et modèle) | `.odp`, `.otp` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | FMT-3 |
 | Présentation ODF à plat | `.fodp` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | mission 3 de L |
 
@@ -63,7 +65,7 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
-| Dessin ODF | `.odg`, `.otg`, `.fodg` | Documents (chantier L) | **couvert F1** [cible F2] | **couvert F1** [cible F2] | sans objet | à faire (cible F2) | FMT-6 |
+| Dessin ODF | `.odg`, `.otg`, `.fodg` | Documents (chantier L) | **couvert F1** [cible F2] | **couvert F1** [cible F2] | sans objet | **couvert F2 avec convertisseur** | FMT-6 |
 
 ## Formules
 
@@ -89,6 +91,7 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
 | Agenda (iCalendar) | `.ics` | Connecteurs (chantier M) | à faire (cible F2) | sans objet | sans objet | **couvert F2** | FMT-6 |
+| Agenda (iCalendar) | `.ics` | Import de projets (coordination) | **couvert F2** | **couvert F1** | sans objet | sans objet | FMT-6 |
 | Contacts (vCard) | `.vcf` | Import de projets (coordination) | **couvert F2** | **couvert F1** | sans objet | sans objet | FMT-6 |
 
 ## PDF
@@ -102,8 +105,8 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
-| Planification de projet (et XML de projet) — import des tâches, dates, dépendances et ressources (import de projets) ; aperçu et export en XML de projet (module Documents) | `.mpp`, `.mpx` | Import de projets (coordination) | **couvert F2** | **couvert F1** | sans objet | sans objet | FMT-6 |
-| Planification de projet (et XML de projet) | `.mpp`, `.mpx` | Documents (chantier L) | sans objet | **couvert F1** | sans objet | **couvert F2** | FMT-6 |
+| Planification de projet (et XML de projet) — MPX et XML de projet : tâches, dates, dépendances et ressources. MPP binaire non pris en charge : enregistrer en XML dans l’outil de planification. | `.mpp`, `.mpx` | Import de projets (coordination) | partiel F2 — MPX et XML de projet seulement ; MPP binaire non pris en charge | partiel F1 — MPX et XML de projet seulement ; MPP binaire non pris en charge | sans objet | sans objet | FMT-6 |
+| Planification de projet (et XML de projet) | `.mpp`, `.mpx` | Documents (chantier L) | sans objet | partiel F1 — MPX et XML de projet seulement ; MPP binaire non pris en charge | sans objet | partiel F2 — MPX et XML de projet seulement ; MPP binaire non pris en charge | FMT-6 |
 
 ## Diagrammes (produit à part)
 
@@ -199,10 +202,11 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 - Importer : couvert F2 avec convertisseur — document Word 97-2003 (.doc, .dot) importé comme modèle ou document par conversion en .docx (copie isolée ; le fichier converti est contrôlé par l’adaptateur .docx comme un fichier importé : budget de nœuds, contenu actif, métadonnées) ; trace « Converti depuis … par LibreOffice x.y : relisez la mise en forme » dans la description du modèle ou la note de version — preuves : `tests/integration/formats-binaires.test.ts` (marque `formats:doc:import`)
 - Prévisualiser : couvert F1 avec convertisseur — aperçu du fichier converti (texte, comme pour .docx) — preuves : `tests/integration/formats-binaires.test.ts` (marque `formats:doc:preview`)
 - Générer : couvert F2 avec convertisseur — génération d’un document .docx à partir du modèle converti (jamais un fichier binaire Word) — preuves : `tests/integration/formats-binaires.test.ts` (marque `formats:doc:generate`)
+- Exporter : couvert F2 avec convertisseur — version de document exportée en document Word 97-2003 (.doc, .dot) par le convertisseur facultatif, famille et structure du fichier produit contrôlées ; destination hors de l’espace, source et versions conservées — preuves : `tests/integration/formats-office-export.test.ts` (marque `formats:doc:export`)
 - Limite : Convertisseur facultatif : LibreOffice déjà installé sur le poste (jamais téléchargé ni fourni) ; détecté par la variable `PROJECT_OS_CONVERTER`, le `PATH` ou ses chemins usuels, et essayé par une conversion témoin par famille (texte, classeur, présentation, dessin) ; sans lui, l’opération est à faire et le dit.
 - Limite : Conversion isolée : copie du fichier dans un dossier temporaire supprimé ensuite, profil jetable, macros désactivées et liens non mis à jour dans ce profil (réglages de LibreOffice 24.2 ; ouvert par LibreOffice sous Linux : image liée par HTTP, aucune requête avec ce profil ; non vérifié sous Windows), délai de 120 s (arrêt de tout l’arbre de processus ; sous Windows par `taskkill /T`, non vérifié), taille du résultat bornée à 50 Mo.
 - Limite : Chaîne prouvée avec un convertisseur simulé et, quand LibreOffice complet est installé, ouverte par LibreOffice 24.2.7 sous Linux (`tests/integration/formats-libreoffice.test.ts`, ignoré sans LibreOffice) ; ni vérifiée sous Windows ni recette Word, Excel ou PowerPoint ; fidélité réelle à vérifier en recette.
-- Limite : Le fichier d’origine n’est pas conservé dans l’espace (seul le fichier converti l’est) ; export vers le format binaire d’origine : à faire.
+- Limite : Le fichier d’origine n’est pas conservé dans l’espace (seul le fichier converti l’est). Export binaire dérivé par LibreOffice : mise en forme et fonctions avancées à relire dans le fichier produit ; ouverture dans Microsoft Office non vérifiée.
 - Limite : Import d’un document (et non d’un modèle) : la trace de la conversion n’est pas écrite sur sa première version (champ de note absent de `documents.importFile`).
 
 ### Texte enrichi (.rtf) — Documents
@@ -333,7 +337,7 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 - Limite : Convertisseur facultatif : LibreOffice déjà installé sur le poste (jamais téléchargé ni fourni) ; détecté par la variable `PROJECT_OS_CONVERTER`, le `PATH` ou ses chemins usuels, et essayé par une conversion témoin par famille (texte, classeur, présentation, dessin) ; sans lui, l’opération est à faire et le dit.
 - Limite : Conversion isolée : copie du fichier dans un dossier temporaire supprimé ensuite, profil jetable, macros désactivées et liens non mis à jour dans ce profil (réglages de LibreOffice 24.2 ; ouvert par LibreOffice sous Linux : image liée par HTTP, aucune requête avec ce profil ; non vérifié sous Windows), délai de 120 s (arrêt de tout l’arbre de processus ; sous Windows par `taskkill /T`, non vérifié), taille du résultat bornée à 50 Mo.
 - Limite : Chaîne prouvée avec un convertisseur simulé et, quand LibreOffice complet est installé, ouverte par LibreOffice 24.2.7 sous Linux (`tests/integration/formats-libreoffice.test.ts`, ignoré sans LibreOffice) ; ni vérifiée sous Windows ni recette Word, Excel ou PowerPoint ; fidélité réelle à vérifier en recette.
-- Limite : Le fichier d’origine n’est pas conservé dans l’espace (seul le fichier converti l’est) ; export vers le format binaire d’origine : à faire.
+- Limite : Le fichier d’origine n’est pas conservé dans l’espace (seul le fichier converti l’est). Export XLSB à faire : LibreOffice ne propose pas de filtre d’écriture XLSB.
 - Limite : Import d’un document (et non d’un modèle) : la trace de la conversion n’est pas écrite sur sa première version (champ de note absent de `documents.importFile`).
 
 ### Excel 97-2003 (binaire) (.xls, .xlt) — Documents
@@ -341,10 +345,11 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 - Importer : couvert F2 avec convertisseur — classeur Excel 97-2003 (.xls, .xlt) importé comme modèle ou document par conversion en .xlsx (copie isolée ; le fichier converti est contrôlé par l’adaptateur .xlsx comme un fichier importé : budget de nœuds, contenu actif, métadonnées) ; trace « Converti depuis … par LibreOffice x.y : relisez la mise en forme » dans la description du modèle ou la note de version — preuves : `tests/integration/formats-binaires.test.ts` (marque `formats:xls:import`)
 - Prévisualiser : couvert F1 avec convertisseur — aperçu du fichier converti (texte, comme pour .xlsx) — preuves : `tests/integration/formats-binaires.test.ts` (marque `formats:xls:preview`)
 - Générer : couvert F2 avec convertisseur — génération d’un document .xlsx à partir du modèle converti (jamais un fichier binaire Excel) — preuves : `tests/integration/formats-binaires.test.ts` (marque `formats:xls:generate`)
+- Exporter : couvert F2 avec convertisseur — version de document exportée en classeur Excel 97-2003 (.xls, .xlt) par le convertisseur facultatif, famille et structure du fichier produit contrôlées ; destination hors de l’espace, source et versions conservées — preuves : `tests/integration/formats-office-export.test.ts` (marque `formats:xls:export`)
 - Limite : Convertisseur facultatif : LibreOffice déjà installé sur le poste (jamais téléchargé ni fourni) ; détecté par la variable `PROJECT_OS_CONVERTER`, le `PATH` ou ses chemins usuels, et essayé par une conversion témoin par famille (texte, classeur, présentation, dessin) ; sans lui, l’opération est à faire et le dit.
 - Limite : Conversion isolée : copie du fichier dans un dossier temporaire supprimé ensuite, profil jetable, macros désactivées et liens non mis à jour dans ce profil (réglages de LibreOffice 24.2 ; ouvert par LibreOffice sous Linux : image liée par HTTP, aucune requête avec ce profil ; non vérifié sous Windows), délai de 120 s (arrêt de tout l’arbre de processus ; sous Windows par `taskkill /T`, non vérifié), taille du résultat bornée à 50 Mo.
 - Limite : Chaîne prouvée avec un convertisseur simulé et, quand LibreOffice complet est installé, ouverte par LibreOffice 24.2.7 sous Linux (`tests/integration/formats-libreoffice.test.ts`, ignoré sans LibreOffice) ; ni vérifiée sous Windows ni recette Word, Excel ou PowerPoint ; fidélité réelle à vérifier en recette.
-- Limite : Le fichier d’origine n’est pas conservé dans l’espace (seul le fichier converti l’est) ; export vers le format binaire d’origine : à faire.
+- Limite : Le fichier d’origine n’est pas conservé dans l’espace (seul le fichier converti l’est). Export binaire dérivé par LibreOffice : mise en forme et fonctions avancées à relire dans le fichier produit ; ouverture dans Microsoft Office non vérifiée.
 - Limite : Import d’un document (et non d’un modèle) : la trace de la conversion n’est pas écrite sur sa première version (champ de note absent de `documents.importFile`).
 
 ### Classeur ODF (.ods, .ots) — Documents
@@ -408,6 +413,12 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 - Exporter : couvert F2 — Tableur d’échange écrit : séparateur, encodage et fins de ligne d’origine conservés, lignes inchangées réécrites à l’identique. — preuves : `tests/integration/connectors-formats.test.ts` (marque `formats:csv:export`)
 - Limite : Une seule table par fichier ; UTF-16 refusé (enregistrer en CSV UTF-8).
 
+### Valeurs séparées (CSV) (.csv) — Import de projets
+
+- Importer : couvert F2 — Une ligne = un objet : champs associés aux colonnes, provenance tracée, lignes en erreur jamais importées, lot annulable. — preuves : `tests/integration/imports.test.ts` (marque `formats:csv:import`)
+- Prévisualiser : couvert F1 — Aperçu sans écriture : encodage et séparateur détectés, correspondances proposées, erreurs par ligne. — preuves : `tests/integration/imports.test.ts` (marque `formats:csv:preview`)
+- Limite : Une seule table par fichier ; UTF-16 lu avec marque d’ordre des octets (« Texte Unicode ») ou sans marque quand le motif est net ; octets nuls ambigus : fichier refusé (enregistrer en CSV UTF-8).
+
 ### Valeurs séparées (CSV) (.csv) — Journal
 
 - Exporter : couvert F2 — Événements filtrés du journal, une ligne par événement (UTF-8 avec BOM, séparateur « ; »), libellés lisibles. — preuves : `tests/integration/audit.test.ts` (marque `formats:csv:export`)
@@ -461,10 +472,11 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 - Importer : couvert F2 avec convertisseur — présentation PowerPoint 97-2003 (.ppt, .pot, .pps) importé comme modèle ou document par conversion en .pptx (copie isolée ; le fichier converti est contrôlé par l’adaptateur .pptx comme un fichier importé : budget de nœuds, contenu actif, métadonnées) ; trace « Converti depuis … par LibreOffice x.y : relisez la mise en forme » dans la description du modèle ou la note de version — preuves : `tests/integration/formats-binaires.test.ts` (marque `formats:ppt:import`)
 - Prévisualiser : couvert F1 avec convertisseur — aperçu du fichier converti (texte, comme pour .pptx) — preuves : `tests/integration/formats-binaires.test.ts` (marque `formats:ppt:preview`)
 - Générer : couvert F2 avec convertisseur — génération d’un document .pptx à partir du modèle converti (jamais un fichier binaire PowerPoint) — preuves : `tests/integration/formats-binaires.test.ts` (marque `formats:ppt:generate`)
+- Exporter : couvert F2 avec convertisseur — version de document exportée en présentation PowerPoint 97-2003 (.ppt, .pot, .pps) par le convertisseur facultatif, famille et structure du fichier produit contrôlées ; destination hors de l’espace, source et versions conservées — preuves : `tests/integration/formats-office-export.test.ts` (marque `formats:ppt:export`)
 - Limite : Convertisseur facultatif : LibreOffice déjà installé sur le poste (jamais téléchargé ni fourni) ; détecté par la variable `PROJECT_OS_CONVERTER`, le `PATH` ou ses chemins usuels, et essayé par une conversion témoin par famille (texte, classeur, présentation, dessin) ; sans lui, l’opération est à faire et le dit.
 - Limite : Conversion isolée : copie du fichier dans un dossier temporaire supprimé ensuite, profil jetable, macros désactivées et liens non mis à jour dans ce profil (réglages de LibreOffice 24.2 ; ouvert par LibreOffice sous Linux : image liée par HTTP, aucune requête avec ce profil ; non vérifié sous Windows), délai de 120 s (arrêt de tout l’arbre de processus ; sous Windows par `taskkill /T`, non vérifié), taille du résultat bornée à 50 Mo.
 - Limite : Chaîne prouvée avec un convertisseur simulé et, quand LibreOffice complet est installé, ouverte par LibreOffice 24.2.7 sous Linux (`tests/integration/formats-libreoffice.test.ts`, ignoré sans LibreOffice) ; ni vérifiée sous Windows ni recette Word, Excel ou PowerPoint ; fidélité réelle à vérifier en recette.
-- Limite : Le fichier d’origine n’est pas conservé dans l’espace (seul le fichier converti l’est) ; export vers le format binaire d’origine : à faire.
+- Limite : Le fichier d’origine n’est pas conservé dans l’espace (seul le fichier converti l’est). Export binaire dérivé par LibreOffice : mise en forme et fonctions avancées à relire dans le fichier produit ; ouverture dans Microsoft Office non vérifiée.
 - Limite : Import d’un document (et non d’un modèle) : la trace de la conversion n’est pas écrite sur sa première version (champ de note absent de `documents.importFile`).
 
 ### Présentation ODF (et modèle) (.odp, .otp) — Documents
@@ -503,8 +515,9 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 
 - Importer : couvert F1 — dessin ODF (`.odg`, modèle `.otg`, à plat `.fodg`) importé comme document géré du projet ; texte lu pour la recherche — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:odg:import`)
 - Prévisualiser : couvert F1 — texte de chaque page (cadres, formes, tableaux) — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:odg:preview`)
+- Exporter : couvert F2 avec convertisseur — export de la version vers ODG, OTG ou FODG ; copie exacte sans convertisseur si le format reste identique, conversion facultative sinon ; destination hors de l’espace, aucune nouvelle version — preuves : `tests/integration/formats-office-export.test.ts` (marque `formats:odg:export`)
 - Limite : Importé comme pièce d’un projet (document géré : fichier conservé à l’identique, versions, ouverture dans l’éditeur du poste) ; ni modèle, ni génération ; aucun contenu n’est exécuté.
-- Limite : Aperçu fidèle et export en PDF par le convertisseur facultatif (module Draw ; ligne PDF de la matrice) ; export d’une copie : à faire.
+- Limite : Aperçu fidèle et export en PDF par le convertisseur facultatif (module Draw ; ligne PDF de la matrice). Export du dessin dans son format courant : copie exacte, sans convertisseur ; changement de format ODG, OTG ou FODG par LibreOffice facultatif, mise en forme à relire.
 
 ### Formule ODF (.odf) — Documents
 
@@ -523,6 +536,12 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 
 - Exporter : couvert F2 — Agenda sortant : échéances, jalons et réunions, identifiants stables, séquence incrémentée. — preuves : `tests/integration/connectors-formats.test.ts` (marque `formats:ics:export`)
 - Limite : Import d’un fichier .ics : lecture et rapport seulement (événements modifiés dans l’agenda ou d’autres sources signalés, aucun objet créé) ; Project OS reste maître de l’agenda.
+
+### Agenda (iCalendar) (.ics) — Import de projets
+
+- Importer : couvert F2 — événements individuels importés en objets après correspondances et confirmation, source conservée, lot annulable — preuves : `tests/integration/formats-ics-import.test.ts` (marque `formats:ics:import`)
+- Prévisualiser : couvert F1 — table UID, titre, description, jour/heure/fuseau de début, jour de fin, état et catégories ; aucune écriture — preuves : `tests/integration/formats-ics-import.test.ts` (marque `formats:ics:preview`)
+- Limite : Réutilise le lecteur iCalendar des connecteurs, sans second parseur. Dates et heures telles qu’écrites ; fuseaux non convertis, fin de journée entière exclusive. Récurrences et problèmes de lecture bloquent l’import, jamais d’import partiel silencieux. Alarmes, participants, pièces jointes et heure de fin ne sont pas transformés en champs ; le fichier source complet reste conservé. Ce parcours est un import de projet ; la synchronisation entrante d’un connecteur agenda reste à faire.
 
 ### Contacts (vCard) (.vcf) — Import de projets
 
@@ -553,18 +572,18 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 
 ### Planification de projet (et XML de projet) (.mpp, .mpx) — Import de projets
 
-- Importer : couvert F2 — Tâches ou ressources importées comme objets (dates converties), avec les correspondances et contrôles de l’import CSV. — preuves : `tests/integration/imports-formats-extra.test.ts` (marque `formats:mpp:import`)
-- Prévisualiser : couvert F1 — MPX et XML de projet (MSPDI) : table des tâches (dates, jalons, prédécesseurs, ressources) ou des ressources, aperçu sans écriture. — preuves : `tests/integration/imports-formats-extra.test.ts` (marque `formats:mpp:preview`)
+- Importer : partiel F2 — MPX et XML de projet seulement ; MPP binaire non pris en charge — Tâches ou ressources importées comme objets (dates converties), avec les correspondances et contrôles de l’import CSV. — preuves : `tests/integration/imports-formats-extra.test.ts` (marque `formats:mpp:import`)
+- Prévisualiser : partiel F1 — MPX et XML de projet seulement ; MPP binaire non pris en charge — MPX et XML de projet (MSPDI) : table des tâches (dates, jalons, prédécesseurs, ressources) ou des ressources, aperçu sans écriture. — preuves : `tests/integration/imports-formats-extra.test.ts` (marque `formats:mpp:preview`)
 - Limite : .mpp binaire non lu (convertisseur et licence, hors mission) : enregistrer en XML depuis l’outil de planification.
 - Limite : Aucun calendrier appliqué : durées en heures telles que le fichier les donne ; prédécesseurs importés comme texte, pas encore comme liens.
 - Limite : MPX : dates selon l’ordre déclaré par le fichier (enregistrement 12) ; année sur deux chiffres lue 2000 à 2069 ou 1970 à 1999.
 
 ### Planification de projet (et XML de projet) (.mpp, .mpx) — Documents
 
-- Prévisualiser : couvert F1 — planning MPX (`.mpx`) ou XML de projet (MSPDI, en `.xml`) : titre, tâches (nom, dates, jalons, prédécesseurs, ressources) et ressources, une ligne par élément ; lecture unique de l’import (`core/imports/{mpx,mspdi}.ts`, chantier R) — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:mpp:preview`)
-- Exporter : couvert F2 — version d’un planning MPX ou XML de projet exportée en XML de projet (MSPDI) par Project OS, sans convertisseur (`documents.exportProjectXml`, « Exporter en XML de projet… ») : tâches (identifiants, nom, hiérarchie, dates, durée, jalon, % achevé, notes, prédécesseurs typés), ressources et affectations ; relu par la lecture unique de R ; fichier dérivé hors de l’espace, jamais une nouvelle version — preuves : `tests/unit/formats-mspdi-writer.test.ts`, `tests/integration/formats-planning-export.test.ts` (marque `formats:mpp:export`)
+- Prévisualiser : partiel F1 — MPX et XML de projet seulement ; MPP binaire non pris en charge — planning MPX (`.mpx`) ou XML de projet (MSPDI, en `.xml`) : titre, tâches (nom, dates, jalons, prédécesseurs, ressources) et ressources, une ligne par élément ; lecture unique de l’import (`core/imports/{mpx,mspdi}.ts`, chantier R) — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:mpp:preview`)
+- Exporter : partiel F2 — MPX et XML de projet seulement ; MPP binaire non pris en charge — version d’un planning MPX ou XML de projet exportée en XML de projet (MSPDI) par Project OS, sans convertisseur (`documents.exportProjectXml`, « Exporter en XML de projet… ») : tâches (identifiants, nom, hiérarchie, dates, durée, jalon, % achevé, notes, prédécesseurs typés), ressources et affectations ; relu par la lecture unique de R ; fichier dérivé hors de l’espace, jamais une nouvelle version — preuves : `tests/unit/formats-mspdi-writer.test.ts`, `tests/integration/formats-planning-export.test.ts` (marque `formats:mpp:export`)
 - Limite : Importé comme pièce d’un projet (document géré : fichier conservé à l’identique, versions, ouverture dans l’éditeur du poste) ; ni modèle, ni génération ; aucun contenu n’est exécuté.
-- Limite : `.mpp` binaire : lecture non prouvée : aucun lecteur libre adopté par Project OS (LibreOffice ne lit pas ce format ; la lecture de R couvre MPX et XML de projet ; des lecteurs libres existent hors JavaScript, par exemple MPXJ en Java) et aucun échantillon repris (R-44, `docs/formats/ECHANTILLONS_TIERS.md`) ; enregistrer en XML depuis l’outil de planification ; export en XML de projet : début à 08:00 et fin à 17:00 (les dates lues n’ont pas d’heure), UID non numériques, nuls ou en double (dès le second) renumérotés (un lien vers un UID en double vise sa première occurrence), décalages des liens non exportés (`1FS+2d` devient un lien FS sans décalage), export refusé (rien d’écrit) si une coupure annoncée dans l’aperçu est aussi une perte comptée par la lecture de R comme problème de lecture (valeur trop longue, lignes ou valeurs au-delà des bornes) ; une coupure annoncée que R ne compte pas comme problème de lecture (tâche vide ignorée, valeurs au-delà des champs déclarés) ne refuse pas l’export (MC19-L-3, choix de la coordination, réversible) ; une perte que R signale seulement comme problème de lecture, sans coupure (tâche placée avant la définition des champs), n’est ni annoncée ni refusée : l’export s’écrit sans cette tâche (MC20-L-3), destination par la fenêtre commune (remplacement seulement s’il est confirmé, R-41) ; ouverture dans un outil de planification (Microsoft Project, ProjectLibre) non vérifiée. Classement des pertes : celui de la lecture de R (MC17-L-7, MC18-L-5, MC19-L-3, MC20-L-3). Texte d’aperçu borné (libellés de colonne coupés à 200 caractères, 20 000 lignes par table, 5 millions de caractères au total ; ligne trop longue coupée), coupure annoncée en tête de l’aperçu et en dernier paragraphe.
+- Limite : `.mpp` binaire : lecture non prouvée : aucun lecteur libre adopté par Project OS (LibreOffice ne lit pas ce format ; la lecture de R couvre MPX et XML de projet ; des lecteurs libres existent hors JavaScript, par exemple MPXJ en Java) et aucun échantillon repris (R-44, `docs/formats/ECHANTILLONS_TIERS.md`) ; enregistrer en XML depuis l’outil de planification ; export en XML de projet : début à 08:00 et fin à 17:00 (les dates lues n’ont pas d’heure), UID non numériques, nuls ou en double (dès le second) renumérotés (un lien vers un UID en double vise sa première occurrence), décalages des liens non exportés (`1FS+2d` devient un lien FS sans décalage), export XML ou PDF refusé (rien d’écrit) dès que le lecteur signale un problème de lecture : tâche ou ressource avant la définition des champs, valeur perdue, note orpheline, date illisible, lecture bornée. Ces problèmes sont aussi annoncés dans l’aperçu. Une tâche entièrement vide peut être ignorée sans perte ; destination par la fenêtre commune (remplacement seulement s’il est confirmé, R-41) ; ouverture dans un outil de planification (Microsoft Project, ProjectLibre) non vérifiée. Texte d’aperçu borné (libellés de colonne coupés à 200 caractères, 20 000 lignes par table, 5 millions de caractères au total ; ligne trop longue coupée), coupure annoncée en tête de l’aperçu et en dernier paragraphe.
 
 ### Diagramme (.vsdx, .vsd) — Documents
 
