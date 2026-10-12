@@ -55,6 +55,25 @@ passe incorrect ou fichier modifié/endommagé ») — pas d'oracle. Chaque opé
 (dérivation scrypt) : les secrets sont rares et la lenteur du KDF est voulue ; rien du contenu n'est
 gardé en mémoire hors du mot de passe. Écriture atomique (temporaire + renommage, mode 0o600).
 
+## Temporisation anti-force-brute (CH-95)
+
+Chaque échec de vérification du mot de passe (`vault.unlock` — seule entrée qui en vérifie un ;
+`vault.declare` ne fait que lire l'en-tête, `vault.create` pose le mot de passe initial) impose une
+**fenêtre d'attente croissante appliquée avant la tentative suivante** : 0,5 s, 1 s, 2 s, 4 s, 8 s,
+16 s, puis 30 s plafond (doublement à chaque échec, `min(500·2ⁿ⁻¹, 30 000)` ms). Pendant la fenêtre,
+la tentative est refusée **sans dérivation** — `VALIDATION` avec `details.retryAfterMs` (attente
+restante pour l'interface), message annonçant le délai, jamais le nombre d'échecs : mot de passe juste
+ou faux rendent la même erreur, aucun oracle. Le refus d'attente ne compte pas comme un échec (la
+fenêtre n'est jamais prolongée par les tentatives refusées).
+
+État **en mémoire de session seulement**, indexé par chemin de coffre : remis à zéro par un
+déverrouillage réussi ; `vault.lock`, `vault.forget` puis nouvelle déclaration ne le purgent pas.
+**Limite assumée** : il disparaît au redémarrage de l'application — un attaquant peut repartir à 0,5 s
+en relançant le processus ; la vraie défense reste le coût scrypt de chaque essai (~100 ms mesuré,
+constat CH-90-C-6) et un mot de passe robuste, car la copie du fichier attaquée hors-ligne échappe de
+toute façon à la temporisation applicative. La fenêtre ralentit la rafale interactive (script ou
+saisie nerveuse) sans gêner l'utilisateur qui attend simplement le délai affiché.
+
 ## Traçabilité
 
 L'acceptation du risque et sa révocation vivent à deux endroits : `vault.json` (poste) et le journal

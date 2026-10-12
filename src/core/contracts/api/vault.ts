@@ -20,7 +20,11 @@
  * - sans coffre utilisable et sans acceptation : la sauvegarde automatique avant mise à jour échoue
  *   explicitement (`details.vaultRequired`), l'ouverture guide vers le réglage du coffre ;
  * - méthodes du poste : jamais captées ni rejouées (`STATION_METHOD_PATTERNS`) ; le mot de passe
- *   (`password`) et le chemin déclaré (`path`) sont exclus de la capture par les règles communes.
+ *   (`password`) et le chemin déclaré (`path`) sont exclus de la capture par les règles communes ;
+ * - temporisation anti-force-brute (CH-95) : chaque échec de `vault.unlock` impose en session une
+ *   fenêtre d'attente croissante (0,5 s → 30 s, `docs/formats/POSVAULT.md`) avant la tentative
+ *   suivante ; pendant la fenêtre l'appel rend `VALIDATION` avec `details.retryAfterMs` — aucune
+ *   dérivation, aucun oracle, remise à zéro au succès seulement (jamais par `lock`/`forget`).
  */
 import { z } from 'zod';
 import { noParams, type ModuleApi } from './common';
