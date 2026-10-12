@@ -11,7 +11,7 @@
  */
 import { _electron as electron, expect, test } from '@playwright/test';
 import { build } from 'esbuild';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { registerExtensionHost } from '../../src/backend/modules/extensions/host-port';
@@ -121,6 +121,10 @@ test.describe('bandeau R-36 branché dans CodePanel et PanelFrame (harnais d’i
   let dir = '';
   test.beforeAll(async () => {
     dir = mkdtempSync(join(tmpdir(), 'pos-ui-harness-'));
+    // Profil du poste isolé pour le harnais d'interface : sans ces variables, Electron écrit ses caches sous le
+    // vrai `%APPDATA%\Electron` du poste (constat CH-93 — même règle que launch() de app.ts, CH-88).
+    mkdirSync(join(dir, 'profil', 'AppData', 'Roaming'), { recursive: true });
+    mkdirSync(join(dir, 'profil', 'AppData', 'Local'), { recursive: true });
     await build({
       entryPoints: ['tests/fixtures/extensions/ui-harness/entry.jsx'],
       bundle: true,
@@ -151,7 +155,17 @@ app.whenReady().then(() => {
     test(`exécution ${scenario === 'applied' ? 'qui a appliqué : bandeau, objets, lien, rappel' : 'sans application : aucun bandeau'}`, async () => {
       const args = [join(dir, 'main.cjs')];
       if (process.platform === 'linux') args.unshift('--no-sandbox');
-      const browser = await electron.launch({ args, env: { ...process.env, POS_UI_SCENARIO: `scenario=${scenario}` } });
+      const browser = await electron.launch({
+        args,
+        env: {
+          ...process.env,
+          POS_UI_SCENARIO: `scenario=${scenario}`,
+          USERPROFILE: join(dir, 'profil'),
+          HOME: join(dir, 'profil'),
+          APPDATA: join(dir, 'profil', 'AppData', 'Roaming'),
+          LOCALAPPDATA: join(dir, 'profil', 'AppData', 'Local'),
+        },
+      });
       const page = await browser.firstWindow();
       await page.waitForLoadState('domcontentloaded');
       const code = page.getByRole('region', { name: 'Exécution isolée' });

@@ -3,20 +3,22 @@
  * trousseau (`PROJECT_OS_NO_KEYRING`, aiguillage de développement) : bannière « aucun coffre »,
  * acceptation du risque explicite et visible, création d'un coffre applicatif `.posvault`,
  * verrouillage/déverrouillage — dont la bannière persistante —, section d'espace et action d'accueil.
+ * CH-93 : second parcours, joué seulement sur l'exécutable empaqueté — trousseau du système réel (DPAPI)
+ * et coffre applicatif créé par choix, avec `PROJECT_OS_NO_KEYRING` posé mais inerte.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
 
 const PW = 'mot-de-passe-coffre-e2e';
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
 
-// CH-88 : `PROJECT_OS_NO_KEYRING` est un aiguillage de développement ignoré en empaqueté (SEC-A-1), et le lot
-// distribué testé est antérieur à CH-87 (aucun coffre applicatif dans le bundle). Le parcours reste exercé en
-// développement ; la recette empaquetée du coffre attendra un lot reconstruit.
-test.skip(!!process.env.PROJECT_OS_E2E_EXECUTABLE, 'aiguillage de développement ignoré en empaqueté ; lot antérieur à CH-87 (CH-88)');
-
 test('poste sans trousseau : aucun coffre → risque accepté tracé → coffre applicatif créé puis verrouillé/déverrouillé', async () => {
+  // CH-88 : `PROJECT_OS_NO_KEYRING` est un aiguillage de développement ignoré en empaqueté (SEC-A-1) — le
+  // parcours « poste sans trousseau » n'y est pas rejouable ; le chemin empaqueté est couvert par le test
+  // dédié ci-dessous (CH-93). Aucune assertion n'est affaiblie : chaque mode joue son propre parcours.
+  test.skip(!!process.env.PROJECT_OS_E2E_EXECUTABLE, 'aiguillage de développement ignoré en empaqueté (CH-88) ; parcours empaqueté joué par le test dédié (CH-93)');
   const s = sandbox();
   const { app, page } = await launch(s, { noKeyring: true });
   try {
@@ -45,6 +47,71 @@ test('poste sans trousseau : aucun coffre → risque accepté tracé → coffre 
     await dialog.getByRole('button', { name: 'Fermer le panneau' }).click();
 
     // Verrouillage : la bannière le dit ; le déverrouillage se fait là, au mot de passe.
+    await page.locator('.vault-welcome').getByRole('button', { name: 'Coffre des secrets…' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Verrouiller', exact: true }).click();
+    await expect(page.getByRole('dialog')).toContainText('Coffre applicatif — verrouillé');
+    await page.getByRole('dialog').getByRole('button', { name: 'Fermer le panneau' }).click();
+    await expect(banner).toBeVisible();
+    await expect(banner).toContainText('Coffre applicatif verrouillé');
+    await banner.getByRole('button', { name: 'Déverrouiller…' }).click();
+    const unlockDialog = page.getByRole('dialog');
+    await unlockDialog.getByLabel('Mot de passe du coffre').fill('faux-mot-de-passe');
+    await unlockDialog.getByRole('button', { name: 'Déverrouiller et réessayer' }).click();
+    await expect(unlockDialog.getByRole('alert')).toBeVisible();
+    await unlockDialog.getByLabel('Mot de passe du coffre').fill(PW);
+    await unlockDialog.getByRole('button', { name: 'Déverrouiller et réessayer' }).click();
+    await expect(banner).toHaveCount(0);
+
+    // Espace ouvert : la section « Coffre des secrets » montre le même panneau.
+    await page.getByLabel('Nom de l’espace').fill('Coffre');
+    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Coffre'));
+    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await nav(page, 'Coffre des secrets');
+    await expect(page.getByText('Coffre applicatif — déverrouillé')).toBeVisible();
+  } finally {
+    await app.close();
+  }
+});
+
+/**
+ * CH-93 — parcours empaqueté du coffre : trousseau du système **réel** (DPAPI de Windows, `safeStorage`)
+ * en service, coffre applicatif `.posvault` créé **par choix** (le trousseau OS ne l'interdit pas), preuve
+ * sur disque dans le profil isolé, verrouillage/déverrouillage — dont la bannière persistante — et section
+ * d'espace. `PROJECT_OS_NO_KEYRING` est volontairement posé au lancement : **inerte en empaqueté** — s'il
+ * était honoré, le statut serait « Aucun coffre » au lieu de « Trousseau du système » (preuve dans le
+ * parcours même).
+ */
+test('empaqueté : trousseau du système (DPAPI) en service → coffre applicatif créé par choix puis verrouillé/déverrouillé', async () => {
+  test.skip(!process.env.PROJECT_OS_E2E_EXECUTABLE, 'nécessite l’exécutable empaqueté (PROJECT_OS_E2E_EXECUTABLE, CH-93)');
+  const s = sandbox();
+  const { app, page } = await launch(s, { noKeyring: true });
+  try {
+    // Trousseau OS réel : aucune bannière d'alerte ; le panneau dit « Trousseau du système »
+    // (PROJECT_OS_NO_KEYRING ignoré — sinon « Aucun coffre » serait affiché).
+    const banner = page.locator('.vault-banner');
+    await expect(banner).toHaveCount(0);
+    await page.locator('.vault-welcome').getByRole('button', { name: 'Coffre des secrets…' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText('Trousseau du système');
+
+    // Coffre applicatif par choix : créé à l'emplacement par défaut (réglages du poste isolé).
+    await dialog.getByLabel('Mot de passe du coffre (8 caractères au moins)').fill(PW);
+    await dialog.getByRole('button', { name: 'Créer le coffre' }).click();
+    await expect(dialog).toContainText('Coffre applicatif — déverrouillé');
+    await dialog.getByRole('button', { name: 'Fermer le panneau' }).click();
+    await expect(banner).toHaveCount(0);
+
+    // Preuve disque : enveloppe POSENC « vault » réelle et déclaration persistée, dans le profil isolé.
+    const userData = join(s.profile, 'AppData', 'Roaming', 'Project OS');
+    const vaultFile = join(userData, 'secrets.posvault');
+    expect(existsSync(vaultFile)).toBe(true);
+    expect(readFileSync(join(userData, 'vault.json'), 'utf8')).toContain('app-vault');
+    const head = readFileSync(vaultFile).subarray(0, 256).toString('utf8');
+    expect(head).toContain('"format":"project-os/encrypted"');
+    expect(head).toContain('"kind":"vault"');
+
+    // Verrouillage : la bannière persistante le dit ; déverrouillage au mot de passe (faux puis bon).
     await page.locator('.vault-welcome').getByRole('button', { name: 'Coffre des secrets…' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Verrouiller', exact: true }).click();
     await expect(page.getByRole('dialog')).toContainText('Coffre applicatif — verrouillé');
