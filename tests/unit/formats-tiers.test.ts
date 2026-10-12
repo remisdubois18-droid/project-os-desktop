@@ -36,9 +36,9 @@ describe('fichiers d’essai tiers repris sous licence libre (R-44)', () => {
     expect(config['files']).toEqual([{ filter: ['dist/**/*', '!dist/**/*.map', 'package.json'] }]);
     const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as Record<string, unknown>;
     expect(pkg['build'], 'clé build de package.json').toBeUndefined();
-    // `extraResources` : moteurs locaux de transcription et Access, liste exhaustive des
+    // `extraResources` : transcription, Access et passerelle/sondes ODB, liste exhaustive des
     // seules ressources hors asar autorisées (modèles, worker, runtime sherpa-onnx — aucun fichier d'essai possible).
-    const ALLOWED_EXTRA = new Set(['build/engine', 'dist/stt-worker.js', 'build/access', 'node_modules/sherpa-onnx-node', 'node_modules/sherpa-onnx-win-x64']);
+    const ALLOWED_EXTRA = new Set(['build/engine', 'dist/stt-worker.js', 'build/access', 'resources/odb', 'scripts/odb/project_os_odb.py', 'node_modules/sherpa-onnx-node', 'node_modules/sherpa-onnx-win-x64']);
     const extras: unknown[] = [];
     const collectExtras = (value: unknown) => {
       if (Array.isArray(value)) value.forEach(collectExtras);
@@ -51,6 +51,11 @@ describe('fichiers d’essai tiers repris sous licence libre (R-44)', () => {
     expect(extraFroms.every((f) => typeof f === 'string' && ALLOWED_EXTRA.has(f)), JSON.stringify(extraFroms)).toBe(true);
     const access = extras.flat().filter((e) => e && typeof e === 'object' && (e as Record<string, unknown>)['from'] === 'build/access');
     expect(access).toEqual([{ from: 'build/access', to: 'access', filter: ['jackcess-5.0.3.jar', 'project-os-access.jar', 'component.json', 'LICENSE-2.0.txt', 'THIRD_PARTY_NOTICES.txt'] }]);
+    const odb = extras.flat().filter((e) => e && typeof e === 'object' && ['resources/odb', 'scripts/odb/project_os_odb.py'].includes(String((e as Record<string, unknown>)['from'])));
+    expect(odb).toEqual([
+      { from: 'resources/odb', to: 'odb', filter: ['component.json', 'probes/hsqldb.odb', 'probes/firebird.odb'] },
+      { from: 'scripts/odb/project_os_odb.py', to: 'odb/project_os_odb.py' },
+    ]);
     // Toute autre clé d'inclusion, à n'importe quelle profondeur (plateformes `win`, `linux`, `nsis`…) : refusée.
     const FORBIDDEN = new Set(['files', 'extraFiles', 'asarUnpack', 'extraMetadata', 'extends']);
     const found: string[] = [];

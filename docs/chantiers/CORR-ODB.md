@@ -60,3 +60,7 @@ conservé ; utilitaire commun utilisé par le raccord service ODB, pas de duplic
 et ajoute `tests/unit/bounded-file.test.ts` : options noFollow/checkMtime explicites,
 défauts Access inchangés, ODB impose les deux pour ses fichiers privés/runtime.
 Avis A/B favorable avant édition ; empreintes et copies privées toujours requises.
+
+13 octobre — COORD reprend tests/unit/formats-tiers.test.ts : autoriser
+uniquement les deux sources ODB fermées, avec filtres et destinations exacts ;
+aucune exception aux exclusions de corpus, empreintes ou fichiers additionnels.
