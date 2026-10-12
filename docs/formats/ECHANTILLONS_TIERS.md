@@ -84,3 +84,12 @@ n'est pas établi ; les autres ne sont pas nécessaires (trois versions de Visio
 - **MPL 2.0 et redistribution** : la MPL permet de redistribuer les fichiers sous leur forme d'origine, avec le texte de
   la licence et l'accès à leur forme source (ici les fichiers eux-mêmes, au dépôt cité). Aucun fichier n'est modifié ni
   intégré au produit : aucune obligation sur le code de Project OS.
+
+## Complément de recherche du 12 octobre 2026
+
+Les recherches effectuées lors des corrections de l’audit sont décrites dans
+[`CORRECTIONS_AUDIT_2026-10-12.md`](CORRECTIONS_AUDIT_2026-10-12.md).
+MPXJ et onenote.rs ont été consultés à une révision précise ; Apache POI possède des échantillons PUB.
+Aucun de ces nouveaux échantillons tiers n’a été ajouté au corpus du produit. Le fichier PUB examiné possède
+un chemin personnel et n’a donc pas été retenu comme fichier fictif. Ces constats complètent les recherches
+historiques ci-dessus ; ils ne constituent ni adoption d’un lecteur ni validation du format.

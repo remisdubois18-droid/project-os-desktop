@@ -56,6 +56,7 @@ else {
     if (mode === 'huge') fs.writeFileSync(out, Buffer.alloc(2 * 1024 * 1024, 65));
     else if (mode === 'not-pdf') fs.writeFileSync(out, 'ceci n’est pas un PDF');
     else if (ext === 'pdf') fs.writeFileSync(out, '%PDF-1.4\n% simulé depuis ' + path.basename(input) + '\n%%EOF\n');
+    else if (process.env.FAKE_CONVERTER_OUTPUT_DIR && fs.existsSync(path.join(process.env.FAKE_CONVERTER_OUTPUT_DIR, 'source.' + ext))) fs.copyFileSync(path.join(process.env.FAKE_CONVERTER_OUTPUT_DIR, 'source.' + ext), out);
     else {
       const data = fs.readFileSync(input);
       if (data[0] === 0x50 && data[1] === 0x4b) fs.writeFileSync(out, data);

@@ -20,7 +20,7 @@ import {
   type InventoryFormat,
 } from './types';
 
-export type CellState = 'covered' | 'untested' | 'todo' | 'undeclared' | 'na';
+export type CellState = 'covered' | 'partial' | 'untested' | 'todo' | 'undeclared' | 'na';
 
 export interface MatrixCell {
   state: CellState;
@@ -32,6 +32,7 @@ export interface MatrixCell {
   detail?: string;
   /** Couvert seulement avec un convertisseur facultatif du poste (mission 4 de L). */
   converter?: true;
+  partial?: string;
 }
 
 export interface MatrixRow {
@@ -55,7 +56,7 @@ export function buildMatrix(inventory: readonly InventoryFormat[] = FORMAT_INVEN
         const target = expected.targets[op] ?? null;
         const declared = decl?.operations[op];
         if (declared?.state === 'covered' && declared.proofs.length > 0) {
-          cells[op] = { state: 'covered', fidelity: declared.fidelity, ...(target ? { target } : {}), proofs: [...declared.proofs], detail: declared.detail, ...(declared.converter ? { converter: true as const } : {}) };
+          cells[op] = { state: declared.partial ? 'partial' : 'covered', ...(declared.partial ? { partial: declared.partial } : {}), fidelity: declared.fidelity, ...(target ? { target } : {}), proofs: [...declared.proofs], detail: declared.detail, ...(declared.converter ? { converter: true as const } : {}) };
         } else if (declared) {
           // Une déclaration « couverte » sans preuve n'est jamais affichée couverte.
           cells[op] = { state: 'untested', ...(declared.fidelity ? { fidelity: declared.fidelity } : {}), ...(target ? { target } : {}), proofs: [], detail: declared.detail };
@@ -76,6 +77,8 @@ export function buildMatrix(inventory: readonly InventoryFormat[] = FORMAT_INVEN
 /** Libellé court d'une case (écran et matrice). */
 export function cellLabel(cell: MatrixCell): string {
   switch (cell.state) {
+    case 'partial':
+      return `partiel F${cell.fidelity} — ${cell.partial}`;
     case 'covered':
       return cell.converter ? `couvert F${cell.fidelity} avec convertisseur` : `couvert F${cell.fidelity}`;
     case 'untested':
@@ -96,6 +99,8 @@ export function cellLabel(cell: MatrixCell): string {
  */
 export function cellShortLabel(cell: MatrixCell): string {
   switch (cell.state) {
+    case 'partial':
+      return 'partiellement pris en charge';
     case 'covered':
       return cell.converter ? 'pris en charge avec convertisseur' : 'pris en charge';
     case 'untested':
@@ -176,6 +181,7 @@ export function renderMatrixMarkdown(rows: MatrixRow[] = buildMatrix()): string 
   lines.push('');
   lines.push('États : **couvert Fn** = prouvé par les tests cités (fichiers exécutés par le test de la matrice ; la marque');
   lines.push('`formats:<format>:<opération>` figure dans le titre d’un test réellement passé) ;');
+  lines.push('« partiel Fn » = seul le sous-ensemble indiqué est pris en charge ; les formats exclus restent visibles ;');
   lines.push('« non testé » = accepté par le code sans preuve ; « à faire » = cible de l’inventaire, rien de livré ;');
   lines.push('« non déclaré par son module » = le module responsable n’a pas encore publié ses déclarations (jamais « couvert ») ;');
   lines.push('« sans objet » = opération non attendue de ce module ; **couvert Fn avec convertisseur** = disponible seulement si un');
@@ -209,7 +215,7 @@ export function renderMatrixMarkdown(rows: MatrixRow[] = buildMatrix()): string 
       lines.push('');
       for (const op of FORMAT_OPERATIONS) {
         const c = r.cells[op];
-        if (c.state !== 'covered' && c.state !== 'untested') continue;
+        if (c.state !== 'covered' && c.state !== 'partial' && c.state !== 'untested') continue;
         const proofs = c.proofs.length ? ` — preuves : ${c.proofs.map((p) => `\`${p}\``).join(', ')} (marque \`${proofTag(r.format.key, op)}\`)` : '';
         lines.push(`- ${OPERATION_LABELS[op]} : ${cellLabel(c)} — ${md(c.detail ?? '')}${proofs}`);
       }
