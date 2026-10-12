@@ -62,4 +62,32 @@ describe('agenda importé par le pipeline tabulaire existant', () => {
     const p = await app.call('imports.preview', { ...params(sourcePath), settings: { mapping } });
     expect(p.columns.flatMap((column) => column.samples)).toEqual(expect.arrayContaining(['2026-10-20', '00:30', 'Europe/Paris']));
   });
+
+  it.each([
+    ['sans repli', 'RRULE', 'RDATE', '\r\n'],
+    ['repli CRLF espace', 'RR\r\n ULE', 'RD\r\n ATE', '\r\n'],
+    ['repli LF tabulation', 'RR\n\tULE', 'RD\n\tATE', '\n'],
+  ])('VTIMEZONE %s : règles du fuseau acceptées, événement unique importé', async (_name, rule, dates, newline) => {
+    const timeZone = [
+      'BEGIN:VTIMEZONE', 'TZID:Europe/Paris',
+      'BEGIN:STANDARD', 'DTSTART:19961027T030000', 'TZOFFSETFROM:+0200', 'TZOFFSETTO:+0100',
+      `${rule}:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU`, 'END:STANDARD',
+      'BEGIN:DAYLIGHT', 'DTSTART:20260329T020000', 'TZOFFSETFROM:+0100', 'TZOFFSETTO:+0200',
+      `${dates}:20270328T020000`, 'END:DAYLIGHT', 'END:VTIMEZONE',
+    ].join('\r\n');
+    const content = calendar('', 'DTSTART;TZID=Europe/Paris:20261020T003000')
+      .replace('BEGIN:VEVENT', `${timeZone}\r\nBEGIN:VEVENT`)
+      .replace(/\r\n/g, newline);
+    const sourcePath = join(env.root, 'regles-fuseau.ics'); writeFileSync(sourcePath, content);
+    const p = await app.call('imports.preview', { ...params(sourcePath), settings: { mapping } });
+    expect(p.problems).toEqual([]);
+    expect(p.source.dataRows).toBe(1);
+    expect(p.columns.flatMap((column) => column.samples)).toEqual(expect.arrayContaining(['2026-10-20', '00:30', 'Europe/Paris']));
+    const batch = await app.call('imports.execute', { ...params(sourcePath), settings: { mapping }, fingerprint: p.fingerprint });
+    expect(batch.counts).toMatchObject({ created: 1, error: 0 });
+    expect(await app.call('items.list', { projectId })).toEqual([
+      expect.objectContaining({ title: 'Recette fictive', fields: expect.objectContaining({ debut: '2026-10-20' }) }),
+    ]);
+    expect(readFileSync(sourcePath, 'utf8')).toBe(content);
+  });
 });
