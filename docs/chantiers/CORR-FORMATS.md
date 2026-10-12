@@ -118,3 +118,15 @@ Clone isolé `/workspace/project-os-corr-icsfix`, base assemblée `5f1b30b8`, sa
 
 La modification du lecteur appartient à COORD ; ce commit FORMATS ne modifie que l’adaptateur d’import,
 ses tests d’intégration et cette fiche. Aucun connecteur ICS entrant avec synchronisation n’est annoncé livré.
+
+### 2026-10-12 — Sélection des modèles après ajout PUB
+
+Le verify assemblé révèle PUB dans le sélecteur de modèles, alors que seules
+l’importation et la prévisualisation sont prises en charge. Adaptation COORD
+bornée à `src/core/formats/matrix.ts` et `tests/unit/formats-matrix.test.ts` :
+les déclarations distinguent explicitement l’import comme modèle converti
+(`types.ts`, `conversions.ts` également repris pour cette seule propriété).
+XLSB reste un modèle converti en XLSX, sans promettre de génération binaire XLSB.
+Ce champ évite de confondre une pièce convertie comme PUB avec un modèle.
+FORMATS informé ; aucune édition concurrente de ces chemins. L’assertion E2E
+existante est conservée. Revue indépendante avant intégration.

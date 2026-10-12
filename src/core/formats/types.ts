@@ -111,6 +111,8 @@ export interface FormatDeclaration {
   format: string;
   module: FormatModule;
   operations: Partial<Record<FormatOperation, OperationDeclaration>>;
+  /** Import comme modèle après conversion ; distinct de la génération dans le format source (XLSB → XLSX). */
+  importAsTemplate?: true;
   /** Limites connues, écrites telles quelles dans la matrice et à l'écran. */
   limits?: string[];
 }

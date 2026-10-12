@@ -2081,3 +2081,7 @@ Indépendamment, COORD reprend la sous-fonction de retrait du temporaire de cont
 dans `sync-server/server.ts` : un client volontairement inachevé ne doit pas garder
 128 Mio de temporaire après 413. Adaptation annoncée à K, qui reste responsable du fichier ; registre aligné ;
 revue A/B indépendante demandée avant code, puis témoin rouge/vert par QA.
+
+2026-10-12 — COORD reprend temporairement la sélection des modèles convertis
+(`src/core/formats/matrix.ts`, test matrice existant), annonce dans CORR-FORMATS.
+PUB reste pièce importable avec aperçu ; aucune génération de modèle PUB promise.
