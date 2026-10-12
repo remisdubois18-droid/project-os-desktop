@@ -434,6 +434,7 @@ export class ImportService {
           else if (cell.target === 'state') {
             row.errors.push({ column: plan.columns[ci]!.header, message: 'Le statut NULL ne peut pas être conservé à la création : le workflow exige un état. Excluez cette colonne pour accepter son état initial.' });
             row.status = 'error';
+            row.proposed = null;
             row.decision = null;
             row.allowed = [];
             row.state = null;
