@@ -44,13 +44,14 @@ export const CONVERSIONS_FORMATS: readonly FormatDeclaration[] = [
     format: 'pub',
     module: 'documents',
     operations: {
-      preview: { state: 'covered', fidelity: 3, converter: true, proofs: [PDF_FLOW], detail: 'aperçu fidèle d’une version de la publication : PDF produit par le convertisseur facultatif (module Draw), montré dans son dossier' },
+      import: { state: 'covered', fidelity: 1, converter: true, proofs: ['tests/integration/formats-publisher.test.ts'], detail: 'publication importée par Documents comme pièce conservée à l’identique ; texte des pages et tableaux lu par LibreOffice Draw vers ODG puis par le lecteur ODG partagé, indexé pour la recherche ; même instantané pour la lecture et le fichier conservé' },
+      preview: { state: 'covered', fidelity: 3, converter: true, proofs: [PDF_FLOW], detail: 'aperçu textuel F1 par conversion ODG avec limites annoncées ; aperçu fidèle par PDF produit par le convertisseur facultatif (module Draw), montré dans son dossier' },
       export: { state: 'covered', fidelity: 3, converter: true, proofs: [PDF_FLOW], detail: 'export PDF d’une version de la publication par le convertisseur facultatif (module Draw), hors de l’espace' },
     },
     limits: [
       ...CONVERSION_LIMITS,
-      'Import comme pièce (fichier conservé, versions) sans lecture du texte : aucune recherche dans son contenu, aperçu du texte indisponible.',
-      'Lecture non prouvée faute d’échantillon : libmspub, projet libre retenu par la décision R-44, ne publie aucun fichier `.pub` d’essai (`docs/formats/ECHANTILLONS_TIERS.md`) ; ouverture par LibreOffice Draw non vérifiée (recette).',
+      'Import et nouvelle version par Documents : convertisseur Draw requis ; refus avant écriture si absent, source non reconnue, conversion invalide, délai ou limite dépassés. Publication de 50 Mo au plus, texte de 20 000 paragraphes et 5 millions de caractères au plus. Original conservé, note de conversion ; mise en page, images et objets incorporés non indexés ; ni modèle ni génération. Les modifications externes de la copie de travail et l’import documentaire par lots ne déclenchent pas cette indexation : réimporter la version depuis Documents pour rendre son texte cherchable.',
+      'Conversion réellement vérifiée sous Linux avec LibreOfficeDev 26.8 sur deux fichiers de démonstration Apache POI, dérivés expurgés de même taille sous Apache-2.0 (provenance, transformations, empreintes et licences dans tests/fixtures/formats/tiers/apache-poi). Tests de pipeline avec sorties ODG enregistrées distingués des conversions réelles ; ces dernières sont ignorées si Draw manque. Réouverture et fidélité visuelle dans Microsoft Publisher Windows non vérifiées.',
     ],
   },
   legacy('doc', 'document Word 97-2003 (.doc, .dot)', 'docx', 'Word', true),

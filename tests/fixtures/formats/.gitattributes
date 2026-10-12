@@ -3,3 +3,6 @@
 *.mpx -text -diff
 # Sorties réelles du convertisseur : octets exacts, y compris le XML FODG.
 exports-office/source.* -text -diff
+# Corpus Publisher tiers et sorties ODG réellement converties : conserver les octets contrôlés.
+tiers/apache-poi/*.pub -text -diff
+tiers/apache-poi/*.odg -text -diff
