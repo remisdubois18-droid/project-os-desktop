@@ -61,3 +61,13 @@ si le convertisseur du poste n’atteint pas le témoin. Aucune prétention de r
   copie locale non commitée, régression dans `formats-ics-final`.
 
 La vérification assemblée relève du moment C. Aucune fusion ni publication effectuée par ce chantier.
+
+### Reprise après contre-revue ICS
+
+2026-10-12 — La contre-revue a reproduit un contournement du refus de récurrence par un nom de propriété
+`RECURRENCE-ID` replié. Le contrôle réutilise désormais `unfoldIcs` du lecteur partagé, après normalisation
+des fins de ligne LF/CRLF, avant de reconnaître RRULE, RDATE, EXRULE, EXDATE et RECURRENCE-ID.
+`formats-ics-folded` : 20 tests d’intégration réussis ; les cinq propriétés sont refusées sans repli,
+avec CRLF + espace et avec LF + tabulation, en aperçu puis à l’exécution, sans création d’objet.
+`formats-ics-folded-types-3` : contrôle TypeScript réussi.
+Les fichiers partagés et contrats de COORD restent exclus du commit.
