@@ -12,16 +12,16 @@ import { AUTO_BACKUP_DIR, BACKUP_EXTENSION } from '../../../core/backup/format';
 import { PosError } from '../../../core/contracts/errors';
 import type { SecretStore } from '../../app/secrets';
 import { isVaultLockedError, vaultLockedError } from '../../app/secrets';
-import { prepareExportTarget, writeExportFile } from '../../util/export-target';
+import { prepareExportTarget } from '../../util/export-target';
 import { refuseInsideDirectory } from '../../util/paths';
 import { LONG_WORKSPACE_PATH, systemFailure } from '../../workspace/fs-failure';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, BeforeMigrateInput, Handlers, ModuleContext } from '../types';
 import { LEGACY_CREATE_TEMP_PREFIX, createArchive, inspectArchive, openArchiveSource, readManifestEntry, readMeta, restoreArchive, toInfo } from './archive';
-import { encryptPayload, peekPosencHeader } from './crypto';
+import { peekPosencHeader } from './crypto';
 import { OperationTracker, cleanStaleTemps } from './operation';
 import { AuditService } from './audit';
-import { exportData } from './export';
+import { exportData, writePosencExport } from './export';
 
 function refuseInsideWorkspace(ctx: ModuleContext, target: string, what: string): void {
   // Règle commune (chemin réel : un lien vers l'espace ou un dossier nommé « ..x » dans l'espace, écart EC-32).
@@ -392,22 +392,28 @@ export const backupModule: BackendModule = {
 
       'backup.auditQuery': (p) => audit(ctx.requireSession()).query(p),
       'backup.auditFacets': () => audit(ctx.requireSession()).facets(),
-      'backup.auditExportCsv': (p) => {
-        const s = ctx.requireSession();
-        // Destination contrôlée par l'aide commune des exports (R-41) : jamais dans l'espace ; remplacement atomique
-        // seulement s'il a été confirmé (`overwrite`, venu de `shell.chooseSaveTarget`) ; `CONFLICT` sinon.
-        const target = prepareExportTarget(p.destination, {
-          workspaceDir: s.info.directory,
-          overwrite: p.overwrite,
-          what: 'L’export du journal',
-          example: 'C:\\Users\\vous\\Documents\\journal.csv',
-        });
-        const { destination: _d, overwrite: _o, password: _pw, ...filters } = p;
-        const r = audit(s).csv(filters);
-        // Enveloppe POSENC `kind: 'audit-csv'` (SEC-01) : jamais de CSV en clair sur disque.
-        const written = writeExportFile(target, encryptPayload('audit-csv', p.password, Buffer.from(r.content, 'utf8')), 'Impossible d’écrire le fichier à l’emplacement choisi.');
-        return { path: written.path, rows: r.rows, replaced: written.replaced, encrypted: true };
-      },
+      'backup.auditExportCsv': (p) =>
+        // Opération longue comme les autres exports (CH-100) : progression consultable, annulation
+        // coopérative — le temporaire interrompu est supprimé, jamais de CSV partiel à destination.
+        ops.run('export', 'Export du journal', async (ctl) => {
+          const s = ctx.requireSession();
+          // Destination contrôlée par l'aide commune des exports (R-41) : jamais dans l'espace ; remplacement atomique
+          // seulement s'il a été confirmé (`overwrite`, venu de `shell.chooseSaveTarget`) ; `CONFLICT` sinon.
+          const target = prepareExportTarget(p.destination, {
+            workspaceDir: s.info.directory,
+            overwrite: p.overwrite,
+            what: 'L’export du journal',
+            example: 'C:\\Users\\vous\\Documents\\journal.csv',
+          });
+          const { destination: _d, overwrite: _o, password: _pw, ...filters } = p;
+          // Enveloppe POSENC `kind: 'audit-csv'` (SEC-01) écrite au fil de l'eau : jamais de CSV en
+          // clair sur disque, jamais le document entier en mémoire — un lot de lignes à la fois.
+          let rows = 0;
+          const written = await writePosencExport(target, 'audit-csv', p.password, 'Impossible d’écrire le fichier à l’emplacement choisi.', (emit) => {
+            rows = audit(s).streamCsv(filters, emit, ctl);
+          });
+          return { path: written.path, rows, replaced: written.replaced, encrypted: true };
+        }),
       'backup.auditIntegrity': () => audit(ctx.requireSession()).integrity(ctx.app.modules),
     };
   },
