@@ -46,6 +46,10 @@ win:
 nsis:
   oneClick: false
   perMachine: false
+  # build/installer.nsh (CH-98, SEC-H-12) : avertissement avant la désinstallation silencieuse
+  # d'une installation existante en mode interactif ; le désinstallateur ne retire plus un
+  # raccourci que si sa cible pointe vers l'exécutable désinstallé (et non plus « par nom »).
+  include: installer.nsh
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
