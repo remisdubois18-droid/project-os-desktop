@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import type { SyncApi } from '../../../core/contracts/api';
 import type { SyncConflict } from '../../../core/contracts/api/sync';
-import { POS_PROTOCOL_HEADER, POS_REDUCED_HEADER, SYNC_PROTOCOL_V2, sameValue, type FieldChange } from '../../../core/sync';
+import { POS_PROTOCOL_HEADER, POS_REASON_HEADER, POS_REDUCED_HEADER, SYNC_PROTOCOL_V2, sameValue, type FieldChange } from '../../../core/sync';
 import { PosError } from '../../../core/contracts/errors';
 import { boundedFetch } from '../../../core/providers/transport';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -423,7 +423,11 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
         // gratuit, juste avant le transfert coûteux de l'état initial. Un point « project-os-sync/1 » est refusé ici :
         // rien n'est créé sur ce poste.
         const health = await boundedFetch(via, { method: 'GET', url: `${check.url}/v1/health`, headers: { authorization: `Bearer ${p.token}`, accept: 'application/json' } }, { timeoutMs: 15_000, maxBytes: 16 * 1024 });
-        if (health.status === 401 || health.status === 403) throw new PosError('FORBIDDEN', 'Le point refuse ce jeton : vérifiez son adresse et sa valeur.');
+        if (health.status === 401 || health.status === 403) {
+          // Échéance distinguée du refus ordinaire (CH-97) : la ré-authentification est nommée.
+          if (health.headers.get(POS_REASON_HEADER) === 'token_expired') throw new PosError('FORBIDDEN', 'Ce jeton est arrivé à échéance : demandez un nouveau jeton à la personne qui administre le point, puis rejoignez de nouveau.');
+          throw new PosError('FORBIDDEN', 'Le point refuse ce jeton : vérifiez son adresse et sa valeur.');
+        }
         if (health.status !== 200) throw new PosError('VALIDATION', `Le point ne répond pas comme un point de synchronisation (HTTP ${health.status}).`);
         let announced: unknown = null;
         try {
