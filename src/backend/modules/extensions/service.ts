@@ -1,3 +1,4 @@
+import { parseGrantScope } from './grant-scope';
 /**
  * Service des extensions déclaratives (UC-38).
  *
@@ -1259,14 +1260,14 @@ export class ExtensionService {
   }
 
   private grantWithinCeiling(g: GrantRow, ceiling: ExtensionPolicy['ceiling']): boolean {
-    const scope = parseJson<AccessScope | null>(g.scope, null);
+    const scope = parseGrantScope(g.scope);
     return scope !== null && withinCeiling(this.s, ceiling, g.permission, scope);
   }
 
   private async grants(extensionId: string): Promise<ExtensionGrant[]> {
     return this.grantRows(extensionId).map((g) => {
       // Accord illisible : affiché comme tel (il n'ouvre rien au courtier), jamais comme la portée la plus large.
-      const scope = parseJson<AccessScope | null>(g.scope, null);
+      const scope = parseGrantScope(g.scope);
       return {
         id: g.id,
         permission: g.permission,
@@ -1732,7 +1733,7 @@ export class ExtensionService {
     const ceiling = this.policy().ceiling;
     return this.grantRows(extensionId).some((g) => {
       if (!this.grantHere(g) || g.permission !== 'ui.panel') return false;
-      const scope = parseJson<AccessScope | null>(g.scope, null);
+      const scope = parseGrantScope(g.scope);
       if (!scope || !withinCeiling(this.s, ceiling, 'ui.panel', scope)) return false;
       return scope.kind === 'workspace' || (placement === 'project' && scope.kind === 'project' && scope.projectId === projectId);
     });
@@ -1758,7 +1759,7 @@ export class ExtensionService {
     if (panelLinkedItems(e.description).length > 0 && !manifest?.permissions.includes('data.read')) return false;
     const reads = this.grantRows(r.id).flatMap((g) => {
       if (!this.grantHere(g) || g.permission !== 'data.read') return [];
-      const scope = parseJson<AccessScope | null>(g.scope, null);
+      const scope = parseGrantScope(g.scope);
       return scope && this.grantWithinCeiling(g, this.policy().ceiling) ? [intersectScope({ kind: 'workspace' }, scope)!] : [];
     });
     for (const itemId of panelLinkedItems(e.description)) {

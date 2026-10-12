@@ -55,24 +55,24 @@ function benchTable(app: ReturnType<TestEnv['makeApp']>, n: number): void {
  * alloué, pas le déchet que V8 n'a pas encore recyclé (ce qui rend la borne honnête et stable sous
  * charge, quand la suite tourne en parallèle). `gc` absent : sondage brut, moins précis.
  */
-async function peakHeapDuring<T>(running: Promise<T>): Promise<{ result: T; delta: number }> {
+async function peakHeapDuring<T>(start: () => Promise<T>): Promise<{ result: T; delta: number }> {
   const gc = (globalThis as { gc?: () => void }).gc;
   gc?.();
   const baseline = process.memoryUsage().heapUsed;
   let peak = baseline;
   let done = false;
-  const guarded = running.finally(() => {
+  const guarded = start().finally(() => {
     done = true;
   });
   let lastGc = 0;
   while (!done) {
     // Collecte bornée à ~30 ms : un GC majeur par sondage ralentirait l'export mesuré.
-    if (gc && Date.now() - lastGc > 30) {
-      gc();
+    if (!gc || Date.now() - lastGc > 30) {
+      gc?.();
       lastGc = Date.now();
+      const h = process.memoryUsage().heapUsed;
+      if (h > peak) peak = h;
     }
-    const h = process.memoryUsage().heapUsed;
-    if (h > peak) peak = h;
     await new Promise((r) => setImmediate(r));
   }
   return { result: await guarded, delta: peak - baseline };
@@ -155,7 +155,7 @@ describe('export JSON en flux (CH-100)', () => {
     // page — le pic vivant mesuré reste < taille du fichier.
     benchTable(app, 8000);
     const dest = join(sorties, 'export-large.json');
-    const { delta } = await peakHeapDuring(app.call('backup.exportData', { destination: dest, password: PW }));
+    const { delta } = await peakHeapDuring(() => app.call('backup.exportData', { destination: dest, password: PW }));
     const size = statSync(dest).size;
     console.info(`[CH-100] export ${size} octets, pic heap +${(delta / 1024 / 1024).toFixed(1)} Mio`);
     expect(size).toBeGreaterThan(30 * 1024 * 1024);
