@@ -33,9 +33,18 @@ describe('agenda importé par le pipeline tabulaire existant', () => {
     expect(await app.call('items.list', { projectId })).toEqual([]);
   });
 
-  it.each([
-    ['récurrent', calendar('RRULE:FREQ=DAILY;COUNT=4'), 'récurrence'],
-    ['exception récurrente', calendar('RECURRENCE-ID:20261020T003000Z'), 'récurrence'],
+  it.each<[string, string, string]>([
+    ...([
+      ['règle récurrente', 'RR', 'ULE:FREQ=DAILY;COUNT=4'],
+      ['date supplémentaire', 'RD', 'ATE;VALUE=DATE:20261022'],
+      ['règle d’exclusion', 'EX', 'RULE:FREQ=DAILY;COUNT=4'],
+      ['date exclue', 'EX', 'DATE;VALUE=DATE:20261022'],
+      ['exception récurrente', 'RECURRENCE-', 'ID:20261020T003000Z'],
+    ] as const).flatMap<[string, string, string]>(([name, prefix, suffix]) => [
+      [name, calendar(`${prefix}${suffix}`), 'récurrence'],
+      [`${name}, repli CRLF espace`, calendar(`${prefix}\r\n ${suffix}`), 'récurrence'],
+      [`${name}, repli LF tabulation`, calendar(`${prefix}\n\t${suffix}`).replace(/\r\n/g, '\n'), 'récurrence'],
+    ]),
     ['date impossible', calendar('', 'DTSTART;VALUE=DATE:20260230'), 'date'],
     ['date de fin impossible', calendar().replace('DTEND;VALUE=DATE:20261021', 'DTEND;VALUE=DATE:20260230'), 'date de fin'],
     ['tronqué', calendar().replace('END:VCALENDAR', ''), ''],
