@@ -195,7 +195,7 @@ export interface AccessStatus {
   /** Compte courant sur ce poste (mode équipe), sinon `null`. */
   currentAccount: { id: string; name: string } | null;
   /**
-   * Comptes actifs, pour le choix du compte (identifiant et nom seulement). `hasCode` (CH-96, SEC-B-15) :
+   * Comptes actifs, pour le choix du compte (identifiant et nom seulement). `hasCode` (CH-96, SEC-B-15) : protection déclarée sur ce poste, y compris si le vérificateur manque dans le coffre actif ;
    * un code local protège le choix de ce compte **sur ce poste** (empreinte dans le coffre du poste, clé
    * `access/pin.<id>`) ; `null` = indéterminé (coffre verrouillé ou illisible — la sélection le demandera).
    */
@@ -255,7 +255,7 @@ export const accessParams = {
    * Choix du compte courant sur ce poste (toujours permis). `secret` (CH-96, SEC-B-15) : code local du compte
    * sur ce poste, exigé seulement si le compte en a un — nom réservé aux secrets (`SECRET_PARAM` : l'appel
    * n'est jamais capté et ses paramètres jamais transmis au journal de synchronisation).
-   * Erreurs `VALIDATION` : `details.accountCode` ∈ `required` (code attendu), `invalid` (code faux — avec
+   * Erreurs `VALIDATION` : `details.accountCode` ∈ `missing-verifier` (rétablir le coffre d’origine ou faire intervenir un autre gestionnaire utilisable), `required` (code attendu), `invalid` (code faux — avec
    * `retryAfterMs`, temporisation progressive), `setup-required` (politique « code exigé » : définir d'abord
    * le code par `access.setAccountCode`), `throttled` (trop de tentatives, `retryAfterMs`).
    */
