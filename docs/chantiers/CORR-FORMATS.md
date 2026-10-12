@@ -137,3 +137,13 @@ XLSB reste un modèle converti en XLSX, sans promettre de génération binaire X
 Ce champ évite de confondre une pièce convertie comme PUB avec un modèle.
 FORMATS informé ; aucune édition concurrente de ces chemins. L’assertion E2E
 existante est conservée. Revue indépendante avant intégration.
+
+2026-10-12 — Correction COORD de fidélité ICS après contre-revue :
+`src/core/connectors/ics.ts`, `src/core/imports/ics.ts` et
+`tests/unit/connectors-ics-read.test.ts` sont repris pour préserver les secondes
+et les fins horodatées (heure/fuseau), séparer la fin exclusive journée entière,
+et refuser une durée non interprétée. Aucune lecture parallèle de ces propriétés.
+Les neuf colonnes historiques restent dans le même ordre ; les colonnes de fin
+horodatée sont ajoutées. M reprend ses tests API/Electron après le contrat lecteur.
+Revue A/B complémentaire avant modification ; l’assemblage de la tranche initiale
+reste immuable pendant sa vérification.
