@@ -31,7 +31,7 @@ test('espace d’équipe : rôle personnalisé, attribution, changement de compt
   // Mode individuel : aucun compte ; passage explicite en équipe.
   await nav(page, 'Membres et rôles');
   await expect(page.getByRole('heading', { name: 'Mode individuel' })).toBeVisible();
-  await expect(page.getByRole('note')).toContainText('ne protège pas contre une personne qui accède directement aux fichiers');
+  await expect(page.getByRole('note').filter({ hasText: 'Contrôle local :' })).toContainText('ne protège pas contre une personne qui accède directement aux fichiers');
   await page.getByRole('button', { name: 'Passer en espace d’équipe…' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Passer en équipe' }).click();
   await expect(page.getByRole('heading', { name: 'Espace d’équipe' })).toBeVisible();

@@ -199,8 +199,8 @@ describe('transport en flux des fichiers gérés (REP-20261009-2100-TRANSPORT-FL
     expect(syncA).toMatchObject({ ok: true });
 
     // Rien rangé ni laissé au point : pas de fichier final, pas de temporaire, pas de ligne.
-    await new Promise((r) => setTimeout(r, 300));
-    expect(storeDirClean(pointDir, sha)).toEqual([]);
+    // La réponse/socket peut précéder la fin de fermeture et nettoyage du fichier sur un disque chargé.
+    await expect.poll(() => storeDirClean(pointDir, sha), { timeout: 10_000, interval: 25 }).toEqual([]);
     expect(storeRows(pointDir, sha)).toBe(0);
 
     // Le contenu était en attente côté poste : l'opération est restée (pas envoyée sans son fichier).
@@ -223,8 +223,8 @@ describe('transport en flux des fichiers gérés (REP-20261009-2100-TRANSPORT-FL
     req.write(Buffer.alloc(1024 * 1024, 0x63));
     await new Promise((r) => setTimeout(r, 150));
     req.destroy();
-    await new Promise((r) => setTimeout(r, 300));
-    expect(storeDirClean(pointDir, sha)).toEqual([]);
+    // La réponse/socket peut précéder la fin de fermeture et nettoyage du fichier sur un disque chargé.
+    await expect.poll(() => storeDirClean(pointDir, sha), { timeout: 10_000, interval: 25 }).toEqual([]);
     expect(storeRows(pointDir, sha)).toBe(0);
   });
 
@@ -260,8 +260,8 @@ describe('transport en flux des fichiers gérés (REP-20261009-2100-TRANSPORT-FL
       pump();
     });
     expect(res).toEqual({ status: 413, error: 'too_large' });
-    await new Promise((r) => setTimeout(r, 300));
-    expect(storeDirClean(pointDir, sha)).toEqual([]);
+    // La réponse/socket peut précéder la fin de fermeture et nettoyage du fichier sur un disque chargé.
+    await expect.poll(() => storeDirClean(pointDir, sha), { timeout: 10_000, interval: 25 }).toEqual([]);
     expect(storeRows(pointDir, sha)).toBe(0);
 
     // Taille annoncée au-delà de la borne : refusée par l'autorité avant toute lecture (temporaire retiré).
@@ -314,8 +314,8 @@ describe('transport en flux des fichiers gérés (REP-20261009-2100-TRANSPORT-FL
         { timeoutMs: 15_000, maxBytes: 1024 },
       ),
     ).rejects.toBeInstanceOf(TransportError);
-    await new Promise((r) => setTimeout(r, 300));
-    expect(storeDirClean(pointDir, sha)).toEqual([]);
+    // La réponse/socket peut précéder la fin de fermeture et nettoyage du fichier sur un disque chargé.
+    await expect.poll(() => storeDirClean(pointDir, sha), { timeout: 10_000, interval: 25 }).toEqual([]);
     expect(storeRows(pointDir, sha)).toBe(0);
   });
 
