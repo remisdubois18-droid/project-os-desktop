@@ -94,7 +94,8 @@ describe('K-14 : protocole des contenus (§9.1 point 6, K14-2)', () => {
 
   it('en-têtes et motifs du refus d’un jeton ; corps d’erreur ancien toujours lu', () => {
     expect([POS_ERROR_HEADER, POS_REASON_HEADER, POS_DELIVERIES_HEADER]).toEqual(['x-pos-error', 'x-pos-reason', 'x-pos-deliveries']);
-    expect([...FORBIDDEN_REASONS]).toEqual(['token_refused', 'account_disabled']);
+    // `token_expired` (CH-97) : ajout au motif du refus `forbidden`, sans changer le code.
+    expect([...FORBIDDEN_REASONS]).toEqual(['token_refused', 'account_disabled', 'token_expired']);
     expect(pointErrorBodySchema.safeParse({ error: 'forbidden', message: 'Jeton refusé.' }).success).toBe(true);
     expect(pointErrorBodySchema.safeParse({ error: 'forbidden', message: 'Jeton refusé.', reason: 'token_refused' }).success).toBe(true);
     // MC31-K14C-5 : motif inconnu accepté (ajout, §9.2), lu comme un refus `forbidden` ordinaire.
