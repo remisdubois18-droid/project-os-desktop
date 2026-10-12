@@ -961,3 +961,12 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 ### 2026-10-12 — Livraison de coordination : corrections de l’audit
 
 Les seules implémentations et chemins énumérés dans les fiches CORR-DATA, CORR-IDENTITE et CORR-AUDIO sont transférés à ces responsables. Les motifs ci-dessus ont été retirés ou précisés pour empêcher une édition concurrente ; les anciens comptes rendus sont historiques. Le reste des fonctions de ce chantier est inchangé. Aucun autre agent actif ne travaille sur les mêmes chemins.
+
+
+### 2026-10-12 — Annonce COORD, correction des constats de l’audit
+
+La coordination reprend de façon bornée les adaptations dans ses fichiers partagés et les fichiers suivants de ce chantier ; aucun travail concurrent actif sur ces chemins après revue des branches. Les responsabilités générales ne sont pas transférées.
+
+- `src/renderer/styles.css`
+- `tests/unit/ui-charte-contrastes.test.ts`
+- `src/renderer/features/projects/ProposalsTab.tsx`

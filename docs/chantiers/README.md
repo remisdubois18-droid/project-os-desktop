@@ -133,3 +133,5 @@ Historique figé au 2026-09-27 : depuis, les questions et les réponses vivent d
 - AUDIO : **prévu**, branche `codex/corrections-audio`, [Arrêt média et conservation](CORR-AUDIO.md), anomalies QA-003, SEC-002, SEC-003.
 
 Coordination : contrats partagés et assemblage sur `codex/corrections-audit-2026-10-12`. Aucun transfert ne vaut validation ni publication.
+
+FORMATS — `codex/corrections-formats`, actif ; fiche CORR-FORMATS, FONC-001/002/003 et dette QA-004 des formats.

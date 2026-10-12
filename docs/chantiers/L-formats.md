@@ -225,22 +225,17 @@ Choix réversibles, à revoir :
 
 ## Fichiers attribués (seuls modifiables)
 
-- `src/core/contracts/api/documents.ts` (méthodes `documents.*` ; transfert)
-- `src/core/documents/**` (transfert) et `src/core/formats/**` (nouveau : déclaration des formats et de la matrice)
-- `src/backend/modules/documents/**` (transfert ; migrations `documents.NNNN_nom`, les migrations intégrées restent
-  figées)
-- `src/renderer/features/documents/**` (transfert)
-- `tests/unit/documents*.test.ts`, `tests/unit/content-review.test.ts`, `tests/unit/active-content.test.ts`,
-  `tests/unit/formats*.test.ts`, `tests/integration/documents*.test.ts`, `tests/integration/formats*.test.ts`,
-  `tests/e2e/documents*.spec.ts`, `tests/e2e/document-active-content.spec.ts`, `tests/e2e/formats*.spec.ts`,
-  `tests/fixtures/formats/**`, `tests/fixtures/documents/**` (ajouts seulement, voir « Fichiers partagés »)
-- `docs/formats/**` (matrice générée)
-- Mission 2 : `src/core/presentations/**`, `src/core/spreadsheets/**` (nouveaux, si nécessaires), adaptateurs
-  `src/backend/modules/documents/{pptx,odp,ods,xlsx}.ts` (couverts par `src/backend/modules/documents/**`)
+- `tests/unit/documents*.test.ts`
+- `tests/unit/content-review.test.ts`
+- `tests/unit/active-content.test.ts`
+- `tests/integration/documents*.test.ts`
+- `tests/e2e/documents*.spec.ts`
+- `tests/e2e/document-active-content.spec.ts`
+- `tests/e2e/formats*.spec.ts`
+- `tests/fixtures/documents/**`
 - `docs/chantiers/L-formats.md`
 
-Tout autre fichier est en lecture seule, en particulier `docs/conception/FORMATS.md` (la coordination y reporte la
-matrice générée), `src/backend/util/zip.ts` et les modules Connecteurs, Import et Extensions.
+2026-10-12 : formats, lecteurs/adaptateurs et écrans Documents transférés à FORMATS pour les anomalies FONC-001/002/003 et les trois tests QA-004 des formats. Contrats Documents maintenus par COORD. Autres attributions ci-dessus inchangées.
 
 ## Résultats attendus
 
@@ -1959,3 +1954,14 @@ LibreOffice sous Linux »).
 - **Mutations** (18:22Z, copies restaurées) : remplacement sans confirmation pour la vue en PDF, port appelé avant le contrôle des bornes, borne des lignes retirée (planning) → **3 sur 3 détectées**. Essais ciblés (18:21:52Z) : 18 réussis (exports PDF, matrice).
 - `npm run verify` (fini à 18:34:41Z, `HOME`/`XDG_*`/`npm_config_cache` redirigés, `TMPDIR` court privé) : **code 0** ; 286 fichiers réussis, 1 ignoré ; 2 999 tests réussis, 7 ignorés ; e2e 105 réussis. Fichiers : `src/core/formats/{views,conversions}.ts`, `docs/formats/MATRICE.md`, `src/renderer/features/documents/ExportViewAction.tsx`, `tests/integration/documents-export-pdf-print.test.ts`, cette fiche (L-18, journal).
 - `check-overlaps --chantier L` **après la poussée** de `a31c04e` (tête distante vérifiée égale, 18:35:01Z) : 0 bloquant (sortie 2, 10 à examiner). Disponible.
+
+
+### 2026-10-12 — Annonce COORD, correction des constats de l’audit
+
+La coordination reprend de façon bornée les adaptations dans ses fichiers partagés et les fichiers suivants de ce chantier ; aucun travail concurrent actif sur ces chemins après revue des branches. Les responsabilités générales ne sont pas transférées.
+
+- `src/backend/modules/documents/readers.ts`
+- `src/backend/modules/documents/planning-export.ts`
+- `src/core/formats/inventory.ts`
+- `src/core/imports/formats-extra.ts`
+- `src/core/formats/** (matrice et adaptateurs manquants seulement)`

@@ -290,6 +290,8 @@ export interface RecordingSummary {
   createdBy: string;
   /** Audio supprimé par l'application de la conservation (les métadonnées restent). */
   audioDeletedAt: string | null;
+  /** Retrait logique effectué, suppression physique restant à réessayer sur ce poste. */
+  audioPurgePending?: boolean;
   transcripts: TranscriptSummary[];
 }
 
@@ -395,6 +397,8 @@ export interface RetentionRun {
   at: string;
   by: string;
   deleted: number;
+  /** Fichiers retirés logiquement mais encore en attente de suppression physique. */
+  pending?: number;
 }
 
 /** Audio remis au moteur contre un accord d'envoi : la demande de transcription de `catalog.ts` (D2-7), plus le fichier. */
