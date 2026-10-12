@@ -70,8 +70,12 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
     const cantOpen = Object.assign(new Error('unable to open database file'), { code: 'ERR_SQLITE_ERROR', errcode: 14 });
     const short = explainWorkspaceFsFailure(cantOpen, 'C:\\Espaces\\Court', 'créé');
     expect(PosError.is(short)).toBe(true);
+    // Sous Windows (CH-102, SEC-D-5) : l'indice « droits NTFS d'un espace copié d'un autre poste » est joint.
     expect((short as PosError).message).toBe(
-      'L’espace n’a pas pu être créé dans ce dossier. La base de données de l’espace n’a pas pu être créée à cet emplacement. Vérifiez que le dossier est accessible en écriture.',
+      'L’espace n’a pas pu être créé dans ce dossier. La base de données de l’espace n’a pas pu être créée à cet emplacement. Vérifiez que le dossier est accessible en écriture.' +
+        (process.platform === 'win32'
+          ? ' Si cet espace a été copié ou déplacé depuis un autre poste, ses droits NTFS peuvent encore appartenir à un autre compte : reprenez-en possession (Propriétés du dossier, onglet Sécurité).'
+          : ''),
     );
     // Chemin long fait de noms courts (séparateur du système) : un seul nom au-delà de 255 relèverait de « chemin trop long ».
     const longDir = join(env.root, ...Array<string>(12).fill('Dossier très long'), 'Espace');
