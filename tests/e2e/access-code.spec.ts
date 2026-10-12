@@ -7,6 +7,8 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
+import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import type { VaultStatusInfo } from '../../src/core/contracts/api/vault';
 import { ensureTestVault, launch, sandbox, shot } from './app';
 
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
@@ -98,7 +100,24 @@ test('code local de compte : épreuve à la sélection, invitation sous la polit
   // Relance : le code de Camille persiste dans le coffre du poste — la sélection le demande encore.
   const again = await launch(s);
   const page2 = again.page;
-  await ensureTestVault(page2);
+  const vaultStatus = await page2.evaluate(async () => {
+    const bridge = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
+    const result = await bridge.invoke('vault.status', undefined);
+    if (!result.ok) throw new Error(result.error.message);
+    return (result.data as VaultStatusInfo).status;
+  });
+  if (vaultStatus === 'app-vault-locked') {
+    // La lecture de l’identité au démarrage demande le coffre. Répondre à cette invite réelle :
+    // un déverrouillage direct par le pont laisserait sa promesse et sa modale en attente.
+    const unlock = page2.getByRole('dialog', { name: 'Déverrouiller le coffre', exact: true });
+    await expect(unlock).toBeVisible();
+    await shot(page2, 'access-code-04-coffre-relance');
+    await unlock.getByLabel('Mot de passe du coffre').fill('mot-de-passe-coffre-fictif-QA-004');
+    await unlock.getByRole('button', { name: 'Déverrouiller et réessayer' }).click();
+    await expect(unlock).toBeHidden();
+  } else {
+    expect(vaultStatus).toBe('os-keyring');
+  }
   await nav(page2, 'Membres et rôles');
   await chooseAccountOption(page2, 'Camille Test');
   await page2.getByRole('button', { name: 'Utiliser ce compte' }).click();
