@@ -13,7 +13,7 @@ describe('MC34-M-3 : écart avec le point visible', () => {
     expect(renderToStaticMarkup(createElement(ReceivedDivergence, { failed: [] }))).toBe('');
     const html = renderToStaticMarkup(
       createElement(ReceivedDivergence, {
-        failed: [{ id: 'o1', method: 'items.create', accountName: 'Camille', pointSeq: 7, error: { code: 'CONFLICT', message: 'Refus du module.' } }],
+        failed: [{ id: 'o1', method: 'items.create', accountName: 'Camille', accountId: 'acc-1', pointSeq: 7, error: { code: 'CONFLICT', message: 'Refus du module.' } }],
       }),
     );
     expect(html).toContain('role="alert"');
