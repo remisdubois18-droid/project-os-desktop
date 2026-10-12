@@ -6,7 +6,9 @@
  * CH-96 (SEC-B-15) : un compte peut être protégé par un **code local** — seule une empreinte scrypt est conservée
  * dans le coffre du poste (`SecretStore`, clé `access/pin.<id du compte>`), jamais dans l'espace ni dans une donnée
  * répliquée. Le choix d'un compte protégé exige le code ; la politique du poste `require_code` (table propre au
- * poste `access_station_settings`) invite à en définir un pour tout compte qui n'en a pas. Un code oublié se
+ * poste `access_station_settings`) invite à en définir un pour tout compte qui n'en a pas.
+ * La présence d’une protection est marquée sans secret dans `access_station_settings`, indépendamment du
+ * coffre actif : un coffre vide ne rend pas le compte libre. Un code oublié se
  * retire par un compte détenant « Modifier ou désactiver un compte » (tracé) ; aucun passe n'existe.
  *
  * Limite écrite : sans point de synchronisation (lot C3), le contrôle est local ; il ne protège pas contre une
@@ -65,7 +67,7 @@ import { makePinVerifier, verifyPin } from './pin';
 export const ACCESS_RULES: Map<string, CapabilityRule> = buildRules(API_MODULE_PARAMS);
 
 export const LIMIT_NOTICE =
-  'Contrôle local : il guide chaque membre et trace les refus, mais il ne protège pas contre une personne qui accède directement aux fichiers de l’espace. Un compte peut être protégé par un code local, conservé comme empreinte dans le coffre du poste (jamais dans l’espace) : choisir ce compte exige alors le code ; un compte sans code reste choisissable sans preuve. Avec un point de synchronisation, chaque opération envoyée est revalidée par le point pour le compte de son jeton (jeton par compte) ; sans point, le contrôle reste local.';
+  'Contrôle local : il guide chaque membre et trace les refus, mais il ne protège pas contre une personne qui accède directement aux fichiers de l’espace. Un compte peut être protégé par un code local, conservé comme empreinte dans le coffre du poste (jamais dans l’espace) : choisir ce compte exige alors le code. La protection reste marquée sur ce poste même si le coffre est remplacé ou vidé ; un compte sans code reste choisissable sans preuve. Avec un point de synchronisation, chaque opération envoyée est revalidée par le point pour le compte de son jeton (jeton par compte) ; sans point, le contrôle reste local.';
 
 /** Règles et limites à lire avec l'aperçu des permissions (relance 1 : élévation, K-4, K-5, fichiers). */
 export const ACCESS_NOTICES: string[] = [
@@ -93,6 +95,8 @@ const PIN_FAIL_MAX_MS = 30_000;
 const PIN_FAIL_CAP = 100;
 /** Préfixe des clés du coffre du poste : `access/pin.<id du compte>` (compte, jamais son nom — homonymes sûrs). */
 const PIN_KEY_PREFIX = 'access/pin.';
+/** Marqueur non secret, propre au poste : changer de coffre ne retire jamais une protection. */
+const PIN_REQUIRED_PREFIX = 'pin_required.';
 
 interface AccountRow {
   id: string;
@@ -162,12 +166,6 @@ export class AccessService {
    * progressive bornée, jamais persistée — redémarrer l'application la remet à zéro (limite écrite).
    */
   private readonly pinFailures = new Map<string, { count: number; notBefore: number }>();
-  /**
-   * Identifiants des comptes ayant un code sur ce poste : mis en cache pour `status()` (`undefined` = jamais
-   * lu ; `null` = indéterminé, coffre verrouillé ou illisible — jamais mis en cache, relu à chaque appel).
-   * Invalidé par `setAccountCode`/`clearAccountCode`.
-   */
-  private pinIdsCache: Set<string> | null | undefined;
 
   /**
    * `secrets` : **vue du coffre limitée au module** (`ctx.secrets`, clés `access/…`) — jamais le coffre
@@ -184,7 +182,10 @@ export class AccessService {
    * contextué ; les appels du module (`ctx.secrets`) complètent alors. Idempotent.
    */
   attachSecrets(secrets: SecretStore): void {
-    this.secrets ??= secrets;
+    if (!this.secrets) {
+      this.secrets = secrets;
+      this.pinAccountIds();
+    }
   }
 
   /* ------------------------------------------------------------ Lecture de l'état */
@@ -326,7 +327,10 @@ export class AccessService {
   callerAccount(profileId: string): AccessAccount | null {
     if (!this.isTeam()) return null;
     if (this.s.callInfo().replayed) return this.load().accounts.find((a) => a.id === this.s.actor.id) ?? null;
-    return this.currentAccount(profileId);
+    const account = this.currentAccount(profileId);
+    // Un choix mémorisé ne doit pas rendre les droits d'un compte dont le coffre a perdu le code.
+    if (account && this.pinRequired(account.id) && this.readPinVerifier(account.id) === null && this.pinRequired(account.id)) throw this.pinMissingError();
+    return account;
   }
 
   /**
@@ -391,8 +395,16 @@ export class AccessService {
   status(profile: Actor): AccessStatus {
     const t = this.team();
     const current = this.currentAccount(profile.id);
-    const canManage = !t.team || (!!current && this.decideFor(MANAGE_CAPABILITY, WORKSPACE_TARGET, current).allowed);
     const pinIds = t.team ? this.pinAccountIds() : new Set<string>();
+    let currentUsable = !!current;
+    if (current && this.pinRequired(current.id)) {
+      try {
+        currentUsable = this.readPinVerifier(current.id) !== null || !this.pinRequired(current.id);
+      } catch {
+        currentUsable = false;
+      }
+    }
+    const canManage = !t.team || (currentUsable && !!current && this.decideFor(MANAGE_CAPABILITY, WORKSPACE_TARGET, current).allowed);
     return {
       team: t.team,
       enabledAt: t.enabledAt,
@@ -448,6 +460,8 @@ export class AccessService {
   /** Contrôle d'un appel d'API en mode équipe : lève `FORBIDDEN` avec une explication, et trace le refus. */
   check(method: string, params: unknown, profile: Actor, modules: readonly BackendModule[] = []): void {
     if (!this.isTeam()) return;
+    // Migration paresseuse des codes existants avant une bascule de coffre, même sans visite de Membres.
+    if (['vault.create', 'vault.declare', 'vault.forget', 'vault.revokeRisk'].includes(method)) this.pinAccountIds();
     this.guardModules = modules; // même liste que `ctx.app.modules` — relue par `filterResult` (copies, L5-3b).
     this.syncActor(profile);
     const rule = ACCESS_RULES.get(method);
@@ -967,6 +981,7 @@ export class AccessService {
     if (!account) throw new PosError('NOT_FOUND', 'Compte introuvable.');
     if (!account.active) throw new PosError('VALIDATION', `Le compte « ${account.name} » est désactivé : il ne peut pas être choisi.`);
     const before = this.currentAccount(profile.id);
+    if (before?.id === account.id && this.pinRequired(account.id) && this.readPinVerifier(account.id) === null) throw this.pinMissingError();
     if (before?.id !== account.id) {
       // CH-96 : l'épreuve locale (code du compte sur ce poste, ou invitation à en poser un sous politique
       // « code exigé ») précède tout changement de compte — jamais d'écriture avant une preuve acceptée.
@@ -1026,30 +1041,65 @@ export class AccessService {
    * bornée, jamais persistée).
    */
 
-  /** Empreinte du code du compte, ou `null` s'il n'en a pas (ou pas de coffre — point de synchronisation). */
-  private readPinVerifier(accountId: string): string | null {
-    if (!this.secrets) return null;
-    // Coffre verrouillé ou secret indéchiffrable : l'erreur dédiée est propagée (l'interface invite au
-    // déverrouillage puis réessaie — jamais de repli « sans vérifier » : ce serait un contournement).
-    return this.secrets.get(`${PIN_KEY_PREFIX}${accountId}`);
+  /** Marqueur indépendant du coffre, sans code ni empreinte, non répliqué. */
+  private pinRequired(accountId: string): boolean {
+    return this.s.db.get(`SELECT 1 FROM access_station_settings WHERE key = ?`, `${PIN_REQUIRED_PREFIX}${accountId}`) !== undefined;
   }
 
-  /** Comptes ayant un code sur ce poste ; `null` = indéterminé (coffre verrouillé/illisible — non mis en cache). */
-  private pinAccountIds(): Set<string> | null {
-    if (this.pinIdsCache !== undefined) return this.pinIdsCache;
-    if (!this.secrets) return (this.pinIdsCache = new Set());
+  private rememberPin(accountId: string): void {
+    this.s.db.run('INSERT OR IGNORE INTO access_station_settings (key, value) VALUES (?, ?)', `${PIN_REQUIRED_PREFIX}${accountId}`, '1');
+  }
+
+  private pinMissingError(): PosError {
+    return new PosError('VALIDATION', 'Ce compte reste protégé, mais son code est absent du coffre actif. Rétablissez et déverrouillez le coffre qui contient ce code, ou faites réinitialiser le code par un autre compte autorisé à gérer les comptes. Créer un coffre vide ne retire pas cette protection.', { accountCode: 'missing-verifier' });
+  }
+
+  /** Empreinte du code ; les codes antérieurs sont marqués dès leur première lecture réussie. */
+  private readPinVerifier(accountId: string): string | null {
+    if (!this.secrets) return null;
+    // Verrouillé/illisible : propager l'erreur, jamais assimiler à un compte sans code.
+    let verifier: string | null;
     try {
-      const out = new Set<string>();
-      // Vue limitée au module (`ctx.secrets`) : `keys('pin.')` rend `access/pin.*` ; un coffre injecté brut
-      // (tests du service seul) rend les mêmes clés par `keys('access/pin.')`. Les deux lectures couvrent les
-      // deux formes ; la clé seule dit qu'un compte a un code (son empreinte n'est jamais listée).
-      for (const prefix of ['pin.', PIN_KEY_PREFIX] as const) {
-        for (const k of this.secrets.keys(prefix)) if (k.startsWith(PIN_KEY_PREFIX)) out.add(k.slice(PIN_KEY_PREFIX.length));
+      verifier = this.secrets.get(`${PIN_KEY_PREFIX}${accountId}`);
+    } catch (e) {
+      if (e instanceof PosError && (e.details as { accountCode?: string } | undefined)?.accountCode === 'missing-verifier') {
+        this.rememberPin(accountId);
+        return null;
       }
-      return (this.pinIdsCache = out);
-    } catch {
-      return null;
+      throw e;
     }
+    if (verifier !== null) this.rememberPin(accountId);
+    else if (this.secrets.get(`access/pin-cleared.${accountId}`) === '1') {
+      this.s.db.run('DELETE FROM access_station_settings WHERE key = ?', `${PIN_REQUIRED_PREFIX}${accountId}`);
+    }
+    return verifier;
+  }
+
+  /** Relu à chaque statut : le coffre actif peut changer sans rouvrir l'espace. */
+  private pinAccountIds(): Set<string> | null {
+    let keys: string[];
+    try {
+      keys = this.secrets ? [...this.secrets.keys('pin.'), ...this.secrets.keys(PIN_KEY_PREFIX)] : [];
+    } catch {
+      return null; // Coffre verrouillé/illisible : état indéterminé, jamais « sans code ».
+    }
+    const out = new Set(this.s.db.all<{ key: string }>('SELECT key FROM access_station_settings WHERE key GLOB ?', `${PIN_REQUIRED_PREFIX}*`).map((r) => r.key.slice(PIN_REQUIRED_PREFIX.length)));
+    for (const id of out) {
+      if (this.secrets?.get(`access/pin-cleared.${id}`) === '1') {
+        this.s.db.run('DELETE FROM access_station_settings WHERE key = ?', `${PIN_REQUIRED_PREFIX}${id}`);
+        out.delete(id);
+      }
+    }
+    for (const k of keys) {
+      if (!k.startsWith(PIN_KEY_PREFIX)) continue;
+      const id = k.slice(PIN_KEY_PREFIX.length);
+      // Le coffre contient aussi les codes d'autres espaces : ne marquer que les comptes d'ici.
+      if (this.load().accounts.some((a) => a.id === id)) {
+        this.rememberPin(id);
+        out.add(id);
+      }
+    }
+    return out;
   }
 
   /** Vrai si le compte choisi sur ce poste peut modifier les comptes (chemin de récupération d'un code oublié). */
@@ -1094,6 +1144,7 @@ export class AccessService {
   private assertCodeForSelect(profile: Actor, account: AccessAccount, secret: string | undefined): void {
     const verifier = this.readPinVerifier(account.id);
     if (verifier === null) {
+      if (this.pinRequired(account.id)) throw this.pinMissingError();
       if (secret !== undefined) throw this.pinRefusedError(account, profile);
       if (this.stationPolicy()) {
         throw new PosError(
@@ -1137,9 +1188,11 @@ export class AccessService {
     }
     const verifier = this.readPinVerifier(account.id);
     const byManager = this.callerCanManageAccounts(profile.id);
-    if (verifier !== null) {
+    const previous = verifier !== null || this.pinRequired(account.id);
+    if (previous) {
+      if (verifier === null && !byManager) throw this.pinMissingError();
       let proven = false;
-      if (p.currentSecret !== undefined) {
+      if (p.currentSecret !== undefined && verifier !== null) {
         this.pinGate(account.id);
         if (verifyPin(p.currentSecret, verifier)) {
           proven = true;
@@ -1164,9 +1217,8 @@ export class AccessService {
     // trace annulée) reste un fait réel — le code est bien là.
     this.secrets.set(`${PIN_KEY_PREFIX}${account.id}`, makePinVerifier(p.secret));
     this.pinFailures.delete(account.id);
-    this.pinIdsCache = undefined;
-    const previous = verifier !== null;
     this.write(() => {
+      this.rememberPin(account.id);
       this.s.record({
         projectId: null,
         entityKind: 'access_account',
@@ -1188,10 +1240,11 @@ export class AccessService {
     const account = this.load().accounts.find((a) => a.id === p.accountId);
     if (!account) throw new PosError('NOT_FOUND', 'Compte introuvable.');
     const verifier = this.readPinVerifier(account.id);
-    if (verifier === null) throw new PosError('VALIDATION', `Le compte « ${account.name} » n’a pas de code sur ce poste.`);
+    if (verifier === null && !this.pinRequired(account.id)) throw new PosError('VALIDATION', `Le compte « ${account.name} » n’a pas de code sur ce poste.`);
     const byManager = this.callerCanManageAccounts(profile.id);
+    if (verifier === null && !byManager) throw this.pinMissingError();
     let proven = false;
-    if (p.secret !== undefined) {
+    if (p.secret !== undefined && verifier !== null) {
       this.pinGate(account.id);
       if (verifyPin(p.secret, verifier)) {
         proven = true;
@@ -1210,8 +1263,8 @@ export class AccessService {
     }
     this.secrets!.delete(`${PIN_KEY_PREFIX}${account.id}`);
     this.pinFailures.delete(account.id);
-    this.pinIdsCache = undefined;
     this.write(() => {
+      this.s.db.run('DELETE FROM access_station_settings WHERE key = ?', `${PIN_REQUIRED_PREFIX}${account.id}`);
       this.s.record({
         projectId: null,
         entityKind: 'access_account',
@@ -1615,14 +1668,32 @@ export class AccessService {
   effective(accountId: string | null, projectId?: string, modules?: readonly BackendModule[]): EffectivePermissions {
     const account = accountId ? this.load().accounts.find((a) => a.id === accountId) : null;
     if (accountId && !account) throw new PosError('NOT_FOUND', 'Compte introuvable.');
-    if (projectId && !this.lookup.isProject(projectId)) throw new PosError('NOT_FOUND', 'Projet introuvable.');
+    const copies = this.copiesPort(modules);
+    const copy = projectId && !this.lookup.isProject(projectId) ? copies?.projectCopy(this.s, projectId) : null;
+    if (projectId && !this.lookup.isProject(projectId) && !copy) throw new PosError('NOT_FOUND', 'Projet introuvable.');
     const state = this.load();
     const individual = !this.isTeam() && !accountId;
-    const capabilities = [...ACCESS_RULES.values()].map((rule) =>
-      individual
+    const capabilities = [...ACCESS_RULES.values()].map((rule) => {
+      const ordinary = individual
         ? { method: rule.method, label: rule.label, nature: rule.nature, group: rule.group, status: rule.status, decision: 'granted' as const, reasons: [], explanation: 'Mode individuel : le propriétaire de l’espace a toutes les capacités.' }
-        : effectiveCapability({ rule, account: account ?? null, state, projectName: this.projectName, projectId: projectId ?? null }),
-    );
+        : effectiveCapability({ rule, account: account ?? null, state, projectName: this.projectName, projectId: projectId ?? null });
+      if (!copy || rule.status === 'always') return ordinary;
+      const granted = copies && copyReadGranted({
+        account: individual ? { id: this.s.actor.id, active: true } : account ?? null,
+        method: rule.method,
+        rule,
+        target: { projectId: null, unresolved: copy.projectId },
+        held: this.copyHeld(copies),
+      });
+      return {
+        ...ordinary,
+        decision: granted ? 'granted' as const : 'denied' as const,
+        reasons: [],
+        explanation: granted
+          ? 'Lecture de la copie partielle reçue sur ce poste ; seuls les éléments copiés sont accessibles.'
+          : 'Cette copie partielle est en lecture seule ; cette opération ne fait pas partie des lectures disponibles sur la copie.',
+      };
+    });
     const counts = { always: 0, granted: 0, partial: 0, denied: 0 };
     for (const c of capabilities) counts[c.decision] += 1;
     const reach = this.isTeam() && account ? this.projectReaches(account, this.guestPort(modules)) : [];
@@ -1630,7 +1701,7 @@ export class AccessService {
       notices: ACCESS_NOTICES,
       consequences: this.isTeam() && account ? this.consequences(account, reach) : [],
       account: account ? { id: account.id, name: account.name, active: account.active } : null,
-      target: projectId ? { kind: 'project', projectId, projectName: this.projectName(projectId) } : { kind: 'workspace' },
+      target: projectId ? { kind: 'project', projectId, projectName: copy?.name ?? this.projectName(projectId) } : { kind: 'workspace' },
       capabilities,
       counts,
       reach,
