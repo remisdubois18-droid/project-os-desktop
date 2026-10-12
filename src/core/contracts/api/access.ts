@@ -194,8 +194,18 @@ export interface AccessStatus {
   enabledBy: string | null;
   /** Compte courant sur ce poste (mode équipe), sinon `null`. */
   currentAccount: { id: string; name: string } | null;
-  /** Comptes actifs, pour le choix du compte (identifiant et nom seulement). */
-  selectableAccounts: { id: string; name: string }[];
+  /**
+   * Comptes actifs, pour le choix du compte (identifiant et nom seulement). `hasCode` (CH-96, SEC-B-15) :
+   * un code local protège le choix de ce compte **sur ce poste** (empreinte dans le coffre du poste, clé
+   * `access/pin.<id>`) ; `null` = indéterminé (coffre verrouillé ou illisible — la sélection le demandera).
+   */
+  selectableAccounts: { id: string; name: string; hasCode: boolean | null }[];
+  /**
+   * Politique du poste pour cet espace (CH-96) : exiger un code local pour choisir n'importe quel compte.
+   * Un compte sans code reçoit alors l'invitation d'en définir un à sa sélection (jamais un blocage destructif).
+   * Réglage propre au poste (`access_station_settings`), `false` par défaut.
+   */
+  requireCode: boolean;
   /** Vrai si le compte courant peut gérer les comptes et les droits (ou mode individuel). */
   canManage: boolean;
   /** Limite du contrôle local, à afficher telle quelle. */
@@ -241,10 +251,40 @@ export const accessParams = {
   'access.enableTeam': z.strictObject({ confirm: z.literal(true), accountName: name.optional() }),
   /** Retour au mode individuel : comptes, rôles, attributions et historique conservés ; réactivable. */
   'access.disableTeam': z.strictObject({ reason: z.string().trim().min(1).max(2000) }),
-  /** Choix du compte courant sur ce poste (toujours permis ; sans authentification locale, voir la limite). */
-  'access.selectAccount': z.strictObject({ accountId: idSchema }),
+  /**
+   * Choix du compte courant sur ce poste (toujours permis). `secret` (CH-96, SEC-B-15) : code local du compte
+   * sur ce poste, exigé seulement si le compte en a un — nom réservé aux secrets (`SECRET_PARAM` : l'appel
+   * n'est jamais capté et ses paramètres jamais transmis au journal de synchronisation).
+   * Erreurs `VALIDATION` : `details.accountCode` ∈ `required` (code attendu), `invalid` (code faux — avec
+   * `retryAfterMs`, temporisation progressive), `setup-required` (politique « code exigé » : définir d'abord
+   * le code par `access.setAccountCode`), `throttled` (trop de tentatives, `retryAfterMs`).
+   */
+  'access.selectAccount': z.strictObject({ accountId: idSchema, secret: z.string().min(1).max(200).optional() }),
   /** Quitte le compte courant sur ce poste (toujours permis). */
   'access.leaveAccount': noParams,
+
+  /**
+   * Définit ou change le code local d'un compte sur ce poste (CH-96) : seule une empreinte dérivée (scrypt)
+   * est conservée dans le coffre du poste. `currentSecret` est exigé quand un code existe déjà, sauf pour un
+   * compte détenant « Modifier ou désactiver un compte » (réinitialisation d'un code oublié, tracée).
+   * `secret` : le nouveau code (4 caractères au moins) ; jamais journalisé (paramètre de secret).
+   */
+  'access.setAccountCode': z.strictObject({
+    accountId: idSchema,
+    secret: z.string().min(4).max(200),
+    currentSecret: z.string().min(1).max(200).optional(),
+  }),
+  /**
+   * Retire le code local d'un compte sur ce poste (CH-96) : `secret` = le code actuel, ou omission si le
+   * compte courant détient « Modifier ou désactiver un compte » (chemin de récupération d'un code oublié,
+   * tracé). Aucun retrait « à blanc » ni passe : sans l'une de ces deux preuves, `FORBIDDEN`.
+   */
+  'access.clearAccountCode': z.strictObject({ accountId: idSchema, secret: z.string().min(1).max(200).optional() }),
+  /**
+   * Politique du poste pour cet espace (CH-96) : exiger un code local pour choisir un compte (`access_station_settings`,
+   * donnée propre au poste, jamais répliquée). Un compte sans code reçoit l'invitation d'en poser un à la sélection.
+   */
+  'access.setStationPolicy': z.strictObject({ requireCode: z.boolean() }),
 
   'access.catalog': noParams,
   'access.presets': noParams,
@@ -299,6 +339,9 @@ export interface AccessResults {
   'access.disableTeam': AccessStatus;
   'access.selectAccount': AccessStatus;
   'access.leaveAccount': AccessStatus;
+  'access.setAccountCode': null;
+  'access.clearAccountCode': null;
+  'access.setStationPolicy': AccessStatus;
   'access.catalog': { capabilities: CapabilityEntry[]; groups: AccessGroup[] };
   'access.presets': AccessPreset[];
   'access.accounts': AccessAccount[];

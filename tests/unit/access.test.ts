@@ -101,7 +101,11 @@ describe('catalogue des capacités déduit des méthodes (RC-03)', () => {
     // réglage du poste lui-même, jamais les données de l'espace (même motif que `profile.*` et `shell.*`).
     // 58 (CH-101) : `vault.migrateSecrets` — bascule consentie des secrets de `secrets.json` vers le
     // coffre applicatif déverrouillé, même réglage du poste (motif identique aux huit précédentes).
-    expect(always.length).toBeLessThanOrEqual(58);
+    // 61 (CH-96, SEC-B-15) : `access.setAccountCode`, `access.clearAccountCode` et `access.setStationPolicy` —
+    // le code local d'un compte vit dans le coffre du poste et le réglage « code exigé » dans
+    // `access_station_settings`, jamais dans les données de l'espace ; l'épreuve elle-même applique les
+    // preuves (code actuel ou capacité de gérer les comptes), aucune permission d'espace n'est accordée.
+    expect(always.length).toBeLessThanOrEqual(61);
     const layout = always.filter((r) => r.method.startsWith('ui.'));
     expect(layout.map((r) => r.method).sort()).toEqual(['ui.adoptTemplate', 'ui.getPreferences', 'ui.listTemplates', 'ui.resetPreferences', 'ui.setPreferences', 'ui.setStationPreferences']);
     for (const r of layout) expect(r.always, r.method).toMatch(/jamais celle d’un autre compte/);

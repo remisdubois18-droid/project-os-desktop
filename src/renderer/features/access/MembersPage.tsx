@@ -102,6 +102,225 @@ function DisableTeamDialog({ onClose, onDone }: { onClose: () => void; onDone: (
   );
 }
 
+/** Sous-type d'une erreur d'épreuve de code (`details.accountCode` du contrat `access.*`, CH-96). */
+type AccountCodeError = 'required' | 'invalid' | 'throttled' | 'setup-required' | 'current-required' | 'unexpected' | 'unreadable';
+
+function accountCodeError(e: unknown): { kind: AccountCodeError | null; retryAfterMs: number } {
+  const ae = e instanceof ApiError ? e : toApiError(e);
+  const d = ae.details as { accountCode?: unknown; retryAfterMs?: unknown } | undefined;
+  const kind = typeof d?.accountCode === 'string' ? (d.accountCode as AccountCodeError) : null;
+  return { kind, retryAfterMs: typeof d?.retryAfterMs === 'number' ? d.retryAfterMs : 0 };
+}
+
+/** Délai de grâce restant après un refus `throttled`/`invalid` (bouton bloqué pendant `retryAfterMs`). */
+function useWait(): { waitUntil: number; arm: (ms: number) => void } {
+  const [waitUntil, setWaitUntil] = useState(0);
+  const arm = (ms: number) => {
+    if (ms <= 0) return;
+    setWaitUntil(Date.now() + ms);
+    setTimeout(() => setWaitUntil(0), ms + 50);
+  };
+  return { waitUntil, arm };
+}
+
+/** Dialogue de l'épreuve de sélection : code attendu (`enter`) ou première pose sous politique (`setup`). */
+function SelectCodeDialog({
+  account,
+  mode,
+  onClose,
+  onDone,
+}: {
+  account: { id: string; name: string };
+  mode: 'enter' | 'setup';
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const id = useId();
+  const action = useAction();
+  const { waitUntil, arm } = useWait();
+  const [submitting, setSubmitting] = useState(false);
+  const [code, setCode] = useState('');
+  const [code2, setCode2] = useState('');
+  const [fieldError, setFieldError] = useState<string | null>(null);
+  const submit = async () => {
+    setFieldError(null);
+    setSubmitting(true);
+    try {
+      if (mode === 'setup') {
+        if (code.length < 4) {
+          setFieldError('4 caractères au moins.');
+          return;
+        }
+        if (code !== code2) {
+          setFieldError('Les deux saisies ne correspondent pas.');
+          return;
+        }
+        await call('access.setAccountCode', { accountId: account.id, secret: code });
+      }
+      await call('access.selectAccount', { accountId: account.id, secret: code });
+      onDone();
+    } catch (e) {
+      const { kind, retryAfterMs } = accountCodeError(e);
+      arm(retryAfterMs);
+      if (kind === 'invalid' || kind === 'throttled') setFieldError(toApiError(e).message);
+      else action.setError(toApiError(e));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+  const busy = submitting || Date.now() < waitUntil;
+  return (
+    <Modal
+      title={mode === 'enter' ? `Code du compte « ${account.name} »` : `Définir le code du compte « ${account.name} »`}
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Annuler</Button>
+          <Button variant="primary" disabled={busy || !code || (mode === 'setup' && !code2)} onClick={submit}>
+            {mode === 'enter' ? 'Choisir ce compte' : 'Définir le code et choisir'}
+          </Button>
+        </>
+      }
+    >
+      <ErrorBanner error={action.error} />
+      {mode === 'enter' ? (
+        <p>Ce compte est protégé par un code sur ce poste.</p>
+      ) : (
+        <p>
+          Ce poste exige un code pour choisir un compte et « {account.name} » n’en a pas encore ici : définissez-le pour continuer. Il est conservé comme empreinte
+          dans le coffre du poste (jamais dans l’espace), propre à ce poste — sur un poste partagé, la première pose déclare le compte comme étant le vôtre.
+        </p>
+      )}
+      <FormField label={mode === 'enter' ? 'Code' : 'Nouveau code (4 caractères au moins)'} htmlFor={`${id}-code`} required error={fieldError ?? undefined}>
+        <input id={`${id}-code`} type="password" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} data-autofocus />
+      </FormField>
+      {mode === 'setup' && (
+        <FormField label="Confirmer le code" htmlFor={`${id}-code2`} required>
+          <input id={`${id}-code2`} type="password" autoComplete="off" value={code2} onChange={(e) => setCode2(e.target.value)} />
+        </FormField>
+      )}
+      {mode === 'enter' && <p className="small muted">Code oublié ? Un compte qui peut modifier les comptes peut le retirer (onglet « Comptes », action « Code… », tracé).</p>}
+    </Modal>
+  );
+}
+
+/** Gestion du code local d'un compte : poser, changer, retirer (preuve du code, ou compte administrateur). */
+function AccountCodeDialog({
+  account,
+  hasCode,
+  canManage,
+  self,
+  onClose,
+  onDone,
+}: {
+  account: { id: string; name: string };
+  hasCode: boolean;
+  canManage: boolean;
+  self: boolean;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const id = useId();
+  const action = useAction();
+  const { waitUntil, arm } = useWait();
+  const [current, setCurrent] = useState('');
+  const [code, setCode] = useState('');
+  const [code2, setCode2] = useState('');
+  const [confirmClear, setConfirmClear] = useState(false);
+  const busy = action.busy || Date.now() < waitUntil;
+  const newCodeOk = code.length >= 4 && code === code2;
+  const saveCode = async (withCurrent: boolean) =>
+    action.run(async () => {
+      try {
+        await call('access.setAccountCode', { accountId: account.id, secret: code, ...(withCurrent && current ? { currentSecret: current } : {}) });
+        onDone();
+      } catch (e) {
+        const { retryAfterMs } = accountCodeError(e);
+        arm(retryAfterMs);
+        throw e;
+      }
+    });
+  const clearCode = async (withCurrent: boolean) =>
+    action.run(async () => {
+      try {
+        await call('access.clearAccountCode', { accountId: account.id, ...(withCurrent && current ? { secret: current } : {}) });
+        onDone();
+      } catch (e) {
+        const { retryAfterMs } = accountCodeError(e);
+        arm(retryAfterMs);
+        throw e;
+      }
+    });
+  return (
+    <Modal
+      title={`Code local de « ${account.name} » sur ce poste`}
+      onClose={onClose}
+      footer={<Button onClick={onClose}>Fermer</Button>}
+    >
+      <ErrorBanner error={action.error} />
+      {!hasCode && (
+        <>
+          <p>Ce compte n’a pas de code sur ce poste : quiconque l’utilise peut le choisir sans preuve.</p>
+          <FormField label="Nouveau code (4 caractères au moins)" htmlFor={`${id}-new`} required>
+            <input id={`${id}-new`} type="password" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} data-autofocus />
+          </FormField>
+          <FormField label="Confirmer" htmlFor={`${id}-new2`} required error={code && code2 && code !== code2 ? 'Les deux saisies ne correspondent pas.' : undefined}>
+            <input id={`${id}-new2`} type="password" autoComplete="off" value={code2} onChange={(e) => setCode2(e.target.value)} />
+          </FormField>
+          <Button variant="primary" disabled={busy || !newCodeOk} onClick={() => saveCode(false)}>
+            Définir le code
+          </Button>
+        </>
+      )}
+      {hasCode && (
+        <>
+          {self && <p>Votre code protège le choix de votre compte sur ce poste. Empreinte dans le coffre du poste, jamais dans l’espace.</p>}
+          <FormField label="Code actuel" htmlFor={`${id}-cur`}>
+            <input id={`${id}-cur`} type="password" autoComplete="off" value={current} onChange={(e) => setCurrent(e.target.value)} data-autofocus />
+          </FormField>
+          <FormField label="Nouveau code (4 caractères au moins)" htmlFor={`${id}-new`}>
+            <input id={`${id}-new`} type="password" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} />
+          </FormField>
+          <FormField label="Confirmer" htmlFor={`${id}-new2`} error={code && code2 && code !== code2 ? 'Les deux saisies ne correspondent pas.' : undefined}>
+            <input id={`${id}-new2`} type="password" autoComplete="off" value={code2} onChange={(e) => setCode2(e.target.value)} />
+          </FormField>
+          <div className="access-row">
+            <Button variant="primary" disabled={busy || !current || !newCodeOk} onClick={() => saveCode(true)}>
+              Changer le code
+            </Button>
+            <Button variant="secondary" disabled={busy || !current} onClick={() => clearCode(true)}>
+              Retirer le code
+            </Button>
+          </div>
+          {canManage && !self && (
+            <div className="access-row">
+              <Button variant="primary" disabled={busy || !newCodeOk} onClick={() => saveCode(false)}>
+                Réinitialiser sans le code actuel
+              </Button>
+            </div>
+          )}
+          {canManage && (
+            <p className="small">
+              {!confirmClear ? (
+                <Button variant="danger" size="sm" disabled={busy} onClick={() => setConfirmClear(true)}>
+                  Retirer sans connaître le code…
+                </Button>
+              ) : (
+                <>
+                  <Button variant="danger" size="sm" disabled={busy} onClick={() => clearCode(false)}>
+                    Confirmer le retrait (tracé)
+                  </Button>{' '}
+                  — chemin prévu pour un code oublié ; l’action est inscrite dans l’historique du poste. Aucun autre moyen de retirer un code.
+                </>
+              )}
+            </p>
+          )}
+        </>
+      )}
+    </Modal>
+  );
+}
+
 /**
  * `onBeforeChange` : appelé avant tout changement de compte ou de mode, pour fermer les onglets d'administration (leurs
  * requêtes, relancées par la notification du changement, seraient refusées au nouveau compte et tracées pour rien).
@@ -111,7 +330,10 @@ function CurrentAccount({ status, onChanged, onBeforeChange }: { status: AccessS
   const toast = useToast();
   const [choice, setChoice] = useState(status.currentAccount?.id ?? '');
   const [dialog, setDialog] = useState<'enable' | 'disable' | null>(null);
+  const [selectCode, setSelectCode] = useState<{ account: { id: string; name: string }; mode: 'enter' | 'setup' } | null>(null);
+  const [myCode, setMyCode] = useState(false);
   const action = useAction();
+  const currentHasCode = status.selectableAccounts.find((a) => a.id === status.currentAccount?.id)?.hasCode === true;
   return (
     <section className="card access-current" aria-label="Compte courant">
       <ErrorBanner error={action.error} />
@@ -141,6 +363,7 @@ function CurrentAccount({ status, onChanged, onBeforeChange }: { status: AccessS
                 {status.selectableAccounts.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name}
+                    {a.hasCode === true ? ' — code' : a.hasCode === null ? ' — code ?' : ''}
                   </option>
                 ))}
               </select>
@@ -150,9 +373,16 @@ function CurrentAccount({ status, onChanged, onBeforeChange }: { status: AccessS
               disabled={!choice || action.busy || choice === status.currentAccount?.id}
               onClick={async () => {
                 onBeforeChange();
-                if (await action.run(() => call('access.selectAccount', { accountId: choice }))) {
-                  toast.success(`Compte courant : ${status.selectableAccounts.find((a) => a.id === choice)?.name ?? ''}`);
+                action.setError(null);
+                const account = status.selectableAccounts.find((a) => a.id === choice);
+                try {
+                  await call('access.selectAccount', { accountId: choice });
+                  toast.success(`Compte courant : ${account?.name ?? ''}`);
                   onChanged();
+                } catch (e) {
+                  const { kind } = accountCodeError(e);
+                  if (kind === 'required' || kind === 'setup-required') setSelectCode({ account: account ?? { id: choice, name: choice }, mode: kind === 'required' ? 'enter' : 'setup' });
+                  else action.setError(toApiError(e));
                 }
               }}
             >
@@ -163,11 +393,34 @@ function CurrentAccount({ status, onChanged, onBeforeChange }: { status: AccessS
                 Quitter ce compte
               </Button>
             )}
+            {status.currentAccount && (
+              <Button variant="secondary" disabled={action.busy} onClick={() => setMyCode(true)}>
+                Mon code…
+              </Button>
+            )}
             {status.canManage && (
               <Button variant="danger" onClick={() => (onBeforeChange(), setDialog('disable'))}>
                 Revenir au mode individuel…
               </Button>
             )}
+          </div>
+          <div className="access-row">
+            <label className="access-check">
+              <input
+                type="checkbox"
+                checked={status.requireCode}
+                disabled={action.busy}
+                onChange={async (e) => {
+                  if (await action.run(() => call('access.setStationPolicy', { requireCode: e.target.checked }))) onChanged();
+                }}
+              />{' '}
+              Exiger un code pour choisir un compte sur ce poste
+            </label>
+            <span className="small muted">
+              {status.requireCode
+                ? 'Un compte sans code devra en définir un à sa sélection (les codes définis restent exigés même si ce réglage est retiré).'
+                : 'Réglage propre à ce poste : chaque compte peut aussi définir son code librement (« Mon code… », ou « Code… » dans l’onglet Comptes).'}
+            </span>
           </div>
         </>
       )}
@@ -176,6 +429,28 @@ function CurrentAccount({ status, onChanged, onBeforeChange }: { status: AccessS
       </p>
       {dialog === 'enable' && <EnableTeamDialog onClose={() => setDialog(null)} onDone={() => (setDialog(null), onChanged())} />}
       {dialog === 'disable' && <DisableTeamDialog onClose={() => setDialog(null)} onDone={() => (setDialog(null), onChanged())} />}
+      {selectCode && (
+        <SelectCodeDialog
+          account={selectCode.account}
+          mode={selectCode.mode}
+          onClose={() => setSelectCode(null)}
+          onDone={() => {
+            toast.success(`Compte courant : ${selectCode.account.name}`);
+            setSelectCode(null);
+            onChanged();
+          }}
+        />
+      )}
+      {myCode && status.currentAccount && (
+        <AccountCodeDialog
+          account={status.currentAccount}
+          hasCode={currentHasCode}
+          canManage={status.canManage}
+          self
+          onClose={() => setMyCode(false)}
+          onDone={() => (setMyCode(false), onChanged())}
+        />
+      )}
     </section>
   );
 }
@@ -183,15 +458,19 @@ function CurrentAccount({ status, onChanged, onBeforeChange }: { status: AccessS
 function AccountsTab() {
   const id = useId();
   const accounts = useQuery(() => call('access.accounts'), []);
+  // État du code local par compte (CH-96) : `access.status` (toujours permise) le donne pour les comptes actifs.
+  const status = useQuery(() => call('access.status'), []);
   const [name, setName] = useState('');
   const [renaming, setRenaming] = useState<AccessAccount | null>(null);
   const [newName, setNewName] = useState('');
+  const [codeAccount, setCodeAccount] = useState<{ account: AccessAccount; hasCode: boolean } | null>(null);
   const action = useAction();
+  const hasCodeOf = (accountId: string) => status.data?.selectableAccounts.find((a) => a.id === accountId)?.hasCode ?? null;
   return (
     <div>
       <ErrorBanner error={accounts.error ?? action.error} />
       <div className="access-row">
-        <FormField label="Nouveau compte" htmlFor={`${id}-name`} hint="Aucun mot de passe n’est demandé ni stocké (voir la limite du contrôle local).">
+        <FormField label="Nouveau compte" htmlFor={`${id}-name`} hint="Aucun mot de passe n’est demandé ni stocké dans l’espace ; un code local facultatif peut protéger son choix sur ce poste (colonne « Code… », coffre du poste).">
           <input id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} />
         </FormField>
         <Button variant="primary" disabled={!name.trim() || action.busy} onClick={async () => (await action.run(() => call('access.createAccount', { name: name.trim() }))) && setName('')}>
@@ -216,7 +495,10 @@ function AccountsTab() {
                     <strong>{a.name}</strong>
                     {a.note && <div className="small muted">{a.note}</div>}
                   </td>
-                  <td>{a.active ? <Badge tone="success">actif</Badge> : <Badge tone="muted">désactivé</Badge>}</td>
+                  <td>
+                    {a.active ? <Badge tone="success">actif</Badge> : <Badge tone="muted">désactivé</Badge>}{' '}
+                    {hasCodeOf(a.id) === true ? <Badge tone="muted">code</Badge> : null}
+                  </td>
                   <td className="small">
                     {formatDateTime(a.createdAt)} par {a.createdBy}
                   </td>
@@ -224,6 +506,11 @@ function AccountsTab() {
                     <Button size="sm" onClick={() => (setRenaming(a), setNewName(a.name))}>
                       Renommer
                     </Button>
+                    {a.active && (
+                      <Button size="sm" variant="secondary" onClick={() => setCodeAccount({ account: a, hasCode: hasCodeOf(a.id) === true })} aria-label={`Gérer le code local de ${a.name}`}>
+                        Code…
+                      </Button>
+                    )}
                     <Button size="sm" variant={a.active ? 'danger' : 'secondary'} onClick={() => action.run(() => call('access.updateAccount', { id: a.id, rev: a.rev, active: !a.active }))}>
                       {a.active ? 'Désactiver' : 'Réactiver'}
                     </Button>
@@ -252,6 +539,16 @@ function AccountsTab() {
             <input id={`${id}-rename`} value={newName} onChange={(e) => setNewName(e.target.value)} />
           </FormField>
         </Modal>
+      )}
+      {codeAccount && (
+        <AccountCodeDialog
+          account={codeAccount.account}
+          hasCode={codeAccount.hasCode}
+          canManage={status.data?.canManage ?? false}
+          self={false}
+          onClose={() => setCodeAccount(null)}
+          onDone={() => (setCodeAccount(null), status.reload())}
+        />
       )}
     </div>
   );

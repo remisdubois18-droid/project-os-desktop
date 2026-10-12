@@ -5,7 +5,8 @@ Cas d’usage : UC-36, UC-42. [Retour au sommaire](README.md)
 | Fonction | État (source : `STATUS.md`, commit `afef7f9`) |
 |---|---|
 | Passage en espace d’équipe, comptes, rôles, attributions, refus expliqués — UC-36 | Intégré sous Linux (e2e `access.spec.ts`, `access-consequences.spec.ts`) ; Windows non vérifié |
-| Authentification (mot de passe, annuaire) | **Conçu, non disponible** : contrôle local, sans authentification |
+| Code local d'un compte à la sélection (opt-in ou politique du poste — CH-96, SEC-B-15) | Intégré : empreinte scrypt dans le coffre du poste, épreuve à la sélection, invitation douce sous la politique « code exigé », retrait administrateur tracé ; aucun code par défaut (comportement inchangé) |
+| Authentification pleine (annuaire, sessions) | **Conçu, non disponible** : le code local protège l'usage dans l'application, pas les fichiers de l'espace |
 | Travailler sur le même espace depuis plusieurs PC — UC-42 | `STATUS.md` : « en développement (C1 à C4, C6 et C7 (a) à (c) intégrés ; C7 (d)(e) : écrans intégrés (MC30) ; C5 (fichiers par empreinte) : contrats et protocole intégrés, sans écran ni synchronisation des fichiers ; partage des enregistrements : contrat de K intégré (MC31), tables (migrations figées) et 16 gestionnaires de M intégrés (MC34, levée sous réserves), sans écran du partage (API seulement) ; dépôt, réception des copies et exécuteur de file de K intégrés (MC38), file encore jamais remplie par M dans le produit (MC37-KF-7) ; EC-56 fermé (MC31)) » ; **pas prouvé de bout en bout pour l’utilisateur** : **Rejoindre l’équipe** réussi à l’écran jusqu’à l’ouverture de l’espace ; inscription du poste **exercée sous Windows** (coffre réel DPAPI, recette du 2026-10-07 sur `afef7f9`, deux instances isolées sur un même poste) et épinglage HTTPS exercé ; restent non prouvés : deux postes physiques entre eux ; fichiers non synchronisés |
 | Point de synchronisation hébergé sur ce poste (chantier O) | UC-42, lot C6 : « C1 à C4, C6 et C7 (a) à (c) intégrés » dans `STATUS.md` ; e2e `hosting.spec.ts` réussi sous Linux (point réel, adresse locale 127.0.0.1) ; parcours qualité `point-sur-ce-poste.spec.ts` **réussi sous Windows** (recette du 2026-10-07, point créé par l’écran, deux instances à coffre DPAPI) ; serveur et conteneur réels non vérifiés |
 | Assistant **Mise en place de l’équipe**, jetons de compte et révocation (chantier P) | UC-42, lots C7 (a) à (c) : « C1 à C4, C6 et C7 (a) à (c) intégrés » dans `STATUS.md` ; e2e `team-setup.spec.ts` (point réel local) réussi sous Linux et **sous Windows avec coffre réel DPAPI** (`POS_P_COFFRE=1`, recette du 2026-10-07 sur `afef7f9`) ; « Rejoindre une équipe », proposé aussi sur l’accueil (`STATUS.md` : MC11-P-2 levé) : jeton révoqué refusé, puis espace d’équipe téléchargé, restauré et ouvert ; **inscription du poste exercée** (enregistrement du jeton, poste inscrit affiché) ; épinglage HTTPS exercé (refus sans empreinte, mauvaise empreinte refusée sans rien envoyer, bonne empreinte : jonction) ; reste : deux postes physiques non essayés entre eux |
@@ -39,6 +40,37 @@ Ensuite :
 **Choisir mon compte** puis **Utiliser ce compte** change le compte courant, affiché dans le cadre de l’application.
 Depuis le moment C MC26 (`STATUS.md`, UC-36), la liste des projets de la barre latérale est relue au changement de
 compte ou de droits ; après **Quitter ce compte**, elle se vide.
+
+## Code local d’un compte sur ce poste (CH-96)
+
+Sur un poste partagé, choisir un compte peut être protégé par un **code local** — trois modes, au choix :
+
+1. **Aucun code** (par défaut) : la sélection reste libre, comportement inchangé.
+2. **Code par compte, à la demande** : chaque compte pose le sien quand il veut (**Mon code…** près du sélecteur, ou
+   **Code…** sur la ligne du compte dans l’onglet **Comptes** — 4 caractères au moins, saisi deux fois à la pose).
+3. **Code exigé pour tous** : la case **Exiger un code pour choisir un compte sur ce poste** (réglage propre au
+   poste). Un compte qui n’a pas encore de code est **invité à le définir à sa sélection** — jamais bloqué ni perdu :
+   définir le code puis le compte est choisi. Les codes déjà posés restent exigés même si le réglage est retiré.
+
+Choisir un compte protégé demande son code. Un code erroné est refusé et **temporisé progressivement** (attente
+croissante à chaque échec, jusqu’à 30 s, en mémoire seule — l’attente repart à zéro à la fermeture de
+l’application). L’échec est inscrit au journal comme un refus.
+
+> **Ce que le code est, et n’est pas** : seule une **empreinte dérivée** (scrypt) du code est conservée dans le
+> **coffre des secrets du poste**, par identifiant de compte (deux comptes homonymes gardent des codes distincts).
+> Le code n’entre jamais dans l’espace, le journal, les exports ou la synchronisation — posé sur un poste, il ne
+> vaut que pour ce poste : un autre poste demande sa propre pose. Il protège **l’usage du compte dans
+> l’application** ; il ne protège pas contre une personne qui accède directement aux fichiers de l’espace.
+>
+> **Coffre verrouillé ou absent** : si le coffre applicatif est verrouillé, la sélection demande son
+> déverrouillage (l’invite habituelle s’ouvre, puis l’action reprend) — l’application ne fait jamais semblant
+> « pas de code ». Sans coffre utilisable, poser un code est refusé explicitement (jamais en clair).
+>
+> **Code oublié** : il n’y a **pas de porte dérobée**. Un compte détenant « Modifier ou désactiver un compte »
+> peut retirer ou réinitialiser le code d’un autre compte (**Code…**, « Retirer sans connaître le code… » /
+> « Réinitialiser sans le code actuel ») — l’action est **tracée dans le journal**. Le titulaire lui-même change ou
+> retire son code en prouvant le code actuel. Sur un poste partagé, la première pose d’un code déclare le compte
+> comme étant le vôtre : posez le vôtre tôt.
 
 ## Refus et aperçu des permissions
 
