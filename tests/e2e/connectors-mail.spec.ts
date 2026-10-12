@@ -63,7 +63,7 @@ test('messagerie : compte créé depuis l’écran ; mot de passe selon le coffr
       // le mot de passe enregistré dans le coffre a bien été envoyé, et lui seul (MC33-M-6).
       expect(mail.imapLog.some((l) => /^\S+ LOGIN "[^"]+" "\*\*\*"$/.test(l))).toBe(true);
     } else {
-      await expect(card.getByRole('alert')).toContainText('chiffrement des secrets n’est pas disponible');
+      await expect(card.getByRole('alert')).toContainText('Aucun coffre chiffré n’est en service sur ce poste');
       await card.getByRole('button', { name: 'Tester' }).click();
       await expect(card.locator('[data-mail-test="non"]')).toContainText('Aucun mot de passe enregistré');
       await shot(page, 'm09-messagerie');

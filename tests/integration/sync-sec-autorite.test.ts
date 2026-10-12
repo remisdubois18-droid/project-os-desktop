@@ -13,7 +13,7 @@
  *   primaire porte un nom hostile est lue **sans injection** et conserve son verdict de portée (filtrage du tirage).
  */
 import { spawn, type ChildProcess } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { Server } from 'node:http';
@@ -259,6 +259,8 @@ describe('SEC-F-5 : droits POSIX du magasin du point (ignoré sous Windows)', ()
   it.skipIf(process.platform === 'win32')('dossier des contenus 0700, fichiers 0600 (comme le fichier de jetons)', async () => {
     env = testEnv();
     const dataDir = join(env.root, 'point');
+    // Le processus réel crée son dossier avant d’ouvrir SQLite ; la fixture doit fournir le même prérequis.
+    mkdirSync(dataDir, { mode: 0o700 });
     const store = new ContentStore(dataDir);
     try {
       expect(statSync(store.dir).mode & 0o777).toBe(0o700);

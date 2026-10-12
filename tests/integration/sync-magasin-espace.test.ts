@@ -1059,9 +1059,12 @@ describe('C5 : magasin des contenus de l’espace (FilesPort)', () => {
       made.push(String(path));
       return realMkdir(path, opts);
     }) as typeof fs.mkdirSync);
+    // Fixture explicite : la création demandée en 0755 dépend de l’umask du processus.
+    const previousUmask = process.umask(0o022);
     try {
       expect((await via.stage(file)).sha256).toBe(ref.sha256);
     } finally {
+      process.umask(previousUmask);
       hook.mockRestore();
     }
     // Créés par le chemin réel de la marche, jamais par une nouvelle résolution du chemin donné.
