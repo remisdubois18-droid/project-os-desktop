@@ -1,9 +1,9 @@
 /**
- * Écart EC-24 (réponse A-6) : verrou d'ouverture d'un espace. Verrou orphelin du même poste repris comme avant ;
+ * Écart EC-24 (réponse A-6) : verrou nonce d'ouverture d'un espace. Verrou orphelin du même poste repris comme avant ;
  * verrou d'un autre poste repris seulement sur confirmation qui cite ce verrou (poste et date), jamais s'il a changé ;
  * instance vivante du même poste jamais reprise ; chemins réseau reconnus sans rien refuser.
  */
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -13,7 +13,7 @@ import { isNetworkDirectory, isUncPath } from '../../src/backend/workspace/netwo
 let dir: string;
 let path: string;
 const NOW = '2026-09-27T08:00:00.000Z';
-const foreign = { pid: 4242, host: 'poste-bureau-2', since: '2026-09-26T17:30:00.000Z', appVersion: '0.4.0', user: 'Camille' };
+const foreign = { nonce: '01234567-89ab-cdef-0123-456789abcdef', pid: 4242, host: 'poste-bureau-2', since: '2026-09-26T17:30:00.000Z', appVersion: '0.4.0', user: 'Camille' };
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'pos-lock-'));
@@ -21,9 +21,16 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
+function modernLock(info: typeof foreign | Omit<typeof foreign, 'user'>): void {
+  mkdirSync(path);
+  writeFileSync(join(path, `${info.nonce}.json`), JSON.stringify(info));
+}
+const readOwner = () => JSON.parse(readFileSync(join(path, readdirSync(path)[0]!), 'utf8'));
+
+
 describe('verrou d’un autre poste (EC-24)', () => {
   it('refusé sans confirmation, avec poste, personne et date ; rien n’est modifié', () => {
-    writeFileSync(path, JSON.stringify(foreign));
+    modernLock(foreign);
     let error: unknown;
     try {
       WorkspaceLock.acquire(path, '0.5.0', NOW, { user: 'Alex' });
@@ -35,38 +42,38 @@ describe('verrou d’un autre poste (EC-24)', () => {
       message: 'Cet espace est ouvert sur le poste « poste-bureau-2 » par « Camille ».',
       details: { host: 'poste-bureau-2', since: foreign.since, user: 'Camille', otherHost: true },
     });
-    expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual(foreign);
+    expect(readOwner()).toEqual(foreign);
   });
 
   it('repris sur confirmation qui cite le verrou affiché ; le nouveau verrou porte ce poste et cette personne', () => {
-    writeFileSync(path, JSON.stringify(foreign));
+    modernLock(foreign);
     const lock = WorkspaceLock.acquire(path, '0.5.0', NOW, { user: 'Alex', takeOver: { host: foreign.host, since: foreign.since } });
     expect(lock.takenOver).toEqual(foreign);
-    expect(JSON.parse(readFileSync(join(path, readdirSync(path)[0]!), 'utf8'))).toMatchObject({ host: hostname(), user: 'Alex', since: NOW, pid: process.pid });
+    expect(readOwner()).toMatchObject({ host: hostname(), user: 'Alex', since: NOW, pid: process.pid });
     lock.release();
     expect(existsSync(path)).toBe(false);
   });
 
   it('jamais repris si le verrou a changé depuis son affichage (autre date ou autre poste)', () => {
-    writeFileSync(path, JSON.stringify({ ...foreign, since: '2026-09-27T07:59:00.000Z' }));
+    modernLock({ ...foreign, since: '2026-09-27T07:59:00.000Z' });
     expect(() => WorkspaceLock.acquire(path, '0.5.0', NOW, { takeOver: { host: foreign.host, since: foreign.since } })).toThrow(
       /Le verrou de l’espace a changé depuis son affichage : il est maintenant posé par le poste « poste-bureau-2 » par « Camille »\. Rien n’a été repris\./,
     );
     expect(() => WorkspaceLock.acquire(path, '0.5.0', NOW, { takeOver: { host: 'autre', since: '2026-09-27T07:59:00.000Z' } })).toThrow(/a changé/);
-    expect(JSON.parse(readFileSync(path, 'utf8')).since).toBe('2026-09-27T07:59:00.000Z');
+    expect(readOwner().since).toBe('2026-09-27T07:59:00.000Z');
   });
 
-  it('verrou posé avant l’écart (sans personne) : message sans nom, reprise possible', () => {
+  it('verrou nonce sans personne : message sans nom, reprise possible', () => {
     const { user: _u, ...old } = foreign;
-    writeFileSync(path, JSON.stringify(old));
+    modernLock(old);
     expect(() => WorkspaceLock.acquire(path, '0.5.0', NOW)).toThrow('Cet espace est ouvert sur le poste « poste-bureau-2 ».');
     expect(WorkspaceLock.acquire(path, '0.5.0', NOW, { takeOver: { host: old.host, since: old.since } }).takenOver).toEqual(old);
   });
 });
 
-describe('verrou du même poste (comportement inchangé)', () => {
+describe('verrou nonce du même poste', () => {
   it('orphelin (processus disparu) repris automatiquement, sans reprise tracée', () => {
-    writeFileSync(path, JSON.stringify({ ...foreign, host: hostname(), pid: 2 ** 22 + 12345 }));
+    modernLock({ ...foreign, host: hostname(), pid: 2 ** 22 + 12345 });
     const lock = WorkspaceLock.acquire(path, '0.5.0', NOW);
     expect(lock.takenOver).toBeNull();
     lock.release();
@@ -74,7 +81,7 @@ describe('verrou du même poste (comportement inchangé)', () => {
 
   it('instance vivante du même poste : jamais reprise, même avec une confirmation', () => {
     const live = { ...foreign, host: hostname(), pid: process.ppid };
-    writeFileSync(path, JSON.stringify(live));
+    modernLock(live);
     expect(() => WorkspaceLock.acquire(path, '0.5.0', NOW, { takeOver: { host: live.host, since: live.since } })).toThrow(
       'Cet espace est déjà ouvert par une autre fenêtre ou instance du logiciel.',
     );

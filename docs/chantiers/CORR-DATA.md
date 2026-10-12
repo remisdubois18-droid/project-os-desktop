@@ -63,3 +63,10 @@ Les tests de verrou comprennent deux vrais processus, arrêt brutal/reprise et d
 ### Limites et intégration
 
 321 cas distincts ciblés exécutés ; aucune campagne globale ni recette Electron/Windows/SMB n’est revendiquée par ce lot. Les contrôles de fichiers à l’ouverture et la vérification complète de la liste automatique lisent davantage de données qu’auparavant ; campagne de performance sur grand espace à compléter si nécessaire. Le catalogue de fichiers obligatoires est explicite ; ce n’est pas une validation du contenu métier de chaque module. Les sources et preuves de l’audit initial restent immuables. Revue indépendante et campagne de l’assemblage sous responsabilité COORD avant statut intégré/vérifié.
+
+
+## Suite de la revue indépendante — coexistence avec les anciens binaires
+
+2026-10-12 — La revue a reproduit une course de reprise d’un verrou **fichier** hérité : après lecture d’un ancien propriétaire périmé, un vieux binaire peut publier un propriétaire vivant avant le retrait. Une seconde lecture ne fournit pas de retrait conditionnel atomique portable. La reprise automatique des fichiers hérités est donc entièrement refusée, même sur confirmation distante ; aucun `unlink` de ce chemin ne subsiste. Le diagnostic demande l’arrêt vérifié de toutes les anciennes instances sur tous les postes et une récupération manuelle conservatrice. Les verrous modernes par nonce restent récupérables après arrêt brutal ou confirmation distante.
+
+Nouvelles preuves : `data-lock-legacy-final` (19 tests réussis, dont une course réelle à deux processus mixtes suspendue après lecture), `data-lock-legacy-types` (typage). La campagne exploratoire `data-lock-legacy-review` rend 27 réussites / 1 échec attendu sur l’ancienne fixture de `tests/integration/workspace.test.ts:94` : adaptation transférée à COORD, hors attribution DATA, avec le cas vivant à la ligne 84, la fixture e2e workspace-lock et le message attendu du test workspace-chemin-long. Aucune protection n’est relâchée pour conserver ces fixtures anciennes.

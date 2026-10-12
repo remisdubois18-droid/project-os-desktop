@@ -3,7 +3,7 @@
  * confirmation qui cite le verrou affiché ; la reprise est tracée dans l'historique de l'espace ; un espace local
  * n'est pas signalé comme rangé dans un dossier réseau.
  */
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -13,7 +13,7 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 let env: TestEnv;
 let app: BackendApp;
 let wsDir: string;
-const foreign = { pid: 4242, host: 'poste-bureau-2', since: '2026-09-26T17:30:00.000Z', appVersion: '0.4.0', user: 'Camille' };
+const foreign = { nonce: '01234567-89ab-cdef-0123-456789abcdef', pid: 4242, host: 'poste-bureau-2', since: '2026-09-26T17:30:00.000Z', appVersion: '0.4.0', user: 'Camille' };
 
 beforeEach(async () => {
   env = testEnv();
@@ -25,9 +25,20 @@ beforeEach(async () => {
 });
 afterEach(() => env.cleanup());
 
+function modernLock(info: typeof foreign): void {
+  const path = join(wsDir, '.project-os.lock');
+  mkdirSync(path);
+  writeFileSync(join(path, `${info.nonce}.json`), JSON.stringify(info));
+}
+const readOwner = () => {
+  const path = join(wsDir, '.project-os.lock');
+  return JSON.parse(readFileSync(join(path, readdirSync(path)[0]!), 'utf8'));
+};
+
+
 describe('reprise d’un espace ouvert sur un autre poste (EC-24)', () => {
   it('refus expliqué, puis reprise confirmée et tracée ; le verrou porte ensuite ce poste et cette personne', async () => {
-    writeFileSync(join(wsDir, '.project-os.lock'), JSON.stringify(foreign));
+    modernLock(foreign);
     await expect(app.call('workspace.open', { directory: wsDir })).rejects.toMatchObject({
       code: 'WORKSPACE_LOCKED',
       details: { host: 'poste-bureau-2', since: foreign.since, user: 'Camille', otherHost: true },
@@ -39,11 +50,11 @@ describe('reprise d’un espace ouvert sur un autre poste (EC-24)', () => {
       code: 'WORKSPACE_LOCKED',
       message: expect.stringContaining('a changé depuis son affichage'),
     });
-    expect(JSON.parse(readFileSync(join(wsDir, '.project-os.lock'), 'utf8'))).toEqual(foreign);
+    expect(readOwner()).toEqual(foreign);
 
     const info = await app.call('workspace.open', { directory: wsDir, takeOverLock: { host: foreign.host, since: foreign.since } });
     expect(info).toMatchObject({ name: 'Espace partagé', networkShare: false });
-    expect(JSON.parse(readFileSync(join(join(wsDir, '.project-os.lock'), readdirSync(join(wsDir, '.project-os.lock'))[0]!), 'utf8'))).toMatchObject({ host: hostname(), user: 'Testeur' });
+    expect(readOwner()).toMatchObject({ host: hostname(), user: 'Testeur' });
     const events = await app.call('history.list', { limit: 50 });
     const takeOver = events.find((e) => e.action === 'lock_taken_over');
     expect(takeOver).toMatchObject({
@@ -57,8 +68,20 @@ describe('reprise d’un espace ouvert sur un autre poste (EC-24)', () => {
     });
   });
 
+  it('migration d’un ancien verrou fichier : refus conservateur sans reprise ni journal trompeur', async () => {
+    const path = join(wsDir, '.project-os.lock');
+    const legacy = JSON.stringify({ ...foreign, host: hostname(), pid: 2 ** 22 + 12345 });
+    writeFileSync(path, legacy);
+    await expect(app.call('workspace.open', { directory: wsDir })).rejects.toMatchObject({
+      code: 'WORKSPACE_LOCKED', details: { legacyLock: true },
+      message: expect.stringContaining('Vérifiez l’arrêt de toutes les anciennes instances sur tous les postes'),
+    });
+    expect(await app.call('workspace.current')).toBeNull();
+    expect(readFileSync(path, 'utf8')).toBe(legacy);
+  });
+
   it('verrou orphelin du même poste : repris comme avant, sans confirmation ni trace de reprise', async () => {
-    writeFileSync(join(wsDir, '.project-os.lock'), JSON.stringify({ ...foreign, host: hostname(), pid: 2 ** 22 + 12345 }));
+    modernLock({ ...foreign, host: hostname(), pid: 2 ** 22 + 12345 });
     await app.call('workspace.open', { directory: wsDir });
     expect((await app.call('history.list', { limit: 50 })).some((e) => e.action === 'lock_taken_over')).toBe(false);
   });
