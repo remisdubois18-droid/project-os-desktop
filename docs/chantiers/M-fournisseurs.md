@@ -3970,3 +3970,8 @@ La coordination reprend de façon bornée les adaptations dans ses fichiers part
 2026-10-12 — QA-004 : tests historiques nommés dans CORR-QA.md transférés au lot QA. Corrections des seules fixtures/préconditions et attentes selon plateforme ; assertions de sécurité conservées. Helpers communs sous contrôle COORD. Aucun fichier produit transféré.
 
 2026-10-12 — COORD adapte le lecteur partagé `src/core/connectors/ics.ts` : DTEND invalide doit produire le même diagnostic que DTSTART invalide (demande FORMATS ICS). Le lecteur reste unique ; les tests d’import FORMATS couvrent ce refus.
+
+2026-10-12 — Adaptation d’intégration SEC-005 par COORD annoncée : tests/integration/recordings-shares.test.ts
+et recordings-excerpts.test.ts. Les fournisseurs simulés citent désormais un passage réellement présent dans
+la transcription. Les vérifications de non-réplication et de contrôle d’accès sont conservées ; le témoin de migration
+0005 injecte explicitement l’ancien libellé au lieu d’exiger une ancienne sortie du produit mis à jour.

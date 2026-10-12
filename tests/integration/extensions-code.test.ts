@@ -720,12 +720,17 @@ describe('accords, désinstallation et mises à jour (R-29, R1-N-2) ; même vers
     expect(r.own!.data!.map((i) => i.id)).toEqual([decisionP2]);
   });
 
-  it('accord illisible : affiché « portée illisible », n’ouvre rien', async () => {
+  it.each(['{illisible', '{}', '[]', 'null', '{"kind":"project"}', '{"kind":"type","typeKey":" action "}'])('accord illisible %s : visible, inerte et révocable sans altérer sa portée', async (scope) => {
     const r = await installCode(buildCodeExtension(file('c.posext'), CODE), { grants: [workspace] });
-    app.currentSession!.db.run('UPDATE extension_grants SET scope = ? WHERE id = ?', '{illisible', r.extension.grants[0]!.id);
+    const id = r.extension.grants[0]!.id;
+    const db = app.currentSession!.db;
+    db.run('UPDATE extension_grants SET scope = ? WHERE id = ?', scope, id);
     const detail = await app.call('extensions.get', { id: 'exemple.lecture' });
     expect(detail.grants[0]).toMatchObject({ scope: null, scopeText: expect.stringContaining('portée illisible') });
     host.program = async (ctx) => ctx.call('items.list', { projectId: p1 });
     expect((await app.call('extensions.run', { id: 'exemple.lecture' })).result).toMatchObject({ ok: false, error: { code: 'permission' } });
+    expect(db.get<{ scope: string }>('SELECT scope FROM extension_grants WHERE id = ?', id)!.scope).toBe(scope);
+    await app.call('extensions.revoke', { id: 'exemple.lecture', grantId: id });
+    expect(db.get<{ scope: string; revoked_at: string | null }>('SELECT scope, revoked_at FROM extension_grants WHERE id = ?', id)).toMatchObject({ scope, revoked_at: expect.any(String) });
   });
 });
