@@ -105,7 +105,7 @@ test('espace d’équipe : rôle personnalisé, attribution, changement de compt
   const table = page.getByRole('table', { name: 'Permissions effectives' });
   await expect(table.locator('tr[data-method="projects.create"]')).toContainText('refusée');
   await expect(table.locator('tr[data-method="items.create"]')).toContainText('le projet « Alpha »');
-  await page.getByLabel('Pour').selectOption({ label: 'Projet « Alpha »' });
+  await page.getByLabel('Pour', { exact: true }).selectOption({ label: 'Projet « Alpha »' });
   await expect(table.locator('tr[data-method="items.create"]')).toContainText('accordée');
   await expect(table.locator('tr[data-method="items.create"]')).toContainText('rôle « Lecteur contributeur »');
   // Règles et limites du contrôle, affichées avec l'aperçu (revue R1-K-12).
