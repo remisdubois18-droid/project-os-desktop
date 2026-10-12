@@ -253,8 +253,9 @@ export class WorkspaceSession {
     const idsBefore = op?.createdIds.length ?? 0;
     const replayBefore = op?.replay?.next ?? 0;
     let counted = false;
+    let result: T;
     try {
-      const result = this.db.transaction(() => {
+      result = this.db.transaction(() => {
         const changesBefore = this.totalChanges();
         const out = fn();
         const events = this.pending.length;
@@ -288,10 +289,6 @@ export class WorkspaceSession {
         }
         return out;
       });
-      const notices = this.pending;
-      this.pending = [];
-      if (notices.length > 0) for (const l of this.listeners) l(notices);
-      return result;
     } catch (e) {
       this.pending = [];
       if (op) {
@@ -301,6 +298,21 @@ export class WorkspaceSession {
       }
       throw e;
     }
+    // Le COMMIT est acquis. Un écran disparu ou un écouteur fautif ne doit jamais faire
+    // croire à un rollback (ni déclencher la compensation des fichiers déjà persistés).
+    const notices = this.pending;
+    this.pending = [];
+    if (notices.length > 0) {
+      for (const listener of [...this.listeners]) {
+        try {
+          listener(notices);
+        } catch {
+          // Les autres consommateurs reçoivent encore les changements. Le résultat durable
+          // reste celui de la transaction ; la prochaine lecture recharge l'état courant.
+        }
+      }
+    }
+    return result;
   }
 
   /** Nombre cumulé de lignes modifiées par la connexion (SQLite `total_changes()`). */
