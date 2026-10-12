@@ -174,3 +174,7 @@ reste immuable pendant sa vérification.
 par les six fichiers existants attribués. Le nouveau document ODB.md est confié
 exclusivement à ODB ; FORMATS n’intervient pas dans la tranche ODB.
 
+
+13 octobre 2026 — Adaptation COORD du ZIP partagé pour ODB : exposition seule
+de madeBy et externalAttributes déjà stockés dans le répertoire central,
+avec test existant ZIP. Aucun changement de lecture Office ni second parseur.
