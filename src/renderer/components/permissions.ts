@@ -87,7 +87,8 @@ export function loadGenerations(): { start(): () => boolean; cancel(): void } {
 
 /** Droits du compte courant pour une liste de méthodes, projet par projet (voir `readProjectRights`). */
 export interface ProjectRights {
-  forProject(projectId: string): Promise<(method: string) => boolean>;
+  /** `copy` : lire les droits de la copie elle-même, sans hériter des permissions globales. */
+  forProject(projectId: string, copy?: boolean): Promise<(method: string) => boolean>;
   /** Juste avant chaque appel : lève `SupersededLoadError` si le chargement est dépassé ou l'écran quitté. */
   ensureCurrent(): void;
 }
@@ -105,16 +106,16 @@ export async function readProjectRights(methods: readonly string[], isLatest: ()
     if (!isLatest()) throw new SupersededLoadError();
   };
   const status = await call('access.status');
-  if (!status.team) return { forProject: async () => () => true, ensureCurrent };
   const granted = (mine: ApiResult<'access.myPermissions'>) =>
     new Set(mine.capabilities.filter((c) => methods.includes(c.method) && (c.decision === 'always' || c.decision === 'granted')).map((c) => c.method));
-  const workspace = granted(await call('access.myPermissions', {}));
-  if (methods.every((m) => workspace.has(m))) return { forProject: async () => (m) => workspace.has(m), ensureCurrent };
+  const workspace = status.team ? granted(await call('access.myPermissions', {})) : new Set(methods);
   return {
-    forProject: async (projectId) => {
+    forProject: async (projectId, copy = false) => {
       ensureCurrent();
+      // Une copie ne reçoit jamais les droits globaux d'écriture ou de lecture hors de sa surface.
+      if (!copy && methods.every((m) => workspace.has(m))) return (m) => workspace.has(m);
       const own = granted(await call('access.myPermissions', { projectId }));
-      return (m) => workspace.has(m) || own.has(m);
+      return (m) => (!copy && workspace.has(m)) || own.has(m);
     },
     ensureCurrent,
   };
