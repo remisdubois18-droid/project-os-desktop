@@ -426,6 +426,11 @@ export class ImportService {
         const ci = plan.columns.findIndex((c) => c.target === cell.target);
         const source = access.result.rows[row.index]?.cells[ci];
         if (source !== undefined) cell.sourceKind = source?.kind ?? 'null';
+        // A mapped NULL is an explicit absence on creation, including when the method has a default.
+        // Updates retain the existing value; excluded columns retain the method's normal defaults.
+        if (row.decision === 'create' && source === null && cell.target.startsWith('field:')) {
+          row.patch[cell.target.slice('field:'.length)] = null;
+        }
       }
     }
 
