@@ -99,7 +99,11 @@ describe('catalogue des capacités déduit des méthodes (RC-03)', () => {
     // 57 (CH-87, SEC-01) : les huit méthodes `vault.*` du coffre des secrets du poste — état, création,
     // déclaration, (dé)verrouillage, oubli et acceptation/retrait du risque « sans coffre chiffré » ;
     // réglage du poste lui-même, jamais les données de l'espace (même motif que `profile.*` et `shell.*`).
-    expect(always.length).toBeLessThanOrEqual(57);
+    // 60 (CH-96, SEC-B-15) : `access.setAccountCode`, `access.clearAccountCode` et `access.setStationPolicy` —
+    // le code local d'un compte vit dans le coffre du poste et le réglage « code exigé » dans
+    // `access_station_settings`, jamais dans les données de l'espace ; l'épreuve elle-même applique les
+    // preuves (code actuel ou capacité de gérer les comptes), aucune permission d'espace n'est accordée.
+    expect(always.length).toBeLessThanOrEqual(60);
     const layout = always.filter((r) => r.method.startsWith('ui.'));
     expect(layout.map((r) => r.method).sort()).toEqual(['ui.adoptTemplate', 'ui.getPreferences', 'ui.listTemplates', 'ui.resetPreferences', 'ui.setPreferences', 'ui.setStationPreferences']);
     for (const r of layout) expect(r.always, r.method).toMatch(/jamais celle d’un autre compte/);

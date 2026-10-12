@@ -89,6 +89,8 @@ export const JOURNAL_REASON_LABELS: Record<Exclude<JournalReason, null>, string>
 export function isStationEvent(action: string): boolean {
   return (
     ['sync.', 'backup.', 'workspace.', 'app.', 'profile.', 'shell.'].some((p) => action.startsWith(p)) ||
-    ['access.account_selected', 'access.account_left', 'access.denied'].includes(action)
+    // CH-96 (SEC-B-15) : code local des comptes et politique du poste — données du coffre et réglage du poste,
+    // jamais répliqués ; leurs événements d'historique restent propres au poste comme le choix du compte.
+    ['access.account_selected', 'access.account_left', 'access.denied', 'access.account_code_set', 'access.account_code_cleared', 'access.station_policy_set'].includes(action)
   );
 }
