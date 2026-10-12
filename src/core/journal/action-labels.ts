@@ -84,6 +84,10 @@ export const ACTION_LABELS: Record<string, string> = {
   'security.vault.risk_accepted': 'Risque « sans coffre chiffré » accepté',
   'security.vault.risk_revoked': 'Risque « sans coffre » retiré',
   'security.vault.cleartext_backup': 'Sauvegarde automatique en clair (poste sans coffre)',
+  // Durcissement NTFS des espaces sous Windows (CH-102, SEC-D-5) : droits posés, repli hors NTFS, échec.
+  'security.acl.hardened': 'Droits NTFS durcis',
+  'security.acl.unsupported': 'Droits NTFS non appliqués (volume sans ACL)',
+  'security.acl.failed': 'Échec du durcissement des droits NTFS',
   // Modèles d'équipe de l'interface (chantier U, lot U3 ; REP-20261005-1415-U, U-13 (2)).
   'ui.template.published': 'Modèle d’équipe publié',
   'ui.template.retired': 'Modèle d’équipe retiré',

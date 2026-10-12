@@ -15,6 +15,7 @@ import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { hostingBackupTick, stopAllLocalPoints } from '../../src/backend/modules/hosting';
 import type { HostingStatusWithBackup } from '../../src/backend/modules/hosting/service';
 import { newLockNonce, STALE_MS } from '../../src/backend/point-admin/lock';
+import { ACL_MARKER_FILE } from '../../src/backend/util/acl';
 import { PosError } from '../../src/core/contracts/errors';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -178,10 +179,13 @@ describe('point lancé sur ce poste (`hosting.*`)', () => {
     expect(await code(a.call('hosting.restorePoint', { path: archive, directory: join(root, 'plein') }))).toBe('CONFLICT');
     const restored = join(root, 'point-restaure');
     expect((await a.call('hosting.restorePoint', { path: archive, directory: restored })).files).toBe(saved.files);
+    // Le marqueur de durcissement NTFS (CH-102) est propre au poste : jamais sauvegardé, donc hors comparaison
+    // — comme le verrou et la demande d'arrêt, exclus eux-mêmes parce qu'absents au moment de la copie.
     const list = (d: string): string[] =>
       readdirSync(d, { recursive: true, withFileTypes: true })
         .filter((e) => e.isFile())
         .map((e) => join(e.parentPath, e.name).slice(d.length))
+        .filter((f) => f.split(/[\\/]/).pop() !== ACL_MARKER_FILE)
         .sort();
     expect(list(restored)).toEqual(list(dir));
     for (const f of list(dir)) expect(readFileSync(join(restored, f)).equals(readFileSync(join(dir, f)))).toBe(true);
