@@ -77,6 +77,49 @@ describe('ARCH-003 : publication et libération par génération', () => {
     old.release(); // idempotente même après disparition du chemin
   });
 
+  it.each([hostname(), 'poste-ancien-distant'])('conserve le verrou fichier ancien de %s même périmé et confirmé', (host) => {
+    const legacy = JSON.stringify({ pid: 2 ** 22 + 12345, host, since: 'ancien', appVersion: 'avant-nonce' });
+    writeFileSync(path, legacy);
+    expect(() => WorkspaceLock.acquire(path, 'test', 'nouveau', { takeOver: { host, since: 'ancien' } }))
+      .toThrow(/ancienne version.*reprise automatique est refusée/);
+    expect(readFileSync(path, 'utf8')).toBe(legacy);
+  });
+
+  it('deux processus mixtes : le verrou legacy vivant publié après lecture ne peut pas être retiré', async () => {
+    writeFileSync(path, JSON.stringify({ pid: 2 ** 22 + 12345, host: hostname(), since: 'périmé', appVersion: 'ancien' }));
+    const barrier = join(dir, 'lecture-terminee');
+    const modern = start(`
+      const fs = require('node:fs');
+      const read = fs.readFileSync;
+      fs.readFileSync = (p, ...args) => {
+        const data = read(p, ...args);
+        if (p === process.argv[2]) {
+          console.log('READ');
+          while (!fs.existsSync(process.argv[3])) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+        }
+        return data;
+      };
+      const { WorkspaceLock } = require(process.argv[1]);
+      try { WorkspaceLock.acquire(process.argv[2], 'moderne', 'maintenant'); console.log('ACQUIRED'); }
+      catch (e) { console.log(e.code); }
+    `, barrier);
+    await modern.waitFor('READ');
+    // Ancien protocole : reprend le fichier périmé pendant la suspension du nouveau.
+    const legacy = start(`
+      const fs = require('node:fs');
+      fs.unlinkSync(process.argv[2]);
+      fs.writeFileSync(process.argv[2], JSON.stringify({ pid: process.pid, host: require('node:os').hostname(), since: 'vivant', appVersion: 'ancien' }), { flag: 'wx' });
+      console.log('ACQUIRED');
+      process.stdin.once('data', () => { fs.unlinkSync(process.argv[2]); process.exit(0); }); process.stdin.resume();
+    `);
+    await legacy.waitFor('ACQUIRED');
+    writeFileSync(barrier, 'go');
+    await modern.waitFor('WORKSPACE_LOCKED');
+    expect(JSON.parse(readFileSync(path, 'utf8'))).toMatchObject({ pid: legacy.child.pid, since: 'vivant' });
+    const closed = once(legacy.child, 'exit'); legacy.child.stdin.write('release'); await closed;
+    expect(existsSync(path)).toBe(false);
+  });
+
   it('deux processus réels : le vivant exclut le second, le mort est repris', async () => {
     const first = start(hold);
     await first.waitFor('ACQUIRED');
