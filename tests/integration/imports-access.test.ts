@@ -2,7 +2,7 @@ import { cpSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'no
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { pilotageSimpleMethod } from '../fixtures/example-methods';
+import { pilotagePhasesMethod, pilotageSimpleMethod } from '../fixtures/example-methods';
 import * as accessReader from '../../src/backend/modules/imports/access';
 import { testEnv, type TestEnv } from '../helpers/backend';
 const fixtures = resolve('tests/fixtures/imports/access');
@@ -19,6 +19,17 @@ async function projectWithDefault(required = false): Promise<void> {
   await app.call('methods.importDefinition', { definition: method });
   projectId = (await app.call('projects.create', { name: 'NULL et défaut', methodKey: method.key })).id;
 }
+async function projectWithPhases(): Promise<void> {
+  const method = pilotagePhasesMethod();
+  await app.call('methods.importDefinition', { definition: method });
+  projectId = (await app.call('projects.create', { name: 'NULL système', methodKey: method.key })).id;
+}
+const systemParams = (target: 'phase' | 'state') => ({
+  ...params('V2010.accdb'),
+  settings: { sheet: 'Actions', mapping: ['title', '', target, '', '', '', ''], valueMappings: {
+    [target]: { 'Deux lignes\nFictives': target === 'phase' ? 'cadrage' : 'a_faire', 'Texte fictif': target === 'phase' ? 'realisation' : 'en_cours' },
+  } },
+});
 beforeEach(async () => {
   env = testEnv(); app = env.makeApp();
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Access fictif' });
@@ -159,6 +170,68 @@ describe('real MDB/ACCDB via Java and the guarded API', () => {
     expect((await app.call('items.list', { projectId })).map((i) => i.title).sort()).toEqual(['Troisième action', 'Été 漢字 😀'].sort());
     await app.call('imports.revert', { id: batch.id, reason: 'Annuler les seules lignes valides' });
     expect(await app.call('items.list', { projectId })).toEqual([]);
+  });
+  it('a mapped NULL phase on creation remains absent instead of inheriting the project phase', async () => {
+    await projectWithPhases();
+    const p = systemParams('phase'), preview = await app.call('imports.preview', p);
+    expect(preview.problems).toEqual([]); expect(preview.counts).toMatchObject({ create: 3, error: 0 });
+    expect(await app.call('items.list', { projectId })).toEqual([]);
+    const batch = await app.call('imports.execute', { ...p, fingerprint: preview.fingerprint });
+    const items = await app.call('items.list', { projectId });
+    expect(items.find((i) => i.title === 'Note absente')!.phase).toBeNull();
+    expect(items.find((i) => i.title === 'Été 漢字 😀')!.phase).toBe('cadrage');
+    expect(items.find((i) => i.title === 'Troisième action')!.phase).toBe('realisation');
+    await app.call('imports.revert', { id: batch.id, reason: 'Restitution des phases importées' });
+    expect(await app.call('items.list', { projectId })).toEqual([]);
+  });
+  it('a mapped NULL state rejects only the created row; exclusion explicitly accepts the initial state', async () => {
+    await projectWithPhases();
+    const p = systemParams('state'), preview = await app.call('imports.preview', p);
+    expect(preview.problems).toEqual([]); expect(preview.counts).toMatchObject({ create: 2, error: 1 });
+    const row = preview.rows.find((r) => r.title === 'Note absente')!;
+    expect(row).toMatchObject({ status: 'error', decision: null, state: null, decisionTaken: false });
+    expect(row.errors).toContainEqual(expect.objectContaining({ column: 'Note', message: expect.stringMatching(/statut NULL.*Excluez cette colonne/) }));
+    expect(await app.call('items.list', { projectId })).toEqual([]);
+    const batch = await app.call('imports.execute', { ...p, fingerprint: preview.fingerprint });
+    expect(batch.counts).toMatchObject({ created: 2, error: 1 });
+    expect((await app.call('items.list', { projectId })).some((i) => i.title === 'Note absente')).toBe(false);
+    await app.call('imports.revert', { id: batch.id, reason: 'Tester le choix explicite d’exclusion' });
+    const excluded = params('V2010.accdb', { sheet: 'Actions', mapping: ['title', '', '', '', '', '', ''] });
+    const accepted = await app.call('imports.preview', excluded); expect(accepted.counts).toMatchObject({ create: 3, error: 0 });
+    await app.call('imports.execute', { ...excluded, fingerprint: accepted.fingerprint });
+    expect((await app.call('items.list', { projectId })).find((i) => i.title === 'Note absente')).toMatchObject({ phase: 'cadrage', state: 'a_faire' });
+  });
+  it.each(['phase', 'state'] as const)('a mapped NULL %s on update preserves the existing phase and state', async (target) => {
+    await projectWithPhases();
+    const item = await app.call('items.create', { projectId, typeKey: 'action', title: 'Note absente', phase: 'realisation' });
+    await app.call('items.transition', { id: item.id, rev: item.rev, to: 'en_cours' });
+    const p = systemParams(target), preview = await app.call('imports.preview', p);
+    expect(preview.problems).toEqual([]);
+    expect(preview.rows.find((r) => r.title === 'Note absente')).toMatchObject({ status: 'unchanged', decision: 'update', errors: [] });
+    const batch = await app.call('imports.execute', { ...p, fingerprint: preview.fingerprint });
+    expect((await app.call('items.get', { id: item.id }))).toMatchObject({ phase: 'realisation', state: 'en_cours' });
+    await app.call('imports.revert', { id: batch.id, reason: 'Conserver les valeurs de l’objet rapproché' });
+    expect((await app.call('items.list', { projectId })).map((i) => i.id)).toEqual([item.id]);
+  });
+  it.each(['phase', 'state'] as const)('explicit creation despite a match applies the NULL %s creation rule', async (target) => {
+    await projectWithPhases();
+    const original = await app.call('items.create', { projectId, typeKey: 'action', title: 'Note absente', phase: 'realisation' });
+    const input = systemParams(target), p = { ...input, settings: { ...input.settings, decisions: { '1': 'create' as const } } };
+    const preview = await app.call('imports.preview', p);
+    expect(preview.rows[1]!.status).toBe(target === 'phase' ? 'create' : 'error');
+    await app.call('imports.execute', { ...p, fingerprint: preview.fingerprint });
+    const matching = (await app.call('items.list', { projectId })).filter((i) => i.title === original.title);
+    expect(matching).toHaveLength(target === 'phase' ? 2 : 1);
+    expect(matching.find((i) => i.id === original.id)!.phase).toBe('realisation');
+    if (target === 'phase') expect(matching.find((i) => i.id !== original.id)!.phase).toBeNull();
+  });
+  it('CSV empty system columns still accept the project phase and initial state', async () => {
+    await projectWithPhases();
+    const sourcePath = join(env.root, 'system.csv'); writeFileSync(sourcePath, 'Titre;Phase;Statut\nTémoin CSV système;;\n');
+    const p = { target: { projectId }, typeKey: 'action', sourcePath, settings: { mapping: ['title', 'phase', 'state'] } };
+    const preview = await app.call('imports.preview', p); expect(preview.problems).toEqual([]);
+    await app.call('imports.execute', { ...p, fingerprint: preview.fingerprint });
+    expect((await app.call('items.list', { projectId }))[0]).toMatchObject({ phase: 'cadrage', state: 'a_faire' });
   });
   it('source changed after preview requires a fresh confirmation', async () => {
     const file = join(env.root, 'source.accdb'); cpSync(join(fixtures, 'V2010.accdb'), file);
