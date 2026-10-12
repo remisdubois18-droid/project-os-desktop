@@ -1965,3 +1965,8 @@ La coordination reprend de façon bornée les adaptations dans ses fichiers part
 - `src/core/formats/inventory.ts`
 - `src/core/imports/formats-extra.ts`
 - `src/core/formats/** (matrice et adaptateurs manquants seulement)`
+
+2026-10-12 — Adaptation d’intégration COORD annoncée : `tests/e2e/formats.spec.ts` et
+`tests/e2e/documents-pieces.spec.ts` conservent leurs parcours, exports et assertions de fichiers. Les attentes
+de la matrice deviennent les libellés MPP partiels réels ; compte des formats couverts 30, lignes Tableur 16
+(après export XLT). Aucun changement des protections ni des fonctionnalités de ces parcours.
