@@ -35,6 +35,16 @@ extraResources:
       - component.json
       - LICENSE-2.0.txt
       - THIRD_PARTY_NOTICES.txt
+  # Passerelle ODB et sondes synthétiques propres au produit uniquement.
+  # LibreOffice/UNO, Java et bwrap sont installés séparément ; aucun runtime tiers embarqué.
+  - from: resources/odb
+    to: odb
+    filter:
+      - component.json
+      - probes/hsqldb.odb
+      - probes/firebird.odb
+  - from: scripts/odb/project_os_odb.py
+    to: odb/project_os_odb.py
 # Aucune publication ni fichier de mise à jour (latest.yml) : pas de mise à jour automatique (aucune dépendance à un
 # serveur). La construction ne dépend donc plus des métadonnées git (copie de travail liée, archive ZIP des sources).
 publish: null

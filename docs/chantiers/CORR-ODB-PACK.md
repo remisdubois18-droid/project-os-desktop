@@ -2,7 +2,7 @@
 
 - **Branche** : `codex/corrections-odb-pack`
 - **UC** : UC-06
-- **État** : prévu ; proposition A/B avant code produit
+- **État** : actif ; revue A/B favorable avant code produit
 - **Responsable** : COORD, réalisation bornée confiée à DATA
 - **Base** : coordination ODB `61316d05`
 - **Mission** : distribuer et inspecter uniquement la passerelle Python Project OS,
@@ -22,7 +22,7 @@
 
 Le lecteur ODB (AUDIO) conserve `scripts/odb/**`, `resources/odb/**`, ses fixtures,
 ses tests et son document de format. Ses quatre ressources finales sont figées
-par noms et schéma ; leurs empreintes finales attendent sa livraison. La source
+par noms et schéma ; leurs empreintes sont livrées dans `42e185bf`. La source
 Python reste `scripts/odb/project_os_odb.py` en développement ; manifeste et
 sondes sont sous `resources/odb`. Dans l’application empaquetée, tout est placé
 sous `resourcesPath/odb` : `component.json`, `project_os_odb.py`,
@@ -55,6 +55,47 @@ revendiquée.
 sur noms/chemins/schéma reçu. Proposition A/B soumise avant tout changement
 d’empaquetage. Registre et levée de chevauchements sous responsabilité COORD.
 
+13 octobre 2026 — Revue indépendante A/B favorable, verdict « aucun chevauchement
+trouvé » sur l’attribution Q `4817b034` ; démarrage borné autorisé. La cession de
+configuration/inspection depuis UC-01 est explicitée au registre par COORD.
+
 13 octobre — Extension technique relue A/B : déclaration inspectOdbComponent
 dans le compagnon check-package.d.mts, signature identique au script ; seul
 septième chemin ajouté, aucun contrat public du produit modifié.
+
+## Livraison locale
+
+Ressources canoniques AUDIO `42e185bf` consommées sans modification (commit local
+`fcae2f05`). L’attribution/figement des octets COORD `4e78b5c2` est également
+consommée (`d1806676`) ; les fins de ligne de Python/JSON et les bases binaires ne
+sont plus susceptibles d’être transformées par un checkout Windows. Le présent
+commit ne modifie que les sept chemins attribués. Aucune dépendance installée,
+aucun runtime ni corpus ajouté aux ressources, aucun fichier d’essai exempté.
+
+Preuves dans `/workspace/corrections-project-os-2026-10-12/preuves/` :
+
+| Preuve | Résultat |
+|---|---|
+| `odb-packaging-final-tests` | 53 tests réussis, aucun ignoré : ODB réel copié, garde globale, ressources Access réellement préparées et transcription |
+| `odb-packaging-licenses` | réussi ; manifeste et empreintes canoniques vérifiés, distinction explicite entre nos ressources et runtimes installés séparément |
+| `odb-packaging-final-scope` | contrôle statique COORD réussi, aucun chevauchement trouvé ; notes historiques de coordination conservées |
+| `odb-packaging-types-final` | seul diagnostic hérité : handler `imports.odbStatus` absent de cette base, raccord en cours chez COORD ; aucun diagnostic du lot |
+
+Le premier passage `odb-packaging-targeted` avait 49 réussites et 4 tests Access
+ignorés faute de build/access ; après réutilisation du composant préparé et
+vérifié, le passage final exécute les 53. Le premier typage a aussi révélé le
+compagnon de déclaration manquant et un accès d’index dans le test ; tous deux
+sont corrigés avec l’extension A/B explicite, sans suppression d’assertion.
+
+Les tests négatifs couvrent inventaire inattendu (runtime, natif, cache,
+sous-dossier vide), liens de fichiers/dossiers, FIFO, absence, tailles, UTF-8,
+clés/identité du manifeste, contenu modifié, manifeste et source remplacés
+ensemble, MIME invalide, fixture renommée. Le contrôle compare un composant
+présent à l’identité canonique du dépôt ; il ne transforme pas sa présence en
+preuve de runtime disponible. Voir `docs/formats/ODB_PACKAGING.md`.
+
+Limites : paquet témoin et configuration effective testés, pas d’installateur
+complet construit dans ce sous-lot ; construction/recette finale et typage sur
+assemblage sous responsabilité COORD. Le test historique `formats-tiers.test.ts`
+énumérant les sources extraResources est repris par COORD, hors attribution
+PACK, sans retrait des exclusions. Revue indépendante du commit final requise.
