@@ -1,0 +1,21 @@
+Project OS — composant de lecture Access
+
+Jackcess 5.0.3 — Apache License 2.0
+Copyright (c) 2005–2008 Health Market Science, Inc.
+Copyright (c) 2010–2026 James Ahlborn
+Copyright (c) 2025 Markus Spann
+https://jackcess.sourceforge.io/
+Texte intégral : LICENSE-2.0.txt dans ce dossier.
+
+Binaire Maven Central officiel inchangé ; source correspondante :
+https://repo.maven.apache.org/maven2/com/healthmarketscience/jackcess/jackcess/5.0.3/jackcess-5.0.3-sources.jar
+SHA256 source : 2c2b38ff15a6a2f8446fa86d6158a05d5a85614b16ab8e2105bdd11e132fd325
+Le JAR ne distribue pas de fichier NOTICE distinct. Les avis de copyright ci-dessus
+sont relevés dans les fichiers source. Aucune dépendance facultative Apache POI,
+aucun module de chiffrement ni pilote JDBC/ODBC n’est embarqué.
+
+project-os-access.jar : passerelle Project OS, construite depuis
+scripts/access/ProjectOsAccess.java. Aucun corpus de test Project OS livré. Les bases vides techniques internes
+empty*.mdb/accdb du JAR officiel sont conservées sans modification.
+Java n’est pas distribué avec ce composant. Un Java 21 ou plus récent installé sur
+le poste est requis ; sa licence reste celle de sa propre distribution.

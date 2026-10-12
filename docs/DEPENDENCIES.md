@@ -91,3 +91,30 @@ propriétaire). **À écarter** : `xlsx` publié sur npm (0.18.5, failles « hig
 | Transcription locale (UC-31) | **Adopté (CH-58/CH-T, 2026-10-10)** : sherpa-onnx `sherpa-onnx-node` 1.13.8 + `sherpa-onnx-win-x64` (Apache-2.0) + ONNX Runtime (MIT) + modèle Whisper « small » int8 (MIT) + VAD Silero (MIT) — embarqués dans l'installateur (`resources/engine/`, modèles téléchargés par `scripts/fetch-local-stt.mjs`, sha256 épinglés) ; candidat écarté : whisper.cpp (MIT) | ~400 Mo dans l'installateur ; processus de travail isolé ; aucun réseau ; qualité/vitesse en français à constater en recette (R-34) |
 | Diagramme de Gantt avancé | SVAR React Gantt (MIT ; édition PRO payante), frappe-gantt (MIT), dhtmlx-gantt (MIT depuis la 10.x, « Community Edition » ; édition PRO payante ; export par un service en ligne à ne pas utiliser) — inventaire du 2026-10-05 | Vue planning actuelle sans dépendance ; besoin à décider (U4) |
 | Archive de sauvegarde (UC-03) | **Aucune dépendance adoptée** : moteur ZIP en flux sur `node:zlib` (`modules/backup/stream-zip.ts`, chantier A, relance du 2026-09-26) ; `util/zip.ts` réservé aux petits fichiers Office (réponse A-7) | ZIP64 pris en charge (au-delà de 4 Gio ou de 65 535 fichiers), mémoire bornée ; anciennes archives (sans ZIP64) toujours lues |
+
+## Lecteur Access — revue du 2026-10-12
+
+Jackcess **5.0.3**, Apache-2.0, JAR officiel Maven Central inchangé (1 383 603 octets),
+est le composant facultatif retenu pour lire les tables locales MDB/ACCDB. Java 21+
+est installé séparément sur le poste, jamais distribué avec Project OS. Aucune
+dépendance Java facultative n’est incluse : pas de POI, pilote JDBC/ODBC, UCanAccess
+ni module de déchiffrement. La passerelle borne les entrées/sorties, refuse les tables
+liées et les expressions ; les colonnes non prises en charge restent explicites.
+
+Alternatives écartées : UCanAccess ajouterait SQL et un moteur HSQLDB inutile pour
+l’import de tables ; Microsoft ACE exige Windows et une installation distincte.
+Jackcess a été testé sur MDB 2000/2003 et ACCDB 2007/2010/2019 synthétiques, avec
+valeurs typées et témoins de tables liées. Cela ne qualifie pas toute base Access.
+
+Préparation explicite : `npm run prepare:access` (JDK 21+, réseau Maven Central
+uniquement pour le premier téléchargement). Le script épingle SHA256 moteur/source
+dans les notices, compile la seule passerelle puis teste réellement MDB et ACCDB
+avant de remplacer le composant précédent. `npm run licenses` et le contrôle du
+paquet vérifient les empreintes et avis sous `build/access` / `resources/access`.
+Les textes complets sont livrés à côté des JAR. La dépendance est hors du bundle JS
+et du graphe npm : le contrôle spécifique complète le contrôle npm existant.
+
+Composant non préparé ou Java absent : import Access indisponible, affiché comme tel
+par le diagnostic de capacité. Aucun téléchargement ni installation à l’import.
+Les bases vides techniques du JAR officiel sont conservées ; aucun corpus Project OS
+ni générateur de fixture n’est embarqué. Essais Windows encore non réalisés.
