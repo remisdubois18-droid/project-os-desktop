@@ -4,13 +4,14 @@
  */
 import type { AuditEvent, AuditFacets, AuditIntegrity, AuditPage } from '../../../core/contracts/api/backup';
 import type { Change } from '../../../core/contracts/entities';
-import { toCsv } from '../../../core/domain/csv';
+import { CSV_BOM, csvLines } from '../../../core/domain/csv';
 import { journalActionText } from '../../../core/journal/action-labels';
 import type { Db } from '../../db/sqlite';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { retiredStationEventRanges } from '../sync/station';
 import { readMigrations } from './archive';
+import { throwIfAborted, type RunControl } from './operation';
 import { expectedSchemaObjects, type MigrationsModule, type SchemaObject } from './schema';
 
 /** Genres d'éléments dont le sujet affiché est le résumé du module (demandes K-1, M-1). */
@@ -356,31 +357,51 @@ export class AuditService {
     };
   }
 
+  /**
+   * CSV en flux (CH-100) : BOM, en-tête puis lignes émises par lots de 500 — jamais le document
+   * entier en une seule chaîne. Chaque morceau est une suite complète de lignes `\r\n` : la
+   * concaténation des morceaux est octet-pour-octet le `toCsv` historique (même échappement
+   * `csvCell`, même BOM, même séparateur). `ctl` : vérifié entre deux lots (annulation → erreur
+   * en amont, fichier temporaire supprimé par l'appelant). Rend le nombre de lignes écrites.
+   */
+  streamCsv(f: AuditFilters, emit: (chunk: string) => void, ctl?: RunControl): number {
+    emit(CSV_BOM + csvLines([CSV_HEADER]));
+    let rows = 0;
+    for (const batch of this.all(f)) {
+      emit(csvLines(batch.map((e) => csvRow(e))));
+      rows += batch.length;
+      throwIfAborted(ctl);
+    }
+    return rows;
+  }
+
   /** Contenu CSV de tous les événements filtrés (colonnes documentées dans la fiche du chantier A). */
   csv(f: AuditFilters): { content: string; rows: number } {
-    // Action : libellé de l'écran du journal (EC-59) ; le code d'origine reste dans la dernière colonne, pour l'analyse.
-    const header = ['N°', 'Date (UTC)', 'Auteur', 'Projet', 'Genre', 'Type d’objet', 'Élément', 'Action', 'Changements', 'Données', 'Identifiant de l’élément', 'Code de l’action'];
-    const rows: unknown[][] = [];
-    for (const batch of this.all(f)) {
-      for (const e of batch) {
-        rows.push([
-          e.seq,
-          e.at,
-          e.actorName ?? '',
-          e.projectName ?? '',
-          ENTITY_KIND_LABELS[e.entityKind] ?? e.entityKind,
-          e.itemTypeKey ?? '',
-          e.subject,
-          journalActionText(e.action, e.entityKind),
-          e.changes.map((c) => `${c.field} : ${fmt(c.before)} → ${fmt(c.after)}`).join(' ; '),
-          e.data === null ? '' : JSON.stringify(e.data),
-          e.entityId,
-          e.action,
-        ]);
-      }
-    }
-    return { content: toCsv(header, rows), rows: rows.length };
+    const parts: string[] = [];
+    const rows = this.streamCsv(f, (c) => parts.push(c));
+    return { content: parts.join(''), rows };
   }
+}
+
+/** En-tête des colonnes du CSV du journal (ordre documenté dans la fiche du chantier A, EC-59). */
+const CSV_HEADER = ['N°', 'Date (UTC)', 'Auteur', 'Projet', 'Genre', 'Type d’objet', 'Élément', 'Action', 'Changements', 'Données', 'Identifiant de l’élément', 'Code de l’action'];
+
+/** Une ligne CSV d'un événement : libellé d'action de l'écran (EC-59), code d'origine en dernière colonne. */
+function csvRow(e: AuditEvent): unknown[] {
+  return [
+    e.seq,
+    e.at,
+    e.actorName ?? '',
+    e.projectName ?? '',
+    ENTITY_KIND_LABELS[e.entityKind] ?? e.entityKind,
+    e.itemTypeKey ?? '',
+    e.subject,
+    journalActionText(e.action, e.entityKind),
+    e.changes.map((c) => `${c.field} : ${fmt(c.before)} → ${fmt(c.after)}`).join(' ; '),
+    e.data === null ? '' : JSON.stringify(e.data),
+    e.entityId,
+    e.action,
+  ];
 }
 
 function fmt(v: unknown): string {
