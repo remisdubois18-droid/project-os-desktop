@@ -2,17 +2,25 @@
  * Export lisible de toutes les données de l'espace (UC-03, D-02 « quitter l'outil avec ses données »),
  * format JSON « project-os/export » v1, documenté dans le fichier lui-même (clé `documentation`) et dans
  * docs/chantiers/A-resilience.md. Lecture par les services du noyau ; aucune écriture dans l'espace.
+ *
+ * CH-100 (levée de la limite CH-85) : le document est sérialisé **au fil de l'eau** dans l'enveloppe
+ * POSENC — chaque section est écrite élément par élément, jamais le document entier en un seul tampon
+ * mémoire. La sortie produite est octet-pour-octet la forme `JSON.stringify(doc, null, 2)` de l'écriture
+ * en mémoire historique (mêmes clés, même ordre, même indentation 2) : les lecteurs existants
+ * (`decryptPayload`, tests, consommateurs tiers) restent compatibles.
  */
 import { createHash } from 'node:crypto';
 import { statSync } from 'node:fs';
 import type { ExportResult } from '../../../core/contracts/api/backup';
-import type { HistoryEvent } from '../../../core/contracts/entities';
+import type { Change, HistoryEvent, Item, Link, LinkEnd, MethodVersionRecord, Project, Proposal } from '../../../core/contracts/entities';
+import type { StateCategory } from '../../../core/contracts/method';
 import type { WorkspaceSession } from '../../workspace/session';
 import { quoteIdent } from '../../db/sqlite';
-import { writeExportFile, type ExportTarget } from '../../util/export-target';
-import { buildExportAnonymizer } from './anonymize';
+import { streamExportFile, type ExportTarget, type ExportWritten } from '../../util/export-target';
+import { parseJson } from '../../util/json';
+import { buildExportAnonymizer, type ExportAnonymizer } from './anonymize';
 import { listManagedFiles } from './archive';
-import { encryptPayload } from './crypto';
+import { PosencEncryptor, PosencSink, type PosencKind } from './crypto';
 import { throwIfAborted, yieldToLoop, type RunControl } from './operation';
 import { readRangeChunks } from './stream-zip';
 
@@ -38,26 +46,373 @@ const STRUCTURED_TABLES = new Set(['method_versions', 'projects', 'items', 'link
 
 type TableDump = { name: string; columns: string[]; rows: Record<string, unknown>[] };
 
+/**
+ * Section « tables ligne à ligne » du document : `rows` est un itérable — paresseux (pages SQL)
+ * pour l'export complet, matérialisé pour l'export anonymisé dont l'annuaire balaie tout.
+ */
+interface TableSection {
+  name: string;
+  columns: string[];
+  rows: Iterable<Record<string, unknown>>;
+}
+
+/** Noms des tables de l'espace hors sections structurées (tables virtuelles et shadow exclues plus bas). */
+function listOtherTableMeta(s: WorkspaceSession): { name: string; sql: string | null }[] {
+  return s.db.all<{ name: string; sql: string | null }>("SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY name");
+}
+
+const isShadow = (all: { name: string; sql: string | null }[], name: string): boolean => {
+  const virtual = all.filter((t) => /^\s*CREATE\s+VIRTUAL\s+TABLE/i.test(t.sql ?? '')).map((t) => t.name);
+  return virtual.some((v) => name === v || name.startsWith(`${v}_`));
+};
+
+/** Une ligne de table exportée : contenu binaire en `{ base64 }`, autres valeurs telles qu'enregistrées. */
+const toDumpRow = (columns: string[], row: Record<string, unknown>): Record<string, unknown> => {
+  const out: Record<string, unknown> = {};
+  for (const c of columns) {
+    const v = row[c];
+    out[c] = v instanceof Uint8Array ? { base64: Buffer.from(v).toString('base64') } : v;
+  }
+  return out;
+};
+
 /** Tables de l'espace hors sections structurées : tables virtuelles et tables internes de SQLite exclues. */
 function otherTables(s: WorkspaceSession): TableDump[] {
-  const all = s.db.all<{ name: string; sql: string | null }>("SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY name");
-  const virtual = all.filter((t) => /^\s*CREATE\s+VIRTUAL\s+TABLE/i.test(t.sql ?? '')).map((t) => t.name);
-  const shadow = (name: string) => virtual.some((v) => name === v || name.startsWith(`${v}_`));
+  const all = listOtherTableMeta(s);
   return all
-    .filter((t) => !STRUCTURED_TABLES.has(t.name) && !shadow(t.name))
+    .filter((t) => !STRUCTURED_TABLES.has(t.name) && !isShadow(all, t.name))
     .map((t) => {
       const quoted = quoteIdent(t.name);
       const columns = s.db.all<{ name: string }>(`PRAGMA table_info(${quoted})`).map((c) => c.name);
-      const rows = s.db.all<Record<string, unknown>>(`SELECT * FROM ${quoted} ORDER BY rowid`).map((row) => {
-        const out: Record<string, unknown> = {};
-        for (const c of columns) {
-          const v = row[c];
-          out[c] = v instanceof Uint8Array ? { base64: Buffer.from(v).toString('base64') } : v;
-        }
-        return out;
-      });
+      const rows = s.db.all<Record<string, unknown>>(`SELECT * FROM ${quoted} ORDER BY rowid`).map((row) => toDumpRow(columns, row));
       return { name: t.name, columns, rows };
     });
+}
+
+/** Taille d'une page de lignes lues par table (export en flux : mémoire bornée à une page). */
+const TABLE_ROW_PAGE = 500;
+
+/**
+ * Variante en flux de `otherTables` : même ordre (nom de table, `rowid`), mêmes lignes transformées,
+ * mais chaque table rend ses lignes par pages de `TABLE_ROW_PAGE` — jamais une table entière en mémoire.
+ */
+function* otherTablesStreaming(s: WorkspaceSession): Generator<TableSection> {
+  const all = listOtherTableMeta(s);
+  for (const t of all) {
+    if (STRUCTURED_TABLES.has(t.name) || isShadow(all, t.name)) continue;
+    const quoted = quoteIdent(t.name);
+    const columns = s.db.all<{ name: string }>(`PRAGMA table_info(${quoted})`).map((c) => c.name);
+    const rows = function* (): Generator<Record<string, unknown>> {
+      for (let offset = 0; ; offset += TABLE_ROW_PAGE) {
+        const page = s.db.all<Record<string, unknown>>(`SELECT * FROM ${quoted} ORDER BY rowid LIMIT ? OFFSET ?`, TABLE_ROW_PAGE, offset);
+        for (const row of page) yield toDumpRow(columns, row);
+        if (page.length < TABLE_ROW_PAGE) return;
+      }
+    };
+    yield { name: t.name, columns, rows: rows() };
+  }
+}
+
+/* ------------------------------------------------------------------ événements en flux (ordre seq) */
+
+/**
+ * Miroir de `toEvent`/`withEnd` (`modules/core/history.ts`) appliqué à une lecture **ascendante**
+ * paginée : `history.list` ne sert que `seq` décroissant alors que le document exige l'ordre `seq`
+ * croissant — la pagination directe borne la mémoire à une page au lieu de tout matérialiser.
+ * Toute évolution de la forme d'un événement doit être répercutée des deux côtés (verrouillée par
+ * l'essai qui compare chaque événement du flux à `history.list`).
+ */
+interface EventRow {
+  seq: number;
+  id: string;
+  at: string;
+  actor_id: string | null;
+  actor_name: string | null;
+  project_id: string | null;
+  entity_kind: string;
+  entity_id: string;
+  action: string;
+  changes: string;
+  data: string | null;
+  correlation_id: string | null;
+}
+
+interface LinkEndRow {
+  item_id: string;
+  project_id: string;
+  ref: string | null;
+  title: string | null;
+  state_label: string | null;
+  category: string | null;
+  deleted: number | null;
+  computed_at: string | null;
+}
+
+const toLinkEnd = (r: LinkEndRow): LinkEnd => ({
+  itemId: r.item_id,
+  projectId: r.project_id,
+  ref: r.ref ?? '',
+  title: r.title ?? '',
+  stateLabel: r.state_label,
+  category: (r.category ?? null) as StateCategory | null,
+  deleted: r.deleted === 1,
+  computedAt: r.computed_at ?? '',
+});
+
+/** `HistoryService.withEnd`, à l'identique : extrémité `link_ends` jointe au détail d'un lien. */
+function withLinkEnd(s: WorkspaceSession, ev: HistoryEvent): HistoryEvent {
+  if (ev.entityKind !== 'link' || !ev.data || typeof ev.data !== 'object') return ev;
+  const data = ev.data as Record<string, unknown> & { toId?: unknown; toEnd?: unknown };
+  if (typeof data.toId !== 'string' || data.toEnd !== undefined) return ev;
+  const r = s.db.get<LinkEndRow>(
+    `SELECT e.item_id, e.project_id, e.ref, e.title, e.state_label, e.category, e.deleted, e.computed_at
+     FROM link_ends e
+     WHERE e.link_id = ? AND e.item_id = ? AND NOT EXISTS (SELECT 1 FROM items i WHERE i.id = e.item_id)
+     LIMIT 1`,
+    ev.entityId,
+    data.toId,
+  );
+  return r ? { ...ev, data: { ...data, toEnd: toLinkEnd(r) } } : ev;
+}
+
+/** Événements dans l'ordre `seq` croissant, par pages — mêmes valeurs que `history.list` renversé. */
+function* eventsAsc(s: WorkspaceSession, pageSize = 1000): Generator<HistoryEvent> {
+  for (let after = 0; ; ) {
+    const page = s.db.all<EventRow>('SELECT * FROM events WHERE seq > ? ORDER BY seq LIMIT ?', after, pageSize);
+    for (const r of page) {
+      yield withLinkEnd(s, {
+        seq: Number(r.seq),
+        id: r.id,
+        at: r.at,
+        actorId: r.actor_id,
+        actorName: r.actor_name,
+        projectId: r.project_id,
+        entityKind: r.entity_kind,
+        entityId: r.entity_id,
+        action: r.action,
+        changes: parseJson<Change[]>(r.changes, []),
+        data: parseJson<unknown>(r.data, null),
+        correlationId: r.correlation_id,
+      });
+    }
+    if (page.length < pageSize) return;
+    after = page[page.length - 1]!.seq;
+  }
+}
+
+/* ------------------------------------------------------------------ écriture en flux */
+
+/** Émetteur de fragments texte du document (JSON ou CSV). */
+export type TextEmit = (chunk: string) => void;
+
+/**
+ * Tampon de sortie texte → blocs d'écriture : borne la mémoire à ~256 Kio et évite un appel
+ * système par élément — les fragments arrivent par ligne ou par objet, parfois très petits.
+ */
+const EMIT_FLUSH_BYTES = 256 * 1024;
+
+class BufferedEmit {
+  private chunks: string[] = [];
+  private size = 0;
+
+  constructor(private readonly out: (b: Buffer) => void) {}
+
+  write(s: string): void {
+    this.chunks.push(s);
+    this.size += s.length;
+    if (this.size >= EMIT_FLUSH_BYTES) this.flush();
+  }
+
+  flush(): void {
+    if (this.size === 0) return;
+    const b = Buffer.from(this.chunks.join(''), 'utf8');
+    this.chunks = [];
+    this.size = 0;
+    this.out(b);
+  }
+}
+
+/**
+ * Écrit un export texte chiffré **en flux** (enveloppe POSENC `kind`, jamais de clair sur disque) :
+ * puits `PosencSink` sur le temporaire de `streamExportFile`, `produce` émet le contenu par
+ * fragments, puis le bloc authentifié terminal et la synchronisation disque concluent. Interrompu
+ * (annulation, erreur) : le temporaire est supprimé par `streamExportFile`, rien de partiel ne
+ * subsiste à la destination.
+ */
+export async function writePosencExport(
+  target: ExportTarget,
+  kind: PosencKind,
+  password: string,
+  failure: string,
+  produce: (emit: TextEmit) => void | Promise<void>,
+): Promise<ExportWritten> {
+  return streamExportFile(target, failure, async (temp) => {
+    const sink = new PosencSink(temp, new PosencEncryptor({ kind, password }));
+    const out = new BufferedEmit((b) => sink.write(b));
+    try {
+      await produce((s) => out.write(s));
+      out.flush();
+      sink.finish();
+      sink.fsync();
+    } finally {
+      sink.close();
+    }
+  });
+}
+
+/* ------------------------------------------------------------------ sérialiseur JSON en flux */
+
+/** `JSON.stringify(v, null, 2)` dont les lignes après la première portent `prefix` (indentation courante). */
+const jsonAt = (v: unknown, prefix: string): string => (JSON.stringify(v, null, 2) ?? 'null').split('\n').join(`\n${prefix}`);
+
+/** `"name": valeur` à l'indentation courante ; `trailingComma` ajoute la virgule de séparation. */
+function emitProp(emit: TextEmit, indent: string, name: string, v: unknown, trailingComma: boolean): void {
+  emit(`${indent}${JSON.stringify(name)}: ${jsonAt(v, indent)}`);
+  if (trailingComma) emit(',');
+}
+
+/**
+ * `[ … ]` avec éléments sérialisés un à un, dans l'ordre de l'itérable — forme identique à
+ * `JSON.stringify` (virgule et retour à la ligne par élément, `[]` quand vide). `tick` rend la
+ * main et vérifie l'annulation tous les 64 éléments. Rend le nombre d'éléments écrits.
+ */
+async function emitArray<T>(
+  emit: TextEmit,
+  indent: string,
+  elements: Iterable<T>,
+  transform: (e: T) => unknown,
+  tick: () => Promise<void>,
+): Promise<number> {
+  const inner = `${indent}  `;
+  emit('[');
+  let n = 0;
+  for (const e of elements) {
+    emit(n === 0 ? '\n' : ',\n');
+    emit(inner + jsonAt(transform(e), inner));
+    n++;
+    if ((n & 63) === 0) await tick();
+  }
+  emit(n === 0 ? ']' : `\n${indent}]`);
+  return n;
+}
+
+/**
+ * Section `tables` : chaque objet `{name, columns, rows}` est écrit champ par champ et ses lignes
+ * une à une — une grosse table ne matérialise jamais sa forme JSON complète.
+ */
+async function emitTables(
+  emit: TextEmit,
+  indent: string,
+  tables: Iterable<TableSection>,
+  transform: (e: any) => any,
+  tick: () => Promise<void>,
+): Promise<number> {
+  const inner = `${indent}  `;
+  const propIndent = `${inner}  `;
+  emit('[');
+  let n = 0;
+  for (const t of tables) {
+    emit(n === 0 ? '\n' : ',\n');
+    emit(`${inner}{`);
+    emit(`\n${propIndent}"name": ${JSON.stringify(transform(t.name))},`);
+    emit(`\n${propIndent}"columns": ${jsonAt(transform(t.columns), propIndent)},`);
+    emit(`\n${propIndent}"rows": `);
+    await emitArray(emit, propIndent, t.rows, transform, tick);
+    emit(`\n${inner}}`);
+    n++;
+    if ((n & 63) === 0) await tick();
+  }
+  emit(n === 0 ? ']' : `\n${indent}]`);
+  return n;
+}
+
+/** Sections ordonnées du document `project-os/export` (ordre fixe du format, documenté). */
+interface ExportSections {
+  methods: Iterable<MethodVersionRecord>;
+  projects: Iterable<Project>;
+  items: Iterable<Item>;
+  links: Iterable<Link>;
+  proposals: Iterable<Proposal>;
+  events: Iterable<HistoryEvent>;
+  files: { path: string; size: number; sha256: string }[];
+  tables: Iterable<TableSection>;
+}
+
+/**
+ * Écrit le document `project-os/export` v1 dans `emit`, octet-pour-octet à la forme
+ * `JSON.stringify(doc, null, 2)` : en-tête scalaire, `documentation`, `workspace`, puis les
+ * sections ordonnées — `methods`, `projects`, `items`, `links`, `proposals`, `events`, `files`,
+ * `tables` — et `anonymized` en dernier quand l'export est anonymisé (EC-61 bis). `transform`
+ * applique le pseudonymage par élément ; identité sinon.
+ */
+async function writeExportDocument(
+  emit: TextEmit,
+  s: WorkspaceSession,
+  doc: {
+    exportedAt: string;
+    documentation: Record<string, unknown>;
+    anonymized: boolean;
+    sections: ExportSections;
+  },
+  transform: (e: any) => any,
+  ctl: RunControl | undefined,
+): Promise<ExportResult['counts']> {
+  const i1 = '  ';
+  const tick = async () => {
+    await yieldToLoop();
+    throwIfAborted(ctl);
+  };
+  const counts: ExportResult['counts'] = { methods: 0, projects: 0, items: 0, links: 0, proposals: 0, events: 0, files: 0, tables: 0 };
+  emit('{\n');
+  emitProp(emit, i1, 'format', EXPORT_FORMAT, true);
+  emit('\n');
+  emitProp(emit, i1, 'formatVersion', EXPORT_FORMAT_VERSION, true);
+  emit('\n');
+  emitProp(emit, i1, 'exportedAt', doc.exportedAt, true);
+  emit('\n');
+  emitProp(emit, i1, 'exportedBy', transform(s.actor), true);
+  emit('\n');
+  emitProp(emit, i1, 'appVersion', s.appVersion, true);
+  emit('\n');
+  emitProp(emit, i1, 'documentation', transform(doc.documentation), true);
+  emit('\n');
+  emitProp(emit, i1, 'workspace', transform({
+    id: s.info.id,
+    name: s.info.name,
+    createdAt: s.info.createdAt,
+    formatVersion: s.info.formatVersion,
+    modules: s.info.modules,
+  }), true);
+  emit('\n');
+  emit(`${i1}"methods": `);
+  counts.methods = await emitArray(emit, i1, doc.sections.methods, transform, tick);
+  emit(',\n');
+  emit(`${i1}"projects": `);
+  counts.projects = await emitArray(emit, i1, doc.sections.projects, transform, tick);
+  emit(',\n');
+  emit(`${i1}"items": `);
+  counts.items = await emitArray(emit, i1, doc.sections.items, transform, tick);
+  emit(',\n');
+  emit(`${i1}"links": `);
+  counts.links = await emitArray(emit, i1, doc.sections.links, transform, tick);
+  emit(',\n');
+  emit(`${i1}"proposals": `);
+  counts.proposals = await emitArray(emit, i1, doc.sections.proposals, transform, tick);
+  emit(',\n');
+  emit(`${i1}"events": `);
+  counts.events = await emitArray(emit, i1, doc.sections.events, transform, tick);
+  emit(',\n');
+  emit(`${i1}"files": `);
+  counts.files = await emitArray(emit, i1, doc.sections.files, transform, tick);
+  emit(',\n');
+  emit(`${i1}"tables": `);
+  counts.tables = await emitTables(emit, i1, doc.sections.tables, transform, tick);
+  if (doc.anonymized) {
+    emit(',\n');
+    emit(`${i1}"anonymized": true`);
+  }
+  emit('\n}');
+  return counts;
 }
 
 /**
@@ -72,6 +427,15 @@ const ANONYMIZATION_DOC =
  * l'espace ; remplacement atomique seulement s'il a été confirmé, `CONFLICT` sinon).
  * `privacy.anonymizeOthers` (EC-61 bis) : anonymise les données personnelles des autres comptes dans le
  * document seul — jamais d'écriture dans l'espace.
+ *
+ * Écriture en flux (CH-100) : le JSON est produit élément par élément dans l'enveloppe POSENC du
+ * temporaire — le document entier n'existe jamais en mémoire ni en clair sur disque. Deux sources
+ * selon l'option :
+ * - export complet : itérateurs paresseux (pages SQL `seq`/`rowid`, listes par projet) — mémoire
+ *   bornée à une page et à un élément sérialisé ;
+ * - export anonymisé : l'annuaire des pseudonymes balaie par construction toutes les données —
+ *   les sections sont donc lues entièrement (volume des données de l'espace), mais jamais la
+ *   chaîne du document ni son double chiffré ne sont matérialisés.
  */
 export async function exportData(
   s: WorkspaceSession,
@@ -83,18 +447,6 @@ export async function exportData(
 ): Promise<ExportResult> {
   const methods = s.methods.list({ includeDrafts: true }).map((m) => s.methods.get(m.key, m.version));
   const projects = s.projects.list().map(({ counts: _c, methodName: _m, ...p }) => p);
-  const items = projects.flatMap((p) => s.items.list({ projectId: p.id, includeDeleted: true }));
-  const links = projects.flatMap((p) => s.links.list({ projectId: p.id }));
-  const proposals = projects.flatMap((p) => s.proposals.list({ projectId: p.id }));
-  const events: HistoryEvent[] = [];
-  for (let before: number | undefined; ; ) {
-    const page = s.history.list({ limit: 1000, beforeSeq: before });
-    events.push(...page);
-    if (page.length < 1000) break;
-    before = page[page.length - 1]!.seq;
-  }
-  events.reverse();
-  const tables = otherTables(s);
   // Inventaire des fichiers : empreintes calculées par blocs (mémoire bornée), en rendant la main entre deux blocs.
   const files: { path: string; size: number; sha256: string }[] = [];
   const managed = listManagedFiles(s.info.directory).map((f) => ({ ...f, size: statSync(f.abs).size }));
@@ -111,50 +463,67 @@ export async function exportData(
     }
     files.push({ path: f.rel, size: f.size, sha256: h.digest('hex') });
   }
-  // EC-61 bis : pseudonymage déterministe des autres comptes, calculé sur les données lues puis appliqué
-  // au document entier ; l'espace n'est jamais modifié.
-  const anonymizer = privacy?.anonymizeOthers ? buildExportAnonymizer(s, { methods, projects, items, links, proposals, events, tables }) : null;
-  const anonymized = anonymizer !== null;
-  const doc = {
-    format: EXPORT_FORMAT,
-    formatVersion: EXPORT_FORMAT_VERSION,
-    exportedAt: s.now(),
-    exportedBy: s.actor,
-    appVersion: s.appVersion,
-    documentation: DOCUMENTATION,
-    workspace: { id: s.info.id, name: s.info.name, createdAt: s.info.createdAt, formatVersion: s.info.formatVersion, modules: s.info.modules },
-    methods,
-    projects,
-    items,
-    links,
-    proposals,
-    events,
-    files,
-    tables,
-  };
-  const out = anonymizer
-    ? anonymizer.deep({ ...doc, anonymized: true, documentation: { ...DOCUMENTATION, anonymization: ANONYMIZATION_DOC } })
-    : doc;
-  // Écriture commune des exports (R-41) : création, ou remplacement atomique confirmé ; rien de partiel.
-  // Enveloppe POSENC `kind: 'export'` (SEC-01) : le JSON en clair n'existe qu'en mémoire, jamais sur
-  // disque — le temporaire intermédiaire de `writeExportFile` est lui-même chiffré.
-  const payload = encryptPayload('export', encryption.password, Buffer.from(JSON.stringify(out, null, 2), 'utf8'));
-  const written = writeExportFile(target, payload, 'Impossible d’écrire l’export à l’emplacement choisi.');
+  // EC-61 bis : l'annuaire des pseudonymes exige le balayage complet des données lues — les sections
+  // sont alors matérialisées (volume des données, jamais le document sérialisé).
+  const anonymize = privacy?.anonymizeOthers === true;
+  let anonymizer: ExportAnonymizer | null = null;
+  let sections: ExportSections;
+  if (anonymize) {
+    const items = projects.flatMap((p) => s.items.list({ projectId: p.id, includeDeleted: true }));
+    const links = projects.flatMap((p) => s.links.list({ projectId: p.id }));
+    const proposals = projects.flatMap((p) => s.proposals.list({ projectId: p.id }));
+    const events: HistoryEvent[] = [];
+    for (let before: number | undefined; ; ) {
+      const page = s.history.list({ limit: 1000, beforeSeq: before });
+      events.push(...page);
+      if (page.length < 1000) break;
+      before = page[page.length - 1]!.seq;
+    }
+    events.reverse();
+    const tables = otherTables(s);
+    anonymizer = buildExportAnonymizer(s, { methods, projects, items, links, proposals, events, tables });
+    sections = { methods, projects, items, links, proposals, events, files, tables };
+  } else {
+    sections = {
+      methods,
+      projects,
+      items: (function* () {
+        for (const p of projects) yield* s.items.list({ projectId: p.id, includeDeleted: true });
+      })(),
+      links: (function* () {
+        for (const p of projects) yield* s.links.list({ projectId: p.id });
+      })(),
+      proposals: (function* () {
+        for (const p of projects) yield* s.proposals.list({ projectId: p.id });
+      })(),
+      events: eventsAsc(s),
+      files,
+      tables: otherTablesStreaming(s),
+    };
+  }
+  const transform = anonymizer ? (anonymizer.deep as (e: any) => any) : ((e: unknown) => e as any);
+  // Comptes par section : éléments effectivement émis pendant l'écriture en flux.
+  let counts: ExportResult['counts'] = { methods: 0, projects: 0, items: 0, links: 0, proposals: 0, events: 0, files: 0, tables: 0 };
+  const written = await writePosencExport(target, 'export', encryption.password, 'Impossible d’écrire l’export à l’emplacement choisi.', async (emit) => {
+    counts = await writeExportDocument(
+      emit,
+      s,
+      {
+        exportedAt: s.now(),
+        documentation: anonymize ? { ...DOCUMENTATION, anonymization: ANONYMIZATION_DOC } : DOCUMENTATION,
+        anonymized: anonymizer !== null,
+        sections,
+      },
+      transform,
+      ctl,
+    );
+  });
   return {
     path: written.path,
     size: written.size,
     encrypted: true,
     replaced: written.replaced,
-    anonymized,
-    counts: {
-      methods: methods.length,
-      projects: projects.length,
-      items: items.length,
-      links: links.length,
-      proposals: proposals.length,
-      events: events.length,
-      files: files.length,
-      tables: tables.length,
-    },
+    anonymized: anonymizer !== null,
+    counts,
   };
 }
