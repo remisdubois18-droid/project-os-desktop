@@ -3,7 +3,7 @@
  * verrou d'un autre poste repris seulement sur confirmation qui cite ce verrou (poste et date), jamais s'il a changé ;
  * instance vivante du même poste jamais reprise ; chemins réseau reconnus sans rien refuser.
  */
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -42,7 +42,7 @@ describe('verrou d’un autre poste (EC-24)', () => {
     writeFileSync(path, JSON.stringify(foreign));
     const lock = WorkspaceLock.acquire(path, '0.5.0', NOW, { user: 'Alex', takeOver: { host: foreign.host, since: foreign.since } });
     expect(lock.takenOver).toEqual(foreign);
-    expect(JSON.parse(readFileSync(path, 'utf8'))).toMatchObject({ host: hostname(), user: 'Alex', since: NOW, pid: process.pid });
+    expect(JSON.parse(readFileSync(join(path, readdirSync(path)[0]!), 'utf8'))).toMatchObject({ host: hostname(), user: 'Alex', since: NOW, pid: process.pid });
     lock.release();
     expect(existsSync(path)).toBe(false);
   });
@@ -80,9 +80,10 @@ describe('verrou du même poste (comportement inchangé)', () => {
     );
   });
 
-  it('verrou illisible : considéré comme orphelin', () => {
+  it('verrou illisible : conservé, reprise automatique refusée', () => {
     writeFileSync(path, '{pas du json');
-    WorkspaceLock.acquire(path, '0.5.0', NOW).release();
+    expect(() => WorkspaceLock.acquire(path, '0.5.0', NOW)).toThrow(/incomplet ou illisible/);
+    expect(readFileSync(path, 'utf8')).toBe('{pas du json');
   });
 });
 

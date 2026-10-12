@@ -3,7 +3,7 @@
  * confirmation qui cite le verrou affiché ; la reprise est tracée dans l'historique de l'espace ; un espace local
  * n'est pas signalé comme rangé dans un dossier réseau.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -43,7 +43,7 @@ describe('reprise d’un espace ouvert sur un autre poste (EC-24)', () => {
 
     const info = await app.call('workspace.open', { directory: wsDir, takeOverLock: { host: foreign.host, since: foreign.since } });
     expect(info).toMatchObject({ name: 'Espace partagé', networkShare: false });
-    expect(JSON.parse(readFileSync(join(wsDir, '.project-os.lock'), 'utf8'))).toMatchObject({ host: hostname(), user: 'Testeur' });
+    expect(JSON.parse(readFileSync(join(join(wsDir, '.project-os.lock'), readdirSync(join(wsDir, '.project-os.lock'))[0]!), 'utf8'))).toMatchObject({ host: hostname(), user: 'Testeur' });
     const events = await app.call('history.list', { limit: 50 });
     const takeOver = events.find((e) => e.action === 'lock_taken_over');
     expect(takeOver).toMatchObject({
