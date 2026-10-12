@@ -1135,3 +1135,8 @@ Limite CH-85 levée : `backup.exportData` (JSON `project-os/export`) et `backup.
 - **Paquet final** : `npm run dist:win` → `release/win-unpacked` + `release/Project-OS-Setup-0.8.0.exe` (NSIS `oneClick: false`, Electron 44.7.0), `check-package` vert (625 empreintes de tests/ comparées). `build/installer.nsh` (CH-98) inclus via `electron-builder.yml:52` (`nsis.include`), fichier inchangé depuis `19f665a0`, makensis aurait échoué sinon — le paquet CH-93 est **obsolète** (sans les crochets).
 - **Rejeu empaqueté** (`PROJECT_OS_E2E_EXECUTABLE` = exe frais, log `.git/devin-local/packaged-replay.log`) : **12 réussis / 1 ignoré / 0 échec** — `vault` (coffre DPAPI empaqueté + temporisation), `access`, `access-code` (PIN), `access-consequences*`, `sync`, `sync-conflicts`, `sync-move-leave`, `resilience` (sauvegarde/restauration), `team-setup`, `hosting`. Ignoré : le parcours dev-only de `vault.spec` (saut conditionnel documenté).
 - **Reste non vérifié** : installation NSIS sur une **machine distincte** (humain requis — l'installateur interactif n'a pas été relancé sur ce poste, l'existant serait remplacé) ; recette humaine deux postes.
+
+
+## Corrections après audit indépendant — 2026-10-12
+
+Demande explicite du propriétaire : résoudre les anomalies de l’audit du candidat `6d2fb072`. Branche locale de coordination `codex/corrections-audit-2026-10-12`, aucune publication. Lots actifs DATA (ARCH-001 à 004), IDENTITE (SEC-001, UX-004) et AUDIO (QA-003, SEC-002/003), fiches `CORR-*.md` et transferts inscrits au registre. Revue indépendante de lancement : aucun chevauchement trouvé. Les tests et preuves d’intégration restent à produire ; aucune anomalie n’est déclarée corrigée à ce stade. L’audit original demeure immuable.

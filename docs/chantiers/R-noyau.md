@@ -56,7 +56,7 @@ vérifié ».
 - R5 : `src/core/domain/baselines.ts`, `src/backend/modules/core/baselines.ts`, `src/renderer/features/projects/BaselinesTab.tsx`, `src/core/finance/budget.ts`, `src/backend/modules/finance/service.ts`, `tests/integration/baselines-cost*.test.ts`, `tests/e2e/baselines-cost*.spec.ts`
 - R6 : `src/core/imports/vcard.ts`, `src/core/imports/mpx.ts`, `src/core/imports/mspdi.ts`, `src/core/imports/formats-extra.ts` (nouveaux, non branchés), `src/backend/modules/imports/service.ts`, `src/renderer/features/imports/**`, `tests/unit/imports-*.test.ts`, `tests/integration/imports-*.test.ts`, `tests/e2e/imports-*.spec.ts` (nouveaux fichiers seulement)
 - R7 (après la revue de l'ADR et le contrat) : `src/core/domain/method-validation.ts`, `src/core/studio/simulation.ts`, `src/renderer/features/studio/ViewsPhasesEditor.tsx`, `src/backend/modules/core/phases.ts`, `src/renderer/features/projects/PhasesTab.tsx`, `tests/unit/phase-roles*.test.ts`, `tests/integration/phase-roles*.test.ts`, `tests/e2e/phase-roles*.spec.ts`
-- K-15 (R-9, option a, LIV-20261001-1200-R ; registre : CH-44, réponse R-10) : `src/backend/workspace/session.ts` (ajout seul de `recordedAs?`), `src/backend/modules/core/proposals.ts` (méthodes `recordReplicatedDecision`, `resetReplicatedDecision` seulement), `tests/integration/proposals-point-decision*.test.ts`
+- K-15 (R-9, option a, LIV-20261001-1200-R ; registre : CH-44, réponse R-10) : chemin transféré le 2026-10-12 (voir CORR-DATA/IDENTITE/AUDIO) (ajout seul de `recordedAs?`), `src/backend/modules/core/proposals.ts` (méthodes `recordReplicatedDecision`, `resetReplicatedDecision` seulement), `tests/integration/proposals-point-decision*.test.ts`
 - U-6, U-8 (LIV-20261005-1430-R) : `src/core/contracts/api/portfolio.ts` (ajout seul du champ facultatif `exclusion` de `PortfolioTotal` ; registre : demande R-12)
 - R-12 (b), REP-20261005-1500-R, autorisation bornée : `tests/unit/portfolio.test.ts` (attentes l. 150 et 153 seulement) et `tests/integration/portfolio.test.ts` (attente l. 53 seulement), fichiers de la coordination
 - `docs/chantiers/R-noyau.md`
@@ -1001,3 +1001,7 @@ propriétaire si un jour souhaité, R-03). Aucune validation de cas d'usage n'es
   `tests/qualite/import-mpx.spec.ts` (l. 57-58 « Importer 3 ligne(s) », « 3 créé(s) ») citent les anciens libellés
   et échoueront tant que leurs attentes ne seront pas adaptées par leurs responsables (même traitement que R-13) ;
   `verify` complet à l'assemblage par la coordination (REP-20261007-2300-R-13, point 4).
+
+### 2026-10-12 — Livraison de coordination : corrections de l’audit
+
+Les seules implémentations et chemins énumérés dans les fiches CORR-DATA, CORR-IDENTITE et CORR-AUDIO sont transférés à ces responsables. Les motifs ci-dessus ont été retirés ou précisés pour empêcher une édition concurrente ; les anciens comptes rendus sont historiques. Le reste des fonctions de ce chantier est inchangé. Aucun autre agent actif ne travaille sur les mêmes chemins.

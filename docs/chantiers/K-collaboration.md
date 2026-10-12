@@ -235,9 +235,9 @@ du moment A ; résumé et limites conservées (R-32) ci-dessous.
 ## Fichiers attribués (seuls modifiables)
 
 - `src/core/contracts/api/access.ts` (méthodes `access.*` ; pré-câblé vide)
-- `src/core/access/**` (logique pure : catalogue, portées, décision, préréglages, aperçu)
-- `src/backend/modules/access/**` (migrations `access.NNNN_nom`, service, `guardApi`)
-- `src/renderer/features/access/**` (section « Membres et rôles », choix du compte)
+- chemin transféré le 2026-10-12 (voir CORR-DATA/IDENTITE/AUDIO) (logique pure : catalogue, portées, décision, préréglages, aperçu)
+- chemin transféré le 2026-10-12 (voir CORR-DATA/IDENTITE/AUDIO) (migrations `access.NNNN_nom`, service, `guardApi`)
+- chemin transféré le 2026-10-12 (voir CORR-DATA/IDENTITE/AUDIO) (section « Membres et rôles », choix du compte)
 - `tests/unit/access*.test.ts`, `tests/integration/access*.test.ts`, `tests/e2e/access*.spec.ts`
 - Mission 2 (UC-42) : `src/core/contracts/api/sync.ts` (méthodes `sync.*` ; pré-câblé vide), `src/core/sync/**`,
   `src/backend/sync-server/**`, `src/backend/modules/sync/**` (pré-câblé vide), `src/renderer/features/sync/**`
@@ -256,7 +256,7 @@ du moment A ; résumé et limites conservées (R-32) ci-dessous.
 - Mission MC118 (R-48 « défauts et limites », arbitrages `REP-20261009-2100-K-BALAYAGE-DUREE`,
   `REP-20261009-2100-K-TRANSPORT-FLUX`, `REP-20261009-2230-K-COPIES-PJ-HISTORIQUE`) : en plus des chemins déjà
   attribués (`src/backend/sync-server/**`, `src/backend/modules/sync/**`, `src/core/sync/**`, essais `sync*`
-  ci-dessus, `docs/chantiers/K-collaboration.md`, `src/core/contracts/api/sync.ts`, `src/core/access/**`) —
+  ci-dessus, `docs/chantiers/K-collaboration.md`, `src/core/contracts/api/sync.ts`, chemin transféré le 2026-10-12 (voir CORR-DATA/IDENTITE/AUDIO)) —
   le transport HTTP borné des fournisseurs (ajout `bodyStream`/`sink`, arbitrage TRANSPORT-FLUX) — intégré
   (`80944fcd`) : attribution ponctuelle close, le fichier reste à M,
   `src/backend/modules/extensions/network.ts` (`pinnedFetch`/`httpsFetch` : transport https partagé dont
@@ -264,10 +264,10 @@ du moment A ; résumé et limites conservées (R-32) ci-dessous.
   l'agent comme hors périmètre du REP mais nécessaire ; limité au chemin de flux, appelants existants
   inchangés), `tests/integration/point-balayage*.test.ts` (essais du balayage, hors du préfixe `sync*`),
   `docs/CONTRACTS.md` (registre des extensions de contrat du lot) ; pour `REP-20261009-2230` (le REP attribue
-  aussi `src/backend/modules/access/service.ts` — déjà couvert par la ligne `src/backend/modules/access/**` —,
-  `src/backend/modules/core/items.ts` pour `itemFromCopy`, et les essais — inscrits ici par le motif précis
+  aussi chemin transféré le 2026-10-12 (voir CORR-DATA/IDENTITE/AUDIO) — déjà couvert par la ligne chemin transféré le 2026-10-12 (voir CORR-DATA/IDENTITE/AUDIO) —,
+  chemin transféré le 2026-10-12 (voir CORR-DATA/IDENTITE/AUDIO) pour `itemFromCopy`, et les essais — inscrits ici par le motif précis
   `tests/integration/copies*.test.ts`, hors du préfixe `sync*`, pour ne pas recouvrir les motifs de tests des
-  autres chantiers) : `src/backend/modules/core/items.ts` (`itemFromCopy` seulement, élargissement ponctuel
+  autres chantiers) : chemin transféré le 2026-10-12 (voir CORR-DATA/IDENTITE/AUDIO) (`itemFromCopy` seulement, élargissement ponctuel
   du REP — fichier de R sinon) et `tests/integration/copies*.test.ts`.
 - `docs/chantiers/K-collaboration.md`
 
@@ -12650,3 +12650,7 @@ trouvé » ; les élargissements ponctuels documentés restent listés en simple
 rythme des pièces ouvertes (borne d'une pièce = `CONTENT_MAX_BYTES` du transport ; pas de quota de dossier —
 les purges suivent les retraits/remplacements de copies). Aucun consommateur d'interface dans ce lot (U/C :
 vues projet/historique et réunion — les méthodes sont câblées au catalogue pour eux).
+
+### 2026-10-12 — Livraison de coordination : corrections de l’audit
+
+Les seules implémentations et chemins énumérés dans les fiches CORR-DATA, CORR-IDENTITE et CORR-AUDIO sont transférés à ces responsables. Les motifs ci-dessus ont été retirés ou précisés pour empêcher une édition concurrente ; les anciens comptes rendus sont historiques. Le reste des fonctions de ce chantier est inchangé. Aucun autre agent actif ne travaille sur les mêmes chemins.
