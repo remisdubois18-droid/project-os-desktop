@@ -2759,3 +2759,11 @@ cours sur l'assemblage) :
 
 
 2026-10-12 — QA-004 : tests historiques nommés dans CORR-QA.md transférés au lot QA. Corrections des seules fixtures/préconditions et attentes selon plateforme ; assertions de sécurité conservées. Helpers communs sous contrôle COORD. Aucun fichier produit transféré.
+
+### 2026-10-12 — Adaptation d’intégration DATA, annoncée par COORD
+
+La lecture JSON stricte protège les données métier mais ne doit pas supprimer le diagnostic/retrait d’un accord
+d’extension corrompu. COORD reprend de façon bornée `src/backend/modules/extensions/grant-scope.ts` (nouveau),
+les lectures de portée dans `service.ts` et `broker.ts`, et `tests/integration/extensions-code.test.ts`.
+Réutiliser `accessScopeSchema` : une portée illisible devient explicitement un accord inerte, affiché comme tel ;
+aucun droit n’est accordé, les octets corrompus restent inchangés. Tests de refus/révocation requis.

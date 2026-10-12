@@ -1,3 +1,4 @@
+import { parseGrantScope } from './grant-scope';
 /**
  * Courtier de capacités d'une exécution d'extension (R-17, lot X2 ; ADR-N2 de la fiche du chantier N) : seul canal du
  * code isolé vers l'application. Pour chaque appel, dans cet ordre : jeton de l'exécution active, forme de l'appel,
@@ -333,7 +334,7 @@ export class RunBroker {
       .all<GrantRow>('SELECT id, scope, hosts, node FROM extension_grants WHERE extension_id = ? AND permission = ? AND revoked_at IS NULL', this.run.extensionId, permission)
       .flatMap((g) => {
         if (!grantOnStation(g.node, this.run.station ?? INDIVIDUAL_STATION)) return [];
-        const scope = parseJson<AccessScope | null>(g.scope, null);
+        const scope = parseGrantScope(g.scope);
         const effective = scope ? intersectScope({ kind: 'workspace' }, scope) : null;
         if (!effective || !withinCeiling(this.s, ceiling, permission, scope!)) return [];
         return [{ scope: effective, hosts: parseGrantHosts(g.hosts) }];
@@ -353,7 +354,7 @@ export class RunBroker {
       .all<GrantRow>('SELECT id, scope, hosts, node FROM extension_grants WHERE extension_id = ? AND permission = ? AND revoked_at IS NULL ORDER BY granted_at, id', this.run.extensionId, permission)
       .flatMap((g) => {
         if (!grantOnStation(g.node, this.run.station ?? INDIVIDUAL_STATION)) return [];
-        const scope = parseJson<AccessScope | null>(g.scope, null);
+        const scope = parseGrantScope(g.scope);
         if (!scope || !withinCeiling(this.s, ceiling, permission, scope)) return [];
         return [{ id: g.id, scope: intersectScope({ kind: 'workspace' }, scope) }];
       });

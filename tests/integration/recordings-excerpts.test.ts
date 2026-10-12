@@ -3,7 +3,7 @@
  * - ADK9-6, point (h) : dans tous les modes, la citation d'une action extraite d'une transcription est rangée dans
  *   `recording_excerpts` (propre au poste) ; la proposition ne porte que la mention « issue d'un enregistrement non
  *   partagé ». Recherche du texte brut de la citation : absent de `proposals`, de `sync_ops`, du point et du poste qui
- *   rejoint (extraction en mode individuel avant l'état initial, puis en mode équipe) ; présent dans `recording_excerpts`.
+ *   rejoint (extraction en mode individuel avant l'état initial, puis en mode équipe) ; présent seulement dans la transcription et `recording_excerpts` (tables locales).
  * - ADK9-4, point (f) : migration `recordings.0003_author_account` (anciennes lignes, règle prudente) et compte auteur
  *   rempli à chaque création.
  */
@@ -34,6 +34,7 @@ const servers: Server[] = [];
 beforeAll(async () => {
   assistant = await startSimulatedAssistantServer({
     key: KEY,
+    transcript: CITATION,
     reply: () => JSON.stringify({ actions: [{ title: 'Envoyer le compte rendu', assignee: null, due: null, excerpt: CITATION }, { title: 'Préparer le budget', assignee: null, due: null, excerpt: null }] }),
   });
 });
@@ -104,7 +105,7 @@ describe('citation d’enregistrement propre au poste dans tous les modes (ADK9-
     const withCitation = solo.proposals.find((p) => p.payload.title === 'Envoyer le compte rendu')!;
     expect(withCitation.sourceExcerpt).toMatch(new RegExp(`${UNSHARED_RECORDING_MENTION}$`));
     expect(withCitation.sourceExcerpt).not.toContain(CITATION);
-    expect(tablesWith(a, CITATION)).toEqual(['recording_excerpts']);
+    expect(tablesWith(a, CITATION)).toEqual(['recording_transcripts', 'recording_excerpts']);
     const db = a.requireSession().db;
     expect(db.all('SELECT proposal_id, excerpt, recording_id FROM recording_excerpts')).toEqual([{ proposal_id: withCitation.id, excerpt: CITATION, recording_id: rec.id }]);
     // Écran de l'auteur : la citation est rendue avec la transcription (lecture du poste).
@@ -167,7 +168,7 @@ describe('citation d’enregistrement propre au poste dans tous les modes (ADK9-
     await a.call('sync.syncNow');
     await b.call('sync.syncNow');
     // Recherche brute de la citation.
-    expect(tablesWith(a, CITATION), 'poste A').toEqual(['recording_excerpts']);
+    expect(tablesWith(a, CITATION), 'poste A').toEqual(['recording_transcripts', 'recording_excerpts']);
     expect(db.all('SELECT proposal_id FROM recording_excerpts ORDER BY created_at').map((r) => (r as { proposal_id: string }).proposal_id)).toEqual([withCitation.id, teamProposal.id]);
     expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM sync_ops')!.n, 'opérations captées sur A').toBeGreaterThan(0);
     expect(db.all("SELECT * FROM sync_ops").some((r) => JSON.stringify(r).includes(CITATION)), 'sync_ops de A').toBe(false);
@@ -395,11 +396,14 @@ describe('suites MC31 (0005, garde de transcript(), proposition hors enregistrem
 
   it('MC31-M-6 : proposition d’assistant hors enregistrement, citation de même forme : jamais copiée par 0005', async () => {
     const { a, db, projectId, config } = await ready();
-    const input = { configId: config.id, projectId, assistant: 'meeting-actions' as const, targetTypeKey: 'action', text: 'Compte rendu saisi à la main : Alice enverra le compte rendu.' };
+    const input = { configId: config.id, projectId, assistant: 'meeting-actions' as const, targetTypeKey: 'action', text: `Compte rendu saisi à la main : ${CITATION}.` };
     const pv = await a.call('providers.preview', input);
     const run = await a.call('providers.run', { ...input, fingerprint: pv.fingerprint });
     const outside = run.proposals.find((p) => p.payload.title === 'Envoyer le compte rendu')!;
-    expect(outside.sourceExcerpt).toContain(`— « ${CITATION} »`);
+    expect(outside.sourceExcerpt).toContain(`« ${CITATION} »`);
+    expect(outside.sourceExcerpt).toContain('Passage retrouvé');
+    // Migration d’un ancien libellé, avec source hors enregistrement : ne pas dépendre du nouveau rendu SEC-005.
+    db.run('UPDATE proposals SET source_excerpt = ? WHERE id = ?', `Assistant « Actions » (Simulé, modèle modele-simule-a) — « ${CITATION} »`, outside.id);
     db.run('DELETE FROM recording_excerpts');
     migration.up(db);
     expect(db.all<{ proposal_id: string }>('SELECT proposal_id FROM recording_excerpts').map((r) => r.proposal_id)).not.toContain(outside.id);
