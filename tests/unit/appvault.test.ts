@@ -60,7 +60,8 @@ describe('coffre applicatif du poste (.posvault)', () => {
   });
 
   it('mot de passe faux : même erreur normalisée qu’une falsification, jamais d’oracle', () => {
-    const file = join(dir(), 'secrets.posvault');
+    const d = dir();
+    const file = join(d, 'secrets.posvault');
     const store = new AppVaultSecretStore(file);
     store.create(PW);
     store.set('providers/openai', 'sk');
@@ -74,10 +75,13 @@ describe('coffre applicatif du poste (.posvault)', () => {
     expect(wrong).toBeInstanceOf(Error);
     expect((wrong as Error).message).toMatch(authError);
     // Falsification du corps : exactement le même message (indiscernable d'un mot de passe faux).
+    // Copie sous un autre nom : la temporisation CH-95 est par chemin — hors de sa fenêtre, la lecture
+    // est vérifiée normalement et rend l'erreur d'authentification.
     const raw = readFileSync(file);
     raw[raw.length - 20] = raw[raw.length - 20]! ^ 0xff;
-    writeFileSync(file, raw);
-    const tampered = new AppVaultSecretStore(file);
+    const tamperedPath = join(d, 'falsifie.posvault');
+    writeFileSync(tamperedPath, raw);
+    const tampered = new AppVaultSecretStore(tamperedPath);
     let tamperedError: unknown;
     try {
       tampered.unlock(PW);
