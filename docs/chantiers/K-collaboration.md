@@ -12657,3 +12657,5 @@ Les seules implémentations et chemins énumérés dans les fiches CORR-DATA, CO
 
 
 2026-10-12 — QA-004 : tests historiques nommés dans CORR-QA.md transférés au lot QA. Corrections des seules fixtures/préconditions et attentes selon plateforme ; assertions de sécurité conservées. Helpers communs sous contrôle COORD. Aucun fichier produit transféré.
+
+2026-10-12 — Adaptations COORD après livraisons : tests/unit/vault-migration.test.ts refuse la bascule si ancien secretstore illisible ; tests/e2e/app.ts fournit ensureTestVault, coffre fictif chiffré explicite sans acceptation de risque. tests/integration/workspace.test.ts et tests/e2e/workspace-lock.spec.ts utilisent la génération nonce moderne pour leurs reprises nominales ; les refus hérités sont prouvés par DATA.

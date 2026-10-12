@@ -154,7 +154,8 @@ function ProposalRow({ p, ctx, onDone }: { p: Proposal; ctx: ProjectContext; onD
       )}
       <Details p={p} ctx={ctx} target={target} />
       {p.sourceLabel && <p className="small">Source : {p.sourceLabel}</p>}
-      {p.sourceExcerpt && <p className="small muted">Extrait : « {p.sourceExcerpt} »</p>}
+      {p.sourceExcerpt && <p className="small muted">{p.sourceKind === 'ai' ? 'Justification de l’assistant : ' : 'Extrait : '}{p.sourceExcerpt}</p>}
+      {p.sourceKind === 'ai' && <p className="small muted" role="note">Vérifiez le passage dans sa source avant de valider. Une citation retrouvée ne prouve pas que l’action en découle ; les anciennes propositions peuvent contenir une citation non vérifiée.</p>}
       <p className="small muted">
         Proposée par {p.createdBy} le {formatDateTime(p.createdAt)}
       </p>

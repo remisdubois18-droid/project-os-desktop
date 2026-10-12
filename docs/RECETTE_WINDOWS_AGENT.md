@@ -7,7 +7,7 @@
 > **Mis à jour le 2026-10-04 vers 23:30Z** après la recette du 2026-10-04 (révision `54f961c`) : lis d'abord le §0.
 > **Mis à jour le 2026-10-05** après la recette du 2026-10-05 (révision `755e5bf3`, nuit `BLOQUÉ` pour confidentialité) :
 > le rapport de nuit est désormais masqué avant publication. Si cette recette complète est déjà faite, ne refais que le
-> §0.3, sur un clone où `scripts\windows\anonymiser.ps1` existe.
+> §0.3, dans un environnement jetable, selon le §0.3 actualisé ci-dessous.
 
 ## 0. Mise à jour du 2026-10-04 (à lire en premier)
 
@@ -15,9 +15,9 @@ Une recette a déjà été faite sur ce PC le 2026-10-04, sur la révision `54f9
 sous Linux, mais **jamais revérifiés sous Windows**. Cette nouvelle recette a trois buts, dans cet ordre :
 
 1. **Revérifier les corrections** listées ci-dessous, à la phase indiquée.
-2. **Refaire la recette complète** (phases 0 à 4, rapport au §8), sur la tête de `claude/cool-curie-c6snmd` au moment
+2. **Refaire la recette complète** (phases 0 à 4, rapport au §8), sur la branche candidate explicitement désignée par la coordination au moment
    du clone (au moins `fbb7ca0`).
-3. **Mettre en place la recette de nuit** (§0.3), autorisée par le propriétaire le 2026-10-04.
+3. **Préparer la recette de nuit** (§0.3) ; son installation effective exige la demande correspondante pour ce compte jetable.
 
 ### 0.1 Corrections à revérifier (écarts RW-* de la recette du 2026-10-04)
 
@@ -45,60 +45,27 @@ rapport.
   Résultat e2e du 2026-10-04 : 96 réussis sur 98 (1 échec, RW-K-1 ; 1 ignoré). Attendu maintenant : 97 réussis,
   1 ignoré.
 - **Phase 2, point 4 (`N07`)** : 16 à la révision `54f961c` ; **17** à la révision `fbb7ca0`. Le tien fait foi.
-- **Version** : toujours « 0.8.0 ». Une installation 0.8.0 de la recette précédente existe déjà sur ce PC : la phase 1
-  la remplace. Les espaces du propriétaire ne sont pas touchés.
+- **Version** : relever la version et le SHA du candidat. La phase 1 remplace uniquement l’installation de recette dans le compte Windows jetable ou la VM dédiée, jamais celle du propriétaire.
 - **Réunions** (K10) : leur partage entre postes n'existe pas encore. La limite « réunion absente sur B » reste
   attendue.
 
-### 0.3 Recette de nuit (à faire en dernier, après la publication du rapport du §8)
+### 0.3 Recette de nuit dans un environnement jetable
 
-Le propriétaire a autorisé le 2026-10-04 (R-49) : le remplacement répété de l'installation de Project OS chaque nuit, et la
-publication automatique des rapports sur la branche `claude/recette-windows`.
+La recette de nuit remplace l’installation du **compte Windows jetable ou de la VM dédiée**. Elle ne s’exécute pas dans le compte personnel du propriétaire. Le choix de la branche et la publication sont explicites ; aucune tâche planifiée n’est créée par la correction cloud.
 
-1. **Contrôle de confidentialité d'abord.** Depuis le 2026-10-05, le script de nuit ne publie plus
-   `verification-windows.txt` tel quel. Il en publie une copie masquée par `scripts\windows\anonymiser.ps1` : nom du
-   compte et nom du poste remplacés. Si le masquage échoue, rien d'autre qu'un avis n'est publié. Le fichier brut
-   peut donc contenir le nom du compte : ce n'est pas un écart, il ne quitte pas le poste. Contrôle la copie masquée
-   de ta phase 1 :
+1. Dans ce compte jetable, crée un clone réservé à la recette, sur la branche candidate indiquée pour la campagne. Note son SHA complet. `nuit.ps1` refuse un clone modifié : il ne supprime ni changements ni fichiers pour continuer.
+2. Après demande explicite d’installer la tâche, lance :
    ```powershell
-   powershell -ExecutionPolicy Bypass -File scripts\windows\anonymiser.ps1 verification-windows.txt "$env:TEMP\verif-masquee.txt"
-   $LASTEXITCODE
-   Select-String -SimpleMatch -Path "$env:TEMP\verif-masquee.txt" -Pattern $env:USERNAME, $env:COMPUTERNAME
-   Remove-Item "$env:TEMP\verif-masquee.txt"
+   powershell -ExecutionPolicy Bypass -File scripts\windows\installer-nuit.ps1 -Branche <branche-candidate> -CompteJetable
    ```
-   - Code différent de `0`, ou une ligne trouvée : **n'installe pas** la recette de nuit. Écris-le dans le rapport
-     (`BLOQUÉ`, « nom du compte dans le rapport de nuit »), sans recopier la ligne.
-   - Sinon : continue.
-2. **Clone dédié**, jamais `TRAVAIL\depot` ni un dossier du propriétaire. Le script de nuit écrase chaque nuit toute
-   modification locale de ce clone.
+   La tâche est créée à 02:00, avec réveil et limite de trois heures. Une tâche existante n’est pas écrasée implicitement. Le paramètre `-CompteJetable` est une déclaration de l’opérateur ; le script ne crée pas cette isolation Windows.
+3. Pour un essai manuel figé sur une révision :
    ```powershell
-   git clone https://github.com/remisdubois18-droid/project-os-desktop.git "$env:USERPROFILE\ProjectOS-nuit"
-   cd "$env:USERPROFILE\ProjectOS-nuit"; git checkout claude/cool-curie-c6snmd
+   powershell -ExecutionPolicy Bypass -File scripts\windows\nuit.ps1 -Branche <branche-candidate> -RevisionAttendue <SHA-complet> -CompteJetable
    ```
-3. **Droits de publication.** `git push --dry-run origin origin/claude/recette-windows:refs/heads/claude/recette-windows`
-   doit réussir sans demander de mot de passe. Sinon : `BLOQUÉ`. Demande au propriétaire de connecter Git à GitHub, sans
-   jamais saisir toi-même un mot de passe ou un jeton.
-4. **Installation** :
-   `powershell -ExecutionPolicy Bypass -File scripts\windows\installer-nuit.ps1`.
-   Elle crée la tâche « ProjectOS-Recette », chaque nuit à 02:00, avec réveil du poste et 3 h au plus. Relève la
-   sortie, puis `Get-ScheduledTask ProjectOS-Recette | Get-ScheduledTaskInfo`.
-5. **Premier essai** : `Start-ScheduledTask ProjectOS-Recette`.
-   - Attends la fin (`LastTaskResult`, jusqu'à 3 h).
-   - Vérifie qu'un commit « Recette Windows nocturne … » est arrivé sur `claude/recette-windows` et que
-     `DERNIER.txt` a changé.
-   - Relis ce `DERNIER.txt` publié : il ne doit contenir ni le nom du compte, ni le nom du poste, ni l'adresse
-     électronique. L'auteur du commit publié doit être « Recette Windows <recette-windows@invalid> »
-     (`git log -1 --format='%an <%ae>' origin/claude/recette-windows`). Sinon, `Disable-ScheduledTask
-     ProjectOS-Recette` et signale-le.
-6. **Conditions à dire au propriétaire** (ne change rien toi-même) :
-   - la tâche ne tourne que si sa session Windows est ouverte (verrouillée, c'est suffisant) et le PC allumé ou en
-     veille ;
-   - le réveil demande que les « minuteurs de réveil » soient autorisés dans les options d'alimentation ;
-   - chaque nuit, Project OS installé est remplacé par la dernière version. Avant d'ouvrir ses propres espaces avec
-     une nouvelle version, il doit les sauvegarder ;
-   - retrait à tout moment : `Unregister-ScheduledTask ProjectOS-Recette`.
-7. **Ajoute au rapport** une section « Recette de nuit » : verdict de chaque point ci-dessus, heure du premier essai,
-   commit publié.
+   La branche est récupérée explicitement ; un échec Git, une révision inattendue ou un clone sale arrête l’essai avant l’installation. Le rapport cite le SHA complet et les empreintes SHA-256 de l’installateur et de l’archive applicative construite/installée.
+4. Les résultats restent locaux par défaut. Si la publication est autorisée pour cette campagne, ajoute `-PublierRapport` au lancement manuel ou à l’installation de la tâche. Une copie masquée par `anonymiser.ps1` est alors publiée sur `claude/recette-windows` ; un masquage ou un Git en échec arrête la publication. Vérifie la copie masquée, son SHA de source et l’identité neutre du commit, sans recopier les données personnelles dans le rapport.
+5. Pour retirer une tâche effectivement créée dans ce compte : `Unregister-ScheduledTask ProjectOS-Recette`. Après collecte des preuves, le compte/VM et ses seules données fictives peuvent être supprimés par l’opérateur.
 
 ### 0.4 À revérifier à la prochaine recette complète (corrections du 2026-10-05, révision `6dc8f4a` ou plus récente)
 
@@ -149,8 +116,8 @@ constates, tu prouves, tu signales. Rédige tout en français.
    Un libellé différent de celui attendu est un `ÉCART`, même mineur : recopie le texte réel, n'arrange rien. Les
    textes attendus entre « » sont ceux du code ; les textes de Windows et d'Office ne sont jamais garantis.
 2. **Données du propriétaire intouchables.** Ne lance jamais l'application sur ses dossiers habituels.
-   - Avant tout lancement de l'application, définis deux variables d'environnement vers ton dossier de travail :
-     `PROJECT_OS_USER_DATA` (profil de l'application) et `PROJECT_OS_WORKSPACES_DIR` (dossier des espaces).
+   - Pour une application **installée**, utilise exclusivement un compte Windows jetable ou une VM dédiée, sans données du propriétaire. Les variables `PROJECT_OS_USER_DATA` et `PROJECT_OS_WORKSPACES_DIR` sont ignorées dans le binaire empaqueté ; modifier APPDATA/USERPROFILE ne garantit pas non plus l’isolation des dossiers connus Windows et du registre.
+   - Pour le développement (`electron .`) seulement, ces deux variables permettent des profils fictifs distincts.
    - N'ouvre, ne copie, ne modifie et ne supprime jamais `%APPDATA%\Project OS\`, `Documents\Project OS\`, ni aucun
      espace ou sauvegarde `.posbackup` qui ne vient pas de toi.
    - N'utilise aucune donnée réelle (noms de personnes, clients, documents de travail) : seulement les données
@@ -197,40 +164,27 @@ constates, tu prouves, tu signales. Rédige tout en français.
    - si le dossier Documents est redirigé vers OneDrive.
 2. **Vérifie Node.js 24 LTS** (`node -v`), npm (`npm -v`) et Git (`git --version`). S'ils manquent, **demande au
    propriétaire** l'autorisation de les installer (https://nodejs.org et https://git-scm.com).
-3. **Fais le point sur l'installation existante.**
-   - Note si Project OS est déjà installé (`%LOCALAPPDATA%\Programs\Project OS\Project OS.exe`). Pour sa version,
-     regarde les propriétés du fichier ; ne lance pas l'application sur ses données.
-   - Note si `%APPDATA%\Project OS\` existe.
-   - **Préviens le propriétaire avant de continuer.** La phase 1 installe la version 0.8.0 par-dessus l'ancienne. Ses
-     espaces ne sont pas touchés. Mais s'il ouvre ensuite lui-même un ancien espace avec 0.8.0, cet espace sera mis à
-     jour et ne s'ouvrira plus avec une version plus ancienne. Conseille-lui de sauvegarder ses espaces avant de
-     rouvrir l'application lui-même.
+3. **Vérifie l’isolation du compte Windows ou de la VM.**
+   - La recette installe et désinstalle dans ce compte, y compris son registre et ses dossiers connus. Il doit être réservé aux données fictives et supprimable après collecte des preuves.
+   - Ne remplace aucune installation du propriétaire. Si le compte contient une installation ou des données personnelles, arrête cette phase et prépare un compte jetable/une VM ; les variables d’environnement ne remplacent pas cette isolation.
 4. **Crée le dossier de travail** `%USERPROFILE%\ProjectOS-recette\<AAAA-MM-JJ>\`, appelé `TRAVAIL` ensuite, avec
-   les sous-dossiers `depot`, `A`, `B`, `fichiers`, `captures`, `journaux`, `rapport`. `A` et `B` sont deux profils
-   isolés de l'application ; `B` ne sert qu'au travail à deux postes (N5 à N7).
+   les sous-dossiers `depot`, `A`, `B`, `fichiers`, `captures`, `journaux`, `rapport`. `A` et `B` contiennent les fichiers fictifs de deux comptes Windows jetables ou VM distinctes ; `B` sert au travail à deux postes (N5 à N7).
 5. **Récupère le code et note la révision.**
    - `git clone https://github.com/remisdubois18-droid/project-os-desktop.git TRAVAIL\depot`, puis
-     `git checkout claude/cool-curie-c6snmd`.
-   - Note le commit exact (`git rev-parse --short HEAD`) : c'est la **révision vérifiée**, à citer partout.
+     `git checkout --detach <SHA-complet-du-candidat>`. Le SHA et la branche candidate sont fournis explicitement pour cette campagne, sans valeur par défaut historique.
+   - Note le commit exact (`git rev-parse HEAD`) : c'est la **révision vérifiée**, à citer partout.
    - Vérifie que `package.json` porte `"version": "0.8.0"` ou plus récent.
    - Si le dépôt est déjà cloné ailleurs sur le PC, ne t'en sers pas : clone à neuf.
-6. **Crée deux lanceurs isolés.** `TRAVAIL\lancer-A.cmd` (et `lancer-B.cmd` sur le même modèle, avec `B`) :
-   ```bat
-   @echo off
-   set "PROJECT_OS_USER_DATA=%~dp0A\userData"
-   set "PROJECT_OS_WORKSPACES_DIR=%~dp0A\espaces"
-   start "" "%LOCALAPPDATA%\Programs\Project OS\Project OS.exe"
-   ```
-   Tous les parcours de la phase 3 se font par ces lanceurs, ou par un script Playwright qui pose les mêmes
-   variables. Enregistre tes scripts PowerShell en UTF-8 **avec BOM** (sinon Windows PowerShell 5.1 altère les
-   accents).
+6. **Lance le binaire installé depuis chaque compte jetable ou VM.**
+   Ne réutilise pas les anciens lanceurs `PROJECT_OS_*` pour le binaire installé. Les deux postes A et B sont deux comptes Windows/VM distincts, dont les dossiers et espaces sont exclusivement fictifs. Vérifie à l’accueil les chemins proposés, puis crée les espaces sous le dossier de recette de ce compte.
+   Les profils temporaires du harnais Playwright organisent les tests à l’intérieur de cet environnement jetable ; ils ne constituent pas à eux seuls une frontière de sécurité du compte Windows. Les scripts PowerShell sont en UTF-8 avec BOM pour Windows PowerShell 5.1.
 
 ## 3. Phase 1 — Vérification automatisée complète (« option B »)
 
 Dans `TRAVAIL\depot` :
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\windows\verifier-windows.ps1
+powershell -ExecutionPolicy Bypass -File scripts\windows\verifier-windows.ps1 -CompteJetable -RevisionAttendue <SHA-complet-du-candidat>
 ```
 
 Le script enchaîne :
@@ -245,6 +199,7 @@ Le script enchaîne :
 Il s'arrête à la première erreur et écrit `verification-windows.txt`.
 
 **À relever et à copier** :
+- SHA Git complet, version, SHA-256 de l’installateur et du `app.asar` construit/installé (identiques pour ces deux derniers) ;
 - `verification-windows.txt` et toute la sortie de la console, copiés dans `TRAVAIL\journaux\` ;
 - nombre de tests réussis, ignorés et échoués ;
 - nombre de parcours e2e réussis, ignorés et échoués, sur les sources et sur l'application installée ;
@@ -341,7 +296,7 @@ installée (§4 du fichier d'outils).
 
 ## 5. Phase 3 — Parcours sur l'application installée
 
-Profil A (`lancer-A.cmd`) sauf mention contraire. Outils d'automatisation (Word, Excel et PowerPoint par COM,
+Profil A (le binaire installé depuis le compte jetable A) sauf mention contraire. Outils d'automatisation (Word, Excel et PowerPoint par COM,
 captures, micro, squelette Playwright) : `docs/RECETTE_WINDOWS_OUTILS.md`. Préfère toujours l'interface réelle ;
 l'automatisation d'Office sert à **créer** les fichiers d'essai et à donner des **indices**, jamais la preuve finale
 d'une ouverture « sans réparation » (le propriétaire tranche, `HUMAIN`).
@@ -352,11 +307,11 @@ d'une ouverture « sans réparation » (le propriétaire tranche, `HUMAIN`).
 |---|---|---|
 | A1 | Lancer une fois l'installateur **à la main** : `release\Project-OS-Setup-0.8.0.exe` (sans `/S`) | Pages de l'installateur NSIS ; choisir « Juste pour moi » (sans droits administrateur) ; installation dans `%LOCALAPPDATA%\Programs\Project OS\`. Note : un fichier construit sur ce PC n'a pas la marque « venant d'Internet », donc SmartScreen ne se montre pas ; c'est normal, à noter `NON FAIT` pour SmartScreen |
 | A2 | Menu Démarrer : chercher « Project OS » ; propriétés du raccourci | Raccourci présent, cible `%LOCALAPPDATA%\Programs\Project OS\Project OS.exe` |
-| A3 | `lancer-A.cmd` ; menu « Aide » → « À propos de Project OS » | Écran « Créer un espace de travail », aucune connexion demandée ; « Project OS 0.8.0 » ; pied de page de l'accueil « Project OS 0.8.0 · fonctionne hors ligne · nom de produit provisoire » ; l'accueil propose aussi « Autres façons de commencer » avec « Rejoindre une équipe depuis ce poste » : ne pas l'utiliser ici (N1) |
+| A3 | le binaire installé depuis le compte jetable A ; menu « Aide » → « À propos de Project OS » | Écran « Créer un espace de travail », aucune connexion demandée ; « Project OS 0.8.0 » ; pied de page de l'accueil « Project OS 0.8.0 · fonctionne hors ligne · nom de produit provisoire » ; l'accueil propose aussi « Autres façons de commencer » avec « Rejoindre une équipe depuis ce poste » : ne pas l'utiliser ici (N1) |
 | A4 | Créer l'espace « Recette 0.8 » (dossier proposé dans `TRAVAIL\A\espaces`) | Menu latéral « Espace : Recette 0.8 » |
 | A5 | « Nouveau projet » → « Méthode simple » → Continuer → « Nom du projet » = « Essai » → « Créer le projet » | Badge « Méthode simple · v1.3.0 » |
 | A6 | « + Action » → titre « Première action », échéance = aujourd'hui → Créer ; onglet Kanban : glisser A-1 vers « En cours » | A-1 dans « En cours » |
-| A7 | Fermer complètement l'application puis la relancer par `lancer-A.cmd` | Espace « Recette 0.8 » rouvert ; A-1 toujours « En cours » ; onglet Historique : création et passage avec le nom saisi |
+| A7 | Fermer complètement l'application puis la relancer par le binaire installé depuis le compte jetable A | Espace « Recette 0.8 » rouvert ; A-1 toujours « En cours » ; onglet Historique : création et passage avec le nom saisi |
 
 ### B. Document réel dans Word (UC-23 à UC-28)
 
@@ -520,11 +475,9 @@ Dans « Recette équipe » (profil A, votre compte administrateur).
 | J13 | Étape 5 : « Jeton du compte de ce poste » = jeton de **votre** compte (émis à l'étape 4) → « Enregistrer le jeton sur ce poste » → « Inscrire ce poste au point » | Champ **actif** (sous Linux de test il est désactivé faute de coffre) ; « Jeton : jeton enregistré sur ce poste. Inscription : poste inscrit. » |
 | J14 | Lire la note de limite | « Limite de cette version : les entités du noyau et les droits de l’équipe sont synchronisés ; les fichiers (documents, pièces jointes, enregistrements) ne le sont pas encore. … » |
 
-### K. Travail à deux postes sur un seul PC : profils A et B (UC-42 : N1, N5, N6, N7)
+### K. Travail à deux postes : comptes Windows jetables ou VM A et B (UC-42 : N1, N5, N6, N7)
 
-Prérequis : J terminé, point **en marche** sur A. Lance `lancer-B.cmd` **en même temps** que A. **Vérifie d'abord**
-que deux instances cohabitent (deux fenêtres, deux profils). Sinon, note `BLOQUÉ`, car K exige alors deux sessions
-Windows ou deux PC.
+Prérequis : J terminé, point **en marche** sur A. Lance le binaire installé dans le second compte Windows jetable ou la VM B, en même temps que A. Vérifie que chaque session utilise ses propres réglages et espaces fictifs. Si ces deux environnements ne sont pas disponibles, note `BLOQUÉ` ; un lanceur qui change seulement PROJECT_OS_* ne les remplace pas.
 
 | # | Où | Action | Résultat attendu |
 |---|---|---|---|
@@ -581,7 +534,7 @@ Fabrique `TRAVAIL\fichiers\lecture.posext` avec l'aide d'essai du dépôt (fichi
 
 ## 6. Phase 4 — Points propres à Windows
 
-Toujours par les lanceurs isolés.
+Toujours dans les comptes Windows jetables ou VM dédiées.
 
 | # | Action | Résultat attendu |
 |---|---|---|
@@ -590,7 +543,7 @@ Toujours par les lanceurs isolés.
 | W3 | Créer un espace nommé « CON » (puis « Aux ») | Noter le message ou le comportement exact (aucun traitement des noms réservés n'est prévu pour ce cas) |
 | W4 | Restaurer une sauvegarde contenant un fichier `nul.txt` (fabriquée comme dans `tests/integration/backup.test.ts`, voir le fichier d'outils) | « Cette sauvegarde contient un fichier dont le nom est réservé par Windows (…) : elle ne peut pas être restaurée sur ce poste. Rien n’a été modifié. … » |
 | W5 | Si Documents est synchronisé par OneDrive : espace sous `Documents\ProjectOS-recette-onedrive` (à supprimer à la fin) | Noter tout avertissement, verrou ou fichier en conflit |
-| W6 | Double-clic rapide deux fois sur `lancer-A.cmd` | Une seule fenêtre, ou message clair ; jamais deux écritures concurrentes |
+| W6 | Double-clic rapide deux fois sur le binaire installé depuis le compte jetable A | Une seule fenêtre, ou message clair ; jamais deux écritures concurrentes |
 | W7 | « Fin de tâche » sur Project OS (lancé par toi) pendant qu'un espace est ouvert ; relancer | Espace rouvert ; reprise guidée s'il est question de verrou ; rien de perdu de ce qui était enregistré |
 | W8 | Mise en veille 1 minute, application ouverte, puis réveil | Utilisable, aucune erreur |
 | W9 | Désinstaller (Paramètres → Applications → Project OS) ; vérifier que `TRAVAIL\A\espaces` est intact ; réinstaller `release\Project-OS-Setup-0.8.0.exe` ; rouvrir | Espaces jamais supprimés ; tout se rouvre |
@@ -654,3 +607,8 @@ La liste, avec des consignes exactes pas à pas, de tout ce que tu as classé `H
    - supprime le dossier OneDrive d'essai (W5) et `TRAVAIL\jetons.txt` ;
    - arrête le point de synchronisation s'il tourne ;
    - l'application reste installée.
+
+
+## Correctif de recette du 2026-10-12
+
+Les scripts nocturnes exigent désormais `-Branche` explicite et `-CompteJetable`. `-RevisionAttendue` permet de figer le SHA de la campagne. Ils refusent un clone sale et tout échec Git ; aucune sortie ancienne ne sert de preuve. `-PublierRapport` est facultatif et explicite ; sans lui les résultats restent locaux. L’installation d’une tâche planifiée reste une action distincte sur demande. Cette correction de procédure n’est pas une nouvelle recette Windows exécutée. Les mentions de branches dans le journal historique ci-dessus n’identifient pas le candidat courant.

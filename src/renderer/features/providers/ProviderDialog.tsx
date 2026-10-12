@@ -3,11 +3,12 @@
  * capacités du modèle (déclarée ou mesurée, jamais supposée), clé dans le coffre du poste, test de connexion, coûts et
  * limites saisis. Aucun appel réseau sans clic sur « Tester la connexion ».
  */
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { ProviderCatalogEntry, ProviderConfig, ProviderModelEntry, ProvidersCatalog, ProviderTestResult } from '../../../core/contracts/api/providers';
 import { MODEL_CAPABILITY_KEYS, type ModelCapabilityKey } from '../../../core/providers/protocols';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Badge, Button, ErrorBanner, FormField, Modal } from '../../components/ui';
+import { confirmLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { badgeText, splitTechnical } from './technical';
 
 export function TestSteps({ test }: { test: ProviderTestResult }) {
@@ -66,6 +67,10 @@ export function ProviderDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [test, setTest] = useState<ProviderTestResult | null>(config?.lastTest ?? null);
+  const snapshot = JSON.stringify([label, baseUrl, model, apiVersion, allowInsecure, timeoutSeconds, maxTokens, costNote]);
+  const savedSnapshot = useRef(snapshot);
+  useDirtyGuard(() => snapshot !== savedSnapshot.current || key.length > 0);
+  const close = () => { if (!busy && confirmLeaveGuards()) onClose(); };
   const models = current?.options.models ?? [];
   const selected = models.find((m) => m.id === model) ?? null;
 
@@ -100,6 +105,7 @@ export function ProviderDialog({
     const saved = current
       ? await call('providers.update', { id: current.id, rev: current.rev, label, baseUrl, model, options: opts })
       : await call('providers.create', { providerId: descriptor.id, label, ...(baseUrl.trim() ? { baseUrl } : {}), ...(model.trim() ? { model } : {}), options: opts });
+    savedSnapshot.current = snapshot;
     setCurrent(saved);
     onSaved(saved);
     return saved;
@@ -129,11 +135,11 @@ export function ProviderDialog({
   return (
     <Modal
       title={current ? `Réglage : ${current.label}` : `Nouvelle connexion : ${descriptor.label}`}
-      onClose={onClose}
+      onClose={close}
       wide
       footer={
         <>
-          <Button onClick={onClose}>Fermer</Button>
+          <Button disabled={busy} onClick={close}>Fermer</Button>
           <Button variant="primary" disabled={busy} onClick={() => run(async () => void (await save()))}>
             Enregistrer le réglage
           </Button>

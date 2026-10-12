@@ -63,6 +63,9 @@ describe('contrastes de la charte, depuis les jetons', () => {
 
   it('contours, focus et repères ≥ 3 : 1', () => {
     const pairs: [string, string][] = [
+      ['border-strong', 'surface'],
+      ['border-strong', 'surface-2'],
+      ['border-strong', 'bg'],
       ['focus', 'surface'],
       ['focus', 'bg'],
       ['sidebar-focus', 'sidebar-bg'],

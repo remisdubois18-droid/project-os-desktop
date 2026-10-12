@@ -7,7 +7,7 @@
  * Transport (lot P2) : fichier sur ce poste, ou le même fichier sur un serveur WebDAV (adresse, authentification,
  * identifiant ; le secret se saisit ensuite et reste dans le coffre du poste).
  */
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   CONNECTOR_DEFAULT_SHEET,
   type CalendarConfig,
@@ -22,6 +22,7 @@ import {
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, FormField } from '../../components/ui';
+import { confirmLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { SYNC_KIND_LABELS, SYNC_MASTER_LABELS } from './labels';
 
 interface FieldRow {
@@ -66,6 +67,14 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
   const [calendar, setCalendar] = useState<CalendarConfig>(existing?.calendar ?? { calendarName: '', include: { actions: true, milestones: true, meetings: true } });
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const touched = useRef(false);
+  const snapshot = JSON.stringify([projectId, kind, label, filePath, transport, remoteKind, auth, username, allowInsecure, timeoutSeconds, typeKey, idColumn, sheet, fields, calendar]);
+  const savedSnapshot = useRef(snapshot);
+  // Les suggestions chargées automatiquement ne sont pas une saisie à perdre.
+  if (!touched.current) savedSnapshot.current = snapshot;
+  useDirtyGuard(() => touched.current && snapshot !== savedSnapshot.current);
+  const cancel = () => { if (!busy && confirmLeaveGuards()) onCancel(); };
 
   const detail = useQuery(() => (projectId ? call('projects.get', { id: projectId }) : Promise.resolve(null)), [projectId]);
   const types = detail.data?.method.definition.objectTypes ?? [];
@@ -122,6 +131,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
         ? await call('shell.chooseFile', { title: 'Choisir le fichier d’échange', filters })
         : await call('shell.chooseSaveFile', { title: 'Nouveau fichier d’échange', filters });
     if (!path) return;
+    touched.current = true;
     setFilePath(path);
     setSheet('');
     if (kind === 'spreadsheet' && mode === 'open') await inspect(path);
@@ -153,6 +163,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
       const result = existing
         ? await call('connectors.update', { id: existing.id, rev: existing.rev, label: label.trim(), ...where, ...payload })
         : await call('connectors.create', { projectId, kind, label: label.trim(), ...where, ...payload });
+      savedSnapshot.current = snapshot;
       onDone(result);
     } catch (e) {
       setError(toApiError(e));
@@ -162,7 +173,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
   };
 
   return (
-    <section className="connectors-card" aria-labelledby={`${uid}-title`}>
+    <section onChangeCapture={() => { touched.current = true; }} className="connectors-card" aria-labelledby={`${uid}-title`}>
       <h2 id={`${uid}-title`}>{existing ? `Modifier la connexion « ${existing.label} »` : 'Nouvelle connexion'}</h2>
       <p className="muted">
         Échange par un fichier que vous choisissez : aucun réseau ni compte. Rien n’est synchronisé à la création ; chaque synchronisation est analysée puis
@@ -402,7 +413,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
         <Button variant="primary" disabled={busy || !projectId || !label.trim() || !filePath} onClick={() => void submit()}>
           {existing ? 'Enregistrer la connexion' : 'Créer la connexion'}
         </Button>
-        <Button variant="ghost" onClick={onCancel}>
+        <Button variant="ghost" disabled={busy} onClick={cancel}>
           Annuler
         </Button>
       </div>
