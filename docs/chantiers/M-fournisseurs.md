@@ -3968,3 +3968,5 @@ La coordination reprend de façon bornée les adaptations dans ses fichiers part
 
 
 2026-10-12 — QA-004 : tests historiques nommés dans CORR-QA.md transférés au lot QA. Corrections des seules fixtures/préconditions et attentes selon plateforme ; assertions de sécurité conservées. Helpers communs sous contrôle COORD. Aucun fichier produit transféré.
+
+2026-10-12 — COORD adapte le lecteur partagé `src/core/connectors/ics.ts` : DTEND invalide doit produire le même diagnostic que DTSTART invalide (demande FORMATS ICS). Le lecteur reste unique ; les tests d’import FORMATS couvrent ce refus.
