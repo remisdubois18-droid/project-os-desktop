@@ -11,6 +11,11 @@ import { launch, sandbox } from './app';
 const PW = 'mot-de-passe-coffre-e2e';
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
 
+// CH-88 : `PROJECT_OS_NO_KEYRING` est un aiguillage de développement ignoré en empaqueté (SEC-A-1), et le lot
+// distribué testé est antérieur à CH-87 (aucun coffre applicatif dans le bundle). Le parcours reste exercé en
+// développement ; la recette empaquetée du coffre attendra un lot reconstruit.
+test.skip(!!process.env.PROJECT_OS_E2E_EXECUTABLE, 'aiguillage de développement ignoré en empaqueté ; lot antérieur à CH-87 (CH-88)');
+
 test('poste sans trousseau : aucun coffre → risque accepté tracé → coffre applicatif créé puis verrouillé/déverrouillé', async () => {
   const s = sandbox();
   const { app, page } = await launch(s, { noKeyring: true });
