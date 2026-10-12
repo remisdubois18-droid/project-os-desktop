@@ -2,6 +2,7 @@
  * Chantier M, mission 4 (b) — lecture d'un agenda iCalendar (`parseIcs`), base de l'import `.ics` et de CalDAV.
  */
 import { describe, expect, it } from 'vitest';
+import { icsTable } from '../../src/core/imports/ics';
 import { buildIcs, parseIcs, unescapeText } from '../../src/core/connectors/ics';
 
 const cal = (...body: string[]) => ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Essai//FR', ...body, 'END:VCALENDAR'].join('\r\n') + '\r\n';
@@ -71,6 +72,31 @@ describe('lecture iCalendar (parseIcs)', () => {
     expect(r.problems.join('\n')).toMatch(/illisible, ignorée/);
     expect(parseIcs('bonjour').problems[0]).toMatch(/BEGIN:VCALENDAR absent/);
     expect(parseIcs('BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\n').problems.join('\n')).toMatch(/incomplet/);
+  });
+
+  it('conserve les secondes et la fin horodatée sans la confondre avec une fin de journée entière', () => {
+    const text = cal('BEGIN:VEVENT', 'UID:precis', 'DTSTART:20261020T003045Z', 'DTEND;TZID=Europe/Paris:20261020T123017', 'END:VEVENT');
+    const parsed = parseIcs(text);
+    expect(parsed.problems).toEqual([]);
+    expect(parsed.events[0]).toMatchObject({ time: '00:30:45', timeZone: 'UTC', endDate: '2026-10-20', endTime: '12:30:17', endTimeZone: 'Europe/Paris' });
+    const read = icsTable(text);
+    const row = Object.fromEntries(read.table.headers.map((key, index) => [key, read.table.rows[0]!.cells[index]]));
+    expect(row).toMatchObject({ 'Heure': '00:30:45', 'Fin exclusive (journée entière)': '', 'Fin (date-heure)': '2026-10-20', 'Heure de fin': '12:30:17', 'Fuseau de fin': 'Europe/Paris' });
+    const allDay = icsTable(cal('BEGIN:VEVENT', 'UID:jour', 'DTSTART;VALUE=DATE:20261020', 'DTEND;VALUE=DATE:20261021', 'END:VEVENT'));
+    expect(allDay.table.rows[0]!.cells.slice(6)).toEqual(['2026-10-21', '', '', '', '', '']);
+  });
+
+  it.each(['DTSTART:20261020T003099Z', 'DTSTART;VALUE=DATE:20261020T003000', 'DTSTART;VALUE=DATE-TIME:20261020', 'DTSTART;TZID=Europe/Paris:20261020T003000Z'])(
+    'signale une date/heure invalide sans la tronquer : %s', (start) => {
+      const parsed = icsTable(cal('BEGIN:VEVENT', 'UID:invalide', start, 'END:VEVENT'));
+      expect(parsed.problems.join(' ')).toContain('illisible');
+      expect(parsed.table.rows).toHaveLength(0);
+    },
+  );
+
+  it('refuse de perdre une durée qui détermine la fin', () => {
+    const read = icsTable(cal('BEGIN:VEVENT', 'UID:duree', 'DTSTART:20261020T120000', 'DURATION:PT1H30M', 'END:VEVENT'));
+    expect(read.problems.join(' ')).toContain('DURATION non prise en charge');
   });
 
   it('déséchappement : barre oblique, point-virgule, virgule, retour à la ligne', () => {
