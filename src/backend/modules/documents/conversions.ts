@@ -5,16 +5,18 @@
  *   conversion vers le format OOXML de la même famille ; le fichier converti suit ensuite le chemin ordinaire (adaptateur,
  *   budget de nœuds, contenu actif, métadonnées), comme un fichier importé : le résultat du convertisseur n'est jamais cru.
  */
-import { chmodSync, closeSync, lstatSync, mkdtempSync, openSync, rmSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
+import { chmodSync, closeSync, lstatSync, mkdtempSync, openSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, extname, join } from 'node:path';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
+import { openCfb } from '../../../core/documents/cfb';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import type { ModuleContext } from '../types';
 import { convertFile, converterFamilyOf, requireConverter } from './converter';
 import { readerFor } from './readers';
-import type { DocumentService } from './service';
+import { MAX_DOCUMENT_BYTES } from './package';
+import type { ConvertedPieceText, DocumentService } from './service';
 
 const WHAT = 'Export PDF';
 
@@ -158,7 +160,69 @@ export async function withImportableSource<T>(sourcePath: string, fn: (path: str
  * Pièces binaires dont le texte n'est lu que par conversion (décision R-44, preuve sur des fichiers d'essai sous licence
  * libre) : extension → format ODF produit par le convertisseur (lu ensuite par le lecteur en lecture seule de ce format).
  */
-export const CONVERTED_PIECES: Readonly<Record<string, string>> = { '.vsd': 'odg' };
+export const CONVERTED_PIECES: Readonly<Record<string, string>> = { '.vsd': 'odg', '.pub': 'odg' };
+
+export const PUB_TEXT_LIMITS = { paragraphs: 20_000, chars: 5_000_000 };
+const PUB_TEXT_NOTICE = 'Texte lu par conversion en ODG : mise en page, images et objets incorporés non indexés. Le fichier PUB original est conservé.';
+
+function publicationBytes(sourcePath: string): Buffer {
+  const stat = statSync(sourcePath);
+  if (!stat.isFile() || stat.size > MAX_DOCUMENT_BYTES) throw new PosError('VALIDATION', 'La publication doit être un fichier de 50 Mo au plus.');
+  const content = readFileSync(sourcePath);
+  if (content.length > MAX_DOCUMENT_BYTES) throw new PosError('VALIDATION', 'La publication dépasse la taille maximale de 50 Mo.');
+  return content;
+}
+
+/** Contrôle de famille par le lecteur OLE existant, sans interprétation du binaire Publisher. */
+function checkPublisher(bytes: Uint8Array): void {
+  const root = openCfb(bytes);
+  const stream = (name: string) => root.children.find((entry) => entry.type === 'stream' && entry.name === name)?.read();
+  if (!stream('Contents')?.length || !Buffer.from(stream('\u0001CompObj') ?? []).includes(Buffer.from('MSPublisher.'))) {
+    throw new PosError('VALIDATION', 'Ce fichier ne contient pas une publication Publisher lisible ; rien n’a été importé.');
+  }
+}
+
+/** Conversion puis lecture ODF contrôlée ; le convertisseur ne décide jamais seul que le résultat est exploitable. */
+async function convertedPieceText(sourcePath: string, what: string): Promise<{ paragraphs: string[]; converter: string }> {
+  const ext = extname(sourcePath).toLowerCase();
+  const target = CONVERTED_PIECES[ext];
+  if (!target) throw new PosError('INTERNAL', `${what} : aucun format de conversion pour cette pièce.`);
+  if (ext === '.pub') checkPublisher(publicationBytes(sourcePath));
+  const converter = await requireConverter(converterFamilyOf(sourcePath)!, what);
+  const data = await convertFile(converter.path, sourcePath, `${target}:draw8`, what);
+  const dir = mkdtempSync(join(tmpdir(), 'project-os-piece-'));
+  try {
+    const converted = join(dir, `piece.${target}`);
+    writeFileSync(converted, data, { mode: 0o600 });
+    const reader = readerFor(converted);
+    if (!reader) throw new PosError('INTERNAL', `${what} : aucun lecteur pour le format produit.`);
+    const paragraphs = reader.paragraphs(converted);
+    if (ext === '.pub' && (paragraphs.length > PUB_TEXT_LIMITS.paragraphs || paragraphs.reduce((sum, p) => sum + p.length, 0) > PUB_TEXT_LIMITS.chars)) {
+      throw new PosError('VALIDATION', `${what} : le texte dépasse les limites de ${PUB_TEXT_LIMITS.paragraphs.toLocaleString('fr-FR')} paragraphes ou ${PUB_TEXT_LIMITS.chars.toLocaleString('fr-FR')} caractères ; rien n’a été importé.`);
+    }
+    return { paragraphs, converter: converter.title };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Import Publisher : même instantané privé pour la lecture et la version conservée, jamais de substitution de l’original
+ * par sa conversion. La lecture doit réussir avant toute création ; le service synchrone reçoit seulement son texte.
+ */
+export async function withPublisherText<T>(sourcePath: string, fn: (path: string, read?: ConvertedPieceText) => T | Promise<T>): Promise<T> {
+  if (extname(sourcePath).toLowerCase() !== '.pub') return fn(sourcePath);
+  const content = publicationBytes(sourcePath);
+  const dir = mkdtempSync(join(tmpdir(), 'project-os-publication-'));
+  try {
+    const snapshot = join(dir, basename(sourcePath));
+    writeFileSync(snapshot, content, { mode: 0o600 });
+    const read = await convertedPieceText(snapshot, `Import du texte de « ${basename(sourcePath)} »`);
+    return await fn(snapshot, { text: read.paragraphs.filter((p) => p.trim() !== '').join('\n'), note: `${PUB_TEXT_NOTICE} Convertisseur : ${read.converter}.` });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
 
 /**
  * Aperçu du texte d'une version (`documents.previewFile`) : lecture directe ; pour une pièce de `CONVERTED_PIECES`,
@@ -170,16 +234,6 @@ export async function previewFileText(d: DocumentService, p: ApiParams<'document
   const target = CONVERTED_PIECES[extname(v.fileName).toLowerCase()];
   if (!target) return d.previewFile(p.documentId, p.versionId, v);
   const what = `Aperçu du texte de « ${v.fileName} » (par conversion)`;
-  const converter = await requireConverter(converterFamilyOf(v.fileName)!, what);
-  const data = await convertFile(converter.path, v.path, target, what);
-  const dir = mkdtempSync(join(tmpdir(), 'project-os-piece-'));
-  try {
-    const converted = join(dir, `piece.${target}`);
-    writeFileSync(converted, data);
-    const reader = readerFor(converted);
-    if (!reader) throw new PosError('INTERNAL', `${what} : aucun lecteur pour le format produit.`);
-    return { version: v.version, fileName: v.fileName, paragraphs: reader.paragraphs(converted) };
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  const read = await convertedPieceText(v.path, what);
+  return { version: v.version, fileName: v.fileName, paragraphs: extname(v.fileName).toLowerCase() === '.pub' ? [PUB_TEXT_NOTICE, ...read.paragraphs] : read.paragraphs };
 }

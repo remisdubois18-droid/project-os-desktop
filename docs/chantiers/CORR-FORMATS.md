@@ -74,3 +74,30 @@ des fins de ligne LF/CRLF, avant de reconnaître RRULE, RDATE, EXRULE, EXDATE et
 avec CRLF + espace et avec LF + tabulation, en aperçu puis à l’exécution, sans création d’objet.
 `formats-ics-folded-types-3` : contrôle TypeScript réussi.
 Les fichiers partagés et contrats de COORD restent exclus du commit.
+
+### Suite FONC-002 — Publisher
+
+2026-10-12 — COORD autorise la réalisation PUB dans les chemins FORMATS existants, sans nouveau contrat
+ni dépendance. Clone `/workspace/project-os-corr-pub`, branche `codex/corrections-pub`, base de l’assemblage
+`3fd6bc87` ; l’assemblage en vérification n’est pas modifié. Corpus Apache POI sous Apache-2.0, contenu de
+démonstration et dérivés expurgés autorisés ; licence, NOTICE, empreintes et transformations jointes.
+
+PUB conservé à l’identique ; copie privée convertie en ODG par le convertisseur existant, lecteur ODG partagé,
+texte cherché et aperçu, même instantané pour le texte et le fichier conservé. Import/nouvelle version refusés
+avant écriture si lecteur/convertisseur échouent. Aucune nouvelle interprétation du binaire Publisher.
+
+- `formats-pub-corpus-real` : conversion réelle des deux originaux et des deux dérivés, texte identique.
+- `formats-pub-integration` : 16 réussis, dont deux imports/aperçus réels sous Linux ; tests avec sorties ODG
+  enregistrées explicitement distingués des conversions réelles.
+- `formats-pub-regressions` : 67 réussis (PUB, pièces et formats binaires), aucune assertion retirée.
+- `formats-pub-types-final` : contrôle TypeScript réussi.
+- `formats-pub-types-precommit`, `formats-pub-build`, `formats-pub-boundaries` : réussis.
+- `formats-pub-matrix` : 11 réussis, preuves imbriquées comprises. Premier passage en échec car le vieux
+  témoin PDF PUB ne contenait que huit octets de signature : remplacé par le vrai corpus dérivé avec sortie
+  ODG enregistrée, sans retirer les assertions PDF. Aucun fichier factice n’est accepté pour verdir le test.
+- Contrôle automatique ciblé sans bloquant nouveau ; références historiques absentes du clone local,
+  verdict incomplet transmis à la revue indépendante avec les chemins inchangés de l’attribution FORMATS.
+
+La case PUB import devient couverte F1 avec convertisseur ; restent six cases à faire et MPP binaire.
+Modification externe/batch documentaire : pas d’indexation asynchrone implicite ; réimporter la version depuis
+Documents. Compatibilité Publisher Windows et fidélité visuelle non vérifiées. Contre-revue avant intégration.

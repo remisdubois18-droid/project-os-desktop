@@ -10,7 +10,7 @@ import { resolveDocumentsAccessTarget } from './access';
 import { documentsMigrations } from './migrations';
 import { exportView } from './export-view';
 import { converterStatus } from './converter';
-import { conversionNote, exportPdf, PreviewStore, previewFileText, previewPdf, withImportableSource } from './conversions';
+import { conversionNote, exportPdf, PreviewStore, previewFileText, previewPdf, withImportableSource, withPublisherText } from './conversions';
 import { exportPlanningPdf, exportProjectXml } from './planning-export';
 import { exportOfficeFile } from './office-export';
 import { DocumentService } from './service';
@@ -50,8 +50,14 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.list': (p) => d().list(p.projectId, p.includeArchived),
     'documents.get': (p) => d().get(p.documentId),
     'documents.generate': (p) => d().generate(p),
-    'documents.importFile': (p) => withImportableSource(p.sourcePath, (sourcePath) => d().importFile({ ...p, sourcePath })),
-    'documents.importVersion': (p) => withImportableSource(p.sourcePath, (sourcePath, c) => d().importVersion({ ...p, sourcePath, ...(c ? { note: [p.note, conversionNote(c)].filter(Boolean).join('\n') } : {}) })),
+    'documents.importFile': (p) => {
+      const documents = d(); // Conserver la session de l’appel pendant la conversion asynchrone.
+      return withImportableSource(p.sourcePath, (sourcePath) => withPublisherText(sourcePath, (snapshot, read) => documents.importFile({ ...p, sourcePath: snapshot }, read)));
+    },
+    'documents.importVersion': (p) => {
+      const documents = d();
+      return withImportableSource(p.sourcePath, (sourcePath, c) => withPublisherText(sourcePath, (snapshot, read) => documents.importVersion({ ...p, sourcePath: snapshot, ...(c ? { note: [p.note, conversionNote(c)].filter(Boolean).join('\n') } : {}) }, read)));
+    },
     'documents.syncExternal': (p) => d().syncExternal(p),
     'documents.pathToOpen': (p) => d().pathToOpen(p.documentId, p.versionId),
     'documents.previewFile': (p) => previewFileText(d(), p),
