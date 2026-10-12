@@ -45,8 +45,8 @@ describe('déclarations de formats de la coordination (EC-45)', () => {
     const real = buildMatrix(FORMAT_INVENTORY, FORMAT_DECLARATIONS);
     for (const key of ['vcf', 'mpp']) {
       const row = real.find((r) => r.format.key === key && r.module === 'imports');
-      expect(row?.cells.import.state, key).toBe('covered');
-      expect(row?.cells.preview.state, key).toBe('covered');
+      expect(row?.cells.import.state, key).toBe(key === 'mpp' ? 'partial' : 'covered');
+      expect(row?.cells.preview.state, key).toBe(key === 'mpp' ? 'partial' : 'covered');
       expect(FORMAT_DECLARATIONS.filter((d) => d.format === key && d.module === 'imports')).toHaveLength(1);
     }
   });

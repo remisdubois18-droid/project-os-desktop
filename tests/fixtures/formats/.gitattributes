@@ -1,0 +1,5 @@
+# Les messages MIME et plannings MPX du corpus gardent leurs octets CRLF sur chaque plateforme.
+*.eml -text -diff
+*.mpx -text -diff
+# Sorties réelles du convertisseur : octets exacts, y compris le XML FODG.
+exports-office/source.* -text -diff

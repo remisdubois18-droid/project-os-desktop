@@ -96,6 +96,8 @@ export type OperationDeclaration =
        * conversion réelle dépend du convertisseur et de sa version (limite écrite dans la déclaration).
        */
       converter?: true;
+      /** Sous-ensemble seulement : restriction affichée dans la case principale, jamais seulement en infobulle. */
+      partial?: string;
     }
   | {
       state: 'untested';

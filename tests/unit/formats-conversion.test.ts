@@ -102,12 +102,23 @@ describe('arrêt au délai de tout le groupe de processus (MC11-L-2)', () => {
       expect(e).toMatchObject({ code: 'INTERNAL', message: expect.stringContaining('dans le délai de 2 s') });
       const pid = Number(readFileSync(pidFile, 'utf8'));
       const alive = () => {
-        try {
-          process.kill(pid, 0);
-          return true;
-        } catch {
-          return false;
+        try { process.kill(pid, 0); }
+        catch (error) {
+          if ((error as NodeJS.ErrnoException).code === 'ESRCH') return false;
+          throw error;
         }
+        // Un zombie Linux a déjà cessé toute exécution ; PID 1 peut tarder à le récolter dans un conteneur.
+        // Une erreur de permission ne doit jamais passer pour un processus arrêté.
+        if (process.platform === 'linux') {
+          try {
+            const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
+            return !/^[ZX] /.test(stat.slice(stat.lastIndexOf(')') + 2));
+          } catch (error) {
+            if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+            throw error;
+          }
+        }
+        return true;
       };
       for (let k = 0; k < 40 && alive(); k++) await new Promise((r) => setTimeout(r, 50));
       expect(alive()).toBe(false);

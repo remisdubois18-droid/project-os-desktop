@@ -66,6 +66,7 @@ export const FORMAT_INVENTORY: readonly InventoryFormat[] = [
     expected: [
       { module: 'imports', targets: { import: 2, preview: 1, generate: null, export: null } },
       { module: 'connectors', targets: { import: 2, preview: null, generate: null, export: 2 } },
+      importsPreview(2),
       { module: 'audit', targets: { import: null, preview: null, generate: null, export: 2 } },
       views(2),
     ],
@@ -94,13 +95,14 @@ export const FORMAT_INVENTORY: readonly InventoryFormat[] = [
     lot: 'FMT-6',
     expected: [
       { module: 'connectors', targets: { import: 2, preview: null, generate: null, export: 2 } },
+      importsPreview(2),
     ],
   },
   { key: 'vcf', extensions: ['.vcf'], label: 'Contacts (vCard)', family: 'calendar', origin: 'les deux', lot: 'FMT-6', expected: [importsPreview(2)] },
   { key: 'pdf', extensions: ['.pdf'], label: 'PDF', family: 'pdf', origin: 'sortie commune aux deux suites', lot: 'FMT-4', expected: [docs(null, 3, null, 3), views(2)], note: 'export de tout document, prévisualisation fidèle (convertisseur facultatif) ; vues et plannings imprimés par Project OS' },
 
   /* ------------------------------------------------------------ Produits vendus à part (§3.5, R-20) */
-  { key: 'mpp', extensions: ['.mpp', '.mpx'], label: 'Planification de projet (et XML de projet)', family: 'project', origin: 'produit à part', lot: 'FMT-6', expected: [importsPreview(2), docs(null, 1, null, 2)], note: 'import des tâches, dates, dépendances et ressources (import de projets) ; aperçu et export en XML de projet (module Documents)' },
+  { key: 'mpp', extensions: ['.mpp', '.mpx'], label: 'Planification de projet (et XML de projet)', family: 'project', origin: 'produit à part', lot: 'FMT-6', expected: [importsPreview(2), docs(null, 1, null, 2)], note: 'MPX et XML de projet : tâches, dates, dépendances et ressources. MPP binaire non pris en charge : enregistrer en XML dans l’outil de planification.' },
   { key: 'vsdx', extensions: ['.vsdx', '.vsd'], label: 'Diagramme', family: 'diagram', origin: 'produit à part', lot: 'FMT-6', expected: [docs(1, 3, null, 2)], note: 'import comme pièce ; export du graphe des dépendances' },
   { key: 'one', extensions: ['.one'], label: 'Bloc-notes', family: 'notes', origin: 'produit à part', lot: 'FMT-6', expected: [docs(1, 1, null, null)], note: 'lecture non prouvée : aucun lecteur libre adopté par Project OS (LibreOffice ne lit pas ce format) ; formats d’échange à évaluer', technicalNote: 'des lecteurs libres existent hors JavaScript, par exemple libone, donc aucun échantillon repris (R-44, `docs/formats/ECHANTILLONS_TIERS.md`)' },
   { key: 'pub', extensions: ['.pub'], label: 'Publication', family: 'publication', origin: 'produit à part', lot: 'FMT-6', expected: [docs(1, 3, null, 3)], note: 'import comme pièce, aperçu par conversion, export en PDF' },

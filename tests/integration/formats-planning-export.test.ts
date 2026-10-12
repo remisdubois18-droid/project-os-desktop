@@ -8,7 +8,6 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { sha256 } from '../../src/backend/util/hash';
-import { PIECES_FORMATS } from '../../src/core/formats/pieces';
 import { parseMspdi } from '../../src/core/imports/mspdi';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
@@ -93,29 +92,35 @@ describe('export en XML de projet d’un planning importé comme pièce', () => 
     expect(existsSync(out)).toBe(false);
   });
 
-  it('valeurs au-delà des champs déclarés : coupure annoncée dans l’aperçu, export non refusé (MC19-L-3, choix de la coordination)', async () => {
+  it('valeurs au-delà des champs déclarés : perte annoncée, export refusé sans écriture', async () => {
     const mpx = join(env.root, 'en-trop.mpx');
     writeFileSync(mpx, ['MPX,Microsoft Project for Windows,4.0,ANSI', '30,P', '60,Nom', '61,1', '70,a,en trop,encore', '70,b'].join('\r\n'), 'latin1');
     const documentId = await importPiece(mpx);
     expect((await app.call('documents.previewFile', { documentId })).paragraphs[0]).toMatch(/^Aperçu tronqué \(lecture : .*au-delà des champs déclarés/u);
     const out = join(env.root, 'en-trop.xml');
-    expect(await app.call('documents.exportProjectXml', { documentId, targetPath: out })).toMatchObject({ tasks: 2 });
-    expect(parseMspdi(readFileSync(out, 'utf8')).tasks.map((t) => t.name)).toEqual(['a', 'b']);
+    await expect(app.call('documents.exportProjectXml', { documentId, targetPath: out })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(existsSync(out)).toBe(false);
   });
 
-  it('tâche placée avant la définition des champs : perte non annoncée (problème de lecture de R seulement), export écrit sans cette tâche, comme le dit la limite (MC20-L-3)', async () => {
+  it('tâche avant la définition des champs : perte visible, exports XML et PDF refusés, source conservée', async () => {
     const mpx = join(env.root, 'avant-definition.mpx');
-    writeFileSync(mpx, ['MPX,Microsoft Project for Windows,4.0,ANSI', '30,P', '70,perdue', '60,Nom', '61,1', '70,b'].join('\r\n'), 'latin1');
+    const source = ['MPX,Microsoft Project for Windows,4.0,ANSI', '30,P', '70,perdue', '60,Nom', '61,1', '70,b'].join('\r\n');
+    writeFileSync(mpx, source, 'latin1');
     const documentId = await importPiece(mpx);
     const preview = (await app.call('documents.previewFile', { documentId })).paragraphs;
-    expect(preview.some((p) => p.startsWith('Aperçu tronqué'))).toBe(false);
-    const out = join(env.root, 'avant-definition.xml');
-    expect(await app.call('documents.exportProjectXml', { documentId, targetPath: out })).toMatchObject({ tasks: 1 });
-    expect(parseMspdi(readFileSync(out, 'utf8')).tasks.map((t) => t.name)).toEqual(['b']);
-    // La limite affichée dit exactement ce comportement.
-    const limit = (PIECES_FORMATS.find((d) => d.format === 'mpp')!.limits ?? []).join(' ');
-    expect(limit).toContain('n’est ni annoncée ni refusée : l’export s’écrit sans cette tâche');
-    expect(limit).toContain('export refusé (rien d’écrit) si une coupure annoncée dans l’aperçu est aussi une perte');
+    expect(preview[0]).toMatch(/^Aperçu tronqué.*avant la définition/);
+    for (const op of ['documents.exportProjectXml', 'documents.exportPlanningPdf'] as const) {
+      const out = join(env.root, op.endsWith('Pdf') ? 'avant-definition.pdf' : 'avant-definition.xml');
+      await expect(app.call(op, { documentId, targetPath: out })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('avant la définition') });
+      expect(existsSync(out)).toBe(false);
+      writeFileSync(out, 'destination préexistante');
+      await expect(app.call(op, { documentId, targetPath: out, overwrite: true })).rejects.toMatchObject({ code: 'VALIDATION' });
+      expect(readFileSync(out, 'utf8')).toBe('destination préexistante');
+    }
+    expect(readFileSync(mpx, 'latin1')).toBe(source);
+    const detail = await app.call('documents.get', { documentId });
+    expect(detail.versions).toHaveLength(1);
+    expect(readFileSync(detail.versions[0]!.absolutePath, 'latin1')).toBe(source);
   });
 
   it('tâche vide ignorée par la lecture (sans perte) : l’export n’est pas refusé (MC17-L-5)', async () => {
