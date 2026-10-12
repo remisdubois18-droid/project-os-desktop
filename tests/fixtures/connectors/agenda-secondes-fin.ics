@@ -1,0 +1,16 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Project OS//Recette fictive des horaires//FR
+BEGIN:VEVENT
+UID:horaire-paris@example.invalid
+SUMMARY:Séance fictive avec fuseau
+DTSTART;TZID=Europe/Paris:20261020T003025
+DTEND;TZID=Europe/Paris:20261020T014540
+END:VEVENT
+BEGIN:VEVENT
+UID:horaire-utc@example.invalid
+SUMMARY:Séance fictive en UTC
+DTSTART:20261020T235959Z
+DTEND:20261021T001215Z
+END:VEVENT
+END:VCALENDAR
