@@ -358,9 +358,9 @@ export function createSyncServer(opts: SyncServerOptions): Server {
             /* déjà retiré */
           }
         };
-        if (ws.closed || ws.destroyed) return rm();
+        if (ws.closed) return rm();
         ws.once('close', rm);
-        ws.destroy();
+        if (!ws.destroyed) ws.destroy();
       };
       let size = 0;
       let tooLarge = false;
@@ -371,6 +371,9 @@ export function createSyncServer(opts: SyncServerOptions): Server {
             size += b.length;
             if (!tooLarge && size > CONTENT_MAX_BYTES) {
               tooLarge = true;
+              // Le refus suffit à condamner ce contenu. Ne pas conserver le fichier jusqu’à la fin
+              // du corps : le client peut cesser d’envoyer sans fermer sa requête après le 413.
+              dropTemp();
               send(res, 413, { error: 'too_large', message: `Requête trop volumineuse (limite : ${CONTENT_MAX_BYTES} octets).` }, contentError(req, 'too_large'));
               // Le reste du corps est lu puis ignoré (jamais écrit) : détruire la socket tout de suite l'enverrait
               // en RST avec des données non lues, et le `413` serait perdu — le poste le lit toujours.
