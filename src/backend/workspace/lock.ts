@@ -1,11 +1,14 @@
 /**
- * Verrou d'ouverture d'un espace : empêche deux instances d'écrire en même temps.
- * Un verrou orphelin (processus disparu sur le même poste) est repris automatiquement. Un verrou posé par un autre
- * poste (espace sur un dossier réseau) n'est repris qu'après une confirmation explicite qui cite ce verrou tel qu'il a
- * été montré (poste et date) : écart EC-24, réponse A-6. La reprise est rendue à l'appelant pour être tracée.
+ * Exclusion d'ouverture : publication atomique d'un répertoire déjà rempli, propriétaire
+ * identifié par un nonce. Un retrait ne vise que ce nonce puis un rmdir NON récursif :
+ * un ancien handle ne peut jamais enlever le verrou du propriétaire suivant.
+ * Les anciens verrous fichiers restent lisibles mais ne sont jamais repris automatiquement :
+ * un ancien binaire peut encore les remplacer sans protocole de génération.
  */
-import { closeSync, openSync, readFileSync, rmSync, writeSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
+import { join } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 
 export interface LockInfo {
@@ -13,77 +16,119 @@ export interface LockInfo {
   host: string;
   since: string;
   appVersion: string;
-  /** Nom de la personne (profil) qui a ouvert l'espace ; absent des verrous posés avant l'écart EC-24. */
   user?: string;
+  /** Présent depuis le protocole de publication atomique (audit ARCH-003). */
+  nonce?: string;
 }
-
-/** Verrou d'un autre poste à reprendre : poste et date du verrou affiché à l'utilisateur, qui confirme. */
-export interface LockTakeOver {
-  host: string;
-  since: string;
-}
+export interface LockTakeOver { host: string; since: string }
 
 function processAlive(pid: number): boolean {
+  try { process.kill(pid, 0); return true; }
+  catch (e) { return (e as NodeJS.ErrnoException).code === 'EPERM'; }
+}
+const codeOf = (e: unknown) => (e as NodeJS.ErrnoException).code;
+const incomplete = () => new PosError('WORKSPACE_LOCKED', 'Le verrou de cet espace est incomplet ou illisible. Il peut être en cours de publication : aucune reprise automatique n’a été faite. Fermez les autres instances avant de faire examiner ce verrou.');
+
+function readOwner(path: string): { info: LockInfo; token: string | null } | null {
   try {
-    process.kill(pid, 0);
-    return true;
+    const st = lstatSync(path);
+    if (st.isSymbolicLink()) throw incomplete();
+    const names = st.isDirectory() ? readdirSync(path) : null;
+    // Un dossier vide ne provient que d'une libération interrompue ; ne jamais le
+    // supprimer ici : la publication atomique peut le remplacer sans course de retrait.
+    if (names?.length === 0) return null;
+    if (names && (names.length !== 1 || !/^[a-f0-9-]{36}\.json$/.test(names[0]!))) throw incomplete();
+    const token = names?.[0] ?? null;
+    if (token && !lstatSync(join(path, token)).isFile()) throw incomplete();
+    const info = JSON.parse(readFileSync(token ? join(path, token) : path, 'utf8')) as LockInfo;
+    if (!Number.isSafeInteger(info.pid) || info.pid <= 0 || typeof info.host !== 'string' || !info.host ||
+        typeof info.since !== 'string' || !info.since || typeof info.appVersion !== 'string' ||
+        (info.user !== undefined && typeof info.user !== 'string') || (token && `${info.nonce}.json` !== token)) throw incomplete();
+    return { info, token };
   } catch (e) {
-    return (e as NodeJS.ErrnoException).code === 'EPERM';
+    if (codeOf(e) === 'ENOENT') return null;
+    if (PosError.is(e)) throw e;
+    throw incomplete();
   }
+}
+
+/** Retire seulement la génération nommée. Un successeur contient un AUTRE fichier. */
+function retire(path: string, token: string): void {
+  try { unlinkSync(join(path, token)); }
+  catch (e) {
+    if (!['ENOENT', 'ENOTDIR'].includes(codeOf(e) ?? '')) throw e;
+  }
+  try { rmdirSync(path); }
+  catch (e) { if (!['ENOENT', 'ENOTEMPTY', 'EEXIST', 'ENOTDIR'].includes(codeOf(e) ?? '')) throw e; }
 }
 
 export class WorkspaceLock {
-  private constructor(
-    private readonly path: string,
-    /** Verrou d'un autre poste repris sur confirmation, sinon `null`. */
-    readonly takenOver: LockInfo | null,
-  ) {}
+  private released = false;
+  private constructor(private readonly path: string, private readonly token: string, readonly takenOver: LockInfo | null) {}
 
   static acquire(path: string, appVersion: string, now: string, opts: { user?: string; takeOver?: LockTakeOver } = {}): WorkspaceLock {
-    const info: LockInfo = { pid: process.pid, host: hostname(), since: now, appVersion, ...(opts.user ? { user: opts.user } : {}) };
+    const nonce = randomUUID();
+    const token = `${nonce}.json`;
+    const info: LockInfo = { pid: process.pid, host: hostname(), since: now, appVersion, nonce, ...(opts.user ? { user: opts.user } : {}) };
+    const prepared = `${path}.${nonce}.pending`;
+    mkdirSync(prepared, { mode: 0o700 });
+    let published = false;
     let takenOver: LockInfo | null = null;
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try {
-        const fd = openSync(path, 'wx');
-        writeSync(fd, JSON.stringify(info));
-        closeSync(fd);
-        return new WorkspaceLock(path, takenOver);
-      } catch (e) {
-        if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
-        let existing: LockInfo | null = null;
+    try {
+      writeFileSync(join(prepared, token), JSON.stringify(info), { flag: 'wx', mode: 0o600 });
+      for (let attempt = 0; attempt < 5; attempt++) {
         try {
-          existing = JSON.parse(readFileSync(path, 'utf8')) as LockInfo;
-        } catch {
-          existing = null; // verrou illisible : considéré comme orphelin
-        }
-        const stale =
-          !existing ||
-          (existing.host === info.host && (existing.pid === process.pid || !processAlive(existing.pid)));
-        if (!stale) {
-          const current = existing!;
-          const otherHost = current.host !== info.host;
-          const confirmed = otherHost && opts.takeOver !== undefined && opts.takeOver.host === current.host && opts.takeOver.since === current.since;
-          if (!confirmed) {
-            const by = current.user ? ` par « ${current.user} »` : '';
-            throw new PosError(
-              'WORKSPACE_LOCKED',
-              !otherHost
-                ? 'Cet espace est déjà ouvert par une autre fenêtre ou instance du logiciel.'
-                : opts.takeOver
-                  ? `Le verrou de l’espace a changé depuis son affichage : il est maintenant posé par le poste « ${current.host} »${by}. Rien n’a été repris.`
-                  : `Cet espace est ouvert sur le poste « ${current.host} »${by}.`,
-              { host: current.host, since: current.since, user: current.user ?? null, otherHost },
-            );
+          // POSIX et Windows refusent le remplacement d'un répertoire non vide.
+          // Il n'existe donc jamais de verrou publié vide ou partiellement écrit.
+          renameSync(prepared, path);
+          published = true;
+          return new WorkspaceLock(path, token, takenOver);
+        } catch (e) {
+          if (!['EEXIST', 'ENOTEMPTY', 'ENOTDIR', 'EISDIR', 'EPERM', 'EACCES'].includes(codeOf(e) ?? '')) throw e;
+          const owner = readOwner(path);
+          if (!owner) {
+            // Windows peut refuser de remplacer un répertoire vide : rmdir est
+            // sûr même si un successeur vient d'être publié (il n'est jamais vide).
+            try { rmdirSync(path); } catch (error) { if (!['ENOENT', 'ENOTEMPTY', 'EEXIST', 'ENOTDIR'].includes(codeOf(error) ?? '')) throw error; }
+            continue;
           }
-          takenOver = current;
+          const current = owner.info;
+          if (owner.token === null) {
+            // Aucun unlink conditionnel portable ne permet de reprendre un fichier
+            // qu'un ancien binaire pourrait remplacer entre lecture et retrait.
+            // Revalider son contenu juste avant unlink laisserait la même course.
+            throw new PosError('WORKSPACE_LOCKED',
+              'Cet espace porte un verrou d’une ancienne version. Sa reprise automatique est refusée, même après confirmation, pour éviter une ouverture simultanée. Vérifiez l’arrêt de toutes les anciennes instances sur tous les postes, conservez une copie du dossier de l’espace, puis faites retirer uniquement le fichier « .project-os.lock » avant de rouvrir.',
+              { legacyLock: true, host: current.host, since: current.since, user: current.user ?? null });
+          }
+          const otherHost = current.host !== info.host;
+          const stale = !otherHost && !processAlive(current.pid);
+          const confirmed = otherHost && opts.takeOver?.host === current.host && opts.takeOver.since === current.since;
+          if (!stale && !confirmed) {
+            const by = current.user ? ` par « ${current.user} »` : '';
+            throw new PosError('WORKSPACE_LOCKED', !otherHost
+              ? 'Cet espace est déjà ouvert par une autre fenêtre ou instance du logiciel.'
+              : opts.takeOver
+                ? `Le verrou de l’espace a changé depuis son affichage : il est maintenant posé par le poste « ${current.host} »${by}. Rien n’a été repris.`
+                : `Cet espace est ouvert sur le poste « ${current.host} »${by}.`,
+            { host: current.host, since: current.since, user: current.user ?? null, otherHost });
+          }
+          if (confirmed) takenOver = current;
+          retire(path, owner.token);
         }
-        rmSync(path, { force: true });
+      }
+      throw new PosError('WORKSPACE_LOCKED', 'Impossible de verrouiller l’espace.');
+    } finally {
+      if (!published) {
+        try { unlinkSync(join(prepared, token)); } catch (e) { if (codeOf(e) !== 'ENOENT') throw e; }
+        rmdirSync(prepared);
       }
     }
-    throw new PosError('WORKSPACE_LOCKED', 'Impossible de verrouiller l’espace.');
   }
 
   release(): void {
-    rmSync(this.path, { force: true });
+    if (this.released) return;
+    retire(this.path, this.token);
+    this.released = true;
   }
 }
