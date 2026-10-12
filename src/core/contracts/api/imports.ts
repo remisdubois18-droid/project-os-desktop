@@ -47,7 +47,7 @@ export const importSettingsSchema = z.strictObject({
   /** CSV : encodage et séparateur (`auto` par défaut). */
   encoding: z.enum(IMPORT_ENCODINGS).optional(),
   delimiter: z.enum(IMPORT_DELIMITERS).optional(),
-  /** XLSX : feuille ; Access : table locale à lire (par défaut la première). */
+  /** XLSX : feuille ; Access/ODB : table locale à lire (par défaut la première). */
   sheet: z.string().min(1).max(200).optional(),
   /**
    * Cible de chaque colonne, dans l'ordre des colonnes du fichier. Absent : correspondances proposées
@@ -98,6 +98,7 @@ const previewParams = z.strictObject({
 export const importsParams = {
   /** Capacité du lecteur Access facultatif sur ce poste, sans lecture d’un document utilisateur. */
   'imports.accessStatus': z.strictObject({ refresh: z.boolean().optional() }).optional(),
+  'imports.odbStatus': z.strictObject({ refresh: z.boolean().optional() }).optional(),
   /** Aperçu complet de l'import, sans aucune écriture. */
   'imports.preview': previewParams,
   /** Exécution de l'aperçu confirmé (empreinte identique), dans une seule transaction. */
@@ -181,7 +182,7 @@ export interface ImportColumn {
   samples: string[];
   /** Type et diagnostics du lecteur de base de données ; absents pour les sources textuelles. */
   sourceType?: string;
-  sourceDiagnostics?: AccessImportDiagnostic[];
+  sourceDiagnostics?: TypedImportDiagnostic[];
 }
 
 /** Valeur lue qui ne correspond à aucun état, phase ou option : une correspondance humaine est nécessaire. */
@@ -240,7 +241,7 @@ export interface ImportRowPreview {
   /** Ligne du fichier dont celle-ci est le doublon (même référence ou même titre). */
   duplicateOf: number | null;
   /** Valeurs converties, telles qu'elles seront enregistrées. */
-  cells: { target: string; label: string; raw: string; display: string; sourceKind?: AccessSourceKind }[];
+  cells: { target: string; label: string; raw: string; display: string; sourceKind?: TypedImportSourceKind }[];
   /** Statut visé et étapes du workflow parcourues pour l'atteindre. */
   state: { key: string; label: string; steps: string[] } | null;
   /** Mise à jour : valeurs modifiées. */
@@ -256,9 +257,9 @@ export interface ImportRowPreview {
   decisionTaken: boolean;
 }
 
-export type AccessSourceKind = 'null' | 'text' | 'integer' | 'decimal' | 'float' | 'boolean' | 'local-datetime' | 'unsupported' | 'excluded';
+export type TypedImportSourceKind = 'null' | 'text' | 'integer' | 'decimal' | 'float' | 'boolean' | 'local-datetime' | 'unsupported' | 'excluded';
 
-export interface AccessImportColumn {
+export interface TypedImportColumn {
   index: number;
   name: string;
   dataType: string;
@@ -270,13 +271,41 @@ export interface AccessImportColumn {
   supported: boolean;
 }
 
-export interface AccessImportDiagnostic {
+export interface TypedImportDiagnostic {
   code: string;
   severity: 'warning' | 'error';
   table: string;
   columnIndex?: number;
   rowIndex?: number;
   message: string;
+}
+
+/** Noms historiques Access maintenus ; la table typée est commune aux bases locales. */
+export type AccessSourceKind = TypedImportSourceKind;
+export type AccessImportColumn = TypedImportColumn;
+export type AccessImportDiagnostic = TypedImportDiagnostic;
+
+export const ODB_STATUS_CODES = [
+  'AVAILABLE', 'PLATFORM_UNSUPPORTED', 'ENGINE_MISSING', 'ENGINE_INCOMPLETE',
+  'SANDBOX_UNAVAILABLE', 'READ_ONLY_UNAVAILABLE', 'PROTOCOL_INVALID',
+  'EXTERNAL_CONNECTION', 'EXTERNAL_TABLE', 'MACRO_CONTENT', 'DRIVER_OPTIONS_UNSUPPORTED',
+  'UNSUPPORTED_COLUMN', 'LIMIT_EXCEEDED', 'CORRUPT_SOURCE', 'ENCRYPTED_UNSUPPORTED',
+] as const;
+export type OdbStatusCode = (typeof ODB_STATUS_CODES)[number];
+export interface OdbComponentIdentity {
+  protocol: 1;
+  bridgeSha256: string;
+  isolationProfile: 'linux-base-v1';
+  /** Empreinte du runtime calculée par le backend local, pas fournie par le document. */
+  runtimeFingerprint: string;
+  libreOfficeVersion: string;
+  engines: { engine: 'hsqldb' | 'firebird'; version: string }[];
+}
+export interface OdbReaderStatus {
+  state: 'missing' | 'incomplete' | 'available' | 'unsupported';
+  code: OdbStatusCode;
+  message: string;
+  component: OdbComponentIdentity | null;
 }
 
 export interface AccessComponentIdentity {
@@ -301,9 +330,17 @@ export interface ImportSource {
    * MSPDI (`vcf`, `mpx`, `mspdi` : ajouts du chantier R, EC-45 ; pour MPX et MSPDI, `sheets` et `sheet` désignent la
    * table lue : « Tâches » ou « Ressources »).
    */
-  format: 'csv' | 'xlsx' | 'vcf' | 'mpx' | 'mspdi' | 'ics' | 'accdb';
+  format: 'csv' | 'xlsx' | 'vcf' | 'mpx' | 'mspdi' | 'ics' | 'accdb' | 'odb';
   /** Source Access originale conservée ; les empreintes sont vérifiées par le backend. */
   access?: AccessComponentIdentity & { fileFormat: string; columns: AccessImportColumn[]; diagnostics: AccessImportDiagnostic[] };
+  /** ODB embarqué local ; capacités et identité recontrôlées avant l’import. */
+  odb?: OdbComponentIdentity & {
+    fileFormat: 'odb-hsqldb' | 'odb-firebird';
+    engine: 'libreoffice-hsqldb' | 'libreoffice-firebird';
+    databaseVersion: string;
+    columns: TypedImportColumn[];
+    diagnostics: TypedImportDiagnostic[];
+  };
   size: number;
   sha256: string;
   /** CSV : encodage retenu (`null` pour un classeur). */
@@ -407,6 +444,7 @@ export interface DocumentScan {
 
 export interface ImportsResults {
   'imports.accessStatus': AccessReaderStatus;
+  'imports.odbStatus': OdbReaderStatus;
   'imports.preview': ImportPreview;
   'imports.execute': ImportBatchDetail;
   'imports.list': ImportBatch[];
