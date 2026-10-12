@@ -8,12 +8,31 @@ export interface Sandbox {
   root: string;
   userData: string;
   workspaces: string;
+  /** Profil du poste simulé en empaqueté (CH-88) : USERPROFILE/HOME/APPDATA/LOCALAPPDATA y sont renvoyés. */
+  profile: string;
 }
 
 export function sandbox(): Sandbox {
   const root = mkdtempSync(join(tmpdir(), 'pos-e2e-'));
-  const s = { root, userData: join(root, 'userData'), workspaces: join(root, 'workspaces') };
+  const s = {
+    root,
+    userData: join(root, 'userData'),
+    workspaces: join(root, 'workspaces'),
+    profile: join(root, 'profile'),
+  };
   mkdirSync(s.workspaces, { recursive: true });
+  if (process.env.PROJECT_OS_E2E_EXECUTABLE) {
+    // CH-88 : en empaqueté, `PROJECT_OS_USER_DATA`/`PROJECT_OS_WORKSPACES_DIR` sont ignorés par conception
+    // (SEC-A-1) ; l'isolement du poste passe par les variables de profil du système. Electron exige un
+    // USERPROFILE existant (sinon arrêt immédiat 0x80000003 constaté) et `app.getPath('documents')` échoue
+    // quand `%USERPROFILE%\Documents` est absent (les dossiers connus Windows sont des valeurs
+    // `%USERPROFILE%\…` expansées par processus) : l'arborescence est créée ici.
+    mkdirSync(join(s.profile, 'AppData', 'Roaming'), { recursive: true });
+    mkdirSync(join(s.profile, 'AppData', 'Local'), { recursive: true });
+    for (const d of ['Documents', 'Desktop', 'Downloads', 'Pictures', 'Music', 'Videos']) {
+      mkdirSync(join(s.profile, d), { recursive: true });
+    }
+  }
   return s;
 }
 
@@ -40,7 +59,24 @@ export async function launch(s: Sandbox, opts: LaunchOptions = {}): Promise<{ ap
   const app = await electron.launch({
     ...(executablePath ? { executablePath } : {}),
     args,
-    env: { ...process.env, PROJECT_OS_USER_DATA: s.userData, PROJECT_OS_WORKSPACES_DIR: s.workspaces, ...(opts.noKeyring ? { PROJECT_OS_NO_KEYRING: '1' } : {}) },
+    env: {
+      ...process.env,
+      PROJECT_OS_USER_DATA: s.userData,
+      PROJECT_OS_WORKSPACES_DIR: s.workspaces,
+      ...(opts.noKeyring ? { PROJECT_OS_NO_KEYRING: '1' } : {}),
+      // CH-88 : en empaqueté, l'application utilise `app.getPath('userData')` (APPDATA) et les dossiers connus
+      // du poste (`documents`, `desktop`…), résolus via les valeurs `%USERPROFILE%\…` expansées par processus ;
+      // chaque bac à sable devient ainsi un poste distinct — un second « poste » ne rouvre ni les réglages ni
+      // les espaces du premier.
+      ...(executablePath
+        ? {
+            USERPROFILE: s.profile,
+            HOME: s.profile,
+            APPDATA: join(s.profile, 'AppData', 'Roaming'),
+            LOCALAPPDATA: join(s.profile, 'AppData', 'Local'),
+          }
+        : {}),
+    },
   });
   const page = await app.firstWindow();
   page.on('pageerror', (e) => console.error('[renderer error]', e));
