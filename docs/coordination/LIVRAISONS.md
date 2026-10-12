@@ -2063,3 +2063,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 ## Corrections après audit indépendant — 2026-10-12
 
 Demande explicite du propriétaire : résoudre les anomalies de l’audit du candidat `6d2fb072`. Branche locale de coordination `codex/corrections-audit-2026-10-12`, aucune publication. Lots actifs DATA (ARCH-001 à 004), IDENTITE (SEC-001, UX-004) et AUDIO (QA-003, SEC-002/003), fiches `CORR-*.md` et transferts inscrits au registre. Revue indépendante de lancement : aucun chevauchement trouvé. Les tests et preuves d’intégration restent à produire ; aucune anomalie n’est déclarée corrigée à ce stade. L’audit original demeure immuable.
+
+## 2026-10-12 — CORR-FORMATS, poursuite FONC-002 Publisher
+
+Consigne COORD : import texte PUB par convertisseur existant vers ODG, original conservé, réutilisation du
+lecteur ODG et écriture atomique. Clone isolé `codex/corrections-pub`, base `3fd6bc87`, sans modifier l’assemblage
+en vérification. Aucun nouveau contrat ni dépendance. Périmètre déjà attribué : modules documents, core/formats,
+tests formats-pub, fixtures/formats et docs/formats ; annexe à CORR-FORMATS. Corpus fictif ou dérivé expurgé
+avec licence, provenance et réouverture réelle ; absence de convertisseur ou sortie invalide = refus sans écriture.
+Revue indépendante A/B demandée à corrections_review avant réalisation et C avant intégration.
