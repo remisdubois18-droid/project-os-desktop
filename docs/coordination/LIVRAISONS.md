@@ -2120,3 +2120,9 @@ Preuves externes : revue-moment-c-verify6.md, review-verify6-overlaps-complet.js
 review-verify6-constats-classes.json, assemblage-verify-6.log/json.
 README et STATUS reflètent la portée Linux vérifiée. Nouveaux adaptateurs et Windows
 restent hors de cette intégration ; ni diffusion ni validation globale des 42 UC.
+
+13 octobre 2026 — COORD déclare la case Access import F2 dans son fichier
+core/imports/formats.ts après livraison DATA et levée indépendante NULL
+(49 tests contre-exécutés), sur preuve existante formats:accdb:import.
+La déclaration et la matrice restent conditionnelles au composant réel ;
+aucune recette Windows ou prise en charge des types non représentables déduite.

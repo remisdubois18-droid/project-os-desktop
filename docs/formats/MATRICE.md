@@ -78,7 +78,7 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
 | Base de données ODF — import des tables | `.odb` | Import de projets (coordination) | à faire (cible F2) | sans objet | sans objet | sans objet | FMT-6 |
-| Base de données Access — import des tables | `.accdb`, `.mdb` | Import de projets (coordination) | à faire (cible F2) | sans objet | sans objet | sans objet | FMT-6 |
+| Base de données Access — import des tables | `.accdb`, `.mdb` | Import de projets (coordination) | **couvert F2** | sans objet | sans objet | sans objet | FMT-6 |
 
 ## Messagerie
 
@@ -90,7 +90,7 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
-| Agenda (iCalendar) | `.ics` | Connecteurs (chantier M) | à faire (cible F2) | sans objet | sans objet | **couvert F2** | FMT-6 |
+| Agenda (iCalendar) | `.ics` | Connecteurs (chantier M) | **couvert F2** | sans objet | sans objet | **couvert F2** | FMT-6 |
 | Agenda (iCalendar) | `.ics` | Import de projets (coordination) | **couvert F2** | **couvert F1** | sans objet | sans objet | FMT-6 |
 | Contacts (vCard) | `.vcf` | Import de projets (coordination) | **couvert F2** | **couvert F1** | sans objet | sans objet | FMT-6 |
 
@@ -525,6 +525,14 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 - Prévisualiser : couvert F1 — texte de la formule (annotation StarMath, sinon texte des éléments MathML) — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:odf:preview`)
 - Limite : Importé comme pièce d’un projet (document géré : fichier conservé à l’identique, versions, ouverture dans l’éditeur du poste) ; ni modèle, ni génération ; aucun contenu n’est exécuté.
 
+### Base de données Access (.accdb, .mdb) — Import de projets
+
+- Importer : couvert F2 — Table locale MDB/ACCDB choisie, cellules typées et NULL distincts, pertes refusées avant import ; source originale et provenance conservées, transaction et lot annulable. — preuves : `tests/integration/imports-access.test.ts` (marque `formats:accdb:import`)
+- Limite : Lecteur facultatif Jackcess 5.0.3 préparé et Java 21+ installé séparément ; capacité réelle testée avant lecture, diagnostic explicite si absent ou incomplet. Aucun téléchargement pendant un import.
+- Limite : Source de 10 Mio, 500 tables/colonnes et 5 000 lignes au plus ; sortie de 64 Mio, JVM 128 Mio et délai de 30 secondes par opération. Tables liées jamais ouvertes, expressions non évaluées ; formulaires, macros, requêtes, états, pièces jointes/OLE, hyperliens et types complexes non importés. Colonnes non représentables à exclure explicitement.
+- Limite : NULL reste absent à la création et ne modifie pas un objet existant. NULL vers un statut requis produit une erreur de ligne ; exclure cette colonne pour choisir le statut initial. Texte vide/espaces et précision/date-heure perdus refusés sur colonne mappée ; les lignes avec erreurs métier ne sont jamais importées, les autres suivent les compteurs et décisions explicites.
+- Limite : Recette Linux sur bases fictives MDB 2000/2003 et ACCDB 2007/2010/2019 générées puis lues avec Jackcess. Microsoft Access Windows, SMB/UNC, bases réellement chiffrées et toutes variantes historiques non qualifiés.
+
 ### Message électronique (.msg, .eml) — Documents
 
 - Importer : couvert F1 — message électronique `.eml` (MIME) ou Outlook `.msg` (fichier composé OLE) importé comme document géré du projet ; texte lu pour la recherche — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:msg:import`)
@@ -534,8 +542,12 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 
 ### Agenda (iCalendar) (.ics) — Connecteurs
 
+- Importer : couvert F2 — Agenda entrant local : événements individuels reliés par UID exact, champs associés repris dans le projet après analyse et confirmation, conflits explicites et mises à jour répétées sans doublon. — preuves : `tests/integration/connectors-calendar-import.test.ts` (marque `formats:ics:import`)
 - Exporter : couvert F2 — Agenda sortant : échéances, jalons et réunions, identifiants stables, séquence incrémentée. — preuves : `tests/integration/connectors-formats.test.ts` (marque `formats:ics:export`)
-- Limite : Import d’un fichier .ics : lecture et rapport seulement (événements modifiés dans l’agenda ou d’autres sources signalés, aucun objet créé) ; Project OS reste maître de l’agenda.
+- Limite : Agenda entrant : fichier local UTF-8 uniquement, confirmation manuelle ; pas de CalDAV entrant ni de politique automatique. Fichier jamais écrit ; seuls les champs associés sont repris.
+- Limite : Récurrences, durées DURATION et fichiers malformés refusés en entier. Annulations et événements disparus signalés, sans suppression ni changement de statut automatique. UID comparés exactement tels que lus, sans rapprochement par titre.
+- Limite : Dates civiles, heures et fuseaux de début et de fin distincts, secondes conservées sans conversion UTC ; colonne de fin exclusive réservée aux journées entières. Un statut vide associé est refusé : retirer cette correspondance pour conserver l’état initial de la méthode.
+- Limite : Agenda sortant : Project OS reste maître ; les changements externes sont signalés et ne sont pas repris dans les objets.
 
 ### Agenda (iCalendar) (.ics) — Import de projets
 
