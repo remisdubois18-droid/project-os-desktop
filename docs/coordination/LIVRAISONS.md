@@ -2109,3 +2109,14 @@ Périmètre exact dans CORR-ODB ; propriétaire ODB pour lecteur/enveloppe/passe
 COORD garde contrats et intégration après levée NULL Access. Sous-tâches COORD
 annoncées : extraction pure par la session DATA, plan Linux par la session IDENTITE.
 Pas de code avant revue A/B, pas de réécriture ZIP/XML/SQL ni second runner.
+
+### LIV-20261013-MOMENT-C-CORRECTIONS-1
+
+Avance locale C 79c48dd9 → a5d86b80, sans publication, après verify6 complet
+(exit0, 3 877 métier +132 Electron, 34+2 ignorés) et revue indépendante favorable.
+Contrôle complet dans dépôt temporaire avec les vraies références des cinq clones,
+128 constats classés (106 historiques,22 transferts), aucune référence factice.
+Preuves externes : revue-moment-c-verify6.md, review-verify6-overlaps-complet.json,
+review-verify6-constats-classes.json, assemblage-verify-6.log/json.
+README et STATUS reflètent la portée Linux vérifiée. Nouveaux adaptateurs et Windows
+restent hors de cette intégration ; ni diffusion ni validation globale des 42 UC.
