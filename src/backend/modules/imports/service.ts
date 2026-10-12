@@ -66,6 +66,9 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { icsTable } from '../../../core/imports/ics';
 import { isMpx, parseMpx, PLANNING_LIMITS } from '../../../core/imports/mpx';
 import { isMspdi, mspdiResourceTable, mspdiTaskTable, parseMspdi } from '../../../core/imports/mspdi';
+import { accessCellDisplay, accessMappingDiagnostics, accessTable, type AccessResult } from '../../../core/imports/access';
+import { boundedAccessFile, readAccess } from './access';
+import type { AccessComponentIdentity } from '../../../core/contracts/api/imports';
 import { parseVCards, vcardTable } from '../../../core/imports/vcard';
 
 export const IMPORT_ENTITY = 'import';
@@ -113,6 +116,8 @@ interface BeforeSnapshot {
   stateChanged: boolean;
 }
 
+interface PreparedAccess { content: Uint8Array; size: number; result: AccessResult; identity: AccessComponentIdentity; }
+
 interface Analysis {
   preview: ImportPreview;
   plan: PlannedRow[];
@@ -148,7 +153,23 @@ const CSV_MAX_RECORDS = 2 * (IMPORT_MAX_ROWS + 1);
 const fr = (n: number): string => n.toLocaleString('fr-FR');
 
 export class ImportService {
-  constructor(private readonly s: WorkspaceSession) {}
+  constructor(private readonly s: WorkspaceSession, private readonly assertActive: () => void = () => {}) {}
+
+  private checkActive(): void {
+    if (this.s.isClosed) throw new PosError('CONFLICT', 'L’espace a été fermé pendant la lecture ; relancez l’aperçu.');
+    this.assertActive();
+  }
+
+  private async prepareAccess(p: { sourcePath: string; settings?: ImportSettings | undefined }): Promise<PreparedAccess | undefined> {
+    const ext = extname(p.sourcePath).toLowerCase();
+    if (ext !== '.mdb' && ext !== '.accdb') return undefined;
+    const actor = JSON.stringify(this.s.actor);
+    const source = this.readSource(p.sourcePath);
+    const read = await readAccess(source.content, ext, p.settings ?? {});
+    this.checkActive();
+    if (JSON.stringify(this.s.actor) !== actor) throw new PosError('CONFLICT', 'Le compte actif a changé pendant la lecture Access ; relancez l’aperçu.');
+    return { ...source, ...read };
+  }
 
   /* ------------------------------------------------------------------------------ Analyse */
 
@@ -166,7 +187,7 @@ export class ImportService {
     if (ext === '.xls' || ext === '.ods' || ext === '.xlsm' || ext === '.xlsb') {
       throw new PosError('UNSUPPORTED', 'Ce format de classeur n’est pas lu directement : enregistrez la feuille au format XLSX ou CSV depuis votre tableur, puis importez ce fichier.');
     }
-    return { content: new Uint8Array(readFileSync(sourcePath)), size };
+    return { content: ext === '.mdb' || ext === '.accdb' ? boundedAccessFile(sourcePath, IMPORT_MAX_BYTES) : new Uint8Array(readFileSync(sourcePath)), size };
   }
 
   /** Tableau lu dans le fichier : CSV (encodage et séparateur) ou feuille simple d'un classeur XLSX. */
@@ -372,16 +393,41 @@ export class ImportService {
     return { project, method, def, type };
   }
 
-  private analyse(p: { target: ImportTarget; sourcePath: string; typeKey: string; settings?: ImportSettings | undefined }): Analysis {
+  private analyse(p: { target: ImportTarget; sourcePath: string; typeKey: string; settings?: ImportSettings | undefined }, access?: PreparedAccess): Analysis {
+    this.checkActive();
     const settings = p.settings ?? {};
-    const { content, size } = this.readSource(p.sourcePath);
+    const { content, size } = access ?? this.readSource(p.sourcePath);
     const context = this.targetContext(p.target, p.typeKey);
     const { project, method, def, type } = context;
-    const loaded = this.loadTable(p.sourcePath, content, settings);
+    const loaded: ReturnType<ImportService['loadTable']> = access ? {
+      table: accessTable(access.result), problems: access.result.diagnostics.filter((d) => d.severity === 'error').map((d) => d.message),
+      source: { format: 'accdb', encoding: null, encodingDetected: false, bom: false, delimiter: null, delimiterDetected: false,
+        sheets: access.result.tables.filter((t) => t.selectable).map((t) => t.name), sheet: access.result.table,
+        access: { ...access.identity, fileFormat: access.result.fileFormat, columns: access.result.columns, diagnostics: [...access.result.diagnostics] } },
+    } : this.loadTable(p.sourcePath, content, settings);
     const table = loaded.table;
     const fileName = basename(p.sourcePath);
     const existing = project ? this.s.items.list({ projectId: project.id }) : [];
     const plan = buildPlan({ table, def, type, existing, currentPhase: project?.currentPhase ?? def.phases[0]?.key ?? null, settings, fileName });
+
+    if (access) {
+      const diagnostics = accessMappingDiagnostics(access.result, plan.columns, plan.targets, settings);
+      loaded.source.access!.diagnostics.push(...diagnostics);
+      loaded.problems.push(...diagnostics.map((d) => d.message));
+      for (const column of plan.columns) {
+        column.sourceType = access.result.columns[column.index]!.dataType;
+        column.sourceDiagnostics = diagnostics.filter((d) => d.columnIndex === column.index);
+        column.samples = access.result.rows.slice(0, 3).map((r) => {
+          const sample = accessCellDisplay(r.cells[column.index]!);
+          return sample.length > 200 ? `${sample.slice(0, 200)}…` : sample;
+        });
+      }
+      for (const row of plan.rows) for (const cell of row.cells) {
+        const ci = plan.columns.findIndex((c) => c.target === cell.target);
+        const source = access.result.rows[row.index]?.cells[ci];
+        if (source !== undefined) cell.sourceKind = source?.kind ?? 'null';
+      }
+    }
 
     // Fichier refusé au chargement (QA-05, MC12-R-3) : seul le refus est montré, sans les problèmes du plan d'une table vide.
     const problems = loaded.refused ? [...loaded.problems] : [...loaded.problems, ...plan.problems];
@@ -540,21 +586,23 @@ export class ImportService {
     return { item, before, warnings };
   }
 
-  preview(p: { target: ImportTarget; sourcePath: string; typeKey: string; settings?: ImportSettings | undefined }): ImportPreview {
-    return this.analyse(p).preview;
+  async preview(p: { target: ImportTarget; sourcePath: string; typeKey: string; settings?: ImportSettings | undefined }): Promise<ImportPreview> {
+    const access = await this.prepareAccess(p);
+    return this.analyse(p, access).preview;
   }
 
   /* ----------------------------------------------------------------------------- Exécution */
 
-  execute(p: {
+  async execute(p: {
     target: ImportTarget;
     sourcePath: string;
     typeKey: string;
     settings?: ImportSettings | undefined;
     fingerprint: string;
     confirmDecisionsTaken?: boolean | undefined;
-  }): ImportBatchDetail {
-    const a = this.analyse(p);
+  }): Promise<ImportBatchDetail> {
+    const access = await this.prepareAccess(p);
+    const a = this.analyse(p, access);
     if (a.preview.problems.length) throw new PosError('VALIDATION', 'L’import ne peut pas être exécuté.', a.preview.problems.map((message) => ({ message })));
     if (a.preview.fingerprint !== p.fingerprint) {
       throw new PosError('CONFLICT', 'Le fichier, les correspondances ou les éléments du projet ont changé depuis l’aperçu : rien n’a été importé. Vérifiez le nouvel aperçu puis confirmez à nouveau.');
@@ -638,6 +686,7 @@ export class ImportService {
               (decisionConfirmation ? ` — dont ${plural(decisionConfirmation.count, 'décision importée comme prise', 'décisions importées comme prises')}, confirmation distincte de ${decisionConfirmation.confirmedBy}` : ''),
             decisionConfirmation,
             sha256: source.sha256,
+            ...(source.access ? { access: source.access, table: source.sheet } : {}),
             counts,
           },
           correlationId: batchId,

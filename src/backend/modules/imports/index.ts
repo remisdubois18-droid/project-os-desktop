@@ -8,21 +8,26 @@ import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers } from '../types';
 import { importsMigrations } from './migrations';
 import { ImportService } from './service';
+import { accessStatus } from './access';
+import { PosError } from '../../../core/contracts/errors';
 
-const service = (s: WorkspaceSession) => s.service('imports', (x) => new ImportService(x));
+const service = (s: WorkspaceSession, active: () => WorkspaceSession) => s.service('imports', (x) => new ImportService(x, () => {
+  if (active() !== s) throw new PosError('CONFLICT', 'L’espace actif a changé pendant la lecture ; relancez l’aperçu.');
+}));
 
 export const importsModule: BackendModule = {
   id: 'imports',
   migrations: importsMigrations,
   createHandlers: (ctx): Handlers<keyof ImportsApi & string> => ({
-    'imports.preview': (p) => service(ctx.requireSession()).preview(p),
-    'imports.execute': (p) => service(ctx.requireSession()).execute(p),
-    'imports.list': (p) => service(ctx.requireSession()).list(p.projectId),
-    'imports.get': (p) => service(ctx.requireSession()).get(p.id),
-    'imports.revert': (p) => service(ctx.requireSession()).revert(p.id, p.reason),
-    'imports.exportReport': (p) => service(ctx.requireSession()).exportReport(p.id, p.targetPath, p.overwrite),
-    'imports.scanDocuments': (p) => service(ctx.requireSession()).scanDocuments(p),
-    'imports.recordDocuments': (p) => service(ctx.requireSession()).recordDocuments(p),
+    'imports.accessStatus': (p) => accessStatus(p?.refresh ?? false),
+    'imports.preview': (p) => service(ctx.requireSession(), ctx.requireSession).preview(p),
+    'imports.execute': (p) => service(ctx.requireSession(), ctx.requireSession).execute(p),
+    'imports.list': (p) => service(ctx.requireSession(), ctx.requireSession).list(p.projectId),
+    'imports.get': (p) => service(ctx.requireSession(), ctx.requireSession).get(p.id),
+    'imports.revert': (p) => service(ctx.requireSession(), ctx.requireSession).revert(p.id, p.reason),
+    'imports.exportReport': (p) => service(ctx.requireSession(), ctx.requireSession).exportReport(p.id, p.targetPath, p.overwrite),
+    'imports.scanDocuments': (p) => service(ctx.requireSession(), ctx.requireSession).scanDocuments(p),
+    'imports.recordDocuments': (p) => service(ctx.requireSession(), ctx.requireSession).recordDocuments(p),
   }),
   /** Portées des tables (R-48 ; proposées par K au lot L0) : sans effet sur la capture (aucune réplication déclarée). */
   tableScopes: {
