@@ -17,8 +17,10 @@ import type { WorkspaceInfo } from '../../../core/contracts/entities';
 import { newId } from '../../../core/domain/ids';
 import { LOCAL_TESTED_LABEL } from '../../../core/providers/status';
 import type { BackendApp } from '../../app/backend-app';
+import type { WorkspaceSession } from '../../workspace/session';
 import { assertPointStopped, backupPointDirectory, restorePointDirectory } from '../../point-admin/archive';
 import { heldPointLock, POINT_LOCK, POINT_STOP, requestPointStop } from '../../point-admin/lock';
+import { ACL_MARKER_FILE, aclJournalAction, aclStatusMessage, hardenDirectory } from '../../util/acl';
 import { isWithinDirectory, refuseInsideDirectory } from '../../util/paths';
 import { checkCertificatePair } from '../../point-admin/certificate';
 import { defaultPointEntry, LocalPointProcess } from '../../point-admin/process';
@@ -111,6 +113,25 @@ const sameDirectory = (a: string, b: string) => inside(a, b) && inside(b, a);
  * reprise d'un dossier, jamais relu ni sauvegardé (MC11-O-1).
  */
 const LEGACY_INITIAL_ARCHIVE = 'etat-initial.posbackup';
+
+/**
+ * SEC-D-5 (CH-102) : le dossier du point contient une copie de l'espace, ses réglages et les jetons des
+ * comptes — même protection que l'espace : ACL NTFS « compte courant + SYSTEM » sous Windows, tracée au
+ * journal de l'espace (`security.acl.*`), jamais bloquante (le point fonctionne aussi sur un partage où
+ * la DACL ne peut être réécrite).
+ */
+function aclHardenPointDir(session: WorkspaceSession, directory: string): void {
+  const status = hardenDirectory(directory);
+  const action = aclJournalAction(status);
+  if (!action) return;
+  try {
+    session.tx(() =>
+      session.record({ projectId: null, entityKind: 'workspace', entityId: session.info.id, action, data: { summary: aclStatusMessage(directory, status), path: directory } }),
+    );
+  } catch {
+    // Espace fermé entre-temps : le durcissement est fait, l'événement sera redit au prochain passage.
+  }
+}
 
 function urlOf(row: PointRow): string | null {
   if (row.port === null) return null;
@@ -333,7 +354,7 @@ export class HostingService {
     let existing = false;
     if (existsSync(directory)) {
       if (!statSync(directory).isDirectory()) throw new PosError('VALIDATION', 'Le chemin du point n’est pas un dossier.');
-      const entries = readdirSync(directory).filter((e) => e !== POINT_LOCK && e !== POINT_STOP);
+      const entries = readdirSync(directory).filter((e) => e !== POINT_LOCK && e !== POINT_STOP && e !== ACL_MARKER_FILE);
       if (entries.includes('espace')) {
         existing = true;
         const { readManifest } = await import('../../workspace/layout');
@@ -345,6 +366,7 @@ export class HostingService {
         }
         if (id !== session.info.id) throw new PosError('VALIDATION', 'Ce dossier est le point d’un autre espace.');
         assertPointStopped(directory);
+        aclHardenPointDir(session, directory);
       } else if (entries.some((e) => e !== 'reglages' && e !== 'jetons-des-comptes.json' && e !== LEGACY_INITIAL_ARCHIVE)) {
         throw new PosError('VALIDATION', 'Le dossier du point doit être vide, absent, ou le dossier d’un point existant.');
       }
@@ -363,6 +385,7 @@ export class HostingService {
       let archive: string | undefined;
       if (!existing) {
         mkdirSync(directory, { recursive: true });
+        aclHardenPointDir(session, directory);
         // État initial : archive de l'espace, produite à chaque création sous un nom propre à ce point (jamais une
         // archive trouvée sur place, MC11-O-2), gardée dans les réglages de ce poste, **hors du dossier du point et de
         // ses sauvegardes** : elle contient aussi les données propres au poste (enregistrements, transcriptions ;
@@ -445,6 +468,7 @@ export class HostingService {
       if (e instanceof PosError) lastErrors.set(row.id, e.message);
       throw e;
     }
+    aclHardenPointDir(session, row.directory);
     const token = this.readToken(row.id);
     if (!token) throw new PosError('NOT_FOUND', 'Jeton d’amorçage absent de ce poste (coffre sans chiffrement : il n’est gardé que pendant la session de l’application) : renouvelez-le.');
     if (row.certificate_path && row.key_path) {
@@ -512,7 +536,10 @@ export class HostingService {
   async restorePoint(p: { path: string; directory: string }): Promise<HostingPointArchive> {
     const session = this.ctx.requireSession();
     refuseInsideDirectory(session.info.directory, p.directory, 'Le dossier restauré du point');
-    return restorePointDirectory(p.path, p.directory);
+    const restored = await restorePointDirectory(p.path, p.directory);
+    // Dossier restauré : les ACL de l'archive ne sont pas transportées ; durci comme à la création (CH-102).
+    aclHardenPointDir(session, p.directory);
+    return restored;
   }
 }
 
@@ -572,6 +599,8 @@ export async function hostingBackupTick(app: BackendApp): Promise<HostingBackupT
     session.db.run('UPDATE hosting_local_point SET backup_attempt_at = ? WHERE id = ?', now, row.id);
     const destination = scheduledBackupPath(row);
     mkdirSync(dirname(destination), { recursive: true });
+    // `sauvegardes-du-point/` est voisin du dossier du point (hors de lui) : durci à part (CH-102).
+    aclHardenPointDir(session, dirname(destination));
     const archive = await backupPointDirectory(row.directory, destination, { overwrite: true });
     session.db.run(
       'UPDATE hosting_local_point SET backup_last_at = ?, backup_last_path = ?, backup_last_sha256 = ?, backup_last_error = NULL, backup_due_at = ? WHERE id = ?',

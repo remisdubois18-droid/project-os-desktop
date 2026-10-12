@@ -96,10 +96,17 @@ export function explainWorkspaceFsFailure(e: unknown, directory: string, verb: '
 
 function reason(code: string, verb: 'créé' | 'ouvert', long: string): string {
   const known = fsErrorMessage(code);
-  if (known) return ` ${known}${code === 'ENAMETOOLONG' ? '' : long}`;
+  // SEC-D-5 (CH-102) : sous Windows, un espace durci puis copié d'un autre poste garde les droits NTFS d'un
+  // compte étranger — « accès refusé » attendu ; la réparation appartient à l'utilisateur (propriétaire du
+  // dossier dans les propriétés de sécurité), pas au logiciel.
+  const acl =
+    process.platform === 'win32' && (code === 'EACCES' || code === 'EPERM' || code === 'SQLITE_CANTOPEN')
+      ? ' Si cet espace a été copié ou déplacé depuis un autre poste, ses droits NTFS peuvent encore appartenir à un autre compte : reprenez-en possession (Propriétés du dossier, onglet Sécurité).'
+      : '';
+  if (known) return ` ${known}${acl}${code === 'ENAMETOOLONG' ? '' : long}`;
   switch (code) {
     case 'SQLITE_CANTOPEN':
-      return ` La base de données de l’espace n’a pas pu être ${verb === 'créé' ? 'créée' : 'ouverte'} à cet emplacement.${long || ' Vérifiez que le dossier est accessible en écriture.'}`;
+      return ` La base de données de l’espace n’a pas pu être ${verb === 'créé' ? 'créée' : 'ouverte'} à cet emplacement.${long || ' Vérifiez que le dossier est accessible en écriture.'}${acl}`;
     case 'SQLITE_READONLY':
       return ` La base de données de l’espace est en lecture seule : vérifiez l’attribut « Lecture seule » du fichier ${DB_FILE} et les droits sur le dossier.`;
     case 'SQLITE_FULL':
