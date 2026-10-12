@@ -30,6 +30,11 @@ async function stubOpenDialog(app: ElectronApplication, path: string): Promise<v
   }, path);
 }
 
+// CH-88 : `POS_STT_ENGINE_DIR` et `POS_STT_WORKER` sont des aiguillages de développement ignorés en empaqueté
+// (SEC-A-1) : le banc factice ne peut pas être injecté — l'exécutable utilise toujours `resources\engine`. Le
+// parcours du moteur réel embarqué reste à éprouver séparément ; ici le test reste réservé au développement.
+test.skip(!!process.env.PROJECT_OS_E2E_EXECUTABLE, 'aiguillages POS_STT_* ignorés en empaqueté : moteur factice non injectable (CH-88)');
+
 test('transcription locale : auto-test sans réseau, activation consentie, accord par envoi, transcription affichée', async () => {
   const s = sandbox();
   const wsDir = join(s.workspaces, 'Espace local');
