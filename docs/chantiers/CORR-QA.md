@@ -62,3 +62,14 @@ Preuves conservées hors dépôt : `/workspace/corrections-project-os-2026-10-12
 Les premiers échecs de mise au point restent dans les logs et `qa-e2e-1-artifacts/`. Les fichiers `extensions-host.spec.ts`, `meetings.spec.ts` et `ux-droits-sans-trace.spec.ts` passent sans modification ; aucune correction spéculative n’y est ajoutée. Le premier passage backend et les rejeux ciblés sont conservés, sans masquer les échecs initiaux.
 
 Les essais exécutés sont Linux. EPERM du renommage est injecté sous POSIX ; le verrou réel Windows reste à éprouver sous Windows. Les parcours ordinaires Electron utilisent le lancement de recette existant avec `--no-sandbox`, distinct du harnais de sécurité des extensions. Cette livraison ne transforme pas les validations matérielles ou Windows manquantes en succès.
+
+
+### Reprise d’assemblage — compte protégé au redémarrage
+
+Reproduction dédiée sur `3fd6bc87b1f18d9ae4bcc11731440ad3fa31c012`, dans le clone séparé `/workspace/project-os-corr-qa-access-reprise` (branche `codex/corrections-qa-access-reprise`). Aucun fichier ni artefact de la vérification complète en cours n’est modifié.
+
+Le durcissement IDENTITE lit désormais les preuves d’identité du poste au démarrage : avec un coffre applicatif verrouillé, le renderer ouvre réellement « Déverrouiller le coffre ». Le helper de fixture déverrouillait directement le backend, en laissant la promesse de cette invite et sa modale en attente. La navigation du scénario était donc correctement interceptée par la modale. La reproduction instrumentée conserve le texte du dialogue dans `qa-access-reprise-repro.log`, sa capture `qa-access-reprise-dialogue-repro.png` et ses artefacts séparés.
+
+Le scénario lit maintenant l’état du coffre sans le modifier. Sur coffre applicatif, il saisit le mot de passe fictif dans l’invite réelle, clique « Déverrouiller et réessayer » et attend sa fermeture avant de poursuivre. Sur trousseau OS, il exige cet état exact. Toutes les assertions du faux code, de la temporisation, des comptes protégés, de la politique de code, du retrait administrateur et du Journal demeurent. Aucune source produit, aucun helper partagé, aucune protection, aucun clic forcé ni fermeture artificielle de modale.
+
+Vérifications et captures : `/workspace/corrections-project-os-2026-10-12/preuves/qa-access-reprise-*`. Construction et typage complets réussis (`qa-access-reprise-build`, `qa-access-reprise-types`). Rejeu Electron complet corrigé **1 PASS** (`qa-access-reprise-corrige`, 65,9 s), avec vérifications des codes et du Journal jusqu’au bout. Variante exécutée : coffre applicatif Linux ; la branche trousseau OS reste explicitement distinguée, sans être déclarée exécutée ici. La capture de l’invite avant saisie et celle du Journal final sont conservées dans `qa-access-reprise-captures/`.
