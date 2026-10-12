@@ -2098,3 +2098,7 @@ tests Access neufs sont cédés explicitement par R dans sa fiche. Contrats livr
 avant consommateurs : source Access typée/capacité, union d’agenda rétrocompatible.
 Le typage global attend leurs gestionnaires et l’adaptation des consommateurs M ;
 aucune intégration finale ni case de format couverte ne découle du contrat seul.
+
+2026-10-12 — COORD reprend temporairement la sélection des modèles convertis
+(`src/core/formats/matrix.ts`, test matrice existant), annonce dans CORR-FORMATS.
+PUB reste pièce importable avec aperçu ; aucune génération de modèle PUB promise.

@@ -243,6 +243,6 @@ const isConverted = (d: FormatDeclaration) => d.operations.import?.state === 'co
 /** Extensions importées comme modèle **par conversion** (convertisseur facultatif du poste ; mission 4, FMT-5). */
 export function convertedTemplateExtensions(declarations: readonly FormatDeclaration[] = FORMAT_DECLARATIONS, inventory: readonly InventoryFormat[] = FORMAT_INVENTORY): string[] {
   return declarations
-    .filter((d) => d.module === 'documents' && d.operations.import && isConverted(d))
+    .filter((d) => d.module === 'documents' && d.operations.import && d.importAsTemplate === true && isConverted(d))
     .flatMap((d) => inventory.find((f) => f.key === d.format)?.extensions ?? []);
 }
