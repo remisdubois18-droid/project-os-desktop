@@ -21,6 +21,11 @@ manquantes de FONC-002 et répare les vérifications de formats concernées par 
   Les problèmes de lecture et récurrences bloquent l’import. Jours/heures/fuseaux sont conservés tels qu’écrits,
   sans conversion de fuseau ; la fin d’une journée entière est exclusive. Alarmes, participants, pièces jointes et
   heure de fin ne deviennent pas des champs. Le connecteur agenda entrant reste une fonction distincte à faire.
+- Une publication PUB importée depuis **Documents**, y compris une nouvelle version, conserve ses octets d’origine
+  et reçoit un texte cherchable, lu par conversion facultative LibreOffice Draw vers ODG puis par le lecteur partagé.
+  L’aperçu du texte utilise ce même chemin. Convertisseur absent, source non reconnue, sortie invalide ou limites
+  dépassées : refus avant création. L’instantané privé sert à la fois au fichier et au texte ; la note de version
+  précise la conversion et les limites. L’indexation ne porte pas sur les images, objets incorporés ou mise en page.
 
 ## Vérifications
 
@@ -34,6 +39,10 @@ manquantes de FONC-002 et répare les vérifications de formats concernées par 
 - `audit-formats.spec.ts` : export DOT depuis une version dans Electron, avertissement de fidélité et mention
   MPP non pris en charge visibles. Dialogue d’enregistrement et convertisseur simulés dans cet essai UI ; les
   conversions réelles ci-dessus sont distinctes.
+- `formats-publisher` : deux publications de démonstration dérivées d’Apache POI sous Apache-2.0, métadonnées
+  expurgées sans changer les offsets et réouverture réelle prouvée ; imports et aperçus réellement convertis sous
+  Linux, octets PUB conservés et texte retrouvé. Tests de pipeline avec sorties enregistrées annoncés comme tels,
+  refus/quotas/nettoyage et cohérence fichier/texte malgré changement de source vérifiés séparément.
 - QA-004 : messages MIME et MPX en CRLF explicites dans le corpus (octets exacts, sans conversion Git), un PID
   zombie Linux est distingué d’un processus encore exécutant, et la version `LibreOfficeDev` est reconnue.
   Le contrôle réseau exige un témoin HTTP joignable par LibreOffice avant de juger la garde du produit.
@@ -46,8 +55,8 @@ L’ouverture dans Microsoft Word, Excel, PowerPoint et Project n’a pas été 
 
 ## Restes explicitement ouverts
 
-La matrice actuelle contient 125 cases applicables : 114 couvertes selon leurs preuves et limites, 4 partielles
-(MPP/MPX) et les 7 cases suivantes à faire. Ce total compte les déclarations actuelles par module et opération ;
+La matrice actuelle contient 125 cases applicables : 115 couvertes selon leurs preuves et limites, 4 partielles
+(MPP/MPX) et les 6 cases suivantes à faire. Ce total compte les déclarations actuelles par module et opération ;
 il ne constitue pas un taux de validation Office.
 
 | Case à faire | Constat et prochaine réalisation nécessaire |
@@ -57,10 +66,13 @@ il ne constitue pas un taux de validation Office.
 | ACCDB/MDB — import de tables | MDB Tools propose les utilitaires `mdb-tables`/`mdb-export` ; aucun utilitaire Windows facultatif n’est installé/configuré, borné et testé par Project OS. Pas de lecture revendiquée. |
 | ICS — import du connecteur | L’import ponctuel par Import de projets est fourni ; les changements entrants d’un agenda connecté ne sont pas reportés dans le projet. |
 | ONE — import et aperçu | Un lecteur existe (`onenote.rs`), mais aucun adaptateur natif/Windows facultatif n’est intégré ni validé. |
-| PUB — import avec lecture de texte | Conservation du fichier et aperçu PDF facultatif préexistants ; extraction de texte d’import non prouvée sur corpus accepté. |
 
 MPP binaire reste exclu des cases partielles. MPXJ est un candidat réel à un adaptateur MPP → MSPDI ; le statut
 « partiel » empêche de confondre l’existence de ce composant avec une capacité déjà livrée.
+
+Publisher : le texte des versions capturées automatiquement après modification externe et des fichiers repris
+par l’import documentaire en lot n’est pas indexé par conversion. Réimporter depuis Documents pour cette lecture.
+Les tests Linux ne prouvent pas la fidélité visuelle ou la réouverture dans Publisher Windows.
 
 ## Composants et corpus examinés, sans adoption implicite
 
@@ -71,7 +83,7 @@ Sources Git consultées dans un dossier de recherche extérieur au dépôt, réf
 | [MPXJ](https://github.com/joniles/mpxj) | `7ccc95353be81028e074e8b1ce634add8716dd0c` | LGPL-2.1-or-later, `pom.xml` et `LICENSE` | Bibliothèque Java lisant MPP et écrivant MSPDI ; chaîne transitive, bornes, isolation, paquet facultatif et corpus à vérifier avant intégration. Aucun blocage de principe attribué à cette licence. |
 | [onenote.rs](https://github.com/msiemens/onenote.rs) | `fa4d7a044324af3bfe68727704a9789a08b36a3c` | MPL-2.0, `LICENSE` et `Cargo.toml` | Lecteur Rust 1.85 minimum, pas un module JavaScript installé. Son README distingue des échantillons tiers MIT et AGPL-3.0-or-later : licence du moteur ≠ licence de tout son corpus. Aucun échantillon repris. |
 | [MDB Tools](https://github.com/mdbtools/mdbtools) | `bcfb12631ab7d08b3532b538cde0b69f0e2100f9` | GPL-2.0 dans `COPYING` ; bibliothèques à examiner séparément | Utilitaires de tables/export disponibles en source ; aucune redistribution binaire décidée ni nouvelle dépendance imposée. |
-| [Apache POI](https://github.com/apache/poi) | `f3688f45b0de8934fb32736ba14efc5bbca4a580` | Apache-2.0, `legal/LICENSE` | Le dépôt contient des PUB : l’absence d’échantillons dans libmspub ne signifie pas absence de tout corpus libre. `test-data/publisher/Simple.pub` contient un chemin personnel `C:\DOCUME~1\Nick\…` ; fichier seulement examiné hors dépôt, non repris comme corpus fictif. |
+| [Apache POI](https://github.com/apache/poi) | `f3688f45b0de8934fb32736ba14efc5bbca4a580` | Apache-2.0, `legal/LICENSE` | Le dépôt contient des PUB de démonstration. Les originaux ne sont pas repris ; deux dérivés aux métadonnées expurgées, avec transformations contrôlées et réouverture réelle prouvée, sont livrés dans le corpus Publisher. Aucun moteur POI adopté. |
 
 Les absences d’adaptateur et de preuve restent des travaux ouverts ; elles ne sont présentées ni comme une
 impossibilité technique ni comme une demande d’autorisation générale pour poursuivre les autres corrections.

@@ -1,0 +1,69 @@
+[
+  {
+    "source": "Sample.pub",
+    "destination": "demonstration.pub",
+    "size": 72192,
+    "sourceSha256": "6fefdef46b87c767150878dc384549cb2d2ec2ac54de25f8ddb3a5628301107e",
+    "sha256": "32d9647ec662822aa39683e649f326057739e6db4dc49ebe4e5e7b5231979574",
+    "edits": [
+      {
+        "field": "Nick Burch",
+        "replacement": "Demo User1",
+        "encoding": "latin1",
+        "offsets": [
+          3680
+        ]
+      },
+      {
+        "field": "Nick",
+        "replacement": "Demo",
+        "encoding": "utf-16le",
+        "offsets": [
+          48758,
+          69278
+        ]
+      },
+      {
+        "field": "Bluebird",
+        "replacement": "TEST-PC0",
+        "encoding": "utf-16le",
+        "offsets": [
+          55856
+        ]
+      }
+    ]
+  },
+  {
+    "source": "Simple.pub",
+    "destination": "texte-simple.pub",
+    "size": 65536,
+    "sourceSha256": "2606f530052a818c7949b88c9bf245dbc0a74ddc6b5a60004f37b387fe4b955d",
+    "sha256": "00083fc4ad676f7d4d8a38358c498125011ad5f5447dda0c944354c77319b69c",
+    "edits": [
+      {
+        "field": "Nick Burch",
+        "replacement": "Demo User1",
+        "encoding": "latin1",
+        "offsets": [
+          3680
+        ]
+      },
+      {
+        "field": "Nick",
+        "replacement": "Demo",
+        "encoding": "utf-16le",
+        "offsets": [
+          48758
+        ]
+      },
+      {
+        "field": "Bluebird",
+        "replacement": "TEST-PC0",
+        "encoding": "utf-16le",
+        "offsets": [
+          55674
+        ]
+      }
+    ]
+  }
+]

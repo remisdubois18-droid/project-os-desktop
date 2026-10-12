@@ -124,7 +124,7 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
-| Publication — import comme pièce, aperçu par conversion, export en PDF | `.pub` | Documents (chantier L) | à faire (cible F1) | **couvert F3 avec convertisseur** | sans objet | **couvert F3 avec convertisseur** | FMT-6 |
+| Publication — import comme pièce, aperçu par conversion, export en PDF | `.pub` | Documents (chantier L) | **couvert F1 avec convertisseur** | **couvert F3 avec convertisseur** | sans objet | **couvert F3 avec convertisseur** | FMT-6 |
 
 ## Preuves et limites des formats déclarés
 
@@ -595,10 +595,11 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 
 ### Publication (.pub) — Documents
 
-- Prévisualiser : couvert F3 avec convertisseur — aperçu fidèle d’une version de la publication : PDF produit par le convertisseur facultatif (module Draw), montré dans son dossier — preuves : `tests/integration/formats-pdf.test.ts` (marque `formats:pub:preview`)
+- Importer : couvert F1 avec convertisseur — publication importée par Documents comme pièce conservée à l’identique ; texte des pages et tableaux lu par LibreOffice Draw vers ODG puis par le lecteur ODG partagé, indexé pour la recherche ; même instantané pour la lecture et le fichier conservé — preuves : `tests/integration/formats-publisher.test.ts` (marque `formats:pub:import`)
+- Prévisualiser : couvert F3 avec convertisseur — aperçu textuel F1 par conversion ODG avec limites annoncées ; aperçu fidèle par PDF produit par le convertisseur facultatif (module Draw), montré dans son dossier — preuves : `tests/integration/formats-pdf.test.ts` (marque `formats:pub:preview`)
 - Exporter : couvert F3 avec convertisseur — export PDF d’une version de la publication par le convertisseur facultatif (module Draw), hors de l’espace — preuves : `tests/integration/formats-pdf.test.ts` (marque `formats:pub:export`)
 - Limite : Convertisseur facultatif : LibreOffice déjà installé sur le poste (jamais téléchargé ni fourni) ; détecté par la variable `PROJECT_OS_CONVERTER`, le `PATH` ou ses chemins usuels, et essayé par une conversion témoin par famille (texte, classeur, présentation, dessin) ; sans lui, l’opération est à faire et le dit.
 - Limite : Conversion isolée : copie du fichier dans un dossier temporaire supprimé ensuite, profil jetable, macros désactivées et liens non mis à jour dans ce profil (réglages de LibreOffice 24.2 ; ouvert par LibreOffice sous Linux : image liée par HTTP, aucune requête avec ce profil ; non vérifié sous Windows), délai de 120 s (arrêt de tout l’arbre de processus ; sous Windows par `taskkill /T`, non vérifié), taille du résultat bornée à 50 Mo.
 - Limite : Chaîne prouvée avec un convertisseur simulé et, quand LibreOffice complet est installé, ouverte par LibreOffice 24.2.7 sous Linux (`tests/integration/formats-libreoffice.test.ts`, ignoré sans LibreOffice) ; ni vérifiée sous Windows ni recette Word, Excel ou PowerPoint ; fidélité réelle à vérifier en recette.
-- Limite : Import comme pièce (fichier conservé, versions) sans lecture du texte : aucune recherche dans son contenu, aperçu du texte indisponible.
-- Limite : Lecture non prouvée faute d’échantillon : libmspub, projet libre retenu par la décision R-44, ne publie aucun fichier `.pub` d’essai (`docs/formats/ECHANTILLONS_TIERS.md`) ; ouverture par LibreOffice Draw non vérifiée (recette).
+- Limite : Import et nouvelle version par Documents : convertisseur Draw requis ; refus avant écriture si absent, source non reconnue, conversion invalide, délai ou limite dépassés. Publication de 50 Mo au plus, texte de 20 000 paragraphes et 5 millions de caractères au plus. Original conservé, note de conversion ; mise en page, images et objets incorporés non indexés ; ni modèle ni génération. Les modifications externes de la copie de travail et l’import documentaire par lots ne déclenchent pas cette indexation : réimporter la version depuis Documents pour rendre son texte cherchable.
+- Limite : Conversion réellement vérifiée sous Linux avec LibreOfficeDev 26.8 sur deux fichiers de démonstration Apache POI, dérivés expurgés de même taille sous Apache-2.0 (provenance, transformations, empreintes et licences dans tests/fixtures/formats/tiers/apache-poi). Tests de pipeline avec sorties ODG enregistrées distingués des conversions réelles ; ces dernières sont ignorées si Draw manque. Réouverture et fidélité visuelle dans Microsoft Publisher Windows non vérifiées.

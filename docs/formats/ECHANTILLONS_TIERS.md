@@ -93,3 +93,20 @@ MPXJ et onenote.rs ont été consultés à une révision précise ; Apache POI p
 Aucun de ces nouveaux échantillons tiers n’a été ajouté au corpus du produit. Le fichier PUB examiné possède
 un chemin personnel et n’a donc pas été retenu comme fichier fictif. Ces constats complètent les recherches
 historiques ci-dessus ; ils ne constituent ni adoption d’un lecteur ni validation du format.
+
+## Réalisation Publisher du 12 octobre 2026
+
+Après la recherche initiale, COORD a autorisé un corpus dérivé expurgé avec réouverture prouvée.
+Deux témoins à contenu de démonstration d’Apache POI (`Sample.pub`, `Simple.pub`, révision
+`f3688f45b0de8934fb32736ba14efc5bbca4a580`) ont été retenus sous **Apache-2.0**.
+Les métadonnées d’auteur et les chemins personnels ont été remplacés par des valeurs fictives de
+même longueur ; aucun secteur ni offset n’est déplacé. Les fichiers originaux ne sont pas repris.
+
+Les dérivés sont sous `tests/fixtures/formats/tiers/apache-poi/`, accompagnés des textes `LICENSE`
+et `NOTICE`, des empreintes originales/dérivées, du journal exact des offsets modifiés et de la
+[provenance](../../tests/fixtures/formats/tiers/apache-poi/PROVENANCE.md).
+LibreOfficeDev 26.8 a réellement converti les deux originaux puis les deux dérivés sous Linux : les
+paragraphes lus par Project OS sont identiques avant/après. Le pipeline d’import conserve le PUB,
+indexe le texte et affiche l’aperçu via ODG ; les essais réels sont séparés des tests avec sorties enregistrées.
+Cela lève l’absence de corpus PUB signalée plus haut ; aucune bibliothèque POI n’est ajoutée au produit.
+La réouverture dans Publisher Windows et la fidélité visuelle restent non vérifiées.
