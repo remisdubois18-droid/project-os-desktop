@@ -337,4 +337,23 @@ export const recordingsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'recordings.0009_audio_purge',
+    description: 'Purge physique audio persistante, reprise des suppressions logiques antérieures (SEC-002)',
+    up(db) {
+      db.exec(`
+        CREATE TABLE recording_audio_purges (
+          recording_id TEXT PRIMARY KEY REFERENCES recordings(id),
+          run_id TEXT,
+          requested_at TEXT NOT NULL,
+          completed_at TEXT,
+          attempts INTEGER NOT NULL DEFAULT 0,
+          last_error TEXT
+        );
+        -- Une ancienne suppression logique peut avoir laissé le fichier : vérifier chacune à l'ouverture.
+        INSERT INTO recording_audio_purges (recording_id, run_id, requested_at)
+          SELECT id, retention_run_id, audio_deleted_at FROM recordings WHERE audio_deleted_at IS NOT NULL;
+      `);
+    },
+  },
 ];

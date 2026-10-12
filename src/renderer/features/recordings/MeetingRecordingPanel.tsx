@@ -13,6 +13,7 @@ import { Badge, Button, ErrorBanner, Spinner, formatDateTime } from '../../compo
 import type { MeetingPanelContext } from '../types';
 import { meetingRecordingRead } from './reads';
 import { RecordingCard } from './RecordingsPage';
+import { captureLifecycle } from './capture-lifecycle';
 
 const CHUNK_MAX = 1024 * 1024;
 
@@ -30,7 +31,8 @@ interface Live {
   stream: MediaStream;
   seq: number;
   chain: Promise<void>;
-  paused: boolean;
+  lifecycle: ReturnType<typeof captureLifecycle>;
+  finishing: boolean;
 }
 
 const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
@@ -39,18 +41,26 @@ export function MeetingRecordingPanel({ ctx }: { ctx: MeetingPanelContext }) {
   const { meetingId } = ctx;
   const state = useQuery(() => meetingRecordingRead(meetingId, ctx.project.project.id), [meetingId], (n) => n.some((x) => x.entityKind.startsWith('recording')));
   const live = useRef<Live | null>(null);
-  const [running, setRunning] = useState<{ paused: boolean; bytes: number; startedMs: number; activeMs: number; maxBytes: number; maxSeconds: number } | null>(null);
+  const [running, setRunning] = useState<{ paused: boolean; stopped: boolean; bytes: number; startedMs: number; activeMs: number; maxBytes: number; maxSeconds: number } | null>(null);
   const [now, setNow] = useState(Date.now());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
 
   useEffect(() => {
-    if (!running || running.paused) return;
+    if (!running || running.paused || running.stopped) return;
     const t = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(t);
   }, [running]);
   // Écran quitté pendant une capture : le micro est libéré ; la capture reste « en cours » côté espace (à terminer).
-  useEffect(() => () => live.current?.stream.getTracks().forEach((t) => t.stop()), []);
+  useEffect(() => () => {
+    const l = live.current;
+    if (!l) return;
+    l.lifecycle.dispose();
+    l.recorder.ondataavailable = null;
+    if (l.recorder.state !== 'inactive') l.recorder.stop();
+    l.stream.getTracks().forEach((t) => t.stop());
+    live.current = null;
+  }, []);
 
   const act = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -74,6 +84,7 @@ export function MeetingRecordingPanel({ ctx }: { ctx: MeetingPanelContext }) {
     const c = state.data?.captures.find((x) => x.id === l?.captureId);
     // « interrupted » pour la capture vivante : fin en cours côté espace (écrivain déjà retiré) ; l'état final suit.
     if (!l || !c || c.status === 'active' || c.status === 'paused' || c.status === 'interrupted') return;
+    l.lifecycle.dispose();
     l.recorder.ondataavailable = null;
     if (l.recorder.state !== 'inactive') l.recorder.stop();
     release(l);
@@ -94,6 +105,8 @@ export function MeetingRecordingPanel({ ctx }: { ctx: MeetingPanelContext }) {
     l.chain.catch(async (e: unknown) => {
       // Refus (accord retiré, durée atteinte…) : le micro est libéré, la cause affichée (note de la capture si l'espace
       // l'a terminée, LM3-2).
+      l.lifecycle.dispose();
+      l.recorder.ondataavailable = null;
       if (l.recorder.state !== 'inactive') l.recorder.stop();
       release(l);
       live.current = null;
@@ -117,21 +130,39 @@ export function MeetingRecordingPanel({ ctx }: { ctx: MeetingPanelContext }) {
         await call('recordings.abortCapture', { captureId: started.id });
         throw new Error(`Micro indisponible ou refusé : ${e instanceof Error ? e.message : String(e)}`);
       }
-      const recorder = new MediaRecorder(stream, { mimeType: type.recorder });
-      const l: Live = { captureId: started.id, recorder, stream, seq: 0, chain: Promise.resolve(), paused: false };
-      recorder.ondataavailable = (e) => {
-        if (e.data.size > 0) send(l, e.data);
-      };
-      live.current = l;
-      recorder.start(1000);
-      const t = Date.now();
-      setNow(t);
-      setRunning({ paused: false, bytes: 0, startedMs: t, activeMs: 0, maxBytes: started.limits.maxBytes, maxSeconds: started.limits.maxSeconds });
+      try {
+        const recorder = new MediaRecorder(stream, { mimeType: type.recorder });
+        const l: Live = { captureId: started.id, recorder, stream, seq: 0, chain: Promise.resolve(), finishing: false,
+          lifecycle: captureLifecycle(recorder, () => {
+            release(l);
+            if (live.current !== l) return;
+            setRunning((x) => x ? { ...x, stopped: true, activeMs: x.activeMs + (x.paused ? 0 : Date.now() - x.startedMs) } : x);
+            if (!l.finishing) {
+              setError(toApiError(new Error('La capture audio s’est interrompue. Conservez la partie enregistrée ou abandonnez-la.')));
+              // Arrêter le compteur côté espace après les derniers morceaux ; aucune nouvelle capture n'est lancée.
+              void l.chain.then(() => call('recordings.pauseCapture', { captureId: l.captureId })).catch(() => undefined).finally(() => state.reload());
+            }
+          }, (e) => setError(toApiError(e))),
+        };
+        recorder.ondataavailable = (e) => { if (e.data.size > 0) send(l, e.data); };
+        live.current = l;
+        recorder.start(1000);
+        const t = Date.now();
+        setNow(t);
+        setRunning({ paused: false, stopped: false, bytes: 0, startedMs: t, activeMs: 0, maxBytes: started.limits.maxBytes, maxSeconds: started.limits.maxSeconds });
+      } catch (e) {
+        live.current?.lifecycle.dispose();
+        live.current = null;
+        stream.getTracks().forEach((t) => t.stop());
+        await call('recordings.abortCapture', { captureId: started.id });
+        throw e;
+      }
     });
 
   const pause = () =>
     act(async () => {
-      const l = live.current!;
+      const l = live.current;
+      if (!l || l.recorder.state !== 'recording') return;
       // Dernières données de l'enregistreur livrées et envoyées avant la pause (M3-M-6) : rien n'arrive après.
       const flushed = new Promise<void>((resolve) => {
         l.recorder.addEventListener('dataavailable', () => resolve(), { once: true });
@@ -139,6 +170,7 @@ export function MeetingRecordingPanel({ ctx }: { ctx: MeetingPanelContext }) {
       });
       l.recorder.requestData();
       await flushed;
+      if (l.recorder.state !== 'recording') return;
       l.recorder.pause();
       l.stream.getTracks().forEach((t) => (t.enabled = false));
       await l.chain;
@@ -148,8 +180,10 @@ export function MeetingRecordingPanel({ ctx }: { ctx: MeetingPanelContext }) {
 
   const resume = () =>
     act(async () => {
-      const l = live.current!;
+      const l = live.current;
+      if (!l || l.recorder.state !== 'paused') return;
       await call('recordings.resumeCapture', { captureId: l.captureId });
+      if (l.recorder.state !== 'paused') return;
       l.stream.getTracks().forEach((t) => (t.enabled = true));
       l.recorder.resume();
       const t = Date.now();
@@ -159,10 +193,11 @@ export function MeetingRecordingPanel({ ctx }: { ctx: MeetingPanelContext }) {
 
   const finish = (keep: boolean) =>
     act(async () => {
-      const l = live.current!;
-      const stopped = new Promise<void>((resolve) => (l.recorder.onstop = () => resolve()));
-      if (l.recorder.state !== 'inactive') l.recorder.stop();
-      await stopped;
+      const l = live.current;
+      if (!l || l.finishing) return;
+      l.finishing = true;
+      await l.lifecycle.stop();
+      l.lifecycle.dispose();
       release(l);
       live.current = null;
       setRunning(null);
@@ -181,7 +216,7 @@ export function MeetingRecordingPanel({ ctx }: { ctx: MeetingPanelContext }) {
   const s = state.data;
   const orphans = s.captures.filter((c) => (c.status === 'active' || c.status === 'paused') && c.id !== live.current?.captureId);
   const interrupted = s.captures.filter((c) => c.status === 'interrupted');
-  const seconds = running ? Math.round((running.activeMs + (running.paused ? 0 : now - running.startedMs)) / 1000) : 0;
+  const seconds = running ? Math.round((running.activeMs + (running.paused || running.stopped ? 0 : now - running.startedMs)) / 1000) : 0;
   const canStart = !!s.recordingConsent && ctx.editable && !running && !busy;
 
   return (
@@ -199,14 +234,14 @@ export function MeetingRecordingPanel({ ctx }: { ctx: MeetingPanelContext }) {
         )}
       </p>
       {running ? (
-        <div className={running.paused ? 'recordings-live recordings-live-paused' : 'recordings-live'} role="status" aria-live="polite" data-capture={running.paused ? 'pause' : 'en-cours'}>
-          <strong>{running.paused ? '❚❚ Capture en pause (micro coupé)' : '● Enregistrement en cours'}</strong> — {clock(seconds)} — {Math.ceil(running.bytes / 1024)} Ko écrits
+        <div className={running.paused ? 'recordings-live recordings-live-paused' : 'recordings-live'} role="status" aria-live="polite" data-capture={running.stopped ? 'interrompue' : running.paused ? 'pause' : 'en-cours'}>
+          <strong>{running.stopped ? 'Capture interrompue (micro fermé)' : running.paused ? '❚❚ Capture en pause (micro coupé)' : '● Enregistrement en cours'}</strong> — {clock(seconds)} — {Math.ceil(running.bytes / 1024)} Ko écrits
           <span className="small muted">
             {' '}
             (au plus {Math.round(running.maxBytes / 1024 / 1024)} Mo et {running.maxSeconds / 3600} h par capture)
           </span>
           <div className="recordings-actions">
-            {running.paused ? (
+            {!running.stopped && (running.paused ? (
               <Button size="sm" disabled={busy} onClick={resume}>
                 Reprendre
               </Button>
@@ -214,7 +249,7 @@ export function MeetingRecordingPanel({ ctx }: { ctx: MeetingPanelContext }) {
               <Button size="sm" disabled={busy} onClick={pause}>
                 Pause
               </Button>
-            )}
+            ))}
             <Button size="sm" variant="primary" disabled={busy} onClick={() => finish(true)}>
               Arrêter et conserver
             </Button>
