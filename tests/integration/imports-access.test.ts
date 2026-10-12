@@ -9,6 +9,16 @@ const fixtures = resolve('tests/fixtures/imports/access');
 let env: TestEnv, app: BackendApp, projectId: string;
 const mapping = ['title', 'field:debut', 'field:description', 'field:access_montant', 'field:access_actif', 'field:access_octet', 'field:access_precis'];
 const params = (file: string, settings = { sheet: 'Actions', mapping }) => ({ target: { projectId }, typeKey: 'action', sourcePath: join(fixtures, file), settings });
+const defaultDescription = 'Valeur injectée par défaut';
+async function projectWithDefault(required = false): Promise<void> {
+  const method = pilotageSimpleMethod();
+  method.key = required ? 'exemple.access_required' : 'exemple.access_default';
+  const field = method.objectTypes.find((t) => t.key === 'action')!.fields.find((f) => f.key === 'description')!;
+  field.defaultValue = defaultDescription;
+  field.required = required;
+  await app.call('methods.importDefinition', { definition: method });
+  projectId = (await app.call('projects.create', { name: 'NULL et défaut', methodKey: method.key })).id;
+}
 beforeEach(async () => {
   env = testEnv(); app = env.makeApp();
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Access fictif' });
@@ -81,6 +91,74 @@ describe('real MDB/ACCDB via Java and the guarded API', () => {
     expect((await app.call('items.get', { id: item.id })).fields).toMatchObject({ description: 'À garder', access_octet: 128 });
     await app.call('imports.revert', { id: batch.id, reason: 'Annuler la mise à jour' });
     expect((await app.call('items.get', { id: item.id })).fields).toMatchObject({ description: 'À garder', access_octet: 12 });
+  });
+  it('a mapped NULL on creation suppresses a nonempty method default before simulation and writing', async () => {
+    await projectWithDefault();
+    const p = params('V2010.accdb', { sheet: 'Actions', mapping: ['title', '', 'field:description', '', '', '', ''] });
+    const preview = await app.call('imports.preview', p);
+    expect(preview.problems).toEqual([]); expect(preview.counts).toMatchObject({ create: 3, error: 0 });
+    expect(preview.rows[1]!.cells.find((c) => c.target === 'field:description')?.sourceKind).toBe('null');
+    expect(await app.call('items.list', { projectId })).toEqual([]);
+    const batch = await app.call('imports.execute', { ...p, fingerprint: preview.fingerprint });
+    const items = await app.call('items.list', { projectId });
+    expect(items.find((i) => i.title === 'Note absente')!.fields).not.toHaveProperty('description');
+    expect(items.find((i) => i.title === 'Été 漢字 😀')!.fields.description).toBe('Deux lignes\nFictives');
+    await app.call('imports.revert', { id: batch.id, reason: 'Vérifier la restitution du lot NULL' });
+    expect(await app.call('items.list', { projectId })).toEqual([]);
+  });
+  it.each(['update', 'create'] as const)('mapped NULL with a default and an existing match: explicit %s remains faithful', async (decision) => {
+    await projectWithDefault();
+    const item = await app.call('items.create', { projectId, typeKey: 'action', title: 'Note absente', fields: { description: 'À garder' } });
+    const p = { ...params('V2010.accdb'), settings: { sheet: 'Actions', mapping: ['title', '', 'field:description', '', '', '', ''], decisions: { '1': decision } } };
+    const preview = await app.call('imports.preview', p);
+    expect(preview.problems).toEqual([]); expect(preview.rows[1]!.decision).toBe(decision);
+    expect(preview.rows[1]!.status).toBe(decision === 'create' ? 'create' : 'unchanged');
+    const batch = await app.call('imports.execute', { ...p, fingerprint: preview.fingerprint });
+    expect((await app.call('items.get', { id: item.id })).fields.description).toBe('À garder');
+    const sameTitle = (await app.call('items.list', { projectId })).filter((i) => i.title === item.title);
+    expect(sameTitle).toHaveLength(decision === 'create' ? 2 : 1);
+    if (decision === 'create') expect(sameTitle.find((i) => i.id !== item.id)!.fields).not.toHaveProperty('description');
+    await app.call('imports.revert', { id: batch.id, reason: 'Annuler sans modifier le témoin existant' });
+    expect((await app.call('items.list', { projectId })).map((i) => i.id)).toEqual([item.id]);
+  });
+  it('explicitly excluding the NULL column retains the method default', async () => {
+    await projectWithDefault();
+    const p = params('V2010.accdb', { sheet: 'Actions', mapping: ['title', '', '', '', '', '', ''] });
+    const preview = await app.call('imports.preview', p); expect(preview.problems).toEqual([]);
+    await app.call('imports.execute', { ...p, fingerprint: preview.fingerprint });
+    expect((await app.call('items.list', { projectId })).map((i) => i.fields.description)).toEqual([defaultDescription, defaultDescription, defaultDescription]);
+  });
+  it('CSV empty cells still use the method default on creation', async () => {
+    await projectWithDefault();
+    const sourcePath = join(env.root, 'default.csv'); writeFileSync(sourcePath, 'Titre;Description\nTémoin CSV;\n');
+    const p = { target: { projectId }, typeKey: 'action', sourcePath, settings: { mapping: ['title', 'field:description'] } };
+    const preview = await app.call('imports.preview', p); expect(preview.problems).toEqual([]);
+    await app.call('imports.execute', { ...p, fingerprint: preview.fingerprint });
+    expect((await app.call('items.list', { projectId }))[0]!.fields.description).toBe(defaultDescription);
+  });
+  it('a required mapped NULL is visible before any write, even when a nonempty default exists', async () => {
+    await projectWithDefault(true);
+    const p = params('V2010.accdb', { sheet: 'Actions', mapping: ['title', '', 'field:description', '', '', '', ''] });
+    const preview = await app.call('imports.preview', p);
+    const row = preview.rows.find((r) => r.title === 'Note absente')!;
+    expect(row.cells.find((c) => c.target === 'field:description')?.sourceKind).toBe('null');
+    expect(row.status).toBe('error');
+    expect(row.errors).toContainEqual(expect.objectContaining({ message: expect.stringMatching(/Description.*obligatoire/) }));
+    expect(await app.call('items.list', { projectId })).toEqual([]);
+    expect(await app.call('imports.list', { projectId })).toEqual([]);
+    const isolatedNull = { ...p, settings: { ...p.settings, decisions: { '0': 'skip' as const, '2': 'skip' as const } } };
+    const isolated = await app.call('imports.preview', isolatedNull);
+    await expect(app.call('imports.execute', { ...isolatedNull, fingerprint: isolated.fingerprint })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(await app.call('items.list', { projectId })).toEqual([]);
+    expect(await app.call('imports.list', { projectId })).toEqual([]);
+    const files = join(app.requireSession().info.directory, 'files', 'imports');
+    expect(existsSync(files) ? readdirSync(files) : []).toEqual([]);
+    // Normal import policy still permits the two valid rows, with the invalid one reported explicitly.
+    const batch = await app.call('imports.execute', { ...p, fingerprint: preview.fingerprint });
+    expect(batch.counts).toMatchObject({ created: 2, error: 1 });
+    expect((await app.call('items.list', { projectId })).map((i) => i.title).sort()).toEqual(['Troisième action', 'Été 漢字 😀'].sort());
+    await app.call('imports.revert', { id: batch.id, reason: 'Annuler les seules lignes valides' });
+    expect(await app.call('items.list', { projectId })).toEqual([]);
   });
   it('source changed after preview requires a fresh confirmation', async () => {
     const file = join(env.root, 'source.accdb'); cpSync(join(fixtures, 'V2010.accdb'), file);
