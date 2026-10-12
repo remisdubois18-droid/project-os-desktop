@@ -500,7 +500,7 @@ export interface ConnectorInspection {
   /** Cibles possibles (titre, statut, phase, champs saisissables). */
   targets: ImportTargetOption[];
   /** `sheets` : feuilles d'un classeur XLSX existant (vide sinon) ; `sheet` : feuille lue. */
-  file: { path: string; exists: boolean; format: 'csv' | 'xlsx'; headers: string[]; dataRows: number; sheets: string[]; sheet: string | null } | null;
+  file: { path: string; exists: boolean; format: 'csv' | 'xlsx' | 'ics'; headers: string[]; dataRows: number; sheets: string[]; sheet: string | null } | null;
   /** Correspondances proposées (modifiables) : colonne du fichier existant ou libellé du champ. */
   suggestion: SpreadsheetConfig;
   problems: string[];
