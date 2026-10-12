@@ -68,6 +68,7 @@
 | SEC-H-8 | Dérive package.json↔lock + plages `^` assumées | `package-lock.json` | CH-84 |
 | SEC-H-9 | Worker STT hérite tout env + `execArgv` | `localEngine.ts` | CH-79 |
 | SEC-H-11 | DevTools/`--inspect` accessibles en production | `main.ts:95-112` | CH-78 |
+| SEC-H-12 | Installateur NSIS : une seconde installation par utilisateur **désinstalle silencieusement l'existante** ; désinstallateur supprime `Project OS.lnk` **par nom** ; raccourci bureau résiduel après désinstallation (comportement electron-builder, données `userData` hors dossier d'install préservées) | `electron-builder.yml` nsis | doc — audit CH-88 ; à traiter si coexistence de versions est visée |
 
 ## Risques acceptés à documenter (pas de code)
 

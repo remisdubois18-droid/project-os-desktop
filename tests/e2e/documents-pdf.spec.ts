@@ -30,6 +30,12 @@ async function stubSaveDialog(app: ElectronApplication, path: string): Promise<v
   }, path);
 }
 
+// CH-88 : `PROJECT_OS_CONVERTER` est un aiguillage de développement ignoré en empaqueté (SEC-A-1) : le
+// convertisseur simulé ne peut pas être désigné — l'exécutable cherche un convertisseur réel sur le poste
+// (aucun LibreOffice présent ici : la branche « sans convertisseur » seule resterait jouable). Réservé au
+// développement.
+test.skip(!!process.env.PROJECT_OS_E2E_EXECUTABLE, 'aiguillage PROJECT_OS_CONVERTER ignoré en empaqueté (CH-88)');
+
 async function setUp(page: Page, name: string, dir: string): Promise<void> {
   await page.getByLabel('Nom de l’espace').fill(name);
   await page.getByLabel('Dossier de l’espace').fill(join(dir, name));
