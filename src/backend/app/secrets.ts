@@ -214,6 +214,25 @@ export class FileSecretStore implements SecretStore {
     }
   }
 
+  /**
+   * Lecture réservée à la migration guidée `secrets.json` → coffre applicatif (CH-101, `vault.ts`) :
+   * déchiffre une entrée **même quand le chiffrement du poste est déclaré indisponible** — le repli
+   * Linux `basic_text` déchiffre encore, seule sa qualité de « chiffrement » est refusée au service
+   * ordinaire (`get`/`set` restent refusés). Jamais utilisée pour servir les modules : elle n'existe
+   * que pour la bascule consentie vers le coffre, et une entrée indéchiffrable (autre poste, autre
+   * session) lève la même erreur explicite que `get`.
+   */
+  readForMigration(key: string): string | null {
+    assertSecretKey(key);
+    const stored = this.load()[key];
+    if (stored === undefined) return null;
+    try {
+      return this.cipher.decrypt(Buffer.from(stored, 'base64'));
+    } catch {
+      throw new PosError('INTERNAL', 'Ce secret ne peut pas être déchiffré sur ce poste (autre session ou autre poste) : il n’a pas été migré.', { key });
+    }
+  }
+
   delete(key: string): boolean {
     assertSecretKey(key);
     const secrets = this.load();

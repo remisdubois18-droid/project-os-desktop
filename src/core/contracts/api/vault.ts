@@ -24,7 +24,13 @@
  * - temporisation anti-force-brute (CH-95) : chaque échec de `vault.unlock` impose en session une
  *   fenêtre d'attente croissante (0,5 s → 30 s, `docs/formats/POSVAULT.md`) avant la tentative
  *   suivante ; pendant la fenêtre l'appel rend `VALIDATION` avec `details.retryAfterMs` — aucune
- *   dérivation, aucun oracle, remise à zéro au succès seulement (jamais par `lock`/`forget`).
+ *   dérivation, aucun oracle, remise à zéro au succès seulement (jamais par `lock`/`forget`) ;
+ * - migration guidée `secrets.json` → coffre applicatif (CH-101) : `VaultStatusInfo.legacyKeys`
+ *   compte les secrets encore gardés dans le fichier historique (repli fichier / `basic_text`),
+ *   l'interface propose la bascule dès qu'un coffre applicatif est déverrouillé ; `vault.migrateSecrets`
+ *   copie chaque entrée, la relit pour vérification, puis la retire du fichier — copie de sécurité
+ *   `secrets.json.migrated-*.bak` avant la première suppression, échec partiel → `INTERNAL` avec
+ *   `details.migratedKeys`/`remainingKeys`/`failedKeys` (masquées) et `backupFile`.
  */
 import { z } from 'zod';
 import { noParams, type ModuleApi } from './common';
@@ -56,6 +62,14 @@ export const vaultParams = {
   'vault.lock': noParams,
   /** Retirer la déclaration du coffre applicatif (le fichier n'est pas touché). */
   'vault.forget': noParams,
+  /**
+   * Migration guidée des secrets du fichier historique `secrets.json` vers le coffre applicatif
+   * déverrouillé (CH-101) — consentie depuis le panneau du coffre quand `legacyKeys > 0`, jamais
+   * automatique. Coffre non déclaré → `VALIDATION` ; verrouillé → `details.vaultLocked` ; fichier
+   * du coffre disparu → `NOT_FOUND` ; échec partiel → `INTERNAL` avec `details.migratedKeys`,
+   * `remainingKeys`, `failedKeys` (masquées) et `backupFile`.
+   */
+  'vault.migrateSecrets': noParams,
   /**
    * Accepter explicitement le risque « sans coffre chiffré » : secrets gardés non chiffrés au repos et
    * sauvegardes automatiques en clair. Tracée (journal `security.vault.risk_accepted` si un espace est
@@ -89,8 +103,18 @@ export interface VaultStatusInfo {
   riskAcceptedAt: string | null;
   /** Nombre de secrets gardés en clair sur le poste (migration ou suppression proposables) ; -1 : fichier illisible. */
   plaintextKeys: number;
-  /** Secrets migrés vers le coffre par l'appel (`vault.create` avec `migratePlaintext`, `vault.revokeRisk` migrate). */
+  /**
+   * Nombre de secrets encore gardés dans le fichier historique `secrets.json` (migration guidée
+   * `vault.migrateSecrets` proposable vers le coffre applicatif déverrouillé — l'invitation du
+   * panneau du coffre s'affiche quand > 0) ; -1 : fichier illisible.
+   */
+  legacyKeys: number;
+  /** Secrets migrés vers le coffre par l'appel (`vault.create` avec `migratePlaintext`, `vault.revokeRisk` migrate, `vault.migrateSecrets`). */
   migratedKeys?: number;
+  /** Entrées de `secrets.json` restées en place après `vault.migrateSecrets` (0 : fichier vidé). */
+  remainingKeys?: number;
+  /** Copie de sécurité du fichier historique produite par `vault.migrateSecrets` (`secrets.json.migrated-*.bak`). */
+  migrationBackup?: string;
 }
 
 export type VaultApi = ModuleApi<
@@ -102,6 +126,7 @@ export type VaultApi = ModuleApi<
     'vault.unlock': VaultStatusInfo;
     'vault.lock': VaultStatusInfo;
     'vault.forget': VaultStatusInfo;
+    'vault.migrateSecrets': VaultStatusInfo;
     'vault.acceptRisk': VaultStatusInfo;
     'vault.revokeRisk': VaultStatusInfo;
   }

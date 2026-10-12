@@ -60,6 +60,8 @@ export function VaultPanel({ onDone }: { onDone?: () => void }) {
   const [confirmForget, setConfirmForget] = useState(false);
   const [confirmRisk, setConfirmRisk] = useState(false);
   const [revokeChoice, setRevokeChoice] = useState<'migrate' | 'delete'>('migrate');
+  /** Invitation de migration `secrets.json` → coffre masquée pour la session (« Plus tard » = refus, rien n'est touché). */
+  const [migrationDismissed, setMigrationDismissed] = useState(false);
 
   const run = async (fn: () => Promise<VaultStatusInfo>, done: string) => {
     setBusy(true);
@@ -169,6 +171,27 @@ export function VaultPanel({ onDone }: { onDone?: () => void }) {
           <Button variant="secondary" disabled={busy} onClick={() => void run(() => call('vault.lock'), 'Coffre verrouillé')}>
             Verrouiller
           </Button>
+        </div>
+      )}
+
+      {/* Invitation de migration guidée (CH-101) : jamais silencieuse — « Migrer » appelle
+          `vault.migrateSecrets`, « Plus tard » laisse `secrets.json` intact (refus). */}
+      {status.status === 'app-vault-unlocked' && status.legacyKeys > 0 && !migrationDismissed && (
+        <div className="vault-block">
+          <h3>Secrets encore dans l’ancien fichier</h3>
+          <p className="muted">
+            {status.legacyKeys} secret(s) sont encore gardés dans « secrets.json », l’ancien magasin du poste : le coffre applicatif ne les
+            relit pas. Vous pouvez les basculer maintenant — chacun est copié dans le coffre puis retiré du fichier après vérification ; une
+            copie de sécurité « secrets.json.migrated-*.bak » est produite à côté.
+          </p>
+          <div className="actions">
+            <Button variant="primary" disabled={busy} onClick={() => void run(() => call('vault.migrateSecrets'), 'Secrets basculés vers le coffre applicatif')}>
+              Migrer les {status.legacyKeys} secret(s) vers le coffre
+            </Button>
+            <Button variant="ghost" onClick={() => setMigrationDismissed(true)}>
+              Plus tard
+            </Button>
+          </div>
         </div>
       )}
 

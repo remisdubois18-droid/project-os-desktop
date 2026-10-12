@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
-import { MemorySecretStore, isVaultLockedError, type SecretStore } from '../../src/backend/app/secrets';
+import { FileSecretStore, MemorySecretStore, isVaultLockedError, type SecretStore } from '../../src/backend/app/secrets';
 import { refusedSecrets, VaultManager } from '../../src/backend/app/vault';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule } from '../../src/backend/modules/types';
@@ -31,9 +31,14 @@ function root(): string {
 }
 
 /** Poste simulé : `osStore` partagé entre instances (comme le fichier de production). */
-function makeApp(r: string, installation: string, opts: { osStore: SecretStore; modules?: BackendModule[]; clock?: () => Date }): { app: BackendApp; vault: VaultManager; settingsDir: string } {
+function makeApp(r: string, installation: string, opts: { osStore: SecretStore; legacyStore?: FileSecretStore; modules?: BackendModule[]; clock?: () => Date }): { app: BackendApp; vault: VaultManager; settingsDir: string } {
   const settingsDir = join(r, `reglages-${installation}`);
-  const vault = new VaultManager({ settingsDir, osStore: opts.osStore, ...(opts.clock === undefined ? {} : { clock: opts.clock }) });
+  const vault = new VaultManager({
+    settingsDir,
+    osStore: opts.osStore,
+    ...(opts.legacyStore === undefined ? {} : { legacyStore: opts.legacyStore }),
+    ...(opts.clock === undefined ? {} : { clock: opts.clock }),
+  });
   const app = new BackendApp({
     settingsDir,
     appName: 'Project OS',
@@ -130,6 +135,36 @@ describe('coffre du poste : états et opérations vault.*', () => {
     // Retrait de la déclaration : le fichier n'est pas touché.
     expect((await other.call('vault.forget')).status).toBe('none');
     expect(existsSync(vaultPath)).toBe(true);
+  });
+
+  it('migration guidée (CH-101) : proposition à l’état, bascule consentie tracée au journal', async () => {
+    const r = root();
+    const settingsDir = join(r, 'reglages-p1');
+    mkdirSync(settingsDir, { recursive: true });
+    // Fichier historique `secrets.json` sur un poste sans trousseau (chiffrement de test réversible).
+    const reversible = {
+      available: () => true,
+      encrypt: (p: string) => Buffer.from(p, 'utf8'),
+      decrypt: (b: Buffer) => b.toString('utf8'),
+    };
+    const legacy = new FileSecretStore(join(settingsDir, 'secrets.json'), reversible);
+    legacy.set('providers/openai', 'sk-une');
+    legacy.set('connectors/agenda', 'jeton-deux');
+    const { app } = makeApp(r, 'p1', { osStore: refusedSecrets(), legacyStore: legacy });
+    // Proposition exposée à l'état dès la création : rien ne bascule sans l'appel explicite.
+    expect((await app.call('vault.status')).legacyKeys).toBe(2);
+    const created = await app.call('vault.create', { password: PW });
+    expect(created.legacyKeys).toBe(2);
+    expect(legacy.keys()).toEqual(['connectors/agenda', 'providers/openai']);
+    const migrated = await app.call('vault.migrateSecrets');
+    expect(migrated.status).toBe('app-vault-unlocked');
+    expect(migrated.migratedKeys).toBe(2);
+    expect(migrated.legacyKeys).toBe(0);
+    expect(migrated.migrationBackup).toMatch(/secrets\.json\.migrated-.+\.bak$/);
+    expect(legacy.keys()).toEqual([]);
+    // Le journal de l'espace garde la trace (compteurs, jamais les valeurs).
+    await app.call('workspace.create', { directory: join(r, 'espaces', 'e'), name: 'E' });
+    expect(await actions(app)).toContain('security.vault.secrets_migrated');
   });
 });
 

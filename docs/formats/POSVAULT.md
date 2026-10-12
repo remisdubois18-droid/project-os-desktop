@@ -74,6 +74,32 @@ constat CH-90-C-6) et un mot de passe robuste, car la copie du fichier attaquée
 toute façon à la temporisation applicative. La fenêtre ralentit la rafale interactive (script ou
 saisie nerveuse) sans gêner l'utilisateur qui attend simplement le délai affiché.
 
+## Migration guidée `secrets.json` → coffre applicatif (CH-101)
+
+Le magasin historique `secrets.json` (coffre du système `safeStorage`, ou repli fichier quand le
+trousseau est absent/dégradé — `basic_text` déchiffre encore) n'est **jamais migré
+automatiquement** : la bascule est proposée puis exécutée seulement sur consentement.
+
+- **Proposition** : `vault.status` rend `legacyKeys` — nombre d'entrées encore gardées dans
+  `secrets.json` (-1 : fichier illisible). Dès qu'un coffre applicatif est **déverrouillé** (créé,
+  ou déclaré puis `vault.unlock`), l'interface affiche l'invitation ; la refuser (« Plus tard »)
+  laisse le fichier intact et l'invitation reparaît à la prochaine lecture.
+- **Bascule** (`vault.migrateSecrets`, poste, jamais captée) : pour chaque entrée — lecture
+  déchiffrée (`FileSecretStore.readForMigration`, qui contourne la seule déclaration
+  d'indisponibilité du chiffrement ; une entrée indéchiffrable — autre poste, autre session —
+  échoue seule), écriture dans le coffre, **relecture et comparaison**, puis retrait du fichier
+  (réécriture atomique). Les clés sont gardées telles quelles.
+- **Sécurité** : avant la première suppression, le fichier d'origine est copié à côté sous
+  `secrets.json.migrated-<horodatage>.bak` (mode 0o600) — filet de récupération manuelle, jamais
+  relu par l'application.
+- **Échec partiel** : `INTERNAL` avec `details.migratedKeys` (basculées, restent dans le coffre),
+  `remainingKeys` et `failedKeys` **masquées** (`module/pr***`), `backupFile` ; l'invitation reste
+  affichée tant que `legacyKeys > 0`. Coffre verrouillé → `details.vaultLocked` ; non déclaré →
+  `VALIDATION` ; fichier du coffre disparu → `NOT_FOUND`, rien retiré.
+- **Journal** : `security.vault.secrets_migrated` (ou `…_partial`) — compteurs et clés masquées
+  seulement, jamais de valeur ni de clé complète ; sans espace ouvert, inscrite au premier espace
+  ouvert ensuite (comme les autres événements du coffre).
+
 ## Traçabilité
 
 L'acceptation du risque et sa révocation vivent à deux endroits : `vault.json` (poste) et le journal

@@ -204,6 +204,7 @@ if (!app.requestSingleInstanceLock()) {
     // Périphériques (USB, série, HID, Bluetooth…) et téléchargements : jamais depuis l'interface (SEC-A-4).
     session.defaultSession.setDevicePermissionHandler(() => false);
     session.defaultSession.on('will-download', (event) => event.preventDefault());
+    const keyringStore = new FileSecretStore(join(app.getPath('userData'), 'secrets.json'), safeStorageCipher(safeStorage, process.platform));
     backend = new BackendApp({
       settingsDir: app.getPath('userData'),
       appName: APP_NAME,
@@ -218,12 +219,12 @@ if (!app.requestSingleInstanceLock()) {
       // repli « texte simple » de Linux), coffre applicatif `.posvault` déclaré/créé, ou clair seulement
       // sous acceptation de risque tracée. Aiguillage de développement (ignoré en empaqueté) :
       // `PROJECT_OS_NO_KEYRING=1` simule un poste sans trousseau (coffre applicatif, acceptation du risque).
+      // `keyringStore` est aussi le magasin historique (`legacyStore`, CH-101) : même simulé absent, un
+      // `secrets.json` existant peut être basculé — sur consentement — dans le coffre applicatif.
       vault: new VaultManager({
         settingsDir: app.getPath('userData'),
-        osStore:
-          !app.isPackaged && process.env.PROJECT_OS_NO_KEYRING === '1'
-            ? refusedSecrets()
-            : new FileSecretStore(join(app.getPath('userData'), 'secrets.json'), safeStorageCipher(safeStorage, process.platform)),
+        osStore: !app.isPackaged && process.env.PROJECT_OS_NO_KEYRING === '1' ? refusedSecrets() : keyringStore,
+        legacyStore: keyringStore,
       }),
       // Impression en PDF des documents produits en HTML (L-17) : fenêtre cachée sur une session dédiée, sans réseau.
       printer: new ElectronHtmlPrinter(),

@@ -99,7 +99,9 @@ describe('catalogue des capacités déduit des méthodes (RC-03)', () => {
     // 57 (CH-87, SEC-01) : les huit méthodes `vault.*` du coffre des secrets du poste — état, création,
     // déclaration, (dé)verrouillage, oubli et acceptation/retrait du risque « sans coffre chiffré » ;
     // réglage du poste lui-même, jamais les données de l'espace (même motif que `profile.*` et `shell.*`).
-    expect(always.length).toBeLessThanOrEqual(57);
+    // 58 (CH-101) : `vault.migrateSecrets` — bascule consentie des secrets de `secrets.json` vers le
+    // coffre applicatif déverrouillé, même réglage du poste (motif identique aux huit précédentes).
+    expect(always.length).toBeLessThanOrEqual(58);
     const layout = always.filter((r) => r.method.startsWith('ui.'));
     expect(layout.map((r) => r.method).sort()).toEqual(['ui.adoptTemplate', 'ui.getPreferences', 'ui.listTemplates', 'ui.resetPreferences', 'ui.setPreferences', 'ui.setStationPreferences']);
     for (const r of layout) expect(r.always, r.method).toMatch(/jamais celle d’un autre compte/);
