@@ -66,9 +66,13 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { icsTable } from '../../../core/imports/ics';
 import { isMpx, parseMpx, PLANNING_LIMITS } from '../../../core/imports/mpx';
 import { isMspdi, mspdiResourceTable, mspdiTaskTable, parseMspdi } from '../../../core/imports/mspdi';
-import { accessCellDisplay, accessMappingDiagnostics, accessTable, type AccessResult } from '../../../core/imports/access';
-import { boundedAccessFile, readAccess } from './access';
-import type { AccessComponentIdentity } from '../../../core/contracts/api/imports';
+import { type AccessResult } from '../../../core/imports/access';
+import { readAccess } from './access';
+import { readOdb } from './odb';
+import type { OdbResult } from '../../../core/imports/odb';
+import { typedCellDisplay, typedMappingDiagnostics, typedTableToCsv } from '../../../core/imports/typed-table';
+import { readBoundedFile } from '../../util/bounded-file';
+import type { AccessComponentIdentity, OdbComponentIdentity } from '../../../core/contracts/api/imports';
 import { parseVCards, vcardTable } from '../../../core/imports/vcard';
 
 export const IMPORT_ENTITY = 'import';
@@ -116,7 +120,10 @@ interface BeforeSnapshot {
   stateChanged: boolean;
 }
 
-interface PreparedAccess { content: Uint8Array; size: number; result: AccessResult; identity: AccessComponentIdentity; }
+type PreparedDatabase = { content: Uint8Array; size: number } & (
+  { kind: 'access'; result: AccessResult; identity: AccessComponentIdentity } |
+  { kind: 'odb'; result: OdbResult; identity: OdbComponentIdentity }
+);
 
 interface Analysis {
   preview: ImportPreview;
@@ -160,15 +167,17 @@ export class ImportService {
     this.assertActive();
   }
 
-  private async prepareAccess(p: { sourcePath: string; settings?: ImportSettings | undefined }): Promise<PreparedAccess | undefined> {
+  private async prepareDatabase(p: { sourcePath: string; settings?: ImportSettings | undefined }): Promise<PreparedDatabase | undefined> {
     const ext = extname(p.sourcePath).toLowerCase();
-    if (ext !== '.mdb' && ext !== '.accdb') return undefined;
+    if (ext !== '.mdb' && ext !== '.accdb' && ext !== '.odb') return undefined;
     const actor = JSON.stringify(this.s.actor);
     const source = this.readSource(p.sourcePath);
-    const read = await readAccess(source.content, ext, p.settings ?? {});
+    const read: PreparedDatabase = ext === '.odb'
+      ? { ...source, kind: 'odb', ...await readOdb(source.content, p.settings ?? {}) }
+      : { ...source, kind: 'access', ...await readAccess(source.content, ext, p.settings ?? {}) };
     this.checkActive();
-    if (JSON.stringify(this.s.actor) !== actor) throw new PosError('CONFLICT', 'Le compte actif a changé pendant la lecture Access ; relancez l’aperçu.');
-    return { ...source, ...read };
+    if (JSON.stringify(this.s.actor) !== actor) throw new PosError('CONFLICT', 'Le compte actif a changé pendant la lecture de la base ; relancez l’aperçu.');
+    return read;
   }
 
   /* ------------------------------------------------------------------------------ Analyse */
@@ -187,7 +196,11 @@ export class ImportService {
     if (ext === '.xls' || ext === '.ods' || ext === '.xlsm' || ext === '.xlsb') {
       throw new PosError('UNSUPPORTED', 'Ce format de classeur n’est pas lu directement : enregistrez la feuille au format XLSX ou CSV depuis votre tableur, puis importez ce fichier.');
     }
-    return { content: ext === '.mdb' || ext === '.accdb' ? boundedAccessFile(sourcePath, IMPORT_MAX_BYTES) : new Uint8Array(readFileSync(sourcePath)), size };
+    if (ext === '.mdb' || ext === '.accdb' || ext === '.odb') {
+      const content = readBoundedFile(sourcePath, IMPORT_MAX_BYTES, ext === '.odb' ? 'Le fichier ODB' : 'Le fichier Access');
+      return { content, size: content.byteLength };
+    }
+    return { content: new Uint8Array(readFileSync(sourcePath)), size };
   }
 
   /** Tableau lu dans le fichier : CSV (encodage et séparateur) ou feuille simple d'un classeur XLSX. */
@@ -393,38 +406,40 @@ export class ImportService {
     return { project, method, def, type };
   }
 
-  private analyse(p: { target: ImportTarget; sourcePath: string; typeKey: string; settings?: ImportSettings | undefined }, access?: PreparedAccess): Analysis {
+  private analyse(p: { target: ImportTarget; sourcePath: string; typeKey: string; settings?: ImportSettings | undefined }, database?: PreparedDatabase): Analysis {
     this.checkActive();
     const settings = p.settings ?? {};
-    const { content, size } = access ?? this.readSource(p.sourcePath);
+    const { content, size } = database ?? this.readSource(p.sourcePath);
     const context = this.targetContext(p.target, p.typeKey);
     const { project, method, def, type } = context;
-    const loaded: ReturnType<ImportService['loadTable']> = access ? {
-      table: accessTable(access.result), problems: access.result.diagnostics.filter((d) => d.severity === 'error').map((d) => d.message),
-      source: { format: 'accdb', encoding: null, encodingDetected: false, bom: false, delimiter: null, delimiterDetected: false,
-        sheets: access.result.tables.filter((t) => t.selectable).map((t) => t.name), sheet: access.result.table,
-        access: { ...access.identity, fileFormat: access.result.fileFormat, columns: access.result.columns, diagnostics: [...access.result.diagnostics] } },
+    const loaded: ReturnType<ImportService['loadTable']> = database ? {
+      table: typedTableToCsv(database.result), problems: database.result.diagnostics.filter((d) => d.severity === 'error').map((d) => d.message),
+      source: { format: database.kind === 'access' ? 'accdb' : 'odb', encoding: null, encodingDetected: false, bom: false, delimiter: null, delimiterDetected: false,
+        sheets: database.result.tables.filter((t) => t.selectable).map((t) => t.name), sheet: database.result.table,
+        ...(database.kind === 'access'
+          ? { access: { ...database.identity, fileFormat: database.result.fileFormat, columns: database.result.columns, diagnostics: [...database.result.diagnostics] } }
+          : { odb: { ...database.identity, fileFormat: database.result.fileFormat, engine: database.result.engine, databaseVersion: database.result.databaseVersion, columns: database.result.columns, diagnostics: [...database.result.diagnostics] } }) },
     } : this.loadTable(p.sourcePath, content, settings);
     const table = loaded.table;
     const fileName = basename(p.sourcePath);
     const existing = project ? this.s.items.list({ projectId: project.id }) : [];
     const plan = buildPlan({ table, def, type, existing, currentPhase: project?.currentPhase ?? def.phases[0]?.key ?? null, settings, fileName });
 
-    if (access) {
-      const diagnostics = accessMappingDiagnostics(access.result, plan.columns, plan.targets, settings);
-      loaded.source.access!.diagnostics.push(...diagnostics);
+    if (database) {
+      const diagnostics = typedMappingDiagnostics(database.result, plan.columns, plan.targets, settings);
+      (database.kind === 'access' ? loaded.source.access! : loaded.source.odb!).diagnostics.push(...diagnostics);
       loaded.problems.push(...diagnostics.map((d) => d.message));
       for (const column of plan.columns) {
-        column.sourceType = access.result.columns[column.index]!.dataType;
+        column.sourceType = database.result.columns[column.index]!.dataType;
         column.sourceDiagnostics = diagnostics.filter((d) => d.columnIndex === column.index);
-        column.samples = access.result.rows.slice(0, 3).map((r) => {
-          const sample = accessCellDisplay(r.cells[column.index]!);
+        column.samples = database.result.rows.slice(0, 3).map((r) => {
+          const sample = typedCellDisplay(r.cells[column.index]!);
           return sample.length > 200 ? `${sample.slice(0, 200)}…` : sample;
         });
       }
       for (const row of plan.rows) for (const cell of row.cells) {
         const ci = plan.columns.findIndex((c) => c.target === cell.target);
-        const source = access.result.rows[row.index]?.cells[ci];
+        const source = database.result.rows[row.index]?.cells[ci];
         if (source !== undefined) cell.sourceKind = source?.kind ?? 'null';
         // A mapped NULL is an explicit absence on creation, including when the method has a default.
         // Updates retain the existing value; excluded columns retain the method's normal defaults.
@@ -605,8 +620,8 @@ export class ImportService {
   }
 
   async preview(p: { target: ImportTarget; sourcePath: string; typeKey: string; settings?: ImportSettings | undefined }): Promise<ImportPreview> {
-    const access = await this.prepareAccess(p);
-    return this.analyse(p, access).preview;
+    const database = await this.prepareDatabase(p);
+    return this.analyse(p, database).preview;
   }
 
   /* ----------------------------------------------------------------------------- Exécution */
@@ -619,8 +634,8 @@ export class ImportService {
     fingerprint: string;
     confirmDecisionsTaken?: boolean | undefined;
   }): Promise<ImportBatchDetail> {
-    const access = await this.prepareAccess(p);
-    const a = this.analyse(p, access);
+    const database = await this.prepareDatabase(p);
+    const a = this.analyse(p, database);
     if (a.preview.problems.length) throw new PosError('VALIDATION', 'L’import ne peut pas être exécuté.', a.preview.problems.map((message) => ({ message })));
     if (a.preview.fingerprint !== p.fingerprint) {
       throw new PosError('CONFLICT', 'Le fichier, les correspondances ou les éléments du projet ont changé depuis l’aperçu : rien n’a été importé. Vérifiez le nouvel aperçu puis confirmez à nouveau.');
@@ -705,6 +720,7 @@ export class ImportService {
             decisionConfirmation,
             sha256: source.sha256,
             ...(source.access ? { access: source.access, table: source.sheet } : {}),
+            ...(source.odb ? { odb: source.odb, table: source.sheet } : {}),
             counts,
           },
           correlationId: batchId,
