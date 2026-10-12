@@ -101,3 +101,20 @@ avant écriture si lecteur/convertisseur échouent. Aucune nouvelle interprétat
 La case PUB import devient couverte F1 avec convertisseur ; restent six cases à faire et MPP binaire.
 Modification externe/batch documentaire : pas d’indexation asynchrone implicite ; réimporter la version depuis
 Documents. Compatibilité Publisher Windows et fidélité visuelle non vérifiées. Contre-revue avant intégration.
+
+### Récurrence ICS limitée au composant événement
+
+2026-10-12 — Le contrôle global de la reprise précédente refusait aussi les RRULE/RDATE de VTIMEZONE.
+COORD ajoute EXRULE, EXDATE et RECURRENCE-ID au switch VEVENT du lecteur partagé (`d1b2ad47`) ;
+FORMATS supprime son scan global et utilise uniquement le résultat de ce lecteur. Aucun autre parseur.
+Clone isolé `/workspace/project-os-corr-icsfix`, base assemblée `5f1b30b8`, sans modification de l’assemblage actif.
+
+- `formats-ics-components-red` : trois échecs attendus avant correction, démontrant le faux refus d’un
+  fuseau avec RRULE et RDATE, sans repli, avec CRLF + espace et LF + tabulation.
+- `formats-ics-components` : tests du lecteur partagé et 23 intégrations réussis. Les cinq propriétés de
+  récurrence d’événement restent refusées dans leurs trois écritures ; les trois calendriers avec VTIMEZONE
+  sont importés une seule fois, date civile/heure/fuseau conservés à l’aperçu, fichier source intact.
+- `formats-ics-components-types` : contrôle TypeScript réussi.
+
+La modification du lecteur appartient à COORD ; ce commit FORMATS ne modifie que l’adaptateur d’import,
+ses tests d’intégration et cette fiche. Aucun connecteur ICS entrant avec synchronisation n’est annoncé livré.
