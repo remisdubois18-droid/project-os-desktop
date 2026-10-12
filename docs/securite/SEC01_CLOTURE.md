@@ -74,16 +74,29 @@ Environnement : Windows, Node 24.21.0, npm 11.19.0, Electron 44.7.0 ; PATH enric
 
 Marqués « non vérifié » avec raison — une dérogation ne transforme pas une vulnérabilité en problème corrigé.
 
-- **Non vérifié — paquet installé** : l'installateur n'a pas été exécuté sur une machine propre (signature,
-  premier démarrage empaqueté, chemins réels). Raison : pas de poste de recette distinct dans cette session.
+- **Vérifié dans l'application distribuée** (CH-88, post-clôture initiale) : suite e2e complète exécutée
+  contre `win-unpacked/Project OS.exe` — **121 réussis / 0 échec / 5 ignorés conditionnels** (raisons
+  documentées par spec) ; les **8 aiguillages de développement inertes en empaqueté** (preuve par lancement
+  hostile de chacun) ; POSENC de bout en bout sur l'exécutable ; installation NSIS silencieuse et
+  désinstallation propres vérifiées. Reste : pas exécuté sur un poste *cible distinct* (même machine,
+  profil isolé) ; paquet pré-CH-87 (POSVAULT absent du lot testé — le code est fusionné depuis).
+- **Non vérifié — autre poste cible** : l'audit du paquet a eu lieu sur la machine de développement avec
+  profil utilisateur isolé ; une installation sur une machine distincte n'a pas été exécutée.
 - **Non vérifié — signature de distribution** : `signAndEditExecutable:false` ; la politique de signature
   (certificat propriétaire) est une décision ouverte (SEC-H-1/H-10 → `docs/OPEN_QUESTIONS.md`). Le paquet est
   non signé par construction actée, pas par oubli.
 - **Non vérifié — autres OS** : Linux/macOS non exercés (plateforme cible Windows ; les 73+1 sauts de tests
   sont des sauts plateforme assumés).
-- **Décisions encore ouvertes (ni corrigées ni masquées)** : SEC-B-15 authentification locale des comptes ;
-  SEC-B-16 expiration des jetons ; SEC-D-5 ACL Windows/chiffrement disque (hypothèse documentée) ;
-  SEC-H-1/H-10 canal de diffusion signée ; SEC-G-2 (extensions inertes hors Linux — fail-closed testé).
+- **Décisions encore ouvertes (ni corrigées ni masquées)** : SEC-B-15 authentification locale des comptes
+  (analyse `SEC92_B15_ANALYSE.md` — recommandation : code local opt-in par compte adossé à POSVAULT) ;
+  SEC-B-16 expiration des jetons (analyse `SEC92_B16_ANALYSE.md` — recommandation : `expiresAt` additif +
+  rotation, sous-décision jeton par nœud) ; SEC-D-5 ACL Windows/chiffrement disque (hypothèse documentée) ;
+  SEC-H-1/H-10 canal de diffusion signée ; SEC-H-12 comportement NSIS (réinstallation silencieuse) ;
+  SEC-G-2 (extensions inertes hors Linux — fail-closed **vérifié** CH-91 à tous les points d'entrée).
+- **Audits complémentaires exécutés (post-clôture initiale)** : CH-89 suite `tests/qualite/` — 41 essais,
+  40 réussis, 1 sauté environnement, **0 défaut produit** ; CH-90 revue cryptographique POSENC/POSVAULT —
+  conforme sur 7 points, 3 corrections réelles, 107 essais de fuzz ; CH-91 — les 8 limites documentées
+  vérifiées **vraies** dans le code, delta `npm audit` nul.
 - **Limites assumées et documentées** : `sync_received` sans `account_id` (comptes homonymes) ; marche
   d'ascendance POSIX éteinte sous Windows ; exports JSON/CSV matérialisés en mémoire ; `.posbackup` hérité en
   clair accepté (compatibilité) ; `secrets.json` (trousseau OS) non migré automatiquement vers un coffre

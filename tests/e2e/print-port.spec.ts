@@ -46,6 +46,10 @@ interface Report {
 
 const electronBin = resolve('node_modules/electron/dist/electron');
 
+// CH-88 : ce test pilote son propre binaire Electron (`node_modules/electron`) et un harnais d'impression
+// dédié — il ne s'exécute jamais contre `PROJECT_OS_E2E_EXECUTABLE`. Ignoré en recette empaquetée.
+test.skip(!!process.env.PROJECT_OS_E2E_EXECUTABLE, 'harnais d’impression sur le binaire Electron de développement, hors exécutable empaqueté (CH-88)');
+
 test('impression en PDF : document produit, rien ne sort, entrées et délai contrôlés', async () => {
   test.setTimeout(300_000);
   const dir = mkdtempSync(join(tmpdir(), 'pos-print-'));

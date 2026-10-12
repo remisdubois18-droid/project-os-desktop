@@ -764,3 +764,112 @@ Premier `npm run verify` post-MC93/94/95 : 5 fichiers, 6 essais en echec (2922 r
 - **Corrections du harnais** (zone `tests/qualite/` seule, aucun `src/` touché) : `droits-interface.spec.ts` (aide `quitterFormulaire`), `droits-propagations.spec.ts` (attentes réalignement R-48), `point-sur-ce-poste.spec.ts` (case de confirmation + dialogue accepté), `sauvegarde-equipe.spec.ts` (mot de passe `.posbackup`). `tsc -p tsconfig.node.json` : 0 erreur.
 - **Limites** : suite jouée sur un seul poste Windows en sources construites (`dist/`) — l'application **distribuée** reste au lot CH-88 ; `demarrage-manque` n'est rejouable que sous Linux ; `avec-trousseau.sh` non applicable ici. Les parcours « deux postes » prouvent le protocole de bout en bout sur boucle locale, pas l'interopérabilité de deux machines réelles.
 - **Reste** : ligne CH-89 de FILE_ATTENTE cochée ; intégration/fusion par la coordination (moment C).
+### CH-88 (SEC-01) audit — application **distribuée** vérifiée (paquet **non reconstruit**)
+
+- **Lot audité** : `project-os-desktop/release/win-unpacked/Project OS.exe` (246 302 208 o, 11/10/2026 23:14:25) et `Project-OS-Setup-0.8.0.exe` (324 430 706 o, 11/10/2026 23:15:16). **Le paquet n'a pas été reconstruit** — il est antérieur à CH-87 : aucun coffre applicatif (POSVAULT) dans le bundle ; POSENC y est déjà présent (constaté à l'inspection asar et au parcours résilience).
+- **Harnais** (`tests/e2e/app.ts`) : `PROJECT_OS_E2E_EXECUTABLE` pointe Playwright vers l'exécutable empaqueté ; chaque `sandbox()` devient un **poste simulé** — `USERPROFILE`/`HOME`/`APPDATA`/`LOCALAPPDATA` renvoyés vers un profil temporaire dédié (les aiguillages `PROJECT_OS_USER_DATA`/`PROJECT_OS_WORKSPACES_DIR` sont ignorés en empaqueté par conception SEC-A-1). Deux pièges de poste caractérisés et contournés : `ELECTRON_RUN_AS_NODE` hérité empêche le démarrage (retiré de l'environnement de lancement) ; un `USERPROFILE` inexistant provoque un arrêt `0x80000003`, et `app.getPath('documents')` échoue sans `%USERPROFILE%\Documents` → l'arborescence de profil (Documents/Desktop/Downloads/AppData…) est pré-créée dans `sandbox()`. Les lancements se font via `--remote-debugging-port=<port>` (CDP) ; l'application journalise alors « `[securite] options de lancement affaiblissantes détectées` » — comportement de garde constaté, attendu.
+- **Suite e2e complète en empaqueté** : **88 specs — 121 réussis / 0 échec / 5 ignorés / 0 non exécuté** (résultats `ch88-suite/resultats-tests.json`, journaux par spec `ch88-suite/logs/`). Aucun échec produit.
+- **Ignorés (5)** : `documents-pdf.spec` — `PROJECT_OS_CONVERTER` inopérant en empaqueté, convertisseur réel (LibreOffice) absent du poste ; `local-stt.spec` — `POS_STT_WORKER`/`POS_STT_ENGINE_DIR` inopérants, le moteur factice n'est pas injectable (parcours du moteur réel embarqué restant à éprouver) ; `print-port.spec` — pilote son propre binaire Electron de développement, jamais l'exécutable empaqueté ; `vault.spec` — `PROJECT_OS_NO_KEYRING` inopérant **et** lot pré-CH-87 sans coffre ; `extensions-host.spec` — 1 test ignoré plateforme (racine/Linux seulement), l'autre test du fichier est vert. Les sauts CH-88 sont des `test.skip(!!PROJECT_OS_E2E_EXECUTABLE)` **conditionnels** — les tests restent joués en développement, aucune assertion affaiblie.
+- **Aiguillages de développement en empaqueté — 8/8 inertes** (`ch88-aiguillages/resultats.json` + re-vérification stderr) : chaque variable réglée sur une valeur hostile/factice (URL `https://evil.example/…`, dossiers factices, worker/point/convertisseur sondés) → **l'interface chargée est toujours l'asar embarqué** `file:///…/resources/app.asar/dist/renderer/index.html`, aucune sonde n'est créée/exécutée, aucun rejet non géré. Pour `PROJECT_OS_DEV_URL`/`PROJECT_OS_USER_DATA`/`PROJECT_OS_WORKSPACES_DIR`, stderr porte l'avertissement attendu « `[securite] variables de développement ignorées en mode empaqueté` » (confirmé en relance ; le `null` de `resultats.json` tient à une regex d'encodage du script de sonde, pas au produit). **Aucune constatation de sécurité** — aucun aiguillage n'affecte le comportement empaqueté.
+- **POSENC en empaqueté** : `resilience.spec` vert — espace créé, `.posbackup` chiffré produit (en-tête lu sur le fichier : `{"format":"project-os/encrypted","v":1,…`), archive vérifiée, archive invalide rejetée, restauration dans un **second profil isolé**, données restaurées visibles, filtrage du journal, export CSV chiffré, restauration-en-copie, relance avec l'espace restauré. Le chiffrement fonctionne donc hors mode développement.
+- **Install NSIS isolée** : `Project-OS-Setup-0.8.0.exe /S /D=C:\…\Temp\ch88-nsis\Install` → sortie 0 ; l'arbre contient `Project OS.exe`, `Uninstall Project OS.exe`, `resources`, exécutables Electron et locales ; raccourci `Project OS.lnk` créé sur le bureau du profil isolé, cible = `…\ch88-nsis\Install\Project OS.exe` ; lancement de l'exécutable installé → `file:///…/ch88-nsis/Install/resources/app.asar/dist/renderer/index.html` ; `Uninstall Project OS.exe /S /currentuser` → répertoire d'installation et clé de désinstallation `HKCU\…\Uninstall\d54e3c62-…` supprimés.
+- **Constats installateur (comportement produit, à connaître)** : (1) une seconde installation par utilisateur **désinstalle silencieusement l'installation existante** avant d'écrire dans `/D=` — l'audit a ainsi effacé l'install 0.8.0 pré-existante du poste (`%LOCALAPPDATA%\Programs\Project OS`) ; attribution probable à l'étape « désinstaller la version précédente » d'electron-builder, attribution exacte installateur/désinstallateur non bissectée ; (2) le désinstallateur supprime `Project OS.lnk` **par nom** sur le bureau/menu Démarrer de l'environnement d'exécution — lancé sans redirection, il a retiré les raccourcis réels du poste ; (3) une clé `Uninstall` d'identité identique est écrasée par la seconde install puis supprimée à la désinstallation ; (4) le raccourci bureau du profil isolé **subsiste après désinstallation** (nettoyage manuel). **Environnement restauré** : réinstallation `/S` à l'emplacement d'origine (même GUID de clé `d54e3c62-…`, `UninstallString` correct, bureau + menu Démarrer régénérés vers `…\Programs\Project OS\Project OS.exe`).
+- **Incident d'exploration (corrigé)** : avant l'isolement complet du profil, les premiers lancements ont résolu `app.getPath('documents')` vers le vrai `Documents` et rouvert `Documents\Project OS\Mon espace (2)` (verrou obsolète retiré après extinction du processus). Depuis la redirection `USERPROFILE` + dossiers connus créés, **aucun accès au vrai profil** — horodatages de l'espace réel inchangés sur toute la suite (~40 min).
+- **Flaky/environnement** : un échec transitoire de `resilience.spec` lors d'un passage isolé précoce (option « Refonte intranet » absente du filtre Projet à un instant t) — non reproduit ; vert dans la suite complète → classé flaky, pas de défaut produit retenu.
+- **Vérifications du harnais** : `tsc -p tsconfig.node.json` 0 erreur, `tsc -p tsconfig.web.json` 0 erreur, `lint:boundaries` conforme.
+- **Limites / points ouverts** : moteur STT réel embarqué non exercé en empaqueté (test dev-only) ; coffre applicatif absent du lot (build pré-CH-87) → recette empaquetée du coffre à refaire sur un lot reconstruit ; convertisseur réel non testé (LibreOffice absent) ; attribution exacte du retrait de l'install existante (étape install vs uninstall) non bissectée ; raccourci bureau résiduel après désinstallation (constat produit) ; `--remote-debugging-port` toléré par l'application (signalé dans son propre journal de sécurité — voir si un refus est souhaité).
+- **Fichiers livrés** : `tests/e2e/app.ts` (profil isolé par bac à sable en empaqueté), `tests/e2e/vault.spec.ts`, `local-stt.spec.ts`, `documents-pdf.spec.ts`, `print-port.spec.ts` (`test.skip` conditionnels), cette entrée. Merge : coordination.
+- **Détail par spec** :
+
+| Spec | Réussis | Échecs | Ignorés | Statut |
+|---|---:|---:|---:|---|
+| `access-consequences-reach.spec` | 2 | 0 | 0 | Vert |
+| `access-consequences.spec` | 1 | 0 | 0 | Vert |
+| `access.spec` | 1 | 0 | 0 | Vert |
+| `barre-laterale-compte.spec` | 1 | 0 | 0 | Vert |
+| `baselines-cost.spec` | 1 | 0 | 0 | Vert |
+| `baselines.spec` | 1 | 0 | 0 | Vert |
+| `cockpit.spec` | 1 | 0 | 0 | Vert |
+| `connectors-mail.spec` | 1 | 0 | 0 | Vert |
+| `connectors-webdav.spec` | 1 | 0 | 0 | Vert |
+| `connectors.spec` | 2 | 0 | 0 | Vert |
+| `copie-partielle.spec` | 1 | 0 | 0 | Vert |
+| `dashboard.spec` | 1 | 0 | 0 | Vert |
+| `document-active-content.spec` | 1 | 0 | 0 | Vert |
+| `documents-exemple.spec` | 1 | 0 | 0 | Vert |
+| `documents-export-pdf.spec` | 1 | 0 | 0 | Vert |
+| `documents-export-vues.spec` | 1 | 0 | 0 | Vert |
+| `documents-macros.spec` | 1 | 0 | 0 | Vert |
+| `documents-pdf.spec` | 0 | 0 | 1 | Ignoré |
+| `documents-pieces.spec` | 4 | 0 | 0 | Vert |
+| `documents.spec` | 3 | 0 | 0 | Vert |
+| `extension-origin.spec` | 1 | 0 | 0 | Vert |
+| `extensions-applied.spec` | 3 | 0 | 0 | Vert |
+| `extensions-apply.spec` | 2 | 0 | 0 | Vert |
+| `extensions-code.spec` | 1 | 0 | 0 | Vert |
+| `extensions-host.spec` | 1 | 0 | 1 | Vert |
+| `extensions-panel.spec` | 1 | 0 | 0 | Vert |
+| `extensions-panels-droit.spec` | 1 | 0 | 0 | Vert |
+| `extensions-schedule.spec` | 1 | 0 | 0 | Vert |
+| `extensions-x3.spec` | 2 | 0 | 0 | Vert |
+| `extensions.spec` | 2 | 0 | 0 | Vert |
+| `finance-capacity-unit.spec` | 1 | 0 | 0 | Vert |
+| `finance.spec` | 2 | 0 | 0 | Vert |
+| `formats.spec` | 1 | 0 | 0 | Vert |
+| `forms.spec` | 1 | 0 | 0 | Vert |
+| `guide-captures.spec` | 1 | 0 | 0 | Vert |
+| `history-amont.spec` | 1 | 0 | 0 | Vert |
+| `hosting.spec` | 1 | 0 | 0 | Vert |
+| `imports-formats-extra.spec` | 1 | 0 | 0 | Vert |
+| `imports-refus.spec` | 2 | 0 | 0 | Vert |
+| `imports.spec` | 4 | 0 | 0 | Vert |
+| `kanban-scroll.spec` | 1 | 0 | 0 | Vert |
+| `local-stt.spec` | 0 | 0 | 1 | Ignoré |
+| `meetings-invite.spec` | 2 | 0 | 0 | Vert |
+| `meetings.spec` | 3 | 0 | 0 | Vert |
+| `method-deprecation.spec` | 1 | 0 | 0 | Vert |
+| `migration.spec` | 3 | 0 | 0 | Vert |
+| `milestone-suggestion.spec` | 1 | 0 | 0 | Vert |
+| `module-data.spec` | 1 | 0 | 0 | Vert |
+| `opening-progress.spec` | 1 | 0 | 0 | Vert |
+| `packs.spec` | 1 | 0 | 0 | Vert |
+| `permissions.spec` | 3 | 0 | 0 | Vert |
+| `phase-roles.spec` | 1 | 0 | 0 | Vert |
+| `phases.spec` | 1 | 0 | 0 | Vert |
+| `portfolio-export-vsdx.spec` | 1 | 0 | 0 | Vert |
+| `portfolio.spec` | 1 | 0 | 0 | Vert |
+| `print-port.spec` | 0 | 0 | 1 | Ignoré |
+| `project-form.spec` | 1 | 0 | 0 | Vert |
+| `proposals.spec` | 1 | 0 | 0 | Vert |
+| `providers-meeting-source.spec` | 1 | 0 | 0 | Vert |
+| `providers.spec` | 1 | 0 | 0 | Vert |
+| `recordings-micro.spec` | 1 | 0 | 0 | Vert |
+| `recordings-shares.spec` | 2 | 0 | 0 | Vert |
+| `recordings.spec` | 2 | 0 | 0 | Vert |
+| `resilience.spec` | 1 | 0 | 0 | Vert |
+| `risks.spec` | 2 | 0 | 0 | Vert |
+| `rules.spec` | 1 | 0 | 0 | Vert |
+| `save-dialog.spec` | 1 | 0 | 0 | Vert |
+| `securite-ipc.spec` | 3 | 0 | 0 | Vert |
+| `studio-2.spec` | 2 | 0 | 0 | Vert |
+| `studio-garde-sortie.spec` | 1 | 0 | 0 | Vert |
+| `studio.spec` | 3 | 0 | 0 | Vert |
+| `sync-conflicts.spec` | 1 | 0 | 0 | Vert |
+| `sync-move-leave.spec` | 1 | 0 | 0 | Vert |
+| `sync.spec` | 1 | 0 | 0 | Vert |
+| `team-setup.spec` | 1 | 0 | 0 | Vert |
+| `tranche1.spec` | 3 | 0 | 0 | Vert |
+| `transition-scope.spec` | 1 | 0 | 0 | Vert |
+| `ux-charte-captures.spec` | 1 | 0 | 0 | Vert |
+| `ux-droits-sans-trace.spec` | 1 | 0 | 0 | Vert |
+| `ux-gains-rapides.spec` | 1 | 0 | 0 | Vert |
+| `ux-garde-sortie.spec` | 1 | 0 | 0 | Vert |
+| `ux-mon-travail-liste.spec` | 3 | 0 | 0 | Vert |
+| `ux-personnalisation.spec` | 1 | 0 | 0 | Vert |
+| `ux-six-familles.spec` | 2 | 0 | 0 | Vert |
+| `vault.spec` | 0 | 0 | 1 | Ignoré |
+| `view-columns.spec` | 1 | 0 | 0 | Vert |
+| `workflow-models.spec` | 1 | 0 | 0 | Vert |
+| `workspace-lock.spec` | 1 | 0 | 0 | Vert |
+
+- **Reste** : revue indépendante + fusion par la coordination ; ligne CH-88 de FILE_ATTENTE cochée.
