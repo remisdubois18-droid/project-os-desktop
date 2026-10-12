@@ -952,3 +952,111 @@ Limite CH-85 levée : `backup.exportData` (JSON `project-os/export`) et `backup.
 - **Vérifications exécutées** : `npm.cmd run typecheck` → **0 erreur** ; `lint:boundaries` → **conformes** ; vitest ciblé — `sync-received-account` 3/3, `migrations-frozen` 77 (1 ignoré), `sec-b17` 2/2, `sec91-limites` 2/2, `sync-source-rejeu` 4/4, `realign-report` 4/4, `sync-realign`+`sync-pull-filtre`+`sync-relance-lk3`+`sync-join-reduit` 59/59, `sync-conflicts` 73/73, `sync-review-m3`+`sync-replication`+`sync-move-leave`+`collaboration-l7-preuve` 36/36 — **tous verts**. Lot `tests/unit` + `tests/unit-web` complet : **2054 réussis / 13 ignorés / 1 fichier en échec** — `controle-chevauchements-branches.test.ts` a échoué une fois au `git init` de sa fixture sous 196 workers parallèles, **rejoué seul : 5/5 vert** (flaky d'environnement, hors périmètre du lot). Artefact de ce poste : PowerShell élève `NativeCommandError` sur la sortie stderr des commandes natives (git notamment) — plusieurs passages tout-verts ont rendu un code de sortie 1 ; rejoués, sortie 0.
 - **Docs** : `SEC91_LIMITES_VERIFIEES.md` A.1 (limite levée), `SEC01_CLOTURE.md` (liste des limites), `SEC-B_AUTORISATION.md` (B-17 corrigé).
 - **Limites / reste** : suite complète (`npm run verify` : e2e + qualité) **non rejouée** — à couvrir par le verify de la coordination à l'intégration ; les lignes anciennes non remplies entre homonymes gardent l'ancienne visibilité partagée (résidu accepté et documenté) ; fusion par la coordination (moment C).
+### CH-93 (SEC-01) — re-vérification du paquet **reconstruit** post-CH-87..91 — `devin/sec-pkg2`, worktree `sec-pkg2` (2026-10-12)
+
+- **Mission** : fermer la boucle « vérifié dans l'application distribuée » sur le code final — le lot audité par CH-88 était antérieur à CH-87 (sans POSVAULT). Reconstruire le paquet Windows sur `978bc483` (= `devin/preparation-locale`, CH-87/88/89/90/91/92 intégrés), rejouer la suite e2e empaquetée, les huit aiguillages et le parcours coffre sous trousseau OS réel (DPAPI).
+- **Moteur STT** : `build/engine` (non commité, ~1,3 Gio) copié depuis le clone principal `project-os-desktop` (robocopy, 14 fichiers — sortie 1 = fichiers copiés, normal) ; jonction `node_modules` OK — `sherpa-onnx-win-x64` présent (`sherpa-onnx.node` + DLLs). Filtre `!dl/**` déjà en place dans `electron-builder.yml`.
+- **Paquet frais** : `npm.cmd run dist:win` (env : `D:\Git\usr\bin` dans PATH, `ELECTRON_RUN_AS_NODE` retiré) → `release/win-unpacked/Project OS.exe` (246 302 208 o, 12/10 03:07) + `Project-OS-Setup-0.8.0.exe` (324 441 657 o) + blockmap. `check-package` rejoué seul sur le dépaqueté : **sortie 0** — « aucun fichier d'essai, racine de app.asar conforme (615 empreintes de tests/ comparées) » ; engine présent sous la borne, `dl/` exclu. (Le `npm.cmd` rendait 1 sous PowerShell : sortie native remontée en `NativeCommandError` — constat d'enveloppe shell, pas du paquet ; electron-builder et check-package ont abouti, preuve par la sortie 0 du contrôle rejoué.)
+- **Suite e2e empaquetée** (`PROJECT_OS_E2E_EXECUTABLE` = exe frais, `node scripts/run-e2e.mjs`, profil isolé par bac à sable) : **127 essais — 121 réussis / 1 échec / 5 ignorés / 0 non exécuté** en 14,1 min. L'échec (`opening-progress`, `[data-opening]` absent à 10 s) est **transitoire d'environnement** : la page affichait « Ouverture… » au dépassement — démarrage ralenti sous charge disque (30 000 fichiers venus d'être écrits, 71 essais joués) ; **rejoué seul : vert en 1,6 min** (sauvegarde chiffrée de 30 000 fichiers, parcours EC-25 complet). Aucun échec produit : **122 essais vérifiés verts**.
+- **Ignorés (5, sauts conditionnels — aucune assertion affaiblie)** : `documents-pdf` (`PROJECT_OS_CONVERTER` inerte, LibreOffice absent du poste) ; `local-stt` (`POS_STT_*` inertes, moteur factice non injectable — le moteur réel embarqué reste à éprouver en parcours) ; `print-port` (pilote son binaire de développement) ; `extensions-host` (1 saut plateforme, l'autre vert) ; `vault.spec` « poste sans trousseau » (`PROJECT_OS_NO_KEYRING` inerte en empaqueté — parcours couvert par le test dédié ci-dessous).
+- **Priorités post-CH-87** : `resilience.spec` vert (espace créé, `.posbackup` chiffré, restauration dans un second profil isolé, journal filtré, relance) ; `vault.spec` empaqueté **vert** — voir POSVAULT.
+- **Aiguillages de développement — 8/8 inertes sur l'exe frais** (`%TEMP%\ch93-aiguillages\resultats.json`, méthode CH-88 : chaque variable hostile posée, lancement CDP) : URL chargée toujours `file:///…/win-unpacked/resources/app.asar/dist/renderer/index.html`, processus vivant, sondes intactes (`sondeTouchee:false`), aucun rejet non géré. `PROJECT_OS_DEV_URL`/`PROJECT_OS_USER_DATA`/`PROJECT_OS_WORKSPACES_DIR` émettent l'avertissement attendu « `[securite] variables de développement ignorées en mode empaqueté : <var>` » ; `POS_STT_WORKER`, `POS_STT_ENGINE_DIR`, `POS_POINT_ENTRY`, `PROJECT_OS_CONVERTER`, `PROJECT_OS_NO_KEYRING` sans avertissement dédié (verrous silencieux à leur point d'usage — même constat qu'en CH-88). Le message « options de lancement affaiblissantes détectées : --remote-debugging-port » est le garde du harnais CDP, attendu. **Aucune constatation de sécurité.**
+- **POSVAULT en empaqueté (preuve centrale du lot)** : nouveau test `tests/e2e/vault.spec.ts` « empaqueté : trousseau du système (DPAPI) en service → coffre applicatif créé par choix puis verrouillé/déverrouillé », lancé avec `PROJECT_OS_NO_KEYRING=1` **volontairement posé** : le panneau affiche « Trousseau du système » — l'aiguillage est inerte (sinon « Aucun coffre ») ; `.posvault` créé dans les réglages du poste isolé (`secrets.posvault`, en-tête lu `{"format":"project-os/encrypted","v":1,"kind":"vault",…}`, `vault.json` « app-vault ») ; verrouillage avec bannière persistante ; mauvais mot de passe refusé puis déverrouillage ; section « Coffre des secrets » dans l'espace ouvert — **vert** (2,5–4 s). Le trousseau OS réel (DPAPI via `safeStorage`) sert dans l'exécutable distribué et le coffre applicatif coexiste par choix — la boucle POSVAULT en distribué est close.
+- **Corrections de harnais (constat CH-93)** : `recordings-micro.spec.ts` `launchWithFakeMic()` lançait l'exécutable **sans** variables de profil — en empaqueté les aiguillages `PROJECT_OS_*` sont ignorés (SEC-A-1), l'exe utilisait donc le vrai profil du poste. Corrigé : `USERPROFILE`/`HOME`/`APPDATA`/`LOCALAPPDATA` renvoyés vers `s.profile`, bloc identique à `launch()` de `app.ts` (arborescence pré-créée par `sandbox()`). Même classe dans `extensions-applied.spec.ts` : le harnais d'interface Electron minimal écrivait ses caches sous le vrai `%APPDATA%\Electron` → profil dédié sous le dossier temporaire du test. Rejoués verts ; le passage complet suivant n'a plus rien écrit hors des bacs à sable (horodatages du profil réel inchangés).
+- **Incident (premier passage, avant correction — consigné)** : le premier `recordings-micro` empaqueté a tourné sous le **vrai profil** (~03:17) : `C:\Users\titib\AppData\Roaming\Project OS\settings.json` réécrit (`lastOpenedAt` de « Mon espace (2) » → `2026-10-12T01:17:06Z`), réouverture automatique de `Documents\Project OS\Mon espace (2)` (`workspace.sqlite` écrit à 03:17:06 — relecture après coup : **aucun événement ajouté au journal** (dernier seq 7 du 10/10), aucune migration nouvelle, `workspace_meta` inchangée → écriture de verrou/checkpoint sans changement de données), plus des fichiers Chromium éphémères et `%APPDATA%\Electron` (harnais `extensions-applied`). La réouverture tient à `lastWorkspace` déjà pointé sur cet espace par un lancement antérieur à la session (01:05, migrations `_migrations` appliquées et `avant-migration-*.posbackup` créée à cette heure-là — hors session). **Aucune donnée métier altérée ; aucune suppression ni restauration faite — laissé au propriétaire.** Depuis la correction : mtimes du profil réel et de l'espace figés à 03:17 sur toute la suite rejouée (~14 min).
+- **Vérifications du harnais** : `tsc -p tsconfig.node.json` 0 erreur, `tsc -p tsconfig.web.json` 0 erreur, `lint:overlaps` « aucun chevauchement trouvé ».
+- **Limites / points ouverts** : moteur STT réel embarqué non exercé (test dev-only, comme CH-88) ; convertisseur réel non testé (LibreOffice absent) ; `--remote-debugging-port` toléré et journalisé (point ouvert CH-88 inchangé) ; l'installateur NSIS n'a pas été re-passé (couvert par CH-88, binaire d'install régénéré mais même configuration) ; la boucle est close **sur ce build précis** — tout lot ultérieur devra rejouer ces contrôles.
+- **Fichiers livrés** : `tests/e2e/vault.spec.ts` (parcours empaqueté DPAPI + coffre par choix ; saut du parcours dev-only conservé), `tests/e2e/recordings-micro.spec.ts` (profil isolé), `tests/e2e/extensions-applied.spec.ts` (profil isolé du harnais d'interface), cette entrée. Merge : coordination.
+- **Reste** : revue indépendante + fusion par la coordination ; incident de profil consigné au propriétaire ; ligne CH-93 de FILE_ATTENTE cochée.
+- **Détail par spec** (suite complète empaquetée ; `opening-progress` : vert au rejeu isolé après 1 échec transitoire timing en suite) :
+
+| Spec | Réussis | Échecs | Ignorés | Statut |
+|---|---:|---:|---:|---|
+| `access-consequences-reach.spec` | 2 | 0 | 0 | Vert |
+| `access-consequences.spec` | 1 | 0 | 0 | Vert |
+| `access.spec` | 1 | 0 | 0 | Vert |
+| `barre-laterale-compte.spec` | 1 | 0 | 0 | Vert |
+| `baselines-cost.spec` | 1 | 0 | 0 | Vert |
+| `baselines.spec` | 1 | 0 | 0 | Vert |
+| `cockpit.spec` | 1 | 0 | 0 | Vert |
+| `connectors-mail.spec` | 1 | 0 | 0 | Vert |
+| `connectors-webdav.spec` | 1 | 0 | 0 | Vert |
+| `connectors.spec` | 2 | 0 | 0 | Vert |
+| `copie-partielle.spec` | 1 | 0 | 0 | Vert |
+| `dashboard.spec` | 1 | 0 | 0 | Vert |
+| `document-active-content.spec` | 1 | 0 | 0 | Vert |
+| `documents-exemple.spec` | 1 | 0 | 0 | Vert |
+| `documents-export-pdf.spec` | 1 | 0 | 0 | Vert |
+| `documents-export-vues.spec` | 1 | 0 | 0 | Vert |
+| `documents-macros.spec` | 1 | 0 | 0 | Vert |
+| `documents-pdf.spec` | 0 | 0 | 1 | Ignoré |
+| `documents-pieces.spec` | 4 | 0 | 0 | Vert |
+| `documents.spec` | 3 | 0 | 0 | Vert |
+| `extension-origin.spec` | 1 | 0 | 0 | Vert |
+| `extensions-applied.spec` | 3 | 0 | 0 | Vert |
+| `extensions-apply.spec` | 2 | 0 | 0 | Vert |
+| `extensions-code.spec` | 1 | 0 | 0 | Vert |
+| `extensions-host.spec` | 1 | 0 | 1 | Vert |
+| `extensions-panel.spec` | 1 | 0 | 0 | Vert |
+| `extensions-panels-droit.spec` | 1 | 0 | 0 | Vert |
+| `extensions-schedule.spec` | 1 | 0 | 0 | Vert |
+| `extensions-x3.spec` | 2 | 0 | 0 | Vert |
+| `extensions.spec` | 2 | 0 | 0 | Vert |
+| `finance-capacity-unit.spec` | 1 | 0 | 0 | Vert |
+| `finance.spec` | 2 | 0 | 0 | Vert |
+| `formats.spec` | 1 | 0 | 0 | Vert |
+| `forms.spec` | 1 | 0 | 0 | Vert |
+| `guide-captures.spec` | 1 | 0 | 0 | Vert |
+| `history-amont.spec` | 1 | 0 | 0 | Vert |
+| `hosting.spec` | 1 | 0 | 0 | Vert |
+| `imports-formats-extra.spec` | 1 | 0 | 0 | Vert |
+| `imports-refus.spec` | 2 | 0 | 0 | Vert |
+| `imports.spec` | 4 | 0 | 0 | Vert |
+| `kanban-scroll.spec` | 1 | 0 | 0 | Vert |
+| `local-stt.spec` | 0 | 0 | 1 | Ignoré |
+| `meetings-invite.spec` | 2 | 0 | 0 | Vert |
+| `meetings.spec` | 3 | 0 | 0 | Vert |
+| `method-deprecation.spec` | 1 | 0 | 0 | Vert |
+| `migration.spec` | 3 | 0 | 0 | Vert |
+| `milestone-suggestion.spec` | 1 | 0 | 0 | Vert |
+| `module-data.spec` | 1 | 0 | 0 | Vert |
+| `opening-progress.spec` | 1 | 0 | 0 | Vert (échec transitoire timing en suite, rejoué vert seul 1,6 min) |
+| `packs.spec` | 1 | 0 | 0 | Vert |
+| `permissions.spec` | 3 | 0 | 0 | Vert |
+| `phase-roles.spec` | 1 | 0 | 0 | Vert |
+| `phases.spec` | 1 | 0 | 0 | Vert |
+| `portfolio-export-vsdx.spec` | 1 | 0 | 0 | Vert |
+| `portfolio.spec` | 1 | 0 | 0 | Vert |
+| `print-port.spec` | 0 | 0 | 1 | Ignoré |
+| `project-form.spec` | 1 | 0 | 0 | Vert |
+| `proposals.spec` | 1 | 0 | 0 | Vert |
+| `providers-meeting-source.spec` | 1 | 0 | 0 | Vert |
+| `providers.spec` | 1 | 0 | 0 | Vert |
+| `recordings-micro.spec` | 1 | 0 | 0 | Vert |
+| `recordings-shares.spec` | 2 | 0 | 0 | Vert |
+| `recordings.spec` | 2 | 0 | 0 | Vert |
+| `resilience.spec` | 1 | 0 | 0 | Vert |
+| `risks.spec` | 2 | 0 | 0 | Vert |
+| `rules.spec` | 1 | 0 | 0 | Vert |
+| `save-dialog.spec` | 1 | 0 | 0 | Vert |
+| `securite-ipc.spec` | 3 | 0 | 0 | Vert |
+| `studio-2.spec` | 2 | 0 | 0 | Vert |
+| `studio-garde-sortie.spec` | 1 | 0 | 0 | Vert |
+| `studio.spec` | 3 | 0 | 0 | Vert |
+| `sync-conflicts.spec` | 1 | 0 | 0 | Vert |
+| `sync-move-leave.spec` | 1 | 0 | 0 | Vert |
+| `sync.spec` | 1 | 0 | 0 | Vert |
+| `team-setup.spec` | 1 | 0 | 0 | Vert |
+| `tranche1.spec` | 3 | 0 | 0 | Vert |
+| `transition-scope.spec` | 1 | 0 | 0 | Vert |
+| `ux-charte-captures.spec` | 1 | 0 | 0 | Vert |
+| `ux-droits-sans-trace.spec` | 1 | 0 | 0 | Vert |
+| `ux-gains-rapides.spec` | 1 | 0 | 0 | Vert |
+| `ux-garde-sortie.spec` | 1 | 0 | 0 | Vert |
+| `ux-mon-travail-liste.spec` | 3 | 0 | 0 | Vert |
+| `ux-personnalisation.spec` | 1 | 0 | 0 | Vert |
+| `ux-six-familles.spec` | 2 | 0 | 0 | Vert |
+| `vault.spec` | 1 | 0 | 1 | Vert (parcours empaqueté DPAPI + coffre par choix) |
+| `view-columns.spec` | 1 | 0 | 0 | Vert |
+| `workflow-models.spec` | 1 | 0 | 0 | Vert |
+| `workspace-lock.spec` | 1 | 0 | 0 | Vert |
