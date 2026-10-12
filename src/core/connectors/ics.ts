@@ -324,6 +324,9 @@ export function parseIcs(text: string): IcsParseResult {
         break;
       case 'RRULE':
       case 'RDATE':
+      case 'EXRULE':
+      case 'EXDATE':
+      case 'RECURRENCE-ID':
         cur.recurring = true;
         break;
       default:
