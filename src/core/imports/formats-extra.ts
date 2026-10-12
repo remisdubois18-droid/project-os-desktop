@@ -18,6 +18,14 @@ export const UTF16_LIMIT =
 
 export const IMPORTS_FORMATS_EXTRA: readonly FormatDeclaration[] = [
   {
+    format: 'ics', module: 'imports',
+    operations: {
+      import: { state: 'covered', fidelity: 2, proofs: ['tests/integration/formats-ics-import.test.ts'], detail: 'événements individuels importés en objets après correspondances et confirmation, source conservée, lot annulable' },
+      preview: { state: 'covered', fidelity: 1, proofs: ['tests/integration/formats-ics-import.test.ts'], detail: 'table UID, titre, description, jour/heure/fuseau de début, jour de fin, état et catégories ; aucune écriture' },
+    },
+    limits: ['Réutilise le lecteur iCalendar des connecteurs, sans second parseur. Dates et heures telles qu’écrites ; fuseaux non convertis, fin de journée entière exclusive. Récurrences et problèmes de lecture bloquent l’import, jamais d’import partiel silencieux. Alarmes, participants, pièces jointes et heure de fin ne sont pas transformés en champs ; le fichier source complet reste conservé. Ce parcours est un import de projet ; la synchronisation entrante d’un connecteur agenda reste à faire.'],
+  },
+  {
     format: 'vcf',
     module: 'imports',
     operations: {
@@ -31,12 +39,12 @@ export const IMPORTS_FORMATS_EXTRA: readonly FormatDeclaration[] = [
     module: 'imports',
     operations: {
       preview: {
-        state: 'covered',
+        state: 'covered', partial: 'MPX et XML de projet seulement ; MPP binaire non pris en charge',
         fidelity: 1,
         proofs: [PROOF],
         detail: 'MPX et XML de projet (MSPDI) : table des tâches (dates, jalons, prédécesseurs, ressources) ou des ressources, aperçu sans écriture.',
       },
-      import: { state: 'covered', fidelity: 2, proofs: [PROOF], detail: 'Tâches ou ressources importées comme objets (dates converties), avec les correspondances et contrôles de l’import CSV.' },
+      import: { state: 'covered', partial: 'MPX et XML de projet seulement ; MPP binaire non pris en charge', fidelity: 2, proofs: [PROOF], detail: 'Tâches ou ressources importées comme objets (dates converties), avec les correspondances et contrôles de l’import CSV.' },
     },
     limits: [
       '.mpp binaire non lu (convertisseur et licence, hors mission) : enregistrer en XML depuis l’outil de planification.',

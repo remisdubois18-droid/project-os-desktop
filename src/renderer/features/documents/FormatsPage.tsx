@@ -16,6 +16,7 @@ import { ConverterStatusBlock } from './ExportPdfAction';
 
 const TONES: Record<CellState, string> = {
   covered: 'success',
+  partial: 'warning',
   untested: 'warning',
   todo: 'neutral',
   undeclared: 'info',
@@ -28,9 +29,10 @@ type StateFilter = 'all' | 'covered' | 'pending';
 function Cell({ cell }: { cell: MatrixCell }) {
   if (cell.state === 'na') return <span className="muted small">sans objet</span>;
   return (
-    <Badge tone={TONES[cell.state]} title={[cellLabel(cell), cell.detail].filter(Boolean).join(' — ')}>
-      {cellShortLabel(cell)}
-    </Badge>
+    <span>
+      <Badge tone={TONES[cell.state]} title={[cellLabel(cell), cell.detail].filter(Boolean).join(' — ')}>{cellShortLabel(cell)}</Badge>
+      {cell.partial && <span className="small" style={{ display: 'block' }}>{cell.partial}</span>}
+    </span>
   );
 }
 
