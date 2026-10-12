@@ -353,7 +353,7 @@ export function mspdiParagraphs(text: string, readLimits: Readonly<PlanningLimit
   // `mspdiTaskTable` verse ses propres coupures dans `p.cut` : lu après elle.
   const tasks = mspdiTaskTable(p, readLimits);
   const resources = mspdiResourceTable(p);
-  return planningParagraphs(p.title || p.name || '(sans titre)', tasks, resources, PLANNING_TEXT_LIMITS, p.cut);
+  return planningParagraphs(p.title || p.name || '(sans titre)', tasks, resources, PLANNING_TEXT_LIMITS, [...new Set([...p.cut, ...p.issues.map((i) => i.message)])]);
 }
 
 /** Texte d'un planning MPX ; `readLimits` : bornes de la lecture de R (injectées par les tests). */
@@ -361,7 +361,7 @@ export function mpxParagraphs(text: string, readLimits: Readonly<PlanningLimits>
   if (!isMpx(text)) throw new PosError('VALIDATION', 'Ce fichier n’est pas un planning MPX exploitable : il ne commence pas par un en-tête MPX.', { detail: 'en-tête MPX absent' });
   const p = parseMpx(text, readLimits);
   if (p.tasks.table.headers.length === 0) throw new PosError('VALIDATION', `Ce fichier n’est pas un planning MPX exploitable : ${p.issues[0]?.message ?? 'aucune table de tâches lisible'}.`, { detail: p.issues[0]?.message ?? '' });
-  return planningParagraphs(p.title || '(sans titre)', p.tasks.table, p.resources.table, PLANNING_TEXT_LIMITS, p.cut);
+  return planningParagraphs(p.title || '(sans titre)', p.tasks.table, p.resources.table, PLANNING_TEXT_LIMITS, [...new Set([...p.cut, ...p.issues.map((i) => i.message)])]);
 }
 
 export const mpxReader: DocumentReader = {
@@ -381,12 +381,6 @@ export const mpxReader: DocumentReader = {
  * vide ignorée) ne refuse pas l'export (MC17-L-5) : R ne la verse que dans `cut`, alors qu'une perte est aussi dans
  * `issues` (signal de structure, indépendant de la formulation).
  */
-/** Coupures qui ont fait perdre des données : celles que R a aussi versées dans `issues`. */
-function lossy(cut: readonly string[], issues: readonly { message: string }[]): string[] {
-  const lost = new Set(issues.map((i) => i.message));
-  return cut.filter((c) => lost.has(c));
-}
-
 export function planningOf(file: string, fileName: string, what: string): Pick<MspdiProject, 'name' | 'title' | 'tasks' | 'resources'> {
   const text = decodeBytes(readBounded(file)).text;
   const notPlanning = () => new PosError('UNSUPPORTED', `${what} : « ${fileName} » n’est pas un planning (MPX ou XML de projet).`, { fileName });
@@ -396,12 +390,12 @@ export function planningOf(file: string, fileName: string, what: string): Pick<M
     if (!isMpx(text)) throw notPlanning();
     const p = parseMpx(text);
     if (p.tasks.table.headers.length === 0) throw new PosError('VALIDATION', `${what} : ce planning MPX n’a aucune table de tâches lisible.`, { fileName });
-    [model, cut] = [planningFromMpx(p), lossy(p.cut, p.issues)];
+    [model, cut] = [planningFromMpx(p), p.issues.map((i) => i.message)];
   } else if (fileName.toLowerCase().endsWith('.xml') && isMspdi(text)) {
     const p = parseMspdi(text);
     const fatal = p.issues.find((i) => i.line === 0);
     if (fatal) throw new PosError('VALIDATION', `${what} : ${fatal.message}`, { fileName });
-    [model, cut] = [p, lossy(p.cut, p.issues)];
+    [model, cut] = [p, p.issues.map((i) => i.message)];
   } else throw notPlanning();
   if (cut.length > 0) throw new PosError('VALIDATION', `${what} : le planning n’a pas été lu en entier (${cut.slice(0, MAX_SOURCE_CUTS_SHOWN).join(' ; ')}) ; rien n’a été écrit.`, { fileName, cut });
   return model;

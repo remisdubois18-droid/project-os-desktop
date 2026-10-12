@@ -304,7 +304,7 @@ export function parseMpx(text: string, limits: Readonly<PlanningLimits> = PLANNI
       case '70': {
         const t = kind === '70' ? project.tasks : project.resources;
         if (!t.fieldIds.length) {
-          issues.push({ line: rec.line, message: `Ligne ${rec.line} : ${kind === '70' ? 'tâche' : 'ressource'} avant la définition de ses champs (enregistrement ${kind === '70' ? '61' : '41'}), ignorée.` });
+          cut(`undefined-${kind}`, rec.line, `Ligne ${rec.line} : ${kind === '70' ? 'tâche' : 'ressource'} avant la définition de ses champs (enregistrement ${kind === '70' ? '61' : '41'}), ignorée.`);
           lastRows.table = null;
           break;
         }
@@ -344,7 +344,7 @@ export function parseMpx(text: string, limits: Readonly<PlanningLimits> = PLANNI
         // pas `issue` de chaque ligne (pièces de L) ; l'import les montre déjà par ligne.
         const declaredKind = kind === '70' ? '61' : '41';
         if (cells_.slice(Math.max(declaredCount.get(declaredKind) ?? 0, t.fieldIds.length)).some((c) => c.trim())) {
-          cut(`extra-${kind}`, rec.line, `Ligne ${rec.line} : valeur(s) au-delà des champs déclarés ignorée(s) (et dans les ${kind === '70' ? 'tâches' : 'ressources'} suivantes).`, false);
+          cut(`extra-${kind}`, rec.line, `Ligne ${rec.line} : valeur(s) au-delà des champs déclarés ignorée(s) (et dans les ${kind === '70' ? 'tâches' : 'ressources'} suivantes).`);
         }
         t.table.rows.push({ line: rec.line, cells: out, issue: extra.length ? `Ligne ${rec.line} : ${extra.length} valeur(s) hors des champs déclarés.` : null });
         lastRows.table = t;

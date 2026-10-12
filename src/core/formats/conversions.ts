@@ -71,11 +71,12 @@ function legacy(format: string, label: string, target: string, suite: string, ge
     operations: {
       import: { ...common, fidelity: 2, detail: `${label} importé comme modèle ou document par conversion en .${target} (copie isolée ; le fichier converti est contrôlé par l’adaptateur .${target} comme un fichier importé : budget de nœuds, contenu actif, métadonnées) ; trace « Converti depuis … par LibreOffice x.y : relisez la mise en forme » dans la description du modèle ou la note de version` },
       preview: { ...common, fidelity: 1, detail: `aperçu du fichier converti (texte, comme pour .${target})` },
+      ...(format !== 'xlsb' ? { export: { ...common, proofs: ['tests/integration/formats-office-export.test.ts'], fidelity: 2 as const, detail: `version de document exportée en ${label} par le convertisseur facultatif, famille et structure du fichier produit contrôlées ; destination hors de l’espace, source et versions conservées` } } : {}),
       ...(generate ? { generate: { ...common, fidelity: 2, detail: `génération d’un document .${target} à partir du modèle converti (jamais un fichier binaire ${suite})` } } : {}),
     },
     limits: [
       ...CONVERSION_LIMITS,
-      `Le fichier d’origine n’est pas conservé dans l’espace (seul le fichier converti l’est) ; export vers le format binaire d’origine : à faire.`,
+      `Le fichier d’origine n’est pas conservé dans l’espace (seul le fichier converti l’est). ${format === 'xlsb' ? 'Export XLSB à faire : LibreOffice ne propose pas de filtre d’écriture XLSB.' : 'Export binaire dérivé par LibreOffice : mise en forme et fonctions avancées à relire dans le fichier produit ; ouverture dans Microsoft Office non vérifiée.'}`,
       'Import d’un document (et non d’un modèle) : la trace de la conversion n’est pas écrite sur sa première version (champ de note absent de `documents.importFile`).',
     ],
   };

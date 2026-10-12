@@ -236,8 +236,8 @@ describe('texte des formats importés comme pièce', () => {
 
     it.each([
       ['lignes', ['60,Nom', '61,1', '70,a', '70,b', '70,c', '70,d'], { maxRows: 3 }, "lecture : Ligne 8 : plus de 3 tâches ; la lecture de cette table s'arrête ici (notes suivantes ignorées)", 'Tâches (3 lues)'],
-      ['champs', ['60,Nom,Début,Fin', '61,1,50,51', '70,a,1,2'], { maxFields: 2 }, 'lecture : Ligne 4 : 3 champs déclarés ; seuls les 2 premiers sont lus', 'Tâches (1 lue)'],
-      ['plafond de valeurs', ['60,Nom,Début', '61,1,50', '70,a,b', '70,c,d', '70,e,f'], { maxCells: 3 }, "lecture : Ligne 6 : plus de 3 valeurs lues ; la lecture des tables s'arrête ici (notes suivantes ignorées)", 'Tâches (1 lue)'],
+      ['champs', ['60,Nom,Début,Fin', '61,1,50,51', '70,a,1,2'], { maxFields: 2 }, 'lecture : Ligne 4 : 3 champs déclarés ; seuls les 2 premiers sont lus ; lecture : Ligne 5 : date illisible « 1 » (Début), gardée telle quelle', 'Tâches (1 lue)'],
+      ['plafond de valeurs', ['60,Nom,Début', '61,1,50', '70,a,b', '70,c,d', '70,e,f'], { maxCells: 3 }, "lecture : Ligne 6 : plus de 3 valeurs lues ; la lecture des tables s'arrête ici (notes suivantes ignorées) ; lecture : Ligne 5 : date illisible « b » (Début), gardée telle quelle", 'Tâches (1 lue)'],
       ['texte trop long', ['60,Nom', '61,1', '70,abcdefghijklmnop'], { maxValueChars: 10 }, 'lecture : Ligne 5 : valeur de 16 caractères, au-delà de la limite de 10 caractères d’un texte ; coupée à la lecture', 'Tâches (1 lue)'],
       ['redéfinition', ['60,Nom', '61,1', '70,a', '61,1', '70,b'], {}, 'lecture : Ligne 6 : nouvelle définition des champs (enregistrement 61) ignorée ; la première définition est gardée', 'Tâches (2 lues)'],
       ['ligne vide', ['60,Nom', '61,1', '70,', '70,b'], {}, 'lecture : Ligne 5 : tâche vide ignorée (et les suivantes du même genre)', 'Tâches (1 lue)'],
