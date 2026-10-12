@@ -170,7 +170,7 @@ test('micro simulé (fichier WAV) : capture, pause, reprise, arrêt, fichier Web
     const cfg = await api<{ id: string; rev: number; vaultAvailable: boolean }>(page, 'providers.create', { providerId: 'transcription-external', baseUrl: server.base.openai, model: 'modele-simule-a' });
     expect(typeof cfg.vaultAvailable).toBe('boolean');
     if (cfg.vaultAvailable) await expect(api(page, 'providers.setKey', { id: cfg.id, key: 'cle-factice' })).resolves.toBeDefined();
-    else await expect(api(page, 'providers.setKey', { id: cfg.id, key: 'cle-factice' })).rejects.toThrow(/chiffrement des secrets n’est pas disponible/);
+    else await expect(api(page, 'providers.setKey', { id: cfg.id, key: 'cle-factice' })).rejects.toThrow(/Aucun coffre chiffré n’est en service sur ce poste/);
     const after = await api<{ rev: number; hasKey: boolean; enabled: boolean; activationBlockers: string[] }>(page, 'providers.get', { id: cfg.id });
     expect(after.hasKey).toBe(cfg.vaultAvailable);
     expect(after.enabled).toBe(false);
