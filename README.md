@@ -1,5 +1,13 @@
 # Project OS Desktop — référentiel de conception
 
+Corrections locales de l’audit du candidat `6d2fb072` intégrées le **13 octobre 2026** :
+validation complète Linux sur `a5d86b80` (3 877 tests métier et 132 parcours Electron
+réussis ; 34 et 2 ignorés), revue indépendante d’intégration favorable.
+Le détail est dans `docs/STATUS.md`. La couverture des formats reste partielle ;
+Access et agenda entrant sont en validation sur une branche distincte. La recette
+Windows et l’exécution des extensions à code sous Windows restent à qualifier.
+
+
 Ce dépôt rassemble le contexte nécessaire pour concevoir et développer le futur logiciel desktop de gestion de projets. Il ne reprend pas automatiquement le code de l'application actuelle de la DSI.
 
 ## État au 2026-09-26

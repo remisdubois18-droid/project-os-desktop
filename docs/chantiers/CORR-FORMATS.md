@@ -173,3 +173,4 @@ reste immuable pendant sa vérification.
 13 octobre 2026 — Cession documentaire ODB : le glob docs/formats est remplacé
 par les six fichiers existants attribués. Le nouveau document ODB.md est confié
 exclusivement à ODB ; FORMATS n’intervient pas dans la tranche ODB.
+
