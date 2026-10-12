@@ -6,6 +6,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { ModuleContext } from '../../src/backend/modules/types';
 import type { ConnectorAnalysis, IncomingCalendarConfig, SyncChoices } from '../../src/core/contracts/api/connectors';
+import { simpleMethod } from '../../src/core/methods/builtin/simple';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const FIXTURE = readFileSync(join(import.meta.dirname, '../fixtures/connectors/agenda-entrant.ics'), 'utf8');
@@ -92,6 +93,54 @@ describe('agenda ICS entrant local, manuel', () => {
     expect(all.find((i) => i.title === 'Contrôle fictif')!.fields).toMatchObject({ debut: '2026-10-21', echeance: '2026-10-22' });
     expect(all.every((i) => i.fields.priorite === undefined)).toBe(true);
     expect((await analyse(c.id)).nothingToDo).toBe(true);
+  });
+
+  it('secondes et fin horodatée conservées dans les objets ; colonnes historiques stables et second passage sans changement', async () => {
+    const definition = structuredClone(simpleMethod);
+    definition.key = 'exemple.agenda_secondes'; definition.version = '1.0.0'; definition.name = 'Recette fictive des horaires';
+    definition.objectTypes.find((type) => type.key === 'action')!.fields.push(
+      { key: 'fin_horodatee', label: 'Date de fin horodatée', type: 'date' },
+      { key: 'heure_fin', label: 'Heure de fin', type: 'text' },
+      { key: 'fuseau_fin', label: 'Fuseau de fin', type: 'text' },
+      { key: 'fin_exclusive', label: 'Fin de journée entière exclusive', type: 'date' },
+    );
+    await app.call('methods.importDefinition', { definition });
+    projectId = (await app.call('projects.create', { name: 'Projet horaires fictif', methodKey: definition.key })).id;
+    const content = readFileSync(join(import.meta.dirname, '../fixtures/connectors/agenda-secondes-fin.ics'), 'utf8');
+    writeFileSync(file, content);
+    const inspection = await app.call('connectors.inspect', { projectId, typeKey: 'action', sourceKind: 'calendar', filePath: file });
+    expect(inspection.problems).toEqual([]);
+    const headers = inspection.file!.headers;
+    expect(headers.slice(0, 9)).toEqual(['UID', 'Titre', 'Description', 'Début', 'Heure', 'Fuseau', 'Fin exclusive (journée entière)', 'État', 'Catégories']);
+    expect(headers.slice(9)).toEqual(['Fin (date-heure)', 'Heure de fin', 'Fuseau de fin']);
+    const c = await connect({ ...CONFIG, fields: [
+      { target: 'title', column: 'Titre' }, { target: 'field:debut', column: 'Début' },
+      { target: 'field:description', column: 'Heure' }, { target: 'field:responsable', column: 'Fuseau' },
+      { target: 'field:fin_exclusive', column: headers[6]! }, { target: 'field:fin_horodatee', column: headers[9]! },
+      { target: 'field:heure_fin', column: headers[10]! }, { target: 'field:fuseau_fin', column: headers[11]! },
+    ] });
+    const a = await analyse(c.id); expect(a.problems).toEqual([]); expect(a.counts).toMatchObject({ errors: 0, toProject: 2, toFile: 0 });
+    await apply(c.id, a);
+    const created = await items();
+    expect(created.find((i) => i.title === 'Séance fictive avec fuseau')!.fields).toMatchObject({
+      debut: '2026-10-20', description: '00:30:25', responsable: 'Europe/Paris',
+      fin_horodatee: '2026-10-20', heure_fin: '01:45:40', fuseau_fin: 'Europe/Paris',
+    });
+    expect(created.find((i) => i.title === 'Séance fictive en UTC')!.fields).toMatchObject({
+      debut: '2026-10-20', description: '23:59:59', responsable: 'UTC',
+      fin_horodatee: '2026-10-21', heure_fin: '00:12:15', fuseau_fin: 'UTC',
+    });
+    expect(created.every((i) => i.fields.fin_exclusive === undefined)).toBe(true);
+    expect(await analyse(c.id)).toMatchObject({ nothingToDo: true, counts: { toProject: 0, toFile: 0, unchanged: 2 } });
+    expect(readFileSync(file, 'utf8')).toBe(content);
+  });
+
+  it.each(['DURATION:P1D', 'DU\r\n RATION:PT2H'])('durée non développée %s : diagnostic et refus sans import partiel', async (duration) => {
+    const content = calendar(event(undefined, duration)); writeFileSync(file, content);
+    const c = await connect(); const a = await analyse(c.id);
+    expect(a.problems.join(' ')).toMatch(/durée|DURATION/i);
+    await expect(apply(c.id, a)).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(await items()).toEqual([]); expect(readFileSync(file, 'utf8')).toBe(content);
   });
 
   it('décision terminée : correspondance de statut et confirmation distincte obligatoires ; transition invalide exposée', async () => {
