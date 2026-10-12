@@ -31,9 +31,9 @@ function root(): string {
 }
 
 /** Poste simulé : `osStore` partagé entre instances (comme le fichier de production). */
-function makeApp(r: string, installation: string, opts: { osStore: SecretStore; modules?: BackendModule[] }): { app: BackendApp; vault: VaultManager; settingsDir: string } {
+function makeApp(r: string, installation: string, opts: { osStore: SecretStore; modules?: BackendModule[]; clock?: () => Date }): { app: BackendApp; vault: VaultManager; settingsDir: string } {
   const settingsDir = join(r, `reglages-${installation}`);
-  const vault = new VaultManager({ settingsDir, osStore: opts.osStore });
+  const vault = new VaultManager({ settingsDir, osStore: opts.osStore, ...(opts.clock === undefined ? {} : { clock: opts.clock }) });
   const app = new BackendApp({
     settingsDir,
     appName: 'Project OS',
@@ -106,7 +106,9 @@ describe('coffre du poste : états et opérations vault.*', () => {
 
   it('coffre applicatif : création, verrouillage/déverrouillage, déclaration sur un autre poste', async () => {
     const r = root();
-    const { app } = makeApp(r, 'p1', { osStore: refusedSecrets() });
+    let t = 1_000_000;
+    const clock = () => new Date(t); // horloge manuelle : la fenêtre CH-95 se franchit par `t +=`.
+    const { app } = makeApp(r, 'p1', { osStore: refusedSecrets(), clock });
     const created = await app.call('vault.create', { password: PW });
     expect(created.status).toBe('app-vault-unlocked');
     const vaultPath = created.vaultPath!;
@@ -117,9 +119,10 @@ describe('coffre du poste : états et opérations vault.*', () => {
     expect((await app.call('vault.lock')).status).toBe('app-vault-locked');
     // Mot de passe faux : erreur normalisée, pas d'oracle.
     await expect(app.call('vault.unlock', { password: 'faux-mot-de-passe' })).rejects.toMatchObject({ code: 'VALIDATION' });
+    t += 600; // fenêtre d'attente CH-95 (0,5 s) passée : la tentative suivante est vérifiée.
     expect((await app.call('vault.unlock', { password: PW })).status).toBe('app-vault-unlocked');
     // Déclaration du même fichier sur un autre poste : coffre « incorporé », à déverrouiller.
-    const { app: other } = makeApp(r, 'p2', { osStore: refusedSecrets() });
+    const { app: other } = makeApp(r, 'p2', { osStore: refusedSecrets(), clock });
     const declared = await other.call('vault.declare', { path: vaultPath });
     expect(declared.status).toBe('app-vault-locked');
     expect(declared.vaultPath).toBe(vaultPath);
