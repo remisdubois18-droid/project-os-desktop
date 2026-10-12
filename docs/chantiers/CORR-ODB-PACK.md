@@ -12,6 +12,7 @@
 
 - `electron-builder.yml`
 - `scripts/check-package.mjs`
+- `scripts/check-package.d.mts`
 - `scripts/check-licenses.mjs`
 - `tests/unit/package-odb.test.ts`
 - `docs/formats/ODB_PACKAGING.md`
@@ -53,3 +54,7 @@ revendiquée.
 13 octobre 2026 — Sous-lot annoncé par COORD, clone distinct créé ; accord AUDIO
 sur noms/chemins/schéma reçu. Proposition A/B soumise avant tout changement
 d’empaquetage. Registre et levée de chevauchements sous responsabilité COORD.
+
+13 octobre — Extension technique relue A/B : déclaration inspectOdbComponent
+dans le compagnon check-package.d.mts, signature identique au script ; seul
+septième chemin ajouté, aucun contrat public du produit modifié.

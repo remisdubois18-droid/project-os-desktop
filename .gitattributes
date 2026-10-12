@@ -8,3 +8,9 @@ tests/fixtures/formats/**/*.rtf text eol=lf
 tests/fixtures/formats/**/*.xml text eol=lf
 # Scripts shell exécutés sous Git bash / Linux : jamais convertis en CRLF (E1, reprise locale 2026-10-07).
 **/*.sh text eol=lf
+
+# Identité des ressources ODB : la passerelle vérifiée garde ses octets sur tous les hôtes.
+scripts/odb/*.py text eol=lf
+resources/odb/*.json text eol=lf
+resources/odb/**/*.odb -text
+tests/fixtures/imports/odb/**/*.odb -text
