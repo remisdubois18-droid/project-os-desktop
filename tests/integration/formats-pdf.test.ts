@@ -4,7 +4,7 @@
  * isolée, contrôle du résultat, écriture hors de l'espace), jamais une conversion réelle ; comportement sans
  * convertisseur prouvé (refus expliqué, rien d'écrit).
  */
-import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -22,7 +22,7 @@ let projectId: string;
 let fake: string;
 let log: string;
 let temp: string;
-const saved = { converter: process.env[CONVERTER_ENV], mode: process.env['FAKE_CONVERTER_MODE'], log: process.env['FAKE_CONVERTER_LOG'] };
+const saved = { converter: process.env[CONVERTER_ENV], mode: process.env['FAKE_CONVERTER_MODE'], log: process.env['FAKE_CONVERTER_LOG'], outputDir: process.env['FAKE_CONVERTER_OUTPUT_DIR'] };
 /** Rétablit TMPDIR, TEMP et TMP (dossier temporaire de l'essai sur toute plateforme, MC36-L-2). */
 let restoreTmp: () => void = () => {};
 
@@ -36,6 +36,7 @@ beforeEach(async () => {
   restoreTmp = () => {};
   restoreTmp = redirectTmp(temp);
   delete process.env['FAKE_CONVERTER_MODE'];
+  delete process.env['FAKE_CONVERTER_OUTPUT_DIR'];
   resetConverterCache();
   app = env.makeApp();
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
@@ -48,6 +49,7 @@ afterEach(() => {
     [CONVERTER_ENV, saved.converter],
     ['FAKE_CONVERTER_MODE', saved.mode],
     ['FAKE_CONVERTER_LOG', saved.log],
+    ['FAKE_CONVERTER_OUTPUT_DIR', saved.outputDir],
   ] as const) {
     if (v === undefined) delete process.env[k];
     else process.env[k] = v;
@@ -174,8 +176,13 @@ describe('FMT-4 : aperçu fidèle', () => {
 
 describe('FMT-6 : dessins, diagrammes et publications par le module Draw (convertisseur simulé)', () => {
   it('publication .pub, diagramme .vsdx, dessin .odg importés comme pièce : aperçu fidèle et export PDF (formats:pub:preview, formats:pub:export)', async () => {
-    const pub = join(env.root, 'plaquette.pub');
-    writeFileSync(pub, Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]));
+    // Vrai PUB de démonstration : l’import contrôle désormais le binaire et lit son texte avant création.
+    // Le convertisseur de cet essai reste simulé ; il recopie une sortie ODG enregistrée d’un essai réel.
+    const fixtures = join(CORPUS_DIR, 'tiers/apache-poi');
+    const pub = join(fixtures, 'demonstration.pub');
+    const converted = mkdtempSync(join(env.root, 'conversion-pub-'));
+    copyFileSync(join(fixtures, 'demonstration.odg'), join(converted, 'source.odg'));
+    process.env['FAKE_CONVERTER_OUTPUT_DIR'] = converted;
     for (const source of [pub, join(CORPUS_DIR, 'pieces/processus.vsdx'), join(CORPUS_DIR, 'pieces/organisation.odg')]) {
       const d = await app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: source, title: 'Pièce' });
       const preview = await app.call('documents.previewPdf', { documentId: d.item.id });

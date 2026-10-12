@@ -74,6 +74,9 @@ import { readerFor } from './readers';
 export const DOCUMENT_ENTITY = 'document';
 export const TEMPLATE_ENTITY = 'document_template';
 
+/** Résultat interne de la lecture d’une copie privée par le convertisseur ; jamais fourni par l’API publique. */
+export interface ConvertedPieceText { text: string; note: string }
+
 /* ------------------------------------------------------------------ Lignes */
 
 interface TemplateRow {
@@ -1323,11 +1326,11 @@ export class DocumentService {
     title: string;
     fields?: FieldValues | undefined;
     origin?: { kind: 'import'; importId: string; sourceLabel: string } | undefined;
-  }): DocumentDetail {
+  }, converted?: ConvertedPieceText): DocumentDetail {
     fileSize(p.sourcePath);
     if (fileSize(p.sourcePath) > MAX_DOCUMENT_BYTES) throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale de ${MAX_DOCUMENT_BYTES / 1024 / 1024} Mo.`);
     const content = readFileSync(p.sourcePath);
-    const text = this.textOf(p.sourcePath);
+    const text = converted?.text ?? this.textOf(p.sourcePath);
     const written: string[] = [];
     try {
       const id = this.s.tx(() => {
@@ -1338,7 +1341,7 @@ export class DocumentService {
         // Provenance facultative (reprise d'un projet existant, chantier H) : enregistrée sur l'objet par le noyau.
         const item = this.createDocumentItem(project, type, p.title, p.fields, null, extname(p.sourcePath).toLowerCase(), p.origin);
         const details = this.details(item.id)!;
-        this.addFileVersion(item, details, content, 'imported', text, null, written);
+        this.addFileVersion(item, details, content, 'imported', text, converted?.note ?? null, written);
         this.record(project.id, DOCUMENT_ENTITY, item.id, 'imported', `Document importé : ${basename(p.sourcePath)} (version 1)`, { ref: item.ref, fileName: basename(p.sourcePath) });
         return item.id;
       });
@@ -1379,11 +1382,11 @@ export class DocumentService {
     return version;
   }
 
-  importVersion(p: { documentId: string; sourcePath: string; note?: string | undefined }): DocumentDetail {
+  importVersion(p: { documentId: string; sourcePath: string; note?: string | undefined }, converted?: ConvertedPieceText): DocumentDetail {
     if (fileSize(p.sourcePath) > MAX_DOCUMENT_BYTES) throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale de ${MAX_DOCUMENT_BYTES / 1024 / 1024} Mo.`);
     this.syncOne(p.documentId);
     const content = readFileSync(p.sourcePath);
-    const text = this.textOf(p.sourcePath);
+    const text = converted?.text ?? this.textOf(p.sourcePath);
     const written: string[] = [];
     try {
       this.s.tx(() => {
@@ -1394,7 +1397,7 @@ export class DocumentService {
         if (current && extname(p.sourcePath).toLowerCase() !== current) {
           throw new PosError('VALIDATION', `Le fichier doit avoir la même extension que le document (${current}).`);
         }
-        const version = this.addFileVersion(c.item, c.details, content, 'imported', text, p.note ?? null, written);
+        const version = this.addFileVersion(c.item, c.details, content, 'imported', text, [p.note, converted?.note].filter(Boolean).join('\n') || null, written);
         this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'version_imported', `Version ${version} importée : ${basename(p.sourcePath)}`, { ref: c.item.ref, version });
       });
       return this.get(p.documentId);
