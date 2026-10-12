@@ -8,6 +8,7 @@ import { Badge, Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime }
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 import { concernsDocuments, DIVERGENCE_LABELS, formatSize, SOURCE_LABELS, useRunner } from './common';
+import { ExportOfficeAction } from './ExportOfficeAction';
 import { ExportPdfAction } from './ExportPdfAction';
 import { ExportPlanningPdfAction, ExportProjectXmlAction, isPlanningFile } from './ExportProjectXmlAction';
 import { PreviewFileAction } from './PreviewFileAction';
@@ -340,6 +341,7 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
                         Comparer
                       </Button>
                       {v.intact && <PreviewFileAction documentId={documentId} versionId={v.id} version={v.version} />}
+                      {v.intact && <ExportOfficeAction documentId={documentId} versionId={v.id} version={v.version} fileName={v.fileName} title={d.item.title} runner={runner} />}
                       {v.intact && <ExportPdfAction documentId={documentId} versionId={v.id} version={v.version} title={d.item.title} runner={runner} />}
                       {v.intact && isPlanningFile(v.fileName) && <ExportProjectXmlAction documentId={documentId} versionId={v.id} version={v.version} title={d.item.title} runner={runner} />}
                       {v.intact && isPlanningFile(v.fileName) && <ExportPlanningPdfAction documentId={documentId} versionId={v.id} version={v.version} title={d.item.title} runner={runner} />}

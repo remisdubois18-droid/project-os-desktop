@@ -63,6 +63,7 @@ import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import { workspacePaths } from '../../workspace/layout';
 import type { WorkspaceSession } from '../../workspace/session';
+import { icsTable } from '../../../core/imports/ics';
 import { isMpx, parseMpx, PLANNING_LIMITS } from '../../../core/imports/mpx';
 import { isMspdi, mspdiResourceTable, mspdiTaskTable, parseMspdi } from '../../../core/imports/mspdi';
 import { parseVCards, vcardTable } from '../../../core/imports/vcard';
@@ -230,13 +231,20 @@ export class ImportService {
     const ext = extname(sourcePath).toLowerCase();
     const text = decoded.text;
     const head = text.slice(0, 4096).trimStart();
-    const format: 'vcf' | 'mpx' | 'mspdi' | null =
-      ext === '.vcf' || ext === '.vcard' || /^BEGIN:VCARD/i.test(head) ? 'vcf' : ext === '.mpx' || isMpx(text) ? 'mpx' : isMspdi(text) ? 'mspdi' : null;
+    const format: 'vcf' | 'mpx' | 'mspdi' | 'ics' | null =
+      ext === '.ics' || /^BEGIN:VCALENDAR/i.test(head) ? 'ics' : ext === '.vcf' || ext === '.vcard' || /^BEGIN:VCARD/i.test(head) ? 'vcf' : ext === '.mpx' || isMpx(text) ? 'mpx' : isMspdi(text) ? 'mspdi' : null;
     if (!format) return null;
     const problems: string[] = [];
     if (decoded.text.includes('\uFFFD')) problems.push('Des caractères sont illisibles avec l’encodage choisi (UTF-8) : essayez « Windows-1252 ».');
     if (settings.delimiter && settings.delimiter !== 'auto') problems.push('Le choix d’un séparateur ne s’applique qu’à un fichier CSV.');
     const base = { encoding: decoded.encoding, encodingDetected: decoded.detected, bom: decoded.bom, delimiter: null, delimiterDetected: false };
+    if (format === 'ics') {
+      if (settings.sheet) problems.push('Le choix d’une table ne s’applique pas à un agenda iCalendar.');
+      const parsed = icsTable(text);
+      problems.push(...parsed.problems);
+      if (parsed.table.rows.length === 0) problems.push('Aucun événement lisible dans cet agenda iCalendar.');
+      return { table: parsed.table, problems, source: { format, ...base, sheets: [], sheet: null } };
+    }
     if (format === 'vcf') {
       if (settings.sheet) problems.push('Le choix d’une table ne s’applique pas à un fichier de contacts.');
       const table = vcardTable(parseVCards(text));

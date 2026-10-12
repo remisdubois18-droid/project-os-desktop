@@ -1,0 +1,56 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { pilotageSimpleMethod } from '../fixtures/example-methods';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+let env: TestEnv;
+let app: BackendApp;
+let projectId: string;
+beforeEach(async () => {
+  env = testEnv(); app = env.makeApp();
+  await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Agenda fictif' });
+  await app.call('methods.importDefinition', { definition: pilotageSimpleMethod() });
+  projectId = (await app.call('projects.create', { name: 'Import agenda', methodKey: 'exemple.simple_pilotage' })).id;
+});
+afterEach(() => env.cleanup());
+const calendar = (extra = '', date = 'DTSTART;VALUE=DATE:20261020') => ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:demo@example.invalid', 'SUMMARY:Recette fictive', date, 'DTEND;VALUE=DATE:20261021', extra, 'END:VEVENT', 'END:VCALENDAR'].filter(Boolean).join('\r\n');
+const params = (sourcePath: string) => ({ target: { projectId }, typeKey: 'action', sourcePath });
+const mapping = ['', 'title', '', 'field:debut', '', '', '', '', ''];
+describe('agenda importé par le pipeline tabulaire existant', () => {
+  it('aperçu sans écriture puis import confirmé et annulable ; source intacte (formats:ics:preview) (formats:ics:import)', async () => {
+    const sourcePath = join(env.root, 'agenda.ics'); writeFileSync(sourcePath, calendar());
+    const p = await app.call('imports.preview', { ...params(sourcePath), settings: { mapping } });
+    expect(p.source).toMatchObject({ format: 'ics', dataRows: 1, delimiter: null });
+    expect(p.problems).toEqual([]);
+    expect(await app.call('items.list', { projectId })).toEqual([]);
+    const batch = await app.call('imports.execute', { ...params(sourcePath), settings: { mapping }, fingerprint: p.fingerprint });
+    expect(batch.counts).toMatchObject({ created: 1, error: 0 });
+    expect((await app.call('items.list', { projectId }))[0]).toMatchObject({ title: 'Recette fictive', fields: { debut: '2026-10-20' }, origin: { kind: 'import' } });
+    expect(readFileSync(sourcePath, 'utf8')).toBe(calendar());
+    await app.call('imports.revert', { id: batch.id, reason: 'Contrôle du retour arrière' });
+    expect(await app.call('items.list', { projectId })).toEqual([]);
+  });
+
+  it.each([
+    ['récurrent', calendar('RRULE:FREQ=DAILY;COUNT=4'), 'récurrence'],
+    ['exception récurrente', calendar('RECURRENCE-ID:20261020T003000Z'), 'récurrence'],
+    ['date impossible', calendar('', 'DTSTART;VALUE=DATE:20260230'), 'date'],
+    ['date de fin impossible', calendar().replace('DTEND;VALUE=DATE:20261021', 'DTEND;VALUE=DATE:20260230'), 'date de fin'],
+    ['tronqué', calendar().replace('END:VCALENDAR', ''), ''],
+  ])('%s : problème exposé, aucune création possible', async (_name, content, message) => {
+    const sourcePath = join(env.root, 'incomplet.ics'); writeFileSync(sourcePath, content);
+    const p = await app.call('imports.preview', { ...params(sourcePath), settings: { mapping } });
+    expect(p.problems.length).toBeGreaterThan(0);
+    expect(p.problems.join(' ').toLowerCase()).toContain(message);
+    await expect(app.call('imports.execute', { ...params(sourcePath), settings: { mapping }, fingerprint: p.fingerprint })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(await app.call('items.list', { projectId })).toEqual([]);
+  });
+
+  it('date-heure avec fuseau : date civile et heure conservées, sans conversion UTC implicite', async () => {
+    const sourcePath = join(env.root, 'fuseau.ics'); writeFileSync(sourcePath, calendar('', 'DTSTART;TZID=Europe/Paris:20261020T003000'));
+    const p = await app.call('imports.preview', { ...params(sourcePath), settings: { mapping } });
+    expect(p.columns.flatMap((column) => column.samples)).toEqual(expect.arrayContaining(['2026-10-20', '00:30', 'Europe/Paris']));
+  });
+});
