@@ -4016,3 +4016,13 @@ source en lecture seule et un parcours Electron. Revue A/B avant code, puis C.
 qui distingue maintenant entrant/sortant et les commandes applicables. M seul
 éditeur, nécessaire au typage de l’union et à l’annonce exacte de la fonction.
 Aucun réglage de synchronisation réseau entrant ajouté. Revue A/B complémentaire.
+
+2026-10-12 — Correction COORD de fidélité ICS après contre-revue :
+`src/core/connectors/ics.ts`, `src/core/imports/ics.ts` et
+`tests/unit/connectors-ics-read.test.ts` sont repris pour préserver les secondes
+et les fins horodatées (heure/fuseau), séparer la fin exclusive journée entière,
+et refuser une durée non interprétée. Aucune lecture parallèle de ces propriétés.
+Les neuf colonnes historiques restent dans le même ordre ; les colonnes de fin
+horodatée sont ajoutées. M reprend ses tests API/Electron après le contrat lecteur.
+Revue A/B complémentaire avant modification ; l’assemblage de la tranche initiale
+reste immuable pendant sa vérification.
