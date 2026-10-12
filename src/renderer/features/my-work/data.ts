@@ -11,7 +11,7 @@ import type { ProjectSummary, Proposal } from '../../../core/contracts/entities'
 import { computeCockpit, type CockpitEntry } from '../../../core/domain/cockpit';
 import { addDays, formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { call } from '../../api/client';
-import { loadGenerations, readProjectRights, type ProjectRights } from '../../components/permissions';
+import { loadGenerations, readProjectRights, SupersededLoadError, type ProjectRights } from '../../components/permissions';
 
 /** Lectures faites par projet. */
 const READS = ['projects.get', 'items.list', 'meetings.list', 'proposals.list'] as const;
@@ -110,7 +110,14 @@ export async function loadMyWork(): Promise<MyWork> {
 }
 
 async function loadProject(project: ProjectSummary, rights: ProjectRights, today: string, weekEnd: string): Promise<ProjectWork> {
-  const can = await rights.forProject(project.id);
+  let can: (method: string) => boolean;
+  try {
+    can = await rights.forProject(project.id, project.copy === true);
+  } catch (e) {
+    if (e instanceof SupersededLoadError) throw e;
+    // Un projet devenu illisible ne masque pas les autres projets de l'espace ; signaler les lectures manquantes.
+    return { project, overdue: [], decisions: [], meetings: [], proposals: [], skipped: [], failed: [...READS] };
+  }
   const skipped: string[] = [];
   const failed: string[] = [];
   const ifCan = async <T,>(method: string, fn: () => Promise<T>, empty: T): Promise<T> => {

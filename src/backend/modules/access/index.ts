@@ -84,7 +84,8 @@ export const accessModule: BackendModule = {
    * un poste lui est propre. Jamais captés : choix du compte (poste), passage en équipe et retour au mode individuel
    * (faits avant l'inscription ; limite écrite dans la fiche, ADR-K6).
    * CH-96 : les codes locaux vivent dans le coffre du poste (jamais dans l'espace) ; la politique « code exigé » et
-   * son réglage sont propres au poste (`access_station_settings`, méthodes jamais captées — les paramètres `secret`
+   * son réglage et les marqueurs non secrets de protection `pin_required.*` sont propres au poste
+   * (`access_station_settings`, méthodes jamais captées — les paramètres `secret`
    * des épreuves ne sont de toute façon jamais transmis à la capture, `SECRET_PARAM`).
    */
   replication: {
