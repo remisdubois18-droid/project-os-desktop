@@ -16,6 +16,10 @@
  * les opérations de secret rendent `vaultLockedError` (`details.vaultLocked`) : déverrouillage paresseux,
  * jamais de repli en clair.
  *
+ * Temporisation anti-force-brute (CH-95, constat CH-90-C-6, option actée) : chaque échec de vérification
+ * impose une fenêtre d'attente croissante AVANT la tentative suivante (`details.retryAfterMs`), état en
+ * mémoire de session par chemin de coffre — voir le bloc dédié plus bas et `docs/formats/POSVAULT.md`.
+ *
  * `DelegatingSecretStore` : la racine injectée partout (`ModuleContext.secrets`, `beforeMigrate`) ; les
  * vues scoppées (`scopedSecrets`) la capturent et restent valides quand le coffre actif change en cours
  * de session — chaque appel est routé vers le coffre courant.
@@ -42,6 +46,50 @@ export const VAULT_CONFIG_FILE = 'vault.json';
 /** Bornes du contenu du coffre : un coffre tient des secrets, pas des mégaoctets (revue SEC-D-7). */
 const VAULT_PAYLOAD_MAX_BYTES = 4 * 1024 * 1024;
 const VAULT_SECRETS_MAX = 5000;
+
+/* ------------------------------------------------- temporisation du déverrouillage (CH-95) */
+
+/**
+ * Retard progressif anti-force-brute (CH-95, constat CH-90-C-6, option actée par la coordination) :
+ * chaque échec de vérification d'un mot de passe (`unlock`) impose une fenêtre d'attente croissante
+ * appliquée AVANT la tentative suivante — 0,5 s, 1 s, 2 s, 4 s, 8 s, 16 s puis 30 s plafond. Pendant
+ * la fenêtre, la tentative est refusée **sans dérivation** (`VALIDATION` + `details.retryAfterMs`,
+ * message annonçant l'attente restante, jamais le nombre d'échecs) : mot de passe juste ou faux y
+ * rendent la même erreur — aucun oracle, aucun coût scrypt brûlé sur une tentative refusée.
+ *
+ * État **en mémoire de session seulement**, indexé par chemin de coffre résolu : il survit à `lock()`
+ * (un verrouillage n'est pas une échappatoire), à `forget()` puis nouvelle déclaration et à toute
+ * reconstruction du magasin ; il est remis à zéro par un déverrouillage réussi et disparaît au
+ * redémarrage du processus. Limite assumée (`docs/formats/POSVAULT.md`) : relancer l'application
+ * réinitialise le compteur — la vraie défense reste le coût scrypt de chaque essai (~100 ms mesuré)
+ * et un mot de passe robuste ; une copie du fichier attaquée hors-ligne échappe à toute temporisation.
+ */
+const UNLOCK_DELAY_BASE_MS = 500;
+const UNLOCK_DELAY_MAX_MS = 30_000;
+
+/** Délai ouvrant après le n-ième échec consécutif (`failures` ≥ 1) : doublement borné au plafond. */
+const unlockDelayMs = (failures: number) => Math.min(UNLOCK_DELAY_BASE_MS * 2 ** (failures - 1), UNLOCK_DELAY_MAX_MS);
+
+interface UnlockDelayState {
+  /** Échecs de vérification consécutifs en session (jamais rendu, journalisé ni persisté). */
+  failures: number;
+  /** Instant (ms, horloge injectable) avant lequel toute tentative est refusée sans dérivation. */
+  nextAllowedAt: number;
+}
+
+/** Fenêtres par chemin de coffre : vit et meurt avec le processus, jamais écrite sur disque. */
+const unlockDelays = new Map<string, UnlockDelayState>();
+
+/**
+ * Refus « fenêtre d'attente » : `VALIDATION` comme toute erreur du coffre ; `retryAfterMs` donne au
+ * renderer l'attente restante (affichage/compte à rebours) sans révéler le nombre d'échecs.
+ */
+const unlockDelayedError = (retryAfterMs: number) =>
+  new PosError(
+    'VALIDATION',
+    `Trop de tentatives de déverrouillage rapprochées : patientez encore ${Math.max(1, Math.ceil(retryAfterMs / 1000))} s avant de réessayer.`,
+    { retryAfterMs },
+  );
 
 /* ------------------------------------------------------------------ coffre applicatif (.posvault) */
 
@@ -89,8 +137,12 @@ function parseVaultPayload(text: string, path: string): VaultPayload {
  */
 export class AppVaultSecretStore implements SecretStore {
   private password: string | null = null;
+  /** Horloge milliseconde de la temporisation (injectable en essai ; horloge réelle par défaut). */
+  private readonly now: () => number;
 
-  constructor(readonly file: string) {}
+  constructor(readonly file: string, opts?: { now?: () => number }) {
+    this.now = opts?.now ?? (() => Date.now());
+  }
 
   /** Le fichier du coffre existe-t-il (déclaré ou créé puis disparu : `false`). */
   exists(): boolean {
@@ -115,9 +167,32 @@ export class AppVaultSecretStore implements SecretStore {
     this.password = password;
   }
 
-  /** Déverrouille : mot de passe faux = falsification, une seule erreur normalisée POSENC. */
+  /**
+   * Déverrouille : mot de passe faux = falsification, une seule erreur normalisée POSENC.
+   * Temporisation CH-95 : des échecs enregistrés en session pour ce fichier imposent la fenêtre
+   * d'attente AVANT la dérivation — la tentative trop rapprochée est refusée (`details.retryAfterMs`,
+   * juste ou faux indiscernables) ; chaque échec réel allonge la fenêtre suivante, un succès la purge.
+   */
   unlock(password: string): void {
-    this.readPayload(password);
+    const key = resolve(this.file);
+    const pending = unlockDelays.get(key);
+    const now = this.now();
+    if (pending !== undefined && now < pending.nextAllowedAt) {
+      throw unlockDelayedError(pending.nextAllowedAt - now);
+    }
+    try {
+      this.readPayload(password);
+    } catch (e) {
+      // Seul un échec de vérification (VALIDATION : mot de passe faux, falsification, contenu non
+      // conforme) compte — un fichier absent (NOT_FOUND) n'a rien à forcer. Le refus d'attente ci-dessus
+      // ne compte pas non plus : la fenêtre est fixe, jamais prolongée par les tentatives refusées.
+      if (PosError.is(e) && e.code === 'VALIDATION') {
+        const failures = (unlockDelays.get(key)?.failures ?? 0) + 1;
+        unlockDelays.set(key, { failures, nextAllowedAt: now + unlockDelayMs(failures) });
+      }
+      throw e;
+    }
+    unlockDelays.delete(key); // succès : compteur remis à zéro.
     this.password = password;
   }
 
@@ -302,12 +377,21 @@ export class VaultManager {
     this.configFile = join(opts.settingsDir, VAULT_CONFIG_FILE);
     this.plaintext = new FileSecretStore(join(opts.settingsDir, PLAINTEXT_SECRETS_FILE), plaintextCipher());
     this.config = this.loadConfig();
-    if (this.config.vault !== null) this.appVault = new AppVaultSecretStore(this.config.vault.path);
+    if (this.config.vault !== null) this.appVault = this.newAppVault(this.config.vault.path);
     this.store = new DelegatingSecretStore(this.activeStore());
   }
 
   private now(): string {
     return (this.opts.clock ?? (() => new Date()))().toISOString();
+  }
+
+  /** Horloge milliseconde partagée avec la temporisation CH-95 des coffres qu'il construit. */
+  private nowMs(): number {
+    return this.opts.clock === undefined ? Date.now() : this.opts.clock().getTime();
+  }
+
+  private newAppVault(path: string): AppVaultSecretStore {
+    return new AppVaultSecretStore(path, { now: () => this.nowMs() });
   }
 
   private loadConfig(): VaultConfig {
@@ -384,7 +468,7 @@ export class VaultManager {
       throw new PosError('VALIDATION', 'Un coffre applicatif est déjà déclaré : retirez-le d’abord (« Retirer la déclaration »), ou déverrouillez-le.', { vaultPath: this.config.vault?.path });
     }
     const target = resolve(params.path ?? join(this.opts.settingsDir, DEFAULT_VAULT_FILE));
-    const store = new AppVaultSecretStore(target);
+    const store = this.newAppVault(target);
     store.create(params.password); // CONFLICT si le fichier existe : jamais écrasé.
     this.appVault = store;
     this.config = { ...this.config, vault: { kind: 'app-vault', path: target } };
@@ -413,7 +497,7 @@ export class VaultManager {
     if (kind !== 'vault') {
       throw new PosError('VALIDATION', 'Ce fichier n’est pas un coffre Project OS (« .posvault ») : déclarez un coffre créé par l’application.', { path: target });
     }
-    this.appVault = new AppVaultSecretStore(target);
+    this.appVault = this.newAppVault(target);
     this.config = { ...this.config, vault: { kind: 'app-vault', path: target } };
     this.saveConfig();
     this.refresh();

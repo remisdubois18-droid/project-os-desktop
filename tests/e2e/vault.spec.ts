@@ -56,7 +56,12 @@ test('poste sans trousseau : aucun coffre → risque accepté tracé → coffre 
     await unlockDialog.getByLabel('Mot de passe du coffre').fill('faux-mot-de-passe');
     await unlockDialog.getByRole('button', { name: 'Déverrouiller et réessayer' }).click();
     await expect(unlockDialog.getByRole('alert')).toBeVisible();
+    // CH-95 : la tentative immédiate est refusée par la temporisation — le message annonce l'attente
+    // (pas l'erreur « mot de passe ») ; le bon mot de passe passe une fois la fenêtre échue.
     await unlockDialog.getByLabel('Mot de passe du coffre').fill(PW);
+    await unlockDialog.getByRole('button', { name: 'Déverrouiller et réessayer' }).click();
+    await expect(unlockDialog.getByRole('alert')).toContainText('patientez');
+    await page.waitForTimeout(800);
     await unlockDialog.getByRole('button', { name: 'Déverrouiller et réessayer' }).click();
     await expect(banner).toHaveCount(0);
 
