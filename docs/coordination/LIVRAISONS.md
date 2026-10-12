@@ -2072,3 +2072,12 @@ en vérification. Aucun nouveau contrat ni dépendance. Périmètre déjà attri
 tests formats-pub, fixtures/formats et docs/formats ; annexe à CORR-FORMATS. Corpus fictif ou dérivé expurgé
 avec licence, provenance et réouverture réelle ; absence de convertisseur ou sortie invalide = refus sans écriture.
 Revue indépendante A/B demandée à corrections_review avant réalisation et C avant intégration.
+
+### LIV-20261012-CORR-FLUX — Attribution de la correction 413
+
+Constat d’intégration QA-004 : la fixture ne termine parfois pas son dernier morceau
+après une réponse anticipée. QA corrige son producteur sans augmenter le délai.
+Indépendamment, COORD reprend la sous-fonction de retrait du temporaire de contenu
+dans `sync-server/server.ts` : un client volontairement inachevé ne doit pas garder
+128 Mio de temporaire après 413. Adaptation annoncée à K, qui reste responsable du fichier ; registre aligné ;
+revue A/B indépendante demandée avant code, puis témoin rouge/vert par QA.

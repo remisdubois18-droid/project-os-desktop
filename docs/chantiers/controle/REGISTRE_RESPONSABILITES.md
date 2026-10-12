@@ -391,3 +391,8 @@ régression.
 2026-10-12 — Intégration DATA : adaptation COORD limitée aux lectures de portées des accords d’extension
 (service/broker et helper grant-scope.ts), annoncée dans N-extensions-code. N demeure responsable de la fonction ;
 aucun chantier actif ne modifie ces chemins. Diagnostic explicite et révocation sans altération de la portée exigés.
+
+2026-10-12 — Adaptation d’intégration COORD annoncée à K : seul bloc PUT/dropTemp
+de `src/backend/sync-server/server.ts`, retrait dès 413 et après fermeture du flux.
+La responsabilité UC42.point-synchronisation reste à K ; aucune seconde attribution
+du fichier. QA conserve `tests/integration/sync-flux.test.ts`. Revue A/B requise.
