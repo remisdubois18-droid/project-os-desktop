@@ -88,7 +88,10 @@ export const JOURNAL_REASON_LABELS: Record<Exclude<JournalReason, null>, string>
  */
 export function isStationEvent(action: string): boolean {
   return (
-    ['sync.', 'backup.', 'workspace.', 'app.', 'profile.', 'shell.'].some((p) => action.startsWith(p)) ||
+    // `security.` (coffre CH-87, ACL NTFS CH-102, PIN CH-96) : événements du journal de sécurité propres au poste —
+    // un `security.acl.hardened` posé à l'ouverture porte un identifiant unique par poste ; compté comme contenu,
+    // il faisait refuser l'inscription et devenait « dernier événement du point » à tort.
+    ['sync.', 'backup.', 'workspace.', 'app.', 'profile.', 'shell.', 'security.'].some((p) => action.startsWith(p)) ||
     // CH-96 (SEC-B-15) : code local des comptes et politique du poste — données du coffre et réglage du poste,
     // jamais répliqués ; leurs événements d'historique restent propres au poste comme le choix du compte.
     ['access.account_selected', 'access.account_left', 'access.denied', 'access.account_code_set', 'access.account_code_cleared', 'access.station_policy_set'].includes(action)
