@@ -2085,3 +2085,14 @@ revue A/B indépendante demandée avant code, puis témoin rouge/vert par QA.
 2026-10-12 — COORD reprend temporairement la sélection des modèles convertis
 (`src/core/formats/matrix.ts`, test matrice existant), annonce dans CORR-FORMATS.
 PUB reste pièce importable avec aperçu ; aucune génération de modèle PUB promise.
+
+### LIV-20261013-MOMENT-C-CORRECTIONS-1
+
+Avance locale C 79c48dd9 → a5d86b80, sans publication, après verify6 complet
+(exit0, 3 877 métier +132 Electron, 34+2 ignorés) et revue indépendante favorable.
+Contrôle complet dans dépôt temporaire avec les vraies références des cinq clones,
+128 constats classés (106 historiques,22 transferts), aucune référence factice.
+Preuves externes : revue-moment-c-verify6.md, review-verify6-overlaps-complet.json,
+review-verify6-constats-classes.json, assemblage-verify-6.log/json.
+README et STATUS reflètent la portée Linux vérifiée. Nouveaux adaptateurs et Windows
+restent hors de cette intégration ; ni diffusion ni validation globale des 42 UC.
