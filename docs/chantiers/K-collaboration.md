@@ -12659,3 +12659,12 @@ Les seules implémentations et chemins énumérés dans les fiches CORR-DATA, CO
 2026-10-12 — QA-004 : tests historiques nommés dans CORR-QA.md transférés au lot QA. Corrections des seules fixtures/préconditions et attentes selon plateforme ; assertions de sécurité conservées. Helpers communs sous contrôle COORD. Aucun fichier produit transféré.
 
 2026-10-12 — Adaptations COORD après livraisons : tests/unit/vault-migration.test.ts refuse la bascule si ancien secretstore illisible ; tests/e2e/app.ts fournit ensureTestVault, coffre fictif chiffré explicite sans acceptation de risque. tests/integration/workspace.test.ts et tests/e2e/workspace-lock.spec.ts utilisent la génération nonce moderne pour leurs reprises nominales ; les refus hérités sont prouvés par DATA.
+
+### 2026-10-12 — Reprise bornée COORD : temporaire d’envoi trop grand
+
+COORD reprend le seul bloc PUT de contenu dans `src/backend/sync-server/server.ts`
+pour retirer le temporaire dès le dépassement, sans attendre qu’un client termine
+son corps après 413 ; la fermeture du descripteur précède le retrait. K reste responsable du point de synchronisation ; cette adaptation
+annoncée est réalisée par COORD, sans transfert du fichier. QA conserve les essais
+`tests/integration/sync-flux.test.ts`, dont un client qui laisse son corps ouvert.
+Le fichier n’est modifié par aucune autre session pendant cette correction.
