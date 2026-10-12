@@ -8,7 +8,7 @@
  * `cancelled`) ou sans date n'est pas exporté ; l'analyse le signale s'il l'était auparavant. Identifiants stables :
  * `<id de l'objet>@project-os`, `<id du projet>-<phase>@project-os` ; `SEQUENCE` augmente à chaque changement.
  */
-import type { CalendarConfig, ConnectorSyncRow } from '../contracts/api/connectors';
+import type { OutgoingCalendarConfig, ConnectorSyncRow } from '../contracts/api/connectors';
 import type { Item, PhaseState } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { canonicalJson } from '../domain/canonical';
@@ -28,7 +28,7 @@ export interface CalendarInput {
   def: MethodDefinition;
   projectId: string;
   projectName: string;
-  config: CalendarConfig;
+  config: OutgoingCalendarConfig;
   /** Objets du projet (supprimés compris : ils sont ignorés). */
   items: Item[];
   phases: PhaseState[];

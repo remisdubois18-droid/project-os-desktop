@@ -4026,3 +4026,44 @@ Les neuf colonnes historiques restent dans le même ordre ; les colonnes de fin
 horodatée sont ajoutées. M reprend ses tests API/Electron après le contrat lecteur.
 Revue A/B complémentaire avant modification ; l’assemblage de la tranche initiale
 reste immuable pendant sa vérification.
+
+### 2026-10-12 — Livraison locale de l’agenda entrant
+
+Revue A/B indépendante favorable transmise par COORD, complément ConnectorsPage compris. Clone
+`/workspace/project-os-corr-agenda`, branche `codex/corrections-agenda-entrant`, base `a0489c4f`.
+Contrat COORD inspect ICS `f1eb0cb7` et attribution `7a27980b` repris sans autre changement de contrat.
+Le lecteur `parseIcs` et l’adaptateur `icsTable` restent inchangés. Aucune dépendance ajoutée/réinstallée.
+
+Mode entrant dans `planSheetSync`, même conversion des valeurs, règles métier, contrôles d’accès et transaction.
+UID exact (après la lecture partagée qui retire les espaces de bord), jamais rapproché par référence/titre.
+Créations/mises à jour persistantes ; conflits fichier/ignorer seulement ; la base ignorée reste inchangée.
+Annulations et disparitions sont des signaux sans écriture d’objet. Les valeurs vides associées sont explicites
+à la création : aucune valeur par défaut présentée comme synchronisée alors que la source reste vide.
+Un statut vide associé est une erreur avant création ; l’inspection ne le propose pas si tous les statuts sont vides.
+
+Le fichier local ne passe jamais par le rendu ou l’écriture du tableur ; empreinte recontrôlée après les
+écritures du noyau, avant validation de la transaction. Source changée ou refus tardif → objets et liens annulés.
+Sens/type figés après synchronisation ; réseau et application par politique refusés pour cette direction.
+L’écran réutilise correspondances, choix de valeurs, confirmation, historique et reprise existants.
+
+Preuves réelles sous `/workspace/corrections-project-os-2026-10-12/preuves/` :
+
+- `agenda-regressions` : **195 tests réussis**, 12 fichiers, dont **37 nouvelles intégrations API**.
+  Témoins : création/mise à jour/idempotence, deux UID de casse différente, titre identique sans rapprochement,
+  conflit ignoré puis repris, annulation/disparition/objet supprimé, quinze récurrences repliées ou non,
+  calendrier malformé, dates et fuseaux, fin exclusive, champs vides, décision terminée confirmée séparément,
+  droits réels et simulés, refus tardif et fichier changé pendant application, bornes, réouverture et historique.
+- `agenda-e2e-initial` : **1 parcours Electron réussi** ; `agenda-e2e-regressions` : **3 réussis**, agenda entrant,
+  ancien CSV/agenda sortant et XLSX/formule protégée. Seuls dialogues natifs substitués pour choisir les fichiers ;
+  import, synchronisation et persistance réels. Captures inspectées dans `preuves/agenda-entrant/`.
+- `agenda-build-final`, `agenda-boundaries`, `agenda-types-renderer`, `agenda-overlaps-static` : réussis.
+- `agenda-types-final` : **échec restant externe à cette tranche** : contrat `imports.accessStatus` présent
+  dans la base, handler encore absent de `backend/modules/imports/index.ts` (DATA). Aucun contournement de type.
+  Vérification Node complète à refaire sur l’assemblage avec DATA ; TypeScript renderer réussit séparément.
+- Première recette API : 31 réussis / 2 échecs dans les nouveaux tests (mauvais emplacement de
+  `pendingConflicts`, clôture demandée en dérogation dans une méthode qui ne la permet pas). Les attentes sont
+  corrigées vers le résumé de connexion et la clôture approuvée du témoin ; aucune protection ni assertion retirée.
+
+Déclaration ICS import F2 pour les champs associés d’événements individuels locaux, avec limites affichées ;
+matrice générée et documentation FORMATS à COORD. Aucun support de récurrence, CalDAV entrant, politique
+automatique ou recette Windows annoncé. Vérification assemblée et contre-revue du moment C encore requises.

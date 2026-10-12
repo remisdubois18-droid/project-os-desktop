@@ -24,6 +24,7 @@ import { CountsList } from './SyncHistory';
 
 export function SyncPanel({ connection, onClose }: { connection: ConnectorSummary; onClose: () => void }) {
   const uid = useId();
+  const incoming = connection.calendar?.direction === 'incoming';
   const [choices, setChoices] = useState<SyncChoices>({});
   const [analysis, setAnalysis] = useState<ConnectorAnalysis | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
@@ -120,7 +121,7 @@ export function SyncPanel({ connection, onClose }: { connection: ConnectorSummar
           <p>
             {analysis.first ? 'Première synchronisation' : 'Synchronisation'} avec « {analysis.file.fileName} »
             {analysis.file.sheet ? `, feuille « ${analysis.file.sheet} »` : ''}
-            {analysis.file.exists ? ` (${analysis.file.dataRows} ligne(s) ou événement(s))` : ' (le fichier sera créé)'}.
+            {analysis.file.exists ? ` (${analysis.file.dataRows} ligne(s) ou événement(s))` : incoming ? ' (fichier source indisponible)' : ' (le fichier sera créé)'}.
           </p>
           {analysis.file.format === 'xlsx' && (
             <p className="muted small" data-xlsx-note>
@@ -176,7 +177,7 @@ export function SyncPanel({ connection, onClose }: { connection: ConnectorSummar
                 </thead>
                 <tbody>
                   {visible.map((r) => (
-                    <SyncRowView key={r.id} row={r} choices={choices} onResolve={resolve} onDecide={decide} />
+                    <SyncRowView key={r.id} row={r} choices={choices} onResolve={resolve} onDecide={decide} incoming={incoming} />
                   ))}
                 </tbody>
               </table>
@@ -214,7 +215,9 @@ function SyncRowView({
   choices,
   onResolve,
   onDecide,
+  incoming,
 }: {
+  incoming: boolean;
   row: ConnectorSyncRow;
   /** Choix faits (affichés tout de suite, avant le retour de la nouvelle analyse). */
   choices: SyncChoices;
@@ -269,7 +272,7 @@ function SyncRowView({
                       <legend>
                         Conflit sur « {c.label} » de {name}
                       </legend>
-                      {(['project', 'file', 'ignore'] as ConnectorResolution[]).map((r) => (
+                      {((incoming ? ['file', 'ignore'] : ['project', 'file', 'ignore']) as ConnectorResolution[]).map((r) => (
                         <label key={r}>
                           <input type="radio" name={c.conflictId!} checked={(choices.conflicts?.[c.conflictId!] ?? c.resolution) === r} onChange={() => onResolve(c.conflictId!, r)} /> {SYNC_RESOLUTION_LABELS[r]}
                         </label>
@@ -319,7 +322,8 @@ function SyncRowView({
 function ValueMappingsEditor({ analysis, onSaved, onError }: { analysis: ConnectorAnalysis; onSaved: () => void; onError: (e: ApiError) => void }) {
   const [all, setAll] = useState(false);
   const [busy, setBusy] = useState(false);
-  const config = analysis.connection.spreadsheet;
+  const incoming = analysis.connection.calendar?.direction === 'incoming' ? analysis.connection.calendar : null;
+  const config = incoming ?? analysis.connection.spreadsheet;
   if (!config) return null;
   const shown = analysis.valueChoices.filter((v) => all || v.automatic === null || v.mappedTo !== null);
   const save = async (v: ConnectorValueChoice, value: string) => {
@@ -331,7 +335,7 @@ function ValueMappingsEditor({ analysis, onSaved, onError }: { analysis: Connect
     else delete mappings[v.target];
     setBusy(true);
     try {
-      await call('connectors.update', { id: analysis.connection.id, rev: analysis.connection.rev, spreadsheet: { ...config, valueMappings: mappings } });
+      await call('connectors.update', { id: analysis.connection.id, rev: analysis.connection.rev, ...(incoming ? { calendar: { ...incoming, valueMappings: mappings } } : { spreadsheet: { ...analysis.connection.spreadsheet!, valueMappings: mappings } }) });
       onSaved();
     } catch (e) {
       onError(toApiError(e));

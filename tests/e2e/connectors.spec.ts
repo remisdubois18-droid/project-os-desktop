@@ -5,7 +5,7 @@
  * réécrit → export d'agenda ICS → fermer, relancer : connexions, état et historique conservés.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { CSV_BOM, csvLines, readCsvCell } from '../../src/core/domain/csv';
@@ -13,6 +13,7 @@ import { decodeBytes, readTable } from '../../src/core/imports';
 import { unfoldIcs } from '../../src/core/connectors/ics';
 import { TEMP_SUFFIX } from '../../src/backend/util/files';
 import { ZipReader } from '../../src/backend/util/zip';
+import type { Item } from '../../src/core/contracts/entities';
 import { dateStyles, readSheet as readXlsxSheet, sharedStrings, workbookSheets } from '../../src/core/imports';
 import { excelSerial, writeXlsx, type XlsxSheet } from '../fixtures/imports/xlsx-builder';
 import { launch, sandbox, shot } from './app';
@@ -62,6 +63,76 @@ function readSheet(path: string): string[][] {
   const t = readTable(decodeBytes(new Uint8Array(readFileSync(path))).text, ';');
   return [t.headers, ...t.rows.map((r) => r.cells.map(readCsvCell))];
 }
+
+test('agenda entrant : configuration, import réel, mises à jour, conflit et relance sans toucher à la source', async () => {
+  const s = sandbox();
+  const source = join(s.root, 'agenda-fictif.ics');
+  const initial = readFileSync(join(process.cwd(), 'tests/fixtures/connectors/agenda-entrant.ics'), 'utf8');
+  writeFileSync(source, initial);
+  let { app, page } = await launch(s);
+  try {
+    await page.getByLabel('Nom de l’espace').fill('Espace agenda');
+    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Agenda'));
+    await page.getByLabel('Votre nom').fill('Recette fictive');
+    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace agenda');
+    const project = await api<{ id: string }>(page, 'projects.create', { name: 'Projet agenda', methodKey: 'builtin.simple' });
+    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Connecteurs', exact: true }).click();
+    await page.getByRole('button', { name: 'Nouvelle connexion' }).first().click();
+    await page.getByLabel('Nom de la connexion').fill('Agenda entrant fictif');
+    await page.getByRole('radio', { name: 'Agenda (ICS)', exact: true }).check();
+    await page.getByRole('radio', { name: 'Agenda entrant (fichier vers Project OS)', exact: true }).check();
+    await expect(page.getByRole('button', { name: 'Nouveau fichier…' })).toHaveCount(0);
+    await expect(page.getByRole('radio', { name: 'Dans un agenda CalDAV' })).toBeDisabled();
+    await stubOpenDialog(app, source); await page.getByRole('button', { name: 'Fichier existant…' }).click();
+    await expect(page.getByLabel('Fichier d’agenda (ICS)')).toHaveValue(source);
+    await expect(page.getByLabel('Colonne de « Titre »')).toHaveValue('Titre');
+    await expect(page.getByLabel('Colonne de « Début »')).toHaveValue('Début');
+    for (const label of ['Description', 'Échéance', 'Priorité', 'Responsable', 'Statut']) await page.getByLabel(`Synchroniser « ${label} »`).uncheck();
+    await expect(page.getByLabel('Maître de « Titre »')).toHaveCount(0);
+    await shot(page, 'agenda-entrant-01-correspondances');
+    await page.getByRole('button', { name: 'Créer la connexion' }).click();
+    await expect(page.getByRole('heading', { name: 'Connexion « Agenda entrant fictif »' })).toBeVisible();
+    const mtime = statSync(source).mtimeMs;
+    await page.getByRole('button', { name: 'Analyser la synchronisation' }).click();
+    await expect(page.getByText('Première synchronisation avec « agenda-fictif.ics » (2 ligne(s) ou événement(s)).')).toBeVisible();
+    expect(await api<Item[]>(page, 'items.list', { projectId: project.id })).toEqual([]);
+    await page.getByRole('button', { name: 'Appliquer la synchronisation' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Synchronisation de « Agenda entrant fictif » appliquée' })).toContainText('2 ligne(s) reportée(s) dans le projet, 0 dans le fichier');
+    const all = await api<Item[]>(page, 'items.list', { projectId: project.id }); expect(all).toHaveLength(2);
+    const item = all.find((i) => i.title === 'Atelier fictif')!; expect(item.fields.debut).toBe('2026-10-20');
+    expect(readFileSync(source, 'utf8')).toBe(initial); expect(statSync(source).mtimeMs).toBe(mtime);
+    await page.getByRole('button', { name: 'Nouvelle analyse' }).click();
+    await expect(page.getByText('Rien à synchroniser : Project OS et le fichier sont à jour.')).toBeVisible();
+    await api(page, 'items.update', { id: item.id, rev: item.rev, title: 'Titre local' });
+    const changed = initial.replace('Atelier fictif', 'Titre de l’agenda'); writeFileSync(source, changed);
+    await page.getByRole('button', { name: 'Relancer l’analyse' }).click();
+    const conflict = page.getByRole('group', { name: `Conflit sur « Titre » de ${item.ref} « Titre local »` });
+    await expect(conflict).toBeVisible();
+    await expect(conflict.getByRole('radio', { name: 'Garder la valeur de Project OS' })).toHaveCount(0);
+    await conflict.getByRole('radio', { name: 'Ignorer (rien n’est écrit)' }).check();
+    await page.getByRole('button', { name: 'Appliquer la synchronisation' }).click();
+    await expect(page.getByRole('heading', { name: 'Synchronisation appliquée', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Nouvelle analyse' }).click(); await expect(conflict).toBeVisible();
+    await conflict.getByRole('radio', { name: 'Prendre la valeur du fichier' }).check();
+    await expect(page.locator(`tr[data-row="${item.ref}"]`)).toHaveAttribute('data-status', 'update');
+    await shot(page, 'agenda-entrant-02-conflit');
+    await page.getByRole('button', { name: 'Appliquer la synchronisation' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'appliquée' })).toContainText('1 ligne(s) reportée(s) dans le projet, 0 dans le fichier');
+    expect(await api<Item>(page, 'items.get', { id: item.id })).toMatchObject({ title: 'Titre de l’agenda', fields: { debut: '2026-10-20' } });
+    expect(readFileSync(source, 'utf8')).toBe(changed);
+    await app.close(); ({ app, page } = await launch(s));
+    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Connecteurs', exact: true }).click();
+    const row = page.locator('tr[data-connection="Agenda entrant fictif"]'); await expect(row).toBeVisible();
+    await row.getByRole('button', { name: 'Détail de « Agenda entrant fictif »', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Historique des synchronisations' })).toBeVisible();
+    await expect(page.locator('.connectors-history')).toContainText('1 vers le projet');
+    await page.getByRole('button', { name: 'Analyser la synchronisation' }).click();
+    await expect(page.getByText('Rien à synchroniser : Project OS et le fichier sont à jour.')).toBeVisible();
+    expect(await api<Item[]>(page, 'items.list', { projectId: project.id })).toHaveLength(2);
+    await shot(page, 'agenda-entrant-03-persistance');
+  } finally { await app.close(); }
+});
 
 test('tableur d’échange : export, modifications des deux côtés, conflit tranché, application ; agenda ; relance', async () => {
   const s = sandbox();

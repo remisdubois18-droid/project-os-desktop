@@ -10,7 +10,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import {
   CONNECTOR_DEFAULT_SHEET,
-  type CalendarConfig,
+  type OutgoingCalendarConfig,
   type ConnectorInspection,
   type ConnectorKind,
   type ConnectorMaster,
@@ -64,12 +64,15 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
   const [sheet, setSheet] = useState(existing?.spreadsheet?.sheet ?? '');
   const [fields, setFields] = useState<FieldRow[] | null>(null);
   const [inspection, setInspection] = useState<ConnectorInspection | null>(null);
-  const [calendar, setCalendar] = useState<CalendarConfig>(existing?.calendar ?? { calendarName: '', include: { actions: true, milestones: true, meetings: true } });
+  const existingIncoming = existing?.calendar?.direction === 'incoming' ? existing.calendar : null;
+  const [calendarDirection, setCalendarDirection] = useState<'incoming' | 'outgoing'>(existingIncoming ? 'incoming' : 'outgoing');
+  const incoming = kind === 'calendar' && calendarDirection === 'incoming';
+  const [calendar, setCalendar] = useState<OutgoingCalendarConfig>(existing?.calendar && existing.calendar.direction !== 'incoming' ? existing.calendar : { calendarName: '', include: { actions: true, milestones: true, meetings: true } });
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
 
   const touched = useRef(false);
-  const snapshot = JSON.stringify([projectId, kind, label, filePath, transport, remoteKind, auth, username, allowInsecure, timeoutSeconds, typeKey, idColumn, sheet, fields, calendar]);
+  const snapshot = JSON.stringify([projectId, kind, label, filePath, transport, remoteKind, auth, username, allowInsecure, timeoutSeconds, typeKey, idColumn, sheet, fields, calendar, calendarDirection]);
   const savedSnapshot = useRef(snapshot);
   // Les suggestions chargées automatiquement ne sont pas une saisie à perdre.
   if (!touched.current) savedSnapshot.current = snapshot;
@@ -95,11 +98,12 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
     if (!projectId || !typeKey) return;
     setError(null);
     try {
-      const i = await call('connectors.inspect', { projectId, typeKey, ...(path ? { filePath: path } : {}), ...(path && sheetName ? { sheet: sheetName } : {}) });
+      const i = await call('connectors.inspect', { projectId, typeKey, ...(incoming ? { sourceKind: 'calendar' } : {}), ...(path ? { filePath: path } : {}), ...(path && sheetName ? { sheet: sheetName } : {}) });
       setInspection(i);
       // Classeur existant : la feuille lue est retenue explicitement (l'ordre des onglets peut changer ensuite).
       if (i.file?.sheet) setSheet(i.file.sheet);
-      const keep = existing?.spreadsheet && existing.typeKey === typeKey && !path ? existing.spreadsheet : null;
+      const keep: SpreadsheetConfig | null = existing?.typeKey === typeKey && !path
+        ? incoming && existingIncoming ? { ...existingIncoming, idColumn: 'UID', fields: existingIncoming.fields.map((f) => ({ ...f, master: 'file' })) } : existing.spreadsheet : null;
       setFields(rowsFrom(i, keep));
       if (!keep) setIdColumn(i.suggestion.idColumn);
     } catch (e) {
@@ -107,8 +111,8 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
     }
   };
   useEffect(() => {
-    if (kind === 'spreadsheet') void inspect(null);
-  }, [projectId, typeKey, kind]);
+    if (kind === 'spreadsheet' || incoming) void inspect(null);
+  }, [projectId, typeKey, kind, incoming]);
   // Fichier distant : jamais lu avant la première analyse ; les correspondances proposées viennent des champs du type.
 
   const choose = async (mode: 'open' | 'save') => {
@@ -134,7 +138,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
     touched.current = true;
     setFilePath(path);
     setSheet('');
-    if (kind === 'spreadsheet' && mode === 'open') await inspect(path);
+    if ((kind === 'spreadsheet' || incoming) && mode === 'open') await inspect(path);
   };
 
   const setField = (target: string, patch: Partial<FieldRow>) => setFields((all) => all?.map((f) => (f.target === target ? { ...f, ...patch } : f)) ?? null);
@@ -155,7 +159,11 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
               ...(isWorkbook(filePath) ? { sheet: sheet.trim() ? sheet : CONNECTOR_DEFAULT_SHEET } : {}),
             }
           : undefined;
-      const payload = kind === 'spreadsheet' ? { spreadsheet: spreadsheet! } : { calendar };
+      const payload = kind === 'spreadsheet' ? { spreadsheet: spreadsheet! } : incoming ? { calendar: {
+        direction: 'incoming' as const, typeKey,
+        fields: (fields ?? []).filter((f) => f.enabled).map((f) => ({ target: f.target, column: f.column.trim() })),
+        ...(existingIncoming?.valueMappings && existingIncoming.typeKey === typeKey ? { valueMappings: existingIncoming.valueMappings } : {}),
+      } } : { calendar };
       const where =
         transport === 'webdav'
           ? { remote: { kind: kind === 'calendar' ? remoteKind : ('webdav' as const), url: filePath.trim(), auth, ...(username.trim() ? { username: username.trim() } : {}), ...(allowInsecure ? { allowInsecure } : {}), ...(timeoutSeconds.trim() ? { timeoutSeconds: Number(timeoutSeconds) } : {}) } }
@@ -207,8 +215,21 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
           <p className="hint">
             {kind === 'spreadsheet'
               ? 'Bidirectionnel : chaque champ a un système maître ; les conflits sont tranchés un à un.'
-              : 'Sortant : Project OS est maître ; échéances, jalons et réunions, lisibles par les agendas courants.'}
+              : incoming ? 'Entrant : événements individuels vers les objets du projet, après analyse et confirmation ; fichier conservé à l’identique.' : 'Sortant : Project OS est maître ; échéances, jalons et réunions, lisibles par les agendas courants.'}
           </p>
+        </fieldset>
+      )}
+      {kind === 'calendar' && (
+        <fieldset className="connectors-fieldset">
+          <legend>Sens de l’agenda</legend>
+          {(['outgoing', 'incoming'] as const).map((direction) => (
+            <label key={direction} className="connectors-check">
+              <input type="radio" name={`${uid}-direction`} checked={calendarDirection === direction} disabled={!!existing?.lastAppliedAt || !!existing?.linked}
+                onChange={() => { setCalendarDirection(direction); setTransport('file'); setFilePath(''); setFields(null); }} />
+              {direction === 'incoming' ? 'Agenda entrant (fichier vers Project OS)' : 'Agenda sortant (Project OS vers fichier)'}
+            </label>
+          ))}
+          {incoming && <p className="hint">Fichier local, confirmation manuelle. UID stables, aucun rapprochement par titre. Récurrences refusées ; annulations et disparitions signalées sans supprimer les objets. Dates, heures et fuseaux sont des colonnes distinctes.</p>}
         </fieldset>
       )}
       {!existing && (
@@ -219,11 +240,11 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
               <input type="radio" name={`${uid}-transport`} checked={transport === 'file'} onChange={() => { setTransport('file'); setFilePath(''); }} /> Sur ce poste
             </label>
             <label>
-              <input type="radio" name={`${uid}-transport`} checked={transport === 'webdav' && (kind !== 'calendar' || remoteKind === 'webdav')} onChange={() => { setTransport('webdav'); setRemoteKind('webdav'); setFilePath(''); }} /> Sur un serveur WebDAV (dont Nextcloud)
+              <input type="radio" name={`${uid}-transport`} disabled={incoming} checked={transport === 'webdav' && (kind !== 'calendar' || remoteKind === 'webdav')} onChange={() => { setTransport('webdav'); setRemoteKind('webdav'); setFilePath(''); }} /> Sur un serveur WebDAV (dont Nextcloud)
             </label>
             {kind === 'calendar' && (
               <label>
-                <input type="radio" name={`${uid}-transport`} checked={transport === 'webdav' && remoteKind === 'caldav'} onChange={() => { setTransport('webdav'); setRemoteKind('caldav'); setFilePath(''); }} /> Dans un agenda CalDAV
+                <input type="radio" name={`${uid}-transport`} disabled={incoming} checked={transport === 'webdav' && remoteKind === 'caldav'} onChange={() => { setTransport('webdav'); setRemoteKind('caldav'); setFilePath(''); }} /> Dans un agenda CalDAV
               </label>
             )}
           </div>
@@ -238,10 +259,11 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
         <FormField label={kind === 'spreadsheet' ? 'Fichier d’échange (CSV ou Excel .xlsx)' : 'Fichier d’agenda (ICS)'} htmlFor={`${uid}-file`} required hint="Hors du dossier de l’espace. Un fichier n’appartient qu’à une connexion.">
           <div className="connectors-file">
             <input id={`${uid}-file`} value={filePath} onChange={(e) => setFilePath(e.target.value)} />
-            {kind === 'spreadsheet' && (
+            {(kind === 'spreadsheet' || incoming) && (
               <Button onClick={() => void choose('open')}>Fichier existant…</Button>
             )}
-            <Button onClick={() => void choose('save')}>Nouveau fichier…</Button>
+            {!incoming && <Button onClick={() => void choose('save')}>Nouveau fichier…</Button>}
+            {incoming && <Button disabled={!filePath} onClick={() => void inspect(filePath)}>Lire l’agenda</Button>}
           </div>
         </FormField>
       ) : (
@@ -283,7 +305,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
         </>
       )}
 
-      {kind === 'spreadsheet' && (
+      {(kind === 'spreadsheet' || incoming) && (
         <>
           <div className="connectors-grid">
             <FormField
@@ -304,9 +326,9 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
                 ))}
               </select>
             </FormField>
-            <FormField label="Colonne des références" htmlFor={`${uid}-id`} required hint="Écrite par Project OS (ex. A-12) : elle reconnaît chaque ligne après la première synchronisation.">
+            {incoming ? <p className="hint">Identité : UID exact de l’événement, conservé dans le lien avec l’objet. Le fichier n’est jamais réécrit.</p> : <FormField label="Colonne des références" htmlFor={`${uid}-id`} required hint="Écrite par Project OS (ex. A-12) : elle reconnaît chaque ligne après la première synchronisation.">
               <input id={`${uid}-id`} value={idColumn} onChange={(e) => setIdColumn(e.target.value)} />
-            </FormField>
+            </FormField>}
           </div>
           {isWorkbook(filePath) && (
             <FormField
@@ -369,13 +391,13 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
                         <input aria-label={`Colonne de « ${f.label} »`} value={f.column} disabled={!f.enabled} onChange={(e) => setField(f.target, { column: e.target.value })} />
                       </td>
                       <td>
-                        <select aria-label={`Maître de « ${f.label} »`} value={f.master} disabled={!f.enabled} onChange={(e) => setField(f.target, { master: e.target.value as ConnectorMaster })}>
+                        {incoming ? 'Fichier' : <select aria-label={`Maître de « ${f.label} »`} value={f.master} disabled={!f.enabled} onChange={(e) => setField(f.target, { master: e.target.value as ConnectorMaster })}>
                           {(['project', 'file'] as ConnectorMaster[]).map((m) => (
                             <option key={m} value={m}>
                               {SYNC_MASTER_LABELS[m]}
                             </option>
                           ))}
-                        </select>
+                        </select>}
                       </td>
                     </tr>
                   ))}
@@ -386,7 +408,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
         </>
       )}
 
-      {kind === 'calendar' && (
+      {kind === 'calendar' && !incoming && (
         <>
           <FormField label="Nom de l’agenda" htmlFor={`${uid}-calname`} required>
             <input id={`${uid}-calname`} value={calendar.calendarName} onChange={(e) => setCalendar({ ...calendar, calendarName: e.target.value })} />

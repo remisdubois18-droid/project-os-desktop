@@ -37,7 +37,7 @@ export function ProjectConnectorsTab({ ctx }: { ctx: ProjectContext }) {
           <li key={c.id} data-connection={c.label}>
             <div className="connectors-history-head">
               <span>
-                <strong>{c.label}</strong> — {SYNC_KIND_LABELS[c.kind]} — « {c.fileName} »{c.archivedAt ? ' — retirée' : ''}
+                <strong>{c.label}</strong> — {c.calendar?.direction === 'incoming' ? 'Agenda entrant (ICS)' : SYNC_KIND_LABELS[c.kind]} — « {c.fileName} »{c.archivedAt ? ' — retirée' : ''}
               </span>
               {!c.archivedAt && (
                 <div className="connectors-actions">
