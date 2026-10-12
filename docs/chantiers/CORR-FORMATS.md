@@ -115,6 +115,23 @@ Clone isolé `/workspace/project-os-corr-icsfix`, base assemblée `5f1b30b8`, sa
 La modification du lecteur appartient à COORD ; ce commit FORMATS ne modifie que l’adaptateur d’import,
 ses tests d’intégration et cette fiche. Aucun connecteur ICS entrant avec synchronisation n’est annoncé livré.
 
+### Reprise de la recette après précision du lecteur ICS
+
+2026-10-12 — COORD reprend le lecteur commun et sa projection (`7c453aef`) pour conserver les secondes
+et la fin horodatée. Les neuf colonnes historiques restent en place ; trois colonnes sont ajoutées à la fin.
+COORD autorise FORMATS à adapter uniquement `tests/integration/formats-ics-import.test.ts` : trois exclusions
+explicites vides sont ajoutées au mapping historique. Toutes les assertions existantes sont conservées.
+
+Une recette supplémentaire lit le fichier fictif `tests/fixtures/connectors/agenda-secondes-fin.ics` livré
+par M : aperçu à douze colonnes, secondes et fuseaux exposés, import réel des dates/heures de début et de fin
+avec secondes dans des champs associés, fichier source intact. Aucun changement du service Imports (DATA),
+de son interface, du lecteur ou du contrat. Cette reprise est distincte du connecteur entrant livré par M.
+
+`agenda-horaires-final` : **88 tests réussis**, dont les **24 intégrations d’import ponctuel**. Les quatre
+échecs du premier passage COORD étaient dus aux mappings de test encore à neuf colonnes ; aucune protection
+ni assertion n’a été supprimée. Le contrat en avance `imports.accessStatus` laisse le typecheck Node de ce
+clone isolé en échec jusqu’à la livraison DATA ; la construction `agenda-horaires-build` réussit.
+
 ### 2026-10-12 — Tranche suivante : frontières d’édition
 
 Le service et les écrans de l’import passent exclusivement à DATA pour Access.

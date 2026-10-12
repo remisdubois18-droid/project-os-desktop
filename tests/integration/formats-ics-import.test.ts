@@ -17,7 +17,7 @@ beforeEach(async () => {
 afterEach(() => env.cleanup());
 const calendar = (extra = '', date = 'DTSTART;VALUE=DATE:20261020') => ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:demo@example.invalid', 'SUMMARY:Recette fictive', date, 'DTEND;VALUE=DATE:20261021', extra, 'END:VEVENT', 'END:VCALENDAR'].filter(Boolean).join('\r\n');
 const params = (sourcePath: string) => ({ target: { projectId }, typeKey: 'action', sourcePath });
-const mapping = ['', 'title', '', 'field:debut', '', '', '', '', ''];
+const mapping = ['', 'title', '', 'field:debut', '', '', '', '', '', '', '', ''];
 describe('agenda importé par le pipeline tabulaire existant', () => {
   it('aperçu sans écriture puis import confirmé et annulable ; source intacte (formats:ics:preview) (formats:ics:import)', async () => {
     const sourcePath = join(env.root, 'agenda.ics'); writeFileSync(sourcePath, calendar());
@@ -61,6 +61,21 @@ describe('agenda importé par le pipeline tabulaire existant', () => {
     const sourcePath = join(env.root, 'fuseau.ics'); writeFileSync(sourcePath, calendar('', 'DTSTART;TZID=Europe/Paris:20261020T003000'));
     const p = await app.call('imports.preview', { ...params(sourcePath), settings: { mapping } });
     expect(p.columns.flatMap((column) => column.samples)).toEqual(expect.arrayContaining(['2026-10-20', '00:30', 'Europe/Paris']));
+  });
+
+  it('secondes et fin horodatée : valeurs importées sans perte, neuf colonnes historiques conservées', async () => {
+    const content = readFileSync(join(import.meta.dirname, '../fixtures/connectors/agenda-secondes-fin.ics'), 'utf8');
+    const sourcePath = join(env.root, 'horaires.ics'); writeFileSync(sourcePath, content);
+    const precise = ['', 'title', '', 'field:debut', 'field:description', '', '', '', '', 'field:echeance', 'field:responsable', ''];
+    const p = await app.call('imports.preview', { ...params(sourcePath), settings: { mapping: precise } });
+    expect(p.problems).toEqual([]); expect(p.columns).toHaveLength(12);
+    expect(p.columns.flatMap((column) => column.samples)).toEqual(expect.arrayContaining(['00:30:25', '01:45:40', '23:59:59', '00:12:15', 'Europe/Paris', 'UTC']));
+    const batch = await app.call('imports.execute', { ...params(sourcePath), settings: { mapping: precise }, fingerprint: p.fingerprint });
+    expect(batch.counts).toMatchObject({ created: 2, error: 0 });
+    const imported = await app.call('items.list', { projectId });
+    expect(imported.find((i) => i.title === 'Séance fictive avec fuseau')!.fields).toMatchObject({ debut: '2026-10-20', description: '00:30:25', echeance: '2026-10-20', responsable: '01:45:40' });
+    expect(imported.find((i) => i.title === 'Séance fictive en UTC')!.fields).toMatchObject({ debut: '2026-10-20', description: '23:59:59', echeance: '2026-10-21', responsable: '00:12:15' });
+    expect(readFileSync(sourcePath, 'utf8')).toBe(content);
   });
 
   it.each([
