@@ -3,7 +3,7 @@
  * récent est refusé sans être modifié.
  */
 import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import type { Actor, WorkspaceInfo } from '../../core/contracts/entities';
 import { newId } from '../../core/domain/ids';
@@ -11,6 +11,7 @@ import { migrate, pendingMigrations, type ModuleMigrations } from '../db/migrati
 import { SqliteDb, type Db } from '../db/sqlite';
 import type { SecretStore } from '../app/secrets';
 import type { BackendModule, BeforeMigrateStep } from '../modules/types';
+import { ACL_MARKER_FILE, aclJournalAction, aclStatusMessage, hardenDirectory } from '../util/acl';
 import { TEMP_SUFFIX, writeFileAtomic } from '../util/files';
 import { explainWorkspaceFsFailure } from './fs-failure';
 import { WorkspaceLock, type LockTakeOver } from './lock';
@@ -134,9 +135,13 @@ export class WorkspaceManager {
     if (existsSync(directory)) {
       if (!statSync(directory).isDirectory()) throw new PosError('WORKSPACE_EXISTS', 'Un fichier porte déjà ce nom.', { directory });
       if (existsSync(paths.manifest)) throw new PosError('WORKSPACE_EXISTS', 'Un espace de travail existe déjà dans ce dossier.', { directory });
-      if (readdirSync(directory).length > 0) {
+      // Le marqueur de durcissement (CH-102) n'est pas un contenu de l'utilisateur : un dossier qui n'en
+      // contiendrait qu'un exemplaire restant d'une tentative antérieure reste utilisable.
+      if (readdirSync(directory).filter((e) => e !== ACL_MARKER_FILE).length > 0) {
         throw new PosError('WORKSPACE_EXISTS', 'Le dossier choisi n’est pas vide. Choisissez un dossier vide ou un nouveau dossier.', { directory });
       }
+      // Marqueur restant seul d'une tentative antérieure : retiré, le durcissement re-vérifiera.
+      rmSync(join(directory, ACL_MARKER_FILE), { force: true });
     } else {
       // Restrictif sous POSIX (SEC-D-5 : l'espace appartient à l'utilisateur seul) ; `mode` ignoré sous Windows.
       createdRoot = mkdirSync(directory, { recursive: true, mode: 0o700 });
@@ -172,8 +177,16 @@ export class WorkspaceManager {
       writeFileAtomic(paths.manifest, JSON.stringify(manifest, null, 2), { failure: 'Le manifeste de l’espace n’a pas pu être écrit : l’espace n’a pas été créé.' });
       chmodSync(paths.manifest, 0o600);
       manifestWritten = true;
+      // SEC-D-5 (CH-102) : sous Windows, durcissement NTFS de l'espace à la création — accès limité au compte
+      // courant et à SYSTEM ; la descendance (dont `files/backup/`) hérite les deux attributions. Jamais
+      // bloquant, mais le résultat est tracé dans le journal (`security.acl.*`), jamais ignoré en silence.
+      const acl = hardenDirectory(directory);
       const session = this.startSession(db, directory, actor, lock);
-      session.tx(() => session.record({ projectId: null, entityKind: 'workspace', entityId: manifest.id, action: 'created', data: { name: name.trim() } }));
+      session.tx(() => {
+        session.record({ projectId: null, entityKind: 'workspace', entityId: manifest.id, action: 'created', data: { name: name.trim() } });
+        const aclAction = aclJournalAction(acl);
+        if (aclAction) session.record({ projectId: null, entityKind: 'workspace', entityId: manifest.id, action: aclAction, data: { summary: aclStatusMessage(directory, acl) } });
+      });
       return session;
     } catch (e) {
       db?.close();
@@ -193,6 +206,9 @@ export class WorkspaceManager {
         rmSync(`${paths.db}-shm`, { force: true });
         rmSync(`${paths.manifest}${TEMP_SUFFIX}`, { force: true });
         if (manifestWritten) rmSync(paths.manifest, { force: true });
+        // Marqueur de durcissement posé par cette tentative (CH-102) : il ferait échouer l'essai suivant
+        // (« dossier pas vide ») — retiré comme tout ce que la tentative a laissé.
+        rmSync(join(directory, ACL_MARKER_FILE), { force: true });
       }
       throw e;
     }
@@ -216,6 +232,11 @@ export class WorkspaceManager {
     } catch (e) {
       throw explainWorkspaceFsFailure(e, directory, 'ouvert');
     }
+    // SEC-D-5 (CH-102) : rattrapage au premier accès — un espace créé avant ce durcissement, restauré ou
+    // recopié est protégé à l'ouverture (le marqueur `.project-os-acl` saute ce qui l'est déjà). Jamais
+    // bloquant — un partage réseau où la DACL ne peut être réécrite ne casse pas l'ouverture —, mais le
+    // résultat est tracé dans le journal (`security.acl.*`), jamais ignoré en silence.
+    const acl = hardenDirectory(directory);
     let db: Db | null = null;
     try {
       try {
@@ -272,6 +293,12 @@ export class WorkspaceManager {
       const database = db;
       database.transaction(() => this.upsertActor(database, actor));
       const session = this.startSession(db, directory, actor, lock);
+      const aclAction = aclJournalAction(acl);
+      if (aclAction) {
+        session.tx(() =>
+          session.record({ projectId: null, entityKind: 'workspace', entityId: session.info.id, action: aclAction, data: { summary: aclStatusMessage(directory, acl) } }),
+        );
+      }
       const previous = lock.takenOver;
       if (previous) {
         // Reprise d'un espace ouvert sur un autre poste, confirmée par l'utilisateur (EC-24) : tracée.
