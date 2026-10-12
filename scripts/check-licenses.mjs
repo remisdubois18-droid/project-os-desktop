@@ -5,7 +5,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isPermissive, shippedClosure } from './licences-lib.mjs';
-import { inspectAccessComponent } from './check-package.mjs';
+import { inspectAccessComponent, inspectOdbComponent } from './check-package.mjs';
 
 function pkgs(dir, out = new Map()) {
   if (!existsSync(dir)) return out;
@@ -29,6 +29,11 @@ let failed = false;
 const accessProblems = inspectAccessComponent('build/access');
 if (accessProblems.length) { failed = true; console.error(accessProblems.join('\n')); }
 else console.log(existsSync('build/access') ? 'Lecteur Access préparé : Jackcess 5.0.3, Apache-2.0 ; avis et empreintes vérifiés.' : 'Lecteur Access facultatif non préparé ; aucune bibliothèque Access distribuée.');
+const odbProblems = inspectOdbComponent('resources/odb', { source: true });
+if (odbProblems.length) { failed = true; console.error(odbProblems.join('\n')); }
+else console.log(existsSync('resources/odb')
+  ? 'Composant ODB : passerelle Python Project OS et deux sondes synthétiques propres au produit, empreintes vérifiées ; aucun runtime tiers distribué. LibreOffice/UNO, Java et bwrap sont installés séparément. Sources Project OS : licence du projet (UNLICENSED).'
+  : 'Lecteur ODB facultatif absent ; aucun runtime ODB tiers distribué.');
 console.log('Composants embarqués dans le logiciel distribué :');
 const shown = new Set();
 for (const e of shippedClosure()) {

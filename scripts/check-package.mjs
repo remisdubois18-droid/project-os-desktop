@@ -15,7 +15,7 @@
 // `tests/unit/dist-dossier-perime.test.ts` (MC26-COORD-P-13).
 // Usage : node scripts/check-package.mjs [dossier-dépaqueté…] (par défaut : `release/*-unpacked`). Sortie 1 si refus.
 import { createHash } from 'node:crypto';
-import { existsSync, openSync, readFileSync, readSync, closeSync, readdirSync, realpathSync, statSync, lstatSync } from 'node:fs';
+import { constants, existsSync, openSync, readFileSync, readSync, closeSync, fstatSync, readdirSync, realpathSync, statSync, lstatSync } from 'node:fs';
 import { basename, join, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -132,6 +132,10 @@ export function inspectUnpacked(dir, prints) {
   } finally {
     closeSync(fd);
   }
+  // Refuse an invalid ODB inventory before the global fingerprint pass reads loose files.
+  // Accepted ODB files still pass through the same testFingerprints guard as every other resource.
+  const odbProblems = inspectOdbComponent(join(dir, 'resources', 'odb'));
+  if (odbProblems.length) return [...problems, ...odbProblems];
   for (const { path: f, link } of walk(dir)) {
     if (link) {
       problems.push(`${posix(relative(dir, f))} : lien symbolique (non suivi ; un paquet n'en contient pas).`);
@@ -149,6 +153,92 @@ export function inspectUnpacked(dir, prints) {
   const win = readdirSync(dir).some((n) => n.toLowerCase().endsWith('.exe'));
   problems.push(...inspectExtraResources(dir, { win, required: win || basename(dir).endsWith('-unpacked') }));
   problems.push(...inspectAccessComponent(join(dir, 'resources', 'access')));
+  return problems;
+}
+
+const ODB_SOURCE = fileURLToPath(new URL('../resources/odb/', import.meta.url));
+const ODB_BRIDGE = fileURLToPath(new URL('../scripts/odb/project_os_odb.py', import.meta.url));
+const ODB_MIME = Buffer.from('application/vnd.oasis.opendocument.base');
+const ODB_HASH = /^[a-f0-9]{64}$/;
+
+/** Small resources only. Reject links/special files before opening; the descriptor owns the size bound. */
+function readOdbResource(path, max, label) {
+  let fd;
+  try {
+    const entry = lstatSync(path);
+    if (!entry.isFile() || entry.isSymbolicLink()) throw new Error('not regular');
+    fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+    const info = fstatSync(fd);
+    if (!info.isFile() || info.dev !== entry.dev || info.ino !== entry.ino) throw new Error('changed type');
+    if (info.size === 0 || info.size > max) throw new Error('size');
+    const bytes = Buffer.alloc(info.size + 1);
+    let count = 0;
+    while (count < bytes.length) {
+      const n = readSync(fd, bytes, count, bytes.length - count, null);
+      if (!n) break;
+      count += n;
+    }
+    if (count !== info.size || fstatSync(fd).size !== info.size) throw new Error('changed size');
+    return bytes.subarray(0, count);
+  } catch { throw new Error(`${label} : fichier ordinaire absent, lié, modifié ou taille hors limite (1–${max} octets).`); }
+  finally { if (fd !== undefined) closeSync(fd); }
+}
+
+function odbManifest(bytes) {
+  const object = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+  const keys = (value, expected) => value !== null && typeof value === 'object' && !Array.isArray(value)
+    && Object.keys(value).sort().join(',') === [...expected].sort().join(',');
+  if (!keys(object, ['protocol', 'profile', 'bridgeSha256', 'probes']) || object.protocol !== 1
+    || object.profile !== 'debian13-amd64-base25.2-v1' || !keys(object.probes, ['hsqldb', 'firebird'])
+    || ![object.bridgeSha256, object.probes.hsqldb, object.probes.firebird].every((value) => typeof value === 'string' && ODB_HASH.test(value))) {
+    throw new Error('manifest');
+  }
+  return object;
+}
+
+/** ODF requires the first local ZIP entry to be the uncompressed, exact mimetype with no extra field. */
+function isOdbMime(bytes) {
+  if (bytes.length < 30 + 8 + ODB_MIME.length || bytes.readUInt32LE(0) !== 0x04034b50) return false;
+  return (bytes.readUInt16LE(6) & ~0x0800) === 0 && bytes.readUInt16LE(8) === 0
+    && bytes.readUInt32LE(18) === ODB_MIME.length && bytes.readUInt32LE(22) === ODB_MIME.length
+    && bytes.readUInt16LE(26) === 8 && bytes.readUInt16LE(28) === 0
+    && bytes.subarray(30, 38).equals(Buffer.from('mimetype')) && bytes.subarray(38, 38 + ODB_MIME.length).equals(ODB_MIME);
+}
+
+/** Optional ODB resources. A present component must exactly match the reviewed product source identity. */
+export function inspectOdbComponent(dir, { required = false, source = false } = {}) {
+  let root;
+  try { root = lstatSync(dir); }
+  catch (e) { return e?.code === 'ENOENT' && !required ? [] : ['odb : composant absent ou illisible.']; }
+  if (!root.isDirectory() || root.isSymbolicLink()) return ['odb : dossier ordinaire attendu.'];
+  const problems = [];
+  const allowed = ['component.json', 'probes', ...(source ? [] : ['project_os_odb.py'])];
+  try {
+    for (const name of readdirSync(dir)) if (!allowed.includes(name)) problems.push(`odb/${name} : entrée inattendue.`);
+    const probes = join(dir, 'probes'), st = lstatSync(probes);
+    if (!st.isDirectory() || st.isSymbolicLink()) return [...problems, 'odb/probes : dossier ordinaire attendu.'];
+    for (const name of readdirSync(probes)) if (!['hsqldb.odb', 'firebird.odb'].includes(name)) problems.push(`odb/probes/${name} : entrée inattendue.`);
+    if (problems.length) return problems;
+    const manifestBytes = readOdbResource(join(dir, 'component.json'), 16_384, 'odb/component.json');
+    let manifest;
+    try { manifest = odbManifest(manifestBytes); }
+    catch { return ['odb/component.json : manifeste UTF-8 illisible ou identité/clé incompatible.']; }
+    // The shipped manifest cannot attest to its own replacement. Compare to the repository's reviewed resource.
+    const canonical = readOdbResource(join(ODB_SOURCE, 'component.json'), 16_384, 'odb : manifeste produit canonique');
+    try { odbManifest(canonical); }
+    catch { return ['odb : manifeste produit canonique invalide.']; }
+    if (sha256(manifestBytes) !== sha256(canonical)) problems.push('odb/component.json : identité différente du manifeste produit canonique.');
+    const bridge = readOdbResource(source ? ODB_BRIDGE : join(dir, 'project_os_odb.py'), 256 * 1024, 'odb/project_os_odb.py');
+    if (sha256(bridge) !== manifest.bridgeSha256) problems.push('odb/project_os_odb.py : empreinte incorrecte.');
+    try {
+      if (new TextDecoder('utf-8', { fatal: true }).decode(bridge).includes('\0')) throw new Error('binary');
+    } catch { problems.push('odb/project_os_odb.py : source UTF-8 attendue.'); }
+    for (const engine of ['hsqldb', 'firebird']) {
+      const bytes = readOdbResource(join(probes, `${engine}.odb`), 64 * 1024, `odb/probes/${engine}.odb`);
+      if (sha256(bytes) !== manifest.probes[engine]) problems.push(`odb/probes/${engine}.odb : empreinte incorrecte.`);
+      if (!isOdbMime(bytes)) problems.push(`odb/probes/${engine}.odb : signature ZIP/MIME ODB incorrecte.`);
+    }
+  } catch (e) { problems.push(e instanceof Error ? e.message : 'odb : composant illisible.'); }
   return problems;
 }
 
