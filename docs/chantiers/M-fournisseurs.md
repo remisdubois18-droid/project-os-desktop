@@ -3975,3 +3975,10 @@ La coordination reprend de façon bornée les adaptations dans ses fichiers part
 et recordings-excerpts.test.ts. Les fournisseurs simulés citent désormais un passage réellement présent dans
 la transcription. Les vérifications de non-réplication et de contrôle d’accès sont conservées ; le témoin de migration
 0005 injecte explicitement l’ancien libellé au lieu d’exiger une ancienne sortie du produit mis à jour.
+### 2026-10-12 — Adaptation COORD du lecteur ICS partagé
+
+La coordination complète la détection des récurrences du composant VEVENT dans
+`src/core/connectors/ics.ts` : EXRULE, EXDATE et RECURRENCE-ID suivent RRULE/RDATE.
+FORMATS retire ensuite son contrôle global dans l’import afin qu’une règle de
+VTIMEZONE ne fasse pas refuser un événement ponctuel. Les lignes repliées restent
+traitées par le lecteur commun ; aucun deuxième parseur n’est ajouté.
