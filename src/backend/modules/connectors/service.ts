@@ -21,6 +21,8 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, isAbsolute, join, relative } from 'node:path';
 import type {
   CalendarConfig,
+  IncomingCalendarConfig,
+  OutgoingCalendarConfig,
   ConnectorAnalysis,
   ConnectorFileOutcome,
   ConnectorCatalogEntry,
@@ -39,6 +41,7 @@ import type {
   SpreadsheetConfig,
   SyncChoices,
 } from '../../../core/contracts/api/connectors';
+import { CONNECTOR_MAX_BYTES } from '../../../core/contracts/api/connectors';
 import type { Item, Project } from '../../../core/contracts/entities';
 import { PosError, errorMessages, type Issue } from '../../../core/contracts/errors';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
@@ -69,6 +72,7 @@ import { newId } from '../../../core/domain/ids';
 import { OWN_UID_SUFFIX } from './caldav';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { importTargets, suggestMapping } from '../../../core/imports';
+import { icsTable } from '../../../core/imports/ics';
 import { checksumOf, sha256 } from '../../util/hash';
 import { isWithinDirectory } from '../../util/paths';
 import { parseJson } from '../../util/json';
@@ -279,6 +283,23 @@ interface SyncRow {
 
 type Config = { spreadsheet: SpreadsheetConfig } | { calendar: CalendarConfig };
 
+const incomingCalendar = (cfg: Config): IncomingCalendarConfig | null => 'calendar' in cfg && cfg.calendar.direction === 'incoming' ? cfg.calendar : null;
+const calendarSheet = (cfg: IncomingCalendarConfig): SpreadsheetConfig => ({ typeKey: cfg.typeKey, idColumn: 'UID', fields: cfg.fields.map((f) => ({ ...f, master: 'file' })), ...(cfg.valueMappings ? { valueMappings: cfg.valueMappings } : {}) });
+const INCOMING_MANUAL = 'Un agenda entrant utilise un fichier local et une confirmation manuelle de chaque synchronisation.';
+
+/** Lecture bornée et stricte, par l’unique adaptateur ICS de l’import. Aucune écriture. */
+function readIncomingCalendar(path: string) {
+  if (extname(path).toLowerCase() !== '.ics') throw new PosError('VALIDATION', 'Choisissez un agenda iCalendar (.ics).');
+  const bytes = readBytes(path);
+  if (!bytes) throw new PosError('NOT_FOUND', 'Le fichier agenda est introuvable : aucun changement ne peut être déduit de son absence.');
+  if (bytes.length > CONNECTOR_MAX_BYTES) throw new PosError('VALIDATION', 'L’agenda dépasse la taille maximale du connecteur.');
+  let text: string;
+  try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+  catch { throw new PosError('VALIDATION', 'Agenda illisible en UTF-8 : réenregistrez-le en iCalendar UTF-8.'); }
+  if (text.includes('\0')) throw new PosError('VALIDATION', 'L’agenda contient des caractères nuls : fichier refusé.');
+  return { ...icsTable(text), bytes, sha256: sha256(bytes) };
+}
+
 /** Analyse complète : résultat public et données d'exécution. */
 interface Analysis {
   public: ConnectorAnalysis;
@@ -286,8 +307,8 @@ interface Analysis {
   project: Project;
   def: MethodDefinition;
   items: Item[];
-  sheet?: { type: ObjectTypeDef; config: SpreadsheetConfig; file: ExchangeFile | null; rows: PlannedSheetRow[] };
-  calendar?: { config: CalendarConfig; ics: (stamp: string) => string; links: Map<string, CalendarLinkBase & { itemId: string | null }> };
+  sheet?: { type: ObjectTypeDef; config: SpreadsheetConfig; file: ExchangeFile | null; rows: PlannedSheetRow[]; incomingUids?: string[] };
+  calendar?: { config: OutgoingCalendarConfig; ics: (stamp: string) => string; links: Map<string, CalendarLinkBase & { itemId: string | null }> };
   fileSha: string | null;
   /** Changement d'encodage annoncé par l'analyse (`null` : aucun) ; l'application refuse un encodage réel différent. */
   encodingNote?: string | null;
@@ -407,6 +428,7 @@ export class ConnectorService {
       const r = this.row(p.id);
       requireRev(Number(r.rev), p.rev);
       if (r.archived_at) throw new PosError('IMMUTABLE', 'Cette connexion est retirée : elle ne se modifie plus.');
+      if (incomingCalendar(this.config(r)) && p.policy.mode !== 'confirm') throw new PosError('VALIDATION', INCOMING_MANUAL);
       const stored: StoredPolicy | null = p.policy.mode === 'policy' ? { ...p.policy, configuredBy: this.s.actor.name, configuredById: this.s.actor.id, configuredAt: this.s.now(), scope: this.scopeOf(r) } : null;
       this.s.db.run('UPDATE connector_connections SET policy = ?, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?', stored ? JSON.stringify(stored) : null, this.s.now(), this.s.actor.name, r.id);
       const what = stored
@@ -500,6 +522,7 @@ export class ConnectorService {
   /** Application par politique : rien n'est écrit si une opération est sensible ou hors du périmètre accordé. */
   async run(id: string): Promise<ConnectorPolicyRun> {
     const r = this.row(id);
+    if (incomingCalendar(this.config(r))) return { applied: false, reasons: [INCOMING_MANUAL], analysis: this.analyseFull(id, {}).public, sync: null };
     const stored = this.storedPolicy(r);
     const snap = await this.snapshot(r);
     const account = this.policyAccount(stored);
@@ -547,12 +570,13 @@ export class ConnectorService {
     const secret = this.boundSecret(r);
     const cfg = this.config(r);
     const spreadsheet = 'spreadsheet' in cfg ? cfg.spreadsheet : null;
+    const typeKey = spreadsheet?.typeKey ?? incomingCalendar(cfg)?.typeKey ?? null;
     let typeLabel: string | null = null;
-    if (spreadsheet) {
+    if (typeKey) {
       try {
-        typeLabel = findType(this.s.projects.methodOf(project), spreadsheet.typeKey)?.label ?? spreadsheet.typeKey;
+        typeLabel = findType(this.s.projects.methodOf(project), typeKey)?.label ?? typeKey;
       } catch {
-        typeLabel = spreadsheet.typeKey;
+        typeLabel = typeKey;
       }
     }
     const last = this.lastSync(r.id);
@@ -571,7 +595,7 @@ export class ConnectorService {
       hasSecret: secret.state === 'ok',
       secretToReEnter: secret.state === 'other-address',
       policy: this.policyOf(r),
-      typeKey: spreadsheet?.typeKey ?? null,
+      typeKey,
       typeLabel,
       spreadsheet,
       calendar: 'calendar' in cfg ? cfg.calendar : null,
@@ -640,7 +664,15 @@ export class ConnectorService {
         else issues.push(...configProblems(def, type, cfg.spreadsheet));
       }
     } else if (!('calendar' in cfg)) issues.push('Décrivez les événements de l’agenda.');
-    else if (!Object.values(cfg.calendar.include).some(Boolean)) issues.push('Choisissez au moins un genre d’événement à exporter.');
+    else if (cfg.calendar.direction === 'incoming') {
+      if (remote) issues.push(INCOMING_MANUAL);
+      const def = this.s.projects.methodOf(project);
+      const type = findType(def, cfg.calendar.typeKey);
+      if (!type) issues.push(`Le type « ${cfg.calendar.typeKey} » n’existe pas dans la méthode du projet.`);
+      else issues.push(...configProblems(def, type, calendarSheet(cfg.calendar)));
+      const headers = icsTable('').table.headers;
+      if (cfg.calendar.fields.some((f) => !headers.includes(f.column))) issues.push('Associez uniquement une colonne proposée par le lecteur iCalendar.');
+    } else if (!Object.values(cfg.calendar.include).some(Boolean)) issues.push('Choisissez au moins un genre d’événement à exporter.');
     if (issues.length) throw new PosError('VALIDATION', 'La connexion est incomplète ou invalide.', issues.map((message) => ({ message })));
   }
 
@@ -754,6 +786,16 @@ export class ConnectorService {
       this.s.projects.assertWritable(project);
       const before = this.config(r);
       let cfg = p.spreadsheet || p.calendar ? this.configOf(r.kind, p) : before;
+      if ('calendar' in cfg && 'calendar' in before) {
+        const oldIncoming = incomingCalendar(before), nextIncoming = incomingCalendar(cfg);
+        if ((!!oldIncoming !== !!nextIncoming || oldIncoming?.typeKey !== nextIncoming?.typeKey) &&
+          (this.lastSync(r.id, 'applied') || this.s.db.get('SELECT 1 FROM connector_links WHERE connection_id = ? LIMIT 1', r.id))) {
+          throw new PosError('VALIDATION', 'Le sens et le type d’un agenda déjà synchronisé ne changent pas : créez une nouvelle connexion.');
+        }
+        if (nextIncoming && oldIncoming?.typeKey === nextIncoming.typeKey && nextIncoming.valueMappings === undefined && oldIncoming?.valueMappings) {
+          cfg = { calendar: { ...nextIncoming, valueMappings: oldIncoming.valueMappings } };
+        }
+      }
       // Correspondances de valeurs (NOUVEAU-J-6) : une modification qui ne les mentionne pas les garde ; seule une
       // modification qui fournit `valueMappings` les remplace (un objet vide les retire explicitement).
       if ('spreadsheet' in cfg && 'spreadsheet' in before && cfg.spreadsheet.valueMappings === undefined && before.spreadsheet.valueMappings && cfg.spreadsheet.typeKey === before.spreadsheet.typeKey) {
@@ -841,7 +883,7 @@ export class ConnectorService {
 
   /* -------------------------------------------------------------------------------- Préparation */
 
-  inspect(p: { projectId: string; typeKey: string; filePath?: string | undefined; sheet?: string | undefined }): ConnectorInspection {
+  inspect(p: { projectId: string; typeKey: string; filePath?: string | undefined; sheet?: string | undefined; sourceKind?: 'spreadsheet' | 'calendar' | undefined }): ConnectorInspection {
     const project = this.s.projects.get(p.projectId);
     const def = this.s.projects.methodOf(project);
     const type = findType(def, p.typeKey);
@@ -849,6 +891,24 @@ export class ConnectorService {
     const targets = connectorTargets(def, type);
     const problems: string[] = [];
     let file: ConnectorInspection['file'] = null;
+    if (p.sourceKind === 'calendar') {
+      const headers = icsTable('').table.headers;
+      let hasStatus = false;
+      if (p.sheet) problems.push('Un agenda ne contient pas de feuille de calcul.');
+      if (p.filePath) {
+        try {
+          const read = readIncomingCalendar(p.filePath);
+          problems.push(...read.problems);
+          hasStatus = read.table.rows.some((r) => !!r.cells[7]);
+          file = { path: p.filePath, exists: true, format: 'ics', headers, dataRows: read.table.rows.length, sheets: [], sheet: null };
+        } catch (e) { problems.push(...errorMessages(e)); }
+      }
+      const suggested = suggestMapping(headers, importTargets(def, type));
+      const fields = headers.map((column, i) => ({ column, target: suggested[i]!, master: 'file' as const }))
+        .filter((f) => f.column !== 'UID' && f.target !== '' && f.target !== 'ref' && (f.target !== 'state' || hasStatus));
+      return { type: { key: type.key, label: type.label }, targets, file,
+        suggestion: { typeKey: type.key, idColumn: 'UID', fields }, problems };
+    }
     let suggestion: SpreadsheetConfig = {
       typeKey: type.key,
       idColumn: 'Référence',
@@ -900,6 +960,8 @@ export class ConnectorService {
     const lastApplied = this.lastSync(id, 'applied');
     const first = !lastApplied;
     const cfg = this.config(conn);
+    const incoming = incomingCalendar(cfg);
+    if (incoming && remote) throw new PosError('VALIDATION', INCOMING_MANUAL);
     const summary = this.summary(conn);
     const fileName = fileNameOf(conn.file_path);
     const writable = project.status === 'active';
@@ -909,14 +971,18 @@ export class ConnectorService {
       : [];
     let result: Analysis;
 
-    if ('spreadsheet' in cfg) {
-      const config = cfg.spreadsheet;
+    if ('spreadsheet' in cfg || incoming) {
+      const config = incoming ? calendarSheet(incoming) : ('spreadsheet' in cfg ? cfg.spreadsheet : null)!;
       const type = findType(def, config.typeKey);
       if (!type) throw new PosError('VALIDATION', `Le type « ${config.typeKey} » n’existe plus dans la méthode du projet.`);
       let file: ExchangeFile | null = null;
+      let agenda: ReturnType<typeof readIncomingCalendar> | null = null;
       const problems: string[] = [];
       const format: ExchangeFormat = exchangeFormat(conn.file_path) ?? 'csv';
-      if (format === 'xlsx' && !config.sheet) {
+      if (incoming) {
+        try { agenda = readIncomingCalendar(conn.file_path); problems.push(...agenda.problems); }
+        catch (e) { problems.push(...errorMessages(e)); }
+      } else if (format === 'xlsx' && !config.sheet) {
         problems.push('Choisissez la feuille synchronisée du classeur (« Modifier » la connexion) : sans elle, un changement d’ordre des onglets ferait synchroniser une autre feuille.');
       } else {
         try {
@@ -931,7 +997,8 @@ export class ConnectorService {
         def,
         type,
         config,
-        table: problems.length ? { headers: [], headerLine: 0, rows: [], emptyLines: 0, issues: [] } : file?.table ?? null,
+        ...(incoming ? { mode: 'calendar-incoming' as const, cancelledKeys: new Set(agenda?.table.rows.filter((r) => r.cells[7]?.toUpperCase() === 'CANCELLED').map((r) => r.cells[0]!) ?? []) } : {}),
+        table: problems.length ? { headers: [], headerLine: 0, rows: [], emptyLines: 0, issues: [] } : agenda?.table ?? file?.table ?? null,
         unreadable: problems.length > 0,
         items,
         links: links.map((l) => ({ itemId: l.item_id!, rowKey: l.row_key ?? '', base: parseJson<SheetLink['base']>(l.base, {}) })),
@@ -944,6 +1011,7 @@ export class ConnectorService {
       const allProblems = [...insideWorkspace, ...problems, ...plan.problems];
       const rows = allProblems.length ? [] : plan.rows;
       const warnings = [...plan.warnings];
+      if (incoming) warnings.push('Agenda entrant : fichier conservé à l’identique, seuls les champs associés sont repris. Dates civiles, heures et fuseaux restent distincts ; fin de journée entière exclusive. Récurrences refusées. Annulations et disparitions signalées sans supprimer ni modifier l’objet.');
       // Décision d'accès des écritures (D3-3, P31-15) : la simulation des écritures du noyau, au nom du compte de
       // l'opération, présente chaque refus sur sa ligne ; une ligne refusée n'est ni appliquée ni réécrite.
       const refused = this.refusals(conn, project, type, rows, writer);
@@ -993,23 +1061,23 @@ export class ConnectorService {
         project,
         def,
         items,
-        fileSha: file?.sha256 ?? null,
+        fileSha: agenda?.sha256 ?? file?.sha256 ?? null,
         encodingNote,
-        sheet: { type, config, file, rows },
+        sheet: { type, config, file, rows, ...(incoming ? { incomingUids: agenda?.table.rows.map((r) => r.cells[0]!) ?? [] } : {}) },
         public: {
           connection: summary,
           first,
           file: {
             path: conn.file_path,
             fileName,
-            exists: !!file,
-            format,
+            exists: !!(agenda || file),
+            format: incoming ? 'ics' : format,
             sheet: format === 'xlsx' ? (file?.workbook?.sheet ?? config.sheet ?? DEFAULT_SHEET_NAME) : null,
-            size: file?.size ?? null,
-            sha256: file?.sha256 ?? null,
-            headers: file?.table.headers ?? [],
-            dataRows: file?.table.rows.length ?? 0,
-            changedOutside: !!(file && lastApplied?.file_after && lastApplied.file_after !== file.sha256),
+            size: agenda?.bytes.length ?? file?.size ?? null,
+            sha256: agenda?.sha256 ?? file?.sha256 ?? null,
+            headers: agenda?.table.headers ?? file?.table.headers ?? [],
+            dataRows: agenda?.table.rows.length ?? file?.table.rows.length ?? 0,
+            changedOutside: !!(lastApplied?.file_after && (agenda || file) && lastApplied.file_after !== (agenda?.sha256 ?? file?.sha256)),
           },
           rows: rows.map(publicRow),
           valueChoices: plan.valueChoices,
@@ -1022,6 +1090,7 @@ export class ConnectorService {
             allProblems.length === 0 &&
             fileProblems.length === 0 &&
             !first &&
+            (!incoming || rows.every((r) => r.status === 'unchanged')) &&
             rows.every((r) => !r.op && !r.fileOp && (!r.linkOp || r.linkOp.kind === 'set')) &&
             rows.every((r) => r.status === 'unchanged' || r.status === 'signal' || r.status === 'skip'),
           fingerprint: '',
@@ -1029,6 +1098,7 @@ export class ConnectorService {
       };
     } else {
       const config = cfg.calendar;
+      if (config.direction === 'incoming') throw new PosError('INTERNAL', 'Configuration entrante sans plan.');
       const problems: string[] = [...insideWorkspace];
       if (!writable) problems.push('Ce projet est clôturé ou archivé : il est consultable mais plus modifiable, la synchronisation est impossible.');
       let bytes: Uint8Array | null = null;
@@ -1185,6 +1255,7 @@ export class ConnectorService {
   }
 
   private applyCore(p: ApplyParams, io: ApplyIo): ConnectorSyncDetail {
+    if (io.mode !== 'confirmed' && incomingCalendar(this.config(this.row(p.id)))) throw new PosError('VALIDATION', INCOMING_MANUAL);
     const a = this.analyseFull(p.id, p.choices ?? {}, io.snapshot, this.writeAccount(this.row(p.id), io.mode));
     const pub = a.public;
     if (pub.problems.length) throw new PosError('VALIDATION', 'La synchronisation ne peut pas être appliquée.', pub.problems.map((message) => ({ message })));
@@ -1217,7 +1288,7 @@ export class ConnectorService {
         // Le fichier, en dernier.
         let fileAfter: string | null = null;
         let previousCopy: string | null = null;
-        const rendered = a.sheet ? this.sheetContent(a, rows as PlannedSheetRow[], new Date(stamp)) : null;
+        const rendered = a.sheet && !a.sheet.incomingUids ? this.sheetContent(a, rows as PlannedSheetRow[], new Date(stamp)) : null;
         if (rendered && (rendered.blocked.length || rendered.blockedRows.length)) {
           const sheetName = a.sheet!.file?.workbook?.sheet ?? '';
           throw new PosError('VALIDATION', 'La synchronisation ne peut pas être appliquée.', [
@@ -1230,6 +1301,8 @@ export class ConnectorService {
         }
         const content = a.sheet ? (rendered?.bytes ?? null) : new TextEncoder().encode(a.calendar!.ics(stamp));
         const toWrite = content !== null && (a.calendar ? !pub.nothingToDo : true) ? content : null;
+        // Une source entrante peut changer pendant les écritures du noyau : le dernier contrôle reste dans la transaction.
+        if (a.sheet?.incomingUids && readIncomingCalendar(a.conn.file_path).sha256 !== a.fileSha) throw new PosError('CONFLICT', 'L’agenda a changé pendant la synchronisation : rien n’a été modifié dans le projet.');
         if (io.dryRun) throw new DryRun(toWrite, a, stamp);
         if (toWrite !== null) {
           if (remote) {
@@ -1353,13 +1426,15 @@ export class ConnectorService {
       }
       const base: Record<string, TargetValue> =
         link.kind === 'set' ? link.base : Object.fromEntries(sheet!.config.fields.map((f) => [f.target, itemValue(item, f.target)]));
+      const sourceUid = sheet!.incomingUids && row.fileIndex !== null ? sheet!.incomingUids[row.fileIndex] : undefined;
+      if (sheet!.incomingUids && !sourceUid) throw new PosError('INTERNAL', 'UID absent du lien entrant : synchronisation annulée.');
       this.s.db.run(
         `INSERT INTO connector_links (connection_id, entry_key, item_id, row_key, base, sync_id) VALUES (?, ?, ?, ?, ?, ?)
          ON CONFLICT (connection_id, entry_key) DO UPDATE SET row_key = excluded.row_key, base = excluded.base, sync_id = excluded.sync_id`,
         conn.id,
+        sourceUid ?? item.id,
         item.id,
-        item.id,
-        item.ref,
+        sourceUid ?? item.ref,
         JSON.stringify(base),
         syncId,
       );
