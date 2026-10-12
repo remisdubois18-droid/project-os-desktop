@@ -713,6 +713,51 @@ Premier `npm run verify` post-MC93/94/95 : 5 fichiers, 6 essais en echec (2922 r
 - **Paquet distribu�** (`dist-win-sec01-b.log`) : `Project-OS-Setup-0.8.0.exe` (309,4 Mio) construit ; `check-package` pass� (asar conforme, aucun fichier d'essai, engine sous la borne apr�s filtre `dl/` ajout� dans `electron-builder.yml` � le premier paquet avait �t� **refus�** pour le cache de t�l�chargement embarqu�, preuve d'efficacit� de la garde SEC-H-3). Signature propre : `signAndEditExecutable:false` � d�cision H-10 ouverte (document�e).
 - **REGISTRE_CONSTATS** : ligne SEC-C-9 ajout�e (coffre applicatif / d�clar� / acceptation trac�e).
 
+### CH-96 (SEC-B-15 / SEC-92) livré à `devin/sec-b15`, worktree `sec-b15` (2026-10-12)
+
+- **Décision appliquée** : « on laisse le choix à l'utilisateur, on propose les 3 options » — **aucun code** (défaut,
+  comportement inchangé), **code opt-in par compte**, **politique du poste « code exigé »** (`access_station_settings`,
+  migration `access.0002_station_settings`, donnée propre au poste jamais répliquée).
+- **Backend** : `access/pin.ts` — empreinte scrypt (N = 2^15, r = 8, p = 1, sel 16 o, comparaison `timingSafeEqual`,
+  bornes anti-hostiles façon POSENC) dans le coffre du poste, clé `access/pin.<id du compte>` (identifiant, jamais le
+  nom : homonymes distincts) ; `service.ts` : `assertCodeForSelect` avant tout changement de compte (rien n'est écrit
+  avant une preuve acceptée), `setAccountCode`/`clearAccountCode` (pose libre à la première déclaration ; changement
+  sous `currentSecret` ou capacité « Modifier ou désactiver un compte » — chemin de récupération d'un code oublié,
+  tracé, sans porte dérobée), `setStationPolicy` ; temporisation progressive **en mémoire** (250 ms ×2 par échec,
+  bornée 30 s, table bornée 100 comptes — philosophie CH-95 sans toucher `vault.ts`) ; échecs tracés `access.denied` ;
+  `status` expose `hasCode` (booléen/`null` indéterminé coffre verrouillé) et `requireCode`, jamais de secret.
+- **Contrats/catalogue** : `access.selectAccount` + `secret` optionnel, `access.setAccountCode`/`clearAccountCode`/
+  `setStationPolicy` ; les trois nouvelles méthodes `always` au catalogue (réglages du coffre/du poste, l'épreuve
+  applique elle-même les preuves — borne « always » relevée 57 → 60, motif consigné) ; `isStationEvent` + libellés
+  (`access.account_code_set`/`_cleared`, `access.station_policy_set`) ; méthodes déclarées non captées + paramètres
+  `secret`/`currentSecret` exclus par `SECRET_PARAM` — rien ne transite vers le journal de synchronisation.
+- **Interface** (`MembersPage.tsx`) : dialogue de sélection `required`/`setup-required` (saisie code ou première pose
+  sous politique), dialogue « Mon code… »/« Code… » (poser, changer sous preuve, retirer sous preuve ou par
+  administrateur sans le code — deux étapes, explication du chemin tracé), case « Exiger un code… », badge « code »
+  des comptes, blocage du bouton pendant `retryAfterMs` ; messages : stockage local, jamais dans l'espace, pas de
+  porte dérobée, administrateur tracé ; erreurs via `details.accountCode` ; `vaultLocked` → déverrouillage paresseux
+  existant (aucun repli « sans vérifier »).
+- **Essais** : `tests/unit/access-pin.test.ts` (5 : aller-retour, sel unique, enregistrement illisible/hostile
+  `unreadable`, comparaison) ; `tests/integration/access-pin.test.ts` (9 : défaut inchangé, opt-in, temporisation
+  progressive `throttled`/`retryAfterMs`, empreinte dans le coffre seul — ni espace ni journal —, politique à
+  invitation douce y compris pour le gestionnaire, changement/retrait avec preuves et retrait administrateur tracé,
+  homonymes par identifiant, persistance à la réouverture, coffre indisponible `UNSUPPORTED` / verrouillé
+  `vaultLocked`) ; e2e `tests/e2e/access-code.spec.ts` (application assemblée : pose, épreuve, faux code + tempo,
+  politique → invitation, retrait administrateur, re-pose douce, relance, journal sans code en clair).
+- **Vérifications** (Windows, `ELECTRON_RUN_AS_NODE` retiré) : `npm.cmd run typecheck` 0 erreur (node+web) ;
+  `lint:boundaries` conforme ; vitest : 14/14 nouveaux verts + voisins 95/95 (access unit+intégration, vault,
+  capture-déclarations/précâblage, dispatcher, history-libelles, journal-csv, sec-b17, ux-changement-compte,
+  menu-choix) ; `scripts/build.mjs` OK ; **e2e `access-code` : 1/1 vert (9 s)**.
+- **Corrections en cours de route** : `MembersPage.tsx` avait été écrit en double encodage UTF-8/CP1252 (126 suites
+  mojibake) → réencodé en UTF-8 propre ; conflit de nom `setCode` (état vs action) renommé ; borne « always » 57→60
+  justifiée dans `tests/unit/access.test.ts`.
+- **Limites écrites** : le code protège l'usage dans l'application, pas les fichiers de l'espace (limite d'écran
+  inchangée) ; la réinitialisation par un compte gestionnaire borne la protection à la menace « non-administrateur »
+  (résidu documenté au registre) ; temporisation en mémoire seule (repart à zéro à la fermeture) ; la première pose
+  est libre (déclaration du compte — écrit à l'écran et dans le guide) ; `hasCode: null` = coffre verrouillé.
+- **Reste** : revue indépendante + fusion par la coordination (moment C) ; ligne CH-96 cochée dans FILE_ATTENTE ;
+  registre SEC-B-15 passé à « corrigé » avec résidu documenté ; `vault.ts` non touché (CH-95 en vol).
+
 ### CH-92 (SEC-01, audit d�cisionnel) livr� � `devin/sec-decisions`, worktree `sec-decisions` (2026-11-11)
 
 - **Contenu** : deux documents d'aide � la d�cision, aucun code produit ni test modifi�.

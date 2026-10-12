@@ -58,4 +58,19 @@ export const accessMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'access.0002_station_settings',
+    description: 'Réglages propres au poste du module access (politique « code exigé à la sélection », CH-96)',
+    up(db) {
+      db.exec(`
+        -- Réglages du module propres à ce poste pour cet espace (clé/valeur) : donnée propre au poste, jamais
+        -- répliquée ni sauvegardée au point, jamais un secret (les codes restent dans le coffre du poste).
+        -- Clé 'require_code' : '1' = un code local est exigé pour choisir un compte sur ce poste.
+        CREATE TABLE access_station_settings (
+          key TEXT PRIMARY KEY,
+          value TEXT NOT NULL
+        );
+      `);
+    },
+  },
 ];

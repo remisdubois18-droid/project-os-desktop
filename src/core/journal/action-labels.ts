@@ -88,6 +88,10 @@ export const ACTION_LABELS: Record<string, string> = {
   'security.acl.hardened': 'Droits NTFS durcis',
   'security.acl.unsupported': 'Droits NTFS non appliqués (volume sans ACL)',
   'security.acl.failed': 'Échec du durcissement des droits NTFS',
+  // Codes locaux des comptes et politique du poste (CH-96, SEC-B-15 ; événements propres au poste).
+  'access.account_code_set': 'Code local de compte défini ou changé',
+  'access.account_code_cleared': 'Code local de compte retiré',
+  'access.station_policy_set': 'Exigence de code à la sélection réglée',
   // Modèles d'équipe de l'interface (chantier U, lot U3 ; REP-20261005-1415-U, U-13 (2)).
   'ui.template.published': 'Modèle d’équipe publié',
   'ui.template.retired': 'Modèle d’équipe retiré',
