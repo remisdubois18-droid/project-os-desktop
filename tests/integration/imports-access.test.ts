@@ -1,0 +1,171 @@
+import { cpSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { pilotageSimpleMethod } from '../fixtures/example-methods';
+import * as accessReader from '../../src/backend/modules/imports/access';
+import { testEnv, type TestEnv } from '../helpers/backend';
+const fixtures = resolve('tests/fixtures/imports/access');
+let env: TestEnv, app: BackendApp, projectId: string;
+const mapping = ['title', 'field:debut', 'field:description', 'field:access_montant', 'field:access_actif', 'field:access_octet', 'field:access_precis'];
+const params = (file: string, settings = { sheet: 'Actions', mapping }) => ({ target: { projectId }, typeKey: 'action', sourcePath: join(fixtures, file), settings });
+beforeEach(async () => {
+  env = testEnv(); app = env.makeApp();
+  await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Access fictif' });
+  const method = pilotageSimpleMethod();
+  method.objectTypes.find((t) => t.key === 'action')!.fields.push(
+    { key: 'access_montant', label: 'Montant Access', type: 'number' },
+    { key: 'access_actif', label: 'Actif Access', type: 'boolean' },
+    { key: 'access_octet', label: 'Octet Access', type: 'number' },
+    { key: 'access_precis', label: 'Précis Access', type: 'text' },
+  );
+  await app.call('methods.importDefinition', { definition: method });
+  projectId = (await app.call('projects.create', { name: 'Tables Access', methodKey: method.key })).id;
+});
+afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); env.cleanup(); });
+
+describe('real MDB/ACCDB via Java and the guarded API', () => {
+  it('capability verifies Java and both binary formats with the real component', async () => {
+    const s = await app.call('imports.accessStatus', { refresh: true });
+    expect(s.state, s.message).toBe('available'); expect(s.component).toMatchObject({ protocol: 1, engineVersion: '5.0.3' });
+    expect(Number(s.runtime!.version.split('.')[0])).toBeGreaterThanOrEqual(21);
+  });
+  it.each(['V2000.mdb', 'V2003.mdb', 'V2007.accdb', 'V2010.accdb', 'V2019.accdb'])('%s: preview, typed values, original source, transaction and revert (formats:accdb:import)', async (file) => {
+    const p = params(file), original = readFileSync(p.sourcePath);
+    const preview = await app.call('imports.preview', p);
+    expect(preview.problems).toEqual([]); expect(preview.source).toMatchObject({ format: 'accdb', dataRows: 3, sheet: 'Actions' });
+    expect(preview.source.sheets).toEqual(expect.arrayContaining(['Actions', 'Autre table']));
+    expect(preview.source.sheets).not.toContain('Source externe');
+    expect(preview.source.access!.diagnostics).toContainEqual(expect.objectContaining({ code: 'EXTERNAL_TABLE' }));
+    expect(preview.rows[1]!.cells.find((c) => c.target === 'field:description')?.sourceKind).toBe('null');
+    expect(await app.call('items.list', { projectId })).toEqual([]);
+    const batch = await app.call('imports.execute', { ...p, fingerprint: preview.fingerprint });
+    expect(batch.counts).toMatchObject({ created: 3, error: 0 });
+    const items = await app.call('items.list', { projectId });
+    expect(items.find((i) => i.title === 'Été 漢字 😀')).toMatchObject({ fields: { debut: '2024-02-29', description: 'Deux lignes\nFictives', access_montant: 1234.5678, access_actif: true, access_octet: 255, access_precis: '12345678901234567890.12345678' }, origin: { kind: 'import' } });
+    expect(items.find((i) => i.title === 'Note absente')).toMatchObject({ fields: { access_montant: 0, access_actif: false, access_octet: 128 } });
+    expect(readFileSync(p.sourcePath)).toEqual(original);
+    expect(readFileSync(join(app.requireSession().info.directory, batch.storedPath!))).toEqual(original);
+    const history = app.requireSession().db.get<{ data: string }>("SELECT data FROM events WHERE entity_kind = 'import' AND entity_id = ?", batch.id);
+    expect(JSON.parse(history!.data).access).toMatchObject(preview.source.access!);
+    await app.call('imports.revert', { id: batch.id, reason: 'Retour arrière du témoin Access' });
+    expect(await app.call('items.list', { projectId })).toEqual([]);
+  });
+  it('selects another table; a linked table cannot be selected', async () => {
+    const p = params('V2010.accdb', { sheet: 'Autre table', mapping: ['title'] });
+    const preview = await app.call('imports.preview', p); expect(preview.problems).toEqual([]);
+    expect(preview.rows.map((r) => r.title)).toEqual(['Table secondaire']);
+    await expect(app.call('imports.preview', { ...p, settings: { ...p.settings, sheet: 'Source externe' } })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(await app.call('items.list', { projectId })).toEqual([]);
+  });
+  it('mapped empty/space/precision/time/complex values block the whole import; explicit exclusions succeed', async () => {
+    const p = params('losses.accdb', { sheet: 'Pertes', mapping: ['title', 'field:description', 'field:access_montant', 'field:access_octet', 'field:debut', 'field:access_precis', '', '', '', ''] });
+    const preview = await app.call('imports.preview', p);
+    expect(preview.source.access!.diagnostics.map((d) => d.code)).toEqual(expect.arrayContaining(['EMPTY_TEXT_LOSS', 'WHITESPACE_LOSS', 'NUMERIC_PRECISION_LOSS', 'DATETIME_LOSS', 'UNSUPPORTED_COLUMN']));
+    await expect(app.call('imports.execute', { ...p, fingerprint: preview.fingerprint })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(await app.call('items.list', { projectId })).toEqual([]);
+    const exclude = { ...p, settings: { sheet: 'Pertes', mapping: ['title', '', '', '', '', '', '', '', '', ''] } };
+    const allowed = await app.call('imports.preview', exclude); expect(allowed.problems).toEqual([]);
+    expect((await app.call('imports.execute', { ...exclude, fingerprint: allowed.fingerprint })).counts.created).toBe(3);
+  });
+  it('does not silently exclude unmatched columns before a mapping decision', async () => {
+    const p = { ...params('V2010.accdb'), settings: { sheet: 'Actions' } };
+    const preview = await app.call('imports.preview', p);
+    expect(preview.source.access!.diagnostics.some((d) => d.code === 'EXCLUSION_REQUIRED')).toBe(true);
+    await expect(app.call('imports.execute', { ...p, fingerprint: preview.fingerprint })).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+  it('NULL leaves an existing field unchanged and revert restores updates', async () => {
+    const item = await app.call('items.create', { projectId, typeKey: 'action', title: 'Note absente', fields: { description: 'À garder', access_octet: 12 } });
+    const p = params('V2010.accdb'), preview = await app.call('imports.preview', p);
+    const batch = await app.call('imports.execute', { ...p, fingerprint: preview.fingerprint });
+    expect((await app.call('items.get', { id: item.id })).fields).toMatchObject({ description: 'À garder', access_octet: 128 });
+    await app.call('imports.revert', { id: batch.id, reason: 'Annuler la mise à jour' });
+    expect((await app.call('items.get', { id: item.id })).fields).toMatchObject({ description: 'À garder', access_octet: 12 });
+  });
+  it('source changed after preview requires a fresh confirmation', async () => {
+    const file = join(env.root, 'source.accdb'); cpSync(join(fixtures, 'V2010.accdb'), file);
+    const p = { ...params('V2010.accdb'), sourcePath: file }, preview = await app.call('imports.preview', p);
+    cpSync(join(fixtures, 'V2019.accdb'), file);
+    await expect(app.call('imports.execute', { ...p, fingerprint: preview.fingerprint })).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect(await app.call('items.list', { projectId })).toEqual([]);
+  });
+  it.each(['truncated.accdb', 'too-many.accdb'])('%s refuses without a partial batch', async (file) => {
+    await expect(app.call('imports.preview', params(file, { sheet: file.startsWith('too') ? 'Trop' : 'Actions', mapping: ['title'] }))).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(await app.call('items.list', { projectId })).toEqual([]); expect(await app.call('imports.list', { projectId })).toEqual([]);
+  });
+  it('missing Java and a modified engine have explicit unavailable diagnostics', async () => {
+    vi.stubEnv('PROJECT_OS_ACCESS_JAVA', 'none');
+    expect((await app.call('imports.accessStatus', {})).state).toBe('missing');
+    await expect(app.call('imports.preview', params('V2010.accdb'))).rejects.toMatchObject({ code: 'UNSUPPORTED' });
+    vi.unstubAllEnvs(); const dir = join(env.root, 'component'); cpSync(resolve('build/access'), dir, { recursive: true });
+    writeFileSync(join(dir, 'jackcess-5.0.3.jar'), 'modified'); vi.stubEnv('PROJECT_OS_ACCESS_DIR', dir);
+    const status = await app.call('imports.accessStatus', { refresh: true }); expect(status.state).toBe('incomplete'); expect(status.message).toContain('empreinte');
+    expect(await app.call('items.list', { projectId })).toEqual([]);
+  });
+  it('late failure rolls back items, history, batch and retained source together', async () => {
+    const p = params('V2010.accdb'), preview = await app.call('imports.preview', p), session = app.requireSession();
+    const record = session.record.bind(session);
+    vi.spyOn(session, 'record').mockImplementation((event) => {
+      if (event.entityKind === 'import') throw new Error('Panne fictive après les écritures du lot');
+      return record(event);
+    });
+    await expect(app.call('imports.execute', { ...p, fingerprint: preview.fingerprint })).rejects.toMatchObject({ code: 'INTERNAL' });
+    expect(await app.call('items.list', { projectId })).toEqual([]); expect(await app.call('imports.list', { projectId })).toEqual([]);
+    const imports = join(session.info.directory, 'files', 'imports');
+    expect(existsSync(imports) ? readdirSync(imports) : []).toEqual([]);
+  });
+  it('read permission is checked before preview and write permission before execute', async () => {
+    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
+    const reader = await app.call('access.createAccount', { name: 'Lecteur Access' });
+    const role = await app.call('access.createRole', { name: 'Lecture', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }] });
+    await app.call('access.assign', { accountId: reader.id, roleId: role.id, scope: { kind: 'workspace' } });
+    await app.call('access.selectAccount', { accountId: reader.id });
+    const p = params('V2010.accdb'), preview = await app.call('imports.preview', p);
+    await expect(app.call('imports.execute', { ...p, fingerprint: preview.fingerprint })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await app.call('access.selectAccount', { accountId: owner.id });
+    const noRights = await app.call('access.createAccount', { name: 'Sans accès' });
+    await app.call('access.selectAccount', { accountId: noRights.id });
+    const read = vi.spyOn(accessReader, 'readAccess');
+    await expect(app.call('imports.preview', p)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(read).not.toHaveBeenCalled();
+    await app.call('access.selectAccount', { accountId: owner.id });
+    expect(await app.call('items.list', { projectId })).toEqual([]);
+  });
+  it('a workspace closed while the actual reader runs cannot receive results or writes', async () => {
+    const original = accessReader.readAccess;
+    let release!: () => void, entered!: () => void;
+    const pending = new Promise<void>((r) => { release = r; });
+    const started = new Promise<void>((r) => { entered = r; });
+    vi.spyOn(accessReader, 'readAccess').mockImplementation(async (...args) => {
+      const actual = await original(...args); entered(); await pending; return actual;
+    });
+    const preview = app.call('imports.preview', params('V2010.accdb'));
+    await started; await app.call('workspace.close'); release();
+    await expect(preview).rejects.toMatchObject({ code: 'CONFLICT' });
+  });
+
+  it('reads the private snapshot even when the original changes before Java runs', async () => {
+    const file = join(env.root, 'concurrent.accdb'); cpSync(join(fixtures, 'V2010.accdb'), file);
+    const original = accessReader.readAccess;
+    vi.spyOn(accessReader, 'readAccess').mockImplementationOnce(async (...args) => {
+      cpSync(join(fixtures, 'V2019.accdb'), file);
+      return original(...args);
+    });
+    const p = { ...params('V2010.accdb'), sourcePath: file };
+    const preview = await app.call('imports.preview', p);
+    expect(preview.source.access?.fileFormat).toBe('V2010');
+    await expect(app.call('imports.execute', { ...p, fingerprint: preview.fingerprint })).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect(await app.call('items.list', { projectId })).toEqual([]);
+  });
+  it('ambient JVM options cannot enable linked databases or inject a Java agent', async () => {
+    vi.stubEnv('JAVA_TOOL_OPTIONS', '-javaagent:/does-not-exist/injected.jar');
+    vi.stubEnv('JDK_JAVA_OPTIONS', '-Dcom.healthmarketscience.jackcess.allowLinkResolution=true');
+    vi.stubEnv('_JAVA_OPTIONS', '-Xmx1m');
+    vi.stubEnv('CLASSPATH', '/does-not-exist');
+    const status = await app.call('imports.accessStatus', { refresh: true });
+    expect(status.state, status.message).toBe('available');
+    const preview = await app.call('imports.preview', params('V2010.accdb'));
+    expect(preview.problems).toEqual([]); expect(preview.source.sheets).not.toContain('Source externe');
+  });
+
+});

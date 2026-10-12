@@ -104,3 +104,90 @@ La sélection de table utilise sheets/sheet. Le contrat ajoute source.access et
 sourceKind facultatifs aux cellules, plus imports.accessStatus pour la capacité
 réelle du composant (lecture imports sur au moins une portée). Aucun support Windows déclaré sans recette.
 Attribution/revue A/B avant code ; intégration après revue indépendante et verify.
+
+### Livraison Access locale — 12 octobre 2026
+
+Attribution A/B confirmée par COORD avant réalisation ; les trois tests Access ont
+été cédés explicitement par R. Les contrats, le lanceur de processus et la
+préparation du composant restent livrés par COORD. La passerelle Java et le
+générateur de corpus sont livrés séparément dans `1e94791c` ; le présent lot
+ajoute le lecteur backend, le contrôle typé du résultat, le raccordement au plan
+d’import existant et le parcours de sélection de table et de correspondances.
+
+- Le composant facultatif préparé est constitué de Jackcess 5.0.3 Apache-2.0, de
+  la passerelle et du manifeste de protocole 1. Java 21 minimum est requis. Les
+  empreintes des deux JAR sont relues et leurs octets vérifiés copiés dans un
+  répertoire privé ; aucune installation ni aucun téléchargement à l’import.
+  La capacité affichée repose sur la création et la relecture de témoins MDB et
+  ACCDB privés. Les options JVM injectables par l’environnement sont retirées.
+- L’original est lu par descripteur avec allocation bornée, puis la copie privée
+  est ouverte en lecture seule. Tables liées/ODBC et expressions ne sont pas
+  ouvertes/évaluées. Seules les colonnes locales primitives sélectionnées sont
+  chargées ; les valeurs complexes, OLE, pièces jointes, calculs et hyperliens
+  restent exclues de la projection. Le JSON UTF-8, le protocole, les ordinaux,
+  la largeur des lignes et les types sont validés avant le plan d’import.
+- Limites appliquées : source 10 Mio, 5 000 lignes, 500 colonnes/tables, cellule
+  1 048 576 caractères, sortie 64 Mio ; JVM 128 Mio, délai 30 secondes, diagnostics
+  16 Kio par flux. Le lanceur commun arrête le processus au dépassement. Les
+  fichiers privés sont supprimés après lecture ou échec.
+- NULL reste distinct du texte vide et des espaces dans l’aperçu. Une valeur
+  perdant sa précision numérique, son heure, son texte vide ou ses espaces
+  bloque tout l’import si la colonne est mappée. Les exclusions doivent être
+  confirmées explicitement dans les correspondances ; aucun élargissement des
+  règles CSV ou de `FieldValues`. NULL conserve la règle existante : absence de
+  valeur, sans effacer un champ déjà renseigné.
+- Après lecture asynchrone, espace et acteur actifs sont revérifiés. Les droits,
+  l’empreinte de confirmation, la transaction, la compensation de fichiers,
+  l’original conservé, la provenance du composant et l’annulation du lot
+  réutilisent le pipeline existant. L’import sur nouveau projet reste sans effet
+  avant confirmation.
+
+#### Preuves exécutées
+
+Commandes et sorties complètes conservées dans
+`/workspace/corrections-project-os-2026-10-12/preuves/` ; aucun test ignoré :
+
+| Preuve | Résultat |
+|---|---|
+| `access-corpus-generate` | génération Java réelle MDB V2000/V2003 et ACCDB V2007/V2010/V2019, lien externe témoin positivement résolu par le générateur |
+| `access-delivery-tests` | 83 tests réussis : 36 Access unitaires/API réels et 47 imports existants, après les derniers contrôles de protocole et préparation officielle |
+| `access-reprise-finale` (COORD) | les 36 tests Access réussissent à nouveau sur les fichiers livrés |
+| `access-build` | construction Electron/renderer réussie |
+| `access-electron` | 1 parcours Electron réel réussi : composant disponible, table choisie, NULL/décimal exact visibles, exclusions, aperçu sans écriture, import de 3 lignes par UI, annulation vérifiée par API du même Electron |
+| `access-prepare-component` | script officiel de préparation réussi, témoins MDB/ACCDB relus |
+| `access-boundaries` | contrôle des frontières réussi |
+| `access-scope-data` | contrôle statique DATA : aucun chevauchement trouvé, aucun blocage ; cession exacte des tests documentée malgré les motifs génériques de R |
+| `access-types-node`, `access-types-web` | échec sur les contrats du connecteur calendrier entrant présents dans cette base ; aucun diagnostic dans les fichiers Access, correction/integration confiée à COORD/FORMATS |
+
+Les tests API exécutent le vrai moteur Java sur les cinq formats du corpus et
+vérifient import, source conservée octet pour octet, provenance et annulation.
+Ils couvrent notamment refus du lien externe, texte vide/espaces, décimal28 et
+BigInt hors précision, types complexes, date fractionnaire, sélection de table,
+NULL sur mise à jour, source changée entre aperçu et confirmation, copie privée
+stable, JVM environnement neutralisé, corruption, dépassement de lignes,
+composant absent/empreinte incorrecte, droits, fermeture d’espace pendant lecture
+et erreur tardive avec rollback SQL/compensation des fichiers. Capture Electron :
+`test-results/screens/access-apercu-table.png` (copie dans les captures de B).
+
+Le premier passage élargi `access-regressions` conservé montre 80 réussites et
+1 échec d’assertion sur le message interne de l’erreur tardive : le dispatcher
+retourne légitimement `INTERNAL` sans exposer le message simulé. L’attente a été
+alignée sur ce contrat, en conservant les assertions de rollback et de fichiers ;
+les passages suivants réussissent. `access-scope` utilisait un identifiant de
+chantier incorrect ; la commande corrigée `access-scope-data` utilise `DATA`.
+
+#### Limites constatées
+
+Validation locale Linux/Java 21 ; aucune recette Microsoft Access Windows,
+SMB/UNC ou base réellement chiffrée n’est revendiquée. Les bases sont fictives,
+produites et relues par Jackcess ; leurs contenus sont reproductibles, mais les
+horodatages internes et le chemin absolu du témoin lié empêchent de promettre des
+binaires identiques. Pas de prise en charge des formulaires, macros, requêtes,
+états ou types complexes ; leur conversion n’est pas simulée. La réussite du
+corpus ne démontre pas la lecture de toutes les variantes historiques Access.
+Le typage global et la campagne sur produit assemblé restent à vérifier par
+COORD après intégration des autres lots. Le parcours Electron précède uniquement
+les dernières protections backend de lecture bornée/protocole, couvertes par les
+83 tests finaux ; sa capture ne constitue pas une preuve Windows ni une nouvelle
+campagne e2e assemblée. Revue indépendante en cours ; ce statut reste une
+livraison locale, sans publication et sans clôture globale de FONC-002.
