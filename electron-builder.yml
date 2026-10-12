@@ -25,6 +25,16 @@ extraResources:
       - '!dl/**'
   - from: dist/stt-worker.js
     to: engine/stt-worker.js
+  # Composant facultatif préparé par npm run prepare:access ; Java installé séparément.
+  # Seuls le moteur, la passerelle et leurs avis sont livrés, aucun corpus de bases.
+  - from: build/access
+    to: access
+    filter:
+      - jackcess-5.0.3.jar
+      - project-os-access.jar
+      - component.json
+      - LICENSE-2.0.txt
+      - THIRD_PARTY_NOTICES.txt
 # Aucune publication ni fichier de mise à jour (latest.yml) : pas de mise à jour automatique (aucune dépendance à un
 # serveur). La construction ne dépend donc plus des métadonnées git (copie de travail liée, archive ZIP des sources).
 publish: null

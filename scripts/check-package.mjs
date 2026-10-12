@@ -15,7 +15,7 @@
 // `tests/unit/dist-dossier-perime.test.ts` (MC26-COORD-P-13).
 // Usage : node scripts/check-package.mjs [dossier-dépaqueté…] (par défaut : `release/*-unpacked`). Sortie 1 si refus.
 import { createHash } from 'node:crypto';
-import { existsSync, openSync, readFileSync, readSync, closeSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, openSync, readFileSync, readSync, closeSync, readdirSync, realpathSync, statSync, lstatSync } from 'node:fs';
 import { basename, join, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -148,6 +148,34 @@ export function inspectUnpacked(dir, prints) {
   // que s'il contient un `resources/engine`.
   const win = readdirSync(dir).some((n) => n.toLowerCase().endsWith('.exe'));
   problems.push(...inspectExtraResources(dir, { win, required: win || basename(dir).endsWith('-unpacked') }));
+  problems.push(...inspectAccessComponent(join(dir, 'resources', 'access')));
+  return problems;
+}
+
+/** Composant Access facultatif : absent = capacité indisponible ; présent = complet et vérifié. */
+export function inspectAccessComponent(dir, required = false) {
+  if (!existsSync(dir)) return required ? ['access : composant absent.'] : [];
+  if (!lstatSync(dir).isDirectory() || lstatSync(dir).isSymbolicLink()) return ['access : dossier ordinaire attendu.'];
+  const files = ['jackcess-5.0.3.jar', 'project-os-access.jar', 'component.json', 'LICENSE-2.0.txt', 'THIRD_PARTY_NOTICES.txt'];
+  const problems = [];
+  for (const name of readdirSync(dir)) if (!files.includes(name)) problems.push(`access/${name} : entrée inattendue.`);
+  for (const name of files) {
+    const path = join(dir, name);
+    if (!existsSync(path) || !lstatSync(path).isFile() || lstatSync(path).isSymbolicLink()) problems.push(`access/${name} : fichier ordinaire absent.`);
+    else if (statSync(path).size === 0 || statSync(path).size > (name.endsWith('.jar') ? 2_000_000 : 100_000)) problems.push(`access/${name} : taille invalide.`);
+  }
+  if (problems.length) return problems;
+  let manifest;
+  try { manifest = JSON.parse(readFileSync(join(dir, 'component.json'), 'utf8')); }
+  catch { return ['access/component.json : manifeste illisible.']; }
+  const engineHash = 'e2b74b2b5bec1a0bef7673161660a6d85ed52f2815fbc51a80ed1a66ec06b6af';
+  if (!manifest || manifest.protocol !== 1 || manifest.engineVersion !== '5.0.3' || manifest.javaMin !== 21 || manifest.engineSha256 !== engineHash || !/^[a-f0-9]{64}$/.test(manifest.bridgeSha256 ?? '')) return ['access/component.json : identité de composant invalide.'];
+  if (sha256(readFileSync(join(dir, files[0]))) !== engineHash) problems.push('access : empreinte Jackcess incorrecte.');
+  if (sha256(readFileSync(join(dir, files[1]))) !== manifest.bridgeSha256) problems.push('access : empreinte de passerelle incorrecte.');
+  const license = readFileSync(join(dir, 'LICENSE-2.0.txt'), 'utf8');
+  const notices = readFileSync(join(dir, 'THIRD_PARTY_NOTICES.txt'), 'utf8');
+  if (!license.includes('Version 2.0, January 2004') || !license.includes('END OF TERMS AND CONDITIONS')) problems.push('access : texte Apache-2.0 incomplet.');
+  if (!notices.includes('Jackcess 5.0.3') || !notices.includes('Health Market Science') || !notices.includes('James Ahlborn') || !notices.includes('Markus Spann')) problems.push('access : avis Jackcess incomplets.');
   return problems;
 }
 
