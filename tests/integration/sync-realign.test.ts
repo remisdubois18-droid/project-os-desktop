@@ -24,7 +24,13 @@ import { cpSync, existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from
 import { createServer, request as httpRequest, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as fs from 'node:fs';
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs')>();
+  return { ...actual, renameSync: vi.fn(actual.renameSync) };
+});
+const nativeFs = await vi.importActual<typeof import('node:fs')>('node:fs');
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { newId } from '../../src/core/domain/ids';
@@ -807,11 +813,22 @@ describe('R-48 lot L2-g : interruption, reprise, idempotence, concordance borné
     const pdb = new SqliteDb(join(prep, 'workspace.sqlite'));
     pdb.run(`INSERT INTO sync_state (key, value) VALUES (?, '7')`, REALIGN_PREPARED_KEY);
     rmSync(dir, { recursive: true });
-    expect(() => recoverRealignResidues(dir)).toThrow();
-    expect(existsSync(prep)).toBe(true);
-    expect(pdb.get<{ value: string }>(`SELECT value FROM sync_state WHERE key = ?`, REALIGN_PREPARED_KEY)?.value).toBe('7');
+    // POSIX autorise ce renommage malgré le handle ouvert : injecter le refus du système, à la frontière FS.
+    // Sous Windows, garder l’épreuve du verrou réel ; aucune exception attendue n’est supprimée.
+    const realRename = nativeFs.renameSync;
+    const renameFailure = process.platform === 'win32' ? null : vi.mocked(fs.renameSync).mockImplementation((from, to) => {
+      if (String(from) === prep && String(to) === dir) throw Object.assign(new Error('Renommage bloqué (fixture POSIX)'), { code: 'EPERM' });
+      return realRename(from, to);
+    });
+    try {
+      expect(() => recoverRealignResidues(dir)).toThrow();
+      expect(existsSync(prep)).toBe(true);
+      expect(pdb.get<{ value: string }>(`SELECT value FROM sync_state WHERE key = ?`, REALIGN_PREPARED_KEY)?.value).toBe('7');
+    } finally {
+      renameFailure?.mockImplementation(realRename);
+      pdb.close();
+    }
     // Verrou levé : la reprise suivante promeut la copie et consomme la marque dans la copie promue.
-    pdb.close();
     expect(recoverRealignResidues(dir)).toBe('restored');
     expect(existsSync(prep)).toBe(false);
     const promoted = new SqliteDb(join(dir, 'workspace.sqlite'));

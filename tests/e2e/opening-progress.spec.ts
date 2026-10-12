@@ -9,7 +9,7 @@ import { expect, test } from '@playwright/test';
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { launch, sandbox, shot } from './app';
+import { ensureTestVault, launch, sandbox, shot } from './app';
 
 const MIGRATION = 'portfolio.0001_capacities';
 
@@ -33,6 +33,12 @@ test('mise à jour d’un espace à l’ouverture : progression, annulation sans
   await page.getByLabel('Dossier de l’espace').fill(dir);
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Ancien espace');
+  await ensureTestVault(page);
+  const appVault = await page.evaluate(async () => {
+    const r = await (globalThis as unknown as { projectOs: import('../../src/core/contracts/bridge').ProjectOsBridge }).projectOs.invoke('vault.status', undefined);
+    if (!r.ok) throw new Error(r.error.message);
+    return (r.data as { status: string }).status === 'app-vault-unlocked';
+  });
   await app.close();
 
   const db = new DatabaseSync(join(dir, 'workspace.sqlite'));
@@ -46,6 +52,15 @@ test('mise à jour d’un espace à l’ouverture : progression, annulation sans
   // Réouverture au démarrage : écran de mise à jour, progression, annulation.
   ({ app, page } = await launch(s));
   const overlay = page.locator('[data-opening]');
+  if (appVault) {
+    // La sauvegarde de migration requiert la clé : un coffre applicatif reste verrouillé au redémarrage.
+    // Éprouver ce refus, puis le même parcours de progression/annulation après déverrouillage explicite.
+    await expect(page.getByRole('alert')).toContainText('coffre');
+    expect(pendingMigrationPresent(dir)).toBe(false);
+    expect(existsSync(join(dir, 'files', 'backup'))).toBe(false);
+    await ensureTestVault(page);
+    await page.locator('.recent-open', { hasText: 'Ancien espace' }).click();
+  }
   await expect(overlay).toBeVisible();
   await expect(overlay.getByRole('dialog', { name: 'Mise à jour de l’espace' })).toBeVisible();
   await expect(overlay).toContainText(dir);
@@ -54,7 +69,8 @@ test('mise à jour d’un espace à l’ouverture : progression, annulation sans
   await shot(page, 'ec25-mise-a-jour-espace');
   await overlay.getByRole('button', { name: 'Annuler l’ouverture' }).click();
   await expect(overlay).toHaveCount(0);
-  await expect(page.locator('[data-startup-cancelled]')).toContainText('Réouverture du dernier espace annulée à votre demande');
+  if (appVault) await expect(page.getByRole('status').filter({ hasText: 'Ouverture annulée à votre demande' })).toBeVisible();
+  else await expect(page.locator('[data-startup-cancelled]')).toContainText('Réouverture du dernier espace annulée à votre demande');
   await shot(page, 'ec25-reouverture-annulee');
   expect(existsSync(join(dir, 'files', 'backup'))).toBe(false);
   expect(existsSync(join(dir, '.project-os.lock'))).toBe(false);

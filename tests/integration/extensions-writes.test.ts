@@ -31,10 +31,12 @@ let p2: string;
 let action1: string;
 let action2: string;
 let decision1: string;
+let fixtureTime: number | null;
 
 beforeEach(async () => {
   env = testEnv();
-  app = env.makeApp();
+  fixtureTime = null;
+  app = env.makeApp({ clock: () => new Date(fixtureTime ?? Date.now()) });
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'espace'), name: 'Espace' });
   p1 = (await app.call('projects.create', { name: 'Projet 1', methodKey: 'builtin.simple' })).id;
   p2 = (await app.call('projects.create', { name: 'Projet 2', methodKey: 'builtin.simple' })).id;
@@ -75,7 +77,7 @@ const insertNetworkGrant = (id = 'net-force') => {
   db.run(
     "INSERT INTO extension_grants (id, extension_id, permission, scope, version, granted_at, granted_by, hosts) SELECT ?, extension_id, 'network.hosts', scope, version, ?, granted_by, ? FROM extension_grants WHERE id = ?",
     id,
-    new Date().toISOString(),
+    app.requireSession().now(),
     JSON.stringify([{ origin: 'https://api.exemple.org', local: false }]),
     w,
   );
@@ -707,6 +709,9 @@ describe('avertissement au moment des écritures (décision R-36 du propriétair
   });
 
   it('E4 (LN5-2, réaligné CH-86) : accord réseau posé puis retiré — rien d’appliqué tant qu’il est en vigueur', async () => {
+    // Événements séquentiels de la fixture à des millisecondes distinctes : un accord injecté après la fin
+    // d’une exécution ne doit pas porter exactement le même horodatage que cette fin.
+    fixtureTime = Date.now();
     // Avant : « déclaré non accordé / accordé / retiré » via un manifeste déclarant les deux permissions — combinaison
     // désormais refusée à l'inspection. L'accord réseau est posé en base (version installée avant la règle) puis retiré.
     await install(apply(), all);
@@ -719,11 +724,15 @@ describe('avertissement au moment des écritures (décision R-36 du propriétair
     let done = await once();
     expect((done.result as { u: Reply }).u).toMatchObject({ ok: true, data: { status: 'accepted' } });
     expect(done.run.appliedWrites).toMatchObject({ count: 1, networkOrigins: [] });
+    fixtureTime++;
     insertNetworkGrant('net-force');
+    fixtureTime++;
     done = await once();
     expect((done.result as { u: Reply }).u).toMatchObject({ ok: true, data: { status: 'pending', pendingReason: 'confirmation_required' } });
     expect(done.run.appliedWrites).toBeNull();
+    fixtureTime++;
     await app.call('extensions.revoke', { id: ID, grantId: 'net-force' });
+    fixtureTime++;
     done = await once();
     expect((done.result as { u: Reply }).u).toMatchObject({ ok: true, data: { status: 'accepted' } });
     expect(done.run.appliedWrites).toMatchObject({ count: 1, networkOrigins: [] });
