@@ -24,8 +24,8 @@
  * vues scoppées (`scopedSecrets`) la capturent et restent valides quand le coffre actif change en cours
  * de session — chaque appel est routé vers le coffre courant.
  */
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
 import type { VaultApi, VaultStatus, VaultStatusInfo } from '../../core/contracts/api/vault';
 import { PosError } from '../../core/contracts/errors';
@@ -90,6 +90,17 @@ const unlockDelayedError = (retryAfterMs: number) =>
     `Trop de tentatives de déverrouillage rapprochées : patientez encore ${Math.max(1, Math.ceil(retryAfterMs / 1000))} s avant de réessayer.`,
     { retryAfterMs },
   );
+
+/**
+ * Clé de secret masquée pour erreurs et journal (CH-101) : le module reste lisible et les deux
+ * premiers caractères du nom aident à reconnaître l'entrée, mais la clé complète — qui peut porter
+ * un identifiant de compte ou de connexion — n'est jamais rendue (`providers/op***`).
+ */
+const maskSecretKey = (key: string): string => {
+  const slash = key.indexOf('/');
+  if (slash < 0) return '***';
+  return `${key.slice(0, slash + 1)}${key.slice(slash + 1, slash + 3)}***`;
+};
 
 /* ------------------------------------------------------------------ coffre applicatif (.posvault) */
 
@@ -361,6 +372,12 @@ export interface VaultManagerOptions {
   settingsDir: string;
   /** Coffre du système (safeStorage ou équivalent de test) : le « trousseau OS » de l'interface. */
   osStore: SecretStore;
+  /**
+   * Magasin-fichier historique `secrets.json` (repli fichier / trousseau dégradé `basic_text`) :
+   * source de la migration guidée `vault.migrateSecrets` (CH-101). Optionnel ; à défaut, `osStore`
+   * est repris quand c'en est un (`FileSecretStore`) — le câblage ordinaire de `main.ts`.
+   */
+  legacyStore?: FileSecretStore;
   clock?: Clock;
 }
 
@@ -370,12 +387,14 @@ export class VaultManager {
   private readonly configFile: string;
   private readonly plaintext: FileSecretStore;
   private readonly refused = refusedSecrets();
+  private readonly legacy: FileSecretStore | null;
   private config: VaultConfig;
   private appVault: AppVaultSecretStore | null = null;
 
   constructor(private readonly opts: VaultManagerOptions) {
     this.configFile = join(opts.settingsDir, VAULT_CONFIG_FILE);
     this.plaintext = new FileSecretStore(join(opts.settingsDir, PLAINTEXT_SECRETS_FILE), plaintextCipher());
+    this.legacy = opts.legacyStore ?? (opts.osStore instanceof FileSecretStore ? opts.osStore : null);
     this.config = this.loadConfig();
     if (this.config.vault !== null) this.appVault = this.newAppVault(this.config.vault.path);
     this.store = new DelegatingSecretStore(this.activeStore());
@@ -446,6 +465,12 @@ export class VaultManager {
     } catch {
       plaintextKeys = -1; // fichier en clair illisible : signalé par la valeur sentinelle, jamais relu comme vide.
     }
+    let legacyKeys: number;
+    try {
+      legacyKeys = this.legacy?.keys().length ?? 0;
+    } catch {
+      legacyKeys = -1; // fichier historique illisible : même sentinelle que `plaintextKeys`.
+    }
     return {
       status,
       osKeyring: this.opts.osStore.available(),
@@ -453,6 +478,7 @@ export class VaultManager {
       vaultExists: this.appVault?.exists() ?? false,
       riskAcceptedAt: this.config.risk?.acceptedAt ?? null,
       plaintextKeys,
+      legacyKeys,
     };
   }
 
@@ -592,6 +618,96 @@ export class VaultManager {
     return done;
   }
 
+  /**
+   * Migration guidée `secrets.json` → coffre applicatif déverrouillé (CH-101 ; lève la limite CH-87
+   * « `secrets.json` existant n'est pas migré automatiquement » — la bascule reste **consentie**,
+   * jamais silencieuse : l'appel vient de l'invitation du panneau du coffre).
+   *
+   * Chaque entrée est lue par `readForMigration` (déchiffrement tenté même sous chiffrement déclaré
+   * indisponible — `basic_text` déchiffre encore), copiée dans le coffre **puis relue pour
+   * vérification**, et retirée du fichier seulement après écriture confirmée ; les clés sont gardées
+   * telles quelles. Avant la première suppression, le fichier entier est sauvegardé à côté
+   * (`secrets.json.migrated-*.bak` — jamais relu par l'application).
+   *
+   * Échec partiel : les entrées déjà basculées restent dans le coffre, les autres en place dans le
+   * fichier, et l'erreur `INTERNAL` dit combien ont migré (`details.migratedKeys`, `remainingKeys`,
+   * `failedKeys` **masquées**, `backupFile`). Un coffre en défaut interrompt la boucle (les entrées
+   * restantes sont comptées conservées) ; une entrée indéchiffrable n'arrête pas les suivantes.
+   */
+  migrateSecrets(): { status: VaultStatusInfo; migratedKeys: number; remainingKeys: number; backupFile: string | null } {
+    if (this.appVault === null) {
+      throw new PosError('VALIDATION', 'Aucun coffre applicatif n’est déclaré : la migration demande un coffre « .posvault » cible, créé ou déclaré puis déverrouillé.');
+    }
+    if (this.appVault.locked) throw vaultLockedError();
+    const legacy = this.legacy;
+    const keys = legacy?.keys() ?? []; // fichier illisible : l'erreur remonte, rien n'est touché.
+    if (legacy === null || keys.length === 0) {
+      return { status: { ...this.status(), migratedKeys: 0, remainingKeys: 0 }, migratedKeys: 0, remainingKeys: 0, backupFile: null };
+    }
+    if (!this.appVault.exists()) {
+      throw new PosError('NOT_FOUND', 'Le fichier du coffre déclaré est introuvable : rien n’a été migré et « secrets.json » est intact.', { path: this.appVault.file });
+    }
+    // Copie de sécurité du fichier d'origine AVANT toute suppression : en cas d'échec partiel ou de
+    // regret, les valeurs chiffrées d'origine restent récupérables à la main (jamais relues ici).
+    const backupFile = this.backupLegacyFile(legacy.file);
+    const failed: string[] = [];
+    let migrated = 0;
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i]!;
+      let value: string | null;
+      try {
+        value = legacy.readForMigration(k);
+      } catch {
+        failed.push(k); // indéchiffrable sur ce poste : l'entrée reste en place, les suivantes tentées.
+        continue;
+      }
+      if (value === null) {
+        failed.push(k); // listée puis absente à la relecture : rien à copier, comptée non migrée.
+        continue;
+      }
+      try {
+        this.appVault.set(k, value);
+        if (this.appVault.get(k) !== value) {
+          throw new PosError('INTERNAL', 'La relecture du coffre ne rend pas la valeur écrite : migration interrompue.');
+        }
+      } catch {
+        // Coffre en défaut (écriture ou relecture) : les entrées restantes ne peuvent pas basculer.
+        failed.push(k, ...keys.slice(i + 1));
+        break;
+      }
+      try {
+        legacy.delete(k);
+      } catch {
+        failed.push(k); // copiée et vérifiée mais non retirée : doublon laissé en place, état cohérent.
+        continue;
+      }
+      migrated += 1;
+    }
+    if (failed.length > 0) {
+      throw new PosError(
+        'INTERNAL',
+        `Migration partielle : ${migrated} secret(s) basculé(s) vers le coffre applicatif, ${failed.length} non migré(s) et conservé(s) dans « secrets.json » (copie complète : ${basename(backupFile)}).`,
+        { migratedKeys: migrated, remainingKeys: failed.length, failedKeys: failed.map(maskSecretKey), backupFile },
+      );
+    }
+    return {
+      status: { ...this.status(), migratedKeys: migrated, remainingKeys: 0, migrationBackup: backupFile },
+      migratedKeys: migrated,
+      remainingKeys: 0,
+      backupFile,
+    };
+  }
+
+  /** Copie de sécurité du fichier historique, `<fichier>.migrated-<horodatage>.bak` (mode 0o600, jamais relue). */
+  private backupLegacyFile(file: string): string {
+    const stamp = this.now().replace(/[:.]/g, '-'); // ISO 8601 assainie : « : » et « . » interdits sous Windows.
+    let backup = `${file}.migrated-${stamp}.bak`;
+    for (let i = 2; existsSync(backup); i++) backup = `${file}.migrated-${stamp}-${i}.bak`;
+    copyFileSync(file, backup);
+    chmodSync(backup, 0o600);
+    return backup;
+  }
+
   /** Fin de session applicative : le mot de passe du coffre applicatif n'est plus en mémoire. */
   dispose(): void {
     this.appVault?.lock();
@@ -613,6 +729,31 @@ export function createVaultHandlers(vault: VaultManager, record: (action: string
     'vault.unlock': (p) => vault.unlock(p),
     'vault.lock': () => vault.lock(),
     'vault.forget': () => vault.forget(),
+    'vault.migrateSecrets': () => {
+      try {
+        const r = vault.migrateSecrets();
+        if (r.migratedKeys > 0) {
+          record('security.vault.secrets_migrated', {
+            migratedKeys: r.migratedKeys,
+            backupFile: r.backupFile === null ? null : basename(r.backupFile),
+            summary: `Migration guidée des secrets du poste : ${r.migratedKeys} secret(s) basculé(s) de « secrets.json » vers le coffre applicatif ; copie de sécurité « ${r.backupFile === null ? '' : basename(r.backupFile)} » conservée à côté.`,
+          });
+        }
+        return r.status;
+      } catch (e) {
+        // Échec partiel (INTERNAL + détails de migration) : tracé pareil — compteurs et clés masquées.
+        if (PosError.is(e) && e.code === 'INTERNAL' && typeof (e.details as { migratedKeys?: unknown } | undefined)?.migratedKeys === 'number') {
+          const d = e.details as { migratedKeys: number; remainingKeys: number; failedKeys?: string[]; backupFile?: string };
+          record('security.vault.secrets_migration_partial', {
+            migratedKeys: d.migratedKeys,
+            remainingKeys: d.remainingKeys,
+            failedKeys: d.failedKeys ?? [],
+            summary: `Migration guidée partielle : ${d.migratedKeys} secret(s) basculé(s) vers le coffre applicatif, ${d.remainingKeys} non migré(s) et conservé(s) dans « secrets.json ».`,
+          });
+        }
+        throw e;
+      }
+    },
     'vault.acceptRisk': () => {
       const r = vault.acceptRisk();
       if (r.recorded) {

@@ -130,6 +130,9 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'vault.unlock': always('Déverrouiller le coffre applicatif', 'workspace', POSTE, 'write'),
   'vault.lock': always('Verrouiller le coffre applicatif', 'workspace', POSTE, 'write'),
   'vault.forget': always('Retirer la déclaration du coffre applicatif', 'workspace', POSTE, 'write'),
+  // CH-101 : bascule consentie des secrets du fichier historique `secrets.json` vers le coffre
+  // applicatif déverrouillé — même motif que les autres méthodes `vault.*` (réglage du poste).
+  'vault.migrateSecrets': always('Migrer les secrets de l’ancien fichier vers le coffre applicatif', 'workspace', POSTE, 'write'),
   'vault.acceptRisk': always('Accepter le risque « sans coffre chiffré »', 'workspace', POSTE, 'write'),
   'vault.revokeRisk': always('Retirer l’acceptation du risque « sans coffre »', 'workspace', POSTE, 'write'),
   'shell.openPath': r('Ouvrir un fichier de l’espace', 'files', { kind: 'path', param: 'path', outside: 'unresolved' }, { anyScope: true }),
