@@ -72,7 +72,7 @@ Coupe-circuit manuel : créer le fichier `.git/devin-local/relance/STOP` (le sup
 - [ ] CH-100 : exports JSON/CSV en flux borné (comme les archives POSENC) au lieu de la matérialisation mémoire → agent (worktree sec-stream).
 - [ ] CH-102 : durcissement ACL NTFS réel des espaces sous Windows (SEC-D-5) → agent (worktree sec-acl).
 
-- [ ] CH-96 : B-15 auth locale — code/PIN par compte, 3 modes offerts (opt-in, exigé, aucun — decision proprietaire) → agent (worktree sec-b15).
+- [x] CH-96 : B-15 auth locale — code/PIN par compte, 3 modes offerts (opt-in, exigé, aucun — decision proprietaire) → agent (worktree sec-b15) : livré sur `devin/sec-b15` le 2026-10-12 — empreinte scrypt dans le coffre du poste (`access/pin.<id>`), épreuve à la sélection, politique du poste « code exigé » à invitation douce, temporisation progressive bornée (250 ms→30 s, mémoire), retrait administrateur tracé, coffre verrouillé → déverrouillage paresseux ; 14 essais ajoutés + e2e `access-code` verts ; reste : revue indépendante + fusion par la coordination.
 - [ ] CH-97 : B-16 jetons — expiresAt + rotation (mono-poste par compte acte) → agent (worktree sec-b16).
 - [ ] CH-98 : SEC-H-12 script NSIS — desinstallation/shortcuts moins destructifs → agent (worktree sec-nsis).
 - [ ] CH-101 : migration guidee secrets.json → .posvault a la creation/declaration du coffre → en file (apres CH-95, meme zone vault).

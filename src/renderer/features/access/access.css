@@ -2,6 +2,7 @@
 .access .access-current { margin-bottom: 16px; }
 .access .access-current h2 { margin-top: 0; }
 .access .access-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 12px; }
+.access .access-check { display: inline-flex; gap: 8px; align-items: center; font-size: 0.95rem; }
 .access .access-row .form-field { min-width: 220px; margin-bottom: 0; }
 .access .access-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .access .access-tab { margin-top: 12px; }

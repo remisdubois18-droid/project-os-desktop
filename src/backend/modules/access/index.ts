@@ -5,22 +5,36 @@
  *
  * Mode individuel (aucun passage en équipe) : le crochet ne fait rien, comportement strictement inchangé. Mode équipe :
  * refus par défaut, décision par `src/core/access` (catalogue déduit, RC-03), refus expliqué (`FORBIDDEN`) et tracé.
+ *
+ * CH-96 (SEC-B-15) : code local d'un compte sur le poste — la vue du coffre `ctx.secrets` (clés `access/…`,
+ * empreinte scrypt seulement) est passée au service à chaque point d'entrée contextué ; `onSessionOpen` peut créer
+ * l'instance sans contexte, `attachSecrets` la complète ensuite.
  */
 import type { AccessApi } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
+import type { SecretStore } from '../../app/secrets';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { accessMigrations } from './migrations';
 import { AccessService, ACCESS_RULES } from './service';
 import { ACCESS_GROUPS, ACCESS_PRESETS, catalogEntries } from '../../../core/access';
 
-export const accessService = (s: WorkspaceSession): AccessService => s.service('access', (x) => new AccessService(x));
+/**
+ * Service du module pour une session d'espace. `secrets` : vue du coffre limitée au module (`ctx.secrets`) ;
+ * sans contexte (point de synchronisation, `onSessionOpen`), le service fonctionne sans coffre — aucun code
+ * local n'y est alors possible, conformément à son absence d'usage.
+ */
+export const accessService = (s: WorkspaceSession, secrets?: SecretStore): AccessService => {
+  const svc = s.service('access', (x) => new AccessService(x, secrets));
+  if (secrets) svc.attachSecrets(secrets);
+  return svc;
+};
 
 function createAccessHandlers(ctx: ModuleContext): Handlers<keyof AccessApi & string> {
   // Décision des écritures de service (point 4 de la mission 3 ; D3-3, EC-44) : installée par ce seul module ; en mode
   // individuel, elle permet tout (comportement inchangé).
-  ctx.writes.setAuthorizer((input, session) => accessService(session).authorizeServiceWrite(input));
-  const svc = () => accessService(ctx.requireSession());
+  ctx.writes.setAuthorizer((input, session) => accessService(session, ctx.secrets).authorizeServiceWrite(input));
+  const svc = () => accessService(ctx.requireSession(), ctx.secrets);
   const profile = () => ctx.app.profile();
   return {
     'access.status': () => svc().status(profile()),
@@ -34,8 +48,11 @@ function createAccessHandlers(ctx: ModuleContext): Handlers<keyof AccessApi & st
       }
       return svc().disableTeam(profile(), p.reason);
     },
-    'access.selectAccount': (p) => svc().selectAccount(profile(), p.accountId),
+    'access.selectAccount': (p) => svc().selectAccount(profile(), p.accountId, p.secret),
     'access.leaveAccount': () => svc().leaveAccount(profile()),
+    'access.setAccountCode': (p) => svc().setAccountCode(profile(), p),
+    'access.clearAccountCode': (p) => svc().clearAccountCode(profile(), p),
+    'access.setStationPolicy': (p) => svc().setStationPolicy(profile(), p.requireCode),
     'access.catalog': () => ({ capabilities: catalogEntries(ACCESS_RULES), groups: ACCESS_GROUPS }),
     'access.presets': () => ACCESS_PRESETS.map((p) => structuredClone(p)),
     'access.accounts': () => svc().accounts(),
@@ -66,11 +83,22 @@ export const accessModule: BackendModule = {
    * l'espace, identiques sur tous les postes (mêmes droits partout, rejeu sous le compte auteur) ; le compte choisi sur
    * un poste lui est propre. Jamais captés : choix du compte (poste), passage en équipe et retour au mode individuel
    * (faits avant l'inscription ; limite écrite dans la fiche, ADR-K6).
+   * CH-96 : les codes locaux vivent dans le coffre du poste (jamais dans l'espace) ; la politique « code exigé » et
+   * son réglage sont propres au poste (`access_station_settings`, méthodes jamais captées — les paramètres `secret`
+   * des épreuves ne sont de toute façon jamais transmis à la capture, `SECRET_PARAM`).
    */
   replication: {
     replicatedTables: ['access_settings', 'access_accounts', 'access_roles', 'access_assignments'],
-    stationTables: ['access_local_choices'],
-    uncapturedMethods: ['access.selectAccount', 'access.leaveAccount', 'access.enableTeam', 'access.disableTeam'],
+    stationTables: ['access_local_choices', 'access_station_settings'],
+    uncapturedMethods: [
+      'access.selectAccount',
+      'access.leaveAccount',
+      'access.enableTeam',
+      'access.disableTeam',
+      'access.setAccountCode',
+      'access.clearAccountCode',
+      'access.setStationPolicy',
+    ],
   },
   /**
    * Portées (R-48, lot L0) : toutes d'espace, mêmes droits partout ; une attribution de projet reste d'espace (sa ligne
@@ -84,13 +112,13 @@ export const accessModule: BackendModule = {
   guardApi: (ctx) => (call) => {
     const session = ctx.app.currentSession;
     if (!session || session.isClosed) return;
-    const svc = accessService(session);
+    const svc = accessService(session, ctx.secrets);
     if (!svc.isTeam()) return;
     svc.check(call.method, call.params, ctx.app.profile(), ctx.app.modules);
   },
   filterApiResult: (ctx) => (call, result) => {
     const session = ctx.app.currentSession;
     if (!session || session.isClosed) return result;
-    return accessService(session).filterResult(call.method, result, ctx.app.profile());
+    return accessService(session, ctx.secrets).filterResult(call.method, result, ctx.app.profile());
   },
 };
