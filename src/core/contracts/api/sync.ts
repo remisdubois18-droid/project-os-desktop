@@ -160,6 +160,12 @@ export interface SyncReceivedFailure {
   id: string;
   method: string;
   accountName: string;
+  /**
+   * Identifiant du compte auteur de l'opération, porté par la réception (`sync.0015`, CH-99) — c'est lui qui
+   * distingue deux comptes homonymes au filtre du journal ; `null` sur une ligne écrite avant la colonne et
+   * dont l'auteur n'était pas déductible (filtre par nom conservé pour ces seules lignes).
+   */
+  accountId: string | null;
   pointSeq: number;
   error: { code: string; message: string };
 }

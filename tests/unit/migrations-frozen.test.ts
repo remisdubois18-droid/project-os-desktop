@@ -228,6 +228,9 @@ const INTEGRATED: Record<string, string> = {
   // d'assistant — `provider_runs` (propre au poste) reconstruite sans perte ; INSERT SELECT dans le même `exec`,
   // aucune lecture préalable (empreinte « lectures » identique).
   'providers.0002_run_drafted': 'd01c633bc1d893931a2be13563ced384831681ddfe11748de56512132f8a140e',
+  // CH-99 (worktree sec-syncid) : `account_id` sur `sync_received` — journal filtré par identifiant, comptes
+  // homonymes séparés ; ALTER gardé par une lecture de schéma + backfill déductible (empreinte « lectures » ci-dessous).
+  'sync.0015_received_account': '9e4f8fbbfd5ca0f595e2da09e6cbd4a20ec9908ead91e771f7382849198db680',
 };
 
 /**
@@ -245,6 +248,9 @@ const INTEGRATED_READS: Record<string, string> = {
   // Moment C local (2026-10-08, K, lot L2-c) : la migration `sync.0013` ne fait qu'une lecture `sqlite_master`
   // (puis une reconstruction conditionnelle) — son empreinte « lectures » est celle de cette seule requête.
   'sync.0013_realign_ranges': '36ac8ce9278e2c49e4c2d1a42a1416dc65d0aeb7b4252653cbcbc9131b5d36fd',
+  // CH-99 : `sync.0015` lit `pragma_table_info('sync_received')` (colonne déjà présente ?) avant l'ALTER gardé,
+  // puis deux UPDATE de remplissage — son empreinte « lectures » couvre la lecture de schéma.
+  'sync.0015_received_account': 'aabbafa8bce5993bca03d8a9766bc08ad791fca2e91dff27818e568cbadc8a53',
 };
 
 /**

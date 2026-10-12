@@ -97,7 +97,9 @@ Marqués « non vérifié » avec raison — une dérogation ne transforme pas u
   40 réussis, 1 sauté environnement, **0 défaut produit** ; CH-90 revue cryptographique POSENC/POSVAULT —
   conforme sur 7 points, 3 corrections réelles, 107 essais de fuzz ; CH-91 — les 8 limites documentées
   vérifiées **vraies** dans le code, delta `npm audit` nul.
-- **Limites assumées et documentées** : `sync_received` sans `account_id` (comptes homonymes) ; marche
+- **Limites assumées et documentées** : ~~`sync_received` sans `account_id` (comptes homonymes)~~ — levée
+  par CH-99 (`sync.0015_received_account`, `account_id` porté à l'écriture et au filtre ; résidu documenté :
+  les seules lignes écrites avant la colonne et non remplies gardent le repli par nom) ; marche
   d'ascendance POSIX éteinte sous Windows ; exports JSON/CSV matérialisés en mémoire ; `.posbackup` hérité en
   clair accepté (compatibilité) ; `secrets.json` (trousseau OS) non migré automatiquement vers un coffre
   applicatif (coexistence documentée).
