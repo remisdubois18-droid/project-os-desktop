@@ -2,7 +2,7 @@
 
 - **Branche** : `codex/corrections-identite`
 - **UC** : UC-36, UC-42
-- **État** : actif, moment A du 12 octobre 2026
+- **État** : livré localement ; revue et intégration de l’assemblage en attente
 - **Mission** : corriger SEC-001, UX-004 du registre d’audit indépendant, demande explicite du propriétaire après audit.
 
 ## Fichiers attribués (seuls modifiables)
@@ -32,3 +32,27 @@ Reproductions indépendantes du dossier d’audit, cas nominaux témoins et test
 2026-10-12 — Attribution proposée avant code. Sources antérieures : révision 6d2fb072 ; aucune autre branche applicative concurrente hors ascendance identifiée par la revue indépendante.
 
 2026-10-12 — Lancement autorisé après revue indépendante : aucun chevauchement trouvé ; attribution statique vérifiée. Les corrections ne sont pas encore intégrées ni validées.
+
+## Livraison locale du 12 octobre 2026 — SEC-001 et UX-004
+
+SEC-001 : la protection d'un compte ne dépend plus de la seule présence de son vérificateur dans le coffre actif. Le module access garde un marqueur non secret dans la table de poste existante `access_station_settings`. `VaultManager` conserve aussi l'inventaire du poste dans `account-code-protections.json` sous `settingsDir` : identifiants des clés, retraits autorisés et sources inventoriées, jamais codes ni empreintes. Ce second inventaire protège une bascule faite avant l'ouverture d'un ancien espace. Le fichier est privé (0600) et remplacé atomiquement ; un registre illisible ne devient pas un registre vide.
+
+Les codes existants sont inventoriés à partir du coffre disponible ; un ancien coffre verrouillé qui n'a jamais été inventorié doit être déverrouillé avant retrait. Un inventaire inconnu ou illisible refuse la bascule, tout en laissant consulter le statut. Un coffre déjà inventorié peut être retiré verrouillé, car toutes les nouvelles poses de codes passent par le registre. Un coffre neuf ou vide ne permet plus de choisir le propriétaire protégé, de poser librement un nouveau code, de supprimer la protection, ni d'utiliser un choix propriétaire mémorisé pour administrer. La reprise emploie le coffre d'origine ou un autre gestionnaire utilisable. Un retrait autorisé est reconnu par les autres copies locales du même espace : la métadonnée interne `access/pin-cleared.<id>` est lue via le coffre restreint d'access, jamais enregistrée comme secret.
+
+UX-004 : l'aperçu des droits connaît les projets détenus en copie grâce au port `stationCopies` existant. Il réutilise la liste positive des lectures de copie et refuse les autres capacités sur cette copie, y compris lorsqu'un rôle global accorde davantage sur les projets réels. « Mon travail » demande cet aperçu propre à une copie et conserve les autres projets si la lecture des droits d'un projet échoue. Les copies et leurs totaux restent explicitement partiels. Le projet réel prime toujours si son identifiant existe aussi dans les copies.
+
+À la demande de coordination, le catalogue précise également la lecture `documents.exportOfficeFile` (même cible document que `documents.exportPdf`), pour le contrat de l'autre lot. La documentation du contrat access (`hasCode`, `missing-verifier`) et l'appelant `AllMeetingsPage` restent à la coordination.
+
+### Vérifications et preuves
+
+Les commandes sont journalisées dans `/workspace/corrections-project-os-2026-10-12/preuves/identity-*.log` avec leurs métadonnées JSON. Les profils sont temporaires ; aucun coffre ni espace personnel n'a été utilisé.
+
+- Les nouveaux tests `tests/integration/audit-identity-vault.test.ts` couvrent OS simulé et POSVAULT réel, politiques de code désactivée/activée, réouverture, propriétaire resté choisi, reprise par coffre d'origine, autre gestionnaire, migration avant statut, migration d'ancien POSVAULT verrouillé avec espace ouvert et fermé, migration OS avant ouverture, registre illisible et retrait autorisé sur un marqueur local ancien.
+- `tests/unit-web/audit-identity-copies.test.ts` exécute le chargeur réel de Mon travail et le backend réel sur SQLite, reliés par l'API : projet réel et copie dans le même espace, lecteur limité et administrateur, retard visible dans les deux projets, absence d'appels refusés parasites, refus des écritures et d'un projet inconnu, priorité au projet réel et erreur de lecture limitée au projet concerné. Le helper backend est importé dynamiquement par Vitest pour garder séparés les programmes TypeScript Node et DOM.
+- Campagne finale ciblée `identity-delivery-tests` : **119 tests réussis dans 15 fichiers, 0 échec, 0 ignoré**, 42,697 s pour la commande.
+- Typage (`identity-delivery-types`) et frontières (`identity-delivery-boundaries`) réussis.
+- Campagne élargie intermédiaire : 129 réussites et 1 échec conservé (`identity-complete-tests`). Le témoin historique `tests/unit/vault-migration.test.ts:103` attend encore une création de coffre malgré un fichier historique illisible ; la coordination adapte ce témoin à la nouvelle exigence d'inventaire, avec conservation du fichier et statut toujours lisible. Le test n'est ni supprimé ni désactivé dans cette branche.
+
+### Limites
+
+Le contrôle demeure local et ne protège pas contre la modification directe des fichiers du profil et de l'espace. Une protection et son coffre déjà effacés avant la première exécution du correctif ne peuvent pas être reconstitués : l'ancien journal ne permet pas d'identifier de façon certaine le poste concerné. Un ancien coffre non inventorié dont le mot de passe est perdu ne peut pas être oublié pour rendre des comptes libres ; restaurer une sauvegarde utilisable du coffre est nécessaire. Les tests OS utilisent un double de magasin, pas le trousseau d'un poste Windows physique. La nouvelle campagne Electron et la revue de l'assemblage sont à effectuer par la coordination ; ces tests backend/chargeur ne constituent pas une validation visuelle Windows.
