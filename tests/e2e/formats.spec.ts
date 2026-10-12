@@ -102,8 +102,8 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   await nav.getByRole('button', { name: 'Formats pris en charge', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Formats pris en charge', exact: true })).toBeVisible();
   // Demande U-4 (guide du ton) : tableau principal sans module, lot ni fidélité ; état court ; phrase sans « (s) ».
-  // Formats distincts, pas les lignes format × module (MC73-L-1) : 30 formats couverts ; MPP/MPX partiel reste visible dans le tableau complet.
-  await expect(page.locator('[data-formats-summary]')).toHaveText('30 formats pris en charge.');
+  // Formats distincts, pas les lignes format × module (MC73-L-1) : 31 formats couverts ; MPP/MPX partiel reste visible dans le tableau complet.
+  await expect(page.locator('[data-formats-summary]')).toHaveText('31 formats pris en charge.');
   const main = page.locator('.documents-formats-table').first();
   await expect(main.locator('thead')).not.toContainText('Module');
   await expect(main.locator('thead')).not.toContainText('Lot');
@@ -131,6 +131,8 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   await expect(page.locator('.documents-formats-tech tr[data-format="rtf"] td[data-operation="generate"]')).toHaveText('couvert F3');
   await expect(page.locator('.documents-formats-tech tr[data-format="doc"] td[data-operation="import"]')).toHaveText('couvert F2 avec convertisseur');
   await expect(page.locator('.documents-formats-tech tr[data-format="xlsx"][data-module="imports"] td[data-operation="import"]')).toHaveText('couvert F2');
+  await expect(page.locator('.documents-formats-tech tr[data-format="accdb"][data-module="imports"] td[data-operation="import"]')).toHaveText('couvert F2');
+  await expect(page.locator('.documents-formats-tech tr[data-format="ics"][data-module="connectors"] td[data-operation="import"]')).toHaveText('couvert F2');
   await expect(page.locator('.documents-formats-tech tr[data-format="xlsx"][data-module="connectors"] td[data-operation="import"]')).toHaveText('couvert F2');
   // Lot R6 (chantier R), branché par L : planification importée (MPX, XML de projet).
   await expect(page.locator('.documents-formats-tech tr[data-format="mpp"][data-module="imports"] td[data-operation="import"]')).toHaveText('partiel F2 — MPX et XML de projet seulement ; MPP binaire non pris en charge');
@@ -147,7 +149,7 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   // texte enrichi (.rtf), binaires anciens par conversion (.doc, .xls, .xlsb, .ppt), formats importés comme pièce
   // (XML Word 2003, message, dessin, formule, diagramme), publication (aperçu et export PDF avec convertisseur).
   // Lot R6 : contacts (vCard) et planification (MPX, XML de projet) dans l'import ; aperçu d'un planning (Documents).
-  await expect(page.locator('.documents-formats-table tbody tr')).toHaveCount(40);
+  await expect(page.locator('.documents-formats-table tbody tr')).toHaveCount(41);
   for (const format of ['xlsx', 'ods', 'csv']) await expect(page.locator(`.documents-formats-tech tr[data-format="${format}"][data-module="views"] td[data-operation="export"]`)).toHaveText('couvert F2');
   for (const format of ['docm', 'xlsm', 'pptm', 'fodt', 'fods', 'fodp']) await expect(page.locator(`.documents-formats-tech tr[data-format="${format}"][data-module="documents"] td[data-operation="generate"]`)).toHaveText('couvert F3');
   await page.getByLabel('Famille').selectOption({ label: 'Tableur' });
