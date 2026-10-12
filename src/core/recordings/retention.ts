@@ -38,5 +38,6 @@ export const RECORDING_NOTES = [
   'L’application automatique d’une règle n’est jamais activée par défaut : le responsable l’active après avoir vu l’aperçu ; elle s’applique ensuite à chaque ouverture de l’espace, tracée dans l’historique. Modifier la règle la désactive.',
   'Tant que l’accord d’enregistrement d’une réunion est retiré (ou refusé), aucun envoi de son audio ni de sa transcription n’est possible, même avec un accord d’envoi.',
   'L’application aide au paramétrage, sans prétendre garantir seule la conformité ; l’accord de l’utilisateur ne remplace pas les obligations envers les personnes enregistrées.',
-  'En mode équipe, les accords, les enregistrements, les transcriptions et les règles appartiennent à l’espace (partagés entre les postes) ; les clés des moteurs restent dans le coffre de chaque poste.',
+  'Les accords d’enregistrement, la notice, les originaux audio, les transcriptions et leurs règles de conservation restent propres à ce poste, même en mode équipe. Ils ne sont pas synchronisés automatiquement. Le partage avec l’équipe exige une publication explicite, avec ses propres accords et règles de conservation ; les clés des moteurs restent dans le coffre de chaque poste.',
+  'Si un fichier audio ne peut pas être supprimé, il devient inaccessible dans l’application et sa suppression physique reste en attente. L’application réessaie à la prochaine ouverture de l’espace ou application d’une règle ; l’historique distingue la demande et la suppression effective.',
 ];
