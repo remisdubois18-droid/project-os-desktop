@@ -225,12 +225,12 @@
 
 ## Fichiers attribués (seuls modifiables)
 
-- `src/renderer/styles.css`, `src/renderer/components/**`
+- `src/renderer/styles.css`, `src/renderer/components/leave-guard.ts` / `src/renderer/components/text.ts` / `src/renderer/components/icons.tsx` / `src/renderer/components/FieldInput.tsx` / `src/renderer/components/overdue.tsx` / `src/renderer/components/token-forget.ts` / `src/renderer/components/attendance.ts` / `src/renderer/components/Menu.tsx` / `src/renderer/components/ui.tsx` / `src/renderer/components/toast.tsx`
 - `src/renderer/shell/WorkspaceLayout.tsx`, `src/renderer/shell/navigation.tsx`, `src/renderer/shell/Welcome.tsx`, `src/renderer/shell/welcome-actions.tsx`, `src/renderer/shell/menu/**`
 - `src/renderer/features/projects/ProjectPage.tsx`, `src/renderer/features/projects/ProjectsPage.tsx`, `src/renderer/features/projects/CockpitView.tsx`, `src/renderer/features/projects/ItemEditor.tsx`, `src/renderer/features/projects/ProjectSheet.tsx`, `src/renderer/features/projects/FormSections.tsx`, `src/renderer/features/projects/NewProjectWizard.tsx`, `src/renderer/features/projects/StateBadge.tsx`, `src/renderer/features/projects/ClosurePanel.tsx`, `src/renderer/features/projects/MigrationPanel.tsx`, `src/renderer/features/projects/ProposalsTab.tsx`
 - `src/renderer/features/projects/views/CalendarView.tsx`, `src/renderer/features/projects/views/KanbanView.tsx`, `src/renderer/features/projects/views/ListView.tsx`, `src/renderer/features/projects/views/TimelineView.tsx`
 - `src/renderer/features/meetings/**`, `src/renderer/features/portfolio/**`, `src/renderer/features/risks/**`, `src/renderer/features/finance/**`, `src/renderer/features/history/**`, `src/renderer/features/backup/**`
-- `src/renderer/features/my-work/**`, `src/renderer/features/help/**`
+- chemin transféré le 2026-10-12 (voir CORR-DATA/IDENTITE/AUDIO), `src/renderer/features/help/**`
 - `src/core/contracts/api/ui.ts`, `src/core/ui/**`, `src/backend/modules/ui/**` (migrations `ui.NNNN_nom`)
 - `tests/unit/ui-*.test.ts`, `tests/unit-web/ux-*.test.ts`, `tests/integration/ui-*.test.ts`, `tests/e2e/ux-*.spec.ts`
 - `tests/unit-web/welcome-actions.test.ts`, `tests/unit-web/portfolio-extremite-masquee.test.ts`
@@ -957,3 +957,7 @@ Format du protocole `docs/coordination/README.md`. Attendues dès U0 :
 ## Compte rendu
 
 (à compléter par le chantier)
+
+### 2026-10-12 — Livraison de coordination : corrections de l’audit
+
+Les seules implémentations et chemins énumérés dans les fiches CORR-DATA, CORR-IDENTITE et CORR-AUDIO sont transférés à ces responsables. Les motifs ci-dessus ont été retirés ou précisés pour empêcher une édition concurrente ; les anciens comptes rendus sont historiques. Le reste des fonctions de ce chantier est inchangé. Aucun autre agent actif ne travaille sur les mêmes chemins.

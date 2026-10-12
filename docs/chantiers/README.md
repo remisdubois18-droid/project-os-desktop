@@ -125,3 +125,11 @@ Historique figé au 2026-09-27 : depuis, les questions et les réponses vivent d
 | F-5 Suppression d'un élément dont d'autres dépendent | Fait : la confirmation de suppression indique le nombre d'éléments qui en dépendent |
 | F-6 Trace dans l'historique du projet amont | Retenue : l'onglet « Dépendances » du projet amont montre déjà « Nécessaire à » ; événement miroir à étudier |
 | F-7 Onglet « Dépendances » pour toute méthode | Non retenue : onglet réservé aux méthodes qui planifient (dates de début et d'échéance ou vue planning) ; dépendances toujours visibles dans le portefeuille |
+
+## Corrections de l’audit — 12 octobre 2026
+
+- DATA : **prévu**, branche `codex/corrections-donnees`, [Intégrité et récupération](CORR-DATA.md), anomalies ARCH-001, ARCH-002, ARCH-003, ARCH-004.
+- IDENTITE : **prévu**, branche `codex/corrections-identite`, [Identité et droits des copies](CORR-IDENTITE.md), anomalies SEC-001, UX-004.
+- AUDIO : **prévu**, branche `codex/corrections-audio`, [Arrêt média et conservation](CORR-AUDIO.md), anomalies QA-003, SEC-002, SEC-003.
+
+Coordination : contrats partagés et assemblage sur `codex/corrections-audit-2026-10-12`. Aucun transfert ne vaut validation ni publication.

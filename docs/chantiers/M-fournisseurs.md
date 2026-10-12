@@ -160,7 +160,7 @@ du moment A ; résumé et limites conservées (R-32) ci-dessous.
   `tests/e2e/connectors*.spec.ts`, `tests/fixtures/connectors/**`, `tests/fixtures/providers/**`,
   `tests/helpers/simulated/**` (serveurs simulés)
 - Mission 2 (UC-30, UC-31) : `src/core/contracts/api/recordings.ts` (méthodes `recordings.*` ; pré-câblé vide),
-  `src/core/recordings/**`, `src/backend/modules/recordings/**`, `src/renderer/features/recordings/**`,
+  chemin transféré le 2026-10-12 (voir CORR-DATA/IDENTITE/AUDIO), `src/backend/modules/recordings/shares.ts`, chemin transféré le 2026-10-12 (voir CORR-DATA/IDENTITE/AUDIO),
   `tests/unit/recordings*.test.ts`, `tests/integration/recordings*.test.ts`, `tests/e2e/recordings*.spec.ts`,
   `tests/fixtures/recordings/**`
 - Lot K-14 (cession de la coordination, LIV-20261002-1135-M) : `src/core/contracts/api/recordingShares.ts` ; test de
@@ -169,6 +169,9 @@ du moment A ; résumé et limites conservées (R-32) ci-dessous.
 
 Tout autre fichier est en lecture seule, en particulier `src/backend/app/secrets.ts`, `src/core/imports/**`, le noyau
 des propositions, `src/backend/util/files.ts` et `src/backend/util/hash.ts` (`copyFileAtomic`, `sha256File`), le module Réunions, `docs/conception/FOURNISSEURS.md` et les registres de modules.
+
+- `src/core/recordings/audio.ts`, `src/core/recordings/wav.ts`
+- `src/renderer/features/recordings/decodeAudio.ts`, `src/renderer/features/recordings/index.tsx`, `src/renderer/features/recordings/reads.ts`, `src/renderer/features/recordings/RecordingShares.tsx`, `src/renderer/features/recordings/recordings.css`, `src/renderer/features/recordings/TranscriptExcerpts.tsx`
 
 ## Résultats attendus
 
@@ -3944,3 +3947,7 @@ connector_syncs` injecté dans `connectors/service.ts` → (c) échoue (`service
 - `npm.cmd exec -- vitest run tests/integration/connectors-station.test.ts tests/integration/connectors-portees.test.ts tests/integration/sync-retrait-declencheurs.test.ts tests/integration/connectors.test.ts` : **4 fichiers, 46 essais réussis, 0 échec** (10,3 s) ;
 - `npm.cmd run typecheck` : exit 0 ;
 - `node scripts/controle/check-overlaps.mjs --chantier M` : « aucun chevauchement trouvé ».
+
+### 2026-10-12 — Livraison de coordination : corrections de l’audit
+
+Les seules implémentations et chemins énumérés dans les fiches CORR-DATA, CORR-IDENTITE et CORR-AUDIO sont transférés à ces responsables. Les motifs ci-dessus ont été retirés ou précisés pour empêcher une édition concurrente ; les anciens comptes rendus sont historiques. Le reste des fonctions de ce chantier est inchangé. Aucun autre agent actif ne travaille sur les mêmes chemins.
