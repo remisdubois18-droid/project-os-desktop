@@ -64,3 +64,9 @@ COORD ajoute la seule précision `imports.accessStatus` dans
 `anyScope`, suivant le modèle documents.converterStatus. Aucun accès à un document
 ni aucune permission d’import implicite n’est ajouté. Les autres règles restent
 à IDENTITE. Ce chemin n’est pas modifié dans le prototype ONE en parallèle.
+
+13 octobre 2026 — Sous-tâche COORD déléguée à cette session : plan pur ODB Linux
+`src/backend/util/odb-isolation.ts` et `tests/unit/odb-isolation.test.ts` seulement,
+dans un clone distinct après A/B. Les types du runtime vérifié sont convenus
+avec ODB avant consommateurs. Aucun nouveau runner, spawn/timer/kill concurrent,
+aucune modification produit ONE ni activation Windows.

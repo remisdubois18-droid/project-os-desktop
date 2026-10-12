@@ -191,3 +191,10 @@ les dernières protections backend de lecture bornée/protocole, couvertes par l
 83 tests finaux ; sa capture ne constitue pas une preuve Windows ni une nouvelle
 campagne e2e assemblée. Revue indépendante en cours ; ce statut reste une
 livraison locale, sans publication et sans clôture globale de FONC-002.
+
+13 octobre 2026 — Après livraison et contre-revue de la reprise NULL, la session
+DATA réalise la sous-tâche COORD d’extraction pure de table typée dans un clone
+distinct : core/imports/typed-table.ts et core/imports/access.ts seulement.
+Schéma/enveloppe Access et noms exportés conservés ; aucun comportement CSV modifié.
+Service/index/écran restent DATA pendant la reprise NULL ; COORD n’y raccorde
+ODB qu’après cette livraison, sans mutation concurrente.
