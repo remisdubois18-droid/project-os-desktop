@@ -7,6 +7,10 @@
  *
  * Jetons par compte : émis ou révoqués par le premier administrateur (jeton d'amorçage) ; gardés **hors de l'espace**,
  * dans le dossier du point, par leur empreinte seulement (jamais dans l'espace, la sauvegarde ni l'export).
+ * CH-97 (SEC-B-16, décision « mono-poste par compte ») : un jeton émis porte `expiresAt` (durée bornée, 90 jours par
+ * défaut, `POS_SYNC_TOKEN_TTL_DAYS`) ; le titulaire le renouvelle par `POST /v1/tokens/rotate` (l'ancien vit encore
+ * `TOKEN_ROTATE_GRACE_MS`, jamais plus) ; les jetons émis avant cette version, sans échéance, restent valables
+ * (grand-père) jusqu'à leur rotation — celle-ci leur donne une échéance.
  *
  * Limites (C3) : créations concurrentes et modifications croisées d'un même objet refusées par le rejeu (conflit de
  * révision, collision de référence), conservées et présentées au poste émetteur (C4, ADR-0013) ; seul le jeton
@@ -19,7 +23,7 @@ import { join } from 'node:path';
 import type { BackendApp } from '../app/backend-app';
 import { PosError } from '../../core/contracts/errors';
 import { newId } from '../../core/domain/ids';
-import { analyzeDelete, CONTENT_GONE_STATUS, CONTENT_MAX_BYTES, POS_DELIVERIES_HEADER, analyzeTransition, analyzeUpdate, CONFLICT_KIND_LABELS, contentKeySchema, leaveRequestSchema, parseHlc, PULL_TARGET_BYTES, sameValue, registerRequestSchema, SYNC_CAP_LINK_END, SYNC_CAP_PARTIAL_V2, type ConflictDetail, type CopyDocument, type ItemSnapshot, type LinkEndDocument, type PartialItemDocument, type PartialProjectDocument, type UpdateAnalysis, pushRequestSchema, tokenRequestSchema, type PullResponse, type PullResponseV2, type PushOutcome, type PushResponse, type RegisterResponse, type RowScope, type SyncOperation } from '../../core/sync';
+import { analyzeDelete, CONTENT_GONE_STATUS, CONTENT_MAX_BYTES, POS_DELIVERIES_HEADER, TOKEN_CLOCK_TOLERANCE_MS, TOKEN_ROTATE_GRACE_MS, analyzeTransition, analyzeUpdate, CONFLICT_KIND_LABELS, contentKeySchema, leaveRequestSchema, parseHlc, PULL_TARGET_BYTES, sameValue, registerRequestSchema, SYNC_CAP_LINK_END, SYNC_CAP_PARTIAL_V2, type ConflictDetail, type CopyDocument, type ItemSnapshot, type LinkEndDocument, type PartialItemDocument, type PartialProjectDocument, type UpdateAnalysis, pushRequestSchema, tokenRequestSchema, type PullResponse, type PullResponseV2, type PushOutcome, type PushResponse, type RegisterResponse, type RotateTokenResponse, type RowScope, type SyncOperation } from '../../core/sync';
 import type { ProjectReach } from '../../core/contracts/api/access';
 import type { HistoryEvent } from '../../core/contracts/entities';
 import { setAuthorityJournal, syncCapturePort } from '../modules/sync';
@@ -44,6 +48,13 @@ export interface AuthorityAccount {
   accountName: string;
   /** Faux pour un compte désactivé : toutes les routes de compte le refusent (revue M3-K-3). */
   active: boolean;
+  /**
+   * Émission et échéance (ISO UTC) du jeton présenté (CH-97) : annoncées en en-têtes des réponses d'inscription et
+   * de tirage (`x-pos-token-issued`, `x-pos-token-expires` — `expiresAt` absent ou `never` : jeton sans échéance,
+   * grand-père). Champ additif : absent chez une autorité qui ne le porte pas.
+   */
+  tokenIssuedAt?: string;
+  tokenExpiresAt?: string | null;
 }
 
 /** Avance maximale admise de l'heure d'une opération sur l'heure du point (horloges des postes). */
@@ -54,10 +65,24 @@ interface TokenEntry {
   accountId: string;
   accountName: string;
   issuedAt: string;
+  /**
+   * Instant à partir duquel le jeton est **refusé** (ISO UTC) : passé — jeton révoqué ; futur — révocation
+   * programmée, employée seulement par la grâce de rotation (CH-97) : le jeton sortant vit jusqu'à cet instant,
+   * jamais au-delà. Valeur illisible : refus (fermeture prudente). `null` : aucune révocation posée.
+   */
   revokedAt: string | null;
+  /**
+   * Échéance du jeton (ISO UTC, CH-97), posée à l'émission à `issuedAt + POS_SYNC_TOKEN_TTL_DAYS` : le point le
+   * refuse passé `expiresAt + TOKEN_CLOCK_TOLERANCE_MS` à son horloge. **Absente sur les jetons émis avant cette
+   * version** (grand-père, analyse SEC92-B16 §6.1 : compatibilité — ils restent valables jusqu'à révocation,
+   * remplacement ou rotation) ; seuls les jetons émis ou renouvelés depuis portent une échéance.
+   */
+  expiresAt?: string;
 }
 
 interface TokenFile {
+  /** Version du format : `2` dès une écriture par cette version (champ additif — un point ancien l'ignore). */
+  v?: number;
   tokens: TokenEntry[];
   nodes: { node: string; accountId: string; registeredAt: string }[];
 }
@@ -133,6 +158,19 @@ export interface SyncAuthority {
    */
   contentTempFile(): string;
   revokeToken(body: unknown): Promise<{ accountId: string; revoked: boolean }>;
+  /**
+   * Renouvellement du jeton présenté par son titulaire (`POST /v1/tokens/rotate`, CH-97 — décision « mono-poste par
+   * compte » : un jeton par compte suffit) : nouveau jeton à échéance émis ; l'ancien est refusé après une grâce
+   * bornée (`TOKEN_ROTATE_GRACE_MS`, requêtes en vol absorbées — jamais infinie, une révocation reste immédiate).
+   * Optionnel : le serveur répond `404` quand l'autorité ne le porte pas — un poste à jour n'en tient pas rigueur.
+   */
+  rotateToken?(account: AuthorityAccount, token: string): Promise<RotateTokenResponse>;
+  /**
+   * Motif du refus d'un jeton par `accountOfToken` (en-tête `x-pos-reason`, CH-97) : `expired` — empreinte d'un jeton
+   * connu arrivé à échéance ; `revoked` — connu et refusé pour révocation (programmée échue comprise) ; `unknown` —
+   * empreinte inconnue ; `ok` — encore valable (course : refusé entre-temps, le motif n'est pas demandé). Optionnel.
+   */
+  tokenDeniedReason?(token: string): 'ok' | 'expired' | 'revoked' | 'unknown';
   /** Arrêt du point : ressources propres fermées (magasin des contenus, revue MC11-K-11). */
   close?(): void;
 }
@@ -159,6 +197,31 @@ export function readSweepGraceMs(env: NodeJS.ProcessEnv = process.env, warn: (me
   return hours * 3_600_000;
 }
 
+/**
+ * Durée de vie d'un jeton de compte émis ou renouvelé (CH-97, SEC-B-16) : **90 jours** par défaut — assez longue
+ * pour n'exiger aucune action de la personne (le poste renouvelle seul au dernier quart), assez courte pour
+ * borner l'usage d'un jeton volé. Réglable par `POS_SYNC_TOKEN_TTL_DAYS` (jours entiers, 1 à 3650).
+ */
+export const TOKEN_TTL_DEFAULT_MS = 90 * 24 * 3_600_000;
+
+/**
+ * Durée de vie des jetons lue dans l'environnement du processus du point : `POS_SYNC_TOKEN_TTL_DAYS`, entier de
+ * 1 à 3650 jours ; absent ou invalide : 90 jours — une valeur invalide est signalée sans empêcher le démarrage.
+ */
+export function readTokenTtlMs(env: NodeJS.ProcessEnv = process.env, warn: (message: string) => void = (m) => process.stderr.write(`${m}\n`)): number {
+  const raw = env.POS_SYNC_TOKEN_TTL_DAYS;
+  if (raw === undefined || raw.trim() === '') return TOKEN_TTL_DEFAULT_MS;
+  const days = Number(raw);
+  if (!Number.isInteger(days) || days < 1 || days > 3650) {
+    warn(`Réglage POS_SYNC_TOKEN_TTL_DAYS invalide (« ${raw} » : entier entre 1 et 3650 attendu) — durée de vie des jetons fixée à 90 jours.`);
+    return TOKEN_TTL_DEFAULT_MS;
+  }
+  return days * 24 * 3_600_000;
+}
+
+/** Version courante du fichier des jetons (CH-97) : posée à chaque écriture — `expiresAt` peut y figurer. */
+const TOKEN_FILE_VERSION = 2;
+
 /** Une marque d'orphelin observée plus de cinq minutes dans le futur (horloge reculée) repart à maintenant. */
 const SWEEP_CLOCK_TOLERANCE_MS = 5 * 60_000;
 
@@ -167,8 +230,12 @@ export class PointAuthority implements SyncAuthority {
   readonly pointId: string;
   private readonly contents: ContentStore;
   private readonly tokensPath: string;
-  private readonly sweepNow: () => number;
+  /** Horloge du point : balayage des contenus et décisions d'échéance/révocation des jetons (injectable, essais). */
+  private readonly now: () => number;
   private readonly sweepGraceMs: number;
+  /** Durée de vie d'un jeton émis ou renouvelé (CH-97) ; grâce du jeton sortant à la rotation. */
+  private readonly tokenTtlMs: number;
+  private readonly rotateGraceMs: number;
 
   /**
    * @param app backend du point, espace d'équipe ouvert, compte d'administration choisi (sauvegardes de l'état initial)
@@ -179,11 +246,17 @@ export class PointAuthority implements SyncAuthority {
     private readonly dataDir: string,
     /** Taille visée d'une réponse de `GET /v1/ops` (réglable pour les essais). */
     private readonly pullTargetBytes: number = PULL_TARGET_BYTES,
-    /** Horloge et délai de grâce du balayage, injectables pour les essais (défaut : horloge réelle, réglage lu). */
-    sweep: { now?: () => number; graceMs?: number } = {},
+    /**
+     * Horloge et délais injectables pour les essais (défauts : horloge réelle, réglages lus) : `now` — horloge du
+     * balayage et des jetons ; `graceMs` — grâce du balayage des contenus ; `tokenTtlMs` — durée de vie d'un jeton
+     * (CH-97) ; `rotateGraceMs` — grâce du jeton sortant à la rotation.
+     */
+    opts: { now?: () => number; graceMs?: number; tokenTtlMs?: number; rotateGraceMs?: number } = {},
   ) {
-    this.sweepNow = sweep.now ?? (() => Date.now());
-    this.sweepGraceMs = sweep.graceMs ?? readSweepGraceMs();
+    this.now = opts.now ?? (() => Date.now());
+    this.sweepGraceMs = opts.graceMs ?? readSweepGraceMs();
+    this.tokenTtlMs = opts.tokenTtlMs ?? readTokenTtlMs();
+    this.rotateGraceMs = opts.rotateGraceMs ?? TOKEN_ROTATE_GRACE_MS;
     this.tokensPath = join(dataDir, 'jetons-des-comptes.json');
     // Identité du point, tirée au premier démarrage, gardée dans son dossier (hors de l'espace) : un déménagement du
     // dossier entier la garde (C7 (d)).
@@ -218,6 +291,14 @@ export class PointAuthority implements SyncAuthority {
     } catch (e) {
       console.error(`[point] Balayage des contenus impossible (${e instanceof Error ? e.message : String(e)}) : rien d’un partage arrêté n’est servi ; nouvel essai au prochain démarrage.`);
     }
+    // Migration déclarée et idempotente du fichier des jetons (CH-97) : `v: 2` est posé quand le fichier existe ;
+    // les jetons qui s'y trouvent gardent l'absence d'échéance qui les fait valables (grand-père). Au mieux : un
+    // fichier illisible n'empêche pas le démarrage — l'échec sera rendu aux requêtes, comme avant cette version.
+    try {
+      this.migrateTokenFile();
+    } catch {
+      /* fichier absent ou illisible : la première écriture le posera */
+    }
   }
 
   /** Une opération à la fois (rejeu, état initial, émission de jeton) : ordre total du point. */
@@ -234,8 +315,20 @@ export class PointAuthority implements SyncAuthority {
 
   private writeTokens(f: TokenFile): void {
     const tmp = `${this.tokensPath}.tmp`;
-    writeFileSync(tmp, JSON.stringify(f, null, 2), { mode: 0o600 });
+    writeFileSync(tmp, JSON.stringify({ v: TOKEN_FILE_VERSION, ...f }, null, 2), { mode: 0o600 });
     renameSync(tmp, this.tokensPath);
+  }
+
+  /**
+   * Migration idempotente (CH-97) : marque `v: 2` sur un fichier existant qui ne la porte pas. Aucune échéance
+   * n'est inventée : les entrées déjà présentes restent sans `expiresAt` — politique grand-père actée (valables
+   * jusqu'à révocation, remplacement ou rotation ; l'analyse recommande de conserver les existants valides).
+   */
+  private migrateTokenFile(): void {
+    if (!existsSync(this.tokensPath)) return;
+    const f = this.readTokens();
+    if (f.v === TOKEN_FILE_VERSION) return;
+    this.writeTokens(f);
   }
 
   private get db() {
@@ -249,21 +342,59 @@ export class PointAuthority implements SyncAuthority {
   }
 
   /**
-   * Compte d'un jeton non révoqué, lu dans l'espace du point à chaque requête : nom actuel du compte (M3-K-4) et état
+   * État d'un jeton à l'horloge du point `now` (CH-97) : `revoked` — révocation posée et échue (révocation
+   * programmée de la grâce de rotation comprise : elle borne la vie du jeton sortant, jamais au-delà ; une valeur
+   * illisible ferme, jamais elle ne rouvre) ; `expired` — échéance passée de plus que la tolérance bornée
+   * (`TOKEN_CLOCK_TOLERANCE_MS`, écart poste ↔ point admis — absent ou illisible : fermeture prudente, le jeton
+   * n'a plus cours ou n'en a jamais eu) ; `ok` — valable.
+   */
+  private tokenEntryState(t: TokenEntry, now: number): 'ok' | 'expired' | 'revoked' {
+    if (t.revokedAt !== null) {
+      const r = Date.parse(t.revokedAt);
+      if (!Number.isFinite(r) || r <= now) return 'revoked';
+    }
+    if (t.expiresAt !== undefined) {
+      const e = Date.parse(t.expiresAt);
+      if (!Number.isFinite(e) || e + TOKEN_CLOCK_TOLERANCE_MS <= now) return 'expired';
+    }
+    return 'ok';
+  }
+
+  /**
+   * Compte d'un jeton valable, lu dans l'espace du point à chaque requête : nom actuel du compte (M3-K-4) et état
    * actif (M3-K-3 : un compte désactivé, même synchronisé après l'émission du jeton, est refusé sur toutes les routes).
-   * Compte absent de l'espace du point : aucun compte.
+   * Compte absent de l'espace du point : aucun compte. Emission et échéance du jeton sont rendues avec le compte
+   * (en-têtes d'inscription et de tirage, CH-97).
    */
   accountOfToken(token: string): AuthorityAccount | null {
     const h = Buffer.from(digest(token), 'hex');
+    const now = this.now();
     for (const t of this.readTokens().tokens) {
-      if (t.revokedAt) continue;
+      if (this.tokenEntryState(t, now) !== 'ok') continue;
       const other = Buffer.from(t.hash, 'hex');
       if (other.length === h.length && timingSafeEqual(other, h)) {
         const r = this.db.get<{ name: string; active: number }>('SELECT name, active FROM access_accounts WHERE id = ?', t.accountId);
-        return r ? { accountId: t.accountId, accountName: r.name, active: !!r.active } : null;
+        return r ? { accountId: t.accountId, accountName: r.name, active: !!r.active, tokenIssuedAt: t.issuedAt, tokenExpiresAt: t.expiresAt ?? null } : null;
       }
     }
     return null;
+  }
+
+  /**
+   * Motif du refus d'un jeton par `accountOfToken` (en-tête `x-pos-reason`, CH-97) : la comparaison de l'empreinte
+   * est la même que l'identification — `expired` pour un jeton connu arrivé à échéance, `revoked` pour un jeton
+   * connu refusé par révocation (programmée échue comprise), `unknown` pour une empreinte inconnue, `ok` pour un
+   * jeton encore valable (le motif n'est demandé que pour un refus).
+   */
+  tokenDeniedReason(token: string): 'ok' | 'expired' | 'revoked' | 'unknown' {
+    const h = Buffer.from(digest(token), 'hex');
+    const now = this.now();
+    for (const t of this.readTokens().tokens) {
+      const other = Buffer.from(t.hash, 'hex');
+      if (other.length !== h.length || !timingSafeEqual(other, h)) continue;
+      return this.tokenEntryState(t, now);
+    }
+    return 'unknown';
   }
 
   /** Dernier événement de contenu de l'espace du point (hors événements propres au poste). */
@@ -1591,7 +1722,7 @@ export class PointAuthority implements SyncAuthority {
    */
   sweepContents(): number {
     let n = 0;
-    const now = this.sweepNow();
+    const now = this.now();
     const marks = this.sweepMarks(now);
     const orphans = new Map<string, number>();
     const expired: ContentKey[] = [];
@@ -1687,12 +1818,49 @@ export class PointAuthority implements SyncAuthority {
       if (!a.active) throw new PosError('FORBIDDEN', 'Compte désactivé : aucun jeton émis.');
       const token = randomBytes(32).toString('base64url');
       const f = this.readTokens();
-      const now = new Date().toISOString();
-      // Un seul jeton actif par compte : l'ancien est révoqué.
-      for (const t of f.tokens) if (t.accountId === accountId && !t.revokedAt) t.revokedAt = now;
-      f.tokens.push({ hash: digest(token), accountId, accountName: a.accountName, issuedAt: now, revokedAt: null });
+      const nowMs = this.now();
+      const now = new Date(nowMs).toISOString();
+      // Un seul jeton actif par compte : l'ancien est révoqué — y compris un jeton sortant encore dans sa grâce de
+      // rotation (une révocation décidée tue tout de suite, jamais une grâce ne la diffère).
+      for (const t of f.tokens) if (t.accountId === accountId && this.tokenEntryState(t, nowMs) !== 'revoked') t.revokedAt = now;
+      // Échéance posée à l'émission (CH-97) : durée de vie bornée des jetons nouveaux ; les anciens, émis avant
+      // cette version, restent valables sans en porter (grand-père).
+      f.tokens.push({ hash: digest(token), accountId, accountName: a.accountName, issuedAt: now, revokedAt: null, expiresAt: new Date(nowMs + this.tokenTtlMs).toISOString() });
       this.writeTokens(f);
       return { accountId, accountName: a.accountName, token };
+    });
+  }
+
+  /**
+   * Renouvellement par le titulaire (`POST /v1/tokens/rotate`, CH-97 — décision « mono-poste par compte ») : le
+   * **jeton présenté** (jamais un autre du compte) est refusé à l'échéance bornée `now + rotateGraceMs` — les
+   * requêtes en vol sont absorbées, la grâce n'est jamais infinie ; une révocation déjà posée plus tôt est gardée.
+   * Le jeton neuf porte `expiresAt` ; sa rotation successive refait la même chose. Un jeton déjà refusé (révoqué,
+   * échu, inconnu) ne peut plus rien renouveler.
+   */
+  rotateToken(account: AuthorityAccount, token: string): Promise<RotateTokenResponse> {
+    return this.exclusive(() => {
+      const a = this.account(account.accountId);
+      if (!a.active) throw new PosError('FORBIDDEN', 'Compte désactivé : renouvellement refusé.');
+      const f = this.readTokens();
+      const h = Buffer.from(digest(token), 'hex');
+      const nowMs = this.now();
+      const entry = f.tokens.find((t) => {
+        if (t.accountId !== a.accountId || this.tokenEntryState(t, nowMs) !== 'ok') return false;
+        const other = Buffer.from(t.hash, 'hex');
+        return other.length === h.length && timingSafeEqual(other, h);
+      });
+      if (!entry) throw new PosError('FORBIDDEN', 'Jeton refusé : renouvellement impossible, saisissez un nouveau jeton.');
+      // Grâce bornée : l'ancien vit jusqu'à `now + grâce` au plus — une fin déjà posée plus tôt (révocation
+      // programmée d'une rotation précédente) n'est jamais reculée.
+      const graceEnd = nowMs + this.rotateGraceMs;
+      if (entry.revokedAt === null || Date.parse(entry.revokedAt) > graceEnd) entry.revokedAt = new Date(graceEnd).toISOString();
+      const next = randomBytes(32).toString('base64url');
+      const issuedAt = new Date(nowMs).toISOString();
+      const expiresAt = new Date(nowMs + this.tokenTtlMs).toISOString();
+      f.tokens.push({ hash: digest(next), accountId: a.accountId, accountName: a.accountName, issuedAt, revokedAt: null, expiresAt });
+      this.writeTokens(f);
+      return { accountId: a.accountId, accountName: a.accountName, token: next, issuedAt, expiresAt };
     });
   }
 
@@ -1713,9 +1881,12 @@ export class PointAuthority implements SyncAuthority {
       const { accountId } = tokenRequestSchema.parse(body);
       const f = this.readTokens();
       let revoked = false;
-      const now = new Date().toISOString();
+      const nowMs = this.now();
+      const now = new Date(nowMs).toISOString();
       for (const t of f.tokens) {
-        if (t.accountId === accountId && !t.revokedAt) {
+        // Révocation immédiate (CH-97) : un jeton encore valable — sortant dans sa grâce de rotation comprise —
+        // est tué sur-le-champ ; la grâce n'abrite jamais une révocation décidée.
+        if (t.accountId === accountId && this.tokenEntryState(t, nowMs) !== 'revoked') {
           t.revokedAt = now;
           revoked = true;
         }
