@@ -87,6 +87,10 @@ async function populate(app: BackendApp, dir: string) {
 }
 
 /** État complet observable par l'API (base de comparaison après restauration). */
+// CH-102 : `security.acl.*` est journalisé dans l'espace à la création et au rattrapage d'ouverture — événement de
+// poste (jamais répliqué), hors périmètre des comparaisons de données/historique faites ici.
+const dataHistory = (h: { action: string }[]) => h.filter((e) => !e.action.startsWith('security.acl.'));
+
 async function snapshot(app: BackendApp) {
   const projects = (await app.call('projects.list')).sort((a, b) => a.id.localeCompare(b.id));
   const perProject = [];
@@ -181,7 +185,7 @@ describe('sauvegarde et restauration sur une nouvelle installation (UC-03)', () 
 
     await app2.call('workspace.open', { directory: target });
     const after = await snapshot(app2);
-    expect(after).toEqual(before);
+    expect({ ...after, history: dataHistory(after.history) }).toEqual({ ...before, history: dataHistory(before.history) });
     expect(filesOf(target)).toEqual(filesBefore);
     // L'espace restauré est pleinement utilisable.
     const again = await app2.call('items.create', { projectId: before.projects[0]!.id, typeKey: 'action', title: 'Après restauration' });
@@ -218,8 +222,8 @@ describe('sauvegarde et restauration sur une nouvelle installation (UC-03)', () 
     const after = await snapshot(app);
     expect({ ...after, history: undefined, workspace: undefined }).toEqual({ ...before, history: undefined, workspace: undefined });
     expect(after.workspace).toEqual({ ...before.workspace, id: c1.workspace.id, name: 'Espace à sauvegarder (copie)' });
-    expect(after.history.slice(1)).toEqual(before.history);
-    expect(after.history[0]).toMatchObject({
+    expect(dataHistory(after.history).slice(1)).toEqual(dataHistory(before.history));
+    expect(dataHistory(after.history)[0]).toMatchObject({
       action: 'backup.restored_as_copy',
       entityKind: 'workspace',
       entityId: c1.workspace.id,
@@ -547,14 +551,14 @@ describe('sauvegarde automatique avant migration (crochet beforeMigrate)', () =>
     expect(copyInfo).toMatchObject({ id: copy.workspace.id, name: `${inspected.workspace.name} (copie)` });
     expect(copyInfo.id).not.toBe(inspected.workspace.id);
     expect(copyInfo.modules).toContain('demo');
-    const copyEvents = await v3.call('history.list', { limit: 1000 });
+    const copyEvents = dataHistory(await v3.call('history.list', { limit: 1000 }));
     expect(copyEvents[0]).toMatchObject({ action: 'backup.restored_as_copy', entityId: copy.workspace.id });
-    expect(copyEvents.slice(1)).toEqual(eventsV1);
+    expect(copyEvents.slice(1)).toEqual(dataHistory(eventsV1));
     v3.dispose();
     const old = makeApp(r, 'poste2');
     const reopened = await old.call('workspace.open', { directory: restored });
     expect(reopened.modules).not.toContain('demo');
-    expect(await old.call('history.list', { limit: 1000 })).toEqual(eventsV1);
+    expect(dataHistory(await old.call('history.list', { limit: 1000 }))).toEqual(dataHistory(eventsV1));
   });
 
   it('progression annoncée pendant la sauvegarde ; annulation sans rien laisser, puis sauvegarde menée à terme (EC-25)', async () => {
