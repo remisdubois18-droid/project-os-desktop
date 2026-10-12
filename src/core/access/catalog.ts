@@ -338,6 +338,7 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
 
   /* ---------------------------------------------------------------- Imports */
   'imports.preview': r('Prévisualiser un import', 'imports', optProject('target.projectId'), { sources: ['sourcePath'] }),
+  'imports.accessStatus': r('État du lecteur de bases Access', 'imports', WS, { anyScope: true }),
   'imports.execute': w('Exécuter un import', 'imports', optProject('target.projectId'), { sources: ['sourcePath'] }),
   'imports.list': r('Lister les imports', 'imports', project()),
   'imports.get': r('Lire un import', 'imports', entity()),

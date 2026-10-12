@@ -56,3 +56,11 @@ Les commandes sont journalisées dans `/workspace/corrections-project-os-2026-10
 ### Limites
 
 Le contrôle demeure local et ne protège pas contre la modification directe des fichiers du profil et de l'espace. Une protection et son coffre déjà effacés avant la première exécution du correctif ne peuvent pas être reconstitués : l'ancien journal ne permet pas d'identifier de façon certaine le poste concerné. Un ancien coffre non inventorié dont le mot de passe est perdu ne peut pas être oublié pour rendre des comptes libres ; restaurer une sauvegarde utilisable du coffre est nécessaire. Les tests OS utilisent un double de magasin, pas le trousseau d'un poste Windows physique. La nouvelle campagne Electron et la revue de l'assemblage sont à effectuer par la coordination ; ces tests backend/chargeur ne constituent pas une validation visuelle Windows.
+
+### 2026-10-12 — Adaptation COORD pour le lecteur Access facultatif
+
+COORD ajoute la seule précision `imports.accessStatus` dans
+`src/core/access/catalog.ts` : lecture du groupe imports, portée espace avec
+`anyScope`, suivant le modèle documents.converterStatus. Aucun accès à un document
+ni aucune permission d’import implicite n’est ajouté. Les autres règles restent
+à IDENTITE. Ce chemin n’est pas modifié dans le prototype ONE en parallèle.
