@@ -68,6 +68,6 @@ Coupe-circuit manuel : créer le fichier `.git/devin-local/relance/STOP` (le sup
 
 - [ ] CH-93 : re-vérifier le paquet sur build fraîche post-CH-87..91 (dist:win + e2e empaqueté vault/resilience/aiguillages) → agent (worktree sec-pkg2).
 - [ ] CH-95 : temporisation progressive anti-force-brute du déverrouillage du coffre (C-6, option actée) → agent (worktree sec-throttle).
-- [ ] CH-99 : sync_received + ccount_id — migration de schéma corrigeant les comptes homonymes → agent (worktree sec-syncid).
+- [x] CH-99 : sync_received + account_id — migration de schéma corrigeant les comptes homonymes → agent (worktree sec-syncid) — livré : `sync.0015_received_account` (ALTER idempotent + remplissage déductible — opération locale puis objets touchés EC-56 — NULL sinon), `account_id` porté aux trois écritures et au contrat `SyncReceivedFailure`, filtre du journal par identifiant avec repli documenté sur le nom pour les lignes anciennes non remplies ; deux comptes homonymes séparés éprouvés (sec-b17), migration/remplissage éprouvés (sync-received-account), typecheck 0, frontières conformes, vitest ciblés verts ; détail SUIVI_LOCAL.md — reste : verify complet + revue/fusion coordination (moment C).
 - [ ] CH-100 : exports JSON/CSV en flux borné (comme les archives POSENC) au lieu de la matérialisation mémoire → agent (worktree sec-stream).
 - [ ] CH-102 : durcissement ACL NTFS réel des espaces sous Windows (SEC-D-5) → agent (worktree sec-acl).

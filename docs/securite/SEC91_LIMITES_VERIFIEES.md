@@ -7,12 +7,12 @@
 
 ## A. Les huit limites/réclamations documentées
 
-### A.1 — `sync_received` sans `account_id` : **vrai**
+### A.1 — `sync_received` sans `account_id` : **vrai — levée par CH-99** (`sync.0015_received_account`, worktree `sec-syncid`)
 
-- Schéma : `src/backend/modules/sync/index.ts:64-72` — colonnes `id, point_seq, method, account_name, outcome, error, received_at`. Aucune colonne `account_id` ; `sync_ops` (envois) en porte une (`account_id TEXT NOT NULL`, même migration) — l'asymétrie est la limite.
-- Écriture : `src/backend/modules/sync/service.ts:1121-1140` (`receiveInReplay`) — insère `account_name` ; l'identifiant du compte va dans `sync_received_entities` par objet touché (`service.ts:1128`).
-- Conséquence effective : `service.ts:3343-3347` — le filtre « les opérations d'un autre compte ne sont jamais montrées » porte sur `account_name` ; le commentaire écrit la limite : « deux comptes de même nom partageraient ces lignes — limite documentée, le schéma ne permet pas mieux ».
-- Essai ajouté : `tests/integration/sec91-limites.test.ts` épingle le schéma par `PRAGMA table_info` (échoue si la colonne est ajoutée sans revue délibérée).
+- **État vérifié au CH-91** : colonnes `id, point_seq, method, account_name, outcome, error, received_at` ; `sync_ops` portait seule `account_id TEXT NOT NULL` ; le filtre du journal portait sur `account_name` (« deux comptes de même nom partageraient ces lignes »).
+- **État après CH-99** : `ALTER TABLE sync_received ADD COLUMN account_id TEXT` (migration additive idempotente `sync/index.ts`, épinglée `migrations-frozen`) ; les trois écritures portent l'identifiant réel du compte auteur (`service.ts` : `receiveInReplay` — `r.accountId` de l'opération reçue ; ligne « own » — `op.account_id` du journal ; ligne `applied`/`failed` du rejeu — `op.accountId`). Le filtre du journal porte désormais sur `account_id`, avec repli documenté sur le nom pour les seules lignes sans identifiant.
+- **Remplissage des lignes anciennes** : compte de l'opération locale pour les réceptions « own » (et toute ligne dont l'identifiant est une opération du journal, dont « à appliquer au retour ») ; compte relevé par objet touché (`sync_received_entities`, EC-56) pour les appliquées ; `NULL` sinon (auteur non déductible — nom seul conservé ; collision résiduelle limitée à ces lignes anciennes entre homonymes). Même remplissage après report d'une copie d'avant la colonne au réalignement (`realign.ts`).
+- Essais : `tests/unit/sync-received-account.test.ts` (colonne ajoutée, remplissage par provenance, NULL sinon, idempotence) ; `tests/integration/sec-b17-journal-compte.test.ts` (deux comptes homonymes : journaux séparés, repli nom sur ligne `NULL`) ; `sec91-limites.test.ts` retourné en garde-fou inverse (la colonne doit rester) ; `sync-source-rejeu.test.ts` (`account_id` porté aux trois issues, contrat `SyncReceivedFailure.accountId`).
 
 ### A.2 — Ascendance POSIX éteinte sous Windows ; `lstat` refuse les jonctions ; pas de contrôle de propriété sous Windows : **vrai**
 

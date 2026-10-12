@@ -1129,11 +1129,12 @@ export class SyncService {
     }
     if (this.s.db.get('SELECT 1 AS x FROM sync_received WHERE id = ?', tx.operationId)) return;
     this.s.db.run(
-      `INSERT INTO sync_received (id, point_seq, method, account_name, outcome, error, received_at) VALUES (?, ?, ?, ?, 'applied', NULL, ?)`,
+      `INSERT INTO sync_received (id, point_seq, method, account_name, account_id, outcome, error, received_at) VALUES (?, ?, ?, ?, ?, 'applied', NULL, ?)`,
       tx.operationId,
       r.seq,
       r.method,
       r.accountName,
+      r.accountId,
       new Date().toISOString(),
     );
     this.recordDivergences(tx.operationId, r.refs);
@@ -2422,11 +2423,12 @@ export class SyncService {
               this.s.db.run(`UPDATE sync_ops SET state = 'applied', point_seq = ?, error = NULL, updated_at = ? WHERE id = ?`, r.seq, now, r.id);
               if (r.seq !== null) {
                 this.s.db.run(
-                  `INSERT INTO sync_received (id, point_seq, method, account_name, outcome, received_at) VALUES (?, ?, ?, ?, 'own', ?) ON CONFLICT (id) DO NOTHING`,
+                  `INSERT INTO sync_received (id, point_seq, method, account_name, account_id, outcome, received_at) VALUES (?, ?, ?, ?, ?, 'own', ?) ON CONFLICT (id) DO NOTHING`,
                   r.id,
                   r.seq,
                   op.method,
                   op.account_name,
+                  op.account_id,
                   now,
                 );
               }
@@ -2546,11 +2548,12 @@ export class SyncService {
               // Aucune transaction validée : échec (présenté) ou opération sans écriture.
               this.s.tx(() => {
                 this.s.db.run(
-                  `INSERT INTO sync_received (id, point_seq, method, account_name, outcome, error, received_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+                  `INSERT INTO sync_received (id, point_seq, method, account_name, account_id, outcome, error, received_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
                   op.id,
                   op.seq,
                   op.method,
                   op.accountName,
+                  op.accountId,
                   r.ok ? 'applied' : 'failed',
                   r.ok ? null : JSON.stringify({ code: r.error.code, message: r.error.message }),
                   new Date().toISOString(),
@@ -3341,13 +3344,16 @@ export class SyncService {
       };
     });
     // Opérations reçues du point (B-17) : celles d'un autre compte ne sont jamais montrées au compte choisi.
-    // `sync_received` ne porte que le nom du compte auteur (schéma) : le filtre s'y applique ; deux comptes de
-    // même nom partageraient ces lignes — limite documentée, le schéma ne permet pas mieux.
-    const receivedFilter = acc.name ? ' AND account_name = ?' : '';
-    const receivedArgs = acc.name ? [acc.name] : [];
+    // `account_id` est porté à l'écriture depuis `sync.0015` (CH-99) : le filtre s'applique à l'identifiant —
+    // deux comptes homonymes ne partagent plus leurs lignes. Repli documenté sur le nom pour les lignes sans
+    // identifiant (écrites avant la migration et non remplies : auteur non déductible) — la collision entre
+    // homonymes ne subsiste que pour ces lignes anciennes ; une ligne sans identifiant ni nom correspondant
+    // n'est montrée à personne.
+    const receivedFilter = acc.name ? ' AND (account_id = ? OR (account_id IS NULL AND account_name = ?))' : '';
+    const receivedArgs = acc.name ? [acc.id, acc.name] : [];
     const failed = this.s.db
-      .all<{ id: string; method: string; account_name: string; point_seq: number; error: string }>(`SELECT id, method, account_name, point_seq, error FROM sync_received WHERE outcome = 'failed'${receivedFilter} ORDER BY point_seq`, ...receivedArgs)
-      .map((r) => ({ id: r.id, method: r.method, accountName: r.account_name, pointSeq: r.point_seq, error: JSON.parse(r.error) as { code: string; message: string } }));
+      .all<{ id: string; method: string; account_name: string; account_id: string | null; point_seq: number; error: string }>(`SELECT id, method, account_name, account_id, point_seq, error FROM sync_received WHERE outcome = 'failed'${receivedFilter} ORDER BY point_seq`, ...receivedArgs)
+      .map((r) => ({ id: r.id, method: r.method, accountName: r.account_name, accountId: r.account_id, pointSeq: r.point_seq, error: JSON.parse(r.error) as { code: string; message: string } }));
     // Compteur des opérations appliquées du point : ligne opérationnelle du poste (sans détail par compte),
     // jamais filtrée — comme `lastSeq`, les divergences, les dépôts et la file d'envoi ci-dessous.
     const applied = this.s.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM sync_received WHERE outcome = 'applied'`)?.n ?? 0;

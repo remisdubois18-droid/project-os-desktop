@@ -404,6 +404,17 @@ export function reportStationData(opts: { oldDirectory: string; prepDirectory: s
           if (!cols.length || !oldPresent.has(t)) continue;
           for (const r of oldDb.all<Record<string, unknown>>(`SELECT * FROM ${quoteIdent(t)}`)) insertRow(prepDb, t, cols, r);
         }
+        // CH-99 : réception reportée d'une copie d'avant `sync.0015` — `account_id` arrive absent de la
+        // source (colonne non commune) ; même remplissage que la migration (compte de l'opération du
+        // journal, sinon compte relevé par objet touché EC-56 ; NULL sinon, repli nom au journal).
+        if (columnsOf(prepDb, 'sync_received')?.has('account_id')) {
+          prepDb.exec(`
+            UPDATE sync_received SET account_id = (SELECT account_id FROM sync_ops WHERE sync_ops.id = sync_received.id)
+              WHERE account_id IS NULL AND EXISTS (SELECT 1 FROM sync_ops WHERE sync_ops.id = sync_received.id);
+            UPDATE sync_received SET account_id = (SELECT account_id FROM sync_received_entities WHERE sync_received_entities.op_id = sync_received.id ORDER BY seq LIMIT 1)
+              WHERE account_id IS NULL AND EXISTS (SELECT 1 FROM sync_received_entities WHERE sync_received_entities.op_id = sync_received.id);
+          `);
+        }
         // 5. Copies de contenus partagés (L2-f, arbitrage 4) : `sync_content_copies` et les lignes
         // `direction='received'` des tables de contenu déclarées ne sont reportées que si la ligne de partage est
         // présente dans l'état réduit servi — un partage disparu avec le projet perdu retire la copie et son
