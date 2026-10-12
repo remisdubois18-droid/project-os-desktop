@@ -153,7 +153,7 @@ du moment A ; résumé et limites conservées (R-32) ci-dessous.
 
 - `src/core/contracts/api/providers.ts` (méthodes `providers.*` ; pré-câblé vide)
 - `src/core/providers/**`, `src/backend/modules/providers/**`, `src/renderer/features/providers/**`
-- Module Connecteurs (transfert) : `src/core/contracts/api/connectors.ts`, `src/core/connectors/**`,
+- Module Connecteurs (transfert) : contrat API à COORD pour la tranche du 2026-10-12 ; `src/core/connectors/**`,
   `src/backend/modules/connectors/**`, `src/renderer/features/connectors/**`
 - `tests/unit/providers*.test.ts`, `tests/integration/providers*.test.ts`, `tests/e2e/providers*.spec.ts`,
   `tests/unit/connectors*.test.ts`, `tests/unit/xlsx-sheet.test.ts`, `tests/integration/connectors*.test.ts`,
@@ -3982,3 +3982,31 @@ La coordination complète la détection des récurrences du composant VEVENT dan
 FORMATS retire ensuite son contrôle global dans l’import afin qu’une règle de
 VTIMEZONE ne fasse pas refuser un événement ponctuel. Les lignes repliées restent
 traitées par le lecteur commun ; aucun deuxième parseur n’est ajouté.
+
+### 2026-10-12 — Moment A/B proposé : agenda ICS entrant (FONC-002)
+
+M reprend une tranche locale avec confirmation manuelle, sur branche
+`codex/corrections-agenda-entrant`. L’agent précédemment chargé de FORMATS réalise
+cette tranche sous la responsabilité M, sans attribution concurrente. COORD livre
+le contrat public avant les consommateurs : CalendarConfig union sortant historique
+(direction facultative outgoing) / entrant (direction incoming, typeKey, fields,
+valueMappings facultatif), et sourceKind facultatif à connectors.inspect.
+
+Fichiers bornés : `src/core/connectors/spreadsheet.ts`, `values.ts`, `formats.ts` ;
+`calendar.ts` seulement pour typer explicitement la configuration sortante ;
+`src/backend/modules/connectors/service.ts`, `index.ts` ;
+`src/renderer/features/connectors/ConnectionForm.tsx`, `SyncPanel.tsx`, `labels.ts`,
+`ProjectConnectorsTab.tsx` ; `tests/unit/connectors.test.ts`, `connectors-guards.test.ts`,
+`tests/integration/connectors-calendar-import.test.ts`, `connectors-formats.test.ts`,
+`tests/e2e/connectors.spec.ts`. Corpus ICS fictifs dans `tests/fixtures/connectors/`.
+Les contrats, lecteur ICS partagé, registre et matrice générée restent COORD.
+
+Réutiliser parseIcs/icsTable et planSheetSync : mode entrant étroit, aucun second
+parseur/moteur. UID exact sensible à la casse, aucun rapprochement titre/référence,
+fichier jamais écrit. Conflit : fichier ou ignorer ; ignorer conserve l’ancienne
+base et donc le conflit. UID disparu/annulé : signal sans suppression implicite.
+Type/sens immuables après premier lien, récurrence ou fichier illisible bloque.
+Les dates/heures/fuseaux restent distincts, aucune conversion UTC devinée.
+Réseau et automatisation refusés dans cette tranche ; aucune case distante fermée.
+Exiger créations/mises à jour/idempotence/conflits/droits/rollback/persistance,
+source en lecture seule et un parcours Electron. Revue A/B avant code, puis C.

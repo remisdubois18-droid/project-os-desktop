@@ -1013,3 +1013,11 @@ Les seules implémentations et chemins énumérés dans les fiches CORR-DATA, CO
 2026-10-12 — QA-004 : tests historiques nommés dans CORR-QA.md transférés au lot QA. Corrections des seules fixtures/préconditions et attentes selon plateforme ; assertions de sécurité conservées. Helpers communs sous contrôle COORD. Aucun fichier produit transféré.
 
 2026-10-12 — Extension ICS de FORMATS, transfert borné service/écrans imports et réutilisation du lecteur iCalendar existant.
+
+### 2026-10-12 — Cession des seuls tests Access à DATA
+
+Le périmètre conditionnel imports-* de R exclut désormais explicitement
+`tests/unit/imports-access.test.ts`, `tests/integration/imports-access.test.ts` et
+`tests/e2e/imports-access.spec.ts`, confiés exclusivement à DATA pour FONC-002.
+Aucune autre reprise des tests d’import par R n’est ouverte pendant ce lot. Les
+fichiers sont neufs et aucune implémentation concurrente n’a été trouvée.

@@ -1,7 +1,7 @@
 # Correction DATA — Intégrité et récupération
 
-- **Branche** : `codex/corrections-donnees`
-- **UC** : UC-02, UC-03, UC-16, UC-27
+- **Branche** : `codex/corrections-access`
+- **UC** : UC-02, UC-03, UC-06, UC-16, UC-27
 - **État** : actif, moment A du 12 octobre 2026
 - **Mission** : corriger ARCH-001, ARCH-002, ARCH-003, ARCH-004 du registre d’audit indépendant, demande explicite du propriétaire après audit.
 
@@ -21,6 +21,19 @@
 - `src/backend/modules/backup/index.ts`
 - `src/backend/modules/backup/integrity.ts`
 - `docs/chantiers/CORR-DATA.md`
+
+- `src/backend/modules/imports/access.ts`
+- `src/backend/modules/imports/service.ts`
+- `src/backend/modules/imports/index.ts`
+- `src/core/imports/access.ts`
+- `src/renderer/features/imports/ImportWizard.tsx`
+- `src/renderer/features/imports/imports.css`
+- `scripts/access/ProjectOsAccess.java`
+- `scripts/access/GenerateAccessCorpus.java`
+- `tests/unit/imports-access.test.ts`
+- `tests/integration/imports-access.test.ts`
+- `tests/fixtures/imports/access/**`
+- `tests/e2e/imports-access.spec.ts`
 
 ## Contrats et limites
 
@@ -74,3 +87,20 @@ Nouvelles preuves : `data-lock-legacy-final` (19 tests réussis, dont une course
 24 tests intégrité/export passent. Le sondeur de heap comptait les déchets entre collectes (32,14 Mo brut contre
 2,81 Mo vivant). COORD reprend `tests/integration/backup-export-stream.test.ts` pour mesurer le heap vivant
 après collecte, avant/après le démarrage fourni en fonction ; seuil et assertions des 8 000 lignes conservés.
+
+### 2026-10-12 — Moment A/B proposé : import des tables Access
+
+Poursuite de FONC-002 : lecture réelle MDB/ACCDB par Jackcess 5.0.3 (Apache-2.0,
+sans dépendance runtime obligatoire), passerelle Java 21 facultative. Corpus fictif
+et 97 contrôles préparatoires réussis, liens externes refusés. Contrats publics,
+lanceur commun, préparation et empaquetage restent COORD ; pas de copie de lanceur.
+Le JSON typé garde NULL, texte vide, espaces, décimaux et entiers exacts. Le plan
+existant est réutilisé sans modifier les règles CSV ou FieldValues. Les colonnes
+non représentables bloquent tant qu’elles ne sont pas explicitement exclues.
+Copie privée cohérente avec l’empreinte, limites, aperçu/confirmation, droits,
+transaction, source originale, historique, annulation et parcours Electron requis.
+Aucun téléchargement lors de l’import ; composant absent = refus expliqué.
+La sélection de table utilise sheets/sheet. Le contrat ajoute source.access et
+sourceKind facultatifs aux cellules, plus imports.accessStatus pour la capacité
+réelle du composant (lecture imports sur au moins une portée). Aucun support Windows déclaré sans recette.
+Attribution/revue A/B avant code ; intégration après revue indépendante et verify.

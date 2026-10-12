@@ -16,8 +16,6 @@
 - `src/core/imports/mpx.ts`
 - `src/core/imports/formats-extra.ts`
 - `src/core/imports/ics.ts`
-- `src/backend/modules/imports/service.ts`
-- `src/renderer/features/imports/**`
 - `tests/unit/formats*.test.ts`
 - `tests/integration/formats*.test.ts`
 - `tests/unit/audit-formats*.test.ts`
@@ -34,8 +32,6 @@
 2026-10-12 — Extension ICS : service et écran de l’import transférés de R. Réutiliser parseIcs en lecture seule ; contrat imports.ts tenu par COORD. Revue indépendante favorable avant code.
 ## Extension attribuée par COORD
 
-- `src/backend/modules/imports/service.ts`
-- `src/renderer/features/imports/**`
 
 2026-10-12 — Extension ICS approuvée par COORD après revue : réutilisation du lecteur iCalendar des connecteurs,
 sans modification de `src/core/connectors/ics.ts`. Contrats `documents.exportOfficeFile` et source `ics` livrés
@@ -118,3 +114,14 @@ Clone isolé `/workspace/project-os-corr-icsfix`, base assemblée `5f1b30b8`, sa
 
 La modification du lecteur appartient à COORD ; ce commit FORMATS ne modifie que l’adaptateur d’import,
 ses tests d’intégration et cette fiche. Aucun connecteur ICS entrant avec synchronisation n’est annoncé livré.
+
+### 2026-10-12 — Tranche suivante : frontières d’édition
+
+Le service et les écrans de l’import passent exclusivement à DATA pour Access.
+FORMATS conserve les parseurs ICS/MPX et les déclarations des formats en lecture
+par les autres lots. COORD reprend de façon bornée `documents/converter.ts` pour
+extraire son lanceur commun vers `backend/util/external-process.ts` ; export des
+noms historiques et comportement LibreOffice conservés. Aucun autre chantier ne
+modifie ce lanceur ni ces fichiers pendant cette extraction. L’agent FORMATS
+intervient ensuite au titre de M pour le connecteur ICS, dans les seuls chemins
+annoncés dans M-fournisseurs ; aucune attribution de fichier en double.

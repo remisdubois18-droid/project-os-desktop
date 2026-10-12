@@ -2081,3 +2081,20 @@ Indépendamment, COORD reprend la sous-fonction de retrait du temporaire de cont
 dans `sync-server/server.ts` : un client volontairement inachevé ne doit pas garder
 128 Mio de temporaire après 413. Adaptation annoncée à K, qui reste responsable du fichier ; registre aligné ;
 revue A/B indépendante demandée avant code, puis témoin rouge/vert par QA.
+
+### LIV-20261012-ADAPTATEURS-AB — Découpage de la suite FONC-002
+
+DATA : import Access, service et écran transférés de FORMATS, passerelle Java 21
+Jackcess 5.0.3 Apache-2.0. M : agenda local entrant réutilisant le moteur tableur,
+avec les décisions conservatrices de sa fiche. COORD : contrats, lanceur unique
+extrait de converter.ts, préparation/licences/paquet. Les fichiers et responsabilités
+sont consignés avant code et transmis à chaque session. Aucun lecteur ONE ou ODB
+n’est encore attribué au produit. Windows indisponible selon réponse propriétaire.
+La revue A/B indépendante doit confirmer le lancement ; prototypes existants et
+preuves Linux ne valent pas intégration complète.
+
+Revue A/B indépendante favorable aux chemins COORD/M et produit DATA ; les trois
+tests Access neufs sont cédés explicitement par R dans sa fiche. Contrats livrés
+avant consommateurs : source Access typée/capacité, union d’agenda rétrocompatible.
+Le typage global attend leurs gestionnaires et l’adaptation des consommateurs M ;
+aucune intégration finale ni case de format couverte ne découle du contrat seul.
