@@ -45,7 +45,13 @@ const servers: Server[] = [];
 const contexts = new Map<BackendApp, Map<string, ModuleContext>>();
 
 beforeAll(async () => {
-  assistant = await startSimulatedAssistantServer({ key: KEY, transcript: TEXT });
+  assistant = await startSimulatedAssistantServer({
+    key: KEY, transcript: TEXT,
+    reply: () => JSON.stringify({ actions: [
+      { title: 'Envoyer le compte rendu aux participants', assignee: 'Alice', due: '2026-10-05', excerpt: TEXT.slice(0, 40) },
+      { title: 'Préparer le budget révisé', assignee: null, due: null, excerpt: null },
+    ] }),
+  });
 });
 afterAll(() => assistant.close());
 afterEach(async () => {
@@ -1107,13 +1113,17 @@ describe('recordingShares.* : conservation automatique (R-31, ADK9-7 — réglag
     const n = db.get<{ n: number }>('SELECT COUNT(*) AS n FROM recording_share_auto_retention')!.n;
     await a.call('recordingShares.setAutoRetention', { enabled: true });
     expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM recording_share_auto_retention')!.n).toBe(n);
-    expect(await replay(a, 'recordingShares.setAutoRetention', { enabled: true }, account, 'point', [newId()])).toMatchObject({ ok: true });
+    // Le rejeu représente un nouveau réglage : une date strictement postérieure est requise.
+    now = new Date(Date.parse(set.setAt) + 1);
+    const replayed = await replay(a, 'recordingShares.setAutoRetention', { enabled: true }, account, 'point', [newId()]);
+    expect(replayed, JSON.stringify(replayed)).toMatchObject({ ok: true });
     expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM recording_share_auto_retention')!.n).toBe(n + 1);
     // Partage « automatique » admis : la règle portée est écrite (retention_auto = 1) et rendue.
     const share = await a.call('recordingShares.publish', await prepared(a, rec.id, { retention: retentionAuto }));
     expect(share.retention).toMatchObject({ automatic: true, dueAt: due, durationDays: 1 });
     expect(db.get<{ retention_auto: number }>('SELECT retention_auto FROM recording_shares WHERE id = ?', share.id)!.retention_auto).toBe(1);
-    // Réglage retiré : les publications « automatic » suivantes sont refusées, la règle portée des partages faits tient.
+    // Réglage retiré : date distincte, sans dépendre de la vitesse des appels du test.
+    now = new Date(now!.getTime() + 1);
     await a.call('recordingShares.setAutoRetention', { enabled: false });
     expect((await a.call('recordingShares.autoRetention'))?.enabled).toBe(false);
     const { rec: second } = await recording();
