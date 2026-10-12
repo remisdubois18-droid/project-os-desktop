@@ -116,7 +116,15 @@ function RetentionBlock({ kind, rule, onSaved }: { kind: RetentionKind; rule: Re
       {preview && (
         <div className="recordings-preview" aria-label={`Aperçu de la conservation : ${RETENTION_TITLES[kind]}`}>
           {preview.candidates.length === 0 ? (
-            <p className="small">Rien ne serait supprimé maintenant.</p>
+            <>
+              <p className="small">Rien ne serait supprimé maintenant. Les suppressions physiques déjà demandées et en attente peuvent être réessayées.</p>
+              {kind === 'audio' && preview.rule.days !== null && <Button disabled={busy} onClick={() => run(async () => {
+                const r = await call('recordings.applyRetention', { kind, fingerprint: preview.fingerprint });
+                setDone(r.pending ? `${r.pending} suppression(s) physique(s) encore en attente sur ce poste.` : 'Aucune suppression physique en attente sur ce poste.');
+                setPreview(null);
+                onSaved();
+              })}>Réessayer les suppressions en attente</Button>}
+            </>
           ) : (
             <>
               <ul className="small">
@@ -138,7 +146,7 @@ function RetentionBlock({ kind, rule, onSaved }: { kind: RetentionKind; rule: Re
                 onClick={() =>
                   run(async () => {
                     const r = await call('recordings.applyRetention', { kind, fingerprint: preview.fingerprint });
-                    setDone(`${r.deleted} élément(s) supprimé(s).`);
+                    setDone(`${r.deleted} élément(s) supprimé(s).${r.pending ? ` ${r.pending} suppression(s) physique(s) encore en attente sur ce poste ; réessayez après avoir rétabli l’accès au fichier.` : ''}`);
                     setPreview(null);
                     onSaved();
                   })
@@ -349,7 +357,7 @@ export function RecordingCard({ rec, onChanged }: { rec: RecordingSummary; onCha
     <li className="recordings-card" data-recording={rec.fileName}>
       <p>
         <strong>{rec.fileName}</strong> — {Math.ceil(rec.size / 1024)} Ko — importé le {formatDateTime(rec.createdAt)} par {rec.createdBy}{' '}
-        {rec.audioDeletedAt && <Badge tone="neutral">Audio supprimé (conservation)</Badge>}
+        {rec.audioDeletedAt && <Badge tone={rec.audioPurgePending ? "warning" : "neutral"}>{rec.audioPurgePending ? "Audio inaccessible — suppression physique en attente" : "Audio supprimé (conservation)"}</Badge>}
       </p>
       {!rec.audioDeletedAt && (
         <fieldset className="recordings-box">
