@@ -1,22 +1,22 @@
-﻿Vérification Project OS sur Windows — 2026-10-11 02:00:04
+﻿Vérification Project OS sur Windows — 2026-10-12 02:00:06
 Système : Microsoft Windows 10 Famille 10.0.19045
 Node : v24.21.0 · npm : 11.19.0
 Révision : fdf2c1a4 (recette-locale)
 
 === Installation des dépendances (npm ci) ===
--> OK (25 s)
+-> OK (44 s)
 
 === Contrôle des types ===
--> OK (6 s)
+-> OK (14 s)
 
 === Frontières d'architecture ===
 -> OK (1 s)
 
 === Tests unitaires et d'intégration ===
 Essais en échec (extrait, 11 lignes ; sortie complète gardée sur le poste : verification-windows-unitaires.log) :
-     × MC43-M-3 : mémoire des issues : `interrupted`, `local`, `pending` et lecture en échec relus ; `applied` et `unknown` non relus ; `refused` retiré ; la boucle est rendue entre les lectures 114379ms
-     × MC44-M-2 : espace fermé pendant le balayage de `list` : refus propre (`WORKSPACE_NOT_OPEN`), jamais une erreur interne 141822ms
-     × épuisement : exécution planifiée arrêtée à la limite, la suivante a lieu ; exécution déjà en cours : échéance reportée et tracée 37697ms
+     × MC43-M-3 : mémoire des issues : `interrupted`, `local`, `pending` et lecture en échec relus ; `applied` et `unknown` non relus ; `refused` retiré ; la boucle est rendue entre les lectures 102611ms
+     × MC44-M-2 : espace fermé pendant le balayage de `list` : refus propre (`WORKSPACE_NOT_OPEN`), jamais une erreur interne 162246ms
+     × épuisement : exécution planifiée arrêtée à la limite, la suivante a lieu ; exécution déjà en cours : échéance reportée et tracée 39981ms
  FAIL  tests/integration/extensions-schedule.test.ts > échéances > épuisement : exécution planifiée arrêtée à la limite, la suivante a lieu ; exécution déjà en cours : échéance reportée et tracée
 Error: Test timed out in 20000ms.
  FAIL  tests/integration/recordings-shares.test.ts > recordingShares.* : suites MC34 (garde-fous du §9.5, point qui fait foi, retrait hors rejeu, marge) > MC43-M-3 : mémoire des issues : `interrupted`, `local`, `pending` et lecture en échec relus ; `applied` et `unknown` non relus ; `refused` retiré ; la boucle est rendue entre les lectures
@@ -28,8 +28,8 @@ Error: Test timed out in 60000ms.
 -> ÉCHEC : code de sortie 1
 
 === Résumé ===
-OK     Installation des dépendances (npm ci) (25 s)
-OK     Contrôle des types (6 s)
+OK     Installation des dépendances (npm ci) (44 s)
+OK     Contrôle des types (14 s)
 OK     Frontières d'architecture (1 s)
 ÉCHEC  Tests unitaires et d'intégration : code de sortie 1
 Rapport : %USERPROFILE%\ProjectOS-nuit\verification-windows.txt
