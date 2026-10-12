@@ -137,3 +137,8 @@ Coordination : contrats partagés et assemblage sur `codex/corrections-audit-202
 FORMATS — `codex/corrections-formats`, actif ; fiche CORR-FORMATS, FONC-001/002/003 et dette QA-004 des formats.
 
 QA — `codex/corrections-qa`, actif ; fiche CORR-QA : tests historiques QA-004 hors formats.
+
+2026-10-12 — Tranche suivante en conception avant revue A/B : DATA reprend
+les tables Access (branche codex/corrections-access) ; M reprend l’agenda local
+entrant (codex/corrections-agenda-entrant). COORD tient les contrats et l’extraction
+unique du lanceur. ONE/ODB restent des prototypes isolés, sans code produit adopté.

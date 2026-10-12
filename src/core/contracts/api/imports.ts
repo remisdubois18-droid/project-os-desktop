@@ -47,7 +47,7 @@ export const importSettingsSchema = z.strictObject({
   /** CSV : encodage et séparateur (`auto` par défaut). */
   encoding: z.enum(IMPORT_ENCODINGS).optional(),
   delimiter: z.enum(IMPORT_DELIMITERS).optional(),
-  /** XLSX : nom de la feuille à lire (par défaut la première). */
+  /** XLSX : feuille ; Access : table locale à lire (par défaut la première). */
   sheet: z.string().min(1).max(200).optional(),
   /**
    * Cible de chaque colonne, dans l'ordre des colonnes du fichier. Absent : correspondances proposées
@@ -96,6 +96,8 @@ const previewParams = z.strictObject({
 });
 
 export const importsParams = {
+  /** Capacité du lecteur Access facultatif sur ce poste, sans lecture d’un document utilisateur. */
+  'imports.accessStatus': z.strictObject({ refresh: z.boolean().optional() }).optional(),
   /** Aperçu complet de l'import, sans aucune écriture. */
   'imports.preview': previewParams,
   /** Exécution de l'aperçu confirmé (empreinte identique), dans une seule transaction. */
@@ -177,6 +179,9 @@ export interface ImportColumn {
   suggested: string;
   /** Premières valeurs non vides de la colonne. */
   samples: string[];
+  /** Type et diagnostics du lecteur de base de données ; absents pour les sources textuelles. */
+  sourceType?: string;
+  sourceDiagnostics?: AccessImportDiagnostic[];
 }
 
 /** Valeur lue qui ne correspond à aucun état, phase ou option : une correspondance humaine est nécessaire. */
@@ -235,7 +240,7 @@ export interface ImportRowPreview {
   /** Ligne du fichier dont celle-ci est le doublon (même référence ou même titre). */
   duplicateOf: number | null;
   /** Valeurs converties, telles qu'elles seront enregistrées. */
-  cells: { target: string; label: string; raw: string; display: string }[];
+  cells: { target: string; label: string; raw: string; display: string; sourceKind?: AccessSourceKind }[];
   /** Statut visé et étapes du workflow parcourues pour l'atteindre. */
   state: { key: string; label: string; steps: string[] } | null;
   /** Mise à jour : valeurs modifiées. */
@@ -251,6 +256,44 @@ export interface ImportRowPreview {
   decisionTaken: boolean;
 }
 
+export type AccessSourceKind = 'null' | 'text' | 'integer' | 'decimal' | 'float' | 'boolean' | 'local-datetime' | 'unsupported' | 'excluded';
+
+export interface AccessImportColumn {
+  index: number;
+  name: string;
+  dataType: string;
+  nullable: boolean;
+  precision?: number;
+  scale?: number;
+  calculated: boolean;
+  hyperlink: boolean;
+  supported: boolean;
+}
+
+export interface AccessImportDiagnostic {
+  code: string;
+  severity: 'warning' | 'error';
+  table: string;
+  columnIndex?: number;
+  rowIndex?: number;
+  message: string;
+}
+
+export interface AccessComponentIdentity {
+  protocol: 1;
+  engineVersion: string;
+  engineSha256: string;
+  bridgeSha256: string;
+}
+
+export interface AccessReaderStatus {
+  state: 'available' | 'missing' | 'incomplete';
+  message: string;
+  /** Java 21 minimum ; présence seule insuffisante pour l’état available. */
+  runtime: { version: string; path: string } | null;
+  component: AccessComponentIdentity | null;
+}
+
 export interface ImportSource {
   fileName: string;
   /**
@@ -258,7 +301,9 @@ export interface ImportSource {
    * MSPDI (`vcf`, `mpx`, `mspdi` : ajouts du chantier R, EC-45 ; pour MPX et MSPDI, `sheets` et `sheet` désignent la
    * table lue : « Tâches » ou « Ressources »).
    */
-  format: 'csv' | 'xlsx' | 'vcf' | 'mpx' | 'mspdi' | 'ics';
+  format: 'csv' | 'xlsx' | 'vcf' | 'mpx' | 'mspdi' | 'ics' | 'accdb';
+  /** Source Access originale conservée ; les empreintes sont vérifiées par le backend. */
+  access?: AccessComponentIdentity & { fileFormat: string; columns: AccessImportColumn[]; diagnostics: AccessImportDiagnostic[] };
   size: number;
   sha256: string;
   /** CSV : encodage retenu (`null` pour un classeur). */
@@ -269,7 +314,7 @@ export interface ImportSource {
   /** CSV : séparateur retenu (`null` pour un classeur). */
   delimiter: ImportDelimiter | null;
   delimiterDetected: boolean;
-  /** XLSX : feuilles du classeur et feuille lue. */
+  /** Feuilles du classeur ou tables locales de la base, et sélection effectivement lue. */
   sheets: string[];
   sheet: string | null;
   headerLine: number;
@@ -361,6 +406,7 @@ export interface DocumentScan {
 }
 
 export interface ImportsResults {
+  'imports.accessStatus': AccessReaderStatus;
   'imports.preview': ImportPreview;
   'imports.execute': ImportBatchDetail;
   'imports.list': ImportBatch[];

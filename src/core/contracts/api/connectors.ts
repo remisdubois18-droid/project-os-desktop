@@ -81,7 +81,9 @@ export const spreadsheetConfigSchema = z.strictObject({
 });
 export type SpreadsheetConfig = z.infer<typeof spreadsheetConfigSchema>;
 
-export const calendarConfigSchema = z.strictObject({
+export const outgoingCalendarConfigSchema = z.strictObject({
+  /** Les configurations historiques sans direction restent sortantes. */
+  direction: z.literal('outgoing').optional(),
   /** Nom de l'agenda affiché par les applications d'agenda. */
   calendarName: labelParam,
   /** Événements exportés (Project OS est maître de tout l'agenda). */
@@ -94,6 +96,17 @@ export const calendarConfigSchema = z.strictObject({
     meetings: z.boolean(),
   }),
 });
+export type OutgoingCalendarConfig = z.infer<typeof outgoingCalendarConfigSchema>;
+
+export const incomingCalendarConfigSchema = z.strictObject({
+  direction: z.literal('incoming'),
+  typeKey: z.string().min(1).max(80),
+  /** UID imposé comme identité ; correspondances entrantes, sans choix d’écriture du fichier. */
+  fields: z.array(spreadsheetConfigSchema.shape.fields.element.omit({ master: true })).min(1).max(200),
+  valueMappings: spreadsheetConfigSchema.shape.valueMappings,
+});
+export type IncomingCalendarConfig = z.infer<typeof incomingCalendarConfigSchema>;
+export const calendarConfigSchema = z.union([outgoingCalendarConfigSchema, incomingCalendarConfigSchema]);
 export type CalendarConfig = z.infer<typeof calendarConfigSchema>;
 
 /** Décisions possibles sur une ligne (voir `ConnectorSyncRow.allowed`). */
@@ -185,7 +198,7 @@ export const connectorsParams = {
    * Préparation d'un tableur d'échange, sans écriture : champs du type (cibles), et, si le fichier existe, ses
    * colonnes et les correspondances proposées (modifiables).
    */
-  'connectors.inspect': z.strictObject({ projectId: idSchema, typeKey: z.string().min(1).max(80), filePath: pathParam.optional(), sheet: sheetParam.optional() }),
+  'connectors.inspect': z.strictObject({ projectId: idSchema, typeKey: z.string().min(1).max(80), filePath: pathParam.optional(), sheet: sheetParam.optional(), sourceKind: z.enum(['spreadsheet', 'calendar']).optional() }),
   'connectors.create': z.strictObject({
     projectId: idSchema,
     kind: z.enum(CONNECTOR_KINDS),
