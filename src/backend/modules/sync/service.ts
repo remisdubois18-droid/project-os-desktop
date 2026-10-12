@@ -45,6 +45,9 @@ import {
   POS_ACCOUNT_HEADER,
   POS_DELIVERIES_HEADER,
   POS_REASON_HEADER,
+  POS_TOKEN_EXPIRES_HEADER,
+  POS_TOKEN_ISSUED_HEADER,
+  TOKEN_CLOCK_TOLERANCE_MS,
   MAX_PUSH_OPS,
   pullResponseV2Schema,
   pushResponseSchema,
@@ -52,6 +55,7 @@ import {
   receive,
   registerResponseSchema,
   remoteHistoryResponseSchema,
+  rotateTokenResponseSchema,
   SYNC_PROTOCOL_V2,
   POS_CAPS_HEADER,
   POS_NODE_HEADER,
@@ -515,7 +519,7 @@ export class SyncService {
         // passent « ancien nœud » (renvoyables après inscription de cette copie).
         if (previous) {
           this.s.db.run(`UPDATE sync_ops SET state = 'local', reason = 'old-node', updated_at = ? WHERE state = 'pending'`, new Date().toISOString());
-          this.s.db.run(`DELETE FROM sync_state WHERE key IN ('token_account', 'served_scope', 'scope_changed', 'needs_realign')`);
+          this.s.db.run(`DELETE FROM sync_state WHERE key IN ('token_account', 'served_scope', 'scope_changed', 'needs_realign', 'token_issued_at', 'token_expires_at', 'token_rotate_unsupported')`);
         }
       });
     } catch {
@@ -596,6 +600,13 @@ export class SyncService {
           }
         : null,
       token,
+      tokenExpiresAt: (() => {
+        // Échéance annoncée par le point (CH-97) : ISO UTC ; `'never'` est portée par `tokenNeverExpires`, `null`
+        // sinon (échéance inconnue — point ancien, ou tirage pas encore fait). Jamais lue hors de `sync_state`.
+        const exp = this.stateGet('token_expires_at');
+        return exp !== null && exp !== 'never' ? exp : null;
+      })(),
+      tokenNeverExpires: this.stateGet('token_expires_at') === 'never',
       node: this.node(),
       clockOffsetMs: this.clockOffset(),
       pointIdKnown: this.pointIdKnown(),
@@ -651,6 +662,9 @@ export class SyncService {
         ],
         data: { summary: `Point de synchronisation de l’équipe : ${destinationLabel(check)} (profil « ${HOSTING_PROFILES.find((x) => x.key === profile)!.label} »)` },
       });
+      // Adresse (ré)enregistrée : échéance apprise pour l'ancien point oubliée — elle sera relue aux échanges ;
+      // « rotation non proposée » est aussi retentée une fois (un point réinstallé à jour la porterait) — CH-97.
+      this.s.db.run(`DELETE FROM sync_state WHERE key IN ('token_issued_at', 'token_expires_at', 'token_rotate_unsupported')`);
     });
     this.nodeCache = null;
     return this.status();
@@ -682,13 +696,25 @@ export class SyncService {
     // jeton.
     this.unconfirmHolder();
     this.secrets.set(this.secretKey, bindSecret(token, origin));
+    // Nouveau jeton : échéance apprise pour l'ancien oubliée — le prochain tirage la redemandera au point (CH-97).
+    this.clearTokenLifetime();
     return this.status();
   }
 
   clearToken(): SyncStatus {
     this.secrets.delete(this.secretKey);
     this.unconfirmHolder();
+    this.clearTokenLifetime();
     return this.status();
+  }
+
+  /** Émission et échéance apprises pour le jeton effacées (CH-97) : propres au poste, `sync_state` seulement. */
+  private clearTokenLifetime(): void {
+    try {
+      this.s.db.run(`DELETE FROM sync_state WHERE key IN ('token_issued_at', 'token_expires_at')`);
+    } catch {
+      /* espace en lecture seule : la prochaine annonce du point réécrira */
+    }
   }
 
   /**
@@ -910,7 +936,13 @@ export class SyncService {
       const target = `${check.url}/v1/health`;
       const via = this.viaFor(target);
       const res = await boundedFetch(via, { method: 'GET', url: target, headers: { authorization: `Bearer ${bound.secret}`, accept: 'application/json' } }, { timeoutMs: 10_000, maxBytes: 16 * 1024 });
-      if (res.status === 401 || res.status === 403) return { ok: false, message: 'Le point refuse ce jeton : vérifiez-le auprès de la personne qui l’administre.', protocol: null, clockOffsetMs: null };
+      if (res.status === 401 || res.status === 403) {
+        // Échéance distinguée du refus ordinaire (CH-97) : la ré-authentification est nommée, jamais « vérifiez » seul.
+        if (res.headers.get(POS_REASON_HEADER) === 'token_expired') {
+          return { ok: false, message: 'Le jeton de ce poste est arrivé à échéance : demandez un nouveau jeton à la personne qui administre le point, puis saisissez-le (« Jeton de ce poste »).', protocol: null, clockOffsetMs: null };
+        }
+        return { ok: false, message: 'Le point refuse ce jeton : vérifiez-le auprès de la personne qui l’administre.', protocol: null, clockOffsetMs: null };
+      }
       if (res.status === 429) return { ok: false, message: 'Trop d’essais refusés : le point bloque temporairement ce poste.', protocol: null, clockOffsetMs: null };
       if (res.status !== 200) return { ok: false, message: scrub(`Réponse inattendue du point (HTTP ${res.status}).`), protocol: null, clockOffsetMs: null };
       let body: { protocol?: unknown; time?: unknown };
@@ -988,6 +1020,109 @@ export class SyncService {
 
   private stateSet(key: string, value: string): void {
     this.s.db.run('INSERT INTO sync_state (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', key, value);
+  }
+
+  /**
+   * Émission et échéance du jeton annoncées par le point en en-têtes (CH-97 : `x-pos-token-issued`,
+   * `x-pos-token-expires`) : relevées à l'inscription et à chaque tirage dans `sync_state` — propres au poste,
+   * jamais dans l'historique. `never` : jeton sans échéance (grand-père, émis avant CH-97). En-tête absent : point
+   * ancien — rien n'est appris, rien n'est effacé (l'état gardé reste celui de la dernière réponse à jour).
+   */
+  private noteTokenLifetime(headers: { get(name: string): string | null }): void {
+    const exp = headers.get(POS_TOKEN_EXPIRES_HEADER);
+    if (exp === null) return;
+    const iss = headers.get(POS_TOKEN_ISSUED_HEADER);
+    this.s.tx(() => {
+      if (exp === 'never' || Number.isFinite(Date.parse(exp))) this.stateSet('token_expires_at', exp);
+      if (iss !== null && Number.isFinite(Date.parse(iss))) this.stateSet('token_issued_at', iss);
+    });
+  }
+
+  /**
+   * Renouvellement du jeton de ce poste auprès du point (`POST /v1/tokens/rotate`, CH-97 — décision « mono-poste
+   * par compte ») : tenté au début d'un cycle, seulement quand il le faut — jamais à chaque cycle, jamais en
+   * boucle silencieuse :
+   * - `token_expires_at` absent : échéance jamais annoncée (point ancien, ou tirage pas encore fait) → rien ;
+   * - `'never'` : jeton grand-père servi par un point à jour → renouvelé **une fois** pour lui donner une échéance ;
+   * - ISO : renouvelé quand il reste moins d'un quart de sa durée de vie (fenêtre proactive) ou moins que la marge
+   *   d'horloge bornée (`TOKEN_CLOCK_TOLERANCE_MS`, ±2 min — l'heure du poste est corrigée du décalage mesuré) ;
+   * - point sans route de rotation (`404`) : marque posée, aucune autre tentative (un point qui annonce l'échéance
+   *   porte la rotation ; le `404` couvre un point factice ou un mélange de versions) ;
+   * - transport coupé : ajourné au cycle suivant, jeton actuel gardé — la synchronisation n'est pas bloquée ;
+   * - refus (`403` expiré, révoqué…) : propagé — erreur normalisée, ré-authentification demandée, jamais d'essai
+   *   répété qui tournerait en boucle.
+   * Le nouveau jeton remplace l'ancien dans le coffre (même adresse) ; l'empreinte du nœud est réécrite : le
+   * titulaire confirmé ne change pas (même compte — la rotation n'est pas un nouveau jeton d'une autre personne).
+   */
+  private async rotateTokenIfDue(token: string): Promise<string> {
+    if (this.stateGet('token_rotate_unsupported') !== null) return token;
+    const exp = this.stateGet('token_expires_at');
+    let due = false;
+    if (exp === 'never') due = true;
+    else if (exp !== null) {
+      const expiresAt = Date.parse(exp);
+      if (Number.isFinite(expiresAt)) {
+        const iss = this.stateGet('token_issued_at');
+        const issuedAt = iss !== null ? Date.parse(iss) : NaN;
+        const ttl = Number.isFinite(issuedAt) ? Math.max(expiresAt - issuedAt, 0) : 0;
+        // Heure du point estimée : horloge du poste corrigée du décalage mesuré au dernier envoi (revue LK3-2).
+        const remaining = expiresAt - (Date.now() - (this.clockOffset() ?? 0));
+        due = remaining <= Math.max(ttl / 4, TOKEN_CLOCK_TOLERANCE_MS);
+      }
+      // Valeur illisible : aucune décision sur elle — le jeton est gardé, l'état sera réappris au prochain tirage.
+    }
+    if (!due) return token;
+    let res: Awaited<ReturnType<SyncService['pointRequest']>>;
+    try {
+      res = await this.pointRequest('POST', '/v1/tokens/rotate', token, {});
+    } catch (e) {
+      // Transport seul : le renouvellement est ajourné au prochain cycle, jamais une synchronisation bloquée.
+      if (PosError.is(e) && e.code === 'UNSUPPORTED') return token;
+      throw e;
+    }
+    if (res.status === 404) {
+      this.s.tx(() => this.stateSet('token_rotate_unsupported', '1'));
+      return token;
+    }
+    if (res.status !== 200) throw this.pointError(res.status, res.body);
+    let r: { accountId: string; accountName: string; token: string; issuedAt: string; expiresAt: string };
+    try {
+      r = rotateTokenResponseSchema.parse(JSON.parse(new TextDecoder().decode(res.body)));
+    } catch {
+      throw new PosError('UNSUPPORTED', 'Réponse du point au renouvellement du jeton illisible : synchronisation interrompue, rien n’a été échangé.');
+    }
+    const p = this.point()!;
+    const origin = originOf(p.url)!;
+    this.secrets.set(this.secretKey, bindSecret(r.token, origin));
+    // Empreinte du nœud réécrite avec le nouveau jeton (même compte, même nœud) : le titulaire confirmé ne change
+    // pas — la suspension `token_holder_unconfirmed` n'est pas posée (revue MC32-K-3 : rotation d'un même compte).
+    const nodeStored = this.readSecret(this.nodeKey);
+    if (nodeStored !== UNREADABLE && nodeStored !== null) {
+      const boundNode = readBoundSecret(nodeStored, origin);
+      if (boundNode.state === 'ok') {
+        try {
+          const v = JSON.parse(boundNode.secret) as Record<string, unknown>;
+          this.secrets.set(this.nodeKey, bindSecret(JSON.stringify({ ...v, tokenSha: tokenDigest(r.token) }), origin));
+        } catch {
+          /* secret du nœud illisible : la confirmation du titulaire refait l'empreinte au prochain sondage */
+        }
+      }
+    }
+    this.nodeCache = null;
+    this.s.tx(() => {
+      this.stateSet('token_issued_at', r.issuedAt);
+      this.stateSet('token_expires_at', r.expiresAt);
+      // Tracé station (jamais le jeton) : le renouvellement est visible au journal, comme la configuration du point.
+      this.s.record({
+        projectId: null,
+        entityKind: 'sync_point',
+        entityId: 'point',
+        action: 'sync.token_rotated',
+        changes: [{ field: 'expiresAt', before: exp === 'never' ? null : exp, after: r.expiresAt }],
+        data: { summary: `Jeton de ce poste renouvelé auprès du point (échéance ${r.expiresAt.slice(0, 10)})` },
+      });
+    });
+    return r.token;
   }
 
   /** Horodatage logique suivant de ce poste (nœud du coffre). */
@@ -1660,6 +1795,9 @@ export class SyncService {
     const chosen = this.s.db.get<{ id: string; name: string }>('SELECT id, name FROM access_accounts WHERE id = ?', this.s.actor.id);
     const res = await this.pointRequest('POST', '/v1/register', token, chosen ? { expectedAccountId: chosen.id } : {});
     if (res.status !== 200) throw this.pointError(res.status, res.body);
+    // Échéance du jeton servie en en-tête (CH-97) : apprise dès l'inscription — la décision de renouvellement du
+    // premier cycle la trouve déjà posée.
+    this.noteTokenLifetime(res.headers);
     const r = registerResponseSchema.parse(JSON.parse(new TextDecoder().decode(res.body)));
     const lastSeq = this.stateGet('last_seq');
     if (lastSeq === null && r.seq > 0) {
@@ -2215,11 +2353,15 @@ export class SyncService {
     if (node.state !== 'registered' || !node.node) {
       return { ok: false, message: node.state === 'unreadable' ? 'Coffre du poste illisible : le poste est traité comme non inscrit (file conservée, non envoyée). Réinscrivez ce poste.' : 'Poste non inscrit au point.', sent: 0, refused: 0, received: 0, receivedFailed: 0, waiting: 0, lastSeq: null };
     }
-    const token = this.tokenFor();
+    let token = this.tokenFor();
     // Protocole 2 exigé (R-48, L2-a ; arbitrage 2) : la santé du point est lue avant tout autre échange — un point
     // qui parle encore « project-os-sync/1 » refuse la synchronisation. L'espace, lui, s'ouvre et reste utilisable.
     try {
       await this.assertPointV2(token);
+      // Renouvellement du jeton (CH-97) : seulement à l'échéance proche ou pour un jeton grand-père — le jeton
+      // employé par le reste du cycle est celui rendu (nouveau si renouvelé). Un refus lève ici : même chemin
+      // qu'un jeton refusé à la santé (copies masquées, message normalisé, jamais de boucle).
+      token = await this.rotateTokenIfDue(token);
     } catch (e) {
       const message = PosError.is(e) ? e.message : 'Synchronisation interrompue.';
       // Jeton refusé par le point dès la santé (revue MC38-K37-5) : même règle qu'en cours de cycle — les copies
@@ -2244,6 +2386,7 @@ export class SyncService {
       try {
         const probe = await this.pointRequest('GET', `/v1/ops?after=${Number.MAX_SAFE_INTEGER}`, token, undefined, { timeoutMs: 30_000, maxBytes: 64 * 1024 });
         if (probe.status === 200) {
+          this.noteTokenLifetime(probe.headers);
           const holder = probe.headers.get(POS_ACCOUNT_HEADER);
           if (holder) this.confirmHolder(holder, token);
         }
@@ -2483,6 +2626,9 @@ export class SyncService {
         const res = await this.pointRequest('GET', `/v1/ops?after=${after}`, token, undefined, { timeoutMs: 120_000, maxBytes: PULL_MAX_BYTES });
         if (res.status !== 200) throw this.pointError(res.status, res.body);
         const pull = readPointResponse(pullResponseV2Schema, res.body, 'à la réception');
+        // Échéance du jeton servie en en-tête (CH-97) : relevée à chaque tirage, la décision de renouvellement est
+        // prise au début du cycle suivant.
+        this.noteTokenLifetime(res.headers);
         // Confirmation du titulaire sans nouveau nœud (MC32-K-3) : compte du jeton rendu en en-tête (MC36-KS-1).
         const holder = res.headers.get(POS_ACCOUNT_HEADER);
         if (holder) this.confirmHolder(holder, token);
@@ -3019,12 +3165,15 @@ export class SyncService {
     // Refus du jeton (revue MC31-K14C-4) : jamais lu comme « absent » (un nouveau dépôt n'est fondé que sur `present`) ;
     // un `HEAD` n'a pas de corps : motif lu dans l'en-tête `x-pos-reason`.
     if (res.status === 401 || res.status === 403) {
+      const reason = res.headers.get(POS_REASON_HEADER);
       const why =
-        res.headers.get(POS_REASON_HEADER) === 'account_disabled'
+        reason === 'account_disabled'
           ? 'compte désactivé au point'
-          : res.headers.get(POS_REASON_HEADER) === 'token_refused'
+          : reason === 'token_refused'
             ? 'jeton révoqué ou jeton d’un autre point'
-            : 'jeton révoqué, compte désactivé ou jeton d’un autre point';
+            : reason === 'token_expired'
+              ? 'jeton arrivé à échéance (CH-97) : un nouveau jeton du compte est à demander et saisir'
+              : 'jeton révoqué, compte désactivé ou jeton d’un autre point';
       throw new PosError('FORBIDDEN', `Le point refuse le jeton de ce poste (${why}) : remises inconnues, rien n’est déposé de nouveau.`);
     }
     if (res.status !== 200) throw this.pointError(res.status, res.body);
@@ -3087,7 +3236,7 @@ export class SyncService {
     }
     const waiting = this.s.tx(() => {
       const n = this.s.db.run(`UPDATE sync_ops SET state = 'local', reason = 'not-registered', updated_at = ? WHERE state = 'pending'`, new Date().toISOString()).changes;
-      this.s.db.run(`DELETE FROM sync_state WHERE key IN ('token_account', 'point_id', 'served_scope', 'scope_changed', 'needs_realign')`);
+      this.s.db.run(`DELETE FROM sync_state WHERE key IN ('token_account', 'point_id', 'served_scope', 'scope_changed', 'needs_realign', 'token_issued_at', 'token_expires_at', 'token_rotate_unsupported')`);
       return n;
     });
     // Copies reçues de contenus partagés retirées du poste (chemin (3) de K14-10, décision R-46 C ; dit avant la

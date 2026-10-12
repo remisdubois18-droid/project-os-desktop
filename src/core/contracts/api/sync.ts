@@ -51,6 +51,17 @@ export interface SyncStatus {
   } | null;
   /** Jeton sur ce poste : absent, présent pour cette adresse, ou saisi pour une autre adresse (jamais envoyé). */
   token: 'absent' | 'ok' | 'other-address' | 'unavailable' | 'unreadable';
+  /**
+   * Échéance du jeton annoncée par le point (CH-97, SEC-B-16) : instant ISO UTC, `null` quand elle n'est pas
+   * connue ici (point ancien, tirage pas encore fait) — `tokenNeverExpires` distingue le jeton sans échéance.
+   * Champ additif : absent chez un appelant ancien.
+   */
+  tokenExpiresAt?: string | null;
+  /**
+   * Jeton sans échéance servi par un point à jour (grand-père : émis avant CH-97, valable jusqu'à révocation ou
+   * rotation) : le poste le renouvelle seul une fois au prochain échange, lui donnant une échéance. Champ additif.
+   */
+  tokenNeverExpires?: boolean;
   /** Inscription de ce poste (mission 3). */
   node: SyncNode;
   /**

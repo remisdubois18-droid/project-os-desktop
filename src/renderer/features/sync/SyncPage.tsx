@@ -163,6 +163,15 @@ export function SyncPage() {
                 <section className="card" aria-label="Jeton de ce poste">
                   <h2>Jeton de ce poste</h2>
                   <p className="small">{TOKEN_LABELS[s.token]}. Le jeton reste dans le coffre de ce poste : jamais dans l’espace, la sauvegarde, l’export ni l’historique.</p>
+                  {s.tokenExpiresAt ? (
+                    <p className="small muted" data-testid="sync-token-expiry">
+                      Échéance déclarée par le point : {formatDateTime(s.tokenExpiresAt)} — le jeton est renouvelé seul à la synchronisation.
+                    </p>
+                  ) : s.tokenNeverExpires ? (
+                    <p className="small muted" data-testid="sync-token-expiry">
+                      Ce jeton n’a pas d’échéance (émis avant les jetons à durée de vie bornée) : il sera remplacé seul au prochain échange.
+                    </p>
+                  ) : null}
                   <HolderNotice node={s.node} />
                   <FormField label="Jeton" htmlFor={`${id}-token`}>
                     <input id={`${id}-token`} type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} />

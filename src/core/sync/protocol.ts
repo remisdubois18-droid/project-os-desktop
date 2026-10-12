@@ -9,6 +9,11 @@
  * - `POST /v1/ops` : envoi d'opérations → résultat par opération (appliquée, doublon, refusée) ;
  * - `GET  /v1/ops?after=N` : opérations appliquées par le point après le numéro `N` ;
  * - `POST /v1/tokens`, `POST /v1/tokens/revoke` : jeton par compte, émis ou révoqué par un administrateur ;
+ * - `POST /v1/tokens/rotate` (CH-97, SEC-B-16) : renouvellement par le titulaire du jeton — le point émet un jeton
+ *   neuf à échéance (`expiresAt`, durée `POS_SYNC_TOKEN_TTL_DAYS`, 90 jours par défaut) et refuse l'ancien après une
+ *   grâce bornée (`TOKEN_ROTATE_GRACE_MS`, 30 s — requêtes en vol absorbées, jamais infinie) ; échéance et émission
+ *   du jeton servi sont aussi annoncées en en-têtes (`x-pos-token-expires` | `never`, `x-pos-token-issued`) des
+ *   réponses d'inscription et de tirage ;
  * - contenus (C5 partie protocole, ADR-K8) : `PUT /v1/contents/<sha256>?projectId=` (dépôt par un compte qui écrit
  *   dans le projet, empreinte et taille vérifiées, rangé hors de l'espace du point), `GET /v1/contents/<sha256>` (servi
  *   seulement à un compte qui lit le projet au moment de la demande ; remise tracée), `HEAD` (état sans contenu).
@@ -20,8 +25,8 @@
  *   compris (K14-2) ; remises : en-tête `x-pos-deliveries` sur `HEAD` pour le déposant ou un administrateur (la route
  *   `GET /v1/contents/<sha256>/deliveries?projectId=` est décrite mais **non codée** : choix réversible de K, en-tête
  *   seul, revue MC36-KP-5) ; `projectId` exigé pour un contenu partagé (MC36-KP-6) ;
- * - refus d'un jeton : code `forbidden` inchangé, avec `reason` (`token_refused` | `account_disabled`) dans le corps et
- *   l'en-tête `x-pos-reason` (ajouts, lot K-14) ;
+ * - refus d'un jeton : code `forbidden` inchangé, avec `reason` (`token_refused` | `account_disabled` |
+ *   `token_expired`, CH-97) dans le corps et l'en-tête `x-pos-reason` (ajouts, lot K-14) ;
  * - `429` (trop d'essais) : inchangé, essai plus tard ;
  * - fichiers par empreinte (C5) : mêmes routes de contenus, clé (empreinte, projet), un seul magasin pour `managedFiles`
  *   et `sharedContent` (§9.1 point 3).
@@ -94,9 +99,27 @@ export const CONTENT_GONE_CODES = { stopped: 'share_stopped', consent_withdrawn:
 /** En-tête du code d'erreur sur toute erreur des routes de contenus, `HEAD` compris (K14-2). */
 export const POS_ERROR_HEADER = 'x-pos-error';
 /** Motifs du refus `forbidden` d'un jeton (champ `reason` et en-tête `x-pos-reason`), sans changer le code. */
-export const FORBIDDEN_REASONS = ['token_refused', 'account_disabled'] as const;
+export const FORBIDDEN_REASONS = ['token_refused', 'account_disabled', 'token_expired'] as const;
 export type ForbiddenReason = (typeof FORBIDDEN_REASONS)[number];
 export const POS_REASON_HEADER = 'x-pos-reason';
+/**
+ * Échéance du jeton de compte servi, annoncée par le point en en-tête de `POST /v1/register` et `GET /v1/ops`
+ * (CH-97, SEC-B-16) : date ISO UTC, ou `never` pour un jeton émis avant les échéances (grand-père — il reste
+ * valable et sera remplacé à la prochaine rotation). En-tête additif : un point ancien ne le pose pas (échéance
+ * alors inconnue du poste, aucun renouvellement tenté) ; un poste ancien l'ignore.
+ */
+export const POS_TOKEN_EXPIRES_HEADER = 'x-pos-token-expires';
+/** Instant d'émission du jeton servi (même en-tête, même règle que `POS_TOKEN_EXPIRES_HEADER`). */
+export const POS_TOKEN_ISSUED_HEADER = 'x-pos-token-issued';
+/**
+ * Tolérance d'horloge bornée sur l'échéance d'un jeton (CH-97) : le point refuse un jeton quand son échéance est
+ * passée **de plus de deux minutes** à son horloge — l'écart admis poste ↔ point est donc borné à ±2 min, jamais
+ * au-delà. Côté poste, la même borne entre dans la fenêtre de renouvellement (le jeton est renouvelé quand il
+ * reste moins d'un quart de sa durée de vie, ou moins de cette marge).
+ */
+export const TOKEN_CLOCK_TOLERANCE_MS = 2 * 60_000;
+/** Grâce de rotation bornée (CH-97) : l'ancien jeton reste accepté ce délai après la rotation, jamais plus. */
+export const TOKEN_ROTATE_GRACE_MS = 30_000;
 /** Nombre de remises d'un contenu (en-tête de `HEAD`, pour le déposant ou un administrateur). */
 export const POS_DELIVERIES_HEADER = 'x-pos-deliveries';
 /** Suffixe de la route des remises : `GET /v1/contents/<sha256>/deliveries?projectId=` (**non codée** au point, MC36-KP-5). */
@@ -263,6 +286,19 @@ export const registerRequestSchema = z.strictObject({ expectedAccountId: id.opti
 
 export const tokenRequestSchema = z.strictObject({ accountId: id });
 export const tokenResponseSchema = z.strictObject({ accountId: id, accountName: z.string(), token: z.string().min(24).max(200) });
+/**
+ * Réponse de `POST /v1/tokens/rotate` (CH-97) : jeton neuf du même compte, ses instants d'émission et d'échéance
+ * (ISO UTC). Forme stricte propre à cette route — le poste qui la demande la porte déjà ; l'émission
+ * administrative (`tokenResponseSchema`) reste inchangée pour les postes anciens.
+ */
+export const rotateTokenResponseSchema = z.strictObject({
+  accountId: id,
+  accountName: z.string(),
+  token: z.string().min(24).max(200),
+  issuedAt: z.string().min(1).max(40),
+  expiresAt: z.string().min(1).max(40),
+});
+export type RotateTokenResponse = z.infer<typeof rotateTokenResponseSchema>;
 
 /* ------------------------------------------------------------------ Protocole 2 (R-48, ADR-K11 v4 §A, §B ; lot L2) */
 
