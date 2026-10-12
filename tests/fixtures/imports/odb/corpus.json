@@ -1,0 +1,17 @@
+{
+  "origin": "Own fictive corpus, generated through LibreOffice UNO from official Debian packages; contains no user data or third-party runtime",
+  "files": {
+    "external.odb": {
+      "sha256": "335d144b69c34fa5baa82c3aa1321f65266c46ac5730bb4eb17f93cad02f8b62",
+      "purpose": "Actual Base CSV connection, refused before engine"
+    },
+    "macro.odb": {
+      "sha256": "20e29828323f81199c914e92bed75c1a272b98710a99f1fb6b40f23e8cbce0c4",
+      "purpose": "Active synthetic OnLoad Basic event, positive and NEVER_EXECUTE controls"
+    },
+    "linked-firebird.odb": {
+      "sha256": "fef808ae47c5a70da6a0703872d0617eb837ab43d70b031963bfe06f8a6d16d9",
+      "purpose": "Actual Firebird external table, catalog refusal"
+    }
+  }
+}
