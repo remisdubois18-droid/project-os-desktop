@@ -52,6 +52,7 @@ import { copyFileAtomic, createAppendWriter, publishPartialFile, type AppendWrit
 import { checksumOf, sha256, sha256File } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
+import { audioPurgePending, retryAudioPurges } from './purge';
 
 export const RECORDING_ENTITY = 'recording';
 export const RECORDING_CONSENT_ENTITY = 'recording_consent';
@@ -255,7 +256,11 @@ export class RecordingService {
       notice: this.notice(),
       retention: { audio: this.rule('audio'), transcript: this.rule('transcript') },
       limits: { maxBytes: RECORDING_MAX_BYTES, extensions: Object.keys(RECORDING_AUDIO_TYPES), maxUploadBytes: TRANSCRIPTION_MAX_UPLOAD_BYTES },
-      notes: RECORDING_NOTES,
+      notes: [
+        ...RECORDING_NOTES,
+        ...((this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM recording_audio_purges WHERE completed_at IS NULL')?.n ?? 0) > 0
+          ? ['Des fichiers audio sont encore présents ou leur absence reste à vérifier : suppression physique en attente. Réappliquez la règle ou rouvrez l’espace pour réessayer ; consultez l’historique pour la cause.'] : []),
+      ],
     };
   }
 
@@ -368,6 +373,10 @@ export class RecordingService {
     return runs;
   }
 
+  retryAudioPurges(): void {
+    retryAudioPurges(this.s);
+  }
+
   applyRetention(p: { kind: RetentionKind; fingerprint: string }): RetentionRun {
     const preview = this.previewRetention(p.kind);
     if (preview.rule.days === null) throw new PosError('VALIDATION', `Aucune règle de conservation n’est réglée pour « ${RETENTION_LABELS[p.kind]} » : rien n’est supprimé.`);
@@ -379,13 +388,11 @@ export class RecordingService {
     const p = { kind };
     const id = newId();
     const now = this.s.now();
-    const files: string[] = [];
     const days = preview.rule.days!;
     this.s.tx(() => {
       for (const c of preview.candidates) {
         if (p.kind === 'audio') {
-          const r = this.s.db.get<RecordingRow>('SELECT * FROM recordings WHERE id = ?', c.id)!;
-          files.push(join(this.s.info.directory, r.file_path));
+          this.s.db.run('INSERT INTO recording_audio_purges (recording_id, run_id, requested_at) VALUES (?, ?, ?)', c.id, id, now);
           this.s.db.run('UPDATE recordings SET audio_deleted_at = ?, audio_deleted_by = ?, retention_run_id = ? WHERE id = ?', now, who, id, c.id);
         } else {
           this.s.db.run("UPDATE recording_transcripts SET text = '', segments = '[]', deleted_at = ?, deleted_by = ?, retention_run_id = ? WHERE id = ?", now, who, id, c.id);
@@ -400,23 +407,34 @@ export class RecordingService {
         p.kind,
         days,
         preview.rule.justification ?? '',
-        JSON.stringify(preview.candidates.map((c) => c.id)),
+        JSON.stringify(kind === 'audio' ? [] : preview.candidates.map((c) => c.id)),
         now,
         who,
       );
-      this.record(
-        null,
-        RECORDING_RETENTION_ENTITY,
-        id,
-        automatic ? 'applied_auto' : 'applied',
-        `Conservation appliquée${automatic ? ' automatiquement' : ''} — ${RETENTION_LABELS[p.kind]} : ${preview.candidates.length} élément(s) supprimé(s) (règle de ${days} jour(s)) ; les sauvegardes déjà faites ne sont pas modifiées`,
-        { kind: p.kind, deleted: preview.candidates.length, automatic },
-      );
-      if (automatic) this.putRule(kind, { ...this.rule(kind), lastAutoRun: { at: now, deleted: preview.candidates.length } });
+      if (kind === 'audio') {
+        this.record(null, RECORDING_RETENTION_ENTITY, id, 'purge_requested',
+          `Conservation audio : ${preview.candidates.length} retrait(s) demandé(s) ; suppression physique à vérifier`,
+          { kind, requested: preview.candidates.length, automatic });
+      } else {
+        this.record(null, RECORDING_RETENTION_ENTITY, id, automatic ? 'applied_auto' : 'applied',
+          `Conservation appliquée${automatic ? ' automatiquement' : ''} — ${RETENTION_LABELS[kind]} : ${preview.candidates.length} élément(s) supprimé(s) (règle de ${days} jour(s)) ; les sauvegardes déjà faites ne sont pas modifiées`,
+          { kind, deleted: preview.candidates.length, automatic });
+        if (automatic) this.putRule(kind, { ...this.rule(kind), lastAutoRun: { at: now, deleted: preview.candidates.length } });
+      }
     });
-    // Fichiers retirés après la validation : une erreur de suppression laisse un fichier orphelin, jamais une trace fausse.
-    for (const f of files) rmSync(f, { force: true });
-    return { id, kind: p.kind, days, at: now, by: who, deleted: preview.candidates.length };
+    if (kind === 'transcript') return { id, kind, days, at: now, by: who, deleted: preview.candidates.length };
+    // La décision est durable avant le retrait des fichiers. Toute panne laisse une entrée à reprendre.
+    // Réessayer aussi les décisions antérieures, même si l'aperçu courant n'a plus de candidat.
+    this.retryAudioPurges();
+    const pending = Number(this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM recording_audio_purges WHERE completed_at IS NULL')!.n);
+    const deleted = Number(this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM recording_audio_purges WHERE run_id = ? AND completed_at IS NOT NULL', id)!.n);
+    this.s.tx(() => {
+      this.record(null, RECORDING_RETENTION_ENTITY, id, automatic ? 'applied_auto' : 'applied',
+        `Conservation appliquée${automatic ? ' automatiquement' : ''} — ${RETENTION_LABELS[kind]} : ${deleted} élément(s) supprimé(s) (règle de ${days} jour(s))${pending ? ` ; ${pending} suppression(s) physique(s) encore en attente sur ce poste` : ''} ; les sauvegardes déjà faites ne sont pas modifiées`,
+        { kind, deleted, pending, automatic });
+      if (automatic) this.putRule(kind, { ...this.rule(kind), lastAutoRun: { at: now, deleted } });
+    });
+    return { id, kind, days, at: now, by: who, deleted, pending };
   }
 
   /* ---------------------------------------------------------------------------------- Réunion */
@@ -579,6 +597,7 @@ export class RecordingService {
       createdAt: r.created_at,
       createdBy: r.created_by,
       audioDeletedAt: r.audio_deleted_at,
+      audioPurgePending: audioPurgePending(this.s, r.id),
       transcripts: this.transcripts(r.id),
     };
   }
@@ -1070,6 +1089,7 @@ export class RecordingService {
 
   private async sendContext(p: { recordingId: string; configId: string; language?: string | undefined }) {
     const r = this.row(p.recordingId);
+    if (r.audio_deleted_at && audioPurgePending(this.s, r.id)) throw new PosError('VALIDATION', 'L’audio est inaccessible : sa suppression physique est encore en attente sur ce poste.');
     if (r.audio_deleted_at) throw new PosError('VALIDATION', 'L’audio de cet enregistrement a été supprimé (conservation) : plus rien à transcrire.');
     const recordingConsent = this.recordingConsentState(r.meeting_id);
     const config = await this.call('providers.get', { id: p.configId });
@@ -1210,6 +1230,7 @@ export class RecordingService {
    */
   audioData(p: { recordingId: string }): RecordingAudioData {
     const r = this.row(p.recordingId);
+    if (r.audio_deleted_at && audioPurgePending(this.s, r.id)) throw new PosError('VALIDATION', 'L’audio est inaccessible : sa suppression physique est encore en attente sur ce poste.');
     if (r.audio_deleted_at) throw new PosError('VALIDATION', 'L’audio de cet enregistrement a été supprimé (conservation) : rien à lire.');
     const abs = join(this.s.info.directory, r.file_path);
     if (!existsSync(abs)) throw new PosError('NOT_FOUND', 'Le fichier audio de cet enregistrement est introuvable dans l’espace.');
@@ -1244,6 +1265,7 @@ export class RecordingService {
       if (!c || c.used_at || !c.expires_at || new Date(c.expires_at).getTime() < new Date(this.s.now()).getTime()) throw refused();
       const r = this.row(p.recordingId);
       // Audio supprimé entre l'émission du jeton et sa remise : cause exacte, comme la trace (M2R4-M-1).
+      if (r.audio_deleted_at && audioPurgePending(this.s, r.id)) throw new PosError('VALIDATION', 'L’audio est inaccessible : sa suppression physique est encore en attente sur ce poste.', { cause: 'audio supprimé (conservation)' });
       if (r.audio_deleted_at) throw new PosError('VALIDATION', `L’audio a été supprimé (conservation) le ${r.audio_deleted_at.slice(0, 16).replace('T', ' ')} : rien n’est envoyé.`, { cause: 'audio supprimé (conservation)' });
       this.requireRecordingConsent(r.meeting_id);
       // Jeton émis avant un retrait : caduc, même si l'accord a été redonné depuis (M2R1-M-6, M2R2-M-2).
