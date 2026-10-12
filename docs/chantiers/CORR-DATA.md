@@ -226,3 +226,26 @@ diagnostics calendrier entrant de cette ancienne base, aucun diagnostic Access ;
 le typage assemblé reste sous responsabilité COORD. Aucun nouveau build ou
 parcours Electron revendiqué pour ce correctif backend ciblé. Contre-revue et
 intégration restent à effectuer sur ce commit de suite indépendant.
+
+### Contre-revue Access — NULL des colonnes Phase et Statut
+
+Après levée indépendante du correctif des champs (42 tests Access), la
+contre-preuve `review-access-system-null` a identifié deux valeurs système encore
+substituées : Phase héritait du projet et Statut prenait l’état initial du
+workflow. Les deux projections sont maintenant traitées avant simulation pour
+les seules créations. Une Phase mappée NULL fournit explicitement
+`phaseValue = null`. Un Statut mappé NULL produit une erreur de ligne expliquant
+que le workflow exige un état et proposant l’exclusion de la colonne pour
+accepter son état initial. L’aperçu de cette ligne ne prétend plus viser un état.
+Les mises à jour NULL, les exclusions explicites et le CSV restent inchangés ;
+les autres lignes valides restent confirmables selon les compteurs du pipeline.
+
+`access-system-null-targeted` : 7 nouveaux témoins réels réussis, 25 autres
+filtrés. Ils couvrent créations, exclusions, mises à jour conservant un état et
+une phase non initiaux, créations explicitement choisies sur un rapprochement
+existant, et CSV témoin. La campagne complète `access-system-null-regressions`
+réussit ses **96 tests, aucun ignoré** (49 Access, 47 imports existants), dont les
+cas défaut non vide, required et rollback tardif. `access-system-null-types`
+retrouve seulement les cinq erreurs calendrier de cette base, aucun diagnostic
+Access. Contre-revue indépendante de cette suite requise avant l’extraction
+commune des tables typées.
