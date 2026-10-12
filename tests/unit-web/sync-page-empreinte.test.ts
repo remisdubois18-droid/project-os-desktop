@@ -26,7 +26,7 @@ const state: { status: SyncStatus; journal: SyncJournal } = {
   journal: {
     counts: { applied: 0, pending: 0, refused: 0, local: 0, interrupted: 0 },
     entries: [],
-    received: { applied: 0, failed: [{ id: 'o1', method: 'items.create', accountName: 'Camille', pointSeq: 7, error: { code: 'CONFLICT', message: 'Refus du module.' } }] },
+    received: { applied: 0, failed: [{ id: 'o1', method: 'items.create', accountName: 'Camille', accountId: 'acc-1', pointSeq: 7, error: { code: 'CONFLICT', message: 'Refus du module.' } }] },
     divergences: [],
     lastSeq: 7,
   } as unknown as SyncJournal,

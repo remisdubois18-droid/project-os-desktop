@@ -49,11 +49,13 @@ describe('journal de synchronisation filtré par compte (B-17)', () => {
     op(a, 'op-A-locale', 'local', 'not-registered', owner);
     op(a, 'op-B-refusee', 'refused', null, other);
     // Échec d'application d'une écriture signée de l'autre compte : une opération d'autrui, jamais montrée
-    // au compte choisi — elle n'apparaît que lorsque son compte est sélectionné.
+    // au compte choisi — elle n'apparaît que lorsque son compte est sélectionné. Forme écrite depuis
+    // `sync.0015` (CH-99) : `account_id` porté à l'écriture.
     a.requireSession().db.run(
-      `INSERT INTO sync_received (id, point_seq, method, account_name, outcome, error, received_at)
-       VALUES ('rec-B', 42, 'items.create', ?, 'failed', ?, ?)`,
+      `INSERT INTO sync_received (id, point_seq, method, account_name, account_id, outcome, error, received_at)
+       VALUES ('rec-B', 42, 'items.create', ?, ?, 'failed', ?, ?)`,
       other.name,
+      other.id,
       JSON.stringify({ code: 'CONFLICT', message: 'conflit' }),
       AT,
     );
@@ -75,5 +77,51 @@ describe('journal de synchronisation filtré par compte (B-17)', () => {
     expect(jB.counts.local).toBe(0);
     expect(jB.counts.refused).toBe(1);
     expect(jB.received.failed.map((f) => f.id)).toEqual(['rec-B']);
+    // L'identifiant du compte auteur est exposé par le contrat du journal (CH-99).
+    expect(jB.received.failed[0]).toMatchObject({ accountId: other.id, accountName: other.name });
+  });
+
+  it('deux comptes homonymes (même nom, identifiants distincts) : journaux séparés par account_id (CH-99)', async () => {
+    const a = env.makeApp();
+    await a.call('workspace.create', { directory: join(env.workspacesDir, 'A'), name: 'Espace' });
+    const owner = (await a.call('access.enableTeam', { confirm: true })).currentAccount!;
+    const second = (await a.call('access.createAccount', { name: 'Homonyme' })) as Acc;
+    // Collision assumée possible hors de la garde de `createAccount` (créations concurrentes reçues du point) :
+    // le propriétaire est renommé au même nom que « second » — deux comptes, un seul nom. L'état `access` est
+    // gardé en mémoire (`load()`) : un choix vers l'autre compte puis retour l'invalide, et `syncActor` recharge
+    // le propriétaire renommé comme acteur.
+    a.requireSession().db.run('UPDATE access_accounts SET name = ? WHERE id = ?', second.name, owner.id);
+    await a.call('access.selectAccount', { accountId: second.id });
+    await a.call('access.selectAccount', { accountId: owner.id });
+
+    const received = (id: string, pointSeq: number, acc: { id: string | null; name: string }) =>
+      a.requireSession().db.run(
+        `INSERT INTO sync_received (id, point_seq, method, account_name, account_id, outcome, error, received_at)
+         VALUES (?, ?, 'items.create', ?, ?, 'failed', ?, ?)`,
+        id,
+        pointSeq,
+        acc.name,
+        acc.id,
+        JSON.stringify({ code: 'CONFLICT', message: `refus de ${id}` }),
+        AT,
+      );
+    // Une écriture reçue de chaque homonyme (identifiant porté à l'écriture), plus une ligne ancienne non
+    // remplie (identifiant NULL : le repli documenté par le nom la montre aux deux homonymes).
+    received('rec-A', 40, { id: owner.id, name: second.name });
+    received('rec-B', 41, { id: second.id, name: second.name });
+    received('rec-ancienne', 42, { id: null, name: second.name });
+    // Ligne ancienne d'un nom sans compte choisi correspondant : montrée à personne.
+    received('rec-introuvable', 43, { id: null, name: 'Ancien nom' });
+
+    // Premier homonyme choisi : sa ligne, et la ligne ancienne au nom correspondant — jamais celle de l'autre.
+    const jA = await a.call('sync.journal', {});
+    expect(jA.received.failed.map((f) => f.id)).toEqual(['rec-A', 'rec-ancienne']);
+    expect(jA.received.failed.map((f) => f.accountId)).toEqual([owner.id, null]);
+
+    // Second homonyme : la sienne, même repli pour la ligne ancienne ; rien de l'autre compte.
+    await a.call('access.selectAccount', { accountId: second.id });
+    const jB = await a.call('sync.journal', {});
+    expect(jB.received.failed.map((f) => f.id)).toEqual(['rec-B', 'rec-ancienne']);
+    expect(jB.received.failed.map((f) => f.accountId)).toEqual([second.id, null]);
   });
 });
