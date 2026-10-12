@@ -55,3 +55,8 @@ ne modifie ces deux chemins pendant cette adaptation. Revue A/B complémentaire.
 et conserve l’alias backend/imports/access.ts ; constante 64 Mio commune et alias
 TypedImportCell dans core/imports/typed-table.ts/access.ts. Comportement Access
 conservé ; utilitaire commun utilisé par le raccord service ODB, pas de duplication.
+
+13 octobre — COORD adapte le helper partagé `src/backend/util/bounded-file.ts`
+et ajoute `tests/unit/bounded-file.test.ts` : options noFollow/checkMtime explicites,
+défauts Access inchangés, ODB impose les deux pour ses fichiers privés/runtime.
+Avis A/B favorable avant édition ; empreintes et copies privées toujours requises.
