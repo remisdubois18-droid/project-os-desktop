@@ -125,11 +125,25 @@ test('empaqueté : trousseau du système (DPAPI) en service → coffre applicati
     await expect(banner).toContainText('Coffre applicatif verrouillé');
     await banner.getByRole('button', { name: 'Déverrouiller…' }).click();
     const unlockDialog = page.getByRole('dialog');
+    const retryButton = unlockDialog.getByRole('button', { name: 'Déverrouiller et réessayer' });
     await unlockDialog.getByLabel('Mot de passe du coffre').fill('faux-mot-de-passe');
-    await unlockDialog.getByRole('button', { name: 'Déverrouiller et réessayer' }).click();
+    await retryButton.click();
     await expect(unlockDialog.getByRole('alert')).toBeVisible();
     await unlockDialog.getByLabel('Mot de passe du coffre').fill(PW);
-    await unlockDialog.getByRole('button', { name: 'Déverrouiller et réessayer' }).click();
+    await retryButton.click();
+    // Temporisation CH-95 : une tentative trop rapprochée d'un essai raté est refusée pendant la
+    // fenêtre annoncée (« patientez encore N s ») — attendre le délai affiché puis réessayer.
+    const throttled = await unlockDialog
+      .getByRole('alert')
+      .filter({ hasText: /patientez encore \d+ s/ })
+      .waitFor({ timeout: 2500 })
+      .then(() => true)
+      .catch(() => false);
+    if (throttled) {
+      const seconds = Number(/(\d+)/.exec((await unlockDialog.getByRole('alert').textContent()) ?? '')?.[1] ?? 1);
+      await page.waitForTimeout(seconds * 1000 + 300);
+      await retryButton.click();
+    }
     await expect(banner).toHaveCount(0);
 
     // Espace ouvert : la section « Coffre des secrets » montre le même panneau.
