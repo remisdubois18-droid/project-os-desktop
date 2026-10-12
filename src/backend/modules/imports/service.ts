@@ -428,8 +428,20 @@ export class ImportService {
         if (source !== undefined) cell.sourceKind = source?.kind ?? 'null';
         // A mapped NULL is an explicit absence on creation, including when the method has a default.
         // Updates retain the existing value; excluded columns retain the method's normal defaults.
-        if (row.decision === 'create' && source === null && cell.target.startsWith('field:')) {
-          row.patch[cell.target.slice('field:'.length)] = null;
+        if (row.decision === 'create' && source === null) {
+          if (cell.target.startsWith('field:')) row.patch[cell.target.slice('field:'.length)] = null;
+          else if (cell.target === 'phase') row.phaseValue = null;
+          else if (cell.target === 'state') {
+            row.errors.push({ column: plan.columns[ci]!.header, message: 'Le statut NULL ne peut pas être conservé à la création : le workflow exige un état. Excluez cette colonne pour accepter son état initial.' });
+            row.status = 'error';
+            row.decision = null;
+            row.allowed = [];
+            row.state = null;
+            row.statePath = [];
+            row.decisionTaken = false;
+            row.warningDetails = row.warningDetails.filter((w) => w.code !== 'decision_taken');
+            row.warnings = row.warningDetails.map((w) => w.message);
+          }
         }
       }
     }
