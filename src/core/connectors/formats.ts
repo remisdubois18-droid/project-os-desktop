@@ -46,8 +46,8 @@ export const CONNECTORS_FORMATS: readonly FormatDeclaration[] = [
     },
     limits: [
       'Agenda entrant : fichier local UTF-8 uniquement, confirmation manuelle ; pas de CalDAV entrant ni de politique automatique. Fichier jamais écrit ; seuls les champs associés sont repris.',
-      'Récurrences et fichiers malformés refusés en entier. Annulations et événements disparus signalés, sans suppression ni changement de statut automatique. UID comparés exactement tels que lus, sans rapprochement par titre.',
-      'Dates civiles, heures et fuseaux distincts, sans conversion UTC ; fin de journée entière exclusive. Un statut vide associé est refusé : retirer cette correspondance pour conserver l’état initial de la méthode.',
+      'Récurrences, durées DURATION et fichiers malformés refusés en entier. Annulations et événements disparus signalés, sans suppression ni changement de statut automatique. UID comparés exactement tels que lus, sans rapprochement par titre.',
+      'Dates civiles, heures et fuseaux de début et de fin distincts, secondes conservées sans conversion UTC ; colonne de fin exclusive réservée aux journées entières. Un statut vide associé est refusé : retirer cette correspondance pour conserver l’état initial de la méthode.',
       'Agenda sortant : Project OS reste maître ; les changements externes sont signalés et ne sont pas repris dans les objets.',
     ],
   },

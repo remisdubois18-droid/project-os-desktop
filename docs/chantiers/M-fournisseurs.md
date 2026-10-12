@@ -4067,3 +4067,24 @@ Preuves réelles sous `/workspace/corrections-project-os-2026-10-12/preuves/` :
 Déclaration ICS import F2 pour les champs associés d’événements individuels locaux, avec limites affichées ;
 matrice générée et documentation FORMATS à COORD. Aucun support de récurrence, CalDAV entrant, politique
 automatique ou recette Windows annoncé. Vérification assemblée et contre-revue du moment C encore requises.
+
+### 2026-10-12 — Contre-revue : précision des horaires ICS
+
+Le lecteur historique tronquait les secondes et n’exposait pas l’heure/fuseau de fin. Correction du seul
+lecteur et de `icsTable` par **COORD** (`7c453aef`, copie locale cherry-pick `e06e8280`), sans nouveau parseur.
+Cette reprise M ajoute une vraie fixture fictive (`agenda-secondes-fin.ics`) et trois régressions API :
+deux événements TZID/UTC gardent les secondes de DTSTART/DTEND dans les objets, date/heure/fuseau de fin
+distincts, aucune fin de journée entière inventée et second passage sans changement ; DURATION, normal
+ou replié, produit un diagnostic bloquant, aucune création partielle. Les neuf colonnes historiques sont
+conservées, trois colonnes de fin horodatée sont ajoutées. Les limites de la déclaration sont précisées.
+
+- `agenda-horaires-red` : trois échecs attendus contre l’ancien lecteur (neuf colonnes seulement, DURATION
+  accepté sans diagnostic), avant adoption de la correction partagée.
+- `agenda-horaires-final` : **88 réussis** — 40 intégrations agenda entrant, 24 imports ponctuels,
+  11 tests du lecteur et 13 CalDAV. Aucun échec/ignoré dans cette cible.
+- `agenda-horaires-build` : construction réussie.
+- `agenda-horaires-types` : seul échec connu de la base isolée, handler `imports.accessStatus` DATA absent ;
+  aucune modification du service Imports ni contournement des types dans cette reprise.
+
+Le test d’import ponctuel et son mapping de douze colonnes sont livrés dans un commit **FORMATS distinct**,
+autorisé par COORD sur son attribution d’origine. Le fichier partagé du lecteur n’est pas modifié par M.
