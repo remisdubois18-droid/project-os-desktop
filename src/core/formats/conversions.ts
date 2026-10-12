@@ -69,6 +69,7 @@ function legacy(format: string, label: string, target: string, suite: string, ge
   return {
     format,
     module: 'documents',
+    importAsTemplate: true,
     operations: {
       import: { ...common, fidelity: 2, detail: `${label} importé comme modèle ou document par conversion en .${target} (copie isolée ; le fichier converti est contrôlé par l’adaptateur .${target} comme un fichier importé : budget de nœuds, contenu actif, métadonnées) ; trace « Converti depuis … par LibreOffice x.y : relisez la mise en forme » dans la description du modèle ou la note de version` },
       preview: { ...common, fidelity: 1, detail: `aperçu du fichier converti (texte, comme pour .${target})` },
