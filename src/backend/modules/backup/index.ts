@@ -17,7 +17,7 @@ import { refuseInsideDirectory } from '../../util/paths';
 import { LONG_WORKSPACE_PATH, systemFailure } from '../../workspace/fs-failure';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, BeforeMigrateInput, Handlers, ModuleContext } from '../types';
-import { LEGACY_CREATE_TEMP_PREFIX, createArchive, inspectArchive, openArchiveSource, readManifestEntry, readMeta, restoreArchive, toInfo } from './archive';
+import { LEGACY_CREATE_TEMP_PREFIX, createArchive, inspectArchive, readMeta, restoreArchive, toInfo } from './archive';
 import { peekPosencHeader } from './crypto';
 import { OperationTracker, cleanStaleTemps } from './operation';
 import { AuditService } from './audit';
@@ -226,23 +226,21 @@ async function listAutomatic(s: WorkspaceSession, ctx: ModuleContext): Promise<A
     const st = statSync(path);
     try {
       // Archives automatiques chiffrées (clé d'espace du coffre) comme héritées en clair.
-      const opened = await openArchiveSource(path, { resolveKey });
-      try {
-        const m = await readManifestEntry(opened.reader);
-        out.push({
-          path,
-          fileName,
-          size: st.size,
-          createdAt: m.createdAt,
-          appVersion: m.appVersion,
-          pendingMigrations: m.pendingMigrations,
-          valid: true,
-          error: null,
-          encrypted: opened.encrypted,
-        });
-      } finally {
-        opened.reader.close();
-      }
+      // « valide » porte sur l'archive entière : lire son seul manifeste ne prouve
+      // ni les fichiers, ni les relations SQL (audit ARCH-001).
+      const checked = await inspectArchive(path, knownMigrations(ctx), ctx.app.modules, undefined, { resolveKey });
+      const m = checked.manifest;
+      out.push({
+        path,
+        fileName,
+        size: st.size,
+        createdAt: m.createdAt,
+        appVersion: m.appVersion,
+        pendingMigrations: m.pendingMigrations,
+        valid: true,
+        error: null,
+        encrypted: checked.encrypted,
+      });
     } catch (e) {
       let encrypted: boolean | undefined;
       try {

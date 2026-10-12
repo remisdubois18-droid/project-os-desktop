@@ -37,6 +37,15 @@ interface ItemRow {
 }
 
 export function toItem(r: ItemRow): Item {
+  const fields = parseJson<FieldValues>(r.fields, {});
+  if (Object.values(fields).some((value) => value !== null && typeof value !== 'string' && typeof value !== 'boolean' &&
+      !(typeof value === 'number' && Number.isFinite(value)) && !(Array.isArray(value) && value.every((v) => typeof v === 'string')))) {
+    throw new PosError('WORKSPACE_INVALID', 'Les champs enregistrés de cet élément sont invalides. Rien n’a été modifié : conservez une copie de l’espace pour sa récupération.', { entityId: r.id, column: 'fields' });
+  }
+  const origin = parseJson<Provenance>(r.origin, { kind: 'manual' });
+  if (!['manual', 'proposal', 'import', 'connector'].includes(origin.kind)) {
+    throw new PosError('WORKSPACE_INVALID', 'La provenance enregistrée de cet élément est invalide. Rien n’a été modifié.', { entityId: r.id, column: 'origin' });
+  }
   return {
     id: r.id,
     projectId: r.project_id,
@@ -44,9 +53,9 @@ export function toItem(r: ItemRow): Item {
     ref: r.ref,
     title: r.title,
     state: r.state,
-    fields: parseJson<FieldValues>(r.fields, {}),
+    fields,
     phase: r.phase ?? null,
-    origin: parseJson<Provenance>(r.origin, { kind: 'manual' }),
+    origin,
     createdAt: r.created_at,
     createdBy: r.created_by,
     updatedAt: r.updated_at,
@@ -91,11 +100,12 @@ export class ItemService {
   get(id: string): Item {
     const row = this.s.db.get<ItemRow>('SELECT * FROM items WHERE id = ?', id);
     if (!row) throw notFound('Élément', id);
-    return toItem(row);
+    return this.readItem(row);
   }
 
   list(params: { projectId: string; typeKeys?: string[] | undefined; ids?: string[] | undefined; includeDeleted?: boolean | undefined }): Item[] {
-    this.s.projects.get(params.projectId);
+    const project = this.s.projects.get(params.projectId);
+    const definition = this.s.projects.methodOf(project);
     const rows = this.s.db.all<ItemRow>(
       `SELECT * FROM items WHERE project_id = ? AND (? = 1 OR deleted_at IS NULL) ORDER BY type_key, seq`,
       params.projectId,
@@ -104,7 +114,16 @@ export class ItemService {
     return rows
       .filter((r) => !params.typeKeys || params.typeKeys.includes(r.type_key))
       .filter((r) => !params.ids || params.ids.includes(r.id))
-      .map(toItem);
+      .map((row) => this.readItem(row, definition));
+  }
+
+  private readItem(row: ItemRow, definition?: MethodDefinition): Item {
+    const item = toItem(row);
+    const type = definition ? findType(definition, item.typeKey) : this.context(item.projectId, item.typeKey).type;
+    if (!type) throw new PosError('WORKSPACE_INVALID', 'Le type enregistré de cet élément est absent de sa méthode. Rien n’a été modifié.', { entityId: item.id });
+    const issues = applyFieldPatch(type.fields, {}, item.fields).issues;
+    if (issues.length) throw new PosError('WORKSPACE_INVALID', 'Les valeurs enregistrées ne correspondent plus à la méthode de cet élément. Rien n’a été modifié : conservez une copie de l’espace pour sa récupération.', { entityId: item.id, issues });
+    return item;
   }
 
   private context(projectId: string, typeKey: string): { project: Project; def: MethodDefinition; type: ObjectTypeDef } {
