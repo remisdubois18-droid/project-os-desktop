@@ -1021,3 +1021,8 @@ Le périmètre conditionnel imports-* de R exclut désormais explicitement
 `tests/e2e/imports-access.spec.ts`, confiés exclusivement à DATA pour FONC-002.
 Aucune autre reprise des tests d’import par R n’est ouverte pendant ce lot. Les
 fichiers sont neufs et aucune implémentation concurrente n’a été trouvée.
+
+13 octobre 2026 — Le périmètre conditionnel imports-* exclut également les trois
+recettes nouvelles ODB, confiées exclusivement à ODB :
+`tests/unit/imports-odb.test.ts`, `tests/integration/imports-odb.test.ts`,
+`tests/e2e/imports-odb.spec.ts`. Aucun fichier de test R existant transféré.

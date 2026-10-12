@@ -12668,3 +12668,8 @@ son corps après 413 ; la fermeture du descripteur précède le retrait. K reste
 annoncée est réalisée par COORD, sans transfert du fichier. QA conserve les essais
 `tests/integration/sync-flux.test.ts`, dont un client qui laisse son corps ouvert.
 Le fichier n’est modifié par aucune autre session pendant cette correction.
+
+13 octobre 2026 — Adaptation COORD annoncée pour ODB : entrée imports.odbStatus
+dans core/access/catalog.ts, même portée/groupe/anyScope que imports.accessStatus.
+Aucun droit de fichier ni droit d’écriture ajouté. Le responsable conserve les
+autres règles ; aucune édition concurrente de cette précision.

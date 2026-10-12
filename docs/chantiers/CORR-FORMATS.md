@@ -22,7 +22,12 @@
 - `tests/integration/audit-formats*.test.ts`
 - `tests/e2e/audit-formats*.spec.ts`
 - `tests/fixtures/formats/**`
-- `docs/formats/**`
+- `docs/formats/CONVERTISSEUR.md`
+- `docs/formats/CORRECTIONS_AUDIT_2026-10-12.md`
+- `docs/formats/ECHANTILLONS_TIERS.md`
+- `docs/formats/MATRICE.md`
+- `docs/formats/POSENC.md`
+- `docs/formats/POSVAULT.md`
 - `docs/chantiers/CORR-FORMATS.md`
 
 ## Journal
@@ -164,3 +169,7 @@ Les neuf colonnes historiques restent dans le même ordre ; les colonnes de fin
 horodatée sont ajoutées. M reprend ses tests API/Electron après le contrat lecteur.
 Revue A/B complémentaire avant modification ; l’assemblage de la tranche initiale
 reste immuable pendant sa vérification.
+
+13 octobre 2026 — Cession documentaire ODB : le glob docs/formats est remplacé
+par les six fichiers existants attribués. Le nouveau document ODB.md est confié
+exclusivement à ODB ; FORMATS n’intervient pas dans la tranche ODB.
