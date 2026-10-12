@@ -85,6 +85,11 @@ Voir `ARCHITECTURE.md` §3. Règles à respecter par tous les modules :
   (`.project-os-tmp`), puis un renommage, la version précédente étant copiée dans l'espace (revue du moment C de J).
 - Sauvegarde automatique avant migration : via le crochet `beforeMigrate` (module `backup`), asynchrone depuis l'écart
   EC-25 : progression annoncée à l'ouverture (`workspace.opening`), annulable jusqu'au début des migrations.
+- Durcissement NTFS sous Windows (CH-102, SEC-D-5) : dossier de l'espace, réglages du poste et dossiers de point
+  limités par ACL au compte courant et à SYSTEM (`icacls` : héritage retiré, deux attributions héritables,
+  propagation à la descendance) ; marqueur `.project-os-acl` à la racine d'un dossier durci — propre au poste,
+  lié au chemin et au compte, jamais exporté ; résultat tracé au journal (`security.acl.*`) ; hors NTFS, repli
+  documenté (`docs/securite/SEC102_ACL_NTFS.md`).
 
 ## 4. Configuration des méthodes
 

@@ -7,6 +7,8 @@
  *     files/                      fichiers gérés (documents, pièces jointes) — modules
  *       .contents/                magasin des contenus de l'espace, adressés par empreinte (C5, K) — nom réservé
  *     .project-os.lock            verrou d'ouverture (présent tant que l'espace est ouvert)
+ *     .project-os-acl             marqueur du durcissement NTFS de l'espace (CH-102, SEC-D-5 ; Windows seul,
+ *                                 lié au chemin et au compte, jamais exporté dans une archive `.posbackup`)
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

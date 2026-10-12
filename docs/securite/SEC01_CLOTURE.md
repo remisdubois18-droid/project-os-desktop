@@ -90,13 +90,16 @@ Marqués « non vérifié » avec raison — une dérogation ne transforme pas u
 - **Décisions encore ouvertes (ni corrigées ni masquées)** : SEC-B-15 authentification locale des comptes
   (analyse `SEC92_B15_ANALYSE.md` — recommandation : code local opt-in par compte adossé à POSVAULT) ;
   SEC-B-16 expiration des jetons (analyse `SEC92_B16_ANALYSE.md` — recommandation : `expiresAt` additif +
-  rotation, sous-décision jeton par nœud) ; SEC-D-5 ACL Windows/chiffrement disque (hypothèse documentée) ;
-  SEC-H-1/H-10 canal de diffusion signée ; SEC-H-12 comportement NSIS (réinstallation silencieuse) ;
+  rotation, sous-décision jeton par nœud) ; chiffrement au repos des données métier (décision ouverte —
+  points ouverts de `SEC-D_SQLITE_SAUVEGARDES.md`) ; SEC-H-1/H-10 canal de diffusion signée ;
+  SEC-H-12 comportement NSIS (réinstallation silencieuse) ;
   SEC-G-2 (extensions inertes hors Linux — fail-closed **vérifié** CH-91 à tous les points d'entrée).
 - **Audits complémentaires exécutés (post-clôture initiale)** : CH-89 suite `tests/qualite/` — 41 essais,
   40 réussis, 1 sauté environnement, **0 défaut produit** ; CH-90 revue cryptographique POSENC/POSVAULT —
   conforme sur 7 points, 3 corrections réelles, 107 essais de fuzz ; CH-91 — les 8 limites documentées
-  vérifiées **vraies** dans le code, delta `npm audit` nul.
+  vérifiées **vraies** dans le code, delta `npm audit` nul ; CH-102 — SEC-D-5 **implémenté** (ACL NTFS
+  « compte courant + SYSTEM » sur espaces, réglages du poste et dossiers de point, rattrapage à
+  l'ouverture, repli non-NTFS documenté — `docs/securite/SEC102_ACL_NTFS.md`).
 - **Limites assumées et documentées** : `sync_received` sans `account_id` (comptes homonymes) ; marche
   d'ascendance POSIX éteinte sous Windows ; exports JSON/CSV matérialisés en mémoire ; `.posbackup` hérité en
   clair accepté (compatibilité) ; `secrets.json` (trousseau OS) non migré automatiquement vers un coffre
