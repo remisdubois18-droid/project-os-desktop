@@ -24,6 +24,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { fsErrorMessage, formatBytesFr, isTransientFsError } from '../../../core/backup/errors';
 import { LONG_WORKSPACE_PATH, sqliteSystemCode } from '../../workspace/fs-failure';
+import { requireDataIntegrity, requiredFiles, requireFileInventory, type RequiredFile } from '../../workspace/integrity';
 import {
   BACKUP_FORMAT,
   BACKUP_FORMAT_VERSION,
@@ -291,9 +292,12 @@ function* createSteps(input: CreateArchiveInput, ctl?: RunControl): Generator<vo
     let meta: Record<string, string>;
     let migrations: { id: string; module: string }[];
     let summary: BackupSummary;
+    let required: RequiredFile[];
     const snap = new SqliteDb(snapshot, { readOnly: true });
     try {
       quickCheck(snap);
+      requireDataIntegrity(snap);
+      required = requiredFiles(snap);
       meta = readMeta(snap);
       migrations = readMigrations(snap);
       summary = summarize(snap, files.length);
@@ -334,6 +338,7 @@ function* createSteps(input: CreateArchiveInput, ctl?: RunControl): Generator<vo
       yield* add(WORKSPACE_MANIFEST_ENTRY, { kind: 'buffer', data: wsManifestRaw }, now);
       yield* add(DB_ENTRY, { kind: 'file', path: snapshot, size: dbSize }, now);
       for (const f of files) yield* add(f.rel, { kind: 'file', path: f.abs, size: f.stat.size }, f.stat.mtime);
+      requireFileInventory(required, new Map(entries.map((entry) => [entry.path, entry])));
       const manifest: BackupManifest = {
         format: BACKUP_FORMAT,
         formatVersion: BACKUP_FORMAT_VERSION,
@@ -652,6 +657,9 @@ async function verifyArchiveContent(reader: StreamZipReader, encrypted: boolean,
       throw invalid('La base de données contenue dans la sauvegarde est endommagée.', { message: errMessage(e) });
     }
     checks.push('Base de données intègre (quick_check).');
+    requireDataIntegrity(db);
+    requireFileInventory(requiredFiles(db), new Map(actual.map((entry) => [entry.path, entry])));
+    checks.push('Clés étrangères, JSON du noyau et fichiers locaux conservés cohérents avec la base.');
     const meta = readMeta(db);
     if (meta.id !== manifest.workspace.id) throw invalid('La base de données ne correspond pas à l’espace décrit par la sauvegarde.');
     const applied = readMigrations(db).map((m) => m.id);
