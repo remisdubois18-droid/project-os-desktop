@@ -10,7 +10,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { buildSync } from 'esbuild';
-import { launch, sandbox, shot } from './app';
+import { ensureTestVault, launch, sandbox, shot } from './app';
 
 const BOOTSTRAP = 'jeton-amorcage-e2e-l34-0123456789';
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
@@ -218,6 +218,7 @@ test('invitations listées chez l’invité après remise par le point (second p
   const sB = sandbox();
   const { app: appB, page: pageB } = await launch(sB);
   try {
+    await ensureTestVault(pageB);
     await invoke(pageB, 'sync.join', { url: `http://127.0.0.1:${port}`, profile: 'poste', token: issued.token, directory: join(sB.workspaces, 'Rejoint') });
     await invoke(pageB, 'sync.syncNow');
     await expect
