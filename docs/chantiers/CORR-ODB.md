@@ -43,3 +43,10 @@ Refuser macros, connexions externes, tables/vues/expressions non qualifiées ava
 lecture sous confinement. Résultat typé strict, mémoire/durée/descendants bornés,
 pertes signalées avant simulation, permissions après attente, empreinte/provenance,
 transaction et annulation existantes. Revue et vrais contrôles positifs obligatoires.
+
+13 octobre 2026 — Besoin commun supplémentaire COORD : util/zip.ts expose
+les deux champs existants du répertoire central madeBy/externalAttributes
+dans ZipEntry ; aucun nouveau parseur ni extraction. Test existant unit/zip.test.ts
+complété pour lire les attributs Unix d’un lien dans une archive réellement
+construite. Le refus propre ODB reste dans son précontrôle. Aucun autre chantier
+ne modifie ces deux chemins pendant cette adaptation. Revue A/B complémentaire.
