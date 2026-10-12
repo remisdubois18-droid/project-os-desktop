@@ -119,12 +119,15 @@ export interface ParsedEvent {
   description: string;
   /** Jour de début (AAAA-MM-JJ) tel qu'écrit dans la valeur (fuseau `TZID` ou UTC non converti, limite écrite). */
   date: string;
-  /** Heure de début (HH:MM), `null` pour un événement « journée entière ». */
+  /** Heure de début (HH:MM, ou HH:MM:SS si les secondes sont non nulles), `null` pour un événement « journée entière ». */
   time: string | null;
   /** `TZID` de la date de début, `UTC` pour une valeur en `Z`, `null` pour une date ou une heure flottante. */
   timeZone: string | null;
   /** Jour de fin exclusif pour une date, ou jour de fin pour une date-heure ; `null` si absent. */
   endDate: string | null;
+  /** Heure et fuseau de fin conservés séparément, sans conversion du jour civil. */
+  endTime: string | null;
+  endTimeZone: string | null;
   sequence: number;
   status: string | null;
   categories: string[];
@@ -213,13 +216,16 @@ function parseLine(line: string): ContentLine | null {
 function parseDateValue(l: ContentLine): { date: string; time: string | null; timeZone: string | null } | null {
   const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/.exec(l.value.trim());
   if (!m) return null;
-  const [, y, mo, d, h, mi, , z] = m;
+  const [, y, mo, d, h, mi, sec, z] = m;
   const date = `${y}-${mo}-${d}`;
   const ref = new Date(`${date}T00:00:00Z`);
   if (Number.isNaN(ref.getTime()) || ref.toISOString().slice(0, 10) !== date) return null;
-  if (l.params.VALUE === 'DATE' || h === undefined) return { date, time: null, timeZone: null };
-  if (Number(h) > 23 || Number(mi) > 59) return null;
-  return { date, time: `${h}:${mi}`, timeZone: z ? 'UTC' : (l.params.TZID ?? null) };
+  const valueType = l.params.VALUE?.toUpperCase();
+  if (valueType && valueType !== 'DATE' && valueType !== 'DATE-TIME') return null;
+  if (valueType === 'DATE' && h !== undefined || valueType === 'DATE-TIME' && h === undefined) return null;
+  if (h === undefined) return l.params.TZID ? null : { date, time: null, timeZone: null };
+  if (Number(h) > 23 || Number(mi) > 59 || Number(sec) > 60 || z && l.params.TZID) return null;
+  return { date, time: `${h}:${mi}${sec === '00' ? '' : `:${sec}`}`, timeZone: z ? 'UTC' : (l.params.TZID ?? null) };
 }
 
 /** Horodatage `AAAAMMJJTHHMMSSZ` → ISO ; `null` sinon. */
@@ -264,7 +270,7 @@ export function parseIcs(text: string): IcsParseResult {
           problems.push(`Plus de ${ICS_MAX_EVENTS} événements : lecture arrêtée.`);
           break;
         }
-        cur = { line: n + 1, summary: '', description: '', categories: [], sequence: 0, status: null, lastModified: null, recurring: false, endDate: null };
+        cur = { line: n + 1, summary: '', description: '', categories: [], sequence: 0, status: null, lastModified: null, recurring: false, endDate: null, endTime: null, endTimeZone: null };
       }
       continue;
     }
@@ -308,8 +314,13 @@ export function parseIcs(text: string): IcsParseResult {
         const d = parseDateValue(l);
         if (!d) problems.push(`Ligne ${n + 1} : date de fin illisible (« ${l.value.slice(0, 40)} »).`);
         cur.endDate = d ? d.date : null;
+        cur.endTime = d ? d.time : null;
+        cur.endTimeZone = d ? d.timeZone : null;
         break;
       }
+      case 'DURATION':
+        problems.push(`Ligne ${n + 1} : durée DURATION non prise en charge ; indiquez une fin DTEND explicite pour importer cet agenda sans perte.`);
+        break;
       case 'SEQUENCE':
         cur.sequence = /^\d{1,9}$/.test(l.value.trim()) ? Number(l.value.trim()) : 0;
         break;

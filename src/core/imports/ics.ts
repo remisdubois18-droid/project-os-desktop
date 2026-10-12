@@ -9,13 +9,13 @@ export function icsTable(text: string): { table: CsvTable; problems: string[] } 
   const recurring = parsed.events.some((event) => event.recurring);
   return {
     table: {
-      headers: ['UID', 'Titre', 'Description', 'Début', 'Heure', 'Fuseau', 'Fin exclusive (journée entière)', 'État', 'Catégories'],
+      headers: ['UID', 'Titre', 'Description', 'Début', 'Heure', 'Fuseau', 'Fin exclusive (journée entière)', 'État', 'Catégories', 'Fin (date-heure)', 'Heure de fin', 'Fuseau de fin'],
       headerLine: 1,
       emptyLines: 0,
       issues: [],
       rows: parsed.events.map((event, index) => ({
         line: index + 2,
-        cells: [event.uid, event.summary, event.description, event.date, event.time ?? '', event.timeZone ?? '', event.endDate ?? '', event.status ?? '', event.categories.join('; ')],
+        cells: [event.uid, event.summary, event.description, event.date, event.time ?? '', event.timeZone ?? '', event.endTime === null ? event.endDate ?? '' : '', event.status ?? '', event.categories.join('; '), event.endTime !== null ? event.endDate ?? '' : '', event.endTime ?? '', event.endTimeZone ?? ''],
         issue: null,
       })),
     },
