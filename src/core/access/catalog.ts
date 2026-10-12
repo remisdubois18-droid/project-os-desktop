@@ -603,6 +603,11 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'access.status': always('État des droits et compte courant', 'access', ACCOUNT),
   'access.selectAccount': always('Choisir son compte sur ce poste', 'access', ACCOUNT, 'write'),
   'access.leaveAccount': always('Quitter son compte sur ce poste', 'access', ACCOUNT, 'write'),
+  // CH-96 (SEC-B-15) : code local d'un compte et politique du poste — donnée du coffre du poste et table propre
+  // au poste ; la preuve du code ou la capacité « Modifier un compte » est exigée par le service lui-même.
+  'access.setAccountCode': always('Définir ou changer le code local d’un compte', 'access', 'Concerne le coffre des secrets du poste (empreinte du code, jamais le code), pas les données de l’espace ; la preuve du code actuel ou la capacité de gérer les comptes est exigée pour un changement.', 'write'),
+  'access.clearAccountCode': always('Retirer le code local d’un compte', 'access', 'Concerne le coffre des secrets du poste, pas les données de l’espace ; le code actuel ou la capacité de gérer les comptes est exigée.', 'write'),
+  'access.setStationPolicy': always('Régler l’exigence de code à la sélection sur ce poste', 'access', 'Réglage propre au poste (jamais répliqué) ; choisir un compte protégé demande toujours son code.', 'write'),
   'access.myPermissions': always('Voir ses propres permissions', 'access', ACCOUNT),
   'access.projectReaderCount': r('Compter les lecteurs d’un projet', 'projects', project()),
   'access.enableTeam': a('Passer l’espace en équipe', 'access'),

@@ -270,3 +270,35 @@ maintenant que CH-87 fournit un coffre sur tout poste :
 - Lecture seule du code (chemins cités dans le document) ; aucun test produit exécuté — changement
   documentaire uniquement.
 - Les faits de §1 ont été vérifiés à HEAD `3c0a819d` (branche `devin/sec-decisions`).
+
+## 7. Mise en œuvre (CH-96, livrée sur `devin/sec-b15`)
+
+Décision du propriétaire : **les trois modes sont offerts** (« on laisse le choix à l'utilisateur, on propose
+les 3 options ») — opt-in par compte, politique du poste « code exigé », aucun code (défaut inchangé).
+
+- **Épreuve** : `access.selectAccount` vérifie le code avant tout changement (`assertCodeForSelect`) ; erreurs
+  `VALIDATION` à sous-type `details.accountCode` : `required`, `invalid` (+ `retryAfterMs`), `throttled`
+  (+ `retryAfterMs`), `setup-required` (invitation douce, pas un blocage), `unexpected`, `unreadable`.
+- **Conservation** : empreinte scrypt seule (`pin.ts` : N = 2^15, r = 8, p = 1 — paramètres POSENC recopiés,
+  modules isolés) dans le coffre du poste, clé `access/pin.<id du compte>` — par identifiant, jamais par nom
+  (homonymes distincts). Rien dans l'espace, le journal, les exports ni la synchronisation ; paramètres
+  `secret`/`currentSecret` exclus de la capture (`SECRET_PARAM`), méthodes déclarées non captées.
+- **Politique du poste** : `access_station_settings` (migration `access.0002_station_settings`, table propre au
+  poste) ; un compte sans code est invité à le définir à la sélection — le gestionnaire aussi.
+- **Temporisation** : progressive en mémoire de session (250 ms ×2 par échec, bornée à 30 s, table bornée à
+  100 comptes) — philosophie CH-95, sans toucher `vault.ts` ; échecs tracés en `access.denied`.
+- **Code oublié** : pas de porte dérobée — un compte détenant « Modifier ou désactiver un compte » retire ou
+  réinitialise le code (`access.clearAccountCode`/`access.setAccountCode`), tracé
+  (`access.account_code_cleared`, mention « par un compte qui peut modifier les comptes »).
+- **Coffre verrouillé** : `details.vaultLocked` propagé — l'interface déverrouille paresseusement puis réessaie ;
+  `hasCode` rendu `null` (indéterminé), jamais un repli « pas de code » par défaut.
+- **Sous-décisions du §5 tranchées** : (a) pose libre à la première déclaration (le compte se déclare lui-même —
+  écrit dans l'écran ; la politique invite chacun à la pose) ; (b) tous comptes concernés au choix
+  (opt-in) ou tous (politique) ; (c) verrouillé → déverrouillage paresseux ; (d) réinitialisation par la
+  capacité de gestion des comptes — la borne « non-administrateur » du constat est écrite.
+- **Vérifié** : `tsc` 0 ; `lint:boundaries` conforme ; 14 essais ajoutés verts (5 unitaires `pin`, 9
+  intégration) + essais voisins 95/95 ; e2e `access-code.spec.ts` vert (9 s) ; aucun code en clair dans
+  l'espace, le journal ou le coffre au-delà de l'empreinte.
+- **Résidu assumé** (inchangé) : l'administrateur local peut réinitialiser — la protection vise
+  l'imitation applicative par un non-administrateur ; les fichiers restent hors de portée (chiffrement de
+  l'espace : décision distincte).
