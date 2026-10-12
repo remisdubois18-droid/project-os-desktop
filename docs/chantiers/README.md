@@ -135,3 +135,5 @@ Historique figé au 2026-09-27 : depuis, les questions et les réponses vivent d
 Coordination : contrats partagés et assemblage sur `codex/corrections-audit-2026-10-12`. Aucun transfert ne vaut validation ni publication.
 
 FORMATS — `codex/corrections-formats`, actif ; fiche CORR-FORMATS, FONC-001/002/003 et dette QA-004 des formats.
+
+QA — `codex/corrections-qa`, actif ; fiche CORR-QA : tests historiques QA-004 hors formats.

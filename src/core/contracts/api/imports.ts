@@ -258,7 +258,7 @@ export interface ImportSource {
    * MSPDI (`vcf`, `mpx`, `mspdi` : ajouts du chantier R, EC-45 ; pour MPX et MSPDI, `sheets` et `sheet` désignent la
    * table lue : « Tâches » ou « Ressources »).
    */
-  format: 'csv' | 'xlsx' | 'vcf' | 'mpx' | 'mspdi';
+  format: 'csv' | 'xlsx' | 'vcf' | 'mpx' | 'mspdi' | 'ics';
   size: number;
   sha256: string;
   /** CSV : encodage retenu (`null` pour un classeur). */

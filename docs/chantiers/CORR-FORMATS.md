@@ -16,6 +16,8 @@
 - `src/core/imports/mpx.ts`
 - `src/core/imports/formats-extra.ts`
 - `src/core/imports/ics.ts`
+- `src/backend/modules/imports/service.ts`
+- `src/renderer/features/imports/**`
 - `tests/unit/formats*.test.ts`
 - `tests/integration/formats*.test.ts`
 - `tests/unit/audit-formats*.test.ts`
@@ -28,3 +30,5 @@
 ## Journal
 
 2026-10-12 — Revue indépendante de découpage favorable. Aucun autre lot ne modifie ces chemins ; COORD en retire ses propres corrections. Audit original immuable ; commits locaux sans publication. Échantillons fictifs et licences documentées seulement.
+
+2026-10-12 — Extension ICS : service et écran de l’import transférés de R. Réutiliser parseIcs en lecture seule ; contrat imports.ts tenu par COORD. Revue indépendante favorable avant code.

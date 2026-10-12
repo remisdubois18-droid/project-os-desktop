@@ -157,11 +157,11 @@ du moment A ; résumé et limites conservées (R-32) ci-dessous.
   `src/backend/modules/connectors/**`, `src/renderer/features/connectors/**`
 - `tests/unit/providers*.test.ts`, `tests/integration/providers*.test.ts`, `tests/e2e/providers*.spec.ts`,
   `tests/unit/connectors*.test.ts`, `tests/unit/xlsx-sheet.test.ts`, `tests/integration/connectors*.test.ts`,
-  `tests/e2e/connectors*.spec.ts`, `tests/fixtures/connectors/**`, `tests/fixtures/providers/**`,
+  `tests/e2e/connectors-webdav.spec.ts`, `tests/e2e/connectors.spec.ts`, `tests/fixtures/connectors/**`, `tests/fixtures/providers/**`,
   `tests/helpers/simulated/**` (serveurs simulés)
 - Mission 2 (UC-30, UC-31) : `src/core/contracts/api/recordings.ts` (méthodes `recordings.*` ; pré-câblé vide),
   chemin transféré le 2026-10-12 (voir CORR-DATA/IDENTITE/AUDIO), `src/backend/modules/recordings/shares.ts`, chemin transféré le 2026-10-12 (voir CORR-DATA/IDENTITE/AUDIO),
-  `tests/unit/recordings*.test.ts`, `tests/integration/recordings*.test.ts`, `tests/e2e/recordings*.spec.ts`,
+  `tests/unit/recordings*.test.ts`, `tests/integration/recordings*.test.ts`, `tests/e2e/recordings-shares.spec.ts`, `tests/e2e/recordings.spec.ts`,
   `tests/fixtures/recordings/**`
 - Lot K-14 (cession de la coordination, LIV-20261002-1135-M) : `src/core/contracts/api/recordingShares.ts` ; test de
   rendu de l'écran des enregistrements `tests/unit-web/recordings*.test.ts` (MC30-M-4)
@@ -3963,3 +3963,8 @@ La coordination reprend de façon bornée les adaptations dans ses fichiers part
 - `src/renderer/features/providers/ProvidersPage.tsx`
 - `src/renderer/features/connectors/ConnectionForm.tsx`
 - `src/renderer/features/connectors/ConnectorsPage.tsx`
+
+2026-10-12 — COORD adapte uniquement le tableau des tables propres au poste de `tests/integration/recordings.test.ts` : ajout recording_audio_purges livré par AUDIO.
+
+
+2026-10-12 — QA-004 : tests historiques nommés dans CORR-QA.md transférés au lot QA. Corrections des seules fixtures/préconditions et attentes selon plateforme ; assertions de sécurité conservées. Helpers communs sous contrôle COORD. Aucun fichier produit transféré.

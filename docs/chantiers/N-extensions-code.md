@@ -143,8 +143,8 @@ revoir ». Fichiers : section ci-dessous inchangée (`src/backend/modules/extens
   `src/backend/modules/extensions/**`, `src/renderer/features/extensions/**`
 - `src/main/extension-host/**` (nouveau : création et confinement du processus isolé ; son branchement dans le
   processus principal est une demande au coordinateur)
-- `tests/unit/extensions*.test.ts`, `tests/integration/extensions*.test.ts`,
-  `tests/integration/extension-active-content.test.ts`, `tests/e2e/extensions*.spec.ts`,
+- `tests/unit/extensions*.test.ts`, `tests/integration/extensions-x3-securite.test.ts`, `tests/integration/extensions-code.test.ts`, `tests/integration/extensions-formats.test.ts`, `tests/integration/extensions-revue-x4.test.ts`, `tests/integration/extensions-packs.test.ts`, `tests/integration/extensions-station.test.ts`, `tests/integration/extensions-schedule.test.ts`, `tests/integration/extensions.test.ts`, `tests/integration/extensions-panel.test.ts`, `tests/integration/extensions-x3.test.ts`,
+  `tests/integration/extension-active-content.test.ts`, `tests/e2e/extensions.spec.ts`, `tests/e2e/extensions-panels-droit.spec.ts`, `tests/e2e/extensions-x3.spec.ts`, `tests/e2e/extensions-panel.spec.ts`, `tests/e2e/extensions-schedule.spec.ts`, `tests/e2e/extensions-applied.spec.ts`, `tests/e2e/extensions-apply.spec.ts`, `tests/e2e/extensions-code.spec.ts`,
   `tests/fixtures/extensions/**`, `tests/security/extensions/**` (extensions de test malveillantes)
 - `docs/chantiers/N-extensions-code.md`
 
@@ -2756,3 +2756,6 @@ cours sur l'assemblage) :
 - `node scripts/controle/check-overlaps.mjs --chantier N` : « aucun chevauchement trouvé » (1 « à examiner » UC_PARTAGE
   préexistant : UC-38 dans les fiches de N, Q, S).
 
+
+
+2026-10-12 — QA-004 : tests historiques nommés dans CORR-QA.md transférés au lot QA. Corrections des seules fixtures/préconditions et attentes selon plateforme ; assertions de sécurité conservées. Helpers communs sous contrôle COORD. Aucun fichier produit transféré.

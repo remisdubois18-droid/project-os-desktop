@@ -238,15 +238,15 @@ du moment A ; résumé et limites conservées (R-32) ci-dessous.
 - chemin transféré le 2026-10-12 (voir CORR-DATA/IDENTITE/AUDIO) (logique pure : catalogue, portées, décision, préréglages, aperçu)
 - chemin transféré le 2026-10-12 (voir CORR-DATA/IDENTITE/AUDIO) (migrations `access.NNNN_nom`, service, `guardApi`)
 - chemin transféré le 2026-10-12 (voir CORR-DATA/IDENTITE/AUDIO) (section « Membres et rôles », choix du compte)
-- `tests/unit/access*.test.ts`, `tests/integration/access*.test.ts`, `tests/e2e/access*.spec.ts`
+- `tests/unit/access*.test.ts`, `tests/integration/access*.test.ts`, `tests/e2e/access-consequences.spec.ts`
 - Mission 2 (UC-42) : `src/core/contracts/api/sync.ts` (méthodes `sync.*` ; pré-câblé vide), `src/core/sync/**`,
   `src/backend/sync-server/**`, `src/backend/modules/sync/**` (pré-câblé vide), `src/renderer/features/sync/**`
-  (pré-câblé vide, inscrit), `tests/unit/sync*.test.ts`, `tests/integration/sync*.test.ts`, `tests/e2e/sync*.spec.ts`
+  (pré-câblé vide, inscrit), `tests/unit/sync*.test.ts`, `tests/integration/sync-review-m2r2.test.ts`, `tests/integration/sync-contents.test.ts`, `tests/integration/sync-replication.test.ts`, `tests/integration/sync-jetons-b16.test.ts`, `tests/integration/sync-source-rejeu.test.ts`, `tests/integration/sync-epinglage.test.ts`, `tests/integration/sync-flux-memoire.test.ts`, `tests/integration/sync-contenus-point.test.ts`, `tests/integration/sync-compat-080.test.ts`, `tests/integration/sync-conflicts.test.ts`, `tests/integration/sync-portees-declarees.test.ts`, `tests/integration/sync-portees-coordination.test.ts`, `tests/integration/sync-retrait-declencheurs.test.ts`, `tests/integration/sync-station-verrou.test.ts`, `tests/integration/sync-k14-contrat.test.ts`, `tests/integration/sync-sec-serveur.test.ts`, `tests/integration/sync.test.ts`, `tests/integration/sync-point-magasin.test.ts`, `tests/integration/sync-historique-poste.test.ts`, `tests/integration/sync-pull-filtre.test.ts`, `tests/integration/sync-review-m3.test.ts`, `tests/integration/sync-etat-reduit.test.ts`, `tests/integration/sync-protocole-negocie.test.ts`, `tests/integration/sync-join-reduit.test.ts`, `tests/integration/sync-fichiers-introuvables.test.ts`, `tests/integration/sync-relance-lk3.test.ts`, `tests/integration/sync-move-leave.test.ts`, `tests/e2e/sync-move-leave.spec.ts`, `tests/e2e/sync-conflicts.spec.ts`
 - `tests/unit-web/sync*.test.ts` (tests de composant des écrans de K ; attribué par la coordination le 2026-10-02,
   réponse à K-19, ligne `UC42.changement-point-c7` du registre)
 - C5 (UC-42, ligne `UC42.fichiers-c5` du registre : « magasin de l'espace : fichiers nouveaux à inscrire dans la fiche de
   K ») : `src/backend/content-store/**` (magasin des contenus de l'espace et implémentation de `FilesPort`) ; tests
-  `tests/integration/sync-magasin-espace.test.ts`
+  (transféré à QA, correction QA-004)
 - Mission 4 (R-48, C-1, registre CH-49, pour la durée de la mission) : module des réunions `src/backend/modules/meetings/**`,
   `src/core/meetings/examples.ts`, `src/core/meetings/index.ts`, `src/core/meetings/minutes.ts`,
   `src/core/meetings/preparation.ts`, et les fichiers nouveaux `src/core/meetings/guest.ts` (document pour invité) et
@@ -12654,3 +12654,6 @@ vues projet/historique et réunion — les méthodes sont câblées au catalogue
 ### 2026-10-12 — Livraison de coordination : corrections de l’audit
 
 Les seules implémentations et chemins énumérés dans les fiches CORR-DATA, CORR-IDENTITE et CORR-AUDIO sont transférés à ces responsables. Les motifs ci-dessus ont été retirés ou précisés pour empêcher une édition concurrente ; les anciens comptes rendus sont historiques. Le reste des fonctions de ce chantier est inchangé. Aucun autre agent actif ne travaille sur les mêmes chemins.
+
+
+2026-10-12 — QA-004 : tests historiques nommés dans CORR-QA.md transférés au lot QA. Corrections des seules fixtures/préconditions et attentes selon plateforme ; assertions de sécurité conservées. Helpers communs sous contrôle COORD. Aucun fichier produit transféré.
