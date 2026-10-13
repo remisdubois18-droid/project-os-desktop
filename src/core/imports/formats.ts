@@ -6,8 +6,8 @@
  * « Importer » = créer ou mettre à jour des objets du projet à partir des lignes, après aperçu confirmé ; « Prévisualiser »
  * = aperçu des lignes converties, des correspondances proposées et des erreurs, sans écriture. Chaque case couverte est
  * prouvée par `tests/integration/imports.test.ts` (marque `formats:<format>:<opération>` dans le titre du test).
- * Les autres formats de l'inventaire attendus de ce module (planification de projet, bases de données, contacts) ne
- * sont pas pris en charge : ils restent « à faire » dans la matrice.
+ * Access et ODB déclarent leurs tables qualifiées avec lecteurs facultatifs et pertes explicites.
+ * Les formats sans déclaration restent « à faire » dans la matrice.
  */
 import type { FormatDeclaration } from '../formats/types';
 
@@ -43,6 +43,19 @@ export const IMPORTS_FORMATS: readonly FormatDeclaration[] = [
       'Source de 10 Mio, 500 tables/colonnes et 5 000 lignes au plus ; sortie de 64 Mio, JVM 128 Mio et délai de 30 secondes par opération. Tables liées jamais ouvertes, expressions non évaluées ; formulaires, macros, requêtes, états, pièces jointes/OLE, hyperliens et types complexes non importés. Colonnes non représentables à exclure explicitement.',
       'NULL reste absent à la création et ne modifie pas un objet existant. NULL vers un statut requis produit une erreur de ligne ; exclure cette colonne pour choisir le statut initial. Texte vide/espaces et précision/date-heure perdus refusés sur colonne mappée ; les lignes avec erreurs métier ne sont jamais importées, les autres suivent les compteurs et décisions explicites.',
       'Recette Linux sur bases fictives MDB 2000/2003 et ACCDB 2007/2010/2019 générées puis lues avec Jackcess. Microsoft Access Windows, SMB/UNC, bases réellement chiffrées et toutes variantes historiques non qualifiés.',
+    ],
+  },
+  {
+    format: 'odb', module: 'imports',
+    operations: {
+      import: { state: 'covered', fidelity: 2, partial: 'Linux Debian 13 amd64 uniquement ; lecteur facultatif pour tables HSQLDB/Firebird', proofs: ['tests/integration/imports-odb.test.ts'], detail: 'Une table locale HSQLDB ou Firebird choisie, valeurs typées sans aller-retour CSV, pertes/exclusions explicites ; simulation, transaction, source conservée, provenance et annulation.' },
+    },
+    limits: [
+      'Lecteur facultatif Debian 13 amd64 seulement : Base 25.2, Python 3.13/pyuno, Java 21, HSQLDB 1.8 et Firebird 4.0, Bubblewrap 0.12.0 installés séparément. Deux témoins et versions vérifiés avant disponibilité ; aucun repli sans confinement ni téléchargement pendant un import. Windows/macOS non qualifiés.',
+      'Source 10 Mio, ZIP développé 32 Mio/512 membres, 500 tables/colonnes et 5 000 lignes ; résultat 64 Mio, délai 30 secondes descendants inclus, CPU 20 secondes et adressage 4 Gio par processus. Les tmpfs bornés ne constituent pas un plafond de RAM agrégée.',
+      'Connexions externes, tables TEXT/externes, macros, événements actifs, chiffrement et réglages non qualifiés refusés. Vues non sélectionnables ; formulaires, rapports, requêtes, relations et applications Base non migrés. Les types inconnus/calculés/binaires sont à exclure explicitement, jamais remplacés par NULL.',
+      'NULL, texte vide/espaces, précision et date-heure suivent les mêmes contrôles que les tables Access. NULL ne modifie pas un objet existant ; à la création il supprime les valeurs par défaut, et un statut NULL requis produit une erreur de ligne. Les valeurs non représentables mappées bloquent les écritures avant confirmation.',
+      'Recette sur corpus fictif HSQLDB/Firebird, contrôles positifs macros/Java et confinement réel. Installation native sur poste utilisateur, toutes variantes ODB et compatibilité générale LibreOffice non revendiquées.',
     ],
   },
 ];

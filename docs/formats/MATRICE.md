@@ -77,7 +77,7 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
-| Base de données ODF — import des tables | `.odb` | Import de projets (coordination) | à faire (cible F2) | sans objet | sans objet | sans objet | FMT-6 |
+| Base de données ODF — import des tables | `.odb` | Import de projets (coordination) | partiel F2 — Linux Debian 13 amd64 uniquement ; lecteur facultatif pour tables HSQLDB/Firebird | sans objet | sans objet | sans objet | FMT-6 |
 | Base de données Access — import des tables | `.accdb`, `.mdb` | Import de projets (coordination) | **couvert F2** | sans objet | sans objet | sans objet | FMT-6 |
 
 ## Messagerie
@@ -524,6 +524,15 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 - Importer : couvert F1 — formule ODF importé comme document géré du projet ; texte lu pour la recherche — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:odf:import`)
 - Prévisualiser : couvert F1 — texte de la formule (annotation StarMath, sinon texte des éléments MathML) — preuves : `tests/unit/formats-pieces.test.ts`, `tests/integration/formats-pieces.test.ts` (marque `formats:odf:preview`)
 - Limite : Importé comme pièce d’un projet (document géré : fichier conservé à l’identique, versions, ouverture dans l’éditeur du poste) ; ni modèle, ni génération ; aucun contenu n’est exécuté.
+
+### Base de données ODF (.odb) — Import de projets
+
+- Importer : partiel F2 — Linux Debian 13 amd64 uniquement ; lecteur facultatif pour tables HSQLDB/Firebird — Une table locale HSQLDB ou Firebird choisie, valeurs typées sans aller-retour CSV, pertes/exclusions explicites ; simulation, transaction, source conservée, provenance et annulation. — preuves : `tests/integration/imports-odb.test.ts` (marque `formats:odb:import`)
+- Limite : Lecteur facultatif Debian 13 amd64 seulement : Base 25.2, Python 3.13/pyuno, Java 21, HSQLDB 1.8 et Firebird 4.0, Bubblewrap 0.12.0 installés séparément. Deux témoins et versions vérifiés avant disponibilité ; aucun repli sans confinement ni téléchargement pendant un import. Windows/macOS non qualifiés.
+- Limite : Source 10 Mio, ZIP développé 32 Mio/512 membres, 500 tables/colonnes et 5 000 lignes ; résultat 64 Mio, délai 30 secondes descendants inclus, CPU 20 secondes et adressage 4 Gio par processus. Les tmpfs bornés ne constituent pas un plafond de RAM agrégée.
+- Limite : Connexions externes, tables TEXT/externes, macros, événements actifs, chiffrement et réglages non qualifiés refusés. Vues non sélectionnables ; formulaires, rapports, requêtes, relations et applications Base non migrés. Les types inconnus/calculés/binaires sont à exclure explicitement, jamais remplacés par NULL.
+- Limite : NULL, texte vide/espaces, précision et date-heure suivent les mêmes contrôles que les tables Access. NULL ne modifie pas un objet existant ; à la création il supprime les valeurs par défaut, et un statut NULL requis produit une erreur de ligne. Les valeurs non représentables mappées bloquent les écritures avant confirmation.
+- Limite : Recette sur corpus fictif HSQLDB/Firebird, contrôles positifs macros/Java et confinement réel. Installation native sur poste utilisateur, toutes variantes ODB et compatibilité générale LibreOffice non revendiquées.
 
 ### Base de données Access (.accdb, .mdb) — Import de projets
 

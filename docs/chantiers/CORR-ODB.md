@@ -125,3 +125,14 @@ Le nouveau typage après raccord du bouton COORD est vert (`final-types-4`).
 La recette du réessai tient compte du libellé accessible qui devient
 « Vérification du lecteur ODB… » pendant le chargement ; elle exige toujours
 l’état désactivé pendant la vraie sonde, puis activé à sa fin.
+
+13 octobre — Déclaration COORD F2 avec badge partiel : Linux Debian 13 amd64
+et lecteur facultatif sont affichés dans la case principale. Aucun badge de
+compatibilité Windows ; preuve réelle formats:odb:import obligatoire dans
+la matrice. Revue A/B favorable, tests de coordination et écran conservés.
+
+13 octobre — Complément FD COORD relu A/B : O_NONBLOCK avant fstat évite
+un blocage FIFO lors du remplacement concurrent d’un fichier ordinaire.
+Un enfant sans ce drapeau établit le témoin de blocage, puis le vrai helper
+refuse rapidement le FIFO avec UNSUPPORTED. Fichiers ordinaires, symlinks
+par défaut Access et contrôles mtime restent inchangés.

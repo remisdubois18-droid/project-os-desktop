@@ -132,6 +132,8 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   await expect(page.locator('.documents-formats-tech tr[data-format="doc"] td[data-operation="import"]')).toHaveText('couvert F2 avec convertisseur');
   await expect(page.locator('.documents-formats-tech tr[data-format="xlsx"][data-module="imports"] td[data-operation="import"]')).toHaveText('couvert F2');
   await expect(page.locator('.documents-formats-tech tr[data-format="accdb"][data-module="imports"] td[data-operation="import"]')).toHaveText('couvert F2');
+  await expect(page.locator('.documents-formats-tech tr[data-format="odb"][data-module="imports"] td[data-operation="import"]')).toHaveText('partiel F2 — Linux Debian 13 amd64 uniquement ; lecteur facultatif pour tables HSQLDB/Firebird');
+  await expect(page.locator('.documents-formats-table tr[data-format="odb"][data-module="imports"] td[data-operation="import"]')).toContainText('Linux Debian 13 amd64 uniquement');
   await expect(page.locator('.documents-formats-tech tr[data-format="ics"][data-module="connectors"] td[data-operation="import"]')).toHaveText('couvert F2');
   await expect(page.locator('.documents-formats-tech tr[data-format="xlsx"][data-module="connectors"] td[data-operation="import"]')).toHaveText('couvert F2');
   // Lot R6 (chantier R), branché par L : planification importée (MPX, XML de projet).
