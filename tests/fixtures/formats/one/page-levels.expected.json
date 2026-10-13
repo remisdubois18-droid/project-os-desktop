@@ -1,0 +1,46 @@
+{
+  "protocol": "project-os-one/1",
+  "ok": true,
+  "pages": [
+    {
+      "index": 0,
+      "level": -1,
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "text": "Niveau négatif fictif"
+        },
+        {
+          "kind": "paragraph",
+          "text": "Métadonnée exacte."
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "level": 2147483647,
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "text": "Grand niveau fictif"
+        },
+        {
+          "kind": "paragraph",
+          "text": "Pas une profondeur CSS."
+        }
+      ]
+    }
+  ],
+  "losses": [
+    {
+      "kind": "RICH_FORMATTING_NOT_RENDERED",
+      "count": 1
+    }
+  ],
+  "stats": {
+    "inputBytes": 6884,
+    "pages": 2,
+    "blocks": 4,
+    "textBytes": 84
+  }
+}

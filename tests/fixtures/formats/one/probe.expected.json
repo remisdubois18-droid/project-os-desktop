@@ -1,0 +1,32 @@
+{
+  "protocol": "project-os-one/1",
+  "ok": true,
+  "pages": [
+    {
+      "index": 0,
+      "level": 0,
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "text": "Sonde fictive"
+        },
+        {
+          "kind": "paragraph",
+          "text": "Été à vélo — 42."
+        }
+      ]
+    }
+  ],
+  "losses": [
+    {
+      "kind": "RICH_FORMATTING_NOT_RENDERED",
+      "count": 1
+    }
+  ],
+  "stats": {
+    "inputBytes": 4044,
+    "pages": 1,
+    "blocks": 2,
+    "textBytes": 35
+  }
+}

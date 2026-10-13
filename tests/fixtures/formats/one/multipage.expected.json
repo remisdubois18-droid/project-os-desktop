@@ -1,0 +1,50 @@
+{
+  "protocol": "project-os-one/1",
+  "ok": true,
+  "pages": [
+    {
+      "index": 0,
+      "level": 0,
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "text": "Page fictive une"
+        },
+        {
+          "kind": "paragraph",
+          "text": "Élève, café, Ω, 日本語, 😀."
+        },
+        {
+          "kind": "paragraph",
+          "text": "<script>Texte littéral</script>"
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "level": 1,
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "text": "Page fictive deux"
+        },
+        {
+          "kind": "paragraph",
+          "text": "Deuxième page : aucune donnée personnelle."
+        }
+      ]
+    }
+  ],
+  "losses": [
+    {
+      "kind": "RICH_FORMATTING_NOT_RENDERED",
+      "count": 1
+    }
+  ],
+  "stats": {
+    "inputBytes": 7372,
+    "pages": 2,
+    "blocks": 5,
+    "textBytes": 145
+  }
+}
