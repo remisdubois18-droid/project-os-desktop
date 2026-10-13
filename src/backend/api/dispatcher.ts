@@ -131,6 +131,31 @@ export class ApiDispatcher {
   }
 
   /**
+   * Revalide l’accès après une attente, sans handler, filtre de résultat ni nouvelle opération.
+   * Le demandeur garde la responsabilité de vérifier sa session et son acteur avant/après l’attente.
+   */
+  async checkAccess(method: string, rawParams: unknown): Promise<void> {
+    const schema = API_PARAM_SCHEMAS[method];
+    if (!schema || !this.handlers.has(method)) throw new PosError('NOT_FOUND', 'Méthode d’API inconnue.');
+    const parsed = schema.safeParse(rawParams);
+    if (!parsed.success) throw new PosError('VALIDATION', 'Paramètres invalides.',
+      parsed.error.issues.map((issue) => ({ path: issue.path.map(String).join('.'), message: issue.message })));
+    const parent = currentCall();
+    const control = parent ? { ...parent, method, phase: 'control' as const } : undefined;
+    for (const guard of this.guards) {
+      try {
+        const check = () => guard({ method, params: parsed.data });
+        if (control) await runInCall(control, check);
+        else await check();
+      } catch (error) {
+        if (PosError.is(error)) throw error;
+        console.error(`[api] revalidation des droits ${method}`, error);
+        throw new PosError('INTERNAL', 'Le contrôle des droits a échoué : l’opération est refusée.');
+      }
+    }
+  }
+
+  /**
    * Rejoue une opération captée (réservé au module `sync` par `ModuleContext.capture`) : nouvelle opération (jamais
    * imbriquée dans l'appel qui rejoue), auteur = compte de l'opération, identifiants imposés ; mêmes validation,
    * contrôles d'accès et gestionnaire qu'un appel direct. Auteur de l'historique distinct (EC-56) : seulement par
