@@ -53,9 +53,9 @@ Les logs datés sont conservés dans `/workspace/corrections-project-os-2026-10-
 Les tests d’une branche et les essais Linux ne remplacent pas la vérification de l’assemblage ni la recette Windows.
 L’ouverture dans Microsoft Word, Excel, PowerPoint et Project n’a pas été vérifiée.
 
-## Restes explicitement ouverts
+## État historique de la première tranche du 12 octobre
 
-La matrice actuelle contient 125 cases applicables : 115 couvertes selon leurs preuves et limites, 4 partielles
+La matrice de cette première tranche contenait 125 cases applicables : 115 couvertes selon leurs preuves et limites, 4 partielles
 (MPP/MPX) et les 6 cases suivantes à faire. Ce total compte les déclarations actuelles par module et opération ;
 il ne constitue pas un taux de validation Office.
 
@@ -69,6 +69,13 @@ il ne constitue pas un taux de validation Office.
 
 MPP binaire reste exclu des cases partielles. MPXJ est un candidat réel à un adaptateur MPP → MSPDI ; le statut
 « partiel » empêche de confondre l’existence de ce composant avec une capacité déjà livrée.
+
+Le suivi du 13 octobre est distinct : Access et le connecteur ICS sont intégrés,
+ODB reste partiel ; ONE et l'export XLSB sont désormais partiels dans leurs profils
+testés. La matrice générée actuelle comporte 123 cases applicables, dont 115
+couvertes et 8 partielles, sans case à faire. Ces déclarations ne constituent
+aucune qualification Windows, Excel ou OneNote ; FONC-002 demeure partielle et
+FONC-004 ouverte. Les preuves finales de la relance sont consignées séparément.
 
 Publisher : le texte des versions capturées automatiquement après modification externe et des fichiers repris
 par l’import documentaire en lot n’est pas indexé par conversion. Réimporter depuis Documents pour cette lecture.

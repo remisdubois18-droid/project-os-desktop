@@ -1,7 +1,7 @@
 # Dépendances, licences et modèles IA
 
 Contrôle automatique : `npm run licenses` (licences permissives reconnues, avec la seule exception ONE ciblée décrite ci-dessous).
-Aucun modèle IA n'est utilisé ni distribué à ce jour.
+Les modèles de transcription locale optionnelle Whisper et Silero sont inventoriés plus bas ; leur présence ne vaut pas qualification de qualité ou de vitesse.
 
 ## Composants distribués dans le logiciel
 
