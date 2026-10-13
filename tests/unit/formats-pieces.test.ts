@@ -9,6 +9,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { MAX_SOURCE_CUTS_SHOWN, mpxParagraphs, mspdiParagraphs, PLANNING_TEXT_LIMITS, planningParagraphs, READERS, readerFor } from '../../src/backend/modules/documents/readers';
 import { PLANNING_LIMITS } from '../../src/core/imports/mpx';
 import { MAX_DOCUMENT_BYTES } from '../../src/backend/modules/documents/package';
+import { readOne, snapshotOne } from '../../src/backend/modules/documents/one';
 import { decodeHeader, htmlText, MAX_MAIL_DEPTH, parseMail } from '../../src/core/documents/mail';
 import { FORMAT_INVENTORY } from '../../src/core/formats/inventory';
 import { PIECES_FORMATS } from '../../src/core/formats/pieces';
@@ -29,13 +30,37 @@ function errorOf(fn: () => unknown): (Error & { code?: string }) | undefined {
 }
 
 describe('lecteurs : chaque déclaration a son lecteur (et ses extensions)', () => {
-  it('correspondance lecteurs ↔ déclarations', () => {
-    expect(new Set(READERS.flatMap((r) => r.declarations))).toEqual(new Set(PIECES_FORMATS));
+  it('correspondance lecteurs synchrones et ONE asynchrone ↔ déclarations', () => {
+    const asynchronous = PIECES_FORMATS.filter((declaration) => declaration.format === 'one');
+    expect(asynchronous).toHaveLength(1);
+    expect(readerFor('section.one')).toBeUndefined();
+    expect(new Set([...READERS.flatMap((r) => r.declarations), ...asynchronous])).toEqual(new Set(PIECES_FORMATS));
     for (const r of READERS) {
       expect(r.declarations.map((d) => d.format)).toEqual([r.format]);
       const inventory = FORMAT_INVENTORY.find((f) => f.key === r.format)!.extensions;
       for (const ext of r.extensions) expect(inventory, r.format).toContain(ext);
     }
+    expect(FORMAT_INVENTORY.find((format) => format.key === 'one')!.extensions).toContain('.one');
+  });
+
+  it('ONE passe par le vrai lecteur asynchrone, qualifié seulement sur Linux x64', async () => {
+    const path = join(CORPUS_DIR, 'one', 'probe.one');
+    const source = snapshotOne(path);
+    const pending = readOne(source);
+    expect(pending).toBeInstanceOf(Promise);
+    if (process.platform !== 'linux' || process.arch !== 'x64') {
+      await expect(pending).rejects.toMatchObject({ code: 'UNSUPPORTED', details: { one: { reason: 'UNSUPPORTED_PLATFORM' } } });
+      return;
+    }
+    const result = await pending;
+    expect(result.paragraphs).toEqual(['Sonde fictive', 'Été à vélo — 42.']);
+    expect(result.content.bytes).toEqual(source.bytes);
+    expect(result.content.sha256).toBe(source.sha256);
+    expect(result.one).toEqual({
+      fidelity: 'F1', pages: [{ index: 0, level: 0, paragraphStart: 0, paragraphCount: 2 }],
+      losses: [{ kind: 'RICH_FORMATTING_NOT_RENDERED', count: 1 }],
+    });
+    expect(readFileSync(path)).toEqual(source.bytes);
   });
 });
 
