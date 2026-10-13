@@ -247,6 +247,11 @@ export class BackendApp {
     return r.data as ApiResult<M>;
   }
 
+  /** Port backend de revalidation ; aucune méthode IPC ni permission privilégiée n’est ajoutée. */
+  checkAccess<M extends ApiMethod>(method: M, ...args: undefined extends ApiParams<M> ? [params?: ApiParams<M>] : [params: ApiParams<M>]): Promise<void> {
+    return this.dispatcher.checkAccess(method, args[0]);
+  }
+
   onChange(listener: (n: ChangeNotice[]) => void): () => void {
     this.changeListeners.add(listener);
     return () => this.changeListeners.delete(listener);
