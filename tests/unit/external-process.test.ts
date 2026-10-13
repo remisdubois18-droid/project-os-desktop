@@ -8,6 +8,39 @@ const cwd = mkdtempSync(join(tmpdir(), 'project-os-process-'));
 afterAll(() => rmSync(cwd, { recursive: true, force: true }));
 const bounds = { timeoutMs: 2_000, maxStdoutBytes: 1_024, maxStderrBytes: 256 };
 
+it('transmet une copie exacte des octets stdin, ferme le pipe et ne relit pas le Buffer du demandeur', async () => {
+  const bytes = Buffer.from([0, 255, 13, 10, 195, 169, 0, 127]);
+  const expected = bytes.toString('hex');
+  const pending = runExternal({ ...bounds, executable: process.execPath,
+    args: ['-e', 'const b=[];process.stdin.on("data",d=>b.push(d));process.stdin.on("end",()=>process.stdout.write(Buffer.concat(b).toString("hex")))'],
+    stdinBytes: bytes, maxStdinBytes: bytes.length });
+  bytes.fill(42);
+  const result = await pending;
+  expect(result.code).toBe(0);
+  expect(result.stdout).toBe(expected);
+  expect(result.stdinFailed).toBeUndefined();
+});
+
+it('refuse avant lancement une entrée sans borne ou au-delà de sa borne', () => {
+  for (const maxStdinBytes of [undefined, -1, 1.5, 1]) {
+    expect(() => runExternal({ ...bounds, executable: 'NE_DOIT_PAS_ETRE_LANCE', args: [],
+      stdinBytes: Buffer.from([1, 2]), maxStdinBytes })).toThrow(RangeError);
+  }
+});
+
+it('une entrée vide ferme aussi stdin et permet au composant de terminer', async () => {
+  const result = await runExternal({ ...bounds, executable: process.execPath,
+    args: ['-e', 'process.stdin.on("end",()=>process.stdout.write("EOF"));process.stdin.resume()'],
+    stdinBytes: Buffer.alloc(0), maxStdinBytes: 0 });
+  expect(result).toMatchObject({ code: 0, stdout: 'EOF', timedOut: false });
+});
+
+it('un composant qui ferme stdin prématurément ne provoque pas une erreur EPIPE non gérée', async () => {
+  const result = await runExternal({ ...bounds, executable: process.execPath,
+    args: ['-e', 'process.exit(2)'], stdinBytes: Buffer.alloc(2 * 1024 * 1024), maxStdinBytes: 2 * 1024 * 1024 });
+  expect(result).toMatchObject({ code: 2, stdinFailed: true, timedOut: false, outputExceeded: false });
+});
+
 it('transmet littéralement les arguments, le dossier et un environnement explicite', async () => {
   const literal = '$(touch impossible) & "entrée" ; %PATH%';
   const result = await runExternal({
