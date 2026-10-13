@@ -46,7 +46,7 @@ export async function exportOfficeFile(ctx: ModuleContext, d: DocumentService, p
       throw new PosError('CONFLICT', 'La version source a changé pendant l’export XLSB. Rien n’a été écrit.');
     }
     // Revalidate the chosen destination after the asynchronous conversion, then publish synchronously.
-    const currentTarget = prepareExportTarget(p.targetPath, { workspaceDir: session.info.directory, overwrite: p.overwrite, what: 'Le document exporté', example: `C:\\Users\\vous\\Documents\\document.xlsb` });
+    const currentTarget = prepareExportTarget(p.targetPath, { workspaceDir: session.info.directory, overwrite: target.replacing && p.overwrite, what: 'Le document exporté', example: `C:\\Users\\vous\\Documents\\document.xlsb` });
     const written = writeExportFile(currentTarget, result.bytes, 'Le classeur XLSB n’a pas pu être écrit à cet emplacement.');
     return { ...written, version: v.version, converter: result.engine, warnings: result.warnings };
   }
