@@ -167,9 +167,15 @@ export async function inspectFormatResources(dir) {
   verifiedFormatFiles.delete(key);
   const win = readdirSync(dir).some((name) => name.toLowerCase().endsWith('.exe'));
   const target = win ? 'win32-x64' : 'linux-x64';
-  const one = join(dir, 'resources', 'one');
+  const oneRoot = join(dir, 'resources', 'one');
+  const one = join(oneRoot, target);
   try {
     const pins = await oneManifestPins();
+    if (existsSync(oneRoot)) {
+      const st = lstatSync(oneRoot);
+      const entries = readdirSync(oneRoot);
+      if (!st.isDirectory() || st.isSymbolicLink() || entries.length !== 1 || entries[0] !== target) throw new Error('ONE : ressources hors de la cible empaquetée.');
+    }
     if (existsSync(one)) {
       if (!pins[target]) throw new Error('ONE : aucun manifeste préparé pour la cible du paquet.');
       const { manifest } = await inspectOneComponent(one, pins[target]);
