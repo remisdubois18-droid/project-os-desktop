@@ -187,7 +187,7 @@ export function renderMatrixMarkdown(rows: MatrixRow[] = buildMatrix()): string 
   lines.push('« sans objet » = opération non attendue de ce module ; **couvert Fn avec convertisseur** = disponible seulement si un');
   lines.push('convertisseur facultatif (LibreOffice déjà installé) est présent sur le poste : la chaîne du produit est prouvée avec un');
   lines.push('convertisseur simulé et sans convertisseur (« à faire » affiché, rien d’écrit), la conversion réelle dépend du convertisseur.');
-  lines.push('L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour aucun format (recette Windows).');
+  lines.push('L’ouverture dans les applications Microsoft sous Windows n’est pas qualifiée ; les preuves de lecture ou de conversion LibreOffice sous Linux sont précisées par format ci-dessous.');
   for (const family of FORMAT_FAMILIES) {
     const familyRows = rows.filter((r) => r.format.family === family);
     if (familyRows.length === 0) continue;

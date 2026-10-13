@@ -14,7 +14,7 @@ G = générer, E = exporter. Fidélité : F1 texte seul, F2 structure conservée
 « sans objet » = opération non attendue de ce module ; **couvert Fn avec convertisseur** = disponible seulement si un
 convertisseur facultatif (LibreOffice déjà installé) est présent sur le poste : la chaîne du produit est prouvée avec un
 convertisseur simulé et sans convertisseur (« à faire » affiché, rien d’écrit), la conversion réelle dépend du convertisseur.
-L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour aucun format (recette Windows).
+L’ouverture dans les applications Microsoft sous Windows n’est pas qualifiée ; les preuves de lecture ou de conversion LibreOffice sous Linux sont précisées par format ci-dessous.
 
 ## Traitement de texte
 
