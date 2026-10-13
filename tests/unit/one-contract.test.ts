@@ -1,10 +1,27 @@
 import { expect, it } from 'vitest';
-import { ONE_ENGINE_REVISION, ONE_LIMITS, ONE_PROTOCOL, oneCapabilitiesSchema, oneReadResultSchema } from '../../src/core/documents/one';
+import { ONE_ENGINE_REVISION, ONE_LIMITS, ONE_PROTOCOL, oneCapabilitiesSchema, oneComponentManifestSchema, oneReadResultSchema } from '../../src/core/documents/one';
 
 const success = () => ({ protocol: ONE_PROTOCOL, ok: true,
   pages: [{ index: 0, level: -2, blocks: [{ kind: 'paragraph', text: 'é😀' }] }],
   losses: [{ kind: 'IMAGE_NOT_RENDERED', count: 1, pageIndex: 0 }],
   stats: { inputBytes: 1024, pages: 1, blocks: 1, textBytes: 6 } });
+
+it('les chemins du composant refusent traversées, périphériques et alias Windows', () => {
+  const manifest = () => ({ schema: 'project-os-one-component/1', protocol: ONE_PROTOCOL,
+    engine: { name: 'onenote_parser', version: '2.0.0', revision: ONE_ENGINE_REVISION },
+    target: { platform: 'linux', arch: 'x64', triple: 'x86_64-unknown-linux-gnu', qualified: true },
+    files: ['binary', 'probe', 'probe-expected', 'license', 'source'].map((role) => ({
+      path: `${role}.bin`, sha256: 'a'.repeat(64), bytes: 1, role,
+    })) });
+  expect(oneComponentManifestSchema.safeParse(manifest()).success).toBe(true);
+  for (const path of ['../x', '/x', 'sources/CON.txt', 'sources/nul', 'sources/name.',
+    'sources/name ', 'sources/x:y', 'sources/a\\b', 'sources//x', 'sources/\u0000x']) {
+    const value = manifest(); value.files[0]!.path = path;
+    expect(oneComponentManifestSchema.safeParse(value).success, path).toBe(false);
+  }
+  const value = manifest(); value.files[0]!.path = 'source.BIN';
+  expect(oneComponentManifestSchema.safeParse(value).success).toBe(false);
+});
 
 it('conserve texte Unicode exact, niveau i32 et pertes sur la bonne page', () => {
   expect(oneReadResultSchema.parse(success())).toEqual(success());
