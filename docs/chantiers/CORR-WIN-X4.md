@@ -107,7 +107,8 @@ limite relève de l’instrumentation et des preuves techniques manquantes.
 ## Relance bootstrap du 13 octobre 2026 — COORD, moment B et P-6
 
 Après récupération des preuves originales, la cause du childExitCode=1 reste inconnue.
-COORD annonce et attribue à N les cinq chemins déjà sous sa responsabilité :
+COORD annonce les cinq chemins ; N possède les quatre fichiers recette/test,
+COORD possède seul la modification du workflow partagé :
 - `tests/fixtures/extensions/windows-qualification/main.ts`
 - `tests/fixtures/extensions/windows-qualification/report.ts`
 - `scripts/windows/qualify-extensions.ps1`
