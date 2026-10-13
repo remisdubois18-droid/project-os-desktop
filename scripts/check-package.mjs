@@ -18,9 +18,11 @@ import { createHash } from 'node:crypto';
 import { constants, existsSync, openSync, readFileSync, readSync, closeSync, fstatSync, readdirSync, realpathSync, statSync, lstatSync } from 'node:fs';
 import { basename, join, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { inspectOneComponent, oneManifestPins } from './one-manifest-pins.mjs';
 
 const MIN_COMPARED = 64;
 const ASAR_ROOT = new Set(['dist', 'package.json']);
+const verifiedFormatFiles = new Map();
 
 // Fichiers du moteur de transcription attendus dans `resources/engine` (noms et tailles exacts :
 // scripts/fetch-local-stt.mjs ; chemins `extraResources` : electron-builder.yml). Contrôle de présence seulement :
@@ -143,7 +145,7 @@ export function inspectUnpacked(dir, prints) {
     }
     if (f === asarPath || statSync(f).size < MIN_COMPARED) continue;
     const hit = prints.get(sha256(readFileSync(f)));
-    if (hit) problems.push(`${posix(relative(dir, f))} a le contenu de ${hit}.`);
+    if (hit && verifiedFormatFiles.get(resolvePackageDir(dir))?.get(f) !== sha256(readFileSync(f))) problems.push(`${posix(relative(dir, f))} a le contenu de ${hit}.`);
   }
   // extraResources (SEC-H-3). `win` : paquet Windows (exécutable `.exe` à la racine) — le runtime sherpa-onnx y est
   // embarqué par les extraResources de la clé `win:` et la transcription n'existe pas sans lui. Le moteur est exigé
@@ -154,6 +156,64 @@ export function inspectUnpacked(dir, prints) {
   problems.push(...inspectExtraResources(dir, { win, required: win || basename(dir).endsWith('-unpacked') }));
   problems.push(...inspectAccessComponent(join(dir, 'resources', 'access')));
   return problems;
+}
+
+const resolvePackageDir = (dir) => realpathSync(dir);
+/** Validate optional formats before allowing only their pinned sources, notices and synthetic self-probe. */
+export async function inspectFormatResources(dir) {
+  // The existing archive inspection supplies the actionable incomplete-package error.
+  if (!existsSync(join(dir, 'resources', 'app.asar'))) return [];
+  const key = resolvePackageDir(dir), approved = new Map(), problems = [];
+  verifiedFormatFiles.delete(key);
+  const win = readdirSync(dir).some((name) => name.toLowerCase().endsWith('.exe'));
+  const target = win ? 'win32-x64' : 'linux-x64';
+  const one = join(dir, 'resources', 'one');
+  try {
+    const pins = await oneManifestPins();
+    if (existsSync(one)) {
+      if (!pins[target]) throw new Error('ONE : aucun manifeste préparé pour la cible du paquet.');
+      const { manifest } = await inspectOneComponent(one, pins[target]);
+      if (`${manifest.target.platform}-${manifest.target.arch}` !== target) throw new Error('ONE : cible empaquetée incompatible.');
+      for (const file of manifest.files) {
+        if (['license', 'source', 'patch', 'probe', 'probe-expected'].includes(file.role)) approved.set(join(one, file.path), file.sha256);
+      }
+    } else if (pins[target]) throw new Error('ONE : composant préparé absent du paquet.');
+  } catch (error) { problems.push(error instanceof Error ? error.message : 'ONE : inspection impossible.'); }
+  const sheetjs = join(dir, 'resources', 'sheetjs');
+  const sheetjsProblems = inspectSheetjsComponent(sheetjs, existsSync(fileURLToPath(new URL('../build/sheetjs/', import.meta.url))));
+  problems.push(...sheetjsProblems);
+  if (!sheetjsProblems.length && existsSync(sheetjs)) {
+    for (const name of ['LICENSE', 'THIRD_PARTY_NOTICES.txt', 'provenance.json']) approved.set(join(sheetjs, name), sha256(readOdbResource(join(sheetjs, name), 64 * 1024, `SheetJS/${name}`)));
+  }
+  if (!problems.length) verifiedFormatFiles.set(key, approved);
+  return problems;
+}
+
+export function inspectSheetjsComponent(dir, required = false) {
+  if (!existsSync(dir)) return required ? ['SheetJS : composant préparé absent du paquet.'] : [];
+  const files = ['xlsx.mjs', 'worker.mjs', 'component.json', 'LICENSE', 'THIRD_PARTY_NOTICES.txt', 'provenance.json'];
+  try {
+    const st = lstatSync(dir);
+    if (!st.isDirectory() || st.isSymbolicLink()) throw new Error('SheetJS : dossier ordinaire attendu.');
+    if (readdirSync(dir).some((name) => !files.includes(name))) throw new Error('SheetJS : ressource inattendue.');
+    const component = JSON.parse(readOdbResource(join(dir, 'component.json'), 4096, 'SheetJS/component.json').toString('utf8'));
+    const engine = '1a0fb062ee9781b13f6687371b202aaefc53b6ce55b530c027e01f9c087b77db';
+    const worker = '34a684ae4bdb02211595f4e78be07ae1d68092a8443303521b05cdc3b0ded92b';
+    if (component.protocol !== 1 || component.version !== '0.20.3' || component.license !== 'Apache-2.0' ||
+      component.engineSha256 !== engine || component.workerSha256 !== worker ||
+      Object.keys(component).some((key) => !['protocol', 'version', 'license', 'engineSha256', 'workerSha256'].includes(key))) throw new Error('SheetJS : identité de composant invalide.');
+    for (const [name, expected, limit] of [['xlsx.mjs', engine, 2 * 1024 * 1024], ['worker.mjs', worker, 64 * 1024],
+      ['LICENSE', '4d2a38ac35cda06a555c84074a819d413339cd3691b822cae50f8f322fe01f64', 64 * 1024]]) {
+      if (sha256(readOdbResource(join(dir, name), limit, `SheetJS/${name}`)) !== expected) throw new Error(`SheetJS/${name} : empreinte incorrecte.`);
+    }
+    const notices = readOdbResource(join(dir, 'THIRD_PARTY_NOTICES.txt'), 64 * 1024, 'SheetJS/notices').toString('utf8');
+    if (!notices.includes('SheetJS Community Edition 0.20.3') || !notices.includes('SheetJS LLC') || !notices.includes('Apache License, Version 2.0')) throw new Error('SheetJS : notices incomplètes.');
+    const provenance = JSON.parse(readOdbResource(join(dir, 'provenance.json'), 64 * 1024, 'SheetJS/provenance').toString('utf8'));
+    if (provenance.repository !== 'https://git.sheetjs.com/sheetjs/sheetjs.git' || provenance.tag !== 'v0.20.3' ||
+      provenance.commit !== '8a7cfd47bde8258c0d91df6a737bf0136699cdf8' || provenance.tagSigned !== false ||
+      provenance.files?.['xlsx.mjs'] !== engine || Object.keys(provenance.runtimeDependencies ?? { missing: true }).length !== 0) throw new Error('SheetJS : provenance invalide.');
+    return [];
+  } catch (error) { return [error instanceof Error ? error.message : 'SheetJS : inspection impossible.']; }
 }
 
 const ODB_SOURCE = fileURLToPath(new URL('../resources/odb/', import.meta.url));
@@ -359,7 +419,8 @@ if (isEntryPoint(import.meta.url)) {
   const prints = testFingerprints(join(root, 'tests'));
   let failed = false;
   for (const dir of dirs) {
-    const problems = inspectUnpacked(dir, prints);
+    const formatProblems = await inspectFormatResources(dir);
+    const problems = [...formatProblems, ...inspectUnpacked(dir, prints)];
     if (problems.length) {
       failed = true;
       console.error(`Paquet ${dir} refusé :\n- ${problems.join('\n- ')}`);

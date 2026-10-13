@@ -16,6 +16,16 @@ asar: true
 # + avis des licences. build/engine est produit par scripts/fetch-local-stt.mjs (empreintes sha256 épinglées) ;
 # absent → la construction échoue.
 extraResources:
+  # Official Apache-2.0 SheetJS CE, prepared and fixed locally for offline XLSB export.
+  - from: build/sheetjs
+    to: sheetjs
+    filter:
+      - xlsx.mjs
+      - worker.mjs
+      - component.json
+      - LICENSE
+      - THIRD_PARTY_NOTICES.txt
+      - provenance.json
   - from: build/engine
     to: engine
     # build/engine/dl/ = cache de téléchargement des modèles (fetch-local-stt.mjs), jamais livré :
@@ -78,3 +88,9 @@ nsis:
 linux:
   target: [dir]
   category: Office
+  # The Linux reader is qualified separately; no Linux binary is shipped in Windows packages.
+  extraResources:
+    - from: build/one/linux-x64
+      to: one
+      filter:
+        - '**/*'
