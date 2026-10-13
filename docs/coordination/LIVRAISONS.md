@@ -2126,3 +2126,17 @@ core/imports/formats.ts après livraison DATA et levée indépendante NULL
 (49 tests contre-exécutés), sur preuve existante formats:accdb:import.
 La déclaration et la matrice restent conditionnelles au composant réel ;
 aucune recette Windows ou prise en charge des types non représentables déduite.
+
+
+### LIV-20261013-MOMENT-C-CORRECTIONS-2
+
+Avance locale C ce6d85ba → `88be880139e00040fb6d4a03df0687ceca4c43d8`, sans publication, après qualification composée
+(4141 tests backend et 136 parcours Electron réussis ; 34 et 2 ignorés) et contre-revue C indépendante favorable.
+309 signaux du contrôle complet classés sur les vraies références de branches,
+aucun nouveau chevauchement réel, résultats automatiques rouges conservés.
+Access et ICS entrant intégrés ; ODB partiel F2 Linux, runtime externe/confinement
+obligatoires. Paquet Linux construit/inspecté et vrai binaire éprouvé pour
+Access/ODB, annulation et persistance. Preuves externes : assemblage-verify-9,
+revue-moment-c-qualification-composee, review-csv-final-constats-classes, paquet-linux-csv-unique-*.
+ONE, XLSB export et qualification Windows demeurent précisément documentés.
+Ces résultats ne valent ni diffusion ni validation des 42 UC.

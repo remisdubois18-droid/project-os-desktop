@@ -142,3 +142,10 @@ QA — `codex/corrections-qa`, actif ; fiche CORR-QA : tests historiques QA-004 
 les tables Access (branche codex/corrections-access) ; M reprend l’agenda local
 entrant (codex/corrections-agenda-entrant). COORD tient les contrats et l’extraction
 unique du lanceur. ONE/ODB restent des prototypes isolés, sans code produit adopté.
+
+
+13 octobre 2026 — Compléments Access, agenda entrant et ODB intégrés localement
+après qualification composée sur `88be8801` et contre-revue C indépendante. L’annonce
+du 12 octobre ci-dessus est historique : ODB est désormais un lecteur produit
+limité à Debian 13 amd64 ; ONE reste un prototype bloqué par la règle de licence.
+Le détail, les limites et les preuves courantes sont dans docs/STATUS.md.
