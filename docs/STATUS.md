@@ -116,3 +116,47 @@ aucune signature ni aucun achat ne sont engagés (R-24).
 ## Corrections après audit indépendant — 2026-10-12
 
 Demande explicite du propriétaire : résoudre les anomalies de l’audit du candidat `6d2fb072`. Branche locale de coordination `codex/corrections-audit-2026-10-12`, aucune publication. Lots actifs DATA (ARCH-001 à 004), IDENTITE (SEC-001, UX-004) et AUDIO (QA-003, SEC-002/003), fiches `CORR-*.md` et transferts inscrits au registre. Revue indépendante de lancement : aucun chevauchement trouvé. Première tranche intégrée localement le 13 octobre 2026 après revue indépendante complète : `a5d86b80ea85cfd4f0b5701970a1f1fa5bc4fe75`, validation Linux `npm run verify` réussie (3 877 tests métier et 132 parcours Electron ; 34 et 2 ignorés). Dix-neuf anomalies ont leur correction intégrée et vérifiée dans ce périmètre ; FONC-002 reste partiel (six opérations de formats à réaliser dans cette tranche) et FONC-004 reste ouvert faute de qualification Windows. Les nouveaux lots Access et agenda entrant sont séparés jusqu’à leur propre revue et validation assemblée. Les garde-fous PowerShell sont testés sous Linux, sans recette d’installateur ni microphone Windows revendiquée. L’audit original demeure immuable.
+
+
+## Compléments après audit intégrés — 13 octobre 2026
+
+Assemblage `88be880139e00040fb6d4a03df0687ceca4c43d8` qualifié sous Linux par vérification composée : 4141 tests backend et 136 parcours Electron réussis ; 34 et 2 ignorés.
+Verify9 conserve son échec global : trois anciens sélecteurs Electron.
+Ses 4 141 tests backend réussis sont réutilisés après preuve stricte d’identité ;
+la suite Electron entière passe à 05ab7f10 (136/2). Le doublon CSV découvert
+ensuite est corrigé au SHA ci-dessus : dépendants Vitest, parcours Formats et
+cinq cas UTF-16 rejoués, types/frontières/licences et paquet reconstruit qualifiés.
+La matrice est exactement identique moins la ligne CSV dupliquée ; les listes
+de modèles restent identiques. Les sources hors delta annoncé sont identiques.
+Aucun succès global de npm run verify n’est revendiqué à ce SHA.
+Les vrais essais ODB sont activés par le seul harnais de recette. Revue complète
+des références réelles : 309 signalements classés, aucun nouveau chevauchement
+réel ; historique des résultats rouges conservé hors dépôt. Dix-neuf anomalies
+restent corrigées ; FONC-002 reste partiel et FONC-004 attend Windows.
+
+Access conserve NULL/valeurs exactes, refuse les pertes mappées, contrôle les
+permissions après lecture et réutilise simulation/transaction/provenance/annulation.
+ICS entrant est local, manuel et relié par UID exact ; les conflits sont visibles
+et la source n’est jamais écrite. Le lecteur de l’import ponctuel conserve les
+secondes et les fins horodatées ; récurrences/DURATION refusées explicitement.
+ODB partage ce parcours pour les tables HSQLDB/Firebird qualifiées uniquement
+sous Debian 13 amd64. Runtime externe vérifié, deux témoins réels, versions fermées,
+confinement obligatoire et quotas/descendants éprouvés ; aucune compatibilité
+Windows/macOS ni limite de RAM agrégée déduite de ces essais.
+
+Matrice : 123 opérations applicables, 115 couvertes, cinq partielles, trois à
+faire (ONE import/aperçu et XLSB export). ONE est techniquement prototypé mais
+son parseur qualifié MPL-2.0 n’est pas adopté sous la règle A3 actuelle. SheetJS
+officiel reste inaccessible tant que le brouillon réseau n’est pas appliqué.
+Sans VM Windows disponible, l’installateur, le microphone réel et l’isolation X4
+ne sont pas qualifiés ; les extensions Windows restent désactivées.
+
+Paquet Linux exact construit et inspecté (689 empreintes de tests). Recettes
+du vrai binaire : Access/annulation/persistance sur l’hôte ; ODB/annulation dans
+un namespace extérieur d’installation fictive, avec le vrai confinement intérieur.
+Base n’est pas installé sur l’hôte, dont le diagnostic ODB reste ENGINE_MISSING.
+Aucun runtime Base/Java tiers ni corpus de test livré. Playwright utilise
+--no-sandbox : ces recettes ne qualifient pas le sandbox Chromium de distribution.
+Preuves : assemblage-verify-9, revue-moment-c-qualification-composee, paquet-linux-csv-unique-build,
+paquet-linux-csv-unique-smoke et paquet-linux-csv-unique-odb-smoke dans le dossier local
+corrections-project-os-2026-10-12. Audit original immuable, aucun push/publication.
