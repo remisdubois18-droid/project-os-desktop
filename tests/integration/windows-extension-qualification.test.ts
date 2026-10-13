@@ -1,13 +1,16 @@
 /** Linux verifies construction/evidence guards only. The OS qualification is a separate Windows-only assertion. */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { EventEmitter } from 'node:events';
+import { createRequire } from 'node:module';
+import { runInNewContext } from 'node:vm';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { build } from 'esbuild';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { PLATFORM_ACTIVATION, windowsChecks } from '../../src/main/extension-host/probe';
-import { caseSchema, infraSchema, INFRA_CODES, INFRA_STAGES, missingCase, nativeNotTested, NATIVE_FAILURE_CODES, qualificationVerdict, reportSchema, REQUIRED_CASES, type CaseId, type QualificationReport } from '../fixtures/extensions/windows-qualification/report';
+import { bootSchema, BOOT_ALLOWED_ENVIRONMENT, type BootEvidence, caseSchema, infraSchema, INFRA_CODES, INFRA_STAGES, missingCase, nativeNotTested, NATIVE_FAILURE_CODES, qualificationVerdict, reportSchema, REQUIRED_CASES, type CaseId, type QualificationReport } from '../fixtures/extensions/windows-qualification/report';
 
 const passing = (id: CaseId) => ({ id, outcome: 'PASS' as const, attempted: true, positiveControl: true, code: 'ASSERTIONS_PASSED', durationMs: 1, evidence: {} });
 function report(): QualificationReport {
@@ -16,7 +19,85 @@ function report(): QualificationReport {
     cases: REQUIRED_CASES.map((id) => nativeNotTested().find((x) => x.id === id) ?? passing(id)) };
 }
 
+describe('WIN-X4 — actual bootstrap bundle under simulated OS/app ports, not Windows execution', () => {
+  let bundled: string;
+  beforeAll(async () => {
+    const result = await build({ entryPoints: ['tests/fixtures/extensions/windows-qualification/main.ts'], bundle: true,
+      platform: 'node', format: 'cjs', target: 'node22', external: ['electron'], write: false, logLevel: 'silent' });
+    bundled = result.outputFiles[0]!.text;
+  });
+  async function exercise(options: { argument?: string; config?: unknown; electron?: string; extraEnvironment?: Record<string, string>; setPathFailure?: boolean; fatalEvent?: 'uncaughtException' | 'unhandledRejection' }, check: (boot: BootEvidence, exits: number[]) => void): Promise<void> {
+    const dir = mkdtempSync(join(tmpdir(), 'x4-bootstrap-'));
+    const input = join(dir, 'input'), work = join(dir, 'work');
+    mkdirSync(input); mkdirSync(work);
+    const fakeProcess = Object.assign(new EventEmitter(), { platform: 'win32', arch: 'x64',
+      argv: ['synthetic-electron', join(input, 'main.cjs'), options.argument ?? join(input, 'config.json')],
+      versions: { electron: options.electron ?? '44.7.0', chrome: '148.0.0.0', node: '24.21.0' },
+      env: { ...Object.fromEntries(BOOT_ALLOWED_ENVIRONMENT.map((name) => [name, 'SYNTHETIC_ALLOWED_VALUE'])), ...options.extraEnvironment },
+      exit: (code: number) => { exits.push(code); } });
+    const exits: number[] = [], required: string[] = [];
+    const realRequire = createRequire(import.meta.url);
+    const fakeApp = { setPath: () => { if (options.setPathFailure) throw new Error('SYNTHETIC_EXCEPTION_SECRET'); }, on: () => undefined,
+      whenReady: () => new Promise<void>(() => undefined), exit: fakeProcess.exit };
+    writeFileSync(join(input, 'config.json'), JSON.stringify(options.config ?? { schemaVersion: 1, sourceSha: 'a'.repeat(40), lockSha256: 'b'.repeat(64), electron: '44.7.0' }));
+    try {
+      runInNewContext(bundled, { __dirname: input, __filename: join(input, 'main.cjs'), module: { exports: {} }, exports: {},
+        Buffer, process: fakeProcess, setTimeout, clearTimeout, setImmediate, clearImmediate,
+        require: (name: string) => { required.push(name); return name === 'electron' ? { app: fakeApp } : realRequire(name); } }, { timeout: 2000 });
+      const path = join(work, 'boot.json');
+      await expect.poll(() => exits.length > 0 || (existsSync(path) && JSON.parse(readFileSync(path, 'utf8')).stage === 'APP_READY'), { timeout: 3000 }).toBe(true);
+      if (options.fatalEvent) fakeProcess.emit(options.fatalEvent, new Error('SYNTHETIC_FATAL_SECRET'));
+      const bytes = readFileSync(path, 'utf8');
+      expect(Buffer.byteLength(bytes)).toBeLessThanOrEqual(4096);
+      expect(bytes).not.toMatch(/SYNTHETIC_|\\synthetic|CHROME_CRASHPAD_PIPE_NAME|GITHUB_TOKEN|stack|message/);
+      expect(required).not.toContain('node:sqlite'); // Real backend dependency must not initialize before app readiness.
+      check(bootSchema.parse(JSON.parse(bytes)), exits);
+    } finally { fakeProcess.removeAllListeners(); rmSync(dir, { recursive: true, force: true }); }
+  }
+  it('reaches APP_READY with precisely the original thirteen names and without loading the backend', async () => {
+    expect(BOOT_ALLOWED_ENVIRONMENT).toHaveLength(13);
+    await exercise({}, (boot, exits) => {
+      expect(boot.stage).toBe('APP_READY'); expect(boot.status).toBe('ENTERED'); expect(exits).toEqual([]);
+      expect(boot.environment).toEqual({ unexpectedCount: 0, crashpadPipePresent: false, compatLayerPresent: false, ciCredentialNamePresent: false });
+    });
+  });
+  it('reports a wrong argument and invalid config before initializing Electron', async () => {
+    await exercise({ argument: '/synthetic/incorrect.json' }, (boot, exits) => { expect(boot.stage).toBe('ARGUMENTS'); expect(boot.code).toBe('BOOT_STAGE_FAILED'); expect(exits).toEqual([3]); });
+    await exercise({ config: { schemaVersion: 1, password: 'SYNTHETIC_CONFIG_SECRET' } }, (boot, exits) => { expect(boot.stage).toBe('CONFIG_SCHEMA'); expect(boot.code).toBe('BOOT_CONFIG_INVALID'); expect(exits).toEqual([3]); });
+  });
+  it('fails closed for an Electron version mismatch', async () => {
+    await exercise({ electron: '1.2.3' }, (boot, exits) => { expect(boot.stage).toBe('RUNTIME_VERSION'); expect(boot.code).toBe('BOOT_RUNTIME_MISMATCH'); expect(exits).toEqual([3]); });
+  });
+  it('does not admit runtime-added or CI names, and serializes only constant flags', async () => {
+    await exercise({ extraEnvironment: { CHROME_CRASHPAD_PIPE_NAME: 'SYNTHETIC_PIPE_SECRET', __COMPAT_LAYER: 'SYNTHETIC_COMPAT_SECRET', GITHUB_TOKEN: 'SYNTHETIC_CREDENTIAL', UNKNOWN_NAME: 'SYNTHETIC_UNKNOWN' } }, (boot, exits) => {
+      expect(boot.stage).toBe('ENVIRONMENT'); expect(boot.code).toBe('BOOT_ENVIRONMENT_NOT_CLOSED'); expect(exits).toEqual([3]);
+      expect(boot.environment).toEqual({ unexpectedCount: 4, crashpadPipePresent: true, compatLayerPresent: true, ciCredentialNamePresent: true });
+    });
+  });
+  it('localizes app path initialization failure without publishing exception content', async () => {
+    await exercise({ setPathFailure: true }, (boot, exits) => { expect(boot.stage).toBe('APP_PATHS'); expect(boot.code).toBe('BOOT_STAGE_FAILED'); expect(exits).toEqual([3]); });
+  });
+  it('terminates on either fatal event without publishing its reason', async () => {
+    for (const fatalEvent of ['uncaughtException', 'unhandledRejection'] as const) await exercise({ fatalEvent }, (boot, exits) => {
+      expect(boot.stage).toBe('APP_READY'); expect(boot.status).toBe('FAILED'); expect(exits).toEqual([3]);
+      expect(boot.code).toBe(fatalEvent === 'uncaughtException' ? 'BOOT_UNCAUGHT_EXCEPTION' : 'BOOT_UNHANDLED_REJECTION');
+    });
+  });
+});
+
 describe('WIN-X4 — guards and evidence protocol (not Windows OS proof)', () => {
+  it('accepts only bounded closed bootstrap markers, never qualification from bootstrap completion', () => {
+    const base = { schemaVersion: 1, qualificationOnly: true, stage: 'ENVIRONMENT', status: 'FAILED', code: 'BOOT_ENVIRONMENT_NOT_CLOSED' };
+    expect(bootSchema.parse(base)).toEqual(base);
+    const complete = { ...base, stage: 'COMPLETE', status: 'COMPLETE', code: 'BOOT_COMPLETE' };
+    expect(bootSchema.safeParse(complete).success).toBe(true); expect(reportSchema.safeParse(complete).success).toBe(false);
+    for (const value of [{ ...base, stage: 'UNKNOWN' }, { ...base, status: 'ENTERED' }, { ...base, code: 'BOOT_COMPLETE' },
+      { ...complete, stage: 'APP_READY' }, { ...base, stack: 'SYNTHETIC_SECRET' },
+      { ...base, environment: { unexpectedCount: 1025, crashpadPipePresent: false, compatLayerPresent: false, ciCredentialNamePresent: false } },
+      { ...base, environment: { unexpectedCount: 0, crashpadPipePresent: false, compatLayerPresent: false, ciCredentialNamePresent: false, raw: 'SYNTHETIC_SECRET' } }]) {
+      expect(bootSchema.safeParse(value).success).toBe(false);
+    }
+  });
   it('accepts closed infrastructure diagnostics while keeping them distinct from qualification evidence', () => {
     const base = { schemaVersion: 1, status: 'INFRA_ERROR', nativeOperations: 'NOT_TESTED', stage: 'SOURCE', code: 'PREPARATION_FAILED' };
     for (const stage of INFRA_STAGES) expect(infraSchema.safeParse({ ...base, stage }).success).toBe(true);
