@@ -32,7 +32,7 @@ async function analyse(app: ElectronApplication, page: Page, file: string, proje
   await page.getByLabel('Méthode').selectOption('builtin.simple');
   await stubOpenDialog(app, file);
   await page.getByRole('button', { name: 'Parcourir…' }).click();
-  await expect(page.getByLabel('Fichier à importer (CSV ou XLSX)')).toHaveValue(file);
+  await expect(page.getByLabel('Fichier à importer', { exact: true })).toHaveValue(file);
   await page.getByRole('button', { name: 'Analyser le fichier' }).click();
 }
 
