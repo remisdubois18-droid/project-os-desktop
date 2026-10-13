@@ -210,6 +210,7 @@ export function inspectSheetjsComponent(dir, required = false) {
     if (!notices.includes('SheetJS Community Edition 0.20.3') || !notices.includes('SheetJS LLC') || !notices.includes('Apache License, Version 2.0')) throw new Error('SheetJS : notices incomplètes.');
     const provenance = JSON.parse(readOdbResource(join(dir, 'provenance.json'), 64 * 1024, 'SheetJS/provenance').toString('utf8'));
     if (provenance.repository !== 'https://git.sheetjs.com/sheetjs/sheetjs.git' || provenance.tag !== 'v0.20.3' ||
+      provenance.tagObject !== 'f30a4dfd4c994f2c1ce57f6cb0281917bca76e7f' ||
       provenance.commit !== '8a7cfd47bde8258c0d91df6a737bf0136699cdf8' || provenance.tagSigned !== false ||
       provenance.files?.['xlsx.mjs'] !== engine || Object.keys(provenance.runtimeDependencies ?? { missing: true }).length !== 0) throw new Error('SheetJS : provenance invalide.');
     return [];
