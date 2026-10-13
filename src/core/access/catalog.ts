@@ -302,6 +302,7 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   // L-9 (vague 7) : convertisseurs facultatifs ; lecture du document visé (comme `documents.pathToOpen`). Sans effet tant
   // que L n'est pas intégré (précisions préparées, méthodes absentes de l'assemblage).
   'documents.converterStatus': r('État des convertisseurs de documents', 'documents', WS, { anyScope: true }),
+  'documents.oneStatus': r('État du lecteur ONE local', 'documents', WS, { anyScope: true }),
   'documents.exportPdf': r('Exporter un document en PDF', 'documents', item('documentId')),
   'documents.exportOfficeFile': r('Exporter un document vers un format Office', 'documents', item('documentId')),
   // L-18 (2) (`REP-20261006-1820-L-18.md`) : même précision que `exportPdf` (lecture du projet de la pièce).

@@ -17,7 +17,7 @@ import type { Item, Timestamp } from '../entities';
 import type { Issue } from '../errors';
 import type { StateCategory } from '../method';
 import { fieldValuesSchema, idSchema, type ModuleApi } from './common';
-import type { OnePreviewMetadata } from '../../documents/one';
+import type { OnePreviewMetadata, OneReaderStatus } from '../../documents/one';
 
 /* ------------------------------------------------------------------ Sources de données et correspondances */
 
@@ -646,6 +646,7 @@ export const documentsParams = {
    * l'adaptateur du format ou par un lecteur en lecture seule (formats importés comme pièce, FMT-6). Lecture seule.
    */
   'documents.previewFile': z.strictObject({ documentId: idSchema, versionId: idSchema.optional() }),
+  'documents.oneStatus': z.strictObject({ refresh: z.boolean().optional() }).optional(),
   'documents.search': z.strictObject({ projectId: idSchema, query: text(200), includeArchived: z.boolean().optional() }),
   'documents.setArchived': z.strictObject({ documentId: idSchema, archived: z.boolean() }),
   'documents.divergences': z.strictObject({ documentId: idSchema, versionId: idSchema.optional() }),
@@ -708,6 +709,7 @@ export interface DocumentsResults {
   'documents.syncExternal': { documentId: string; ref: string; version: number }[];
   'documents.pathToOpen': { path: string; readOnly: boolean };
   'documents.previewFile': { version: number; fileName: string; paragraphs: string[]; one?: OnePreviewMetadata };
+  'documents.oneStatus': OneReaderStatus;
   'documents.search': SearchHit[];
   'documents.setArchived': DocumentDetail;
   'documents.divergences': DivergenceReport;
