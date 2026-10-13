@@ -1,6 +1,20 @@
 /** Test-only evidence protocol. A missing or unattempted operation can never qualify Windows. */
 import { z } from 'zod';
 
+/** Infrastructure evidence is separate from the outcomes of the 37 qualification cases. */
+export const INFRA_STAGES = ['PRECHECK', 'SOURCE', 'ACCOUNT', 'ACL', 'RUNTIME_COPY', 'HARNESS_BUILD', 'INPUTS', 'ENVIRONMENT', 'LAUNCH', 'REPORT', 'REPORT_VALIDATION', 'CLEANUP'] as const;
+export const NATIVE_FAILURE_CODES = ['JOB_CREATE_FAILED', 'JOB_CONFIG_FAILED', 'STANDARD_PROCESS_CREATE_FAILED', 'JOB_ASSIGN_FAILED', 'CHILD_START_FAILED', 'CHILD_WAIT_FAILED', 'CHILD_EXIT_QUERY_FAILED', 'JOB_CLOSE_FAILED'] as const;
+export const INFRA_CODES = ['PREPARATION_FAILED', ...NATIVE_FAILURE_CODES, 'REPORT_READ_FAILED', 'REPORT_VALIDATION_FAILED', 'CLEANUP_FAILED'] as const;
+export const infraSchema = z.object({
+  schemaVersion: z.literal(1), status: z.literal('INFRA_ERROR'), nativeOperations: z.literal('NOT_TESTED'),
+  stage: z.enum(INFRA_STAGES), code: z.enum(INFRA_CODES),
+  win32Error: z.number().int().min(0).max(2147483647).optional(), cleanupFailed: z.boolean().optional(),
+}).strict().superRefine((r, ctx) => {
+  if (r.win32Error !== undefined && (r.stage !== 'LAUNCH' || !(NATIVE_FAILURE_CODES as readonly string[]).includes(r.code))) {
+    ctx.addIssue({ code: 'custom', message: 'A Win32 error must originate in the owned launcher.' });
+  }
+});
+
 export const NATIVE_CASES = ['file', 'settings', 'workspace', 'vault', 'write', 'environment', 'network', 'child', 'parent_read', 'parent_write'] as const;
 export const FUNCTIONAL_CASES = [
   'product_closed', 'account_standard', 'runtime_probe', 'broker_read_scope', 'ambient_apis', 'worker_files', 'worker_network',

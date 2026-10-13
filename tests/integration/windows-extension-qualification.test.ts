@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 import { build } from 'esbuild';
 import { describe, expect, it } from 'vitest';
 import { PLATFORM_ACTIVATION, windowsChecks } from '../../src/main/extension-host/probe';
-import { caseSchema, missingCase, nativeNotTested, qualificationVerdict, reportSchema, REQUIRED_CASES, type CaseId, type QualificationReport } from '../fixtures/extensions/windows-qualification/report';
+import { caseSchema, infraSchema, INFRA_CODES, INFRA_STAGES, missingCase, nativeNotTested, NATIVE_FAILURE_CODES, qualificationVerdict, reportSchema, REQUIRED_CASES, type CaseId, type QualificationReport } from '../fixtures/extensions/windows-qualification/report';
 
 const passing = (id: CaseId) => ({ id, outcome: 'PASS' as const, attempted: true, positiveControl: true, code: 'ASSERTIONS_PASSED', durationMs: 1, evidence: {} });
 function report(): QualificationReport {
@@ -17,6 +17,28 @@ function report(): QualificationReport {
 }
 
 describe('WIN-X4 — guards and evidence protocol (not Windows OS proof)', () => {
+  it('accepts closed infrastructure diagnostics while keeping them distinct from qualification evidence', () => {
+    const base = { schemaVersion: 1, status: 'INFRA_ERROR', nativeOperations: 'NOT_TESTED', stage: 'SOURCE', code: 'PREPARATION_FAILED' };
+    for (const stage of INFRA_STAGES) expect(infraSchema.safeParse({ ...base, stage }).success).toBe(true);
+    for (const code of INFRA_CODES) expect(infraSchema.safeParse({ ...base, code }).success).toBe(true);
+    for (const code of NATIVE_FAILURE_CODES) expect(infraSchema.safeParse({ ...base, stage: 'LAUNCH', code, win32Error: 5 }).success).toBe(true);
+    const first = { ...base, stage: 'LAUNCH', code: 'JOB_ASSIGN_FAILED', win32Error: 5, cleanupFailed: true };
+    expect(infraSchema.parse(first)).toEqual(first); // A secondary cleanup failure preserves the primary stage/code.
+    expect(reportSchema.safeParse(first).success).toBe(false);
+    expect(Buffer.byteLength(JSON.stringify(first))).toBeLessThan(4096);
+  });
+  it('rejects free text, unknown stages and unowned or malformed numeric errors', () => {
+    const base = { schemaVersion: 1, status: 'INFRA_ERROR', nativeOperations: 'NOT_TESTED', stage: 'LAUNCH', code: 'JOB_ASSIGN_FAILED' };
+    for (const field of ['message', 'stack', 'environment', 'password', 'path', 'invocationInfo', 'exception']) {
+      expect(infraSchema.safeParse({ ...base, [field]: 'SYNTHETIC_SECRET_DO_NOT_EMIT' }).success).toBe(false);
+    }
+    for (const stage of ['launch', 'UNKNOWN', 'C:\\synthetic\\profile']) expect(infraSchema.safeParse({ ...base, stage }).success).toBe(false);
+    for (const code of ['unknown', 'SYNTHETIC_SECRET_DO_NOT_EMIT']) expect(infraSchema.safeParse({ ...base, code }).success).toBe(false);
+    for (const win32Error of [-1, 1.5, 2147483648, '5', NaN, Infinity]) expect(infraSchema.safeParse({ ...base, win32Error }).success).toBe(false);
+    expect(infraSchema.safeParse({ ...base, stage: 'ACCOUNT', win32Error: 5 }).success).toBe(false);
+    expect(infraSchema.safeParse({ ...base, code: 'PREPARATION_FAILED', win32Error: 5 }).success).toBe(false);
+    expect(infraSchema.safeParse({ ...base, cleanupFailed: 'false' }).success).toBe(false);
+  });
   it('never qualifies when all functional cases pass but native calls are unattempted', () => {
     const r = report(); expect(reportSchema.safeParse(r).success).toBe(true);
     const verdict = qualificationVerdict(r); expect(verdict.qualified).toBe(false);

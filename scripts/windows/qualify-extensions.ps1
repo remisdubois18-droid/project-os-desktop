@@ -3,12 +3,59 @@
 param([Parameter(Mandatory=$true)][string]$EvidenceDirectory)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+# Diagnostics carry only closed enums and numeric Win32 errors from our own launcher.
+# Exception messages, invocation details, paths and environment values are never serialized.
+function New-RecipeDiagnostic {
+  param([string]$Stage,[Exception]$Failure,[string]$FallbackCode='PREPARATION_FAILED')
+  $stages=@('PRECHECK','SOURCE','ACCOUNT','ACL','RUNTIME_COPY','HARNESS_BUILD','INPUTS','ENVIRONMENT','LAUNCH','REPORT','REPORT_VALIDATION','CLEANUP')
+  $codes=@('PREPARATION_FAILED','JOB_CREATE_FAILED','JOB_CONFIG_FAILED','STANDARD_PROCESS_CREATE_FAILED','JOB_ASSIGN_FAILED','CHILD_START_FAILED','CHILD_WAIT_FAILED','CHILD_EXIT_QUERY_FAILED','JOB_CLOSE_FAILED','REPORT_READ_FAILED','REPORT_VALIDATION_FAILED','CLEANUP_FAILED')
+  $nativeCodes=@('JOB_CREATE_FAILED','JOB_CONFIG_FAILED','STANDARD_PROCESS_CREATE_FAILED','JOB_ASSIGN_FAILED','CHILD_START_FAILED','CHILD_WAIT_FAILED','CHILD_EXIT_QUERY_FAILED','JOB_CLOSE_FAILED')
+  if ($Stage -cnotin $stages -or $FallbackCode -cnotin $codes) { throw 'DIAGNOSTIC_CONTRACT_FAILED' }
+  $code=$FallbackCode; $nativeError=$null; $cursor=$Failure
+  for ($depth=0; $null -ne $cursor -and $depth -lt 4; $depth++) {
+    if ($cursor.GetType().FullName -ceq 'X4DisposableProcess+NativeFailure') {
+      if ($Stage -cne 'LAUNCH' -or $cursor.Code -cnotin $nativeCodes -or $cursor.NativeError -lt 0) { throw 'DIAGNOSTIC_CONTRACT_FAILED' }
+      $code=$cursor.Code; $nativeError=$cursor.NativeError; break
+    }
+    $cursor=$cursor.InnerException
+  }
+  $value=[ordered]@{schemaVersion=1;status='INFRA_ERROR';stage=$Stage;code=$code;nativeOperations='NOT_TESTED'}
+  if ($null -ne $nativeError) { $value.win32Error=$nativeError }
+  return [pscustomobject]$value
+}
+function Write-RecipeDiagnostic {
+  param([string]$Directory,[object]$Diagnostic)
+  $allowed=@('schemaVersion','status','stage','code','nativeOperations','win32Error','cleanupFailed')
+  $required=@('schemaVersion','status','stage','code','nativeOperations')
+  if ($null -eq $Diagnostic) { throw 'DIAGNOSTIC_CONTRACT_FAILED' }
+  $names=@($Diagnostic.PSObject.Properties.Name)
+  if (@($names | Where-Object { $_ -notin $allowed }).Count -ne 0 -or @($required | Where-Object { $_ -notin $names }).Count -ne 0) { throw 'DIAGNOSTIC_CONTRACT_FAILED' }
+  if ($Diagnostic.schemaVersion -isnot [int] -or $Diagnostic.schemaVersion -ne 1 -or $Diagnostic.status -cne 'INFRA_ERROR' -or $Diagnostic.nativeOperations -cne 'NOT_TESTED' -or $Diagnostic.stage -isnot [string] -or $Diagnostic.code -isnot [string]) { throw 'DIAGNOSTIC_CONTRACT_FAILED' }
+  $closed=New-RecipeDiagnostic -Stage $Diagnostic.stage -FallbackCode $Diagnostic.code
+  if ('win32Error' -in $names) {
+    $nativeCodes=@('JOB_CREATE_FAILED','JOB_CONFIG_FAILED','STANDARD_PROCESS_CREATE_FAILED','JOB_ASSIGN_FAILED','CHILD_START_FAILED','CHILD_WAIT_FAILED','CHILD_EXIT_QUERY_FAILED','JOB_CLOSE_FAILED')
+    if ($Diagnostic.win32Error -isnot [int] -or $Diagnostic.win32Error -lt 0 -or $Diagnostic.stage -cne 'LAUNCH' -or $Diagnostic.code -cnotin $nativeCodes) { throw 'DIAGNOSTIC_CONTRACT_FAILED' }
+    $closed | Add-Member -NotePropertyName win32Error -NotePropertyValue $Diagnostic.win32Error
+  }
+  if ('cleanupFailed' -in $names) {
+    if ($Diagnostic.cleanupFailed -isnot [bool]) { throw 'DIAGNOSTIC_CONTRACT_FAILED' }
+    $closed | Add-Member -NotePropertyName cleanupFailed -NotePropertyValue $Diagnostic.cleanupFailed
+  }
+  $json=$closed | ConvertTo-Json -Depth 3 -Compress
+  if ([Text.Encoding]::UTF8.GetByteCount($json) -gt 4096) { throw 'DIAGNOSTIC_SIZE_FAILED' }
+  $json | Set-Content -LiteralPath (Join-Path $Directory 'infra-error.json') -Encoding utf8NoBOM
+}
+$stage='PRECHECK'
+$evidenceReady=$false
+try {
 if (-not $IsWindows -or -not [Environment]::Is64BitProcess) { throw 'WINDOWS_X64_REQUIRED' }
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $evidence = [IO.Path]::GetFullPath($EvidenceDirectory)
 if (Test-Path $evidence) { throw 'NEW_EVIDENCE_DIRECTORY_REQUIRED' }
 $principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'ACCOUNT_PREPARATION_REQUIRES_ADMIN' }
+New-Item -ItemType Directory -Path $evidence | Out-Null
+$evidenceReady=$true
 # Administration is limited to provisioning. The Electron child is created with the new standard account.
 Add-Type -TypeDefinition @'
 using System;
@@ -44,15 +91,21 @@ public static class X4DisposableProcess {
   [DllImport("kernel32.dll")] static extern bool TerminateJobObject(IntPtr job,uint code);
   [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
   public sealed class Result { public uint pid; public uint exitCode; public bool timedOut; public bool jobClosed; }
+  public sealed class NativeFailure : Exception {
+    public readonly string Code; public readonly int NativeError;
+    public NativeFailure(string code,int nativeError) : base("RECIPE_NATIVE_CALL_FAILED") { Code=code; NativeError=nativeError; }
+  }
+  // Called immediately after a failed P/Invoke, before any other native call or cleanup.
+  static NativeFailure Failure(string code) { return new NativeFailure(code,Marshal.GetLastWin32Error()); }
   static string Quote(string s) { if(s.IndexOf('"')>=0 || s.EndsWith("\\")) throw new InvalidOperationException("INVALID_RECIPE_ARGUMENT"); return "\""+s+"\""; }
   public static Result Run(string user,SecureString password,string executable,string main,string config,string directory,Dictionary<string,string> env,uint timeout) {
     if(timeout==0 || timeout>900000) throw new InvalidOperationException("INVALID_TIMEOUT");
     IntPtr job=CreateJobObjectW(IntPtr.Zero,null), envp=IntPtr.Zero, secret=IntPtr.Zero; ProcessInfo pi=new ProcessInfo(); Result result=new Result();
-    if(job==IntPtr.Zero) throw new InvalidOperationException("JOB_CREATE_FAILED");
+    if(job==IntPtr.Zero) throw Failure("JOB_CREATE_FAILED");
     try {
       // Lifetime management only: no active-process, network, token or memory restriction is added by this outer Job.
       ExtendedLimits limits=new ExtendedLimits(); limits.basic.flags=0x2000; // KILL_ON_JOB_CLOSE only
-      if(!SetInformationJobObject(job,9,ref limits,Marshal.SizeOf(typeof(ExtendedLimits)))) throw new InvalidOperationException("JOB_CONFIG_FAILED");
+      if(!SetInformationJobObject(job,9,ref limits,Marshal.SizeOf(typeof(ExtendedLimits)))) throw Failure("JOB_CONFIG_FAILED");
       var names=new List<string>(env.Keys); names.Sort(StringComparer.OrdinalIgnoreCase); var block=new StringBuilder();
       foreach(string name in names) { if(name.IndexOf('=')>=0 || name.IndexOf('\0')>=0 || env[name].IndexOf('\0')>=0) throw new InvalidOperationException("INVALID_ENVIRONMENT"); block.Append(name).Append('=').Append(env[name]).Append('\0'); }
       block.Append('\0'); envp=Marshal.StringToHGlobalUni(block.ToString()); secret=Marshal.SecureStringToGlobalAllocUnicode(password);
@@ -60,12 +113,12 @@ public static class X4DisposableProcess {
       var cmd=new StringBuilder(Quote(executable)+" "+Quote(main)+" "+Quote(config));
       // Suspended creation ensures all descendants inherit the cleanup Job before Electron can spawn. This is
       // ordinary creation of our own child, not process injection or remote code instrumentation.
-      if(!CreateProcessWithLogonW(user,".",secret,1,executable,cmd,0x08000404,envp,directory,ref si,out pi)) throw new InvalidOperationException("STANDARD_PROCESS_CREATE_FAILED");
-      if(!AssignProcessToJobObject(job,pi.process)) throw new InvalidOperationException("JOB_ASSIGN_FAILED");
-      if(ResumeThread(pi.thread)==0xffffffff) throw new InvalidOperationException("CHILD_START_FAILED");
+      if(!CreateProcessWithLogonW(user,".",secret,1,executable,cmd,0x08000404,envp,directory,ref si,out pi)) throw Failure("STANDARD_PROCESS_CREATE_FAILED");
+      if(!AssignProcessToJobObject(job,pi.process)) throw Failure("JOB_ASSIGN_FAILED");
+      if(ResumeThread(pi.thread)==0xffffffff) throw Failure("CHILD_START_FAILED");
       uint wait=WaitForSingleObject(pi.process,timeout); bool timed=wait==258;
       if(wait!=0) { TerminateJobObject(job,3); WaitForSingleObject(pi.process,5000); }
-      uint code; if(!GetExitCodeProcess(pi.process,out code)) throw new InvalidOperationException("CHILD_EXIT_QUERY_FAILED");
+      uint code; if(!GetExitCodeProcess(pi.process,out code)) throw Failure("CHILD_EXIT_QUERY_FAILED");
       result.pid=pi.pid; result.exitCode=code; result.timedOut=timed; return result;
     } finally {
       if(pi.process!=IntPtr.Zero) TerminateProcess(pi.process,3);
@@ -88,8 +141,19 @@ $child = $null
 $scriptFailure = $false
 $cleanupOk = $true
 $reportCopied = $false
-New-Item -ItemType Directory -Path $evidence | Out-Null
+} catch {
+  # Preconditions/compilation can fail before a disposable account exists.
+  try {
+    if ($evidenceReady) { Write-RecipeDiagnostic -Directory $evidence -Diagnostic (New-RecipeDiagnostic -Stage 'PRECHECK' -Failure $_.Exception) }
+  } catch { [Console]::Error.WriteLine('WIN_X4_DIAGNOSTIC_UNAVAILABLE') }
+  [Console]::Error.WriteLine('WIN_X4_RECIPE_PRECHECK_FAILED')
+  exit 3
+}
+$firstFailure=$null
+$diagnosticImpossible=$false
+$failureCode='PREPARATION_FAILED'
 try {
+  $stage='SOURCE'
   $sourceSha = (& git -C $repo rev-parse HEAD).Trim()
   if ($LASTEXITCODE -ne 0 -or $sourceSha -notmatch '^[0-9a-f]{40}$') { throw 'SOURCE_SHA_UNAVAILABLE' }
   $dirty = & git -C $repo status --porcelain --untracked-files=no
@@ -99,6 +163,7 @@ try {
   $electronVersion = $package.devDependencies.electron
   if ($electronVersion -notmatch '^\d+\.\d+\.\d+$') { throw 'PINNED_ELECTRON_REQUIRED' }
   New-Item -ItemType Directory -Path $root,$work,$inputDir,$runtime | Out-Null
+  $stage='ACCOUNT'
   $passwordBytes = [byte[]]::new(32); [Security.Cryptography.RandomNumberGenerator]::Fill($passwordBytes)
   $password = ConvertTo-SecureString ('X4!aA' + [Convert]::ToBase64String($passwordBytes)) -AsPlainText -Force
   [Array]::Clear($passwordBytes,0,$passwordBytes.Length)
@@ -108,6 +173,7 @@ try {
   Add-LocalGroupMember -Group $usersGroup -Member $user
   $adminsGroup = Get-LocalGroup -SID 'S-1-5-32-544'
   if (Get-LocalGroupMember -Group $adminsGroup | Where-Object { $_.SID.Value -eq $accountSid }) { throw 'STANDARD_ACCOUNT_REQUIRED' }
+  $stage='ACL'
   # Explicit DACL; only the disposable account can write work/. Runtime/input remain read-only for it.
   function Set-RecipeAcl([string]$Path,[bool]$Writable) {
     $acl = [Security.AccessControl.DirectorySecurity]::new(); $acl.SetAccessRuleProtection($true,$false)
@@ -120,10 +186,13 @@ try {
     Set-Acl -LiteralPath $Path -AclObject $acl
   }
   Set-RecipeAcl $root $false; Set-RecipeAcl $inputDir $false; Set-RecipeAcl $runtime $false; Set-RecipeAcl $work $true
+  $stage='RUNTIME_COPY'
   Copy-Item (Join-Path $repo 'node_modules/electron/dist/*') $runtime -Recurse
+  $stage='HARNESS_BUILD'
   $main = Join-Path $inputDir 'main.cjs'
   & node (Join-Path $repo 'node_modules/esbuild/bin/esbuild') (Join-Path $repo 'tests/fixtures/extensions/windows-qualification/main.ts') --bundle --platform=node --format=cjs --target=node22 --external:electron "--outfile=$main" --log-level=warning
   if ($LASTEXITCODE -ne 0) { throw 'HARNESS_BUILD_FAILED' }
+  $stage='INPUTS'
   Copy-Item (Join-Path $repo 'tests/fixtures/extensions/windows-qualification/native/inspect-token.ps1') $inputDir
   New-Item -ItemType Directory -Path (Join-Path $inputDir 'security'),(Join-Path $inputDir 'tls') | Out-Null
   foreach ($name in @('hote','permissions','revocation','boucle','memoire','rafale','attente')) { Copy-Item (Join-Path $repo "tests/security/extensions/$name.js") (Join-Path $inputDir 'security') }
@@ -131,6 +200,7 @@ try {
   Copy-Item (Join-Path $repo 'tests/fixtures/connectors/tls/serveur-essai.key') (Join-Path $inputDir 'tls')
   $configPath = Join-Path $inputDir 'config.json'
   @{schemaVersion=1;sourceSha=$sourceSha;lockSha256=$lockSha;electron=$electronVersion} | ConvertTo-Json -Compress | Set-Content -LiteralPath $configPath -Encoding utf8NoBOM
+  $stage='ENVIRONMENT'
   $system = [Environment]::GetFolderPath('Windows')
   $testProfileDirectory = Join-Path $work 'profile'; $temp = Join-Path $work 'temp'
   foreach ($dir in @($testProfileDirectory,$temp,(Join-Path $testProfileDirectory 'AppData/Roaming'),(Join-Path $testProfileDirectory 'AppData/Local'))) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
@@ -141,12 +211,16 @@ try {
   $closedEnv['APPDATA']=Join-Path $testProfileDirectory 'AppData/Roaming'; $closedEnv['LOCALAPPDATA']=Join-Path $testProfileDirectory 'AppData/Local'
   $closedEnv['USERNAME']=$accountName; $closedEnv['USERDOMAIN']=[Environment]::MachineName; $closedEnv['PATHEXT']='.COM;.EXE;.BAT;.CMD'
   $runtimeHash = (Get-FileHash (Join-Path $runtime 'electron.exe') -Algorithm SHA256).Hash.ToLowerInvariant()
+  $stage='LAUNCH'
   $child = [X4DisposableProcess]::Run($accountName,$password,(Join-Path $runtime 'electron.exe'),$main,$configPath,$work,$closedEnv,900000)
-  if (-not $child.jobClosed) { throw 'JOB_CLOSE_FAILED' }
+  if (-not $child.jobClosed) { $failureCode='JOB_CLOSE_FAILED'; throw 'JOB_CLOSE_FAILED' }
+  $stage='REPORT'; $failureCode='REPORT_READ_FAILED'
   $candidate = Join-Path $work 'report.json'
   if (Test-Path $candidate) {
     if ((Get-Item $candidate).Length -gt 131072) { throw 'REPORT_TOO_LARGE' }
     Copy-Item $candidate (Join-Path $evidence 'report.json'); $reportCopied=$true
+  } else {
+    $firstFailure=New-RecipeDiagnostic -Stage 'REPORT' -FallbackCode 'REPORT_READ_FAILED'
   }
   @{schemaVersion=1;sourceSha=$sourceSha;lockSha256=$lockSha;runtimeSha256=$runtimeHash;electron=$electronVersion;
     osVersion=[Environment]::OSVersion.Version.ToString();imageVersion=$env:ImageVersion;imageOS=$env:ImageOS;
@@ -158,9 +232,11 @@ try {
   # No exception text, command line, credential or environment value enters the uploaded log.
   $scriptFailure=$true
   [Console]::Error.WriteLine('WIN_X4_RECIPE_INFRA_ERROR')
-  @{schemaVersion=1;status='INFRA_ERROR';code='RECIPE_PREPARATION_OR_EXECUTION_FAILED';nativeOperations='NOT_TESTED'} |
-    ConvertTo-Json | Set-Content (Join-Path $evidence 'infra-error.json') -Encoding utf8NoBOM
+  try { if ($null -eq $firstFailure) { $firstFailure=New-RecipeDiagnostic -Stage $stage -Failure $_.Exception -FallbackCode $failureCode } }
+  catch { $diagnosticImpossible=$true; [Console]::Error.WriteLine('WIN_X4_DIAGNOSTIC_UNAVAILABLE') }
 } finally {
+  # The existing cleanup actions and lookup below are unchanged; only capture an outer diagnostic.
+  try {
   if ($null -ne $accountSid) {
     try {
       # The Job has already closed. Select a profile only by the SID created by this invocation.
@@ -172,16 +248,32 @@ try {
   try { if (Test-Path $root) { Remove-Item -LiteralPath $root -Recurse -Force } } catch { $cleanupOk=$false }
   @{schemaVersion=1;accountRemoved=($null -eq $accountSid -or -not (Get-LocalUser -SID ([Security.Principal.SecurityIdentifier]::new($accountSid)) -ErrorAction SilentlyContinue));
     recipeRootRemoved=(-not (Test-Path $root));cleanupSucceeded=$cleanupOk} | ConvertTo-Json | Set-Content (Join-Path $evidence 'cleanup.json') -Encoding utf8NoBOM
+  } catch { $cleanupOk=$false }
+  if (-not $cleanupOk) {
+    try {
+      if ($null -eq $firstFailure) { $firstFailure=New-RecipeDiagnostic -Stage 'CLEANUP' -FallbackCode 'CLEANUP_FAILED' }
+      else { $firstFailure | Add-Member -NotePropertyName cleanupFailed -NotePropertyValue $true }
+    } catch { $diagnosticImpossible=$true; [Console]::Error.WriteLine('WIN_X4_DIAGNOSTIC_UNAVAILABLE') }
+  }
 }
-if (-not $reportCopied -or -not $cleanupOk -or $scriptFailure) { exit 3 }
+if ($null -ne $firstFailure) {
+  try { Write-RecipeDiagnostic -Directory $evidence -Diagnostic $firstFailure }
+  catch { $diagnosticImpossible=$true; [Console]::Error.WriteLine('WIN_X4_DIAGNOSTIC_UNAVAILABLE') }
+}
+if ($diagnosticImpossible -or -not $reportCopied -or -not $cleanupOk -or $scriptFailure) { exit 3 }
 # Validate the report and the ordinary guards using the existing test runner. This must fail qualification while
 # native operations are NOT_TESTED. The workflow uploads evidence with always(), without continue-on-error.
+$stage='REPORT_VALIDATION'
 $priorReport = [Environment]::GetEnvironmentVariable('POS_WIN_X4_REPORT_PATH')
 try {
   $env:POS_WIN_X4_REPORT_PATH=Join-Path $evidence 'report.json'
   Push-Location $repo
   try { & node node_modules/vitest/vitest.mjs run tests/integration/windows-extension-qualification.test.ts --maxWorkers=1; $testExit=$LASTEXITCODE }
   finally { Pop-Location }
+} catch {
+  try { Write-RecipeDiagnostic -Directory $evidence -Diagnostic (New-RecipeDiagnostic -Stage $stage -Failure $_.Exception -FallbackCode 'REPORT_VALIDATION_FAILED') }
+  catch { [Console]::Error.WriteLine('WIN_X4_DIAGNOSTIC_UNAVAILABLE') }
+  exit 3
 } finally { [Environment]::SetEnvironmentVariable('POS_WIN_X4_REPORT_PATH',$priorReport) }
 if ($child.timedOut -or $child.exitCode -ne 0 -or $testExit -ne 0) { exit 2 }
 exit 0
