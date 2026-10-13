@@ -189,6 +189,15 @@ describe('API Documents ONE : courses et pannes avec lecteur doublé', () => {
     expect(countVersions()).toBe(1);
   });
 
+  it('ne restitue pas non plus les diagnostics dérivés de la source après changement de compte', async () => {
+    vi.spyOn(one, 'readOne').mockImplementation(async () => {
+      app.requireSession().actor = { id: 'autre-compte-test', name: 'Autre personne' };
+      throw new PosError('UNSUPPORTED', 'Détail dérivé de la section devenue interdite.', { one: { losses: [{ kind: 'INK_NOT_RENDERED', count: 2 }] } });
+    });
+    await expect(app.call('documents.importFile', params())).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('compte actif') });
+    expect(countVersions()).toBe(0);
+  });
+
   it('document archivé pendant la lecture de nouvelle version : ancienne version et copie inchangées', async () => {
     const read = double(), doc = await app.call('documents.importFile', params());
     const working = (await app.call('documents.pathToOpen', { documentId: doc.item.id })).path;
