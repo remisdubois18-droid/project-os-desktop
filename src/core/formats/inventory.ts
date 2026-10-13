@@ -66,7 +66,6 @@ export const FORMAT_INVENTORY: readonly InventoryFormat[] = [
     expected: [
       { module: 'imports', targets: { import: 2, preview: 1, generate: null, export: null } },
       { module: 'connectors', targets: { import: 2, preview: null, generate: null, export: 2 } },
-      importsPreview(2),
       { module: 'audit', targets: { import: null, preview: null, generate: null, export: 2 } },
       views(2),
     ],

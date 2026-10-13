@@ -1970,3 +1970,24 @@ La coordination reprend de façon bornée les adaptations dans ses fichiers part
 `tests/e2e/documents-pieces.spec.ts` conservent leurs parcours, exports et assertions de fichiers. Les attentes
 de la matrice deviennent les libellés MPP partiels réels ; compte des formats couverts 30, lignes Tableur 16
 (après export XLT). Aucun changement des protections ni des fonctionnalités de ces parcours.
+
+### 2026-10-13 — Correction du doublon CSV dans l’inventaire
+
+COORD attribue à FORMATS une reprise limitée à `src/core/formats/inventory.ts`,
+`tests/unit/formats-matrix.test.ts` et cette annonce. Le couple CSV/Imports figurait deux fois
+avec les mêmes cibles depuis `12f6b2b97` : seule l’entrée `importsPreview(2)` redondante est retirée
+de CSV. L’import et son aperçu restent déclarés ; les autres formats, dont ICS, ne changent pas.
+
+Un invariant contrôle désormais l’unicité de tous les couples format/module de l’inventaire.
+`formats-inventory-unique-red` reproduit l’échec en nommant `csv/imports` avant correction.
+La matrice générée reste à COORD dans l’assemblage Q, ce clone ayant une base antérieure :
+aucune ancienne déclaration Access, ODB, ICS ou fidélité n’est réintroduite par une régénération locale.
+L’impact indiqué par COORD pour Q est de 41 à 40 lignes couvertes, de 125 à 123 opérations applicables,
+de 117 à 115 opérations couvertes ; les 31 formats distincts restent inchangés. Le filtre Tableur
+perd la ligne CSV/Imports redondante (16 à 15). Les attentes E2E correspondantes sont à adapter par COORD,
+sans retirer de parcours ni de contrôle de fichier.
+
+`formats-inventory-unique-green` : cinq tests ciblés réussis (unicité, déclarations, adaptateurs,
+conservation des extensions et états réels), sept autres non sélectionnés ; `git diff --check` réussi.
+Les deux échecs Quality antérieurs restent conservés dans les traces de COORD. La recette complète
+et l’identité de la matrice régénérée seront vérifiées dans Q après intégration.
