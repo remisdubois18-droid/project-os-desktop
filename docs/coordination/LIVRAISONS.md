@@ -2140,3 +2140,11 @@ Access/ODB, annulation et persistance. Preuves externes : assemblage-verify-9,
 revue-moment-c-qualification-composee, review-csv-final-constats-classes, paquet-linux-csv-unique-*.
 ONE, XLSB export et qualification Windows demeurent précisément documentés.
 Ces résultats ne valent ni diffusion ni validation des 42 UC.
+
+### LIV-20261013-WIN-BOOT-B
+
+COORD annonce P-6 et transmet à N la mission bootstrap fermée sur les cinq
+chemins de CORR-WIN-X4, sans transfert de responsabilité ni modification produit.
+Proposition conservée sous qualification-complete-2026-10-13/preuves ;
+édition conditionnée au verdict indépendant A/B. FORMATS et IDENTITE restent
+consommateurs du port du lanceur unique, sans deuxième implémentation C#.

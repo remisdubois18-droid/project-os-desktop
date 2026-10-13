@@ -103,3 +103,22 @@ Aucun push ni autre dispatch par le sous-lot. COORD conserve les fiches et GitHu
 
 L’autorisation du propriétaire couvre les essais déjà demandés ; cette
 limite relève de l’instrumentation et des preuves techniques manquantes.
+
+## Relance bootstrap du 13 octobre 2026 — COORD, moment B et P-6
+
+Après récupération des preuves originales, la cause du childExitCode=1 reste inconnue.
+COORD annonce et attribue à N les cinq chemins déjà sous sa responsabilité :
+- `tests/fixtures/extensions/windows-qualification/main.ts`
+- `tests/fixtures/extensions/windows-qualification/report.ts`
+- `scripts/windows/qualify-extensions.ps1`
+- `.github/workflows/qualification-extensions-windows.yml`
+- `tests/integration/windows-extension-qualification.test.ts`
+
+Mission : enveloppe bootstrap et boot.json canonique borné, import différé,
+collecte fermée après fermeture du Job. Proposition externe :
+`qualification-complete-2026-10-13/preuves/proposition-bootstrap-windows-moment-b.md`.
+Aucune modification de la liste des treize variables autorisées, des permissions,
+du sandbox, des dépendances, du compte ou des opérations de nettoyage.
+Aucun src/** ni instrumentation native dans ce lot. COORD conserve publication
+et dispatch manuel borné, après revue C ; N attend le verdict A/B indépendant
+avant édition. Aucun résultat fonctionnel ou natif Windows ne devient couvert.
