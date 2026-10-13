@@ -1,0 +1,1176 @@
+[
+  {
+    "file": "probe.one",
+    "sha256": "1904aaab235b8ae62362f72248bfeea33cba5b0001b7ba74e12a78be00cda6d9",
+    "bytes": 4044,
+    "allocations": [
+      {
+        "offset": 1024,
+        "bytes": 58,
+        "kind": "properties"
+      },
+      {
+        "offset": 1088,
+        "bytes": 54,
+        "kind": "properties"
+      },
+      {
+        "offset": 1144,
+        "bytes": 82,
+        "kind": "properties"
+      },
+      {
+        "offset": 1232,
+        "bytes": 582,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 1816,
+        "bytes": 210,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 2032,
+        "bytes": 76,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 2112,
+        "bytes": 62,
+        "kind": "properties"
+      },
+      {
+        "offset": 2176,
+        "bytes": 6,
+        "kind": "properties"
+      },
+      {
+        "offset": 2184,
+        "bytes": 56,
+        "kind": "properties"
+      },
+      {
+        "offset": 2240,
+        "bytes": 55,
+        "kind": "properties"
+      },
+      {
+        "offset": 2296,
+        "bytes": 47,
+        "kind": "properties"
+      },
+      {
+        "offset": 2344,
+        "bytes": 42,
+        "kind": "properties"
+      },
+      {
+        "offset": 2392,
+        "bytes": 6,
+        "kind": "properties"
+      },
+      {
+        "offset": 2400,
+        "bytes": 62,
+        "kind": "properties"
+      },
+      {
+        "offset": 2464,
+        "bytes": 55,
+        "kind": "properties"
+      },
+      {
+        "offset": 2520,
+        "bytes": 47,
+        "kind": "properties"
+      },
+      {
+        "offset": 2568,
+        "bytes": 38,
+        "kind": "properties"
+      },
+      {
+        "offset": 2608,
+        "bytes": 18,
+        "kind": "properties"
+      },
+      {
+        "offset": 2632,
+        "bytes": 50,
+        "kind": "properties"
+      },
+      {
+        "offset": 2688,
+        "bytes": 842,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 3536,
+        "bytes": 210,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 3752,
+        "bytes": 76,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 3832,
+        "bytes": 132,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 3968,
+        "bytes": 76,
+        "kind": "transaction-log"
+      }
+    ]
+  },
+  {
+    "file": "multipage.one",
+    "sha256": "4948c1c7204ac105b139a3682777778b69386130f7726fb38535887353191e54",
+    "bytes": 7372,
+    "allocations": [
+      {
+        "offset": 1024,
+        "bytes": 62,
+        "kind": "properties"
+      },
+      {
+        "offset": 1088,
+        "bytes": 54,
+        "kind": "properties"
+      },
+      {
+        "offset": 1144,
+        "bytes": 82,
+        "kind": "properties"
+      },
+      {
+        "offset": 1232,
+        "bytes": 990,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 2224,
+        "bytes": 210,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 2440,
+        "bytes": 76,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 2520,
+        "bytes": 62,
+        "kind": "properties"
+      },
+      {
+        "offset": 2584,
+        "bytes": 6,
+        "kind": "properties"
+      },
+      {
+        "offset": 2592,
+        "bytes": 62,
+        "kind": "properties"
+      },
+      {
+        "offset": 2656,
+        "bytes": 55,
+        "kind": "properties"
+      },
+      {
+        "offset": 2712,
+        "bytes": 47,
+        "kind": "properties"
+      },
+      {
+        "offset": 2760,
+        "bytes": 42,
+        "kind": "properties"
+      },
+      {
+        "offset": 2808,
+        "bytes": 6,
+        "kind": "properties"
+      },
+      {
+        "offset": 2816,
+        "bytes": 78,
+        "kind": "properties"
+      },
+      {
+        "offset": 2896,
+        "bytes": 55,
+        "kind": "properties"
+      },
+      {
+        "offset": 2952,
+        "bytes": 6,
+        "kind": "properties"
+      },
+      {
+        "offset": 2960,
+        "bytes": 92,
+        "kind": "properties"
+      },
+      {
+        "offset": 3056,
+        "bytes": 55,
+        "kind": "properties"
+      },
+      {
+        "offset": 3112,
+        "bytes": 51,
+        "kind": "properties"
+      },
+      {
+        "offset": 3168,
+        "bytes": 38,
+        "kind": "properties"
+      },
+      {
+        "offset": 3208,
+        "bytes": 18,
+        "kind": "properties"
+      },
+      {
+        "offset": 3232,
+        "bytes": 50,
+        "kind": "properties"
+      },
+      {
+        "offset": 3288,
+        "bytes": 1328,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 4616,
+        "bytes": 210,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 4832,
+        "bytes": 76,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 4912,
+        "bytes": 62,
+        "kind": "properties"
+      },
+      {
+        "offset": 4976,
+        "bytes": 6,
+        "kind": "properties"
+      },
+      {
+        "offset": 4984,
+        "bytes": 64,
+        "kind": "properties"
+      },
+      {
+        "offset": 5048,
+        "bytes": 55,
+        "kind": "properties"
+      },
+      {
+        "offset": 5104,
+        "bytes": 47,
+        "kind": "properties"
+      },
+      {
+        "offset": 5152,
+        "bytes": 42,
+        "kind": "properties"
+      },
+      {
+        "offset": 5200,
+        "bytes": 6,
+        "kind": "properties"
+      },
+      {
+        "offset": 5208,
+        "bytes": 114,
+        "kind": "properties"
+      },
+      {
+        "offset": 5328,
+        "bytes": 55,
+        "kind": "properties"
+      },
+      {
+        "offset": 5384,
+        "bytes": 47,
+        "kind": "properties"
+      },
+      {
+        "offset": 5432,
+        "bytes": 38,
+        "kind": "properties"
+      },
+      {
+        "offset": 5472,
+        "bytes": 18,
+        "kind": "properties"
+      },
+      {
+        "offset": 5496,
+        "bytes": 50,
+        "kind": "properties"
+      },
+      {
+        "offset": 5552,
+        "bytes": 1250,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 6808,
+        "bytes": 210,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 7024,
+        "bytes": 76,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 7104,
+        "bytes": 168,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 7272,
+        "bytes": 100,
+        "kind": "transaction-log"
+      }
+    ]
+  },
+  {
+    "file": "table.one",
+    "sha256": "f25c7e6a2cc5e31ecce0729b7f6ce3852896ac2f2d7fee8f7185c8a0cb82cda1",
+    "bytes": 6412,
+    "allocations": [
+      {
+        "offset": 1024,
+        "bytes": 58,
+        "kind": "properties"
+      },
+      {
+        "offset": 1088,
+        "bytes": 54,
+        "kind": "properties"
+      },
+      {
+        "offset": 1144,
+        "bytes": 82,
+        "kind": "properties"
+      },
+      {
+        "offset": 1232,
+        "bytes": 1062,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 2296,
+        "bytes": 210,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 2512,
+        "bytes": 76,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 2592,
+        "bytes": 62,
+        "kind": "properties"
+      },
+      {
+        "offset": 2656,
+        "bytes": 6,
+        "kind": "properties"
+      },
+      {
+        "offset": 2664,
+        "bytes": 58,
+        "kind": "properties"
+      },
+      {
+        "offset": 2728,
+        "bytes": 55,
+        "kind": "properties"
+      },
+      {
+        "offset": 2784,
+        "bytes": 47,
+        "kind": "properties"
+      },
+      {
+        "offset": 2832,
+        "bytes": 42,
+        "kind": "properties"
+      },
+      {
+        "offset": 2880,
+        "bytes": 6,
+        "kind": "properties"
+      },
+      {
+        "offset": 2888,
+        "bytes": 64,
+        "kind": "properties"
+      },
+      {
+        "offset": 2952,
+        "bytes": 55,
+        "kind": "properties"
+      },
+      {
+        "offset": 3008,
+        "bytes": 6,
+        "kind": "properties"
+      },
+      {
+        "offset": 3016,
+        "bytes": 62,
+        "kind": "properties"
+      },
+      {
+        "offset": 3080,
+        "bytes": 55,
+        "kind": "properties"
+      },
+      {
+        "offset": 3136,
+        "bytes": 42,
+        "kind": "properties"
+      },
+      {
+        "offset": 3184,
+        "bytes": 6,
+        "kind": "properties"
+      },
+      {
+        "offset": 3192,
+        "bytes": 60,
+        "kind": "properties"
+      },
+      {
+        "offset": 3256,
+        "bytes": 55,
+        "kind": "properties"
+      },
+      {
+        "offset": 3312,
+        "bytes": 42,
+        "kind": "properties"
+      },
+      {
+        "offset": 3360,
+        "bytes": 30,
+        "kind": "properties"
+      },
+      {
+        "offset": 3392,
+        "bytes": 6,
+        "kind": "properties"
+      },
+      {
+        "offset": 3400,
+        "bytes": 58,
+        "kind": "properties"
+      },
+      {
+        "offset": 3464,
+        "bytes": 55,
+        "kind": "properties"
+      },
+      {
+        "offset": 3520,
+        "bytes": 42,
+        "kind": "properties"
+      },
+      {
+        "offset": 3568,
+        "bytes": 6,
+        "kind": "properties"
+      },
+      {
+        "offset": 3576,
+        "bytes": 62,
+        "kind": "properties"
+      },
+      {
+        "offset": 3640,
+        "bytes": 55,
+        "kind": "properties"
+      },
+      {
+        "offset": 3696,
+        "bytes": 42,
+        "kind": "properties"
+      },
+      {
+        "offset": 3744,
+        "bytes": 30,
+        "kind": "properties"
+      },
+      {
+        "offset": 3776,
+        "bytes": 46,
+        "kind": "properties"
+      },
+      {
+        "offset": 3824,
+        "bytes": 55,
+        "kind": "properties"
+      },
+      {
+        "offset": 3880,
+        "bytes": 51,
+        "kind": "properties"
+      },
+      {
+        "offset": 3936,
+        "bytes": 38,
+        "kind": "properties"
+      },
+      {
+        "offset": 3976,
+        "bytes": 18,
+        "kind": "properties"
+      },
+      {
+        "offset": 4000,
+        "bytes": 50,
+        "kind": "properties"
+      },
+      {
+        "offset": 4056,
+        "bytes": 1842,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 5904,
+        "bytes": 210,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 6120,
+        "bytes": 76,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 6200,
+        "bytes": 132,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 6336,
+        "bytes": 76,
+        "kind": "transaction-log"
+      }
+    ]
+  },
+  {
+    "file": "unsupported-ink.one",
+    "sha256": "59fdd98841f6362e9c27730dba5b90f2e3939ce67ef651de98b41ec5a0ea97ff",
+    "bytes": 4180,
+    "allocations": [
+      {
+        "offset": 1024,
+        "bytes": 58,
+        "kind": "properties"
+      },
+      {
+        "offset": 1088,
+        "bytes": 54,
+        "kind": "properties"
+      },
+      {
+        "offset": 1144,
+        "bytes": 82,
+        "kind": "properties"
+      },
+      {
+        "offset": 1232,
+        "bytes": 606,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 1840,
+        "bytes": 210,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 2056,
+        "bytes": 76,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 2136,
+        "bytes": 62,
+        "kind": "properties"
+      },
+      {
+        "offset": 2200,
+        "bytes": 6,
+        "kind": "properties"
+      },
+      {
+        "offset": 2208,
+        "bytes": 56,
+        "kind": "properties"
+      },
+      {
+        "offset": 2264,
+        "bytes": 55,
+        "kind": "properties"
+      },
+      {
+        "offset": 2320,
+        "bytes": 47,
+        "kind": "properties"
+      },
+      {
+        "offset": 2368,
+        "bytes": 42,
+        "kind": "properties"
+      },
+      {
+        "offset": 2416,
+        "bytes": 6,
+        "kind": "properties"
+      },
+      {
+        "offset": 2424,
+        "bytes": 104,
+        "kind": "properties"
+      },
+      {
+        "offset": 2528,
+        "bytes": 55,
+        "kind": "properties"
+      },
+      {
+        "offset": 2584,
+        "bytes": 47,
+        "kind": "properties"
+      },
+      {
+        "offset": 2632,
+        "bytes": 14,
+        "kind": "properties"
+      },
+      {
+        "offset": 2648,
+        "bytes": 42,
+        "kind": "properties"
+      },
+      {
+        "offset": 2696,
+        "bytes": 18,
+        "kind": "properties"
+      },
+      {
+        "offset": 2720,
+        "bytes": 50,
+        "kind": "properties"
+      },
+      {
+        "offset": 2776,
+        "bytes": 892,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 3672,
+        "bytes": 210,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 3888,
+        "bytes": 76,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 3968,
+        "bytes": 132,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 4104,
+        "bytes": 76,
+        "kind": "transaction-log"
+      }
+    ]
+  },
+  {
+    "file": "unsupported-unknown.one",
+    "sha256": "0c8cc0906effed7729a68fdf6e83898df35bea68bab74b9e8c0a138d16c89fff",
+    "bytes": 4164,
+    "allocations": [
+      {
+        "offset": 1024,
+        "bytes": 58,
+        "kind": "properties"
+      },
+      {
+        "offset": 1088,
+        "bytes": 54,
+        "kind": "properties"
+      },
+      {
+        "offset": 1144,
+        "bytes": 82,
+        "kind": "properties"
+      },
+      {
+        "offset": 1232,
+        "bytes": 606,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 1840,
+        "bytes": 210,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 2056,
+        "bytes": 76,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 2136,
+        "bytes": 62,
+        "kind": "properties"
+      },
+      {
+        "offset": 2200,
+        "bytes": 6,
+        "kind": "properties"
+      },
+      {
+        "offset": 2208,
+        "bytes": 70,
+        "kind": "properties"
+      },
+      {
+        "offset": 2280,
+        "bytes": 55,
+        "kind": "properties"
+      },
+      {
+        "offset": 2336,
+        "bytes": 47,
+        "kind": "properties"
+      },
+      {
+        "offset": 2384,
+        "bytes": 42,
+        "kind": "properties"
+      },
+      {
+        "offset": 2432,
+        "bytes": 6,
+        "kind": "properties"
+      },
+      {
+        "offset": 2440,
+        "bytes": 76,
+        "kind": "properties"
+      },
+      {
+        "offset": 2520,
+        "bytes": 55,
+        "kind": "properties"
+      },
+      {
+        "offset": 2576,
+        "bytes": 47,
+        "kind": "properties"
+      },
+      {
+        "offset": 2624,
+        "bytes": 6,
+        "kind": "properties"
+      },
+      {
+        "offset": 2632,
+        "bytes": 42,
+        "kind": "properties"
+      },
+      {
+        "offset": 2680,
+        "bytes": 18,
+        "kind": "properties"
+      },
+      {
+        "offset": 2704,
+        "bytes": 50,
+        "kind": "properties"
+      },
+      {
+        "offset": 2760,
+        "bytes": 892,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 3656,
+        "bytes": 210,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 3872,
+        "bytes": 76,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 3952,
+        "bytes": 132,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 4088,
+        "bytes": 76,
+        "kind": "transaction-log"
+      }
+    ]
+  },
+  {
+    "file": "unsupported-warning.one",
+    "sha256": "6c3d228816b88d6f118574cf9149fba94a50897ea7fd6a38ee161fe7b0ed2d94",
+    "bytes": 4068,
+    "allocations": [
+      {
+        "offset": 1024,
+        "bytes": 58,
+        "kind": "properties"
+      },
+      {
+        "offset": 1088,
+        "bytes": 54,
+        "kind": "properties"
+      },
+      {
+        "offset": 1144,
+        "bytes": 82,
+        "kind": "properties"
+      },
+      {
+        "offset": 1232,
+        "bytes": 582,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 1816,
+        "bytes": 210,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 2032,
+        "bytes": 76,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 2112,
+        "bytes": 62,
+        "kind": "properties"
+      },
+      {
+        "offset": 2176,
+        "bytes": 6,
+        "kind": "properties"
+      },
+      {
+        "offset": 2184,
+        "bytes": 70,
+        "kind": "properties"
+      },
+      {
+        "offset": 2256,
+        "bytes": 47,
+        "kind": "properties"
+      },
+      {
+        "offset": 2304,
+        "bytes": 47,
+        "kind": "properties"
+      },
+      {
+        "offset": 2352,
+        "bytes": 42,
+        "kind": "properties"
+      },
+      {
+        "offset": 2400,
+        "bytes": 6,
+        "kind": "properties"
+      },
+      {
+        "offset": 2408,
+        "bytes": 76,
+        "kind": "properties"
+      },
+      {
+        "offset": 2488,
+        "bytes": 55,
+        "kind": "properties"
+      },
+      {
+        "offset": 2544,
+        "bytes": 47,
+        "kind": "properties"
+      },
+      {
+        "offset": 2592,
+        "bytes": 38,
+        "kind": "properties"
+      },
+      {
+        "offset": 2632,
+        "bytes": 18,
+        "kind": "properties"
+      },
+      {
+        "offset": 2656,
+        "bytes": 50,
+        "kind": "properties"
+      },
+      {
+        "offset": 2712,
+        "bytes": 842,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 3560,
+        "bytes": 210,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 3776,
+        "bytes": 76,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 3856,
+        "bytes": 132,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 3992,
+        "bytes": 76,
+        "kind": "transaction-log"
+      }
+    ]
+  },
+  {
+    "file": "page-levels.one",
+    "sha256": "84ae8eb1820b2901a269ee5f87cb47a96fbfd9bf13b0c61985c0902db5e300e2",
+    "bytes": 6884,
+    "allocations": [
+      {
+        "offset": 1024,
+        "bytes": 62,
+        "kind": "properties"
+      },
+      {
+        "offset": 1088,
+        "bytes": 54,
+        "kind": "properties"
+      },
+      {
+        "offset": 1144,
+        "bytes": 82,
+        "kind": "properties"
+      },
+      {
+        "offset": 1232,
+        "bytes": 918,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 2152,
+        "bytes": 210,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 2368,
+        "bytes": 76,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 2448,
+        "bytes": 62,
+        "kind": "properties"
+      },
+      {
+        "offset": 2512,
+        "bytes": 6,
+        "kind": "properties"
+      },
+      {
+        "offset": 2520,
+        "bytes": 72,
+        "kind": "properties"
+      },
+      {
+        "offset": 2592,
+        "bytes": 55,
+        "kind": "properties"
+      },
+      {
+        "offset": 2648,
+        "bytes": 47,
+        "kind": "properties"
+      },
+      {
+        "offset": 2696,
+        "bytes": 42,
+        "kind": "properties"
+      },
+      {
+        "offset": 2744,
+        "bytes": 6,
+        "kind": "properties"
+      },
+      {
+        "offset": 2752,
+        "bytes": 66,
+        "kind": "properties"
+      },
+      {
+        "offset": 2824,
+        "bytes": 55,
+        "kind": "properties"
+      },
+      {
+        "offset": 2880,
+        "bytes": 47,
+        "kind": "properties"
+      },
+      {
+        "offset": 2928,
+        "bytes": 38,
+        "kind": "properties"
+      },
+      {
+        "offset": 2968,
+        "bytes": 18,
+        "kind": "properties"
+      },
+      {
+        "offset": 2992,
+        "bytes": 50,
+        "kind": "properties"
+      },
+      {
+        "offset": 3048,
+        "bytes": 1178,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 4232,
+        "bytes": 210,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 4448,
+        "bytes": 76,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 4528,
+        "bytes": 62,
+        "kind": "properties"
+      },
+      {
+        "offset": 4592,
+        "bytes": 6,
+        "kind": "properties"
+      },
+      {
+        "offset": 4600,
+        "bytes": 68,
+        "kind": "properties"
+      },
+      {
+        "offset": 4672,
+        "bytes": 55,
+        "kind": "properties"
+      },
+      {
+        "offset": 4728,
+        "bytes": 47,
+        "kind": "properties"
+      },
+      {
+        "offset": 4776,
+        "bytes": 42,
+        "kind": "properties"
+      },
+      {
+        "offset": 4824,
+        "bytes": 6,
+        "kind": "properties"
+      },
+      {
+        "offset": 4832,
+        "bytes": 76,
+        "kind": "properties"
+      },
+      {
+        "offset": 4912,
+        "bytes": 55,
+        "kind": "properties"
+      },
+      {
+        "offset": 4968,
+        "bytes": 47,
+        "kind": "properties"
+      },
+      {
+        "offset": 5016,
+        "bytes": 38,
+        "kind": "properties"
+      },
+      {
+        "offset": 5056,
+        "bytes": 18,
+        "kind": "properties"
+      },
+      {
+        "offset": 5080,
+        "bytes": 50,
+        "kind": "properties"
+      },
+      {
+        "offset": 5136,
+        "bytes": 1178,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 6320,
+        "bytes": 210,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 6536,
+        "bytes": 76,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 6616,
+        "bytes": 168,
+        "kind": "file-node-list"
+      },
+      {
+        "offset": 6784,
+        "bytes": 100,
+        "kind": "transaction-log"
+      }
+    ]
+  }
+]

@@ -1,0 +1,53 @@
+{
+  "protocol": "project-os-one/1",
+  "ok": true,
+  "pages": [
+    {
+      "index": 0,
+      "level": 0,
+      "blocks": [
+        {
+          "kind": "paragraph",
+          "text": "Tableau fictif"
+        },
+        {
+          "kind": "paragraph",
+          "text": "Avant le tableau."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Cellule A1 : été"
+        },
+        {
+          "kind": "paragraph",
+          "text": "Cellule B1 : 42"
+        },
+        {
+          "kind": "paragraph",
+          "text": "Cellule A2 : Ω"
+        },
+        {
+          "kind": "paragraph",
+          "text": "Cellule B2 : fin"
+        }
+      ]
+    }
+  ],
+  "losses": [
+    {
+      "kind": "RICH_FORMATTING_NOT_RENDERED",
+      "count": 1
+    },
+    {
+      "kind": "TABLE_LAYOUT_FLATTENED",
+      "count": 1,
+      "pageIndex": 0
+    }
+  ],
+  "stats": {
+    "inputBytes": 6412,
+    "pages": 1,
+    "blocks": 6,
+    "textBytes": 95
+  }
+}

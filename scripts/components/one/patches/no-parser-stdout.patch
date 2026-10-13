@@ -1,0 +1,14 @@
+--- a/crates/parser/src/onestore/desktop/file_node/mod.rs
++++ b/crates/parser/src/onestore/desktop/file_node/mod.rs
+@@ -269,11 +269,6 @@
+ 
+         // The stored size can be incorrect when node_id is zero
+         if actual_size != size && node_id != 0 {
+-            println!(
+-                "Incorrect structure size: {:#?} (expected size {}, but was {})",
+-                node, size, actual_size
+-            );
+-
+             Err(ErrorKind::MalformedOneNoteFileData(
+                 format!(
+                     "The size specified for this structure is incorrect. Was {}, expected {}. Id: {:#0x}",

@@ -1,0 +1,13 @@
+{
+  "protocol": "project-os-one/1",
+  "ok": false,
+  "error": {
+    "code": "UNSUPPORTED_CONTENT"
+  },
+  "losses": [
+    {
+      "kind": "PARSER_WARNING_DETAILS_WITHHELD",
+      "count": 1
+    }
+  ]
+}
