@@ -1,6 +1,6 @@
 /** Lanceur commun des composants locaux facultatifs ; aucun interpréteur hors .cmd/.bat explicite. */
 import { spawn, type ChildProcessByStdio } from 'node:child_process';
-import type { Readable } from 'node:stream';
+import type { Readable, Writable } from 'node:stream';
 import { StringDecoder } from 'node:string_decoder';
 import { win32 } from 'node:path';
 
@@ -17,10 +17,15 @@ export interface ExternalProcessOptions {
   timeoutMs: number;
   maxStdoutBytes: number;
   maxStderrBytes: number;
+  /** Entrée binaire privée ; la borne est obligatoire lorsqu’une entrée est fournie. */
+  stdinBytes?: Uint8Array;
+  maxStdinBytes?: number;
   /** false seulement pour la compatibilité des anciens diagnostics LibreOffice bornés. */
   stopOnOutputLimit?: boolean;
 }
 export interface ExternalProcessResult {
+  /** Une fermeture prématurée du pipe n’est jamais une erreur non gérée du parent. */
+  stdinFailed?: boolean;
   code: number | null;
   stdout: string;
   stderr: string;
@@ -107,6 +112,13 @@ export function runExternal(
       !Number.isSafeInteger(maxStderrBytes) || maxStderrBytes < 0) {
     throw new RangeError('Bornes invalides pour le composant externe.');
   }
+  if (options.stdinBytes !== undefined &&
+      (!(options.stdinBytes instanceof Uint8Array) || !Number.isSafeInteger(options.maxStdinBytes) ||
+       options.maxStdinBytes! < 0 || options.stdinBytes.byteLength > options.maxStdinBytes!)) {
+    throw new RangeError('Entrée invalide ou trop grande pour le composant externe.');
+  }
+  // Une mutation du Buffer du demandeur après le lancement ne change pas les octets envoyés.
+  const input = options.stdinBytes === undefined ? undefined : Buffer.from(options.stdinBytes);
   return new Promise((resolve) => {
     const stdout: Buffer[] = [];
     const stderr: Buffer[] = [];
@@ -114,19 +126,21 @@ export function runExternal(
     let stderrBytes = 0;
     let timedOut = false;
     let outputExceeded = false;
-    let child: ChildProcessByStdio<null, Readable, Readable>;
+    let stdinFailed = false;
+    let child: ChildProcessByStdio<Writable | null, Readable, Readable>;
     const result = (code: number | null, error = ''): ExternalProcessResult => ({
       code, stdout: new StringDecoder('utf8').write(Buffer.concat(stdout)),
       stderr: new StringDecoder('utf8').write(Buffer.concat([...stderr, Buffer.from(error)]).subarray(0, maxStderrBytes)),
       timedOut, outputExceeded,
+      ...(stdinFailed ? { stdinFailed: true } : {}),
     });
     try {
       const plan = spawnPlan(executable, args, port.platform, options.env ?? port.env);
       child = port.spawn(plan.file, plan.args, {
-        ...plan.options, stdio: ['ignore', 'pipe', 'pipe'],
+        ...plan.options, stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
         ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
         ...(options.env === undefined ? {} : { env: options.env }),
-      });
+      }) as ChildProcessByStdio<Writable | null, Readable, Readable>;
     } catch (e) {
       resolve(result(null, e instanceof Error ? e.message : String(e)));
       return;
@@ -156,5 +170,14 @@ export function runExternal(
     child.stderr.on('data', (d: Buffer) => { stderrBytes = capture(d, stderr, stderrBytes, maxStderrBytes); });
     child.on('error', (e) => { clearTimeout(timer); resolve(result(null, e.message)); });
     child.on('close', (code) => { clearTimeout(timer); resolve(result(code)); });
+    if (input !== undefined) {
+      if (!child.stdin) {
+        stdinFailed = true;
+        kill();
+      } else {
+        child.stdin.on('error', () => { stdinFailed = true; });
+        child.stdin.end(input);
+      }
+    }
   });
 }
