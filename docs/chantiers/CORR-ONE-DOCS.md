@@ -62,3 +62,7 @@ Provenance/version/licences/empreintes exactes ; fichiers fictifs redistribuable
 DOCS reprend seulement la ligne documents.previewFile de src/backend/modules/documents/index.ts pour transmettre la version déjà résolue au lecteur des autres formats. COORD est seul responsable du port optionnel dans src/backend/modules/documents/conversions.ts. Revalidation ONE après await intacte.
 
 Revue B indépendante favorable sur ce découpage ; première non-régression : 4 279 réussis, 8 échecs, 35 ignorés, preuves conservées. Aucun test actif pendant cette édition.
+
+## Actualisation documentaire COORD — P-6, 13 octobre 2026
+
+COORD reprend uniquement docs/formats/LECTEUR_ONE.md pour actualiser le statut ancien en attente à partir des revues et du vrai paquet. Aucune modification du lecteur ni de sa couverture. Revue indépendante favorable.

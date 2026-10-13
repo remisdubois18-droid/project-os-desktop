@@ -96,3 +96,7 @@ Les journaux immuables sont sous `/workspace/resolution-fonc002-fonc004-2026-10-
 - `win-x4-official-action-pins.md` : existence des références officielles des trois actions et de Node 24.19.0 vérifiée par lectures publiques ; ce n’est pas un audit exhaustif de leur code.
 
 Campagne finale du 13 octobre : `win-x4-final-types` (Node/Web), `win-x4-final-protocol` (8 réussis, 1 OS ignoré), `win-x4-final-powershell` (analyse/compilation seulement), `win-x4-final-boundaries`, `win-x4-final-overlaps` (aucun chevauchement trouvé) et `win-x4-final-artifacts` (YAML, 16 sorties `dist/` sans marqueur de recette, produit/dépendances inchangés) ont tous terminé avec le code 0. Le rapport externe conserve les commandes exactes. Aucun résultat Linux ne doit être présenté comme une qualification OS Windows.
+
+## Actualisation documentaire COORD — P-6, 13 octobre 2026
+
+COORD reprend cette fiche pour distinguer autorisation utilisateur déjà donnée et instrumentation native manquante. La clarification documentaire n’autorise aucune activation et ne change aucun test/rapport ; revue indépendante favorable. Ajouter le précontrôle Actions réel sans runner et l’arbitrage de coût en attente.
