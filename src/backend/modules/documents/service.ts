@@ -40,6 +40,7 @@ import type {
 } from '../../../core/contracts/api/documents';
 import type { FieldValue, FieldValues, Item, Project, Provenance } from '../../../core/contracts/entities';
 import { type Issue, PosError } from '../../../core/contracts/errors';
+import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import {
   buildRenderModel,
@@ -64,6 +65,7 @@ import { findState, findType, findWorkflow, stateCategory, typesWithTrait } from
 import { copyExportFile, prepareExportTarget } from '../../util/export-target';
 import { makeWritable, writeFileAtomic } from '../../util/files';
 import { sha256 } from '../../util/hash';
+import { readBoundedFile } from '../../util/bounded-file';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { adapterFor, adapterOf } from './adapters';
@@ -76,6 +78,19 @@ export const TEMPLATE_ENTITY = 'document_template';
 
 /** Résultat interne de la lecture d’une copie privée par le convertisseur ; jamais fourni par l’API publique. */
 export interface ConvertedPieceText { text: string; note: string }
+
+/** Octets capturés avant une lecture asynchrone. Ce contrat reste interne au backend. */
+export interface PreparedPieceContent extends ConvertedPieceText {
+  bytes: Buffer;
+  sha256: string;
+  sourceName: string;
+}
+export interface OneExternalSnapshot {
+  documentId: string;
+  relativePath: string;
+  previousVersionId: string;
+  source: { bytes: Buffer; sha256: string; sourceName: string };
+}
 
 /* ------------------------------------------------------------------ Lignes */
 
@@ -1168,6 +1183,7 @@ export class DocumentService {
 
   /** Texte d'un fichier pour la recherche (formats connus) ; vide sinon. */
   private textOf(path: string): string {
+    if (extname(path).toLowerCase() === '.one') throw new PosError('UNSUPPORTED', 'Le texte OneNote nécessite le lecteur asynchrone. Aucune version sans texte vérifié n’a été créée.');
     try {
       // Mission 4 de L (FMT-6) : formats importés comme pièce, lus par un lecteur en lecture seule.
       const reader = readerFor(path);
@@ -1189,6 +1205,7 @@ export class DocumentService {
     resolved?: { path: string; version: number; fileName: string },
   ): { version: number; fileName: string; paragraphs: string[] } {
     const v = resolved ?? this.versionFile(documentId, versionId);
+    if (extname(v.fileName).toLowerCase() === '.one') throw new PosError('UNSUPPORTED', 'L’aperçu OneNote nécessite le lecteur asynchrone ; aucun texte partiel n’est affiché.');
     const reader = readerFor(v.fileName);
     let paragraphs: string[];
     if (reader) paragraphs = reader.paragraphs(v.path);
@@ -1319,6 +1336,19 @@ export class DocumentService {
     }
   }
 
+  private importedContent(sourcePath: string, converted?: ConvertedPieceText | PreparedPieceContent): { content: Buffer; text: string } {
+    if (converted && 'bytes' in converted) {
+      if (converted.sourceName !== basename(sourcePath) || sha256(converted.bytes) !== converted.sha256) throw new PosError('CONFLICT', 'Les octets préparés du document ne correspondent plus à la lecture. Relancez l’import.');
+      const max = extname(sourcePath).toLowerCase() === '.one' ? MAX_ONE_INPUT_BYTES : MAX_DOCUMENT_BYTES;
+      if (converted.bytes.length > max) throw new PosError('VALIDATION', 'Le document dépasse la taille maximale autorisée.');
+      return { content: converted.bytes, text: converted.text };
+    }
+    // Un appel direct ne doit pas contourner le lecteur asynchrone et enregistrer un ONE sans index vérifié.
+    if (extname(sourcePath).toLowerCase() === '.one') throw new PosError('UNSUPPORTED', 'L’import OneNote nécessite le lecteur asynchrone. Aucun document n’a été créé.');
+    if (fileSize(sourcePath) > MAX_DOCUMENT_BYTES) throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale de ${MAX_DOCUMENT_BYTES / 1024 / 1024} Mo.`);
+    return { content: readFileSync(sourcePath), text: converted?.text ?? this.textOf(sourcePath) };
+  }
+
   importFile(p: {
     projectId: string;
     typeKey: string;
@@ -1326,12 +1356,10 @@ export class DocumentService {
     title: string;
     fields?: FieldValues | undefined;
     origin?: { kind: 'import'; importId: string; sourceLabel: string } | undefined;
-  }, converted?: ConvertedPieceText): DocumentDetail {
-    fileSize(p.sourcePath);
-    if (fileSize(p.sourcePath) > MAX_DOCUMENT_BYTES) throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale de ${MAX_DOCUMENT_BYTES / 1024 / 1024} Mo.`);
-    const content = readFileSync(p.sourcePath);
-    const text = converted?.text ?? this.textOf(p.sourcePath);
+  }, converted?: ConvertedPieceText | PreparedPieceContent): DocumentDetail {
+    const { content, text } = this.importedContent(p.sourcePath, converted);
     const written: string[] = [];
+    const undoWorking: (() => void)[] = [];
     try {
       const id = this.s.tx(() => {
         const project = this.s.projects.get(p.projectId);
@@ -1341,18 +1369,19 @@ export class DocumentService {
         // Provenance facultative (reprise d'un projet existant, chantier H) : enregistrée sur l'objet par le noyau.
         const item = this.createDocumentItem(project, type, p.title, p.fields, null, extname(p.sourcePath).toLowerCase(), p.origin);
         const details = this.details(item.id)!;
-        this.addFileVersion(item, details, content, 'imported', text, converted?.note ?? null, written);
+        this.addFileVersion(item, details, content, 'imported', text, converted?.note ?? null, written, extname(p.sourcePath).toLowerCase() === '.one' ? undoWorking : undefined);
         this.record(project.id, DOCUMENT_ENTITY, item.id, 'imported', `Document importé : ${basename(p.sourcePath)} (version 1)`, { ref: item.ref, fileName: basename(p.sourcePath) });
         return item.id;
       });
       return this.get(id);
     } catch (e) {
       for (const f of written) removeQuietly(f);
+      for (const undo of undoWorking.reverse()) undo();
       throw e;
     }
   }
 
-  private addFileVersion(item: Item, details: DetailsRow, content: Buffer, source: VersionSource, text: string, note: string | null, written: string[]): number {
+  private addFileVersion(item: Item, details: DetailsRow, content: Buffer, source: VersionSource, text: string, note: string | null, written: string[], undoWorking?: (() => void)[]): number {
     const version = this.nextVersion(item.id);
     const { relativePath, fileName } = this.versionPath(details, version);
     const target = this.abs(relativePath);
@@ -1360,7 +1389,13 @@ export class DocumentService {
     written.push(target);
     if (source !== 'external') {
       const workingPath = this.abs(details.working_path);
+      const previous = undoWorking && existsSync(workingPath) ? readBoundedFile(workingPath, MAX_DOCUMENT_BYTES, 'La copie de travail', { noFollow: true, checkMtime: true }) : null;
       writeFileAtomic(workingPath, content, { readOnly: false, replaceReadOnly: true, failure: WRITE_FAILURE });
+      undoWorking?.push(() => {
+        if (previous) writeFileAtomic(workingPath, previous, { readOnly: false, replaceReadOnly: true, failure: WRITE_FAILURE });
+        else removeQuietly(workingPath);
+        this.shaCache.delete(workingPath);
+      });
       this.shaCache.delete(workingPath);
     }
     this.insertVersion({
@@ -1382,12 +1417,11 @@ export class DocumentService {
     return version;
   }
 
-  importVersion(p: { documentId: string; sourcePath: string; note?: string | undefined }, converted?: ConvertedPieceText): DocumentDetail {
-    if (fileSize(p.sourcePath) > MAX_DOCUMENT_BYTES) throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale de ${MAX_DOCUMENT_BYTES / 1024 / 1024} Mo.`);
+  importVersion(p: { documentId: string; sourcePath: string; note?: string | undefined }, converted?: ConvertedPieceText | PreparedPieceContent): DocumentDetail {
+    const { content, text } = this.importedContent(p.sourcePath, converted);
     this.syncOne(p.documentId);
-    const content = readFileSync(p.sourcePath);
-    const text = converted?.text ?? this.textOf(p.sourcePath);
     const written: string[] = [];
+    const undoWorking: (() => void)[] = [];
     try {
       this.s.tx(() => {
         const c = this.docContext(p.documentId);
@@ -1397,12 +1431,13 @@ export class DocumentService {
         if (current && extname(p.sourcePath).toLowerCase() !== current) {
           throw new PosError('VALIDATION', `Le fichier doit avoir la même extension que le document (${current}).`);
         }
-        const version = this.addFileVersion(c.item, c.details, content, 'imported', text, [p.note, converted?.note].filter(Boolean).join('\n') || null, written);
+        const version = this.addFileVersion(c.item, c.details, content, 'imported', text, [p.note, converted?.note].filter(Boolean).join('\n') || null, written, extname(p.sourcePath).toLowerCase() === '.one' ? undoWorking : undefined);
         this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'version_imported', `Version ${version} importée : ${basename(p.sourcePath)}`, { ref: c.item.ref, version });
       });
       return this.get(p.documentId);
     } catch (e) {
       for (const f of written) removeQuietly(f);
+      for (const undo of undoWorking.reverse()) undo();
       throw e;
     }
   }
@@ -1415,6 +1450,7 @@ export class DocumentService {
     const latest = rows[rows.length - 1];
     if (this.workingStatus(details, latest) !== 'modified') return null;
     const workingPath = this.abs(details.working_path);
+    if (extname(workingPath).toLowerCase() === '.one') throw new PosError('UNSUPPORTED', 'Cette copie OneNote a changé. Actualisez les documents pour la relire avant de créer une version ; la copie modifiée est conservée.');
     let content: Buffer;
     try {
       content = readFileSync(workingPath);
@@ -1442,7 +1478,7 @@ export class DocumentService {
   }
 
   syncExternal(p: { projectId: string } | { documentId: string }): { documentId: string; ref: string; version: number }[] {
-    const ids = 'documentId' in p ? [p.documentId] : this.list(p.projectId).map((d) => d.item.id);
+    const ids = this.externalSyncIds(p);
     const out: { documentId: string; ref: string; version: number }[] = [];
     for (const id of ids) {
       const r = this.syncOne(id);
@@ -1451,17 +1487,63 @@ export class DocumentService {
     return out;
   }
 
+  externalSyncIds(p: { projectId: string } | { documentId: string }): string[] {
+    return 'documentId' in p ? [p.documentId] : this.list(p.projectId).map((d) => d.item.id);
+  }
+
+  isOneDocument(documentId: string): boolean {
+    const details = this.details(documentId);
+    return !!details && extname(details.working_path).toLowerCase() === '.one';
+  }
+
+  /** Capture une copie ONE ; aucun traitement externe ni écriture ici. */
+  oneExternalSnapshot(documentId: string): OneExternalSnapshot | null {
+    const c = this.docContext(documentId);
+    if (!c.details || extname(c.details.working_path).toLowerCase() !== '.one') return null;
+    if (c.item.deletedAt || c.details.archived_at || c.project.status !== 'active') return null;
+    const rows = this.versionRows(documentId), latest = rows[rows.length - 1];
+    if (!latest || this.workingStatus(c.details, latest) !== 'modified') return null;
+    this.assertDocWritable(c);
+    const path = this.abs(c.details.working_path);
+    const bytes = readBoundedFile(path, MAX_ONE_INPUT_BYTES, 'La copie OneNote', { noFollow: true, checkMtime: true });
+    return { documentId, relativePath: c.details.working_path, previousVersionId: latest.id, source: { bytes, sha256: sha256(bytes), sourceName: basename(path) } };
+  }
+
+  /** Le handler a revalidé session, acteur et droits après lecture ; la transaction revalide la copie/version. */
+  syncPreparedOne(snapshot: OneExternalSnapshot, read: PreparedPieceContent): { documentId: string; ref: string; version: number } {
+    const written: string[] = [];
+    try {
+      return this.s.tx(() => {
+        const c = this.docContext(snapshot.documentId);
+        this.assertDocWritable(c);
+        const rows = this.versionRows(snapshot.documentId), latest = rows[rows.length - 1];
+        if (!c.details || c.details.working_path !== snapshot.relativePath || latest?.id !== snapshot.previousVersionId) throw new PosError('CONFLICT', 'La version du document a changé pendant la lecture OneNote. Actualisez les documents.');
+        const path = this.abs(c.details.working_path);
+        const current = readBoundedFile(path, MAX_ONE_INPUT_BYTES, 'La copie OneNote', { noFollow: true, checkMtime: true });
+        if (sha256(current) !== snapshot.source.sha256 || read.sha256 !== snapshot.source.sha256) throw new PosError('CONFLICT', 'La copie OneNote a changé pendant sa lecture. Aucune version n’a été créée ; actualisez les documents.');
+        const { content, text } = this.importedContent(path, read);
+        const version = this.addFileVersion(c.item, c.details, content, 'external', text, read.note, written);
+        this.shaCache.delete(path);
+        this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'external_change', `Modification hors application enregistrée comme version ${version}`, { ref: c.item.ref, version });
+        return { documentId: c.item.id, ref: c.item.ref, version };
+      });
+    } catch (e) {
+      for (const path of written) removeQuietly(path);
+      throw e;
+    }
+  }
+
   /**
    * Fichier d'une version de document (dernière par défaut), contrôlé par son empreinte, pour un export dérivé (PDF,
    * mission 4 de L) : lecture seule, jamais la copie de travail.
    */
-  versionFile(documentId: string, versionId?: string): { path: string; version: number; fileName: string } {
+  versionFile(documentId: string, versionId?: string): { path: string; version: number; fileName: string; sha256: string } {
     const rows = this.versionRows(documentId);
     this.docContext(documentId);
     const r = versionId ? rows.find((x) => x.id === versionId) : rows[rows.length - 1];
     if (!r) throw new PosError(versionId ? 'NOT_FOUND' : 'VALIDATION', versionId ? 'Version introuvable.' : 'Ce document n’a pas encore de fichier : générez-le ou importez-le d’abord.', { versionId });
     const { path } = this.pathToOpen(documentId, r.id);
-    return { path, version: r.version, fileName: r.file_name };
+    return { path, version: r.version, fileName: r.file_name, sha256: r.sha256 };
   }
 
   pathToOpen(documentId: string, versionId?: string): { path: string; readOnly: boolean } {
