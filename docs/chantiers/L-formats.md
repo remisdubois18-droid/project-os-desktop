@@ -1994,3 +1994,11 @@ et l’identité de la matrice régénérée seront vérifiées dans Q après in
 
 
 Annonce P-6 du 13 octobre 2026 : COORD prépare l’intégration ONE et XLSB sous responsabilité FORMATS, chemins détaillés dans CORR-ONE-ENGINE, CORR-ONE-DOCS et CORR-XLSB. Les contrats publics, registre, déclarations agrégées/matrice et packaging restent exclusivement à COORD. Les autres capacités et les limites ODB/MPP restent intactes.
+# 13 octobre 2026 — Export XLSB : frontière COORD
+
+COORD seul adapte core/documents/office-exports.ts et ExportOfficeAction.tsx pour
+le choix XLSB et l'accord explicite aux pertes, ainsi que les contrats et
+office-export.ts déjà réservés. ONE-DOCS garde index/service ; XLSB garde son
+moteur autonome. Aucun chemin attribué simultanément. Revue B de principe
+favorable avant ces adaptations ; la couverture dépendra des preuves réelles.
+
