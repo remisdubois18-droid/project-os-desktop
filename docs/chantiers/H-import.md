@@ -316,3 +316,12 @@ confirmation tracée dans le compte rendu et l'historique.
 - Commentaire automatique « Import : statut repris de … » sur les transitions à commentaire obligatoire —
   hypothèse, à confirmer.
 - Toutes les demandes H-1 à H-6 sont traitées ou répondues.
+
+
+13 octobre 2026 — Adaptation COORD bornée après ajout des formats de bases :
+le libellé de l’assistant est désormais « Fichier à importer ». Les sélecteurs
+de tests sont actualisés, assertions conservées : trois occurrences dans
+tests/e2e/imports.spec.ts (ancien H clos), une dans tests/qualite/import-utf16.spec.ts
+(Q). Revue A/B favorable avant édition, aucun ancien périmètre relancé.
+Source et tests backend inchangés ; reprises de la suite Electron et des cinq
+cas UTF-16 distinctes du verify9 rouge conservé.

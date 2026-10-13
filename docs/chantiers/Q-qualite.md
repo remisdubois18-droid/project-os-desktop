@@ -758,3 +758,12 @@
   (équivalent à `leave` côté point, sans appel d'API) ; N2 couvre le coffre DPAPI du même `userData` — la lecture
   croisée depuis une autre session ou un autre poste (refus « autre session ou autre poste » du produit) n'est pas
   rejouée ; N1 vérifie l'état repris par les échanges, pas le contenu binaire du dossier du point.
+
+
+13 octobre 2026 — Adaptation COORD bornée après ajout des formats de bases :
+le libellé de l’assistant est désormais « Fichier à importer ». Les sélecteurs
+de tests sont actualisés, assertions conservées : trois occurrences dans
+tests/e2e/imports.spec.ts (ancien H clos), une dans tests/qualite/import-utf16.spec.ts
+(Q). Revue A/B favorable avant édition, aucun ancien périmètre relancé.
+Source et tests backend inchangés ; reprises de la suite Electron et des cinq
+cas UTF-16 distinctes du verify9 rouge conservé.
