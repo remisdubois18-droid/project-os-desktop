@@ -1,0 +1,71 @@
+name: Qualification Windows X4 (manual, incomplete until native proof)
+
+# COORD controls dispatch and must verify included quota or obtain explicit authorization for any additional cost.
+# A dispatch is not an authorization to activate Windows extensions.
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Exact reviewed 40-character commit SHA (must match the workflow ref)
+        required: true
+        type: string
+      cost_authorized:
+        description: COORD verified included quota OR the user explicitly authorized the additional cost
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qualification-extensions-windows
+  cancel-in-progress: false
+
+jobs:
+  qualify:
+    if: ${{ inputs.cost_authorized && inputs.source_sha == github.sha }}
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - name: Checkout reviewed source without persisted credentials
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.source_sha }}
+          persist-credentials: false
+          fetch-depth: 1
+          submodules: false
+          lfs: false
+      - name: Node runtime
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.19.0'
+          check-latest: false
+      - name: Install locked dependencies and Electron
+        timeout-minutes: 9
+        shell: pwsh
+        run: |
+          npm.cmd ci --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node node_modules/electron/install.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build and exercise the standard-account recipe
+        timeout-minutes: 19
+        shell: pwsh
+        run: |
+          $evidence = Join-Path $env:RUNNER_TEMP 'project-os-x4-evidence'
+          ./scripts/windows/qualify-extensions.ps1 -EvidenceDirectory $evidence
+          exit $LASTEXITCODE
+      - name: Preserve only bounded synthetic evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: win-x4-${{ github.sha }}-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/project-os-x4-evidence/report.json
+            ${{ runner.temp }}/project-os-x4-evidence/recipe.json
+            ${{ runner.temp }}/project-os-x4-evidence/cleanup.json
+            ${{ runner.temp }}/project-os-x4-evidence/infra-error.json
+          if-no-files-found: warn
+          retention-days: 3
+          include-hidden-files: false
