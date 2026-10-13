@@ -59,7 +59,7 @@ test('import d’un projet déjà commencé : correspondances, aperçu avec erre
   await page.getByLabel('Méthode').selectOption('builtin.simple');
   await stubOpenDialog(app, csv);
   await page.getByRole('button', { name: 'Parcourir…' }).click();
-  await expect(page.getByLabel('Fichier à importer (CSV ou XLSX)')).toHaveValue(csv);
+  await expect(page.getByLabel('Fichier à importer', { exact: true })).toHaveValue(csv);
   await expect(page.getByLabel('Type d’élément à importer')).toHaveValue('action');
   await page.getByRole('button', { name: 'Analyser le fichier' }).click();
 
@@ -255,7 +255,7 @@ test('classeur XLSX : choix de la feuille, dates du tableur, import', async () =
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace classeur');
   await api(page, 'projects.create', { name: 'Postes de travail', methodKey: 'builtin.simple' });
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Import', exact: true }).click();
-  await page.getByLabel('Fichier à importer (CSV ou XLSX)').fill(xlsx);
+  await page.getByLabel('Fichier à importer', { exact: true }).fill(xlsx);
   await page.getByRole('button', { name: 'Analyser le fichier' }).click();
   await expect(page.getByLabel('Feuille du classeur')).toHaveValue('Lisez-moi');
   await expect(page.getByRole('alert')).toContainText('Associez une colonne au titre');
@@ -286,7 +286,7 @@ test('décisions déjà prises : signalées, confirmation distincte obligatoire,
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace décisions');
   await api(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Import', exact: true }).click();
-  await page.getByLabel('Fichier à importer (CSV ou XLSX)').fill(csv);
+  await page.getByLabel('Fichier à importer', { exact: true }).fill(csv);
   await page.getByLabel('Type d’élément à importer').selectOption('decision');
   await page.getByRole('button', { name: 'Analyser le fichier' }).click();
   await page.getByRole('button', { name: 'Voir l’aperçu' }).click();
