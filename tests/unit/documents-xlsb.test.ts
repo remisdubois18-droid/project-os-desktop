@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { exportXlsbValues, inspectXlsbSource, XLSB_ENGINE_SHA256, XLSB_LIMITS, type XlsbPort } from '../../src/backend/modules/documents/xlsb';
+import { exportXlsbValues, inspectXlsbSource, XLSB_ENGINE_SHA256, XLSB_WORKER_SHA256, XLSB_LIMITS, type XlsbPort } from '../../src/backend/modules/documents/xlsb';
 import { runExternal, type ExternalProcessResult } from '../../src/backend/util/external-process';
 import { sha256 } from '../../src/backend/util/hash';
 import { ZipReader } from '../../src/backend/util/zip';
@@ -23,6 +23,7 @@ const reader = async (bytes: Buffer) => {
 describe('local official XLSB component', () => {
   it('ships the pinned official Apache-2.0 module without runtime npm dependencies', () => {
     expect(sha256(readFileSync(join(component, 'xlsx.mjs')))).toBe(XLSB_ENGINE_SHA256);
+    expect(sha256(readFileSync(join(component, 'worker.mjs')))).toBe(XLSB_WORKER_SHA256);
     expect(readFileSync(join(component, 'LICENSE'), 'utf8')).toContain('Apache License');
     const source = JSON.parse(readFileSync('scripts/sheetjs/vendor/xlsx-0.20.3/package.json', 'utf8'));
     expect(source).toMatchObject({ version: '0.20.3', license: 'Apache-2.0', dependencies: {} });
@@ -143,5 +144,17 @@ describe('local official XLSB component', () => {
     await expect(exportXlsbValues({ source: xlsbFixture(), fileName: 'normal.xlsx' }, { ...port, run: async (options) => {
       writeFileSync(join(options.cwd!, 'result.json'), JSON.stringify({ protocol: 1, unknown: true })); return success;
     } })).rejects.toThrow('protocole');
+  });
+  it('rejects a replaced worker even with a rewritten matching manifest', async () => {
+    const bad = join(root, 'bad-worker'); execFileSync(process.execPath, ['scripts/sheetjs/prepare.mjs', bad]);
+    const worker = Buffer.from(readFileSync(join(bad, 'worker.mjs'), 'utf8') + '\n// Fictitious substituted worker.\n');
+    writeFileSync(join(bad, 'worker.mjs'), worker);
+    const manifest = JSON.parse(readFileSync(join(bad, 'component.json'), 'utf8'));
+    manifest.workerSha256 = sha256(worker); writeFileSync(join(bad, 'component.json'), JSON.stringify(manifest));
+    let ran = false;
+    try {
+      await expect(exportXlsbValues({ source: xlsbFixture(), fileName: 'normal.xlsx' }, { ...port, componentDirectory: bad, run: async () => { ran = true; return success; } })).rejects.toThrow('composant');
+      expect(ran).toBe(false);
+    } finally { rmSync(bad, { recursive: true }); }
   });
 });
