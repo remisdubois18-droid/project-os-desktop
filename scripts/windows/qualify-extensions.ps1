@@ -45,6 +45,34 @@ function Write-RecipeDiagnostic {
   if ([Text.Encoding]::UTF8.GetByteCount($json) -gt 4096) { throw 'DIAGNOSTIC_SIZE_FAILED' }
   $json | Set-Content -LiteralPath (Join-Path $Directory 'infra-error.json') -Encoding utf8NoBOM
 }
+# Only canonical bootstrap fields can cross from the disposable child to uploaded evidence.
+# Called after its Job has closed; no raw exception, rejected bytes or path is printed.
+function Copy-RecipeBoot {
+  param([string]$InputDirectory,[string]$WorkDirectory,[string]$EvidenceDirectory)
+  $candidate=Join-Path $WorkDirectory 'boot.json'
+  $item=Get-Item -LiteralPath $candidate -Force -ErrorAction SilentlyContinue
+  if ($null -ne $item -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'WIN_X4_BOOT_COLLECTION_FAILED' }
+  $collector=@'
+try {
+  const fs = require('node:fs'), path = require('node:path');
+  const [input, work, evidence] = process.argv.slice(1);
+  const source = path.join(work, 'boot.json');
+  let st;
+  try { st = fs.lstatSync(source); } catch (e) { if (e && e.code === 'ENOENT') process.exit(4); throw e; }
+  if (!st.isFile() || st.isSymbolicLink() || st.size > 4096) throw new Error();
+  const { readBoundedFile } = require(path.join(input, 'bounded-file.cjs'));
+  const { bootSchema } = require(path.join(input, 'boot-schema.cjs'));
+  const value = bootSchema.parse(JSON.parse(readBoundedFile(source, 4096, 'Le marqueur', { noFollow: true, checkMtime: true }).toString('utf8')));
+  const bytes = Buffer.from(JSON.stringify(value) + '\n');
+  if (bytes.length > 4096) throw new Error();
+  fs.writeFileSync(path.join(evidence, 'boot.json'), bytes, { flag: 'wx', mode: 0o600 });
+} catch { process.stderr.write('WIN_X4_BOOT_COLLECTION_FAILED\n'); process.exit(3); }
+'@
+  & node -e $collector $InputDirectory $WorkDirectory $EvidenceDirectory
+  if ($LASTEXITCODE -eq 4) { return $false }
+  if ($LASTEXITCODE -ne 0) { throw 'WIN_X4_BOOT_COLLECTION_FAILED' }
+  return $true
+}
 $stage='PRECHECK'
 $evidenceReady=$false
 try {
@@ -141,6 +169,7 @@ $child = $null
 $scriptFailure = $false
 $cleanupOk = $true
 $reportCopied = $false
+$bootCaptured = $false
 } catch {
   # Preconditions/compilation can fail before a disposable account exists.
   try {
@@ -192,6 +221,10 @@ try {
   $main = Join-Path $inputDir 'main.cjs'
   & node (Join-Path $repo 'node_modules/esbuild/bin/esbuild') (Join-Path $repo 'tests/fixtures/extensions/windows-qualification/main.ts') --bundle --platform=node --format=cjs --target=node22 --external:electron "--outfile=$main" --log-level=warning
   if ($LASTEXITCODE -ne 0) { throw 'HARNESS_BUILD_FAILED' }
+  & node (Join-Path $repo 'node_modules/esbuild/bin/esbuild') (Join-Path $repo 'tests/fixtures/extensions/windows-qualification/report.ts') --bundle --platform=node --format=cjs --target=node22 "--outfile=$(Join-Path $inputDir 'boot-schema.cjs')" --log-level=warning
+  if ($LASTEXITCODE -ne 0) { throw 'HARNESS_BUILD_FAILED' }
+  & node (Join-Path $repo 'node_modules/esbuild/bin/esbuild') (Join-Path $repo 'src/backend/util/bounded-file.ts') --bundle --platform=node --format=cjs --target=node22 "--outfile=$(Join-Path $inputDir 'bounded-file.cjs')" --log-level=warning
+  if ($LASTEXITCODE -ne 0) { throw 'HARNESS_BUILD_FAILED' }
   $stage='INPUTS'
   Copy-Item (Join-Path $repo 'tests/fixtures/extensions/windows-qualification/native/inspect-token.ps1') $inputDir
   New-Item -ItemType Directory -Path (Join-Path $inputDir 'security'),(Join-Path $inputDir 'tls') | Out-Null
@@ -215,6 +248,7 @@ try {
   $child = [X4DisposableProcess]::Run($accountName,$password,(Join-Path $runtime 'electron.exe'),$main,$configPath,$work,$closedEnv,900000)
   if (-not $child.jobClosed) { $failureCode='JOB_CLOSE_FAILED'; throw 'JOB_CLOSE_FAILED' }
   $stage='REPORT'; $failureCode='REPORT_READ_FAILED'
+  $bootCaptured=Copy-RecipeBoot -InputDirectory $inputDir -WorkDirectory $work -EvidenceDirectory $evidence
   $candidate = Join-Path $work 'report.json'
   if (Test-Path $candidate) {
     if ((Get-Item $candidate).Length -gt 131072) { throw 'REPORT_TOO_LARGE' }
@@ -225,7 +259,7 @@ try {
   @{schemaVersion=1;sourceSha=$sourceSha;lockSha256=$lockSha;runtimeSha256=$runtimeHash;electron=$electronVersion;
     osVersion=[Environment]::OSVersion.Version.ToString();imageVersion=$env:ImageVersion;imageOS=$env:ImageOS;
     testAccountCreated=$true;testAccountAdministrator=$false;closedEnvironmentNames=@($closedEnv.Keys | Sort-Object);
-    childPid=$child.pid;childExitCode=$child.exitCode;timedOut=$child.timedOut;jobClosed=$child.jobClosed;
+    childPid=$child.pid;childExitCode=$child.exitCode;timedOut=$child.timedOut;jobClosed=$child.jobClosed;bootCaptured=$bootCaptured;
     nativeOperations='NOT_TESTED';nativeReason='NO_RENDERER_NATIVE_INSTRUMENTATION_IN_AUTHORIZED_SCOPE'} |
     ConvertTo-Json -Depth 4 | Set-Content (Join-Path $evidence 'recipe.json') -Encoding utf8NoBOM
 } catch {

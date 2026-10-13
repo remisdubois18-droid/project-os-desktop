@@ -1,6 +1,27 @@
 /** Test-only evidence protocol. A missing or unattempted operation can never qualify Windows. */
 import { z } from 'zod';
 
+export const BOOT_STAGES = ['ENTRY', 'PLATFORM', 'ARGUMENTS', 'CONFIG_READ', 'CONFIG_SCHEMA', 'RUNTIME_VERSION', 'ENVIRONMENT', 'PROFILE_DIRECTORIES', 'APP_PATHS', 'APP_READY', 'CASES_IMPORT', 'CASES_RUN', 'REPORT_WRITE', 'COMPLETE'] as const;
+export const BOOT_CODES = ['STAGE_ENTERED', 'BOOT_COMPLETE', 'BOOT_STAGE_FAILED', 'BOOT_ENVIRONMENT_NOT_CLOSED', 'BOOT_CONFIG_INVALID', 'BOOT_RUNTIME_MISMATCH', 'BOOT_UNCAUGHT_EXCEPTION', 'BOOT_UNHANDLED_REJECTION', 'BOOT_REPORT_WRITE_FAILED'] as const;
+export type BootStage = typeof BOOT_STAGES[number];
+export type BootCode = typeof BOOT_CODES[number];
+export const BOOT_ALLOWED_ENVIRONMENT = ['SYSTEMROOT', 'WINDIR', 'SYSTEMDRIVE', 'COMSPEC', 'PATH', 'TEMP', 'TMP', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'USERNAME', 'USERDOMAIN', 'PATHEXT'] as const;
+export const bootConfigSchema = z.object({ schemaVersion: z.literal(1), sourceSha: z.string().regex(/^[a-f0-9]{40}$/),
+  lockSha256: z.string().regex(/^[a-f0-9]{64}$/), electron: z.string().regex(/^\d+\.\d+\.\d+$/) }).strict();
+export const bootSchema = z.object({
+  schemaVersion: z.literal(1), qualificationOnly: z.literal(true), stage: z.enum(BOOT_STAGES),
+  status: z.enum(['ENTERED', 'FAILED', 'COMPLETE']), code: z.enum(BOOT_CODES),
+  environment: z.object({ unexpectedCount: z.number().int().min(0).max(1024), crashpadPipePresent: z.boolean(),
+    compatLayerPresent: z.boolean(), ciCredentialNamePresent: z.boolean() }).strict().optional(),
+}).strict().superRefine((r, ctx) => {
+  if ((r.status === 'ENTERED' && r.code !== 'STAGE_ENTERED') ||
+    (r.status === 'COMPLETE' && (r.stage !== 'COMPLETE' || r.code !== 'BOOT_COMPLETE')) ||
+    (r.status === 'FAILED' && (r.code === 'STAGE_ENTERED' || r.code === 'BOOT_COMPLETE'))) {
+    ctx.addIssue({ code: 'custom', message: 'Inconsistent bootstrap marker.' });
+  }
+});
+export type BootEvidence = z.infer<typeof bootSchema>;
+
 /** Infrastructure evidence is separate from the outcomes of the 37 qualification cases. */
 export const INFRA_STAGES = ['PRECHECK', 'SOURCE', 'ACCOUNT', 'ACL', 'RUNTIME_COPY', 'HARNESS_BUILD', 'INPUTS', 'ENVIRONMENT', 'LAUNCH', 'REPORT', 'REPORT_VALIDATION', 'CLEANUP'] as const;
 export const NATIVE_FAILURE_CODES = ['JOB_CREATE_FAILED', 'JOB_CONFIG_FAILED', 'STANDARD_PROCESS_CREATE_FAILED', 'JOB_ASSIGN_FAILED', 'CHILD_START_FAILED', 'CHILD_WAIT_FAILED', 'CHILD_EXIT_QUERY_FAILED', 'JOB_CLOSE_FAILED'] as const;
