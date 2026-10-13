@@ -123,3 +123,30 @@ du sandbox, des dépendances, du compte ou des opérations de nettoyage.
 Aucun src/** ni instrumentation native dans ce lot. COORD conserve publication
 et dispatch manuel borné, après revue C ; N attend le verdict A/B indépendant
 avant édition. Aucun résultat fonctionnel ou natif Windows ne devient couvert.
+
+## COORD — extraction du lanceur standard unique, moment B/P6
+
+Proposition : qualification-complete-2026-10-13/preuves/proposition-lanceur-standard-unique-moment-b.md.
+COORD propose à N seul les huit chemins :
+- `scripts/windows/standard-recipe.psm1`
+- `scripts/windows/qualify-extensions.ps1`
+- `tests/fixtures/windows-qualification/protocol.ts`
+- `tests/fixtures/windows-qualification/observe-token.ts`
+- `tests/fixtures/extensions/windows-qualification/report.ts`
+- `tests/fixtures/extensions/windows-qualification/cases.ts`
+- `tests/integration/windows-standard-recipe.test.ts`
+- `tests/integration/windows-extension-qualification.test.ts`
+
+Extraction pure C#/compte/ACL/environnement/Job/nettoyage, API fermée
+Invoke-StandardRecipe (Recipe Extensions|Formats|One, Repository,
+PreparationDirectory, EvidenceDirectory). Deux arguments enfant seulement,
+aucune commande/env/flag libre. Ancien observateur PowerShell unique réutilisé.
+Compte réellement observé nonadmin/nonélevé ; préparation runner admin
+rapportée distinctement, pas de preparedAdministrator=false ambigu.
+ONE entry/config restent à figer avec ENGINE : raccordement One bloqué avant
+contrat exact, aucune recette de remplacement ni attestation simulée.
+Formats entry/config existants sous FORMATS, workflow COORD. RestrictionUI
+négative ONE distincte et hors extraction, nouvelle B avant toute extension.
+Aucun src/deps/admission/nativeRenderer/workflow modifié par N dans ce lot.
+A/B avant code ; C avant publication. SHA5d diagnostique reste gelé dans
+run38406925927, aucune modification rétroactive de sa preuve.
