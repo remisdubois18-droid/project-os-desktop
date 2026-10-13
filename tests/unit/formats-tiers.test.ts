@@ -38,7 +38,7 @@ describe('fichiers d’essai tiers repris sous licence libre (R-44)', () => {
     expect(pkg['build'], 'clé build de package.json').toBeUndefined();
     // `extraResources` : transcription, Access et passerelle/sondes ODB, liste exhaustive des
     // seules ressources hors asar autorisées (modèles, worker, runtime sherpa-onnx — aucun fichier d'essai possible).
-    const ALLOWED_EXTRA = new Set(['build/engine', 'dist/stt-worker.js', 'build/access', 'resources/odb', 'scripts/odb/project_os_odb.py', 'node_modules/sherpa-onnx-node', 'node_modules/sherpa-onnx-win-x64']);
+    const ALLOWED_EXTRA = new Set(['build/sheetjs', 'build/one/linux-x64', 'build/engine', 'dist/stt-worker.js', 'build/access', 'resources/odb', 'scripts/odb/project_os_odb.py', 'node_modules/sherpa-onnx-node', 'node_modules/sherpa-onnx-win-x64']);
     const extras: unknown[] = [];
     const collectExtras = (value: unknown) => {
       if (Array.isArray(value)) value.forEach(collectExtras);
@@ -49,6 +49,11 @@ describe('fichiers d’essai tiers repris sous licence libre (R-44)', () => {
     collectExtras(config);
     const extraFroms = extras.flat().map((e) => (e && typeof e === 'object' ? (e as Record<string, unknown>)['from'] : null));
     expect(extraFroms.every((f) => typeof f === 'string' && ALLOWED_EXTRA.has(f)), JSON.stringify(extraFroms)).toBe(true);
+    const formats = extras.flat().filter((e) => e && typeof e === 'object' && ['build/sheetjs', 'build/one/linux-x64'].includes(String((e as Record<string, unknown>)['from'])));
+    expect(formats).toEqual([
+      { from: 'build/sheetjs', to: 'sheetjs', filter: ['xlsx.mjs', 'worker.mjs', 'component.json', 'LICENSE', 'THIRD_PARTY_NOTICES.txt', 'provenance.json'] },
+      { from: 'build/one/linux-x64', to: 'one/linux-x64', filter: ['**/*'] },
+    ]);
     const access = extras.flat().filter((e) => e && typeof e === 'object' && (e as Record<string, unknown>)['from'] === 'build/access');
     expect(access).toEqual([{ from: 'build/access', to: 'access', filter: ['jackcess-5.0.3.jar', 'project-os-access.jar', 'component.json', 'LICENSE-2.0.txt', 'THIRD_PARTY_NOTICES.txt'] }]);
     const odb = extras.flat().filter((e) => e && typeof e === 'object' && ['resources/odb', 'scripts/odb/project_os_odb.py'].includes(String((e as Record<string, unknown>)['from'])));
