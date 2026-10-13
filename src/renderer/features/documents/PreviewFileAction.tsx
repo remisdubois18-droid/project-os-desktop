@@ -5,6 +5,7 @@
  */
 import { useState } from 'react';
 import { PREVIEW_TRUNCATED_PREFIX } from '../../../core/contracts/api/documents';
+import { ONE_LOSS_LABELS } from '../../../core/documents/one';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, Modal, Spinner } from '../../components/ui';
@@ -23,9 +24,27 @@ function PreviewModal({ documentId, versionId, version, onClose }: { documentId:
       )}
       {preview.data && (
         <div className="documents-preview" data-preview-file={preview.data.fileName}>
-          {preview.data.paragraphs.map((p, k) => (
-            <p key={k}>{p || ' '}</p>
-          ))}
+          {preview.data.one ? (
+            <>
+              <div role="status" className="notice">
+                <p>Lecture du texte de {preview.data.one.pages.length} page(s) OneNote. Le fichier original entier est conservé dans cette version.</p>
+                {preview.data.one.losses.length > 0 && (
+                  <ul aria-label="Limites de la lecture OneNote">
+                    {preview.data.one.losses.map((loss, k) => (
+                      <li key={k}>{ONE_LOSS_LABELS[loss.kind]} : {loss.count}{loss.pageIndex !== undefined ? ` (page ${loss.pageIndex + 1})` : ''}.</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              {preview.data.one.pages.map((page) => (
+                <section key={page.index} aria-label={`Page ${page.index + 1}`}>
+                  <h3>Page {page.index + 1}</h3>
+                  {page.paragraphCount === 0 && <p className="muted">Cette page ne contient pas de paragraphe lisible.</p>}
+                  {preview.data!.paragraphs.slice(page.paragraphStart, page.paragraphStart + page.paragraphCount).map((p, k) => <p key={k}>{p || ' '}</p>)}
+                </section>
+              ))}
+            </>
+          ) : preview.data.paragraphs.map((p, k) => <p key={k}>{p || ' '}</p>)}
         </div>
       )}
     </Modal>

@@ -2,7 +2,9 @@
  * Module backend « documents » — responsable : Chantier D — Documents (UC-23 à UC-28).
  * Migrations : identifiants `documents.NNNN_nom`. Méthodes d'API : `documents.*` (contrat : src/core/contracts/api/documents.ts).
  */
-import type { DocumentsApi } from '../../../core/contracts/api';
+import type { ApiParsedParams, DocumentsApi } from '../../../core/contracts/api';
+import { extname } from 'node:path';
+import { PosError } from '../../../core/contracts/errors';
 import type { ModuleCell } from '../../../core/contracts/entities';
 import { DOCUMENT_REVIEW_COLUMN, documentReviewCell } from '../../../core/documents/columns';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
@@ -14,6 +16,40 @@ import { conversionNote, exportPdf, PreviewStore, previewFileText, previewPdf, w
 import { exportPlanningPdf, exportProjectXml } from './planning-export';
 import { exportOfficeFile } from './office-export';
 import { DocumentService } from './service';
+import { oneStatus, readOne, snapshotOne } from './one';
+
+/** L'appel initial est déjà autorisé ; une lecture externe ne prolonge pas cet accord indéfiniment. */
+type OneGuardMethod = 'documents.importFile' | 'documents.importVersion' | 'documents.previewFile' | 'documents.syncExternal';
+function afterOneRead(ctx: ModuleContext, method: OneGuardMethod, params: ApiParsedParams<OneGuardMethod>): () => Promise<void> {
+  const session = ctx.requireSession(), actor = JSON.stringify(session.actor);
+  const sameCall = () => {
+    if (session.isClosed || ctx.app.currentSession !== session) throw new PosError('CONFLICT', 'L’espace actif a changé pendant la lecture OneNote. Relancez l’opération.');
+    if (JSON.stringify(session.actor) !== actor) throw new PosError('CONFLICT', 'Le compte actif a changé pendant la lecture OneNote. Relancez l’opération.');
+  };
+  return async () => {
+    sameCall();
+    await ctx.app.checkAccess(method, params);
+    sameCall();
+  };
+}
+
+async function syncWithOne(documents: DocumentService, params: { projectId: string } | { documentId: string }, recheck: () => Promise<void>) {
+  const out: { documentId: string; ref: string; version: number }[] = [];
+  for (const documentId of documents.externalSyncIds(params)) {
+    if (documents.isOneDocument(documentId)) {
+      const candidate = documents.oneExternalSnapshot(documentId);
+      if (!candidate) continue;
+      const read = await readOne(candidate.source);
+      await recheck();
+      out.push(documents.syncPreparedOne(candidate, read.content));
+    } else {
+      // Une lecture ONE précédente a pu céder le contrôle : toujours revérifier avant la suite du lot.
+      await recheck();
+      out.push(...documents.syncExternal({ documentId }));
+    }
+  }
+  return out;
+}
 
 function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsApi & string> {
   const d = () => ctx.requireSession().service('documents', (s) => new DocumentService(s));
@@ -32,6 +68,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.exportTemplateFile': (p) => d().exportTemplateFile(p),
     'documents.exportView': (p) => exportView(ctx, p),
     'documents.converterStatus': (p) => converterStatus(p?.refresh ?? false),
+    'documents.oneStatus': (p) => oneStatus(p?.refresh ?? false),
     'documents.exportOfficeFile': (p) => exportOfficeFile(ctx, d(), p),
     'documents.exportPdf': (p) => exportPdf(ctx, d(), p),
     'documents.exportProjectXml': (p) => exportProjectXml(ctx, d(), p),
@@ -52,15 +89,46 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.generate': (p) => d().generate(p),
     'documents.importFile': (p) => {
       const documents = d(); // Conserver la session de l’appel pendant la conversion asynchrone.
+      if (extname(p.sourcePath).toLowerCase() === '.one') {
+        const recheck = afterOneRead(ctx, 'documents.importFile', p), source = snapshotOne(p.sourcePath);
+        return (async () => {
+          const read = await readOne(source);
+          await recheck();
+          return documents.importFile(p, read.content);
+        })();
+      }
       return withImportableSource(p.sourcePath, (sourcePath) => withPublisherText(sourcePath, (snapshot, read) => documents.importFile({ ...p, sourcePath: snapshot }, read)));
     },
     'documents.importVersion': (p) => {
       const documents = d();
+      if (extname(p.sourcePath).toLowerCase() === '.one') {
+        const recheck = afterOneRead(ctx, 'documents.importVersion', p), source = snapshotOne(p.sourcePath);
+        return (async () => {
+          const read = await readOne(source);
+          await recheck();
+          await syncWithOne(documents, { documentId: p.documentId }, recheck);
+          await recheck();
+          return documents.importVersion(p, read.content);
+        })();
+      }
       return withImportableSource(p.sourcePath, (sourcePath, c) => withPublisherText(sourcePath, (snapshot, read) => documents.importVersion({ ...p, sourcePath: snapshot, ...(c ? { note: [p.note, conversionNote(c)].filter(Boolean).join('\n') } : {}) }, read)));
     },
-    'documents.syncExternal': (p) => d().syncExternal(p),
+    'documents.syncExternal': (p) => {
+      const documents = d();
+      if (!documents.externalSyncIds(p).some((id) => documents.isOneDocument(id))) return documents.syncExternal(p);
+      return syncWithOne(documents, p, afterOneRead(ctx, 'documents.syncExternal', p));
+    },
     'documents.pathToOpen': (p) => d().pathToOpen(p.documentId, p.versionId),
-    'documents.previewFile': (p) => previewFileText(d(), p),
+    'documents.previewFile': (p) => {
+      const documents = d(), version = documents.versionFile(p.documentId, p.versionId);
+      if (extname(version.fileName).toLowerCase() !== '.one') return previewFileText(documents, p);
+      const recheck = afterOneRead(ctx, 'documents.previewFile', p), source = snapshotOne(version.path, version.sha256);
+      return (async () => {
+        const read = await readOne(source);
+        await recheck();
+        return { version: version.version, fileName: version.fileName, paragraphs: read.paragraphs, one: read.one };
+      })();
+    },
     'documents.search': (p) => d().search(p.projectId, p.query, p.includeArchived),
     'documents.setArchived': (p) => d().setArchived(p.documentId, p.archived),
     'documents.divergences': (p) => d().divergences(p.documentId, p.versionId),
