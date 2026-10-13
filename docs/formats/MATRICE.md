@@ -561,8 +561,8 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 ### Agenda (iCalendar) (.ics) — Import de projets
 
 - Importer : couvert F2 — événements individuels importés en objets après correspondances et confirmation, source conservée, lot annulable — preuves : `tests/integration/formats-ics-import.test.ts` (marque `formats:ics:import`)
-- Prévisualiser : couvert F1 — table UID, titre, description, jour/heure/fuseau de début, jour de fin, état et catégories ; aucune écriture — preuves : `tests/integration/formats-ics-import.test.ts` (marque `formats:ics:preview`)
-- Limite : Réutilise le lecteur iCalendar des connecteurs, sans second parseur. Dates et heures telles qu’écrites ; fuseaux non convertis, fin de journée entière exclusive. Récurrences et problèmes de lecture bloquent l’import, jamais d’import partiel silencieux. Alarmes, participants, pièces jointes et heure de fin ne sont pas transformés en champs ; le fichier source complet reste conservé. Ce parcours est un import de projet ; la synchronisation entrante d’un connecteur agenda reste à faire.
+- Prévisualiser : couvert F1 — table de douze colonnes : UID, titre, description, jour/heure/fuseau de début, fin exclusive de journée entière, état, catégories, Fin (date-heure), Heure de fin et Fuseau de fin ; aucune écriture — preuves : `tests/integration/formats-ics-import.test.ts` (marque `formats:ics:preview`)
+- Limite : Réutilise le lecteur iCalendar des connecteurs, sans second parseur. Dates et heures de début et de fin telles qu’écrites, secondes préservées ; fuseaux non convertis, fin exclusive pour les journées entières seulement. Récurrences, DURATION et problèmes de lecture bloquent l’import, jamais d’import partiel silencieux. Alarmes, participants et pièces jointes ne sont pas transformés en champs ; le fichier source complet reste conservé. Ce parcours est un import de projet ; le connecteur agenda entrant local et manuel fait l’objet d’une déclaration séparée dans Connecteurs.
 
 ### Contacts (vCard) (.vcf) — Import de projets
 
