@@ -214,3 +214,80 @@ JSON bornés/canoniques, sans build.log ni dump/profil/environnement.
 Le compte runner administrateur est explicite : ni qualification non-admin
 ni adoption Windows ni négatifJob déduits. Résultat INCOMPLETE reste nonnul.
 Aucun second C#, aucune automaticité. Revue B avant création, C avant GitHub.
+
+## Livraison autonome Windows CLI — ENGINE, 13 octobre 2026
+
+Revue A/B favorable sur `961c01b1` (rapport externe
+`qualification-complete-2026-10-13/preuves/revue-one-windows-moment-ab.md`,
+empreinte `ba57b8dd7211725d3b0f86eb4808628402b38874759f951e35d94c3db427112b`).
+Les sept chemins annoncés seulement sont repris. Les ajouts COORD au workflow,
+au registre et à la présente fiche sont conservés ; ils ne font pas partie du
+commit ENGINE. Aucun changement de source MPL, de Cargo, de `limits.rs`, de
+contrat, de composant Linux préparé ou de `qualifiedTargets`.
+
+Préparation du premier diagnostic, depuis un checkout propre au SHA revu :
+
+```powershell
+./scripts/one/prepare-windows.ps1 -WorkDirectory $work -EvidenceDirectory $preparationEvidence -SourceSha $sourceSha
+node scripts/one/qualify-windows.mjs --work (Join-Path $work 'build') --component (Join-Path $work 'component') --preparation (Join-Path $preparationEvidence 'preparation.json') --evidence $diagnosticEvidence
+```
+
+Les trois répertoires sont neufs ; le chemin de travail doit être ASCII sans
+espace pour le `RUSTFLAGS` du constructeur existant. `windows-toolchain.json`
+épingle les trois archives officielles Rust 1.90.0 MSVC, leurs tailles/SHA256,
+le compilateur exact et la notice std. Les archives ont été téléchargées et
+vérifiées pendant la recherche ; la notice std Windows est identique aux octets
+déjà distribués. Le script reconfirme ces empreintes avant extraction, initialise
+uniquement le MSVC préinstallé par `vswhere`/`Enter-VsDevShell`, puis réutilise
+`build.mjs` et `test-native.mjs` avec Cargo hors ligne/verrouillé. Il ne modifie
+aucune installation globale. Sorties : `work/component` (Windows non qualifié),
+`work/build/target-test/release/project-os-one.exe` et `preparation.json` borné.
+Les journaux de compilation restent locaux/console CI ; ils ne sont pas des
+artefacts de qualification à distribuer.
+
+La sonde supplémentaire tente un seul enfant — le même exécutable avec
+`--capabilities` — sous la feature `test-probes`, uniquement Windows. Le témoin
+positif du même binaire précède la tentative. L’attente de la fin du seul enfant
+et le Job existant conservé jusqu’à la sortie bornent son cycle de vie. Aucun
+shell, breakaway ni processus arbitraire. Le binaire distribué refuse cette
+option ; ses octets Linux reconstruits restent exactement
+`c99c7eb8d652559533d69d536e4d47ab3641e51c3e400131aef090852029b875`.
+
+Le diagnostic réutilise les tests existants, les schémas centraux et les sept
+corpus aux empreintes vérifiées. Les observations CPU/mémoire/enfant sont
+fermées, avec délai, code natif et refus des timeouts parent. Il exige les
+31 résultats Windows attendus, sans test ignoré. Le seul fichier final à
+collecter avec `preparation.json` est `qualification.json` ; le rapport Vitest
+brut et les observations intermédiaires restent privés. Le statut maximal est
+`INCOMPLETE` (exit 2), car le compte standard et le Job parent incompatible ne
+sont pas attestés. Tout échec natif est `FAILED` (exit 1). Aucun reçu inventé du
+port N n’est accepté : raccordement et négatif Job attendent leurs contrats et
+attributions distincts. Aucun second lanceur de compte/Job.
+
+Vérifications locales dans B4, sans exécution Windows :
+
+- `one-win-local-build-1` : construction hors ligne, sonde réelle et manifeste
+  Linux réussis ; binaire de production identique au précédent.
+- `one-win-native-linux-regression-1` : un test Rust et 30 tests Vitest réussis,
+  un test explicitement ignoré car Windows seulement. Les plafonds Linux sont
+  réellement dépassés dans les sondes existantes, pas simulés.
+- `one-win-guards-targeted-2` : les trois tests des paramètres et rapports fermés
+  réussissent ; les autres sont hors de cette sélection, pas qualifiés par elle.
+- `one-win-types-1` : typage Node réussi ; syntaxe Node et `git diff --check`
+  réussis également.
+- `one-win-native-stage-test-2` : étape de tests seule réussie après la dernière
+  adaptation (30 réussis, un Windows ignoré), observations mémoire/CPU réelles
+  conservées séparément ; aucune compilation requise dans cette étape.
+- `one-win-cross-typecheck-2` : `cargo check --target x86_64-pc-windows-msvc
+  --features test-probes --locked --offline` réussi avec la std Windows officielle.
+  Cela contrôle les branches Windows et leurs types, pas la liaison MSVC ni leur
+  exécution. Le premier essai rouge est conservé : la configuration vendor n’était
+  pas trouvée depuis le répertoire de lancement ; le second la fournit explicitement,
+  sans activer le réseau ni changer les sources.
+
+PowerShell/MSVC natifs, comportement des Jobs et protocole sur Windows restent
+à exécuter par COORD dans le job manuel borné. Aspose n’a pas été téléchargé,
+installé ni adopté à nouveau ; sa preuve indépendante Linux et l’incohérence
+MIT/LicenseRef restent historiques. Les quotas ne sont pas présentés comme un
+sandbox OS complet. Aucune qualification du parcours Documents Windows,
+d’Office, de Windows 11 ou d’un installateur n’est déduite de cette livraison.
