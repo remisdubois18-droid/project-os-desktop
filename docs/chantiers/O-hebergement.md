@@ -611,3 +611,12 @@ intégré (`c893e7b`).
    fermeture par `TMPDIR`/`TMP`/`TEMP`, `dist` lien, lancement depuis un autre dossier, construction échouée) n'a
    **jamais été exécutée sous Windows** (MC55-O-4) ; service WinSW : arrêt par Ctrl+C (SIGINT émulé) ; essai du battement seul (`-t battement`) : réussi ; cibles avec `..` ou `.`
    (`…\lien-depot\..\neuf-lien`, `…/lien-depot/../neuf-lien`) : sortie 64 « sans segment « . » ni « .. » », rien écrit.
+# P-6 — 13 octobre 2026 : empreintes ONE dans le point
+
+COORD reprend exclusivement la ligne de définition esbuild de scripts/build-point.mjs
+et ajoute scripts/one-manifest-pins.mjs. Les manifestes locaux préparés et vérifiés
+sont figés au build dans __PROJECT_OS_ONE_MANIFEST_PINS__. Aucune variable
+d'environnement ne fournit d'identité à l'exécution. Aucun comportement réseau,
+hébergement ou administration du point n'est modifié. Revue B préalable favorable
+sur ce périmètre ; composant absent = indisponible, manifeste présent invalide = échec.
+
