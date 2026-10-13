@@ -4,7 +4,7 @@
 - **UC** : UC-06, UC-16, UC-23, UC-24, UC-25, UC-26, UC-27, UC-28, UC-40
 - **État** : actif
 - **Mission** : FONC-001/002/003 et QA-004 limitée aux tests formats-matrix, formats-conversion et formats-libreoffice. Ne jamais déclarer un format couvert sans essai réel ; dépendances et contrats à COORD, parseurs existants réutilisés.
-- **Intégration locale** : compléments de cette fiche intégrés dans 88be8801 le 13 octobre 2026 ; qualification composée favorable, preuves/QUALIFICATION_COMPOSEE.json et revue-moment-c-qualification-composee.md (dossier corrections-project-os-2026-10-12). Chantier actif, relançable ; limites ONE/XLSB/Windows et ODB partiel maintenues.
+- **Intégration locale** : Correctifs de fidélité des formats et lecteur ICS ponctuel, hors ONE import/aperçu et XLSB export intégrés dans 88be8801 le 13 octobre 2026 ; qualification composée favorable, preuves/QUALIFICATION_COMPOSEE.json et revue-moment-c-qualification-composee.md (dossier corrections-project-os-2026-10-12). Chantier actif, relançable ; limites ONE/XLSB/Windows et ODB partiel maintenues.
 
 ## Fichiers attribués (seuls modifiables)
 
