@@ -12673,3 +12673,5 @@ Le fichier n’est modifié par aucune autre session pendant cette correction.
 dans core/access/catalog.ts, même portée/groupe/anyScope que imports.accessStatus.
 Aucun droit de fichier ni droit d’écriture ajouté. Le responsable conserve les
 autres règles ; aucune édition concurrente de cette précision.
+
+13 octobre 2026 — Annonce P-6 : COORD propose un port backend checkAccess dans BackendApp/ApiDispatcher pour rejouer les guards actuels après le parseur ONE asynchrone. Pas de nouvelle permission, aucun contrôle K réécrit, aucun handler invoqué par cette sonde et aucune API IPC ajoutée. Le périmètre doit être relu au moment B avant code ; les droits/session/acteur continuent à être vérifiés avant mutation ou restitution.
