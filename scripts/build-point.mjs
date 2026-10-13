@@ -8,8 +8,10 @@ import { lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
+import { oneManifestPins } from './one-manifest-pins.mjs';
 
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+const onePins = await oneManifestPins();
 /*
  * Cible (revues MC10-O-8 à MC16-O-6 ; choix réversible, à revoir : règle **fermée** plutôt qu'une résolution générale
  * des chemins, plus simple à garantir sur tous les systèmes) :
@@ -106,7 +108,7 @@ const common = {
   // Le point n'utilise jamais Electron ; le marquer externe garde le bundle construisible si un import l'atteint.
   external: ['electron'],
   logLevel: 'warning',
-  define: { 'process.env.POS_APP_VERSION': JSON.stringify(pkg.version) },
+  define: { 'process.env.POS_APP_VERSION': JSON.stringify(pkg.version), __PROJECT_OS_ONE_MANIFEST_PINS__: JSON.stringify(onePins) },
 };
 
 try {

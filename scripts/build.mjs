@@ -10,8 +10,10 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createBundleNet } from './bundle-net.mjs';
 import { noticesText, shippedClosure } from './licences-lib.mjs';
+import { oneManifestPins } from './one-manifest-pins.mjs';
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+const onePins = await oneManifestPins();
 
 rmSync('dist', { recursive: true, force: true });
 
@@ -26,10 +28,11 @@ const common = {
   external: ['electron'],
   logLevel: 'warning',
   metafile: true,
+  define: { __PROJECT_OS_ONE_MANIFEST_PINS__: JSON.stringify(onePins) },
 };
 
 // Version du logiciel figée à la construction (app.getVersion() dépend du mode de lancement).
-net.checkMetafile((await build({ ...common, entryPoints: ['src/main/main.ts'], outfile: 'dist/main/main.js', define: { 'process.env.POS_APP_VERSION': JSON.stringify(pkg.version) } })).metafile);
+net.checkMetafile((await build({ ...common, entryPoints: ['src/main/main.ts'], outfile: 'dist/main/main.js', define: { ...common.define, 'process.env.POS_APP_VERSION': JSON.stringify(pkg.version) } })).metafile);
 net.checkMetafile((await build({ ...common, entryPoints: ['src/preload/preload.ts'], outfile: 'dist/preload/preload.js' })).metafile);
 // Processus de travail de la transcription locale (R-34) : lancé par child_process.fork ; sherpa-onnx-node n'est
 // pas regroupé (createRequire à l'exécution, résolu depuis le dossier moteur — installateur ou node_modules).
