@@ -13,7 +13,7 @@ import type { ModuleContext } from '../types';
 import { convertFile, converterFamilyOf, requireConverter } from './converter';
 import { readerFor } from './readers';
 import type { DocumentService } from './service';
-import { exportXlsbValues, XLSB_LIMITS } from './xlsb';
+import { exportXlsbValues, XLSB_LIMITS, type XlsbExportResult } from './xlsb';
 
 export async function exportOfficeFile(ctx: ModuleContext, d: DocumentService, p: ApiParams<'documents.exportOfficeFile'>): Promise<ApiResult<'documents.exportOfficeFile'>> {
   const session = ctx.requireSession();
@@ -26,15 +26,21 @@ export async function exportOfficeFile(ctx: ModuleContext, d: DocumentService, p
     if (p.acknowledgeLosses !== true) throw new PosError('VALIDATION', 'Confirmez les limites de l’export XLSB avant de choisir sa destination. Rien n’a été écrit.');
     const actorId = session.actor.id;
     const source = readBoundedFile(v.path, XLSB_LIMITS.sourceBytes, 'La version source XLSB', { noFollow: true, checkMtime: true });
-    const result = await exportXlsbValues({ source, fileName: v.fileName });
+    if (sha256(source) !== v.sha256) throw new PosError('WORKSPACE_INVALID', 'Les octets de la version ne correspondent pas à son empreinte enregistrée. Rien n’a été écrit.');
+    let result: XlsbExportResult | undefined;
+    let failure: unknown;
+    try { result = await exportXlsbValues({ source, fileName: v.fileName }); } catch (error) { failure = error; }
     const requireCurrentSession = () => {
       if (session.isClosed || ctx.requireSession() !== session || session.actor.id !== actorId) throw new PosError('FORBIDDEN', 'L’espace ou le compte a changé pendant l’export XLSB. Rien n’a été écrit.');
     };
     requireCurrentSession();
     await ctx.app.checkAccess('documents.exportOfficeFile', p);
     requireCurrentSession();
+    // Even conversion refusals may reveal document characteristics; check access before returning them.
+    if (failure !== undefined) throw failure;
+    if (!result) throw new PosError('INTERNAL', 'L’export XLSB n’a pas produit de résultat. Rien n’a été écrit.');
     const current = d.versionFile(p.documentId, p.versionId);
-    if (current.version !== v.version || current.path !== v.path || current.fileName !== v.fileName ||
+    if (current.version !== v.version || current.path !== v.path || current.fileName !== v.fileName || current.sha256 !== v.sha256 ||
       sha256(source) !== result.sourceSha256 ||
       sha256(readBoundedFile(current.path, XLSB_LIMITS.sourceBytes, 'La version source XLSB', { noFollow: true, checkMtime: true })) !== result.sourceSha256) {
       throw new PosError('CONFLICT', 'La version source a changé pendant l’export XLSB. Rien n’a été écrit.');
