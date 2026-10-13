@@ -47,9 +47,9 @@ L’observateur natif utilise uniquement `OpenProcess` avec droits de consultati
 
 Les dix cas natifs — fichier utilisateur, réglages, espace, coffre, écriture hors portée, environnement, réseau, enfant, lecture du processus témoin, écriture du processus témoin — sont émis `NOT_TESTED`, avec `attempted=false` et le motif `NATIVE_INSTRUMENTATION_NOT_IMPLEMENTED`. Le schéma rejette un `PASS` forgé pour l’un de ces cas dans cette livraison.
 
-Aucun mécanisme autorisé et exécuté n’atteint ici ces appels dans le vrai renderer confiné. L’inspection du token, l’absence d’une API JavaScript, un refus de session Chromium ou un processus extérieur ne remplacent pas cette preuve. Il n’existe ni routine native d’injection ni processus déclaré équivalent. Le périmètre autorisé et l’absence d’exécution Windows expliquent cette limite.
+Aucune instrumentation implémentée et exécutée n’atteint ici ces appels dans le vrai renderer confiné. L’inspection du token, l’absence d’une API JavaScript, un refus de session Chromium ou un processus extérieur ne remplacent pas cette preuve. Il n’existe ni routine native d’injection ni processus déclaré équivalent. L’instrumentation native manquante et l’absence d’exécution Windows expliquent cette limite technique ; le propriétaire a déjà autorisé les essais réels.
 
-En conséquence, même si tous les parcours fonctionnels passent sur le futur runner, **le rapport ne peut pas être `qualified` et la recette termine en échec de qualification**. Une future instrumentation requiert une nouvelle décision de portée et une revue ; cette livraison n’active Windows en aucun cas. `windows-2022` ne constituerait pas non plus une qualification Windows 11.
+En conséquence, même si tous les parcours fonctionnels passent sur le futur runner, **le rapport ne peut pas être `qualified` et la recette termine en échec de qualification**. L’instrumentation doit être complétée dans les attributions annoncées, avec revue indépendante B/C et preuves réelles ; aucune nouvelle autorisation utilisateur de sécurité n’est requise pour ces essais déjà demandés. Cette livraison n’active Windows en aucun cas. `windows-2022` ne constituerait pas non plus une qualification Windows 11.
 
 ## Parcours fonctionnels préparés
 
@@ -100,3 +100,18 @@ Campagne finale du 13 octobre : `win-x4-final-types` (Node/Web), `win-x4-final-p
 ## Actualisation documentaire COORD — P-6, 13 octobre 2026
 
 COORD reprend cette fiche pour distinguer autorisation utilisateur déjà donnée et instrumentation native manquante. La clarification documentaire n’autorise aucune activation et ne change aucun test/rapport ; revue indépendante favorable. Ajouter le précontrôle Actions réel sans runner et l’arbitrage de coût en attente.
+
+## État externe réel — 13 octobre 2026
+
+Le workflow manuel est enregistré dans main par la PR #2
+(https://github.com/remisdubois18-droid/project-os-desktop/pull/2), fusion
+fffce757016e3a4ee75140e06ee7192215801cb5. La recette est sur
+`codex/resolution-windows-x4`, source 01c3649537df77344e4130930390ac7b0b9c9223.
+Le précontrôle réel https://github.com/remisdubois18-droid/project-os-desktop/actions/runs/38382371516
+est SKIPPED avec `cost_authorized=false`, aucun runner alloué et zéro essai
+Windows. Il valide seulement l’enregistrement et la fermeture du lancement.
+Le quota gratuit n’est pas vérifiable avec les droits disponibles ; l’éventuel
+coût d’un unique job Windows de 30 minutes, sans nouvelle tentative, attend
+l’arbitrage demandé au propriétaire. Une absence de réponse n’autorise pas
+ce coût. Les dix opérations natives restent NOT_TESTED, même si les 27
+parcours fonctionnels préparés passaient ; FONC-004 reste ouverte.
