@@ -156,3 +156,7 @@ Le détail, les limites et les preuves courantes sont dans docs/STATUS.md.
 13 octobre2026 — Relance prévue FORMATS/ONE-ENGINE Windows CLI, sept chemins
 annoncés dans CORR-ONE-ENGINE, source Q690, revue A/B attendue.
 Pas d'adoption Windows ni de nouvelle compatibilité déclarée.
+
+13 octobre2026 — Revue A/B indépendante favorable au lot autonome FMT.one-composant,
+état actif ; raccord compte/Job N et négatifJob attendent contrat/revue séparés.
+Aucune preuve Windows supplémentaire ni activation.
