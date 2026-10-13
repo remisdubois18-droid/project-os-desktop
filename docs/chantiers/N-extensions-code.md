@@ -2770,3 +2770,5 @@ aucun droit n’est accordé, les octets corrompus restent inchangés. Tests de 
 
 
 Moment A 13 octobre 2026 : sous-lot WIN-X4, qualification Windows en runners temporaires, chemins proposés dans CORR-WIN-X4. L’autorisation du propriétaire couvre préparation et lancement, pas un coût supplémentaire ni une activation avant preuve. Aucun changement du sandbox produit avant revue B ; courtier et restrictions ne sont jamais affaiblis pour une recette.
+
+13 octobre 2026 — Cession explicite de scripts/windows/qualify-extensions.ps1 depuis la coordination UC01.installation au seul sous-lot N WIN-X4 pour cette campagne. Les quatre scripts Windows existants restent COORD ; qualification uniquement, aucun affaiblissement du produit.
