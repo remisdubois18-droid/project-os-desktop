@@ -16,7 +16,13 @@ import { conversionNote, exportPdf, PreviewStore, previewFileText, previewPdf, w
 import { exportPlanningPdf, exportProjectXml } from './planning-export';
 import { exportOfficeFile } from './office-export';
 import { DocumentService } from './service';
-import { oneStatus, readOne, snapshotOne } from './one';
+import { oneStatus, readOne, snapshotOne, type OneSourceSnapshot } from './one';
+
+// Un refus peut contenir des pertes dérivées de la source : le contrôle s'applique aussi avant cette restitution.
+const readOneOutcome = (source: OneSourceSnapshot) => readOne(source).then(
+  (value) => ({ ok: true as const, value }),
+  (error: unknown) => ({ ok: false as const, error }),
+);
 
 /** L'appel initial est déjà autorisé ; une lecture externe ne prolonge pas cet accord indéfiniment. */
 type OneGuardMethod = 'documents.importFile' | 'documents.importVersion' | 'documents.previewFile' | 'documents.syncExternal';
@@ -39,8 +45,10 @@ async function syncWithOne(documents: DocumentService, params: { projectId: stri
     if (documents.isOneDocument(documentId)) {
       const candidate = documents.oneExternalSnapshot(documentId);
       if (!candidate) continue;
-      const read = await readOne(candidate.source);
+      const outcome = await readOneOutcome(candidate.source);
       await recheck();
+      if (!outcome.ok) throw outcome.error;
+      const read = outcome.value;
       out.push(documents.syncPreparedOne(candidate, read.content));
     } else {
       // Une lecture ONE précédente a pu céder le contrôle : toujours revérifier avant la suite du lot.
@@ -92,8 +100,10 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
       if (extname(p.sourcePath).toLowerCase() === '.one') {
         const recheck = afterOneRead(ctx, 'documents.importFile', p), source = snapshotOne(p.sourcePath);
         return (async () => {
-          const read = await readOne(source);
+          const outcome = await readOneOutcome(source);
           await recheck();
+          if (!outcome.ok) throw outcome.error;
+          const read = outcome.value;
           return documents.importFile(p, read.content);
         })();
       }
@@ -104,8 +114,10 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
       if (extname(p.sourcePath).toLowerCase() === '.one') {
         const recheck = afterOneRead(ctx, 'documents.importVersion', p), source = snapshotOne(p.sourcePath);
         return (async () => {
-          const read = await readOne(source);
+          const outcome = await readOneOutcome(source);
           await recheck();
+          if (!outcome.ok) throw outcome.error;
+          const read = outcome.value;
           await syncWithOne(documents, { documentId: p.documentId }, recheck);
           await recheck();
           return documents.importVersion(p, read.content);
@@ -124,8 +136,10 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
       if (extname(version.fileName).toLowerCase() !== '.one') return previewFileText(documents, p);
       const recheck = afterOneRead(ctx, 'documents.previewFile', p), source = snapshotOne(version.path, version.sha256);
       return (async () => {
-        const read = await readOne(source);
+        const outcome = await readOneOutcome(source);
         await recheck();
+        if (!outcome.ok) throw outcome.error;
+        const read = outcome.value;
         return { version: version.version, fileName: version.fileName, paragraphs: read.paragraphs, one: read.one };
       })();
     },

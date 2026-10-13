@@ -35,6 +35,7 @@ Preuves externes : `/workspace/resolution-fonc002-fonc004-2026-10-13/preuves/`, 
 - `one-docs-types-3` : typage Node et web **réussi**. `git diff --check` sans erreur.
 - Premier essai `one-docs-stockage-1` : 9 refus à l'initialisation car le contrat API `oneStatus` n'était pas encore livré ; son intégration a levé ce prérequis, sans retirer de test.
 - `one-docs-courses-3` : premier témoin de retrait de permission simulé en SQL brut ne déclenchait pas l'invalidation du cache Access. Le témoin a été corrigé pour effectuer un vrai retrait via l'API de l'administrateur, puis revenir au compte initial avant la fin de lecture ; `courses-4` prouve le refus `FORBIDDEN`, en plus des changements de session/acteur. Aucun contrôle produit n'a été affaibli.
+- Après pré-livraison : la revalidation s'applique également aux refus du lecteur avant de rendre leurs pertes structurées, puisqu'elles dérivent de la source. `one-docs-revalidation-refus-1` : **10 tests API de courses réussis**, 5 tests réels toujours filtrés ; témoin supplémentaire compte changé + rejet du lecteur → conflit, aucune restitution du diagnostic dérivé ni écriture.
 
 ## Vérifications restantes avant qualification
 
