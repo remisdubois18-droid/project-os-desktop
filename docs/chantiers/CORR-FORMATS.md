@@ -192,3 +192,6 @@ Aucun état de couverture, niveau de fidélité, preuve ou code d’import n’e
 et `git diff --check` uniquement pour cette correction descriptive ; aucun nouveau test ajouté ni
 test fonctionnel relancé. Les recettes de précision restent celles de la livraison précédente.
 Matrice à régénérer par COORD dans l’assemblage, après contre-revue A/B de ces deux fichiers.
+
+
+Moment A 13 octobre 2026 : relance FONC-002, sous-lots ONE-ENGINE, ONE-DOCS et XLSB proposés sous responsabilité FORMATS, trois branches et chemins bornés dans leurs fiches. COORD garde les contrats, catalogue, runner, packaging, licences et matrice. Aucun moteur ONE n’est réécrit. Exception MPL ciblée explicite du propriétaire, provenance et corpus réels requis ; aucune généralisation MPL. Les éditions partagées Documents index/service/conversions sont coordonnées, jamais concurrentes.

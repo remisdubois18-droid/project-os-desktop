@@ -1991,3 +1991,6 @@ sans retirer de parcours ni de contrôle de fichier.
 conservation des extensions et états réels), sept autres non sélectionnés ; `git diff --check` réussi.
 Les deux échecs Quality antérieurs restent conservés dans les traces de COORD. La recette complète
 et l’identité de la matrice régénérée seront vérifiées dans Q après intégration.
+
+
+Annonce P-6 du 13 octobre 2026 : COORD prépare l’intégration ONE et XLSB sous responsabilité FORMATS, chemins détaillés dans CORR-ONE-ENGINE, CORR-ONE-DOCS et CORR-XLSB. Les contrats publics, registre, déclarations agrégées/matrice et packaging restent exclusivement à COORD. Les autres capacités et les limites ODB/MPP restent intactes.
