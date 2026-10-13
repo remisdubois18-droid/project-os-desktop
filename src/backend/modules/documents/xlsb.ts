@@ -18,6 +18,8 @@ export const XLSB_LIMITS = Object.freeze({ sourceBytes: 5 * 1024 * 1024, expande
   outputBytes: 10 * 1024 * 1024, entries: 128, nodes: 200_000, depth: 64, sheets: 8,
   cells: 10_000, positions: 10_000, text: 1_000_000, cellText: 32_767, styles: 64, merges: 128 });
 export const XLSB_ENGINE_SHA256 = '1a0fb062ee9781b13f6687371b202aaefc53b6ce55b530c027e01f9c087b77db';
+/** Pinned in the built application, not trusted from a replaceable component manifest. */
+export const XLSB_WORKER_SHA256 = '34a684ae4bdb02211595f4e78be07ae1d68092a8443303521b05cdc3b0ded92b';
 export const XLSB_ENGINE = 'SheetJS CE 0.20.3' as const;
 export const XLSB_WARNINGS = [
   'Export de données XLSB limité : formules, plages nommées, protections et fonctions complexes refusées.',
@@ -188,7 +190,7 @@ export function inspectXlsbSource(source: Buffer, fileName: string): Counts {
   return counts;
 }
 
-const componentSchema = z.strictObject({ protocol: z.literal(1), version: z.literal('0.20.3'), license: z.literal('Apache-2.0'), engineSha256: z.literal(XLSB_ENGINE_SHA256), workerSha256: z.string().regex(/^[a-f0-9]{64}$/) });
+const componentSchema = z.strictObject({ protocol: z.literal(1), version: z.literal('0.20.3'), license: z.literal('Apache-2.0'), engineSha256: z.literal(XLSB_ENGINE_SHA256), workerSha256: z.literal(XLSB_WORKER_SHA256) });
 const countSchema = z.strictObject({ sheets: z.number().int().min(1).max(8), cells: z.number().int().min(0).max(10_000), positions: z.number().int().min(1).max(10_000), text: z.number().int().min(0).max(1_000_000), merges: z.number().int().min(0).max(128) });
 const resultSchema = z.strictObject({ protocol: z.literal(1), sourceSha256: z.string().regex(/^[a-f0-9]{64}$/), outputSha256: z.string().regex(/^[a-f0-9]{64}$/), engineVersion: z.literal('0.20.3'), size: z.number().int().min(1).max(XLSB_LIMITS.outputBytes), counts: countSchema });
 const messages: Record<string, string> = { FORMULAS: 'les formules ne sont pas conservées', ROUNDTRIP_LOSS: 'une valeur, un type ou une structure change à la relecture du XLSB', NUMERIC_LOSS: 'une valeur numérique ne peut pas être conservée', SOURCE_CHANGED: 'la source a changé', LIMIT: 'les bornes du profil sont dépassées' };
