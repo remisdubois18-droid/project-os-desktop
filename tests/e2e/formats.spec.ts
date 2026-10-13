@@ -151,14 +151,14 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   // texte enrichi (.rtf), binaires anciens par conversion (.doc, .xls, .xlsb, .ppt), formats importés comme pièce
   // (XML Word 2003, message, dessin, formule, diagramme), publication (aperçu et export PDF avec convertisseur).
   // Lot R6 : contacts (vCard) et planification (MPX, XML de projet) dans l'import ; aperçu d'un planning (Documents).
-  await expect(page.locator('.documents-formats-table tbody tr')).toHaveCount(41);
+  await expect(page.locator('.documents-formats-table tbody tr')).toHaveCount(40);
   for (const format of ['xlsx', 'ods', 'csv']) await expect(page.locator(`.documents-formats-tech tr[data-format="${format}"][data-module="views"] td[data-operation="export"]`)).toHaveText('couvert F2');
   for (const format of ['docm', 'xlsm', 'pptm', 'fodt', 'fods', 'fodp']) await expect(page.locator(`.documents-formats-tech tr[data-format="${format}"][data-module="documents"] td[data-operation="generate"]`)).toHaveText('couvert F3');
   await page.getByLabel('Famille').selectOption({ label: 'Tableur' });
   // Import CSV et XLSX, export CSV du journal (coordination, EC-45), classeur et tableur d'échange (connecteurs, M),
   // modèles de classeurs .xlsx, .xltx et .ods (documents, mission 2 du chantier L), .xlsm et .fods (mission 3), export
   // des vues en .xlsx, .ods et .csv ; .xls et .xlsb par conversion ; export .xlt ajouté après audit.
-  await expect(page.locator('.documents-formats-table tbody tr')).toHaveCount(16);
+  await expect(page.locator('.documents-formats-table tbody tr')).toHaveCount(15);
   for (const format of ['xlsx', 'xltx', 'ods']) await expect(page.locator(`.documents-formats-tech tr[data-format="${format}"][data-module="documents"] td[data-operation="generate"]`)).toHaveText('couvert F3');
   await page.getByLabel('Famille').selectOption({ label: 'Présentation' });
   // Modèles de présentations .pptx (et .potx, .ppsx) et .odp (et .otp) (documents, mission 2 du chantier L), .pptm et

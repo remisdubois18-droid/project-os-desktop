@@ -47,7 +47,6 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 | Classeur ODF à plat | `.fods` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F2] | **couvert F3** | **couvert F3** | mission 3 de L |
 | Valeurs séparées (CSV) | `.csv` | Import de projets (coordination) | **couvert F2** | **couvert F1** | sans objet | sans objet | existant |
 | Valeurs séparées (CSV) | `.csv` | Connecteurs (chantier M) | **couvert F2** | sans objet | sans objet | **couvert F2** | existant |
-| Valeurs séparées (CSV) | `.csv` | Import de projets (coordination) | **couvert F2** | **couvert F1** | sans objet | sans objet | existant |
 | Valeurs séparées (CSV) | `.csv` | Journal (coordination) | sans objet | sans objet | sans objet | **couvert F2** | existant |
 | Valeurs séparées (CSV) | `.csv` | Export des vues (chantier L) | sans objet | sans objet | sans objet | **couvert F2** | existant |
 
@@ -412,12 +411,6 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 - Importer : couvert F2 — Tableur d’échange : colonnes associées aux champs, valeurs lues et reportées dans le projet (maître par champ, conflits). — preuves : `tests/integration/connectors-formats.test.ts` (marque `formats:csv:import`)
 - Exporter : couvert F2 — Tableur d’échange écrit : séparateur, encodage et fins de ligne d’origine conservés, lignes inchangées réécrites à l’identique. — preuves : `tests/integration/connectors-formats.test.ts` (marque `formats:csv:export`)
 - Limite : Une seule table par fichier ; UTF-16 refusé (enregistrer en CSV UTF-8).
-
-### Valeurs séparées (CSV) (.csv) — Import de projets
-
-- Importer : couvert F2 — Une ligne = un objet : champs associés aux colonnes, provenance tracée, lignes en erreur jamais importées, lot annulable. — preuves : `tests/integration/imports.test.ts` (marque `formats:csv:import`)
-- Prévisualiser : couvert F1 — Aperçu sans écriture : encodage et séparateur détectés, correspondances proposées, erreurs par ligne. — preuves : `tests/integration/imports.test.ts` (marque `formats:csv:preview`)
-- Limite : Une seule table par fichier ; UTF-16 lu avec marque d’ordre des octets (« Texte Unicode ») ou sans marque quand le motif est net ; octets nuls ambigus : fichier refusé (enregistrer en CSV UTF-8).
 
 ### Valeurs séparées (CSV) (.csv) — Journal
 
