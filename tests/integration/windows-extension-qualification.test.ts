@@ -6,11 +6,13 @@ import { EventEmitter } from 'node:events';
 import { createRequire } from 'node:module';
 import { runInNewContext } from 'node:vm';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { build } from 'esbuild';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { PLATFORM_ACTIVATION, windowsChecks } from '../../src/main/extension-host/probe';
 import { bootSchema, BOOT_ALLOWED_ENVIRONMENT, type BootEvidence, caseSchema, infraSchema, INFRA_CODES, INFRA_STAGES, missingCase, nativeNotTested, NATIVE_FAILURE_CODES, qualificationVerdict, reportSchema, REQUIRED_CASES, type CaseId, type QualificationReport } from '../fixtures/extensions/windows-qualification/report';
+
+import { standardRecipeSchema } from '../fixtures/windows-qualification/protocol';
 
 const passing = (id: CaseId) => ({ id, outcome: 'PASS' as const, attempted: true, positiveControl: true, code: 'ASSERTIONS_PASSED', durationMs: 1, evidence: {} });
 function report(): QualificationReport {
@@ -172,7 +174,8 @@ describe('WIN-X4 — guards and evidence protocol (not Windows OS proof)', () =>
     expect(workflow).toContain('persist-credentials: false'); expect(workflow).toContain('contents: read');
     expect(workflow).toMatch(/cost_authorized:\s*\n(?:[^\n]*\n){0,3}\s*default: false/);
     expect(workflow).toContain('inputs.cost_authorized && inputs.source_sha == github.sha');
-    const script = readFileSync('scripts/windows/qualify-extensions.ps1', 'utf8');
+    const script = readFileSync('scripts/windows/standard-recipe.psm1', 'utf8');
+    expect(readFileSync('scripts/windows/qualify-extensions.ps1', 'utf8')).toContain('Invoke-StandardRecipe -Recipe Extensions');
     expect(script).toContain('Dictionary[string,string]'); expect(script).toContain('900000');
     expect(script).not.toMatch(/Get-ChildItem\s+Env:|GetEnvironmentVariables\(|no-sandbox|SeDebugPrivilege|VirtualAllocEx|WriteProcessMemory|CreateRemoteThread/);
     const observer = readFileSync('tests/fixtures/extensions/windows-qualification/native/inspect-token.ps1', 'utf8');
@@ -189,6 +192,14 @@ it.skipIf(process.platform !== 'win32' || !process.env.POS_WIN_X4_REPORT_PATH)('
   expect(parsed.sourceSha).toBe(execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim());
   expect(parsed.lockSha256).toBe(createHash('sha256').update(readFileSync('package-lock.json')).digest('hex'));
   expect(parsed.runtime.electron).toBe((JSON.parse(readFileSync('package.json', 'utf8')) as { devDependencies: { electron: string } }).devDependencies.electron);
+  const receiptBytes = readFileSync(join(dirname(resolve(path!)), 'standard-recipe.json')); expect(receiptBytes.byteLength).toBeLessThanOrEqual(16384);
+  const standard = standardRecipeSchema.parse(JSON.parse(receiptBytes.toString('utf8')));
+  expect(standard.sourceSha).toBe(parsed.sourceSha); expect(standard.lockSha256).toBe(parsed.lockSha256);
+  expect(standard.recipe).toBe('Extensions'); expect(standard.status).toBe('OBSERVED');
+  expect(standard.identity).toEqual({ pidMatchesLaunched: true, parentCreationTimeCompared: false });
+  expect(standard.launchedPid).toBe(parsed.cases.find(c => c.id === 'account_standard')?.evidence.pid);
+  expect(standard.jobClosed && standard.cleanupSucceeded && standard.accountRemoved && standard.recipeRootRemoved).toBe(true);
+  expect(standard.timedOut).toBe(false);
   const result = qualificationVerdict(parsed);
   expect(result.cases.filter((c) => c.outcome !== 'PASS').map((c) => `${c.id}:${c.outcome}:${c.code}`)).toEqual([]);
   expect(result.qualified).toBe(true);
