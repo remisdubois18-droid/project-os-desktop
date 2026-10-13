@@ -1,0 +1,41 @@
+﻿Vérification Project OS sur Windows — 2026-10-13 13:00:29
+Système : Microsoft Windows 10 Famille 10.0.19045
+Node : v24.21.0 · npm : 11.19.0
+Révision : fdf2c1a4 (recette-locale)
+
+=== Installation des dépendances (npm ci) ===
+-> OK (40 s)
+
+=== Contrôle des types ===
+-> OK (8 s)
+
+=== Frontières d'architecture ===
+-> OK (1 s)
+
+=== Tests unitaires et d'intégration ===
+Essais en échec (extrait, 17 lignes ; sortie complète gardée sur le poste : verification-windows-unitaires.log) :
+     × MC43-M-3 : mémoire des issues : `interrupted`, `local`, `pending` et lecture en échec relus ; `applied` et `unknown` non relus ; `refused` retiré ; la boucle est rendue entre les lectures 164635ms
+     × MC44-M-2 : espace fermé pendant le balayage de `list` : refus propre (`WORKSPACE_NOT_OPEN`), jamais une erreur interne 183824ms
+     × build-point.mjs : règle fermée, essais dans un dépôt factice uniquement (MC10-O-8 à MC17-O-5) 20018ms
+     × L20 : plus de 200 opérations : envoyées par lots de 200 au plus (le point refuse un lot plus grand) 61720ms
+     × épuisement : exécution planifiée arrêtée à la limite, la suivante a lieu ; exécution déjà en cours : échéance reportée et tracée 45141ms
+ FAIL  tests/integration/extensions-schedule.test.ts > échéances > épuisement : exécution planifiée arrêtée à la limite, la suivante a lieu ; exécution déjà en cours : échéance reportée et tracée
+Error: Test timed out in 20000ms.
+ FAIL  tests/integration/point-package.test.ts > entrée empaquetée du point > build-point.mjs : règle fermée, essais dans un dépôt factice uniquement (MC10-O-8 à MC17-O-5)
+Error: Test timed out in 20000ms.
+ FAIL  tests/integration/recordings-shares.test.ts > recordingShares.* : suites MC34 (garde-fous du §9.5, point qui fait foi, retrait hors rejeu, marge) > MC43-M-3 : mémoire des issues : `interrupted`, `local`, `pending` et lecture en échec relus ; `applied` et `unknown` non relus ; `refused` retiré ; la boucle est rendue entre les lectures
+Error: Test timed out in 60000ms.
+ FAIL  tests/integration/recordings-shares.test.ts > recordingShares.* : suites MC34 (garde-fous du §9.5, point qui fait foi, retrait hors rejeu, marge) > MC44-M-2 : espace fermé pendant le balayage de `list` : refus propre (`WORKSPACE_NOT_OPEN`), jamais une erreur interne
+Error: Test timed out in 60000ms.
+ FAIL  tests/integration/sync-relance-lk3.test.ts > tests manquants (LK3-5) > L20 : plus de 200 opérations : envoyées par lots de 200 au plus (le point refuse un lot plus grand)
+Error: Test timed out in 60000ms.
+ Test Files  4 failed | 278 passed | 5 skipped (287)
+      Tests  5 failed | 2885 passed | 72 skipped (2962)
+-> ÉCHEC : code de sortie 1
+
+=== Résumé ===
+OK     Installation des dépendances (npm ci) (40 s)
+OK     Contrôle des types (8 s)
+OK     Frontières d'architecture (1 s)
+ÉCHEC  Tests unitaires et d'intégration : code de sortie 1
+Rapport : %USERPROFILE%\ProjectOS-nuit\verification-windows.txt
