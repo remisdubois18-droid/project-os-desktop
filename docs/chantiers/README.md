@@ -152,3 +152,7 @@ Le détail, les limites et les preuves courantes sont dans docs/STATUS.md.
 
 
 13 octobre 2026 — ONE-ENGINE/ONE-DOCS/XLSB intégrés localement et qualifiés par composition Linux sur 1fb695ab, contre-revue C favorable. 4 289 tests métier et 138 parcours Electron réussis distincts ; matrice 115 opérations couvertes et 8 partielles. FORMATS reste relançable et FONC-002 partielle ; ODB/MPP conservés limités. WIN-X4 reste actif, harnais/workflow préparés mais zéro essai Windows ; dix opérations natives NOT_TESTED et arbitrage de coût en attente, FONC-004 ouverte, extensions Windows désactivées. Preuves : QUALIFICATION_RESOLUTION_COMPOSEE.json et revue-qualification-composee-finale-1fb.md dans résolution-fonc002-fonc004-2026-10-13 ; verify rouges conservés.
+
+13 octobre2026 — Relance prévue FORMATS/ONE-ENGINE Windows CLI, sept chemins
+annoncés dans CORR-ONE-ENGINE, source Q690, revue A/B attendue.
+Pas d'adoption Windows ni de nouvelle compatibilité déclarée.

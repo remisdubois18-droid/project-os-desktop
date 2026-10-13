@@ -2144,3 +2144,9 @@ Ces résultats ne valent ni diffusion ni validation des 42 UC.
 ## LIV-20261013-FONC — qualification composée Linux
 
 ONE F1 Linux et XLSB F2 partiels intégrés ; rapports et preuves dans RAPPORT_RESOLUTION_FONC.md. Backend 4 289 PASS/35 SKIP, Electron 138 PASS/2 SKIP composés après correction de l’ancienne attente ONE et identité exacte des dix bundles distribués. Les verify rouges restent conservés. FONC-002 partielle, FONC-004 ouverte : coût Windows en attente, dix opérations natives non instrumentées, aucune activation Windows. ODB/MPP conservés partiels.
+
+### LIV-20261013-ONE-WINDOWS-A-B
+
+COORD propose relance ONE-ENGINE WindowsCLI, P6septchemins annoncés dans fiche.
+Même propriétaireFORMATS ; compte/JobN, workflowCOORD, XLSBFORMATS distincts.
+Pas de nouvelle adoptionAspose ; aucune qualification ni activation anticipée.
