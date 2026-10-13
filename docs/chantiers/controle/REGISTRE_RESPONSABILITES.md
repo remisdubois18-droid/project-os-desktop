@@ -79,8 +79,8 @@ ce contrôle. Les lettres de modules de planification de `docs/ANALYSE.md` §4 n
 | CTRL | Contrôle des chevauchements | `claude/youthful-brown-6f5hvz` | `docs/chantiers/controle/FICHE.md` | clos | Intégré `11e8e3a` ; registre et procédure adoptés par COORD |
 | QA | Recette reproductible | `codex/corrections-qa` | `docs/chantiers/CORR-QA.md` | actif | QA-004, tests exacts de la fiche ; produit inchangé |
 | FORMATS | Fidélité et couverture des formats | `codex/corrections-formats` | `docs/chantiers/CORR-FORMATS.md` | actif | Transfert limité après audit ; fiche CORR-FORMATS |
-| ODB-PACK | Distribution bornée du composant ODB | `codex/corrections-odb-pack` | `docs/chantiers/CORR-ODB-PACK.md` | en développement | Sous-tâche COORD confiée à DATA, sept chemins exacts, proposition A/B avant code |
-| ODB | Tables ODB embarquées Linux | `codex/corrections-odb-linux` | `docs/chantiers/CORR-ODB.md` | en développement | Proposition A/B indépendante avant code ; runtime externe et confinement obligatoires |
+| ODB-PACK | Distribution bornée du composant ODB | `codex/corrections-odb-pack` | `docs/chantiers/CORR-ODB-PACK.md` | à intégrer | Sous-tâche COORD confiée à DATA, sept chemins exacts, proposition A/B avant code |
+| ODB | Tables ODB embarquées Linux | `codex/corrections-odb-linux` | `docs/chantiers/CORR-ODB.md` | à intégrer | Proposition A/B indépendante avant code ; runtime externe et confinement obligatoires |
 | DATA | Intégrité et récupération | `codex/corrections-access` | `docs/chantiers/CORR-DATA.md` | actif | Corrections autorisées après audit 2026-10-12 ; périmètre limité à la fiche |
 | IDENTITE | Identité et droits des copies | `codex/corrections-identite` | `docs/chantiers/CORR-IDENTITE.md` | actif | Corrections autorisées après audit 2026-10-12 ; périmètre limité à la fiche |
 | AUDIO | Arrêt média et conservation | `codex/corrections-audio` | `docs/chantiers/CORR-AUDIO.md` | actif | Corrections autorisées après audit 2026-10-12 ; périmètre limité à la fiche |
