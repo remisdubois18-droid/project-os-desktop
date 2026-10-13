@@ -160,3 +160,57 @@ Aucun runtime Base/Java tiers ni corpus de test livré. Playwright utilise
 Preuves : assemblage-verify-9, revue-moment-c-qualification-composee, paquet-linux-csv-unique-build,
 paquet-linux-csv-unique-smoke et paquet-linux-csv-unique-odb-smoke dans le dossier local
 corrections-project-os-2026-10-12. Audit original immuable, aucun push/publication.
+
+## Relance autorisée FONC-002 / FONC-004 — 13 octobre 2026
+
+Cette section actualise les limitations de la qualification précédente sans en
+modifier les preuves. L'exception de licence ONE et l'acquisition officielle
+SheetJS ont été autorisées explicitement par le propriétaire.
+
+ONE : lecteur existant onenote-parser et macros 2.0.0, révision
+fa4d7a044324af3bfe68727704a9789a08b36a3c, exception MPL-2.0 ciblée ; sources,
+correctif et mentions redistribués. Profil texte/structure F1 Linux x64 avec
+pertes explicites, original conservé, fichiers fictifs et refus qualifiés.
+Aucune qualification Microsoft OneNote ou Windows.
+
+XLSB : SheetJS CE officiel 0.20.3 Apache-2.0, hors ligne, identité contrôlée ;
+export limité F2, consentement aux pertes et refus des formules/fonctions
+non qualifiées. Quatre ouvertures indépendantes LibreOffice Linux prouvées ;
+Microsoft Excel et Windows non qualifiés.
+
+Matrice : 123 opérations, 115 couvertes, 8 partielles, aucune « à faire ».
+Les deux opérations ONE et l'export XLSB restent partiels. Les cinq autres
+opérations partielles ODB/MPP et leurs limites ne sont pas supprimées.
+FONC-002 reste donc partielle ; elle n'est pas transformée en compatibilité
+intégrale sur la seule base du sous-ensemble testé.
+
+FONC-004 reste ouverte. Le workflow manuel Windows est enregistré via PR #2,
+avec un job windows-2022 borné à 30 minutes sans nouvelle tentative. Son
+précontrôle réel Actions a ignoré le job sans allouer de runner : zéro essai
+Windows. Quota gratuit invérifiable, éventuel coût soumis à l'arbitrage du
+propriétaire. Les 27 parcours fonctionnels sont préparés, les dix tentatives
+natives restent NOT_TESTED et rendent toute qualification complète impossible
+à ce stade. La révocation/courtier doivent aussi être vérifiés réellement
+sous Windows. Aucune VM Windows 11 non administrateur disponible.
+Les extensions à code sous Windows demeurent désactivées.
+
+Le paquet Linux a794eed8 est construit, inspecté (723 empreintes de tests),
+et son inventaire de 236 fichiers est contre-vérifié sans écart. Recettes
+réelles app.isPackaged : Access/ODB/annulation/persistance puis huit étapes
+ONE/XLSB/refus/destinations/redémarrage réussies. ODB emploie l'installation
+fictive extérieure et le vrai confinement intérieur. Playwright --no-sandbox
+ne qualifie pas le sandbox Chromium de distribution. Certains glyphes CJK/emoji
+ne sont pas rendus dans cette recette alors que données/DOM/index restent
+exacts ; la cause précise de rendu n'est pas établie.
+
+La première non-régression reste conservée : 4 279 réussis, 8 échecs,
+35 ignorés. Double résolution de version corrigée ; anciennes attentes ONE
+et fixtures de packaging adaptées, sans suppression de protection ni test.
+Qualification composée Linux : 4 289 tests métier réussis / 35 ignorés sur 909e5df7 ; 137 parcours Electron réussis / 2 ignorés, puis le scénario Formats corrigé rejoué sur 1fb695ab (1 réussi), soit 138 parcours réussis distincts / 2 ignorés. Les 13 tests matrice réels passent ; typage, frontières, contrôle statique et licences finaux passent. Les dix fichiers distribués reconstruits sont identiques à ceux de 909e5df7 et du paquet qualifié ; seules trois cartes de sources non distribuées diffèrent. Le verify complet 909e5df7 reste exit 1 pour son ancienne attente ONE et n’est pas présenté comme vert.
+
+Preuves : /workspace/resolution-fonc002-fonc004-2026-10-13/preuves/ ;
+audit et livraison précédente immuables. Le brouillon cloud met à jour
+install_script/start_skill et retire les deux domaines temporaires SheetJS,
+sans application ni publication automatique. Pas de publication générale du
+code applicatif ; seules la recette CI Windows et son enregistrement ont été
+publiés dans le périmètre explicitement demandé.

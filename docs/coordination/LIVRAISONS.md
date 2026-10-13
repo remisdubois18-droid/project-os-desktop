@@ -2140,3 +2140,7 @@ Access/ODB, annulation et persistance. Preuves externes : assemblage-verify-9,
 revue-moment-c-qualification-composee, review-csv-final-constats-classes, paquet-linux-csv-unique-*.
 ONE, XLSB export et qualification Windows demeurent précisément documentés.
 Ces résultats ne valent ni diffusion ni validation des 42 UC.
+
+## LIV-20261013-FONC — qualification composée Linux
+
+ONE F1 Linux et XLSB F2 partiels intégrés ; rapports et preuves dans RAPPORT_RESOLUTION_FONC.md. Backend 4 289 PASS/35 SKIP, Electron 138 PASS/2 SKIP composés après correction de l’ancienne attente ONE et identité exacte des dix bundles distribués. Les verify rouges restent conservés. FONC-002 partielle, FONC-004 ouverte : coût Windows en attente, dix opérations natives non instrumentées, aucune activation Windows. ODB/MPP conservés partiels.
