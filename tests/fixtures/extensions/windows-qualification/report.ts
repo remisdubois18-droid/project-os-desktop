@@ -74,14 +74,7 @@ export function qualificationVerdict(value: unknown): { qualified: boolean; case
   return { qualified: cases.every((c) => c.outcome === 'PASS'), cases };
 }
 
-export const tokenSchema = z.object({
-  pid: z.number().int().positive(), created: z.string().regex(/^\d{1,20}$/), token: z.string().regex(/^[0-9a-f:]{1,128}$/),
-  integrity: z.number().int().nonnegative(), restricted: z.boolean(), elevated: z.boolean(), admin: z.boolean(),
-  inJob: z.boolean(), appContainer: z.boolean(), restrictedSids: z.number().int().nonnegative(),
-  dynamicCode: z.number().int().nonnegative(), signaturePolicy: z.number().int().nonnegative(),
-  childPolicy: z.number().int().nonnegative(), cfg: z.number().int().nonnegative(),
-}).strict();
-export type NativeToken = z.infer<typeof tokenSchema>;
+export { tokenSchema, type NativeToken } from '../../windows-qualification/protocol';
 /** Native execution is deliberately outside the permitted implementation scope. */
 export const NATIVE_EXECUTION_AVAILABLE = false;
 export function nativeNotTested(): CaseResult[] {

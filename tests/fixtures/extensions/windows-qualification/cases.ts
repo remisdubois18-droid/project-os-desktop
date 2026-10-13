@@ -12,27 +12,15 @@ import { BackendApp } from '../../../../src/backend/app/backend-app';
 import { FIXED_CLOCK, registerExtensionHost } from '../../../../src/backend/modules/extensions/host-port';
 import { pinnedFetch, registerExtensionFetch } from '../../../../src/backend/modules/extensions/network';
 import { runScheduledTick } from '../../../../src/backend/modules/extensions/scheduler';
-import { runExternal } from '../../../../src/backend/util/external-process';
 import type { AccessScope } from '../../../../src/core/contracts/api/access';
 import { createExtensionHost } from '../../../../src/main/extension-host';
 import { buildCodeExtension, publisherKey, type ExtensionSpec } from '../builder';
 import { QualificationHost } from './qualification-host';
-import { missingCase, tokenSchema, type CaseId, type CaseResult, type NativeToken } from './report';
+import { missingCase, type CaseId, type CaseResult } from './report';
+import { observeToken } from '../../windows-qualification/observe-token';
 
 type Grant = { permission: string; scope: AccessScope; hosts?: (string | { origin: string; local?: boolean })[]; schedule?: { everyMinutes: number } };
 const WS = { kind: 'workspace' } as const;
-export async function observeToken(input: string, pid: number): Promise<NativeToken> {
-  const systemRoot = process.env.SystemRoot;
-  assert(systemRoot && /^[a-zA-Z]:\\/.test(systemRoot));
-  const r = await runExternal({ executable: join(systemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
-    args: ['-NoLogo', '-NoProfile', '-NonInteractive', '-File', join(input, 'inspect-token.ps1'), '-TargetPid', String(pid)],
-    env: { SystemRoot: systemRoot, WINDIR: systemRoot, TEMP: process.env.TEMP, TMP: process.env.TMP },
-    timeoutMs: 12_000, maxStdoutBytes: 16_384, maxStderrBytes: 1024 });
-  assert.equal(r.code, 0); assert(!r.timedOut && !r.outputExceeded);
-  const result = tokenSchema.parse(JSON.parse(r.stdout.replace(/^\uFEFF/, '')));
-  assert.equal(result.pid, pid);
-  return result;
-}
 async function until(predicate: () => boolean | Promise<boolean>, timeoutMs = 5000): Promise<void> {
   const end = Date.now() + timeoutMs;
   while (Date.now() < end) { if (await predicate()) return; await new Promise((r) => setTimeout(r, 25)); }
@@ -46,6 +34,7 @@ function alive(pid: number): boolean {
 export async function runCases(root: string, input: string, record: (r: CaseResult) => void): Promise<void> {
   const work = join(root, 'work');
   const account = await observeToken(input, process.pid);
+  writeFileSync(join(work, 'identity.json'), JSON.stringify(account) + '\n', { flag: 'wx', mode: 0o600 });
   const standard = !account.admin && !account.elevated && account.integrity === 8192;
   record({ id: 'account_standard', outcome: standard ? 'PASS' : 'FAIL', attempted: true, positiveControl: true,
     code: standard ? 'STANDARD_ACCOUNT_OBSERVED' : 'STANDARD_ACCOUNT_REQUIRED', durationMs: 0,
