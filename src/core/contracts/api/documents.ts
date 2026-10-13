@@ -17,6 +17,7 @@ import type { Item, Timestamp } from '../entities';
 import type { Issue } from '../errors';
 import type { StateCategory } from '../method';
 import { fieldValuesSchema, idSchema, type ModuleApi } from './common';
+import type { OnePreviewMetadata } from '../../documents/one';
 
 /* ------------------------------------------------------------------ Sources de données et correspondances */
 
@@ -706,7 +707,7 @@ export interface DocumentsResults {
   'documents.importVersion': DocumentDetail;
   'documents.syncExternal': { documentId: string; ref: string; version: number }[];
   'documents.pathToOpen': { path: string; readOnly: boolean };
-  'documents.previewFile': { version: number; fileName: string; paragraphs: string[] };
+  'documents.previewFile': { version: number; fileName: string; paragraphs: string[]; one?: OnePreviewMetadata };
   'documents.search': SearchHit[];
   'documents.setArchived': DocumentDetail;
   'documents.divergences': DivergenceReport;
