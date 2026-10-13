@@ -2,7 +2,7 @@
 
 - **Branche** : `codex/resolution-one-engine`
 - **UC** : UC-23 à UC-28
-- **État** : actif ; moment A du 13 octobre 2026
+- **État** : intégré localement ; qualification composée Linux sur 1fb695ab et revue C indépendante favorable le 13 octobre 2026 ; sous-ensemble partiel, FORMATS relançable
 - **Responsable fonctionnel** : FORMATS, sous-lot délégué borné ; COORD conserve l’intégration et les interfaces communes
 - **Base** : d5d20c1a, corrections intégrées
 - **Autorisation** : arbitrages explicites du propriétaire, 13 octobre 2026 ; preuve externe AUTORISATIONS.json. Aucun coût supplémentaire ni affaiblissement du sandbox autorisé.
