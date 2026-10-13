@@ -110,8 +110,16 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   const mainOdt = page.locator('.documents-formats-table tr[data-format="odt"][data-module="documents"]');
   await expect(mainOdt.locator('td[data-operation="generate"]')).toHaveText('pris en charge');
   await expect(page.locator('.documents-formats-table tr[data-format="doc"] td[data-operation="import"]')).toHaveText('pris en charge avec convertisseur');
-  await expect(page.locator('.documents-formats-table tr[data-format="one"] td[data-operation="import"]')).toHaveText('à faire');
+  const oneLimit = 'Sections textuelles ONE sur Linux x64 avec lecteur préparé et sonde concluante ; Windows et ONEPKG non qualifiés.';
+  const oneImport = page.locator('.documents-formats-table tr[data-format="one"][data-module="documents"] td[data-operation="import"]');
+  await expect(oneImport.locator('.badge')).toHaveText('partiellement pris en charge');
+  await expect(oneImport.locator('.small')).toHaveText(oneLimit);
+  const xlsbLimit = 'Petits XLSX/XLTX sans formules : 8 feuilles, 10 000 cellules/positions et 1 million de caractères au plus ; fonctions complexes et structures non conservées refusées, présentation approchée.';
+  const xlsbExport = page.locator('.documents-formats-table tr[data-format="xlsb"][data-module="documents"] td[data-operation="export"]');
+  await expect(xlsbExport.locator('.badge')).toHaveText('partiellement pris en charge');
+  await expect(xlsbExport.locator('.small')).toHaveText(xlsbLimit);
   await expect(page.locator('.documents-formats-table').getByText(/couvert F\d/u)).toHaveCount(0);
+  await expect(main).not.toContainText(/\bF[123]\b/u);
   // Détails techniques : repliés ; module, responsable, lot et fidélité.
   const details = page.locator('.documents-formats-details').first();
   await expect(details.locator('.documents-formats-tech')).toBeHidden();
@@ -124,7 +132,8 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   const odt = page.locator('.documents-formats-tech tr[data-format="odt"][data-module="documents"]');
   for (const op of ['import', 'generate', 'export']) await expect(odt.locator(`td[data-operation="${op}"]`)).toHaveText('couvert F3');
   await expect(odt.locator('td[data-operation="preview"]')).toHaveText('couvert F1');
-  await expect(page.locator('.documents-formats-tech tr[data-format="one"] td[data-operation="import"]')).toHaveText('à faire (cible F1)');
+  await expect(page.locator('.documents-formats-tech tr[data-format="one"][data-module="documents"] td[data-operation="import"]')).toHaveText(`partiel F1 — ${oneLimit}`);
+  await expect(page.locator('.documents-formats-tech tr[data-format="xlsb"][data-module="documents"] td[data-operation="export"]')).toHaveText(`partiel F2 — ${xlsbLimit}`);
   // Mission 4 (FMT-6) : formats importés comme pièce, texte lu.
   await expect(page.locator('.documents-formats-tech tr[data-format="wordxml"] td[data-operation="preview"]')).toHaveText('couvert F1');
   // Mission 4 : texte enrichi natif ; binaires anciens par conversion (convertisseur facultatif).
