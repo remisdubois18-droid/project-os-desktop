@@ -201,3 +201,16 @@ adoption ni redistribution nouvelle ; hashes fixtures et preuves historiques
 indépendantes Linux préservés. N seul possède compte/Job, COORD seul workflow
 et intégration. Négatif Job incompatible séparé soumis à B avant toute édition.
 Aucune qualification Windows avant exécution réelle et revue C.
+
+## COORD — annonce P6 workflow ONE Windows, moment B
+
+COORD réserve exclusivement `.github/workflows/qualification-one-windows.yml`
+pour la première compilation et les diagnostics natifs réels, sans attendre
+le port de compte standard. Workflow manuel seul, un job windows-2022 au plus
+30minutes, source SHA exact, coût/quota contrôlé selon autorisation antérieure,
+actions/Node fixés, core.autocrlf=false avant checkout, npmci verrouillé.
+Appels fixes prepare-windows.ps1 puis qualify-windows.mjs ; collecte seulement
+JSON bornés/canoniques, sans build.log ni dump/profil/environnement.
+Le compte runner administrateur est explicite : ni qualification non-admin
+ni adoption Windows ni négatifJob déduits. Résultat INCOMPLETE reste nonnul.
+Aucun second C#, aucune automaticité. Revue B avant création, C avant GitHub.
