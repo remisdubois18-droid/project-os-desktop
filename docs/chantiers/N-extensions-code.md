@@ -2767,3 +2767,6 @@ d’extension corrompu. COORD reprend de façon bornée `src/backend/modules/ext
 les lectures de portée dans `service.ts` et `broker.ts`, et `tests/integration/extensions-code.test.ts`.
 Réutiliser `accessScopeSchema` : une portée illisible devient explicitement un accord inerte, affiché comme tel ;
 aucun droit n’est accordé, les octets corrompus restent inchangés. Tests de refus/révocation requis.
+
+
+Moment A 13 octobre 2026 : sous-lot WIN-X4, qualification Windows en runners temporaires, chemins proposés dans CORR-WIN-X4. L’autorisation du propriétaire couvre préparation et lancement, pas un coût supplémentaire ni une activation avant preuve. Aucun changement du sandbox produit avant revue B ; courtier et restrictions ne sont jamais affaiblis pour une recette.
