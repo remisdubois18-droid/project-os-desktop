@@ -46,7 +46,40 @@ manifeste auto-réécrit ne peut pas qualifier un composant à l'exécution. Cet
 exception juridique ne constitue aucune preuve de compatibilité ONE : les
 capacités sont documentées séparément dans `docs/formats/LECTEUR_ONE.md`.
 
-Tout le code applicatif est regroupé par esbuild/Vite : l'application installée ne contient **aucun** `node_modules`.
+### SheetJS Community Edition : export XLSB local
+
+Version officielle 0.20.3, Apache-2.0, sans dépendances runtime npm. Source
+<https://git.sheetjs.com/sheetjs/sheetjs.git>, tag `v0.20.3`, objet de tag
+`f30a4dfd4c994f2c1ce57f6cb0281917bca76e7f`, commit
+`8a7cfd47bde8258c0d91df6a737bf0136699cdf8`. Le tag n'est pas signé.
+La provenance repose sur le transport HTTPS officiel avec vérification TLS
+et les empreintes figées, sans affirmation de signature cryptographique.
+Le CDN a refusé le téléchargement dans cette session ; la récupération réelle
+provient de Git officiel, vers lequel renvoie le README GitHub de SheetJS.
+
+La distribution `xlsx.mjs` est conservée intacte (SHA-256
+`1a0fb062ee9781b13f6687371b202aaefc53b6ce55b530c027e01f9c087b77db`),
+avec LICENSE (SHA-256
+`4d2a38ac35cda06a555c84074a819d413339cd3691b822cae50f8f322fe01f64`),
+avis SheetJS et provenance. Aucun fichier NOTICE racine n'existe dans ce tag.
+La passerelle `worker.mjs` est un fichier Project OS distinct, pas une modification
+de SheetJS ; son identité est également figée dans le code et le contrôleur de paquet.
+`node scripts/sheetjs/prepare.mjs` prépare `build/sheetjs` hors ligne à partir des
+sources locales vérifiées. Les six fichiers préparés sont livrés dans
+`resources/sheetjs`, sans cache de téléchargement ni besoin réseau à l'utilisation.
+
+Apache-2.0 permet l'intégration commerciale propriétaire sous réserve de conserver
+le texte de licence, les notices pertinentes et les indications de modifications
+éventuelles. Les copies amont intactes conservent leurs mentions ; leurs espaces
+et sauts de ligne d'origine ne sont pas corrigés au détriment des empreintes.
+La compatibilité et les pertes sont établies séparément : profil XLSX/XLTX borné,
+formules refusées, contrôles de valeurs et structures, ouverture LibreOffice réelle,
+aucune qualification Excel déduite de la licence.
+
+### Autres composants
+
+Le code applicatif est regroupé par esbuild/Vite. Les composants optionnels natifs
+et de transcription conservent leurs ressources et notices propres décrites ci-dessous.
 
 | Composant | Version | Licence | Rôle | Revue |
 |---|---|---|---|---|
