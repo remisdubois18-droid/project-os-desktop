@@ -1,7 +1,7 @@
 // Build-time identity of the optional ONE component. Runtime never accepts a pin from the environment.
 import { build } from 'esbuild';
 import { createHash } from 'node:crypto';
-import { lstatSync, readFileSync, readdirSync } from 'node:fs';
+import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -18,11 +18,22 @@ async function schema() {
 }
 
 function regularBytes(file, max) {
-  const st = lstatSync(file);
-  if (!st.isFile() || st.isSymbolicLink() || st.size < 1 || st.size > max) throw new Error('ONE : fichier ordinaire de taille bornée attendu.');
-  const bytes = readFileSync(file);
-  if (bytes.length !== st.size) throw new Error('ONE : fichier modifié pendant la vérification.');
-  return bytes;
+  // Bounds apply to the opened descriptor, including under concurrent path replacement.
+  const fd = openSync(file, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0) | (constants.O_NOFOLLOW ?? 0));
+  try {
+    const st = fstatSync(fd);
+    if (!st.isFile() || st.size < 1 || st.size > max) throw new Error('ONE : fichier ordinaire de taille bornée attendu.');
+    const bytes = Buffer.alloc(Math.min(st.size + 1, max + 1));
+    let count = 0;
+    while (count < bytes.length) {
+      const n = readSync(fd, bytes, count, bytes.length - count, null);
+      if (!n) break;
+      count += n;
+    }
+    const after = fstatSync(fd);
+    if (count !== st.size || after.size !== st.size || after.mtimeMs !== st.mtimeMs) throw new Error('ONE : fichier modifié pendant la vérification.');
+    return bytes.subarray(0, count);
+  } finally { closeSync(fd); }
 }
 
 export async function inspectOneComponent(directory, expectedManifestSha256) {
