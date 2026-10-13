@@ -2002,3 +2002,9 @@ office-export.ts déjà réservés. ONE-DOCS garde index/service ; XLSB garde so
 moteur autonome. Aucun chemin attribué simultanément. Revue B de principe
 favorable avant ces adaptations ; la couverture dépendra des preuves réelles.
 
+
+## Reprise ciblée du 13 octobre 2026 — P-6 et revue B
+
+FORMATS / ONE-ENGINE reprend exclusivement tests/unit/formats-pieces.test.ts et tests/integration/formats-pieces.test.ts : lecteur ONE asynchrone distinct, faux ONE refusé sans stockage, assertion de résolution unique intacte. COORD reprend tests/unit/formats-tiers.test.ts : deux ressources précises avec destinations et filtres fermés. COORD adapte seulement signature optionnelle et const resolved dans src/backend/modules/documents/conversions.ts ; DOCS conserve la ligne appelante index.
+
+Revue B indépendante favorable sur ce découpage ; première non-régression : 4 279 réussis, 8 échecs, 35 ignorés, preuves conservées. Aucun test actif pendant cette édition.

@@ -620,3 +620,9 @@ d'environnement ne fournit d'identité à l'exécution. Aucun comportement rése
 hébergement ou administration du point n'est modifié. Revue B préalable favorable
 sur ce périmètre ; composant absent = indisponible, manifeste présent invalide = échec.
 
+
+## Reprise ciblée du 13 octobre 2026 — P-6 et revue B
+
+COORD reprend tests/integration/point-package.test.ts : copie des trois scripts réels build-point.mjs, one-manifest-pins.mjs et licences-lib.mjs dans les dépôts fictifs. Toutes les assertions de cibles interdites et conservation du dépôt restent actives.
+
+Revue B indépendante favorable sur ce découpage ; première non-régression : 4 279 réussis, 8 échecs, 35 ignorés, preuves conservées. Aucun test actif pendant cette édition.
