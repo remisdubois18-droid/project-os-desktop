@@ -131,7 +131,7 @@ test('QA-03 écran des formats : la limite affichée pour l’import CSV est coh
   await createWorkspace(page, s, 'Espace formats UTF16');
   await nav(page).getByRole('button', { name: 'Formats pris en charge', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Formats pris en charge', exact: true })).toBeVisible();
-  const details = page.locator('details.content-review').filter({ hasText: 'Aperçu sans écriture : encodage et séparateur détectés' });
+  const details = page.locator('details.content-review').filter({ has: page.locator('summary').filter({ hasText: 'Valeurs séparées (CSV)' }) }).filter({ hasText: 'Aperçu sans écriture : encodage et séparateur détectés' });
   await expect(details).toHaveCount(1);
   await details.locator('summary').click();
   await expect(details).toBeVisible();
