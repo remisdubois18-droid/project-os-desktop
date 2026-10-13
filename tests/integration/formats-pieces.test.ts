@@ -59,13 +59,38 @@ describe.each(CASES)('$file importé comme pièce', (k) => {
 });
 
 describe('aperçu d’un fichier de document', () => {
-  it('format d’un adaptateur (texte relu) ; format non lu (.one) : importé comme pièce, aperçu refusé avec une explication ; .vsd sans convertisseur : refus « à faire sur ce poste » (R-44)', async () => {
+  it('faux ONE : import refusé sans objet, version, index ni écriture de pièce', async () => {
+    const existing = await app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: join(CORPUS_DIR, 'texte/note.docx'), title: 'Note existante' });
+    const versionsBefore = app.requireSession().db.all('SELECT * FROM document_versions ORDER BY id');
+    const documentsBefore = await app.call('documents.list', { projectId });
+    const indexBefore = await app.call('documents.search', { projectId, query: 'Objectif' });
+    expect(indexBefore.map((hit) => hit.document.item.id)).toEqual([existing.item.id]);
+    const files = join(app.requireSession().info.directory, 'files', 'documents');
+    const treeBefore = readdirSync(files, { recursive: true }).sort();
+    const versionBytes = readFileSync(existing.versions[0]!.absolutePath);
+    const workingBytes = readFileSync(existing.workingPath!);
+    const one = join(env.root, 'notes.one');
+    const fake = Buffer.concat([Buffer.from([0xe4, 0x52, 0x5c, 0x7b, 0x8c, 0xd8, 0xa7, 0x4d]), Buffer.from('marqueur-ONE-refuse')]);
+    writeFileSync(one, fake);
+    const status = await app.call('documents.oneStatus', { refresh: true });
+    if (process.platform === 'linux' && process.arch === 'x64') expect(status.available, status.message).toBe(true);
+    await expect(app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: one, title: 'Bloc-notes refusé' })).rejects.toMatchObject({
+      code: 'UNSUPPORTED',
+      details: { one: { reason: status.available ? 'UNREADABLE_OR_UNSUPPORTED_SECTION' : status.reason } },
+    });
+    expect(await app.call('documents.list', { projectId })).toEqual(documentsBefore);
+    expect(app.requireSession().db.all('SELECT * FROM document_versions ORDER BY id')).toEqual(versionsBefore);
+    expect(await app.call('documents.search', { projectId, query: 'Objectif' })).toEqual(indexBefore);
+    expect(await app.call('documents.search', { projectId, query: 'marqueur-ONE-refuse' })).toEqual([]);
+    expect(readdirSync(files, { recursive: true }).sort()).toEqual(treeBefore);
+    expect(readFileSync(existing.versions[0]!.absolutePath)).toEqual(versionBytes);
+    expect(readFileSync(existing.workingPath!)).toEqual(workingBytes);
+    expect(readFileSync(one)).toEqual(fake);
+  });
+
+  it('format d’un adaptateur (texte relu) ; .vsd sans convertisseur : refus « à faire sur ce poste » (R-44)', async () => {
     const docx = await app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: join(CORPUS_DIR, 'texte/note.docx'), title: 'Note' });
     expect((await app.call('documents.previewFile', { documentId: docx.item.id })).paragraphs.join('\n')).toContain('Objectif : {{objectif}}');
-    const one = join(env.root, 'notes.one');
-    writeFileSync(one, Buffer.from([0xe4, 0x52, 0x5c, 0x7b, 0x8c, 0xd8, 0xa7, 0x4d]));
-    const notebook = await app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: one, title: 'Bloc-notes' });
-    await expect(app.call('documents.previewFile', { documentId: notebook.item.id })).rejects.toMatchObject({ code: 'UNSUPPORTED', message: expect.stringMatching(/^Aperçu indisponible : le format de « .*\.one » n’est pas lu par Project OS/u) });
     // `.vsd` : texte lu par conversion seulement (LibreOffice Draw) ; sans convertisseur sur le poste : refus expliqué.
     const vsd = join(env.root, 'schema.vsd');
     writeFileSync(vsd, readFileSync(join(TIERS_DIR, 'Visio11TextFieldsWithUnits.vsd')));
