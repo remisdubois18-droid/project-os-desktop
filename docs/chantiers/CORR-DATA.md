@@ -4,6 +4,7 @@
 - **UC** : UC-02, UC-03, UC-06, UC-16, UC-27
 - **État** : actif, moment A du 12 octobre 2026
 - **Mission** : corriger ARCH-001, ARCH-002, ARCH-003, ARCH-004 du registre d’audit indépendant, demande explicite du propriétaire après audit.
+- **Intégration locale** : compléments de cette fiche intégrés dans 88be8801 le 13 octobre 2026 ; qualification composée favorable, preuves/QUALIFICATION_COMPOSEE.json et revue-moment-c-qualification-composee.md (dossier corrections-project-os-2026-10-12). Chantier actif, relançable ; limites ONE/XLSB/Windows et ODB partiel maintenues.
 
 ## Fichiers attribués (seuls modifiables)
 
