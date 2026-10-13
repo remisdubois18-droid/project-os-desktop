@@ -1,0 +1,83 @@
+name: Qualification ONE Windows CLI (manual diagnostic)
+
+# COORD alone dispatches. Administrator diagnostics never qualify the standard-account product.
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Exact reviewed 40-character source commit (must match workflow ref)
+        required: true
+        type: string
+      cost_authorized:
+        description: COORD verified included quota OR execution is explicitly authorized
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qualification-one-windows
+  cancel-in-progress: false
+
+jobs:
+  diagnose:
+    if: ${{ inputs.cost_authorized && inputs.source_sha == github.sha }}
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - name: Preserve verified source bytes
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Checkout reviewed source without persisted credentials
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.source_sha }}
+          persist-credentials: false
+          fetch-depth: 1
+          submodules: false
+          lfs: false
+      - name: Node runtime
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.19.0'
+          check-latest: false
+      - name: Install locked test dependencies
+        timeout-minutes: 9
+        shell: pwsh
+        run: |
+          npm.cmd ci --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify official toolchain and compile offline sources
+        timeout-minutes: 12
+        shell: pwsh
+        env:
+          REVIEWED_SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          $work = Join-Path $env:RUNNER_TEMP 'project-os-one-native-work'
+          $evidence = Join-Path $env:RUNNER_TEMP 'project-os-one-preparation'
+          ./scripts/one/prepare-windows.ps1 -WorkDirectory $work -EvidenceDirectory $evidence -SourceSha $env:REVIEWED_SOURCE_SHA
+          exit $LASTEXITCODE
+      - name: Exercise real native limits without claiming standard-account qualification
+        timeout-minutes: 6
+        shell: pwsh
+        run: |
+          $work = Join-Path $env:RUNNER_TEMP 'project-os-one-native-work'
+          $preparation = Join-Path $env:RUNNER_TEMP 'project-os-one-preparation/preparation.json'
+          $evidence = Join-Path $env:RUNNER_TEMP 'project-os-one-native-evidence'
+          node scripts/one/qualify-windows.mjs --work (Join-Path $work 'build') --component (Join-Path $work 'component') --preparation $preparation --evidence $evidence
+          exit $LASTEXITCODE
+      - name: Preserve only closed bounded synthetic evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: one-windows-${{ github.sha }}-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/project-os-one-preparation/preparation.json
+            ${{ runner.temp }}/project-os-one-native-evidence/qualification.json
+          if-no-files-found: warn
+          retention-days: 3
+          include-hidden-files: false
