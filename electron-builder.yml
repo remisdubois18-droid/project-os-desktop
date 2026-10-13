@@ -91,6 +91,6 @@ linux:
   # The Linux reader is qualified separately; no Linux binary is shipped in Windows packages.
   extraResources:
     - from: build/one/linux-x64
-      to: one
+      to: one/linux-x64
       filter:
         - '**/*'
