@@ -2008,3 +2008,25 @@ favorable avant ces adaptations ; la couverture dépendra des preuves réelles.
 FORMATS / ONE-ENGINE reprend exclusivement tests/unit/formats-pieces.test.ts et tests/integration/formats-pieces.test.ts : lecteur ONE asynchrone distinct, faux ONE refusé sans stockage, assertion de résolution unique intacte. COORD reprend tests/unit/formats-tiers.test.ts : deux ressources précises avec destinations et filtres fermés. COORD adapte seulement signature optionnelle et const resolved dans src/backend/modules/documents/conversions.ts ; DOCS conserve la ligne appelante index.
 
 Revue B indépendante favorable sur ce découpage ; première non-régression : 4 279 réussis, 8 échecs, 35 ignorés, preuves conservées. Aucun test actif pendant cette édition.
+
+
+## Annonce P-6 — reprise minimale E2E Formats et en-tête, 13 octobre 2026
+
+Attribution temporaire FORMATS / ONE-ENGINE, dans le clone distinct basé sur Q909e5df7,
+limitée aux trois chemins exacts suivants, sans édition produit avant verdict B définitif :
+
+- `tests/e2e/formats.spec.ts` : corriger les deux anciennes attentes ONE pour la prise
+  en charge partielle F1 et ses limites ; vérifier XLSB partiel F2 dans le scénario ODT
+  complet existant, sans export simulé ; conserver ODB/MPP, les 31 formats et la séparation
+  du tableau principal et des précisions techniques.
+- `src/core/formats/matrix.ts` : une seule phrase de `renderMatrixMarkdown`, sur
+  l'absence de qualification Microsoft/Windows, sans nier les preuves LibreOffice Linux.
+- `docs/formats/MATRICE.md` : régénération uniquement par les 13 tests existants,
+  avec composants réels et runtime ODB isolé ; aucune édition manuelle.
+
+Aucun état, lecteur, protection, marque de preuve ou autre déclaration n'est modifié.
+La responsabilité COORD du registre et du packaging reste inchangée ; COORD conserve
+`docs/formats/LECTEUR_ONE.md` après son annonce DOCS. Q demeure immuable pendant sa
+suite globale. Annonce et résultat sont livrés séparément ; types, matrice et E2E ciblé
+précèdent la revue C indépendante et toute intégration. Les 15 constats historiques
+restent classifiés sans nouveau constat de résolution par cette reprise.
