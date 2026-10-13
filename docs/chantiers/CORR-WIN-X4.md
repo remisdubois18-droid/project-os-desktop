@@ -2,12 +2,12 @@
 
 - **Branche** : `codex/resolution-windows-x4`
 - **UC** : UC-38
-- **État** : prévu ; moment A du 13 octobre 2026
+- **État** : actif ; moment A du 13 octobre 2026
 - **Responsable fonctionnel** : N, sous-lot de qualification ; COORD conserve l’intégration et les interfaces communes
 - **Base** : d5d20c1a, corrections intégrées
 - **Autorisation** : arbitrages explicites du propriétaire, 13 octobre 2026 ; preuve externe AUTORISATIONS.json. Aucun coût supplémentaire ni affaiblissement du sandbox autorisé.
 
-## Fichiers proposés, non attribués avant revue A
+## Fichiers attribués après revue A/B
 
 - `scripts/windows/qualify-extensions.ps1`
 - `tests/fixtures/extensions/windows-qualification/**`

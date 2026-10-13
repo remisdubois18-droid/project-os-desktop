@@ -2,12 +2,12 @@
 
 - **Branche** : `codex/resolution-one-docs`
 - **UC** : UC-23 à UC-28
-- **État** : prévu ; moment A du 13 octobre 2026
+- **État** : actif ; moment A du 13 octobre 2026
 - **Responsable fonctionnel** : FORMATS, sous-lot délégué borné ; COORD conserve l’intégration et les interfaces communes
 - **Base** : d5d20c1a, corrections intégrées
 - **Autorisation** : arbitrages explicites du propriétaire, 13 octobre 2026 ; preuve externe AUTORISATIONS.json. Aucun coût supplémentaire ni affaiblissement du sandbox autorisé.
 
-## Fichiers proposés, non attribués avant revue A
+## Fichiers attribués après revue A/B
 
 - `src/backend/modules/documents/one.ts`
 - `src/backend/modules/documents/service.ts`
@@ -16,6 +16,8 @@
 - `tests/unit/documents-one.test.ts`
 - `tests/integration/documents-one.test.ts`
 - `tests/e2e/documents-one.spec.ts`
+- `docs/formats/LECTEUR_ONE.md`
+- `docs/chantiers/CORR-ONE-DOCS.md`
 
 ## Interfaces et exclusions
 
