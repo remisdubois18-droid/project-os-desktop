@@ -37,9 +37,17 @@ Preuves externes : `/workspace/resolution-fonc002-fonc004-2026-10-13/preuves/`, 
 - `one-docs-courses-3` : premier témoin de retrait de permission simulé en SQL brut ne déclenchait pas l'invalidation du cache Access. Le témoin a été corrigé pour effectuer un vrai retrait via l'API de l'administrateur, puis revenir au compte initial avant la fin de lecture ; `courses-4` prouve le refus `FORBIDDEN`, en plus des changements de session/acteur. Aucun contrôle produit n'a été affaibli.
 - Après pré-livraison : la revalidation s'applique également aux refus du lecteur avant de rendre leurs pertes structurées, puisqu'elles dérivent de la source. `one-docs-revalidation-refus-1` : **10 tests API de courses réussis**, 5 tests réels toujours filtrés ; témoin supplémentaire compte changé + rejet du lecteur → conflit, aucune restitution du diagnostic dérivé ni écriture.
 
-## Vérifications restantes avant qualification
+## Vérification avec le moteur réel
 
-Composant/corpus ENGINE final et manifeste qualifié ; cinq tests API réels (multipage, tableaux, corruption, encre refusée, nouvelle version/synchronisation), parcours Electron réel (import du dossier, erreur visible, pages/pertes, recherche et relance), contre-revue et assemblage COORD. La matrice et les compteurs de formats restent inchangés. Windows n'est pas qualifié.
+- ENGINE `0de8c738` repris séparément (local `ff1df42a`), puis copie autorisée du seul artefact ignoré `build/one/linux-x64`. Manifeste SHA-256 `431ccfeece3697eba6843a65610972b3054d547d74240c9b6e87ca82ef3a25a5`, binaire `c99c7eb8d652559533d69d536e4d47ab3641e51c3e400131aef090852029b875`, identiques aux empreintes livrées.
+- `one-docs-reel-api-1` : **39/39 réussis**, sans filtrage ni saut sur Linux x64 : 24 unitaires et 15 intégrations, dont cinq avec le moteur réel (multipage Unicode, ordre des cellules du tableau, source tronquée, encre refusée, synchronisation puis nouvelle version). Index, pertes, recherche, réouverture, conservation des sources et des anciennes versions vérifiés.
+- `one-docs-reel-build-1` : build application/point **réussi**, empreinte canonique du manifeste intégrée par le port COORD.
+- `one-docs-reel-electron-3` : **1/1 parcours réel réussi**. Import de dossier : un document créé et un fichier tronqué refusé ; pages/pertes visibles, HTML affiché comme texte, recherche, octets originaux exacts et relance. Capture examinée et copiée dans les preuves : `one-docs-reel-pages-pertes.png`.
+- Les passages Electron `-1` et `-2` ont échoué sur les sélecteurs du test (nom accessible « Dossier » inclut l'indication obligatoire ; deux boutons « Fermer »). Seuls les sélecteurs ont été corrigés ; les assertions métier sont conservées, logs et répertoires de traces initiaux préservés. Aucune modification produit n'a été nécessaire après `b755dde4` pour les essais réels.
+- `one-docs-types-4` : Node/web réussis après revalidation des diagnostics ; les 59 régressions Documents de la pré-livraison n'ont aucune modification produit ultérieure hors cette revalidation contrôlée.
+- Vérification finale après les deux sélecteurs et la documentation : `one-docs-types-5` (Node/web) et `one-docs-boundaries-2` **réussis**, `git diff --check` sans erreur.
+
+Restent la contre-revue et l'assemblage COORD. La matrice et les compteurs de formats restent inchangés dans ce lot. Le corpus synthétique ne prouve pas toutes les variantes OneNote ; Windows n'est pas qualifié. Les quotas natifs, licences et lecture indépendante du corpus sont prouvés dans ENGINE ; leur distribution finale reste à COORD.
 
 ## Interfaces et exclusions
 
