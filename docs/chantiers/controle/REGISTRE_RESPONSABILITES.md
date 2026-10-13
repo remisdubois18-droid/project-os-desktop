@@ -89,6 +89,7 @@ ce contrôle. Les lettres de modules de planification de `docs/ANALYSE.md` §4 n
 
 | Id | UC | Fonction | Responsable | Branche | État | Fichiers ou interfaces | Preuve |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| TECH.one-contrats | UC-23 à UC-28 | Interfaces ONE, stdin borné et distribution/licences communes | COORD | `codex/resolution-fonc002-fonc004-2026-10-13` | prévu | Adaptations communes exactes annoncées dans CORR-FORMATS ; aucune reprise parallèle par sous-lots | Moment A/B avant code ; runner et contrats uniques |
 | FMT.one-composant | UC-23 à UC-28 | Lecteur ONE MPL ciblé, composant borné, sources et corpus fictif | FORMATS | `codex/resolution-one-engine` | prévu | Sous-lot ONE-ENGINE, chemins exacts de CORR-ONE-ENGINE ; aucune interface commune | Autorisation ciblée du 13 octobre 2026 ; exception A3 acquise, moment A à examiner |
 | FMT.one-documents | UC-23 à UC-28 | Original ONE conservé et aperçu texte F1 avec pertes | FORMATS | `codex/resolution-one-docs` | prévu | Sous-lot ONE-DOCS, chemins exacts de CORR-ONE-DOCS ; aucune édition concurrente XLSB | Adoption conditionnée au lecteur et corpus réels, moment A à examiner |
 | FMT.xlsb-export | UC-23 à UC-28 | Export XLSB officiel local, provenance et pertes | FORMATS | `codex/resolution-xlsb` | prévu | Sous-lot XLSB, chemins exacts de CORR-XLSB ; index/service adaptés exclusivement par COORD ou ONE-DOCS | SheetJS officiel Apache-2.0 figé ; moment A à examiner |
