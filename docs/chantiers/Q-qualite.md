@@ -767,3 +767,5 @@ tests/e2e/imports.spec.ts (ancien H clos), une dans tests/qualite/import-utf16.s
 (Q). Revue A/B favorable avant édition, aucun ancien périmètre relancé.
 Source et tests backend inchangés ; reprises de la suite Electron et des cinq
 cas UTF-16 distinctes du verify9 rouge conservé.
+
+13 octobre 2026 — COORD : QA-03 UTF-16 vise désormais le bloc de limites CSV par son résumé ; la phrase commune seule correspond à deux blocs de formats. Assertions de cardinalité, visibilité et absence de « UTF-16 refusé » conservées. Aucun code produit modifié.
