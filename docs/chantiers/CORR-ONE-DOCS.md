@@ -66,3 +66,7 @@ Revue B indépendante favorable sur ce découpage ; première non-régression : 
 ## Actualisation documentaire COORD — P-6, 13 octobre 2026
 
 COORD reprend uniquement docs/formats/LECTEUR_ONE.md pour actualiser le statut ancien en attente à partir des revues et du vrai paquet. Aucune modification du lecteur ni de sa couverture. Revue indépendante favorable.
+
+## Actualisation P-10 par COORD — P-6, 13 octobre 2026
+
+COORD reprend uniquement l’état documentaire de cette fiche et les lignes correspondantes du registre/README : intégration locale qualifiée sur 1fb695ab, revue indépendante composée favorable. Aucun changement de code, de responsable ni de couverture. FORMATS reste relançable, FONC-002 partielle ; WIN-X4 reste actif et non qualifié.

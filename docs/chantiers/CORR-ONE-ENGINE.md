@@ -176,3 +176,7 @@ La responsabilité COORD du registre et du packaging reste inchangée ; COORD co
 suite globale. Annonce et résultat sont livrés séparément ; types, matrice et E2E ciblé
 précèdent la revue C indépendante et toute intégration. Les 15 constats historiques
 restent classifiés sans nouveau constat de résolution par cette reprise.
+
+## Actualisation P-10 par COORD — P-6, 13 octobre 2026
+
+COORD reprend uniquement l’état documentaire de cette fiche et les lignes correspondantes du registre/README : intégration locale qualifiée sur 1fb695ab, revue indépendante composée favorable. Aucun changement de code, de responsable ni de couverture. FORMATS reste relançable, FONC-002 partielle ; WIN-X4 reste actif et non qualifié.
