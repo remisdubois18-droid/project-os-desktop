@@ -67,6 +67,7 @@ jobs:
             ${{ runner.temp }}/project-os-x4-evidence/cleanup.json
             ${{ runner.temp }}/project-os-x4-evidence/infra-error.json
             ${{ runner.temp }}/project-os-x4-evidence/boot.json
+            ${{ runner.temp }}/project-os-x4-evidence/standard-recipe.json
           if-no-files-found: warn
           retention-days: 3
           include-hidden-files: false

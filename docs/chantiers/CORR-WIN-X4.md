@@ -158,3 +158,8 @@ Ce diagnostic fermé permet lecture via les journaux Actions déjà accessibles
 sans hôte d'artefact supplémentaire, aux prochains essais causalement justifiés.
 Extraction/Extensions libres après verdictB ; Forms/One raccordements attendent
 contrats/inventaires exacts, aucune mise en œuvre simulée.
+
+COORD annonce P6 le seul ajout standard-recipe.json à la liste exacte
+de l'upload de .github/workflows/qualification-extensions-windows.yml.
+Reçu partagé strict≤16Kio, pas identity.json brut ; déclencheur/permissions/
+SHA/budget inchangés. Revue C avec le module b0c2c46a avant publication.
