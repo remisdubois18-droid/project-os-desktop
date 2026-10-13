@@ -148,3 +148,9 @@ Livraison locale seulement, sans push. API Documents, Electron, packaging et
 campagne globale relèvent des lots DATA/COORD et de la contre-revue avant intégration.
 La présente fiche ne déclare ni adoption globale, ni couverture ONE sans composant,
 ni qualification Windows, ni résolution de tous les formats par ce seul lecteur.
+
+## Reprise ciblée du 13 octobre 2026 — P-6 et revue B
+
+Attribution FORMATS : tests/unit/formats-pieces.test.ts et tests/integration/formats-pieces.test.ts seulement pour les anciennes attentes ONE. Aucun lecteur synchrone fictif ; refus initial et absence de données après échec. Résolution unique conservée.
+
+Revue B indépendante favorable sur ce découpage ; première non-régression : 4 279 réussis, 8 échecs, 35 ignorés, preuves conservées. Aucun test actif pendant cette édition.
