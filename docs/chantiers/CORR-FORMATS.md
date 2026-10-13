@@ -196,6 +196,13 @@ Matrice à régénérer par COORD dans l’assemblage, après contre-revue A/B d
 
 Moment A 13 octobre 2026 : relance FONC-002, sous-lots ONE-ENGINE, ONE-DOCS et XLSB proposés sous responsabilité FORMATS, trois branches et chemins bornés dans leurs fiches. COORD garde les contrats, catalogue, runner, packaging, licences et matrice. Aucun moteur ONE n’est réécrit. Exception MPL ciblée explicite du propriétaire, provenance et corpus réels requis ; aucune généralisation MPL. Les éditions partagées Documents index/service/conversions sont coordonnées, jamais concurrentes.
 
+13 octobre 2026 — Déclaration ONE après corpus/API/Electron concluants et revue C :
+COORD reprend seulement src/core/formats/pieces.ts et src/core/formats/inventory.ts
+pour une prise en charge partielle explicite (sections textuelles, Linux x64 avec
+composant préparé). Ni Windows, ni ONEPKG, ni images/pièces jointes rendues, ni
+fidélité complète ne sont annoncés. Matrice régénérée après assemblage ; ODB/MPP
+restent partiels. XLSB garde sa déclaration partielle sous son attribution.
+
 13 octobre 2026 — Extension COORD annoncée avant édition : scripts/build.mjs,
 scripts/build-point.mjs et nouveau scripts/one-manifest-pins.mjs figent les empreintes
 des manifestes ONE dans le programme construit. src/core/documents/office-exports.ts
