@@ -38,7 +38,7 @@ test('ONE réel : import de dossier, refus, pages et pertes visibles, original e
     await page.getByRole('button', { name: 'Carnets du projet' }).first().click();
     await page.getByRole('tab', { name: 'Imports', exact: true }).click();
     await page.getByRole('button', { name: 'Importer des documents…' }).click();
-    await page.getByLabel('Dossier', { exact: true }).fill(directory);
+    await page.getByRole('textbox', { name: /^Dossier/ }).fill(directory);
     await page.getByRole('button', { name: 'Lister les fichiers' }).click();
     await expect(page.getByLabel('Importer Carnet fictif.one')).toBeChecked();
     await page.getByRole('button', { name: 'Importer 2 documents' }).click();
@@ -57,7 +57,7 @@ test('ONE réel : import de dossier, refus, pages et pertes visibles, original e
     await expect(dialog.locator('.documents-preview script')).toHaveCount(0);
     await expect(dialog.getByRole('list', { name: 'Limites de la lecture OneNote' })).toContainText('Mise en forme du texte non reproduite');
     await shot(page, 'one-docs-pages-pertes');
-    await dialog.getByRole('button', { name: 'Fermer', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Fermer', exact: true }).first().click();
     await page.getByLabel('Rechercher (titre, statut, texte)').fill('日本語');
     await expect(page.locator('.documents-row')).toHaveCount(1);
     const docs = await api<{ item: { id: string } }[]>(page, 'documents.list', { projectId: project.id });
