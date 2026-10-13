@@ -6,11 +6,14 @@ import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
 import { openCfb } from '../../../core/documents/cfb';
 import { OFFICE_EXPORTS } from '../../../core/documents/office-exports';
+import { readBoundedFile } from '../../util/bounded-file';
+import { sha256 } from '../../util/hash';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import type { ModuleContext } from '../types';
 import { convertFile, converterFamilyOf, requireConverter } from './converter';
 import { readerFor } from './readers';
 import type { DocumentService } from './service';
+import { exportXlsbValues, XLSB_LIMITS } from './xlsb';
 
 export async function exportOfficeFile(ctx: ModuleContext, d: DocumentService, p: ApiParams<'documents.exportOfficeFile'>): Promise<ApiResult<'documents.exportOfficeFile'>> {
   const session = ctx.requireSession();
@@ -19,6 +22,28 @@ export async function exportOfficeFile(ctx: ModuleContext, d: DocumentService, p
   const v = d.versionFile(p.documentId, p.versionId);
   const format = OFFICE_EXPORTS[p.format];
   if (converterFamilyOf(v.fileName) !== format.family) throw new PosError('UNSUPPORTED', `Export ${format.label} : le document source n’appartient pas à cette famille de formats.`);
+  if (p.format === 'xlsb') {
+    if (p.acknowledgeLosses !== true) throw new PosError('VALIDATION', 'Confirmez les limites de l’export XLSB avant de choisir sa destination. Rien n’a été écrit.');
+    const actorId = session.actor.id;
+    const source = readBoundedFile(v.path, XLSB_LIMITS.sourceBytes, 'La version source XLSB', { noFollow: true, checkMtime: true });
+    const result = await exportXlsbValues({ source, fileName: v.fileName });
+    const requireCurrentSession = () => {
+      if (session.isClosed || ctx.requireSession() !== session || session.actor.id !== actorId) throw new PosError('FORBIDDEN', 'L’espace ou le compte a changé pendant l’export XLSB. Rien n’a été écrit.');
+    };
+    requireCurrentSession();
+    await ctx.app.checkAccess('documents.exportOfficeFile', p);
+    requireCurrentSession();
+    const current = d.versionFile(p.documentId, p.versionId);
+    if (current.version !== v.version || current.path !== v.path || current.fileName !== v.fileName ||
+      sha256(source) !== result.sourceSha256 ||
+      sha256(readBoundedFile(current.path, XLSB_LIMITS.sourceBytes, 'La version source XLSB', { noFollow: true, checkMtime: true })) !== result.sourceSha256) {
+      throw new PosError('CONFLICT', 'La version source a changé pendant l’export XLSB. Rien n’a été écrit.');
+    }
+    // Revalidate the chosen destination after the asynchronous conversion, then publish synchronously.
+    const currentTarget = prepareExportTarget(p.targetPath, { workspaceDir: session.info.directory, overwrite: p.overwrite, what: 'Le document exporté', example: `C:\\Users\\vous\\Documents\\document.xlsb` });
+    const written = writeExportFile(currentTarget, result.bytes, 'Le classeur XLSB n’a pas pu être écrit à cet emplacement.');
+    return { ...written, version: v.version, converter: result.engine, warnings: result.warnings };
+  }
   const sameDrawing = format.family === 'drawing' && extname(v.fileName).toLowerCase() === `.${p.format}`;
   const converter = sameDrawing ? null : await requireConverter(format.family, `Export ${format.label}`);
   const bytes = converter ? await convertFile(converter.path, v.path, format.filter, `Export ${format.label}`) : readFileSync(v.path);

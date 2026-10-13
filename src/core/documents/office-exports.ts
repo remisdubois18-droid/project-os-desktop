@@ -9,6 +9,7 @@ export const OFFICE_EXPORTS: Readonly<Record<OfficeExportFormat, { family: Conve
   dot: { family: 'text', label: 'Modèle Word 97–2003 (.dot)', filter: 'dot:MS Word 97 Vorlage', stream: 'WordDocument' },
   xls: { family: 'spreadsheet', label: 'Excel 97–2003 (.xls)', filter: 'xls:MS Excel 97', stream: 'Workbook' },
   xlt: { family: 'spreadsheet', label: 'Modèle Excel 97–2003 (.xlt)', filter: 'xlt:MS Excel 97 Vorlage/Template', stream: 'Workbook' },
+  xlsb: { family: 'spreadsheet', label: 'Classeur Excel binaire (.xlsb) — export de données limité', filter: '' },
   ppt: { family: 'presentation', label: 'PowerPoint 97–2003 (.ppt)', filter: 'ppt:MS PowerPoint 97', stream: 'PowerPoint Document' },
   pot: { family: 'presentation', label: 'Modèle PowerPoint 97–2003 (.pot)', filter: 'pot:MS PowerPoint 97 Vorlage', stream: 'PowerPoint Document' },
   pps: { family: 'presentation', label: 'Diaporama PowerPoint 97–2003 (.pps)', filter: 'pps:MS PowerPoint 97 AutoPlay', stream: 'PowerPoint Document' },
@@ -23,5 +24,6 @@ export function officeExportsFor(fileName: string): OfficeExportFormat[] {
     : /^(xlsx?|xltx?|xlsm|xltm|xlsb|ods|ots|fods)$/.test(ext) ? 'spreadsheet'
       : /^(pptx?|potx?|ppsx?|pptm|potm|odp|otp|fodp)$/.test(ext) ? 'presentation'
         : /^(odg|otg|fodg|vsdx?|pub)$/.test(ext) ? 'drawing' : null;
-  return (Object.keys(OFFICE_EXPORTS) as OfficeExportFormat[]).filter((key) => OFFICE_EXPORTS[key].family === family);
+  return (Object.keys(OFFICE_EXPORTS) as OfficeExportFormat[]).filter((key) => OFFICE_EXPORTS[key].family === family &&
+    (key !== 'xlsb' || ext === 'xlsx' || ext === 'xltx'));
 }
