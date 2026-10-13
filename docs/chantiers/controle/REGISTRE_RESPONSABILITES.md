@@ -409,3 +409,5 @@ aucun chantier actif ne modifie ces chemins. Diagnostic explicite et révocation
 de `src/backend/sync-server/server.ts`, retrait dès 413 et après fermeture du flux.
 La responsabilité UC42.point-synchronisation reste à K ; aucune seconde attribution
 du fichier. QA conserve `tests/integration/sync-flux.test.ts`. Revue A/B requise.
+
+| TECH.recette-standard | transversal | Compte standard, Job durée de vie et reçu partagé des recettes Windows | N | `codex/resolution-windows-x4` | prévu | Huit chemins exacts CORR-WIN-X4, seul lanceur C# ; consommateurs FORMATS/ONE | Proposition B4, revue B attendue ; pas de qualification Windows |

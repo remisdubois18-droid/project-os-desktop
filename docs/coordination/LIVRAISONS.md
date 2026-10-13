@@ -2148,3 +2148,10 @@ recette/test de CORR-WIN-X4 ; COORD seul ajoute boot.json dans le workflow, sans
 Proposition conservée sous qualification-complete-2026-10-13/preuves ;
 édition conditionnée au verdict indépendant A/B. FORMATS et IDENTITE restent
 consommateurs du port du lanceur unique, sans deuxième implémentation C#.
+
+### LIV-20261013-STANDARD-RECIPE-B
+
+COORD annonce P6 et propose huit chemins à N pour extraction pure du lanceur
+standard unique. FORMATS et ONE consomment son port, pas de second C#.
+ONE entry/config attendent contrat exact ; UInegative est un lot séparé.
+Revue B avant édition, C avant publication. Workflow/publication COORD seuls.
