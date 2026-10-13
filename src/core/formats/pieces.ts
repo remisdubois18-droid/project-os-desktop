@@ -25,6 +25,25 @@ function piece(format: string, what: string, preview: string, limits: string[], 
 }
 
 export const PIECES_FORMATS: readonly FormatDeclaration[] = [
+  {
+    format: 'one', module: 'documents',
+    operations: {
+      import: { state: 'covered', fidelity: 1,
+        partial: 'Sections textuelles ONE sur Linux x64 avec lecteur préparé et sonde concluante ; Windows et ONEPKG non qualifiés.',
+        proofs: ['tests/integration/documents-one.test.ts'],
+        detail: 'pages Unicode et tableau fictifs lus par le moteur existant audité, original binaire conservé à l’identique, texte indexé et versions contrôlées ; aucune lecture silencieusement vide' },
+      preview: { state: 'covered', fidelity: 1,
+        partial: 'Texte des pages seulement sur Linux x64 avec lecteur préparé ; mise en forme et pièces jointes non rendues.',
+        proofs: ['tests/integration/documents-one.test.ts'],
+        detail: 'paragraphes par page, ordre et niveaux conservés ; tableau aplati avec perte annoncée, texte échappé dans l’interface ; contenu non pris en charge refusé sans aperçu tronqué' },
+    },
+    limits: [PIECE_LIMIT,
+      'Lecteur onenote_parser 2.0.0 sous exception MPL ciblée, révision/source/notice/binaire épinglés ; processus séparé sans accès FileSystem du parseur, entrée par octets. Quotas natifs Linux vérifiés et sonde réelle exigée ; ce n’est pas une garantie de sandbox OS universel.',
+      'Source de 16 Mio au plus, 256 pages, 10 000 blocs, 1 Mio de texte, profondeur 64 et 100 000 nœuds ; limites dépassées, corruption, contenu inconnu, encre, mathématiques ou avertissement : refus atomique, original et versions préservés.',
+      'Qualification sur corpus binaire fictif généré : Unicode, pages/niveaux, tableau réel et refus encre/inconnu/avertissement. Lectures indépendantes de quatre témoins ; ouverture dans Microsoft OneNote non vérifiée. Les autres codes de pertes prévus ne sont pas des capacités qualifiées sans témoin réel.',
+      'Aucune édition, génération, export dérivé, extraction de pièce jointe ni activation de lien. Mise en forme réduite au texte et pertes visibles. Windows et ONEPKG non qualifiés ; composant absent/altéré ou sonde échouée : lecture indisponible avec explication.',
+    ],
+  },
   piece('wordxml', 'document XML Word 2003 (racine `w:wordDocument`)', 'texte des paragraphes du corps (tabulations et sauts de ligne compris)', [
     'Un fichier `.xml` qui n’est ni un document Word 2003 ni un XML de projet (MSPDI, lu comme planning) est refusé à l’aperçu avec une explication (importé sans texte cherchable).',
   ]),
