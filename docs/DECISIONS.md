@@ -72,3 +72,11 @@ copie ; elles ne contiennent aucune règle Exempleville.
 
 Voir [Questions ouvertes](OPEN_QUESTIONS.md). Toute nouvelle décision doit préciser sa date, sa motivation, ses conséquences et les alternatives examinées. Une proposition technique n'est pas validée par sa simple présence dans ce dépôt.
 
+
+
+## Arbitrages ciblés du propriétaire — 13 octobre 2026
+
+- **R-FONC002-ONE** : exception A3 exclusivement pour le lecteur ONE audité onenote_parser et onenote_parser_macros 2.0.0, révision fa4d7a044324af3bfe68727704a9789a08b36a3c, MPL-2.0. Provenance, graphe, notices et accès aux sources couvertes correspondantes obligatoires ; redistribution dans un Larger Work propriétaire à examiner sous MPL3.3 sans extension globale aux composants MPL. Compatibilité réelle et corpus fictif redistribuable requis avant adoption et déclaration de capacité. Moteur existant repris, pas de réécriture sans justification documentée.
+- **R-FONC002-XLSB** : source officielle SheetJS CE Apache-2.0 figée et vérifiée, droits réseau temporaires git.sheetjs.com/cdn.sheetjs.com, intégration locale hors ligne, tests réels et pertes documentées. Aucun vieux npm vulnérable ni miroir tiers non vérifié.
+- **R-FONC004-WINDOWS** : préparation et lancement de GitHub Actions Windows temporaires pour X4 autorisés pour cette campagne ; remplace exclusivement l’interdiction historique Actions H-06/R-10 dans cette portée. Sentinelles fictives et tentatives réelles d’accès aux fichiers, réseau, processus, secrets, permissions, révocation et courtier. Aucun sandbox affaibli ; win32 reste inactive avant qualification complète, VM11 non administrateur complémentaire si nécessaire. Aucun coût supplémentaire autorisé sans arbitrage nouveau ; refus API de lecture facturation ne prouve pas la gratuité.
+- **Clôture** : preuves, matrice, inventaire de licences et FONC-002/004 ne changent qu’après vérifications concluantes. ODB et MPP restent explicitement partiels. Poursuite sans nouvelle sollicitation, sauf sécurité/licence/coût supplémentaire.
