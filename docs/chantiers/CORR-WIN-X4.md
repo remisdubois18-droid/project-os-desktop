@@ -82,3 +82,24 @@ Les journaux immuables sont sous `/workspace/resolution-fonc002-fonc004-2026-10-
 - `win-x4-official-action-pins.md` : existence des références officielles des trois actions et de Node 24.19.0 vérifiée par lectures publiques ; ce n’est pas un audit exhaustif de leur code.
 
 Campagne finale du 13 octobre : `win-x4-final-types` (Node/Web), `win-x4-final-protocol` (8 réussis, 1 OS ignoré), `win-x4-final-powershell` (analyse/compilation seulement), `win-x4-final-boundaries`, `win-x4-final-overlaps` (aucun chevauchement trouvé) et `win-x4-final-artifacts` (YAML, 16 sorties `dist/` sans marqueur de recette, produit/dépendances inchangés) ont tous terminé avec le code 0. Le rapport externe conserve les commandes exactes. Aucun résultat Linux ne doit être présenté comme une qualification OS Windows.
+
+## Relance du 13 octobre 2026 — diagnostics fermés, moment A/B et P-6
+
+COORD attribue au sous-lot WIN-X4 les trois chemins exacts déjà sous N :
+- scripts/windows/qualify-extensions.ps1
+- tests/fixtures/extensions/windows-qualification/report.ts
+- tests/integration/windows-extension-qualification.test.ts
+
+Mission limitée : étape enum et code fermé, éventuellement erreur Win32
+numérique issue des seuls appels propres au lanceur ; aucune exception brute,
+commande, mot de passe ou valeur d’environnement publiée. Détection des
+échecs secondaires de nettoyage sans modifier ses actions ni son lookup.
+Le run Actions 38393403157 a échoué (exit1 à la recette) ; cause inconnue
+tant que l’artefact/logs ne sont pas récupérés. Résultats des 27 parcours
+inconnus, dix opérations natives toujours NOT_TESTED, aucune activation.
+Proposition et preuves : qualification-windows-actions-2026-10-13 ; avis B
+technique favorable, verdict définitif attendu après contrôle indépendant.
+Aucun push ni autre dispatch par le sous-lot. COORD conserve les fiches et GitHub.
+
+L’autorisation du propriétaire couvre les essais déjà demandés ; cette
+limite relève de l’instrumentation et des preuves techniques manquantes.
