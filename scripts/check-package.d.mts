@@ -9,6 +9,8 @@ export function readAsarHeader(path: string): { header: { files?: Record<string,
 export function listAsar(path: string): { root: string[]; files: AsarFile[] };
 export function testFingerprints(testsDir: string): Map<string, string>;
 export function inspectUnpacked(dir: string, prints: Map<string, string>): string[];
+export function inspectFormatResources(dir: string): Promise<string[]>;
+export function inspectSheetjsComponent(dir: string, required?: boolean): string[];
 /** Répertoire du composant Access ; absence permise sauf required=true. */
 export function inspectAccessComponent(dir: string, required?: boolean): string[];
 /** Ressources ODB ; source=true lit la passerelle canonique sous scripts/odb, absence permise sauf required=true. */
