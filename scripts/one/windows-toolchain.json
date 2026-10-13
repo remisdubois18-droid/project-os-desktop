@@ -1,0 +1,36 @@
+{
+  "schema": "project-os-one-windows-toolchain/1",
+  "release": "1.90.0",
+  "date": "2025-09-18",
+  "triple": "x86_64-pc-windows-msvc",
+  "rustc": "rustc 1.90.0 (1159e78c4 2025-09-14)",
+  "cargo": "cargo 1.90.0 (840b83a10 2025-07-30)",
+  "channelSha256": "489c19f20d331765ab2835661eb546de90f6446a107a8db83045e7371e45cae2",
+  "stdlibNoticeSha256": "025c0dd1236493fcd5b6386b68453852e6528722bd5f8dce5949e94d225e7a60",
+  "archives": [
+    {
+      "name": "rustc",
+      "url": "https://static.rust-lang.org/dist/2025-09-18/rustc-1.90.0-x86_64-pc-windows-msvc.tar.xz",
+      "sha256": "a18b3912905f154c34a7572954dda9e9849ac6411a1e02fa390bf742f918fbcb",
+      "bytes": 79909984,
+      "archiveRoot": "rustc-1.90.0-x86_64-pc-windows-msvc",
+      "component": "rustc"
+    },
+    {
+      "name": "cargo",
+      "url": "https://static.rust-lang.org/dist/2025-09-18/cargo-1.90.0-x86_64-pc-windows-msvc.tar.xz",
+      "sha256": "a238d6a87cb0935e4f1bf0b4d093cbac3833d2f8b04413417bb622779669bec5",
+      "bytes": 9749472,
+      "archiveRoot": "cargo-1.90.0-x86_64-pc-windows-msvc",
+      "component": "cargo"
+    },
+    {
+      "name": "rust-std",
+      "url": "https://static.rust-lang.org/dist/2025-09-18/rust-std-1.90.0-x86_64-pc-windows-msvc.tar.xz",
+      "sha256": "3b8c22f81c93c7e914369433430792bd6c06403806ae25b0b95f3cfc540a8b48",
+      "bytes": 21696816,
+      "archiveRoot": "rust-std-1.90.0-x86_64-pc-windows-msvc",
+      "component": "rust-std-x86_64-pc-windows-msvc"
+    }
+  ]
+}
