@@ -130,14 +130,15 @@ export const oneComponentManifestSchema = z.strictObject({
     triple: z.string().min(1).max(100), qualified: z.boolean(),
   }),
   files: z.array(z.strictObject({
-    path: z.string().min(1).max(300).refine((path) => !path.includes('\\') && !path.startsWith('/') &&
-      path.split('/').every((part) => part !== '' && part !== '.' && part !== '..') && !path.includes(':') && !path.includes('\0')),
+    path: z.string().min(1).max(300).refine((path) => path.split('/').every((part) =>
+      /^(?!\.{1,2}$)[A-Za-z0-9._-]+$/.test(part) && !part.endsWith('.') &&
+      !/^(con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?$/i.test(part))),
     sha256: z.string().regex(/^[a-f0-9]{64}$/), bytes: z.number().int().min(1).max(128 * 1024 * 1024),
     role: z.enum(['binary', 'probe', 'probe-expected', 'license', 'source', 'patch']),
   })).min(5).max(1_000),
 }).superRefine((manifest, ctx) => {
   const paths = manifest.files.map((file) => file.path);
-  if (new Set(paths).size !== paths.length) ctx.addIssue({ code: 'custom', message: 'Chemin de composant dupliqué.', path: ['files'] });
+  if (new Set(paths.map((path) => path.toLowerCase())).size !== paths.length) ctx.addIssue({ code: 'custom', message: 'Chemin de composant dupliqué ou alias de casse.', path: ['files'] });
   for (const role of ['binary', 'probe', 'probe-expected'] as const) {
     if (manifest.files.filter((file) => file.role === role).length !== 1) ctx.addIssue({ code: 'custom', message: 'Entrée de composant obligatoire absente ou dupliquée.', path: ['files'] });
   }
