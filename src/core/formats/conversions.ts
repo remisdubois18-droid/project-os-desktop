@@ -2,7 +2,7 @@
  * Formats traités par le module Documents au moyen du convertisseur facultatif du poste (mission 4 de L ; FMT-4 et
  * FMT-5 ; ADR-L3-2). Déclarations à part des adaptateurs (`documents.ts`) : aucune n'a d'adaptateur propre ; chaque
  * opération couverte l'est « avec convertisseur » (`converter: true`), prouvée par un convertisseur simulé et par le
- * comportement sans convertisseur.
+ * comportement sans convertisseur. Exception : l’export XLSB emploie le moteur local SheetJS figé, sans LibreOffice.
  */
 import type { FormatDeclaration } from './types';
 
@@ -74,11 +74,20 @@ function legacy(format: string, label: string, target: string, suite: string, ge
       import: { ...common, fidelity: 2, detail: `${label} importé comme modèle ou document par conversion en .${target} (copie isolée ; le fichier converti est contrôlé par l’adaptateur .${target} comme un fichier importé : budget de nœuds, contenu actif, métadonnées) ; trace « Converti depuis … par LibreOffice x.y : relisez la mise en forme » dans la description du modèle ou la note de version` },
       preview: { ...common, fidelity: 1, detail: `aperçu du fichier converti (texte, comme pour .${target})` },
       ...(format !== 'xlsb' ? { export: { ...common, proofs: ['tests/integration/formats-office-export.test.ts'], fidelity: 2 as const, detail: `version de document exportée en ${label} par le convertisseur facultatif, famille et structure du fichier produit contrôlées ; destination hors de l’espace, source et versions conservées` } } : {}),
+      ...(format === 'xlsb' ? { export: { state: 'covered' as const, fidelity: 2 as const, proofs: ['tests/unit/documents-xlsb.test.ts'],
+        partial: 'Petits XLSX/XLTX sans formules : 8 feuilles, 10 000 cellules/positions et 1 million de caractères au plus ; fonctions complexes et structures non conservées refusées, présentation approchée.',
+        detail: 'export dérivé XLSB par SheetJS CE 0.20.3 officiel local Apache-2.0, sans convertisseur Office : valeurs/types/positions, noms/ordre/visibilité des feuilles, fusions et formats numériques du profil conservés ; retour contrôlé, pertes de présentation confirmées avant écriture ; origine et versions conservées',
+      } } : {}),
       ...(generate ? { generate: { ...common, fidelity: 2, detail: `génération d’un document .${target} à partir du modèle converti (jamais un fichier binaire ${suite})` } } : {}),
     },
     limits: [
-      ...CONVERSION_LIMITS,
-      `Le fichier d’origine n’est pas conservé dans l’espace (seul le fichier converti l’est). ${format === 'xlsb' ? 'Export XLSB à faire : LibreOffice ne propose pas de filtre d’écriture XLSB.' : 'Export binaire dérivé par LibreOffice : mise en forme et fonctions avancées à relire dans le fichier produit ; ouverture dans Microsoft Office non vérifiée.'}`,
+      ...(format === 'xlsb' ? CONVERSION_LIMITS.map(limit => `Import/aperçu XLSB uniquement : ${limit}`) : CONVERSION_LIMITS),
+      `À l’import, le fichier d’origine n’est pas conservé dans l’espace (seul le fichier converti l’est). ${format === 'xlsb' ? 'L’export XLSB conserve sa source XLSX/XLTX et produit une copie dérivée avec le moteur local livré ; LibreOffice ne propose pas de filtre d’écriture XLSB.' : 'Export binaire dérivé par LibreOffice : mise en forme et fonctions avancées à relire dans le fichier produit ; ouverture dans Microsoft Office non vérifiée.'}`,
+      ...(format === 'xlsb' ? [
+        'Export : source de 5 Mio / ZIP décompressé de 20 Mio au plus ; données bornées avant moteur, processus séparé, délai de 30 s et résultat de 10 Mio au plus. Tas V8 limité à 256 Mio, pas de quota RAM OS revendiqué. Composant absent ou altéré, formule même avec cache, plage nommée, protection, cellule hors borne, nombre altéré ou sortie incohérente : refus sans écriture.',
+        'Présentation non fidèle : polices/couleurs, dimensions, mise en page, vues et hyperliens retirés ; métadonnées remplacées. Styles nommés, commentaires, dessins, connexions, contrôles, filtres et lignes/colonnes masquées ou groupées refusés. F2 s’applique uniquement à la structure du profil accepté, sans prétention Excel complète.',
+        'Validation de retour par le même moteur SheetJS, distincte de la preuve externe : ouvertures LibreOfficeDev 26.8 sous Linux de sources et XLSB produits, comparaison indépendante XML des valeurs/types/adresses/feuilles/fusions et dates 1900/1904 (tests/integration/documents-xlsb.test.ts ; ignoré si LibreOffice absent). Aucune recette Microsoft Excel ou Windows revendiquée.',
+      ] : []),
       'Import d’un document (et non d’un modèle) : la trace de la conversion n’est pas écrite sur sa première version (champ de note absent de `documents.importFile`).',
     ],
   };
