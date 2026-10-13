@@ -1,6 +1,8 @@
 import * as fs from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { buildSync } from 'esbuild';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readBoundedFile } from '../../src/backend/util/bounded-file';
 
@@ -36,4 +38,16 @@ describe('lecture FD bornée partagée', () => {
     }) as typeof fs.readSync);
     expect(readBoundedFile(path, 5).toString()).toBe('exact');
   });
+  it.skipIf(process.platform === 'win32')('refuse un FIFO sans bloquer avant le contrôle fstat', () => {
+    const { root } = source(); const fifo = join(root, 'fifo');
+    expect(spawnSync('mkfifo', [fifo]).status).toBe(0);
+    const baseline = spawnSync(process.execPath, ['-e', "const fs=require('node:fs'); fs.writeSync(1,'before-open'); fs.openSync(process.argv[1], 'r')", fifo], { timeout: 1000 });
+    expect(baseline.stdout.toString()).toBe('before-open');
+    expect(baseline.error).toMatchObject({ code: 'ETIMEDOUT' });
+    const compiled = join(root, 'bounded.cjs');
+    fs.writeFileSync(compiled, buildSync({ entryPoints: [resolve('src/backend/util/bounded-file.ts')], bundle: true, platform: 'node', format: 'cjs', write: false }).outputFiles[0]!.contents);
+    const checked = spawnSync(process.execPath, ['-e', "try { require(process.argv[1]).readBoundedFile(process.argv[2], 10); process.exitCode=1; } catch(e) { console.log(e.code); }", compiled, fifo], { timeout: 5000, encoding: 'utf8' });
+    expect(checked.error).toBeUndefined(); expect(checked.status).toBe(0); expect(checked.stdout.trim()).toBe('UNSUPPORTED');
+  });
+
 });
