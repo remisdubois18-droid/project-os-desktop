@@ -200,7 +200,9 @@ describe('entrée empaquetée du point', () => {
       writeFileSync(join(fake, '.git', 'garder'), 'x');
       writeFileSync(join(fake, 'garder.txt'), 'x');
       writeFileSync(join(fake, 'package.json'), readFileSync('package.json'));
-      writeFileSync(join(fake, 'scripts', 'build-point.mjs'), readFileSync(join('scripts', 'build-point.mjs')));
+      for (const script of ['build-point.mjs', 'one-manifest-pins.mjs', 'licences-lib.mjs']) {
+        writeFileSync(join(fake, 'scripts', script), readFileSync(join('scripts', script)));
+      }
       symlinkSync(join(process.cwd(), 'node_modules'), join(fake, 'node_modules'));
       cpSync(join(process.cwd(), 'src'), join(fake, 'src'), { recursive: true });
       return fake;

@@ -4,7 +4,7 @@
  * format d'Electron (en-tête JSON, données à la suite), dossier dépaqueté factice.
  */
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -65,7 +65,17 @@ function unpacked(tree: Tree, loose: Record<string, Buffer> = {}): string {
   return dir;
 }
 
-const run = (dir: string) => spawnSync(process.execPath, [join(root, 'scripts/check-package.mjs'), dir], { encoding: 'utf8' });
+// Le CLI exige les composants préparés du build courant. Les inspections synchrones
+// restent des fixtures minimales ; aucune exemption du contrôleur réel.
+const run = (dir: string) => {
+  const sheetjs = join(root, 'build/sheetjs');
+  if (existsSync(sheetjs)) cpSync(sheetjs, join(dir, 'resources/sheetjs'), { recursive: true });
+  const one = join(root, 'build/one/linux-x64');
+  if (!existsSync(join(dir, 'Project OS.exe')) && existsSync(one)) {
+    cpSync(one, join(dir, 'resources/one/linux-x64'), { recursive: true });
+  }
+  return spawnSync(process.execPath, [join(root, 'scripts/check-package.mjs'), dir], { encoding: 'utf8' });
+};
 
 describe('MC25-L-1 : inspection du paquet construit', () => {
   it('lit l’archive : chemins, tailles et contenus', () => {
