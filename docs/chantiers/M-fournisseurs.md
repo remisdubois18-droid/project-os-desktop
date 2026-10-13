@@ -4088,3 +4088,5 @@ conservées, trois colonnes de fin horodatée sont ajoutées. Les limites de la 
 
 Le test d’import ponctuel et son mapping de douze colonnes sont livrés dans un commit **FORMATS distinct**,
 autorisé par COORD sur son attribution d’origine. Le fichier partagé du lecteur n’est pas modifié par M.
+
+13 octobre 2026 — La relance ICS entrant manuel est intégrée localement dans 88be8801, qualification composée Linux favorable (preuves/QUALIFICATION_COMPOSEE.json et revue-moment-c-qualification-composee.md dans le dossier corrections). Le chantier reste actif pour ses autres missions ; aucun transport agenda distant ni qualification Windows déduits.

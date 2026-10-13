@@ -7,6 +7,7 @@
 - **Base** : coordination ODB `61316d05`
 - **Mission** : distribuer et inspecter uniquement la passerelle Python Project OS,
   son manifeste et les deux sondes synthétiques de capacité du lecteur ODB.
+- **Intégration locale** : compléments de cette fiche intégrés dans 88be8801 le 13 octobre 2026 ; qualification composée favorable, preuves/QUALIFICATION_COMPOSEE.json et revue-moment-c-qualification-composee.md (dossier corrections-project-os-2026-10-12). Chantier actif, relançable ; limites ONE/XLSB/Windows et ODB partiel maintenues.
 
 ## Fichiers attribués (seuls modifiables)
 
