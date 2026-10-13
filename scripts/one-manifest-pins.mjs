@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { oneLicenseProblems } from './licences-lib.mjs';
 
 const repository = fileURLToPath(new URL('../', import.meta.url));
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -60,10 +61,14 @@ export async function inspectOneComponent(directory, expectedManifestSha256) {
   };
   walk(dir);
   if (actualFiles.size !== expectedFiles.size) throw new Error('ONE : ressource inventoriée absente.');
+  let dependencyGraph;
   for (const file of manifest.files) {
     const bytes = regularBytes(join(dir, file.path), 128 * 1024 * 1024);
     if (bytes.length !== file.bytes || hash(bytes) !== file.sha256) throw new Error('ONE : ressource altérée.');
+    if (file.path === 'sources/cargo-dependencies.json') dependencyGraph = JSON.parse(bytes.toString('utf8'));
   }
+  const licenseProblems = oneLicenseProblems(dependencyGraph, manifest.files);
+  if (licenseProblems.length) throw new Error(licenseProblems.join('\n'));
   return { manifest, manifestSha256 };
 }
 

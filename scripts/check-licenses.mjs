@@ -6,6 +6,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isPermissive, shippedClosure } from './licences-lib.mjs';
 import { inspectAccessComponent, inspectOdbComponent } from './check-package.mjs';
+import { oneManifestPins } from './one-manifest-pins.mjs';
 
 function pkgs(dir, out = new Map()) {
   if (!existsSync(dir)) return out;
@@ -26,6 +27,10 @@ function pkgs(dir, out = new Map()) {
 }
 
 let failed = false;
+try {
+  const pins = await oneManifestPins();
+  console.log(Object.keys(pins).length ? `ONE : exception MPL ciblée, sources et notices vérifiées (${Object.keys(pins).join(', ')}).` : 'ONE facultatif non préparé ; aucun composant MPL distribué.');
+} catch (error) { failed = true; console.error(error instanceof Error ? error.message : 'ONE : contrôle de licence impossible.'); }
 const accessProblems = inspectAccessComponent('build/access');
 if (accessProblems.length) { failed = true; console.error(accessProblems.join('\n')); }
 else console.log(existsSync('build/access') ? 'Lecteur Access préparé : Jackcess 5.0.3, Apache-2.0 ; avis et empreintes vérifiés.' : 'Lecteur Access facultatif non préparé ; aucune bibliothèque Access distribuée.');

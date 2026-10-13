@@ -13,6 +13,56 @@ export const PERMISSIVE = new Set(['MIT', 'MIT-0', 'Apache-2.0', 'BSD-2-Clause',
 export const SHIPPED = ['electron', 'react', 'react-dom', 'scheduler', 'zod', 'lucide-react', 'node-diff3', 'imapflow', 'nodemailer', 'sherpa-onnx-node'];
 export const RUNTIME_ONLY = new Set(['electron']);
 
+// Owner-approved ONE exception, 2026-10-13. This never changes PERMISSIVE or npm's shipped closure.
+export const ONE_MPL_EXCEPTION = Object.freeze({
+  version: '2.0.0', revision: 'fa4d7a044324af3bfe68727704a9789a08b36a3c',
+  archive: 'sources/onenote-parser-fa4d7a0-patched.tar.gz',
+  sha256: '52b709fdf18d7d28a2fcdf2ce9a72593b483dbb589ee3ba31d74e4b2c84ff6ca',
+  licenseSha256: '1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5',
+});
+
+/** Checks the exact covered identities and links each dependency to delivered source and notices. */
+export function oneLicenseProblems(graph, files) {
+  if (!graph || graph.schema !== 'project-os-one-dependencies/1' ||
+    Object.keys(graph).some((key) => !['schema', 'packages'].includes(key)) ||
+    !Array.isArray(graph.packages) || !graph.packages.length || graph.packages.length > 1000) return ['ONE : inventaire de dépendances invalide.'];
+  const indexed = new Map(files.map((file) => [file.path, file]));
+  const problems = [], identities = new Set(), covered = new Set();
+  // The local copies of Zlib and Unicode v3 permit commercial redistribution with preserved notices.
+  // Recognition stays in this component; core_detect's legacy spelling is interpreted only at its audited checksum.
+  const permissive = new Set([...PERMISSIVE, 'Zlib', 'Unicode-3.0']);
+  for (const pkg of graph.packages) {
+    if (!pkg || typeof pkg.name !== 'string' || typeof pkg.version !== 'string' ||
+      typeof pkg.license !== 'string' || typeof pkg.source !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(pkg.sha256 ?? '') || !Array.isArray(pkg.notices) || !pkg.notices.length ||
+      Object.keys(pkg).some((key) => !['name', 'version', 'license', 'source', 'sha256', 'revision', 'archive', 'notices'].includes(key))) {
+      problems.push('ONE : entrée de licence invalide.'); continue;
+    }
+    const identity = `${pkg.name}@${pkg.version}`;
+    if (identities.has(identity)) problems.push('ONE : identité de dépendance dupliquée.');
+    identities.add(identity);
+    const source = indexed.get(pkg.archive);
+    if (!source || source.role !== 'source') problems.push(`ONE : sources absentes pour ${identity}.`);
+    if (pkg.notices.some((path) => indexed.get(path)?.role !== 'license')) problems.push(`ONE : notices absentes pour ${identity}.`);
+    if (pkg.license === 'MPL-2.0') {
+      if (!['onenote_parser', 'onenote_parser-macros'].includes(pkg.name) ||
+        pkg.version !== ONE_MPL_EXCEPTION.version || pkg.revision !== ONE_MPL_EXCEPTION.revision ||
+        pkg.archive !== ONE_MPL_EXCEPTION.archive || pkg.sha256 !== ONE_MPL_EXCEPTION.sha256 ||
+        source?.sha256 !== ONE_MPL_EXCEPTION.sha256 ||
+        !pkg.notices.includes('licenses/MPL-2.0.txt') ||
+        indexed.get('licenses/MPL-2.0.txt')?.sha256 !== ONE_MPL_EXCEPTION.licenseSha256) problems.push(`ONE : exception MPL non applicable à ${identity}.`);
+      else covered.add(pkg.name);
+    } else {
+      const legacy = pkg.name === 'core_detect' && pkg.version === '1.0.0' &&
+        pkg.sha256 === '7f8f80099a98041a3d1622845c271458a2d73e688351bf3cb999266764b81d48' &&
+        pkg.license === 'MIT/Apache-2.0';
+      if (!isPermissive(legacy ? 'MIT OR Apache-2.0' : pkg.license, permissive)) problems.push(`ONE : licence non autorisée pour ${identity}.`);
+    }
+  }
+  if (covered.size !== 2) problems.push('ONE : sources exactes des deux composants MPL obligatoires.');
+  return problems;
+}
+
 /**
  * Expression SPDX : vraie si on a le droit de distribuer sous une licence permissive. `AND` lie plus fort que `OR`,
  * parenthèses respectées ; `WITH` (exception) et toute forme inconnue rendent la branche non permissive (examen à la

@@ -1,9 +1,50 @@
 # Dépendances, licences et modèles IA
 
-Contrôle automatique : `npm run licenses` (échoue si un composant distribué n'a pas de licence permissive connue).
+Contrôle automatique : `npm run licenses` (licences permissives reconnues, avec la seule exception ONE ciblée décrite ci-dessous).
 Aucun modèle IA n'est utilisé ni distribué à ce jour.
 
 ## Composants distribués dans le logiciel
+
+### Lecteur ONE : exception ciblée du 13 octobre 2026
+
+Le propriétaire autorise uniquement `onenote_parser` et `onenote_parser-macros`
+2.0.0 sous MPL-2.0, révision amont
+`fa4d7a044324af3bfe68727704a9789a08b36a3c` de
+<https://github.com/msiemens/onenote.rs>. Le lecteur existant est compilé sans
+`native-fs` ni `onepkg`. Seul changement amont : suppression du `println!` de
+diagnostic dans `crates/parser/src/onestore/desktop/file_node/mod.rs`, avec erreur
+de parsing inchangée. Patch SHA-256
+`ee162f93eb6984c2710e57e5e4673bd036f370a504e8c0c14efe47019382e2a4`.
+
+Le composant distribué fournit `licenses/MPL-2.0.txt` (SHA-256
+`1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5`),
+les sources correspondantes modifiées dans
+`sources/onenote-parser-fa4d7a0-patched.tar.gz` (SHA-256
+`52b709fdf18d7d28a2fcdf2ce9a72593b483dbb589ee3ba31d74e4b2c84ff6ca`),
+les sources des macros, le patch, le lockfile et la recette de construction.
+`sources/cargo-dependencies.json` inventorie les 62 packages du graphe : version,
+licence, origine, checksum verrouillé et emplacement des sources et notices.
+Les dépendances restantes restent soumises à des licences permissives ; Zlib et
+Unicode-3.0 sont vérifiées dans les notices locales et reconnues seulement pour
+ce composant. L'ancienne écriture `MIT/Apache-2.0` de core_detect 1.0.0 est
+interprétée sous MIT ou Apache-2.0 uniquement au checksum audité.
+
+La MPL §3.3 autorise l'intégration dans un logiciel propriétaire plus large.
+Ses §3.1–3.2 imposent la source couverte correspondante, accessible sous MPL,
+et l'information du destinataire ; §3.4 impose le maintien des notices ; §3.5
+autorise vente et support au nom du distributeur. Les fichiers distincts de
+Project OS conservent leur statut propriétaire. Aucune interdiction générale
+de redistribution du produit ne restreint les droits MPL sur les sources
+couvertes. La fourniture locale des sources évite de dépendre d'un dépôt privé
+ou d'une disponibilité réseau. Toute modification future de fichiers couverts
+doit rester dans cet inventaire et dans les sources livrées.
+
+`PERMISSIVE` n'inclut toujours pas MPL-2.0. Les contrôles refusent une autre
+identité MPL, une autre version/révision, une source ou notice absente/altérée.
+Les empreintes des manifestes sont figées dans le programme construit ; un
+manifeste auto-réécrit ne peut pas qualifier un composant à l'exécution. Cette
+exception juridique ne constitue aucune preuve de compatibilité ONE : les
+capacités sont documentées séparément dans `docs/formats/LECTEUR_ONE.md`.
 
 Tout le code applicatif est regroupé par esbuild/Vite : l'application installée ne contient **aucun** `node_modules`.
 
