@@ -133,7 +133,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.pathToOpen': (p) => d().pathToOpen(p.documentId, p.versionId),
     'documents.previewFile': (p) => {
       const documents = d(), version = documents.versionFile(p.documentId, p.versionId);
-      if (extname(version.fileName).toLowerCase() !== '.one') return previewFileText(documents, p);
+      if (extname(version.fileName).toLowerCase() !== '.one') return previewFileText(documents, p, version);
       const recheck = afterOneRead(ctx, 'documents.previewFile', p), source = snapshotOne(version.path, version.sha256);
       return (async () => {
         const outcome = await readOneOutcome(source);
