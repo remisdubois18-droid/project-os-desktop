@@ -150,3 +150,11 @@ négative ONE distincte et hors extraction, nouvelle B avant toute extension.
 Aucun src/deps/admission/nativeRenderer/workflow modifié par N dans ce lot.
 A/B avant code ; C avant publication. SHA5d diagnostique reste gelé dans
 run38406925927, aucune modification rétroactive de sa preuve.
+
+Complément COORD P6 au B lanceur : copier dans la console seulement le
+boot.json déjà validé/canonique et borné4096 après collecte, source SHA connu
+corrélé. Aucun rapport brut, exception, chemin ou valeur d'environnement.
+Ce diagnostic fermé permet lecture via les journaux Actions déjà accessibles
+sans hôte d'artefact supplémentaire, aux prochains essais causalement justifiés.
+Extraction/Extensions libres après verdictB ; Forms/One raccordements attendent
+contrats/inventaires exacts, aucune mise en œuvre simulée.
