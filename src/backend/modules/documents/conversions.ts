@@ -229,8 +229,8 @@ export async function withPublisherText<T>(sourcePath: string, fn: (path: string
  * conversion par le convertisseur facultatif (copie isolée, profil jetable) en un fichier temporaire privé, lu par le
  * lecteur du format produit, puis supprimé. Sans convertisseur : refus expliqué (« à faire sur ce poste »).
  */
-export async function previewFileText(d: DocumentService, p: ApiParams<'documents.previewFile'>): Promise<ApiResult<'documents.previewFile'>> {
-  const v = d.versionFile(p.documentId, p.versionId);
+export async function previewFileText(d: DocumentService, p: ApiParams<'documents.previewFile'>, resolved?: ReturnType<DocumentService['versionFile']>): Promise<ApiResult<'documents.previewFile'>> {
+  const v = resolved ?? d.versionFile(p.documentId, p.versionId);
   const target = CONVERTED_PIECES[extname(v.fileName).toLowerCase()];
   if (!target) return d.previewFile(p.documentId, p.versionId, v);
   const what = `Aperçu du texte de « ${v.fileName} » (par conversion)`;
