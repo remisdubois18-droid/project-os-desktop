@@ -421,7 +421,8 @@ if (isEntryPoint(import.meta.url)) {
   let failed = false;
   for (const dir of dirs) {
     const formatProblems = await inspectFormatResources(dir);
-    const problems = [...formatProblems, ...inspectUnpacked(dir, prints)];
+    // Do not let the general fingerprint pass open resources from an invalid format inventory.
+    const problems = formatProblems.length ? formatProblems : inspectUnpacked(dir, prints);
     if (problems.length) {
       failed = true;
       console.error(`Paquet ${dir} refusé :\n- ${problems.join('\n- ')}`);
