@@ -180,3 +180,24 @@ restent classifiés sans nouveau constat de résolution par cette reprise.
 ## Actualisation P-10 par COORD — P-6, 13 octobre 2026
 
 COORD reprend uniquement l’état documentaire de cette fiche et les lignes correspondantes du registre/README : intégration locale qualifiée sur 1fb695ab, revue indépendante composée favorable. Aucun changement de code, de responsable ni de couverture. FORMATS reste relançable, FONC-002 partielle ; WIN-X4 reste actif et non qualifié.
+
+## Relance Windows du 13 octobre — COORD, moment A/B et P-6
+
+Base Q690c6044, branche codex/qualification-one-windows, état prévu.
+COORD annonce les chemins du sous-lot ONE-ENGINE avant édition :
+- `scripts/one/windows-toolchain.json`
+- `scripts/one/prepare-windows.ps1`
+- `scripts/one/qualify-windows.mjs`
+- `scripts/one/test-native.mjs`
+- `scripts/one/src/main.rs` (uniquement sonde sous feature test-probes Windows)
+- `tests/unit/one-component.test.ts`
+- `docs/chantiers/CORR-ONE-ENGINE.md`
+
+Proposition externe : qualification-complete-2026-10-13/preuves/proposition-one-windows-ab.md.
+Aucune dépendance ni source MPL ajoutée ; quotas/protocole/qualifiedTargets et
+packaging inchangés. Rust officiel1.90.0 MSVC épinglé et hashes exacts exigés.
+Le lecteur Aspose externe présente une incohérence LICENSE/metadata : aucune
+adoption ni redistribution nouvelle ; hashes fixtures et preuves historiques
+indépendantes Linux préservés. N seul possède compte/Job, COORD seul workflow
+et intégration. Négatif Job incompatible séparé soumis à B avant toute édition.
+Aucune qualification Windows avant exécution réelle et revue C.
