@@ -21,9 +21,9 @@ export const IMPORTS_FORMATS_EXTRA: readonly FormatDeclaration[] = [
     format: 'ics', module: 'imports',
     operations: {
       import: { state: 'covered', fidelity: 2, proofs: ['tests/integration/formats-ics-import.test.ts'], detail: 'événements individuels importés en objets après correspondances et confirmation, source conservée, lot annulable' },
-      preview: { state: 'covered', fidelity: 1, proofs: ['tests/integration/formats-ics-import.test.ts'], detail: 'table UID, titre, description, jour/heure/fuseau de début, jour de fin, état et catégories ; aucune écriture' },
+      preview: { state: 'covered', fidelity: 1, proofs: ['tests/integration/formats-ics-import.test.ts'], detail: 'table de douze colonnes : UID, titre, description, jour/heure/fuseau de début, fin exclusive de journée entière, état, catégories, Fin (date-heure), Heure de fin et Fuseau de fin ; aucune écriture' },
     },
-    limits: ['Réutilise le lecteur iCalendar des connecteurs, sans second parseur. Dates et heures telles qu’écrites ; fuseaux non convertis, fin de journée entière exclusive. Récurrences et problèmes de lecture bloquent l’import, jamais d’import partiel silencieux. Alarmes, participants, pièces jointes et heure de fin ne sont pas transformés en champs ; le fichier source complet reste conservé. Ce parcours est un import de projet ; la synchronisation entrante d’un connecteur agenda reste à faire.'],
+    limits: ['Réutilise le lecteur iCalendar des connecteurs, sans second parseur. Dates et heures de début et de fin telles qu’écrites, secondes préservées ; fuseaux non convertis, fin exclusive pour les journées entières seulement. Récurrences, DURATION et problèmes de lecture bloquent l’import, jamais d’import partiel silencieux. Alarmes, participants et pièces jointes ne sont pas transformés en champs ; le fichier source complet reste conservé. Ce parcours est un import de projet ; le connecteur agenda entrant local et manuel fait l’objet d’une déclaration séparée dans Connecteurs.'],
   },
   {
     format: 'vcf',

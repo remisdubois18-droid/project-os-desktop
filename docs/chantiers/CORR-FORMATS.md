@@ -178,3 +178,16 @@ exclusivement à ODB ; FORMATS n’intervient pas dans la tranche ODB.
 13 octobre 2026 — Adaptation COORD du ZIP partagé pour ODB : exposition seule
 de madeBy et externalAttributes déjà stockés dans le répertoire central,
 avec test existant ZIP. Aucun changement de lecture Office ni second parseur.
+### 2026-10-13 — Alignement des descriptions ICS après précision et connecteur entrant
+
+COORD autorise une reprise limitée à cette fiche et aux descriptions ICS de
+`src/core/imports/formats-extra.ts`. L’aperçu décrit les douze colonnes existantes, dont
+`Fin (date-heure)`, `Heure de fin` et `Fuseau de fin`. Les limites rappellent les secondes
+préservées, l’absence de conversion des fuseaux, le refus de DURATION et des récurrences,
+ainsi que les alarmes, participants et pièces jointes non transformés. Le connecteur entrant
+local et manuel est déclaré séparément dans Connecteurs ; il n’est plus présenté comme restant à faire.
+
+Aucun état de couverture, niveau de fidélité, preuve ou code d’import n’est modifié. Relecture du diff
+et `git diff --check` uniquement pour cette correction descriptive ; aucun nouveau test ajouté ni
+test fonctionnel relancé. Les recettes de précision restent celles de la livraison précédente.
+Matrice à régénérer par COORD dans l’assemblage, après contre-revue A/B de ces deux fichiers.
