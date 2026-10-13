@@ -212,6 +212,20 @@ fn test_probe(args: &[String]) -> bool {
             let mut chunks = Vec::new();
             loop { chunks.push(vec![1_u8; 16*1024*1024]); std::hint::black_box(&chunks); }
         }
+        #[cfg(windows)]
+        Some("--test-child") if args.len() == 1 => {
+            // The same executable is a positive control outside this Job. No shell,
+            // arbitrary program, breakaway flag or repeated child creation is used.
+            let child = std::process::Command::new(std::env::current_exe().expect("test executable"))
+                .arg("--capabilities").stdin(std::process::Stdio::null()).output();
+            let result = match child {
+                Ok(output) => json!({"created":true,"errorCode":null,"exitCode":output.status.code(),
+                    "succeeded":output.status.success(),"stdoutBytes":output.stdout.len(),"stderrBytes":output.stderr.len()}),
+                Err(error) => json!({"created":false,"errorCode":error.raw_os_error(),"exitCode":null,
+                    "succeeded":false,"stdoutBytes":0,"stderrBytes":0}),
+            };
+            emit(json!({"protocol":"project-os-one-test-child/1","ok":true,"child":result}), LIMITS.output);
+        }
         _ => false,
     }
 }
