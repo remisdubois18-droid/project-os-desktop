@@ -149,3 +149,6 @@ après qualification composée sur `88be8801` et contre-revue C indépendante. L
 du 12 octobre ci-dessus est historique : ODB est désormais un lecteur produit
 limité à Debian 13 amd64 ; ONE reste un prototype bloqué par la règle de licence.
 Le détail, les limites et les preuves courantes sont dans docs/STATUS.md.
+
+
+13 octobre 2026 — Relances proposées ONE-ENGINE/ONE-DOCS/XLSB (FORMATS) et WIN-X4 (N), moment A avant source produit. Autorisations et propositions conservées sous résolution-fonc002-fonc004-2026-10-13. Qualification et intégration futures, aucune nouvelle case couverte.
