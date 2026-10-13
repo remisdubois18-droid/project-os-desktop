@@ -526,7 +526,7 @@ export const documentsParams = {
    */
   'documents.exportPdf': z.strictObject({ documentId: idSchema, versionId: idSchema.optional(), targetPath: pathParam, overwrite: z.boolean().optional() }),
   /** Export dérivé explicite vers un format Office compatible ; conversion facultative et fidélité à relire. */
-  'documents.exportOfficeFile': z.strictObject({ documentId: idSchema, versionId: idSchema.optional(), targetPath: pathParam, format: z.enum(['doc', 'dot', 'xls', 'xlt', 'ppt', 'pot', 'pps', 'odg', 'otg', 'fodg']), overwrite: z.boolean().optional() }),
+  'documents.exportOfficeFile': z.strictObject({ documentId: idSchema, versionId: idSchema.optional(), targetPath: pathParam, format: z.enum(['doc', 'dot', 'xls', 'xlt', 'xlsb', 'ppt', 'pot', 'pps', 'odg', 'otg', 'fodg']), overwrite: z.boolean().optional(), acknowledgeLosses: z.boolean().optional() }),
   /**
    * Aperçu fidèle d'une version de document (FMT-4) : PDF produit par le convertisseur facultatif dans le dossier
    * temporaire du système (jamais dans l'espace), à montrer dans son dossier ; rend son chemin.
@@ -683,7 +683,7 @@ export interface DocumentsResults {
   'documents.converterStatus': ConverterStatus;
   /** Fichier écrit, empreinte, taille ; `version` : numéro de la version exportée ; `converter` : « LibreOffice x.y ». */
   'documents.exportPdf': { path: string; sha256: string; size: number; version: number; converter: string; replaced: boolean };
-  'documents.exportOfficeFile': { path: string; sha256: string; size: number; version: number; converter: string | null; replaced: boolean };
+  'documents.exportOfficeFile': { path: string; sha256: string; size: number; version: number; converter: string | null; replaced: boolean; warnings?: string[] };
   'documents.previewPdf': { path: string; version: number; converter: string };
   /** Fichier écrit, empreinte, taille, numéro de la version exportée ; nombre de tâches et de ressources écrites. */
   'documents.exportProjectXml': { path: string; sha256: string; size: number; version: number; tasks: number; resources: number; replaced: boolean };
