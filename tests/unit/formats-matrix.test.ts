@@ -48,6 +48,12 @@ function runProofFiles(files: string[], root = ROOT, extra: string[] = []): Map<
 }
 
 describe('déclarations et preuves (formats:matrice)', () => {
+  it('chaque couple format/module de l’inventaire est unique', () => {
+    const pairs = FORMAT_INVENTORY.flatMap((format) => format.expected.map(({ module }) => `${format.key}/${module}`));
+    const duplicates = pairs.filter((pair, index) => pairs.indexOf(pair) !== index);
+    expect(duplicates).toEqual([]);
+  });
+
   it('déclarations cohérentes avec l’inventaire : aucun doublon, aucun module inattendu, aucune case couverte sans preuve', () => {
     expect(declarationProblems()).toEqual([]);
   });
