@@ -152,3 +152,6 @@ Le détail, les limites et les preuves courantes sont dans docs/STATUS.md.
 
 
 13 octobre 2026 — Relances proposées ONE-ENGINE/ONE-DOCS/XLSB (FORMATS) et WIN-X4 (N), moment A avant source produit. Autorisations et propositions conservées sous résolution-fonc002-fonc004-2026-10-13. Qualification et intégration futures, aucune nouvelle case couverte.
+
+13 octobre2026 — N/TECH.recette-standard prévu, huit chemins annoncés dans
+CORR-WIN-X4 ; lanceur unique, aucun src ni nouvelle activation. B attendue.
