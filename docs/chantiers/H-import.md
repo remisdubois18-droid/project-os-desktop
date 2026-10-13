@@ -325,3 +325,9 @@ tests/e2e/imports.spec.ts (ancien H clos), une dans tests/qualite/import-utf16.s
 (Q). Revue A/B favorable avant édition, aucun ancien périmètre relancé.
 Source et tests backend inchangés ; reprises de la suite Electron et des cinq
 cas UTF-16 distinctes du verify9 rouge conservé.
+
+## Reprise ciblée du 13 octobre 2026 — P-6 et revue B
+
+COORD reprend tests/unit/check-package.test.ts et tests/unit/check-package-extra-resources.test.ts. Les helpers run(dir) fournissent les composants préparés exacts juste avant le CLI ; les inspections synchrones restent intactes. SheetJS sur les deux cibles, ONE Linux seulement sur Linux. Aucune exemption du contrôleur.
+
+Revue B indépendante favorable sur ce découpage ; première non-régression : 4 279 réussis, 8 échecs, 35 ignorés, preuves conservées. Aucun test actif pendant cette édition.

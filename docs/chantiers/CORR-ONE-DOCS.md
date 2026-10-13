@@ -56,3 +56,9 @@ COORD garde contrats publics, catalogue, runner partagé, packaging, contrôle l
 ## Résultats attendus
 
 Provenance/version/licences/empreintes exactes ; fichiers fictifs redistribuables ; tests réels nominal/erreurs/pertes/permissions/révocation selon lot ; aucune case couverte sans preuve. Revue indépendante A/B/C et régressions sur assemblage nécessaires.
+
+## Reprise ciblée du 13 octobre 2026 — P-6 et revue B
+
+DOCS reprend seulement la ligne documents.previewFile de src/backend/modules/documents/index.ts pour transmettre la version déjà résolue au lecteur des autres formats. COORD est seul responsable du port optionnel dans src/backend/modules/documents/conversions.ts. Revalidation ONE après await intacte.
+
+Revue B indépendante favorable sur ce découpage ; première non-régression : 4 279 réussis, 8 échecs, 35 ignorés, preuves conservées. Aucun test actif pendant cette édition.
