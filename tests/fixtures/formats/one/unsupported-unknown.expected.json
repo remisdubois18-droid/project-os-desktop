@@ -1,0 +1,14 @@
+{
+  "protocol": "project-os-one/1",
+  "ok": false,
+  "error": {
+    "code": "UNSUPPORTED_CONTENT"
+  },
+  "losses": [
+    {
+      "kind": "UNKNOWN_CONTENT",
+      "count": 1,
+      "pageIndex": 0
+    }
+  ]
+}
