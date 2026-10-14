@@ -280,15 +280,19 @@ export class AuditService {
       this.db.all<{ name: string; sql: string }>(`SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'events'`).map((t) => [t.name, t.sql]),
     );
     let expectedTriggers: ReadonlyMap<string, SchemaObject> | null = null;
+    // Catalogue demandé mais impossible à produire (revue du 2026-10-14 zone 1 m-14) : jamais un repli muet sur la
+    // présence seule — les protections ne sont pas tenues pour actives, et le motif est dit.
+    let catalogError: string | null = null;
     if (modules) {
       const applied = readMigrations(this.db).map((m) => m.id);
       const expected = expectedSchemaObjects(modules, applied);
-      if (!expected.error) expectedTriggers = expected.objects;
+      if (expected.error) catalogError = expected.error;
+      else expectedTriggers = expected.objects;
     }
     const protectionOn = (name: string): boolean => {
       const actual = triggers.get(name);
-      if (actual === undefined) return false;
-      if (expectedTriggers === null) return true; // pas de catalogue : présence seule relevée
+      if (actual === undefined || catalogError !== null) return false;
+      if (expectedTriggers === null) return true; // appel interne sans catalogue : présence seule relevée
       return actual === (expectedTriggers.get(`trigger:${name}`)?.sql ?? null);
     };
     const stats = this.db.get<{ n: number; lo: number | null; hi: number | null }>('SELECT COUNT(*) AS n, MIN(seq) AS lo, MAX(seq) AS hi FROM events');
@@ -334,6 +338,7 @@ export class AuditService {
         ? 'Protections actives : la base refuse toute modification ou suppression d’événement.'
         : 'Attention : les protections du journal sont absentes ou incomplètes.',
     );
+    if (catalogError !== null) messages.push(`Protections du journal non vérifiables : le catalogue attendu n’a pas pu être produit (${catalogError}).`);
     if (retired > 0) {
       // Trois plages au plus dans le message (revue MC36-C-4 : région annoncée en entier par un lecteur d'écran).
       const shown = explainedSpans.slice(0, 3).join(', ');
