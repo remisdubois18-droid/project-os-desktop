@@ -1765,7 +1765,7 @@ export class SyncService {
   /** Tables de l'espace ayant une colonne `id` (recherche générique d'un objet déjà présent dans la copie). */
   private idKeyedTables(): string[] {
     return this.s.db
-      .all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`)
+      .all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table' AND lower(substr(name, 1, 7)) <> 'sqlite_'`)
       .filter((t) => this.s.db.all<{ name: string }>(`SELECT name FROM pragma_table_info(?)`, t.name).some((c) => c.name === 'id'))
       .map((t) => t.name);
   }
