@@ -91,6 +91,18 @@ describe('Contrôle d’intégrité : lignes propres au poste d’origine retir�
     expect(ko.messages.join(' ')).toMatch(/1 numéro\(s\) d’événement manquant\(s\)/);
   });
 
+  it('catalogue attendu impossible à produire : protections jamais tenues pour actives, motif dit (revue du 2026-10-14 zone 1 m-14)', async () => {
+    const o = await origin();
+    const session = o.a.requireSession();
+    const applied = session.db.all<{ id: string }>('SELECT id FROM _migrations').map((m) => m.id);
+    const broken = [{ id: 'casse', migrations: [{ id: applied[0]!, description: 'catalogue cassé', up: () => { throw new Error('migration illisible'); } }] }];
+    const res = new AuditService(session).integrity(broken);
+    expect(res).toMatchObject({ ok: false, protections: { noUpdate: false, noDelete: false } });
+    expect(res.messages.join(' ')).toContain('Protections du journal non vérifiables : le catalogue attendu n’a pas pu être produit (migration illisible).');
+    // Témoin : le vrai catalogue confirme les protections.
+    expect(new AuditService(session).integrity(o.a.modules)).toMatchObject({ ok: true, protections: { noUpdate: true, noDelete: true } });
+  });
+
   it('une plage relevée ne couvre que des numéros réellement absents (ligne présente dans la plage : pas comptée)', async () => {
     const o = await origin();
     const p = await point(o.a);
