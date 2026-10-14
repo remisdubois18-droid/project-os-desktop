@@ -160,7 +160,9 @@ describe('échéances', () => {
     await manual;
     host.program = async () => 1;
     expect((await runScheduledTick(app, plus(g.grantedAt, 120))).started).toEqual([ID]);
-  });
+    // 500 appels réels tracés un à un (une validation disque chacun) : 1,6 s sous Linux, 45 s sous Windows 10 (recette
+    // de nuit du 2026-10-13) — délai propre, comme les autres essais lourds.
+  }, 120_000);
 
   it('plafond des accords resserré après l’accord : échéance reportée et tracée, aucune exécution', async () => {
     const r = await install([scheduleGrant(60)]);

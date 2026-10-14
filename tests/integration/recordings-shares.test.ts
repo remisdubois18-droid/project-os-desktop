@@ -690,11 +690,15 @@ describe('recordingShares.* : suites MC34 (garde-fous du §9.5, point qui fait f
     await sweepRefusedPublished(s, fake);
     expect(reads.sort()).toEqual(['s_err', 's_int', 's_loc', 's_pen']);
     // Lots : au-delà de `SWEEP_BATCH` identifiants, un second appel groupé, et la main est rendue entre les deux.
+    // Préparation en une transaction : ~2 000 insertions en validation automatique coûtaient ~2 000 synchronisations
+    // disque (synchronous FULL), 164 s sous Windows 10 (recette de nuit du 2026-10-13) pour 3 s sous Linux.
+    db.exec('BEGIN');
     for (let i = 0; i < SWEEP_BATCH + 5; i++) {
       db.run("INSERT INTO recording_shares (id, project_id, kind, author_account_id, sha256, size, state, state_at, state_by_account_id, retention_auto, recording_id, version, covering_scope, authorization_ref, created_at) VALUES (?, ?, 'transcript', 'acc', ?, 1, 'active', ?, 'acc', 0, ?, 1, 'future', 'a', ?)", `p${i}`, projectId, 'a'.repeat(64), t, rec.id, t);
       db.run("INSERT INTO recording_share_contents (share_id, direction, account_id, project_id, kind, sha256, size, content, state) VALUES (?, 'published', 'acc', ?, 'transcript', ?, 1, x'00', 'held')", `p${i}`, projectId, 'a'.repeat(64));
       states[`p${i}`] = 'pending';
     }
+    db.exec('COMMIT');
     let ticked = false;
     setImmediate(() => (ticked = true));
     batches = 0;
@@ -716,17 +720,20 @@ describe('recordingShares.* : suites MC34 (garde-fous du §9.5, point qui fait f
     reads.length = 0;
     await sweepRefusedPublished(s, counting);
     expect(reads).not.toContain('ailleurs');
-    // Seuil du fichier porté à celui des autres essais lourds (trois balayages sur SWEEP_BATCH+5 partages) :
-    // ~9 s en isolation mais > 60 s sous la charge du verify complet (deux timeouts observés, aucun défaut).
+    // Seuil porté à celui des autres essais lourds (trois balayages sur SWEEP_BATCH+5 partages) : marge pour la charge
+    // du verify complet ; la préparation groupée ci-dessus retire l'essentiel du coût disque.
   }, 120_000);
 
   it('MC44-M-2 : espace fermé pendant le balayage de `list` : refus propre (`WORKSPACE_NOT_OPEN`), jamais une erreur interne', async () => {
     const { a, db, projectId, recording } = await ready();
     const { rec } = await recording();
     const t = new Date().toISOString();
+    // Préparation en une transaction (même raison que MC43-M-3 : 184 s sous Windows 10 en validation automatique).
+    db.exec('BEGIN');
     for (let i = 0; i < SWEEP_BATCH * 2; i++) {
       db.run("INSERT INTO recording_shares (id, project_id, kind, author_account_id, sha256, size, state, state_at, state_by_account_id, retention_auto, recording_id, version, covering_scope, authorization_ref, created_at) VALUES (?, ?, 'transcript', 'acc', ?, 1, 'active', ?, 'acc', 0, ?, 1, 'future', 'a', ?)", `c${i}`, projectId, 'a'.repeat(64), t, rec.id, t);
     }
+    db.exec('COMMIT');
     // Le service est déjà créé (balayage de création fini) : seul le balayage de `list` tourne.
     await a.call('recordingShares.authorization');
     await settled();
