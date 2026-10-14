@@ -1,0 +1,88 @@
+{
+  "schema": "project-os-formats-excel-local-tests/1",
+  "date": "2026-10-14",
+  "baseSourceSha": "132e18f3004fd6b19712db7f6cad5f50e7263595",
+  "scope": "EXCEL_OBSERVATION_CONTRACT_AND_IO_ONLY",
+  "status": "PASSED_LOCAL_ONLY",
+  "issueClosed": false,
+  "runtime": "v22.16.0",
+  "platform": "linux-x64",
+  "command": "node --test tests/formats-excel/contract.node.mjs",
+  "tests": 80,
+  "passed": 80,
+  "failed": 0,
+  "skipped": 0,
+  "cleanRoomPassed": true,
+  "javascriptSyntaxChecked": true,
+  "typescriptSyntaxTranspiled": true,
+  "typescriptVersion": "5.8.3",
+  "fullTypeScriptCheckExecuted": false,
+  "realXlsbExportExecuted": false,
+  "officialSheetjsDownloaded": false,
+  "powerShellParsedOrExecuted": false,
+  "excelExecuted": false,
+  "windowsExecuted": false,
+  "oneExecuted": false,
+  "applicationUiExecuted": false,
+  "standardAccountQualified": false,
+  "productNonRegressionExecuted": false,
+  "independentReviewCompleted": false,
+  "fullBranchOverlapCheckCompleted": false,
+  "productWindowsQualified": false,
+  "newDependencyAdded": false,
+  "producerPrerequisiteRefusal": {
+    "exitCode": 3,
+    "outputCreated": false,
+    "context": "Full checkout unavailable: closed refusal before production export"
+  },
+  "files": {
+    "scripts/qualification/formats/excel-contract.mjs": {
+      "bytes": 13027,
+      "sha256": "69d2abe333486de602c90464df9d9381c0bd3f9679d2095b4cb563096c70f1f3",
+      "gitBlobSha": "450f7e70855e0ed0bef36aa5dfc95a5b38f27661"
+    },
+    "scripts/qualification/formats/observe-excel.ps1": {
+      "bytes": 10759,
+      "sha256": "9a698991c9b784be204aa3ff7699536ba531733f8d733464c6697b75e206a399",
+      "gitBlobSha": "2d591117f4db7620c684d41158d117112a3e27cb"
+    },
+    "scripts/qualification/formats/prepare-excel-cases.ts": {
+      "bytes": 2157,
+      "sha256": "fc5adb87c65c6afede976c5e2e173a6821447750151659448831f63ab4aff409",
+      "gitBlobSha": "23c30f5f0d6cd8c4edcdbcc1a347acaed7049162"
+    },
+    "scripts/qualification/formats/prepare-excel.mjs": {
+      "bytes": 3674,
+      "sha256": "fcbf47db561b44f858d2eab392017cd7c54324d25133e25afb09817eab8b5437",
+      "gitBlobSha": "8e81cfd4a431da41f1f28ef29cc1704957c8fd9d"
+    },
+    "scripts/qualification/formats/verify-excel.mjs": {
+      "bytes": 2135,
+      "sha256": "a789465f82441210015cd8b9581fe77a5495314c3954f81e18000aefd33c392f",
+      "gitBlobSha": "13aa64ddcaea389810ee10ab5ed4de694416533f"
+    },
+    "tests/formats-excel/contract.node.mjs": {
+      "bytes": 13192,
+      "sha256": "9bdc3fad64cd54a4f3067f41e4f0eaba081c1ea4f9553f76aa1859beb3a8e881",
+      "gitBlobSha": "2abe1b182c8ddbaf9f28dab818dbac3a0c7343f3"
+    }
+  },
+  "logs": {
+    "clean-room-tests.tap": {
+      "bytes": 13754,
+      "sha256": "47bc76a8dc2e6aa5dd6ad2a07491e3ed2f4bedccbc8ce920277e7828c59b549d"
+    },
+    "initial-tests.tap": {
+      "bytes": 13757,
+      "sha256": "67faa62d57fd9c277d0ba4f17de90d580810abbeff0b13594507274278addf93"
+    },
+    "final-tests.tap": {
+      "bytes": 13752,
+      "sha256": "66eaeafc9c9e8ab694340ad87546efcd89be3ff977c2d17a205e732587c1ebe7"
+    },
+    "producer-prerequisite-refusal.txt": {
+      "bytes": 115,
+      "sha256": "355429390f5f4628bd9d5e1b7873a5f678871625b53fdc41cccba136f6b55363"
+    }
+  }
+}
