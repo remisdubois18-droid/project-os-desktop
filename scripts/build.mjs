@@ -11,11 +11,16 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createBundleNet } from './bundle-net.mjs';
 import { noticesText, shippedClosure } from './licences-lib.mjs';
 import { oneManifestPins } from './one-manifest-pins.mjs';
+import { prepareSheetjs } from './sheetjs/prepare.mjs';
+import { resolve } from 'node:path';
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 const onePins = await oneManifestPins();
 
 rmSync('dist', { recursive: true, force: true });
+// Composant XLSB (SheetJS CE épinglé) : préparé hors ligne et vérifié par empreintes à chaque construction, pour
+// qu'un clone propre n'obtienne ni e2e rouge ni paquet sans le composant (revue du 14 octobre 2026, zone 4, constat 1).
+prepareSheetjs(resolve('build', 'sheetjs'));
 
 const net = createBundleNet(new Map([...shippedClosure().values()].filter((e) => e.dir).map((e) => [e.dir, e])));
 
