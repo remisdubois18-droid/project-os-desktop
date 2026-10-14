@@ -1,0 +1,33 @@
+{
+  "baseSha": "7919ec7ea3837533d360d159a1e98d75e59d617d",
+  "files": {
+    "scripts/qualification/formats/prepare-excel.mjs": {
+      "bytes": 3674,
+      "gitBlobSha": "8e81cfd4a431da41f1f28ef29cc1704957c8fd9d"
+    },
+    "scripts/qualification/formats/prepare-excel-cases.ts": {
+      "bytes": 2157,
+      "gitBlobSha": "23c30f5f0d6cd8c4edcdbcc1a347acaed7049162"
+    },
+    "scripts/qualification/formats/observe-excel.ps1": {
+      "bytes": 10759,
+      "gitBlobSha": "2d591117f4db7620c684d41158d117112a3e27cb"
+    },
+    "scripts/qualification/formats/verify-excel.mjs": {
+      "bytes": 2135,
+      "gitBlobSha": "13aa64ddcaea389810ee10ab5ed4de694416533f"
+    },
+    "scripts/qualification/formats/README.md": {
+      "bytes": 6968,
+      "gitBlobSha": "fe8806a006e964ceb56aa8062f5c72dc26b4563e"
+    },
+    "scripts/qualification/formats/excel-contract.mjs": {
+      "bytes": 13027,
+      "gitBlobSha": "450f7e70855e0ed0bef36aa5dfc95a5b38f27661"
+    },
+    "tests/formats-excel/contract.node.mjs": {
+      "bytes": 13192,
+      "gitBlobSha": "2abe1b182c8ddbaf9f28dab818dbac3a0c7343f3"
+    }
+  }
+}

@@ -1,0 +1,152 @@
+{
+  "schema": "project-os-excel-supervision-local-validation/1",
+  "date": "2026-10-14",
+  "baseSourceSha": "7919ec7ea3837533d360d159a1e98d75e59d617d",
+  "status": "CANDIDATE_LOCAL_PASS_NATIVE_NOT_EXECUTED",
+  "issueClosed": false,
+  "runtime": "v22.16.0",
+  "platform": "linux-x64",
+  "command": "node --test tests/formats-excel/contract.node.mjs tests/formats-excel/supervision.node.mjs",
+  "tests": 136,
+  "passed": 136,
+  "failed": 0,
+  "skipped": 0,
+  "existingTests": 80,
+  "addedTests": 56,
+  "textualSourceGuards": 7,
+  "cleanRoomPassed": true,
+  "javaScriptSyntaxChecked": true,
+  "typeScriptSyntaxTranspiled": true,
+  "fullTypeScriptCheckExecuted": false,
+  "powerShellParsed": false,
+  "powerShellExecuted": false,
+  "cSharpCompiled": false,
+  "windowsExecuted": false,
+  "excelExecuted": false,
+  "realXlsbExportExecuted": false,
+  "nativeLifetimeSmokeExecuted": false,
+  "applicationUiExecuted": false,
+  "standardAccountQualified": false,
+  "productNonRegressionExecuted": false,
+  "independentReviewCompleted": false,
+  "selfReviewCompleted": true,
+  "fullBranchOverlapCheckCompleted": false,
+  "productWindowsQualified": false,
+  "attemptedRealProducer": {
+    "exitCode": 3,
+    "outputCreated": false,
+    "failureContext": "PARTIAL_CHECKOUT_WITHOUT_LOCKED_PRODUCT_DEPENDENCIES",
+    "exportStarted": false
+  },
+  "logs": {
+    "all-tests-first.tap": {
+      "bytes": 24039,
+      "sha256": "2056189be006d10c65d99a26c20a68ca3cdaf897dec8c86f6be237006027d44a"
+    },
+    "baseline-80.tap": {
+      "bytes": 13747,
+      "sha256": "55f41c2182bbb3f54daae1a78471d8d94d4ecee1c2c0c23f96d3fca8de7a4930"
+    },
+    "clean-room-tests.tap": {
+      "bytes": 24961,
+      "sha256": "7851517b5f6c2d0ee35e7dfd5c3300590e885ed7f598c5999a695d7f8c057cf0"
+    },
+    "export-attempt.log": {
+      "bytes": 36,
+      "sha256": "8fca9fb913b16bfc4d5ea79dd4ba39985dcdd87a8ed52b8cc2b56ba0fa49cdd2"
+    },
+    "final-tests.tap": {
+      "bytes": 24949,
+      "sha256": "f86dab33c75f6b84455c00215d06b7a80c950eeca91a03b689aeb89ee3cfdb99"
+    },
+    "javascript-syntax.json": {
+      "bytes": 565,
+      "sha256": "eb34448be655e1f841b9fce645133af963197df9da6810f1275317c1644b2b92"
+    },
+    "new-tests-first.tap": {
+      "bytes": 11235,
+      "sha256": "f512e85ece3e805320b7639daff2f7cb16410bc4f9c4bd34eb9513bdd7582643"
+    },
+    "typescript-syntax.json": {
+      "bytes": 68,
+      "sha256": "ce88fd884d2e848b2b870e9e38b90c261b9f812580ed4710487a0af4f9de34c5"
+    }
+  },
+  "codeFiles": {
+    "scripts/qualification/formats/README.md": {
+      "bytes": 9150,
+      "sha256": "de62c135d4ac007d9df6eed18d9c89d342e4d3cc0d7753b3bccbad5ffa313dc9",
+      "gitBlobSha": "d2fcd33e2bbcd713f7792d65cf3bd22bc0da5205"
+    },
+    "scripts/qualification/formats/excel-contract.mjs": {
+      "bytes": 13027,
+      "sha256": "69d2abe333486de602c90464df9d9381c0bd3f9679d2095b4cb563096c70f1f3",
+      "gitBlobSha": "450f7e70855e0ed0bef36aa5dfc95a5b38f27661"
+    },
+    "scripts/qualification/formats/excel-lifetime.cs": {
+      "bytes": 10906,
+      "sha256": "f0f0acfbbee681be9a77e309b6afa19c640587b237404d324cbd770eab335a2c",
+      "gitBlobSha": "2f46ff3c839a579273a93cc44240df9dff6b8905"
+    },
+    "scripts/qualification/formats/excel-worker-gate.ps1": {
+      "bytes": 2813,
+      "sha256": "ed0fe5b981c859bbe1131e0146bbe2636d6b9be3e8af4f27604e072d442f0e67",
+      "gitBlobSha": "db297e4fbc972476bfbd21dfe847ddb721bb78c1"
+    },
+    "scripts/qualification/formats/export-publication.mjs": {
+      "bytes": 4628,
+      "sha256": "831d2b9f5f24683a69b6bf9ef1e9b41aaa45696f8e0053131d8255a593172fd4",
+      "gitBlobSha": "5d32fec4afbafb9d8d4228e57b963967afc2544c"
+    },
+    "scripts/qualification/formats/observe-excel.ps1": {
+      "bytes": 11809,
+      "sha256": "7ca34b0c816087332c0856c9f0c87b0ad341860416f087d01d79fbf642dd7d9d",
+      "gitBlobSha": "61bd3d1999c7b707a0d2949a1051127debdc052a"
+    },
+    "scripts/qualification/formats/prepare-excel-cases.ts": {
+      "bytes": 2671,
+      "sha256": "b868fcdab6dac50dddf277a35f1b2b28e3218df4acb4605e3ab4e324fc7f3f17",
+      "gitBlobSha": "87c2a4b6b1fde7fa2660771663656dd5c00c6a84"
+    },
+    "scripts/qualification/formats/prepare-excel.mjs": {
+      "bytes": 3090,
+      "sha256": "d2cdc13c1631932bd70d83321b976c746f2988c1047400651088c12a81745b80",
+      "gitBlobSha": "a755c0c16c922df55bb7baff03b9a1c5b12ee8c0"
+    },
+    "scripts/qualification/formats/supervise-excel.ps1": {
+      "bytes": 13219,
+      "sha256": "76caf85e2d8a442222d3ad6f9d34f5921c314ebd758ca7fb38278845867a3091",
+      "gitBlobSha": "9e2dfcd8744718b4e05e8dac310a3fa1d047c385"
+    },
+    "scripts/qualification/formats/supervision-contract.mjs": {
+      "bytes": 4052,
+      "sha256": "810ab10371a9ca2ae5038ab18468fcc17be1f464a442b24de49537ec6b449886",
+      "gitBlobSha": "7f4ce14b7ed1f10b0a72473da1078b63682b8d2e"
+    },
+    "scripts/qualification/formats/verify-excel.mjs": {
+      "bytes": 2431,
+      "sha256": "501cfb275921c300adc8f2835d8f2009fc17ba2d49abaa8441a4560f2ce11318",
+      "gitBlobSha": "276bf961673dbd926d7850b70cd93d260aa75049"
+    },
+    "scripts/qualification/formats/verify-supervised-excel.mjs": {
+      "bytes": 2692,
+      "sha256": "bbec5c807c5924b92065ea9dc2847dd8c09705036787ec3db989000213bb29d8",
+      "gitBlobSha": "4a9a92e2850aa10d07ade1e6d99f29d924eb7ccb"
+    },
+    "tests/formats-excel/contract.node.mjs": {
+      "bytes": 13192,
+      "sha256": "9bdc3fad64cd54a4f3067f41e4f0eaba081c1ea4f9553f76aa1859beb3a8e881",
+      "gitBlobSha": "2abe1b182c8ddbaf9f28dab818dbac3a0c7343f3"
+    },
+    "tests/formats-excel/native-lifetime.ps1": {
+      "bytes": 3271,
+      "sha256": "377f3c3ecd0218c7ae154d7c23bd1ac5cc0a32129b0947d1c91fba2731a3d638",
+      "gitBlobSha": "b9be4374e0505b19e111e90b5a4da14ab8587383"
+    },
+    "tests/formats-excel/supervision.node.mjs": {
+      "bytes": 15441,
+      "sha256": "edd3043254fda3d2044cd47d7aec2618e6eeff538afdd817832daf4839b58dd7",
+      "gitBlobSha": "c6353d23360cb3199809af01fbd72b7d95d91103"
+    }
+  }
+}
