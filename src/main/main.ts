@@ -286,6 +286,14 @@ if (!app.requestSingleInstanceLock()) {
     buildMenu();
     createWindow();
     if (reopen) mainWindow?.once('show', () => setImmediate(() => void b.reopenLast()));
+  }).catch((e: unknown) => {
+    // Échec du démarrage (protections des codes illisibles, réglages du poste inaccessibles, construction du backend…) :
+    // jamais un processus sans fenêtre ni message (revue du 2026-10-14 zone 1 m-6). Le motif est dit, puis l'application
+    // se ferme ; rien n'est réparé ni effacé à la place de l'utilisateur.
+    const reason = e instanceof Error ? e.message : String(e);
+    console.error(`[demarrage] ${reason}`);
+    dialog.showErrorBox(`${APP_NAME} n’a pas pu démarrer`, `${reason}\n\nRien n’a été réparé ni effacé. Corrigez la cause indiquée (ou restaurez le fichier concerné depuis une sauvegarde), puis relancez ${APP_NAME}.`);
+    app.exit(1);
   });
 
   app.on('window-all-closed', () => app.quit());
