@@ -340,7 +340,9 @@ describe('entrée empaquetée du point', () => {
       rmSync(work, { recursive: true, force: true });
       expect(inventory(), 'traces dans le dépôt réel').toBe(before);
     }
-  });
+    // Plusieurs constructions esbuild réelles dans un dépôt factice : 8 s sous Linux, > 20 s sous Windows 10 (recette
+    // de nuit du 2026-10-13) — délai propre, comme les autres essais de ce fichier.
+  }, 120_000);
 
   it('exemples de deploy/point : seulement des variables lues par le point, entrée point.js', () => {
     const read = (f: string) => readFileSync(join('deploy', 'point', f), 'utf8');

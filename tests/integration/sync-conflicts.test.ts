@@ -26,6 +26,22 @@ afterEach(async () => {
 });
 
 /** Application de test (revue MC11-K-9 : toujours par `env.makeApp`). */
+/**
+ * Compte rendu du dernier réalignement (`sync.realigned`, R-48 L2-c) : la perte du projet est dite, jamais silencieuse
+ * (revue du 2026-10-14 zone 2 M4/m1 — la seule présence de la ligne ne prouvait pas que le conflit retiré y est compté).
+ */
+const realignedReport = (x: BackendApp) =>
+  JSON.parse(x.requireSession().db.get<{ data: string }>(`SELECT data FROM events WHERE action = 'sync.realigned' ORDER BY seq DESC LIMIT 1`)!.data) as {
+    conflictsDropped: number;
+    divergencesDropped: number;
+  };
+/** Paramètres des opérations refusées gardées au journal du poste : la saisie hors ligne reste lisible après réalignement. */
+const refusedParams = (x: BackendApp, method: string) =>
+  x.requireSession().db.all<{ params: string }>(`SELECT params FROM sync_ops WHERE state = 'refused' AND method = ? ORDER BY local_seq`, method).map((r) => JSON.parse(r.params) as Record<string, unknown>);
+
+/** Cas à réalignement complet (sauvegarde, restaurations, réouverture d'espace) : ~1 s sous Linux, délai propre. */
+const REALIGN_TIMEOUT = 60_000;
+
 function app(name: string): BackendApp {
   return env.makeApp({ settingsDir: join(root, `reglages-${name}`), defaultWorkspacesDir: join(root, 'espaces'), defaultUserName: name, secrets: new MemorySecretStore() });
 }
@@ -214,9 +230,10 @@ describe('C4 : tableau des situations (COLLABORATION.md §6)', () => {
     expect(await s.b.call('sync.syncNow')).toMatchObject({ refused: 1, realigned: true });
     expect(await s.b.call('sync.conflicts')).toEqual([]);
     expect(s.b.requireSession().db.get('SELECT 1 AS x FROM projects WHERE id = ?', s.alpha)).toBeUndefined();
-    expect(s.b.requireSession().db.get(`SELECT 1 AS x FROM events WHERE action = 'sync.realigned'`)).toBeTruthy();
+    expect(realignedReport(s.b)).toMatchObject({ conflictsDropped: 1 });
     expect((await s.b.call('sync.journal')).entries.find((e) => e.state === 'refused')).toMatchObject({ method: 'items.update' });
-  });
+    expect(refusedParams(s.b, 'items.update')).toEqual([expect.objectContaining({ id: s.item.id, title: 'Par Lou hors ligne' })]);
+  }, REALIGN_TIMEOUT);
 
   it('références créées hors ligne sur deux postes : écart présenté comme conflit « référence » (acquitté)', async () => {
     const s = await setup();
@@ -376,8 +393,9 @@ describe('revue du moment C (MC10-K-1 à MC10-K-4)', () => {
     // est retiré avec elle ; rien n'est arbitrable ici, la trace `sync.realigned` garde le compte rendu.
     expect(await s.b.call('sync.syncNow')).toMatchObject({ refused: 1, realigned: true });
     expect(await s.b.call('sync.conflicts')).toEqual([]);
-    expect(s.b.requireSession().db.get(`SELECT 1 AS x FROM events WHERE action = 'sync.realigned'`)).toBeTruthy();
-  });
+    expect(realignedReport(s.b)).toMatchObject({ conflictsDropped: 1 });
+    expect(refusedParams(s.b, 'items.update')).toEqual([expect.objectContaining({ id: s.item.id, title: 'Par Lou hors ligne' })]);
+  }, REALIGN_TIMEOUT);
 });
 
 describe('revue du moment C (MC11-K-1, MC11-K-2, MC11-K-7)', () => {
@@ -472,7 +490,9 @@ describe('revue du moment C (MC11-K-1, MC11-K-2, MC11-K-7)', () => {
     expect(await s.b.call('sync.conflicts')).toEqual([]);
     const refused = (await s.b.call('sync.journal')).entries.filter((e) => e.state === 'refused');
     expect(refused.map((e) => e.method).sort()).toEqual(['proposals.accept', 'proposals.create']);
-  });
+    expect(realignedReport(s.b)).toMatchObject({ conflictsDropped: 1 });
+    expect(refusedParams(s.b, 'proposals.create')).toEqual([expect.objectContaining({ payload: { title: 'Créée sur B' } })]);
+  }, REALIGN_TIMEOUT);
 
   it('MC11-K-7 : objets touchés de toutes les transactions d’une opération, fusionnés au journal du point', async () => {
     const s = await setup();
@@ -508,7 +528,9 @@ describe('revue du moment C (MC12-K-1 à MC12-K-5)', () => {
     expect(accept.error).toMatchObject({ code: 'FORBIDDEN', message: expect.stringMatching(/^Refusée : droit retiré/) });
     expect(accept.error!.message).not.toMatch(/modifié\(s\) sur un autre poste|aucun droit/);
     expect(JSON.parse(s.pointItem(s.item.id).fields).description).toBe('Base');
-  });
+    expect(realignedReport(s.b).conflictsDropped).toBeGreaterThanOrEqual(1);
+    expect(JSON.stringify(refusedParams(s.b, 'proposals.create'))).toContain('Acceptée sur B');
+  }, REALIGN_TIMEOUT);
 
   it('MC12-K-4 (E12) : autre champ modifié au point, proposition acceptée hors ligne : message des faits, jamais « modifié sur un autre poste »', async () => {
     const s = await setup();
@@ -868,7 +890,8 @@ describe('revue du moment C (MC14-K-1 à MC14-K-3, QA-07)', () => {
     await expect(s.b.call('sync.resolveConflict', { id: c!.id, choice: 'theirs' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await expect(s.b.call('sync.resolveConflict', { id: c!.id, choice: 'acknowledge' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
     expect(await s.b.call('sync.conflicts')).toEqual([]);
-  });
+    expect(realignedReport(s.b).conflictsDropped).toBeGreaterThanOrEqual(1);
+  }, REALIGN_TIMEOUT);
 });
 
 describe('revue du moment C (MC15-K-1 à MC15-K-8)', () => {
