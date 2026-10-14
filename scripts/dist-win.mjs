@@ -9,6 +9,7 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
 import { isEntryPoint } from './check-package.mjs';
+import { DISTRIBUTED_VERSIONS } from './distributed-versions.mjs';
 
 export const UNPACKED = 'release/win-unpacked';
 
@@ -25,13 +26,18 @@ export const UNPACKED = 'release/win-unpacked';
  * }} fx effets et environnement
  */
 export function distWin({ run, probe, rm, readFile, error, platform, env: baseEnv }) {
+  // Version déjà remise : refus avant toute construction (MC38-K36-6) — monter la version de package.json d'abord.
+  const { version } = JSON.parse(readFile('package.json'));
+  if (DISTRIBUTED_VERSIONS.includes(version)) {
+    error(`Version ${version} déjà remise sous forme d'installateur : montez la version (package.json) avant de construire.`);
+    return 1;
+  }
   let r = run('node', ['scripts/build.mjs']);
   if (r.status !== 0) return r.status ?? 1;
 
   // Sorties d'une construction précédente supprimées avant electron-builder : le contrôle lit le dossier dépaqueté de cette
   // construction (MC26-COORD-P-3), et l'installateur trouvé ensuite dans release/ est celui de cette construction (PKG-1).
   rm(UNPACKED, { recursive: true, force: true });
-  const { version } = JSON.parse(readFile('package.json'));
   const installer = [`release/Project-OS-Setup-${version}.exe`, `release/Project-OS-Setup-${version}.exe.blockmap`];
   const removeInstaller = () => {
     for (const f of installer) rm(f, { force: true });
