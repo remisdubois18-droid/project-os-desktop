@@ -78,6 +78,15 @@ interface TokenEntry {
    * remplacement ou rotation) ; seuls les jetons émis ou renouvelés depuis portent une échéance.
    */
   expiresAt?: string;
+  /**
+   * Rotation en deux temps (revue du 2026-10-14, zones 1 M-2/M-4 et 2 M2) : empreinte du jeton que celui-ci remplace.
+   * Le prédécesseur reste valable tant que ce successeur n'a pas servi ; à sa première présentation, `confirmedAt`
+   * est posé et le prédécesseur reçoit sa révocation bornée par la grâce. Une réponse de rotation perdue, ou un
+   * coffre du poste qui n'a pas pu enregistrer le jeton neuf, ne coupe donc jamais l'accès.
+   */
+  successorOf?: string;
+  /** Première présentation de ce successeur au point (ISO UTC). Absent : successeur pas encore employé. */
+  confirmedAt?: string;
 }
 
 interface TokenFile {
@@ -373,11 +382,33 @@ export class PointAuthority implements SyncAuthority {
       if (this.tokenEntryState(t, now) !== 'ok') continue;
       const other = Buffer.from(t.hash, 'hex');
       if (other.length === h.length && timingSafeEqual(other, h)) {
+        if (t.successorOf !== undefined && t.confirmedAt === undefined) this.confirmSuccessor(t.hash, now);
         const r = this.db.get<{ name: string; active: number }>('SELECT name, active FROM access_accounts WHERE id = ?', t.accountId);
         return r ? { accountId: t.accountId, accountName: r.name, active: !!r.active, tokenIssuedAt: t.issuedAt, tokenExpiresAt: t.expiresAt ?? null } : null;
       }
     }
     return null;
+  }
+
+  /**
+   * Première présentation d'un successeur de rotation : il est confirmé, son prédécesseur reçoit la révocation bornée
+   * par la grâce (requêtes en vol absorbées) et tout autre successeur jamais employé de ce prédécesseur est révoqué
+   * aussitôt (un seul jeton par compte, décision « mono-poste »). Écriture synchrone, comme toutes celles du fichier.
+   */
+  private confirmSuccessor(hash: string, nowMs: number): void {
+    const f = this.readTokens();
+    const entry = f.tokens.find((t) => t.hash === hash);
+    if (!entry || entry.successorOf === undefined || entry.confirmedAt !== undefined) return;
+    entry.confirmedAt = new Date(nowMs).toISOString();
+    const graceEnd = nowMs + this.rotateGraceMs;
+    for (const t of f.tokens) {
+      if (t.hash === entry.successorOf) {
+        if (t.revokedAt === null || !(Date.parse(t.revokedAt) <= graceEnd)) t.revokedAt = new Date(graceEnd).toISOString();
+      } else if (t !== entry && t.successorOf === entry.successorOf && t.confirmedAt === undefined && t.revokedAt === null) {
+        t.revokedAt = new Date(nowMs).toISOString();
+      }
+    }
+    this.writeTokens(f);
   }
 
   /**
@@ -1851,14 +1882,19 @@ export class PointAuthority implements SyncAuthority {
         return other.length === h.length && timingSafeEqual(other, h);
       });
       if (!entry) throw new PosError('FORBIDDEN', 'Jeton refusé : renouvellement impossible, saisissez un nouveau jeton.');
-      // Grâce bornée : l'ancien vit jusqu'à `now + grâce` au plus — une fin déjà posée plus tôt (révocation
-      // programmée d'une rotation précédente) n'est jamais reculée.
-      const graceEnd = nowMs + this.rotateGraceMs;
-      if (entry.revokedAt === null || Date.parse(entry.revokedAt) > graceEnd) entry.revokedAt = new Date(graceEnd).toISOString();
+      // Rotation en deux temps : l'ancien jeton n'est pas révoqué ici, mais à la première présentation du neuf
+      // (`confirmSuccessor`). Un successeur déjà employé : ce jeton est remplacé, il ne renouvelle plus rien.
+      if (f.tokens.some((t) => t.successorOf === entry.hash && t.confirmedAt !== undefined)) {
+        throw new PosError('FORBIDDEN', 'Jeton déjà remplacé : renouvellement impossible, employez le jeton le plus récent.');
+      }
+      // Successeur précédent jamais employé (réponse perdue, coffre en échec) : révoqué, jamais deux en attente.
+      for (const t of f.tokens) {
+        if (t.successorOf === entry.hash && t.confirmedAt === undefined && t.revokedAt === null) t.revokedAt = new Date(nowMs).toISOString();
+      }
       const next = randomBytes(32).toString('base64url');
       const issuedAt = new Date(nowMs).toISOString();
       const expiresAt = new Date(nowMs + this.tokenTtlMs).toISOString();
-      f.tokens.push({ hash: digest(next), accountId: a.accountId, accountName: a.accountName, issuedAt, revokedAt: null, expiresAt });
+      f.tokens.push({ hash: digest(next), accountId: a.accountId, accountName: a.accountName, issuedAt, revokedAt: null, expiresAt, successorOf: entry.hash });
       this.writeTokens(f);
       return { accountId: a.accountId, accountName: a.accountName, token: next, issuedAt, expiresAt };
     });
