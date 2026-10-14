@@ -186,7 +186,7 @@ export async function inspectFormatResources(dir) {
     } else if (pins[target]) throw new Error('ONE : composant préparé absent du paquet.');
   } catch (error) { problems.push(error instanceof Error ? error.message : 'ONE : inspection impossible.'); }
   const sheetjs = join(dir, 'resources', 'sheetjs');
-  const sheetjsProblems = inspectSheetjsComponent(sheetjs, existsSync(fileURLToPath(new URL('../build/sheetjs/', import.meta.url))));
+  const sheetjsProblems = inspectSheetjsComponent(sheetjs, true);
   problems.push(...sheetjsProblems);
   if (!sheetjsProblems.length && existsSync(sheetjs)) {
     for (const name of ['LICENSE', 'THIRD_PARTY_NOTICES.txt', 'provenance.json']) approved.set(join(sheetjs, name), sha256(readOdbResource(join(sheetjs, name), 64 * 1024, `SheetJS/${name}`)));
