@@ -27,6 +27,7 @@ import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
+import { migrate } from '../../db/migrations';
 import { quoteIdent, SqliteDb, type Db } from '../../db/sqlite';
 import { MANIFEST_FILE, workspacePaths } from '../../workspace/layout';
 import type { BackendModule, ModuleContext, TableScope } from '../types';
@@ -81,6 +82,8 @@ export const realignDirsInProgress = new Set<string>();
 export interface RealignReport {
   /** Numéro d'ordre n de l'état réduit servi par le point. */
   seq: number;
+  /** Migrations appliquées à la copie servie avant le report (point à un schéma plus ancien que ce poste). */
+  schemaUpgraded?: number;
   /** Compte du jeton dont la portée fait foi. */
   accountId: string;
   keptProjects: string[];
@@ -273,7 +276,30 @@ function stationFileOwner(oldDb: Db, prepDb: Db, prepPresent: ReadonlySet<string
  * (clés étrangères suspendues puis contrôlées) ; les fichiers suivent, hors transaction. Un échec laisse la
  * copie préparée incomplète — elle n'est jamais échangée ni ouverte.
  */
-export function reportStationData(opts: { oldDirectory: string; prepDirectory: string; modules: readonly BackendModule[]; accountId: string; seq: number; now: string }): RealignReport {
+/**
+ * Copie servie d'un schéma plus ancien que l'espace d'origine (point resté à une version antérieure ; revue du
+ * 2026-10-14, zone 2 M3) : ses migrations manquantes sont appliquées **avant** le report, comme le ferait son
+ * ouverture — sinon les colonnes et tables récentes propres au poste (extractions, purges audio, pièces jointes…)
+ * seraient perdues en silence par le report « colonnes communes ». Une migration de l'origine que ce logiciel ne
+ * sait pas appliquer à la copie : refus, la copie courante est gardée.
+ */
+function alignPreparedSchema(oldDb: Db, prepDb: Db, modules: readonly BackendModule[], appVersion: string, now: string): number {
+  const hasLog = (db: Db) => !!db.get<{ x: number }>(`SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = '_migrations'`);
+  if (!hasLog(oldDb) || !hasLog(prepDb)) return 0;
+  const idsOf = (db: Db) => db.all<{ id: string }>(`SELECT id FROM _migrations ORDER BY rowid`).map((r) => r.id);
+  const prepIds = new Set(idsOf(prepDb));
+  const missing = idsOf(oldDb).filter((id) => !prepIds.has(id));
+  if (!missing.length) return 0;
+  const applied = migrate(prepDb, modules.map((m) => ({ module: m.id, migrations: m.migrations })), appVersion, now);
+  const after = new Set(idsOf(prepDb));
+  const still = missing.filter((id) => !after.has(id));
+  if (still.length) {
+    throw new PosError('CONFLICT', `La copie servie par le point ne peut pas être mise au niveau de ce poste (${still.join(', ')}) : réalignement refusé, la copie actuelle est gardée.`);
+  }
+  return applied.length;
+}
+
+export function reportStationData(opts: { oldDirectory: string; prepDirectory: string; modules: readonly BackendModule[]; accountId: string; seq: number; now: string; appVersion?: string }): RealignReport {
   const { oldDirectory, prepDirectory, modules, accountId, seq, now } = opts;
   const station = stationDataOf(modules);
   const oldPaths = workspacePaths(oldDirectory);
@@ -297,6 +323,7 @@ export function reportStationData(opts: { oldDirectory: string; prepDirectory: s
     contentsCarried: 0,
   };
   try {
+    if (opts.appVersion !== undefined) report.schemaUpgraded = alignPreparedSchema(oldDb, prepDb, modules, opts.appVersion, now);
     const oldPresent = tablesOf(oldDb);
     const prepPresent = tablesOf(prepDb);
     for (const t of ['projects', 'events', 'sync_state', 'sync_ops', 'sync_station_event_ranges']) {
@@ -804,7 +831,7 @@ async function realignWorkspaceInner(ctx: ModuleContext, serviceOf: (session: Wo
       if (existsSync(prep)) rmWithRetry(prep);
       if (existsSync(retired)) rmWithRetry(retired);
       await ctx.app.call('backup.restore', { path: archive, directory: prep });
-      const report = reportStationData({ oldDirectory: directory, prepDirectory: prep, modules: ctx.app.modules, accountId, seq: snap.seq, now: new Date().toISOString() });
+      const report = reportStationData({ oldDirectory: directory, prepDirectory: prep, modules: ctx.app.modules, accountId, seq: snap.seq, now: new Date().toISOString(), appVersion: ctx.app.info().version });
       // Mesure (L2-g, arbitrage 8) : taille de la copie préparée avant échange, archive reçue, durée totale.
       const measure = { archiveBytes: snap.body.length, preparedBytes: dirSizeOf(prep), durationMs: 0 };
       // Échange par renommages sur le même volume : la copie courante est mise de côté puis la préparation prend
