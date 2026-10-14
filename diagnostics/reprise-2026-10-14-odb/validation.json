@@ -1,0 +1,129 @@
+{
+  "schema": "project-os-odb-font-fixture-tests/1",
+  "date": "2026-10-14",
+  "baseSourceSha": "132e18f3004fd6b19712db7f6cad5f50e7263595",
+  "status": "CANDIDATE_LOCAL_PASS_WITH_RUNTIME_INCIDENT_UNRESOLVED",
+  "issueClosed": false,
+  "runtime": "v22.16.0",
+  "platform": "linux-x64",
+  "command": "node --experimental-vm-modules --test tests/odb-fonts/profile.node.mjs",
+  "baseline": {
+    "log": "baseline-final-tests.tap",
+    "tests": 28,
+    "pass": 15,
+    "fail": 13,
+    "skipped": 0,
+    "sha256": "82fc4e9f1f08eb92e802ea6a020fe1e1eb037a4b47225f6963c3198088065781",
+    "signal": null
+  },
+  "candidate": {
+    "log": "final-tests.tap",
+    "tests": 28,
+    "pass": 28,
+    "fail": 0,
+    "skipped": 0,
+    "sha256": "9f814d4bee953ead1bd120131ae54d18744fd7177455ef26652e795e56acee4b",
+    "signal": null
+  },
+  "cleanRoom": {
+    "first": {
+      "log": "clean-room-tests.tap",
+      "tests": 1,
+      "pass": 0,
+      "fail": 1,
+      "skipped": 0,
+      "sha256": "8f5bd23d1051d2886cb644012c85fe2179cbb1280e2f430dc6c63c472c78c60a",
+      "signal": "SIGSEGV"
+    },
+    "subsequent": [
+      {
+        "log": "clean-room-attempt-2.tap",
+        "tests": 28,
+        "pass": 28,
+        "fail": 0,
+        "skipped": 0,
+        "sha256": "f2f357869e0c020b6f4aa60954766f724acd523e0615b3b483e1654ee206be6d",
+        "signal": null
+      },
+      {
+        "log": "clean-room-attempt-3.tap",
+        "tests": 28,
+        "pass": 28,
+        "fail": 0,
+        "skipped": 0,
+        "sha256": "f61365f0cd05f6ddccba4ea9c106c4a85ff94762a382017bad5fb564c3a16baf",
+        "signal": null
+      },
+      {
+        "log": "clean-room-attempt-4.tap",
+        "tests": 28,
+        "pass": 28,
+        "fail": 0,
+        "skipped": 0,
+        "sha256": "9978c2d5b458118ca5c6160d74589eff4557516213e3a46584d6804a6e931fa8",
+        "signal": null
+      }
+    ],
+    "crashCauseEstablished": false
+  },
+  "fontconfigWitness": {
+    "command": "node --experimental-vm-modules tests/odb-fonts/fontconfig-witness.mjs",
+    "resultSha256": "6e5be28f39d7b278af616dfcc18a62f0be86d1d891a0960316ee98107a127b5d",
+    "exitCode": 0,
+    "beforeCandidateExitCode": 1,
+    "regularFileBytes": {
+      "data": 208872,
+      "desktop": 832936339
+    }
+  },
+  "baselineFileGitBlobs": {
+    "tests/fixtures/imports/odb/runtime.ts": "0cf40834a23fdda7a7fa896b2fdbc87f3e95ebb3",
+    "tests/fixtures/imports/odb/e2e-installation.ts": "663d03cf3c264209386de443eceff7ff4eda762f"
+  },
+  "candidateFiles": {
+    "tests/fixtures/imports/odb/runtime.ts": {
+      "bytes": 3357,
+      "sha256": "51ab05bb4f235a07c71a9fb3544ca40a1fa30c6262b1c4b44b4d8a8beaafda92",
+      "gitBlobSha": "dacbfc0946b4830b2f7851f396439a13a1be2b86"
+    },
+    "tests/fixtures/imports/odb/e2e-installation.ts": {
+      "bytes": 4414,
+      "sha256": "72129176109922a968da1a93790c69ff51915a57bade755832395ebd26365932",
+      "gitBlobSha": "2305afa680dbe4ebcf6d4dbdc11d745f0a6038a4"
+    },
+    "tests/odb-fonts/fixture-loader.mjs": {
+      "bytes": 5552,
+      "sha256": "7613ccdbeda8091ed52c003aa9768f1065385982e7d9cb1d7f7e437e8dd4fe75",
+      "gitBlobSha": "56d6d7a874d046caaa5716e5e71a8e664ee2f34c"
+    },
+    "tests/odb-fonts/profile.node.mjs": {
+      "bytes": 8139,
+      "sha256": "98476dd513ca17f191dec93d57cb4cebf4c9dd0cc28bffafee8f8bd3b4523fca",
+      "gitBlobSha": "0690eb09c8d12d81871c8652922d4dbc49f5f871"
+    },
+    "tests/odb-fonts/fontconfig-witness.mjs": {
+      "bytes": 6105,
+      "sha256": "c453e83bc5dd6b145d3d1783f22f4bd18e5373778447859f548ce1540eaec5c7",
+      "gitBlobSha": "b2496ed493e09ec67990c2361b7e9432edab78e5"
+    },
+    "SUIVI_REPRISE_PROJECTOS.md": {
+      "bytes": 22231,
+      "sha256": "a1a720b6dfa980874d24e3451ab2377993b1f2abcfd12dfb0d2e529494b9d9b3",
+      "gitBlobSha": "4f1e1e2193b04a58e59ccff72bb819462f92c552"
+    }
+  },
+  "fontconfigExecuted": true,
+  "databaseEnginesExecuted": false,
+  "bubblewrapExecuted": false,
+  "electronExecuted": false,
+  "windowsExecuted": false,
+  "fullTypeScriptCheckExecuted": false,
+  "productNonRegressionExecuted": false,
+  "independentReviewCompleted": false,
+  "fullBranchOverlapCheckCompleted": false,
+  "historicalTimeoutResolved": false,
+  "originalLocalCodexPatchRecovered": false,
+  "fontFilesIncludedInDelivery": false,
+  "integrationIntoProduct": false,
+  "changedProductRuntimeVerification": false
+}
