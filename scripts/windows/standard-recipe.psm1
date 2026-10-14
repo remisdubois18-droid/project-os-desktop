@@ -176,7 +176,9 @@ public static class X4DisposableProcess {
       if(!CreateProcessWithLogonW(user,".",secret,1,executable,cmd,0x08000404,envp,directory,ref si,out pi)) throw Failure("STANDARD_PROCESS_CREATE_FAILED");
       if(!AssignProcessToJobObject(job,pi.process)) throw Failure("JOB_ASSIGN_FAILED");
       if(ResumeThread(pi.thread)==0xffffffff) throw Failure("CHILD_START_FAILED");
-      uint wait=WaitForSingleObject(pi.process,timeout); bool timed=wait==258;
+      uint wait=WaitForSingleObject(pi.process,timeout);
+      if(wait==0xffffffff) throw Failure("CHILD_WAIT_FAILED");
+      bool timed=wait==258;
       if(wait!=0) { TerminateJobObject(job,3); WaitForSingleObject(pi.process,5000); }
       uint code; if(!GetExitCodeProcess(pi.process,out code)) throw Failure("CHILD_EXIT_QUERY_FAILED");
       result.pid=pi.pid; result.exitCode=code; result.timedOut=timed; return result;
@@ -253,6 +255,19 @@ try {
   Set-RecipeAcl $root $false; Set-RecipeAcl $inputDir $false; Set-RecipeAcl $runtime $false; Set-RecipeAcl $work $true
   $stage='RUNTIME_COPY'
   Copy-Item (Join-Path $repo 'node_modules/electron/dist/*') $runtime -Recurse
+  # Reuse the workflow-installed Node; no download, dependency or environment inheritance.
+  $nodeSource = (Get-Command node.exe -CommandType Application -ErrorAction Stop).Source
+  $nodeVersion = (& $nodeSource --version).Trim()
+  if ($LASTEXITCODE -ne 0 -or $nodeVersion -cnotmatch '^v[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$') { throw 'STARTUP_NODE_VERSION_INVALID' }
+  $nodeVersion = $nodeVersion.Substring(1)
+  $startupNode = Join-Path $runtime 'project-os-startup-node.exe'
+  if (Test-Path -LiteralPath $startupNode) { throw 'STARTUP_NODE_DESTINATION_EXISTS' }
+  Copy-Item -LiteralPath $nodeSource -Destination $startupNode
+  $nodeHash = (Get-FileHash -LiteralPath $startupNode -Algorithm SHA256).Hash.ToLowerInvariant()
+  if ($nodeHash -cne (Get-FileHash -LiteralPath $nodeSource -Algorithm SHA256).Hash.ToLowerInvariant()) { throw 'STARTUP_NODE_COPY_INVALID' }
+  foreach ($name in @('startup-probe.cjs','collect-startup.cjs')) {
+    Copy-Item -LiteralPath (Join-Path $repo ('tests/fixtures/windows-qualification/' + $name)) -Destination $inputDir
+  }
   $stage='HARNESS_BUILD'
   $main = Join-Path $inputDir 'main.cjs'
   & node (Join-Path $repo 'node_modules/esbuild/bin/esbuild') (Join-Path $repo 'tests/fixtures/extensions/windows-qualification/main.ts') --bundle --platform=node --format=cjs --target=node22 --external:electron "--outfile=$main" --log-level=warning | ForEach-Object { [Console]::Out.WriteLine($_) }
@@ -283,6 +298,25 @@ try {
   $closedEnv['USERNAME']=$accountName; $closedEnv['USERDOMAIN']=[Environment]::MachineName; $closedEnv['PATHEXT']='.COM;.EXE;.BAT;.CMD'
   $runtimeHash = (Get-FileHash (Join-Path $runtime 'electron.exe') -Algorithm SHA256).Hash.ToLowerInvariant()
   $stage='LAUNCH'
+  # Distinguish the native runtime from Electron and from the full qualification harness.
+  # Two bounded starts using the SAME disposable account, closed environment and cleanup Job.
+  # A probe is not token attestation and never substitutes for any of the 37 qualification cases.
+  $startupOk=$true
+  foreach ($probeKind in @('Node','Electron')) {
+    $probeExe=if($probeKind -ceq 'Node'){$startupNode}else{Join-Path $runtime 'electron.exe'}
+    $probeVersion=if($probeKind -ceq 'Node'){$nodeVersion}else{$electronVersion}
+    $probeHash=if($probeKind -ceq 'Node'){$nodeHash}else{$runtimeHash}
+    [Console]::Out.WriteLine('WIN_X4_STARTUP_ENTERED ' + $probeKind)
+    $probe=[X4DisposableProcess]::Run($accountName,$password,$probeExe,(Join-Path $inputDir 'startup-probe.cjs'),$probeKind,$work,$closedEnv,20000)
+    if (-not $probe.jobClosed) { $failureCode='JOB_CLOSE_FAILED'; throw 'JOB_CLOSE_FAILED' }
+    $launch=[ordered]@{schema='project-os-startup-launch/1';kind=$probeKind;sourceSha=$sourceSha;runtimeSha256=$probeHash;
+      expectedVersion=$probeVersion;pid=$probe.pid;exitCode=$probe.exitCode;timedOut=$probe.timedOut;jobClosed=$probe.jobClosed} | ConvertTo-Json -Compress
+    # Only the canonical bounded diagnostic is printed; it survives an artefact download failure.
+    $launch | & $nodeSource (Join-Path $inputDir 'collect-startup.cjs') $work | ForEach-Object { [Console]::Out.WriteLine($_) }
+    $collectExit=$LASTEXITCODE
+    if ($collectExit -ne 0) { $startupOk=$false }
+  }
+  if (-not $startupOk) { throw 'STARTUP_PROBE_INCOMPLETE' }
   $child = [X4DisposableProcess]::Run($accountName,$password,(Join-Path $runtime 'electron.exe'),$main,$configPath,$work,$closedEnv,900000)
   if (-not $child.jobClosed) { $failureCode='JOB_CLOSE_FAILED'; throw 'JOB_CLOSE_FAILED' }
   $stage='REPORT'; $failureCode='REPORT_READ_FAILED'
