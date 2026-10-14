@@ -67,6 +67,18 @@ de SheetJS ; son identité est également figée dans le code et le contrôleur 
 `node scripts/sheetjs/prepare.mjs` prépare `build/sheetjs` hors ligne à partir des
 sources locales vérifiées. Les six fichiers préparés sont livrés dans
 `resources/sheetjs`, sans cache de téléchargement ni besoin réseau à l'utilisation.
+Depuis le 2026-10-14, `npm run build` les prépare à chaque construction et le contrôle
+du paquet les exige.
+
+Exécution (revue du 2026-10-14, zone 4) : la conversion tourne dans un processus séparé,
+lancé par l'exécutable de l'application en mode Node (`ELECTRON_RUN_AS_NODE=1`).
+**Le fusible Electron `RunAsNode` doit donc rester actif** tant que ce processus existe :
+le couper (`@electron/fuses`) casserait l'export XLSB, ce que les essais
+`documents-xlsb` (unitaires et e2e) font apparaître. Le processus est confiné par le
+modèle de permissions de Node (`--permission`, lecture et écriture limitées à son dossier
+de travail ; ni processus enfant, ni thread, ni module natif). Le réseau n'est pas
+couvert par ce modèle, et aucun bac à sable du système (bwrap, AppContainer) n'est
+appliqué : limite consignée.
 
 Apache-2.0 permet l'intégration commerciale propriétaire sous réserve de conserver
 le texte de licence, les notices pertinentes et les indications de modifications

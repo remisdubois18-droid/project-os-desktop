@@ -157,4 +157,29 @@ describe('local official XLSB component', () => {
       expect(ran).toBe(false);
     } finally { rmSync(bad, { recursive: true }); }
   });
+  it('confines the conversion process to its working directory (Node permission model; review of 2026-10-14, zone 4)', async () => {
+    // The real conversion runs with the same arguments as the product: the launch flags are captured, then replayed
+    // on a probe in the same directory with the same runtime. Reading outside, spawning and writing outside are denied.
+    let captured: { args: string[]; cwd: string } | null = null;
+    await exportXlsbValues({ source: xlsbFixture(), fileName: 'normal.xlsx' }, { ...port, run: async (options) => {
+      captured = { args: [...options.args], cwd: options.cwd! };
+      const probe = join(options.cwd!, 'probe.mjs');
+      writeFileSync(probe, `import { readFileSync, writeFileSync } from 'node:fs';
+const out = {};
+try { readFileSync(${JSON.stringify(resolve('package.json'))}); out.readOutside = 'allowed'; } catch (e) { out.readOutside = e.code; }
+try { writeFileSync(${JSON.stringify(join(root, 'escaped.txt'))}, 'x'); out.writeOutside = 'allowed'; } catch (e) { out.writeOutside = e.code; }
+try { (await import('node:child_process')).execFileSync(process.execPath, ['-e', '0']); out.spawn = 'allowed'; } catch (e) { out.spawn = e.code; }
+try { writeFileSync('inside.txt', 'x'); out.writeInside = 'allowed'; } catch (e) { out.writeInside = e.code; }
+console.log(JSON.stringify(out));`);
+      const flags = options.args.slice(0, -1);
+      const r = await runExternal({ ...options, args: [...flags, probe] });
+      writeFileSync(join(root, 'probe-result.json'), r.stdout);
+      return runExternal(options);
+    } });
+    expect(captured).not.toBeNull();
+    const { args, cwd } = captured!;
+    expect(args.slice(0, 3)).toEqual(['--permission', `--allow-fs-read=${cwd}`, `--allow-fs-write=${cwd}`]);
+    expect(JSON.parse(readFileSync(join(root, 'probe-result.json'), 'utf8'))).toEqual({ readOutside: 'ERR_ACCESS_DENIED', writeOutside: 'ERR_ACCESS_DENIED', spawn: 'ERR_ACCESS_DENIED', writeInside: 'allowed' });
+    expect(readdirSync(root)).not.toContain('escaped.txt');
+  });
 });

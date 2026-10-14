@@ -20,5 +20,8 @@ No Microsoft Excel or Windows compatibility is inferred from those Linux tests.
 The small profile has 8 sheets, 10,000 cells and range positions, 1,000,000 text code units, source 5 MiB,
 expanded ZIP 20 MiB and result 10 MiB limits. The 256 MiB V8 setting limits the JS heap, not total process RAM.
 The 10k-cell research fixture measured about 242 MiB RSS. There is no claimed OS sandbox or total RAM ceiling.
+Since 2026-10-14 the worker runs under the Node permission model (`--permission`, file reads and writes limited to
+its working directory, no child process, worker thread or addon); network access is not covered by that model. It is
+launched through `ELECTRON_RUN_AS_NODE`: the Electron `RunAsNode` fuse must stay enabled while this worker exists.
 No API destination, user path, script, URL or environment value is taken from a document. The caller alone
 authorizes and atomically publishes the validated bytes after rechecking session, permissions and source version.
