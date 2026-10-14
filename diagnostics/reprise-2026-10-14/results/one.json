@@ -1,0 +1,21 @@
+{
+  "archiveSha256": "3d1a27bad5da93017fac866a9bffd83e895524e5f5ffffa194a2d58eb670ee94",
+  "evidenceAuthenticity": "NOT_ATTESTED_BY_THIS_OFFLINE_TOOL",
+  "files": [
+    {
+      "bytes": 211,
+      "file": "project-os-one-preparation/preparation.json",
+      "sha256": "04b2d92db3fd3f46993ec264e041e875f897081ebdb0b5e4a026f8aeada901f1"
+    }
+  ],
+  "kind": "one",
+  "productWindowsQualified": false,
+  "schema": "project-os-recovery-diagnostic/1",
+  "sourceSha": "132e18f3004fd6b19712db7f6cad5f50e7263595",
+  "summary": {
+    "lastReportedStage": "OFFICIAL_ARCHIVES",
+    "rootCause": "NOT_DETERMINED",
+    "status": "PREPARATION_FAILED",
+    "windowsQualification": "NOT_PROVEN"
+  }
+}
