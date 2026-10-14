@@ -1,0 +1,50 @@
+{
+  "schema": "project-os-x4-startup-local-tests/1",
+  "date": "2026-10-14",
+  "baseSourceSha": "848c76ff537f9cdf6d057f8c63d52bb28d4cd4ce",
+  "status": "PASSED_LOCAL_ONLY",
+  "runtime": "v22.16.0",
+  "platform": "linux-x64",
+  "command": "node --test tests/windows-startup/startup.node.mjs",
+  "tests": 85,
+  "passed": 85,
+  "failed": 0,
+  "skipped": 0,
+  "cleanRoomPassed": true,
+  "windowsExecuted": false,
+  "electronExecuted": false,
+  "powerShellParsedOrExecuted": false,
+  "embeddedCSharpCompiled": false,
+  "nativeIsolationAttempted": false,
+  "standardAccountQualified": false,
+  "productNonRegressionExecuted": false,
+  "independentReviewCompleted": false,
+  "historicalFailureRootCauseEstablished": false,
+  "productWindowsQualified": false,
+  "structuralPowerShellGuards": 4,
+  "scope": "STARTUP_DIAGNOSTIC_CANDIDATE",
+  "files": {
+    "scripts/windows/standard-recipe.psm1": {
+      "sha256": "4739bd4d0c5daf42921f38bcf1dd3d7d71216d8af93ca4325403ce0de4dd57e5",
+      "gitBlobSha": "d2ed965f5de233070c59c2356d827900095954f4"
+    },
+    "tests/fixtures/windows-qualification/startup-probe.cjs": {
+      "sha256": "524f34fed82eddc614061d264e094108539282f239ce6ad06cd6125ba06403da",
+      "gitBlobSha": "5c9fd7035ffbffb04ecfe515a099ef0320d4fca6"
+    },
+    "tests/fixtures/windows-qualification/collect-startup.cjs": {
+      "sha256": "fe43bf6fb970b61ff0751137906c92db9a1e2044c308574c9571c691f10aff57",
+      "gitBlobSha": "7234c54e26e33951a80b3979e0e5fb97469677c6"
+    },
+    "tests/windows-startup/startup.node.mjs": {
+      "sha256": "6cb68bb339409e9a6af6919441ea716a6d1b477ba4c33284e1fe7b69229fa469",
+      "gitBlobSha": "0d582f1311cfc31ea922f29f2dbfabf60c56bf73"
+    },
+    "SUIVI_REPRISE_PROJECTOS.md": {
+      "sha256": "f9f8d8624b3af0df85a38b4042604f488ff7a00d487b0199aa475bc215ab5207",
+      "gitBlobSha": "a29d171661c9f73569501c78c8486cc05d67c3b1"
+    }
+  },
+  "logSha256": "6aa9fc5588e1c825d5e9a515530fcb67912f2530963ec3ad35789c92e8243501",
+  "cleanRoomLogSha256": "ba114e90fede28185ecc506679d3feafd64083b236572cd32e57eb010d7c5ab5"
+}

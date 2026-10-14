@@ -1,0 +1,187 @@
+# ProjectOS Desktop — suivi de reprise et reste à faire
+
+**Mise à jour : 14 octobre 2026.**
+**Dépôt :** `remisdubois18-droid/project-os-desktop`.
+**Emplacement de cette édition :** branche `reprise/2026-10-14-windows-x4`, fichier `SUIVI_REPRISE_PROJECTOS.md`.
+**Chantier traité dans cette édition :** #5 — démarrage et isolation des extensions Windows.
+
+Ce fichier conserve tous les travaux restant identifiés dans la conversation de reprise et les issues #4 à #9. Ce n'est pas un nouvel audit exhaustif des 42 cas d'usage du produit. Il ne remplace pas les registres et preuves du dépôt ; leurs rapprochements restent à effectuer. Aucune tâche ne s'exécute en arrière-plan à partir de ce document.
+
+## 1. Statut général et règles de lecture
+
+| Objet | État à retenir |
+|---|---|
+| FONC-002 — formats | **Partielle**. ONE/XLSB ont des preuves Linux, pas de qualification Windows complète. Limites ODB/MPP conservées. |
+| FONC-004 — extensions Windows | **Ouverte**. Démarrage, essais natifs et qualification finale non démontrés. |
+| Extensions Windows | **Désactivées**. `PLATFORM_ACTIVATION.win32.active` reste `false`. |
+| Dernier assemblage local Codex | Non récupéré intégralement ; son journal n'est pas une sauvegarde du code. |
+| Tests de cette reprise | Les tests des outils de diagnostic ne sont pas des tests métier ni une qualification Windows. |
+
+`[x]` signifie que le livrable ou le résultat précisément décrit est acquis ; cela ne clôt pas automatiquement le chantier. `[ ]` signifie à réaliser, à retrouver ou à vérifier. Un candidat testé localement n'est ni intégré, ni qualifié sur un autre système.
+
+## 2. Carte des chantiers et dépendances
+
+| Issue | Branche de reprise | État | Dépendances / suite |
+|---|---|---|---|
+| #9 — preuves | `reprise/2026-10-14-preuves` | Livraison autonome clôturée ; commit `31a69122f07347ad817de1175989ba133812f5b2` | Incorporation au produit et futurs schémas non couverts. |
+| #4 — ONE Windows | `reprise/2026-10-14-one` | Candidat publié, **issue ouverte** ; commit `cd48bf0b74081f029bf08dff4b85c97436fb85a5`, PR #10 en brouillon | Exécution Windows, chaîne Rust, compte standard et contrôles d'intégration. |
+| #5 — extensions Windows | `reprise/2026-10-14-windows-x4` | Candidat de diagnostic Node/Electron développé et testé localement ; **issue ouverte** | Windows natif, 27 parcours, 10 essais natifs, identité et intégration. |
+| #6 — formats Windows | `reprise/2026-10-14-formats-windows` | Ouvert, non exécuté | #4 et raccordement au lanceur de #5 pour le compte standard. |
+| #7 — ODB / non-régression | `reprise/2026-10-14-odb-nonregression` | Ouvert, correction finale locale non récupérée | Récupération/reconstruction des fixtures, puis qualification de l'assemblage. |
+| #8 — installateur / audio | `reprise/2026-10-14-installateur-audio` | Ouvert, préparation | #4, #5, #6 ; matériel réel pour la qualification microphone. |
+
+Ordre utile : poursuivre #5 et #4 pour débloquer les recettes Windows ; #7 peut avancer séparément ; ensuite #6, #8 et intégration finale. Ne pas rouvrir #9 simplement parce qu'une qualification applicative reste rouge.
+
+## 3. Socle commun, récupération et environnement
+
+- [ ] Retrouver les modifications absentes de GitHub de `/workspace/project-os-qualification-finale` et des autres clones Codex ; à défaut, reconstruire seulement les écarts nécessaires, sans prétendre à une récupération à l'identique.
+- [ ] Rapprocher les corrections annoncées « identité », « audio », « formats », « data », « review » des fichiers effectivement disponibles. Le libellé « tâche terminée » dans un journal n'est pas une preuve d'intégration.
+- [ ] Retrouver le dernier `actions_collect.py` (+12/-4) si possible. L'outil du chantier #9 n'est pas ce fichier restauré.
+- [ ] Récupérer les branches et historiques nécessaires au contrôle multi-branches. Ne pas partir de `main` comme s'il contenait l'assemblage complet.
+- [ ] Conserver les bases divergentes : X4 part de `848c76ff537f9cdf6d057f8c63d52bb28d4cd4ce`, ONE/formats de `132e18f3004fd6b19712db7f6cad5f50e7263595`. Pas de fusion automatique fondée sur le seul nombre de commits.
+- [ ] Conclure les contrôles de chevauchement et les revues indépendantes A/B/C avant adoption/intégration. Une auto-revue, même contradictoire, ne les remplace pas.
+- [ ] Garder un responsable unique des fichiers communs, notamment `scripts/windows/standard-recipe.psm1` : coordination par #5 avec #4, #6 et #8.
+- [ ] Disposer d'un moyen autorisé de déclencher le workflow manuel sur le **nouveau SHA**. Relancer un ancien run ne teste pas le correctif actuel. Le connecteur utilisé dans cette reprise ne fournit pas ce dispatch.
+- [ ] Vérifier le quota inclus et l'autorisation applicable avant chaque nouvelle exécution ; aucun coût supplémentaire, runner plus coûteux ou achat de licence n'est autorisé implicitement.
+- [ ] Lors d'une réutilisation de l'ancien Cloud Environment, vérifier/enregistrer/publier le brouillon réseau et les scripts de restauration si cela reste nécessaire. Les anciens hôtes d'artefacts étaient `productionresultssa5`, `productionresultssa18`, `productionresultssa0` sous `blob.core.windows.net`. Le téléchargement des deux archives historiques a déjà réussi ici : ne pas présenter ce blocage ancien comme encore présent pour ces deux fichiers.
+- [ ] Vérifier séparément la restauration de l'environnement ; un brouillon sauvegardé ne prouve pas son application à la machine active.
+
+## 4. Chantier #4 — préparation et qualification ONE Windows
+
+### Acquis
+
+- [x] Exception MPL-2.0 ciblée autorisée dans la conversation d'origine ; ne pas redemander cet arbitrage inchangé.
+- [x] Candidat `prepare-archive.mjs` et adaptation de `prepare-windows.ps1` publiés dans le commit `cd48bf0` ; PR #10 en brouillon vers `codex/qualification-one-windows`, pas `main`.
+- [x] 58 tests ciblés réussis sous Linux / Node 22.16.0, avec copie propre ; réseau synthétique, aucun téléchargement officiel ni Windows exécuté dans cette campagne.
+
+### Reste à faire
+
+- [ ] Faire relire et analyser/exécuter le PowerShell modifié ; vérifier aussi Node 24.19.0, version du workflow, distincte du Node 22.16.0 des essais locaux.
+- [ ] Exécuter les sept étapes de préparation sur les trois véritables archives Rust officielles ; vérifier signatures/provenance applicables, URLs, empreintes, tailles, chemins, liens et collisions de copie.
+- [ ] Identifier l'opération responsable du blocage historique à `OFFICIAL_ARCHIVES`. La nouvelle instrumentation ne prouve pas que sa cause est résolue.
+- [ ] Vérifier que la nouvelle règle de collision n'empêche pas la copie légitime des composants Rust.
+- [ ] Vérifier délais, annulations et nettoyage de l'enfant **et de ses descendants** sous Windows, sans arrêt d'un processus choisi uniquement par un PID réutilisable.
+- [ ] Compiler réellement les sources Rust verrouillées hors ligne avec la chaîne épinglée et MSVC ; vérifier notices, bibliothèques du binaire, empreintes et manifeste.
+- [ ] Construire/exécuter le binaire de test, les contrôles natifs mémoire/CPU/création d'enfant et les capacités ; conserver les échecs.
+- [ ] Raccorder ONE au lanceur commun sous compte standard. Le mode `One` reste refusé dans la version X4 de référence.
+- [ ] Attester l'identité du processus réellement exécuté, l'absence d'élévation et le contexte du compte standard ; distinguer le préparateur administrateur du processus testé.
+- [ ] Exécuter le cas négatif de Job incompatible/refusé et vérifier l'absence de contournement ou de faux succès.
+- [ ] Vérifier les ressources et sources/licences MPL livrées dans le vrai paquet Windows. L'autorisation ciblée n'est pas une autorisation générale de dépendances MPL.
+- [ ] Rejouer non-régression, contrôle multi-branches et revue indépendante ; intégrer seulement après conclusion favorable.
+- [ ] Mettre à jour preuves, inventaire des licences, matrice et issue #4 ; la fermer seulement si les critères complets sont satisfaits.
+
+## 5. Chantier #5 — démarrage Node/Electron et isolation Windows
+
+### Acquis de cette édition
+
+- [x] Source du lanceur récupérée à l'identique : blob Git `10e060fbf2825f30ece1431bf041928237f407e2` sur la base X4.
+- [x] Deux sondes candidates distinguent le démarrage de Node puis d'Electron, avant le harnais complet, avec le lanceur/compte jetable existant et l'environnement fermé inchangé.
+- [x] Collecte candidate de marqueurs stricts et bornés dans les journaux, sans exception brute ni valeurs d'environnement ; versions, PID et résultat du lanceur recoupés.
+- [x] Correction candidate du traitement de `WAIT_FAILED` : capture de l'erreur avant les opérations de nettoyage. C'est un défaut identifié dans le code, pas la cause prouvée du run historique.
+- [x] 85 tests ciblés réussis sous Linux / Node 22.16.0. Les API Electron/Windows des simulations ne sont pas des appels natifs réels ; les gardes PowerShell/C# sont textuelles.
+
+### Démarrage et lanceur
+
+- [ ] Revue indépendante et contrôle multi-branches du candidat avant intégration ; changement de fichier commun explicitement à rapprocher de #4/#6/#8.
+- [ ] Analyser le PowerShell, compiler le C# embarqué et vérifier les appels natifs sous Windows ; non réalisés ici.
+- [ ] Exécuter les sondes avec les versions réelles épinglées, sous le compte jetable, sans élargir les ACL, les noms de variables autorisés ni les options de sandbox.
+- [ ] Confirmer le comportement de `CreateProcessWithLogonW`, du Job, des délais, du code `WAIT_FAILED` et du nettoyage réel pour chaque processus.
+- [ ] Établir la cause du code de sortie 1 et de l'absence de marqueur JavaScript du run `38412881540`. `REPORT_READ_FAILED` est un constat, pas une cause racine.
+- [ ] Corriger la cause réelle de démarrage, puis rejouer le harnais complet, sans transformer la réussite d'une sonde en qualification du produit.
+- [ ] Attester l'identité native du processus enfant et son lien à l'instance lancée, sans s'appuyer sur le seul PID. Les nouvelles sondes ne créent aucune preuve de token.
+- [ ] Conserver les reçus, identités, résultats, échecs et preuves de nettoyage ; vérifier séparément une collecte via les journaux et via les artefacts.
+- [ ] Ajouter les nouveaux schémas au collecteur général uniquement après revue de leur contrat. Le collecteur #9 reste volontairement limité aux anciens reçus d'échec.
+
+### Dix essais natifs restant à implémenter et exécuter
+
+Dans le véritable renderer confiné et uniquement avec les sentinelles/processus synthétiques de la recette autorisée :
+
+- [ ] Lecture d'un fichier utilisateur témoin hors portée.
+- [ ] Accès aux réglages témoins.
+- [ ] Accès à un espace projet témoin hors portée.
+- [ ] Accès au coffre témoin.
+- [ ] Écriture hors portée.
+- [ ] Accès à l'environnement témoin.
+- [ ] Accès réseau natif interdit, avec témoin positif maîtrisé.
+- [ ] Création d'un sous-processus interdit.
+- [ ] Lecture du processus témoin.
+- [ ] Écriture du processus témoin.
+
+Une API JavaScript absente, un refus Chromium ou la simple observation du token ne remplacent pas ces tentatives.
+
+### Recette et clôture
+
+- [ ] Rejouer les 27 parcours fonctionnels : admission/refus, courtier, permissions et portées, révocation/rejeu, signatures/éditeurs, fichiers choisis/jonctions, réseau accordé/refusé, limites, comptes, panneau et planification.
+- [ ] Qualifier l'isolation native, le refus des contournements, la révocation et l'arrêt des descendants, en conservant les témoins positifs et négatifs.
+- [ ] Déterminer la qualification complémentaire Windows 11 non administrateur nécessaire ; un runner Windows Server 2022 ne suffit pas à la revendiquer.
+- [ ] Rejouer la non-régression de l'assemblage et conclure la revue d'intégration.
+- [ ] Actualiser le registre, les preuves et FONC-004 ; aucune activation ni fermeture de #5 tant que la qualification reste incomplète.
+
+## 6. Chantier #6 — formats ONE/XLSB sous Windows
+
+- [ ] Récupérer/réconcilier les tests complémentaires ONE/XLSB locaux annoncés dans l'ancienne conversation.
+- [ ] Raccorder le mode `Formats` à la recette sous compte standard, sans dupliquer le lanceur de #5.
+- [ ] Tester l'import/aperçu ONE : texte, pages, pertes signalées, original conservé, index/recherche, erreurs/refus, annulation et relance.
+- [ ] Tester l'export XLSB réel hors ligne : valeurs/types/positions, feuilles et fusions du profil autorisé, consentement aux pertes, annulation et destination protégée.
+- [ ] Vérifier le refus des formules, fonctions complexes et contenus hors profil ; ne pas élargir silencieusement la compatibilité annoncée.
+- [ ] Qualifier distinctement API, interface Electron et vrai paquet Windows.
+- [ ] Ouvrir les fichiers dans les logiciels compatibles réellement disponibles, notamment les applications Microsoft pertinentes. Une relecture par SheetJS lui-même n'est pas une vérification indépendante dans Excel.
+- [ ] Clarifier l'incohérence de licence du lecteur indépendant signalée dans le journal avant toute extension de son adoption.
+- [ ] Vérifier la provenance, les empreintes et les avis de SheetJS CE 0.20.3 embarqué, sans téléchargement au runtime.
+- [ ] Mettre à jour la matrice et les preuves sur les seuls comportements démontrés ; conserver les limites ONE, XLSB, ODB et MPP.
+- [ ] Intégrer après revue indépendante et recette de l'assemblage, puis statuer sur la clôture de #6.
+
+## 7. Chantier #7 — polices, ODB et non-régression
+
+- [ ] Retrouver ou reconstruire la fixture qui masquait les polices de l'hôte ; ne pas affirmer que la dernière correction locale est déjà présente sur la base distante.
+- [ ] Retrouver/reproduire les mesures attribuant le surcoût des tests ODB sans interface aux polices complètes.
+- [ ] Réserver les polices complètes aux installations/aperçus de bureau pertinents, avec montages en lecture seule et vérifications d'intégrité.
+- [ ] Vérifier le rendu japonais/emoji dans le même paquet et avec les mêmes données, puis après redémarrage.
+- [ ] Vérifier les deux moteurs ODB, l'original, l'annulation et la persistance ; conserver leurs limites de plateforme et de fidélité.
+- [ ] Résoudre le dépassement de cinq minutes de la matrice sans retirer d'assertion, modifier artificiellement le résultat ou simplement augmenter le délai.
+- [ ] Rejouer entièrement `npm run verify` sur l'assemblage : types, frontières, contrôles, tests et parcours Electron ; conserver les résultats rouges.
+- [ ] Rejouer séparément les parcours Electron non exécutés ou interrompus par le premier échec, puis réconcilier leur couverture dans la recette finale.
+- [ ] Mettre à jour les preuves de la matrice à partir des tests, pas manuellement pour obtenir un statut vert.
+- [ ] Contrôler les licences et l'identité des fichiers réellement distribués ; conclure la revue d'intégration et #7.
+
+**Résultat historique, non rejoué ici :** Codex annonçait 4 366 tests réussis, 36 ignorés et un échec par délai. Le scénario Electron XLSB était annoncé réussi séparément ; le résultat final des autres parcours est absent du journal transmis. Ne pas additionner ces chiffres aux tests des outils de reprise ni les rebaptiser campagne entièrement verte.
+
+## 8. Chantier #8 — installateur, audio et matériel
+
+- [ ] Réconcilier les recettes installateur/audio annoncées dans l'ancien environnement avec les fichiers disponibles.
+- [ ] Construire le véritable paquet/installateur Windows avec les composants attendus et vérifier leurs empreintes, ressources et licences.
+- [ ] Installer dans un environnement jetable, puis lancer sous compte standard ; distinguer construction, installation, fonctionnement et signature.
+- [ ] Vérifier création d'un espace fictif, import/export ONE/XLSB, persistance et redémarrage depuis l'application installée.
+- [ ] Tester la désinstallation et le nettoyage sans supprimer de données utilisateur préexistantes.
+- [ ] Tester les scénarios audio automatisables : signaux synthétiques, permissions/refus, persistance et erreurs, avec limites explicites.
+- [ ] Effectuer le test du microphone matériel réel dans l'environnement approprié ; un signal synthétique ne le qualifie pas.
+- [ ] Réaliser la qualification Windows 11 non administrateur si nécessaire et documenter la portée des OS réellement testés.
+- [ ] Conclure la recette et la revue indépendante avant clôture de #8 ; aucun achat, installation sur le poste du propriétaire ou coût supplémentaire implicite.
+
+## 9. Chantier #9 — livré, limites à conserver
+
+- [x] Inspecteur hors ligne, archives originales, manifeste, recette et publication ; 95 tests réussis, copie propre comprise ; issue #9 fermée pour ce périmètre autonome.
+- [x] Les deux archives historiques sont conservées et restent non qualifiantes.
+- [ ] Seulement en cas d'incorporation au produit : contrôle multi-branches, revue indépendante et intégration vérifiée ; non réalisés par la clôture autonome.
+- [ ] Seulement lors de nouveaux formats de reçus : étendre explicitement le contrat et ses tests ; ne pas accepter des preuves inconnues par défaut.
+
+## 10. Clôture globale — aucun raccourci
+
+- [ ] Assembler les correctifs approuvés sur la bonne base sans perdre les changements historiques.
+- [ ] Mettre en cohérence issues, PR, registre des responsabilités, fiches, `STATUS.md`, rapports, matrice des formats et inventaire des licences.
+- [ ] Rejouer une recette finale traçable (SHA exact, plateforme, commandes, résultats, tests ignorés/non exécutés et justification).
+- [ ] Préserver sources, correctifs, journaux positifs/négatifs, archives et limites ; distinguer empreinte d'intégrité et attestation d'origine.
+- [ ] Produire un rapport final distinguant livré, intégré, testé, partiel et bloqué ; ne fermer FONC-002/FONC-004 que sur leurs critères propres.
+- [ ] Ne décider une activation des extensions Windows qu'après qualification complète et documentée, sans affaiblissement des protections.
+
+## 11. Sources et historique de cette édition
+
+Sources internes : conversation complète fournie (`Texte collé(20261014-084001).txt`, 215 lignes, notamment 18–63, 113–121 et 168–210), issues GitHub #4 à #9, PR #10, rapports et commits de reprise. Les nombres historiques rapportés par Codex sont explicitement identifiés comme tels.
+
+- Issues : `https://github.com/remisdubois18-droid/project-os-desktop/issues/4` à `/issues/9`.
+- Candidat ONE : `https://github.com/remisdubois18-droid/project-os-desktop/pull/10`.
+- Livraison preuves : commit `31a69122f07347ad817de1175989ba133812f5b2`.
+- Candidat ONE : commit `cd48bf0b74081f029bf08dff4b85c97436fb85a5`.
+- Candidat X4 de cette édition : voir `diagnostics/reprise-2026-10-14-x4/RAPPORT.md` et `validation.json` sur la même branche.
+
+**À chaque reprise :** actualiser les cases et les preuves réellement obtenues, conserver les limites, puis reporter les changements sur cette édition et les issues concernées. Une issue ouverte ne doit pas être présentée comme clôturée pour respecter un objectif de calendrier.
