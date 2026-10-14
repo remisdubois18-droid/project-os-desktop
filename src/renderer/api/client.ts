@@ -57,8 +57,31 @@ export function onVaultUnlockRequest(handler: VaultUnlockHandler | null): void {
 const isVaultLocked = (code: ErrorCode, details: unknown): boolean =>
   code === 'VALIDATION' && (details as { vaultLocked?: unknown } | undefined)?.vaultLocked === true;
 
+/**
+ * Compte sous lequel l'interface a lu ses droits (U-16 (a)) : appris de chaque réponse de `access.status`, envoyé avec
+ * chaque appel hors des paramètres. `undefined` : mode individuel ou statut pas encore lu, aucun contrôle ; `null` :
+ * mode équipe sans compte choisi. Un refus `CONFLICT` `account_changed` du backend demande de recharger l'écran.
+ */
+let expectedAccountId: string | null | undefined;
+
+/** Réservé aux tests et à la sortie d'un espace : oublie le compte appris. */
+export function resetExpectedAccount(): void {
+  expectedAccountId = undefined;
+}
+
+export function isAccountChanged(e: unknown): boolean {
+  return e instanceof ApiError && e.code === 'CONFLICT' && (e.details as { reason?: unknown } | undefined)?.reason === 'account_changed';
+}
+
 export async function call<M extends ApiMethod>(method: M, ...args: Args<M>): Promise<ApiResult<M>> {
-  const r = await bridge().invoke(method, args[0]);
+  const r = await bridge().invoke(method, args[0], expectedAccountId === undefined ? undefined : { expectedAccountId });
+  if (r.ok && method === 'access.status') {
+    const status = r.data as { team?: unknown; currentAccount?: { id?: unknown } | null };
+    expectedAccountId = status.team === true ? (typeof status.currentAccount?.id === 'string' ? status.currentAccount.id : null) : undefined;
+  } else if (r.ok && (method === 'access.selectAccount' || method === 'access.leaveAccount')) {
+    // Le compte vient de changer par ce geste : contrôle suspendu jusqu'à la relecture du statut.
+    expectedAccountId = undefined;
+  }
   if (!r.ok) {
     // Jamais pour les méthodes du coffre elles-mêmes (vault.unlock échouant ne doit pas se relancer).
     if (isVaultLocked(r.error.code, r.error.details) && vaultUnlockHandler && !method.startsWith('vault.')) {

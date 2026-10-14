@@ -5,6 +5,7 @@
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { ApiMethod, ApiParams, ApiResponse, ApiResult } from '../../core/contracts/api';
+import type { InvokeOptions } from '../../core/contracts/bridge';
 import { PARAMS_WITHHELD } from '../../core/contracts/capture';
 import { PosError, type PosErrorData } from '../../core/contracts/errors';
 import type { Actor, AppInfo, ChangeNotice, RecentWorkspace, WorkspaceInfo, WorkspaceOpening } from '../../core/contracts/entities';
@@ -236,8 +237,8 @@ export class BackendApp {
     this.dispatcher.register(table, opts);
   }
 
-  invoke(method: string, params?: unknown): Promise<ApiResponse> {
-    return this.dispatcher.invoke(method, params);
+  invoke(method: string, params?: unknown, options?: InvokeOptions): Promise<ApiResponse> {
+    return this.dispatcher.invoke(method, params, options);
   }
 
   /** Appel typé : retourne le résultat ou lève une `PosError` (tests, intégrations). */
