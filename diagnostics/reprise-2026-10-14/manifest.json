@@ -1,0 +1,57 @@
+{
+  "schema": "project-os-recovery-provenance/1",
+  "repository": "remisdubois18-droid/project-os-desktop",
+  "branch": "reprise/2026-10-14-preuves",
+  "baselineCommit": "529a3c224fca84e3609d5ea5d1c4cb2268c268db",
+  "retrieval": "GitHub connector artifacts already materialized in this conversation; no new Windows run",
+  "authenticityClaim": "CHECKSUMS_DO_NOT_ATTEST_PROVENANCE",
+  "archives": [
+    {
+      "kind": "one",
+      "path": "archives_originales/one.zip",
+      "runId": 38410901162,
+      "artifactId": 11822432501,
+      "sourceSha": "132e18f3004fd6b19712db7f6cad5f50e7263595",
+      "bytes": 371,
+      "sha256": "3d1a27bad5da93017fac866a9bffd83e895524e5f5ffffa194a2d58eb670ee94",
+      "diagnosticExitCode": 2
+    },
+    {
+      "kind": "extensions",
+      "path": "archives_originales/extensions.zip",
+      "runId": 38412881540,
+      "artifactId": 11822408052,
+      "sourceSha": "848c76ff537f9cdf6d057f8c63d52bb28d4cd4ce",
+      "bytes": 1653,
+      "sha256": "739125770c416a78249d525bdce015bcf862a331fa86ab9c7299687cd52b10e5",
+      "diagnosticExitCode": 2
+    }
+  ],
+  "scope": "STANDALONE_OFFLINE_EVIDENCE_DIAGNOSTIC",
+  "history": [
+    {
+      "path": "results/history/baseline-tests.log",
+      "bytes": 4274,
+      "sha256": "feaffc12ee78eda9c8b4e00718135cde816219bae9593de4925967f646bcc7a6",
+      "location": "downloadable delivery archive"
+    },
+    {
+      "path": "results/history/hardening-before.log",
+      "bytes": 173471,
+      "sha256": "78022fa344a6e7b75b153293f1645b731f466d5f93825b8d0c7848109dbf52df",
+      "location": "downloadable delivery archive"
+    },
+    {
+      "path": "results/history/hardening-after-1.log",
+      "bytes": 7747,
+      "sha256": "3ba924c4b605e343692f0a390ba5f5b6ae206d02ea51bab79781c203ae1f5948",
+      "location": "downloadable delivery archive"
+    },
+    {
+      "path": "results/history/acceptance-1.log",
+      "bytes": 10069,
+      "sha256": "883f894089e617deffe0070c3d9e8208d5882c216b47b4b3dd727e57b7bd7b42",
+      "location": "downloadable delivery archive"
+    }
+  ]
+}

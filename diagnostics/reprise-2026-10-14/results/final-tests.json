@@ -1,0 +1,15 @@
+{
+  "errors": 0,
+  "failures": 0,
+  "independentReviewCompleted": false,
+  "logSha256": "d68728ba5a2046394c96c5104a87a8b44f55eec1307de70daca978e9680dcf0f",
+  "platform": "linux",
+  "productNonRegressionExecuted": false,
+  "python": "3.13.5",
+  "schema": "project-os-recovery-local-tests/2",
+  "scope": "STANDALONE_OFFLINE_EVIDENCE_DIAGNOSTIC",
+  "skipped": 0,
+  "successful": true,
+  "testsRun": 95,
+  "windowsExecuted": false
+}

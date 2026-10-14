@@ -1,48 +1,78 @@
-# Reprise ProjectOS — 14 octobre 2026
+# ProjectOS — inspecteur hors ligne des preuves Windows
 
-## Travaux réellement effectués
+Livrable autonome du chantier **#9 REPRISE-PREUVES**, 14 octobre 2026.
+Répertoire GitHub : `diagnostics/reprise-2026-10-14/`, branche
+`reprise/2026-10-14-preuves`. Aucun module applicatif n'importe cet outil.
 
-Six branches isolées et six issues ont été créées dans le dépôt privé. Aucun agent Codex, aucune session autonome et aucun nouveau job GitHub Actions n'ont été lancés. La création d'une issue ne signifie pas qu'un agent travaille dessus en arrière-plan.
+## Fonction et limites
 
-| Issue | Lot | Branche | État à la fin de cette passe |
-|---|---|---|---|
-| #4 | Préparation ONE / compte standard | reprise/2026-10-14-one | Diagnostic source engagé ; correction non appliquée |
-| #5 | Démarrage Node/Electron / isolation native | reprise/2026-10-14-windows-x4 | Lanceur relu ; cause racine et dix opérations natives non résolues |
-| #6 | Formats ONE/XLSB Windows | reprise/2026-10-14-formats-windows | Ouvert ; dépend de #4 et #5 ; tests non exécutés |
-| #7 | Polices ODB / non-régression | reprise/2026-10-14-odb-nonregression | Ouvert ; correction locale interrompue non récupérée |
-| #8 | Installateur / audio | reprise/2026-10-14-installateur-audio | Ouvert ; recettes à qualifier ; microphone réel et Windows 11 non vérifiés |
-| #9 | Preuves / coordination | reprise/2026-10-14-preuves | Inspecteur hors ligne développé, 45 tests réussis et deux archives réellement relues |
+L'outil lit les deux familles de reçus d'échec réellement récupérées : préparation
+ONE et recette Extensions sans marqueur de démarrage. Il vérifie leur structure,
+leurs empreintes et leurs cohérences, puis produit un diagnostic JSON borné.
+Il ne télécharge rien, n'extrait rien, n'exécute aucun processus Windows et
+n'écrit ni dans les archives ni dans les données du logiciel.
 
-Toutes les branches partent de 132e18f3004fd6b19712db7f6cad5f50e7263595, sauf X4 qui conserve 848c76ff537f9cdf6d057f8c63d52bb28d4cd4ce. Les historiques divergents ne sont pas fusionnés. Aucune écriture dans main ou dans les anciennes branches, aucun changement des protections, versions ou licences applicatives.
+Ce n'est **pas** un validateur de qualification Windows complète, un collecteur
+générique de journaux, ni la récupération à l'identique du dernier
+`actions_collect.py` resté dans Codex. Les schémas futurs, les reçus de succès,
+les marqueurs de démarrage et les jetons d'identité sont refusés tant que leur
+prise en charge n'a pas été développée et vérifiée. La comparaison d'une empreinte
+ne prouve pas l'authenticité de la source : elle doit être obtenue par un canal
+indépendant de l'archive pour apporter une vérification de transport utile.
 
-## Livrable de diagnostic
+## Utilisation et reproduction
 
-`tools/inspect_windows_evidence.py` est un nouvel outil hors ligne indépendant, pas une reconstruction à l'identique du dernier `actions_collect.py` de Codex. Il est limité aux schémas d'échec effectivement récupérés. Il n'est ni un téléchargeur, ni un collecteur générique de logs, ni un validateur de qualification Windows complète.
-
-Lecture en mémoire, sans extraction, sans réseau et sans processus Windows. Bornes de taille, noms de membres fermés, refus des doublons ZIP/JSON, liens, schémas inconnus, SHA et reçus contradictoires. Aucune donnée brute non validée n'est renvoyée dans les messages d'erreur. Les empreintes ne prouvent pas à elles seules l'authenticité d'un artefact GitHub ; la sortie le signale explicitement.
-
-Exécution depuis ce répertoire :
+Python 3.13, bibliothèque standard uniquement. Qualification effective de l'outil :
+Linux / Python 3.13.5 ; le caractère portable du code n'est pas un essai Windows.
+Depuis ce répertoire :
 
 ```sh
-python3 -m unittest discover -s tests -v
-python3 tools/inspect_windows_evidence.py one ARCHIVE_ONE.zip --source-sha 132e18f3004fd6b19712db7f6cad5f50e7263595
-python3 tools/inspect_windows_evidence.py extensions ARCHIVE_X4.zip --source-sha 848c76ff537f9cdf6d057f8c63d52bb28d4cd4ce
+python3 tools/run_acceptance.py
+python3 tools/inspect_windows_evidence.py one archives_originales/one.zip --source-sha 132e18f3004fd6b19712db7f6cad5f50e7263595 --archive-sha256 3d1a27bad5da93017fac866a9bffd83e895524e5f5ffffa194a2d58eb670ee94
+python3 tools/inspect_windows_evidence.py extensions archives_originales/extensions.zip --source-sha 848c76ff537f9cdf6d057f8c63d52bb28d4cd4ce --archive-sha256 739125770c416a78249d525bdce015bcf862a331fa86ab9c7299687cd52b10e5
 ```
 
-Codes CLI : 2 = diagnostic valide mais qualification non démontrée ; 3 = preuve absente, invalide ou schéma non pris en charge. Jamais de code 0 attestant une qualification produit. Les codes 2 des deux archives réelles sont attendus, pas des tests unitaires échoués.
+L'option `--archive-sha256` est facultative. Les deux commandes sur les archives
+historiques doivent retourner **2**, jamais 0 : le diagnostic est valide, mais
+la qualification produit n'est pas démontrée. Le lanceur de tests retourne 0
+uniquement pour la réussite de sa propre suite, sans valider ProjectOS.
 
-Résultats réellement exécutés ici :
-- Compilation Python : réussite.
-- Tests : 45 réussis, 0 échoué, 0 ignoré. La synthèse est dans `results/tests-summary.json` ; le journal brut est conservé dans l'archive de travail jointe à la conversation.
-- ONE : échec de préparation OFFICIAL_ARCHIVES, cause racine non déterminée, qualification Windows non prouvée.
-- X4 : sortie enfant 1, marqueur de démarrage non récupéré, REPORT_READ_FAILED, attestation du compte enfant manquante, opérations natives NOT_TESTED ; nettoyage rapporté réussi.
+| Commande | Code | Signification |
+|---|---|---|
+| Inspecteur | 2 | Reçus compris ; qualification Windows non démontrée |
+| Inspecteur | 3 | Entrée/arguments invalides, archive incohérente ou schéma non pris en charge |
+| Inspecteur `--help` | 0 | Aide uniquement ; aucune qualification |
+| `run_acceptance.py` | 0 / 1 | Tests de cet outil réussis / échoués |
 
-## Limites et contrôle de changement
+## Contrôles mis en oeuvre
 
-L'ancien environnement Codex et ses derniers fichiers non publiés restent inaccessibles. Les résultats 4 366/36/1 de l'ancien assemblage sont des déclarations du journal, non une suite exécutée ici.
+Archives : 2 Mio maximum ; 8 membres maximum ; 64 Kio par membre ; 256 Kio
+décompressés au total. Les noms sont limités aux reçus autorisés ; les noms
+tronqués par NUL, doublons, liens, répertoires, chiffrements et compressions
+non prévus sont refusés. Les erreurs ZIP/DEFLATE sont converties en codes fermés.
+JSON : profondeur 32 maximum, clés uniques, entiers bornés et aucun flottant.
+Reçus : champs fermés, SHA exacts et contrôles croisés du processus/nettoyage.
+Un marqueur annoncé sans reçu, ou un nettoyage réussi sans Job fermé, est refusé.
 
-Le terminal actuel ne résout pas github.com ; le clone complet et `git fetch --all --prune` n'ont pas abouti. Le connecteur GitHub permet les lectures et écritures isolées. Windows, PowerShell et une session de revue indépendante ne sont pas disponibles dans ce terminal. Le contrôle multi-branches et les revues A/B/C prescrites par le projet restent incomplets : aucune attribution de fichiers applicatifs communs, correction produit ou intégration n'est validée par cette passe. Le livrable est un diagnostic externe isolé et doit être revu avant adoption.
+L'entrée locale doit être un fichier ordinaire, pas un lien ni une FIFO. Les
+identités et métadonnées avant/après lecture sont comparées. Les répertoires
+parents doivent être contrôlés par l'appelant : ces contrôles ne constituent
+pas un sandbox de fichiers ni une preuve cryptographique d'origine.
+Les messages d'erreur CLI n'affichent pas les arguments, chemins ou exceptions
+brutes. Les options abrégées et répétées sont refusées.
 
-FONC-002 demeure partielle ; FONC-004 demeure ouverte. Pas d'augmentation de timeout pour masquer un défaut ; pas d'activation des extensions Windows ; limites ODB/MPP conservées. Les prochaines qualifications devront conserver les résultats négatifs, rester bornées et ne pas introduire de coût supplémentaire non autorisé.
+## Preuves et statuts
 
-Références techniques consultées : documentation officielle Python `zipfile` (risques de décompression), Microsoft PowerShell `Invoke-WebRequest`, Microsoft Win32 `Process Handles and Identifiers`. Leur consultation n'est pas une revue indépendante du code.
+Les deux archives originales sont incluses, inchangées. Leur identité est dans
+`manifest.json`. Les résultats détaillés sont dans `results/` ; le rapport de
+livraison et les limites de clôture sont dans `CLOTURE.md`.
+La suite contient **95 tests**, dont un test de **512 mutations déterministes**
+d'archives synthétiques. Ces 512 cas ne sont pas comptés comme 512 tests distincts.
+Les tests initiaux en échec sont conservés dans l'archive de livraison ; leurs
+empreintes sont également enregistrées, sans transformer ces essais en succès.
+
+Ce livrable externe ne clôt ni FONC-002 ni FONC-004. Les chantiers #4 à #8 gardent
+leurs propres critères. Il n'y a aucune fusion dans `main` ou dans l'application.
+La contre-vérification effectuée ici reste une auto-revue ; la revue indépendante
+et les contrôles multi-branches du projet restent requis avant une éventuelle
+incorporation au produit. Aucun compte ou service payant n'a été engagé.
