@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { exportXlsbValues, XLSB_ENGINE_SHA256, XLSB_WORKER_SHA256 } from '../../../src/backend/modules/documents/xlsb';
 import { xlsbFixture } from '../../../scripts/sheetjs/fixtures';
+import { ZipReader } from '../../../src/backend/util/zip';
 import { runExternal } from '../../../src/backend/util/external-process';
 
 const sha256 = (b: Buffer) => createHash('sha256').update(b).digest('hex');
@@ -25,6 +26,13 @@ export async function produce(root: string, output: string, component: string, t
     assert.equal(sha256(source), before); assert.equal(result.sourceSha256, before);
     assert.equal(result.engine, 'SheetJS CE 0.20.3'); assert.equal(result.fidelity, 2);
     assert(result.warnings.length > 0);
+    const zip = ZipReader.fromBytes(result.bytes);
+    try {
+      const names = zip.entries.map(entry => entry.name);
+      assert(names.includes('xl/workbook.bin') && !names.includes('xl/workbook.xml'));
+      assert(names.includes('xl/worksheets/sheet1.bin') && names.includes('xl/worksheets/sheet2.bin'));
+      for (const entry of zip.entries) zip.read(entry); // Real CRC checks, not the four-byte PK signature alone.
+    } finally { zip.close(); }
     const file = `${id}.xlsb`;
     writeFileSync(join(output, file), result.bytes, { flag: 'wx', mode: 0o400 });
     produced.push({ id, file, sourceSha256: before, sha256: sha256(result.bytes), bytes: result.bytes.length });

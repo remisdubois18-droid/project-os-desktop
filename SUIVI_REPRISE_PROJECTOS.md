@@ -3,8 +3,8 @@
 **Mise à jour : 14 octobre 2026.**
 **Dépôt :** `remisdubois18-droid/project-os-desktop`.
 **Emplacement de cette édition :** branche `reprise/2026-10-14-formats-windows`, fichier `SUIVI_REPRISE_PROJECTOS.md`.
-**Chantier traité dans cette édition :** #6 — préparation d’un contrôle indépendant des exports XLSB dans Excel, sans qualification Windows revendiquée.
-**Édition précédente conservée :** `f0567502d18f78c27b182bf54a0ada80c1163e95` sur la branche ODB. La présente édition n’intègre pas son code, ni les candidats ONE/X4.
+**Chantier traité dans cette édition :** #6 — développement supervision Excel, publication des exports et revue du candidat ; qualification native non acquise.
+**Édition précédente conservée :** `7919ec7ea3837533d360d159a1e98d75e59d617d`, PR #13. La présente édition prolonge uniquement cette branche et ne fusionne pas les candidats ONE/X4/ODB.
 
 Ce fichier conserve tous les travaux restant identifiés dans la conversation de reprise et les issues #4 à #9. Ce n'est pas un nouvel audit exhaustif des 42 cas d'usage du produit. Il ne remplace pas les registres et preuves du dépôt ; leurs rapprochements restent à effectuer. Aucune tâche ne s'exécute en arrière-plan à partir de ce document.
 
@@ -27,7 +27,7 @@ Ce fichier conserve tous les travaux restant identifiés dans la conversation de
 | #9 — preuves | `reprise/2026-10-14-preuves` | Livraison autonome clôturée ; commit `31a69122f07347ad817de1175989ba133812f5b2` | Incorporation au produit et futurs schémas non couverts. |
 | #4 — ONE Windows | `reprise/2026-10-14-one` | Candidat publié, **issue ouverte** ; commit `cd48bf0b74081f029bf08dff4b85c97436fb85a5`, PR #10 en brouillon | Exécution Windows, chaîne Rust, compte standard et contrôles d'intégration. |
 | #5 — extensions Windows | `reprise/2026-10-14-windows-x4` | Candidat `bddf242`, PR #11 en brouillon ; **issue ouverte** | Windows natif, 27 parcours, 10 essais natifs, identité et intégration. |
-| #6 — formats Windows | `reprise/2026-10-14-formats-windows` | Candidat de recette XLSB/Excel et comparateur préparés ; 80 tests locaux du contrat, **issue ouverte** | Exports réels, Excel natif, ONE/UI/paquet, #4 et #5. |
+| #6 — formats Windows | `reprise/2026-10-14-formats-windows` | Candidat supervision/publication/revue développé ; 136 tests locaux (dont 7 gardes textuelles), **issue ouverte** | Exports réels, Excel natif, ONE/UI/paquet, #4 et #5. |
 | #7 — ODB / non-régression | `reprise/2026-10-14-odb-nonregression` | Candidat de séparation data/desktop et témoin Fontconfig réalisés ; **issue ouverte** | Recette réelle ODB/Electron, délai de la matrice, non-régression et intégration. |
 | #8 — installateur / audio | `reprise/2026-10-14-installateur-audio` | Ouvert, préparation | #4, #5, #6 ; matériel réel pour la qualification microphone. |
 
@@ -129,13 +129,27 @@ Une API JavaScript absente, un refus Chromium ou la simple observation du token 
 - [x] 80 tests autonomes du contrat, du comparateur et des fichiers/CLI réussis sous Linux / Node 22.16.0, puis en copie propre. Observations Excel simulées ; les octets factices des tests d’IO ne sont pas des classeurs XLSB fonctionnels.
 - [x] Refus fermé du producteur vérifié en l’absence du checkout complet : code 3, aucun répertoire de sortie créé, aucun téléchargement. Ce test n’exécute pas l’export produit.
 
+### Développement des trois volets — nouvelle passe
+
+- [x] Superviseur Excel candidat ajouté : worker distinct, gates avant activation/ouverture, budget externe, identification HWND/PID/heure de création/image/utilisateur/session, handles détenus et Job de durée de vie. Code natif non exécuté.
+- [x] Refus d’un Excel préexistant dans la session et d’une instance contenant un classeur ; aucune commande Quit sur une instance non approuvée. Aucun arrêt par nom ou PID présumé.
+- [x] Nettoyage non prouvé explicitement en échec si l’activation COM bloque avant identification. Ce risque n’est pas supprimé ; restauration de la VM à prévoir, aucune suppression arbitraire d’un processus.
+- [x] Vérificateur final ajouté : exige observations ET reçu de supervision cohérents et liés par empreinte. Une concordance seule ne suffit plus à la recette supervisée.
+- [x] Publication des exports renforcée : sources suivies propres + refus des imports non suivis/ignorés, staging, réservation exclusive et marqueur INCOMPLETE. Le producteur réutilise toujours le vrai exporteur et le lecteur ZIP existants, sans moteur alternatif.
+- [x] Revue contradictoire de cette passe consignée dans `diagnostics/reprise-2026-10-14-excel-supervision/REVUE.md`. Il s’agit d’une auto-revue, PAS de la revue indépendante requise avant intégration.
+- [x] 136 tests portables réussis (80 existants + 56 nouveaux, dont 7 gardes textuelles). Git, IO et CLI réels ; observations Excel et corpus de tests synthétiques. Ne pas les qualifier de tests Excel/Windows.
+- [ ] Exécuter `native-lifetime.ps1` sous Windows : compilation C#, Job, enfant/descendant, handles et arrêts réellement vérifiés ; recette écrite mais non exécutée ici.
+- [ ] Exécuter les cas Excel natifs, dont ouverture/Quit bloqués, refus d’identité, processus préexistant, refus de Job et activation avant HWND. Vérifier les effets natifs et les codes de retour.
+- [ ] Produire réellement les trois fichiers XLSB via le checkout complet et ses dépendances verrouillées ; toujours non exécuté dans cette passe. Le refus local d’un checkout incomplet n’est pas un export.
+- [ ] Revue indépendante et contrôles multi-branches/intégration : toujours non réalisés ; l’auto-revue ne les clôt pas.
+
 ### Reste à faire supplémentaire du candidat Excel
 
 - [ ] Revue indépendante, contrôle multi-branches et typage complet avant adoption. Le contrôle syntaxique TypeScript ne remplace pas le typage.
 - [ ] Construire le producteur avec le checkout exact et ses dépendances verrouillées ; générer réellement les trois exports puis vérifier manifeste et fichiers.
 - [ ] Analyser/exécuter le PowerShell sous Windows et vérifier les signatures COM, la disponibilité/licence d’Excel et les paramètres de sécurité réellement appliqués.
 - [ ] Utiliser une session Windows **interactive et jetable** qualifiée. Ne pas transformer ce candidat en automatisation Office de service/runner non interactif : Microsoft ne recommande ni ne supporte ce contexte.
-- [ ] Raccorder les limites de durée, l’identité du processus Excel et sa terminaison/nettoyage à la supervision existante sans dupliquer le lanceur #5. Close/Quit retournés ne prouvent pas l’arrêt de tous les processus ; risque de blocage COM non résolu.
+- [ ] Qualifier et intégrer la nouvelle supervision Excel avec la recette globale, sans activer ni dupliquer les modes One/Formats du lanceur #5. Le candidat existe ; les appels natifs, le risque avant identification COM et l’intégration restent non qualifiés.
 - [ ] Exécuter les observations réelles puis la comparaison indépendante. L’absence d’Excel/Windows est `NOT_TESTED`, jamais un succès. Garder les écarts, notamment chaîne vide/cellule absente et format numérique, sans assouplir les attentes pour obtenir du vert.
 - [ ] Ne jamais utiliser ce candidat avec des documents utilisateur/tiers. Les réglages Excel ne sont pas un sandbox et ForceDisable ne désactive pas toutes les macros Excel 4.0.
 - [ ] Relier les nouveaux reçus aux preuves globales après revue ; ils ne sont pas automatiquement compris par le collecteur #9.
@@ -225,3 +239,7 @@ Sources internes : conversation complète fournie (`Texte collé(20261014-084001
 - Candidat formats/Excel de cette édition : `scripts/qualification/formats/README.md` et `diagnostics/reprise-2026-10-14-formats/{RAPPORT.md,validation.json}` sur la branche formats. Base source inchangée `132e18f`. Aucun autre chantier clôturé.
 
 **À chaque reprise :** actualiser les cases et les preuves réellement obtenues, conserver les limites, puis reporter les changements sur cette édition et les issues concernées. Une issue ouverte ne doit pas être présentée comme clôturée pour respecter un objectif de calendrier.
+
+## 12. Suite supervision / exports / revue du 14 octobre 2026
+
+Base de la passe : `7919ec7`. Rapport de revue : `diagnostics/reprise-2026-10-14-excel-supervision/REVUE.md` ; résultats, empreintes et limites : `validation.json`. Les trois volets sont développés sur la branche Formats ; aucun nouveau job, agent autonome ou environnement Windows ne tourne du seul fait de cette livraison. Les autres critères non cochés restent applicables.
