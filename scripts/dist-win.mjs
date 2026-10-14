@@ -5,7 +5,7 @@
 // (`tests/unit/dist-dossier-perime.test.ts`, MC26-COORD-P-13, PKG-1). Elle ne s'exécute que si ce fichier est le point d'entrée.
 // L'installateur de la version courante (release/Project-OS-Setup-<version>.exe et son .blockmap) est retiré avant
 // electron-builder, puis à toute sortie non nulle après son début (échec ou paquet refusé) : une fois electron-builder
-// lancé, il ne reste que s'il a été inspecté et accepté (PKG-1).
+// lancé, les sorties non acceptées sont retirées ; tout échec de retrait est signalé explicitement (PKG-1).
 import { spawnSync } from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
 import { isEntryPoint } from './check-package.mjs';
@@ -15,8 +15,8 @@ export const UNPACKED = 'release/win-unpacked';
 /**
  * Séquence de `npm run dist:win` ; rend le code de sortie.
  * @param {{
- *   run: (cmd: string, args: string[], env?: NodeJS.ProcessEnv) => { status: number | null },
- *   probe: (cmd: string, args: string[]) => { status: number | null },
+ *   run: (cmd: string, args: string[], env?: NodeJS.ProcessEnv) => { status: number | null, error?: unknown, signal?: string | null },
+ *   probe: (cmd: string, args: string[]) => { status: number | null, error?: unknown, signal?: string | null },
  *   rm: typeof rmSync,
  *   readFile: (path: string) => string,
  *   error: (message: string) => void,
@@ -25,25 +25,44 @@ export const UNPACKED = 'release/win-unpacked';
  * }} fx effets et environnement
  */
 export function distWin({ run, probe, rm, readFile, error, platform, env: baseEnv }) {
-  let r = run('node', ['scripts/build.mjs']);
-  if (r.status !== 0) return r.status ?? 1;
+  const passed = (result) => result?.status === 0 && result.error == null && result.signal == null;
+  const failureCode = (result) => Number.isInteger(result?.status) && result.status > 0 && result.status <= 255 ? result.status : 1;
+  let r;
+  try { r = run('node', ['scripts/build.mjs']); }
+  catch { error('Construction de l’application interrompue par une exception ; aucun nouvel installateur accepté.'); return 1; }
+  if (!passed(r)) return failureCode(r);
 
-  // Sorties d'une construction précédente supprimées avant electron-builder : le contrôle lit le dossier dépaqueté de cette
-  // construction (MC26-COORD-P-3), et l'installateur trouvé ensuite dans release/ est celui de cette construction (PKG-1).
-  rm(UNPACKED, { recursive: true, force: true });
-  const { version } = JSON.parse(readFile('package.json'));
+  // Do not let malformed package metadata turn a cleanup filename into a path.
+  // Validate before ANY deletion; only the current version's two artifacts are owned here.
+  let version;
+  try {
+    version = JSON.parse(readFile('package.json')).version;
+    if (typeof version !== 'string' || version.length > 160 || /[^0-9A-Za-z.+-]/.test(version) ||
+        !/^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.test(version)) throw new Error();
+  } catch { error('Version de paquet invalide : aucun fichier supprimé, construction NSIS refusée.'); return 1; }
   const installer = [`release/Project-OS-Setup-${version}.exe`, `release/Project-OS-Setup-${version}.exe.blockmap`];
   const removeInstaller = () => {
-    for (const f of installer) rm(f, { force: true });
+    let complete = true;
+    // A locked .exe must not prevent attempting to invalidate its blockmap as well.
+    for (const f of installer) { try { rm(f, { force: true }); } catch { complete = false; } }
+    return complete;
   };
-  removeInstaller();
+  let unpackedRemoved = true;
+  try { rm(UNPACKED, { recursive: true, force: true }); } catch { unpackedRemoved = false; }
+  const oldInstallerRemoved = removeInstaller();
+  if (!unpackedRemoved || !oldInstallerRemoved) {
+    error('Nettoyage incomplet des sorties précédentes : construction NSIS refusée ; ne pas diffuser les fichiers résiduels.');
+    return 1;
+  }
 
   const env = { ...baseEnv };
   let cmd = 'npx';
   let args = ['electron-builder', '--win', 'nsis', '--publish', 'never'];
   if (platform !== 'win32') {
-    const wine = probe('wine', ['--version']);
-    if (wine.status !== 0) {
+    let wine;
+    try { wine = probe('wine', ['--version']); }
+    catch { error('Vérification Wine interrompue par une exception ; aucun nouvel installateur accepté.'); return 1; }
+    if (!passed(wine)) {
       error('Wine est introuvable : exécutez « sudo bash scripts/cloud/install-wine.sh » (Linux) ou construisez sous Windows.');
       return 1;
     }
@@ -54,23 +73,35 @@ export function distWin({ run, probe, rm, readFile, error, platform, env: baseEn
       args = ['-a', 'npx', ...args];
     }
   }
-  r = run(cmd, args, env);
-  if (r.status !== 0) {
-    // electron-builder peut écrire l'installateur puis échouer (ex. : écriture de latest.yml) : non inspecté, il est retiré (PKG-1).
-    removeInstaller();
-    const cause = r.status === null ? 'processus interrompu ou non lancé' : `code ${r.status}`;
-    error(`Installateur retiré : electron-builder a échoué (${cause}) ; ${installer[0]} et son .blockmap, s’ils ont été écrits, ne sont pas conservés car ils n’ont pas été inspectés.`);
-    return r.status ?? 1;
-  }
 
-  // Inspection du paquet construit (MC25-L-1) : aucun fichier d'essai, racine de app.asar conforme. Paquet refusé :
-  // l'installateur produit est retiré, pour qu'il ne soit jamais diffusé (MC26-COORD-P-6).
-  r = run('node', ['scripts/check-package.mjs', UNPACKED]);
-  if (r.status !== 0) {
-    removeInstaller();
-    error('Installateur retiré : le paquet a été refusé par l’inspection.');
+  let accepted = false, code = 1, message = '';
+  try {
+    r = run(cmd, args, env);
+    if (!passed(r)) {
+      code = failureCode(r);
+      const cause = r?.status == null || r?.error != null || r?.signal != null ? 'processus interrompu ou non lancé' : `code ${r.status}`;
+      message = `Installateur retiré : electron-builder a échoué (${cause}) ; ${installer[0]} et son .blockmap, s’ils ont été écrits, ne sont pas conservés car ils n’ont pas été inspectés.`;
+    } else {
+      // The existing package inspector remains the mandatory gate; no checks are replaced.
+      r = run('node', ['scripts/check-package.mjs', UNPACKED]);
+      accepted = passed(r);
+      code = accepted ? 0 : failureCode(r);
+      if (!accepted) message = 'Installateur retiré : le paquet a été refusé par l’inspection.';
+    }
+  } catch {
+    // A synchronous runner/inspector exception is a failure, never an acceptance.
+    // No exception text is logged. Cleanup below occurs before the error callback.
+    message = 'Construction ou inspection interrompue par une exception : installateur non accepté.';
+    code = 1;
   }
-  return r.status ?? 1;
+  if (!accepted) {
+    if (!removeInstaller()) {
+      error('Nettoyage incomplet après échec : installateur non accepté ; ne pas diffuser les fichiers résiduels.');
+      return 1;
+    }
+    error(message);
+  }
+  return code;
 }
 
 if (isEntryPoint(import.meta.url)) {
