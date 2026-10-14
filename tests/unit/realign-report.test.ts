@@ -259,6 +259,33 @@ describe('L2-c : report des données propres au poste dans la copie préparée',
     expect(existsSync(join(prepDir, 'files', '.contents', 'd'.repeat(64)))).toBe(true);
   });
 
+  it('copie servie d’un schéma plus ancien (point non mis à jour) : mise à niveau avant le report, rien de perdu', () => {
+    // Revue du 2026-10-14, zone 2 M3 : la colonne récente d'une table propre au poste était perdue en silence
+    // (report « colonnes communes ») puis l'ancienne copie supprimée.
+    const MIGRATIONS = `CREATE TABLE _migrations (id TEXT PRIMARY KEY, module TEXT NOT NULL, description TEXT NOT NULL, applied_at TEXT NOT NULL, app_version TEXT NOT NULL);`;
+    const recent = { id: 'temoin.0002_extra', description: 'Colonne récente propre au poste', up: (db: { exec(sql: string): void }) => db.exec('ALTER TABLE temoin_poste ADD COLUMN extra TEXT') };
+    const module = { ...temoin(), migrations: [recent] } as BackendModule;
+    const oldDir = makeDir(SCHEMA + MIGRATIONS + `ALTER TABLE temoin_poste ADD COLUMN extra TEXT; INSERT INTO _migrations VALUES ('temoin.0002_extra', 'temoin', 'x', 't', '0.8.0');`);
+    const prepDir = makeDir(SCHEMA + MIGRATIONS);
+    prepAncienne(oldDir);
+    withDb(oldDir, (db) => db.exec(`UPDATE temoin_poste SET extra = 'précieux' WHERE id = 'tp-a'`));
+    withDb(prepDir, (db) => db.exec(`INSERT INTO projects (id, name) VALUES ('alpha', 'Alpha'); INSERT INTO temoin_cibles (id, project_id) VALUES ('c-a', 'alpha');`));
+    const report = reportStationData({ oldDirectory: oldDir, prepDirectory: prepDir, modules: [module], accountId: 'acc-1', seq: 7, now: NOW, appVersion: '0.9.0' });
+    expect(report.schemaUpgraded).toBe(1);
+    withDb(prepDir, (db) => {
+      expect(db.get<{ extra: string | null }>(`SELECT extra FROM temoin_poste WHERE id = 'tp-a'`)).toEqual({ extra: 'précieux' });
+      expect(db.all<{ id: string }>(`SELECT id FROM _migrations`).map((r) => r.id)).toEqual(['temoin.0002_extra']);
+    });
+  });
+
+  it('refus : une migration de la copie d’origine inconnue de ce logiciel — la copie actuelle est gardée', () => {
+    const MIGRATIONS = `CREATE TABLE _migrations (id TEXT PRIMARY KEY, module TEXT NOT NULL, description TEXT NOT NULL, applied_at TEXT NOT NULL, app_version TEXT NOT NULL);`;
+    const oldDir = makeDir(SCHEMA + MIGRATIONS + `INSERT INTO _migrations VALUES ('temoin.0003_inconnue', 'temoin', 'x', 't', '0.8.0');`);
+    const prepDir = makeDir(SCHEMA + MIGRATIONS);
+    prepAncienne(oldDir);
+    expect(() => reportStationData({ oldDirectory: oldDir, prepDirectory: prepDir, modules: [temoin()], accountId: 'acc-1', seq: 7, now: NOW, appVersion: '0.9.0' })).toThrowError(/mise au niveau de ce poste/);
+  });
+
   it('refus : une ligne hors de la portée du compte dans la copie servie refuse tout le report', () => {
     const oldDir = makeDir(SCHEMA);
     const prepDir = makeDir(SCHEMA);
