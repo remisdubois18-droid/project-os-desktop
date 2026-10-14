@@ -115,6 +115,12 @@ export interface VaultStatusInfo {
   remainingKeys?: number;
   /** Copie de sécurité du fichier historique produite par `vault.migrateSecrets` (`secrets.json.migrated-*.bak`). */
   migrationBackup?: string;
+  /**
+   * Anomalies du durcissement des droits NTFS du dossier des réglages du poste relevées au lancement
+   * (CH-102, revue du 2026-10-14 zone 1 M-3) — messages lisibles, absents quand le durcissement a
+   * réussi ou hors Windows. L'interface les affiche en bannière : jamais réduits à la console.
+   */
+  storageWarnings?: string[];
 }
 
 export type VaultApi = ModuleApi<

@@ -77,6 +77,35 @@ function systemTool(name: string): string {
   return root ? join(root, 'System32', name) : name;
 }
 
+/** SID bien formé : révision 1, autorité (≤ 2^48 − 1), 1 à 15 sous-autorités (≤ 2^32 − 1 chacune). */
+const SID_SHAPE = /^S-1-(\d{1,15})((?:-\d{1,10}){1,15})$/;
+
+/** Vrai pour un SID Windows bien formé, quelle que soit son autorité (`S-1-5-…` local/domaine, `S-1-12-1-…` Entra ID). */
+export function isWellFormedSid(sid: string): boolean {
+  const m = SID_SHAPE.exec(sid);
+  if (!m) return false;
+  if (Number(m[1]) > 2 ** 48 - 1) return false;
+  return m[2]!.slice(1).split('-').every((part) => Number(part) <= 2 ** 32 - 1);
+}
+
+/**
+ * SID lu dans la sortie de `whoami /user` (tableau « Nom d'utilisateur / SID », dans la langue du
+ * poste) : **dernière colonne** de la ligne du compte. Toute autorité est acceptée — compte local
+ * ou de domaine (`S-1-5-21-…`), compte Entra ID / Azure AD (`S-1-12-1-…`, revue du 2026-10-14
+ * zone 1 M-3 : l'ancienne lecture `S-1-5-…` seule laissait ces postes sans aucun durcissement).
+ * Le nom du compte (qui peut contenir espaces ou chiffres) n'est jamais pris pour le SID. `null`
+ * quand aucune ligne ne se termine par un SID bien formé.
+ */
+export function parseWhoamiUserSid(stdout: string): string | null {
+  for (const line of stdout.split(/\r?\n/)) {
+    // Colonnes séparées par des blancs (tableau) ou des virgules (`/fo csv`) — interdites dans un nom de compte Windows.
+    const last = line.trim().split(/[\s,]+/).pop() ?? '';
+    const candidate = last.replace(/^"|"$/g, '');
+    if (isWellFormedSid(candidate)) return candidate;
+  }
+  return null;
+}
+
 /**
  * SID de l'utilisateur courant (`whoami /user`, lu une fois par processus) : la subvention par SID
  * survit au renommage du compte et n'exige ni `DOMAINE\` ni nom lisible. `null` hors Windows ou si
@@ -88,7 +117,7 @@ export function currentUserSid(): string | null {
   for (const exe of [systemTool('whoami.exe'), 'whoami']) {
     try {
       const r = spawnSync(exe, ['/user'], { encoding: 'utf8', timeout: 10_000, windowsHide: true });
-      const sid = /S-1-5-\d+(?:-\d+)+/.exec(r.stdout ?? '')?.[0];
+      const sid = parseWhoamiUserSid(r.stdout ?? '');
       if (r.status === 0 && sid) return (cachedUserSid = sid);
       if (exe === 'whoami' || (r.error as { code?: unknown } | undefined)?.code !== 'ENOENT') break;
     } catch {

@@ -156,3 +156,36 @@ test('empaqueté : trousseau du système (DPAPI) en service → coffre applicati
     await app.close();
   }
 });
+
+test('droits NTFS du dossier des réglages non durcis : bannière visible, masquable jusqu’au lancement suivant (CH-102, M-3)', async () => {
+  // Aiguillage de développement ignoré en empaqueté (comme `PROJECT_OS_NO_KEYRING`) : l'échec réel (compte dont le SID
+  // n'est pas lu, volume non NTFS, `icacls` refusé) ne se produit que sous Windows ; ici le câblage processus principal →
+  // `vault.status` → bannière est rejoué sur l'application assemblée.
+  test.skip(!!process.env.PROJECT_OS_E2E_EXECUTABLE, 'aiguillage de développement ignoré en empaqueté (CH-88)');
+  const s = sandbox();
+  const first = await launch(s, { simulateAclFailure: true });
+  try {
+    const banner = first.page.locator('.storage-acl-banner');
+    await expect(banner).toBeVisible();
+    await expect(banner).toContainText('Droits du dossier des réglages non durcis');
+    await expect(banner).toContainText('échec simulé (aiguillage de développement)');
+    await banner.getByRole('button', { name: 'Masquer jusqu’au prochain lancement' }).click();
+    await expect(banner).toHaveCount(0);
+  } finally {
+    await first.app.close();
+  }
+  // Lancement suivant : l'anomalie est de nouveau dite ; sans anomalie, aucune bannière.
+  const again = await launch(s, { simulateAclFailure: true });
+  try {
+    await expect(again.page.locator('.storage-acl-banner')).toBeVisible();
+  } finally {
+    await again.app.close();
+  }
+  const clean = await launch(s);
+  try {
+    await expect(clean.page.getByRole('heading').first()).toBeVisible();
+    await expect(clean.page.locator('.storage-acl-banner')).toHaveCount(0);
+  } finally {
+    await clean.app.close();
+  }
+});
