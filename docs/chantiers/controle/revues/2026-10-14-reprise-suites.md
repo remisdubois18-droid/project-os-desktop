@@ -51,7 +51,7 @@ Légende des statuts :
 | m2 troncature à 1000 copies : remise oubliée, retrait jamais émis | corrigé | `96a83dfd` | `copies-partielles.test.ts` (1005 objets modifiés puis 5 supprimés) |
 | m3 cache des pièces jugé sur la taille seule | corrigé | `96a83dfd` | empreinte SHA-256 vérifiée ; `copies-v2.test.ts` |
 | m4 une copie illisible fait échouer toute la liste | corrigé | `96a83dfd` | `GuestMeetingSummary.unreadable` ; `meetings-copies.test.ts` |
-| m5 filtre du journal sur le nom ou l'identifiant | ouvert | — | soupçonné, non démontré |
+| m5 filtre du journal sur le nom ou l'identifiant | sans effet | — | l'acteur est reposé (nommé) à chaque appel de l'API : un acteur avec identifiant mais sans nom n'est pas atteignable ; l'essai écrit pour le démontrer passait aussi sur l'ancien code, il n'a pas été gardé |
 | m6 DDL de `sync.0013` hors du gel | corrigé | `96a83dfd` | `migrations-frozen.test.ts` (texte de `upgradeStationRangesForRealign`, `sync.0013`, `sync.0015`) |
 | m7 jeton grand-père | décision | — | voir zone 1 M-2 |
 | m8 portée des objets non retrouvés | ouvert | — | soupçonné, essai à écrire |
@@ -79,7 +79,9 @@ Légende des statuts :
 | Compte jetable laissé si la suppression du profil échoue | corrigé, Windows non vérifié | `0fdc2390` | deux blocs séparés, nouvelles tentatives |
 | Délais des essais Windows (3 nuits rouges) | corrigé (cause), Windows non vérifié | `1e8fbdb1` | ~2 000 insertions en validation automatique regroupées (MC43-M-3 : 3 s → 0,17 s sous Linux) ; délais propres pour les essais qui écrivent réellement |
 | « Qualification composée » sur d'autres révisions que la tête | constat | — | vérification complète rejouée sur la tête de cette branche (sous Linux, voir plus bas) ; Windows : zéro essai |
-| ONE sans bac à sable OS ; export XLSB commencé avant `checkAccess` ; licence SheetJS hors `npm run licenses` ; corpus ONE fictif | ouvert | — | voir la revue |
+| Export XLSB commencé avant `checkAccess` | sans effet | — | `Dispatcher.execute` passe les gardes, dont le contrôle d'accès, avant tout gestionnaire ; l'export revérifie l'accès et la session après la conversion (`office-export.ts`) |
+| Licence SheetJS hors de `npm run licenses` | corrigé | `43895f2a` | l'inventaire prépare et inspecte SheetJS CE 0.20.3 (Apache-2.0, avis, provenance, empreintes) |
+| ONE sans bac à sable OS ; corpus ONE fictif ; 20 cases « couvertes » avec convertisseur simulé | ouvert | — | voir la revue |
 
 ## Vérification sur le produit assemblé (Linux)
 
