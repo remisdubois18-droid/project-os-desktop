@@ -75,7 +75,11 @@ export type BeforeMigrateStep = Pick<WorkspaceOpening, 'phase' | 'detail' | 'don
  * un message qui dit quelle permission manque) pour refuser ; ne rend rien pour accepter. Appelé après la validation
  * des paramètres, avant le gestionnaire. Doit être rapide (lecture seule).
  */
-export type ApiGuard = (call: { method: string; params: unknown }) => void | Promise<void>;
+/**
+ * `expectedAccountId` (U-16 (a)) : présent seulement sur l'appel direct d'un écran qui l'a fourni (jamais au rejeu, à
+ * la revalidation ni pour un appel imbriqué) ; `null` = mode équipe sans compte choisi au moment de la lecture.
+ */
+export type ApiGuard = (call: { method: string; params: unknown; expectedAccountId?: string | null }) => void | Promise<void>;
 
 /**
  * Filtrage d'un résultat selon les droits (demande K-4) : reçoit l'appel (paramètres validés) et le résultat du
