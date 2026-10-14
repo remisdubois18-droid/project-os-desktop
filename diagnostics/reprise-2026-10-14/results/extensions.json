@@ -1,0 +1,42 @@
+{
+  "archiveSha256": "739125770c416a78249d525bdce015bcf862a331fa86ab9c7299687cd52b10e5",
+  "evidenceAuthenticity": "NOT_ATTESTED_BY_THIS_OFFLINE_TOOL",
+  "files": [
+    {
+      "bytes": 114,
+      "file": "cleanup.json",
+      "sha256": "d1afd4a46bf1999a28cf29ef808ca191107cf04c216632a0be362c64865f57be"
+    },
+    {
+      "bytes": 121,
+      "file": "infra-error.json",
+      "sha256": "2a21d3963b6fde010dbd639d1f4c30cf81402af81a0bd7cac590458eea055540"
+    },
+    {
+      "bytes": 928,
+      "file": "recipe.json",
+      "sha256": "6e9e9a6d03f69d111f5f7f890ec2bef0995fb94172f77c52e3cde41c09f88b03"
+    },
+    {
+      "bytes": 644,
+      "file": "standard-recipe.json",
+      "sha256": "376af90fa8c8fbf475899a4c23cec1d2cd65931b2ef05406d7a1d43eea1026c7"
+    }
+  ],
+  "kind": "extensions",
+  "productWindowsQualified": false,
+  "schema": "project-os-recovery-diagnostic/1",
+  "sourceSha": "848c76ff537f9cdf6d057f8c63d52bb28d4cd4ce",
+  "summary": {
+    "bootCaptured": false,
+    "childExitCode": 1,
+    "cleanupReportedSuccessful": true,
+    "diagnosticCode": "REPORT_READ_FAILED",
+    "lastReportedStage": "REPORT",
+    "nativeOperations": "NOT_TESTED",
+    "rootCause": "NOT_DETERMINED",
+    "standardAccountAttestation": "MISSING",
+    "status": "INFRA_ERROR",
+    "windowsQualification": "NOT_PROVEN"
+  }
+}
