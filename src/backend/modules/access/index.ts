@@ -30,6 +30,9 @@ export const accessService = (s: WorkspaceSession, secrets?: SecretStore): Acces
   return svc;
 };
 
+/** Appels exemptés de la garde par compte attendu : ils relisent ou changent le compte courant de l'écran. */
+const ACCOUNT_REFRESH_METHODS: ReadonlySet<string> = new Set(['access.status', 'access.myPermissions', 'access.selectAccount', 'access.leaveAccount']);
+
 function createAccessHandlers(ctx: ModuleContext): Handlers<keyof AccessApi & string> {
   // Décision des écritures de service (point 4 de la mission 3 ; D3-3, EC-44) : installée par ce seul module ; en mode
   // individuel, elle permet tout (comportement inchangé).
@@ -115,6 +118,14 @@ export const accessModule: BackendModule = {
     if (!session || session.isClosed) return;
     const svc = accessService(session, ctx.secrets);
     if (!svc.isTeam()) return;
+    // Garde par compte attendu (U-16 (a)) : avant toute décision, et sans inscription au Journal (aucun appel n'a été
+    // fait au nom du nouveau compte). Les appels qui servent à relire ou changer le compte en sont exemptés.
+    if (call.expectedAccountId !== undefined && !ACCOUNT_REFRESH_METHODS.has(call.method)) {
+      const current = svc.currentAccount(ctx.app.profile().id)?.id ?? null;
+      if (current !== call.expectedAccountId) {
+        throw new PosError('CONFLICT', 'Le compte de ce poste a changé : rechargez l’écran.', { reason: 'account_changed' });
+      }
+    }
     svc.check(call.method, call.params, ctx.app.profile(), ctx.app.modules);
   },
   filterApiResult: (ctx) => (call, result) => {

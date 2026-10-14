@@ -15,8 +15,17 @@ export interface AppEventMap {
 }
 export type AppEventName = keyof AppEventMap;
 
+/**
+ * Options d'un appel direct, transportées **hors des paramètres** (jamais captées ni rejouées).
+ * `expectedAccountId` (U-16 (a), retenu par K pour L3) : compte sous lequel l'écran a lu ses droits (`access.status`) ;
+ * `null` = mode équipe sans compte choisi ; absent = aucun contrôle (mode individuel, appel antérieur).
+ */
+export interface InvokeOptions {
+  expectedAccountId?: string | null;
+}
+
 export interface ProjectOsBridge {
-  invoke(method: string, params?: unknown): Promise<ApiResponse>;
+  invoke(method: string, params?: unknown, options?: InvokeOptions): Promise<ApiResponse>;
   on<E extends AppEventName>(event: E, listener: (payload: AppEventMap[E]) => void): () => void;
   platform: string;
 }

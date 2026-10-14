@@ -11,7 +11,8 @@ ipcRenderer.on(IPC_EVENT_CHANNEL, (_event, message: { event: AppEventName; paylo
 });
 
 const bridge: ProjectOsBridge = {
-  invoke: (method, params) => ipcRenderer.invoke(IPC_INVOKE_CHANNEL, { method, params }),
+  invoke: (method, params, options) =>
+    ipcRenderer.invoke(IPC_INVOKE_CHANNEL, options?.expectedAccountId === undefined ? { method, params } : { method, params, expectedAccountId: options.expectedAccountId }),
   on(event, listener) {
     let set = listeners.get(event);
     if (!set) listeners.set(event, (set = new Set()));
