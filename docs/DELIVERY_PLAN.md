@@ -139,3 +139,17 @@ Dernière vérification de l'assemblage : `npm run verify` sur `c893e7b` (dix ch
 | Fournisseurs P1 à P5 (M) | P1, P2, P3, P5 intégrés ; P4 : moteur externe intégré, moteur local non intégré | revue MC11-M (levée sous réserves) ; e2e `recordings-micro.spec.ts`, `connectors-mail.spec.ts`, `providers-meeting-source.spec.ts` | WebDAV, CalDAV et messagerie testés sur serveurs simulés seulement, aucun serveur réel ; réserve MC11-M-3 ; moteur livré : choix du propriétaire après la mesure (R-34, M-8) ; Ollama non vérifié ici (limite écrite) ; micro réel et Windows |
 | Extensions exécutables X1 à X4 (N) | X1, X2, X3 intégrés (Linux) ; **X4 non fait** | `conception/EXTENSIONS_CODE.md` §4 ; revue MC11-N (levée sous réserves) ; `REP-20260930-2130-MC11` (MC11-N-1) | revue indépendante de X4 faite (satisfait sous réserves sous Linux ; X4-1 à faire par N) ; code d'extension inactivé sous Windows et macOS ; MC11-N-3, MC11-N-4 |
 | Diffusion (propriétaire, coordination) | non commencée : aucune signature, aucun achat, aucune diffusion | R-24, R-25, R-33, R-39 | option B à relancer sur la tête courante, recette humaine (option A) ; installateur final après la recette Windows ; nom, signature, texte de licence validé : propriétaire |
+
+## État au 2026-10-14 (reprise par la coordination seule)
+
+Constat de la coordination, pas une décision. Le propriétaire a arrêté Codex et Devin et confié toute la reprise à la
+coordination ; la branche `claude/cool-curie-c6snmd` porte désormais l'assemblage (base `132e18f3` de la ligne Codex,
+plus les correctifs de la reprise). Version 0.9.0 ; aucun installateur construit depuis.
+
+- Vérification sous Linux de la tête de la reprise : Vitest sur `4e428615` : 4 318 essais réussis, 89 ignorés, 1 échec environnemental connu (matrice des formats : `imports-odb` exige un ODB réel absent ici) ; e2e Electron sous Xvfb : 137 parcours réussis, 4 ignorés, 0 échec ; typecheck, frontières et chevauchements conformes.
+- Revues du jour et suites : `chantiers/controle/revues/2026-10-14-reprise-*.md` ; chaque constat y a un statut, un
+  commit et un essai.
+- Restent ouverts : qualification Windows (issues #4 à #8 : ONE, isolation X4, formats, ODB, installateur et audio),
+  MC88-U-9 (opération mixte), portée des objets non retrouvés (zone 2 m8), ONE sans bac à sable OS, recette humaine.
+- Décisions du propriétaire avant toute diffusion : `OPEN_QUESTIONS.md` (suivi au 2026-10-14).
+
