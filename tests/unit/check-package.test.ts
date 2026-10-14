@@ -9,6 +9,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { inspectUnpacked, listAsar, testFingerprints } from '../../scripts/check-package.mjs';
+// @ts-expect-error Script de préparation hors ligne en JavaScript.
+import { prepareSheetjs } from '../../scripts/sheetjs/prepare.mjs';
 
 const root = join(__dirname, '..', '..');
 const fixture = readFileSync(join(root, 'tests/fixtures/formats/tiers/libvisio/COPYING.MPL'));
@@ -66,10 +68,10 @@ function unpacked(tree: Tree, loose: Record<string, Buffer> = {}): string {
 }
 
 // Le CLI exige les composants préparés du build courant. Les inspections synchrones
-// restent des fixtures minimales ; aucune exemption du contrôleur réel.
+// restent des fixtures minimales ; aucune exemption du contrôleur réel. Le composant SheetJS, obligatoire, est préparé
+// ici depuis la source épinglée (hors ligne, empreintes vérifiées) : `npm run check` passe sur un clone sans construction.
 const run = (dir: string) => {
-  const sheetjs = join(root, 'build/sheetjs');
-  if (existsSync(sheetjs)) cpSync(sheetjs, join(dir, 'resources/sheetjs'), { recursive: true });
+  prepareSheetjs(join(dir, 'resources/sheetjs'));
   const one = join(root, 'build/one/linux-x64');
   if (!existsSync(join(dir, 'Project OS.exe')) && existsSync(one)) {
     cpSync(one, join(dir, 'resources/one/linux-x64'), { recursive: true });

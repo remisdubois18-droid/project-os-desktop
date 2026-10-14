@@ -168,6 +168,20 @@ describe('MC26-COORD-P-13, PKG-1 : dist:win supprime le dossier dépaqueté et l
     expect(f.errors).toEqual([]);
   });
 
+  it('version déjà remise (0.8.0) : refus avant toute construction, rien lancé ni retiré (MC38-K36-6)', () => {
+    const s = scene(STALE_WIN);
+    const f = fx(s, { readFile: () => JSON.stringify({ version: '0.8.0' }) });
+    expect(distWin(f.args)).toBe(1);
+    expect(s.calls).toEqual([]);
+    expect(f.errors).toEqual(['Version 0.8.0 déjà remise sous forme d\'installateur : montez la version (package.json) avant de construire.']);
+  });
+
+  it('version courante du dépôt : jamais une version déjà remise', async () => {
+    const { DISTRIBUTED_VERSIONS } = await import('../../scripts/distributed-versions.mjs');
+    const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { version: string };
+    expect(DISTRIBUTED_VERSIONS).not.toContain(pkg.version);
+  });
+
   it('paquet refusé par l’inspection : installateur et .blockmap retirés, sortie 1 (MC26-COORD-P-6)', () => {
     const s = scene(STALE_WIN, { check: { status: 1 } });
     const f = fx(s);
