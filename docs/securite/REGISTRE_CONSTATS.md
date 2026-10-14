@@ -110,3 +110,34 @@ corrections C-1/C-2 ; (6) coffre : verrouillage/scope/erreurs conformes — limi
 | CH-90-C-7 | `readPayload` refuse un coffre > 4 Mio **avant** authentification GCM (message distinct, même code `VALIDATION`) : distingue « gros fichier bien trame » — visible en clair, pas d'info sur le mot de passe | info | documentée | `vault.ts` `readPayload` | conforme : ordre refus-structurel avant coût de lecture est voulu |
 | CH-90-C-8 | Mot de passe et clé dérivée vivent dans le tas JS jusqu'au GC (chaînes immuables, aucune zeroisation possible ; la clé dérivée n'existe que pendant une opération) | info | documentée — limite Node.js | `vault.ts`, `crypto.ts` | hors portée applicative (modèle de menace) |
 | CH-90-C-9 | `create()` du coffre : `existsSync` puis tmp+rename — TOCTOU inter-processus (POSIX remplacerait un fichier apparu entre-temps) | info | documentée — mono-instance applicative supposée | `vault.ts` `writePayload` | hors portée (verrou d'instance Electron) |
+
+## Revue du 2026-10-14 (reprise, zones 1 à 4)
+
+Revue en lecture seule du 2026-10-14, puis correctifs le même jour par la coordination (seule agente). Le détail par
+constat (statut, commit, essai, limites) est dans `docs/chantiers/controle/revues/2026-10-14-reprise-suites.md` ; les
+revues elles-mêmes sont à côté (`2026-10-14-reprise-zone-*.md`). Les constats de sécurité sont résumés ci-dessous.
+
+| Constat | Titre | Gravité | Statut |
+|---|---|---|---|
+| Z1 M-1 | Contrôle de schéma D-2 contourné par un nom « sqlite? » | majeure | **corrigé** (`e352dffa`) |
+| Z1 M-2 / Z2 m7 | Jetons « grand-père » sans échéance | majeure | **décision propriétaire** (échéance par défaut de 90 jours proposée) |
+| Z1 M-3 | Comptes Entra ID (`S-1-12-1-…`) jamais durcis ; échec des réglages visible seulement en console | majeure | **corrigé**, Windows non vérifié (`489a1080`) |
+| Z1 M-4 / Z2 M2 | Rotation de jeton : jeton neuf perdu, poste coupé du point | majeure | **corrigé** (`8e0d3a5e`, rotation en deux temps) |
+| Z1 m-1 | Frein du coffre contourné par un alias de chemin | mineure | **corrigé**, Windows non vérifié (`b1eecd33`) |
+| Z1 m-2 | En-tête POSENC hostile : ~7 s de blocage du processus principal | mineure | **corrigé** (`b1eecd33`) |
+| Z1 m-3 | Ouverture bloquante d'une FIFO fournie par l'interface | mineure | **corrigé** sous POSIX, Windows non vérifié (`b1eecd33`) |
+| Z1 m-5, m-13 | Fichiers privés sans `fsync` ; mode des jetons non appliqué | mineure | **corrigé** (`b1eecd33`) |
+| Z1 m-6 | Démarrage en échec sans fenêtre ni message | mineure | **corrigé** (`b1eecd33`) |
+| Z1 m-7 | `vault.json` illisible remis à zéro en silence | mineure | **corrigé** (`b1eecd33`) |
+| Z1 m-10 | Options affaiblissantes journalisées ; aucun fusible Electron | mineure | **décision** (Playwright et XLSB dépendent des fusibles) |
+| Z1 m-12 | Paramètres KDF sous OWASP | mineure | **décision** |
+| Z1 m-14 | Catalogue d'intégrité indisponible : repli muet | mineure | **corrigé** (`4e428615`) |
+| Z1 m-4, m-8, m-9, m-11 | Chemins du coffre, première pose de code, presse-papiers, `showItemInFolder` | mineure | **accepté** (limites documentées) |
+| Z2 M1 | Copies notées servies avant réception, retraits perdus | majeure | **corrigé** (`a9598639`) |
+| Z2 m2, m3 | Troncature à 1000 copies ; cache jugé sur la taille seule | mineure | **corrigé** (`96a83dfd`) |
+| Z3 | `expectedAccountId` absent du pont (U-16 (a)) | majeure | **corrigé** (`7eb61fb8`) ; régression corrigée (`23808de2`) |
+| Z4 | Worker XLSB sans confinement ; dépendance au fusible `RunAsNode` non écrite | majeure | **corrigé** par le modèle de permissions de Node, réseau non couvert, Windows non vérifié (`0fdc2390`) |
+| Z4 | Recette de nuit : pointe mouvante exécutée, compte jetable déclaratif | majeure | **corrigé**, Windows non vérifié (`0fd4910a`) |
+| Z4 | Compte jetable laissé si la suppression du profil échoue | majeure (soupçonnée) | **corrigé**, Windows non vérifié (`0fdc2390`) |
+| Audit S1 | Valeur égale au nom de compte Windows du propriétaire dans des chemins d'essai | à arbitrer | **décision propriétaire** (coïncidence ou non) ; valeur jamais reproduite |
+

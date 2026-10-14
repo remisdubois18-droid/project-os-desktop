@@ -2,10 +2,12 @@
 // pas une licence permissive connue (docs/DEPENDENCIES.md). Les outils de développement sont listés à part. Règles
 // communes (liste `SHIPPED`, fermeture, expression SPDX) : `scripts/licences-lib.mjs`. Le contrôle après regroupement
 // (`scripts/build.mjs`) refuse en plus tout paquet regroupé hors de cette fermeture.
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isPermissive, shippedClosure } from './licences-lib.mjs';
-import { inspectAccessComponent, inspectOdbComponent } from './check-package.mjs';
+import { inspectAccessComponent, inspectOdbComponent, inspectSheetjsComponent } from './check-package.mjs';
+import { prepareSheetjs } from './sheetjs/prepare.mjs';
 import { oneManifestPins } from './one-manifest-pins.mjs';
 
 function pkgs(dir, out = new Map()) {
@@ -39,6 +41,19 @@ if (odbProblems.length) { failed = true; console.error(odbProblems.join('\n')); 
 else console.log(existsSync('resources/odb')
   ? 'Composant ODB : passerelle Python Project OS et deux sondes synthétiques propres au produit, empreintes vérifiées ; aucun runtime tiers distribué. LibreOffice/UNO, Java et bwrap sont installés séparément. Sources Project OS : licence du projet (UNLICENSED).'
   : 'Lecteur ODB facultatif absent ; aucun runtime ODB tiers distribué.');
+// SheetJS CE (export XLSB) : toujours embarqué (`npm run build` le prépare, le contrôle du paquet l'exige). Préparé ici
+// hors ligne depuis la source épinglée, puis inspecté comme dans le paquet : licence Apache-2.0, avis et empreintes
+// (revue du 2026-10-14, zone 4 : la licence SheetJS n'était pas couverte par cet inventaire).
+{
+  const dir = mkdtempSync(join(tmpdir(), 'pos-licences-sheetjs-'));
+  try {
+    prepareSheetjs(join(dir, 'sheetjs'));
+    const problems = inspectSheetjsComponent(join(dir, 'sheetjs'), true);
+    if (problems.length) { failed = true; console.error(problems.join('\n')); }
+    else console.log('SheetJS Community Edition 0.20.3 (export XLSB) : Apache-2.0 ; licence, avis, provenance et empreintes vérifiés.');
+  } catch (error) { failed = true; console.error(error instanceof Error ? error.message : 'SheetJS : contrôle de licence impossible.'); }
+  finally { rmSync(dir, { recursive: true, force: true }); }
+}
 console.log('Composants embarqués dans le logiciel distribué :');
 const shown = new Set();
 for (const e of shippedClosure()) {

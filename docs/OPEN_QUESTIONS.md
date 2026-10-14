@@ -68,3 +68,19 @@ externes, déploiements payants, données réelles.
 | Confidentialité et conservation des enregistrements | **Décidé** : accord avant l'enregistrement, accord distinct avant tout envoi externe, choix tracés, informations visibles ; conservation de l'audio et de la transcription réglée séparément par le responsable de l'espace ; aucun minimum légal codé ; rien par défaut (R-31) | `conception/FOURNISSEURS.md` §4.2 |
 | Nom définitif, signature | **Décidé** : nom provisoire de test ; choix du nom et de la signature par le propriétaire avant la diffusion ; aucun achat de certificat (R-24) | `coordination/REGISTRE_DECISIONS.md` |
 | Licence | **Décidé** : licence propriétaire d'utilisation (R-25) ; texte à faire valider par un professionnel du droit | `juridique/POINTS_A_VALIDER_LICENCE.md` |
+
+## Suivi au 2026-10-14 (reprise par la coordination seule)
+
+Le propriétaire a confié toute la reprise à la coordination (Claude) et arrêté les autres agents. Rien n'a été décidé
+à sa place. Les sujets ci-dessous attendent son arbitrage ; détail et propositions dans
+`chantiers/controle/revues/2026-10-14-reprise-suites.md`.
+
+| Sujet | Proposition de la coordination | Référence |
+|---|---|---|
+| Jetons du point sans échéance (« grand-père ») | Échéance par défaut de 90 jours, appliquée au prochain démarrage du point | revue zone 1 M-2, zone 2 m7 |
+| Valeur égale au nom de compte Windows du propriétaire dans des chemins d'essai | Confirmer s'il s'agit d'une coïncidence ; sinon, remplacer par une valeur fictive | audit S1 (valeur non reproduite) |
+| Fusibles Electron (`RunAsNode`, `EnableNodeCliInspectArguments`, `OnlyLoadAppFromAsar`) | `RunAsNode` reste actif (XLSB) ; couper l'inspection empêcherait Playwright de lancer le paquet : à trancher avec la recette du paquet | zone 1 m-10, zone 4 |
+| Paramètres KDF (scrypt N = 2^15) | Relever N à 2^17 pour les nouvelles archives et le coffre (rétrocompatible) | zone 1 m-12 |
+| Recette de nuit Windows | Réinstaller la tâche avec `-RevisionAttendue <SHA>` (ou `-SuivreLaPointe` par choix explicite) ; la tâche existante s'arrêtera avec un message | `RECETTE_WINDOWS_OUTILS.md` |
+| Qualification Windows (issues #4 à #8) | Coût d'un job Windows et machine Windows 11 à décider ; extensions inactives sous Windows | audit §6 B |
+| Signature, distribution, licence, données réelles, validation finale | inchangé : réservé au propriétaire | R-24, R-25 |

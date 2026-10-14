@@ -292,10 +292,35 @@ ce contrôle. Les lettres de modules de planification de `docs/ANALYSE.md` §4 n
 | UC30.conservation-audit | UC-30, UC-31 | Suppression physique réessayable, résultat et notice exacts | AUDIO | `codex/corrections-audio` | en développement | `src/backend/modules/recordings/service.ts` ; `src/backend/modules/recordings/index.ts` ; `src/backend/modules/recordings/migrations.ts` ; `src/backend/modules/recordings/purge*.ts` ; `src/core/recordings/retention.ts` ; `src/renderer/features/recordings/MeetingRecordingPanel.tsx` ; `src/renderer/features/recordings/RecordingsPage.tsx` ; `src/renderer/features/recordings/capture*.ts` | SEC-002/003 ; contrats de partage inchangés |
 | ERGO.echelles-seuils | transversal | Proposition documentaire d'échelles de probabilité et d'impact et de seuils d'alerte du budget, neutres (R-50 Q5) ; validée par le propriétaire avant toute nouvelle version des méthodes fournies (coordination) | U | vérifié | prévu | `docs/ergonomie/ECHELLES.md` | — |  ; livré 2026-10-10 par CH-66 (`63ee636a`, fusion `ebb47453`) — documentaire prête, reprise par UI-05 (aide contextuelle) prévue au lot UI tranche C
 | ERGO.tests-guide | transversal | Lot complet tests et guide (R-50 Q10) : parcours e2e touchés par le menu et les onglets ; lignes de navigation des e2e d'autres chantiers seulement par autorisation bornée au moment B de ce lot ; liste des écrans changés transmise à S | U | `claude/chantier-u-ergonomie` | prévu | `tests/e2e/ux-*.spec.ts`, `tests/unit-web/ux-*.test.ts` | — |
+| TECH.compte-attendu | UC-36, UC-42 | Compte attendu des appels de l'interface (U-16 (a)) : option `expectedAccountId` du pont hors des paramètres, garde du module d'accès (`CONFLICT` `account_changed`), apprentissage du compte par le client selon l'ordre réel des messages | COORD | `claude/cool-curie-c6snmd` | intégré | contrat `InvokeOptions` (`src/core/contracts/bridge.ts`) ; garde `ApiGuard` (paramètre `expectedAccountId`) ; `src/renderer/api/client.ts` | 7eb61fb8, 23808de2 ; `access-compte-attendu.test.ts`, `compte-attendu-client.test.ts` |
+| UC42.copies-accuse | UC-42 | Remise des copies (réunions, extrémités, copies partielles) notée seulement à l'accusé du poste (`copies-ack`) ; remise précédente gardée quand un document n'est pas émis (borne de 1000) | COORD | `claude/cool-curie-c6snmd` | intégré | capacité `SYNC_CAP_COPIES_ACK` et en-tête `x-pos-copies-ack` (`src/core/sync/protocol.ts`) | a9598639, 96a83dfd ; `sync-copies-accuse.test.ts`, `copies-partielles.test.ts` |
+| TECH.fichiers-prives | transversal | Écriture durable des fichiers privés du poste et du point (`writePrivateFileDurable`) ; ouverture non bloquante des chemins de l'interface (`READ_NONBLOCK`) | COORD | `claude/cool-curie-c6snmd` | intégré | `src/backend/util/files.ts`, `src/backend/util/bounded-file.ts` (deux fonctions exportées) | b1eecd33 ; `files.test.ts`, `ouverture-non-bloquante.test.ts` |
+| TECH.paquet-version | transversal | Version du paquet et refus de reconstruire une version déjà remise ; composant SheetJS préparé à chaque construction et exigé par le contrôle du paquet | COORD | `claude/cool-curie-c6snmd` | intégré | `scripts/distributed-versions.mjs`, `scripts/dist-win.mjs`, `scripts/build.mjs` (préparation SheetJS) | d848508a, 5e9be660, 7ff4b5fa ; `dist-dossier-perime.test.ts`, `check-package.test.ts` |
 
 ## Adaptations de coordination — audit du 2026-10-12
 
 COORD conserve la branche `codex/corrections-audit-2026-10-12` pour les contrats partagés, les notifications backend, les recettes Windows QA-001/002, les dépendances SEC-004 et la dette de tests QA-004. Adaptations bornées annoncées dans les fiches M/L/U : SEC-005, UX-001/002/003, FONC-001/002/003 ensuite transférés exclusivement à FORMATS. Studio/CreateDialogs et la garde commune restent à COORD. Les attributions DATA/IDENTITE/AUDIO sont exclues. Les tests `tests/unit/workspace-lock.test.ts` et `tests/integration/workspace-lock.test.ts` sont transférés à DATA (revue indépendante favorable du moment B). Aucun état de validation produit n’est changé sans preuve.
+
+## Reprise du 2026-10-14 — coordination seule
+
+Le 2026-10-14, le propriétaire a arrêté Codex et Devin et confié toute la reprise à la coordination (Claude), seule
+agente sur le projet. Les chantiers ouverts sont suspendus. Les lignes ci-dessus gardent leur responsable historique
+pour la traçabilité, mais **seule la coordination fait évoluer le code** jusqu'à nouvel ordre. Rendre une fonction à
+un chantier passera par la procédure (`PROCEDURE.md`). Les quatre lignes COORD ajoutées ce jour sont des fonctions
+nouvelles.
+
+Adaptations bornées de fonctions existantes, faites par la coordination et toutes sur `claude/cool-curie-c6snmd`
+(suivi détaillé : `revues/2026-10-14-reprise-suites.md`) :
+- `UC42.point-synchronisation` (K) : rotation des jetons en deux temps (`8e0d3a5e`) ;
+- réalignement (K, L2-c) : copie servie mise au niveau du schéma du poste (`c9c47588`) ;
+- restauration (CH-80) : contrôle de schéma D-2 (`e352dffa`) ; contrôle d'intégrité fail-closed (`4e428615`) ;
+- CH-102 (ACL NTFS) : SID Entra ID et bannière (`489a1080`) ;
+- coffre (CH-87, CH-95) : frein indexé par le chemin réel, borne de dérivation synchrone, `vault.json` illisible
+  signalé (`b1eecd33`) ;
+- `FMT.xlsb-export` (FORMATS) : processus confiné par le modèle de permissions de Node (`0fdc2390`) ;
+- copies de réunion invitées (M, R-48) : copie illisible signalée sans masquer les autres (`96a83dfd`) ;
+- recette Windows (QA) : révision épinglée, compte jetable fiabilisé (`0fd4910a`, `0fdc2390`) ;
+- essais longs (K, M, N, O) : préparation groupée et délais propres (`1e8fbdb1`).
 
 ## Chevauchements connus
 
