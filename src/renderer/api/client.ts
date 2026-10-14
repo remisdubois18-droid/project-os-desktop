@@ -63,10 +63,54 @@ const isVaultLocked = (code: ErrorCode, details: unknown): boolean =>
  * mode équipe sans compte choisi. Un refus `CONFLICT` `account_changed` du backend demande de recharger l'écran.
  */
 let expectedAccountId: string | null | undefined;
+/**
+ * Génération du compte appris : avancée à chaque changement connu du client (notification, choix, refus
+ * `account_changed`). Une réponse d'`access.status` envoyée sous une génération antérieure n'est jamais apprise : elle
+ * peut décrire le compte d'avant le changement.
+ */
+let accountGeneration = 0;
 
 /** Réservé aux tests et à la sortie d'un espace : oublie le compte appris. */
 export function resetExpectedAccount(): void {
   expectedAccountId = undefined;
+  accountGeneration++;
+}
+
+/** Actions de l'historique qui changent le compte de ce poste ou le mode équipe : le compte appris est oublié. */
+const ACCOUNT_CHANGING_ACTIONS = new Set(['access.account_selected', 'access.account_left', 'access.team_enabled', 'access.team_disabled']);
+const observedNotices = new WeakSet<object>();
+
+/**
+ * Notification de changement reçue (avant tout écran, voir `onAppEvent`) : le backend émet la notification d'un choix
+ * de compte **avant** la réponse de l'appel. Les écrans relisent aussitôt leurs données ; sans cette suspension, ils le
+ * feraient sous l'ancien compte appris et la garde les refuserait (`account_changed`). Le compte courant modifié
+ * (désactivé, supprimé) suspend aussi le contrôle : il sera réappris de la prochaine lecture du statut.
+ */
+function observeChanges(notices: AppEventMap['data.changed']): void {
+  if (observedNotices.has(notices)) return;
+  observedNotices.add(notices);
+  if (notices.some((n) => ACCOUNT_CHANGING_ACTIONS.has(n.action) || (n.entityKind === 'access_account' && n.entityId === expectedAccountId))) {
+    resetExpectedAccount();
+  }
+}
+
+/** Écouteurs locaux de `data.changed` : relancés une fois après un refus `account_changed` (voir `call`). */
+const changeListeners = new Set<(payload: AppEventMap['data.changed']) => void>();
+
+/**
+ * Refus `account_changed` : l'appel est parti sous un compte qui n'est plus celui du poste. Le compte appris est oublié
+ * et les écrans relisent leurs données une fois (relecture du statut comprise) — l'erreur de l'appel refusé est rendue
+ * telle quelle, jamais rejouée sous l'autre compte.
+ */
+function onAccountChanged(): void {
+  // Déjà oublié (notification reçue, ou premier refus de la rafale) : la relecture est déjà demandée.
+  if (expectedAccountId === undefined) return;
+  resetExpectedAccount();
+  const notices = [{ entityKind: 'access_account', entityId: '', projectId: null, action: 'access.account_changed' }] as AppEventMap['data.changed'];
+  observedNotices.add(notices);
+  setTimeout(() => {
+    for (const listener of [...changeListeners]) listener(notices);
+  }, 0);
 }
 
 export function isAccountChanged(e: unknown): boolean {
@@ -74,15 +118,17 @@ export function isAccountChanged(e: unknown): boolean {
 }
 
 export async function call<M extends ApiMethod>(method: M, ...args: Args<M>): Promise<ApiResult<M>> {
+  const generation = accountGeneration;
   const r = await bridge().invoke(method, args[0], expectedAccountId === undefined ? undefined : { expectedAccountId });
-  if (r.ok && method === 'access.status') {
+  if (r.ok && (method === 'access.status' || method === 'access.selectAccount' || method === 'access.leaveAccount')) {
+    // Le choix et l'abandon rendent le statut d'après le geste : appris comme une lecture du statut.
+    if (method !== 'access.status') accountGeneration++;
+    else if (generation !== accountGeneration) return r.data as ApiResult<M>; // statut d'avant un changement connu
     const status = r.data as { team?: unknown; currentAccount?: { id?: unknown } | null };
     expectedAccountId = status.team === true ? (typeof status.currentAccount?.id === 'string' ? status.currentAccount.id : null) : undefined;
-  } else if (r.ok && (method === 'access.selectAccount' || method === 'access.leaveAccount')) {
-    // Le compte vient de changer par ce geste : contrôle suspendu jusqu'à la relecture du statut.
-    expectedAccountId = undefined;
   }
   if (!r.ok) {
+    if (isAccountChanged(new ApiError(r.error.code, r.error.message, r.error.details))) onAccountChanged();
     // Jamais pour les méthodes du coffre elles-mêmes (vault.unlock échouant ne doit pas se relancer).
     if (isVaultLocked(r.error.code, r.error.details) && vaultUnlockHandler && !method.startsWith('vault.')) {
       if (await vaultUnlockHandler()) return call(method, ...args);
@@ -94,7 +140,19 @@ export async function call<M extends ApiMethod>(method: M, ...args: Args<M>): Pr
 
 export function onAppEvent<E extends AppEventName>(event: E, listener: (payload: AppEventMap[E]) => void): () => void {
   if (!window.projectOs) return () => undefined;
-  return window.projectOs.on(event, listener);
+  if (event !== 'data.changed') return window.projectOs.on(event, listener);
+  // `data.changed` : le client observe d'abord les notices (compte changé), avant l'écran qui s'abonne.
+  const wrapped = ((payload: AppEventMap['data.changed']) => {
+    observeChanges(payload);
+    (listener as (p: AppEventMap['data.changed']) => void)(payload);
+  }) as (payload: AppEventMap[E]) => void;
+  const local = listener as (p: AppEventMap['data.changed']) => void;
+  changeListeners.add(local);
+  const off = window.projectOs.on(event, wrapped);
+  return () => {
+    changeListeners.delete(local);
+    off();
+  };
 }
 
 export function platform(): string {
