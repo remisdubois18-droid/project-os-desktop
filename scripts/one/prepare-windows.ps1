@@ -32,22 +32,10 @@ try {
   New-Item -ItemType Directory -Path $archives,$unpacked,$toolchain | Out-Null
   $stage = 'OFFICIAL_ARCHIVES'
   foreach ($entry in $metadata.archives) {
-    $archive = Join-Path $archives ($entry.archiveRoot + '.tar.xz')
-    Invoke-WebRequest -Uri $entry.url -OutFile $archive -TimeoutSec 120 -MaximumRedirection 0
-    if ((Get-Item -LiteralPath $archive).Length -ne $entry.bytes -or
-        (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant() -cne $entry.sha256) { throw 'OFFICIAL_ARCHIVE_INTEGRITY' }
-    # Check the fixed archive prefix and traversal before asking the system tar to extract it.
-    $members = @(& tar -tf $archive)
-    if ($LASTEXITCODE -ne 0 -or $members.Count -eq 0) { throw 'OFFICIAL_ARCHIVE_LIST_FAILED' }
-    foreach ($member in $members) {
-      if (($member -cne $entry.archiveRoot -and -not $member.StartsWith($entry.archiveRoot + '/', [StringComparison]::Ordinal)) -or
-          $member -match '(^|/)\.\.(/|$)|[:\\]') { throw 'OFFICIAL_ARCHIVE_PATH_INVALID' }
-    }
-    & tar -xf $archive -C $unpacked
-    if ($LASTEXITCODE -ne 0) { throw 'OFFICIAL_ARCHIVE_EXTRACT_FAILED' }
-    $component = Join-Path (Join-Path $unpacked $entry.archiveRoot) $entry.component
-    Get-ChildItem -LiteralPath $component -Force | Where-Object { $_.Name -ne 'manifest.in' } |
-      Copy-Item -Destination $toolchain -Recurse -Force
+    # The helper uses one total deadline per archive and closed stage markers in the job log.
+    # It keeps the exact reviewed archive pins, rejects redirects and checks paths before extraction.
+    & node (Join-Path $PSScriptRoot 'prepare-archive.mjs') --name $entry.name --work $work
+    if ($LASTEXITCODE -ne 0) { throw 'OFFICIAL_ARCHIVE_PREPARATION_FAILED' }
   }
   $rustc = Join-Path $toolchain 'bin/rustc.exe'; $cargo = Join-Path $toolchain 'bin/cargo.exe'
   $rustVersion = (& $rustc --version).Trim()
