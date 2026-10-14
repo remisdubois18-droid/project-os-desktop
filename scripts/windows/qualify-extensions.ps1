@@ -162,11 +162,19 @@ try {
     ConvertTo-Json | Set-Content (Join-Path $evidence 'infra-error.json') -Encoding utf8NoBOM
 } finally {
   if ($null -ne $accountSid) {
-    try {
-      # The Job has already closed. Select a profile only by the SID created by this invocation.
-      Get-CimInstance Win32_UserProfile | Where-Object { $_.SID -eq $accountSid } | Remove-CimInstance
-      Remove-LocalUser -SID ([Security.Principal.SecurityIdentifier]::new($accountSid))
-    } catch { $cleanupOk=$false }
+    # The Job has already closed. Select a profile only by the SID created by this invocation. Processes killed by
+    # KILL_ON_JOB_CLOSE and the profile hive are released asynchronously: retry the profile removal a few times, and
+    # remove the account in its own block so a profile failure never leaves the local account behind (review of
+    # 2026-10-14, zone 4). Any remaining failure is reported (cleanupOk=false, exit 3), never ignored.
+    $profileRemoved=$false
+    for ($attempt=1; $attempt -le 5 -and -not $profileRemoved; $attempt++) {
+      try {
+        Get-CimInstance Win32_UserProfile | Where-Object { $_.SID -eq $accountSid } | Remove-CimInstance
+        $profileRemoved=$true
+      } catch { Start-Sleep -Seconds (2 * $attempt) }
+    }
+    if (-not $profileRemoved) { $cleanupOk=$false }
+    try { Remove-LocalUser -SID ([Security.Principal.SecurityIdentifier]::new($accountSid)) } catch { $cleanupOk=$false }
   }
   if ($null -ne $password) { $password.Dispose() }
   try { if (Test-Path $root) { Remove-Item -LiteralPath $root -Recurse -Force } } catch { $cleanupOk=$false }

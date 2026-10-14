@@ -1,5 +1,5 @@
 /** Small, explicit XLSX/XLTX data profile -> XLSB. Publication and authorization belong to office-export. */
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, extname, join } from 'node:path';
 import { z } from 'zod';
@@ -216,11 +216,17 @@ export async function exportXlsbValues(input: XlsbInput, port: XlsbPort = defaul
       worker = readBoundedFile(join(port.componentDirectory, 'worker.mjs'), 64 * 1024, 'La passerelle XLSB', { noFollow: true });
       if (sha256(engine) !== manifest.engineSha256 || sha256(worker) !== manifest.workerSha256) return reject('composant XLSB altéré');
     } catch { return reject('composant SheetJS local absent, altéré ou incomplet ; réinstaller le composant'); }
-    directory = mkdtempSync(join(port.tempRoot ?? tmpdir(), 'project-os-xlsb-'));
+    // Chemin réel (noms longs sous Windows) : le modèle de permissions de Node compare les chemins tels quels.
+    directory = realpathSync.native(mkdtempSync(join(port.tempRoot ?? tmpdir(), 'project-os-xlsb-')));
     for (const [name, bytes] of [['xlsx.mjs', engine], ['worker.mjs', worker], ['source.xlsx', source], ['request.json', Buffer.from(JSON.stringify({ protocol: 1, operation: 'export-values', sourceSha256 }))]] as const) writeFileSync(join(directory, name), bytes, { mode: 0o400, flag: 'wx' });
     const env: NodeJS.ProcessEnv = { ELECTRON_RUN_AS_NODE: '1', LANG: 'C.UTF-8', TZ: 'UTC' };
     if (process.platform === 'win32' && process.env.SystemRoot) env.SystemRoot = process.env.SystemRoot;
-    const result = await port.run({ executable: port.executable, args: ['--max-old-space-size=256', '--disable-proto=throw', '--no-addons', join(directory, 'worker.mjs')], cwd: directory, env, timeoutMs: 30_000, maxStdoutBytes: 16_384, maxStderrBytes: 16_384 });
+    // Confinement du processus de conversion (revue du 2026-10-14 zone 4) : modèle de permissions de Node — lecture et
+    // écriture limitées au dossier de travail, ni processus enfant, ni thread, ni module natif. Le réseau n'est pas
+    // couvert par ce modèle (limite consignée). Le lancement repose sur ELECTRON_RUN_AS_NODE : le fusible Electron
+    // `RunAsNode` doit rester actif tant que ce processus existe (docs/DEPENDENCIES.md, SheetJS).
+    const sandbox = ['--permission', `--allow-fs-read=${directory}`, `--allow-fs-write=${directory}`];
+    const result = await port.run({ executable: port.executable, args: [...sandbox, '--max-old-space-size=256', '--disable-proto=throw', '--no-addons', join(directory, 'worker.mjs')], cwd: directory, env, timeoutMs: 30_000, maxStdoutBytes: 16_384, maxStderrBytes: 16_384 });
     if (result.timedOut || result.outputExceeded) return reject(result.timedOut ? 'délai de 30 secondes dépassé' : 'diagnostic trop volumineux');
     let report: z.infer<typeof resultSchema>;
     try {
