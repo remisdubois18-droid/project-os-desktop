@@ -330,6 +330,11 @@ describe('MC118b — copies v2, historique du point, contenus à la demande (REP
     // Seconde demande : le cache répond (chemin identique).
     const again = (await c.x.call('sync.fetchCopyAttachment', { copyKind: 'meeting', copyId: meetingId, attachmentId: att.id })) as { absolutePath: string };
     expect(again.absolutePath).toBe(fetched.absolutePath);
+    // Revue du 2026-10-14 zone 2 m3 : fichier du cache altéré à taille égale → jamais servi tel quel ; la pièce est
+    // redemandée au point et vérifiée (taille et empreinte) avant d'être rangée.
+    writeFileSync(fetched.absolutePath, 'x'.repeat(Buffer.byteLength(PIECE)));
+    const refetched = (await c.x.call('sync.fetchCopyAttachment', { copyKind: 'meeting', copyId: meetingId, attachmentId: att.id })) as { absolutePath: string };
+    expect(readFileSync(refetched.absolutePath, 'utf8')).toBe(PIECE);
 
     // Pièce non listée par la copie → NOT_FOUND (aucune demande possible : identifiant jamais cherché).
     await rejects(c.x.call('sync.fetchCopyAttachment', { copyKind: 'meeting', copyId: meetingId, attachmentId: 'piece-inconnue' }), 'NOT_FOUND');

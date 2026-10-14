@@ -213,7 +213,13 @@ export function AllMeetingsPage() {
                         <button type="button" className="link-button" onClick={() => setGuestCopy(g)}>
                           {g.title}
                         </button>
-                        <span className="muted small"> · {g.meetingTypeLabel}</span>
+                        {g.unreadable ? (
+                          <Badge tone="danger" title="Le document reçu ne peut pas être lu : ouvrez la ligne pour le motif.">
+                            Illisible
+                          </Badge>
+                        ) : (
+                          <span className="muted small"> · {g.meetingTypeLabel}</span>
+                        )}
                       </td>
                       <td>{g.projectName}</td>
                       <td>{g.category ? <Badge tone={g.category === 'done' ? 'success' : g.category === 'cancelled' ? 'warning' : 'neutral'}>{CATEGORY_LABELS[g.category as keyof typeof CATEGORY_LABELS] ?? g.category}</Badge> : '—'}</td>
