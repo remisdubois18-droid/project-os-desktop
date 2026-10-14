@@ -9,7 +9,12 @@ import { runExternal } from '../../../../src/backend/util/external-process';
 export const preparedRuntime = process.env.PROJECT_OS_ODB_TEST_RUNTIME;
 export const realOdbTests = process.platform === 'linux' && !!preparedRuntime;
 
-export async function runtimeForTest(configuration: string): Promise<VerifiedOdbRuntime> {
+/** Data-only checks keep the prepared fonts; visual desktop recipes explicitly use host fonts.
+ * This option is test-only and does not change the product's runtime verification or mount plan.
+ */
+export type OdbTestFontProfile = 'data' | 'desktop';
+export async function runtimeForTest(configuration: string, fontProfile: OdbTestFontProfile = 'data'): Promise<VerifiedOdbRuntime> {
+  if (fontProfile !== 'data' && fontProfile !== 'desktop') throw new Error('Unsupported ODB fixture font profile');
   if (!preparedRuntime || !existsSync(preparedRuntime)) throw new Error('The explicitly selected test runtime is missing');
   const privateFiles = writeOdbPrivateConfiguration(configuration);
   // The public engine configuration has no credential data; install metadata lives in this private runtime.
@@ -28,6 +33,7 @@ export async function runtimeForTest(configuration: string): Promise<VerifiedOdb
       if (slot.target.startsWith('/system-libs/')) source = '/usr/lib/x86_64-linux-gnu/' + slot.target.slice('/system-libs/'.length);
       else if (slot.slot === 'pythonExecutable') source = '/usr/bin/python3.13';
       else if (slot.slot === 'elfLoader') source = '/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2';
+      else if (slot.slot === 'fonts' && fontProfile === 'desktop') source = slot.target;
       else if (['pythonStdlib', 'javaRuntime', 'javaConfiguration', 'fontConfiguration'].includes(slot.slot)) source = slot.target;
       else source = existsSync(extracted) ? extracted : slot.target;
     }

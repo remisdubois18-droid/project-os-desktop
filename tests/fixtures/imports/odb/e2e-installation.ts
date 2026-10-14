@@ -5,7 +5,8 @@ import { runtimeForTest } from './runtime';
 import { ODB_RUNTIME_SLOTS } from '../../../../src/backend/util/odb-isolation';
 
 export async function prepareE2eInstallation(root: string, unavailable = false): Promise<string> {
-  const runtime = await runtimeForTest(join(root, 'configuration'));
+  // Preserve the host's visual font coverage only for desktop recipes, not every data-only ODB read.
+  const runtime = await runtimeForTest(join(root, 'configuration'), 'desktop');
   const copies = join(root, 'installed'); mkdirSync(copies);
   const overrides = new Map<string, string>();
   for (const slot of ODB_RUNTIME_SLOTS) {
