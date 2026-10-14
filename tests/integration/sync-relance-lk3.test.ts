@@ -345,7 +345,9 @@ describe('tests manquants (LK3-5)', () => {
       body: JSON.stringify({ node: 'n', ops: Array.from({ length: 201 }, () => ({})) }),
     });
     expect(tooMany.status).toBe(400);
-  }, 60_000);
+    // 205 créations réelles (une validation disque chacune) puis leur envoi : 3 s sous Linux, 62 s sous Windows 10
+    // (recette de nuit du 2026-10-13).
+  }, 180_000);
 
   it('K9 : l’autorité refuse elle-même l’inscription d’un compte désactivé (sans la garde du serveur)', async () => {
     const s = await setup({ withB: false });
