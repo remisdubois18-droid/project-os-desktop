@@ -11,10 +11,12 @@ import argparse
 import hashlib
 import io
 import json
+import os
 import re
 import stat
 import sys
 import zipfile
+import zlib
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +24,7 @@ MAX_ARCHIVE = 2 * 1024 * 1024
 MAX_MEMBER = 64 * 1024
 MAX_TOTAL = 256 * 1024
 MAX_FILES = 8
+MAX_JSON_DEPTH = 32
 SHA40 = re.compile(r"[0-9a-f]{40}\Z")
 SHA64 = re.compile(r"[0-9a-f]{64}\Z")
 ONE_PATHS = {"preparation.json", "project-os-one-preparation/preparation.json"}
@@ -75,16 +78,47 @@ def strict_json(raw: bytes) -> dict[str, Any]:
     def nonfinite(_: str) -> Any:
         raise EvidenceError("NONFINITE_JSON")
 
+    def integer_token(token: str) -> int:
+        require(len(token) <= 20, "JSON_NUMBER_LIMIT")
+        return int(token)
+
+    def floating_token(_: str) -> Any:
+        # Supported receipts contain only integers, booleans, strings and null.
+        raise EvidenceError("UNSUPPORTED_JSON_NUMBER")
+
+    require(type(raw) is bytes and len(raw) <= MAX_MEMBER, "MEMBER_SIZE_LIMIT")
     try:
-        value = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=pairs, parse_constant=nonfinite)
-    except (UnicodeError, json.JSONDecodeError, RecursionError) as exc:
+        text = raw.decode("utf-8-sig")
+        depth = 0
+        quoted = escaped = False
+        for char in text:
+            if quoted:
+                if escaped:
+                    escaped = False
+                elif char == "\\":
+                    escaped = True
+                elif char == '"':
+                    quoted = False
+            elif char == '"':
+                quoted = True
+            elif char in "[{":
+                depth += 1
+                require(depth <= MAX_JSON_DEPTH, "JSON_DEPTH_LIMIT")
+            elif char in "]}":
+                depth -= 1
+        value = json.loads(text, object_pairs_hook=pairs, parse_constant=nonfinite,
+                           parse_int=integer_token, parse_float=floating_token)
+    except EvidenceError:
+        raise
+    except (UnicodeError, ValueError, RecursionError) as exc:
         raise EvidenceError("INVALID_JSON") from exc
     require(type(value) is dict, "INVALID_JSON")
     return value
 
 
 def read_archive(data: bytes, kind: str) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
-    require(kind in {"one", "extensions"}, "INVALID_KIND")
+    require(type(kind) is str and kind in {"one", "extensions"}, "INVALID_KIND")
+    require(type(data) is bytes, "INVALID_ARCHIVE")
     require(len(data) <= MAX_ARCHIVE, "ARCHIVE_TOO_LARGE")
     allowed = ONE_PATHS if kind == "one" else X4_PATHS
     documents: dict[str, dict[str, Any]] = {}
@@ -96,19 +130,24 @@ def read_archive(data: bytes, kind: str) -> tuple[dict[str, dict[str, Any]], lis
             require(sum(entry.file_size for entry in entries) <= MAX_TOTAL, "EXPANDED_SIZE_LIMIT")
             for entry in entries:
                 # Exact names prevent traversal, drive/UNC paths, aliases and unapproved logs.
+                # CPython preserves the original ZIP name before NUL truncation.
+                require(entry.orig_filename == entry.filename, "NONCANONICAL_MEMBER")
                 require(entry.filename in allowed, "UNEXPECTED_MEMBER")
                 require(entry.filename not in documents, "DUPLICATE_MEMBER")
                 require(not entry.flag_bits & 1, "ENCRYPTED_MEMBER")
                 require(entry.compress_type in {zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED}, "UNSUPPORTED_COMPRESSION")
                 mode = entry.external_attr >> 16
-                require(stat.S_IFMT(mode) in {0, stat.S_IFREG}, "NON_REGULAR_MEMBER")
+                require(stat.S_IFMT(mode) in {0, stat.S_IFREG} and not entry.external_attr & 0x10, "NON_REGULAR_MEMBER")
                 require(0 < entry.file_size <= MAX_MEMBER, "MEMBER_SIZE_LIMIT")
                 with archive.open(entry) as stream:
                     raw = stream.read(MAX_MEMBER + 1)
                     require(len(raw) == entry.file_size and len(raw) <= MAX_MEMBER, "MEMBER_SIZE_LIMIT")
                 documents[entry.filename] = strict_json(raw)
                 hashes.append({"file": entry.filename, "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()})
-    except (zipfile.BadZipFile, NotImplementedError, RuntimeError, OSError, EOFError) as exc:
+    except EvidenceError:
+        raise
+    except (zipfile.BadZipFile, NotImplementedError, RuntimeError, OSError, EOFError,
+            ValueError, zlib.error) as exc:
         raise EvidenceError("INVALID_ARCHIVE") from exc
     if kind == "one":
         require(len(documents) == 1, "AMBIGUOUS_PREPARATION_RECEIPT")
@@ -138,6 +177,10 @@ def extensions_summary(documents: dict[str, dict[str, Any]], source: str) -> dic
         digest(recipe[key])
     for key in ("bootCaptured", "testAccountAdministrator", "jobClosed", "timedOut", "testAccountCreated"):
         boolean(recipe[key])
+    # This version understands missing-bootstrap receipts only. A claimed boot
+    # without its schema-validated receipt must not be accepted as evidence.
+    exact(recipe["bootCaptured"], False)
+    exact(recipe["testAccountCreated"], True)
     integer(recipe["childExitCode"])
     integer(recipe["childPid"], 1)
     for key in ("electron", "imageOS", "osVersion", "imageVersion"):
@@ -151,7 +194,7 @@ def extensions_summary(documents: dict[str, dict[str, Any]], source: str) -> dic
     exact(cleanup["schemaVersion"], 1)
     for key in ("recipeRootRemoved", "accountRemoved", "cleanupSucceeded"):
         boolean(cleanup[key])
-    require(not cleanup["cleanupSucceeded"] or (cleanup["recipeRootRemoved"] and cleanup["accountRemoved"]), "CONTRADICTORY_RECEIPTS")
+    require(not cleanup["cleanupSucceeded"] or (cleanup["recipeRootRemoved"] and cleanup["accountRemoved"] and recipe["jobClosed"]), "CONTRADICTORY_RECEIPTS")
     closed(diag, {"schemaVersion", "status", "stage", "code", "nativeOperations"}, {"win32Error", "cleanupFailed"})
     exact(diag["schemaVersion"], 1)
     exact(diag["status"], "INFRA_ERROR")
@@ -187,16 +230,77 @@ def inspect(data: bytes, kind: str, expected_source: str) -> dict[str, Any]:
     return {"schema": "project-os-recovery-diagnostic/1", "kind": kind, "sourceSha": expected_source, "archiveSha256": hashlib.sha256(data).hexdigest(), "files": hashes, "summary": summary, "productWindowsQualified": False, "evidenceAuthenticity": "NOT_ATTESTED_BY_THIS_OFFLINE_TOOL"}
 
 
+
+def read_archive_file(path: Path) -> bytes:
+    """Read a stable regular-file snapshot; never wait for a FIFO writer.
+
+    Parent directories are assumed controlled by the caller. This is a local
+    consistency check, not a filesystem sandbox or an authenticity guarantee.
+    """
+    before = path.lstat()
+    def regular(info: os.stat_result) -> bool:
+        return stat.S_ISREG(info.st_mode) and not (
+            getattr(info, "st_file_attributes", 0) & 0x400)  # Windows reparse point.
+
+    def identity(info: os.stat_result) -> tuple[int, ...]:
+        return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+    require(regular(before), "NON_REGULAR_INPUT")
+    require(before.st_size <= MAX_ARCHIVE, "ARCHIVE_TOO_LARGE")
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0)
+    flags |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    fd = os.open(path, flags)
+    try:
+        opened = os.fstat(fd)
+        require(regular(opened), "NON_REGULAR_INPUT")
+        require(identity(before) == identity(opened), "INPUT_CHANGED")
+        chunks: list[bytes] = []
+        remaining = MAX_ARCHIVE + 1
+        while remaining:
+            block = os.read(fd, min(65536, remaining))
+            if not block:
+                break
+            chunks.append(block)
+            remaining -= len(block)
+        after = os.fstat(fd)
+        final = path.lstat()
+        require(regular(final) and identity(opened) == identity(after) == identity(final), "INPUT_CHANGED")
+        data = b"".join(chunks)
+        require(len(data) <= MAX_ARCHIVE, "ARCHIVE_TOO_LARGE")
+        require(len(data) == opened.st_size, "INPUT_CHANGED")
+        return data
+    finally:
+        os.close(fd)
+
+
+class ClosedArgumentParser(argparse.ArgumentParser):
+    def error(self, message: str) -> None:
+        # argparse's default error message can echo arbitrary arguments/paths.
+        raise EvidenceError("INVALID_ARGUMENTS")
+
+
+class UniqueOption(argparse.Action):
+    def __call__(self, parser: argparse.ArgumentParser, namespace: argparse.Namespace,
+                 values: Any, option_string: str | None = None) -> None:
+        require(getattr(namespace, self.dest, None) is None, "DUPLICATE_ARGUMENT")
+        setattr(namespace, self.dest, values)
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = ClosedArgumentParser(prog="inspect_windows_evidence.py", description=__doc__, allow_abbrev=False)
     parser.add_argument("kind", choices=("one", "extensions"))
     parser.add_argument("archive", type=Path)
-    parser.add_argument("--source-sha", required=True)
-    args = parser.parse_args(argv)
+    parser.add_argument("--source-sha", required=True, action=UniqueOption)
+    parser.add_argument("--archive-sha256", action=UniqueOption,
+                        help="Reject a mismatch against an independently supplied archive digest.")
     try:
-        # Bounded input read; no extraction and no file modifications.
-        with args.archive.open("rb") as stream:
-            data = stream.read(MAX_ARCHIVE + 1)
+        args = parser.parse_args(argv)
+        digest(args.source_sha, SHA40)
+        if args.archive_sha256 is not None:
+            digest(args.archive_sha256)
+        data = read_archive_file(args.archive)
+        if args.archive_sha256 is not None:
+            require(hashlib.sha256(data).hexdigest() == args.archive_sha256, "ARCHIVE_DIGEST_MISMATCH")
         report = inspect(data, args.kind, args.source_sha)
     except EvidenceError as exc:
         print(json.dumps({"status": "INVALID_EVIDENCE", "code": str(exc), "productWindowsQualified": False}))
