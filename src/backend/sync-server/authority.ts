@@ -23,7 +23,7 @@ import { join } from 'node:path';
 import type { BackendApp } from '../app/backend-app';
 import { PosError } from '../../core/contracts/errors';
 import { newId } from '../../core/domain/ids';
-import { analyzeDelete, CONTENT_GONE_STATUS, CONTENT_MAX_BYTES, POS_DELIVERIES_HEADER, TOKEN_CLOCK_TOLERANCE_MS, TOKEN_ROTATE_GRACE_MS, analyzeTransition, analyzeUpdate, CONFLICT_KIND_LABELS, contentKeySchema, leaveRequestSchema, parseHlc, PULL_TARGET_BYTES, sameValue, registerRequestSchema, SYNC_CAP_LINK_END, SYNC_CAP_PARTIAL_V2, type ConflictDetail, type CopyDocument, type ItemSnapshot, type LinkEndDocument, type PartialItemDocument, type PartialProjectDocument, type UpdateAnalysis, pushRequestSchema, tokenRequestSchema, type PullResponse, type PullResponseV2, type PushOutcome, type PushResponse, type RegisterResponse, type RotateTokenResponse, type RowScope, type SyncOperation } from '../../core/sync';
+import { analyzeDelete, CONTENT_GONE_STATUS, CONTENT_MAX_BYTES, POS_DELIVERIES_HEADER, TOKEN_CLOCK_TOLERANCE_MS, TOKEN_ROTATE_GRACE_MS, analyzeTransition, analyzeUpdate, CONFLICT_KIND_LABELS, contentKeySchema, leaveRequestSchema, parseHlc, PULL_TARGET_BYTES, sameValue, registerRequestSchema, SYNC_CAP_COPIES_ACK, SYNC_CAP_LINK_END, SYNC_CAP_PARTIAL_V2, type ConflictDetail, type CopyDocument, type ItemSnapshot, type LinkEndDocument, type PartialItemDocument, type PartialProjectDocument, type UpdateAnalysis, pushRequestSchema, tokenRequestSchema, type PullResponse, type PullResponseV2, type PushOutcome, type PushResponse, type RegisterResponse, type RotateTokenResponse, type RowScope, type SyncOperation } from '../../core/sync';
 import type { ProjectReach } from '../../core/contracts/api/access';
 import type { HistoryEvent } from '../../core/contracts/entities';
 import { setAuthorityJournal, syncCapturePort } from '../modules/sync';
@@ -147,7 +147,7 @@ export interface SyncAuthority {
    * `caps` (lot L5-2) : capacités annoncées par le poste (`x-pos-caps`) — les documents `link-end` ne sont servis
    * qu'aux nœuds portant `SYNC_CAP_LINK_END`.
    */
-  pull(account: AuthorityAccount, after: number, opts?: { v2?: boolean; node?: string; caps?: readonly string[] }): Promise<PullResponse | PullResponseV2>;
+  pull(account: AuthorityAccount, after: number, opts?: { v2?: boolean; node?: string; caps?: readonly string[]; ack?: string }): Promise<PullResponse | PullResponseV2>;
   /**
    * Historique du point filtré pour le compte du jeton (`GET /v1/history`, REP-20261009-2230 §2) : mêmes décisions
    * événement par événement que `filterResult('history.list')`, jamais persisté au poste. `limit` borné à 500 ;
@@ -1052,7 +1052,7 @@ export class PointAuthority implements SyncAuthority {
    * 1000. Ils arrivent au **premier tirage** après la jonction ou le réalignement : l'état réduit ne les porte pas
    * et `served_scope` n'en fait pas partie (règle B du lot L5-3).
    */
-  pull(account: AuthorityAccount, after: number, opts?: { v2?: boolean; node?: string; caps?: readonly string[] }): Promise<PullResponse | PullResponseV2> {
+  pull(account: AuthorityAccount, after: number, opts?: { v2?: boolean; node?: string; caps?: readonly string[]; ack?: string }): Promise<PullResponse | PullResponseV2> {
     return Promise.resolve().then(() => {
       const v2 = opts?.v2 === true;
       const node =
@@ -1075,21 +1075,39 @@ export class PointAuthority implements SyncAuthority {
       const finish = (): PullResponse | PullResponseV2 => {
         if (!v2) return { ops: ops as PullResponse['ops'], last: this.lastSeq() };
         const last = this.lastSeq();
-        const meetings = node ? this.meetingCopies(account, node, last) : [];
-        // Extrémités de remplacement (L5-2) : nœud suivi qui annonce la capacité `link-end` ; portée **servie** à
-        // ce nœud (la copie du poste — la clé étrangère du lien tient) ∩ portée courante, dans la même borne de
-        // 1000 copies, réunions d'abord.
-        const linkEnds =
-          node && served && (opts?.caps ?? []).includes(SYNC_CAP_LINK_END) && meetings.length < 1000
-            ? this.linkEndCopies(account, node, last, new Set(served.projects), current, 1000 - meetings.length)
-            : [];
-        // Copies partielles de projets (lot L5-3b) : après réunions et extrémités, dans la borne restante.
-        // `partial-v2` annoncé (REP-20261009-2230 §1) : les documents `item` portent `state` ; sinon forme L5-3.
-        const partials =
-          node && meetings.length + linkEnds.length < 1000
-            ? this.partialCopies(account, node, last, current, 1000 - meetings.length - linkEnds.length, (opts?.caps ?? []).includes(SYNC_CAP_PARTIAL_V2))
-            : [];
-        const out: PullResponseV2 = { ops: ops as PullResponseV2['ops'], copies: [...meetings, ...linkEnds, ...partials], last };
+        // Accusé des copies (revue du 2026-10-14, zone 2 M1) : le lot précédent n'est tenu pour remis qu'accusé ;
+        // les mémoires écrites par ce tirage sont mises de côté jusqu'à l'accusé de son propre lot.
+        const ackMode = node !== null && (opts?.caps ?? []).includes(SYNC_CAP_COPIES_ACK);
+        if (ackMode) this.settleCopyBatch(node, account.accountId, opts?.ack);
+        this.copyMemoryStage = ackMode ? new Map() : null;
+        let copies: CopyDocument[];
+        let staged: Map<string, string> | null;
+        try {
+          const meetings = node ? this.meetingCopies(account, node, last) : [];
+          // Extrémités de remplacement (L5-2) : nœud suivi qui annonce la capacité `link-end` ; portée **servie** à
+          // ce nœud (la copie du poste — la clé étrangère du lien tient) ∩ portée courante, dans la même borne de
+          // 1000 copies, réunions d'abord.
+          const linkEnds =
+            node && served && (opts?.caps ?? []).includes(SYNC_CAP_LINK_END) && meetings.length < 1000
+              ? this.linkEndCopies(account, node, last, new Set(served.projects), current, 1000 - meetings.length)
+              : [];
+          // Copies partielles de projets (lot L5-3b) : après réunions et extrémités, dans la borne restante.
+          // `partial-v2` annoncé (REP-20261009-2230 §1) : les documents `item` portent `state` ; sinon forme L5-3.
+          const partials =
+            node && meetings.length + linkEnds.length < 1000
+              ? this.partialCopies(account, node, last, current, 1000 - meetings.length - linkEnds.length, (opts?.caps ?? []).includes(SYNC_CAP_PARTIAL_V2))
+              : [];
+          copies = [...meetings, ...linkEnds, ...partials];
+        } finally {
+          staged = this.copyMemoryStage;
+          this.copyMemoryStage = null;
+        }
+        const out: PullResponseV2 = { ops: ops as PullResponseV2['ops'], copies, last };
+        // Lot avec copies : remise notée seulement à son accusé ; sans copie, rien à accuser (mémoires écrites).
+        if (ackMode && staged) {
+          if (copies.length) out.copiesBatch = this.stageCopyBatch(node, account.accountId, staged);
+          else for (const [key, value] of staged) this.putCopyMemory(key, value);
+        }
         if (served && extended) {
           const next = [...extended].sort();
           if (next.length !== served.projects.length || next.some((p, i) => p !== served.projects[i])) this.writeServedScope(node!, { accountId: account.accountId, projects: next });
@@ -1344,6 +1362,54 @@ export class PointAuthority implements SyncAuthority {
     return emitted;
   }
 
+  /**
+   * Mémoires de remise mises de côté pendant un tirage avec accusé (`SYNC_CAP_COPIES_ACK`) : clé `sync_state` →
+   * valeur. `null` hors d'un tel tirage : écriture directe (inscription, état initial, poste sans la capacité).
+   */
+  private copyMemoryStage: Map<string, string> | null = null;
+
+  /** Écriture d'une mémoire de remise : mise de côté pendant un tirage avec accusé, sinon directe. */
+  private putCopyMemory(key: string, value: string): void {
+    if (this.copyMemoryStage) {
+      this.copyMemoryStage.set(key, value);
+      return;
+    }
+    this.db.run(`INSERT INTO sync_state (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, key, value);
+  }
+
+  /** Lot en attente d'accusé gardé pour ce nœud : mémoires de remise qu'il porte, liées au compte. */
+  private stageCopyBatch(node: string, accountId: string, staged: Map<string, string>): string {
+    const batch = newId();
+    this.db.run(
+      `INSERT INTO sync_state (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+      `copies_pending:${node}`,
+      JSON.stringify({ accountId, batch, entries: Object.fromEntries(staged) }),
+    );
+    return batch;
+  }
+
+  /**
+   * Accusé reçu au tirage : le lot en attente de ce nœud devient la mémoire de remise s'il est accusé (même lot, même
+   * compte) ; sinon il est oublié — ses copies seront réémises, retraits compris. Un lot n'est réglé qu'une fois.
+   */
+  private settleCopyBatch(node: string, accountId: string, ack: string | undefined): void {
+    const raw = this.db.get<{ value: string }>(`SELECT value FROM sync_state WHERE key = ?`, `copies_pending:${node}`);
+    if (!raw) return;
+    this.db.run(`DELETE FROM sync_state WHERE key = ?`, `copies_pending:${node}`);
+    try {
+      const v = JSON.parse(raw.value) as { accountId?: unknown; batch?: unknown; entries?: unknown };
+      if (ack === undefined || v.accountId !== accountId || v.batch !== ack || !v.entries || typeof v.entries !== 'object') return;
+      const allowed = [`meeting_copies:${node}`, `link_ends_served:${node}`, `partial_copies:${node}`];
+      for (const [key, value] of Object.entries(v.entries as Record<string, unknown>)) {
+        if (allowed.includes(key) && typeof value === 'string') {
+          this.db.run(`INSERT INTO sync_state (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, key, value);
+        }
+      }
+    } catch {
+      /* lot illisible : oublié, tout est réémis */
+    }
+  }
+
   /** Mémoire de remise des copies de réunion d'un nœud : réunion → empreinte du document servi (hors `computedAt`). */
   private meetingCopyMemory(node: string, accountId: string): Map<string, string> {
     const raw = this.db.get<{ value: string }>(`SELECT value FROM sync_state WHERE key = ?`, `meeting_copies:${node}`);
@@ -1362,11 +1428,7 @@ export class PointAuthority implements SyncAuthority {
 
   /** Mémoire de remise réécrite : ce que ce tirage sert (réunions triées — valeur stable, durable au point). */
   private writeMeetingCopyMemory(node: string, accountId: string, served: Map<string, string>): void {
-    this.db.run(
-      `INSERT INTO sync_state (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
-      `meeting_copies:${node}`,
-      JSON.stringify({ accountId, meetings: Object.fromEntries([...served].sort(([a], [b]) => a.localeCompare(b))) }),
-    );
+    this.putCopyMemory(`meeting_copies:${node}`, JSON.stringify({ accountId, meetings: Object.fromEntries([...served].sort(([a], [b]) => a.localeCompare(b))) }));
   }
 
   /* ----------------------------------------- Extrémités de remplacement des liens (lot L5-2) */
@@ -1451,11 +1513,7 @@ export class PointAuthority implements SyncAuthority {
 
   /** Mémoire des extrémités réécrite : ce que ce tirage sert (liens triés — valeur stable, durable au point). */
   private writeLinkEndMemory(node: string, accountId: string, served: Map<string, string>): void {
-    this.db.run(
-      `INSERT INTO sync_state (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
-      `link_ends_served:${node}`,
-      JSON.stringify({ accountId, links: Object.fromEntries([...served].sort(([a], [b]) => a.localeCompare(b))) }),
-    );
+    this.putCopyMemory(`link_ends_served:${node}`, JSON.stringify({ accountId, links: Object.fromEntries([...served].sort(([a], [b]) => a.localeCompare(b))) }));
   }
 
   /* ----------------------------------------- Copies partielles de projets (lot L5-3b, M111-1) */
@@ -1573,8 +1631,7 @@ export class PointAuthority implements SyncAuthority {
 
   /** Mémoire des copies partielles réécrite : ce que ce tirage sert (identifiants triés — valeur stable, durable). */
   private writePartialCopyMemory(node: string, accountId: string, projects: Map<string, string>, items: Map<string, string>): void {
-    this.db.run(
-      `INSERT INTO sync_state (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+    this.putCopyMemory(
       `partial_copies:${node}`,
       JSON.stringify({
         accountId,
@@ -1837,6 +1894,7 @@ export class PointAuthority implements SyncAuthority {
         this.db.run(`DELETE FROM sync_state WHERE key = ?`, `meeting_copies:${node}`);
         this.db.run(`DELETE FROM sync_state WHERE key = ?`, `link_ends_served:${node}`);
         this.db.run(`DELETE FROM sync_state WHERE key = ?`, `partial_copies:${node}`);
+        this.db.run(`DELETE FROM sync_state WHERE key = ?`, `copies_pending:${node}`);
       }
       return { node, left: f.nodes.length !== before };
     });
