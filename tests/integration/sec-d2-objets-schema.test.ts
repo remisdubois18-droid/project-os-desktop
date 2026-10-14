@@ -68,7 +68,7 @@ describe('objets de schéma hostiles refusés à la restauration (D-2)', () => {
       const expected = expectedSchemaObjects(BACKEND_MODULES, applied);
       expect(expected.error).toBeNull();
       const actual = db.all<{ type: string; name: string; sql: string | null }>(
-        `SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name`,
+        `SELECT type, name, sql FROM sqlite_master WHERE lower(substr(name, 1, 7)) <> 'sqlite_' ORDER BY type, name`,
       );
       expect(actual.length).toBe(expected.objects.size);
       for (const o of actual) {
@@ -126,6 +126,17 @@ describe('objets de schéma hostiles refusés à la restauration (D-2)', () => {
     const e = await refused(a, path);
     expect(e.code).toBe('WORKSPACE_INVALID');
     expect(e.message).toContain('events_no_update');
+  });
+
+  it('objets nommés « sqlitez_… » (le « _ » de LIKE est un joker) : refusés, jamais pris pour des objets internes', async () => {
+    const { a } = await space();
+    const path = await backupOf(a, (db) => {
+      db.exec('CREATE TRIGGER sqlitez_parasite AFTER INSERT ON events BEGIN SELECT 1; END');
+      db.exec('CREATE VIEW sqlite1vue AS SELECT 1 AS x');
+    });
+    const e = await refused(a, path);
+    expect(e.code).toBe('WORKSPACE_INVALID');
+    expect(e.message).toMatch(/sqlitez_parasite|sqlite1vue/);
   });
 
   it('vue inattendue : refusée', async () => {

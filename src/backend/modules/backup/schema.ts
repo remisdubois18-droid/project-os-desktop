@@ -28,7 +28,9 @@ export interface ExpectedSchema {
   objects: Map<string, SchemaObject>;
 }
 
-const OBJECTS_SQL = `SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'`;
+// Préfixe réservé comparé exactement (insensible à la casse, comme SQLite) : avec LIKE, « _ » est un joker et
+// « sqlitez_… » passait pour un objet interne, hors du contrôle (revue du 2026-10-14, zone 1 M-1).
+const OBJECTS_SQL = `SELECT type, name, sql FROM sqlite_master WHERE lower(substr(name, 1, 7)) <> 'sqlite_'`;
 
 /**
  * Rejoue les migrations `applied` — dans l'ordre de déclaration des modules, comme `migrate` — sur une
