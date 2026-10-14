@@ -1,0 +1,148 @@
+{
+  "schema": "project-os-install-audio-local-validation/1",
+  "date": "2026-10-14",
+  "baseSourceSha": "132e18f3004fd6b19712db7f6cad5f50e7263595",
+  "scope": "INSTALLER_ORCHESTRATION_AND_REAL_PCM_ENCODER_ONLY",
+  "status": "CANDIDATE_LOCAL_PASS_NATIVE_NOT_EXECUTED",
+  "issueClosed": false,
+  "node": "v22.16.0",
+  "python": "Python 3.13.5",
+  "platform": "linux-x64",
+  "command": "node --test tests/install-audio/dist-recovery.node.mjs tests/install-audio/wav-roundtrip.node.mjs",
+  "baselineInstaller": {
+    "tests": 33,
+    "passed": 11,
+    "failed": 22,
+    "skipped": 0
+  },
+  "candidateInstaller": {
+    "tests": 33,
+    "passed": 33,
+    "failed": 0,
+    "skipped": 0
+  },
+  "audio": {
+    "tests": 10,
+    "passed": 10,
+    "failed": 0,
+    "skipped": 0
+  },
+  "combined": {
+    "tests": 43,
+    "passed": 43,
+    "failed": 0,
+    "skipped": 0
+  },
+  "cleanRoom": {
+    "tests": 43,
+    "passed": 43,
+    "failed": 0,
+    "skipped": 0
+  },
+  "realFilesystemTested": true,
+  "productionWavEncoderExecutedUnchanged": true,
+  "independentWavReaderExecuted": true,
+  "realSyntheticWavCases": 9,
+  "truncatedWavNegativeCases": 1,
+  "installerBuildAndInspectionInjected": true,
+  "entryPointPredicateIsolatedForTests": true,
+  "windowsExecuted": false,
+  "nsisBuiltOrInstalled": false,
+  "realPackageInspected": false,
+  "electronExecuted": false,
+  "microphoneTested": false,
+  "capturePermissionsTested": false,
+  "transcriptionEngineTested": false,
+  "fullTypeScriptCheckExecuted": false,
+  "historicalVitestSuiteExecuted": false,
+  "productNonRegressionExecuted": false,
+  "independentReviewCompleted": false,
+  "fourCandidateDeltaPathsCompared": true,
+  "fullBranchOverlapCheckCompleted": false,
+  "files": {
+    "scripts/dist-win.mjs": {
+      "bytes": 6086,
+      "sha256": "aa75c370c6c8634e5ac5126eef27fe0062de7251823e46a0a302c4954f38209d",
+      "gitBlobSha": "928163e6cba05e7c69d7d616c48c838af4a971b1"
+    },
+    "src/core/recordings/wav.ts": {
+      "bytes": 1329,
+      "sha256": "80e905d7a9cf0175fb49f7cc8ba7885cc8437e3125f926d340b393f4d6334123",
+      "gitBlobSha": "c2108007a3be39aa64ec1457af96198f8919eb8c"
+    },
+    "tests/install-audio/package-gate-loader.mjs": {
+      "bytes": 653,
+      "sha256": "41184384e9f1a2634fef408f31ab688c2ad2dcf7a3aeed41ae06170f319efff8",
+      "gitBlobSha": "aea67c071a33bf3ab81ab9bdb41b1afc2f51f6de"
+    },
+    "tests/install-audio/dist-recovery.node.mjs": {
+      "bytes": 8238,
+      "sha256": "449eafaa54a3e68e8f7c7817a3f063baa5da1be2afa7594cd69d30cdbcf7f98a",
+      "gitBlobSha": "a0ea87e33e144390f7d9caa1b2b4ef77d495fb98"
+    },
+    "tests/install-audio/wav-roundtrip.node.mjs": {
+      "bytes": 3739,
+      "sha256": "657c8dc299bc910bc9e7edb9be25dd2af417ebbf9e404cb159a20b639ec481a3",
+      "gitBlobSha": "333ffa7f9f35af944825db93195ac824a6db1741"
+    },
+    "tests/install-audio/wav-oracle.py": {
+      "bytes": 2560,
+      "sha256": "0cc1a639f2823657375bc44cd274c1b1bb0533165433132dc778d3307287d954",
+      "gitBlobSha": "ef521ae3adee53a74705d5b1ffad0a6eb87ce566"
+    },
+    "SUIVI_REPRISE_PROJECTOS.md": {
+      "bytes": 31149,
+      "sha256": "a2be720fd1e1da494f780d73a49f416b1f6f51e0bef9b2847bd1714a59497646",
+      "gitBlobSha": "bf7601b957d2c0993f1f2b0822f960c4f4f6f24d"
+    }
+  },
+  "logs": {
+    "installer-candidate.tap": {
+      "bytes": 6589,
+      "sha256": "52727020223c440e5fe61c0b93ee4f1b4284a600d3b68ee9683dae0a95473138",
+      "gitBlobSha": "c23df99c095958867da4fb366b0bdd3fa3c315f5",
+      "tests": 33,
+      "passed": 33,
+      "failed": 0,
+      "skipped": 0
+    },
+    "audio.tap": {
+      "bytes": 5370,
+      "sha256": "67122a5fca17a8a72a1e16cf3ffec3b8b12bfcbb08973340fddaac42f317fbf1",
+      "gitBlobSha": "1e15ab8b7d0c86154ddb4dbd9e8d5a9bc99d338f",
+      "tests": 10,
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0
+    },
+    "installer-baseline.tap": {
+      "bytes": 28427,
+      "sha256": "1548b7c707f1615a87ea5ac3a152d3baffa9a5de2b9d573ba2a546fe3988e798",
+      "gitBlobSha": "9fee665fb95e1a4024b05cbd1a954cdf2aefcd7c",
+      "tests": 33,
+      "passed": 11,
+      "failed": 22,
+      "skipped": 0
+    },
+    "final.tap": {
+      "bytes": 11849,
+      "sha256": "626a80f6dd8361c22a3309e6f675f3ef9ad614dba24f7c6cb1844f10dcc70e7d",
+      "gitBlobSha": "cd9c9a4fefa1971e6b34d81440e655930db15a4c",
+      "tests": 43,
+      "passed": 43,
+      "failed": 0,
+      "skipped": 0
+    },
+    "clean-room.tap": {
+      "bytes": 11847,
+      "sha256": "5c3898399e3b3d7ccac316b7a4a89d094806cf73e7b3aa65b1dc73055a3045f6",
+      "gitBlobSha": "d4085ade0a4a0601999f96768884cfd03abd57b8",
+      "tests": 43,
+      "passed": 43,
+      "failed": 0,
+      "skipped": 0
+    }
+  },
+  "previousTrackerBlob": "4ace4fe04b04be546eef240cc3c2222418c9d542",
+  "priorOpenTasksPreserved": 100
+}
