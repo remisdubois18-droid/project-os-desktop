@@ -472,6 +472,11 @@ export interface VaultManagerOptions {
    * est repris quand c'en est un (`FileSecretStore`) — le câblage ordinaire de `main.ts`.
    */
   legacyStore?: FileSecretStore;
+  /**
+   * Anomalies du durcissement NTFS du dossier des réglages relevées par le processus principal avant la
+   * construction (`hardenStationStorage`, CH-102) : rendues par `vault.status` pour la bannière du poste.
+   */
+  storageWarnings?: readonly string[];
   clock?: Clock;
 }
 
@@ -594,6 +599,7 @@ export class VaultManager {
       riskAcceptedAt: this.config.risk?.acceptedAt ?? null,
       plaintextKeys,
       legacyKeys,
+      ...(this.opts.storageWarnings?.length ? { storageWarnings: [...this.opts.storageWarnings] } : {}),
     };
   }
 

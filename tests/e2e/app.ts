@@ -50,6 +50,8 @@ export interface LaunchOptions {
    * acceptation du risque) ; ignoré en empaqueté, aiguillage de développement seulement.
    */
   noKeyring?: boolean;
+  /** CH-102 (revue zone 1 M-3) : `PROJECT_OS_SIMULATE_ACL_FAILURE=1` — durcissement NTFS des réglages simulé en échec. */
+  simulateAclFailure?: boolean;
 }
 
 export async function launch(s: Sandbox, opts: LaunchOptions = {}): Promise<{ app: ElectronApplication; page: Page }> {
@@ -66,6 +68,7 @@ export async function launch(s: Sandbox, opts: LaunchOptions = {}): Promise<{ ap
       PROJECT_OS_USER_DATA: s.userData,
       PROJECT_OS_WORKSPACES_DIR: s.workspaces,
       ...(opts.noKeyring ? { PROJECT_OS_NO_KEYRING: '1' } : {}),
+      ...(opts.simulateAclFailure ? { PROJECT_OS_SIMULATE_ACL_FAILURE: '1' } : {}),
       // CH-88 : en empaqueté, l'application utilise `app.getPath('userData')` (APPDATA) et les dossiers connus
       // du poste (`documents`, `desktop`…), résolus via les valeurs `%USERPROFILE%\…` expansées par processus ;
       // chaque bac à sable devient ainsi un poste distinct — un second « poste » ne rouvre ni les réglages ni
