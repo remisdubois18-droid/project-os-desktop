@@ -4,7 +4,7 @@
  * de la déclaration et de l'acceptation dans les réglages du poste (`vault.json`), migration des secrets en
  * clair, et vues scoppées (`scopedSecrets`) qui restent valides après un changement de coffre.
  */
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -240,5 +240,29 @@ describe('gestionnaire du coffre du poste', () => {
     writeFileSync(join(settings, 'vault.json'), '{ pas du json');
     const mgr = make(settings, false);
     expect(mgr.status().status).toBe('none');
+  });
+});
+
+describe('vault.json illisible : fail-closed, jamais en silence (revue du 2026-10-14 zone 1 m-7)', () => {
+  it('déclaration ignorée, motif dans l’état du coffre, copie du fichier gardée avant toute réécriture', () => {
+    const settingsDir = dir();
+    const original = '{"vault":{"kind":"app-vault","path":"/coffres/essai.posvault"},"risk":nul';
+    writeFileSync(join(settingsDir, 'vault.json'), original);
+    const vault = make(settingsDir, false, () => new Date('2026-10-14T21:00:00.000Z'));
+    const status = vault.status();
+    expect(status).toMatchObject({ status: 'none', vaultPath: null, riskAcceptedAt: null });
+    expect(status.storageWarnings).toHaveLength(1);
+    expect(status.storageWarnings![0]).toMatch(/déclaration du coffre .* est illisible/);
+    const kept = readdirSync(settingsDir).filter((n) => n.startsWith('vault.json.illisible-'));
+    expect(kept).toEqual(['vault.json.illisible-2026-10-14T21-00-00-000Z']);
+    expect(readFileSync(join(settingsDir, kept[0]!), 'utf8')).toBe(original);
+    expect(status.storageWarnings![0]).toContain(kept[0]!);
+    // Une écriture ultérieure (acceptation du risque) remplace vault.json : la copie gardée reste intacte.
+    vault.acceptRisk();
+    expect(readFileSync(join(settingsDir, kept[0]!), 'utf8')).toBe(original);
+  });
+
+  it('vault.json conforme ou absent : aucun avertissement', () => {
+    expect(make(dir(), true).status()).not.toHaveProperty('storageWarnings');
   });
 });

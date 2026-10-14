@@ -2,8 +2,16 @@
 import { closeSync, constants, fstatSync, openSync, readSync } from 'node:fs';
 import { PosError } from '../../core/contracts/errors';
 
+/**
+ * Drapeaux d'ouverture en lecture d'un chemin fourni par l'interface : jamais bloquante (POSIX `O_NONBLOCK` — une FIFO
+ * sans écrivain ne gèle pas le processus principal, revue du 2026-10-14 zone 1 m-3). Sans effet sur la lecture d'un
+ * fichier ordinaire ; l'appelant vérifie le type sur le descripteur ouvert (`fstat`). Sous Windows le drapeau n'existe
+ * pas (périphériques et canaux nommés : non vérifié, point ouvert de la revue).
+ */
+export const READ_NONBLOCK = constants.O_RDONLY | (constants.O_NONBLOCK ?? 0);
+
 export function readBoundedFile(path: string, max: number, subject = 'Le fichier', options: { noFollow?: boolean; checkMtime?: boolean } = {}): Buffer {
-  const fd = openSync(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0) | (options.noFollow ? constants.O_NOFOLLOW : 0));
+  const fd = openSync(path, READ_NONBLOCK | (options.noFollow ? constants.O_NOFOLLOW : 0));
   try {
     const st = fstatSync(fd);
     if (!st.isFile() || st.size > max) throw new PosError('UNSUPPORTED', `${subject} dépasse la limite autorisée ou n’est pas un fichier ordinaire.`);

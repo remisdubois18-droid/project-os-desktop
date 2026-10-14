@@ -24,7 +24,8 @@
  * l'erreur dédiée `vaultLockedError` (`details.vaultLocked`) sur chaque opération de secret : l'interface la
  * traduit en invite de déverrouillage puis réessaie (déverrouillage paresseux, jamais de repli en clair).
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { writePrivateFileDurable } from '../util/files';
 import { dirname } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 
@@ -184,14 +185,7 @@ export class FileSecretStore implements SecretStore {
 
   private save(secrets: Record<string, string>): void {
     mkdirSync(dirname(this.file), { recursive: true });
-    const tmp = `${this.file}.tmp-${process.pid}`;
-    try {
-      writeFileSync(tmp, JSON.stringify({ version: 1, secrets }, null, 2), { encoding: 'utf8', mode: 0o600 });
-      renameSync(tmp, this.file);
-    } catch (e) {
-      rmSync(tmp, { force: true });
-      throw e;
-    }
+    writePrivateFileDurable(this.file, JSON.stringify({ version: 1, secrets }, null, 2));
   }
 
   set(key: string, value: string): void {

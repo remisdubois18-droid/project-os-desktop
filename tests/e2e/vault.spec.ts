@@ -167,7 +167,7 @@ test('droits NTFS du dossier des réglages non durcis : bannière visible, masqu
   try {
     const banner = first.page.locator('.storage-acl-banner');
     await expect(banner).toBeVisible();
-    await expect(banner).toContainText('Droits du dossier des réglages non durcis');
+    await expect(banner).toContainText('Réglages de sécurité du poste à vérifier');
     await expect(banner).toContainText('échec simulé (aiguillage de développement)');
     await banner.getByRole('button', { name: 'Masquer jusqu’au prochain lancement' }).click();
     await expect(banner).toHaveCount(0);

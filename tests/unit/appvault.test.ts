@@ -187,3 +187,21 @@ describe('coffre applicatif du poste (.posvault)', () => {
     expect(store.keys()).toEqual(['providers/mistral', 'providers/openai']);
   });
 });
+
+describe('en-tête hostile acceptée par le format : jamais de dérivation synchrone démesurée (revue du 2026-10-14 zone 1 m-2)', () => {
+  it('N = 2^18, r = 8, p = 8 (~7 s de scrypt) : refus immédiat au déverrouillage, fichier intact', () => {
+    const file = join(dir(), 'hostile.posvault');
+    new AppVaultSecretStore(file).create(PW);
+    const bytes = readFileSync(file);
+    const end = bytes.indexOf(0x0a);
+    const header = JSON.parse(bytes.subarray(0, end).toString('utf8')) as { kdf: { N: number; r: number; p: number } };
+    header.kdf = { ...header.kdf, N: 2 ** 18, r: 8, p: 8 };
+    const forged = Buffer.concat([Buffer.from(JSON.stringify(header), 'utf8'), bytes.subarray(end)]);
+    writeFileSync(file, forged);
+    const store = new AppVaultSecretStore(file);
+    const started = performance.now();
+    expect(() => store.unlock(PW)).toThrow(authError);
+    expect(performance.now() - started).toBeLessThan(1_000);
+    expect(readFileSync(file).equals(forged)).toBe(true);
+  });
+});

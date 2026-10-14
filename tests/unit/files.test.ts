@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
-import { TEMP_SUFFIX, copyFileAtomic, publishWithoutReplace, writeFileAtomic } from '../../src/backend/util/files';
+import { TEMP_SUFFIX, copyFileAtomic, publishWithoutReplace, writeFileAtomic, writePrivateFileDurable } from '../../src/backend/util/files';
 import { sha256, sha256File } from '../../src/backend/util/hash';
 
 const roots: string[] = [];
@@ -226,5 +226,34 @@ describe('publication sans remplacement (demande R-7)', () => {
     writeFileSync(target, 'fichier d’un autre programme');
     expect(() => publishWithoutReplace(temp, target)).toThrow(expect.objectContaining({ code: 'CONFLICT' }));
     expect(readFileSync(target, 'utf8')).toBe('fichier d’un autre programme');
+  });
+});
+
+describe('writePrivateFileDurable : fichiers privés du poste et du point (revue du 2026-10-14 zone 1 m-5, m-13)', () => {
+  const POSIX = process.platform !== 'win32';
+
+  it('contenu écrit, temporaire retiré ; un temporaire préexistant (droits larges) est recréé : cible en 0600', () => {
+    const r = root();
+    const target = join(r, 'jetons-des-comptes.json');
+    const tmp = `${target}.tmp-${process.pid}`;
+    writeFileSync(tmp, 'reste d’une écriture interrompue', { mode: 0o666 });
+    chmodSync(tmp, 0o666);
+    writePrivateFileDurable(target, '{"v":2}');
+    expect(readFileSync(target, 'utf8')).toBe('{"v":2}');
+    expect(existsSync(tmp)).toBe(false);
+    if (POSIX) expect(statSync(target).mode & 0o777).toBe(0o600);
+    writePrivateFileDurable(target, Buffer.from('{"v":3}'));
+    expect(readFileSync(target, 'utf8')).toBe('{"v":3}');
+    expect(readdirSync(r)).toEqual(['jetons-des-comptes.json']);
+  });
+
+  it('échec du renommage : cible intacte, temporaire retiré, erreur d’origine relancée', () => {
+    const r = root();
+    const target = join(r, 'coffre');
+    mkdirSync(target); // un dossier à la place du fichier : le renommage échoue
+    writeFileSync(join(target, 'temoin'), 'intact');
+    expect(() => writePrivateFileDurable(target, 'contenu')).toThrow();
+    expect(readFileSync(join(target, 'temoin'), 'utf8')).toBe('intact');
+    expect(readdirSync(r)).toEqual(['coffre']);
   });
 });

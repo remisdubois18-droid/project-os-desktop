@@ -24,7 +24,8 @@
  * vues scoppées (`scopedSecrets`) la capturent et restent valides quand le coffre actif change en cours
  * de session — chaque appel est routé vers le coffre courant.
  */
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, realpathSync } from 'node:fs';
+import { writePrivateFileDurable } from '../util/files';
 import { basename, dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
 import type { VaultApi, VaultStatus, VaultStatusInfo } from '../../core/contracts/api/vault';
@@ -79,6 +80,29 @@ interface UnlockDelayState {
 
 /** Fenêtres par chemin de coffre : vit et meurt avec le processus, jamais écrite sur disque. */
 const unlockDelays = new Map<string, UnlockDelayState>();
+
+/**
+ * Libellé normalisé d'un chemin de coffre pour la fenêtre d'attente : sous Windows, préfixe `\\?\` retiré et casse
+ * repliée (NTFS ne distingue pas `C:\X\S.posvault` de `c:\x\s.posvault`).
+ */
+export function normalizeThrottlePath(path: string, platform: NodeJS.Platform = process.platform): string {
+  return platform === 'win32' ? path.replace(/^\\\\\?\\/, '').toLowerCase() : path;
+}
+
+/**
+ * Clé de la fenêtre d'attente d'un coffre : le **même fichier** désigné sous un autre libellé (casse, préfixe `\\?\`,
+ * nom court 8.3, lien) garde le même compteur — `forget` puis `declare` sous un alias ne repart plus de zéro (revue du
+ * 2026-10-14 zone 1 m-1). Chemin réel quand le fichier existe (`realpath` natif : liens et noms courts résolus).
+ */
+function unlockThrottleKey(file: string): string {
+  let path = resolve(file);
+  try {
+    path = realpathSync.native(path);
+  } catch {
+    /* fichier absent : chemin résolu (aucun essai n'a lieu sur un fichier absent) */
+  }
+  return normalizeThrottlePath(path);
+}
 
 /**
  * Refus « fenêtre d'attente » : `VALIDATION` comme toute erreur du coffre ; `retryAfterMs` donne au
@@ -185,7 +209,7 @@ export class AppVaultSecretStore implements SecretStore {
    * juste ou faux indiscernables) ; chaque échec réel allonge la fenêtre suivante, un succès la purge.
    */
   unlock(password: string): void {
-    const key = resolve(this.file);
+    const key = unlockThrottleKey(this.file);
     const pending = unlockDelays.get(key);
     const now = this.now();
     if (pending !== undefined && now < pending.nextAllowedAt) {
@@ -254,15 +278,8 @@ export class AppVaultSecretStore implements SecretStore {
       throw new PosError('VALIDATION', 'Le coffre dépasse la taille attendue : écriture refusée, rien n’a été modifié.', { path: this.file });
     }
     mkdirSync(dirname(this.file), { recursive: true, mode: 0o700 });
-    const tmp = `${this.file}.tmp-${process.pid}`;
-    try {
-      writeFileSync(tmp, encryptPayload('vault', password, Buffer.from(text, 'utf8')), { mode: 0o600 });
-      chmodSync(tmp, 0o600);
-      renameSync(tmp, this.file);
-    } catch (e) {
-      rmSync(tmp, { force: true });
-      throw e;
-    }
+    // Écriture durable (fsync avant renommage, revue zone 1 m-5) : une coupure ne laisse jamais un coffre vide.
+    writePrivateFileDurable(this.file, encryptPayload('vault', password, Buffer.from(text, 'utf8')));
   }
 
   set(key: string, value: string): void {
@@ -371,12 +388,7 @@ class AccountCodeProtections {
   }
   private save(): void {
     mkdirSync(dirname(this.file), { recursive: true, mode: 0o700 });
-    const tmp = `${this.file}.tmp-${process.pid}`;
-    try {
-      writeFileSync(tmp, JSON.stringify({ version: 1, keys: [...this.keys].sort(), cleared: [...this.cleared].sort(), observed: [...this.observed].sort() }), { mode: 0o600 });
-      chmodSync(tmp, 0o600);
-      renameSync(tmp, this.file);
-    } finally { rmSync(tmp, { force: true }); }
+    writePrivateFileDurable(this.file, JSON.stringify({ version: 1, keys: [...this.keys].sort(), cleared: [...this.cleared].sort(), observed: [...this.observed].sort() }));
   }
 }
 
@@ -490,6 +502,8 @@ export class VaultManager {
   private readonly accountProtections: AccountCodeProtections;
   private config: VaultConfig;
   private appVault: AppVaultSecretStore | null = null;
+  /** `vault.json` présent mais illisible au lancement : dit dans l'état du coffre, jamais une remise à zéro muette. */
+  private configIssue: string | null = null;
 
   constructor(private readonly opts: VaultManagerOptions) {
     this.configFile = join(opts.settingsDir, VAULT_CONFIG_FILE);
@@ -521,23 +535,28 @@ export class VaultManager {
     if (!existsSync(this.configFile)) return structuredClone(VAULT_CONFIG_DEFAULTS);
     try {
       const parsed = VaultConfigSchema.safeParse(JSON.parse(readFileSync(this.configFile, 'utf8')));
-      return parsed.success ? parsed.data : structuredClone(VAULT_CONFIG_DEFAULTS);
+      if (parsed.success) return parsed.data;
     } catch {
-      return structuredClone(VAULT_CONFIG_DEFAULTS);
+      /* illisible : traité ci-dessous */
     }
+    // Revue du 2026-10-14 zone 1 m-7 : fail-closed (aucun coffre déclaré, aucun risque accepté), mais jamais en silence.
+    // Le fichier est gardé à côté avant que la prochaine écriture ne le remplace ; l'état du coffre le dit.
+    const kept = `${this.configFile}.illisible-${this.now().replace(/[:.]/g, '-')}`;
+    let keptNote = '';
+    try {
+      copyFileSync(this.configFile, kept);
+      keptNote = ` Une copie a été gardée : « ${kept} ».`;
+    } catch {
+      /* copie impossible : le message le dit sans chemin */
+      keptNote = ' La copie de sauvegarde du fichier a échoué.';
+    }
+    this.configIssue = `La déclaration du coffre (« ${this.configFile} ») est illisible : aucun coffre déclaré ni risque accepté n’a été repris — redéclarez votre coffre « .posvault ».${keptNote}`;
+    return structuredClone(VAULT_CONFIG_DEFAULTS);
   }
 
   private saveConfig(): void {
     mkdirSync(dirname(this.configFile), { recursive: true, mode: 0o700 });
-    const tmp = `${this.configFile}.tmp-${process.pid}`;
-    try {
-      writeFileSync(tmp, JSON.stringify(this.config, null, 2), { encoding: 'utf8', mode: 0o600 });
-      chmodSync(tmp, 0o600);
-      renameSync(tmp, this.configFile);
-    } catch (e) {
-      rmSync(tmp, { force: true });
-      throw e;
-    }
+    writePrivateFileDurable(this.configFile, JSON.stringify(this.config, null, 2));
   }
 
   /** Coffre actif : applicatif déclaré (verrouillé ou non), sinon trousseau OS, sinon clair accepté, sinon refus. */
@@ -599,7 +618,9 @@ export class VaultManager {
       riskAcceptedAt: this.config.risk?.acceptedAt ?? null,
       plaintextKeys,
       legacyKeys,
-      ...(this.opts.storageWarnings?.length ? { storageWarnings: [...this.opts.storageWarnings] } : {}),
+      ...(this.opts.storageWarnings?.length || this.configIssue !== null
+        ? { storageWarnings: [...(this.opts.storageWarnings ?? []), ...(this.configIssue === null ? [] : [this.configIssue])] }
+        : {}),
     };
   }
 

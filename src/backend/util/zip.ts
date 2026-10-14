@@ -14,6 +14,7 @@
 import { closeSync, fstatSync, openSync, readSync, writeSync } from 'node:fs';
 import { crc32, deflateRawSync, inflateRawSync } from 'node:zlib';
 import { PosError } from '../../core/contracts/errors';
+import { READ_NONBLOCK } from './bounded-file';
 
 const SIG_LOCAL = 0x04034b50;
 const SIG_CENTRAL = 0x02014b50;
@@ -199,7 +200,7 @@ export class ZipReader {
   static open(path: string): ZipReader {
     let fd: number;
     try {
-      fd = openSync(path, 'r');
+      fd = openSync(path, READ_NONBLOCK);
     } catch (e) {
       throw new PosError('NOT_FOUND', 'Le fichier est introuvable ou illisible.', { path, message: e instanceof Error ? e.message : String(e) });
     }

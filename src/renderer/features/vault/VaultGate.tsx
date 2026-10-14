@@ -3,8 +3,9 @@
  * l'espace. Deux rôles :
  * - bannière persistante quand le coffre demande attention (applicatif verrouillé, aucun coffre,
  *   risque « sans coffre » accepté) — jamais masquée silencieusement : le risque accepté reste visible ;
- * - bannière des droits NTFS du dossier des réglages non durcis au lancement (`storageWarnings`, CH-102,
- *   revue du 2026-10-14 zone 1 M-3) : masquable par l'utilisateur jusqu'au lancement suivant seulement ;
+ * - bannière des anomalies des réglages de sécurité relevées au lancement (`storageWarnings` : droits NTFS du dossier
+ *   des réglages non durcis, CH-102 et revue du 2026-10-14 zone 1 M-3 ; déclaration du coffre illisible, m-7) :
+ *   masquable par l'utilisateur jusqu'au lancement suivant seulement ;
  * - déverrouillage paresseux : une opération de secret rendant `details.vaultLocked` ouvre la modale
  *   de mot de passe (`onVaultUnlockRequest` dans `api/client.ts`), puis l'appel est rejoué.
  */
@@ -134,8 +135,7 @@ export function VaultGate() {
 
       {storageWarnings.length > 0 && (
         <div className="banner banner-warning storage-acl-banner" role="note">
-          <strong>Droits du dossier des réglages non durcis.</strong> Les secrets et réglages de ce poste ne sont protégés que par
-          l’emplacement de leur dossier :
+          <strong>Réglages de sécurité du poste à vérifier.</strong>
           <ul>
             {storageWarnings.map((m) => (
               <li key={m}>{m}</li>

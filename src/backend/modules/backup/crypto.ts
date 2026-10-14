@@ -25,6 +25,7 @@ import { randomBytes, scrypt, scryptSync, createCipheriv, createDecipheriv } fro
 import { closeSync, fstatSync, fsyncSync, openSync, readSync, writeSync } from 'node:fs';
 import { promisify } from 'node:util';
 import { PosError } from '../../../core/contracts/errors';
+import { READ_NONBLOCK } from '../../util/bounded-file';
 
 /* ------------------------------------------------------------------ constantes du format */
 
@@ -54,6 +55,14 @@ export const POSENC_LIMITS = {
   saltMax: 64,
   chunkBytes: 64 * 1024 * 1024,
 } as const;
+
+/**
+ * Coût maximal (N·r·p) d'une dérivation **synchrone** — processus principal : déverrouillage du coffre `.posvault`,
+ * relectures de contrôle. Marge ×4 sur les paramètres émis (2^15·8·1) et place pour N = 2^17 (recommandation OWASP).
+ * Une en-tête hostile que le format accepte (N = 2^18, r = 8, p = 8 : ~7 s mesurées) ne gèle plus l'interface : refus
+ * immédiat (revue du 2026-10-14 zone 1 m-2). La voie asynchrone (pool de threads) garde les bornes du format.
+ */
+export const POSENC_SYNC_KDF_MAX_WORK = 2 ** 17 * 8;
 
 /** Forme autorisée d'un `keyId` (la clé elle-même ne figure jamais dans le fichier). */
 const KEY_ID_PATTERN = /^[A-Za-z0-9._:@-]{1,200}$/;
@@ -193,8 +202,10 @@ export function readPosencHeader(fd: number): { header: PosencHeader; line: Buff
 
 /** Détecte un fichier POSENC sans l'ouvrir (en-tête analysée et validée). `null` sinon. */
 export function peekPosencHeader(path: string): PosencHeader | null {
-  const fd = openSync(path, 'r');
+  const fd = openSync(path, READ_NONBLOCK);
   try {
+    // Pas un fichier ordinaire (FIFO, dossier, périphérique) : jamais lu, jamais d'attente (revue zone 1 m-3).
+    if (!fstatSync(fd).isFile()) return null;
     return readPosencHeader(fd)?.header ?? null;
   } finally {
     closeSync(fd);
@@ -212,6 +223,9 @@ const u64be = (n: number): Buffer => {
 const scryptAsync = promisify(scrypt) as (password: string, salt: Buffer, keylen: number, options: { N: number; r: number; p: number; maxmem: number }) => Promise<Buffer<ArrayBufferLike>>;
 
 function deriveKeySync(password: string, header: PosencHeader): Buffer {
+  if (header.kdf.N * header.kdf.r * header.kdf.p > POSENC_SYNC_KDF_MAX_WORK) {
+    throw invalidHeader('paramètres KDF trop coûteux pour une ouverture synchrone sur ce poste');
+  }
   try {
     return scryptSync(password, Buffer.from(header.kdf.salt, 'base64'), 32, {
       N: header.kdf.N,
@@ -384,7 +398,7 @@ export class PosencReader {
   static async open(path: string, opts: PosencKeySource = {}): Promise<PosencReader> {
     let fd: number;
     try {
-      fd = openSync(path, 'r');
+      fd = openSync(path, READ_NONBLOCK);
     } catch (e) {
       throw new PosError('NOT_FOUND', 'Le fichier de sauvegarde est introuvable ou illisible.', {
         path,
@@ -421,7 +435,7 @@ export class PosencReader {
   static openSync(path: string, opts: { password?: string; resolveKey?: (keyId: string) => string | null } = {}): PosencReader {
     let fd: number;
     try {
-      fd = openSync(path, 'r');
+      fd = openSync(path, READ_NONBLOCK);
     } catch (e) {
       throw new PosError('NOT_FOUND', 'Le fichier de sauvegarde est introuvable ou illisible.', {
         path,
