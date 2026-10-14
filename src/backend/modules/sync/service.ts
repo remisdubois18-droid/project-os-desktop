@@ -63,6 +63,8 @@ import {
   POS_REDUCED_HEADER,
   SYNC_CAP_LINK_END,
   SYNC_CAP_PARTIAL_V2,
+  SYNC_CAP_COPIES_ACK,
+  POS_COPIES_ACK_HEADER,
   tick,
   tokenResponseSchema,
   CONFLICT_KIND_LABELS,
@@ -1339,7 +1341,13 @@ export class SyncService {
     // Capacités du poste (en-tête `x-pos-caps`, liste à virgules) au tirage : `link-end` (lot L5-2) et `partial-v2`
     // (REP-20261009-2230 §1 — le point sert alors `state` dans les documents `item`). Un point ancien ignore
     // l'en-tête : jamais de document `link-end`, jamais le champ `state` — le poste lit les deux formes.
-    if (method === 'GET' && path.startsWith('/v1/ops')) headers[POS_CAPS_HEADER] = `${SYNC_CAP_LINK_END},${SYNC_CAP_PARTIAL_V2}`;
+    // `copies-ack` (revue du 2026-10-14, zone 2 M1) : le dernier lot de copies **appliqué** est accusé au tirage
+    // suivant ; le point ne tient une copie (ou un retrait) pour remise qu'à cet accusé.
+    if (method === 'GET' && path.startsWith('/v1/ops')) {
+      headers[POS_CAPS_HEADER] = `${SYNC_CAP_LINK_END},${SYNC_CAP_PARTIAL_V2},${SYNC_CAP_COPIES_ACK}`;
+      const ack = this.stateGet('copies_ack');
+      if (ack !== null) headers[POS_COPIES_ACK_HEADER] = ack;
+    }
     // Contenu partagé (`PUT`, lot K-14) ou fichier géré en flux (lot transport-flux) : octets bruts ; autres : JSON.
     const streamBody = isStreamBody(body) ? body : null;
     if (body instanceof Uint8Array || streamBody) headers['content-type'] = 'application/octet-stream';
@@ -2642,12 +2650,20 @@ export class SyncService {
           this.applyCopyDocuments(pull.copies);
           copyDocs += pull.copies.length;
         }
+        // Accusé du lot appliqué (copies-ack) : porté au tirage suivant ; sans lot servi, plus rien à accuser.
+        this.s.tx(() => {
+          if (pull.copiesBatch !== undefined) this.stateSet('copies_ack', pull.copiesBatch);
+          else this.s.db.run(`DELETE FROM sync_state WHERE key = 'copies_ack'`);
+        });
         if (!pull.ops.length) {
           // Tirage filtré par compte (R-48, lot L1) : le dernier numéro appliqué du point est au-delà et rien n'est
           // servi — les opérations qui suivent sont toutes hors de la portée du compte ; le poste saute ces numéros
           // (admis au tirage, protocole 2 §A) au lieu de les redemander à chaque synchronisation. Un point non filtré
           // (ancien) rend `last <= after` ici : rien n'est adopté.
           if (pull.last > after) this.s.tx(() => this.stateSet('last_seq', String(pull.last)));
+          // Lot de copies appliqué (copies-ack) : un tour de plus porte son accusé au point tout de suite — sinon la
+          // remise ne serait notée qu'à la synchronisation suivante. Sans lot servi, la réception est finie.
+          if (pull.copiesBatch !== undefined) continue;
           break;
         }
         let stopped = false;
