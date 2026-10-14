@@ -1,0 +1,44 @@
+{
+  "schema": "project-os-one-preparation-tests/1",
+  "status": "PASSED_LOCAL_ONLY",
+  "date": "2026-10-14",
+  "runtime": "v22.16.0",
+  "platform": "linux-x64",
+  "command": "node --test tests/one-preparation/archive.node.mjs",
+  "tests": 58,
+  "passed": 58,
+  "failed": 0,
+  "skipped": 0,
+  "historicalFailureRootCauseEstablished": false,
+  "windowsExecuted": false,
+  "powerShellParsedOrExecuted": false,
+  "officialArchivesDownloaded": false,
+  "standardAccountQualified": false,
+  "rustCompiled": false,
+  "productNonRegressionExecuted": false,
+  "independentReviewCompleted": false,
+  "productWindowsQualified": false,
+  "scope": "CI_ARCHIVE_PREPARATION_CANDIDATE",
+  "files": {
+    "scripts/one/prepare-archive.mjs": {
+      "sha256": "c91f6ae03df1d4f551e8ef600b17691cf0152351cc4e4359069e66db6231fa5d",
+      "gitBlobSha": "745214473cb9551c14ab58036d2fba9865ef4ded"
+    },
+    "scripts/one/prepare-windows.ps1": {
+      "sha256": "7949c68c8530fb874adc12d0ef6d4b338acdfd6d8f22f3d813c94018e867541c",
+      "gitBlobSha": "d20e3148dd05b02684df3101cc7a084ff88df01d"
+    },
+    "scripts/one/windows-toolchain.json": {
+      "sha256": "f3fe16a55693ca794aef9c90dfb52c7a887765f6b430ee1745c12c0c026517d4",
+      "gitBlobSha": "69fccacce4ccd81006a102f0c5e3e026fd298849"
+    },
+    "tests/one-preparation/archive.node.mjs": {
+      "sha256": "5488c6fc1f8a8c9493de206524974019d34f780b96a7fb838d74e7bb138cb8f0",
+      "gitBlobSha": "dad1e5017bedb412f0570cd920de4f20a471ae96"
+    }
+  },
+  "logSha256": "ba1572ccde2a74584299f48e2280931f6d5dae85d37f59d473e00843d28fc00d",
+  "cleanRoomPassed": true,
+  "cleanRoomLogSha256": "1534079fbe975d9f845509353ad5a6aedf9ccea735dbffa26cdec1457e83b6e7",
+  "baseSourceSha": "132e18f3004fd6b19712db7f6cad5f50e7263595"
+}
