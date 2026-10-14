@@ -1,5 +1,7 @@
 /** Offline CLI. No Excel launch, no network, no result written over an existing file. */
 import { resolve, join } from 'node:path';
+import { existsSync } from 'node:fs';
+import { assertOrdinaryAncestors } from './export-publication.mjs';
 import { pathToFileURL } from 'node:url';
 import { compareExcel, decodeEvidence, digest, readEvidence, validateManifest } from './excel-contract.mjs';
 
@@ -12,10 +14,13 @@ export function run(args) {
   }
   if (!values['--prepared'] || !/^[0-9a-f]{64}$/.test(values['--manifest-sha'] ?? '')) throw new Error('ARGUMENTS_INVALID');
   const root = resolve(values['--prepared']);
+  assertOrdinaryAncestors(root, false);
+  if (existsSync(join(root, 'INCOMPLETE.json'))) throw new Error('INCOMPLETE_PUBLICATION');
   const bytes = readEvidence(join(root, 'manifest.json'), 16384);
   if (digest(bytes) !== values['--manifest-sha']) throw new Error('MANIFEST_CHANGED');
   const manifest = validateManifest(decodeEvidence(bytes));
   for (const item of manifest.cases) {
+    assertOrdinaryAncestors(join(root, item.file), true);
     const data = readEvidence(join(root, item.file), 10 * 1024 * 1024);
     if (data.length !== item.bytes || digest(data) !== item.sha256 || !data.subarray(0, 4).equals(Buffer.from([80, 75, 3, 4]))) throw new Error('INPUT_CHANGED');
   }

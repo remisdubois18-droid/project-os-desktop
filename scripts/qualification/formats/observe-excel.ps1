@@ -6,6 +6,7 @@ param(
   [Parameter(Mandatory=$true)][string]$EvidenceFile,
   [Parameter(Mandatory=$true)][string]$NodeExecutable,
   [Parameter(Mandatory=$true)][ValidatePattern('^[0-9a-f]{64}$')][string]$ManifestSha256,
+  [Parameter(Mandatory=$true)][string]$SupervisorDirectory,
   [switch]$DisposableSessionConfirmed
 )
 Set-StrictMode -Version Latest
@@ -15,7 +16,7 @@ $excel=$null; $workbooks=$null; $functions=$null; $book=$null
 $manifestStream=$null
 $locked=[Collections.Generic.List[IO.FileStream]]::new()
 $results=[Collections.Generic.List[object]]::new()
-$report=$null; $cleanupSucceeded=$true
+$report=$null; $cleanupSucceeded=$true; $instanceApproved=$false
 function Release-Com([object]$Value) {
   if ($null -ne $Value -and [Runtime.InteropServices.Marshal]::IsComObject($Value)) {
     [void][Runtime.InteropServices.Marshal]::ReleaseComObject($Value)
@@ -36,6 +37,9 @@ function Assert-OrdinaryPath([string]$Path,[bool]$Directory) {
   }
 }
 try {
+  # The independent process supervisor must own the worker before it can create Excel.
+  . (Join-Path $PSScriptRoot 'excel-worker-gate.ps1')
+  $supervisorToken=Wait-ExcelSupervisor ([IO.Path]::GetFullPath($SupervisorDirectory))
   $prepared=[IO.Path]::GetFullPath($PreparedDirectory)
   $output=[IO.Path]::GetFullPath($EvidenceFile)
   if (Test-Path -LiteralPath $output) { throw 'NEW_EVIDENCE_REQUIRED' }
@@ -68,7 +72,15 @@ try {
   else {
     $report.reason='EXCEL_READ_FAILED'
     # Create our own instance; never attach with GetActiveObject or terminate a process by name/PID.
+    Write-Gate $SupervisorDirectory 'activation.json' ([ordered]@{schema=1;token=$supervisorToken})
     $excel=New-Object -ComObject Excel.Application
+    # Reject an instance with an existing workbook BEFORE it can be registered, configured or sent Quit.
+    $existingBooks=$null
+    try{$existingBooks=$excel.Workbooks;if($existingBooks.Count -ne 0){throw 'EXCEL_INSTANCE_NOT_EMPTY'}}
+    finally{Release-Com $existingBooks}
+    # Never open a workbook until the parent verifies and retains this exact instance's native handle.
+    Register-ExcelInstance $SupervisorDirectory $supervisorToken $excel
+    $instanceApproved=$true
     $excel.Visible=$false; $excel.DisplayAlerts=$false; $excel.EnableEvents=$false
     $excel.AskToUpdateLinks=$false; $excel.IgnoreRemoteRequests=$true
     $excel.AutomationSecurity=3 # msoAutomationSecurityForceDisable; not a defence against every Excel 4 macro.
@@ -135,7 +147,12 @@ try {
 } finally {
   if($null -ne $book){try{$book.Close($false)}catch{$cleanupSucceeded=$false};try{Release-Com $book}catch{$cleanupSucceeded=$false}}
   foreach($value in @($functions,$workbooks)){try{Release-Com $value}catch{$cleanupSucceeded=$false}}
-  if($null -ne $excel){try{$excel.Quit()}catch{$cleanupSucceeded=$false};try{Release-Com $excel}catch{$cleanupSucceeded=$false}}
+  if($null -ne $excel){
+    # A rejected/unidentified COM instance must NEVER receive Quit from this observer.
+    if($instanceApproved){try{$excel.Quit()}catch{$cleanupSucceeded=$false}}
+    else{$cleanupSucceeded=$false}
+    try{Release-Com $excel}catch{$cleanupSucceeded=$false}
+  }
   foreach($stream in $locked){try{$stream.Dispose()}catch{$cleanupSucceeded=$false}}
   if($null -ne $manifestStream){$manifestStream.Dispose()}
   if($null -ne $report){
