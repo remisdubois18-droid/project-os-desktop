@@ -532,6 +532,13 @@ export interface GuestMeetingSummary {
   category: string | null;
   minutesVersion: number | null;
   computedAt: Timestamp;
+  /**
+   * Copie reçue illisible sur ce poste (document non conforme au contrat, ou clé discordante) : la ligne est
+   * **signalée** (titre explicite, autres champs vides) et les copies saines restent listées ; l'ouvrir rend
+   * `INTERNAL` avec le motif (revue du 2026-10-14 zone 2 m4 — jamais une absence silencieuse, jamais une liste
+   * entière masquée par une seule ligne). Absent pour une copie lisible.
+   */
+  unreadable?: true;
 }
 
 export interface MeetingsR48Results {

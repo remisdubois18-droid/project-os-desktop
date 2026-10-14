@@ -1375,10 +1375,11 @@ export class MeetingService {
    * Copies de réunion reçues par ce poste (R-48, lot L4.5) : lignes `sync_copy_documents` de genre `meeting`,
    * table propre au poste écrite par la synchronisation seule (L2-f). Chaque document stocké est relu et
    * validé par le contrat (`guestMeetingDocumentSchema`) ; une ligne illisible ou qui ne s'accorde pas à sa
-   * clé refuse la lecture (`INTERNAL` : donnée corrompue, jamais une absence silencieuse). Sans la table
+   * clé rend `doc: null` — signalée dans la liste, refusée à l'ouverture (`INTERNAL` : donnée corrompue, jamais
+   * une absence silencieuse ; revue du 2026-10-14 zone 2 m4 : les copies saines restent lisibles). Sans la table
    * (espace sans module `sync`) : aucune copie.
    */
-  private guestCopies(): { id: string; doc: GuestMeetingDocument }[] {
+  private guestCopies(): { id: string; doc: GuestMeetingDocument | null }[] {
     if (!this.s.db.get<{ x: number }>(`SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'sync_copy_documents'`)) return [];
     // Attribution des copies (revue CTRL nº9, M109-1) : le point les remet au compte titulaire du jeton du nœud
     // (`token_account`). Si un autre compte de l'espace est choisi sur ce poste, ces copies ne sont pas les siennes ;
@@ -1387,14 +1388,12 @@ export class MeetingService {
     const holderId = holder ? ((JSON.parse(holder.value) as { id?: string } | null)?.id ?? null) : null;
     if (holderId !== null && holderId !== this.s.actor.id && this.s.db.get<{ x: number }>('SELECT 1 AS x FROM access_accounts WHERE id = ?', this.s.actor.id)) return [];
     return this.s.db.all<{ id: string; document: string }>(`SELECT id, document FROM sync_copy_documents WHERE kind = 'meeting' ORDER BY id`).map((row) => {
-      let doc: GuestMeetingDocument;
       try {
-        doc = guestMeetingDocumentSchema.parse(JSON.parse(row.document));
+        const doc = guestMeetingDocumentSchema.parse(JSON.parse(row.document));
+        return { id: row.id, doc: doc.meetingId === row.id ? doc : null };
       } catch {
-        throw new PosError('INTERNAL', `Une copie de réunion reçue est illisible sur ce poste (${row.id}).`, { meetingId: row.id });
+        return { id: row.id, doc: null };
       }
-      if (doc.meetingId !== row.id) throw new PosError('INTERNAL', `Une copie de réunion reçue est illisible sur ce poste (${row.id}).`, { meetingId: row.id });
-      return { id: row.id, doc };
     });
   }
 
@@ -1404,8 +1403,12 @@ export class MeetingService {
    * déterministe : date puis identifiant (les réunions sans date d'abord, comme `list`) ; `limit` borne.
    */
   listInvited(params: { from?: string | undefined; to?: string | undefined; limit?: number | undefined }): GuestMeetingSummary[] {
-    const summaries = this.guestCopies().map(
-      ({ doc }): GuestMeetingSummary => ({
+    const summaries = this.guestCopies().map(({ id, doc }): GuestMeetingSummary => {
+      // Copie illisible : signalée (titre explicite), jamais masquée ni masquant les autres (revue zone 2 m4).
+      if (doc === null) {
+        return { meetingId: id, projectId: '', projectName: '', title: 'Copie de réunion illisible sur ce poste', date: null, meetingTypeLabel: '', category: null, minutesVersion: null, computedAt: this.s.now(), unreadable: true };
+      }
+      return {
         meetingId: doc.meetingId,
         projectId: doc.projectId,
         projectName: doc.projectName,
@@ -1415,8 +1418,8 @@ export class MeetingService {
         category: doc.category,
         minutesVersion: doc.minutesVersions.at(-1)?.version ?? null,
         computedAt: doc.computedAt,
-      }),
-    );
+      };
+    });
     const filtered = summaries.filter((s) => (!params.from || (s.date !== null && s.date >= params.from)) && (!params.to || (s.date !== null && s.date <= params.to)));
     filtered.sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '') || a.meetingId.localeCompare(b.meetingId));
     return params.limit === undefined ? filtered : filtered.slice(0, params.limit);
@@ -1429,6 +1432,7 @@ export class MeetingService {
   getGuestCopy(meetingId: string): GuestMeetingDocument {
     const found = this.guestCopies().find((c) => c.id === meetingId);
     if (!found) throw new PosError('NOT_FOUND', 'Aucune copie de cette réunion n’est remise à ce poste.', { meetingId });
+    if (found.doc === null) throw new PosError('INTERNAL', `Une copie de réunion reçue est illisible sur ce poste (${meetingId}).`, { meetingId });
     return found.doc;
   }
 }

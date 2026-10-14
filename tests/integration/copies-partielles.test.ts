@@ -301,5 +301,20 @@ describe('copies partielles de projet servies par le point et lues au poste (L5-
     const mem2 = JSON.parse(p.requireSession().db.get<{ value: string }>(`SELECT value FROM sync_state WHERE key = ?`, `partial_copies:${node}`)!.value) as { items: Record<string, string> };
     expect(Object.keys(mem2.items)).toHaveLength(1005);
     expect(((await authority.pull(louAuth, 0, { v2: true, node, caps: CAPS })) as PullResponseV2).copies).toEqual([]);
+
+    // Revue du 2026-10-14 zone 2 m2 : les 1005 objets déjà servis changent ; 5 ne sont pas émis ce tirage. Leur remise
+    // précédente reste en mémoire : supprimés ensuite au point, ils reçoivent bien un retrait (jamais une copie oubliée).
+    pdb.exec(`UPDATE items SET title = title || ' (modifié)', rev = rev + 1 WHERE id LIKE 'itm-cap-%'`);
+    const modifies = (await authority.pull(louAuth, 0, { v2: true, node, caps: CAPS })) as PullResponseV2;
+    expect(modifies.copies.length).toBe(1000);
+    const emis = new Set(modifies.copies.map((c) => c.id));
+    const reportes = Array.from({ length: 1005 }, (_, i) => `itm-cap-${i}`).filter((id) => !emis.has(id));
+    expect(reportes).toHaveLength(5);
+    const mem3 = JSON.parse(p.requireSession().db.get<{ value: string }>(`SELECT value FROM sync_state WHERE key = ?`, `partial_copies:${node}`)!.value) as { items: Record<string, string> };
+    expect(Object.keys(mem3.items)).toHaveLength(1005);
+    for (const id of reportes) expect(mem3.items[id]).toBe(mem2.items[id]);
+    pdb.run(`DELETE FROM items WHERE id IN (${reportes.map(() => '?').join(', ')})`, ...reportes);
+    const retraits = (await authority.pull(louAuth, 0, { v2: true, node, caps: CAPS })) as PullResponseV2;
+    expect(retraits.copies.filter((c) => c.kind === 'withdraw').map((c) => c.id).sort()).toEqual([...reportes].sort());
   });
 });

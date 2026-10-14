@@ -81,6 +81,7 @@ import {
 } from '../../../core/sync';
 import type { BackendModule, CaptureCallEnd, CaptureTransaction, FilesPort, ReplayRequest } from '../types';
 import { quoteIdent } from '../../db/sqlite';
+import { sha256File } from '../../util/hash';
 import { differingTables, replicatedFingerprints } from './concordance';
 import { CONTENT_RECEPTION_IN_CYCLE, ContentFlows, contentPath, ManagedFiles, type ContentCycle } from './contents';
 import { rowScopesOf, scopedLookup } from './scopes';
@@ -1522,10 +1523,12 @@ export class SyncService {
     const cacheFile = this.copyAttachmentPath(doc.meetingId, att.id, att.fileName);
     const dir = dirname(cacheFile);
     const prefix = `${safeCacheSegment(att.id)}-`;
-    // Cache valide (taille conforme — l'écriture est atomique par renommage) : ouverture hors ligne, jamais de demande.
-    // L'usage est horodaté (mtime) : l'éviction au quota retire les pièces les plus anciennement servies (CH-56).
+    // Cache valide (taille **et empreinte** conformes à la copie détenue — revue du 2026-10-14 zone 2 m3 : une pièce
+    // remplacée par une autre de même taille n'est plus servie depuis l'ancien fichier) : ouverture hors ligne,
+    // jamais de demande. L'usage est horodaté (mtime) : l'éviction au quota retire les pièces les plus anciennement
+    // servies (CH-56).
     try {
-      if (existsSync(cacheFile) && statSync(cacheFile).size === att.size) {
+      if (existsSync(cacheFile) && statSync(cacheFile).size === att.size && (await sha256File(cacheFile)) === att.sha256) {
         try {
           utimesSync(cacheFile, new Date(), new Date());
         } catch {
