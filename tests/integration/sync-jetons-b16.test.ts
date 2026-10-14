@@ -155,7 +155,7 @@ describe('CH-97 : émission et échéance des jetons de compte', () => {
 });
 
 describe('CH-97 : rotation du jeton par son titulaire', () => {
-  it('rotate : nouveau jeton à échéance ; ancien servi dans la grâce (30 s), refusé ensuite', async () => {
+  it('rotate : nouveau jeton à échéance ; l’ancien vit jusqu’au premier emploi du neuf, puis 30 s de grâce', async () => {
     const w = await world({ tokenTtlMs: 10 * 60_000 });
     const r = await w.http('POST', '/v1/tokens/rotate', w.tokCamille, {});
     expect(r.status).toBe(200);
@@ -167,18 +167,49 @@ describe('CH-97 : rotation du jeton par son titulaire', () => {
     expect(typeof j.expiresAt).toBe('string');
     expect(Date.parse(j.expiresAt as string) - Date.parse(j.issuedAt as string)).toBe(10 * 60_000);
     const nouveau = j.token as string;
-    // Dans la grâce (29 s) : l'ancien absorbe encore les requêtes en vol.
+    // Rotation en deux temps (revue du 2026-10-14) : tant que le neuf n'a pas servi, l'ancien reste valable.
+    w.now.value += 31_000;
+    expect((await w.http('GET', '/v1/health', w.tokCamille)).status).toBe(200);
+    // Premier emploi du neuf : il sert, avec sa propre échéance annoncée…
+    const sante = await w.http('GET', '/v1/ops?after=0', nouveau);
+    expect(sante.status).toBe(200);
+    expect(sante.headers.get(POS_TOKEN_EXPIRES_HEADER)).toBe(j.expiresAt);
+    // … et l'ancien n'a plus que la grâce bornée (requêtes en vol) : servi à 29 s, refusé à 31 s.
     w.now.value += 29_000;
     expect((await w.http('GET', '/v1/health', w.tokCamille)).status).toBe(200);
-    // Grâce écoulée (31 s) : refusé — la grâce est bornée, jamais infinie.
     w.now.value += 2_000;
     const old = await w.http('GET', '/v1/health', w.tokCamille);
     expect(old.status).toBe(403);
     expect(old.headers.get('x-pos-reason')).toBe('token_refused');
-    // Le nouveau sert, avec sa propre échéance annoncée.
-    const sante = await w.http('GET', '/v1/ops?after=0', nouveau);
-    expect(sante.status).toBe(200);
-    expect(sante.headers.get(POS_TOKEN_EXPIRES_HEADER)).toBe(j.expiresAt);
+  });
+
+  it('rotate : réponse perdue — l’accès n’est jamais coupé ; la rotation suivante révoque le successeur jamais employé', async () => {
+    const w = await world();
+    const perdu = (await w.http('POST', '/v1/tokens/rotate', w.tokCamille, {})).json!.token as string;
+    // Le poste n'a jamais reçu (ou jamais enregistré) `perdu` : il continue avec l'ancien, bien après la grâce.
+    w.now.value += 10 * 60_000;
+    expect((await w.http('GET', '/v1/health', w.tokCamille)).status).toBe(200);
+    // Nouvelle tentative de rotation : un seul successeur en attente à la fois.
+    const second = (await w.http('POST', '/v1/tokens/rotate', w.tokCamille, {})).json!.token as string;
+    expect((await w.http('GET', '/v1/health', perdu)).status).toBe(403);
+    expect((await w.http('GET', '/v1/health', second)).status).toBe(200);
+    // Le second employé : l'ancien entre en grâce puis meurt ; un seul jeton valable pour le compte.
+    w.now.value += 31_000;
+    expect((await w.http('GET', '/v1/health', w.tokCamille)).status).toBe(403);
+    const f = tokenFile(w.pointDir);
+    const now = w.now.value;
+    const valides = f.tokens.filter((t) => t.accountId === w.camille.id && (t.revokedAt === null || Date.parse(t.revokedAt) > now));
+    expect(valides).toHaveLength(1);
+  });
+
+  it('rotate : un jeton dont le successeur a déjà servi ne renouvelle plus rien (pas de second jeton valable)', async () => {
+    const w = await world();
+    const neuf = (await w.http('POST', '/v1/tokens/rotate', w.tokCamille, {})).json!.token as string;
+    expect((await w.http('GET', '/v1/health', neuf)).status).toBe(200);
+    // Encore dans sa grâce, l'ancien (par exemple volé) tente une rotation : refusée.
+    const r = await w.http('POST', '/v1/tokens/rotate', w.tokCamille, {});
+    expect(r.status).toBe(403);
+    expect((await w.http('GET', '/v1/health', neuf)).status).toBe(200);
   });
 
   it('rotate : révocation du sortant pendant la grâce — mort immédiate, la grâce n’abrite pas une révocation', async () => {
