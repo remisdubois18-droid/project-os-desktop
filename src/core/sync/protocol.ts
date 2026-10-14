@@ -354,6 +354,18 @@ export const SYNC_CAP_LINK_END = 'link-end';
 export const SYNC_CAP_PARTIAL_V2 = 'partial-v2';
 
 /**
+ * Capacité « accusé des copies » (revue du 2026-10-14, zone 2 M1) : annoncée par `POS_CAPS_HEADER` au tirage. Le
+ * point rend alors `copiesBatch` avec des copies servies et ne note leur remise (réunions, extrémités, copies
+ * partielles, retraits) qu'à l'accusé de ce lot, porté par `POS_COPIES_ACK_HEADER` au tirage suivant. Sans accusé
+ * (sonde qui ignore le corps, réponse perdue, poste interrompu avant application) le lot est oublié et tout est
+ * réémis — documents et retraits — jamais tenu pour remis. Sans la capacité : remise notée au service (ancienne voie).
+ */
+export const SYNC_CAP_COPIES_ACK = 'copies-ack';
+
+/** En-tête de demande au tirage : dernier `copiesBatch` reçu **et appliqué** par le poste (≤ 64 caractères). */
+export const POS_COPIES_ACK_HEADER = 'x-pos-copies-ack';
+
+/**
  * Portée d'une ligne écrite par une opération (A.2) : relevée au point pendant le rejeu, d'après la portée déclarée de
  * la table (`TableScope`). La portée d'une opération est la liste de ces portées, **jamais élargie par ses
  * événements** ; une liste vide = « origine seule » (A.5) : gardée au point, remise à aucun autre poste.
@@ -494,5 +506,7 @@ export const pullResponseV2Schema = z.strictObject({
   copies: z.array(copyDocumentSchema).max(1000),
   last: z.number().int(),
   scopeChanged: scopeChangedSchema.optional(),
+  /** Lot des copies de cette réponse, à accuser au tirage suivant (`SYNC_CAP_COPIES_ACK`) ; absent sans copie. */
+  copiesBatch: z.string().min(1).max(64).optional(),
 });
 export type PullResponseV2 = z.infer<typeof pullResponseV2Schema>;

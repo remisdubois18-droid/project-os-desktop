@@ -22,7 +22,7 @@ import { classifyAddress } from '../../core/extensions/addresses';
 import { isLoopbackHost } from '../../core/providers/endpoint';
 import { PosError } from '../../core/contracts/errors';
 import type { AuthorityAccount, ContentReply, SyncAuthority } from './authority';
-import { CONTENT_MAX_BYTES, CONTENT_ROUTE_PREFIX, POS_ACCOUNT_HEADER, POS_CAPS_HEADER, POS_ERROR_HEADER, POS_NODE_HEADER, POS_PROTOCOL_HEADER, POS_REASON_HEADER, POS_REDUCED_HEADER, POS_TOKEN_EXPIRES_HEADER, POS_TOKEN_ISSUED_HEADER, SYNC_PROTOCOL, SYNC_PROTOCOL_V2 } from '../../core/sync';
+import { CONTENT_MAX_BYTES, CONTENT_ROUTE_PREFIX, POS_ACCOUNT_HEADER, POS_CAPS_HEADER, POS_COPIES_ACK_HEADER, POS_ERROR_HEADER, POS_NODE_HEADER, POS_PROTOCOL_HEADER, POS_REASON_HEADER, POS_REDUCED_HEADER, POS_TOKEN_EXPIRES_HEADER, POS_TOKEN_ISSUED_HEADER, SYNC_PROTOCOL, SYNC_PROTOCOL_V2 } from '../../core/sync';
 
 export { SYNC_PROTOCOL, SYNC_PROTOCOL_V2 };
 
@@ -33,6 +33,12 @@ const speaksV2 = (req: IncomingMessage): boolean => req.headers[POS_PROTOCOL_HEA
 const nodeOf = (req: IncomingMessage): string | undefined => {
   const v = req.headers[POS_NODE_HEADER];
   return typeof v === 'string' && v.length <= 128 ? v : undefined;
+};
+
+/** Accusé du dernier lot de copies appliqué par le poste (`x-pos-copies-ack`, revue du 2026-10-14) : borné. */
+const copiesAckOf = (req: IncomingMessage): string | undefined => {
+  const v = req.headers[POS_COPIES_ACK_HEADER];
+  return typeof v === 'string' && v.length > 0 && v.length <= 64 ? v : undefined;
 };
 
 /** Capacités du poste (`x-pos-caps`, lot L5-2 — liste à virgules : `link-end`, …) annoncées au tirage. */
@@ -482,7 +488,7 @@ export function createSyncServer(opts: SyncServerOptions): Server {
           // nœud ; tirage filtré à sa portée (R-48, lot L1). Protocole 2 (lot L2) : le poste annonce « /2 » et porte
           // son nœud — réponse scopée (`scopes`, `copies`, `scopeChanged`) ; sans l'en-tête, forme 1 inchangée.
           // Capacités (lot L5-2) : `x-pos-caps` annoncé par le poste (`link-end` → documents d'extrémité servis).
-          return void reply(a.pull(account!, after, { v2: speaksV2(req), node: nodeOf(req), caps: capsOf(req) }), { [POS_ACCOUNT_HEADER]: account!.accountId, ...tokenHeaders(account!) });
+          return void reply(a.pull(account!, after, { v2: speaksV2(req), node: nodeOf(req), caps: capsOf(req), ack: copiesAckOf(req) }), { [POS_ACCOUNT_HEADER]: account!.accountId, ...tokenHeaders(account!) });
         }
         case 'snapshot': {
           // État réduit à la portée du compte du jeton (R-48, lot L1) : `?reduced=1` demandé par `sync.join` ; défaut
