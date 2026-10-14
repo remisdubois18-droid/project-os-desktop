@@ -1296,6 +1296,18 @@ export class PointAuthority implements SyncAuthority {
   /* ------------------------------------------------------------ Copies de réunion (R-48, lot L4.4) */
 
   /**
+   * Document non émis ce tirage (borne de la réponse) : s'il avait déjà été servi, sa **remise précédente** reste en
+   * mémoire — il est réémis au tirage suivant (empreinte différente) et reste retirable ; jamais servi : rien n'est
+   * noté (revue du 2026-10-14 zone 2 m2 — l'ancienne voie oubliait la remise, et un droit retiré ensuite ne
+   * produisait plus aucun retrait : la copie restait sur le poste).
+   */
+  private static keepPriorDelivery(served: Map<string, string>, memory: ReadonlyMap<string, string>, id: string): void {
+    const prior = memory.get(id);
+    if (prior === undefined) served.delete(id);
+    else served.set(id, prior);
+  }
+
+  /**
    * Copies de réunion servies à un nœud, relevées **à chaque tirage v2 avec nœud attribué** : pour chaque réunion
    * dont le compte du jeton est invité actif (`meetingGuests.guestsOf`, port du module des réunions — repli : la
    * requête équivalente dans la session du point) **sans lire le projet** (`accountReadsProject`, mêmes règles que
@@ -1348,13 +1360,13 @@ export class PointAuthority implements SyncAuthority {
     for (const id of [...memory.keys()].sort()) {
       if (!served.has(id)) copies.push({ kind: 'withdraw', copyKind: 'meeting', id, seq });
     }
-    // Borne du protocole (1000 copies par réponse) : les documents non émis ne sont pas notés « servis »
-    // (réémis au tirage suivant) ; les retraits non émis gardent leur remise en mémoire (réémis aussi).
+    // Borne du protocole (1000 copies par réponse) : un document non émis garde sa remise précédente, ou rien s'il n'a
+    // jamais été servi (réémis au tirage suivant) ; les retraits non émis gardent leur remise en mémoire (réémis aussi).
     let emitted = copies;
     if (copies.length > 1000) {
       emitted = copies.slice(0, 1000);
       for (const c of copies.slice(1000)) {
-        if (c.kind === 'meeting') served.delete(c.id);
+        if (c.kind === 'meeting') PointAuthority.keepPriorDelivery(served, memory, c.id);
         else served.set(c.id, memory.get(c.id)!);
       }
     }
@@ -1487,7 +1499,7 @@ export class PointAuthority implements SyncAuthority {
     if (copies.length > budget) {
       emitted = copies.slice(0, Math.max(0, budget));
       for (const c of copies.slice(Math.max(0, budget))) {
-        if (c.kind === 'link-end') served.delete(c.id);
+        if (c.kind === 'link-end') PointAuthority.keepPriorDelivery(served, memory, c.id);
         else served.set(c.id, memory.get(c.id)!);
       }
     }
@@ -1597,8 +1609,8 @@ export class PointAuthority implements SyncAuthority {
     if (copies.length > budget) {
       emitted = copies.slice(0, Math.max(0, budget));
       for (const c of copies.slice(Math.max(0, budget))) {
-        if (c.kind === 'project') projects.delete(c.id);
-        else if (c.kind === 'item') items.delete(c.id);
+        if (c.kind === 'project') PointAuthority.keepPriorDelivery(projects, memory.projects, c.id);
+        else if (c.kind === 'item') PointAuthority.keepPriorDelivery(items, memory.items, c.id);
         else if (c.kind === 'withdraw' && c.copyKind === 'project') projects.set(c.id, memory.projects.get(c.id)!);
         else if (c.kind === 'withdraw') items.set(c.id, memory.items.get(c.id)!);
       }

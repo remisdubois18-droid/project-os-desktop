@@ -11,6 +11,7 @@ import { writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Db } from '../../src/backend/db/sqlite';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
+import { upgradeStationRangesForRealign } from '../../src/backend/modules/sync/station';
 
 /** SQL exécuté par une migration (texte seul, espaces normalisés ; les paramètres ne comptent pas). */
 function recordedSql(up: (db: Db) => void): string {
@@ -264,6 +265,21 @@ const INTEGRATED_SOURCES: Record<string, string> = {
   'recordings.0006_shares': '9278e73d051ccefa55178ed67eb6ee2f9e48cc942f88149868d15901a2c8e15b',
   // Moment C MC73 : la valeur du fait (`installed_at`, heure du poste) est un paramètre, invisible dans l'empreinte du SQL.
   'ui.0001_preferences': '9e9ec9087fe437b70fa3cbbac536f55c2aa07b33b6155b7126609cc784b31893',
+  // Revue du 2026-10-14 zone 2 m6 : logique conditionnelle en JS (lecture de schéma, reconstruction gardée).
+  'sync.0013_realign_ranges': '1a07eaea8e8b626ed77c8500c8c7a6d568e965eac1ecd81f9e332d1d7c8a1d82',
+  'sync.0015_received_account': '2c7cd62558601239100d5722b2af17c04de804021e281632abbe782d4aec5c74',
+};
+
+/**
+ * Fonctions partagées qui portent le DDL réel d'une migration livrée (revue du 2026-10-14 zone 2 m6) : `sync.0013`
+ * n'écrit rien elle-même (empreinte d'écriture vide) et délègue à `upgradeStationRangesForRealign`, partagée avec le
+ * report du réalignement. Modifier cette fonction change la migration livrée : une nouvelle migration est exigée.
+ */
+const INTEGRATED_HELPERS: Record<string, { fn: () => string; hash: string }> = {
+  'sync.0013_realign_ranges → upgradeStationRangesForRealign': {
+    fn: () => upgradeStationRangesForRealign.toString(),
+    hash: '0ff7f9fff4e9609e4a6706009e3cc755299d26f01eb3b9e2ef648f4ff063c244',
+  },
 };
 
 describe('migrations livrées figées', () => {
@@ -289,5 +305,9 @@ describe('migrations livrées figées', () => {
   it.each(Object.entries(INTEGRATED_SOURCES))('%s n’est ni modifiée ni retirée (texte de la migration)', (id, hash) => {
     expect(currentSources[id], `Migration intégrée retirée ou renommée : ${id}.`).toBeDefined();
     expect(currentSources[id], `Migration intégrée modifiée (texte, commentaires compris) : ${id}. Ajoutez une nouvelle migration.`).toBe(hash);
+  });
+  it.each(Object.entries(INTEGRATED_HELPERS))('%s n’est pas modifiée (DDL réel de la migration livrée)', (id, { fn, hash }) => {
+    const actual = createHash('sha256').update(fn().replace(/\s+/g, ' ').trim()).digest('hex');
+    expect(actual, `Fonction portant le DDL d'une migration livrée modifiée : ${id}. Ajoutez une nouvelle migration.`).toBe(hash);
   });
 });

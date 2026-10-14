@@ -293,6 +293,24 @@ describe('copies de réunion servies par le point (L4.4) et lues au poste invit�
     expect((await b.call('meetings.listInvited', {})).map((x) => x.meetingId)).toEqual([m1.id, m2.id].sort());
     await b.call('access.selectAccount', { accountId: lou.id });
 
+    // Revue du 2026-10-14 zone 2 m4 : une copie stockée illisible (document altéré, ou clé discordante) est signalée
+    // dans la liste sans masquer les autres ; l'ouvrir rend INTERNAL avec le motif, les copies saines s'ouvrent.
+    const bdb = b.requireSession().db;
+    const corrompue = '01990000-0000-7000-8000-0000000000aa';
+    bdb.run(`INSERT INTO sync_copy_documents (kind, id, seq, document, received_at) VALUES ('meeting', ?, 1, '{ altéré', 't')`, corrompue);
+    const discordante = '01990000-0000-7000-8000-0000000000ab';
+    bdb.run(`INSERT INTO sync_copy_documents (kind, id, seq, document, received_at) VALUES ('meeting', ?, 1, ?, 't')`, discordante, JSON.stringify(doc1));
+    const avecIllisibles = await b.call('meetings.listInvited', {});
+    expect(avecIllisibles.filter((x) => !x.unreadable).map((x) => x.meetingId)).toEqual([m1.id, m2.id]);
+    expect(avecIllisibles.filter((x) => x.unreadable).map((x) => [x.meetingId, x.title]).sort()).toEqual([
+      [corrompue, 'Copie de réunion illisible sur ce poste'],
+      [discordante, 'Copie de réunion illisible sur ce poste'],
+    ]);
+    await rejects(b.call('meetings.getGuestCopy', { meetingId: corrompue }), 'INTERNAL');
+    await rejects(b.call('meetings.getGuestCopy', { meetingId: discordante }), 'INTERNAL');
+    expect(await b.call('meetings.getGuestCopy', { meetingId: m1.id })).toEqual(doc1);
+    bdb.run(`DELETE FROM sync_copy_documents WHERE id IN (?, ?)`, corrompue, discordante);
+
     // La copie ne rend ni la réunion ni le projet accessibles au poste invité : lecture seule par construction.
     await rejects(b.call('meetings.get', { meetingId: m1.id }), 'FORBIDDEN');
     await rejects(b.call('meetings.updateNotes', { meetingId: m1.id, generalNotes: 'Écriture refusée' }), 'FORBIDDEN');
