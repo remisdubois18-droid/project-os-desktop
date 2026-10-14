@@ -28,7 +28,13 @@ n'a jamais été exercée sous Windows (le test la saute sous `win32`).
   cherche `Project OS.exe` sous `%LOCALAPPDATA%\Programs` (`:93`), puis lance `node scripts/run-e2e.mjs` avec
   `PROJECT_OS_E2E_EXECUTABLE` (`:98-101`).
 - `scripts/windows/nuit.ps1` et `installer-nuit.ps1` : tâche planifiée qui pousse le rapport sur la branche
-  `claude/recette-windows` (`nuit.ps1:26-38`) — un agent ne doit l'installer qu'avec l'accord du propriétaire.
+  `claude/recette-windows` (avec `-PublierRapport` seulement) — un agent ne doit l'installer qu'avec l'accord du
+  propriétaire. Depuis le 2026-10-14 (revue zone 4) : **révision épinglée par défaut** — `-RevisionAttendue <SHA
+  complet>` est exigé (la tâche revérifie ce SHA chaque nuit ; nouvelle révision = nouvelle installation) ; suivre la
+  pointe mouvante de la branche demande `-SuivreLaPointe`, choix explicite (quiconque peut pousser sur la branche
+  exécute alors du code sur le poste) ; refus sous un jeton administrateur. Une tâche créée avant cette date (sans
+  l'un ni l'autre) s'arrête avec ce message : la réinstaller. Analyse et refus vérifiés avec PowerShell 7.4.6 hors
+  Windows ; refus « administrateur » non exécuté (Windows seulement).
 
 Commandes (depuis un clone du dépôt à `107c7ce`, Node 24, `npm ci` fait) :
 
