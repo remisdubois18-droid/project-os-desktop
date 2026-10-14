@@ -2,7 +2,8 @@
  * Réglages du poste (hors espace) : profil local, espaces récents, dernier espace ouvert.
  * Écriture atomique (fichier temporaire puis renommage), privée (0o600, comme le coffre — SEC-D-8).
  */
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { writePrivateFileDurable } from '../util/files';
 import { join } from 'node:path';
 import { z } from 'zod';
 
@@ -45,10 +46,8 @@ export class AppSettingsStore {
     fn(draft);
     this.data = SettingsSchema.parse(draft);
     mkdirSync(this.dir, { recursive: true, mode: 0o700 });
-    const tmp = `${this.file}.tmp`;
-    writeFileSync(tmp, JSON.stringify(this.data, null, 2), { encoding: 'utf8', mode: 0o600 });
-    chmodSync(tmp, 0o600); // Un temporaire préexistant garderait sinon son ancien mode.
-    renameSync(tmp, this.file);
+    // Temporaire recréé en 0600, synchronisé sur le disque avant renommage (SEC-D-8 ; revue zone 1 m-5).
+    writePrivateFileDurable(this.file, JSON.stringify(this.data, null, 2));
     return this.get();
   }
 }

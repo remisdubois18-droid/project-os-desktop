@@ -17,7 +17,8 @@
  * d'amorçage émet des jetons ; opérations d'un compte envoyées seulement avec le jeton de ce compte.
  */
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { writePrivateFileDurable } from '../util/files';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BackendApp } from '../app/backend-app';
@@ -323,9 +324,8 @@ export class PointAuthority implements SyncAuthority {
   }
 
   private writeTokens(f: TokenFile): void {
-    const tmp = `${this.tokensPath}.tmp`;
-    writeFileSync(tmp, JSON.stringify({ v: TOKEN_FILE_VERSION, ...f }, null, 2), { mode: 0o600 });
-    renameSync(tmp, this.tokensPath);
+    // Mode 0600 même si un temporaire préexiste, fsync avant renommage (revue zone 1 m-13, m-5).
+    writePrivateFileDurable(this.tokensPath, JSON.stringify({ v: TOKEN_FILE_VERSION, ...f }, null, 2));
   }
 
   /**

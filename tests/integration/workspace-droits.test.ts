@@ -13,13 +13,17 @@ import { TEMP_SUFFIX } from '../../src/backend/util/files';
 import { MANIFEST_FILE } from '../../src/backend/workspace/layout';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
-/** Appels `fs` capturés (options réellement passées) ; `opened` : fd → chemin (attribution des `fsync`). */
+/**
+ * Appels `fs` capturés (options réellement passées) ; `opened` : ouvertures successives [fd, chemin] — un numéro de
+ * descripteur est réutilisé après fermeture (synchronisation du dossier), l'historique attribue donc chaque `fsync`.
+ */
 const calls = vi.hoisted(() => ({
   mkdir: [] as [string, unknown][],
   write: [] as [string, unknown, unknown][],
   chmod: [] as [string, unknown][],
   fsync: [] as [number][],
-  opened: new Map<number, string>(),
+  opened: [] as [number, string][],
+  openMode: new Map<string, unknown>(),
 }));
 
 vi.mock('node:fs', async (orig) => {
@@ -28,7 +32,8 @@ vi.mock('node:fs', async (orig) => {
     ...m,
     openSync: ((p: Parameters<typeof m.openSync>[0], flags?: Parameters<typeof m.openSync>[1], mode?: Parameters<typeof m.openSync>[2]) => {
       const fd = (m.openSync as (path: unknown, f?: unknown, mo?: unknown) => number)(p, flags, mode);
-      calls.opened.set(fd, String(p));
+      calls.opened.push([fd, String(p)]);
+      calls.openMode.set(String(p), mode);
       return fd;
     }) as typeof m.openSync,
     mkdirSync: ((p: Parameters<typeof m.mkdirSync>[0], o?: Parameters<typeof m.mkdirSync>[1]) => {
@@ -60,7 +65,8 @@ beforeEach(() => {
   calls.write.length = 0;
   calls.chmod.length = 0;
   calls.fsync.length = 0;
-  calls.opened.clear();
+  calls.opened.length = 0;
+  calls.openMode.clear();
 });
 
 afterEach(() => {
@@ -83,7 +89,7 @@ describe('création d’espace : droits POSIX et durabilité du manifeste (SEC-D
     expect(mkdirOf(files)).toMatchObject({ mode: 0o700 });
     expect(calls.chmod).toContainEqual([manifest, 0o600]);
     // SEC-D-9 : le manifeste est synchronisé sur le disque avant publication (writeFileAtomic).
-    const fd = [...calls.opened.entries()].find(([, p]) => p === `${manifest}${TEMP_SUFFIX}`)?.[0];
+    const fd = calls.opened.find(([, p]) => p === `${manifest}${TEMP_SUFFIX}`)?.[0];
     expect(fd, 'le manifeste est passé par le temporaire fsync').toBeDefined();
     expect(calls.fsync).toContainEqual([fd]);
 
@@ -95,7 +101,7 @@ describe('création d’espace : droits POSIX et durabilité du manifeste (SEC-D
 });
 
 describe('réglages du poste : écriture privée (SEC-D-8)', () => {
-  it('settings.json : dossier 0o700, temporaire écrit en 0o600 puis renommé', () => {
+  it('settings.json : dossier 0o700, temporaire créé en 0o600, synchronisé sur le disque puis renommé (revue zone 1 m-5)', () => {
     const root = mkdtempSync(join(tmpdir(), 'pos-settings-'));
     dirs.push(root);
     const dir = join(root, 'reglages');
@@ -103,9 +109,12 @@ describe('réglages du poste : écriture privée (SEC-D-8)', () => {
       s.lastWorkspace = '/espaces/un';
     });
     const file = join(dir, 'settings.json');
-    const tmpWrite = calls.write.find(([p]) => p === `${file}.tmp`);
-    expect(tmpWrite?.[2]).toMatchObject({ mode: 0o600 });
-    expect(calls.chmod).toContainEqual([`${file}.tmp`, 0o600]);
+    const tmp = `${file}.tmp-${process.pid}`;
+    expect(calls.openMode.get(tmp)).toBe(0o600);
+    const fd = calls.opened.find(([, p]) => p === tmp)?.[0];
+    expect(fd, 'le temporaire est ouvert par l’écriture durable').toBeDefined();
+    expect(calls.fsync).toContainEqual([fd]);
+    expect(calls.chmod).toContainEqual([tmp, 0o600]);
     const dirMkdir = calls.mkdir.find(([p]) => p === dir)?.[1];
     expect(dirMkdir).toMatchObject({ mode: 0o700 });
     expect(JSON.parse(readFileSync(file, 'utf8')).lastWorkspace).toBe('/espaces/un');

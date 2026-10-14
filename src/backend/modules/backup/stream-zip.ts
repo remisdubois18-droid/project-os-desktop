@@ -19,6 +19,7 @@ import { createReadStream, closeSync, fstatSync, fsyncSync, openSync, readSync, 
 import { pipeline } from 'node:stream/promises';
 import { constants, crc32, createInflateRaw, deflateRawSync } from 'node:zlib';
 import { PosError } from '../../../core/contracts/errors';
+import { READ_NONBLOCK } from '../../util/bounded-file';
 
 const SIG_LOCAL = 0x04034b50;
 const SIG_CENTRAL = 0x02014b50;
@@ -378,7 +379,12 @@ export class FileZipSource implements ZipSource {
     readonly path: string,
     readonly size: number,
   ) {
-    this.fd = openSync(path, 'r');
+    // Rouvert après le contrôle de `open` : même drapeau non bloquant, type revérifié sur ce descripteur (revue zone 1 m-3).
+    this.fd = openSync(path, READ_NONBLOCK);
+    if (!fstatSync(this.fd).isFile()) {
+      closeSync(this.fd);
+      throw new PosError('VALIDATION', 'Le chemin indiqué n’est pas un fichier de sauvegarde.', { path });
+    }
   }
 
   /** Mêmes bornes que `readAt` sur chaque voie de lecture : position/longueur hors du fichier = erreur, jamais d'octets ailleurs (revue CH-90). */
@@ -445,7 +451,7 @@ export class StreamZipReader {
   static open(path: string): StreamZipReader {
     let fd: number;
     try {
-      fd = openSync(path, 'r');
+      fd = openSync(path, READ_NONBLOCK);
     } catch (e) {
       throw new PosError('NOT_FOUND', 'Le fichier de sauvegarde est introuvable ou illisible.', { path, message: e instanceof Error ? e.message : String(e) });
     }

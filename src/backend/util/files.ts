@@ -342,3 +342,46 @@ export function makeWritable(path: string): void {
     /* sans effet */
   }
 }
+
+/**
+ * Fichier privé du poste ou du point (coffre `.posvault`, `vault.json`, protections des codes, réglages, secrets,
+ * jetons du point — revue du 2026-10-14 zone 1 m-5 et m-13) : temporaire `<cible>.tmp-<pid>` **recréé** (un reste
+ * d'écriture interrompue est retiré, jamais réutilisé avec ses anciens droits), ouvert en exclusif avec le mode 0600,
+ * contenu synchronisé sur le disque (`fsync`) avant le renommage, puis le dossier (POSIX) : une coupure ne laisse
+ * jamais une cible vide ou tronquée — l'ancienne version ou la nouvelle, entière. Échec : temporaire retiré, cible
+ * intacte, erreur d'origine relancée.
+ */
+export function writePrivateFileDurable(target: string, content: Uint8Array | string): void {
+  const temp = `${target}.tmp-${process.pid}`;
+  removeQuietly(temp);
+  try {
+    const fd = openSync(temp, 'wx', 0o600);
+    try {
+      writeFileSync(fd, content);
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    chmodSync(temp, 0o600);
+    renameSync(temp, target);
+  } catch (e) {
+    removeQuietly(temp);
+    throw e;
+  }
+  syncDirectory(dirname(target));
+}
+
+/** Synchronise l'entrée de répertoire après un renommage (POSIX) ; sans effet sous Windows ou si le système le refuse. */
+function syncDirectory(dir: string): void {
+  if (process.platform === 'win32') return;
+  try {
+    const fd = openSync(dir, 'r');
+    try {
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+  } catch {
+    /* système de fichiers sans synchronisation de répertoire : le contenu, lui, est déjà sur le disque */
+  }
+}

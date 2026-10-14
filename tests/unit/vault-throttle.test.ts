@@ -10,13 +10,13 @@
  * par `lock()` ni par `forget` puis redéclaration ; il disparaît au redémarrage — la vraie défense
  * reste scrypt et un mot de passe robuste (attaque réelle hors-ligne, documentée).
  */
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { PosError } from '../../src/core/contracts/errors';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import { AppVaultSecretStore, VaultManager } from '../../src/backend/app/vault';
+import { AppVaultSecretStore, VaultManager, normalizeThrottlePath } from '../../src/backend/app/vault';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -177,5 +177,27 @@ describe('temporisation du déverrouillage (CH-95)', () => {
     t.now += 2000;
     mgr.unlock({ password: PW });
     expect(mgr.status().status).toBe('app-vault-unlocked');
+  });
+});
+
+describe('temporisation : le même coffre sous un autre libellé garde son compteur (revue du 2026-10-14 zone 1 m-1)', () => {
+  it.skipIf(process.platform === 'win32')('alias par lien symbolique : la fenêtre ouverte sur le chemin réel s’applique à l’alias', () => {
+    const t = { now: 0 };
+    const d = dir();
+    const real = join(d, 'coffre.posvault');
+    const store = vaultAt(real, t);
+    expect(() => store.unlock('mauvais-mot-de-passe')).toThrow(authError); // fenêtre de 500 ms ouverte
+    const alias = join(d, 'alias.posvault');
+    symlinkSync(real, alias);
+    const viaAlias = new AppVaultSecretStore(alias, { now: () => t.now });
+    const e = grab(() => viaAlias.unlock(PW));
+    expect((e as Error).message).toMatch(waitError);
+    expect(retryAfterMs(e)).toBe(500);
+  });
+
+  it('Windows : préfixe `\\\\?\\` retiré et casse repliée ; POSIX : libellé inchangé (casse significative)', () => {
+    expect(normalizeThrottlePath('\\\\?\\C:\\Users\\Essai\\S.posvault', 'win32')).toBe('c:\\users\\essai\\s.posvault');
+    expect(normalizeThrottlePath('C:\\Users\\Essai\\S.posvault', 'win32')).toBe(normalizeThrottlePath('c:\\users\\ESSAI\\s.POSVAULT', 'win32'));
+    expect(normalizeThrottlePath('/home/essai/S.posvault', 'linux')).toBe('/home/essai/S.posvault');
   });
 });
