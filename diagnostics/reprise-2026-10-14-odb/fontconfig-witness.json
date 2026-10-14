@@ -1,0 +1,78 @@
+{
+  "schema": "project-os-odb-fixture-fontconfig-witness/1",
+  "status": "PASSED_COMPONENT_WITNESS_ONLY",
+  "node": "v22.16.0",
+  "platform": "linux",
+  "corpus": "synthetic-prepared-runtime-containing-one-real-OpenSymbol-font",
+  "selected": [
+    {
+      "profile": "data",
+      "files": 1,
+      "symbolicLinksNotFollowed": 0,
+      "bytes": 208872,
+      "inventorySha256": "73b7e501a4d548619e8e9b57464aea87361d7a1cfd7af6934f4e1502e82b437e",
+      "hashMilliseconds": [
+        1.672,
+        1.629,
+        0.723
+      ],
+      "medianHashMilliseconds": 1.629,
+      "coverage": [
+        {
+          "name": "japanese-day",
+          "codepoint": "65e5",
+          "matchingFaces": 0
+        },
+        {
+          "name": "chinese-test",
+          "codepoint": "6d4b",
+          "matchingFaces": 0
+        },
+        {
+          "name": "grinning-face",
+          "codepoint": "1f600",
+          "matchingFaces": 0
+        }
+      ]
+    },
+    {
+      "profile": "desktop",
+      "files": 2582,
+      "symbolicLinksNotFollowed": 179,
+      "bytes": 832936339,
+      "inventorySha256": "c71ca665bb2bb56f0ecccdf297990c7c74d768ea4580dbcf8b17c0113ea614be",
+      "hashMilliseconds": [
+        7749.029,
+        2312.322,
+        3749.967
+      ],
+      "medianHashMilliseconds": 3749.967,
+      "coverage": [
+        {
+          "name": "japanese-day",
+          "codepoint": "65e5",
+          "matchingFaces": 55
+        },
+        {
+          "name": "chinese-test",
+          "codepoint": "6d4b",
+          "matchingFaces": 36
+        },
+        {
+          "name": "grinning-face",
+          "codepoint": "1f600",
+          "matchingFaces": 9
+        }
+      ]
+    }
+  ],
+  "byteRatioDesktopToData": 3987.78,
+  "fontconfigExecuted": true,
+  "databaseEnginesExecuted": false,
+  "electronExecuted": false,
+  "bubblewrapExecuted": false,
+  "productNonRegressionExecuted": false,
+  "historicalTimeoutResolved": false,
+  "measurementScope": "regular files and link text only, links not followed; coverage limited to targets within the selected directory; not a product validation or end-to-end timing",
+  "fontBytesIncludedInDelivery": false
+}

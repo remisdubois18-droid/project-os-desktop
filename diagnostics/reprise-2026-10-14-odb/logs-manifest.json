@@ -1,0 +1,54 @@
+{
+  "baseline-final-tests.tap": {
+    "bytes": 13933,
+    "sha256": "82fc4e9f1f08eb92e802ea6a020fe1e1eb037a4b47225f6963c3198088065781"
+  },
+  "baseline-fontconfig.json": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "baseline-fontconfig.stderr": {
+    "bytes": 420,
+    "sha256": "df0d5b12cd955c81b3f0bdec8f500dc52af4fee106fb5c54c24d1f148cba6a44"
+  },
+  "baseline-tests.tap": {
+    "bytes": 13921,
+    "sha256": "3f73e2f5d024fd6be132e6ee8508c0e0857cc20902f14c4ecafda1dacce6a0cf"
+  },
+  "candidate-tests.tap": {
+    "bytes": 6074,
+    "sha256": "981eccb88667cd20a1d7d6db0eebb34c053de7e5adea37853b6f62e0cfad47d7"
+  },
+  "clean-room-attempt-2.tap": {
+    "bytes": 6072,
+    "sha256": "f2f357869e0c020b6f4aa60954766f724acd523e0615b3b483e1654ee206be6d"
+  },
+  "clean-room-attempt-3.tap": {
+    "bytes": 6074,
+    "sha256": "f61365f0cd05f6ddccba4ea9c106c4a85ff94762a382017bad5fb564c3a16baf"
+  },
+  "clean-room-attempt-4.tap": {
+    "bytes": 6077,
+    "sha256": "9978c2d5b458118ca5c6160d74589eff4557516213e3a46584d6804a6e931fa8"
+  },
+  "clean-room-tests.tap": {
+    "bytes": 469,
+    "sha256": "8f5bd23d1051d2886cb644012c85fe2179cbb1280e2f430dc6c63c472c78c60a"
+  },
+  "final-tests.tap": {
+    "bytes": 6066,
+    "sha256": "9f814d4bee953ead1bd120131ae54d18744fd7177455ef26652e795e56acee4b"
+  },
+  "fontconfig-witness.json": {
+    "bytes": 2147,
+    "sha256": "6e5be28f39d7b278af616dfcc18a62f0be86d1d891a0960316ee98107a127b5d"
+  },
+  "fontconfig-witness.stderr": {
+    "bytes": 280,
+    "sha256": "c91c522d0e0ddd3221f2a313254b74d59e692476ee6f6a460163cd256d37d557"
+  },
+  "witness-first-attempt.stderr": {
+    "bytes": 848,
+    "sha256": "ea81a62495a5bae64d9ad1b33bcc40c2b7fcc6e07badb48d28e33fb2efa208c8"
+  }
+}
