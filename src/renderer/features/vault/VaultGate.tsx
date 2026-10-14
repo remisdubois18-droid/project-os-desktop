@@ -3,6 +3,8 @@
  * l'espace. Deux rôles :
  * - bannière persistante quand le coffre demande attention (applicatif verrouillé, aucun coffre,
  *   risque « sans coffre » accepté) — jamais masquée silencieusement : le risque accepté reste visible ;
+ * - bannière des droits NTFS du dossier des réglages non durcis au lancement (`storageWarnings`, CH-102,
+ *   revue du 2026-10-14 zone 1 M-3) : masquable par l'utilisateur jusqu'au lancement suivant seulement ;
  * - déverrouillage paresseux : une opération de secret rendant `details.vaultLocked` ouvre la modale
  *   de mot de passe (`onVaultUnlockRequest` dans `api/client.ts`), puis l'appel est rejoué.
  */
@@ -23,6 +25,7 @@ export function VaultGate() {
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [storageDismissed, setStorageDismissed] = useState(false);
   const pendingRef = useRef<PendingUnlock | null>(null);
   pendingRef.current = pending;
 
@@ -74,6 +77,7 @@ export function VaultGate() {
   };
 
   const s = status?.status;
+  const storageWarnings = !loading && !storageDismissed ? (status?.storageWarnings ?? []) : [];
   const showBanner = !loading && status !== null && (s === 'app-vault-locked' || s === 'none' || s === 'risk-accepted' || (s !== 'os-keyring' && status.vaultPath !== null && !status.vaultExists));
 
   return (
@@ -125,6 +129,21 @@ export function VaultGate() {
               </Button>
             </>
           )}
+        </div>
+      )}
+
+      {storageWarnings.length > 0 && (
+        <div className="banner banner-warning storage-acl-banner" role="note">
+          <strong>Droits du dossier des réglages non durcis.</strong> Les secrets et réglages de ce poste ne sont protégés que par
+          l’emplacement de leur dossier :
+          <ul>
+            {storageWarnings.map((m) => (
+              <li key={m}>{m}</li>
+            ))}
+          </ul>
+          <Button size="sm" variant="ghost" onClick={() => setStorageDismissed(true)}>
+            Masquer jusqu’au prochain lancement
+          </Button>
         </div>
       )}
 

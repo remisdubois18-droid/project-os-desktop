@@ -72,6 +72,30 @@ describe('coffre du poste : états et opérations vault.*', () => {
     await expect(app.call('vault.acceptRisk')).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 
+  it('droits NTFS des réglages non durcis au lancement : rendus par vault.status, absents sinon (CH-102, revue zone 1 M-3)', async () => {
+    const r = root();
+    const settingsDir = join(r, 'reglages-acl');
+    const warning = `Le durcissement des droits NTFS de « ${settingsDir} » a échoué : accès refusé.`;
+    const app = new BackendApp({
+      settingsDir,
+      appName: 'Project OS',
+      appVersion: '0.0.0-test',
+      platform: process.platform,
+      desktop: false,
+      defaultWorkspacesDir: join(r, 'espaces'),
+      defaultUserName: 'Testeur',
+      modules: BACKEND_MODULES,
+      vault: new VaultManager({ settingsDir, osStore: new MemorySecretStore(), storageWarnings: [warning] }),
+    });
+    apps.push(app);
+    expect((await app.call('vault.status')).storageWarnings).toEqual([warning]);
+    // Chaque opération du coffre rend le même état : la bannière ne disparaît pas après un geste sur le coffre.
+    await expect(app.call('vault.acceptRisk')).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect((await app.call('vault.status')).storageWarnings).toEqual([warning]);
+    const { app: clean } = makeApp(r, 'sans-anomalie', { osStore: new MemorySecretStore() });
+    expect(await clean.call('vault.status')).not.toHaveProperty('storageWarnings');
+  });
+
   it('aucun coffre : statut none, écritures de secrets refusées, puis acceptation tracée en vigueur', async () => {
     const r = root();
     const { app } = makeApp(r, 'p1', { osStore: refusedSecrets() });

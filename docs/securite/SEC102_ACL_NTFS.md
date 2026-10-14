@@ -23,7 +23,12 @@ Forme SDDL vérifiée sur la machine de recette (Windows 11, NTFS) :
 - fichier : `D:P(A;;FA;;;SY)(A;;FA;;;S-1-5-21-…)`.
 
 - **Le compte est accordé par SID** (`whoami /user`), jamais par nom : un compte renommé, de domaine
-  ou Microsoft garde son accès ; les SID sont stables, les noms non.
+  ou Microsoft garde son accès ; les SID sont stables, les noms non. Le SID est la **dernière colonne**
+  de la ligne du compte, toute autorité bien formée acceptée : compte local ou de domaine
+  (`S-1-5-21-…`) **et compte Entra ID / Azure AD (`S-1-12-1-…`)** — correctif du 2026-10-14 (revue
+  zone 1 M-3) : l'ancienne lecture `S-1-5-…` seule laissait ces postes sans aucun durcissement.
+  Vérifié sur sorties reconstituées (`tests/unit/acl-ntfs.test.ts`) ; **non vérifié sur un vrai
+  poste Entra ID** (point ouvert : machine de recette du propriétaire).
 - **SYSTEM (`S-1-5-18`)** est accordé : il couvre les outils légitimes qui tournent en service —
   antivirus, indexation Windows Search, clichés VSS. Ils **ne sont pas exclus** et restent
   fonctionnels : pas d'exclusion à déclarer.
@@ -61,7 +66,11 @@ Forme SDDL vérifiée sur la machine de recette (Windows 11, NTFS) :
     qu'une fois par processus et par cible ;
   - poste : `[securite]` sur la console du processus principal pour tout résultat autre que
     `applied`/`skipped` (volume sans ACL, `icacls` ou `whoami` indisponible, échec lisible avec la
-    queue de la sortie de la commande).
+    queue de la sortie de la commande), **et** bannière de l'interface « Droits du dossier des
+    réglages non durcis » (`vault.status.storageWarnings`, masquable jusqu'au lancement suivant
+    seulement — revue du 2026-10-14 zone 1 M-3 : la console seule était invisible dans l'application
+    installée). Câblage prouvé par `tests/e2e/vault.spec.ts` (aiguillage de développement
+    `PROJECT_OS_SIMULATE_ACL_FAILURE`, ignoré en empaqueté).
 - **Marqueur `.project-os-acl`** à la racine d'un dossier durci (`{v, directory, sid, at}`) : lie le
   durcissement au chemin **et** au compte ; saute le rattrapage tant que ni l'un ni l'autre ne change.
   Propre au poste : jamais exporté — hors `files/` pour les `.posbackup` (les archives ne contiennent

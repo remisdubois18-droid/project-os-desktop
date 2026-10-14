@@ -23,6 +23,8 @@ import {
   hardenDirectory,
   hardenFile,
   hardenStationStorage,
+  isWellFormedSid,
+  parseWhoamiUserSid,
   readAclMarker,
   volumeDriveLetter,
   volumeFileSystem,
@@ -57,7 +59,7 @@ const aces = (sddl: string) => sddl.match(/\([A-Z];[^()]*\)/g) ?? [];
 
 describe.skipIf(!WIN)('acl.ts — icacls réel sous Windows (CH-102, SEC-D-5)', () => {
   it('currentUserSid : SID du compte courant (whoami)', () => {
-    expect(currentUserSid()).toMatch(/^S-1-5-\d+(?:-\d+)+$/);
+    expect(isWellFormedSid(currentUserSid() ?? '')).toBe(true);
   });
 
   it('volumeDriveLetter : lettre du volume ; UNC indéterminable', () => {
@@ -179,6 +181,35 @@ describe.skipIf(!WIN)('acl.ts — icacls réel sous Windows (CH-102, SEC-D-5)', 
 });
 
 describe('acl.ts — décisions pures (toute plateforme)', () => {
+  // Sorties `whoami /user` reconstituées (comptes fictifs) : tableau Windows, en français et en anglais.
+  const whoami = (name: string, sid: string, fr = true) =>
+    fr
+      ? `\r\nINFORMATIONS SUR L'UTILISATEUR\r\n------------------------------\r\n\r\nNom d'utilisateur        SID\r\n======================== =============================================\r\n${name} ${sid}\r\n`
+      : `\nUSER INFORMATION\n----------------\n\nUser Name        SID\n================ ==============================================\n${name} ${sid}\n`;
+
+  it('parseWhoamiUserSid : compte local ou de domaine (S-1-5-21-…) et compte Entra ID (S-1-12-1-…) — revue zone 1 M-3', () => {
+    expect(parseWhoamiUserSid(whoami('poste-07\\utilisateur.test', 'S-1-5-21-1111111111-2222222222-3333333333-1001'))).toBe('S-1-5-21-1111111111-2222222222-3333333333-1001');
+    expect(parseWhoamiUserSid(whoami('azuread\\camille.essai', 'S-1-12-1-1234567890-1234567890-1234567890-1234567890', false))).toBe('S-1-12-1-1234567890-1234567890-1234567890-1234567890');
+    // Nom avec espaces et chiffres : seule la dernière colonne est lue, jamais un fragment du nom.
+    expect(parseWhoamiUserSid(whoami('poste 07\\essai S-1-5-21 2024', 'S-1-5-21-10-20-30-500'))).toBe('S-1-5-21-10-20-30-500');
+    // Forme CSV (`/fo csv`) : guillemets retirés.
+    expect(parseWhoamiUserSid('"azuread\\camille.essai","S-1-12-1-1-2-3-4"\r\n')).toBe('S-1-12-1-1-2-3-4');
+  });
+
+  it('parseWhoamiUserSid : aucune ligne terminée par un SID bien formé → null (le durcissement se refuse)', () => {
+    expect(parseWhoamiUserSid('')).toBeNull();
+    expect(parseWhoamiUserSid('ERREUR : option non valide « /user ».')).toBeNull();
+    expect(parseWhoamiUserSid(whoami('poste\\x', 'S-1-5'))).toBeNull();
+    expect(parseWhoamiUserSid(whoami('poste\\x', 'S-2-5-21-1'))).toBeNull();
+  });
+
+  it('isWellFormedSid : révision 1, autorité ≤ 2^48 − 1, 1 à 15 sous-autorités ≤ 2^32 − 1', () => {
+    for (const ok of ['S-1-5-18', 'S-1-5-21-1-2-3-1001', 'S-1-12-1-4294967295-1-2-3', 'S-1-281474976710655-1']) expect(isWellFormedSid(ok)).toBe(true);
+    for (const bad of ['S-1-5', 'S-1-5-', 'S-1-5-4294967296', 'S-1-281474976710656-1', `S-1-5${'-1'.repeat(16)}`, 's-1-5-18', 'S-1-5-18 ', 'S-1-5-21-a']) {
+      expect(isWellFormedSid(bad)).toBe(false);
+    }
+  });
+
   it('aclSupportedFileSystem : NTFS/ReFS durcissables ; FAT/exFAT/UDF non ; inconnu : tentative', () => {
     expect(aclSupportedFileSystem('NTFS')).toBe(true);
     expect(aclSupportedFileSystem('ReFS')).toBe(true);

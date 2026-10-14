@@ -37,7 +37,7 @@ app.commandLine.appendSwitch('lang', 'fr');
 
 // Aiguillages de développement présents mais ignorés en empaqueté : relevés, jamais honorés (SEC-A-1).
 if (app.isPackaged) {
-  const ignored = ['PROJECT_OS_DEV_URL', 'PROJECT_OS_USER_DATA', 'PROJECT_OS_WORKSPACES_DIR'].filter((v) => process.env[v]);
+  const ignored = ['PROJECT_OS_DEV_URL', 'PROJECT_OS_USER_DATA', 'PROJECT_OS_WORKSPACES_DIR', 'PROJECT_OS_SIMULATE_ACL_FAILURE'].filter((v) => process.env[v]);
   if (ignored.length > 0) console.warn(`[securite] variables de développement ignorées en mode empaqueté : ${ignored.join(', ')}.`);
 }
 
@@ -208,9 +208,18 @@ if (!app.requestSingleInstanceLock()) {
     // SEC-D-5 (CH-102) : durcissement NTFS du dossier des réglages du poste **avant** la construction du
     // backend — `secrets.json`, `*.posvault`, `vault.json`, jetons et l'état initial des points héritent les
     // deux ACE (compte courant + SYSTEM) ; un coffre `.posvault` déclaré hors du dossier est durci à part.
-    // Jamais bloquant (le lancement ne casse pas), jamais silencieux : toute anomalie est affichée.
+    // Jamais bloquant (le lancement ne casse pas), jamais silencieux : toute anomalie est affichée sur la
+    // console et rendue par `vault.status` (bannière de l'interface, revue du 2026-10-14 zone 1 M-3).
+    const storageWarnings: string[] = [];
     for (const r of hardenStationStorage(app.getPath('userData'))) {
-      if (r.kind !== 'applied' && r.kind !== 'skipped') console.warn(`[securite] ${aclStatusMessage(r.path, r)}`);
+      if (r.kind === 'applied' || r.kind === 'skipped') continue;
+      storageWarnings.push(aclStatusMessage(r.path, r));
+      console.warn(`[securite] ${aclStatusMessage(r.path, r)}`);
+    }
+    // Aiguillage de développement (ignoré en empaqueté) : `PROJECT_OS_SIMULATE_ACL_FAILURE=1` simule un durcissement
+    // refusé, pour rejouer la bannière hors Windows (e2e `vault.spec.ts`).
+    if (!app.isPackaged && process.env.PROJECT_OS_SIMULATE_ACL_FAILURE === '1') {
+      storageWarnings.push(aclStatusMessage(app.getPath('userData'), { kind: 'failed', reason: 'échec simulé (aiguillage de développement)' }));
     }
     const keyringStore = new FileSecretStore(join(app.getPath('userData'), 'secrets.json'), safeStorageCipher(safeStorage, process.platform));
     backend = new BackendApp({
@@ -233,6 +242,7 @@ if (!app.requestSingleInstanceLock()) {
         settingsDir: app.getPath('userData'),
         osStore: !app.isPackaged && process.env.PROJECT_OS_NO_KEYRING === '1' ? refusedSecrets() : keyringStore,
         legacyStore: keyringStore,
+        storageWarnings,
       }),
       // Impression en PDF des documents produits en HTML (L-17) : fenêtre cachée sur une session dédiée, sans réseau.
       printer: new ElectronHtmlPrinter(),
