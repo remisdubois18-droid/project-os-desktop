@@ -367,7 +367,7 @@ function* createSteps(input: CreateArchiveInput, ctl?: RunControl): Generator<vo
       //    Chiffrée, l'archive est relue **en la déchiffrant** : la même chose que ce qu'une
       //    restauration fera (blocs authentifiés), jamais une comparaison du ZIP en clair absent.
       const reread = enc
-        ? StreamZipReader.fromSource(zipPath, PosencReader.openSync(zipPath, { password: input.encryption!.password }))
+        ? StreamZipReader.fromSource(zipPath, PosencReader.openSync(zipPath, { derivedKey: enc.derivedKey() }))
         : StreamZipReader.open(zipPath);
       try {
         if (reread.entries.length !== writer.written.length) throw new Error('relecture : nombre d’entrées incohérent');
