@@ -100,8 +100,8 @@ Réponse du propriétaire : « 1B, 2B, 3B, 4C, 5C, 6A+B, 7A, 8C, 9A, 10A, 11A, 1
 
 1. (1B) Jetons sans échéance : date limite à 90 jours — fait, `89fc01a7`.
 2. (2B) Valeur égale au nom de compte (audit S1) : remplacée par une valeur fictive, historique non réécrit — fait,
-   `ca9fede8`, puis son nom court 8.3 (`81643bf6`). Reste dans la pointe publiée de `claude/recette-windows`
-   (journal de recette) : à décider par le propriétaire.
+   `ca9fede8`, puis son nom court 8.3 (`81643bf6`) et un second nom de dossier de profil (douze lignes de documents
+   Devin). Pointe de `claude/recette-windows` corrigée (`c7bcfa4b`) ; historique non réécrit.
 3. (3B) Fusibles Electron — fait, `52f7acea`. (4C) KDF N = 2^17 — fait, `1f3ed12a`, `641c5bed`.
 4. (5C) Recette de nuit : non réinstallée ; lancement à la demande seulement. Aucune tâche n'a été relancée.
 5. (6A+B) Qualification Windows : GitHub Actions Windows pour les essais automatiques, machine virtuelle Windows 11
