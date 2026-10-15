@@ -23,7 +23,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BackendApp } from '../app/backend-app';
 import { PosError } from '../../core/contracts/errors';
-import { newId } from '../../core/domain/ids';
+import { newId, UUID_PATTERN } from '../../core/domain/ids';
 import { analyzeDelete, CONTENT_GONE_STATUS, CONTENT_MAX_BYTES, POS_DELIVERIES_HEADER, TOKEN_CLOCK_TOLERANCE_MS, TOKEN_ROTATE_GRACE_MS, analyzeTransition, analyzeUpdate, CONFLICT_KIND_LABELS, contentKeySchema, leaveRequestSchema, parseHlc, PULL_TARGET_BYTES, sameValue, registerRequestSchema, SYNC_CAP_COPIES_ACK, SYNC_CAP_LINK_END, SYNC_CAP_PARTIAL_V2, type ConflictDetail, type CopyDocument, type ItemSnapshot, type LinkEndDocument, type PartialItemDocument, type PartialProjectDocument, type UpdateAnalysis, pushRequestSchema, tokenRequestSchema, type PullResponse, type PullResponseV2, type PushOutcome, type PushResponse, type RegisterResponse, type RotateTokenResponse, type RowScope, type SyncOperation } from '../../core/sync';
 import type { ProjectReach } from '../../core/contracts/api/access';
 import type { HistoryEvent } from '../../core/contracts/entities';
@@ -1216,10 +1216,53 @@ export class PointAuthority implements SyncAuthority {
       }
       if (!found) {
         const remembered = this.db.get<{ scope: string }>('SELECT scope FROM sync_entity_scope WHERE entity_id = ?', id);
-        if (remembered && !entityScopeServes(JSON.parse(remembered.scope) as EntityScopeMemory, view)) return false;
+        if (remembered) {
+          if (!entityScopeServes(JSON.parse(remembered.scope) as EntityScopeMemory, view)) return false;
+          continue;
+        }
+        // Objet disparu sans mémoire (suppression antérieure à `sync.0012`) : portée de l'opération qui l'a créé.
+        const created = this.creationOpScopes(id, tables, cache, new Set());
+        if (created === null) return false;
+        if (created && !created.every((s) => s.kind === 'workspace' || (s.kind === 'account' ? s.accountId === view.accountId : view.readableProjects.has(s.projectId)))) return false;
       }
     }
     return true;
+  }
+
+  /** Mémo des portées d'opérations de création, par tirage (`ViaCache` neuf à chaque tirage). */
+  private creationScopeMemo = new WeakMap<ViaCache, { memoryFrom: string | null; byId: Map<string, RowScope[] | null | undefined> }>();
+
+  /**
+   * Portées d'un objet **disparu sans mémoire de portée** (suppression franche antérieure à `sync.0012`), retrouvées
+   * par l'opération du journal du point qui l'a créé (`createdIds`) — décision 8C du propriétaire, 2026-10-15 (revue
+   * du 2026-10-14 zone 2 m8 : une telle opération partait à tous les comptes). `undefined` : aucune opération de
+   * création connue (objet de l'état initial, ou chaîne qui n'est pas un identifiant) — comportement inchangé.
+   * Seuls les identifiants de forme UUID sont cherchés ; `visited` coupe les boucles (une création se désigne).
+   *
+   * Seules les créations **reçues avant `sync.0012`** sont cherchées : depuis cette migration, le rejeu garde la
+   * portée de tout objet à portée déclarée (`rememberEntityScopes`) ; un objet créé ensuite et disparu sans mémoire
+   * n'était pas un objet de projet (contenus et partages retirés, par exemple), et son opération reste servie à tous
+   * — un retrait doit atteindre chaque poste qui détient une copie.
+   */
+  private creationOpScopes(id: string, tables: Map<string, { scope: TableScope; key: string }>, cache: ViaCache, visited: ReadonlySet<string>): RowScope[] | null | undefined {
+    if (!UUID_PATTERN.test(id) || visited.has(id)) return undefined;
+    let memo = this.creationScopeMemo.get(cache);
+    if (!memo) {
+      const applied = this.db.get<{ applied_at: string }>(`SELECT applied_at FROM _migrations WHERE id = 'sync.0012_entity_scope'`);
+      this.creationScopeMemo.set(cache, (memo = { memoryFrom: applied?.applied_at ?? null, byId: new Map() }));
+    }
+    if (memo.byId.has(id)) return memo.byId.get(id);
+    let result: RowScope[] | null | undefined;
+    const before = memo.memoryFrom === null ? '' : ' AND received_at < ?';
+    const args = memo.memoryFrom === null ? [id] : [id, memo.memoryFrom];
+    for (const r of this.db.all<{ op: string; entities: string | null }>(`SELECT op, entities FROM sync_authority_log WHERE status = 'applied' AND instr(op, ?) > 0${before} ORDER BY seq LIMIT 50`, ...args)) {
+      const op = JSON.parse(r.op) as SyncOperation;
+      if (!(op.createdIds ?? []).includes(id)) continue;
+      result = this.opScopes(op, r.entities, tables, cache, new Set([...visited, id]));
+      break;
+    }
+    memo.byId.set(id, result);
+    return result;
   }
 
   /**
@@ -1229,7 +1272,7 @@ export class PointAuthority implements SyncAuthority {
    * n'est remise à personne (« origine seule », « sans compte ») — l'opération entière est retenue. Une opération
    * sans objet à portée déclarée porte `[{ kind: 'workspace' }]` : servie à tous.
    */
-  private opScopes(op: SyncOperation, entitiesJson: string | null, tables: Map<string, { scope: TableScope; key: string }>, cache: ViaCache): RowScope[] | null {
+  private opScopes(op: SyncOperation, entitiesJson: string | null, tables: Map<string, { scope: TableScope; key: string }>, cache: ViaCache, visited: ReadonlySet<string> = new Set()): RowScope[] | null {
     const out: RowScope[] = [];
     const seen = new Set<string>();
     const push = (s: RowScope): void => {
@@ -1261,6 +1304,14 @@ export class PointAuthority implements SyncAuthority {
         touched = true;
         for (const p of memory.projects ?? []) push({ kind: 'project', projectId: p });
         for (const a of memory.accounts ?? []) push({ kind: 'account', accountId: a });
+        continue;
+      }
+      // Objet disparu sans mémoire (suppression antérieure à `sync.0012`, décision 8C) : portée de sa création.
+      const created = this.creationOpScopes(id, tables, cache, visited);
+      if (created === null) return null;
+      if (created !== undefined) {
+        touched = true;
+        for (const sc of created) push(sc);
       }
     }
     if (!touched) push({ kind: 'workspace' });
