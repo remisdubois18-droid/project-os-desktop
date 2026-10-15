@@ -155,6 +155,42 @@ export function inspectUnpacked(dir, prints) {
   const win = readdirSync(dir).some((n) => n.toLowerCase().endsWith('.exe'));
   problems.push(...inspectExtraResources(dir, { win, required: win || basename(dir).endsWith('-unpacked') }));
   problems.push(...inspectAccessComponent(join(dir, 'resources', 'access')));
+  problems.push(...inspectFuses(dir, basename(dir).endsWith('-unpacked')));
+  return problems;
+}
+
+/**
+ * Fusibles Electron attendus dans l'exécutable du paquet (décision 3B du 2026-10-15, `electron-builder.yml`) :
+ * [nom, position dans le fil V1, état]. « 1 » : actif, « 0 » : coupé. Les autres fusibles ne sont pas contrôlés.
+ */
+export const EXPECTED_FUSES = Object.freeze([
+  ['RunAsNode', 0, '1'],
+  ['EnableNodeOptionsEnvironmentVariable', 2, '0'],
+  ['EnableNodeCliInspectArguments', 3, '1'],
+  ['OnlyLoadAppFromAsar', 5, '1'],
+]);
+const FUSE_SENTINEL = Buffer.from('dL7pKGdnNz796PbbjQWNKmHXBZaB9tsX', 'latin1');
+
+/**
+ * Lit le fil de fusibles de l'exécutable (`Project OS.exe` sous Windows ; nom de l'exécutable Linux sinon) et le
+ * compare à `EXPECTED_FUSES`. `required` (dossier `*-unpacked` réel) : exécutable ou fil absents refusent le paquet ;
+ * sinon (dossier d'essai) un exécutable sans fil n'est pas contrôlé.
+ */
+export function inspectFuses(dir, required = false) {
+  const win = readdirSync(dir).some((n) => n.toLowerCase().endsWith('.exe'));
+  const exe = (win ? ['Project OS.exe'] : ['project-os-desktop', 'project-os', 'Project OS']).map((n) => join(dir, n)).find((p) => existsSync(p));
+  if (!exe) return required ? ['Fusibles : exécutable de l’application introuvable dans le paquet.'] : [];
+  const bytes = readFileSync(exe);
+  const at = bytes.indexOf(FUSE_SENTINEL);
+  if (at < 0) return required ? ['Fusibles : fil de fusibles introuvable dans l’exécutable (Electron 12 ou plus attendu).'] : [];
+  const wire = at + FUSE_SENTINEL.length;
+  if (bytes[wire] !== 1) return [`Fusibles : version de fil ${bytes[wire]} inconnue (1 attendue).`];
+  const length = bytes[wire + 1];
+  const problems = [];
+  for (const [name, index, expected] of EXPECTED_FUSES) {
+    const actual = index < length ? String.fromCharCode(bytes[wire + 2 + index]) : 'absent';
+    if (actual !== expected) problems.push(`Fusibles : ${name} vaut « ${actual} », « ${expected} » attendu (electron-builder.yml, electronFuses).`);
+  }
   return problems;
 }
 
