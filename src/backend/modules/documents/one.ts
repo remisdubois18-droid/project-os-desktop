@@ -13,6 +13,7 @@ import { appIsPackaged } from '../../app/packaged';
 import { readBoundedFile } from '../../util/bounded-file';
 import { runExternal } from '../../util/external-process';
 import { sha256 } from '../../util/hash';
+import { buildOneIsolationPlan, isSandboxSetupFailure, locateOneSandbox, type OneSandboxMode, type OneSandboxRuntime } from '../../util/one-isolation';
 import type { PreparedPieceContent } from './service';
 
 /** Injecté au build depuis les composants préparés ; absent seulement dans les essais TypeScript directs. */
@@ -129,30 +130,41 @@ function loadComponent(verification?: OneReaderVerification): Component {
   }
 }
 
-/** Pas d'environnement utilisateur/secrets/proxy/chargeur dynamique dans le processus de lecture. */
-function environment(directory: string): NodeJS.ProcessEnv {
-  return { LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8', TMPDIR: directory };
+/**
+ * Confinement du système exigé (revue du 2026-10-14, zone 4 ; décision 11A du propriétaire, 2026-10-15) : chaque appel
+ * du lecteur passe par le profil Bubblewrap de `one-isolation.ts`, sans environnement utilisateur, sans fichier ni réseau.
+ * Aucun repli sans confinement : sans Bubblewrap utilisable, le lecteur est indisponible, comme le lecteur ODB.
+ */
+function sandboxRuntime(): OneSandboxRuntime {
+  return locateOneSandbox() ?? componentFailure('SANDBOX_UNAVAILABLE', 'Le lecteur OneNote ne s’exécute que confiné : Bubblewrap (/usr/bin/bwrap, paquet « bubblewrap ») est absent de ce poste ou n’appartient pas au système. Installez-le puis réessayez ; aucun import n’est effectué.');
 }
 
-async function withComponent<T>(component: Component, fn: (executable: string, directory: string) => Promise<T>): Promise<T> {
+async function withComponent<T>(component: Component, fn: (sandbox: OneSandboxRuntime, executable: string, directory: string) => Promise<T>): Promise<T> {
+  const sandbox = sandboxRuntime();
   const directory = mkdtempSync(join(tmpdir(), 'project-os-one-'));
   try {
     chmodSync(directory, 0o700);
     const executable = join(directory, 'project-os-one');
     writeFileSync(executable, component.binary, { flag: 'wx', mode: 0o500 });
     if (sha256(readBoundedFile(executable, component.binary.length, 'Le lecteur OneNote privé', ordinary)) !== component.identity.binarySha256) return componentFailure('COMPONENT_INVALID', 'La copie privée du lecteur OneNote a changé. Relancez l’opération.');
-    return await fn(executable, directory);
+    return await fn(sandbox, executable, directory);
   } finally { rmSync(directory, { recursive: true, force: true }); }
 }
 
-async function command(executable: string, directory: string, mode: '--capabilities' | '--read-section', bytes?: Buffer) {
+async function command(sandbox: OneSandboxRuntime, executable: string, directory: string, mode: OneSandboxMode, bytes?: Buffer) {
+  let plan: ReturnType<typeof buildOneIsolationPlan>;
   try {
-    return await runExternal({
-      executable, args: [mode], cwd: directory, env: environment(directory), timeoutMs: ONE_LIMITS.timeoutMs,
-      maxStdoutBytes: ONE_LIMITS.outputBytes, maxStderrBytes: ONE_LIMITS.stderrBytes,
+    plan = buildOneIsolationPlan(sandbox, executable, mode, {
+      timeoutMs: ONE_LIMITS.timeoutMs, maxStdoutBytes: ONE_LIMITS.outputBytes, maxStderrBytes: ONE_LIMITS.stderrBytes,
       ...(bytes ? { stdinBytes: bytes, maxStdinBytes: MAX_ONE_INPUT_BYTES } : {}),
     });
-  } catch { return componentFailure('COMPONENT_INVALID', 'Le lecteur OneNote ne peut pas démarrer sur ce poste. Aucun document n’a été créé.'); }
+  } catch { return componentFailure('SANDBOX_UNAVAILABLE', 'Le profil de confinement du lecteur OneNote est incohérent sur ce poste. Aucun import n’est effectué.'); }
+  let run: Awaited<ReturnType<typeof runExternal>>;
+  try { run = await runExternal({ ...plan, cwd: directory }); }
+  catch { return componentFailure('COMPONENT_INVALID', 'Le lecteur OneNote ne peut pas démarrer sur ce poste. Aucun document n’a été créé.'); }
+  // Refus de Bubblewrap lui-même (espaces de noms utilisateur interdits par le système, version sans `--disable-userns`).
+  if (isSandboxSetupFailure(run.code, run.stderr)) return componentFailure('SANDBOX_UNAVAILABLE', 'Le confinement du lecteur OneNote est refusé par ce système (espaces de noms utilisateur non autorisés, ou Bubblewrap antérieur à 0.8). Aucun import n’est effectué.');
+  return run;
 }
 
 function json(stdout: string): unknown {
@@ -160,12 +172,12 @@ function json(stdout: string): unknown {
   catch { return componentFailure('CAPABILITIES_INVALID', 'Le lecteur OneNote n’a pas fourni un résultat complet et valide.'); }
 }
 
-async function probe(component: Component, executable: string, directory: string): Promise<void> {
-  const caps = await command(executable, directory, '--capabilities');
+async function probe(component: Component, sandbox: OneSandboxRuntime, executable: string, directory: string): Promise<void> {
+  const caps = await command(sandbox, executable, directory, '--capabilities');
   if (caps.code !== 0 || caps.timedOut || caps.outputExceeded) return componentFailure('LIMITS_UNAVAILABLE', 'Le lecteur OneNote n’a pas confirmé les limites nécessaires à son exécution.');
   const parsed = oneCapabilitiesSchema.safeParse(json(caps.stdout));
   if (!parsed.success || parsed.data.osLimits.kind !== 'posix-rlimit') return componentFailure('CAPABILITIES_INVALID', 'Les capacités du lecteur OneNote sont incompatibles avec cette application.');
-  const run = await command(executable, directory, '--read-section', component.probe);
+  const run = await command(sandbox, executable, directory, '--read-section', component.probe);
   if (run.code !== 0 || run.timedOut || run.outputExceeded || run.stdinFailed) return componentFailure('PROBE_FAILED', 'La sonde réelle du lecteur OneNote a échoué. Aucun import n’est effectué.');
   const value = oneReadSuccessSchema.safeParse(json(run.stdout));
   if (!value.success || JSON.stringify(value.data) !== JSON.stringify(component.expected)) return componentFailure('PROBE_FAILED', 'Le texte de la sonde OneNote ne correspond pas au résultat attendu.');
@@ -179,8 +191,8 @@ function unavailable(e: unknown): Extract<OneReaderStatus, { available: false }>
 export async function oneStatus(_refresh = false, verification?: OneReaderVerification): Promise<OneReaderStatus> {
   try {
     const component = loadComponent(verification);
-    await withComponent(component, (executable, directory) => probe(component, executable, directory));
-    return { available: true, reason: 'AVAILABLE', message: 'Lecteur OneNote disponible : lecture du texte par page, avec pertes signalées ; sonde et limites vérifiées.', component: component.identity };
+    await withComponent(component, (sandbox, executable, directory) => probe(component, sandbox, executable, directory));
+    return { available: true, reason: 'AVAILABLE', message: 'Lecteur OneNote disponible : lecture du texte par page, avec pertes signalées ; sonde, limites et confinement vérifiés.', component: component.identity };
   } catch (e) { return unavailable(e); }
 }
 
@@ -207,9 +219,9 @@ export async function readOne(source: OneSourceSnapshot, verification?: OneReade
   if (source.bytes.length > MAX_ONE_INPUT_BYTES || sha256(source.bytes) !== source.sha256) throw new PosError('VALIDATION', 'La capture OneNote est trop grande ou a changé. Relancez l’import.');
   try {
     const component = loadComponent(verification);
-    const result = await withComponent(component, async (executable, directory) => {
-      await probe(component, executable, directory);
-      const run = await command(executable, directory, '--read-section', source.bytes);
+    const result = await withComponent(component, async (sandbox, executable, directory) => {
+      await probe(component, sandbox, executable, directory);
+      const run = await command(sandbox, executable, directory, '--read-section', source.bytes);
       if (run.timedOut) throw new PosError('UNSUPPORTED', 'Le délai de lecture OneNote est dépassé. Aucun document ni texte partiel n’a été conservé.', { one: { reason: 'TIMEOUT' } });
       if (run.outputExceeded) throw new PosError('UNSUPPORTED', 'Le lecteur OneNote a dépassé la limite de sortie. Aucun texte partiel n’a été conservé.', { one: { reason: 'OUTPUT_LIMIT' } });
       const parsed = oneReadResultSchema.safeParse(json(run.stdout));

@@ -9,6 +9,7 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { ONE_ENGINE_REVISION, ONE_ENGINE_VERSION, ONE_LIMITS, ONE_PROTOCOL, type OneReadSuccess, type OneComponentManifest } from '../../src/core/documents/one';
 import * as processRunner from '../../src/backend/util/external-process';
+import * as isolation from '../../src/backend/util/one-isolation';
 import { oneStatus, readOne, snapshotOne, type OneReaderVerification } from '../../src/backend/modules/documents/one';
 
 let env: TestEnv, app: BackendApp, service: DocumentService, projectId: string, path: string;
@@ -158,12 +159,18 @@ function fakeComponent() {
     limits: { inputBytes: ONE_LIMITS.inputBytes, outputBytes: ONE_LIMITS.outputBytes, pages: ONE_LIMITS.pages, blocks: ONE_LIMITS.blocks, textBytes: ONE_LIMITS.textBytes, depth: ONE_LIMITS.depth, nodes: ONE_LIMITS.nodes },
     osLimits: { installed: true, kind: 'posix-rlimit', memoryBytes: ONE_LIMITS.memoryBytes, cpuSeconds: ONE_LIMITS.cpuSeconds },
   };
+  // Confinement localisé par un double (décision 11A) : la ligne de commande est vérifiée, jamais exécutée ici.
+  const sandbox = vi.spyOn(isolation, 'locateOneSandbox').mockReturnValue(FAKE_SANDBOX);
   const run = vi.spyOn(processRunner, 'runExternal').mockImplementation(async (options) => {
-    const result = options.args[0] === '--capabilities' ? capabilities : Buffer.from(options.stdinBytes!).equals(probe) ? expected : wire(Buffer.from(options.stdinBytes!), 'Été 漢字 😀 <script>texte</script>');
+    const result = options.args.at(-1) === '--capabilities' ? capabilities : Buffer.from(options.stdinBytes!).equals(probe) ? expected : wire(Buffer.from(options.stdinBytes!), 'Été 漢字 😀 <script>texte</script>');
     return { code: 0, stdout: JSON.stringify(result), stderr: '', timedOut: false, outputExceeded: false };
   });
-  return { root, run, expected, capabilities, manifest };
+  return { root, run, sandbox, expected, capabilities, manifest };
 }
+const FAKE_SANDBOX: isolation.OneSandboxRuntime = {
+  bwrapPath: '/usr/bin/bwrap', loaderRealPath: '/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2',
+  libraries: [{ name: 'libc.so.6', sourceRealPath: '/usr/lib/x86_64-linux-gnu/libc.so.6' }, { name: 'libgcc_s.so.1', sourceRealPath: '/usr/lib/x86_64-linux-gnu/libgcc_s.so.1' }],
+};
 
 describe.skipIf(process.platform !== 'linux' || process.arch !== 'x64')('wrapper ONE : composant et protocole avec runner doublé', () => {
   it('refuse un manifeste auto-attesté venant du seul aiguillage de développement', async () => {
@@ -180,10 +187,17 @@ describe.skipIf(process.platform !== 'linux' || process.arch !== 'x64')('wrapper
     expect(read.one.pages).toEqual([{ index: 0, level: 0, paragraphStart: 0, paragraphCount: 1 }]);
     expect(run).toHaveBeenCalledTimes(3);
     const options = run.mock.calls[2]![0];
-    expect(options.args).toEqual(['--read-section']);
+    // Chaque appel passe par Bubblewrap (décision 11A) : environnement vide, copie privée montée en lecture seule.
+    expect(options.executable).toBe('/usr/bin/bwrap');
+    expect(options.args.slice(-3)).toEqual(['--', '/one/project-os-one', '--read-section']);
+    for (const flag of ['--unshare-user', '--unshare-net', '--unshare-pid', '--disable-userns', '--clearenv']) expect(options.args).toContain(flag);
+    expect(options.args.slice(options.args.indexOf('--cap-drop'), options.args.indexOf('--cap-drop') + 2)).toEqual(['--cap-drop', 'ALL']);
+    const copy = options.args[options.args.indexOf('/one/project-os-one') - 1]!;
+    expect(options.args[options.args.indexOf('/one/project-os-one') - 2]).toBe('--ro-bind');
+    expect(copy.startsWith(options.cwd! + '/')).toBe(true);
+    expect(options.args.join(' ')).not.toContain(root); expect(options.args.join(' ')).not.toContain(path);
     expect(options.stdinBytes).toEqual(source.bytes); expect(options.maxStdinBytes).toBe(ONE_LIMITS.inputBytes);
-    expect(options.executable).not.toContain(root); expect(options.executable).not.toContain(path);
-    expect(options.env).toEqual({ LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8', TMPDIR: options.cwd });
+    expect(options.env).toEqual({});
     expect(existsSync(options.cwd!)).toBe(false);
     expect((await oneStatus(false, verification)).available).toBe(true);
   });
@@ -203,7 +217,7 @@ describe.skipIf(process.platform !== 'linux' || process.arch !== 'x64')('wrapper
 
   it('ne déclare pas disponible un binaire dont la sonde diverge', async () => {
     const { run, capabilities } = fakeComponent();
-    run.mockImplementation(async (options) => ({ code: 0, stdout: JSON.stringify(options.args[0] === '--capabilities' ? capabilities : wire(Buffer.from(options.stdinBytes!), 'Texte faux')), stderr: '', timedOut: false, outputExceeded: false }));
+    run.mockImplementation(async (options) => ({ code: 0, stdout: JSON.stringify(options.args.at(-1) === '--capabilities' ? capabilities : wire(Buffer.from(options.stdinBytes!), 'Texte faux')), stderr: '', timedOut: false, outputExceeded: false }));
     expect(await oneStatus(false, verification)).toMatchObject({ available: false, reason: 'PROBE_FAILED' });
   });
 
@@ -215,7 +229,7 @@ describe.skipIf(process.platform !== 'linux' || process.arch !== 'x64')('wrapper
   it.each(['timeout', 'output', 'pipe', 'json', 'counts', 'partial-error'])('refuse atomiquement %s sans reprendre stderr ni texte partiel', async (failure) => {
     const { run, capabilities, expected } = fakeComponent();
     run.mockImplementation(async (options) => {
-      if (options.args[0] === '--capabilities') return { code: 0, stdout: JSON.stringify(capabilities), stderr: '', timedOut: false, outputExceeded: false };
+      if (options.args.at(-1) === '--capabilities') return { code: 0, stdout: JSON.stringify(capabilities), stderr: '', timedOut: false, outputExceeded: false };
       if (Buffer.from(options.stdinBytes!).toString() === 'sonde fictive de protocole') return { code: 0, stdout: JSON.stringify(expected), stderr: '', timedOut: false, outputExceeded: false };
       const result = wire(Buffer.from(options.stdinBytes!), 'fragment confidentiel');
       if (failure === 'counts') result.stats.textBytes += 1;
@@ -227,5 +241,23 @@ describe.skipIf(process.platform !== 'linux' || process.arch !== 'x64')('wrapper
       expect(e).toMatchObject({ code: 'UNSUPPORTED' });
       expect(String(e)).not.toMatch(/CHEMIN_CONFIDENTIEL|fragment confidentiel/);
     }
+  });
+  it('décision 11A : sans Bubblewrap digne de confiance, indisponible et rien n’est lancé (aucun repli sans confinement)', async () => {
+    const { run, sandbox } = fakeComponent();
+    sandbox.mockReturnValue(null);
+    const status = await oneStatus(false, verification);
+    expect(status).toMatchObject({ available: false, reason: 'SANDBOX_UNAVAILABLE' });
+    expect(status.message).toMatch(/bubblewrap/i);
+    await expect(readOne(snapshotOne(path), verification)).rejects.toMatchObject({ code: 'UNSUPPORTED', details: { one: { reason: 'SANDBOX_UNAVAILABLE' } } });
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('décision 11A : confinement refusé par le système (espaces de noms interdits) distingué d’une panne du lecteur', async () => {
+    const { run } = fakeComponent();
+    run.mockImplementation(async () => ({ code: 1, stdout: '', stderr: 'bwrap: setting up uid map: Permission denied\n', timedOut: false, outputExceeded: false }));
+    const status = await oneStatus(false, verification);
+    expect(status).toMatchObject({ available: false, reason: 'SANDBOX_UNAVAILABLE' });
+    expect(status.message).not.toContain('Permission denied');
+    expect(run).toHaveBeenCalledTimes(1);
   });
 });
