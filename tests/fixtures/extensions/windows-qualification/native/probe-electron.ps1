@@ -22,7 +22,21 @@ function Invoke-Electron([string]$Label, [string[]]$Arguments, [hashtable]$Envir
   foreach ($line in (Clean $stdout.Result)) { Say ($Label + ' out> ' + $line) }
   foreach ($line in (Clean $stderr.Result)) { Say ($Label + ' err> ' + $line) }
 }
-Say ('whoami ' + [Security.Principal.WindowsIdentity]::GetCurrent().Name)
+Say ('whoami ' + [Security.Principal.WindowsIdentity]::GetCurrent().Name + ' session=' + [Diagnostics.Process]::GetCurrentProcess().SessionId)
+try {
+  Add-Type -Namespace X4 -Name Station -MemberDefinition @'
+[DllImport("user32.dll")] public static extern IntPtr GetProcessWindowStation();
+[DllImport("user32.dll")] public static extern IntPtr GetThreadDesktop(uint thread);
+[DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
+[DllImport("user32.dll",CharSet=CharSet.Unicode,SetLastError=true)] public static extern bool GetUserObjectInformationW(IntPtr handle,int index,System.Text.StringBuilder info,int length,out int needed);
+'@
+  $name = New-Object System.Text.StringBuilder 256; $needed = 0
+  $null = [X4.Station]::GetUserObjectInformationW([X4.Station]::GetProcessWindowStation(), 2, $name, 256, [ref]$needed)
+  $station = $name.ToString()
+  $name = New-Object System.Text.StringBuilder 256
+  $null = [X4.Station]::GetUserObjectInformationW([X4.Station]::GetThreadDesktop([X4.Station]::GetCurrentThreadId()), 2, $name, 256, [ref]$needed)
+  Say ('station ' + ($station -replace '[^A-Za-z0-9_$.-]', '?') + ' desktop ' + ($name.ToString() -replace '[^A-Za-z0-9_$.-]', '?'))
+} catch { Say ('station unavailable ' + $_.Exception.GetType().Name) }
 foreach ($name in @('electron.exe', 'resources\default_app.asar', 'icudtl.dat', 'v8_context_snapshot.bin', 'chrome_100_percent.pak', 'ffmpeg.dll')) {
   $path = Join-Path $Runtime $name
   Say ('runtime ' + $name + ' ' + $(if (Test-Path -LiteralPath $path) { (Get-Item -LiteralPath $path).Length } else { 'absent' }))
@@ -33,4 +47,8 @@ foreach ($name in @('main.cjs', 'config.json')) {
   Say ('input ' + $name + ' readable=' + $readable)
 }
 Invoke-Electron 'version' @('--version') @{} 60
-Invoke-Electron 'asnode' @('-e', 'console.log(process.versions.electron + " " + process.versions.node)') @{ ELECTRON_RUN_AS_NODE = '1' } 60
+# Diagnostic seulement : `--version` n'exécute aucun code de l'application ; sert à savoir si le bac à sable de Chromium
+# est en cause dans l'arrêt immédiat. Jamais utilisé pour le fils de la recette ni pour un essai de qualification.
+Invoke-Electron 'version-nosandbox' @('--no' + '-sandbox', '--version') @{} 60
+Invoke-Electron 'version-nogpu' @('--disable-gpu', '--enable-logging=stderr', '--version') @{} 60
+Invoke-Electron 'asnode' @('-e', 'console.log(process.versions.electron)') @{ ELECTRON_RUN_AS_NODE = '1' } 60

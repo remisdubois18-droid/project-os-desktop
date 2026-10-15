@@ -75,14 +75,19 @@ public static class X4DisposableProcess {
       // Lifetime management only: no active-process, network, token or memory restriction is added by this outer Job.
       ExtendedLimits limits=new ExtendedLimits(); limits.basic.flags=0x2000; // KILL_ON_JOB_CLOSE only
       if(!SetInformationJobObject(job,9,ref limits,Marshal.SizeOf(typeof(ExtendedLimits)))) throw new InvalidOperationException("JOB_CONFIG_FAILED");
-      var names=new List<string>(env.Keys); names.Sort(StringComparer.OrdinalIgnoreCase); var block=new StringBuilder();
-      foreach(string name in names) { if(name.IndexOf('=')>=0 || name.IndexOf('\0')>=0 || env[name].IndexOf('\0')>=0) throw new InvalidOperationException("INVALID_ENVIRONMENT"); block.Append(name).Append('=').Append(env[name]).Append('\0'); }
-      block.Append('\0'); envp=Marshal.StringToHGlobalUni(block.ToString()); secret=Marshal.SecureStringToGlobalAllocUnicode(password);
+      // A null dictionary (diagnostic probe only) lets Windows build the account's own profile environment.
+      uint creationFlags=0x08000004;
+      if(env!=null) {
+        var names=new List<string>(env.Keys); names.Sort(StringComparer.OrdinalIgnoreCase); var block=new StringBuilder();
+        foreach(string name in names) { if(name.IndexOf('=')>=0 || name.IndexOf('\0')>=0 || env[name].IndexOf('\0')>=0) throw new InvalidOperationException("INVALID_ENVIRONMENT"); block.Append(name).Append('=').Append(env[name]).Append('\0'); }
+        block.Append('\0'); envp=Marshal.StringToHGlobalUni(block.ToString()); creationFlags|=0x400;
+      }
+      secret=Marshal.SecureStringToGlobalAllocUnicode(password);
       StartupInfo si=new StartupInfo(); si.cb=Marshal.SizeOf(typeof(StartupInfo));
       var cmd=new StringBuilder(commandLine);
       // Suspended creation ensures all descendants inherit the cleanup Job before Electron can spawn. This is
       // ordinary creation of our own child, not process injection or remote code instrumentation.
-      if(!CreateProcessWithLogonW(user,".",secret,1,executable,cmd,0x08000404,envp,directory,ref si,out pi)) throw new InvalidOperationException("STANDARD_PROCESS_CREATE_FAILED");
+      if(!CreateProcessWithLogonW(user,".",secret,1,executable,cmd,creationFlags,envp,directory,ref si,out pi)) throw new InvalidOperationException("STANDARD_PROCESS_CREATE_FAILED");
       if(!AssignProcessToJobObject(job,pi.process)) throw new InvalidOperationException("JOB_ASSIGN_FAILED");
       if(ResumeThread(pi.thread)==0xffffffff) throw new InvalidOperationException("CHILD_START_FAILED");
       uint wait=WaitForSingleObject(pi.process,timeout); bool timed=wait==258;
@@ -186,14 +191,26 @@ try {
       [Console]::Out.WriteLine('[x4] ' + $label + '> ' + $clean.Substring(0, [Math]::Min(200, $clean.Length))); $shown++
     }
   }
+  # Référence : le même Electron, lancé par le compte administrateur de la machine hébergée (sans compte jetable).
+  $baselineOut = Join-Path $root 'baseline.out'; $baselineErr = Join-Path $root 'baseline.err'
+  $baseline = Start-Process -FilePath $electronExe -ArgumentList '--version' -RedirectStandardOutput $baselineOut -RedirectStandardError $baselineErr -PassThru -Wait -NoNewWindow
+  [Console]::Out.WriteLine('[x4] baseline(admin) exit=' + $baseline.ExitCode + ' stdout=' + ((Get-Content -LiteralPath $baselineOut -TotalCount 2 -ErrorAction SilentlyContinue) -join '|') + ' session=' + $baseline.SessionId)
   $cmdExe = $closedEnv['COMSPEC']
   $powershellExe = Join-Path $system 'System32/WindowsPowerShell/v1.0/powershell.exe'
   $probeScript = Join-Path $inputDir 'probe-electron.ps1'
   foreach ($value in @($powershellExe,$probeScript)) { Assert-SafeArgument $value }
   $probeLine = '"' + $powershellExe + '" -NoLogo -NoProfile -NonInteractive -File "' + $probeScript + '" -Runtime "' + $runtime + '" -InputDirectory "' + $inputDir + '" -Work "' + $work + '"'
-  $probe = [X4DisposableProcess]::RunCommandLine($accountName,$password,$powershellExe,$probeLine,$work,$closedEnv,240000)
-  [Console]::Out.WriteLine('[x4] probe exit=' + $probe.exitCode + ' timedOut=' + $probe.timedOut + ' jobClosed=' + $probe.jobClosed)
-  Show-ChildLog 'probe' $probeLog 40
+  # Même sonde, trois environnements : fermé (celui de la recette), profil par défaut du compte, fermé + variables Windows usuelles.
+  $extraEnv = [Collections.Generic.Dictionary[string,string]]::new($closedEnv, [StringComparer]::OrdinalIgnoreCase)
+  foreach ($name in @('ProgramData','ALLUSERSPROFILE','ProgramFiles','ProgramFiles(x86)','CommonProgramFiles','NUMBER_OF_PROCESSORS','PROCESSOR_ARCHITECTURE','OS','windir')) {
+    $value = [Environment]::GetEnvironmentVariable($name); if ($value) { $extraEnv[$name] = $value }
+  }
+  foreach ($variant in @(@{ Name='closed'; Env=$closedEnv }, @{ Name='profile'; Env=$null }, @{ Name='closed+usual'; Env=$extraEnv })) {
+    Remove-Item -LiteralPath $probeLog -Force -ErrorAction SilentlyContinue
+    $probe = [X4DisposableProcess]::RunCommandLine($accountName,$password,$powershellExe,$probeLine,$work,$variant.Env,240000)
+    [Console]::Out.WriteLine('[x4] probe ' + $variant.Name + ' exit=' + $probe.exitCode + ' timedOut=' + $probe.timedOut + ' jobClosed=' + $probe.jobClosed)
+    Show-ChildLog ('probe-' + $variant.Name) $probeLog 45
+  }
   $mainLine = '"' + $cmdExe + '" /d /s /c ""' + $electronExe + '" --enable-logging=stderr "' + $main + '" "' + $configPath + '" > "' + $childLog + '" 2>&1"'
   $childStart = Get-Date
   $child = [X4DisposableProcess]::RunCommandLine($accountName,$password,$cmdExe,$mainLine,$work,$closedEnv,900000)
