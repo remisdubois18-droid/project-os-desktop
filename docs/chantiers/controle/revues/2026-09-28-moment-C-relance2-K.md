@@ -107,7 +107,7 @@ Pour Lou, `history.list({projectId: Alpha})` donne 8 événements, comme pour le
 - `targets.ts:166` : un chemin hors de l'espace donne `WORKSPACE_TARGET` quand `outside = 'workspace'`.
 - `catalog.ts:207` : `documents.inspectFile` a `outside = 'workspace'` et `anyScope`.
 
-**Essai S9.** Espace `C:\Users\Jean-Christophe Dupont\Documents\ws`, fichier de Bêta `…\files\documents\<B>\b.docx` :
+**Essai S9.** Espace `C:\Users\Camille Martin Dupont\Documents\ws`, fichier de Bêta `…\files\documents\<B>\b.docx` :
 
 | Forme du chemin | Classement par la règle de K |
 |---|---|
