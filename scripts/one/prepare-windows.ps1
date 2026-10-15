@@ -7,6 +7,12 @@ param(
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+# Barre de progression coupée : sans elle, `Invoke-WebRequest` ralentit fortement les gros téléchargements (2026-10-15).
+$ProgressPreference = 'SilentlyContinue'
+$script:Clock = [Diagnostics.Stopwatch]::StartNew()
+$script:Failure = 'UNKNOWN'
+# Durées écrites au journal (étapes et archives) : seule trace de l'endroit où les 12 minutes de la première exécution se sont passées.
+function Mark([string]$what) { [Console]::Out.WriteLine('[one-prep] ' + $what + ' +' + [int]$script:Clock.Elapsed.TotalSeconds + 's') }
 if (-not $IsWindows -or -not [Environment]::Is64BitProcess) { throw 'WINDOWS_X64_REQUIRED' }
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $work = [IO.Path]::GetFullPath($WorkDirectory)
@@ -33,21 +39,27 @@ try {
   $stage = 'OFFICIAL_ARCHIVES'
   foreach ($entry in $metadata.archives) {
     $archive = Join-Path $archives ($entry.archiveRoot + '.tar.xz')
+    Mark ('archive ' + $entry.name + ' : téléchargement')
     Invoke-WebRequest -Uri $entry.url -OutFile $archive -TimeoutSec 120 -MaximumRedirection 0
+    Mark ('archive ' + $entry.name + ' : empreinte')
     if ((Get-Item -LiteralPath $archive).Length -ne $entry.bytes -or
         (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant() -cne $entry.sha256) { throw 'OFFICIAL_ARCHIVE_INTEGRITY' }
     # Check the fixed archive prefix and traversal before asking the system tar to extract it.
+    Mark ('archive ' + $entry.name + ' : liste des membres')
     $members = @(& tar -tf $archive)
     if ($LASTEXITCODE -ne 0 -or $members.Count -eq 0) { throw 'OFFICIAL_ARCHIVE_LIST_FAILED' }
     foreach ($member in $members) {
       if (($member -cne $entry.archiveRoot -and -not $member.StartsWith($entry.archiveRoot + '/', [StringComparison]::Ordinal)) -or
           $member -match '(^|/)\.\.(/|$)|[:\\]') { throw 'OFFICIAL_ARCHIVE_PATH_INVALID' }
     }
-    & tar -xf $archive -C $unpacked
+    # Seul le dossier du composant est extrait, directement dans la chaîne d'outils (`--strip-components=2` : racine de
+    # l'archive et nom du composant) : plus de seconde copie récursive de milliers de fichiers, la lenteur suspectée de la
+    # première exécution (analyse antivirus de chaque fichier copié). `manifest.in` du composant n'est pas gardé.
+    Mark ('archive ' + $entry.name + ' : extraction')
+    & tar -xf $archive -C $toolchain --strip-components=2 ($entry.archiveRoot + '/' + $entry.component)
     if ($LASTEXITCODE -ne 0) { throw 'OFFICIAL_ARCHIVE_EXTRACT_FAILED' }
-    $component = Join-Path (Join-Path $unpacked $entry.archiveRoot) $entry.component
-    Get-ChildItem -LiteralPath $component -Force | Where-Object { $_.Name -ne 'manifest.in' } |
-      Copy-Item -Destination $toolchain -Recurse -Force
+    Remove-Item -LiteralPath (Join-Path $toolchain 'manifest.in') -Force -ErrorAction SilentlyContinue
+    Mark ('archive ' + $entry.name + ' : terminée')
   }
   $rustc = Join-Path $toolchain 'bin/rustc.exe'; $cargo = Join-Path $toolchain 'bin/cargo.exe'
   $rustVersion = (& $rustc --version).Trim()
@@ -62,6 +74,7 @@ try {
   if ($noticeHash -cne $metadata.stdlibNoticeSha256 -or
       (Get-FileHash -LiteralPath $shippedNotice -Algorithm SHA256).Hash.ToLowerInvariant() -cne $noticeHash) { throw 'STDLIB_NOTICE_MISMATCH' }
   $stage = 'MSVC'
+  Mark 'chaîne d''outils vérifiée'
   $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
   if (-not (Test-Path -LiteralPath $vswhere)) { throw 'PREINSTALLED_MSVC_REQUIRED' }
   $visualStudio = (& $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath).Trim()
@@ -73,16 +86,19 @@ try {
   $linkInfo = [Diagnostics.FileVersionInfo]::GetVersionInfo($link)
   $linkVersion = [version]::new($linkInfo.FileMajorPart,$linkInfo.FileMinorPart,$linkInfo.FileBuildPart,$linkInfo.FilePrivatePart).ToString()
   $stage = 'OFFLINE_BUILD'
+  Mark 'MSVC prêt'
   $build = Join-Path $work 'build'; $output = Join-Path $work 'component'
   & node (Join-Path $PSScriptRoot 'build.mjs') --work $build --cargo $cargo --rustc $rustc --out $output 2>&1 | Tee-Object -FilePath (Join-Path $evidence 'build.log')
   if ($LASTEXITCODE -ne 0) { throw 'OFFLINE_BUILD_FAILED' }
   $stage = 'TEST_BINARY'
+  Mark 'compilation terminée'
   & node (Join-Path $PSScriptRoot 'test-native.mjs') --work $build --cargo $cargo --rustc $rustc --stage build 2>&1 | Tee-Object -FilePath (Join-Path $evidence 'native-build.log')
   if ($LASTEXITCODE -ne 0) { throw 'NATIVE_TEST_BUILD_FAILED' }
   $manifest = Get-Content -LiteralPath (Join-Path $output 'manifest.json') -Raw | ConvertFrom-Json
   if ($manifest.target.platform -cne 'win32' -or $manifest.target.arch -cne 'x64' -or
       $manifest.target.triple -cne $metadata.triple -or $manifest.target.qualified -ne $false) { throw 'UNQUALIFIED_WINDOWS_TARGET_REQUIRED' }
   $stage = 'DEPENDENCIES'
+  Mark 'binaire de test construit'
   & (Join-Path (Split-Path $link) 'dumpbin.exe') /dependents (Join-Path $output 'project-os-one.exe') *> (Join-Path $evidence 'binary-dependencies.log')
   if ($LASTEXITCODE -ne 0) { throw 'BINARY_DEPENDENCY_INSPECTION_FAILED' }
   $imageVersion = [string]$env:ImageVersion; $imageOS = [string]$env:ImageOS
@@ -102,8 +118,11 @@ try {
   }
 } catch {
   # Preserve command logs, but no environment dump or exception containing arbitrary input enters the report.
-  $report = @{schema='project-os-one-windows-preparation/1';status='FAILED';sourceSha=$SourceSha;stage=$stage;productWindowsQualified=$false}
-  [Console]::Error.WriteLine('ONE_WINDOWS_PREPARATION_FAILED:' + $stage)
+  # Code fermé : nos propres constantes, sinon le nom du type de l'exception (jamais son texte).
+  $message = [string]$_.Exception.Message
+  $code = if ($message -cmatch '^[A-Z][A-Z0-9_]{2,63}$') { $message } else { 'EXCEPTION_' + ($_.Exception.GetType().Name -creplace '[^A-Za-z0-9_]', '') }
+  $report = @{schema='project-os-one-windows-preparation/1';status='FAILED';sourceSha=$SourceSha;stage=$stage;failure=$code;productWindowsQualified=$false}
+  [Console]::Error.WriteLine('ONE_WINDOWS_PREPARATION_FAILED:' + $stage + ':' + $code)
 } finally {
   Pop-Location
   $report | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $evidence 'preparation.json') -Encoding utf8NoBOM

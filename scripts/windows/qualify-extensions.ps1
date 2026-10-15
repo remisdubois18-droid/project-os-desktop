@@ -3,6 +3,23 @@
 param([Parameter(Mandatory=$true)][string]$EvidenceDirectory)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+# Diagnostic borné (2026-10-15) : l'étape courante et un code fermé (nos propres constantes, ou le nom du type de
+# l'exception) sont écrits ; jamais le texte d'une exception, une ligne de commande, un secret ni une variable.
+$script:Stage = 'START'
+$script:Clock = [Diagnostics.Stopwatch]::StartNew()
+function Get-SafeFailure($record) {
+  $message = [string]$record.Exception.Message
+  if ($message -cmatch '^[A-Z][A-Z0-9_]{2,63}$') { return $message }
+  return 'EXCEPTION_' + ($record.Exception.GetType().Name -creplace '[^A-Za-z0-9_]', '')
+}
+function Set-Stage([string]$name) {
+  $script:Stage = $name
+  [Console]::Out.WriteLine('[x4] ' + $name + ' +' + [int]$script:Clock.Elapsed.TotalSeconds + 's')
+}
+trap {
+  [Console]::Error.WriteLine('WIN_X4_SCRIPT_ERROR:' + $script:Stage + ':' + (Get-SafeFailure $_))
+  exit 1
+}
 if (-not $IsWindows -or -not [Environment]::Is64BitProcess) { throw 'WINDOWS_X64_REQUIRED' }
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $evidence = [IO.Path]::GetFullPath($EvidenceDirectory)
@@ -10,6 +27,7 @@ if (Test-Path $evidence) { throw 'NEW_EVIDENCE_DIRECTORY_REQUIRED' }
 $principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'ACCOUNT_PREPARATION_REQUIRES_ADMIN' }
 # Administration is limited to provisioning. The Electron child is created with the new standard account.
+Set-Stage 'COMPILE_HELPER'
 Add-Type -TypeDefinition @'
 using System;
 using System.Collections.Generic;
@@ -89,6 +107,7 @@ $scriptFailure = $false
 $cleanupOk = $true
 $reportCopied = $false
 New-Item -ItemType Directory -Path $evidence | Out-Null
+Set-Stage 'SOURCE'
 try {
   $sourceSha = (& git -C $repo rev-parse HEAD).Trim()
   if ($LASTEXITCODE -ne 0 -or $sourceSha -notmatch '^[0-9a-f]{40}$') { throw 'SOURCE_SHA_UNAVAILABLE' }
@@ -98,6 +117,7 @@ try {
   $package = Get-Content (Join-Path $repo 'package.json') -Raw | ConvertFrom-Json
   $electronVersion = $package.devDependencies.electron
   if ($electronVersion -notmatch '^\d+\.\d+\.\d+$') { throw 'PINNED_ELECTRON_REQUIRED' }
+  Set-Stage 'ACCOUNT'
   New-Item -ItemType Directory -Path $root,$work,$inputDir,$runtime | Out-Null
   $passwordBytes = [byte[]]::new(32); [Security.Cryptography.RandomNumberGenerator]::Fill($passwordBytes)
   $password = ConvertTo-SecureString ('X4!aA' + [Convert]::ToBase64String($passwordBytes)) -AsPlainText -Force
@@ -119,8 +139,10 @@ try {
     }
     Set-Acl -LiteralPath $Path -AclObject $acl
   }
+  Set-Stage 'ACL_AND_RUNTIME'
   Set-RecipeAcl $root $false; Set-RecipeAcl $inputDir $false; Set-RecipeAcl $runtime $false; Set-RecipeAcl $work $true
   Copy-Item (Join-Path $repo 'node_modules/electron/dist/*') $runtime -Recurse
+  Set-Stage 'HARNESS_BUILD'
   $main = Join-Path $inputDir 'main.cjs'
   & node (Join-Path $repo 'node_modules/esbuild/bin/esbuild') (Join-Path $repo 'tests/fixtures/extensions/windows-qualification/main.ts') --bundle --platform=node --format=cjs --target=node22 --external:electron "--outfile=$main" --log-level=warning
   if ($LASTEXITCODE -ne 0) { throw 'HARNESS_BUILD_FAILED' }
@@ -141,6 +163,7 @@ try {
   $closedEnv['APPDATA']=Join-Path $testProfileDirectory 'AppData/Roaming'; $closedEnv['LOCALAPPDATA']=Join-Path $testProfileDirectory 'AppData/Local'
   $closedEnv['USERNAME']=$accountName; $closedEnv['USERDOMAIN']=[Environment]::MachineName; $closedEnv['PATHEXT']='.COM;.EXE;.BAT;.CMD'
   $runtimeHash = (Get-FileHash (Join-Path $runtime 'electron.exe') -Algorithm SHA256).Hash.ToLowerInvariant()
+  Set-Stage 'STANDARD_PROCESS'
   $child = [X4DisposableProcess]::Run($accountName,$password,(Join-Path $runtime 'electron.exe'),$main,$configPath,$work,$closedEnv,900000)
   if (-not $child.jobClosed) { throw 'JOB_CLOSE_FAILED' }
   $candidate = Join-Path $work 'report.json'
@@ -157,10 +180,12 @@ try {
 } catch {
   # No exception text, command line, credential or environment value enters the uploaded log.
   $scriptFailure=$true
-  [Console]::Error.WriteLine('WIN_X4_RECIPE_INFRA_ERROR')
-  @{schemaVersion=1;status='INFRA_ERROR';code='RECIPE_PREPARATION_OR_EXECUTION_FAILED';nativeOperations='NOT_TESTED'} |
+  $failure = Get-SafeFailure $_
+  [Console]::Error.WriteLine('WIN_X4_RECIPE_INFRA_ERROR:' + $script:Stage + ':' + $failure)
+  @{schemaVersion=1;status='INFRA_ERROR';code='RECIPE_PREPARATION_OR_EXECUTION_FAILED';stage=$script:Stage;failure=$failure;nativeOperations='NOT_TESTED'} |
     ConvertTo-Json | Set-Content (Join-Path $evidence 'infra-error.json') -Encoding utf8NoBOM
 } finally {
+  Set-Stage 'CLEANUP'
   if ($null -ne $accountSid) {
     # The Job has already closed. Select a profile only by the SID created by this invocation. Processes killed by
     # KILL_ON_JOB_CLOSE and the profile hive are released asynchronously: retry the profile removal a few times, and
@@ -181,7 +206,9 @@ try {
   @{schemaVersion=1;accountRemoved=($null -eq $accountSid -or -not (Get-LocalUser -SID ([Security.Principal.SecurityIdentifier]::new($accountSid)) -ErrorAction SilentlyContinue));
     recipeRootRemoved=(-not (Test-Path $root));cleanupSucceeded=$cleanupOk} | ConvertTo-Json | Set-Content (Join-Path $evidence 'cleanup.json') -Encoding utf8NoBOM
 }
+[Console]::Out.WriteLine('[x4] reportCopied=' + $reportCopied + ' cleanupOk=' + $cleanupOk + ' scriptFailure=' + $scriptFailure)
 if (-not $reportCopied -or -not $cleanupOk -or $scriptFailure) { exit 3 }
+Set-Stage 'REPORT_CHECK'
 # Validate the report and the ordinary guards using the existing test runner. This must fail qualification while
 # native operations are NOT_TESTED. The workflow uploads evidence with always(), without continue-on-error.
 $priorReport = [Environment]::GetEnvironmentVariable('POS_WIN_X4_REPORT_PATH')
@@ -191,5 +218,6 @@ try {
   try { & node node_modules/vitest/vitest.mjs run tests/integration/windows-extension-qualification.test.ts --maxWorkers=1; $testExit=$LASTEXITCODE }
   finally { Pop-Location }
 } finally { [Environment]::SetEnvironmentVariable('POS_WIN_X4_REPORT_PATH',$priorReport) }
+[Console]::Out.WriteLine('[x4] childExit=' + $child.exitCode + ' timedOut=' + $child.timedOut + ' testExit=' + $testExit)
 if ($child.timedOut -or $child.exitCode -ne 0 -or $testExit -ne 0) { exit 2 }
 exit 0
