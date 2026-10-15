@@ -64,6 +64,10 @@ public static class X4DisposableProcess {
   public sealed class Result { public uint pid; public uint exitCode; public bool timedOut; public bool jobClosed; }
   static string Quote(string s) { if(s.IndexOf('"')>=0 || s.EndsWith("\\")) throw new InvalidOperationException("INVALID_RECIPE_ARGUMENT"); return "\""+s+"\""; }
   public static Result Run(string user,SecureString password,string executable,string main,string config,string directory,Dictionary<string,string> env,uint timeout) {
+    return RunCommandLine(user,password,executable,Quote(executable)+" "+Quote(main)+" "+Quote(config),directory,env,timeout);
+  }
+  // Same creation, containment and cleanup for any command line built by the recipe itself (never from external text).
+  public static Result RunCommandLine(string user,SecureString password,string executable,string commandLine,string directory,Dictionary<string,string> env,uint timeout) {
     if(timeout==0 || timeout>900000) throw new InvalidOperationException("INVALID_TIMEOUT");
     IntPtr job=CreateJobObjectW(IntPtr.Zero,null), envp=IntPtr.Zero, secret=IntPtr.Zero; ProcessInfo pi=new ProcessInfo(); Result result=new Result();
     if(job==IntPtr.Zero) throw new InvalidOperationException("JOB_CREATE_FAILED");
@@ -75,7 +79,7 @@ public static class X4DisposableProcess {
       foreach(string name in names) { if(name.IndexOf('=')>=0 || name.IndexOf('\0')>=0 || env[name].IndexOf('\0')>=0) throw new InvalidOperationException("INVALID_ENVIRONMENT"); block.Append(name).Append('=').Append(env[name]).Append('\0'); }
       block.Append('\0'); envp=Marshal.StringToHGlobalUni(block.ToString()); secret=Marshal.SecureStringToGlobalAllocUnicode(password);
       StartupInfo si=new StartupInfo(); si.cb=Marshal.SizeOf(typeof(StartupInfo));
-      var cmd=new StringBuilder(Quote(executable)+" "+Quote(main)+" "+Quote(config));
+      var cmd=new StringBuilder(commandLine);
       // Suspended creation ensures all descendants inherit the cleanup Job before Electron can spawn. This is
       // ordinary creation of our own child, not process injection or remote code instrumentation.
       if(!CreateProcessWithLogonW(user,".",secret,1,executable,cmd,0x08000404,envp,directory,ref si,out pi)) throw new InvalidOperationException("STANDARD_PROCESS_CREATE_FAILED");
@@ -164,7 +168,39 @@ try {
   $closedEnv['USERNAME']=$accountName; $closedEnv['USERDOMAIN']=[Environment]::MachineName; $closedEnv['PATHEXT']='.COM;.EXE;.BAT;.CMD'
   $runtimeHash = (Get-FileHash (Join-Path $runtime 'electron.exe') -Algorithm SHA256).Hash.ToLowerInvariant()
   Set-Stage 'STANDARD_PROCESS'
-  $child = [X4DisposableProcess]::Run($accountName,$password,(Join-Path $runtime 'electron.exe'),$main,$configPath,$work,$closedEnv,900000)
+  # Diagnostic borné (2026-10-15, run 38751264510 : le fichier d'entrée n'avait pas été exécuté, code 1) : la sortie du
+  # fils est redirigée vers des fichiers de work/ par cmd.exe (les lignes en sont recopiées, filtrées, plus bas), et une
+  # sonde préalable lance, avec le même compte, whoami, `electron --version` et la liste des entrées.
+  function Assert-SafeArgument([string]$value) { if ($value.Contains('"') -or $value.EndsWith('\')) { throw 'INVALID_RECIPE_ARGUMENT' } }
+  $electronExe = Join-Path $runtime 'electron.exe'
+  $probeLog = Join-Path $work 'probe.log'; $childLog = Join-Path $work 'child.log'
+  foreach ($value in @($electronExe,$main,$configPath,$probeLog,$childLog,$inputDir,$closedEnv['COMSPEC'])) { Assert-SafeArgument $value }
+  function Show-ChildLog([string]$label,[string]$path,[int]$maximum) {
+    if (-not (Test-Path -LiteralPath $path)) { [Console]::Out.WriteLine('[x4] ' + $label + '> (absent)'); return }
+    $shown = 0
+    foreach ($line in (Get-Content -LiteralPath $path -TotalCount 400 -ErrorAction SilentlyContinue)) {
+      if ($shown -ge $maximum) { [Console]::Out.WriteLine('[x4] ' + $label + '> (suite non affichée)'); break }
+      $clean = [regex]::Replace([string]$line, '[^\x20-\x7e]', '?').Replace($root, '<racine>')
+      if ($clean.Trim().Length -eq 0) { continue }
+      [Console]::Out.WriteLine('[x4] ' + $label + '> ' + $clean.Substring(0, [Math]::Min(200, $clean.Length))); $shown++
+    }
+  }
+  $cmdExe = $closedEnv['COMSPEC']
+  $probeLine = '"' + $cmdExe + '" /d /s /c "(whoami & "' + $electronExe + '" --version & dir /b "' + $inputDir + '") > "' + $probeLog + '" 2>&1"'
+  $probe = [X4DisposableProcess]::RunCommandLine($accountName,$password,$cmdExe,$probeLine,$work,$closedEnv,120000)
+  [Console]::Out.WriteLine('[x4] probe exit=' + $probe.exitCode + ' timedOut=' + $probe.timedOut + ' jobClosed=' + $probe.jobClosed)
+  Show-ChildLog 'probe' $probeLog 30
+  $mainLine = '"' + $cmdExe + '" /d /s /c ""' + $electronExe + '" "' + $main + '" "' + $configPath + '" > "' + $childLog + '" 2>&1"'
+  $childStart = Get-Date
+  $child = [X4DisposableProcess]::RunCommandLine($accountName,$password,$cmdExe,$mainLine,$work,$closedEnv,900000)
+  Show-ChildLog 'child.log' $childLog 60
+  try {
+    foreach ($event in @(Get-WinEvent -FilterHashtable @{ LogName='Application'; StartTime=$childStart.AddSeconds(-5); Id=1000,1001 } -ErrorAction SilentlyContinue | Select-Object -First 3)) {
+      $module = [regex]::Match([string]$event.Message, 'Faulting module name: (\S+?),').Groups[1].Value
+      $exception = [regex]::Match([string]$event.Message, 'Exception code: (0x[0-9a-fA-F]+)').Groups[1].Value
+      [Console]::Out.WriteLine('[x4] event id=' + $event.Id + ' module=' + ($module -replace '[^A-Za-z0-9_.-]','?') + ' exception=' + ($exception -replace '[^0-9a-fx]','?'))
+    }
+  } catch { [Console]::Out.WriteLine('[x4] event> (lecture impossible)') }
   # Diagnostic borné : issue du processus fils (nombres et booléens) puis suivi d'avancement qu'il a écrit lui-même
   # (codes fermés, voir main.ts), recopié ligne à ligne après filtrage ; rien d'autre du poste n'est publié.
   [Console]::Out.WriteLine('[x4] child exit=' + $child.exitCode + ' timedOut=' + $child.timedOut + ' jobClosed=' + $child.jobClosed)
