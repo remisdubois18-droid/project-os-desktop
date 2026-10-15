@@ -14,8 +14,9 @@ asar: true
 # Fusibles Electron (décision 3B du propriétaire, 2026-10-15 ; revue du 2026-10-14 zone 1 m-10) : basculés dans
 # l'exécutable à la construction et contrôlés par `scripts/check-package.mjs` (EXPECTED_FUSES).
 # - runAsNode reste actif : processus de conversion XLSB, transcription locale et point hébergé en dépendent ;
-# - enableNodeOptionsEnvironmentVariable coupé : ni NODE_OPTIONS ni NODE_EXTRA_CA_CERTS ne sont lus par l'application
-#   installée (la voie prise en charge pour un point à certificat autosigné est l'empreinte du certificat) ;
+# - enableNodeOptionsEnvironmentVariable coupé : NODE_OPTIONS n'est plus lu par l'application installée (vérifié,
+#   52f7acea) ; NODE_EXTRA_CA_CERTS relève du même fusible selon la documentation d'Electron (non essayé) ; la voie
+#   prise en charge pour un point à certificat autosigné est l'empreinte du certificat ;
 # - enableNodeCliInspectArguments reste actif : Playwright lance l'application installée avec --inspect=0 ;
 # - onlyLoadAppFromAsar activé : l'application (point d'entrée) n'est chargée que depuis resources/app.asar, sans
 #   repli sur resources/app/ ni default_app.asar. Les composants de resources/ (engine/stt-worker.js et l'addon
