@@ -59,16 +59,32 @@ function systemFile(path: string, executable: boolean): string | null {
  * options reconnues par cette version de Bubblewrap) est éprouvée par la sonde du lecteur, lancée confinée.
  */
 export function locateOneSandbox(): OneSandboxRuntime | null {
-  const bwrapPath = systemFile(ONE_BWRAP_PATH, true);
+  const found = inspectOneSandbox();
+  return 'runtime' in found ? found.runtime : null;
+}
+
+/** Élément du système manquant ou non digne de confiance : nommé dans le message rendu (revue indépendante du 2026-10-15). */
+export type OneSandboxMissing = 'bwrap' | 'loader' | (typeof ONE_SANDBOX_LIBRARIES)[number];
+
+export function inspectOneSandbox(): { runtime: OneSandboxRuntime } | { missing: OneSandboxMissing } {
+  if (!systemFile(ONE_BWRAP_PATH, true)) return { missing: 'bwrap' };
   const loaderRealPath = systemFile(ONE_ELF_LOADER, true);
-  if (!bwrapPath || !loaderRealPath) return null;
+  if (!loaderRealPath) return { missing: 'loader' };
   const libraries: { name: (typeof ONE_SANDBOX_LIBRARIES)[number]; sourceRealPath: string }[] = [];
   for (const name of ONE_SANDBOX_LIBRARIES) {
     const found = LIBRARY_DIRECTORIES.map((directory) => systemFile(join(directory, name), false)).find((p): p is string => p !== null);
-    if (!found) return null;
+    if (!found) return { missing: name };
     libraries.push({ name, sourceRealPath: found });
   }
-  return { bwrapPath: ONE_BWRAP_PATH, loaderRealPath, libraries };
+  return { runtime: { bwrapPath: ONE_BWRAP_PATH, loaderRealPath, libraries } };
+}
+
+/** Message d'indisponibilité selon l'élément manquant ; `null` (inconnu) : message général. */
+export function oneSandboxMissingMessage(missing: OneSandboxMissing | null): string {
+  const tail = 'Aucun import n’est effectué.';
+  if (missing === 'bwrap' || missing === null) return `Le lecteur OneNote ne s’exécute que confiné : Bubblewrap (/usr/bin/bwrap, paquet « bubblewrap ») est absent de ce poste ou n’appartient pas au système (root, non modifiable par un autre compte). Installez-le puis réessayez. ${tail}`;
+  const what = missing === 'loader' ? `le chargeur ${ONE_ELF_LOADER}` : `la bibliothèque ${missing}`;
+  return `Le lecteur OneNote ne s’exécute que confiné : ${what} est introuvable dans ${missing === 'loader' ? 'le système' : LIBRARY_DIRECTORIES.join(', ')}, ou n’appartient pas à root, ou est modifiable par un autre compte. ${tail}`;
 }
 
 function refuse(): never {
@@ -103,7 +119,16 @@ export function buildOneIsolationPlan(runtime: OneSandboxRuntime, executablePath
   };
 }
 
-/** Refus de Bubblewrap lui-même (espaces de noms interdits, option inconnue) : distingué d'un échec du lecteur. */
+/**
+ * Refus de Bubblewrap lui-même (espaces de noms interdits, option inconnue) : distingué d'un échec du lecteur. Un
+ * échec du lancement du lecteur dans le confinement (`bwrap: execvp …`, par exemple dossier temporaire monté
+ * `noexec`) n'en est pas un : voir `isSandboxExecFailure` (revue indépendante du 2026-10-15).
+ */
 export function isSandboxSetupFailure(code: number | null, stderr: string): boolean {
-  return code !== 0 && code !== 2 && /^bwrap: /m.test(stderr);
+  return code !== 0 && code !== 2 && /^bwrap: (?!execvp )/m.test(stderr) && !isSandboxExecFailure(code, stderr);
+}
+
+/** Lecteur impossible à lancer dans le confinement (`bwrap: execvp …`). */
+export function isSandboxExecFailure(code: number | null, stderr: string): boolean {
+  return code !== 0 && code !== 2 && /^bwrap: execvp /m.test(stderr);
 }
