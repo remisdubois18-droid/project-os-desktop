@@ -1410,9 +1410,9 @@ REVUE2-S9
 ancienne règle — antislashEtSlash: rel="files\\documents\\01990000-0000-7000-8000-0000000000bb\\b.docx" → files/… (portée du projet)
 ancienne règle — lettreMinuscule: rel="files\\documents\\01990000-0000-7000-8000-0000000000bb\\b.docx" → files/… (portée du projet)
 ancienne règle — filesMajuscules: rel="FILES\\documents\\01990000-0000-7000-8000-0000000000bb\\b.docx" → dans l’espace, prudent
-ancienne règle — nomCourt83: rel="..\\..\\..\\JEAN-C~1\\Documents\\ws\\files\\documents\\01990000-0000-7000-8000-0000000000bb\\b.docx" → HORS de l’espace
-ancienne règle — prefixeLong: rel="\\\\?\\C:\\Users\\Jean-Christophe Dupont\\Documents\\ws\\files\\documents\\01990000-0000-7000-8000-0000000000bb\\b.docx" → HORS de l’espace
-ancienne règle — partageAdmin: rel="\\\\localhost\\C$\\Users\\Jean-Christophe Dupont\\Documents\\ws\\files\\documents\\01990000-0000-7000-8000-0000000000bb\\b.docx" → HORS de l’espace
+ancienne règle — nomCourt83: rel="..\\..\\..\\CAMILL~1\\Documents\\ws\\files\\documents\\01990000-0000-7000-8000-0000000000bb\\b.docx" → HORS de l’espace
+ancienne règle — prefixeLong: rel="\\\\?\\C:\\Users\\Camille Martin Dupont\\Documents\\ws\\files\\documents\\01990000-0000-7000-8000-0000000000bb\\b.docx" → HORS de l’espace
+ancienne règle — partageAdmin: rel="\\\\localhost\\C$\\Users\\Camille Martin Dupont\\Documents\\ws\\files\\documents\\01990000-0000-7000-8000-0000000000bb\\b.docx" → HORS de l’espace
 ancienne règle — lecteurSubst: rel="X:\\files\\documents\\01990000-0000-7000-8000-0000000000bb\\b.docx" → HORS de l’espace
  ✓ tests/integration/proposals-kinds.test.ts > propositions de modification > champs : seuls les champs modifiés sont proposés, avec leur valeur avant ; valeur invalide refusée 353ms
 REVUE2-S10 Wes (Alpha) ouvre le fichier de Bêta : FORBIDDEN ; le joint à une réunion d’Alpha : FORBIDDEN
