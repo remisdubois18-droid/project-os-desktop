@@ -32,7 +32,7 @@
   "format": "project-os/encrypted",
   "v": 1,
   "kind": "posbackup",
-  "kdf": { "algo": "scrypt", "N": 32768, "r": 8, "p": 1, "salt": "<base64>" },
+  "kdf": { "algo": "scrypt", "N": 131072, "r": 8, "p": 1, "salt": "<base64>" },
   "cipher": { "algo": "aes-256-gcm", "chunkBytes": 4194304, "noncePrefix": "<base64 4 octets>" },
   "keyId": "auto-<id d'espace>",
   "documentation": "…"
@@ -44,14 +44,15 @@
 | `format` | toujours `project-os/encrypted` (toute autre valeur → le fichier n'est pas POSENC) |
 | `v` | `1` seulement |
 | `kind` | `posbackup`, `export`, `audit-csv` ou `vault` (coffre applicatif, CH-87) |
-| `kdf` | paramètres scrypt : `N` puissance de 2, `r`, `p`, `salt` base64 — dérive une clé de 32 octets |
+| `kdf` | paramètres scrypt : `N` puissance de 2, `r`, `p`, `salt` base64 — dérive une clé de 32 octets. Émis : `N = 131072` (2^17), `r = 8`, `p = 1` depuis le 2026-10-15 (décision 4C, niveau OWASP) ; les fichiers écrits avant en `N = 32768` (2^15) restent lisibles |
 | `cipher` | `aes-256-gcm`, taille en clair d'un bloc (`chunkBytes`), préfixe de nonce base64 (4 octets) |
 | `keyId` | *optionnel* — référence d'une clé gardée dans le coffre du poste (`backup/<keyId>`), jamais la clé ; utilisé par les sauvegardes automatiques |
 | `documentation` | rappel de la spécification pour un déchiffrement tiers |
 
 **Bornes à l'ouverture** (refus avant toute dérivation, anti en-tête hostile) : `N ≤ 2^20`, `r ≤ 8`, `p ≤ 8`,
 mémoire KDF ≤ 512 Mio, `chunkBytes ≤ 64 Mio`, sel de 16 à 64 octets, en-tête ≤ 64 Kio. Les champs
-supplémentaires sont tolérés mais liés par l'AAD.
+supplémentaires sont tolérés mais liés par l'AAD. Une ouverture **synchrone** (coffre `.posvault`, relectures de
+contrôle) refuse en plus un coût `N·r·p > 2^17·8` (revue du 2026-10-14, zone 1 m-2).
 
 ## Corps
 

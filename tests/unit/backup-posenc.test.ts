@@ -57,10 +57,25 @@ describe('POSENC : trame et aller-retour', () => {
     const firstLine = readFileSync(file).subarray(0, readFileSync(file).indexOf(0x0a)).toString('utf8');
     const h = JSON.parse(firstLine);
     expect(h).toMatchObject({ format: POSENC_FORMAT, v: 1, kind: 'posbackup' });
-    expect(h.kdf).toMatchObject({ algo: 'scrypt', N: 32768, r: 8, p: 1 });
+    // Décision 4C du propriétaire (2026-10-15) : N = 2^17 pour tout fichier écrit désormais.
+    expect(h.kdf).toMatchObject({ algo: 'scrypt', N: 131072, r: 8, p: 1 });
     expect(h.cipher).toMatchObject({ algo: 'aes-256-gcm', chunkBytes: POSENC_CHUNK_BYTES });
     expect(h.documentation).toContain('project-os/encrypted');
     expect(peekPosencHeader(file)?.kind).toBe('posbackup');
+  });
+
+  it('rétrocompatibilité (décision 4C) : un fichier écrit avant le 2026-10-15 (N = 2^15) reste lisible, synchrone et asynchrone', async () => {
+    // Jeu d'essai produit par le code d'avant le changement (contenu fictif), versionné tel quel.
+    const legacy = join(__dirname, '..', 'fixtures', 'posenc', 'ancien-n15.posbackup');
+    expect(peekPosencHeader(legacy)?.kdf).toMatchObject({ N: 32768, r: 8, p: 1 });
+    const { plain } = await decryptPayload(legacy, { password: 'mot-de-passe-ancien-format' });
+    expect(plain.toString('utf8')).toBe('Contenu fictif écrit avec N = 2^15 (format d’avant le 2026-10-15).');
+    const reader = PosencReader.openSync(legacy, { password: 'mot-de-passe-ancien-format' });
+    try {
+      expect(reader.size).toBe(plain.length);
+    } finally {
+      reader.close();
+    }
   });
 
   it('lecture positionnelle : octets au milieu des blocs', async () => {

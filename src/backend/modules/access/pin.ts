@@ -3,8 +3,9 @@
  * (scrypt, sel aléatoire par code) est conservée dans le coffre du poste (`SecretStore`, clé `access/pin.<id>`),
  * jamais le code en clair, jamais dans l'espace ni dans une donnée répliquée.
  *
- * Paramètres identiques à l'émission POSENC (`backup/crypto.ts`, `POSENC_KDF`) : scrypt N = 2^15, r = 8, p = 1,
- * sel de 16 octets, empreinte de 32 octets. Ils sont **recopiés ici volontairement** : les modules backend sont
+ * Paramètres de l'émission POSENC d'avant le 2026-10-15 : scrypt N = 2^15, r = 8, p = 1, sel de 16 octets,
+ * empreinte de 32 octets — gardés pour le code local (décision 4C du propriétaire : seuls les fichiers chiffrés
+ * passent à N = 2^17 ; le code est vérifié à chaque choix de compte et freiné par `pinFailures`). Ils sont **recopiés ici volontairement** : les modules backend sont
  * isolés (`lint:boundaries` refuse `modules/access` → `modules/backup`) — c'est l'« équivalent approuvé » de la
  * mission. Les bornes de lecture (anti enregistrement hostile : N, r, p, mémoire, tailles) suivent
  * `POSENC_LIMITS`.
