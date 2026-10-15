@@ -241,14 +241,14 @@ describe('revue R2 K — fichiers', () => {
 
   it('S9 : chemins Windows (logique de path.win32, sans système Windows)', () => {
     const B = '01990000-0000-7000-8000-0000000000bb';
-    const ws = 'C:\\Users\\Jean-Christophe Dupont\\Documents\\ws';
+    const ws = 'C:\\Users\\Camille Martin Dupont\\Documents\\ws';
     const cases: Record<string, string> = {
-      antislashEtSlash: `C:\\Users\\Jean-Christophe Dupont\\Documents\\ws/files\\documents/${B}\\b.docx`,
-      lettreMinuscule: `c:\\users\\jean-christophe dupont\\documents\\WS\\files\\documents\\${B}\\b.docx`,
-      filesMajuscules: `C:\\Users\\Jean-Christophe Dupont\\Documents\\ws\\FILES\\documents\\${B}\\b.docx`,
+      antislashEtSlash: `C:\\Users\\Camille Martin Dupont\\Documents\\ws/files\\documents/${B}\\b.docx`,
+      lettreMinuscule: `c:\\users\\Camille Martin dupont\\documents\\WS\\files\\documents\\${B}\\b.docx`,
+      filesMajuscules: `C:\\Users\\Camille Martin Dupont\\Documents\\ws\\FILES\\documents\\${B}\\b.docx`,
       nomCourt83: `C:\\Users\\JEAN-C~1\\Documents\\ws\\files\\documents\\${B}\\b.docx`,
-      prefixeLong: `\\\\?\\C:\\Users\\Jean-Christophe Dupont\\Documents\\ws\\files\\documents\\${B}\\b.docx`,
-      partageAdmin: `\\\\localhost\\C$\\Users\\Jean-Christophe Dupont\\Documents\\ws\\files\\documents\\${B}\\b.docx`,
+      prefixeLong: `\\\\?\\C:\\Users\\Camille Martin Dupont\\Documents\\ws\\files\\documents\\${B}\\b.docx`,
+      partageAdmin: `\\\\localhost\\C$\\Users\\Camille Martin Dupont\\Documents\\ws\\files\\documents\\${B}\\b.docx`,
       lecteurSubst: `X:\\files\\documents\\${B}\\b.docx`,
     };
     const out = Object.entries(cases).map(([k, p]) => {
