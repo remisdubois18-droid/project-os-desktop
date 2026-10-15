@@ -76,7 +76,8 @@ fenêtre n'est jamais prolongée par les tentatives refusées).
 déverrouillage réussi ; `vault.lock`, `vault.forget` puis nouvelle déclaration ne le purgent pas.
 **Limite assumée** : il disparaît au redémarrage de l'application — un attaquant peut repartir à 0,5 s
 en relançant le processus ; la vraie défense reste le coût scrypt de chaque essai (N = 2^17 : environ 0,5 s
-sous Node, 1 s sous Electron, mesuré le 2026-10-15 ; ~100 ms en N = 2^15, constat CH-90-C-6) et un mot de passe
+sous Node, 1 s sous Electron, mesuré le 2026-10-15 ; ~100 ms en N = 2^15, constat CH-90-C-6 ; un coffre écrit avant 4C garde
+N = 2^15 jusqu'à sa prochaine écriture : aucun rechiffrement au déverrouillage) et un mot de passe
 robuste, car la copie du fichier attaquée hors-ligne échappe de
 toute façon à la temporisation applicative. La fenêtre ralentit la rafale interactive (script ou
 saisie nerveuse) sans gêner l'utilisateur qui attend simplement le délai affiché.

@@ -441,7 +441,7 @@ du fichier. QA conserve `tests/integration/sync-flux.test.ts`. Revue A/B requise
 2026-10-15 — Décisions du propriétaire R-53 (`docs/coordination/REGISTRE_DECISIONS.md`) : seule active depuis
 l'arrêt des autres agents (2026-10-14), la coordination a adapté des chemins attribués à d'autres responsables, sans
 seconde attribution des fichiers : `src/backend/sync-server/authority.ts` et `src/backend/modules/sync/service.ts`
-(K : décisions 1B, 8C, 9A, 10A), `src/core/sync/protocol.ts` (K : 9A), `src/backend/modules/documents/one.ts`,
+(K : décisions 1B, 8C, 9A, 10A), `src/core/sync/protocol.ts` (K : 9A), `src/backend/modules/sync/realign.ts` (K : 9A, retrait de `realign_requested` au report du réalignement, essai `sync-pull-filtre.test.ts`), `src/renderer/features/sync/SyncPage.tsx` (K : 1B, texte du jeton sans échéance seulement), `src/backend/modules/documents/one.ts`,
 `src/core/documents/one.ts` et `src/core/formats/pieces.ts` (FORMATS : 11A), `src/backend/app/vault.ts` (IDENTITE :
 4C, `641c5bed` — contenu gardé déverrouillé et temporisation depuis l'échec, essais `appvault.test.ts` et
 `vault-throttle.test.ts` ; **une fusion qui garderait la version IDENTITE de ce fichier réintroduirait le blocage de la
