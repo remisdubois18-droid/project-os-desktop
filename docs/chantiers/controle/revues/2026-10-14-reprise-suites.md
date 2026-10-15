@@ -10,6 +10,8 @@ Légende des statuts :
 - **corrigé** : correctif commité, essai qui échoue sur l'ancien code (« rouge avant ») puis réussit, sous Linux ;
 - **corrigé, Windows non vérifié** : même chose, mais le comportement Windows réel n'a pas été exécuté ;
 - **décision** : réservé au propriétaire, proposition faite, rien de décidé à sa place ;
+- **décidé le 2026-10-15** : tranché par le propriétaire (R-53, `docs/coordination/REGISTRE_DECISIONS.md`), puis
+  corrigé avec la même exigence de preuve (« rouge avant », puis vert) ;
 - **ouvert** : non traité dans cette reprise ;
 - **sans effet** : relu et vérifié, pas de défaut observable ;
 - **accepté** : limite connue, consignée, sans correctif prévu.
@@ -19,7 +21,7 @@ Légende des statuts :
 | Constat | Statut | Commit | Preuve |
 |---|---|---|---|
 | M-1 contrôle de schéma D-2 contourné par un nom « sqlite? » (`LIKE` et `_` joker) | corrigé | `e352dffa` | `sec-d2-objets-schema.test.ts` (déclencheur `sqlitez_parasite`, vue `sqlite1vue`) |
-| M-2 jetons « grand-père » sans échéance (= zone 2 m7) | décision | — | proposition : échéance par défaut de 90 jours pour les jetons sans `expiresAt` |
+| M-2 jetons « grand-père » sans échéance (= zone 2 m7) | décidé le 2026-10-15 (1B), corrigé | `89fc01a7` | `grandfatherUntil` posé une fois à la migration, à 90 jours ; `sync-jetons-b16.test.ts` |
 | M-3 SID Entra ID (`S-1-12-1-…`) jamais reconnus : aucune ACL posée | corrigé, Windows non vérifié | `489a1080` | `acl-ntfs.test.ts` (sorties `whoami` reconstituées) ; échec du dossier des réglages affiché en bannière (`vault.status.storageWarnings`, e2e `vault.spec.ts`) |
 | M-4 jeton neuf perdu si l'écriture au coffre échoue (= zone 2 M2) | corrigé | `8e0d3a5e` | rotation en deux temps : l'ancien jeton reste valable jusqu'au premier usage du nouveau ; `sync-jetons-b16.test.ts` (réponse perdue, jeton déjà remplacé) |
 | m-1 frein du coffre contourné par un alias de chemin | corrigé, Windows non vérifié | `b1eecd33` | clé = chemin réel, casse repliée sous Windows ; `vault-throttle.test.ts` (lien symbolique) |
@@ -31,9 +33,9 @@ Légende des statuts :
 | m-7 `vault.json` illisible remis à zéro en silence | corrigé | `b1eecd33` | copie `vault.json.illisible-*` gardée, motif dans `storageWarnings` ; `vault-manager.test.ts` |
 | m-8 première pose de code libre ; frein en mémoire | accepté | — | documenté (SEC-B-15) |
 | m-9 `shell.copySecret` copie une chaîne du rendu | accepté | — | borne 1-4096, effacement à 60 s |
-| m-10 options affaiblissantes seulement journalisées ; aucun fusible Electron | décision | — | couper `EnableNodeCliInspectArguments` empêche Playwright de lancer le paquet ; `RunAsNode` doit rester (XLSB, voir zone 4) |
+| m-10 options affaiblissantes seulement journalisées ; aucun fusible Electron | décidé le 2026-10-15 (3B), corrigé | `52f7acea` | `NODE_OPTIONS` coupé, `OnlyLoadAppFromAsar` actif, `RunAsNode` et inspection gardés ; contrôle au paquetage (`check-package`) ; vérifié sur un exécutable Electron 44 basculé |
 | m-11 `showItemInFolder` et dossiers `PREVIEW_PREFIX*` | accepté | — | révéler n'est pas exécuter |
-| m-12 paramètres KDF sous la recommandation OWASP | décision | — | relever N à 2^17 est rétrocompatible (N est dans l'en-tête) ; la borne synchrone le permet déjà |
+| m-12 paramètres KDF sous la recommandation OWASP | décidé le 2026-10-15 (4C), corrigé | `1f3ed12a` | N = 2^17 pour tout fichier POSENC écrit ; lecture d'un fichier 2^15 vérifiée (`tests/fixtures/posenc/ancien-n15.posbackup`) |
 | m-13 jetons du point : mode non appliqué si le temporaire préexiste | corrigé | `b1eecd33` | temporaire recréé en 0600 (`writePrivateFileDurable`) |
 | m-14 catalogue d'intégrité indisponible : repli muet | corrigé | `4e428615` | `audit-lignes-poste.test.ts` |
 | i-6 `depth++` avant `SAVEPOINT` | sans effet | — | le `finally` de la transaction extérieure remet le compteur à zéro ; aucun effet observable |
@@ -53,9 +55,9 @@ Légende des statuts :
 | m4 une copie illisible fait échouer toute la liste | corrigé | `96a83dfd` | `GuestMeetingSummary.unreadable` ; `meetings-copies.test.ts` |
 | m5 filtre du journal sur le nom ou l'identifiant | sans effet | — | l'acteur est reposé (nommé) à chaque appel de l'API : un acteur avec identifiant mais sans nom n'est pas atteignable ; l'essai écrit pour le démontrer passait aussi sur l'ancien code, il n'a pas été gardé |
 | m6 DDL de `sync.0013` hors du gel | corrigé | `96a83dfd` | `migrations-frozen.test.ts` (texte de `upgradeStationRangesForRealign`, `sync.0013`, `sync.0015`) |
-| m7 jeton grand-père | décision | — | voir zone 1 M-2 |
-| m8 portée des objets non retrouvés | ouvert | — | soupçonné, essai à écrire |
-| m9 `produced` d'une copie de réunion et règles de masquage | décision | — | à confirmer avec Q-14 |
+| m7 jeton grand-père | décidé le 2026-10-15 (1B), corrigé | `89fc01a7` | voir zone 1 M-2 |
+| m8 portée des objets non retrouvés | décidé le 2026-10-15 (8C), corrigé avec un résidu | `9297ffa4` | portée de l'opération de création, pour les seules créations reçues avant `sync.0012` ; `sync-pull-filtre.test.ts`. Résidu servi à tous (objet de projet né dans la copie initiale du point, supprimé avant `sync.0012`) : « servi à personne » retiendrait aussi les objets de l'espace ; écart à confirmer (rapport R-53) |
+| m9 `produced` d'une copie de réunion et règles de masquage | décidé le 2026-10-15 (10A), corrigé | `b513e216` | `produced` filtré par les règles du compte invité ; portée incalculable : liste vide ; `meetings-copies.test.ts` |
 | m10 fusion à trois points limitée au poste qui enregistre | accepté | — | décision MA48-9 |
 
 ## Zone 3 — moment C des chantiers G, K, L, M, N, U (MC90)
@@ -64,7 +66,7 @@ Légende des statuts :
 |---|---|---|---|
 | `expectedAccountId` absent du pont, garde U-16 (a) non construite | corrigé | `7eb61fb8` puis `23808de2` | `access-compte-attendu.test.ts` (5 cas) ; client : `compte-attendu-client.test.ts` (4 cas) ; e2e accès et équipe |
 | Régression introduite par `7eb61fb8` : relectures refusées au changement de compte (le backend notifie avant de répondre) | corrigé | `23808de2` | constatée par la recette e2e complète de `1e8fbdb1` (3 parcours rouges) ; vert après |
-| MC88-U-9 opération mixte (K) | ouvert | — | décision écrite, rien de construit |
+| MC88-U-9 opération mixte (K) | décidé le 2026-10-15 (9A), corrigé | `49a6686a` | écart consigné au point, capacité `realign-signal`, réalignement du poste ; `sync-pull-filtre.test.ts` |
 | MC88-M-5, M-6, U-4, U-8, L-7, L-9 | ouvert (mineur ou information) | — | voir la revue |
 | Verdicts : G, L, M, N, U levables ; K levable sous réserves | constat | — | la levée formelle revient à la coordination, pas à un chantier |
 
@@ -81,7 +83,8 @@ Légende des statuts :
 | « Qualification composée » sur d'autres révisions que la tête | constat | — | vérification complète rejouée sur la tête de cette branche (sous Linux, voir plus bas) ; Windows : zéro essai |
 | Export XLSB commencé avant `checkAccess` | sans effet | — | `Dispatcher.execute` passe les gardes, dont le contrôle d'accès, avant tout gestionnaire ; l'export revérifie l'accès et la session après la conversion (`office-export.ts`) |
 | Licence SheetJS hors de `npm run licenses` | corrigé | `43895f2a` | l'inventaire prépare et inspecte SheetJS CE 0.20.3 (Apache-2.0, avis, provenance, empreintes) |
-| ONE sans bac à sable OS ; corpus ONE fictif ; 20 cases « couvertes » avec convertisseur simulé | ouvert | — | voir la revue |
+| ONE sans bac à sable OS | décidé le 2026-10-15 (11A), corrigé | `fe8dc924` | profil Bubblewrap comme ODB, sans repli non confiné ; `one-isolation.test.ts` (témoins réels), `documents-one` réel |
+| corpus ONE fictif ; 20 cases « couvertes » avec convertisseur simulé | ouvert | — | voir la revue |
 
 ## Vérification sur le produit assemblé (Linux)
 
@@ -90,17 +93,24 @@ Légende des statuts :
   connu. e2e : 134 réussis, 3 échecs (la régression de `7eb61fb8`, corrigée par `23808de2`), 4 ignorés.
 - Tête finale : voir le paragraphe du 2026-10-14 dans `docs/STATUS.md`.
 
-## Décisions qui restent au propriétaire
+## Décisions du propriétaire du 2026-10-15 (R-53)
 
-1. Jetons « grand-père » sans échéance : proposition d'une échéance par défaut de 90 jours.
-2. Valeur égale au nom de compte Windows du propriétaire dans des chemins d'essai (audit S1) : coïncidence ou non ?
-   La valeur n'est reproduite dans aucun document.
-3. Fusibles Electron (m-10) et paramètres KDF (m-12).
-4. Qualification Windows (issues #4 à #8) : coût d'un job Windows, machine Windows 11. Les extensions restent
-   inactives sous Windows.
-5. Signature, distribution, licence, données réelles, validation finale : inchangé.
-6. Recette de nuit : la tâche existante, créée sans `-RevisionAttendue`, s'arrêtera avec un message clair. Elle est à
-   réinstaller avec un SHA, ou avec `-SuivreLaPointe` par choix explicite. Aucune tâche n'a été relancée.
+Réponse du propriétaire : « 1B, 2B, 3B, 4C, 5C, 6A+B, 7A, 8C, 9A, 10A, 11A, 12B ». Options et suites :
+`docs/coordination/reponses/REP-20261015-R-53.md`.
+
+1. (1B) Jetons sans échéance : date limite à 90 jours — fait, `89fc01a7`.
+2. (2B) Valeur égale au nom de compte (audit S1) : remplacée par une valeur fictive, historique non réécrit — fait,
+   `ca9fede8`.
+3. (3B) Fusibles Electron — fait, `52f7acea`. (4C) KDF N = 2^17 — fait, `1f3ed12a`.
+4. (5C) Recette de nuit : non réinstallée ; lancement à la demande seulement. Aucune tâche n'a été relancée.
+5. (6A+B) Qualification Windows : GitHub Actions Windows pour les essais automatiques, machine virtuelle Windows 11
+   locale pour l'installateur, l'audio et la recette. Les exécutions Windows facturables restent à lancer avec
+   l'accord du propriétaire : proposition chiffrée dans le rapport R-53.
+6. (7A) Pas de signature ; diffusion de test restreinte jusqu'à la qualification Windows. (12B) Recette humaine sous
+   Windows 11, après la qualification de l'installateur.
+7. (8C, 9A, 10A, 11A) Corrigés : `9297ffa4`, `49a6686a`, `b513e216`, `fe8dc924`. Pour 8C, la seconde moitié de
+   l'option (« introuvable : servi à personne ») n'est pas appliquée : écart expliqué dans le rapport, à confirmer.
+8. Inchangé et réservé au propriétaire : distribution, licence, données réelles, validation finale.
 
 ## Limites
 

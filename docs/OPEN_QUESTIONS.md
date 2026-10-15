@@ -69,18 +69,21 @@ externes, déploiements payants, données réelles.
 | Nom définitif, signature | **Décidé** : nom provisoire de test ; choix du nom et de la signature par le propriétaire avant la diffusion ; aucun achat de certificat (R-24) | `coordination/REGISTRE_DECISIONS.md` |
 | Licence | **Décidé** : licence propriétaire d'utilisation (R-25) ; texte à faire valider par un professionnel du droit | `juridique/POINTS_A_VALIDER_LICENCE.md` |
 
-## Suivi au 2026-10-14 (reprise par la coordination seule)
+## Suivi au 2026-10-14 (reprise par la coordination seule) — décidé le 2026-10-15 (R-53)
 
-Le propriétaire a confié toute la reprise à la coordination (Claude) et arrêté les autres agents. Rien n'a été décidé
-à sa place. Les sujets ci-dessous attendent son arbitrage ; détail et propositions dans
-`chantiers/controle/revues/2026-10-14-reprise-suites.md`.
+Le propriétaire a confié toute la reprise à la coordination (Claude) et arrêté les autres agents. Les sujets
+ci-dessous ont été tranchés par lui le 2026-10-15 (`coordination/REGISTRE_DECISIONS.md`, R-53 ; rapport
+`coordination/reponses/REP-20261015-R-53.md`).
 
-| Sujet | Proposition de la coordination | Référence |
+| Sujet | Décision du propriétaire (2026-10-15) | Suite |
 |---|---|---|
-| Jetons du point sans échéance (« grand-père ») | Échéance par défaut de 90 jours, appliquée au prochain démarrage du point | revue zone 1 M-2, zone 2 m7 |
-| Valeur égale au nom de compte Windows du propriétaire dans des chemins d'essai | Confirmer s'il s'agit d'une coïncidence ; sinon, remplacer par une valeur fictive | audit S1 (valeur non reproduite) |
-| Fusibles Electron (`RunAsNode`, `EnableNodeCliInspectArguments`, `OnlyLoadAppFromAsar`) | `RunAsNode` reste actif (XLSB) ; couper l'inspection empêcherait Playwright de lancer le paquet : à trancher avec la recette du paquet | zone 1 m-10, zone 4 |
-| Paramètres KDF (scrypt N = 2^15) | Relever N à 2^17 pour les nouvelles archives et le coffre (rétrocompatible) | zone 1 m-12 |
-| Recette de nuit Windows | Réinstaller la tâche avec `-RevisionAttendue <SHA>` (ou `-SuivreLaPointe` par choix explicite) ; la tâche existante s'arrêtera avec un message | `RECETTE_WINDOWS_OUTILS.md` |
-| Qualification Windows (issues #4 à #8) | Coût d'un job Windows et machine Windows 11 à décider ; extensions inactives sous Windows | audit §6 B |
-| Signature, distribution, licence, données réelles, validation finale | inchangé : réservé au propriétaire | R-24, R-25 |
+| Jetons du point sans échéance (« grand-père ») | Date limite à 90 jours après la mise à jour du point (1B) | fait, `89fc01a7` |
+| Valeur égale au nom de compte Windows du propriétaire dans des chemins d'essai | Valeur fictive, historique non réécrit (2B) | fait, `ca9fede8` |
+| Fusibles Electron | `NODE_OPTIONS` et chargement hors archive coupés ; `RunAsNode` et inspection gardés ; contrôle au paquetage (3B) | fait, `52f7acea` |
+| Paramètres KDF | scrypt N = 2^17 pour les fichiers (4C) | fait, `1f3ed12a` |
+| Recette de nuit Windows | Non réinstallée ; à la demande (5C) | consigné |
+| Qualification Windows (issues #4 à #8) | GitHub Actions Windows (essais automatiques) et machine virtuelle Windows 11 locale (installateur, audio, recette) (6A+B) | proposition d'exécution dans le rapport ; chaque exécution facturable attend l'accord du propriétaire |
+| Signature, distribution | Pas de signature ; diffusion de test restreinte jusqu'à la qualification Windows (7A) | consigné |
+| Objet introuvable (zone 2 m8), opération mixte (MC88-U-9), invités et masquage (zone 2 m9), lecteur ONE sans bac à sable | 8C, 9A, 10A, 11A | faits : `9297ffa4`, `49a6686a`, `b513e216`, `fe8dc924` ; **8C : écart à confirmer** (résidu servi à tous, voir le rapport) |
+| Recette humaine | Sous Windows 11, après la qualification de l'installateur (12B) | attend la qualification |
+| Licence, données réelles, validation finale | inchangé : réservé au propriétaire | R-24, R-25 |

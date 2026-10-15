@@ -80,3 +80,10 @@ Voir [Questions ouvertes](OPEN_QUESTIONS.md). Toute nouvelle décision doit pré
 - **R-FONC002-XLSB** : source officielle SheetJS CE Apache-2.0 figée et vérifiée, droits réseau temporaires git.sheetjs.com/cdn.sheetjs.com, intégration locale hors ligne, tests réels et pertes documentées. Aucun vieux npm vulnérable ni miroir tiers non vérifié.
 - **R-FONC004-WINDOWS** : préparation et lancement de GitHub Actions Windows temporaires pour X4 autorisés pour cette campagne ; remplace exclusivement l’interdiction historique Actions H-06/R-10 dans cette portée. Sentinelles fictives et tentatives réelles d’accès aux fichiers, réseau, processus, secrets, permissions, révocation et courtier. Aucun sandbox affaibli ; win32 reste inactive avant qualification complète, VM11 non administrateur complémentaire si nécessaire. Aucun coût supplémentaire autorisé sans arbitrage nouveau ; refus API de lecture facturation ne prouve pas la gratuité.
 - **Clôture** : preuves, matrice, inventaire de licences et FONC-002/004 ne changent qu’après vérifications concluantes. ODB et MPP restent explicitement partiels. Poursuite sans nouvelle sollicitation, sauf sécurité/licence/coût supplémentaire.
+
+## Arbitrages du propriétaire — 15 octobre 2026 (R-53)
+
+- Suites de la reprise du 14 octobre, douze sujets, toutes les recommandations de la coordination retenues : « 1B, 2B, 3B, 4C, 5C, 6A+B, 7A, 8C, 9A, 10A, 11A, 12B ». Détail : `coordination/REGISTRE_DECISIONS.md` (R-53) et `coordination/reponses/REP-20261015-R-53.md`.
+- Le lecteur ONE ne s'exécute plus que confiné (Bubblewrap, sous Linux) : prérequis du système, sans repli non confiné.
+- Qualification Windows : GitHub Actions Windows pour les essais automatiques, machine virtuelle Windows 11 locale pour l'installateur, l'audio et la recette humaine ; aucune signature, diffusion de test restreinte jusque-là. Chaque exécution Windows facturable attend l'accord du propriétaire.
+

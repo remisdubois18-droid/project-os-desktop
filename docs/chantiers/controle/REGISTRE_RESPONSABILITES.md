@@ -296,6 +296,9 @@ ce contrôle. Les lettres de modules de planification de `docs/ANALYSE.md` §4 n
 | UC42.copies-accuse | UC-42 | Remise des copies (réunions, extrémités, copies partielles) notée seulement à l'accusé du poste (`copies-ack`) ; remise précédente gardée quand un document n'est pas émis (borne de 1000) | COORD | `claude/cool-curie-c6snmd` | intégré | capacité `SYNC_CAP_COPIES_ACK` et en-tête `x-pos-copies-ack` (`src/core/sync/protocol.ts`) | a9598639, 96a83dfd ; `sync-copies-accuse.test.ts`, `copies-partielles.test.ts` |
 | TECH.fichiers-prives | transversal | Écriture durable des fichiers privés du poste et du point (`writePrivateFileDurable`) ; ouverture non bloquante des chemins de l'interface (`READ_NONBLOCK`) | COORD | `claude/cool-curie-c6snmd` | intégré | `src/backend/util/files.ts`, `src/backend/util/bounded-file.ts` (deux fonctions exportées) | b1eecd33 ; `files.test.ts`, `ouverture-non-bloquante.test.ts` |
 | TECH.paquet-version | transversal | Version du paquet et refus de reconstruire une version déjà remise ; composant SheetJS préparé à chaque construction et exigé par le contrôle du paquet | COORD | `claude/cool-curie-c6snmd` | intégré | `scripts/distributed-versions.mjs`, `scripts/dist-win.mjs`, `scripts/build.mjs` (préparation SheetJS) | d848508a, 5e9be660, 7ff4b5fa ; `dist-dossier-perime.test.ts`, `check-package.test.ts` |
+| UC42.signal-realignement | UC-42 | Opération mixte retenue (MC88-U-9, décision 9A du 2026-10-15) : écart consigné au point (`sync_state.mixed_withheld`), signal `realignRequired` au poste qui annonce `realign-signal`, réalignement du poste dans la même synchronisation | COORD | `claude/cool-curie-c6snmd` | intégré | capacité `SYNC_CAP_REALIGN_SIGNAL` et champ `realignRequired` (`src/core/sync/protocol.ts`) ; `mixedOpReaches` (`authority.ts`) ; `noteRealignRequired` (`service.ts`) | 49a6686a ; `sync-pull-filtre.test.ts` |
+| TECH.one-confinement | UC-23 à UC-28 | Exécution du lecteur ONE confinée par Bubblewrap, même modèle qu'ODB, sans repli non confiné (décision 11A du 2026-10-15) ; raison `SANDBOX_UNAVAILABLE` | COORD | `claude/cool-curie-c6snmd` | intégré | `src/backend/util/one-isolation.ts` ; appel dans `src/backend/modules/documents/one.ts` (fonction FMT.one-documents, adaptation annoncée ci-dessous) | fe8dc924 ; `one-isolation.test.ts`, `documents-one.test.ts` |
+| TECH.paquet-fusibles | transversal | Fusibles Electron du paquet (décision 3B du 2026-10-15) et leur contrôle au paquetage | COORD | `claude/cool-curie-c6snmd` | intégré | `electron-builder.yml` (`electronFuses`), `scripts/check-package.mjs` (`EXPECTED_FUSES`, `inspectFuses`) | 52f7acea ; `check-package-extra-resources.test.ts` |
 
 ## Adaptations de coordination — audit du 2026-10-12
 
@@ -434,3 +437,10 @@ aucun chantier actif ne modifie ces chemins. Diagnostic explicite et révocation
 de `src/backend/sync-server/server.ts`, retrait dès 413 et après fermeture du flux.
 La responsabilité UC42.point-synchronisation reste à K ; aucune seconde attribution
 du fichier. QA conserve `tests/integration/sync-flux.test.ts`. Revue A/B requise.
+
+2026-10-15 — Décisions du propriétaire R-53 (`docs/coordination/REGISTRE_DECISIONS.md`) : seule active depuis
+l'arrêt des autres agents (2026-10-14), la coordination a adapté des chemins attribués à d'autres responsables, sans
+seconde attribution des fichiers : `src/backend/sync-server/authority.ts` et `src/backend/modules/sync/service.ts`
+(K : décisions 1B, 8C, 9A, 10A), `src/backend/modules/documents/one.ts` (FORMATS : décision 11A). Les fonctions
+UC42.point-synchronisation et FMT.one-documents restent à leurs responsables ; à la relance d'un chantier, ses
+responsables reprennent ces chemins avec les essais cités ci-dessus.
