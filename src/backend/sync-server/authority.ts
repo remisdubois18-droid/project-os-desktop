@@ -93,6 +93,14 @@ interface TokenEntry {
 interface TokenFile {
   /** Version du format : `2` dès une écriture par cette version (champ additif — un point ancien l'ignore). */
   v?: number;
+  /**
+   * Date limite (ISO UTC) des jetons émis sans échéance avant CH-97 (« grand-père ») — décision 1B du propriétaire,
+   * 2026-10-15 : posée une fois, au premier démarrage du point qui en trouve encore, à ce démarrage + 90 jours
+   * (`GRANDFATHER_GRACE_MS`). Les postes qui synchronisent les ont déjà remplacés (rotation immédiate d'un jeton
+   * « never ») ; seuls les jetons de postes perdus ou arrêtés, et ceux des postes trop anciens pour renouveler, la
+   * rencontrent. Champ additif : un point ancien l'ignore.
+   */
+  grandfatherUntil?: string;
   tokens: TokenEntry[];
   nodes: { node: string; accountId: string; registeredAt: string }[];
 }
@@ -214,6 +222,9 @@ export function readSweepGraceMs(env: NodeJS.ProcessEnv = process.env, warn: (me
  */
 export const TOKEN_TTL_DEFAULT_MS = 90 * 24 * 3_600_000;
 
+/** Délai accordé aux jetons sans échéance à compter de la pose de leur date limite (décision 1B du 2026-10-15). */
+export const GRANDFATHER_GRACE_MS = 90 * 24 * 3_600_000;
+
 /**
  * Durée de vie des jetons lue dans l'environnement du processus du point : `POS_SYNC_TOKEN_TTL_DAYS`, entier de
  * 1 à 3650 jours ; absent ou invalide : 90 jours — une valeur invalide est signalée sans empêcher le démarrage.
@@ -329,14 +340,16 @@ export class PointAuthority implements SyncAuthority {
   }
 
   /**
-   * Migration idempotente (CH-97) : marque `v: 2` sur un fichier existant qui ne la porte pas. Aucune échéance
-   * n'est inventée : les entrées déjà présentes restent sans `expiresAt` — politique grand-père actée (valables
-   * jusqu'à révocation, remplacement ou rotation ; l'analyse recommande de conserver les existants valides).
+   * Migration idempotente (CH-97) : marque `v: 2` sur un fichier existant qui ne la porte pas. Les entrées déjà
+   * présentes restent sans `expiresAt` ; depuis la décision 1B du 2026-10-15, une **date limite commune** leur est
+   * posée une fois (`grandfatherUntil` = premier démarrage qui en trouve encore + 90 jours) — jamais reculée ensuite.
    */
   private migrateTokenFile(): void {
     if (!existsSync(this.tokensPath)) return;
     const f = this.readTokens();
-    if (f.v === TOKEN_FILE_VERSION) return;
+    const deadlineMissing = f.grandfatherUntil === undefined && f.tokens.some((t) => t.expiresAt === undefined && t.revokedAt === null);
+    if (f.v === TOKEN_FILE_VERSION && !deadlineMissing) return;
+    if (deadlineMissing) f.grandfatherUntil = new Date(this.now() + GRANDFATHER_GRACE_MS).toISOString();
     this.writeTokens(f);
   }
 
@@ -357,13 +370,15 @@ export class PointAuthority implements SyncAuthority {
    * (`TOKEN_CLOCK_TOLERANCE_MS`, écart poste ↔ point admis — absent ou illisible : fermeture prudente, le jeton
    * n'a plus cours ou n'en a jamais eu) ; `ok` — valable.
    */
-  private tokenEntryState(t: TokenEntry, now: number): 'ok' | 'expired' | 'revoked' {
+  private tokenEntryState(t: TokenEntry, now: number, grandfatherUntil?: string): 'ok' | 'expired' | 'revoked' {
     if (t.revokedAt !== null) {
       const r = Date.parse(t.revokedAt);
       if (!Number.isFinite(r) || r <= now) return 'revoked';
     }
-    if (t.expiresAt !== undefined) {
-      const e = Date.parse(t.expiresAt);
+    // Jeton sans échéance : la date limite commune du fichier (décision 1B) en tient lieu quand elle est posée.
+    const expiresAt = t.expiresAt ?? grandfatherUntil;
+    if (expiresAt !== undefined) {
+      const e = Date.parse(expiresAt);
       if (!Number.isFinite(e) || e + TOKEN_CLOCK_TOLERANCE_MS <= now) return 'expired';
     }
     return 'ok';
@@ -378,8 +393,9 @@ export class PointAuthority implements SyncAuthority {
   accountOfToken(token: string): AuthorityAccount | null {
     const h = Buffer.from(digest(token), 'hex');
     const now = this.now();
-    for (const t of this.readTokens().tokens) {
-      if (this.tokenEntryState(t, now) !== 'ok') continue;
+    const file = this.readTokens();
+    for (const t of file.tokens) {
+      if (this.tokenEntryState(t, now, file.grandfatherUntil) !== 'ok') continue;
       const other = Buffer.from(t.hash, 'hex');
       if (other.length === h.length && timingSafeEqual(other, h)) {
         if (t.successorOf !== undefined && t.confirmedAt === undefined) this.confirmSuccessor(t.hash, now);
@@ -420,10 +436,11 @@ export class PointAuthority implements SyncAuthority {
   tokenDeniedReason(token: string): 'ok' | 'expired' | 'revoked' | 'unknown' {
     const h = Buffer.from(digest(token), 'hex');
     const now = this.now();
-    for (const t of this.readTokens().tokens) {
+    const file = this.readTokens();
+    for (const t of file.tokens) {
       const other = Buffer.from(t.hash, 'hex');
       if (other.length !== h.length || !timingSafeEqual(other, h)) continue;
-      return this.tokenEntryState(t, now);
+      return this.tokenEntryState(t, now, file.grandfatherUntil);
     }
     return 'unknown';
   }
@@ -1947,7 +1964,7 @@ export class PointAuthority implements SyncAuthority {
       const h = Buffer.from(digest(token), 'hex');
       const nowMs = this.now();
       const entry = f.tokens.find((t) => {
-        if (t.accountId !== a.accountId || this.tokenEntryState(t, nowMs) !== 'ok') return false;
+        if (t.accountId !== a.accountId || this.tokenEntryState(t, nowMs, f.grandfatherUntil) !== 'ok') return false;
         const other = Buffer.from(t.hash, 'hex');
         return other.length === h.length && timingSafeEqual(other, h);
       });

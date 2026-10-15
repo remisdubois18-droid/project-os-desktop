@@ -22,9 +22,9 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import { openPointWorkspace, PointAuthority, readTokenTtlMs, TOKEN_TTL_DEFAULT_MS } from '../../src/backend/sync-server/authority';
+import { GRANDFATHER_GRACE_MS, openPointWorkspace, PointAuthority, readTokenTtlMs, TOKEN_TTL_DEFAULT_MS } from '../../src/backend/sync-server/authority';
 import { createSyncServer } from '../../src/backend/sync-server/server';
-import { POS_TOKEN_EXPIRES_HEADER } from '../../src/core/sync';
+import { POS_TOKEN_EXPIRES_HEADER, TOKEN_CLOCK_TOLERANCE_MS } from '../../src/core/sync';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
@@ -279,6 +279,33 @@ describe('CH-97 : compatibilité des jetons existants (grand-père) et migration
     const f2 = tokenFile(w.pointDir);
     expect(f2.v).toBe(2);
     expect(f2.tokens.some((t) => t.expiresAt === undefined)).toBe(true); // entrées anciennes toujours sans échéance
+  });
+
+  it('décision 1B (2026-10-15) : date limite commune posée une fois à +90 jours ; jeton sans échéance refusé ensuite, jamais reculée', async () => {
+    const w = await world();
+    const file = join(w.pointDir, 'jetons-des-comptes.json');
+    const f = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+    for (const t of f['tokens'] as { expiresAt?: string }[]) delete t.expiresAt;
+    writeFileSync(file, JSON.stringify(f));
+    // Démarrage du point : la date limite est posée à ce démarrage + 90 jours.
+    const t0 = w.now.value;
+    authorities.push(new PointAuthority(w.p, w.pointDir, undefined, { now: () => w.now.value }));
+    const deadline = (tokenFile(w.pointDir) as { grandfatherUntil?: string }).grandfatherUntil!;
+    expect(Date.parse(deadline)).toBe(t0 + GRANDFATHER_GRACE_MS);
+    // Avant la limite (tolérance d'horloge comprise) : le jeton sans échéance sert.
+    w.now.value = t0 + GRANDFATHER_GRACE_MS + TOKEN_CLOCK_TOLERANCE_MS - 1;
+    expect((await w.http('GET', '/v1/health', w.tokLou)).status).toBe(200);
+    // Un redémarrage ultérieur ne recule jamais la limite.
+    authorities.push(new PointAuthority(w.p, w.pointDir, undefined, { now: () => w.now.value }));
+    expect((tokenFile(w.pointDir) as { grandfatherUntil?: string }).grandfatherUntil).toBe(deadline);
+    // Après la limite : refus, motif « échu » (le poste demande un nouveau jeton à l'administrateur).
+    w.now.value = t0 + GRANDFATHER_GRACE_MS + TOKEN_CLOCK_TOLERANCE_MS;
+    const refused = await w.http('GET', '/v1/health', w.tokLou);
+    expect(refused.status).toBe(403);
+    expect(w.authority.tokenDeniedReason(w.tokLou)).toBe('expired');
+    // Un jeton émis avec échéance n'est pas concerné par la limite commune.
+    const fresh = (await w.http('POST', '/v1/tokens', BOOT, { accountId: w.lou.id })).json!.token as string;
+    expect((await w.http('GET', '/v1/health', fresh)).status).toBe(200);
   });
 });
 
