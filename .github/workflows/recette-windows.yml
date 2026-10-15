@@ -4,6 +4,14 @@ name: Recette Windows (diagnostic manuel)
 # Machine hébergée jetable (Windows Server 2022, compte administrateur) : elle ne remplace NI la recette sur Windows 11
 # avec un compte standard, NI Office, NI un micro réel. Aucune signature, aucun installateur déposé en artefact.
 on:
+  # Lancement par la demande versionnée `.github/recette-windows.demande.json` (un commit qui la modifie, sur la branche de
+  # travail seulement) : ce workflow n'existe pas encore sur la branche par défaut, où un lancement manuel de
+  # l'interface est impossible. Le commit porte l'accord du propriétaire ; sans `cost_authorized: true`, rien ne tourne.
+  push:
+    branches:
+      - claude/cool-curie-c6snmd
+    paths:
+      - .github/recette-windows.demande.json
   workflow_dispatch:
     inputs:
       source_sha:
@@ -34,9 +42,47 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  demande:
+    name: Demande de recette
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      autorise: ${{ steps.lire.outputs.autorise }}
+      etendue: ${{ steps.lire.outputs.etendue }}
+    steps:
+      - name: Checkout the request only
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+          sparse-checkout: .github/recette-windows.demande.json
+          sparse-checkout-cone-mode: false
+      - name: Read the request
+        id: lire
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          IN_AUTH: ${{ inputs.cost_authorized }}
+          IN_SCOPE: ${{ inputs.scope }}
+          IN_SHA: ${{ inputs.source_sha }}
+          REF_SHA: ${{ github.sha }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            autorise="$IN_AUTH"; etendue="$IN_SCOPE"
+            [ "$IN_SHA" = "$REF_SHA" ] || autorise=false
+          else
+            autorise=$(jq -r '.cost_authorized // false' .github/recette-windows.demande.json)
+            etendue=$(jq -r '.scope // "tests"' .github/recette-windows.demande.json)
+          fi
+          case "$etendue" in tests|e2e-sources|installateur|tout) ;; *) autorise=false ;; esac
+          echo "autorise=$autorise" >> "$GITHUB_OUTPUT"
+          echo "etendue=$etendue" >> "$GITHUB_OUTPUT"
+          echo "demande: autorise=$autorise etendue=$etendue révision=$REF_SHA"
+
   tests:
     name: Contrôles et tests unitaires et d'intégration
-    if: ${{ inputs.cost_authorized && inputs.source_sha == github.sha && (inputs.scope == 'tests' || inputs.scope == 'tout') }}
+    needs: demande
+    if: ${{ needs.demande.outputs.autorise == 'true' && (needs.demande.outputs.etendue == 'tests' || needs.demande.outputs.etendue == 'tout') }}
     runs-on: windows-2022
     timeout-minutes: 90
     steps:
@@ -46,7 +92,7 @@ jobs:
       - name: Checkout reviewed source without persisted credentials
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ${{ inputs.source_sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
           fetch-depth: 1
           submodules: false
@@ -111,7 +157,8 @@ jobs:
 
   e2e-sources:
     name: Parcours de bout en bout sur les sources
-    if: ${{ inputs.cost_authorized && inputs.source_sha == github.sha && (inputs.scope == 'e2e-sources' || inputs.scope == 'tout') }}
+    needs: demande
+    if: ${{ needs.demande.outputs.autorise == 'true' && (needs.demande.outputs.etendue == 'e2e-sources' || needs.demande.outputs.etendue == 'tout') }}
     runs-on: windows-2022
     timeout-minutes: 90
     steps:
@@ -121,7 +168,7 @@ jobs:
       - name: Checkout reviewed source without persisted credentials
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ${{ inputs.source_sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
           fetch-depth: 1
           submodules: false
@@ -180,7 +227,8 @@ jobs:
 
   installateur:
     name: Installateur, installation silencieuse et parcours sur l'application installée
-    if: ${{ inputs.cost_authorized && inputs.source_sha == github.sha && (inputs.scope == 'installateur' || inputs.scope == 'tout') }}
+    needs: demande
+    if: ${{ needs.demande.outputs.autorise == 'true' && (needs.demande.outputs.etendue == 'installateur' || needs.demande.outputs.etendue == 'tout') }}
     runs-on: windows-2022
     timeout-minutes: 120
     steps:
@@ -190,7 +238,7 @@ jobs:
       - name: Checkout reviewed source without persisted credentials
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ${{ inputs.source_sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
           fetch-depth: 1
           submodules: false
