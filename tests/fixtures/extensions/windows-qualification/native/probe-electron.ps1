@@ -1,0 +1,36 @@
+# Diagnostic de la recette X4 (2026-10-15) : lancé avec le compte standard jetable, dans le même environnement fermé que le
+# fils de la recette. Essaie trois lancements d'Electron sans toucher au produit ni au rapport et écrit leurs issues
+# (code de sortie, premières lignes de sortie, nettoyées) dans work/probe.log. Aucun secret ni variable n'y est écrit.
+param([Parameter(Mandatory=$true)][string]$Runtime, [Parameter(Mandatory=$true)][string]$InputDirectory, [Parameter(Mandatory=$true)][string]$Work)
+$ErrorActionPreference = 'Continue'
+$out = Join-Path $Work 'probe.log'
+function Say([string]$text) { Add-Content -LiteralPath $out -Value $text -Encoding ASCII }
+function Clean([string]$text) { if ($null -eq $text) { return @() } ; @($text -split "`r?`n" | Where-Object { $_.Trim().Length -gt 0 } | Select-Object -First 8 | ForEach-Object { $c = [regex]::Replace($_, '[^\x20-\x7e]', '?'); $c.Substring(0, [Math]::Min(180, $c.Length)) }) }
+function Invoke-Electron([string]$Label, [string[]]$Arguments, [hashtable]$Environment, [int]$Seconds) {
+  $psi = New-Object System.Diagnostics.ProcessStartInfo
+  $psi.FileName = Join-Path $Runtime 'electron.exe'
+  $psi.Arguments = (@($Arguments | ForEach-Object { '"' + $_ + '"' }) -join ' ')
+  $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.CreateNoWindow = $true
+  $psi.WorkingDirectory = $Work
+  foreach ($key in $Environment.Keys) { $psi.EnvironmentVariables[$key] = [string]$Environment[$key] }
+  $process = New-Object System.Diagnostics.Process; $process.StartInfo = $psi
+  try { $null = $process.Start() } catch { Say ($Label + ' start-failed ' + $_.Exception.GetType().Name); return }
+  $stdout = $process.StandardOutput.ReadToEndAsync(); $stderr = $process.StandardError.ReadToEndAsync()
+  if (-not $process.WaitForExit($Seconds * 1000)) { try { $process.Kill() } catch { }; Say ($Label + ' timeout'); return }
+  $process.WaitForExit()
+  Say ($Label + ' exit=' + $process.ExitCode)
+  foreach ($line in (Clean $stdout.Result)) { Say ($Label + ' out> ' + $line) }
+  foreach ($line in (Clean $stderr.Result)) { Say ($Label + ' err> ' + $line) }
+}
+Say ('whoami ' + [Security.Principal.WindowsIdentity]::GetCurrent().Name)
+foreach ($name in @('electron.exe', 'resources\default_app.asar', 'icudtl.dat', 'v8_context_snapshot.bin', 'chrome_100_percent.pak', 'ffmpeg.dll')) {
+  $path = Join-Path $Runtime $name
+  Say ('runtime ' + $name + ' ' + $(if (Test-Path -LiteralPath $path) { (Get-Item -LiteralPath $path).Length } else { 'absent' }))
+}
+foreach ($name in @('main.cjs', 'config.json')) {
+  $path = Join-Path $InputDirectory $name
+  $readable = $false; try { $stream = [IO.File]::OpenRead($path); $stream.Dispose(); $readable = $true } catch { }
+  Say ('input ' + $name + ' readable=' + $readable)
+}
+Invoke-Electron 'version' @('--version') @{} 60
+Invoke-Electron 'asnode' @('-e', 'console.log(process.versions.electron + " " + process.versions.node)') @{ ELECTRON_RUN_AS_NODE = '1' } 60
