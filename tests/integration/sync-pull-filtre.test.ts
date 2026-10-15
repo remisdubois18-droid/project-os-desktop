@@ -26,7 +26,7 @@ import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule } from '../../src/backend/modules/types';
 import { newId } from '../../src/core/domain/ids';
-import { formatHlc } from '../../src/core/sync';
+import { formatHlc, SYNC_CAP_REALIGN_SIGNAL } from '../../src/core/sync';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { createSyncServer } from '../../src/backend/sync-server/server';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -288,6 +288,44 @@ describe('R-48 lot L1 : tirage filtré par compte', () => {
     // Lou (sa création, qui désigne directement l'objet de Beta, reste retenue).
     pointDb.run(`UPDATE _migrations SET applied_at = '2000-01-01T00:00:00.000Z' WHERE id = 'sync.0012_entity_scope'`);
     expect((await pull(s.url, s.louToken)).ops.map((o) => o.seq)).toEqual([seqItem, seqIn, seqIn + 2, seqOut + 2]);
+  });
+
+  it('MC88-U-9, décision 9A (2026-10-15) : opération mixte (lignes d’Alpha + ligne « origine seule ») — écart consigné au point, réalignement demandé et fait par le poste', async () => {
+    const s = await setup();
+    const b = await joinPoste(s, 'B', s.louToken);
+    await b.call('access.selectAccount', { accountId: s.lou.id });
+    expect(await b.call('sync.syncNow')).toMatchObject({ ok: true });
+    // Opération écrite au journal du point : elle désigne une jonction vers Alpha (lue par Lou) et la jonction orpheline.
+    const pdb = s.p.requireSession().db;
+    const mixte = newId();
+    pdb.run(
+      `INSERT INTO sync_authority_log (id, node, op, status, received_at, entities) VALUES (?, 'n-temoin', ?, 'applied', ?, ?)`,
+      mixte,
+      JSON.stringify({ id: mixte, method: 'temoin.ecrire', params: {}, createdIds: [], baseRevs: {}, accountId: s.camille.id, accountName: 'Camille', hlc: formatHlc({ wall: Date.now(), counter: 0, node: 'n-temoin' }), at: new Date().toISOString(), node: 'n-temoin' }),
+      new Date().toISOString(),
+      JSON.stringify(['j-a', 'j-orpheline']),
+    );
+    const seq = pdb.get<{ seq: number }>('SELECT seq FROM sync_authority_log WHERE id = ?', mixte)!.seq;
+    const authority = authorities.at(-1)!;
+    const lou = { accountId: s.lou.id, accountName: 'Lou', active: true };
+    // Retenue pour tous (MC87-A-3) ; signal rendu au seul poste qui annonce la capacité (forme stricte d'un ancien poste).
+    const withCap = (await authority.pull(lou, seq - 1, { v2: true, caps: [SYNC_CAP_REALIGN_SIGNAL] })) as PullResponseV2;
+    expect(withCap.ops.map((o) => o.id)).not.toContain(mixte);
+    expect(withCap.realignRequired).toEqual({ seqs: [seq] });
+    expect(((await authority.pull(lou, seq - 1, { v2: true })) as PullResponseV2).realignRequired).toBeUndefined();
+    // Écart consigné une fois au point.
+    expect(JSON.parse(pdb.get<{ value: string }>(`SELECT value FROM sync_state WHERE key = 'mixed_withheld'`)!.value)).toEqual([seq]);
+    // Un compte dont aucun projet de l'opération n'est lu : rien à réaligner. (Compte témoin sans droit.)
+    const zoe = await s.a.call('access.createAccount', { name: 'Zoé' });
+    expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true });
+    const zoeAuth = { accountId: zoe.id, accountName: 'Zoé', active: true };
+    expect(((await authority.pull(zoeAuth, seq - 1, { v2: true, caps: [SYNC_CAP_REALIGN_SIGNAL] })) as PullResponseV2).realignRequired).toBeUndefined();
+    // Poste de Lou : la demande est notée et le réalignement a lieu dans la même synchronisation.
+    const r = (await b.call('sync.syncNow')) as { ok: boolean; realigned?: boolean; needsRealign?: boolean };
+    expect(r).toMatchObject({ ok: true, realigned: true });
+    expect(r.needsRealign).toBeUndefined();
+    expect(b.requireSession().db.get(`SELECT 1 AS x FROM sync_state WHERE key = 'needs_realign'`)).toBeUndefined();
+    expect(b.requireSession().db.get(`SELECT 1 AS x FROM events WHERE action = 'sync.realigned'`)).toBeTruthy();
   });
 
   it('`served_scope` périmée à la réinscription sous un autre compte, gardée sous le même', async () => {
