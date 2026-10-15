@@ -1,6 +1,6 @@
 /** Entry point for the disposable Windows recipe. Never imported by the application. */
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { release } from 'node:os';
 import { app } from 'electron';
@@ -11,12 +11,28 @@ import { caseSchema, missingCase, nativeNotTested, qualificationVerdict, reportS
 const configSchema = z.object({ schemaVersion: z.literal(1), sourceSha: z.string().regex(/^[a-f0-9]{40}$/),
   lockSha256: z.string().regex(/^[a-f0-9]{64}$/), electron: z.string().regex(/^\d+\.\d+\.\d+$/) }).strict();
 const configPath = resolve(process.argv[2] ?? '');
+const input = dirname(configPath); const root = dirname(input); const work = join(root, 'work');
+// Diagnostic borné (2026-10-15) : suivi d'avancement écrit dans work/progress.txt, relu par le script de recette. Seuls
+// des codes fermés y figurent : jamais un chemin, un jeton, une donnée ni le texte libre d'une exception.
+function safeError(error: unknown): string {
+  if (error instanceof z.ZodError) return 'ZOD:' + error.issues.slice(0, 5).map((i) => `${i.path.join('.')}/${i.code}`).join(',').replace(/[^A-Za-z0-9_./,-]/g, '_').slice(0, 120);
+  const e = (error ?? {}) as { name?: unknown; code?: unknown; message?: unknown; syscall?: unknown };
+  const word = (v: unknown, re: RegExp) => (typeof v === 'string' && re.test(v) ? v : null);
+  return [word(e.name, /^[A-Za-z]{1,40}$/), word(e.code, /^[A-Z][A-Z0-9_]{1,40}$/), word(e.syscall, /^[a-z_]{1,20}$/), word(e.message, /^[A-Z][A-Z0-9_]{2,63}$/)]
+    .filter((v): v is string => v !== null).join('/') || 'UNKNOWN';
+}
+function trace(line: string): void {
+  try { appendFileSync(join(work, 'progress.txt'), line.slice(0, 160) + '\n'); } catch { /* le suivi ne doit jamais changer le résultat */ }
+}
+trace('MAIN_START');
+process.on('uncaughtException', (error) => { trace('UNCAUGHT:' + safeError(error)); process.exit(4); });
+process.on('unhandledRejection', (error) => { trace('UNHANDLED:' + safeError(error)); process.exit(5); });
 assert.equal(process.platform, 'win32'); assert.equal(process.arch, 'x64');
 assert.equal(configPath, join(dirname(configPath), 'config.json'));
-const input = dirname(configPath); const root = dirname(input); const work = join(root, 'work');
 const configBytes = readFileSync(configPath); assert(configBytes.byteLength <= 4096);
 const config = configSchema.parse(JSON.parse(configBytes.toString('utf8')));
 assert.equal(process.versions.electron, config.electron);
+trace('CONFIG_OK');
 const allowedEnvironment = new Set(['SYSTEMROOT', 'WINDIR', 'SYSTEMDRIVE', 'COMSPEC', 'PATH', 'TEMP', 'TMP', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'USERNAME', 'USERDOMAIN', 'PATHEXT']);
 // No environment value is printed, including on failure.
 assert(Object.keys(process.env).every((name) => allowedEnvironment.has(name.toUpperCase())), 'ENVIRONMENT_NOT_CLOSED');
@@ -27,10 +43,12 @@ app.setPath('logs', join(work, 'logs'));
 app.on('window-all-closed', () => undefined);
 const cases = new Map<string, CaseResult>();
 for (const c of nativeNotTested()) cases.set(c.id, c);
-const record = (c: CaseResult) => { cases.set(c.id, caseSchema.parse(c)); };
+const record = (c: CaseResult) => { cases.set(c.id, caseSchema.parse(c)); trace(`CASE:${c.id}:${c.outcome}:${c.code}`); };
 app.whenReady().then(async () => {
+  trace('READY');
   try { await runCases(root, input, record); }
-  catch {
+  catch (error) {
+    trace('RUNCASES_FAILED:' + safeError(error));
     if (!cases.has('runtime_probe')) record({ ...missingCase('runtime_probe', 'HARNESS_SETUP_FAILED'), outcome: 'INFRA_ERROR' });
     // No stack, path, token or data is emitted; remaining unvisited cases stay NOT_TESTED.
   }
@@ -39,8 +57,9 @@ app.whenReady().then(async () => {
       sourceSha: config.sourceSha, lockSha256: config.lockSha256,
       runtime: { electron: process.versions.electron!, chrome: process.versions.chrome!, node: process.versions.node, os: release() },
       cases: REQUIRED_CASES.map((id) => cases.get(id) ?? missingCase(id)) });
+    trace('REPORT_WRITE');
     writeFileSync(join(work, 'report.json'), JSON.stringify(report, null, 2) + '\n', { flag: 'wx' });
     // This restricted implementation necessarily exits nonzero: native renderer operations remain NOT_TESTED.
     app.exit(qualificationVerdict(report).qualified ? 0 : 2);
   }
-}).catch(() => { app.exit(3); });
+}).catch((error) => { trace('READY_FAILED:' + safeError(error)); app.exit(3); });
