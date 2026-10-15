@@ -1,5 +1,5 @@
 Tu reprends Project OS en local sous Windows dans :
-`C:\Users\titib\Documents\devin\project-os-desktop`.
+`C:\Users\Camille\Documents\devin\project-os-desktop`.
 
 Je te confie la reprise des travaux non finalisés, leur réalisation, leur intégration locale et leur validation, en conservant l'organisation du projet : un orchestrateur, les agents spécialisés par chantier et une revue indépendante. Maintiens plusieurs chantiers compatibles réellement en parallèle, dans la limite des capacités disponibles. Cette mission étend et remplace la mission initiale de simple diagnostic décrite dans `docs/PROMPT_POUR_DEVIN.md` ; les consignes techniques de préparation restent applicables.
 

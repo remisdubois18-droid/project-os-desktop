@@ -6,7 +6,7 @@
 
 | Repère | Valeur |
 |---|---|
-| Projet | C:\Users\titib\Documents\devin\project-os-desktop |
+| Projet | C:\Users\Camille\Documents\devin\project-os-desktop |
 | Application | Project OS 0.8.0 — Electron, React, TypeScript, SQLite |
 | Assemblage | devin/preparation-locale — edc8d15594f4fca9ae89a63d5e6daa5856acb503 |
 | Livrable | Analyse des sources, backlog UI, critères d’acceptation et recette |

@@ -446,6 +446,6 @@ seconde attribution des fichiers : `src/backend/sync-server/authority.ts` et `sr
 4C, `641c5bed` — contenu gardé déverrouillé et temporisation depuis l'échec, essais `appvault.test.ts` et
 `vault-throttle.test.ts` ; **une fusion qui garderait la version IDENTITE de ce fichier réintroduirait le blocage de la
 synchronisation sous Electron**), `src/backend/modules/access/pin.ts` (IDENTITE : commentaire seul, `1f3ed12a`),
-`src/backend/modules/backup/archive.ts` (DATA, UC03.sauvegarde : refus d’un fichier chiffré autre qu’une sauvegarde, revue indépendante).
+`src/backend/modules/backup/archive.ts` et `src/backend/modules/backup/crypto.ts` (DATA, UC03.sauvegarde : refus d’un fichier chiffré autre qu’une sauvegarde ; relecture de contrôle avec la clé dérivée à l’écriture, essai `backup-posenc-cle.test.ts`), `src/renderer/features/backup/BackupPage.tsx` (U : indication pendant la vérification des sauvegardes automatiques, essai `backup-autos-chargement.test.ts`), `src/backend/sync-server/authority.ts` (K : 8C complété, écart `unscoped_withheld`).
 Les fonctions UC42.point-synchronisation, FMT.one-documents et celles d'IDENTITE restent à leurs responsables ; à la
 relance d'un chantier, ses responsables reprennent ces chemins avec les essais cités ci-dessus.
