@@ -378,7 +378,7 @@ describe('copies de réunion servies par le point (L4.4) et lues au poste invit�
 });
 
 describe('éléments produits remis à un invité (décision 10A du 2026-10-15, revue zone 2 m9)', () => {
-  it('invité qui lit une partie du projet sous une règle : seuls les éléments que sa règle laisse lire ; invité sans droit : tous (Q-14)', async () => {
+  it('invité qui lit une partie du projet sous une règle : seuls les éléments que sa règle laisse lire, compte rendu retenu ; invité sans droit : tous (Q-14)', async () => {
     env = testEnv();
     const root = env.root;
     const a = app('Camille');
@@ -416,19 +416,32 @@ describe('éléments produits remis à un invité (décision 10A du 2026-10-15, 
     await a.call('meetings.acceptProposal', { id: decision.proposal.id });
     const action = await a.call('meetings.createProposal', { meetingId: meeting.id, targetTypeKey: 'action', title: 'Action partagée' });
     await a.call('meetings.acceptProposal', { id: action.proposal.id });
+    // Compte rendu généré puis publié : sa section « validées » nomme la décision (revue indépendante du 2026-10-15).
+    const draft = await a.call('meetings.generateMinutes', { meetingId: meeting.id });
+    expect(JSON.stringify(draft)).toContain('Décision confidentielle');
+    await a.call('meetings.publishMinutes', { meetingId: meeting.id });
     expect(await a.call('sync.syncNow')).toMatchObject({ ok: true });
 
-    const produced = async (acc: { id: string; name: string }) => {
+    const guestCopy = async (acc: { id: string; name: string }) => {
       const who = { accountId: acc.id, accountName: acc.name, active: true };
       const node = (await authority.register(who, {})).node;
       const res = (await authority.pull(who, 0, { v2: true, node, caps: [] })) as PullResponseV2;
       const copy = res.copies.find((c) => c.kind === 'meeting' && c.id === meeting.id) as { document: unknown } | undefined;
       expect(copy, `copie de réunion remise à ${acc.name}`).toBeDefined();
-      return guestMeetingDocumentSchema.parse(copy!.document).produced.map((x) => x.title).sort();
+      return guestMeetingDocumentSchema.parse(copy!.document);
     };
-    // Bob : sa règle ne laisse lire que les actions — la décision ne lui est jamais remise par l'invitation.
-    expect(await produced(bob)).toEqual(['Action partagée']);
-    // Lou : aucun droit, aucune règle à appliquer — décisions et actions créées par la réunion (Q-14).
-    expect(await produced(lou)).toEqual(['Action partagée', 'Décision confidentielle']);
+    // Bob : sa règle ne laisse lire que les actions — la décision ne lui est remise ni comme élément produit ni par
+    // le compte rendu (brouillon et versions retenus : ils la nomment).
+    const forBob = await guestCopy(bob);
+    expect(forBob.produced.map((x) => x.title).sort()).toEqual(['Action partagée']);
+    expect(forBob.minutesDraft).toBeNull();
+    expect(forBob.minutesVersions).toEqual([]);
+    expect(JSON.stringify(forBob)).not.toContain('Décision confidentielle');
+    // Lou : aucun droit, aucune règle à appliquer — décisions, actions et compte rendu de la réunion (Q-14, Q-21 (b)).
+    const forLou = await guestCopy(lou);
+    expect(forLou.produced.map((x) => x.title).sort()).toEqual(['Action partagée', 'Décision confidentielle']);
+    expect(forLou.minutesDraft).not.toBeNull();
+    expect(forLou.minutesVersions).toHaveLength(1);
+    expect(JSON.stringify(forLou.minutesVersions)).toContain('Décision confidentielle');
   });
 });

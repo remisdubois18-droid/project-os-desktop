@@ -403,7 +403,7 @@ export function reportStationData(opts: { oldDirectory: string; prepDirectory: s
             /* signal illisible : gardé tel quel */
           }
         }
-        prepDb.run(`DELETE FROM sync_state WHERE key = 'needs_realign'`);
+        prepDb.run(`DELETE FROM sync_state WHERE key IN ('needs_realign', 'realign_requested')`);
         // 3. Journal des opérations : nouveaux `local_seq` dans l'ordre du journal ; `pending` dont tous les
         // objets sont d'une portée perdue → `local` / « hors de votre portée (accès retiré) » (§B.1). Même marque
         // pour une locale encore renvoyable (`old-node`, `not-registered`) entièrement perdue : jamais renvoyée.
