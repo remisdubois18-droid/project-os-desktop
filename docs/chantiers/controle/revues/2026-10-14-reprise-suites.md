@@ -35,7 +35,7 @@ Légende des statuts :
 | m-9 `shell.copySecret` copie une chaîne du rendu | accepté | — | borne 1-4096, effacement à 60 s |
 | m-10 options affaiblissantes seulement journalisées ; aucun fusible Electron | décidé le 2026-10-15 (3B), corrigé | `52f7acea` | `NODE_OPTIONS` coupé, `OnlyLoadAppFromAsar` actif, `RunAsNode` et inspection gardés ; contrôle au paquetage (`check-package`) ; vérifié sur un exécutable Electron 44 basculé |
 | m-11 `showItemInFolder` et dossiers `PREVIEW_PREFIX*` | accepté | — | révéler n'est pas exécuter |
-| m-12 paramètres KDF sous la recommandation OWASP | décidé le 2026-10-15 (4C), corrigé | `1f3ed12a` | N = 2^17 pour tout fichier POSENC écrit ; lecture d'un fichier 2^15 vérifiée (`tests/fixtures/posenc/ancien-n15.posbackup`) |
+| m-12 paramètres KDF sous la recommandation OWASP | décidé le 2026-10-15 (4C), corrigé | `1f3ed12a`, `641c5bed` | N = 2^17 pour tout fichier POSENC écrit ; lecture d'un fichier 2^15 vérifiée (`tests/fixtures/posenc/ancien-n15.posbackup`). Régression e2e corrigée : sous Electron, une dérivation prend environ 1 s ; le coffre garde son contenu déverrouillé et la temporisation part de l'échec (`appvault.test.ts`, `vault-throttle.test.ts`) |
 | m-13 jetons du point : mode non appliqué si le temporaire préexiste | corrigé | `b1eecd33` | temporaire recréé en 0600 (`writePrivateFileDurable`) |
 | m-14 catalogue d'intégrité indisponible : repli muet | corrigé | `4e428615` | `audit-lignes-poste.test.ts` |
 | i-6 `depth++` avant `SAVEPOINT` | sans effet | — | le `finally` de la transaction extérieure remet le compteur à zéro ; aucun effet observable |
