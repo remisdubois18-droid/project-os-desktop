@@ -11,7 +11,9 @@ import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { inspectExtraResources, inspectUnpacked, testFingerprints } from '../../scripts/check-package.mjs';
+import { inspectExtraResources, inspectFuses, inspectUnpacked, testFingerprints } from '../../scripts/check-package.mjs';
+// @ts-expect-error Script de préparation hors ligne en JavaScript.
+import { prepareSheetjs } from '../../scripts/sheetjs/prepare.mjs';
 
 const root = join(__dirname, '..', '..');
 const prints = testFingerprints(join(root, 'tests'));
@@ -41,13 +43,22 @@ type Opts = { win?: boolean; engine?: boolean; real?: boolean; extra?: Record<st
  * + contenu de `resources/engine`. `real` suffixe le nom par `-unpacked` (comme `release/*-unpacked`, pour lequel
  * le moteur est exigé).
  */
+/**
+ * Exécutable factice portant un fil de fusibles V1 (sentinelle d'Electron) : un caractère par position, « 1 » actif,
+ * « 0 » coupé. Valeur par défaut : le fil exigé par la décision 3B (RunAsNode et inspection actifs, NODE_OPTIONS
+ * coupé, chargement depuis l'archive seulement).
+ */
+const fused = (states = '100101011') =>
+  Buffer.concat([Buffer.alloc(64, 7), Buffer.from('dL7pKGdnNz796PbbjQWNKmHXBZaB9tsX', 'latin1'), Buffer.from([1, states.length]), Buffer.from(states, 'latin1'), Buffer.alloc(16, 7)]);
+
 function unpacked(opts: Opts = {}): string {
   const tag = `${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
   const dir = join(tmpdir(), `paquet-${tag}${opts.real ? '-unpacked' : ''}`);
   dirs.push(dir);
   mkdirSync(join(dir, 'resources'), { recursive: true });
   writeFileSync(join(dir, 'resources', 'app.asar'), asar());
-  if (opts.win) writeFileSync(join(dir, 'Project OS.exe'), Buffer.alloc(64, 7));
+  if (opts.win) writeFileSync(join(dir, 'Project OS.exe'), opts.real ? fused() : Buffer.alloc(64, 7));
+  else if (opts.real) writeFileSync(join(dir, 'project-os'), fused());
   if (opts.engine !== false) {
     const engine: Record<string, Buffer> = {
       'models/whisper-small/small-encoder.int8.onnx': Buffer.from('encodeur'),
@@ -76,8 +87,8 @@ function unpacked(opts: Opts = {}): string {
 // Le CLI exige les composants préparés du build courant. Les inspections synchrones
 // restent des fixtures minimales ; aucune exemption du contrôleur réel.
 const run = (dir: string) => {
-  const sheetjs = join(root, 'build/sheetjs');
-  if (existsSync(sheetjs)) cpSync(sheetjs, join(dir, 'resources/sheetjs'), { recursive: true });
+  // Composant SheetJS obligatoire : préparé ici depuis la source épinglée (clone sans construction compris).
+  prepareSheetjs(join(dir, 'resources/sheetjs'));
   const one = join(root, 'build/one/linux-x64');
   if (!existsSync(join(dir, 'Project OS.exe')) && existsSync(one)) {
     cpSync(one, join(dir, 'resources/one/linux-x64'), { recursive: true });
@@ -164,3 +175,39 @@ describe('SEC-H-3 : garde des extraResources (resources/engine)', () => {
     ]);
   });
 });
+
+describe('décision 3B (2026-10-15) : fusibles Electron du paquet', () => {
+  it('fil conforme : aucun constat ; NODE_OPTIONS actif, RunAsNode ou inspection coupés, archive non exigée : refusés et nommés', () => {
+    const dir = unpacked({ win: true, real: true });
+    expect(inspectFuses(dir, true)).toEqual([]);
+    const cases: [string, string][] = [
+      ['101101011', 'EnableNodeOptionsEnvironmentVariable'],
+      ['000101011', 'RunAsNode'],
+      ['100001011', 'EnableNodeCliInspectArguments'],
+      ['100100011', 'OnlyLoadAppFromAsar'],
+    ];
+    for (const [states, name] of cases) {
+      writeFileSync(join(dir, 'Project OS.exe'), fused(states));
+      const problems = inspectFuses(dir, true);
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toContain(name);
+    }
+  });
+
+  it('paquet réel : exécutable ou fil absents refusés ; dossier d’essai sans fil : non contrôlé', () => {
+    const real = unpacked({ real: true });
+    writeFileSync(join(real, 'project-os'), Buffer.alloc(4096, 7));
+    expect(inspectFuses(real, true)).toEqual(['Fusibles : fil de fusibles introuvable dans l’exécutable (Electron 12 ou plus attendu).']);
+    rmSync(join(real, 'project-os'));
+    expect(inspectFuses(real, true)).toEqual(['Fusibles : exécutable de l’application introuvable dans le paquet.']);
+    const essai = unpacked({ win: true });
+    expect(inspectFuses(essai)).toEqual([]);
+  });
+
+  it('electron-builder.yml déclare exactement les fusibles contrôlés', async () => {
+    const { getConfig } = await import('app-builder-lib/out/util/config/config');
+    const config = (await getConfig(root, null, null)) as unknown as { electronFuses?: Record<string, boolean> };
+    expect(config.electronFuses).toEqual({ runAsNode: true, enableNodeOptionsEnvironmentVariable: false, enableNodeCliInspectArguments: true, onlyLoadAppFromAsar: true });
+  });
+});
+
