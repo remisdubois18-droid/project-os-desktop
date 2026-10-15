@@ -46,7 +46,9 @@ try {
   const triple = run(rustc, ['-vV']).match(/^host: (.+)$/m)?.[1];
   if (!triple) throw new Error('Rust host triple missing.');
   for (const path of ['sources/onenote-parser-fa4d7a0-patched.tar.gz', 'sources/cargo-vendor-locked.tar.gz']) {
-    run('tar', ['-xzf', join(component, path), '-C', work]);
+    // Sous Windows : tar fourni avec le système (bsdtar). Le `tar` du PATH peut être GNU tar (Git), qui prend « D: » pour un hôte distant.
+    const tar = process.platform === 'win32' ? join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
+    run(tar, ['-xzf', join(component, path), '-C', work]);
   }
   for (const path of ['Cargo.toml', 'Cargo.lock']) cpSync(join(source, path), join(work, path));
   cpSync(join(source, 'src'), join(work, 'src'), { recursive: true });
