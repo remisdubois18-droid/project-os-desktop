@@ -56,8 +56,8 @@ Légende des statuts :
 | m5 filtre du journal sur le nom ou l'identifiant | sans effet | — | l'acteur est reposé (nommé) à chaque appel de l'API : un acteur avec identifiant mais sans nom n'est pas atteignable ; l'essai écrit pour le démontrer passait aussi sur l'ancien code, il n'a pas été gardé |
 | m6 DDL de `sync.0013` hors du gel | corrigé | `96a83dfd` | `migrations-frozen.test.ts` (texte de `upgradeStationRangesForRealign`, `sync.0013`, `sync.0015`) |
 | m7 jeton grand-père | décidé le 2026-10-15 (1B), corrigé | `89fc01a7` | voir zone 1 M-2 |
-| m8 portée des objets non retrouvés | décidé le 2026-10-15 (8C), corrigé avec un résidu | `9297ffa4` | portée de l'opération de création, pour les seules créations reçues avant `sync.0012` ; `sync-pull-filtre.test.ts`. Résidu servi à tous (objet de projet né dans la copie initiale du point, supprimé avant `sync.0012`) : « servi à personne » retiendrait aussi les objets de l'espace ; écart à confirmer (rapport R-53) |
-| m9 `produced` d'une copie de réunion et règles de masquage | décidé le 2026-10-15 (10A), corrigé | `b513e216` et suite de la revue indépendante | `produced` filtré par les règles du compte invité ; compte rendu retenu dès qu'un élément produit est masqué (il le nomme) ; portée incalculable : ni l'un ni l'autre ; `meetings-copies.test.ts`. Articulation avec Q-21 (b) à confirmer |
+| m8 portée des objets non retrouvés | décidé le 2026-10-15 (8C), corrigé | `9297ffa4` et complément | portée de l'opération de création pour les seules créations reçues avant `sync.0012` ; objet de portée introuvable (journal antérieur à `sync.0012`) retenu, écart consigné, poste réaligné ; `sync-pull-filtre.test.ts` |
+| m9 `produced` d'une copie de réunion et règles de masquage | décidé le 2026-10-15 (10A), corrigé | `b513e216` et suite de la revue indépendante | `produced` filtré par les règles du compte invité ; compte rendu envoyé (décision du propriétaire du 2026-10-15, Q-21 (b) maintenu) ; portée incalculable : ni l'un ni l'autre ; `meetings-copies.test.ts` |
 | m10 fusion à trois points limitée au poste qui enregistre | accepté | — | décision MA48-9 |
 
 ## Zone 3 — moment C des chantiers G, K, L, M, N, U (MC90)
@@ -110,7 +110,7 @@ Réponse du propriétaire : « 1B, 2B, 3B, 4C, 5C, 6A+B, 7A, 8C, 9A, 10A, 11A, 1
 6. (7A) Pas de signature ; diffusion de test restreinte jusqu'à la qualification Windows. (12B) Recette humaine sous
    Windows 11, après la qualification de l'installateur.
 7. (8C, 9A, 10A, 11A) Corrigés : `9297ffa4`, `49a6686a`, `b513e216`, `fe8dc924`. Pour 8C, la seconde moitié de
-   l'option (« introuvable : servi à personne ») n'est pas appliquée : écart expliqué dans le rapport, à confirmer.
+   l'option (« introuvable : servi à personne ») est appliquée avec réalignement du poste (demande du propriétaire).
 8. Inchangé et réservé au propriétaire : distribution, licence, données réelles, validation finale.
 
 ## Limites
