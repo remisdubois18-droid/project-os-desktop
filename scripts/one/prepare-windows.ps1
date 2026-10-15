@@ -98,7 +98,14 @@ try {
   $env:VSCMD_SKIP_SENDTELEMETRY = '1'
   Import-Module (Join-Path $visualStudio 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
   Enter-VsDevShell -VsInstallPath $visualStudio -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64' | Out-Null
-  $link = (Get-Command link.exe -CommandType Application -ErrorAction Stop).Source
+  Mark 'environnement MSVC chargé'
+  # Éditeur de liens pris dans le dossier des outils MSVC chargé, jamais par le PATH : Git pour Windows fournit aussi un
+  # link.exe (GNU coreutils) dans usr\bin, et plusieurs résultats font échouer la lecture de version (run 38794321635).
+  if (-not $env:VCToolsInstallDir) { throw 'MSVC_TOOLS_DIRECTORY_MISSING' }
+  $link = Join-Path $env:VCToolsInstallDir 'bin\Hostx64\x64\link.exe'
+  if (-not (Test-Path -LiteralPath $link -PathType Leaf)) { throw 'MSVC_LINKER_MISSING' }
+  $pathLink = @(Get-Command link.exe -CommandType Application -ErrorAction SilentlyContinue)[0]
+  if (-not $pathLink -or [IO.Path]::GetFullPath($pathLink.Source) -ne [IO.Path]::GetFullPath($link)) { throw 'MSVC_LINKER_NOT_FIRST_IN_PATH' }
   $linkInfo = [Diagnostics.FileVersionInfo]::GetVersionInfo($link)
   $linkVersion = [version]::new($linkInfo.FileMajorPart,$linkInfo.FileMinorPart,$linkInfo.FileBuildPart,$linkInfo.FilePrivatePart).ToString()
   $stage = 'OFFLINE_BUILD'
@@ -138,7 +145,9 @@ try {
   $message = [string]$_.Exception.Message
   $code = if ($message -cmatch '^[A-Z][A-Z0-9_]{2,63}$') { $message } else { 'EXCEPTION_' + ($_.Exception.GetType().Name -creplace '[^A-Za-z0-9_]', '') }
   $report = @{schema='project-os-one-windows-preparation/1';status='FAILED';sourceSha=$SourceSha;stage=$stage;failure=$code;productWindowsQualified=$false}
-  [Console]::Error.WriteLine('ONE_WINDOWS_PREPARATION_FAILED:' + $stage + ':' + $code)
+  # Ligne du script et type de l'exception interne : nombres et noms de types seulement, jamais de texte libre.
+  $inner = if ($_.Exception.InnerException) { $_.Exception.InnerException.GetType().Name -creplace '[^A-Za-z0-9_]', '' } else { '-' }
+  [Console]::Error.WriteLine('ONE_WINDOWS_PREPARATION_FAILED:' + $stage + ':' + $code + ':L' + [int]$_.InvocationInfo.ScriptLineNumber + ':' + $inner)
 } finally {
   Pop-Location
   $report | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $evidence 'preparation.json') -Encoding utf8NoBOM
