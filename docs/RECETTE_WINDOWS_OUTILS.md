@@ -34,7 +34,9 @@ n'a jamais été exercée sous Windows (le test la saute sous `win32`).
   pointe mouvante de la branche demande `-SuivreLaPointe`, choix explicite (quiconque peut pousser sur la branche
   exécute alors du code sur le poste) ; refus sous un jeton administrateur. Une tâche créée avant cette date (sans
   l'un ni l'autre) s'arrête avec ce message : la réinstaller. Analyse et refus vérifiés avec PowerShell 7.4.6 hors
-  Windows ; refus « administrateur » non exécuté (Windows seulement).
+  Windows ; refus « administrateur » non exécuté (Windows seulement). **Décision 5C du propriétaire (2026-10-15,
+  R-53)** : la tâche de nuit n'est pas réinstallée ; la recette se lance à la demande seulement
+  (`nuit.ps1 -RevisionAttendue <SHA complet>`), par le propriétaire ou avec son accord.
 
 Commandes (depuis un clone du dépôt à `107c7ce`, Node 24, `npm ci` fait) :
 
