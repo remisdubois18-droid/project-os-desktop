@@ -8,6 +8,12 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
 afterEach(() => env?.cleanup());
+/**
+ * Chaque création, ouverture ou écriture d'un coffre POSVAULT dérive sa clé en scrypt N = 2^17 depuis la décision 4C du
+ * propriétaire (2026-10-15) : ~0,4 s et 128 Mio chacune, contre ~0,1 s avant. Seuls ou en suite, ces essais tiennent
+ * en 10 s ; sous la charge de la suite complète, ils ont dépassé 20 s. Délai élargi, comportement inchangé.
+ */
+const POSVAULT_TIMEOUT = 120_000;
 
 for (const original of ['os', 'posvault'] as const) {
   for (const requireCode of [false, true]) {
@@ -42,7 +48,7 @@ for (const original of ['os', 'posvault'] as const) {
       }
       expect((await reopened.call('access.selectAccount', { accountId: ownerId, secret: 'code-proprietaire' })).currentAccount?.id).toBe(ownerId);
       expect((await reopened.call('access.createAccount', { name: 'Compte autorisé' })).name).toBe('Compte autorisé');
-    });
+    }, POSVAULT_TIMEOUT);
   }
 }
 
@@ -133,7 +139,7 @@ for (const openBeforeSwitch of [false, true]) {
     if (!openBeforeSwitch) await newer.call('workspace.open', { directory });
     await expect(newer.call('access.selectAccount', { accountId: ownerId })).rejects.toMatchObject({ details: { accountCode: 'missing-verifier' } });
     await expect(newer.call('access.setAccountCode', { accountId: ownerId, secret: 'nouveau-code' })).rejects.toMatchObject({ details: { accountCode: 'missing-verifier' } });
-  });
+  }, POSVAULT_TIMEOUT);
 }
 
 it('migration OS avant ouverture : le registre global conserve la protection de l’ancien espace', async () => {
