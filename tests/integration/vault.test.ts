@@ -7,19 +7,20 @@
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { FileSecretStore, MemorySecretStore, isVaultLockedError, type SecretStore } from '../../src/backend/app/secrets';
 import { refusedSecrets, VaultManager } from '../../src/backend/app/vault';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule } from '../../src/backend/modules/types';
-import { peekPosencHeader } from '../../src/backend/modules/backup/crypto';
+import { peekPosencHeader, PosencReader } from '../../src/backend/modules/backup/crypto';
 
 const PW = 'mot-de-passe-de-test';
 
 const roots: string[] = [];
 const apps: BackendApp[] = [];
 afterEach(() => {
+  vi.restoreAllMocks();
   for (const a of apps.splice(0)) a.dispose();
   for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true, maxRetries: 3 });
 });
@@ -259,3 +260,24 @@ describe('sauvegarde automatique avant migration : l’état du coffre tranche (
     expect(probe.status().status).toBe('app-vault-unlocked');
   });
 });
+
+describe('le coffre ne s’ouvre pas par la voie des sauvegardes (revue indépendante du 2026-10-15)', () => {
+  it('backup.inspect et backup.restore sur un .posvault : même refus, mot de passe juste ou faux, sans dérivation', async () => {
+    const r = root();
+    const { app } = makeApp(r, 'p1', { osStore: new MemorySecretStore(false) });
+    const created = await app.call('vault.create', { password: PW });
+    const vaultPath = created.vaultPath!;
+    expect(peekPosencHeader(vaultPath)?.kind).toBe('vault');
+    const opened = vi.spyOn(PosencReader, 'open');
+    const errors: unknown[] = [];
+    for (const password of [PW, 'mauvais-mot-de-passe']) {
+      for (const call of [() => app.call('backup.inspect', { path: vaultPath, password }), () => app.call('backup.restore', { path: vaultPath, password, directory: join(r, 'restaure') })]) {
+        errors.push(await call().then(() => 'accepté', (e: unknown) => e));
+      }
+    }
+    for (const e of errors) expect(e).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/n’est pas une sauvegarde/) });
+    expect(new Set(errors.map((e) => (e as Error).message)).size).toBe(1);
+    expect(opened).not.toHaveBeenCalled();
+  });
+});
+

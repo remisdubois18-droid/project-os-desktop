@@ -63,7 +63,8 @@ export const POSENC_LIMITS = {
 
 /**
  * Coût maximal (N·r·p) d'une dérivation **synchrone** — processus principal : déverrouillage du coffre `.posvault`,
- * relectures de contrôle. Marge ×4 sur les paramètres émis (2^15·8·1) et place pour N = 2^17 (recommandation OWASP).
+ * relectures de contrôle. Égale aux paramètres émis depuis la décision 4C (2^17·8·1), **sans marge** : relever N, r
+ * ou p à l'émission rendrait le coffre illisible par la voie synchrone — relever cette borne en même temps.
  * Une en-tête hostile que le format accepte (N = 2^18, r = 8, p = 8 : ~7 s mesurées) ne gèle plus l'interface : refus
  * immédiat (revue du 2026-10-14 zone 1 m-2). La voie asynchrone (pool de threads) garde les bornes du format.
  */
