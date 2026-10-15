@@ -170,6 +170,8 @@ export interface OneComponentIdentity {
 export const ONE_UNAVAILABLE_REASONS = [
   'UNSUPPORTED_PLATFORM', 'COMPONENT_MISSING', 'COMPONENT_INVALID',
   'CAPABILITIES_INVALID', 'LIMITS_UNAVAILABLE', 'PROBE_FAILED',
+  // Confinement Bubblewrap absent ou refusé par le système (décision 11A, 2026-10-15) : aucun repli sans confinement.
+  'SANDBOX_UNAVAILABLE',
 ] as const;
 export type OneReaderStatus =
   | { available: true; reason: 'AVAILABLE'; message: string; component: OneComponentIdentity }

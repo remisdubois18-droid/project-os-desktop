@@ -44,10 +44,18 @@ Avant stdin et le parseur, Linux installe et relit RLIMIT_AS (512 Mio), RLIMIT_C
 processus 512 Mio, CPU 5 s, un processus actif, kill-on-close. Une impossibilité
 d'installer ces limites est un refus. Le parent impose 8 s de temps réel, les
 plafonds des flux et la destruction des descendants via son runner commun.
-Ces quotas et `DenyFs` **ne constituent pas un sandbox OS complet**. La seule API
-du parseur est `parse_section_buffer` avec les neuf méthodes FileSystem refusées ;
-native-fs est désactivé. Les observations système des témoins ne prouvent pas une
-interdiction universelle de tout syscall pour un binaire compromis.
+Ces quotas et `DenyFs` ne constituent pas à eux seuls un bac à sable du système. La
+seule API du parseur est `parse_section_buffer` avec les neuf méthodes FileSystem
+refusées ; native-fs est désactivé. Depuis la décision 11A du propriétaire
+(2026-10-15), l'application lance en outre chaque appel du binaire sous Linux par
+Bubblewrap (`src/backend/util/one-isolation.ts`, même modèle que le lecteur ODB) :
+espaces de noms utilisateur, réseau, processus, IPC et nom d'hôte séparés, aucune
+capacité, `--disable-userns`, racine tmpfs en lecture seule ne contenant que la copie
+privée du binaire, le chargeur ELF, `libc.so.6` et `libgcc_s.so.1`, ni `/proc` ni
+`/dev`, environnement vidé. Bubblewrap (`/usr/bin/bwrap`, 0.8 ou plus, appartenant à
+root) est donc requis sur le poste ; sans lui, ou si le système refuse les espaces
+de noms utilisateur, la lecture est indisponible (`SANDBOX_UNAVAILABLE`), sans repli
+non confiné. Aucun filtre seccomp ni plafond cgroup n'est posé (même limite qu'ODB).
 
 Le feature Cargo `test-probes` permet seulement des limites d'extraction réduites
 et des boucles d'épuisement CPU/mémoire pour la recette. Il est absent du binaire
