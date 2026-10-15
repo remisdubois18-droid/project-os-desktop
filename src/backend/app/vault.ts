@@ -62,8 +62,8 @@ const VAULT_SECRETS_MAX = 5000;
  * (un verrouillage n'est pas une échappatoire), à `forget()` puis nouvelle déclaration et à toute
  * reconstruction du magasin ; il est remis à zéro par un déverrouillage réussi et disparaît au
  * redémarrage du processus. Limite assumée (`docs/formats/POSVAULT.md`) : relancer l'application
- * réinitialise le compteur — la vraie défense reste le coût scrypt de chaque essai (~100 ms mesuré)
- * et un mot de passe robuste ; une copie du fichier attaquée hors-ligne échappe à toute temporisation.
+ * réinitialise le compteur — la vraie défense reste le coût scrypt de chaque essai (N = 2^17 depuis la
+ * décision 4C : environ 0,5 s sous Node, 1 s sous Electron, mesuré le 2026-10-15) et un mot de passe robuste ; une copie du fichier attaquée hors-ligne échappe à toute temporisation.
  */
 const UNLOCK_DELAY_BASE_MS = 500;
 const UNLOCK_DELAY_MAX_MS = 30_000;
@@ -162,17 +162,19 @@ function parseVaultPayload(text: string, path: string): VaultPayload {
   return { version: 1, secrets: Object.fromEntries(entries) as Record<string, string> };
 }
 
+/** Identité d'un fichier (appareil, nœud, taille, date en nanosecondes) : change à chaque réécriture du coffre. */
+const fileStamp = (st: BigIntStats): string => `${st.dev}:${st.ino}:${st.size}:${st.mtimeNs}`;
+
 /**
  * Coffre applicatif : fichier `.posvault` — enveloppe POSENC genre `vault` dont le contenu chiffré est le
  * JSON `{ version: 1, secrets }`. États : absent, verrouillé, déverrouillé. `available()` rend vrai dès que
  * le fichier existe — un coffre déclaré peut garder des secrets, le verrouillage se paie par l'erreur
  * dédiée `vaultLockedError` sur chaque opération (déverrouillage paresseux ; `SecretStore.available`,
- * contrat CH-87). Chaque opération relit le fichier (dérivation scrypt) : les secrets sont rares et la
- * lenteur du KDF est voulue ; rien du contenu n'est gardé en mémoire hors du mot de passe.
+ * contrat CH-87). Depuis `641c5bed` (décision 4C), le contenu déchiffré est gardé en mémoire tant que le coffre
+ * est déverrouillé, avec l'identité du fichier : un fichier modifié ailleurs est relu, seule l'écriture redérive,
+ * `lock()` oublie mot de passe et contenu. Un vidage de la mémoire du processus déverrouillé révèle donc les secrets
+ * (comme il révélait déjà le mot de passe).
  */
-/** Identité d'un fichier (appareil, nœud, taille, date en nanosecondes) : change à chaque réécriture du coffre. */
-const fileStamp = (st: BigIntStats): string => `${st.dev}:${st.ino}:${st.size}:${st.mtimeNs}`;
-
 export class AppVaultSecretStore implements SecretStore {
   private password: string | null = null;
   /**

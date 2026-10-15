@@ -247,14 +247,16 @@ describe('contenu gardé pendant le déverrouillage (décision 4C, scrypt N = 2^
     expect(c.keys()).toEqual(['essai/autre', 'essai/k']);
   });
 
-  it('valeur rendue modifiée par l’appelant : le contenu gardé reste intact', () => {
+  it('écriture refusée (coffre trop grand) : le contenu gardé reste celui du fichier, jamais la valeur refusée', () => {
     const file = join(dir(), 'secrets.posvault');
     const store = new AppVaultSecretStore(file);
     store.create(PW);
     store.set('essai/k', 'v');
+    const opened = vi.spyOn(PosencReader, 'openSync');
+    expect(() => store.set('essai/k', 'x'.repeat(5 * 1024 * 1024))).toThrow(/taille/);
+    expect(store.get('essai/k')).toBe('v');
     expect(store.keys()).toEqual(['essai/k']);
-    store.keys().push('intrus');
-    expect(store.keys()).toEqual(['essai/k']);
+    expect(opened).not.toHaveBeenCalled();
   });
 
   it('verrouillage : contenu oublié, plus rien n’est servi ; nouveau déverrouillage relit le fichier', () => {
