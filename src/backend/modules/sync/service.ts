@@ -64,6 +64,7 @@ import {
   SYNC_CAP_LINK_END,
   SYNC_CAP_PARTIAL_V2,
   SYNC_CAP_COPIES_ACK,
+  SYNC_CAP_REALIGN_SIGNAL,
   POS_COPIES_ACK_HEADER,
   tick,
   tokenResponseSchema,
@@ -1345,7 +1346,7 @@ export class SyncService {
     // `copies-ack` (revue du 2026-10-14, zone 2 M1) : le dernier lot de copies **appliqué** est accusé au tirage
     // suivant ; le point ne tient une copie (ou un retrait) pour remise qu'à cet accusé.
     if (method === 'GET' && path.startsWith('/v1/ops')) {
-      headers[POS_CAPS_HEADER] = `${SYNC_CAP_LINK_END},${SYNC_CAP_PARTIAL_V2},${SYNC_CAP_COPIES_ACK}`;
+      headers[POS_CAPS_HEADER] = `${SYNC_CAP_LINK_END},${SYNC_CAP_PARTIAL_V2},${SYNC_CAP_COPIES_ACK},${SYNC_CAP_REALIGN_SIGNAL}`;
       const ack = this.stateGet('copies_ack');
       if (ack !== null) headers[POS_COPIES_ACK_HEADER] = ack;
     }
@@ -2311,6 +2312,24 @@ export class SyncService {
     return true;
   }
 
+  /**
+   * Réalignement demandé par le point (MC88-U-9, décision 9A) : une opération écrivant des lignes d'un projet lu par le
+   * compte a été retenue (ligne « origine seule ») — sans réalignement, la copie diverge du point. `needs_realign` posé
+   * (le réalignement suit en fin de synchronisation, comme pour un changement de portée), trace à l'historique.
+   */
+  private noteRealignRequired(seqs: number[]): void {
+    this.s.tx(() => {
+      this.stateSet('needs_realign', '1');
+      this.s.record({
+        projectId: null,
+        entityKind: 'sync_point',
+        entityId: 'point',
+        action: 'sync.realign_required',
+        data: { summary: `Réalignement demandé par le point : ${seqs.length} opération(s) retenue(s) (une ligne réservée au poste d’origine) écrivai(en)t aussi des données d’un projet lu par ce compte (n° ${seqs.slice(0, 5).join(', ')}${seqs.length > 5 ? '…' : ''}).`, seqs },
+      });
+    });
+  }
+
   /** Signal de portée actuellement ouvert (`sync_state.scope_changed`, `resolvedAt` nul) ; `null` sinon. */
   private openScopeChange(): ScopeChangeRecord | null {
     const raw = this.stateGet('scope_changed');
@@ -2631,6 +2650,7 @@ export class SyncService {
       // `ops[].scopes` portée servie de chaque opération, `copies` (documents de copie servis par le point, L4.4), `scopeChanged`.
       const deadline = Date.now() + SYNC_LIMITS.pullMs;
       let pointSignal: ScopeChanged | null = null;
+      const realignSeqs = new Set<number>();
       for (let rounds = 0; ; rounds++) {
         if (rounds >= SYNC_LIMITS.pullRounds || Date.now() > deadline) {
           throw new PosError('UNSUPPORTED', `Réception interrompue après ${rounds} réponse(s) du point : à reprendre (synchronisez de nouveau ; ce qui est reçu est gardé).`);
@@ -2647,6 +2667,8 @@ export class SyncService {
         if (holder) this.confirmHolder(holder, token);
         // Signal de changement de portée rendu par le point (ADR-K11 §B.1) : consigné après le tirage, ci-dessous.
         if (pull.scopeChanged) pointSignal = pull.scopeChanged;
+        // Opération mixte retenue au point pour ce compte (MC88-U-9, décision 9A) : réalignement demandé, consigné après le tirage.
+        if (pull.realignRequired) for (const n of pull.realignRequired.seqs) realignSeqs.add(n);
         // Documents de copie du protocole 2 (L2-f) : appliqués dans l'ordre servi, y compris quand le tour ne rend
         // aucune opération — remplacement entier par (genre, identifiant), `withdraw` retire. Table propre au poste.
         if (pull.copies.length) {
@@ -2758,6 +2780,7 @@ export class SyncService {
       // Changement de portée (R-48, L2-b) : signal rendu par le point, ou différence relevée ici entre la portée de la
       // copie et celle que le compte lit — consigné (`sync_state.scope_changed`, historique) ; `needs_realign` posé.
       // Aucun réalignement à ce lot (L2-c) : la copie n'est jamais retirée ni refaite en cours de route.
+      if (realignSeqs.size) this.noteRealignRequired([...realignSeqs].sort((x, y) => x - y));
       scopeDrift = await this.noteScopeChange(pointSignal);
       // 3. Contenus reçus et état des copies (réponse K-20, option (a)), puis fichiers gérés (réception et pose
       // au chemin déclaré, L4.7), puis file des modules.

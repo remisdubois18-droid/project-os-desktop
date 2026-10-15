@@ -24,7 +24,7 @@ import { join } from 'node:path';
 import type { BackendApp } from '../app/backend-app';
 import { PosError } from '../../core/contracts/errors';
 import { newId, UUID_PATTERN } from '../../core/domain/ids';
-import { analyzeDelete, CONTENT_GONE_STATUS, CONTENT_MAX_BYTES, POS_DELIVERIES_HEADER, TOKEN_CLOCK_TOLERANCE_MS, TOKEN_ROTATE_GRACE_MS, analyzeTransition, analyzeUpdate, CONFLICT_KIND_LABELS, contentKeySchema, leaveRequestSchema, parseHlc, PULL_TARGET_BYTES, sameValue, registerRequestSchema, SYNC_CAP_COPIES_ACK, SYNC_CAP_LINK_END, SYNC_CAP_PARTIAL_V2, type ConflictDetail, type CopyDocument, type ItemSnapshot, type LinkEndDocument, type PartialItemDocument, type PartialProjectDocument, type UpdateAnalysis, pushRequestSchema, tokenRequestSchema, type PullResponse, type PullResponseV2, type PushOutcome, type PushResponse, type RegisterResponse, type RotateTokenResponse, type RowScope, type SyncOperation } from '../../core/sync';
+import { analyzeDelete, CONTENT_GONE_STATUS, CONTENT_MAX_BYTES, POS_DELIVERIES_HEADER, TOKEN_CLOCK_TOLERANCE_MS, TOKEN_ROTATE_GRACE_MS, analyzeTransition, analyzeUpdate, CONFLICT_KIND_LABELS, contentKeySchema, leaveRequestSchema, parseHlc, PULL_TARGET_BYTES, sameValue, registerRequestSchema, SYNC_CAP_COPIES_ACK, SYNC_CAP_LINK_END, SYNC_CAP_PARTIAL_V2, type ConflictDetail, type CopyDocument, type ItemSnapshot, type LinkEndDocument, type PartialItemDocument, type PartialProjectDocument, type UpdateAnalysis, pushRequestSchema, tokenRequestSchema, type PullResponse, type PullResponseV2, type PushOutcome, type PushResponse, type RegisterResponse, type RotateTokenResponse, type RowScope, type SyncOperation, SYNC_CAP_REALIGN_SIGNAL } from '../../core/sync';
 import type { ProjectReach } from '../../core/contracts/api/access';
 import type { GuestMeetingDocument } from '../../core/contracts/api/meetings';
 import type { HistoryEvent } from '../../core/contracts/entities';
@@ -1083,6 +1083,8 @@ export class PointAuthority implements SyncAuthority {
       const tables = this.pullScopeTables();
       const cache: ViaCache = new Map();
       const ops: (SyncOperation & { seq: number; refs?: Record<string, string>; scopes?: RowScope[] })[] = [];
+      // Opérations mixtes retenues pour ce compte (MC88-U-9, décision 9A) : signalées au poste qui sait réaligner.
+      const realignSeqs: number[] = [];
       /** Admission d'une opération v2 : chaque portée servie est remise — espace : à tous ; compte : à ce compte ;
        *  projet : lu par le compte, et (nœud suivi) servi à ce nœud ou entrant par l'opération elle-même. */
       const admit = (scopes: RowScope[] | null, op: SyncOperation): scopes is RowScope[] =>
@@ -1126,6 +1128,8 @@ export class PointAuthority implements SyncAuthority {
           if (copies.length) out.copiesBatch = this.stageCopyBatch(node, account.accountId, staged);
           else for (const [key, value] of staged) this.putCopyMemory(key, value);
         }
+        // Opérations mixtes retenues pour ce compte (MC88-U-9, décision 9A) : réalignement demandé au poste qui le sait.
+        if (realignSeqs.length && (opts?.caps ?? []).includes(SYNC_CAP_REALIGN_SIGNAL)) out.realignRequired = { seqs: realignSeqs.slice(0, 100) };
         if (served && extended) {
           const next = [...extended].sort();
           if (next.length !== served.projects.length || next.some((p, i) => p !== served.projects[i])) this.writeServedScope(node!, { accountId: account.accountId, projects: next });
@@ -1150,6 +1154,9 @@ export class PointAuthority implements SyncAuthority {
           let scopes: RowScope[] | null = null;
           if (v2) {
             scopes = this.opScopes(op, r.entities, tables, cache);
+            // Opération retenue à cause d'une ligne « origine seule » qui écrit aussi des lignes d'un projet lu par le
+            // compte (MC88-U-9) : écart consigné au point et réalignement demandé au poste (décision 9A).
+            if (scopes === null && this.mixedOpReaches(op, r.seq, r.entities, tables, cache, current)) realignSeqs.push(r.seq);
             if (!admit(scopes, op)) continue;
           } else if (!this.opWithinScope(op, r.entities, view, tables, cache)) continue;
           const bytes = Buffer.byteLength(r.op) + (r.refs ? Buffer.byteLength(r.refs) : 0);
@@ -1228,6 +1235,44 @@ export class PointAuthority implements SyncAuthority {
       }
     }
     return true;
+  }
+
+  /**
+   * Opération mixte (MC88-U-9 ; MC87-A-3 ; décision 9A du propriétaire, 2026-10-15) : retenue entière parce qu'une de
+   * ses lignes est « origine seule » (ou « sans compte »), elle écrit aussi des lignes de projets — sans elle, les
+   * lecteurs de ces projets divergent du point. Rend vrai si l'une de ces lignes appartient à un projet de `readable`.
+   * L'écart est consigné une fois par opération (`sync_state.mixed_withheld`, 1000 numéros au plus) et dit au journal du
+   * processus du point ; la concordance par portée redevient verte après le réalignement du poste.
+   */
+  private mixedOpReaches(op: SyncOperation, seq: number, entitiesJson: string | null, tables: Map<string, { scope: TableScope; key: string }>, cache: ViaCache, readable: ReadonlySet<string>): boolean {
+    const projects = new Set<string>();
+    for (const id of this.candidatesOf(op, entitiesJson)) {
+      let found = false;
+      for (const [table, { scope, key }] of tables) {
+        for (const row of this.db.all<Record<string, unknown>>(`SELECT * FROM ${quoteIdent(table)} WHERE ${quoteIdent(key)} = ? LIMIT 20`, id)) {
+          found = true;
+          for (const sc of rowScopesOf(this.db, scope, row, cache) ?? []) if (sc.kind === 'project') projects.add(sc.projectId);
+        }
+      }
+      if (found) continue;
+      // Ligne supprimée depuis : sa portée mémorisée (`sync.0012`) dit encore les projets qu'elle touchait.
+      const remembered = this.db.get<{ scope: string }>('SELECT scope FROM sync_entity_scope WHERE entity_id = ?', id);
+      if (remembered) for (const p of (JSON.parse(remembered.scope) as EntityScopeMemory).projects ?? []) projects.add(p);
+    }
+    if (!projects.size) return false;
+    const raw = this.db.get<{ value: string }>(`SELECT value FROM sync_state WHERE key = 'mixed_withheld'`);
+    let known: number[] = [];
+    try {
+      known = raw ? (JSON.parse(raw.value) as unknown[]).filter((n): n is number => typeof n === 'number') : [];
+    } catch {
+      /* valeur illisible : réécrite ci-dessous */
+    }
+    if (!known.includes(seq)) {
+      known = [...known, seq].slice(-1000);
+      this.db.run(`INSERT INTO sync_state (key, value) VALUES ('mixed_withheld', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, JSON.stringify(known));
+      console.error(`[point] Opération n° ${seq} (${op.method}) retenue : une ligne réservée (origine seule ou sans compte) et des lignes de ${projects.size} projet(s) — remise à personne, réalignement demandé aux postes de leurs lecteurs.`);
+    }
+    return [...projects].some((p) => readable.has(p));
   }
 
   /** Mémo des portées d'opérations de création, par tirage (`ViaCache` neuf à chaque tirage). */
