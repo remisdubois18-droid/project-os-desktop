@@ -2654,7 +2654,6 @@ export class SyncService {
       // `ops[].scopes` portée servie de chaque opération, `copies` (documents de copie servis par le point, L4.4), `scopeChanged`.
       const deadline = Date.now() + SYNC_LIMITS.pullMs;
       let pointSignal: ScopeChanged | null = null;
-      const realignSeqs = new Set<number>();
       for (let rounds = 0; ; rounds++) {
         if (rounds >= SYNC_LIMITS.pullRounds || Date.now() > deadline) {
           throw new PosError('UNSUPPORTED', `Réception interrompue après ${rounds} réponse(s) du point : à reprendre (synchronisez de nouveau ; ce qui est reçu est gardé).`);
@@ -2671,8 +2670,10 @@ export class SyncService {
         if (holder) this.confirmHolder(holder, token);
         // Signal de changement de portée rendu par le point (ADR-K11 §B.1) : consigné après le tirage, ci-dessous.
         if (pull.scopeChanged) pointSignal = pull.scopeChanged;
-        // Opération mixte retenue au point pour ce compte (MC88-U-9, décision 9A) : réalignement demandé, consigné après le tirage.
-        if (pull.realignRequired) for (const n of pull.realignRequired.seqs) realignSeqs.add(n);
+        // Opération mixte retenue au point pour ce compte (MC88-U-9, décision 9A) : demande consignée **dès sa réception**
+        // (contre-revue du 2026-10-15) — le point ne la renvoie plus une fois le curseur passé, et un tour suivant ou la
+        // fin de ce tirage peut échouer après que `last_seq` a avancé.
+        if (pull.realignRequired) this.noteRealignRequired([...pull.realignRequired.seqs].sort((x, y) => x - y));
         // Documents de copie du protocole 2 (L2-f) : appliqués dans l'ordre servi, y compris quand le tour ne rend
         // aucune opération — remplacement entier par (genre, identifiant), `withdraw` retire. Table propre au poste.
         if (pull.copies.length) {
@@ -2784,7 +2785,6 @@ export class SyncService {
       // Changement de portée (R-48, L2-b) : signal rendu par le point, ou différence relevée ici entre la portée de la
       // copie et celle que le compte lit — consigné (`sync_state.scope_changed`, historique) ; `needs_realign` posé.
       // Aucun réalignement à ce lot (L2-c) : la copie n'est jamais retirée ni refaite en cours de route.
-      if (realignSeqs.size) this.noteRealignRequired([...realignSeqs].sort((x, y) => x - y));
       scopeDrift = await this.noteScopeChange(pointSignal);
       // 3. Contenus reçus et état des copies (réponse K-20, option (a)), puis fichiers gérés (réception et pose
       // au chemin déclaré, L4.7), puis file des modules.

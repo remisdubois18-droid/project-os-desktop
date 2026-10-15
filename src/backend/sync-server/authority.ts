@@ -1512,12 +1512,14 @@ export class PointAuthority implements SyncAuthority {
    * projet n'a pas de règle à appliquer : il reçoit les décisions et actions créées par la réunion (Q-14).
    *
    * Le compte rendu (brouillon et versions publiées, remis tels quels par Q-21 (b)) reprend les éléments produits —
-   * section « Décisions et actions validées » : référence, type, titre, faits clés. Il ne se filtre pas ligne à ligne
-   * (texte retouchable à la main) : dès qu'un élément produit est masqué pour cet invité, brouillon et versions sont
-   * retenus (revue indépendante du 2026-10-15). Portée incalculable : ni élément produit ni compte rendu.
+   * section « Décisions et actions validées » : référence, type, titre, faits clés — et les versions publiées sont
+   * figées : un élément masqué qui sort de `produced` plus tard (lien `produced_by` ou élément supprimé) resterait
+   * nommé. Pour un invité de portée `partial`, brouillon et versions sont donc **toujours retenus**, que `produced`
+   * contienne ou non un élément masqué (contre-revue indépendante du 2026-10-15). Ni filtrage ligne à ligne (texte
+   * retouchable à la main), ni décision d'après les seuls éléments produits encore présents. Portée incalculable : ni
+   * élément produit ni compte rendu. Articulation avec Q-21 (b) à confirmer par le propriétaire.
    */
   private guestProducedFiltered(doc: GuestMeetingDocument, accountId: string, projectId: string, access: ReturnType<typeof accessService>): GuestMeetingDocument {
-    if (!doc.produced.length) return doc;
     let reach: ProjectReach;
     try {
       reach = access.accountReach(accountId, projectId, this.app.modules);
@@ -1525,9 +1527,7 @@ export class PointAuthority implements SyncAuthority {
       return { ...doc, produced: [], minutesDraft: null, minutesVersions: [] }; // portée incalculable : prudence
     }
     if (reach !== 'partial') return doc;
-    const produced = doc.produced.filter((p) => access.accountReadsItem(accountId, p.id));
-    if (produced.length === doc.produced.length) return doc;
-    return { ...doc, produced, minutesDraft: null, minutesVersions: [] };
+    return { ...doc, produced: doc.produced.filter((p) => access.accountReadsItem(accountId, p.id)), minutesDraft: null, minutesVersions: [] };
   }
 
   /**

@@ -63,7 +63,7 @@ const VAULT_SECRETS_MAX = 5000;
  * reconstruction du magasin ; il est remis à zéro par un déverrouillage réussi et disparaît au
  * redémarrage du processus. Limite assumée (`docs/formats/POSVAULT.md`) : relancer l'application
  * réinitialise le compteur — la vraie défense reste le coût scrypt de chaque essai (N = 2^17 depuis la
- * décision 4C : environ 0,5 s sous Node, 1 s sous Electron, mesuré le 2026-10-15) et un mot de passe robuste ; une copie du fichier attaquée hors-ligne échappe à toute temporisation.
+ * décision 4C : environ 0,5 s sous Node, 1 s sous Electron, mesuré le 2026-10-15 ; un coffre écrit avant 4C garde N = 2^15, ~0,1 s par essai, jusqu'à sa prochaine écriture : aucun rechiffrement au déverrouillage) et un mot de passe robuste ; une copie du fichier attaquée hors-ligne échappe à toute temporisation.
  */
 const UNLOCK_DELAY_BASE_MS = 500;
 const UNLOCK_DELAY_MAX_MS = 30_000;
@@ -321,6 +321,16 @@ export class AppVaultSecretStore implements SecretStore {
     this.cache = null;
     const written = writePrivateFileDurable(this.file, encryptPayload('vault', password, Buffer.from(text, 'utf8')));
     this.cache = { stamp: fileStamp(written), payload: structuredClone(payload) };
+  }
+
+  /**
+   * Contenu **relu du fichier** (dérivation et déchiffrement), hors contenu gardé, qui est alors rafraîchi. Pour la
+   * vérification de la migration depuis `secrets.json` : le retrait d'une entrée d'origine exige que la valeur soit
+   * lisible dans le fichier, non seulement en mémoire (contre-revue indépendante du 2026-10-15).
+   */
+  readStoredSecrets(): Record<string, string> {
+    this.requireFile();
+    return { ...this.loadPayload(this.requirePassword()).secrets };
   }
 
   set(key: string, value: string): void {
@@ -813,8 +823,9 @@ export class VaultManager {
    * jamais silencieuse : l'appel vient de l'invitation du panneau du coffre).
    *
    * Chaque entrée est lue par `readForMigration` (déchiffrement tenté même sous chiffrement déclaré
-   * indisponible — `basic_text` déchiffre encore), copiée dans le coffre **puis relue pour
-   * vérification**, et retirée du fichier seulement après écriture confirmée ; les clés sont gardées
+   * indisponible — `basic_text` déchiffre encore), copiée dans le coffre, puis **relue dans le
+   * fichier du coffre** (une seule fois pour toutes les entrées copiées, hors contenu gardé en mémoire), et retirée de
+   * `secrets.json` seulement si sa valeur y est retrouvée telle quelle ; les clés sont gardées
    * telles quelles. Avant la première suppression, le fichier entier est sauvegardé à côté
    * (`secrets.json.migrated-*.bak` — jamais relu par l'application).
    *
@@ -841,6 +852,8 @@ export class VaultManager {
     const backupFile = this.backupLegacyFile(legacy.file);
     const failed: string[] = [];
     let migrated = 0;
+    // Entrées écrites au coffre, à vérifier contre le FICHIER avant tout retrait de secrets.json.
+    const copied: Array<[string, string]> = [];
     for (let i = 0; i < keys.length; i++) {
       const k = keys[i]!;
       let value: string | null;
@@ -856,13 +869,27 @@ export class VaultManager {
       }
       try {
         new ProtectedAccountSecretStore(this.appVault, this.accountProtections).set(k, value);
-        if (this.appVault.get(k) !== value) {
-          throw new PosError('INTERNAL', 'La relecture du coffre ne rend pas la valeur écrite : migration interrompue.');
-        }
       } catch {
-        // Coffre en défaut (écriture ou relecture) : les entrées restantes ne peuvent pas basculer.
+        // Coffre en défaut (écriture) : les entrées restantes ne peuvent pas basculer.
         failed.push(k, ...keys.slice(i + 1));
         break;
+      }
+      copied.push([k, value]);
+    }
+    // Une seule relecture du fichier du coffre pour toutes les entrées copiées (une dérivation scrypt de plus, non une
+    // par entrée) : seule une valeur retrouvée telle quelle dans le fichier autorise le retrait de l'entrée d'origine.
+    let stored: Record<string, string> | null = null;
+    if (copied.length > 0) {
+      try {
+        stored = this.appVault.readStoredSecrets();
+      } catch {
+        stored = null; // relecture impossible : aucune entrée d'origine n'est retirée, doublons laissés en place.
+      }
+    }
+    for (const [k, value] of copied) {
+      if (stored === null || stored[k] !== value) {
+        failed.push(k); // copiée mais non retrouvée dans le fichier : l'entrée d'origine reste en place.
+        continue;
       }
       try {
         legacy.delete(k);

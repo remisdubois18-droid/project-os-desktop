@@ -245,9 +245,10 @@ describe.skipIf(process.platform !== 'linux' || process.arch !== 'x64')('wrapper
   it('décision 11A : sans Bubblewrap digne de confiance, indisponible et rien n’est lancé (aucun repli sans confinement)', async () => {
     const { run, sandbox } = fakeComponent();
     sandbox.mockReturnValue(null);
+    vi.spyOn(isolation, 'inspectOneSandbox').mockReturnValue({ missing: 'bwrap' }); // indépendant du poste d'essai
     const status = await oneStatus(false, verification);
     expect(status).toMatchObject({ available: false, reason: 'SANDBOX_UNAVAILABLE' });
-    expect(status.message).toMatch(/bubblewrap/i);
+    expect(status.message).toMatch(/bubblewrap.*Installez-le/is);
     await expect(readOne(snapshotOne(path), verification)).rejects.toMatchObject({ code: 'UNSUPPORTED', details: { one: { reason: 'SANDBOX_UNAVAILABLE' } } });
     expect(run).not.toHaveBeenCalled();
   });

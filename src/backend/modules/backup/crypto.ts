@@ -38,7 +38,7 @@ export type PosencKind = (typeof POSENC_KINDS)[number];
 
 /**
  * Paramètres KDF émis (scrypt) : N = 2^17, r = 8, p = 1 — niveau recommandé par l'OWASP (décision 4C du propriétaire,
- * 2026-10-15 ; revue du 2026-10-14 zone 1 m-12). ~0,4 s et 128 Mio par ouverture (mesuré). Rétrocompatible : N est
+ * 2026-10-15 ; revue du 2026-10-14 zone 1 m-12). environ 0,5 s sous Node, 1 s sous Electron, 128 Mio par dérivation (mesuré le 2026-10-15, `docs/formats/POSENC.md`). Rétrocompatible : N est
  * porté par l'en-tête, les fichiers écrits en 2^15 restent lisibles ; la borne synchrone (`POSENC_SYNC_KDF_MAX_WORK`)
  * admet exactement ce niveau. Le code local des comptes garde ses propres paramètres (`access/pin.ts`).
  */

@@ -16,7 +16,7 @@
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PosError } from '../../src/core/contracts/errors';
 import { FileSecretStore, isVaultLockedError, MemorySecretStore, type SecretCipher } from '../../src/backend/app/secrets';
 import { createVaultHandlers, refusedSecrets, VaultManager, AppVaultSecretStore } from '../../src/backend/app/vault';
@@ -158,6 +158,32 @@ describe('vault.migrateSecrets', () => {
     expect(legacy.available()).toBe(false);
     expect(() => legacy.get('providers/openai')).toThrow(/pas disponible/);
     expect(legacy.readForMigration('providers/openai')).toBe('sk-valeur-une');
+  });
+
+  it('vérification dans le fichier du coffre (contre-revue du 2026-10-15) : valeur non retrouvée ou relecture impossible — aucune entrée d’origine retirée', () => {
+    for (const mode of ['absente', 'illisible'] as const) {
+      const settings = dir();
+      const legacy = legacyWith(settings, cipher(), ENTRIES);
+      const mgr = withoutKeyring(settings, legacy);
+      mgr.create({ password: PW });
+      const read = vi.spyOn(AppVaultSecretStore.prototype, 'readStoredSecrets').mockImplementation(() => {
+        if (mode === 'illisible') throw new Error('panne de lecture fictive');
+        return {};
+      });
+      const thrown = (() => {
+        try {
+          mgr.migrateSecrets();
+        } catch (e) {
+          return e;
+        }
+        return undefined;
+      })();
+      expect(read).toHaveBeenCalledTimes(1); // une seule relecture du fichier, pas une par entrée
+      expect(PosError.is(thrown) && thrown.code === 'INTERNAL').toBe(true);
+      expect((thrown as PosError).details).toMatchObject({ migratedKeys: 0, remainingKeys: Object.keys(ENTRIES).length });
+      expect(legacy.keys()).toHaveLength(Object.keys(ENTRIES).length); // rien n'est retiré de secrets.json
+      read.mockRestore();
+    }
   });
 
   it('échec partiel simulé : migrées dans le coffre, autres en place, erreur lisible et masquée', () => {
