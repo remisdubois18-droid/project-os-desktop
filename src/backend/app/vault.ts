@@ -24,7 +24,7 @@
  * vues scoppées (`scopedSecrets`) la capturent et restent valides quand le coffre actif change en cours
  * de session — chaque appel est routé vers le coffre courant.
  */
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, realpathSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, realpathSync, statSync, type BigIntStats } from 'node:fs';
 import { writePrivateFileDurable } from '../util/files';
 import { basename, dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
@@ -170,8 +170,20 @@ function parseVaultPayload(text: string, path: string): VaultPayload {
  * contrat CH-87). Chaque opération relit le fichier (dérivation scrypt) : les secrets sont rares et la
  * lenteur du KDF est voulue ; rien du contenu n'est gardé en mémoire hors du mot de passe.
  */
+/** Identité d'un fichier (appareil, nœud, taille, date en nanosecondes) : change à chaque réécriture du coffre. */
+const fileStamp = (st: BigIntStats): string => `${st.dev}:${st.ino}:${st.size}:${st.mtimeNs}`;
+
 export class AppVaultSecretStore implements SecretStore {
   private password: string | null = null;
+  /**
+   * Contenu déchiffré gardé tant que le coffre est déverrouillé, avec l'identité du fichier dont il vient (décision 4C
+   * du 2026-10-15) : chaque lecture du fichier dérive la clé en scrypt N = 2^17, environ 1 s sous Electron, en
+   * synchrone dans le processus principal. Le synchroniseur lit son jeton à chaque requête : sans ce contenu gardé,
+   * les requêtes dépassaient leur délai. Le mot de passe est déjà en mémoire pendant le déverrouillage : garder le
+   * contenu ne change pas ce qu'un accès à la mémoire révèle. Tout fichier réécrit ailleurs (autre instance, copie,
+   * restauration) change d'identité et est relu ; `lock()` oublie le contenu.
+   */
+  private cache: { stamp: string; payload: VaultPayload } | null = null;
   /** Horloge milliseconde de la temporisation (injectable en essai ; horloge réelle par défaut). */
   private readonly now: () => number;
 
@@ -216,14 +228,16 @@ export class AppVaultSecretStore implements SecretStore {
       throw unlockDelayedError(pending.nextAllowedAt - now);
     }
     try {
-      this.readPayload(password);
+      this.loadPayload(password);
     } catch (e) {
       // Seul un échec de vérification (VALIDATION : mot de passe faux, falsification, contenu non
       // conforme) compte — un fichier absent (NOT_FOUND) n'a rien à forcer. Le refus d'attente ci-dessus
       // ne compte pas non plus : la fenêtre est fixe, jamais prolongée par les tentatives refusées.
       if (PosError.is(e) && e.code === 'VALIDATION') {
         const failures = (unlockDelays.get(key)?.failures ?? 0) + 1;
-        unlockDelays.set(key, { failures, nextAllowedAt: now + unlockDelayMs(failures) });
+        // Fenêtre comptée depuis l'échec, pas depuis la tentative : la dérivation (scrypt N = 2^17, ~1 s sous
+        // Electron, décision 4C) dépasse la première fenêtre ; comptée depuis le début, elle serait déjà échue.
+        unlockDelays.set(key, { failures, nextAllowedAt: this.now() + unlockDelayMs(failures) });
       }
       throw e;
     }
@@ -231,9 +245,10 @@ export class AppVaultSecretStore implements SecretStore {
     this.password = password;
   }
 
-  /** Verrouille : le mot de passe n'est plus en mémoire. */
+  /** Verrouille : ni le mot de passe ni le contenu déchiffré ne restent en mémoire. */
   lock(): void {
     this.password = null;
+    this.cache = null;
   }
 
   private requirePassword(): string {
@@ -272,6 +287,28 @@ export class AppVaultSecretStore implements SecretStore {
     }
   }
 
+  private stampOfFile(): string | null {
+    try {
+      return fileStamp(statSync(this.file, { bigint: true }));
+    } catch {
+      return null;
+    }
+  }
+
+  /** Lit et déchiffre le fichier, puis garde son contenu avec l'identité relevée avant la lecture. */
+  private loadPayload(password: string): VaultPayload {
+    const stamp = this.stampOfFile();
+    const payload = this.readPayload(password);
+    this.cache = stamp === null ? null : { stamp, payload: structuredClone(payload) };
+    return payload;
+  }
+
+  /** Contenu courant : celui gardé si le fichier n'a pas changé depuis, sinon relu. Une copie : l'appelant la modifie. */
+  private currentPayload(password: string): VaultPayload {
+    if (this.cache !== null && this.cache.stamp === this.stampOfFile()) return structuredClone(this.cache.payload);
+    return this.loadPayload(password);
+  }
+
   private writePayload(payload: VaultPayload, password: string): void {
     const text = JSON.stringify(payload);
     if (Buffer.byteLength(text, 'utf8') > VAULT_PAYLOAD_MAX_BYTES) {
@@ -279,14 +316,16 @@ export class AppVaultSecretStore implements SecretStore {
     }
     mkdirSync(dirname(this.file), { recursive: true, mode: 0o700 });
     // Écriture durable (fsync avant renommage, revue zone 1 m-5) : une coupure ne laisse jamais un coffre vide.
-    writePrivateFileDurable(this.file, encryptPayload('vault', password, Buffer.from(text, 'utf8')));
+    this.cache = null;
+    const written = writePrivateFileDurable(this.file, encryptPayload('vault', password, Buffer.from(text, 'utf8')));
+    this.cache = { stamp: fileStamp(written), payload: structuredClone(payload) };
   }
 
   set(key: string, value: string): void {
     assertSecretKey(key);
     this.requireFile();
     const password = this.requirePassword();
-    const payload = this.readPayload(password);
+    const payload = this.currentPayload(password);
     payload.secrets[key] = value;
     this.writePayload(payload, password);
   }
@@ -295,14 +334,14 @@ export class AppVaultSecretStore implements SecretStore {
     assertSecretKey(key);
     this.requireFile();
     const password = this.requirePassword();
-    return this.readPayload(password).secrets[key] ?? null;
+    return this.currentPayload(password).secrets[key] ?? null;
   }
 
   delete(key: string): boolean {
     assertSecretKey(key);
     this.requireFile();
     const password = this.requirePassword();
-    const payload = this.readPayload(password);
+    const payload = this.currentPayload(password);
     if (!(key in payload.secrets)) return false;
     delete payload.secrets[key];
     this.writePayload(payload, password);
@@ -312,7 +351,7 @@ export class AppVaultSecretStore implements SecretStore {
   keys(prefix = ''): string[] {
     this.requireFile();
     const password = this.requirePassword();
-    return Object.keys(this.readPayload(password).secrets)
+    return Object.keys(this.currentPayload(password).secrets)
       .filter((k) => k.startsWith(prefix))
       .sort();
   }
