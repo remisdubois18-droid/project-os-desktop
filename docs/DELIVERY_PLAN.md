@@ -140,6 +140,20 @@ Dernière vérification de l'assemblage : `npm run verify` sur `c893e7b` (dix ch
 | Extensions exécutables X1 à X4 (N) | X1, X2, X3 intégrés (Linux) ; **X4 non fait** | `conception/EXTENSIONS_CODE.md` §4 ; revue MC11-N (levée sous réserves) ; `REP-20260930-2130-MC11` (MC11-N-1) | revue indépendante de X4 faite (satisfait sous réserves sous Linux ; X4-1 à faire par N) ; code d'extension inactivé sous Windows et macOS ; MC11-N-3, MC11-N-4 |
 | Diffusion (propriétaire, coordination) | non commencée : aucune signature, aucun achat, aucune diffusion | R-24, R-25, R-33, R-39 | option B à relancer sur la tête courante, recette humaine (option A) ; installateur final après la recette Windows ; nom, signature, texte de licence validé : propriétaire |
 
+## État au 2026-10-15 (décisions du propriétaire R-53)
+
+Constat de la coordination, pas une décision. Le propriétaire a tranché les douze sujets ouverts de la reprise
+(`coordination/REGISTRE_DECISIONS.md`, R-53) ; les huit sujets techniques sont construits et vérifiés sous Linux
+(tête `641c5bed` : Vitest 4 343 réussis, 89 ignorés, 1 échec environnemental connu ; e2e 137 réussis, 4 ignorés,
+0 échec).
+
+- Restent ouverts : qualification Windows (issues #4 à #8) — GitHub Actions Windows pour les essais automatiques et
+  machine virtuelle Windows 11 locale pour l'installateur, l'audio et la recette (6A+B) ; chaque exécution facturable
+  attend l'accord du propriétaire ; les dix essais natifs X4 restent à instrumenter avant qu'une exécution puisse être
+  verte. Recette humaine sous Windows 11 après l'installateur (12B). Écart 8C à confirmer (résidu servi à tous).
+- Inchangé : pas de signature, diffusion de test restreinte jusqu'à la qualification Windows (7A) ; licence, données
+  réelles et validation finale réservées au propriétaire.
+
 ## État au 2026-10-14 (reprise par la coordination seule)
 
 Constat de la coordination, pas une décision. Le propriétaire a arrêté Codex et Devin et confié toute la reprise à la
