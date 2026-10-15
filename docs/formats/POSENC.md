@@ -58,8 +58,11 @@ contrôle) refuse en plus un coût `N·r·p > 2^17·8` (revue du 2026-10-14, zon
 1 s sous Electron 44 (BoringSSL), 128 Mio. Les dérivations synchrones figent le processus principal pendant ce temps.
 En conséquence, le coffre `.posvault` garde son contenu déchiffré tant qu'il est déverrouillé : il ne redérive qu'à
 l'écriture et relit seulement un fichier qui a changé. La temporisation du déverrouillage compte sa fenêtre depuis
-l'échec (commit `641c5bed`). Une sauvegarde, un export chiffré ou une écriture du coffre figent encore l'interface
-environ 1 s sous Electron : limite connue.
+l'échec (commit `641c5bed`). Limite connue : chaque dérivation synchrone fige encore l'interface environ 1 s sous
+Electron — **deux** pour une sauvegarde chiffrée (écriture, puis relecture de contrôle), une de plus à la première
+sauvegarde automatique avec le coffre applicatif (écriture de la clé d'espace dans le coffre), une pour un export
+chiffré, une pour une écriture du coffre ou son déverrouillage. Pour les sauvegardes automatiques, la « clé » est un
+aléa de 32 octets : N = 2^17 n'y ajoute aucune sécurité (le format impose scrypt).
 
 ## Corps
 
