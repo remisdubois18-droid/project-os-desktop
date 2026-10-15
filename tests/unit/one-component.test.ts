@@ -202,7 +202,15 @@ describe.skipIf(!testBinary)('mêmes chemins du moteur avec plafonds réduits, b
   it('le noyau arrête le dépassement mémoire et CPU réellement tenté', () => {
     for (const argument of ['--test-memory', '--test-cpu']) {
       const before = Date.now(); const r = run(Buffer.alloc(0), [argument], testBinary);
-      expect(r.error, 'pas un timeout parent simulant un quota natif').toBeUndefined();
+      // Diagnostic (run Windows 38794740832 : quota CPU non observé avant la borne parente de 8 s) : sur dépassement, une
+      // seconde observation, plus longue, dit si et quand le noyau arrête le processus. Elle n'assouplit rien : l'essai échoue.
+      let observed = '';
+      if (r.error) {
+        const longer = Date.now(); const again = spawnSync(testBinary!, [argument], { input: Buffer.alloc(0), timeout: 30_000 });
+        observed = again.error ? ' ; observation prolongée : toujours actif après 30 s'
+          : ` ; observation prolongée : arrêté après ${Date.now() - longer} ms (code ${String(again.status)}, signal ${String(again.signal)})`;
+      }
+      expect(r.error, `pas un timeout parent simulant un quota natif${observed}`).toBeUndefined();
       expect(r.signal ?? r.status).not.toBe(0); expect(r.stdout.length).toBe(0);
       const elapsedMs = Date.now() - before;
       expect(elapsedMs).toBeLessThan(ONE_LIMITS.timeoutMs);
@@ -210,5 +218,5 @@ describe.skipIf(!testBinary)('mêmes chemins du moteur avec plafonds réduits, b
         exitCode: r.status, signal: r.signal, elapsedMs, parentTimeout: false, stdoutBytes: r.stdout.length,
       });
     }
-  }, 18_000);
+  }, 60_000);
 });
