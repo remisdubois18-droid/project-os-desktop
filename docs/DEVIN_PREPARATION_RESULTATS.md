@@ -4,7 +4,7 @@ Vérifications effectuées le 7 octobre 2026, sur le PC Windows du propriétaire
 
 ## Résultat
 
-Le dossier `C:\Users\titib\Documents\devin\project-os-desktop` contient maintenant le code de l'application
+Le dossier `C:\Users\Camille\Documents\devin\project-os-desktop` contient maintenant le code de l'application
 Project OS 0.8.0, sur la branche locale `devin/preparation-locale`.
 La base Git reste le commit `fdf2c1a48d722d413906f4acb9329e3b8a8b67d7` de `origin/claude/cool-curie-c6snmd`.
 Les branches distantes sont conservées ; aucun commit ou push n'a été créé.

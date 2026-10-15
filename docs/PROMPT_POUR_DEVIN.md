@@ -1,5 +1,5 @@
 Tu travailles en local sous Windows sur Project OS, dans :
-`C:\Users\titib\Documents\devin\project-os-desktop`.
+`C:\Users\Camille\Documents\devin\project-os-desktop`.
 
 Ta mission initiale est de vérifier et stabiliser l'application existante sur ce PC, puis de dresser un bilan concret des fonctions disponibles et des défauts restant à traiter. Ne repars pas de zéro et ne tente pas de reconstruire tout le catalogue fonctionnel en une seule session.
 

@@ -150,7 +150,7 @@ Constat de la coordination, pas une décision. Le propriétaire a tranché les d
 - Restent ouverts : qualification Windows (issues #4 à #8) — GitHub Actions Windows pour les essais automatiques et
   machine virtuelle Windows 11 locale pour l'installateur, l'audio et la recette (6A+B) ; chaque exécution facturable
   attend l'accord du propriétaire ; les dix essais natifs X4 restent à instrumenter avant qu'une exécution puisse être
-  verte. Recette humaine sous Windows 11 après l'installateur (12B). Écart 8C à confirmer (résidu servi à tous).
+  verte. Recette humaine sous Windows 11 après l'installateur (12B).
 - Inchangé : pas de signature, diffusion de test restreinte jusqu'à la qualification Windows (7A) ; licence, données
   réelles et validation finale réservées au propriétaire.
 

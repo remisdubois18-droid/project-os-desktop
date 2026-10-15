@@ -89,7 +89,7 @@ CLI habituels restent actifs (`smart` par défaut, paramétrable).
 
 - Dépôt et HEAD résolus par Git ; aucune utilisation automatique de `main`.
 - Racine des worktrees dérivée de ceux déjà présents près du clone. Sur ce poste :
-  `C:\Users\titib\Documents\devin\project-os-wt`.
+  `C:\Users\Camille\Documents\devin\project-os-wt`.
 - Branche dérivée de la branche historique du rôle et du commit de base ; chemin
   dérivé du rôle et de ce commit. Le plan montre les noms exacts avant création.
 - Réutilisation seulement des worktrees créés par ce lanceur, propres, non
@@ -119,7 +119,7 @@ Conserver les exports comme des données de développement locales.
 ## CLI vérifié et validation
 
 CLI constaté :
-`C:\Users\titib\AppData\Local\Programs\Devin\resources\app\extensions\windsurf\devin\bin\devin.exe`,
+`C:\Users\Camille\AppData\Local\Programs\Devin\resources\app\extensions\windsurf\devin\bin\devin.exe`,
 version `3000.10.48`. Il n'était pas dans le PATH du terminal.
 Le script cherche le CLI dans le PATH puis dans l'installation Desktop du profil
 courant ; `-DevinPath` permet de fournir un autre emplacement. Il vérifie les

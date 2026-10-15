@@ -4,7 +4,7 @@ Préparation du 7 octobre 2026.
 
 ## Dossier et branche
 
-- Dossier : `C:\Users\titib\Documents\devin\project-os-desktop`.
+- Dossier : `C:\Users\Camille\Documents\devin\project-os-desktop`.
 - Branche de travail : `devin/preparation-locale`.
 - Base : `origin/claude/cool-curie-c6snmd`, commit `fdf2c1a48d722d413906f4acb9329e3b8a8b67d7`.
 - Application : Project OS 0.8.0, Electron et React, données locales SQLite.
