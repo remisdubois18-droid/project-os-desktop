@@ -443,5 +443,21 @@ describe('éléments produits remis à un invité (décision 10A du 2026-10-15, 
     expect(forLou.minutesDraft).not.toBeNull();
     expect(forLou.minutesVersions).toHaveLength(1);
     expect(JSON.stringify(forLou.minutesVersions)).toContain('Décision confidentielle');
+
+    // Contre-revue du 2026-10-15 : l'élément masqué sort de `produced` (lien `produced_by` supprimé, puis élément
+    // supprimé) — le compte rendu publié, figé, le nomme toujours : il reste retenu pour Bob.
+    const decisionItem = (await a.call('items.list', { projectId: alpha.id })).find((i) => i.title === 'Décision confidentielle')!;
+    for (const link of await a.call('links.list', { projectId: alpha.id, itemId: decisionItem.id, kind: 'produced_by' })) await a.call('links.delete', { id: link.id });
+    expect(await a.call('sync.syncNow')).toMatchObject({ ok: true });
+    const unlinked = await guestCopy(bob);
+    expect(unlinked.produced.map((x) => x.title)).toEqual(['Action partagée']);
+    expect(unlinked.minutesDraft).toBeNull();
+    expect(unlinked.minutesVersions).toEqual([]);
+    expect(JSON.stringify(unlinked)).not.toContain('Décision confidentielle');
+    await a.call('items.delete', { id: decisionItem.id, rev: decisionItem.rev });
+    expect(await a.call('sync.syncNow')).toMatchObject({ ok: true });
+    expect(JSON.stringify(await guestCopy(bob))).not.toContain('Décision confidentielle');
+    // Lou (sans droit) garde le compte rendu publié.
+    expect((await guestCopy(lou)).minutesVersions).toHaveLength(1);
   });
 });

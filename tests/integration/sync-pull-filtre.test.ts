@@ -27,6 +27,7 @@ import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule } from '../../src/backend/modules/types';
 import { newId } from '../../src/core/domain/ids';
 import { formatHlc, SYNC_CAP_REALIGN_SIGNAL } from '../../src/core/sync';
+import type { SyncService } from '../../src/backend/modules/sync/service';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { createSyncServer } from '../../src/backend/sync-server/server';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -327,6 +328,35 @@ describe('R-48 lot L1 : tirage filtré par compte', () => {
     expect(r.needsRealign).toBeUndefined();
     expect(b.requireSession().db.get(`SELECT 1 AS x FROM sync_state WHERE key IN ('needs_realign', 'realign_requested')`)).toBeUndefined();
     expect(b.requireSession().db.get(`SELECT 1 AS x FROM events WHERE action = 'sync.realigned'`)).toBeTruthy();
+  });
+
+  it('9A, contre-revue du 2026-10-15 : la demande du point est gardée même si la fin du tirage échoue après l’avance du curseur', async () => {
+    const s = await setup();
+    const b = await joinPoste(s, 'B', s.louToken);
+    await b.call('access.selectAccount', { accountId: s.lou.id });
+    expect(await b.call('sync.syncNow')).toMatchObject({ ok: true });
+    const pdb = s.p.requireSession().db;
+    const mixte = newId();
+    pdb.run(
+      `INSERT INTO sync_authority_log (id, node, op, status, received_at, entities) VALUES (?, 'n-temoin', ?, 'applied', ?, ?)`,
+      mixte,
+      JSON.stringify({ id: mixte, method: 'temoin.ecrire', params: {}, createdIds: [], baseRevs: {}, accountId: s.camille.id, accountName: 'Camille', hlc: formatHlc({ wall: Date.now(), counter: 0, node: 'n-temoin' }), at: new Date().toISOString(), node: 'n-temoin' }),
+      new Date().toISOString(),
+      JSON.stringify(['j-a', 'j-orpheline']),
+    );
+    // Le tirage reçoit la demande, puis échoue en fin de cycle (extrémités de liens en file, par exemple).
+    const svc = b.requireSession().service<SyncService>('sync', () => {
+      throw new Error('service sync absent');
+    });
+    const flush = vi.spyOn(svc as unknown as { flushPendingLinkEnds(): void }, 'flushPendingLinkEnds').mockImplementationOnce(() => {
+      throw new Error('panne fictive en fin de tirage');
+    });
+    expect(await b.call('sync.syncNow')).toMatchObject({ ok: false });
+    expect(flush).toHaveBeenCalledTimes(1);
+    // Le curseur a passé l'opération mixte : le point ne la renvoie plus, mais la demande est gardée.
+    expect(b.requireSession().db.get(`SELECT 1 AS x FROM sync_state WHERE key = 'realign_requested'`)).toBeTruthy();
+    expect(await b.call('sync.syncNow')).toMatchObject({ ok: true, realigned: true });
+    expect(b.requireSession().db.get(`SELECT 1 AS x FROM sync_state WHERE key IN ('needs_realign', 'realign_requested')`)).toBeUndefined();
   });
 
   it('8C, revue indépendante du 2026-10-15 : point né avec `sync.0012` — objets de l’espace servis sans aucun balayage du journal', async () => {
