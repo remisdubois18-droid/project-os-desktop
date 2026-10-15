@@ -257,6 +257,11 @@ export function BackupPage() {
           (exclues des sauvegardes manuelles).
         </p>
         <ErrorBanner error={autos.error} />
+        {autos.loading && !autos.data && !autos.error && (
+          <p className="muted small" role="status" data-testid="backup-autos-loading">
+            Vérification des sauvegardes automatiques en cours… Chaque archive est lue en entier : cela peut durer plusieurs secondes.
+          </p>
+        )}
         {autos.data && autos.data.length === 0 && <EmptyState title="Aucune sauvegarde automatique">Aucune mise à jour de structure n’a encore eu lieu.</EmptyState>}
         {autos.data && autos.data.length > 0 && (
           <div className="table-wrap">

@@ -271,6 +271,15 @@ export class PosencEncryptor {
   /** Ligne d'en-tête à écrire en premier (terminée par `\n`, liée par l'AAD de chaque bloc). */
   readonly headerLine: Buffer;
   private readonly key: Buffer;
+  /**
+   * Clé dérivée à la construction, pour la relecture de contrôle du fichier qu'on vient d'écrire
+   * (`PosencReader.openSync(path, { derivedKey })`) : évite une seconde dérivation synchrone (~1 s sous Electron,
+   * décision 4C). Réservée à ce processus, jamais journalisée ni écrite ; les blocs relus restent authentifiés par
+   * cette même clé (GCM) : un fichier altéré ou une clé fausse échouent comme avant.
+   */
+  derivedKey(): Buffer {
+    return Buffer.from(this.key);
+  }
   private readonly salt: Buffer;
   private readonly noncePrefix: Buffer;
   /** Octets en clair en attente d'un bloc complet : file de segments (concaténer à chaque appel serait O(n²)). */
@@ -438,7 +447,7 @@ export class PosencReader {
   }
 
   /** Variante synchrone (relecture de contrôle à la création, boucles en générateurs). */
-  static openSync(path: string, opts: { password?: string; resolveKey?: (keyId: string) => string | null } = {}): PosencReader {
+  static openSync(path: string, opts: { password?: string; resolveKey?: (keyId: string) => string | null; derivedKey?: Buffer } = {}): PosencReader {
     let fd: number;
     try {
       fd = openSync(path, READ_NONBLOCK);
@@ -454,14 +463,21 @@ export class PosencReader {
       const found = readPosencHeader(fd);
       if (!found) throw new PosError('VALIDATION', 'Ce fichier n’est pas un fichier Project OS chiffré.', { path });
       const { header, line } = found;
-      let material: string | null = opts.password ?? null;
-      if (material === null && header.keyId !== undefined) {
-        material = opts.resolveKey?.(header.keyId) ?? null;
-        if (material === null) throw keyMissing();
-      } else if (material === null) {
-        throw passwordRequired();
+      let key: Buffer;
+      if (opts.derivedKey !== undefined) {
+        // Clé déjà dérivée par l'écriture de ce fichier : aucune dérivation ; chaque bloc reste authentifié par elle.
+        if (opts.derivedKey.length !== 32) throw new PosError('VALIDATION', 'Clé de relecture invalide.');
+        key = Buffer.from(opts.derivedKey);
+      } else {
+        let material: string | null = opts.password ?? null;
+        if (material === null && header.keyId !== undefined) {
+          material = opts.resolveKey?.(header.keyId) ?? null;
+          if (material === null) throw keyMissing();
+        } else if (material === null) {
+          throw passwordRequired();
+        }
+        key = deriveKeySync(material, header);
       }
-      const key = deriveKeySync(material, header);
       const { blocks, plainSize } = scanBlocks(fd, st.size, line.length, header.cipher.chunkBytes);
       return new PosencReader(path, fd, header, line, key, blocks, plainSize);
     } catch (e) {
