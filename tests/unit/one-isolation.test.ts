@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { runExternal } from '../../src/backend/util/external-process';
-import { buildOneIsolationPlan, isSandboxSetupFailure, locateOneSandbox, ONE_SANDBOX_LIBRARIES, type OneSandboxRuntime } from '../../src/backend/util/one-isolation';
+import { buildOneIsolationPlan, isSandboxExecFailure, isSandboxSetupFailure, locateOneSandbox, ONE_SANDBOX_LIBRARIES, oneSandboxMissingMessage, type OneSandboxRuntime } from '../../src/backend/util/one-isolation';
 
 const bounds = { timeoutMs: 5_000, maxStdoutBytes: 64 * 1024, maxStderrBytes: 16 * 1024 };
 const runtime: OneSandboxRuntime = {
@@ -27,6 +27,19 @@ describe('profil ONE : plan pur', () => {
     expect(plan.args.join(' ')).toContain('--tmpfs / ');
     expect(plan.args.join(' ')).toContain('--remount-ro / ');
     // Seuls des montages en lecture seule, à des destinations fixes ; ni /proc, ni /dev, ni dossier de l'utilisateur.
+    // Ligne de commande entière figée (revue indépendante du 2026-10-15) : aucune option ni aucun montage ajouté en silence.
+    expect(plan.args).toEqual([
+      '--unshare-user', '--unshare-net', '--unshare-pid', '--unshare-ipc', '--unshare-uts',
+      '--die-with-parent', '--new-session', '--cap-drop', 'ALL', '--disable-userns',
+      '--tmpfs', '/',
+      '--ro-bind', '/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2', '/lib64/ld-linux-x86-64.so.2',
+      '--ro-bind', '/usr/lib/x86_64-linux-gnu/libc.so.6', '/one/lib/libc.so.6',
+      '--ro-bind', '/usr/lib/x86_64-linux-gnu/libgcc_s.so.1', '/one/lib/libgcc_s.so.1',
+      '--ro-bind', '/tmp/project-os-one-x/project-os-one', '/one/project-os-one',
+      '--remount-ro', '/', '--clearenv',
+      '--setenv', 'LANG', 'C.UTF-8', '--setenv', 'LC_ALL', 'C.UTF-8', '--setenv', 'LD_LIBRARY_PATH', '/one/lib',
+      '--chdir', '/', '--', '/one/project-os-one', '--capabilities',
+    ]);
     const binds = plan.args.flatMap((a, i) => (a === '--ro-bind' ? [[plan.args[i + 1], plan.args[i + 2]]] : []));
     expect(binds.map(([, target]) => target)).toEqual(['/lib64/ld-linux-x86-64.so.2', '/one/lib/libc.so.6', '/one/lib/libgcc_s.so.1', '/one/project-os-one']);
     for (const forbidden of ['--bind', '--dev-bind', '--proc', '--dev', '--share-net']) expect(plan.args).not.toContain(forbidden);
@@ -50,6 +63,18 @@ describe('profil ONE : plan pur', () => {
     expect(isSandboxSetupFailure(0, '')).toBe(false);
     expect(isSandboxSetupFailure(1, 'erreur du lecteur')).toBe(false);
     expect(isSandboxSetupFailure(null, '')).toBe(false);
+    // Lecteur impossible à lancer dans le confinement (dossier temporaire « noexec ») : pas un refus des espaces de noms.
+    expect(isSandboxSetupFailure(1, 'bwrap: execvp /one/project-os-one: Permission denied\n')).toBe(false);
+    expect(isSandboxExecFailure(1, 'bwrap: execvp /one/project-os-one: Permission denied\n')).toBe(true);
+    expect(isSandboxExecFailure(1, 'bwrap: setting up uid map: Permission denied\n')).toBe(false);
+  });
+
+  it('message d’indisponibilité : l’élément manquant est nommé (Bubblewrap, chargeur ou bibliothèque)', () => {
+    expect(oneSandboxMissingMessage('bwrap')).toMatch(/Bubblewrap.*Installez-le/);
+    expect(oneSandboxMissingMessage(null)).toMatch(/Bubblewrap/);
+    expect(oneSandboxMissingMessage('libgcc_s.so.1')).toMatch(/bibliothèque libgcc_s\.so\.1 est introuvable dans \/lib\/x86_64-linux-gnu/);
+    expect(oneSandboxMissingMessage('libgcc_s.so.1')).not.toMatch(/Installez-le/);
+    expect(oneSandboxMissingMessage('loader')).toMatch(/chargeur \/lib64\/ld-linux-x86-64\.so\.2/);
   });
 });
 
@@ -96,7 +121,12 @@ describe.skipIf(!located)('profil ONE : confinement réel par Bubblewrap', () =>
       expect(r.stdout).toBe('');
       expect(r.stderr).toMatch(/No such file or directory/);
       expect(isSandboxSetupFailure(r.code, r.stderr)).toBe(false);
-      for (const host of ['/etc/passwd', '/home', '/root', '/tmp']) expect((await inSandbox('cat', host)).code).not.toBe(0);
+      // « No such file or directory » (et non « Is a directory ») : le chemin n'existe pas dans le confinement.
+      for (const host of ['/etc/passwd', '/home', '/root', '/tmp']) {
+        const h = await inSandbox('cat', host);
+        expect(h.code).not.toBe(0);
+        expect(h.stderr).toMatch(/No such file or directory/);
+      }
     } finally {
       rmSync(outside, { recursive: true, force: true });
     }

@@ -252,6 +252,26 @@ describe.skipIf(process.platform !== 'linux' || process.arch !== 'x64')('wrapper
     expect(run).not.toHaveBeenCalled();
   });
 
+  it('revue du 2026-10-15 : bibliothèque du système manquante nommée, sans demander d’installer Bubblewrap', async () => {
+    const { run, sandbox } = fakeComponent();
+    sandbox.mockReturnValue(null);
+    vi.spyOn(isolation, 'inspectOneSandbox').mockReturnValue({ missing: 'libgcc_s.so.1' });
+    const status = await oneStatus(false, verification);
+    expect(status).toMatchObject({ available: false, reason: 'SANDBOX_UNAVAILABLE' });
+    expect(status.message).toMatch(/libgcc_s\.so\.1/);
+    expect(status.message).not.toMatch(/Installez-le/);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('revue du 2026-10-15 : lecteur impossible à lancer dans le confinement (dossier « noexec ») — pas un refus des espaces de noms', async () => {
+    const { run } = fakeComponent();
+    run.mockImplementation(async () => ({ code: 1, stdout: '', stderr: 'bwrap: execvp /one/project-os-one: Permission denied\n', timedOut: false, outputExceeded: false }));
+    const status = await oneStatus(false, verification);
+    expect(status).toMatchObject({ available: false, reason: 'COMPONENT_INVALID' });
+    expect(status.message).toMatch(/noexec/);
+    expect(status.message).not.toMatch(/espaces de noms/);
+  });
+
   it('décision 11A : confinement refusé par le système (espaces de noms interdits) distingué d’une panne du lecteur', async () => {
     const { run } = fakeComponent();
     run.mockImplementation(async () => ({ code: 1, stdout: '', stderr: 'bwrap: setting up uid map: Permission denied\n', timedOut: false, outputExceeded: false }));
