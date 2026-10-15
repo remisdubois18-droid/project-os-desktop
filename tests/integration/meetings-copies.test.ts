@@ -376,3 +376,59 @@ describe('copies de réunion servies par le point (L4.4) et lues au poste invit�
     expect(p.requireSession().db.get(`SELECT 1 AS x FROM sync_state WHERE key = ?`, `meeting_copies:${nodeB}`)).toBeUndefined();
   });
 });
+
+describe('éléments produits remis à un invité (décision 10A du 2026-10-15, revue zone 2 m9)', () => {
+  it('invité qui lit une partie du projet sous une règle : seuls les éléments que sa règle laisse lire ; invité sans droit : tous (Q-14)', async () => {
+    env = testEnv();
+    const root = env.root;
+    const a = app('Camille');
+    await a.call('workspace.create', { directory: join(root, 'espaces', 'A'), name: 'Équipe' });
+    const alpha = await a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
+    const camille = (await a.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
+    const lou = await a.call('access.createAccount', { name: 'Lou' });
+    const bob = await a.call('access.createAccount', { name: 'Bob' });
+    // Bob lit les seules actions d'Alpha (portée « partielle ») ; Lou n'a aucun droit (invitée seulement).
+    const actions = await a.call('access.createRole', {
+      name: 'Actions d’Alpha',
+      permissions: [
+        { grant: { kind: 'capability', method: 'items.list' }, scope: { kind: 'type', typeKey: 'action', projectId: alpha.id } },
+        { grant: { kind: 'capability', method: 'items.get' }, scope: { kind: 'type', typeKey: 'action', projectId: alpha.id } },
+      ],
+    });
+    await a.call('access.assign', { accountId: bob.id, roleId: actions.id, scope: { kind: 'workspace' } });
+
+    const archive = join(root, 'etat-initial.zip');
+    await a.call('backup.create', { destination: archive });
+    const p = app('Point');
+    const pointDir = join(root, 'point');
+    await openPointWorkspace(p, pointDir, archive);
+    const authority = new PointAuthority(p, pointDir);
+    const url = `http://127.0.0.1:${await listen(authority)}`;
+    await a.call('sync.configure', { url, profile: 'poste' });
+    await a.call('sync.setToken', { token: (await a.call('sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT })).token });
+    await a.call('sync.register');
+
+    // Réunion d'Alpha : Lou et Bob invités ; elle produit une décision et une action (propositions acceptées).
+    const { meeting } = await a.call('meetings.schedule', { projectId: alpha.id, title: 'Copil', date: '2026-10-10' });
+    await a.call('meetings.addParticipant', { meetingId: meeting.id, accountId: lou.id });
+    await a.call('meetings.addParticipant', { meetingId: meeting.id, accountId: bob.id });
+    const decision = await a.call('meetings.createProposal', { meetingId: meeting.id, targetTypeKey: 'decision', title: 'Décision confidentielle', fields: { decideur: 'Camille' } });
+    await a.call('meetings.acceptProposal', { id: decision.proposal.id });
+    const action = await a.call('meetings.createProposal', { meetingId: meeting.id, targetTypeKey: 'action', title: 'Action partagée' });
+    await a.call('meetings.acceptProposal', { id: action.proposal.id });
+    expect(await a.call('sync.syncNow')).toMatchObject({ ok: true });
+
+    const produced = async (acc: { id: string; name: string }) => {
+      const who = { accountId: acc.id, accountName: acc.name, active: true };
+      const node = (await authority.register(who, {})).node;
+      const res = (await authority.pull(who, 0, { v2: true, node, caps: [] })) as PullResponseV2;
+      const copy = res.copies.find((c) => c.kind === 'meeting' && c.id === meeting.id) as { document: unknown } | undefined;
+      expect(copy, `copie de réunion remise à ${acc.name}`).toBeDefined();
+      return guestMeetingDocumentSchema.parse(copy!.document).produced.map((x) => x.title).sort();
+    };
+    // Bob : sa règle ne laisse lire que les actions — la décision ne lui est jamais remise par l'invitation.
+    expect(await produced(bob)).toEqual(['Action partagée']);
+    // Lou : aucun droit, aucune règle à appliquer — décisions et actions créées par la réunion (Q-14).
+    expect(await produced(lou)).toEqual(['Action partagée', 'Décision confidentielle']);
+  });
+});

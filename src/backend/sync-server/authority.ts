@@ -26,6 +26,7 @@ import { PosError } from '../../core/contracts/errors';
 import { newId, UUID_PATTERN } from '../../core/domain/ids';
 import { analyzeDelete, CONTENT_GONE_STATUS, CONTENT_MAX_BYTES, POS_DELIVERIES_HEADER, TOKEN_CLOCK_TOLERANCE_MS, TOKEN_ROTATE_GRACE_MS, analyzeTransition, analyzeUpdate, CONFLICT_KIND_LABELS, contentKeySchema, leaveRequestSchema, parseHlc, PULL_TARGET_BYTES, sameValue, registerRequestSchema, SYNC_CAP_COPIES_ACK, SYNC_CAP_LINK_END, SYNC_CAP_PARTIAL_V2, type ConflictDetail, type CopyDocument, type ItemSnapshot, type LinkEndDocument, type PartialItemDocument, type PartialProjectDocument, type UpdateAnalysis, pushRequestSchema, tokenRequestSchema, type PullResponse, type PullResponseV2, type PushOutcome, type PushResponse, type RegisterResponse, type RotateTokenResponse, type RowScope, type SyncOperation } from '../../core/sync';
 import type { ProjectReach } from '../../core/contracts/api/access';
+import type { GuestMeetingDocument } from '../../core/contracts/api/meetings';
 import type { HistoryEvent } from '../../core/contracts/entities';
 import { setAuthorityJournal, syncCapturePort } from '../modules/sync';
 import { accessService } from '../modules/access';
@@ -1413,13 +1414,14 @@ export class PointAuthority implements SyncAuthority {
       if (!guests.includes(account.accountId)) continue;
       // Lecteur du projet : pas de copie — la réunion lui est distribuée comme objet du projet (§B, R-48).
       if (access.accountReadsProject(account.accountId, row.project_id)) continue;
-      const doc = port?.guestDocument(session, row.meeting_id);
-      if (doc === undefined) {
+      const built = port?.guestDocument(session, row.meeting_id);
+      if (built === undefined) {
         missingPort = true;
         continue;
       }
       // Réunion disparue ou invalide : jamais de document (une copie déjà servie sera retirée ci-dessous).
-      if (!doc) continue;
+      if (!built) continue;
+      const doc = this.guestProducedFiltered(built, account.accountId, row.project_id, access);
       const fingerprint = digest(JSON.stringify({ ...doc, computedAt: null }));
       served.set(row.meeting_id, fingerprint);
       if (memory.get(row.meeting_id) !== fingerprint) copies.push({ kind: 'meeting', id: row.meeting_id, seq, document: doc });
@@ -1440,6 +1442,25 @@ export class PointAuthority implements SyncAuthority {
     }
     this.writeMeetingCopyMemory(node, account.accountId, served);
     return emitted;
+  }
+
+  /**
+   * Éléments produits par la réunion remis à un invité (décision 10A du propriétaire, 2026-10-15 ; revue du 2026-10-14
+   * zone 2 m9) : un invité qui lit déjà une **partie** du projet sous une règle (portée `partial`) ne reçoit que les
+   * éléments que cette règle lui laisse lire (`accountReadsItem`, mêmes règles que `items.get`, comme les copies
+   * partielles — Q-11) : une invitation ne contourne jamais une règle de masquage. Un invité sans aucun droit sur le
+   * projet n'a pas de règle à appliquer : il reçoit les décisions et actions créées par la réunion (Q-14).
+   */
+  private guestProducedFiltered(doc: GuestMeetingDocument, accountId: string, projectId: string, access: ReturnType<typeof accessService>): GuestMeetingDocument {
+    if (!doc.produced.length) return doc;
+    let reach: ProjectReach;
+    try {
+      reach = access.accountReach(accountId, projectId, this.app.modules);
+    } catch {
+      return { ...doc, produced: [] }; // portée incalculable : prudence, aucun élément produit remis
+    }
+    if (reach !== 'partial') return doc;
+    return { ...doc, produced: doc.produced.filter((p) => access.accountReadsItem(accountId, p.id)) };
   }
 
   /**
