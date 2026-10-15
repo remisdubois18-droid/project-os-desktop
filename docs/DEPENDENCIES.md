@@ -46,6 +46,12 @@ manifeste auto-réécrit ne peut pas qualifier un composant à l'exécution. Cet
 exception juridique ne constitue aucune preuve de compatibilité ONE : les
 capacités sont documentées séparément dans `docs/formats/LECTEUR_ONE.md`.
 
+Prérequis du système (décision 11A, 2026-10-15) : sous Linux, le lecteur ONE ne
+s'exécute que confiné par Bubblewrap (`/usr/bin/bwrap`, paquet « bubblewrap »,
+LGPL-2.0-or-later), comme le lecteur ODB. Bubblewrap n'est ni copié ni livré par
+Project OS : il est appelé comme programme séparé du système, ce qui n'emporte
+aucune obligation de redistribution pour le produit.
+
 ### SheetJS Community Edition : export XLSB local
 
 Version officielle 0.20.3, Apache-2.0, sans dépendances runtime npm. Source
