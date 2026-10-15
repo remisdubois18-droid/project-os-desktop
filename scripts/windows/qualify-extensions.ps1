@@ -151,6 +151,7 @@ try {
   & node (Join-Path $repo 'node_modules/esbuild/bin/esbuild') (Join-Path $repo 'tests/fixtures/extensions/windows-qualification/main.ts') --bundle --platform=node --format=cjs --target=node22 --external:electron "--outfile=$main" --log-level=warning
   if ($LASTEXITCODE -ne 0) { throw 'HARNESS_BUILD_FAILED' }
   Copy-Item (Join-Path $repo 'tests/fixtures/extensions/windows-qualification/native/inspect-token.ps1') $inputDir
+  Copy-Item (Join-Path $repo 'tests/fixtures/extensions/windows-qualification/native/probe-electron.ps1') $inputDir
   New-Item -ItemType Directory -Path (Join-Path $inputDir 'security'),(Join-Path $inputDir 'tls') | Out-Null
   foreach ($name in @('hote','permissions','revocation','boucle','memoire','rafale','attente')) { Copy-Item (Join-Path $repo "tests/security/extensions/$name.js") (Join-Path $inputDir 'security') }
   Copy-Item (Join-Path $repo 'tests/fixtures/connectors/tls/serveur-essai.crt') (Join-Path $inputDir 'tls')
@@ -186,11 +187,14 @@ try {
     }
   }
   $cmdExe = $closedEnv['COMSPEC']
-  $probeLine = '"' + $cmdExe + '" /d /s /c "(whoami & "' + $electronExe + '" --version & dir /b "' + $inputDir + '") > "' + $probeLog + '" 2>&1"'
-  $probe = [X4DisposableProcess]::RunCommandLine($accountName,$password,$cmdExe,$probeLine,$work,$closedEnv,120000)
+  $powershellExe = Join-Path $system 'System32/WindowsPowerShell/v1.0/powershell.exe'
+  $probeScript = Join-Path $inputDir 'probe-electron.ps1'
+  foreach ($value in @($powershellExe,$probeScript)) { Assert-SafeArgument $value }
+  $probeLine = '"' + $powershellExe + '" -NoLogo -NoProfile -NonInteractive -File "' + $probeScript + '" -Runtime "' + $runtime + '" -InputDirectory "' + $inputDir + '" -Work "' + $work + '"'
+  $probe = [X4DisposableProcess]::RunCommandLine($accountName,$password,$powershellExe,$probeLine,$work,$closedEnv,240000)
   [Console]::Out.WriteLine('[x4] probe exit=' + $probe.exitCode + ' timedOut=' + $probe.timedOut + ' jobClosed=' + $probe.jobClosed)
-  Show-ChildLog 'probe' $probeLog 30
-  $mainLine = '"' + $cmdExe + '" /d /s /c ""' + $electronExe + '" "' + $main + '" "' + $configPath + '" > "' + $childLog + '" 2>&1"'
+  Show-ChildLog 'probe' $probeLog 40
+  $mainLine = '"' + $cmdExe + '" /d /s /c ""' + $electronExe + '" --enable-logging=stderr "' + $main + '" "' + $configPath + '" > "' + $childLog + '" 2>&1"'
   $childStart = Get-Date
   $child = [X4DisposableProcess]::RunCommandLine($accountName,$password,$cmdExe,$mainLine,$work,$closedEnv,900000)
   Show-ChildLog 'child.log' $childLog 60
