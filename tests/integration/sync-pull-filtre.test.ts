@@ -20,7 +20,7 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import type { PullResponseV2 } from '../../src/core/sync';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
@@ -37,6 +37,7 @@ let root: string;
 let server: Server | null = null;
 const authorities: PointAuthority[] = [];
 afterEach(async () => {
+  vi.restoreAllMocks();
   if (server) {
     server.closeAllConnections?.();
     await new Promise<void>((r) => server!.close(() => r()));
@@ -324,8 +325,55 @@ describe('R-48 lot L1 : tirage filtré par compte', () => {
     const r = (await b.call('sync.syncNow')) as { ok: boolean; realigned?: boolean; needsRealign?: boolean };
     expect(r).toMatchObject({ ok: true, realigned: true });
     expect(r.needsRealign).toBeUndefined();
-    expect(b.requireSession().db.get(`SELECT 1 AS x FROM sync_state WHERE key = 'needs_realign'`)).toBeUndefined();
+    expect(b.requireSession().db.get(`SELECT 1 AS x FROM sync_state WHERE key IN ('needs_realign', 'realign_requested')`)).toBeUndefined();
     expect(b.requireSession().db.get(`SELECT 1 AS x FROM events WHERE action = 'sync.realigned'`)).toBeTruthy();
+  });
+
+  it('8C, revue indépendante du 2026-10-15 : point né avec `sync.0012` — objets de l’espace servis sans aucun balayage du journal', async () => {
+    const s = await setup();
+    // Objets de l'espace (comptes : tables de portée « espace », jamais dans les tables à portée réductible).
+    for (const name of ['Témoin 1', 'Témoin 2', 'Témoin 3']) await s.a.call('access.createAccount', { name });
+    expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true });
+    const pdb = s.p.requireSession().db;
+    const all = pdb.all.bind(pdb);
+    let scans = 0;
+    vi.spyOn(pdb, 'all').mockImplementation(((sql: string, ...params: unknown[]) => {
+      if (sql.includes('instr(op')) scans++;
+      return all(sql, ...params);
+    }) as typeof pdb.all);
+    const authority = authorities.at(-1)!;
+    const res = (await authority.pull({ accountId: s.lou.id, accountName: 'Lou', active: true }, 0, { v2: true })) as PullResponseV2;
+    expect(res.ops.length).toBeGreaterThan(0);
+    expect(scans).toBe(0);
+  });
+
+  it('9A, revue indépendante du 2026-10-15 : la demande du point survit à la fermeture d’un ancien signal de portée dans la même synchronisation', async () => {
+    const s = await setup();
+    const b = await joinPoste(s, 'B', s.louToken);
+    await b.call('access.selectAccount', { accountId: s.lou.id });
+    expect(await b.call('sync.syncNow')).toMatchObject({ ok: true });
+    // Reste d'un réalignement précédent en échec : signal de portée encore ouvert, alors que les portées sont de
+    // nouveau égales (la synchronisation le fermera).
+    const bdb = b.requireSession().db;
+    const served = JSON.parse(bdb.get<{ value: string }>(`SELECT value FROM sync_state WHERE key = 'served_scope'`)!.value) as { projects: string[] };
+    const stale = { served: { accountId: s.lou.id, projects: served.projects }, current: { accountId: s.lou.id, projects: [] }, detectedAt: new Date().toISOString(), resolvedAt: null, source: 'poste' };
+    bdb.run(`INSERT INTO sync_state (key, value) VALUES ('scope_changed', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, JSON.stringify(stale));
+    bdb.run(`INSERT INTO sync_state (key, value) VALUES ('needs_realign', '1') ON CONFLICT (key) DO UPDATE SET value = excluded.value`);
+    // Opération mixte retenue au point (lignes d'Alpha, lue par Lou, et ligne orpheline « origine seule »).
+    const pdb = s.p.requireSession().db;
+    const mixte = newId();
+    pdb.run(
+      `INSERT INTO sync_authority_log (id, node, op, status, received_at, entities) VALUES (?, 'n-temoin', ?, 'applied', ?, ?)`,
+      mixte,
+      JSON.stringify({ id: mixte, method: 'temoin.ecrire', params: {}, createdIds: [], baseRevs: {}, accountId: s.camille.id, accountName: 'Camille', hlc: formatHlc({ wall: Date.now(), counter: 0, node: 'n-temoin' }), at: new Date().toISOString(), node: 'n-temoin' }),
+      new Date().toISOString(),
+      JSON.stringify(['j-a', 'j-orpheline']),
+    );
+    const r = (await b.call('sync.syncNow')) as { ok: boolean; realigned?: boolean };
+    expect(r).toMatchObject({ ok: true, realigned: true });
+    const after = b.requireSession().db;
+    expect(after.get(`SELECT 1 AS x FROM sync_state WHERE key IN ('needs_realign', 'realign_requested')`)).toBeUndefined();
+    expect(after.get(`SELECT 1 AS x FROM events WHERE action = 'sync.realigned'`)).toBeTruthy();
   });
 
   it('`served_scope` périmée à la réinscription sous un autre compte, gardée sous le même', async () => {

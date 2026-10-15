@@ -104,8 +104,9 @@ export type ForbiddenReason = (typeof FORBIDDEN_REASONS)[number];
 export const POS_REASON_HEADER = 'x-pos-reason';
 /**
  * Échéance du jeton de compte servi, annoncée par le point en en-tête de `POST /v1/register` et `GET /v1/ops`
- * (CH-97, SEC-B-16) : date ISO UTC, ou `never` pour un jeton émis avant les échéances (grand-père — il reste
- * valable et sera remplacé à la prochaine rotation). En-tête additif : un point ancien ne le pose pas (échéance
+ * (CH-97, SEC-B-16) : date ISO UTC, ou `never` pour un jeton émis avant les échéances (grand-père — remplacé à la
+ * prochaine rotation ; `never` reste le déclencheur de cette rotation, mais le point le refuse après sa date limite
+ * commune `grandfatherUntil`, décision 1B du 2026-10-15). En-tête additif : un point ancien ne le pose pas (échéance
  * alors inconnue du poste, aucun renouvellement tenté) ; un poste ancien l'ignore.
  */
 export const POS_TOKEN_EXPIRES_HEADER = 'x-pos-token-expires';

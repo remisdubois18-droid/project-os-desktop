@@ -169,7 +169,7 @@ export function SyncPage() {
                     </p>
                   ) : s.tokenNeverExpires ? (
                     <p className="small muted" data-testid="sync-token-expiry">
-                      Ce jeton n’a pas d’échéance (émis avant les jetons à durée de vie bornée) : il sera remplacé seul au prochain échange.
+                      Ce jeton a été émis avant les jetons à durée de vie bornée : il sera remplacé seul au prochain échange. Le point le refusera après la date limite qu’il a fixée pour ces anciens jetons.
                     </p>
                   ) : null}
                   <HolderNotice node={s.node} />

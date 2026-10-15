@@ -314,7 +314,8 @@ export class PointAuthority implements SyncAuthority {
       console.error(`[point] Balayage des contenus impossible (${e instanceof Error ? e.message : String(e)}) : rien d’un partage arrêté n’est servi ; nouvel essai au prochain démarrage.`);
     }
     // Migration déclarée et idempotente du fichier des jetons (CH-97) : `v: 2` est posé quand le fichier existe ;
-    // les jetons qui s'y trouvent gardent l'absence d'échéance qui les fait valables (grand-père). Au mieux : un
+    // les jetons sans échéance (grand-père) valent jusqu'à la date limite commune `grandfatherUntil`, posée une fois à
+    // 90 jours (décision 1B du 2026-10-15), plus la tolérance d'horloge. Au mieux : un
     // fichier illisible n'empêche pas le démarrage — l'échec sera rendu aux requêtes, comme avant cette version.
     try {
       this.migrateTokenFile();
@@ -1276,7 +1277,19 @@ export class PointAuthority implements SyncAuthority {
   }
 
   /** Mémo des portées d'opérations de création, par tirage (`ViaCache` neuf à chaque tirage). */
-  private creationScopeMemo = new WeakMap<ViaCache, { memoryFrom: string | null; byId: Map<string, RowScope[] | null | undefined> }>();
+  private creationScopeMemo = new WeakMap<ViaCache, { bound: number | null; byId: Map<string, RowScope[] | null | undefined> }>();
+
+  /** Borne de la recherche par création, par base et date de `sync.0012` : dernier numéro reçu avant (0 : aucun) ; `null` : migration absente, journal entier. */
+  private creationBoundCache: { db: Db; appliedAt: string | null; bound: number | null } | null = null;
+
+  /** Une lecture par clé primaire par tirage ; le maximum n'est recalculé que si la base ou la date de migration change. */
+  private creationSearchBound(): number | null {
+    const appliedAt = this.db.get<{ applied_at: string }>(`SELECT applied_at FROM _migrations WHERE id = 'sync.0012_entity_scope'`)?.applied_at ?? null;
+    if (this.creationBoundCache?.db === this.db && this.creationBoundCache.appliedAt === appliedAt) return this.creationBoundCache.bound;
+    const bound = appliedAt === null ? null : (this.db.get<{ n: number | null }>(`SELECT MAX(seq) AS n FROM sync_authority_log WHERE received_at < ?`, appliedAt)?.n ?? 0);
+    this.creationBoundCache = { db: this.db, appliedAt, bound };
+    return bound;
+  }
 
   /**
    * Portées d'un objet **disparu sans mémoire de portée** (suppression franche antérieure à `sync.0012`), retrouvées
@@ -1292,16 +1305,18 @@ export class PointAuthority implements SyncAuthority {
    */
   private creationOpScopes(id: string, tables: Map<string, { scope: TableScope; key: string }>, cache: ViaCache, visited: ReadonlySet<string>): RowScope[] | null | undefined {
     if (!UUID_PATTERN.test(id) || visited.has(id)) return undefined;
+    // Partie du journal antérieure à `sync.0012` : fixe une fois la migration passée, bornée par numéro (revue
+    // indépendante du 2026-10-15 : sans borne, chaque identifiant d'objet de l'espace relisait tout le journal à chaque
+    // tirage). Point né avec `sync.0012` : rien avant, aucune recherche.
     let memo = this.creationScopeMemo.get(cache);
-    if (!memo) {
-      const applied = this.db.get<{ applied_at: string }>(`SELECT applied_at FROM _migrations WHERE id = 'sync.0012_entity_scope'`);
-      this.creationScopeMemo.set(cache, (memo = { memoryFrom: applied?.applied_at ?? null, byId: new Map() }));
-    }
+    if (!memo) this.creationScopeMemo.set(cache, (memo = { bound: this.creationSearchBound(), byId: new Map() }));
+    const bound = memo.bound;
+    if (bound === 0) return undefined;
     if (memo.byId.has(id)) return memo.byId.get(id);
     let result: RowScope[] | null | undefined;
-    const before = memo.memoryFrom === null ? '' : ' AND received_at < ?';
-    const args = memo.memoryFrom === null ? [id] : [id, memo.memoryFrom];
-    for (const r of this.db.all<{ op: string; entities: string | null }>(`SELECT op, entities FROM sync_authority_log WHERE status = 'applied' AND instr(op, ?) > 0${before} ORDER BY seq LIMIT 50`, ...args)) {
+    const upTo = bound === null ? '' : ' AND seq <= ?';
+    const args = bound === null ? [id] : [id, bound];
+    for (const r of this.db.all<{ op: string; entities: string | null }>(`SELECT op, entities FROM sync_authority_log WHERE status = 'applied' AND instr(op, ?) > 0${upTo} ORDER BY seq LIMIT 50`, ...args)) {
       const op = JSON.parse(r.op) as SyncOperation;
       if (!(op.createdIds ?? []).includes(id)) continue;
       result = this.opScopes(op, r.entities, tables, cache, new Set([...visited, id]));
@@ -1495,6 +1510,11 @@ export class PointAuthority implements SyncAuthority {
    * éléments que cette règle lui laisse lire (`accountReadsItem`, mêmes règles que `items.get`, comme les copies
    * partielles — Q-11) : une invitation ne contourne jamais une règle de masquage. Un invité sans aucun droit sur le
    * projet n'a pas de règle à appliquer : il reçoit les décisions et actions créées par la réunion (Q-14).
+   *
+   * Le compte rendu (brouillon et versions publiées, remis tels quels par Q-21 (b)) reprend les éléments produits —
+   * section « Décisions et actions validées » : référence, type, titre, faits clés. Il ne se filtre pas ligne à ligne
+   * (texte retouchable à la main) : dès qu'un élément produit est masqué pour cet invité, brouillon et versions sont
+   * retenus (revue indépendante du 2026-10-15). Portée incalculable : ni élément produit ni compte rendu.
    */
   private guestProducedFiltered(doc: GuestMeetingDocument, accountId: string, projectId: string, access: ReturnType<typeof accessService>): GuestMeetingDocument {
     if (!doc.produced.length) return doc;
@@ -1502,10 +1522,12 @@ export class PointAuthority implements SyncAuthority {
     try {
       reach = access.accountReach(accountId, projectId, this.app.modules);
     } catch {
-      return { ...doc, produced: [] }; // portée incalculable : prudence, aucun élément produit remis
+      return { ...doc, produced: [], minutesDraft: null, minutesVersions: [] }; // portée incalculable : prudence
     }
     if (reach !== 'partial') return doc;
-    return { ...doc, produced: doc.produced.filter((p) => access.accountReadsItem(accountId, p.id)) };
+    const produced = doc.produced.filter((p) => access.accountReadsItem(accountId, p.id));
+    if (produced.length === doc.produced.length) return doc;
+    return { ...doc, produced, minutesDraft: null, minutesVersions: [] };
   }
 
   /**

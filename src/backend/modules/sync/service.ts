@@ -523,7 +523,7 @@ export class SyncService {
         // passent « ancien nœud » (renvoyables après inscription de cette copie).
         if (previous) {
           this.s.db.run(`UPDATE sync_ops SET state = 'local', reason = 'old-node', updated_at = ? WHERE state = 'pending'`, new Date().toISOString());
-          this.s.db.run(`DELETE FROM sync_state WHERE key IN ('token_account', 'served_scope', 'scope_changed', 'needs_realign', 'token_issued_at', 'token_expires_at', 'token_rotate_unsupported')`);
+          this.s.db.run(`DELETE FROM sync_state WHERE key IN ('token_account', 'served_scope', 'scope_changed', 'needs_realign', 'realign_requested', 'token_issued_at', 'token_expires_at', 'token_rotate_unsupported')`);
         }
       });
     } catch {
@@ -616,7 +616,7 @@ export class SyncService {
       pointIdKnown: this.pointIdKnown(),
       status: 'simulated',
       statusLabel: `${PROVIDER_STATUS_LABELS.simulated} : entités du noyau, droits de l’équipe et conflits (C3, C4) ; fichiers non synchronisés (C5)`,
-      needsRealign: this.stateGet('needs_realign') === '1',
+      needsRealign: this.stateGet('needs_realign') === '1' || this.stateGet('realign_requested') === '1',
     };
   }
 
@@ -1899,7 +1899,7 @@ export class SyncService {
       this.stateSet('joined_seq', String(seq));
       // Nouvelle copie (L2-b) : un éventuel signal de portée de l'ancienne copie ne la concerne plus — tout repart de
       // la portée servie par cette jonction (`noteServedScope`).
-      this.s.db.run(`DELETE FROM sync_state WHERE key IN ('scope_changed', 'needs_realign')`);
+      this.s.db.run(`DELETE FROM sync_state WHERE key IN ('scope_changed', 'needs_realign', 'realign_requested')`);
     });
   }
 
@@ -2274,7 +2274,8 @@ export class SyncService {
     const open = this.openScopeChange();
     if (!signal) {
       if (open) this.closeScopeChange(open);
-      return this.stateGet('needs_realign') === '1';
+      // Demande du point (opération mixte, 9A) : gardée à part, la fermeture d'un signal de portée ne l'efface pas.
+      return this.stateGet('needs_realign') === '1' || this.stateGet('realign_requested') === '1';
     }
     const unchanged =
       open !== null &&
@@ -2314,12 +2315,15 @@ export class SyncService {
 
   /**
    * Réalignement demandé par le point (MC88-U-9, décision 9A) : une opération écrivant des lignes d'un projet lu par le
-   * compte a été retenue (ligne « origine seule ») — sans réalignement, la copie diverge du point. `needs_realign` posé
-   * (le réalignement suit en fin de synchronisation, comme pour un changement de portée), trace à l'historique.
+   * compte a été retenue (ligne « origine seule ») — sans réalignement, la copie diverge du point. `realign_requested`
+   * posé (le réalignement suit en fin de synchronisation, comme pour un changement de portée), trace à l'historique.
+   * Clé distincte de `needs_realign` (revue indépendante du 2026-10-15) : le point ne renvoie plus la demande une fois
+   * le curseur passé, et la fermeture d'un ancien signal de portée retire `needs_realign` ; seul un réalignement
+   * réussi (`realign.ts`), une jonction ou un départ la retirent.
    */
   private noteRealignRequired(seqs: number[]): void {
     this.s.tx(() => {
-      this.stateSet('needs_realign', '1');
+      this.stateSet('realign_requested', '1');
       this.s.record({
         projectId: null,
         entityKind: 'sync_point',
@@ -3281,7 +3285,7 @@ export class SyncService {
     }
     const waiting = this.s.tx(() => {
       const n = this.s.db.run(`UPDATE sync_ops SET state = 'local', reason = 'not-registered', updated_at = ? WHERE state = 'pending'`, new Date().toISOString()).changes;
-      this.s.db.run(`DELETE FROM sync_state WHERE key IN ('token_account', 'point_id', 'served_scope', 'scope_changed', 'needs_realign', 'token_issued_at', 'token_expires_at', 'token_rotate_unsupported')`);
+      this.s.db.run(`DELETE FROM sync_state WHERE key IN ('token_account', 'point_id', 'served_scope', 'scope_changed', 'needs_realign', 'realign_requested', 'token_issued_at', 'token_expires_at', 'token_rotate_unsupported')`);
       return n;
     });
     // Copies reçues de contenus partagés retirées du poste (chemin (3) de K14-10, décision R-46 C ; dit avant la
