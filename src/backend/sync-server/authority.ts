@@ -1158,6 +1158,17 @@ export class PointAuthority implements SyncAuthority {
             // Opération retenue à cause d'une ligne « origine seule » qui écrit aussi des lignes d'un projet lu par le
             // compte (MC88-U-9) : écart consigné au point et réalignement demandé au poste (décision 9A).
             if (scopes === null && this.mixedOpReaches(op, r.seq, r.entities, tables, cache, current)) realignSeqs.push(r.seq);
+            // Objet disparu dont la portée est introuvable (journal antérieur à `sync.0012`, ni ligne, ni mémoire, ni
+            // opération de création) : retenu pour tous, écart consigné ; un poste qui sait se réaligner le fait (décision
+            // 8C complétée, 2026-10-15) — son état est reconstruit d'après le point, objet disparu compris. Un poste sans la
+            // capacité reçoit l'opération comme avant (il n'a pas d'autre moyen de retirer sa copie de l'objet).
+            if (scopes !== null && this.unscopedEntityOf(op, r.seq, r.entities, tables, cache)) {
+              this.recordWithheld('unscoped_withheld', r.seq, `Opération n° ${r.seq} (${op.method}) : portée d'un objet disparu introuvable (journal antérieur à sync.0012) — retenue pour les postes qui savent se réaligner, réalignement demandé.`);
+              if ((opts?.caps ?? []).includes(SYNC_CAP_REALIGN_SIGNAL)) {
+                realignSeqs.push(r.seq);
+                continue;
+              }
+            }
             if (!admit(scopes, op)) continue;
           } else if (!this.opWithinScope(op, r.entities, view, tables, cache)) continue;
           const bytes = Buffer.byteLength(r.op) + (r.refs ? Buffer.byteLength(r.refs) : 0);
@@ -1261,19 +1272,76 @@ export class PointAuthority implements SyncAuthority {
       if (remembered) for (const p of (JSON.parse(remembered.scope) as EntityScopeMemory).projects ?? []) projects.add(p);
     }
     if (!projects.size) return false;
-    const raw = this.db.get<{ value: string }>(`SELECT value FROM sync_state WHERE key = 'mixed_withheld'`);
+    this.recordWithheld('mixed_withheld', seq, `Opération n° ${seq} (${op.method}) retenue : une ligne réservée (origine seule ou sans compte) et des lignes de ${projects.size} projet(s) — remise à personne, réalignement demandé aux postes de leurs lecteurs.`);
+    return [...projects].some((p) => readable.has(p));
+  }
+
+  /**
+   * Écart consigné au point, une fois par opération (`sync_state.<clé>`, tableau de numéros, 1 000 au plus) et dit au
+   * journal du processus du point.
+   */
+  private recordWithheld(key: 'mixed_withheld' | 'unscoped_withheld', seq: number, message: string): void {
+    const raw = this.db.get<{ value: string }>('SELECT value FROM sync_state WHERE key = ?', key);
     let known: number[] = [];
     try {
       known = raw ? (JSON.parse(raw.value) as unknown[]).filter((n): n is number => typeof n === 'number') : [];
     } catch {
       /* valeur illisible : réécrite ci-dessous */
     }
-    if (!known.includes(seq)) {
-      known = [...known, seq].slice(-1000);
-      this.db.run(`INSERT INTO sync_state (key, value) VALUES ('mixed_withheld', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, JSON.stringify(known));
-      console.error(`[point] Opération n° ${seq} (${op.method}) retenue : une ligne réservée (origine seule ou sans compte) et des lignes de ${projects.size} projet(s) — remise à personne, réalignement demandé aux postes de leurs lecteurs.`);
+    if (known.includes(seq)) return;
+    known = [...known, seq].slice(-1000);
+    this.db.run(`INSERT INTO sync_state (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, key, JSON.stringify(known));
+    console.error(`[point] ${message}`);
+  }
+
+  /**
+   * Objet touché dont la portée ne peut plus être établie (décision 8C complétée du propriétaire, 2026-10-15) : opération
+   * **antérieure à `sync.0012`** (avant cette migration, le rejeu ne gardait la portée d'aucun objet disparu) dont un
+   * objet touché (`entities`, de forme UUID) n'a ni ligne à portée déclarée, ni mémoire de portée, ni opération de
+   * création au journal, ni ligne vivante dans une autre table de l'espace (objet d'espace encore présent : servi à
+   * tous, comme à l'état réduit). Reste alors un objet disparu de l'état initial du point, projet ou espace : on ne
+   * peut pas savoir qui le lisait. Après `sync.0012`, tout objet à portée déclarée a sa mémoire : un identifiant
+   * inconnu est un objet d'espace.
+   */
+  private unscopedEntityOf(op: SyncOperation, seq: number, entitiesJson: string | null, tables: Map<string, { scope: TableScope; key: string }>, cache: ViaCache): boolean {
+    const bound = this.creationSearchBound();
+    if (bound === null || bound === 0 || seq > bound || !entitiesJson) return false;
+    let ids: unknown;
+    try {
+      ids = JSON.parse(entitiesJson);
+    } catch {
+      return false;
     }
-    return [...projects].some((p) => readable.has(p));
+    if (!Array.isArray(ids)) return false;
+    for (const id of ids) {
+      if (typeof id !== 'string' || id.length > ID_MAX_LENGTH || !UUID_PATTERN.test(id)) continue;
+      if ((op.createdIds ?? []).includes(id)) continue; // créé par cette opération : sa portée est la sienne
+      let live = false;
+      for (const [table, { key }] of tables) {
+        if (this.db.get(`SELECT 1 AS x FROM ${quoteIdent(table)} WHERE ${quoteIdent(key)} = ? LIMIT 1`, id)) {
+          live = true;
+          break;
+        }
+      }
+      if (live) continue;
+      if (this.db.get('SELECT 1 AS x FROM sync_entity_scope WHERE entity_id = ?', id)) continue;
+      if (this.creationOpScopes(id, tables, cache, new Set()) !== undefined) continue;
+      if (this.idExistsAnywhere(id)) continue;
+      return true;
+    }
+    return false;
+  }
+
+  /** Tables de l'espace à clé `id` (hors journal, historique et mémoires de la synchronisation), par connexion ouverte. */
+  private idTablesCache: { db: Db; tables: string[] } | null = null;
+
+  private idExistsAnywhere(id: string): boolean {
+    if (this.idTablesCache?.db !== this.db) {
+      const names = this.db.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '\\_%' ESCAPE '\\' AND name NOT LIKE 'sync\\_%' ESCAPE '\\' AND name <> 'events'`);
+      const tables = names.map((n) => n.name).filter((name) => IDENT.test(name) && this.db.all<{ name: string }>(`PRAGMA table_info(${quoteIdent(name)})`).some((c) => c.name === 'id'));
+      this.idTablesCache = { db: this.db, tables };
+    }
+    return this.idTablesCache.tables.some((t) => this.db.get(`SELECT 1 AS x FROM ${quoteIdent(t)} WHERE id = ? LIMIT 1`, id) !== undefined);
   }
 
   /** Mémo des portées d'opérations de création, par tirage (`ViaCache` neuf à chaque tirage). */
@@ -1511,15 +1579,14 @@ export class PointAuthority implements SyncAuthority {
    * partielles — Q-11) : une invitation ne contourne jamais une règle de masquage. Un invité sans aucun droit sur le
    * projet n'a pas de règle à appliquer : il reçoit les décisions et actions créées par la réunion (Q-14).
    *
-   * Le compte rendu (brouillon et versions publiées, remis tels quels par Q-21 (b)) reprend les éléments produits —
-   * section « Décisions et actions validées » : référence, type, titre, faits clés — et les versions publiées sont
-   * figées : un élément masqué qui sort de `produced` plus tard (lien `produced_by` ou élément supprimé) resterait
-   * nommé. Pour un invité de portée `partial`, brouillon et versions sont donc **toujours retenus**, que `produced`
-   * contienne ou non un élément masqué (contre-revue indépendante du 2026-10-15). Ni filtrage ligne à ligne (texte
-   * retouchable à la main), ni décision d'après les seuls éléments produits encore présents. Portée incalculable : ni
-   * élément produit ni compte rendu. Articulation avec Q-21 (b) à confirmer par le propriétaire.
+   * Le compte rendu (brouillon et versions publiées) **est remis tel quel** à tout invité, y compris à portée `partial`
+   * (Q-21 (b) ; décision du propriétaire du 2026-10-15 : « on envoie le compte rendu »). Il reprend les éléments produits
+   * — section « Décisions et actions validées » : référence, type, titre, faits clés — et peut donc nommer un élément
+   * que la règle de l'invité masque dans la liste `produced` : cette règle ne vaut que pour la liste. Portée
+   * incalculable : ni liste d'éléments produits, ni compte rendu (prudence).
    */
   private guestProducedFiltered(doc: GuestMeetingDocument, accountId: string, projectId: string, access: ReturnType<typeof accessService>): GuestMeetingDocument {
+    if (!doc.produced.length) return doc;
     let reach: ProjectReach;
     try {
       reach = access.accountReach(accountId, projectId, this.app.modules);
@@ -1527,7 +1594,7 @@ export class PointAuthority implements SyncAuthority {
       return { ...doc, produced: [], minutesDraft: null, minutesVersions: [] }; // portée incalculable : prudence
     }
     if (reach !== 'partial') return doc;
-    return { ...doc, produced: doc.produced.filter((p) => access.accountReadsItem(accountId, p.id)), minutesDraft: null, minutesVersions: [] };
+    return { ...doc, produced: doc.produced.filter((p) => access.accountReadsItem(accountId, p.id)) };
   }
 
   /**
