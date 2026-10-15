@@ -36,8 +36,13 @@ export const POSENC_VERSION = 1;
 export const POSENC_KINDS = ['posbackup', 'export', 'audit-csv', 'vault'] as const;
 export type PosencKind = (typeof POSENC_KINDS)[number];
 
-/** Paramètres KDF émis (scrypt). */
-export const POSENC_KDF = { N: 2 ** 15, r: 8, p: 1, saltBytes: 16 } as const;
+/**
+ * Paramètres KDF émis (scrypt) : N = 2^17, r = 8, p = 1 — niveau recommandé par l'OWASP (décision 4C du propriétaire,
+ * 2026-10-15 ; revue du 2026-10-14 zone 1 m-12). ~0,4 s et 128 Mio par ouverture (mesuré). Rétrocompatible : N est
+ * porté par l'en-tête, les fichiers écrits en 2^15 restent lisibles ; la borne synchrone (`POSENC_SYNC_KDF_MAX_WORK`)
+ * admet exactement ce niveau. Le code local des comptes garde ses propres paramètres (`access/pin.ts`).
+ */
+export const POSENC_KDF = { N: 2 ** 17, r: 8, p: 1, saltBytes: 16 } as const;
 /** Taille d'un bloc en clair à l'écriture. */
 export const POSENC_CHUNK_BYTES = 4 * 1024 * 1024;
 const NONCE_PREFIX_BYTES = 4;
