@@ -441,6 +441,11 @@ du fichier. QA conserve `tests/integration/sync-flux.test.ts`. Revue A/B requise
 2026-10-15 — Décisions du propriétaire R-53 (`docs/coordination/REGISTRE_DECISIONS.md`) : seule active depuis
 l'arrêt des autres agents (2026-10-14), la coordination a adapté des chemins attribués à d'autres responsables, sans
 seconde attribution des fichiers : `src/backend/sync-server/authority.ts` et `src/backend/modules/sync/service.ts`
-(K : décisions 1B, 8C, 9A, 10A), `src/backend/modules/documents/one.ts` (FORMATS : décision 11A). Les fonctions
-UC42.point-synchronisation et FMT.one-documents restent à leurs responsables ; à la relance d'un chantier, ses
-responsables reprennent ces chemins avec les essais cités ci-dessus.
+(K : décisions 1B, 8C, 9A, 10A), `src/core/sync/protocol.ts` (K : 9A), `src/backend/modules/documents/one.ts`,
+`src/core/documents/one.ts` et `src/core/formats/pieces.ts` (FORMATS : 11A), `src/backend/app/vault.ts` (IDENTITE :
+4C, `641c5bed` — contenu gardé déverrouillé et temporisation depuis l'échec, essais `appvault.test.ts` et
+`vault-throttle.test.ts` ; **une fusion qui garderait la version IDENTITE de ce fichier réintroduirait le blocage de la
+synchronisation sous Electron**), `src/backend/modules/access/pin.ts` (IDENTITE : commentaire seul, `1f3ed12a`),
+`src/backend/modules/backup/archive.ts` (DATA, UC03.sauvegarde : refus d’un fichier chiffré autre qu’une sauvegarde, revue indépendante).
+Les fonctions UC42.point-synchronisation, FMT.one-documents et celles d'IDENTITE restent à leurs responsables ; à la
+relance d'un chantier, ses responsables reprennent ces chemins avec les essais cités ci-dessus.
