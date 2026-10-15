@@ -292,6 +292,61 @@ describe('R-48 lot L1 : tirage filtré par compte', () => {
     expect((await pull(s.url, s.louToken)).ops.map((o) => o.seq)).toEqual([seqItem, seqIn, seqIn + 2, seqOut + 2]);
   });
 
+  it('8C complété (2026-10-15) : objet disparu de portée introuvable (journal antérieur à `sync.0012`) — retenu pour tous, écart consigné, poste réaligné ; objet d’espace présent ou point récent : servi', async () => {
+    const s = await setup();
+    const b = await joinPoste(s, 'B', s.louToken);
+    await b.call('access.selectAccount', { accountId: s.lou.id });
+    expect(await b.call('sync.syncNow')).toMatchObject({ ok: true });
+    const pdb = s.p.requireSession().db;
+    const authority = authorities.at(-1)!;
+    const writeOp = (entities: string[]): number => {
+      const id = newId();
+      pdb.run(
+        `INSERT INTO sync_authority_log (id, node, op, status, received_at, entities) VALUES (?, 'n-temoin', ?, 'applied', ?, ?)`,
+        id,
+        JSON.stringify({ id, method: 'temoin.supprimer', params: {}, createdIds: [], baseRevs: {}, accountId: s.camille.id, accountName: 'Camille', hlc: formatHlc({ wall: Date.now(), counter: 0, node: 'n-temoin' }), at: new Date().toISOString(), node: 'n-temoin' }),
+        new Date().toISOString(),
+        JSON.stringify(entities),
+      );
+      return pdb.get<{ seq: number }>('SELECT seq FROM sync_authority_log WHERE id = ?', id)!.seq;
+    };
+    // Objet de l'état initial supprimé avant `sync.0012` : ni ligne, ni mémoire, ni opération de création, ni ligne
+    // vivante ailleurs. Objet d'espace encore présent : le compte de Lou.
+    const fantome = newId();
+    const seqFantome = writeOp([fantome]);
+    const seqEspace = writeOp([s.lou.id]);
+    pdb.run(`UPDATE _migrations SET applied_at = '9999-12-31T00:00:00.000Z' WHERE id = 'sync.0012_entity_scope'`);
+    const lou = { accountId: s.lou.id, accountName: 'Lou', active: true };
+    const camille = { accountId: s.camille.id, accountName: 'Camille', active: true };
+    const caps = [SYNC_CAP_REALIGN_SIGNAL];
+    const pullFor = async (who: typeof lou, withCaps: boolean) => (await authority.pull(who, seqFantome - 1, { v2: true, ...(withCaps ? { caps } : {}) })) as PullResponseV2;
+
+    // Poste qui sait se réaligner : l'opération est retenue pour tous (lecteurs du projet comme les autres), le
+    // réalignement est demandé ; l'objet d'espace présent n'est jamais pris pour un objet de portée introuvable.
+    for (const who of [lou, camille]) {
+      const res = await pullFor(who, true);
+      expect(res.ops.map((o) => o.seq)).toEqual([seqEspace]);
+      expect(res.realignRequired).toEqual({ seqs: [seqFantome] });
+    }
+    // Écart consigné au point, une fois.
+    expect(JSON.parse(pdb.get<{ value: string }>(`SELECT value FROM sync_state WHERE key = 'unscoped_withheld'`)!.value)).toEqual([seqFantome]);
+    // Poste sans la capacité : comme avant (il n'a pas d'autre moyen de retirer sa copie), rien ne lui est signalé.
+    const legacy = await pullFor(lou, false);
+    expect(legacy.ops.map((o) => o.seq)).toEqual([seqFantome, seqEspace]);
+    expect(legacy.realignRequired).toBeUndefined();
+    // Point né avec `sync.0012` (aucune opération antérieure) : un identifiant inconnu est un objet d'espace.
+    pdb.run(`UPDATE _migrations SET applied_at = '2000-01-01T00:00:00.000Z' WHERE id = 'sync.0012_entity_scope'`);
+    const recent = await pullFor(lou, true);
+    expect(recent.ops.map((o) => o.seq)).toEqual([seqFantome, seqEspace]);
+    expect(recent.realignRequired).toBeUndefined();
+    pdb.run(`UPDATE _migrations SET applied_at = '9999-12-31T00:00:00.000Z' WHERE id = 'sync.0012_entity_scope'`);
+
+    // Poste de Lou : la demande est reçue et le réalignement a lieu dans la même synchronisation.
+    const r = (await b.call('sync.syncNow')) as { ok: boolean; realigned?: boolean };
+    expect(r).toMatchObject({ ok: true, realigned: true });
+    expect(b.requireSession().db.get(`SELECT 1 AS x FROM sync_state WHERE key IN ('needs_realign', 'realign_requested')`)).toBeUndefined();
+  });
+
   it('MC88-U-9, décision 9A (2026-10-15) : opération mixte (lignes d’Alpha + ligne « origine seule ») — écart consigné au point, réalignement demandé et fait par le poste', async () => {
     const s = await setup();
     const b = await joinPoste(s, 'B', s.louToken);

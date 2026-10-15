@@ -378,7 +378,7 @@ describe('copies de réunion servies par le point (L4.4) et lues au poste invit�
 });
 
 describe('éléments produits remis à un invité (décision 10A du 2026-10-15, revue zone 2 m9)', () => {
-  it('invité qui lit une partie du projet sous une règle : seuls les éléments que sa règle laisse lire, compte rendu retenu ; invité sans droit : tous (Q-14)', async () => {
+  it('invité qui lit une partie du projet sous une règle : seuls les éléments que sa règle laisse lire, compte rendu envoyé ; invité sans droit : tous (Q-14)', async () => {
     env = testEnv();
     const root = env.root;
     const a = app('Camille');
@@ -416,7 +416,7 @@ describe('éléments produits remis à un invité (décision 10A du 2026-10-15, 
     await a.call('meetings.acceptProposal', { id: decision.proposal.id });
     const action = await a.call('meetings.createProposal', { meetingId: meeting.id, targetTypeKey: 'action', title: 'Action partagée' });
     await a.call('meetings.acceptProposal', { id: action.proposal.id });
-    // Compte rendu généré puis publié : sa section « validées » nomme la décision (revue indépendante du 2026-10-15).
+    // Compte rendu généré puis publié : sa section « validées » nomme la décision.
     const draft = await a.call('meetings.generateMinutes', { meetingId: meeting.id });
     expect(JSON.stringify(draft)).toContain('Décision confidentielle');
     await a.call('meetings.publishMinutes', { meetingId: meeting.id });
@@ -430,13 +430,12 @@ describe('éléments produits remis à un invité (décision 10A du 2026-10-15, 
       expect(copy, `copie de réunion remise à ${acc.name}`).toBeDefined();
       return guestMeetingDocumentSchema.parse(copy!.document);
     };
-    // Bob : sa règle ne laisse lire que les actions — la décision ne lui est remise ni comme élément produit ni par
-    // le compte rendu (brouillon et versions retenus : ils la nomment).
+    // Bob : sa règle ne laisse lire que les actions — la décision ne lui est pas remise comme élément produit. Le compte
+    // rendu, lui, est envoyé (décision du propriétaire du 2026-10-15 : « on envoie le compte rendu »).
     const forBob = await guestCopy(bob);
     expect(forBob.produced.map((x) => x.title).sort()).toEqual(['Action partagée']);
-    expect(forBob.minutesDraft).toBeNull();
-    expect(forBob.minutesVersions).toEqual([]);
-    expect(JSON.stringify(forBob)).not.toContain('Décision confidentielle');
+    expect(forBob.minutesDraft).not.toBeNull();
+    expect(forBob.minutesVersions).toHaveLength(1);
     // Lou : aucun droit, aucune règle à appliquer — décisions, actions et compte rendu de la réunion (Q-14, Q-21 (b)).
     const forLou = await guestCopy(lou);
     expect(forLou.produced.map((x) => x.title).sort()).toEqual(['Action partagée', 'Décision confidentielle']);
@@ -444,19 +443,20 @@ describe('éléments produits remis à un invité (décision 10A du 2026-10-15, 
     expect(forLou.minutesVersions).toHaveLength(1);
     expect(JSON.stringify(forLou.minutesVersions)).toContain('Décision confidentielle');
 
-    // Contre-revue du 2026-10-15 : l'élément masqué sort de `produced` (lien `produced_by` supprimé, puis élément
-    // supprimé) — le compte rendu publié, figé, le nomme toujours : il reste retenu pour Bob.
+    // L'élément masqué sort de `produced` (lien `produced_by` supprimé, puis élément supprimé) : la liste reste filtrée et
+    // le compte rendu publié continue d'être remis.
     const decisionItem = (await a.call('items.list', { projectId: alpha.id })).find((i) => i.title === 'Décision confidentielle')!;
     for (const link of await a.call('links.list', { projectId: alpha.id, itemId: decisionItem.id, kind: 'produced_by' })) await a.call('links.delete', { id: link.id });
     expect(await a.call('sync.syncNow')).toMatchObject({ ok: true });
     const unlinked = await guestCopy(bob);
     expect(unlinked.produced.map((x) => x.title)).toEqual(['Action partagée']);
-    expect(unlinked.minutesDraft).toBeNull();
-    expect(unlinked.minutesVersions).toEqual([]);
-    expect(JSON.stringify(unlinked)).not.toContain('Décision confidentielle');
+    expect(unlinked.minutesVersions).toHaveLength(1);
     await a.call('items.delete', { id: decisionItem.id, rev: decisionItem.rev });
     expect(await a.call('sync.syncNow')).toMatchObject({ ok: true });
-    expect(JSON.stringify(await guestCopy(bob))).not.toContain('Décision confidentielle');
+    const deleted = await guestCopy(bob);
+    expect(deleted.produced.map((x) => x.title)).toEqual(['Action partagée']);
+    expect(deleted.minutesDraft).not.toBeNull();
+    expect(deleted.minutesVersions).toHaveLength(1);
     // Lou (sans droit) garde le compte rendu publié.
     expect((await guestCopy(lou)).minutesVersions).toHaveLength(1);
   });
