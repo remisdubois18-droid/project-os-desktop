@@ -19,6 +19,7 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
+import type { PullResponseV2 } from '../../src/core/sync';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
@@ -251,6 +252,42 @@ describe('R-48 lot L1 : tirage filtré par compte', () => {
     const bdb = b.requireSession().db;
     expect(bdb.get('SELECT 1 AS x FROM items WHERE id = ?', itemA2)).toBeTruthy();
     expect(bdb.get<{ n: number }>('SELECT COUNT(*) AS n FROM links')!.n).toBe(0);
+  });
+
+  it('décision 8C (2026-10-15) : objet créé avant `sync.0012` et disparu sans mémoire de portée — portée de son opération de création', async () => {
+    const s = await setup();
+    const itemA2 = (await s.a.call('items.create', { projectId: s.alpha, typeKey: 'action', title: 'Second objet Alpha' })).id;
+    const lienIn = (await s.a.call('links.create', { projectId: s.alpha, fromId: s.itemA, toId: itemA2, kind: 'depends_on' })).id;
+    const lienOut = (await s.a.call('links.create', { projectId: s.alpha, fromId: s.itemA, toId: s.itemB, kind: 'depends_on' })).id;
+    await s.a.call('links.delete', { id: lienIn });
+    await s.a.call('links.delete', { id: lienOut });
+    expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true, sent: 5 });
+    const pointDb = s.p.requireSession().db;
+    // Point mis à jour après coup : `sync.0012` appliquée après ces opérations, aucune portée gardée au journal pour
+    // ces objets disparus (la mémoire n'existait pas encore à leur rejeu).
+    pointDb.run('DELETE FROM sync_entity_scope WHERE entity_id IN (?, ?)', lienIn, lienOut);
+    pointDb.run(`UPDATE _migrations SET applied_at = '9999-12-31T00:00:00.000Z' WHERE id = 'sync.0012_entity_scope'`);
+    expect(pointDb.get('SELECT 1 AS x FROM sync_entity_scope WHERE entity_id IN (?, ?)', lienIn, lienOut)).toBeUndefined();
+    const seqOf = (entityId: string) => pointDb.get<{ seq: number }>(`SELECT MIN(seq) AS seq FROM sync_authority_log WHERE EXISTS (SELECT 1 FROM json_each(entities) WHERE value = ?)`, entityId)!.seq;
+    const seqItem = seqOf(itemA2);
+    const seqIn = seqOf(lienIn);
+    const seqOut = seqOf(lienOut);
+    // Lou (Alpha seulement) : le lien Alpha↔Beta reste retenu, création et suppression — avant la décision 8C, les deux
+    // opérations partaient à tous les comptes. Le lien Alpha↔Alpha lui est servi ; Camille reçoit tout.
+    expect((await pull(s.url, s.louToken)).ops.map((o) => o.seq)).toEqual([seqItem, seqIn, seqIn + 2]);
+    expect((await pull(s.url, s.camilleToken)).ops.map((o) => o.seq)).toEqual([seqItem, seqIn, seqOut, seqIn + 2, seqOut + 2]);
+    // Protocole 2 (`op.scopes`) : même décision ; la création du lien Alpha↔Beta porte les deux projets.
+    const authority = authorities.at(-1)!;
+    const v2 = (await authority.pull({ accountId: s.lou.id, accountName: 'Lou', active: true }, 0, { v2: true })) as PullResponseV2;
+    expect(v2.ops.map((o) => o.seq)).toEqual([seqItem, seqIn, seqIn + 2]);
+    const v2Camille = (await authority.pull({ accountId: s.camille.id, accountName: 'Camille', active: true }, 0, { v2: true })) as PullResponseV2;
+    const deletion = v2Camille.ops.find((o) => o.seq === seqOut + 2)!;
+    expect(deletion.scopes.map((sc) => (sc.kind === 'project' ? sc.projectId : sc.kind)).sort()).toEqual([s.alpha, s.beta].sort());
+    // Témoin : sur un point né avec `sync.0012`, un objet disparu sans mémoire n'était pas un objet de projet — son
+    // opération reste servie à tous (retraits de contenus, KD-5) ; ici, la suppression du lien Alpha↔Beta repasse donc à
+    // Lou (sa création, qui désigne directement l'objet de Beta, reste retenue).
+    pointDb.run(`UPDATE _migrations SET applied_at = '2000-01-01T00:00:00.000Z' WHERE id = 'sync.0012_entity_scope'`);
+    expect((await pull(s.url, s.louToken)).ops.map((o) => o.seq)).toEqual([seqItem, seqIn, seqIn + 2, seqOut + 2]);
   });
 
   it('`served_scope` périmée à la réinscription sous un autre compte, gardée sous le même', async () => {
