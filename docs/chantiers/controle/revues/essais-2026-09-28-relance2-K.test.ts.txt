@@ -246,7 +246,7 @@ describe('revue R2 K — fichiers', () => {
       antislashEtSlash: `C:\\Users\\Camille Martin Dupont\\Documents\\ws/files\\documents/${B}\\b.docx`,
       lettreMinuscule: `c:\\users\\Camille Martin dupont\\documents\\WS\\files\\documents\\${B}\\b.docx`,
       filesMajuscules: `C:\\Users\\Camille Martin Dupont\\Documents\\ws\\FILES\\documents\\${B}\\b.docx`,
-      nomCourt83: `C:\\Users\\JEAN-C~1\\Documents\\ws\\files\\documents\\${B}\\b.docx`,
+      nomCourt83: `C:\\Users\\CAMILL~1\\Documents\\ws\\files\\documents\\${B}\\b.docx`,
       prefixeLong: `\\\\?\\C:\\Users\\Camille Martin Dupont\\Documents\\ws\\files\\documents\\${B}\\b.docx`,
       partageAdmin: `\\\\localhost\\C$\\Users\\Camille Martin Dupont\\Documents\\ws\\files\\documents\\${B}\\b.docx`,
       lecteurSubst: `X:\\files\\documents\\${B}\\b.docx`,
