@@ -54,6 +54,13 @@ mémoire KDF ≤ 512 Mio, `chunkBytes ≤ 64 Mio`, sel de 16 à 64 octets, en-t�
 supplémentaires sont tolérés mais liés par l'AAD. Une ouverture **synchrone** (coffre `.posvault`, relectures de
 contrôle) refuse en plus un coût `N·r·p > 2^17·8` (revue du 2026-10-14, zone 1 m-2).
 
+**Coût mesuré de N = 2^17** (2026-10-15, cette machine Linux) : environ 0,5 s sous Node 24 (OpenSSL) et environ
+1 s sous Electron 44 (BoringSSL), 128 Mio. Les dérivations synchrones figent le processus principal pendant ce temps.
+En conséquence, le coffre `.posvault` garde son contenu déchiffré tant qu'il est déverrouillé : il ne redérive qu'à
+l'écriture et relit seulement un fichier qui a changé. La temporisation du déverrouillage compte sa fenêtre depuis
+l'échec (commit `641c5bed`). Une sauvegarde, un export chiffré ou une écriture du coffre figent encore l'interface
+environ 1 s sous Electron : limite connue.
+
 ## Corps
 
 Répétition de : `[uint32 petit-boutien : longueur][chiffré][étiquette GCM 16 octets]`.
