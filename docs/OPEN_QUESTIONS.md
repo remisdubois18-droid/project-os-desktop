@@ -78,12 +78,12 @@ ci-dessous ont été tranchés par lui le 2026-10-15 (`coordination/REGISTRE_DEC
 | Sujet | Décision du propriétaire (2026-10-15) | Suite |
 |---|---|---|
 | Jetons du point sans échéance (« grand-père ») | Date limite à 90 jours après la mise à jour du point (1B) | fait, `89fc01a7` |
-| Valeur égale au nom de compte Windows du propriétaire dans des chemins d'essai | Valeur fictive, historique non réécrit (2B) | fait, `ca9fede8` |
-| Fusibles Electron | `NODE_OPTIONS` et chargement hors archive coupés ; `RunAsNode` et inspection gardés ; contrôle au paquetage (3B) | fait, `52f7acea` |
-| Paramètres KDF | scrypt N = 2^17 pour les fichiers (4C) | fait, `1f3ed12a` |
+| Valeur égale au nom de compte Windows du propriétaire dans des chemins d'essai | Valeur fictive, historique non réécrit (2B) | fait en partie, `ca9fede8`, `81643bf6` (nom court 8.3) ; **question** : la valeur reste dans la pointe publiée de `claude/recette-windows` (journal de recette du 2026-10-05) — la retirer par un commit sur cette branche, ou l'accepter ? |
+| Fusibles Electron | `NODE_OPTIONS` coupé ; application chargée depuis `app.asar` seulement ; `RunAsNode` et inspection gardés ; contrôle au paquetage (3B) | fait, `52f7acea` (paquet réel non construit) |
+| Paramètres KDF | scrypt N = 2^17 pour les fichiers (4C) | fait, `1f3ed12a`, `641c5bed` (régression e2e corrigée) |
 | Recette de nuit Windows | Non réinstallée ; à la demande (5C) | consigné |
 | Qualification Windows (issues #4 à #8) | GitHub Actions Windows (essais automatiques) et machine virtuelle Windows 11 locale (installateur, audio, recette) (6A+B) | proposition d'exécution dans le rapport ; chaque exécution facturable attend l'accord du propriétaire |
 | Signature, distribution | Pas de signature ; diffusion de test restreinte jusqu'à la qualification Windows (7A) | consigné |
-| Objet introuvable (zone 2 m8), opération mixte (MC88-U-9), invités et masquage (zone 2 m9), lecteur ONE sans bac à sable | 8C, 9A, 10A, 11A | faits : `9297ffa4`, `49a6686a`, `b513e216`, `fe8dc924` ; **8C : écart à confirmer** (résidu servi à tous, voir le rapport) |
+| Objet introuvable (zone 2 m8), opération mixte (MC88-U-9), invités et masquage (zone 2 m9), lecteur ONE sans bac à sable | 8C, 9A, 10A, 11A | faits : `9297ffa4`, `49a6686a`, `b513e216`, `fe8dc924`, et suites de la revue indépendante ; **8C : écart à confirmer** (résidu servi à tous) ; **10A : à confirmer** (compte rendu retenu pour un invité masqué, articulation avec Q-21 (b)) — voir le rapport |
 | Recette humaine | Sous Windows 11, après la qualification de l'installateur (12B) | attend la qualification |
 | Licence, données réelles, validation finale | inchangé : réservé au propriétaire | R-24, R-25 |

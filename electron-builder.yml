@@ -17,7 +17,10 @@ asar: true
 # - enableNodeOptionsEnvironmentVariable coupé : ni NODE_OPTIONS ni NODE_EXTRA_CA_CERTS ne sont lus par l'application
 #   installée (la voie prise en charge pour un point à certificat autosigné est l'empreinte du certificat) ;
 # - enableNodeCliInspectArguments reste actif : Playwright lance l'application installée avec --inspect=0 ;
-# - onlyLoadAppFromAsar activé : le code n'est chargé que depuis resources/app.asar.
+# - onlyLoadAppFromAsar activé : l'application (point d'entrée) n'est chargée que depuis resources/app.asar, sans
+#   repli sur resources/app/ ni default_app.asar. Les composants de resources/ (engine/stt-worker.js et l'addon
+#   sherpa, sheetjs, odb, one, access) restent hors de l'archive, et l'intégrité de l'archive n'est pas ancrée
+#   (EnableEmbeddedAsarIntegrityValidation non activé) : ce fusible ne protège pas ces fichiers.
 electronFuses:
   runAsNode: true
   enableNodeOptionsEnvironmentVariable: false

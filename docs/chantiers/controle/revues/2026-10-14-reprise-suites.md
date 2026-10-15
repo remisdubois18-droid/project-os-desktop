@@ -57,7 +57,7 @@ Légende des statuts :
 | m6 DDL de `sync.0013` hors du gel | corrigé | `96a83dfd` | `migrations-frozen.test.ts` (texte de `upgradeStationRangesForRealign`, `sync.0013`, `sync.0015`) |
 | m7 jeton grand-père | décidé le 2026-10-15 (1B), corrigé | `89fc01a7` | voir zone 1 M-2 |
 | m8 portée des objets non retrouvés | décidé le 2026-10-15 (8C), corrigé avec un résidu | `9297ffa4` | portée de l'opération de création, pour les seules créations reçues avant `sync.0012` ; `sync-pull-filtre.test.ts`. Résidu servi à tous (objet de projet né dans la copie initiale du point, supprimé avant `sync.0012`) : « servi à personne » retiendrait aussi les objets de l'espace ; écart à confirmer (rapport R-53) |
-| m9 `produced` d'une copie de réunion et règles de masquage | décidé le 2026-10-15 (10A), corrigé | `b513e216` | `produced` filtré par les règles du compte invité ; portée incalculable : liste vide ; `meetings-copies.test.ts` |
+| m9 `produced` d'une copie de réunion et règles de masquage | décidé le 2026-10-15 (10A), corrigé | `b513e216` et suite de la revue indépendante | `produced` filtré par les règles du compte invité ; compte rendu retenu dès qu'un élément produit est masqué (il le nomme) ; portée incalculable : ni l'un ni l'autre ; `meetings-copies.test.ts`. Articulation avec Q-21 (b) à confirmer |
 | m10 fusion à trois points limitée au poste qui enregistre | accepté | — | décision MA48-9 |
 
 ## Zone 3 — moment C des chantiers G, K, L, M, N, U (MC90)
@@ -100,8 +100,9 @@ Réponse du propriétaire : « 1B, 2B, 3B, 4C, 5C, 6A+B, 7A, 8C, 9A, 10A, 11A, 1
 
 1. (1B) Jetons sans échéance : date limite à 90 jours — fait, `89fc01a7`.
 2. (2B) Valeur égale au nom de compte (audit S1) : remplacée par une valeur fictive, historique non réécrit — fait,
-   `ca9fede8`.
-3. (3B) Fusibles Electron — fait, `52f7acea`. (4C) KDF N = 2^17 — fait, `1f3ed12a`.
+   `ca9fede8`, puis son nom court 8.3 (`81643bf6`). Reste dans la pointe publiée de `claude/recette-windows`
+   (journal de recette) : à décider par le propriétaire.
+3. (3B) Fusibles Electron — fait, `52f7acea`. (4C) KDF N = 2^17 — fait, `1f3ed12a`, `641c5bed`.
 4. (5C) Recette de nuit : non réinstallée ; lancement à la demande seulement. Aucune tâche n'a été relancée.
 5. (6A+B) Qualification Windows : GitHub Actions Windows pour les essais automatiques, machine virtuelle Windows 11
    locale pour l'installateur, l'audio et la recette. Les exécutions Windows facturables restent à lancer avec

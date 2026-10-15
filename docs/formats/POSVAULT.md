@@ -51,16 +51,22 @@ passe). Le contenu déchiffré est un document JSON :
   dans les réglages, les journaux ni l'espace) ; `vault.lock` ou l'arrêt de l'application le retire.
 
 Mot de passe faux, falsification ou troncature : **une seule erreur normalisée POSENC** (« Mot de
-passe incorrect ou fichier modifié/endommagé ») — pas d'oracle. Chaque opération relit le fichier
-(dérivation scrypt) : les secrets sont rares et la lenteur du KDF est voulue ; rien du contenu n'est
-gardé en mémoire hors du mot de passe. Écriture atomique (temporaire + renommage, mode 0o600).
+passe incorrect ou fichier modifié/endommagé ») — pas d'oracle. Depuis `641c5bed` (décision 4C, scrypt
+N = 2^17 : environ 1 s par dérivation sous Electron), le **contenu déchiffré est gardé en mémoire tant que le
+coffre est déverrouillé**, avec l'identité du fichier (appareil, nœud, taille, date en nanosecondes) : un fichier
+modifié ailleurs est relu, seule l'écriture redérive, `vault.lock` oublie mot de passe et contenu. Un vidage de la
+mémoire du processus déverrouillé révèle donc les secrets, comme il révélait déjà le mot de passe. Écriture atomique
+et durable (temporaire + `fsync` + renommage, mode 0o600).
 
 ## Temporisation anti-force-brute (CH-95)
 
 Chaque échec de vérification du mot de passe (`vault.unlock` — seule entrée qui en vérifie un ;
-`vault.declare` ne fait que lire l'en-tête, `vault.create` pose le mot de passe initial) impose une
+`vault.declare` ne fait que lire l'en-tête, `vault.create` pose le mot de passe initial ; `backup.inspect` et
+`backup.restore` refusent un coffre avant toute dérivation, quel que soit le mot de passe, depuis la revue
+indépendante du 2026-10-15) impose une
 **fenêtre d'attente croissante appliquée avant la tentative suivante** : 0,5 s, 1 s, 2 s, 4 s, 8 s,
-16 s, puis 30 s plafond (doublement à chaque échec, `min(500·2ⁿ⁻¹, 30 000)` ms). Pendant la fenêtre,
+16 s, puis 30 s plafond (doublement à chaque échec, `min(500·2ⁿ⁻¹, 30 000)` ms), comptée **depuis l'échec**
+(`641c5bed` : la dérivation dure plus que la première fenêtre). Pendant la fenêtre,
 la tentative est refusée **sans dérivation** — `VALIDATION` avec `details.retryAfterMs` (attente
 restante pour l'interface), message annonçant le délai, jamais le nombre d'échecs : mot de passe juste
 ou faux rendent la même erreur, aucun oracle. Le refus d'attente ne compte pas comme un échec (la
@@ -69,8 +75,9 @@ fenêtre n'est jamais prolongée par les tentatives refusées).
 État **en mémoire de session seulement**, indexé par chemin de coffre : remis à zéro par un
 déverrouillage réussi ; `vault.lock`, `vault.forget` puis nouvelle déclaration ne le purgent pas.
 **Limite assumée** : il disparaît au redémarrage de l'application — un attaquant peut repartir à 0,5 s
-en relançant le processus ; la vraie défense reste le coût scrypt de chaque essai (~100 ms mesuré,
-constat CH-90-C-6) et un mot de passe robuste, car la copie du fichier attaquée hors-ligne échappe de
+en relançant le processus ; la vraie défense reste le coût scrypt de chaque essai (N = 2^17 : environ 0,5 s
+sous Node, 1 s sous Electron, mesuré le 2026-10-15 ; ~100 ms en N = 2^15, constat CH-90-C-6) et un mot de passe
+robuste, car la copie du fichier attaquée hors-ligne échappe de
 toute façon à la temporisation applicative. La fenêtre ralentit la rafale interactive (script ou
 saisie nerveuse) sans gêner l'utilisateur qui attend simplement le délai affiché.
 
