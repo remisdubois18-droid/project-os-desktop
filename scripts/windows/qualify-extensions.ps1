@@ -165,6 +165,16 @@ try {
   $runtimeHash = (Get-FileHash (Join-Path $runtime 'electron.exe') -Algorithm SHA256).Hash.ToLowerInvariant()
   Set-Stage 'STANDARD_PROCESS'
   $child = [X4DisposableProcess]::Run($accountName,$password,(Join-Path $runtime 'electron.exe'),$main,$configPath,$work,$closedEnv,900000)
+  # Diagnostic borné : issue du processus fils (nombres et booléens) puis suivi d'avancement qu'il a écrit lui-même
+  # (codes fermés, voir main.ts), recopié ligne à ligne après filtrage ; rien d'autre du poste n'est publié.
+  [Console]::Out.WriteLine('[x4] child exit=' + $child.exitCode + ' timedOut=' + $child.timedOut + ' jobClosed=' + $child.jobClosed)
+  $progressFile = Join-Path $work 'progress.txt'
+  if (Test-Path $progressFile) {
+    foreach ($line in (Get-Content -LiteralPath $progressFile -TotalCount 80)) {
+      [Console]::Out.WriteLine('[x4] child> ' + ([regex]::Replace([string]$line, '[^A-Za-z0-9_:./,/-]', '?')))
+    }
+  } else { [Console]::Out.WriteLine('[x4] child> (aucun suivi : le fichier d''entrée n''a pas été exécuté)') }
+  [Console]::Out.WriteLine('[x4] work> ' + ((Get-ChildItem -LiteralPath $work -Force | ForEach-Object { $_.Name + $(if ($_.PSIsContainer) { '/' } else { ':' + $_.Length }) } | Select-Object -First 30) -join ' '))
   if (-not $child.jobClosed) { throw 'JOB_CLOSE_FAILED' }
   $candidate = Join-Path $work 'report.json'
   if (Test-Path $candidate) {
