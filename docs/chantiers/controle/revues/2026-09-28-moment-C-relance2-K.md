@@ -111,7 +111,7 @@ Pour Lou, `history.list({projectId: Alpha})` donne 8 événements, comme pour le
 
 | Forme du chemin | Classement par la règle de K |
 |---|---|
-| `C:\Users\JEAN-C~1\…` (nom court 8.3) | `..\..\..\JEAN-C~1\…` : **hors de l'espace** |
+| `C:\Users\CAMILL~1\…` (nom court 8.3) | `..\..\..\CAMILL~1\…` : **hors de l'espace** |
 | `\\?\C:\…` (préfixe long) | chemin absolu : **hors de l'espace** |
 | `\\localhost\C$\…` (partage d'administration) | **hors de l'espace** |
 | `X:\files\…` (lecteur `subst`) | **hors de l'espace** |

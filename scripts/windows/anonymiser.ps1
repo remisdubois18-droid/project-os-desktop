@@ -21,7 +21,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $ignorer = [System.Text.RegularExpressions.RegexOptions]::IgnoreCase
 $texte = [string](Get-Content -LiteralPath $Source -Raw -Encoding UTF8)
-# Dossier de profil : C:\Users\nom, C:/Users/nom, c:\\users\\nom (JSON), JEAN-C~1…
+# Dossier de profil : C:\Users\nom, C:/Users/nom, c:\\users\\nom (JSON), CAMILL~1…
 $texte = [regex]::Replace($texte, '([\\/]Users[\\/]+)[^\\/\r\n"''<>|:*?]+', '$1<COMPTE_ANONYMISE>', $ignorer)
 if ($Compte.Length -ge 2) {
   $texte = [regex]::Replace($texte, [regex]::Escape($Compte), '<COMPTE_ANONYMISE>', $ignorer)
