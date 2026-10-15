@@ -13,19 +13,22 @@ const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const sourceSha = z.string().regex(/^[a-f0-9]{40}$/);
 const shortText = z.string().max(160).regex(/^[\x20-\x7e]*$/);
 const names = ['rustc', 'cargo', 'rust-std'];
+// Archives .tar.gz officielles (empreintes du manifeste du canal, lui-même épinglé par channelSha256) : le tar fourni avec
+// Windows lit gzip sans aide, alors que pour xz il délègue à un programme `xz` externe — celui de Git (MSYS) sur les
+// machines hébergées, avec lequel la liste des membres est restée bloquée 35 minutes (runs 38751269700, 38777564906).
 export const toolchainSchema = z.strictObject({
   schema: z.literal('project-os-one-windows-toolchain/1'), release: z.literal('1.90.0'), date: z.literal('2025-09-18'),
   triple: z.literal('x86_64-pc-windows-msvc'), rustc: z.literal('rustc 1.90.0 (1159e78c4 2025-09-14)'),
   cargo: z.literal('cargo 1.90.0 (840b83a10 2025-07-30)'), channelSha256: digest, stdlibNoticeSha256: digest,
   archives: z.array(z.strictObject({ name: z.enum(names), url: z.string().max(180), sha256: digest,
-    bytes: z.number().int().positive().max(100 * 1024 * 1024), archiveRoot: z.string().max(80), component: z.string().max(80),
+    bytes: z.number().int().positive().max(160 * 1024 * 1024), archiveRoot: z.string().max(80), component: z.string().max(80),
   })).length(3),
 }).superRefine((value, ctx) => {
   for (const [index, entry] of value.archives.entries()) {
     const archiveRoot = `${names[index]}-1.90.0-x86_64-pc-windows-msvc`;
     if (entry.name !== names[index] || entry.archiveRoot !== archiveRoot ||
         entry.component !== (entry.name === 'rust-std' ? 'rust-std-x86_64-pc-windows-msvc' : entry.name) ||
-        entry.url !== `https://static.rust-lang.org/dist/2025-09-18/${archiveRoot}.tar.xz`) {
+        entry.url !== `https://static.rust-lang.org/dist/2025-09-18/${archiveRoot}.tar.gz`) {
       ctx.addIssue({ code: 'custom', message: 'Official ordered archive identities required.', path: ['archives', index] });
     }
   }

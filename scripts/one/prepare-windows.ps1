@@ -37,12 +37,25 @@ try {
   $archives = Join-Path $work 'archives'; $unpacked = Join-Path $work 'unpacked'; $toolchain = Join-Path $work 'toolchain'
   New-Item -ItemType Directory -Path $archives,$unpacked,$toolchain | Out-Null
   $stage = 'OFFICIAL_ARCHIVES'
-  # tar fourni avec Windows (bsdtar). Le `tar` du PATH est souvent celui de Git (GNU tar), qui prend « D: » d'un chemin
-  # Windows pour un hôte distant et attend indéfiniment : 35 minutes perdues au run 38751269700 (2026-10-15).
+  # tar fourni avec Windows (bsdtar), sur archives .tar.gz qu'il décompresse lui-même. Le `tar` du PATH est souvent celui
+  # de Git (GNU tar, qui prend « D: » pour un hôte distant) et, pour xz, bsdtar délègue à un `xz` externe : deux fois
+  # 35 minutes bloquées sur la liste des membres (runs 38751269700, 38777564906, 2026-10-15). Chaque appel est désormais
+  # borné dans le temps et son échec porte un code fermé.
   $tarExe = Join-Path $env:SystemRoot 'System32\tar.exe'
   if (-not (Test-Path -LiteralPath $tarExe)) { throw 'WINDOWS_TAR_MISSING' }
+  function Invoke-SystemTar([string[]]$Arguments, [int]$Seconds, [string]$Failure) {
+    $info = [Diagnostics.ProcessStartInfo]::new($tarExe)
+    foreach ($argument in $Arguments) { $info.ArgumentList.Add($argument) }
+    $info.UseShellExecute = $false; $info.RedirectStandardOutput = $true; $info.RedirectStandardError = $true
+    $process = [Diagnostics.Process]::Start($info)
+    $stdout = $process.StandardOutput.ReadToEndAsync(); $null = $process.StandardError.ReadToEndAsync()
+    if (-not $process.WaitForExit($Seconds * 1000)) { try { $process.Kill($true) } catch { }; throw ($Failure + '_TIMEOUT') }
+    $process.WaitForExit()
+    if ($process.ExitCode -ne 0) { throw $Failure }
+    return $stdout.Result
+  }
   foreach ($entry in $metadata.archives) {
-    $archive = Join-Path $archives ($entry.archiveRoot + '.tar.xz')
+    $archive = Join-Path $archives ($entry.archiveRoot + '.tar.gz')
     Mark ('archive ' + $entry.name + ' : téléchargement')
     Invoke-WebRequest -Uri $entry.url -OutFile $archive -TimeoutSec 120 -MaximumRedirection 0
     Mark ('archive ' + $entry.name + ' : empreinte')
@@ -50,8 +63,8 @@ try {
         (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant() -cne $entry.sha256) { throw 'OFFICIAL_ARCHIVE_INTEGRITY' }
     # Check the fixed archive prefix and traversal before asking the system tar to extract it.
     Mark ('archive ' + $entry.name + ' : liste des membres')
-    $members = @(& $tarExe -tf $archive)
-    if ($LASTEXITCODE -ne 0 -or $members.Count -eq 0) { throw 'OFFICIAL_ARCHIVE_LIST_FAILED' }
+    $members = @((Invoke-SystemTar @('-tzf', $archive) 300 'OFFICIAL_ARCHIVE_LIST_FAILED') -split "`r?`n" | Where-Object { $_.Length -gt 0 })
+    if ($members.Count -eq 0) { throw 'OFFICIAL_ARCHIVE_LIST_FAILED' }
     foreach ($member in $members) {
       if (($member -cne $entry.archiveRoot -and -not $member.StartsWith($entry.archiveRoot + '/', [StringComparison]::Ordinal)) -or
           $member -match '(^|/)\.\.(/|$)|[:\\]') { throw 'OFFICIAL_ARCHIVE_PATH_INVALID' }
@@ -60,8 +73,7 @@ try {
     # l'archive et nom du composant) : plus de seconde copie récursive de milliers de fichiers, la lenteur suspectée de la
     # première exécution (analyse antivirus de chaque fichier copié). `manifest.in` du composant n'est pas gardé.
     Mark ('archive ' + $entry.name + ' : extraction')
-    & $tarExe -xf $archive -C $toolchain --strip-components=2 ($entry.archiveRoot + '/' + $entry.component)
-    if ($LASTEXITCODE -ne 0) { throw 'OFFICIAL_ARCHIVE_EXTRACT_FAILED' }
+    $null = Invoke-SystemTar @('-xzf', $archive, '-C', $toolchain, '--strip-components=2', ($entry.archiveRoot + '/' + $entry.component)) 600 'OFFICIAL_ARCHIVE_EXTRACT_FAILED'
     Remove-Item -LiteralPath (Join-Path $toolchain 'manifest.in') -Force -ErrorAction SilentlyContinue
     Mark ('archive ' + $entry.name + ' : terminée')
   }
