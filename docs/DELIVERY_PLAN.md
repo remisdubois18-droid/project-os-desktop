@@ -144,8 +144,8 @@ Dernière vérification de l'assemblage : `npm run verify` sur `c893e7b` (dix ch
 
 Constat de la coordination, pas une décision. Le propriétaire a tranché les douze sujets ouverts de la reprise
 (`coordination/REGISTRE_DECISIONS.md`, R-53) ; les huit sujets techniques sont construits et vérifiés sous Linux
-(tête `641c5bed` : Vitest 4 343 réussis, 89 ignorés, 1 échec environnemental connu ; e2e 137 réussis, 4 ignorés,
-0 échec).
+(Vitest sur `a0a22757` : 4 351 réussis, 89 ignorés, 1 échec environnemental connu ; e2e sur `2b7f6a8e` : 137 réussis,
+4 ignorés, 0 échec ; deux revues indépendantes en lecture seule, chacune suivie de ses corrections).
 
 - Restent ouverts : qualification Windows (issues #4 à #8) — GitHub Actions Windows pour les essais automatiques et
   machine virtuelle Windows 11 locale pour l'installateur, l'audio et la recette (6A+B) ; chaque exécution facturable
