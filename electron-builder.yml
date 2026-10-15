@@ -11,6 +11,18 @@ files:
   - '!dist/**/*.map'
   - package.json
 asar: true
+# Fusibles Electron (décision 3B du propriétaire, 2026-10-15 ; revue du 2026-10-14 zone 1 m-10) : basculés dans
+# l'exécutable à la construction et contrôlés par `scripts/check-package.mjs` (EXPECTED_FUSES).
+# - runAsNode reste actif : processus de conversion XLSB, transcription locale et point hébergé en dépendent ;
+# - enableNodeOptionsEnvironmentVariable coupé : ni NODE_OPTIONS ni NODE_EXTRA_CA_CERTS ne sont lus par l'application
+#   installée (la voie prise en charge pour un point à certificat autosigné est l'empreinte du certificat) ;
+# - enableNodeCliInspectArguments reste actif : Playwright lance l'application installée avec --inspect=0 ;
+# - onlyLoadAppFromAsar activé : le code n'est chargé que depuis resources/app.asar.
+electronFuses:
+  runAsNode: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: true
+  onlyLoadAppFromAsar: true
 # Moteur de transcription local (R-34, CH-T) : hors asar — addon natif et modèles chargés à l'exécution par un
 # processus de travail (fork). resources/engine/ = modèles + VAD + worker compilé (+ sherpa par plateforme ci-dessous)
 # + avis des licences. build/engine est produit par scripts/fetch-local-stt.mjs (empreintes sha256 épinglées) ;

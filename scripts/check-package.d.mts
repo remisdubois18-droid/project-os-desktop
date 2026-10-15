@@ -20,3 +20,7 @@ export function inspectOdbComponent(dir: string, opts?: { required?: boolean; so
 export function inspectExtraResources(dir: string, opts?: { win?: boolean; required?: boolean; max?: number }): string[];
 /** Vrai si `moduleUrl` est le point d'entrée de `node <fichier>`, appelé directement ou par un lien (`argv1` : `process.argv[1]`). */
 export function isEntryPoint(moduleUrl: string, argv1?: string): boolean;
+/** Fusibles Electron attendus du paquet (décision 3B) : [nom, position dans le fil V1, état « 1 » actif / « 0 » coupé]. */
+export const EXPECTED_FUSES: readonly (readonly [string, number, '0' | '1'])[];
+/** Fil de fusibles de l'exécutable du paquet comparé à `EXPECTED_FUSES` ; `required` : paquet réel (`*-unpacked`). */
+export function inspectFuses(dir: string, required?: boolean): string[];
