@@ -4,7 +4,8 @@
 
 .DESCRIPTION
   Exécute, dans l'ordre : installation des dépendances, contrôle des types, frontières d'architecture,
-  tests unitaires et d'intégration, parcours de bout en bout sur les sources, construction de
+  tests unitaires et d'intégration, parcours de bout en bout sur les sources, récupération des modèles du
+  moteur de transcription local (téléchargement, empreintes épinglées), construction de
   l'installateur, installation silencieuse (profil utilisateur, sans droits administrateur) puis
   parcours de bout en bout sur l'application réellement installée.
   Un rapport est écrit dans verification-windows.txt à la racine du dépôt.
@@ -122,6 +123,9 @@ Etape 'Tests unitaires et d''intégration' { Essais 'unitaires' 'npm test' }
 Etape 'Parcours de bout en bout (sources)' { Essais 'e2e-sources' 'npm run test:e2e' }
 
 if (-not $SansInstallateur) {
+  # Prérequis de `npm run dist:win` (docs/DEVIN_LOCAL.md) : modèles du moteur de transcription local, empreintes SHA-256
+  # épinglées ; sans eux l'inspection du paquet refuse l'installateur (recette hébergée du 2026-10-15).
+  Etape 'Moteur de transcription local (modèles épinglés)' { node scripts/fetch-local-stt.mjs }
   $debutConstruction = Get-Date
   Etape 'Construction de l''installateur' { npm run dist:win }
   $script:exe = $null

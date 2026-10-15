@@ -256,6 +256,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node node_modules/electron/install.js
           exit $LASTEXITCODE
+      - name: Local transcription engine files (pinned SHA-256, needed by the package inspection)
+        timeout-minutes: 20
+        shell: pwsh
+        run: |
+          node scripts/fetch-local-stt.mjs
+          exit $LASTEXITCODE
       - name: Build the NSIS installer (not uploaded, never signed)
         timeout-minutes: 30
         shell: pwsh
