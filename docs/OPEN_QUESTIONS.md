@@ -78,7 +78,7 @@ ci-dessous ont été tranchés par lui le 2026-10-15 (`coordination/REGISTRE_DEC
 | Sujet | Décision du propriétaire (2026-10-15) | Suite |
 |---|---|---|
 | Jetons du point sans échéance (« grand-père ») | Date limite à 90 jours après la mise à jour du point (1B) | fait, `89fc01a7` |
-| Valeur égale au nom de compte Windows du propriétaire dans des chemins d'essai | Valeur fictive, historique non réécrit (2B) | fait dans l'arbre de la branche (`ca9fede8`, `81643bf6` nom court 8.3, second nom de dossier de profil de douze lignes de documents Devin) ; **question restante** : pointes des branches publiées (dont `claude/recette-windows`) et historique — voir le rapport R-53 |
+| Valeur égale au nom de compte Windows du propriétaire dans des chemins d'essai | Valeur fictive, historique non réécrit (2B) | fait dans l'arbre de la branche (`ca9fede8`, `81643bf6` nom court 8.3, second nom de dossier de profil de douze lignes de documents Devin) ; pointe de `claude/recette-windows` corrigée (`c7bcfa4b`, choix du propriétaire) ; anciens commits et 104 autres branches non réécrits (choix du propriétaire) |
 | Fusibles Electron | `NODE_OPTIONS` coupé ; application chargée depuis `app.asar` seulement ; `RunAsNode` et inspection gardés ; contrôle au paquetage (3B) | fait, `52f7acea` (paquet réel non construit) |
 | Paramètres KDF | scrypt N = 2^17 pour les fichiers (4C) | fait, `1f3ed12a`, `641c5bed` (régression e2e corrigée) |
 | Recette de nuit Windows | Non réinstallée ; à la demande (5C) | consigné |
