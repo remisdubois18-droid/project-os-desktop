@@ -366,6 +366,15 @@ export const SYNC_CAP_COPIES_ACK = 'copies-ack';
 export const POS_COPIES_ACK_HEADER = 'x-pos-copies-ack';
 
 /**
+ * Capacité « signal de réalignement » (MC88-U-9, décision 9A du propriétaire, 2026-10-15) : annoncée par
+ * `POS_CAPS_HEADER` au tirage. Une opération qui écrit des lignes d'un projet lu par le compte **et** une ligne
+ * « origine seule » n'est remise à personne (MC87-A-3) : le point consigne l'écart et rend `realignRequired` ; le poste
+ * note le besoin et se réaligne en fin de synchronisation (les lignes du projet lui arrivent par l'état réduit). Sans la
+ * capacité : rien n'est rendu (forme stricte d'un poste ancien), la copie diverge jusqu'à un réalignement.
+ */
+export const SYNC_CAP_REALIGN_SIGNAL = 'realign-signal';
+
+/**
  * Portée d'une ligne écrite par une opération (A.2) : relevée au point pendant le rejeu, d'après la portée déclarée de
  * la table (`TableScope`). La portée d'une opération est la liste de ces portées, **jamais élargie par ses
  * événements** ; une liste vide = « origine seule » (A.5) : gardée au point, remise à aucun autre poste.
@@ -508,5 +517,7 @@ export const pullResponseV2Schema = z.strictObject({
   scopeChanged: scopeChangedSchema.optional(),
   /** Lot des copies de cette réponse, à accuser au tirage suivant (`SYNC_CAP_COPIES_ACK`) ; absent sans copie. */
   copiesBatch: z.string().min(1).max(64).optional(),
+  /** Réalignement demandé (`SYNC_CAP_REALIGN_SIGNAL`) : numéros des opérations mixtes retenues pour ce compte (≤ 100). */
+  realignRequired: z.strictObject({ seqs: z.array(z.number().int().nonnegative()).min(1).max(100) }).optional(),
 });
 export type PullResponseV2 = z.infer<typeof pullResponseV2Schema>;
