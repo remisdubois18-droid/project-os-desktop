@@ -25,7 +25,7 @@ jobs:
   diagnose:
     if: ${{ inputs.cost_authorized && inputs.source_sha == github.sha }}
     runs-on: windows-2022
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - name: Preserve verified source bytes
         shell: pwsh
@@ -52,7 +52,7 @@ jobs:
           npm.cmd ci --no-audit --no-fund
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Verify official toolchain and compile offline sources
-        timeout-minutes: 12
+        timeout-minutes: 35
         shell: pwsh
         env:
           REVIEWED_SOURCE_SHA: ${{ inputs.source_sha }}

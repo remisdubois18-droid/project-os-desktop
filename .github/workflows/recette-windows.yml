@@ -1,0 +1,287 @@
+name: Recette Windows (diagnostic manuel)
+
+# Lancement manuel par la coordination, avec l'accord du propriétaire (2026-10-15, « go pour les github actions »).
+# Machine hébergée jetable (Windows Server 2022, compte administrateur) : elle ne remplace NI la recette sur Windows 11
+# avec un compte standard, NI Office, NI un micro réel. Aucune signature, aucun installateur déposé en artefact.
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Révision complète de 40 caractères (doit être celle de la référence lancée)
+        required: true
+        type: string
+      cost_authorized:
+        description: Exécution Windows facturable autorisée par le propriétaire
+        required: true
+        default: false
+        type: boolean
+      scope:
+        description: Étendue de la recette
+        required: true
+        default: tests
+        type: choice
+        options:
+          - tests
+          - e2e-sources
+          - installateur
+          - tout
+
+permissions:
+  contents: read
+
+concurrency:
+  group: recette-windows
+  cancel-in-progress: false
+
+jobs:
+  tests:
+    name: Contrôles et tests unitaires et d'intégration
+    if: ${{ inputs.cost_authorized && inputs.source_sha == github.sha && (inputs.scope == 'tests' || inputs.scope == 'tout') }}
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - name: Preserve verified source bytes
+        shell: pwsh
+        run: git config --global core.autocrlf false
+      - name: Checkout reviewed source without persisted credentials
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.source_sha }}
+          persist-credentials: false
+          fetch-depth: 1
+          submodules: false
+          lfs: false
+      - name: Node runtime
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.21.0'
+          check-latest: false
+      - name: Install locked dependencies and Electron
+        timeout-minutes: 12
+        shell: pwsh
+        run: |
+          npm.cmd ci --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node node_modules/electron/install.js
+          exit $LASTEXITCODE
+      - name: Typecheck
+        shell: pwsh
+        run: |
+          npm.cmd run typecheck
+          exit $LASTEXITCODE
+      - name: Architecture boundaries
+        if: ${{ always() }}
+        shell: pwsh
+        run: |
+          npm.cmd run lint:boundaries
+          exit $LASTEXITCODE
+      - name: Unit and integration tests
+        if: ${{ always() }}
+        timeout-minutes: 70
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'vitest-windows.log'
+          cmd /c "node node_modules/vitest/vitest.mjs run 2>&1" | Tee-Object -FilePath $log
+          $code = $LASTEXITCODE
+          Write-Host "[recette] vitest exit=$code"
+          exit $code
+      - name: Failed tests (bounded extract)
+        if: ${{ always() }}
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'vitest-windows.log'
+          if (-not (Test-Path $log)) { Write-Host 'no vitest log'; exit 0 }
+          $esc = [string][char]27
+          $clean = @(Get-Content -LiteralPath $log | ForEach-Object { $_ -replace ($esc + '\[[0-9;?]*[A-Za-z]'), '' })
+          Write-Host "=== files with failures ==="
+          $clean | Where-Object { $_ -match '^\s*(FAIL|❯)\s' } | Select-Object -Unique -First 120
+          Write-Host "=== causes ==="
+          $clean | Where-Object { $_ -match '^\s*([A-Za-z]*Error:|AssertionError|Error:|Expected:|Received:)' } | Select-Object -First 200
+          Write-Host "=== summary ==="
+          $clean | Where-Object { $_ -match '^\s*(Test Files\s|Tests\s+\d)' } | Select-Object -Last 4
+      - name: Preserve bounded logs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: recette-windows-tests-${{ github.sha }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/vitest-windows.log
+          if-no-files-found: warn
+          retention-days: 3
+          include-hidden-files: false
+
+  e2e-sources:
+    name: Parcours de bout en bout sur les sources
+    if: ${{ inputs.cost_authorized && inputs.source_sha == github.sha && (inputs.scope == 'e2e-sources' || inputs.scope == 'tout') }}
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - name: Preserve verified source bytes
+        shell: pwsh
+        run: git config --global core.autocrlf false
+      - name: Checkout reviewed source without persisted credentials
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.source_sha }}
+          persist-credentials: false
+          fetch-depth: 1
+          submodules: false
+          lfs: false
+      - name: Node runtime
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.21.0'
+          check-latest: false
+      - name: Install locked dependencies and Electron
+        timeout-minutes: 12
+        shell: pwsh
+        run: |
+          npm.cmd ci --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node node_modules/electron/install.js
+          exit $LASTEXITCODE
+      - name: Build
+        timeout-minutes: 20
+        shell: pwsh
+        run: |
+          node scripts/build.mjs
+          exit $LASTEXITCODE
+      - name: End-to-end journeys on the sources
+        timeout-minutes: 60
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'e2e-sources.log'
+          cmd /c "node scripts/run-e2e.mjs 2>&1" | Tee-Object -FilePath $log
+          $code = $LASTEXITCODE
+          Write-Host "[recette] e2e exit=$code"
+          exit $code
+      - name: Failed journeys (bounded extract)
+        if: ${{ always() }}
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'e2e-sources.log'
+          if (-not (Test-Path $log)) { Write-Host 'no e2e log'; exit 0 }
+          $esc = [string][char]27
+          $clean = @(Get-Content -LiteralPath $log | ForEach-Object { $_ -replace ($esc + '\[[0-9;?]*[A-Za-z]'), '' })
+          Write-Host "=== failed journeys ==="
+          $clean | Where-Object { $_ -match '^\s*(✘|\d+\) )' } | Select-Object -Unique -First 80
+          Write-Host "=== causes ==="
+          $clean | Where-Object { $_ -match '^\s*([A-Za-z]*Error:|Expected|Received|Timeout|Locator:)' } | Select-Object -First 160
+          Write-Host "=== summary ==="
+          $clean | Where-Object { $_ -match '^\s*\d+ (failed|flaky|passed|skipped)\b' } | Select-Object -Last 6
+      - name: Preserve bounded logs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: recette-windows-e2e-${{ github.sha }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/e2e-sources.log
+          if-no-files-found: warn
+          retention-days: 3
+          include-hidden-files: false
+
+  installateur:
+    name: Installateur, installation silencieuse et parcours sur l'application installée
+    if: ${{ inputs.cost_authorized && inputs.source_sha == github.sha && (inputs.scope == 'installateur' || inputs.scope == 'tout') }}
+    runs-on: windows-2022
+    timeout-minutes: 120
+    steps:
+      - name: Preserve verified source bytes
+        shell: pwsh
+        run: git config --global core.autocrlf false
+      - name: Checkout reviewed source without persisted credentials
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.source_sha }}
+          persist-credentials: false
+          fetch-depth: 1
+          submodules: false
+          lfs: false
+      - name: Node runtime
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.21.0'
+          check-latest: false
+      - name: Install locked dependencies and Electron
+        timeout-minutes: 12
+        shell: pwsh
+        run: |
+          npm.cmd ci --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node node_modules/electron/install.js
+          exit $LASTEXITCODE
+      - name: Build the NSIS installer (not uploaded, never signed)
+        timeout-minutes: 30
+        shell: pwsh
+        run: |
+          $started = Get-Date
+          cmd /c "npm.cmd run dist:win 2>&1" | Tee-Object -FilePath (Join-Path $env:RUNNER_TEMP 'dist-win.log')
+          $code = $LASTEXITCODE
+          Write-Host "[recette] dist:win exit=$code"
+          if ($code -ne 0) { exit $code }
+          $version = (Get-Content -Raw package.json | ConvertFrom-Json).version
+          $setup = Get-Item (Join-Path (Get-Location) "release/Project-OS-Setup-$version.exe")
+          if ($setup.LastWriteTime -lt $started) { throw 'INSTALLER_OLDER_THAN_BUILD' }
+          Write-Host ("[recette] installer {0} {1} MB sha256={2}" -f $setup.Name, [math]::Round($setup.Length / 1MB), (Get-FileHash $setup.FullName -Algorithm SHA256).Hash)
+      - name: Silent per-user installation
+        shell: pwsh
+        run: |
+          $version = (Get-Content -Raw package.json | ConvertFrom-Json).version
+          $setup = Get-Item (Join-Path (Get-Location) "release/Project-OS-Setup-$version.exe")
+          $p = Start-Process -FilePath $setup.FullName -ArgumentList '/S' -WindowStyle Hidden -Wait -PassThru
+          Write-Host "[recette] installer exit=$($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { throw "INSTALLER_EXIT_$($p.ExitCode)" }
+          $exe = Get-Item (Join-Path $env:LOCALAPPDATA 'Programs/Project OS/Project OS.exe')
+          $asarBuilt = (Get-FileHash 'release/win-unpacked/resources/app.asar' -Algorithm SHA256).Hash
+          $asarInstalled = (Get-FileHash (Join-Path $exe.DirectoryName 'resources/app.asar') -Algorithm SHA256).Hash
+          Write-Host "[recette] app.asar built=$asarBuilt installed=$asarInstalled"
+          if ($asarBuilt -ne $asarInstalled) { throw 'INSTALLED_CODE_DIFFERS_FROM_BUILT_CODE' }
+          "PROJECT_OS_E2E_EXECUTABLE=$($exe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Fuses of the installed executable
+        shell: pwsh
+        run: |
+          node scripts/check-package.mjs release/win-unpacked
+          exit $LASTEXITCODE
+      - name: End-to-end journeys on the installed application
+        timeout-minutes: 70
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'e2e-installee.log'
+          cmd /c "node scripts/run-e2e.mjs 2>&1" | Tee-Object -FilePath $log
+          $code = $LASTEXITCODE
+          Write-Host "[recette] e2e installed exit=$code"
+          exit $code
+      - name: Failed journeys (bounded extract)
+        if: ${{ always() }}
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'e2e-installee.log'
+          if (-not (Test-Path $log)) { Write-Host 'no e2e log'; exit 0 }
+          $esc = [string][char]27
+          $clean = @(Get-Content -LiteralPath $log | ForEach-Object { $_ -replace ($esc + '\[[0-9;?]*[A-Za-z]'), '' })
+          Write-Host "=== failed journeys ==="
+          $clean | Where-Object { $_ -match '^\s*(✘|\d+\) )' } | Select-Object -Unique -First 80
+          Write-Host "=== causes ==="
+          $clean | Where-Object { $_ -match '^\s*([A-Za-z]*Error:|Expected|Received|Timeout|Locator:)' } | Select-Object -First 160
+          Write-Host "=== summary ==="
+          $clean | Where-Object { $_ -match '^\s*\d+ (failed|flaky|passed|skipped)\b' } | Select-Object -Last 6
+      - name: Silent uninstall and traces left behind
+        if: ${{ always() }}
+        shell: pwsh
+        run: |
+          $uninstaller = Join-Path $env:LOCALAPPDATA 'Programs/Project OS/Uninstall Project OS.exe'
+          if (Test-Path $uninstaller) {
+            $p = Start-Process -FilePath $uninstaller -ArgumentList '/S' -Wait -PassThru
+            Write-Host "[recette] uninstall exit=$($p.ExitCode)"
+            Start-Sleep -Seconds 5
+            Write-Host ("[recette] install folder still present: " + (Test-Path (Join-Path $env:LOCALAPPDATA 'Programs/Project OS/Project OS.exe')))
+          } else { Write-Host '[recette] no uninstaller found' }
+      - name: Preserve bounded logs (never the installer)
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: recette-windows-installateur-${{ github.sha }}-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/dist-win.log
+            ${{ runner.temp }}/e2e-installee.log
+          if-no-files-found: warn
+          retention-days: 3
+          include-hidden-files: false
