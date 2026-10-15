@@ -37,6 +37,10 @@ try {
   $archives = Join-Path $work 'archives'; $unpacked = Join-Path $work 'unpacked'; $toolchain = Join-Path $work 'toolchain'
   New-Item -ItemType Directory -Path $archives,$unpacked,$toolchain | Out-Null
   $stage = 'OFFICIAL_ARCHIVES'
+  # tar fourni avec Windows (bsdtar). Le `tar` du PATH est souvent celui de Git (GNU tar), qui prend « D: » d'un chemin
+  # Windows pour un hôte distant et attend indéfiniment : 35 minutes perdues au run 38751269700 (2026-10-15).
+  $tarExe = Join-Path $env:SystemRoot 'System32\tar.exe'
+  if (-not (Test-Path -LiteralPath $tarExe)) { throw 'WINDOWS_TAR_MISSING' }
   foreach ($entry in $metadata.archives) {
     $archive = Join-Path $archives ($entry.archiveRoot + '.tar.xz')
     Mark ('archive ' + $entry.name + ' : téléchargement')
@@ -46,7 +50,7 @@ try {
         (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant() -cne $entry.sha256) { throw 'OFFICIAL_ARCHIVE_INTEGRITY' }
     # Check the fixed archive prefix and traversal before asking the system tar to extract it.
     Mark ('archive ' + $entry.name + ' : liste des membres')
-    $members = @(& tar -tf $archive)
+    $members = @(& $tarExe -tf $archive)
     if ($LASTEXITCODE -ne 0 -or $members.Count -eq 0) { throw 'OFFICIAL_ARCHIVE_LIST_FAILED' }
     foreach ($member in $members) {
       if (($member -cne $entry.archiveRoot -and -not $member.StartsWith($entry.archiveRoot + '/', [StringComparison]::Ordinal)) -or
@@ -56,7 +60,7 @@ try {
     # l'archive et nom du composant) : plus de seconde copie récursive de milliers de fichiers, la lenteur suspectée de la
     # première exécution (analyse antivirus de chaque fichier copié). `manifest.in` du composant n'est pas gardé.
     Mark ('archive ' + $entry.name + ' : extraction')
-    & tar -xf $archive -C $toolchain --strip-components=2 ($entry.archiveRoot + '/' + $entry.component)
+    & $tarExe -xf $archive -C $toolchain --strip-components=2 ($entry.archiveRoot + '/' + $entry.component)
     if ($LASTEXITCODE -ne 0) { throw 'OFFICIAL_ARCHIVE_EXTRACT_FAILED' }
     Remove-Item -LiteralPath (Join-Path $toolchain 'manifest.in') -Force -ErrorAction SilentlyContinue
     Mark ('archive ' + $entry.name + ' : terminée')
