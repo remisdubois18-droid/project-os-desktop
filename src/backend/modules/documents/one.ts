@@ -13,7 +13,7 @@ import { appIsPackaged } from '../../app/packaged';
 import { readBoundedFile } from '../../util/bounded-file';
 import { runExternal } from '../../util/external-process';
 import { sha256 } from '../../util/hash';
-import { buildOneIsolationPlan, isSandboxSetupFailure, locateOneSandbox, type OneSandboxMode, type OneSandboxRuntime } from '../../util/one-isolation';
+import { buildOneIsolationPlan, inspectOneSandbox, isSandboxExecFailure, isSandboxSetupFailure, locateOneSandbox, oneSandboxMissingMessage, type OneSandboxMode, type OneSandboxRuntime } from '../../util/one-isolation';
 import type { PreparedPieceContent } from './service';
 
 /** Injecté au build depuis les composants préparés ; absent seulement dans les essais TypeScript directs. */
@@ -136,7 +136,10 @@ function loadComponent(verification?: OneReaderVerification): Component {
  * Aucun repli sans confinement : sans Bubblewrap utilisable, le lecteur est indisponible, comme le lecteur ODB.
  */
 function sandboxRuntime(): OneSandboxRuntime {
-  return locateOneSandbox() ?? componentFailure('SANDBOX_UNAVAILABLE', 'Le lecteur OneNote ne s’exécute que confiné : Bubblewrap (/usr/bin/bwrap, paquet « bubblewrap ») est absent de ce poste ou n’appartient pas au système. Installez-le puis réessayez ; aucun import n’est effectué.');
+  const runtime = locateOneSandbox();
+  if (runtime) return runtime;
+  const found = inspectOneSandbox();
+  return componentFailure('SANDBOX_UNAVAILABLE', oneSandboxMissingMessage('missing' in found ? found.missing : null));
 }
 
 async function withComponent<T>(component: Component, fn: (sandbox: OneSandboxRuntime, executable: string, directory: string) => Promise<T>): Promise<T> {
@@ -162,6 +165,9 @@ async function command(sandbox: OneSandboxRuntime, executable: string, directory
   let run: Awaited<ReturnType<typeof runExternal>>;
   try { run = await runExternal({ ...plan, cwd: directory }); }
   catch { return componentFailure('COMPONENT_INVALID', 'Le lecteur OneNote ne peut pas démarrer sur ce poste. Aucun document n’a été créé.'); }
+  // Lecteur impossible à lancer dans le confinement (dossier temporaire monté `noexec`, par exemple) : pas un refus
+  // des espaces de noms (revue indépendante du 2026-10-15).
+  if (isSandboxExecFailure(run.code, run.stderr)) return componentFailure('COMPONENT_INVALID', `Le lecteur OneNote ne peut pas démarrer dans son confinement : sa copie privée, dans le dossier temporaire du système (${tmpdir()}), n’y est pas exécutable (dossier monté « noexec » ?). Aucun import n’est effectué.`);
   // Refus de Bubblewrap lui-même (espaces de noms utilisateur interdits par le système, version sans `--disable-userns`).
   if (isSandboxSetupFailure(run.code, run.stderr)) return componentFailure('SANDBOX_UNAVAILABLE', 'Le confinement du lecteur OneNote est refusé par ce système (espaces de noms utilisateur non autorisés, ou Bubblewrap antérieur à 0.8). Aucun import n’est effectué.');
   return run;
