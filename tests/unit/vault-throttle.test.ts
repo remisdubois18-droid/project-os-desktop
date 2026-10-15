@@ -57,6 +57,23 @@ function vaultAt(path: string, t: { now: number }): AppVaultSecretStore {
 }
 
 describe('temporisation du déverrouillage (CH-95)', () => {
+  it('dérivation plus longue que la fenêtre (scrypt N = 2^17 sous Electron, décision 4C) : fenêtre comptée depuis l’échec', () => {
+    const t = { now: 0 };
+    const store = vaultAt(join(dir(), 'coffre.posvault'), t);
+    // L'horloge avance pendant la dérivation : 0 au début de la tentative, 1 500 ms à l'échec.
+    const clock = [0, 1_500];
+    const timed = new AppVaultSecretStore(store.file, { now: () => clock.shift() ?? t.now });
+    expect(() => timed.unlock('mauvais-mot-de-passe')).toThrow(authError);
+    // Tentative 100 ms après l'échec : encore dans la fenêtre de 500 ms, refusée sans dérivation.
+    t.now = 1_600;
+    const e = grab(() => timed.unlock(PW));
+    expect((e as Error).message).toMatch(waitError);
+    expect(retryAfterMs(e)).toBe(400);
+    t.now = 2_000;
+    timed.unlock(PW);
+    expect(timed.locked).toBe(false);
+  });
+
   it('rafale rapide : la première tentative est vérifiée, les suivantes refusées sans dérivation', () => {
     const t = { now: 1_000_000 };
     const store = vaultAt(join(dir(), 'coffre.posvault'), t);

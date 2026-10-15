@@ -7,13 +7,14 @@
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isVaultLockedError } from '../../src/backend/app/secrets';
 import { AppVaultSecretStore } from '../../src/backend/app/vault';
-import { encryptPayload } from '../../src/backend/modules/backup/crypto';
+import { encryptPayload, PosencReader } from '../../src/backend/modules/backup/crypto';
 
 const dirs: string[] = [];
 afterEach(() => {
+  vi.restoreAllMocks();
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 function dir(): string {
@@ -205,3 +206,80 @@ describe('en-tête hostile acceptée par le format : jamais de dérivation synch
     expect(readFileSync(file).equals(forged)).toBe(true);
   });
 });
+
+describe('contenu gardé pendant le déverrouillage (décision 4C, scrypt N = 2^17 : ~1 s par dérivation sous Electron)', () => {
+  it('lectures et écritures sans relire le fichier : aucune dérivation de lecture une fois déverrouillé', () => {
+    const file = join(dir(), 'secrets.posvault');
+    const store = new AppVaultSecretStore(file);
+    store.create(PW);
+    store.set('sync/jeton', 'valeur-1');
+    const opened = vi.spyOn(PosencReader, 'openSync');
+    for (let i = 0; i < 5; i++) expect(store.get('sync/jeton')).toBe('valeur-1');
+    store.set('sync/jeton', 'valeur-2');
+    expect(store.get('sync/jeton')).toBe('valeur-2');
+    expect(store.keys('sync/')).toEqual(['sync/jeton']);
+    expect(store.delete('sync/jeton')).toBe(true);
+    expect(store.get('sync/jeton')).toBeNull();
+    expect(opened).not.toHaveBeenCalled();
+    // Le fichier reste la référence : une autre instance le relit tel qu'écrit.
+    const other = new AppVaultSecretStore(file);
+    other.unlock(PW);
+    expect(other.keys()).toEqual([]);
+  });
+
+  it('fichier réécrit ailleurs (autre instance) : relu, la valeur nouvelle est servie', () => {
+    const file = join(dir(), 'secrets.posvault');
+    const a = new AppVaultSecretStore(file);
+    a.create(PW);
+    a.set('essai/k', 'de-a');
+    const b = new AppVaultSecretStore(file);
+    b.unlock(PW);
+    b.set('essai/k', 'de-b');
+    const opened = vi.spyOn(PosencReader, 'openSync');
+    expect(a.get('essai/k')).toBe('de-b');
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(a.get('essai/k')).toBe('de-b');
+    expect(opened).toHaveBeenCalledTimes(1);
+    // Une écriture de A part du contenu relu : rien de B n'est perdu.
+    a.set('essai/autre', 'x');
+    const c = new AppVaultSecretStore(file);
+    c.unlock(PW);
+    expect(c.keys()).toEqual(['essai/autre', 'essai/k']);
+  });
+
+  it('valeur rendue modifiée par l’appelant : le contenu gardé reste intact', () => {
+    const file = join(dir(), 'secrets.posvault');
+    const store = new AppVaultSecretStore(file);
+    store.create(PW);
+    store.set('essai/k', 'v');
+    expect(store.keys()).toEqual(['essai/k']);
+    store.keys().push('intrus');
+    expect(store.keys()).toEqual(['essai/k']);
+  });
+
+  it('verrouillage : contenu oublié, plus rien n’est servi ; nouveau déverrouillage relit le fichier', () => {
+    const file = join(dir(), 'secrets.posvault');
+    const store = new AppVaultSecretStore(file);
+    store.create(PW);
+    store.set('essai/k', 'v');
+    store.lock();
+    expect(() => store.get('essai/k')).toThrow(lockError);
+    const opened = vi.spyOn(PosencReader, 'openSync');
+    store.unlock(PW);
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(store.get('essai/k')).toBe('v');
+    expect(opened).toHaveBeenCalledTimes(1);
+  });
+
+  it('fichier altéré après la dernière écriture : relu et refusé, jamais servi depuis la mémoire', () => {
+    const file = join(dir(), 'secrets.posvault');
+    const store = new AppVaultSecretStore(file);
+    store.create(PW);
+    store.set('essai/k', 'v');
+    const bytes = readFileSync(file);
+    bytes.writeUInt8(bytes.readUInt8(bytes.length - 1) ^ 1, bytes.length - 1);
+    writeFileSync(file, bytes);
+    expect(() => store.get('essai/k')).toThrow(authError);
+  });
+});
+
