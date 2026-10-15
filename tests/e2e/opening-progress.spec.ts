@@ -85,7 +85,10 @@ test('mise à jour d’un espace à l’ouverture : progression, annulation sans
   expect(pendingMigrationPresent(dir)).toBe(true);
   await page.getByRole('button', { name: 'Sauvegarde et restauration' }).click();
   const autos = page.locator('.backup-autos');
-  await expect(autos.locator('tbody tr')).toHaveCount(1);
+  // La liste valide chaque sauvegarde automatique en entier (30 000 fichiers ici, archive chiffrée dont la clé coûte
+  // une dérivation scrypt N = 2^17 depuis la décision 4C) : environ 9,5 s mesurées le 2026-10-15, soit la limite
+  // par défaut de 10 s — la ligne apparaît seulement quand la validation est finie. Délai explicite, comportement inchangé.
+  await expect(autos.locator('tbody tr')).toHaveCount(1, { timeout: 60_000 });
   await expect(autos.locator('tbody tr')).toContainText(MIGRATION);
   await app.close();
 
