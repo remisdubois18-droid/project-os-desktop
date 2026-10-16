@@ -9,6 +9,9 @@
  *   objets du projet modifiés entre-temps), refus explicite. Sinon, une seule transaction : projet éventuel, objets
  *   créés avec leur provenance `import`, mises à jour, transitions par le workflow, lot et résultat de chaque ligne,
  *   événement d'historique. Le fichier source est conservé en lecture seule sous `files/imports/<lot>/`.
+ * - L'empreinte ne porte que sur le contenu : l'avertissement d'un dossier de travail resté du lecteur Access
+ *   (`WORK_DIRECTORY_LEFT`) est montré dans l'aperçu et ajouté au message d'un refus, jamais compté dans l'empreinte ni
+ *   inscrit dans l'historique ; après une exécution réussie, il est consigné au journal du poste.
  * Les écritures passent toutes par les services du noyau (`session.items`, `session.projects`).
  */
 import { chmodSync, existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
@@ -67,12 +70,12 @@ import { icsTable } from '../../../core/imports/ics';
 import { isMpx, parseMpx, PLANNING_LIMITS } from '../../../core/imports/mpx';
 import { isMspdi, mspdiResourceTable, mspdiTaskTable, parseMspdi } from '../../../core/imports/mspdi';
 import { type AccessResult } from '../../../core/imports/access';
-import { readAccess } from './access';
+import { readAccess, WORK_DIRECTORY_LEFT } from './access';
 import { readOdb } from './odb';
 import type { OdbResult } from '../../../core/imports/odb';
 import { typedCellDisplay, typedMappingDiagnostics, typedTableToCsv } from '../../../core/imports/typed-table';
 import { readBoundedFile } from '../../util/bounded-file';
-import type { AccessComponentIdentity, OdbComponentIdentity } from '../../../core/contracts/api/imports';
+import type { AccessComponentIdentity, OdbComponentIdentity, TypedImportDiagnostic } from '../../../core/contracts/api/imports';
 import { parseVCards, vcardTable } from '../../../core/imports/vcard';
 
 export const IMPORT_ENTITY = 'import';
@@ -120,7 +123,15 @@ interface BeforeSnapshot {
   stateChanged: boolean;
 }
 
-type PreparedDatabase = { content: Uint8Array; size: number } & (
+type PreparedDatabase = {
+  content: Uint8Array;
+  size: number;
+  /**
+   * Avertissements « dossier de travail resté » du lecteur (`WORK_DIRECTORY_LEFT`), mis à part des diagnostics de
+   * contenu de `result` : montrés à la personne, jamais dans l'empreinte de l'aperçu ni dans l'historique de l'espace.
+   */
+  leftover: TypedImportDiagnostic[];
+} & (
   { kind: 'access'; result: AccessResult; identity: AccessComponentIdentity } |
   { kind: 'odb'; result: OdbResult; identity: OdbComponentIdentity }
 );
@@ -173,10 +184,19 @@ export class ImportService {
     const actor = JSON.stringify(this.s.actor);
     const source = this.readSource(p.sourcePath);
     const read: PreparedDatabase = ext === '.odb'
-      ? { ...source, kind: 'odb', ...await readOdb(source.content, p.settings ?? {}) }
-      : { ...source, kind: 'access', ...await readAccess(source.content, ext, p.settings ?? {}) };
-    this.checkActive();
-    if (JSON.stringify(this.s.actor) !== actor) throw new PosError('CONFLICT', 'Le compte actif a changé pendant la lecture de la base ; relancez l’aperçu.');
+      ? { ...source, kind: 'odb', leftover: [], ...await readOdb(source.content, p.settings ?? {}) }
+      : { ...source, kind: 'access', leftover: [], ...await readAccess(source.content, ext, p.settings ?? {}) };
+    // Un dossier de travail resté n'est pas une caractéristique de la base : l'aperçu et l'exécution relisent chacun la
+    // base dans leur propre dossier, et un retrait impossible à une seule des deux étapes ne doit pas changer l'empreinte
+    // (relecture du correctif cleanup-readonly : refus CONFLICT pour une raison fausse, reproduit par app.call).
+    read.leftover = read.result.diagnostics.filter(isLeftover);
+    read.result.diagnostics = read.result.diagnostics.filter((d) => !isLeftover(d));
+    try {
+      this.checkActive();
+      if (JSON.stringify(this.s.actor) !== actor) throw new PosError('CONFLICT', 'Le compte actif a changé pendant la lecture de la base ; relancez l’aperçu.');
+    } catch (e) {
+      throw withLeftoverNotice(e, read.leftover);
+    }
     return read;
   }
 
@@ -621,7 +641,25 @@ export class ImportService {
 
   async preview(p: { target: ImportTarget; sourcePath: string; typeKey: string; settings?: ImportSettings | undefined }): Promise<ImportPreview> {
     const database = await this.prepareDatabase(p);
-    return this.analyse(p, database).preview;
+    const leftover = database?.leftover ?? [];
+    let preview: ImportPreview;
+    try {
+      preview = this.analyse(p, database).preview;
+    } catch (e) {
+      throw withLeftoverNotice(e, leftover);
+    }
+    if (!leftover.length) return preview;
+    // Avertissement montré avec ceux de la base (ImportWizard), ajouté APRÈS le calcul de l'empreinte : celle-ci reste
+    // celle du contenu, la même qu'un aperçu sans dossier resté.
+    const { access, odb } = preview.source;
+    return {
+      ...preview,
+      source: {
+        ...preview.source,
+        ...(access ? { access: { ...access, diagnostics: [...access.diagnostics, ...leftover] } } : {}),
+        ...(odb ? { odb: { ...odb, diagnostics: [...odb.diagnostics, ...leftover] } } : {}),
+      },
+    };
   }
 
   /* ----------------------------------------------------------------------------- Exécution */
@@ -635,6 +673,22 @@ export class ImportService {
     confirmDecisionsTaken?: boolean | undefined;
   }): Promise<ImportBatchDetail> {
     const database = await this.prepareDatabase(p);
+    const leftover = database?.leftover ?? [];
+    let batch: ImportBatchDetail;
+    try {
+      batch = this.executePrepared(p, database);
+    } catch (e) {
+      throw withLeftoverNotice(e, leftover);
+    }
+    // Import exécuté : jamais perdu à cause du retrait. `ImportBatchDetail` n'a pas de champ d'avertissement (contrat du
+    // module, point ouvert) : l'avertissement est consigné au journal du poste, jamais dans l'historique de l'espace
+    // (chemin du dossier temporaire du poste).
+    if (leftover.length) console.error(`[imports] lot ${batch.id} : ${leftover.map((d) => d.message).join(' ')}`);
+    return batch;
+  }
+
+  /** Exécution après la lecture de la base éventuelle (`execute`), sans les avertissements de dossier resté. */
+  private executePrepared(p: Parameters<ImportService['execute']>[0], database: PreparedDatabase | undefined): ImportBatchDetail {
     const a = this.analyse(p, database);
     if (a.preview.problems.length) throw new PosError('VALIDATION', 'L’import ne peut pas être exécuté.', a.preview.problems.map((message) => ({ message })));
     if (a.preview.fingerprint !== p.fingerprint) {
@@ -1056,6 +1110,22 @@ export class ImportService {
     });
     return this.get(batchId);
   }
+}
+
+const isLeftover = (d: TypedImportDiagnostic): boolean => d.code === WORK_DIRECTORY_LEFT;
+
+/**
+ * Refus (aperçu ou exécution) après une lecture dont le dossier de travail est resté : même règle que
+ * `runInWorkDirectory` (util/files.ts) — une `PosError` garde son code et ses détails, son message suivi de
+ * l'avertissement. Toute autre erreur est relancée telle quelle (la frontière de l'API la traduit : erreur SQLite
+ * comprise), l'avertissement consigné au journal du poste : l'erreur d'origine n'est jamais masquée.
+ */
+function withLeftoverNotice(e: unknown, leftover: readonly TypedImportDiagnostic[]): unknown {
+  if (!leftover.length) return e;
+  const notice = leftover.map((d) => d.message).join(' ');
+  if (PosError.is(e)) return new PosError(e.code, `${e.message} ${notice}`, e.details);
+  console.error(`[imports] ${notice}`);
+  return e;
 }
 
 /** Supprime un fichier ou un dossier (fichiers en lecture seule compris), sans lever d'erreur. */

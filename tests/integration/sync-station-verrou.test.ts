@@ -16,14 +16,19 @@ const locks = { rm: 0, rmMatch: /$^/, rename: 0, renameMatch: /$^/, renameCode: 
 const busy = (path: string, code = 'EBUSY') => Object.assign(new Error(`${code}: resource busy or locked, '${path}'`), { code, path });
 vi.mock('node:fs', async (orig) => {
   const m = await orig<typeof import('node:fs')>();
-  const rm = (p: Parameters<typeof m.rmSync>[0], o?: Parameters<typeof m.rmSync>[1]) => {
+  // Verrou posé sur le chemin, quel que soit l'appel qui le retire : `rmSync`, ou les primitives de `removeTreeSync`
+  // (`rmdirSync`, `unlinkSync`) qu'emploie `rmWithRetry` depuis le constat B2 (fichiers en lecture seule sous Windows).
+  const lock = (p: unknown) => {
     if (locks.rm > 0 && locks.rmMatch.test(String(p))) {
       locks.rm -= 1;
       throw busy(String(p));
     }
-    return m.rmSync(p, o);
   };
-  return { ...m, rmSync: rm, default: { ...m, rmSync: rm } };
+  const rm = (p: Parameters<typeof m.rmSync>[0], o?: Parameters<typeof m.rmSync>[1]) => (lock(p), m.rmSync(p, o));
+  const rmdir = (p: Parameters<typeof m.rmdirSync>[0], o?: Parameters<typeof m.rmdirSync>[1]) => (lock(p), m.rmdirSync(p, o));
+  const unlink = (p: Parameters<typeof m.unlinkSync>[0]) => (lock(p), m.unlinkSync(p));
+  const faulty = { rmSync: rm, rmdirSync: rmdir, unlinkSync: unlink };
+  return { ...m, ...faulty, default: { ...m, ...faulty } };
 });
 vi.mock('node:fs/promises', async (orig) => {
   const m = await orig<typeof import('node:fs/promises')>();
@@ -150,7 +155,7 @@ describe('verrou passager : reprises (Q6, Q7)', () => {
 });
 
 describe('verrou persistant : message exact, rien de créé (E3b, E3c, Q4, LK5-2)', () => {
-  it('E3b : premier démarrage du point refusé avec un message exact ; ni `espace` ni préparation ; redémarrage réussi', async () => {
+  it('E3b : premier démarrage du point refusé avec un message exact ; pas d’`espace` (la préparation restée est signalée) ; redémarrage réussi', async () => {
     const { archive } = await origin();
     const pointDir = join(root, 'point');
     Object.assign(locks, { rm: 1000, rmMatch: /[\\/]files[\\/]recordings$/ });

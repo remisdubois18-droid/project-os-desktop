@@ -5,12 +5,13 @@
  * point (premier démarrage) et par `sync.join` avant l'ouverture de l'espace rejoint : ces données ne quittent jamais le
  * poste d'origine par la synchronisation. Aucune liste codée en dur.
  */
-import { existsSync, lstatSync, mkdirSync, readdirSync, renameSync, rmdirSync, rmSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, renameSync, rmdirSync } from 'node:fs';
 import { rename } from 'node:fs/promises';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { isStationEvent } from '../../../core/sync';
 import { quoteIdent, SqliteDb } from '../../db/sqlite';
+import { removeTreeSync } from '../../util/files';
 import { isReservedFilesEntry, isShortNameAlias, workspacePaths } from '../../workspace/layout';
 import type { BackendApp } from '../../app/backend-app';
 import type { BackendModule } from '../types';
@@ -215,17 +216,62 @@ const codeOf = (e: unknown) => (e as { code?: string }).code ?? '';
 const ATTEMPTS = 8;
 const sleepSync = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
-/** Suppression avec reprises en cas de verrou passager (revue LK5-3, Q6 : reprises visibles et testées). Exportée pour le retrait des fichiers gérés de l'état réduit (R-48, lot L1). */
+/**
+ * Suppression (fichier, lien ou dossier entier) avec reprises en cas de verrou passager (revue LK5-3, Q6 : reprises
+ * visibles et testées). Exportée pour le retrait des fichiers gérés de l'état réduit (R-48, lot L1) et pour le
+ * réalignement (préparation, copie mise de côté).
+ *
+ * Retrait par `removeTreeSync` (util/files) et non plus par `rmSync` (constat B2 de l'audit du 2026-10-16) :
+ * - établi sur Windows réel (recette du 2026-10-15, export XLSB) : dans le processus principal d'Electron et dans le
+ *   point (même binaire, `ELECTRON_RUN_AS_NODE=1`), `rmSync` refuse en EPERM un fichier à l'attribut lecture seule ; or
+ *   les copies retirées ici en portent toujours (contenus du magasin en 0o400, versions en 0o444) ;
+ * - vérifié sous Linux, ce `rmSync` imité (tests/unit/station-rm-lecture-seule.test.ts,
+ *   tests/integration/sync-station-lecture-seule.test.ts) : l'ancien retrait prenait ce refus pour un verrou — 8 essais,
+ *   1,4 s mesurées de thread bloqué, puis l'erreur : copie de l'espace laissée dans `.<espace>.realign-ancien` et
+ *   réalignement suivant refusé (« Erreur interne… (EPERM…) »), préparation laissée et message « verrouillé par un autre
+ *   programme » faux au premier démarrage du point, état réduit refusé par le point (HTTP 500) à la jonction ;
+ * - lu dans les sources (`deps/uv/src/win/fs.c` de Node 24.21.0), non exécuté sous Windows : `unlinkSync`/`rmdirSync`
+ *   passent par libuv, dont l'effacement ignore l'attribut lecture seule — un fichier en lecture seule n'est plus un
+ *   refus, donc plus jamais pris pour un verrou. Liens retirés eux-mêmes, jamais suivis.
+ * Les reprises restent pour les vrais verrous (`LOCKED`) : attente synchrone (`Atomics.wait`, 1,4 s au plus), seule
+ * possible pour les appelants synchrones (`removeStationData`, `pruneUndesignatedContents`, `recoverRealignResidues`).
+ * L'échec final est écrit sur la sortie d'erreur du poste ou du point (`console.error` ; aucun fichier journal : le point ne
+ * garde que les 4 derniers Ko de sa sortie d'erreur ; le chemin peut garder une copie des données de l'espace ; plusieurs
+ * appelants l'avalent et le reprennent plus tard), puis l'erreur système d'origine est levée telle quelle.
+ */
 export function rmWithRetry(path: string): void {
   for (let attempt = 1; ; attempt++) {
     try {
-      rmSync(path, { recursive: true, force: true });
+      removeTreeSync(path);
       return;
     } catch (e) {
-      if (attempt >= ATTEMPTS || !LOCKED.has(codeOf(e))) throw e;
+      if (attempt >= ATTEMPTS || !LOCKED.has(codeOf(e))) throw noteLeftover(e, path, attempt);
       sleepSync(50 * attempt);
     }
   }
+}
+
+/**
+ * Même retrait, attentes asynchrones (`setTimeout`) : pour les appelants asynchrones de ce fichier
+ * (`restoreWithoutStationData`), qui ne bloquent ainsi pas le processus principal pendant les reprises d'un vrai verrou.
+ */
+async function rmWithRetryAsync(path: string): Promise<void> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      removeTreeSync(path);
+      return;
+    } catch (e) {
+      if (attempt >= ATTEMPTS || !LOCKED.has(codeOf(e))) throw noteLeftover(e, path, attempt);
+      await new Promise((r) => setTimeout(r, 50 * attempt));
+    }
+  }
+}
+
+/** Trace de l'échec final d'un retrait (sortie d'erreur du poste ou du point), puis l'erreur d'origine, inchangée. */
+function noteLeftover(e: unknown, path: string, attempts: number): unknown {
+  const code = codeOf(e) || 'erreur inconnue';
+  console.error(`[sync] Retrait impossible après ${attempts} essai${attempts > 1 ? 's' : ''} (${code}) : ${path} reste sur le disque (copie possible de données de l’espace, jamais servie) ; nouvel essai au prochain passage, ou à retirer à la main.`);
+  return e;
 }
 
 /**
@@ -259,7 +305,8 @@ export function renameSyncWithRetry(from: string, to: string): void {
 
 /**
  * Message exact d'un échec (revues LK5-2, LK6-5) : étape nommée, fichier verrouillé, rien de créé **dans le dossier
- * choisi**, nouvel essai possible.
+ * choisi**, nouvel essai possible. Réservé aux codes `LOCKED` qui ont résisté aux reprises : un fichier en lecture
+ * seule n'en produit plus (`rmWithRetry`), le message ne nomme donc plus un antivirus à sa place.
  */
 function lockedError(e: unknown, what: string): PosError {
   const detail = (e as { path?: string }).path ? ` (${basename((e as { path: string }).path)})` : '';
@@ -267,6 +314,16 @@ function lockedError(e: unknown, what: string): PosError {
     'UNSUPPORTED',
     `${what} impossible : un fichier est verrouillé par un autre programme (antivirus ou indexation ?)${detail}. Rien n'a été créé dans le dossier choisi ; réessayez dans un moment.`,
   );
+}
+
+/**
+ * Préparation restée sur le disque après un échec (copie de l'état, à côté du dossier choisi) : dite dans le message.
+ * L'erreur d'origine n'est jamais masquée — même code, mêmes détails, message suivi de l'avertissement ; une erreur
+ * système brute est relancée telle quelle (le reste est alors signalé sur la sortie d'erreur, `noteLeftover`).
+ */
+function withPreparationLeftover(e: unknown, prep: string): unknown {
+  if (!PosError.is(e)) return e;
+  return new PosError(e.code, `${e.message} Une copie préparée de l’état reste dans ${prep} (retrait impossible) : elle sera retirée au prochain essai, ou supprimez-la.`, e.details);
 }
 
 /**
@@ -285,9 +342,10 @@ export async function restoreWithoutStationData(
   const target = resolve(directory);
   const prep = preparationDirOf(target);
   try {
-    if (existsSync(prep)) rmWithRetry(prep);
+    // Préparation d'un essai interrompu (contenus restaurés en 0o400) : retirée sans bloquer le processus.
+    if (existsSync(prep)) await rmWithRetryAsync(prep);
   } catch (e) {
-    throw LOCKED.has(codeOf(e)) ? lockedError(e, 'Nettoyage d’une préparation interrompue') : e;
+    throw withPreparationLeftover(LOCKED.has(codeOf(e)) ? lockedError(e, 'Nettoyage d’une préparation interrompue') : e, prep);
   }
   let step = 'Restauration de l’état';
   const hadEmptyTarget = existsSync(target);
@@ -300,14 +358,16 @@ export async function restoreWithoutStationData(
     await renameWithRetry(prep, target);
     return removed;
   } catch (e) {
-    try {
-      rmWithRetry(prep);
-    } catch {
-      /* préparation retirée au prochain essai ; jamais servie (LK5-5) */
-    }
+    // Préparation jamais servie (LK5-5) : retirée sans bloquer le processus ; un reste est dit (message, journal) et
+    // retiré au prochain essai. Son échec ne masque jamais l'erreur d'origine.
+    const leftover = await rmWithRetryAsync(prep).then(
+      () => false,
+      () => true,
+    );
     // Le dossier vide choisi par la personne est rendu tel quel (revue LK6-b4).
     if (hadEmptyTarget && !existsSync(target)) mkdirSync(target, { recursive: true });
-    throw !PosError.is(e) && LOCKED.has(codeOf(e)) ? lockedError(e, step) : e;
+    const err = !PosError.is(e) && LOCKED.has(codeOf(e)) ? lockedError(e, step) : e;
+    throw leftover ? withPreparationLeftover(err, prep) : err;
   }
 }
 
