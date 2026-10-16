@@ -24,24 +24,64 @@ correctif embarqué par Electron (nodejs/node#64453) ne réagit qu'à `operation
 `node` (bâti avec la STL de Microsoft), `unlinkSync` et `fs.promises.rm` (libuv, rimraf de Node) ne sont pas concernés.
 Le point de synchronisation, lancé par le binaire d'Electron en mode Node, l'est aussi. La recette Windows exécute
 désormais une sonde témoin (`scripts/windows/sonde-rmsync-lecture-seule.mjs`, codes fermés) sous `node` puis sous le Node
-d'Electron, et rejoue sous Electron une partie des essais à vrais fichiers en lecture seule (étape « Read-only removals
-under Electron's Node », ajoutée par `8eafef90` ; liste réduite par `12ef80ed`) :
+d'Electron, et rejoue sous Electron les essais à vrais fichiers en lecture seule (étape « Read-only removals under
+Electron's Node », ajoutée par `8eafef90` ; liste réduite par `12ef80ed`, complétée par le chantier rejeu-electron, voir
+« Rejeu sous le Node d'Electron » ci-dessous) :
 
-- rejoués (aucun rejeu vert à ce jour, voir « Vérifications ») : contrat synchrone (`files-remove-tree`), export XLSB
+- rejoués, verts sous Windows (run 38948936384) : contrat synchrone (`files-remove-tree`), export XLSB
   (`documents-xlsb-cleanup`, `documents-xlsb-export-leftover`), M1 et M2 (`backup-restore-lecture-seule`), M4
   (`content-store-temporaires-lecture-seule`), B2 (`station-rm-lecture-seule`, `station-rm-lecture-seule-reel`,
   `sync-station-lecture-seule`) ;
-- **non rejoués sous Electron** : lecteur Access (`imports-access-cleanup`, `imports-access-leftover`), B1 et M3
-  (`documents-readonly-real`, `documents-readonly-cleanup`), B3 (aucun essai dédié ; exercé indirectement par la jonction
-  à portée partielle de `sync-station-lecture-seule` en mode réel, retrait du dossier non contrôlé). Sous
-  `ELECTRON_RUN_AS_NODE`, `process.defaultApp` n'est pas posé : le produit se croit installé, cherche le composant Access
-  dans les ressources et ignore le convertisseur d'essai (CH-79) ; la machine hébergée n'a pas LibreOffice. Ces
-  corrections ne sont prouvées que sous Linux (imitation du `rmSync` d'Electron).
+- remis dans le rejeu par le chantier rejeu-electron, **pas encore rejoués sous Windows** (vérifiés sous Linux avec le
+  Node d'Electron local seulement) : lecteur Access (`imports-access-cleanup`, `imports-access-leftover`), B1 et M3
+  (`documents-readonly-real`, `documents-readonly-cleanup`), B3 (`sync-point-etat-lecture-seule`, essai dédié nouveau).
+  Ils en étaient exclus parce que sous `ELECTRON_RUN_AS_NODE`, `process.defaultApp` n'est pas posé : le produit se croit
+  installé, cherche le composant Access dans les ressources et ignore le convertisseur d'essai (CH-79). Tant qu'une
+  recette ne les a pas rejoués, ces corrections ne sont prouvées que sous Linux (imitation du `rmSync` d'Electron).
 
 Le parcours de l'application installée (job « Installateur ») ne remplace pas le rejeu Access : il attend seulement
 « Lecteur Access disponible ». Il prouve que la sonde du lecteur finit sans erreur bloquante dans l'application
 installée (le symptôme d'origine, « jamais disponible », est levé), pas que ses dossiers de travail sont retirés : un
 dossier resté laisse le lecteur « disponible » avec un avertissement, que le parcours ne contrôle pas.
+
+## Rejeu sous le Node d'Electron (chantier rejeu-electron, 2026-10-16 ; proposition A de `OPEN_QUESTIONS.md`)
+
+- **Montage** `tests/setup-rejeu-electron.ts`, chargé par `vitest.config.mts` seulement sous `POS_TEST_REJEU_ELECTRON=1`,
+  posée par l'étape pour la seule commande Vitest du rejeu (retirée ensuite). Effet unique : `process.defaultApp = true`
+  dans les processus d'essai, la valeur qu'Electron pose pour un lancement `electron <chemin>` (développement, e2e). Ni le
+  produit, ni `appIsPackaged`, ni aucune variable d'environnement ne changent : la règle CH-79 (aiguillages refusés en
+  mode installé) reste entière, éprouvée par `packaged-env`. Refus avant tout essai si la variable est posée hors du Node
+  d'Electron (`process.versions.electron` absent, ou `ELECTRON_RUN_AS_NODE` différent de 1 : le rejeu ne prouverait
+  rien), si elle vaut autre chose que `1`, ou si `appIsPackaged()` reste vrai malgré le montage. Sans la variable, la
+  configuration résolue est l'historique, à l'identique (vérifié).
+- **Rejoués** (13 fichiers) : les 8 d'avant, plus :
+  - lecteur Access (`imports-access-cleanup`, `imports-access-leftover`) : composant de `build/access` et Java 21 de
+    l'étape « Optional Access reader », qui pose `PROJECT_OS_REQUIRE_ACCESS=1` ; absence du composant = échec, jamais un
+    essai ignoré (trace `[recette] … lecteur Access exigé` dans le journal et l'extrait) ;
+  - B1 et M3 (`documents-readonly-real`, `documents-readonly-cleanup`) : ces essais n'ont jamais dépendu de LibreOffice ;
+    ils désignent un convertisseur **simulé** (`PROJECT_OS_CONVERTER`, script relancé par le Node d'Electron). Sans le
+    montage, le produit l'ignorait et retenait le LibreOffice du poste, ou aucun : essais en **échec**, pas ignorés. Ils
+    éprouvent la chaîne du produit (copie d'entrée inscriptible, dossier de travail, retrait), jamais une conversion
+    réelle ;
+  - B3 (`sync-point-etat-lecture-seule`, nouveau) : jonction d'un compte à portée partielle et deux demandes de l'état
+    réduit, vrais fichiers en lecture seule, aucune panne injectée ; une observation transparente du retrait
+    (`rmSync` ou `fs.promises.rm`, appel transmis tel quel) relève que le dossier retiré contenait bien la copie
+    restaurée en 0o400 (non-vacuité), puis rien ne doit rester ni être consigné « non retiré ».
+- **Correction d'essai** : `imports-access-cleanup` retirait ses dossiers restés (fichiers en 0o400) par le vrai
+  `rmSync`, que le Node d'Electron refuse sous Windows : `removeTreeSync`, comme `imports-access-leftover`, plus un retrait
+  en fin de fichier.
+- **Journal** : reporter détaillé ; chaque essai ignoré y figure (avec son motif quand il est ignoré à l'exécution,
+  `context.skip` ; sans motif quand il l'est d'avance, `skipIf`), et l'extrait borné les nomme (« skipped tests (never
+  counted as proof) ») ; ce reporter remplace ceux de Vitest, l'étape ne produit donc pas d'annotations GitHub. Attendu sous Windows (hypothèse) : 105 essais dont 1 ignoré
+  (`files-remove-tree`, nom non UTF-8, Linux seulement, déjà ignoré au run 38948936384).
+- **Reste non rejoué, et pourquoi** : la résolution des composants installés (ressources de l'application ; le rejeu
+  tourne en mode développement), éprouvée par le job « Installateur » ; une conversion réelle (aucun LibreOffice sur la
+  machine hébergée) ; le point lancé comme processus séparé par `point-admin/process.ts` (B3 est éprouvé dans le
+  processus de l'essai, même Node d'Electron) ; `sync-point-etat-retrait` (imitation, nettoyage par `rmSync`) et
+  `imports-access-leftover-interne` restent hors de la liste (hors du périmètre de ce chantier).
+- **Hypothèses Windows, non vérifiées** : `soffice.cmd` lancé par `cmd.exe` relance `electron.exe` (application
+  graphique) et en rend la sortie (`--version`), comme `cmd /c` le fait pour Vitest dans cette étape ; durée : 50 s pour
+  8 fichiers au run 38948936384, délai de 25 min gardé.
 
 ## Corrections intégrées
 
@@ -87,16 +127,36 @@ publié n'a pas été réécrit.
   0 échec (contrat synchrone, export XLSB, M1, M2, M4, B2 sous Electron 44.7.0, vrais fichiers en lecture seule) ; sonde
   identique aux runs précédents : `node` « rmSync=ok », Electron « rmSync=EPERM resteApresRmSync=true », retrait par libuv
   « ok » dans les deux cas. Extrait borné et journal conservé par la tâche (correctif rc-essais) : vérifiés sur ce run.
+- Linux, rejeu complété (chantier rejeu-electron, exécuté sous Electron 44.7.0 local en mode Node) :
+  `POS_TEST_REJEU_ELECTRON=1 ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron node_modules/vitest/vitest.mjs run
+  --reporter=verbose <les 13 fichiers de l'étape>` : 13 fichiers, 105 réussis, 0 ignoré (composant Access préparé, Java
+  21) ; profil lent (`POS_TEST_PROFIL=lent`, comme sous Windows) : les 5 fichiers ajoutés verts (32 essais). Sans la
+  variable : les 4 fichiers remis en échec (Access : « composant non préparé », cherché dans les ressources d'Electron ;
+  conversions : convertisseur simulé ignoré, LibreOffice du poste retenu). Variable posée sous `node` : refus du montage,
+  aucun essai lancé.
+- Linux, le rejeu voit le défaut (exécuté) : imitation du `rmSync` de libc++ préchargée par `NODE_OPTIONS=--import`
+  (essai local non versionné ; reproduit la sonde Windows : `rmSync=EPERM`, dossier resté, retrait par libuv « ok »).
+  Produit corrigé : 13 fichiers verts (105). Rouge avant la correction d'essai : `imports-access-cleanup` 5 échecs (EPERM
+  au nettoyage de ses dossiers restés), vert après. Produit ramené temporairement à l'état d'avant, puis rétabli
+  (`git diff` vide sur `src/`) : contrat `removeWorkDirectory` par `rmSync` → 19 échecs sur les 5 fichiers ajoutés, dont
+  les 5 qui éprouvent le défaut lui-même (Access : témoin et lecture sous imitation, import sans panne aux fichiers
+  réellement en 0o400 ; B3 : 2/2), les autres parce que leurs pannes injectées visent `fs.promises.rm`, contourné ; copie
+  de B1 et M3 par `copyFileSync` en plus → `documents-readonly-real` 5/5 en échec (dossier `project-os-modele-*` laissé,
+  copie non inscriptible) ; site B3 seul (`finally rmSync`) → `sync-point-etat-lecture-seule` 2/2 en échec (« Le point
+  refuse de fournir son état (HTTP 500) », le symptôme d'origine), vert sans imitation (Linux retire ces fichiers).
+  Filtres de l'extrait simulés sous Linux sur des journaux détaillés (vert, rouge, Access non préparé) ; la partie
+  PowerShell n'a pas pu être exécutée ici.
 - Durée de l'étape « Unit and integration tests » sous le profil lent (API de GitHub) : 57 min (run 38900323237) puis
   67 min (run 38912913209) pour `timeout-minutes: 70` ; 61 min (run 38948936384, délai porté à 110 min). Le plafond de 10 min d'un délai majoré ne garantit donc pas que
   l'étape finisse après un blocage (`tests/helpers/echelle-delais.mts`).
 
 ## Points ouverts
 
-- Rejeu sous Electron incomplet (Access, B1, M3, B3) : piste de la relecture croisée, hors du périmètre du correctif de
-  recette (fichiers de montage des essais) : poser `process.defaultApp` pour cette seule étape, puis y remettre ces
-  fichiers. Le parcours Access (`tests/e2e/imports-access.spec.ts`) pourrait aussi exiger l'absence de l'avertissement
-  « n’a pas pu être supprimé ». À décider par la coordination.
+- Rejeu sous Electron complété par le montage du chantier rejeu-electron (Access, B1, M3, B3 remis ou ajoutés) : à
+  éprouver par une recette Windows avant toute preuve Windows de ces corrections ; `OPEN_QUESTIONS.md` (proposition A)
+  et `STATUS.md` à mettre à jour par la coordination selon son issue. Le parcours Access
+  (`tests/e2e/imports-access.spec.ts`) pourrait aussi exiger l'absence de l'avertissement « n’a pas pu être supprimé ».
+  À décider par la coordination.
 - Délai de l'étape « Unit and integration tests » : porté de 70 à 110 min et celui de la tâche de 90 à 150 min à
   l'intégration (67 min de base mesurés, plus deux plafonds de 10 min et une marge pour les essais ajoutés) ; à revoir
   si la durée de base continue de croître.
@@ -106,9 +166,14 @@ publié n'a pas été réécrit.
   propriétaire, `OPEN_QUESTIONS.md`).
 - Réglé par le chantier sync-station-suite (2026-10-16) : attente asynchrone des reprises dans les quatre appels du
   réalignement (fil principal non gelé) ; message exact, sans « antivirus », pour un dossier choisi qui contient des
-  éléments ; copie précédente restée après un réalignement dite dans le bilan. Reste : `removeStationData` et
-  `pruneUndesignatedContents` gardent l'attente synchrone (appelants synchrones), y compris pendant `sync.join` au poste et
-  le service de l'état réduit au point ; N contenus verrouillés coûtent N × 1,4 s.
+  éléments ; copie précédente restée après un réalignement dite dans le bilan. Réglé ensuite par le chantier
+  retraits-async (2026-10-16, relu et approuvé) : `removeStationData`, `pruneUndesignatedContents` et `reduceToScope`
+  attendent leurs reprises de façon asynchrone (`sync.join`, premier démarrage du point, état réduit servi) ; essai
+  `tests/integration/sync-station-retraits-asynchrones.test.ts` (rouge avant : aucune attente avec battement, ≈ 1,1 s de
+  blocage ; vert après) et essai d'ordre de l'état réduit (`sync-point-etat-retrait.test.ts`). Les reprises de N contenus
+  verrouillés coûtent toujours du temps, sans geler le fil. Reste synchrone : `recoverRealignResidues` (`rmWithRetry`,
+  `renameSyncWithRetry`), à l'ouverture d'un espace (crochet synchrone `onSessionOpen`) et au démarrage — le rendre
+  asynchrone toucherait le contrat des crochets de modules (chantier à part).
 - `LOCKED` classe encore EPERM, EACCES et ENOTEMPTY comme verrous (nécessaire pour les vrais verrous Windows) : un dossier
   choisi qui paraît vide peut encore afficher le message « antivirus » (hypothèse d'un effacement en attente, non vérifiée).
 

@@ -8,13 +8,15 @@
  * l'attribut lecture seule ; l'erreur du `finally` remplaçait alors l'état du lecteur (jamais « disponible ») ou la table
  * lue (« Erreur interne inattendue »). Panne injectée à la frontière du système de fichiers (`libcxx` : refus EPERM tant
  * que le dossier contient un fichier sans droit d'écriture ; `remaining` : refus passagers, sur `rmSync` comme sur `rm`).
+ * Rejoué par la recette Windows sous le Node d'Electron (montage `tests/setup-rejeu-electron.ts`) : l'imitation `libcxx`
+ * y double le vrai refus de `rmSync`, et ses deux essais (témoin, lecture) éprouvent le retrait réel des fichiers en 0o400.
  *
  * Lecteur Access FACULTATIF : même règle que tests/integration/imports-access.test.ts
  * (docs/formats/COMPOSANTS_FACULTATIFS.md). Composant non préparé sur ce poste (`component.json` absent de PROJECT_OS_ACCESS_DIR, sinon de build/access) : chaque
  * essai s'ignore avec motif, jamais compté comme réussi ; PROJECT_OS_REQUIRE_ACCESS=1 fait de cette absence un échec.
  * Préparé, il est toujours éprouvé (composant réel et Java 21) : altéré, ou sans Java 21 sur le poste, `beforeAll` échoue.
  */
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type TestContext } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi, type TestContext } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -48,6 +50,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { accessStatus, readAccess } from '../../src/backend/modules/imports/access';
+import { removeTreeSync } from '../../src/backend/util/files';
 import { PosError } from '../../src/core/contracts/errors';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -76,11 +79,16 @@ beforeAll(async () => {
 }, 120_000);
 // Contrôle du composant d'abord : un essai ignoré ne touche ni au temporaire ni à un espace.
 beforeEach((context) => requireAccessComponent(context));
-beforeEach(async () => {
+/**
+ * Dossiers laissés par la panne injectée (fichiers en 0o400) : retirés sans `rmSync`, qui les refuserait sous le Node
+ * d'Electron (Windows, rejeu de la recette ; vu sous Linux avec l'imitation de ce `rmSync`).
+ */
+const removeLeftovers = () => { for (const name of left(/^project-os-access-/)) removeTreeSync(join(tmpdir(), name)); };
+beforeEach(() => {
   Object.assign(fault, { remaining: 0, calls: 0, libcxx: 0, pattern: /project-os-access-/ });
-  const { rmSync } = await vi.importActual<typeof import('node:fs')>('node:fs');
-  for (const name of left(/^project-os-access-/)) rmSync(join(tmpdir(), name), { recursive: true, force: true });
+  removeLeftovers();
 });
+afterAll(removeLeftovers);
 
 describe('lecteur Access : témoin', () => {
   it('rmSync du processus principal sous Windows imité : lecteur disponible, sans avertissement, rien ne reste', async () => {
