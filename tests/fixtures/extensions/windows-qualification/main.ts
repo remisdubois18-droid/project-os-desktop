@@ -17,10 +17,13 @@ const input = dirname(configPath); const root = dirname(input); const work = joi
 // des codes fermés y figurent : jamais un chemin, un jeton, une donnée ni le texte libre d'une exception.
 function safeError(error: unknown): string {
   if (error instanceof z.ZodError) return 'ZOD:' + error.issues.slice(0, 5).map((i) => `${i.path.join('.')}/${i.code}`).join(',').replace(/[^A-Za-z0-9_./,-]/g, '_').slice(0, 120);
-  const e = (error ?? {}) as { name?: unknown; code?: unknown; message?: unknown; syscall?: unknown };
+  const e = (error ?? {}) as { name?: unknown; code?: unknown; message?: unknown; syscall?: unknown; x4Step?: unknown; details?: unknown };
   const word = (v: unknown, re: RegExp) => (typeof v === 'string' && re.test(v) ? v : null);
-  return [word(e.name, /^[A-Za-z]{1,40}$/), word(e.code, /^[A-Z][A-Z0-9_]{1,40}$/), word(e.syscall, /^[a-z_]{1,20}$/), word(e.message, /^[A-Z][A-Z0-9_]{2,63}$/)]
-    .filter((v): v is string => v !== null).join('/') || 'UNKNOWN';
+  // Clés seulement des détails d'une PosError (jamais leurs valeurs), et étape fermée posée par cases.ts.
+  const detailKeys = e.details && typeof e.details === 'object' ? Object.keys(e.details).filter((k) => /^[A-Za-z]{1,30}$/.test(k)).slice(0, 6).join('+') : '';
+  return [word(e.name, /^[A-Za-z]{1,40}$/), word(e.code, /^[A-Z][A-Z0-9_]{1,40}$/), word(e.syscall, /^[a-z_]{1,20}$/), word(e.message, /^[A-Z][A-Z0-9_]{2,63}$/),
+    word(e.x4Step, /^[A-Z][A-Z0-9_]{1,40}$/) && `@${String(e.x4Step)}`, detailKeys && `details:${detailKeys}`]
+    .filter((v): v is string => typeof v === 'string' && v.length > 0).join('/') || 'UNKNOWN';
 }
 function trace(line: string): void {
   try { appendFileSync(join(work, 'progress.txt'), line.slice(0, 160) + '\n'); } catch { /* le suivi ne doit jamais changer le résultat */ }
