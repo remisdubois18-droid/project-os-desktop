@@ -25,6 +25,7 @@
  * de session — chaque appel est routé vers le coffre courant.
  */
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, realpathSync } from 'node:fs';
+import { hardenFile, stationAclNotices } from '../util/acl';
 import { readBoundedFile } from '../util/bounded-file';
 import { writePrivateFileDurable } from '../util/files';
 import { sha256 } from '../util/hash';
@@ -201,9 +202,12 @@ export class AppVaultSecretStore implements SecretStore {
   private cache: { digest: string; payload: VaultPayload } | null = null;
   /** Horloge milliseconde de la temporisation (injectable en essai ; horloge réelle par défaut). */
   private readonly now: () => number;
+  /** Appelé après chaque écriture réussie du fichier (re-durcissement NTFS d'un coffre hors des réglages). */
+  private readonly afterWrite: ((file: string) => void) | null;
 
-  constructor(readonly file: string, opts?: { now?: () => number }) {
+  constructor(readonly file: string, opts?: { now?: () => number; afterWrite?: (file: string) => void }) {
     this.now = opts?.now ?? (() => Date.now());
+    this.afterWrite = opts?.afterWrite ?? null;
   }
 
   /** Le fichier du coffre existe-t-il (déclaré ou créé puis disparu : `false`). */
@@ -358,6 +362,8 @@ export class AppVaultSecretStore implements SecretStore {
     writePrivateFileDurable(this.file, bytes);
     // Empreinte des octets écrits ; le contenu gardé n'est servi qu'après relecture du fichier et égalité des empreintes.
     this.cache = { digest: sha256(bytes), payload: structuredClone(payload) };
+    // Le renommage a remplacé le fichier par le temporaire, né dans le dossier du coffre avec les droits de ce dossier.
+    this.afterWrite?.(this.file);
   }
 
   /**
@@ -592,6 +598,10 @@ export class VaultManager {
   private appVault: AppVaultSecretStore | null = null;
   /** `vault.json` présent mais illisible au lancement : dit dans l'état du coffre, jamais une remise à zéro muette. */
   private configIssue: string | null = null;
+  /** Anomalie du dernier re-durcissement NTFS d'un coffre hors des réglages, après écriture (`rehardenExternalVault`). */
+  private vaultAclWarning: string | null = null;
+  /** Dernières lignes `[securite]` affichées pour ce re-durcissement (une même anomalie n'est pas répétée à chaque écriture). */
+  private vaultAclConsole = '';
 
   constructor(private readonly opts: VaultManagerOptions) {
     this.configFile = join(opts.settingsDir, VAULT_CONFIG_FILE);
@@ -615,8 +625,32 @@ export class VaultManager {
     return this.opts.clock === undefined ? Date.now() : this.opts.clock().getTime();
   }
 
+  /**
+   * Coffre applicatif au chemin donné. Hors du dossier des réglages (même règle que `hardenStationStorage` : dossier
+   * parent autre que `settingsDir`), il est **re-durci après chaque écriture** (création, secret posé ou retiré) :
+   * l'écriture durable passe par un temporaire créé dans le dossier du coffre puis renommé sur lui, et ce temporaire
+   * porte les droits de ce dossier (Administrateurs, Utilisateurs… selon l'emplacement choisi). Sans cela, l'ACL posée
+   * au démarrage était perdue dès la première écriture de la session (relecture croisée du 2026-10-16). Dans le
+   * dossier des réglages, l'héritage du dossier durci suffit.
+   */
   private newAppVault(path: string): AppVaultSecretStore {
-    return new AppVaultSecretStore(path, { now: () => this.nowMs() });
+    const external = resolve(dirname(path)) !== resolve(this.opts.settingsDir);
+    return new AppVaultSecretStore(path, { now: () => this.nowMs(), ...(external ? { afterWrite: (file: string) => this.rehardenExternalVault(file) } : {}) });
+  }
+
+  /**
+   * Re-durcissement NTFS d'un coffre hors des réglages après une écriture (`hardenFile` : sans effet hors Windows, jamais
+   * d'exception). Dit comme au démarrage (`stationAclNotices`) : ligne `[securite]` sur la console quand elle change,
+   * anomalie rendue par `vault.status` (bannière) jusqu'à une écriture suivante re-durcie sans anomalie. Coût sous
+   * Windows : une pose et une relecture `icacls` par écriture, à côté de la dérivation scrypt de l'écriture. Limite :
+   * entre le renommage et ce re-durcissement, le fichier porte les droits de son dossier ; son contenu reste chiffré.
+   */
+  private rehardenExternalVault(file: string): void {
+    const notices = stationAclNotices([{ path: file, ...hardenFile(file) }]);
+    const consoleText = notices.console.join('\n');
+    if (consoleText !== '' && consoleText !== this.vaultAclConsole) for (const line of notices.console) console.warn(line);
+    this.vaultAclConsole = consoleText;
+    this.vaultAclWarning = notices.warnings[0] ?? null;
   }
 
   private loadConfig(): VaultConfig {
@@ -698,6 +732,11 @@ export class VaultManager {
     } catch {
       legacyKeys = -1; // fichier historique illisible : même sentinelle que `plaintextKeys`.
     }
+    const storageWarnings = [
+      ...(this.opts.storageWarnings ?? []),
+      ...(this.vaultAclWarning === null || this.opts.storageWarnings?.includes(this.vaultAclWarning) ? [] : [this.vaultAclWarning]),
+      ...(this.configIssue === null ? [] : [this.configIssue]),
+    ];
     return {
       status,
       osKeyring: this.opts.osStore.available(),
@@ -706,9 +745,7 @@ export class VaultManager {
       riskAcceptedAt: this.config.risk?.acceptedAt ?? null,
       plaintextKeys,
       legacyKeys,
-      ...(this.opts.storageWarnings?.length || this.configIssue !== null
-        ? { storageWarnings: [...(this.opts.storageWarnings ?? []), ...(this.configIssue === null ? [] : [this.configIssue])] }
-        : {}),
+      ...(storageWarnings.length > 0 ? { storageWarnings } : {}),
     };
   }
 
@@ -785,6 +822,8 @@ export class VaultManager {
   forget(): VaultStatusInfo {
     this.observeAccountProtections();
     this.appVault = null;
+    this.vaultAclWarning = null;
+    this.vaultAclConsole = '';
     if (this.config.vault !== null) {
       this.config = { ...this.config, vault: null };
       this.saveConfig();
