@@ -28,6 +28,27 @@ function Invoke-RecipeGit([string[]]$GitArguments) {
   if ($LASTEXITCODE -ne 0) { throw "Git a échoué ($LASTEXITCODE) : $($GitArguments[0]). Recette arrêtée." }
   return $sortie
 }
+# État de la recette (titre du commit publié, message local), lu sur la dernière ligne du rapport et jamais déduit du seul
+# code de sortie (relecture components-suite du 2026-10-16) : un code 0 avec un composant facultatif non éprouvé sur ce poste
+# (lecteur Access sans JDK 21) donne « OK (non éprouvé : …) », jamais « OK » seul ; une dernière ligne non reconnue rend
+# l'état indéterminé. Le détail ne garde ni guillemet ni caractère de contrôle (argument de git sous Windows PowerShell 5.1).
+function Get-RecipeState([int]$CodeSortie, [string]$Rapport) {
+  $derniere = $null
+  if (Test-Path -LiteralPath $Rapport -PathType Leaf) {
+    $derniere = @(Get-Content -LiteralPath $Rapport -Encoding UTF8 | Where-Object { $_.Trim() }) | Select-Object -Last 1
+  }
+  if ($CodeSortie -ne 0) {
+    if ($derniere -like 'Vérification incomplète*') { return 'ÉCHEC (vérification incomplète)' }
+    return 'ÉCHEC'
+  }
+  if ($derniere -ceq 'Toutes les vérifications ont réussi.') { return 'OK' }
+  if ($derniere -cmatch '^Toutes les vérifications exécutées ont réussi\. Non éprouvé sur ce poste : (.+)\.$') {
+    $detail = ($Matches[1] -replace '[\x00-\x1F\x7F"]', '').Trim()
+    if ($detail.Length -gt 160) { $detail = $detail.Substring(0, 160) + '…' }
+    if ($detail) { return "OK (non éprouvé : $detail)" }
+  }
+  return 'INDÉTERMINÉ (code de sortie 0, dernière ligne du rapport non reconnue)'
+}
 Invoke-RecipeGit -GitArguments @('check-ref-format', '--branch', $Branche) | Out-Null
 if (Invoke-RecipeGit -GitArguments @('status', '--porcelain')) { throw 'Le clone contient des modifications : utilisez un clone réservé à la recette. Rien ne sera écrasé.' }
 Invoke-RecipeGit -GitArguments @('fetch', 'origin', $Branche) | Out-Null
@@ -38,7 +59,7 @@ Invoke-RecipeGit -GitArguments @('checkout', '--detach', $commit) | Out-Null
 # Le SHA attendu est également vérifié par le script réellement présent dans cette révision.
 & powershell -NoProfile -ExecutionPolicy Bypass -File scripts\windows\verifier-windows.ps1 -CompteJetable -RevisionAttendue $commit
 $code = $LASTEXITCODE
-if (-not $PublierRapport) { Write-Host "Rapport local : verification-windows.txt ; révision $commit."; exit $code }
+if (-not $PublierRapport) { Write-Host "Rapport local : verification-windows.txt ; révision $commit ; état : $(Get-RecipeState $code (Join-Path $racine 'verification-windows.txt'))."; exit $code }
 
 $date = Get-Date -Format 'yyyy-MM-dd-HHmmss'
 $dossier = Join-Path $env:TEMP ('pos-rapports-' + [guid]::NewGuid().ToString('N'))
@@ -54,7 +75,8 @@ try {
   Push-Location $dossier
   try {
     Invoke-RecipeGit -GitArguments @('add', '-A') | Out-Null
-    $etat = if ($code -eq 0) { 'OK' } else { 'ÉCHEC' }
+    # Lu sur la copie masquée, celle qui est publiée : le titre ne dit rien que le rapport publié ne dise.
+    $etat = Get-RecipeState $code $anonyme
     Invoke-RecipeGit -GitArguments @('-c', 'user.name=Recette Windows', '-c', 'user.email=recette-windows@invalid', 'commit', '-qm', "Recette Windows $date sur $commit : $etat") | Out-Null
     Invoke-RecipeGit -GitArguments @('push', 'origin', 'claude/recette-windows') | Out-Null
   } finally { Pop-Location }
