@@ -353,6 +353,21 @@ coordination seule (un commit par chantier) :
   Windows 11, décision 12B, jamais annoncé comme qualifié) — `scripts/qualification/formats/**`, `tests/formats-excel/**`
   ou leur équivalent Vitest. PR #10 : fermée le 2026-10-16 (dépassée, commentaire de motifs sur la PR, branche conservée) ; PR #12 : portage après `preuve-odb` (mêmes fichiers).
 
+### Chantiers de construction lancés le 2026-10-16 dans la nuit (base `2c1716a4`, coordination seule)
+
+Issus des fiches de conception `sync-documents` (UC-42, lot C5), tranches sans décision du propriétaire en attente ;
+même règle (arbres isolés, relecture hostile, intégration par la coordination, un commit par chantier). Moment A fait
+par la coordination : aucune branche non intégrée ne déclare ces fonctions (fiche `sync-documents` §1.4).
+- `sync-fichiers-hors-portee` (**sécurité**, UC42.point-synchronisation, K repris par COORD) : fichiers d'un projet non
+  lu servis dans l'état initial réduit (constat Q2 de la fiche) et dossiers de fichiers propres au poste servis (copies
+  d'échange des connecteurs, à vérifier) — `src/backend/modules/sync/{reduced,realign,station,scopes}.ts`,
+  `src/backend/sync-server/authority.ts` (états servis seulement), ajout additif au contrat
+  `src/backend/modules/types.ts` (seul ce chantier modifie ce contrat pendant sa durée), lignes de déclaration de
+  `src/backend/modules/{documents,imports,connectors}/index.ts`, essais nouveaux ;
+- `sync-finance-portefeuille` (UC18.charge-projet, UC21.charge-partagee, UC-42 ; E et F clos, repris par COORD) :
+  réplication de `finance_capacities` et `portfolio_capacities` — `src/backend/modules/finance/index.ts`,
+  `src/backend/modules/portfolio/index.ts`, essais nouveaux ; aucun fichier de `sync/**` ni de `sync-server/**`.
+
 ## Chevauchements connus
 
 Les preuves sont dans `audit-2026-09-27.md`. La colonne « Chemins ou fonctions » sert au contrôle automatique pour
