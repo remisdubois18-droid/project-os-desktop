@@ -50,6 +50,21 @@ const hold = `
   process.stdin.once('data', () => { lock.release(); process.exit(0); });
   process.stdin.resume();
 `;
+// Sémantique de rename sous Windows : libuv appelle MoveFileExW(MOVEFILE_REPLACE_EXISTING), qui laisse un répertoire
+// REMPLACER un fichier ordinaire là où POSIX répond ENOTDIR (constaté sur windows-2022, Node 24 / libuv 1.52). Émulée
+// dans l'enfant : Linux exerce ainsi le contrôle explicite de lock.ts. (Un fichier ouvert n'est pas remplacé par Windows ;
+// l'émulation ne le reproduit pas et n'est donc pas utilisée pour le fichier tenu ouvert.)
+const windowsRename = `
+  const fs = require('node:fs');
+  const rename = fs.renameSync;
+  fs.renameSync = (from, to) => {
+    try { if (!fs.lstatSync(to).isDirectory()) fs.unlinkSync(to); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+    return rename(from, to);
+  };
+  const { WorkspaceLock } = require(process.argv[1]);
+  try { WorkspaceLock.acquire(process.argv[2], 'moderne', 'maintenant').release(); console.log('ACQUIRED'); }
+  catch (e) { console.log(e.code + ' ' + (/ancienne version/.test(e.message) ? 'ANCIEN' : /incomplet ou illisible/.test(e.message) ? 'ILLISIBLE' : e.message)); }
+`;
 
 describe('ARCH-003 : publication et libération par génération', () => {
   it('ne reprend jamais le fichier vide d’une ancienne publication suspendue', () => {
@@ -169,5 +184,29 @@ describe('ARCH-003 : publication et libération par génération', () => {
     expect(readdirSync(path)).toEqual([winner]);
     const closed = once(a.child, 'exit'); a.child.stdin.write('release'); await closed;
     expect(existsSync(path)).toBe(false);
+  });
+});
+
+describe('ARCH-003 : renommage Windows qui remplace un fichier (MoveFileExW)', () => {
+  it.each([
+    ['verrou fichier d’une ancienne version, périmé', JSON.stringify({ pid: 2 ** 22 + 12345, host: hostname(), since: 'ancien', appVersion: 'avant-nonce' }), 'WORKSPACE_LOCKED ANCIEN'],
+    ['verrou fichier illisible', '{pas du json', 'WORKSPACE_LOCKED ILLISIBLE'],
+  ])('%s : conservé, jamais remplacé par le répertoire de verrou', async (_nom, contenu, attendu) => {
+    writeFileSync(path, contenu);
+    await start(windowsRename).waitFor(attendu);
+    expect(readFileSync(path, 'utf8')).toBe(contenu);
+    expect(readdirSync(dir).sort()).toEqual(['.project-os.lock', 'lock.cjs']); // aucun répertoire .pending laissé
+  });
+
+  it('chemin libre et verrou moderne orphelin : acquis puis libéré comme sous POSIX', async () => {
+    await start(windowsRename).waitFor('ACQUIRED');
+    expect(existsSync(path)).toBe(false);
+    const abandoned = WorkspaceLock.acquire(path, 'test', 'abandonné');
+    const token = readdirSync(path)[0]!;
+    const owner = JSON.parse(readFileSync(join(path, token), 'utf8'));
+    writeFileSync(join(path, token), JSON.stringify({ ...owner, pid: 2 ** 22 + 12345 }));
+    await start(windowsRename).waitFor('ACQUIRED');
+    expect(existsSync(path)).toBe(false);
+    abandoned.release(); // libération tardive : sans effet
   });
 });
