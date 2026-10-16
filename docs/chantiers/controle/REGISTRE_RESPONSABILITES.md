@@ -328,6 +328,23 @@ Adaptations bornées de fonctions existantes, faites par la coordination et tout
 - recette Windows (QA) : révision épinglée, compte jetable fiabilisé (`0fd4910a`, `0fdc2390`) ;
 - essais longs (K, M, N, O) : préparation groupée et délais propres (`1e8fbdb1`).
 
+### Chantiers parallèles lancés le 2026-10-16 au soir (coordination seule, agents en arbres isolés)
+
+Lancés à la demande du propriétaire (« lance le maximum de chantiers en parallèle quand c'est possible »), base
+`b50cb240`, périmètres de fichiers disjoints ; chaque patch est relu par un relecteur hostile, puis intégré par la
+coordination seule (un commit par chantier) :
+- `rejeu-electron` (TECH.retrait-lecture-seule, COORD) : montage d'essais propre au rejeu sous le Node d'Electron,
+  étape « Read-only removals under Electron's Node » de `recette-windows.yml`, essais Access/B1/M3/B3 du rejeu, section
+  du rejeu de `CORR-WIN-RETRAITS.md` ;
+- `retraits-async` (TECH.retrait-lecture-seule, COORD) : `src/backend/modules/sync/station.ts` (`removeStationData`,
+  `pruneUndesignatedContents`) et leurs appels ;
+- `statut-uc` (COORD) : lignes UC du tableau « Cas d'usage » de `docs/STATUS.md` seulement ;
+- `protocole-recette-humaine` (COORD, CH-V) : `docs/VERIFICATION_WINDOWS.md`, `docs/VERIFICATION_WINDOWS_CHECKLIST.md`,
+  `docs/VERIFICATION_DEUX_PC.md` ;
+- `preuve-odb` (FMT ODB, repris par COORD) : préparation du composant ODB d'essai, `tests/fixtures/imports/odb/**`,
+  `docs/formats/ODB.md`, section ODB de `docs/formats/COMPOSANTS_FACULTATIFS.md`, `docs/chantiers/CORR-ODB.md` ;
+- `inventaire-ignores` et `tri-candidats-codex` (PR #10 à #14) : lecture seule, aucun fichier du dépôt.
+
 ## Chevauchements connus
 
 Les preuves sont dans `audit-2026-09-27.md`. La colonne « Chemins ou fonctions » sert au contrôle automatique pour
