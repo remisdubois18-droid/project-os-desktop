@@ -129,7 +129,8 @@ function aclHardenPointDir(session: WorkspaceSession, directory: string): void {
       session.record({ projectId: null, entityKind: 'workspace', entityId: session.info.id, action, data: { summary: aclStatusMessage(directory, status), path: directory } }),
     );
   } catch {
-    // Espace fermé entre-temps : le durcissement est fait, l'événement sera redit au prochain passage.
+    // Espace fermé entre-temps : le durcissement est fait, mais l'événement est perdu. L'anomalie est déjà tenue pour
+    // dite (`aclJournalAction`) : elle n'est redite qu'au processus suivant, si elle subsiste (limite écrite dans SEC102).
   }
 }
 

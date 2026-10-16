@@ -41,21 +41,26 @@
  * déjà des ACE **explicites** SY, BA et compte courant, sans ACE héritée — compatible avec la première hypothèse ;
  * le mécanisme de cette création n'est pas établi. La DACL est donc relue (`icacls /save`, SDDL, indépendante de
  * la langue du poste) : toute attribution à un autre principal que le compte courant et SYSTEM est retirée
- * (`/remove`, propagé par NTFS à la descendance —
- * hypothèse tirée de la documentation d'`icacls`, non encore observée sous Windows), puis, si un `/remove` a été
- * lancé, la DACL est relue une seconde fois (sans `/remove`, elle n'a pas changé : la première relecture vaut).
+ * (`/remove:g`, attributions seulement, propagé par NTFS à la descendance —
+ * hypothèse tirée de la documentation d'`icacls`, non encore observée sous Windows), puis, si un `/remove:g` a été
+ * lancé, la DACL est relue une seconde fois (sans retrait, elle n'a pas changé : la première relecture vaut).
  * Tout principal désignable (SID littéral ou alias universel) est retiré **avant** qu'un échec ne soit rendu.
+ * Un **refus** explicite (ACE de type `D`) n'ouvre d'accès à personne : celui d'un autre principal n'est ni retiré
+ * ni cité (le retirer pourrait rouvrir un accès) ; celui du compte courant ou de SYSTEM rend la DACL non conforme
+ * (relecture croisée du 2026-10-16). Le compte courant peut être écrit par un alias universel : `SY` quand le
+ * processus tourne sous SYSTEM (service du point), `LS`/`NS` sous Service local / réseau.
  * Les principaux retirés sont rendus dans le statut (`removed`) et cités par `aclStatusMessage` ; les appelants
  * les journalisent (`security.acl.hardened` ou `failed` — un échec déjà dit dans le processus est redit quand il
  * s'accompagne d'un nouveau retrait, `aclJournalAction`) ou, pour les réglages du poste, les affichent
  * `[securite]` sur la console (`stationAclNotices`, le poste n'ayant pas de journal). Limite : un retrait fait
  * lors d'une ouverture qui échoue ensuite, ou sur un dossier de point dont l'espace s'est fermé entre-temps,
  * n'est pas journalisé. Un reliquat qui résiste (alias relatif au poste ou au domaine, sans SID connu ici ;
- * refus d'`icacls`) est un **échec dit** (`failed`), pas un durcissement annoncé ; si la relecture elle-même est
- * impossible, la pose est rendue `applied` avec `unverified` (aucun échec inventé, aucune conformité affirmée) et
- * le marqueur reste `v: 1`.
+ * refus d'`icacls`) est un **échec dit** (`failed`), pas un durcissement annoncé ; une erreur d'`icacls` pendant
+ * un retrait sur un dossier l'est aussi, même quand la racine relue est propre (la descendance n'est pas prouvée) ;
+ * si la relecture elle-même est impossible, la pose est rendue `applied` avec `unverified` (aucun échec inventé,
+ * aucune conformité affirmée) et le marqueur reste `v: 1`.
  * Le compte courant et SYSTEM ne sont jamais retirés. Coût : un `icacls /save` de plus par pose sur un poste
- * conforme ; un `/remove` par principal désignable et une seconde relecture seulement s'il y en a.
+ * conforme ; un `/remove:g` par principal désignable et une seconde relecture seulement s'il y en a.
  *
  * Messages d'`icacls` : un outil Windows dont la sortie est redirigée l'écrit en général dans la page de codes de
  * sa console (la page OEM du poste : 850 sur un poste français), pas en UTF-8 — hypothèse non encore observée pour
@@ -325,14 +330,21 @@ export function readAclMarker(directory: string): AclMarker | null {
  * quand la DACL finale a été relue et trouvée conforme, `v: 1` quand elle n'a pas pu être relue.
  */
 function writeAclMarker(directory: string, sid: string, v: AclMarker['v']): void {
+  const file = join(directory, ACL_MARKER_FILE);
+  const tmp = `${file}.tmp-${process.pid}`;
   try {
-    const file = join(directory, ACL_MARKER_FILE);
-    const tmp = `${file}.tmp-${process.pid}`;
     const marker: AclMarker = { v, directory: resolve(directory), sid, at: new Date().toISOString() };
     writeFileSync(tmp, `${JSON.stringify(marker, null, 2)}\n`, 'utf8');
     renameSync(tmp, file);
   } catch {
-    /* marqueur non posé : le prochain passage redurcira, rien n'est perdu */
+    // Marqueur non posé : le prochain passage redurcira, rien n'est perdu. Le temporaire (SID et chemin du poste) ne
+    // reste pas : il serait emporté par les archives de point et compté comme contenu d'un dossier « vide »
+    // (relecture croisée du 2026-10-16).
+    try {
+      rmSync(tmp, { force: true });
+    } catch {
+      /* temporaire resté : retiré au prochain passage réussi, qui le réécrit puis le renomme */
+    }
   }
 }
 
@@ -474,21 +486,43 @@ export function trusteeSid(trustee: string): string | null {
   return SDDL_UNIVERSAL_ALIASES[trustee.toUpperCase()]?.[0] ?? null;
 }
 
+/** Vrai pour SYSTEM, par alias (`SY`) ou par SID. */
+const isSystemTrustee = (trustee: string) => trustee.toUpperCase() === 'SY' || trustee === SYSTEM_SID;
+
 /**
- * Vrai si le principal de la SDDL **peut** désigner le compte courant : son SID littéral, ou l'alias `LA`/`LG`
- * quand le SID du compte est celui d'un compte de RID 500/501. Pris seul, ce test ne distingue pas l'administrateur
- * local (`LA`) d'un compte de **domaine** de RID 500 : `foreignTrustees` lève l'ambiguïté avec le reste de la DACL.
+ * Vrai si le principal de la SDDL désigne **exactement** ce SID : le SID en toutes lettres, l'alias universel qui
+ * le désigne (`LS` = Service local `S-1-5-19`, `NS` = Service réseau `S-1-5-20`…), ou `SY` pour SYSTEM. La SDDL
+ * écrit ces comptes par leur alias (`SY` relevé dans toutes les SDDL de la recette hébergée) : un processus lancé
+ * sous SYSTEM (compte par défaut du service WinSW du point, `deploy/point/windows/project-os-point.xml`) voit donc
+ * le compte courant écrit `SY` (relecture croisée du 2026-10-16 ; déduit et rejoué sur le faux poste des essais,
+ * aucun service sous SYSTEM dans la recette Windows).
+ */
+function designatesSid(trustee: string, sid: string): boolean {
+  const u = sid.toUpperCase();
+  if (trustee.toUpperCase() === u) return true;
+  if (isSystemTrustee(trustee)) return u === SYSTEM_SID;
+  return trusteeSid(trustee)?.toUpperCase() === u;
+}
+
+/**
+ * Vrai si le principal de la SDDL **peut** désigner le compte courant : son SID littéral, l'alias universel de ce SID
+ * (`SY` quand le compte courant est SYSTEM, `LS`/`NS` pour Service local / réseau), ou l'alias `LA`/`LG` quand le SID
+ * du compte est celui d'un compte de RID 500/501. Pris seul, ce test ne distingue pas l'administrateur local (`LA`)
+ * d'un compte de **domaine** de RID 500 : `foreignTrustees` lève l'ambiguïté avec le reste de la DACL.
  */
 export function isCurrentUserTrustee(trustee: string, userSid: string): boolean {
-  const t = trustee.toUpperCase();
+  if (designatesSid(trustee, userSid)) return true;
   const u = userSid.toUpperCase();
-  if (t === u) return true;
-  const rid = RELATIVE_ACCOUNT_RIDS[t];
+  const rid = RELATIVE_ACCOUNT_RIDS[trustee.toUpperCase()];
   return rid !== undefined && u.startsWith('S-1-5-21-') && u.endsWith(`-${rid}`);
 }
 
-/** Vrai pour SYSTEM, par alias (`SY`) ou par SID. */
-const isSystemTrustee = (trustee: string) => trustee.toUpperCase() === 'SY' || trustee === SYSTEM_SID;
+/**
+ * Types d'ACE de **refus** d'une DACL en SDDL (`D` ; `OD` objet ; `XD` conditionnel) : ils n'ouvrent d'accès à
+ * personne. Tout autre type est tenu pour une attribution (choix prudent : un type inconnu compte comme un accès).
+ */
+const DENY_ACE_TYPES: ReadonlySet<string> = new Set(['D', 'OD', 'XD']);
+const isDenyAce = (entry: DaclEntry) => DENY_ACE_TYPES.has(entry.type.toUpperCase());
 
 /**
  * Prédicat « ce principal est le compte courant » pour une DACL donnée. Windows écrit un même SID toujours de la
@@ -496,40 +530,68 @@ const isSystemTrustee = (trustee: string) => trustee.toUpperCase() === 'SY' || t
  * désigne `LA`/`LG` (cas d'un compte de domaine de RID 500 sur un poste membre : `LA` y est l'administrateur
  * local, un autre compte) — l'alias est alors étranger. Constaté : un compte local de RID 500 est écrit `LA`
  * (recette hébergée du 2026-10-15). Hypothèse : un compte de domaine de RID 500 est écrit en SID littéral sur
- * un poste membre (non observé, aucun tel compte sur la machine de recette).
+ * un poste membre (non observé, aucun tel compte sur la machine de recette). Un alias **universel** (`SY`, `LS`,
+ * `NS`…) désigne un SID fixe : il n'a pas cette ambiguïté.
  */
 function currentUserMatcher(entries: readonly DaclEntry[], userSid: string): (trustee: string) => boolean {
   const literal = entries.some((e) => e.trustee.toUpperCase() === userSid.toUpperCase());
-  return (trustee) => (literal ? trustee.toUpperCase() === userSid.toUpperCase() : isCurrentUserTrustee(trustee, userSid));
+  return (trustee) => (literal ? designatesSid(trustee, userSid) : isCurrentUserTrustee(trustee, userSid));
 }
 
 /**
- * Principaux de la DACL autres que le compte courant et SYSTEM, dans l'ordre de la SDDL, sans doublon :
- * ce que le durcissement (« compte courant + SYSTEM, seulement ») ne doit jamais laisser.
+ * Principaux **autorisés** de la DACL autres que le compte courant et SYSTEM, dans l'ordre de la SDDL, sans doublon :
+ * ce que le durcissement (« accès au compte courant et à SYSTEM, seulement ») ne doit jamais laisser. Une ACE de
+ * **refus** n'ouvre d'accès à personne : son principal n'est pas étranger pour autant, et le refus n'est jamais retiré
+ * (relecture croisée du 2026-10-16). Un refus ne peut que restreindre : le garder est le choix le plus prudent. Ce
+ * qu'il protège réellement : un membre du groupe refusé qui garderait sur la racine une attribution impossible à
+ * retirer (alias relatif au domaine, `DA`…) — le refus explicite passe avant l'attribution explicite dans l'ordre
+ * canonique. Il ne limite pas, en revanche, l'attribution explicite d'un enfant (les ACE explicites de l'enfant passent
+ * avant les refus hérités).
  */
 export function foreignTrustees(entries: readonly DaclEntry[], userSid: string): string[] {
   const isUser = currentUserMatcher(entries, userSid);
   const out: string[] = [];
-  for (const { trustee } of entries) {
-    if (isSystemTrustee(trustee) || isUser(trustee)) continue;
+  for (const entry of entries) {
+    const { trustee } = entry;
+    if (isDenyAce(entry) || isSystemTrustee(trustee) || isUser(trustee)) continue;
     if (!out.includes(trustee)) out.push(trustee);
   }
   return out;
 }
 
-/**
- * Vrai si la DACL est celle du durcissement : héritage bloqué, aucun principal étranger, le compte courant et
- * SYSTEM tous deux autorisés. Sert à la relecture unique d'un dossier au marqueur `v: 1`.
- */
-export function isHardenedDacl(dacl: ParsedDacl, userSid: string): boolean {
+/** Ce qui manque à une DACL pour être celle du durcissement ; vide quand elle l'est (`isHardenedDacl`). */
+function hardeningGaps(dacl: ParsedDacl, userSid: string): string[] {
   const isUser = currentUserMatcher(dacl.entries, userSid);
   const allowed = dacl.entries.filter((e) => e.type === 'A');
-  return (
-    dacl.protected &&
-    foreignTrustees(dacl.entries, userSid).length === 0 &&
-    allowed.some((e) => isUser(e.trustee)) &&
-    allowed.some((e) => isSystemTrustee(e.trustee))
-  );
+  const denied = dacl.entries.filter(isDenyAce);
+  return [
+    ...(dacl.protected ? [] : ['héritage du dossier parent non bloqué']),
+    ...(foreignTrustees(dacl.entries, userSid).length === 0 ? [] : ['accès ouvert à un autre principal']),
+    ...(allowed.some((e) => isUser(e.trustee)) ? [] : ['compte courant sans attribution']),
+    ...(allowed.some((e) => isSystemTrustee(e.trustee)) ? [] : ['SYSTEM sans attribution']),
+    ...(denied.some((e) => isUser(e.trustee)) ? ['refus explicite pour le compte courant'] : []),
+    ...(denied.some((e) => isSystemTrustee(e.trustee)) ? ['refus explicite pour SYSTEM'] : []),
+    ...(denied.some((e) => EVERYONE_GROUPS.has(e.trustee.toUpperCase())) ? ['refus explicite pour un groupe qui contient le compte courant et SYSTEM (Tout le monde ou Utilisateurs authentifiés)'] : []),
+  ];
+}
+
+/**
+ * Groupes qui contiennent forcément le compte courant ET SYSTEM : Tout le monde (`WD`, S-1-1-0), Utilisateurs
+ * authentifiés (`AU`, S-1-5-11). Un refus pour l'un d'eux prive l'un et l'autre (antivirus, clichés instantanés,
+ * service) : DACL non conforme, comme un refus écrit pour eux (relecture du correctif du 2026-10-16).
+ */
+const EVERYONE_GROUPS = new Set(['WD', 'S-1-1-0', 'AU', 'S-1-5-11']);
+
+/**
+ * Vrai si la DACL est celle du durcissement : héritage bloqué, aucun principal étranger autorisé, le compte courant
+ * et SYSTEM tous deux autorisés et **aucun refus** explicite pour l'un ou l'autre, ni pour un groupe qui contient
+ * forcément les deux (`EVERYONE_GROUPS` ; un refus survit à `/grant:r` : la DACL n'est alors pas « pleins droits au
+ * compte courant et à SYSTEM »). Sert à la relecture unique d'un dossier au marqueur `v: 1` et à la relecture après la
+ * pose. Un refus pour un **autre** principal (Invités, Utilisateurs…) n'est ni retiré ni vérifié ici : il n'ouvre
+ * d'accès à personne ; un refus pour un groupe qui ne contient que le compte courant (Utilisateurs) n'est pas vérifié.
+ */
+export function isHardenedDacl(dacl: ParsedDacl, userSid: string): boolean {
+  return hardeningGaps(dacl, userSid).length === 0;
 }
 
 /** DACL réelle d'un chemin, lue par `icacls /save` (UTF-16LE, ligne 2 = SDDL) ; `null` si la lecture échoue. */
@@ -554,15 +616,22 @@ function readDacl(path: string): ParsedDacl | null {
 
 /* ------------------------------------------------------------------ exécution d'icacls */
 
-/** Chemins dont un statut a déjà été rendu dans ce processus (`repeat` au second passage). */
+/**
+ * Anomalies (genre + chemin) déjà **dites** dans ce processus (`repeat` au passage suivant). Une anomalie est tenue
+ * pour dite quand `aclJournalAction` rend son action à journaliser, non quand elle est calculée : un échec relevé
+ * pendant une ouverture qui échoue ensuite (avant la journalisation) est redit à l'ouverture suivante (relecture
+ * croisée du 2026-10-16).
+ */
 const seen = new Set<string>();
+/** Clé de `seen` de chaque statut d'anomalie rendu par `report` (le même objet revient à `aclJournalAction`). */
+const reportKeys = new WeakMap<AclStatus, string>();
 
 function report(path: string, status: AclStatus): AclStatus {
   if (status.kind === 'applied' || status.kind === 'skipped') return status;
   const key = `${status.kind}${resolve(path)}`;
-  const repeat = seen.has(key);
-  seen.add(key);
-  return { ...status, repeat };
+  const out: AclStatus = { ...status, repeat: seen.has(key) };
+  reportKeys.set(out, key);
+  return out;
 }
 
 /**
@@ -582,38 +651,42 @@ interface Pose {
 function runIcacls(path: string, sid: string, dir: boolean): Pose {
   const grant = dir ? `${sid}:(OI)(CI)F` : `${sid}:F`;
   const grantSystem = dir ? `${SYSTEM_SID}:(OI)(CI)F` : `${SYSTEM_SID}:F`;
-  const applied = icacls([path, '/inheritance:r', '/grant:r', `*${grant}`, `*${grantSystem}`]);
-  return applied.kind === 'applied' ? retireForeignTrustees(path, sid) : { status: applied, conform: false };
+  // Processus lancé sous SYSTEM (service du point) : le compte courant EST SYSTEM, une seule attribution.
+  const grants = sid.toUpperCase() === SYSTEM_SID ? [`*${grantSystem}`] : [`*${grant}`, `*${grantSystem}`];
+  const applied = icacls([path, '/inheritance:r', '/grant:r', ...grants]);
+  return applied.kind === 'applied' ? retireForeignTrustees(path, sid, dir) : { status: applied, conform: false };
 }
 
 /**
  * DACL relue sans principal étranger : `applied` seulement si elle est conforme (`isHardenedDacl` : héritage bloqué,
- * compte courant et SYSTEM attribués). Relue mais non conforme : `failed` dit — jamais « droits durcis » annoncés pour
- * une DACL connue non conforme (relecture indépendante du 2026-10-16, acl-suite-2).
+ * compte courant et SYSTEM attribués, aucun refus pour l'un ou l'autre). Relue mais non conforme : `failed` dit —
+ * jamais « droits durcis » annoncés pour une DACL connue non conforme (relecture indépendante du 2026-10-16, acl-suite-2).
  */
 function conformOrFailed(dacl: ParsedDacl, sid: string, trace: { removed?: string[] }): Pose {
-  if (isHardenedDacl(dacl, sid)) return { status: { kind: 'applied', ...trace }, conform: true };
-  const missing = [
-    ...(dacl.protected ? [] : ['héritage du dossier parent non bloqué']),
-    ...(dacl.entries.some((e) => e.type === 'A' && currentUserMatcher(dacl.entries, sid)(e.trustee)) ? [] : ['compte courant sans attribution']),
-    ...(dacl.entries.some((e) => e.type === 'A' && isSystemTrustee(e.trustee)) ? [] : ['SYSTEM sans attribution']),
-  ];
+  const gaps = hardeningGaps(dacl, sid);
+  if (gaps.length === 0) return { status: { kind: 'applied', ...trace }, conform: true };
   return {
-    status: { kind: 'failed', reason: `droits posés mais DACL relue non conforme (${missing.join(', ') || 'forme inattendue'}) — à vérifier dans l’onglet Sécurité des propriétés`, ...trace },
+    status: { kind: 'failed', reason: `droits posés mais DACL relue non conforme (${gaps.join(', ')}) — à vérifier dans l’onglet Sécurité des propriétés`, ...trace },
     conform: false,
   };
 }
 
+/** Cause `icacls` d'un échec, entre parenthèses ; les raisons propres à `icacls()` le nomment déjà (pas de « icacls : icacls… »). */
+const icaclsCause = (toolError: string | null) => (toolError ? (toolError.startsWith('icacls') ? ` (${toolError})` : ` (icacls : ${toolError})`) : '');
+
 /**
  * Relit la DACL posée et retire toute attribution à un autre principal que le compte courant et SYSTEM
- * (voir l'en-tête : `/inheritance:r` + `/grant:r` ne l'assurent pas à eux seuls), puis — si un `/remove` a été
+ * (voir l'en-tête : `/inheritance:r` + `/grant:r` ne l'assurent pas à eux seuls), puis — si un `/remove:g` a été
  * lancé — relit pour confirmer (sans retrait tenté, la DACL n'a pas changé : la première relecture vaut).
+ * `/remove:g` ne retire que les **attributions** du principal : un refus explicite reste (voir `foreignTrustees`).
  * Tout principal désignable est retiré, même quand un autre résiste : l'échec éventuel porte sur ce qui reste
  * réellement. Rend `applied` si aucun principal étranger ne reste, avec `unverified` si la DACL finale n'a pas pu
  * être relue (état inconnu : pas d'échec inventé, pas de conformité affirmée) ; `failed` si un principal étranger
- * subsiste. Les principaux retirés sont rendus dans `removed`.
+ * subsiste, ou — pour un **dossier** — si `icacls` a signalé une erreur pendant un retrait alors que la racine relue
+ * est propre (la relecture ne voit que la racine : la propagation à la descendance n'est pas établie). Les principaux
+ * retirés sont rendus dans `removed`.
  */
-function retireForeignTrustees(path: string, sid: string): Pose {
+function retireForeignTrustees(path: string, sid: string, dir: boolean): Pose {
   const before = readDacl(path);
   if (!before) return { status: { kind: 'applied', unverified: true }, conform: false };
   const foreign = foreignTrustees(before.entries, sid);
@@ -630,22 +703,34 @@ function retireForeignTrustees(path: string, sid: string): Pose {
       continue;
     }
     attempted = true;
-    const removal = icacls([path, '/remove', `*${other}`]);
+    const removal = icacls([path, '/remove:g', `*${other}`]);
     if (removal.kind !== 'applied') {
       kept.push(trustee);
       toolError ??= 'reason' in removal ? removal.reason : removal.kind;
     }
   }
-  // Seconde relecture, seulement après un `/remove` : elle fait foi. Illisible : on s'en tient aux codes de retour d'icacls.
+  // Seconde relecture, seulement après un `/remove:g` : elle fait foi. Illisible : on s'en tient aux codes de retour d'icacls.
   const after = attempted ? readDacl(path) : before;
   const left = after ? foreignTrustees(after.entries, sid) : kept;
   const removed = foreign.filter((t) => !left.includes(t));
   const trace = removed.length > 0 ? { removed } : {};
+  const cause = icaclsCause(toolError);
   if (left.length === 0) {
-    return after ? conformOrFailed(after, sid, trace) : { status: { kind: 'applied', ...trace, unverified: true }, conform: false };
+    if (!after) return { status: { kind: 'applied', ...trace, unverified: true }, conform: false };
+    const verdict = conformOrFailed(after, sid, trace);
+    // Erreur d'icacls (refus sur un descendant, délai dépassé pendant la propagation…) alors que la racine relue est
+    // propre : la descendance n'est pas prouvée. Échec dit, aucun marqueur — le passage suivant refait la pose et la
+    // propagation (relecture croisée du 2026-10-16). Un fichier n'a pas de descendance : sa relecture fait foi.
+    if (toolError === null || !dir || verdict.status.kind !== 'applied') return verdict;
+    return {
+      status: {
+        kind: 'failed',
+        reason: `icacls a signalé une erreur pendant le retrait d’un accès${cause} alors que la DACL relue du dossier n’en garde plus : l’effet sur son contenu n’est pas établi — nouvelle pose au prochain passage, à vérifier dans l’onglet Sécurité des propriétés`,
+        ...trace,
+      },
+      conform: false,
+    };
   }
-  // Les raisons propres à `icacls()` le nomment déjà (« icacls a retourné le code 5 ») : pas de « icacls : icacls… ».
-  const cause = toolError ? (toolError.startsWith('icacls') ? ` (${toolError})` : ` (icacls : ${toolError})`) : '';
   return {
     status: {
       kind: 'failed',
@@ -837,11 +922,15 @@ export function aclStatusMessage(path: string, status: AclStatus): string {
  * Action de journal pour un statut, ou `null` (déjà durci, ou anomalie déjà dite dans ce
  * processus) : `security.acl.*`, même convention que `security.vault.*` (CH-87). Une anomalie déjà dite est
  * journalisée de nouveau quand ce passage a retiré un accès (attribution rajoutée entre deux ouvertures) : le
- * retrait, lui, est neuf.
+ * retrait, lui, est neuf. L'appelant journalise l'action rendue : l'anomalie (statut rendu par `hardenDirectory` ou
+ * `hardenFile`) est tenue pour dite à cet appel — jamais avant (voir `seen`). Limite : si l'écriture de l'événement
+ * échoue ensuite, l'anomalie n'est redite qu'au processus suivant.
  */
 export function aclJournalAction(status: AclStatus): 'security.acl.hardened' | 'security.acl.unsupported' | 'security.acl.failed' | null {
   const removedNow = status.kind === 'failed' && (status.removed?.length ?? 0) > 0;
   if ('repeat' in status && status.repeat === true && !removedNow) return null;
+  const key = reportKeys.get(status);
+  if (key !== undefined) seen.add(key);
   switch (status.kind) {
     case 'applied':
       return 'security.acl.hardened';
