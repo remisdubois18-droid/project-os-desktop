@@ -75,6 +75,7 @@ import { readOdb } from './odb';
 import type { OdbResult } from '../../../core/imports/odb';
 import { typedCellDisplay, typedMappingDiagnostics, typedTableToCsv } from '../../../core/imports/typed-table';
 import { readBoundedFile } from '../../util/bounded-file';
+import { toErrorData } from '../../util/errors';
 import type { AccessComponentIdentity, OdbComponentIdentity, TypedImportDiagnostic } from '../../../core/contracts/api/imports';
 import { parseVCards, vcardTable } from '../../../core/imports/vcard';
 
@@ -1115,17 +1116,22 @@ export class ImportService {
 const isLeftover = (d: TypedImportDiagnostic): boolean => d.code === WORK_DIRECTORY_LEFT;
 
 /**
- * Refus (aperçu ou exécution) après une lecture dont le dossier de travail est resté : même règle que
- * `runInWorkDirectory` (util/files.ts) — une `PosError` garde son code et ses détails, son message suivi de
- * l'avertissement. Toute autre erreur est relancée telle quelle (la frontière de l'API la traduit : erreur SQLite
- * comprise), l'avertissement consigné au journal du poste : l'erreur d'origine n'est jamais masquée.
+ * Refus (aperçu ou exécution) après une lecture dont le dossier de travail est resté : même contrat que
+ * `runInWorkDirectory` (util/files.ts), aucun dossier n'est laissé sans avertissement montré à la personne. Une
+ * `PosError` garde son code et ses détails, son message suivi de l'avertissement. Toute autre erreur (SQLite, disque)
+ * passe par la traduction de la frontière de l'API (`toErrorData`, inchangée : `IMMUTABLE`, `CONFLICT` d'une valeur déjà
+ * utilisée, sinon `INTERNAL` « Erreur interne inattendue… » avec le seul code système en détail), message suivi de
+ * l'avertissement ; l'erreur d'origine en `cause`, que la frontière consigne au journal du poste pour `INTERNAL`.
+ * Relecture croisée du 2026-10-16 (vérifié avant correction par `app.call`) : l'avertissement n'allait alors que sur la
+ * console d'un poste sans journal, la personne ne voyait que « Erreur interne inattendue » et ignorait qu'une copie de
+ * sa base restait dans le dossier temporaire (tests/integration/imports-access-leftover-interne.test.ts).
  */
 function withLeftoverNotice(e: unknown, leftover: readonly TypedImportDiagnostic[]): unknown {
   if (!leftover.length) return e;
   const notice = leftover.map((d) => d.message).join(' ');
   if (PosError.is(e)) return new PosError(e.code, `${e.message} ${notice}`, e.details);
-  console.error(`[imports] ${notice}`);
-  return e;
+  const translated = toErrorData(e);
+  return Object.assign(new PosError(translated.code, `${translated.message} ${notice}`, translated.details), { cause: e });
 }
 
 /** Supprime un fichier ou un dossier (fichiers en lecture seule compris), sans lever d'erreur. */

@@ -21,7 +21,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
 import { open as openAsync, rename as renameAsync } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, resolve, sep } from 'node:path';
+import { basename, dirname, join, posix, resolve, sep, win32, type PlatformPath } from 'node:path';
 import { fsErrorMessage, formatBytesFr, isTransientFsError } from '../../../core/backup/errors';
 import { LONG_WORKSPACE_PATH, sqliteSystemCode } from '../../workspace/fs-failure';
 import { requireDataIntegrity, requiredFiles, requireFileInventory, type RequiredFile } from '../../workspace/integrity';
@@ -48,7 +48,7 @@ import type { Actor } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
 import { quoteIdent, SqliteDb, type Db } from '../../db/sqlite';
-import { removeWorkDirectory } from '../../util/files';
+import { removeWorkDirectory, WORK_DIRECTORY_REMOVAL_ATTEMPTS } from '../../util/files';
 import { expectedSchemaObjects, requireExpectedSchema, type MigrationsModule } from './schema';
 import { CONTENTS_DIR, FILES_DIR, ManifestSchema, WORKSPACE_FORMAT_VERSION, workspacePaths } from '../../workspace/layout';
 import { MARKER_FILE, cleanStaleTemps, runAsync, throwIfAborted, writeMarker, type RunControl } from './operation';
@@ -846,13 +846,68 @@ export async function restoreArchive(
     // `removeWorkDirectory` (fs.promises.rm, reprises bornées des refus passagers) n'a pas ce défaut d'après les sources
     // de Node 24.21.0. Vérifié sous Linux en imitant ce refus : tests/integration/backup-restore-lecture-seule.test.ts.
     const left = staging !== null && !(await removeWorkDirectory(staging)).removed ? staging : null;
-    // Dossiers créés par cet appel : retirés seulement si la préparation l'a été (sinon ils la contiennent) ; sans lever
-    // non plus — ils ne contiennent alors que des dossiers vides.
-    if (createdRoot && left === null) await removeWorkDirectory(createdRoot);
+    // Dossiers créés par cet appel : retirés seulement si la préparation l'a été (sinon ils la contiennent), un à un et
+    // seulement vides — la personne a pu y enregistrer un fichier pendant la restauration (`removeCreatedDirectories`).
+    if (createdRoot && left === null) await removeCreatedDirectories(parent, createdRoot);
     const explained = explain(e, 'La restauration a échoué', { directory: target });
     const err = explained.code === 'INTERNAL' ? new PosError('INTERNAL', `${explained.message}. Aucun espace n’a été créé.`, explained.details) : explained;
     // Préparation retirée : erreur d'origine rendue telle quelle ; restée : expliquée de même, suivie de l'avertissement.
     throw left === null ? err : withLeftoverNotice(err, left);
+  }
+}
+
+/**
+ * Retrait des dossiers créés par une restauration annulée ou en échec (`mkdirSync` récursif : `createdRoot` et ses
+ * descendants jusqu'à `deepest`, le parent de la cible), du plus profond au plus haut, un à un et seulement vides —
+ * jamais récursif. Relecture croisée du 2026-10-16 (vérifié sous Linux avant correction) : ces dossiers étaient retirés
+ * par un `rm` récursif de `createdRoot`, qui effaçait aussi un fichier enregistré par la personne dans ce dossier tout
+ * juste apparu pendant l'extraction (plusieurs minutes possibles), alors que le message affirme « Aucun fichier partiel
+ * n’a été conservé. ». Ici, un dossier qui n'est pas vide (ou qui résiste encore après les reprises) reste avec tout son
+ * contenu et la remontée s'arrête : ceux qui le contiennent restent aussi. Jamais au-dessus de `createdRoot` ; rien n'est
+ * retiré si `createdRoot` n'est pas un parent de `deepest` (`createdDirectoryChain`). Sous Windows, reprises bornées
+ * comme `removeWorkDirectory` (verrou passager d'un antivirus ou de l'indexation, entrée encore « en cours de
+ * suppression » juste après le retrait de la préparation). Ne lève jamais : au pire un dossier vide créé par l'appel
+ * reste. Éprouvé par tests/integration/backup-restore-dossier-cree.test.ts et tests/unit/restore-created-chain.test.ts.
+ */
+async function removeCreatedDirectories(deepest: string, createdRoot: string): Promise<void> {
+  for (const dir of createdDirectoryChain(deepest, createdRoot)) {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        rmdirSync(dir);
+        break;
+      } catch (e) {
+        const code = (e as { code?: unknown } | null)?.code;
+        if (code === 'ENOENT') break;
+        const transient = process.platform === 'win32' && (isTransientFsError(code) || code === 'ENOTEMPTY');
+        if (!transient || attempt >= WORK_DIRECTORY_REMOVAL_ATTEMPTS) return;
+        await new Promise((r) => setTimeout(r, 50 * attempt));
+      }
+    }
+  }
+}
+
+/**
+ * Dossiers créés par `mkdirSync(deepest, { recursive: true })`, du plus profond (`deepest`) à `createdRoot` (sa valeur
+ * rendue) ; `[]` si `createdRoot` n'est pas `deepest` ni l'un de ses parents. Sous Windows, Node rend `createdRoot` sous
+ * sa forme d'espace de noms (`\\?\C:\…`, `\\?\UNC\…` ; `toNamespacedPath` avant `MKDirpSync`, d'après les sources de
+ * Node 24.21.0 et son essai test-fs-mkdir.js) : ramené à la forme ordinaire avant de comparer, sans tenir compte de la
+ * casse (relecture du correctif, 2026-10-16 : la comparaison stricte n'aboutissait jamais et aucun dossier créé n'était
+ * retiré). `paths` : `path.win32` ou `path.posix` (essais sous Linux des deux formes).
+ */
+export function createdDirectoryChain(deepest: string, createdRoot: string, paths: PlatformPath = process.platform === 'win32' ? win32 : posix): string[] {
+  const windows = paths === win32;
+  const plain = (p: string): string => {
+    if (windows && p.startsWith('\\\\?\\UNC\\')) p = `\\\\${p.slice(8)}`;
+    else if (windows && p.startsWith('\\\\?\\')) p = p.slice(4);
+    const resolved = paths.resolve(p);
+    return windows ? resolved.toLowerCase() : resolved;
+  };
+  const root = plain(createdRoot);
+  const chain: string[] = [];
+  for (let dir = paths.resolve(deepest); ; dir = paths.dirname(dir)) {
+    chain.push(dir);
+    if (plain(dir) === root) return chain;
+    if (paths.dirname(dir) === dir) return [];
   }
 }
 
