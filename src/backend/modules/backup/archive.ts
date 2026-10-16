@@ -48,6 +48,7 @@ import type { Actor } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
 import { quoteIdent, SqliteDb, type Db } from '../../db/sqlite';
+import { removeWorkDirectory } from '../../util/files';
 import { expectedSchemaObjects, requireExpectedSchema, type MigrationsModule } from './schema';
 import { CONTENTS_DIR, FILES_DIR, ManifestSchema, WORKSPACE_FORMAT_VERSION, workspacePaths } from '../../workspace/layout';
 import { MARKER_FILE, cleanStaleTemps, runAsync, throwIfAborted, writeMarker, type RunControl } from './operation';
@@ -837,10 +838,36 @@ export async function restoreArchive(
     staging = null;
     return { directory: target, manifest, workspace, copiedFrom: copy ? { id: manifest.workspace.id, name: manifest.workspace.name } : null };
   } catch (e) {
-    if (staging) rmSync(staging, { recursive: true, force: true });
-    if (createdRoot) rmSync(createdRoot, { recursive: true, force: true });
-    const err = explain(e, 'La restauration a échoué', { directory: target });
-    if (err.code === 'INTERNAL') return Promise.reject(new PosError('INTERNAL', `${err.message}. Aucun espace n’a été créé.`, err.details));
-    throw err;
+    // Préparation retirée par le contrat partagé, qui ne lève jamais (constat M1 de l'audit des retraits récursifs) :
+    // après l'extraction, elle contient les contenus du magasin en 0o400. Constaté sous Windows (recette XLSB du
+    // 2026-10-15) : le `rmSync` du processus principal d'Electron a levé EPERM sur un dossier de fichiers en lecture seule (cause déduite des sources, non exécutée : l'attribut lecture seule).
+    // Déduit du code, non exécuté sous Windows : ce `rmSync` levait ici avant `explain`, masquait le refus d'origine
+    // (empreinte, migrations, intégrité, annulation, renommage) et laissait la copie des données à côté de la cible ;
+    // `removeWorkDirectory` (fs.promises.rm, reprises bornées des refus passagers) n'a pas ce défaut d'après les sources
+    // de Node 24.21.0. Vérifié sous Linux en imitant ce refus : tests/integration/backup-restore-lecture-seule.test.ts.
+    const left = staging !== null && !(await removeWorkDirectory(staging)).removed ? staging : null;
+    // Dossiers créés par cet appel : retirés seulement si la préparation l'a été (sinon ils la contiennent) ; sans lever
+    // non plus — ils ne contiennent alors que des dossiers vides.
+    if (createdRoot && left === null) await removeWorkDirectory(createdRoot);
+    const explained = explain(e, 'La restauration a échoué', { directory: target });
+    const err = explained.code === 'INTERNAL' ? new PosError('INTERNAL', `${explained.message}. Aucun espace n’a été créé.`, explained.details) : explained;
+    // Préparation retirée : erreur d'origine rendue telle quelle ; restée : expliquée de même, suivie de l'avertissement.
+    throw left === null ? err : withLeftoverNotice(err, left);
   }
+}
+
+/** Phrase de l'annulation (`cancelledError`) qui deviendrait fausse quand la préparation reste. */
+const NOTHING_KEPT = 'Aucun fichier partiel n’a été conservé.';
+
+/**
+ * Refus d'une restauration dont la préparation n'a pas pu être retirée (verrou durable) : code et détails d'origine
+ * gardés, message suivi de l'avertissement qui nomme le dossier (copie complète des données de la sauvegarde), chemin en
+ * `details.leftoverDirectory`. Une annulation garde `CANCELLED` sans plus affirmer que rien n'a été conservé.
+ */
+function withLeftoverNotice(err: PosError, staging: string): PosError {
+  const message = err.code === 'CANCELLED' ? err.message.replace(NOTHING_KEPT, '').trim() : err.message;
+  const notice = `Le dossier de préparation de la restauration n’a pas pu être supprimé : il contient une copie des données de la sauvegarde, supprimez-le (${staging}).`;
+  const d = err.details;
+  const details = d === undefined ? { leftoverDirectory: staging } : typeof d === 'object' && d !== null && !Array.isArray(d) ? { ...d, leftoverDirectory: staging } : d;
+  return new PosError(err.code, `${message} ${notice}`, details);
 }
