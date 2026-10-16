@@ -4,9 +4,9 @@
  * États : absent, verrouillé, déverrouillé. Le mot de passe ne vit qu'en mémoire ; un mot de passe faux,
  * une falsification ou une troncature rendent la même erreur normalisée, sans oracle.
  */
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, truncateSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isVaultLockedError } from '../../src/backend/app/secrets';
 import { AppVaultSecretStore } from '../../src/backend/app/vault';
@@ -282,6 +282,98 @@ describe('contenu gardé pendant le déverrouillage (décision 4C, scrypt N = 2^
     bytes.writeUInt8(bytes.readUInt8(bytes.length - 1) ^ 1, bytes.length - 1);
     writeFileSync(file, bytes);
     expect(() => store.get('essai/k')).toThrow(authError);
+  });
+
+  /**
+   * Le contenu gardé est validé par les **octets** du fichier, jamais par ses métadonnées. Sous NTFS, la date de
+   * modification n'avance que par pas de l'horloge système (grossier, de l'ordre de la dizaine de ms) : un fichier
+   * altéré sur place, de même taille, dans le même pas que l'écriture ou le déverrouillage précédent, garde appareil,
+   * nœud, taille et date. Constat du poste Windows hébergé (essai de fuzz POSVAULT (e)) : `set` sur un coffre corrompu réussissait en
+   * silence. L'horloge grossière est reproduite ici en figeant la date à la main (`utimes`), donc sur tout système.
+   */
+  describe('métadonnées du fichier inchangées (horloge grossière de NTFS) : seuls les octets font foi', () => {
+    const FROZEN = new Date('2026-06-01T12:00:00.000Z');
+    const freeze = (file: string) => utimesSync(file, FROZEN, FROZEN);
+    /** Altère un octet **sur place** (même nœud, même taille) puis rend sa date au fichier. */
+    const corruptInPlace = (file: string) => {
+      const bytes = readFileSync(file);
+      bytes.writeUInt8(bytes.readUInt8(bytes.length - 1) ^ 1, bytes.length - 1);
+      writeFileSync(file, bytes);
+      freeze(file);
+      return bytes;
+    };
+    const metadata = (file: string) => {
+      const st = statSync(file, { bigint: true });
+      return [st.dev, st.ino, st.size, st.mtimeNs].join(':');
+    };
+    /** Coffre déverrouillé dont le fichier porte la date figée, comme après un déverrouillage dans le même pas d'horloge. */
+    function unlockedFrozen(secret = 'v') {
+      const file = join(dir(), 'secrets.posvault');
+      const creator = new AppVaultSecretStore(file);
+      creator.create(PW);
+      creator.set('essai/k', secret);
+      freeze(file);
+      const store = new AppVaultSecretStore(file);
+      store.unlock(PW);
+      return { file, store };
+    }
+
+    it('lecture après altération sur place : relue et refusée, jamais servie depuis la mémoire', () => {
+      const { file, store } = unlockedFrozen();
+      expect(store.get('essai/k')).toBe('v');
+      const before = metadata(file);
+      corruptInPlace(file);
+      expect(metadata(file), 'préalable de l’essai : le fichier altéré garde appareil, nœud, taille et date').toBe(before);
+      expect(() => store.get('essai/k')).toThrow(authError);
+      expect(() => store.keys()).toThrow(authError);
+    });
+
+    it('écriture après altération sur place : refusée, le fichier n’est ni réécrit ni « réparé » en silence', () => {
+      const { file, store } = unlockedFrozen();
+      const before = metadata(file);
+      const corrupted = corruptInPlace(file);
+      expect(metadata(file)).toBe(before);
+      expect(() => store.set('essai/autre', 'x')).toThrow(authError);
+      expect(() => store.delete('essai/k')).toThrow(authError);
+      expect(readFileSync(file).equals(corrupted)).toBe(true);
+      expect(readdirSync(dirname(file)).sort()).toEqual(['secrets.posvault']);
+    });
+
+    it('fichier remplacé sur place par un autre coffre de même taille et de même date : la valeur nouvelle est servie', () => {
+      const { file, store } = unlockedFrozen('de-a');
+      const otherFile = join(dir(), 'secrets.posvault');
+      const other = new AppVaultSecretStore(otherFile);
+      other.create(PW);
+      other.set('essai/k', 'de-b');
+      const replacement = readFileSync(otherFile);
+      expect(replacement.length).toBe(readFileSync(file).length);
+      const before = metadata(file);
+      writeFileSync(file, replacement);
+      freeze(file);
+      expect(metadata(file)).toBe(before);
+      expect(store.get('essai/k')).toBe('de-b');
+    });
+
+    it('même contenu, date modifiée : le contenu gardé reste servi sans nouvelle dérivation', () => {
+      const { file, store } = unlockedFrozen();
+      expect(store.get('essai/k')).toBe('v');
+      const opened = vi.spyOn(PosencReader, 'openSync');
+      const later = new Date(FROZEN.getTime() + 60_000);
+      utimesSync(file, later, later);
+      expect(store.get('essai/k')).toBe('v');
+      expect(store.keys()).toEqual(['essai/k']);
+      expect(opened).not.toHaveBeenCalled();
+    });
+
+    it('fichier redevenu identique après une altération : servi de nouveau, la valeur gardée correspond aux octets', () => {
+      const { file, store } = unlockedFrozen();
+      const original = readFileSync(file);
+      corruptInPlace(file);
+      expect(() => store.get('essai/k')).toThrow(authError);
+      writeFileSync(file, original);
+      freeze(file);
+      expect(store.get('essai/k')).toBe('v');
+    });
   });
 });
 

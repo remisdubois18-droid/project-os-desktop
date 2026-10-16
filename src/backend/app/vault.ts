@@ -24,8 +24,10 @@
  * vues scoppées (`scopedSecrets`) la capturent et restent valides quand le coffre actif change en cours
  * de session — chaque appel est routé vers le coffre courant.
  */
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, realpathSync, statSync, type BigIntStats } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, realpathSync } from 'node:fs';
+import { readBoundedFile } from '../util/bounded-file';
 import { writePrivateFileDurable } from '../util/files';
+import { sha256 } from '../util/hash';
 import { basename, dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
 import type { VaultApi, VaultStatus, VaultStatusInfo } from '../../core/contracts/api/vault';
@@ -47,6 +49,12 @@ export const VAULT_CONFIG_FILE = 'vault.json';
 /** Bornes du contenu du coffre : un coffre tient des secrets, pas des mégaoctets (revue SEC-D-7). */
 const VAULT_PAYLOAD_MAX_BYTES = 4 * 1024 * 1024;
 const VAULT_SECRETS_MAX = 5000;
+/**
+ * Taille au-delà de laquelle le fichier d'un coffre n'est pas relu pour en prendre l'empreinte : contenu de 4 Mio au
+ * plus, enveloppe POSENC (en-tête, longueur et étiquette de chaque bloc) comprise, avec marge. Un fichier plus gros
+ * n'est jamais gardé en mémoire : chaque accès le relit et le déchiffre, ou le refuse.
+ */
+const VAULT_FILE_MAX_BYTES = VAULT_PAYLOAD_MAX_BYTES + 1024 * 1024;
 
 /* ------------------------------------------------- temporisation du déverrouillage (CH-95) */
 
@@ -162,30 +170,31 @@ function parseVaultPayload(text: string, path: string): VaultPayload {
   return { version: 1, secrets: Object.fromEntries(entries) as Record<string, string> };
 }
 
-/** Identité d'un fichier (appareil, nœud, taille, date en nanosecondes) : change à chaque réécriture du coffre. */
-const fileStamp = (st: BigIntStats): string => `${st.dev}:${st.ino}:${st.size}:${st.mtimeNs}`;
-
 /**
  * Coffre applicatif : fichier `.posvault` — enveloppe POSENC genre `vault` dont le contenu chiffré est le
  * JSON `{ version: 1, secrets }`. États : absent, verrouillé, déverrouillé. `available()` rend vrai dès que
  * le fichier existe — un coffre déclaré peut garder des secrets, le verrouillage se paie par l'erreur
  * dédiée `vaultLockedError` sur chaque opération (déverrouillage paresseux ; `SecretStore.available`,
  * contrat CH-87). Depuis `641c5bed` (décision 4C), le contenu déchiffré est gardé en mémoire tant que le coffre
- * est déverrouillé, avec l'identité du fichier : un fichier modifié ailleurs est relu, seule l'écriture redérive,
- * `lock()` oublie mot de passe et contenu. Un vidage de la mémoire du processus déverrouillé révèle donc les secrets
- * (comme il révélait déjà le mot de passe).
+ * est déverrouillé, avec l'empreinte SHA-256 des octets du fichier dont il vient : chaque accès relit le fichier
+ * (quelques octets, sans dérivation) et compare l'empreinte ; un fichier modifié ailleurs, altéré sur place ou
+ * remplacé est relu, seule l'écriture redérive, `lock()` oublie mot de passe et contenu. Un vidage de la mémoire du
+ * processus déverrouillé révèle donc les secrets (comme il révélait déjà le mot de passe).
  */
 export class AppVaultSecretStore implements SecretStore {
   private password: string | null = null;
   /**
-   * Contenu déchiffré gardé tant que le coffre est déverrouillé, avec l'identité du fichier dont il vient (décision 4C
-   * du 2026-10-15) : chaque lecture du fichier dérive la clé en scrypt N = 2^17, environ 1 s sous Electron, en
-   * synchrone dans le processus principal. Le synchroniseur lit son jeton à chaque requête : sans ce contenu gardé,
-   * les requêtes dépassaient leur délai. Le mot de passe est déjà en mémoire pendant le déverrouillage : garder le
-   * contenu ne change pas ce qu'un accès à la mémoire révèle. Tout fichier réécrit ailleurs (autre instance, copie,
-   * restauration) change d'identité et est relu ; `lock()` oublie le contenu.
+   * Contenu déchiffré gardé tant que le coffre est déverrouillé, avec l'empreinte SHA-256 des **octets** du fichier dont
+   * il vient (décision 4C du 2026-10-15) : chaque lecture du fichier dérive la clé en scrypt N = 2^17, environ 1 s sous
+   * Electron, en synchrone dans le processus principal. Le synchroniseur lit son jeton à chaque requête : sans ce
+   * contenu gardé, les requêtes dépassaient leur délai. Le mot de passe est déjà en mémoire pendant le déverrouillage :
+   * garder le contenu ne change pas ce qu'un accès à la mémoire révèle. Le contenu gardé n'est servi qu'après une
+   * relecture du fichier dont l'empreinte est égale : jamais les métadonnées (nœud, taille, date), qui ne distinguent
+   * pas un fichier altéré sur place dans le même pas d'horloge, grossier sous NTFS (constat du poste Windows hébergé :
+   * l'altération passait inaperçue et `set` réécrivait le coffre corrompu). Tout fichier réécrit ailleurs (autre
+   * instance, copie, restauration, altération) a d'autres octets et est relu ; `lock()` oublie le contenu.
    */
-  private cache: { stamp: string; payload: VaultPayload } | null = null;
+  private cache: { digest: string; payload: VaultPayload } | null = null;
   /** Horloge milliseconde de la temporisation (injectable en essai ; horloge réelle par défaut). */
   private readonly now: () => number;
 
@@ -289,25 +298,36 @@ export class AppVaultSecretStore implements SecretStore {
     }
   }
 
-  private stampOfFile(): string | null {
+  /**
+   * Empreinte SHA-256 des octets que le fichier a **maintenant** (relus à chaque appel) ; `null` quand ils ne peuvent
+   * être relus : fichier absent, illisible, qui n'est pas un fichier ordinaire, trop gros ou modifié pendant la lecture.
+   * Le fichier d'un coffre est petit : cette relecture ne coûte rien à côté d'une dérivation scrypt.
+   */
+  private fileDigest(): string | null {
     try {
-      return fileStamp(statSync(this.file, { bigint: true }));
+      return sha256(readBoundedFile(this.file, VAULT_FILE_MAX_BYTES, 'Le fichier du coffre'));
     } catch {
       return null;
     }
   }
 
-  /** Lit et déchiffre le fichier, puis garde son contenu avec l'identité relevée avant la lecture. */
+  /**
+   * Lit et déchiffre le fichier, puis garde son contenu avec l'empreinte de ses octets. L'empreinte est relevée avant
+   * et après la dérivation : un fichier modifié pendant la lecture n'est pas gardé (il serait relu à l'accès suivant).
+   */
   private loadPayload(password: string): VaultPayload {
-    const stamp = this.stampOfFile();
+    const digest = this.fileDigest();
     const payload = this.readPayload(password);
-    this.cache = stamp === null ? null : { stamp, payload: structuredClone(payload) };
+    this.cache = digest !== null && digest === this.fileDigest() ? { digest, payload: structuredClone(payload) } : null;
     return payload;
   }
 
-  /** Contenu courant : celui gardé si le fichier n'a pas changé depuis, sinon relu. Une copie : l'appelant la modifie. */
+  /**
+   * Contenu courant : celui gardé si les octets du fichier sont ceux dont il vient — vérifié par une relecture à chaque
+   * appel, jamais par les métadonnées —, sinon relu. Une copie : l'appelant la modifie.
+   */
   private currentPayload(password: string): VaultPayload {
-    if (this.cache !== null && this.cache.stamp === this.stampOfFile()) return structuredClone(this.cache.payload);
+    if (this.cache !== null && this.cache.digest === this.fileDigest()) return structuredClone(this.cache.payload);
     return this.loadPayload(password);
   }
 
@@ -319,8 +339,10 @@ export class AppVaultSecretStore implements SecretStore {
     mkdirSync(dirname(this.file), { recursive: true, mode: 0o700 });
     // Écriture durable (fsync avant renommage, revue zone 1 m-5) : une coupure ne laisse jamais un coffre vide.
     this.cache = null;
-    const written = writePrivateFileDurable(this.file, encryptPayload('vault', password, Buffer.from(text, 'utf8')));
-    this.cache = { stamp: fileStamp(written), payload: structuredClone(payload) };
+    const bytes = encryptPayload('vault', password, Buffer.from(text, 'utf8'));
+    writePrivateFileDurable(this.file, bytes);
+    // Empreinte des octets écrits ; le contenu gardé n'est servi qu'après relecture du fichier et égalité des empreintes.
+    this.cache = { digest: sha256(bytes), payload: structuredClone(payload) };
   }
 
   /**
