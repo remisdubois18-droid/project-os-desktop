@@ -479,8 +479,15 @@ export function createSyncServer(opts: SyncServerOptions): Server {
       switch (route.name) {
         case 'register':
           return void reply(a.register(account!, body), tokenHeaders(account!));
-        case 'push':
-          return void reply(a.push(account!, body));
+        case 'push': {
+          // Poste parti avant la réponse (connexion fermée, son délai dépassé ; recette Windows L20) : signal remis à
+          // l'autorité, qui arrête le lot entre deux opérations.
+          const gone = new AbortController();
+          res.once('close', () => {
+            if (!res.writableFinished) gone.abort();
+          });
+          return void reply(a.push(account!, body, gone.signal));
+        }
         case 'pull': {
           const after = Number(new URLSearchParams(query ?? '').get('after') ?? '0');
           if (!Number.isInteger(after) || after < 0) return send(res, 400, { error: 'VALIDATION', message: 'Paramètre « after » invalide.' });

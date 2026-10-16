@@ -1380,7 +1380,10 @@ export class SyncService {
         if (attempt === 0 && idempotent && e instanceof TransportError && e.kind === 'network' && RETRIED_CODES.has(e.code ?? '')) continue;
         // Message exact selon la cause (revue LK3-1) : injoignable, délai dépassé, réponse trop volumineuse.
         if (isPinMismatch(e)) throw new PosError('FORBIDDEN', PIN_MISMATCH_MESSAGE);
-        throw new PosError('UNSUPPORTED', transportMessage(e, [token]));
+        const error = new PosError('UNSUPPORTED', transportMessage(e, [token]));
+        // Délai dépassé, marqué pour l'envoi seul (`POST /v1/ops` : lot renvoyé découpé, `SYNC_PUSH`) ; message inchangé.
+        if (e instanceof TransportError && e.kind === 'timeout') TIMED_OUT.add(error);
+        throw error;
       }
     }
   }
@@ -2499,6 +2502,9 @@ export class SyncService {
       // 1. Envoi, par lots bornés (revue M3-K-17) ; une opération trop volumineuse seule est présentée, jamais bloquante.
       // Deux passes au plus : un dépôt refusé pour un projet encore inconnu du point (créé hors ligne) est refait après
       // l'envoi des opérations qui précèdent la publication (revue MC37-KF-2).
+      // Envoi découpé sur délai dépassé (`SYNC_PUSH`) : taille admise du prochain lot, délais dépassés et échéance gardés
+      // pour toute la phase d'envoi, deux passes comprises.
+      const pushing = { room: SYNC_PUSH.maxOps, requests: 0, timeouts: 0, singleTimeouts: 0, deadline: Date.now() + SYNC_PUSH.phaseMs };
       for (let pass = 0; pass < 2; pass++) {
       const sentBefore = sent;
       cycle.notDeposited.clear();
@@ -2540,9 +2546,8 @@ export class SyncService {
         ...(r.changes ? { changes: JSON.parse(r.changes) as FieldChange[] } : {}),
         ...(r.base_seq !== null ? { baseSeq: r.base_seq } : {}),
       });
-      const batches: OpRow[][] = [];
-      let batch: OpRow[] = [];
-      let size = 0;
+      // Opérations à envoyer, dans l'ordre du poste, avec leur taille JSON ; les lots sont formés au fil de l'envoi.
+      const queue: { row: OpRow; bytes: number }[] = [];
       for (const r of mine) {
         // Écriture hors de la portée de cette copie (L2-d, arbitrage 1) : portant sur un projet retiré par un
         // réalignement, sans objet gardé prouvable — jamais envoyée, gardée au journal sous « hors de votre portée ».
@@ -2567,19 +2572,58 @@ export class SyncService {
           this.s.tx(() => this.s.db.run(`UPDATE sync_ops SET state = 'local', reason = 'too-large', updated_at = ? WHERE id = ?`, new Date().toISOString(), r.id));
           continue;
         }
-        if (batch.length && (size + bytes > MAX_BATCH_BYTES || batch.length >= MAX_PUSH_OPS)) {
-          batches.push(batch);
-          batch = [];
-          size = 0;
-        }
-        batch.push(r);
-        size += bytes;
+        queue.push({ row: r, bytes });
       }
-      if (batch.length) batches.push(batch);
-      for (const part of batches) {
-        const res = await this.pointRequest('POST', '/v1/ops', token, { node: node.node, ops: part.map(toOp) });
+      // Lots formés dans l'ordre du poste : au plus `pushing.room` opérations (`MAX_PUSH_OPS` d'ordinaire, limite du
+      // point) et `MAX_BATCH_BYTES` octets — même découpage qu'avant tant qu'aucun délai n'est dépassé. Délai dépassé
+      // (recette Windows, sync-relance-lk3 L20 : le point rejoue une opération après l'autre, chacune validée sur disque, et
+      // ne répond qu'à la fin du lot) : rien n'est écrit ici, et le même début de file repart en un lot réduit de moitié —
+      // les opérations déjà traitées par le point reviennent en doublons (issue d'origine, P31-10), les autres n'y ont
+      // aucune trace (le point s'arrête entre deux opérations dès le départ du poste). Bornes et retour à la taille
+      // ordinaire : `SYNC_PUSH`.
+      for (let at = 0; at < queue.length; ) {
+        const part: OpRow[] = [];
+        for (let size = 0; at + part.length < queue.length && part.length < pushing.room; ) {
+          const next = queue[at + part.length]!;
+          if (part.length && size + next.bytes > MAX_BATCH_BYTES) break;
+          part.push(next.row);
+          size += next.bytes;
+        }
+        if (Date.now() > pushing.deadline) {
+          throw new PosError('UNSUPPORTED', `Envoi interrompu après ${pushing.requests} requête(s) au point (${Math.round(SYNC_PUSH.phaseMs / 60_000)} min dépassées) : à reprendre (synchronisez de nouveau ; ce qui est envoyé est gardé, le reste reste « à envoyer »).`);
+        }
+        pushing.requests += 1;
+        const started = Date.now();
+        let res: Awaited<ReturnType<SyncService['pointRequest']>>;
+        try {
+          res = await this.pointRequest('POST', '/v1/ops', token, { node: node.node, ops: part.map(toOp) }, { timeoutMs: SYNC_PUSH.timeoutMs, maxBytes: 16 * 1024 * 1024 });
+        } catch (e) {
+          if (!(e instanceof PosError && TIMED_OUT.has(e))) throw e;
+          pushing.timeouts += 1;
+          // Une opération seule, deux fois de suite sans réponse à temps : le découpage ne peut plus rien — échec dit.
+          pushing.singleTimeouts = part.length === 1 ? pushing.singleTimeouts + 1 : 0;
+          const seconds = Math.round(SYNC_PUSH.timeoutMs / 1000);
+          if (pushing.singleTimeouts >= 2) {
+            throw new PosError('UNSUPPORTED', `Le point n’a pas répondu à temps, même pour une seule opération (deux fois de suite, ${seconds} s chacune) : point surchargé, arrêté ou disque trop lent. Rien n’est perdu : les opérations non confirmées restent « à envoyer » ; synchronisez de nouveau plus tard.`);
+          }
+          if (pushing.timeouts > SYNC_PUSH.retries) {
+            throw new PosError('UNSUPPORTED', `Le point n’a pas répondu à temps (${pushing.timeouts} dépassement(s) du délai de ${seconds} s pendant cet envoi) : envoi interrompu, à reprendre (synchronisez de nouveau ; ce qui est envoyé est gardé, le reste reste « à envoyer »).`);
+          }
+          pushing.room = Math.max(1, Math.floor(part.length / 2));
+          continue;
+        }
+        const elapsed = Date.now() - started;
         if (res.status !== 200) throw this.pointError(res.status, res.body);
         const out = readPointResponse(pushResponseSchema, res.body, 'à l’envoi');
+        pushing.singleTimeouts = 0;
+        // Retour progressif à la taille ordinaire : lot plein (limité par `room`), neuf (aucun doublon : la réponse à un
+        // renvoi est rapide parce que le point a déjà traité ses opérations, elle ne mesure rien) et rendu en moins d'un
+        // quart du délai — le double tient alors dans la moitié du délai pour un coût fixe par requête plus un coût par
+        // opération, quelle que soit la part de chacun.
+        if (part.length === pushing.room && elapsed <= SYNC_PUSH.timeoutMs / 4 && !out.results.some((r) => r.status === 'duplicate')) {
+          pushing.room = Math.min(SYNC_PUSH.maxOps, pushing.room * 2);
+        }
+        at += part.length;
         const now = new Date().toISOString();
         const offset = Date.parse(this.s.now()) - Date.parse(out.pointTime);
         let held = 0;
@@ -2639,7 +2683,7 @@ export class SyncService {
         waiting += held;
         // Ordre du poste gardé : après une opération en attente, les lots suivants attendent aussi le prochain envoi.
         if (held) {
-          waiting += batches.slice(batches.indexOf(part) + 1).reduce((n, b) => n + b.length, 0);
+          waiting += queue.length - at;
           break;
         }
       }
@@ -3650,6 +3694,26 @@ const SNAPSHOT_MAX_BYTES = 1024 * 1024 * 1024;
 
 /** Bornes de la réception (revue LK4-6) ; réglables pour les essais seulement. */
 export const SYNC_LIMITS = { pullRounds: 2000, pullMs: 30 * 60_000 };
+
+/**
+ * Envoi au point (`POST /v1/ops`) découpé sur délai dépassé (recette Windows windows-2022, sync-relance-lk3 L20 :
+ * `{ ok: false }` au lieu de `{ ok: true, sent: 205 }`) ; réglable pour les essais seulement.
+ * Constat (vérifié sous Linux, 150 ms injectés par `fsync`) : le point rejoue chaque opération dans sa transaction validée
+ * sur disque et ne répond qu'à la fin du lot ; 200 opérations dépassaient le délai de la requête, le cycle échouait.
+ * - `timeoutMs` : délai de **chaque** requête d'envoi, inchangé (30 s, comme les autres requêtes au point) ;
+ * - délai dépassé : le même début de file repart en un lot réduit de moitié (au moins une opération) ; une opération
+ *   seule qui dépasse encore le délai deux fois de suite arrête l'envoi (message dit) ;
+ * - réponse rapide (moins d'un quart du délai) d'un lot plein et neuf : taille doublée, jusqu'à `MAX_PUSH_OPS` ;
+ * - `retries` : délais dépassés admis pendant un envoi ; `phaseMs` : durée de la phase d'envoi (échéance vérifiée avant
+ *   chaque requête) ; au-delà, envoi interrompu, « à reprendre » ;
+ * - `maxOps` : taille ordinaire d'un lot, `MAX_PUSH_OPS` (limite du point, protocole) ; abaissée par les essais seulement,
+ *   pour éprouver la même logique à petite échelle sur un disque lent (jamais au-delà de `MAX_PUSH_OPS`).
+ * Sans dépassement, lots et requêtes sont ceux d'avant (taille ordinaire `MAX_PUSH_OPS`, jamais réduite sans dépassement).
+ */
+export const SYNC_PUSH = { timeoutMs: 30_000, retries: 16, phaseMs: 30 * 60_000, maxOps: MAX_PUSH_OPS };
+
+/** Erreurs de `pointRequest` dues au délai dépassé (reconnues par l'envoi seul ; message inchangé). */
+const TIMED_OUT = new WeakSet<PosError>();
 
 /** Causes réseau d'une connexion réutilisée fermée par le point : une reprise d'une requête idempotente (LK4-5). */
 const RETRIED_CODES = new Set(['UND_ERR_SOCKET', 'ECONNRESET']);
