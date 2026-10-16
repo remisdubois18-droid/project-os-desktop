@@ -10,7 +10,8 @@ import { caseSchema, missingCase, nativeNotTested, qualificationVerdict, reportS
 
 const configSchema = z.object({ schemaVersion: z.literal(1), sourceSha: z.string().regex(/^[a-f0-9]{40}$/),
   lockSha256: z.string().regex(/^[a-f0-9]{64}$/), electron: z.string().regex(/^\d+\.\d+\.\d+$/) }).strict();
-const configPath = resolve(process.argv[2] ?? '');
+// Dernier argument : des options de Chromium (--enable-logging…) peuvent précéder le fichier d'entrée (run 38865515024).
+const configPath = resolve(process.argv[process.argv.length - 1] ?? '');
 const input = dirname(configPath); const root = dirname(input); const work = join(root, 'work');
 // Diagnostic borné (2026-10-15) : suivi d'avancement écrit dans work/progress.txt, relu par le script de recette. Seuls
 // des codes fermés y figurent : jamais un chemin, un jeton, une donnée ni le texte libre d'une exception.
