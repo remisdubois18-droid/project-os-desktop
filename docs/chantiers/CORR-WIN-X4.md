@@ -115,3 +115,36 @@ coût d’un unique job Windows de 30 minutes, sans nouvelle tentative, attend
 l’arbitrage demandé au propriétaire. Une absence de réponse n’autorise pas
 ce coût. Les dix opérations natives restent NOT_TESTED, même si les 27
 parcours fonctionnels préparés passaient ; FONC-004 reste ouverte.
+
+## Exécutions réelles — 15 et 16 octobre 2026 (GitHub Actions `windows-2022`, coût autorisé par le propriétaire)
+
+Autorisation : « go pour les github actions / fait tout ceux que tu peux faire sans moi » (propriétaire, 15 octobre 2026).
+Machine hébergée : Windows Server 2022, 4 cœurs, Electron 44.7.0, Defender actif ; compte local **standard** jetable créé
+et supprimé par le script, lancé par `CreateProcessWithLogonW(LOGON_WITH_PROFILE)` dans un Job `KILL_ON_JOB_CLOSE`,
+environnement fermé. `PLATFORM_ACTIVATION.win32.active` reste `false` ; aucune activation n'a été faite.
+
+**Résultat vérifié (run 38873814039, source `2993651798fdd3464fa41b4f6600f8e48b5d6a77`)** : les **27 parcours
+fonctionnels sont `PASS`** sur Windows réel ; les **10 cas natifs restent `NOT_TESTED`**
+(`NATIVE_INSTRUMENTATION_NOT_IMPLEMENTED`) ; le rapport n'est donc **pas** `qualified` et le job termine en échec de
+qualification, comme prévu par le protocole. Nettoyage : profil, compte et racine retirés (`cleanupOk=True`).
+
+Défauts trouvés en route et corrigés (tous dans le harnais de recette ; **aucun changement du produit** pour X4) :
+
+| Constat réel | Cause établie | Correction |
+|---|---|---|
+| `electron.exe --version` sortait en code 1, sans sortie, pour le compte jetable (runs 38750638684 → 38753459215) | La racine de recette était sous `%TEMP%` du profil administrateur, non listable par un compte standard ; Chromium échoue avant toute sortie. Établi par la sonde (lecture des fichiers possible, liste du parent refusée) puis par le correctif | Racine déplacée à la racine du volume système (`C:\project-os-win-x4-<guid>`), DACL explicite (019cebb0, 39095e98) |
+| Fichier de configuration non trouvé | `--enable-logging` décale `argv` | Configuration prise en dernier argument (39095e98) ; Electron lancé directement, sans `cmd.exe` (019eef2d) |
+| `vault.create` répondait `UNSUPPORTED` | Le harnais ne fournissait pas de gestionnaire de coffre à `BackendApp` | `VaultManager` avec magasin mémoire (40a7c92c) |
+| Nettoyage `UnauthorizedAccessException` | Les ACL de SEC-D-5 excluent Administrateurs des dossiers durcis | Reprise de propriété (`takeown`) et réinitialisation (`icacls /reset`) avant retrait (676fb47e) |
+| `broker_network` en échec | Le harnais attendait un refus de la redirection ; la règle produit (essai Linux extensions-x3) rend la 302 à l'extension et ne la suit jamais | Attente alignée : 302 rendue, `/forbidden` jamais atteint (356f1239) |
+| `file_reparse` en échec | Le produit ne refuse que les liens en dernier composant et contrôle le chemin réel contre les dossiers interdits ; le harnais exigeait le refus d'une jonction bénigne | Jonction bénigne acceptée (contenu vérifié) ; jonction vers les réglages refusée (code `file`, témoin jamais lu) (356f1239) |
+| `rate_limit` instable | Courtier plus rapide que l'arrivée des messages : la limite d'appels en attente n'était pas atteinte | Délai de courtier de 20 ms dans l'hôte de qualification seulement, remis à zéro après chaque cas (356f1239) |
+| `worker_files` en échec | Preuve fermée (`msgCodeUnreadable=1`, `msgLength=71`) = « Code illisible : Unexpected token ')' » : accolade manquante dans le code d'extension écrit par le harnais ; le produit refusait à juste titre | Accolade ajoutée (29936517) ; preuves recopiées en lignes `EVID:` bornées (f937ef80) |
+
+Coût Actions consommé pour X4 (15–16 octobre, relevé par l'API des runs) : 16 lancements `workflow_dispatch` sur
+`windows-2022`, environ 69 minutes cumulées, sans nouvelle tentative automatique.
+
+**Ce qui reste ouvert (décision du propriétaire)** : les dix cas natifs exigent une instrumentation qui atteigne les
+appels dans le vrai renderer confiné ; la portée revue A/B exclut l'injection, l'écriture de mémoire distante et
+l'exécution native dans un autre processus. Les compléter suppose une nouvelle attribution et une revue B/C. Tant
+qu'ils ne sont pas `PASS`, l'activation des extensions sous Windows reste fermée (UC-38 non qualifié sous Windows).
