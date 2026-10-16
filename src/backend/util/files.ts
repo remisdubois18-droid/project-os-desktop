@@ -11,7 +11,7 @@
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { chmodSync, closeSync, existsSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
-import { open } from 'node:fs/promises';
+import { open, rm } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import { requireTrustedAncestry } from './ancestry';
@@ -384,4 +384,80 @@ function syncDirectory(dir: string): void {
   } catch {
     /* système de fichiers sans synchronisation de répertoire : le contenu, lui, est déjà sur le disque */
   }
+}
+
+/**
+ * Refus passagers du retrait d'un dossier de travail (fichier tout juste écrit ouvert par l'antivirus ou l'indexation,
+ * poignée d'un processus fils pas encore relâchée) : repris. Même liste que `station.ts` (`LOCKED`).
+ */
+const TRANSIENT_REMOVAL = new Set(['EBUSY', 'EPERM', 'EACCES', 'ENOTEMPTY']);
+
+/** Essais du retrait d'un dossier de travail, espacés de 50 ms × n : 1,4 s d'attente au plus. */
+export const WORK_DIRECTORY_REMOVAL_ATTEMPTS = 8;
+
+/** Issue du retrait d'un dossier de travail : jamais d'exception (`removeWorkDirectory`). */
+export type WorkDirectoryRemoval = { removed: true } | { removed: false; code: string };
+
+/**
+ * Retrait d'un dossier de travail privé du logiciel (copie d'une source, d'un composant, résultats d'un processus fils),
+ * dont les fichiers sont écrits en 0o400, soit l'attribut lecture seule sous Windows. Ne lève jamais : rend l'issue, que
+ * l'appelant transforme en avertissement (`runInWorkDirectory`). Un dossier déjà absent compte comme retiré.
+ *
+ * `fs.promises.rm` et non `rmSync` (recette Windows du 2026-10-15, export XLSB : fenêtre restée ouverte) :
+ * - lu dans les sources de Node 24.21.0 (celui d'Electron 44.7.0), non exécuté sous Windows : `rmSync` passe par
+ *   `std::filesystem::remove_all` ; `rm` passe par le `rimraf` de Node, dont l'effacement (`uv_fs_unlink`, libuv 1.52)
+ *   demande `FILE_DISPOSITION_IGNORE_READONLY_ATTRIBUTE` (repli sans effacement POSIX : l'attribut est d'abord retiré) ;
+ *   sur EPERM, `rimraf` rend encore le fichier inscriptible (`chmod` 0o666) avant de l'effacer ;
+ * - hypothèse, non exécutée sous Windows : dans le processus principal (Electron, lié à libc++), `remove_all` refuse un
+ *   fichier en lecture seule (nodejs/node#64374). Electron 44.7.0 embarque le correctif nodejs/node#64453 (lu dans ses
+ *   correctifs de Node), mais celui-ci ne réagit qu'à `operation_not_permitted`, alors que libc++ (sources LLVM lues)
+ *   rapporte ERROR_ACCESS_DENIED comme `permission_denied` : rien ne montre qu'il couvre ce cas. `node` (STL de
+ *   Microsoft) supprime ces fichiers : les essais lancés sous `node` ne le voient pas.
+ * Reprises bornées sur un refus passager ; asynchrone : le processus principal n'est pas bloqué pendant l'attente.
+ */
+export async function removeWorkDirectory(directory: string): Promise<WorkDirectoryRemoval> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await rm(directory, { recursive: true, force: true });
+      return { removed: true };
+    } catch (e) {
+      const raw = (e as { code?: unknown } | null)?.code;
+      const code = typeof raw === 'string' && raw !== '' ? raw : 'UNKNOWN';
+      if (attempt >= WORK_DIRECTORY_REMOVAL_ATTEMPTS || !TRANSIENT_REMOVAL.has(code)) return { removed: false, code };
+      await new Promise((r) => setTimeout(r, 50 * attempt));
+    }
+  }
+}
+
+/**
+ * Exécute `task` dans un dossier de travail privé déjà créé, puis retire ce dossier AVANT de rendre la main
+ * (`removeWorkDirectory`). Garanties :
+ * - un résultat obtenu n'est jamais perdu à cause du retrait : `leftover` porte alors `notice(directory)`, à montrer à
+ *   la personne (le dossier peut contenir une copie de ses données) ;
+ * - une erreur de `task` n'est jamais masquée : relancée telle quelle si le dossier est retiré ; sinon une `PosError`
+ *   garde son code et ses détails, son message suivi de l'avertissement, et toute autre erreur devient `INTERNAL`
+ *   (« Erreur interne inattendue », avertissement, code système seul en détail comme à la frontière de l'API, erreur
+ *   d'origine en `cause` pour le journal du poste) ;
+ * - aucun dossier n'est laissé sans avertissement.
+ */
+export async function runInWorkDirectory<T>(
+  directory: string,
+  task: (directory: string) => Promise<T>,
+  notice: (directory: string) => string,
+): Promise<{ value: T; leftover: string | undefined }> {
+  let value: T;
+  try {
+    value = await task(directory);
+  } catch (e) {
+    if ((await removeWorkDirectory(directory)).removed) throw e;
+    throw withLeftoverNotice(e, notice(directory));
+  }
+  return { value, leftover: (await removeWorkDirectory(directory)).removed ? undefined : notice(directory) };
+}
+
+function withLeftoverNotice(e: unknown, notice: string): PosError {
+  if (PosError.is(e)) return new PosError(e.code, `${e.message} ${notice}`, e.details);
+  const code = (e as { code?: unknown } | null)?.code;
+  const error = new PosError('INTERNAL', `Erreur interne inattendue. ${notice}`, typeof code === 'string' && code !== '' ? { systemCode: code } : undefined);
+  return Object.assign(error, { cause: e });
 }

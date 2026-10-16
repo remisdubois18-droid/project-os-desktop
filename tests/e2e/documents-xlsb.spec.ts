@@ -46,16 +46,16 @@ function followMainLog(app: ElectronApplication): string[] {
 /**
  * Fin d'un export XLSB réussi : la fenêtre se ferme ET le dossier de travail a été retiré. Ce retrait n'est éprouvé
  * qu'ici sous le Node d'Electron : les essais unitaires et d'intégration (`readdirSync(root)`) tournent sous `node`.
- * Constat Windows du 2026-10-15 (windows-2022) : fenêtre « toujours visible après 40 s ». Cause probable, établie par le
- * code et non vérifiée sous Windows : les entrées du dossier de travail sont écrites en 0o400 (`xlsb.ts`), soit
- * l'attribut lecture seule sous Windows ; le `rmSync` du processus principal (Node d'Electron, lié à libc++) refuse de
- * supprimer un tel fichier (EPERM, nodejs/node#64374), là où `node` (STL de Microsoft) le supprime. L'export réussi
- * finit alors en « Erreur interne inattendue » dans la fenêtre (l'erreur du `finally` remplace le résultat), la copie de
- * la source reste dans le dossier temporaire et le verrou `running` reste armé. Ce refus, simulé sous Linux, donne
- * exactement le constat Windows avec l'essai d'avant. En cas d'échec, l'erreur rapporte sur UNE ligne (l'extrait borné
- * du journal de recette ne garde que la première ligne d'une erreur) le bandeau de la fenêtre, la dernière erreur
- * `[api]` de l'application et les dossiers de travail restés en place. Rien n'est toléré : attente de 40 s et
- * assertions inchangées.
+ * Constat Windows du 2026-10-15 (windows-2022) : fenêtre « toujours visible après 40 s ». Cause probable, établie par les
+ * sources et non vérifiée sous Windows : les entrées du dossier de travail sont écrites en 0o400 (`xlsb.ts`), soit
+ * l'attribut lecture seule sous Windows, et le `rmSync` du processus principal (Node d'Electron, lié à libc++) ne lève pas
+ * cet attribut, là où `node` (STL de Microsoft) le fait ; l'erreur du `finally` remplaçait le résultat (« Erreur interne
+ * inattendue ») et laissait le verrou `running` armé. Corrigé par `runInWorkDirectory` (`util/files.ts` : `fs.promises.rm`
+ * avec reprises, retrait avant le retour, échec final en avertissement ; tests/unit/documents-xlsb-cleanup.test.ts imite
+ * ce refus). Un dossier resté en place fait toujours échouer ce parcours, avertissement ou non. En cas d'échec, l'erreur
+ * rapporte sur UNE ligne (l'extrait borné du journal de recette ne garde que la première ligne d'une erreur) le bandeau
+ * de la fenêtre, la dernière erreur `[api]` de l'application et les dossiers de travail restés en place. Rien n'est
+ * toléré : attente de 40 s et assertions inchangées.
  */
 async function expectExportDone(dialog: Locator, log: string[], before: Set<string>): Promise<void> {
   try { await expect(dialog).toBeHidden({ timeout: 40_000 }); }
@@ -79,13 +79,17 @@ test('XLSB: explicit losses, cancellation, real offline export and formula refus
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace XLSB fictif');
     await api(page, 'methods.importDefinition', { definition: noteMethod() });
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Projet XLSB fictif', code: 'XB', methodKey: 'test.documents' });
-    const sourcePath = join(s.root, 'source.xlsx'), formulaPath = join(s.root, 'formula.xlsx');
+    const sourcePath = join(s.root, 'source.xlsx'), formulaPath = join(s.root, 'formula.xlsx'), numbersPath = join(s.root, 'numbers.xlsx');
     writeFileSync(sourcePath, xlsbFixture());
     writeFileSync(formulaPath, xlsbFixture({ sheets: 1, sheet: simpleSheet('<c r="A1"><f>1+1</f><v>2</v></c>') }));
+    // Accepté à l'inspection, refusé par le moteur à la relecture (2^53 - 1) : refus APRÈS la copie privée.
+    writeFileSync(numbersPath, xlsbFixture({ sheets: 1, sheet: simpleSheet('<c r="A1"><v>9007199254740991</v></c>') }));
     const document = await api<ApiResult<'documents.importFile'>>(page, 'documents.importFile', { projectId: project.id, typeKey: 'note', sourcePath, title: 'Classeur fictif' });
     const formula = await api<ApiResult<'documents.importFile'>>(page, 'documents.importFile', { projectId: project.id, typeKey: 'note', sourcePath: formulaPath, title: 'Formules fictives' });
+    const numbers = await api<ApiResult<'documents.importFile'>>(page, 'documents.importFile', { projectId: project.id, typeKey: 'note', sourcePath: numbersPath, title: 'Nombres fictifs' });
     const versionPath = document.versions[0]!.absolutePath, originalHash = sha256(readFileSync(versionPath));
     const formulaVersion = formula.versions[0]!.absolutePath, formulaHash = sha256(readFileSync(formulaVersion));
+    const numbersVersion = numbers.versions[0]!.absolutePath, numbersHash = sha256(readFileSync(numbersVersion));
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
     await nav.getByRole('button', { name: 'Projets', exact: true }).click();
     await page.getByRole('button', { name: 'Projet XLSB fictif', exact: true }).first().click();
@@ -133,14 +137,28 @@ test('XLSB: explicit losses, cancellation, real offline export and formula refus
     await page.locator('.documents-row[data-item-ref="N-2"]').click();
     const destinationHash = sha256(readFileSync(destination));
     await exportButton.click(); await dialog.getByLabel('Format de destination').selectOption('xlsb');
-    before = workDirectories(); await consent.check(); await choose.click();
+    await consent.check(); await choose.click();
     // The refusal must be readable inside the modal, not hidden behind its overlay in the document page.
     await expect(dialog.getByText(/Export XLSB refusé.*formules/)).toBeVisible({ timeout: 40_000 });
     await expect(dialog).toBeVisible();
-    expect(leftSince(before), `refus : dossier de travail XLSB resté : ${inventory(leftSince(before))}`).toEqual([]);
     expect(sha256(readFileSync(destination))).toBe(destinationHash);
     expect(sha256(readFileSync(formulaVersion))).toBe(formulaHash);
     expect((await api<ApiResult<'documents.get'>>(page, 'documents.get', { documentId: formula.item.id })).versions).toHaveLength(1);
     await shot(page, 'xlsb-formulas-explicit-refusal');
+
+    // Refus du moteur APRÈS la copie privée (dossier de travail créé et rempli en lecture seule, moteur lancé) : le
+    // dossier est retiré avant que le refus ne s'affiche. Les formules ci-dessus sont refusées à l'inspection, avant toute
+    // copie : seul ce refus-ci éprouve le retrait sur le chemin d'échec.
+    await dialog.getByRole('button', { name: 'Annuler', exact: true }).click(); await expect(dialog).toBeHidden();
+    await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+    await page.locator('.documents-row[data-item-ref="N-3"]').click();
+    await exportButton.click(); await dialog.getByLabel('Format de destination').selectOption('xlsb');
+    before = workDirectories(); await consent.check(); await choose.click();
+    await expect(dialog.getByText(/Export XLSB refusé.*(valeur|numérique)/)).toBeVisible({ timeout: 40_000 });
+    await expect(dialog).toBeVisible();
+    expect(leftSince(before), `refus après copie : dossier de travail XLSB resté : ${inventory(leftSince(before))}`).toEqual([]);
+    expect(sha256(readFileSync(destination))).toBe(destinationHash);
+    expect(sha256(readFileSync(numbersVersion))).toBe(numbersHash);
+    expect((await api<ApiResult<'documents.get'>>(page, 'documents.get', { documentId: numbers.item.id })).versions).toHaveLength(1);
   } finally { await app.close(); }
 });
