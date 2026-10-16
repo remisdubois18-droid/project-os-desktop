@@ -6,6 +6,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
+import { applyHostedDisplay, dragCardToColumn } from './helpers/kanban';
 
 async function createWorkspace(page: Page, dir: string, name: string) {
   await page.getByLabel('Nom de l’espace').fill(name);
@@ -22,6 +23,7 @@ async function openMethods(page: Page) {
 test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
+  await applyHostedDisplay(app);
   await createWorkspace(page, join(s.workspaces, 'Studio'), 'Studio');
 
   // 1. Catalogue : méthodes fournies, publiées, sans projet.
@@ -127,10 +129,11 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   // 9. Kanban : la colonne « En validation » existe ; le passage sans responsable est bloqué et expliqué.
   await page.getByRole('tab', { name: 'Kanban' }).click();
   await expect(page.locator('.kanban-col[data-state="en_validation"]')).toContainText('En validation');
-  await page.locator('.kanban-card[data-item-ref="A-1"]').dragTo(page.locator('.kanban-col[data-state="en_cours"]'));
+  // Glisser à la souris réelle (helpers/kanban.ts) : le dépôt doit atteindre la colonne, le résultat est vérifié ici.
+  await dragCardToColumn(page, 'A-1', 'en_cours');
   await expect(page.locator('.kanban-col[data-state="en_cours"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: 'A-1 → En cours' })).toBeVisible();
-  await page.locator('.kanban-card[data-item-ref="A-1"]').dragTo(page.locator('.kanban-col[data-state="en_validation"]'));
+  await dragCardToColumn(page, 'A-1', 'en_validation');
   const alert = page.getByRole('alert').filter({ hasText: 'ne peut pas passer à « En validation »' });
   await expect(alert).toContainText('Le champ « Responsable » doit être renseigné.');
   await expect(page.locator('.kanban-col[data-state="en_cours"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
