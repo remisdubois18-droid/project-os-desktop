@@ -12780,3 +12780,18 @@ refusés pendant un cycle (jusqu'à environ 30 min d'envoi plus la réception), 
 pendant un cycle : d'après le code, sans `/v1/leave` le nœud reste attribué et les opérations restent « à envoyer »
 (hypothèse non éprouvée par un essai). Non exécuté sous Windows (fermeture de connexion et retrait du temporaire sous
 NTFS).
+
+### 2026-10-16 — Mesure mémoire du transport des fichiers gérés : relevé confirmé, cas « disque lent » (recette Windows 38948936384)
+
+Intégration de la coordination (chantier win-memoire, relu : refusé pour un commentaire de garantie faux, corrigé à
+l'intégration). Constat : à la recette Windows hébergée, `sync-flux-memoire.test.ts` (~99 Mio) a relevé 70,3 Mo
+d'`arrayBuffers` à la réception pour une borne de 64 Mio. **Pas de défaut du produit** (vérifié sous Linux, déduit pour
+Windows) : le harnais tenait pour mémoire vivante un relevé pris après un gc mineur seul ; des tampons morts promus en
+ancienne génération y restent comptés jusqu'au gc majeur que V8 lance de lui-même vers +64 Mio de mémoire externe —
+le relevé plafonnait donc au voisinage de la borne, quoi que le produit retienne (échec intermittent). Au-delà de
+16 Mio, le relevé est désormais confirmé par un gc majeur suivi d'un gc mineur (mémoire vivante) ; la borne générale de
+64 Mio n'est pas relevée. Nouveau cas « disque lent » (écritures du poste récepteur ralenties par l'essai, produit
+intact) : la contre-pression de la réception est éprouvée (0,5 Mio vivants), borne propre de 32 Mio ; l'essai vérifie
+que le flux de réception lui-même (`modules/sync/contents.ts`) a écrit tout le fichier par le disque ralenti. La borne
+générale détecte l'ancien transport par le cas 99 Mio (mémoire vivante ≥ taille du fichier), pas à 10 Mio : les
+« ~88 Mio à 10 Mio » d'origine comptaient des tampons morts.
