@@ -50,7 +50,11 @@ app.setPath('logs', join(work, 'logs'));
 app.on('window-all-closed', () => undefined);
 const cases = new Map<string, CaseResult>();
 for (const c of nativeNotTested()) cases.set(c.id, c);
-const record = (c: CaseResult) => { cases.set(c.id, caseSchema.parse(c)); trace(`CASE:${c.id}:${c.outcome}:${c.code}`); };
+// Preuves d'un cas non réussi recopiées au suivi : le schéma n'y admet que des nombres et des booléens sous des clés fermées.
+const record = (c: CaseResult) => {
+  const parsed = caseSchema.parse(c); cases.set(c.id, parsed);
+  trace(`CASE:${c.id}:${c.outcome}:${c.code}${parsed.outcome === 'PASS' ? '' : `:${JSON.stringify(parsed.evidence)}`}`);
+};
 app.whenReady().then(async () => {
   trace('READY');
   try { await runCases(root, input, record); }
