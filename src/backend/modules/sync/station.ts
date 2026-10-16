@@ -82,8 +82,16 @@ const SHA256_NAME = /^[0-9a-f]{64}$/;
  * Vide les tables propres au poste et retire leurs dossiers de fichiers dans l'espace restauré `directory` (fermé).
  * Les clés étrangères entre tables propres au poste sont suspendues le temps du retrait, puis contrôlées : une table
  * répliquée qui pointerait vers une ligne retirée annule tout le retrait (erreur de déclaration, message exact).
+ *
+ * Asynchrone (chantier retraits-async, point ouvert de CORR-WIN-RETRAITS) : la base est traitée d'un seul tenant, sans
+ * rendre la main (transaction et ordre des écritures inchangés), puis les dossiers propres au poste et les contenus non
+ * désignés sont retirés un à un, dans le même ordre qu'avant, par `rmWithRetryAsync` : un vrai verrou n'arrête plus le
+ * fil du processus principal d'Electron (`sync.join`) ni le point (premier démarrage, état réduit) pendant ses
+ * reprises. `directory` est une copie jamais ouverte ni servie avant la fin de cette fonction (préparation renommée
+ * ensuite, dossier de travail privé du point) : rendre la main entre deux retraits n'expose rien. Un échec final lève
+ * l'erreur d'origine, comme avant ; rien de ce qui reste n'est servi.
  */
-export function removeStationData(directory: string, modules: readonly BackendModule[], context: 'initial-state' | 'join' = 'initial-state'): StationRemoval {
+export async function removeStationData(directory: string, modules: readonly BackendModule[], context: 'initial-state' | 'join' = 'initial-state'): Promise<StationRemoval> {
   const { tables, fileDirs, eventKinds } = stationDataOf(modules);
   for (const k of eventKinds) if (!k || k.length > 120) throw new PosError('INTERNAL', `Genre d’historique propre au poste mal nommé : ${k}.`);
   for (const t of tables) if (!IDENT.test(t)) throw new PosError('INTERNAL', `Table propre au poste mal nommée : ${t}.`);
@@ -151,18 +159,19 @@ export function removeStationData(directory: string, modules: readonly BackendMo
   // NFC puis casse seulement (`Recordings`, `recordingſ`, `recordıngs`), sans NFKC ni retrait d'ignorables, de points ou
   // d'espaces : un dossier de l'utilisateur qu'aucun système de fichiers ne confond avec le dossier déclaré
   // (`ｒｅｃｏｒｄｉｎｇｓ`, `ℝecordings`, `recordings` + U+FE0F, ` recordings`) reste dans l'état initial. Le magasin, lui,
-  // **refuse** largement (`resolvedFilesSegment`). Reprises en cas de fichier verrouillé (antivirus, LK4-1).
+  // **refuse** largement (`resolvedFilesSegment`). Reprises en cas de fichier verrouillé (antivirus, LK4-1), attentes
+  // asynchrones : un dossier après l'autre, jamais en parallèle (premier échec rendu comme avant).
   const narrow = (name: string) => name.normalize('NFC').toUpperCase().toLowerCase();
   const wanted = new Set(fileDirs.map(narrow));
   const present = existsSync(paths.files) ? readdirSync(paths.files) : [];
   for (const name of present) {
     if (!wanted.has(narrow(name))) continue;
-    rmWithRetry(join(paths.files, name));
+    await rmWithRetryAsync(join(paths.files, name));
     out.fileDirs.push(name);
   }
   // Magasin des contenus de la copie (K14L-13) : seuls les contenus désignés par une table `managedFiles` restent ;
   // tout autre élément (contenu non désigné, dossier, nom qui n'est pas une empreinte) est retiré de la copie.
-  out.contents = pruneUndesignatedContents(directory, designated);
+  out.contents = await pruneUndesignatedContents(directory, designated);
   return out;
 }
 
@@ -170,16 +179,18 @@ export function removeStationData(directory: string, modules: readonly BackendMo
  * Contenus du magasin de la copie (`files/.contents`) : seuls les fichiers empreinte désignés par `designated`
  * restent ; tout autre élément (contenu non désigné, dossier, nom qui n'est pas une empreinte) est retiré.
  * Exportée pour la réduction par portée de l'état initial (R-48, lot L1 : les lignes `managedFiles` retirées
- * laissent leurs contenus non désignés).
+ * laissent leurs contenus non désignés). Retraits un à un, dans l'ordre de lecture du dossier, par `rmWithRetryAsync`
+ * (chantier retraits-async) : N contenus verrouillés passagèrement coûtent toujours leurs reprises, mais le fil n'est
+ * plus gelé pendant les attentes ; le premier retrait impossible lève son erreur, comme avant.
  */
-export function pruneUndesignatedContents(directory: string, designated: ReadonlySet<string>): number {
+export async function pruneUndesignatedContents(directory: string, designated: ReadonlySet<string>): Promise<number> {
   const contentsDir = workspacePaths(directory).contents;
   let removed = 0;
   if (!existsSync(contentsDir)) return removed;
   for (const name of readdirSync(contentsDir)) {
     const full = join(contentsDir, name);
     if (SHA256_NAME.test(name) && designated.has(name) && lstatSync(full).isFile()) continue;
-    rmWithRetry(full);
+    await rmWithRetryAsync(full);
     removed += 1;
   }
   return removed;
@@ -218,8 +229,8 @@ const sleepSync = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuf
 
 /**
  * Suppression (fichier, lien ou dossier entier) avec reprises en cas de verrou passager (revue LK5-3, Q6 : reprises
- * visibles et testées). Exportée pour le retrait des fichiers gérés de l'état réduit (R-48, lot L1) et pour la reprise
- * des reliquats du réalignement (`recoverRealignResidues` : préparation, copie mise de côté).
+ * visibles et testées). Exportée pour la reprise des reliquats du réalignement (`recoverRealignResidues` : préparation,
+ * copie mise de côté), seul appelant synchrone restant.
  *
  * Retrait par `removeTreeSync` (util/files) et non plus par `rmSync` (constat B2 de l'audit du 2026-10-16) :
  * - établi sur Windows réel (recette du 2026-10-15, export XLSB) : dans le processus principal d'Electron et dans le
@@ -234,8 +245,9 @@ const sleepSync = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuf
  *   passent par libuv, dont l'effacement ignore l'attribut lecture seule — un fichier en lecture seule n'est plus un
  *   refus, donc plus jamais pris pour un verrou. Liens retirés eux-mêmes, jamais suivis.
  * Les reprises restent pour les vrais verrous (`LOCKED`) : attente synchrone (`Atomics.wait`, 1,4 s au plus, fil
- * bloqué), réservée aux appelants synchrones (`removeStationData`, `pruneUndesignatedContents`, `recoverRealignResidues`,
- * `reduceToScope`) ; un appelant asynchrone emploie `rmWithRetryAsync` (mêmes reprises, attentes par `setTimeout`).
+ * bloqué), réservée aux appelants synchrones — `recoverRealignResidues` seul (ouverture d'un espace, `onSessionOpen`, et
+ * démarrage) ; tout autre appelant emploie `rmWithRetryAsync` (mêmes reprises, attentes par `setTimeout`), dont
+ * `removeStationData`, `pruneUndesignatedContents` et `reduceToScope` depuis le chantier retraits-async.
  * L'échec final est écrit sur la sortie d'erreur du poste ou du point (`console.error` ; aucun fichier journal : le point ne
  * garde que les 4 derniers Ko de sa sortie d'erreur ; le chemin peut garder une copie des données de l'espace ; plusieurs
  * appelants l'avalent et le reprennent plus tard), puis l'erreur système d'origine est levée telle quelle.
@@ -255,9 +267,10 @@ export function rmWithRetry(path: string): void {
 /**
  * Même retrait, mêmes reprises (`ATTEMPTS`, `LOCKED`, 50 ms × n) et même trace finale que `rmWithRetry`, attentes
  * asynchrones (`setTimeout`) : pour les appelants asynchrones (`restoreWithoutStationData`, réalignement de
- * `realign.ts`), qui ne gèlent ainsi pas le fil du processus principal d'Electron ni du point pendant les reprises d'un
- * vrai verrou (relecture ro-sync-station). Chaque essai reste un retrait synchrone (`removeTreeSync`) : seules les
- * attentes rendent la main.
+ * `realign.ts` — relecture ro-sync-station — ; `removeStationData`, `pruneUndesignatedContents`, `reduceToScope` —
+ * chantier retraits-async), qui ne gèlent ainsi pas le fil du processus principal d'Electron ni du point pendant les
+ * reprises d'un vrai verrou. Chaque essai reste un retrait synchrone (`removeTreeSync`) : seules les attentes rendent la
+ * main.
  */
 export async function rmWithRetryAsync(path: string): Promise<void> {
   for (let attempt = 1; ; attempt++) {
@@ -400,7 +413,7 @@ export async function restoreWithoutStationData(
   try {
     await app.call('backup.restore', { path: archive, directory: prep });
     step = 'Retrait des données propres au poste';
-    const removed = removeStationData(prep, modules, context);
+    const removed = await removeStationData(prep, modules, context);
     step = RENAME_STEP;
     if (existsSync(target)) rmdirSync(target); // vide, vérifié par l'appelant ; échoue s'il ne l'est plus
     await renameWithRetry(prep, target);

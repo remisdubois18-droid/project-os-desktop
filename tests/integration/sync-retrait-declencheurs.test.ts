@@ -117,7 +117,7 @@ END;
 
     let err: unknown;
     try {
-      removeStationData(restored, BACKEND_MODULES);
+      await removeStationData(restored, BACKEND_MODULES);
     } catch (e) {
       err = e;
     }

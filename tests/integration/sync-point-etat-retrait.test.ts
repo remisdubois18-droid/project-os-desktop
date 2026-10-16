@@ -53,6 +53,37 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   return { ...real, default: { ...real, rm }, rm };
 });
 
+/**
+ * Ordre de l'état réduit (relecture du chantier retraits-async, 2026-10-16) : le retrait des données propres au poste
+ * (`removeStationData`, désormais asynchrone) doit être terminé avant la réduction à la portée — un `await` oublié
+ * n'était remarqué par aucun essai (le compilateur ne le signale pas). Enveloppes transparentes hors de `order.on`.
+ */
+const order = vi.hoisted(() => ({ on: false, stationDone: false, reducedSawDone: [] as boolean[] }));
+vi.mock('../../src/backend/modules/sync/station', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../src/backend/modules/sync/station')>();
+  return {
+    ...real,
+    removeStationData: async (...args: Parameters<typeof real.removeStationData>) => {
+      if (!order.on) return real.removeStationData(...args);
+      order.stationDone = false;
+      await new Promise((r) => setTimeout(r, 50));
+      const value = await real.removeStationData(...args);
+      order.stationDone = true;
+      return value;
+    },
+  };
+});
+vi.mock('../../src/backend/modules/sync/reduced', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../src/backend/modules/sync/reduced')>();
+  return {
+    ...real,
+    reduceToScope: (...args: Parameters<typeof real.reduceToScope>) => {
+      if (order.on) order.reducedSawDone.push(order.stationDone);
+      return real.reduceToScope(...args);
+    },
+  };
+});
+
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -78,6 +109,7 @@ const workDirs = () => readdirSync(tmpdir()).filter((name) => name.startsWith('p
 
 beforeEach(() => {
   Object.assign(fault, { libcxx: 0, rmRefused: 0 });
+  Object.assign(order, { on: false, stationDone: false, reducedSawDone: [] });
   before = new Set(readdirSync(tmpdir()).filter((name) => name.startsWith('pos-point-etat-')));
 });
 afterEach(async () => {
@@ -173,6 +205,17 @@ describe('état réduit du point : dossier de travail retiré sans rmSync (audit
     expect(fault.libcxx).toBe(1);
     // Aucune copie des données de l'équipe laissée dans le temporaire du point.
     expect(workDirs()).toEqual([]);
+  }, 120_000);
+
+  it('ordre : les données propres au poste sont retirées de la copie de travail avant la réduction à la portée', async () => {
+    const s = await setup();
+    order.on = true;
+    const res = await fetch(`${s.url}/v1/snapshot?reduced=1`, { headers: { authorization: `Bearer ${s.louToken}` } });
+    expect(res.status).toBe(200);
+    expect(res.headers.get(POS_REDUCED_HEADER)).toBe('1');
+    await res.arrayBuffer();
+    order.on = false;
+    expect(order.reducedSawDone).toEqual([true]);
   }, 120_000);
 
   it('retrait impossible (refus persistant) : l’état réduit est servi quand même, l’échec est consigné avec le dossier nommé', async () => {

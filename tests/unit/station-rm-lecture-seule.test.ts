@@ -1,6 +1,8 @@
 /**
- * `rmWithRetry` (sync/station.ts ; constat B2 de l'audit des retraits du 2026-10-16) : retrait des dossiers propres au
- * poste, des contenus non désignés du magasin, des préparations et de la copie mise de côté du réalignement.
+ * `rmWithRetry` (sync/station.ts ; constat B2 de l'audit des retraits du 2026-10-16) : retrait des préparations et de la
+ * copie mise de côté du réalignement à la reprise de ses reliquats ; sa variante asynchrone `rmWithRetryAsync` retire les
+ * dossiers propres au poste et les contenus non désignés du magasin (`pruneUndesignatedContents`, chantier
+ * retraits-async).
  *
  * Défaut établi sur Windows réel (recette du 2026-10-15, export XLSB) : dans le processus principal d'Electron et dans le
  * point (binaire d'Electron, `ELECTRON_RUN_AS_NODE=1`), `rmSync` — récursif ou non — refuse en EPERM un fichier à
@@ -114,7 +116,7 @@ describe('rmWithRetry — fichiers en lecture seule (rmSync du processus princip
     expect(ms).toBeLessThan(500);
   });
 
-  it('contenu non désigné seul en 0o400 (magasin d’une copie restaurée) : retiré par `pruneUndesignatedContents`', () => {
+  it('contenu non désigné seul en 0o400 (magasin d’une copie restaurée) : retiré par `pruneUndesignatedContents`', async () => {
     const dir = join(root(), 'espace');
     const contents = join(dir, 'files', '.contents');
     mkdirSync(contents, { recursive: true, mode: 0o700 });
@@ -125,7 +127,7 @@ describe('rmWithRetry — fichiers en lecture seule (rmSync du processus princip
     mkdirSync(join(contents, 'pas-une-empreinte'), { mode: 0o700 });
     writeFileSync(join(contents, 'pas-une-empreinte', 'x'), 'x', { mode: 0o400 });
     fault.libcxx = true;
-    expect(pruneUndesignatedContents(dir, new Set([kept]))).toBe(2);
+    expect(await pruneUndesignatedContents(dir, new Set([kept]))).toBe(2);
     expect(existsSync(join(contents, kept))).toBe(true);
     expect(existsSync(join(contents, orphan))).toBe(false);
     expect(existsSync(join(contents, 'pas-une-empreinte'))).toBe(false);

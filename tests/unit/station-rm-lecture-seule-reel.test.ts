@@ -47,7 +47,7 @@ describe('rmWithRetry — vrais fichiers en lecture seule', () => {
     expect(existsSync(file)).toBe(false);
   });
 
-  it('`pruneUndesignatedContents` : contenus non désignés en 0o400 retirés, contenu désigné gardé', () => {
+  it('`pruneUndesignatedContents` : contenus non désignés en 0o400 retirés, contenu désigné gardé', async () => {
     const dir = join(root(), 'espace');
     const contents = join(dir, 'files', '.contents');
     mkdirSync(contents, { recursive: true, mode: 0o700 });
@@ -55,7 +55,7 @@ describe('rmWithRetry — vrais fichiers en lecture seule', () => {
     writeFileSync(join(contents, kept), 'gardé', { mode: 0o400 });
     writeFileSync(join(contents, 'c'.repeat(64)), 'orphelin', { mode: 0o400 });
     writeFileSync(join(contents, 'pas-une-empreinte'), 'x', { mode: 0o400 });
-    expect(pruneUndesignatedContents(dir, new Set([kept]))).toBe(2);
+    expect(await pruneUndesignatedContents(dir, new Set([kept]))).toBe(2);
     expect(existsSync(join(contents, kept))).toBe(true);
     expect(existsSync(join(contents, 'c'.repeat(64)))).toBe(false);
     expect(existsSync(join(contents, 'pas-une-empreinte'))).toBe(false);

@@ -27,7 +27,7 @@ import { PosError } from '../../../core/contracts/errors';
 import { quoteIdent, SqliteDb } from '../../db/sqlite';
 import { isUnderContentsDir, workspacePaths } from '../../workspace/layout';
 import { checkTableScopes, linkServedWithEnd, rowVerdict, scopedTables, type ScopeView, type ViaCache } from './scopes';
-import { designatedContents, pruneUndesignatedContents, rmWithRetry } from './station';
+import { designatedContents, pruneUndesignatedContents, rmWithRetryAsync } from './station';
 import { linkEndFingerprint } from './link-ends';
 import type { BackendModule, ManagedFilesDeclaration } from '../types';
 
@@ -76,8 +76,14 @@ function managedFilesByTable(modules: readonly BackendModule[]): Map<string, Man
  * `linkEnd` (lot L5-2) : fournisseur de la charge D8 d'un objet cible **au point** (session de l'espace complet,
  * `link_ends` vide) — appelé seulement pour les liens gardés sans leur cible ; `null` : charge impossible
  * (anomalie) — le lien reste gardé, la complétude D1 refuse alors l'état plutôt que de le servir sans extrémité.
+ *
+ * Asynchrone (chantier retraits-async) : la résolution et la transaction se font d'un seul tenant, sans rendre la main ;
+ * seuls les retraits de fichiers qui suivent (fichiers gérés, puis contenus non désignés, dans cet ordre, un à un)
+ * attendent leurs reprises par `rmWithRetryAsync` — pendant celles d'un vrai verrou, le point continue de servir les
+ * demandes hors `exclusive` (santé, identité, tirage, historique ; les envois et les autres états attendent). La
+ * copie n'est jamais servie avant la fin : un retrait impossible lève son erreur, l'état n'est pas servi.
  */
-export function reduceToScope(directory: string, modules: readonly BackendModule[], view: ScopeView, linkEnd: (itemId: string) => LinkEnd | null): ScopeRemoval {
+export async function reduceToScope(directory: string, modules: readonly BackendModule[], view: ScopeView, linkEnd: (itemId: string) => LinkEnd | null): Promise<ScopeRemoval> {
   const scoped = scopedTables(modules);
   const managed = managedFilesByTable(modules);
   const out: ScopeRemoval = { tables: {}, eventRanges: [], originOnly: [], noAccount: 0, contents: 0, files: 0, linkEnds: [] };
@@ -246,11 +252,11 @@ export function reduceToScope(directory: string, modules: readonly BackendModule
     const abs = resolve(directory, rel);
     if (!abs.startsWith(filesRoot + sep)) throw new PosError('INTERNAL', `Fichier géré hors de « files/ » : « ${rel} ».`);
     if (!existsSync(abs)) continue;
-    rmWithRetry(abs);
+    await rmWithRetryAsync(abs);
     out.files += 1;
   }
   // Magasin des contenus de la copie : les contenus que plus aucune ligne `managedFiles` gardée ne désigne sont retirés.
-  out.contents = pruneUndesignatedContents(directory, designated);
+  out.contents = await pruneUndesignatedContents(directory, designated);
   return out;
 }
 

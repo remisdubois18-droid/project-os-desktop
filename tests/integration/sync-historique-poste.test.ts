@@ -277,7 +277,7 @@ describe('K-14 : historique propre au poste retiré de la copie, plages gardées
     const trap = new DatabaseSync(file);
     trap.exec(`CREATE TRIGGER piege BEFORE DELETE ON events WHEN OLD.entity_kind = '${KIND}' BEGIN SELECT RAISE(ABORT, 'piège du test'); END`);
     trap.close();
-    expect(() => removeStationData(copy, [...BACKEND_MODULES, temoin()])).toThrow(/piège du test/);
+    await expect(removeStationData(copy, [...BACKEND_MODULES, temoin()])).rejects.toThrow(/piège du test/);
     const db = new DatabaseSync(file, { readOnly: true });
     try {
       expect((db.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name = 'events_no_delete'").all() as unknown[]).length).toBe(1);
@@ -300,7 +300,7 @@ describe('K-14 : historique propre au poste retiré de la copie, plages gardées
     const removedNames = ['Recordings', 'recordingſ', 'recordıngs'];
     const kept = ['ｒｅｃｏｒｄｉｎｇｓ', 'ℝecordings', 'rec\u00adordings', 'recordings\ufe0f', ' recordings', 'gardé'];
     const created = createEntries(join(copy, 'files'), [...removedNames, ...kept], true);
-    const removed = removeStationData(copy, [...BACKEND_MODULES, temoin(['recordings'])]);
+    const removed = await removeStationData(copy, [...BACKEND_MODULES, temoin(['recordings'])]);
     expectNarrowRemoval(join(copy, 'files'), created, removedNames, kept, removed.fileDirs);
     // MC50-C-2 : déclaration non ASCII : même comparaison étroite.
     const copy2 = join(env.root, 'copie-2');
@@ -309,7 +309,7 @@ describe('K-14 : historique propre au poste retiré de la copie, plages gardées
     const kept2 = ['enregistrés.', 'ｅｎｒｅｇｉｓｔｒéｓ'];
     const created2 = createEntries(join(copy2, 'files'), [...removedNames2, ...kept2]);
     // MC51-C-1 : déclaration en majuscules et forme décomposée (NFD) : son propre repli est exercé.
-    const removed2 = removeStationData(copy2, [...BACKEND_MODULES, temoin(['ENREGISTRE\u0301S'])]);
+    const removed2 = await removeStationData(copy2, [...BACKEND_MODULES, temoin(['ENREGISTRE\u0301S'])]);
     expectNarrowRemoval(join(copy2, 'files'), created2, removedNames2, kept2, removed2.fileDirs);
     expect(() => stationDataOf([temoin(['RECORD~1'])])).toThrow(/nom court de Windows \(forme 8\.3, `~N`\) refusé au premier niveau de files\//);
   });

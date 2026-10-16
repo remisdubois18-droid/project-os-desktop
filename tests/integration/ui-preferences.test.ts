@@ -151,7 +151,7 @@ describe('préférences d’interface : poste synchronisé avec un autre compte 
     expect(before.get<{ n: number }>('SELECT count(*) AS n FROM ui_station_preferences')!.n).toBe(1);
     expect(before.get<{ n: number }>('SELECT count(*) AS n FROM ui_meta')!.n).toBe(1);
     before.close();
-    expect(removeStationData(copy, BACKEND_MODULES).tables).toMatchObject({ ui_station_preferences: 1, ui_meta: 1 });
+    expect((await removeStationData(copy, BACKEND_MODULES)).tables).toMatchObject({ ui_station_preferences: 1, ui_meta: 1 });
     const db = new SqliteDb(join(copy, DB_FILE));
     expect(db.get<{ n: number }>('SELECT count(*) AS n FROM ui_station_preferences')!.n).toBe(0);
     expect(db.get<{ n: number }>('SELECT count(*) AS n FROM ui_meta')!.n).toBe(0);
