@@ -277,6 +277,13 @@ try {
   # Racine retirée avec quelques reprises : les processus tués par la fermeture du Job libèrent leurs fichiers de façon
   # asynchrone (run 38869080028 : cleanupOk=False). Le type de la dernière erreur est publié, jamais son texte.
   $rootFailure='-'
+  # Le produit durcit les dossiers créés par le compte jetable (SEC-D-5 : ce compte et SYSTEM seulement, pas les
+  # Administrateurs) : l'administrateur reprend d'abord la propriété de la racine qu'il a créée, puis réinitialise les ACL
+  # (run 38869875945 : UnauthorizedAccessException). Seule la racine de cette invocation est concernée.
+  if (Test-Path -LiteralPath $root) {
+    & takeown.exe /F $root /R /D Y *> $null
+    & icacls.exe $root /reset /T /C /Q *> $null
+  }
   for ($attempt=1; $attempt -le 5 -and (Test-Path -LiteralPath $root); $attempt++) {
     try { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction Stop }
     catch { $rootFailure = $_.Exception.GetType().Name -creplace '[^A-Za-z0-9_]', ''; Start-Sleep -Seconds (2 * $attempt) }
