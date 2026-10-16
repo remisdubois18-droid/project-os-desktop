@@ -109,7 +109,7 @@ describe('R-48 lot L5-2 : extrémités de remplacement servies avec leur lien', 
     // Copie restaurée puis réduite à la portée de Lou (Alpha seul) : le lien vers Beta y reste, avec extrémité.
     const copy = join(root, 'espaces', 'copie-l5');
     await s.a.call('backup.restore', { path: s.archive, directory: copy });
-    const removal = reduceToScope(copy, [...BACKEND_MODULES], { accountId: s.lou.id, readableProjects: new Set([s.alpha]) }, charge);
+    const removal = await reduceToScope(copy, [...BACKEND_MODULES], { accountId: s.lou.id, readableProjects: new Set([s.alpha]) }, charge);
     const db = new SqliteDb(workspacePaths(copy).db);
     expect(db.all<{ id: string }>(`SELECT id FROM links`).map((r) => r.id)).toEqual([s.link.id]);
     const end = db.get<{ link_id: string; item_id: string; project_id: string; title: string | null; deleted: number }>(`SELECT * FROM link_ends`)!;
@@ -122,7 +122,7 @@ describe('R-48 lot L5-2 : extrémités de remplacement servies avec leur lien', 
     // copie reste intacte (la transaction est revenue en arrière — le lien n'est ni posé ni retiré).
     const copy2 = join(root, 'espaces', 'copie-l5-refusee');
     await s.a.call('backup.restore', { path: s.archive, directory: copy2 });
-    expect(() => reduceToScope(copy2, [...BACKEND_MODULES], { accountId: s.lou.id, readableProjects: new Set([s.alpha]) }, () => null)).toThrow(/extrémité|complétude/);
+    await expect(reduceToScope(copy2, [...BACKEND_MODULES], { accountId: s.lou.id, readableProjects: new Set([s.alpha]) }, () => null)).rejects.toThrow(/extrémité|complétude/);
     const db2 = new SqliteDb(workspacePaths(copy2).db);
     expect(db2.all<{ id: string }>(`SELECT id FROM links`)).toHaveLength(1);
     expect(db2.get<{ n: number }>(`SELECT COUNT(*) AS n FROM link_ends`)!.n).toBe(0);
@@ -136,7 +136,7 @@ describe('R-48 lot L5-2 : extrémités de remplacement servies avec leur lien', 
     await s.a.call('backup.restore', { path: s.archive, directory: prep });
     await s.a.call('backup.restore', { path: s.archive, directory: old });
     // Comme la copie servie réelle : données propres au poste retirées avant le report.
-    removeStationData(prep, [...BACKEND_MODULES], 'initial-state');
+    await removeStationData(prep, [...BACKEND_MODULES], 'initial-state');
     const prepDb = new SqliteDb(workspacePaths(prep).db);
     prepDb.run(`INSERT INTO links (id, project_id, from_id, to_id, kind, created_at, created_by) VALUES ('l-fantome', ?, ?, 'objet-fantome', 'depends_on', '2026-10-08T00:00:00.000Z', 'Camille')`, s.alpha, s.itemA);
     prepDb.close();
