@@ -169,7 +169,9 @@ jobs:
           $electron = Join-Path $PWD 'node_modules\electron\dist\electron.exe'
           $sondeNode = node scripts/windows/sonde-rmsync-lecture-seule.mjs
           $env:ELECTRON_RUN_AS_NODE = '1'
-          $sondeElectron = & $electron scripts/windows/sonde-rmsync-lecture-seule.mjs
+          # electron.exe est une application graphique : PowerShell n'en attend ni n'en capture la sortie avec `&` (run
+          # 38912913209 : ligne vide) ; cmd /c attend le processus et recopie sa sortie, comme pour Vitest ci-dessous.
+          $sondeElectron = cmd /c "`"$electron`" scripts/windows/sonde-rmsync-lecture-seule.mjs 2>&1"
           Write-Host $sondeNode; Write-Host $sondeElectron
           # Composant SheetJS (export XLSB) préparé comme à la construction ; épinglé par empreinte dans le script.
           node --input-type=module -e "import { prepareSheetjs } from './scripts/sheetjs/prepare.mjs'; prepareSheetjs('build/sheetjs');"
@@ -179,7 +181,8 @@ jobs:
             # installé (composant cherché dans les ressources). Preuve réelle : lecteur Access disponible dans l'application
             # installée (parcours de bout en bout du job « Installateur »).
             'tests/unit/files-remove-tree.test.ts', 'tests/unit/documents-xlsb-cleanup.test.ts',
-            'tests/integration/documents-readonly-real.test.ts', 'tests/integration/documents-readonly-cleanup.test.ts',
+            # Essais de conversion absents : la machine hébergée n'a pas LibreOffice, et sous ELECTRON_RUN_AS_NODE le produit
+            # ignore le convertisseur d'essai (variables d'aiguillage refusées en mode installé, CH-79).
             'tests/integration/backup-restore-lecture-seule.test.ts', 'tests/integration/content-store-temporaires-lecture-seule.test.ts',
             'tests/unit/station-rm-lecture-seule-reel.test.ts', 'tests/unit/station-rm-lecture-seule.test.ts', 'tests/integration/sync-station-lecture-seule.test.ts',
             'tests/integration/documents-xlsb-export-leftover.test.ts'

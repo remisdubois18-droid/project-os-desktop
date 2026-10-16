@@ -379,7 +379,15 @@ describe('point lancé sur ce poste (`hosting.*`)', () => {
     const lockPath = join(dir, 'point-admin.lock');
     const lock = JSON.parse(readFileSync(lockPath, 'utf8')) as { pid: number; nonce: string; startedAt: string };
     process.kill(lock.pid, 'SIGKILL');
-    for (let i = 0; i < 50 && (await a.call('hosting.localStatus')).state === 'running'; i++) await new Promise((r) => setTimeout(r, 100));
+    // Arrêt du point constaté avant la suite (recette Windows du 2026-10-16, run 38912913209 : sur la machine hébergée
+    // chargée, la sortie n'était pas encore vue au bout de 5 s ; l'essai continuait sans le savoir et le verrou réécrit
+    // ci-dessous passait pour celui d'un point en marche). Attente bornée à 30 s, puis exigée.
+    let observed = (await a.call('hosting.localStatus')).state;
+    for (let i = 0; i < 300 && observed === 'running'; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      observed = (await a.call('hosting.localStatus')).state;
+    }
+    expect(observed).not.toBe('running');
     const foreign = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 120000)'], { stdio: 'ignore' });
     const exited = new Promise((r) => foreign.on('exit', r));
     try {
