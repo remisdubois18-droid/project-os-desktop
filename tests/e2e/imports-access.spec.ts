@@ -1,6 +1,7 @@
 /** Real Electron + Java + MDB/ACCDB. Only native file chooser and the synthetic workspace are controlled. */
 import { expect, test, type Page } from '@playwright/test';
-import { join, resolve } from 'node:path';
+import { existsSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -9,7 +10,20 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
     if (!result.ok) throw new Error(result.error.message); return result.data as T;
   }, [method, params] as const);
 }
+/**
+ * Lecteur Access FACULTATIF (docs/formats/COMPOSANTS_FACULTATIFS.md), même règle que tests/integration/imports-access.test.ts :
+ * composant préparé là où l'application le cherche (installée : `resources/access` à côté de l'exécutable ; sources :
+ * PROJECT_OS_ACCESS_DIR, sinon build/access). Absent, le parcours s'ignore avec ce motif, jamais compté comme réussi ;
+ * PROJECT_OS_REQUIRE_ACCESS=1 (recette qui a préparé le composant) fait de cette absence un échec.
+ */
+const installed = process.env.PROJECT_OS_E2E_EXECUTABLE;
+const componentWhere = installed ? 'resources/access de l’application installée' : process.env.PROJECT_OS_ACCESS_DIR ? 'PROJECT_OS_ACCESS_DIR' : 'build/access';
+const componentDirectory = installed ? join(dirname(installed), 'resources', 'access') : resolve(process.env.PROJECT_OS_ACCESS_DIR || 'build/access');
+const componentPrepared = existsSync(join(componentDirectory, 'component.json'));
+const componentRequired = process.env.PROJECT_OS_REQUIRE_ACCESS === '1';
+test.skip(!componentPrepared && !componentRequired, `Composant Access non préparé (component.json absent de ${componentWhere} ; npm run prepare:access, JDK 21) : parcours Access non exécuté, rien n’est prouvé`);
 test('Access : table choisie, NULL visible, exclusions explicites, import et annulation dans Electron', async () => {
+  expect(componentPrepared, `PROJECT_OS_REQUIRE_ACCESS=1 : composant Access exigé mais non préparé (component.json absent de ${componentWhere}). Lancez npm run prepare:access avec un JDK 21.`).toBe(true);
   const sandboxed = sandbox();
   const { app, page } = await launch(sandboxed);
   try {

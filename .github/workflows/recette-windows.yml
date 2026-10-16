@@ -126,6 +126,8 @@ jobs:
         timeout-minutes: 10
         shell: pwsh
         run: |
+          # Lecteur Access FACULTATIF pour le produit, éprouvé ici (JDK 21 fourni par l'image) : un échec de cette étape fait échouer
+          # la tâche ; les essais tournent quand même (if: always()) et ceux d'Access s'ignorent alors avec motif.
           # Java 21 est désigné par JAVA_HOME_21_X64 : on ne s'en remet ni au JAVA_HOME ni au PATH par défaut de l'image ; le produit lit JAVA_HOME avant le PATH.
           $jdk = $env:JAVA_HOME_21_X64
           if (-not $jdk -or -not (Test-Path (Join-Path $jdk 'bin\java.exe'))) { throw 'JAVA_HOME_21_X64 absent : cette image ne fournit pas Java 21.' }
@@ -141,8 +143,10 @@ jobs:
             Write-Host "[recette] prepare:access essai $essai en échec (code $code)"
             if ($essai -lt 3) { Start-Sleep -Seconds (10 * $essai) }
           }
-          # ONE (Bubblewrap) et ODB (Debian 13) n'existent que sous Linux x64 : rien à préparer ici, jamais présenté comme réussi.
-          Write-Host '[recette] ONE et ODB : composants réservés à Linux x64, non préparés ; essais ignorés avec motif, marques de la matrice des formats non éprouvées sur cette plate-forme.'
+          # Composant préparé : ses essais deviennent exigés pour la suite de la tâche (absence ou échec = échec, jamais un essai ignoré).
+          if ($code -eq 0) { 'PROJECT_OS_REQUIRE_ACCESS=1' | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8 }
+          # ONE (Bubblewrap) et ODB (Debian 13) ne sont actifs que sous Linux x64 à cette révision : rien à préparer ici, jamais présenté comme réussi.
+          Write-Host '[recette] ONE et ODB : composants actifs sous Linux x64 seulement à cette révision, non préparés ici ; essais ignorés avec motif, marques de la matrice des formats non éprouvées sur cette plate-forme.'
           exit $code
       - name: Unit and integration tests
         if: ${{ always() }}
@@ -210,6 +214,10 @@ jobs:
           node node_modules/electron/install.js
           exit $LASTEXITCODE
       - name: Optional Access reader (Java 21 of the image, Jackcess pinned by SHA-256)
+        id: access
+        # Lecteur facultatif : son échec ne fait sauter ni Build ni les parcours (diagnostic gardé) ; l'étape « Optional Access reader
+        # verdict » fait échouer la tâche à la fin, et le parcours Access s'ignore avec motif faute de PROJECT_OS_REQUIRE_ACCESS.
+        continue-on-error: true
         timeout-minutes: 10
         shell: pwsh
         run: |
@@ -228,6 +236,8 @@ jobs:
             Write-Host "[recette] prepare:access essai $essai en échec (code $code)"
             if ($essai -lt 3) { Start-Sleep -Seconds (10 * $essai) }
           }
+          # Composant préparé : ses essais deviennent exigés pour la suite de la tâche (absence ou échec = échec, jamais un essai ignoré).
+          if ($code -eq 0) { 'PROJECT_OS_REQUIRE_ACCESS=1' | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8 }
           exit $code
       - name: Build
         timeout-minutes: 20
@@ -267,6 +277,12 @@ jobs:
           if-no-files-found: warn
           retention-days: 3
           include-hidden-files: false
+      - name: Optional Access reader verdict (an unprepared component is never counted as a success)
+        if: ${{ always() && steps.access.outcome == 'failure' }}
+        shell: pwsh
+        run: |
+          Write-Host '[recette] Composant Access non préparé sur cette machine (étape « Optional Access reader » en échec) : parcours Access non exécuté, ignoré avec motif ; la recette hébergée doit l''éprouver.'
+          exit 1
 
   installateur:
     name: Installateur, installation silencieuse et parcours sur l'application installée
@@ -300,6 +316,10 @@ jobs:
           node node_modules/electron/install.js
           exit $LASTEXITCODE
       - name: Optional Access reader (Java 21 of the image, Jackcess pinned by SHA-256; packaged, checked by the package inspection)
+        id: access
+        # Lecteur facultatif : son échec ne fait sauter ni Build ni les parcours (diagnostic gardé) ; l'étape « Optional Access reader
+        # verdict » fait échouer la tâche à la fin, et le parcours Access s'ignore avec motif faute de PROJECT_OS_REQUIRE_ACCESS.
+        continue-on-error: true
         timeout-minutes: 10
         shell: pwsh
         run: |
@@ -318,6 +338,8 @@ jobs:
             Write-Host "[recette] prepare:access essai $essai en échec (code $code)"
             if ($essai -lt 3) { Start-Sleep -Seconds (10 * $essai) }
           }
+          # Composant préparé : ses essais deviennent exigés pour la suite de la tâche (absence ou échec = échec, jamais un essai ignoré).
+          if ($code -eq 0) { 'PROJECT_OS_REQUIRE_ACCESS=1' | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8 }
           exit $code
       - name: Local transcription engine files (pinned SHA-256, needed by the package inspection)
         timeout-minutes: 20
@@ -402,3 +424,9 @@ jobs:
           if-no-files-found: warn
           retention-days: 3
           include-hidden-files: false
+      - name: Optional Access reader verdict (an unprepared component is never counted as a success)
+        if: ${{ always() && steps.access.outcome == 'failure' }}
+        shell: pwsh
+        run: |
+          Write-Host '[recette] Composant Access non préparé sur cette machine (étape « Optional Access reader » en échec) : parcours Access non exécuté, ignoré avec motif ; la recette hébergée doit l''éprouver.'
+          exit 1

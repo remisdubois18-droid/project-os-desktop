@@ -1,7 +1,7 @@
 import { chmodSync, mkdtempSync, mkdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { parseOdbResult } from '../../src/core/imports/odb';
 import { preflightOdb, createOdbReader, fingerprintOdbRuntime, validateOdbInterpreterVersions } from '../../src/backend/modules/imports/odb';
 import { ODB_RUNTIME_SLOTS, type VerifiedOdbRuntime } from '../../src/backend/util/odb-isolation';
@@ -127,6 +127,24 @@ describe('optional ODB capability', () => {
   it.each([['3.12.9\n', 'openjdk version "21.0.12.1"'], ['3.13.5\n', 'openjdk version "22.0.1"'], ['3.13.x', 'openjdk version "21.0.12.1"']])('rejects synthetic unknown/malformed interpreter versions', (python, java) => {
     expect(() => validateOdbInterpreterVersions(python, java)).toThrow(/ENGINE_INCOMPLETE/);
   });
+  it.each(['win32', 'darwin'] as const)('never activates %s even with a reader path present', async (platform) => {
+    const reader = createOdbReader({ platform, architecture: 'x64', runtime: async () => { throw new Error('Must not inspect or start runtime'); } });
+    expect(await reader.status()).toMatchObject({ state: 'unsupported', code: 'PLATFORM_UNSUPPORTED', component: null });
+  });
+  it('reports absent own resources without launching an engine', async () => {
+    const reader = createOdbReader({ platform: 'linux', architecture: 'x64', componentDirectory: '/nonexistent-project-os-odb', runtime: async () => { throw new Error('Must not start'); } });
+    expect(await reader.status()).toMatchObject({ state: 'missing', code: 'ENGINE_MISSING', component: null });
+  });
+});
+
+// Runtime synthétique Linux : `fingerprintOdbRuntime` (src/backend/modules/imports/odb.ts) refuse tout fichier inscriptible par le
+// groupe ou les autres (`mode & 0o022`). Constat de la recette Windows hébergée du 2026-10-15 : ces trois essais y échouent en
+// ENGINE_INCOMPLETE avant toute sonde. Explication (documentée, non instrumentée sous Windows) : NTFS ne porte pas les modes POSIX
+// que l'essai pose (0o700) et Node y rapporte des modes inscriptibles. Le produit n'active jamais le lecteur ODB sous Windows
+// (PLATFORM_UNSUPPORTED, essai « never activates win32 » ci-dessus) : ces essais s'y ignorent avec motif ; la garde de odb.ts reste
+// entière, et ils restent exigés partout ailleurs.
+describe('optional ODB capability: synthetic Linux runtime (POSIX modes)', () => {
+  beforeEach((context) => context.skip(process.platform === 'win32', 'Runtime ODB synthétique en modes POSIX (0o700), que NTFS ne représente pas ; lecteur ODB jamais actif sous Windows (PLATFORM_UNSUPPORTED)'));
   it.each(['hsqldb', 'firebird'])('never reports available for a synthetic %s probe claiming an unqualified major', async (engine) => {
     const root = mkdtempSync(join(tmpdir(), 'odb-version-fake-'));
     try {
@@ -156,13 +174,5 @@ describe('optional ODB capability', () => {
       writeFileSync(join(office, 'a'), 'A\0/usr/lib/libreoffice/b\0B'); unlinkSync(join(office, 'b'));
       expect(fingerprintOdbRuntime(runtime)).not.toBe(before);
     } finally { rmSync(root, { recursive: true, force: true }); }
-  });
-  it.each(['win32', 'darwin'] as const)('never activates %s even with a reader path present', async (platform) => {
-    const reader = createOdbReader({ platform, architecture: 'x64', runtime: async () => { throw new Error('Must not inspect or start runtime'); } });
-    expect(await reader.status()).toMatchObject({ state: 'unsupported', code: 'PLATFORM_UNSUPPORTED', component: null });
-  });
-  it('reports absent own resources without launching an engine', async () => {
-    const reader = createOdbReader({ platform: 'linux', architecture: 'x64', componentDirectory: '/nonexistent-project-os-odb', runtime: async () => { throw new Error('Must not start'); } });
-    expect(await reader.status()).toMatchObject({ state: 'missing', code: 'ENGINE_MISSING', component: null });
   });
 });
