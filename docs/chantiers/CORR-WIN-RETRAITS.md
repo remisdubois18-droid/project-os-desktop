@@ -32,7 +32,7 @@ corrections B1 à M4 ne sont prouvées que sous Linux (imitation du `rmSync` d'E
 | Constat | Site | Effet sous Windows (avant) | Correction | Commit | Relecture |
 |---|---|---|---|---|---|
 | Export XLSB, sonde Access | `documents/xlsb.ts`, `imports/access.ts` | export « erreur interne », Access jamais disponible | contrat `removeWorkDirectory` / `runInWorkDirectory` | `0887b14f` | approuvé, 5 mineures |
-| Contrat synchrone | `util/files.ts` | — | `removeTreeSync` (unlinkSync/rmdirSync, liens jamais suivis) | `782719c9` | essai dédié |
+| Contrat synchrone | `util/files.ts` | — | `removeTreeSync` (unlinkSync/rmdirSync, liens jamais suivis ; noms parcourus en octets depuis `bb6a04c6`) | `782719c9` | essai dédié |
 | B1 | `documents/service.ts` (export de modèle), `package.ts` | création d'extension impossible | `runInWorkDirectory` ; copie écrite comme un fichier neuf | `1e56b245` | approuvé, 4 mineures |
 | M3 | `documents/converter.ts` | copie du document laissée à chaque export/aperçu | contrat commun, trace si le dossier reste | `1e56b245` | idem |
 | M1 | `backup/archive.ts` | refus d'origine masqué, copie des données laissée | retrait sans lever, `details.leftoverDirectory` ; écran : jamais « aucun fichier partiel » si un dossier reste | `a02833aa` | approuvé, 5 mineures |
