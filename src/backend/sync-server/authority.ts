@@ -17,8 +17,8 @@
  * d'amorçage émet des jetons ; opérations d'un compte envoyées seulement avec le jeton de ce compte.
  */
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
-import { writePrivateFileDurable } from '../util/files';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { removeWorkDirectory, writePrivateFileDurable } from '../util/files';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BackendApp } from '../app/backend-app';
@@ -61,6 +61,9 @@ export interface AuthorityAccount {
 
 /** Avance maximale admise de l'heure d'une opération sur l'heure du point (horloges des postes). */
 const MAX_FUTURE_MS = 5 * 60_000;
+
+/** Main rendue à la boucle d'événements : entrées-sorties prêtes (fermeture d'une connexion, requête reçue) traitées. */
+const yieldToEventLoop = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 interface TokenEntry {
   hash: string;
@@ -148,7 +151,11 @@ export interface SyncAuthority {
    * directement (`served_scope:<nœud>`, base du réalignement L2-c).
    */
   snapshot(account: AuthorityAccount, opts?: { reduced?: boolean; node?: string }): Promise<SnapshotFile>;
-  push(account: AuthorityAccount, body: unknown): Promise<PushResponse>;
+  /**
+   * Rejeu d'un lot d'opérations du poste, une à une dans l'ordre reçu. `gone` (facultatif) : levé par le serveur quand le
+   * poste a fermé la connexion avant la réponse (son délai dépassé) — le lot s'arrête alors entre deux opérations.
+   */
+  push(account: AuthorityAccount, body: unknown, gone?: AbortSignal): Promise<PushResponse>;
   /**
    * Opérations appliquées après `after`, filtrées à la portée du compte du jeton (R-48, lot L1) : seules les
    * opérations qui entrent dans sa vue sont servies ; les numéros des autres sont sautés (admis au tirage).
@@ -551,7 +558,13 @@ export class PointAuthority implements SyncAuthority {
           this.noteServedSnapshot(account, [...readable].sort(), node, reduced.linkEnds);
           return { file, size: statSync(file).size, seq, reduced: true };
         } finally {
-          rmSync(workDir, { recursive: true, force: true });
+          // Retrait sans `rmSync` (audit B3) : sous Windows, le point lancé par Electron en mode Node (`rmSync` lié à
+          // libc++) refuse un fichier en lecture seule, or `workDir/espace` est une restauration complète dont les
+          // contenus sont en 0o400 — l'état réduit, pourtant fabriqué, était jeté. `removeWorkDirectory` ne lève jamais :
+          // le résultat (ou l'erreur d'origine) garde la priorité ; un échec est consigné, dossier nommé (il contient une
+          // copie des données de l'équipe ; il n'est jamais servi).
+          const removal = await removeWorkDirectory(workDir);
+          if (!removal.removed) console.error(`[point] Dossier de travail de l’état réduit non retiré (${removal.code}) : ${workDir} — il contient une copie des données de l’équipe ; supprimez-le.`);
         }
       } catch (e) {
         try {
@@ -639,7 +652,7 @@ export class PointAuthority implements SyncAuthority {
     return { linkEnds: removal.linkEnds };
   }
 
-  push(account: AuthorityAccount, body: unknown): Promise<PushResponse> {
+  push(account: AuthorityAccount, body: unknown, gone?: AbortSignal): Promise<PushResponse> {
     return this.exclusive(async () => {
       const req = pushRequestSchema.parse(body);
       const port = syncCapturePort(this.app);
@@ -647,6 +660,22 @@ export class PointAuthority implements SyncAuthority {
       const results: PushOutcome[] = [];
       let held = false;
       for (const op of req.ops as SyncOperation[]) {
+        // Main rendue à la boucle d'événements avant chaque opération (recette Windows, sync-relance-lk3 L20). Le rejeu est
+        // synchrone (node:sqlite) et `port.replay` se résout par micro-tâches : sans cette attente, un lot passait d'un
+        // bloc, aucun événement réseau n'était lu avant sa fin. Ainsi (a) le départ du poste est vu entre deux opérations
+        // et arrête le lot ; (b) les requêtes qui ne passent pas par `exclusive` (santé, identité, tirage, historique) sont
+        // servies pendant un long lot. Aucun autre envoi ne s'intercale (`exclusive` inchangé) ; le tirage (copies servies,
+        // portée servie, opérations retenues) et le balayage horaire des contenus, hors `exclusive`, peuvent en revanche
+        // écrire entre deux opérations d'un même lot, comme entre deux lots plus petits (découpage admis par le protocole) :
+        // un lecteur voit l'état validé après une opération.
+        await yieldToEventLoop();
+        if (gone?.aborted) {
+          // Poste parti (connexion fermée avant la réponse, son délai dépassé) : plus personne n'attend ce lot. Arrêt entre
+          // deux opérations, jamais au milieu d'une : celles déjà traitées sont au journal du point (rendues en doublons au
+          // renvoi, jamais rejouées), les suivantes n'y ont aucune trace et repartent au renvoi.
+          console.error(`[point] Envoi abandonné par le poste avant la réponse : ${results.length} opération(s) traitée(s) sur ${req.ops.length}, les suivantes seront renvoyées.`);
+          throw new PosError('INTERNAL', `Envoi abandonné par le poste avant la réponse : ${results.length} opération(s) traitée(s) sur ${req.ops.length}, nouvel essai possible.`);
+        }
         // Idempotence (revue P31-10) : une opération déjà reçue n'est jamais rejouée ; son résultat d'origine est rendu.
         const seen = this.logRow(op.id);
         if (seen) {
