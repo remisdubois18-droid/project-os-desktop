@@ -182,15 +182,15 @@ try {
   # sonde préalable lance, avec le même compte, whoami, `electron --version` et la liste des entrées.
   function Assert-SafeArgument([string]$value) { if ($value.Contains('"') -or $value.EndsWith('\')) { throw 'INVALID_RECIPE_ARGUMENT' } }
   $electronExe = Join-Path $runtime 'electron.exe'
-  $probeLog = Join-Path $work 'probe.log'; $childLog = Join-Path $work 'child.log'
+  $probeLog = Join-Path $work 'probe.log'; $childLog = Join-Path $work 'electron.log'
   foreach ($value in @($electronExe,$main,$configPath,$probeLog,$childLog,$inputDir,$closedEnv['COMSPEC'])) { Assert-SafeArgument $value }
-  function Show-ChildLog([string]$label,[string]$path,[int]$maximum) {
+  function Show-ChildLog([string]$label,[string]$path,[int]$maximum,[string]$pattern = '') {
     if (-not (Test-Path -LiteralPath $path)) { [Console]::Out.WriteLine('[x4] ' + $label + '> (absent)'); return }
     $shown = 0
     foreach ($line in (Get-Content -LiteralPath $path -TotalCount 400 -ErrorAction SilentlyContinue)) {
       if ($shown -ge $maximum) { [Console]::Out.WriteLine('[x4] ' + $label + '> (suite non affichée)'); break }
       $clean = [regex]::Replace([string]$line, '[^\x20-\x7e]', '?').Replace($root, '<racine>')
-      if ($clean.Trim().Length -eq 0) { continue }
+      if ($clean.Trim().Length -eq 0 -or ($pattern -and $clean -notmatch $pattern)) { continue }
       [Console]::Out.WriteLine('[x4] ' + $label + '> ' + $clean.Substring(0, [Math]::Min(200, $clean.Length))); $shown++
     }
   }
@@ -198,7 +198,6 @@ try {
   $baselineOut = Join-Path $root 'baseline.out'; $baselineErr = Join-Path $root 'baseline.err'
   $baseline = Start-Process -FilePath $electronExe -ArgumentList '--version' -RedirectStandardOutput $baselineOut -RedirectStandardError $baselineErr -PassThru -Wait -NoNewWindow
   [Console]::Out.WriteLine('[x4] baseline(admin) exit=' + $baseline.ExitCode + ' stdout=' + ((Get-Content -LiteralPath $baselineOut -TotalCount 2 -ErrorAction SilentlyContinue) -join '|') + ' session=' + $baseline.SessionId)
-  $cmdExe = $closedEnv['COMSPEC']
   $powershellExe = Join-Path $system 'System32/WindowsPowerShell/v1.0/powershell.exe'
   $probeScript = Join-Path $inputDir 'probe-electron.ps1'
   foreach ($value in @($powershellExe,$probeScript)) { Assert-SafeArgument $value }
@@ -214,10 +213,12 @@ try {
     [Console]::Out.WriteLine('[x4] probe ' + $variant.Name + ' exit=' + $probe.exitCode + ' timedOut=' + $probe.timedOut + ' jobClosed=' + $probe.jobClosed)
     Show-ChildLog ('probe-' + $variant.Name) $probeLog 45
   }
-  $mainLine = '"' + $cmdExe + '" /d /s /c ""' + $electronExe + '" --enable-logging=stderr "' + $main + '" "' + $configPath + '" > "' + $childLog + '" 2>&1"'
+  # Lancement direct, sans cmd.exe : cmd ajoutait PROMPT à l'environnement fermé (run 38866933786, ENVIRONMENT_NOT_CLOSED).
+  # Le journal de Chromium va dans work/ ; seules ses lignes d'erreur et d'avertissement sont recopiées.
+  $mainLine = '"' + $electronExe + '" --enable-logging=file "--log-file=' + $childLog + '" "' + $main + '" "' + $configPath + '"'
   $childStart = Get-Date
-  $child = [X4DisposableProcess]::RunCommandLine($accountName,$password,$cmdExe,$mainLine,$work,$closedEnv,900000)
-  Show-ChildLog 'child.log' $childLog 60
+  $child = [X4DisposableProcess]::RunCommandLine($accountName,$password,$electronExe,$mainLine,$work,$closedEnv,900000)
+  Show-ChildLog 'electron.log' $childLog 40 ':(ERROR|FATAL|WARNING):'
   try {
     foreach ($event in @(Get-WinEvent -FilterHashtable @{ LogName='Application'; StartTime=$childStart.AddSeconds(-5); Id=1000,1001 } -ErrorAction SilentlyContinue | Select-Object -First 3)) {
       $module = [regex]::Match([string]$event.Message, 'Faulting module name: (\S+?),').Groups[1].Value
