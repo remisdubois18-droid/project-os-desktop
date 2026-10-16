@@ -23,6 +23,94 @@ describe('encodeWavPcm16Mono', () => {
   });
 });
 
+/**
+ * Relecture du WAV produit, champ par champ, par `DataView` (indépendante de l'encodeur) : cas repris à la main du
+ * brouillon Codex de la PR #14 (issue #8), sans son témoin Python. Le lecteur du processus de travail (`readWavPcm16`,
+ * non exporté) n'est pas éprouvé ici.
+ */
+const readBack = (wav: Uint8Array) => {
+  const v = new DataView(wav.buffer, wav.byteOffset, wav.byteLength);
+  const tag = (at: number) => String.fromCharCode(...wav.subarray(at, at + 4));
+  const dataBytes = v.getUint32(40, true);
+  return {
+    tags: [tag(0), tag(8), tag(12), tag(36)],
+    riffBytes: v.getUint32(4, true),
+    fmtBytes: v.getUint32(16, true),
+    format: v.getUint16(20, true),
+    channels: v.getUint16(22, true),
+    rate: v.getUint32(24, true),
+    byteRate: v.getUint32(28, true),
+    blockAlign: v.getUint16(32, true),
+    bits: v.getUint16(34, true),
+    dataBytes,
+    samples: Array.from({ length: dataBytes / 2 }, (_, i) => v.getInt16(44 + 2 * i, true)),
+  };
+};
+const header = (rate: number, n: number) => ({
+  tags: ['RIFF', 'WAVE', 'fmt ', 'data'],
+  riffBytes: 36 + 2 * n,
+  fmtBytes: 16,
+  format: 1,
+  channels: 1,
+  rate,
+  byteRate: 2 * rate,
+  blockAlign: 2,
+  bits: 16,
+  dataBytes: 2 * n,
+});
+const tone = (rate: number) => Float32Array.from({ length: rate }, (_, i) => 0.75 * Math.sin((2 * Math.PI * 440 * i) / rate));
+
+describe('encodeWavPcm16Mono : relecture par DataView', () => {
+  it('ancres exactes : [-1, -0,5, 0, 0,5, 1] → [-32768, -16384, 0, 16383, 32767]', () => {
+    const wav = encodeWavPcm16Mono(new Float32Array([-1, -0.5, 0, 0.5, 1]), LOCAL_STT_SAMPLE_RATE);
+    const r = readBack(wav);
+    expect(r).toMatchObject(header(LOCAL_STT_SAMPLE_RATE, 5));
+    expect(r.samples).toEqual([-32768, -16384, 0, 16383, 32767]);
+  });
+
+  it('entrée vide : en-tête seul de 44 octets, RIFF de 36 octets, bloc « data » vide', () => {
+    const wav = encodeWavPcm16Mono(new Float32Array(0), LOCAL_STT_SAMPLE_RATE);
+    expect(wav.length).toBe(44);
+    expect(readBack(wav)).toEqual({ ...header(LOCAL_STT_SAMPLE_RATE, 0), samples: [] });
+  });
+
+  it('vue décalée (subarray) : seuls les échantillons de la vue sont écrits, pas ceux du tampon qui la porte', () => {
+    const view = new Float32Array([0.9, -1, 0, 1, 0.9]).subarray(1, 4);
+    const wav = encodeWavPcm16Mono(view, LOCAL_STT_SAMPLE_RATE);
+    expect(wav.length).toBe(44 + 6);
+    expect(readBack(wav)).toEqual({ ...header(LOCAL_STT_SAMPLE_RATE, 3), samples: [-32768, 0, 32767] });
+  });
+
+  it('sinusoïde de 440 Hz à 8 / 16 / 44,1 / 48 kHz : champs d’en-tête exacts, erreur de quantification ≤ 1/32767', () => {
+    for (const rate of [8000, 16000, 44100, 48000]) {
+      const samples = tone(rate);
+      const wav = encodeWavPcm16Mono(samples, rate);
+      const r = readBack(wav);
+      expect(wav.length, String(rate)).toBe(44 + 2 * rate);
+      expect(r, String(rate)).toMatchObject(header(rate, rate));
+      let worst = 0;
+      r.samples.forEach((pcm, i) => {
+        const target = Math.max(-1, Math.min(1, samples[i]!));
+        worst = Math.max(worst, Math.abs(pcm / (target < 0 ? 32768 : 32767) - target));
+      });
+      expect(worst, String(rate)).toBeLessThanOrEqual(1 / 32767);
+      expect(Math.max(...r.samples), String(rate)).toBeGreaterThan(0.74 * 32767);
+      // Seul le 16 kHz est remis au moteur embarqué : les autres fréquences restent refusées par son contrôle.
+      expect(localWavProblem(wav) === null, String(rate)).toBe(rate === LOCAL_STT_SAMPLE_RATE);
+    }
+  });
+
+  it('entrée jamais modifiée, sortie identique d’un appel à l’autre (écrêtage compris)', () => {
+    const samples = Float32Array.from([...tone(LOCAL_STT_SAMPLE_RATE).subarray(0, 64), -2, 2]);
+    const before = Float32Array.from(samples);
+    const first = encodeWavPcm16Mono(samples, LOCAL_STT_SAMPLE_RATE);
+    const second = encodeWavPcm16Mono(samples, LOCAL_STT_SAMPLE_RATE);
+    expect(samples).toEqual(before);
+    expect(second).toEqual(first);
+    expect(first).not.toBe(second);
+  });
+});
+
 describe('localWavHeaderProblem / localWavProblem', () => {
   it('refuse ce qui n’est pas un RIFF/WAVE', () => {
     expect(localWavProblem(new Uint8Array(100))).toMatch(/pas un fichier WAV/);

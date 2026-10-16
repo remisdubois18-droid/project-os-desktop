@@ -3,7 +3,8 @@
  * construction de l'application et avant electron-builder, pour que l'inspection (`check-package.mjs`) ne lise jamais
  * celui d'une construction précédente (MC26-COORD-P-3). PKG-1 (revue PKG) : `dist:win` retire aussi l'installateur et
  * son `.blockmap` avant electron-builder et à toute sortie non nulle après son début (échec d'electron-builder après
- * l'écriture de l'installateur, ou paquet refusé) : aucun installateur non inspecté ne reste dans `release/`.
+ * l'écriture de l'installateur, ou paquet refusé) : aucun installateur non inspecté ne reste dans `release/`. Issue #8
+ * (PR #14 portée à la main) : exception d'un effet, résultat douteux, retrait refusé ou version invalide : échec fermé.
  * Sans construction, sans réseau, sans Electron :
  *   1. séquences des deux scripts (`distLinux`, `distWin`) jouées avec des effets factices sur un disque simulé ;
  *   2. scripts réels lancés par `node`, outils factices seuls dans le PATH (POSIX) : câblage des vrais effets ;
@@ -86,7 +87,7 @@ function scene(initial: string[], opts: { builder?: Status; writes?: boolean; ch
 const STALE_LINUX = [`${OUT}/resources/app.asar`, `${OUT}/perime`];
 const STALE_WIN = [`${UNPACKED}/resources/app.asar`, `${UNPACKED}/perime`];
 const RM_DIR = '{"recursive":true,"force":true}';
-const SETUP = ['release/Project-OS-Setup-9.9.9.exe', 'release/Project-OS-Setup-9.9.9.exe.blockmap'];
+const SETUP = ['release/Project-OS-Setup-9.9.9.exe', 'release/Project-OS-Setup-9.9.9.exe.blockmap'] as const;
 const RM_SETUP = SETUP.map((f) => `rm ${f} {"force":true}`);
 const setupOn = (disk: Iterable<string>) => [...disk].filter((p) => p.includes('Setup')).sort();
 const REFUS = 'Installateur retiré : le paquet a été refusé par l’inspection.';
@@ -266,6 +267,227 @@ describe('MC26-COORD-P-13, PKG-1 : dist:win supprime le dossier dépaqueté et l
     expect(failed.calls.slice(-2)).toEqual(rmProduced);
     expect(ff.errors[0]).toContain(`; ${produced} et son .blockmap`);
   });
+
+  /**
+   * Issue #8, portage à la main du brouillon Codex de la PR #14 (`01816427`, jamais fusionné) : `distWin` échoue fermé
+   * quand un effet lève une exception (construction, sonde de Wine, electron-builder, inspection), quand un résultat
+   * n'est pas un succès franc (indéfini, `error`, `signal`), quand un retrait résiste (installateur verrouillé par
+   * l'antivirus) ou quand la version lue ne peut pas servir de nom de fichier. Un installateur encore présent n'est
+   * jamais annoncé comme retiré ; le texte de l'exception reste dans le message ; le code d'échec est rendu tel quel.
+   */
+  describe('issue #8 (PR #14 portée à la main) : exception, résultat douteux, retrait refusé ou version invalide : échec fermé', () => {
+    type Run = Parameters<typeof distWin>[0]['run'];
+    /** Jamais touchés : installateur d'une version précédente, donnée de l'utilisateur. */
+    const PRIOR = 'release/Project-OS-Setup-9.9.8.exe';
+    const KEEP = [PRIOR, 'donnees/reunion.wav'];
+    const INITIAL = [...STALE_WIN, ...SETUP, ...KEEP];
+    const start = (opts: Parameters<typeof scene>[1] = {}) => scene(INITIAL, opts);
+    const kept = (s: ReturnType<typeof scene>) => KEEP.every((p) => s.disk.has(p));
+    const locked = (path: string) => `EBUSY: resource busy or locked, unlink '${path}'`;
+    /** Retrait refusé (verrou de l'antivirus imité) sur les chemins choisis ; l'appel est noté, suivi de « : EBUSY ». */
+    const locking = (s: ReturnType<typeof scene>, refuse: (path: string) => boolean) =>
+      ((path: string, o?: RmOptions) => {
+        if (!refuse(path)) return s.rm(path, o);
+        s.calls.push(`rm ${path} ${JSON.stringify(o)} : EBUSY`);
+        throw Object.assign(new Error(locked(path)), { code: 'EBUSY' });
+      }) as unknown as typeof rmSync;
+    /** L'étape `step` joue son effet factice (paquet écrit, inspection notée), puis rend `answer()` ou lève. */
+    const at = (s: ReturnType<typeof scene>, step: string, answer: () => unknown) =>
+      ((cmd: string, args: string[]) => {
+        const r = s.run(cmd, args);
+        return [cmd, ...args].includes(step) ? answer() : r;
+      }) as Run;
+    const raise = (text: string) => () => {
+      throw new Error(text);
+    };
+    const BUILDER = 'electron-builder';
+    const CHECK = 'scripts/check-package.mjs';
+
+    it('exception d’electron-builder ou de l’inspection : sortie 1, installateur et .blockmap retirés, texte de l’exception gardé', () => {
+      for (const [step, text] of [
+        [BUILDER, 'échec synchrone du lanceur'],
+        [CHECK, 'échec synchrone de l’inspection'],
+      ] as const) {
+        const s = start();
+        const f = fx(s, { run: at(s, step, raise(text)) });
+        expect(distWin(f.args), step).toBe(1);
+        expect(s.calls.slice(-2), step).toEqual(RM_SETUP);
+        expect(setupOn(s.disk), step).toEqual([PRIOR]);
+        expect(kept(s), step).toBe(true);
+        expect(f.errors, step).toHaveLength(1);
+        expect(f.errors[0], step).toMatch(/^Installateur retiré : le lancement d(’electron-builder|e l’inspection) a levé une exception \(/);
+        expect(f.errors[0], step).toContain(text);
+      }
+    });
+
+    it('vraie exception d’argument de spawnSync (timeout: NaN) pendant electron-builder : échec fermé, inspection non lancée', () => {
+      const s = start();
+      const f = fx(s, { run: at(s, BUILDER, () => spawnSync(process.execPath, [], { timeout: NaN })) });
+      expect(distWin(f.args)).toBe(1);
+      expect(s.calls.some((c) => c.includes(CHECK))).toBe(false);
+      expect(setupOn(s.disk)).toEqual([PRIOR]);
+      expect(f.errors).toHaveLength(1);
+      expect(f.errors[0]).toContain('The value of "timeout" is out of range');
+    });
+
+    it('installateur verrouillé après l’échec : .blockmap tenté quand même, rien d’annoncé comme retiré, code d’échec gardé', () => {
+      for (const [opts, code, reason] of [
+        [{ check: { status: 8 } }, 8, 'le paquet a été refusé par l’inspection'],
+        [{ builder: { status: 3 }, writes: true }, 3, 'electron-builder a échoué (code 3)'],
+      ] as const) {
+        const s = start(opts);
+        const f = fx(s, { rm: locking(s, (p) => p === SETUP[0] && s.atBuilder.length > 0) });
+        expect(distWin(f.args), reason).toBe(code);
+        expect(s.calls.slice(-2), reason).toEqual([`${RM_SETUP[0]} : EBUSY`, RM_SETUP[1]]);
+        expect(setupOn(s.disk), reason).toEqual([PRIOR, SETUP[0]]);
+        expect(f.errors, reason).toEqual([
+          `Retrait impossible de ${SETUP[0]} : ${locked(SETUP[0])}`,
+          `Nettoyage incomplet : ${reason} ; ${SETUP[0]} ou son .blockmap n’a pas pu être retiré : installateur non accepté, ne pas diffuser les fichiers résiduels.`,
+        ]);
+        expect(f.errors.some((m) => m.startsWith('Installateur retiré')), reason).toBe(false);
+        expect(kept(s), reason).toBe(true);
+      }
+    });
+
+    it('nettoyage initial incomplet (installateur précédent verrouillé) : .blockmap tenté, electron-builder non lancé, sortie 1', () => {
+      const s = start();
+      const f = fx(s, { rm: locking(s, (p) => p === SETUP[0]) });
+      expect(distWin(f.args)).toBe(1);
+      expect(s.calls).toEqual(['node scripts/build.mjs', `rm release/win-unpacked ${RM_DIR}`, `${RM_SETUP[0]} : EBUSY`, RM_SETUP[1]]);
+      expect(setupOn(s.disk)).toEqual([PRIOR, SETUP[0]]);
+      expect(f.errors).toEqual([
+        `Retrait impossible de ${SETUP[0]} : ${locked(SETUP[0])}`,
+        'Nettoyage incomplet des sorties précédentes : construction NSIS refusée ; ne pas diffuser les fichiers résiduels de release/.',
+      ]);
+      expect(kept(s)).toBe(true);
+    });
+
+    it('dossier dépaqueté verrouillé : installateur et .blockmap précédents retirés quand même, electron-builder non lancé', () => {
+      const s = start();
+      const f = fx(s, { rm: locking(s, (p) => p === UNPACKED) });
+      expect(distWin(f.args)).toBe(1);
+      expect(s.calls).toEqual(['node scripts/build.mjs', `rm release/win-unpacked ${RM_DIR} : EBUSY`, ...RM_SETUP]);
+      expect(setupOn(s.disk)).toEqual([PRIOR]);
+      expect(STALE_WIN.every((p) => s.disk.has(p))).toBe(true);
+      expect(f.errors[0]).toBe(`Retrait impossible de ${UNPACKED} : ${locked(UNPACKED)}`);
+      expect(f.errors[1]).toMatch(/^Nettoyage incomplet des sorties précédentes/);
+      expect(kept(s)).toBe(true);
+    });
+
+    for (const metadata of ['{}', '{"version":42}', '{"version":null}', '{bad json', '{"version":"../../donnees/reunion.wav"}', '{"version":"9.9.9\\nx"}', '{"version":"9.9.9/autre"}', '{"version":"9.9.9 "}', 'null']) {
+      it(`métadonnées invalides ${metadata} : refus avant toute construction, aucun appel ni retrait`, () => {
+        const s = start();
+        const f = fx(s, { readFile: () => metadata });
+        expect(distWin(f.args)).toBe(1);
+        expect(s.calls).toEqual([]);
+        expect([...s.disk].sort()).toEqual([...INITIAL].sort());
+        expect(f.errors).toHaveLength(1);
+        expect(f.errors[0]).toMatch(/^(Version de paquet invalide \(.*\)|package\.json illisible \(.+\)) : aucun fichier supprimé, construction NSIS refusée\.$/s);
+      });
+    }
+
+    it('package.json absent (lecture qui lève) : refus avant toute construction, texte de l’exception gardé', () => {
+      const s = start();
+      const f = fx(s, { readFile: raise("ENOENT: no such file or directory, open 'package.json'") });
+      expect(distWin(f.args)).toBe(1);
+      expect(s.calls).toEqual([]);
+      expect(f.errors).toEqual(["package.json illisible (ENOENT: no such file or directory, open 'package.json') : aucun fichier supprimé, construction NSIS refusée."]);
+    });
+
+    for (const step of [BUILDER, CHECK]) {
+      for (const [label, value, cause] of [
+        ['résultat indéfini', undefined, 'processus interrompu ou non lancé'],
+        ['statut 0 avec erreur', { status: 0, error: new Error('spawnSync npx ETIMEDOUT') }, 'processus interrompu ou non lancé : spawnSync npx ETIMEDOUT'],
+        ['statut 0 avec signal', { status: 0, signal: 'SIGTERM' }, 'processus interrompu ou non lancé : signal SIGTERM'],
+      ] as const) {
+        it(`${step} : ${label} jamais accepté, sortie 1, installateur et .blockmap retirés`, () => {
+          const s = start();
+          const f = fx(s, { run: at(s, step, () => value) });
+          expect(distWin(f.args)).toBe(1);
+          expect(s.calls.slice(-2)).toEqual(RM_SETUP);
+          expect(setupOn(s.disk)).toEqual([PRIOR]);
+          expect(kept(s)).toBe(true);
+          if (step === CHECK) expect(f.errors).toEqual([REFUS]);
+          else {
+            expect(s.calls.some((c) => c.includes(CHECK))).toBe(false);
+            expect(f.errors).toEqual([echec(cause)]);
+          }
+        });
+      }
+    }
+
+    it('exception de la construction : sortie 1, rien retiré ni empaqueté, texte de l’exception gardé', () => {
+      const s = start();
+      const f = fx(s, { run: at(s, 'scripts/build.mjs', raise('échec synchrone de la construction')) });
+      expect(distWin(f.args)).toBe(1);
+      expect(s.calls).toEqual(['node scripts/build.mjs']);
+      expect([...s.disk].sort()).toEqual([...INITIAL].sort());
+      expect(f.errors).toEqual(['Construction de l’application interrompue par une exception (échec synchrone de la construction) : aucun installateur construit.']);
+    });
+
+    it('exception de la sonde de Wine : sortie 1, electron-builder non lancé', () => {
+      const s = start();
+      const f = fx(s, { probe: raise('échec synchrone de la sonde') });
+      expect(distWin(f.args)).toBe(1);
+      expect(s.calls).toEqual(['node scripts/build.mjs', `rm release/win-unpacked ${RM_DIR}`, ...RM_SETUP]);
+      expect(setupOn(s.disk)).toEqual([PRIOR]);
+      expect(f.errors).toEqual(['Vérification de Wine interrompue par une exception (échec synchrone de la sonde) : electron-builder non lancé.']);
+    });
+
+    // Relecture du portage : passed() est aussi exigé de la construction et de la sonde de Wine (un simple test du
+    // statut laissait passer un statut 0 accompagné d'une erreur de lancement ou d'un signal).
+    for (const [label, value] of [
+      ['statut 0 avec erreur', { status: 0, error: new Error('spawnSync node ETIMEDOUT') }],
+      ['statut 0 avec signal', { status: 0, signal: 'SIGKILL' }],
+    ] as const) {
+      it(`construction : ${label} jamais acceptée, sortie 1, rien retiré ni empaqueté`, () => {
+        const s = start();
+        const f = fx(s, { run: at(s, 'scripts/build.mjs', () => value) });
+        expect(distWin(f.args)).toBe(1);
+        expect(s.calls).toEqual(['node scripts/build.mjs']);
+        expect([...s.disk].sort()).toEqual([...INITIAL].sort());
+      });
+
+      it(`sonde de Wine : ${label} jamais acceptée, sortie 1, electron-builder non lancé`, () => {
+        const s = start();
+        const f = fx(s, { probe: () => value });
+        expect(distWin(f.args)).toBe(1);
+        expect(s.calls).toEqual(['node scripts/build.mjs', `rm release/win-unpacked ${RM_DIR}`, ...RM_SETUP]);
+        expect(s.atBuilder).toEqual([]);
+        expect(f.errors).toEqual(['Wine est introuvable : exécutez « sudo bash scripts/cloud/install-wine.sh » (Linux) ou construisez sous Windows.']);
+      });
+    }
+
+    it('borne de longueur de la version : 160 caractères admis, 161 refusés avant toute construction', () => {
+      const at160 = `1.0.0-${'a'.repeat(154)}`;
+      const at161 = `${at160}a`;
+      expect([at160.length, at161.length]).toEqual([160, 161]);
+      const admitted = start();
+      const a = fx(admitted, { readFile: () => JSON.stringify({ version: at160 }) });
+      distWin(a.args);
+      expect(admitted.calls[0]).toBe('node scripts/build.mjs');
+      expect(a.errors.some((m) => m.startsWith('Version de paquet invalide'))).toBe(false);
+      const refused = start();
+      const r = fx(refused, { readFile: () => JSON.stringify({ version: at161 }) });
+      expect(distWin(r.args)).toBe(1);
+      expect(refused.calls).toEqual([]);
+      expect([...refused.disk].sort()).toEqual([...INITIAL].sort());
+      expect(r.errors).toHaveLength(1);
+      expect(r.errors[0]).toMatch(/^Version de paquet invalide \(/);
+    });
+
+    it('plantage sous Windows (code NTSTATUS > 255) : code rendu tel quel, jamais ramené à 1 ni à 0', () => {
+      for (const [opts, code] of [
+        [{ builder: { status: 0xc0000005 }, writes: true }, 0xc0000005],
+        [{ check: { status: 0xc0000409 } }, 0xc0000409],
+      ] as const) {
+        const s = start(opts);
+        const f = fx(s);
+        expect(distWin(f.args)).toBe(code);
+        expect(setupOn(s.disk)).toEqual([PRIOR]);
+      }
+    });
+  });
 });
 
 /** Variables du processus, sans PATH (toutes casses) ni DISPLAY : seuls les outils factices sont trouvables. */
@@ -415,5 +637,26 @@ describe.skipIf(process.platform === 'win32')('MC26-COORD-P-13 : scripts réels,
     expect(r.calls[2]?.['release']).toEqual([]);
     expect(readdirSync(join(work, 'release')).sort()).toEqual(['win-unpacked']);
     expect(r.stderr.trim()).toBe(echec('code 1'));
+  });
+
+  it('dist-win.mjs (issue #8) : vrai rmSync qui lève (un dossier à la place de l’installateur) : .blockmap retiré, electron-builder non lancé, sortie 1', () => {
+    const { work, exec } = setup([...STALE_WIN, SETUP[1], `${SETUP[0]}/contenu`], { version: '9.9.9' });
+    const r = exec('dist-win.mjs', []);
+    expect(r.status).toBe(1);
+    expect(r.calls.map((c) => [c['tool'], ...(c['args'] as string[])].join(' '))).toEqual(['node scripts/build.mjs']);
+    expect(existsSync(join(work, SETUP[0], 'contenu'))).toBe(true);
+    expect(existsSync(join(work, SETUP[1]))).toBe(false);
+    expect(existsSync(join(work, UNPACKED))).toBe(false);
+    expect(r.stderr).toContain(`Retrait impossible de ${SETUP[0]} : Path is a directory`);
+    expect(r.stderr).toContain('Nettoyage incomplet des sorties précédentes : construction NSIS refusée');
+  });
+
+  it('dist-win.mjs (issue #8) : version de package.json qui sortirait de release/ : refus, rien lancé ni retiré', () => {
+    const { work, exec } = setup([...STALE_WIN, ...SETUP], { version: '../../9.9.9' });
+    const r = exec('dist-win.mjs', []);
+    expect(r.status).toBe(1);
+    expect(r.calls).toEqual([]);
+    for (const p of [...STALE_WIN, ...SETUP]) expect(existsSync(join(work, p)), p).toBe(true);
+    expect(r.stderr.trim()).toBe('Version de paquet invalide ("../../9.9.9") : aucun fichier supprimé, construction NSIS refusée.');
   });
 });
