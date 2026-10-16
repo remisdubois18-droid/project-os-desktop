@@ -65,6 +65,16 @@ La recette de nuit remplace l’installation du **compte Windows jetable ou de l
    ```
    La branche est récupérée explicitement ; un échec Git, une révision inattendue ou un clone sale arrête l’essai avant l’installation. Le rapport cite le SHA complet et les empreintes SHA-256 de l’installateur et de l’archive applicative construite/installée.
 4. Les résultats restent locaux par défaut. Si la publication est autorisée pour cette campagne, ajoute `-PublierRapport` au lancement manuel ou à l’installation de la tâche. Une copie masquée par `anonymiser.ps1` est alors publiée sur `claude/recette-windows` ; un masquage ou un Git en échec arrête la publication. Vérifie la copie masquée, son SHA de source et l’identité neutre du commit, sans recopier les données personnelles dans le rapport.
+
+   Le titre du commit, `Recette Windows <date> sur <SHA> : <état>`, reprend l’état lu sur la dernière ligne de la copie masquée (le message local de `nuit.ps1` sans `-PublierRapport` donne le même état, lu sur le rapport local), jamais le seul code de sortie (relecture du 2026-10-16) :
+   - `OK` : « Toutes les vérifications ont réussi. » ;
+   - `OK (non éprouvé : <composants>)` : vérifications exécutées réussies, mais un composant facultatif n’a pas été éprouvé sur ce poste, par exemple `OK (non éprouvé : lecteur Access (JDK 21 introuvable))` ; ce n’est pas un succès sans réserve ;
+   - `ÉCHEC (vérification incomplète)` : une étape facultative a échoué ; `ÉCHEC` : tout autre code de sortie non nul ;
+   - `INDÉTERMINÉ (code de sortie 0, dernière ligne du rapport non reconnue)` : rapport absent ou dernière ligne inattendue ; lis le rapport.
+
+   La tâche planifiée lance le `nuit.ps1` du clone tel qu’il est au démarrage (analysé avant la récupération de la révision) : sur une installation dont le clone précède cette règle, la première nuit qui suit titre encore selon l’ancienne règle (« OK » dès le code 0) ; un clone neuf, créé sur la branche candidate (étape 1), n’est pas concerné. Les libellés reconnus doivent rester ceux des dernières lignes de `verifier-windows.ps1` : reformuler l’un sans l’autre donne « INDÉTERMINÉ ».
+
+   Les lecteurs OneNote et ODF Base, actifs sous Linux x64 seulement à cette révision, sont signalés « non éprouvés sur cette plate-forme » dans le résumé du rapport, pas dans le titre. Lecture de l’état et passage du titre à `git commit` vérifiés avec PowerShell 7.5 hors Windows ; jamais exécutés sous Windows PowerShell 5.1.
 5. Pour retirer une tâche effectivement créée dans ce compte : `Unregister-ScheduledTask ProjectOS-Recette`. Après collecte des preuves, le compte/VM et ses seules données fictives peuvent être supprimés par l’opérateur.
 
 ### 0.4 À revérifier à la prochaine recette complète (corrections du 2026-10-05, révision `6dc8f4a` ou plus récente)
