@@ -12,19 +12,22 @@
  * - Exécution isolée : copie de l'entrée dans un dossier temporaire (jamais l'original), profil jetable
  *   (`-env:UserInstallation`), macros désactivées et mise à jour des liens refusée dans ce profil, `--headless
  *   --norestore --nolockcheck`, délai borné (120 s, processus arrêté au-delà), taille de sortie bornée
- *   (`MAX_DOCUMENT_BYTES`) ; le dossier temporaire est toujours supprimé. Le résultat n'est jamais cru : l'appelant le
- *   contrôle (en-tête PDF, ou relecture par l'adaptateur du format produit, comme un fichier importé).
+ *   (`MAX_DOCUMENT_BYTES`) ; le dossier temporaire est retiré avant de rendre la main (contrat commun de
+ *   `util/files.ts`, jamais `rmSync`) ; s'il ne peut pas l'être, l'erreur en porte l'avertissement, ou le journal du
+ *   poste la trace. Le résultat n'est jamais cru : l'appelant le contrôle (en-tête PDF, ou relecture par l'adaptateur du
+ *   format produit, comme un fichier importé).
  */
 import { spawn } from 'node:child_process';
 import { runExternal, type ExternalProcessPort } from '../../util/external-process';
 export { batchCommandLine, spawnPlan, type SpawnPlan } from '../../util/external-process';
-import { accessSync, constants, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { accessSync, chmodSync, constants, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, delimiter, extname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { ConverterFamily, ConverterStatus } from '../../../core/contracts/api/documents';
 import { PosError } from '../../../core/contracts/errors';
 import { appIsPackaged } from '../../app/packaged';
+import { removeWorkDirectory, runInWorkDirectory } from '../../util/files';
 import { MAX_DOCUMENT_BYTES } from './package';
 
 /** Variable d'environnement qui désigne le convertisseur (`none` : aucun) ; ignorée dans l'application installée (SEC-A-2). */
@@ -120,19 +123,25 @@ export function conversionArgs(profileDir: string, target: string, outDir: strin
 }
 
 /**
- * Suppression du dossier de travail : une erreur (fichier encore tenu par un processus arrêté, sous Windows) ne masque
- * jamais le message de la conversion (délai, résultat refusé) ; le dossier reste alors dans le dossier temporaire.
+ * Dossiers de travail d'une conversion (profil jetable, entrée, sortie), dans le dossier temporaire du système. Retirés
+ * par le contrat commun (`removeWorkDirectory`, `runInWorkDirectory` de `util/files.ts`), jamais par `rmSync` ni en
+ * silence (audit du 2026-10-16, M3 : l'échec du retrait était avalé, le dossier restait sans trace avec une copie du
+ * document, à chaque export ou aperçu) :
+ * - lu dans les sources, non exécuté sous Windows : le `rmSync` du processus principal (Node d'Electron, lié à libc++)
+ *   refuse un fichier à l'attribut lecture seule ; hypothèse (documentation Win32, non exécutée) : la copie d'entrée
+ *   d'une version (0o444) par `copyFileSync` (`CopyFileW`) en reprenait l'attribut ;
+ * - un fichier encore tenu par un processus arrêté (convertisseur au délai, antivirus) est un refus passager, repris
+ *   (reprises bornées du contrat) ; s'il dure : avertissement dans l'erreur, ou trace au journal du poste ; il ne masque
+ *   jamais le message de la conversion (délai, résultat refusé).
  */
-function removeWorkDir(root: string): void {
-  try {
-    rmSync(root, { recursive: true, force: true });
-  } catch {
-    /* laissé au nettoyage du dossier temporaire du système */
-  }
-}
+const WORK_PREFIX = 'project-os-conversion-';
 
-function workDir(): { root: string; profile: string; input: string; output: string } {
-  const root = mkdtempSync(join(tmpdir(), 'project-os-conversion-'));
+/** Avertissement d'un dossier resté après une conversion : il contient une copie du document ; chemin exact à supprimer. */
+const conversionLeftover = (directory: string): string =>
+  `Le dossier de travail temporaire de la conversion n’a pas pu être supprimé : il contient une copie du document et le profil jetable de LibreOffice, supprimez-le (${directory}).`;
+
+/** Disposition du dossier de travail, créée dans le dossier déjà créé (retirée avec lui si elle échoue). */
+function workLayout(root: string): { profile: string; input: string; output: string } {
   const profile = join(root, 'profil');
   mkdirSync(join(profile, 'user'), { recursive: true });
   writeFileSync(join(profile, 'user', 'registrymodifications.xcu'), PROFILE_XCU);
@@ -140,7 +149,24 @@ function workDir(): { root: string; profile: string; input: string; output: stri
   const output = join(root, 'sortie');
   mkdirSync(input);
   mkdirSync(output);
-  return { root, profile, input, output };
+  return { profile, input, output };
+}
+
+/**
+ * Copie d'entrée rendue privée et inscriptible (0o600) : `copyFileSync` reporte la protection de la source, version de
+ * l'espace (0o444) ou fichier de la personne protégé en écriture.
+ * - Vérifié sous Linux (exécuté, `documents-readonly-real.test.ts`) : le mode 0o444 de la source était repris.
+ * - Hypothèse forte, non exécutée sous Windows : `CopyFileW` copie l'attribut lecture seule (documentation Win32), et
+ *   un `chmod` avec le droit d'écriture le retire (libuv, lu dans les sources).
+ * Précaution sans effet sur les garanties : le retrait du dossier n'en dépend pas (le contrat passe outre la
+ * protection) ; elle évite qu'un dossier resté résiste à sa suppression à la main. Impossible : copie laissée telle.
+ */
+function makeInputWritable(input: string): void {
+  try {
+    chmodSync(input, 0o600);
+  } catch {
+    /* le retrait par le contrat commun ne dépend pas de cette précaution */
+  }
 }
 
 const NS = 'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.3"';
@@ -217,17 +243,23 @@ async function probe(exe: string): Promise<ConverterStatus> {
   const m = /^(\S+(?: \S+)*?) (\d+(?:\.\d+)+)/.exec(line.trim());
   const name = m ? m[1]! : 'LibreOffice';
   const ver = m ? m[2]! : null;
-  const w = workDir();
+  const root = mkdtempSync(join(tmpdir(), WORK_PREFIX));
   const families: Record<ConverterFamily, boolean> = { text: false, spreadsheet: false, presentation: false, drawing: false };
   let failure = '';
   try {
+    const w = workLayout(root);
     for (const f of FAMILIES) writeFileSync(join(w.input, PROBES[f].name), PROBES[f].xml);
     const r = await run(exe, conversionArgs(w.profile, 'pdf', w.output, FAMILIES.map((f) => join(w.input, PROBES[f].name))), converterLimits.timeoutMs);
     if (r.timedOut) failure = 'conversion témoin arrêtée au délai';
     for (const f of FAMILIES) families[f] = isPdf(join(w.output, PROBES[f].name.replace(/\.[^.]+$/, '.pdf')));
     if (!failure && !FAMILIES.some((f) => families[f])) failure = (r.stderr || r.stdout).trim().split(/\r?\n/).pop() ?? '';
   } finally {
-    removeWorkDir(w.root);
+    // Ne lève jamais : l'état établi (ou l'erreur de la conversion témoin) prime. Aucune donnée de l'espace dans ce
+    // dossier : l'état mémorisé reste sans avertissement, le dossier resté est tracé au journal du poste.
+    const removal = await removeWorkDirectory(root);
+    if (!removal.removed) {
+      console.warn(`[documents:nettoyage] Conversion témoin : le dossier de travail temporaire n’a pas pu être supprimé (fichiers témoins et profil jetable de LibreOffice, aucune donnée de l’espace ; ${removal.code}) : supprimez-le (${root}).`);
+    }
   }
   const ok = FAMILIES.filter((f) => families[f]);
   const missing = FAMILIES.filter((f) => !families[f]);
@@ -265,26 +297,34 @@ export async function requireConverter(family: ConverterFamily, what: string): P
 
 /**
  * Convertit une **copie** de `source` au format `target` (`pdf`, `docx`, `xlsx`, `pptx`…) et rend le contenu produit.
- * Rien n'est écrit hors du dossier temporaire, toujours supprimé.
+ * Rien n'est écrit hors du dossier temporaire, retiré avant de rendre la main (`runInWorkDirectory`). Retrait
+ * impossible : le contenu produit est rendu et le dossier resté tracé au journal du poste (les résultats de l'export et
+ * de l'aperçu PDF n'ont pas de champ d'avertissement) ; un refus d'origine garde son code et ses détails, suivi de
+ * l'avertissement.
  */
 export async function convertFile(exe: string, source: string, target: string, what: string): Promise<Buffer> {
-  const w = workDir();
-  try {
-    const ext = extname(source).toLowerCase();
-    const input = join(w.input, `source${ext}`);
-    copyFileSync(source, input);
-    const r = await run(exe, conversionArgs(w.profile, target, w.output, [input]), converterLimits.timeoutMs);
-    if (r.timedOut) throw new PosError('INTERNAL', `${what} : la conversion n’a pas abouti dans le délai de ${Math.round(converterLimits.timeoutMs / 1000)} s ; elle a été arrêtée.`);
-    const expected = join(w.output, `source.${target.split(':')[0]}`);
-    if (!existsSync(expected)) {
-      const produced = readdirSync(w.output).map((x) => basename(x));
-      const tail = (r.stderr || r.stdout).trim().split(/\r?\n/).pop() ?? '';
-      throw new PosError('VALIDATION', `${what} : le convertisseur n’a produit aucun fichier${tail ? ` (${tail})` : ''}.`, { exitCode: r.code, produced });
-    }
-    const size = statSync(expected).size;
-    if (size > converterLimits.maxBytes) throw new PosError('VALIDATION', `${what} : le fichier converti dépasse la taille maximale de ${Math.round(converterLimits.maxBytes / 1024 / 1024)} Mo ; il n’a pas été gardé.`, { size });
-    return readFileSync(expected);
-  } finally {
-    removeWorkDir(w.root);
-  }
+  const { value, leftover } = await runInWorkDirectory(
+    mkdtempSync(join(tmpdir(), WORK_PREFIX)),
+    async (root) => {
+      const w = workLayout(root);
+      const ext = extname(source).toLowerCase();
+      const input = join(w.input, `source${ext}`);
+      copyFileSync(source, input);
+      makeInputWritable(input);
+      const r = await run(exe, conversionArgs(w.profile, target, w.output, [input]), converterLimits.timeoutMs);
+      if (r.timedOut) throw new PosError('INTERNAL', `${what} : la conversion n’a pas abouti dans le délai de ${Math.round(converterLimits.timeoutMs / 1000)} s ; elle a été arrêtée.`);
+      const expected = join(w.output, `source.${target.split(':')[0]}`);
+      if (!existsSync(expected)) {
+        const produced = readdirSync(w.output).map((x) => basename(x));
+        const tail = (r.stderr || r.stdout).trim().split(/\r?\n/).pop() ?? '';
+        throw new PosError('VALIDATION', `${what} : le convertisseur n’a produit aucun fichier${tail ? ` (${tail})` : ''}.`, { exitCode: r.code, produced });
+      }
+      const size = statSync(expected).size;
+      if (size > converterLimits.maxBytes) throw new PosError('VALIDATION', `${what} : le fichier converti dépasse la taille maximale de ${Math.round(converterLimits.maxBytes / 1024 / 1024)} Mo ; il n’a pas été gardé.`, { size });
+      return readFileSync(expected);
+    },
+    conversionLeftover,
+  );
+  if (leftover) console.warn(`[documents:nettoyage] ${what} : ${leftover}`);
+  return value;
 }
