@@ -51,7 +51,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 
 import { PosError } from '../../src/core/contracts/errors';
 import { exportXlsbValues, XLSB_WARNINGS, type XlsbPort } from '../../src/backend/modules/documents/xlsb';
-import { removeWorkDirectory, runInWorkDirectory, WORK_DIRECTORY_REMOVAL_ATTEMPTS } from '../../src/backend/util/files';
+import { removeTreeSync, removeWorkDirectory, runInWorkDirectory, WORK_DIRECTORY_REMOVAL_ATTEMPTS } from '../../src/backend/util/files';
 import { runExternal } from '../../src/backend/util/external-process';
 
 const root = mkdtempSync(join(tmpdir(), 'xlsb-cleanup-')), component = join(root, 'component');
@@ -69,10 +69,10 @@ function workDirectory(): string {
 beforeAll(() => { execFileSync(process.execPath, ['scripts/sheetjs/prepare.mjs', component]); });
 beforeEach(async () => {
   Object.assign(fault, { remaining: 0, calls: 0, libcxx: 0, code: 'EPERM' });
-  const { rmSync } = await vi.importActual<typeof import('node:fs')>('node:fs');
-  for (const name of leftovers()) rmSync(join(root, name), { recursive: true, force: true });
+  // Nettoyage sans rmSync (refusé sur les fichiers en lecture seule sous le Node d'Electron, rejeu Windows de la recette).
+  for (const name of leftovers()) removeTreeSync(join(root, name));
 });
-afterAll(async () => { const { rmSync } = await vi.importActual<typeof import('node:fs')>('node:fs'); rmSync(root, { recursive: true, force: true }); });
+afterAll(() => { removeTreeSync(root); });
 
 describe('export XLSB : retrait du dossier de travail', () => {
   it('rmSync du processus principal sous Windows imité (lecture seule refusée) : export réussi, rien ne reste, export suivant possible', async () => {
