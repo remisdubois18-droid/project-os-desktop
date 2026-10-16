@@ -102,20 +102,28 @@ export async function runCases(root: string, input: string, record: (r: CaseResu
       for (const observation of host?.observed ?? []) host?.stop(observation.request.runId, 'fin du cas de recette');
     }
   }
+  // Étape courante, recopiée avec le code d'une erreur de préparation (code fermé, jamais le message ; run 38867591247).
+  let step = 'VAULT_CREATE';
   try {
     await backend.call('vault.create', { password: `Synthetic-X4-${nonce}` });
+    step = 'WORKSPACE_CREATE';
     await backend.call('workspace.create', { directory: join(work, 'workspaces', 'synthetic'), name: 'X4 synthetic workspace' });
+    step = 'PROJECTS_CREATE';
     projectId = (await backend.call('projects.create', { name: 'Granted synthetic project', methodKey: 'builtin.simple' })).id;
     neighbourId = (await backend.call('projects.create', { name: 'Neighbour synthetic project', methodKey: 'builtin.simple' })).id;
+    step = 'ITEMS_CREATE';
     actionId = (await backend.call('items.create', { projectId, typeKey: 'action', title: 'Allowed X4 item' })).id;
     await backend.call('items.create', { projectId, typeKey: 'decision', title: 'Excluded X4 item' });
     await backend.call('items.create', { projectId: neighbourId, typeKey: 'action', title: 'Neighbour X4 item' });
 
+    step = 'ORDINARY_HOST';
     const ordinary = createExtensionHost();
     try {
       registerExtensionHost(backend, ordinary);
       const before = BrowserWindow.getAllWindows().length;
+      step = 'INSTALL_ON_ORDINARY_HOST';
       const p = await install('throw new Error("CODE_MUST_NOT_EXECUTE");');
+      step = 'RUN_ON_ORDINARY_HOST';
       assert.equal(ordinary.status().available, false);
       await assert.rejects(backend.call('extensions.run', { id: p.id }), { code: 'UNSUPPORTED' });
       const a = await backend.call('extensions.activity', { id: p.id });
@@ -123,9 +131,11 @@ export async function runCases(root: string, input: string, record: (r: CaseResu
       assert.equal(BrowserWindow.getAllWindows().length, before);
       record({ id: 'product_closed', outcome: 'PASS', attempted: true, positiveControl: true, code: 'PRODUCT_WIN32_INACTIVE', durationMs: 0, evidence: { calls: 0, newWindows: 0 } });
     } finally { ordinary.dispose(); }
+    step = 'QUALIFICATION_HOST';
     host = new QualificationHost(account);
     registerExtensionHost(backend, host);
     assert(host.status().available);
+    step = 'SCENARIOS';
 
     await scenario('runtime_probe', async () => {
       const p = await install('return 17;', []);
@@ -312,6 +322,9 @@ export async function runCases(root: string, input: string, record: (r: CaseResu
         const reply = await capture.broker(capture.calls[0]!, FIXED_CLOCK); assert.equal(reply.ok, false);
       } finally { await backend.call('access.selectAccount', { accountId: owner.id }); }
     });
+  } catch (error) {
+    if (error && typeof error === 'object') (error as { x4Step?: string }).x4Step = step;
+    throw error;
   } finally {
     host?.dispose(); backend.dispose(); server.closeAllConnections(); await new Promise<void>((r) => server.close(() => r()));
     electronApp.off('web-contents-created', observeWindow);
