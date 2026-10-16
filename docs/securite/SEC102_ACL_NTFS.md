@@ -46,10 +46,10 @@ relevée par le diagnostic de l'essai « dossier voisin » pour un dossier cré�
 sondé est lui-même un dossier temporaire créé par Node pour la recette.
 
 - **Vérifié** (relevé du poste hébergé) : la forme ci-dessus, avant toute pose du produit.
-- **Déduit, non observé étape par étape** : `/inheritance:r` n'a alors rien à retirer et `/grant:r` ne remplace que
-  SY et le compte courant, d'où `BA` explicite après la pose — compatible avec la première hypothèse (attribution
-  explicite dès la création). Les lignes « après /inheritance:r » et « après /grant:r » de la sonde ne sont pas
-  consignées ici.
+- **Vérifié étape par étape** (sonde du run 38948936384, 2026-10-16, même poste) : `/inheritance:r` n'a alors rien à
+  retirer et `/grant:r` ne remplace que SY et le compte courant, d'où `BA` explicite après la pose — lignes « neuf »,
+  « après /inheritance:r » et « après /grant:r » : `D:(…SY)(…BA)(…LA)`, puis `D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;LA)`
+  deux fois (codes 0). Compatible avec la première hypothèse (attribution explicite dès la création).
 - **Non établi** : le mécanisme qui donne ces ACE explicites à un dossier neuf. libuv crée le dossier par
   `CreateDirectoryW(path, NULL)` (descripteur par défaut) ; ni la DACL par défaut du jeton du compte, ni la DACL
   du profil de `runneradmin`, ni l'effet d'un autre outil du poste n'ont été relevés. Rien ne dit qu'un poste
@@ -113,15 +113,37 @@ vaut et aucune seconde relecture n'est faite (correctif du 2026-10-16, relecture
     relatif au domaine comme `DA`) — le refus explicite passe avant l'attribution explicite dans l'ordre canonique.
     Il ne limite pas l'attribution explicite d'un enfant (les ACE explicites de l'enfant passent avant les refus
     hérités) : l'exemple donné d'abord, « rouvrir un accès sur un enfant », était faux (relecture du correctif) ;
-  - un refus pour le **compte courant** ou pour **SYSTEM** survit à `/grant:r` : la DACL n'est pas « pleins
-    droits au compte courant et à SYSTEM ». Elle est déclarée **non conforme** (`failed`, « refus explicite pour
-    le compte courant » / « pour SYSTEM »), sans marqueur ; le produit ne retire pas ce refus (il appartient à
-    qui l'a posé). De même pour un refus posé sur un groupe qui contient forcément l'un **et** l'autre : Tout le
-    monde (`WD`) et Utilisateurs authentifiés (`AU`) — antivirus, clichés instantanés ou service privés sinon sous
-    un marqueur `v:2` jamais revérifié (relecture du correctif du 2026-10-16).
-  - **Hypothèse non vérifiée sous Windows** : `/remove:g` retire les seules attributions du SID (documentation
-    d'`icacls` : `/remove[:g|:d]`). Deux essais Windows réels l'éprouvent (refus des Invités conservé ; refus
-    du compte courant dit en échec) — à rejouer par la recette Windows.
+  - un refus pour le **compte courant** ou pour **SYSTEM** prive la DACL de « pleins droits au compte courant et à
+    SYSTEM » : relu, il la rend **non conforme** (`failed`, « refus explicite pour le compte courant » / « pour
+    SYSTEM »), sans marqueur ; le produit ne lance aucune commande contre un refus. De même pour un refus posé sur un
+    groupe qui contient forcément l'un **et** l'autre : Tout le monde (`WD`) et Utilisateurs authentifiés (`AU`) —
+    antivirus, clichés instantanés ou service privés sinon sous un marqueur `v:2` jamais revérifié (relecture du
+    correctif du 2026-10-16) ;
+  - **la pose efface le refus du compte courant** (déduit ; par analogie, supposé pour SYSTEM, que la pose nomme aussi ;
+    correction du 2026-10-16, recette hébergée run
+    38948936384 sur `1ddaf658`). L'affirmation antérieure « un refus pour le compte courant ou SYSTEM survit à
+    `/grant:r` » était **fausse** pour le compte courant : l'essai Windows qui posait `icacls <dossier> /deny
+    *<SID du compte>:(OI)(CI)(WEA)` (code 0) puis durcissait attendait un échec et a reçu `{"kind":"applied",
+    "removed":["BA"]}`. La relecture du produit, qui voit un refus écrit sous l'alias `LA` (décisions pures, faux
+    poste), n'a donc plus trouvé ce refus dans la DACL relue après la pose. Explications possibles : la pose l'a effacé
+    (`/inheritance:r` et `/grant:r` passent en une seule commande ; `/inheritance:r` ne retire que les ACE héritées,
+    le seul `/remove:g` visait `BA`), ou le refus n'avait jamais été posé malgré le code 0 — l'essai refait relit la
+    DACL avant la pose et exige le refus présent, ce qui tranche cette seconde explication. **Déduit** du
+    statut rendu, **non encore relevé en SDDL** : l'essai, refait, imprime la SDDL du dossier avant et après la pose
+    (`[acl-ntfs:refus-compte]`) et échoue en la citant si le refus survit, avec le statut rendu par le produit. La
+    documentation d'`icacls` ne dit rien de l'effet de `/grant:r` sur un refus ; celle de `SetEntriesInAcl`
+    (`ACCESS_MODE`) dit que `SET_ACCESS` « écarte toute information d'accès existante » du principal — qu'`icacls
+    /grant:r` passe par là est une **hypothèse**. Pour SYSTEM, que `/grant:r` nomme aussi, l'effacement est
+    **supposé** par analogie, non observé. Conséquence : le compte courant (et SYSTEM) retrouvent les pleins
+    droits voulus par la décision, sans trace au journal (l'accès n'est ouvert à personne d'autre). La vérification
+    du refus du compte courant ou de SYSTEM reste utile pour un refus posé **depuis** la pose — relecture d'un
+    marqueur `v: 1`, qui refait alors la pose (à éprouver par l'essai Windows « refus posé APRÈS la pose », jamais
+    exécuté à ce jour) — ou qui
+    survivrait sur un autre poste (branche gardée par le faux poste des essais, `grantKeepsNamedDenies`) ;
+  - le refus d'un principal que `/grant:r` **ne nomme pas** survit à la pose et à `/remove:g` : **constaté** sous
+    Windows (run 38948936384, essai « refus explicite d'un tiers (Invités) conservé »). Tout le monde et
+    Utilisateurs authentifiés ne sont pas nommés : leur refus survit (déduit de ce constat ; essai Windows « refus
+    explicite pour Tout le monde », à rejouer) et rend la DACL non conforme, comme voulu.
 
 - **Changement de comportement assumé** : une attribution explicite posée à la main sur la **racine**
   d'un dossier durci (un collègue, un groupe) est retirée. Les attributions explicites posées sur un
@@ -225,8 +247,9 @@ vaut et aucune seconde relecture n'est faite (correctif du 2026-10-16, relecture
   dossier au marqueur `v: 1` est **relu une fois** à son prochain accès (un `icacls /save`, sans
   propagation) : DACL conforme → marqueur réécrit en `v: 2`, statut `skipped`, rien au journal ; non conforme
   ou illisible → durcissement complet, retraits cités au journal. DACL relue sans principal étranger mais non
-  conforme (héritage non bloqué, compte ou SYSTEM sans attribution, refus explicite pour l'un ou l'autre — cas
-  non observés sous Windows) : statut **`failed`** (« droits posés mais DACL relue non conforme (…) — à vérifier
+  conforme (héritage non bloqué, compte ou SYSTEM sans attribution, refus explicite pour l'un ou l'autre ou pour
+  Tout le monde / Utilisateurs authentifiés — cas non observés sous Windows ; le refus du compte courant posé avant
+  la pose ne l'est pas, la pose l'efface : voir « Refus explicites ») : statut **`failed`** (« droits posés mais DACL relue non conforme (…) — à vérifier
   dans l'onglet Sécurité des propriétés »), journalisé `security.acl.failed` (dossiers d'espace et de point) ou
   affiché dans la bannière du poste (réglages, coffre externe), **aucun marqueur écrit** : le passage suivant
   refait la pose (correctif de `f50a0fbd` ; ce paragraphe disait à tort « statut `applied` », corrigé le
@@ -270,6 +293,16 @@ première ouverture. Même règle pour un dossier de point restauré (`restorePo
 explicitement, le dossier parent pouvant être quelconque).
 
 ## Limites restantes (dites honnêtement)
+
+- **Attribution réduite du compte courant ou de SYSTEM** (défaut antérieur, relevé par la relecture du correctif du
+  2026-10-16) : la conformité exige une attribution `A` du compte courant et de SYSTEM, sans exiger les pleins droits
+  (`FA`). Après un refus puis son retrait (`/remove:d`), `icacls` laisse l'attribution réduite des mêmes droits
+  (documentation d'`icacls` : `/deny` retire aussi les mêmes droits de l'attribution explicite) ; la relecture unique
+  d'un marqueur `v: 1` la déclarerait conforme et la promouvrait en `v: 2`. Ce cas restreint l'accès du compte
+  lui-même, sans ouvrir d'accès à personne d'autre. Exiger `FA` suppose de connaître la forme exacte écrite par Windows
+  après la pose (une ACE `FA`, ou une ACE de l'objet et une ACE héritable seulement) : la SDDL imprimée par les essais
+  de la prochaine recette le dira ; correction à faire alors, jamais à l'aveugle (un faux « non conforme » sur chaque
+  poste serait pire).
 
 - **Un autre compte administrateur local** peut prendre possession puis relire (les ACL n'arrêtent
   pas un administrateur déterminé — c'est la borne de tout durcissement NTFS ; seul le chiffrement
@@ -318,6 +351,10 @@ explicitement, le dossier parent pouvant être quelconque).
   propre accès devrait se voir à l'ouverture (« accès refusé », expliqué — déduit, non observé ; ne vaut pas pour
   SYSTEM). Seuls les refus écrits pour le compte courant, pour SYSTEM, ou pour Tout le monde (`WD`) et Utilisateurs
   authentifiés (`AU`) rendent la DACL non conforme.
+- **Refus du compte courant (ou de SYSTEM) posé avant la pose** : effacé par la pose, sans trace au journal (déduit
+  du run 38948936384, voir « Refus explicites ») — un refus posé pour restreindre le compte courant sur ce dossier ne
+  tient pas au durcissement. Conforme à la décision (pleins droits au compte courant et à SYSTEM, accès ouvert à
+  personne d'autre) ; le tracer serait un choix du propriétaire, non tranché.
 - Espaces placés sous un dossier parent non protégé : seul l'espace est durci ; le nom de son
   dossier reste lisible dans la liste du parent.
 - Non-NTFS : repli documenté, non refusé ; non testé sur support amovible réel (voir ci-dessus).
@@ -325,19 +362,25 @@ explicitement, le dossier parent pouvant être quelconque).
 ## Vérification
 
 **Windows réel** (essais ignorés hors Windows ; à rejouer par la recette Windows) —
-`tests/unit/acl-ntfs.test.ts` (15 essais) + `tests/integration/workspace-acl.test.ts` (5 essais) :
+`tests/unit/acl-ntfs.test.ts` (17 essais) + `tests/integration/workspace-acl.test.ts` (5 essais) :
 SDDL relue par `icacls /save`, principaux **comparés en SID résolus** (alias relatifs comme `LA` résolus
 par Windows lui-même, `RawSecurityDescriptor`) — exactement le compte courant et SYSTEM, `D:P`,
 propagation `ID` sur `files/`, `workspace.sqlite`, `files/backup/`, réglages et coffre externe ;
 attribution explicite préexistante (Administrateurs, Utilisateurs) retirée, citée, et perdue par la
-descendance ; refus explicite d'un tiers (Invités) conservé quand son attribution est retirée ; refus pour le
-compte courant dit en échec ; marqueur `v: 2` ; marqueur `v: 1` relu (conforme : mis à jour ; Administrateurs ajouté :
-redurci et journalisé) ; rattrapage sans marqueur ; copie redurcie ; échecs lisibles ; indice NTFS aux
-refus. Dernier passage relevé : recette hébergée du 2026-10-16, run 38912913209 sur `a3ec42d1` (contient
-`f50a0fbd`) — aucun échec annoté dans ces deux fichiers (annotations du job lues par l'API GitHub le
-2026-10-16 ; le journal complet n'a pas pu être téléchargé ici, le nombre d'essais ACL réellement passés n'est
-donc pas relevé). Les deux essais du refus et le code de la correction du 2026-10-16 (`/remove:g`, pose unique
-sous SYSTEM, refus, erreur de retrait) **n'ont pas tourné sous Windows**. Diagnostic : une **sonde** (SDDL du
+descendance ; refus explicite d'un tiers (Invités) conservé quand son attribution est retirée ; refus du compte
+courant posé **avant** la pose : effacé, DACL relue stricte, marqueur `v: 2` ; refus du compte courant posé **après**
+la pose : vu par la relecture du produit sur la SDDL réelle (`parseDacl`, `isHardenedDacl`), marqueur `v: 1` jamais
+promu sans nouvelle pose ; refus pour Tout le monde : conservé, échec dit, aucun marqueur ; marqueur `v: 2` ; marqueur
+`v: 1` relu (conforme : mis à jour ; Administrateurs ajouté : redurci et journalisé) ; rattrapage sans marqueur ; copie
+redurcie ; échecs lisibles ; indice NTFS aux refus. Les trois essais de refus du compte courant ou de Tout le monde
+impriment la SDDL du seul dossier d'essai (`[acl-ntfs:refus-compte]`, `[acl-ntfs:refus-apres]`,
+`[acl-ntfs:refus-tous]`) et l'impriment en cas d'échec de leurs contrôles de refus (les contrôles finaux du marqueur ne la citent pas). Dernier passage relevé : recette hébergée du 2026-10-16,
+run 38948936384 (job 117135165219, `windows-2022`, Node 24.21.0) sur `1ddaf658` (même code que `0bc4b043`) —
+`acl-ntfs` : 75 essais, 37 ignorés (flux simulé), 37 réussis, **1 échec** : l'essai « refus explicite pour le compte
+courant » de la version d'alors, dont la prémisse était fausse (voir « Refus explicites ») ; `workspace-acl` : 5
+réussis. Le code de la correction du 2026-10-16 y a tourné (`/remove:g`, relecture des refus) ; la pose unique sous
+SYSTEM et l'erreur de retrait ne sont éprouvées que sur le faux poste. Les essais « refus posé avant / après la pose »
+et « refus pour Tout le monde » de la présente version **n'ont pas encore tourné sous Windows**. Diagnostic : une **sonde** (SDDL du
 parent, d'un dossier neuf, après `/inheritance:r`, après `/grant:r`, propriétaire) est imprimée par un essai dédié (`[acl-ntfs:sonde]` ; visible avec le rapporteur par défaut
 de Vitest, masquée pour un essai réussi par le rapporteur « minimal ») et jointe au message de tout
 statut autre que `applied` ; les retraits faits par le produit sont imprimés (`[acl-ntfs:retraits]`,
@@ -349,12 +392,18 @@ statut autre que `applied` ; les retraits faits par le produit sont imprimés (`
 compte courant écrit `SY`/`LS`/`NS`, refus explicites, conformité d'une DACL, table des alias, libellés,
 messages — dont la pose non relue —, action de journal d'un échec répété avec retrait, décodage des sorties
 d'outil en page 850/858/437/1252 et UTF-8 sans caractère de remplacement, lignes `[securite]` et bannière du
-poste, marqueur) et 36 essais « flux simulé » qui rejouent sous POSIX la séquence d'appels d'`icacls` contre un
+poste, marqueur ; formes `RP` et `0x10` d'un refus d'écriture des attributs étendus) et 39 essais « flux simulé » qui rejouent sous POSIX la séquence d'appels d'`icacls` contre un
 faux poste (pose, relecture, retraits, retrait partiel puis échec, refus d'`icacls` en UTF-8 et en page OEM 850
 ou inconnue, seconde relecture sautée sans retrait, échec répété avec nouveau retrait, relecture impossible —
 avant ou après les retraits — et marqueur `v: 1` laissé, marqueurs `v: 1`/`v: 2` ; depuis le 2026-10-16 :
 processus sous SYSTEM, Service local et Service réseau, retrait qui réécrit la racine puis échoue, refus pour le
 compte courant ou SYSTEM, refus d'un tiers conservé, échec non journalisé redit, temporaire du marqueur retiré).
+Refus explicites : le faux suit le comportement relevé au run 38948936384 — `/grant:r` efface le refus des principaux
+qu'il nomme (déduit pour le compte courant, supposé pour SYSTEM), garde celui des autres (constaté pour Invités) — et
+rejoue aussi la branche non observée où ce refus survivrait
+(`grantKeepsNamedDenies`). L'essai « poste hébergé rejoué » (compte `LA`, `BA` laissé, refus `LA` posé avant la pose)
+ne reproduit le statut observé sous Windows (`applied`, `removed: ["BA"]`) que dans la première branche ; l'ancien
+faux, qui gardait le refus, rendait un échec (essai rouge avant l'alignement, vert après, 2026-10-16).
 Le faux poste **vérifie** les attributions passées à `/grant:r` (exactement le compte courant et SYSTEM,
 `(OI)(CI)F` pour un dossier, `F` pour un fichier ; code 87 sinon) : la pose mutée « Utilisateurs, `F` sans
 `(OI)(CI)` » à la place du compte fait échouer 29 de ces essais (mutation essayée le 2026-10-16), alors que l'ancien
