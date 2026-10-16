@@ -43,14 +43,27 @@ it('un composant qui ferme stdin prématurément ne provoque pas une erreur EPIP
 
 it('transmet littéralement les arguments, le dossier et un environnement explicite', async () => {
   const literal = '$(touch impossible) & "entrée" ; %PATH%';
-  const result = await runExternal({
-    ...bounds, executable: process.execPath,
-    args: ['-e', 'process.stdout.write(JSON.stringify([process.cwd(),process.env.PROCESS_TEST,process.env.PATH,process.argv[1]]))', literal],
-    cwd, env: { PROCESS_TEST: 'privé', SystemRoot: process.env['SystemRoot'] },
-  });
-  expect(result.code).toBe(0);
-  expect(JSON.parse(result.stdout)).toEqual([cwd, 'privé', null, literal]);
-  expect(result).toMatchObject({ timedOut: false, outputExceeded: false });
+  // Témoin : variable du parent absente de l'environnement fourni, qui ne doit jamais atteindre le fils. Le fils ne
+  // rapporte que des valeurs courtes, jamais `PATH` en entier : sous Windows, libuv recopie du parent toute variable
+  // « essentielle » (PATH, TEMP, USERPROFILE, SYSTEMROOT… onze noms) absente de l'environnement fourni, et un `PATH` de
+  // plusieurs milliers de caractères dépasse la borne de 1 024 octets (sortie JSON tronquée, SyntaxError).
+  const witness = 'PROCESS_TEST_PARENT_ONLY';
+  process.env[witness] = 'fuite';
+  try {
+    const result = await runExternal({
+      ...bounds, executable: process.execPath,
+      args: ['-e', `process.stdout.write(JSON.stringify([process.cwd(),process.env.PROCESS_TEST,process.env.${witness},process.argv[1],process.env.PATH===undefined]))`, literal],
+      cwd, env: { PROCESS_TEST: 'privé', SystemRoot: process.env['SystemRoot'] },
+    });
+    // Avant l'analyse : une sortie tronquée par la borne doit se lire comme telle, pas comme une erreur de JSON.
+    expect(result).toMatchObject({ code: 0, timedOut: false, outputExceeded: false });
+    const [childCwd, own, leaked, argument, pathAbsent] = JSON.parse(result.stdout) as unknown[];
+    expect([childCwd, own, leaked, argument]).toEqual([cwd, 'privé', null, literal]);
+    // Hors Windows, rien n'est recopié : `PATH` reste absent (sous Windows libuv l'ajoute, voir plus haut).
+    if (process.platform !== 'win32') expect(pathAbsent).toBe(true);
+  } finally {
+    delete process.env[witness];
+  }
 });
 
 it('arrête un programme trop bavard et borne les diagnostics UTF-8', async () => {
