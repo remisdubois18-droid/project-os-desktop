@@ -42,12 +42,21 @@
  * le mécanisme de cette création n'est pas établi. La DACL est donc relue (`icacls /save`, SDDL, indépendante de
  * la langue du poste) : toute attribution à un autre principal que le compte courant et SYSTEM est retirée
  * (`/remove:g`, attributions seulement, propagé par NTFS à la descendance —
- * hypothèse tirée de la documentation d'`icacls`, non encore observée sous Windows), puis, si un `/remove:g` a été
+ * constaté sous Windows, run 38948936384 : refus des Invités conservé, fichier déjà présent aligné), puis, si un `/remove:g` a été
  * lancé, la DACL est relue une seconde fois (sans retrait, elle n'a pas changé : la première relecture vaut).
  * Tout principal désignable (SID littéral ou alias universel) est retiré **avant** qu'un échec ne soit rendu.
  * Un **refus** explicite (ACE de type `D`) n'ouvre d'accès à personne : celui d'un autre principal n'est ni retiré
- * ni cité (le retirer pourrait rouvrir un accès) ; celui du compte courant ou de SYSTEM rend la DACL non conforme
- * (relecture croisée du 2026-10-16). Le compte courant peut être écrit par un alias universel : `SY` quand le
+ * ni cité (un refus ne peut que restreindre) et survit à la pose, que `/grant:r` ne lui applique pas (constaté sous
+ * Windows, recette hébergée du 2026-10-16, run 38948936384 : refus des Invités conservé) ; celui du compte courant ou de
+ * SYSTEM, ou de Tout le monde / Utilisateurs authentifiés, rend la DACL non conforme (relecture croisée du 2026-10-16).
+ * Le refus du compte courant posé **avant** la pose n'était plus dans la DACL relue après elle (même run : statut
+ * `applied`, la relecture ne l'a pas vu) : `/grant:r`, qui nomme ce compte, l'efface — déduit du statut, SDDL imprimée
+ * par l'essai Windows à la recette suivante ; la documentation d'`icacls` n'en dit rien, `SET_ACCESS` de
+ * `SetEntriesInAcl` « écarte toute information d'accès existante » du principal (hypothèse : `icacls` passerait par là).
+ * Pour SYSTEM, que `/grant:r` nomme aussi, l'effacement est supposé par analogie (non observé). La vérification du
+ * refus du compte courant ou de SYSTEM vaut donc pour un refus posé **depuis** la pose (relecture d'un marqueur
+ * `v: 1`, qui refait alors la pose) ou qui survivrait sur un autre poste.
+ * Le compte courant peut être écrit par un alias universel : `SY` quand le
  * processus tourne sous SYSTEM (service du point), `LS`/`NS` sous Service local / réseau.
  * Les principaux retirés sont rendus dans le statut (`removed`) et cités par `aclStatusMessage` ; les appelants
  * les journalisent (`security.acl.hardened` ou `failed` — un échec déjà dit dans le processus est redit quand il
@@ -585,8 +594,11 @@ const EVERYONE_GROUPS = new Set(['WD', 'S-1-1-0', 'AU', 'S-1-5-11']);
 /**
  * Vrai si la DACL est celle du durcissement : héritage bloqué, aucun principal étranger autorisé, le compte courant
  * et SYSTEM tous deux autorisés et **aucun refus** explicite pour l'un ou l'autre, ni pour un groupe qui contient
- * forcément les deux (`EVERYONE_GROUPS` ; un refus survit à `/grant:r` : la DACL n'est alors pas « pleins droits au
- * compte courant et à SYSTEM »). Sert à la relecture unique d'un dossier au marqueur `v: 1` et à la relecture après la
+ * forcément les deux (`EVERYONE_GROUPS`) : la DACL n'est alors pas « pleins droits au compte courant et à SYSTEM ».
+ * `/grant:r` ne nomme pas ces groupes : leur refus survit à la pose (comme celui des Invités, constaté sous Windows,
+ * run 38948936384). Celui du compte courant ou de SYSTEM, que `/grant:r` nomme, est effacé par la pose (déduit du
+ * même run pour le compte courant, supposé pour SYSTEM, voir l'en-tête) : il n'est vu ici que posé depuis la pose, ou
+ * sur un poste où il survivrait. Sert à la relecture unique d'un dossier au marqueur `v: 1` et à la relecture après la
  * pose. Un refus pour un **autre** principal (Invités, Utilisateurs…) n'est ni retiré ni vérifié ici : il n'ouvre
  * d'accès à personne ; un refus pour un groupe qui ne contient que le compte courant (Utilisateurs) n'est pas vérifié.
  */
@@ -678,7 +690,8 @@ const icaclsCause = (toolError: string | null) => (toolError ? (toolError.starts
  * Relit la DACL posée et retire toute attribution à un autre principal que le compte courant et SYSTEM
  * (voir l'en-tête : `/inheritance:r` + `/grant:r` ne l'assurent pas à eux seuls), puis — si un `/remove:g` a été
  * lancé — relit pour confirmer (sans retrait tenté, la DACL n'a pas changé : la première relecture vaut).
- * `/remove:g` ne retire que les **attributions** du principal : un refus explicite reste (voir `foreignTrustees`).
+ * `/remove:g` ne retire que les **attributions** du principal : un refus explicite reste (voir `foreignTrustees` ;
+ * constaté sous Windows, run 38948936384).
  * Tout principal désignable est retiré, même quand un autre résiste : l'échec éventuel porte sur ce qui reste
  * réellement. Rend `applied` si aucun principal étranger ne reste, avec `unverified` si la DACL finale n'a pas pu
  * être relue (état inconnu : pas d'échec inventé, pas de conformité affirmée) ; `failed` si un principal étranger

@@ -18,7 +18,14 @@
  * cause d'`icacls` écrite en page OEM 850 décodée, compte courant SYSTEM ou de service, refus explicites), jamais le
  * comportement de Windows — c'est le rôle des essais sous Windows réel, au-dessus. Le faux vérifie les attributions
  * passées à `/grant:r` (code 87 sinon) au lieu de reconstruire la DACL sans les lire. La page de codes réellement
- * écrite par `icacls` n'y est pas éprouvée.
+ * écrite par `icacls` n'y est pas éprouvée. Refus explicites : le faux suit le comportement déduit du poste hébergé
+ * (run 38948936384) — la pose efface le refus des principaux qu'elle nomme (déduit pour le compte courant, étendu à
+ * SYSTEM par analogie, à éprouver), garde celui des autres (constaté pour Invités) — et rejoue aussi la branche non observée où ce
+ * refus survivrait (`grantKeepsNamedDenies`).
+ *
+ * Refus explicites sous Windows réel : les essais impriment la SDDL du seul dossier d'essai avant et après la pose
+ * (`[acl-ntfs:refus-compte]`, `[acl-ntfs:refus-apres]`, `[acl-ntfs:refus-tous]`) et la citent quand un contrôle de refus
+ * échoue : un refus du compte courant qui survivrait à la pose y est accompagné du statut rendu par le produit.
  *
  * Sous Windows, une sonde (pose d'`icacls` en deux temps sur un dossier neuf, SDDL du parent, propriétaire) est
  * imprimée par un essai dédié (`[acl-ntfs:sonde]`, visible avec le rapporteur par défaut de Vitest) et jointe au message de tout statut autre que `applied` ; les
@@ -317,6 +324,21 @@ function expectInherited(path: string): void {
   check(d.aces.every((a) => a.type === 'A' && a.rights === 'FA' && a.flags.includes('ID')), () => `attributions héritées attendues (A;…ID;FA)\n  ${diagnose(path, d)}`);
 }
 
+/** Pose un refus explicite (`icacls /deny`, code 0 exigé). */
+function denyAce(path: string, sid: string, rights: string): void {
+  const r = spawnSync(system32('icacls.exe'), [path, '/deny', `*${sid}:${rights}`], { encoding: 'utf8', timeout: 20_000, windowsHide: true });
+  expect(r.status, `icacls /deny ${sid} : ${r.stderr || r.stdout}`).toBe(0);
+}
+
+/** Refus (`D`, `OD`, `XD`) de la DACL dont le principal, résolu en SID, est celui-ci. */
+const deniesOf = (d: Dacl, sid: string) => d.aces.filter((a) => ['D', 'OD', 'XD'].includes(a.type) && a.sid === sid);
+
+/**
+ * Diagnostic des essais de refus : la DACL du **seul** dossier d'essai (SDDL, principaux résolus en SID) — ni chemin, ni
+ * parent, ni sonde : de quoi trancher entre un refus effacé par la pose et un refus qui survit sans être vu.
+ */
+const daclText = (d: Dacl) => `SDDL : ${d.sddl}\n  ACE (type:SID [drapeaux;droits]) : ${d.aces.map((a) => `${a.type}:${a.sid} [${a.flags || '-'};${a.rights}]`).join(' ')}`;
+
 // Délai large : la résolution des alias SDDL relatifs au poste (PowerShell, démarrage à froid) et les relectures
 // `icacls /save` s'ajoutent à la pose ; un poste hébergé lent ne doit pas faire échouer l'essai pour un délai.
 describe.skipIf(!WIN)('acl.ts — icacls réel sous Windows (CH-102, SEC-D-5)', { timeout: 60_000 }, () => {
@@ -431,12 +453,74 @@ describe.skipIf(!WIN)('acl.ts — icacls réel sous Windows (CH-102, SEC-D-5)', 
     expect(readAclMarker(dir)?.v).toBe(ACL_MARKER_VERSION);
   });
 
-  it('hardenDirectory : refus explicite pour le compte courant (écriture des attributs étendus) — DACL non conforme, échec dit, aucun marqueur', () => {
+  it('hardenDirectory : refus explicite pour le compte courant posé AVANT la pose (écriture des attributs étendus) — effacé par la pose (`/inheritance:r` et `/grant:r` en une commande, qui nomme le compte), DACL relue stricte, marqueur v:2 ; SDDL imprimée (essai décisif)', () => {
+    // Run 38948936384 : la version précédente de cet essai attendait un échec (prémisse « un refus survit à /grant:r »)
+    // et a reçu { kind: 'applied', removed: ['BA'] } — la relecture du produit n'a plus trouvé ce refus. Deux explications :
+    // (a) la pose l'efface ; (b) il survit sans être vu. L'essai les départage sur la DACL qu'il relit lui-même
+    // (principaux résolus en SID, indépendamment du produit) et imprime la SDDL du dossier avant et après la pose.
     const dir = tmp('refus-compte');
-    const r = spawnSync(system32('icacls.exe'), [dir, '/deny', `*${currentUserSid()!}:(OI)(CI)(WEA)`], { encoding: 'utf8', timeout: 20_000, windowsHide: true });
-    expect(r.status, `icacls /deny : ${r.stderr || r.stdout}`).toBe(0);
+    const sid = currentUserSid()!;
+    denyAce(dir, sid, '(OI)(CI)(WEA)');
+    const before = daclOf(dir);
+    // Précondition : le refus est bien posé (sinon l'essai ne prouverait rien).
+    check(deniesOf(before, sid).length > 0, () => `refus du compte courant absent après icacls /deny\n  ${daclText(before)}`);
     const status = hardenDirectory(dir);
-    expect(status, JSON.stringify(status)).toMatchObject({ kind: 'failed', reason: expect.stringContaining('refus explicite pour le compte courant') });
+    const after = daclOf(dir);
+    console.info(`[acl-ntfs:refus-compte] avant la pose : ${before.sddl}\n    après hardenDirectory (${JSON.stringify(status)}) : ${after.sddl}`);
+    // (b) — ou refus vu mais non effacé : la SDDL relue est jointe, avec ce que le produit en a dit.
+    check(deniesOf(after, sid).length === 0, () => {
+      const seen =
+        status.kind === 'applied'
+          ? 'unverified' in status && status.unverified
+            ? 'aucune relecture faite par le produit (unverified)'
+            : 'NON vu par la relecture du produit'
+          : status.kind === 'failed'
+            ? `statut failed (motif : ${status.reason})`
+            : `statut ${status.kind}`;
+      return `le refus du compte courant a survécu à la pose (${seen}) — statut ${JSON.stringify(status)}\n  ${daclText(after)}`;
+    });
+    // (a) : la pose a effacé le refus ; la DACL relue est exactement celle du durcissement, et le produit le dit.
+    expectApplied(dir, status);
+    expectHardened(dir, 'dir');
+    expect(readAclMarker(dir)?.v).toBe(ACL_MARKER_VERSION);
+  });
+
+  it('hardenDirectory : refus explicite pour le compte courant posé APRÈS la pose — vu par la relecture du produit sur la SDDL réelle (alias `LA` compris) ; sous un marqueur v:1, jamais promu sans nouvelle pose', () => {
+    const dir = tmp('refus-apres');
+    const sid = currentUserSid()!;
+    expectApplied(dir, hardenDirectory(dir));
+    expectHardened(dir, 'dir');
+    // Marqueur v:1 écrit AVANT le refus : hérité par le marqueur, le refus d'écrire les attributs étendus en interdirait la
+    // réécriture (une ouverture en écriture demande ce droit).
+    writeFileSync(join(dir, ACL_MARKER_FILE), JSON.stringify({ v: 1, directory: dir, sid, at: '2026-10-01T00:00:00.000Z' }));
+    denyAce(dir, sid, '(OI)(CI)(WEA)');
+    const denied = daclOf(dir);
+    check(deniesOf(denied, sid).length > 0, () => `refus du compte courant absent après icacls /deny\n  ${daclText(denied)}`);
+    // Détection sans pose : la SDDL réelle, telle que Windows l'écrit, lue par le produit — non conforme.
+    check(!isHardenedDacl(parseDacl(denied.sddl), sid), () => `refus du compte courant NON vu par la relecture du produit (parseDacl, isHardenedDacl)\n  ${daclText(denied)}`);
+    // Marqueur v:1 : relecture unique ; le refus la rend non conforme → nouvelle pose, jamais un saut.
+    const status = hardenDirectory(dir);
+    const after = daclOf(dir);
+    console.info(`[acl-ntfs:refus-apres] refus posé après la pose : ${denied.sddl}\n    après hardenDirectory sous marqueur v:1 (${JSON.stringify(status)}) : ${after.sddl}`);
+    check(status.kind !== 'skipped', () => `marqueur v:1 promu sans nouvelle pose malgré le refus du compte courant\n  ${daclText(after)}`);
+    check(deniesOf(after, sid).length === 0, () => `le refus du compte courant a survécu à la nouvelle pose — statut ${JSON.stringify(status)}\n  ${daclText(after)}`);
+    expectApplied(dir, status);
+    expectHardened(dir, 'dir');
+    expect(readAclMarker(dir)?.v).toBe(ACL_MARKER_VERSION);
+  });
+
+  it('hardenDirectory : refus explicite pour Tout le monde (contient le compte courant et SYSTEM) — survit à la pose (`/grant:r` ne nomme pas ce groupe), DACL non conforme, échec dit, refus jamais retiré, aucun marqueur', () => {
+    const dir = tmp('refus-tous');
+    const everyone = 'S-1-1-0';
+    denyAce(dir, everyone, '(OI)(CI)(WEA)');
+    const status = hardenDirectory(dir);
+    const after = daclOf(dir);
+    console.info(`[acl-ntfs:refus-tous] après hardenDirectory (${JSON.stringify(status)}) : ${after.sddl}`);
+    check(deniesOf(after, everyone).length > 0, () => `le refus de Tout le monde a disparu — statut ${JSON.stringify(status)}\n  ${daclText(after)}`);
+    check(
+      status.kind === 'failed' && status.reason.includes('refus explicite pour un groupe qui contient le compte courant et SYSTEM'),
+      () => `échec « refus explicite pour un groupe… » attendu, reçu ${JSON.stringify(status)}\n  ${daclText(after)}`,
+    );
     expect(readAclMarker(dir)).toBeNull();
   });
 
@@ -761,6 +845,12 @@ describe('acl.ts — décisions pures (toute plateforme)', () => {
     expect(isHardenedDacl(parseDacl(`D:PAI(XD;OICI;FA;;;${STANDARD_SID};(x))${base}`), STANDARD_SID)).toBe(false);
     // Compte RID 500 écrit `LA`, refusé sous cet alias.
     expect(isHardenedDacl(parseDacl('D:PAI(D;OICI;WD;;;LA)(A;OICI;FA;;;SY)(A;OICI;FA;;;LA)'), RUNNER_SID)).toBe(false);
+    // Formes possibles d'un refus d'écriture des attributs étendus (`icacls /deny …:(WEA)`, 0x10) posé après la pose : droit
+    // écrit par son alias SDDL (`RP`) ou en hexadécimal, attribution du compte amputée de ce droit par `/deny` (0x1f01ef).
+    for (const rights of ['RP', '0x10']) {
+      expect(isHardenedDacl(parseDacl(`D:PAI(D;OICI;${rights};;;LA)(A;OICI;FA;;;SY)(A;OICI;0x1f01ef;;;LA)`), RUNNER_SID), rights).toBe(false);
+      expect(isHardenedDacl(parseDacl(`D:PAI(D;OICI;${rights};;;${STANDARD_SID})${base}`), STANDARD_SID), rights).toBe(false);
+    }
     // Refus d'un tiers (Invités, Administrateurs) : n'ouvre d'accès à personne, ni étranger ni bloquant.
     expect(isHardenedDacl(parseDacl(`D:PAI(D;OICI;WD;;;BG)(D;OICI;FA;;;BA)${base}`), STANDARD_SID)).toBe(true);
     expect(foreignTrustees(parseDacl(`D:PAI(D;OICI;WD;;;WD)${base}`).entries, STANDARD_SID)).toEqual([]);
@@ -859,10 +949,21 @@ describe.skipIf(WIN)('acl.ts — flux de relecture de la DACL, poste Windows sim
     /** DACL courante du faux dossier, principaux en alias SDDL. */
     dacl: string[];
     /**
-     * Refus explicites (`(D;OICI;FA;;;…)`) du faux dossier, écrits en tête de la SDDL comme Windows les range. Ni
-     * `/inheritance:r` ni `/grant:r` ne les touchent ; `/remove` les retire avec les attributions, `/remove:g` jamais.
+     * Refus explicites (`(D;OICI;FA;;;…)`) du faux dossier, écrits en tête de la SDDL comme Windows les range.
+     * `/inheritance:r` ne les touche pas (il ne retire que les ACE héritées) ; `/grant:r` efface ceux des principaux
+     * qu'il **nomme** (compte courant, SYSTEM) et garde les autres (voir `grantKeepsNamedDenies`) ; `/remove` les
+     * retire avec les attributions, `/remove:g` jamais.
      */
     denies: string[];
+    /**
+     * Branche **non observée** : `/grant:r` garde le refus d'un principal qu'il nomme. Par défaut (`false`), le faux suit
+     * le comportement déduit du poste hébergé (run 38948936384 : refus du compte courant posé avant la pose, statut
+     * rendu `applied` — la relecture du produit n'y a plus trouvé ce refus ; essai « poste hébergé rejoué ») et cohérent
+     * avec `SET_ACCESS` de `SetEntriesInAcl` (« discards any existing access control information for the trustee ») —
+     * qu'`icacls /grant:r` passe par là est une hypothèse, sa documentation n'en dit rien. Gardée pour éprouver la
+     * détection d'un refus qui survivrait sur un autre poste.
+     */
+    grantKeepsNamedDenies: boolean;
     /**
      * Retrait qui modifie la DACL **puis** rend une erreur (refus sur un descendant, délai de 60 s dépassé pendant la
      * propagation) : `status` = code 5 « Accès refusé. », `timeout` = `spawnSync` interrompu (ETIMEDOUT).
@@ -886,6 +987,7 @@ describe.skipIf(WIN)('acl.ts — flux de relecture de la DACL, poste Windows sim
       chcp: 'Page de codes active : 850\r\n',
       dacl: ['SY', 'BA', 'LA'],
       denies: [],
+      grantKeepsNamedDenies: false,
       removeFailsAfterEffect: null,
       protectedDacl: false,
       inheritanceSticks: true,
@@ -914,7 +1016,10 @@ describe.skipIf(WIN)('acl.ts — flux de relecture de la DACL, poste Windows sim
           return { status: 87, stdout: '', stderr: text(`Paramètre incorrect : ${args.slice(2).join(' ')} (attendu ${want.join(' ')})`) };
         }
         const token = (sid: string) => (sid === SYSTEM_SID ? 'SY' : sid === f.userSid ? f.userToken : sid);
-        f.dacl = [...want.slice(1).map((g) => token(g.slice(1, g.indexOf(':')))), ...f.survivors];
+        const named = want.slice(1).map((g) => g.slice(1, g.indexOf(':')));
+        f.dacl = [...named.map(token), ...f.survivors];
+        // `/grant:r` efface le refus des principaux qu'il nomme (écrits par alias ou par SID), jamais celui d'un autre.
+        if (!f.grantKeepsNamedDenies) f.denies = f.denies.filter((t) => !named.some((sid) => t === sid || t === token(sid)));
         f.protectedDacl = f.inheritanceSticks;
         return ok('Traitement réussi de 1 fichiers');
       }
@@ -1363,13 +1468,50 @@ describe.skipIf(WIN)('acl.ts — flux de relecture de la DACL, poste Windows sim
     expect(f.dacl).toEqual(['LA', 'SY']);
   });
 
-  it('refus explicite pour le compte courant ou pour SYSTEM (survit à /grant:r) : DACL non conforme, échec dit, aucun marqueur', async () => {
+  it('poste hébergé rejoué (run 38948936384) : compte RID 500 (« LA »), Administrateurs laissé, refus du compte posé avant la pose → statut observé sous Windows, seulement si `/grant:r` efface ce refus', async () => {
+    // Statut rendu sous Windows : { kind: 'applied', removed: ['BA'] }. Le faux qui garde le refus (ancienne prémisse
+    // « un refus survit à /grant:r ») rend un échec « refus explicite pour le compte courant » : la relecture du produit
+    // voit bien un refus écrit sous l'alias `LA`. Seule la branche où la pose efface le refus reproduit l'observation.
+    const f = fake({ userSid: RUNNER_SID, userToken: 'LA', survivors: ['BA'], denies: ['LA'] });
+    const dir = tmp('sim-refus-runner');
+    const acl = await freshAcl();
+    expect(asWindows(() => acl.hardenDirectory(dir))).toEqual({ kind: 'applied', removed: ['BA'] });
+    expect(f.denies).toEqual([]);
+    expect(f.dacl).toEqual(['LA', 'SY']);
+    // Le produit n'a rien demandé contre le refus : seule l'attribution d'Administrateurs est retirée.
+    expect(removals(f)).toEqual(['/remove:g *S-1-5-32-544']);
+    expect(ops(f)).toEqual(['/inheritance:r', '/save', '/remove:g', '/save']);
+    expect(acl.readAclMarker(dir)).toMatchObject({ v: 2, sid: RUNNER_SID });
+
+    // Branche non observée : le refus survit — non conforme, échec dit, Administrateurs retiré quand même, aucun marqueur.
+    const g = fake({ userSid: RUNNER_SID, userToken: 'LA', survivors: ['BA'], denies: ['LA'], grantKeepsNamedDenies: true });
+    const kept = tmp('sim-refus-runner-garde');
+    const acl2 = await freshAcl();
+    const status = asWindows(() => acl2.hardenDirectory(kept));
+    expect(status).toMatchObject({ kind: 'failed', removed: ['BA'], reason: expect.stringContaining('refus explicite pour le compte courant') });
+    expect(g.denies).toEqual(['LA']);
+    expect(acl2.readAclMarker(kept)).toBeNull();
+  });
+
+  it('refus explicite pour le compte courant ou pour SYSTEM, posé avant la pose : effacé par `/grant:r` qui nomme ces deux comptes (déduit pour le compte courant, supposé pour SYSTEM), DACL conforme, marqueur v:2 — jamais retiré par une commande du produit', async () => {
+    for (const denied of [STANDARD_SID, 'SY', SYSTEM_SID]) {
+      const f = fake({ denies: [denied] });
+      const dir = tmp('sim-refus-compte');
+      const acl = await freshAcl();
+      expect(asWindows(() => acl.hardenDirectory(dir)), denied).toEqual({ kind: 'applied' });
+      expect(f.denies, denied).toEqual([]);
+      expect(removals(f), denied).toEqual([]);
+      expect(acl.readAclMarker(dir), denied).toMatchObject({ v: 2, sid: STANDARD_SID });
+    }
+  });
+
+  it('refus explicite pour le compte courant ou pour SYSTEM qui survivrait à la pose (branche non observée) : DACL non conforme, échec dit, aucun marqueur, refus jamais retiré', async () => {
     for (const [denied, label] of [
       [STANDARD_SID, 'refus explicite pour le compte courant'],
       ['SY', 'refus explicite pour SYSTEM'],
     ] as const) {
-      const f = fake({ denies: [denied] });
-      const dir = tmp('sim-refus-compte');
+      const f = fake({ denies: [denied], grantKeepsNamedDenies: true });
+      const dir = tmp('sim-refus-compte-garde');
       const acl = await freshAcl();
       const status = asWindows(() => acl.hardenDirectory(dir));
       expect(status, label).toMatchObject({ kind: 'failed', reason: expect.stringContaining(label) });
@@ -1381,14 +1523,26 @@ describe.skipIf(WIN)('acl.ts — flux de relecture de la DACL, poste Windows sim
     }
   });
 
-  it('refus explicite pour le compte courant sous un marqueur v:1 : jamais promu en v:2, durcissement complet et échec dit', async () => {
+  it('refus explicite pour le compte courant posé SOUS un marqueur v:1 : la relecture le voit, jamais de promotion en v:2 sans nouvelle pose ; la pose l’efface (déduit du run 38948936384) — s’il survivait, échec dit et v:1 gardé', async () => {
+    // Comportement déduit (run 38948936384, à éprouver) : la nouvelle pose efface le refus, la DACL relue est conforme, v:2 sur cette preuve.
     const f = fake({ dacl: [STANDARD_SID, 'SY'], protectedDacl: true, denies: [STANDARD_SID] });
     const dir = tmp('sim-refus-v1');
     writeMarkerV1(dir, STANDARD_SID);
     const acl = await freshAcl();
-    expect(asWindows(() => acl.hardenDirectory(dir))).toMatchObject({ kind: 'failed' });
+    expect(asWindows(() => acl.hardenDirectory(dir))).toEqual({ kind: 'applied' });
+    // Relecture (refus vu : non conforme), puis pose complète et relecture de la DACL posée — jamais un saut.
     expect(ops(f)).toEqual(['/save', '/inheritance:r', '/save']);
-    expect(acl.readAclMarker(dir)?.v).toBe(1);
+    expect(f.denies).toEqual([]);
+    expect(acl.readAclMarker(dir)?.v).toBe(2);
+
+    // Branche non observée : le refus survit à la pose — échec dit, marqueur v:1 laissé.
+    const g = fake({ dacl: [STANDARD_SID, 'SY'], protectedDacl: true, denies: [STANDARD_SID], grantKeepsNamedDenies: true });
+    const kept = tmp('sim-refus-v1-garde');
+    writeMarkerV1(kept, STANDARD_SID);
+    const acl2 = await freshAcl();
+    expect(asWindows(() => acl2.hardenDirectory(kept))).toMatchObject({ kind: 'failed', reason: expect.stringContaining('refus explicite pour le compte courant') });
+    expect(ops(g)).toEqual(['/save', '/inheritance:r', '/save']);
+    expect(acl2.readAclMarker(kept)?.v).toBe(1);
   });
 
   it('refus seul d’un tiers (Invités) : ni retiré ni cité (« Accès retiré » serait faux), DACL conforme, marqueur v:2', async () => {
@@ -1405,8 +1559,10 @@ describe.skipIf(WIN)('acl.ts — flux de relecture de la DACL, poste Windows sim
 
   it('refus pour Tout le monde ou Utilisateurs authentifiés (contiennent le compte courant ET SYSTEM) : non conforme, aucun marqueur, refus jamais retiré', async () => {
     // Relecture du correctif (2026-10-16) : un tel refus était conservé et la DACL déclarée conforme (v:2 jamais revérifié).
-    for (const denied of ['WD', 'AU', 'S-1-1-0', 'S-1-5-11']) {
-      const f = fake({ denies: [denied] });
+    // `/grant:r` ne nomme ni l'un ni l'autre groupe : leur refus survit à la pose dans les deux branches du faux (comme
+    // celui des Invités, constaté sous Windows — essai « refus explicite d'un tiers (Invités) conservé »).
+    for (const [denied, grantKeepsNamedDenies] of ['WD', 'AU', 'S-1-1-0', 'S-1-5-11'].flatMap((d) => [[d, false], [d, true]] as const)) {
+      const f = fake({ denies: [denied], grantKeepsNamedDenies });
       const dir = tmp('sim-refus-tous');
       const acl = await freshAcl();
       const status = asWindows(() => acl.hardenDirectory(dir));
