@@ -503,19 +503,36 @@ export function createSyncServer(opts: SyncServerOptions): Server {
           // ancien ignore le paramètre et sert l'état complet sans l'en-tête. `x-pos-node` (protocole 2) : nœud lié
           // pour lequel la portée servie est enregistrée (réalignement, lot L2-c — absent à la jonction).
           const reduced = ['1', 'true', 'oui'].includes((new URLSearchParams(query ?? '').get('reduced') ?? '').toLowerCase());
+          // Poste parti avant que l'état soit prêt (jonction ou réalignement, délai dépassé sur un point lent ; relecture
+          // croisée du 2026-10-16) : relevé dès la demande — un `close` attendu après la fabrication n'arrivait jamais, le
+          // temporaire restait dans le dossier du point, descripteur ouvert, sans trace, jusqu'au redémarrage.
+          let gone = false;
+          res.once('close', () => {
+            if (!res.writableFinished) gone = true;
+          });
           return void a.snapshot(account!, { reduced, node: nodeOf(req) }).then(
             (snap) => {
               // SEC-F-3 : le fichier temporaire rendu par l'autorité est **servi en flux** (jamais accumulé en
               // mémoire — un état peut peser des centaines de Mio) puis retiré dans tous les cas. Au-delà de la
               // borne (`maxSnapshotBytes`, défaut aligné sur la borne de réception du poste) : `413` lisible,
-              // temporaire retiré, rien servi.
-              const cleanup = () => {
+              // temporaire retiré, rien servi. Un retrait impossible est consigné, fichier nommé (jamais muet).
+              // Rend `true` si le temporaire n'est plus là (retiré ici ou déjà parti), `false` si son retrait a échoué.
+              const cleanup = (): boolean => {
                 try {
                   unlinkSync(snap.file);
-                } catch {
-                  /* déjà retiré */
+                  return true;
+                } catch (e) {
+                  const code = (e as NodeJS.ErrnoException | null)?.code ?? 'inconnu';
+                  if (code === 'ENOENT') return true;
+                  console.error(`[point] Temporaire de l’état initial non retiré (${code}) : ${snap.file} — il contient une copie des données de l’équipe ; supprimez-le.`);
+                  return false;
                 }
               };
+              if (gone || res.destroyed) {
+                const removed = cleanup();
+                console.error(`[point] État initial abandonné par le poste avant l’envoi (connexion fermée) : ${removed ? 'temporaire retiré' : 'temporaire non retiré (voir la trace précédente)'}.`);
+                return;
+              }
               if (snap.size > maxSnapshotBytes) {
                 cleanup();
                 return send(res, 413, { error: 'too_large', message: `État initial trop volumineux pour ce point (limite : ${maxSnapshotBytes} octets).` });

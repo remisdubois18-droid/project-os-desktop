@@ -380,6 +380,46 @@ export function syncBusyResult(lastSeq: number | null = null): SyncRunResult {
   };
 }
 
+/**
+ * Lien de ce poste au point (relecture croisée du 2026-10-16, constat majeur de la synchronisation) : inscription,
+ * déménagement et sortie de l'équipe changent le nœud ou l'adresse que le cycle emploie. Pendant un cycle, une sortie
+ * faisait détacher le nœud au point entre une requête d'envoi abandonnée (délai dépassé) et son renvoi : le renvoi était
+ * refusé pour toujours (« Nœud non attribué », mémorisé au journal du point) et sa réponse écrasait l'état « gardée
+ * ici » posé par la sortie. Règle : jamais de changement du lien pendant un cycle, jamais de cycle pendant un changement
+ * du lien, jamais deux changements ensemble — refus dits, rien n'est changé.
+ */
+export const LINK_CHANGES = {
+  register: 'd’inscrire ce poste',
+  movePoint: 'de suivre le point à une nouvelle adresse',
+  leave: 'de faire quitter l’équipe à ce poste',
+} as const;
+
+/** Refus d'un changement du lien demandé pendant un cycle (service, et gestionnaire pendant l'échange du réalignement). */
+export function syncRunningRefusal(change: (typeof LINK_CHANGES)[keyof typeof LINK_CHANGES]): PosError {
+  return new PosError('CONFLICT', `Synchronisation en cours pour cet espace : attendez la fin du cycle avant ${change} (rien n’est changé).`);
+}
+
+const LINK_CHANGE_RUNNING = 'Changement du lien de ce poste au point en cours (inscription, déménagement ou sortie de l’équipe)';
+
+const LINK_CHANGE_SUFFIX = '\u0000lien-du-poste';
+
+/**
+ * Clé d'un changement du lien en cours dans la garde partagée `syncCycles` : distincte de celle d'un cycle (le dossier
+ * de l'espace lui-même), même ensemble — le gestionnaire voit l'une et l'autre quand la session est remplacée.
+ */
+function linkChangeKey(directory: string): string {
+  return `${directory}${LINK_CHANGE_SUFFIX}`;
+}
+
+/**
+ * Un cycle `syncNow` tourne-t-il dans cette application ? Clés de `syncCycles` hors changements du lien
+ * (`linkChangeKey`) : un changement du lien seul n'est jamais annoncé comme « synchronisation en cours ».
+ */
+export function syncCycleRunning(cycles: ReadonlySet<string>): boolean {
+  for (const key of cycles) if (!key.endsWith(LINK_CHANGE_SUFFIX)) return true;
+  return false;
+}
+
 /** Bilan vierge d'un cycle de contenus (partagés et fichiers gérés). */
 function newContentCycle(): ContentCycle {
   return { notDeposited: new Set(), retryAfterPush: false, deposited: 0, depositRefused: new Set(), received: 0, removed: 0, tokenRefused: false, filesDeposited: 0, filesReceived: 0, filesMaterialized: 0, filesPending: new Set(), filesMissing: new Set() };
@@ -442,7 +482,8 @@ export class SyncService {
      * Cycles `syncNow` en cours par dossier d'espace, partagé entre les instances de l'application (L2-g,
      * arbitrage 1 — revue CTRL nº7 D1) : la session est remplacée pendant le réalignement, un second appel pendant
      * l'échange tombe sur la même garde. Garde en mémoire seulement — jamais un verrou fichier : elle ne survit pas
-     * au processus et n'a pas à le faire (la reprise des reliquats couvre l'arrêt en cours d'échange).
+     * au processus et n'a pas à le faire (la reprise des reliquats couvre l'arrêt en cours d'échange). Porte aussi le
+     * changement du lien du poste au point en cours (`linkChangeKey`, `LINK_CHANGES`).
      */
     private readonly syncCycles: Set<string> = new Set(),
     /**
@@ -1792,6 +1833,28 @@ export class SyncService {
    * silence).
    */
   async register(opts: { confirm?: boolean } = {}): Promise<SyncStatus> {
+    return this.changingLink(LINK_CHANGES.register, () => this.registerNode(opts));
+  }
+
+  /**
+   * Changement du lien de ce poste au point (`LINK_CHANGES`) : refusé pendant un cycle de cet espace ou pendant un autre
+   * changement ; sinon la garde est tenue jusqu'à sa fin — un cycle demandé entre-temps est refusé (`syncNow`). Vérifié
+   * avant tout échange avec le point : un refus ne change rien.
+   */
+  private async changingLink<T>(change: (typeof LINK_CHANGES)[keyof typeof LINK_CHANGES], run: () => Promise<T>): Promise<T> {
+    const directory = this.s.info.directory;
+    if (this.syncCycles.has(directory)) throw syncRunningRefusal(change);
+    const key = linkChangeKey(directory);
+    if (this.syncCycles.has(key)) throw new PosError('CONFLICT', `${LINK_CHANGE_RUNNING} : attendez sa fin avant ${change} (rien n’est changé).`);
+    this.syncCycles.add(key);
+    try {
+      return await run();
+    } finally {
+      this.syncCycles.delete(key);
+    }
+  }
+
+  private async registerNode(opts: { confirm?: boolean }): Promise<SyncStatus> {
     this.requireTeam();
     if (!this.secrets.available()) throw new PosError('UNSUPPORTED', 'Coffre du poste indisponible : le nœud de ce poste ne peut pas être gardé ; inscription impossible.');
     // Réinscription d'un poste inscrit dont le nœud est lisible (revue LK3-9) : jamais sans confirmation explicite.
@@ -2377,6 +2440,11 @@ export class SyncService {
   async syncNow(resend: readonly string[] = []): Promise<SyncRunResult> {
     const directory = this.s.info.directory;
     if (this.syncCycles.has(directory)) return syncBusyResult(Number(this.stateGet('last_seq') ?? '0'));
+    // Changement du lien du poste au point en cours (`LINK_CHANGES`) : aucun cycle — une sortie a peut-être déjà détaché
+    // le nœud au point ; les opérations restent « à envoyer » ou « gardées ici », jamais refusées pour ce motif.
+    if (this.syncCycles.has(linkChangeKey(directory))) {
+      return { ...syncBusyResult(Number(this.stateGet('last_seq') ?? '0')), message: `${LINK_CHANGE_RUNNING} : synchronisation non lancée ; réessayez à la fin de ce changement.` };
+    }
     this.syncCycles.add(directory);
     try {
       return await this.syncNowCycle(resend);
@@ -2498,13 +2566,20 @@ export class SyncService {
       const flows = this.contentFlows(token);
       const managed = this.managedFlows(token);
       const accepted = new Set<string>();
+      // Publications rendues en doublon d'une issue « appliquée » après une requête abandonnée **de cette phase d'envoi**
+      // (relecture croisée du 2026-10-16) : le point les a appliquées pendant cet envoi — leur contenu est contrôlé aussitôt
+      // comme pour `accepted`, mais elles ne sont pas « en attente » (`unsent`) : un `410` n'est jamais redéposé.
+      const resent = new Set<string>();
+      // Opérations envoyées dans une requête abandonnée (délai dépassé) pendant cette phase d'envoi.
+      const abandoned = new Set<string>();
       const publishMethods = new Set(this.modules.flatMap((m) => m.replication?.sharedContent?.methods.publish ?? []));
       // 1. Envoi, par lots bornés (revue M3-K-17) ; une opération trop volumineuse seule est présentée, jamais bloquante.
       // Deux passes au plus : un dépôt refusé pour un projet encore inconnu du point (créé hors ligne) est refait après
       // l'envoi des opérations qui précèdent la publication (revue MC37-KF-2).
       // Envoi découpé sur délai dépassé (`SYNC_PUSH`) : taille admise du prochain lot, délais dépassés et échéance gardés
-      // pour toute la phase d'envoi, deux passes comprises.
-      const pushing = { room: SYNC_PUSH.maxOps, requests: 0, timeouts: 0, singleTimeouts: 0, deadline: Date.now() + SYNC_PUSH.phaseMs };
+      // pour toute la phase d'envoi, deux passes comprises. Échéance armée à la première requête d'envoi (`0` avant) :
+      // les dépôts de contenus qui précèdent n'y comptent pas (relecture croisée du 2026-10-16).
+      const pushing = { room: SYNC_PUSH.maxOps, requests: 0, timeouts: 0, singleTimeouts: 0, deadline: 0 };
       for (let pass = 0; pass < 2; pass++) {
       const sentBefore = sent;
       cycle.notDeposited.clear();
@@ -2526,12 +2601,15 @@ export class SyncService {
             .flatMap((r) => JSON.parse(r.created_ids) as string[]),
         );
       const unsent = publications('pending');
+      // Dépôts de cette passe hors de l'échéance d'envoi : une seconde passe la repousse de leur durée.
+      const depositsFrom = Date.now();
       if (flows) await flows.deposit(cycle, { holder: sender, unsent, refused: publications('refused') });
       // Fichiers gérés (C5, L4.7) : contenus des lignes détenues déposés avant l'envoi — une opération qui porte une
       // référence attend tant que son contenu n'est pas confirmé au point (`filesPending`, ordre gardé). Le dépôt
       // couvre aussi les références des opérations en attente (`mine`, L4.7b : une pièce retirée avant l'envoi n'a
       // plus de ligne) ; une référence définitivement absente des deux côtés est « introuvable », jamais retenue.
       if (managed) await managed.deposit(cycle, { holder: sender, mine });
+      if (pushing.deadline) pushing.deadline += Date.now() - depositsFrom;
       const toOp = (r: OpRow): SyncOperation => ({
         id: r.id,
         method: r.method,
@@ -2589,9 +2667,10 @@ export class SyncService {
           part.push(next.row);
           size += next.bytes;
         }
-        if (Date.now() > pushing.deadline) {
+        if (pushing.deadline && Date.now() > pushing.deadline) {
           throw new PosError('UNSUPPORTED', `Envoi interrompu après ${pushing.requests} requête(s) au point (${Math.round(SYNC_PUSH.phaseMs / 60_000)} min dépassées) : à reprendre (synchronisez de nouveau ; ce qui est envoyé est gardé, le reste reste « à envoyer »).`);
         }
+        if (!pushing.deadline) pushing.deadline = Date.now() + SYNC_PUSH.phaseMs;
         pushing.requests += 1;
         const started = Date.now();
         let res: Awaited<ReturnType<SyncService['pointRequest']>>;
@@ -2599,6 +2678,7 @@ export class SyncService {
           res = await this.pointRequest('POST', '/v1/ops', token, { node: node.node, ops: part.map(toOp) }, { timeoutMs: SYNC_PUSH.timeoutMs, maxBytes: 16 * 1024 * 1024 });
         } catch (e) {
           if (!(e instanceof PosError && TIMED_OUT.has(e))) throw e;
+          for (const r of part) abandoned.add(r.id);
           pushing.timeouts += 1;
           // Une opération seule, deux fois de suite sans réponse à temps : le découpage ne peut plus rien — échec dit.
           pushing.singleTimeouts = part.length === 1 ? pushing.singleTimeouts + 1 : 0;
@@ -2627,6 +2707,14 @@ export class SyncService {
         const now = new Date().toISOString();
         const offset = Date.parse(this.s.now()) - Date.parse(out.pointTime);
         let held = 0;
+        // Publication acceptée par cet envoi (`accepted`, `resent`) : contrôle de présence de son contenu rendu échu dans
+        // la transaction de la réponse — fait après la boucle d'envoi ; si l'envoi échoue avant, le cycle suivant le fait
+        // (sinon une présence notée avant l'acceptation le reportait d'une heure, relecture du 2026-10-16). `410` : jamais
+        // redéposé hors de ce cycle (publication plus « en attente »).
+        const presenceDue = (into: Set<string>, id: string) => {
+          into.add(id);
+          this.s.db.run(`UPDATE sync_content_deposits SET tried_at = ? WHERE share_id = ? AND state = 'present'`, new Date(0).toISOString(), id);
+        };
         this.s.tx(() => {
           if (Number.isFinite(offset)) this.stateSet('clock_offset_ms', String(offset));
           for (const r of out.results) {
@@ -2640,7 +2728,9 @@ export class SyncService {
               sent += 1;
               // Contrôle immédiat seulement pour une publication acceptée par cet envoi, jamais pour un doublon (accusé
               // perdu : le partage peut déjà être retiré ailleurs, revue MC38-K37-2).
-              if (r.status === 'applied' && publishMethods.has(op.method)) for (const id of JSON.parse(op.created_ids) as string[]) accepted.add(id);
+              if (r.status === 'applied' && publishMethods.has(op.method)) for (const id of JSON.parse(op.created_ids) as string[]) presenceDue(accepted, id);
+              // Doublon d'une publication envoyée dans une requête abandonnée de cette phase : acceptée par cet envoi.
+              if (r.status === 'duplicate' && abandoned.has(r.id) && publishMethods.has(op.method)) for (const id of JSON.parse(op.created_ids) as string[]) presenceDue(resent, id);
               this.s.db.run(`UPDATE sync_ops SET state = 'applied', point_seq = ?, error = NULL, updated_at = ? WHERE id = ?`, r.seq, now, r.id);
               if (r.seq !== null) {
                 this.s.db.run(
@@ -2691,7 +2781,10 @@ export class SyncService {
       }
       // Publications acceptées pendant ce cycle : présence de leur contenu contrôlée aussitôt (un dépôt fait avant
       // l'acceptation, pour un texte d'un partage retiré, est retiré par le point, MC36-KP-7 : déposé de nouveau ici).
-      if (flows && accepted.size) await flows.deposit(cycle, { holder: sender, unsent: accepted, only: accepted });
+      // Publications rendues en doublon après une requête abandonnée de cet envoi (`resent`) : contrôle échu (`presenceDue` ;
+      // présence notée avant l'envoi, quand le texte était encore désigné par un partage arrêté depuis) — `404` : déposé ;
+      // `410` : jamais.
+      if (flows && (accepted.size || resent.size)) await flows.deposit(cycle, { holder: sender, unsent: accepted, only: new Set([...accepted, ...resent]) });
       // 2. Réception, par réponses bornées en octets par le point (revue LK3-1) : nouvelle demande tant que le numéro
       // d'ordre reçu avance et reste en deçà du dernier numéro du point ; bornée en nombre de réponses et en durée
       // (revue LK4-6 : un point défectueux ne fait jamais tourner le poste sans fin). Forme du protocole 2 (L2-a) :
@@ -3206,6 +3299,10 @@ export class SyncService {
    * la nouvelle origine, sans réinscription ; sinon refus exact (jamais le jeton envoyé à un autre point).
    */
   async movePoint(url: string, profile?: SyncHostingProfile, certificateSha256?: string | null): Promise<SyncStatus> {
+    return this.changingLink(LINK_CHANGES.movePoint, () => this.movePointLinked(url, profile, certificateSha256));
+  }
+
+  private async movePointLinked(url: string, profile?: SyncHostingProfile, certificateSha256?: string | null): Promise<SyncStatus> {
     this.requireTeam();
     const current = this.point();
     if (!current) throw new PosError('VALIDATION', 'Aucun point configuré : configurez l’adresse du point.');
@@ -3279,6 +3376,11 @@ export class SyncService {
    * effacés ici ; les opérations non envoyées restent présentées (« poste non inscrit »), jamais perdues.
    */
   async leave(): Promise<{ status: SyncStatus; message: string }> {
+    // Jamais pendant un cycle (relecture croisée du 2026-10-16) : les opérations « gardées ici » le restent.
+    return this.changingLink(LINK_CHANGES.leave, () => this.leaveTeam());
+  }
+
+  private async leaveTeam(): Promise<{ status: SyncStatus; message: string }> {
     this.requireTeam();
     const node = this.node();
     // Coffre indisponible ou illisible (revue MC30-K-2) : le nœud n'est pas lu, il peut rester attribué au point. Coffre
@@ -3704,8 +3806,9 @@ export const SYNC_LIMITS = { pullRounds: 2000, pullMs: 30 * 60_000 };
  * - délai dépassé : le même début de file repart en un lot réduit de moitié (au moins une opération) ; une opération
  *   seule qui dépasse encore le délai deux fois de suite arrête l'envoi (message dit) ;
  * - réponse rapide (moins d'un quart du délai) d'un lot plein et neuf : taille doublée, jusqu'à `MAX_PUSH_OPS` ;
- * - `retries` : délais dépassés admis pendant un envoi ; `phaseMs` : durée de la phase d'envoi (échéance vérifiée avant
- *   chaque requête) ; au-delà, envoi interrompu, « à reprendre » ;
+ * - `retries` : délais dépassés admis pendant un envoi ; `phaseMs` : durée de la phase d'envoi (échéance armée à la
+ *   première requête d'envoi, vérifiée avant chaque requête ; les dépôts de contenus n'y comptent pas — relecture croisée
+ *   du 2026-10-16) ; au-delà, envoi interrompu, « à reprendre » ;
  * - `maxOps` : taille ordinaire d'un lot, `MAX_PUSH_OPS` (limite du point, protocole) ; abaissée par les essais seulement,
  *   pour éprouver la même logique à petite échelle sur un disque lent (jamais au-delà de `MAX_PUSH_OPS`).
  * Sans dépassement, lots et requêtes sont ceux d'avant (taille ordinaire `MAX_PUSH_OPS`, jamais réduite sans dépassement).

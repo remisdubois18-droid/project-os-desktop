@@ -18,7 +18,7 @@ import type { Migration } from '../../db/migrations';
 import { restoreWithoutStationData, upgradeStationRangesForRealign } from './station';
 import { REALIGN_PREPARED_KEY, recoverRealignResidues, realignWorkspace } from './realign';
 import { stationCopiesPorts } from './copies';
-import { checkPointEndpoint, httpsFetch, passageCheck, HOSTING_PROFILES, isPinMismatch, PIN_MISMATCH_JOIN_MESSAGE, PIN_MISMATCH_MESSAGE, pinOf, pinnedFetch, plainLocalhostFetch, plainLocalhostTarget, stateLabelOf, SyncService, syncBusyResult, transportMessage } from './service';
+import { checkPointEndpoint, httpsFetch, passageCheck, HOSTING_PROFILES, isPinMismatch, PIN_MISMATCH_JOIN_MESSAGE, PIN_MISMATCH_MESSAGE, pinOf, pinnedFetch, plainLocalhostFetch, plainLocalhostTarget, stateLabelOf, SyncService, syncBusyResult, syncCycleRunning, syncRunningRefusal, LINK_CHANGES, transportMessage } from './service';
 
 export const syncMigrations: Migration[] = [
   {
@@ -351,6 +351,14 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
         }, () => realignWorkspace(ctx, serviceOf, s), syncCycles, ctx.files),
     );
   const svc = () => serviceOf(ctx.requireSession());
+  /**
+   * Changement du lien du poste au point demandé sans session pendant un cycle (échange du réalignement) : refusé. Un
+   * changement du lien seul, sans cycle, n'est pas annoncé comme une synchronisation (`syncCycleRunning`).
+   */
+  const linkChange = <T>(change: (typeof LINK_CHANGES)[keyof typeof LINK_CHANGES], run: () => T): T => {
+    if (!ctx.app.currentSession && syncCycleRunning(syncCycles)) throw syncRunningRefusal(change);
+    return run();
+  };
   capturePorts.set(ctx.app, ctx.capture);
   // Reprise des reliquats de réalignement (R-48, L2-g, arbitrage 2) — dossiers voisins à nom fixe
   // `.<nom>.preparation-pos` / `.<nom>.realign-ancien`, marqueur de progression externe. Au démarrage : le dernier
@@ -406,16 +414,19 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
     'sync.clearToken': () => svc().clearToken(),
     'sync.test': () => svc().test(),
     'sync.node': () => (ctx.app.currentSession ? svc().node() : { state: 'individual', node: null, since: null }),
-    'sync.register': (p) => svc().register({ confirm: p?.confirm === true }),
-    'sync.movePoint': (p) => svc().movePoint(p.url, p.profile, p.certificateSha256),
-    'sync.leave': () => svc().leave(),
+    // Changement du lien du poste au point (inscription, déménagement, sortie) : jamais pendant un cycle — la garde est
+    // dans le service (`LINK_CHANGES`) ; ici, la fenêtre où la session est remplacée (échange du réalignement) rend le
+    // même refus plutôt que « aucun espace ouvert » (relecture croisée du 2026-10-16).
+    'sync.register': (p) => linkChange(LINK_CHANGES.register, () => svc().register({ confirm: p?.confirm === true })),
+    'sync.movePoint': (p) => linkChange(LINK_CHANGES.movePoint, () => svc().movePoint(p.url, p.profile, p.certificateSha256)),
+    'sync.leave': () => linkChange(LINK_CHANGES.leave, () => svc().leave()),
     'sync.contentDeliveries': (p) => svc().contentDeliveries(p.sha256, p.projectId),
     'sync.conflicts': (p) => svc().conflicts(p?.state ?? 'open', p?.limit ?? 200),
     'sync.resolveConflict': (p) => resolveConflict(ctx, svc(), p.id, p.choice, p.values ?? {}),
     'sync.syncNow': (p) => {
       // Un seul cycle à la fois (L2-g) : la garde est dans `syncNow` ; ici, la fenêtre où la session est
       // momentanément remplacée (échange du réalignement) rend le même refus lisible plutôt que « pas d'espace ».
-      if (!ctx.app.currentSession && syncCycles.size > 0) return syncBusyResult();
+      if (!ctx.app.currentSession && syncCycleRunning(syncCycles)) return syncBusyResult();
       return svc().syncNow(p?.resend ?? []);
     },
     'sync.journal': (p) => svc().journal(p?.limit),

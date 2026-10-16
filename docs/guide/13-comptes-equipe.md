@@ -241,3 +241,11 @@ du poste est affiché, et le retour au mode individuel se fait dans **Membres et
 sans coffre), le nœud du poste est illisible : le message le dit (« non détaché au point »).
 
 ![Résultat de la sortie](images/sync-leave-02-resultat.webp)
+
+> Pendant une synchronisation de cet espace, l’inscription du poste, le suivi d’un point déménagé et la sortie de
+> l’équipe sont refusés, sans rien changer : « Synchronisation en cours pour cet espace : attendez la fin du cycle avant
+> … (rien n’est changé). » Une synchronisation peut durer jusqu’à environ 30 minutes d’envoi, plus la réception.
+> Inversement, pendant l’un de ces changements, **Synchroniser maintenant** n’est pas lancé (« Changement du lien de ce
+> poste au point en cours … : synchronisation non lancée ; réessayez à la fin de ce changement. »). Raison : une sortie
+> faite pendant un envoi repris faisait refuser pour toujours, au point, les opérations encore en route (relecture
+> croisée du 2026-10-16). Vérifié sous Linux seulement.

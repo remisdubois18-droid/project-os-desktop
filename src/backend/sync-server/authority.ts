@@ -297,16 +297,23 @@ export class PointAuthority implements SyncAuthority {
       writeFileSync(idPath, JSON.stringify({ pointId: this.pointId }), { mode: 0o600 });
     }
     // Temporaires d'état initial abandonnés (point arrêté entre fabrication et envoi, SEC-F-3) : retirés à
-    // l'ouverture, au mieux — ils ne retournent jamais dans l'état servi et ne s'accumulent pas.
+    // l'ouverture, au mieux — ils ne retournent jamais dans l'état servi et ne s'accumulent pas. Retraits comptés et
+    // refus nommés sur la sortie d'erreur (relecture croisée du 2026-10-16 : copies des données de l'équipe, jamais
+    // retirées en silence).
     try {
+      let removed = 0;
       for (const name of readdirSync(dataDir)) {
         if (!name.startsWith('.etat-') || !name.endsWith('.zip')) continue;
         try {
           unlinkSync(join(dataDir, name));
-        } catch {
-          /* fichier parti ou verrouillé : oubli */
+          removed += 1;
+        } catch (e) {
+          const code = (e as NodeJS.ErrnoException | null)?.code ?? 'inconnu';
+          // Fichier parti entre-temps : rien à dire.
+          if (code !== 'ENOENT') console.error(`[point] Temporaire d’état initial abandonné non retiré au démarrage (${code}) : ${join(dataDir, name)} — il contient une copie des données de l’équipe ; supprimez-le.`);
         }
       }
+      if (removed) console.error(`[point] ${removed} temporaire(s) d’état initial abandonné(s) retiré(s) au démarrage (copies des données de l’équipe jamais servies).`);
     } catch {
       /* dossier du point illisible : l'autorité ouverte lèvera plus loin */
     }

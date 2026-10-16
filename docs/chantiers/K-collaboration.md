@@ -12704,7 +12704,8 @@ abandonne à 30 s (« Le point n’a pas répondu à temps ») ; échec à 403 s
   repart en un lot réduit de moitié (au moins 1) ; une réponse en moins d'un quart du délai d'un lot plein et sans
   doublon double la taille (jusqu'à 200 ; pour un coût fixe par requête plus un coût par opération, le double tient dans
   la moitié du délai). Une opération seule qui dépasse encore le délai deux fois de suite arrête l'envoi (message dit) ;
-  bornes `SYNC_PUSH.retries` (16 délais dépassés) et `SYNC_PUSH.phaseMs` (30 min, vérifiée avant chaque requête) :
+  bornes `SYNC_PUSH.retries` (16 délais dépassés) et `SYNC_PUSH.phaseMs` (30 min, armée à la première requête d'envoi,
+  vérifiée avant chaque requête ; dépôts de contenus exclus depuis la relecture croisée du 2026-10-16, voir plus bas) :
   « envoi interrompu, à reprendre ». Sans délai dépassé, mêmes lots et mêmes requêtes qu'avant.
 - **B3** (`authority.ts`, `snapshot`) : dossier de travail de l'état réduit retiré par `removeWorkDirectory`
   (`util/files.ts`, contrat déjà intégré) au lieu de `rmSync` dans le `finally` ; ne lève jamais : l'état servi (ou
@@ -12738,3 +12739,44 @@ sous `fsync` lent (créations ; au tirage, une transaction par opération reçue
 calcul sans mesure séparée, l'essentiel des 130 s de `sync.syncNow` hors envoi dans L20 : hors de cette tranche). Non
 exécuté sous Windows ; B2 (`station.ts`, autre chantier) peut encore bloquer une jonction réduite qui retire des
 contenus de la copie de préparation.
+
+### 2026-10-16 — Relecture croisée : sortie pendant un envoi repris, échéance d'envoi, publication rendue en doublon, état du point abandonné
+
+Chantier rc-sync du lot « corrections de la relecture croisée » (constats confirmés par un contradicteur, puis correctif
+relu par un relecteur hostile : approuvé, quatre remarques mineures traitées à l'intégration). UC-42.
+
+**Fait** :
+- **Lien du poste au point** (`modules/sync/service.ts`, `LINK_CHANGES`, `changingLink` ; `modules/sync/index.ts`) :
+  inscription, déménagement et sortie de l'équipe ne tournent jamais pendant un cycle de cet espace, un cycle n'est
+  jamais lancé pendant l'un d'eux, et deux changements ne tournent jamais ensemble ; refus dits, rien n'est changé.
+  Constat majeur d'origine (vérifié sous Linux) : une sortie faite entre une requête d'envoi abandonnée (délai dépassé)
+  et son renvoi détachait le nœud au point ; le renvoi était refusé pour toujours (« Nœud non attribué », journal du
+  point : 11 appliquées, 9 refusées sur 40) et le bilan « gardées ici » de la sortie était faux. Garde en mémoire, même
+  ensemble que celle des cycles (clé distincte) ; la fenêtre sans session de l'échange du réalignement rend le même refus
+  (`syncCycleRunning` : un changement du lien seul n'est jamais annoncé comme une synchronisation).
+- **Échéance de la phase d'envoi** : `SYNC_PUSH.phaseMs` est armée à la première requête `POST /v1/ops` ; les dépôts de
+  contenus d'une seconde passe la repoussent de leur durée. Avant : des dépôts lents pouvaient épuiser l'échéance sans
+  qu'aucune requête d'envoi ne parte, avec le message faux « après 0 requête(s) ».
+- **Publication appliquée dans une requête abandonnée** puis rendue en doublon au renvoi : traitée comme acceptée par cet
+  envoi (contrôle immédiat de son contenu, MC36-KP-7), sans entrer dans les publications « en attente » (un `410` n'est
+  jamais redéposé, MC37-KD-1 et MC38-K37-2 tenus). Le contrôle de présence d'une publication acceptée par cet envoi est
+  rendu échu **dans la transaction de la réponse** : si l'envoi échoue plus loin dans la phase, le cycle suivant fait le
+  contrôle au lieu de le reporter d'une heure (`PRESENCE_CHECK_MS`) — remarque de la relecture, vérifiée rouge sans ce
+  point.
+- **État initial abandonné par le poste** (`sync-server/server.ts`) : départ relevé dès la demande ; état prêt pour un
+  poste parti → temporaire `.etat-*.zip` retiré aussitôt et départ consigné (« temporaire retiré » ou « temporaire non
+  retiré » selon le cas) ; un retrait impossible est nommé. Au démarrage (`authority.ts`), les temporaires abandonnés
+  retirés sont comptés dans une trace, les refus nommés.
+
+**Essais** (rouges sur 12ef80ed, verts après, sous Linux) : `tests/integration/sync-envoi-garde.test.ts` (sortie et
+inscription pendant un cycle, cycle pendant une sortie, échange du réalignement, échéance),
+`tests/integration/sync-envoi-contenu-renvoye.test.ts` (2 : contrôle dans le cycle ; envoi en échec après le renvoi,
+contrôle au cycle suivant), `tests/integration/sync-point-etat-abandon.test.ts` (4 : états réduit et complet, retrait
+impossible dit, trace du démarrage). Suites de synchronisation existantes vertes.
+
+**Limites et points ouverts** : choix prudent à confirmer par le propriétaire — sortie, inscription et déménagement
+refusés pendant un cycle (jusqu'à environ 30 min d'envoi plus la réception), plutôt qu'annuler le cycle puis agir.
+`sync.configure`, `sync.forget`, `sync.setToken`, `sync.clearToken`, `sync.join` et `workspace.close` ne sont pas gardés
+pendant un cycle : d'après le code, sans `/v1/leave` le nœud reste attribué et les opérations restent « à envoyer »
+(hypothèse non éprouvée par un essai). Non exécuté sous Windows (fermeture de connexion et retrait du temporaire sous
+NTFS).
