@@ -82,8 +82,13 @@ publié n'a pas été réécrit.
   de la tâche gardent aussi le journal de ce rejeu (sonde et code de sortie compris), à part de celui de la suite sous
   `node` (filtres de l'extrait simulés sous Linux sur le journal du job 116970745455 : résumé « 7 failed | 5 passed »,
   sonde et code de sortie extraits).
+- Windows, rejeu sous le Node d'Electron, **premier vert** : run 38948936384 (`1ddaf658`, après les corrections de la
+  relecture croisée), étape « Read-only removals under Electron's Node » réussie : 8 fichiers, 72 essais réussis, 1 ignoré,
+  0 échec (contrat synchrone, export XLSB, M1, M2, M4, B2 sous Electron 44.7.0, vrais fichiers en lecture seule) ; sonde
+  identique aux runs précédents : `node` « rmSync=ok », Electron « rmSync=EPERM resteApresRmSync=true », retrait par libuv
+  « ok » dans les deux cas. Extrait borné et journal conservé par la tâche (correctif rc-essais) : vérifiés sur ce run.
 - Durée de l'étape « Unit and integration tests » sous le profil lent (API de GitHub) : 57 min (run 38900323237) puis
-  67 min (run 38912913209) pour `timeout-minutes: 70`. Le plafond de 10 min d'un délai majoré ne garantit donc pas que
+  67 min (run 38912913209) pour `timeout-minutes: 70` ; 61 min (run 38948936384, délai porté à 110 min). Le plafond de 10 min d'un délai majoré ne garantit donc pas que
   l'étape finisse après un blocage (`tests/helpers/echelle-delais.mts`).
 
 ## Points ouverts
