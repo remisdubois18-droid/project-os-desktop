@@ -60,8 +60,12 @@ publié n'a pas été réécrit.
 
 - Contrats d'API sans champ d'avertissement (`documents.exportTemplateFile`, `exportPdf`, `previewPdf`,
   `ImportBatchDetail`) : un dossier resté après un succès n'est tracé que sur la sortie d'erreur du poste (aucun fichier
-  journal). Ajouter un champ `warnings` est un changement de contrat (COORD) avec écran à prévoir.
-- `rmWithRetry` garde une attente synchrone (`Atomics.wait`) pour les vrais verrous, y compris chez des appelants
-  asynchrones du réalignement : variante asynchrone possible.
-- `LOCKED` classe encore EPERM, EACCES et ENOTEMPTY comme verrous (nécessaire pour les vrais verrous Windows) : un
-  `ENOTEMPTY` de dossier choisi non vide peut encore afficher le message « antivirus ».
+  journal). Ajouter un champ `warnings` est un changement de contrat (COORD) avec écran à prévoir (décision proposée au
+  propriétaire, `OPEN_QUESTIONS.md`).
+- Réglé par le chantier sync-station-suite (2026-10-16) : attente asynchrone des reprises dans les quatre appels du
+  réalignement (fil principal non gelé) ; message exact, sans « antivirus », pour un dossier choisi qui contient des
+  éléments ; copie précédente restée après un réalignement dite dans le bilan. Reste : `removeStationData` et
+  `pruneUndesignatedContents` gardent l'attente synchrone (appelants synchrones), y compris pendant `sync.join` au poste et
+  le service de l'état réduit au point ; N contenus verrouillés coûtent N × 1,4 s.
+- `LOCKED` classe encore EPERM, EACCES et ENOTEMPTY comme verrous (nécessaire pour les vrais verrous Windows) : un dossier
+  choisi qui paraît vide peut encore afficher le message « antivirus » (hypothèse d'un effacement en attente, non vérifiée).

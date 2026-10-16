@@ -218,8 +218,8 @@ const sleepSync = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuf
 
 /**
  * Suppression (fichier, lien ou dossier entier) avec reprises en cas de verrou passager (revue LK5-3, Q6 : reprises
- * visibles et testées). Exportée pour le retrait des fichiers gérés de l'état réduit (R-48, lot L1) et pour le
- * réalignement (préparation, copie mise de côté).
+ * visibles et testées). Exportée pour le retrait des fichiers gérés de l'état réduit (R-48, lot L1) et pour la reprise
+ * des reliquats du réalignement (`recoverRealignResidues` : préparation, copie mise de côté).
  *
  * Retrait par `removeTreeSync` (util/files) et non plus par `rmSync` (constat B2 de l'audit du 2026-10-16) :
  * - établi sur Windows réel (recette du 2026-10-15, export XLSB) : dans le processus principal d'Electron et dans le
@@ -233,8 +233,9 @@ const sleepSync = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuf
  * - lu dans les sources (`deps/uv/src/win/fs.c` de Node 24.21.0), non exécuté sous Windows : `unlinkSync`/`rmdirSync`
  *   passent par libuv, dont l'effacement ignore l'attribut lecture seule — un fichier en lecture seule n'est plus un
  *   refus, donc plus jamais pris pour un verrou. Liens retirés eux-mêmes, jamais suivis.
- * Les reprises restent pour les vrais verrous (`LOCKED`) : attente synchrone (`Atomics.wait`, 1,4 s au plus), seule
- * possible pour les appelants synchrones (`removeStationData`, `pruneUndesignatedContents`, `recoverRealignResidues`).
+ * Les reprises restent pour les vrais verrous (`LOCKED`) : attente synchrone (`Atomics.wait`, 1,4 s au plus, fil
+ * bloqué), réservée aux appelants synchrones (`removeStationData`, `pruneUndesignatedContents`, `recoverRealignResidues`,
+ * `reduceToScope`) ; un appelant asynchrone emploie `rmWithRetryAsync` (mêmes reprises, attentes par `setTimeout`).
  * L'échec final est écrit sur la sortie d'erreur du poste ou du point (`console.error` ; aucun fichier journal : le point ne
  * garde que les 4 derniers Ko de sa sortie d'erreur ; le chemin peut garder une copie des données de l'espace ; plusieurs
  * appelants l'avalent et le reprennent plus tard), puis l'erreur système d'origine est levée telle quelle.
@@ -252,10 +253,13 @@ export function rmWithRetry(path: string): void {
 }
 
 /**
- * Même retrait, attentes asynchrones (`setTimeout`) : pour les appelants asynchrones de ce fichier
- * (`restoreWithoutStationData`), qui ne bloquent ainsi pas le processus principal pendant les reprises d'un vrai verrou.
+ * Même retrait, mêmes reprises (`ATTEMPTS`, `LOCKED`, 50 ms × n) et même trace finale que `rmWithRetry`, attentes
+ * asynchrones (`setTimeout`) : pour les appelants asynchrones (`restoreWithoutStationData`, réalignement de
+ * `realign.ts`), qui ne gèlent ainsi pas le fil du processus principal d'Electron ni du point pendant les reprises d'un
+ * vrai verrou (relecture ro-sync-station). Chaque essai reste un retrait synchrone (`removeTreeSync`) : seules les
+ * attentes rendent la main.
  */
-async function rmWithRetryAsync(path: string): Promise<void> {
+export async function rmWithRetryAsync(path: string): Promise<void> {
   for (let attempt = 1; ; attempt++) {
     try {
       removeTreeSync(path);
@@ -306,7 +310,8 @@ export function renameSyncWithRetry(from: string, to: string): void {
 /**
  * Message exact d'un échec (revues LK5-2, LK6-5) : étape nommée, fichier verrouillé, rien de créé **dans le dossier
  * choisi**, nouvel essai possible. Réservé aux codes `LOCKED` qui ont résisté aux reprises : un fichier en lecture
- * seule n'en produit plus (`rmWithRetry`), le message ne nomme donc plus un antivirus à sa place.
+ * seule n'en produit plus (`rmWithRetry`), un dossier choisi qui n'est pas vide non plus (`occupiedTargetError`) ; le
+ * message ne nomme donc plus un antivirus à leur place.
  */
 function lockedError(e: unknown, what: string): PosError {
   const detail = (e as { path?: string }).path ? ` (${basename((e as { path: string }).path)})` : '';
@@ -316,14 +321,57 @@ function lockedError(e: unknown, what: string): PosError {
   );
 }
 
+/** Étape du renommage de la préparation en dossier choisi (retrait du dossier choisi vide, puis renommage). */
+const RENAME_STEP = 'Renommage de l’espace préparé';
+/** Refus d'un dossier qui n'est pas vide (`rmdir`, renommage vers un dossier occupé) : les deux codes de POSIX. */
+const NOT_EMPTY = new Set(['ENOTEMPTY', 'EEXIST']);
+
 /**
- * Préparation restée sur le disque après un échec (copie de l'état, à côté du dossier choisi) : dite dans le message.
- * L'erreur d'origine n'est jamais masquée — même code, mêmes détails, message suivi de l'avertissement ; une erreur
- * système brute est relancée telle quelle (le reste est alors signalé sur la sortie d'erreur, `noteLeftover`).
+ * Dossier choisi qui n'est pas vide au renommage (relecture ro-sync-station) : un élément y a été ajouté pendant la
+ * préparation (ou le dossier, retiré, a été recréé et rempli avant le renommage), et `rmdirSync(target)` ou le
+ * renommage échoue — en ENOTEMPTY (ou EEXIST) sous POSIX comme sous Windows pour `rmdir`, en EPERM sous Windows pour un
+ * renommage vers un dossier existant (hypothèse, non exécutée sous Windows). Ces codes, sauf EEXIST, sont aussi ceux de
+ * `LOCKED` : hypothèse, non vérifiée (sémantique d'effacement classique de NTFS ; libuv emploie la sémantique POSIX, où le
+ * nom disparaît aussitôt), un élément en effacement en attente tenu par un antivirus pourrait rendre « non vide » un
+ * dossier qui paraît vide. Le cas n'est donc retenu que si le dossier choisi montre des éléments, après les reprises (inchangées) :
+ * message exact, sans antivirus ; un dossier qui paraît vide garde le message du verrou (`lockedError`). `null` : pas
+ * ce cas.
  */
-function withPreparationLeftover(e: unknown, prep: string): unknown {
-  if (!PosError.is(e)) return e;
-  return new PosError(e.code, `${e.message} Une copie préparée de l’état reste dans ${prep} (retrait impossible) : elle sera retirée au prochain essai, ou supprimez-la.`, e.details);
+function occupiedTargetError(e: unknown, target: string): PosError | null {
+  const code = codeOf(e);
+  if (!NOT_EMPTY.has(code) && !LOCKED.has(code)) return null;
+  let entries: string[];
+  try {
+    entries = readdirSync(target);
+  } catch {
+    return null;
+  }
+  if (!entries.length) return null;
+  const shown = `${entries
+    .slice(0, 3)
+    .map((name) => `« ${name} »`)
+    .join(', ')}${entries.length > 3 ? '…' : ''}`;
+  return new PosError(
+    'WORKSPACE_EXISTS',
+    `${RENAME_STEP} impossible : le dossier choisi n’est pas vide, il contient ${shown}. Rien n'a été créé dans le dossier choisi ; choisissez un dossier vide ou un nouveau dossier, puis réessayez.`,
+    { directory: target },
+  );
+}
+
+/**
+ * Préparation restée sur le disque après un échec (copie de l'état, à côté du dossier choisi) : dite dans le message,
+ * comme le contrat `withLeftoverNotice` de `util/files.ts` (`runInWorkDirectory`). L'erreur d'origine n'est jamais
+ * masquée : une `PosError` garde son code et ses détails, son message suivi de l'avertissement ; toute autre erreur
+ * (erreur système brute hors `LOCKED` : ENOSPC, EIO…) devient `INTERNAL` (« Erreur interne inattendue », avertissement,
+ * code système seul en détail comme à la frontière de l'API, erreur d'origine en `cause` pour la sortie d'erreur).
+ * Aucune préparation laissée sans avertissement dans le message (relecture ro-sync-station).
+ */
+function withPreparationLeftover(e: unknown, prep: string): PosError {
+  const notice = `Une copie préparée de l’état reste dans ${prep} (retrait impossible) : elle sera retirée au prochain essai, ou supprimez-la.`;
+  if (PosError.is(e)) return new PosError(e.code, `${e.message} ${notice}`, e.details);
+  const code = (e as { code?: unknown } | null)?.code;
+  const error = new PosError('INTERNAL', `Erreur interne inattendue. ${notice}`, typeof code === 'string' && code !== '' ? { systemCode: code } : undefined);
+  return Object.assign(error, { cause: e });
 }
 
 /**
@@ -353,7 +401,7 @@ export async function restoreWithoutStationData(
     await app.call('backup.restore', { path: archive, directory: prep });
     step = 'Retrait des données propres au poste';
     const removed = removeStationData(prep, modules, context);
-    step = 'Renommage de l’espace préparé';
+    step = RENAME_STEP;
     if (existsSync(target)) rmdirSync(target); // vide, vérifié par l'appelant ; échoue s'il ne l'est plus
     await renameWithRetry(prep, target);
     return removed;
@@ -366,7 +414,9 @@ export async function restoreWithoutStationData(
     );
     // Le dossier vide choisi par la personne est rendu tel quel (revue LK6-b4).
     if (hadEmptyTarget && !existsSync(target)) mkdirSync(target, { recursive: true });
-    const err = !PosError.is(e) && LOCKED.has(codeOf(e)) ? lockedError(e, step) : e;
+    // Dossier choisi occupé (refus du retrait ou du renommage, éléments visibles) : message exact, jamais celui d'un verrou.
+    const occupied = !PosError.is(e) && step === RENAME_STEP ? occupiedTargetError(e, target) : null;
+    const err = occupied ?? (!PosError.is(e) && LOCKED.has(codeOf(e)) ? lockedError(e, step) : e);
     throw leftover ? withPreparationLeftover(err, prep) : err;
   }
 }
