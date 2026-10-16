@@ -121,6 +121,29 @@ jobs:
         run: |
           npm.cmd run lint:boundaries
           exit $LASTEXITCODE
+      - name: Optional Access reader (Java 21 of the image, Jackcess pinned by SHA-256)
+        if: ${{ always() }}
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          # Java 21 est désigné par JAVA_HOME_21_X64 : on ne s'en remet ni au JAVA_HOME ni au PATH par défaut de l'image ; le produit lit JAVA_HOME avant le PATH.
+          $jdk = $env:JAVA_HOME_21_X64
+          if (-not $jdk -or -not (Test-Path (Join-Path $jdk 'bin\java.exe'))) { throw 'JAVA_HOME_21_X64 absent : cette image ne fournit pas Java 21.' }
+          "JAVA_HOME=$jdk" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          (Join-Path $jdk 'bin') | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          $env:JAVA_HOME = $jdk
+          $env:PROJECT_OS_BUILD_JAVA = Join-Path $jdk 'bin\java.exe'
+          # Un seul téléchargement (Maven Central, 30 s, empreinte épinglée dans le script) : trois essais en cas d'incident réseau.
+          for ($essai = 1; $essai -le 3; $essai++) {
+            node scripts/prepare-access.mjs
+            $code = $LASTEXITCODE
+            if ($code -eq 0) { break }
+            Write-Host "[recette] prepare:access essai $essai en échec (code $code)"
+            if ($essai -lt 3) { Start-Sleep -Seconds (10 * $essai) }
+          }
+          # ONE (Bubblewrap) et ODB (Debian 13) n'existent que sous Linux x64 : rien à préparer ici, jamais présenté comme réussi.
+          Write-Host '[recette] ONE et ODB : composants réservés à Linux x64, non préparés ; essais ignorés avec motif, marques de la matrice des formats non éprouvées sur cette plate-forme.'
+          exit $code
       - name: Unit and integration tests
         if: ${{ always() }}
         timeout-minutes: 70
@@ -186,6 +209,26 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node node_modules/electron/install.js
           exit $LASTEXITCODE
+      - name: Optional Access reader (Java 21 of the image, Jackcess pinned by SHA-256)
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          # Java 21 est désigné par JAVA_HOME_21_X64 : on ne s'en remet ni au JAVA_HOME ni au PATH par défaut de l'image ; le produit lit JAVA_HOME avant le PATH.
+          $jdk = $env:JAVA_HOME_21_X64
+          if (-not $jdk -or -not (Test-Path (Join-Path $jdk 'bin\java.exe'))) { throw 'JAVA_HOME_21_X64 absent : cette image ne fournit pas Java 21.' }
+          "JAVA_HOME=$jdk" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          (Join-Path $jdk 'bin') | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          $env:JAVA_HOME = $jdk
+          $env:PROJECT_OS_BUILD_JAVA = Join-Path $jdk 'bin\java.exe'
+          # Un seul téléchargement (Maven Central, 30 s, empreinte épinglée dans le script) : trois essais en cas d'incident réseau.
+          for ($essai = 1; $essai -le 3; $essai++) {
+            node scripts/prepare-access.mjs
+            $code = $LASTEXITCODE
+            if ($code -eq 0) { break }
+            Write-Host "[recette] prepare:access essai $essai en échec (code $code)"
+            if ($essai -lt 3) { Start-Sleep -Seconds (10 * $essai) }
+          }
+          exit $code
       - name: Build
         timeout-minutes: 20
         shell: pwsh
@@ -256,6 +299,26 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node node_modules/electron/install.js
           exit $LASTEXITCODE
+      - name: Optional Access reader (Java 21 of the image, Jackcess pinned by SHA-256; packaged, checked by the package inspection)
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          # Java 21 est désigné par JAVA_HOME_21_X64 : on ne s'en remet ni au JAVA_HOME ni au PATH par défaut de l'image ; le produit lit JAVA_HOME avant le PATH.
+          $jdk = $env:JAVA_HOME_21_X64
+          if (-not $jdk -or -not (Test-Path (Join-Path $jdk 'bin\java.exe'))) { throw 'JAVA_HOME_21_X64 absent : cette image ne fournit pas Java 21.' }
+          "JAVA_HOME=$jdk" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          (Join-Path $jdk 'bin') | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          $env:JAVA_HOME = $jdk
+          $env:PROJECT_OS_BUILD_JAVA = Join-Path $jdk 'bin\java.exe'
+          # Un seul téléchargement (Maven Central, 30 s, empreinte épinglée dans le script) : trois essais en cas d'incident réseau.
+          for ($essai = 1; $essai -le 3; $essai++) {
+            node scripts/prepare-access.mjs
+            $code = $LASTEXITCODE
+            if ($code -eq 0) { break }
+            Write-Host "[recette] prepare:access essai $essai en échec (code $code)"
+            if ($essai -lt 3) { Start-Sleep -Seconds (10 * $essai) }
+          }
+          exit $code
       - name: Local transcription engine files (pinned SHA-256, needed by the package inspection)
         timeout-minutes: 20
         shell: pwsh
