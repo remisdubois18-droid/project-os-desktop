@@ -18,12 +18,17 @@
  * Panne injectée à la frontière du système de fichiers, comme tests/integration/imports-access-cleanup.test.ts :
  * `remaining` (refus EPERM sur `rm`, dont `removeWorkDirectory` épuise les reprises) ; imitation permanente du
  * `rmSync` du processus principal sous Windows (`libcxx`), dont aucun parcours ne doit dépendre. Le premier essai
- * n'injecte rien d'autre : les fichiers privés du lecteur sont réellement écrits en 0o400 ; rejoué sous Windows avec le
- * Node d'Electron, il vérifie le retrait réel (non exécuté sous Windows ici). Composant Access réel et Java 21 requis
- * (`npm run prepare:access`, ou PROJECT_OS_ACCESS_DIR).
+ * n'injecte rien d'autre : les fichiers privés du lecteur sont réellement écrits en 0o400. Rejoué sous Windows avec le
+ * Node d'Electron, il vérifierait le retrait réel ; la recette ne le rejoue pas (sous ELECTRON_RUN_AS_NODE, le produit se
+ * croit installé et cherche le composant dans les ressources : docs/chantiers/CORR-WIN-RETRAITS.md). Non prouvé sous Windows.
+ *
+ * Lecteur Access FACULTATIF : même règle que tests/integration/imports-access.test.ts
+ * (docs/formats/COMPOSANTS_FACULTATIFS.md). Composant non préparé sur ce poste (`component.json` absent de PROJECT_OS_ACCESS_DIR, sinon de build/access) : chaque
+ * essai s'ignore avec motif, jamais compté comme réussi ; PROJECT_OS_REQUIRE_ACCESS=1 fait de cette absence un échec.
+ * Préparé, il est toujours éprouvé (composant réel et Java 21) : altéré, ou sans Java 21 sur le poste, `beforeAll` échoue.
  */
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
-import { readdirSync } from 'node:fs';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi, type MockInstance, type TestContext } from 'vitest';
+import { existsSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -67,29 +72,43 @@ const isLeftover = (d: { code: string }) => d.code === 'WORK_DIRECTORY_LEFT';
 const failRemoval = () => { fault.remaining = 1000; };
 const allowRemoval = () => { fault.remaining = 0; };
 
-let env: TestEnv, app: BackendApp, projectId: string, journal: MockInstance<typeof console.error>;
+let env: TestEnv | undefined, app: BackendApp, projectId: string, journal: MockInstance<typeof console.error>;
 const params = () => ({ target: { projectId }, typeKey: 'action', sourcePath: resolve('tests/fixtures/imports/access/V2010.accdb'), settings: { sheet: 'Actions', mapping: ['title', '', '', '', '', '', ''] } });
 /** Lignes du journal du poste (`console.error`) qui portent l'avertissement. */
 const journalNotices = () => journal.mock.calls.map((args) => args.map(String).join(' ')).filter((line) => line.includes(READ_LEFTOVER));
 /** Données de l'événement d'historique du lot. */
 const history = (batchId: string) => app.requireSession().db.get<{ data: string }>("SELECT data FROM events WHERE entity_kind = 'import' AND entity_id = ?", batchId)!.data;
 
+/** Dossier où le produit cherche le composant hors paquet, comme `requireAccessComponent` d'imports-access.test.ts. */
+const componentWhere = process.env.PROJECT_OS_ACCESS_DIR ? 'PROJECT_OS_ACCESS_DIR' : 'build/access';
+const componentPrepared = existsSync(join(resolve(process.env.PROJECT_OS_ACCESS_DIR || 'build/access'), 'component.json'));
+function requireAccessComponent(context: TestContext): void {
+  if (componentPrepared) return;
+  if (process.env.PROJECT_OS_REQUIRE_ACCESS === '1') throw new Error(`PROJECT_OS_REQUIRE_ACCESS=1 : composant Access exigé mais non préparé (component.json absent de ${componentWhere}). Lancez npm run prepare:access avec un JDK 21.`);
+  context.skip(`Composant Access non préparé sur ce poste (component.json absent de ${componentWhere} ; npm run prepare:access, JDK 21) : essai Access non exécuté, rien n’est prouvé`);
+}
+
 beforeAll(async () => {
+  // Composant absent : chaque essai s'ignore avec motif, ou échoue s'il est exigé (`requireAccessComponent`).
+  if (!componentPrepared) return;
   const status = await accessStatus(true);
-  expect(status.state, `Composant Access ou Java 21 absent (npm run prepare:access) : ${status.message}`).toBe('available');
+  expect(status.state, `Composant Access préparé (${componentWhere}) mais lecteur indisponible : ${status.message}`).toBe('available');
 }, 120_000);
 /** Dossiers laissés par la panne injectée (fichiers en 0o400) : retirés sans `rmSync`, rejouable avec le Node d'Electron. */
 const removeLeftovers = () => { for (const name of left()) removeTreeSync(join(tmpdir(), name)); };
+// Contrôle du composant d'abord : un essai ignoré n'ouvre pas d'espace.
+beforeEach((context) => requireAccessComponent(context));
 beforeEach(async () => {
   Object.assign(fault, { remaining: 0, calls: 0, libcxx: 0 });
   removeLeftovers();
-  env = testEnv(); app = env.makeApp();
-  await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Access fictif' });
+  const opened = testEnv(); env = opened; app = opened.makeApp();
+  await app.call('workspace.create', { directory: join(opened.workspacesDir, 'ws'), name: 'Access fictif' });
   await app.call('methods.importDefinition', { definition: pilotageSimpleMethod() });
   projectId = (await app.call('projects.create', { name: 'Tables Access', methodKey: pilotageSimpleMethod().key })).id;
   journal = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
-afterEach(() => { vi.restoreAllMocks(); env.cleanup(); });
+// Essai ignoré (composant absent) : aucun espace ouvert, rien à fermer.
+afterEach(() => { vi.restoreAllMocks(); env?.cleanup(); env = undefined; });
 afterAll(removeLeftovers);
 
 describe('import Access par l’API : dossier de travail resté, empreinte et exécution', () => {

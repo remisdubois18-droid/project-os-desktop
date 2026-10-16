@@ -9,11 +9,13 @@
  * lue (« Erreur interne inattendue »). Panne injectée à la frontière du système de fichiers (`libcxx` : refus EPERM tant
  * que le dossier contient un fichier sans droit d'écriture ; `remaining` : refus passagers, sur `rmSync` comme sur `rm`).
  *
- * Composant réel et Java 21 requis, comme tests/integration/imports-access.test.ts (`npm run prepare:access`, ou
- * PROJECT_OS_ACCESS_DIR vers un composant préparé).
+ * Lecteur Access FACULTATIF : même règle que tests/integration/imports-access.test.ts
+ * (docs/formats/COMPOSANTS_FACULTATIFS.md). Composant non préparé sur ce poste (`component.json` absent de PROJECT_OS_ACCESS_DIR, sinon de build/access) : chaque
+ * essai s'ignore avec motif, jamais compté comme réussi ; PROJECT_OS_REQUIRE_ACCESS=1 fait de cette absence un échec.
+ * Préparé, il est toujours éprouvé (composant réel et Java 21) : altéré, ou sans Java 21 sur le poste, `beforeAll` échoue.
  */
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readdirSync, readFileSync } from 'node:fs';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type TestContext } from 'vitest';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -57,10 +59,23 @@ const READ_LEFTOVER = 'Le dossier de travail temporaire de la lecture Access n�
 const PROBE_LEFTOVER = 'Le dossier de travail temporaire du témoin Access n’a pas pu être supprimé (copies du composant et bases témoins fictives, aucune donnée de l’espace) : supprimez-le (';
 const leftoverDiagnostic = { code: 'WORK_DIRECTORY_LEFT', severity: 'warning', message: expect.stringContaining(READ_LEFTOVER) };
 
+/** Dossier où le produit cherche le composant hors paquet, comme `requireAccessComponent` d'imports-access.test.ts. */
+const componentWhere = process.env.PROJECT_OS_ACCESS_DIR ? 'PROJECT_OS_ACCESS_DIR' : 'build/access';
+const componentPrepared = existsSync(join(resolve(process.env.PROJECT_OS_ACCESS_DIR || 'build/access'), 'component.json'));
+function requireAccessComponent(context: TestContext): void {
+  if (componentPrepared) return;
+  if (process.env.PROJECT_OS_REQUIRE_ACCESS === '1') throw new Error(`PROJECT_OS_REQUIRE_ACCESS=1 : composant Access exigé mais non préparé (component.json absent de ${componentWhere}). Lancez npm run prepare:access avec un JDK 21.`);
+  context.skip(`Composant Access non préparé sur ce poste (component.json absent de ${componentWhere} ; npm run prepare:access, JDK 21) : essai Access non exécuté, rien n’est prouvé`);
+}
+
 beforeAll(async () => {
+  // Composant absent : chaque essai s'ignore avec motif, ou échoue s'il est exigé (`requireAccessComponent`).
+  if (!componentPrepared) return;
   const status = await accessStatus(true);
-  expect(status.state, `Composant Access ou Java 21 absent (npm run prepare:access) : ${status.message}`).toBe('available');
+  expect(status.state, `Composant Access préparé (${componentWhere}) mais lecteur indisponible : ${status.message}`).toBe('available');
 }, 120_000);
+// Contrôle du composant d'abord : un essai ignoré ne touche ni au temporaire ni à un espace.
+beforeEach((context) => requireAccessComponent(context));
 beforeEach(async () => {
   Object.assign(fault, { remaining: 0, calls: 0, libcxx: 0, pattern: /project-os-access-/ });
   const { rmSync } = await vi.importActual<typeof import('node:fs')>('node:fs');
@@ -132,13 +147,14 @@ describe('lecteur Access : lecture d’une base', () => {
 });
 
 describe('aperçu d’import par l’API', () => {
-  let env: TestEnv, app: BackendApp;
+  let env: TestEnv | undefined, app: BackendApp;
   beforeEach(async () => {
-    env = testEnv(); app = env.makeApp();
-    await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Access fictif' });
+    const opened = testEnv(); env = opened; app = opened.makeApp();
+    await app.call('workspace.create', { directory: join(opened.workspacesDir, 'ws'), name: 'Access fictif' });
     await app.call('methods.importDefinition', { definition: pilotageSimpleMethod() });
   });
-  afterEach(() => { env.cleanup(); });
+  // Essai ignoré (composant absent) : aucun espace ouvert, rien à fermer.
+  afterEach(() => { env?.cleanup(); env = undefined; });
 
   it('retrait impossible : l’avertissement figure parmi les diagnostics affichés, sans bloquer l’aperçu', async () => {
     const projectId = (await app.call('projects.create', { name: 'Tables Access', methodKey: pilotageSimpleMethod().key })).id;

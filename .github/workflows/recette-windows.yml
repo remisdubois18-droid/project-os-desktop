@@ -84,7 +84,9 @@ jobs:
     needs: demande
     if: ${{ needs.demande.outputs.autorise == 'true' && (needs.demande.outputs.etendue == 'tests' || needs.demande.outputs.etendue == 'tout') }}
     runs-on: windows-2022
-    timeout-minutes: 90
+    # Installation (≈ 1 min) + Access (≈ 1 min) + tests (110) + rejeu Electron (25) + extraits : 150 min (relecture
+    # croisée du 2026-10-16 : 90 min ne couvrait plus l'étape des tests portée à 110 min).
+    timeout-minutes: 150
     steps:
       - name: Preserve verified source bytes
         shell: pwsh
@@ -150,7 +152,9 @@ jobs:
           exit $code
       - name: Unit and integration tests
         if: ${{ always() }}
-        timeout-minutes: 70
+        # Durée de base mesurée sous le profil lent : 57 puis 67 min (runs 38900323237 et 38912913209) ; 110 min = 67 +
+        # deux plafonds de 10 min d'un délai majoré + marge pour les essais ajoutés depuis (tests/helpers/echelle-delais.mts).
+        timeout-minutes: 110
         shell: pwsh
         run: |
           $log = Join-Path $env:RUNNER_TEMP 'vitest-windows.log'
@@ -177,18 +181,25 @@ jobs:
           node --input-type=module -e "import { prepareSheetjs } from './scripts/sheetjs/prepare.mjs'; prepareSheetjs('build/sheetjs');"
           $log = Join-Path $env:RUNNER_TEMP 'vitest-electron-lecture-seule.log'
           $files = @(
-            # Essais Access absents : sous ELECTRON_RUN_AS_NODE, `process.defaultApp` n'est pas posé et le produit se croit
-            # installé (composant cherché dans les ressources). Preuve réelle : lecteur Access disponible dans l'application
-            # installée (parcours de bout en bout du job « Installateur »).
+            # Essais Access absents (imports-access-cleanup, imports-access-leftover) : sous ELECTRON_RUN_AS_NODE,
+            # `process.defaultApp` n'est pas posé et le produit se croit installé (composant cherché dans les ressources).
+            # Le parcours de l'application installée (job « Installateur ») ne les remplace pas : il attend seulement
+            # « Lecteur Access disponible », donc prouve que la sonde du lecteur a fini sans erreur bloquante (symptôme
+            # d'origine levé), pas que ses dossiers de travail sont retirés (un dossier resté laisse le lecteur « disponible »,
+            # avec un avertissement que le parcours ne contrôle pas). Retrait Access sous Electron : non prouvé sous Windows.
             'tests/unit/files-remove-tree.test.ts', 'tests/unit/documents-xlsb-cleanup.test.ts',
-            # Essais de conversion absents : la machine hébergée n'a pas LibreOffice, et sous ELECTRON_RUN_AS_NODE le produit
-            # ignore le convertisseur d'essai (variables d'aiguillage refusées en mode installé, CH-79).
+            # Essais de conversion absents (documents-readonly-real, documents-readonly-cleanup, avec leurs essais B1) : la
+            # machine hébergée n'a pas LibreOffice, et sous ELECTRON_RUN_AS_NODE le produit ignore le convertisseur d'essai
+            # (variables d'aiguillage refusées en mode installé, CH-79). M3 et B1 : non rejoués sous Electron.
             'tests/integration/backup-restore-lecture-seule.test.ts', 'tests/integration/content-store-temporaires-lecture-seule.test.ts',
             'tests/unit/station-rm-lecture-seule-reel.test.ts', 'tests/unit/station-rm-lecture-seule.test.ts', 'tests/integration/sync-station-lecture-seule.test.ts',
             'tests/integration/documents-xlsb-export-leftover.test.ts'
           )
           cmd /c "`"$electron`" node_modules/vitest/vitest.mjs run $($files -join ' ') 2>&1" | Tee-Object -FilePath $log
           $code = $LASTEXITCODE
+          # Sonde et code de sortie écrits aussi dans le journal : extrait borné et artefact les gardent.
+          $traces = @(@($sondeNode) + @($sondeElectron) | Where-Object { $_ }) + "[recette] vitest (Node d'Electron, retraits en lecture seule) exit=$code"
+          Add-Content -LiteralPath $log -Value $traces
           # Sonde rappelée en fin d'étape (le journal borné n'en garde que la fin).
           Write-Host $sondeNode; Write-Host $sondeElectron
           Write-Host "[recette] vitest (Node d'Electron, retraits en lecture seule) exit=$code"
@@ -197,22 +208,35 @@ jobs:
         if: ${{ always() }}
         shell: pwsh
         run: |
-          $log = Join-Path $env:RUNNER_TEMP 'vitest-windows.log'
-          if (-not (Test-Path $log)) { Write-Host 'no vitest log'; exit 0 }
+          # Un extrait par journal : la suite sous `node`, puis le rejeu sous le Node d'Electron (ses échecs ne sont jamais
+          # confondus avec le résumé de la suite).
           $esc = [string][char]27
-          $clean = @(Get-Content -LiteralPath $log | ForEach-Object { $_ -replace ($esc + '\[[0-9;?]*[A-Za-z]'), '' })
-          Write-Host "=== files with failures ==="
-          $clean | Where-Object { $_ -match '^\s*(FAIL|❯)\s' } | Select-Object -Unique -First 120
-          Write-Host "=== causes ==="
-          $clean | Where-Object { $_ -match '^\s*([A-Za-z]*Error:|AssertionError|Error:|Expected:|Received:)' } | Select-Object -First 200
-          Write-Host "=== summary ==="
-          $clean | Where-Object { $_ -match '^\s*(Test Files\s|Tests\s+\d)' } | Select-Object -Last 4
+          $journaux = [ordered]@{
+            "Unit and integration tests (node)" = 'vitest-windows.log'
+            "Read-only removals under Electron's Node" = 'vitest-electron-lecture-seule.log'
+          }
+          foreach ($etape in $journaux.Keys) {
+            $log = Join-Path $env:RUNNER_TEMP $journaux[$etape]
+            Write-Host "##### $etape ($($journaux[$etape])) #####"
+            if (-not (Test-Path $log)) { Write-Host 'no vitest log'; continue }
+            $clean = @(Get-Content -LiteralPath $log | ForEach-Object { $_ -replace ($esc + '\[[0-9;?]*[A-Za-z]'), '' })
+            Write-Host "=== files with failures ==="
+            $clean | Where-Object { $_ -match '^\s*(FAIL|❯)\s' } | Select-Object -Unique -First 120
+            Write-Host "=== causes ==="
+            $clean | Where-Object { $_ -match '^\s*([A-Za-z]*Error:|AssertionError|Error:|Expected:|Received:)' } | Select-Object -First 200
+            Write-Host "=== probe and exit code ==="
+            $clean | Where-Object { $_ -match '^\s*\[(sonde-rmsync|recette)\]' } | Select-Object -First 10
+            Write-Host "=== summary ==="
+            $clean | Where-Object { $_ -match '^\s*(Test Files\s|Tests\s+\d)' } | Select-Object -Last 4
+          }
       - name: Preserve bounded logs
         if: ${{ always() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: recette-windows-tests-${{ github.sha }}-${{ github.run_id }}
-          path: ${{ runner.temp }}/vitest-windows.log
+          path: |
+            ${{ runner.temp }}/vitest-windows.log
+            ${{ runner.temp }}/vitest-electron-lecture-seule.log
           if-no-files-found: warn
           retention-days: 3
           include-hidden-files: false

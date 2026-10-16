@@ -35,7 +35,9 @@ pas produire. Il ne qualifie aucun format sous Windows.
 
 ## Essais Access selon le poste
 
-Règle commune à `tests/integration/imports-access.test.ts`, `tests/e2e/imports-access.spec.ts` et `tests/unit/formats-matrix.test.ts` :
+Règle commune à `tests/integration/imports-access.test.ts`, `tests/integration/imports-access-cleanup.test.ts`,
+`tests/integration/imports-access-leftover.test.ts`, `tests/integration/imports-access-leftover-interne.test.ts` (depuis la
+relecture croisée du 2026-10-16), `tests/e2e/imports-access.spec.ts` et `tests/unit/formats-matrix.test.ts` :
 
 - Le composant est « préparé » quand `component.json` existe là où le produit le cherche : `PROJECT_OS_ACCESS_DIR`, sinon
   `build/access` (sources) ; `resources/access` à côté de l'exécutable (application installée, `PROJECT_OS_E2E_EXECUTABLE`).
