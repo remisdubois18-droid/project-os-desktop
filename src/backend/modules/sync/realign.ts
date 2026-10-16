@@ -857,8 +857,13 @@ async function realignWorkspaceInner(ctx: ModuleContext, serviceOf: (session: Wo
       let retiredLeft = '';
       try {
         await rmWithRetryAsync(retired);
-      } catch {
-        retiredLeft = `. La copie précédente n’a pas pu être supprimée : elle reste dans le dossier « ${basename(retired)} » à côté de l’espace (elle peut contenir des données de projets retirés de votre portée) ; supprimez-la, sinon elle sera retirée au prochain réalignement`;
+      } catch (e) {
+        // Point de montage dans l'ancienne copie (`removeTreeSync` refuse de le parcourir, EXDEV) : jamais retirée
+        // d'elle-même — le prochain réalignement est refusé tant qu'elle reste (relecture du 2026-10-16).
+        retiredLeft =
+          (e as { code?: unknown } | null)?.code === 'EXDEV'
+            ? `. La copie précédente n’a pas pu être supprimée : elle reste dans le dossier « ${basename(retired)} » à côté de l’espace (elle peut contenir des données de projets retirés de votre portée) et contient un volume ou un système de fichiers monté ; démontez-le puis supprimez-la à la main — le prochain réalignement sera refusé tant qu’elle reste`
+            : `. La copie précédente n’a pas pu être supprimée : elle reste dans le dossier « ${basename(retired)} » à côté de l’espace (elle peut contenir des données de projets retirés de votre portée) ; supprimez-la, sinon elle sera retirée au prochain réalignement`;
       }
       // Réouverture de l'espace réaligné : identifiant de copie et nœud conservés (même dossier, même `copy_id`).
       try {
