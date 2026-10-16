@@ -2,5 +2,5 @@
   "cost_authorized": true,
   "scope": "tout",
   "note": "Passer cost_authorized à true dans un commit de la branche de travail lance la recette Windows facturable. Accord du propriétaire du 2026-10-15 : « go pour les github actions ».",
-  "demande": "2026-10-16 : recette complète après les corrections de la relecture croisée (synchronisation, retraits, documents, ACL, recette) ; délais de l'étape des tests relevés."
+  "demande": "2026-10-16 : recette complète après les correctifs des trois échecs du run 38948936384 (reprise d'une lecture WebDAV, mesure mémoire confirmée, essais ACL décisifs)."
 }
