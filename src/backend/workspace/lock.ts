@@ -3,7 +3,8 @@
  * identifié par un nonce. Un retrait ne vise que ce nonce puis un rmdir NON récursif :
  * un ancien handle ne peut jamais enlever le verrou du propriétaire suivant.
  * Les anciens verrous fichiers restent lisibles mais ne sont jamais repris automatiquement :
- * un ancien binaire peut encore les remplacer sans protocole de génération.
+ * un ancien binaire peut encore les remplacer sans protocole de génération. Sous Windows, le
+ * renommage remplace un fichier : refus explicite et réserve dans `refuseFileReplacement`.
  */
 import { randomUUID } from 'node:crypto';
 import { lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -54,12 +55,16 @@ function readOwner(path: string): { info: LockInfo; token: string | null } | nul
 
 /**
  * Windows : libuv renomme par `MoveFileExW(MOVEFILE_REPLACE_EXISTING)`, qui REMPLACE un fichier ordinaire par un
- * répertoire (constaté sur windows-2022, Node 24 / libuv 1.52) là où `rename(2)` répond ENOTDIR. Le refus d'écraser un
- * verrou fichier — ancienne version, verrou illisible — ne vient donc plus du système : il est contrôlé ici, juste
- * avant chaque renommage, et rendu sous la forme ENOTDIR que la suite traite déjà (lecture du propriétaire, refus).
- * Contrôle gardé sur toutes les plates-formes (un seul chemin de code ; redondant sous POSIX, où le noyau reste
- * l'arbitre atomique). Limite connue : sous Windows, un ancien binaire qui créerait son fichier (`wx`) entre ce contrôle
- * et le renommage serait encore écrasé ; seule la cohabitation avec un ancien binaire en marche y est exposée.
+ * répertoire là où `rename(2)` répond ENOTDIR. Déduit du code de libuv 1.52.1 (`fs__rename`, Node 24.21) et des échecs
+ * observés sur windows-2022 (2026-10-15 : `acquire` rendait un verrou au lieu de refuser un verrou fichier ancien ou
+ * illisible, ce qui suppose un renommage réussi par-dessus le fichier) ; le remplacement lui-même n'a pas été observé
+ * directement. Le refus d'écraser un verrou fichier — ancienne version, verrou illisible — ne vient donc plus du
+ * système : il est contrôlé ici, juste avant chaque renommage, et rendu sous la forme ENOTDIR que la suite traite déjà
+ * (lecture du propriétaire, refus). Contrôle gardé sur toutes les plates-formes (un seul chemin de code ; redondant sous
+ * POSIX, où le noyau reste l'arbitre atomique). Limite connue : sous Windows, un ancien binaire qui créerait son
+ * fichier (`wx`) entre ce contrôle et le renommage serait encore écrasé (Node n'offre pas de renommage de répertoire
+ * sans remplacement) ; seule la cohabitation avec un ancien binaire en marche y est exposée, et l'exclusion face aux
+ * anciennes versions n'y est garantie qu'au mieux (docs/chantiers/CORR-DATA.md, ARCH-003).
  */
 function refuseFileReplacement(path: string): void {
   try {

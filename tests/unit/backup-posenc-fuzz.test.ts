@@ -508,7 +508,7 @@ describe('fuzz POSVAULT (e) : coffre applicatif', () => {
 
   it('corruption sur place sans changer nœud, taille ni date (horloge grossière de NTFS) : jamais servie, jamais réécrite', () => {
     // Le coffre contrefait n'a que N = 2 : le déverrouillage ne prend rien, la corruption tombe dans le même pas
-    // d'horloge que l'écriture du fichier. Sous NTFS (pas grossier), `set` réussissait alors en silence et
+    // d'horloge que l'écriture du fichier. Sous NTFS (pas grossier probable, établi par élimination), `set` réussissait alors en silence et
     // remplaçait le fichier corrompu (poste Windows hébergé). Ici, la date est figée à la main : même cas sur tout système.
     const frozen = new Date('2026-06-01T12:00:00.000Z');
     const p = file(makeVault(), '.posvault');
