@@ -26,15 +26,21 @@ const WS = { kind: 'workspace' } as const;
 /** Issue d'une exécution en code fermé, pour les preuves jointes à un échec (aucun texte libre). */
 const outcomeCode = (o?: string): number => ({ completed: 1, failed: 2, stopped: 3, limit: 4, refused: 5, isolation_unavailable: 6 } as Record<string, number>)[o ?? ''] ?? 9;
 /** Classes fermées du message d'une exécution (aucun texte libre ne sort ; voir host.ts pour les messages). */
-function messageClasses(message: string | undefined): Record<string, boolean> {
+function messageClasses(message: string | undefined): Record<string, boolean | number> {
   const m = message ?? '';
   const classes: Record<string, boolean> = {
     msgProcessStopped: m.includes('processus isolé s’est arrêté'), msgCodeFailed: m.includes('code de l’extension a échoué'), msgHostFailed: m.includes('hôte isolé a échoué'),
     msgFetch: /fetch/i.test(m), msgImport: /import/i.test(m), msgTypeError: m.includes('TypeError'), msgReferenceError: m.includes('ReferenceError'),
     msgSecurity: /security|not allowed|denied|refus/i.test(m), msgFile: /file:/i.test(m),
+    // Erreur du Worker non rattrapée par le code (`worker.onerror` de la page d'amorçage) : message par défaut ou « Uncaught ».
+    msgWorkerDefault: m.endsWith('Erreur du code.'), msgUncaught: /uncaught/i.test(m), msgDynamicModule: /dynamically imported module/i.test(m),
+    msgFailedToFetch: /failed to fetch/i.test(m), msgNetworkError: /networkerror/i.test(m), msgCsp: /content security policy|\bcsp\b/i.test(m),
+    msgDomException: /domexception|securityerror/i.test(m), msgNotIterable: /not iterable/i.test(m), msgCannotRead: /cannot read prop/i.test(m),
+    msgNotDefined: /is not defined/i.test(m), msgNotFunction: /is not a function/i.test(m), msgAbort: /abort/i.test(m), msgTimeout: /timeout|délai/i.test(m),
+    msgUnreadable: m.includes('erreur illisible'), msgCodeUnreadable: m.includes('Code illisible'),
   };
   for (const [key, reason] of [['reasonCrashed', 'crashed'], ['reasonKilled', 'killed'], ['reasonOom', 'oom'], ['reasonLaunchFailed', 'launch-failed'], ['reasonAbnormalExit', 'abnormal-exit'], ['reasonIntegrity', 'integrity-failure']] as const) classes[key] = m.includes(`(${reason})`);
-  return classes;
+  return { ...classes, msgLength: Math.min(m.length, 999) };
 }
 /** Joint des preuves fermées à l'échec d'une assertion (voir `scenario`). */
 function withEvidence(evidence: Record<string, number | boolean>, check: () => void): void {
