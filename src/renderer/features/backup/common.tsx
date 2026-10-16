@@ -95,6 +95,17 @@ export function isCancelled(e: unknown): boolean {
   return err?.code === 'CANCELLED' || !!err?.details?.cancelled;
 }
 
+/**
+ * Message d'une annulation : la phrase habituelle, sauf si le dossier de travail n'a pas pu être retiré (verrou durable :
+ * `details.leftoverDirectory`, voir `backup/archive.ts`) — le message du poste, qui nomme le dossier à supprimer, est alors
+ * rendu tel quel (il contient une copie des données) ; jamais « aucun fichier partiel » quand un dossier reste.
+ */
+export function cancelledMessage(e: unknown): string {
+  const err = e as { message?: unknown; details?: { leftoverDirectory?: unknown } } | null;
+  if (typeof err?.details?.leftoverDirectory === 'string' && typeof err.message === 'string' && err.message) return err.message;
+  return 'Opération annulée : aucun fichier partiel n’a été conservé.';
+}
+
 /** Barre de progression accessible et bouton d'annulation. */
 export function OperationProgress({ label, progress }: { label: string; progress: BackupProgress | null }) {
   const [asked, setAsked] = useState(false);

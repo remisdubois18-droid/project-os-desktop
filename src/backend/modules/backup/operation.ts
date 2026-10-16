@@ -3,11 +3,12 @@
  * annulation coopérative, dossiers temporaires marqués pour être nettoyés après une interruption
  * brutale (arrêt de l'application, coupure de courant).
  */
-import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 import type { BackupOperationKind, BackupProgress } from '../../../core/contracts/api/backup';
 import { PosError } from '../../../core/contracts/errors';
+import { removeTreeSync } from '../../util/files';
 
 export interface Progress {
   phase: string;
@@ -156,12 +157,29 @@ export function cleanStaleTemps(parent: string, prefix: string, opts: { legacyWi
         stale = !!opts.legacyWithoutMarker;
       }
       if (stale) {
-        rmSync(dir, { recursive: true, force: true });
+        removeStale(dir);
         removed.push(dir);
       }
     } catch {
-      /* dossier inaccessible : laissé en place */
+      /* dossier inaccessible, ou élément retenu (verrou) : laissé en place, marqueur compris, repris à l'opération suivante */
     }
   }
   return removed;
+}
+
+/**
+ * Retrait d'un dossier temporaire abandonné, sans `rmSync` (constat M2 de l'audit des retraits récursifs) : les restes
+ * d'une restauration contiennent les contenus du magasin en 0o400. Constaté sous Windows (recette XLSB du 2026-10-15) :
+ * le `rmSync` du processus principal d'Electron a levé EPERM sur un dossier de fichiers en lecture seule (cause déduite des sources, non exécutée : l'attribut lecture seule). Déduit du code,
+ * non exécuté sous Windows : le refus était avalé ici et les copies des données s'accumulaient. `removeTreeSync`
+ * (util/files.ts) passe par libuv, dont l'effacement ignore cet attribut (lu dans les sources de Node 24.21.0) ; appelant
+ * synchrone (`createSteps` est un générateur synchrone), aucune reprise ici : un élément retenu arrête le retrait, le
+ * dossier est repris à l'opération suivante. Le marqueur est retiré en dernier : un retrait arrêté en chemin laisse un
+ * dossier toujours reconnu comme abandonné. Un lien au nom d'un temporaire est retiré lui-même, jamais suivi.
+ */
+function removeStale(dir: string): void {
+  if (lstatSync(dir).isDirectory()) {
+    for (const name of readdirSync(dir)) if (name !== MARKER_FILE) removeTreeSync(join(dir, name));
+  }
+  removeTreeSync(dir);
 }

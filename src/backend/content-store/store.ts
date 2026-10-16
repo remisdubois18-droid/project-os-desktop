@@ -59,7 +59,7 @@
  * - aucune dépendance au réseau : la présence au point et avant le rejeu relève de `sync` (§9.1 point 9).
  */
 import { createHash, randomBytes } from 'node:crypto';
-import fs, { chmodSync, closeSync, constants, createReadStream, fchmodSync, fstatSync, fsyncSync, openSync, readdirSync, rmSync, statSync, unlinkSync, writeSync, type BigIntStats } from 'node:fs';
+import fs, { chmodSync, closeSync, constants, createReadStream, fchmodSync, fstatSync, fsyncSync, openSync, readdirSync, statSync, unlinkSync, writeSync, type BigIntStats } from 'node:fs';
 import { basename, dirname, isAbsolute, join, posix, win32 } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import { fileRefSchema, isSafeFileRefName, SHA256_HEX, withoutInvisibleChars, type FileRef } from '../../core/contracts/capture';
@@ -78,6 +78,7 @@ import {
   type Purpose,
   type Walk,
 } from '../util/ancestry';
+import { removeTreeSync } from '../util/files';
 import { CONTENTS_DIR_NAME, isReservedFilesEntry, isShortNameAlias, isUnderContentsDir, resolvedFilesSegment, workspacePaths } from '../workspace/layout';
 
 // La marche d'ascendance vit dans `util/ancestry.ts` (partagée avec les écritures confinées de
@@ -257,11 +258,25 @@ function requireComponentLengths(path: string): void {
   }
 }
 
-function removeQuietly(path: string): void {
+/**
+ * Retrait d'un temporaire du magasin (`.pos-tmp-…`), sans `rmSync` (constat M4 de l'audit des retraits récursifs) : le
+ * temporaire d'un dépôt passe en 0o400 (`fchmod`) avant le renommage, celui d'une sortie `readOnly` en 0o444. Constaté
+ * sous Windows (recette XLSB du 2026-10-15) : le `rmSync` du processus principal d'Electron a levé EPERM sur un dossier de fichiers en lecture seule (cause déduite des sources, non exécutée : l'attribut lecture seule). Déduit du code, non exécuté sous Windows : le refus était avalé, la copie du fichier de la
+ * personne restait dans le magasin et `cleanTemporaries` la comptait comme retirée. Fichier : `unlinkSync`, dont
+ * l'effacement (libuv) ignore l'attribut lecture seule (lu dans les sources de Node 24.21.0) ; dossier ou lien :
+ * `removeTreeSync` (util/files.ts), un lien retiré lui-même, jamais suivi. Ne lève jamais : `true` seulement si l'élément
+ * était là et a été retiré ; un refus (verrou) le laisse en place, repris au nettoyage suivant (`cleanTemporaries`, à
+ * chaque ouverture de l'espace).
+ */
+function removeTemporary(path: string): boolean {
   try {
-    rmSync(path, { force: true, recursive: true });
+    const st = lstatOrNull(path);
+    if (!st) return false;
+    if (st.isFile()) unlinkSync(path);
+    else removeTreeSync(path);
+    return true;
   } catch {
-    /* temporaire : retiré au nettoyage suivant */
+    return false;
   }
 }
 
@@ -309,8 +324,8 @@ export class WorkspaceContentStore implements FilesPort {
       let n = 0;
       for (const name of readdirSync(this.root)) {
         if (!name.startsWith(TMP_PREFIX)) continue;
-        removeQuietly(join(this.root, name));
-        n += 1;
+        // Compté seulement s'il a été retiré : un temporaire retenu reste, et le nombre rendu dit vrai.
+        if (removeTemporary(join(this.root, name))) n += 1;
       }
       return n;
     } catch (e) {
@@ -416,7 +431,7 @@ export class WorkspaceContentStore implements FilesPort {
       requireOurPlaced(target, got);
       return { sha256: got.sha256, size: got.size, fileName: displayName(name) };
     } catch (e) {
-      if (tmp) removeQuietly(tmp);
+      if (tmp) removeTemporary(tmp); // retenu : retiré au nettoyage suivant ; le refus d'origine prime
       if (PosError.is(e)) throw e;
       throw fsError(e, `Dépôt de ${shown(name)}`);
     } finally {
@@ -568,7 +583,7 @@ export class WorkspaceContentStore implements FilesPort {
       }
       requireOurPlaced(target, got);
     } catch (e) {
-      if (tmp) removeQuietly(tmp);
+      if (tmp) removeTemporary(tmp); // retenu : retiré au nettoyage suivant ; le refus d'origine prime
       throw fsError(e, 'Écriture du fichier');
     } finally {
       if (src !== null) closeSync(src);
