@@ -164,6 +164,13 @@ constates, tu prouves, tu signales. Rédige tout en français.
    - si le dossier Documents est redirigé vers OneDrive.
 2. **Vérifie Node.js 24 LTS** (`node -v`), npm (`npm -v`) et Git (`git --version`). S'ils manquent, **demande au
    propriétaire** l'autorisation de les installer (https://nodejs.org et https://git-scm.com).
+   **JDK 21 : facultatif, recommandé pour éprouver le lecteur Access** (`.mdb`, `.accdb`). Relève s'il est présent
+   (`java -XshowSettings:properties -version`, lignes `java.version` et `java.home` ; un `javac.exe` doit exister dans
+   `<java.home>\bin`). Sans JDK 21, la recette n'est pas bloquée : le rapport écrit « Composant Access non préparé (JDK 21
+   introuvable) : essais Access non exécutés », ces essais s'ignorent avec motif et la case `formats:accdb:import` de la matrice
+   des formats est « non éprouvée sur ce poste ». Ce n'est ni un succès ni un échec : note-le comme **non éprouvé**. Pour
+   l'éprouver, **demande au propriétaire** l'autorisation d'installer un JDK 21 (Eclipse Temurin, Microsoft Build of OpenJDK…)
+   ou désigne un JDK déjà présent par `PROJECT_OS_BUILD_JAVA` (chemin de son `java.exe`). La recette n'installe jamais Java.
 3. **Vérifie l’isolation du compte Windows ou de la VM.**
    - La recette installe et désinstalle dans ce compte, y compris son registre et ses dossiers connus. Il doit être réservé aux données fictives et supprimable après collecte des preuves.
    - Ne remplace aucune installation du propriétaire. Si le compte contient une installation ou des données personnelles, arrête cette phase et prépare un compte jetable/une VM ; les variables d’environnement ne remplacent pas cette isolation.
@@ -188,21 +195,27 @@ powershell -ExecutionPolicy Bypass -File scripts\windows\verifier-windows.ps1 -C
 ```
 
 Le script enchaîne :
+- lecteur Access facultatif : préparé si un JDK 21 est trouvé (ses essais deviennent alors exigés), sinon signalé au rapport
+  comme non préparé, sans arrêter la recette ; une préparation en échec n'arrête pas la recette mais la déclare incomplète
+  (`docs/formats/COMPOSANTS_FACULTATIFS.md`) ;
 - installation des dépendances (`npm ci`) ;
 - contrôle des types et frontières d'architecture ;
 - tests unitaires et d'intégration ;
 - parcours de bout en bout (e2e) sur les sources ;
+- récupération des modèles du moteur de transcription local (empreintes épinglées), prérequis de l'installateur ;
 - construction de l'installateur `release\Project-OS-Setup-0.8.0.exe` ;
 - **installation silencieuse** dans le profil de l'utilisateur ;
 - parcours e2e sur **l'application installée**.
 
-Il s'arrête à la première erreur et écrit `verification-windows.txt`.
+Il s'arrête à la première erreur (sauf à l'étape Access, facultative) et écrit `verification-windows.txt`.
 
 **À relever et à copier** :
 - SHA Git complet, version, SHA-256 de l’installateur et du `app.asar` construit/installé (identiques pour ces deux derniers) ;
 - `verification-windows.txt` et toute la sortie de la console, copiés dans `TRAVAIL\journaux\` ;
 - nombre de tests réussis, ignorés et échoués ;
 - nombre de parcours e2e réussis, ignorés et échoués, sur les sources et sur l'application installée ;
+- ligne « Lecteur Access » ou « Composant Access » du résumé (préparé et exigé, non préparé faute de JDK 21, ou préparation en
+  échec) ; sans JDK 21, les essais Access ignorés avec motif sont **non éprouvés**, jamais réussis ;
 - durée de chaque étape ;
 - taille et **empreinte SHA-256** de l'installateur (`Get-FileHash -Algorithm SHA256`).
 
