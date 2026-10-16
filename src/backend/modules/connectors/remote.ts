@@ -14,6 +14,8 @@
  *   pas détectée (fenêtre réduite, non nulle).
  * - Test : `PROPFIND` (profondeur 0) du fichier, sinon du dossier parent.
  * - Redirections jamais suivies (un secret ne part jamais vers une autre adresse) ; délai maximal ; causes lisibles.
+ * - Lecture coupée par le serveur sur une connexion gardée ouverte, avant toute réponse : une seule reprise, jamais
+ *   pour une écriture ni au premier échange avec le serveur (voir `send`).
  */
 import { PosError } from '../../../core/contracts/errors';
 import { CONNECTOR_MAX_BYTES, type RemoteConfig } from '../../../core/contracts/api/connectors';
@@ -82,6 +84,44 @@ export function allowedUrl(remote: RemoteConfig, url: string): string | null {
   return null;
 }
 
+/**
+ * Reprise d'une lecture sur une connexion gardée ouverte que le serveur ferme au moment où la requête part (recette
+ * Windows 38948936384) : le client HTTP de Node (`fetch`, undici) réutilise une connexion inactive tant que son propre
+ * délai de garde n'est pas écoulé ; un serveur (ou un intermédiaire) qui la ferme au même instant — ou plus tôt qu'il ne
+ * l'annonce, ou alors que la boucle d'événements du processus était retenue par un travail synchrone — coupe la
+ * requête avant toute réponse (`ECONNRESET`, `EPIPE`, ou « other side closed » de undici : `UND_ERR_SOCKET`). Mesuré
+ * sous Node 24.21 (undici 7.29.1, celui d'Electron 44), serveur hors de la boucle du client, requête partie à l'instant
+ * où il ferme : 13 échecs sur 300, dont 12 `UND_ERR_SOCKET`. RFC 9112 § 9.3.1 : une requête idempotente peut être
+ * renvoyée après une telle fermeture. Règle retenue, au plus juste :
+ * - **méthodes de lecture seulement** (`GET`, `HEAD`, `OPTIONS`, `PROPFIND` : sans effet sur le serveur) ; jamais une
+ *   écriture (`PUT`, `DELETE`), même conditionnelle — une écriture coupée reste un échec dit, rien n'est renvoyé ;
+ * - **une seule reprise**, dans le délai restant de l'échange (le délai couvre toujours l'échange entier) ;
+ * - seulement pour une coupure **avant toute réponse** (le transport n'a rendu ni statut ni en-tête) ;
+ * - **jamais au premier échange avec un serveur** : une connexion ne peut être réutilisée que si un échange avec la
+ *   même origine a abouti dans ce processus il y a moins de `KEEP_ALIVE_MAX_MS` (garde maximale d'une connexion
+ *   inactive par undici, 10 min). Limite écrite : la reprise peut alors s'appliquer à une connexion neuve ouverte
+ *   parce que l'ancienne a été fermée entre-temps — sans effet de bord, puisqu'il s'agit d'une lecture.
+ * Ni refus d'adresse, ni délai, ni serveur injoignable dès la connexion (`ECONNREFUSED`, nom inconnu…) ne sont repris.
+ */
+const RETRYABLE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS', 'PROPFIND']);
+const RESET_CODES = new Set(['ECONNRESET', 'EPIPE', 'UND_ERR_SOCKET']);
+const KEEP_ALIVE_MAX_MS = 600_000;
+/** Dernier échange abouti par origine (horloge du poste, ms) : seule trace de ce qui peut rester gardé ouvert. */
+const lastExchange = new Map<string, number>();
+
+function originOf(url: string): string | null {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return null; // adresse illisible : `fetch` la refusera, jamais reprise
+  }
+}
+
+function mayReuseConnection(origin: string | null, now: number): boolean {
+  const last = origin === null ? undefined : lastExchange.get(origin);
+  return last !== undefined && now - last < KEEP_ALIVE_MAX_MS;
+}
+
 async function send(remote: RemoteConfig, secret: string | null, method: string, extra: Record<string, string> = {}, body?: Uint8Array | string, url = remote.url): Promise<BoundedResponse> {
   if (url !== remote.url) {
     const why = allowedUrl(remote, url);
@@ -90,13 +130,23 @@ async function send(remote: RemoteConfig, secret: string | null, method: string,
   // Secret manquant : refus lisible avant tout appel.
   const auth = headers(remote, secret);
   const timeoutMs = timeoutOf(remote);
-  try {
-    return await boundedFetch(fetch, { method, url, headers: { ...auth, ...extra }, body }, { timeoutMs, maxBytes: CONNECTOR_MAX_BYTES });
-  } catch (e) {
-    if (!(e instanceof TransportError)) throw e;
-    if (e.kind === 'timeout') throw new PosError('CONFLICT', `Le serveur « ${hostOf(url)} » n’a pas répondu entièrement dans le délai de ${Math.round(timeoutMs / 1000)} s : rien n’a été modifié. Relancez l’analyse.`);
-    if (e.kind === 'too_large') throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale de ${CONNECTOR_MAX_BYTES / 1024 / 1024} Mo pour un connecteur.`);
-    throw new PosError('CONFLICT', `Serveur « ${hostOf(url)} » injoignable${e.code ? ` (${e.code})` : ''} : vérifiez l’adresse et le réseau. Rien n’a été modifié.`);
+  const origin = originOf(url);
+  const deadline = Date.now() + timeoutMs;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const res = await boundedFetch(fetch, { method, url, headers: { ...auth, ...extra }, body }, { timeoutMs: Math.max(1, deadline - Date.now()), maxBytes: CONNECTOR_MAX_BYTES });
+      if (origin !== null) lastExchange.set(origin, Date.now());
+      return res;
+    } catch (e) {
+      if (!(e instanceof TransportError)) throw e;
+      if (e.kind === 'timeout') throw new PosError('CONFLICT', `Le serveur « ${hostOf(url)} » n’a pas répondu entièrement dans le délai de ${Math.round(timeoutMs / 1000)} s : rien n’a été modifié. Relancez l’analyse.`);
+      if (e.kind === 'too_large') throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale de ${CONNECTOR_MAX_BYTES / 1024 / 1024} Mo pour un connecteur.`);
+      // Coupure avant toute réponse (`code` n'est relevé que lorsque `fetch` lui-même échoue) d'une lecture, sur une
+      // connexion qui a pu être réutilisée : une reprise, une seule.
+      const now = Date.now();
+      if (attempt === 1 && e.code !== null && RESET_CODES.has(e.code) && RETRYABLE_METHODS.has(method.toUpperCase()) && mayReuseConnection(origin, now) && deadline - now > 0) continue;
+      throw new PosError('CONFLICT', `Serveur « ${hostOf(url)} » injoignable${e.code ? ` (${e.code})` : ''} : vérifiez l’adresse et le réseau. Rien n’a été modifié.`);
+    }
   }
 }
 

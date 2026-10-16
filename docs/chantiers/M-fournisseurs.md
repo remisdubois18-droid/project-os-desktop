@@ -4090,3 +4090,31 @@ Le test d’import ponctuel et son mapping de douze colonnes sont livrés dans u
 autorisé par COORD sur son attribution d’origine. Le fichier partagé du lecteur n’est pas modifié par M.
 
 13 octobre 2026 — La relance ICS entrant manuel est intégrée localement dans 88be8801, qualification composée Linux favorable (preuves/QUALIFICATION_COMPOSEE.json et revue-moment-c-qualification-composee.md dans le dossier corrections). Le chantier reste actif pour ses autres missions ; aucun transport agenda distant ni qualification Windows déduits.
+
+### 2026-10-16 — Reprise d'une lecture coupée sur une connexion gardée ouverte (recette Windows 38948936384)
+
+Intégration de la coordination (chantier win-webdav, relu et approuvé). Constat : à la recette Windows hébergée,
+`connectors-webdav.test.ts` (politique d'écriture RC-01, RC-04) a reçu « Serveur « 127.0.0.1:… » injoignable
+(ECONNRESET) » au premier `connectors.run`. Cause établie et reproduite sous Linux avec le Node de la recette (24.21.0,
+undici 7.29.1) : une lecture part sur une connexion gardée ouverte que le serveur ferme au même instant ; le client
+reçoit une coupure avant toute réponse. Dans l'essai, le serveur simulé partageait la boucle d'événements du client
+avec la fermeture d'inactivité par défaut de Node (5 s + 1 s) : un travail synchrone qui retient la boucle au-delà
+suffit (6,5 s reproduisent le message exact). Hors essai, un vrai serveur qui ferme à l'heure provoque la même coupure
+quand la requête part à l'instant de la fermeture (mesuré : 13 échecs sur 300 sous Node 24.21, 136 sur 300 sous
+Node 22). Pourquoi seulement sous Windows : hypothèse non mesurée (blocages synchrones de `icacls`, `whoami`, `chcp` à
+la création et à l'ouverture d'un espace).
+
+**Fait** : `src/backend/modules/connectors/remote.ts` (`send`) renvoie **une fois** une lecture (`GET`, `HEAD`,
+`OPTIONS`, `PROPFIND`) coupée avant toute réponse (`ECONNRESET`, `EPIPE`, `UND_ERR_SOCKET`), dans le délai restant de
+l'échange, seulement si un échange avec la même origine a abouti dans ce processus depuis moins de 10 min ; jamais une
+écriture (`PUT`, `DELETE`), jamais `ECONNREFUSED`, un délai ou une adresse refusée ; message inchangé si la reprise
+échoue (RFC 9112 § 9.3.1). Les lectures CalDAV passent par la même fonction. Serveurs simulés WebDAV et CalDAV : plus
+de fermeture d'inactivité par défaut (comme `assistant-server.ts`, MC27-M-1) ; WebDAV : coupure nette et fermeture
+précoce simulables (`failNext: 'reset'`, `idleCloseMs`). Quatre essais (lecture reprise une fois, écriture jamais
+reprise, premier échange jamais repris, course réelle) : rouges avant, verts après, sous Node 22 et 24.21.
+
+**Limites et points ouverts** : la garde « jamais au premier échange » vaut par origine, pas par connexion (une
+connexion neuve coupée dans les 10 min est reprise une fois — sans effet de bord pour une lecture) ; la revue MC27-M-1
+jugeait une reprise dans le transport « un changement du produit, pas sans décision » : choix prudent retenu, à
+confirmer ou retirer par le propriétaire (`OPEN_QUESTIONS.md`) ; écritures conditionnelles (`If-Match`) jamais
+reprises ; non exécuté sous Windows (codes de coupure rendus par Windows non vérifiés).
