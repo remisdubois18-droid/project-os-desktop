@@ -217,23 +217,30 @@ export function reusableStamp(st: FileIdentity, startedAtMs: number, recentMs = 
   return st.mtimeNs < limit && st.ctimeNs < limit ? identityOf(st) : null;
 }
 
+/** Chemin absent (et non présent mais refusé) : seule raison de tenir un fichier pour disparu. */
+function isAbsent(e: unknown): boolean {
+  const code = (e as NodeJS.ErrnoException | null)?.code;
+  return code === 'ENOENT' || code === 'ENOTDIR';
+}
+
 /**
- * Relit en flux les octets qu'un fichier a **maintenant** et les compare à une taille enregistrée : `null` si le fichier
- * est absent, illisible ou n'est pas un fichier ordinaire ; `sha: null` si sa taille diffère (rien n'est lu au-delà :
- * des octets en nombre différent ne peuvent avoir la même empreinte) ; sinon l'empreinte SHA-256 et l'identité
- * réutilisable relevée sur le descripteur, `null` si elle a changé pendant la lecture ou si le fichier vient de changer.
+ * Relit en flux les octets qu'un fichier a **maintenant** et les compare à une taille enregistrée : `'absent'` si le
+ * chemin n'existe pas ; `'unreadable'` s'il existe mais ne peut être lu jusqu'au bout (droits, verrou ou partage refusé
+ * par un éditeur, autre chose qu'un fichier ordinaire) ; `sha: null` si sa taille diffère (rien n'est lu au-delà : des
+ * octets en nombre différent ne peuvent avoir la même empreinte) ; sinon l'empreinte SHA-256 et l'identité réutilisable
+ * relevée sur le descripteur, `null` si elle a changé pendant la lecture ou si le fichier vient de changer.
  */
-function readDigest(path: string, size: number): { sha: string | null; stamp: string | null } | null {
+function readDigest(path: string, size: number): { sha: string | null; stamp: string | null } | 'absent' | 'unreadable' {
   const startedAt = Date.now();
   let fd: number;
   try {
     fd = openSync(path, READ_NONBLOCK);
-  } catch {
-    return null;
+  } catch (e) {
+    return isAbsent(e) ? 'absent' : 'unreadable';
   }
   try {
     const before = fstatSync(fd, { bigint: true });
-    if (!before.isFile()) return null;
+    if (!before.isFile()) return 'unreadable';
     const expected = BigInt(size);
     if (before.size !== expected) return { sha: null, stamp: null };
     const hash = createHash('sha256');
@@ -251,14 +258,17 @@ function readDigest(path: string, size: number): { sha: string | null; stamp: st
     const stamp = reusableStamp(before, startedAt);
     return { sha: hash.digest('hex'), stamp: stamp !== null && stamp === identityOf(fstatSync(fd, { bigint: true })) ? stamp : null };
   } catch {
-    return null;
+    return 'unreadable';
   } finally {
     closeSync(fd);
   }
 }
 
-/** Comparaison d'un fichier de l'espace à sa taille et à son empreinte enregistrées. */
-type FileCheck = 'missing' | 'same' | 'different';
+/**
+ * Comparaison d'un fichier de l'espace à sa taille et à son empreinte enregistrées. `unreadable` : présent mais illisible,
+ * jamais confondu avec `missing` par une décision (une copie qu'on n'a pas pu relire n'est ni remplacée ni figée).
+ */
+type FileCheck = 'missing' | 'unreadable' | 'same' | 'different';
 
 const WRITE_FAILURE = 'L’écriture du fichier dans l’espace a échoué (fichier encore ouvert dans un éditeur ?) ; rien n’a été enregistré. Fermez le document puis réessayez.';
 
@@ -292,12 +302,32 @@ const normSearch = (s: string) =>
 
 export class DocumentService {
   /**
-   * Empreintes resservies à l'**affichage** seulement (chemin → identité réutilisable, empreinte des octets) : la
-   * liste, la fiche et le relevé au retour dans l'application ne relisent pas à chaque appel tous les fichiers d'un
-   * projet (mesure : SHA-256 à environ 340 Mo/s sur le poste Linux d'essai, sans instructions SHA ; 150 ms par version
-   * de 50 Mo). Une empreinte périmée n'y a pas de conséquence sur les données : tout usage d'un fichier relit ses octets
-   * (`checkFile` sans réutilisation) — modèle utilisé, version ouverte, prévisualisée ou exportée, copie de travail sur
-   * le point d'être remplacée par une génération ou un import.
+   * Empreintes resservies à l'**affichage seul** (chemin → identité réutilisable, empreinte des octets) : la fiche, la
+   * liste, la recherche et la colonne « À examiner » ne relisent pas à chaque appel tous les fichiers d'un projet. Une
+   * empreinte périmée (identité inchangée malgré une écriture : pas d'horloge NTFS, mise à jour différée des dates ou
+   * dates remises à dessein ; hypothèses sous Windows) n'y fausse que l'affichage : marque « intact » d'une version, état
+   * de la copie de travail. Aucun code du serveur ne décide sur ces deux valeurs.
+   *
+   * Toute décision relit les octets (`checkFile` sans réutilisation, ou `versionBytes`) :
+   * - usage d'un fichier : modèle (aperçu, génération, relecture, copie, export), version ouverte, prévisualisée ou
+   *   exportée (`pathToOpen`, `versionFile`), version dont les valeurs sont comparées aux données ou y sont reportées
+   *   (divergences, UC-28), dernière version recopiée pour recréer une copie de travail absente ;
+   * - création d'une version : relevé des modifications hors application (« Relire » un document, relevé d'un projet au
+   *   retour dans l'application, copie OneNote) ;
+   * - conservation avant remplacement ou gel : génération, import d'une version, archivage ; une copie présente mais
+   *   illisible y est refusée, jamais prise pour absente (le relevé la passe : elle reste sur le disque).
+   * Le contrôle précède l'usage par chemin (adaptateur, lecteur, éditeur) : un intervalle résiduel subsiste entre les
+   * deux, sauf pour la recréation de la copie de travail, qui écrit les octets contrôlés eux-mêmes. Hors de ce service,
+   * la clôture du projet et le passage d'un document à un état « terminé » (validation) ne relèvent pas la copie de
+   * travail : une modification non relevée reste sur le disque, hors des versions (point ouvert).
+   *
+   * Coût mesuré (2026-10-16, poste Linux d'essai, fichiers en mémoire (tmpfs) : calcul SHA-256 seul, sans instructions
+   * dédiées, environ 340 Mo/s) : relire un fichier de 20 Mo prend 58 à 68 ms, contre 0,1 ms quand la mémoire est
+   * admise ; « Relire » un document de 20 Mo, de même (0,3 ms avant) ; relevé d'un projet de 6 documents de 20 Mo au
+   * retour dans l'application, 357 à 370 ms (1,8 ms avant), à chaque retour, processus principal occupé ; archivage,
+   * environ 60 ms de plus ; recréation d'une copie, environ 50 ms de plus. Limite, sans traitement propre aux partages
+   * réseau : sur un lecteur réseau, chaque décision lit tout le fichier à distance (20 Mo à 100 Mbit/s : environ 1,7 s,
+   * calcul non mesuré), et le relevé au retour dans l'application lit ainsi toutes les copies de travail du projet.
    */
   private readonly digests = new Map<string, { stamp: string; sha: string }>();
 
@@ -308,11 +338,11 @@ export class DocumentService {
   }
 
   /**
-   * Compare un fichier à la taille et à l'empreinte enregistrées. Sans `reuse` (contrôle avant usage ou avant
-   * remplacement), les octets sont toujours relus : jamais la taille et la date seules, qui ne distinguent pas une
-   * modification sur place dans le même pas d'horloge (NTFS). Avec `reuse` (affichage, relevé au retour dans
-   * l'application), l'empreinte mémorisée est resservie tant que l'identité complète du fichier n'a pas bougé et
-   * qu'elle avait été relevée sur un fichier inchangé depuis `DIGEST_REUSE.recentChangeMs`.
+   * Compare un fichier à la taille et à l'empreinte enregistrées. Sans `reuse` (toute décision : usage, création d'une
+   * version, conservation avant remplacement ou gel), les octets sont toujours relus : jamais la taille et la date
+   * seules, qui ne distinguent pas une modification sur place dans le même pas d'horloge (NTFS). Avec `reuse` (affichage
+   * seul), l'empreinte mémorisée est resservie tant que l'identité complète du fichier n'a pas bougé et qu'elle avait
+   * été relevée sur un fichier inchangé depuis `DIGEST_REUSE.recentChangeMs`.
    */
   private checkFile(path: string, expected: { size: number; sha256: string }, reuse: boolean): FileCheck {
     const known = reuse ? this.digests.get(path) : undefined;
@@ -326,10 +356,32 @@ export class DocumentService {
       if (st?.isFile() && identityOf(st) === known.stamp) return known.sha === expected.sha256 ? 'same' : 'different';
     }
     const read = readDigest(path, Number(expected.size));
-    if (read?.sha && read.stamp) this.digests.set(path, { stamp: read.stamp, sha: read.sha });
+    if (typeof read === 'object' && read.sha && read.stamp) this.digests.set(path, { stamp: read.stamp, sha: read.sha });
     else this.digests.delete(path);
-    if (read === null) return 'missing';
+    if (read === 'absent') return 'missing';
+    if (read === 'unreadable') return 'unreadable';
     return read.sha === expected.sha256 ? 'same' : 'different';
+  }
+
+  /**
+   * Octets du fichier d'une version, contrôlés contre sa taille et son empreinte enregistrées : ce sont ces octets-là, et
+   * eux seuls, que l'appelant utilise (aucun intervalle entre contrôle et lecture). Absent ou illisible : `NOT_FOUND` ;
+   * autres octets : `WORKSPACE_INVALID`.
+   */
+  private versionBytes(r: VersionRow, purpose: string): Buffer {
+    const path = this.abs(r.relative_path);
+    let bytes: Buffer | null;
+    try {
+      bytes = readBoundedFile(path, Number(r.size), `Le fichier de la version ${r.version}`);
+    } catch (e) {
+      // Plus grand que la taille enregistrée, autre chose qu'un fichier ordinaire, changé pendant la lecture : altéré.
+      if (!PosError.is(e)) throw new PosError('NOT_FOUND', `Le fichier de la version ${r.version} est ${isAbsent(e) ? 'introuvable' : 'illisible'} dans l’espace : ${purpose}.`, { path });
+      bytes = null;
+    }
+    if (bytes === null || sha256(bytes) !== r.sha256) {
+      throw new PosError('WORKSPACE_INVALID', `Le fichier de la version ${r.version} a été altéré sur le disque : il ne correspond plus à son empreinte ; ${purpose}.`, { path });
+    }
+    return bytes;
   }
 
   private record(projectId: string | null, entityKind: string, entityId: string, action: string, summary: string, data: Record<string, unknown> = {}): void {
@@ -1003,7 +1055,7 @@ export class DocumentService {
   private templateFile(v: TemplateVersionRow): string {
     const path = this.abs(v.relative_path);
     const check = this.checkFile(path, v, false);
-    if (check === 'missing') throw new PosError('NOT_FOUND', `Le fichier du modèle (version ${v.version}) est introuvable dans l’espace.`, { path });
+    if (check === 'missing' || check === 'unreadable') throw new PosError('NOT_FOUND', `Le fichier du modèle (version ${v.version}) est ${check === 'missing' ? 'introuvable' : 'illisible'} dans l’espace.`, { path });
     if (check !== 'same') throw new PosError('WORKSPACE_INVALID', `Le fichier du modèle (version ${v.version}) a été modifié sur le disque : il ne correspond plus à la version enregistrée.`, { path });
     return path;
   }
@@ -1106,14 +1158,15 @@ export class DocumentService {
   }
 
   /**
-   * État de la copie de travail par rapport à la dernière version. `reuse` : affichage ou relevé au retour dans
-   * l'application (empreinte mémorisée admise, voir `checkFile`) ; sans `reuse` : décision avant de remplacer la copie,
-   * sur ses octets relus.
+   * État de la copie de travail par rapport à la dernière version. `reuse` : affichage seul (fiche, liste, recherche ;
+   * empreinte mémorisée admise, voir `checkFile`) ; sans `reuse` : relevé qui décide de créer une version, sur les
+   * octets relus. Une copie présente mais illisible est montrée absente (le contrat n'a pas d'autre état) : une décision
+   * qui doit l'en distinguer lit `checkFile` (`syncOne`).
    */
   private workingStatus(details: DetailsRow | undefined, latest: VersionRow | undefined, reuse: boolean): WorkingCopyStatus {
     if (!details || !latest) return 'unchanged';
     const check = this.checkFile(this.abs(details.working_path), latest, reuse);
-    return check === 'missing' ? 'missing' : check === 'same' ? 'unchanged' : 'modified';
+    return check === 'same' ? 'unchanged' : check === 'different' ? 'modified' : 'missing';
   }
 
   private toVersion(r: VersionRow): DocumentVersion {
@@ -1135,7 +1188,8 @@ export class DocumentService {
       createdAt: r.created_at,
       createdBy: r.created_by,
       // Affichage (marque « fichier altéré », boutons) : empreinte mémorisée admise ; ouverture, aperçu et exports
-      // passent par `pathToOpen`/`versionFile`, qui relisent les octets.
+      // passent par `pathToOpen`/`versionFile`, les divergences et la recréation de la copie de travail par un contrôle
+      // propre, qui relisent les octets. Aucun code du serveur ne décide sur `intact`.
       intact: this.checkFile(path, r, true) === 'same',
     };
   }
@@ -1340,8 +1394,9 @@ export class DocumentService {
     report: GenerationReport;
   } {
     // Une modification hors application non encore enregistrée est conservée d'abord : rien n'est perdu. Décision
-    // prise sur les octets relus (jamais une empreinte mémorisée) : la copie de travail va être remplacée.
-    if (p.documentId) this.syncOne(p.documentId, false);
+    // prise sur les octets relus (jamais une empreinte mémorisée) : la copie de travail va être remplacée ; copie
+    // présente mais illisible : génération refusée.
+    if (p.documentId) this.syncOne(p.documentId, 'refuse');
     const written: string[] = [];
     try {
       const result = this.s.tx(() => {
@@ -1533,8 +1588,9 @@ export class DocumentService {
 
   importVersion(p: { documentId: string; sourcePath: string; note?: string | undefined }, converted?: ConvertedPieceText | PreparedPieceContent): DocumentDetail {
     const { content, text } = this.importedContent(p.sourcePath, converted);
-    // Copie de travail remplacée ci-dessous : une modification hors application est conservée d'abord, sur ses octets relus.
-    this.syncOne(p.documentId, false);
+    // Copie de travail remplacée ci-dessous : une modification hors application est conservée d'abord, sur ses octets
+    // relus ; copie présente mais illisible : import refusé.
+    this.syncOne(p.documentId, 'refuse');
     const written: string[] = [];
     const undoWorking: (() => void)[] = [];
     try {
@@ -1558,22 +1614,37 @@ export class DocumentService {
   }
 
   /**
-   * Enregistre la copie de travail modifiée hors application comme nouvelle version ; `null` si inchangée. `reuse` :
-   * relevé au retour dans l'application (empreinte mémorisée admise : une modification qu'elle manquerait reste sur le
-   * disque et sera conservée avant tout remplacement) ; sans `reuse` : avant de remplacer la copie, octets relus.
+   * Enregistre la copie de travail modifiée hors application comme nouvelle version ; `null` si inchangée ou absente.
+   * Décision prise sur les octets relus, jamais sur une empreinte mémorisée : ce relevé crée une version (« Relire »,
+   * retour dans l'application) ou conserve la modification avant que la copie soit remplacée (génération, import) ou
+   * le document figé (archivage). Copie présente mais illisible (droits, verrou d'un éditeur) : `skip` la passe (relevé :
+   * elle reste sur le disque, relevée une fois lisible), `refuse` lève une erreur (remplacement ou gel refusé).
+   * `reuse` (relevé d'un projet au retour dans l'application seulement) : une copie dont l'identité complète n'a pas bougé
+   * depuis une lecture faite plus de `DIGEST_REUSE.recentChangeMs` après ses deux dates n'est pas relue (`reusableStamp`) —
+   * sans cela, chaque retour relisait en entier toutes les copies du projet dans le processus principal (relecture
+   * docs-sha-suite : ≈ 0,4 s pour 6 copies de 20 Mo en local, davantage sur un partage). Une modification manquée ainsi
+   * (dates remises à dessein) n'est que différée : « Relire », la génération, l'import et l'archivage relisent les octets.
    */
-  private syncOne(documentId: string, reuse: boolean): { documentId: string; ref: string; version: number } | null {
+  private syncOne(documentId: string, unreadable: 'skip' | 'refuse', reuse = false): { documentId: string; ref: string; version: number } | null {
     const details = this.details(documentId);
     if (!details) return null;
     const rows = this.versionRows(documentId);
     const latest = rows[rows.length - 1];
-    if (!latest || this.workingStatus(details, latest, reuse) !== 'modified') return null;
+    if (!latest) return null;
     const workingPath = this.abs(details.working_path);
+    const check = this.checkFile(workingPath, latest, reuse);
+    if (check === 'unreadable' && unreadable === 'refuse') {
+      throw new PosError('INTERNAL', 'La copie de travail est présente mais n’a pas pu être relue (fichier verrouillé par l’éditeur, droits ?) : rien n’a été remplacé ni figé. Fermez-la ou rétablissez sa lecture, puis réessayez.', { path: workingPath });
+    }
+    if (check !== 'different') return null;
     if (extname(workingPath).toLowerCase() === '.one') throw new PosError('UNSUPPORTED', 'Cette copie OneNote a changé. Actualisez les documents pour la relire avant de créer une version ; la copie modifiée est conservée.');
     let content: Buffer;
     try {
       content = readFileSync(workingPath);
     } catch (e) {
+      // Verrou posé entre le contrôle et la lecture (éditeur qui enregistre) : le relevé d'un projet passe la copie, relevée
+      // une fois lisible (relecture docs-sha-suite : la boucle s'arrêtait sur elle et les suivantes n'étaient pas relevées).
+      if (unreadable === 'skip') return null;
       throw new PosError('INTERNAL', 'La copie de travail modifiée n’a pas pu être lue (fichier encore verrouillé par l’éditeur ?). Réessayez après l’avoir fermée.', {
         message: e instanceof Error ? e.message : String(e),
       });
@@ -1601,11 +1672,18 @@ export class DocumentService {
     }
   }
 
+  /**
+   * Relevé des modifications hors application : « Relire » d'un document relit sa copie en entier ; le relevé d'un projet
+   * au retour dans l'application ne relit que les copies dont l'identité a bougé ou est trop récente (`syncOne`, `reuse`).
+   * Une copie illisible, ou verrouillée pendant sa lecture, est passée sans erreur : le relevé d'un projet ne s'arrête pas
+   * sur un document ouvert dans un éditeur qui le verrouille.
+   */
   syncExternal(p: { projectId: string } | { documentId: string }): { documentId: string; ref: string; version: number }[] {
     const ids = this.externalSyncIds(p);
+    const reuse = 'projectId' in p;
     const out: { documentId: string; ref: string; version: number }[] = [];
     for (const id of ids) {
-      const r = this.syncOne(id, true);
+      const r = this.syncOne(id, 'skip', reuse);
       if (r) out.push(r);
     }
     return out;
@@ -1626,9 +1704,9 @@ export class DocumentService {
     if (!c.details || extname(c.details.working_path).toLowerCase() !== '.one') return null;
     if (c.item.deletedAt || c.details.archived_at || c.project.status !== 'active') return null;
     const rows = this.versionRows(documentId), latest = rows[rows.length - 1];
-    // Relevé au retour dans l'application (empreinte mémorisée admise) ; l'import d'une version relit les octets avant de
-    // remplacer la copie (`syncOne` sans réutilisation), et la transaction compare l'empreinte des octets capturés.
-    if (!latest || this.workingStatus(c.details, latest, true) !== 'modified') return null;
+    // Relevé qui décide de créer une version : octets relus, jamais une empreinte mémorisée ; la transaction compare
+    // ensuite l'empreinte des octets capturés.
+    if (!latest || this.workingStatus(c.details, latest, false) !== 'modified') return null;
     this.assertDocWritable(c);
     const path = this.abs(c.details.working_path);
     const bytes = readBoundedFile(path, MAX_ONE_INPUT_BYTES, 'La copie OneNote', { noFollow: true, checkMtime: true });
@@ -1687,7 +1765,7 @@ export class DocumentService {
       const path = this.abs(r.relative_path);
       // Contrôle avant ouverture, aperçu ou export (`versionFile`) : octets relus, jamais une empreinte mémorisée.
       const check = this.checkFile(path, r, false);
-      if (check === 'missing') throw new PosError('NOT_FOUND', `Le fichier de la version ${r.version} est introuvable dans l’espace.`, { path });
+      if (check === 'missing' || check === 'unreadable') throw new PosError('NOT_FOUND', `Le fichier de la version ${r.version} est ${check === 'missing' ? 'introuvable' : 'illisible'} dans l’espace.`, { path });
       if (check !== 'same') throw new PosError('WORKSPACE_INVALID', `Le fichier de la version ${r.version} a été altéré sur le disque : il ne correspond plus à son empreinte.`, { path });
       return { path, readOnly: true };
     }
@@ -1698,9 +1776,11 @@ export class DocumentService {
       return this.pathToOpen(documentId, rows[rows.length - 1]!.id);
     }
     if (!existsSync(path)) {
-      // Copie de travail supprimée hors application : recréée depuis la dernière version (aucune donnée perdue).
+      // Copie de travail supprimée hors application : recréée depuis la dernière version (aucune donnée perdue), sur ses
+      // octets relus et contrôlés. Des octets altérés recopiés ici deviendraient, au relevé suivant, une version « hors
+      // application » en règle.
       const latest = rows[rows.length - 1]!;
-      writeFileAtomic(path, readFileSync(this.abs(latest.relative_path)), { readOnly: false, replaceReadOnly: true, failure: WRITE_FAILURE });
+      writeFileAtomic(path, this.versionBytes(latest, 'la copie de travail n’en est pas recréée'), { readOnly: false, replaceReadOnly: true, failure: WRITE_FAILURE });
       this.digests.delete(path);
     }
     return { path, readOnly: false };
@@ -1730,7 +1810,18 @@ export class DocumentService {
     return hits;
   }
 
+  /**
+   * Archivage (gel du document) : une modification de la copie de travail non encore relevée est d'abord enregistrée
+   * comme version, sur ses octets relus ; copie présente mais illisible : archivage refusé. Copie OneNote : relevée
+   * seulement par le lecteur asynchrone (« Relire », retour dans l'application), non relue ici (limite : une modification
+   * OneNote non relevée reste sur le disque, hors des versions).
+   */
   setArchived(documentId: string, archived: boolean): DocumentDetail {
+    if (archived) {
+      const c = this.docContext(documentId);
+      this.s.projects.assertWritable(c.project);
+      if (c.details && !c.details.archived_at && extname(c.details.working_path).toLowerCase() !== '.one') this.syncOne(documentId, 'refuse');
+    }
     this.s.tx(() => {
       const c = this.docContext(documentId);
       this.s.projects.assertWritable(c.project);
@@ -1747,33 +1838,54 @@ export class DocumentService {
   /* ============================================================ Divergences (UC-28) */
 
   divergences(documentId: string, versionId?: string): DivergenceReport {
+    return this.divergenceReport(documentId, versionId).report;
+  }
+
+  /**
+   * Écarts entre une version et les données de référence. Les valeurs sont relues dans le fichier de la version après
+   * contrôle de ses octets (jamais une empreinte mémorisée) : une version altérée ou illisible ne fournit aucune valeur à
+   * comparer ni à reporter dans les données (`fileRefusal`, levé par `applyDivergence`). Le contrôle précède la lecture
+   * par l'adaptateur, qui relit le chemin : même intervalle résiduel que l'aperçu d'une version (`previewFile`).
+   */
+  private divergenceReport(documentId: string, versionId?: string): { report: DivergenceReport; fileRefusal: PosError | null } {
     const c = this.docContext(documentId);
     const rows = this.versionRows(documentId);
     const target = versionId ? rows.find((r) => r.id === versionId) : rows[rows.length - 1];
     if (!target) {
       if (versionId) throw new PosError('NOT_FOUND', 'Version introuvable.', { versionId });
-      return { documentId, versionId: '', version: 0, baseVersion: null, divergences: [], unavailable: 'Ce document n’a encore aucune version.' };
+      return { report: { documentId, versionId: '', version: 0, baseVersion: null, divergences: [], unavailable: 'Ce document n’a encore aucune version.' }, fileRefusal: null };
     }
     const head = { documentId, versionId: target.id, version: Number(target.version) };
     const base = rows.filter((r) => r.source === 'generated' && Number(r.version) <= Number(target.version)).pop();
     if (!base || !base.bindings || !base.reference_values) {
-      return { ...head, baseVersion: null, divergences: [], unavailable: 'Cette version n’est pas issue d’un modèle : aucune donnée de référence à comparer.' };
+      return { report: { ...head, baseVersion: null, divergences: [], unavailable: 'Cette version n’est pas issue d’un modèle : aucune donnée de référence à comparer.' }, fileRefusal: null };
     }
+    const unavailable = (message: string, fileRefusal: PosError | null = null) => ({ report: { ...head, baseVersion: Number(base.version), divergences: [], unavailable: message }, fileRefusal });
     let controls: ReadControl[];
     try {
       const adapter = adapterFor(target.relative_path);
       // Format sans relecture des valeurs générées (mission 2 de L) : dit, jamais des divergences inventées.
       if (!adapter.readsBack) {
-        return { ...head, baseVersion: Number(base.version), divergences: [], unavailable: `La relecture des valeurs d’un document ${adapter.outputExtension} n’est pas prise en charge : comparez le document avec les données dans son éditeur.` };
+        return unavailable(`La relecture des valeurs d’un document ${adapter.outputExtension} n’est pas prise en charge : comparez le document avec les données dans son éditeur.`);
       }
-      controls = adapter.read(this.abs(target.relative_path)).controls;
+      const path = this.abs(target.relative_path);
+      const check = this.checkFile(path, target, false);
+      if (check === 'different') {
+        const message = `Le fichier de la version ${target.version} a été altéré sur le disque : il ne correspond plus à son empreinte ; aucune de ses valeurs n’est comparée ni reportée.`;
+        return unavailable(message, new PosError('WORKSPACE_INVALID', message, { path }));
+      }
+      if (check !== 'same') {
+        const message = `Le fichier de la version ${target.version} est ${check === 'missing' ? 'introuvable' : 'illisible'} dans l’espace : aucune de ses valeurs n’est comparée ni reportée.`;
+        return unavailable(message, new PosError('NOT_FOUND', message, { path }));
+      }
+      controls = adapter.read(path).controls;
     } catch (e) {
-      return { ...head, baseVersion: Number(base.version), divergences: [], unavailable: `Le fichier de la version ${target.version} n’a pas pu être relu : ${e instanceof Error ? e.message : String(e)}` };
+      return unavailable(`Le fichier de la version ${target.version} n’a pas pu être relu : ${e instanceof Error ? e.message : String(e)}`);
     }
     const bindings = parseJson<Binding[]>(base.bindings, []);
     const generated = parseJson<ReferenceValues>(base.reference_values, {});
     const current = buildRenderModel(bindings, this.dataContext(c.project, c.def, c.type, c.item, Number(target.version)));
-    return { ...head, baseVersion: Number(base.version), divergences: this.compare(c, bindings, generated, current, controls), unavailable: null };
+    return { report: { ...head, baseVersion: Number(base.version), divergences: this.compare(c, bindings, generated, current, controls), unavailable: null }, fileRefusal: null };
   }
 
   private compare(
@@ -1931,7 +2043,9 @@ export class DocumentService {
 
   applyDivergence(documentId: string, versionId: string, key: string): { divergences: DivergenceReport; issues: Issue[] } {
     this.s.tx(() => {
-      const report = this.divergences(documentId, versionId);
+      const { report, fileRefusal } = this.divergenceReport(documentId, versionId);
+      // Version altérée ou illisible : refus explicite, jamais « écart introuvable » (aucune valeur n'en est reportée).
+      if (fileRefusal) throw fileRefusal;
       const d = report.divergences.find((x) => x.key === key);
       if (!d) throw new PosError('NOT_FOUND', 'Cet écart n’existe plus (données ou document déjà alignés).', { key });
       if (!d.applicable) throw new PosError('VALIDATION', d.notApplicableReason ?? 'Cette valeur ne peut pas être reportée.');
