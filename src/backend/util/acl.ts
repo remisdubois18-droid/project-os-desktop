@@ -27,6 +27,17 @@
  * autre poste, les SID ne correspondent plus à un compte local : l'ouverture échoue en « accès
  * refusé » (expliqué, `workspace/fs-failure.ts`) — voulu, la réparation appartient à l'utilisateur.
  *
+ * Relecture de la DACL **réelle** après la pose (recette Windows hébergée du 2026-10-15) : sur ce poste
+ * (compte administrateur RID 500) le groupe Administrateurs (`BA`) est resté attribué avec `(OI)(CI)F` à côté
+ * du compte et de SYSTEM, contre la décision ci-dessus. L'origine exacte n'est pas établie — attribution
+ * **explicite** préexistante (`/inheritance:r` ne retire que les ACE héritées, `/grant:r` ne remplace que les
+ * principaux nommés) ou héritage converti en explicite — et le résultat ne doit pas en dépendre. La DACL est
+ * donc relue (`icacls /save`, SDDL, indépendante de la langue du poste) : toute attribution à un autre
+ * principal que le compte courant et SYSTEM est retirée (`/remove`, propagé par NTFS à la descendance), puis
+ * la DACL est relue une seconde fois. Un reliquat qui résiste est un **échec dit** (`failed`), pas un
+ * durcissement annoncé ; si la relecture elle-même est impossible, la pose reste rendue `applied` (aucun
+ * échec inventé).
+ *
  * Échec `icacls` : jamais silencieux — statut rendu à l'appelant, qui l'inscrit au journal de
  * l'espace (`security.acl.*`) ou l'affiche `[securite]` sur la console du poste ; l'ouverture et la
  * création continuent (un partage réseau où l'utilisateur ne peut réécrire les DACL ne doit pas
@@ -34,7 +45,9 @@
  * `icacls` ne s'y applique pas, la protection retombe à l'emplacement du dossier.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, parse, resolve } from 'node:path';
 
 /** SID universel du compte SYSTEM (`AUTORITE NT\Système`), indépendant de la langue du poste. */
@@ -208,6 +221,135 @@ function writeAclMarker(directory: string, sid: string): void {
   }
 }
 
+/* ------------------------------------------------------------------ DACL réelle (relecture, conformité) */
+
+/** Attribution `(type;drapeaux;droits;;;principal)` d'une DACL en SDDL. */
+export interface DaclEntry {
+  type: string;
+  flags: string;
+  rights: string;
+  /** Alias SDDL (`SY`, `BA`, `LA`…) ou SID littéral, tel que Windows l'écrit. */
+  trustee: string;
+}
+
+export interface ParsedDacl {
+  /** Héritage bloqué (`P` dans les drapeaux de contrôle : `D:PAI(…)`). */
+  protected: boolean;
+  entries: DaclEntry[];
+}
+
+/** Début d'une ACE : ses six premiers champs (une condition éventuelle, après le principal, est ignorée). */
+const ACE_START = /\((\w+);([^;()]*);([^;()]*);[^;()]*;[^;()]*;([^;()]*)(?=[;)])/g;
+
+/** Lit la partie `D:` d'une SDDL (celle que rend `icacls /save`). Pure, jamais d'exception. */
+export function parseDacl(sddl: string): ParsedDacl {
+  const start = sddl.indexOf('D:');
+  if (start < 0) return { protected: false, entries: [] };
+  let body = sddl.slice(start + 2);
+  const sacl = body.indexOf('S:');
+  if (sacl >= 0) body = body.slice(0, sacl);
+  const controls = /^[A-Z]*/.exec(body)?.[0] ?? '';
+  const entries: DaclEntry[] = [];
+  for (const m of body.matchAll(ACE_START)) entries.push({ type: m[1]!, flags: m[2]!, rights: m[3]!, trustee: m[4]! });
+  return { protected: controls.includes('P'), entries };
+}
+
+/**
+ * Alias SDDL **universels** (identiques sur tous les postes, norme SDDL) → SID : de quoi désigner à `icacls`
+ * un principal que la SDDL nomme par son alias. `SY` (SYSTEM) en est absent : il est conservé, jamais retiré.
+ * Les alias relatifs au poste ou au domaine (`LA`, `LG`, `DA`…) n'ont pas de SID fixe : non listés.
+ */
+const SDDL_ALIAS_SIDS: Readonly<Record<string, string>> = {
+  AC: 'S-1-15-2-1', // Tous les packages d'application
+  AN: 'S-1-5-7', // Ouverture de session anonyme
+  AU: 'S-1-5-11', // Utilisateurs authentifiés
+  BA: 'S-1-5-32-544', // Administrateurs
+  BG: 'S-1-5-32-546', // Invités
+  BO: 'S-1-5-32-551', // Opérateurs de sauvegarde
+  BU: 'S-1-5-32-545', // Utilisateurs
+  CG: 'S-1-3-1', // Groupe créateur
+  CO: 'S-1-3-0', // Propriétaire créateur
+  ED: 'S-1-5-9', // Contrôleurs de domaine d'entreprise
+  IU: 'S-1-5-4', // Interactif
+  LS: 'S-1-5-19', // Service local
+  MU: 'S-1-5-32-558', // Utilisateurs de l'analyseur de performances
+  NO: 'S-1-5-32-556', // Opérateurs de configuration réseau
+  NS: 'S-1-5-20', // Service réseau
+  NU: 'S-1-5-2', // Réseau
+  OW: 'S-1-3-4', // Droits du propriétaire
+  PO: 'S-1-5-32-550', // Opérateurs d'impression
+  PS: 'S-1-5-10', // Soi-même
+  PU: 'S-1-5-32-547', // Utilisateurs avec pouvoir
+  RC: 'S-1-5-12', // Code restreint
+  RD: 'S-1-5-32-555', // Utilisateurs du Bureau à distance
+  RE: 'S-1-5-32-552', // Réplicateurs
+  RU: 'S-1-5-32-554', // Accès compatible pré-Windows 2000
+  SO: 'S-1-5-32-549', // Opérateurs de serveur
+  SU: 'S-1-5-6', // Ouverture de session de service
+  WD: 'S-1-1-0', // Tout le monde
+};
+
+/**
+ * Alias SDDL d'un **compte** (et non d'un groupe) relatif au poste : `LA` = administrateur local (RID 500),
+ * `LG` = invité local (RID 501). Windows écrit `LA` à la place du SID complet quand le compte courant est
+ * le compte administrateur intégré — cas du poste hébergé de recette, où la comparaison de chaînes des
+ * essais cherchait `S-1-5-21-…-500` et ne le trouvait pas.
+ */
+const RELATIVE_ACCOUNT_RIDS: Readonly<Record<string, string>> = { LA: '500', LG: '501' };
+
+/** SID désigné par un principal de SDDL ; `null` si l'alias est relatif au poste ou au domaine (non résoluble ici). */
+export function trusteeSid(trustee: string): string | null {
+  if (isWellFormedSid(trustee)) return trustee;
+  return SDDL_ALIAS_SIDS[trustee.toUpperCase()] ?? null;
+}
+
+/**
+ * Vrai si le principal de la SDDL désigne le compte courant : son SID littéral, ou l'alias `LA`/`LG` quand
+ * le SID du compte est celui d'un compte de RID 500/501. Limite consignée : pour un compte de **domaine** de
+ * RID 500, `LA` (l'administrateur local, autre compte) serait pris pour lui ; une telle ACE explicite ne
+ * peut venir que d'un tiers, et ce compte local n'a de toute façon pas les droits du compte courant.
+ */
+export function isCurrentUserTrustee(trustee: string, userSid: string): boolean {
+  const t = trustee.toUpperCase();
+  const u = userSid.toUpperCase();
+  if (t === u) return true;
+  const rid = RELATIVE_ACCOUNT_RIDS[t];
+  return rid !== undefined && u.startsWith('S-1-5-21-') && u.endsWith(`-${rid}`);
+}
+
+/**
+ * Principaux de la DACL autres que le compte courant et SYSTEM, dans l'ordre de la SDDL, sans doublon :
+ * ce que le durcissement (« compte courant + SYSTEM, seulement ») ne doit jamais laisser.
+ */
+export function foreignTrustees(entries: readonly DaclEntry[], userSid: string): string[] {
+  const out: string[] = [];
+  for (const { trustee } of entries) {
+    if (trustee.toUpperCase() === 'SY' || trustee === SYSTEM_SID || isCurrentUserTrustee(trustee, userSid)) continue;
+    if (!out.includes(trustee)) out.push(trustee);
+  }
+  return out;
+}
+
+/** DACL réelle d'un chemin, lue par `icacls /save` (UTF-16LE, ligne 2 = SDDL) ; `null` si la lecture échoue. */
+function readDacl(path: string): ParsedDacl | null {
+  const out = join(tmpdir(), `pos-acl-save-${randomBytes(6).toString('hex')}.txt`);
+  try {
+    const r = spawnSync(systemTool('icacls.exe'), [path, '/save', out], { encoding: 'utf8', timeout: 30_000, windowsHide: true });
+    if (r.error || r.status !== 0) return null;
+    const lines = readFileSync(out, 'utf16le').replace(/^\uFEFF/, '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length > 0);
+    const sddl = lines[1] ?? '';
+    return sddl.includes('D:') ? parseDacl(sddl) : null;
+  } catch {
+    return null;
+  } finally {
+    try {
+      rmSync(out, { force: true });
+    } catch {
+      /* temporaire resté : sans conséquence */
+    }
+  }
+}
+
 /* ------------------------------------------------------------------ exécution d'icacls */
 
 /** Chemins dont un statut a déjà été rendu dans ce processus (`repeat` au second passage). */
@@ -224,13 +366,48 @@ function report(path: string, status: AclStatus): AclStatus {
 /**
  * `icacls` « utilisateur courant + SYSTEM seulement » sur un dossier (attributions héritables
  * `(OI)(CI)` : la descendance présente est normalisée par propagation, les enfants futurs héritent)
- * ou un fichier (`F`). Jamais d'exception.
+ * ou un fichier (`F`), puis relecture de la DACL réelle et retrait de tout autre principal. Jamais d'exception.
  */
 function runIcacls(path: string, sid: string, dir: boolean): AclStatus {
   const grant = dir ? `${sid}:(OI)(CI)F` : `${sid}:F`;
   const grantSystem = dir ? `${SYSTEM_SID}:(OI)(CI)F` : `${SYSTEM_SID}:F`;
+  const applied = icacls([path, '/inheritance:r', '/grant:r', `*${grant}`, `*${grantSystem}`]);
+  return applied.kind === 'applied' ? retireForeignTrustees(path, sid) : applied;
+}
+
+/**
+ * Relit la DACL posée et retire toute attribution à un autre principal que le compte courant et SYSTEM
+ * (voir l'en-tête : `/inheritance:r` + `/grant:r` ne l'assurent pas à eux seuls), puis relit pour confirmer.
+ * Rend `applied` si la DACL est conforme ou si elle n'a pas pu être relue (état inconnu, pas d'échec inventé) ;
+ * `failed` si un principal étranger ne peut pas être retiré ou subsiste.
+ */
+function retireForeignTrustees(path: string, sid: string): AclStatus {
+  const before = readDacl(path);
+  if (!before) return { kind: 'applied' };
+  const foreign = foreignTrustees(before.entries, sid);
+  if (foreign.length === 0) return { kind: 'applied' };
+  for (const trustee of foreign) {
+    const other = trusteeSid(trustee);
+    // Jamais le compte courant ni SYSTEM (une table erronée ne doit pas pouvoir les retirer) ; alias relatif au
+    // poste ou au domaine : pas de SID à désigner à icacls.
+    if (!other || other.toUpperCase() === sid.toUpperCase() || other === SYSTEM_SID) {
+      return { kind: 'failed', reason: `l’accès reste ouvert à « ${trustee} », qui ne peut pas être retiré automatiquement` };
+    }
+    const removed = icacls([path, '/remove', `*${other}`]);
+    if (removed.kind !== 'applied') return removed;
+  }
+  const after = readDacl(path);
+  if (!after) return { kind: 'applied' };
+  const left = foreignTrustees(after.entries, sid);
+  return left.length === 0
+    ? { kind: 'applied' }
+    : { kind: 'failed', reason: `l’accès reste ouvert à d’autres comptes que le compte courant et SYSTEM (${left.join(', ')})` };
+}
+
+/** Une commande `icacls` (System32, chemin absolu) : statut lisible, jamais d'exception. */
+function icacls(args: string[]): AclStatus {
   try {
-    const r = spawnSync(systemTool('icacls.exe'), [path, '/inheritance:r', '/grant:r', `*${grant}`, `*${grantSystem}`], {
+    const r = spawnSync(systemTool('icacls.exe'), args, {
       encoding: 'utf8',
       timeout: 60_000,
       windowsHide: true,
