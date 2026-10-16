@@ -1,8 +1,9 @@
 /** Outils de test : application backend réelle sur un dossier temporaire. */
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BackendApp, type BackendAppOptions } from '../../src/backend/app/backend-app';
+import { removeTreeSync } from '../../src/backend/util/files';
 
 export interface TestEnv {
   root: string;
@@ -35,7 +36,17 @@ export function testEnv(): TestEnv {
     },
     cleanup() {
       for (const a of apps) a.dispose();
-      rmSync(root, { recursive: true, force: true, maxRetries: 3 });
+      // Pas de rmSync : sous le Node d'Electron (Windows, rejeu de la recette), il refuse les fichiers en lecture seule
+      // que l'espace contient (magasin, versions). Reprises bornées pour un verrou passager (antivirus, indexation).
+      for (let attempt = 1; ; attempt++) {
+        try {
+          removeTreeSync(root);
+          break;
+        } catch (e) {
+          if (attempt >= 4) throw e;
+          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100 * attempt);
+        }
+      }
     },
   };
 }
