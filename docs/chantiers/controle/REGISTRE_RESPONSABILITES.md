@@ -350,7 +350,7 @@ coordination seule (un commit par chantier) :
   (branche d'attente en échec seulement), `tests/integration/windows-extension-qualification.test.ts` ; `port-pr13-excel`
   (**fonction nouvelle** `FMT.recette-excel-vm`, COORD : outillage de la recette Excel/XLSB sur la machine virtuelle
   Windows 11, décision 12B, jamais annoncé comme qualifié) — `scripts/qualification/formats/**`, `tests/formats-excel/**`
-  ou leur équivalent Vitest. PR #10 : à fermer (dépassé) ; PR #12 : portage après `preuve-odb` (mêmes fichiers).
+  ou leur équivalent Vitest. PR #10 : fermée le 2026-10-16 (dépassée, commentaire de motifs sur la PR, branche conservée) ; PR #12 : portage après `preuve-odb` (mêmes fichiers).
 
 ## Chevauchements connus
 
