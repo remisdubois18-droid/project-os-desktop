@@ -58,6 +58,18 @@ export function heldPointLock(directory: string, now = Date.now()): PointLock | 
 }
 
 /**
+ * Verrou écrit par le processus `pid` (le point que ce poste a lancé), quels que soient son âge et la vie du
+ * processus : sert à retenir son nonce. `heldPointLock` le rendait nul quand le point avait mis plus de `STALE_MS` à
+ * annoncer son écoute sans rafraîchir le verrou (recette Windows 38973630195 : démarrage lent, battement retenu par le
+ * travail synchrone du démarrage — déduit des durées, non mesuré) ; le nonce n'était alors pas retenu et, après un
+ * arrêt brutal, un pid réattribué faisait paraître le point en marche (MC11-O-7).
+ */
+export function ownPointLock(directory: string, pid: number): PointLock | null {
+  const r = readLock(directory);
+  return r && r.lock.pid === pid ? r.lock : null;
+}
+
+/**
  * Écrit un fichier neuf, jamais à travers un lien placé à sa place (MC11-O-6) : l'entrée existante (fichier ou lien)
  * est retirée, puis le fichier est créé en exclusivité (`wx`, droits 600).
  */

@@ -19,7 +19,7 @@ import { LOCAL_TESTED_LABEL } from '../../../core/providers/status';
 import type { BackendApp } from '../../app/backend-app';
 import type { WorkspaceSession } from '../../workspace/session';
 import { assertPointStopped, backupPointDirectory, restorePointDirectory } from '../../point-admin/archive';
-import { heldPointLock, POINT_LOCK, POINT_STOP, requestPointStop } from '../../point-admin/lock';
+import { heldPointLock, ownPointLock, POINT_LOCK, POINT_STOP, requestPointStop } from '../../point-admin/lock';
 import { ACL_MARKER_FILE, aclJournalAction, aclStatusMessage, hardenDirectory } from '../../util/acl';
 import { isWithinDirectory, refuseInsideDirectory } from '../../util/paths';
 import { checkCertificatePair } from '../../point-admin/certificate';
@@ -426,7 +426,9 @@ export class HostingService {
     processes.set(row.id, running);
     lastErrors.delete(row.id);
     proc.onUnexpectedExit = (e) => {
-      if (running.nonce) deadNonces.set(row.id, running.nonce);
+      // Nonce retenu au démarrage, sinon relu dans le verrou écrit par ce processus (jamais celui d'un autre).
+      const nonce = running.nonce ?? (proc.pid !== null ? ownPointLock(row.directory, proc.pid)?.nonce : undefined);
+      if (nonce) deadNonces.set(row.id, nonce);
       lastErrors.set(row.id, clean(e.signal || !e.message ? `Le point s’est arrêté de façon inattendue (${e.signal ?? `code ${e.code ?? '?'}`}).` : `Le point s’est arrêté : ${e.message}`));
       processes.delete(row.id);
     };
@@ -441,7 +443,9 @@ export class HostingService {
         ...(row.certificate_path && row.key_path ? { certificatePath: row.certificate_path, keyPath: row.key_path } : {}),
       });
       running.state = 'running';
-      running.nonce = heldPointLock(row.directory)?.nonce;
+      // Verrou de CE processus, quel que soit son âge (`ownPointLock`) : un démarrage lent sous Windows le laissait
+      // paraître périmé à l'annonce de l'écoute, et le nonce n'était pas retenu (recette Windows 38973630195).
+      running.nonce = proc.pid !== null ? ownPointLock(row.directory, proc.pid)?.nonce : undefined;
       deadNonces.delete(row.id);
       if (row.port !== port) {
         // Adresse stable : le port choisi au premier démarrage est retenu.
