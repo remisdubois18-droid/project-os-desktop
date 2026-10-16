@@ -69,3 +69,21 @@ publié n'a pas été réécrit.
   le service de l'état réduit au point ; N contenus verrouillés coûtent N × 1,4 s.
 - `LOCKED` classe encore EPERM, EACCES et ENOTEMPTY comme verrous (nécessaire pour les vrais verrous Windows) : un dossier
   choisi qui paraît vide peut encore afficher le message « antivirus » (hypothèse d'un effacement en attente, non vérifiée).
+
+## Empreintes des documents (chantiers docs-sha-cache `fdfaf4bc` et docs-sha-suite)
+
+Même famille de constat Windows (métadonnées NTFS qui ne distinguent pas une modification de même taille dans le même
+pas d'horloge, mécanisme établi par élimination) : toute **décision** relit les octets (version créée par « Relire »,
+conservation avant génération ou import, archivage, contrôle d'un modèle, ouverture, aperçu, export, divergences) ;
+l'**affichage** et le **relevé d'un projet au retour dans l'application** admettent une identité réutilisable (appareil,
+nœud, taille, dates de modification et de changement, mémorisée seulement si les deux dates précèdent la lecture de
+10 s). Une modification que cette identité ne distingue pas (dates remises à dessein) n'est que différée.
+
+- Comportement précisé : l'archivage d'un document dont la copie de travail diffère de sa dernière version enregistre
+  d'abord cette copie comme version « hors application » (la règle existait ; elle ne dépend plus d'une empreinte
+  mémorisée). Sur un document validé, cette version apparaît « à examiner » sur le document archivé.
+- Coût mesuré (Linux, disque en mémoire) : relecture complète ≈ 60 ms par copie de 20 Mo ; sur un partage réseau, en
+  proportion du débit (hypothèse).
+- Points ouverts : une copie présente mais illisible s'affiche « supprimée » faute d'état `unreadable` dans le contrat
+  `WorkingCopyStatus` (changement de contrat, COORD) ; l'archivage d'une copie OneNote modifiée la fige sans la relever
+  (la génération, elle, la refuse) ; la clôture et la validation ne relèvent pas les copies de travail.
