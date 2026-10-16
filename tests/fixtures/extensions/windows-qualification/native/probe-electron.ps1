@@ -41,6 +41,30 @@ foreach ($name in @('electron.exe', 'resources\default_app.asar', 'icudtl.dat', 
   $path = Join-Path $Runtime $name
   Say ('runtime ' + $name + ' ' + $(if (Test-Path -LiteralPath $path) { (Get-Item -LiteralPath $path).Length } else { 'absent' }))
 }
+# Chemin long et liste des dossiers parents (piste du profil administrateur non listable), puis création de fenêtres
+# (piste du bureau) : deux causes possibles de l'arrêt immédiat d'Electron en mode normal, départagées ici.
+try {
+  Add-Type -Namespace X4 -Name Paths -MemberDefinition @'
+[DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)] public static extern uint GetLongPathNameW(string shortPath,System.Text.StringBuilder longPath,uint size);
+[DllImport("user32.dll",CharSet=CharSet.Unicode,SetLastError=true)] public static extern IntPtr CreateWindowExW(int exStyle,string className,string windowName,int style,int x,int y,int width,int height,IntPtr parent,IntPtr menu,IntPtr instance,IntPtr param);
+[DllImport("user32.dll")] public static extern bool DestroyWindow(IntPtr window);
+'@
+  $buffer = New-Object System.Text.StringBuilder 1024
+  $length = [X4.Paths]::GetLongPathNameW((Join-Path $Runtime 'electron.exe'), $buffer, 1024)
+  Say ('longpath ok=' + ($length -gt 0) + ' error=' + [Runtime.InteropServices.Marshal]::GetLastWin32Error())
+  $folder = $Runtime
+  while ($folder) {
+    $listed = $false; try { $null = @([IO.Directory]::EnumerateFileSystemEntries($folder) | Select-Object -First 1); $listed = $true } catch { }
+    Say ('list depth=' + ($folder.Split('\').Count - 1) + ' ok=' + $listed)
+    $parent = Split-Path -Parent $folder; if ($parent -eq $folder) { break }; $folder = $parent
+  }
+  foreach ($variant in @(@{ Name='window'; Parent=[IntPtr]::Zero }, @{ Name='message-window'; Parent=[IntPtr]::new(-3) })) {
+    $window = [X4.Paths]::CreateWindowExW(0, 'STATIC', 'x4', 0, 0, 0, 10, 10, $variant.Parent, [IntPtr]::Zero, [IntPtr]::Zero, [IntPtr]::Zero)
+    $lastError = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
+    Say ('createwindow ' + $variant.Name + ' ok=' + ($window -ne [IntPtr]::Zero) + ' error=' + $lastError)
+    if ($window -ne [IntPtr]::Zero) { $null = [X4.Paths]::DestroyWindow($window) }
+  }
+} catch { Say ('paths-window unavailable ' + $_.Exception.GetType().Name) }
 foreach ($name in @('main.cjs', 'config.json')) {
   $path = Join-Path $InputDirectory $name
   $readable = $false; try { $stream = [IO.File]::OpenRead($path); $stream.Dispose(); $readable = $true } catch { }
