@@ -6,17 +6,19 @@
  * écriture, maître par champ, conflit tranché, modification concurrente sur le serveur jamais écrasée (ETag), pannes
  * (erreur, délai, injoignable, redirection, accès refusé) → rien d'écrit, cause lisible, reprise ; version précédente
  * conservée ; agenda ICS publié ; politique d'écriture (RC-04) : application sans confirmation dans le périmètre
- * accordé, opérations sensibles renvoyées à la confirmation.
+ * accordé, opérations sensibles renvoyées à la confirmation ; connexion gardée ouverte coupée par le serveur : lecture
+ * reprise une fois, écriture jamais renvoyée, premier échange jamais repris.
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { ConnectorAnalysis, SpreadsheetConfig, SyncChoices } from '../../src/core/contracts/api/connectors';
 import { CSV_BOM, csvLines, readCsvCell } from '../../src/core/domain/csv';
 import { dateStyles, decodeBytes, readSheet as readXlsxSheet, readTable, sharedStrings, workbookSheets } from '../../src/core/imports';
 import { ZipReader } from '../../src/backend/util/zip';
 import { decryptPayload } from '../../src/backend/modules/backup/crypto';
+import { remoteGet, type RemoteSnapshot } from '../../src/backend/modules/connectors/remote';
 import { startSimulatedWebdav, type SimulatedWebdav } from '../helpers/simulated/webdav-server';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -612,4 +614,100 @@ describe('mission 2 : correctifs courts (R3-K, R2-M)', () => {
       expect((await app.call('connectors.get', { id: c.id })).hasSecret).toBe(true);
     }
   });
+});
+
+describe('connexion gardée ouverte coupée par le serveur (recette Windows 38948936384)', () => {
+  /** Serveurs propres à ces essais, fermés à la fin seulement : leurs ports restent pris (aucune origine réutilisée). */
+  const extra: SimulatedWebdav[] = [];
+  afterAll(async () => {
+    for (const s of extra) await s.close();
+  });
+  // Codes d'une coupure avant toute réponse, ceux que la lecture reprend (`remote.ts`). Un autre code sous un autre
+  // système ferait échouer ces essais en le nommant (diagnostic fermé : un code système, aucune valeur du poste).
+  const CUT = /injoignable \((ECONNRESET|EPIPE|UND_ERR_SOCKET)\)/;
+
+  it('lecture sur une connexion réutilisée coupée avant toute réponse : une seule reprise, analyse juste, rien d’écrit', async () => {
+    await action('Recenser les besoins');
+    let c = await connect();
+    c = await app.call('connectors.setPolicy', { id: c.id, rev: c.rev, policy: { mode: 'policy', toProject: true, toFile: true, createItems: false } });
+    // Échange abouti : la connexion reste ouverte (keep-alive), la lecture suivante la réutilise.
+    expect((await app.call('connectors.testRemote', { id: c.id })).ok).toBe(true);
+    dav.log.length = 0;
+    dav.set({ failNext: { GET: 'reset' } });
+    const r = await app.call('connectors.run', { id: c.id });
+    expect(r.analysis.problems).toEqual([]);
+    expect(r.applied).toBe(false);
+    expect(r.reasons.join(' ')).toMatch(/premier envoi de données hors du poste/);
+    // La lecture coupée (sur la connexion réutilisée), puis sa reprise unique.
+    expect(dav.log.map((l) => l.method)).toEqual(['GET', 'GET']);
+    expect(dav.log[0]!.reused).toBe(true);
+    expect(writes()).toBe(0);
+  });
+
+  it('écriture coupée de la même façon : jamais renvoyée, échec dit et tracé, rien d’écrit ; reprise par la personne', async () => {
+    await action('Recenser les besoins');
+    const c = await connect();
+    const a = await analyse(c.id);
+    const itemsBefore = await app.call('items.list', { projectId });
+    dav.log.length = 0;
+    dav.set({ failNext: { PUT: 'reset' } });
+    await expect(apply(c.id, a)).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(CUT) });
+    expect(dav.log.filter((l) => l.method === 'PUT')).toHaveLength(1);
+    expect(dav.files.has(PATH)).toBe(false);
+    expect(await app.call('items.list', { projectId })).toEqual(itemsBefore);
+    expect((await app.call('connectors.syncs', { connectionId: c.id }))[0]).toMatchObject({ outcome: 'failed', fileOutcome: 'intact' });
+    expect((await apply(c.id, await analyse(c.id))).outcome).toBe('applied');
+  });
+
+  it('premier échange avec un serveur, coupé : jamais repris, cause dite', async () => {
+    const fresh = await startSimulatedWebdav({ failNext: { PROPFIND: 'reset' } });
+    extra.push(fresh);
+    const c = await app.call('connectors.create', { projectId, kind: 'spreadsheet', label: 'Neuf', remote: { kind: 'webdav', url: `${fresh.url}${PATH}`, auth: 'none' }, spreadsheet: CONFIG });
+    const t = await app.call('connectors.testRemote', { id: c.id });
+    expect(t.ok).toBe(false);
+    expect(t.error).toMatch(CUT);
+    expect(fresh.log.map((l) => [l.method, l.reused])).toEqual([['PROPFIND', false]]);
+  });
+
+  it('course réelle : processus occupé au-delà de la fermeture d’une connexion inactive par le serveur, lecture reprise une fois', async () => {
+    // Le serveur ferme une connexion inactive après 300 ms (il en annonce 60 s) ; le processus est occupé par un
+    // travail synchrone (base, `icacls` sous Windows…) jusqu'après cette fermeture, puis lit aussitôt : la requête part
+    // sur la connexion gardée et le serveur la ferme sans l'avoir lue (RST). Le point de départ de la lecture (après
+    // une réponse, un délai ou `setImmediate`) décide, selon la version de undici, si la requête part avant la fermeture.
+    const busy = (ms: number) => {
+      const end = Date.now() + ms;
+      while (Date.now() < end) {
+        /* travail synchrone : la boucle d'événements ne tourne pas */
+      }
+    };
+    const starts: [string, () => Promise<void>][] = [
+      ['après une réponse', async () => undefined],
+      ['après un délai', () => new Promise<void>((r) => setTimeout(r, 1))],
+      ['après setImmediate', () => new Promise<void>((r) => setImmediate(r))],
+    ];
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const resumed: string[] = [];
+    try {
+      for (const [label, start] of starts) {
+        const srv = await startSimulatedWebdav({ idleCloseMs: 300 });
+        extra.push(srv);
+        srv.put(PATH, 'Référence;Titre\n');
+        const remote = { kind: 'webdav' as const, url: `${srv.url}${PATH}`, auth: 'none' as const };
+        const calls = () => fetchSpy.mock.calls.filter(([u]) => String(u).startsWith(srv.url)).length;
+        await remoteGet(remote, null);
+        await start();
+        busy(srv.idleDeadlineMs! + 200);
+        const before = calls();
+        const got: RemoteSnapshot | Error = await remoteGet(remote, null).catch((e: Error) => e);
+        expect(got instanceof Error ? got.message : null, label).toBeNull();
+        expect((got as RemoteSnapshot).bytes, label).toEqual(srv.files.get(PATH));
+        expect(calls() - before, label).toBeLessThanOrEqual(2);
+        if (calls() - before === 2) resumed.push(label);
+      }
+    } finally {
+      fetchSpy.mockRestore();
+    }
+    // La course a bien eu lieu au moins une fois : sinon l'essai ne prouverait rien.
+    expect(resumed.length, 'aucune course reproduite').toBeGreaterThan(0);
+  }, 30_000);
 });

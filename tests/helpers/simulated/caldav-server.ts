@@ -140,6 +140,11 @@ export async function startSimulatedCaldav(initial: Partial<CaldavOptions> = {})
     res.end();
   });
 
+  // Aucune fermeture d'une connexion inactive par le serveur simulé (comme `webdav-server.ts` et `assistant-server.ts`) :
+  // il partage la boucle d'événements du client ; retenue par un travail synchrone au-delà du délai par défaut (5 s, plus
+  // 1 s de marge), sa minuterie en retard fermait la connexion juste après que le client y avait écrit sa requête
+  // (recette Windows 38948936384, côté WebDAV) — une fermeture qu'un vrai serveur ne produit pas ainsi.
+  server.keepAliveTimeout = 0;
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   return {
