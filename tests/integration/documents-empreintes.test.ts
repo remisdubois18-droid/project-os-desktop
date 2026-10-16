@@ -9,20 +9,30 @@
  * version altérée ouverte et prévisualisée, modèle altéré prévisualisé, modification de la copie de travail ni signalée
  * ni relevée, puis écrasée par une génération ou un import sans être conservée.
  *
- * Après correctif : tout usage relit les octets ; seule la mémoire d'affichage (fiche, liste, relevé au retour dans
- * l'application) ressert une empreinte, sous l'identité complète du fichier et jamais pour un fichier qui vient de
- * changer. Le pas d'horloge NTFS (identité inchangée malgré l'altération) est simulé en boîte blanche.
+ * Après correctif : tout usage relit les octets ; seule la mémoire d'affichage ressert une empreinte, sous l'identité
+ * complète du fichier et jamais pour un fichier qui vient de changer. Le pas d'horloge NTFS (identité inchangée malgré
+ * l'altération) est simulé en boîte blanche.
+ *
+ * Suites de la relecture « docs-sha-cache » (2026-10-16) : le relevé des modifications hors application (« Relire »
+ * d'un document, relevé d'un projet au retour dans l'application, relevé OneNote) décide de créer une version ; il
+ * s'appuyait sur la mémoire et relit désormais les octets, comme l'archivage, qui enregistre d'abord une modification
+ * non relevée. La mémoire ne sert plus qu'à l'affichage (fiche, liste, recherche). Essais rouges avant correctif (sept,
+ * vérifiés) : « Relire », relevé d'un projet, relevé OneNote et archivage sous empreinte mémorisée périmée ; archivage
+ * sans mémoire (aucun relevé avant le gel) ; divergences (version relue sans contrôle : valeur altérée reportée dans les
+ * données de référence) ; copie de travail recréée depuis une version altérée. Les essais du modèle et de l'import
+ * d'une version sous empreinte périmée, verts avant comme après, tuent les mutations `reuse` restées sans essai
+ * (contrôle du modèle, conservation avant import). Copie présente mais illisible : `documents-copie-illisible.test.ts`.
  */
-import { chmodSync, closeSync, openSync, readFileSync, statSync, utimesSync, writeSync } from 'node:fs';
-import { join } from 'node:path';
+import { chmodSync, closeSync, existsSync, openSync, readFileSync, rmSync, statSync, utimesSync, writeSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { Binding, DocumentDetail } from '../../src/core/contracts/api/documents';
+import type { Binding, DocumentDetail, DocumentVersion } from '../../src/core/contracts/api/documents';
 import { DIGEST_REUSE, DocumentService, reusableStamp } from '../../src/backend/modules/documents/service';
 import { sha256 } from '../../src/backend/util/hash';
 import type { WorkspaceSession } from '../../src/backend/workspace/session';
 import { ZipReader, ZipWriter } from '../../src/backend/util/zip';
-import { writeDocx } from '../fixtures/documents/docx-builder';
+import { editDocx, setControlText, writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -208,12 +218,34 @@ describe('copie de travail modifiée sur place, même taille et même date (UC-2
     expect(after.versions[1]!.sha256).toBe(sha256(edited));
     expect(after.versions[2]!.sha256).toBe(sha256(readFileSync(other)));
   });
+
+  it('archivage : la modification est enregistrée comme version avant le gel du document', async () => {
+    const { d, edited } = await editedWorkingCopy();
+    const archived = await app.call('documents.setArchived', { documentId: d.item.id, archived: true });
+    expect(archived.archived).toBe(true);
+    expect(archived.versions.map((v) => [v.version, v.source, v.sha256])).toEqual([
+      [1, 'imported', sha256(readFileSync(source))],
+      [2, 'external', sha256(edited)],
+    ]);
+    const actions = (await app.call('history.list', { entityId: d.item.id })).map((h) => h.action);
+    expect(actions.slice(0, 2)).toEqual(['documents.archived', 'documents.external_change']);
+  });
 });
+
+/** Service des documents de l'espace ouvert : même instance, donc même mémoire, que les appels de l'API. */
+function service(): DocumentService {
+  const session = (app as unknown as { session: WorkspaceSession }).session;
+  return session.service('documents', (s) => new DocumentService(s));
+}
 
 /** Empreintes mémorisées du service de l'espace ouvert (boîte blanche : seul moyen de simuler sous Linux un pas NTFS). */
 function memory(): Map<string, { stamp: string; sha: string }> {
-  const session = (app as unknown as { session: WorkspaceSession }).session;
-  return (session.service('documents', (s) => new DocumentService(s)) as unknown as { digests: Map<string, { stamp: string; sha: string }> }).digests;
+  return (service() as unknown as { digests: Map<string, { stamp: string; sha: string }> }).digests;
+}
+
+/** Mémorise pour `path` l'empreinte `sha` sous son identité actuelle : ce qu'un poste NTFS garderait d'avant l'altération. */
+function remember(path: string, sha: string): void {
+  memory().set(path, { stamp: identity(path), sha });
 }
 
 /** Identité actuelle d'un fichier, telle que la mémoire d'affichage la relève (dates quelconques admises). */
@@ -259,8 +291,23 @@ describe('mémoire d’affichage des empreintes', () => {
     expect((await app.call('documents.syncExternal', { projectId })).map((r) => r.version)).toEqual([2]);
   });
 
-  it('identité inchangée malgré l’altération (pas d’horloge NTFS simulé) : l’affichage peut être périmé, jamais un usage ni un remplacement', async () => {
-    const t = await publishedTemplate();
+  it('copie revenue au contenu de la dernière version : aucune version créée, même si la mémoire la disait modifiée', async () => {
+    const d = await importedDocument();
+    memory().set(d.workingPath!, { stamp: identity(d.workingPath!), sha: sha256('autre contenu') });
+    expect((await app.call('documents.get', { documentId: d.item.id })).workingCopy).toBe('modified');
+    expect(await app.call('documents.syncExternal', { projectId })).toEqual([]);
+    expect((await app.call('documents.get', { documentId: d.item.id })).versions).toHaveLength(1);
+  });
+});
+
+/**
+ * Empreinte mémorisée périmée : identité inchangée malgré l'altération (pas d'horloge NTFS simulé ; sous Windows, dates
+ * remises à dessein ou mises à jour différées, hypothèse). Seul l'affichage peut se tromper ; toute décision relit les
+ * octets. Chaque essai remet l'empreinte périmée avant l'appel qu'il juge : une relecture corrige la mémoire.
+ */
+describe('empreinte mémorisée périmée (pas d’horloge NTFS simulé) : seul l’affichage se trompe, jamais une décision', () => {
+  /** Version 1 et copie de travail altérées sur place, de même taille et même date ; la mémoire garde leurs empreintes d'avant. */
+  async function staleDocument(): Promise<{ d: DocumentDetail; v1: DocumentVersion; edited: Buffer }> {
     const d = await importedDocument();
     const v1 = d.versions[0]!;
     const edited = sameSizeVariant(source, 'Responsable : ', 'RESPONSABLE : ');
@@ -268,31 +315,169 @@ describe('mémoire d’affichage des empreintes', () => {
     freeze(d.workingPath!);
     rewriteInPlace(v1.absolutePath, sameSizeVariant(source, 'Objectif : ', 'OBJECTIF : '));
     rewriteInPlace(d.workingPath!, edited);
-    // Empreintes d'avant l'altération, sous l'identité actuelle : ce qu'un poste NTFS garderait si l'écriture était
-    // tombée dans le pas d'horloge de la lecture précédente.
-    memory().set(v1.absolutePath, { stamp: identity(v1.absolutePath), sha: v1.sha256 });
-    memory().set(d.workingPath!, { stamp: identity(d.workingPath!), sha: v1.sha256 });
+    remember(v1.absolutePath, v1.sha256);
+    remember(d.workingPath!, v1.sha256);
+    // Affichage seul (fiche, liste) : l'empreinte mémorisée est resservie, périmée — limite admise.
     const shown = await app.call('documents.get', { documentId: d.item.id });
     expect([shown.versions[0]!.intact, shown.workingCopy]).toEqual([true, 'unchanged']);
-    expect(await app.call('documents.syncExternal', { projectId })).toEqual([]);
-    // Tout usage relit les octets.
-    await expect(app.call('documents.pathToOpen', { documentId: d.item.id, versionId: v1.id })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID' });
-    await expect(app.call('documents.previewFile', { documentId: d.item.id, versionId: v1.id })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID' });
-    // Remplacement de la copie de travail : la modification est conservée d'abord, sur ses octets relus.
-    const g = await app.call('documents.generate', { projectId, templateId: t.id, documentId: d.item.id });
-    expect(g.document.versions.map((v) => [v.version, v.source, v.sha256])).toEqual([
-      [1, 'imported', v1.sha256],
-      [2, 'external', sha256(edited)],
-      [3, 'generated', g.version.sha256],
-    ]);
+    expect((await app.call('documents.list', { projectId }))[0]!.workingCopy).toBe('unchanged');
+    return { d, v1, edited };
+  }
+
+  /** Versions 1 et 2 attendues : la copie modifiée conservée comme version « hors application ». */
+  const keptAsVersion2 = (v1: DocumentVersion, edited: Buffer) => [
+    [1, 'imported', v1.sha256],
+    [2, 'external', sha256(edited)],
+  ];
+  const versionsOf = (d: DocumentDetail) => d.versions.map((v) => [v.version, v.source, v.sha256]);
+
+  it('« Relire » un document (syncExternal) : la modification est enregistrée', async () => {
+    const { d, v1, edited } = await staleDocument();
+    expect(await app.call('documents.syncExternal', { documentId: d.item.id })).toEqual([{ documentId: d.item.id, ref: d.item.ref, version: 2 }]);
+    const after = await app.call('documents.get', { documentId: d.item.id });
+    expect(versionsOf(after)).toEqual(keptAsVersion2(v1, edited));
+    expect(after.workingCopy).toBe('unchanged');
   });
 
-  it('copie revenue au contenu de la dernière version : aucune version créée, même si la mémoire la disait modifiée', async () => {
-    const d = await importedDocument();
-    memory().set(d.workingPath!, { stamp: identity(d.workingPath!), sha: sha256('autre contenu') });
-    expect((await app.call('documents.get', { documentId: d.item.id })).workingCopy).toBe('modified');
+  it('relevé d’un projet au retour dans l’application (syncExternal) : identité réutilisable admise, modification réelle relevée ; « Relire » relit toujours', async () => {
+    // Mémoire périmée injectée (identité de l'état altéré, dates de changement comprises) : état que la règle des 10 s
+    // ne laisse pas se former (une écriture après la mémorisation avance la date de changement). Le relevé d'un projet,
+    // qui ne relit que les copies dont l'identité a bougé (coût au retour dans l'application), la passe — différé
+    // seulement : « Relire » relit les octets et l'enregistre.
+    const { d, v1, edited } = await staleDocument();
     expect(await app.call('documents.syncExternal', { projectId })).toEqual([]);
-    expect((await app.call('documents.get', { documentId: d.item.id })).versions).toHaveLength(1);
+    expect(await app.call('documents.syncExternal', { documentId: d.item.id })).toEqual([{ documentId: d.item.id, ref: d.item.ref, version: 2 }]);
+    expect(versionsOf(await app.call('documents.get', { documentId: d.item.id }))).toEqual(keptAsVersion2(v1, edited));
+  });
+
+  it('relevé d’un projet : une modification réelle après une mémoire valide (date de changement avancée) est enregistrée', async () => {
+    const d = await importedDocument();
+    const v1 = d.versions[0]!;
+    // Mémoire valide : identité relevée sur la copie intacte (date de modification figée).
+    freeze(d.workingPath!);
+    remember(d.workingPath!, v1.sha256);
+    // Modification réelle de même taille, date de modification remise à l'identique (comme un éditeur qui préserve la
+    // date) : la date de changement, elle, avance (utimes ne la règle pas) — l'identité diffère, la copie est relue.
+    const edited = sameSizeVariant(source, 'Responsable : ', 'RESPONSABLE : ');
+    await settle();
+    rewriteInPlace(d.workingPath!, edited);
+    expect(await app.call('documents.syncExternal', { projectId })).toEqual([{ documentId: d.item.id, ref: d.item.ref, version: 2 }]);
+    expect(versionsOf(await app.call('documents.get', { documentId: d.item.id }))).toEqual(keptAsVersion2(v1, edited));
+  });
+
+  it('archivage : la modification est enregistrée avant le gel', async () => {
+    const { d, v1, edited } = await staleDocument();
+    const archived = await app.call('documents.setArchived', { documentId: d.item.id, archived: true });
+    expect(archived.archived).toBe(true);
+    expect(versionsOf(archived)).toEqual(keptAsVersion2(v1, edited));
+  });
+
+  it('ouverture et aperçu d’une version : octets relus, version altérée refusée', async () => {
+    const { d, v1 } = await staleDocument();
+    await expect(app.call('documents.pathToOpen', { documentId: d.item.id, versionId: v1.id })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID' });
+    remember(v1.absolutePath, v1.sha256);
+    await expect(app.call('documents.previewFile', { documentId: d.item.id, versionId: v1.id })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID' });
+  });
+
+  it('génération : la modification est conservée avant que la copie soit remplacée', async () => {
+    const t = await publishedTemplate();
+    const { d, v1, edited } = await staleDocument();
+    const g = await app.call('documents.generate', { projectId, templateId: t.id, documentId: d.item.id });
+    expect(versionsOf(g.document)).toEqual([...keptAsVersion2(v1, edited), [3, 'generated', g.version.sha256]]);
+  });
+
+  it('import d’une version : la modification est conservée avant que la copie soit remplacée', async () => {
+    const { d, v1, edited } = await staleDocument();
+    const other = join(env.root, 'autre.docx');
+    storedDocx(writeDocx(join(env.root, 'autre-base.docx'), undefined, 'Autre en-tête'), other);
+    const after = await app.call('documents.importVersion', { documentId: d.item.id, sourcePath: other });
+    expect(versionsOf(after)).toEqual([...keptAsVersion2(v1, edited), [3, 'imported', sha256(readFileSync(other))]]);
+    expect(sha256(readFileSync(after.workingPath!))).toBe(sha256(readFileSync(other)));
+  });
+
+  it('modèle altéré : contrôlé sur ses octets, ni aperçu, ni génération, ni export', async () => {
+    const templateSource = join(env.root, 'modele.docx');
+    storedDocx(writeDocx(join(env.root, 'modele-base.docx')), templateSource);
+    const t = await publishedTemplate(templateSource);
+    const tv = t.versions[0]!;
+    freeze(tv.absolutePath);
+    rewriteInPlace(tv.absolutePath, sameSizeVariant(templateSource, 'Objectif : ', 'OBJECTIF : '));
+    const altered = { code: 'WORKSPACE_INVALID', message: expect.stringContaining('modifié sur le disque') };
+    remember(tv.absolutePath, tv.sha256);
+    await expect(app.call('documents.previewTemplate', { versionId: tv.id })).rejects.toMatchObject(altered);
+    remember(tv.absolutePath, tv.sha256);
+    await expect(app.call('documents.generate', { projectId, templateId: t.id, title: 'Note' })).rejects.toMatchObject(altered);
+    remember(tv.absolutePath, tv.sha256);
+    await expect(app.call('documents.exportTemplateFile', { versionId: tv.id, targetPath: join(env.root, 'export.docx') })).rejects.toMatchObject(altered);
+    expect(existsSync(join(env.root, 'export.docx'))).toBe(false);
+    expect(await app.call('documents.list', { projectId })).toEqual([]);
+  });
+
+  it('copie OneNote (oneExternalSnapshot) : relevée sur ses octets relus', () => {
+    const one = join(env.root, 'carnet.one');
+    const first = Buffer.from('premiers octets');
+    const next = Buffer.from('PREMIERS octets');
+    const svc = service();
+    const doc = svc.importFile(
+      { projectId, typeKey: 'note', title: 'Carnet', sourcePath: one },
+      { bytes: first, sha256: sha256(first), sourceName: basename(one), text: 'Page 1\npremiers octets', note: 'Octets fictifs : stockage seulement, aucun parseur.' },
+    );
+    const working = doc.workingPath!;
+    freeze(working);
+    rewriteInPlace(working, next);
+    remember(working, sha256(first));
+    expect(svc.get(doc.item.id).workingCopy).toBe('unchanged');
+    remember(working, sha256(first));
+    const snapshot = svc.oneExternalSnapshot(doc.item.id);
+    expect(snapshot?.source.sha256).toBe(sha256(next));
+    expect(snapshot?.previousVersionId).toBe(doc.versions[0]!.id);
+  });
+});
+
+describe('divergences : valeurs relues dans une version contrôlée (UC-28)', () => {
+  it('version altérée : ni comparée ni reportée dans les données de référence, même sous empreinte mémorisée', async () => {
+    const t = await publishedTemplate();
+    const g = await app.call('documents.generate', { projectId, templateId: t.id, title: 'Note' });
+    const documentId = g.document.item.id;
+    const v1 = g.version;
+    expect((await app.call('documents.divergences', { documentId })).unavailable).toBeNull();
+    // Valeur changée dans le fichier de la version figée, hors application.
+    chmodSync(v1.absolutePath, 0o644);
+    editDocx(v1.absolutePath, (x, name) => (name === 'word/document.xml' ? setControlText(x, 'pos:objectif', 'Valeur glissée hors application') : x));
+    chmodSync(v1.absolutePath, 0o444);
+    const refused = expect.stringContaining('altéré');
+    expect(await app.call('documents.divergences', { documentId, versionId: v1.id })).toMatchObject({ version: 1, divergences: [], unavailable: refused });
+    await expect(app.call('documents.applyDivergence', { documentId, versionId: v1.id, key: 'objectif' })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID', message: refused });
+    // Même verdict sous l'empreinte mémorisée d'avant l'altération : la relecture d'une version ne s'y fie pas.
+    remember(v1.absolutePath, v1.sha256);
+    expect((await app.call('documents.divergences', { documentId, versionId: v1.id })).unavailable).toEqual(refused);
+    remember(v1.absolutePath, v1.sha256);
+    await expect(app.call('documents.applyDivergence', { documentId, versionId: v1.id, key: 'objectif' })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID' });
+    expect((await app.call('projects.get', { id: projectId })).project.fields.objectif).toBe('Moderniser l’intranet');
+    expect((await app.call('history.list', { entityId: documentId })).map((h) => h.action)).not.toContain('documents.divergence_applied');
+  });
+});
+
+describe('copie de travail absente, recréée depuis la dernière version (UC-26)', () => {
+  it('jamais depuis une version altérée ou absente ; depuis une version intacte, octets contrôlés', async () => {
+    const d = await importedDocument();
+    const v1 = d.versions[0]!;
+    const original = readFileSync(v1.absolutePath);
+    rmSync(d.workingPath!);
+    freeze(v1.absolutePath);
+    rewriteInPlace(v1.absolutePath, sameSizeVariant(source, 'Objectif : ', 'OBJECTIF : '));
+    remember(v1.absolutePath, v1.sha256);
+    await expect(app.call('documents.pathToOpen', { documentId: d.item.id })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID', message: expect.stringContaining('altéré') });
+    expect(existsSync(d.workingPath!)).toBe(false);
+    // Version rétablie : copie recréée, mêmes octets que la version.
+    rewriteInPlace(v1.absolutePath, original);
+    expect(await app.call('documents.pathToOpen', { documentId: d.item.id })).toEqual({ path: d.workingPath, readOnly: false });
+    expect(sha256(readFileSync(d.workingPath!))).toBe(v1.sha256);
+    // Version absente : signalée, rien n'est écrit.
+    rmSync(d.workingPath!);
+    rmSync(v1.absolutePath);
+    await expect(app.call('documents.pathToOpen', { documentId: d.item.id })).rejects.toMatchObject({ code: 'NOT_FOUND', message: expect.stringContaining('introuvable') });
+    expect(existsSync(d.workingPath!)).toBe(false);
   });
 });
 
