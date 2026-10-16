@@ -101,7 +101,21 @@ export function spawnPlan(exe: string, args: readonly string[], platform: NodeJS
   return { file: exe, args: [...args], options: { windowsHide: true, detached: platform !== 'win32', windowsVerbatimArguments: false } };
 }
 
-/** Lance un programme et arrête son arbre au délai ou au dépassement des sorties. */
+/**
+ * Lance un programme et arrête son arbre au délai ou au dépassement des sorties.
+ *
+ * `env` explicite : hors Windows, le fils reçoit exactement ces variables. **Sous Windows, `env: {}` n'est pas un
+ * environnement vide** : libuv (`src/win/process.c`, `make_program_env`, lu dans la version 1.52.1) y ajoute, pour
+ * chacune de ces onze variables absente de l'environnement fourni, la valeur du parent : PATH, TEMP, USERPROFILE,
+ * USERNAME, USERDOMAIN, HOMEDRIVE, HOMEPATH, LOGONSERVER, SYSTEMDRIVE, SYSTEMROOT, WINDIR. Établi par la lecture de ce
+ * code et par l'échec de l'essai sous windows-2022 (2026-10-15 : sortie du fils, qui imprimait notamment son `PATH`,
+ * tronquée à 1 024 octets) ; la liste exacte reçue par un fils n'a pas été relevée sous Windows. Node n'offre
+ * pas d'option pour l'empêcher. D'après le même code (comparaison par nom, sans casse ni valeur), une variable fournie
+ * avec une valeur vide (`PATH: ''`) n'est pas recopiée — non essayé, et cela changerait le comportement du fils
+ * (winsock échoue sans SYSTEMROOT et certaines API lisent TEMP, d'après le commentaire de libuv) : à ne faire que sur
+ * décision et après essai sous Windows. Le confinement d'un
+ * fils ne doit donc pas reposer sur l'absence de ces variables.
+ */
 export function runExternal(
   options: ExternalProcessOptions,
   port: ExternalProcessPort = { platform: process.platform, env: process.env, spawn },

@@ -286,7 +286,7 @@ describe('contenu gardé pendant le déverrouillage (décision 4C, scrypt N = 2^
 
   /**
    * Le contenu gardé est validé par les **octets** du fichier, jamais par ses métadonnées. Sous NTFS, la date de
-   * modification n'avance que par pas de l'horloge système (grossier, de l'ordre de la dizaine de ms) : un fichier
+   * modification avance probablement par pas de l'horloge système (grossier ; mécanisme établi par élimination, non mesuré) : un fichier
    * altéré sur place, de même taille, dans le même pas que l'écriture ou le déverrouillage précédent, garde appareil,
    * nœud, taille et date. Constat du poste Windows hébergé (essai de fuzz POSVAULT (e)) : `set` sur un coffre corrompu réussissait en
    * silence. L'horloge grossière est reproduite ici en figeant la date à la main (`utimes`), donc sur tout système.

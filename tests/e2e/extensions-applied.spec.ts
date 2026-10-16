@@ -156,31 +156,74 @@ test('activité : écritures appliquées sans confirmation signalées ; rien pou
   // étroit que la colonne figée « Début » (93 px) et le compte rendu (346 px) réunis ; en butée du défilement, cette
   // colonne recouvre le début de chaque ligne de l'avertissement (sous Linux : 7,6 px de texte à 1 024 px, 58,8 px à
   // 960 px). Le recouvrement n'est donc exigé nul qu'à 100 % ; à 125 %, chaque partie reste atteignable par défilement.
+  // Écran du poste trop étroit pour une largeur (la relecture du correctif cite 1 366 × 768 à 150 %, recette UI-12) :
+  // cette largeur est sautée avec mention (`resize`) ; le contrôle à la taille du lancement, plus haut, reste fait.
+  // Constat sous Linux (xvfb sans gestionnaire de fenêtres, écran de 960 × 720) : l'ancienne attente « la largeur
+  // utile change » expirait dès 960 px, la fenêtre du lancement y étant déjà ramenée ; 1 024 px y est ensuite accordé
+  // au-delà de l'écran. Le saut lui-même n'a été éprouvé qu'en bornant la fenêtre par l'essai (copie temporaire).
   const url = page.url();
   const frame = page.locator('.table-wrap').filter({ has: activity });
-  const viewportWidth = () => (globalThis as unknown as { innerWidth: number }).innerWidth;
-  const resize = async (size: readonly [number, number], zoom: number) => {
-    const before = await page.evaluate(viewportWidth);
-    await app.evaluate(({ BrowserWindow }, [u, [w, h], z]) => {
+  /** Fenêtre principale (taille utile, cadre), zone de travail de son écran et largeur utile de la page (px CSS). */
+  const geometry = async () => {
+    const g = await app.evaluate(({ BrowserWindow, screen }, u) => {
+      const win = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL() === u)!;
+      const [cw, ch] = win.getContentSize(), [ow, oh] = win.getSize();
+      const area = screen.getDisplayMatching(win.getBounds()).workAreaSize;
+      return { content: [cw!, ch!] as const, frame: [ow! - cw!, oh! - ch!] as const, area: [area.width, area.height] as const };
+    }, url);
+    return { ...g, inner: await page.evaluate(() => (globalThis as unknown as { innerWidth: number }).innerWidth) };
+  };
+  /**
+   * Fenêtre de `width` px utiles au zoom `zoom` (hauteur 700 par défaut, que l'écran peut borner sans conséquence ici),
+   * puis attente de la nouvelle mise en page : largeur de la fenêtre et largeur utile de la page (≈ width / zoom). Rend
+   * `true` quand elle est obtenue. Une largeur que l'écran contient (zone de travail moins le cadre de la fenêtre) et
+   * qui n'est pas obtenue fait échouer l'essai en nommant l'étape. Une largeur plus grande que l'écran est quand même
+   * demandée (le système peut l'accorder) ; refusée, l'étape est sautée avec mention — annotation `largeur-non-eprouvee`
+   * et console — au lieu d'un délai opaque : c'est l'écran qui borne la fenêtre, pas l'application (`required` : jamais
+   * sautée).
+   */
+  const resize = async (label: string, width: number, zoom: number, opts: { height?: number; required?: boolean } = {}): Promise<boolean> => {
+    const start = await geometry();
+    const strict = opts.required === true || width + start.frame[0] <= start.area[0];
+    await app.evaluate(({ BrowserWindow }, [u, w, h, z]) => {
       const win = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL() === u)!;
       win.webContents.setZoomFactor(z);
       win.setContentSize(w, h);
-    }, [url, size, zoom] as const);
-    // Redimensionnement asynchrone : la mesure attend la nouvelle mise en page (chaque étape change la largeur utile ;
-    // un écran plus petit que la fenêtre demandée la borne, sans l'empêcher de changer).
-    await page.waitForFunction((w) => (globalThis as unknown as { innerWidth: number }).innerWidth !== w, before, { timeout: 10_000 });
+    }, [url, width, opts.height ?? 700, zoom] as const);
+    const deadline = Date.now() + (strict ? 10_000 : 3_000);
+    for (;;) {
+      const g = await geometry();
+      const seen = `fenêtre obtenue de ${g.content[0]} px utiles, page de ${g.inner} px (attendu ≈ ${Math.round(width / zoom)}), ` +
+        `zone de travail de l'écran ${g.area[0]}×${g.area[1]} px, cadre de la fenêtre ${g.frame[0]} px`;
+      if (Math.abs(g.content[0] - width) <= 1 && Math.abs(g.inner - width / zoom) <= 1) {
+        console.log(`[e2e] ${label} : ${seen}`);
+        return true;
+      }
+      if (Date.now() > deadline) {
+        if (strict) throw new Error(`${label} : la fenêtre n'a pas pris la largeur demandée en 10 s (${seen}).`);
+        // Largeur accordée mais page à la mauvaise largeur utile : ce n'est pas l'écran qui borne (zoom non appliqué, mise
+        // en page en retard) — échec nommé, jamais une étape sautée.
+        if (Math.abs(g.content[0] - width) <= 1) throw new Error(`${label} : largeur accordée mais page à ${g.inner} px au lieu de ≈ ${Math.round(width / zoom)} (zoom ${zoom}) (${seen}).`);
+        const why = `${label} non éprouvée : écran trop étroit pour cette largeur (${seen}).`;
+        test.info().annotations.push({ type: 'largeur-non-eprouvee', description: why });
+        console.warn(`[e2e] ${why}`);
+        return false;
+      }
+      await page.waitForTimeout(100);
+    }
   };
-  const initial = await app.evaluate(({ BrowserWindow }, u) => BrowserWindow.getAllWindows().find((x) => x.webContents.getURL() === u)!.getContentSize(), url);
+  const initial = (await geometry()).content;
   for (const [width, zoom] of [[960, 1], [1024, 1], [1024, 1.25]] as const) {
     const label = `fenêtre de ${width} px à ${zoom * 100} %`;
-    await resize([width, 700], zoom);
+    if (!(await resize(label, width, zoom))) continue;
     expect(await frame.evaluate((el) => el.scrollWidth > el.clientWidth), `${label} : défilement horizontal du tableau`).toBe(true);
     await centerInView(notice);
     await expect(notice, label).toBeInViewport({ ratio: 1 });
     expect(await unreachableScrollers(notice), label).toEqual([]);
     if (zoom === 1) expect(await coveredPoints(notice), label).toEqual([]);
   }
-  await resize([initial[0]!, initial[1]!], 1);
+  // Retour à la fenêtre du lancement, taille déjà accordée par le système : obligatoire.
+  await resize('retour à la fenêtre du lancement', initial[0], 1, { height: initial[1], required: true });
   // Le lien de la planifiée mène à l'onglet « Historique » du projet, où figure la modification.
   await planned.getByRole('button', { name: 'Voir l’historique du projet' }).click();
   await expect(page.getByRole('heading', { name: 'Projet appliqué' }).first()).toBeVisible();

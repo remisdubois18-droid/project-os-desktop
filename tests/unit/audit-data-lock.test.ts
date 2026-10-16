@@ -51,7 +51,8 @@ const hold = `
   process.stdin.resume();
 `;
 // Sémantique de rename sous Windows : libuv appelle MoveFileExW(MOVEFILE_REPLACE_EXISTING), qui laisse un répertoire
-// REMPLACER un fichier ordinaire là où POSIX répond ENOTDIR (constaté sur windows-2022, Node 24 / libuv 1.52). Émulée
+// REMPLACER un fichier ordinaire là où POSIX répond ENOTDIR (déduit du code de libuv 1.52 et des échecs observés sur
+// windows-2022, Node 24 ; le remplacement lui-même n'a pas été observé directement). Émulée
 // dans l'enfant : Linux exerce ainsi le contrôle explicite de lock.ts. (Un fichier ouvert n'est pas remplacé par Windows ;
 // l'émulation ne le reproduit pas et n'est donc pas utilisée pour le fichier tenu ouvert.)
 const windowsRename = `

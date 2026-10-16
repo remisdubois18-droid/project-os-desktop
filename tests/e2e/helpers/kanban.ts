@@ -3,13 +3,17 @@
  * de Chromium (`dragstart`, `dragover`, `drop`), sans événement simulé.
  *
  * Pourquoi ne pas appeler `locator.dragTo` : Playwright appuie sur le bouton, puis fait défiler la cible dans la
- * zone visible, *puis* déplace la souris. Quand la fenêtre est courte (écran hébergé de 1024×768 : la colonne cible
- * déborde du bas de la fenêtre), ce défilement se produit entre l'appui et le premier mouvement ; pour lancer le
- * glissement, Chromium refait le test de collision à la position d'appui, dans la mise en page défilée : il tombe
- * dans la colonne, sous la carte, et ne lance aucun glissement (ni `dragstart`, ni dépôt). Marge de la carte : la
- * moitié de sa hauteur (le pointeur est à son centre) ; une carte plus courte a moins de marge. Le même parcours
- * réussit dans une fenêtre haute (xvfb 1440×900) : la mise en page n'y bouge pas. Reproduit sous Linux : avec
- * `POS_E2E_WINDOW=1024x700` (voir `applyHostedDisplay`), `dragTo` échoue comme sous Windows ; ce module y réussit.
+ * zone visible, *puis* déplace la souris. Quand la fenêtre est courte et que la colonne cible déborde du bas, ce
+ * défilement se produit entre l'appui et le premier mouvement ; pour lancer le glissement, Chromium refait le test de
+ * collision à la position d'appui, dans la mise en page défilée : il tombe dans la colonne, sous la carte, et ne lance
+ * aucun glissement (ni `dragstart`, ni dépôt). Marge de la carte : la moitié de sa hauteur (le pointeur est à son
+ * centre) ; une carte plus courte a moins de marge. Relevé sous Linux lors du correctif (non remesuré depuis) : dans
+ * la fenêtre de 1280×813 px utiles (écran xvfb de 1440×900), le défilement n'est que de 5 px, le pointeur reste sur la
+ * carte et `dragTo` réussit ; à 1024×733, il est de 102 px et `dragTo` échoue. Avec `POS_E2E_WINDOW=1024x700` (voir
+ * `applyHostedDisplay`), `dragTo` échoue comme sous Windows ; ce module y réussit. **Hypothèse, non mesurée** : l'écran
+ * du poste Windows hébergé (1024×768 supposé) raccourcit ainsi la fenêtre ; seule la signature de l'échec Windows a été
+ * reproduite. La ligne `[e2e] glisser … fenêtre W×H px` imprimée à chaque glissement donnera la taille réelle au
+ * prochain passage.
  *
  * Ici, les deux points (carte, dépôt) sont calculés **avant** d'appuyer, vérifiés atteignables par la souris
  * (`elementFromPoint` : fenêtre, rognage du tableau, notification qui masquerait la cible) et tenus à distance des bords
@@ -67,8 +71,10 @@ interface Layout {
 const EDGE = 48;
 
 /**
- * Écran hébergé simulé : `POS_E2E_WINDOW=1024x700` fixe la taille utile (zone de la page, en px) de la fenêtre
- * principale ; sans cette variable, ne fait rien. À appeler après chaque `launch`.
+ * Écran court simulé (hypothèse de l'écran hébergé, voir l'en-tête) : `POS_E2E_WINDOW=1024x700` fixe la taille utile
+ * (zone de la page, en px) de la fenêtre principale ; sans cette variable, ne fait rien. À appeler après chaque
+ * `launch`. Honorée seulement par les parcours qui l'appellent (`tranche1.spec.ts`, `studio.spec.ts`) : sur le reste
+ * de la suite, la variable est sans effet.
  */
 export async function applyHostedDisplay(app: ElectronApplication): Promise<void> {
   const m = /^(\d{3,5})x(\d{3,5})$/.exec(process.env.POS_E2E_WINDOW ?? '');
@@ -160,8 +166,11 @@ async function settled(page: Page, ref: string, state: string): Promise<{ card: 
 
 /**
  * Glisse la carte `ref` jusqu'à la colonne `state` à la souris. Échoue si Chromium ne lance pas le glissement ou si
- * le dépôt n'atteint pas la colonne ; une seconde tentative est faite (et signalée dans le rapport) quand aucun
- * `dragstart` n'a été vu, rien n'ayant alors été déplacé. Un glissement lancé dont le dépôt échoue n'est jamais rejoué.
+ * le dépôt n'atteint pas la colonne. Quand aucun `dragstart` n'a été vu (rien n'a alors été déplacé), une seconde
+ * tentative est faite pour le diagnostic : hors Windows, un glissement qui ne démarre qu'au second geste fait échouer
+ * le parcours (défaut de l'application ou de l'essai, jamais une réussite) ; sous Windows seulement, il est toléré et
+ * tracé (annotation `dnd-seconde-tentative`, console), le glisser natif n'y ayant pas encore été éprouvé — tolérance
+ * de précaution, sans constat qui la prouve nécessaire. Un glissement lancé dont le dépôt échoue n'est jamais rejoué.
  */
 export async function dragCardToColumn(page: Page, ref: string, state: string): Promise<void> {
   // La carte et la colonne sont amenées dans la fenêtre *avant* l'appui (jamais de défilement pendant le glissement).
@@ -186,6 +195,9 @@ export async function dragCardToColumn(page: Page, ref: string, state: string): 
         throw new Error(`Glisser-déposer de ${ref} vers « ${state} » : le glissement a démarré mais le dépôt n'a pas atteint la colonne (dépôts vus : ${seen.drops.join(', ') || 'aucun'} ; ${where.text}).`);
       }
       if (attempt > 1) {
+        if (process.platform !== 'win32') {
+          throw new Error(`${report} Le glissement n'a démarré qu'au second geste : toléré sous Windows seulement, refusé ici.`);
+        }
         test.info().annotations.push({ type: 'dnd-seconde-tentative', description: report });
         console.warn(`[e2e] ${report}`);
       }
