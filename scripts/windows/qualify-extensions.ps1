@@ -105,7 +105,10 @@ public static class X4DisposableProcess {
 '@
 $runId = [Guid]::NewGuid().ToString('N')
 $accountName = 'posx4' + $runId.Substring(0,12)
-$root = Join-Path ([IO.Path]::GetTempPath()) ('project-os-win-x4-' + $runId)
+# Racine hors du profil de l'administrateur (2026-10-16) : sous %TEMP% de runneradmin (C:\Users\RUNNER~1\…), le compte
+# standard traverse les dossiers sans pouvoir les lister ; Electron en mode normal sortait alors aussitôt avec le code 1
+# (runs 38751264510 à 38753459215) alors que le mode Node réussissait. Hypothèse à confirmer par la sonde ci-dessous.
+$root = Join-Path ([IO.Path]::GetPathRoot([Environment]::SystemDirectory)) ('project-os-win-x4-' + $runId)
 $work = Join-Path $root 'work'
 $inputDir = Join-Path $root 'input'
 $runtime = Join-Path $root 'runtime'
