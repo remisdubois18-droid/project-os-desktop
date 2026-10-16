@@ -11,7 +11,7 @@
  * Toute écriture est transactionnelle et tracée dans l'historique (entités `document` et `document_template`).
  */
 import { createHash } from 'node:crypto';
-import { chmodSync, closeSync, existsSync, fstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, rmSync, statSync, unlinkSync, writeFileSync, type BigIntStats } from 'node:fs';
+import { chmodSync, closeSync, existsSync, fstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, statSync, unlinkSync, writeFileSync, type BigIntStats } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, extname, join } from 'node:path';
 import type {
@@ -64,7 +64,7 @@ import { portableFileName } from '../../../core/domain/archive-paths';
 import { newId } from '../../../core/domain/ids';
 import { findState, findType, findWorkflow, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
 import { copyExportFile, prepareExportTarget } from '../../util/export-target';
-import { makeWritable, writeFileAtomic } from '../../util/files';
+import { makeWritable, runInWorkDirectory, writeFileAtomic } from '../../util/files';
 import { sha256 } from '../../util/hash';
 import { READ_NONBLOCK, readBoundedFile } from '../../util/bounded-file';
 import { parseJson } from '../../util/json';
@@ -961,28 +961,42 @@ export class DocumentService {
    * `copyTemplate`). Destination par l'aide commune des exports (R-41, `util/export-target.ts`) : jamais dans l'espace,
    * remplacement seulement s'il est confirmé (`overwrite`), dossier existant ; copie préparée dans un dossier temporaire
    * privé du système, puis copie atomique vers la cible (aucun fichier voisin de la cible n'est touché).
+   *
+   * Dossier de travail retiré AVANT de rendre la main par le contrat commun (`runInWorkDirectory`), jamais par un
+   * `finally` qui lève (audit du 2026-10-16, B1) :
+   * - vérifié sous Linux (exécuté) : la copie « rien à retirer » d'une version publiée (0o444) en reprenait le mode
+   *   (`copyFileSync` de `package.ts`, désormais écrite comme un fichier neuf) ;
+   * - lu dans les sources, non exécuté sous Windows : le `rmSync` du processus principal (Node d'Electron, lié à libc++)
+   *   refuse en EPERM un fichier à l'attribut lecture seule ; déduit (non exécuté sous Windows) : l'export, **déjà
+   *   réussi**, était remplacé par cette erreur (création d'extension impossible, retrait des métadonnées coché par défaut).
+   * Retrait impossible : l'export réussi est rendu et le dossier resté est tracé au journal du poste (le résultat de
+   * l'API n'a pas de champ d'avertissement) ; un refus d'origine garde son code et ses détails, suivi de l'avertissement.
    */
   async exportTemplateFile(p: { versionId: string; targetPath: string; anonymize?: boolean | undefined; overwrite?: boolean | undefined }): Promise<{ path: string; removed: string[]; sha256: string; replaced: boolean }> {
     const v = this.versionRow(p.versionId);
     const t = this.templateRow(v.template_id);
     const source = this.templateFile(v);
     const target = prepareExportTarget(p.targetPath, { workspaceDir: this.s.info.directory, overwrite: p.overwrite, what: 'Le fichier du modèle exporté', example: 'C:\\Users\\vous\\Documents\\modele.docx' });
-    const dir = mkdtempSync(join(tmpdir(), 'project-os-modele-'));
-    try {
-      const temp = join(dir, basename(target.path));
-      let removed: string[] = [];
-      try {
-        if (p.anonymize) removed = adapterOf(t.format).anonymizedCopy(source, temp);
-        else writeFileSync(temp, readFileSync(source));
-      } catch (e) {
-        if (PosError.is(e)) throw e;
-        throw new PosError('INTERNAL', 'Le fichier du modèle n’a pas pu être écrit à cet emplacement.', { message: e instanceof Error ? e.message : String(e) });
-      }
-      const w = await copyExportFile(temp, target, 'Le fichier du modèle n’a pas pu être écrit à cet emplacement.');
-      return { path: w.path, removed, sha256: w.sha256, replaced: w.replaced };
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
+    const templateLeftover = (directory: string): string => `Le dossier de travail temporaire n’a pas pu être supprimé : il peut contenir une copie du modèle, supprimez-le (${directory}).`;
+    const { value, leftover } = await runInWorkDirectory(
+      mkdtempSync(join(tmpdir(), 'project-os-modele-')),
+      async (dir) => {
+        const temp = join(dir, basename(target.path));
+        let removed: string[] = [];
+        try {
+          if (p.anonymize) removed = adapterOf(t.format).anonymizedCopy(source, temp);
+          else writeFileSync(temp, readFileSync(source));
+        } catch (e) {
+          if (PosError.is(e)) throw e;
+          throw new PosError('INTERNAL', 'Le fichier du modèle n’a pas pu être écrit à cet emplacement.', { message: e instanceof Error ? e.message : String(e) });
+        }
+        const w = await copyExportFile(temp, target, 'Le fichier du modèle n’a pas pu être écrit à cet emplacement.');
+        return { path: w.path, removed, sha256: w.sha256, replaced: w.replaced };
+      },
+      templateLeftover,
+    );
+    if (leftover) console.warn(`[documents:nettoyage] Export du fichier du modèle « ${t.name} » réussi (${value.path}) : ${leftover}`);
+    return value;
   }
 
   /** Fichier d'une version de modèle, contrôlé avant tout usage par l'empreinte de ses octets relus. */

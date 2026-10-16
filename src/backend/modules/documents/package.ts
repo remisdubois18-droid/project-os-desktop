@@ -3,7 +3,7 @@
  * des parties. Commun à tous les adaptateurs du module Documents (lot FMT-1 : généralisé depuis l'adaptateur DOCX, sans
  * second moteur ZIP — CH-07). Chaque adaptateur fournit son libellé d'erreur et ses parties obligatoires.
  */
-import { copyFileSync, statSync } from 'node:fs';
+import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import type { TemplateRemark, UnreadablePart } from '../../../core/contracts/api/documents';
 import { PosError } from '../../../core/contracts/errors';
 import type { PackagePart } from '../../../core/documents/active-content';
@@ -390,7 +390,12 @@ export function anonymizedCopy(
     removed.push(...found.map((f) => `${f.label} : ${f.value}`));
     return { name: e.name, data: encodeXmlPart(part, d.encoding, d.bom) };
   });
-  if (removed.length === 0) copyFileSync(source, out);
+  // Rien à retirer : mêmes octets, relus puis écrits (fichier créé avec les droits par défaut), jamais par
+  // `copyFileSync`, qui reporte la protection de la source sur la copie (audit du 2026-10-16, B1) :
+  // - vérifié sous Linux (exécuté, `documents-readonly-real.test.ts`) : le mode 0o444 d'une version publiée était repris ;
+  // - hypothèse forte, non exécutée sous Windows : `CopyFileW` copie l'attribut lecture seule (documentation Win32), que
+  //   le `rmSync` du processus principal (Node d'Electron, lié à libc++) refuse de retirer (lu dans leurs sources).
+  if (removed.length === 0) writeFileSync(out, readFileSync(source));
   else write(out, cleaned);
   return [...new Set(removed)];
 }
