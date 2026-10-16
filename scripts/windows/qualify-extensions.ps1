@@ -232,7 +232,7 @@ try {
   $progressFile = Join-Path $work 'progress.txt'
   if (Test-Path $progressFile) {
     foreach ($line in (Get-Content -LiteralPath $progressFile -TotalCount 80)) {
-      [Console]::Out.WriteLine('[x4] child> ' + ([regex]::Replace([string]$line, '[^A-Za-z0-9_:./,/-]', '?')))
+      [Console]::Out.WriteLine('[x4] child> ' + ([regex]::Replace([string]$line, '[^A-Za-z0-9_:./,=-]', '?')))
     }
   } else { [Console]::Out.WriteLine('[x4] child> (aucun suivi : le fichier d''entrée n''a pas été exécuté)') }
   [Console]::Out.WriteLine('[x4] work> ' + ((Get-ChildItem -LiteralPath $work -Force | ForEach-Object { $_.Name + $(if ($_.PSIsContainer) { '/' } else { ':' + $_.Length }) } | Select-Object -First 30) -join ' '))

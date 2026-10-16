@@ -53,7 +53,16 @@ for (const c of nativeNotTested()) cases.set(c.id, c);
 // Preuves d'un cas non réussi recopiées au suivi : le schéma n'y admet que des nombres et des booléens sous des clés fermées.
 const record = (c: CaseResult) => {
   const parsed = caseSchema.parse(c); cases.set(c.id, parsed);
-  trace(`CASE:${c.id}:${c.outcome}:${c.code}${parsed.outcome === 'PASS' ? '' : `:${JSON.stringify(parsed.evidence)}`}`);
+  trace(`CASE:${c.id}:${c.outcome}:${c.code}`);
+  if (parsed.outcome === 'PASS') return;
+  // Une ligne de suivi est bornée à 160 caractères : preuves découpées en lignes `EVID:` (clé=valeur, valeurs fermées).
+  let line = '';
+  for (const [key, value] of Object.entries(parsed.evidence)) {
+    const item = `${key}=${typeof value === 'boolean' ? (value ? 1 : 0) : value}`;
+    if (line && `EVID:${c.id}:${line},${item}`.length > 150) { trace(`EVID:${c.id}:${line}`); line = ''; }
+    line = line ? `${line},${item}` : item;
+  }
+  if (line) trace(`EVID:${c.id}:${line}`);
 };
 app.whenReady().then(async () => {
   trace('READY');
