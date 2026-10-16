@@ -272,7 +272,8 @@ describe('réalignement face à un vrai verrou : reprises sans geler le fil (rel
     expect(existsSync(preparationDirOf(dir))).toBe(false);
     // Magasin : le contenu d'Alpha est là, en lecture seule. (Le contenu du projet perdu au cycle même est porté
     // par le report — `reportStationData`, comportement antérieur hors de cet essai — et retiré au réalignement suivant.)
-    expect(storeOf(dir)[sha(PIECES.alpha)]).toBe(0o400);
+    // Sous Windows, `stat` ne rend que l'attribut lecture seule : 0o444 (recette du 2026-10-16, run 38912913209).
+    expect(storeOf(dir)[sha(PIECES.alpha)]).toBe(process.platform === 'win32' ? 0o444 : 0o400);
   });
 });
 
