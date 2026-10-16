@@ -240,8 +240,9 @@ describe('XLSB real backend API and atomic publication', () => {
     const before = statSync(path);
     writeFileSync(path, replacement); utimesSync(path, fixedTime, fixedTime);
     expect(statSync(path).mtimeMs).toBe(before.mtimeMs); expect(statSync(path).size).toBe(before.size);
-    // DocumentService's size/mtime cache still reports intact: export must compare the recorded SHA independently.
-    expect((await app.call('documents.get', { documentId: document.item.id })).versions[0]!.intact).toBe(true);
+    // DocumentService no longer trusts size/mtime for a file changed seconds ago (docs-sha-cache): the version is shown
+    // altered; export must still compare the recorded SHA independently.
+    expect((await app.call('documents.get', { documentId: document.item.id })).versions[0]!.intact).toBe(false);
     const p = params(document.item.id); writeFileSync(p.targetPath, 'keep destination');
     await expect(app.call('documents.exportOfficeFile', { ...p, overwrite: true })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID' });
     expect(vi.mocked(xlsb.exportXlsbValues)).not.toHaveBeenCalled();
