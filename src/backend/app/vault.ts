@@ -176,10 +176,11 @@ function parseVaultPayload(text: string, path: string): VaultPayload {
  * le fichier existe — un coffre déclaré peut garder des secrets, le verrouillage se paie par l'erreur
  * dédiée `vaultLockedError` sur chaque opération (déverrouillage paresseux ; `SecretStore.available`,
  * contrat CH-87). Depuis `641c5bed` (décision 4C), le contenu déchiffré est gardé en mémoire tant que le coffre
- * est déverrouillé, avec l'empreinte SHA-256 des octets du fichier dont il vient : chaque accès relit le fichier
- * (quelques octets, sans dérivation) et compare l'empreinte ; un fichier modifié ailleurs, altéré sur place ou
- * remplacé est relu, seule l'écriture redérive, `lock()` oublie mot de passe et contenu. Un vidage de la mémoire du
- * processus déverrouillé révèle donc les secrets (comme il révélait déjà le mot de passe).
+ * est déverrouillé, avec l'empreinte SHA-256 des octets du fichier dont il vient : chaque accès relit le fichier en
+ * entier, sans dérivation (coût proportionnel à sa taille, voir `fileDigest`), et compare l'empreinte ; un fichier
+ * modifié ailleurs, altéré sur place ou remplacé est relu, seule l'écriture redérive, `lock()` oublie mot de passe et
+ * contenu. Un vidage de la mémoire du processus déverrouillé révèle donc les secrets (comme il révélait déjà le mot de
+ * passe).
  */
 export class AppVaultSecretStore implements SecretStore {
   private password: string | null = null;
@@ -190,9 +191,12 @@ export class AppVaultSecretStore implements SecretStore {
    * contenu gardé, les requêtes dépassaient leur délai. Le mot de passe est déjà en mémoire pendant le déverrouillage :
    * garder le contenu ne change pas ce qu'un accès à la mémoire révèle. Le contenu gardé n'est servi qu'après une
    * relecture du fichier dont l'empreinte est égale : jamais les métadonnées (nœud, taille, date), qui ne distinguent
-   * pas un fichier altéré sur place dans le même pas d'horloge, grossier sous NTFS (constat du poste Windows hébergé :
-   * l'altération passait inaperçue et `set` réécrivait le coffre corrompu). Tout fichier réécrit ailleurs (autre
-   * instance, copie, restauration, altération) a d'autres octets et est relu ; `lock()` oublie le contenu.
+   * pas un fichier altéré sur place dont la date n'a pas bougé. Constaté sur le poste Windows hébergé (windows-2022,
+   * 2026-10-15) : `set` sur un coffre altéré sur place ne levait aucune erreur (et, d'après le code, réécrivait le
+   * coffre). Mécanisme probable, établi par élimination et non mesuré sous Windows : nœud et taille sont constants par
+   * construction, seule la date pouvait coïncider — date NTFS au pas d'horloge, l'altération suivant l'écriture de
+   * quelques millisecondes ; reproduit sous Linux en figeant la date. Tout fichier réécrit ailleurs (autre instance,
+   * copie, restauration, altération) a d'autres octets et est relu ; `lock()` oublie le contenu.
    */
   private cache: { digest: string; payload: VaultPayload } | null = null;
   /** Horloge milliseconde de la temporisation (injectable en essai ; horloge réelle par défaut). */
@@ -301,7 +305,11 @@ export class AppVaultSecretStore implements SecretStore {
   /**
    * Empreinte SHA-256 des octets que le fichier a **maintenant** (relus à chaque appel) ; `null` quand ils ne peuvent
    * être relus : fichier absent, illisible, qui n'est pas un fichier ordinaire, trop gros ou modifié pendant la lecture.
-   * Le fichier d'un coffre est petit : cette relecture ne coûte rien à côté d'une dérivation scrypt.
+   * Coût à chaque accès proportionnel à la taille du fichier (lecture complète, SHA-256, une allocation de cette taille) :
+   * mesuré sous Linux (Node 22, tmpfs, 2026-10-16) à environ 0,04 ms pour un coffre de quelques Kio, 5 ms pour 1 Mio et
+   * 19 ms pour 3,9 Mo, près de la borne — contre environ 1 s par dérivation scrypt. Non mesuré sous Windows ni sur un
+   * dossier réseau. Hypothèse non essayée : sous Windows, un processus qui tient le fichier sans partage en lecture rend
+   * `null` ici, donc une relecture par `PosencReader` qui échoue aussi — une erreur, jamais le contenu gardé.
    */
   private fileDigest(): string | null {
     try {
@@ -314,6 +322,13 @@ export class AppVaultSecretStore implements SecretStore {
   /**
    * Lit et déchiffre le fichier, puis garde son contenu avec l'empreinte de ses octets. L'empreinte est relevée avant
    * et après la dérivation : un fichier modifié pendant la lecture n'est pas gardé (il serait relu à l'accès suivant).
+   * Limite connue, non fermée : l'empreinte vient d'une lecture distincte de celle que `PosencReader` déchiffre. Un
+   * remplacement « ABA » pendant la dérivation (autre coffre valide sous le même mot de passe, puis retour octet pour
+   * octet au fichier d'origine avant la seconde empreinte) ferait garder le contenu de l'autre coffre sous l'empreinte du
+   * premier ; il suppose un accès en écriture au fichier, et la validation par métadonnées d'avant avait la même
+   * fenêtre. La fermer demanderait de déchiffrer le tampon dont l'empreinte a été prise. Hors ce cas, la seconde
+   * empreinte est redondante avec le contrôle de l'accès suivant ; d'après la relecture indépendante du correctif, une
+   * mutation qui la retire passe les suites unitaires du coffre (aucun essai ne la couvre seule).
    */
   private loadPayload(password: string): VaultPayload {
     const digest = this.fileDigest();

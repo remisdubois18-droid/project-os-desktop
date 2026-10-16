@@ -206,6 +206,7 @@ test('méthode vierge : projet utilisable sans configuration (UC-04)', async () 
 test('Kanban : changer l’état d’une carte au clavier seul, sans glisser-déposer', async () => {
   const s = sandbox();
   let { app, page } = await launch(s);
+  await applyHostedDisplay(app);
   await page.getByLabel('Nom de l’espace').fill('Clavier');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Clavier'));
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
@@ -245,6 +246,7 @@ test('Kanban : changer l’état d’une carte au clavier seul, sans glisser-dé
   // 4. Persistance : après fermeture complète et relance, état et historique sont conservés.
   await app.close();
   ({ app, page } = await launch(s));
+  await applyHostedDisplay(app);
   await page.getByRole('button', { name: 'Projet clavier' }).first().click();
   await page.getByRole('tab', { name: 'Kanban' }).click();
   await expect(page.locator('.kanban-col[data-state="fait"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();

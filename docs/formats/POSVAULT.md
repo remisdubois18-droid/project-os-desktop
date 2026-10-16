@@ -53,10 +53,31 @@ passe). Le contenu déchiffré est un document JSON :
 Mot de passe faux, falsification ou troncature : **une seule erreur normalisée POSENC** (« Mot de
 passe incorrect ou fichier modifié/endommagé ») — pas d'oracle. Depuis `641c5bed` (décision 4C, scrypt
 N = 2^17 : environ 1 s par dérivation sous Electron), le **contenu déchiffré est gardé en mémoire tant que le
-coffre est déverrouillé**, avec l'identité du fichier (appareil, nœud, taille, date en nanosecondes) : un fichier
-modifié ailleurs est relu, seule l'écriture redérive, `vault.lock` oublie mot de passe et contenu. Un vidage de la
-mémoire du processus déverrouillé révèle donc les secrets, comme il révélait déjà le mot de passe. Écriture atomique
-et durable (temporaire + `fsync` + renommage, mode 0o600).
+coffre est déverrouillé**, avec l'**empreinte SHA-256 des octets du fichier** dont il vient (`919f0ac9`). Chaque
+accès (`get`, `set`, `delete`, `keys`) relit le fichier en entier, sans dérivation, et compare son empreinte ; les
+métadonnées (appareil, nœud, taille, date) ne servent jamais à valider le contenu gardé. Un fichier réécrit ailleurs,
+altéré sur place ou remplacé est donc relu (dérivation), seule l'écriture redérive sinon, `vault.lock` oublie mot de
+passe et contenu. Un vidage de la mémoire du processus déverrouillé révèle donc les secrets, comme il révélait déjà le
+mot de passe. Écriture atomique et durable (temporaire + `fsync` + renommage, mode 0o600).
+
+- **Pourquoi l'empreinte et non les métadonnées.** Constaté sur le poste Windows hébergé (windows-2022, 2026-10-15) :
+  `set` sur un coffre altéré sur place ne levait aucune erreur (essai « fuzz POSVAULT (e) ») ; d'après le code, il
+  réécrivait alors le coffre à partir du contenu gardé.
+  Mécanisme **probable, établi par élimination, non mesuré sous Windows** : appareil, nœud et taille sont constants
+  pour une altération sur place, seule la date de modification pouvait coïncider — date NTFS au pas d'horloge, quand
+  l'altération suit l'écriture de quelques millisecondes. Reproduit sous Linux en figeant la date (`utimesSync`).
+- **Coût** : proportionnel à la taille du fichier (lecture complète, SHA-256, une allocation de cette taille par
+  accès). Mesuré sous Linux (Node 22, tmpfs, 2026-10-16) : environ 0,04 ms par `get` pour un coffre de quelques Kio,
+  5 ms pour 1 Mio, 19 ms pour 3,9 Mo (près de la borne) — contre environ 1 s par dérivation. Non mesuré sous Windows ni
+  sur un dossier réseau, où chaque accès devient une ouverture et une lecture distantes.
+- **Limites connues** (point ouvert, non corrigé) : (1) au déverrouillage, l'empreinte vient d'une lecture **distincte**
+  de celle que la couche POSENC déchiffre ; un remplacement « ABA » pendant la dérivation (autre coffre valide sous le
+  même mot de passe, puis retour octet pour octet au fichier d'origine avant la seconde empreinte) ferait garder le
+  contenu de l'autre coffre sous l'empreinte du premier. Le scénario suppose un accès en écriture au fichier ; la
+  validation par métadonnées d'avant `919f0ac9` avait la même fenêtre. Fermeture possible : déchiffrer le tampon dont
+  l'empreinte a été prise. (2) Sous Windows, un processus qui tient le fichier sans partage en lecture (agent de
+  sauvegarde, client de synchronisation) fait échouer l'accès au lieu de servir le contenu gardé — hypothèse tirée du
+  code, non essayée sous Windows.
 
 ## Temporisation anti-force-brute (CH-95)
 
