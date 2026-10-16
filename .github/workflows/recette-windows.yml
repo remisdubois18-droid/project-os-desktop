@@ -167,21 +167,27 @@ jobs:
           # Microsoft) retire ces fichiers. Sonde témoin (codes fermés) sous `node` puis sous Electron, puis essais à vrais
           # fichiers en lecture seule (0o400, 0o444) rejoués sous Electron (ELECTRON_RUN_AS_NODE=1, processus fils compris).
           $electron = Join-Path $PWD 'node_modules\electron\dist\electron.exe'
-          node scripts/windows/sonde-rmsync-lecture-seule.mjs
+          $sondeNode = node scripts/windows/sonde-rmsync-lecture-seule.mjs
           $env:ELECTRON_RUN_AS_NODE = '1'
-          & $electron scripts/windows/sonde-rmsync-lecture-seule.mjs
+          $sondeElectron = & $electron scripts/windows/sonde-rmsync-lecture-seule.mjs
+          Write-Host $sondeNode; Write-Host $sondeElectron
           # Composant SheetJS (export XLSB) préparé comme à la construction ; épinglé par empreinte dans le script.
           node --input-type=module -e "import { prepareSheetjs } from './scripts/sheetjs/prepare.mjs'; prepareSheetjs('build/sheetjs');"
           $log = Join-Path $env:RUNNER_TEMP 'vitest-electron-lecture-seule.log'
           $files = @(
-            'tests/unit/files-remove-tree.test.ts', 'tests/unit/documents-xlsb-cleanup.test.ts', 'tests/integration/imports-access-cleanup.test.ts',
+            # Essais Access absents : sous ELECTRON_RUN_AS_NODE, `process.defaultApp` n'est pas posé et le produit se croit
+            # installé (composant cherché dans les ressources). Preuve réelle : lecteur Access disponible dans l'application
+            # installée (parcours de bout en bout du job « Installateur »).
+            'tests/unit/files-remove-tree.test.ts', 'tests/unit/documents-xlsb-cleanup.test.ts',
             'tests/integration/documents-readonly-real.test.ts', 'tests/integration/documents-readonly-cleanup.test.ts',
             'tests/integration/backup-restore-lecture-seule.test.ts', 'tests/integration/content-store-temporaires-lecture-seule.test.ts',
             'tests/unit/station-rm-lecture-seule-reel.test.ts', 'tests/unit/station-rm-lecture-seule.test.ts', 'tests/integration/sync-station-lecture-seule.test.ts',
-            'tests/integration/imports-access-leftover.test.ts', 'tests/integration/documents-xlsb-export-leftover.test.ts'
+            'tests/integration/documents-xlsb-export-leftover.test.ts'
           )
           cmd /c "`"$electron`" node_modules/vitest/vitest.mjs run $($files -join ' ') 2>&1" | Tee-Object -FilePath $log
           $code = $LASTEXITCODE
+          # Sonde rappelée en fin d'étape (le journal borné n'en garde que la fin).
+          Write-Host $sondeNode; Write-Host $sondeElectron
           Write-Host "[recette] vitest (Node d'Electron, retraits en lecture seule) exit=$code"
           exit $code
       - name: Failed tests (bounded extract)

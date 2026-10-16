@@ -127,6 +127,12 @@ function app(name: string): BackendApp {
   return env.makeApp({ settingsDir: join(root, `reglages-${name}`), defaultWorkspacesDir: join(root, 'espaces'), defaultUserName: name, secrets: new MemorySecretStore() });
 }
 
+/**
+ * Mode relevé d'un contenu du magasin rangé en lecture seule : 0o400 sous POSIX ; sous Windows, `stat` ne rend que
+ * l'attribut lecture seule, soit 0o444 (recette Windows du 2026-10-16, run 38900323237 : « expected 292 to be 256 »).
+ */
+const RO = process.platform === 'win32' ? 0o444 : 0o400;
+
 /** Magasin des contenus d'un espace : empreinte → droits (absent : `{}`). */
 function storeOf(dir: string): Record<string, number> {
   const contents = workspacePaths(dir).contents;
@@ -163,8 +169,8 @@ async function origin(opts: { beta: boolean; orphan: boolean }) {
     await a.call('meetings.removeAttachment', { id: removed.id });
   }
   const store = storeOf(join(root, 'espaces', 'A'));
-  expect(store[sha(PIECES.alpha)]).toBe(0o400);
-  if (opts.orphan) expect(store[sha(PIECES.orphan)]).toBe(0o400);
+  expect(store[sha(PIECES.alpha)]).toBe(RO);
+  if (opts.orphan) expect(store[sha(PIECES.orphan)]).toBe(RO);
   const camille = (await a.call('access.enableTeam', { confirm: true })).currentAccount!;
   const lou = await a.call('access.createAccount', { name: 'Lou' });
   const noor = await a.call('access.createAccount', { name: 'Noor' });
@@ -222,7 +228,7 @@ describe.each([
     await openPointWorkspace(p, join(root, 'point'), o.archive);
     expect(p.requireSession().info.directory).toBe(espace);
     const store = storeOf(espace);
-    expect(store).toEqual({ [sha(PIECES.alpha)]: 0o400, [sha(PIECES.beta)]: 0o400 });
+    expect(store).toEqual({ [sha(PIECES.alpha)]: RO, [sha(PIECES.beta)]: RO });
     expect(existsSync(preparationDirOf(espace))).toBe(false);
     expectNoReadOnlyFailure();
   });
@@ -233,11 +239,11 @@ describe.each([
     const p = app('Point');
     // Arrêt entre la restauration et la fin de la préparation : copie restaurée (contenus 0o400) laissée en place.
     await p.call('backup.restore', { path: o.archive, directory: preparationDirOf(espace) });
-    expect(storeOf(preparationDirOf(espace))[sha(PIECES.alpha)]).toBe(0o400);
+    expect(storeOf(preparationDirOf(espace))[sha(PIECES.alpha)]).toBe(RO);
     fault.libcxx = imitated;
     await openPointWorkspace(p, join(root, 'point'), o.archive);
     expect(existsSync(preparationDirOf(espace))).toBe(false);
-    expect(storeOf(espace)).toEqual({ [sha(PIECES.alpha)]: 0o400 });
+    expect(storeOf(espace)).toEqual({ [sha(PIECES.alpha)]: RO });
     expectNoReadOnlyFailure();
   });
 
@@ -245,14 +251,14 @@ describe.each([
     const o = await origin({ beta: true, orphan: false });
     fault.libcxx = imitated;
     const { p, pointDir, url, token } = await point(o);
-    expect(storeOf(join(pointDir, 'espace'))).toEqual({ [sha(PIECES.alpha)]: 0o400, [sha(PIECES.beta)]: 0o400 });
+    expect(storeOf(join(pointDir, 'espace'))).toEqual({ [sha(PIECES.alpha)]: RO, [sha(PIECES.beta)]: RO });
     // Lou (Alpha seul) rejoint : l'état réduit est fabriqué au point, dans une copie restaurée (contenus 0o400) d'où le
     // contenu de Beta, désigné par aucune ligne gardée, est retiré (`reduceToScope` → `pruneUndesignatedContents`).
     const b = app('Poste-de-Lou');
     const target = join(root, 'espaces', 'B');
     await b.call('sync.join', { url, profile: 'poste', token: await token(o.lou.id), directory: target });
     expect(b.requireSession().info.directory).toBe(target);
-    expect(storeOf(target)).toEqual({ [sha(PIECES.alpha)]: 0o400 });
+    expect(storeOf(target)).toEqual({ [sha(PIECES.alpha)]: RO });
     expect(b.requireSession().db.all<{ id: string }>('SELECT id FROM projects').map((r) => r.id)).toEqual([o.alpha]);
     expect(existsSync(preparationDirOf(target))).toBe(false);
     expect(p.requireSession().info.directory).toBe(join(pointDir, 'espace'));
@@ -266,7 +272,7 @@ describe.each([
     const target = join(root, 'espaces', 'B');
     const removed = await restoreWithoutStationData(b, o.archive, target, b.modules, 'join');
     expect(removed.contents).toBe(1);
-    expect(storeOf(target)).toEqual({ [sha(PIECES.alpha)]: 0o400 });
+    expect(storeOf(target)).toEqual({ [sha(PIECES.alpha)]: RO });
     expect(existsSync(preparationDirOf(target))).toBe(false);
     expectNoReadOnlyFailure();
   });
@@ -279,7 +285,7 @@ describe.each([
     const dir = join(root, 'espaces', 'B');
     await b.call('sync.join', { url, profile: 'poste', token: await token(o.noor.id), directory: dir });
     await b.call('access.selectAccount', { accountId: o.noor.id });
-    expect(storeOf(dir)).toEqual({ [sha(PIECES.alpha)]: 0o400 });
+    expect(storeOf(dir)).toEqual({ [sha(PIECES.alpha)]: RO });
     const projects = () => b.requireSession().db.all<{ id: string }>('SELECT id FROM projects ORDER BY id').map((r) => r.id);
     // 1er réalignement : Beta retirée à Noor. La copie mise de côté porte les contenus restaurés en 0o400.
     await o.a.call('access.unassign', { id: o.assignBeta.id });
@@ -298,7 +304,7 @@ describe.each([
     expect(projects()).toEqual([o.alpha, o.beta].sort());
     expect(existsSync(retiredDirOf(dir))).toBe(false);
     expect(existsSync(preparationDirOf(dir))).toBe(false);
-    expect(storeOf(dir)).toEqual({ [sha(PIECES.alpha)]: 0o400 });
+    expect(storeOf(dir)).toEqual({ [sha(PIECES.alpha)]: RO });
     expectNoReadOnlyFailure();
   });
 });
@@ -329,7 +335,7 @@ describe('vrai verrou (EBUSY imité) : message gardé, reprises gardées, prépa
     fault.lock.count = 0;
     const p = app('Point-2');
     await openPointWorkspace(p, join(root, 'point'), o.archive);
-    expect(storeOf(espace)).toEqual({ [sha(PIECES.alpha)]: 0o400 });
+    expect(storeOf(espace)).toEqual({ [sha(PIECES.alpha)]: RO });
     expect(existsSync(prep)).toBe(false);
   });
 
