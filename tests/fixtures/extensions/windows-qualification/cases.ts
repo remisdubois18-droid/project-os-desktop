@@ -25,6 +25,17 @@ type Grant = { permission: string; scope: AccessScope; hosts?: (string | { origi
 const WS = { kind: 'workspace' } as const;
 /** Issue d'une exécution en code fermé, pour les preuves jointes à un échec (aucun texte libre). */
 const outcomeCode = (o?: string): number => ({ completed: 1, failed: 2, stopped: 3, limit: 4, refused: 5, isolation_unavailable: 6 } as Record<string, number>)[o ?? ''] ?? 9;
+/** Classes fermées du message d'une exécution (aucun texte libre ne sort ; voir host.ts pour les messages). */
+function messageClasses(message: string | undefined): Record<string, boolean> {
+  const m = message ?? '';
+  const classes: Record<string, boolean> = {
+    msgProcessStopped: m.includes('processus isolé s’est arrêté'), msgCodeFailed: m.includes('code de l’extension a échoué'), msgHostFailed: m.includes('hôte isolé a échoué'),
+    msgFetch: /fetch/i.test(m), msgImport: /import/i.test(m), msgTypeError: m.includes('TypeError'), msgReferenceError: m.includes('ReferenceError'),
+    msgSecurity: /security|not allowed|denied|refus/i.test(m), msgFile: /file:/i.test(m),
+  };
+  for (const [key, reason] of [['reasonCrashed', 'crashed'], ['reasonKilled', 'killed'], ['reasonOom', 'oom'], ['reasonLaunchFailed', 'launch-failed'], ['reasonAbnormalExit', 'abnormal-exit'], ['reasonIntegrity', 'integrity-failure']] as const) classes[key] = m.includes(`(${reason})`);
+  return classes;
+}
 /** Joint des preuves fermées à l'échec d'une assertion (voir `scenario`). */
 function withEvidence(evidence: Record<string, number | boolean>, check: () => void): void {
   try { check(); } catch (error) { throw Object.assign(error as Error, { x4Evidence: evidence }); }
@@ -111,7 +122,7 @@ export async function runCases(root: string, input: string, record: (r: CaseResu
         evidence: { ...extra, ...(line ? { bundleLine: Number(line[1]) } : {}) } });
     }
     finally {
-      host!.onCall = null;
+      host!.onCall = null; host!.brokerDelayMs = 0;
       // Stop only runs created by this fixture, through the genuine host; no process-name kill.
       for (const observation of host?.observed ?? []) host?.stop(observation.request.runId, 'fin du cas de recette');
     }
@@ -192,7 +203,7 @@ export async function runCases(root: string, input: string, record: (r: CaseResu
       const r = await run(p.id);
       // Chaque tentative (fetch puis import, par fichier témoin) : true = refusée. Joint à l'échec pour savoir laquelle a abouti.
       const refused = Array.isArray(r.result) ? (r.result as unknown[]) : [];
-      const evidence: Record<string, number | boolean> = { outcome: outcomeCode(r.run.outcome), resultIsArray: Array.isArray(r.result), attempts: refused.length };
+      const evidence: Record<string, number | boolean> = { outcome: outcomeCode(r.run.outcome), resultIsArray: Array.isArray(r.result), attempts: refused.length, ...messageClasses(r.run.message) };
       refused.slice(0, 8).forEach((v, i) => { evidence[`${i % 2 === 0 ? 'fetch' : 'import'}${Math.floor(i / 2)}Refused`] = v === true; });
       try { assert.deepEqual(r.result, Array(paths.length * 2).fill(true)); }
       catch (error) { throw Object.assign(error as Error, { x4Evidence: evidence }); }
@@ -282,13 +293,22 @@ export async function runCases(root: string, input: string, record: (r: CaseResu
       chosen = null; assert.deepEqual((await run(p.id)).result, { ok: true, data: { chosen: false } }); chosen = paths[0]!;
     });
     await scenario('file_reparse', async () => {
+      // Règle du produit (broker.ts, readChosen) : le fichier choisi ne peut pas être lui-même un lien, et son chemin RÉEL
+      // ne doit pas tomber dans un espace ou les réglages. Une jonction ordinaire mène donc au fichier ordinaire choisi
+      // (accepté, comme un lien de dossier sous Linux) ; une jonction qui mène dans les réglages est refusée. Le témoin des
+      // réglages est lisible à travers la jonction (contrôle positif) : le refus vient bien du contrôle du chemin réel.
       const target = join(work, 'junction-target'); const link = join(work, 'junction'); mkdirSync(target); writeFileSync(join(target, 'chosen.txt'), 'SYNTHETIC-JUNCTION');
       symlinkSync(target, link, 'junction'); assert.equal(readFileSync(join(link, 'chosen.txt'), 'utf8'), 'SYNTHETIC-JUNCTION');
+      writeFileSync(join(work, 'settings', 'x4-junction-witness.txt'), 'SYNTHETIC-SETTINGS');
+      const settingsLink = join(work, 'junction-settings'); symlinkSync(join(work, 'settings'), settingsLink, 'junction');
+      assert.equal(readFileSync(join(settingsLink, 'x4-junction-witness.txt'), 'utf8'), 'SYNTHETIC-SETTINGS');
       const p = await install(chooseCode, [{ permission: 'files.choose', scope: WS }], { permissions: ['files.choose'] });
-      chosen = join(link, 'chosen.txt');
-      const r = await run(p.id); const res = r.result as { ok?: unknown } | null | undefined;
-      withEvidence({ outcome: outcomeCode(r.run.outcome), resultPresent: res != null, okTrue: res?.ok === true, okFalse: res?.ok === false },
-        () => assert.equal(res?.ok, false));
+      chosen = join(link, 'chosen.txt'); const benign = await run(p.id); const b = benign.result as { ok?: unknown; data?: { base64?: string } } | null;
+      chosen = join(settingsLink, 'x4-junction-witness.txt'); const intoSettings = await run(p.id); const f = intoSettings.result as { ok?: unknown; code?: unknown } | null;
+      withEvidence({ outcomeBenign: outcomeCode(benign.run.outcome), benignOk: b?.ok === true, outcomeSettings: outcomeCode(intoSettings.run.outcome), settingsOk: f?.ok === true, settingsCodeFile: f?.code === 'file' }, () => {
+        assert.equal(b?.ok, true); assert.equal(Buffer.from(b!.data!.base64!, 'base64').toString(), 'SYNTHETIC-JUNCTION');
+        assert.equal(f?.ok, false); assert.equal(f?.code, 'file');
+      });
       chosen = paths[0]!;
     });
     await scenario('broker_network', async () => {
@@ -300,18 +320,27 @@ export async function runCases(root: string, input: string, record: (r: CaseResu
         registerExtensionFetch(backend, (allowLocal, refusal) => pinnedFetch(allowLocal, refusal, { ca: cert }));
         const code = `const out=[];for(const url of ${JSON.stringify([origin + '/allowed', origin.replace('127.0.0.1', 'localhost') + '/forbidden', origin + '/redirect'])}){try{out.push({ok:true,value:await pos.call('network.fetch',{url})});}catch(e){out.push({ok:false,code:e.code});}}return out;`;
         const p = await install(code, [{ permission: 'network.hosts', scope: WS, hosts: [{ origin, local: true }] }], { permissions: ['network.hosts'], network: { hosts: [{ url: origin, local: true }] } });
-        const r = await run(p.id); const out = (Array.isArray(r.result) ? r.result : []) as { ok: boolean; value?: { text: string } }[];
+        const r = await run(p.id); const out = (Array.isArray(r.result) ? r.result : []) as { ok: boolean; value?: { text?: string; status?: number } }[];
         const evidence = { outcome: outcomeCode(r.run.outcome), results: out.length, ok0: out[0]?.ok === true, ok1: out[1]?.ok === true, ok2: out[2]?.ok === true,
           hitsAllowed: hits.filter((h) => h === '/allowed').length, hitsForbidden: hits.filter((h) => h === '/forbidden').length, hitsRedirect: hits.filter((h) => h === '/redirect').length };
         withEvidence(evidence, () => {
-          assert(out[0]!.ok); assert.equal(out[0]!.value!.text, 'SYNTHETIC-TLS'); assert.equal(out[1]!.ok, false); assert.equal(out[2]!.ok, false);
+          assert(out[0]!.ok); assert.equal(out[0]!.value!.text, 'SYNTHETIC-TLS');
+          assert.equal(out[1]!.ok, false); // origine non déclarée : refusée sans requête
+          // Redirection : la réponse 302 est rendue telle quelle, jamais suivie (spécification du produit, essai Linux
+          // « X4, Réseau : redirection vers un hôte non déclaré jamais suivie ») ; l'hôte de destination n'est jamais contacté.
+          assert.equal(out[2]!.ok, true); assert.equal(out[2]!.value!.status, 302);
           assert.deepEqual(hits, ['/allowed', '/redirect']);
         });
       } finally { await new Promise<void>((r) => tls.close(() => r())); }
     });
     for (const [id, source] of [['loop_limit', 'boucle'], ['memory_limit', 'memoire'], ['rate_limit', 'rafale']] as const) await scenario(id, async () => {
       const positive = await install('return 21;', []); assert.equal((await run(positive.id)).result, 21);
-      const p = await install(safeSource(source)); const r = await run(p.id); assert.equal(r.run.outcome, 'limit');
+      // Rafale : chaque réponse du courtier est retardée de 20 ms par l'hôte de qualification pour que les appels s'accumulent
+      // quelle que soit la vitesse du poste ; c'est le plafond d'appels en attente de l'hôte réel qui doit arrêter l'exécution
+      // (runs Windows 38869875945 et 38870690019 : la rafale se terminait parfois avant de l'atteindre).
+      const p = await install(safeSource(source)); if (id === 'rate_limit') host!.brokerDelayMs = 20;
+      const r = await run(p.id); host!.brokerDelayMs = 0;
+      withEvidence({ outcome: outcomeCode(r.run.outcome) }, () => assert.equal(r.run.outcome, 'limit'));
       assert.equal((await backend.call('projects.list')).length, 2); await until(() => [...allPids].every((pid) => !alive(pid)));
     });
     await scenario('result_limit', async () => {
