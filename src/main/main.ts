@@ -7,7 +7,7 @@ import { userInfo } from 'node:os';
 import { join } from 'node:path';
 import { BackendApp } from '../backend/app/backend-app';
 import { FileSecretStore, safeStorageCipher } from '../backend/app/secrets';
-import { aclStatusMessage, hardenStationStorage } from '../backend/util/acl';
+import { aclStatusMessage, hardenStationStorage, stationAclNotices } from '../backend/util/acl';
 import { refusedSecrets, VaultManager } from '../backend/app/vault';
 import { registerExtensionHost } from '../backend/modules/extensions/host-port';
 import { IPC_EVENT_CHANNEL, IPC_INVOKE_CHANNEL, type AppEventMap } from '../core/contracts/bridge';
@@ -209,13 +209,11 @@ if (!app.requestSingleInstanceLock()) {
     // backend — `secrets.json`, `*.posvault`, `vault.json`, jetons et l'état initial des points héritent les
     // deux ACE (compte courant + SYSTEM) ; un coffre `.posvault` déclaré hors du dossier est durci à part.
     // Jamais bloquant (le lancement ne casse pas), jamais silencieux : toute anomalie est affichée sur la
-    // console et rendue par `vault.status` (bannière de l'interface, revue du 2026-10-14 zone 1 M-3).
-    const storageWarnings: string[] = [];
-    for (const r of hardenStationStorage(app.getPath('userData'))) {
-      if (r.kind === 'applied' || r.kind === 'skipped') continue;
-      storageWarnings.push(aclStatusMessage(r.path, r));
-      console.warn(`[securite] ${aclStatusMessage(r.path, r)}`);
-    }
+    // console et rendue par `vault.status` (bannière de l'interface, revue du 2026-10-14 zone 1 M-3) ; un accès
+    // retiré par la pose, ou une DACL qui n'a pas pu être relue, est dit sur la console (le poste n'a pas de journal).
+    const aclNotices = stationAclNotices(hardenStationStorage(app.getPath('userData')));
+    for (const line of aclNotices.console) console.warn(line);
+    const storageWarnings: string[] = [...aclNotices.warnings];
     // Aiguillage de développement (ignoré en empaqueté) : `PROJECT_OS_SIMULATE_ACL_FAILURE=1` simule un durcissement
     // refusé, pour rejouer la bannière hors Windows (e2e `vault.spec.ts`).
     if (!app.isPackaged && process.env.PROJECT_OS_SIMULATE_ACL_FAILURE === '1') {
