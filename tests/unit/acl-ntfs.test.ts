@@ -431,14 +431,17 @@ describe.skipIf(!WIN)('acl.ts — icacls réel sous Windows (CH-102, SEC-D-5)', 
     expectInherited(join(root, 'hosting', 'etat-initial-1.zip'));
 
     // Coffre déclaré hors du dossier : durci lui-même, parent jamais touché.
-    // Dossier voisin créé par `mkdirSync` sous un temporaire : il hérite de son parent (ACE `ID`), comme un dossier choisi
-    // par l'utilisateur. Un dossier créé par `mkdtempSync` ne convient pas : sur la machine hébergée (recette du
-    // 2026-10-16, run 38866734044), il porte d'emblée des ACE **explicites** SY, BA et compte courant, sans aucune ACE
-    // héritée (« neuf : D:(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;LA) » relevé par la sonde), d'où un faux « touché ».
+    // Dossier voisin du coffre, choisi par l'utilisateur : ses droits doivent rester **exactement** ceux d'avant le
+    // durcissement du coffre (DACL relue avant et après, SDDL identique). On ne présume pas de leur forme : sur la machine
+    // hébergée, un dossier créé par Node (`mkdtempSync` comme `mkdirSync`) porte d'emblée des ACE **explicites** SY, BA et
+    // compte courant, sans aucune ACE héritée (sonde des runs 38866734044 et 38888241556 : « parent » et « neuf » tous deux
+    // `D:(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;LA)`) ; l'ancien contrôle « ACE héritées présentes » échouait donc
+    // sans que rien n'ait été touché.
     const outside = join(tmp('outside'), 'voisin');
     mkdirSync(outside);
     const vaultFile = join(outside, 'coffre.posvault');
     writeFileSync(vaultFile, 'coffre');
+    const neighbourBefore = daclOf(outside);
     writeFileSync(join(root, 'vault.json'), JSON.stringify({ vault: { path: vaultFile } }));
     rmSync(join(root, ACL_MARKER_FILE), { force: true }); // marqueur posé : le dossier serait sauté
     out = hardenStationStorage(root);
@@ -446,11 +449,8 @@ describe.skipIf(!WIN)('acl.ts — icacls réel sous Windows (CH-102, SEC-D-5)', 
     expect(out[1]!.path).toBe(vaultFile);
     expectApplied(vaultFile, out[1]!);
     expectHardened(vaultFile, 'file');
-    // Le dossier voisin du coffre, choisi par l'utilisateur, garde ses droits : héritage non bloqué, ACE héritées
-    // du parent encore là (jamais réduit au compte courant et à SYSTEM).
     const neighbour = daclOf(outside);
-    check(!neighbour.protected && neighbour.aces.some((a) => a.flags.includes('ID')), () => `le dossier voisin a été touché\n  ${diagnose(outside, neighbour)}`);
-    check(neighbour.aces.length > 2 || neighbour.aces.some((a) => a.sid !== currentUserSid() && a.sid !== SYSTEM_SID), () => `le dossier voisin a perdu ses droits hérités\n  ${diagnose(outside, neighbour)}`);
+    check(neighbour.sddl === neighbourBefore.sddl, () => `le dossier voisin a été touché (avant : ${neighbourBefore.sddl})\n  ${diagnose(outside, neighbour)}`);
 
     // Sans coffre déclaré : seul le dossier est rendu.
     rmSync(join(root, 'vault.json'), { force: true });
