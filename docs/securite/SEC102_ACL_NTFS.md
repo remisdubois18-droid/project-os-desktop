@@ -64,6 +64,16 @@ Principes retenus :
   zone 1 M-3) : l'ancienne lecture `S-1-5-…` seule laissait ces postes sans aucun durcissement.
   Vérifié sur sorties reconstituées (`tests/unit/acl-ntfs.test.ts`) ; **non vérifié sur un vrai
   poste Entra ID** (point ouvert : machine de recette du propriétaire).
+- **Compte courant écrit par un alias universel** (correctif du 2026-10-16, relecture croisée) : la SDDL
+  n'écrit jamais SYSTEM, Service local ou Service réseau par leur SID, mais `SY`, `LS`, `NS`. Un processus
+  lancé **sous SYSTEM** — compte par défaut du service WinSW du point (`deploy/point/windows/project-os-point.xml`,
+  sans `<serviceaccount>`) — se voyait donc « sans attribution » : faux `failed` à chaque ouverture, aucun
+  marqueur, pose et propagation refaites à chaque démarrage (régression de `f50a0fbd`). Le compte courant est
+  désormais reconnu par son SID littéral, par l'alias universel de ce SID, ou par `LA`/`LG` (RID 500/501, voir
+  « Limites »). Sous SYSTEM, la pose n'attribue SYSTEM qu'**une fois** :
+  `icacls <dossier> /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F"`. Vérifié sur le faux poste des essais
+  (`userSid` `S-1-5-18`, `S-1-5-19`, `S-1-5-20`) ; **non vérifié sous Windows réel** (aucun service lancé
+  sous SYSTEM dans la recette hébergée).
 - **SYSTEM (`S-1-5-18`)** est accordé : il couvre les outils légitimes qui tournent en service —
   antivirus, indexation Windows Search, clichés VSS. Ils **ne sont pas exclus** et restent
   fonctionnels : pas d'exclusion à déclarer.
@@ -83,16 +93,35 @@ Principes retenus :
 ### Relecture et retrait (correctif du 2026-10-15, complété le 2026-10-16)
 
 Après la pose, le produit **relit la DACL réelle** (`icacls <chemin> /save <temporaire>` : SDDL, ligne 2
-d'un fichier UTF-16LE, indépendante de la langue du poste). Tout principal autre que le compte courant
-et SYSTEM est **retiré** :
+d'un fichier UTF-16LE, indépendante de la langue du poste). Toute **attribution** à un principal autre que le
+compte courant et SYSTEM est **retirée** :
 
 ```text
-icacls <chemin> /remove "*<SID du principal étranger>"
+icacls <chemin> /remove:g "*<SID du principal étranger>"
 ```
 
-puis, si au moins un `/remove` a été lancé, la DACL est relue une seconde fois ; cette relecture fait foi.
-Sans `/remove` (tous les étrangers sont non désignables), la DACL n'a pas changé : la première relecture
+puis, si au moins un `/remove:g` a été lancé, la DACL est relue une seconde fois ; cette relecture fait foi.
+Sans retrait lancé (tous les étrangers sont non désignables), la DACL n'a pas changé : la première relecture
 vaut et aucune seconde relecture n'est faite (correctif du 2026-10-16, relecture « acl-suite »).
+
+- **Refus explicites** (ACE de type `D`, `OD`, `XD` ; correctif du 2026-10-16, relecture croisée). Un refus
+  n'ouvre d'accès à personne :
+  - le refus d'un **autre principal** n'est **ni retiré ni cité** (`/remove:g` ne retire que les attributions ;
+    avant, `/remove` retirait aussi le refus et la trace disait « Accès retiré à : Tout le monde (WD) » alors
+    qu'un refus venait d'être levé). Choix le plus prudent : un refus ne peut que restreindre. Ce qu'il protège
+    réellement : un membre du groupe refusé qui garderait sur la racine une attribution impossible à retirer (alias
+    relatif au domaine comme `DA`) — le refus explicite passe avant l'attribution explicite dans l'ordre canonique.
+    Il ne limite pas l'attribution explicite d'un enfant (les ACE explicites de l'enfant passent avant les refus
+    hérités) : l'exemple donné d'abord, « rouvrir un accès sur un enfant », était faux (relecture du correctif) ;
+  - un refus pour le **compte courant** ou pour **SYSTEM** survit à `/grant:r` : la DACL n'est pas « pleins
+    droits au compte courant et à SYSTEM ». Elle est déclarée **non conforme** (`failed`, « refus explicite pour
+    le compte courant » / « pour SYSTEM »), sans marqueur ; le produit ne retire pas ce refus (il appartient à
+    qui l'a posé). De même pour un refus posé sur un groupe qui contient forcément l'un **et** l'autre : Tout le
+    monde (`WD`) et Utilisateurs authentifiés (`AU`) — antivirus, clichés instantanés ou service privés sinon sous
+    un marqueur `v:2` jamais revérifié (relecture du correctif du 2026-10-16).
+  - **Hypothèse non vérifiée sous Windows** : `/remove:g` retire les seules attributions du SID (documentation
+    d'`icacls` : `/remove[:g|:d]`). Deux essais Windows réels l'éprouvent (refus des Invités conservé ; refus
+    du compte courant dit en échec) — à rejouer par la recette Windows.
 
 - **Changement de comportement assumé** : une attribution explicite posée à la main sur la **racine**
   d'un dossier durci (un collègue, un groupe) est retirée. Les attributions explicites posées sur un
@@ -105,8 +134,9 @@ vaut et aucune seconde relecture n'est faite (correctif du 2026-10-16, relecture
   - réglages du poste (`hardenStationStorage`, pas de journal d'espace) : ligne `[securite] « <chemin> » : …`
     sur la console du processus principal (`stationAclNotices`, `main.ts`), pas de bannière (la pose est
     conforme).
-  - **Pas de trace** (limite) : retrait fait lors d'une ouverture d'espace qui échoue ensuite (base
-    illisible…), ou sur un dossier de point dont l'espace s'est fermé avant l'écriture de l'événement. La
+  - **Pas de trace** (limite) : pose réussie avec retrait (`applied`, marqueur `v: 2`) lors d'une ouverture
+    d'espace qui échoue ensuite (base illisible…), ou sur un dossier de point dont l'espace s'est fermé avant
+    l'écriture de l'événement : le marqueur saute ensuite le dossier, le retrait n'est jamais journalisé. La
     console du poste est invisible dans l'application installée.
 - **Désignation** : un SID littéral, ou un alias SDDL **universel** traduit par une table (norme SDDL :
   `BA`, `BU`, `WD`, `AU`, `RM`, `IS`, `ER`, `HA`, `AA`, `CY`, `LU`, `CD`, `WR`…). Les alias **relatifs**
@@ -116,6 +146,13 @@ vaut et aucune seconde relecture n'est faite (correctif du 2026-10-16, relecture
   d'`icacls`), le statut est **`failed`** : journal `security.acl.failed`, message en clair (« l'accès
   reste ouvert à Admins du domaine (DA), en plus du compte courant et de SYSTEM — à retirer à la main dans
   l'onglet Sécurité des propriétés »), aucun marqueur posé.
+- **Erreur d'`icacls` pendant un retrait, racine relue propre** (correctif du 2026-10-16, relecture croisée ;
+  avant la relecture de la DACL, un retrait en échec rendait toujours `failed`) : la seconde relecture ne voit
+  que la **racine**. Un retrait qui a réécrit la racine puis échoué (refus sur un descendant, délai de 60 s dépassé pendant la propagation — déclencheurs
+  supposés, non observés) ne prouve rien pour la descendance. Pour un **dossier**, le statut est **`failed`**
+  (« icacls a signalé une erreur pendant le retrait d'un accès (…) alors que la DACL relue du dossier n'en garde
+  plus : l'effet sur son contenu n'est pas établi »), retraits cités, **aucun marqueur** : le passage suivant
+  refait la pose et la propagation. Pour un **fichier** (coffre externe), sans descendance, la relecture fait foi.
 - **Garde-fou** : le compte courant et SYSTEM ne sont jamais retirés, même par une table erronée.
 - **Relecture impossible** : la pose reste rendue `applied` (aucun échec inventé), mais avec `unverified` :
   le résumé dit « Droits NTFS posés (…), mais la DACL n'a pas pu être relue pour le confirmer : nouvelle
@@ -135,9 +172,9 @@ vaut et aucune seconde relecture n'est faite (correctif du 2026-10-16, relecture
   non vérifiée sous Windows** : `icacls` écrit dans la page de la console (et non dans la page ANSI, 1252) quand
   sa sortie est redirigée, et `chcp` lancé caché voit la même page que lui. Décodage vérifié sous Linux sur des
   octets 850 et UTF-8 (`decodeToolOutput`, flux simulé).
-- **Coût** : un appel `icacls /save` de plus par pose sur un poste déjà conforme ; un `/remove` par principal
-  désignable et une seconde relecture seulement quand au moins un `/remove` a été lancé.
-- **Hypothèse non vérifiée sous Windows** : `/remove` sur une ACE explicite héritable `(OI)(CI)` de la racine
+- **Coût** : un appel `icacls /save` de plus par pose sur un poste déjà conforme ; un `/remove:g` par principal
+  désignable et une seconde relecture seulement quand au moins un `/remove:g` a été lancé.
+- **Hypothèse non vérifiée sous Windows** : `/remove:g` sur une ACE explicite héritable `(OI)(CI)` de la racine
   est propagé par NTFS à la descendance (documentation d'`icacls`). L'essai Windows « attribution explicite
   préexistante » l'éprouve (fichier présent, attendu en héritage strict après le retrait).
 
@@ -148,7 +185,7 @@ vaut et aucune seconde relecture n'est faite (correctif du 2026-10-16, relecture
 | Racine de l'espace (`project-os-workspace.json`, `workspace.sqlite`, `files/`) | création (`WorkspaceManager.create`) ; **rattrapage à chaque `open`** pour les espaces d'avant CH-102, restaurés ou recopiés | `hardenDirectory` ; la descendance hérite |
 | `files/backup/` (sauvegardes automatiques et manuelles) | dès son existence | héritage de la racine — vérifié dans la recette (ACE `ID`) |
 | Réglages du poste (`settingsDir`/`userData` : `secrets.json`, `secrets.plaintext.json`, `*.posvault`, `vault.json`, `settings.json`, `hosting/etat-initial-*.zip`, jetons) | démarrage du poste, **avant** la construction du backend (`main.ts`) | `hardenStationStorage` ; héritage pour tout fichier présent et à venir |
-| Coffre applicatif `.posvault` **déclaré hors** du dossier des réglages | démarrage | `hardenFile` sur le chemin lu dans `vault.json` ; son dossier parent (choisi par l'utilisateur) **n'est jamais touché** |
+| Coffre applicatif `.posvault` **déclaré hors** du dossier des réglages | démarrage, **et après chaque écriture** du coffre (création, secret posé ou retiré — correctif du 2026-10-16) | `hardenFile` sur le chemin lu dans `vault.json` (démarrage) puis sur le coffre écrit (`VaultManager`, `app/vault.ts`) ; son dossier parent (choisi par l'utilisateur) **n'est jamais touché** |
 | Dossier d'un point de synchronisation (copie de l'espace, réglages, `jetons-des-comptes.json`) | `hosting.createLocal` (dossier neuf **et** dossier repris), `startLocal`, `restorePoint` | `hardenDirectory` + trace au journal |
 | `sauvegardes-du-point/` (voisine du dossier du point) | tick de sauvegarde planifiée, à la création | `hardenDirectory` + trace au journal |
 | L'`espace/` interne du point | ouverture par le processus du point (`workspace.open`) | même rattrapage qu'un espace |
@@ -160,7 +197,11 @@ vaut et aucune seconde relecture n'est faite (correctif du 2026-10-16, relecture
 - **Jamais silencieux** : chaque résultat non trivial est tracé —
   - journal de l'espace : `security.acl.hardened` | `security.acl.unsupported` | `security.acl.failed`
     (libellés en français, même convention que `security.vault.*` de CH-87) ; une anomalie n'est dite
-    qu'une fois par processus et par cible, sauf un échec redit quand un nouveau retrait a lieu ;
+    qu'une fois par processus et par cible, sauf un échec redit quand un nouveau retrait a lieu. Elle est tenue
+    pour dite quand l'appelant demande l'action à journaliser (`aclJournalAction`), non quand elle est calculée
+    (correctif du 2026-10-16, relecture croisée) : un échec relevé pendant une ouverture qui échoue ensuite, avant
+    la journalisation, est redit à l'ouverture suivante. Limite : si l'écriture de l'événement échoue après cette
+    demande (espace du point fermé entre-temps), l'échec n'est redit qu'au processus suivant ;
   - poste : `[securite]` sur la console du processus principal pour tout résultat autre que
     `applied`/`skipped` (volume sans ACL, `icacls` ou `whoami` indisponible, échec lisible avec la
     queue de la sortie de la commande), **et** bannière de l'interface « Réglages de sécurité du poste
@@ -184,8 +225,15 @@ vaut et aucune seconde relecture n'est faite (correctif du 2026-10-16, relecture
   dossier au marqueur `v: 1` est **relu une fois** à son prochain accès (un `icacls /save`, sans
   propagation) : DACL conforme → marqueur réécrit en `v: 2`, statut `skipped`, rien au journal ; non conforme
   ou illisible → durcissement complet, retraits cités au journal. DACL relue sans principal étranger mais non
-  conforme (héritage non bloqué, compte ou SYSTEM sans attribution — cas non observé) : statut `applied`,
-  aucun marqueur écrit. Une version inconnue (`v: 3`…) est ignorée : durcissement complet.
+  conforme (héritage non bloqué, compte ou SYSTEM sans attribution, refus explicite pour l'un ou l'autre — cas
+  non observés sous Windows) : statut **`failed`** (« droits posés mais DACL relue non conforme (…) — à vérifier
+  dans l'onglet Sécurité des propriétés »), journalisé `security.acl.failed` (dossiers d'espace et de point) ou
+  affiché dans la bannière du poste (réglages, coffre externe), **aucun marqueur écrit** : le passage suivant
+  refait la pose (correctif de `f50a0fbd` ; ce paragraphe disait à tort « statut `applied` », corrigé le
+  2026-10-16 après la relecture croisée). Une version inconnue (`v: 3`…) est ignorée : durcissement complet.
+  Le temporaire du marqueur (`.project-os-acl.tmp-<pid>`, qui contient le SID et le chemin) est retiré quand son
+  renommage échoue (correctif du 2026-10-16) : il n'est plus laissé à la racine, où il partait dans les archives
+  de point et comptait comme contenu d'un dossier « vide ».
 
 ## Repli hors NTFS (FAT32, exFAT, USB, UDF)
 
@@ -234,7 +282,7 @@ explicitement, le dossier parent pouvant être quelconque).
   faire à la main. Faute de marqueur, **chaque ouverture refait la pose complète**, propagation comprise
   (coût proportionnel à la taille de l'espace, sensible sur un partage réseau) et redit l'échec au journal
   une fois par processus — ou de nouveau quand un passage a retiré un accès. Voulu : l'état n'est pas
-  conforme, il ne doit pas être présenté comme tel. Sans `/remove` possible, une seule relecture par passage.
+  conforme, il ne doit pas être présenté comme tel. Sans `/remove:g` possible, une seule relecture par passage.
 - **Relecture durablement impossible** (`icacls /save` refusé, temporaire inscriptible absent) : le marqueur
   reste `v: 1`, donc chaque accès relit, échoue à relire et refait la pose complète, propagation comprise,
   avec un événement `security.acl.hardened` (« posés …, mais la DACL n'a pas pu être relue ») à chaque fois.
@@ -252,8 +300,24 @@ explicitement, le dossier parent pouvant être quelconque).
   ligne `[securite]` sur la console du processus principal — invisible dans l'application installée ; la
   bannière ne porte que les anomalies. Ajouter les retraits à la bannière (une seule fois, puisque le marqueur
   `v: 2` saute ensuite le dossier) reste une décision ouverte.
-- Coffre `.posvault` déclaré hors des réglages **pendant** la session : protégé au prochain
-  démarrage (dans les réglages, il hérite dès sa création).
+- **Coffre `.posvault` hors des réglages** (correctif du 2026-10-16, relecture croisée). Chaque écriture passe
+  par un temporaire `<coffre>.tmp-<pid>` créé **dans le dossier du coffre** (droits de ce dossier) puis renommé sur
+  lui : l'ACL posée au démarrage était perdue dès la première écriture de la session (hypothèse tirée de la
+  sémantique NTFS — un renommage garde le descripteur de l'objet déplacé —, non observée sous Windows). Le coffre
+  est désormais **re-durci après chaque écriture** ; une anomalie de ce re-durcissement est dite sur la console
+  (`[securite]`, une fois tant qu'elle ne change pas) et dans la bannière (`vault.status.storageWarnings`) jusqu'à
+  une écriture suivante re-durcie sans anomalie. Coût : une pose et une relecture `icacls` par écriture, à côté de
+  la dérivation scrypt que chaque écriture paie déjà (~1 s sous Electron). Restent : (1) entre le renommage et le
+  re-durcissement (le temps d'une pose `icacls`, non mesuré), le fichier porte les droits de son dossier — son
+  contenu reste chiffré (POSENC, scrypt) ; (2) un coffre **déclaré** (incorporé) pendant la session, sans écriture, n'est durci qu'à sa première écriture ou au
+  prochain démarrage (dans les réglages, il hérite dès sa création). Câblage vérifié sous Linux par flux simulé
+  (`tests/unit/appvault.test.ts`) ; **non vérifié sous Windows** (aucun essai Windows n'écrit le coffre après le
+  durcissement).
+- **Refus explicite d'un autre principal** (Invités, ou un groupe qui ne contient que le compte courant :
+  Utilisateurs…) : ni retiré ni vérifié — il n'ouvre d'accès à personne ; un refus qui priverait le compte de son
+  propre accès devrait se voir à l'ouverture (« accès refusé », expliqué — déduit, non observé ; ne vaut pas pour
+  SYSTEM). Seuls les refus écrits pour le compte courant, pour SYSTEM, ou pour Tout le monde (`WD`) et Utilisateurs
+  authentifiés (`AU`) rendent la DACL non conforme.
 - Espaces placés sous un dossier parent non protégé : seul l'espace est durci ; le nom de son
   dossier reste lisible dans la liste du parent.
 - Non-NTFS : repli documenté, non refusé ; non testé sur support amovible réel (voir ci-dessus).
@@ -261,30 +325,44 @@ explicitement, le dossier parent pouvant être quelconque).
 ## Vérification
 
 **Windows réel** (essais ignorés hors Windows ; à rejouer par la recette Windows) —
-`tests/unit/acl-ntfs.test.ts` (13 essais) + `tests/integration/workspace-acl.test.ts` (5 essais) :
+`tests/unit/acl-ntfs.test.ts` (15 essais) + `tests/integration/workspace-acl.test.ts` (5 essais) :
 SDDL relue par `icacls /save`, principaux **comparés en SID résolus** (alias relatifs comme `LA` résolus
 par Windows lui-même, `RawSecurityDescriptor`) — exactement le compte courant et SYSTEM, `D:P`,
 propagation `ID` sur `files/`, `workspace.sqlite`, `files/backup/`, réglages et coffre externe ;
 attribution explicite préexistante (Administrateurs, Utilisateurs) retirée, citée, et perdue par la
-descendance ; marqueur `v: 2` ; marqueur `v: 1` relu (conforme : mis à jour ; Administrateurs ajouté :
+descendance ; refus explicite d'un tiers (Invités) conservé quand son attribution est retirée ; refus pour le
+compte courant dit en échec ; marqueur `v: 2` ; marqueur `v: 1` relu (conforme : mis à jour ; Administrateurs ajouté :
 redurci et journalisé) ; rattrapage sans marqueur ; copie redurcie ; échecs lisibles ; indice NTFS aux
-refus. Diagnostic : une **sonde** (SDDL du parent, d'un dossier neuf, après `/inheritance:r`, après
-`/grant:r`, propriétaire) est imprimée par un essai dédié (`[acl-ntfs:sonde]` ; visible avec le rapporteur par défaut
+refus. Dernier passage relevé : recette hébergée du 2026-10-16, run 38912913209 sur `a3ec42d1` (contient
+`f50a0fbd`) — aucun échec annoté dans ces deux fichiers (annotations du job lues par l'API GitHub le
+2026-10-16 ; le journal complet n'a pas pu être téléchargé ici, le nombre d'essais ACL réellement passés n'est
+donc pas relevé). Les deux essais du refus et le code de la correction du 2026-10-16 (`/remove:g`, pose unique
+sous SYSTEM, refus, erreur de retrait) **n'ont pas tourné sous Windows**. Diagnostic : une **sonde** (SDDL du
+parent, d'un dossier neuf, après `/inheritance:r`, après `/grant:r`, propriétaire) est imprimée par un essai dédié (`[acl-ntfs:sonde]` ; visible avec le rapporteur par défaut
 de Vitest, masquée pour un essai réussi par le rapporteur « minimal ») et jointe au message de tout
 statut autre que `applied` ; les retraits faits par le produit sont imprimés (`[acl-ntfs:retraits]`,
 `[workspace-acl:retraits]`) ; un refus de suppression au nettoyage est imprimé avec son code et son chemin
 (`[acl-ntfs:nettoyage]`, `[workspace-acl:nettoyage]`) avant réinitialisation et reprise.
 
-**Toute plateforme** — `tests/unit/acl-ntfs.test.ts` : 21 essais de décisions pures (lecture de
+**Toute plateforme** — `tests/unit/acl-ntfs.test.ts` : 23 essais de décisions pures (lecture de
 `whoami`, SID, SDDL réelles du poste hébergé, principaux étrangers, `LA` et compte de domaine de RID 500,
-conformité d'une DACL, table des alias, libellés, messages — dont la pose non relue —, action de journal d'un
-échec répété avec retrait, décodage des sorties d'outil en page 850/858/437/1252 et UTF-8 sans caractère de
-remplacement, lignes `[securite]` et bannière du poste, marqueur) et 22 essais « flux simulé » qui
-rejouent sous POSIX la séquence d'appels d'`icacls` contre un faux poste (pose, relecture, retraits,
-retrait partiel puis échec, refus d'`icacls` en UTF-8 et en page OEM 850 ou inconnue, seconde relecture
-sautée sans `/remove`, échec répété avec nouveau retrait, relecture impossible — avant ou après les
-retraits — et marqueur `v: 1` laissé, marqueurs `v: 1`/`v: 2`). Ces derniers prouvent la **logique**, pas le
-comportement de Windows : ni la page de codes réellement écrite par `icacls`, ni la réponse de `chcp`.
+compte courant écrit `SY`/`LS`/`NS`, refus explicites, conformité d'une DACL, table des alias, libellés,
+messages — dont la pose non relue —, action de journal d'un échec répété avec retrait, décodage des sorties
+d'outil en page 850/858/437/1252 et UTF-8 sans caractère de remplacement, lignes `[securite]` et bannière du
+poste, marqueur) et 36 essais « flux simulé » qui rejouent sous POSIX la séquence d'appels d'`icacls` contre un
+faux poste (pose, relecture, retraits, retrait partiel puis échec, refus d'`icacls` en UTF-8 et en page OEM 850
+ou inconnue, seconde relecture sautée sans retrait, échec répété avec nouveau retrait, relecture impossible —
+avant ou après les retraits — et marqueur `v: 1` laissé, marqueurs `v: 1`/`v: 2` ; depuis le 2026-10-16 :
+processus sous SYSTEM, Service local et Service réseau, retrait qui réécrit la racine puis échoue, refus pour le
+compte courant ou SYSTEM, refus d'un tiers conservé, échec non journalisé redit, temporaire du marqueur retiré).
+Le faux poste **vérifie** les attributions passées à `/grant:r` (exactement le compte courant et SYSTEM,
+`(OI)(CI)F` pour un dossier, `F` pour un fichier ; code 87 sinon) : la pose mutée « Utilisateurs, `F` sans
+`(OI)(CI)` » à la place du compte fait échouer 29 de ces essais (mutation essayée le 2026-10-16), alors que l'ancien
+faux reconstruisait la DACL sans lire les arguments et laissait passer cette mutation (44 essais réussis, rejoué
+le 2026-10-16). Ces essais prouvent la **logique**, pas le comportement de Windows : ni la page de codes réellement
+écrite par `icacls`, ni la réponse de `chcp`, ni l'effet réel de `/remove:g`.
+`tests/unit/appvault.test.ts` : 4 essais du re-durcissement d'un coffre hors des réglages après écriture (flux
+simulé : `hardenFile` remplacé).
 
 Le non-NTFS est vérifié au niveau des décisions pures (`aclSupportedFileSystem`, message, action de
 journal) — pas sur support réel.

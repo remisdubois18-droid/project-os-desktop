@@ -8,12 +8,24 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, t
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isVaultLockedError } from '../../src/backend/app/secrets';
-import { AppVaultSecretStore } from '../../src/backend/app/vault';
+import { isVaultLockedError, MemorySecretStore } from '../../src/backend/app/secrets';
+import { AppVaultSecretStore, VaultManager } from '../../src/backend/app/vault';
 import { encryptPayload, PosencReader } from '../../src/backend/modules/backup/crypto';
+import type { AclStatus } from '../../src/backend/util/acl';
+
+/**
+ * Durcissement NTFS simulé (`hardenFile`) : quand `harden` est posé, il remplace le vrai (sans effet hors Windows) — de
+ * quoi éprouver sous Linux le câblage du re-durcissement d'un coffre hors des réglages, pas le comportement de Windows.
+ */
+const aclSim = vi.hoisted(() => ({ harden: null as null | ((path: string) => AclStatus) }));
+vi.mock('../../src/backend/util/acl', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/backend/util/acl')>();
+  return { ...actual, hardenFile: (path: string) => (aclSim.harden ? aclSim.harden(path) : actual.hardenFile(path)) };
+});
 
 const dirs: string[] = [];
 afterEach(() => {
+  aclSim.harden = null;
   vi.restoreAllMocks();
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
@@ -186,6 +198,75 @@ describe('coffre applicatif du poste (.posvault)', () => {
     const leftovers = readdirSync(d).filter((n) => n.includes('.tmp'));
     expect(leftovers).toEqual([]);
     expect(store.keys()).toEqual(['providers/mistral', 'providers/openai']);
+  });
+});
+
+describe('coffre déclaré hors du dossier des réglages : re-durci après chaque écriture (SEC-D-5, relecture croisée du 2026-10-16)', () => {
+  // L'écriture durable remplace le fichier par un temporaire né dans le dossier du coffre (droits de ce dossier) : l'ACL
+  // posée au démarrage (`hardenStationStorage`) était perdue dès la première écriture de la session. Flux simulé : le
+  // vrai `hardenFile` (icacls) est éprouvé par `acl-ntfs.test.ts`, sous Windows réel et sur faux poste.
+  const manager = (settingsDir: string) => new VaultManager({ settingsDir, osStore: new MemorySecretStore(false) });
+
+  it('création, secret posé, secret retiré : coffre re-durci après le renommage, à chaque écriture', () => {
+    const settingsDir = dir();
+    const file = join(dir(), 'poste.posvault');
+    const seen: { path: string; bytes: Buffer; leftovers: string[] }[] = [];
+    aclSim.harden = (path) => {
+      seen.push({ path, bytes: readFileSync(path), leftovers: readdirSync(dirname(path)).filter((n) => n.includes('.tmp')) });
+      return { kind: 'applied' };
+    };
+    const vault = manager(settingsDir);
+    vault.create({ path: file, password: PW });
+    expect(seen.map((s) => s.path)).toEqual([file]);
+    vault.store.set('providers/openai', 'sk');
+    expect(seen).toHaveLength(2);
+    // Appelé APRÈS le renommage : le fichier durci est celui qui reste, aucun temporaire à côté.
+    expect(seen[1]!.bytes.equals(readFileSync(file))).toBe(true);
+    expect(seen[1]!.leftovers).toEqual([]);
+    expect(vault.store.delete('providers/openai')).toBe(true);
+    expect(seen).toHaveLength(3);
+    // Lecture : rien n'est écrit, rien n'est re-durci.
+    expect(vault.store.get('providers/openai')).toBeNull();
+    expect(seen).toHaveLength(3);
+    expect(vault.status().storageWarnings).toBeUndefined();
+  });
+
+  it('coffre dans le dossier des réglages : couvert par l’héritage du dossier durci, jamais re-durci à part', () => {
+    const settingsDir = dir();
+    const harden = vi.fn((): AclStatus => ({ kind: 'applied' }));
+    aclSim.harden = harden;
+    const vault = manager(settingsDir);
+    vault.create({ password: PW });
+    vault.store.set('providers/openai', 'sk');
+    expect(harden).not.toHaveBeenCalled();
+  });
+
+  it('re-durcissement en échec : anomalie rendue par vault.status (bannière) et dite une fois sur la console, effacée par un re-durcissement réussi', () => {
+    const settingsDir = dir();
+    const file = join(dir(), 'poste.posvault');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    aclSim.harden = () => ({ kind: 'failed', reason: 'Accès refusé' });
+    const vault = manager(settingsDir);
+    vault.create({ path: file, password: PW });
+    vault.store.set('providers/openai', 'sk');
+    const expected = `Le durcissement des droits NTFS de « ${file} » a échoué : Accès refusé.`;
+    expect(vault.status().storageWarnings).toEqual([expected]);
+    // Deux écritures, même anomalie : une seule ligne `[securite]`.
+    expect(warn.mock.calls.map((c) => String(c[0]))).toEqual([`[securite] ${expected}`]);
+    aclSim.harden = () => ({ kind: 'applied' });
+    vault.store.set('providers/mistral', 'sk2');
+    expect(vault.status().storageWarnings).toBeUndefined();
+  });
+
+  it('anomalie déjà dite au démarrage : pas répétée dans la bannière', () => {
+    const settingsDir = dir();
+    const file = join(dir(), 'poste.posvault');
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    aclSim.harden = () => ({ kind: 'failed', reason: 'Accès refusé' });
+    const startup = `Le durcissement des droits NTFS de « ${file} » a échoué : Accès refusé.`;
+    const vault = new VaultManager({ settingsDir, osStore: new MemorySecretStore(false), storageWarnings: [startup] });
+    vault.create({ path: file, password: PW });
+    expect(vault.status().storageWarnings).toEqual([startup]);
   });
 });
 
