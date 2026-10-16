@@ -41,6 +41,7 @@ import {
   renameWithRetry,
   retiredDirOf,
   rmWithRetry,
+  rmWithRetryAsync,
   stationDataOf,
   upgradeStationRangesForRealign,
 } from './station';
@@ -828,8 +829,10 @@ async function realignWorkspaceInner(ctx: ModuleContext, serviceOf: (session: Wo
     const retired = retiredDirOf(directory);
     await ctx.app.call('workspace.close');
     try {
-      if (existsSync(prep)) rmWithRetry(prep);
-      if (existsSync(retired)) rmWithRetry(retired);
+      // Reliquats d'un cycle précédent : reprises d'un vrai verrou par attentes asynchrones (`rmWithRetryAsync`), le
+      // fil du processus principal n'est jamais gelé pendant ces attentes (relecture ro-sync-station).
+      if (existsSync(prep)) await rmWithRetryAsync(prep);
+      if (existsSync(retired)) await rmWithRetryAsync(retired);
       await ctx.app.call('backup.restore', { path: archive, directory: prep });
       const report = reportStationData({ oldDirectory: directory, prepDirectory: prep, modules: ctx.app.modules, accountId, seq: snap.seq, now: new Date().toISOString(), appVersion: ctx.app.info().version });
       // Mesure (L2-g, arbitrage 8) : taille de la copie préparée avant échange, archive reçue, durée totale.
@@ -849,10 +852,13 @@ async function realignWorkspaceInner(ctx: ModuleContext, serviceOf: (session: Wo
         }
         throw e;
       }
+      // Ancienne copie non retirée (verrou durable) : retirée à la prochaine préparation, jamais servie — mais dite dans le
+      // bilan, car elle peut garder des données de projets retirés de la portée du compte (relecture du 2026-10-16).
+      let retiredLeft = '';
       try {
-        rmWithRetry(retired);
+        await rmWithRetryAsync(retired);
       } catch {
-        /* reste retirée à la prochaine préparation ; jamais servie */
+        retiredLeft = `. La copie précédente n’a pas pu être supprimée : elle reste dans le dossier « ${basename(retired)} » à côté de l’espace (elle peut contenir des données de projets retirés de votre portée) ; supprimez-la, sinon elle sera retirée au prochain réalignement`;
       }
       // Réouverture de l'espace réaligné : identifiant de copie et nœud conservés (même dossier, même `copy_id`).
       try {
@@ -860,7 +866,7 @@ async function realignWorkspaceInner(ctx: ModuleContext, serviceOf: (session: Wo
       } catch (e) {
         const err = PosError.is(e) ? e : new PosError('INTERNAL', 'Erreur interne à la réouverture.');
         measure.durationMs = Date.now() - t0;
-        return { realigned: true, message: `réalignement effectué ${measureText(measure)}, mais l’espace n’a pas pu être rouvert : ${err.message} Ouvrez-le de nouveau`, lastSeq: snap.seq, ...measure };
+        return { realigned: true, message: `réalignement effectué ${measureText(measure)}, mais l’espace n’a pas pu être rouvert : ${err.message} Ouvrez-le de nouveau${retiredLeft}`, lastSeq: snap.seq, ...measure };
       }
       // Réapplication : son échec ne remet pas l'échange en cause — la copie réalignée est ouverte ; les
       // opérations non rejouées restent « à envoyer » au journal, dites dans le bilan.
@@ -882,10 +888,10 @@ async function realignWorkspaceInner(ctx: ModuleContext, serviceOf: (session: Wo
           },
         );
       measure.durationMs = Date.now() - t0;
-      return { realigned: true, message: realignMessage(report, reapply, measure), lastSeq: snap.seq, ...measure };
+      return { realigned: true, message: realignMessage(report, reapply, measure) + retiredLeft, lastSeq: snap.seq, ...measure };
     } catch (e) {
       try {
-        if (existsSync(prep)) rmWithRetry(prep);
+        if (existsSync(prep)) await rmWithRetryAsync(prep);
       } catch {
         /* préparation retirée au prochain cycle ; jamais servie */
       }

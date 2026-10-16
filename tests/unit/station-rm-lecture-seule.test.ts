@@ -13,6 +13,10 @@
  *   `rmdirSync`) comme à `rmSync` : `count` refus de code `code`, puis le passage.
  * Essais sans imitation (vrais fichiers, à rejouer sous Windows avec le Node d'Electron) :
  * `tests/unit/station-rm-lecture-seule-reel.test.ts`.
+ *
+ * Variante asynchrone `rmWithRetryAsync` (relecture ro-sync-station : appelants asynchrones, réalignement et
+ * restauration sans données propres au poste) : mêmes reprises, même trace, et le fil n'est pas gelé — une minuterie
+ * tourne pendant les attentes (au moins un battement par attente ; la variante synchrone n'en laisse passer aucun).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -64,7 +68,7 @@ vi.mock('node:fs', async (importOriginal) => {
   return { ...real, default: { ...real, rmSync, unlinkSync, rmdirSync }, rmSync, unlinkSync, rmdirSync };
 });
 
-const { pruneUndesignatedContents, rmWithRetry } = await import('../../src/backend/modules/sync/station');
+const { pruneUndesignatedContents, rmWithRetry, rmWithRetryAsync } = await import('../../src/backend/modules/sync/station');
 const { removeTreeSync } = await import('../../src/backend/util/files');
 
 /** Essais de `rmWithRetry` (revue LK5-3 : reprises visibles et testées) ; attentes de 50 ms × n entre deux essais. */
@@ -199,5 +203,96 @@ describe('rmWithRetry — vrais verrous : reprises gardées (LK5-3, Q6)', () => 
     expect(error).toMatchObject({ code: 'EIO' });
     expect(fault.lock.hits).toBe(1);
     expect(ms).toBeLessThan(500);
+  });
+});
+
+/**
+ * Battements d'une minuterie de 5 ms pendant `task` : nombre de battements avant la fin de `task` et plus long écart
+ * entre deux battements (blocage du fil). Une attente synchrone (`Atomics.wait`) n'en laisse passer aucun.
+ */
+async function heartbeat(task: () => Promise<void>): Promise<{ ms: number; ticks: number; gap: number; error: unknown }> {
+  let ticks = 0;
+  let last = performance.now();
+  let gap = 0;
+  const beat = setInterval(() => {
+    const now = performance.now();
+    gap = Math.max(gap, now - last);
+    last = now;
+    ticks += 1;
+  }, 5);
+  const t0 = performance.now();
+  let error: unknown;
+  try {
+    await task();
+  } catch (e) {
+    error = e;
+  }
+  const ms = performance.now() - t0;
+  const seen = ticks;
+  clearInterval(beat);
+  gap = Math.max(gap, performance.now() - last);
+  return { ms, ticks: seen, gap, error };
+}
+
+describe('rmWithRetryAsync — mêmes reprises, fil jamais gelé (relecture ro-sync-station)', () => {
+  it('copie d’espace avec contenus 0o400 et version 0o444 : retirée au premier essai, sans rmSync', async () => {
+    const dir = join(root(), '.Espace.realign-ancien');
+    espace(dir);
+    fault.libcxx = true;
+    await rmWithRetryAsync(dir);
+    expect(existsSync(dir)).toBe(false);
+    expect(fault.refused).toEqual([]);
+  });
+
+  it('verrou passager (EBUSY ×3 sur le dossier) : repris puis retiré (LK5-3, Q6)', async () => {
+    const dir = join(root(), 'verrou-passager');
+    espace(dir);
+    Object.assign(fault.lock, { count: 3, match: /verrou-passager$/ });
+    const r = await heartbeat(() => rmWithRetryAsync(dir));
+    expect(r.error).toBeUndefined();
+    expect(existsSync(dir)).toBe(false);
+    expect(fault.lock).toMatchObject({ count: 0, hits: 3 });
+    // Trois attentes (50, 100, 150 ms) : au moins un battement pendant chacune.
+    expect(r.ticks).toBeGreaterThanOrEqual(3);
+  });
+
+  it('verrou persistant (EBUSY) : erreur d’origine après 8 essais, même trace ; une minuterie tourne pendant les attentes', async () => {
+    const dir = join(root(), 'verrou-persistant');
+    espace(dir);
+    Object.assign(fault.lock, { count: 1000, match: /verrou-persistant$/ });
+    const journal = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const r = await heartbeat(() => rmWithRetryAsync(dir));
+    console.log(`MESURE-GEL rmWithRetryAsync, verrou persistant : ${Math.round(r.ms)} ms d’attente, ${r.ticks} battements, plus long blocage du fil ${Math.round(r.gap)} ms`);
+    expect(r.error).toMatchObject({ code: 'EBUSY', path: dir });
+    expect(fault.lock.hits).toBe(ATTEMPTS);
+    // Reprises gardées : 50 × (1 + … + 7) = 1400 ms d'attente, comme la variante synchrone.
+    expect(r.ms).toBeGreaterThanOrEqual(1300);
+    // Fil libre : au moins un battement par attente (7 attentes) ; la variante synchrone n'en laisse passer aucun.
+    expect(r.ticks).toBeGreaterThanOrEqual(ATTEMPTS - 1);
+    expect(journal).toHaveBeenCalledTimes(1);
+    expect(String(journal.mock.calls[0]![0])).toMatch(/^\[sync\] Retrait impossible après 8 essais \(EBUSY\) : .*verrou-persistant.* reste sur le disque/);
+    expect(existsSync(join(dir, 'files'))).toBe(false);
+    expect(existsSync(dir)).toBe(true);
+  });
+
+  it('refus qui n’est pas un verrou (EIO) : rendu au premier essai, sans attente', async () => {
+    const dir = join(root(), 'refus-eio');
+    espace(dir);
+    Object.assign(fault.lock, { count: 1000, match: /refus-eio$/, code: 'EIO' });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const r = await heartbeat(() => rmWithRetryAsync(dir));
+    expect(r.error).toMatchObject({ code: 'EIO' });
+    expect(fault.lock.hits).toBe(1);
+    expect(r.ms).toBeLessThan(500);
+  });
+
+  it('témoin de la mesure : la variante synchrone ne laisse passer aucun battement (réservée aux appelants synchrones)', async () => {
+    const dir = join(root(), 'verrou-synchrone');
+    espace(dir);
+    Object.assign(fault.lock, { count: 1000, match: /verrou-synchrone$/ });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const r = await heartbeat(async () => rmWithRetry(dir));
+    expect(r.error).toMatchObject({ code: 'EBUSY' });
+    expect(r.ticks).toBe(0);
   });
 });
