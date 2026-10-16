@@ -18,8 +18,8 @@
  * cause d'`icacls` écrite en page OEM 850 décodée, compte courant SYSTEM ou de service, refus explicites), jamais le
  * comportement de Windows — c'est le rôle des essais sous Windows réel, au-dessus. Le faux vérifie les attributions
  * passées à `/grant:r` (code 87 sinon) au lieu de reconstruire la DACL sans les lire. La page de codes réellement
- * écrite par `icacls` n'y est pas éprouvée. Refus explicites : le faux suit le comportement déduit du poste hébergé
- * (run 38948936384) — la pose efface le refus des principaux qu'elle nomme (déduit pour le compte courant, étendu à
+ * écrite par `icacls` n'y est pas éprouvée. Refus explicites : le faux suit le comportement constaté sur le poste hébergé
+ * (SDDL relevée au run 38973630195) — la pose efface le refus des principaux qu'elle nomme (constaté pour le compte courant, étendu à
  * SYSTEM par analogie, à éprouver), garde celui des autres (constaté pour Invités) — et rejoue aussi la branche non observée où ce
  * refus survivrait (`grantKeepsNamedDenies`).
  *
@@ -869,7 +869,12 @@ describe('acl.ts — décisions pures (toute plateforme)', () => {
     expect(isHardenedDacl(parseDacl('D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;LA)'), RUNNER_SID)).toBe(true);
     // Masque équivalent ou générique : conforme ; fichier (sans héritage) : conforme.
     expect(isHardenedDacl(parseDacl(`D:PAI(A;OICI;0x1f01ff;;;SY)(A;OICI;GA;;;${STANDARD_SID})`), STANDARD_SID)).toBe(true);
-    expect(isHardenedDacl(parseDacl(`D:PAI(A;;FA;;;SY)(A;;FA;;;${STANDARD_SID})`), STANDARD_SID)).toBe(true);
+    expect(isHardenedDacl(parseDacl(`D:PAI(A;;FA;;;SY)(A;;FA;;;${STANDARD_SID})`), STANDARD_SID, 'file')).toBe(true);
+    // Dossier : la même DACL sans attribution héritable n'est pas conforme (ce qu'il contiendra ne l'hériterait pas) ;
+    // attribution scindée (objet + héritable seulement) : conforme.
+    expect(isHardenedDacl(parseDacl(`D:PAI(A;;FA;;;SY)(A;;FA;;;${STANDARD_SID})`), STANDARD_SID, 'dir')).toBe(false);
+    expect(isHardenedDacl(parseDacl(`D:PAI(A;OICI;FA;;;SY)(A;;FA;;;${STANDARD_SID})(A;OICIIO;GA;;;${STANDARD_SID})`), STANDARD_SID, 'dir')).toBe(true);
+    expect(isHardenedDacl(parseDacl(`D:PAI(A;OICI;FA;;;SY)(A;CI;FA;;;${STANDARD_SID})`), STANDARD_SID, 'dir')).toBe(false);
     // Attribution réduite par un refus puis son retrait (constaté : 0x1f01ef après `icacls /deny … (WEA)`) : non conforme.
     expect(isHardenedDacl(parseDacl('D:PAI(A;OICI;FA;;;SY)(A;OICI;0x1f01ef;;;LA)'), RUNNER_SID)).toBe(false);
     expect(isHardenedDacl(parseDacl(`D:PAI(A;OICI;0x1301bf;;;SY)(A;OICI;FA;;;${STANDARD_SID})`), STANDARD_SID)).toBe(false);
@@ -974,7 +979,7 @@ describe.skipIf(WIN)('acl.ts — flux de relecture de la DACL, poste Windows sim
     denies: string[];
     /**
      * Branche **non observée** : `/grant:r` garde le refus d'un principal qu'il nomme. Par défaut (`false`), le faux suit
-     * le comportement déduit du poste hébergé (run 38948936384 : refus du compte courant posé avant la pose, statut
+     * le comportement constaté sur le poste hébergé (SDDL relevée au run 38973630195 ; run 38948936384 : refus du compte courant posé avant la pose, statut
      * rendu `applied` — la relecture du produit n'y a plus trouvé ce refus ; essai « poste hébergé rejoué ») et cohérent
      * avec `SET_ACCESS` de `SetEntriesInAcl` (« discards any existing access control information for the trustee ») —
      * qu'`icacls /grant:r` passe par là est une hypothèse, sa documentation n'en dit rien. Gardée pour éprouver la
@@ -1510,7 +1515,7 @@ describe.skipIf(WIN)('acl.ts — flux de relecture de la DACL, poste Windows sim
     expect(acl2.readAclMarker(kept)).toBeNull();
   });
 
-  it('refus explicite pour le compte courant ou pour SYSTEM, posé avant la pose : effacé par `/grant:r` qui nomme ces deux comptes (déduit pour le compte courant, supposé pour SYSTEM), DACL conforme, marqueur v:2 — jamais retiré par une commande du produit', async () => {
+  it('refus explicite pour le compte courant ou pour SYSTEM, posé avant la pose : effacé par la pose qui nomme ces deux comptes (constaté pour le compte courant, supposé pour SYSTEM), DACL conforme, marqueur v:2 — jamais retiré par une commande du produit', async () => {
     for (const denied of [STANDARD_SID, 'SY', SYSTEM_SID]) {
       const f = fake({ denies: [denied] });
       const dir = tmp('sim-refus-compte');
@@ -1540,8 +1545,8 @@ describe.skipIf(WIN)('acl.ts — flux de relecture de la DACL, poste Windows sim
     }
   });
 
-  it('refus explicite pour le compte courant posé SOUS un marqueur v:1 : la relecture le voit, jamais de promotion en v:2 sans nouvelle pose ; la pose l’efface (déduit du run 38948936384) — s’il survivait, échec dit et v:1 gardé', async () => {
-    // Comportement déduit (run 38948936384, à éprouver) : la nouvelle pose efface le refus, la DACL relue est conforme, v:2 sur cette preuve.
+  it('refus explicite pour le compte courant posé SOUS un marqueur v:1 : la relecture le voit, jamais de promotion en v:2 sans nouvelle pose ; la pose l’efface (constaté au run 38973630195) — s’il survivait, échec dit et v:1 gardé', async () => {
+    // Comportement constaté (SDDL relevée au run 38973630195) : la nouvelle pose efface le refus, la DACL relue est conforme, v:2 sur cette preuve.
     const f = fake({ dacl: [STANDARD_SID, 'SY'], protectedDacl: true, denies: [STANDARD_SID] });
     const dir = tmp('sim-refus-v1');
     writeMarkerV1(dir, STANDARD_SID);

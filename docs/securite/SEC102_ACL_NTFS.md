@@ -141,13 +141,13 @@ vaut et aucune seconde relecture n'est faite (correctif du 2026-10-16, relecture
     **supposé** par analogie, non observé. Conséquence : le compte courant (et SYSTEM) retrouvent les pleins
     droits voulus par la décision, sans trace au journal (l'accès n'est ouvert à personne d'autre). La vérification
     du refus du compte courant ou de SYSTEM reste utile pour un refus posé **depuis** la pose — relecture d'un
-    marqueur `v: 1`, qui refait alors la pose (à éprouver par l'essai Windows « refus posé APRÈS la pose », jamais
-    exécuté à ce jour) — ou qui
+    marqueur `v: 1`, qui refait alors la pose (éprouvé par l'essai Windows « refus posé APRÈS la pose », réussi au run
+    38973630195) — ou qui
     survivrait sur un autre poste (branche gardée par le faux poste des essais, `grantKeepsNamedDenies`) ;
   - le refus d'un principal que `/grant:r` **ne nomme pas** survit à la pose et à `/remove:g` : **constaté** sous
     Windows (run 38948936384, essai « refus explicite d'un tiers (Invités) conservé »). Tout le monde et
     Utilisateurs authentifiés ne sont pas nommés : leur refus survit (déduit de ce constat ; essai Windows « refus
-    explicite pour Tout le monde », à rejouer) et rend la DACL non conforme, comme voulu.
+    explicite pour Tout le monde », réussi au run 38973630195) et rend la DACL non conforme, comme voulu.
 
 - **Changement de comportement assumé** : une attribution explicite posée à la main sur la **racine**
   d'un dossier durci (un collègue, un groupe) est retirée. Les attributions explicites posées sur un
@@ -352,7 +352,7 @@ explicitement, le dossier parent pouvant être quelconque).
   propre accès devrait se voir à l'ouverture (« accès refusé », expliqué — déduit, non observé ; ne vaut pas pour
   SYSTEM). Seuls les refus écrits pour le compte courant, pour SYSTEM, ou pour Tout le monde (`WD`) et Utilisateurs
   authentifiés (`AU`) rendent la DACL non conforme.
-- **Refus du compte courant (ou de SYSTEM) posé avant la pose** : effacé par la pose, sans trace au journal (déduit
+- **Refus du compte courant (ou de SYSTEM) posé avant la pose** : effacé par la pose, sans trace au journal (constaté pour le compte courant au run 38973630195, supposé pour SYSTEM ; antérieurement déduit
   du run 38948936384, voir « Refus explicites ») — un refus posé pour restreindre le compte courant sur ce dossier ne
   tient pas au durcissement. Conforme à la décision (pleins droits au compte courant et à SYSTEM, accès ouvert à
   personne d'autre) ; le tracer serait un choix du propriétaire, non tranché.
@@ -376,19 +376,19 @@ promu sans nouvelle pose ; refus pour Tout le monde : conservé, échec dit, auc
 redurcie ; échecs lisibles ; indice NTFS aux refus. Les trois essais de refus du compte courant ou de Tout le monde
 impriment la SDDL du seul dossier d'essai (`[acl-ntfs:refus-compte]`, `[acl-ntfs:refus-apres]`,
 `[acl-ntfs:refus-tous]`) et l'impriment en cas d'échec de leurs contrôles de refus (les contrôles finaux du marqueur ne la citent pas). Dernier passage relevé : recette hébergée du 2026-10-16,
-run 38948936384 (job 117135165219, `windows-2022`, Node 24.21.0) sur `1ddaf658` (même code que `0bc4b043`) —
-`acl-ntfs` : 75 essais, 37 ignorés (flux simulé), 37 réussis, **1 échec** : l'essai « refus explicite pour le compte
-courant » de la version d'alors, dont la prémisse était fausse (voir « Refus explicites ») ; `workspace-acl` : 5
-réussis. Le code de la correction du 2026-10-16 y a tourné (`/remove:g`, relecture des refus) ; la pose unique sous
-SYSTEM et l'erreur de retrait ne sont éprouvées que sur le faux poste. Les essais « refus posé avant / après la pose »
-et « refus pour Tout le monde » de la présente version **n'ont pas encore tourné sous Windows**. Diagnostic : une **sonde** (SDDL du
+run 38973630195 (job 117217727163, `windows-2022`, Node 24.21.0) sur `b50cb240` — `acl-ntfs` et `workspace-acl` sans
+échec ; les essais « refus posé avant la pose », « refus posé après la pose » et « refus pour Tout le monde » réussis,
+SDDL relevées (voir « Refus explicites »). Passage précédent : run 38948936384 sur `1ddaf658`, 1 échec (l'essai
+« refus explicite pour le compte courant » d'alors, dont la prémisse était fausse). La pose unique sous SYSTEM et
+l'erreur de retrait ne sont éprouvées que sur le faux poste ; l'exigence des pleins droits (`c8b3eee8`) et des droits
+transmis à ce que contient un dossier n'ont pas encore tourné sous Windows. Diagnostic : une **sonde** (SDDL du
 parent, d'un dossier neuf, après `/inheritance:r`, après `/grant:r`, propriétaire) est imprimée par un essai dédié (`[acl-ntfs:sonde]` ; visible avec le rapporteur par défaut
 de Vitest, masquée pour un essai réussi par le rapporteur « minimal ») et jointe au message de tout
 statut autre que `applied` ; les retraits faits par le produit sont imprimés (`[acl-ntfs:retraits]`,
 `[workspace-acl:retraits]`) ; un refus de suppression au nettoyage est imprimé avec son code et son chemin
 (`[acl-ntfs:nettoyage]`, `[workspace-acl:nettoyage]`) avant réinitialisation et reprise.
 
-**Toute plateforme** — `tests/unit/acl-ntfs.test.ts` : 23 essais de décisions pures (lecture de
+**Toute plateforme** — `tests/unit/acl-ntfs.test.ts` : 24 essais de décisions pures (lecture de
 `whoami`, SID, SDDL réelles du poste hébergé, principaux étrangers, `LA` et compte de domaine de RID 500,
 compte courant écrit `SY`/`LS`/`NS`, refus explicites, conformité d'une DACL, table des alias, libellés,
 messages — dont la pose non relue —, action de journal d'un échec répété avec retrait, décodage des sorties

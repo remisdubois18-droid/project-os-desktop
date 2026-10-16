@@ -569,15 +569,15 @@ export function foreignTrustees(entries: readonly DaclEntry[], userSid: string):
 }
 
 /** Ce qui manque à une DACL pour être celle du durcissement ; vide quand elle l'est (`isHardenedDacl`). */
-function hardeningGaps(dacl: ParsedDacl, userSid: string): string[] {
+function hardeningGaps(dacl: ParsedDacl, userSid: string, kind: 'dir' | 'file' = 'dir'): string[] {
   const isUser = currentUserMatcher(dacl.entries, userSid);
   const allowed = dacl.entries.filter((e) => e.type === 'A');
   const denied = dacl.entries.filter(isDenyAce);
   return [
     ...(dacl.protected ? [] : ['héritage du dossier parent non bloqué']),
     ...(foreignTrustees(dacl.entries, userSid).length === 0 ? [] : ['accès ouvert à un autre principal']),
-    ...grantGap(allowed.filter((e) => isUser(e.trustee)), 'compte courant'),
-    ...grantGap(allowed.filter((e) => isSystemTrustee(e.trustee)), 'SYSTEM'),
+    ...grantGap(allowed.filter((e) => isUser(e.trustee)), 'compte courant', kind),
+    ...grantGap(allowed.filter((e) => isSystemTrustee(e.trustee)), 'SYSTEM', kind),
     ...(denied.some((e) => isUser(e.trustee)) ? ['refus explicite pour le compte courant'] : []),
     ...(denied.some((e) => isSystemTrustee(e.trustee)) ? ['refus explicite pour SYSTEM'] : []),
     ...(denied.some((e) => EVERYONE_GROUPS.has(e.trustee.toUpperCase())) ? ['refus explicite pour un groupe qui contient le compte courant et SYSTEM (Tout le monde ou Utilisateurs authentifiés)'] : []),
@@ -592,9 +592,15 @@ function hardeningGaps(dacl: ParsedDacl, userSid: string): string[] {
  * (`(A;OICI;0x1f01ef;;;LA)` après un refus de WEA) — une attribution réduite n'est donc plus déclarée conforme (la
  * relecture d'un marqueur `v: 1` refait alors la pose, qui rend `FA`).
  */
-function grantGap(grants: readonly DaclEntry[], who: string): string[] {
+function grantGap(grants: readonly DaclEntry[], who: string, kind: 'dir' | 'file'): string[] {
   if (grants.length === 0) return [`${who} sans attribution`];
-  return grants.some((e) => !e.flags.toUpperCase().includes('IO') && hasFullAccess(e.rights)) ? [] : [`${who} sans les pleins droits`];
+  const full = grants.filter((e) => hasFullAccess(e.rights));
+  if (!full.some((e) => !e.flags.toUpperCase().includes('IO'))) return [`${who} sans les pleins droits`];
+  // Dossier : les pleins droits doivent aussi passer à ce qui y sera créé (`OI` et `CI`, sur la même ACE ou sur une ACE
+  // héritable seulement) — sinon les enfants reçoivent la DACL par défaut du créateur, qui peut inclure les
+  // Administrateurs (relecture du 2026-10-16). La pose écrit `(A;OICI;FA;;;…)` (constaté, run 38973630195).
+  if (kind === 'dir' && !full.some((e) => /OI/.test(e.flags.toUpperCase()) && /CI/.test(e.flags.toUpperCase()))) return [`${who} sans pleins droits transmis à ce que le dossier contiendra`];
+  return [];
 }
 
 function hasFullAccess(rights: string): boolean {
@@ -623,8 +629,8 @@ const EVERYONE_GROUPS = new Set(['WD', 'S-1-1-0', 'AU', 'S-1-5-11']);
  * pose. Un refus pour un **autre** principal (Invités, Utilisateurs…) n'est ni retiré ni vérifié ici : il n'ouvre
  * d'accès à personne ; un refus pour un groupe qui ne contient que le compte courant (Utilisateurs) n'est pas vérifié.
  */
-export function isHardenedDacl(dacl: ParsedDacl, userSid: string): boolean {
-  return hardeningGaps(dacl, userSid).length === 0;
+export function isHardenedDacl(dacl: ParsedDacl, userSid: string, kind: 'dir' | 'file' = 'dir'): boolean {
+  return hardeningGaps(dacl, userSid, kind).length === 0;
 }
 
 /** DACL réelle d'un chemin, lue par `icacls /save` (UTF-16LE, ligne 2 = SDDL) ; `null` si la lecture échoue. */
@@ -695,8 +701,8 @@ function runIcacls(path: string, sid: string, dir: boolean): Pose {
  * compte courant et SYSTEM attribués, aucun refus pour l'un ou l'autre). Relue mais non conforme : `failed` dit —
  * jamais « droits durcis » annoncés pour une DACL connue non conforme (relecture indépendante du 2026-10-16, acl-suite-2).
  */
-function conformOrFailed(dacl: ParsedDacl, sid: string, trace: { removed?: string[] }): Pose {
-  const gaps = hardeningGaps(dacl, sid);
+function conformOrFailed(dacl: ParsedDacl, sid: string, trace: { removed?: string[] }, kind: 'dir' | 'file'): Pose {
+  const gaps = hardeningGaps(dacl, sid, kind);
   if (gaps.length === 0) return { status: { kind: 'applied', ...trace }, conform: true };
   return {
     status: { kind: 'failed', reason: `droits posés mais DACL relue non conforme (${gaps.join(', ')}) — à vérifier dans l’onglet Sécurité des propriétés`, ...trace },
@@ -724,7 +730,7 @@ function retireForeignTrustees(path: string, sid: string, dir: boolean): Pose {
   const before = readDacl(path);
   if (!before) return { status: { kind: 'applied', unverified: true }, conform: false };
   const foreign = foreignTrustees(before.entries, sid);
-  if (foreign.length === 0) return conformOrFailed(before, sid, {});
+  if (foreign.length === 0) return conformOrFailed(before, sid, {}, dir ? 'dir' : 'file');
   const kept: string[] = [];
   let toolError: string | null = null;
   let attempted = false;
@@ -751,7 +757,7 @@ function retireForeignTrustees(path: string, sid: string, dir: boolean): Pose {
   const cause = icaclsCause(toolError);
   if (left.length === 0) {
     if (!after) return { status: { kind: 'applied', ...trace, unverified: true }, conform: false };
-    const verdict = conformOrFailed(after, sid, trace);
+    const verdict = conformOrFailed(after, sid, trace, dir ? 'dir' : 'file');
     // Erreur d'icacls (refus sur un descendant, délai dépassé pendant la propagation…) alors que la racine relue est
     // propre : la descendance n'est pas prouvée. Échec dit, aucun marqueur — le passage suivant refait la pose et la
     // propagation (relecture croisée du 2026-10-16). Un fichier n'a pas de descendance : sa relecture fait foi.
@@ -829,7 +835,7 @@ export function hardenDirectory(directory: string): AclStatus {
     // Marqueur `v: 1` : posé sans relecture de la DACL. Relecture unique (un `icacls /save`, sans propagation) ;
     // conforme → marqueur à jour ; non conforme ou illisible → durcissement complet ci-dessous.
     const dacl = readDacl(directory);
-    if (dacl && isHardenedDacl(dacl, sid)) {
+    if (dacl && isHardenedDacl(dacl, sid, 'dir')) {
       writeAclMarker(directory, sid, ACL_MARKER_VERSION);
       return { kind: 'skipped' };
     }
