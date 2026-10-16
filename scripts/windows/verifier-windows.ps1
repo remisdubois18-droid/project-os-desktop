@@ -3,11 +3,14 @@
   Vérification de Project OS sur un vrai poste Windows (remplace une CI Windows).
 
 .DESCRIPTION
-  Exécute, dans l'ordre : installation des dépendances, contrôle des types, frontières d'architecture,
-  tests unitaires et d'intégration, parcours de bout en bout sur les sources, récupération des modèles du
-  moteur de transcription local (téléchargement, empreintes épinglées), construction de
+  Exécute, dans l'ordre : préparation du lecteur Access facultatif (JDK 21 minimum déjà installé, Jackcess
+  téléchargé une fois et vérifié par empreinte), installation des dépendances, contrôle des types, frontières
+  d'architecture, tests unitaires et d'intégration, parcours de bout en bout sur les sources, récupération des
+  modèles du moteur de transcription local (téléchargement, empreintes épinglées), construction de
   l'installateur, installation silencieuse (profil utilisateur, sans droits administrateur) puis
   parcours de bout en bout sur l'application réellement installée.
+  Les lecteurs OneNote (.one) et ODF Base (.odb) n'existent que sous Linux x64 : ils ne sont pas préparés ici, leurs
+  essais sont ignorés avec motif et le rapport les signale comme non éprouvés sur cette plate-forme.
   Un rapport est écrit dans verification-windows.txt à la racine du dépôt.
 
 .PARAMETER SansInstallateur
@@ -92,10 +95,44 @@ function Essais([string]$nom, [string]$commande) {
   $global:LASTEXITCODE = $code
 }
 
+# JDK 21 minimum (java.exe et javac.exe) pour le lecteur Access : la passerelle est compilée à la préparation. Candidats par ordre
+# de préférence (PROJECT_OS_BUILD_JAVA, machine hébergée, JAVA_HOME, PATH, installations usuelles) ; la version est lue sur
+# `java -version`, jamais déduite d'un nom de dossier. Rend le chemin de java.exe, ou $null.
+function TrouverJava21 {
+  $candidats = New-Object System.Collections.Generic.List[string]
+  if ($env:PROJECT_OS_BUILD_JAVA) { $candidats.Add($env:PROJECT_OS_BUILD_JAVA) }
+  foreach ($jdk in @($env:JAVA_HOME_21_X64, $env:JAVA_HOME)) { if ($jdk) { $candidats.Add((Join-Path $jdk 'bin\java.exe')) } }
+  $dansPath = Get-Command java -ErrorAction SilentlyContinue
+  if ($dansPath) { $candidats.Add($dansPath.Source) }
+  foreach ($editeur in "$env:ProgramFiles\Eclipse Adoptium", "$env:ProgramFiles\Microsoft", "$env:ProgramFiles\Java", "$env:ProgramFiles\Amazon Corretto", "$env:ProgramFiles\Zulu", "$env:LOCALAPPDATA\Programs\Eclipse Adoptium") {
+    if (Test-Path -LiteralPath $editeur) {
+      foreach ($dossier in (Get-ChildItem -LiteralPath $editeur -Directory | Sort-Object Name -Descending)) { $candidats.Add((Join-Path $dossier.FullName 'bin\java.exe')) }
+    }
+  }
+  foreach ($chemin in ($candidats | Select-Object -Unique)) {
+    if (-not (Test-Path -LiteralPath $chemin -PathType Leaf) -or -not (Test-Path -LiteralPath (Join-Path (Split-Path $chemin -Parent) 'javac.exe') -PathType Leaf)) { continue }
+    # Lecture directe des flux : la sortie d'erreur de `java -version` ne devient pas une erreur PowerShell (ErrorActionPreference = Stop).
+    $demande = New-Object System.Diagnostics.ProcessStartInfo
+    $demande.FileName = $chemin
+    $demande.Arguments = '-version'
+    $demande.UseShellExecute = $false
+    $demande.CreateNoWindow = $true
+    $demande.RedirectStandardOutput = $true
+    $demande.RedirectStandardError = $true
+    $processus = [System.Diagnostics.Process]::Start($demande)
+    $texte = $processus.StandardError.ReadToEnd() + $processus.StandardOutput.ReadToEnd()
+    [void]$processus.WaitForExit(10000)
+    if (($texte -match '(?:openjdk|java) version "(\d+)') -and ([int]$Matches[1] -ge 21)) { return $chemin }
+  }
+  return $null
+}
+
 function Resume {
   Ecrire ''
   Ecrire '=== Résumé ==='
   foreach ($r in $resultats) { Ecrire $r }
+  # Composants qui n'existent que sous Linux x64 : leurs essais s'ignorent d'eux-mêmes ici ; une absence n'est jamais un succès.
+  Ecrire 'Non éprouvé sur cette plate-forme : lecteur OneNote (.one) et lecteur ODF Base (.odb), réservés à Linux x64 ; essais ignorés avec motif, marques correspondantes de la matrice des formats non prouvées (docs/formats/COMPOSANTS_FACULTATIFS.md).'
   Ecrire "Rapport : $(SansProfil $rapport)"
 }
 
@@ -116,6 +153,20 @@ if ($LASTEXITCODE -ne 0 -or $modifications) { throw 'La recette exige un clone p
 Ecrire "Révision complète : $revision"
 Ecrire "Compte de recette jetable déclaré : $CompteJetable"
 
+# Lecteur Access facultatif (MDB/ACCDB) : sans lui, 30 essais d'import et le parcours Access échouent (recette hébergée du
+# 2026-10-15). Pas de dépendance npm : le script de préparation n'utilise que Node ; l'étape précède donc `npm ci` et refuse
+# tôt un poste sans JDK 21. Java 21 n'est jamais installé par la recette (compte standard) ; JAVA_HOME et PATH de ce processus
+# le désignent ensuite aux essais, le produit lisant JAVA_HOME avant le PATH.
+Etape 'Composant Access (JDK 21 minimum, Jackcess épinglé)' {
+  $java = TrouverJava21
+  if (-not $java) { throw 'JDK 21 minimum introuvable (java.exe et javac.exe requis) : installez un JDK 21 (Eclipse Temurin, Microsoft Build of OpenJDK…) ou indiquez son java.exe dans PROJECT_OS_BUILD_JAVA, puis relancez.' }
+  Ecrire "Java : $(SansProfil $java)"
+  $dossierJava = Split-Path $java -Parent
+  $env:PROJECT_OS_BUILD_JAVA = $java
+  $env:JAVA_HOME = Split-Path $dossierJava -Parent
+  $env:PATH = "$dossierJava;$env:PATH"
+  Essais 'access' 'node scripts/prepare-access.mjs'
+}
 Etape 'Installation des dépendances (npm ci)' { npm ci --no-audit --no-fund }
 Etape 'Contrôle des types' { npm run typecheck }
 Etape 'Frontières d''architecture' { npm run lint:boundaries }

@@ -24,27 +24,79 @@ const MATRIX_FILE = join(ROOT, 'docs', 'formats', 'MATRICE.md');
 const tmp = mkdtempSync(join(tmpdir(), 'formats-matrix-'));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
+/** Un test exécuté (ou ignoré) par le processus de preuves, tel que le rapporteur l'écrit. */
+interface ProofTest {
+  file: string;
+  name: string;
+  state: string;
+  fails: boolean;
+  mode: string;
+}
+
 /**
  * Exécute les fichiers de preuve dans un processus Vitest séparé (rapporteur `tests/fixtures/formats/proof-reporter.mjs`)
- * et rend, par fichier, les titres des tests PASSÉS : une marque dans un test ignoré (`skip`, `skipIf`), « à faire »
- * (`todo`), en échec, en mode `fails` ou non exécuté (`only` ailleurs) ne prouve rien. La marque doit figurer dans le titre du test lui-même, pas dans celui d'un bloc
- * `describe`. Les preuves sont donc des tests Vitest (`tests/unit`, `tests/integration`).
+ * et rend, par fichier, tous les tests collectés avec leur état.
  */
-function runProofFiles(files: string[], root = ROOT, extra: string[] = []): Map<string, string[]> {
+function runProofTests(files: string[], root = ROOT, extra: string[] = []): Map<string, ProofTest[]> {
   const out = join(tmp, `preuves-${Math.random().toString(36).slice(2)}.json`);
   const env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('VITEST') && !k.startsWith('UPDATE_FORMATS_'))), FORMATS_PROOF_REPORT: out };
   const reporter = join(ROOT, 'tests', 'fixtures', 'formats', 'proof-reporter.mjs');
   const r = spawnSync(process.execPath, [join(ROOT, 'node_modules', 'vitest', 'vitest.mjs'), 'run', ...extra, ...files, `--reporter=${reporter}`], { cwd: root, env, encoding: 'utf8' });
   if (!existsSync(out)) throw new Error(`Exécution des preuves impossible : ${r.stderr ?? r.error}`);
-  const tests = JSON.parse(readFileSync(out, 'utf8')) as { file: string; name: string; state: string; fails: boolean; mode: string }[];
-  const passed = new Map<string, string[]>();
+  const tests = JSON.parse(readFileSync(out, 'utf8')) as ProofTest[];
+  const byFile = new Map<string, ProofTest[]>();
   for (const t of tests) {
     const rel = relative(root, t.file).split(sep).join('/');
-    if (!passed.has(rel)) passed.set(rel, []);
-    // Passé, exécuté normalement : un test `it.fails` (réussi parce que son corps échoue) ne prouve rien (R1-L-4).
-    if (t.state === 'passed' && !t.fails && t.mode === 'run') passed.get(rel)!.push(t.name);
+    if (!byFile.has(rel)) byFile.set(rel, []);
+    byFile.get(rel)!.push(t);
   }
-  return passed;
+  return byFile;
+}
+
+/**
+ * Seul un test PASSÉ prouve : une marque dans un test ignoré (`skip`, `skipIf`), « à faire » (`todo`), en échec, en mode
+ * `fails` (réussi parce que son corps échoue, R1-L-4) ou non exécuté (`only` ailleurs) ne prouve rien. La marque doit figurer
+ * dans le titre du test lui-même, pas dans celui d'un bloc `describe`. Les preuves sont donc des tests Vitest
+ * (`tests/unit`, `tests/integration`).
+ */
+const hasRun = (t: ProofTest) => t.state === 'passed' && !t.fails && t.mode === 'run';
+
+/**
+ * Composants facultatifs qui n'existent que sur une plate-forme (recette Windows hébergée du 2026-10-15 : 4 marques sans
+ * preuve, dont 3 que le poste ne pouvait pas produire). Le produit y répond « plate-forme non prise en charge »
+ * (`documents/one.ts`, `imports/odb.ts`) et les essais réels s'ignorent d'eux-mêmes (`documents-one.test.ts`,
+ * `imports-odb.test.ts`) : ce n'est pas un défaut de la recette, mais ce n'est pas non plus une preuve.
+ * Règle : une marque n'est « prouvée » que si un essai qui la porte a réellement tourné et réussi. Sur la plate-forme du
+ * composant, une marque non prouvée reste un échec. Ailleurs, et seulement si elle figure ici, elle est « non éprouvée
+ * sur cette plate-forme » quand tous ses essais ont été collectés puis ignorés : signalée (essai ignoré avec motif),
+ * ni échec ni preuve ; un essai en échec, absent ou « à faire » reste un échec. Un composant qui se prépare sur le
+ * poste (Access : Java 21 et Jackcess épinglé) n'est pas ici : sa preuve est exigée partout.
+ * `FORMATS_PROOF_STRICT=1` supprime l'exception (poste de référence qui doit tout prouver).
+ */
+const LINUX_X64_ONLY = () => process.platform !== 'linux' || process.arch !== 'x64';
+const PLATFORM_BOUND_PROOFS: Readonly<Record<string, { component: string; absentHere: () => boolean }>> = {
+  [proofTag('one', 'import')]: { component: 'lecteur OneNote, Linux x64 avec Bubblewrap', absentHere: LINUX_X64_ONLY },
+  [proofTag('one', 'preview')]: { component: 'lecteur OneNote, Linux x64 avec Bubblewrap', absentHere: LINUX_X64_ONLY },
+  [proofTag('odb', 'import')]: { component: 'lecteur de bases ODF, Debian 13 amd64', absentHere: LINUX_X64_ONLY },
+};
+
+type ProofVerdict = 'prouvée' | 'non éprouvée sur cette plate-forme' | 'manquante';
+
+function judgeProof(tag: string, tests: readonly ProofTest[], bound = PLATFORM_BOUND_PROOFS[tag], strict = process.env.FORMATS_PROOF_STRICT === '1'): ProofVerdict {
+  const carrying = tests.filter((t) => t.name.includes(tag));
+  if (carrying.some(hasRun)) return 'prouvée';
+  const skippedHere = carrying.length > 0 && carrying.every((t) => t.state === 'skipped' && t.mode !== 'todo');
+  return !strict && bound?.absentHere() && skippedHere ? 'non éprouvée sur cette plate-forme' : 'manquante';
+}
+
+/** Une seule exécution des fichiers de preuve par passage (plusieurs minutes), partagée par les essais qui la lisent. */
+let proofRun: { tests: Map<string, ProofTest[]> } | { error: unknown } | undefined;
+function proofVerdicts(): { file: string; tag: string; verdict: ProofVerdict }[] {
+  const proofs = requiredProofs();
+  proofRun ??= (() => { try { return { tests: runProofTests([...new Set(proofs.map((p) => p.file))]) }; } catch (error) { return { error }; } })();
+  if ('error' in proofRun) throw proofRun.error;
+  const tests = proofRun.tests;
+  return proofs.map((p) => ({ ...p, verdict: judgeProof(p.tag, tests.get(p.file) ?? []) }));
 }
 
 describe('déclarations et preuves (formats:matrice)', () => {
@@ -59,16 +111,60 @@ describe('déclarations et preuves (formats:matrice)', () => {
   });
 
   it(
-    'chaque case « couverte » est prouvée : les fichiers cités sont exécutés et la marque figure dans le titre d’un test réellement passé (ni ignoré, ni « à faire »)',
+    'chaque case « couverte » est prouvée : les fichiers cités sont exécutés et la marque figure dans le titre d’un test réellement passé (ni ignoré, ni « à faire ») ; seules les cases d’un composant d’une autre plate-forme sont écartées, et signalées à part',
     () => {
-      const proofs = requiredProofs();
-      expect(proofs.length).toBeGreaterThan(0);
-      const passed = runProofFiles([...new Set(proofs.map((p) => p.file))]);
-      const missing = proofs.filter((p) => !(passed.get(p.file) ?? []).some((title) => title.includes(p.tag)));
+      expect(requiredProofs().length).toBeGreaterThan(0);
+      const missing = proofVerdicts().filter((p) => p.verdict === 'manquante').map(({ file, tag }) => ({ file, tag }));
       expect(missing).toEqual([]);
     },
-    300_000,
+    600_000,
   );
+
+  it(
+    'cases d’un composant facultatif absent de cette plate-forme : « non éprouvées sur cette plate-forme » (essai ignoré avec motif), jamais comptées comme prouvées',
+    (context) => {
+      const notProven = proofVerdicts().filter((p) => p.verdict === 'non éprouvée sur cette plate-forme').map((p) => `${p.tag} (${PLATFORM_BOUND_PROOFS[p.tag]!.component})`);
+      if (notProven.length === 0) return;
+      const note = `Non éprouvé sur ${process.platform}-${process.arch} : composant facultatif d’une autre plate-forme, essais ignorés, aucune preuve — ${notProven.join(' ; ')}`;
+      console.warn(`[formats] ${note}`);
+      context.skip(note);
+    },
+    600_000,
+  );
+
+  it('règle des preuves liées à une plate-forme : prouvée seulement si un essai a tourné et réussi ; l’absence n’est écartée que pour un composant d’une autre plate-forme dont tous les essais sont ignorés', () => {
+    const test = (name: string, state: string, mode = 'run', fails = false): ProofTest => ({ file: 'f.test.ts', name, state, mode, fails });
+    const absent = { component: 'composant', absentHere: () => true };
+    const present = { component: 'composant', absentHere: () => false };
+    const tag = 'formats:x:import';
+    // Un essai passé prouve, quelle que soit la plate-forme.
+    expect(judgeProof(tag, [test(`réel (${tag})`, 'passed')], absent)).toBe('prouvée');
+    expect(judgeProof(tag, [test(`réel (${tag})`, 'passed')], present)).toBe('prouvée');
+    // Ailleurs que sur la plate-forme du composant, des essais ignorés (statiquement ou en cours d’essai) ne sont ni preuve ni échec.
+    expect(judgeProof(tag, [test(`ignoré (${tag})`, 'skipped', 'skip')], absent)).toBe('non éprouvée sur cette plate-forme');
+    expect(judgeProof(tag, [test(`ignoré en cours d’essai (${tag})`, 'skipped', 'run')], absent)).toBe('non éprouvée sur cette plate-forme');
+    // Sur la plate-forme du composant : une marque non prouvée est un échec, ignorée ou non.
+    expect(judgeProof(tag, [test(`ignoré (${tag})`, 'skipped', 'skip')], present)).toBe('manquante');
+    expect(judgeProof(tag, [test(`en échec (${tag})`, 'failed')], present)).toBe('manquante');
+    // Un composant qui n’est pas déclaré lié à une plate-forme est exigé partout.
+    expect(judgeProof(tag, [test(`ignoré (${tag})`, 'skipped', 'skip')], undefined)).toBe('manquante');
+    // L’exception ne couvre ni un essai en échec, ni un essai « à faire », ni une marque que plus aucun essai ne porte, ni un essai passé en mode `fails`.
+    expect(judgeProof(tag, [test(`en échec (${tag})`, 'failed')], absent)).toBe('manquante');
+    expect(judgeProof(tag, [test(`à faire (${tag})`, 'skipped', 'todo')], absent)).toBe('manquante');
+    expect(judgeProof(tag, [test(`autre marque (formats:y:import)`, 'passed')], absent)).toBe('manquante');
+    expect(judgeProof(tag, [], absent)).toBe('manquante');
+    expect(judgeProof(tag, [test(`échec attendu (${tag})`, 'passed', 'run', true)], absent)).toBe('manquante');
+    // Un essai ignoré à côté d’un essai en échec n’est pas « non éprouvé » : l’échec reste visible.
+    expect(judgeProof(tag, [test(`ignoré (${tag})`, 'skipped', 'skip'), test(`en échec (${tag})`, 'failed')], absent)).toBe('manquante');
+    // Poste de référence : plus aucune exception.
+    expect(judgeProof(tag, [test(`ignoré (${tag})`, 'skipped', 'skip')], absent, true)).toBe('manquante');
+  });
+
+  it('les exceptions de plate-forme visent des marques réellement exigées, et jamais un composant qui se prépare sur le poste', () => {
+    const required = new Set(requiredProofs().map((p) => p.tag));
+    for (const tag of Object.keys(PLATFORM_BOUND_PROOFS)) expect(required.has(tag), tag).toBe(true);
+    expect(Object.keys(PLATFORM_BOUND_PROOFS).filter((tag) => tag.startsWith('formats:accdb:'))).toEqual([]);
+  });
 
   it(
     'contrôle des preuves : une marque dans un test ignoré, « à faire », en échec, en mode `fails` ou dans un titre de bloc ne compte pas',
@@ -86,14 +182,25 @@ describe('déclarations et preuves (formats:matrice)', () => {
           "describe('bloc (formats:x:export)', () => { it('sans marque', () => {}); });",
           "it.fails('échec attendu (formats:x:export)', () => { expect(1).toBe(2); });",
           "it('réel (formats:x:import)', () => {});",
+          // Composant d'une autre plate-forme : essais collectés puis ignorés d'eux-mêmes (cas de documents-one et imports-odb).
+          "describe.skipIf(true)('composant absent', () => { it('ignoré par la plate-forme (formats:x:platform)', () => {}); });",
         ].join('\n'),
       );
-      const passed = runProofFiles(['preuve.test.ts'], dir, ['--config', join(dir, 'vitest.config.mjs')]).get('preuve.test.ts') ?? [];
+      const records = runProofTests(['preuve.test.ts'], dir, ['--config', join(dir, 'vitest.config.mjs')]).get('preuve.test.ts') ?? [];
+      const passed = records.filter(hasRun).map((t) => t.name);
       const counts = (tag: string) => passed.some((t) => t.includes(tag));
       expect(counts('formats:x:import')).toBe(true);
       expect(counts('formats:x:preview')).toBe(false);
       expect(counts('formats:x:generate')).toBe(false);
       expect(counts('formats:x:export')).toBe(false);
+      // Les essais ignorés par la plate-forme sont vus comme tels, pas comme absents : l'exception ne vaut que pour un composant déclaré lié à une autre plate-forme.
+      expect(counts('formats:x:platform')).toBe(false);
+      const away = { component: 'composant', absentHere: () => true };
+      expect(judgeProof('formats:x:platform', records, away)).toBe('non éprouvée sur cette plate-forme');
+      expect(judgeProof('formats:x:platform', records, undefined)).toBe('manquante');
+      expect(judgeProof('formats:x:preview', records, away)).toBe('non éprouvée sur cette plate-forme');
+      expect(judgeProof('formats:x:generate', records, away)).toBe('manquante');
+      expect(judgeProof('formats:x:export', records, away)).toBe('manquante');
     },
     120_000,
   );
