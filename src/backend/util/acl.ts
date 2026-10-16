@@ -49,11 +49,11 @@
  * ni cité (un refus ne peut que restreindre) et survit à la pose, que `/grant:r` ne lui applique pas (constaté sous
  * Windows, recette hébergée du 2026-10-16, run 38948936384 : refus des Invités conservé) ; celui du compte courant ou de
  * SYSTEM, ou de Tout le monde / Utilisateurs authentifiés, rend la DACL non conforme (relecture croisée du 2026-10-16).
- * Le refus du compte courant posé **avant** la pose n'était plus dans la DACL relue après elle (même run : statut
- * `applied`, la relecture ne l'a pas vu) : `/grant:r`, qui nomme ce compte, l'efface — déduit du statut, SDDL imprimée
- * par l'essai Windows à la recette suivante ; la documentation d'`icacls` n'en dit rien, `SET_ACCESS` de
- * `SetEntriesInAcl` « écarte toute information d'accès existante » du principal (hypothèse : `icacls` passerait par là).
- * Pour SYSTEM, que `/grant:r` nomme aussi, l'effacement est supposé par analogie (non observé). La vérification du
+ * Le refus du compte courant est **effacé par la pose** (`/inheritance:r` et `/grant:r` en une commande, qui nomme
+ * ce compte) — constaté sous Windows sur la SDDL relue par les essais (run 38973630195) : avant
+ * `D:AI(D;OICI;RP;;;LA)…(A;OICI;0x1f01ef;;;LA)…`, après `D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;LA)` ; la documentation
+ * d'`icacls` n'en dit rien (`SET_ACCESS` de `SetEntriesInAcl` « écarte toute information d'accès existante » du
+ * principal : mécanisme supposé). Pour SYSTEM, que la pose nomme aussi, l'effacement est supposé par analogie. La vérification du
  * refus du compte courant ou de SYSTEM vaut donc pour un refus posé **depuis** la pose (relecture d'un marqueur
  * `v: 1`, qui refait alors la pose) ou qui survivrait sur un autre poste.
  * Le compte courant peut être écrit par un alias universel : `SY` quand le
@@ -576,12 +576,32 @@ function hardeningGaps(dacl: ParsedDacl, userSid: string): string[] {
   return [
     ...(dacl.protected ? [] : ['héritage du dossier parent non bloqué']),
     ...(foreignTrustees(dacl.entries, userSid).length === 0 ? [] : ['accès ouvert à un autre principal']),
-    ...(allowed.some((e) => isUser(e.trustee)) ? [] : ['compte courant sans attribution']),
-    ...(allowed.some((e) => isSystemTrustee(e.trustee)) ? [] : ['SYSTEM sans attribution']),
+    ...grantGap(allowed.filter((e) => isUser(e.trustee)), 'compte courant'),
+    ...grantGap(allowed.filter((e) => isSystemTrustee(e.trustee)), 'SYSTEM'),
     ...(denied.some((e) => isUser(e.trustee)) ? ['refus explicite pour le compte courant'] : []),
     ...(denied.some((e) => isSystemTrustee(e.trustee)) ? ['refus explicite pour SYSTEM'] : []),
     ...(denied.some((e) => EVERYONE_GROUPS.has(e.trustee.toUpperCase())) ? ['refus explicite pour un groupe qui contient le compte courant et SYSTEM (Tout le monde ou Utilisateurs authentifiés)'] : []),
   ];
+}
+
+/**
+ * Pleins droits exigés du compte courant et de SYSTEM (« pleins droits au compte courant et à SYSTEM ») : une attribution
+ * qui vaut sur l'objet lui-même (jamais seulement héritable, `IO`) avec `FA` (FILE_ALL_ACCESS), `GA`, ou un masque qui
+ * contient 0x1f01ff. Constaté sous Windows (recette hébergée run 38973630195, SDDL relue par les essais) : la pose écrit
+ * `(A;OICI;FA;;;<compte>)` et `(A;OICI;FA;;;SY)` ; `icacls /deny` réduit l'attribution du même droit
+ * (`(A;OICI;0x1f01ef;;;LA)` après un refus de WEA) — une attribution réduite n'est donc plus déclarée conforme (la
+ * relecture d'un marqueur `v: 1` refait alors la pose, qui rend `FA`).
+ */
+function grantGap(grants: readonly DaclEntry[], who: string): string[] {
+  if (grants.length === 0) return [`${who} sans attribution`];
+  return grants.some((e) => !e.flags.toUpperCase().includes('IO') && hasFullAccess(e.rights)) ? [] : [`${who} sans les pleins droits`];
+}
+
+function hasFullAccess(rights: string): boolean {
+  const r = rights.toUpperCase();
+  if (r === 'FA' || r === 'GA') return true;
+  if (!/^0X[0-9A-F]+$/.test(r)) return false;
+  return (Number.parseInt(r.slice(2), 16) & 0x1f01ff) === 0x1f01ff;
 }
 
 /**
@@ -596,8 +616,9 @@ const EVERYONE_GROUPS = new Set(['WD', 'S-1-1-0', 'AU', 'S-1-5-11']);
  * et SYSTEM tous deux autorisés et **aucun refus** explicite pour l'un ou l'autre, ni pour un groupe qui contient
  * forcément les deux (`EVERYONE_GROUPS`) : la DACL n'est alors pas « pleins droits au compte courant et à SYSTEM ».
  * `/grant:r` ne nomme pas ces groupes : leur refus survit à la pose (comme celui des Invités, constaté sous Windows,
- * run 38948936384). Celui du compte courant ou de SYSTEM, que `/grant:r` nomme, est effacé par la pose (déduit du
- * même run pour le compte courant, supposé pour SYSTEM, voir l'en-tête) : il n'est vu ici que posé depuis la pose, ou
+ * run 38948936384 ; Tout le monde constaté au run 38973630195). Celui du compte courant ou de SYSTEM, que `/grant:r`
+ * nomme, est effacé par la pose (constaté pour le compte courant au run 38973630195, supposé pour SYSTEM, voir
+ * l'en-tête) : il n'est vu ici que posé depuis la pose, ou
  * sur un poste où il survivrait. Sert à la relecture unique d'un dossier au marqueur `v: 1` et à la relecture après la
  * pose. Un refus pour un **autre** principal (Invités, Utilisateurs…) n'est ni retiré ni vérifié ici : il n'ouvre
  * d'accès à personne ; un refus pour un groupe qui ne contient que le compte courant (Utilisateurs) n'est pas vérifié.
