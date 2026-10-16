@@ -626,3 +626,24 @@ sur ce périmètre ; composant absent = indisponible, manifeste présent invalid
 COORD reprend tests/integration/point-package.test.ts : copie des trois scripts réels build-point.mjs, one-manifest-pins.mjs et licences-lib.mjs dans les dépôts fictifs. Toutes les assertions de cibles interdites et conservation du dépôt restent actives.
 
 Revue B indépendante favorable sur ce découpage ; première non-régression : 4 279 réussis, 8 échecs, 35 ignorés, preuves conservées. Aucun test actif pendant cette édition.
+
+### 2026-10-16 — Verrou du point après un démarrage lent (recette Windows 38973630195)
+
+Correctif de la coordination (`9f123cb5`, relu et approuvé ; essais complétés ensuite). Seul échec de la recette
+Windows sur `b50cb240` : MC11-O-7 de `tests/integration/hosting.test.ts` (« expected 'running' to be 'failed' »). Le
+nonce du verrou du point était relu à l'annonce de l'écoute par `heldPointLock`, qui rend nul un verrou dont le
+battement date de plus de `STALE_MS` (15 s) ; un point lent à démarrer (travail synchrone du démarrage, battement
+retenu) laissait le nonce non retenu, et un pid réattribué faisait paraître le point mort « en marche ». Le nonce est
+désormais lu dans le verrou écrit par ce processus (`ownPointLock`, même pid), au démarrage et, à défaut, à l'arrêt
+inattendu. Essais : `tests/unit/point-lock-own.test.ts` (pid d'un autre processus refusé, verrou périmé ou processus
+mort acceptés pour leur pid), `tests/integration/hosting-verrou-lent.test.ts` (chaque chemin éprouvé seul ; rouge
+sans le correctif, même message que sous Windows). Mécanisme reproduit sous Linux par un démarrage qui bloque la
+boucle 16,5 s (relecture) ; sa présence sous Windows reste déduite des durées du journal.
+
+**Points ouverts (antérieurs, relevés par la relecture, déduits du code, non exécutés)** : (1) pendant un démarrage
+dont le travail synchrone dépasse 15 s (sous Windows, durcissement NTFS du dossier du point : PowerShell
+`Get-CimInstance`, `whoami`, `icacls`), `heldPointLock` juge le point non tenu : un second lanceur pourrait prendre le
+dossier, et le contrôle « point arrêté » d'une autre instance laisserait passer ; (2) le lanceur ne s'exclut pas
+lui-même : sous Windows, où les pid sont vite recyclés, un nouveau lanceur qui recevrait le pid d'un point mort depuis
+moins de 15 s se jugerait « déjà en marche » et sortirait en code 2. Piste : battement du verrou hors de la boucle
+principale du point (fil dédié), et comparaison du pid du verrou avec `process.pid` dans le lanceur.
