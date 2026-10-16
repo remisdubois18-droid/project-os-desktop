@@ -347,7 +347,8 @@ coordination seule (un commit par chantier) :
 - portages issus du tri des candidats Codex (lancés ensuite, même règle) : `port-pr14-distwin` (UC01.installation,
   TECH.paquet-version, COORD) — `scripts/dist-win.mjs`, `scripts/dist-win.d.mts`, `tests/unit/dist-dossier-perime.test.ts`,
   `tests/unit/local-stt.test.ts` ; `port-pr11-attente` (UC38 qualification X4, COORD) — `scripts/windows/qualify-extensions.ps1`
-  (branche d'attente en échec seulement), `tests/integration/windows-extension-qualification.test.ts` ; `port-pr13-excel`
+  (branche d'attente en échec et publication des codes fermés du lanceur par `Get-SafeFailure`, élargissement inscrit à
+  l'intégration), `tests/integration/windows-extension-qualification.test.ts` ; `port-pr13-excel`
   (**fonction nouvelle** `FMT.recette-excel-vm`, COORD : outillage de la recette Excel/XLSB sur la machine virtuelle
   Windows 11, décision 12B, jamais annoncé comme qualifié) — `scripts/qualification/formats/**`, `tests/formats-excel/**`
   ou leur équivalent Vitest. PR #10 : fermée le 2026-10-16 (dépassée, commentaire de motifs sur la PR, branche conservée) ; PR #12 : portage après `preuve-odb` (mêmes fichiers).
