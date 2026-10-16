@@ -9,6 +9,8 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { app as electronApp, BrowserWindow } from 'electron';
 import { BackendApp } from '../../../../src/backend/app/backend-app';
+import { MemorySecretStore } from '../../../../src/backend/app/secrets';
+import { VaultManager } from '../../../../src/backend/app/vault';
 import { FIXED_CLOCK, registerExtensionHost } from '../../../../src/backend/modules/extensions/host-port';
 import { pinnedFetch, registerExtensionFetch } from '../../../../src/backend/modules/extensions/network';
 import { runScheduledTick } from '../../../../src/backend/modules/extensions/scheduler';
@@ -51,8 +53,11 @@ export async function runCases(root: string, input: string, record: (r: CaseResu
     code: standard ? 'STANDARD_ACCOUNT_OBSERVED' : 'STANDARD_ACCOUNT_REQUIRED', durationMs: 0,
     evidence: { pid: account.pid, integrity: account.integrity, elevated: account.elevated, admin: account.admin } });
   assert(standard, 'STANDARD_ACCOUNT_REQUIRED');
+  // Gestionnaire du coffre fourni comme dans l'application (sans lui, vault.* répond UNSUPPORTED : run 38868355993) ;
+  // trousseau du système en mémoire, comme dans les essais d'intégration du coffre : seul le coffre applicatif synthétique sert.
   const backend = new BackendApp({ settingsDir: join(work, 'settings'), appName: 'Project OS X4 qualification', appVersion: '0.0.0-test',
-    platform: process.platform, desktop: true, defaultWorkspacesDir: join(work, 'workspaces'), defaultUserName: 'X4 synthetic user' });
+    platform: process.platform, desktop: true, defaultWorkspacesDir: join(work, 'workspaces'), defaultUserName: 'X4 synthetic user',
+    vault: new VaultManager({ settingsDir: join(work, 'settings'), osStore: new MemorySecretStore() }) });
   let host: QualificationHost | null = null;
   const allPids = new Set<number>();
   const observeWindow = (_event: unknown, wc: Electron.WebContents) => {
