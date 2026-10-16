@@ -187,7 +187,9 @@ describe('plafond des délais majorés', () => {
     throw new Error('L’étape « Unit and integration tests » de recette-windows.yml n’a pas de timeout-minutes.');
   }
 
-  it('10 minutes : deux blocages réels dans un même processus laissent l’étape Vitest de la recette Windows finir', () => {
+  // Calcul seul : la durée de base de l'étape (57 à 67 min mesurées sous le profil lent) n'est pas comptée, donc cet
+  // essai n'assure pas que l'étape finisse après un blocage (voir PLAFOND_MAJORE_MS, echelle-delais.mts).
+  it('10 minutes : deux plafonds restent sous le délai de l’étape Vitest de la recette Windows (calcul seul, durée de base non comptée)', () => {
     expect(PLAFOND_MAJORE_MS).toBe(10 * 60_000);
     const etapeMs = minutesEtapeVitest() * 60_000;
     expect(2 * PLAFOND_MAJORE_MS, `plafond ${PLAFOND_MAJORE_MS} ms, étape ${etapeMs} ms`).toBeLessThan(etapeMs);

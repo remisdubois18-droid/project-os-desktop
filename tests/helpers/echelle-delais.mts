@@ -10,11 +10,19 @@
  */
 
 /**
- * Plafond d'un délai majoré : 10 minutes. Un essai réellement bloqué (verrou, processus fils) ne coûte pas plus ; deux
- * blocages dans un même processus (20 min) laissent encore l'étape « Unit and integration tests » de la recette Windows
- * (`timeout-minutes: 70`, `.github/workflows/recette-windows.yml`) finir et imprimer le résumé de Vitest
- * (vérifié en calcul seulement par `profil-essais.test.ts` : 2 × plafond < délai de l'étape, hors durée de base de l'étape, qui grandit elle aussi sous le profil lent). Un délai déjà écrit au-delà du plafond (600 000 ou
- * 900 000 dans quelques essais de performance) est gardé tel quel : jamais réduit, jamais majoré.
+ * Plafond d'un délai majoré : 10 minutes. Un essai réellement bloqué (verrou, processus fils) ne coûte pas plus que ce
+ * plafond, au lieu de son délai écrit multiplié par l'échelle.
+ *
+ * Ce plafond ne garantit pas, à lui seul, que l'étape « Unit and integration tests » de la recette Windows
+ * (`.github/workflows/recette-windows.yml`) finisse et imprime le résumé de Vitest. Sa durée de base a été mesurée sous le
+ * profil lent à 57 min (run 38900323237, `11e181eb` ; journal relu : aucun délai dépassé) puis 67 min (run 38912913209,
+ * `a3ec42d1` ; journal non relu : absence de blocage supposée). Avec l'ancien délai de 70 min, un seul essai qui
+ * atteignait le plafond tard pouvait faire couper l'étape sans résumé. Délai porté à 110 min (67 + deux plafonds + marge
+ * pour les essais ajoutés depuis ; tâche à 150 min) — relecture croisée du 2026-10-16.
+ * `profil-essais.test.ts` ne vérifie que le calcul 2 × plafond < délai de l'étape, sans la durée de base.
+ *
+ * Un délai déjà écrit au-delà du plafond (600 000 ou 900 000 dans quelques essais de performance) est gardé tel quel :
+ * jamais réduit, jamais majoré.
  */
 export const PLAFOND_MAJORE_MS = 10 * 60_000;
 
