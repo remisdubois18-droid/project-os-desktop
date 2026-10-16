@@ -35,8 +35,11 @@ const config = configSchema.parse(JSON.parse(configBytes.toString('utf8')));
 assert.equal(process.versions.electron, config.electron);
 trace('CONFIG_OK');
 const allowedEnvironment = new Set(['SYSTEMROOT', 'WINDIR', 'SYSTEMDRIVE', 'COMSPEC', 'PATH', 'TEMP', 'TMP', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'USERNAME', 'USERDOMAIN', 'PATHEXT']);
-// No environment value is printed, including on failure.
-assert(Object.keys(process.env).every((name) => allowedEnvironment.has(name.toUpperCase())), 'ENVIRONMENT_NOT_CLOSED');
+// No environment value is printed, including on failure. Only the NAMES of unexpected variables are traced (bounded,
+// sanitized) so that the recipe can tell which launcher added them (run 38866256747).
+const unexpected = Object.keys(process.env).filter((name) => !allowedEnvironment.has(name.toUpperCase()));
+if (unexpected.length > 0) trace('ENV_UNEXPECTED:' + unexpected.slice(0, 12).map((name) => name.replace(/[^A-Za-z0-9_()]/g, '?').slice(0, 40)).join(','));
+assert(unexpected.length === 0, 'ENVIRONMENT_NOT_CLOSED');
 mkdirSync(join(work, 'userData'), { recursive: true });
 mkdirSync(join(work, 'logs'), { recursive: true });
 app.setPath('userData', join(work, 'userData'));
