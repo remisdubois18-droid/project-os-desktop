@@ -13,15 +13,22 @@
  * complète du fichier et jamais pour un fichier qui vient de changer. Le pas d'horloge NTFS (identité inchangée malgré
  * l'altération) est simulé en boîte blanche.
  *
- * Suites de la relecture « docs-sha-cache » (2026-10-16) : le relevé des modifications hors application (« Relire »
- * d'un document, relevé d'un projet au retour dans l'application, relevé OneNote) décide de créer une version ; il
- * s'appuyait sur la mémoire et relit désormais les octets, comme l'archivage, qui enregistre d'abord une modification
- * non relevée. La mémoire ne sert plus qu'à l'affichage (fiche, liste, recherche). Essais rouges avant correctif (sept,
- * vérifiés) : « Relire », relevé d'un projet, relevé OneNote et archivage sous empreinte mémorisée périmée ; archivage
- * sans mémoire (aucun relevé avant le gel) ; divergences (version relue sans contrôle : valeur altérée reportée dans les
- * données de référence) ; copie de travail recréée depuis une version altérée. Les essais du modèle et de l'import
- * d'une version sous empreinte périmée, verts avant comme après, tuent les mutations `reuse` restées sans essai
- * (contrôle du modèle, conservation avant import). Copie présente mais illisible : `documents-copie-illisible.test.ts`.
+ * Suites de la relecture « docs-sha-cache » (2026-10-16) : le relevé des modifications hors application décide de
+ * créer une version ; il s'appuyait sur la mémoire. Il relit désormais les octets (« Relire » d'un document, relevé d'un
+ * projet demandé par le bouton « Vérifier les fichiers modifiés », relevé OneNote), comme l'archivage, qui enregistre
+ * d'abord une modification non relevée. Seule exception admise, hors de l'affichage (fiche, liste, recherche) : le relevé
+ * automatique d'un projet au retour dans l'application (`automatic: true`, aucune demande de la personne), qui ne relit
+ * pas une copie dont l'identité réutilisable n'a pas bougé (coût borné ; une modification ainsi manquée n'est que
+ * différée, voir `syncOne`). Essais rouges avant correctif (sept, vérifiés) : « Relire », relevé d'un projet, relevé
+ * OneNote et archivage sous empreinte mémorisée périmée ; archivage sans mémoire (aucun relevé avant le gel) ;
+ * divergences (version relue sans contrôle : valeur altérée reportée dans les données de référence) ; copie de travail
+ * recréée depuis une version altérée. Les essais du modèle et de l'import d'une version sous empreinte périmée, verts
+ * avant comme après, tuent les mutations `reuse` restées sans essai (contrôle du modèle, conservation avant import).
+ *
+ * Relecture croisée du 2026-10-16 (constat 3) : le bouton « Vérifier les fichiers modifiés » passait par le relevé
+ * automatique et décidait sur l'empreinte mémorisée (rouge avant correctif : `[]` sous l'empreinte périmée). Copie
+ * présente mais illisible : `documents-copie-illisible.test.ts` ; relevé d'un projet (OneNote refusé, coût, taille) :
+ * `documents-releve-projet.test.ts`.
  */
 import { chmodSync, closeSync, existsSync, openSync, readFileSync, rmSync, statSync, utimesSync, writeSync } from 'node:fs';
 import { basename, join } from 'node:path';
@@ -188,9 +195,9 @@ describe('copie de travail modifiée sur place, même taille et même date (UC-2
     expect((await app.call('documents.list', { projectId }))[0]!.workingCopy).toBe('modified');
   });
 
-  it('enregistrée comme nouvelle version au retour dans l’application', async () => {
+  it('enregistrée comme nouvelle version au retour dans l’application (relevé automatique)', async () => {
     const { d, edited } = await editedWorkingCopy();
-    expect(await app.call('documents.syncExternal', { projectId })).toEqual([{ documentId: d.item.id, ref: d.item.ref, version: 2 }]);
+    expect(await app.call('documents.syncExternal', { projectId, automatic: true })).toEqual([{ documentId: d.item.id, ref: d.item.ref, version: 2 }]);
     const after = await app.call('documents.get', { documentId: d.item.id });
     expect(after.versions.map((v) => [v.version, v.source, v.sha256, v.intact])).toEqual([
       [1, 'imported', sha256(readFileSync(source)), true],
@@ -288,14 +295,16 @@ describe('mémoire d’affichage des empreintes', () => {
     const after = await app.call('documents.get', { documentId: d.item.id });
     expect(after.versions[0]!.intact).toBe(false);
     expect(after.workingCopy).toBe('modified');
-    expect((await app.call('documents.syncExternal', { projectId })).map((r) => r.version)).toEqual([2]);
+    // Relevé automatique au retour, qui admet l'identité mémorisée : elle a bougé, la copie est relue.
+    expect((await app.call('documents.syncExternal', { projectId, automatic: true })).map((r) => r.version)).toEqual([2]);
   });
 
   it('copie revenue au contenu de la dernière version : aucune version créée, même si la mémoire la disait modifiée', async () => {
     const d = await importedDocument();
     memory().set(d.workingPath!, { stamp: identity(d.workingPath!), sha: sha256('autre contenu') });
     expect((await app.call('documents.get', { documentId: d.item.id })).workingCopy).toBe('modified');
-    expect(await app.call('documents.syncExternal', { projectId })).toEqual([]);
+    // Même le relevé automatique, qui croit la mémoire, valide sa décision sur les octets lus.
+    expect(await app.call('documents.syncExternal', { projectId, automatic: true })).toEqual([]);
     expect((await app.call('documents.get', { documentId: d.item.id })).versions).toHaveLength(1);
   });
 });
@@ -339,18 +348,25 @@ describe('empreinte mémorisée périmée (pas d’horloge NTFS simulé) : seul 
     expect(after.workingCopy).toBe('unchanged');
   });
 
-  it('relevé d’un projet au retour dans l’application (syncExternal) : identité réutilisable admise, modification réelle relevée ; « Relire » relit toujours', async () => {
+  it('relevé automatique d’un projet au retour dans l’application (automatic) : identité réutilisable admise, la modification est différée ; « Relire » relit toujours', async () => {
     // Mémoire périmée injectée (identité de l'état altéré, dates de changement comprises) : état que la règle des 10 s
-    // ne laisse pas se former (une écriture après la mémorisation avance la date de changement). Le relevé d'un projet,
+    // ne laisse pas se former (une écriture après la mémorisation avance la date de changement). Le relevé automatique,
     // qui ne relit que les copies dont l'identité a bougé (coût au retour dans l'application), la passe — différé
     // seulement : « Relire » relit les octets et l'enregistre.
     const { d, v1, edited } = await staleDocument();
-    expect(await app.call('documents.syncExternal', { projectId })).toEqual([]);
+    expect(await app.call('documents.syncExternal', { projectId, automatic: true })).toEqual([]);
     expect(await app.call('documents.syncExternal', { documentId: d.item.id })).toEqual([{ documentId: d.item.id, ref: d.item.ref, version: 2 }]);
     expect(versionsOf(await app.call('documents.get', { documentId: d.item.id }))).toEqual(keptAsVersion2(v1, edited));
   });
 
-  it('relevé d’un projet : une modification réelle après une mémoire valide (date de changement avancée) est enregistrée', async () => {
+  it('« Vérifier les fichiers modifiés » (relevé d’un projet demandé par la personne) : octets relus, la modification est enregistrée', async () => {
+    // Constat 3 de la relecture croisée : avant correctif, ce bouton passait par le relevé automatique et rendait `[]`.
+    const { d, v1, edited } = await staleDocument();
+    expect(await app.call('documents.syncExternal', { projectId })).toEqual([{ documentId: d.item.id, ref: d.item.ref, version: 2 }]);
+    expect(versionsOf(await app.call('documents.get', { documentId: d.item.id }))).toEqual(keptAsVersion2(v1, edited));
+  });
+
+  it('relevé automatique d’un projet : une modification réelle après une mémoire valide (date de changement avancée) est enregistrée', async () => {
     const d = await importedDocument();
     const v1 = d.versions[0]!;
     // Mémoire valide : identité relevée sur la copie intacte (date de modification figée).
@@ -361,7 +377,7 @@ describe('empreinte mémorisée périmée (pas d’horloge NTFS simulé) : seul 
     const edited = sameSizeVariant(source, 'Responsable : ', 'RESPONSABLE : ');
     await settle();
     rewriteInPlace(d.workingPath!, edited);
-    expect(await app.call('documents.syncExternal', { projectId })).toEqual([{ documentId: d.item.id, ref: d.item.ref, version: 2 }]);
+    expect(await app.call('documents.syncExternal', { projectId, automatic: true })).toEqual([{ documentId: d.item.id, ref: d.item.ref, version: 2 }]);
     expect(versionsOf(await app.call('documents.get', { documentId: d.item.id }))).toEqual(keptAsVersion2(v1, edited));
   });
 
