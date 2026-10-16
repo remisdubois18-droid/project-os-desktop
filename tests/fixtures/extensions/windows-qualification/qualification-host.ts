@@ -10,6 +10,8 @@ export class QualificationHost extends ElectronExtensionHost {
   private stopped = false;
   readonly observed: { request: HostRunRequest; broker: (call: HostCall, clock: RunClock) => Promise<HostReply>; calls: HostCall[] }[] = [];
   onCall: ((call: HostCall) => void) | null = null;
+  /** Retard des réponses du courtier (cas rate_limit seulement) : éprouve le plafond d'appels en attente de l'hôte réel. */
+  brokerDelayMs = 0;
   constructor(private readonly account: NativeToken) { super(); }
   override status(): IsolationStatus {
     const ordinary = super.status();
@@ -24,7 +26,9 @@ export class QualificationHost extends ElectronExtensionHost {
     return super.run(request, (call, clock) => {
       observed.calls.push(structuredClone(call));
       this.onCall?.(call);
-      return broker(call, clock);
+      if (this.brokerDelayMs <= 0) return broker(call, clock);
+      const delay = this.brokerDelayMs;
+      return new Promise<void>((done) => setTimeout(done, delay)).then(() => broker(call, clock));
     });
   }
   override dispose(): void { this.stopped = true; super.dispose(); }
