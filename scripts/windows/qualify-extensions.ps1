@@ -10,6 +10,15 @@ $script:Clock = [Diagnostics.Stopwatch]::StartNew()
 function Get-SafeFailure($record) {
   $message = [string]$record.Exception.Message
   if ($message -cmatch '^[A-Z][A-Z0-9_]{2,63}$') { return $message }
+  # Lanceur C# (2026-10-16, portage de PR #11) : PowerShell enveloppe son exception dans une MethodInvocationException
+  # dont le message cite l'appel, et que le filtre ci-dessus écarte. L'exception interne est relue sur 4 niveaux au plus ;
+  # son message n'est publié que s'il figure dans la liste fermée des codes que lève le lanceur, jamais un autre texte.
+  $launcherCodes = @('INVALID_RECIPE_ARGUMENT','INVALID_TIMEOUT','JOB_CREATE_FAILED','JOB_CONFIG_FAILED','INVALID_ENVIRONMENT','STANDARD_PROCESS_CREATE_FAILED','JOB_ASSIGN_FAILED','CHILD_START_FAILED','CHILD_WAIT_FAILED','CHILD_EXIT_QUERY_FAILED')
+  $inner = $record.Exception.InnerException
+  for ($depth = 0; $null -ne $inner -and $depth -lt 4; $depth++) {
+    if ($inner -is [InvalidOperationException] -and $launcherCodes -ccontains [string]$inner.Message) { return [string]$inner.Message }
+    $inner = $inner.InnerException
+  }
   return 'EXCEPTION_' + ($record.Exception.GetType().Name -creplace '[^A-Za-z0-9_]', '')
 }
 function Set-Stage([string]$name) {
@@ -90,7 +99,12 @@ public static class X4DisposableProcess {
       if(!CreateProcessWithLogonW(user,".",secret,1,executable,cmd,creationFlags,envp,directory,ref si,out pi)) throw new InvalidOperationException("STANDARD_PROCESS_CREATE_FAILED");
       if(!AssignProcessToJobObject(job,pi.process)) throw new InvalidOperationException("JOB_ASSIGN_FAILED");
       if(ResumeThread(pi.thread)==0xffffffff) throw new InvalidOperationException("CHILD_START_FAILED");
-      uint wait=WaitForSingleObject(pi.process,timeout); bool timed=wait==258;
+      // WAIT_FAILED (0xFFFFFFFF, portage de PR #11, issue #5) : l'attente elle-même a échoué et l'issue du fils est
+      // inconnue. Échec fermé immédiat, avant TerminateJobObject : ni seconde attente ni lecture d'un code de sortie (3 ou
+      // 259) qui ne serait pas le sien. Le finally termine quand même le fils et ferme le Job (KILL_ON_JOB_CLOSE).
+      uint wait=WaitForSingleObject(pi.process,timeout);
+      if(wait==0xffffffff) throw new InvalidOperationException("CHILD_WAIT_FAILED");
+      bool timed=wait==258;
       if(wait!=0) { TerminateJobObject(job,3); WaitForSingleObject(pi.process,5000); }
       uint code; if(!GetExitCodeProcess(pi.process,out code)) throw new InvalidOperationException("CHILD_EXIT_QUERY_FAILED");
       result.pid=pi.pid; result.exitCode=code; result.timedOut=timed; return result;
