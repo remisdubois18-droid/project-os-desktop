@@ -6,7 +6,7 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { RestoreBackupDialog } from './RestoreBackupDialog';
-import { BACKUP_FILTERS, InspectionSummary, OperationProgress, SummaryLine, defaultBackupName, formatBytes, isCancelled, useBackupProgress } from './common';
+import { BACKUP_FILTERS, InspectionSummary, OperationProgress, SummaryLine, cancelledMessage, defaultBackupName, formatBytes, isCancelled, useBackupProgress } from './common';
 import './backup.css';
 
 type Result = { kind: 'created'; info: BackupInfo } | { kind: 'inspected'; info: BackupInspection } | { kind: 'exported'; path: string; size: number; replaced: boolean };
@@ -44,7 +44,7 @@ export function BackupPage() {
     try {
       await fn();
     } catch (e) {
-      if (isCancelled(e)) toast.info('Opération annulée : aucun fichier partiel n’a été conservé.');
+      if (isCancelled(e)) toast.info(cancelledMessage(e));
       else setError(toApiError(e));
     } finally {
       setBusy(null);

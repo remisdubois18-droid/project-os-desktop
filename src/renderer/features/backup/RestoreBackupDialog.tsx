@@ -8,7 +8,7 @@ import { useEffect, useId, useState, type FormEvent } from 'react';
 import type { BackupInspection, RestoreResult } from '../../../core/contracts/api/backup';
 import { call, joinPath, toApiError, type ApiError } from '../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
-import { BACKUP_FILTERS, InspectionSummary, OperationProgress, SummaryLine, isCancelled, useBackupProgress } from './common';
+import { BACKUP_FILTERS, InspectionSummary, OperationProgress, SummaryLine, cancelledMessage, isCancelled, useBackupProgress } from './common';
 
 /** Erreur « mot de passe requis » d'un fichier chiffré (details.passwordRequired, module backup). */
 const asksPassword = (e: unknown) => !!(e as { details?: { passwordRequired?: unknown } } | null)?.details?.passwordRequired;
@@ -26,7 +26,7 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [done, setDone] = useState<RestoreResult | null>(null);
-  const [cancelled, setCancelled] = useState(false);
+  const [cancelled, setCancelled] = useState<string | null>(null);
   // SEC-01 : mot de passe de l'enveloppe chiffrée, demandé avant vérification puis réutilisé à la restauration.
   const [pwNeeded, setPwNeeded] = useState(false);
   const [password, setPassword] = useState('');
@@ -40,11 +40,11 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
   const run = async (label: string, fn: () => Promise<void>) => {
     setBusy(label);
     setError(null);
-    setCancelled(false);
+    setCancelled(null);
     try {
       await fn();
     } catch (e) {
-      if (isCancelled(e)) setCancelled(true);
+      if (isCancelled(e)) setCancelled(cancelledMessage(e));
       else setError(toApiError(e));
     } finally {
       setBusy(null);
@@ -247,7 +247,7 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
       {busy && <OperationProgress key={busy} label={busy} progress={progress} />}
       {cancelled && (
         <p className="banner banner-warning" role="status">
-          Opération annulée : aucun fichier partiel n’a été conservé.
+          {cancelled}
         </p>
       )}
       <ErrorBanner error={error} title={error ? 'Restauration impossible' : undefined} />
