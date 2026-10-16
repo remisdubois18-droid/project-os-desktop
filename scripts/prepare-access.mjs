@@ -23,7 +23,9 @@ function requireJdk21() {
   const ask = (args) => spawnSync(java, args, { cwd: root, env, timeout: 30_000, maxBuffer: 1_048_576, windowsHide: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   const version = ask(['-version']);
   if (version.error) throw new Error(`Java introuvable (${java}) : installez un JDK 21 et désignez son java par PROJECT_OS_BUILD_JAVA.`);
-  const major = Number(/(?:openjdk|java) version "(\d+)/.exec(`${version.stdout}\n${version.stderr}`)?.[1]);
+  // Forme historique « 1.x » jusqu'à Java 8 (`java` par défaut de windows-2022 : "1.8.0_412" = Java 8), « 9 » et au-delà ensuite.
+  const found = /(?:openjdk|java) version "(\d+)(?:\.(\d+))?/.exec(`${version.stdout}\n${version.stderr}`);
+  const major = found ? Number(found[1] === '1' && found[2] !== undefined ? found[2] : found[1]) : Number.NaN;
   if (!(major >= 21)) throw new Error(`Java 21 minimum requis pour préparer le lecteur Access (${java} : ${Number.isNaN(major) ? 'version illisible' : `Java ${major}`}) ; désignez un JDK 21 par PROJECT_OS_BUILD_JAVA.`);
   const modules = ask(['--list-modules']).stdout ?? '';
   if (!/^jdk\.compiler@/m.test(modules) || !/^jdk\.jartool@/m.test(modules)) throw new Error(`${java} n'est pas un JDK complet (compilateur ou outil jar absent) : désignez un JDK 21 par PROJECT_OS_BUILD_JAVA.`);

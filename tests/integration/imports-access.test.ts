@@ -1,12 +1,28 @@
 import { cpSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type TestContext } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { pilotagePhasesMethod, pilotageSimpleMethod } from '../fixtures/example-methods';
 import * as accessReader from '../../src/backend/modules/imports/access';
 import { testEnv, type TestEnv } from '../helpers/backend';
 const fixtures = resolve('tests/fixtures/imports/access');
 let env: TestEnv, app: BackendApp, projectId: string;
+let closeWorkspace: (() => void) | undefined;
+/**
+ * Lecteur Access FACULTATIF (docs/formats/COMPOSANTS_FACULTATIFS.md). Ses essais réels exigent le composant préparé sur ce
+ * poste (`npm run prepare:access`, JDK 21) : `component.json` là où le produit le cherche hors paquet (PROJECT_OS_ACCESS_DIR,
+ * sinon build/access). Absent, chaque essai s'ignore avec ce motif au lieu d'échouer, et n'est jamais compté comme réussi :
+ * la matrice des formats écrit alors `formats:accdb:import` « non éprouvée sur ce poste ». PROJECT_OS_REQUIRE_ACCESS=1 (recette
+ * qui a préparé le composant) fait de cette absence un échec. Présent, le composant est toujours éprouvé : altéré, ou sans
+ * Java 21 sur le poste, ses essais échouent. Même règle dans tests/e2e/imports-access.spec.ts et tests/unit/formats-matrix.test.ts.
+ */
+function requireAccessComponent(context: TestContext): void {
+  const configured = process.env.PROJECT_OS_ACCESS_DIR;
+  if (existsSync(join(configured ? resolve(configured) : resolve('build/access'), 'component.json'))) return;
+  const where = configured ? 'PROJECT_OS_ACCESS_DIR' : 'build/access';
+  if (process.env.PROJECT_OS_REQUIRE_ACCESS === '1') throw new Error(`PROJECT_OS_REQUIRE_ACCESS=1 : composant Access exigé mais non préparé (component.json absent de ${where}). Lancez npm run prepare:access avec un JDK 21.`);
+  context.skip(`Composant Access non préparé sur ce poste (component.json absent de ${where} ; npm run prepare:access, JDK 21) : essai Access non exécuté, rien n’est prouvé`);
+}
 const mapping = ['title', 'field:debut', 'field:description', 'field:access_montant', 'field:access_actif', 'field:access_octet', 'field:access_precis'];
 const params = (file: string, settings = { sheet: 'Actions', mapping }) => ({ target: { projectId }, typeKey: 'action', sourcePath: join(fixtures, file), settings });
 const defaultDescription = 'Valeur injectée par défaut';
@@ -30,8 +46,8 @@ const systemParams = (target: 'phase' | 'state') => ({
     [target]: { 'Deux lignes\nFictives': target === 'phase' ? 'cadrage' : 'a_faire', 'Texte fictif': target === 'phase' ? 'realisation' : 'en_cours' },
   } },
 });
-beforeEach(async () => {
-  env = testEnv(); app = env.makeApp();
+async function openWorkspace(): Promise<void> {
+  env = testEnv(); closeWorkspace = () => env.cleanup(); app = env.makeApp();
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Access fictif' });
   const method = pilotageSimpleMethod();
   method.objectTypes.find((t) => t.key === 'action')!.fields.push(
@@ -42,10 +58,13 @@ beforeEach(async () => {
   );
   await app.call('methods.importDefinition', { definition: method });
   projectId = (await app.call('projects.create', { name: 'Tables Access', methodKey: method.key })).id;
-});
-afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); env.cleanup(); });
+}
+afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); closeWorkspace?.(); closeWorkspace = undefined; });
 
 describe('real MDB/ACCDB via Java and the guarded API', () => {
+  // Contrôle du composant d'abord : un essai ignoré n'ouvre pas d'espace.
+  beforeEach((context) => requireAccessComponent(context));
+  beforeEach(openWorkspace);
   it('capability verifies Java and both binary formats with the real component', async () => {
     const s = await app.call('imports.accessStatus', { refresh: true });
     expect(s.state, s.message).toBe('available'); expect(s.component).toMatchObject({ protocol: 1, engineVersion: '5.0.3' });
@@ -139,14 +158,6 @@ describe('real MDB/ACCDB via Java and the guarded API', () => {
     await app.call('imports.execute', { ...p, fingerprint: preview.fingerprint });
     expect((await app.call('items.list', { projectId })).map((i) => i.fields.description)).toEqual([defaultDescription, defaultDescription, defaultDescription]);
   });
-  it('CSV empty cells still use the method default on creation', async () => {
-    await projectWithDefault();
-    const sourcePath = join(env.root, 'default.csv'); writeFileSync(sourcePath, 'Titre;Description\nTémoin CSV;\n');
-    const p = { target: { projectId }, typeKey: 'action', sourcePath, settings: { mapping: ['title', 'field:description'] } };
-    const preview = await app.call('imports.preview', p); expect(preview.problems).toEqual([]);
-    await app.call('imports.execute', { ...p, fingerprint: preview.fingerprint });
-    expect((await app.call('items.list', { projectId }))[0]!.fields.description).toBe(defaultDescription);
-  });
   it('a required mapped NULL is visible before any write, even when a nonempty default exists', async () => {
     await projectWithDefault(true);
     const p = params('V2010.accdb', { sheet: 'Actions', mapping: ['title', '', 'field:description', '', '', '', ''] });
@@ -225,14 +236,6 @@ describe('real MDB/ACCDB via Java and the guarded API', () => {
     expect(matching.find((i) => i.id === original.id)!.phase).toBe('realisation');
     if (target === 'phase') expect(matching.find((i) => i.id !== original.id)!.phase).toBeNull();
   });
-  it('CSV empty system columns still accept the project phase and initial state', async () => {
-    await projectWithPhases();
-    const sourcePath = join(env.root, 'system.csv'); writeFileSync(sourcePath, 'Titre;Phase;Statut\nTémoin CSV système;;\n');
-    const p = { target: { projectId }, typeKey: 'action', sourcePath, settings: { mapping: ['title', 'phase', 'state'] } };
-    const preview = await app.call('imports.preview', p); expect(preview.problems).toEqual([]);
-    await app.call('imports.execute', { ...p, fingerprint: preview.fingerprint });
-    expect((await app.call('items.list', { projectId }))[0]).toMatchObject({ phase: 'cadrage', state: 'a_faire' });
-  });
   it('source changed after preview requires a fresh confirmation', async () => {
     const file = join(env.root, 'source.accdb'); cpSync(join(fixtures, 'V2010.accdb'), file);
     const p = { ...params('V2010.accdb'), sourcePath: file }, preview = await app.call('imports.preview', p);
@@ -248,7 +251,9 @@ describe('real MDB/ACCDB via Java and the guarded API', () => {
     vi.stubEnv('PROJECT_OS_ACCESS_JAVA', 'none');
     expect((await app.call('imports.accessStatus', {})).state).toBe('missing');
     await expect(app.call('imports.preview', params('V2010.accdb'))).rejects.toMatchObject({ code: 'UNSUPPORTED' });
-    vi.unstubAllEnvs(); const dir = join(env.root, 'component'); cpSync(resolve('build/access'), dir, { recursive: true });
+    vi.unstubAllEnvs(); const dir = join(env.root, 'component');
+    // Copie du composant configuré (PROJECT_OS_ACCESS_DIR, sinon build/access), liens suivis : la copie altérée ne touche jamais l'original.
+    cpSync(process.env.PROJECT_OS_ACCESS_DIR ? resolve(process.env.PROJECT_OS_ACCESS_DIR) : resolve('build/access'), dir, { recursive: true, dereference: true });
     writeFileSync(join(dir, 'jackcess-5.0.3.jar'), 'modified'); vi.stubEnv('PROJECT_OS_ACCESS_DIR', dir);
     const status = await app.call('imports.accessStatus', { refresh: true }); expect(status.state).toBe('incomplete'); expect(status.message).toContain('empreinte');
     expect(await app.call('items.list', { projectId })).toEqual([]);
@@ -319,4 +324,25 @@ describe('real MDB/ACCDB via Java and the guarded API', () => {
     expect(preview.problems).toEqual([]); expect(preview.source.sheets).not.toContain('Source externe');
   });
 
+});
+
+// Témoins CSV des règles NULL ci-dessus : ils n'utilisent pas le lecteur Access et s'exécutent sur tout poste.
+describe('CSV counterparts of the Access NULL rules (no Access component needed)', () => {
+  beforeEach(openWorkspace);
+  it('CSV empty cells still use the method default on creation', async () => {
+    await projectWithDefault();
+    const sourcePath = join(env.root, 'default.csv'); writeFileSync(sourcePath, 'Titre;Description\nTémoin CSV;\n');
+    const p = { target: { projectId }, typeKey: 'action', sourcePath, settings: { mapping: ['title', 'field:description'] } };
+    const preview = await app.call('imports.preview', p); expect(preview.problems).toEqual([]);
+    await app.call('imports.execute', { ...p, fingerprint: preview.fingerprint });
+    expect((await app.call('items.list', { projectId }))[0]!.fields.description).toBe(defaultDescription);
+  });
+  it('CSV empty system columns still accept the project phase and initial state', async () => {
+    await projectWithPhases();
+    const sourcePath = join(env.root, 'system.csv'); writeFileSync(sourcePath, 'Titre;Phase;Statut\nTémoin CSV système;;\n');
+    const p = { target: { projectId }, typeKey: 'action', sourcePath, settings: { mapping: ['title', 'phase', 'state'] } };
+    const preview = await app.call('imports.preview', p); expect(preview.problems).toEqual([]);
+    await app.call('imports.execute', { ...p, fingerprint: preview.fingerprint });
+    expect((await app.call('items.list', { projectId }))[0]).toMatchObject({ phase: 'cadrage', state: 'a_faire' });
+  });
 });

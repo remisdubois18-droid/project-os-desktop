@@ -4,6 +4,8 @@
 .DESCRIPTION
   Vérifie Node.js, Git et l'accès au dépôt, puis crée la tâche planifiée « ProjectOS-Recette »
   qui lance nuit.ps1 chaque nuit (2 h par défaut), en réveillant le poste s'il est en veille.
+  JDK 21 : facultatif, recommandé pour éprouver le lecteur Access ; sans lui, la recette de nuit continue et son
+  rapport écrit « Composant Access non préparé (JDK 21 introuvable) : essais Access non exécutés ».
   Aucun droit administrateur requis (refusé sous un jeton administrateur). Retrait : Unregister-ScheduledTask ProjectOS-Recette
   Révision épinglée par défaut (revue du 2026-10-14 zone 4) : la tâche vérifie chaque nuit le SHA donné par
   -RevisionAttendue ; pour une nouvelle révision, relancez l'installation avec le nouveau SHA. -SuivreLaPointe fait
@@ -30,6 +32,11 @@ foreach ($outil in 'node', 'npm', 'git') {
   if (-not (Get-Command $outil -ErrorAction SilentlyContinue)) {
     throw "Prérequis manquant : $outil. Installez Node.js 24 LTS (https://nodejs.org) et Git (https://git-scm.com), puis relancez."
   }
+}
+# JDK 21 : jamais bloquant ici. verifier-windows.ps1 le cherche à chaque recette (PROJECT_OS_BUILD_JAVA, JAVA_HOME, PATH, dossiers
+# d'installation usuels) et lit sa version ; ce repérage-ci n'est qu'indicatif.
+if (-not $env:PROJECT_OS_BUILD_JAVA -and -not $env:JAVA_HOME -and -not (Get-Command javac -ErrorAction SilentlyContinue)) {
+  Write-Host "JDK 21 non repéré (facultatif, recommandé pour éprouver le lecteur Access) : la recette de nuit continuera sans lui et son rapport dira « Composant Access non préparé (JDK 21 introuvable) ». Pour l'éprouver, installez un JDK 21 (Eclipse Temurin, Microsoft Build of OpenJDK…) accessible à ce compte, ou désignez son java.exe par la variable d'environnement PROJECT_OS_BUILD_JAVA de ce compte."
 }
 $racine = Resolve-Path (Join-Path $PSScriptRoot '..\..')
 Set-Location $racine
