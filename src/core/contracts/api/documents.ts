@@ -637,8 +637,16 @@ export const documentsParams = {
   /**
    * Détecte les copies de travail modifiées hors application (empreinte) et les enregistre comme nouvelles
    * versions (source `external`). Sans paramètre de document : tous les documents du projet.
+   * `automatic` (facultatif, projet seulement) : relevé automatique au retour dans l'application, sans demande de la
+   * personne — une copie dont l'identité complète n'a pas bougé n'est pas relue (coût borné) et une copie trop
+   * volumineuse pour une version est passée sans erreur. Absent : demande de la personne (« Vérifier les fichiers
+   * modifiés », « Relire ») — chaque copie est relue en entier. Dans les deux cas, un document que le relevé d'un projet
+   * refuse (copie OneNote refusée par le lecteur ou illisible, copie trop volumineuse sur demande) n'arrête pas le relevé
+   * des autres : il est signalé à la fin, avec les versions enregistrées. Une copie ordinaire présente mais illisible
+   * (verrou de l'éditeur, droits) est passée sans erreur dans les deux modes : elle reste sur le disque, hors des
+   * versions (point ouvert : la signaler suppose un champ d'avertissement dans le contrat, décision du propriétaire).
    */
-  'documents.syncExternal': z.union([z.strictObject({ projectId: idSchema }), z.strictObject({ documentId: idSchema })]),
+  'documents.syncExternal': z.union([z.strictObject({ projectId: idSchema, automatic: z.boolean().optional() }), z.strictObject({ documentId: idSchema })]),
   /** Prépare l'ouverture : copie de travail (modifiable) ou fichier d'une version (lecture seule). */
   'documents.pathToOpen': z.strictObject({ documentId: idSchema, versionId: idSchema.optional() }),
   /**

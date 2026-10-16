@@ -36,6 +36,24 @@ function DocumentRow({ d, ctx, selected, onSelect, excerpt }: { d: DocumentSumma
   );
 }
 
+/**
+ * Relevé des fichiers modifiés dans l'éditeur du poste : ils deviennent de nouvelles versions. `retour` : ouverture de
+ * l'onglet ou retour dans l'application, sans demande de la personne — relevé automatique (`automatic`), qui ne relit
+ * pas une copie dont l'identité n'a pas bougé (coût borné à chaque retour) et n'annonce que les versions enregistrées.
+ * `demande` : bouton « Vérifier les fichiers modifiés » — chaque copie est relue en entier ; sans nouvelle version, le
+ * message le dit et rappelle qu'une copie verrouillée par l'éditeur n'est pas relue (elle est passée sans erreur :
+ * relecture du correctif du 2026-10-16, « aucune modification » aurait été faux). Un refus du service (document que le relevé n'a pas pu enregistrer) est affiché tel quel.
+ */
+export async function syncExternalChanges(projectId: string, trigger: 'retour' | 'demande', toast: Pick<ReturnType<typeof useToast>, 'success' | 'info' | 'error'>): Promise<void> {
+  try {
+    const recorded = await call('documents.syncExternal', trigger === 'retour' ? { projectId, automatic: true } : { projectId });
+    for (const r of recorded) toast.success(`${r.ref} : modification hors application enregistrée comme version ${r.version}`);
+    if (trigger === 'demande' && recorded.length === 0) toast.info('Vérification faite : aucune nouvelle version enregistrée. Une copie encore ouverte ou verrouillée dans l’éditeur du poste n’a pas pu être relue : fermez-la, puis relancez la vérification.');
+  } catch (e) {
+    toast.error(e instanceof Error ? e.message : String(e));
+  }
+}
+
 export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
   const [query, setQuery] = useState('');
   const [archived, setArchived] = useState(false);
@@ -56,20 +74,18 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
   const hits = list.data ?? [];
   const current = hits.some((h) => h.document.item.id === selected) || (selected && !query) ? selected : null;
 
-  /** Au retour dans l'application : les fichiers modifiés dans l'éditeur deviennent de nouvelles versions. */
-  const sync = useCallback(async () => {
-    if (!writable) return;
-    try {
-      const recorded = await call('documents.syncExternal', { projectId: ctx.project.id });
-      for (const r of recorded) toastRef.current.success(`${r.ref} : modification hors application enregistrée comme version ${r.version}`);
-    } catch (e) {
-      toastRef.current.error(e instanceof Error ? e.message : String(e));
-    }
-  }, [ctx.project.id, writable]);
+  /** Relevé des fichiers modifiés dans l'éditeur : automatique au retour dans l'application, ou demandé (bouton). */
+  const sync = useCallback(
+    async (trigger: 'retour' | 'demande') => {
+      if (!writable) return;
+      await syncExternalChanges(ctx.project.id, trigger, toastRef.current);
+    },
+    [ctx.project.id, writable],
+  );
 
   useEffect(() => {
-    void sync();
-    const onFocus = () => void sync();
+    void sync('retour');
+    const onFocus = () => void sync('retour');
     window.addEventListener('focus', onFocus);
     return () => window.removeEventListener('focus', onFocus);
   }, [sync]);
@@ -90,7 +106,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
             <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Afficher les documents archivés
           </label>
           {writable && (
-            <Button size="sm" variant="ghost" onClick={() => void sync()} title="Enregistre comme nouvelles versions les fichiers modifiés dans l’éditeur du poste">
+            <Button size="sm" variant="ghost" onClick={() => void sync('demande')} title="Relit chaque fichier et enregistre comme nouvelles versions ceux modifiés dans l’éditeur du poste">
               Vérifier les fichiers modifiés
             </Button>
           )}

@@ -103,7 +103,10 @@ tous / ouverts / terminés ou annulés, colonnes `ref`, `title`, `state`, `field
 Copie de travail : `files/documents/<doc>/<réf> <titre>.docx`, seul fichier ouvert en modification dans l'éditeur du poste.
 Au retour dans l'application (focus de la fenêtre, bouton « Vérifier les fichiers modifiés », ou avant toute
 régénération/import), une empreinte différente de la dernière version crée une **version « modifiée hors
-application »** : rien n'est perdu ni écrasé. Statut documentaire = workflow du type (écrit par le noyau, fiche de
+application »** : rien n'est perdu ni écrasé. Depuis la relecture croisée du 2026-10-16 : seul le relevé automatique
+au retour (`documents.syncExternal` avec `automatic: true`) admet l'empreinte mémorisée d'une copie dont l'identité
+n'a pas bougé ; le bouton et « Relire » relisent chaque copie en entier ; un document refusé (OneNote) n'arrête plus le
+relevé des autres ; une copie de travail est bornée à 50 Mo (`MAX_DOCUMENT_BYTES`, comme l'import). Statut documentaire = workflow du type (écrit par le noyau, fiche de
 l'objet) ; « version validée » = dernière version en place quand le document est entré dans un état de catégorie
 `done` (d'après l'historique des transitions).
 
