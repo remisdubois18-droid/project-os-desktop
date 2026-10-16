@@ -863,6 +863,23 @@ describe('acl.ts — décisions pures (toute plateforme)', () => {
     expect(foreignTrustees(parseDacl(`D:PAI(ZA;OICI;FA;;;BU)${base}`).entries, STANDARD_SID)).toEqual(['BU']);
   });
 
+  it('isHardenedDacl : pleins droits exigés du compte courant et de SYSTEM — attribution réduite ou seulement héritable non conforme (SDDL relevée sous Windows, run 38973630195)', () => {
+    // Forme écrite par la pose sous Windows (constatée) : conforme.
+    expect(isHardenedDacl(parseDacl(`D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;${STANDARD_SID})`), STANDARD_SID)).toBe(true);
+    expect(isHardenedDacl(parseDacl('D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;LA)'), RUNNER_SID)).toBe(true);
+    // Masque équivalent ou générique : conforme ; fichier (sans héritage) : conforme.
+    expect(isHardenedDacl(parseDacl(`D:PAI(A;OICI;0x1f01ff;;;SY)(A;OICI;GA;;;${STANDARD_SID})`), STANDARD_SID)).toBe(true);
+    expect(isHardenedDacl(parseDacl(`D:PAI(A;;FA;;;SY)(A;;FA;;;${STANDARD_SID})`), STANDARD_SID)).toBe(true);
+    // Attribution réduite par un refus puis son retrait (constaté : 0x1f01ef après `icacls /deny … (WEA)`) : non conforme.
+    expect(isHardenedDacl(parseDacl('D:PAI(A;OICI;FA;;;SY)(A;OICI;0x1f01ef;;;LA)'), RUNNER_SID)).toBe(false);
+    expect(isHardenedDacl(parseDacl(`D:PAI(A;OICI;0x1301bf;;;SY)(A;OICI;FA;;;${STANDARD_SID})`), STANDARD_SID)).toBe(false);
+    // Lecture seule, ou pleins droits seulement hérités par les enfants (IO) : non conforme.
+    expect(isHardenedDacl(parseDacl(`D:PAI(A;OICI;FA;;;SY)(A;OICI;FR;;;${STANDARD_SID})`), STANDARD_SID)).toBe(false);
+    expect(isHardenedDacl(parseDacl(`D:PAI(A;OICI;FA;;;SY)(A;OICIIO;FA;;;${STANDARD_SID})`), STANDARD_SID)).toBe(false);
+    // Une attribution pleine suffit, même accompagnée d'une autre plus étroite.
+    expect(isHardenedDacl(parseDacl(`D:PAI(A;OICI;FA;;;SY)(A;OICI;FR;;;${STANDARD_SID})(A;OICI;FA;;;${STANDARD_SID})`), STANDARD_SID)).toBe(true);
+  });
+
   it('compte courant écrit par un alias universel : SYSTEM (« SY »), Service local (« LS »), Service réseau (« NS ») — relecture croisée du 2026-10-16', () => {
     expect(isCurrentUserTrustee('SY', SYSTEM_SID)).toBe(true);
     expect(isCurrentUserTrustee('sy', SYSTEM_SID)).toBe(true);

@@ -119,8 +119,8 @@ vaut et aucune seconde relecture n'est faite (correctif du 2026-10-16, relecture
     groupe qui contient forcément l'un **et** l'autre : Tout le monde (`WD`) et Utilisateurs authentifiés (`AU`) —
     antivirus, clichés instantanés ou service privés sinon sous un marqueur `v:2` jamais revérifié (relecture du
     correctif du 2026-10-16) ;
-  - **la pose efface le refus du compte courant** (déduit ; par analogie, supposé pour SYSTEM, que la pose nomme aussi ;
-    correction du 2026-10-16, recette hébergée run
+  - **la pose efface le refus du compte courant** (**constaté** sur la SDDL relue, run 38973630195 ; par analogie,
+    supposé pour SYSTEM, que la pose nomme aussi ; correction du 2026-10-16, recette hébergée run
     38948936384 sur `1ddaf658`). L'affirmation antérieure « un refus pour le compte courant ou SYSTEM survit à
     `/grant:r` » était **fausse** pour le compte courant : l'essai Windows qui posait `icacls <dossier> /deny
     *<SID du compte>:(OI)(CI)(WEA)` (code 0) puis durcissait attendait un échec et a reçu `{"kind":"applied",
@@ -128,9 +128,13 @@ vaut et aucune seconde relecture n'est faite (correctif du 2026-10-16, relecture
     poste), n'a donc plus trouvé ce refus dans la DACL relue après la pose. Explications possibles : la pose l'a effacé
     (`/inheritance:r` et `/grant:r` passent en une seule commande ; `/inheritance:r` ne retire que les ACE héritées,
     le seul `/remove:g` visait `BA`), ou le refus n'avait jamais été posé malgré le code 0 — l'essai refait relit la
-    DACL avant la pose et exige le refus présent, ce qui tranche cette seconde explication. **Déduit** du
-    statut rendu, **non encore relevé en SDDL** : l'essai, refait, imprime la SDDL du dossier avant et après la pose
-    (`[acl-ntfs:refus-compte]`) et échoue en la citant si le refus survit, avec le statut rendu par le produit. La
+    DACL avant la pose et exige le refus présent, ce qui tranche cette seconde explication. **Constaté** à la recette
+    suivante (run 38973630195 sur `b50cb240`, `[acl-ntfs:refus-compte]`) : avant la pose
+    `D:AI(D;OICI;RP;;;LA)(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1f01ef;;;LA)(…ACE héritées…)` — le refus de
+    WEA s'écrit `RP` et `icacls /deny` a réduit l'attribution du compte du même droit (`0x1f01ef`) — ; après la pose
+    `D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;LA)`. Refus posé après la pose, sous un marqueur `v: 1`
+    (`[acl-ntfs:refus-apres]`) : vu par la relecture, nouvelle pose, même DACL finale. Refus pour Tout le monde
+    (`[acl-ntfs:refus-tous]`) : survit, statut `failed` avec le motif exact. La
     documentation d'`icacls` ne dit rien de l'effet de `/grant:r` sur un refus ; celle de `SetEntriesInAcl`
     (`ACCESS_MODE`) dit que `SET_ACCESS` « écarte toute information d'accès existante » du principal — qu'`icacls
     /grant:r` passe par là est une **hypothèse**. Pour SYSTEM, que `/grant:r` nomme aussi, l'effacement est
@@ -294,15 +298,12 @@ explicitement, le dossier parent pouvant être quelconque).
 
 ## Limites restantes (dites honnêtement)
 
-- **Attribution réduite du compte courant ou de SYSTEM** (défaut antérieur, relevé par la relecture du correctif du
-  2026-10-16) : la conformité exige une attribution `A` du compte courant et de SYSTEM, sans exiger les pleins droits
-  (`FA`). Après un refus puis son retrait (`/remove:d`), `icacls` laisse l'attribution réduite des mêmes droits
-  (documentation d'`icacls` : `/deny` retire aussi les mêmes droits de l'attribution explicite) ; la relecture unique
-  d'un marqueur `v: 1` la déclarerait conforme et la promouvrait en `v: 2`. Ce cas restreint l'accès du compte
-  lui-même, sans ouvrir d'accès à personne d'autre. Exiger `FA` suppose de connaître la forme exacte écrite par Windows
-  après la pose (une ACE `FA`, ou une ACE de l'objet et une ACE héritable seulement) : la SDDL imprimée par les essais
-  de la prochaine recette le dira ; correction à faire alors, jamais à l'aveugle (un faux « non conforme » sur chaque
-  poste serait pire).
+- **Attribution réduite du compte courant ou de SYSTEM** — **corrigé le 2026-10-16** sur la SDDL relevée (run
+  38973630195) : la pose écrit une seule ACE pleine par principal, `(A;OICI;FA;;;<compte>)` et `(A;OICI;FA;;;SY)`, et
+  `icacls /deny` réduit l'attribution du même droit (`0x1f01ef` après un refus de WEA). La conformité exige désormais,
+  pour l'un et l'autre, une attribution qui vaut sur l'objet (jamais seulement héritable, `IO`) avec `FA`, `GA` ou un
+  masque contenant `0x1f01ff` ; une attribution réduite n'est plus promue en `v: 2` à la relecture d'un marqueur
+  `v: 1`, qui refait alors la pose (essai pur « pleins droits exigés », rouge sans la correction).
 
 - **Un autre compte administrateur local** peut prendre possession puis relire (les ACL n'arrêtent
   pas un administrateur déterminé — c'est la borne de tout durcissement NTFS ; seul le chiffrement
