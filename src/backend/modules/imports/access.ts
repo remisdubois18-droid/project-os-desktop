@@ -76,8 +76,15 @@ let cache: { key: string; status: AccessReaderStatus } | undefined;
 const PROBE_PREFIX = 'project-os-access-probe-', READ_PREFIX = 'project-os-access-';
 const probeLeftover = (directory: string): string => `Le dossier de travail temporaire du témoin Access n’a pas pu être supprimé (copies du composant et bases témoins fictives, aucune donnée de l’espace) : supprimez-le (${directory}).`;
 /**
- * Sans le nom aléatoire du dossier : cet avertissement entre dans l'empreinte de l'aperçu (diagnostics), qui doit rester
- * la même d'une lecture à l'autre tant que le retrait échoue.
+ * Code du diagnostic « dossier de travail resté » : un avertissement à montrer, jamais une caractéristique de la base.
+ * `ImportService` le retire des diagnostics de contenu, donc de l'empreinte de l'aperçu et de l'historique de l'espace
+ * (relecture du correctif cleanup-readonly : un retrait impossible à l'aperçu ou à l'exécution seulement faisait
+ * refuser l'import pour une raison fausse, et le chemin temporaire du poste entrait dans l'historique).
+ */
+export const WORK_DIRECTORY_LEFT = 'WORK_DIRECTORY_LEFT';
+/**
+ * Sans le nom aléatoire du dossier : texte identique d'une lecture à l'autre (aperçu, exécution), qui couvre aussi les
+ * dossiers laissés par les lectures précédentes.
  */
 const readLeftover = (directory: string): string => `Le dossier de travail temporaire de la lecture Access n’a pas pu être supprimé : il contient une copie de la base. Supprimez les dossiers « ${READ_PREFIX}… » restés dans ${dirname(directory)}.`;
 export async function accessStatus(refresh = false): Promise<AccessReaderStatus> {
@@ -135,7 +142,7 @@ export async function readAccess(content: Uint8Array, extension: string, setting
     if (sha256(boundedAccessFile(source, IMPORT_MAX_BYTES)) !== sha256(content)) throw new PosError('VALIDATION', 'La copie de lecture Access a été modifiée ; aucune donnée n’est importée.');
     return { result, identity: component.identity };
   }, readLeftover);
-  // Montré avec les autres avertissements de l'aperçu (ImportWizard), sans bloquer l'import.
-  if (leftover) value.result.diagnostics.push({ code: 'WORK_DIRECTORY_LEFT', severity: 'warning', table: value.result.table ?? '', message: leftover });
+  // Montré avec les autres avertissements de l'aperçu (ImportWizard), sans bloquer l'import ; hors empreinte (`ImportService`).
+  if (leftover) value.result.diagnostics.push({ code: WORK_DIRECTORY_LEFT, severity: 'warning', table: value.result.table ?? '', message: leftover });
   return value;
 }

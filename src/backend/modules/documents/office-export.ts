@@ -13,7 +13,7 @@ import type { ModuleContext } from '../types';
 import { convertFile, converterFamilyOf, requireConverter } from './converter';
 import { readerFor } from './readers';
 import type { DocumentService } from './service';
-import { exportXlsbValues, XLSB_LIMITS, type XlsbExportResult } from './xlsb';
+import { exportXlsbValues, XLSB_LIMITS, XLSB_WARNINGS, type XlsbExportResult } from './xlsb';
 
 export async function exportOfficeFile(ctx: ModuleContext, d: DocumentService, p: ApiParams<'documents.exportOfficeFile'>): Promise<ApiResult<'documents.exportOfficeFile'>> {
   const session = ctx.requireSession();
@@ -30,25 +30,43 @@ export async function exportOfficeFile(ctx: ModuleContext, d: DocumentService, p
     let result: XlsbExportResult | undefined;
     let failure: unknown;
     try { result = await exportXlsbValues({ source, fileName: v.fileName }); } catch (error) { failure = error; }
+    // Avertissement d'un dossier de travail resté (copie du classeur ; `runInWorkDirectory` dans xlsb.ts) : tout
+    // avertissement de la conversion autre que les limites fixes du profil. Il accompagne le résultat publié, et aussi
+    // chacun des refus qui suivent (relecture du correctif cleanup-readonly : il était abandonné, dossier laissé sans
+    // avertissement ni trace).
+    const leftover = result?.warnings.filter((w) => !(XLSB_WARNINGS as readonly string[]).includes(w)) ?? [];
     const requireCurrentSession = () => {
       if (session.isClosed || ctx.requireSession() !== session || session.actor.id !== actorId) throw new PosError('FORBIDDEN', 'L’espace ou le compte a changé pendant l’export XLSB. Rien n’a été écrit.');
     };
-    requireCurrentSession();
-    await ctx.app.checkAccess('documents.exportOfficeFile', p);
-    requireCurrentSession();
+    try {
+      requireCurrentSession();
+      await ctx.app.checkAccess('documents.exportOfficeFile', p);
+      requireCurrentSession();
+    } catch (error) {
+      // Espace, compte ou droits changés pendant la conversion : rien de la conversion n'est transmis, ni son refus (règle
+      // ci-dessous), ni l'emplacement d'une copie du classeur restée, que le compte qui reçoit ce refus n'a peut-être pas
+      // le droit de lire. Trace au journal du poste seulement ; un refus de conversion y porte son propre avertissement.
+      if (leftover.length) console.error(`[documents] export XLSB refusé après la conversion : ${leftover.join(' ')}`);
+      if (failure !== undefined) console.error('[documents] export XLSB : refus de la conversion non transmis (espace, compte ou droits changés) :', PosError.is(failure) ? failure.message : failure);
+      throw error;
+    }
     // Even conversion refusals may reveal document characteristics; check access before returning them.
     if (failure !== undefined) throw failure;
     if (!result) throw new PosError('INTERNAL', 'L’export XLSB n’a pas produit de résultat. Rien n’a été écrit.');
-    const current = d.versionFile(p.documentId, p.versionId);
-    if (current.version !== v.version || current.path !== v.path || current.fileName !== v.fileName || current.sha256 !== v.sha256 ||
-      sha256(source) !== result.sourceSha256 ||
-      sha256(readBoundedFile(current.path, XLSB_LIMITS.sourceBytes, 'La version source XLSB', { noFollow: true, checkMtime: true })) !== result.sourceSha256) {
-      throw new PosError('CONFLICT', 'La version source a changé pendant l’export XLSB. Rien n’a été écrit.');
+    try {
+      const current = d.versionFile(p.documentId, p.versionId);
+      if (current.version !== v.version || current.path !== v.path || current.fileName !== v.fileName || current.sha256 !== v.sha256 ||
+        sha256(source) !== result.sourceSha256 ||
+        sha256(readBoundedFile(current.path, XLSB_LIMITS.sourceBytes, 'La version source XLSB', { noFollow: true, checkMtime: true })) !== result.sourceSha256) {
+        throw new PosError('CONFLICT', 'La version source a changé pendant l’export XLSB. Rien n’a été écrit.');
+      }
+      // Revalidate the chosen destination after the asynchronous conversion, then publish synchronously.
+      const currentTarget = prepareExportTarget(p.targetPath, { workspaceDir: session.info.directory, overwrite: target.replacing && p.overwrite, what: 'Le document exporté', example: `C:\\Users\\vous\\Documents\\document.xlsb` });
+      const written = writeExportFile(currentTarget, result.bytes, 'Le classeur XLSB n’a pas pu être écrit à cet emplacement.');
+      return { ...written, version: v.version, converter: result.engine, warnings: result.warnings };
+    } catch (error) {
+      throw leftover.length ? withLeftoverNotice(error, leftover.join(' ')) : error;
     }
-    // Revalidate the chosen destination after the asynchronous conversion, then publish synchronously.
-    const currentTarget = prepareExportTarget(p.targetPath, { workspaceDir: session.info.directory, overwrite: target.replacing && p.overwrite, what: 'Le document exporté', example: `C:\\Users\\vous\\Documents\\document.xlsb` });
-    const written = writeExportFile(currentTarget, result.bytes, 'Le classeur XLSB n’a pas pu être écrit à cet emplacement.');
-    return { ...written, version: v.version, converter: result.engine, warnings: result.warnings };
   }
   const sameDrawing = format.family === 'drawing' && extname(v.fileName).toLowerCase() === `.${p.format}`;
   const converter = sameDrawing ? null : await requireConverter(format.family, `Export ${format.label}`);
@@ -68,4 +86,17 @@ export async function exportOfficeFile(ctx: ModuleContext, d: DocumentService, p
   }
   const w = writeExportFile(target, bytes, 'Le document exporté n’a pas pu être écrit à cet emplacement.');
   return { path: w.path, sha256: w.sha256, size: w.size, version: v.version, converter: converter?.title ?? null, replaced: w.replaced };
+}
+
+/**
+ * Refus après une conversion dont le dossier de travail est resté : même règle que `runInWorkDirectory` (util/files.ts,
+ * où elle n'est pas exportée) — une `PosError` garde son code et ses détails, son message suivi de l'avertissement ;
+ * toute autre erreur devient `INTERNAL` (« Erreur interne inattendue », avertissement, code système seul en détail comme
+ * à la frontière de l'API, erreur d'origine en `cause` pour le journal du poste).
+ */
+function withLeftoverNotice(e: unknown, notice: string): PosError {
+  if (PosError.is(e)) return new PosError(e.code, `${e.message} ${notice}`, e.details);
+  const code = (e as { code?: unknown } | null)?.code;
+  const error = new PosError('INTERNAL', `Erreur interne inattendue. ${notice}`, typeof code === 'string' && code !== '' ? { systemCode: code } : undefined);
+  return Object.assign(error, { cause: e });
 }
