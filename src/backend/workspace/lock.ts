@@ -52,6 +52,25 @@ function readOwner(path: string): { info: LockInfo; token: string | null } | nul
   }
 }
 
+/**
+ * Windows : libuv renomme par `MoveFileExW(MOVEFILE_REPLACE_EXISTING)`, qui REMPLACE un fichier ordinaire par un
+ * répertoire (constaté sur windows-2022, Node 24 / libuv 1.52) là où `rename(2)` répond ENOTDIR. Le refus d'écraser un
+ * verrou fichier — ancienne version, verrou illisible — ne vient donc plus du système : il est contrôlé ici, juste
+ * avant chaque renommage, et rendu sous la forme ENOTDIR que la suite traite déjà (lecture du propriétaire, refus).
+ * Contrôle gardé sur toutes les plates-formes (un seul chemin de code ; redondant sous POSIX, où le noyau reste
+ * l'arbitre atomique). Limite connue : sous Windows, un ancien binaire qui créerait son fichier (`wx`) entre ce contrôle
+ * et le renommage serait encore écrasé ; seule la cohabitation avec un ancien binaire en marche y est exposée.
+ */
+function refuseFileReplacement(path: string): void {
+  try {
+    if (lstatSync(path).isDirectory()) return;
+  } catch (e) {
+    if (codeOf(e) === 'ENOENT') return;
+    throw e;
+  }
+  throw Object.assign(new Error(`ENOTDIR: un fichier occupe déjà le chemin du verrou, ${path}`), { code: 'ENOTDIR' });
+}
+
 /** Retire seulement la génération nommée. Un successeur contient un AUTRE fichier. */
 function retire(path: string, token: string): void {
   try { unlinkSync(join(path, token)); }
@@ -80,6 +99,8 @@ export class WorkspaceLock {
         try {
           // POSIX et Windows refusent le remplacement d'un répertoire non vide.
           // Il n'existe donc jamais de verrou publié vide ou partiellement écrit.
+          // Windows remplace en revanche un fichier : refus explicite d'abord (voir refuseFileReplacement).
+          refuseFileReplacement(path);
           renameSync(prepared, path);
           published = true;
           return new WorkspaceLock(path, token, takenOver);
