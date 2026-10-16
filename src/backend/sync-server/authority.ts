@@ -643,8 +643,8 @@ export class PointAuthority implements SyncAuthority {
     const session = this.app.requireSession();
     const prep = join(workDir, 'espace');
     await this.app.call('backup.restore', { path: source, directory: prep });
-    removeStationData(prep, this.app.modules, 'initial-state');
-    const removal = reduceToScope(prep, this.app.modules, { accountId: account.accountId, readableProjects }, (itemId) => linkEndOf(this.app.modules, session, itemId));
+    await removeStationData(prep, this.app.modules, 'initial-state');
+    const removal = await reduceToScope(prep, this.app.modules, { accountId: account.accountId, readableProjects }, (itemId) => linkEndOf(this.app.modules, session, itemId));
     // « Origine seule » (jonction absente ou nulle, MC86-K-1) : gardées au point, jamais remises — relevées ici.
     if (removal.originOnly.length) {
       const shown = removal.originOnly.slice(0, 5).map((x) => `${x.table}/${String(x.rowId)}`).join(', ');

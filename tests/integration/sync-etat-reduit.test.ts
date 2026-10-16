@@ -223,7 +223,7 @@ describe('R-48 lot L1 : état initial réduit à la portée du compte', () => {
 
     // Fournisseur d'extrémité du point : la session de l'espace complet (aucun lien dans cet espace — jamais
     // sollicité ici ; couvert par link-ends-remise.test.ts).
-    const removal = reduceToScope(copy, modules, { accountId: lou.id, readableProjects: new Set([alpha]) }, (itemId) => linkEndCharge(a.requireSession(), itemId));
+    const removal = await reduceToScope(copy, modules, { accountId: lou.id, readableProjects: new Set([alpha]) }, (itemId) => linkEndCharge(a.requireSession(), itemId));
 
     const out = new SqliteDb(join(copy, 'workspace.sqlite'));
     try {
