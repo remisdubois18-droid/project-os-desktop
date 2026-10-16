@@ -1,5 +1,5 @@
 {
   "cost_authorized": true,
-  "scope": "installateur",
+  "scope": "tout",
   "note": "Passer cost_authorized à true dans un commit de la branche de travail lance la recette Windows facturable. Accord du propriétaire du 2026-10-15 : « go pour les github actions »."
 }
