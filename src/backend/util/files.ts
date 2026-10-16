@@ -10,7 +10,7 @@
  * `readOnly` : version figée, mise en lecture seule, jamais écrite par-dessus une version existante.
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { chmodSync, closeSync, existsSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, existsSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, readdirSync, renameSync, rmdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { open, rm } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
@@ -460,4 +460,42 @@ function withLeftoverNotice(e: unknown, notice: string): PosError {
   const code = (e as { code?: unknown } | null)?.code;
   const error = new PosError('INTERNAL', `Erreur interne inattendue. ${notice}`, typeof code === 'string' && code !== '' ? { systemCode: code } : undefined);
   return Object.assign(error, { cause: e });
+}
+
+/**
+ * Retrait synchrone d'un chemin (fichier, lien ou dossier entier) **sans `rmSync`**, pour les appelants synchrones
+ * (réalignement, préparation d'un espace rejoint, nettoyage des restes de restauration, magasin des contenus) : même
+ * défaut que `removeWorkDirectory` — sous Windows, le `rmSync` du processus principal et du point (Node d'Electron, lié
+ * à libc++) refuse en EPERM un fichier à l'attribut lecture seule (contenus en 0o400, versions en 0o444), et peut
+ * s'arrêter à mi-chemin. Parcours ascendant par `unlinkSync` et `rmdirSync`, qui passent par libuv : son effacement
+ * ignore l'attribut lecture seule (lu dans `deps/uv/src/win/fs.c` de Node 24.21.0 ; non exécuté sous Windows ici).
+ * Un lien (symbolique ou jonction) est retiré lui-même, jamais suivi. Absent (ou disparu en cours de route) : rien.
+ * Lève l'erreur système du premier élément qui résiste ; ce qui précède est déjà retiré (l'appelant décide des reprises).
+ */
+export function removeTreeSync(path: string): void {
+  let stats;
+  try {
+    stats = lstatSync(path);
+  } catch (e) {
+    if ((e as { code?: unknown }).code === 'ENOENT') return;
+    throw e;
+  }
+  try {
+    if (stats.isDirectory()) {
+      for (const name of readdirSync(path)) removeTreeSync(join(path, name));
+      rmdirSync(path);
+    } else if (stats.isSymbolicLink() && process.platform === 'win32') {
+      // Lien vers un dossier (jonction, lien symbolique de dossier) : `unlink` le retire sous Windows ; repli `rmdir`.
+      try {
+        unlinkSync(path);
+      } catch {
+        rmdirSync(path);
+      }
+    } else {
+      unlinkSync(path);
+    }
+  } catch (e) {
+    if ((e as { code?: unknown }).code === 'ENOENT') return;
+    throw e;
+  }
 }
