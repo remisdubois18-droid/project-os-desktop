@@ -13,7 +13,7 @@
  * contenu déchiffré non authentifié.
  */
 import { createCipheriv, scryptSync } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync, closeSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync, closeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -504,6 +504,32 @@ describe('fuzz POSVAULT (e) : coffre applicatif', () => {
     expectPosError(() => store.set('providers/x', 'y'), 'set sur coffre corrompu', ['VALIDATION']);
     expect(readFileSync(p).equals(before)).toBe(true);
     expectPosError(() => store.get('providers/openai'), 'get sur coffre corrompu', ['VALIDATION']);
+  });
+
+  it('corruption sur place sans changer nœud, taille ni date (horloge grossière de NTFS) : jamais servie, jamais réécrite', () => {
+    // Le coffre contrefait n'a que N = 2 : le déverrouillage ne prend rien, la corruption tombe dans le même pas
+    // d'horloge que l'écriture du fichier. Sous NTFS (pas grossier), `set` réussissait alors en silence et
+    // remplaçait le fichier corrompu (poste Windows hébergé). Ici, la date est figée à la main : même cas sur tout système.
+    const frozen = new Date('2026-06-01T12:00:00.000Z');
+    const p = file(makeVault(), '.posvault');
+    utimesSync(p, frozen, frozen);
+    const store = new AppVaultSecretStore(p);
+    store.unlock(PW);
+    const raw = readFileSync(p);
+    const identity = () => {
+      const st = statSync(p, { bigint: true });
+      return [st.dev, st.ino, st.size, st.mtimeNs].join(':');
+    };
+    const before = identity();
+    raw[raw.length - 5] = raw[raw.length - 5]! ^ 0xff;
+    writeFileSync(p, raw);
+    utimesSync(p, frozen, frozen);
+    expect(identity(), 'préalable : le fichier altéré garde appareil, nœud, taille et date').toBe(before);
+    const corrupted = readFileSync(p);
+    expectPosError(() => store.set('providers/x', 'y'), 'set sur coffre corrompu à métadonnées inchangées', ['VALIDATION']);
+    expect(readFileSync(p).equals(corrupted)).toBe(true);
+    expectPosError(() => store.get('providers/openai'), 'get sur coffre corrompu à métadonnées inchangées', ['VALIDATION']);
+    expectPosError(() => store.keys(), 'keys sur coffre corrompu à métadonnées inchangées', ['VALIDATION']);
   });
 });
 
