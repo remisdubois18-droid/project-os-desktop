@@ -9,7 +9,7 @@
  * ouvert dans l'application. Le bandeau affiché juste après « Exécuter » ou une action de panneau est vérifié plus bas,
  * par le harnais d'interface (`CodePanel` et `PanelFrame` rendus dans Electron, pont simulé).
  */
-import { _electron as electron, expect, test } from '@playwright/test';
+import { _electron as electron, expect, test, type Locator } from '@playwright/test';
 import { build } from 'esbuild';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -20,6 +20,45 @@ import { buildCodeExtension } from '../fixtures/extensions/builder';
 import { FakeHost } from '../fixtures/extensions/fake-host';
 import { testEnv } from '../helpers/backend';
 import { launch, sandbox, shot } from './app';
+
+/**
+ * Amène le compte rendu au milieu de son cadre `.table-wrap` et de la page, sur les DEUX axes. Le tableau de l'activité
+ * ne descend pas sous ≈ 800 px (pastille et boutons insécables) : sous ~1 260 px de fenêtre, il défile aussi
+ * horizontalement dans son cadre (UI-12). Un défilement « au plus près » sur cet axe (`inline: 'nearest'`, valeur par
+ * défaut de `scrollIntoView`) cale le bord droit du compte rendu, fractionnaire, sur celui du cadre, et le décalage
+ * entier du défilement en laisse moins d'un pixel au-delà : constat Windows du 2026-10-15 « viewport ratio 0.9984 »,
+ * reproduit sous Linux sur un écran de 1 024 × 768 (fenêtre ramenée à 1 023 px, cadre de 637 px, 0,09 px coupé :
+ * 0.9997). Centré, le compte rendu garde une marge des deux côtés (au moins celle de sa cellule, 12 px, en butée).
+ */
+const centerInView = (notice: Locator) => notice.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }));
+
+/**
+ * Cadres qui ont dû défiler pour montrer l'élément mais que la personne ne peut pas faire défiler (`overflow: hidden` ou
+ * `clip`) : un défilement par programme les atteint quand même, la souris et le clavier non. Attendu : aucun.
+ */
+const unreachableScrollers = (notice: Locator) => notice.evaluate((el) => {
+  const blocked: string[] = [], doc = el.ownerDocument;
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const style = doc.defaultView!.getComputedStyle(p), allowed = p === doc.scrollingElement ? ['auto', 'scroll', 'visible'] : ['auto', 'scroll'];
+    if (p.scrollLeft > 0 && !allowed.includes(style.overflowX)) blocked.push(`${p.tagName.toLowerCase()}.${p.className} (horizontal : ${style.overflowX})`);
+    if (p.scrollTop > 0 && !allowed.includes(style.overflowY)) blocked.push(`${p.tagName.toLowerCase()}.${p.className} (vertical : ${style.overflowY})`);
+  }
+  return blocked;
+});
+
+/**
+ * Points du compte rendu (centre et coins, à 12 px des bords, au-delà de l'arrondi) que recouvre un autre élément :
+ * colonne ou en-tête fixes du tableau (UI-12), barre de défilement. Le ratio de visibilité ne voit que les découpes,
+ * pas ce qui passe par-dessus. Les notifications éphémères (`.toasts`) sont hors mise en page. Attendu : aucun.
+ */
+const coveredPoints = (notice: Locator) => notice.evaluate((el) => {
+  const r = el.getBoundingClientRect(), inset = 12;
+  const points = [[(r.left + r.right) / 2, (r.top + r.bottom) / 2], [r.left + inset, r.top + inset], [r.right - inset, r.top + inset], [r.left + inset, r.bottom - inset], [r.right - inset, r.bottom - inset]] as const;
+  return points.flatMap(([x, y]) => {
+    const hit = el.ownerDocument.elementFromPoint(x, y);
+    return hit && (el.contains(hit) || hit.closest('.toasts')) ? [] : [`(${Math.round(x)}, ${Math.round(y)}) : ${hit ? `${hit.tagName.toLowerCase()}.${hit.className}` : 'hors de la fenêtre'}`];
+  });
+});
 
 test('activité : écritures appliquées sans confirmation signalées ; rien pour une exécution sans application', async () => {
   const s = sandbox();
@@ -100,11 +139,48 @@ test('activité : écritures appliquées sans confirmation signalées ; rien pou
   // SEC-G-1 : extension sans accord réseau — aucun rappel « accès au réseau ».
   await expect(notice).not.toContainText('accès au réseau');
   // MC17-S-2 : la capture montre le compte rendu (défilement jusqu'à la ligne de l'exécution manuelle qui a appliqué).
-  // UI-12 : la ligne vit dans `.table-wrap`, cadre à défilement propre — un défilement « au besoin » peut la laisser
-  // à quelques pixels du bord du cadre (ratio < 1) ; le centrage fait défiler cadre et page.
-  await notice.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  // UI-12 : la ligne vit dans `.table-wrap`, cadre à défilement propre (vertical et horizontal) ; le centrage sur les
+  // deux axes fait défiler cadre et page (`centerInView`).
+  await centerInView(notice);
   await expect(notice).toBeInViewport({ ratio: 1 });
+  expect(await unreachableScrollers(notice)).toEqual([]);
+  expect(await coveredPoints(notice)).toEqual([]);
   await shot(page, 'extensions-applied-01-activite');
+  // Fenêtres étroites, sur toute plateforme : largeur minimale de l'application (960 px), écran supposé du poste
+  // Windows hébergé (1 024 px, non relevé), puis 1 024 px avec le zoom de l'application à 125 % (« Zoom avant »,
+  // UI-12). Le tableau y défile horizontalement (contrôlé : sinon l'essai serait sans objet) et le compte rendu reste
+  // entier et atteignable par la personne. Avec le seul centrage vertical d'avant, l'essai échoue aussi sous Linux :
+  // 0.9997 sur un écran de 1 024 × 768 (fenêtre ramenée à l'écran), 0.9997 à 960 px et 0.9993 à 125 % dans cette
+  // boucle ; l'écran de 1 440 px du passage Linux ne le montrait pas.
+  // Écart de mise en page relevé, NON corrigé ici (arbitrage UI-12 à rendre) : à 125 %, le cadre (428 px) est plus
+  // étroit que la colonne figée « Début » (93 px) et le compte rendu (346 px) réunis ; en butée du défilement, cette
+  // colonne recouvre le début de chaque ligne de l'avertissement (sous Linux : 7,6 px de texte à 1 024 px, 58,8 px à
+  // 960 px). Le recouvrement n'est donc exigé nul qu'à 100 % ; à 125 %, chaque partie reste atteignable par défilement.
+  const url = page.url();
+  const frame = page.locator('.table-wrap').filter({ has: activity });
+  const viewportWidth = () => (globalThis as unknown as { innerWidth: number }).innerWidth;
+  const resize = async (size: readonly [number, number], zoom: number) => {
+    const before = await page.evaluate(viewportWidth);
+    await app.evaluate(({ BrowserWindow }, [u, [w, h], z]) => {
+      const win = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL() === u)!;
+      win.webContents.setZoomFactor(z);
+      win.setContentSize(w, h);
+    }, [url, size, zoom] as const);
+    // Redimensionnement asynchrone : la mesure attend la nouvelle mise en page (chaque étape change la largeur utile ;
+    // un écran plus petit que la fenêtre demandée la borne, sans l'empêcher de changer).
+    await page.waitForFunction((w) => (globalThis as unknown as { innerWidth: number }).innerWidth !== w, before, { timeout: 10_000 });
+  };
+  const initial = await app.evaluate(({ BrowserWindow }, u) => BrowserWindow.getAllWindows().find((x) => x.webContents.getURL() === u)!.getContentSize(), url);
+  for (const [width, zoom] of [[960, 1], [1024, 1], [1024, 1.25]] as const) {
+    const label = `fenêtre de ${width} px à ${zoom * 100} %`;
+    await resize([width, 700], zoom);
+    expect(await frame.evaluate((el) => el.scrollWidth > el.clientWidth), `${label} : défilement horizontal du tableau`).toBe(true);
+    await centerInView(notice);
+    await expect(notice, label).toBeInViewport({ ratio: 1 });
+    expect(await unreachableScrollers(notice), label).toEqual([]);
+    if (zoom === 1) expect(await coveredPoints(notice), label).toEqual([]);
+  }
+  await resize([initial[0]!, initial[1]!], 1);
   // Le lien de la planifiée mène à l'onglet « Historique » du projet, où figure la modification.
   await planned.getByRole('button', { name: 'Voir l’historique du projet' }).click();
   await expect(page.getByRole('heading', { name: 'Projet appliqué' }).first()).toBeVisible();

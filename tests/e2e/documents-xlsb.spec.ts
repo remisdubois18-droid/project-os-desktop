@@ -1,6 +1,7 @@
 /** Real Electron and official offline XLSB worker. Only the native destination dialog is answered by the harness. */
-import { expect, test, type Page } from '@playwright/test';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { ApiResult } from '../../src/core/contracts/api';
@@ -18,8 +19,58 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   }, [method, params] as const);
 }
 
+/**
+ * Dossiers de travail de l'export XLSB (`project-os-xlsb-*`, copie de la source, moteur, résultat) dans le dossier
+ * temporaire, que l'application hérite de ce test (`scripts/run-e2e.mjs` en donne un propre au passage ; un parcours à la
+ * fois).
+ */
+const workDirectories = (): Set<string> => new Set(readdirSync(tmpdir()).filter((name) => name.startsWith('project-os-xlsb-')));
+const leftSince = (before: Set<string>): string[] => [...workDirectories()].filter((name) => !before.has(name));
+/** Nom, taille et attribut lecture seule de chaque fichier d'un dossier de travail resté en place. */
+const inventory = (names: string[]): string => names.map((name) => {
+  const directory = join(tmpdir(), name);
+  try {
+    return `${name} [${readdirSync(directory).map((file) => { const st = statSync(join(directory, file)); return `${file} ${st.size} o${st.mode & 0o200 ? '' : ' lecture seule'}`; }).join(', ')}]`;
+  } catch (error) { return `${name} [illisible : ${(error as NodeJS.ErrnoException).code ?? String(error)}]`; }
+}).join(' ; ') || 'aucun';
+const oneLine = (text: string, max: number): string => text.replace(/\s+/g, ' ').trim().slice(0, max);
+/** Lignes de journal de Chromium (`[pid(:tid):MMJJ/HHMMSS.µs:NIVEAU:fichier(ligne)]`), écartées du diagnostic. */
+const CHROMIUM_LOG = /^\s*\[\d+(?::\d+)?:\d{4}\/\d{6}(?:\.\d+)?:[A-Z]+:/;
+/** Sorties du processus principal, bornées : l'erreur `[api]` d'un export qui échoue n'est écrite que là. */
+function followMainLog(app: ElectronApplication): string[] {
+  const log: string[] = [];
+  for (const stream of [app.process().stdout, app.process().stderr]) stream?.on('data', (chunk: Buffer) => { log.push(String(chunk)); if (log.length > 200) log.shift(); });
+  return log;
+}
+
+/**
+ * Fin d'un export XLSB réussi : la fenêtre se ferme ET le dossier de travail a été retiré. Ce retrait n'est éprouvé
+ * qu'ici sous le Node d'Electron : les essais unitaires et d'intégration (`readdirSync(root)`) tournent sous `node`.
+ * Constat Windows du 2026-10-15 (windows-2022) : fenêtre « toujours visible après 40 s ». Cause probable, établie par le
+ * code et non vérifiée sous Windows : les entrées du dossier de travail sont écrites en 0o400 (`xlsb.ts`), soit
+ * l'attribut lecture seule sous Windows ; le `rmSync` du processus principal (Node d'Electron, lié à libc++) refuse de
+ * supprimer un tel fichier (EPERM, nodejs/node#64374), là où `node` (STL de Microsoft) le supprime. L'export réussi
+ * finit alors en « Erreur interne inattendue » dans la fenêtre (l'erreur du `finally` remplace le résultat), la copie de
+ * la source reste dans le dossier temporaire et le verrou `running` reste armé. Ce refus, simulé sous Linux, donne
+ * exactement le constat Windows avec l'essai d'avant. En cas d'échec, l'erreur rapporte sur UNE ligne (l'extrait borné
+ * du journal de recette ne garde que la première ligne d'une erreur) le bandeau de la fenêtre, la dernière erreur
+ * `[api]` de l'application et les dossiers de travail restés en place. Rien n'est toléré : attente de 40 s et
+ * assertions inchangées.
+ */
+async function expectExportDone(dialog: Locator, log: string[], before: Set<string>): Promise<void> {
+  try { await expect(dialog).toBeHidden({ timeout: 40_000 }); }
+  catch (cause) {
+    const banner = await dialog.getByRole('alert').allInnerTexts().then((texts) => texts.join(' | '), () => '(illisible)');
+    const text = log.join('').split(/\r?\n/).filter((line) => line.trim() && !CHROMIUM_LOG.test(line)).join(' ');
+    const failure = text.lastIndexOf('[api]');
+    throw new Error(`Export XLSB : fenêtre toujours ouverte après 40 s. Bandeau : « ${oneLine(banner, 300) || 'aucun'} ». Journal de l’application : « ${oneLine(failure >= 0 ? text.slice(failure) : text.slice(-500), 500) || 'rien'} ». Dossiers de travail restés : ${inventory(leftSince(before))}.`, { cause });
+  }
+  expect(leftSince(before), `dossier de travail XLSB resté dans le dossier temporaire : ${inventory(leftSince(before))}`).toEqual([]);
+}
+
 test('XLSB: explicit losses, cancellation, real offline export and formula refusal preserve the original', async () => {
   const s = sandbox(), { app, page } = await launch(s);
+  const mainLog = followMainLog(app);
   try {
     await page.getByLabel('Nom de l’espace').fill('Espace XLSB fictif');
     await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'XLSB'));
@@ -59,8 +110,9 @@ test('XLSB: explicit losses, cancellation, real offline export and formula refus
     await app.evaluate(({ dialog }) => { dialog.showSaveDialog = async () => ({ canceled: true, filePath: '' }); });
     await choose.click(); await expect(dialog).toBeVisible(); expect(existsSync(destination)).toBe(false);
     await app.evaluate(({ dialog }, filePath) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath }); }, destination);
+    let before = workDirectories();
     await choose.click();
-    await expect(dialog).toBeHidden({ timeout: 40_000 });
+    await expectExportDone(dialog, mainLog, before);
     await expect(page.getByText(/Version 1 exportée par SheetJS CE 0.20.3/)).toBeVisible();
     const zip = ZipReader.open(destination);
     try { expect(zip.entries.map(entry => entry.name)).toContain('xl/workbook.bin'); }
@@ -71,8 +123,8 @@ test('XLSB: explicit losses, cancellation, real offline export and formula refus
 
     // A new copy needs a new acknowledgement; the existing destination replacement is separately confirmed.
     await exportButton.click(); await expect(consent).not.toBeChecked(); await expect(choose).toBeDisabled();
-    await consent.check(); await choose.click();
-    await expect(dialog).toBeHidden({ timeout: 40_000 });
+    before = workDirectories(); await consent.check(); await choose.click();
+    await expectExportDone(dialog, mainLog, before);
     await expect(page.getByText(/SheetJS CE 0.20.3.*fichier existant remplacé/)).toBeVisible();
     expect(sha256(readFileSync(versionPath))).toBe(originalHash);
 
@@ -81,10 +133,11 @@ test('XLSB: explicit losses, cancellation, real offline export and formula refus
     await page.locator('.documents-row[data-item-ref="N-2"]').click();
     const destinationHash = sha256(readFileSync(destination));
     await exportButton.click(); await dialog.getByLabel('Format de destination').selectOption('xlsb');
-    await consent.check(); await choose.click();
+    before = workDirectories(); await consent.check(); await choose.click();
     // The refusal must be readable inside the modal, not hidden behind its overlay in the document page.
     await expect(dialog.getByText(/Export XLSB refusé.*formules/)).toBeVisible({ timeout: 40_000 });
     await expect(dialog).toBeVisible();
+    expect(leftSince(before), `refus : dossier de travail XLSB resté : ${inventory(leftSince(before))}`).toEqual([]);
     expect(sha256(readFileSync(destination))).toBe(destinationHash);
     expect(sha256(readFileSync(formulaVersion))).toBe(formulaHash);
     expect((await api<ApiResult<'documents.get'>>(page, 'documents.get', { documentId: formula.item.id })).versions).toHaveLength(1);
