@@ -181,27 +181,39 @@ jobs:
           node --input-type=module -e "import { prepareSheetjs } from './scripts/sheetjs/prepare.mjs'; prepareSheetjs('build/sheetjs');"
           $log = Join-Path $env:RUNNER_TEMP 'vitest-electron-lecture-seule.log'
           $files = @(
-            # Essais Access absents (imports-access-cleanup, imports-access-leftover) : sous ELECTRON_RUN_AS_NODE,
-            # `process.defaultApp` n'est pas posé et le produit se croit installé (composant cherché dans les ressources).
-            # Le parcours de l'application installée (job « Installateur ») ne les remplace pas : il attend seulement
-            # « Lecteur Access disponible », donc prouve que la sonde du lecteur a fini sans erreur bloquante (symptôme
-            # d'origine levé), pas que ses dossiers de travail sont retirés (un dossier resté laisse le lecteur « disponible »,
-            # avec un avertissement que le parcours ne contrôle pas). Retrait Access sous Electron : non prouvé sous Windows.
-            'tests/unit/files-remove-tree.test.ts', 'tests/unit/documents-xlsb-cleanup.test.ts',
-            # Essais de conversion absents (documents-readonly-real, documents-readonly-cleanup, avec leurs essais B1) : la
-            # machine hébergée n'a pas LibreOffice, et sous ELECTRON_RUN_AS_NODE le produit ignore le convertisseur d'essai
-            # (variables d'aiguillage refusées en mode installé, CH-79). M3 et B1 : non rejoués sous Electron.
+            'tests/unit/files-remove-tree.test.ts', 'tests/unit/documents-xlsb-cleanup.test.ts', 'tests/integration/documents-xlsb-export-leftover.test.ts',
+            # Lecteur Access (dossiers du témoin et de la lecture, fichiers privés en 0o400) : composant de build/access et
+            # Java 21 préparés par l'étape « Optional Access reader », qui pose PROJECT_OS_REQUIRE_ACCESS=1 : son absence est
+            # alors un échec, jamais un essai ignoré. Le parcours de l'application installée (job « Installateur ») ne les
+            # remplace pas : il n'attend que « Lecteur Access disponible », sans contrôler le retrait des dossiers de travail.
+            'tests/integration/imports-access-cleanup.test.ts', 'tests/integration/imports-access-leftover.test.ts',
+            # B1 (export de modèle) et M3 (conversions) : convertisseur SIMULÉ de PROJECT_OS_CONVERTER (relancé par le Node
+            # d'Electron) ; aucun LibreOffice n'est requis ni éprouvé : la chaîne du produit (copie, dossier de travail,
+            # retrait) l'est, jamais une conversion réelle.
+            'tests/integration/documents-readonly-real.test.ts', 'tests/integration/documents-readonly-cleanup.test.ts',
             'tests/integration/backup-restore-lecture-seule.test.ts', 'tests/integration/content-store-temporaires-lecture-seule.test.ts',
             'tests/unit/station-rm-lecture-seule-reel.test.ts', 'tests/unit/station-rm-lecture-seule.test.ts', 'tests/integration/sync-station-lecture-seule.test.ts',
-            'tests/integration/documents-xlsb-export-leftover.test.ts'
+            # B3 : état réduit du point (copie de préparation aux contenus en 0o400), retrait réel contrôlé.
+            'tests/integration/sync-point-etat-lecture-seule.test.ts'
           )
-          cmd /c "`"$electron`" node_modules/vitest/vitest.mjs run $($files -join ' ') 2>&1" | Tee-Object -FilePath $log
+          # Montage propre à ce rejeu (tests/setup-rejeu-electron.ts, chargé par vitest.config.mts sous cette variable) :
+          # `process.defaultApp` posé dans les processus d'essai, comme un lancement `electron <chemin>` ; sans lui, le
+          # produit se croit installé et refuse à bon droit les aiguillages des essais (CH-79 : composant Access de
+          # build/access, convertisseur simulé). Variable posée pour cette seule commande ; le produit n'en sait rien.
+          $env:POS_TEST_REJEU_ELECTRON = '1'
+          # Reporter détaillé : chaque essai figure au journal avec son issue ; un essai ignoré à l'exécution (context.skip)
+          # avec son motif, un essai ignoré d'avance (skipIf) sans motif. Ce reporter remplace ceux de Vitest : pas
+          # d'annotations GitHub pour cette étape (l'extrait borné les remplace).
+          cmd /c "`"$electron`" node_modules/vitest/vitest.mjs run --reporter=verbose $($files -join ' ') 2>&1" | Tee-Object -FilePath $log
           $code = $LASTEXITCODE
-          # Sonde et code de sortie écrits aussi dans le journal : extrait borné et artefact les gardent.
-          $traces = @(@($sondeNode) + @($sondeElectron) | Where-Object { $_ }) + "[recette] vitest (Node d'Electron, retraits en lecture seule) exit=$code"
+          Remove-Item Env:POS_TEST_REJEU_ELECTRON
+          $access = if ($env:PROJECT_OS_REQUIRE_ACCESS -eq '1') { 'exigé (PROJECT_OS_REQUIRE_ACCESS=1)' } else { 'NON exigé : composant non préparé, essais Access ignorés avec motif, rien de prouvé' }
+          # Sonde, lecteur Access et code de sortie écrits aussi dans le journal : extrait borné et artefact les gardent.
+          $traces = @(@($sondeNode) + @($sondeElectron) | Where-Object { $_ }) + "[recette] rejeu sous le Node d'Electron : lecteur Access $access" + "[recette] vitest (Node d'Electron, retraits en lecture seule) exit=$code"
           Add-Content -LiteralPath $log -Value $traces
           # Sonde rappelée en fin d'étape (le journal borné n'en garde que la fin).
           Write-Host $sondeNode; Write-Host $sondeElectron
+          Write-Host "[recette] rejeu sous le Node d'Electron : lecteur Access $access"
           Write-Host "[recette] vitest (Node d'Electron, retraits en lecture seule) exit=$code"
           exit $code
       - name: Failed tests (bounded extract)
@@ -226,6 +238,11 @@ jobs:
             $clean | Where-Object { $_ -match '^\s*([A-Za-z]*Error:|AssertionError|Error:|Expected:|Received:)' } | Select-Object -First 200
             Write-Host "=== probe and exit code ==="
             $clean | Where-Object { $_ -match '^\s*\[(sonde-rmsync|recette)\]' } | Select-Object -First 10
+            # Rejeu (reporter détaillé) : essais ignorés nommés avec leur motif ; jamais comptés comme une preuve.
+            if ($journaux[$etape] -eq 'vitest-electron-lecture-seule.log') {
+              Write-Host "=== skipped tests (never counted as proof) ==="
+              $clean | Where-Object { $_ -match '^\s*↓\s' } | Select-Object -First 40
+            }
             Write-Host "=== summary ==="
             $clean | Where-Object { $_ -match '^\s*(Test Files\s|Tests\s+\d)' } | Select-Object -Last 4
           }
