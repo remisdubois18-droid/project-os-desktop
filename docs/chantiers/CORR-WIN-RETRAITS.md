@@ -39,7 +39,7 @@ corrections B1 à M4 ne sont prouvées que sous Linux (imitation du `rmSync` d'E
 | M2, M4 | `backup/operation.ts`, `content-store/store.ts` | restes accumulés, temporaires comptés à tort | `removeTreeSync`, `unlinkSync`, comptage exact | `a02833aa` | idem |
 | B2 | `sync/station.ts` (`rmWithRetry`) | 2ᵉ réalignement refusé, jonction et 1ᵉʳ démarrage du point refusés (« antivirus ? »), gel 1,4 s | `removeTreeSync` ; reprises gardées pour les vrais verrous | `ed5a219e` | approuvé, 7 mineures |
 | Avertissements perdus | `imports/access.ts`, `imports/service.ts`, `documents/office-export.ts` | import refusé pour une raison fausse ; refus sans avertissement | avertissement hors de l'empreinte de l'aperçu, joint aux refus | `ed5a219e` (*) | approuvé, 6 mineures |
-| B3 | `sync-server/authority.ts` (état réduit) | jonction à portée partielle et réalignement impossibles | chantier `sync-timeout-v2` (même fichier) | en cours | — |
+| B3 | `sync-server/authority.ts` (état réduit) | jonction à portée partielle et réalignement impossibles | `removeWorkDirectory` sans lever ; état servi, reste consigné `[point]` | `2b12a76f` (chantier sync-timeout-v2, même fichier) | produit jugé sain ; essai allégé à l'intégration |
 
 (*) Traçabilité : les fichiers du chantier « avertissements perdus » (`office-export.ts`, `imports/access.ts`,
 `imports/service.ts`, `tests/integration/documents-xlsb-export-leftover.test.ts`,
