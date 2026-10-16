@@ -6,6 +6,8 @@
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { isoToday, launch, sandbox, shot } from './app';
+import { applyHostedDisplay, dragCardToColumn } from './helpers/kanban';
+import { tabUntilFocused } from './helpers/keyboard';
 
 test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   const s = sandbox();
@@ -14,6 +16,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
 
   // 1. Premier lancement : aucun espace, aucun serveur.
   let { app, page } = await launch(s);
+  await applyHostedDisplay(app);
   await expect(page.getByRole('heading', { name: 'Créer un espace de travail' })).toBeVisible();
   await shot(page, '01-accueil');
 
@@ -59,11 +62,10 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await expect(listRow).toContainText('Haute');
   await shot(page, '03-liste');
 
-  // 6. Vue Kanban : glisser l'action de « À faire » vers « En cours ».
+  // 6. Vue Kanban : glisser l'action de « À faire » vers « En cours » (souris réelle, voir helpers/kanban.ts).
   await page.getByRole('tab', { name: 'Kanban' }).click();
-  const card = page.locator('.kanban-card[data-item-ref="A-1"]');
   await expect(page.locator('.kanban-col[data-state="a_faire"]')).toContainText('Recenser les besoins');
-  await card.dragTo(page.locator('.kanban-col[data-state="en_cours"]'));
+  await dragCardToColumn(page, 'A-1', 'en_cours');
   await expect(page.locator('.kanban-col[data-state="en_cours"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
   await shot(page, '04-kanban');
 
@@ -111,6 +113,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
 
   // 11. Relance : l'espace est rouvert automatiquement avec ses données.
   ({ app, page } = await launch(s));
+  await applyHostedDisplay(app);
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
   await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
   await expect(page.getByText('Méthode simple · v1.3.0')).toBeVisible();
@@ -162,7 +165,8 @@ test('changer d’espace puis rouvrir depuis la liste des espaces récents ; ref
 
 test('méthode vierge : projet utilisable sans configuration (UC-04)', async () => {
   const s = sandbox();
-  const { app, page } = await launch(s);
+  let { app, page } = await launch(s);
+  await applyHostedDisplay(app);
   await page.getByLabel('Nom de l’espace').fill('Vierge');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Vierge'));
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
@@ -178,7 +182,73 @@ test('méthode vierge : projet utilisable sans configuration (UC-04)', async () 
   await page.getByRole('dialog').getByLabel('Titre').fill('Première action');
   await page.getByRole('dialog').getByRole('button', { name: 'Créer' }).click();
   await page.getByRole('tab', { name: 'Kanban' }).click();
-  await page.locator('.kanban-card[data-item-ref="A-1"]').dragTo(page.locator('.kanban-col[data-state="fait"]'));
+  await dragCardToColumn(page, 'A-1', 'fait');
   await expect(page.locator('.kanban-col[data-state="fait"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
+  await expect(page.locator('.kanban-col[data-state="a_faire"] .kanban-card')).toHaveCount(0);
+
+  // L'état est écrit par le noyau, pas seulement affiché : il survit à la fermeture complète et se lit dans la Liste.
+  await app.close();
+  ({ app, page } = await launch(s));
+  await applyHostedDisplay(app);
+  await page.getByRole('button', { name: 'Projet minimal' }).first().click();
+  await page.getByRole('tab', { name: 'Liste' }).click();
+  await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('Fait');
+  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await expect(page.locator('.kanban-col[data-state="fait"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
+  await app.close();
+});
+
+/**
+ * Alternative au glisser-déposer, qui n'est pas praticable au clavier (WCAG 2.2, critère 2.5.7 « mouvements de
+ * glissement ») : depuis le Kanban, la carte s'ouvre au clavier et la fiche propose un bouton par transition possible.
+ * Parcours entièrement à Tab, Entrée et Échap — aucun focus donné d'autorité, aucun glisser —, puis relance.
+ */
+test('Kanban : changer l’état d’une carte au clavier seul, sans glisser-déposer', async () => {
+  const s = sandbox();
+  let { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Clavier');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Clavier'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('radio', { name: /Méthode vierge/ }).check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill('Projet clavier');
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await expect(page.getByText('Méthode vierge · v1.0.0')).toBeVisible();
+  await page.getByRole('button', { name: '+ Action' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Titre').fill('Action au clavier');
+  await dialog.getByRole('button', { name: 'Créer' }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await expect(page.locator('.kanban-col[data-state="a_faire"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
+
+  // 1. La carte s'atteint à Tab (bouton natif de la carte) et s'ouvre à Entrée.
+  await tabUntilFocused(page, page.locator('.kanban-card[data-item-ref="A-1"] .kanban-card-open'));
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('A-1');
+
+  // 2. Le bouton de la transition « Fait » s'atteint à Tab dans la fiche et s'active à Entrée.
+  const toDone = dialog.locator('aside[aria-label="Statut et historique"]').getByRole('button', { name: 'Fait', exact: true });
+  await tabUntilFocused(page, toDone);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status').filter({ hasText: 'A-1 : Fait' })).toBeVisible();
+  await expect(dialog.locator('[data-state="fait"]')).toBeVisible();
+
+  // 3. Échap ferme la fiche : la carte a changé de colonne.
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('.kanban-col[data-state="fait"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
+  await expect(page.locator('.kanban-col[data-state="a_faire"] .kanban-card')).toHaveCount(0);
+
+  // 4. Persistance : après fermeture complète et relance, état et historique sont conservés.
+  await app.close();
+  ({ app, page } = await launch(s));
+  await page.getByRole('button', { name: 'Projet clavier' }).first().click();
+  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await expect(page.locator('.kanban-col[data-state="fait"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
+  await page.getByRole('tab', { name: 'Historique' }).click();
+  await expect(page.locator('.project-history')).toContainText('À faire → Fait');
   await app.close();
 });

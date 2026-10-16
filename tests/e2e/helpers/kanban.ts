@@ -1,0 +1,197 @@
+/**
+ * Glisser-déposer d'une carte du Kanban piloté comme le ferait une personne : souris réelle, glisser HTML5 natif
+ * de Chromium (`dragstart`, `dragover`, `drop`), sans événement simulé.
+ *
+ * Pourquoi ne pas appeler `locator.dragTo` : Playwright appuie sur le bouton, puis fait défiler la cible dans la
+ * zone visible, *puis* déplace la souris. Quand la fenêtre est courte (écran hébergé de 1024×768 : la colonne cible
+ * déborde du bas de la fenêtre), ce défilement se produit entre l'appui et le premier mouvement ; pour lancer le
+ * glissement, Chromium refait le test de collision à la position d'appui, dans la mise en page défilée : il tombe
+ * dans la colonne, sous la carte, et ne lance aucun glissement (ni `dragstart`, ni dépôt). Marge de la carte : la
+ * moitié de sa hauteur (le pointeur est à son centre) ; une carte plus courte a moins de marge. Le même parcours
+ * réussit dans une fenêtre haute (xvfb 1440×900) : la mise en page n'y bouge pas. Reproduit sous Linux : avec
+ * `POS_E2E_WINDOW=1024x700` (voir `applyHostedDisplay`), `dragTo` échoue comme sous Windows ; ce module y réussit.
+ *
+ * Ici, les deux points (carte, dépôt) sont calculés **avant** d'appuyer, vérifiés atteignables par la souris
+ * (`elementFromPoint` : fenêtre, rognage du tableau, notification qui masquerait la cible) et tenus à distance des bords
+ * (zone de défilement automatique de Chromium et du tableau) ; rien ne défile entre l'appui et le dépôt. Le glissement
+ * est ensuite parcouru en plusieurs pas, comme une main. Un échec dit où il s'est arrêté (fenêtre, points, événements vus).
+ *
+ * Le test garde la charge de vérifier le résultat (carte dans la colonne, notification de refus, persistance) :
+ * ce module garantit seulement que la carte a été lâchée sur la colonne visée.
+ */
+import { test, type ElectronApplication, type Page } from '@playwright/test';
+
+/** Types du navigateur décrits ici : les tests sont compilés sans la bibliothèque DOM. */
+interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+interface El {
+  contains(other: unknown): boolean;
+  closest(selector: string): El | null;
+  getBoundingClientRect(): Box;
+  dataset: Record<string, string | undefined>;
+  scrollWidth: number;
+  clientWidth: number;
+}
+interface Doc {
+  querySelector(selector: string): El | null;
+  elementFromPoint(x: number, y: number): El | null;
+  addEventListener(type: string, listener: (e: { target: unknown }) => void, capture: boolean): void;
+}
+interface Win {
+  document: Doc;
+  innerWidth: number;
+  innerHeight: number;
+  __posDnd?: Seen;
+}
+
+interface Point {
+  x: number;
+  y: number;
+}
+/** Événements de glisser-déposer vus par la page depuis l'armement (`dragstart`, colonnes ayant reçu un `drop`). */
+interface Seen {
+  dragstart: number;
+  drops: string[];
+}
+interface Layout {
+  win: { w: number; h: number };
+  card: Point | null;
+  target: Point | null;
+}
+
+/** Zone de défilement automatique des bords pendant un glisser : le pointeur reste en deçà (px). */
+const EDGE = 48;
+
+/**
+ * Écran hébergé simulé : `POS_E2E_WINDOW=1024x700` fixe la taille utile (zone de la page, en px) de la fenêtre
+ * principale ; sans cette variable, ne fait rien. À appeler après chaque `launch`.
+ */
+export async function applyHostedDisplay(app: ElectronApplication): Promise<void> {
+  const m = /^(\d{3,5})x(\d{3,5})$/.exec(process.env.POS_E2E_WINDOW ?? '');
+  if (!m) return;
+  await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]?.setContentSize(size.w, size.h), { w: Number(m[1]), h: Number(m[2]) });
+}
+
+/** Arme l'enregistreur d'événements de la page et le remet à zéro. */
+async function arm(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const w = globalThis as unknown as Win;
+    if (w.__posDnd) {
+      w.__posDnd.dragstart = 0;
+      w.__posDnd.drops = [];
+      return;
+    }
+    const seen: Seen = { dragstart: 0, drops: [] };
+    w.__posDnd = seen;
+    w.document.addEventListener('dragstart', () => void seen.dragstart++, true);
+    w.document.addEventListener('drop', (e) => void seen.drops.push((e.target as El).closest('.kanban-col')?.dataset.state ?? '?'), true);
+  });
+}
+
+const seenBy = (page: Page): Promise<Seen> => page.evaluate(() => ({ ...(globalThis as unknown as Win).__posDnd! }));
+
+/**
+ * Points d'appui (carte) et de dépôt (colonne), ou `null` quand le point n'est pas atteignable par la souris :
+ * hors fenêtre, rogné par le tableau, masqué par un autre élément (notification, dialogue) ou trop près d'un bord.
+ */
+function layout(page: Page, ref: string, state: string): Promise<Layout> {
+  return page.evaluate(
+    ({ ref, state, edge }) => {
+      const w = globalThis as unknown as Win;
+      const d = w.document;
+      const card = d.querySelector(`.kanban-card[data-item-ref="${ref}"]`);
+      const col = d.querySelector(`.kanban-col[data-state="${state}"]`);
+      const board = col?.closest('.kanban') ?? null;
+      const win = { w: w.innerWidth, h: w.innerHeight };
+      if (!card || !col || !board) return { win, card: null, target: null };
+      const mid = (lo: number, hi: number) => (hi > lo ? (lo + hi) / 2 : null);
+      const reach = (el: El, x: number | null, y: number | null): Point | null => {
+        if (x === null || y === null) return null;
+        const hit = d.elementFromPoint(x, y);
+        return hit && el.contains(hit) ? { x: Math.round(x), y: Math.round(y) } : null;
+      };
+      const c = card.getBoundingClientRect();
+      const t = col.getBoundingClientRect();
+      const b = board.getBoundingClientRect();
+      // Tableau plus large que la fenêtre : l'application le fait défiler près de ses bords pendant un glisser
+      // (KanbanView `autoScroll`, demande B-6) ; le point de dépôt reste hors de cette zone, sinon la mise en page
+      // bougerait sous le pointeur.
+      const inset = board.scrollWidth > board.clientWidth ? Math.min(96, (b.right - b.left) / 4) + 4 : 0;
+      const cardX = mid(Math.max(c.left, b.left + inset), Math.min(c.right, b.right - inset, win.w - edge));
+      const cardY = mid(Math.max(c.top, edge), Math.min(c.bottom, win.h - edge));
+      // Dépôt dans le haut de la colonne (en-tête et premières cartes), la partie la plus souvent visible.
+      const lo = Math.max(t.top + 24, edge);
+      const hi = Math.min(t.bottom - 16, win.h - edge);
+      const targetY = hi > lo ? Math.min(Math.max(t.top + 60, lo), hi) : null;
+      const targetX = mid(Math.max(t.left, b.left + inset), Math.min(t.right, b.right - inset, win.w - edge));
+      return { win, card: reach(card, cardX, cardY), target: reach(col, targetX, targetY) };
+    },
+    { ref, state, edge: EDGE },
+  );
+}
+
+const describe = (l: Layout): string =>
+  `fenêtre ${l.win.w}×${l.win.h} px, carte ${l.card ? `atteignable en (${l.card.x}, ${l.card.y})` : 'non atteignable'}, ` +
+  `colonne cible ${l.target ? `atteignable en (${l.target.x}, ${l.target.y})` : 'non atteignable'}`;
+
+/** Attend deux relevés identiques et atteignables (mise en page stable, notification éventuelle disparue). */
+async function settled(page: Page, ref: string, state: string): Promise<{ card: Point; target: Point; text: string }> {
+  const deadline = Date.now() + 10_000;
+  let previous = '';
+  let last: Layout = await layout(page, ref, state);
+  for (;;) {
+    const key = JSON.stringify(last);
+    if (last.card && last.target && key === previous) return { card: last.card, target: last.target, text: describe(last) };
+    if (Date.now() > deadline) {
+      throw new Error(
+        `Glisser-déposer de ${ref} vers « ${state} » impossible avant l'appui : ${describe(last)}. ` +
+          'Si la colonne et la carte ne tiennent pas ensemble dans la fenêtre, utiliser le défilement automatique (kanban-scroll.spec.ts).',
+      );
+    }
+    previous = key;
+    await page.waitForTimeout(100);
+    last = await layout(page, ref, state);
+  }
+}
+
+/**
+ * Glisse la carte `ref` jusqu'à la colonne `state` à la souris. Échoue si Chromium ne lance pas le glissement ou si
+ * le dépôt n'atteint pas la colonne ; une seconde tentative est faite (et signalée dans le rapport) quand aucun
+ * `dragstart` n'a été vu, rien n'ayant alors été déplacé. Un glissement lancé dont le dépôt échoue n'est jamais rejoué.
+ */
+export async function dragCardToColumn(page: Page, ref: string, state: string): Promise<void> {
+  // La carte et la colonne sont amenées dans la fenêtre *avant* l'appui (jamais de défilement pendant le glissement).
+  await page.locator(`.kanban-col[data-state="${state}"]`).scrollIntoViewIfNeeded();
+  await page.locator(`.kanban-card[data-item-ref="${ref}"]`).scrollIntoViewIfNeeded();
+  let report = '';
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    await arm(page);
+    const where = await settled(page, ref, state);
+    const distance = Math.hypot(where.target.x - where.card.x, where.target.y - where.card.y);
+    await page.mouse.move(where.card.x, where.card.y);
+    await page.mouse.down();
+    try {
+      await page.mouse.move(where.target.x, where.target.y, { steps: Math.min(30, Math.max(6, Math.ceil(distance / 24))) });
+    } finally {
+      await page.mouse.up();
+    }
+    const seen = await seenBy(page);
+    console.log(`[e2e] glisser ${ref} → « ${state} » : ${where.text}`);
+    if (seen.dragstart > 0) {
+      if (!seen.drops.includes(state)) {
+        throw new Error(`Glisser-déposer de ${ref} vers « ${state} » : le glissement a démarré mais le dépôt n'a pas atteint la colonne (dépôts vus : ${seen.drops.join(', ') || 'aucun'} ; ${where.text}).`);
+      }
+      if (attempt > 1) {
+        test.info().annotations.push({ type: 'dnd-seconde-tentative', description: report });
+        console.warn(`[e2e] ${report}`);
+      }
+      return;
+    }
+    report = `Glissement de ${ref} vers « ${state} » : aucun dragstart à la tentative ${attempt} (${where.text}).`;
+  }
+  throw new Error(`${report} Chromium n'a pas lancé le glissement HTML5 de la carte, deux fois de suite.`);
+}
