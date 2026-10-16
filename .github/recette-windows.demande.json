@@ -1,5 +1,6 @@
 {
   "cost_authorized": true,
   "scope": "tout",
-  "note": "Passer cost_authorized à true dans un commit de la branche de travail lance la recette Windows facturable. Accord du propriétaire du 2026-10-15 : « go pour les github actions »."
+  "note": "Passer cost_authorized à true dans un commit de la branche de travail lance la recette Windows facturable. Accord du propriétaire du 2026-10-15 : « go pour les github actions ».",
+  "demande": "2026-10-16 : recette intermédiaire après intégration du lot windows-followups (ACL, retraits en lecture seule, empreintes, profil lent, composants, notes)."
 }
