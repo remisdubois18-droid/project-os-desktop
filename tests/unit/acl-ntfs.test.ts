@@ -14,11 +14,12 @@
  * indépendante de celle du produit. L'exigence reste stricte : exactement le compte courant et SYSTEM.
  *
  * Les essais « flux simulé » rejouent, sous POSIX, la séquence d'appels d'`icacls` du produit contre un faux
- * poste : ils prouvent la logique (relecture, retrait, échec dit, marqueur v:1 relu), jamais le comportement de
- * Windows — c'est le rôle des essais sous Windows réel, au-dessus.
+ * poste : ils prouvent la logique (relecture, retrait, échec dit, marqueur v:1 relu et jamais v:2 sans relecture,
+ * cause d'`icacls` écrite en page OEM 850 décodée), jamais le comportement de Windows — c'est le rôle des essais
+ * sous Windows réel, au-dessus. La page de codes réellement écrite par `icacls` n'y est pas éprouvée.
  *
  * Sous Windows, une sonde (pose d'`icacls` en deux temps sur un dossier neuf, SDDL du parent, propriétaire) est
- * imprimée à chaque passage (`[acl-ntfs:sonde]`) et jointe au message de tout statut autre que `applied` ; les
+ * imprimée par un essai dédié (`[acl-ntfs:sonde]`, visible avec le rapporteur par défaut de Vitest) et jointe au message de tout statut autre que `applied` ; les
  * principaux que le produit a dû retirer sont imprimés (`[acl-ntfs:retraits]`) : de quoi établir l'origine de
  * l'attribution Administrateurs observée sur le poste hébergé, même quand le produit l'a corrigée.
  */
@@ -36,6 +37,7 @@ import {
   aclStatusMessage,
   aclSupportedFileSystem,
   currentUserSid,
+  decodeToolOutput,
   foreignTrustees,
   hardenDirectory,
   hardenFile,
@@ -46,6 +48,7 @@ import {
   parseDacl,
   parseWhoamiUserSid,
   readAclMarker,
+  stationAclNotices,
   trusteeLabel,
   trusteeSid,
   volumeDriveLetter,
@@ -54,11 +57,15 @@ import {
 } from '../../src/backend/util/acl';
 import { systemFailure } from '../../src/backend/workspace/fs-failure';
 
-/** Faux poste des essais « flux simulé » : quand `spawn` est posé, il remplace `spawnSync` (sinon, le vrai). */
+/**
+ * Faux poste des essais « flux simulé » : quand `spawn` est posé, il remplace `spawnSync` (sinon, le vrai). Les sorties
+ * sont rendues comme Node les rend : décodées selon l'option `encoding` de l'appelant (octets invalides compris : un
+ * `Buffer` de la page OEM lu en `utf8` donne des caractères de remplacement), en `Buffer` sans elle.
+ */
 interface FakeSpawnResult {
   status: number | null;
-  stdout: string;
-  stderr: string;
+  stdout: string | Buffer;
+  stderr: string | Buffer;
   error?: Error;
 }
 const sim = vi.hoisted(() => ({ spawn: null as null | ((cmd: string, args: string[]) => FakeSpawnResult) }));
@@ -66,10 +73,32 @@ vi.mock('node:child_process', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:child_process')>();
   return {
     ...actual,
-    spawnSync: (cmd: string, args?: readonly string[], opts?: unknown) =>
-      sim.spawn ? sim.spawn(cmd, [...(args ?? [])]) : actual.spawnSync(cmd, args as string[], opts as never),
+    spawnSync: (cmd: string, args?: readonly string[], opts?: unknown) => {
+      if (!sim.spawn) return actual.spawnSync(cmd, args as string[], opts as never);
+      const r = sim.spawn(cmd, [...(args ?? [])]);
+      const encoding = (opts as { encoding?: BufferEncoding | 'buffer' } | undefined)?.encoding;
+      const asNode = (v: string | Buffer) =>
+        encoding && encoding !== 'buffer' ? (Buffer.isBuffer(v) ? v.toString(encoding) : v) : Buffer.isBuffer(v) ? v : Buffer.from(v, 'utf8');
+      return { ...r, stdout: asNode(r.stdout), stderr: asNode(r.stderr) };
+    },
   };
 });
+
+/**
+ * Octets de la page OEM 850 (poste français) pour les quelques lettres accentuées des messages d'`icacls` simulés :
+ * table propre à l'essai, indépendante de celle du produit (valeurs de la page 850 publiée par Microsoft).
+ */
+const CP850_TEST: Record<string, number> = { 'à': 0x85, 'ç': 0x87, 'é': 0x82, 'è': 0x8a, 'ê': 0x88, 'É': 0x90 };
+function cp850(text: string): Buffer {
+  return Buffer.from(
+    [...text].map((c) => {
+      if (c.charCodeAt(0) < 0x80) return c.charCodeAt(0);
+      const b = CP850_TEST[c];
+      if (b === undefined) throw new Error(`caractère absent de la table d’essai cp850 : ${c}`);
+      return b;
+    }),
+  );
+}
 
 const WIN = process.platform === 'win32';
 
@@ -513,6 +542,13 @@ describe('acl.ts — décisions pures (toute plateforme)', () => {
     expect(aclJournalAction({ kind: 'failed', reason: 'x', repeat: true })).toBeNull();
   });
 
+  it('aclJournalAction : un échec déjà dit mais qui a retiré un accès à ce passage est journalisé quand même (retrait jamais tu)', () => {
+    // Attribution rajoutée entre deux ouvertures, reliquat non désignable toujours là : l'échec est répété, le retrait est neuf.
+    expect(aclJournalAction({ kind: 'failed', reason: 'x', repeat: true, removed: ['BA'] })).toBe('security.acl.failed');
+    expect(aclJournalAction({ kind: 'failed', reason: 'x', repeat: true, removed: [] })).toBeNull();
+    expect(aclJournalAction({ kind: 'unavailable', reason: 'x', repeat: true })).toBeNull();
+  });
+
   it('aclStatusMessage : le repli hors NTFS est dit honnêtement', () => {
     expect(aclStatusMessage('x', { kind: 'unsupported', fileSystem: 'exFAT' })).toContain('exFAT');
     expect(aclStatusMessage('x', { kind: 'unsupported', fileSystem: 'exFAT' })).toContain('emplacement');
@@ -527,6 +563,72 @@ describe('acl.ts — décisions pures (toute plateforme)', () => {
     const failed = aclStatusMessage('C:\\espace', { kind: 'failed', reason: 'l’accès reste ouvert à Admins du domaine (DA)', removed: ['BU'] });
     expect(failed).toContain('a échoué');
     expect(failed).toContain('Accès retiré à : Utilisateurs (BU).');
+  });
+
+  it('aclStatusMessage : pose dont la DACL n’a pas pu être relue — dite comme telle, jamais « durcis » affirmé sans réserve', () => {
+    const message = aclStatusMessage('x', { kind: 'applied', unverified: true });
+    expect(message).toContain('n’a pas pu être relue');
+    expect(message).not.toContain('Droits NTFS durcis');
+    expect(aclJournalAction({ kind: 'applied', unverified: true })).toBe('security.acl.hardened');
+  });
+
+  it('decodeToolOutput : UTF-8 valide lu tel quel ; page OEM du poste (850, 858, 437) décodée ; jamais de caractère de remplacement', () => {
+    const fr = 'C:\\espace: Accès refusé.';
+    // Octets UTF-8 (poste réglé en UTF-8, ou sortie ASCII) : rendus tels quels, quelle que soit la page annoncée.
+    expect(decodeToolOutput(Buffer.from(fr, 'utf8'), 850)).toBe(fr);
+    expect(decodeToolOutput(Buffer.from('Successfully processed 0 files', 'utf8'), null)).toBe('Successfully processed 0 files');
+    // Page OEM d'un poste français (850) : « Accès refusé. » s'y écrit 0x8A et 0x82, octets invalides en UTF-8.
+    const oem = cp850(fr);
+    expect(oem.toString('utf8')).toContain('\uFFFD'); // ce que rendait l'ancien décodage
+    expect(decodeToolOutput(oem, 850)).toBe(fr);
+    expect(decodeToolOutput(oem, 858)).toBe(fr);
+    expect(decodeToolOutput(oem, 437)).toBe(fr); // mêmes octets pour è et é dans la page 437
+    const summary = 'Traitement réussi de 0 fichiers ; échec du traitement de 1 fichiers';
+    expect(decodeToolOutput(cp850(summary), 850)).toBe(summary);
+    // Page ANSI (1252), par le décodeur WHATWG.
+    expect(decodeToolOutput(Buffer.from([0x41, 0x63, 0x63, 0xe8, 0x73]), 1252)).toBe('Accès');
+    // Aucun octet d'une page à table (437, 850, 858) ne donne un caractère de remplacement.
+    const all = Buffer.from(Array.from({ length: 256 }, (_, i) => i));
+    for (const cp of [437, 850, 858]) {
+      const text = decodeToolOutput(all, cp);
+      expect(text, String(cp)).not.toBeNull();
+      expect(text!, String(cp)).not.toContain('\uFFFD');
+      expect([...text!], String(cp)).toHaveLength(256);
+    }
+    expect(decodeToolOutput(all, 858)!.charAt(0xd5)).toBe('€');
+    expect(decodeToolOutput(all, 850)!.charAt(0xd5)).toBe('ı');
+  });
+
+  it('decodeToolOutput : page indéterminée, inconnue, ou octets invalides pour la page → null (rien plutôt qu’un caractère de remplacement)', () => {
+    const oem = cp850('Accès refusé.');
+    expect(decodeToolOutput(oem, null)).toBeNull();
+    expect(decodeToolOutput(oem, 1234)).toBeNull();
+    // Shift_JIS : 0x82 ouvre un caractère sur deux octets, tronqué ici.
+    expect(decodeToolOutput(Buffer.from([0x41, 0x82]), 932)).toBeNull();
+    expect(decodeToolOutput(Buffer.alloc(0), null)).toBe('');
+  });
+
+  it('stationAclNotices : console du poste pour toute anomalie et tout retrait (chemin cité) ; bannière pour les anomalies seulement', () => {
+    const settings = 'C:\\Users\\x\\AppData\\Roaming\\Project OS';
+    const vault = 'D:\\coffres\\poste.posvault';
+    // Posé et relu sans retrait, ou déjà durci : rien à dire.
+    expect(stationAclNotices([{ path: settings, kind: 'applied' }, { path: vault, kind: 'skipped' }])).toEqual({ console: [], warnings: [] });
+    // Retrait sur le dossier des réglages : ligne `[securite]` sur la console (le poste n'a pas de journal), pas de bannière.
+    const removal = stationAclNotices([{ path: settings, kind: 'applied', removed: ['BA'] }]);
+    expect(removal.warnings).toEqual([]);
+    expect(removal.console).toHaveLength(1);
+    expect(removal.console[0]).toMatch(/^\[securite\] /);
+    expect(removal.console[0]).toContain(settings);
+    expect(removal.console[0]).toContain('Accès retiré à : Administrateurs (BA).');
+    // DACL non relue : dite sur la console.
+    expect(stationAclNotices([{ path: settings, kind: 'applied', unverified: true }]).console[0]).toContain('n’a pas pu être relue');
+    // Échec (avec retrait partiel) : console et bannière, comme avant.
+    const failed = stationAclNotices([{ path: vault, kind: 'failed', reason: 'refus', removed: ['BU'] }]);
+    expect(failed.warnings).toHaveLength(1);
+    expect(failed.warnings[0]).toContain('a échoué');
+    expect(failed.warnings[0]).toContain('Accès retiré à : Utilisateurs (BU).');
+    expect(failed.console).toEqual([`[securite] ${failed.warnings[0]!}`]);
+    expect(stationAclNotices([{ path: vault, kind: 'unsupported', fileSystem: 'exFAT' }]).warnings).toHaveLength(1);
   });
 
   it('trusteeLabel : alias universels et relatifs traduits, SID connu nommé, SID inconnu cité tel quel', () => {
@@ -679,10 +781,18 @@ describe.skipIf(WIN)('acl.ts — flux de relecture de la DACL, poste Windows sim
     /** SID dont le retrait est refusé par le faux `icacls` (code 5, « Accès refusé. »). */
     removeDenied: string[];
     saveWorks: boolean;
+    /**
+     * Sortie des messages d'`icacls` : UTF-8, ou page OEM 850 comme un outil Windows redirigé sur un poste français.
+     * `chcp` : réponse de `chcp.com` (page de la console d'un outil lancé caché), `null` = outil en échec.
+     */
+    output: 'utf8' | 'cp850';
+    chcp: string | null;
     /** DACL courante du faux dossier, principaux en alias SDDL. */
     dacl: string[];
     /** Héritage bloqué (`D:PAI`) ou non (`D:AI`) dans la SDDL relue. */
     protectedDacl: boolean;
+    /** `/inheritance:r` bloque réellement l'héritage (faux : poste où la pose ne prend pas, DACL relue non conforme). */
+    inheritanceSticks: boolean;
     calls: string[][];
   }
   const fake = (over: Partial<Fake> = {}): Fake => {
@@ -693,33 +803,39 @@ describe.skipIf(WIN)('acl.ts — flux de relecture de la DACL, poste Windows sim
       removeWorks: true,
       removeDenied: [],
       saveWorks: true,
+      output: 'utf8',
+      chcp: 'Page de codes active : 850\r\n',
       dacl: ['SY', 'BA', 'LA'],
       protectedDacl: false,
+      inheritanceSticks: true,
       calls: [],
       ...over,
     };
     sim.spawn = (cmd, args) => {
-      const ok = (stdout = ''): FakeSpawnResult => ({ status: 0, stdout, stderr: '' });
+      /** Message d'icacls dans le codage de sortie du faux poste. */
+      const text = (s: string) => (f.output === 'cp850' ? cp850(s) : s);
+      const ok = (stdout = ''): FakeSpawnResult => ({ status: 0, stdout: text(stdout), stderr: '' });
       const tool = basename(cmd).toLowerCase();
       if (tool.startsWith('whoami')) return ok(`\r\nINFORMATIONS SUR L'UTILISATEUR\r\n\r\nNom d'utilisateur SID\r\n======= =====\r\nposte\\essai ${f.userSid}\r\n`);
       if (tool.startsWith('powershell')) return ok('NTFS');
+      if (tool.startsWith('chcp')) return f.chcp === null ? { status: 1, stdout: '', stderr: '' } : ok(f.chcp);
       if (!tool.startsWith('icacls')) return { status: 1, stdout: '', stderr: `outil inattendu : ${cmd}` };
       f.calls.push(args);
       const op = args[1] ?? '';
       if (op === '/inheritance:r') {
         f.dacl = [f.userToken, 'SY', ...f.survivors];
-        f.protectedDacl = true;
+        f.protectedDacl = f.inheritanceSticks;
         return ok('Traitement réussi de 1 fichiers');
       }
       if (op === '/save') {
-        if (!f.saveWorks) return { status: 1, stdout: '', stderr: 'lecture refusée' };
+        if (!f.saveWorks) return { status: 1, stdout: '', stderr: text('lecture refusée') };
         const sddl = `D:${f.protectedDacl ? 'P' : ''}AI${f.dacl.map((t) => `(A;OICI;FA;;;${t})`).join('')}`;
         writeFileSync(args[2]!, `\uFEFF${basename(args[0]!)}\r\n${sddl}\r\n\r\n`, 'utf16le');
         return ok();
       }
       if (op === '/remove') {
         const sid = (args[2] ?? '').replace(/^\*/, '');
-        if (f.removeDenied.includes(sid)) return { status: 5, stdout: '', stderr: `${args[0]!}: Accès refusé.\r\nTraitement réussi de 0 fichiers ; échec du traitement de 1 fichiers` };
+        if (f.removeDenied.includes(sid)) return { status: 5, stdout: '', stderr: text(`${args[0]!}: Accès refusé.\r\nTraitement réussi de 0 fichiers ; échec du traitement de 1 fichiers`) };
         if (f.removeWorks) f.dacl = f.dacl.filter((t) => FAKE_ALIAS_SIDS[t] !== sid && t !== sid);
         return ok('Traitement réussi de 1 fichiers');
       }
@@ -772,6 +888,8 @@ describe.skipIf(WIN)('acl.ts — flux de relecture de la DACL, poste Windows sim
     expect(removals(f)).toEqual([]);
     expect(f.dacl).toEqual([STANDARD_SID, 'SY']);
     expect(ops(f)).toEqual(['/inheritance:r', '/save']);
+    // DACL relue et trouvée conforme : marqueur de la version courante.
+    expect(acl.readAclMarker(dir)).toMatchObject({ v: 2, sid: STANDARD_SID, directory: dir });
   });
 
   it('plusieurs principaux étrangers (Administrateurs, Utilisateurs, Tout le monde) : chacun retiré, compte courant et SYSTEM jamais touchés', async () => {
@@ -816,6 +934,8 @@ describe.skipIf(WIN)('acl.ts — flux de relecture de la DACL, poste Windows sim
     if (status.kind === 'failed') expect(status.reason).toContain('Admins du domaine (DA)');
     expect(removals(f)).toEqual([]);
     expect(acl.readAclMarker(dir)).toBeNull();
+    // Aucun `/remove` lancé : la DACL n'a pas pu changer, pas de seconde relecture (appel inutile à chaque ouverture).
+    expect(ops(f)).toEqual(['/inheritance:r', '/save']);
   });
 
   it('alias sans SID AVANT un principal désignable : tout ce qui est désignable est retiré d’abord, puis l’échec porte sur le seul reliquat', async () => {
@@ -847,6 +967,53 @@ describe.skipIf(WIN)('acl.ts — flux de relecture de la DACL, poste Windows sim
     expect(status.removed).toEqual(['BU']);
     expect(status.reason).toContain('Administrateurs (BA)');
     expect(status.reason).toContain('Accès refusé');
+    // Des retraits ont été lancés : la seconde relecture a lieu, elle fait foi.
+    expect(ops(f)).toEqual(['/inheritance:r', '/save', '/remove', '/remove', '/save']);
+  });
+
+  it('refus d’icacls écrit dans la page OEM du poste (850, poste français) : cause citée en clair, sans caractère de remplacement', async () => {
+    const f = fake({ survivors: ['BA'], removeDenied: ['S-1-5-32-544'], output: 'cp850' });
+    const dir = tmp('sim-oem');
+    const acl = await freshAcl();
+    const status = asWindows(() => acl.hardenDirectory(dir));
+    expect(status.kind).toBe('failed');
+    if (status.kind !== 'failed') return;
+    expect(status.reason).toContain(`(icacls : ${dir}: Accès refusé. | Traitement réussi de 0 fichiers ; échec du traitement de 1 fichiers)`);
+    expect(status.reason).not.toContain('\uFFFD');
+    expect(acl.aclStatusMessage(dir, status)).not.toContain('\uFFFD');
+    expect(removals(f)).toEqual(['*S-1-5-32-544']);
+  });
+
+  it('refus d’icacls dans une page de codes inconnue ou indéterminable : code de retour seul, jamais de caractère de remplacement', async () => {
+    for (const chcp of ['Page de codes active : 1234\r\n', null]) {
+      fake({ survivors: ['BA'], removeDenied: ['S-1-5-32-544'], output: 'cp850', chcp });
+      const dir = tmp('sim-oem-inconnue');
+      const acl = await freshAcl();
+      const status = asWindows(() => acl.hardenDirectory(dir));
+      expect(status.kind).toBe('failed');
+      if (status.kind !== 'failed') return;
+      expect(status.reason, String(chcp)).toContain('(icacls a retourné le code 5)');
+      expect(status.reason, String(chcp)).not.toContain('\uFFFD');
+    }
+  });
+
+  it('échec répété dans le processus (reliquat non désignable), attribution rajoutée entre deux passages : le nouveau retrait est journalisé', async () => {
+    const f = fake({ survivors: ['DA'] });
+    const dir = tmp('sim-repete');
+    const acl = await freshAcl();
+    const first = asWindows(() => acl.hardenDirectory(dir));
+    expect(first).toMatchObject({ kind: 'failed', repeat: false });
+    expect(acl.aclJournalAction(first)).toBe('security.acl.failed');
+    // Même échec redit : muet (déjà journalisé).
+    const second = asWindows(() => acl.hardenDirectory(dir));
+    expect(second).toMatchObject({ kind: 'failed', repeat: true });
+    expect(acl.aclJournalAction(second)).toBeNull();
+    // Administrateurs rajouté entre deux ouvertures : retiré à ce passage, l'échec (DA) est répété mais le retrait est neuf.
+    f.survivors = ['DA', 'BA'];
+    const third = asWindows(() => acl.hardenDirectory(dir));
+    expect(third).toMatchObject({ kind: 'failed', repeat: true, removed: ['BA'] });
+    expect(acl.aclJournalAction(third)).toBe('security.acl.failed');
+    expect(acl.aclStatusMessage(dir, third)).toContain('Accès retiré à : Administrateurs (BA).');
   });
 
   it('compte de DOMAINE de RID 500 (SID littéral) : l’administrateur local LA est étranger, jamais pris pour le compte courant', async () => {
@@ -858,14 +1025,64 @@ describe.skipIf(WIN)('acl.ts — flux de relecture de la DACL, poste Windows sim
     expect(status).toMatchObject({ kind: 'failed' });
     if (status.kind === 'failed') expect(status.reason).toContain('Administrateur local du poste (LA)');
     expect(removals(f)).toEqual([]);
+    expect(ops(f)).toEqual(['/inheritance:r', '/save']);
   });
 
-  it('relecture impossible : la pose reste annoncée telle quelle, aucun échec inventé, aucun retrait', async () => {
-    const f = fake({ survivors: ['BA'], saveWorks: false });
+  it('relecture impossible : pose dite non relue (aucun échec inventé, aucun retrait), marqueur v:1 — relue au prochain accès', async () => {
+    const f = fake({ saveWorks: false });
     const dir = tmp('sim-illisible');
     const acl = await freshAcl();
-    expect(asWindows(() => acl.hardenDirectory(dir))).toEqual({ kind: 'applied' });
+    const status = asWindows(() => acl.hardenDirectory(dir));
+    expect(status).toEqual({ kind: 'applied', unverified: true });
+    expect(acl.aclJournalAction(status)).toBe('security.acl.hardened');
+    expect(acl.aclStatusMessage(dir, status)).toContain('n’a pas pu être relue');
     expect(removals(f)).toEqual([]);
+    // Jamais un marqueur v:2 sans relecture : v:1 (« pose faite, DACL non relue »).
+    expect(acl.readAclMarker(dir)).toMatchObject({ v: 1, sid: STANDARD_SID, directory: dir });
+    // Relecture possible au passage suivant : une seule relecture, conforme → v:2, sans nouvelle pose.
+    f.saveWorks = true;
+    f.calls.length = 0;
+    expect(asWindows(() => acl.hardenDirectory(dir))).toEqual({ kind: 'skipped' });
+    expect(ops(f)).toEqual(['/save']);
+    expect(acl.readAclMarker(dir)?.v).toBe(2);
+  });
+
+  it('marqueur v:1, Administrateurs resté et relecture en échec ponctuel : pas de v:2 non vérifié — Administrateurs retiré au passage suivant (relecture acl-suite)', async () => {
+    const f = fake({ userSid: RUNNER_SID, userToken: 'LA', dacl: ['SY', 'BA', 'LA'], protectedDacl: true, survivors: ['BA'], saveWorks: false });
+    const dir = tmp('sim-v1-ponctuel');
+    writeMarkerV1(dir, RUNNER_SID);
+    const acl = await freshAcl();
+    // Relecture impossible : pose refaite, rien d'inventé, mais la revérification n'est pas consommée.
+    expect(asWindows(() => acl.hardenDirectory(dir))).toEqual({ kind: 'applied', unverified: true });
+    expect(f.dacl).toContain('BA');
+    expect(acl.readAclMarker(dir)?.v).toBe(1);
+    // Passage suivant, relecture rétablie : Administrateurs trouvé, retiré, tracé ; v:2 seulement maintenant.
+    f.saveWorks = true;
+    f.calls.length = 0;
+    const status = asWindows(() => acl.hardenDirectory(dir));
+    expect(status).toEqual({ kind: 'applied', removed: ['BA'] });
+    expect(ops(f)).toEqual(['/save', '/inheritance:r', '/save', '/remove', '/save']);
+    expect(f.dacl).toEqual(['LA', 'SY']);
+    expect(acl.readAclMarker(dir)).toMatchObject({ v: 2, sid: RUNNER_SID });
+  });
+
+  it('retraits faits mais seconde relecture impossible : retrait tracé, pose dite non relue, marqueur v:1', async () => {
+    const f = fake({ survivors: ['BA'] });
+    // Relecture possible une fois (avant le retrait), puis plus : la confirmation manque.
+    let saves = 0;
+    const base = sim.spawn!;
+    sim.spawn = (cmd, args) => {
+      if (args[1] === '/save' && ++saves > 1) {
+        f.calls.push(args);
+        return { status: 1, stdout: '', stderr: 'lecture refusée' };
+      }
+      return base(cmd, args);
+    };
+    const dir = tmp('sim-confirmation');
+    const acl = await freshAcl();
+    expect(asWindows(() => acl.hardenDirectory(dir))).toEqual({ kind: 'applied', removed: ['BA'], unverified: true });
+    expect(ops(f)).toEqual(['/inheritance:r', '/save', '/remove', '/save']);
+    expect(acl.readAclMarker(dir)?.v).toBe(1);
   });
 
   it('fichier (coffre) : même relecture, mêmes retraits, même trace', async () => {
@@ -925,13 +1142,25 @@ describe.skipIf(WIN)('acl.ts — flux de relecture de la DACL, poste Windows sim
     expect(acl.readAclMarker(dir)?.v).toBe(2);
   });
 
-  it('marqueur v:1 et DACL illisible : durcissement complet plutôt qu’un saut non vérifié', async () => {
+  it('DACL relue sans principal étranger mais non conforme (héritage non bloqué) : échec dit, jamais « durcis », aucun marqueur', async () => {
+    const f = fake({ dacl: [STANDARD_SID, 'SY'], inheritanceSticks: false });
+    const dir = tmp('sim-non-conforme');
+    const acl = await freshAcl();
+    const status = asWindows(() => acl.hardenDirectory(dir));
+    expect(status).toMatchObject({ kind: 'failed', reason: expect.stringContaining('héritage du dossier parent non bloqué') });
+    expect(acl.aclStatusMessage(dir, status)).not.toContain('durcis (accès limité');
+    expect(acl.readAclMarker(dir)).toBeNull();
+  });
+
+  it('marqueur v:1 et DACL illisible : durcissement complet plutôt qu’un saut non vérifié ; marqueur laissé en v:1', async () => {
     const f = fake({ dacl: [STANDARD_SID, 'SY'], protectedDacl: true, saveWorks: false });
     const dir = tmp('sim-v1-illisible');
     writeMarkerV1(dir, STANDARD_SID);
     const acl = await freshAcl();
-    expect(asWindows(() => acl.hardenDirectory(dir))).toEqual({ kind: 'applied' });
+    expect(asWindows(() => acl.hardenDirectory(dir))).toEqual({ kind: 'applied', unverified: true });
     expect(ops(f)).toEqual(['/save', '/inheritance:r', '/save']);
+    // La revérification unique n'est pas consommée par une relecture impossible.
+    expect(acl.readAclMarker(dir)?.v).toBe(1);
   });
 
   it('marqueur v:1 d’un autre compte : durcissement complet, comme avant', async () => {

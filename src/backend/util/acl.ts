@@ -20,10 +20,12 @@
  *
  * Marqueur `.project-os-acl` à la racine d'un dossier durci : la propagation coûte ~0,2 ms/fichier,
  * le marqueur (lié au chemin et au SID) saute le rattrapage tant que le dossier n'a pas bougé. Version
- * courante `v: 2` (pose suivie de la relecture décrite plus bas) ; un marqueur `v: 1`, posé par une version
- * qui ne relisait pas la DACL, déclenche **une** relecture (un `icacls /save`, sans propagation) : DACL
- * conforme → marqueur `v: 2`, rien d'autre ; sinon, ou relecture impossible → durcissement complet. Il
- * n'est **jamais exporté** (hors `files/`, voir la liste des entrées d'archive) : une `.posbackup`
+ * courante `v: 2`, posée **seulement** quand la DACL a été relue après la pose (relecture décrite plus bas) et
+ * trouvée conforme (`isHardenedDacl`). `v: 1` veut dire « pose faite, DACL non relue » : posé par une version qui
+ * ne relisait pas la DACL, ou aujourd'hui quand la relecture a été impossible. Un marqueur `v: 1` déclenche
+ * **une** relecture au passage suivant (un `icacls /save`, sans propagation) : DACL conforme → marqueur `v: 2`,
+ * rien d'autre ; sinon, ou relecture impossible → durcissement complet. Il n'est **jamais exporté** (hors
+ * `files/`, voir la liste des entrées d'archive) : une `.posbackup`
  * restaurée ne l'emporte pas et est redurcie à l'ouverture — elle hérite d'abord les ACL du dossier
  * cible. Un espace **copié** emporte le marqueur mais à un autre chemin : re-durcissement à
  * l'ouverture. Un espace **déplacé** sur le même volume garde ses ACL (mêmes objets) ; déplacé sur un
@@ -34,17 +36,33 @@
  * (compte administrateur RID 500) le groupe Administrateurs (`BA`) est resté attribué avec `(OI)(CI)F` à côté
  * du compte et de SYSTEM, contre la décision ci-dessus. L'origine exacte n'est pas établie — attribution
  * **explicite** préexistante (`/inheritance:r` ne retire que les ACE héritées, `/grant:r` ne remplace que les
- * principaux nommés) ou héritage converti en explicite — et le résultat ne doit pas en dépendre. La DACL est
- * donc relue (`icacls /save`, SDDL, indépendante de la langue du poste) : toute attribution à un autre
- * principal que le compte courant et SYSTEM est retirée (`/remove`, propagé par NTFS à la descendance —
- * hypothèse tirée de la documentation d'`icacls`, non encore observée sous Windows), puis la DACL est relue une
- * seconde fois. Tout principal désignable (SID littéral ou alias universel) est retiré **avant** qu'un échec ne
- * soit rendu ; les principaux retirés sont rendus dans le statut (`removed`) et cités par `aclStatusMessage`,
- * donc au journal (`security.acl.hardened`, ou `failed`) : un retrait n'est jamais muet. Un reliquat qui
- * résiste (alias relatif au poste ou au domaine, sans SID connu ici ; refus d'`icacls`) est un **échec dit**
- * (`failed`), pas un durcissement annoncé ; si la relecture elle-même est impossible, la pose reste rendue
- * `applied` (aucun échec inventé). Le compte courant et SYSTEM ne sont jamais retirés. Coût : un `icacls /save`
- * de plus par pose sur un poste conforme ; `/remove` et une seconde relecture seulement s'il y a un étranger.
+ * principaux nommés) ou héritage converti en explicite — et le résultat ne doit pas en dépendre. Recette
+ * hébergée du 2026-10-16 (run 38888241556, sonde des essais) : sur ce poste, un dossier neuf créé par Node porte
+ * déjà des ACE **explicites** SY, BA et compte courant, sans ACE héritée — compatible avec la première hypothèse ;
+ * le mécanisme de cette création n'est pas établi. La DACL est donc relue (`icacls /save`, SDDL, indépendante de
+ * la langue du poste) : toute attribution à un autre principal que le compte courant et SYSTEM est retirée
+ * (`/remove`, propagé par NTFS à la descendance —
+ * hypothèse tirée de la documentation d'`icacls`, non encore observée sous Windows), puis, si un `/remove` a été
+ * lancé, la DACL est relue une seconde fois (sans `/remove`, elle n'a pas changé : la première relecture vaut).
+ * Tout principal désignable (SID littéral ou alias universel) est retiré **avant** qu'un échec ne soit rendu.
+ * Les principaux retirés sont rendus dans le statut (`removed`) et cités par `aclStatusMessage` ; les appelants
+ * les journalisent (`security.acl.hardened` ou `failed` — un échec déjà dit dans le processus est redit quand il
+ * s'accompagne d'un nouveau retrait, `aclJournalAction`) ou, pour les réglages du poste, les affichent
+ * `[securite]` sur la console (`stationAclNotices`, le poste n'ayant pas de journal). Limite : un retrait fait
+ * lors d'une ouverture qui échoue ensuite, ou sur un dossier de point dont l'espace s'est fermé entre-temps,
+ * n'est pas journalisé. Un reliquat qui résiste (alias relatif au poste ou au domaine, sans SID connu ici ;
+ * refus d'`icacls`) est un **échec dit** (`failed`), pas un durcissement annoncé ; si la relecture elle-même est
+ * impossible, la pose est rendue `applied` avec `unverified` (aucun échec inventé, aucune conformité affirmée) et
+ * le marqueur reste `v: 1`.
+ * Le compte courant et SYSTEM ne sont jamais retirés. Coût : un `icacls /save` de plus par pose sur un poste
+ * conforme ; un `/remove` par principal désignable et une seconde relecture seulement s'il y en a.
+ *
+ * Messages d'`icacls` : un outil Windows dont la sortie est redirigée l'écrit en général dans la page de codes de
+ * sa console (la page OEM du poste : 850 sur un poste français), pas en UTF-8 — hypothèse non encore observée pour
+ * `icacls` sous Windows. La sortie est donc lue en octets : UTF-8 valide → telle quelle ; sinon décodée dans la
+ * page de la console (relevée une fois par processus par `chcp`, et seulement à ce moment-là) ; page inconnue ou
+ * indéterminable → seul le code de retour est cité. Jamais de caractère de remplacement (U+FFFD, « Acc?s ») dans
+ * un message destiné à l'utilisateur.
  *
  * Échec `icacls` : jamais silencieux — statut rendu à l'appelant, qui l'inscrit au journal de
  * l'espace (`security.acl.*`) ou l'affiche `[securite]` sur la console du poste ; l'ouverture et la
@@ -73,10 +91,11 @@ const ACL_FILE_SYSTEMS = new Set(['NTFS', 'REFS']);
 /**
  * Statut rendu par le durcissement : jamais d'exception (le confort ne casse jamais l'ouverture). `removed` :
  * principaux étrangers retirés de la DACL (tels que la SDDL les écrit : alias `BA` ou SID), présent seulement
- * quand un retrait a eu lieu.
+ * quand un retrait a eu lieu. `unverified` : pose acceptée par `icacls` mais DACL finale impossible à relire —
+ * la conformité n'est pas établie (dit par `aclStatusMessage`, marqueur laissé en `v: 1`).
  */
 export type AclStatus =
-  | { kind: 'applied'; repeat?: boolean; removed?: string[] }
+  | { kind: 'applied'; repeat?: boolean; removed?: string[]; unverified?: true }
   | { kind: 'skipped' }
   | { kind: 'unsupported'; fileSystem: string | null; repeat?: boolean }
   | { kind: 'unavailable'; reason: string; repeat?: boolean }
@@ -86,6 +105,79 @@ export type AclResult = AclStatus & { path: string };
 
 /** Dernière ligne utile d'une sortie `icacls`/outil, bornée (accents possibles, texte du poste). */
 const tail = (s: string) => s.trim().split(/\r?\n/).filter((l) => l.trim().length > 0).slice(-2).join(' | ').slice(0, 300);
+
+/* ------------------------------------------------------------------ sortie des outils Windows (page de codes) */
+
+/**
+ * Moitié haute (octets 0x80 à 0xFF) des pages OEM embarquées, absentes du décodeur WHATWG de Node : 437
+ * (États-Unis) et 850 (Europe de l'Ouest — page OEM d'un poste français). Valeurs des tables de correspondance
+ * Unicode/Microsoft `CP437.TXT` et `CP850.TXT`. 858 = 850 avec « € » en 0xD5.
+ */
+const CP437_HIGH = 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■\u00a0';
+const CP850_HIGH = 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜø£Ø×ƒáíóúñÑªº¿®¬½¼¡«»░▒▓│┤ÁÂÀ©╣║╗╝¢¥┐└┴┬├─┼ãÃ╚╔╩╦╠═╬¤ðÐÊËÈıÍÎÏ┘┌█▄¦Ì▀ÓßÔÒõÕµþÞÚÛÙýÝ¯´\u00ad±‗¾¶§÷¸°¨·¹³²■\u00a0';
+const OEM_HIGH_HALF: Readonly<Record<number, string>> = {
+  437: CP437_HIGH,
+  850: CP850_HIGH,
+  858: `${CP850_HIGH.slice(0, 0x55)}€${CP850_HIGH.slice(0x56)}`,
+};
+
+/** Autres pages de codes Windows connues du décodeur WHATWG de Node (étiquettes de la norme Encoding). */
+const WHATWG_CODE_PAGES: Readonly<Record<number, string>> = { 866: 'ibm866', 874: 'windows-874', 932: 'shift_jis', 936: 'gbk', 949: 'euc-kr', 950: 'big5' };
+
+/**
+ * Texte d'une sortie d'outil Windows lue en octets : UTF-8 valide (sortie ASCII, poste réglé en UTF-8) rendu tel quel ;
+ * sinon décodé dans `codePage` (page de la console de l'outil : OEM du poste, 850 sur un poste français). `null` quand
+ * la page est inconnue, indéterminée (`null`) ou que les octets n'y sont pas valides : l'appelant cite alors le code
+ * de retour seul — jamais de caractère de remplacement. Limite : un texte OEM qui serait aussi de l'UTF-8 valide (une
+ * majuscule accentuée suivie d'une minuscule accentuée en page 850) serait lu en UTF-8. Pure, jamais d'exception.
+ */
+export function decodeToolOutput(bytes: Uint8Array, codePage: number | null): string | null {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    /* pas de l'UTF-8 : page de codes du poste */
+  }
+  if (codePage === null) return null;
+  const high = OEM_HIGH_HALF[codePage];
+  if (high !== undefined) {
+    let out = '';
+    for (const b of bytes) out += b < 0x80 ? String.fromCharCode(b) : high[b - 0x80]!;
+    return out;
+  }
+  const label = codePage >= 1250 && codePage <= 1258 ? `windows-${codePage}` : WHATWG_CODE_PAGES[codePage];
+  if (label === undefined) return null;
+  try {
+    return new TextDecoder(label, { fatal: true }).decode(bytes);
+  } catch {
+    return null; // octets invalides pour la page, ou décodeur absent du Node embarqué
+  }
+}
+
+let cachedCodePage: number | null | undefined;
+
+/**
+ * Page de codes de la console d'un outil lancé caché, relevée par `chcp` (une fois par processus, et seulement
+ * quand une sortie n'est pas de l'UTF-8) : `chcp` lancé comme `icacls` (`windowsHide`, sortie redirigée) reçoit
+ * une console neuve du même réglage — en pratique la page OEM du poste. Le nombre est lu en fin de ligne (chiffres
+ * ASCII, quelle que soit la langue : « Page de codes active : 850 »). `null` si indéterminable.
+ */
+function consoleCodePage(): number | null {
+  if (cachedCodePage !== undefined) return cachedCodePage;
+  if (process.platform !== 'win32') return (cachedCodePage = null);
+  try {
+    const r = spawnSync(systemTool('chcp.com'), [], { encoding: 'latin1', timeout: 10_000, windowsHide: true });
+    const m = r.status === 0 ? /(\d{3,5})\D*$/.exec((r.stdout ?? '').trim()) : null;
+    return (cachedCodePage = m ? Number(m[1]) : null);
+  } catch {
+    return (cachedCodePage = null);
+  }
+}
+
+/** Sorties d'un outil (octets) en texte lisible, ou `''` quand elles ne peuvent pas être décodées sans perte. */
+function toolOutputText(...outputs: (Buffer | string | null | undefined)[]): string {
+  const bytes = Buffer.concat(outputs.flatMap((o) => [o == null ? Buffer.alloc(0) : Buffer.isBuffer(o) ? o : Buffer.from(o, 'utf8'), Buffer.from('\n')]));
+  return decodeToolOutput(bytes, null) ?? decodeToolOutput(bytes, consoleCodePage()) ?? '';
+}
 
 /* ------------------------------------------------------------------ identité du compte courant */
 
@@ -203,9 +295,10 @@ export function aclSupportedFileSystem(fileSystem: string | null): boolean {
 /* ------------------------------------------------------------------ marqueur */
 
 /**
- * Version du marqueur posée aujourd'hui. `1` : pose seule, DACL jamais relue (versions d'avant la recette Windows
- * hébergée du 2026-10-15) — un tel dossier a pu garder un autre principal (Administrateurs observé) et est relu
- * une fois. `2` : pose, relecture et retrait des principaux étrangers.
+ * Version du marqueur d'un dossier relu et trouvé conforme. `1` : pose faite, DACL non relue — versions d'avant la
+ * recette Windows hébergée du 2026-10-15, ou relecture impossible aujourd'hui ; un tel dossier a pu garder un autre
+ * principal (Administrateurs observé) et est relu une fois au passage suivant. `2` : pose, relecture, retrait des
+ * principaux étrangers, DACL finale relue et conforme (`isHardenedDacl`) — jamais posé sans cette preuve.
  */
 export const ACL_MARKER_VERSION = 2;
 
@@ -227,12 +320,15 @@ export function readAclMarker(directory: string): AclMarker | null {
   }
 }
 
-/** Marqueur posé après durcissement réussi (atomique : temporaire puis renommage ; sans effet si impossible). */
-function writeAclMarker(directory: string, sid: string): void {
+/**
+ * Marqueur posé après une pose réussie (atomique : temporaire puis renommage ; sans effet si impossible) : `v: 2`
+ * quand la DACL finale a été relue et trouvée conforme, `v: 1` quand elle n'a pas pu être relue.
+ */
+function writeAclMarker(directory: string, sid: string, v: AclMarker['v']): void {
   try {
     const file = join(directory, ACL_MARKER_FILE);
     const tmp = `${file}.tmp-${process.pid}`;
-    const marker: AclMarker = { v: ACL_MARKER_VERSION, directory: resolve(directory), sid, at: new Date().toISOString() };
+    const marker: AclMarker = { v, directory: resolve(directory), sid, at: new Date().toISOString() };
     writeFileSync(tmp, `${JSON.stringify(marker, null, 2)}\n`, 'utf8');
     renameSync(tmp, file);
   } catch {
@@ -470,31 +566,61 @@ function report(path: string, status: AclStatus): AclStatus {
 }
 
 /**
+ * Résultat d'une pose : le statut rendu, et `conform` — DACL finale **relue** et trouvée conforme (`isHardenedDacl`),
+ * seule preuve qui autorise le marqueur `v: 2`.
+ */
+interface Pose {
+  status: AclStatus;
+  conform: boolean;
+}
+
+/**
  * `icacls` « utilisateur courant + SYSTEM seulement » sur un dossier (attributions héritables
  * `(OI)(CI)` : la descendance présente est normalisée par propagation, les enfants futurs héritent)
  * ou un fichier (`F`), puis relecture de la DACL réelle et retrait de tout autre principal. Jamais d'exception.
  */
-function runIcacls(path: string, sid: string, dir: boolean): AclStatus {
+function runIcacls(path: string, sid: string, dir: boolean): Pose {
   const grant = dir ? `${sid}:(OI)(CI)F` : `${sid}:F`;
   const grantSystem = dir ? `${SYSTEM_SID}:(OI)(CI)F` : `${SYSTEM_SID}:F`;
   const applied = icacls([path, '/inheritance:r', '/grant:r', `*${grant}`, `*${grantSystem}`]);
-  return applied.kind === 'applied' ? retireForeignTrustees(path, sid) : applied;
+  return applied.kind === 'applied' ? retireForeignTrustees(path, sid) : { status: applied, conform: false };
+}
+
+/**
+ * DACL relue sans principal étranger : `applied` seulement si elle est conforme (`isHardenedDacl` : héritage bloqué,
+ * compte courant et SYSTEM attribués). Relue mais non conforme : `failed` dit — jamais « droits durcis » annoncés pour
+ * une DACL connue non conforme (relecture indépendante du 2026-10-16, acl-suite-2).
+ */
+function conformOrFailed(dacl: ParsedDacl, sid: string, trace: { removed?: string[] }): Pose {
+  if (isHardenedDacl(dacl, sid)) return { status: { kind: 'applied', ...trace }, conform: true };
+  const missing = [
+    ...(dacl.protected ? [] : ['héritage du dossier parent non bloqué']),
+    ...(dacl.entries.some((e) => e.type === 'A' && currentUserMatcher(dacl.entries, sid)(e.trustee)) ? [] : ['compte courant sans attribution']),
+    ...(dacl.entries.some((e) => e.type === 'A' && isSystemTrustee(e.trustee)) ? [] : ['SYSTEM sans attribution']),
+  ];
+  return {
+    status: { kind: 'failed', reason: `droits posés mais DACL relue non conforme (${missing.join(', ') || 'forme inattendue'}) — à vérifier dans l’onglet Sécurité des propriétés`, ...trace },
+    conform: false,
+  };
 }
 
 /**
  * Relit la DACL posée et retire toute attribution à un autre principal que le compte courant et SYSTEM
- * (voir l'en-tête : `/inheritance:r` + `/grant:r` ne l'assurent pas à eux seuls), puis relit pour confirmer.
+ * (voir l'en-tête : `/inheritance:r` + `/grant:r` ne l'assurent pas à eux seuls), puis — si un `/remove` a été
+ * lancé — relit pour confirmer (sans retrait tenté, la DACL n'a pas changé : la première relecture vaut).
  * Tout principal désignable est retiré, même quand un autre résiste : l'échec éventuel porte sur ce qui reste
- * réellement. Rend `applied` si la DACL est conforme ou si elle n'a pas pu être relue (état inconnu, pas d'échec
- * inventé) ; `failed` si un principal étranger subsiste. Les principaux retirés sont rendus dans `removed`.
+ * réellement. Rend `applied` si aucun principal étranger ne reste, avec `unverified` si la DACL finale n'a pas pu
+ * être relue (état inconnu : pas d'échec inventé, pas de conformité affirmée) ; `failed` si un principal étranger
+ * subsiste. Les principaux retirés sont rendus dans `removed`.
  */
-function retireForeignTrustees(path: string, sid: string): AclStatus {
+function retireForeignTrustees(path: string, sid: string): Pose {
   const before = readDacl(path);
-  if (!before) return { kind: 'applied' };
+  if (!before) return { status: { kind: 'applied', unverified: true }, conform: false };
   const foreign = foreignTrustees(before.entries, sid);
-  if (foreign.length === 0) return { kind: 'applied' };
+  if (foreign.length === 0) return conformOrFailed(before, sid, {});
   const kept: string[] = [];
   let toolError: string | null = null;
+  let attempted = false;
   for (const trustee of foreign) {
     const other = trusteeSid(trustee);
     // Jamais le compte courant ni SYSTEM (une table erronée ne doit pas pouvoir les retirer) ; alias relatif au
@@ -503,31 +629,41 @@ function retireForeignTrustees(path: string, sid: string): AclStatus {
       kept.push(trustee);
       continue;
     }
+    attempted = true;
     const removal = icacls([path, '/remove', `*${other}`]);
     if (removal.kind !== 'applied') {
       kept.push(trustee);
       toolError ??= 'reason' in removal ? removal.reason : removal.kind;
     }
   }
-  // Seconde relecture : elle fait foi. Illisible : on s'en tient aux codes de retour d'icacls.
-  const after = readDacl(path);
+  // Seconde relecture, seulement après un `/remove` : elle fait foi. Illisible : on s'en tient aux codes de retour d'icacls.
+  const after = attempted ? readDacl(path) : before;
   const left = after ? foreignTrustees(after.entries, sid) : kept;
   const removed = foreign.filter((t) => !left.includes(t));
   const trace = removed.length > 0 ? { removed } : {};
-  if (left.length === 0) return { kind: 'applied', ...trace };
-  const cause = toolError ? ` (icacls : ${toolError})` : '';
+  if (left.length === 0) {
+    return after ? conformOrFailed(after, sid, trace) : { status: { kind: 'applied', ...trace, unverified: true }, conform: false };
+  }
+  // Les raisons propres à `icacls()` le nomment déjà (« icacls a retourné le code 5 ») : pas de « icacls : icacls… ».
+  const cause = toolError ? (toolError.startsWith('icacls') ? ` (${toolError})` : ` (icacls : ${toolError})`) : '';
   return {
-    kind: 'failed',
-    reason: `l’accès reste ouvert à ${left.map(trusteeLabel).join(', ')}, en plus du compte courant et de SYSTEM — à retirer à la main dans l’onglet Sécurité des propriétés${cause}`,
-    ...trace,
+    status: {
+      kind: 'failed',
+      reason: `l’accès reste ouvert à ${left.map(trusteeLabel).join(', ')}, en plus du compte courant et de SYSTEM — à retirer à la main dans l’onglet Sécurité des propriétés${cause}`,
+      ...trace,
+    },
+    conform: false,
   };
 }
 
-/** Une commande `icacls` (System32, chemin absolu) : statut lisible, jamais d'exception. */
+/**
+ * Une commande `icacls` (System32, chemin absolu) : statut lisible, jamais d'exception. Sorties lues en octets et
+ * décodées dans la page de codes de la console (`toolOutputText`) : la cause citée reste lisible sur un poste
+ * français ; indécodable, seul le code de retour est cité.
+ */
 function icacls(args: string[]): AclStatus {
   try {
     const r = spawnSync(systemTool('icacls.exe'), args, {
-      encoding: 'utf8',
       timeout: 60_000,
       windowsHide: true,
     });
@@ -537,7 +673,7 @@ function icacls(args: string[]): AclStatus {
         ? { kind: 'unavailable', reason: 'icacls est introuvable sur ce poste' }
         : { kind: 'failed', reason: `icacls n'a pas pu être lancé : ${r.error.message}` };
     }
-    if (r.status !== 0) return { kind: 'failed', reason: tail(`${r.stdout ?? ''}\n${r.stderr ?? ''}`) || `icacls a retourné le code ${String(r.status)}` };
+    if (r.status !== 0) return { kind: 'failed', reason: tail(toolOutputText(r.stdout, r.stderr)) || `icacls a retourné le code ${String(r.status)}` };
     return { kind: 'applied' };
   } catch (e) {
     return { kind: 'failed', reason: e instanceof Error ? e.message : String(e) };
@@ -553,7 +689,8 @@ function icacls(args: string[]): AclStatus {
  * `removed`) ; descendance : ACE héritées remplacées, ACE explicites posées sur un enfant conservées, sous-arbres
  * à héritage coupé ignorés. Sautée quand le marqueur `v: 2` prouve le durcissement au même chemin sous le même
  * compte ; un marqueur `v: 1` fait relire la DACL une fois (conforme : marqueur mis à jour, `skipped` ; sinon
- * durcissement complet). Jamais d'exception, jamais hors Windows.
+ * durcissement complet). Après une pose, `v: 2` n'est écrit que si la DACL finale a été relue et trouvée conforme ;
+ * relecture impossible : `v: 1` (relue au passage suivant). Jamais d'exception, jamais hors Windows.
  */
 export function hardenDirectory(directory: string): AclStatus {
   if (process.platform !== 'win32') return { kind: 'skipped' };
@@ -574,14 +711,17 @@ export function hardenDirectory(directory: string): AclStatus {
     // conforme → marqueur à jour ; non conforme ou illisible → durcissement complet ci-dessous.
     const dacl = readDacl(directory);
     if (dacl && isHardenedDacl(dacl, sid)) {
-      writeAclMarker(directory, sid);
+      writeAclMarker(directory, sid, ACL_MARKER_VERSION);
       return { kind: 'skipped' };
     }
   }
   const fs = volumeFileSystem(directory);
   if (!aclSupportedFileSystem(fs)) return report(directory, { kind: 'unsupported', fileSystem: fs });
-  const status = runIcacls(directory, sid, true);
-  if (status.kind === 'applied') writeAclMarker(directory, sid);
+  const { status, conform } = runIcacls(directory, sid, true);
+  // `v: 2` seulement sur preuve relue : une relecture impossible ne consomme pas la revérification (`v: 1`). DACL
+  // relue sans étranger mais non conforme (héritage non bloqué, compte ou SYSTEM sans attribution) : aucun marqueur.
+  if (status.kind === 'applied' && conform) writeAclMarker(directory, sid, ACL_MARKER_VERSION);
+  else if (status.kind === 'applied' && status.unverified) writeAclMarker(directory, sid, 1);
   return report(directory, status);
 }
 
@@ -603,7 +743,7 @@ export function hardenFile(path: string): AclStatus {
   }
   const fs = volumeFileSystem(path);
   if (!aclSupportedFileSystem(fs)) return report(path, { kind: 'unsupported', fileSystem: fs });
-  return report(path, runIcacls(path, sid, false));
+  return report(path, runIcacls(path, sid, false).status);
 }
 
 /* ------------------------------------------------------------------ dossier des réglages du poste */
@@ -642,6 +782,28 @@ export function hardenStationStorage(settingsDir: string): AclResult[] {
   return out;
 }
 
+/**
+ * Ce que le processus principal dit des résultats de `hardenStationStorage` (le poste n'a pas de journal d'espace) :
+ * - `console` : lignes `[securite]` de la console du poste, pour toute anomalie **et** pour toute pose qui a retiré un
+ *   accès ou dont la DACL n'a pas pu être relue (chemin cité : le résumé d'une pose ne le contient pas) ;
+ * - `warnings` : anomalies (statut autre que `applied`/`skipped`) pour la bannière « Réglages de sécurité du poste à
+ *   vérifier » (`vault.status.storageWarnings`). Un retrait réussi n'y figure pas : la pose est conforme.
+ */
+export function stationAclNotices(results: readonly AclResult[]): { console: string[]; warnings: string[] } {
+  const notices = { console: [] as string[], warnings: [] as string[] };
+  for (const r of results) {
+    if (r.kind === 'skipped') continue;
+    const message = aclStatusMessage(r.path, r);
+    if (r.kind === 'applied') {
+      if ((r.removed?.length ?? 0) > 0 || r.unverified) notices.console.push(`[securite] « ${r.path} » : ${message}`);
+      continue;
+    }
+    notices.warnings.push(message);
+    notices.console.push(`[securite] ${message}`);
+  }
+  return notices;
+}
+
 /* ------------------------------------------------------------------ journal et affichage */
 
 /** Mention des principaux retirés (« Accès retiré à : Administrateurs (BA). »), vide s'il n'y en a pas. */
@@ -650,12 +812,16 @@ const removedNote = (removed: readonly string[] | undefined) =>
 
 /**
  * Résumé lisible d'un statut, pour le journal de l'espace (`data.summary` de `security.acl.*`) ou le `[securite]`
- * du poste. Les principaux retirés y sont toujours cités : un retrait n'est jamais muet.
+ * du poste. Les principaux retirés y sont toujours cités ; qu'ils soient vus dépend de l'appelant (journal de
+ * l'espace, `aclJournalAction` ; console du poste, `stationAclNotices`). Une pose dont la DACL n'a pas pu être
+ * relue n'est pas présentée comme un durcissement établi.
  */
 export function aclStatusMessage(path: string, status: AclStatus): string {
   switch (status.kind) {
     case 'applied':
-      return `Droits NTFS durcis (accès limité au compte courant et à SYSTEM).${removedNote(status.removed)}`;
+      return status.unverified
+        ? `Droits NTFS posés (accès limité au compte courant et à SYSTEM), mais la DACL n’a pas pu être relue pour le confirmer : nouvelle relecture au prochain passage.${removedNote(status.removed)}`
+        : `Droits NTFS durcis (accès limité au compte courant et à SYSTEM).${removedNote(status.removed)}`;
     case 'skipped':
       return 'Droits NTFS déjà durcis.';
     case 'unsupported':
@@ -669,10 +835,13 @@ export function aclStatusMessage(path: string, status: AclStatus): string {
 
 /**
  * Action de journal pour un statut, ou `null` (déjà durci, ou anomalie déjà dite dans ce
- * processus) : `security.acl.*`, même convention que `security.vault.*` (CH-87).
+ * processus) : `security.acl.*`, même convention que `security.vault.*` (CH-87). Une anomalie déjà dite est
+ * journalisée de nouveau quand ce passage a retiré un accès (attribution rajoutée entre deux ouvertures) : le
+ * retrait, lui, est neuf.
  */
 export function aclJournalAction(status: AclStatus): 'security.acl.hardened' | 'security.acl.unsupported' | 'security.acl.failed' | null {
-  if ('repeat' in status && status.repeat === true) return null;
+  const removedNow = status.kind === 'failed' && (status.removed?.length ?? 0) > 0;
+  if ('repeat' in status && status.repeat === true && !removedNow) return null;
   switch (status.kind) {
     case 'applied':
       return 'security.acl.hardened';
