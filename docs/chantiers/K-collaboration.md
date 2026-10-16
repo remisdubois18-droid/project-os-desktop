@@ -2412,7 +2412,9 @@ coffre (conteneur Linux sans trousseau : l'inscription n'est exercée que par le
 - **M3-K-2** : ligne du journal du point écrite **dans la transaction du rejeu** (crochet du point) ; réception d'un poste
   de même ; sans journal, pas d'objet (test de panne).
 - **M3-K-17** : envois découpés (4 Mio, 200 opérations) ; une opération trop volumineuse passe « locale »
-  (`too-large`), présentée, sans bloquer la file.
+  (`too-large`), présentée, sans bloquer la file. Suite du 2026-10-16 (recette Windows, L20) : sur un délai dépassé
+  d'une requête d'envoi seulement, le même début de file repart en un lot réduit de moitié, envoi borné (`SYNC_PUSH`) ;
+  le point s'arrête entre deux opérations quand le poste part (entrée du 2026-10-16 en fin de journal).
 - **M3-K-5** : `status` et `test` ne rejettent plus un coffre illisible (jeton « illisible », écran accessible) ;
   `sync.register` **toujours permise** (titulaire d'un jeton de compte ; motif écrit ; plafond du test relevé à **31**).
 - **M3-K-6** : en équipe avec un point configuré, une écriture d'un poste non inscrit est journalisée « locale : poste non
@@ -12675,3 +12677,64 @@ Aucun droit de fichier ni droit d’écriture ajouté. Le responsable conserve l
 autres règles ; aucune édition concurrente de cette précision.
 
 13 octobre 2026 — Annonce P-6 : COORD propose un port backend checkAccess dans BackendApp/ApiDispatcher pour rejouer les guards actuels après le parseur ONE asynchrone. Pas de nouvelle permission, aucun contrôle K réécrit, aucun handler invoqué par cette sonde et aucune API IPC ajoutée. Le périmètre doit être relu au moment B avant code ; les droits/session/acteur continuent à être vérifiés avant mutation ou restitution.
+
+### 2026-10-16 — Envois découpés sur délai dépassé (M3-K-17, recette Windows L20) ; état réduit du point sans `rmSync` (audit B3)
+
+Chantier sync-timeout-v2 du lot windows-followups (le premier correctif, cadence adaptative, a été refusé par sa
+relecture : départ du poste jamais observé par le point, lot effondré à une opération sous une latence fixe par
+requête, aucune borne de la phase d'envoi). UC-42.
+
+**Constat (vérifié sous Linux, 150 ms injectés à chaque `fsync`/`fdatasync`, profil lent)** : le point rejoue un lot
+une opération après l'autre, chacune dans sa transaction validée sur disque (`synchronous = FULL`, environ 0,6 s par
+opération sous cette émulation), et ne répond qu'à la fin du lot ; la boucle de `PointAuthority.push` ne rendait jamais
+la main (node:sqlite synchrone, `port.replay` résolu par micro-tâches). L20 : 200 opérations, 121 s au point ; le poste
+abandonne à 30 s (« Le point n’a pas répondu à temps ») ; échec à 403 s, même forme que sous windows-2022.
+
+**Fait** :
+- **Point** (`sync-server/authority.ts`, `sync-server/server.ts`) : main rendue à la boucle d'événements avant chaque
+  opération (`setImmediate`). Le serveur passe à `push` un signal levé quand la réponse est fermée avant d'être écrite
+  (départ du poste) : le lot s'arrête entre deux opérations — les traitées sont au journal du point (doublons au renvoi,
+  P31-10), les autres n'y ont aucune trace ; arrêt consigné (`[point] Envoi abandonné par le poste…`). Les requêtes hors
+  `exclusive` (santé, identité, tirage, historique) sont servies pendant un long lot ; `exclusive` inchangé : aucun autre
+  envoi ne s'intercale ; le tirage et le balayage horaire des contenus (hors `exclusive`) peuvent écrire entre deux
+  opérations d'un même lot, comme entre deux lots plus petits ; un lecteur voit l'état validé après une opération.
+- **Poste** (`modules/sync/service.ts`, phase d'envoi) : lots de même forme (≤ `MAX_PUSH_OPS`, ≤ 4 Mio, ordre du
+  poste), protocole et délai par requête (30 s) inchangés. Sur un **délai dépassé** d'une requête d'envoi seulement
+  (marque `TIMED_OUT` posée par `pointRequest`, message inchangé), rien n'est écrit au poste et le même début de file
+  repart en un lot réduit de moitié (au moins 1) ; une réponse en moins d'un quart du délai d'un lot plein et sans
+  doublon double la taille (jusqu'à 200 ; pour un coût fixe par requête plus un coût par opération, le double tient dans
+  la moitié du délai). Une opération seule qui dépasse encore le délai deux fois de suite arrête l'envoi (message dit) ;
+  bornes `SYNC_PUSH.retries` (16 délais dépassés) et `SYNC_PUSH.phaseMs` (30 min, vérifiée avant chaque requête) :
+  « envoi interrompu, à reprendre ». Sans délai dépassé, mêmes lots et mêmes requêtes qu'avant.
+- **B3** (`authority.ts`, `snapshot`) : dossier de travail de l'état réduit retiré par `removeWorkDirectory`
+  (`util/files.ts`, contrat déjà intégré) au lieu de `rmSync` dans le `finally` ; ne lève jamais : l'état servi (ou
+  l'erreur d'origine) garde la priorité, un échec est consigné (`[point] Dossier de travail de l’état réduit non
+  retiré…`, dossier nommé).
+
+**Essais** : `tests/integration/sync-envoi-cadence.test.ts` (7, nouveau ; point lent par une validation **bloquante**
+de chaque transaction, aucune main rendue par l'essai ; délai par requête réduit dans ces essais seulement) : poste qui
+abandonne une vraie requête HTTP → point arrêté avant la fin (11 sur 40), renvoi : doublons puis appliquées, 40 au
+journal, ordre gardé ; santé et tirage servis pendant un lot (préfixe du lot) ; renvoi réduit de moitié, tout envoyé une
+fois dans l'ordre ; borne des reprises puis arrêt de l'application et redémarrage : 30 « à envoyer », renvoi complet ;
+point muet : 8, 4, 2, 1, 1 puis échec dit ; autre échec : aucun renvoi ; cas de la relecture (latence fixe d'un quart
+du délai plus 100 ms, délai de 2 s sous Linux, agrandi par un étalonnage sur un disque plus lent ; 401 opérations) :
+3 requêtes (200, 200, 1). Rouges avec l'autorité et le serveur de 4f661d59
+(poste corrigé) : 5 sur 7 (le point traite les 40, les 30, les 8, sans voir le départ). `tests/integration/sync-point-etat-retrait.test.ts`
+(2, nouveau ; `rmSync` du point sous Windows imité par `vi.mock('node:fs')`) : jonction de Lou (portée partielle)
+réussie, aucun dossier laissé ; retrait impossible : état servi, échec consigné ; rouges sur 4f661d59 (HTTP 500).
+
+**Mesuré** : L20 sous le profil lent et 150 ms par `fsync` : **réussi en 538 s** (délai d'essai d'origine 180 s, majoré
+et plafonné à 600 s par le profil ; préparation 35 s, 205 créations 248 s, `sync.syncNow` 255 s) ; requêtes : 200
+(abandonnée, 51 traitées), 100, 50, 50, 50, 25, 25, 25, 25, 5. Le vert de L20 sous émulation **dépend du profil lent**
+(538 s > 180 s d'origine) ; ce qui relève du produit est `{ ok: true, sent: 205 }` au lieu de l'échec. Démonstration
+hors dépôt du cas de la relecture à l'échelle (120 opérations, latence fixe 600 ms, délai 2 s, cible un quart) :
+correctif refusé 93 requêtes (10, 8, 6, 4, 3, 2, puis 1…) en 57 s ; ce correctif 1 requête en 0,9 s.
+
+**Limites et points ouverts (décision du propriétaire)** : durabilité au point (une transaction validée par opération
+avec `synchronous = FULL`, contre des validations groupées) ; valeur du délai de 30 s par requête (le temps passé en
+file derrière le lot d'un autre poste compte dans ce délai) et des bornes `SYNC_PUSH` (un point qui ne répond plus du
+tout est déclaré après 9 requêtes depuis un lot de 200, soit environ 4,5 min, contre 30 s avant) ; travail du poste
+sous `fsync` lent (créations ; au tirage, une transaction par opération reçue ou reconnue — d'où, déduit du code et du
+calcul sans mesure séparée, l'essentiel des 130 s de `sync.syncNow` hors envoi dans L20 : hors de cette tranche). Non
+exécuté sous Windows ; B2 (`station.ts`, autre chantier) peut encore bloquer une jonction réduite qui retire des
+contenus de la copie de préparation.
