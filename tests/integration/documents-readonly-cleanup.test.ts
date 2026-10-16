@@ -16,7 +16,8 @@
  *   arrêté qui n'a pas encore rendu ses poignées) ou durable ; `code` choisit le code du refus.
  * Vérifié sous Linux (exécuté) : `copyFileSync` reporte le mode 0o444 de la source sur la copie (libuv). Sous Windows, que
  * `CopyFileW` reporte l'attribut lecture seule est une hypothèse forte (documentation Win32) : rejouée sans imitation par
- * `documents-readonly-real.test.ts`.
+ * `documents-readonly-real.test.ts`. Ces deux fichiers sont rejoués par la recette Windows sous le Node d'Electron
+ * (montage `tests/setup-rejeu-electron.ts`, convertisseur simulé ; aucun LibreOffice requis).
  * Garanties éprouvées : un export ou une conversion réussis ne sont jamais perdus par le retrait ; un refus d'origine
  * n'est jamais masqué (code et détails gardés, avertissement ajouté) ; aucun dossier n'est laissé sans avertissement ni
  * trace au journal du poste.

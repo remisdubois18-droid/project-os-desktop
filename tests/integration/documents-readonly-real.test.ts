@@ -1,8 +1,11 @@
 /**
  * Copies de travail du module Documents depuis des fichiers **réellement** en lecture seule (aucune imitation ; audit du
  * 2026-10-16, constats B1 et M3) : version de modèle publiée (0o444), version de document (0o444), modèle de la personne
- * protégé en écriture. À rejouer sous Windows avec le Node d'Electron (processus principal, lié à libc++) :
- * `ELECTRON_RUN_AS_NODE=1 node_modules\electron\dist\electron.exe node_modules\vitest\vitest.mjs run <ce fichier>`.
+ * protégé en écriture. Rejoué par la recette Windows sous le Node d'Electron (processus principal, lié à libc++), avec le
+ * montage du rejeu qui y rend au produit le convertisseur simulé (`tests/setup-rejeu-electron.ts` ; sans lui, le produit
+ * se croit installé et ignore PROJECT_OS_CONVERTER, CH-79) : `POS_TEST_REJEU_ELECTRON=1` et `ELECTRON_RUN_AS_NODE=1`,
+ * puis `node_modules\electron\dist\electron.exe node_modules\vitest\vitest.mjs run <ce fichier>`. Convertisseur simulé :
+ * la chaîne du produit est éprouvée (copie d'entrée, dossier de travail, retrait), jamais une conversion réelle.
  *
  * Ce qui est éprouvé :
  * - la copie « rien à retirer » d'un modèle (`anonymizedCopy`, `package.ts`) et la copie d'entrée du convertisseur

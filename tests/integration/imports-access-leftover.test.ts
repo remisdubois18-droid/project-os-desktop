@@ -18,9 +18,10 @@
  * Panne injectée à la frontière du système de fichiers, comme tests/integration/imports-access-cleanup.test.ts :
  * `remaining` (refus EPERM sur `rm`, dont `removeWorkDirectory` épuise les reprises) ; imitation permanente du
  * `rmSync` du processus principal sous Windows (`libcxx`), dont aucun parcours ne doit dépendre. Le premier essai
- * n'injecte rien d'autre : les fichiers privés du lecteur sont réellement écrits en 0o400. Rejoué sous Windows avec le
- * Node d'Electron, il vérifierait le retrait réel ; la recette ne le rejoue pas (sous ELECTRON_RUN_AS_NODE, le produit se
- * croit installé et cherche le composant dans les ressources : docs/chantiers/CORR-WIN-RETRAITS.md). Non prouvé sous Windows.
+ * n'injecte rien d'autre : les fichiers privés du lecteur sont réellement écrits en 0o400. Rejoué par la recette Windows
+ * sous le Node d'Electron (montage `tests/setup-rejeu-electron.ts` : sans lui, le produit se croit installé et cherche le
+ * composant dans les ressources), il y vérifie le retrait réel (docs/chantiers/CORR-WIN-RETRAITS.md) ; non prouvé sous
+ * Windows tant qu'une recette ne l'a pas rejoué.
  *
  * Lecteur Access FACULTATIF : même règle que tests/integration/imports-access.test.ts
  * (docs/formats/COMPOSANTS_FACULTATIFS.md). Composant non préparé sur ce poste (`component.json` absent de PROJECT_OS_ACCESS_DIR, sinon de build/access) : chaque
