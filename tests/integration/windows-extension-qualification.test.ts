@@ -76,6 +76,43 @@ describe('WIN-X4 — guards and evidence protocol (not Windows OS proof)', () =>
     expect(observer).toContain('OpenProcess(0x1400,false,pid)');
     expect(observer).not.toMatch(/WriteProcessMemory|VirtualAllocEx|CreateRemoteThread|AdjustTokenPrivileges|SetProcessMitigationPolicy/);
   });
+  it('échoue fermé sur WAIT_FAILED avant TerminateJobObject et publie le code fermé du lanceur', () => {
+    // Garde textuelle (portage de PR #11, issue #5) : ni le PowerShell ni le C# embarqué ne sont analysés ou exécutés ici.
+    // Fins de ligne ramenées à LF : la garde tourne aussi sous Windows (étape REPORT_CHECK), où l'extraction peut être en CRLF.
+    const script = readFileSync('scripts/windows/qualify-extensions.ps1', 'utf8').replace(/\r\n/g, '\n');
+    const waitCall = 'uint wait=WaitForSingleObject(pi.process,timeout);';
+    const waitFailed = 'if(wait==0xffffffff) throw new InvalidOperationException("CHILD_WAIT_FAILED");';
+    const at = (needle: string) => { const found: number[] = []; for (let i = script.indexOf(needle); i >= 0; i = script.indexOf(needle, i + 1)) found.push(i); return found; };
+    expect(at(waitCall)).toHaveLength(1); expect(at(waitFailed)).toHaveLength(1);
+    const wait = script.indexOf(waitCall), failed = script.indexOf(waitFailed);
+    // La branche suit immédiatement l'attente : rien ne s'exécute entre les deux (ni attente, ni terminaison, ni lecture
+    // du code de sortie).
+    expect(failed).toBeGreaterThan(wait); expect(script.slice(wait + waitCall.length, failed)).toMatch(/^\s+$/);
+    const terminations = at('TerminateJobObject(job,'), exitQueries = at('GetExitCodeProcess(pi.process,');
+    expect(terminations.length).toBeGreaterThan(0); expect(exitQueries.length).toBeGreaterThan(0);
+    for (const index of [...terminations, ...exitQueries]) expect(index).toBeGreaterThan(failed);
+    // Le code fermé est publié : Get-SafeFailure relit l'exception interne (MethodInvocationException de PowerShell), sur
+    // une profondeur bornée, et ne publie que les codes de la liste fermée du lanceur, jamais un texte libre.
+    const safeFailure = /^function Get-SafeFailure\(\$record\) \{\n([\s\S]*?)\n\}$/m.exec(script)?.[1] ?? '';
+    expect(safeFailure).toContain('.InnerException'); expect(safeFailure).toMatch(/\$depth -lt 4;/);
+    expect(safeFailure).toContain('-is [InvalidOperationException] -and $launcherCodes -ccontains [string]$inner.Message');
+    // Trois sorties exactement (code externe filtré, code interne de la liste, repli EXCEPTION_<Type>) : un retour ajouté
+    // qui publierait un message interne hors de la condition fermée fait échouer la garde (relecture du portage).
+    const returns = [...safeFailure.matchAll(/\breturn\b[^\n]*/g)].map((m) => m[0]);
+    expect(returns).toHaveLength(3);
+    expect(returns.filter((r) => r.includes('$inner.Message'))).toEqual(['return [string]$inner.Message }']);
+    expect(returns.filter((r) => /InnerException/.test(r))).toEqual([]);
+    const innerReturn = safeFailure.split('\n').find((line) => line.includes('return [string]$inner.Message')) ?? '';
+    expect(innerReturn).toMatch(/^\s*if \(\$inner -is \[InvalidOperationException\] -and \$launcherCodes -ccontains \[string\]\$inner\.Message\) \{ return \[string\]\$inner\.Message \}$/);
+    expect(safeFailure).not.toMatch(/\$env:|GetEnvironmentVariable|\.ToString\(\)|StackTrace|InvocationInfo/);
+    const list = /\$launcherCodes = @\(([^)]*)\)/.exec(safeFailure)?.[1] ?? '';
+    const published = [...list.matchAll(/'([^']*)'/g)].map((m) => m[1]!);
+    expect(published).toContain('CHILD_WAIT_FAILED');
+    for (const code of published) expect(code).toMatch(/^[A-Z][A-Z0-9_]{2,63}$/);
+    // Tout code levé par le lanceur C# est publiable, et la liste n'en contient aucun autre.
+    const thrown = [...script.matchAll(/new InvalidOperationException\("([^"]*)"\)/g)].map((m) => m[1]!);
+    expect([...new Set(published)].sort()).toEqual([...new Set(thrown)].sort()); expect(published).toHaveLength(new Set(published).size);
+  });
 });
 
 it.skipIf(process.platform !== 'win32' || !process.env.POS_WIN_X4_REPORT_PATH)('WIN-X4 — real Windows report must qualify every required operation (NOT_TESTED blocks)', () => {
