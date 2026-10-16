@@ -2,7 +2,7 @@
  * Serveur WebDAV simulé local (127.0.0.1, aucun identifiant réel) : fichiers en mémoire, `GET`, `PUT` conditionnel
  * (`If-Match`, `If-None-Match: *` → 412), `DELETE`, `PROPFIND` (profondeur 0, réponse 207 minimale), ETag par
  * contenu, authentification Basic ou jeton facultative, pannes simulables (erreur, délai, refus d'une écriture, serveur
- * sans ETag, redirection).
+ * sans ETag, redirection, connexion coupée net à l'arrivée d'une requête, connexion inactive fermée plus tôt qu'annoncé).
  */
 import { createHash } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
@@ -11,8 +11,12 @@ import type { AddressInfo } from 'node:net';
 export interface WebdavOptions {
   /** `basic:<utilisateur>:<mot de passe>` ou `bearer:<jeton>` ; `null` : aucune authentification. */
   auth: string | null;
-  /** Panne de la prochaine requête d'une méthode (ex. `{ PUT: 500 }`), consommée une fois. */
-  failNext: Partial<Record<string, number>>;
+  /**
+   * Panne de la prochaine requête d'une méthode (ex. `{ PUT: 500 }`), consommée une fois. `'reset'` : la connexion est
+   * coupée net (TCP RST) dès l'arrivée de la requête, sans réponse et sans rien traiter — comme un serveur qui ferme une
+   * connexion gardée ouverte au moment où le client la réutilise.
+   */
+  failNext: Partial<Record<string, number | 'reset'>>;
   delayMs: number;
   /** Serveur qui ne donne pas d'ETag. */
   noEtag: boolean;
@@ -21,16 +25,25 @@ export interface WebdavOptions {
   slowBodyMs: number;
   /** Appelé avant le traitement d'une requête (ex. modifier le projet pendant une écriture), consommé une fois par méthode. */
   hooks: Partial<Record<string, () => Promise<void> | void>>;
+  /**
+   * Lu au démarrage seulement. `0` (défaut) : le serveur ne ferme jamais une connexion inactive, le client ferme les
+   * siennes. Sinon, serveur (ou intermédiaire) qui ferme une connexion inactive après ce délai (ms) tout en annonçant
+   * `Keep-Alive: timeout=60` : le client la croit encore ouverte.
+   */
+  idleCloseMs: number;
 }
 
 export interface SimulatedWebdav {
   url: string;
   files: Map<string, Uint8Array>;
-  log: { method: string; path: string; headers: Record<string, string | string[] | undefined> }[];
+  /** Requêtes reçues ; `reused` : arrivée sur une connexion qui avait déjà servi une requête. */
+  log: { method: string; path: string; headers: Record<string, string | string[] | undefined>; reused: boolean }[];
   set(o: Partial<WebdavOptions>): void;
   /** Modification « par un autre utilisateur » (ETag changé). */
   put(path: string, content: string | Uint8Array): void;
   text(path: string): string | null;
+  /** Borne haute du délai réel (ms) après lequel le serveur ferme une connexion inactive (marge de Node comprise) ; `null` : jamais. */
+  idleDeadlineMs: number | null;
   close(): Promise<void>;
 }
 
@@ -45,15 +58,27 @@ function body(req: IncomingMessage): Promise<Uint8Array> {
 }
 
 export async function startSimulatedWebdav(initial: Partial<WebdavOptions> = {}): Promise<SimulatedWebdav> {
-  const opts: WebdavOptions = { auth: null, failNext: {}, delayMs: 0, noEtag: false, redirect: false, slowBodyMs: 0, hooks: {}, ...initial };
+  const opts: WebdavOptions = { auth: null, failNext: {}, delayMs: 0, noEtag: false, redirect: false, slowBodyMs: 0, hooks: {}, idleCloseMs: 0, ...initial };
   const files = new Map<string, Uint8Array>();
   const folders = new Set<string>(['/', '/dav/', '/dav/equipe/']);
   const log: SimulatedWebdav['log'] = [];
+  const served = new WeakSet<object>();
+  const idleCloseMs = opts.idleCloseMs;
 
   const server: Server = createServer(async (req, res) => {
     const path = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname);
     const method = req.method ?? 'GET';
-    log.push({ method, path, headers: { ...req.headers } });
+    log.push({ method, path, headers: { ...req.headers }, reused: served.has(req.socket) });
+    served.add(req.socket);
+    if (opts.failNext[method] === 'reset') {
+      delete opts.failNext[method];
+      req.socket.resetAndDestroy();
+      return;
+    }
+    if (idleCloseMs) {
+      res.setHeader('connection', 'keep-alive');
+      res.setHeader('keep-alive', 'timeout=60');
+    }
     const content = await body(req);
     if (opts.delayMs) await new Promise((r) => setTimeout(r, opts.delayMs));
     const hook = opts.hooks[method];
@@ -74,7 +99,7 @@ export async function startSimulatedWebdav(initial: Partial<WebdavOptions> = {})
       }
     }
     const fail = opts.failNext[method];
-    if (fail) {
+    if (typeof fail === 'number') {
       delete opts.failNext[method];
       res.writeHead(fail);
       return res.end();
@@ -134,12 +159,25 @@ export async function startSimulatedWebdav(initial: Partial<WebdavOptions> = {})
     res.end();
   });
 
+  // Par défaut, aucune fermeture d'une connexion inactive par le serveur (comme `assistant-server.ts`, MC27-M-1) : le
+  // serveur simulé partage la boucle d'événements du client ; quand un travail synchrone la retient au-delà du délai
+  // (5 s par défaut, plus 1 s de marge), la minuterie du serveur, en retard, ferme la connexion juste après que le client
+  // y a écrit sa requête et avant que le serveur l'ait lue (recette Windows 38948936384 : « injoignable (ECONNRESET) »).
+  // Un vrai serveur ferme à l'heure, de son côté : cette fermeture-là est simulée explicitement (`idleCloseMs`).
+  // Marge que Node ajoute à `keepAliveTimeout` : réglable quand la version de Node l'expose (`keepAliveTimeoutBuffer`,
+  // 1 s par défaut), sinon comptée pour 1 s (borne haute).
+  const node = server as Server & { keepAliveTimeoutBuffer?: number };
+  const bufferSettable = typeof node.keepAliveTimeoutBuffer === 'number';
+  server.keepAliveTimeout = idleCloseMs;
+  if (idleCloseMs && bufferSettable) node.keepAliveTimeoutBuffer = 0;
+  const idleDeadlineMs = idleCloseMs ? idleCloseMs + (bufferSettable ? node.keepAliveTimeoutBuffer! : 1000) : null;
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   return {
     url,
     files,
     log,
+    idleDeadlineMs,
     // Les crochets s'ajoutent à ceux déjà armés ; `hooks: {}` les retire tous.
     set: (o) => {
       const { hooks, ...rest } = o;
