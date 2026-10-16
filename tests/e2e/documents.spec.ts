@@ -155,6 +155,11 @@ test('document géré : modèle, génération, ouverture, modification externe, 
   await expect(doc.locator('tr[data-version="2"]')).toContainText('Modifiée hors application');
   await expect(doc.locator('.documents-header')).toContainText('Version 2');
   await expect(doc.locator('tr[data-version="1"]')).toContainText('Générée depuis le modèle');
+  // Demande explicite (bouton) : chaque copie relue ; sans nouvelle version, le message le dit — seul ce relevé l'affiche
+  // (relecture du correctif du 2026-10-16 : le branchement du bouton n'était éprouvé par aucun essai).
+  await page.getByRole('button', { name: 'Vérifier les fichiers modifiés' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Vérification faite' })).toContainText('aucune nouvelle version enregistrée');
+  await expect(doc.locator('tr[data-version="3"]')).toHaveCount(0);
 
   // 5. UC-28 : divergence présentée avec sa provenance ; aucune correction silencieuse.
   const row = doc.locator('tr[data-divergence="objectif"]');

@@ -76,6 +76,16 @@ l’application détecte la modification et crée une **nouvelle version** « Mo
 **Vérifier les fichiers modifiés**). Le bouton **Consulter**, sur la ligne d’une version (par exemple la version 1), ouvre une ancienne version en lecture seule. Les
 versions ne sont jamais remplacées.
 
+- Au retour dans l’application, le relevé est automatique et rapide : une copie dont la taille et les dates n’ont pas
+  bougé n’est pas relue. **Vérifier les fichiers modifiés** relit chaque copie en entier ; sans nouvelle version, le
+  message le dit et rappelle qu’une copie encore ouverte ou verrouillée dans l’éditeur n’a pas pu être relue.
+- Un document que le relevé ne peut pas enregistrer (copie OneNote refusée par le lecteur ou illisible, copie trop
+  volumineuse) n’empêche pas le relevé des autres : il est nommé avec son motif, suivi des versions enregistrées.
+- Une copie de travail est bornée à **50 Mo**, comme un import. Au-delà, elle n’est jamais enregistrée comme version et
+  reste sur le disque ; la génération, l’import d’une version et l’archivage de ce document sont refusés (rien n’est
+  remplacé ni figé) tant qu’elle n’a pas été réduite. Le retour dans l’application la passe sans message ; la liste la
+  montre « Modifié hors application ».
+
 > En test, l’éditeur est simulé. L’ouverture réelle dans Word, Excel ou PowerPoint est à vérifier sur Windows
 > (recette `VERIFICATION_WINDOWS.md`, sections 2 et 10).
 

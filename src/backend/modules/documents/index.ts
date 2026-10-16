@@ -15,7 +15,7 @@ import { converterStatus } from './converter';
 import { conversionNote, exportPdf, PreviewStore, previewFileText, previewPdf, withImportableSource, withPublisherText } from './conversions';
 import { exportPlanningPdf, exportProjectXml } from './planning-export';
 import { exportOfficeFile } from './office-export';
-import { DocumentService } from './service';
+import { DocumentService, type ExternalChange, type ExternalSyncParams, type ExternalSyncRefusal } from './service';
 import { oneStatus, readOne, snapshotOne, type OneSourceSnapshot } from './one';
 
 // Un refus peut contenir des pertes dérivées de la source : le contrôle s'applique aussi avant cette restitution.
@@ -39,24 +39,54 @@ function afterOneRead(ctx: ModuleContext, method: OneGuardMethod, params: ApiPar
   };
 }
 
-async function syncWithOne(documents: DocumentService, params: { projectId: string } | { documentId: string }, recheck: () => Promise<void>) {
-  const out: { documentId: string; ref: string; version: number }[] = [];
-  for (const documentId of documents.externalSyncIds(params)) {
+/**
+ * Relevé qui compte des copies OneNote (lecteur asynchrone). Même règle que `DocumentService.syncExternal` : le relevé
+ * automatique au retour admet l'identité réutilisable pour toutes les copies, une demande de la personne relit chacune ;
+ * un document refusé (copie OneNote que le lecteur refuse, illisible ou modifiée pendant sa lecture) n'arrête pas le
+ * relevé des suivants, il est signalé à la fin avec les versions enregistrées (`externalSyncResult`). Un espace ou un
+ * compte changé pendant une lecture (`recheck`) arrête tout aussitôt : rien d'autre n'est relevé ni rendu.
+ */
+async function syncWithOne(documents: DocumentService, params: ExternalSyncParams, recheck: () => Promise<void>, ids = documents.externalSyncIds(params)) {
+  const recorded: ExternalChange[] = [];
+  const refused: ExternalSyncRefusal[] = [];
+  /** Refus propre au document : retenu ; toute autre erreur arrête le relevé, comme avant. */
+  const refuse = (documentId: string, e: unknown) => {
+    if (!PosError.is(e)) throw e;
+    refused.push({ documentId, error: e });
+  };
+  for (const documentId of ids) {
     if (documents.isOneDocument(documentId)) {
-      const candidate = documents.oneExternalSnapshot(documentId);
+      let candidate: ReturnType<DocumentService['oneExternalSnapshot']>;
+      try {
+        candidate = documents.oneExternalSnapshot(documentId, params);
+      } catch (e) {
+        refuse(documentId, e);
+        continue;
+      }
       if (!candidate) continue;
       const outcome = await readOneOutcome(candidate.source);
       await recheck();
-      if (!outcome.ok) throw outcome.error;
-      const read = outcome.value;
-      out.push(documents.syncPreparedOne(candidate, read.content));
+      if (!outcome.ok) {
+        refuse(documentId, outcome.error);
+        continue;
+      }
+      try {
+        recorded.push(documents.syncPreparedOne(candidate, outcome.value.content));
+      } catch (e) {
+        refuse(documentId, e);
+      }
     } else {
       // Une lecture ONE précédente a pu céder le contrôle : toujours revérifier avant la suite du lot.
       await recheck();
-      out.push(...documents.syncExternal({ documentId }));
+      try {
+        const r = documents.syncExternalDocument(documentId, params);
+        if (r) recorded.push(r);
+      } catch (e) {
+        refuse(documentId, e);
+      }
     }
   }
-  return out;
+  return documents.externalSyncResult(params, recorded, refused);
 }
 
 function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsApi & string> {
@@ -126,9 +156,9 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
       return withImportableSource(p.sourcePath, (sourcePath, c) => withPublisherText(sourcePath, (snapshot, read) => documents.importVersion({ ...p, sourcePath: snapshot, ...(c ? { note: [p.note, conversionNote(c)].filter(Boolean).join('\n') } : {}) }, read)));
     },
     'documents.syncExternal': (p) => {
-      const documents = d();
-      if (!documents.externalSyncIds(p).some((id) => documents.isOneDocument(id))) return documents.syncExternal(p);
-      return syncWithOne(documents, p, afterOneRead(ctx, 'documents.syncExternal', p));
+      const documents = d(), ids = documents.externalSyncIds(p); // projet parcouru une seule fois
+      if (!ids.some((id) => documents.isOneDocument(id))) return documents.syncExternal(p, ids);
+      return syncWithOne(documents, p, afterOneRead(ctx, 'documents.syncExternal', p), ids);
     },
     'documents.pathToOpen': (p) => d().pathToOpen(p.documentId, p.versionId),
     'documents.previewFile': (p) => {
