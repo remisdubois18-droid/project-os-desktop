@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ACL_MARKER_FILE, SYSTEM_SID, currentUserSid } from '../../src/backend/util/acl';
+import { ACL_MARKER_FILE, ACL_MARKER_VERSION, SYSTEM_SID, currentUserSid, readAclMarker } from '../../src/backend/util/acl';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -28,34 +28,36 @@ const dirs: string[] = [];
 const system32 = (...parts: string[]) => join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', ...parts);
 
 /**
- * Supprime un dossier d'essai durci par le produit. Sous Windows, les ACL sont d'abord réinitialisées (héritage du
- * parent rétabli, `icacls /reset /T`) pour que la suppression ne dépende pas de l'état exact de la DACL laissée
- * (héritage retiré, compte standard ou administrateur) ; meilleur effort, la suppression avec reprises dit toute
- * erreur restante.
+ * Supprime un dossier d'essai durci par le produit. La suppression (`attempt`, par défaut un `rmSync` à reprises
+ * courtes) est d'abord tentée telle quelle : un refus n'est jamais avalé — sous Windows, son code et son chemin sont
+ * imprimés (`[workspace-acl:nettoyage]`, pour savoir si l'EPERM de la recette hébergée se reproduit), puis les ACL
+ * sont réinitialisées (héritage du parent rétabli, `icacls /reset /T`) et la suppression reprise ; elle dit alors
+ * toute erreur restante. Ailleurs, le refus est rendu tel quel.
  */
-function removeTestTree(path: string): void {
-  if (WIN && existsSync(path)) spawnSync(system32('icacls.exe'), [path, '/reset', '/T', '/C', '/Q'], { timeout: 60_000, windowsHide: true });
-  // 5 reprises à délai croissant (≈ 3 s au plus) : sous la limite des crochets de vitest (10 s).
-  rmSync(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+function removeTestTree(path: string, attempt = () => rmSync(path, { recursive: true, force: true, maxRetries: 2, retryDelay: 100 })): void {
+  try {
+    attempt();
+  } catch (e) {
+    if (!WIN) throw e;
+    const err = e as NodeJS.ErrnoException;
+    console.warn(`[workspace-acl:nettoyage] suppression refusée (${err.code ?? err.message}) : ${err.path ?? path} — droits réinitialisés (icacls /reset /T), puis reprise`);
+    if (existsSync(path)) spawnSync(system32('icacls.exe'), [path, '/reset', '/T', '/C', '/Q'], { timeout: 60_000, windowsHide: true });
+    // Reprises à délai croissant (≈ 3 s au plus ; effectives sur EPERM à partir de Node 24.21 seulement).
+    rmSync(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
 }
 
 beforeEach(() => {
   env = testEnv();
 });
+// Délai du crochet : la tentative, la réinitialisation et la reprise doivent pouvoir s'enchaîner sans que
+// l'expiration du crochet ne masque le refus imprimé.
 afterEach(() => {
-  if (env) {
-    // L'espace de l'essai peut être resté ouvert (assertion échouée avant `workspace.close`) : `cleanup` ferme les
-    // sessions avant de supprimer. Droits rendus d'abord au parent, puis reprise de la suppression si elle échoue.
-    if (WIN && existsSync(env.root)) spawnSync(system32('icacls.exe'), [env.root, '/reset', '/T', '/C', '/Q'], { timeout: 60_000, windowsHide: true });
-    try {
-      env.cleanup();
-    } catch (e) {
-      if (!WIN) throw e;
-      removeTestTree(env.root);
-    }
-  }
+  // L'espace de l'essai peut être resté ouvert (assertion échouée avant `workspace.close`) : `cleanup` ferme les
+  // sessions avant de supprimer — c'est la première tentative.
+  if (env) removeTestTree(env.root, () => env.cleanup());
   for (const d of dirs.splice(0)) removeTestTree(d);
-});
+}, 30_000);
 
 /** SDDL réelle d'un chemin, lue par `icacls /save` (ligne 2 du fichier UTF-16LE). */
 function sddlOf(path: string): string {
@@ -115,12 +117,15 @@ interface Dacl {
   aces: Ace[];
 }
 
-/** DACL réelle d'un chemin : SDDL de `icacls /save`, principaux résolus en SID. */
+/**
+ * DACL réelle d'un chemin : SDDL de `icacls /save`, principaux résolus en SID. Une ACE conditionnelle
+ * (`(XA;…;SID;(condition))`) est comptée comme les autres : son principal est suivi de `;` et non de `)`.
+ */
 function daclOf(path: string): Dacl {
   const sddl = sddlOf(path);
   const controls = /^D:([A-Z]*)/.exec(sddl);
   expect(controls, `SDDL inattendue pour ${path} : ${sddl}`).not.toBeNull();
-  const aces = [...sddl.matchAll(/\((\w+);([^;()]*);([^;()]*);[^;()]*;[^;()]*;([^;()]+)\)/g)].map((m) => ({
+  const aces = [...sddl.matchAll(/\((\w+);([^;()]*);([^;()]*);[^;()]*;[^;()]*;([^;()]+)(?=[;)])/g)].map((m) => ({
     type: m[1]!,
     flags: m[2]!,
     rights: m[3]!,
@@ -197,12 +202,16 @@ describe.skipIf(!WIN)('espace de travail : durcissement NTFS (CH-102, SEC-D-5)',
     writeFileSync(join(dir, 'files', 'backup', 'auto', 'sauvegarde.posbackup'), 'archive');
     for (const p of [join(dir, 'files', 'backup'), join(dir, 'files', 'backup', 'auto', 'sauvegarde.posbackup')]) expectInherited(p);
 
-    // Marqueur lié au chemin et au compte ; événement tracé au journal.
+    // Marqueur lié au chemin et au compte, version courante ; événement tracé au journal.
     expect(existsSync(join(dir, ACL_MARKER_FILE))).toBe(true);
+    expect(readAclMarker(dir)).toMatchObject({ v: ACL_MARKER_VERSION, directory: dir });
     const events = aclEvents(app);
     expect(events).toHaveLength(1);
     expect(events[0]!.action).toBe('security.acl.hardened');
     expect(events[0]!.data).toContain('durcis');
+    // Un retrait fait par le produit après la pose (attribution Administrateurs du poste hébergé) est cité au journal ;
+    // imprimé ici pour rester observable dans le journal de la recette.
+    if (events[0]!.data.includes('retiré')) console.warn(`[workspace-acl:retraits] ${dir} : ${events[0]!.data}`);
 
     await app.call('workspace.close');
   });
@@ -214,6 +223,35 @@ describe.skipIf(!WIN)('espace de travail : durcissement NTFS (CH-102, SEC-D-5)',
     await app.call('workspace.close');
     await app.call('workspace.open', { directory: dir });
     expect(aclEvents(app)).toHaveLength(1);
+    await app.call('workspace.close');
+  });
+
+  it('espace durci par la version sans relecture (marqueur v:1) : DACL relue une fois à l’ouverture ; une attribution Administrateurs restée est retirée et journalisée', async () => {
+    const dir = join(env.workspacesDir, 'espace');
+    const app = env.makeApp();
+    await app.call('workspace.create', { directory: dir, name: 'Espace' });
+    await app.call('workspace.close');
+    const markV1 = () => writeFileSync(join(dir, ACL_MARKER_FILE), JSON.stringify({ v: 1, directory: dir, sid: currentUserSid(), at: '2026-10-01T00:00:00.000Z' }));
+
+    // DACL conforme sous un marqueur v:1 : aucune nouvelle pose, rien au journal, marqueur à jour.
+    markV1();
+    await app.call('workspace.open', { directory: dir });
+    expect(aclEvents(app)).toHaveLength(1);
+    expect(readAclMarker(dir)?.v).toBe(ACL_MARKER_VERSION);
+    await app.call('workspace.close');
+
+    // État d'un espace durci par l'ancienne version sur le poste hébergé : Administrateurs attribué sur la racine.
+    const r = spawnSync(system32('icacls.exe'), [dir, '/grant', '*S-1-5-32-544:(OI)(CI)F'], { encoding: 'utf8', timeout: 20_000, windowsHide: true });
+    expect(r.status, `icacls /grant : ${r.stderr || r.stdout}`).toBe(0);
+    markV1();
+    await app.call('workspace.open', { directory: dir });
+    expectHardened(dir);
+    expectInherited(join(dir, 'workspace.sqlite'));
+    const events = aclEvents(app);
+    expect(events).toHaveLength(2);
+    expect(events[1]!.action).toBe('security.acl.hardened');
+    expect(events[1]!.data).toContain('Administrateurs');
+    expect(readAclMarker(dir)?.v).toBe(ACL_MARKER_VERSION);
     await app.call('workspace.close');
   });
 

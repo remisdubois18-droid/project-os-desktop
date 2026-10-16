@@ -19,7 +19,10 @@
  * n'est nécessaire sur le contenu.
  *
  * Marqueur `.project-os-acl` à la racine d'un dossier durci : la propagation coûte ~0,2 ms/fichier,
- * le marqueur (lié au chemin et au SID) saute le rattrapage tant que le dossier n'a pas bougé. Il
+ * le marqueur (lié au chemin et au SID) saute le rattrapage tant que le dossier n'a pas bougé. Version
+ * courante `v: 2` (pose suivie de la relecture décrite plus bas) ; un marqueur `v: 1`, posé par une version
+ * qui ne relisait pas la DACL, déclenche **une** relecture (un `icacls /save`, sans propagation) : DACL
+ * conforme → marqueur `v: 2`, rien d'autre ; sinon, ou relecture impossible → durcissement complet. Il
  * n'est **jamais exporté** (hors `files/`, voir la liste des entrées d'archive) : une `.posbackup`
  * restaurée ne l'emporte pas et est redurcie à l'ouverture — elle hérite d'abord les ACL du dossier
  * cible. Un espace **copié** emporte le marqueur mais à un autre chemin : re-durcissement à
@@ -33,10 +36,15 @@
  * **explicite** préexistante (`/inheritance:r` ne retire que les ACE héritées, `/grant:r` ne remplace que les
  * principaux nommés) ou héritage converti en explicite — et le résultat ne doit pas en dépendre. La DACL est
  * donc relue (`icacls /save`, SDDL, indépendante de la langue du poste) : toute attribution à un autre
- * principal que le compte courant et SYSTEM est retirée (`/remove`, propagé par NTFS à la descendance), puis
- * la DACL est relue une seconde fois. Un reliquat qui résiste est un **échec dit** (`failed`), pas un
- * durcissement annoncé ; si la relecture elle-même est impossible, la pose reste rendue `applied` (aucun
- * échec inventé).
+ * principal que le compte courant et SYSTEM est retirée (`/remove`, propagé par NTFS à la descendance —
+ * hypothèse tirée de la documentation d'`icacls`, non encore observée sous Windows), puis la DACL est relue une
+ * seconde fois. Tout principal désignable (SID littéral ou alias universel) est retiré **avant** qu'un échec ne
+ * soit rendu ; les principaux retirés sont rendus dans le statut (`removed`) et cités par `aclStatusMessage`,
+ * donc au journal (`security.acl.hardened`, ou `failed`) : un retrait n'est jamais muet. Un reliquat qui
+ * résiste (alias relatif au poste ou au domaine, sans SID connu ici ; refus d'`icacls`) est un **échec dit**
+ * (`failed`), pas un durcissement annoncé ; si la relecture elle-même est impossible, la pose reste rendue
+ * `applied` (aucun échec inventé). Le compte courant et SYSTEM ne sont jamais retirés. Coût : un `icacls /save`
+ * de plus par pose sur un poste conforme ; `/remove` et une seconde relecture seulement s'il y a un étranger.
  *
  * Échec `icacls` : jamais silencieux — statut rendu à l'appelant, qui l'inscrit au journal de
  * l'espace (`security.acl.*`) ou l'affiche `[securite]` sur la console du poste ; l'ouverture et la
@@ -62,13 +70,17 @@ export const ACL_MARKER_FILE = '.project-os-acl';
 /** Systèmes de fichiers auxquels `icacls` s'applique : NTFS, et ReFS (DACL prises en charge). */
 const ACL_FILE_SYSTEMS = new Set(['NTFS', 'REFS']);
 
-/** Statut rendu par le durcissement : jamais d'exception (le confort ne casse jamais l'ouverture). */
+/**
+ * Statut rendu par le durcissement : jamais d'exception (le confort ne casse jamais l'ouverture). `removed` :
+ * principaux étrangers retirés de la DACL (tels que la SDDL les écrit : alias `BA` ou SID), présent seulement
+ * quand un retrait a eu lieu.
+ */
 export type AclStatus =
-  | { kind: 'applied'; repeat?: boolean }
+  | { kind: 'applied'; repeat?: boolean; removed?: string[] }
   | { kind: 'skipped' }
   | { kind: 'unsupported'; fileSystem: string | null; repeat?: boolean }
   | { kind: 'unavailable'; reason: string; repeat?: boolean }
-  | { kind: 'failed'; reason: string; repeat?: boolean };
+  | { kind: 'failed'; reason: string; repeat?: boolean; removed?: string[] };
 
 export type AclResult = AclStatus & { path: string };
 
@@ -190,19 +202,26 @@ export function aclSupportedFileSystem(fileSystem: string | null): boolean {
 
 /* ------------------------------------------------------------------ marqueur */
 
+/**
+ * Version du marqueur posée aujourd'hui. `1` : pose seule, DACL jamais relue (versions d'avant la recette Windows
+ * hébergée du 2026-10-15) — un tel dossier a pu garder un autre principal (Administrateurs observé) et est relu
+ * une fois. `2` : pose, relecture et retrait des principaux étrangers.
+ */
+export const ACL_MARKER_VERSION = 2;
+
 interface AclMarker {
-  v: 1;
+  v: 1 | 2;
   directory: string;
   sid: string;
   at: string;
 }
 
-/** Marqueur lu à la racine d'un dossier durci ; `null` absent ou illisible (jamais une erreur). */
+/** Marqueur lu à la racine d'un dossier durci (version 1 ou 2) ; `null` absent ou illisible (jamais une erreur). */
 export function readAclMarker(directory: string): AclMarker | null {
   try {
     const raw: unknown = JSON.parse(readFileSync(join(directory, ACL_MARKER_FILE), 'utf8'));
     const m = raw as Partial<AclMarker> | null;
-    return m && m.v === 1 && typeof m.directory === 'string' && typeof m.sid === 'string' && typeof m.at === 'string' ? (m as AclMarker) : null;
+    return m && (m.v === 1 || m.v === 2) && typeof m.directory === 'string' && typeof m.sid === 'string' && typeof m.at === 'string' ? (m as AclMarker) : null;
   } catch {
     return null;
   }
@@ -213,7 +232,7 @@ function writeAclMarker(directory: string, sid: string): void {
   try {
     const file = join(directory, ACL_MARKER_FILE);
     const tmp = `${file}.tmp-${process.pid}`;
-    const marker: AclMarker = { v: 1, directory: resolve(directory), sid, at: new Date().toISOString() };
+    const marker: AclMarker = { v: ACL_MARKER_VERSION, directory: resolve(directory), sid, at: new Date().toISOString() };
     writeFileSync(tmp, `${JSON.stringify(marker, null, 2)}\n`, 'utf8');
     renameSync(tmp, file);
   } catch {
@@ -255,39 +274,95 @@ export function parseDacl(sddl: string): ParsedDacl {
 }
 
 /**
- * Alias SDDL **universels** (identiques sur tous les postes, norme SDDL) → SID : de quoi désigner à `icacls`
- * un principal que la SDDL nomme par son alias. `SY` (SYSTEM) en est absent : il est conservé, jamais retiré.
- * Les alias relatifs au poste ou au domaine (`LA`, `LG`, `DA`…) n'ont pas de SID fixe : non listés.
+ * Alias SDDL **universels** (identiques sur tous les postes, norme SDDL — `sddl.h`) → SID et libellé français :
+ * de quoi désigner à `icacls` un principal que la SDDL nomme par son alias, et le nommer lisiblement dans les
+ * messages. `SY` (SYSTEM) en est absent : il est conservé, jamais retiré. Les alias relatifs au poste ou au
+ * domaine (`LA`, `DA`…) n'ont pas de SID fixe : table à part, libellés seulement. Les alias de niveau
+ * d'intégrité (`LW`, `ME`, `HI`, `SI`…) n'apparaissent que dans la SACL, jamais dans la DACL : non listés.
  */
-const SDDL_ALIAS_SIDS: Readonly<Record<string, string>> = {
-  AC: 'S-1-15-2-1', // Tous les packages d'application
-  AN: 'S-1-5-7', // Ouverture de session anonyme
-  AU: 'S-1-5-11', // Utilisateurs authentifiés
-  BA: 'S-1-5-32-544', // Administrateurs
-  BG: 'S-1-5-32-546', // Invités
-  BO: 'S-1-5-32-551', // Opérateurs de sauvegarde
-  BU: 'S-1-5-32-545', // Utilisateurs
-  CG: 'S-1-3-1', // Groupe créateur
-  CO: 'S-1-3-0', // Propriétaire créateur
-  ED: 'S-1-5-9', // Contrôleurs de domaine d'entreprise
-  IU: 'S-1-5-4', // Interactif
-  LS: 'S-1-5-19', // Service local
-  MU: 'S-1-5-32-558', // Utilisateurs de l'analyseur de performances
-  NO: 'S-1-5-32-556', // Opérateurs de configuration réseau
-  NS: 'S-1-5-20', // Service réseau
-  NU: 'S-1-5-2', // Réseau
-  OW: 'S-1-3-4', // Droits du propriétaire
-  PO: 'S-1-5-32-550', // Opérateurs d'impression
-  PS: 'S-1-5-10', // Soi-même
-  PU: 'S-1-5-32-547', // Utilisateurs avec pouvoir
-  RC: 'S-1-5-12', // Code restreint
-  RD: 'S-1-5-32-555', // Utilisateurs du Bureau à distance
-  RE: 'S-1-5-32-552', // Réplicateurs
-  RU: 'S-1-5-32-554', // Accès compatible pré-Windows 2000
-  SO: 'S-1-5-32-549', // Opérateurs de serveur
-  SU: 'S-1-5-6', // Ouverture de session de service
-  WD: 'S-1-1-0', // Tout le monde
+const SDDL_UNIVERSAL_ALIASES: Readonly<Record<string, readonly [sid: string, label: string]>> = {
+  AA: ['S-1-5-32-579', 'Opérateurs d’assistance de contrôle d’accès'],
+  AC: ['S-1-15-2-1', 'Tous les packages d’application'],
+  AN: ['S-1-5-7', 'Ouverture de session anonyme'],
+  AO: ['S-1-5-32-548', 'Opérateurs de compte'],
+  AS: ['S-1-18-1', 'Identité déclarée par une autorité d’authentification'],
+  AU: ['S-1-5-11', 'Utilisateurs authentifiés'],
+  BA: ['S-1-5-32-544', 'Administrateurs'],
+  BG: ['S-1-5-32-546', 'Invités'],
+  BO: ['S-1-5-32-551', 'Opérateurs de sauvegarde'],
+  BU: ['S-1-5-32-545', 'Utilisateurs'],
+  CD: ['S-1-5-32-574', 'Accès DCOM au service de certificats'],
+  CG: ['S-1-3-1', 'Groupe créateur'],
+  CO: ['S-1-3-0', 'Propriétaire créateur'],
+  CY: ['S-1-5-32-569', 'Opérateurs de chiffrement'],
+  ED: ['S-1-5-9', 'Contrôleurs de domaine d’entreprise'],
+  ER: ['S-1-5-32-573', 'Lecteurs des journaux d’événements'],
+  ES: ['S-1-5-32-576', 'Serveurs de points de terminaison RDS'],
+  HA: ['S-1-5-32-578', 'Administrateurs Hyper-V'],
+  IS: ['S-1-5-32-568', 'IIS_IUSRS'],
+  IU: ['S-1-5-4', 'Interactif'],
+  LS: ['S-1-5-19', 'Service local'],
+  LU: ['S-1-5-32-559', 'Utilisateurs du journal de performances'],
+  MS: ['S-1-5-32-577', 'Serveurs de gestion RDS'],
+  MU: ['S-1-5-32-558', 'Utilisateurs de l’Analyseur de performances'],
+  NO: ['S-1-5-32-556', 'Opérateurs de configuration réseau'],
+  NS: ['S-1-5-20', 'Service réseau'],
+  NU: ['S-1-5-2', 'Réseau'],
+  OW: ['S-1-3-4', 'Droits du propriétaire'],
+  PO: ['S-1-5-32-550', 'Opérateurs d’impression'],
+  PS: ['S-1-5-10', 'Soi-même (SELF)'],
+  PU: ['S-1-5-32-547', 'Utilisateurs avec pouvoir'],
+  RA: ['S-1-5-32-575', 'Serveurs d’accès à distance RDS'],
+  RC: ['S-1-5-12', 'Code restreint'],
+  RD: ['S-1-5-32-555', 'Utilisateurs du Bureau à distance'],
+  RE: ['S-1-5-32-552', 'Duplicateurs'],
+  RM: ['S-1-5-32-580', 'Utilisateurs de gestion à distance'],
+  RU: ['S-1-5-32-554', 'Accès compatible pré-Windows 2000'],
+  SO: ['S-1-5-32-549', 'Opérateurs de serveur'],
+  SS: ['S-1-18-2', 'Identité déclarée par un service'],
+  SU: ['S-1-5-6', 'Service'],
+  UD: ['S-1-5-84-0-0-0-0-0', 'Pilotes en mode utilisateur'],
+  WD: ['S-1-1-0', 'Tout le monde'],
+  WR: ['S-1-5-33', 'Code à écriture restreinte'],
 };
+
+/** Libellé d'un SID universel écrit en toutes lettres dans la SDDL (même table, lue par SID). */
+const UNIVERSAL_LABEL_BY_SID: ReadonlyMap<string, string> = new Map(Object.values(SDDL_UNIVERSAL_ALIASES).map(([sid, label]) => [sid, label]));
+
+/**
+ * Alias SDDL **relatifs** au poste (`LA`, `LG`) ou au domaine (`DA`, `DU`…) : leur SID dépend du poste ou du
+ * domaine et n'est pas connu ici — libellés seulement (messages), jamais retirés à l'aveugle.
+ */
+const SDDL_RELATIVE_LABELS: Readonly<Record<string, string>> = {
+  AP: 'Utilisateurs protégés',
+  CA: 'Éditeurs de certificats',
+  CN: 'Contrôleurs de domaine clonables',
+  DA: 'Admins du domaine',
+  DC: 'Ordinateurs du domaine',
+  DD: 'Contrôleurs de domaine',
+  DG: 'Invités du domaine',
+  DU: 'Utilisateurs du domaine',
+  EA: 'Administrateurs de l’entreprise',
+  EK: 'Administrateurs de clés Entreprise',
+  KA: 'Administrateurs de clés',
+  LA: 'Administrateur local du poste',
+  LG: 'Invité local du poste',
+  PA: 'Propriétaires créateurs de la stratégie de groupe',
+  RO: 'Contrôleurs de domaine d’entreprise en lecture seule',
+  RS: 'Serveurs RAS et IAS',
+  SA: 'Administrateurs du schéma',
+};
+
+/**
+ * Nom lisible d'un principal de SDDL pour un message destiné à l'utilisateur : libellé français, alias ou SID
+ * entre parenthèses pour le support (« Administrateurs (BA) »). Un SID inconnu reste cité tel quel.
+ */
+export function trusteeLabel(trustee: string): string {
+  const t = trustee.toUpperCase();
+  const label = SDDL_UNIVERSAL_ALIASES[t]?.[1] ?? SDDL_RELATIVE_LABELS[t] ?? UNIVERSAL_LABEL_BY_SID.get(t);
+  if (label) return `${label} (${trustee})`;
+  return isWellFormedSid(trustee) ? `compte ou groupe ${trustee}` : `« ${trustee} »`;
+}
 
 /**
  * Alias SDDL d'un **compte** (et non d'un groupe) relatif au poste : `LA` = administrateur local (RID 500),
@@ -300,14 +375,13 @@ const RELATIVE_ACCOUNT_RIDS: Readonly<Record<string, string>> = { LA: '500', LG:
 /** SID désigné par un principal de SDDL ; `null` si l'alias est relatif au poste ou au domaine (non résoluble ici). */
 export function trusteeSid(trustee: string): string | null {
   if (isWellFormedSid(trustee)) return trustee;
-  return SDDL_ALIAS_SIDS[trustee.toUpperCase()] ?? null;
+  return SDDL_UNIVERSAL_ALIASES[trustee.toUpperCase()]?.[0] ?? null;
 }
 
 /**
- * Vrai si le principal de la SDDL désigne le compte courant : son SID littéral, ou l'alias `LA`/`LG` quand
- * le SID du compte est celui d'un compte de RID 500/501. Limite consignée : pour un compte de **domaine** de
- * RID 500, `LA` (l'administrateur local, autre compte) serait pris pour lui ; une telle ACE explicite ne
- * peut venir que d'un tiers, et ce compte local n'a de toute façon pas les droits du compte courant.
+ * Vrai si le principal de la SDDL **peut** désigner le compte courant : son SID littéral, ou l'alias `LA`/`LG`
+ * quand le SID du compte est celui d'un compte de RID 500/501. Pris seul, ce test ne distingue pas l'administrateur
+ * local (`LA`) d'un compte de **domaine** de RID 500 : `foreignTrustees` lève l'ambiguïté avec le reste de la DACL.
  */
 export function isCurrentUserTrustee(trustee: string, userSid: string): boolean {
   const t = trustee.toUpperCase();
@@ -317,17 +391,49 @@ export function isCurrentUserTrustee(trustee: string, userSid: string): boolean 
   return rid !== undefined && u.startsWith('S-1-5-21-') && u.endsWith(`-${rid}`);
 }
 
+/** Vrai pour SYSTEM, par alias (`SY`) ou par SID. */
+const isSystemTrustee = (trustee: string) => trustee.toUpperCase() === 'SY' || trustee === SYSTEM_SID;
+
+/**
+ * Prédicat « ce principal est le compte courant » pour une DACL donnée. Windows écrit un même SID toujours de la
+ * même façon : si le SID du compte figure **en toutes lettres** dans la DACL, le compte n'est pas celui que
+ * désigne `LA`/`LG` (cas d'un compte de domaine de RID 500 sur un poste membre : `LA` y est l'administrateur
+ * local, un autre compte) — l'alias est alors étranger. Constaté : un compte local de RID 500 est écrit `LA`
+ * (recette hébergée du 2026-10-15). Hypothèse : un compte de domaine de RID 500 est écrit en SID littéral sur
+ * un poste membre (non observé, aucun tel compte sur la machine de recette).
+ */
+function currentUserMatcher(entries: readonly DaclEntry[], userSid: string): (trustee: string) => boolean {
+  const literal = entries.some((e) => e.trustee.toUpperCase() === userSid.toUpperCase());
+  return (trustee) => (literal ? trustee.toUpperCase() === userSid.toUpperCase() : isCurrentUserTrustee(trustee, userSid));
+}
+
 /**
  * Principaux de la DACL autres que le compte courant et SYSTEM, dans l'ordre de la SDDL, sans doublon :
  * ce que le durcissement (« compte courant + SYSTEM, seulement ») ne doit jamais laisser.
  */
 export function foreignTrustees(entries: readonly DaclEntry[], userSid: string): string[] {
+  const isUser = currentUserMatcher(entries, userSid);
   const out: string[] = [];
   for (const { trustee } of entries) {
-    if (trustee.toUpperCase() === 'SY' || trustee === SYSTEM_SID || isCurrentUserTrustee(trustee, userSid)) continue;
+    if (isSystemTrustee(trustee) || isUser(trustee)) continue;
     if (!out.includes(trustee)) out.push(trustee);
   }
   return out;
+}
+
+/**
+ * Vrai si la DACL est celle du durcissement : héritage bloqué, aucun principal étranger, le compte courant et
+ * SYSTEM tous deux autorisés. Sert à la relecture unique d'un dossier au marqueur `v: 1`.
+ */
+export function isHardenedDacl(dacl: ParsedDacl, userSid: string): boolean {
+  const isUser = currentUserMatcher(dacl.entries, userSid);
+  const allowed = dacl.entries.filter((e) => e.type === 'A');
+  return (
+    dacl.protected &&
+    foreignTrustees(dacl.entries, userSid).length === 0 &&
+    allowed.some((e) => isUser(e.trustee)) &&
+    allowed.some((e) => isSystemTrustee(e.trustee))
+  );
 }
 
 /** DACL réelle d'un chemin, lue par `icacls /save` (UTF-16LE, ligne 2 = SDDL) ; `null` si la lecture échoue. */
@@ -378,30 +484,43 @@ function runIcacls(path: string, sid: string, dir: boolean): AclStatus {
 /**
  * Relit la DACL posée et retire toute attribution à un autre principal que le compte courant et SYSTEM
  * (voir l'en-tête : `/inheritance:r` + `/grant:r` ne l'assurent pas à eux seuls), puis relit pour confirmer.
- * Rend `applied` si la DACL est conforme ou si elle n'a pas pu être relue (état inconnu, pas d'échec inventé) ;
- * `failed` si un principal étranger ne peut pas être retiré ou subsiste.
+ * Tout principal désignable est retiré, même quand un autre résiste : l'échec éventuel porte sur ce qui reste
+ * réellement. Rend `applied` si la DACL est conforme ou si elle n'a pas pu être relue (état inconnu, pas d'échec
+ * inventé) ; `failed` si un principal étranger subsiste. Les principaux retirés sont rendus dans `removed`.
  */
 function retireForeignTrustees(path: string, sid: string): AclStatus {
   const before = readDacl(path);
   if (!before) return { kind: 'applied' };
   const foreign = foreignTrustees(before.entries, sid);
   if (foreign.length === 0) return { kind: 'applied' };
+  const kept: string[] = [];
+  let toolError: string | null = null;
   for (const trustee of foreign) {
     const other = trusteeSid(trustee);
     // Jamais le compte courant ni SYSTEM (une table erronée ne doit pas pouvoir les retirer) ; alias relatif au
-    // poste ou au domaine : pas de SID à désigner à icacls.
+    // poste ou au domaine : pas de SID à désigner à icacls — gardé, l'échec sera dit après les autres retraits.
     if (!other || other.toUpperCase() === sid.toUpperCase() || other === SYSTEM_SID) {
-      return { kind: 'failed', reason: `l’accès reste ouvert à « ${trustee} », qui ne peut pas être retiré automatiquement` };
+      kept.push(trustee);
+      continue;
     }
-    const removed = icacls([path, '/remove', `*${other}`]);
-    if (removed.kind !== 'applied') return removed;
+    const removal = icacls([path, '/remove', `*${other}`]);
+    if (removal.kind !== 'applied') {
+      kept.push(trustee);
+      toolError ??= 'reason' in removal ? removal.reason : removal.kind;
+    }
   }
+  // Seconde relecture : elle fait foi. Illisible : on s'en tient aux codes de retour d'icacls.
   const after = readDacl(path);
-  if (!after) return { kind: 'applied' };
-  const left = foreignTrustees(after.entries, sid);
-  return left.length === 0
-    ? { kind: 'applied' }
-    : { kind: 'failed', reason: `l’accès reste ouvert à d’autres comptes que le compte courant et SYSTEM (${left.join(', ')})` };
+  const left = after ? foreignTrustees(after.entries, sid) : kept;
+  const removed = foreign.filter((t) => !left.includes(t));
+  const trace = removed.length > 0 ? { removed } : {};
+  if (left.length === 0) return { kind: 'applied', ...trace };
+  const cause = toolError ? ` (icacls : ${toolError})` : '';
+  return {
+    kind: 'failed',
+    reason: `l’accès reste ouvert à ${left.map(trusteeLabel).join(', ')}, en plus du compte courant et de SYSTEM — à retirer à la main dans l’onglet Sécurité des propriétés${cause}`,
+    ...trace,
+  };
 }
 
 /** Une commande `icacls` (System32, chemin absolu) : statut lisible, jamais d'exception. */
@@ -429,9 +548,12 @@ function icacls(args: string[]): AclStatus {
 
 /**
  * Durcit un **dossier** existant sous Windows : ACL « compte courant + SYSTEM » sur le dossier et,
- * par propagation NTFS, sur toute la descendance (ACE héritées remplacées ; explicites conservées,
- * sous-arbres à héritage coupé ignorés). Sautée quand le marqueur prouve le durcissement au même
- * chemin sous le même compte. Jamais d'exception, jamais hors Windows.
+ * par propagation NTFS, sur toute la descendance. Racine : héritage retiré, deux attributions explicites, et
+ * **toute autre attribution explicite de la racine retirée** après relecture (`/remove`, principaux rendus dans
+ * `removed`) ; descendance : ACE héritées remplacées, ACE explicites posées sur un enfant conservées, sous-arbres
+ * à héritage coupé ignorés. Sautée quand le marqueur `v: 2` prouve le durcissement au même chemin sous le même
+ * compte ; un marqueur `v: 1` fait relire la DACL une fois (conforme : marqueur mis à jour, `skipped` ; sinon
+ * durcissement complet). Jamais d'exception, jamais hors Windows.
  */
 export function hardenDirectory(directory: string): AclStatus {
   if (process.platform !== 'win32') return { kind: 'skipped' };
@@ -446,7 +568,16 @@ export function hardenDirectory(directory: string): AclStatus {
     return report(directory, { kind: 'failed', reason: `le dossier est illisible : ${e instanceof Error ? e.message : String(e)}` });
   }
   const marker = readAclMarker(directory);
-  if (marker && resolve(marker.directory) === resolve(directory) && marker.sid === sid) return { kind: 'skipped' };
+  if (marker && resolve(marker.directory) === resolve(directory) && marker.sid === sid) {
+    if (marker.v === ACL_MARKER_VERSION) return { kind: 'skipped' };
+    // Marqueur `v: 1` : posé sans relecture de la DACL. Relecture unique (un `icacls /save`, sans propagation) ;
+    // conforme → marqueur à jour ; non conforme ou illisible → durcissement complet ci-dessous.
+    const dacl = readDacl(directory);
+    if (dacl && isHardenedDacl(dacl, sid)) {
+      writeAclMarker(directory, sid);
+      return { kind: 'skipped' };
+    }
+  }
   const fs = volumeFileSystem(directory);
   if (!aclSupportedFileSystem(fs)) return report(directory, { kind: 'unsupported', fileSystem: fs });
   const status = runIcacls(directory, sid, true);
@@ -456,7 +587,8 @@ export function hardenDirectory(directory: string): AclStatus {
 
 /**
  * Durcit un **fichier** sous Windows (ex. un coffre `.posvault` déclaré hors du dossier des réglages) :
- * ACL « compte courant + SYSTEM », héritage retiré. Idempotent, sans marqueur ; jamais d'exception.
+ * ACL « compte courant + SYSTEM », héritage retiré, toute autre attribution explicite retirée après relecture
+ * (comme pour un dossier). Idempotent, sans marqueur ; jamais d'exception.
  */
 export function hardenFile(path: string): AclStatus {
   if (process.platform !== 'win32') return { kind: 'skipped' };
@@ -512,11 +644,18 @@ export function hardenStationStorage(settingsDir: string): AclResult[] {
 
 /* ------------------------------------------------------------------ journal et affichage */
 
-/** Résumé lisible d'un statut, pour le journal de l'espace ou le `[securite]` du poste. */
+/** Mention des principaux retirés (« Accès retiré à : Administrateurs (BA). »), vide s'il n'y en a pas. */
+const removedNote = (removed: readonly string[] | undefined) =>
+  removed && removed.length > 0 ? ` Accès retiré à : ${removed.map(trusteeLabel).join(', ')}.` : '';
+
+/**
+ * Résumé lisible d'un statut, pour le journal de l'espace (`data.summary` de `security.acl.*`) ou le `[securite]`
+ * du poste. Les principaux retirés y sont toujours cités : un retrait n'est jamais muet.
+ */
 export function aclStatusMessage(path: string, status: AclStatus): string {
   switch (status.kind) {
     case 'applied':
-      return 'Droits NTFS durcis (accès limité au compte courant et à SYSTEM).';
+      return `Droits NTFS durcis (accès limité au compte courant et à SYSTEM).${removedNote(status.removed)}`;
     case 'skipped':
       return 'Droits NTFS déjà durcis.';
     case 'unsupported':
@@ -524,7 +663,7 @@ export function aclStatusMessage(path: string, status: AclStatus): string {
     case 'unavailable':
       return `Droits NTFS non appliqués sur « ${path} » : ${status.reason}.`;
     case 'failed':
-      return `Le durcissement des droits NTFS de « ${path} » a échoué : ${status.reason}.`;
+      return `Le durcissement des droits NTFS de « ${path} » a échoué : ${status.reason}.${removedNote(status.removed)}`;
   }
 }
 

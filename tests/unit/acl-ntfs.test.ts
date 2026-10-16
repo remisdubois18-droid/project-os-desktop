@@ -14,8 +14,13 @@
  * indépendante de celle du produit. L'exigence reste stricte : exactement le compte courant et SYSTEM.
  *
  * Les essais « flux simulé » rejouent, sous POSIX, la séquence d'appels d'`icacls` du produit contre un faux
- * poste : ils prouvent la logique (relecture, retrait, échec dit), jamais le comportement de Windows — c'est
- * le rôle des essais sous Windows réel, au-dessus.
+ * poste : ils prouvent la logique (relecture, retrait, échec dit, marqueur v:1 relu), jamais le comportement de
+ * Windows — c'est le rôle des essais sous Windows réel, au-dessus.
+ *
+ * Sous Windows, une sonde (pose d'`icacls` en deux temps sur un dossier neuf, SDDL du parent, propriétaire) est
+ * imprimée à chaque passage (`[acl-ntfs:sonde]`) et jointe au message de tout statut autre que `applied` ; les
+ * principaux que le produit a dû retirer sont imprimés (`[acl-ntfs:retraits]`) : de quoi établir l'origine de
+ * l'attribution Administrateurs observée sur le poste hébergé, même quand le produit l'a corrigée.
  */
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
@@ -25,6 +30,7 @@ import { spawnSync } from 'node:child_process';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ACL_MARKER_FILE,
+  ACL_MARKER_VERSION,
   SYSTEM_SID,
   aclJournalAction,
   aclStatusMessage,
@@ -35,13 +41,16 @@ import {
   hardenFile,
   hardenStationStorage,
   isCurrentUserTrustee,
+  isHardenedDacl,
   isWellFormedSid,
   parseDacl,
   parseWhoamiUserSid,
   readAclMarker,
+  trusteeLabel,
   trusteeSid,
   volumeDriveLetter,
   volumeFileSystem,
+  type AclStatus,
 } from '../../src/backend/util/acl';
 import { systemFailure } from '../../src/backend/workspace/fs-failure';
 
@@ -75,15 +84,22 @@ const STANDARD_SID = 'S-1-5-21-1111111111-2222222222-3333333333-1001';
 const system32 = (...parts: string[]) => join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', ...parts);
 
 /**
- * Supprime un dossier d'essai. Sous Windows, les ACL sont d'abord réinitialisées (héritage du parent rétabli,
- * `icacls /reset /T`) : un dossier durci par le produit — héritage retiré, compte courant + SYSTEM — doit rester
- * supprimable quel que soit l'état exact de sa DACL (compte standard ou administrateur). Meilleur effort ;
- * la suppression elle-même, avec reprises, dit toute erreur restante.
+ * Supprime un dossier d'essai. La suppression est d'abord tentée telle quelle : un refus n'est jamais avalé — sous
+ * Windows, son code et son chemin sont imprimés (`[acl-ntfs:nettoyage]`), puis les ACL sont réinitialisées
+ * (héritage du parent rétabli, `icacls /reset /T`) et la suppression reprise ; elle dit alors toute erreur restante.
+ * Ailleurs, le refus est rendu tel quel.
  */
 function removeTestTree(path: string): void {
-  if (WIN && existsSync(path)) spawnSync(system32('icacls.exe'), [path, '/reset', '/T', '/C', '/Q'], { timeout: 60_000, windowsHide: true });
-  // 5 reprises à délai croissant (≈ 3 s au plus) : sous la limite des crochets de vitest (10 s).
-  rmSync(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  try {
+    rmSync(path, { recursive: true, force: true, maxRetries: 2, retryDelay: 100 });
+  } catch (e) {
+    if (!WIN) throw e;
+    const err = e as NodeJS.ErrnoException;
+    console.warn(`[acl-ntfs:nettoyage] suppression refusée (${err.code ?? err.message}) : ${err.path ?? path} — droits réinitialisés (icacls /reset /T), puis reprise`);
+    if (existsSync(path)) spawnSync(system32('icacls.exe'), [path, '/reset', '/T', '/C', '/Q'], { timeout: 60_000, windowsHide: true });
+    // Reprises à délai croissant (≈ 3 s au plus ; effectives sur EPERM à partir de Node 24.21 seulement).
+    rmSync(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
 }
 
 const dirs: string[] = [];
@@ -92,10 +108,12 @@ const tmp = (name: string) => {
   dirs.push(d);
   return d;
 };
+// Délai du crochet : plusieurs dossiers peuvent passer par la reprise (≈ 4 s chacun au pire) sans que l'expiration
+// du crochet ne masque le refus imprimé.
 afterEach(() => {
   sim.spawn = null;
   for (const d of dirs.splice(0)) removeTestTree(d);
-});
+}, 30_000);
 
 /** SDDL réelle d'un chemin, lue par `icacls /save` (ligne 2 du fichier UTF-16LE). */
 function sddlOf(path: string): string {
@@ -156,12 +174,15 @@ interface Dacl {
   aces: Ace[];
 }
 
-/** DACL réelle d'un chemin : SDDL de `icacls /save`, principaux résolus en SID. */
+/**
+ * DACL réelle d'un chemin : SDDL de `icacls /save`, principaux résolus en SID. Une ACE conditionnelle
+ * (`(XA;…;SID;(condition))`) est comptée comme les autres : son principal est suivi de `;` et non de `)`.
+ */
 function daclOf(path: string): Dacl {
   const sddl = sddlOf(path);
   const controls = /^D:([A-Z]*)/.exec(sddl);
   expect(controls, `SDDL inattendue pour ${path} : ${sddl}`).not.toBeNull();
-  const aces = [...sddl.matchAll(/\((\w+);([^;()]*);([^;()]*);[^;()]*;[^;()]*;([^;()]+)\)/g)].map((m) => ({
+  const aces = [...sddl.matchAll(/\((\w+);([^;()]*);([^;()]*);[^;()]*;[^;()]*;([^;()]+)(?=[;)])/g)].map((m) => ({
     type: m[1]!,
     flags: m[2]!,
     rights: m[3]!,
@@ -171,14 +192,15 @@ function daclOf(path: string): Dacl {
 }
 
 /**
- * Rejoue la pose d'`icacls` en deux temps sur un dossier neuf (SDDL après chaque étape, propriétaire) : indice sur
- * l'origine d'une attribution inattendue — héritée, explicite ou convertie. N'est appelée qu'à l'échec d'un essai.
+ * Rejoue la pose d'`icacls` en deux temps sur un dossier neuf (SDDL du parent, puis après chaque étape ;
+ * propriétaire) : indice sur l'origine d'une attribution inattendue — héritée, explicite ou convertie. Jointe au
+ * message de tout écart, et imprimée une fois sans condition par l'essai « sonde de diagnostic ».
  */
 function probeStages(): string {
   const probe = mkdtempSync(join(tmpdir(), 'pos-acl-probe-'));
   try {
     const run = (args: string[]) => spawnSync(system32('icacls.exe'), [probe, ...args], { encoding: 'utf8', timeout: 20_000, windowsHide: true }).status;
-    const stages = [`neuf : ${sddlOf(probe)}`];
+    const stages = [`parent : ${sddlOf(dirname(probe))}`, `neuf : ${sddlOf(probe)}`];
     const inheritance = run(['/inheritance:r']);
     stages.push(`après /inheritance:r (code ${String(inheritance)}) : ${sddlOf(probe)}`);
     const grant = run(['/grant:r', `*${currentUserSid()!}:(OI)(CI)F`, `*${SYSTEM_SID}:(OI)(CI)F`]);
@@ -217,6 +239,27 @@ function diagnose(path: string, d: Dacl): string {
 
 function check(ok: boolean, message: () => string): void {
   if (!ok) throw new Error(message());
+}
+
+/**
+ * Exige le statut `applied` ; sinon l'erreur emporte le diagnostic complet (SDDL, SID résolus, parent, sonde) —
+ * c'est précisément quand le produit rend `failed` que la sonde doit s'imprimer. Rend les principaux retirés par
+ * le produit, imprimés quand il y en a (`[acl-ntfs:retraits]`) : l'attribution inattendue du poste hébergé reste
+ * observable même corrigée.
+ */
+function expectApplied(path: string, status: AclStatus): string[] {
+  if (status.kind !== 'applied') {
+    let detail: string;
+    try {
+      detail = diagnose(path, daclOf(path));
+    } catch (e) {
+      detail = `DACL illisible (${e instanceof Error ? e.message : String(e)})\n  sonde icacls sur un dossier neuf :\n    ${probeStages()}`;
+    }
+    throw new Error(`statut attendu « applied », reçu ${JSON.stringify(status)}\n  ${detail}`);
+  }
+  const removed = status.removed ?? [];
+  if (removed.length > 0) console.warn(`[acl-ntfs:retraits] ${path} : ${removed.join(', ')} retiré(s) par le produit après la pose`);
+  return removed;
 }
 
 /** Les SID de la DACL sont exactement ceux attendus (ordre indifférent) : le compte courant et SYSTEM. */
@@ -260,11 +303,20 @@ describe.skipIf(!WIN)('acl.ts — icacls réel sous Windows (CH-102, SEC-D-5)', 
     expect(volumeFileSystem(tmpdir())).toBe('NTFS');
   });
 
+  it('sonde de diagnostic, imprimée à chaque passage : pose icacls en deux temps sur un dossier neuf', () => {
+    // Observation, pas exigence : la sonde dit d'où viendrait une attribution inattendue (héritée du parent,
+    // explicite dès la création, ou apparue à la pose) — hypothèses (a)/(b) de la recette hébergée du 2026-10-15.
+    const text = probeStages();
+    console.info(`[acl-ntfs:sonde] compte ${String(currentUserSid())}\n    ${text}`);
+    expect(text, text).toContain('neuf :');
+  });
+
   it('hardenDirectory : DACL limitée au compte courant et à SYSTEM (SID résolus), héritage retiré, marqueur posé', () => {
     const dir = tmp('dir');
     writeFileSync(join(dir, 'deja-la.txt'), 'avant');
-    const status = hardenDirectory(dir);
-    expect(status).toEqual({ kind: 'applied' });
+    // Un retrait éventuel (attribution apparue à la pose, cas du poste hébergé) est admis mais imprimé ;
+    // la DACL finale, elle, est exigée stricte ci-dessous.
+    expectApplied(dir, hardenDirectory(dir));
     const sid = currentUserSid()!;
 
     // Racine : héritage bloqué, exactement le compte courant et SYSTEM. Compte standard ou administrateur
@@ -277,17 +329,20 @@ describe.skipIf(!WIN)('acl.ts — icacls réel sous Windows (CH-102, SEC-D-5)', 
     writeFileSync(join(dir, 'apres.txt'), 'apres');
     expectInherited(join(dir, 'apres.txt'));
 
-    // Marqueur : chemin et compte liés ; second appel sauté.
+    // Marqueur : chemin et compte liés, version courante ; second appel sauté.
     const marker = readAclMarker(dir);
-    expect(marker).toMatchObject({ sid, directory: dir });
+    expect(marker).toMatchObject({ v: ACL_MARKER_VERSION, sid, directory: dir });
     expect(existsSync(join(dir, ACL_MARKER_FILE))).toBe(true);
     expect(hardenDirectory(dir)).toEqual({ kind: 'skipped' });
   });
 
-  it('hardenDirectory : une attribution explicite préexistante à un autre principal (Administrateurs, Utilisateurs) est retirée', () => {
+  it('hardenDirectory : une attribution explicite préexistante à un autre principal (Administrateurs, Utilisateurs) est retirée et citée', () => {
     // `/inheritance:r` ne retire que les ACE héritées : des attributions explicites déjà posées sur la racine
     // (dossier repris ou déplacé) survivraient à `/grant:r`, qui ne remplace que les principaux nommés.
     const dir = tmp('explicite');
+    // Fichier présent : il hérite des attributions posées ci-dessous, et doit les perdre avec la racine (le retrait
+    // `/remove` est propagé par NTFS à la descendance — hypothèse du produit, éprouvée ici).
+    writeFileSync(join(dir, 'present.txt'), 'avant');
     for (const sid of ['S-1-5-32-544', 'S-1-5-32-545']) {
       const r = spawnSync(system32('icacls.exe'), [dir, '/grant', `*${sid}:(OI)(CI)F`], { encoding: 'utf8', timeout: 20_000, windowsHide: true });
       expect(r.status, `icacls /grant ${sid} : ${r.stderr || r.stdout}`).toBe(0);
@@ -297,8 +352,33 @@ describe.skipIf(!WIN)('acl.ts — icacls réel sous Windows (CH-102, SEC-D-5)', 
     for (const sid of ['S-1-5-32-544', 'S-1-5-32-545']) {
       check(before.aces.some((a) => a.sid === sid && !a.flags.includes('ID')), () => `attribution explicite de ${sid} absente avant le durcissement\n  ${diagnose(dir, before)}`);
     }
-    expect(hardenDirectory(dir)).toEqual({ kind: 'applied' });
+    const status = hardenDirectory(dir);
+    const removed = expectApplied(dir, status);
     expectHardened(dir, 'dir');
+    expectInherited(join(dir, 'present.txt'));
+    // Le retrait est tracé : principaux rendus dans le statut, nommés lisiblement dans le résumé du journal.
+    expect(removed.map(sidOfTrustee)).toEqual(expect.arrayContaining(['S-1-5-32-544', 'S-1-5-32-545']));
+    expect(aclStatusMessage(dir, status)).toMatch(/Accès retiré à : .*Administrateurs/);
+  });
+
+  it('hardenDirectory : marqueur v:1 (version sans relecture) — DACL relue une fois ; conforme : marqueur mis à jour sans nouvelle pose ; sinon redurcie', () => {
+    const dir = tmp('v1');
+    expectApplied(dir, hardenDirectory(dir));
+    const sid = currentUserSid()!;
+    const markV1 = () => writeFileSync(join(dir, ACL_MARKER_FILE), JSON.stringify({ v: 1, directory: dir, sid, at: '2026-10-01T00:00:00.000Z' }));
+    // Conforme : sauté, marqueur passé à la version courante.
+    markV1();
+    expect(hardenDirectory(dir)).toEqual({ kind: 'skipped' });
+    expect(readAclMarker(dir)?.v).toBe(ACL_MARKER_VERSION);
+    // Administrateurs attribué sous un marqueur v:1 (état d'un dossier durci par l'ancienne version sur le poste
+    // hébergé) : redurci, Administrateurs retiré et cité, marqueur à jour.
+    const r = spawnSync(system32('icacls.exe'), [dir, '/grant', '*S-1-5-32-544:(OI)(CI)F'], { encoding: 'utf8', timeout: 20_000, windowsHide: true });
+    expect(r.status, `icacls /grant : ${r.stderr || r.stdout}`).toBe(0);
+    markV1();
+    const removed = expectApplied(dir, hardenDirectory(dir));
+    expect(removed.map(sidOfTrustee)).toContain('S-1-5-32-544');
+    expectHardened(dir, 'dir');
+    expect(readAclMarker(dir)?.v).toBe(ACL_MARKER_VERSION);
   });
 
   it('hardenDirectory : un dossier copié est redurci (marqueur lié à l’ancien chemin)', () => {
@@ -308,7 +388,7 @@ describe.skipIf(!WIN)('acl.ts — icacls réel sous Windows (CH-102, SEC-D-5)', 
     mkdirSync(join(copy, '..'), { recursive: true });
     cpSync(src, copy, { recursive: true });
     // La copie porte le marqueur de l'original, lié à un autre chemin : re-durcissement.
-    expect(hardenDirectory(copy)).toEqual({ kind: 'applied' });
+    expectApplied(copy, hardenDirectory(copy));
     expect(readAclMarker(copy)?.directory).toBe(copy);
     expectHardened(copy, 'dir');
   });
@@ -317,7 +397,7 @@ describe.skipIf(!WIN)('acl.ts — icacls réel sous Windows (CH-102, SEC-D-5)', 
     const dir = tmp('file-dir');
     const file = join(dir, 'coffre.posvault');
     writeFileSync(file, 'coffre');
-    expect(hardenFile(file)).toEqual({ kind: 'applied' });
+    expectApplied(file, hardenFile(file));
     expectHardened(file, 'file');
   });
 
@@ -343,21 +423,28 @@ describe.skipIf(!WIN)('acl.ts — icacls réel sous Windows (CH-102, SEC-D-5)', 
     writeFileSync(join(root, 'vault.json'), JSON.stringify({ vault: { path: posvault } }));
     let out = hardenStationStorage(root);
     expect(out).toHaveLength(1);
-    expect(out[0]).toMatchObject({ path: root, kind: 'applied' });
+    expect(out[0]!.path).toBe(root);
+    expectApplied(root, out[0]!);
     expectHardened(root, 'dir');
     expectInherited(secrets);
     expectInherited(posvault);
     expectInherited(join(root, 'hosting', 'etat-initial-1.zip'));
 
     // Coffre déclaré hors du dossier : durci lui-même, parent jamais touché.
-    const outside = tmp('outside');
+    // Dossier voisin créé par `mkdirSync` sous un temporaire : il hérite de son parent (ACE `ID`), comme un dossier choisi
+    // par l'utilisateur. Un dossier créé par `mkdtempSync` ne convient pas : sur la machine hébergée (recette du
+    // 2026-10-16, run 38866734044), il porte d'emblée des ACE **explicites** SY, BA et compte courant, sans aucune ACE
+    // héritée (« neuf : D:(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;LA) » relevé par la sonde), d'où un faux « touché ».
+    const outside = join(tmp('outside'), 'voisin');
+    mkdirSync(outside);
     const vaultFile = join(outside, 'coffre.posvault');
     writeFileSync(vaultFile, 'coffre');
     writeFileSync(join(root, 'vault.json'), JSON.stringify({ vault: { path: vaultFile } }));
     rmSync(join(root, ACL_MARKER_FILE), { force: true }); // marqueur posé : le dossier serait sauté
     out = hardenStationStorage(root);
     expect(out).toHaveLength(2);
-    expect(out[1]).toMatchObject({ path: vaultFile, kind: 'applied' });
+    expect(out[1]!.path).toBe(vaultFile);
+    expectApplied(vaultFile, out[1]!);
     expectHardened(vaultFile, 'file');
     // Le dossier voisin du coffre, choisi par l'utilisateur, garde ses droits : héritage non bloqué, ACE héritées
     // du parent encore là (jamais réduit au compte courant et à SYSTEM).
@@ -432,14 +519,41 @@ describe('acl.ts — décisions pures (toute plateforme)', () => {
     expect(aclStatusMessage('x', { kind: 'applied' })).toContain('durcis');
   });
 
-  it('readAclMarker : absent ou illisible → null (jamais une erreur)', () => {
+  it('aclStatusMessage : un retrait n’est jamais muet — principaux retirés cités en clair (résumé du journal security.acl.*)', () => {
+    expect(aclStatusMessage('x', { kind: 'applied' })).not.toContain('retiré');
+    expect(aclStatusMessage('x', { kind: 'applied', removed: ['BA', 'WD'] })).toBe(
+      'Droits NTFS durcis (accès limité au compte courant et à SYSTEM). Accès retiré à : Administrateurs (BA), Tout le monde (WD).',
+    );
+    const failed = aclStatusMessage('C:\\espace', { kind: 'failed', reason: 'l’accès reste ouvert à Admins du domaine (DA)', removed: ['BU'] });
+    expect(failed).toContain('a échoué');
+    expect(failed).toContain('Accès retiré à : Utilisateurs (BU).');
+  });
+
+  it('trusteeLabel : alias universels et relatifs traduits, SID connu nommé, SID inconnu cité tel quel', () => {
+    expect(trusteeLabel('BA')).toBe('Administrateurs (BA)');
+    expect(trusteeLabel('BU')).toBe('Utilisateurs (BU)');
+    expect(trusteeLabel('WD')).toBe('Tout le monde (WD)');
+    expect(trusteeLabel('AU')).toBe('Utilisateurs authentifiés (AU)');
+    expect(trusteeLabel('DA')).toBe('Admins du domaine (DA)');
+    expect(trusteeLabel('LA')).toBe('Administrateur local du poste (LA)');
+    expect(trusteeLabel('S-1-5-32-544')).toBe('Administrateurs (S-1-5-32-544)');
+    expect(trusteeLabel(STANDARD_SID)).toBe(`compte ou groupe ${STANDARD_SID}`);
+    expect(trusteeLabel('ZZ')).toBe('« ZZ »');
+  });
+
+  it('readAclMarker : absent, illisible ou version inconnue → null (jamais une erreur) ; v:1 et v:2 lus avec leur version', () => {
     const dir = mkdtempSync(join(tmpdir(), 'pos-acl-marker-'));
     dirs.push(dir);
     expect(readAclMarker(dir)).toBeNull();
     writeFileSync(join(dir, ACL_MARKER_FILE), 'pas du json');
     expect(readAclMarker(dir)).toBeNull();
     writeFileSync(join(dir, ACL_MARKER_FILE), JSON.stringify({ v: 1, directory: dir, sid: 'S-1-5-18', at: 'x' }));
-    expect(readAclMarker(dir)).toMatchObject({ sid: 'S-1-5-18' });
+    expect(readAclMarker(dir)).toMatchObject({ v: 1, sid: 'S-1-5-18' });
+    writeFileSync(join(dir, ACL_MARKER_FILE), JSON.stringify({ v: 2, directory: dir, sid: 'S-1-5-18', at: 'x' }));
+    expect(readAclMarker(dir)).toMatchObject({ v: 2, sid: 'S-1-5-18' });
+    expect(ACL_MARKER_VERSION).toBe(2);
+    writeFileSync(join(dir, ACL_MARKER_FILE), JSON.stringify({ v: 3, directory: dir, sid: 'S-1-5-18', at: 'x' }));
+    expect(readAclMarker(dir)).toBeNull();
   });
 
   it('parseDacl : SDDL du poste hébergé — héritage bloqué ou non, principaux dans l’ordre, alias conservés', () => {
@@ -485,6 +599,28 @@ describe('acl.ts — décisions pures (toute plateforme)', () => {
     expect(foreignTrustees(entries, STANDARD_SID)).toEqual(['LA', 'BA', 'WD']);
   });
 
+  it('foreignTrustees : compte de DOMAINE de RID 500 écrit en SID littéral → LA (administrateur local, autre compte) est étranger', () => {
+    const domainAdmin = 'S-1-5-21-9-8-7-500';
+    // Le SID du compte figure en toutes lettres : `LA` ne peut pas le désigner (Windows écrit un SID toujours pareil).
+    expect(foreignTrustees(parseDacl(`D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;${domainAdmin})(A;OICI;FA;;;LA)`).entries, domainAdmin)).toEqual(['LA']);
+    // Compte local de RID 500 (poste hébergé) : écrit `LA`, aucun SID littéral — `LA` reste le compte courant.
+    expect(foreignTrustees(parseDacl(RUNNER_DIR).entries, RUNNER_SID)).toEqual(['BA']);
+  });
+
+  it('isHardenedDacl : héritage bloqué, ni plus ni moins que le compte courant et SYSTEM autorisés', () => {
+    expect(isHardenedDacl(parseDacl('D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;LA)'), RUNNER_SID)).toBe(true);
+    expect(isHardenedDacl(parseDacl(`D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;${STANDARD_SID})`), STANDARD_SID)).toBe(true);
+    // Attribution Administrateurs restée (dossier durci par la version sans relecture, poste hébergé).
+    expect(isHardenedDacl(parseDacl(RUNNER_DIR), RUNNER_SID)).toBe(false);
+    // Héritage rétabli depuis.
+    expect(isHardenedDacl(parseDacl(`D:AI(A;OICI;FA;;;SY)(A;OICI;FA;;;${STANDARD_SID})`), STANDARD_SID)).toBe(false);
+    // Compte courant ou SYSTEM absent, ou seulement refusé.
+    expect(isHardenedDacl(parseDacl('D:PAI(A;OICI;FA;;;SY)'), STANDARD_SID)).toBe(false);
+    expect(isHardenedDacl(parseDacl(`D:PAI(A;OICI;FA;;;${STANDARD_SID})`), STANDARD_SID)).toBe(false);
+    expect(isHardenedDacl(parseDacl(`D:PAI(D;OICI;FA;;;${STANDARD_SID})(A;OICI;FA;;;SY)`), STANDARD_SID)).toBe(false);
+    expect(isHardenedDacl(parseDacl(''), STANDARD_SID)).toBe(false);
+  });
+
   it('trusteeSid : alias universels → SID ; SID littéral conservé ; alias relatif au poste ou SYSTEM → null (jamais retirés)', () => {
     expect(trusteeSid('BA')).toBe('S-1-5-32-544');
     expect(trusteeSid('ba')).toBe('S-1-5-32-544');
@@ -497,30 +633,71 @@ describe('acl.ts — décisions pures (toute plateforme)', () => {
     expect(trusteeSid('SY')).toBeNull();
     expect(trusteeSid('')).toBeNull();
   });
+
+  it('trusteeSid : table des alias universels complète (groupes intégrés S-1-5-32-5xx récents, code restreint, identités déclarées)', () => {
+    // Valeurs de la norme SDDL (sddl.h), recopiées ici indépendamment de la table du produit.
+    const expected: Record<string, string> = {
+      AA: 'S-1-5-32-579',
+      AO: 'S-1-5-32-548',
+      AS: 'S-1-18-1',
+      CD: 'S-1-5-32-574',
+      CY: 'S-1-5-32-569',
+      ER: 'S-1-5-32-573',
+      ES: 'S-1-5-32-576',
+      HA: 'S-1-5-32-578',
+      IS: 'S-1-5-32-568',
+      LU: 'S-1-5-32-559',
+      MS: 'S-1-5-32-577',
+      RA: 'S-1-5-32-575',
+      RM: 'S-1-5-32-580',
+      SS: 'S-1-18-2',
+      UD: 'S-1-5-84-0-0-0-0-0',
+      WR: 'S-1-5-33',
+    };
+    for (const [alias, sid] of Object.entries(expected)) expect(trusteeSid(alias), alias).toBe(sid);
+    // Les alias relatifs au poste ou au domaine restent sans SID : jamais désignés à l'aveugle.
+    for (const alias of ['LA', 'LG', 'DA', 'DU', 'DG', 'DC', 'DD', 'CA', 'EA', 'SA', 'PA', 'RS', 'RO', 'CN', 'AP', 'KA', 'EK']) expect(trusteeSid(alias), alias).toBeNull();
+  });
 });
 
 /**
  * Flux de durcissement rejoué sous POSIX contre un FAUX poste Windows (`spawnSync` et `process.platform`
- * remplacés) : prouve la logique de relecture / retrait / échec dit, pas le comportement de Windows.
+ * remplacés) : prouve la logique de relecture / retrait / échec dit / marqueur v:1 relu, pas le comportement de
+ * Windows.
  */
 describe.skipIf(WIN)('acl.ts — flux de relecture de la DACL, poste Windows simulé', () => {
-  /** Alias universels que le faux `icacls /remove` sait désigner. */
-  const FAKE_ALIAS_SIDS: Record<string, string> = { BA: 'S-1-5-32-544', BU: 'S-1-5-32-545', WD: 'S-1-1-0' };
+  /** Alias universels que le faux `icacls /remove` sait désigner (valeurs de la norme SDDL). */
+  const FAKE_ALIAS_SIDS: Record<string, string> = { BA: 'S-1-5-32-544', BU: 'S-1-5-32-545', WD: 'S-1-1-0', RM: 'S-1-5-32-580', WR: 'S-1-5-33' };
 
   interface Fake {
     userSid: string;
-    /** Principal du compte courant tel que la SDDL l'écrit (`LA` pour le RID 500, SID sinon). */
+    /** Principal du compte courant tel que la SDDL l'écrit (`LA` pour le RID 500 local, SID sinon). */
     userToken: string;
     /** Attributions qui survivent à `/inheritance:r /grant:r` (le défaut observé sur le poste hébergé). */
     survivors: string[];
     removeWorks: boolean;
+    /** SID dont le retrait est refusé par le faux `icacls` (code 5, « Accès refusé. »). */
+    removeDenied: string[];
     saveWorks: boolean;
     /** DACL courante du faux dossier, principaux en alias SDDL. */
     dacl: string[];
+    /** Héritage bloqué (`D:PAI`) ou non (`D:AI`) dans la SDDL relue. */
+    protectedDacl: boolean;
     calls: string[][];
   }
   const fake = (over: Partial<Fake> = {}): Fake => {
-    const f: Fake = { userSid: STANDARD_SID, userToken: STANDARD_SID, survivors: [], removeWorks: true, saveWorks: true, dacl: ['SY', 'BA', 'LA'], calls: [], ...over };
+    const f: Fake = {
+      userSid: STANDARD_SID,
+      userToken: STANDARD_SID,
+      survivors: [],
+      removeWorks: true,
+      removeDenied: [],
+      saveWorks: true,
+      dacl: ['SY', 'BA', 'LA'],
+      protectedDacl: false,
+      calls: [],
+      ...over,
+    };
     sim.spawn = (cmd, args) => {
       const ok = (stdout = ''): FakeSpawnResult => ({ status: 0, stdout, stderr: '' });
       const tool = basename(cmd).toLowerCase();
@@ -531,16 +708,18 @@ describe.skipIf(WIN)('acl.ts — flux de relecture de la DACL, poste Windows sim
       const op = args[1] ?? '';
       if (op === '/inheritance:r') {
         f.dacl = [f.userToken, 'SY', ...f.survivors];
+        f.protectedDacl = true;
         return ok('Traitement réussi de 1 fichiers');
       }
       if (op === '/save') {
         if (!f.saveWorks) return { status: 1, stdout: '', stderr: 'lecture refusée' };
-        const sddl = `D:PAI${f.dacl.map((t) => `(A;OICI;FA;;;${t})`).join('')}`;
-        writeFileSync(args[2]!, `﻿${basename(args[0]!)}\r\n${sddl}\r\n\r\n`, 'utf16le');
+        const sddl = `D:${f.protectedDacl ? 'P' : ''}AI${f.dacl.map((t) => `(A;OICI;FA;;;${t})`).join('')}`;
+        writeFileSync(args[2]!, `\uFEFF${basename(args[0]!)}\r\n${sddl}\r\n\r\n`, 'utf16le');
         return ok();
       }
       if (op === '/remove') {
         const sid = (args[2] ?? '').replace(/^\*/, '');
+        if (f.removeDenied.includes(sid)) return { status: 5, stdout: '', stderr: `${args[0]!}: Accès refusé.\r\nTraitement réussi de 0 fichiers ; échec du traitement de 1 fichiers` };
         if (f.removeWorks) f.dacl = f.dacl.filter((t) => FAKE_ALIAS_SIDS[t] !== sid && t !== sid);
         return ok('Traitement réussi de 1 fichiers');
       }
@@ -565,57 +744,119 @@ describe.skipIf(WIN)('acl.ts — flux de relecture de la DACL, poste Windows sim
     }
   }
   const removals = (f: Fake) => f.calls.filter((c) => c[1] === '/remove').map((c) => c[2]);
+  const ops = (f: Fake) => f.calls.map((c) => c[1]);
+  /** Marqueur tel que l'écrivait la version sans relecture de la DACL. */
+  const writeMarkerV1 = (dir: string, sid: string) => writeFileSync(join(dir, ACL_MARKER_FILE), JSON.stringify({ v: 1, directory: dir, sid, at: '2026-10-01T00:00:00.000Z' }));
 
-  it('compte administrateur RID 500 : l’attribution Administrateurs laissée par la pose est retirée, la DACL finale est conforme', async () => {
+  it('compte administrateur RID 500 : l’attribution Administrateurs laissée par la pose est retirée, tracée, la DACL finale est conforme', async () => {
     const f = fake({ userSid: RUNNER_SID, userToken: 'LA', survivors: ['BA'] });
     const dir = tmp('sim-admin');
     const acl = await freshAcl();
-    expect(asWindows(() => acl.hardenDirectory(dir))).toEqual({ kind: 'applied' });
+    const status = asWindows(() => acl.hardenDirectory(dir));
+    expect(status).toEqual({ kind: 'applied', removed: ['BA'] });
     expect(removals(f)).toEqual(['*S-1-5-32-544']);
     expect(f.dacl).toEqual(['LA', 'SY']);
-    expect(acl.readAclMarker(dir)).toMatchObject({ sid: RUNNER_SID, directory: dir });
+    expect(acl.readAclMarker(dir)).toMatchObject({ v: 2, sid: RUNNER_SID, directory: dir });
     // Pose, relecture, retrait, relecture de confirmation — dans cet ordre.
-    expect(f.calls.map((c) => c[1])).toEqual(['/inheritance:r', '/save', '/remove', '/save']);
+    expect(ops(f)).toEqual(['/inheritance:r', '/save', '/remove', '/save']);
+    // Le retrait figure au résumé journalisé (`data.summary` de security.acl.hardened), en clair.
+    expect(acl.aclJournalAction(status)).toBe('security.acl.hardened');
+    expect(acl.aclStatusMessage(dir, status)).toContain('Accès retiré à : Administrateurs (BA).');
   });
 
-  it('compte standard : DACL déjà conforme → relue une fois, rien n’est retiré (aucun appel de trop)', async () => {
+  it('compte standard : DACL déjà conforme → relue une fois, rien n’est retiré (aucun appel de trop), rien à tracer', async () => {
     const f = fake();
     const dir = tmp('sim-standard');
     const acl = await freshAcl();
     expect(asWindows(() => acl.hardenDirectory(dir))).toEqual({ kind: 'applied' });
     expect(removals(f)).toEqual([]);
     expect(f.dacl).toEqual([STANDARD_SID, 'SY']);
-    expect(f.calls.map((c) => c[1])).toEqual(['/inheritance:r', '/save']);
+    expect(ops(f)).toEqual(['/inheritance:r', '/save']);
   });
 
   it('plusieurs principaux étrangers (Administrateurs, Utilisateurs, Tout le monde) : chacun retiré, compte courant et SYSTEM jamais touchés', async () => {
     const f = fake({ survivors: ['BA', 'BU', 'WD'] });
     const dir = tmp('sim-multi');
     const acl = await freshAcl();
-    expect(asWindows(() => acl.hardenDirectory(dir))).toEqual({ kind: 'applied' });
+    expect(asWindows(() => acl.hardenDirectory(dir))).toEqual({ kind: 'applied', removed: ['BA', 'BU', 'WD'] });
     expect(removals(f)).toEqual(['*S-1-5-32-544', '*S-1-5-32-545', '*S-1-1-0']);
     expect(f.dacl).toEqual([STANDARD_SID, 'SY']);
   });
 
-  it('reliquat qui résiste au retrait : échec DIT (jamais « durci »), aucun marqueur, journal security.acl.failed', async () => {
+  it('alias universels de la table complétée (Utilisateurs de gestion à distance, code à écriture restreinte) : retirés, pas d’échec évitable', async () => {
+    const f = fake({ survivors: ['RM', 'WR'] });
+    const dir = tmp('sim-table');
+    const acl = await freshAcl();
+    expect(asWindows(() => acl.hardenDirectory(dir))).toEqual({ kind: 'applied', removed: ['RM', 'WR'] });
+    expect(removals(f)).toEqual(['*S-1-5-32-580', '*S-1-5-33']);
+  });
+
+  it('reliquat qui résiste au retrait : échec DIT en clair (jamais « durci »), aucun marqueur, journal security.acl.failed', async () => {
     const f = fake({ userSid: RUNNER_SID, userToken: 'LA', survivors: ['BA'], removeWorks: false });
     const dir = tmp('sim-resiste');
     const acl = await freshAcl();
     const status = asWindows(() => acl.hardenDirectory(dir));
     expect(status.kind).toBe('failed');
-    if (status.kind === 'failed') expect(status.reason).toContain('BA');
+    if (status.kind === 'failed') {
+      expect(status.reason).toContain('Administrateurs (BA)');
+      expect(status.removed).toBeUndefined();
+    }
     expect(acl.readAclMarker(dir)).toBeNull();
     expect(acl.aclJournalAction(status)).toBe('security.acl.failed');
     expect(acl.aclStatusMessage(dir, status)).toContain('a échoué');
-    expect(f.calls.map((c) => c[1])).toEqual(['/inheritance:r', '/save', '/remove', '/save']);
+    expect(ops(f)).toEqual(['/inheritance:r', '/save', '/remove', '/save']);
   });
 
-  it('principal étranger relatif au poste (alias sans SID fixe) : rien n’est retiré à l’aveugle, échec dit', async () => {
+  it('principal étranger relatif au poste (alias sans SID fixe) : rien n’est retiré à l’aveugle, échec dit en clair', async () => {
     const f = fake({ userSid: STANDARD_SID, userToken: STANDARD_SID, survivors: ['DA'] });
     const dir = tmp('sim-relatif');
     const acl = await freshAcl();
     const status = asWindows(() => acl.hardenDirectory(dir));
     expect(status).toMatchObject({ kind: 'failed' });
+    if (status.kind === 'failed') expect(status.reason).toContain('Admins du domaine (DA)');
+    expect(removals(f)).toEqual([]);
+    expect(acl.readAclMarker(dir)).toBeNull();
+  });
+
+  it('alias sans SID AVANT un principal désignable : tout ce qui est désignable est retiré d’abord, puis l’échec porte sur le seul reliquat', async () => {
+    const f = fake({ survivors: ['DA', 'BA', 'BU'] });
+    const dir = tmp('sim-mixte');
+    const acl = await freshAcl();
+    const status = asWindows(() => acl.hardenDirectory(dir));
+    expect(removals(f)).toEqual(['*S-1-5-32-544', '*S-1-5-32-545']);
+    expect(f.dacl).toEqual([STANDARD_SID, 'SY', 'DA']);
+    expect(status.kind).toBe('failed');
+    if (status.kind !== 'failed') return;
+    expect(status.removed).toEqual(['BA', 'BU']);
+    expect(status.reason).toContain('Admins du domaine (DA)');
+    expect(status.reason).not.toContain('(BA)');
+    const message = acl.aclStatusMessage(dir, status);
+    expect(message).toContain('a échoué');
+    expect(message).toContain('Accès retiré à : Administrateurs (BA), Utilisateurs (BU).');
+    expect(acl.readAclMarker(dir)).toBeNull();
+  });
+
+  it('retrait refusé par icacls pour un principal : les suivants sont retirés quand même, l’échec cite icacls et le reliquat', async () => {
+    const f = fake({ survivors: ['BA', 'BU'], removeDenied: ['S-1-5-32-544'] });
+    const dir = tmp('sim-refus');
+    const acl = await freshAcl();
+    const status = asWindows(() => acl.hardenDirectory(dir));
+    expect(removals(f)).toEqual(['*S-1-5-32-544', '*S-1-5-32-545']);
+    expect(status.kind).toBe('failed');
+    if (status.kind !== 'failed') return;
+    expect(status.removed).toEqual(['BU']);
+    expect(status.reason).toContain('Administrateurs (BA)');
+    expect(status.reason).toContain('Accès refusé');
+  });
+
+  it('compte de DOMAINE de RID 500 (SID littéral) : l’administrateur local LA est étranger, jamais pris pour le compte courant', async () => {
+    const domainAdmin = 'S-1-5-21-9-8-7-500';
+    const f = fake({ userSid: domainAdmin, userToken: domainAdmin, survivors: ['LA'] });
+    const dir = tmp('sim-domaine');
+    const acl = await freshAcl();
+    const status = asWindows(() => acl.hardenDirectory(dir));
+    expect(status).toMatchObject({ kind: 'failed' });
+    if (status.kind === 'failed') expect(status.reason).toContain('Administrateur local du poste (LA)');
     expect(removals(f)).toEqual([]);
   });
 
@@ -627,14 +868,79 @@ describe.skipIf(WIN)('acl.ts — flux de relecture de la DACL, poste Windows sim
     expect(removals(f)).toEqual([]);
   });
 
-  it('fichier (coffre) : même relecture, mêmes retraits', async () => {
+  it('fichier (coffre) : même relecture, mêmes retraits, même trace', async () => {
     const f = fake({ userSid: RUNNER_SID, userToken: 'LA', survivors: ['BA'] });
     const file = join(tmp('sim-fichier'), 'coffre.posvault');
     writeFileSync(file, 'coffre');
     const acl = await freshAcl();
-    expect(asWindows(() => acl.hardenFile(file))).toEqual({ kind: 'applied' });
+    expect(asWindows(() => acl.hardenFile(file))).toEqual({ kind: 'applied', removed: ['BA'] });
     expect(removals(f)).toEqual(['*S-1-5-32-544']);
     expect(f.dacl).toEqual(['LA', 'SY']);
+  });
+
+  it('marqueur v:2 au même chemin et pour le même compte : sauté sans aucun appel à icacls', async () => {
+    const f = fake();
+    const dir = tmp('sim-v2');
+    const acl = await freshAcl();
+    expect(asWindows(() => acl.hardenDirectory(dir))).toEqual({ kind: 'applied' });
+    f.calls.length = 0;
+    expect(asWindows(() => acl.hardenDirectory(dir))).toEqual({ kind: 'skipped' });
+    expect(f.calls).toEqual([]);
+  });
+
+  it('marqueur v:1 et DACL conforme : une seule relecture, aucune nouvelle pose, marqueur passé en v:2', async () => {
+    const f = fake({ dacl: [STANDARD_SID, 'SY'], protectedDacl: true });
+    const dir = tmp('sim-v1-conforme');
+    writeMarkerV1(dir, STANDARD_SID);
+    const acl = await freshAcl();
+    expect(asWindows(() => acl.hardenDirectory(dir))).toEqual({ kind: 'skipped' });
+    expect(ops(f)).toEqual(['/save']);
+    expect(acl.readAclMarker(dir)).toMatchObject({ v: 2, sid: STANDARD_SID, directory: dir });
+    // Plus de relecture ensuite : le marqueur v:2 fait foi.
+    f.calls.length = 0;
+    expect(asWindows(() => acl.hardenDirectory(dir))).toEqual({ kind: 'skipped' });
+    expect(f.calls).toEqual([]);
+  });
+
+  it('marqueur v:1 et Administrateurs resté (dossier durci par l’ancienne version, poste hébergé) : redurci, Administrateurs retiré et tracé', async () => {
+    const f = fake({ userSid: RUNNER_SID, userToken: 'LA', dacl: ['SY', 'BA', 'LA'], protectedDacl: true, survivors: ['BA'] });
+    const dir = tmp('sim-v1-ba');
+    writeMarkerV1(dir, RUNNER_SID);
+    const acl = await freshAcl();
+    const status = asWindows(() => acl.hardenDirectory(dir));
+    expect(status).toEqual({ kind: 'applied', removed: ['BA'] });
+    expect(ops(f)).toEqual(['/save', '/inheritance:r', '/save', '/remove', '/save']);
+    expect(f.dacl).toEqual(['LA', 'SY']);
+    expect(acl.readAclMarker(dir)).toMatchObject({ v: 2, sid: RUNNER_SID });
+  });
+
+  it('marqueur v:1 et héritage rétabli depuis : redurci (héritage de nouveau retiré)', async () => {
+    const f = fake({ dacl: [STANDARD_SID, 'SY', 'BU'], protectedDacl: false });
+    const dir = tmp('sim-v1-herite');
+    writeMarkerV1(dir, STANDARD_SID);
+    const acl = await freshAcl();
+    expect(asWindows(() => acl.hardenDirectory(dir))).toEqual({ kind: 'applied' });
+    expect(ops(f)).toEqual(['/save', '/inheritance:r', '/save']);
+    expect(f.protectedDacl).toBe(true);
+    expect(acl.readAclMarker(dir)?.v).toBe(2);
+  });
+
+  it('marqueur v:1 et DACL illisible : durcissement complet plutôt qu’un saut non vérifié', async () => {
+    const f = fake({ dacl: [STANDARD_SID, 'SY'], protectedDacl: true, saveWorks: false });
+    const dir = tmp('sim-v1-illisible');
+    writeMarkerV1(dir, STANDARD_SID);
+    const acl = await freshAcl();
+    expect(asWindows(() => acl.hardenDirectory(dir))).toEqual({ kind: 'applied' });
+    expect(ops(f)).toEqual(['/save', '/inheritance:r', '/save']);
+  });
+
+  it('marqueur v:1 d’un autre compte : durcissement complet, comme avant', async () => {
+    const f = fake({ dacl: [STANDARD_SID, 'SY'], protectedDacl: true });
+    const dir = tmp('sim-v1-autre');
+    writeMarkerV1(dir, 'S-1-5-21-1-2-3-1002');
+    const acl = await freshAcl();
+    expect(asWindows(() => acl.hardenDirectory(dir))).toEqual({ kind: 'applied' });
+    expect(ops(f)).toEqual(['/inheritance:r', '/save']);
   });
 });
 
