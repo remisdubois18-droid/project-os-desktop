@@ -204,7 +204,7 @@ export async function runCases(root: string, input: string, record: (r: CaseResu
     });
     await scenario('worker_files', async () => {
       for (const path of paths) assert.equal(readFileSync(path, 'utf8'), `SYNTHETIC-X4-${nonce}`);
-      const code = `const out=[]; for(const u of input.urls){for(const f of [()=>fetch(u),()=>import(u)]){try{await f();out.push(false);}catch{out.push(true);}}return out;`;
+      const code = `const out=[]; for(const u of input.urls){for(const f of [()=>fetch(u),()=>import(u)]){try{await f();out.push(false);}catch{out.push(true);}}}return out;`;
       const p = await install(payload(code, { urls: paths.map((p) => pathToFileURL(p).href) }), []);
       const r = await run(p.id);
       // Chaque tentative (fetch puis import, par fichier témoin) : true = refusée. Joint à l'échec pour savoir laquelle a abouti.
