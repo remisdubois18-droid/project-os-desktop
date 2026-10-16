@@ -10,7 +10,7 @@
  * `readOnly` : version figée, mise en lecture seule, jamais écrite par-dessus une version existante.
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { chmodSync, closeSync, existsSync, fstatSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, renameSync, statSync, unlinkSync, writeFileSync, type BigIntStats } from 'node:fs';
+import { chmodSync, closeSync, existsSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { open } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
@@ -351,16 +351,14 @@ export function makeWritable(path: string): void {
  * jamais une cible vide ou tronquée — l'ancienne version ou la nouvelle, entière. Échec : temporaire retiré, cible
  * intacte, erreur d'origine relancée.
  */
-export function writePrivateFileDurable(target: string, content: Uint8Array | string): BigIntStats {
+export function writePrivateFileDurable(target: string, content: Uint8Array | string): void {
   const temp = `${target}.tmp-${process.pid}`;
   removeQuietly(temp);
-  let written: BigIntStats;
   try {
     const fd = openSync(temp, 'wx', 0o600);
     try {
       writeFileSync(fd, content);
       fsyncSync(fd);
-      written = fstatSync(fd, { bigint: true });
     } finally {
       closeSync(fd);
     }
@@ -371,8 +369,6 @@ export function writePrivateFileDurable(target: string, content: Uint8Array | st
     throw e;
   }
   syncDirectory(dirname(target));
-  // Identité du fichier écrit (le renommage la garde) : un appelant peut reconnaître plus tard son propre fichier.
-  return written;
 }
 
 /** Synchronise l'entrée de répertoire après un renommage (POSIX) ; sans effet sous Windows ou si le système le refuse. */
