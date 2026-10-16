@@ -1,8 +1,8 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, dirname, join, resolve as resolvePath, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { simpleSheet, xlsbFixture } from '../../scripts/sheetjs/fixtures';
 import { exportXlsbValues, type XlsbPort } from '../../src/backend/modules/documents/xlsb';
@@ -58,6 +58,24 @@ function data(path: string) {
   } finally { zip.close(); }
 }
 
+/**
+ * Seule sortie d'erreur admise, exacte, une fois et en tête : `oosplash`, lanceur Linux de LibreOffice, écrit cette ligne
+ * avant de démarrer `soffice.bin` quand l'assistant `javaldx` manque à côté de lui (paquet Debian/Ubuntu `ure-java` non
+ * installé), quels que soient les fichiers ouverts. Constaté le 2026-10-16 (LibreOffice 24.2.7, Ubuntu 24.04) : `execve` de
+ * `program/javaldx` en ENOENT ; même ligne pour un simple CSV, avec ou sans JAVA_TOOL_OPTIONS ; ligne absente une fois
+ * `javaldx` (même version) placé à côté du lanceur. Tolérée seulement si `javaldx` manque réellement : toute autre ligne,
+ * ou cette ligne avec `javaldx` présent, reste un échec.
+ */
+const JAVALDX_MISSING = 'Warning: failed to launch javaldx - java may not function correctly\n';
+function launcherLacksJavaldx(command: string): boolean {
+  if (process.platform !== 'linux') return false;
+  const candidates = command.includes(sep) ? [resolvePath(command)] : (process.env.PATH ?? '').split(delimiter).filter(Boolean).map(d => join(d, command));
+  for (const candidate of candidates) {
+    try { return !existsSync(join(dirname(realpathSync(candidate)), 'javaldx')); } catch { /* emplacement suivant du PATH */ }
+  }
+  return false;
+}
+
 describe('XLSB independent opening (real installed LibreOffice)', () => {
   it.skipIf(!available)('opens product output without repair and matches original structure/types for both date systems', async () => {
     const out = join(root, 'opened'), profile = join(root, 'profile'); mkdirSync(out); mkdirSync(profile);
@@ -72,7 +90,8 @@ describe('XLSB independent opening (real installed LibreOffice)', () => {
     }
     const run = await runExternal({ executable: converter, args: [`-env:UserInstallation=${pathToFileURL(profile).href}`, '--headless', '--nologo', '--nodefault', '--norestore', '--convert-to', 'xlsx:Calc MS Excel 2007 XML', '--outdir', out, ...inputs], timeoutMs: 75_000, maxStdoutBytes: 16_384, maxStderrBytes: 16_384 });
     expect(run).toMatchObject({ code: 0, timedOut: false, outputExceeded: false });
-    expect(run.stderr).toBe(''); expect(run.stdout).not.toMatch(/repair|répar|error|failed/i);
+    const javaldxLine = launcherLacksJavaldx(converter) && run.stderr.startsWith(JAVALDX_MISSING);
+    expect(javaldxLine ? run.stderr.slice(JAVALDX_MISSING.length) : run.stderr).toBe(''); expect(run.stdout).not.toMatch(/repair|répar|error|failed/i);
     for (const date1904 of [false, true]) {
       const id = date1904 ? '1904' : '1900';
       const original = data(join(out, `original-${id}.xlsx`));
@@ -93,7 +112,7 @@ describe('XLSB independent opening (real installed LibreOffice)', () => {
       expect(exported.sheets[1]!.cells['A3']).toEqual({ kind: 's', value: '  espaces  ' });
     }
     for (const [path, hash] of sourceHashes) expect(sha256(readFileSync(path))).toBe(hash);
-    console.log(`XLSB independent opener: ${version.stdout.trim()}; four real conversions; both date systems, data, types, addresses, sheet order/visibility, merges preserved; no repair or source mutation.`);
+    console.log(`XLSB independent opener: ${version.stdout.trim()}; four real conversions; both date systems, data, types, addresses, sheet order/visibility, merges preserved; no repair or source mutation; stderr ${javaldxLine ? 'empty apart from the launcher line on the javaldx helper absent next to the launcher' : 'empty'}.`);
   }, 90_000);
 });
 
