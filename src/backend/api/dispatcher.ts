@@ -24,32 +24,13 @@ import { newId } from '../../core/domain/ids';
 import { rowScopeSchema } from '../../core/sync';
 import { REPLAY_SOURCES, type ApiGuard, type ApiResultFilter, type HandlerFn, type HandlerTable, type ReplayRequest } from '../modules/types';
 import { currentCall, runInCall, type CallFrame, type OperationState } from '../workspace/call-context';
+import { internalErrorData, toErrorData } from '../util/errors';
 
 /**
- * Erreur interne expurgée pour l'appelant (CH-80, constat C-5) : le message natif (`ENOENT: … open
- * 'C:\\…'`, erreur SQLite, pile…) reste au journal du poste (`console.error` à l'appelant) ; la
- * frontière de l'API ne reçoit que le code système (`ENOENT`, `ERR_SQLITE_ERROR`…) quand il existe.
+ * Traduction d'une erreur pour la frontière de l'API : `util/errors.ts` (partagée avec les modules qui doivent compléter
+ * un message sans masquer la traduction, relecture croisée du 2026-10-16).
  */
-function internalErrorData(e: unknown, message: string): PosErrorData {
-  const code = e instanceof Error ? (e as { code?: unknown }).code : undefined;
-  return {
-    code: 'INTERNAL',
-    message,
-    details: typeof code === 'string' && code !== '' ? { systemCode: code } : undefined,
-  };
-}
-
-export function toErrorData(e: unknown): PosErrorData {
-  if (PosError.is(e)) return e.toData();
-  const message = e instanceof Error ? e.message : String(e);
-  if (message.includes('IMMUTABLE')) {
-    return { code: 'IMMUTABLE', message: 'Cette donnée est figée et ne peut pas être modifiée.', details: { message } };
-  }
-  if (message.includes('UNIQUE constraint failed')) {
-    return { code: 'CONFLICT', message: 'Cette valeur est déjà utilisée.', details: { message } };
-  }
-  return internalErrorData(e, 'Erreur interne inattendue. L’opération n’a pas été enregistrée.');
-}
+export { toErrorData };
 
 export class ApiDispatcher {
   private readonly handlers = new Map<string, HandlerFn>();

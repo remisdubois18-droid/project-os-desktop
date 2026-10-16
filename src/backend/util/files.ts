@@ -472,24 +472,49 @@ const PATH_SEPARATOR = Buffer.from(sep);
  * à libc++) refuse en EPERM un fichier à l'attribut lecture seule (contenus en 0o400, versions en 0o444), et peut
  * s'arrêter à mi-chemin. Parcours ascendant par `unlinkSync` et `rmdirSync`, qui passent par libuv : son effacement
  * ignore l'attribut lecture seule (lu dans `deps/uv/src/win/fs.c` de Node 24.21.0 ; non exécuté sous Windows ici).
- * Un lien (symbolique ou jonction) est retiré lui-même, jamais suivi. Absent (ou disparu en cours de route) : rien.
+ * Un lien (symbolique, ou jonction vers un chemin `\??\X:\…`) est retiré lui-même, jamais suivi. Absent (ou disparu en
+ * cours de route) : rien.
+ * Un seul système de fichiers (relecture croisée du 2026-10-16) : un dossier dont l'appareil (`dev` de `lstat` ET de
+ * `stat`) diffère de celui de la racine n'est jamais parcouru — rien n'y est lu ni effacé, ni le dossier lui-même ; le
+ * retrait s'arrête sur une erreur `EXDEV` qui le nomme. Cas visés :
+ * - Windows, « dossier NTFS monté » (jonction `\??\Volume{GUID}\`) : libuv ne le tient pas pour un lien — son `lstat`
+ *   se replie sur un `stat` qui suit le montage et rend un dossier du volume monté, et `readdirSync` énumère la racine
+ *   de ce volume (lu dans `deps/uv/src/win/fs.c` de Node 24.21.0, non exécuté sous Windows) : ses fichiers étaient
+ *   effacés. Décision du parcours éprouvée par imitation des appareils (tests/unit/files-remove-tree-montage.test.ts) ;
+ * - Linux, tout montage placé dans l'arbre (disque, tmpfs, FUSE), comme `rm -rf --one-file-system` : vérifié avec un vrai
+ *   tmpfs monté dans un espace de noms privé (tests/integration/files-remove-tree-montage-reel.test.ts ; avant
+ *   correction, ses fichiers étaient effacés puis le `rmdir` du point de montage levait EBUSY).
+ * Limites : un montage lié (`bind`) d'un dossier du même système de fichiers garde le même appareil et reste parcouru ;
+ * sous Windows, l'appareil est le numéro de série du volume — deux volumes clonés (copie d'un disque virtuel) peuvent
+ * porter le même, et un tel montage serait parcouru (hypothèse lue, non exécutée).
+ * Seuls les dossiers sont comparés : sous overlayfs, un fichier peut rendre l'appareil de sa couche d'origine (d'après la
+ * documentation du noyau Linux).
  * Noms parcourus en octets (`readdirSync` en `buffer`) : un nom qui n'est pas de l'UTF-8 valide (permis sous Linux, par
  * exemple `caf\xe9` dans un dossier de l'utilisateur) est retiré tel quel, jamais remplacé par un nom voisin (vérifié sous
  * Linux, essai dédié). Lève l'erreur système du premier élément qui résiste ; ce qui précède est déjà retiré (l'appelant
  * décide des reprises).
  */
 export function removeTreeSync(path: string | Buffer): void {
+  removeTreeOnDevice(path, undefined);
+}
+
+/** `device` : appareil de la racine du retrait (`undefined` pour la racine elle-même) ; en `bigint`, valeur exacte. */
+function removeTreeOnDevice(path: string | Buffer, device: bigint | undefined): void {
   let stats;
   try {
-    stats = lstatSync(path);
+    stats = lstatSync(path, { bigint: true });
   } catch (e) {
     if ((e as { code?: unknown }).code === 'ENOENT') return;
     throw e;
   }
   try {
     if (stats.isDirectory()) {
+      const root = device ?? stats.dev;
+      // `stat` suit ce que `readdirSync` suivrait (point d'analyse ouvert sans `FILE_FLAG_OPEN_REPARSE_POINT`) : les deux
+      // doivent rester sur l'appareil de la racine, sinon rien n'est lu ni effacé dans ce dossier.
+      if (stats.dev !== root || statSync(path, { bigint: true }).dev !== root) throw otherFileSystem(path);
       const base = typeof path === 'string' ? Buffer.from(path) : path;
-      for (const name of readdirSync(path, { encoding: 'buffer' })) removeTreeSync(Buffer.concat([base, PATH_SEPARATOR, name]));
+      for (const name of readdirSync(path, { encoding: 'buffer' })) removeTreeOnDevice(Buffer.concat([base, PATH_SEPARATOR, name]), root);
       rmdirSync(path);
     } else if (stats.isSymbolicLink() && process.platform === 'win32') {
       // Lien vers un dossier (jonction, lien symbolique de dossier) : `unlink` le retire sous Windows ; repli `rmdir`.
@@ -505,4 +530,11 @@ export function removeTreeSync(path: string | Buffer): void {
     if ((e as { code?: unknown }).code === 'ENOENT') return;
     throw e;
   }
+}
+
+/** Refus de `removeTreeSync` devant un dossier d'un autre système de fichiers (point de montage) : erreur système `EXDEV`. */
+function otherFileSystem(path: string | Buffer): NodeJS.ErrnoException {
+  const text = typeof path === 'string' ? path : path.toString();
+  const message = `EXDEV: retrait arrêté, « ${text} » est sur un autre volume ou système de fichiers (point de montage) : jamais parcouru ni vidé, à retirer à la main après l’avoir démonté.`;
+  return Object.assign(new Error(message), { code: 'EXDEV', syscall: 'rmdir', path: text });
 }
