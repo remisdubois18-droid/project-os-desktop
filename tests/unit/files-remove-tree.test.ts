@@ -53,6 +53,18 @@ describe('removeTreeSync — retrait sans rmSync (fichiers en lecture seule, lie
     expect(readFileSync(join(outside, 'temoin.txt'), 'utf8')).toBe('témoin');
   });
 
+  it.skipIf(process.platform !== 'linux')('nom de fichier qui n’est pas de l’UTF-8 (Linux) : retiré tel quel, dossier retiré', () => {
+    const r = root();
+    const tree = join(r, 'noms');
+    mkdirSync(tree);
+    // `caf\xe9` en Latin-1 : octets permis par Linux, illisibles en UTF-8 (décodés en « caf\uFFFD » par un parcours en chaînes).
+    const name = Buffer.concat([Buffer.from(tree), Buffer.from('/caf'), Buffer.from([0xe9])]);
+    writeFileSync(name, 'x', { mode: 0o400 });
+    symlinkSync('cible-absente', Buffer.concat([Buffer.from(tree), Buffer.from('/lien-'), Buffer.from([0xe9])]));
+    removeTreeSync(tree);
+    expect(existsSync(tree)).toBe(false);
+  });
+
   it('fichier seul en lecture seule, chemin absent : retiré, puis rien (aucune erreur)', () => {
     const r = root();
     const file = join(r, 'seul.bin');

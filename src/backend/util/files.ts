@@ -462,6 +462,9 @@ function withLeftoverNotice(e: unknown, notice: string): PosError {
   return Object.assign(error, { cause: e });
 }
 
+/** Séparateur de chemin en octets, pour les noms parcourus en `buffer` (`removeTreeSync`). */
+const PATH_SEPARATOR = Buffer.from(sep);
+
 /**
  * Retrait synchrone d'un chemin (fichier, lien ou dossier entier) **sans `rmSync`**, pour les appelants synchrones
  * (réalignement, préparation d'un espace rejoint, nettoyage des restes de restauration, magasin des contenus) : même
@@ -470,9 +473,12 @@ function withLeftoverNotice(e: unknown, notice: string): PosError {
  * s'arrêter à mi-chemin. Parcours ascendant par `unlinkSync` et `rmdirSync`, qui passent par libuv : son effacement
  * ignore l'attribut lecture seule (lu dans `deps/uv/src/win/fs.c` de Node 24.21.0 ; non exécuté sous Windows ici).
  * Un lien (symbolique ou jonction) est retiré lui-même, jamais suivi. Absent (ou disparu en cours de route) : rien.
- * Lève l'erreur système du premier élément qui résiste ; ce qui précède est déjà retiré (l'appelant décide des reprises).
+ * Noms parcourus en octets (`readdirSync` en `buffer`) : un nom qui n'est pas de l'UTF-8 valide (permis sous Linux, par
+ * exemple `caf\xe9` dans un dossier de l'utilisateur) est retiré tel quel, jamais remplacé par un nom voisin (vérifié sous
+ * Linux, essai dédié). Lève l'erreur système du premier élément qui résiste ; ce qui précède est déjà retiré (l'appelant
+ * décide des reprises).
  */
-export function removeTreeSync(path: string): void {
+export function removeTreeSync(path: string | Buffer): void {
   let stats;
   try {
     stats = lstatSync(path);
@@ -482,7 +488,8 @@ export function removeTreeSync(path: string): void {
   }
   try {
     if (stats.isDirectory()) {
-      for (const name of readdirSync(path)) removeTreeSync(join(path, name));
+      const base = typeof path === 'string' ? Buffer.from(path) : path;
+      for (const name of readdirSync(path, { encoding: 'buffer' })) removeTreeSync(Buffer.concat([base, PATH_SEPARATOR, name]));
       rmdirSync(path);
     } else if (stats.isSymbolicLink() && process.platform === 'win32') {
       // Lien vers un dossier (jonction, lien symbolique de dossier) : `unlink` le retire sous Windows ; repli `rmdir`.
