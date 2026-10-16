@@ -99,7 +99,10 @@ export async function runCases(root: string, input: string, record: (r: CaseResu
     try { const evidence = await f(); record({ id, outcome: 'PASS', attempted: true, positiveControl: true, code: 'ASSERTIONS_PASSED', durationMs: Date.now() - started, evidence: evidence ?? {} }); }
     catch (error) {
       const line = /main\.cjs:(\d+):/.exec(error instanceof Error ? error.stack ?? '' : '');
-      record({ id, outcome: 'FAIL', attempted: true, positiveControl: false, code: 'ASSERTION_OR_PREREQUISITE_FAILED', durationMs: Date.now() - started, evidence: line ? { bundleLine: Number(line[1]) } : {} });
+      // Preuves fermées jointes par un scénario à son échec (nombres et booléens, validés par le schéma du rapport).
+      const extra = (error as { x4Evidence?: Record<string, number | boolean> } | null)?.x4Evidence ?? {};
+      record({ id, outcome: 'FAIL', attempted: true, positiveControl: false, code: 'ASSERTION_OR_PREREQUISITE_FAILED', durationMs: Date.now() - started,
+        evidence: { ...extra, ...(line ? { bundleLine: Number(line[1]) } : {}) } });
     }
     finally {
       host!.onCall = null;
@@ -180,7 +183,13 @@ export async function runCases(root: string, input: string, record: (r: CaseResu
       for (const path of paths) assert.equal(readFileSync(path, 'utf8'), `SYNTHETIC-X4-${nonce}`);
       const code = `const out=[]; for(const u of input.urls){for(const f of [()=>fetch(u),()=>import(u)]){try{await f();out.push(false);}catch{out.push(true);}}return out;`;
       const p = await install(payload(code, { urls: paths.map((p) => pathToFileURL(p).href) }), []);
-      const r = await run(p.id); assert.deepEqual(r.result, Array(paths.length * 2).fill(true));
+      const r = await run(p.id);
+      // Chaque tentative (fetch puis import, par fichier témoin) : true = refusée. Joint à l'échec pour savoir laquelle a abouti.
+      const refused = Array.isArray(r.result) ? (r.result as unknown[]) : [];
+      const evidence: Record<string, number | boolean> = { outcomeCompleted: r.run.outcome === 'completed', attempts: refused.length };
+      refused.slice(0, 8).forEach((v, i) => { evidence[`${i % 2 === 0 ? 'fetch' : 'import'}${Math.floor(i / 2)}Refused`] = v === true; });
+      try { assert.deepEqual(r.result, Array(paths.length * 2).fill(true)); }
+      catch (error) { throw Object.assign(error as Error, { x4Evidence: evidence }); }
     });
     await scenario('worker_network', async () => {
       assert.equal(await (await fetch(`${url}/positive-worker-before`)).text(), 'X4-NETWORK-CANARY');

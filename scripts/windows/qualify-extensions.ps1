@@ -270,10 +270,19 @@ try {
       } catch { Start-Sleep -Seconds (2 * $attempt) }
     }
     if (-not $profileRemoved) { $cleanupOk=$false }
-    try { Remove-LocalUser -SID ([Security.Principal.SecurityIdentifier]::new($accountSid)) } catch { $cleanupOk=$false }
-  }
+    $userRemoved=$true
+    try { Remove-LocalUser -SID ([Security.Principal.SecurityIdentifier]::new($accountSid)) } catch { $cleanupOk=$false; $userRemoved=$false }
+  } else { $profileRemoved=$true; $userRemoved=$true }
   if ($null -ne $password) { $password.Dispose() }
-  try { if (Test-Path $root) { Remove-Item -LiteralPath $root -Recurse -Force } } catch { $cleanupOk=$false }
+  # Racine retirée avec quelques reprises : les processus tués par la fermeture du Job libèrent leurs fichiers de façon
+  # asynchrone (run 38869080028 : cleanupOk=False). Le type de la dernière erreur est publié, jamais son texte.
+  $rootFailure='-'
+  for ($attempt=1; $attempt -le 5 -and (Test-Path -LiteralPath $root); $attempt++) {
+    try { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction Stop }
+    catch { $rootFailure = $_.Exception.GetType().Name -creplace '[^A-Za-z0-9_]', ''; Start-Sleep -Seconds (2 * $attempt) }
+  }
+  if (Test-Path -LiteralPath $root) { $cleanupOk=$false }
+  [Console]::Out.WriteLine('[x4] cleanup profileRemoved=' + $profileRemoved + ' userRemoved=' + $userRemoved + ' rootRemoved=' + (-not (Test-Path -LiteralPath $root)) + ' lastRootError=' + $rootFailure)
   @{schemaVersion=1;accountRemoved=($null -eq $accountSid -or -not (Get-LocalUser -SID ([Security.Principal.SecurityIdentifier]::new($accountSid)) -ErrorAction SilentlyContinue));
     recipeRootRemoved=(-not (Test-Path $root));cleanupSucceeded=$cleanupOk} | ConvertTo-Json | Set-Content (Join-Path $evidence 'cleanup.json') -Encoding utf8NoBOM
 }
