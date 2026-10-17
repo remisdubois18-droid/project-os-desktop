@@ -2195,13 +2195,152 @@ export class DocumentService {
       const { report, fileRefusal } = this.divergenceReport(documentId, versionId);
       // Version altérée ou illisible : refus explicite, jamais « écart introuvable » (aucune valeur n'en est reportée).
       if (fileRefusal) throw fileRefusal;
+      const c = this.docContext(documentId);
+      const rows = this.versionRows(documentId);
+      const base = rows.filter((r) => r.source === 'generated' && Number(r.version) <= report.version).pop();
+      const bindings = parseJson<Binding[]>(base?.bindings, []);
+      // Report hors du document lui-même — fiche du projet (champ, nom, description) ou autre objet listé (chantier
+      // `fuites-preparation-divergences`) : l'appel n'est contrôlé que sur le document, et la permission de l'écrire ne
+      // vaut pas celle d'écrire le projet ou cet objet. L'écriture du noyau passe donc par la décision d'accès des
+      // écritures (`runServiceOperation`, la décision du module `access` : `projects.update` ou `items.update` sur la
+      // cible réelle, pour le compte de l'appel, ou son auteur au rejeu) — en mode individuel, toujours accordée. Refus :
+      // `FORBIDDEN` lisible, sans nom de projet ni valeurs de la fiche (les détails du noyau portent la fiche entière) ;
+      // la transaction est annulée, rien n'est écrit. Le report dans un champ du document lui-même reste couvert par
+      // l'écriture du document (comportement inchangé).
+      // Nature « document » : absente de `ServiceOperationKind` (contrat de la coordination, point ouvert) ; la décision
+      // ne s'en sert que pour le libellé de son message, remplacé ici par celui du module.
+      const actor = this.s.actor;
+      const operation = {
+        kind: 'document' as string as Parameters<WorkspaceSession['runServiceOperation']>[0]['kind'],
+        operationId: this.s.callInfo().operationId ?? c.item.id,
+        accountId: actor.id,
+        accountName: actor.name,
+        label: `Report d’un écart du document ${c.item.ref}`,
+      };
+      // Troisième tour : un élément listé doit être lisible **et** modifiable — même message pour l'une ou l'autre
+      // permission manquante, et pour un élément introuvable (aucune existence n'est dite). Quatrième tour : la fiche du
+      // projet aussi (« Lire un projet » et « Modifier un projet »), même message.
+      const refusal = (where: string, capability: string) =>
+        new PosError(
+          'FORBIDDEN',
+          `Report refusé : cette valeur irait dans ${where}, que le compte « ${actor.name} » ne peut pas à la fois lire et modifier — la permission d’écrire le document ne suffit pas. Demandez cette permission à une personne qui gère les droits de l’espace, ou modifiez la donnée depuis sa fiche.`,
+          { capability, reason: 'divergence_target', key },
+        );
+      // Second tour : ce contrôle passe **avant** l'existence et l'applicabilité de l'écart. Sinon, la réponse (« écart
+      // introuvable », « écart structurel », « la donnée a évolué ») dirait à un compte qui ne peut pas modifier un élément
+      // listé — et souvent ne le lit pas : `filterResult` en retire les lignes — si cet élément existe et si sa valeur a
+      // changé depuis la génération, en essayant des clés. La destination est déduite des correspondances de la
+      // génération et de la clé seules (`destination`), décidée « à blanc » (`checkServiceWrite`, aucune écriture)
+      // comme un appel direct de `projects.update` ou `items.update` sur elle ; refus : même message pour toute ligne de
+      // cet élément, qu'elle existe ou non. L'écriture reste décidée ensuite sur ses valeurs finales (`onBehalf`).
+      type WriteCheck = Parameters<WorkspaceSession['checkServiceWrite']>[0];
+      // Liaison de la clé, déduite des correspondances de la génération et de la clé seules : correspondance scalaire
+      // (`slot`), ou liste et élément listé, désigné par sa référence dans la clé (`liste[REF]` : ligne ;
+      // `liste[REF].colonne` : cellule), cherché comme le fait la comparaison (`null` : introuvable).
+      const scalar = bindings.find((b): b is Extract<Binding, { kind: 'scalar' }> => b.kind === 'scalar' && b.slot === key) ?? null;
+      const listed = ((): { binding: Extract<Binding, { kind: 'list' }>; ref: string; item: Item | null; column: string | null } | null => {
+        if (scalar) return null;
+        for (const b of bindings) {
+          if (b.kind !== 'list' || !key.startsWith(`${b.slot}[`)) continue;
+          const end = key.indexOf(']', b.slot.length + 1);
+          if (end < 0) continue;
+          const ref = key.slice(b.slot.length + 1, end);
+          const item = this.s.items.list({ projectId: c.project.id }).find((i) => i.ref === ref && i.typeKey === b.typeKey) ?? null;
+          return { binding: b, ref, item, column: key[end + 1] === '.' ? key.slice(end + 2) : null };
+        }
+        return null;
+      })();
+      // Destination du report d'une clé : fiche du projet (liaison de portée projet : champ, nom, description, et aussi
+      // code et méthode, non reportables) ou élément listé ; élément introuvable : décidé sur le type listé dans le projet
+      // (aucune existence n'est dite). `null` : le document lui-même, une donnée de génération, une clé sans
+      // correspondance.
+      // Troisième tour : un élément listé est aussi décidé en lecture (`items.get`) — sans elle, la réponse (« écart
+      // introuvable » contre « écart structurel ») dirait à un compte qui modifie tout le type listé sans le lire qu'un
+      // élément illisible existe. Introuvable : lecture décidée sur le type listé dans le projet, sans objet ni valeurs —
+      // seule une lecture sans condition de tous les éléments de ce type dans ce projet (type, projet ou espace) la
+      // couvre ; ce compte connaît alors l'existence de chacun, et reçoit « écart introuvable » comme avant.
+      // Quatrième tour : la fiche du projet est de même décidée en lecture (`projects.get`). Sans elle, un compte qui
+      // modifie le projet sans le lire apprenait par la réponse (« écart introuvable », « la donnée a évolué ») ce que
+      // vaut la fiche, et pouvait l'essayer en écrivant une valeur devinée dans le document (option prudente : un report
+      // dans la fiche exige les deux permissions, comme pour un élément listé ; le compte garde « Modifier un projet »
+      // depuis la fiche — point ouvert « écriture sans lecture »).
+      const destination: { capability: string; read: string; target: WriteCheck['target']; where: string } | null = scalar
+        ? parseSource(scalar.source)?.scope === 'project'
+          ? { capability: 'projects.update', read: 'projects.get', target: { projectId: c.project.id }, where: 'la fiche du projet' }
+          : null
+        : listed && listed.item?.id !== c.item.id
+          ? {
+              capability: 'items.update',
+              read: 'items.get',
+              target: listed.item
+                ? { projectId: listed.item.projectId, typeKey: listed.item.typeKey, objectId: listed.item.id, subject: { title: listed.item.title, state: listed.item.state, fields: listed.item.fields } }
+                : { projectId: c.project.id, typeKey: listed.binding.typeKey },
+              where: `l’élément « ${listed.ref} » de la liste « ${listed.binding.label || listed.binding.slot} »`,
+            }
+          : null;
+      if (
+        destination &&
+        (!this.s.checkServiceWrite({ operation, action: 'update', method: destination.capability, target: destination.target }).allowed ||
+          !this.s.checkServiceWrite({ operation, action: 'update', method: destination.read, target: destination.target }).allowed)
+      ) {
+        throw refusal(destination.where, destination.capability);
+      }
+      // Quatrième tour : champ « référence » dont la valeur actuelle désigne un élément que le compte ne lit pas. Le texte
+      // comparé est « réf. — titre » de cet élément : la réponse (« écart introuvable » si la valeur du document l'égale,
+      // « la donnée a évolué », « référence un objet » sinon) dirait son titre à un rédacteur du document, qui pourrait
+      // l'essayer en écrivant une valeur devinée dans le document. Même refus, avant l'existence et l'applicabilité de
+      // l'écart, quelle que soit la valeur du document. La décision ne dépend que de la valeur brute — l'identifiant
+      // désigné par le champ de la fiche (lue : contrôle ci-dessus), du document ou de l'élément listé (lu et modifiable :
+      // contrôle ci-dessus) — et des permissions du compte : celle d'un appel direct de `items.get` sur cet élément
+      // (décision du module `access`, permissions dérivées comprises ; toujours accordée en mode individuel), jamais du
+      // texte rendu (même règle que le filtrage des écarts, `filterResult`). Désigné lisible, ou champ vide : réponses du
+      // module, inchangées — dont l'effacement d'une référence vidée dans le document.
+      // Élément désigné supprimé : décidé sur sa ligne, comme `items.get`. Identifiant inconnu : cible non résolue, comme
+      // `items.get` (seule une lecture de tout l'espace la couvre) — même refus que pour un élément illisible : la réponse
+      // ne dit pas lequel existe.
+      const designated = ((): { field: FieldDef; id: string } | null => {
+        let field: FieldDef | undefined;
+        let raw: FieldValue | undefined;
+        if (scalar) {
+          const p = parseSource(scalar.source);
+          if (!p || !('field' in p)) return null;
+          if (p.scope === 'project') {
+            field = c.def.projectFields.find((f) => f.key === p.field);
+            raw = c.project.fields[p.field];
+          } else {
+            field = c.type.fields.find((f) => f.key === p.field);
+            raw = c.item.fields[p.field];
+          }
+        } else if (listed?.item && listed.column !== null) {
+          const col = listed.binding.columns.find((x) => x.column === listed.column);
+          const p = col ? parseColumn(col.source) : null;
+          if (!p || !('field' in p)) return null;
+          field = findType(c.def, listed.binding.typeKey)?.fields.find((f) => f.key === p.field);
+          raw = listed.item.fields[p.field];
+        }
+        return field?.type === 'reference' && typeof raw === 'string' && raw !== '' ? { field, id: raw } : null;
+      })();
+      if (designated) {
+        let found: Item | null = null;
+        try {
+          found = this.s.items.get(designated.id);
+        } catch (e) {
+          if (!PosError.is(e) || e.code !== 'NOT_FOUND') throw e;
+        }
+        const target: WriteCheck['target'] = found
+          ? { projectId: found.projectId, typeKey: found.typeKey, objectId: found.id, subject: { title: found.title, state: found.state, fields: found.fields } }
+          : { projectId: null, objectId: designated.id };
+        if (!this.s.checkServiceWrite({ operation, action: 'update', method: 'items.get', target }).allowed) {
+          throw new PosError(
+            'FORBIDDEN',
+            `Report refusé : « ${designated.field.label} » désigne un élément que le compte « ${actor.name} » ne peut pas lire — sa valeur actuelle n’est ni comparée ni reportée. Modifiez ce champ depuis sa fiche, ou demandez la permission de lire cet élément à une personne qui gère les droits de l’espace.`,
+            { capability: 'items.get', reason: 'divergence_reference', key },
+          );
+        }
+      }
       const d = report.divergences.find((x) => x.key === key);
       if (!d) throw new PosError('NOT_FOUND', 'Cet écart n’existe plus (données ou document déjà alignés).', { key });
       if (!d.applicable) throw new PosError('VALIDATION', d.notApplicableReason ?? 'Cette valeur ne peut pas être reportée.');
-      const c = this.docContext(documentId);
-      const rows = this.versionRows(documentId);
-      const base = rows.filter((r) => r.source === 'generated' && Number(r.version) <= report.version).pop()!;
-      const bindings = parseJson<Binding[]>(base.bindings, []);
       const t = this.writeTarget(c, bindings, d);
       if ('reason' in t) throw new PosError('VALIDATION', t.reason);
       let value: FieldValue = d.documentValue;
@@ -2210,15 +2349,29 @@ export class DocumentService {
         if ('issue' in parsed) throw new PosError('VALIDATION', parsed.issue);
         value = parsed.value;
       }
+      const onBehalf = (where: string, capability: string, write: () => void) => {
+        try {
+          this.s.runServiceOperation(operation, write);
+        } catch (e) {
+          if (!PosError.is(e) || e.code !== 'FORBIDDEN' || (e.details as { operation?: unknown } | null)?.operation !== operation) throw e;
+          throw refusal(where, capability);
+        }
+      };
       if (t.kind === 'project') {
         const project = this.s.projects.get(c.project.id);
-        if (t.field) this.s.projects.update({ id: project.id, rev: project.rev, fields: { [t.field.key]: value } });
-        else if (t.attr === 'name') this.s.projects.update({ id: project.id, rev: project.rev, name: String(value ?? '').trim() });
-        else this.s.projects.update({ id: project.id, rev: project.rev, description: String(value ?? '') });
+        onBehalf('la fiche du projet', 'projects.update', () => {
+          if (t.field) this.s.projects.update({ id: project.id, rev: project.rev, fields: { [t.field.key]: value } });
+          else if (t.attr === 'name') this.s.projects.update({ id: project.id, rev: project.rev, name: String(value ?? '').trim() });
+          else this.s.projects.update({ id: project.id, rev: project.rev, description: String(value ?? '') });
+        });
       } else {
         const item = this.s.items.get(t.itemId);
-        if (t.field) this.s.items.update({ id: item.id, rev: item.rev, fields: { [t.field.key]: value } });
-        else this.s.items.update({ id: item.id, rev: item.rev, title: String(value ?? '').trim() });
+        const write = () => {
+          if (t.field) this.s.items.update({ id: item.id, rev: item.rev, fields: { [t.field.key]: value } });
+          else this.s.items.update({ id: item.id, rev: item.rev, title: String(value ?? '').trim() });
+        };
+        if (item.id === c.item.id) write();
+        else onBehalf(`l’objet ${item.ref}`, 'items.update', write);
       }
       this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'divergence_applied', `Valeur du document v${report.version} reportée dans la donnée de référence : ${d.label} (${d.provenance})`, {
         ref: c.item.ref,
