@@ -26,9 +26,9 @@ import type {
   ProjectReach,
   ProjectReachEntry,
 } from '../../../core/contracts/api/access';
-import type { Actor, FieldValues } from '../../../core/contracts/entities';
+import type { Actor, FieldValues, ProjectSummary } from '../../../core/contracts/entities';
 import type { DependencyOverview } from '../../../core/contracts/api/portfolio';
-import { typesWithTrait } from '../../../core/domain/method-model';
+import { stateCategory, typesWithTrait } from '../../../core/domain/method-model';
 import { PosError, type Issue } from '../../../core/contracts/errors';
 import {
   ACCESS_GROUPS,
@@ -49,11 +49,13 @@ import {
   selectorCovers,
   ME,
   maskDependencyOverview,
+  grantsFor,
   type GrantedPermission,
   scopeText,
   type AccessState,
   type CallTarget,
   type CapabilityRule,
+  type ProjectNames,
   type TargetLookup,
 } from '../../../core/access';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -74,15 +76,53 @@ export const ACCESS_NOTICES: string[] = [
   'Pas d’élévation de privilèges : un compte n’accorde, ne modifie ou ne retire (rôles, attributions, activation d’un compte) que des permissions qu’il détient lui-même, sur la même portée ou une portée plus étroite ; « toutes les capacités », donc un rôle administrateur, ne s’accorde que par un compte qui les détient sur tout l’espace ; le retour au mode individuel aussi, ainsi que le renommage d’un compte qui détient une règle « @moi » ou vers un nom déjà utilisé comme valeur d’un objet. Au moins un compte actif garde toujours « toutes les capacités » sur tout l’espace.',
   'Limites de la délégation : une règle « @moi » accordée à un autre compte s’applique aux objets de ce compte ; un groupe ou une nature est contrôlé sur le catalogue du jour (une méthode précisée plus tard dans ce groupe sera accordée par le rôle).',
   'Écritures indirectes : pour un connecteur, un import, une extension ou un assistant, la permission de l’opération globale est exigée, puis chaque objet écrit par le noyau est contrôlé pour le compte qui a configuré ou lancé l’opération (écart EC-44, mission 3). Limite : un module qui écrit sans passer par ce contrôle y échappe (mécanisme coopératif) ; les définitions de l’espace (méthodes) n’y passent pas.',
-  'Listes filtrées : projets (lisibles, ou avec une lecture limitée à un type ou un objet du projet), historique (événements des projets lisibles ; hors projet, lecture de tout l’espace), cibles de dépendance (projets lisibles). Dépendances (onglet et graphe exporté) : un objet n’y est nommé que si le compte peut lire cet objet, ou son projet, ou a « Lire les dépendances » attribué sans condition sur ce projet précisément ; sinon il est présenté comme « élément d’un projet non accessible », dans l’onglet d’un projet comme dans le portefeuille entier (une permission sur tout l’espace ou sous condition ne suffit pas). Non filtrées : les définitions de l’espace (méthodes, modèles de documents, exemples de configuration des réunions, origine des contributions d’extension), visibles avec une lecture sur n’importe quelle portée.',
+  'Listes filtrées : projets (lisibles ; ou, avec une lecture limitée à un type ou à un objet, s’ils contiennent au moins un élément lisible — le compte n’en reçoit alors qu’un résumé réduit : nom, méthode, statut et nombre des seuls éléments qu’il lit, sans description, fiche, code, auteurs ni dates), historique (événements des projets lisibles ; hors projet, lecture de tout l’espace), cibles de dépendance (projets lisibles). Dépendances (onglet et graphe exporté) : un objet n’y est nommé que si le compte peut lire cet objet, ou son projet, ou a « Lire les dépendances » attribué sans condition sur ce projet précisément ; sinon il est présenté comme « élément d’un projet non accessible », dans l’onglet d’un projet comme dans le portefeuille entier (une permission sur tout l’espace ou sous condition ne suffit pas). Non filtrées : les définitions de l’espace (méthodes, modèles de documents, exemples de configuration des réunions, origine des contributions d’extension), visibles avec une lecture sur n’importe quelle portée.',
   'Fichiers (ouvrir, montrer dans le dossier, examiner, fichier source copié par une pièce jointe, un import, une nouvelle version ou un connecteur) : chemin réel dans le dossier de l’espace (règle commune) ; portée du projet de l’élément dont l’identifiant figure dans le chemin ; un modèle de document connu de l’historique est accordé par une lecture sur n’importe quelle portée ; un autre fichier de l’espace sans élément connu (base…) exige une lecture sur tout l’espace ; un fichier source copié doit être couvert par une lecture de l’élément dont il dépend ; un fichier hors de l’espace ne s’ouvre pas, mais peut être examiné ou copié. Un refus ne nomme pas un projet absent de la liste des projets du compte. Limite : un chemin réseau vers le poste lui-même (\\\\localhost\\C$\\…) ou un lecteur substitué est vu hors de l’espace ; sous macOS, la casse n’est pas ignorée.',
-  'Liste des projets et refus : un compte voit un projet dans sa liste s’il peut « Lire un projet » ou lire un type ou un objet de ce projet ; un refus ne nomme que les projets de cette liste. Un compte en écriture seule, ou qui lit un projet sous une règle « @moi », peut donc lire ou écrire dans un projet absent de sa liste : ses refus y disent « (projet non visible) ». Les conséquences pour le compte affiché sont indiquées au-dessus de l’aperçu.',
+  'Liste des projets et refus : un compte voit un projet dans sa liste s’il peut « Lire un projet », ou lire au moins un élément de ce projet par une lecture limitée à un type ou à un objet (résumé réduit) ; un refus ne nomme que les projets de cette liste. Un compte en écriture seule, ou qui lit un projet sous une règle « @moi », peut donc lire ou écrire dans un projet absent de sa liste : ses refus y disent « (projet non visible) ». Les conséquences pour le compte affiché sont indiquées au-dessus de l’aperçu.',
   'Enregistrements et extraction des actions : une permission limitée à une réunion (objet) ou au type « réunion » couvre ses enregistrements et transcriptions, et donc leur transcription ; préparer ou lancer l’extraction des actions par un assistant demande « Préparer » ou « Envoyer une demande à un assistant » sur le projet, parce qu’elle crée des propositions dans le projet.',
   LIMIT_NOTICE,
 ];
 
 /** Délai pendant lequel un refus identique n'est pas réinscrit (le suivant indique le nombre de répétitions). */
 const DENIAL_REPEAT_MS = 60_000;
+
+/** Libellé d'un projet absent de la liste des projets du compte, dans un refus ou un aperçu (R3-K-4, M2R1-K-1). */
+const MASKED_PROJECT = '(projet non visible)';
+
+/**
+ * Noms non résolus (chantier `acces-resume-projet`, second tour — charge) : pour une décision dont seul le sens
+ * (`allowed`) sert. `grantsFor` calcule le texte de la portée de chaque attribution, même quand l'appel est accordé ;
+ * résoudre alors le nom masqué (`listsProject`) coûterait un examen du projet à chaque appel. Le message d'un accord
+ * n'est jamais montré ; celui d'un refus est recalculé avec les noms masqués. Jamais un nom réel : un message
+ * calculé ainsi ne révélerait rien s'il était un jour montré.
+ */
+const UNRESOLVED_NAMES: ProjectNames = () => MASKED_PROJECT;
+
+/** Portées d'une lecture `items.get` qui peuvent couvrir les objets d'un projet (`readableItemsOf`). */
+interface ItemCover {
+  /** Tout objet du projet (portée « espace », ou « projet » sur ce projet). */
+  all: boolean;
+  /** Objets de ces types (portée « type » dans ce projet). */
+  types: Set<string>;
+  /** Ces objets, s'ils sont dans ce projet (portée « objet »). */
+  objects: Set<string>;
+}
+
+/** Condition SQL sur `items` couverte par ces portées ; `null` si elles ne couvrent rien. */
+function coverSql(cover: ItemCover): { sql: string; args: string[] } | null {
+  if (cover.all) return { sql: '1', args: [] };
+  const parts: string[] = [];
+  const args: string[] = [];
+  if (cover.types.size) {
+    parts.push(`type_key IN (${[...cover.types].map(() => '?').join(', ')})`);
+    args.push(...cover.types);
+  }
+  if (cover.objects.size) {
+    parts.push(`id IN (${[...cover.objects].map(() => '?').join(', ')})`);
+    args.push(...cover.objects);
+  }
+  return parts.length ? { sql: parts.join(' OR '), args } : null;
+}
 
 /**
  * Temporisation progressive des essais de code (CH-96 ; philosophie CH-95 — le durcissement du coffre, lot
@@ -161,6 +201,11 @@ export class AccessService {
   private readonly denials = new Map<string, { at: number; repeated: number }>();
   /** Modules vus au dernier contrôle d'appel — relus par `filterResult` (port `stationCopies`, lot L5-3b). */
   private guardModules: readonly BackendModule[] = [];
+  /**
+   * Profil du poste vu au dernier contrôle d'appel — relu par `effective` pour reconnaître l'aperçu du compte choisi
+   * sur ce poste (`access.myPermissions`, chantier `acces-resume-projet`, second tour). `null` : aucun contrôle encore.
+   */
+  private guardProfileId: string | null = null;
   /**
    * Compteurs d'échecs de code, par compte, en mémoire de session seulement (CH-96) : temporisation
    * progressive bornée, jamais persistée — redémarrer l'application la remet à zéro (limite écrite).
@@ -361,8 +406,7 @@ export class AccessService {
     const account = input.operation.accountId ? state.accounts.find((a) => a.id === input.operation.accountId) ?? null : null;
     const t = input.target;
     const target: CallTarget = t.projectId === null && !t.objectId ? WORKSPACE_TARGET : { projectId: t.projectId, typeKey: t.typeKey, objectId: t.objectId, subject: t.subject };
-    const visible = (id: string) => this.decideFor('projects.get', { projectId: id }, account).allowed || this.readsWithin(account, id);
-    const verdict = decideServiceWrite({
+    const common = {
       rule: ACCESS_RULES.get(input.method),
       method: input.method,
       operationKind: input.operation.kind,
@@ -370,8 +414,12 @@ export class AccessService {
       account,
       target,
       state,
-      projectName: (id) => (visible(id) ? this.projectName(id) : '(projet non visible)'),
-    });
+    };
+    // Décision sans résoudre les noms (second tour d'`acces-resume-projet`, charge : `UNRESOLVED_NAMES`) ; un refus
+    // est redécidé (logique pure, même sens) avec la règle de la liste des projets du compte (`listsProject`).
+    if (decideServiceWrite({ ...common, projectName: UNRESOLVED_NAMES }).allowed) return { allowed: true };
+    const visible = this.listedMemo(account);
+    const verdict = decideServiceWrite({ ...common, projectName: (id) => (visible(id) ? this.projectName(id) : MASKED_PROJECT) });
     return verdict.allowed ? verdict : { allowed: false, message: verdict.message, details: verdict.details };
   }
 
@@ -450,9 +498,14 @@ export class AccessService {
     return !!account && this.decideFor(MANAGE_CAPABILITY, WORKSPACE_TARGET, account).allowed;
   }
 
+  /**
+   * Décision dont seul le sens (`allowed`) sert à tous les appelants : les noms de projet n'y sont pas résolus
+   * (`UNRESOLVED_NAMES`, second tour d'`acces-resume-projet` — la décision objet par objet d'une permission à règle
+   * n'y paie plus une recherche de nom par attribution). Un message à montrer passe par `decide` avec ses noms.
+   */
   private decideFor(method: string, target: CallTarget, account: AccessAccount | null) {
     const rule = ACCESS_RULES.get(method)!;
-    return decide({ rule, target, account, state: this.load(), projectName: this.projectName });
+    return decide({ rule, target, account, state: this.load(), projectName: UNRESOLVED_NAMES });
   }
 
   /* ------------------------------------------------------------ Contrôle d'un appel */
@@ -463,6 +516,7 @@ export class AccessService {
     // Migration paresseuse des codes existants avant une bascule de coffre, même sans visite de Membres.
     if (['vault.create', 'vault.declare', 'vault.forget', 'vault.revokeRisk'].includes(method)) this.pinAccountIds();
     this.guardModules = modules; // même liste que `ctx.app.modules` — relue par `filterResult` (copies, L5-3b).
+    this.guardProfileId = profile.id; // relu par `effective` (aperçu du compte courant), même pour une méthode « toujours ».
     this.syncActor(profile);
     const rule = ACCESS_RULES.get(method);
     // Méthode inconnue du catalogue construit au lancement : impossible (le dispatcher la refuse avant), refus prudent.
@@ -475,12 +529,15 @@ export class AccessService {
     if (this.receivedReplayCovers(target)) return;
     const account = this.callerAccount(profile.id);
     // Revue R3-K-4, K-10 (a), M2R1-K-1 (a) : un refus ne nomme un projet (ni ne donne son identifiant) que si ce projet
-    // figure dans la liste des projets du compte (même règle que `filterResult`) ; sinon message neutre. La trace du refus
-    // garde le projet réel.
-    const visible = (id: string) => this.decideFor('projects.get', { projectId: id }, account).allowed || this.readsWithin(account, id);
-    const shownName = (id: string) => (visible(id) ? this.projectName(id) : '(projet non visible)');
-    let decision = decide({ rule, target, account, state: this.load(), projectName: shownName });
+    // figure dans la liste des projets du compte (même règle que `filterResult` : `listsProject`) ; sinon message neutre.
+    // La trace du refus garde le projet réel.
+    const visible = this.listedMemo(account);
+    const shownName = (id: string) => (visible(id) ? this.projectName(id) : MASKED_PROJECT);
+    // Second tour d'`acces-resume-projet` (charge) : la décision est prise sans résoudre les noms (`UNRESOLVED_NAMES`) ;
+    // le nom masqué n'est résolu qu'au refus, où le message est recalculé (plus bas).
+    let decision = decide({ rule, target, account, state: this.load(), projectName: UNRESOLVED_NAMES });
     let refusedTarget = target;
+    let fileRefusal = false;
     // Permission dérivée « invité » (R-48, ADR-K11 (b) ; arbitrage REP-20261008-1700-K-L3, point 4) : portée « objet »,
     // lecture seule, ni rôle ni attribution enregistrés — accordée par le port `guestsOf` du module des réunions,
     // fourni au lot L4 seulement ; tant qu'aucun module ne le fournit, jamais accordée. `access` ne lit jamais les
@@ -521,7 +578,7 @@ export class AccessService {
       if (typeof path !== 'string' || this.lookup.relativeFile!(path) === null) continue;
       const fileTarget = resolveTarget({ kind: 'path', param: 'path', outside: 'workspace' }, { path }, this.lookup);
       const readable = fileReaders(this.lookup.relativeFile!(path)).some((m) =>
-        decide({ rule: ACCESS_RULES.get(m)!, target: fileTarget, account, state: this.load(), projectName: shownName }).allowed,
+        decide({ rule: ACCESS_RULES.get(m)!, target: fileTarget, account, state: this.load(), projectName: UNRESOLVED_NAMES }).allowed,
       );
       if (!readable) {
         const where = fileTarget.projectId ? `le projet « ${shownName(fileTarget.projectId)} »` : 'l’espace (fichier sans élément connu : seule une lecture de tout l’espace le couvre)';
@@ -532,10 +589,14 @@ export class AccessService {
           message: `Opération refusée : le fichier source (${param}) dépend d’un élément que le compte${account ? ` « ${account.name} »` : ''} ne peut pas lire (${where}) : aucune de ses lectures ne le couvre.`,
         };
         refusedTarget = fileTarget;
+        fileRefusal = true;
         break;
       }
     }
     if (decision.allowed) return;
+    // Refus de la décision ordinaire (ni invité, ni copie ne l'ont changé) : même décision (logique pure, même sens),
+    // message avec les noms masqués — un refus ne nomme que les projets de la liste du compte.
+    if (!fileRefusal) decision = decide({ rule, target, account, state: this.load(), projectName: shownName });
     const target_ = refusedTarget;
     this.recordDenial(rule, target_, account, decision.message);
     const shown = !target_.projectId || visible(target_.projectId);
@@ -583,8 +644,10 @@ export class AccessService {
 
   /**
    * Filtrage d'un résultat selon les droits (crochet `filterApiResult`, K-4) : en mode équipe, la liste des projets ne
-   * garde que ceux que le compte peut lire (« Lire un projet »). Les autres listes de l'espace accordées à toute portée
-   * sont des définitions de l'espace (méthodes, modèles), non filtrées (limite écrite dans l'aperçu).
+   * garde que ceux que le compte peut lire (« Lire un projet »), en entier ; un projet qu'il ne lit qu'en partie n'y
+   * figure que réduit à un résumé projeté (`partialSummary`, chantier `acces-resume-projet`). Les autres listes de
+   * l'espace accordées à toute portée sont des définitions de l'espace (méthodes, modèles), non filtrées (limite écrite
+   * dans l'aperçu).
    */
   filterResult(method: string, result: unknown, profile: Actor): unknown {
     if (!this.isTeam()) return result;
@@ -599,10 +662,31 @@ export class AccessService {
       return readable.get(key)!;
     };
     switch (method) {
-      case 'projects.list':
-        // Projet gardé s'il est lisible, ou si le compte y a une lecture de portée plus étroite (type, objet) (R1-K-8) ;
-        // ou s'il est détenu en copie partielle par ce poste (lot L5-3b — la copie reçue est l'autorisation).
-        return result.filter((p: { id: string }) => canRead('projects.get', p.id) || this.readsWithin(account, p.id) || this.copyProjectHeld(p.id));
+      case 'projects.list': {
+        // Projet lisible en entier (« Lire un projet ») : résumé entier, inchangé. Détenu en copie partielle par ce
+        // poste (lot L5-3b — la copie reçue est l'autorisation) : résumé de la copie, déjà réduit à ce qu'elle porte.
+        // Sinon, lecture de portée plus étroite (type, objet) (R1-K-8) : résumé projeté, et seulement si le projet
+        // contient au moins un élément que le compte lit (chantier `acces-resume-projet`, R-21, R-48 Q-10, Q-11) ;
+        // sinon le projet est absent. Borne d'éléments du point (`partialCopies` : pas de document `project` sans un
+        // objet lisible), mais pas toute sa portée : au point, une lecture de portée « espace » ou « projet » **à
+        // règle** (« @moi ») donne aussi `partial` (`projectReach`) et le projet paraît sur le poste distant ; ici,
+        // sans portée type ou objet (`readsWithin`), ce compte ne le voit pas — moins listé, jamais une fuite.
+        const entire: unknown[] = [];
+        const projected: ProjectSummary[] = [];
+        const copies: unknown[] = [];
+        for (const p of result as ProjectSummary[]) {
+          if (canRead('projects.get', p.id)) entire.push(p);
+          else if (this.copyProjectHeld(p.id)) copies.push(p);
+          else {
+            const summary = this.partialSummary(account, p);
+            if (summary) projected.push(summary);
+          }
+        }
+        // Résumés projetés après les projets lus en entier, par nom puis identifiant (comme les copies, `projectsList`
+        // du noyau) : leur rang dans l'ordre « modifié en dernier » du noyau trahirait la date de modification retirée.
+        projected.sort((a, b) => a.name.localeCompare(b.name, 'fr') || a.id.localeCompare(b.id));
+        return [...entire, ...projected, ...copies];
+      }
       case 'history.list':
         // Même règle événement par événement que `filterHistoryEvents` (factorisée pour `GET /v1/history` du point).
         return this.filterHistoryEvents(account, result as { projectId: string | null; entityId: string }[]);
@@ -747,6 +831,138 @@ export class AccessService {
     });
   }
 
+  /**
+   * Éléments non supprimés du projet que le compte lit (chantier `acces-resume-projet`) : ceux dont la décision de
+   * `items.get` est un accord — même décision et même cible que `accountReadsItem`, dont le point se sert pour ses
+   * copies partielles (`authority.ts`, `partialCopies` : objets `deleted_at IS NULL`, jamais un refusé). Une ligne
+   * illisible (fiche JSON corrompue) n'est jamais comptée lisible (refus prudent). `limit` arrête l'examen dès ce
+   * nombre atteint (appartenance à la liste : un seul suffit).
+   *
+   * Second tour (charge) : la décision est un accord si et seulement si une permission de `items.get` du compte couvre
+   * l'objet (`scopeCovers`) et que sa règle, s'il en a une, est remplie. D'où deux examens, au résultat identique :
+   * (1) permissions **sans règle** — appartenance directe en SQL (type ou identifiant de l'objet, `json_valid` pour la
+   * ligne illisible), sans décision objet par objet ; (2) permissions **à règle** — décision objet par objet gardée
+   * (la règle porte sur les valeurs de l'objet), sur les seuls objets que leur portée vise et que (1) n'a pas comptés.
+   */
+  private readableItemsOf(account: AccessAccount | null, projectId: string, limit = Number.POSITIVE_INFINITY): { typeKey: string; state: string | null }[] {
+    const out: { typeKey: string; state: string | null }[] = [];
+    if (!account || !account.active) return out;
+    // Portées effectives (intersection attribution × permission, `grantsFor`) qui peuvent couvrir un objet de ce projet.
+    const free: ItemCover = { all: false, types: new Set(), objects: new Set() };
+    const ruled: ItemCover = { all: false, types: new Set(), objects: new Set() };
+    for (const g of grantsFor(this.load(), account.id, ACCESS_RULES.get('items.get')!, UNRESOLVED_NAMES)) {
+      const cover = g.rule ? ruled : free;
+      const scope = g.scope;
+      if (scope.kind === 'workspace' || (scope.kind === 'project' && scope.projectId === projectId)) cover.all = true;
+      else if (scope.kind === 'type' && (!scope.projectId || scope.projectId === projectId)) cover.types.add(scope.typeKey);
+      else if (scope.kind === 'object' && (!scope.projectId || scope.projectId === projectId)) cover.objects.add(scope.objectId);
+    }
+    const bounded = Number.isFinite(limit);
+    // (1) Sans règle : l'objet est lisible dès que sa portée le couvre (aucune valeur examinée).
+    const freeSql = coverSql(free);
+    if (freeSql) {
+      const rows = this.s.db.all<{ type_key: string; state: string | null }>(
+        `SELECT type_key, state FROM items WHERE project_id = ? AND deleted_at IS NULL AND json_valid(fields) AND (${freeSql.sql})${bounded ? ' LIMIT ?' : ''}`,
+        projectId,
+        ...freeSql.args,
+        ...(bounded ? [limit] : []),
+      );
+      for (const r of rows) out.push({ typeKey: r.type_key, state: r.state });
+      if (out.length >= limit || free.all) return out;
+    }
+    // (2) À règle : décision objet par objet, hors des objets déjà couverts par (1).
+    const ruledSql = coverSql(ruled);
+    if (!ruledSql) return out;
+    const rows = this.s.db.all<{ id: string; type_key: string; title: string; state: string | null; fields: string }>(
+      `SELECT id, type_key, title, state, fields FROM items WHERE project_id = ? AND deleted_at IS NULL AND (${ruledSql.sql})${freeSql ? ` AND NOT (${freeSql.sql})` : ''} ORDER BY id`,
+      projectId,
+      ...ruledSql.args,
+      ...(freeSql?.args ?? []),
+    );
+    for (const r of rows) {
+      let fields: FieldValues;
+      try {
+        fields = JSON.parse(r.fields) as FieldValues;
+      } catch {
+        continue;
+      }
+      // Cible de `items.get` telle que `resolveTarget` la construit pour un objet du noyau (`kind: 'item'`).
+      const target: CallTarget = { projectId, typeKey: r.type_key, objectId: r.id, subject: { title: r.title, state: r.state, fields } };
+      if (!this.decideFor('items.get', target, account).allowed) continue;
+      out.push({ typeKey: r.type_key, state: r.state });
+      if (out.length >= limit) break;
+    }
+    return out;
+  }
+
+  /**
+   * Projet réel figurant dans la liste des projets du compte (`projects.list`) — même règle pour le nom d'un projet
+   * dans un refus (R3-K-4, M2R1-K-1), pour la réception affichée et pour les conséquences de l'aperçu : « Lire un
+   * projet » accordé, ou une lecture de portée plus étroite (type, objet) dans ce projet (R1-K-8) **qui couvre au
+   * moins un élément non supprimé** — un projet dont le compte ne lit aucun objet n'est ni listé, ni nommé (borne
+   * d'éléments du point, chantier `acces-resume-projet` ; une lecture « espace » ou « projet » à règle, `partial` au
+   * point, n'en fait pas partie ici — voir `filterResult`). Le sens de `projects.get` (« lit le projet entier ») n'est
+   * pas changé.
+   */
+  private listsProject(account: AccessAccount | null, projectId: string): boolean {
+    if (this.decideFor('projects.get', { projectId }, account).allowed) return true;
+    return this.readsWithin(account, projectId) && this.readableItemsOf(account, projectId, 1).length > 0;
+  }
+
+  /**
+   * `listsProject` mémorisée pour un appel (un refus nomme le projet de chaque portée de ses rôles, et le projet visé) :
+   * une seule décision par projet et par appel, l'examen des éléments compris.
+   */
+  private listedMemo(account: AccessAccount | null): (projectId: string) => boolean {
+    const memo = new Map<string, boolean>();
+    return (projectId) => {
+      if (!memo.has(projectId)) memo.set(projectId, this.listsProject(account, projectId));
+      return memo.get(projectId)!;
+    };
+  }
+
+  /**
+   * Résumé projeté d'un projet que le compte ne lit qu'en partie (chantier `acces-resume-projet` ; R-21, R-48 Q-10
+   * « accès partiel en lecture seule », Q-11 « éléments cachés par une règle non copiés ») ; `null` s'il ne figure pas
+   * dans sa liste (`listsProject`). Servi : ce que le point sert dans le document `project` d'une copie partielle
+   * (identifiant, nom, référence de méthode `{key, version}` — `authority.ts`, `partialCopies`) ; le nom de la
+   * méthode (catalogue de l'espace, lisible à toute portée) ; le statut (le filtre `status` du noyau, appliqué avant
+   * ce filtrage, le révèle déjà par l'appartenance — le neutraliser ferait mentir l'écran sans rien cacher ; point
+   * ouvert) ; des comptes calculés sur les **seuls éléments que le compte lit** (catégorie d'état de la méthode du
+   * projet, comme le noyau). Neutre, comme une copie (`projectFromCopy`) : code, description, fiche du projet, phase,
+   * auteurs, dates (chaînes vides, jamais une date inventée) et révision. Jamais la marque `copy` : la donnée est
+   * réelle (contrat `Project.copy`, réservé aux copies reçues).
+   */
+  private partialSummary(account: AccessAccount | null, full: ProjectSummary): ProjectSummary | null {
+    if (!this.readsWithin(account, full.id)) return null;
+    const readable = this.readableItemsOf(account, full.id);
+    if (readable.length === 0) return null;
+    const def = this.s.projects.methodOf(full);
+    const counts = { total: 0, todo: 0, active: 0, done: 0, cancelled: 0, none: 0 };
+    for (const i of readable) {
+      counts.total += 1;
+      counts[stateCategory(def, i.typeKey, i.state) ?? 'none'] += 1;
+    }
+    return {
+      id: full.id,
+      code: null,
+      name: full.name,
+      description: '',
+      methodKey: full.methodKey,
+      methodVersion: full.methodVersion,
+      status: full.status,
+      fields: {},
+      currentPhase: null,
+      createdAt: '',
+      createdBy: '',
+      updatedAt: '',
+      updatedBy: '',
+      rev: 1,
+      methodName: full.methodName,
+      counts,
+    };
+  }
+
   /* ------------------------------------------------------------ Réception par le poste (R-48, lot L3) */
 
   /**
@@ -830,12 +1046,12 @@ export class AccessService {
    * visible) », jamais d'identifiant — seulement s'il y recevrait quelque chose (partie, invitation) ; un projet
    * masqué qui ne serait pas reçu n'est pas listé. Projets nommés d'abord, masqués ensuite.
    */
-  private projectReaches(account: AccessAccount, guests: MeetingGuestPorts | null): ProjectReachEntry[] {
+  private projectReaches(account: AccessAccount, guests: MeetingGuestPorts | null, lists: (projectId: string) => boolean): ProjectReachEntry[] {
     const rows = this.s.db.all<{ id: string; name: string }>('SELECT id, name FROM projects ORDER BY name COLLATE NOCASE, id');
     const visible: ProjectReachEntry[] = [];
     const masked: ProjectReachEntry[] = [];
     for (const p of rows) {
-      const listed = this.decideFor('projects.get', { projectId: p.id }, account).allowed || this.readsWithin(account, p.id);
+      const listed = lists(p.id);
       const reach = this.reachFor(account, p.id, guests);
       if (listed) visible.push({ projectId: p.id, projectName: p.name, reach });
       else if (reach !== 'none') masked.push({ projectId: null, projectName: '(projet non visible)', reach });
@@ -847,7 +1063,7 @@ export class AccessService {
    * Conséquences visibles pour un compte (M2R2-K-6) : règle de la liste des projets (même expression que le filtre de
    * `projects.list` et que le masquage d'un refus) et limite de l'extraction des actions (M2R3-K-1). Nombres seulement.
    */
-  private consequences(account: AccessAccount, reach: ProjectReachEntry[]): string[] {
+  private consequences(account: AccessAccount, reach: ProjectReachEntry[], lists: (projectId: string) => boolean): string[] {
     const out: string[] = [];
     if (!account.active) return ['Compte désactivé : toutes ses opérations sont refusées, sa liste des projets est vide.'];
     // Réception par le poste (R-48, lot L3 ; arbitrage point 5) : « partie en lecture seule » et « invité » sont dits.
@@ -866,7 +1082,7 @@ export class AccessService {
     const state = this.load();
     const held = heldPermissions(state, account.id);
     const projects = this.s.db.all<{ id: string }>('SELECT id FROM projects').map((p) => p.id);
-    const listed = new Set(projects.filter((id) => this.decideFor('projects.get', { projectId: id }, account).allowed || this.readsWithin(account, id)));
+    const listed = new Set(projects.filter((id) => lists(id)));
     const projectOf = (h: (typeof held)[number]): string | null | undefined =>
       h.scope.kind === 'workspace' ? undefined : h.scope.kind === 'project' ? h.scope.projectId : h.scope.projectId ?? (h.scope.kind === 'object' ? this.lookup.item(h.scope.objectId)?.projectId ?? null : null);
     const touched = new Set<string>();
@@ -877,7 +1093,7 @@ export class AccessService {
     }
     const hidden = [...touched].filter((id) => !listed.has(id)).length;
     if (projects.length && listed.size === 0) {
-      out.push(`Aucun projet dans la liste de ce compte (il lui faut « Lire un projet » ou une lecture d’un type ou d’un objet du projet) : ses refus disent « (projet non visible) »${touched.size ? `, y compris pour ${touched.size === 1 ? 'le projet' : `les ${touched.size} projets`} où il a des droits (écriture seule, règle « @moi »…)` : ''}.`);
+      out.push(`Aucun projet dans la liste de ce compte (il lui faut « Lire un projet », ou une lecture d’un type ou d’un objet qui couvre au moins un élément du projet) : ses refus disent « (projet non visible) »${touched.size ? `, y compris pour ${touched.size === 1 ? 'le projet' : `les ${touched.size} projets`} où il a des droits (écriture seule, règle « @moi »…)` : ''}.`);
     } else if (hidden) {
       out.push(`${hidden} projet${hidden > 1 ? 's' : ''} où ce compte a des droits sans ${hidden > 1 ? 'les' : 'le'} voir dans sa liste (écriture seule, règle « @moi » sur le projet…) : ses refus y disent « (projet non visible) ».`);
     }
@@ -1662,6 +1878,19 @@ export class AccessService {
   /* ------------------------------------------------------------ Aperçu */
 
   /**
+   * Aperçu demandé pour le compte choisi sur ce poste (second tour d'`acces-resume-projet`) : `access.myPermissions`,
+   * ou `access.effective` du compte courant lui-même (profil vu au dernier contrôle d'appel, `guardProfileId`). Ses
+   * textes ne nomment alors que les projets de sa liste, comme ses refus (`check`). Sans compte en mode équipe (aucun
+   * choix sur le poste — `access.effective` exige un compte) : liste vide, aucun nom. Vue d'un autre compte par un
+   * gestionnaire : noms réels, inchangée.
+   */
+  private ownView(account: AccessAccount | null): boolean {
+    if (!this.isTeam()) return false;
+    if (!account) return true;
+    return this.guardProfileId !== null && this.currentAccount(this.guardProfileId)?.id === account.id;
+  }
+
+  /**
    * Aperçu d'un compte ; sans compte en mode individuel : le propriétaire a toutes les capacités. `modules` : modules
    * installés (pour le port `guestsOf`, lot L4) — interne, hors du contrat d'appel.
    */
@@ -1673,10 +1902,18 @@ export class AccessService {
     if (projectId && !this.lookup.isProject(projectId) && !copy) throw new PosError('NOT_FOUND', 'Projet introuvable.');
     const state = this.load();
     const individual = !this.isTeam() && !accountId;
+    // Liste des projets du compte affiché, une fois par aperçu : réception, conséquences et noms (second tour).
+    const lists = this.listedMemo(account ?? null);
+    const own = this.ownView(account ?? null);
+    const names = new Map<string, string>();
+    const projectName: ProjectNames = (id) => {
+      if (!names.has(id)) names.set(id, own && !lists(id) ? MASKED_PROJECT : this.projectName(id));
+      return names.get(id)!;
+    };
     const capabilities = [...ACCESS_RULES.values()].map((rule) => {
       const ordinary = individual
         ? { method: rule.method, label: rule.label, nature: rule.nature, group: rule.group, status: rule.status, decision: 'granted' as const, reasons: [], explanation: 'Mode individuel : le propriétaire de l’espace a toutes les capacités.' }
-        : effectiveCapability({ rule, account: account ?? null, state, projectName: this.projectName, projectId: projectId ?? null });
+        : effectiveCapability({ rule, account: account ?? null, state, projectName, projectId: projectId ?? null });
       if (!copy || rule.status === 'always') return ordinary;
       const granted = copies && copyReadGranted({
         account: individual ? { id: this.s.actor.id, active: true } : account ?? null,
@@ -1696,12 +1933,13 @@ export class AccessService {
     });
     const counts = { always: 0, granted: 0, partial: 0, denied: 0 };
     for (const c of capabilities) counts[c.decision] += 1;
-    const reach = this.isTeam() && account ? this.projectReaches(account, this.guestPort(modules)) : [];
+    const reach = this.isTeam() && account ? this.projectReaches(account, this.guestPort(modules), lists) : [];
     return {
       notices: ACCESS_NOTICES,
-      consequences: this.isTeam() && account ? this.consequences(account, reach) : [],
+      consequences: this.isTeam() && account ? this.consequences(account, reach, lists) : [],
       account: account ? { id: account.id, name: account.name, active: account.active } : null,
-      target: projectId ? { kind: 'project', projectId, projectName: copy?.name ?? this.projectName(projectId) } : { kind: 'workspace' },
+      // Copie détenue par ce poste : son nom (la copie reçue est l'autorisation) ; sinon même nom que les textes.
+      target: projectId ? { kind: 'project', projectId, projectName: copy?.name ?? projectName(projectId) } : { kind: 'workspace' },
       capabilities,
       counts,
       reach,
