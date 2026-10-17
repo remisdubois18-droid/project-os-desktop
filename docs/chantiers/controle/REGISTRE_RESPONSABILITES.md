@@ -368,6 +368,10 @@ par la coordination : aucune branche non intégrée ne déclare ces fonctions (f
 - `sync-finance-portefeuille` (UC18.charge-projet, UC21.charge-partagee, UC-42 ; E et F clos, repris par COORD) :
   réplication de `finance_capacities` et `portfolio_capacities` — `src/backend/modules/finance/index.ts`,
   `src/backend/modules/portfolio/index.ts`, essais nouveaux ; aucun fichier de `sync/**` ni de `sync-server/**`.
+- `acces-resume-projet` (**sécurité**, UC36.comptes-droits et UC-08, IDENTITE et K clos, repris par COORD ; constat de la
+  relecture de la fiche `uc08-visibilite`, sonde relancée) : `projects.list` rend au lecteur partiel la description, la
+  fiche et les comptes d'un projet, y compris d'un projet où il ne lit aucun objet — `src/backend/modules/access/service.ts`
+  (`filterResult`, cas `projects.list`, et aides privées), essais nouveaux ; aucun écran ni contrat modifié sans moment B.
 
 ## Chevauchements connus
 
