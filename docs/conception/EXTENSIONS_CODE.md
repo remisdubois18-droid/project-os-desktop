@@ -42,8 +42,9 @@ pas consignés en ADR.
   `POS_E2E_SANDBOX_USER=ubuntu` : 2 tests réussis, sortie 0, dont la suite de sécurité avec le bac à sable réellement
   actif) ; en root avec `--no-sandbox` (harnais e2e du Cloud, où ce second test est ignoré), isolation non vérifiée,
   donc échec explicite. **Windows et macOS : plateformes non activées** (échec explicite,
-  « aucun repli » vérifié en plateforme simulée ; option B de `docs/VERIFICATION_WINDOWS.md`, pas encore exécutée sur un
-  poste) ; activation de Windows après la recette de X4 seulement.
+  « aucun repli » vérifié en plateforme simulée ; ancienne option B de `docs/VERIFICATION_WINDOWS.md`, retirée le
+  2026-10-16 et lisible par `git show b50cb240:docs/VERIFICATION_WINDOWS.md`, pas encore exécutée sur un poste à cette
+  date) ; activation de Windows après la recette de X4 seulement.
 - **2026-09-28** : lots X1 et X2 intégrés (chantier N, ADR-0017) : exécution isolée vérifiée, courtier en lecture,
   accords explicites et révocables (modèle de portée de K), signature Ed25519, politique d'espace ; les paragraphes
   ci-dessous décrivent l'état d'avant X1.

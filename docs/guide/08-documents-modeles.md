@@ -87,7 +87,7 @@ versions ne sont jamais remplacées.
   montre « Modifié hors application ».
 
 > En test, l’éditeur est simulé. L’ouverture réelle dans Word, Excel ou PowerPoint est à vérifier sur Windows
-> (recette `VERIFICATION_WINDOWS.md`, sections 2 et 10).
+> (recette `VERIFICATION_WINDOWS.md`, étapes H3 à H5).
 
 ## Divergences
 
