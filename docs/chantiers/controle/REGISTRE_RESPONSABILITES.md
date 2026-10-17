@@ -420,6 +420,17 @@ prouvés par sonde à la tête, sans décision du propriétaire en attente :
   l'historique, lisibles par un autre compte — `httpError` de `src/core/providers/protocols.ts` (et son usage dans
   `src/core/providers/transcription.ts`), échec d'un envoi dans `src/backend/modules/providers/service.ts`, essais
   nouveaux ; le cloisonnement des traces par compte relève de la décision D4 de la fiche `assistants-projet-admin`.
+- `realign-copie-chaque-cycle` (UC42.point-synchronisation, K repris par COORD ; constat CS-1 des relectures de la fiche
+  `uc08-visibilite`, prouvé deux fois) : un poste qui détient une copie partielle se réaligne à chaque synchronisation
+  (`readableProjectsNow` compte les copies, que la portée servie ne contient pas) et inscrit un refus `projects.get` par la
+  comparaison locale — `src/backend/modules/sync/service.ts` (détection du changement de portée et contenus partagés
+  seulement), essais nouveaux ; lancé après l'intégration de `sync-finance-portefeuille` (même fichier) ;
+- `fuites-historique-listes` (**sécurité**, UC-08, UC-36, UC-17, UC-19 ; K repris par COORD) : `history.list` et
+  `GET /v1/history` du point rendent, dans les données d'un événement lisible, des titres d'objets que le compte ne lit
+  pas et la fiche du projet (`meetings.proposal_accepted`, `meetings.agenda_added`, `documents.divergence_applied`) ;
+  `risks.register`, `phases.overview` et les listes de réunions rendent des objets d'un type que le compte ne peut pas
+  lister — `src/backend/modules/access/service.ts` (`filterHistoryEvents`, `filterResult`), essais nouveaux ; lancé
+  après l'intégration de `fuites-preparation-divergences` (même fichier).
 
 ## Chevauchements connus
 
