@@ -377,7 +377,17 @@ par la coordination : aucune branche non intégrée ne déclare ces fonctions (f
 - `acces-resume-projet` (**sécurité**, UC36.comptes-droits et UC-08, IDENTITE et K clos, repris par COORD ; constat de la
   relecture de la fiche `uc08-visibilite`, sonde relancée) : `projects.list` rend au lecteur partiel la description, la
   fiche et les comptes d'un projet, y compris d'un projet où il ne lit aucun objet — `src/backend/modules/access/service.ts`
-  (`filterResult`, cas `projects.list`, et aides privées), essais nouveaux ; aucun écran ni contrat modifié sans moment B.
+  (`filterResult`, cas `projects.list`, et aides privées), essais nouveaux ; aucun écran ni contrat modifié sans moment B ;
+  second tour après relecture (régression de charge sur tous les appels contrôlés, nom masqué de `access.myPermissions`),
+  témoins adaptés `tests/integration/access-review-r1.test.ts`, `tests/integration/access-reach.test.ts`,
+  `tests/e2e/access-consequences-reach.spec.ts` ;
+- `fuites-preparation-divergences` (**sécurité**, UC-08, UC-29, UC-28 ; C, D et K clos, repris par COORD ; constat
+  sondé par la relecture d'`acces-resume-projet`) : `meetings.preparation` rend à un compte qui ne lit que la réunion
+  les actions et décisions qu'il ne lit pas ; `documents.divergences` rend à un compte qui ne lit que le document la
+  fiche actuelle du projet et des objets illisibles ; `documents.applyDivergence` à vérifier (écriture du projet) —
+  `src/backend/modules/access/service.ts` (`filterResult`, contrôle d'écriture), essais nouveaux ; s'il le faut, la
+  seule fonction en cause de `src/backend/modules/{meetings,documents}/service.ts` ; lancé **après** le second tour
+  d'`acces-resume-projet` (même fichier, un seul chantier à la fois) ; aucun contrat ni écran modifié sans moment B.
 
 ## Chevauchements connus
 
