@@ -364,10 +364,16 @@ par la coordination : aucune branche non intégrée ne déclare ces fonctions (f
   d'échange des connecteurs, à vérifier) — `src/backend/modules/sync/{reduced,realign,station,scopes}.ts`,
   `src/backend/sync-server/authority.ts` (états servis seulement), ajout additif au contrat
   `src/backend/modules/types.ts` (seul ce chantier modifie ce contrat pendant sa durée), lignes de déclaration de
-  `src/backend/modules/{documents,imports,connectors}/index.ts`, essais nouveaux ;
+  `src/backend/modules/{documents,imports,connectors,meetings}/index.ts`, essais nouveaux, témoin
+  `tests/integration/connectors-portees.test.ts`, section 9 de `docs/CONTRACTS.md` ; second tour après relecture
+  (régression du réalignement sur `files/connectors/`) ; `authority.ts` n'est plus dans ce périmètre ;
 - `sync-finance-portefeuille` (UC18.charge-projet, UC21.charge-partagee, UC-42 ; E et F clos, repris par COORD) :
   réplication de `finance_capacities` et `portfolio_capacities` — `src/backend/modules/finance/index.ts`,
-  `src/backend/modules/portfolio/index.ts`, essais nouveaux ; aucun fichier de `sync/**` ni de `sync-server/**`.
+  `src/backend/modules/portfolio/index.ts`, essais nouveaux ; second tour élargi après relecture à la détection des
+  écritures concurrentes d'une entité qui n'est pas un objet (K repris par COORD) : `src/backend/modules/sync/{service,index}.ts`,
+  `src/backend/sync-server/authority.ts`, `src/core/sync/conflicts.ts`, `src/renderer/features/sync/ConflictsSection.tsx`,
+  témoins `tests/unit/capture-precablage.test.ts`, `tests/integration/sync-portees-coordination.test.ts`,
+  `tests/integration/sync-replication.test.ts` ;
 - `acces-resume-projet` (**sécurité**, UC36.comptes-droits et UC-08, IDENTITE et K clos, repris par COORD ; constat de la
   relecture de la fiche `uc08-visibilite`, sonde relancée) : `projects.list` rend au lecteur partiel la description, la
   fiche et les comptes d'un projet, y compris d'un projet où il ne lit aucun objet — `src/backend/modules/access/service.ts`
