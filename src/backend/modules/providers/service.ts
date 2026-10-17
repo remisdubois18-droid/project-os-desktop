@@ -60,6 +60,7 @@ import {
   rawSecret,
   readBoundSecret,
   SECRET_OTHER_ADDRESS,
+  withAssistantNote,
   type BoundSecret,
   type AssistantDefinition,
   type AssistantErrorKind,
@@ -493,7 +494,8 @@ export class ProviderService {
     const d = this.descriptor(r);
     const o = this.options(r);
     const started = Date.now();
-    const steps: ProviderTestResult['steps'] = [];
+    // `kept` : texte gardé de l'étape quand il diffère du texte montré (message du fournisseur, sonde P10).
+    const steps: (ProviderTestResult['steps'][number] & { kept?: string })[] = [];
     let listed: ModelInfo[] | null = null;
     let error: AssistantError | null = null;
     let measured = false;
@@ -540,10 +542,10 @@ export class ProviderService {
             const err = e instanceof AssistantError ? e : new AssistantError('invalid_response', errorMessages(e).join(' '));
             // Une liste indisponible n'empêche pas la saisie explicite ; une erreur d'accès ou de réseau arrête le test.
             if (err.kind === 'auth' || err.kind === 'network' || err.kind === 'timeout' || err.kind === 'redirect') {
-              steps.push({ label: 'Liste des modèles', ok: false, detail: err.message });
+              steps.push({ label: 'Liste des modèles', ok: false, detail: err.message, kept: err.kept });
               throw err;
             }
-            steps.push({ label: 'Liste des modèles', ok: false, detail: `${err.message} Saisissez le modèle explicitement.` });
+            steps.push({ label: 'Liste des modèles', ok: false, detail: `${err.message} Saisissez le modèle explicitement.`, kept: `${err.kept} Saisissez le modèle explicitement.` });
           }
         } else {
           steps.push({ label: 'Liste des modèles', ok: true, detail: 'Non fournie par ce protocole : modèle (déploiement) saisi explicitement.' });
@@ -566,9 +568,13 @@ export class ProviderService {
     } catch (e) {
       error = e instanceof AssistantError ? e : new AssistantError('invalid_response', errorMessages(e).join(' '));
     }
-    // Aucune clé ni fragment de clé dans ce qui est conservé (un fournisseur peut renvoyer une clé tronquée).
-    for (const step of steps) step.detail = this.scrub(id, step.detail);
-    const errorMessage = error ? this.scrub(id, error.message) : null;
+    // Aucune clé ni fragment de clé dans ce qui est conservé ni dans ce qui est rendu (un fournisseur peut renvoyer une
+    // clé tronquée). Rien du message du fournisseur dans ce qui est conservé (sonde P10) : étapes et erreur gardées
+    // avec leur texte `kept` ; le texte complet, épuré, n'est rendu qu'à l'auteur du test, dans la réponse de l'appel.
+    const shownSteps: ProviderTestResult['steps'] = steps.map((s) => ({ label: s.label, ok: s.ok, detail: this.scrub(id, s.detail) }));
+    const keptSteps: ProviderTestResult['steps'] = steps.map((s) => ({ label: s.label, ok: s.ok, detail: this.scrub(id, s.kept ?? s.detail) }));
+    const errorMessage = error ? this.scrub(id, error.kept) : null;
+    const errorShown = error ? this.scrub(id, error.message) : null;
     const testId = newId();
     this.s.tx(() => {
       const now = this.row(id);
@@ -589,7 +595,7 @@ export class ProviderService {
         this.s.now(),
         this.s.actor.name,
         error ? 0 : 1,
-        JSON.stringify(steps),
+        JSON.stringify(keptSteps),
         errorMessage,
         error?.kind ?? null,
         JSON.stringify((listed ?? []).map((m) => m.id)),
@@ -597,7 +603,9 @@ export class ProviderService {
       );
       this.record(id, 'tested', error ? `Test de connexion de « ${r.label} » échoué : ${errorMessage}` : `Test de connexion de « ${r.label} » réussi`, { ok: !error });
     });
-    return this.toTest(this.s.db.get<TestRow>('SELECT * FROM provider_tests WHERE id = ?', testId)!, this.row(id));
+    const saved = this.toTest(this.s.db.get<TestRow>('SELECT * FROM provider_tests WHERE id = ?', testId)!, this.row(id));
+    // Réponse de l'appel seulement (rien n'est stocké) : étapes et erreur avec le message du fournisseur, épurés.
+    return { ...saved, steps: shownSteps, error: errorShown };
   }
 
   /* ---------------------------------------------------------------------------------- Activation */
@@ -746,8 +754,9 @@ export class ProviderService {
     } catch (e) {
       failure = e instanceof AssistantError ? e : new AssistantError('invalid_response', errorMessages(e).join(' '));
       // Panne après des parties déjà reçues : leurs réponses ne sont pas conservées, et le message le dit (M2R4-M-4).
+      // La note complète les deux textes : celui rendu à l'appelant et celui gardé (sans message du fournisseur).
       if (sentParts > 1 && !partsNoted) {
-        failure = new AssistantError(failure.kind, `${failure.message} (${sentParts - 1} partie(s) sur ${prepared.requests.length} déjà reçue(s) avant la panne : non conservée(s))`, failure.status);
+        failure = withAssistantNote(failure, ` (${sentParts - 1} partie(s) sur ${prepared.requests.length} déjà reçue(s) avant la panne : non conservée(s))`);
       }
     }
     const sentSha = sha256(sentBodies.join('\n'));
@@ -763,19 +772,29 @@ export class ProviderService {
       sent_sha256: sentSha,
       usage: usage ? JSON.stringify(usage) : null,
     };
+    // Échec : la trace (`provider_runs`) et l'historique ne reçoivent que le texte gardé (`kept`), sans message du
+    // fournisseur, qui peut recopier une partie du texte envoyé (sonde P10). Le message complet, épuré des secrets, est
+    // rendu au seul appelant, dans la réponse de cet appel ; il n'est stocké nulle part.
     const fail = (raw: AssistantError, warnings: string[] = []) => {
-      const err = new AssistantError(raw.kind, this.scrub(preview.config.id, raw.message), raw.status);
+      const kept = this.scrub(preview.config.id, raw.kept);
+      const shown = this.scrub(preview.config.id, raw.message);
       this.s.tx(() => {
-        this.insertRun({ ...base, at: this.s.now(), outcome: 'failed', error: err.message, error_kind: err.kind, proposal_ids: '[]', warnings: JSON.stringify(warnings) });
+        this.insertRun({ ...base, at: this.s.now(), outcome: 'failed', error: kept, error_kind: raw.kind, proposal_ids: '[]', warnings: JSON.stringify(warnings) });
         this.s.record({
           projectId: p.projectId,
           entityKind: PROVIDER_RUN_ENTITY,
           entityId: runId,
           action: 'created',
-          data: { ref: 'Assistant', title: preview.assistant.label, summary: `Assistant « ${preview.assistant.label} » (${preview.config.label}) : échec, aucune proposition créée — ${err.message}` },
+          data: { ref: 'Assistant', title: preview.assistant.label, summary: `Assistant « ${preview.assistant.label} » (${preview.config.label}) : échec, aucune proposition créée — ${kept}` },
         });
       });
-      return { run: this.getRun(runId), proposals: [], drafts: [] };
+      return { run: { ...this.getRun(runId), error: shown }, proposals: [], drafts: [] };
+    };
+    // Échec d'écriture des propositions ou des brouillons : le détail peut citer des valeurs de la réponse de
+    // l'assistant (tirées du texte envoyé) ; seul le code d'erreur est gardé, le détail est rendu à l'appelant.
+    const notSaved = (e: unknown, what: string, end: string) => {
+      const code = PosError.is(e) ? ` (${e.code})` : '';
+      return new AssistantError('invalid_response', `${what} : ${errorMessages(e).join(' ; ')}. ${end}`, null, `${what}${code} : détail montré à l’envoi seulement, non conservé. ${end}`);
     };
     if (failure) return fail(failure);
     const project = this.s.projects.get(p.projectId);
@@ -822,12 +841,23 @@ export class ProviderService {
           });
         });
       } catch (e) {
-        return fail(new AssistantError('invalid_response', `Les brouillons n’ont pas pu être enregistrés : ${errorMessages(e).join(' ; ')}. Aucun brouillon conservé.`));
+        return fail(notSaved(e, 'Les brouillons n’ont pas pu être enregistrés', 'Aucun brouillon conservé.'));
       }
       return { run: this.getRun(runId), proposals: [], drafts };
     }
     const proposals: Proposal[] = [];
+    // Deux listes d'avertissements (chantier `fuites-message-fournisseur`, relecture du tour 1) : `warnings`, rendue au
+    // seul appelant dans la réponse de l'appel, et `keptWarnings`, seule gardée dans la trace (`provider_runs.warnings`,
+    // rendue par `providers.runs` à d'autres comptes). Les branches d'erreur de la création ci-dessous (refus pour le
+    // compte, valeurs non reprises) n'y gardent ni titre ni détail : le titre vient de la réponse de l'assistant, tirée
+    // du texte envoyé, et le détail peut citer une valeur de cette réponse ; seuls le rang de l'action et le code de
+    // l'erreur sont gardés. Les avertissements de lecture de la réponse (`parsed.warnings`) restent identiques dans les
+    // deux listes : leur texte est produit hors de ce module, et leur persistance est vérifiée telle quelle (SEC-005) —
+    // point ouvert du chantier.
     const warnings = [...parsed.warnings];
+    const keptWarnings = [...parsed.warnings];
+    const rank = (i: number) => `Action ${i + 1} sur ${parsed.actions.length} retenue(s) de la réponse`;
+    const notKept = 'titre et détail montrés à l’envoi seulement, non conservés.';
     // Propositions créées au nom du compte qui a lancé l'assistant (décision d'accès des écritures de service, D3-3) ;
     // un refus touche sa seule proposition, signalé dans les avertissements, jamais une annulation de l'ensemble.
     const actor = this.s.actor;
@@ -840,7 +870,7 @@ export class ProviderService {
     const source = `Assistant « ${preview.assistant.label} » (${preview.config.providerLabel}, modèle ${preview.config.model})`;
     try {
       this.s.runServiceOperation({ kind: 'assistant', operationId: runId, accountId: actor.id, accountName: actor.name }, () => this.s.tx(() => {
-        for (const a of parsed.actions) {
+        for (const [i, a] of parsed.actions.entries()) {
           const create = (fields: FieldValues) => {
             const proposal = this.s.proposals.create({
               projectId: p.projectId,
@@ -863,6 +893,7 @@ export class ProviderService {
             } catch (e) {
               if (!Object.keys(a.fields).length || !PosError.is(e) || e.code !== 'VALIDATION') throw e;
               warnings.push(`« ${a.title} » : valeurs non reprises (${errorMessages(e).join(' ; ')}).`);
+              keptWarnings.push(`${rank(i)} : valeurs non reprises (${e.code}) ; ${notKept}`);
               proposals.push(create({}));
             }
             this.s.db.exec('RELEASE assistant_proposal');
@@ -872,11 +903,17 @@ export class ProviderService {
             if (!PosError.is(e) || e.code !== 'FORBIDDEN') throw e;
             refused++;
             warnings.push(`« ${a.title} » : proposition refusée pour le compte « ${actor.name} » (${errorMessages(e).join(' ; ')}).`);
+            keptWarnings.push(`${rank(i)} : proposition refusée pour le compte « ${actor.name} » (${e.code}) ; ${notKept}`);
           }
         }
-        if (refused && refused === parsed.actions.length) warnings.push('Aucune proposition n’a pu être créée pour ce compte (droits).');
-        if (!parsed.actions.length) warnings.push('L’assistant n’a proposé aucune action.');
-        this.insertRun({ ...base, at: this.s.now(), outcome: 'proposed', error: null, error_kind: null, proposal_ids: JSON.stringify(proposals.map((x) => x.id)), warnings: JSON.stringify(warnings) });
+        // Avertissements fixes de Project OS : les mêmes dans les deux listes.
+        const both = (w: string) => {
+          warnings.push(w);
+          keptWarnings.push(w);
+        };
+        if (refused && refused === parsed.actions.length) both('Aucune proposition n’a pu être créée pour ce compte (droits).');
+        if (!parsed.actions.length) both('L’assistant n’a proposé aucune action.');
+        this.insertRun({ ...base, at: this.s.now(), outcome: 'proposed', error: null, error_kind: null, proposal_ids: JSON.stringify(proposals.map((x) => x.id)), warnings: JSON.stringify(keptWarnings) });
         this.s.record({
           projectId: p.projectId,
           entityKind: PROVIDER_RUN_ENTITY,
@@ -891,9 +928,10 @@ export class ProviderService {
       }));
     } catch (e) {
       proposals.length = 0;
-      return fail(new AssistantError('invalid_response', `Les propositions n’ont pas pu être enregistrées : ${errorMessages(e).join(' ; ')}. Aucune proposition créée.`));
+      return fail(notSaved(e, 'Les propositions n’ont pas pu être enregistrées', 'Aucune proposition créée.'));
     }
-    return { run: this.getRun(runId), proposals, drafts: [] };
+    // Réponse de l'appel seulement (rien n'est stocké) : avertissements complets, avec titres et détails.
+    return { run: { ...this.getRun(runId), warnings }, proposals, drafts: [] };
   }
 
   /* ------------------------------------------------------------------------------- Transcription */
@@ -934,7 +972,12 @@ export class ProviderService {
       return { result, configLabel: r.label, providerLabel: d.label, model: result.model, destination: destinationLabel(endpoint) };
     } catch (e) {
       const err = e instanceof AssistantError ? e : new AssistantError('invalid_response', errorMessages(e).join(' '));
-      throw new PosError('CONFLICT', this.scrub(r.id, err.message), { kind: err.kind });
+      // Le module `recordings` inscrit le message de cette erreur à l'historique : il ne porte que le texte gardé, sans
+      // message du moteur (qui peut recopier ce qu'il a reçu, sonde P10). Le message du moteur, épuré des secrets, n'est
+      // rendu qu'à l'appelant, dans le détail de l'erreur (`providerMessage`), et n'est stocké nulle part.
+      const kept = this.scrub(r.id, err.kept);
+      const shown = this.scrub(r.id, err.message);
+      throw new PosError('CONFLICT', kept, shown === kept ? { kind: err.kind } : { kind: err.kind, providerMessage: shown });
     }
   }
 
