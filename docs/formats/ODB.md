@@ -116,3 +116,207 @@ réseau et un alias du système à Electron : elle n’est pas la protection du 
 Le vrai confinement intérieur reste indispensable ; un second témoin retire
 Bubblewrap de l’installation simulée et attend `SANDBOX_UNAVAILABLE`. Cette recette
 préparée ne vaut pas installation native testée, ni validation Windows.
+
+## Composant d’essai : nature et préparation (constat du 16 octobre 2026, complété le 17)
+
+**Ce que désigne `PROJECT_OS_ODB_TEST_RUNTIME`** (vérifié par lecture de
+`tests/fixtures/imports/odb/runtime.ts`) : ni archive unique ni fichier du dépôt,
+mais un dossier qui complète l’hôte. Les 203 emplacements de l’inventaire
+(`ODB_RUNTIME_SLOTS`, `src/backend/util/odb-isolation.ts`) viennent de :
+
+| Origine dans le harnais | Emplacements |
+| --- | --- |
+| Fichiers synthétiques du lecteur (`writeOdbPrivateConfiguration`) | 6 : comptes, résolution de noms, configuration Firebird |
+| Dossier désigné, sinon même chemin de l’hôte | 35 : `/usr/lib/libreoffice`, `/usr/share/libreoffice`, `/etc/libreoffice`, `uno.py`, `unohelper.py`, moteur Firebird 4.0, polices, 8 JAR dont `hsqldb1.8.0.jar`, et les 20 bibliothèques natives que l’inventaire monte à leur chemin réel, hors `/system-libs` (liste dans `ODB_RUNTIME_SLOTS` ; la plupart ne sont pas propres à LibreOffice, par exemple `libfbclient.so.2` (client Firebird), `libtommath.so.1`, `libtomcrypt.so.1`, `libargon2.so.1`, `libclucene-*` ou `libxmlsec1*`, empaquetées à part dans Debian) |
+| Toujours l’hôte | 162 : 156 bibliothèques `/system-libs` lues dans `/usr/lib/x86_64-linux-gnu`, `python3.13` et sa bibliothèque standard, Java 21 et `/etc/java-21-openjdk`, `/etc/fonts`, chargeur ELF |
+
+**Ce que l’hôte doit fournir** (vérifié dans le code) : les 162 entrées à ces chemins
+exacts et sous ces noms de bibliothèque, dont ICU 76 (`libicuuc.so.76`), Abseil
+`20240722`, Boost `1.83.0`, `/usr/bin/python3.13`, `/usr/lib/python3.13` et
+`/usr/lib/jvm/java-21-openjdk-amd64` ; en plus de l’inventaire, `/usr/bin/bwrap`. Le dossier désigné ne
+remplace que les 35 emplacements du milieu. Debian 13 amd64 est le **profil
+qualifié** (`debian13-amd64-base25.2-v1`), celui sur lequel l’inventaire a été
+établi. Un autre système portant les mêmes noms de bibliothèque passerait peut-être
+l’essai d’intégration (hypothèse, non éprouvée), sans être qualifié pour autant.
+Hors du harnais, c’est le produit lui-même qui exige Debian 13 : `installedRuntime`
+(`src/backend/modules/imports/odb.ts`) lit `/etc/os-release` et répond, sur tout autre
+hôte, `PLATFORM_UNSUPPORTED` (« Le lecteur ODB est qualifié uniquement pour Debian 13
+amd64. »). Constaté en exécution le 17 octobre sur l’hôte Ubuntu de la session cloud
+(`createOdbReader().status(true)`, composant `resources/odb` présent).
+
+Les versions sont figées par famille, pas par build : LibreOffice `25.2.x`, HSQLDB
+`1.8.0`, Firebird `4.0.x`, Python `3.13.x`, Java `21`, profil
+`debian13-amd64-base25.2-v1`. Bubblewrap, en revanche, est figé à la version
+`0.12.0` exacte. La découverte du produit exige que `/usr/bin/bwrap --version`
+réponde `bubblewrap 0.12.0`, sinon elle rend `SANDBOX_UNAVAILABLE` (« Cette version
+de Bubblewrap n’est pas qualifiée pour ODB. »). `buildOdbIsolationPlan` refuse aussi
+toute autre version déclarée. Le harnais d’intégration, lui, déclare `0.12.0` sans
+la sonder et emploie `/usr/bin/bwrap`. Versions observées à la qualification : voir
+`CORR-ODB.md`.
+
+Aucune empreinte de référence du runtime n’est épinglée : `fingerprintOdbRuntime` la
+calcule avant et après chaque vérification ou lecture et compare seulement ces deux
+valeurs (bornes : 30 000 entrées, 2 Gio, 512 Mio par fichier, propriétaire root ou
+utilisateur courant, aucune écriture groupe/autres). Seuls la passerelle et les deux
+témoins sont épinglés (`ODB_PACKAGING.md`). L’empreinte d’inventaire citée dans
+`odb-isolation.ts` n’a pas pu être recalculée (méthode non consignée). Le dossier
+employé en octobre (`cache/odb-prototype/product-runtime`, environnement Codex) n’est
+ni dans le dépôt ni sur la machine cloud. `CORR-ODB.md` en consigne les versions de
+Base (25.2.3.2), du pilote HSQLDB (1.8.0.10) et de Firebird (4.0.5), et seulement la
+famille pour Python (3.13) et Java (21). La liste des paquets, les versions exactes
+de Python, Java et Bubblewrap et les empreintes de ce dossier ne figurent nulle part
+dans le dépôt : le dossier n’est pas reproductible tel quel.
+
+**Licences** des composants tiers, installés séparément et jamais livrés (à confirmer
+sur les fichiers `copyright` des paquets retenus) : LibreOffice et pyuno MPL-2.0 avec
+des parties sous d’autres licences libres, OpenJDK GPL-2.0 avec exception Classpath,
+Python PSF-2.0, Firebird IPL-1.0/IDPL-1.0, HSQLDB 1.8 licence de type BSD, Bubblewrap
+LGPL-2.0+, ICU licence Unicode. Seuls les en-têtes de licence de LibreOffice, OpenJDK
+et Bubblewrap ont été relus, sur leurs paquets Ubuntu 24.04 (même amont) ; Firebird et
+HSQLDB ne l’ont pas été.
+
+**Coût** : logiciels gratuits, sans abonnement. Ordre de grandeur (hypothèse, mesurée
+sur les équivalents Ubuntu : LibreOffice 24.2, JDK complet) : 0,6 à 1 Go installés,
+dont 245 Mo pour `/usr/lib/libreoffice` et 286 Mo pour le JDK (`du -sh`), plus
+les archives `.deb` téléchargées. Chaque vérification ou lecture relit deux fois tout le runtime
+pour son empreinte.
+
+### Préparer (proposition, non exécutée)
+
+Sur un poste Debian 13 amd64 à espaces de noms utilisateur réels, installer depuis
+les dépôts Debian officiels LibreOffice Base, ses pilotes HSQLDB et Firebird, pyuno et
+OpenJDK 21 (noms de paquets à confirmer sur le dépôt). Il faut aussi Bubblewrap
+**`0.12.0-1~deb13u1`**, qui vient de l’archive de sécurité **`debian-security`**
+(suite `trixie-security`, avis DSA-6472-1), et non de l’archive principale.
+
+Cette version n’est connue que par une **source web**, non vérifiée sur l’archive,
+dont l’accès est refusé dans la session : une recherche web du 17 octobre 2026, dont
+les résultats résument les pages du Debian security tracker (accès direct refusé lui
+aussi). D’après elle, « trixie (security) » porte `0.12.0-1~deb13u1`, correctif de
+DSA-6472-1, et trixie `0.11.0-2+deb13u1`
+([DSA-6472-1](https://security-tracker.debian.org/tracker/DSA-6472-1),
+[paquet source bubblewrap](https://security-tracker.debian.org/tracker/source-package/bubblewrap)).
+
+Au 17 octobre 2026, d’après cette source web, une préparation qui ne prendrait que
+l’archive `debian`, y compris par `snapshot.debian.org/archive/debian/`, installerait
+donc la 0.11. Debian reprend les correctifs de sécurité dans la version intermédiaire
+suivante : un instantané de l’archive `debian` postérieur à cette reprise pourrait
+porter la 0.12.0-1~deb13u1, d’où la date fixée pour chacune des deux archives. L’essai d’intégration
+passerait quand même, puisque le harnais ne sonde pas la version. En revanche, la
+découverte du produit répondrait `SANDBOX_UNAVAILABLE`, et le parcours nominal de
+`tests/e2e/imports-odb.spec.ts` échouerait. Ces deux conséquences sont déduites du
+code, non exécutées.
+
+D’après `runtime.ts` (déduction, non exécutée), un emplacement absent du dossier
+désigné est pris au même chemin de l’hôte. Un dossier ne contenant que
+`usr/share/fonts` (polices réduites) suffirait donc. `/` désignerait l’installation
+entière, au risque des bornes 2 Gio/30 000 entrées si `/usr/share/fonts` est
+volumineux (chantier polices #7, branche non intégrée
+`reprise/2026-10-14-odb-nonregression`). Une préparation reproductible demande encore
+une date `snapshot.debian.org` pour chacune des deux archives (`debian` et
+`debian-security`), la liste exacte des paquets et leurs SHA-256 (chaîne `InRelease`
+signée puis `Packages`). Ce choix reste à faire et à consigner ; il n’a pas été fait
+ici.
+
+### Constat dans la session cloud des 16 et 17 octobre 2026 (vérifié)
+
+Environnement : session Claude Code cloud, distincte de l’environnement d’octobre
+décrit dans `CORR-ODB.md` (voir le deuxième point ci-dessous).
+
+- Hôte Ubuntu 24.04.4 amd64 (glibc 2.39), pas Debian 13. LibreOffice installé 24.2.7,
+  hors profil ; Python 3.13.12, OpenJDK 21.0.10, Bubblewrap 0.9.0.
+- Un témoin Bubblewrap avec les options du profil (`--unshare-user/net/pid/ipc/uts`,
+  `--disable-userns`, `--cap-drop ALL`) a réussi, en root et, le 17 octobre, sous un
+  compte non privilégié (uid 65534, `bwrap` non setuid). Dans **cette** session, les
+  espaces de noms ne bloquent pas. La phrase d’octobre de `CORR-ODB.md` (« espaces de
+  noms utilisateur réels, indisponibles dans le sandbox cloud remappé ») vise un autre
+  environnement, celui des travaux d’octobre (branches `codex/…`, environnement Codex
+  d’après ces noms), où les exécutions qualifiées « utilisent l’escalade d’environnement
+  autorisée ». Les deux constats ne se contredisent pas.
+- Le produit répond `PLATFORM_UNSUPPORTED` sur cet hôte (exécuté le 17 octobre, voir
+  plus haut).
+- 48 des 162 emplacements pris sur l’hôte manquent (dont ICU 76 et Abseil 20240722),
+  ainsi que 14 des 35 emplacements du dossier (moteur Firebird 4.0, 8 JAR, 5
+  bibliothèques). Ces décomptes ont été recalculés le 17 octobre, à l’identique.
+  Aucun runtime préparé n’existe sur la machine.
+- `deb.debian.org`, `snapshot.debian.org` et `security.debian.org` sont refusés par
+  la politique réseau de la session (CONNECT 403). Le 17 octobre,
+  `security-tracker.debian.org`, `tracker.debian.org` et `sources.debian.org` l’étaient
+  aussi. Aucun autre miroir n’a été tenté ; rien n’a été téléchargé ni installé.
+- Disque : la relecture du 16 octobre a relevé 1,8 Go libres sur `/` ; le 17 octobre,
+  on en relevait de 827 à 924 Mo (espace partagé avec d’autres chantiers). Le runtime
+  estimé (0,6 à 1 Go installés, plus les `.deb`) ne tiendrait pas, ou de justesse,
+  sous la borne de 1,2 Go que cite la relecture (borne non retrouvée dans le dépôt).
+  Le refus réseau suffit toutefois à trancher.
+- Conséquence : `tests/integration/imports-odb.test.ts` est ignoré en entier et
+  `tests/unit/formats-matrix.test.ts` échoue sur la seule marque `formats:odb:import`
+  « manquante » : 1 échec et 16 réussis, le 16 octobre sur `b50cb240` comme le 17 sur
+  `c1ceb05e` (composants ONE et Access préparés, copiés de la copie de travail
+  principale). L’exception de la matrice ne couvre que les plates-formes autres que Linux x64 ; ce
+  comportement voulu n’est pas assoupli.
+
+Recette Windows hébergée : sans objet. Le produit répond `PLATFORM_UNSUPPORTED` sous
+Windows et la marque y est « non éprouvée sur cette plate-forme ». Un runtime n’y
+changerait rien sans décision d’activer ODB sous Windows.
+
+### Machines possibles pour produire la preuve
+
+- **Un poste Debian 13 amd64** : celui du propriétaire ou une machine dédiée.
+- **Une tâche Linux hébergée** qui lance les essais dans un conteneur Debian 13
+  autorisé à créer des espaces de noms, paquets pris à des dates snapshot fixées. Il
+  faut pour cela un nouveau workflow, hors de ce chantier ; les minutes Actions sont
+  décomptées du forfait (dépôt privé).
+- **La session cloud**, à deux conditions : que sa politique réseau ouvre les hôtes
+  Debian, et que le harnais gagne un mode « racine complète » prenant les 203
+  emplacements dans le dossier préparé. Même ainsi, elle produirait au mieux la marque
+  de l’essai d’intégration, et seulement si les interpréteurs Debian 13 démarrent sur
+  cet hôte : `verifyInterpreters` lance Python et Java du dossier hors confinement,
+  donc avec le chargeur et la libc de l’hôte (glibc 2.39 ici), ce qui peut échouer
+  (hypothèse, non essayée). Elle ne produirait jamais l’essai Electron réel, et ceci
+  est vérifié par lecture : `prepareE2eInstallation`
+  (`tests/fixtures/imports/odb/e2e-installation.ts`) copie le `/usr/bin/bwrap` de
+  l’hôte (0.9.0 ici) et laisse `/etc/os-release` de l’hôte (Ubuntu). La découverte du
+  produit y répondrait donc `PLATFORM_UNSUPPORTED`, puis `SANDBOX_UNAVAILABLE` si ce
+  premier contrôle était franchi.
+
+### Exigence de la preuve sur Linux x64 : décision du propriétaire (ouverte)
+
+État vérifié : `OPTIONAL_COMPONENT_PROOFS` (`tests/unit/formats-matrix.test.ts`)
+n’écarte `formats:odb:import` que hors Linux x64 (`LINUX_X64_ONLY`). Le produit, lui,
+répond `PLATFORM_UNSUPPORTED` sur tout hôte autre que Debian 13. Sur un Linux x64 non
+préparé, la matrice échoue donc, comme dans cette session. Aucune des options
+ci-dessous n’est appliquée : l’essai est inchangé.
+
+- **A — strict (état actuel)** : la preuve reste exigée sur tout Linux x64. Avantage :
+  aucune case « couverte » sans preuve sur la plate-forme visée, et rien à modifier.
+  Inconvénient : tout poste ou toute session Linux sans runtime reste rouge sur
+  `formats-matrix` pour une raison connue, ce qui peut masquer un autre échec de la
+  même suite.
+- **B — comme Access, avec une variable d’exigence** : sur Linux x64, la marque est
+  écartée comme « non éprouvée sur ce poste » quand aucun runtime n’est désigné
+  (`PROJECT_OS_ODB_TEST_RUNTIME` absent) et qu’aucune variable d’exigence n’est posée.
+  Le nom de cette variable reste à choisir, par exemple `PROJECT_OS_REQUIRE_ODB=1` sur
+  le modèle de `PROJECT_OS_REQUIRE_ACCESS=1` ; elle n’existe pas aujourd’hui. La preuve
+  redevient exigée dès qu’un runtime est désigné ou que la variable est posée.
+  `FORMATS_PROOF_STRICT=1` supprime toujours l’exception. L’absence est signalée à
+  part et n’est jamais comptée comme preuve. Coût : modifier la table des exceptions
+  et ses essais (fichier hors de ce chantier), puis `COMPOSANTS_FACULTATIFS.md`.
+  Risque : la preuve n’est jamais produite si aucune machine ne pose la variable.
+- **C — machine dédiée** : on garde la règle A et l’on produit la preuve sur une
+  machine Debian 13 amd64 dédiée (poste ou conteneur hébergé, voir plus haut), qui
+  rejoue la matrice, les essais d’intégration et l’essai Electron réels. Coût : la
+  machine, la préparation épinglée et, pour une tâche hébergée, un workflow et des
+  minutes Actions. Les autres postes Linux restent rouges.
+
+**Recommandation** (proposition, à arbitrer par le propriétaire) : **B pour la règle,
+C pour la preuve**. B reprend pour ODB le mécanisme déjà relu d’Access : l’absence
+est signalée à part, jamais comptée, et le rouge de `formats-matrix` redevient
+significatif sur un poste Linux non préparé. C reste indispensable pour que la case
+soit réellement prouvée : la machine dédiée pose la variable d’exigence (ou
+`FORMATS_PROOF_STRICT=1`) et rejoue la matrice et l’essai Electron. Si C n’est pas
+retenu, A vaut mieux que B seul, qui laisserait la case « couverte » sans preuve
+récente.
+
+Une variante, hors des trois options données, consisterait à écarter la marque sur
+tout hôte que le produit déclare non pris en charge (autre que Debian 13). Elle est
+plus proche du produit ; un Debian 13 non préparé y resterait rouge, comme en A.
