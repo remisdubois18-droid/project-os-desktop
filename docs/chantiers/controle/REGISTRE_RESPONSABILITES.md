@@ -373,7 +373,10 @@ par la coordination : aucune branche non intégrée ne déclare ces fonctions (f
   écritures concurrentes d'une entité qui n'est pas un objet (K repris par COORD) : `src/backend/modules/sync/{service,index}.ts`,
   `src/backend/sync-server/authority.ts`, `src/core/sync/conflicts.ts`, `src/renderer/features/sync/ConflictsSection.tsx`,
   témoins `tests/unit/capture-precablage.test.ts`, `tests/integration/sync-portees-coordination.test.ts`,
-  `tests/integration/sync-replication.test.ts` ;
+  `tests/integration/sync-replication.test.ts` ; second tour repris après relecture (sens de la capacité changé par une
+  migration concurrente, divergence impossible à corriger par une nouvelle saisie) : `setCapacity` et son événement dans
+  `src/backend/modules/{finance,portfolio}/service.ts`, ajout facultatif seulement aux contrats
+  `src/core/contracts/api/{finance,portfolio}.ts` ;
 - `acces-resume-projet` (**sécurité**, UC36.comptes-droits et UC-08, IDENTITE et K clos, repris par COORD ; constat de la
   relecture de la fiche `uc08-visibilite`, sonde relancée) : `projects.list` rend au lecteur partiel la description, la
   fiche et les comptes d'un projet, y compris d'un projet où il ne lit aucun objet — `src/backend/modules/access/service.ts`
