@@ -420,7 +420,10 @@ prouvés par sonde à la tête, sans décision du propriétaire en attente :
   l'historique, lisibles par un autre compte — `httpError` de `src/core/providers/protocols.ts` (et son usage dans
   `src/core/providers/transcription.ts`), échec d'un envoi dans `src/backend/modules/providers/service.ts`, essais
   nouveaux ; le cloisonnement des traces par compte relève de la décision D4 de la fiche `assistants-projet-admin`.
-  **Intégrés le 2026-10-17** (approuvés au second tour). Restent ouverts : pertes au réalignement d'un document ou d'un
+  **Intégrés le 2026-10-17** (approuvés au second tour), tous deux dans le commit `90850a5c` : son message ne décrit que
+  `fuites-message-fournisseur`, mais il porte aussi `realign-magasin-sauvegardes` (`sync/realign.ts`, `sync/station.ts`,
+  essais `sync-realign-sauvegardes-magasin` et `realign-magasin-sauvegardes`, STATUS UC-03 et UC-42), à la suite d'un
+  découpage manqué ; description complète dans le commit qui inscrit cette note. Restent ouverts : pertes au réalignement d'un document ou d'un
   import fait sur ce poste (fiche `sync-documents`, T3) et d'une extension installée (module des extensions : tables ni
   répliquées ni propres au poste), dites au bilan ; magasin de la copie servie ni élagué ni audité (défense face à un
   point ancien) ; trois essais qui figent ces pertes, à convertir quand elles seront corrigées ; avertissements de lecture
