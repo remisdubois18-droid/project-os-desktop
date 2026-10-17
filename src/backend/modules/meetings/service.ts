@@ -603,7 +603,43 @@ export class MeetingService {
       this.ensureDetails(c);
       let title = params.title?.trim() ?? '';
       if (params.itemId) {
-        const target = this.s.items.get(params.itemId);
+        // Lecture exigée (chantier `fuites-preparation-divergences`, troisième tour) : l'appel n'est contrôlé que sur la
+        // réunion, et l'intitulé repris (« réf. — titre »), puis rendu à tout lecteur de la réunion, ou les refus qui
+        // suivent (autre projet, supprimé, déjà inscrit) diraient à un rédacteur de la réunion ce que porte un élément
+        // qu'il ne lit pas. Décision « à blanc » de `items.get` sur cet élément, pour le compte de l'appel (celle d'un
+        // appel direct, permissions dérivées comprises : décision du module `access`, toujours accordée en mode
+        // individuel), **avant** toute autre réponse ; même refus pour un élément illisible et pour un identifiant
+        // introuvable (seule une lecture de tout l'espace, ou une copie détenue par le poste, couvre ce dernier ; ce compte
+        // reçoit alors « introuvable » comme avant).
+        // Nature « meeting » : absente de `ServiceOperationKind` (contrat de la coordination, même point ouvert que la
+        // nature « document » des écarts) ; la décision ne s'en sert que pour le libellé de son message, non rendu ici.
+        let found: Item | null = null;
+        try {
+          found = this.s.items.get(params.itemId);
+        } catch (e) {
+          if (!PosError.is(e) || e.code !== 'NOT_FOUND') throw e;
+        }
+        const actor = this.s.actor;
+        const operation = {
+          kind: 'meeting' as string as Parameters<WorkspaceSession['checkServiceWrite']>[0]['operation']['kind'],
+          operationId: this.s.callInfo().operationId ?? c.meeting.id,
+          accountId: actor.id,
+          accountName: actor.name,
+          label: `Point de l’ordre du jour de ${c.meeting.ref}`,
+        };
+        const designated = found
+          ? { projectId: found.projectId, typeKey: found.typeKey, objectId: found.id, subject: { title: found.title, state: found.state, fields: found.fields } }
+          : { projectId: null, objectId: params.itemId };
+        const read = this.s.checkServiceWrite({ operation, action: 'link', method: 'items.get', target: designated });
+        if (!read.allowed) {
+          throw new PosError(
+            'FORBIDDEN',
+            `Point refusé : l’élément demandé n’existe pas ou le compte « ${actor.name} » ne peut pas le lire (« Lire un objet ») — un point de l’ordre du jour ne reprend qu’un élément que le compte lit. Demandez cette permission à une personne qui gère les droits de l’espace, ou inscrivez un point par son seul intitulé.`,
+            { capability: 'items.get', reason: 'agenda_item', itemId: params.itemId },
+          );
+        }
+        // Introuvable et lecture accordée (lecture de tout l'espace, copie détenue) : « introuvable », comme avant.
+        const target = found ?? this.s.items.get(params.itemId);
         if (target.projectId !== c.project.id) throw new PosError('VALIDATION', 'Le point doit porter sur un élément du même projet.');
         if (target.deletedAt) throw new PosError('VALIDATION', 'Impossible d’inscrire un élément supprimé à l’ordre du jour.');
         if (target.id === c.meeting.id) throw new PosError('VALIDATION', 'Une réunion ne peut pas figurer à son propre ordre du jour.');

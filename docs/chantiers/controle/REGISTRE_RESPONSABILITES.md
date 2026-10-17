@@ -400,7 +400,10 @@ par la coordination : aucune branche non intégrée ne déclare ces fonctions (f
   d'`acces-resume-projet` (même fichier, un seul chantier à la fois) ; aucun contrat ni écran modifié sans moment B ;
   troisième tour après relecture (écarts devinables par l'absence de ligne, régression des invités) : en plus, la seule
   fonction `addAgendaPoint` de `src/backend/modules/meetings/service.ts` (titre d'un objet illisible repris dans l'ordre
-  du jour).
+  du jour) ; **intégré le 2026-10-17** (approuvé au quatrième tour) ; restent ouverts : report dans la fiche qui exige
+  désormais « Lire un projet » (option prudente à faire valider), écriture sans lecture du document, valeur de la fiche
+  inscrite dans l'historique du document, coût des comptes partiels et des invités (port des invités par lots), natures
+  'document' et 'meeting' hors de `ServiceOperationKind`, oracle d'existence de `items.update` sur un champ « référence ».
 
 ### Chantiers lancés le 2026-10-17 sur des constats du code actuel (relectures des fiches de conception v3)
 

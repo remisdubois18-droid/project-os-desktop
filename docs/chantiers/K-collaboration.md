@@ -792,7 +792,10 @@ K-3 à K-5 sont **de la conception seulement**.
   un **résumé projeté** est rendu — identifiant, nom, méthode, statut, comptes calculés sur les seuls éléments lus ; ni
   description, ni fiche, ni code, ni auteurs, ni dates — et seulement si le projet contient au moins un élément que le
   compte lit ; un refus ne nomme que les projets de cette liste, et `access.myPermissions` masque de même le nom d'un
-  projet non listé pour le compte courant ; `history.list` garde les événements des projets dont l'historique est lisible et, hors
+  projet non listé pour le compte courant ; `meetings.preparation`, `meetings.get` (et les réponses de `updateNotes`,
+  `setMeetingType`, `schedule`), `meetings.checkProposal` et `createProposal` ne gardent que les objets que le compte lit
+  (même décision que `items.get`, permission dérivée « invité » comprise) ; `documents.divergences` retire, sans les
+  masquer, les emplacements de la fiche et des objets non lus (chantier `fuites-preparation-divergences`, 2026-10-17) ; `history.list` garde les événements des projets dont l'historique est lisible et, hors
   projet, seulement avec une lecture de l'historique sur tout l'espace (une recherche par `entityId` pouvait montrer les
   événements d'autres projets, par exemple les refus, dont l'identifiant d'entité est le nom de la méthode) ;
   `portfolio.targets` garde les objets des projets lisibles. Non filtrés (limite affichée) : les définitions de
