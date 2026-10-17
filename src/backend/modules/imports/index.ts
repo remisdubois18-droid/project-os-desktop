@@ -36,4 +36,6 @@ export const importsModule: BackendModule = {
     import_batches: { kind: 'project', project: { column: 'project_id' } },
     import_rows: { kind: 'project', project: { column: 'batch_id', via: [{ table: 'import_batches', key: 'id', column: 'project_id' }] } },
   },
+  /** Fichier source d'un lot sous `files/imports/<lot>/` (`service.ts`) : suit sa ligne (R-48 b, T1 de `sync-documents`). */
+  objectFileDirs: [{ table: 'import_batches', idColumn: 'id', dir: 'imports' }],
 };

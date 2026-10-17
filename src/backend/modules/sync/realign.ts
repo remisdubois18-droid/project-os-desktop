@@ -14,9 +14,15 @@
  *   nouveaux numéros, ordre préservé, plage relevée `context = 'realign'` (extension C-6, `sync.0013`) ;
  * - tables propres au poste de tous les modules : lignes sans `project_id` ou des projets encore en portée ;
  *   les lignes des projets perdus et leurs dépendantes par clé étrangère ne sont **pas** reportées (§B.3,
- *   MC65-K-2), leurs dossiers sous `files/` non plus ;
+ *   MC65-K-2), leurs dossiers sous `files/` non plus — propriétaire d'une entrée de premier niveau résolu par une
+ *   ligne qui désigne un fichier sous elle (`file_path`), par la ligne propre au poste de son module qui porte son nom
+ *   en `id` (`files/connectors/<connexion>/`, second tour de `sync-fichiers-hors-portee`) ou par sa réunion ;
  * - puis `PRAGMA foreign_key_check` et audit de portée (« rien hors portée » : `rowVerdict` sur chaque ligne
- *   à portée déclarée de la copie) — une incohérence refuse l'échange, la copie courante est conservée.
+ *   à portée déclarée de la copie) — une incohérence refuse l'échange, la copie courante est conservée ;
+ * - tranche T1 de `sync-documents` (R-48 b) : dès sa restauration, la copie servie perd les dossiers propres au poste
+ *   et, dans les dossiers de fichiers d'objets (`objectFileDirs`), les entrées qu'aucune ligne présente ne désigne
+ *   (défense en profondeur face à un point plus ancien, qui servirait les fichiers d'un projet non lu ou ceux d'un autre
+ *   poste) ; l'audit de portée couvre ensuite ces dossiers — une entrée restée sans ligne refuse l'échange.
  *
  * L'échange est fait par renommages sur le même volume : copie courante mise de côté, préparation renommée
  * à sa place, ancienne copie supprimée entière. `sync_authority_log` et `sync_entity_scope`, données du
@@ -36,7 +42,10 @@ import type { SyncService } from './service';
 import {
   designatedContents,
   isStationHistory,
+  objectFileOwners,
+  objectFileStrays,
   preparationDirOf,
+  pruneServedCopyFiles,
   renameSyncWithRetry,
   renameWithRetry,
   retiredDirOf,
@@ -45,7 +54,7 @@ import {
   stationDataOf,
   upgradeStationRangesForRealign,
 } from './station';
-import { checkTableScopes, linkEndStatus, rowScopesOf, rowVerdict, scopedLookup, scopedTables, type ScopeView, type ViaCache } from './scopes';
+import { checkTableScopes, linkEndStatus, objectFileDirsOf, rowScopesOf, rowVerdict, scopedLookup, scopedTables, type ScopeView, type ViaCache } from './scopes';
 
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const SHA256_NAME = /^[0-9a-f]{64}$/;
@@ -110,6 +119,11 @@ export interface RealignReport {
   fkDropped: number;
   /** Contenus du magasin portés depuis l'ancienne copie (désignés par une ligne `managedFiles` locale). */
   contentsCarried: number;
+  /**
+   * Éléments retirés de la copie servie avant le report (T1 de `sync-documents`) : dossiers propres au poste servis et
+   * entrées des dossiers de fichiers d'objets sans ligne présente — 0 face à un point à jour, qui ne les sert pas.
+   */
+  servedFilesDropped: number;
 }
 
 interface OpRowLike {
@@ -248,12 +262,37 @@ function opOutOfScope(
 }
 
 /**
+ * Tables qui résolvent par son **nom** une entrée de premier niveau de chaque dossier propre au poste (second tour du
+ * chantier `sync-fichiers-hors-portee`, relecture : `files/connectors/<connexion>/` d'une connexion sur un projet perdu
+ * était reporté, le `file_path` d'une connexion étant un chemin externe que rien ne rattachait à l'entrée). Pour chaque
+ * dossier `stationFileDirs` d'un module : les tables `stationTables` **du même module**, présentes dans la copie
+ * d'origine, qui portent les colonnes `id` et `project_id` (`connector_connections` pour `connectors`). Jamais la table
+ * d'un autre module : un identifiant égal par hasard n'y décide de rien. Convention générique, sans déclaration de
+ * plus : un module qui nomme les entrées de son dossier par l'identifiant d'une ligne propre au poste est résolu.
+ */
+function stationDirIdTables(oldDb: Db, oldPresent: ReadonlySet<string>, modules: readonly BackendModule[]): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const m of modules) {
+    const dirs = m.replication?.stationFileDirs ?? [];
+    if (!dirs.length) continue;
+    const tables = (m.replication?.stationTables ?? []).filter((t) => {
+      if (!IDENT.test(t) || !oldPresent.has(t)) return false;
+      const cols = columnsOf(oldDb, t);
+      return !!cols?.has('id') && cols.has('project_id');
+    });
+    for (const d of dirs) out.set(d, [...new Set([...(out.get(d) ?? []), ...tables])]);
+  }
+  return out;
+}
+
+/**
  * Projet propriétaire d'une entrée de premier niveau d'un dossier propre au poste (`files/<d>/<name>`) ;
  * `null` : non résolu — l'entrée est conservée (jamais un retrait non prouvé). `filePathTables` : tables propres
  * au poste portant `project_id` et `file_path` dans la copie d'origine (recordings, recording_captures, §B.3) —
- * calculée une fois par le rapport.
+ * calculée une fois par le rapport ; `idTables` : tables du module déclarant qui nomment l'entrée par leur `id`
+ * (`stationDirIdTables`).
  */
-function stationFileOwner(oldDb: Db, prepDb: Db, prepPresent: ReadonlySet<string>, filePathTables: readonly string[], dir: string, name: string): string | null {
+function stationFileOwner(oldDb: Db, prepDb: Db, prepPresent: ReadonlySet<string>, filePathTables: readonly string[], idTables: readonly string[], dir: string, name: string): string | null {
   // Une ligne qui désigne un fichier sous l'entrée donne le projet, dans la copie d'origine — y compris pour un
   // projet perdu (ses lignes sont absentes de la copie servie). Le nom d'entrée est échappé (revue CTRL nº7,
   // D3) : `%`/`_`/`\` ne doivent pas jouer dans le LIKE ; ordre posé pour une lecture déterministe.
@@ -261,6 +300,13 @@ function stationFileOwner(oldDb: Db, prepDb: Db, prepPresent: ReadonlySet<string
   for (const t of filePathTables) {
     const hit = oldDb.get<{ project_id: string }>(`SELECT project_id FROM ${quoteIdent(t)} WHERE file_path LIKE ? ESCAPE '\\' ORDER BY project_id LIMIT 1`, `files/${dir}/${escaped}/%`);
     if (hit) return hit.project_id;
+  }
+  // Entrée nommée par l'identifiant d'une ligne propre au poste de son module (`files/connectors/<connexion>/`), lue
+  // dans la copie d'origine — la ligne d'un projet perdu n'est pas reportée, son dossier ne l'est pas non plus.
+  // Projet nul (ligne de portée espace) : rien n'est prouvé ici, les autres résolutions restent.
+  for (const t of idTables) {
+    const hit = oldDb.get<{ project_id: unknown }>(`SELECT project_id FROM ${quoteIdent(t)} WHERE id = ?`, name);
+    if (hit && typeof hit.project_id === 'string') return hit.project_id;
   }
   // Entrée nommée par une réunion (`files/<d>/<réunion>/…`) : projet de la réunion dans la copie servie —
   // présente, son projet est en portée par construction.
@@ -300,9 +346,21 @@ function alignPreparedSchema(oldDb: Db, prepDb: Db, modules: readonly BackendMod
   return applied.length;
 }
 
-export function reportStationData(opts: { oldDirectory: string; prepDirectory: string; modules: readonly BackendModule[]; accountId: string; seq: number; now: string; appVersion?: string }): RealignReport {
+export function reportStationData(opts: {
+  oldDirectory: string;
+  prepDirectory: string;
+  modules: readonly BackendModule[];
+  accountId: string;
+  seq: number;
+  now: string;
+  appVersion?: string;
+  /** Éléments déjà retirés de la copie servie (`pruneServedCopyFiles`), pour le compte rendu. */
+  servedFilesDropped?: number;
+}): RealignReport {
   const { oldDirectory, prepDirectory, modules, accountId, seq, now } = opts;
   const station = stationDataOf(modules);
+  // Déclarations des dossiers d'objets contrôlées avant tout report : incohérentes, le réalignement est refusé.
+  const objectDirs = objectFileDirsOf(modules);
   const oldPaths = workspacePaths(oldDirectory);
   const prepPaths = workspacePaths(prepDirectory);
   const oldDb = new SqliteDb(oldPaths.db, { readOnly: true });
@@ -322,6 +380,7 @@ export function reportStationData(opts: { oldDirectory: string; prepDirectory: s
     contentCopiesDropped: 0,
     fkDropped: 0,
     contentsCarried: 0,
+    servedFilesDropped: opts.servedFilesDropped ?? 0,
   };
   try {
     if (opts.appVersion !== undefined) report.schemaUpgraded = alignPreparedSchema(oldDb, prepDb, modules, opts.appVersion, now);
@@ -583,6 +642,7 @@ export function reportStationData(opts: { oldDirectory: string; prepDirectory: s
             stationTables: report.stationTables,
             stationFiles: report.stationFiles,
             contentsCarried: report.contentsCarried,
+            servedFilesDropped: report.servedFilesDropped,
             ops: report.ops,
             conflictsDropped: report.conflictsDropped,
             divergencesDropped: report.divergencesDropped,
@@ -636,6 +696,12 @@ export function reportStationData(opts: { oldDirectory: string; prepDirectory: s
           if (violations.length) {
             throw new PosError('VALIDATION', `Copie préparée hors de la portée du compte (${[...new Set(violations)].slice(0, 5).join(', ')}) : réalignement refusé, la copie précédente est conservée.`);
           }
+          // Fichiers (T1 de `sync-documents`, fiche §2.13) : chaque entrée d'un dossier d'objets doit être désignée par
+          // une ligne présente de la copie — lignes dont l'audit ci-dessus vient de vérifier la remise au compte.
+          const strays = objectFileStrays(prepDirectory, objectFileOwners(prepDb, objectDirs, prepPresent));
+          if (strays.length) {
+            throw new PosError('VALIDATION', `Copie préparée hors de la portée du compte (fichiers sans ligne remise : ${strays.slice(0, 5).map((s) => s.rel).join(', ')}) : réalignement refusé, la copie précédente est conservée.`);
+          }
         }
       });
     } finally {
@@ -648,12 +714,14 @@ export function reportStationData(opts: { oldDirectory: string; prepDirectory: s
       const cols = columnsOf(oldDb, t);
       return !!cols?.has('project_id') && cols.has('file_path');
     });
+    const idTablesByDir = stationDirIdTables(oldDb, oldPresent, modules);
     for (const d of station.fileDirs) {
       const src = join(oldPaths.files, d);
       if (!existsSync(src)) continue;
       const dst = join(prepPaths.files, d);
+      const idTables = idTablesByDir.get(d) ?? [];
       for (const name of readdirSync(src)) {
-        const owner = stationFileOwner(oldDb, prepDb, prepPresent, filePathTables, d, name);
+        const owner = stationFileOwner(oldDb, prepDb, prepPresent, filePathTables, idTables, d, name);
         if (owner !== null && !kept.has(owner)) {
           report.stationFiles.dropped += 1;
           continue;
@@ -834,7 +902,20 @@ async function realignWorkspaceInner(ctx: ModuleContext, serviceOf: (session: Wo
       if (existsSync(prep)) await rmWithRetryAsync(prep);
       if (existsSync(retired)) await rmWithRetryAsync(retired);
       await ctx.app.call('backup.restore', { path: archive, directory: prep });
-      const report = reportStationData({ oldDirectory: directory, prepDirectory: prep, modules: ctx.app.modules, accountId, seq: snap.seq, now: new Date().toISOString(), appVersion: ctx.app.info().version });
+      // Fichiers qu'un point à jour ne sert pas (point plus ancien : dossiers propres au poste, fichiers d'objets sans
+      // ligne présente) : retirés avant tout report — les dossiers propres de ce poste sont ensuite reportés depuis
+      // l'ancienne copie ; reprises asynchrones (fichiers en lecture seule compris), copie jamais ouverte avant.
+      const servedFilesDropped = await pruneServedCopyFiles(prep, ctx.app.modules);
+      const report = reportStationData({
+        oldDirectory: directory,
+        prepDirectory: prep,
+        modules: ctx.app.modules,
+        accountId,
+        seq: snap.seq,
+        now: new Date().toISOString(),
+        appVersion: ctx.app.info().version,
+        servedFilesDropped,
+      });
       // Mesure (L2-g, arbitrage 8) : taille de la copie préparée avant échange, archive reçue, durée totale.
       const measure = { archiveBytes: snap.body.length, preparedBytes: dirSizeOf(prep), durationMs: 0 };
       // Échange par renommages sur le même volume : la copie courante est mise de côté puis la préparation prend
@@ -924,6 +1005,7 @@ function realignMessage(report: RealignReport, reapply: { applied: number; atRet
   if (report.conflictsDropped || report.divergencesDropped) parts.push(`${report.conflictsDropped + report.divergencesDropped} conflit(s)/divergence(s) de projet perdu retiré(s)`);
   if (report.contentCopiesDropped) parts.push(`${report.contentCopiesDropped} copie(s) de contenus partagés retirée(s) (partage disparu)`);
   if (report.stationFiles.dropped) parts.push(`${report.stationFiles.dropped} dossier(s)/fichier(s) de projet perdu non reporté(s)`);
+  if (report.servedFilesDropped) parts.push(`${report.servedFilesDropped} dossier(s)/fichier(s) hors de votre portée ou propre(s) à un autre poste retiré(s) de l’état reçu du point`);
   if (measure) parts.push(measureText(measure));
   return parts.join(', ');
 }
