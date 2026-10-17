@@ -179,12 +179,14 @@ describe('P3-1 : capture des opérations', () => {
     expect(d.uncapturedReason('sync.setToken', { token: 'x' })).toBe('secret');
     expect(d.uncapturedReason('recordings.redeemSendConsent', { consentToken: 'x' })).toBe('secret');
     // Capture sur déclaration explicite (revue P31-2) : le noyau déclare sa réplication, un module sans déclaration non.
-    // Exemples pris dans des modules de la coordination restés sans `replication` (réponse M-19 : `providers` peut
-    // déclarer ses tables propres au poste) ; l'essai vérifie qu'ils le sont encore.
-    for (const id of ['finance', 'portfolio']) expect(BACKEND_MODULES.find((m) => m.id === id)!.replication, id).toBeUndefined();
+    // Exemple pris dans un module de la coordination resté sans `replication` (réponse M-19 : `providers` peut
+    // déclarer ses tables propres au poste) ; l'essai vérifie qu'il l'est encore. Finance et portefeuille déclarent la
+    // leur depuis la tranche T6 (`sync-capacites-equipe.test.ts`) : leurs écrivains sont capturables.
+    expect(BACKEND_MODULES.find((m) => m.id === 'imports')!.replication, 'imports').toBeUndefined();
     expect(d.uncapturedReason('items.create', { projectId: 'p', typeKey: 'action', title: 'x' })).toBeNull();
-    expect(d.uncapturedReason('portfolio.setCapacity', { resource: 'r', unit: 'h', period: 'week', capacity: 1 })).toBe('undeclared');
-    expect(d.uncapturedReason('finance.setCapacity', { projectId: 'p', resource: 'r', capacity: 1 })).toBe('undeclared');
+    expect(d.uncapturedReason('imports.revert', { id: 'x', reason: 'r' })).toBe('undeclared');
+    expect(d.uncapturedReason('portfolio.setCapacity', { resource: 'r', unit: 'h', period: 'week', capacity: 1 })).toBeNull();
+    expect(d.uncapturedReason('finance.setCapacity', { projectId: 'p', resource: 'r', capacity: 1 })).toBeNull();
     d.setCapturePolicy({ declaredModules: ['core', 'providers'], uncaptured: ['access.selectAccount', 'essai.*'], external: ['providers.run', '*.test'] });
     expect(d.uncapturedReason('access.selectAccount', { accountId: 'a' })).toBe('declared');
     expect(d.uncapturedReason('essai.tout', {})).toBe('declared');
@@ -306,13 +308,13 @@ describe('P3-1 : vérification de levée (LP31-1 à LP31-4, LP31-8)', () => {
   it('écrivain d’un module non déclaré appelé en imbriqué : opération non capturable (N5)', async () => {
     const app = await openApp('a');
     const project = await app.call('projects.create', { name: 'P', methodKey: 'exemple.simple_pilotage' });
-    // Écrivain d'un module de la coordination resté sans déclaration (réponse M-19).
-    expect(BACKEND_MODULES.find((m) => m.id === 'portfolio')!.replication, 'portfolio').toBeUndefined();
+    // Écrivain d'un module resté sans déclaration (réponse M-19 ; le portefeuille déclare la sienne depuis T6).
+    expect(BACKEND_MODULES.find((m) => m.id === 'documents')!.replication, 'documents').toBeUndefined();
     app.registerHandlers(
       {
         'links.create': async (p: { projectId: string }) => {
           await app.call('items.create', { projectId: p.projectId, typeKey: 'action', title: 'Avant' });
-          await app.call('portfolio.setCapacity', { resource: 'Équipe A', unit: 'h', period: 'week', capacity: 35 });
+          await app.call('documents.addFromLibrary', { libraryKey: 'generique.note' });
           return null as never;
         },
       },

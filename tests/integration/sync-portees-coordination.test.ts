@@ -74,11 +74,14 @@ describe('portées des modules de la coordination', () => {
       import_rows: { kind: 'project', project: { column: 'batch_id', via: [{ table: 'import_batches', key: 'id', column: 'project_id' }] } },
     });
 
-    // Capture inchangée : les modules sans réplication déclarée restent non captés.
-    for (const id of ['finance', 'portfolio', 'imports']) expect(moduleOf(id).replication).toBeUndefined();
+    // Capture : finance et portefeuille déclarent la réplication de leurs seules tables (tranche T6 ; rejeu, portée et
+    // refus prouvés par `sync-capacites-equipe.test.ts`) ; l'import, sans réplication déclarée, reste non capté.
+    expect(moduleOf('finance').replication).toEqual({ replicatedTables: tablesLike('finance') });
+    expect(moduleOf('portfolio').replication).toEqual({ replicatedTables: tablesLike('portfolio') });
+    expect(moduleOf('imports').replication).toBeUndefined();
     const dispatcher = (app as unknown as { dispatcher: { uncapturedReason(m: string, p: unknown): string | null } }).dispatcher;
-    expect(dispatcher.uncapturedReason('portfolio.setCapacity', { resource: 'r', unit: 'h', period: 'week', capacity: 1 })).toBe('undeclared');
-    expect(dispatcher.uncapturedReason('finance.setCapacity', { projectId: 'p' })).toBe('undeclared');
+    expect(dispatcher.uncapturedReason('portfolio.setCapacity', { resource: 'r', unit: 'h', period: 'week', capacity: 1 })).toBeNull();
+    expect(dispatcher.uncapturedReason('finance.setCapacity', { projectId: 'p' })).toBeNull();
     expect(dispatcher.uncapturedReason('imports.revert', { id: 'x', reason: 'r' })).toBe('undeclared');
   });
 });

@@ -24,7 +24,8 @@ import { join } from 'node:path';
 import type { BackendApp } from '../app/backend-app';
 import { PosError } from '../../core/contracts/errors';
 import { newId, UUID_PATTERN } from '../../core/domain/ids';
-import { analyzeDelete, CONTENT_GONE_STATUS, CONTENT_MAX_BYTES, POS_DELIVERIES_HEADER, TOKEN_CLOCK_TOLERANCE_MS, TOKEN_ROTATE_GRACE_MS, analyzeTransition, analyzeUpdate, CONFLICT_KIND_LABELS, contentKeySchema, leaveRequestSchema, parseHlc, PULL_TARGET_BYTES, sameValue, registerRequestSchema, SYNC_CAP_COPIES_ACK, SYNC_CAP_LINK_END, SYNC_CAP_PARTIAL_V2, type ConflictDetail, type CopyDocument, type ItemSnapshot, type LinkEndDocument, type PartialItemDocument, type PartialProjectDocument, type UpdateAnalysis, pushRequestSchema, tokenRequestSchema, type PullResponse, type PullResponseV2, type PushOutcome, type PushResponse, type RegisterResponse, type RotateTokenResponse, type RowScope, type SyncOperation, SYNC_CAP_REALIGN_SIGNAL } from '../../core/sync';
+import { analyzeDelete, analyzeEntityWrite, boundedEntityId, CONTEXT_KEY_PREFIX, isContextKey, pinnedContext, unrecordedWritesOf, type UnrecordedWrite, CONTENT_GONE_STATUS, CONTENT_MAX_BYTES, POS_DELIVERIES_HEADER, TOKEN_CLOCK_TOLERANCE_MS, TOKEN_ROTATE_GRACE_MS, analyzeTransition, analyzeUpdate, CONFLICT_KIND_LABELS, contentKeySchema, leaveRequestSchema, parseHlc, PULL_TARGET_BYTES, sameValue, registerRequestSchema, SYNC_CAP_COPIES_ACK, SYNC_CAP_LINK_END, SYNC_CAP_PARTIAL_V2, type ConflictDetail, type CopyDocument, type FieldChange, type ItemSnapshot, type LinkEndDocument, type PartialItemDocument, type PartialProjectDocument, type UpdateAnalysis, pushRequestSchema, tokenRequestSchema, type PullResponse, type PullResponseV2, type PushOutcome, type PushResponse, type RegisterResponse, type RotateTokenResponse, type RowScope, type SyncOperation, SYNC_CAP_REALIGN_SIGNAL } from '../../core/sync';
+import { API_PARAM_SCHEMAS } from '../../core/contracts/api';
 import type { ProjectReach } from '../../core/contracts/api/access';
 import type { GuestMeetingDocument } from '../../core/contracts/api/meetings';
 import type { HistoryEvent } from '../../core/contracts/entities';
@@ -666,6 +667,8 @@ export class PointAuthority implements SyncAuthority {
       if (!port) throw new PosError('INTERNAL', 'Rejeu indisponible sur le point.');
       const results: PushOutcome[] = [];
       let held = false;
+      // Écritures concurrentes des autres nœuds (T6) : lues une fois pour tout l'envoi, à la première opération qui en a besoin.
+      const concurrency = new ConcurrencyIndex(this.db, req.node);
       for (const op of req.ops as SyncOperation[]) {
         // Main rendue à la boucle d'événements avant chaque opération (recette Windows, sync-relance-lk3 L20). Le rejeu est
         // synchrone (node:sqlite) et `port.replay` se résout par micro-tâches : sans cette attente, un lot passait d'un
@@ -735,12 +738,23 @@ export class PointAuthority implements SyncAuthority {
         }
         if (!refused) {
           // Journal du point écrit dans la transaction du rejeu (M3-K-2) : l'objet et sa ligne existent ensemble ou pas.
-          this.pending.set(op.id, { node: req.node, stored, createdIds: op.createdIds, note });
+          const entry: PendingReplay = { node: req.node, stored, createdIds: op.createdIds, note, op, conflict: null, superseded: null, index: concurrency };
+          this.pending.set(op.id, entry);
           try {
             // Nom de l'auteur imposé par le point : celui du compte du jeton dans l'espace du point (M3-K-4).
             // Source du rejeu (K14L-4, MC34-M-3) : au point, contrôles de l'origine refaits ici (échéance à l'heure du point).
             const r = await port.replay({ id: op.id, method: op.method, params, createdIds: op.createdIds, accountId: account.accountId, accountName: account.accountName, at: op.at, source: 'point' });
-            if (!r.ok) {
+            if (entry.conflict) {
+              // Écriture concurrente d'une entité qui n'est pas un objet (T6), constatée dans la transaction du rejeu
+              // (`journalInReplay`) : transaction annulée, conflit présenté au poste de l'auteur, rien d'appliqué au point.
+              // Refus tenu même si le gestionnaire avait rattrapé l'erreur : jamais une opération distribuée sans effet ici.
+              conflict = entry.conflict;
+              refused = { code: 'CONFLICT', message: conflictMessage(entry.conflict) };
+            } else if (entry.superseded) {
+              // Écriture égale à la valeur du point, concurrente d'une écriture d'un autre poste sur la même entité (T6,
+              // sondes S3, S8, Z3 et Z3b) : refusée sans conflit (rien d'écrasé, même valeur partout), même règle de refus tenu.
+              refused = { code: 'CONFLICT', message: entry.superseded };
+            } else if (!r.ok) {
               refused = { code: r.error.code, message: r.error.message };
               const dependent = this.dependentRefusal(req.node, op, r.error.code);
               if (dependent) ({ refused, conflict } = dependent);
@@ -800,7 +814,7 @@ export class PointAuthority implements SyncAuthority {
     });
   }
 
-  private readonly pending = new Map<string, { node: string; stored: string; createdIds: readonly string[]; note: string | null }>();
+  private readonly pending = new Map<string, PendingReplay>();
 
   /** Analyse de conflit d'une opération sur un objet du noyau (C4, ADR-K9). */
   private analyze(op: SyncOperation, node: string): UpdateAnalysis {
@@ -847,6 +861,167 @@ export class PointAuthority implements SyncAuthority {
       entityId,
       entityId,
     );
+  }
+
+  /**
+   * Écritures concurrentes d'une **entité répliquée qui n'est pas un objet** (tranche T6 : capacités de la finance et du
+   * portefeuille, et toute entité dont l'historique porte ses changements : date d'un jalon, rôle de projet…), dans la
+   * transaction du rejeu au point. Pour chaque entité notifiée par la transaction (genre autre que `item`, jamais créée
+   * par l'opération) dont l'événement écrit par ce rejeu porte des changements par clé : opérations **d'autres nœuds**
+   * appliquées sur elle après la base causale du poste (`baseSeq`, colonne `entities` du journal) et clés qu'elles ont
+   * écrites ; valeurs du point (« avant » et « après » de l'événement de ce rejeu) contre celles de l'auteur (ses
+   * `changes`) — règle pure `analyzeEntityWrite` : clé changée et écrite par une opération concurrente (règle 1 ; clés
+   * d'une opération concurrente inconnues : jamais tenues pour écrites, comme avant T6, sonde S7), ou valeur relue dans
+   * le contexte (clé qui n'est pas un paramètre de l'opération) partie de la même valeur mais écrite par ce rejeu
+   * autrement que par l'auteur (règle 2, relecture du tour 2, défaut R7 : unité d'une capacité relue dans une méthode du
+   * projet migrée sur un autre poste entre-temps — jamais une capacité réinterprétée en silence ; jamais le texte rendu
+   * d'un paramètre, sondes S4 et S6). Les objets du noyau et les propositions gardent leur analyse propre (`analyze`, module des
+   * propositions). Sans `baseSeq` (opération d'une version qui ne la portait pas) : aucune analyse, comportement
+   * inchangé. Événement sans changements par clé (réunions, par exemple) : rien de comparable, comportement inchangé
+   * (limite écrite, audit de la tranche T6). Écriture sans événement (capacité réécrite à l'identique, déclarée par
+   * `noteUnrecordedWrite`) : jugée par `supersededEqualWrite`, jamais ici.
+   *
+   * Limites du mécanisme générique, écrites (relecture du tour 2) :
+   * - il tient les changements par clé de l'événement pour la description complète de l'écriture : une colonne écrite
+   *   mais absente de ces changements (compte associé à un rôle de projet, sonde R4 ; heure et auteur de la dernière
+   *   modification ; colonne JSON réécrite entière quand deux postes y changent deux clés différentes — même contenu,
+   *   clés dans un autre ordre selon l'ordre des rejeux, sonde RV1) lui
+   *   échappe — deux postes peuvent y diverger sans conflit (correctif dans chaque module, `analyzeEntityWrite`) ;
+   * - chaque entité notifiée est analysée et la première en conflit décide, mais aucune méthode captée d'aujourd'hui
+   *   n'écrit plus d'une entité qui n'est pas un objet dans une même transaction (mutation MU12, non détectable par un
+   *   essai de bout en bout aujourd'hui) ;
+   * - seule la première transaction validée de l'opération est analysée (`journalInReplay`) : une écriture d'entité faite
+   *   dans une transaction suivante n'est pas vue (aucune méthode du périmètre n'en fait).
+   * Coût : lignes concurrentes lues une fois par envoi (`ConcurrencyIndex`, colonnes réduites), jamais une lecture du
+   * journal par opération.
+   */
+  private entityWriteConflict(tx: CaptureTransaction, p: PendingReplay): ConflictDetail | null {
+    // Entrée de rejeu sans l'opération reçue (forme antérieure, posée par un appelant qui ne la fournit pas) : rien à
+    // analyser, comportement inchangé.
+    const op = p.op as SyncOperation | undefined;
+    if (!op || typeof op.baseSeq !== 'number' || op.method.startsWith('items.') || op.method.startsWith('proposals.')) return null;
+    const created = new Set(tx.createdIds);
+    const notified = new Map<string, { kind: string; actions: Set<string> }>();
+    for (const n of tx.notices) {
+      if (n.entityKind === 'item' || created.has(n.entityId)) continue;
+      const e = notified.get(n.entityId) ?? { kind: n.entityKind, actions: new Set<string>() };
+      e.actions.add(n.action);
+      notified.set(n.entityId, e);
+    }
+    if (!notified.size) return null;
+    // Index de l'envoi (posé par `push`) ; à défaut (appelant qui ne le fournit pas), un index propre à cette opération.
+    const index = p.index ?? new ConcurrencyIndex(tx.session.db, p.node);
+    // Changements lus par l'auteur : ceux de son unique entité notifiée (règle de capture `changesOf`), donc valables
+    // pour la première transaction qui ne notifie qu'elle, ou pour l'objet visé par `params.id`.
+    const targetId = (op.params as { id?: unknown } | null)?.id;
+    const distinct = new Set(tx.notices.map((n) => n.entityId));
+    const authorFor = (entityId: string) => (Array.isArray(op.changes) && (targetId === entityId || (tx.txIndex === 0 && distinct.size === 1)) ? op.changes : undefined);
+    for (const [entityId, e] of notified) {
+      const { changes: point, projectId } = entityChangesInTx(tx.session.db, entityId, e.actions);
+      if (!point.length) continue;
+      const concurrent = index.rowsFor(entityId, op.baseSeq).map((r) => concurrentKeys(r, entityId));
+      // Paramètres de l'opération : leurs clés ne relèvent jamais de la règle 2 (valeurs saisies, éventuellement rendues
+      // d'après d'autres données ; relecture du second tour, sondes S4 et S6).
+      const fields = analyzeEntityWrite({ point, author: authorFor(entityId), concurrent, params: op.params });
+      if (fields) return { kind: 'same-field', entityKind: e.kind.slice(0, 40), entityId: boundedEntityId(entityId), projectId, fields };
+    }
+    return null;
+  }
+
+  /**
+   * Écriture **égale** à la valeur du point (écriture sans événement déclarée par le module, `noteUnrecordedWrite` :
+   * capacité dont le rejeu au point ne change rien), dans la transaction du rejeu au point — relectures du second tour
+   * (sondes S3, S8) et du troisième tour (sondes Z3, Z3b ; défaut C10). Si une opération **d'un autre nœud** a écrit sur
+   * la même entité depuis la base causale de l'auteur, quelle qu'en soit la valeur, l'écriture est refusée **sans
+   * conflit** : la valeur est la même partout et rien n'est écrasé. Toute écriture appliquée pose l'heure et l'auteur de
+   * son opération ; le poste de l'auteur rejoue ces opérations **après** la sienne, dans l'ordre du point, et garde donc
+   * l'heure et l'auteur de la dernière d'entre elles — l'appliquer au point après elles y laisserait les siens (deux
+   * postes différents sans rien qui le signale), y compris quand le poste a changé la valeur depuis (B pose 5, égal au
+   * point, puis 7 ou un retrait refusés en conflit : sonde Z3). Aucune opération concurrente sur l'entité : appliquée.
+   * Message du refus, sinon `null` ; dit du point de vue de l'auteur (sonde Z4 : la saisie a pu changer la valeur sur
+   * son poste, elle n'est égale qu'au point) — résumé neutre de la valeur, jamais « identique » ni « inchangée ».
+   */
+  private supersededEqualWrite(tx: CaptureTransaction, p: PendingReplay, silent: readonly UnrecordedWrite[]): string | null {
+    const op = p.op as SyncOperation | undefined;
+    if (!silent.length || !op || typeof op.baseSeq !== 'number' || op.method.startsWith('items.') || op.method.startsWith('proposals.')) return null;
+    const index = p.index ?? new ConcurrencyIndex(tx.session.db, p.node);
+    for (const w of silent) {
+      if (!index.rowsFor(w.entityId, op.baseSeq).length) continue;
+      const what = w.summary ? ` (${w.summary})` : '';
+      return `Même valeur déjà au point${what} : un autre poste a écrit sur cette donnée depuis votre lecture, et votre saisie y donne la valeur déjà présente. Elle n’est pas rejouée au point (rien n’y est écrasé) ; ce poste reçoit les écritures du point dans leur ordre et s’y aligne, heure et auteur de la dernière saisie compris ; aucun arbitrage n’est nécessaire.`;
+    }
+    return null;
+  }
+
+  /**
+   * Paramètres de l'opération distribuée, **contexte figé** (tranche T6, quatrième tour ; relecture du troisième tour,
+   * défaut majeur, sondes Z2, Z2b et Z2c) : valeurs que ce rejeu a relues dans le contexte (clés de ses changements qui ne
+   * sont pas des paramètres : unité et période d'une capacité, relues dans la méthode du projet), ajoutées aux paramètres
+   * gardés au journal du point quand le contrat de la méthode les déclare en paramètre (`pinnedContext` ; schéma de la
+   * méthode, `API_PARAM_SCHEMAS`). Un poste qui rejoue l'opération après réception les reprend telles quelles, même si
+   * son propre contexte a changé avant la réception (méthode du projet migrée sur ce poste, migration envoyée après la
+   * saisie) : même écriture partout. Seulement pour une écriture d'**une seule** entité qui n'est pas un objet, jamais
+   * créée par l'opération (événement de son rejeu, ou écriture sans événement déclarée) ; paramètres complétés relus par
+   * le schéma de la méthode, sinon rien n'est figé (opération distribuée telle quelle, comportement antérieur). Audit
+   * (essai C26) : seule `finance.setCapacity` est figée aujourd'hui. `null` : rien à figer.
+   */
+  private pinnedParams(tx: CaptureTransaction, p: PendingReplay, silent: readonly UnrecordedWrite[]): Record<string, unknown> | null {
+    const op = p.op as SyncOperation | undefined;
+    if (!op || op.method.startsWith('items.') || op.method.startsWith('proposals.')) return null;
+    const schema = API_PARAM_SCHEMAS[op.method] as (typeof API_PARAM_SCHEMAS)[string] & { shape?: Record<string, unknown> };
+    const shape = schema?.shape;
+    if (!shape || typeof shape !== 'object') return null;
+    const ids = new Set([...tx.notices.map((n) => n.entityId), ...silent.map((w) => w.entityId)]);
+    if (ids.size !== 1 || tx.notices.some((n) => n.entityKind === 'item') || silent.some((w) => w.entityKind === 'item') || (tx.createdIds ?? []).length) return null;
+    const [entityId] = [...ids] as [string];
+    const point = tx.notices.length ? entityChangesInTx(tx.session.db, entityId, new Set(tx.notices.map((n) => n.action))).changes : silent.flatMap((w) => w.changes);
+    let params: unknown;
+    try {
+      params = (JSON.parse(p.stored) as { params?: unknown }).params;
+    } catch {
+      return null;
+    }
+    const pinned = pinnedContext(params, point, (key) => Object.prototype.hasOwnProperty.call(shape, key));
+    return pinned && schema.safeParse(pinned).success ? pinned : null;
+  }
+
+  /**
+   * Clés écrites par une opération rejouée au point sur chaque entité qui n'est pas un objet (T6), lues dans les
+   * événements que ce rejeu vient d'écrire (`changes`), et gardées au point avec elle (`sync_state`, clé
+   * `op-keys:<opération>`, propre au point : jamais dans l'état initial servi, `stationTables` du module `sync`). Base de
+   * la concurrence (`entityWriteConflict`) : une opération concurrente qui a écrit sur la même entité d'**autres** clés,
+   * ou aucune (événement sans changements par clé : référence de base capturée, par exemple), n'est jamais un conflit —
+   * sinon le poste de l'auteur, refusé, garderait seul sa valeur. Connues même pour une opération qui touche plusieurs
+   * entités, ou venue d'un poste qui n'envoie pas ses changements. Transactions suivantes de la même opération : clés
+   * fusionnées. Écriture sans événement déclarée par le module (`silent`, saisie identique) : ses clés aussi
+   * (relecture du second tour) — rejouée ailleurs, sur une autre valeur, elle y change la valeur ; une écriture
+   * concurrente de la même clé est donc un conflit (essai C16 : sinon B, refusé nulle part, rejouait la saisie de A
+   * par-dessus la sienne).
+   */
+  private rememberEntityKeys(tx: CaptureTransaction, silent: readonly UnrecordedWrite[] = []): void {
+    const db = tx.session.db;
+    const actions = new Map<string, Set<string>>();
+    for (const n of tx.notices) {
+      if (n.entityKind === 'item') continue;
+      actions.set(n.entityId, (actions.get(n.entityId) ?? new Set<string>()).add(n.action));
+    }
+    const silentKeys = new Map<string, string[]>();
+    for (const w of silent) if (w.entityKind !== 'item') silentKeys.set(w.entityId, [...(silentKeys.get(w.entityId) ?? []), ...w.changes.map((c) => c.key)]);
+    if (!actions.size && !silentKeys.size) return;
+    const key = `op-keys:${tx.operationId}`;
+    let stored: Record<string, string[]> = {};
+    try {
+      stored = JSON.parse(db.get<{ value: string }>('SELECT value FROM sync_state WHERE key = ?', key)?.value ?? '{}') as Record<string, string[]>;
+    } catch {
+      stored = {};
+    }
+    for (const [entityId, acts] of actions) {
+      const keys = new Set(stored[entityId] ?? []);
+      for (const c of entityChangesInTx(db, entityId, acts).changes) keys.add(c.key);
+      stored[entityId] = [...keys].sort();
+    }
+    for (const [entityId, written] of silentKeys) stored[entityId] = [...new Set([...(stored[entityId] ?? []), ...written])].sort();
+    db.run('INSERT INTO sync_state (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', key, JSON.stringify(stored));
   }
 
   /**
@@ -1033,15 +1208,43 @@ export class PointAuthority implements SyncAuthority {
     if (!tx.operationId) return;
     const p = this.pending.get(tx.operationId);
     if (!p) return;
+    const seen = tx.session.db.get<{ entities: string | null }>('SELECT entities FROM sync_authority_log WHERE id = ?', tx.operationId);
+    // Écriture concurrente d'une entité qui n'est pas un objet (T6) : constatée ici, avant toute écriture du journal du
+    // point ; l'erreur annule la transaction du rejeu (crochet appelé avant la validation) et le conflit est rendu au poste.
+    // Seulement à la première transaction validée de l'opération (aucune ligne du journal encore) : refuser plus tard
+    // laisserait au point l'effet des transactions déjà validées d'une opération pourtant refusée. Conflit déjà constaté
+    // (gestionnaire qui aurait rattrapé l'erreur et écrit de nouveau) : chaque transaction suivante est annulée de même.
+    if (p.conflict) throw new PosError('CONFLICT', conflictMessage(p.conflict), { conflict: p.conflict });
+    // Écriture égale déjà refusée (même garde) : chaque transaction suivante est annulée de même.
+    if (p.superseded) throw new PosError('CONFLICT', p.superseded);
+    // Écritures sans événement déclarées par le module dans cette transaction (T6 : capacité saisie de nouveau à sa
+    // valeur actuelle) : leur entité n'est nommée par aucun événement.
+    const silent = unrecordedWritesOf(tx.session, tx.operationId).filter((w) => w.entityKind !== 'item');
+    const clash = seen ? null : this.entityWriteConflict(tx, p);
+    if (clash) {
+      p.conflict = clash;
+      throw new PosError('CONFLICT', conflictMessage(clash), { conflict: clash });
+    }
+    const superseded = seen ? null : this.supersededEqualWrite(tx, p, silent);
+    if (superseded) {
+      p.superseded = superseded;
+      throw new PosError('CONFLICT', superseded);
+    }
     // Objets touchés par l'opération (toutes méthodes : `proposals.accept` modifie l'objet visé, par exemple), lus dans
-    // les événements de sa transaction : base de la détection de concurrence (revue MC10-K-1).
-    const entities = [...new Set(tx.notices.map((n) => n.entityId))];
+    // les événements de sa transaction : base de la détection de concurrence (revue MC10-K-1). Entités des écritures sans
+    // événement comprises (T6) : une écriture concurrente suivante de la même entité les voit (essai C16).
+    const entities = [...new Set([...tx.notices.map((n) => n.entityId), ...silent.map((w) => w.entityId)])];
     // Portée résolue des objets touchés, gardée par identifiant (`sync_entity_scope`, tirage filtré lot L1) : une ligne
     // retirée franchement dans cette transaction ou une suivante (`DELETE FROM links`, par exemple) ne répondra plus
     // aux sondes du tirage — sa dernière portée connue reste consultable. Rien d'écrit quand aucune ligne à portée ne
     // répond (objet d'espace : sa portée est « servi à tous », jamais besoin de mémoire).
     this.rememberEntityScopes(tx.session.db, [...new Set([...entities, ...(tx.createdIds ?? [])])]);
-    const seen = tx.session.db.get<{ entities: string | null }>('SELECT entities FROM sync_authority_log WHERE id = ?', tx.operationId);
+    // Clés écrites sur les entités qui ne sont pas des objets (T6), gardées pour juger la concurrence des écritures suivantes.
+    this.rememberEntityKeys(tx, silent);
+    // Contexte figé (T6, quatrième tour, sondes Z2 et Z2b) : valeurs relues par ce rejeu (unité et période d'une
+    // capacité) ajoutées à l'opération distribuée, que les postes rejouent telles quelles. Première transaction seulement.
+    const pinned = seen ? null : this.pinnedParams(tx, p, silent);
+    if (pinned) p.stored = JSON.stringify({ ...(JSON.parse(p.stored) as Record<string, unknown>), params: pinned });
     if (seen) {
       // Transaction suivante de la même opération (revue MC11-K-7) : ses objets touchés s'ajoutent à ceux déjà notés, et
       // les références des objets créés depuis sont lues de nouveau.
@@ -2319,9 +2522,152 @@ function decisionRefusalMessage(d: ConflictDetail): string {
 /** Message d'un conflit constaté par le point (C4). */
 function conflictMessage(d: ConflictDetail): string {
   const keys = d.fields.map((f) => f.key).join(', ');
+  // Rejeu d'un autre sens (T6, règle 2 d'`analyzeEntityWrite`, défaut R7) : la même saisie écrirait au point une autre
+  // valeur (unité d'une capacité relue dans une méthode du projet migrée entre-temps, par exemple).
+  const context = d.kind === 'same-field' ? d.fields.filter((f) => isContextKey(f.key)) : [];
+  if (context.length) {
+    const show = (v: unknown) => (v === null || v === undefined ? '(vide)' : typeof v === 'string' ? `« ${v} »` : JSON.stringify(v));
+    const what = context.map((f) => `${f.key.slice(CONTEXT_KEY_PREFIX.length)} : ${show(f.mine)} sur votre poste, ${show(f.theirs)} au point`).join(' ; ');
+    return `Conflit : rejouée au point, votre saisie y prendrait un autre sens (${what}) — la méthode du projet, ou une autre donnée dont elle dépend, y a changé depuis votre lecture ; rien n’est appliqué au point, arbitrage à faire sur ce poste.`;
+  }
   if (d.kind === 'same-field') return `Conflit : ${keys} modifié(s) aussi sur un autre poste depuis votre lecture ; rien n’est appliqué au point, arbitrage à faire sur ce poste.`;
   if (d.kind === 'deleted-modified') return 'Conflit : objet supprimé d’un côté, modifié de l’autre ; rien n’est appliqué au point, arbitrage à faire sur ce poste.';
   return `Conflit : ${CONFLICT_KIND_LABELS[d.kind]}.`;
+}
+
+/** Opération en cours de rejeu au point : journal écrit dans sa transaction ; conflit constaté par elle (T6). */
+interface PendingReplay {
+  node: string;
+  stored: string;
+  createdIds: readonly string[];
+  note: string | null;
+  /** Opération reçue (base causale `baseSeq`, changements de l'auteur `changes`). */
+  op: SyncOperation;
+  /** Conflit d'écriture concurrente constaté dans la transaction du rejeu (`entityWriteConflict`), sinon `null`. */
+  conflict: ConflictDetail | null;
+  /**
+   * Message du refus sans conflit d'une écriture égale concurrente (`supersededEqualWrite`, sondes S3, S8, Z3), sinon `null` ;
+   * absent : entrée d'une forme antérieure, aucune.
+   */
+  superseded?: string | null;
+  /** Écritures concurrentes des autres nœuds, lues une fois pour tout l'envoi (`push`) ; absent : lues pour l'opération. */
+  index?: ConcurrencyIndex;
+}
+
+/**
+ * Ligne appliquée du journal du point venue d'un autre nœud, telle que la concurrence la lit (T6) : colonnes réduites —
+ * objet visé (`params.id`) et changements de l'auteur lus par SQLite dans l'opération gardée, jamais l'opération entière
+ * en mémoire (paramètres d'un objet créé, par exemple).
+ */
+export interface ConcurrentRow {
+  seq: number;
+  /** `params.id` de l'opération (objet visé), sinon `null`. */
+  target: unknown;
+  /** `changes` de l'opération (texte JSON), sinon `null`. */
+  changes: string | null;
+  entities: string | null;
+  keys: string | null;
+}
+
+/**
+ * Écritures concurrentes d'un envoi (T6 ; coût relevé par la relecture du tour 2) : lignes **appliquées** du journal du
+ * point venues d'**autres nœuds** que celui de l'envoi, après la plus petite base causale demandée, lues une fois et
+ * rangées par entité touchée (objet visé par `params.id`, entités de la colonne `entities`), avec les clés gardées par le
+ * point (`op-keys:<opération>`). Jamais une lecture du journal par opération ni par entité : une base plus ancienne que
+ * celles déjà lues complète seulement la plage manquante. Valable pour tout l'envoi : `exclusive` sérialise les envois et
+ * seul un envoi écrit le journal ; les lignes écrites pendant celui-ci sont de son nœud, hors de la concurrence. Lecture
+ * paresseuse : un envoi sans écriture d'une entité qui n'est pas un objet ne lit rien.
+ */
+export class ConcurrencyIndex {
+  private loadedAfter: number | null = null;
+  private readonly byEntity = new Map<string, ConcurrentRow[]>();
+
+  constructor(
+    private readonly db: Db,
+    private readonly node: string,
+  ) {}
+
+  /** Opérations d'autres nœuds appliquées sur `entityId` après `baseSeq`, dans l'ordre du point. */
+  rowsFor(entityId: string, baseSeq: number): ConcurrentRow[] {
+    this.load(baseSeq);
+    return (this.byEntity.get(entityId) ?? []).filter((r) => r.seq > baseSeq);
+  }
+
+  private load(baseSeq: number): void {
+    if (this.loadedAfter !== null && baseSeq >= this.loadedAfter) return;
+    const upTo = this.loadedAfter;
+    const rows = this.db.all<ConcurrentRow>(
+      `SELECT l.seq, json_extract(l.op, '$.params.id') AS target, json_extract(l.op, '$.changes') AS changes, l.entities, k.value AS keys
+       FROM sync_authority_log l LEFT JOIN sync_state k ON k.key = 'op-keys:' || l.id
+       WHERE l.status = 'applied' AND l.node <> ? AND l.seq > ?${upTo === null ? '' : ' AND l.seq <= ?'} ORDER BY l.seq`,
+      ...(upTo === null ? [this.node, baseSeq] : [this.node, baseSeq, upTo]),
+    );
+    for (const r of rows) {
+      const targets = new Set<string>();
+      if (typeof r.target === 'string') targets.add(r.target);
+      try {
+        for (const e of JSON.parse(r.entities ?? '[]') as unknown[]) if (typeof e === 'string') targets.add(e);
+      } catch {
+        /* entités illisibles : seul l'objet visé compte */
+      }
+      for (const t of targets) {
+        const list = this.byEntity.get(t) ?? [];
+        list.push(r);
+        this.byEntity.set(t, list);
+      }
+    }
+    // Plage plus ancienne ajoutée après coup : ordre du point rétabli.
+    if (upTo !== null) for (const list of this.byEntity.values()) list.sort((x, y) => x.seq - y.seq);
+    this.loadedAfter = baseSeq;
+  }
+}
+
+/**
+ * Clés écrites sur `entityId` par une opération concurrente du journal du point (T6) : d'abord celles que le point a
+ * lues dans les événements de son rejeu (`op-keys:<opération>`, `rememberEntityKeys` ; liste vide : aucune clé) ;
+ * sinon (opération journalisée par une version antérieure du point) ses `changes` quand ils portent sur cette seule
+ * entité (objet visé par `params.id`, ou unique entité touchée — règle de capture du poste) ; sinon `null` (inconnues :
+ * jamais tenues pour écrites par `analyzeEntityWrite`, l'écriture s'applique comme avant T6 ; relecture du second tour,
+ * sonde S7).
+ */
+function concurrentKeys(row: Pick<ConcurrentRow, 'target' | 'changes' | 'entities' | 'keys'>, entityId: string): string[] | null {
+  try {
+    const known = row.keys ? (JSON.parse(row.keys) as Record<string, unknown>)[entityId] : undefined;
+    if (Array.isArray(known)) return known.filter((k): k is string => typeof k === 'string');
+  } catch {
+    /* clés gardées illisibles : repli sur l'opération */
+  }
+  try {
+    const changes = row.changes ? (JSON.parse(row.changes) as unknown) : null;
+    const entities = JSON.parse(row.entities ?? '[]') as unknown[];
+    const about = row.target === entityId || (entities.length === 1 && entities[0] === entityId);
+    if (!about || !Array.isArray(changes)) return null;
+    return changes.map((c) => (c as { key?: unknown }).key).filter((k): k is string => typeof k === 'string');
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Changements par clé d'une entité écrits dans la transaction en cours (dernier événement de chaque action notifiée,
+ * historique en ajout seul) et son projet : `before` = valeur avant le rejeu, `after` = valeur écrite.
+ */
+function entityChangesInTx(db: Db, entityId: string, actions: Iterable<string>): { changes: FieldChange[]; projectId: string | null } {
+  const changes: FieldChange[] = [];
+  let projectId: string | null = null;
+  for (const action of actions) {
+    const ev = db.get<{ changes: string; project_id: string | null }>('SELECT changes, project_id FROM events WHERE entity_id = ? AND action = ? ORDER BY seq DESC LIMIT 1', entityId, action);
+    if (!ev) continue;
+    projectId = ev.project_id;
+    try {
+      for (const c of JSON.parse(ev.changes) as { field?: unknown; before?: unknown; after?: unknown }[]) {
+        if (typeof c.field === 'string') changes.push({ key: c.field, before: c.before ?? null, after: c.after ?? null });
+      }
+    } catch {
+      /* changements illisibles : rien de comparable pour cet événement */
+    }
+  }
+  return { changes, projectId };
 }
 
 /** Références lisibles des objets créés (identifiant → référence), lues dans la base donnée. */

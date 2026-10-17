@@ -18,6 +18,7 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import type { PhaseStatus } from '../../../core/contracts/entities';
 import { formatAmount } from '../../../core/finance/format';
 import { foldText } from '../../../core/domain/text';
+import { noteUnrecordedWrite } from '../../../core/sync';
 import { toEvent } from '../core/history';
 import { parseJson } from '../../util/json';
 import { buildEdges, computeProjectRow, computeSharedWorkload, computeTotals, DEPENDENCY_KIND, DEPENDENCY_RULES, portfolioRules, REPLACEMENT_END_LABEL, type PortfolioPhasesView } from '../../../core/portfolio';
@@ -561,6 +562,21 @@ export class PortfolioService {
     return this.s.db.all<CapacityRow>('SELECT * FROM portfolio_capacities ORDER BY resource, unit, period').map(toCapacity);
   }
 
+  /**
+   * Capacité partagée d'une ressource pour une unité et une période (clé naturelle, paramètres de l'appel) ; `null` la
+   * retire. Écriture captée telle quelle en équipe (tranche T6 de la fiche `sync-documents`).
+   *
+   * Même capacité que la ligne existante (défaut R6 de la relecture du tour 2) : aucune valeur n'est changée et rien
+   * n'est inscrit à l'historique (comme avant), mais la ligne est réécrite avec l'heure et l'auteur **de cette saisie**
+   * (`session.now()`, `session.actor`, comme toute écriture ; au rejeu, ceux de l'opération), ce qui la fait capter en
+   * équipe : une nouvelle saisie de la valeur affichée sur ce poste part au point, qui peut en avoir une autre.
+   * L'écriture, sans événement, est déclarée à la synchronisation (`noteUnrecordedWrite` : capacité visée, valeur, résumé
+   * neutre), comme en finance ; le point la refuse sans conflit quand un autre poste a écrit sur la même capacité depuis
+   * la lecture de l'auteur (relecture du troisième tour, sondes Z3 et Z3b ; défaut C10) — heure et auteur de la dernière
+   * saisie appliquée par le point, partout. Unité et période sont des paramètres, jamais relues dans une méthode : rien
+   * dont le sens puisse changer au rejeu, rien à figer dans l'opération distribuée. Mode individuel : même limite écrite
+   * qu'en finance (une saisie identique par l'API y change l'heure et l'auteur, rien à l'historique ni au journal).
+   */
   setCapacity(resource: string, unit: string, period: WorkloadPeriodKind, capacity: number | null): SharedCapacity[] {
     const name = resource.trim();
     const u = unit.trim();
@@ -570,8 +586,22 @@ export class PortfolioService {
       if (capacity === null) {
         if (!before) return;
         this.s.db.run('DELETE FROM portfolio_capacities WHERE resource = ? AND unit = ? AND period = ?', name, u, period);
+      } else if (before?.capacity === capacity) {
+        // Même valeur : rien de changé ni d'inscrit à l'historique ; heure et auteur de cette saisie, ligne réécrite (captée).
+        this.s.db.run('UPDATE portfolio_capacities SET updated_at = ?, updated_by = ? WHERE resource = ? AND unit = ? AND period = ?', this.s.now(), this.s.actor.name, name, u, period);
+        // Entité écrite sans événement, déclarée à la synchronisation : dernière instruction de la transaction, jamais
+        // suivie d'une erreur qui l'annulerait. Résumé neutre (lu aussi par le point : sonde Z4 de la relecture du
+        // troisième tour).
+        noteUnrecordedWrite(this.s, {
+          entityKind: 'portfolio_capacity',
+          entityId: `${name}:${u}:${period}`,
+          projectId: null,
+          changes: [{ key: 'capacity', before: capacity, after: capacity }],
+          summary: `Capacité partagée de ${name} : ${formatAmount(capacity)} ${u} par ${periodWord}`,
+          operationId: this.s.callInfo().operationId,
+        });
+        return;
       } else {
-        if (before?.capacity === capacity) return;
         this.s.db.run(
           `INSERT INTO portfolio_capacities (resource, unit, period, capacity, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?)
            ON CONFLICT (resource, unit, period) DO UPDATE SET capacity = excluded.capacity, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
