@@ -393,7 +393,10 @@ par la coordination : aucune branche non intégrée ne déclare ces fonctions (f
   fiche actuelle du projet et des objets illisibles ; `documents.applyDivergence` à vérifier (écriture du projet) —
   `src/backend/modules/access/service.ts` (`filterResult`, contrôle d'écriture), essais nouveaux ; s'il le faut, la
   seule fonction en cause de `src/backend/modules/{meetings,documents}/service.ts` ; lancé **après** le second tour
-  d'`acces-resume-projet` (même fichier, un seul chantier à la fois) ; aucun contrat ni écran modifié sans moment B.
+  d'`acces-resume-projet` (même fichier, un seul chantier à la fois) ; aucun contrat ni écran modifié sans moment B ;
+  troisième tour après relecture (écarts devinables par l'absence de ligne, régression des invités) : en plus, la seule
+  fonction `addAgendaPoint` de `src/backend/modules/meetings/service.ts` (titre d'un objet illisible repris dans l'ordre
+  du jour).
 
 ## Chevauchements connus
 
