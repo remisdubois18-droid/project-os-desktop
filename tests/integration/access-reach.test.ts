@@ -71,6 +71,9 @@ describe('aperçu d’accès : réception par projet (reach)', () => {
       permissions: [cap('items.list', { kind: 'type', typeKey: 'action', projectId: alpha.id }), cap('items.get', { kind: 'type', typeKey: 'action', projectId: alpha.id })],
     });
     await app.call('access.assign', { accountId: bob.id, roleId: role.id, scope: WS });
+    // Une action existe dans Alpha : Bob la lit, Alpha figure dans sa liste et y est nommé (chantier
+    // `acces-resume-projet` : un projet sans élément lisible n'est ni listé ni nommé, comme au point).
+    await app.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Action d’Alpha' });
     const bobView = await app.call('access.effective', { accountId: bob.id });
     expect(bobView.reach).toEqual([{ projectId: alpha.id, projectName: 'Alpha', reach: 'partial' }]);
     expect(bobView.consequences.join(' ')).toMatch(/1 projet reçu en partie, en lecture seule/);

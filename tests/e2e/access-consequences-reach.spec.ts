@@ -118,6 +118,10 @@ test('réception par projet affichée dans les droits : entier, partie en lectur
   await createProject(page, 'Alpha');
   await createProject(page, 'Beta');
   await planMeeting(page, 'Comité de suivi');
+  // Une action dans Alpha : la lecture du type « action » de Max la couvre, Alpha figure dans sa liste (chantier
+  // `acces-resume-projet` : un projet sans élément lisible n'est ni listé ni nommé, comme au point).
+  const alphaId = (await invoke<{ id: string; name: string }[]>(page, 'projects.list', {})).find((p) => p.name === 'Alpha')!.id;
+  await invoke(page, 'items.create', { projectId: alphaId, typeKey: 'action', title: 'Action d’Alpha' });
 
   await enableTeam(page);
   await createAccount(page, 'Max');
