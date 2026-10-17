@@ -4,6 +4,8 @@
  */
 import type { BudgetSummary, FinanceConfigState, ResourceCapacity, WorkloadPeriodKind, WorkloadSummary } from '../../../core/contracts/api/finance';
 import { computeBudget, computeWorkload, formatAmount, resolveFinanceConfig, splitCapacities } from '../../../core/finance';
+import { PosError } from '../../../core/contracts/errors';
+import { noteUnrecordedWrite } from '../../../core/sync';
 import type { WorkspaceSession } from '../../workspace/session';
 
 interface CapacityRow {
@@ -15,6 +17,9 @@ interface CapacityRow {
   updated_at: string;
   updated_by: string;
 }
+
+/** « j par semaine », « h par mois » ; « par période » sans unité ni période connues (texte précédé d'une espace). */
+const perText = (u: string | null, p: WorkloadPeriodKind | null) => (u !== null && p !== null ? ` ${u} par ${p === 'week' ? 'semaine' : 'mois'}` : ' par période');
 
 const toCapacity = (r: CapacityRow): ResourceCapacity => ({
   projectId: r.project_id,
@@ -58,21 +63,82 @@ export class FinanceService {
       .map(toCapacity);
   }
 
-  setCapacity(projectId: string, resource: string, capacity: number | null): ResourceCapacity[] {
+  /**
+   * Capacité d'une ressource dans le projet, dans l'unité et la période de la méthode du projet (EC-26) ; `null` la
+   * retire. Écriture captée telle quelle en équipe (tranche T6 de la fiche `sync-documents`).
+   *
+   * Unité et période (`entered`, paramètres facultatifs du contrat, quatrième tour de T6) :
+   * - saisie directe, ou rejeu au point : celles de la méthode du projet, seules admises ; une autre valeur fournie est
+   *   refusée (`VALIDATION`, rien n'est écrit) — jamais une capacité enregistrée dans une autre unité ni convertie ;
+   * - rejeu sur un poste d'une opération **reçue du point** (`replaySource === 'received'`) : celles que le point a
+   *   appliquées et figées dans l'opération qu'il distribue (relecture du troisième tour, défaut majeur, sondes Z2, Z2b
+   *   et Z2c). Le poste qui avait migré la méthode du projet avant de recevoir la saisie (migration envoyée après elle)
+   *   y relisait sinon la nouvelle unité : 5 « j » saisis devenus 5 « h » chez lui seul, sans conflit ni divergence
+   *   présentée. Figée, la saisie reste 5 j partout, ignorée dans la charge sous la méthode migrée (écart EC-26 visible
+   *   sur chaque poste, comme toute capacité saisie avant une migration) ; une nouvelle saisie l'arbitre.
+   *
+   * Même capacité, même unité et même période que la ligne existante (défaut R6 de la relecture du tour 2) : aucune
+   * valeur n'est changée et rien n'est inscrit à l'historique (comme avant), mais la ligne est réécrite avec l'heure et
+   * l'auteur **de cette saisie** (`session.now()`, `session.actor`, comme toute écriture ; au rejeu, ceux de l'opération),
+   * ce qui la fait capter en équipe : une nouvelle saisie de la valeur affichée sur ce poste (restée après un refus
+   * « droit retiré », par exemple) part au point, qui peut en avoir une autre. L'écriture, sans événement, est déclarée à
+   * la synchronisation (`noteUnrecordedWrite` : capacité visée, valeurs, résumé neutre). Le point refuse sans conflit une
+   * telle saisie quand un autre poste a écrit sur la même capacité depuis la lecture de l'auteur (relecture du troisième
+   * tour, sondes Z3 et Z3b ; défaut C10) ; toute écriture appliquée pose l'heure et l'auteur de son opération, et chaque
+   * poste rejoue les opérations du point dans son ordre : heure et auteur de la dernière saisie appliquée par le point,
+   * partout (« le plus récent des deux », du tour précédent, ne valait que pour une suite d'écritures égales).
+   *
+   * Mode individuel (décision du troisième tour, option la plus prudente faisable) : l'écran garde « Enregistrer »
+   * inactif sur une valeur inchangée ; une nouvelle saisie identique **par l'API** y change encore l'heure et l'auteur de
+   * la dernière saisie (rien à l'historique, rien au journal). Ne rien changer en mode individuel seulement demanderait
+   * à ce module de lire le mode de l'espace (table du contrôle d'accès, autre responsable) : limite écrite, non faite.
+   *
+   * Changements de l'événement (relecture du tour 2, défaut R7) : capacité, **unité et période** (avant, après). Une
+   * méthode migrée sur un autre poste entre la saisie et son rejeu au point y donnerait une autre unité : le point compare
+   * les valeurs écrites par son rejeu à celles de l'auteur (`analyzeEntityWrite`) et refuse alors par un conflit présenté.
+   */
+  setCapacity(projectId: string, resource: string, capacity: number | null, entered: { unit?: string | null | undefined; period?: WorkloadPeriodKind | null | undefined } = {}): ResourceCapacity[] {
     const name = resource.trim();
     this.s.tx(() => {
       const project = this.s.projects.get(projectId);
       this.s.projects.assertWritable(project);
       // Unité et période de la saisie, celles de la méthode du projet (EC-26).
       const workload = resolveFinanceConfig(this.s.projects.methodOf(project)).config?.workload;
-      const unit = workload?.unit ?? null;
-      const period = workload?.period ?? null;
+      let unit = workload?.unit ?? null;
+      let period = workload?.period ?? null;
+      const info = this.s.callInfo();
+      if (info.replayed && info.replaySource === 'received') {
+        // Opération reçue du point : unité et période qu'il a appliquées (figées dans l'opération), jamais relues ici.
+        if (entered.unit !== undefined) unit = entered.unit;
+        if (entered.period !== undefined) period = entered.period;
+      } else if (capacity !== null && ((entered.unit !== undefined && entered.unit !== unit) || (entered.period !== undefined && entered.period !== period))) {
+        const asked = perText(entered.unit === undefined ? unit : entered.unit, entered.period === undefined ? period : entered.period);
+        throw new PosError('VALIDATION', `Capacité de ${name} saisie en${asked}, mais la méthode du projet compte la charge en${perText(unit, period)} : rien n’est enregistré (une capacité n’est jamais enregistrée dans une autre unité que celle de la méthode, ni convertie).`);
+      }
       const before = this.s.db.get<CapacityRow>('SELECT * FROM finance_capacities WHERE project_id = ? AND resource = ?', projectId, name);
       if (capacity === null) {
         if (!before) return;
         this.s.db.run('DELETE FROM finance_capacities WHERE project_id = ? AND resource = ?', projectId, name);
+      } else if (before?.capacity === capacity && before.unit === unit && before.period === period) {
+        // Même valeur : rien de changé ni d'inscrit à l'historique ; heure et auteur de cette saisie, ligne réécrite (captée).
+        this.s.db.run('UPDATE finance_capacities SET updated_at = ?, updated_by = ? WHERE project_id = ? AND resource = ?', this.s.now(), this.s.actor.name, projectId, name);
+        // Entité écrite sans événement, déclarée à la synchronisation : dernière instruction de la transaction, jamais
+        // suivie d'une erreur qui l'annulerait. Résumé neutre : lu aussi par le point, où la saisie peut avoir changé la
+        // valeur sur le poste de son auteur (sonde Z4 de la relecture du troisième tour).
+        noteUnrecordedWrite(this.s, {
+          entityKind: 'finance_capacity',
+          entityId: `${projectId}:${name}`,
+          projectId,
+          changes: [
+            { key: 'capacity', before: capacity, after: capacity },
+            { key: 'unit', before: unit, after: unit },
+            { key: 'period', before: period, after: period },
+          ],
+          summary: `Capacité de ${name} : ${formatAmount(capacity)}${perText(unit, period)}`,
+          operationId: info.operationId,
+        });
+        return;
       } else {
-        if (before?.capacity === capacity && before.unit === unit && before.period === period) return;
         this.s.db.run(
           `INSERT INTO finance_capacities (project_id, resource, capacity, unit, period, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT (project_id, resource) DO UPDATE SET capacity = excluded.capacity, unit = excluded.unit, period = excluded.period,
@@ -86,17 +152,21 @@ export class FinanceService {
           this.s.actor.name,
         );
       }
-      const per = (u: string | null, p: WorkloadPeriodKind | null) => (u !== null && p !== null ? ` ${u} par ${p === 'week' ? 'semaine' : 'mois'}` : ' par période');
       const summary =
         capacity === null
           ? `Capacité de ${name} retirée`
-          : `Capacité de ${name} : ${formatAmount(capacity)}${per(unit, period)}${before ? ` (au lieu de ${formatAmount(before.capacity)}${per(before.unit, before.period)})` : ''}`;
+          : `Capacité de ${name} : ${formatAmount(capacity)}${perText(unit, period)}${before ? ` (au lieu de ${formatAmount(before.capacity)}${perText(before.unit, before.period)})` : ''}`;
       this.s.record({
         projectId,
         entityKind: 'finance_capacity',
         entityId: `${projectId}:${name}`,
         action: 'finance.capacity_set',
-        changes: [{ field: 'capacity', before: before?.capacity ?? null, after: capacity }],
+        // Unité et période dans les changements (R7) : le sens de la capacité, comparé au point à celui de l'auteur.
+        changes: [
+          { field: 'capacity', before: before?.capacity ?? null, after: capacity },
+          { field: 'unit', before: before?.unit ?? null, after: capacity === null ? null : unit },
+          { field: 'period', before: before?.period ?? null, after: capacity === null ? null : period },
+        ],
         data: { ref: 'Capacité', title: name, summary, resource: name, unit: capacity === null ? null : unit, period: capacity === null ? null : period },
       });
     });

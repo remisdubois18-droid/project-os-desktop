@@ -232,11 +232,12 @@ describe('journal d’opérations d’un poste inscrit (point 1)', () => {
     await a.call('sync.register');
 
     // Méthode d'un module sans synchronisation déclarée : écrite ici, présentée « non synchronisée ».
-    // (`meetings.*` est déclaré depuis le lot L4.4 — le témoin est le module `portfolio`, non déclaré.)
-    await a.call('portfolio.setCapacity', { resource: 'r', unit: 'h', period: 'week', capacity: 1 });
+    // (`meetings.*` est déclaré depuis le lot L4.4, `portfolio.*` depuis la tranche T6 — le témoin est le module
+    // `documents`, non déclaré.)
+    await a.call('documents.addFromLibrary', { libraryKey: 'generique.note' });
     let j = await a.call('sync.journal');
     expect(j.entries).toEqual([
-      expect.objectContaining({ method: 'portfolio.setCapacity', state: 'local', reason: 'undeclared', stateLabel: 'écrite localement, non synchronisée', reasonLabel: 'module sans synchronisation déclarée' }),
+      expect.objectContaining({ method: 'documents.addFromLibrary', state: 'local', reason: 'undeclared', stateLabel: 'écrite localement, non synchronisée', reasonLabel: 'module sans synchronisation déclarée' }),
     ]);
 
     // Choix du compte (poste) et refus (trace hors opération) : jamais dans le journal.
@@ -244,7 +245,7 @@ describe('journal d’opérations d’un poste inscrit (point 1)', () => {
     await expect(a.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Refusée' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     await a.call('access.selectAccount', { accountId: camille.id });
     j = await a.call('sync.journal');
-    expect(j.entries.map((e) => e.method)).toEqual(['portfolio.setCapacity']);
+    expect(j.entries.map((e) => e.method)).toEqual(['documents.addFromLibrary']);
     expect(j.counts.pending).toBe(0);
 
     // Retour au mode individuel refusé tant que le poste est inscrit.

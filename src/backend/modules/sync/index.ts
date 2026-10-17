@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import type { SyncApi } from '../../../core/contracts/api';
 import type { SyncConflict } from '../../../core/contracts/api/sync';
-import { POS_PROTOCOL_HEADER, POS_REASON_HEADER, POS_REDUCED_HEADER, SYNC_PROTOCOL_V2, sameValue, type FieldChange } from '../../../core/sync';
+import { clearUnrecordedWrites, POS_PROTOCOL_HEADER, POS_REASON_HEADER, POS_REDUCED_HEADER, SYNC_PROTOCOL_V2, sameValue, type FieldChange } from '../../../core/sync';
 import { PosError } from '../../../core/contracts/errors';
 import { boundedFetch } from '../../../core/providers/transport';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -18,7 +18,7 @@ import type { Migration } from '../../db/migrations';
 import { restoreWithoutStationData, upgradeStationRangesForRealign } from './station';
 import { REALIGN_PREPARED_KEY, recoverRealignResidues, realignWorkspace } from './realign';
 import { stationCopiesPorts } from './copies';
-import { checkPointEndpoint, httpsFetch, passageCheck, HOSTING_PROFILES, isPinMismatch, PIN_MISMATCH_JOIN_MESSAGE, PIN_MISMATCH_MESSAGE, pinOf, pinnedFetch, plainLocalhostFetch, plainLocalhostTarget, stateLabelOf, SyncService, syncBusyResult, syncCycleRunning, syncRunningRefusal, LINK_CHANGES, transportMessage } from './service';
+import { checkPointEndpoint, enterableKeys, httpsFetch, passageCheck, HOSTING_PROFILES, isPinMismatch, PIN_MISMATCH_JOIN_MESSAGE, PIN_MISMATCH_MESSAGE, pinOf, pinnedFetch, plainLocalhostFetch, plainLocalhostTarget, stateLabelOf, SyncService, syncBusyResult, syncCycleRunning, syncRunningRefusal, LINK_CHANGES, transportMessage } from './service';
 
 export const syncMigrations: Migration[] = [
   {
@@ -400,8 +400,14 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
   // Crochet de capture (contrat P3-1) : journal des opérations d'un poste inscrit ; sans effet sinon.
   ctx.capture.setHook({
     onTransaction: (tx) => {
-      if (tx.replayed) authorityJournals.get(ctx.app)?.(tx);
-      serviceOf(tx.session).journalTransaction(tx);
+      try {
+        if (tx.replayed) authorityJournals.get(ctx.app)?.(tx);
+        serviceOf(tx.session).journalTransaction(tx);
+      } finally {
+        // Écritures sans événement déclarées par la transaction (T6, `noteUnrecordedWrite`) : lues ci-dessus, effacées
+        // ici, que la transaction soit validée ou annulée par le point (conflit, saisie identique refusée).
+        clearUnrecordedWrites(tx.session);
+      }
     },
     onCallEnd: (end) => serviceOf(end.session).journalCallEnd(end),
   });
@@ -558,6 +564,10 @@ async function resolveConflict(ctx: ModuleContext, s: SyncService, id: string, c
   if (c.state !== 'open') throw new PosError('VALIDATION', 'Ce conflit est déjà arbitré.');
   if (!c.choices.includes(choice)) throw new PosError('VALIDATION', `Choix « ${choice} » non offert pour ce conflit (${c.kindLabel}).`);
   if (choice === 'acknowledge') return s.markResolved(id, choice);
+  // Entité qui n'est pas un objet (T6) : nouvelle saisie (« même champ ») ou renvoi de l'écriture refusée (« droit
+  // retiré »), jamais une réécriture d'objet du noyau.
+  if (c.kind === 'same-field' && c.entityKind !== 'item') return resolveByNewEntry(ctx, s, c, values);
+  if (c.kind === 'right-removed' && c.entityKind !== 'item' && choice === 'mine') return resendRefusedEntry(ctx, s, c);
   if (choice === 'theirs') {
     await realignOnPoint(ctx, s, c);
     return s.markResolved(id, choice);
@@ -626,6 +636,102 @@ async function resolveConflict(ctx: ModuleContext, s: SyncService, id: string, c
     return s.markResolved(id, choice);
   }
   throw new PosError('VALIDATION', 'Arbitrage non disponible pour ce conflit.');
+}
+
+/**
+ * Arbitrage « saisir » d'un conflit « même champ » d'une entité qui n'est pas un objet (T6 : capacité d'une ressource,
+ * par exemple) : l'écriture d'origine de ce poste est refaite avec la valeur choisie par un **appel ordinaire** de sa
+ * méthode (hors de l'opération d'arbitrage : contrôles d'accès du compte choisi, capture, envoi à la prochaine
+ * synchronisation, base causale à jour) — jamais une écriture locale non envoyée, jamais un « garder la mienne » sans
+ * effet. Valeur saisie en texte : convertie en nombre (vide → retrait) quand la valeur du champ est un nombre. Clés du
+ * contexte (`context.*`, valeur que le point écrirait autrement : unité d'une capacité, par exemple) : jamais saisies ;
+ * la nouvelle saisie est faite selon l'état actuel de ce poste (méthode du projet reçue du point).
+ *
+ * Relecture du tour 2 de T6 :
+ * - (sonde R2) tant que ce poste n'a rien reçu du point depuis l'écriture refusée (tirage en échec), la valeur du point
+ *   n'y est pas encore : refus des faits, conflit gardé ouvert — jamais un arbitrage clos puis refusé de nouveau ;
+ * - (sondes R3, R6) une capacité saisie de nouveau à sa valeur actuelle est captée (`setCapacity` : heure et auteur de
+ *   cette saisie) : la saisie part au point même si la valeur présentée « au point » est périmée. Une méthode
+ *   qui ne capte rien sur valeur égale (autres entités) : clos si c'est aussi la valeur du point présentée ; sinon refus
+ *   des faits, conflit gardé ouvert — jamais une opération fabriquée hors de la méthode.
+ */
+async function resolveByNewEntry(ctx: ModuleContext, s: SyncService, c: SyncConflict, values: Record<string, unknown>): Promise<SyncConflict> {
+  const origin = s.entityOrigin(c);
+  if (!origin) throw new PosError('VALIDATION', 'Écriture d’origine introuvable au journal de ce poste : prenez acte, puis saisissez la valeur dans l’écran habituel.');
+  if (origin.baseSeq !== null && s.receivedSeq() <= origin.baseSeq) {
+    throw new PosError('VALIDATION', 'Ce poste n’a pas encore reçu la valeur du point (tirage incomplet ou en échec depuis votre saisie) : synchronisez d’abord, puis saisissez la vôtre — elle sera alors faite sur la valeur du point.');
+  }
+  // Clés saisies : paramètres de l'écriture d'origine ; les autres (relues par la méthode, contexte) ne le sont jamais.
+  const keys = new Set(enterableKeys(c.fields, origin.params));
+  const own = c.fields.filter((f) => keys.has(f.key));
+  if (!own.length) throw new PosError('VALIDATION', 'Aucune valeur de ce conflit ne se saisit de nouveau : prenez acte, puis saisissez la valeur dans l’écran habituel.');
+  const params: Record<string, unknown> = { ...origin.params };
+  for (const f of own) {
+    if (!(f.key in values)) throw new PosError('VALIDATION', `Valeur à saisir pour « ${f.key} ».`, [{ path: `values.${f.key}`, message: 'Valeur exigée.' }]);
+    params[f.key] = enteredValue(values[f.key], [f.mine, f.theirs, f.base, origin.params[f.key]], f.key);
+  }
+  const before = s.lastLocalSeq();
+  const session = ctx.requireSession();
+  await session.outsideOperation(() => ctx.app.call(origin.method as never, params as never));
+  if (s.lastLocalSeq() === before && (own.length < c.fields.length || !own.every((f) => sameValue(params[f.key], f.theirs)))) {
+    throw new PosError(
+      'VALIDATION',
+      'Rien n’a été enregistré par cette saisie (valeur déjà celle de ce poste) : rien n’est envoyé, le conflit reste ouvert. Si le point a déjà cette valeur (saisie déjà envoyée depuis l’écran habituel), prenez acte ; sinon, saisissez la valeur voulue dans l’écran habituel.',
+    );
+  }
+  s.carryOpEntity(c.opId, before, false);
+  return s.markResolved(c.id, 'manual');
+}
+
+/**
+ * « Renvoyer ma saisie » d'un refus « droit retiré » d'une entité qui n'est pas un objet (T6, sonde R6 de la relecture du
+ * tour 2) : la saisie refusée est restée sur ce poste ; une fois le droit d'écriture rendu, elle est **refaite par un
+ * appel ordinaire** de sa méthode, mêmes paramètres (contrôles d'accès du poste, capture, envoi à la prochaine
+ * synchronisation, base causale à jour ; une capacité réécrite à sa valeur actuelle est captée, `setCapacity`).
+ * Conditions, sinon refus des faits et rien d'envoyé :
+ * - la valeur de ce poste est encore celle de la saisie refusée (dernier événement de l'entité = celui de l'écriture
+ *   refusée) — jamais une valeur reçue depuis du point, ou saisie de nouveau, écrasée au point par une saisie plus ancienne
+ *   que personne n'a revue ;
+ * - le compte choisi écrit de nouveau ici (sinon `FORBIDDEN`, conflit gardé ouvert) ;
+ * - la méthode capte la saisie (sinon refus des faits : retrait d'une capacité déjà absente ici, par exemple — limite
+ *   écrite ; prendre acte, puis saisir dans l'écran habituel).
+ * Le point contrôle de nouveau le droit et la concurrence : un nouveau refus est présenté comme le premier.
+ */
+async function resendRefusedEntry(ctx: ModuleContext, s: SyncService, c: SyncConflict): Promise<SyncConflict> {
+  const origin = s.entityOrigin(c);
+  const entity = s.conflictEntity(c);
+  if (!origin || !entity) throw new PosError('VALIDATION', 'Écriture d’origine introuvable au journal de ce poste : prenez acte, puis saisissez la valeur dans l’écran habituel.');
+  if (entity.eventSeq === null || entity.latest?.seq !== entity.eventSeq) {
+    throw new PosError(
+      'VALIDATION',
+      'La valeur de ce poste a changé depuis votre saisie refusée (valeur reçue du point, ou nouvelle saisie) : rien n’est renvoyé, pour ne pas écraser au point une valeur que vous n’avez pas revue. Prenez acte, puis saisissez la valeur voulue dans l’écran habituel.',
+    );
+  }
+  const before = s.lastLocalSeq();
+  const session = ctx.requireSession();
+  try {
+    await session.outsideOperation(() => ctx.app.call(origin.method as never, origin.params as never));
+  } catch (e) {
+    if (PosError.is(e) && e.code === 'FORBIDDEN') {
+      throw new PosError('FORBIDDEN', `Droit d’écriture toujours retiré pour ce compte sur ce poste (${e.message}) : rien n’est renvoyé. Synchronisez une fois le droit rendu, puis renvoyez votre saisie ; ou prenez acte.`);
+    }
+    throw e;
+  }
+  if (s.lastLocalSeq() === before) {
+    throw new PosError('VALIDATION', 'Rien n’a été enregistré par ce renvoi (la méthode n’écrit rien ici pour cette saisie) : rien n’est envoyé, le conflit reste ouvert. Prenez acte, puis saisissez la valeur voulue dans l’écran habituel.');
+  }
+  s.carryOpEntity(c.opId, before, true);
+  return s.markResolved(c.id, 'mine');
+}
+
+/** Valeur saisie convertie au type du champ : nombre attendu si la valeur du champ en est un (vide : `null`). */
+function enteredValue(v: unknown, known: readonly unknown[], key: string): unknown {
+  if (typeof v !== 'string' || !known.some((k) => typeof k === 'number')) return v;
+  const t = v.trim().replace(',', '.');
+  if (t === '') return null;
+  const n = Number(t);
+  if (!Number.isFinite(n)) throw new PosError('VALIDATION', `Nombre attendu pour « ${key} ».`, [{ path: `values.${key}`, message: 'Nombre attendu (vide : retirer la valeur).' }]);
+  return n;
 }
 
 /**
