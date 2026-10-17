@@ -152,7 +152,7 @@ est en vigueur. Pendant la capture, « ● Enregistrement en cours » s’affich
 ![Capture en cours (source audio simulée)](images/m05-capture.webp)
 
 > Ce parcours n’est prouvé qu’avec une **source audio simulée** par le navigateur intégré. Le micro réel et Windows ne
-> sont pas vérifiés (recette `VERIFICATION_WINDOWS.md`, section 9).
+> sont pas vérifiés (recette `VERIFICATION_WINDOWS.md`, étapes H6).
 
 ### Transcription — non disponible en pratique
 
