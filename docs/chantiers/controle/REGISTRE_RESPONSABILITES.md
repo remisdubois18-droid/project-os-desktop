@@ -398,6 +398,22 @@ par la coordination : aucune branche non intégrée ne déclare ces fonctions (f
   fonction `addAgendaPoint` de `src/backend/modules/meetings/service.ts` (titre d'un objet illisible repris dans l'ordre
   du jour).
 
+### Chantiers lancés le 2026-10-17 sur des constats du code actuel (relectures des fiches de conception v3)
+
+Même règle (arbres isolés, relecture hostile, intégration par la coordination, un commit par chantier) ; constats
+prouvés par sonde à la tête, sans décision du propriétaire en attente :
+- `realign-magasin-sauvegardes` (**sécurité et perte de données**, UC42.point-synchronisation, UC-03 sauvegardes,
+  R-14, R-48 ; K repris par COORD ; tranche T1b de la fiche `sync-documents`) : au réalignement, les sauvegardes
+  automatiques du poste (`files/backup/auto/`) sont effacées (purge automatique, contraire à R-14), et les contenus
+  du magasin (`files/.contents`) d'un projet perdu sont reportés — `src/backend/modules/sync/realign.ts`,
+  `src/backend/modules/sync/station.ts` (contenus désignés et report), essais nouveaux ; pas `sync/service.ts`
+  (troisième tour de `sync-finance-portefeuille`) ;
+- `fuites-message-fournisseur` (**sécurité**, UC-40, UC-41 ; M clos, repris par COORD) : le message d'erreur d'un
+  fournisseur, qui peut recopier le texte envoyé, est gardé dans `provider_runs.error` et dans le résumé de
+  l'historique, lisibles par un autre compte — `httpError` de `src/core/providers/protocols.ts` (et son usage dans
+  `src/core/providers/transcription.ts`), échec d'un envoi dans `src/backend/modules/providers/service.ts`, essais
+  nouveaux ; le cloisonnement des traces par compte relève de la décision D4 de la fiche `assistants-projet-admin`.
+
 ## Chevauchements connus
 
 Les preuves sont dans `audit-2026-09-27.md`. La colonne « Chemins ou fonctions » sert au contrôle automatique pour
