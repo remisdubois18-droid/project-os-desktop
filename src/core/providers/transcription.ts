@@ -91,6 +91,8 @@ export function buildTranscriptionRequest(
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
 export function parseTranscriptionResponse(status: number, bodyText: string, requestedModel: string): TranscriptionResult {
+  // Message du moteur dans `message` (rendu à l'appelant seulement) ; `kept`, seul texte gardé, n'en reprend rien : un
+  // moteur peut recopier une partie de ce qu'il a reçu (sonde P10, `httpError`).
   if (status < 200 || status >= 300) throw httpError(status, bodyText);
   let j: Record<string, unknown>;
   try {

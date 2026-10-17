@@ -348,6 +348,29 @@ export function designatedContents(db: SqliteDb, modules: readonly BackendModule
   return out;
 }
 
+/**
+ * Empreintes désignées par les lignes des tables `managedFiles` (C5) de la copie dont le **projet** (`projectColumn`)
+ * est retenu par `keep` — report du magasin au réalignement (tranche T1b de `sync-documents`, R-48 ; `realign.ts`,
+ * règle (b) : ligne de la copie d'origine d'un projet gardé). Option prudente, notée : une ligne sans projet (valeur
+ * nulle ou non textuelle) et toute ligne d'une table déclarée sans `projectColumn` ne sont jamais retenues ici — leur
+ * portée n'est pas prouvée ; seule la copie servie (`designatedContents` sur elle) peut alors désigner leur contenu.
+ * Noms contrôlés comme `designatedContents` (identifiants SQL simples, cités).
+ */
+export function designatedContentsOfProjects(db: SqliteDb, modules: readonly BackendModule[], present: ReadonlySet<string>, keep: (projectId: string) => boolean): Set<string> {
+  const out = new Set<string>();
+  for (const m of modules) {
+    for (const f of m.replication?.managedFiles ?? []) {
+      if (!IDENT.test(f.table) || !IDENT.test(f.sha256Column)) throw new PosError('INTERNAL', `Déclaration de fichiers gérés mal nommée (module ${m.id}).`);
+      if (f.projectColumn === undefined || !present.has(f.table)) continue;
+      if (!IDENT.test(f.projectColumn)) throw new PosError('INTERNAL', `Déclaration de fichiers gérés mal nommée (module ${m.id}).`);
+      for (const r of db.all<{ sha: unknown; project: unknown }>(`SELECT ${quoteIdent(f.sha256Column)} AS sha, ${quoteIdent(f.projectColumn)} AS project FROM ${quoteIdent(f.table)}`)) {
+        if (typeof r.sha === 'string' && typeof r.project === 'string' && keep(r.project)) out.add(r.sha);
+      }
+    }
+  }
+  return out;
+}
+
 /** Dossier de préparation, voisin de la cible (même volume : renommage atomique), nom fixe (reprise après un arrêt). */
 export function preparationDirOf(directory: string): string {
   const target = resolve(directory);
