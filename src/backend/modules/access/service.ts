@@ -28,7 +28,11 @@ import type {
 } from '../../../core/contracts/api/access';
 import type { Actor, FieldValues, ProjectSummary } from '../../../core/contracts/entities';
 import type { DependencyOverview } from '../../../core/contracts/api/portfolio';
-import { stateCategory, typesWithTrait } from '../../../core/domain/method-model';
+import type { MeetingDetail, MeetingProposal, Preparation, ProposalAlert } from '../../../core/contracts/api/meetings';
+import type { Divergence, DivergenceReport } from '../../../core/contracts/api/documents';
+import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
+import { parseColumn, parseSource } from '../../../core/documents/sources';
+import { findType, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
 import { PosError, type Issue } from '../../../core/contracts/errors';
 import {
   ACCESS_GROUPS,
@@ -46,6 +50,7 @@ import {
   asGranted,
   canDelegate,
   heldPermissions,
+  scopeCovers,
   selectorCovers,
   ME,
   maskDependencyOverview,
@@ -75,8 +80,8 @@ export const LIMIT_NOTICE =
 export const ACCESS_NOTICES: string[] = [
   'Pas d’élévation de privilèges : un compte n’accorde, ne modifie ou ne retire (rôles, attributions, activation d’un compte) que des permissions qu’il détient lui-même, sur la même portée ou une portée plus étroite ; « toutes les capacités », donc un rôle administrateur, ne s’accorde que par un compte qui les détient sur tout l’espace ; le retour au mode individuel aussi, ainsi que le renommage d’un compte qui détient une règle « @moi » ou vers un nom déjà utilisé comme valeur d’un objet. Au moins un compte actif garde toujours « toutes les capacités » sur tout l’espace.',
   'Limites de la délégation : une règle « @moi » accordée à un autre compte s’applique aux objets de ce compte ; un groupe ou une nature est contrôlé sur le catalogue du jour (une méthode précisée plus tard dans ce groupe sera accordée par le rôle).',
-  'Écritures indirectes : pour un connecteur, un import, une extension ou un assistant, la permission de l’opération globale est exigée, puis chaque objet écrit par le noyau est contrôlé pour le compte qui a configuré ou lancé l’opération (écart EC-44, mission 3). Limite : un module qui écrit sans passer par ce contrôle y échappe (mécanisme coopératif) ; les définitions de l’espace (méthodes) n’y passent pas.',
-  'Listes filtrées : projets (lisibles ; ou, avec une lecture limitée à un type ou à un objet, s’ils contiennent au moins un élément lisible — le compte n’en reçoit alors qu’un résumé réduit : nom, méthode, statut et nombre des seuls éléments qu’il lit, sans description, fiche, code, auteurs ni dates), historique (événements des projets lisibles ; hors projet, lecture de tout l’espace), cibles de dépendance (projets lisibles). Dépendances (onglet et graphe exporté) : un objet n’y est nommé que si le compte peut lire cet objet, ou son projet, ou a « Lire les dépendances » attribué sans condition sur ce projet précisément ; sinon il est présenté comme « élément d’un projet non accessible », dans l’onglet d’un projet comme dans le portefeuille entier (une permission sur tout l’espace ou sous condition ne suffit pas). Non filtrées : les définitions de l’espace (méthodes, modèles de documents, exemples de configuration des réunions, origine des contributions d’extension), visibles avec une lecture sur n’importe quelle portée.',
+  'Écritures indirectes : pour un connecteur, un import, une extension ou un assistant, la permission de l’opération globale est exigée, puis chaque objet écrit par le noyau est contrôlé pour le compte qui a configuré ou lancé l’opération (écart EC-44, mission 3). Limite : un module qui écrit sans passer par ce contrôle y échappe (mécanisme coopératif) ; les définitions de l’espace (méthodes) n’y passent pas. Reporter un écart d’un document dans la fiche du projet ou dans un objet exige de pouvoir les lire et les modifier ; reprendre un objet dans l’ordre du jour d’une réunion exige de pouvoir le lire.',
+  'Listes filtrées : projets (lisibles ; ou, avec une lecture limitée à un type ou à un objet, s’ils contiennent au moins un élément lisible — le compte n’en reçoit alors qu’un résumé réduit : nom, méthode, statut et nombre des seuls éléments qu’il lit, sans description, fiche, code, auteurs ni dates), historique (événements des projets lisibles ; hors projet, lecture de tout l’espace), cibles de dépendance (projets lisibles), préparation, détail et alertes de doublons d’une réunion (objets lus seulement ; comptes rendus, notes et ordre du jour restent le contenu de la réunion), écarts d’un document (un emplacement de la fiche ou d’un objet non lu n’est ni comparé ni présenté, ce que le rapport dit). Dépendances (onglet et graphe exporté) : un objet n’y est nommé que si le compte peut lire cet objet, ou son projet, ou a « Lire les dépendances » attribué sans condition sur ce projet précisément ; sinon il est présenté comme « élément d’un projet non accessible », dans l’onglet d’un projet comme dans le portefeuille entier (une permission sur tout l’espace ou sous condition ne suffit pas). Non filtrées : les définitions de l’espace (méthodes, modèles de documents, exemples de configuration des réunions, origine des contributions d’extension), visibles avec une lecture sur n’importe quelle portée.',
   'Fichiers (ouvrir, montrer dans le dossier, examiner, fichier source copié par une pièce jointe, un import, une nouvelle version ou un connecteur) : chemin réel dans le dossier de l’espace (règle commune) ; portée du projet de l’élément dont l’identifiant figure dans le chemin ; un modèle de document connu de l’historique est accordé par une lecture sur n’importe quelle portée ; un autre fichier de l’espace sans élément connu (base…) exige une lecture sur tout l’espace ; un fichier source copié doit être couvert par une lecture de l’élément dont il dépend ; un fichier hors de l’espace ne s’ouvre pas, mais peut être examiné ou copié. Un refus ne nomme pas un projet absent de la liste des projets du compte. Limite : un chemin réseau vers le poste lui-même (\\\\localhost\\C$\\…) ou un lecteur substitué est vu hors de l’espace ; sous macOS, la casse n’est pas ignorée.',
   'Liste des projets et refus : un compte voit un projet dans sa liste s’il peut « Lire un projet », ou lire au moins un élément de ce projet par une lecture limitée à un type ou à un objet (résumé réduit) ; un refus ne nomme que les projets de cette liste. Un compte en écriture seule, ou qui lit un projet sous une règle « @moi », peut donc lire ou écrire dans un projet absent de sa liste : ses refus y disent « (projet non visible) ». Les conséquences pour le compte affiché sont indiquées au-dessus de l’aperçu.',
   'Enregistrements et extraction des actions : une permission limitée à une réunion (objet) ou au type « réunion » couvre ses enregistrements et transcriptions, et donc leur transcription ; préparer ou lancer l’extraction des actions par un assistant demande « Préparer » ou « Envoyer une demande à un assistant » sur le projet, parce qu’elle crée des propositions dans le projet.',
@@ -97,6 +102,47 @@ const MASKED_PROJECT = '(projet non visible)';
  * calculé ainsi ne révélerait rien s'il était un jour montré.
  */
 const UNRESOLVED_NAMES: ProjectNames = () => MASKED_PROJECT;
+
+/*
+ * Écarts d'un document lus sans toutes les données de référence (chantier `fuites-preparation-divergences`, troisième
+ * tour) : un emplacement que le compte ne peut pas comparer n'est **pas présenté du tout** — ni sa valeur, ni la nature
+ * de l'écart, ni sa présence. Le module ne rend une ligne que si une valeur diffère : garder la nature ou l'absence de
+ * ligne en masquant la valeur dirait encore la valeur actuelle (pas de ligne : elle égale celle du document ; un
+ * rédacteur du document pourrait l'essayer). La comparaison est alors dite partielle, avec les emplacements non comparés
+ * (l'écran n'affirme jamais « aucun écart ») ; la mention ne dépend que des permissions du compte, jamais des données.
+ */
+const partialComparison = (readsProject: boolean): string =>
+  `Comparaison partielle : ce compte ne lit pas toutes les données de référence de ce document. Ne sont ni comparés ni présentés : ${
+    readsProject ? '' : 'les emplacements liés à la fiche du projet (champs, nom, code, description, méthode), '
+  }les lignes de liste des éléments qu’il ne lit pas, et les emplacements dont la valeur actuelle désigne un élément qu’il ne lit pas. L’absence d’écart ne peut donc pas être affirmée.`;
+
+/** Ligne d'objet relue par lots pour un filtrage (`itemReader`) : mêmes colonnes que `lookup.item`. */
+interface ReaderItemRow {
+  id: string;
+  project_id: string;
+  type_key: string;
+  title: string;
+  state: string | null;
+  fields: string;
+}
+
+/** Ligne de proposition relue par lots pour un filtrage (`itemReader`) : mêmes colonnes que `lookup.proposal`. */
+interface ReaderProposalRow {
+  id: string;
+  project_id: string;
+  kind: string;
+  target_item_id: string | null;
+  target_type_key: string;
+  payload: string;
+}
+
+/** Lecture d'un objet ou d'une proposition par le compte d'un filtrage (`itemReader`), décisions mémorisées. */
+interface ItemReader {
+  item: (id: string) => boolean;
+  proposal: (id: string) => boolean;
+  /** Objet si l'identifiant en désigne un, sinon proposition (cible d'une alerte de similarité). */
+  either: (id: string) => boolean;
+}
 
 /** Portées d'une lecture `items.get` qui peuvent couvrir les objets d'un projet (`readableItemsOf`). */
 interface ItemCover {
@@ -406,6 +452,17 @@ export class AccessService {
     const account = input.operation.accountId ? state.accounts.find((a) => a.id === input.operation.accountId) ?? null : null;
     const t = input.target;
     const target: CallTarget = t.projectId === null && !t.objectId ? WORKSPACE_TARGET : { projectId: t.projectId, typeKey: t.typeKey, objectId: t.objectId, subject: t.subject };
+    // Lecture décidée à blanc par un module avant d'écrire (chantier `fuites-preparation-divergences`, troisième tour :
+    // report d'un écart dans un élément listé, point d'ordre du jour repris d'un objet) : même décision que le contrôle
+    // d'un appel direct de cette lecture (`check`) — rejeu reçu dont la portée transmise couvre la cible (« le point fait
+    // foi »), décision ordinaire, puis permissions dérivées « invité » et « copie partielle » (`readGranted`). Objet
+    // introuvable (projet `null`, objet donné) : cible non résolue, comme pour `items.get` (seule une lecture de tout
+    // l'espace la couvre). Refus : verdict ordinaire ci-dessous (le module rend son propre message).
+    const readRule = ACCESS_RULES.get(input.method);
+    if (readRule && readRule.nature === 'read' && readRule.status !== 'always') {
+      const read: CallTarget = t.projectId === null && t.objectId && !this.lookup.item(t.objectId) ? { projectId: null, objectId: t.objectId, unresolved: t.objectId } : target;
+      if (this.receivedReplayCovers(read) || this.readGranted(input.method, account)(read)) return { allowed: true };
+    }
     const common = {
       rule: ACCESS_RULES.get(input.method),
       method: input.method,
@@ -648,11 +705,42 @@ export class AccessService {
    * figure que réduit à un résumé projeté (`partialSummary`, chantier `acces-resume-projet`). Les autres listes de
    * l'espace accordées à toute portée sont des définitions de l'espace (méthodes, modèles), non filtrées (limite écrite
    * dans l'aperçu).
+   *
+   * Chantier `fuites-preparation-divergences` (Q-11) : une méthode dont la cible est **un objet** (réunion, document) et
+   * dont le module calcule la réponse sur tout le projet ne rend que ce que le compte lit — dossier de préparation,
+   * détail d'une réunion (lu, ou rendu par une écriture de la réunion : notes, type, planification — second tour),
+   * alertes de similarité, écarts d'un document (`filterPreparation`, `filterMeetingDetail`, `filterAlerts`,
+   * `filterDivergences`). Lecteur de tout le projet : réponse inchangée, sans décision objet par objet (`readsEveryItem`,
+   * projets relus par lots dans `itemReader`).
    */
   filterResult(method: string, result: unknown, profile: Actor): unknown {
     if (!this.isTeam()) return result;
     // Graphe des dépendances (MC19-K-8) : extrémités d'un projet illisible masquées.
     if (method === 'portfolio.dependencies' && result && typeof result === 'object') return this.maskDependencies(result as DependencyOverview, profile);
+    if (result && typeof result === 'object' && !Array.isArray(result)) {
+      switch (method) {
+        case 'meetings.preparation':
+          return this.filterPreparation(result as Preparation, this.callerAccount(profile.id));
+        case 'meetings.get':
+        // Écritures de la réunion qui rendent son détail (`this.get` du module) : même réduction que sa lecture — un
+        // compte qui écrit la réunion sans lire les objets produits ne les reçoit pas en réponse (second tour).
+        case 'meetings.updateNotes':
+        case 'meetings.setMeetingType':
+        case 'meetings.schedule':
+          return this.filterMeetingDetail(result as MeetingDetail, this.callerAccount(profile.id));
+        case 'meetings.createProposal':
+          return this.filterMeetingProposal(result as MeetingProposal, this.callerAccount(profile.id));
+        case 'documents.divergences':
+          return this.filterDivergences(result as DivergenceReport, this.callerAccount(profile.id));
+        case 'documents.applyDivergence': {
+          // Rapport relu après le report : même filtrage que `documents.divergences`.
+          const applied = result as { divergences: DivergenceReport; issues: Issue[] };
+          return { ...applied, divergences: this.filterDivergences(applied.divergences, this.callerAccount(profile.id)) };
+        }
+        default:
+          return result;
+      }
+    }
     if (!Array.isArray(result)) return result;
     const account = this.callerAccount(profile.id);
     const readable = new Map<string, boolean>();
@@ -693,9 +781,291 @@ export class AccessService {
       case 'portfolio.targets':
         // Objets candidats des seuls projets lisibles (R1-K-6).
         return result.filter((t: { projectId?: string }) => !t.projectId || canRead('projects.get', t.projectId));
+      case 'meetings.checkProposal':
+        // Alertes de similarité : calculées sur tous les objets et propositions du projet (chantier
+        // `fuites-preparation-divergences`) — seulement celles dont la cible est lisible (lecteur sans condition de tout
+        // l'espace : sans décision une à une ; d'un projet entier : projet des cibles relu par lots, `itemReader`).
+        return this.readsEveryItem(account, null) ? result : this.filterAlerts(result as ProposalAlert[], this.itemReader(account, (result as ProposalAlert[]).map((a) => a.targetId)));
       default:
         return result;
     }
+  }
+
+  /**
+   * Lecture d'un objet ou d'une proposition par le compte (chantier `fuites-preparation-divergences`) : **même décision
+   * que le contrôle d'un appel `items.get`** (`check` ; `readGranted`) — décision ordinaire (la règle d'un rôle est
+   * évaluée sur les valeurs de l'objet ; identifiant inconnu : seule une lecture de tout l'espace le couvre), puis
+   * permissions dérivées « invité » (R-48, ADR-K11 (b) : réunion, objet qu'elle a produit, pièce jointe) et « copie
+   * partielle » (cible absente des tables réelles, détenue en copie). Troisième tour : sans la permission dérivée
+   * « invité », un participant relié à un compte perdait les objets produits par sa réunion (détail, préparation,
+   * alertes). Proposition : objet visé (modification, transition) ou objet à créer (création), résolu comme pour
+   * `proposals.accept` (`kind: 'proposal'`). Décisions mémorisées pour un filtrage ; aucun refus tracé (lecture de la
+   * réponse, pas un appel).
+   * Charge (second et troisième tours) : les lignes des identifiants annoncés (`ids`, objets et propositions) sont relues
+   * par lots, une fois (mêmes colonnes et même forme que `lookup`), et les attributions du compte une fois
+   * (`readGranted`) ; la cible est résolue par `resolveTarget`, à l'identique. Un lecteur sans condition de tout un projet
+   * est couvert, pour tout objet et toute proposition de ce projet, par son attribution (la cible porte le projet de sa
+   * ligne) : aucune décision une à une.
+   */
+  private itemReader(account: AccessAccount | null, ids: readonly string[] = []): ItemReader {
+    const memo = new Map<string, boolean>();
+    const items = new Map<string, ReturnType<TargetLookup['item']>>();
+    const proposals = new Map<string, ReturnType<NonNullable<TargetLookup['proposal']>>>();
+    const wanted = [...new Set(ids)];
+    for (let i = 0; i < wanted.length; i += 400) {
+      const chunk = wanted.slice(i, i + 400);
+      const marks = chunk.map(() => '?').join(', ');
+      for (const r of this.s.db.all<ReaderItemRow>(`SELECT id, project_id, type_key, title, state, fields FROM items WHERE id IN (${marks})`, ...chunk)) {
+        // Valeurs relues à la première lecture seulement (évaluation d'une règle) : mêmes valeurs, sans coût pour une
+        // cible décidée par la seule portée.
+        let fields: FieldValues | undefined;
+        const raw = r.fields;
+        items.set(r.id, {
+          projectId: r.project_id,
+          typeKey: r.type_key,
+          subject: {
+            title: r.title,
+            state: r.state,
+            get fields() {
+              return (fields ??= JSON.parse(raw) as FieldValues);
+            },
+          },
+        });
+      }
+      for (const r of this.s.db.all<ReaderProposalRow>(`SELECT id, project_id, kind, target_item_id, target_type_key, payload FROM proposals WHERE id IN (${marks})`, ...chunk)) {
+        const payload = (JSON.parse(r.payload) ?? {}) as { title?: unknown; fields?: unknown };
+        proposals.set(r.id, {
+          projectId: r.project_id,
+          kind: r.kind === 'update' || r.kind === 'transition' ? r.kind : 'create',
+          targetItemId: r.target_item_id,
+          targetTypeKey: r.target_type_key,
+          title: typeof payload.title === 'string' ? payload.title : '',
+          fields: payload.fields && typeof payload.fields === 'object' && !Array.isArray(payload.fields) ? (payload.fields as FieldValues) : {},
+        });
+      }
+      // Identifiant annoncé sans ligne : introuvable dans cette table (la réponse de `lookup`, sans la redemander).
+      for (const id of chunk) {
+        if (!items.has(id)) items.set(id, null);
+        if (!proposals.has(id)) proposals.set(id, null);
+      }
+    }
+    // Recherches de la résolution : lignes relues par lots, sinon `lookup` (identifiant non annoncé), mémorisées.
+    const lookup: TargetLookup = {
+      ...this.lookup,
+      item: (id) => {
+        if (!items.has(id)) items.set(id, this.lookup.item(id));
+        return items.get(id)!;
+      },
+      proposal: (id) => {
+        if (!proposals.has(id)) proposals.set(id, this.lookup.proposal!(id));
+        return proposals.get(id)!;
+      },
+    };
+    const reads = this.readGranted('items.get', account);
+    const decided = (key: string, target: () => CallTarget) => {
+      if (!memo.has(key)) memo.set(key, reads(target()));
+      return memo.get(key)!;
+    };
+    // Lecteur sans condition de tout un projet (portée « projet », sans règle) : tout objet et toute proposition de ce
+    // projet lui sont accordés par cette attribution — la cible résolue porte le projet de sa ligne (objet ; proposition,
+    // dans chacune de ses formes) —, sans résolution une à une.
+    const entire = new Set<string>();
+    if (account && account.active) {
+      for (const g of grantsFor(this.load(), account.id, ACCESS_RULES.get('items.get')!, UNRESOLVED_NAMES)) if (!g.rule && g.scope.kind === 'project') entire.add(g.scope.projectId);
+    }
+    const inEntireProject = (row: { projectId: string } | null) => row !== null && entire.has(row.projectId);
+    const itemRule = ACCESS_RULES.get('items.get')!.target;
+    const proposalRule = ACCESS_RULES.get('proposals.accept')!.target;
+    const item = (id: string) => inEntireProject(lookup.item(id)) || decided(`item|${id}`, () => resolveTarget(itemRule, { id }, lookup));
+    const proposal = (id: string) => inEntireProject(lookup.proposal!(id)) || decided(`proposal|${id}`, () => resolveTarget(proposalRule, { id }, lookup));
+    return { item, proposal, either: (id) => (lookup.item(id) ? item(id) : proposal(id)) };
+  }
+
+  /**
+   * Décision d'une lecture (`method`) pour le compte, sur une cible déjà résolue : **celle du contrôle d'un appel**
+   * (`check`) — décision ordinaire, puis permission dérivée « invité » (cible objet, port des réunions), puis « copie
+   * partielle » (port des copies) ; ports relus des modules vus au contrôle de l'appel (`guardModules`). Sans trace ni
+   * message : seul le sens sert. Charge (troisième tour) : les attributions du compte pour cette capacité sont calculées
+   * une fois par décideur ; une cible couverte par une attribution sans règle est accordée, une cible qu'aucune
+   * attribution ne couvre est refusée par la décision ordinaire — c'est la réponse de `decide`, qui n'accorde que par une
+   * attribution couvrante sans règle ou à règle remplie ; seule une cible couverte par des attributions à règle passe par
+   * `decide` (évaluation de la règle sur l'objet). Une capacité « toujours » ou de portée quelconque (`anyScope`) passe
+   * toujours par `decide`.
+   */
+  private readGranted(method: string, account: AccessAccount | null): (target: CallTarget) => boolean {
+    const rule = ACCESS_RULES.get(method)!;
+    const active = !!account && account.active;
+    const grants = active ? grantsFor(this.load(), account!.id, rule, UNRESOLVED_NAMES) : [];
+    const guests = this.guestPort(this.guardModules);
+    const copies = this.copiesPort(this.guardModules);
+    const held = copies ? this.copyHeld(copies) : null;
+    return (target) => {
+      let allowed: boolean;
+      if (!active) allowed = false;
+      else if (rule.status === 'always' || rule.anyScope) allowed = this.decideFor(method, target, account).allowed;
+      else {
+        const covering = grants.filter((g) => scopeCovers(g.scope, target));
+        allowed = covering.some((g) => !g.rule) || (covering.length > 0 && this.decideFor(method, target, account).allowed);
+      }
+      // Permissions dérivées, dans l'ordre de `check` : « invité » (cible objet), puis « copie partielle ».
+      if (!allowed && target.objectId && guests) allowed = guestReadGranted({ account, method, rule, target, guestsOf: (id) => guests.guestsOf(this.s, id) });
+      if (!allowed && held) allowed = copyReadGranted({ account, method, rule, target, held });
+      return allowed;
+    };
+  }
+
+  /**
+   * Dossier de préparation (`meetings.preparation`, cible : la réunion) réduit à ce que le compte lit (chantier
+   * `fuites-preparation-divergences` ; Q-11) : le module le calcule sur tout le projet (actions, décisions, propositions
+   * en attente, suites de la réunion précédente). Une entrée n'est gardée que si son objet est lisible (proposition :
+   * objet visé ou objet à créer) ; une entrée sans objet ni proposition n'est jamais gardée (refus prudent). Réunion
+   * précédente illisible : ni elle, ni ses deux sections ne sont rendues (leurs titres portent sa référence et sa date ;
+   * ses suites lisibles restent dans les autres sections quand elles y figurent). Lecteur de tout le projet : chaque
+   * décision est un accord, réponse inchangée. Limite écrite : l'écran ne dit pas que le dossier est réduit aux éléments
+   * lisibles (« Aucun élément » d'une section vaut pour ces seuls éléments).
+   * Charge (second et troisième tours) : un lecteur sans condition de tout l'espace reçoit le dossier sans aucune
+   * décision une à une (même réponse : chaque décision serait un accord) ; pour les autres, lignes des entrées relues par
+   * lots et attributions calculées une fois (`itemReader`) — le projet n'est jamais déduit de la seule forme de la réponse.
+   */
+  private filterPreparation(prep: Preparation, account: AccessAccount | null): Preparation {
+    if (this.readsEveryItem(account, null)) return prep;
+    const ids = prep.sections.flatMap((s) => s.entries.flatMap((e) => [e.itemId, e.proposalId])).filter((x): x is string => !!x);
+    const reads = this.itemReader(account, prep.previousMeeting ? [prep.previousMeeting.id, ...ids] : ids);
+    const previousReadable = !prep.previousMeeting || reads.item(prep.previousMeeting.id);
+    const sections = prep.sections
+      .filter((s) => previousReadable || (s.key !== 'previous_outputs' && s.key !== 'since_previous'))
+      .map((s) => ({ ...s, entries: s.entries.filter((e) => (e.itemId ? reads.item(e.itemId) : e.proposalId ? reads.proposal(e.proposalId) : false)) }));
+    return { ...prep, previousMeeting: previousReadable ? prep.previousMeeting : null, sections };
+  }
+
+  /**
+   * Détail d'une réunion (`meetings.get`) : objets produits (liens `produced_by`) et objet issu d'une proposition
+   * acceptée seulement s'ils sont lisibles (sinon l'objet issu vaut `null`, l'identifiant `resultItemId` de la
+   * proposition reste), alertes de similarité réduites (`filterAlerts`). Les propositions de la réunion, son ordre du
+   * jour, ses notes et ses comptes rendus sont le contenu de la réunion : rendus tels quels (limite écrite : l'intitulé
+   * d'un point repris d'un objet, ou le brouillon du compte rendu, peut citer un objet illisible — point ouvert).
+   * Charge (second et troisième tours) : comme `filterPreparation` — lecteur sans condition de tout l'espace : détail
+   * rendu sans décision une à une ; autres comptes : objets et cibles d'alerte relus par lots (`itemReader`).
+   */
+  private filterMeetingDetail(detail: MeetingDetail, account: AccessAccount | null): MeetingDetail {
+    if (this.readsEveryItem(account, null)) return detail;
+    const reads = this.itemReader(account, [...detail.produced.map((i) => i.id), ...detail.proposals.flatMap((mp) => this.meetingProposalIds(mp))]);
+    return {
+      ...detail,
+      proposals: detail.proposals.map((mp) => this.reduceMeetingProposal(mp, reads)),
+      produced: detail.produced.filter((i) => reads.item(i.id)),
+    };
+  }
+
+  /** Proposition rendue par `meetings.createProposal` : même réduction que dans le détail de la réunion. */
+  private filterMeetingProposal(mp: MeetingProposal, account: AccessAccount | null): MeetingProposal {
+    return this.readsEveryItem(account, null) ? mp : this.reduceMeetingProposal(mp, this.itemReader(account, this.meetingProposalIds(mp)));
+  }
+
+  /** Objets et propositions qu'une proposition de réunion rend (objet issu, cibles de ses alertes). */
+  private meetingProposalIds(mp: MeetingProposal): string[] {
+    return [...(mp.resultItem ? [mp.resultItem.id] : []), ...mp.alerts.map((a) => a.targetId)];
+  }
+
+  private reduceMeetingProposal(mp: MeetingProposal, reads: ItemReader): MeetingProposal {
+    return { ...mp, alerts: this.filterAlerts(mp.alerts, reads), resultItem: mp.resultItem && !reads.item(mp.resultItem.id) ? null : mp.resultItem };
+  }
+
+  /** Alertes de similarité (doublon, décision déjà prise) dont la cible — objet ou proposition — est lisible. */
+  private filterAlerts(alerts: ProposalAlert[], reads: ItemReader): ProposalAlert[] {
+    return alerts.filter((a) => reads.either(a.targetId));
+  }
+
+  /**
+   * Le compte lit-il tout objet de ce projet sans condition (`items.get` sans règle, portée effective « espace » ou ce
+   * projet) ? Propriété de ses seules permissions, jamais des données : sert à dire une comparaison partielle sans rien
+   * révéler de ce qui est masqué, et à dispenser un lecteur de tout le projet des décisions une à une (même réponse :
+   * `decide` accorde alors tout objet de ce projet, et une portée « espace » tout objet, même introuvable). Projet
+   * `null` (réponse qui ne nomme pas son projet) : seule la portée « espace » compte. Une permission à règle
+   * (« @moi ») n'en est jamais une : elle dépend de chaque objet.
+   */
+  private readsEveryItem(account: AccessAccount | null, projectId: string | null): boolean {
+    if (!account || !account.active) return false;
+    return grantsFor(this.load(), account.id, ACCESS_RULES.get('items.get')!, UNRESOLVED_NAMES).some(
+      (g) => !g.rule && (g.scope.kind === 'workspace' || (g.scope.kind === 'project' && g.scope.projectId === projectId)),
+    );
+  }
+
+  /**
+   * Écarts d'un document (`documents.divergences`, cible : le document ; rapport rendu par `documents.applyDivergence`)
+   * pour le compte (chantier `fuites-preparation-divergences`) : le module compare le document aux données **actuelles**
+   * du projet, et ne rend une ligne que si une valeur diffère. Troisième tour : un emplacement que le compte ne peut pas
+   * comparer est **retiré**, jamais masqué — garder la nature de l'écart (« la donnée a évolué », « modifiée des deux
+   * côtés »…) ou l'absence de ligne dirait la valeur actuelle : sans ligne, elle égale celle du document, et un rédacteur
+   * du document pourrait essayer des valeurs (écrire une valeur devinée, relire le fichier, puis lire les écarts).
+   * Retirés :
+   * - sans « Lire un projet » : toute ligne d'une liaison de portée projet (`project.*` — fiche, nom, code, description,
+   *   méthode), quelle qu'en soit la nature ;
+   * - ligne ou cellule de liste d'un élément illisible (`items.get`), ou d'un élément disparu (refus prudent) ;
+   * - emplacement dont la valeur actuelle — brute : l'identifiant désigné par un champ « référence » du document, du
+   *   projet lu ou d'un élément listé lisible — désigne un élément illisible ; la décision ne dépend que de cet
+   *   identifiant (que le compte lit déjà) et de ses permissions, jamais du texte rendu ni de la nature de l'écart.
+   * Valeurs du document et de la génération : contenu du document, rendues avec les autres lignes. Si le compte ne lit
+   * pas tout (projet et chaque objet, sans condition), la comparaison est dite partielle (`unavailable`), avec les
+   * emplacements non comparés, qu'une ligne ait été retirée ou non (la mention ne dépend que de ses permissions).
+   * Lecteur de tout le projet : rapport inchangé.
+   */
+  private filterDivergences(report: DivergenceReport, account: AccessAccount | null): DivergenceReport {
+    const doc = this.lookup.item(report.documentId);
+    const projectId = doc?.projectId ?? null;
+    const readsProject = !!projectId && this.decideFor('projects.get', { projectId }, account).allowed;
+    if (readsProject && this.readsEveryItem(account, projectId)) return report;
+    const reads = this.itemReader(account, report.divergences.flatMap((d) => (d.itemId ? [d.itemId] : [])));
+    // Projet et méthode relus une fois, seulement si un champ doit être examiné.
+    let loaded: { def: MethodDefinition; fields: FieldValues } | null | undefined;
+    const project = () => {
+      if (loaded === undefined) {
+        try {
+          const p = projectId ? this.s.projects.get(projectId) : null;
+          loaded = p ? { def: this.s.projects.methodOf(p), fields: p.fields } : null;
+        } catch {
+          loaded = null;
+        }
+      }
+      return loaded;
+    };
+    // Valeur actuelle d'un champ « référence » vers un élément illisible, décidée sur l'identifiant brut seulement ;
+    // retirée aussi, par prudence, si la méthode ou la valeur ne peut pas être relue.
+    const designatesUnreadable = (d: Divergence): boolean => {
+      if (!d.source) return false;
+      let field: FieldDef | undefined;
+      let raw: unknown;
+      if (d.rowKey === null) {
+        const p = parseSource(d.source);
+        if (!p || !('field' in p)) return false;
+        const pr = project();
+        if (!pr) return true;
+        if (p.scope === 'project') {
+          field = pr.def.projectFields.find((f) => f.key === p.field);
+          raw = pr.fields[p.field];
+        } else {
+          field = doc ? findType(pr.def, doc.typeKey)?.fields.find((f) => f.key === p.field) : undefined;
+          raw = doc?.subject.fields[p.field];
+        }
+      } else {
+        const p = parseColumn(d.source);
+        if (!p || !('field' in p)) return false;
+        const row = d.itemId ? this.lookup.item(d.itemId) : null;
+        const pr = project();
+        if (!row || !pr) return true;
+        field = findType(pr.def, row.typeKey)?.fields.find((f) => f.key === p.field);
+        raw = row.subject.fields[p.field];
+      }
+      return field?.type === 'reference' && typeof raw === 'string' && !reads.item(raw);
+    };
+    const divergences = report.divergences.filter((d) => {
+      // Ligne (ajoutée, retirée) ou cellule de liste : seulement pour un élément lisible.
+      if (d.rowKey !== null && (!d.itemId || !reads.item(d.itemId))) return false;
+      // Liaison de portée projet sans « Lire un projet » : retirée, quelle qu'en soit la nature.
+      if (d.rowKey === null && d.source?.startsWith('project.') && !readsProject) return false;
+      return !designatesUnreadable(d);
+    });
+    return { ...report, divergences, unavailable: report.unavailable ?? partialComparison(readsProject) };
   }
 
   /**
