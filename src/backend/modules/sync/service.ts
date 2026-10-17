@@ -68,6 +68,9 @@ import {
   POS_COPIES_ACK_HEADER,
   tick,
   tokenResponseSchema,
+  boundedEntityId,
+  isContextKey,
+  unrecordedWritesOf,
   CONFLICT_KIND_LABELS,
   type ConflictDetail,
   type CopyDocument,
@@ -1214,6 +1217,8 @@ export class SyncService {
       this.s.db.run('UPDATE sync_ops SET created_ids = ?, transactions = ?, updated_at = ? WHERE id = ?', JSON.stringify(ids), row.transactions + 1, new Date().toISOString(), tx.operationId);
       return;
     }
+    // Seule entité notifiée qui n'est pas un objet (T6), lue une fois : ses changements et son identité.
+    const sole = this.soleEntityOf(tx);
     this.s.db.run(
       `INSERT INTO sync_ops (id, method, params, created_ids, base_revs, account_id, account_name, at, state, transactions, updated_at, changes, base_seq)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', 1, ?, ?, ?)`,
@@ -1226,25 +1231,75 @@ export class SyncService {
       tx.actor.name,
       tx.at,
       new Date().toISOString(),
-      this.changesOf(tx),
+      this.changesOf(tx, sole),
       Number(this.stateGet('last_seq') ?? '0'),
     );
+    // Entité d'une écriture qui n'est pas un objet (T6) : gardée avec l'opération jusqu'à son issue au point — un refus
+    // « droit retiré » rendu sans entité par le point (`params.id` absent) est présenté avec elle (capacité visée,
+    // projet, résumé de la saisie) — puis, refusée avec un conflit, tant que ce conflit est ouvert : identifiant entier
+    // (l'identifiant présenté est borné) et numéro de l'événement écrit ici, pour l'arbitrage (« renvoyer ma saisie »
+    // seulement si la valeur de ce poste est encore la sienne). Retirée à l'issue, ou à l'arbitrage (`dropOpEntity`).
+    if (sole && tx.uncaptured === null) this.stateSet(`op-entity:${tx.operationId}`, JSON.stringify({ kind: sole.kind, id: sole.id, projectId: sole.projectId, summary: sole.summary, eventSeq: sole.eventSeq }));
   }
 
   /**
    * Changements faits par l'auteur (C4, ADR-K9), lus dans l'événement d'historique écrit par cette transaction sur l'objet
-   * visé (`params.id`) : clé, valeur avant (lue par l'auteur), valeur après. `null` si l'appel ne vise pas un objet.
+   * visé (`params.id`) : clé, valeur avant (lue par l'auteur), valeur après. Sans objet visé par `params.id` : ceux de la
+   * seule entité notifiée qui n'est pas un objet (T6 : capacité d'une ressource, date d'un jalon…, même règle au point,
+   * `entityWriteConflict`). `null` sinon, ou s'ils ne tiennent pas dans la forme du fil (`syncOperationSchema` : 2000
+   * clés de 200 caractères au plus) — jamais une opération que le point refuserait de lire.
    */
-  private changesOf(tx: CaptureTransaction): string | null {
+  private changesOf(tx: CaptureTransaction, sole: { changes: FieldChange[] } | null): string | null {
     const p = tx.params as { id?: unknown } | null;
-    if (!p || typeof p.id !== 'string') return null;
-    const notice = tx.notices.find((n) => n.entityId === p.id);
-    if (!notice) return null;
-    const ev = this.s.db.get<{ changes: string }>('SELECT changes FROM events WHERE entity_id = ? AND action = ? ORDER BY seq DESC LIMIT 1', p.id, notice.action);
+    const notice = p && typeof p.id === 'string' ? tx.notices.find((n) => n.entityId === p.id) : undefined;
+    if (notice) {
+      const ev = this.s.db.get<{ changes: string }>('SELECT changes FROM events WHERE entity_id = ? AND action = ? ORDER BY seq DESC LIMIT 1', notice.entityId, notice.action);
+      if (!ev) return null;
+      try {
+        const list = JSON.parse(ev.changes) as { field: string; before: unknown; after: unknown }[];
+        return JSON.stringify(list.map((c) => ({ key: c.field, before: c.before ?? null, after: c.after ?? null })));
+      } catch {
+        return null;
+      }
+    }
+    if (!sole?.changes.length || sole.changes.length > 2000 || sole.changes.some((c) => c.key.length < 1 || c.key.length > 200)) return null;
+    return JSON.stringify(sole.changes);
+  }
+
+  /**
+   * Seule entité notifiée par une transaction captée, si elle n'est pas un objet du noyau (genre autre que `item`) :
+   * genre, identifiant, projet, changements par clé et résumé lus dans son événement. Sert aux changements de l'auteur
+   * (`changesOf`) et à l'entité d'un refus « droit retiré » présenté plus tard (`op-entity:<opération>`, T6).
+   *
+   * Transaction sans événement (relecture du second tour, sonde S10 : capacité saisie de nouveau à sa valeur actuelle) :
+   * l'entité déclarée par le module (`noteUnrecordedWrite`), seule, avec ses valeurs inchangées (`before` = `after`) et
+   * son résumé ; numéro d'événement : le dernier de l'entité ici (celui de la valeur présente), base du contrôle de
+   * « renvoyer ma saisie » (valeur de ce poste encore celle de la saisie refusée).
+   */
+  private soleEntityOf(tx: CaptureTransaction): { kind: string; id: string; projectId: string | null; changes: FieldChange[]; summary: string | null; eventSeq: number | null } | null {
+    const ids = new Set(tx.notices.map((n) => n.entityId));
+    if (!ids.size) {
+      const silent = unrecordedWritesOf(tx.session, tx.operationId);
+      const w = silent[0];
+      if (!w || w.entityKind === 'item' || new Set(silent.map((x) => x.entityId)).size !== 1) return null;
+      const latest = this.s.db.get<{ seq: number }>('SELECT seq FROM events WHERE entity_id = ? ORDER BY seq DESC LIMIT 1', w.entityId)?.seq ?? null;
+      return { kind: w.entityKind, id: w.entityId, projectId: w.projectId, changes: w.changes.map((c) => ({ ...c })), summary: w.summary, eventSeq: latest };
+    }
+    const last = tx.notices[tx.notices.length - 1];
+    if (ids.size !== 1 || !last || last.entityKind === 'item') return null;
+    const ev = this.s.db.get<{ seq: number; changes: string; project_id: string | null; data: string | null }>('SELECT seq, changes, project_id, data FROM events WHERE entity_id = ? AND action = ? ORDER BY seq DESC LIMIT 1', last.entityId, last.action);
     if (!ev) return null;
     try {
-      const list = JSON.parse(ev.changes) as { field: string; before: unknown; after: unknown }[];
-      return JSON.stringify(list.map((c) => ({ key: c.field, before: c.before ?? null, after: c.after ?? null })));
+      const list = JSON.parse(ev.changes) as { field?: unknown; before?: unknown; after?: unknown }[];
+      const data = ev.data ? (JSON.parse(ev.data) as { summary?: unknown }) : null;
+      return {
+        kind: last.entityKind,
+        id: last.entityId,
+        projectId: ev.project_id,
+        changes: list.filter((c) => typeof c.field === 'string').map((c) => ({ key: c.field as string, before: c.before ?? null, after: c.after ?? null })),
+        summary: typeof data?.summary === 'string' ? data.summary : null,
+        eventSeq: ev.seq,
+      };
     } catch {
       return null;
     }
@@ -1267,12 +1322,15 @@ export class SyncService {
       // avant (un jeton en paramètre : « secret »).
       if (!fs || SyncService.SILENT_METHODS.has(end.method) || matchesMethodPattern(end.method, STATION_METHOD_PATTERNS)) {
         this.s.db.run('DELETE FROM sync_ops WHERE id = ?', end.operationId);
+        this.dropOpEntity(end.operationId);
         return;
       }
       if (fs.state === 'pending' && node.state !== 'registered') {
         fs.state = 'local';
         fs.reason = 'not-registered';
       }
+      // Entité de l'écriture (T6) : seulement pour une opération qui partira au point (maintenant ou par renvoi).
+      if (fs.state !== 'pending' && !(fs.state === 'local' && fs.reason === 'not-registered')) this.dropOpEntity(end.operationId);
       const hlc = fs.state === 'pending' && node.node ? this.nextHlc(node.node) : null;
       this.s.db.run(
         `UPDATE sync_ops SET state = ?, reason = ?, error = ?, created_ids = ?, base_revs = ?, account_id = ?, account_name = ?,
@@ -2732,6 +2790,7 @@ export class SyncService {
               // Doublon d'une publication envoyée dans une requête abandonnée de cette phase : acceptée par cet envoi.
               if (r.status === 'duplicate' && abandoned.has(r.id) && publishMethods.has(op.method)) for (const id of JSON.parse(op.created_ids) as string[]) presenceDue(resent, id);
               this.s.db.run(`UPDATE sync_ops SET state = 'applied', point_seq = ?, error = NULL, updated_at = ? WHERE id = ?`, r.seq, now, r.id);
+              this.dropOpEntity(r.id);
               if (r.seq !== null) {
                 this.s.db.run(
                   `INSERT INTO sync_received (id, point_seq, method, account_name, account_id, outcome, received_at) VALUES (?, ?, ?, ?, ?, 'own', ?) ON CONFLICT (id) DO NOTHING`,
@@ -2749,7 +2808,14 @@ export class SyncService {
               // Refus d'origine rendu à l'identique à une reprise (doublon), conflit compris (revue MC10-K-3).
               const error = r.status === 'refused' ? { code: r.code, message: r.message } : { code: r.code ?? 'CONFLICT', message: r.message ?? 'Opération déjà refusée par le point.' };
               this.s.db.run(`UPDATE sync_ops SET state = 'refused', error = ?, updated_at = ? WHERE id = ?`, JSON.stringify(error), now, r.id);
-              if ((r.status === 'refused' || r.status === 'duplicate') && r.conflict) this.recordConflict(r.id, op.account_id, error.message, r.conflict);
+              if ((r.status === 'refused' || r.status === 'duplicate') && r.conflict) {
+                // Entité qui n'est pas un objet (T6) : conflit présenté avec l'entité de l'écriture et un texte lisible.
+                const shown = this.withOpEntity(r.id, r.conflict, error.message);
+                this.recordConflict(r.id, op.account_id, shown.message, shown.detail);
+              }
+              // Entité gardée tant qu'un conflit ouvert de cette opération la présente (arbitrage) ; sinon retirée (conflit
+              // rattaché à un conflit déjà ouvert de la même entité, refus sans conflit).
+              if (!this.s.db.get(`SELECT 1 AS x FROM sync_conflicts WHERE op_id = ? AND state = 'open'`, r.id)) this.dropOpEntity(r.id);
               if ((r.status === 'refused' || r.status === 'duplicate') && error.code === 'FORBIDDEN' && op.method === 'proposals.accept' && r.conflict && r.conflict.kind !== 'right-removed') {
                 // Droit retiré : l'effet resté ici est présenté par le conflit du point ; le motif l'est aussi (MC19-K-2).
                 const pid = (JSON.parse(op.params ?? '{}') as { id?: unknown }).id;
@@ -3469,9 +3535,14 @@ export class SyncService {
         if (!shared.length) continue;
         const existingIsOwn = !!this.s.db.get('SELECT 1 AS x FROM sync_ops WHERE id = ?', row.op_id);
         const keepTheirs = existingIsOwn && !newIsOwn;
+        // Entité qui n'est pas un objet (T6, sonde R5 de la relecture du tour 2) : deux saisies refusées de ce poste sur la
+        // même clé forment un seul conflit ; « la vôtre » y devient la plus récente (dernière intention, proposée par
+        // « Saisir… »), la base reste celle de la première. Objets du noyau : règle MC14-K-1 inchangée.
+        const latestMine = newIsOwn && existingIsOwn && d.entityKind !== 'item';
         const merged = fields.map((f) => {
           const n = shared.find((x) => x.key === f.key);
-          return n && !keepTheirs ? { ...f, theirs: n.theirs } : f;
+          if (!n || keepTheirs) return f;
+          return latestMine ? { ...f, mine: n.mine, theirs: n.theirs } : { ...f, theirs: n.theirs };
         });
         // Texte composé avec les valeurs gardées (MC16-K-2) : la carte ne se contredit pas.
         const added = text(shared.map((f) => (keepTheirs ? { ...f, theirs: fields.find((x) => x.key === f.key)?.theirs ?? f.theirs } : f)));
@@ -3508,14 +3579,129 @@ export class SyncService {
   conflicts(state: 'open' | 'resolved', limit: number): SyncConflict[] {
     return this.s.db
       .all<ConflictRow>('SELECT * FROM sync_conflicts WHERE state = ? AND (account_id IS NULL OR account_id = ?) ORDER BY detected_at DESC, id LIMIT ?', state, this.s.actor.id, limit)
-      .map(toConflict);
+      .map((r) => toConflict(r, this.originParams(r)));
   }
 
   /** Conflit ouvert du compte choisi (ou écart de référence), avec ses choix d'arbitrage. */
   conflict(id: string): SyncConflict {
     const row = this.s.db.get<ConflictRow>('SELECT * FROM sync_conflicts WHERE id = ?', id);
     if (!row || (row.account_id !== null && row.account_id !== this.s.actor.id)) throw new PosError('NOT_FOUND', 'Conflit introuvable pour le compte choisi sur ce poste.');
-    return toConflict(row);
+    return toConflict(row, this.originParams(row));
+  }
+
+  /**
+   * Opération d'origine d'un conflit d'une entité qui n'est pas un objet (T6) : écriture de ce poste refusée par le point,
+   * gardée au journal — méthode, paramètres, heure, base causale et changements lus par l'auteur. Base de la nouvelle
+   * saisie d'arbitrage (« même champ ») et du renvoi (« droit retiré »). Conflit « droit retiré » : seulement pour une
+   * écriture dont l'entité est gardée (`op-entity`), hors objets du noyau et propositions, sans objet créé — jamais une
+   * création renvoyée, jamais une décision de proposition rejouée. `null` sinon, ou pour une opération absente du journal.
+   */
+  entityOrigin(c: { kind: string; entityKind: string; opId: string }): { method: string; params: Record<string, unknown>; at: string; baseSeq: number | null; changes: FieldChange[] | null } | null {
+    if (c.entityKind === 'item') return null;
+    if (c.kind !== 'same-field' && !(c.kind === 'right-removed' && this.opEntity(c.opId))) return null;
+    const r = this.s.db.get<{ method: string; params: string | null; at: string; base_seq: number | null; changes: string | null; created_ids: string }>('SELECT method, params, at, base_seq, changes, created_ids FROM sync_ops WHERE id = ?', c.opId);
+    if (!r?.params) return null;
+    if (c.kind === 'right-removed' && (r.method.startsWith('items.') || r.method.startsWith('proposals.') || r.created_ids !== '[]')) return null;
+    try {
+      const params = JSON.parse(r.params) as unknown;
+      if (!params || typeof params !== 'object' || Array.isArray(params)) return null;
+      const changes = r.changes ? (JSON.parse(r.changes) as FieldChange[]) : null;
+      return { method: r.method, params: params as Record<string, unknown>, at: r.at, baseSeq: r.base_seq, changes: Array.isArray(changes) ? changes : null };
+    } catch {
+      return null;
+    }
+  }
+
+  private originParams(r: ConflictRow): Record<string, unknown> | null | undefined {
+    if (r.entity_kind === 'item' || (r.kind !== 'same-field' && r.kind !== 'right-removed')) return undefined;
+    return this.entityOrigin({ kind: r.kind, entityKind: r.entity_kind, opId: r.op_id })?.params ?? null;
+  }
+
+  /** Dernier numéro local du journal des opérations (nouvelle saisie d'arbitrage : une opération a-t-elle été captée ?). */
+  lastLocalSeq(): number {
+    return Number(this.s.db.get<{ n: number | null }>('SELECT MAX(local_seq) AS n FROM sync_ops')?.n ?? 0);
+  }
+
+  /** Dernier numéro du point reçu par ce poste (`last_seq`), 0 avant toute réception. */
+  receivedSeq(): number {
+    return Number(this.stateGet('last_seq') ?? '0');
+  }
+
+  /**
+   * Entité d'un conflit d'écriture (T6), gardée avec son opération tant que le conflit est ouvert (identifiant entier,
+   * numéro de l'événement écrit par l'écriture refusée), et dernier événement de cette entité sur ce poste.
+   */
+  conflictEntity(c: { opId: string }): { kind: string; id: string; projectId: string | null; eventSeq: number | null; latest: { seq: number; at: string } | null } | null {
+    const e = this.opEntity(c.opId);
+    if (!e) return null;
+    const latest = this.s.db.get<{ seq: number; at: string }>('SELECT seq, at FROM events WHERE entity_id = ? ORDER BY seq DESC LIMIT 1', e.id) ?? null;
+    return { kind: e.kind, id: e.id, projectId: e.projectId, eventSeq: e.eventSeq, latest };
+  }
+
+  /** Entité d'une écriture gardée avec son opération (T6) jusqu'à son issue au point, ou jusqu'à l'arbitrage de son conflit. */
+  private opEntity(opId: string): { kind: string; id: string; projectId: string | null; summary: string | null; eventSeq: number | null } | null {
+    const raw = this.stateGet(`op-entity:${opId}`);
+    if (!raw) return null;
+    try {
+      const e = JSON.parse(raw) as { kind?: unknown; id?: unknown; projectId?: unknown; summary?: unknown; eventSeq?: unknown };
+      if (typeof e.kind !== 'string' || typeof e.id !== 'string') return null;
+      return {
+        kind: e.kind,
+        id: e.id,
+        projectId: typeof e.projectId === 'string' ? e.projectId : null,
+        summary: typeof e.summary === 'string' ? e.summary : null,
+        eventSeq: typeof e.eventSeq === 'number' ? e.eventSeq : null,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  private dropOpEntity(opId: string): void {
+    this.s.db.run('DELETE FROM sync_state WHERE key = ?', `op-entity:${opId}`);
+  }
+
+  /**
+   * Entité d'une écriture d'arbitrage (T6 : « saisir », « renvoyer ma saisie ») reportée de l'écriture refusée `fromOpId`
+   * sur les opérations captées depuis `sinceLocalSeq` qui n'en ont pas — une capacité réécrite à sa valeur actuelle est
+   * captée sans événement, donc sans entité lue à la capture. Un nouveau refus « droit retiré » de cette saisie est ainsi
+   * présenté avec la capacité visée, et renvoyable comme le premier. Numéro d'événement : le dernier de l'entité ici.
+   * Résumé de la saisie refusée gardé pour un renvoi (même saisie) seulement (`withSummary`).
+   */
+  carryOpEntity(fromOpId: string, sinceLocalSeq: number, withSummary: boolean): void {
+    const e = this.opEntity(fromOpId);
+    if (!e) return;
+    const latest = this.s.db.get<{ seq: number }>('SELECT seq FROM events WHERE entity_id = ? ORDER BY seq DESC LIMIT 1', e.id)?.seq ?? e.eventSeq;
+    this.s.tx(() => {
+      for (const r of this.s.db.all<{ id: string }>(`SELECT id FROM sync_ops WHERE local_seq > ? AND state IN ('pending', 'local')`, sinceLocalSeq)) {
+        if (!this.stateGet(`op-entity:${r.id}`)) this.stateSet(`op-entity:${r.id}`, JSON.stringify({ kind: e.kind, id: e.id, projectId: e.projectId, summary: withSummary ? e.summary : null, eventSeq: latest }));
+      }
+    });
+  }
+
+  /**
+   * Conflit d'une écriture de ce poste sur une entité qui n'est pas un objet (T6), tel qu'il est présenté : un refus
+   * « droit retiré » rendu par le point sans entité (aucun `params.id`) reçoit celle de l'écriture (genre, identifiant
+   * borné, projet) ; le texte nomme le projet et reprend le résumé de la saisie, et dit ce qui reste possible. Tout
+   * autre conflit est rendu tel quel.
+   */
+  private withOpEntity(opId: string, d: ConflictDetail, message: string): { detail: ConflictDetail; message: string } {
+    const e = this.opEntity(opId);
+    if (!e) return { detail: d, message };
+    let detail = d;
+    if (d.kind === 'right-removed' && !d.entityId) detail = { ...d, entityKind: e.kind.slice(0, 40), entityId: boundedEntityId(e.id), projectId: d.projectId ?? e.projectId };
+    if (detail.entityKind === 'item' || detail.entityId !== boundedEntityId(e.id) || (detail.kind !== 'same-field' && detail.kind !== 'right-removed')) return { detail, message };
+    const projectId = detail.projectId ?? e.projectId;
+    const project = projectId ? this.s.db.get<{ name: string }>('SELECT name FROM projects WHERE id = ?', projectId)?.name : undefined;
+    const what = [project ? `Projet « ${project} »` : null, e.summary ? `votre saisie : « ${e.summary} »` : null].filter(Boolean).join(' — ');
+    // Rejeu d'un autre sens (règle 2 d'`analyzeEntityWrite`, défaut R7) : aucune écriture reçue ne remplace la saisie ici.
+    const context = detail.kind === 'same-field' && detail.fields.some((f) => isContextKey(f.key));
+    const hint = context
+      ? 'Votre saisie reste sur ce poste, non synchronisée : aucune écriture reçue du point ne la remplace (la valeur du point n’y est pas appliquée). Pour la garder, saisissez-la de nouveau une fois la méthode du point reçue (« Saisir… » quand il est offert, sinon dans l’écran habituel) : elle est alors enregistrée selon cette méthode et envoyée à la prochaine synchronisation. « Prendre acte » la laisse sur ce poste seulement.'
+      : detail.kind === 'same-field'
+        ? 'La valeur du point est appliquée sur ce poste à la réception. Pour garder la vôtre, saisissez-la de nouveau (« Saisir… » quand il est offert, sinon dans l’écran habituel) : cette nouvelle saisie est envoyée à la prochaine synchronisation.'
+        : 'Votre saisie reste sur ce poste, non synchronisée : « Renvoyer ma saisie » la refait par une saisie ordinaire, envoyée au point, une fois votre droit d’écriture rendu (sinon, prenez acte : l’écart reste sur ce poste seulement ; une nouvelle saisie de la même valeur dans l’écran habituel est envoyée aussi).';
+    return { detail, message: `${message}${what ? ` ${what.charAt(0).toUpperCase()}${what.slice(1)}.` : ''} ${hint}` };
   }
 
   /** Arbitrage enregistré (qui, quand, choix) ; les écritures éventuelles ont déjà été faites et journalisées. */
@@ -3537,6 +3723,10 @@ export class SyncService {
         if (left.length) this.s.db.run('UPDATE sync_conflicts SET fields = ? WHERE id = ?', JSON.stringify(left), other.id);
         else this.s.db.run(`UPDATE sync_conflicts SET state = 'resolved', resolution = ?, resolved_by = ?, resolved_at = ? WHERE id = ?`, choice, `${this.s.actor.name} (mêmes champs qu’un autre conflit arbitré)`, now, other.id);
       }
+    });
+    // Entités des écritures (T6) gardées pour l'arbitrage : retirées dès qu'aucun conflit ouvert ne les présente plus.
+    this.s.tx(() => {
+      for (const r of this.s.db.all<{ op_id: string }>(`SELECT DISTINCT op_id FROM sync_conflicts c WHERE c.state = 'resolved' AND NOT EXISTS (SELECT 1 FROM sync_conflicts o WHERE o.op_id = c.op_id AND o.state = 'open') AND EXISTS (SELECT 1 FROM sync_state k WHERE k.key = 'op-entity:' || c.op_id)`)) this.dropOpEntity(r.op_id);
     });
     return this.conflict(id);
   }
@@ -3957,7 +4147,7 @@ const CONFLICT_CHOICES: Record<SyncConflictKind, SyncConflict['choices']> = {
   'proposal-decision': ['acknowledge'],
 };
 
-function toConflict(r: ConflictRow): SyncConflict {
+function toConflict(r: ConflictRow, origin?: Record<string, unknown> | null): SyncConflict {
   return {
     id: r.id,
     opId: r.op_id,
@@ -3974,17 +4164,42 @@ function toConflict(r: ConflictRow): SyncConflict {
     resolution: r.resolution,
     resolvedBy: r.resolved_by,
     resolvedAt: r.resolved_at,
-    choices: choicesOf(r),
+    choices: choicesOf(r, origin),
   };
+}
+
+/**
+ * Clés d'un conflit « même champ » d'une entité qui n'est pas un objet que « Saisir » fait saisir (T6) : celles qui sont
+ * des paramètres de l'écriture d'origine, hors clés du contexte. Les autres clés présentées sont relues par la méthode
+ * au moment de la nouvelle saisie (unité et période d'une capacité, par exemple), jamais saisies.
+ */
+export function enterableKeys(fields: readonly { key: string }[], origin: Record<string, unknown>): string[] {
+  return fields.filter((f) => !isContextKey(f.key) && Object.prototype.hasOwnProperty.call(origin, f.key)).map((f) => f.key);
 }
 
 /**
  * Choix d'un conflit : ceux de sa sorte, sauf pour un objet présent d'un seul côté (MC15-K-2) : présent ici seulement →
  * « garder celle du point » (le retirer ici) ou prendre acte ; présent au point seulement → prendre acte.
+ *
+ * Entité qui n'est pas un objet (T6 : conflit « même champ » d'un autre genre qu'`item`) : seuls les choix qui écrivent
+ * vraiment. « Garder la mienne » et « garder celle du point » réécrivent un objet du noyau : jamais offerts. « Saisir »
+ * refait l'écriture d'origine par un appel ordinaire, capté et envoyé (nouvelle opération), quand au moins une clé
+ * présentée par le conflit est un paramètre de cette écriture (`enterableKeys` : la valeur saisie ; les autres clés,
+ * relues par la méthode — unité et période d'une capacité, clés du contexte —, ne sont jamais saisies) ; « prendre
+ * acte » est toujours offert.
+ *
+ * Refus « droit retiré » d'une écriture d'une entité qui n'est pas un objet (opération d'origine connue, `entityOrigin`) :
+ * « garder la mienne » (« Renvoyer ma saisie ») refait cette écriture par un appel ordinaire, mêmes paramètres, une fois
+ * le droit rendu (sonde R6 de la relecture du tour 2 ; une capacité réécrite à sa valeur actuelle est captée) ;
+ * « prendre acte » garde l'écart sur ce poste seulement, non synchronisé (contrat `SyncConflict.choices`) — une nouvelle
+ * saisie de la même valeur, plus tard, part encore au point.
  */
-function choicesOf(r: ConflictRow): SyncConflict['choices'] {
-  const exists = (JSON.parse(r.fields) as SyncConflict['fields']).find((f) => f.key === 'exists');
+function choicesOf(r: ConflictRow, origin?: Record<string, unknown> | null): SyncConflict['choices'] {
+  const fields = JSON.parse(r.fields) as SyncConflict['fields'];
+  const exists = fields.find((f) => f.key === 'exists');
   if (exists) return exists.theirs === false ? ['theirs', 'acknowledge'] : ['acknowledge'];
+  if (r.kind === 'same-field' && r.entity_kind !== 'item') return origin && enterableKeys(fields, origin).length > 0 ? ['manual', 'acknowledge'] : ['acknowledge'];
+  if (r.kind === 'right-removed' && r.entity_kind !== 'item' && origin) return ['mine', 'acknowledge'];
   return CONFLICT_CHOICES[r.kind];
 }
 

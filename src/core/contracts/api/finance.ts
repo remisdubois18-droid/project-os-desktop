@@ -235,6 +235,17 @@ export const financeParams = {
     projectId: idSchema,
     resource: resourceSchema,
     capacity: z.number().finite().min(0, 'La capacité ne peut pas être négative.').max(1_000_000).nullable(),
+    /**
+     * Unité et période de la saisie (facultatives ; ajout de la tranche T6 de la fiche `sync-documents`, quatrième tour).
+     * Saisie directe : celles de la configuration de charge de la méthode du projet (EC-26), seules admises — une autre
+     * valeur est refusée (`VALIDATION`), jamais une capacité enregistrée dans une autre unité ni convertie ; absentes :
+     * celles de la méthode (comportement inchangé). Posées par le point de synchronisation dans l'opération qu'il
+     * distribue (valeurs qu'il a appliquées) : un poste qui la rejoue après réception les reprend telles quelles, quelle
+     * que soit la méthode de son projet à ce moment (« le point fait foi » ; jamais une capacité réinterprétée).
+     * Retrait (`capacity: null`) : sans effet.
+     */
+    unit: z.string().trim().min(1).max(20).nullable().optional(),
+    period: z.enum(WORKLOAD_PERIODS).nullable().optional(),
   }),
 } as const;
 

@@ -26,6 +26,18 @@ export const portfolioModule: BackendModule = {
   id: 'portfolio',
   migrations: portfolioMigrations,
   createHandlers: createPortfolioHandlers,
-  /** Portée de la table (R-48 ; proposée par K au lot L0) : sans effet sur la capture (aucune réplication déclarée). */
+  /**
+   * Réplication (tranche T6 de la fiche `sync-documents` §2.15 ; R-03/D-13, R-12/D-18 capacité partagée) : la capacité
+   * partagée est du contenu de l'espace. Seule `portfolio.setCapacity` écrit ; elle est captée telle quelle (mise à jour
+   * déterministe par clé naturelle (ressource, unité, période), unité et période étant des paramètres de l'appel — rien
+   * n'est relu dans une méthode —, sans identifiant créé ni chemin local, heure et auteur de l'opération ; événement
+   * `portfolio.capacity_set` avec ses changements ; saisie de la valeur déjà présente : captée, heure et auteur de cette
+   * saisie, défaut R6 de la relecture du tour 2 ; refusée sans conflit au point si un autre poste a écrit sur la même
+   * capacité entre-temps, défaut C10, sondes Z3 et Z3b du troisième tour). Indicateurs, dépendances et charge
+   * partagée restent recalculés à la lecture. `portfolio.exportDependenciesVsdx` n'écrit rien dans l'espace et porte un
+   * chemin local (`targetPath`) : jamais captée (règle commune).
+   */
+  replication: { replicatedTables: ['portfolio_capacities'] },
+  /** Portée de la table (R-48 ; proposée par K au lot L0) : tous les postes de l'équipe (noms de ressources partagés). */
   tableScopes: { portfolio_capacities: { kind: 'workspace' } },
 };

@@ -379,7 +379,11 @@ par la coordination : aucune branche non intégrée ne déclare ces fonctions (f
   `src/core/contracts/api/{finance,portfolio}.ts` ; troisième tour après relecture (règle « autre sens » limitée aux
   valeurs relues dans le contexte, faux conflit sur les rôles) : en plus, le bouton « Enregistrer » des écrans de charge
   `src/renderer/features/finance/WorkloadTab.tsx` et `src/renderer/features/portfolio/WorkloadPanel.tsx` (E, F et U
-  clos ou repris par COORD pour ce seul point) ;
+  clos ou repris par COORD pour ce seul point) ; **intégré le 2026-10-17** après quatre tours de relecture (approuvé au
+  quatrième) ; reste ouvert, sans responsable désigné : défauts du mécanisme générique figés en `it.fails` (réunions A2
+  et A3 sans `changes`, `baselines.capture` A5, rôles de projet A6 et RV1 dans `core/phases.ts`), clés `op-keys:<op>`
+  jamais purgées au point, unité explicite fournie par l'API refusée sans conflit au rejeu du point, guide (conflits de
+  capacité) à écrire ;
 - `acces-resume-projet` (**sécurité**, UC36.comptes-droits et UC-08, IDENTITE et K clos, repris par COORD ; constat de la
   relecture de la fiche `uc08-visibilite`, sonde relancée) : `projects.list` rend au lecteur partiel la description, la
   fiche et les comptes d'un projet, y compris d'un projet où il ne lit aucun objet — `src/backend/modules/access/service.ts`
