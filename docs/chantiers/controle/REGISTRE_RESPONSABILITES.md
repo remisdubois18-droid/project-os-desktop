@@ -376,7 +376,10 @@ par la coordination : aucune branche non intégrée ne déclare ces fonctions (f
   `tests/integration/sync-replication.test.ts` ; second tour repris après relecture (sens de la capacité changé par une
   migration concurrente, divergence impossible à corriger par une nouvelle saisie) : `setCapacity` et son événement dans
   `src/backend/modules/{finance,portfolio}/service.ts`, ajout facultatif seulement aux contrats
-  `src/core/contracts/api/{finance,portfolio}.ts` ;
+  `src/core/contracts/api/{finance,portfolio}.ts` ; troisième tour après relecture (règle « autre sens » limitée aux
+  valeurs relues dans le contexte, faux conflit sur les rôles) : en plus, le bouton « Enregistrer » des écrans de charge
+  `src/renderer/features/finance/WorkloadTab.tsx` et `src/renderer/features/portfolio/WorkloadPanel.tsx` (E, F et U
+  clos ou repris par COORD pour ce seul point) ;
 - `acces-resume-projet` (**sécurité**, UC36.comptes-droits et UC-08, IDENTITE et K clos, repris par COORD ; constat de la
   relecture de la fiche `uc08-visibilite`, sonde relancée) : `projects.list` rend au lecteur partiel la description, la
   fiche et les comptes d'un projet, y compris d'un projet où il ne lit aucun objet — `src/backend/modules/access/service.ts`
