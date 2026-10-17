@@ -137,3 +137,55 @@ un blocage FIFO lors du remplacement concurrent d’un fichier ordinaire.
 Un enfant sans ce drapeau établit le témoin de blocage, puis le vrai helper
 refuse rapidement le FIFO avec UNSUPPORTED. Fichiers ordinaires, symlinks
 par défaut Access et contrôles mtime restent inchangés.
+
+16 octobre 2026 — Chantier `preuve-odb` (FMT ODB, repris par COORD ; inscrit le même
+jour au registre, liste « Chantiers parallèles lancés le 2026-10-16 au soir »,
+`0d2adca4`, sans ligne propre dans les tableaux de fonctions) : préparer le composant
+d’essai pour lever le seul échec Linux de `formats-matrix`, la marque réelle
+`formats:odb:import`. **Non réalisable dans la session cloud**. L’hôte est un
+Ubuntu 24.04.4, hors du profil qualifié Debian 13. `deb.debian.org`, `snapshot.debian.org` et
+`security.debian.org` sont refusés par la politique réseau (CONNECT 403). Aucun
+runtime n’est préparé sur la machine, où manquent 48 des 162 emplacements que le
+harnais prend sur l’hôte.
+
+Bubblewrap 0.9.0 crée bien, dans cette session, les espaces de noms du profil
+(témoin réussi). La phrase du 13 octobre ci-dessus (« sandbox cloud remappé ») vise
+un autre environnement, celui des branches `codex/…`.
+
+Rien n’a été téléchargé ni installé. Aucun script de préparation n’est livré, faute
+de pouvoir épingler puis exécuter les paquets. Produit, harnais, essais et
+`formats-matrix` sont inchangés. Rejoué ici : `tests/unit/formats-matrix.test.ts`
+1 échec, 16 réussis, seule marque manquante `formats:odb:import` ;
+`tests/integration/imports-odb.test.ts` ignoré en entier.
+
+La nature exacte du composant (6 emplacements synthétiques, 35 du dossier désigné,
+162 de l’hôte), l’absence d’empreinte de référence, les licences, le coût et les
+voies possibles sont décrits dans `docs/formats/ODB.md`, « Composant d’essai ». Le
+dossier `cache/odb-prototype/product-runtime` d’octobre n’est pas reproductible depuis
+le dépôt : seules les versions de Base, du pilote HSQLDB et de Firebird y sont
+consignées (ci-dessus), avec la seule famille de Python et de Java.
+
+17 octobre 2026 — Suites de la relecture de `preuve-odb` (documentation seule) :
+
+- Bubblewrap `0.12.0`, exigé par le produit, ne vient pour Debian 13 que de l’archive
+  `debian-security` : version `0.12.0-1~deb13u1`, avis DSA-6472-1. Cette information
+  vient d’une recherche web qui résume les pages du Debian security tracker ;
+  l’archive elle-même n’a pas été vérifiée, son accès étant refusé.
+- La voie « session cloud + racine complète » ne donnerait pas l’essai Electron réel.
+- Le témoin des espaces de noms réussit aussi sous un compte non privilégié
+  (uid 65534).
+- Sur cet hôte, le produit répond lui-même `PLATFORM_UNSUPPORTED` (contrôle de
+  `/etc/os-release`), constaté en exécution.
+- `formats-matrix`, rejoué sur `c1ceb05e`, donne le même résultat : 1 échec,
+  16 réussis.
+
+Restent à décider (COORD/propriétaire) :
+
+- la machine de preuve Linux : poste Debian 13, ou tâche hébergée en conteneur
+  Debian 13 ;
+- les dates snapshot des archives `debian` et `debian-security`, et la liste
+  épinglée des paquets ;
+- l’exigence de la preuve sur un Linux x64 sans runtime. Trois options sont
+  présentées : A strict, B comme Access avec une variable d’exigence, C machine
+  dédiée. La recommandation est B pour la règle et C pour la preuve, sans rien
+  changer à l’essai à ce stade (`ODB.md`, « Exigence de la preuve sur Linux x64 »).
