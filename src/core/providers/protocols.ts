@@ -87,16 +87,32 @@ export interface ModelInfo {
 export const ASSISTANT_ERROR_KINDS = ['auth', 'rate_limit', 'not_found', 'bad_request', 'server', 'invalid_response', 'network', 'timeout', 'too_large', 'redirect'] as const;
 export type AssistantErrorKind = (typeof ASSISTANT_ERROR_KINDS)[number];
 
-/** Erreur d'un fournisseur, classée ; `message` est lisible et ne contient jamais de secret. */
+/**
+ * Erreur d'un fournisseur, classée ; `message` est lisible et ne contient jamais de secret.
+ *
+ * Deux textes (chantier `fuites-message-fournisseur`, sonde P10) : `message` est rendu au seul appelant, sur le moment,
+ * dans la réponse de l'appel ; il peut contenir le message du fournisseur, qui recopie parfois une partie de la requête.
+ * `kept` est le **seul** texte gardé dans une trace, un historique ou un journal : il ne contient aucun texte rendu par
+ * le fournisseur. Sans texte du fournisseur, les deux sont égaux (messages fixes de Project OS).
+ */
 export class AssistantError extends Error {
+  /** Texte gardé (trace, historique, journal) : jamais un texte rendu par le fournisseur. */
+  readonly kept: string;
   constructor(
     readonly kind: AssistantErrorKind,
     message: string,
     readonly status: number | null = null,
+    kept?: string,
   ) {
     super(message);
     this.name = 'AssistantError';
+    this.kept = kept ?? message;
   }
+}
+
+/** Même erreur complétée d'une note de Project OS (sans texte du fournisseur), sur ses deux textes. */
+export function withAssistantNote(e: AssistantError, note: string): AssistantError {
+  return new AssistantError(e.kind, `${e.message}${note}`, e.status, `${e.kept}${note}`);
 }
 
 const trimSlash = (s: string) => s.replace(/\/+$/, '');
@@ -188,24 +204,80 @@ export function redactHeaders(headers: Record<string, string>): Record<string, s
   return Object.fromEntries(Object.entries(headers).map(([k, v]) => [k, secret.has(k.toLowerCase()) ? '••••' : v]));
 }
 
-/** Erreur HTTP d'un fournisseur → erreur classée, avec le message du fournisseur s'il est lisible (tronqué). */
+/**
+ * Codes d'erreur documentés par les fournisseurs (OpenAI et compatibles : `error.code` ; Anthropic : `error.type` ;
+ * Gemini : `error.status` et `error.details[].reason` ; Azure OpenAI : `error.code`), relevé non exhaustif, et le motif
+ * fixe en français gardé à leur place. Liste fermée : un code absent n'est simplement pas repris (le message fixe du
+ * statut HTTP reste seul).
+ */
+const KNOWN_PROVIDER_CODES: Readonly<Record<string, string>> = {
+  invalid_api_key: 'clé refusée',
+  insufficient_quota: 'quota ou crédit épuisé',
+  rate_limit_exceeded: 'trop de requêtes',
+  model_not_found: 'modèle introuvable',
+  context_length_exceeded: 'texte trop long pour le modèle',
+  authentication_error: 'clé refusée',
+  permission_error: 'droit refusé pour cette clé',
+  not_found_error: 'modèle ou ressource introuvable',
+  rate_limit_error: 'trop de requêtes',
+  overloaded_error: 'fournisseur surchargé',
+  billing_error: 'quota ou crédit épuisé',
+  request_too_large: 'requête trop volumineuse',
+  UNAUTHENTICATED: 'clé refusée',
+  PERMISSION_DENIED: 'droit refusé pour cette clé',
+  API_KEY_INVALID: 'clé refusée',
+  RESOURCE_EXHAUSTED: 'quota ou limite atteints',
+  NOT_FOUND: 'modèle ou ressource introuvable',
+  DeploymentNotFound: 'déploiement introuvable',
+};
+
+/** Motif fixe du premier code connu du corps, comparé par égalité exacte ; `null` sinon. Aucun texte du serveur. */
+function knownReason(j: unknown): string | null {
+  const o = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+  const err = o(o(j).error);
+  const details = Array.isArray(err.details) ? err.details.map((d) => o(d).reason) : [];
+  for (const c of [...details, err.code, err.type, err.status]) {
+    if (typeof c === 'string' && Object.hasOwn(KNOWN_PROVIDER_CODES, c)) return KNOWN_PROVIDER_CODES[c]!;
+  }
+  return null;
+}
+
+/**
+ * Erreur HTTP d'un fournisseur → erreur classée (chantier `fuites-message-fournisseur`, sonde P10).
+ *
+ * - `message` (rendu au seul appelant, sur le moment) : message fixe, complété du message du fournisseur s'il est
+ *   lisible (tronqué à 300 caractères) ;
+ * - `kept` (seul texte gardé : trace, historique, journal) : message fixe en français qui porte le statut HTTP et la
+ *   nature de l'erreur (gardée aussi à part : `kind`, colonne `error_kind`), motif fixe d'un code connu
+ *   (`KNOWN_PROVIDER_CODES`) et, s'il y avait un message du fournisseur, la mention qu'il n'est pas conservé.
+ *
+ * Option retenue, la plus prudente : **aucun texte du serveur n'est gardé**, même s'il ne semble pas recouper le texte
+ * envoyé. Un contrôle de recoupement serait incertain (fragments courts, casse, codage JSON, traduction ou reformulation
+ * par le serveur) ; seule une valeur exactement égale à un code de la liste fermée passe, remplacée par un motif fixe
+ * de Project OS — le code lui-même n'est pas recopié.
+ */
 export function httpError(status: number, bodyText: string): AssistantError {
   let detail = '';
+  let reason: string | null = null;
   try {
     const j = JSON.parse(bodyText) as { error?: { message?: unknown } | string; message?: unknown };
     const m = typeof j.error === 'string' ? j.error : typeof j.error?.message === 'string' ? j.error.message : typeof j.message === 'string' ? j.message : '';
     detail = m.slice(0, 300);
+    reason = knownReason(j);
   } catch {
     /* corps non JSON */
   }
-  const suffix = detail ? ` Message du fournisseur : « ${detail} ».` : '';
-  if (status === 401 || status === 403) return new AssistantError('auth', `Accès refusé par le fournisseur (${status}) : vérifiez la clé enregistrée.${suffix}`, status);
-  if (status === 404) return new AssistantError('not_found', `Point d’accès ou modèle introuvable (404) : vérifiez l’adresse et le modèle.${suffix}`, status);
-  if (status === 429) return new AssistantError('rate_limit', `Limite d’utilisation atteinte (429) : réessayez plus tard ou vérifiez votre offre auprès du fournisseur.${suffix}`, status);
-  if (status === 413) return new AssistantError('too_large', `Requête trop volumineuse pour le fournisseur (413) : réduisez le texte envoyé.${suffix}`, status);
-  if (status >= 500) return new AssistantError('server', `Le fournisseur a rencontré une erreur (${status}) : réessayez plus tard.${suffix}`, status);
+  const motive = reason ? ` Motif indiqué par le fournisseur : ${reason}.` : '';
+  const shown = detail ? ` Message du fournisseur (montré à l’envoi seulement, non conservé) : « ${detail} ».` : '';
+  const notKept = detail ? ' Message du fournisseur non conservé (il peut reprendre le texte envoyé).' : '';
+  const make = (kind: AssistantErrorKind, fixed: string) => new AssistantError(kind, `${fixed}${motive}${shown}`, status, `${fixed}${motive}${notKept}`);
+  if (status === 401 || status === 403) return make('auth', `Accès refusé par le fournisseur (${status}) : vérifiez la clé enregistrée.`);
+  if (status === 404) return make('not_found', 'Point d’accès ou modèle introuvable (404) : vérifiez l’adresse et le modèle.');
+  if (status === 429) return make('rate_limit', 'Limite d’utilisation atteinte (429) : réessayez plus tard ou vérifiez votre offre auprès du fournisseur.');
+  if (status === 413) return make('too_large', 'Requête trop volumineuse pour le fournisseur (413) : réduisez le texte envoyé.');
+  if (status >= 500) return make('server', `Le fournisseur a rencontré une erreur (${status}) : réessayez plus tard.`);
   if (status >= 300 && status < 400) return new AssistantError('redirect', `Le fournisseur a répondu par une redirection (${status}), qui n’est jamais suivie automatiquement : vérifiez l’adresse.`, status);
-  return new AssistantError('bad_request', `Requête refusée par le fournisseur (${status}).${suffix}`, status);
+  return make('bad_request', `Requête refusée par le fournisseur (${status}).`);
 }
 
 function parseJson(bodyText: string): Record<string, unknown> {

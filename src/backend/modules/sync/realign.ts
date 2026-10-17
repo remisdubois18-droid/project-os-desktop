@@ -22,25 +22,65 @@
  * - tranche T1 de `sync-documents` (R-48 b) : dès sa restauration, la copie servie perd les dossiers propres au poste
  *   et, dans les dossiers de fichiers d'objets (`objectFileDirs`), les entrées qu'aucune ligne présente ne désigne
  *   (défense en profondeur face à un point plus ancien, qui servirait les fichiers d'un projet non lu ou ceux d'un autre
- *   poste) ; l'audit de portée couvre ensuite ces dossiers — une entrée restée sans ligne refuse l'échange.
+ *   poste) ; l'audit de portée couvre ensuite ces dossiers — une entrée restée sans ligne refuse l'échange ;
+ * - tranche T1b de `sync-documents` (R-48, sécurité) : un contenu du magasin (`files/.contents`) n'est reporté que s'il
+ *   est désigné par une ligne de la copie servie, par une ligne de la copie d'origine d'un projet gardé, ou par la
+ *   référence de fichier d'une écriture de ce poste encore à envoyer dont le projet n'est pas perdu ; tout autre contenu
+ *   désigné n'est pas reporté et il est **compté au bilan** (travail de ce poste non accepté par le point à part : son
+ *   sort définitif est la décision D-SD-9 du propriétaire, non tranchée ici) ;
+ * - sauvegardes automatiques du poste (`AUTO_BACKUP_DIR`, `files/backup/auto/`), exclues de toute archive donc jamais
+ *   servies : reportées entières, dossiers temporaires d'une sauvegarde interrompue compris, dates gardées, par liens durs
+ *   (même volume : aucune place ni durée de copie), copie à défaut (R-14 « aucune purge automatique », D-18 ; limite
+ *   Q-16 « les sauvegardes et exports déjà faits gardent les données »).
+ *
+ * « Perdu » (projet servi par le point et absent de la copie servie) : projet de `served_scope`, projet créé par une
+ * écriture acceptée, et tout projet de la copie d'origine absent de la copie servie qu'aucune écriture non acceptée de ce
+ * poste n'a créé — dont un projet arrivé par tirage après la jonction (relecture du tour 1).
+ *
+ * Emplacements du dossier de l'espace hors base, au réalignement (audit du chantier `realign-magasin-sauvegardes`) :
+ * - reportés depuis la copie d'origine : dossiers propres au poste (`stationFileDirs` : `recordings`, `connectors`,
+ *   `.copies` ; entrées dont le projet **résolu** est perdu écartées — une entrée non résolue est reportée, comme
+ *   `files/.copies/meeting-<id>/` et un enregistrement sans ligne : les copies suivent leur propre protocole, retrait au
+ *   tirage, pas le projet), contenus du magasin (règle T1b ci-dessus), sauvegardes
+ *   automatiques (`AUTO_BACKUP_DIR`) ;
+ * - pris de la copie servie (le point fait foi) : manifeste de l'espace (le même), base, dossiers de fichiers d'objets
+ *   (`objectFileDirs` : `documents`, `imports`, `meetings`) et tout autre fichier de `files/` servi par le point ;
+ * - retirés, raison écrite : `.project-os-acl` (Windows : marqueur du durcissement NTFS, lié au chemin et au compte —
+ *   absent, le dossier échangé est redurci à sa réouverture ; reporté, il ferait sauter ce durcissement),
+ *   `.project-os.lock` (espace fermé pendant l'échange, verrou repris à la réouverture), éléments du magasin qui ne sont
+ *   pas une empreinte (temporaires d'une écriture interrompue, retirés à l'ouverture de toute façon), sauvegardes
+ *   automatiques servies par un point (celles d'un autre poste : jamais montrées comme celles-ci) ;
+ * - perdus, hors de ce chantier, **dits au bilan** (« jamais perdu sans le dire », relecture du tour 1, sondes S2 et S4 ;
+ *   à inscrire au registre par la coordination) : effet d'une écriture de ce poste jamais acceptée par le point et non
+ *   réappliquée qui avait créé un objet — document ou import fait sur ce poste en équipe (écriture « chemin local »,
+ *   jamais transmise : fiche `sync-documents`, T3) — (`localWritesLost`) ; fichier de `files/` hors des emplacements
+ *   déclarés que le point ne sert pas — extension installée sur ce poste (`files/extensions/` ; registre ni répliqué ni
+ *   propre au poste, déclaration du module des extensions), fichier déposé à la main — (`unservedFilesLost`) ;
+ * - perdus, hors de ce chantier, **non dits** (limites écrites) : effet d'une écriture jamais acceptée qui ne fait que
+ *   modifier (nouvelle version importée sur ce poste, par exemple), copie de travail modifiée non enregistrée d'un document
+ *   d'un projet gardé (T2), lignes du registre des extensions installées sur ce poste (le fichier, lui, est dit).
  *
  * L'échange est fait par renommages sur le même volume : copie courante mise de côté, préparation renommée
  * à sa place, ancienne copie supprimée entière. `sync_authority_log` et `sync_entity_scope`, données du
  * point seulement, ne sont jamais reportées.
  */
-import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
+import { AUTO_BACKUP_DIR } from '../../../core/backup/format';
+import { fileRefsOf } from '../../../core/contracts/capture';
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
 import { migrate } from '../../db/migrations';
 import { quoteIdent, SqliteDb, type Db } from '../../db/sqlite';
-import { MANIFEST_FILE, workspacePaths } from '../../workspace/layout';
+import { TEMP_SUFFIX } from '../../util/files';
+import { CONTENTS_DIR_NAME, MANIFEST_FILE, resolvedFilesSegment, workspacePaths } from '../../workspace/layout';
 import type { BackendModule, ModuleContext, TableScope } from '../types';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { SyncService } from './service';
 import {
   designatedContents,
+  designatedContentsOfProjects,
   isStationHistory,
   objectFileOwners,
   objectFileStrays,
@@ -117,13 +157,50 @@ export interface RealignReport {
   contentCopiesDropped: number;
   /** Lignes propres au poste retirées comme dépendantes orphelines (clé étrangère). */
   fkDropped: number;
-  /** Contenus du magasin portés depuis l'ancienne copie (désignés par une ligne `managedFiles` locale). */
+  /**
+   * Contenus du magasin portés depuis l'ancienne copie (tranche T1b de `sync-documents`) : désignés par une ligne
+   * `managedFiles` de la copie servie, par une ligne de la copie d'origine d'un projet gardé, ou par la référence de
+   * fichier d'une écriture de ce poste encore à envoyer dont le projet n'est pas perdu — et absents de la copie servie.
+   */
   contentsCarried: number;
+  /**
+   * Contenus du magasin de la copie d'origine **non reportés** (T1b) : désignés par une ligne `managedFiles` de la copie
+   * d'origine ou par la référence de fichier d'une écriture de ce poste non acceptée par le point, sans entrer dans la
+   * règle ci-dessus (projet perdu, ou portée non prouvée : ligne sans projet, table sans colonne de projet). Un contenu
+   * que rien ne désigne (orphelin) n'est ni reporté ni compté, comme avant.
+   */
+  contentsDropped: number;
+  /**
+   * Parmi `contentsDropped` : contenus désignés par une écriture de ce poste non acceptée par le point (en attente, ou
+   * gardée au journal « hors de votre portée »). Comportement provisoire : non reportés et comptés ; leur sort définitif
+   * (garde dans un dossier de récupération, effacement dit, export proposé) est la décision D-SD-9 du propriétaire.
+   */
+  contentsUnsentDropped: number;
+  /**
+   * Éléments de premier niveau des sauvegardes automatiques du poste (`AUTO_BACKUP_DIR` : archives et dossiers
+   * temporaires d'une sauvegarde interrompue) reportés depuis la copie d'origine (R-14, limite Q-16).
+   */
+  autoBackupsCarried: number;
   /**
    * Éléments retirés de la copie servie avant le report (T1 de `sync-documents`) : dossiers propres au poste servis et
    * entrées des dossiers de fichiers d'objets sans ligne présente — 0 face à un point à jour, qui ne les sert pas.
    */
   servedFilesDropped: number;
+  /**
+   * Écritures de ce poste jamais acceptées par le point et non réappliquées (ni en attente, ni « hors de votre portée »,
+   * dites à part) dont un objet créé, présent dans la copie d'origine, est absent de la copie préparée : leur effet n'est
+   * plus dans la copie, la ligne du journal reste (document ou import fait sur ce poste en équipe, écriture « chemin
+   * local » : fiche `sync-documents`, T3). Perte antérieure à ce chantier, **dite** au bilan (« jamais perdu sans le
+   * dire ») ; son sort est hors de ce chantier. Une écriture qui ne fait que modifier n'est pas relevée (limite écrite).
+   */
+  localWritesLost: number;
+  /**
+   * Fichiers de `files/` de la copie d'origine hors des emplacements déclarés (magasin, dossiers propres au poste, dossiers
+   * de fichiers d'objets, sauvegardes automatiques) absents de la copie préparée : ni servis par le point ni déclarés
+   * propres au poste — extension installée sur ce poste (`files/extensions/`, registre ni répliqué ni propre au poste),
+   * fichier déposé à la main. Non reportés (portée inconnue), **dits** au bilan ; leur sort est hors de ce chantier.
+   */
+  unservedFilesLost: number;
 }
 
 interface OpRowLike {
@@ -228,6 +305,19 @@ function opOutOfScope(
   pointServed: ReadonlySet<string>,
   accountId: string,
 ): boolean {
+  let lost = 0;
+  for (const id of opCandidateIds(op)) {
+    if (candidateEvidence(db, lookup, id, kept, pointServed, accountId) !== 'lost') return false;
+    lost += 1;
+  }
+  return lost > 0;
+}
+
+/**
+ * Objets désignés par une opération (`createdIds`, `baseRevs`, paramètres textuels de premier niveau et d'un niveau
+ * d'objet) — mêmes sources que le journal du point et que `service.opCandidateIds`.
+ */
+function opCandidateIds(op: OpRowLike): Set<string> {
   const candidates = new Set<string>();
   try {
     for (const id of JSON.parse(op.created_ids) as unknown[]) if (typeof id === 'string') candidates.add(id);
@@ -253,12 +343,105 @@ function opOutOfScope(
   } catch {
     /* idem */
   }
-  let lost = 0;
-  for (const id of candidates) {
-    if (candidateEvidence(db, lookup, id, kept, pointServed, accountId) !== 'lost') return false;
-    lost += 1;
+  return candidates;
+}
+
+/**
+ * Projet de l'écriture d'un contenu perdu (T1b, règle (c) du report du magasin) : vrai si au moins un objet désigné par
+ * l'opération est d'une portée perdue et qu'**aucun** n'est d'une portée gardée, jamais servie ou non résolue. Un
+ * identifiant qui ne désigne aucune ligne (empreinte ou nom de fichier d'une référence, texte libre) ne prouve rien ni
+ * dans un sens ni dans l'autre — même lecture que la garde d'envoi (`service.opBearsOnlyOnAbsent`). Sans aucune preuve :
+ * faux (jamais un retrait non prouvé du travail de la personne ; le point reste l'autorité au dépôt).
+ */
+function opBearsOnLostProject(
+  db: Db,
+  lookup: Map<string, { scope: TableScope; key: string }>,
+  op: OpRowLike,
+  kept: ReadonlySet<string>,
+  pointServed: ReadonlySet<string>,
+  accountId: string,
+): boolean {
+  let lost = false;
+  for (const id of opCandidateIds(op)) {
+    const e = candidateEvidence(db, lookup, id, kept, pointServed, accountId);
+    if (e === 'kept' || e === 'unknown') return false;
+    if (e === 'lost') lost = true;
   }
-  return lost > 0;
+  return lost;
+}
+
+/** Identifiants créés par une opération (`created_ids`) ; colonne illisible : aucun. */
+function createdIdsOf(raw: unknown): string[] {
+  try {
+    const v = typeof raw === 'string' ? (JSON.parse(raw) as unknown) : null;
+    return Array.isArray(v) ? v.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Objet présent dans une base : une ligne d'une table à portée déclarée le porte en clé (`scopedLookup`). */
+function objectPresent(db: Db, lookup: Map<string, { scope: TableScope; key: string }>, id: string): boolean {
+  for (const [table, { key }] of lookup) if (db.get<{ x: number }>(`SELECT 1 AS x FROM ${quoteIdent(table)} WHERE ${quoteIdent(key)} = ? LIMIT 1`, id)) return true;
+  return false;
+}
+
+/**
+ * Écritures non réappliquées dont l'effet se perd (`report.localWritesLost`) : un objet qu'elle a créé est présent dans
+ * la copie d'origine et absent de la copie préparée — un objet créé puis retiré à la main avant le réalignement n'est pas
+ * compté (il n'était déjà plus là).
+ */
+function countLostCreations(oldDb: Db, prepDb: Db, oldLookup: Map<string, { scope: TableScope; key: string }>, prepLookup: Map<string, { scope: TableScope; key: string }>, creations: readonly string[][]): number {
+  let lost = 0;
+  for (const ids of creations) if (ids.some((id) => objectPresent(oldDb, oldLookup, id) && !objectPresent(prepDb, prepLookup, id))) lost += 1;
+  return lost;
+}
+
+/**
+ * Fichiers de `files/` hors des emplacements déclarés absents de la copie préparée (`report.unservedFilesLost`) :
+ * premier niveau autre que le magasin, les dossiers propres au poste (`stationFileDirs`) et les dossiers de fichiers
+ * d'objets (`objectFileDirs`, pris de la copie servie : le travail local qui s'y perd est compté par écriture), hors
+ * sauvegardes automatiques (reportées) et temporaires d'une écriture interrompue (`TEMP_SUFFIX`). Noms comparés comme
+ * le fait le système de fichiers le plus large (`resolvedFilesSegment`). Compte au mieux : un dossier illisible de la
+ * copie d'origine est passé, jamais une cause de refus du réalignement.
+ */
+function countUnservedFiles(oldFiles: string, prepFiles: string, declaredTop: readonly string[]): number {
+  if (!existsSync(oldFiles)) return 0;
+  const declared = new Set([CONTENTS_DIR_NAME, ...declaredTop].map(resolvedFilesSegment));
+  const auto = AUTO_BACKUP_DIR.split('/').slice(1).map(resolvedFilesSegment);
+  let lost = 0;
+  const walk = (rel: readonly string[]): void => {
+    let names: string[];
+    try {
+      names = readdirSync(join(oldFiles, ...rel));
+    } catch {
+      return;
+    }
+    for (const name of names) {
+      const sub = [...rel, name];
+      if (rel.length === 0 && declared.has(resolvedFilesSegment(name))) continue;
+      if (sub.length === auto.length && sub.every((s, i) => resolvedFilesSegment(s) === auto[i])) continue;
+      const st = lstatSync(join(oldFiles, ...sub), { throwIfNoEntry: false });
+      if (!st) continue;
+      if (st.isDirectory()) {
+        walk(sub);
+        continue;
+      }
+      if (name.endsWith(TEMP_SUFFIX)) continue;
+      if (!lstatSync(join(prepFiles, ...sub), { throwIfNoEntry: false })) lost += 1;
+    }
+  };
+  walk([]);
+  return lost;
+}
+
+/** Empreintes des références de fichier (`fileRef`, `fileRefs`, premier niveau) des paramètres d'une opération. */
+function opFileRefs(params: unknown): string[] {
+  try {
+    return fileRefsOf(typeof params === 'string' ? JSON.parse(params) : null).map((r) => r.sha256);
+  } catch {
+    return []; // paramètres illisibles : aucune référence prouvée
+  }
 }
 
 /**
@@ -315,6 +498,182 @@ function stationFileOwner(oldDb: Db, prepDb: Db, prepPresent: ReadonlySet<string
     if (m) return m.project_id;
   }
   return null;
+}
+
+/**
+ * Copie de fichier décidée par le report (exécutée après la transaction) : `file` un fichier, `tree` une entrée copiée
+ * entière (dossier propre au poste), `linked-tree` une entrée reportée entière par liens durs, copie dates gardées à
+ * défaut (sauvegardes automatiques, `carryLinkedTree`).
+ */
+interface FileCopy {
+  kind: 'file' | 'tree' | 'linked-tree';
+  from: string;
+  to: string;
+}
+
+/**
+ * Report d'un élément des sauvegardes automatiques (relecture du tour 1 de `realign-magasin-sauvegardes` : coût disque et
+ * durée — chaque archive est l'espace entier, elles s'accumulent par R-14, et un poste à copie est réaligné à chaque
+ * synchronisation tant que le constat CS-1 a n'est pas intégré). **Lien dur** fichier par fichier : la copie préparée est
+ * voisine de l'espace (`preparationDirOf`), sur le même volume — aucune place de plus, rien de recopié, contenu, dates et
+ * droits identiques par construction (même fichier). La copie d'origine n'est pas modifiée : un nom de plus pour le même
+ * fichier, qui reste à sa place si l'échange échoue ; le retrait de l'ancienne copie n'ôte que son nom. Lien refusé
+ * (volume sans liens durs — FAT, exFAT, certains partages —, nombre de liens au maximum, droits) : copie, dates gardées,
+ * comme au tour 1. Liens symboliques et autres éléments : copiés tels quels (`cpSync`). Windows, non exécuté : l'attribut
+ * « lecture seule » est celui du fichier, commun à ses deux noms — le retrait de l'ancienne copie (libuv l'ôte avant
+ * d'effacer un nom) peut l'ôter aussi de la sauvegarde gardée ; le contenu ne change pas.
+ */
+function carryLinkedTree(from: string, to: string): void {
+  const st = lstatSync(from);
+  if (st.isDirectory()) {
+    mkdirSync(to, { recursive: true });
+    for (const name of readdirSync(from)) carryLinkedTree(join(from, name), join(to, name));
+    return;
+  }
+  if (st.isFile()) {
+    try {
+      linkSync(from, to);
+      return;
+    } catch {
+      /* lien refusé : copie, dates gardées */
+    }
+  }
+  cpSync(from, to, { recursive: true, preserveTimestamps: true });
+}
+
+/**
+ * Dossiers propres au poste : entrées de premier niveau des dossiers déclarés — écartées quand leur projet résolu est
+ * perdu (§B.3) ; non résolue : conservée (jamais un retrait non prouvé). Comptes portés dans `report.stationFiles`.
+ */
+function planStationFiles(
+  oldDb: SqliteDb,
+  prepDb: SqliteDb,
+  oldPresent: ReadonlySet<string>,
+  prepPresent: ReadonlySet<string>,
+  modules: readonly BackendModule[],
+  station: { tables: readonly string[]; fileDirs: readonly string[] },
+  oldFiles: string,
+  prepFiles: string,
+  kept: ReadonlySet<string>,
+  report: RealignReport,
+): FileCopy[] {
+  const out: FileCopy[] = [];
+  const filePathTables = station.tables.filter((t) => {
+    if (!IDENT.test(t) || !oldPresent.has(t)) return false;
+    const cols = columnsOf(oldDb, t);
+    return !!cols?.has('project_id') && cols.has('file_path');
+  });
+  const idTablesByDir = stationDirIdTables(oldDb, oldPresent, modules);
+  for (const d of station.fileDirs) {
+    const src = join(oldFiles, d);
+    if (!existsSync(src)) continue;
+    const idTables = idTablesByDir.get(d) ?? [];
+    for (const name of readdirSync(src)) {
+      const owner = stationFileOwner(oldDb, prepDb, prepPresent, filePathTables, idTables, d, name);
+      if (owner !== null && !kept.has(owner)) {
+        report.stationFiles.dropped += 1;
+        continue;
+      }
+      out.push({ kind: 'tree', from: join(src, name), to: join(prepFiles, d, name) });
+      report.stationFiles.copied += 1;
+    }
+  }
+  return out;
+}
+
+/**
+ * Magasin des contenus (tranche T1b de `sync-documents`, R-48 ; règle de la fiche §2.8). Un contenu de la copie
+ * d'origine (fichier dont le nom est une empreinte) n'est reporté que s'il est désigné :
+ * - (a) par une ligne `managedFiles` de la copie servie (remise au compte : auditée au point 10) ;
+ * - (b) par une ligne de la copie d'origine dont le projet est gardé (`projectColumn`) — écriture en attente dont la
+ *   ligne revient par la réapplication ; une ligne sans projet, ou d'une table sans colonne de projet, ne passe que
+ *   par (a) (option prudente, notée) ;
+ * - (c) par la référence de fichier d'une écriture de ce poste encore à envoyer dont le projet n'est pas perdu
+ *   (`toSendRefs`) : son contenu doit pouvoir être déposé au point.
+ * Un même contenu désigné aussi par une ligne d'un projet perdu reste. Tout autre contenu désigné (ligne de la copie
+ * d'origine, ou écriture non acceptée par le point) n'est pas reporté : compté (`contentsDropped`), à part pour une
+ * écriture non acceptée (`contentsUnsentDropped`, D-SD-9). Un contenu déjà présent dans la copie servie n'est ni recopié
+ * ni compté ; un contenu que rien ne désigne (orphelin) ni un élément qui n'est pas un fichier empreinte ne sont reportés
+ * ni comptés. La copie d'origine n'est jamais modifiée : elle reste entière tant que l'échange n'a pas eu lieu.
+ */
+function planContents(
+  oldDb: SqliteDb,
+  prepDb: SqliteDb,
+  oldPresent: ReadonlySet<string>,
+  prepPresent: ReadonlySet<string>,
+  modules: readonly BackendModule[],
+  oldContents: string,
+  prepContents: string,
+  kept: ReadonlySet<string>,
+  toSendRefs: ReadonlySet<string>,
+  unacceptedRefs: ReadonlySet<string>,
+  report: RealignReport,
+): FileCopy[] {
+  const out: FileCopy[] = [];
+  if (!existsSync(oldContents)) return out;
+  const carry = new Set<string>([
+    ...designatedContents(prepDb, modules, prepPresent),
+    ...designatedContentsOfProjects(oldDb, modules, oldPresent, (p) => kept.has(p)),
+    ...toSendRefs,
+  ]);
+  const designatedBefore = designatedContents(oldDb, modules, oldPresent);
+  for (const name of readdirSync(oldContents)) {
+    if (!SHA256_NAME.test(name)) continue;
+    const from = join(oldContents, name);
+    if (!lstatSync(from).isFile()) continue;
+    const to = join(prepContents, name);
+    if (existsSync(to)) continue;
+    if (carry.has(name)) {
+      out.push({ kind: 'file', from, to });
+      report.contentsCarried += 1;
+    } else if (designatedBefore.has(name) || unacceptedRefs.has(name)) {
+      report.contentsDropped += 1;
+      if (unacceptedRefs.has(name)) report.contentsUnsentDropped += 1;
+    }
+  }
+  return out;
+}
+
+/**
+ * Sauvegardes automatiques du poste (`AUTO_BACKUP_DIR`, R-14 « aucune purge automatique », D-18 ; limite Q-16 « les
+ * sauvegardes et exports déjà faits gardent les données ») : exclues de toute archive (`isExcludedFromBackup`), elles ne
+ * sont jamais servies par le point et seraient perdues avec la copie d'origine, supprimée après l'échange. Reportées
+ * entières, chaque élément de premier niveau (archives, dossiers temporaires d'une sauvegarde interrompue : leur retrait
+ * reste celui du module de sauvegarde, à l'ouverture), dates gardées ; **liées** (lien dur, même volume) ou copiées à
+ * défaut, jamais déplacées (`carryLinkedTree`) — un échange qui échoue rend la copie d'origine intacte. Une sauvegarde
+ * servie par un point (aucune archive n'en porte) a été retirée de la copie servie avant le report (`realignWorkspace`) :
+ * seules celles de ce poste y sont.
+ */
+function planAutoBackups(oldDirectory: string, prepDirectory: string, report: RealignReport): FileCopy[] {
+  const src = join(oldDirectory, ...AUTO_BACKUP_DIR.split('/'));
+  if (!existsSync(src) || !lstatSync(src).isDirectory()) return [];
+  const dst = join(prepDirectory, ...AUTO_BACKUP_DIR.split('/'));
+  return readdirSync(src).map((name) => {
+    report.autoBackupsCarried += 1;
+    return { kind: 'linked-tree' as const, from: join(src, name), to: join(dst, name) };
+  });
+}
+
+/** Contenus du magasin non reportés, pour la trace et le bilan (T1b) ; `report.contentsDropped` > 0. */
+function contentsDroppedText(report: RealignReport): string {
+  const unsent = report.contentsUnsentDropped ? `, dont ${report.contentsUnsentDropped} d’une écriture de ce poste non acceptée par le point` : '';
+  return `${report.contentsDropped} contenu(s) du magasin non reporté(s) (projet retiré de votre portée, ou portée non prouvée)${unsent}`;
+}
+
+/** Sauvegardes automatiques du poste gardées, pour la trace et le bilan (R-14) ; `report.autoBackupsCarried` > 0. */
+function autoBackupsText(report: RealignReport): string {
+  return `${report.autoBackupsCarried} élément(s) des sauvegardes automatiques du poste gardé(s)`;
+}
+
+/**
+ * Pertes antérieures à ce chantier, dites (« jamais perdu sans le dire ») : écritures de ce poste jamais acceptées dont
+ * l'effet n'est plus dans la copie, fichiers hors des emplacements déclarés non servis. Liste vide s'il n'y en a pas.
+ */
+function lossesTexts(report: RealignReport): string[] {
+  const out: string[] = [];
+  if (report.localWritesLost) out.push(`${report.localWritesLost} écriture(s) de ce poste jamais acceptée(s) par le point dont l’effet n’est plus dans la copie (document ou import fait sur ce poste, par exemple), gardée(s) au journal`);
+  if (report.unservedFilesLost) out.push(`${report.unservedFilesLost} fichier(s) de ce poste hors des emplacements déclarés de « files » absent(s) de l’état du point, non reporté(s) (extension installée sur ce poste, fichier déposé à la main…)`);
+  return out;
 }
 
 /**
@@ -380,8 +739,20 @@ export function reportStationData(opts: {
     contentCopiesDropped: 0,
     fkDropped: 0,
     contentsCarried: 0,
+    contentsDropped: 0,
+    contentsUnsentDropped: 0,
+    autoBackupsCarried: 0,
     servedFilesDropped: opts.servedFilesDropped ?? 0,
+    localWritesLost: 0,
+    unservedFilesLost: 0,
   };
+  // Objets créés par les écritures non acceptées et non réappliquées après ce report (bilan des pertes, point 9 a).
+  const unreappliedCreations: string[][] = [];
+  // Références de fichier des écritures de ce poste (T1b) : encore à envoyer après ce report et dont le projet n'est pas
+  // perdu (règle (c) du report du magasin) ; non acceptées par le point (compte à part du bilan, D-SD-9).
+  const toSendRefs = new Set<string>();
+  const unacceptedRefs = new Set<string>();
+  const filePlan: FileCopy[] = [];
   try {
     if (opts.appVersion !== undefined) report.schemaUpgraded = alignPreparedSchema(oldDb, prepDb, modules, opts.appVersion, now);
     const oldPresent = tablesOf(oldDb);
@@ -396,7 +767,9 @@ export function reportStationData(opts: {
     report.addedProjects = [...kept].filter((p) => !oldProjects.has(p)).sort();
     // « Servi par le point » vu de ce poste : portée de la jonction (`served_scope`), complétée par les objets
     // créés par des opérations dont l'effet est déjà au point (`applied`, `in-point-state` à l'inscription
-    // concordante). Un projet local jamais servi n'est pas « perdu » : ses écritures restent à envoyer.
+    // concordante), et par tout projet de la copie d'origine absent de la copie servie qu'aucune écriture de ce poste
+    // non acceptée par le point n'a créé (voir plus bas). Un projet local jamais servi n'est pas « perdu » : ses
+    // écritures restent à envoyer.
     const pointServed = new Set<string>();
     const stored = oldPresent.has('sync_state') ? stateGet(oldDb, 'served_scope') : null;
     if (stored !== null) {
@@ -407,15 +780,24 @@ export function reportStationData(opts: {
         /* portée stockée illisible : seules les preuves du journal restent */
       }
     }
+    // Objets créés par une écriture de ce poste que le point n'a pas acceptée (en attente, refusée, locale, interrompue) :
+    // un projet ainsi créé n'a jamais été servi.
+    const createdUnaccepted = new Set<string>();
     if (oldPresent.has('sync_ops')) {
-      for (const r of oldDb.all<{ created_ids: string }>(`SELECT created_ids FROM sync_ops WHERE state = 'applied' OR reason = 'in-point-state'`)) {
+      for (const r of oldDb.all<{ created_ids: string; state: string; reason: string | null }>(`SELECT created_ids, state, reason FROM sync_ops`)) {
+        const accepted = r.state === 'applied' || r.reason === 'in-point-state';
         try {
-          for (const id of JSON.parse(r.created_ids) as unknown[]) if (typeof id === 'string') pointServed.add(id);
+          for (const id of JSON.parse(r.created_ids) as unknown[]) if (typeof id === 'string') (accepted ? pointServed : createdUnaccepted).add(id);
         } catch {
           /* ligne illisible : ignorée */
         }
       }
     }
+    // Projet de la copie d'origine absent de la copie servie, qu'aucune écriture non acceptée de ce poste n'a créé : il
+    // vient du point — servi à la jonction, **arrivé par tirage après elle** (absent de `served_scope`, que seuls la
+    // jonction et le réalignement écrivent : relecture du tour 1 de `realign-magasin-sauvegardes`, défaut majeur), ou créé
+    // ici puis accepté — : il est perdu. Même preuve pour le journal (§B.1), les divergences et le magasin (T1b, règle (c)).
+    for (const p of oldProjects) if (!kept.has(p) && !createdUnaccepted.has(p)) pointServed.add(p);
     const lookup = scopedLookup(oldDb, modules);
     // Déclarations de portée contrôlées contre le schéma de la copie servie (lot L0) : incohérence → refus.
     const scopeReport = checkTableScopes(modules, (t) => (prepPresent.has(t) ? [...columnsOf(prepDb, t)!] : null));
@@ -482,6 +864,20 @@ export function reportStationData(opts: {
             }
             insertRow(prepDb, 'sync_ops', opCols, row);
             report.ops.total += 1;
+            // Écriture jamais acceptée par le point et non réappliquée (ni en attente, ni « hors de votre portée », dite à
+            // part) : ses objets créés ne reviennent pas dans la copie servie — relevés pour le bilan (point 9 a).
+            if (row.state !== 'pending' && row.state !== 'applied' && row.reason !== 'in-point-state' && row.reason !== 'out-of-scope') {
+              const created = createdIdsOf(r.created_ids);
+              if (created.length) unreappliedCreations.push(created);
+            }
+            // Contenus désignés par l'écriture (T1b), état **après** ce report : encore à envoyer (en attente, ou locale
+            // renvoyable) et sur un projet qui n'est pas perdu → reportés ; non acceptée par le point (ni `applied`, ni
+            // effet déjà dans l'état du point) → comptés à part s'ils ne sont pas reportés.
+            const refs = opFileRefs(r.params);
+            if (!refs.length) continue;
+            const stillToSend = row.state === 'pending' || (row.state === 'local' && (row.reason === 'old-node' || row.reason === 'not-registered'));
+            if (stillToSend && !opBearsOnLostProject(oldDb, lookup, r as unknown as OpRowLike, kept, pointServed, accountId)) for (const h of refs) toSendRefs.add(h);
+            if (row.state !== 'applied' && row.reason !== 'in-point-state') for (const h of refs) unacceptedRefs.add(h);
           }
         }
         // 4. Réceptions, entités empruntées (EC-56) et file (§B.1), verbatim ; conflits filtrés par projet encore
@@ -622,6 +1018,16 @@ export function reportStationData(opts: {
             report.fkDropped += rids.length;
           }
         }
+        // 9 a. Fichiers hors base (dossiers propres au poste, magasin des contenus, sauvegardes automatiques) : décidés
+        // ici, avant la trace qui en porte les comptes, et copiés après la transaction — lectures seules jusque-là. Un
+        // échec de copie refuse toute la copie préparée (jamais échangée) : les comptes de la trace restent vrais.
+        filePlan.push(...planStationFiles(oldDb, prepDb, oldPresent, prepPresent, modules, station, oldPaths.files, prepPaths.files, kept, report));
+        filePlan.push(...planContents(oldDb, prepDb, oldPresent, prepPresent, modules, oldPaths.contents, prepPaths.contents, kept, toSendRefs, unacceptedRefs, report));
+        filePlan.push(...planAutoBackups(oldDirectory, prepDirectory, report));
+        // Pertes antérieures à ce chantier, dites au bilan (« jamais perdu sans le dire ») : écritures jamais acceptées dont
+        // l'effet n'est plus dans la copie ; fichiers hors des emplacements déclarés que le point ne sert pas.
+        report.localWritesLost = countLostCreations(oldDb, prepDb, lookup, scopedLookup(prepDb, modules), unreappliedCreations);
+        report.unservedFilesLost = countUnservedFiles(oldPaths.files, prepPaths.files, [...station.fileDirs, ...objectDirs.map((d) => d.segments[0]!)]);
         // 9. Trace du réalignement dans la copie (événement propre au poste, `sync.*` : jamais envoyé au point).
         {
           let actor = { id: accountId, name: 'compte du jeton' };
@@ -631,8 +1037,15 @@ export function reportStationData(opts: {
           } catch {
             /* titulaire illisible : le compte du jeton nomme l'événement */
           }
+          // Contenus non reportés (T1b) et sauvegardes du poste gardées (R-14) : dits seulement quand il y en a — la
+          // phrase d'avant reste identique sinon.
+          const contentsText = report.contentsDropped ? ` ; ${contentsDroppedText(report)}` : '';
+          const backupsText = report.autoBackupsCarried ? ` ; ${autoBackupsText(report)}` : '';
+          const lossText = lossesTexts(report)
+            .map((t) => ` ; ${t}`)
+            .join('');
           const data = {
-            summary: `Copie réalignée sur la portée du compte (état du point n°${seq}) : ${report.removedProjects.length} projet(s) retiré(s), ${report.addedProjects.length} ajouté(s) ; ${report.stationEvents.count} ligne(s) d’historique du poste reportée(s) ; ${report.ops.outOfScope} écriture(s) hors de votre portée gardée(s) au journal.`,
+            summary: `Copie réalignée sur la portée du compte (état du point n°${seq}) : ${report.removedProjects.length} projet(s) retiré(s), ${report.addedProjects.length} ajouté(s) ; ${report.stationEvents.count} ligne(s) d’historique du poste reportée(s) ; ${report.ops.outOfScope} écriture(s) hors de votre portée gardée(s) au journal${contentsText}${backupsText}${lossText}.`,
             seq,
             accountId,
             kept: report.keptProjects,
@@ -642,7 +1055,12 @@ export function reportStationData(opts: {
             stationTables: report.stationTables,
             stationFiles: report.stationFiles,
             contentsCarried: report.contentsCarried,
+            contentsDropped: report.contentsDropped,
+            contentsUnsentDropped: report.contentsUnsentDropped,
+            autoBackupsCarried: report.autoBackupsCarried,
             servedFilesDropped: report.servedFilesDropped,
+            localWritesLost: report.localWritesLost,
+            unservedFilesLost: report.unservedFilesLost,
             ops: report.ops,
             conflictsDropped: report.conflictsDropped,
             divergencesDropped: report.divergencesDropped,
@@ -707,42 +1125,12 @@ export function reportStationData(opts: {
     } finally {
       prepDb.exec('PRAGMA foreign_keys = ON');
     }
-    // Fichiers propres au poste (hors transaction) : entrées de premier niveau des dossiers déclarés — écartées
-    // quand leur projet résolu est perdu (§B.3) ; non résolue : conservée (jamais un retrait non prouvé).
-    const filePathTables = station.tables.filter((t) => {
-      if (!IDENT.test(t) || !oldPresent.has(t)) return false;
-      const cols = columnsOf(oldDb, t);
-      return !!cols?.has('project_id') && cols.has('file_path');
-    });
-    const idTablesByDir = stationDirIdTables(oldDb, oldPresent, modules);
-    for (const d of station.fileDirs) {
-      const src = join(oldPaths.files, d);
-      if (!existsSync(src)) continue;
-      const dst = join(prepPaths.files, d);
-      const idTables = idTablesByDir.get(d) ?? [];
-      for (const name of readdirSync(src)) {
-        const owner = stationFileOwner(oldDb, prepDb, prepPresent, filePathTables, idTables, d, name);
-        if (owner !== null && !kept.has(owner)) {
-          report.stationFiles.dropped += 1;
-          continue;
-        }
-        mkdirSync(dst, { recursive: true });
-        cpSync(join(src, name), join(dst, name), { recursive: true });
-        report.stationFiles.copied += 1;
-      }
-    }
-    // Magasin des contenus : les contenus désignés par une ligne `managedFiles` de la copie d'origine et absents
-    // de la copie servie sont portés (écritures encore au journal dont la ligne arrivera par la réapplication).
-    if (existsSync(oldPaths.contents)) {
-      const designated = designatedContents(oldDb, modules, oldPresent);
-      for (const name of readdirSync(oldPaths.contents)) {
-        if (!SHA256_NAME.test(name) || !designated.has(name)) continue;
-        const dst = join(prepPaths.contents, name);
-        if (existsSync(dst)) continue;
-        mkdirSync(prepPaths.contents, { recursive: true });
-        copyFileSync(join(oldPaths.contents, name), dst);
-        report.contentsCarried += 1;
-      }
+    // Fichiers hors base (hors transaction), dans l'ordre du plan : dossiers propres au poste, magasin, sauvegardes.
+    for (const c of filePlan) {
+      mkdirSync(dirname(c.to), { recursive: true });
+      if (c.kind === 'file') copyFileSync(c.from, c.to);
+      else if (c.kind === 'linked-tree') carryLinkedTree(c.from, c.to);
+      else cpSync(c.from, c.to, { recursive: true });
     }
     // Marque de copie complète (L2-g) : posée en dernier, après les fichiers — une copie de préparation qui s'en
     // retrouve sans elle est une interruption en cours de report : jamais promue ni servie (`recoverRealignResidues`).
@@ -905,7 +1293,15 @@ async function realignWorkspaceInner(ctx: ModuleContext, serviceOf: (session: Wo
       // Fichiers qu'un point à jour ne sert pas (point plus ancien : dossiers propres au poste, fichiers d'objets sans
       // ligne présente) : retirés avant tout report — les dossiers propres de ce poste sont ensuite reportés depuis
       // l'ancienne copie ; reprises asynchrones (fichiers en lecture seule compris), copie jamais ouverte avant.
-      const servedFilesDropped = await pruneServedCopyFiles(prep, ctx.app.modules);
+      let servedFilesDropped = await pruneServedCopyFiles(prep, ctx.app.modules);
+      // Sauvegardes automatiques (R-14) : jamais celles d'une copie servie — aucune archive n'en porte ; un point qui en
+      // servirait donnerait celles d'un autre poste, montrées ici comme les siennes. Retirées (reprises asynchrones,
+      // fichiers en lecture seule compris) avant le report de celles de ce poste (`planAutoBackups`).
+      const servedAutoBackups = join(prep, ...AUTO_BACKUP_DIR.split('/'));
+      if (lstatSync(servedAutoBackups, { throwIfNoEntry: false })) {
+        await rmWithRetryAsync(servedAutoBackups);
+        servedFilesDropped += 1;
+      }
       const report = reportStationData({
         oldDirectory: directory,
         prepDirectory: prep,
@@ -992,7 +1388,10 @@ async function realignWorkspaceInner(ctx: ModuleContext, serviceOf: (session: Wo
       return { realigned: false, message: `réalignement refusé : ${err.message}${reopened}`, lastSeq: null };
     }
   } finally {
-    rmSync(tmp, { recursive: true, force: true });
+    // Archive reçue du point, dans un dossier temporaire du système : retirée par `rmWithRetryAsync` (Windows : verrou
+    // passager d'un antivirus sur le fichier tout juste écrit — reprises sans geler le fil), jamais par `rmSync`. Un
+    // échec final est tracé sur la sortie d'erreur (`rmWithRetryAsync`) sans masquer l'issue du réalignement.
+    await rmWithRetryAsync(tmp).catch(() => undefined);
   }
 }
 
@@ -1006,6 +1405,9 @@ function realignMessage(report: RealignReport, reapply: { applied: number; atRet
   if (report.contentCopiesDropped) parts.push(`${report.contentCopiesDropped} copie(s) de contenus partagés retirée(s) (partage disparu)`);
   if (report.stationFiles.dropped) parts.push(`${report.stationFiles.dropped} dossier(s)/fichier(s) de projet perdu non reporté(s)`);
   if (report.servedFilesDropped) parts.push(`${report.servedFilesDropped} dossier(s)/fichier(s) hors de votre portée ou propre(s) à un autre poste retiré(s) de l’état reçu du point`);
+  if (report.contentsDropped) parts.push(contentsDroppedText(report));
+  if (report.autoBackupsCarried) parts.push(autoBackupsText(report));
+  parts.push(...lossesTexts(report));
   if (measure) parts.push(measureText(measure));
   return parts.join(', ');
 }
