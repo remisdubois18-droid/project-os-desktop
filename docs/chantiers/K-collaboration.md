@@ -788,7 +788,11 @@ K-3 à K-5 sont **de la conception seulement**.
   l'attribution l'ait détenue (même ordre que « toutes les capacités » qui couvre les méthodes futures).
 - **Filtrage des résultats** (relance 1, K-4 ; relance 2, R1-K-5, R1-K-6, R1-K-8) : crochet `filterApiResult` :
   `projects.list` garde les projets lisibles (« Lire un projet ») et ceux où le compte détient une lecture de portée
-  plus étroite (type, objet) ; `history.list` garde les événements des projets dont l'historique est lisible et, hors
+  plus étroite (type, objet) ; pour ces derniers, depuis le 2026-10-17 (chantier `acces-resume-projet`, sécurité), seul
+  un **résumé projeté** est rendu — identifiant, nom, méthode, statut, comptes calculés sur les seuls éléments lus ; ni
+  description, ni fiche, ni code, ni auteurs, ni dates — et seulement si le projet contient au moins un élément que le
+  compte lit ; un refus ne nomme que les projets de cette liste, et `access.myPermissions` masque de même le nom d'un
+  projet non listé pour le compte courant ; `history.list` garde les événements des projets dont l'historique est lisible et, hors
   projet, seulement avec une lecture de l'historique sur tout l'espace (une recherche par `entityId` pouvait montrer les
   événements d'autres projets, par exemple les refus, dont l'identifiant d'entité est le nom de la méthode) ;
   `portfolio.targets` garde les objets des projets lisibles. Non filtrés (limite affichée) : les définitions de

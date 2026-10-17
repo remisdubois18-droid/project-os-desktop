@@ -189,6 +189,9 @@ describe('revue R1 K', () => {
 
   it('R6 : lecture limitée à un type : projects.list vide alors que les objets de ce type sont lisibles', async () => {
     const { app, alpha, member } = await setup();
+    // Une action existe dans Alpha : la lecture limitée au type la couvre (chantier `acces-resume-projet` : un projet
+    // sans élément lisible ne figure plus dans la liste, comme au point — cas essayé dans `acces-resume-projet-partiel`).
+    await app.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Action d’Alpha' });
     await member('Tia', [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'action' } }], { kind: 'project', projectId: alpha.id });
     const list = await app.call('projects.list');
     const items = await code(app.call('items.list', { projectId: alpha.id, typeKeys: ['action'] }));
