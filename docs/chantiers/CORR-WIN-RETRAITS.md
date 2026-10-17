@@ -127,6 +127,11 @@ publié n'a pas été réécrit.
   0 échec (contrat synchrone, export XLSB, M1, M2, M4, B2 sous Electron 44.7.0, vrais fichiers en lecture seule) ; sonde
   identique aux runs précédents : `node` « rmSync=ok », Electron « rmSync=EPERM resteApresRmSync=true », retrait par libuv
   « ok » dans les deux cas. Extrait borné et journal conservé par la tâche (correctif rc-essais) : vérifiés sur ce run.
+- Windows, **recette entièrement verte** : run 38980506888 (`644fd500`) : suite sous `node` 4 485 essais réussis,
+  211 ignorés, 0 échec ; rejeu sous le Node d'Electron 8 fichiers, 72 réussis, 1 ignoré, 0 échec ; sonde identique
+  (`node-24.21.0` « rmSync=ok », `electron-44.7.0` « rmSync=EPERM resteApresRmSync=true », libuv « ok ») ; tâche des
+  essais 67 min de bout en bout. Cette tête précède le rejeu à 13 fichiers (`c1ceb05e`) : il reste à l'éprouver sous
+  Windows.
 - Linux, rejeu complété (chantier rejeu-electron, exécuté sous Electron 44.7.0 local en mode Node) :
   `POS_TEST_REJEU_ELECTRON=1 ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron node_modules/vitest/vitest.mjs run
   --reporter=verbose <les 13 fichiers de l'étape>` : 13 fichiers, 105 réussis, 0 ignoré (composant Access préparé, Java
