@@ -4,6 +4,8 @@ Annexe de `docs/RECETTE_WINDOWS_AGENT.md`. Extrait de l'audit préparatoire de l
 seule du dépôt à `107c7ce`, sans build ni lancement) : **aucune ligne n'est un résultat vérifié** ; les repères
 [Constaté], [Hypothèse], [Proposition] gardent leur sens. Les numéros N1 à N16 et 25, 62… renvoient à l'audit (option A
 de `VERIFICATION_WINDOWS.md` et parcours nouveaux) ; dans le prompt, ces parcours sont repris sous les lettres A à N.
+Les numéros d'étapes de ce document (9, 14, 21, 50…) sont ceux de l'ancienne option A, retirée le 2026-10-16 et
+lisible par `git show b50cb240:docs/VERIFICATION_WINDOWS.md` ; le protocole humain actuel numérote ses étapes `H…`.
 
 Restauration d'une sauvegarde contenant un nom réservé (prompt, W4) : fabriquer l'archive comme dans
 `tests/integration/backup.test.ts` (sauvegarde faite sous Linux contenant `files/pieces/nul.txt`) ; la restauration

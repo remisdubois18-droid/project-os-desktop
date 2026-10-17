@@ -27,15 +27,16 @@ la taille de l’installateur) avec un script `assembler-installateur.cmd`.
    dans votre profil, sans droits d’administrateur.
 3. Lancez « Project OS » depuis le menu Démarrer.
 
-> Ces étapes sont celles de la recette humaine Windows (option A), **pas encore faite**. L’installation silencieuse de
-> l’option B, elle, a été exécutée une fois par le propriétaire (Windows 10, 2026-09-30 ; voir le [sommaire](README.md)).
+> Ces étapes sont celles de la recette humaine Windows (étapes H1 de [`VERIFICATION_WINDOWS.md`](../VERIFICATION_WINDOWS.md)),
+> **pas encore faite**. L’installation silencieuse (ancienne « option B ») a été exécutée une fois par le propriétaire
+> (Windows 10, 2026-09-30 ; voir le [sommaire](README.md)).
 > La recette Windows de la version 0.8.0 est décrite dans [`RECETTE_WINDOWS_AGENT.md`](../RECETTE_WINDOWS_AGENT.md) :
 > elle est exécutée par un agent sur le PC du propriétaire, qui constate et signale ; rien n’est validé par lui. Elle a
 > été faite le 2026-10-04, puis de nouveau le 2026-10-05 (installation silencieuse réussie les deux fois ; résultats
 > résumés dans le [sommaire](README.md)).
-> Si vous avez un espace créé avec une version précédente, lisez d’abord la section 0 de
-> [`VERIFICATION_WINDOWS.md`](../VERIFICATION_WINDOWS.md) : un espace mis à jour ne s’ouvre plus avec l’ancienne
-> version.
+> Si vous avez un espace créé avec une version précédente, lisez d’abord le point 4 de la préparation (§3) de
+> [`VERIFICATION_WINDOWS.md`](../VERIFICATION_WINDOWS.md) : au démarrage, la nouvelle version rouvre seule le dernier
+> espace utilisé et le met à jour, et un espace mis à jour ne s’ouvre plus avec l’ancienne version.
 
 ## Premier lancement : créer un espace
 
