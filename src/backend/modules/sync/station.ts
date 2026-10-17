@@ -15,6 +15,7 @@ import { removeTreeSync } from '../../util/files';
 import { isReservedFilesEntry, isShortNameAlias, workspacePaths } from '../../workspace/layout';
 import type { BackendApp } from '../../app/backend-app';
 import type { BackendModule } from '../types';
+import { narrowDirName, objectFileDirsOf, type ObjectFileDir } from './scopes';
 
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
@@ -57,6 +58,12 @@ export interface StationRemoval {
   events: { count: number; ranges: { first: number; last: number; count: number }[] };
   /** Contenus du magasin de la copie retirés car désignés par aucun fichier géré (K14L-13). */
   contents: number;
+  /**
+   * Entrées des dossiers de fichiers d'objets (`objectFileDirs`) retirées de l'espace rejoint faute de ligne présente
+   * (contexte `join` seulement : défense en profondeur face à un point qui servirait des fichiers hors portée ; tranche
+   * T1 de `sync-documents`). Toujours 0 pour `initial-state` : le dossier du point garde tous ses fichiers.
+   */
+  objectFiles: number;
 }
 
 /** Plages de numéros retirés : suites de lignes retirées qu'aucune ligne gardée n'interrompt (ordre des numéros). */
@@ -90,9 +97,15 @@ const SHA256_NAME = /^[0-9a-f]{64}$/;
  * reprises. `directory` est une copie jamais ouverte ni servie avant la fin de cette fonction (préparation renommée
  * ensuite, dossier de travail privé du point) : rendre la main entre deux retraits n'expose rien. Un échec final lève
  * l'erreur d'origine, comme avant ; rien de ce qui reste n'est servi.
+ *
+ * Contexte `join` seulement (tranche T1 de `sync-documents`, R-48 b) : les entrées des dossiers de fichiers d'objets
+ * (`objectFileDirs`) sans ligne présente dans l'espace rejoint sont retirées aussi (`objectFileStrays`) — un point à jour
+ * ne les sert déjà plus (`reduceToScope`) ; ce retrait ferme la fuite face à un point plus ancien. Jamais au premier
+ * démarrage du point (`initial-state`) : le dossier du point garde tous ses fichiers.
  */
 export async function removeStationData(directory: string, modules: readonly BackendModule[], context: 'initial-state' | 'join' = 'initial-state'): Promise<StationRemoval> {
   const { tables, fileDirs, eventKinds } = stationDataOf(modules);
+  const objectDirs = context === 'join' ? objectFileDirsOf(modules) : [];
   for (const k of eventKinds) if (!k || k.length > 120) throw new PosError('INTERNAL', `Genre d’historique propre au poste mal nommé : ${k}.`);
   for (const t of tables) if (!IDENT.test(t)) throw new PosError('INTERNAL', `Table propre au poste mal nommée : ${t}.`);
   for (const d of fileDirs) {
@@ -101,9 +114,10 @@ export async function removeStationData(directory: string, modules: readonly Bac
     }
   }
   const paths = workspacePaths(directory);
-  const out: StationRemoval = { tables: {}, fileDirs: [], events: { count: 0, ranges: [] }, contents: 0 };
+  const out: StationRemoval = { tables: {}, fileDirs: [], events: { count: 0, ranges: [] }, contents: 0, objectFiles: 0 };
   const db = new SqliteDb(paths.db);
   let designated = new Set<string>();
+  let objectKeep: ObjectFileKeep[] = [];
   try {
     const present = new Set(db.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table'`).map((r) => r.name));
     db.exec('PRAGMA foreign_keys = OFF');
@@ -152,27 +166,152 @@ export async function removeStationData(directory: string, modules: readonly Bac
       }
     });
     db.exec('PRAGMA foreign_keys = ON');
+    if (objectDirs.length) objectKeep = objectFileOwners(db, objectDirs, present);
   } finally {
     db.close();
   }
-  // Retrait **étroit** (revue MC50-C-1, choix R-42 de la coordination, qui remplace la comparaison large de MC49-C-1) :
-  // NFC puis casse seulement (`Recordings`, `recordingſ`, `recordıngs`), sans NFKC ni retrait d'ignorables, de points ou
-  // d'espaces : un dossier de l'utilisateur qu'aucun système de fichiers ne confond avec le dossier déclaré
-  // (`ｒｅｃｏｒｄｉｎｇｓ`, `ℝecordings`, `recordings` + U+FE0F, ` recordings`) reste dans l'état initial. Le magasin, lui,
-  // **refuse** largement (`resolvedFilesSegment`). Reprises en cas de fichier verrouillé (antivirus, LK4-1), attentes
-  // asynchrones : un dossier après l'autre, jamais en parallèle (premier échec rendu comme avant).
-  const narrow = (name: string) => name.normalize('NFC').toUpperCase().toLowerCase();
-  const wanted = new Set(fileDirs.map(narrow));
-  const present = existsSync(paths.files) ? readdirSync(paths.files) : [];
-  for (const name of present) {
-    if (!wanted.has(narrow(name))) continue;
-    await rmWithRetryAsync(join(paths.files, name));
-    out.fileDirs.push(name);
-  }
+  out.fileDirs = await removeStationFileDirs(directory, fileDirs);
+  // Dossiers de fichiers d'objets (contexte `join`, T1) : entrées sans ligne présente retirées, une à une.
+  if (objectKeep.length) out.objectFiles = await pruneObjectFileStrays(objectFileStrays(directory, objectKeep));
   // Magasin des contenus de la copie (K14L-13) : seuls les contenus désignés par une table `managedFiles` restent ;
   // tout autre élément (contenu non désigné, dossier, nom qui n'est pas une empreinte) est retiré de la copie.
   out.contents = await pruneUndesignatedContents(directory, designated);
   return out;
+}
+
+/**
+ * Retire de `files/` de la copie `directory` les dossiers propres au poste déclarés (`fileDirs`, noms contrôlés par
+ * l'appelant) ; rend les noms réellement retirés, dans l'ordre de lecture.
+ *
+ * Retrait **étroit** (revue MC50-C-1, choix R-42 de la coordination, qui remplace la comparaison large de MC49-C-1) :
+ * NFC puis casse seulement (`Recordings`, `recordingſ`, `recordıngs`), sans NFKC ni retrait d'ignorables, de points ou
+ * d'espaces : un dossier de l'utilisateur qu'aucun système de fichiers ne confond avec le dossier déclaré
+ * (`ｒｅｃｏｒｄｉｎｇｓ`, `ℝecordings`, `recordings` + U+FE0F, ` recordings`) reste dans l'état initial. Le magasin, lui,
+ * **refuse** largement (`resolvedFilesSegment`). Reprises en cas de fichier verrouillé (antivirus, LK4-1), attentes
+ * asynchrones : un dossier après l'autre, jamais en parallèle (premier échec rendu comme avant).
+ */
+async function removeStationFileDirs(directory: string, fileDirs: readonly string[]): Promise<string[]> {
+  const files = workspacePaths(directory).files;
+  const wanted = new Set(fileDirs.map(narrowDirName));
+  const removed: string[] = [];
+  const present = existsSync(files) ? readdirSync(files) : [];
+  for (const name of present) {
+    if (!wanted.has(narrowDirName(name))) continue;
+    await rmWithRetryAsync(join(files, name));
+    removed.push(name);
+  }
+  return removed;
+}
+
+/* ---------------------------------------------------- Dossiers de fichiers des objets (T1 de `sync-documents`) */
+
+/** Entrées gardées d'un dossier de fichiers d'objets : valeurs de `idColumn` des lignes présentes dans la copie. */
+export interface ObjectFileKeep {
+  dir: ObjectFileDir;
+  ids: ReadonlySet<string>;
+}
+
+/**
+ * Noms gardés de chaque dossier d'objets, lus dans la base de la copie (lignes **présentes**, donc remises au compte
+ * dans une copie réduite ou servie). Table absente de la copie : aucun nom gardé (rien ne peut désigner ses
+ * fichiers). Colonne déclarée absente : erreur interne, la copie n'est pas servie (refus par défaut).
+ */
+export function objectFileOwners(db: { all<T>(sql: string, ...params: unknown[]): T[] }, dirs: readonly ObjectFileDir[], present: ReadonlySet<string>): ObjectFileKeep[] {
+  return dirs.map((dir) => {
+    const ids = new Set<string>();
+    if (present.has(dir.table)) {
+      const cols = db.all<{ name: string }>(`SELECT name FROM pragma_table_info(?)`, dir.table).map((c) => c.name);
+      if (!cols.includes(dir.idColumn)) {
+        throw new PosError('INTERNAL', `Dossier de fichiers d’objets « ${dir.dir} » (module ${dir.module}) : colonne « ${dir.table}.${dir.idColumn} » absente de la copie : état non servi.`);
+      }
+      for (const r of db.all<{ v: unknown }>(`SELECT ${quoteIdent(dir.idColumn)} AS v FROM ${quoteIdent(dir.table)}`)) if (typeof r.v === 'string' && r.v !== '') ids.add(r.v);
+    }
+    return { dir, ids };
+  });
+}
+
+/** Entrée d'un dossier d'objets à retirer de la copie (chemin absolu, et relatif à l'espace pour les messages). */
+export interface ObjectFileStray {
+  path: string;
+  rel: string;
+}
+
+/**
+ * Entrées des dossiers d'objets de la copie `directory` qu'aucune ligne gardée ne désigne (refus par défaut) : à
+ * chaque niveau de `dir`, les dossiers dont le nom correspond par comparaison étroite (NFC puis casse : un système
+ * insensible à la casse les confondrait) ; un élément de ce nom qui n'est pas un vrai dossier (fichier, lien) est
+ * lui-même une entrée à retirer. Dans un dossier d'objets, une entrée est gardée si son nom est exactement une valeur
+ * gardée, ou le premier segment d'un dossier déclaré plus profond (`nested`). Lecture seule.
+ */
+export function objectFileStrays(directory: string, keep: readonly ObjectFileKeep[]): ObjectFileStray[] {
+  const files = workspacePaths(directory).files;
+  const out: ObjectFileStray[] = [];
+  const add = (path: string) => out.push({ path, rel: `files/${relativeSegments(files, path).join('/')}` });
+  for (const { dir, ids } of keep) {
+    let level = [files];
+    for (const segment of dir.segments) {
+      const next: string[] = [];
+      for (const parent of level) {
+        if (!existsSync(parent)) continue;
+        for (const name of readdirSync(parent)) {
+          if (narrowDirName(name) !== segment) continue;
+          const p = join(parent, name);
+          if (lstatSync(p).isDirectory()) next.push(p);
+          else add(p);
+        }
+      }
+      level = next;
+    }
+    for (const abs of level) {
+      for (const name of readdirSync(abs)) {
+        if (ids.has(name) || dir.nested.has(narrowDirName(name))) continue;
+        add(join(abs, name));
+      }
+    }
+  }
+  return out;
+}
+
+/** Segments d'un chemin sous `root` (messages seulement). */
+function relativeSegments(root: string, path: string): string[] {
+  return resolve(path).slice(resolve(root).length).split(sep).filter((s) => s !== '');
+}
+
+/**
+ * Retire les entrées données, une à une, dans l'ordre, par `rmWithRetryAsync` (fichiers en lecture seule compris :
+ * versions en 0o444 ; reprises asynchrones d'un vrai verrou, chantier retraits-async) ; le premier retrait impossible
+ * lève son erreur — la copie n'est alors ni servie ni échangée. Rend le nombre d'entrées retirées.
+ */
+export async function pruneObjectFileStrays(strays: readonly ObjectFileStray[]): Promise<number> {
+  let removed = 0;
+  for (const s of strays) {
+    if (!lstatSync(s.path, { throwIfNoEntry: false })) continue;
+    await rmWithRetryAsync(s.path);
+    removed += 1;
+  }
+  return removed;
+}
+
+/**
+ * Fichiers d'une copie **servie par le point**, fermée et jamais ouverte (copie préparée du réalignement), qu'aucun
+ * point à jour ne sert : dossiers propres au poste déclarés (retirés entiers, comparaison étroite) et entrées des
+ * dossiers d'objets sans ligne présente (`objectFileStrays`). Défense en profondeur face à un point plus ancien
+ * (déclarations qu'il ignore) ; les tables ne sont pas touchées. Rend le nombre d'éléments retirés.
+ */
+export async function pruneServedCopyFiles(directory: string, modules: readonly BackendModule[]): Promise<number> {
+  const dirs = objectFileDirsOf(modules);
+  let keep: ObjectFileKeep[] = [];
+  if (dirs.length) {
+    const db = new SqliteDb(workspacePaths(directory).db, { readOnly: true });
+    try {
+      const present = new Set(db.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table'`).map((r) => r.name));
+      keep = objectFileOwners(db, dirs, present);
+    } finally {
+      db.close();
+    }
+  }
+  const stationDirs = await removeStationFileDirs(directory, stationDataOf(modules).fileDirs);
+  return stationDirs.length + (await pruneObjectFileStrays(objectFileStrays(directory, keep)));
 }
 
 /**

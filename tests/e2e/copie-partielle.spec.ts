@@ -10,6 +10,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { spawn, type ChildProcess } from 'node:child_process';
+import { existsSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { buildSync } from 'esbuild';
 import { ensureTestVault, launch, sandbox, shot } from './app';
@@ -93,6 +94,13 @@ test('copie partielle : bandeau permanent, onglets réduits, aucune écriture, c
   const projects = await invoke<{ id: string; name: string }[]>(pageA, 'projects.list', {});
   const alphaId = projects.find((p) => p.name === 'Alpha')!.id;
   await invoke(pageA, 'items.create', { projectId: alphaId, typeKey: 'action', title: 'Poser la première pierre' });
+  // Lot d'import d'Alpha (type « décision », hors du périmètre de Max) : fichier source conservé sous
+  // `files/imports/<lot>/` du poste A — il ne doit pas suivre dans la copie de B (R-48 b, tranche T1 de `sync-documents`).
+  const csv = join(sA.root, 'decisions.csv');
+  writeFileSync(csv, 'Intitulé\r\nDécision importée\r\n');
+  const preview = await invoke<{ fingerprint: string }>(pageA, 'imports.preview', { target: { projectId: alphaId }, sourcePath: csv, typeKey: 'decision' });
+  const batch = await invoke<{ id: string }>(pageA, 'imports.execute', { target: { projectId: alphaId }, sourcePath: csv, typeKey: 'decision', fingerprint: preview.fingerprint });
+  expect(existsSync(join(sA.workspaces, 'Equipe', 'files', 'imports', batch.id))).toBe(true);
 
   await enableTeam(pageA);
   await createAccount(pageA, 'Max');
@@ -138,6 +146,9 @@ test('copie partielle : bandeau permanent, onglets réduits, aucune écriture, c
     const status = await invoke<{ selectableAccounts: { id: string; name: string }[] }>(pageB, 'access.status');
     await invoke(pageB, 'access.selectAccount', { accountId: status.selectableAccounts.find((a) => a.name === 'Max')!.id });
     await expect.poll(async () => (await invoke<{ copy?: true }[]>(pageB, 'projects.list', {})).length, { timeout: 30_000 }).toBe(1);
+    // Disque du poste B : projet lu en partie seulement, aucune ligne du lot d'import — ni son fichier source.
+    expect(existsSync(join(sB.workspaces, 'Rejoint', 'files', 'imports', batch.id))).toBe(false);
+    expect(existsSync(join(sB.workspaces, 'Rejoint', 'files', 'imports'))).toBe(false);
 
     // Carte du projet : provenance « Copie partielle » annoncée, compteur du périmètre, pas de date invalide.
     await nav(pageB, 'Projets');

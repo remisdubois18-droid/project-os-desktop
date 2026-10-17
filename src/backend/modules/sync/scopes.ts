@@ -6,7 +6,8 @@
 import { PosError } from '../../../core/contracts/errors';
 import type { RowScope } from '../../../core/sync';
 import { quoteIdent } from '../../db/sqlite';
-import type { BackendModule, ProjectPath, TableScope } from '../types';
+import { isReservedFilesEntry } from '../../workspace/layout';
+import type { BackendModule, ObjectFileDirDeclaration, ProjectPath, TableScope } from '../types';
 
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
@@ -318,4 +319,65 @@ export function linkEndStatus(
   const second = resolveProjectPath(db, row, scope.ends[1], cache);
   if (second !== 'origin') return v;
   return hasEnd(row.id) ? 'with-end' : 'incomplete';
+}
+
+/* ---------------------------------------------------- Dossiers de fichiers des objets (T1 de `sync-documents`) */
+
+/** Segment d'un dossier d'objets déclaré : minuscules ASCII, chiffres, `_` et `-` (jamais `.`, `~`, espace ni séparateur). */
+const OBJECT_DIR_SEGMENT = /^[a-z0-9][a-z0-9_-]*$/;
+
+/** Comparaison étroite des noms de dossiers (NFC puis casse), comme le retrait des dossiers propres au poste. */
+export const narrowDirName = (name: string): string => name.normalize('NFC').toUpperCase().toLowerCase();
+
+/** Déclaration contrôlée d'un dossier de fichiers d'objets (`BackendModule.objectFileDirs`). */
+export interface ObjectFileDir extends ObjectFileDirDeclaration {
+  /** Module déclarant (messages d'erreur). */
+  module: string;
+  /** Segments de `dir` sous `files/`. */
+  segments: readonly string[];
+  /**
+   * Noms (comparaison étroite) d'entrées de `files/<dir>/` qui sont le premier segment d'un dossier déclaré plus
+   * profond (`modeles` pour `documents`, à cause de `documents/modeles`) : jamais retirées à ce niveau.
+   */
+  nested: ReadonlySet<string>;
+}
+
+/**
+ * Dossiers de fichiers d'objets déclarés par les modules (R-48 b, fiche `sync-documents` §2.10 (d), tranche T1),
+ * contrôlés : noms, dossier jamais propre au poste ni magasin des contenus, table à portée déclarée et non propre au
+ * poste, une seule déclaration par dossier. Une déclaration incohérente est une erreur interne : l'état n'est pas servi
+ * (même règle que `stationDataOf`). Les colonnes sont contrôlées à l'emploi, contre le schéma de la copie.
+ */
+export function objectFileDirsOf(modules: readonly BackendModule[]): ObjectFileDir[] {
+  const stationTables = new Set(modules.flatMap((m) => m.replication?.stationTables ?? []));
+  const stationDirs = new Set(modules.flatMap((m) => m.replication?.stationFileDirs ?? []).map(narrowDirName));
+  const scoped = new Set(modules.flatMap((m) => Object.keys(m.tableScopes ?? {})));
+  const declaredBy = new Map<string, string>();
+  const found: Omit<ObjectFileDir, 'nested'>[] = [];
+  for (const m of modules) {
+    for (const d of m.objectFileDirs ?? []) {
+      const refuse = (why: string): never => {
+        throw new PosError('INTERNAL', `Dossier de fichiers d’objets refusé : « ${d.dir} » (module ${m.id}) : ${why}.`);
+      };
+      if (!IDENT.test(d.table) || !IDENT.test(d.idColumn)) refuse('nom de table ou de colonne invalide');
+      const segments = d.dir.split('/');
+      if (segments.some((s) => !OBJECT_DIR_SEGMENT.test(s))) refuse('chemin relatif à files/ attendu, segments en minuscules ASCII séparés par « / »');
+      if (isReservedFilesEntry(segments[0]!)) refuse('le magasin des contenus de l’espace n’est jamais un dossier d’objets');
+      if (stationDirs.has(narrowDirName(segments[0]!))) refuse('dossier propre au poste (stationFileDirs) : jamais servi, retiré entier');
+      if (stationTables.has(d.table)) refuse(`table « ${d.table} » propre au poste`);
+      if (!scoped.has(d.table)) refuse(`table « ${d.table} » sans portée déclarée (tableScopes)`);
+      const other = declaredBy.get(d.dir);
+      if (other) refuse(`dossier déjà déclaré par le module « ${other} »`);
+      declaredBy.set(d.dir, m.id);
+      found.push({ table: d.table, idColumn: d.idColumn, dir: d.dir, module: m.id, segments });
+    }
+  }
+  return found.map((d) => ({
+    ...d,
+    nested: new Set(
+      found
+        .filter((o) => o.segments.length > d.segments.length && d.segments.every((s, i) => o.segments[i] === s))
+        .map((o) => narrowDirName(o.segments[d.segments.length]!)),
+    ),
+  }));
 }

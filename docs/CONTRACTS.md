@@ -418,6 +418,7 @@ transitions dérogeables ; en attendant, il doit **conserver** ces propriétés 
 | 2026-10-15 | `src/backend/modules/backup/crypto.ts` (format POSENC), `docs/formats/POSENC.md` (coordination ; décision 4C du propriétaire) | Fichiers POSENC (sauvegardes, exports chiffrés, coffre) écrits avec scrypt N = 2^17 (r = 8, p = 1 ; ~128 Mio, ~0,5 s sous Node, ~1 s sous Electron) au lieu de 2^15 ; le paramètre est porté par l'en-tête, la lecture accepte les fichiers anciens (fixture `tests/fixtures/posenc/ancien-n15.posbackup`). Borne de dérivation synchrone `POSENC_SYNC_KDF_MAX_WORK` = 2^17 × 8. | Compatible dans les deux sens : les fichiers anciens restent lisibles, et tout lecteur POSENC depuis sa création (CH-85, `50c0ba23` : borne `kdfN` = 2^20, mémoire 512 Mio) lit un fichier neuf ; dérivation plus lente (~0,5 s sous Node, ~1 s sous Electron, au lieu de ~0,1 à 0,23 s) : le coffre garde son contenu déverrouillé (`641c5bed`) |
 | 2026-10-15 | `electron-builder.yml`, `scripts/check-package.mjs` (coordination ; décision 3B du propriétaire) | Fusibles Electron du paquet : `RunAsNode` gardé (export XLSB, transcription locale, point hébergé : voir `electron-builder.yml`), `EnableNodeOptionsEnvironmentVariable` coupé, `EnableNodeCliInspectArguments` gardé, `OnlyLoadAppFromAsar` activé (point d'entrée de l'application chargé depuis `app.asar` seulement ; les composants de `resources/` restent hors archive, intégrité de l'archive non ancrée) ; contrôle `inspectFuses` au paquetage (répertoire `*-unpacked` : fusibles exigés). `NODE_OPTIONS` n'a plus d'effet sur l'application paquetée (vérifié) ; `NODE_EXTRA_CA_CERTS` relève du même fusible selon la documentation d'Electron (non essayé). | Changement d'exploitation : un poste qui passait des options Node par l'environnement doit utiliser le réglage de certificat de l'application (`docs/exploitation/POINT_SYNCHRONISATION.md`) |
 | 2026-10-15 | `src/core/documents/one.ts`, `src/backend/modules/documents/one.ts`, `src/backend/util/one-isolation.ts` (coordination ; décision 11A du propriétaire) | `ONE_UNAVAILABLE_REASONS` += `SANDBOX_UNAVAILABLE` : sous Linux, chaque appel du lecteur ONE passe par Bubblewrap (`/usr/bin/bwrap`, programme et bibliothèques appartenant à root) ; absent, non digne de confiance ou refusé par le système : `documents.oneStatus` rend « indisponible » avec cette raison et `readOne` refuse (`UNSUPPORTED`, `details.one.reason`), sans rien lancer ni repli non confiné. | Additif (valeur d'énumération) ; un poste Linux sans Bubblewrap perd la lecture ONE (prérequis documenté) |
+| 2026-10-17 | `src/backend/modules/types.ts` (`BackendModule.objectFileDirs`), déclarations de `documents`, `imports` et `meetings`, `connectors.replication.stationFileDirs` (coordination ; chantier `sync-fichiers-hors-portee`, R-48 b, tranche T1 de la fiche `sync-documents`) | Dossiers de fichiers des objets déclarés `{ table, idColumn, dir }` : une entrée de `files/<dir>/` n'est gardée dans un état réduit servi, à la jonction et au réalignement que si une ligne gardée porte son nom (refus par défaut) ; `files/connectors/` devient propre au poste (entrée résolue par la table propre au poste du module qui porte `id` et `project_id`) ; règles et limites en §9.9 | Additif (champ facultatif) ; face à un point plus ancien sans ces déclarations, le poste retire lui-même à la jonction et au réalignement |
 
 ## 9. Partage des transcriptions et fichiers par empreinte (lot K-14 et C5, 2026-10-02) ; réplication partielle (R-48, §9.7)
 
@@ -857,3 +858,63 @@ celle du compte choisi au poste.
    segments de chemin, nom affiché sans séparateur ni `..` ni point final) : aucune traversée possible malgré la
    permissivité de `idSchema`. Cache valide → `{ absolutePath }` sans demande (ouverture hors ligne) ; retrait de la
    copie ou remplacement sans la pièce → purge du cache.
+
+### 9.9 Dossiers de fichiers des objets (`BackendModule.objectFileDirs` ; R-48 b, tranche T1 de `sync-documents`, chantier `sync-fichiers-hors-portee`)
+
+Constat corrigé (fiche `sync-documents` §0, §1.3 Q2, §2.15) : l'état réduit retirait les **lignes** d'un projet non lu,
+pas les **fichiers** qu'elles désignent hors d'une table `managedFiles` (copie de travail et versions d'un document,
+fichier source d'un import, orphelin d'une pièce jointe retirée) ; les copies d'échange des connecteurs partaient de
+l'état initial vers tous les postes. Ajout au contrat **par extension seulement** (champ facultatif, aucune migration).
+
+1. **Forme** (`ObjectFileDirDeclaration`, `src/backend/modules/types.ts`) :
+   `objectFileDirs?: readonly { table: string; idColumn: string; dir: string }[]`. Chaque entrée de premier niveau de
+   `files/<dir>/` porte le nom d'une valeur de `idColumn` d'une ligne de `table`. Déclaration de **portée des fichiers
+   seulement**, distincte de `replication` comme `tableScopes` : elle n'active jamais la capture des méthodes du module.
+2. **Contrôles** (`objectFileDirsOf`, `src/backend/modules/sync/scopes.ts`) — une déclaration incohérente est une erreur
+   interne (`INTERNAL`) : l'état n'est pas servi, le réalignement est refusé, jamais un service partiel :
+   - `table` et `idColumn` : identifiants SQL simples ;
+   - `dir` : relatif à `files/`, segments `[a-z0-9][a-z0-9_-]*` séparés par `/` (ni `.`, ni `~`, ni espace, ni
+     segment vide), dont le premier n'est ni le magasin des contenus (`files/.contents`) ni un dossier
+     `stationFileDirs` (comparaison étroite : NFC puis casse) ;
+   - `table` a une portée déclarée (`tableScopes`) et n'est pas propre au poste (`stationTables`) ;
+   - un dossier n'est déclaré qu'une fois, tous modules confondus.
+   La colonne est contrôlée à l'emploi contre le schéma de la copie (`objectFileOwners`, `sync/station.ts`) : colonne
+   absente → `INTERNAL`, copie non servie ; table absente de la copie → aucun nom gardé.
+3. **Règle, refus par défaut**, toujours sur une **copie** jamais ouverte, jamais sur un espace ouvert ni sur le
+   dossier du point : état initial réduit préparé par le point (`reduceToScope`, `sync/reduced.ts`) ; copie servie
+   restaurée au réalignement (`pruneServedCopyFiles` avant le report, puis audit de `reportStationData`,
+   `sync/realign.ts`) ; espace rejoint (`removeStationData`, contexte `join`, défense face à un point plus ancien).
+   Une entrée de `files/<dir>/` n'est gardée que si une ligne de `table` **présente dans la copie** (donc remise au
+   compte) porte **exactement** son nom dans `idColumn`. Toute autre entrée est retirée : ligne retirée par portée,
+   « origine seule », ligne absente, fichier orphelin. À chaque niveau de `dir`, les noms sont comparés étroitement
+   (NFC puis casse : un système insensible à la casse les confondrait) et un élément de ce nom qui n'est pas un vrai
+   dossier (fichier, lien) est lui-même retiré. Seule exception : le premier segment d'un dossier déclaré plus profond
+   (`modeles` dans `documents`, à cause de `documents/modeles`), traité par sa propre déclaration. Le point garde
+   toujours tous ses fichiers (premier démarrage, contexte `initial-state` : aucun retrait d'objet). Au réalignement,
+   une entrée restée sans ligne après le report refuse l'échange (`VALIDATION`), la copie courante est conservée.
+   Retraits un à un par `rmWithRetryAsync` (fichiers en lecture seule compris, reprises d'un verrou) ; un retrait
+   impossible refuse l'état.
+4. **Déclarations en place** (2026-10-17) :
+
+   | Module | `dir` | `table.idColumn` | Fichiers suivis |
+   |---|---|---|---|
+   | `meetings` | `meetings` | `meeting_details.meeting_id` | pièces jointes `files/meetings/<réunion>/<pièce>-<nom>` (`meeting_details` posée dans la transaction de la pièce), orphelin d'une pièce retirée dont l'effacement a échoué compris |
+   | `documents` | `documents` | `document_details.document_id` | copie de travail et versions `files/documents/<document>/` |
+   | `documents` | `documents/modeles` | `document_templates.id` | versions des modèles (portée espace) |
+   | `imports` | `imports` | `import_batches.id` | fichier source d'un lot `files/imports/<lot>/` |
+
+   Exemple : `objectFileDirs: [{ table: 'meeting_details', idColumn: 'meeting_id', dir: 'meetings' }]`.
+5. **Dossier propre au poste ajouté par le même chantier** : `connectors` dans `stationFileDirs` du module des
+   connecteurs (copies d'échange `files/connectors/<connexion>/<synchronisation>/avant-<fichier>`), jamais dans un
+   état initial ni dans un état servi. Au réalignement (§9.7, ADR-K11 §B.3), une entrée de premier niveau d'un dossier
+   propre au poste d'un projet perdu n'est pas reportée ; son projet est résolu, dans cet ordre, par une ligne propre au
+   poste qui désigne un fichier sous elle (`file_path`), par la ligne d'une table `stationTables` **du même module**
+   portant `id` et `project_id` dont l'`id` est le nom de l'entrée (`connector_connections` pour `connectors` ; jamais la
+   table d'un autre module), ou par sa réunion (`meeting_details`). Une entrée non résolue est reportée (jamais un
+   retrait non prouvé).
+6. **Limites connues** (points ouverts, hors de ce chantier) : la branche « état complet » du point (compte qui lit
+   tout, sans `?reduced`, `sync-server/authority.ts`) sert l'archive du dossier du point sans aucun retrait — un point
+   déployé avant ce correctif garde dans son espace les copies d'échange du poste d'origine (les données propres au
+   poste n'y sont retirées qu'à son premier démarrage) et les transmet à un tel compte ; le poste qui rejoint ou se
+   réaligne les retire lui-même avant ouverture (`removeStationData`, `pruneServedCopyFiles`). Aucune liste blanche des
+   dossiers de premier niveau de `files/` : un dossier ni déclaré ni propre au poste n'est pas audité.

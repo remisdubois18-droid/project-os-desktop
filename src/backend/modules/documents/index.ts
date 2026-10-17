@@ -205,5 +205,12 @@ export const documentsModule: BackendModule = {
     document_details: { kind: 'project', project: { column: 'project_id' } },
     document_versions: { kind: 'project', project: { column: 'document_id', via: [{ table: 'items', key: 'id', column: 'project_id' }] } },
   },
+  // Dossiers de fichiers qui suivent leurs lignes (R-48 b, tranche T1 de `sync-documents`) : portée des fichiers
+  // seulement, aucune réplication. Copie de travail et versions sous `files/documents/<document_id>/` (`service.ts`,
+  // `workingPath` et `versionPath`) ; versions de modèles sous `files/documents/modeles/<template_id>/`.
+  objectFileDirs: [
+    { table: 'document_details', idColumn: 'document_id', dir: 'documents' },
+    { table: 'document_templates', idColumn: 'id', dir: 'documents/modeles' },
+  ],
   createHandlers: createDocumentsHandlers,
 };

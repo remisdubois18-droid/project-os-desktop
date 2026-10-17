@@ -27,8 +27,12 @@ export const connectorsModule: BackendModule = {
   //   fichier de ce poste, copies de sauvegarde locales, base de la comparaison à trois points ; MC86-K-8) ;
   // - messagerie : du projet (serveurs sans secret ; mot de passe dans le coffre de chaque poste).
   // Aucune méthode du module n'est captée (`connectors.*`), comme avant cette déclaration.
+  // Copies d'échange (version précédente du fichier, `files/connectors/<connexion>/`, `service.ts`) : propres au poste
+  // comme les connexions qui les désignent — jamais dans l'état initial ni dans un état servi (constat voisin du
+  // chantier `sync-fichiers-hors-portee`, fiche `sync-documents` §2.15).
   replication: {
     stationTables: ['connector_connections', 'connector_links', 'connector_syncs'],
+    stationFileDirs: ['connectors'],
     uncapturedMethods: ['connectors.*'],
   },
   tableScopes: {

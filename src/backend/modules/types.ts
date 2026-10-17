@@ -289,7 +289,13 @@ export interface ReplicationDeclaration {
   replicatedTables?: readonly string[];
   reproducedTables?: readonly string[];
   stationTables?: readonly string[];
-  /** Dossiers de `files/` propres au poste (nom du premier niveau, par exemple `recordings`), jamais synchronisés. */
+  /**
+   * Dossiers de `files/` propres au poste (nom du premier niveau, par exemple `recordings`), jamais synchronisés.
+   * Au réalignement (R-48, §B.3), une entrée de premier niveau d'un projet perdu n'est pas reportée ; son projet est
+   * résolu par une ligne propre au poste qui désigne un fichier sous elle (`file_path`), par la ligne d'une table
+   * `stationTables` **du même module** portant `id` et `project_id` dont l'`id` est le nom de l'entrée
+   * (`files/connectors/<connexion>/`), ou par sa réunion ; une entrée non résolue est reportée.
+   */
   stationFileDirs?: readonly string[];
   uncapturedMethods?: readonly string[];
   externalMethods?: readonly string[];
@@ -378,6 +384,33 @@ export type TableScope =
  * déclare pas de réplication ; remise à tous sinon) ; L2 refuse une table répliquée sans portée.
  */
 export type TableScopes = Readonly<Record<string, TableScope>>;
+
+/**
+ * Dossier de fichiers qui **suit une ligne** d'une table à portée déclarée (R-48 option b ; fiche de conception
+ * `sync-documents` §2.10 (d), tranche T1, chantier `sync-fichiers-hors-portee`) : chaque entrée de premier niveau de
+ * `files/<dir>/` porte le nom d'une valeur de `idColumn` d'une ligne de `table` (`files/documents/<document_id>/`,
+ * `files/imports/<lot>/`, `files/meetings/<réunion>/`). Déclaration de **portée des fichiers seulement** : comme
+ * `tableScopes`, elle n'active jamais la capture des méthodes du module (aucune `replication` ne s'en déduit) ; les
+ * fichiers ne voyagent toujours que dans un état initial, réduit ou réaligné.
+ *
+ * Règle commune (K, `src/backend/modules/sync/`), sur une **copie** jamais ouverte, jamais sur un espace ouvert ni sur
+ * le dossier du point : dans l'état initial réduit (point), dans la copie servie au réalignement et dans l'espace
+ * rejoint (poste, défense en profondeur face à un point plus ancien), une entrée de `files/<dir>/` n'est gardée que si
+ * une ligne de `table` **présente dans la copie** (donc remise au compte) porte son nom dans `idColumn` ; toute autre
+ * entrée (ligne retirée par portée, « origine seule », ligne absente) est retirée — refus par défaut. Seule exception :
+ * le premier segment d'un dossier déclaré plus profond (`documents/modeles` pour `documents`), traité par sa propre
+ * déclaration. Le point garde toujours tous ses fichiers.
+ *
+ * Noms : `table` et `idColumn` identifiants SQL simples ; `dir` relatif à `files/`, segments en minuscules ASCII
+ * (`[a-z0-9][a-z0-9_-]*`) séparés par `/`, dont le premier n'est ni le magasin des contenus ni un dossier
+ * `stationFileDirs` ; `table` a une portée déclarée (`tableScopes`) et n'est pas propre au poste ; un dossier n'est
+ * déclaré qu'une fois. Une déclaration incohérente refuse l'état (erreur interne), jamais un service partiel.
+ */
+export interface ObjectFileDirDeclaration {
+  table: string;
+  idColumn: string;
+  dir: string;
+}
 
 /**
  * Ports des réunions pour R-48 (ADR-K11 v4 §A.4, §E ; lot L0 : déclarés ici, fournis par le module des réunions en
@@ -697,6 +730,11 @@ export interface BackendModule {
   replication?: ReplicationDeclaration;
   /** Portées des tables du module (R-48, lot L0) ; n'active jamais la capture (voir `TableScopes`). */
   tableScopes?: TableScopes;
+  /**
+   * Dossiers de `files/` qui suivent les lignes d'une table à portée (R-48 b, tranche T1 de `sync-documents`) :
+   * retirés avec elles des copies servies ; n'active jamais la capture (voir `ObjectFileDirDeclaration`).
+   */
+  objectFileDirs?: readonly ObjectFileDirDeclaration[];
   /** Ports des réunions pour R-48 (lot L0) ; fournis par le seul module des réunions, en L4. */
   meetingGuests?: MeetingGuestPorts;
   /** Port de l'extrémité de remplacement des liens pour le point (lot L5-2, gel §D8) ; à fournir par le module noyau. */

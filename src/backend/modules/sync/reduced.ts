@@ -14,6 +14,11 @@
  *   inter-projets réel, `links` ; une référence croisée non prévue est une anomalie, pas un résidu silencieux) ;
  * - le magasin des contenus de la copie est repruné : les lignes `managedFiles` retirées laissent leurs contenus non
  *   désignés (K14L-13) ; les fichiers désignés par `pathColumn` des lignes retirées sont retirés de `files/` ;
+ * - tranche T1 de la fiche `sync-documents` (R-48 b, constat Q2 : les fichiers des documents d'un projet non lu
+ *   partaient dans l'état réduit) : les dossiers de fichiers d'objets (`BackendModule.objectFileDirs`, par exemple
+ *   `files/documents/<document_id>/`, `files/imports/<lot>/`) ne gardent que les entrées désignées par une ligne
+ *   **gardée** ; toute autre entrée (ligne retirée par portée, « origine seule », ligne absente) est retirée — refus
+ *   par défaut ;
  * - lot L5-2 (gel L5-0 §D1/D2) : un lien `links` dont la cible vit dans un projet hors de la vue est gardé **avec**
  *   son extrémité de remplacement — ligne `link_ends` posée ici par écriture directe, charge D8 calculée par le
  *   fournisseur `linkEnd` (le point) ; un lien gardé dont la cible est absente d'`items` **sans** cette ligne
@@ -26,8 +31,8 @@ import type { LinkEnd } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { quoteIdent, SqliteDb } from '../../db/sqlite';
 import { isUnderContentsDir, workspacePaths } from '../../workspace/layout';
-import { checkTableScopes, linkServedWithEnd, rowVerdict, scopedTables, type ScopeView, type ViaCache } from './scopes';
-import { designatedContents, pruneUndesignatedContents, rmWithRetryAsync } from './station';
+import { checkTableScopes, linkServedWithEnd, objectFileDirsOf, rowVerdict, scopedTables, type ScopeView, type ViaCache } from './scopes';
+import { designatedContents, objectFileOwners, objectFileStrays, pruneObjectFileStrays, pruneUndesignatedContents, rmWithRetryAsync, type ObjectFileKeep } from './station';
 import { linkEndFingerprint } from './link-ends';
 import type { BackendModule, ManagedFilesDeclaration } from '../types';
 
@@ -50,6 +55,11 @@ export interface ScopeRemoval {
   contents: number;
   /** Fichiers gérés (`pathColumn` des lignes retirées) retirés de `files/` dans la copie. */
   files: number;
+  /**
+   * Entrées des dossiers de fichiers d'objets (`objectFileDirs`) retirées de la copie : aucune ligne gardée ne les
+   * désigne (T1 de `sync-documents`). Fichier ou dossier entier, compté une fois.
+   */
+  objectFiles: number;
   /**
    * Liens gardés **avec** extrémité de remplacement posée (lot L5-2) : `link_id` → empreinte du document
    * `link-end` tel que servi (hors `computedAt`) — semence de la mémoire de remise du point
@@ -78,7 +88,8 @@ function managedFilesByTable(modules: readonly BackendModule[]): Map<string, Man
  * (anomalie) — le lien reste gardé, la complétude D1 refuse alors l'état plutôt que de le servir sans extrémité.
  *
  * Asynchrone (chantier retraits-async) : la résolution et la transaction se font d'un seul tenant, sans rendre la main ;
- * seuls les retraits de fichiers qui suivent (fichiers gérés, puis contenus non désignés, dans cet ordre, un à un)
+ * seuls les retraits de fichiers qui suivent (fichiers gérés, entrées des dossiers d'objets, puis contenus non
+ * désignés, dans cet ordre, un à un)
  * attendent leurs reprises par `rmWithRetryAsync` — pendant celles d'un vrai verrou, le point continue de servir les
  * demandes hors `exclusive` (santé, identité, tirage, historique ; les envois et les autres états attendent). La
  * copie n'est jamais servie avant la fin : un retrait impossible lève son erreur, l'état n'est pas servi.
@@ -86,10 +97,13 @@ function managedFilesByTable(modules: readonly BackendModule[]): Map<string, Man
 export async function reduceToScope(directory: string, modules: readonly BackendModule[], view: ScopeView, linkEnd: (itemId: string) => LinkEnd | null): Promise<ScopeRemoval> {
   const scoped = scopedTables(modules);
   const managed = managedFilesByTable(modules);
-  const out: ScopeRemoval = { tables: {}, eventRanges: [], originOnly: [], noAccount: 0, contents: 0, files: 0, linkEnds: [] };
+  // Déclarations des dossiers d'objets contrôlées avant tout retrait : incohérentes, l'état n'est pas servi.
+  const objectDirs = objectFileDirsOf(modules);
+  const out: ScopeRemoval = { tables: {}, eventRanges: [], originOnly: [], noAccount: 0, contents: 0, files: 0, objectFiles: 0, linkEnds: [] };
   const paths = workspacePaths(directory);
   const db = new SqliteDb(paths.db);
   let designated = new Set<string>();
+  let objectKeep: ObjectFileKeep[] = [];
   const filePaths: string[] = [];
   try {
     const present = new Set(db.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table'`).map((r) => r.name));
@@ -241,6 +255,8 @@ export async function reduceToScope(directory: string, modules: readonly Backend
       }
     });
     db.exec('PRAGMA foreign_keys = ON');
+    // Noms gardés des dossiers d'objets : lignes restées dans la copie après le retrait (remises au compte).
+    objectKeep = objectFileOwners(db, objectDirs, present);
   } finally {
     db.close();
   }
@@ -255,6 +271,9 @@ export async function reduceToScope(directory: string, modules: readonly Backend
     await rmWithRetryAsync(abs);
     out.files += 1;
   }
+  // Dossiers de fichiers d'objets (T1 de `sync-documents`) : entrées qu'aucune ligne gardée ne désigne retirées de la
+  // copie, une à une (fichiers en lecture seule compris, reprises asynchrones) ; un retrait impossible refuse l'état.
+  out.objectFiles = await pruneObjectFileStrays(objectFileStrays(directory, objectKeep));
   // Magasin des contenus de la copie : les contenus que plus aucune ligne `managedFiles` gardée ne désigne sont retirés.
   out.contents = await pruneUndesignatedContents(directory, designated);
   return out;

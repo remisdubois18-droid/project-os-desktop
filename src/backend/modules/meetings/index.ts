@@ -93,6 +93,15 @@ export const meetingsModule: BackendModule = {
     meeting_minutes_drafts: { kind: 'project', project: viaMeeting('meeting_id') },
     meeting_minutes: { kind: 'project', project: viaMeeting('meeting_id') },
   },
+  /**
+   * Dossier de fichiers qui suit sa réunion (R-48 b, tranche T1 de `sync-documents`, second tour du chantier
+   * `sync-fichiers-hors-portee`) : pièces jointes sous `files/meetings/<réunion>/` (`service.ts`, `addAttachment`, qui
+   * pose `meeting_details` dans la même transaction que la pièce). Retiré des copies servies avec la ligne de la
+   * réunion — y compris l'orphelin d'une pièce retirée dont l'effacement a échoué (`removeAttachment`, fichier
+   * verrouillé), qu'aucune ligne `managedFiles` ne désigne plus. Portée des fichiers seulement : la réplication
+   * ci-dessus est inchangée.
+   */
+  objectFileDirs: [{ table: 'meeting_details', idColumn: 'meeting_id', dir: 'meetings' }],
   /** Port des invités (R-48, lot L4.3) : lu par le contrôle d'accès (`projectReach` « invité », permission dérivée). */
   meetingGuests: meetingGuestPorts,
 };

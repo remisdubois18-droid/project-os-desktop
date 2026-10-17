@@ -1,6 +1,7 @@
 /**
  * R-48, lot L0 (LIV-20261006-1610-M) : portées déclarées par les modules de M (`recordings`, `connectors`) contrôlées
- * contre le schéma réel de l'espace ; tables de connexion de tableur propres au poste (MC86-K-8) ; aucune méthode de
+ * contre le schéma réel de l'espace ; tables de connexion de tableur et dossier de leurs copies d'échange
+ * (`files/connectors/`) propres au poste (MC86-K-8 ; T1 de `sync-documents`) ; aucune méthode de
  * `connectors` captée (comme avant la déclaration) ; tables de `recordings` répliquées toutes couvertes.
  */
 import { join } from 'node:path';
@@ -51,7 +52,10 @@ describe('portées des tables de M sur un espace réel', () => {
       connector_mail_proposals: viaAccount,
       connector_mail_sends: viaAccount,
     });
-    expect(connectors.replication).toEqual({ stationTables: ['connector_connections', 'connector_links', 'connector_syncs'], uncapturedMethods: ['connectors.*'] });
+    // Copies d'échange `files/connectors/<connexion>/` propres au poste comme leurs connexions (chantier
+    // `sync-fichiers-hors-portee`, tranche T1 de `sync-documents`) : `stationFileDirs` ajouté, rien d'autre ne change.
+    expect(connectors.replication).toEqual({ stationTables: ['connector_connections', 'connector_links', 'connector_syncs'], stationFileDirs: ['connectors'], uncapturedMethods: ['connectors.*'] });
+    expect(stationDataOf(BACKEND_MODULES).fileDirs).toContain('connectors');
 
     // `providers` (M-19 répondue) : trois tables propres au poste, aucune portée, aucune méthode captée.
     const providers = BACKEND_MODULES.find((m) => m.id === 'providers')!;
