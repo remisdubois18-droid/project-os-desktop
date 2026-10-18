@@ -433,7 +433,9 @@ prouvés par sonde à la tête, sans décision du propriétaire en attente :
   `uc08-visibilite`, prouvé deux fois) : un poste qui détient une copie partielle se réaligne à chaque synchronisation
   (`readableProjectsNow` compte les copies, que la portée servie ne contient pas) et inscrit un refus `projects.get` par la
   comparaison locale — `src/backend/modules/sync/service.ts` (détection du changement de portée et contenus partagés
-  seulement), essais nouveaux ; lancé après l'intégration de `sync-finance-portefeuille` (même fichier) ;
+  seulement), essais nouveaux ; lancé après l'intégration de `sync-finance-portefeuille` (même fichier) ; **intégré le
+  2026-10-18** (approuvé au premier tour) ; restent : gain sans signal du point d'un projet détenu seulement en copie
+  (dépend du signal du point), ligne reçue `pending` d'un projet en copie redemandée à chaque cycle (`contents.ts`) ;
 - `fuites-historique-listes` (**sécurité**, UC-08, UC-36, UC-17, UC-19 ; K repris par COORD) : `history.list` et
   `GET /v1/history` du point rendent, dans les données d'un événement lisible, des titres d'objets que le compte ne lit
   pas et la fiche du projet (`meetings.proposal_accepted`, `meetings.agenda_added`, `documents.divergence_applied`) ;

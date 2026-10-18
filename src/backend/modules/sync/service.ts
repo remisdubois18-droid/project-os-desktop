@@ -808,33 +808,23 @@ export class SyncService {
       // Borne de transport commune (L4.7), comme les fichiers gérés : chaque module impose sa borne de producteur
       // (`sharedContent.maxContentBytes`, défaut 4 Mio) ; le partage `audio` dépose jusqu'à ~96 Mio.
       (method, sha256, projectId, body) => this.pointRequest(method, contentPath(sha256, projectId), token, body, { timeoutMs: 60_000, maxBytes: CONTENT_MAX_BYTES + 64 * 1024 }),
-      // Lecture du projet décidée par le dispatcher (contrôle d'accès réel, état d'accès répliqué de ce poste), pour le
-      // compte choisi seulement : les copies ne sont reçues que pour le compte choisi, titulaire confirmé du jeton.
-      // Projets listés d'abord (résultat filtré par l'accès, aucun refus tracé), puis lecture du projet lui-même ; une
-      // décision par projet et par cycle.
+      // Lecture du projet décidée sur l'état d'accès répliqué de ce poste, pour le compte choisi seulement : les copies
+      // ne sont reçues que pour le compte choisi, titulaire confirmé du jeton. Même décision que le point, qui ne sert un
+      // contenu partagé qu'au lecteur du projet entier (`accountReadsProject`) : projets réels lus en entier
+      // (`entireProjectsNow`, chantier `realign-copie-chaque-cycle`, constat CS-1 (b)) — jamais un projet détenu en
+      // copie partielle ni un projet listé en résumé projeté (le point les refuserait), et aucun appel `projects.get`
+      // contrôlé, qui inscrivait un refus au Journal sous le nom du titulaire. Une décision par cycle (aperçu lu une
+      // fois) ; aperçu illisible : rien n'est reçu à ce cycle.
       (() => {
-        const decided = new Map<string, boolean>();
-        let listed: Set<string> | null = null;
+        let entire: Promise<Set<string>> | null = null;
         return async (accountId: string, projectId: string) => {
           if (accountId !== this.s.actor.id || !this.topCall) return false;
-          if (decided.has(projectId)) return decided.get(projectId)!;
-          let ok = false;
+          entire ??= this.entireProjectsNow();
           try {
-            if (!listed) {
-              // Aperçu des permissions (toujours permis) : sans aucune lecture des projets, rien n'est demandé.
-              const mine = (await this.topCall('access.myPermissions', {})) as { capabilities: { method: string; decision: string }[] };
-              const canList = mine.capabilities.find((x) => x.method === 'projects.list')?.decision;
-              listed = canList === 'denied' || canList === undefined ? new Set() : new Set(((await this.topCall('projects.list', {})) as { id: string }[]).map((x) => x.id));
-            }
-            if (listed.has(projectId)) {
-              await this.topCall('projects.get', { id: projectId });
-              ok = true;
-            }
+            return (await entire).has(projectId);
           } catch {
-            ok = false;
+            return false;
           }
-          decided.set(projectId, ok);
-          return ok;
         };
       })(),
     );
@@ -2338,34 +2328,63 @@ export class SyncService {
   }
 
   /**
-   * Portée courante du titulaire du jeton sur ce poste (L2-b) : projets que le compte lit, décidés par le dispatcher
-   * de ce poste — appels `projects.list` puis `projects.get` de premier niveau, le même contrôle d'accès réel que
-   * `ContentFlows` et que `accountReadsProject` du point, sans dépendance au module `access`. Seuls les projets
-   * connus de la copie sont candidats : le gain d'un projet jamais servi est détecté par le signal du point
-   * (`noteScopeChange`), qui fait foi ; la comparaison locale couvre la perte et le gain d'un projet présent.
+   * Projets **réels** de cette copie (table `projects`) que le compte choisi lit **en entier** — ce que le point sert
+   * comme projets réels : `readableProjectsOf` du point, soit `accountReadsProject` (« Lire un projet » accordé par une
+   * permission sans règle de portée « espace » ou « projet »). Chantier `realign-copie-chaque-cycle` (constat CS-1 des
+   * relectures de la fiche `uc08-visibilite`).
+   *
+   * - **Décision sans trace** : lue dans l'aperçu des permissions du compte choisi (`access.myPermissions`, toujours
+   *   permis, aucun refus inscrit), réception `entire` de chaque projet (`ProjectReach`, calcul partagé entre le poste
+   *   et le point, ADR-K11 v4 §A.1 : même règle que `accountReadsProject`, essai d'équivalence dans
+   *   `sync-portee-copie-stable.test.ts`). Jamais d'appel `projects.get` contrôlé : sur un projet listé en résumé
+   *   projeté, il inscrivait un refus au Journal sous le nom du titulaire (CS-1 (b), (c)). Un seul aperçu, quel que soit
+   *   le nombre de projets (et aucun appel `projects.list`).
+   * - **Copies exclues** : un projet détenu seulement en copie partielle (`sync_copy_documents`) est ouvert en lecture
+   *   sur ce poste par la permission dérivée « copie », mais le point ne le compte jamais dans la portée servie (règle B
+   *   du lot L5-3) ni ne sert ses contenus partagés ; il est gouverné par son propre mécanisme (documents servis et
+   *   retirés au tirage). L'aperçu ne décrit la réception que des projets réels ; le filtre par `projects` le garde.
+   * - **Aperçu sans compte** (mode individuel, ou aucun compte choisi) : décision de « Lire un projet » sur l'espace —
+   *   tous les projets réels en mode individuel (le propriétaire a toutes les capacités), aucun sans compte choisi.
+   *
+   * Lève si l'aperçu est illisible : l'appelant décide (comparaison sans conclusion, contenu non reçu à ce cycle).
+   */
+  private async entireProjectsNow(): Promise<Set<string>> {
+    if (!this.topCall) throw new PosError('INTERNAL', 'Exécuteur des appels de premier niveau absent : lecture des projets non décidable.');
+    const mine = (await this.topCall('access.myPermissions', {})) as {
+      account?: { id: string } | null;
+      capabilities?: { method: string; decision: string }[];
+      reach?: { projectId: string | null; reach: string }[];
+    };
+    const real = this.copyProjects();
+    if (!mine.account) {
+      const decision = mine.capabilities?.find((x) => x.method === 'projects.get')?.decision;
+      return decision === 'granted' || decision === 'always' ? real : new Set();
+    }
+    if (!Array.isArray(mine.reach)) throw new PosError('INTERNAL', 'Aperçu des permissions sans réception par projet : lecture des projets non décidable.');
+    const out = new Set<string>();
+    for (const e of mine.reach) if (e.reach === 'entire' && e.projectId !== null && real.has(e.projectId)) out.add(e.projectId);
+    return out;
+  }
+
+  /**
+   * Portée courante du titulaire du jeton sur ce poste (L2-b), comparée à la portée servie : projets réels de la copie
+   * que le compte lit en entier (`entireProjectsNow` — décision sans trace, copies partielles exclues, comme la portée
+   * servie du point). Seuls les projets réels de la copie sont candidats : la comparaison locale détecte la **perte**
+   * d'un projet servi ; le **gain** d'un projet jamais servi en réel — projet absent du poste, ou détenu seulement en
+   * copie partielle (la permission dérivée « copie » ne dit pas ici si la lecture est devenue entière) — est détecté par
+   * le signal du point (`noteScopeChange`), qui fait foi. Avant ce correctif, les copies étaient comptées comme
+   * « lues » : la comparaison voyait un gain à chaque synchronisation et le poste se réalignait à chaque cycle (CS-1 (a)).
    * `null` : la portée courante n'est pas décidable ici (autre compte choisi que le titulaire, exécuteur absent,
    * permissions illisibles) — la comparaison locale ne conclut pas, sans jamais inventer une perte ni un gain.
    */
   private async readableProjectsNow(accountId: string): Promise<Set<string> | null> {
     if (!this.topCall || accountId !== this.s.actor.id) return null;
-    const out = new Set<string>();
     try {
-      const mine = (await this.topCall('access.myPermissions', {})) as { capabilities: { method: string; decision: string }[] };
-      const canList = mine.capabilities.find((x) => x.method === 'projects.list')?.decision;
-      if (canList === 'denied' || canList === undefined) return out;
-      for (const p of (await this.topCall('projects.list', {})) as { id: string }[]) {
-        try {
-          await this.topCall('projects.get', { id: p.id });
-          out.add(p.id);
-        } catch {
-          /* lecture refusée : hors de la portée du compte */
-        }
-      }
+      return await this.entireProjectsNow();
     } catch {
       /* permissions illisibles : portée courante inconnue — la comparaison locale ne conclut pas */
       return null;
     }
-    return out;
   }
 
   /**
