@@ -87,3 +87,25 @@ Voir [Questions ouvertes](OPEN_QUESTIONS.md). Toute nouvelle décision doit pré
 - Le lecteur ONE ne s'exécute plus que confiné (Bubblewrap, sous Linux) : prérequis du système, sans repli non confiné.
 - Qualification Windows : GitHub Actions Windows pour les essais automatiques, machine virtuelle Windows 11 locale pour l'installateur, l'audio et la recette humaine ; aucune signature, diffusion de test restreinte jusque-là. Chaque exécution Windows facturable attend l'accord du propriétaire.
 
+
+## Arbitrages du propriétaire — 18 octobre 2026 (fiches de conception du 2026-10-17)
+
+Réponses données dans la conversation, question par question
+(`docs/conception/propositions-2026-10-17/DECISIONS_A_PRENDRE.md`) :
+
+| Code | Décision |
+|---|---|
+| D-SD-0 | A : documents, finances, portefeuille, imports et packs sont synchronisés entre les postes d'une équipe, chacun avec ses limites écrites. |
+| I-1 | La synchronisation des capacités, intégrée le 2026-10-17 (`5b755ca9`), est gardée (cohérente avec D-SD-0 = A). |
+| I-2 | A : reporter un écart d'un document dans la fiche du projet exige « Lire un projet » et « Modifier un projet ». |
+| I-3 | A : un lecteur partiel voit le vrai statut d'un projet dans la liste des projets. |
+| I-4 | A : en mode individuel, une ressaisie identique par l'API qui change l'heure et l'auteur d'une capacité est une limite acceptée. |
+| I-5 | A : une saisie égale à la valeur du point, concurrente d'une autre écriture de la même capacité, est refusée sans conflit à arbitrer. |
+| D-SD-1 | A : une version créée sur un poste en équipe reste « en attente » sans numéro jusqu'au point, puis prend son numéro dans l'ordre du point. |
+| D-SD-2 | B : un compte en accès partiel qui lit un document en reçoit le fichier à la demande, en lecture seule (tranche T5) ; jusque-là, l'objet seul. |
+| D-SD-3 | A : un import en équipe au-delà de 4 Mio par opération est refusé avec une explication et un découpage proposé. |
+| D-SD-4 | C : aucun espace d'équipe n'est encore utilisé sur plusieurs postes réels ; aucune reprise, limite écrite. |
+| D-SD-5 | Aucune limite de taille d'un document en usage individuel. En équipe, tous les fichiers doivent pouvoir passer : chantier à prévoir (transfert qui reprend après une coupure, alerte de place sur le point). En attendant, au-delà de la borne actuelle du transport (128 Mio), le fichier reste sur son poste avec un message clair. |
+
+Méthode de travail choisie le même jour : les chantiers continuent par workflows (plusieurs agents en arbres isolés,
+relecture adversariale) ; les autres décisions des fiches sont posées par lots dans la conversation.
