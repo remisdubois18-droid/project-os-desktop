@@ -462,6 +462,11 @@ tranches, les zones des chantiers clos qu'elles touchent.
 - `cf-E0` (U, COORD) : affichage factuel en équipe — `team-notice.ts`, `TeamNotice.tsx`, `pending-rows.ts` (nouveaux), `SyncPanel.tsx`, `ConnectionAccess.tsx`, `MailPanel.tsx` (écrans des connecteurs), essais `connectors-equipe-*`, `connectors-lignes-signalees` ;
 - `cf-C` (COORD) : choix des outils prioritaires — `docs/conception/CONNECTEURS_PRIORITES.md` (nouveau).
 
+**État au 2026-10-19** : `sd-T2b`, `sd-T6b`, `uc08-T0`, `uc08-T1e`, `cf-E1a` et `cf-E0` approuvés par leur relecture et intégrés ;
+`sd-T12`, `uc08-T8` et `cf-C` (documentaires) refusés au second tour : sources tierces non joignables depuis l'environnement
+(prix des services de coédition), limite du compte rendu sous-déclarée dans les guides, attributions de sources inexactes ;
+à reprendre.
+
 ## Chevauchements connus
 
 Les preuves sont dans `audit-2026-09-27.md`. La colonne « Chemins ou fonctions » sert au contrôle automatique pour
