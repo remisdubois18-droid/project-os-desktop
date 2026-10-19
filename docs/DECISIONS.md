@@ -122,6 +122,16 @@ Réponses données dans la conversation, question par question
 | D-UC08-3 | (c) : quand le compte ne peut certainement pas modifier un élément, les boutons de modification sont absents, avec une note qui l'explique (même règle que le menu, R-51). |
 | D-UC08-5 | (A) : pas de droits par champ pour l'instant ; la limite est écrite. |
 | D-UC08-6 | (A) : pas de vue réservée à des rôles pour l'instant ; une vue n'est masquée que si aucun de ses types n'est lisible ; une capacité « voir la vue » pourra s'ajouter plus tard. |
+| D-CF-1 | A : pour la sortie, un connecteur est « vérifié » après un essai contre un serveur simulé, dans l'application assemblée, avec la recette Windows (le propriétaire assouplit ici, pour les connecteurs, la règle « un test simulé ne suffit pas » de `DELIVERY_PLAN.md`). D-CF-9 est sans objet. |
+| D-CF-2, D-CF-3 | Livrer d'abord les connecteurs des outils les plus utilisés (choix laissé à la coordination, sur des données d'usage publiques), et permettre d'en ajouter facilement de spécifiques (D-CF-10). |
+| D-CF-4 | B : chaque organisation enregistre sa propre application OAuth et saisit son identifiant ; aucun coût pour le propriétaire ; conception compatible avec un identifiant fourni plus tard. |
+| D-CF-5 | Sens choisi par connexion par l'administrateur : lecture seule par défaut pour les tickets et les contacts, deux sens activables ; publication seule vers le wiki. |
+| D-CF-6 | B : avant la sortie, les écritures des connecteurs sont répliquées par le point comme les autres données ; d'ici là, limite affichée et rapprochement sûr (CF-E0, CF-E1a, CF-E1b). |
+| D-CF-7 | CardDAV et LDAP (annuaire d'entreprise, Active Directory) dès la sortie. |
+| D-CF-8 | B : publication vers le wiki page par page, trace exacte, reprise sans doublon. |
+| D-CF-10 | Project OS crée un connecteur à partir du nom de l'outil ou d'un lien : détection automatique sans IA (standards OpenAPI, CardDAV, WebDAV, RSS et catalogue d'outils connus), puis assistant IA facultatif pour un outil inconnu ; l'administrateur valide toujours avant usage. Les connecteurs à code passent par les extensions quand leur isolement Windows (X4) est validé. |
+| D-CF-11 | A et B : un connecteur apporté par une extension est rejoué contre son profil simulé à l'installation, affiché avec son origine, puis « conçu » jusqu'à un test de connexion réussi et tracé. |
+| D-CF-12 | B2, portée S1 : pour les nouvelles sources entrantes, la trace ne garde pas les valeurs reçues et la base des liens les garde en empreinte ; aucune source entrante activable avant cette règle. |
 
 Méthode de travail choisie le même jour : les chantiers continuent par workflows (plusieurs agents en arbres isolés,
 relecture adversariale) ; les autres décisions des fiches sont posées par lots dans la conversation.
