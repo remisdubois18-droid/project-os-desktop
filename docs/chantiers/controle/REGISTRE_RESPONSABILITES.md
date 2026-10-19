@@ -441,7 +441,11 @@ prouvés par sonde à la tête, sans décision du propriétaire en attente :
   pas et la fiche du projet (`meetings.proposal_accepted`, `meetings.agenda_added`, `documents.divergence_applied`) ;
   `risks.register`, `phases.overview` et les listes de réunions rendent des objets d'un type que le compte ne peut pas
   lister — `src/backend/modules/access/service.ts` (`filterHistoryEvents`, `filterResult`), essais nouveaux ; lancé
-  après l'intégration de `fuites-preparation-divergences` (même fichier).
+  après l'intégration de `fuites-preparation-divergences` (même fichier) ; **intégré le 2026-10-19** (approuvé au sixième
+  tour, balayage de 57 méthodes) ; restent ouverts : erreur de `documents.syncExternal` (module), origine d'une
+  proposition issue d'une réunion illisible (`sourceId`, `sourceExcerpt`), `extensions.activity` et `extensions.panels`,
+  limite et position dans `portfolio.targets` (module), oracle d'existence de `imports.preview` (module), aperçu de
+  modèle en mode projet trop restreint, textes libres saisis (noms de ressources, nom du fichier audio), totaux de module.
 
 ## Chevauchements connus
 
