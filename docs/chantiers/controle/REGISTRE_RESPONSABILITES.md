@@ -485,6 +485,8 @@ seules tranches, les zones des chantiers clos qu'elles touchent.
   négatif « crochet qui rend un autre projet »), `tests/integration/connectors-equipe-constat.test.ts` (R4 inversé) ; couplage d'essais
   avec `sd-T1c` (réalignement) : la seconde intégrée rejoue les essais de réalignement de l'autre.
 
+**État au 2026-10-19 (nuit)** : `cf-CF0` et `cf-E1b` approuvées, finies (essais de la règle 5, des gestes permis, cas Q7, crochet restreint aux méthodes à identifiant de connexion) et intégrées. Examen de chevauchement de `ProvidersPage.tsx` avec `assistants-projet-admin` (point 39 de la fiche) : le fichier est à `cf-CF0`, puis T4, T7 et T15 des assistants, une tranche à la fois.
+
 Branches non intégrées touchant ces fichiers (procédure P-8, 2026-10-19) : `coord-csvtail`, `coord-k17`, `mc-essai-88`, `mc-essai-90`,
 `mc17-essai`, `mc22-essai`, `mc28-essai`, `mc29-essai` ; `git cherry HEAD <branche>` n'y trouve aucun commit absent de la tête.
 
