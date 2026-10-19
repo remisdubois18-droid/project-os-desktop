@@ -5,6 +5,9 @@
  * 2) application confirmée (`connectors.apply`) de l'analyse montrée (même empreinte), avec confirmation distincte
  *    des décisions qui arrivent dans un état terminé. En cas d'échec, rien n'est modifié : la cause est affichée et
  *    « Relancer l'analyse » permet de reprendre.
+ *
+ * Tranche CF-E0 (fiche `connecteurs-familles` v11) : bandeau d'équipe avant l'analyse et la confirmation ; quand rien
+ * n'est à écrire, les lignes signalées sont citées au lieu de « Rien à synchroniser … à jour ».
  */
 import { useEffect, useId, useState } from 'react';
 import type {
@@ -20,7 +23,9 @@ import type {
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
 import { SYNC_DECISION_LABELS, SYNC_DIRECTION_LABELS, SYNC_MASTER_LABELS, SYNC_RESOLUTION_LABELS, SYNC_ROW_KIND_LABELS, SYNC_STATUS_LABELS, SYNC_STATUS_TONES } from './labels';
+import { nothingToDoMessage } from './pending-rows';
 import { CountsList } from './SyncHistory';
+import { TeamNotice } from './TeamNotice';
 
 export function SyncPanel({ connection, onClose }: { connection: ConnectorSummary; onClose: () => void }) {
   const uid = useId();
@@ -114,6 +119,7 @@ export function SyncPanel({ connection, onClose }: { connection: ConnectorSummar
     <section className="connectors-card" aria-labelledby={`${uid}-title`}>
       <h3 id={`${uid}-title`}>Analyse de la synchronisation</h3>
       <p className="muted">Rien n’est modifié tant que vous n’avez pas confirmé l’application. Chaque choix relance l’analyse.</p>
+      <TeamNotice genre={connection.kind} place="sync" />
       {loading && <Spinner label="Analyse en cours…" />}
       <ErrorBanner error={error} title="L’analyse n’a pas pu être faite" />
       {analysis && (
@@ -156,7 +162,7 @@ export function SyncPanel({ connection, onClose }: { connection: ConnectorSummar
               onError={(e) => setError(e)}
             />
           )}
-          {analysis.nothingToDo && <p className="connectors-done">Rien à synchroniser : Project OS et le fichier sont à jour.</p>}
+          {analysis.nothingToDo && <NothingToDoNotice rows={rows} />}
           {rows.length > 0 && (
             <label className="connectors-check">
               <input type="checkbox" checked={showUnchanged} onChange={(e) => setShowUnchanged(e.target.checked)} /> Afficher aussi les lignes inchangées
@@ -207,6 +213,18 @@ export function SyncPanel({ connection, onClose }: { connection: ConnectorSummar
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * Message de l'analyse sans écriture (tranche CF-E0) : « Rien à synchroniser … à jour » seulement si aucune ligne
+ * n'est signalée ; sinon « Rien à écrire » et les lignes signalées, calculées à partir des lignes rendues.
+ */
+export function NothingToDoNotice({ rows }: { rows: readonly ConnectorSyncRow[] }) {
+  return (
+    <p className="connectors-done" data-nothing-to-do>
+      {nothingToDoMessage(rows)}
+    </p>
   );
 }
 
