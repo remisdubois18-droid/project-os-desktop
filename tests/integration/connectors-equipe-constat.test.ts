@@ -10,8 +10,8 @@
  * - X (annexe H1) : un même objet porte une référence différente selon le poste.
  * - R1 à R4 (annexe C) : au réalignement, l'objet créé par le connecteur disparaît, le lien reste (orphelin), le titre
  *   partagé revient à la valeur du point, l'historique des connecteurs est retiré, la trace et la copie précédente
- *   restent ; puis le compte limité au projet ne peut plus analyser sa propre connexion (R4, **inversé plus tard par
- *   CF-E1b**).
+ *   restent ; puis le compte limité au projet analyse encore sa propre connexion (R4, **inversé par CF-E1b** : crochet
+ *   `resolveAccessTarget` du module, `connectors/access.ts` ; la ligne orpheline y est « à revoir »).
  * - M1 à M3 (annexe H3) : comptes de messagerie et propositions restent sur le poste et disparaissent au réalignement.
  *
  * Le reste (E1 à E3, X, R1 à R3, M1 à M3) est inversé par CF8 (écritures des connecteurs répliquées par le point).
@@ -177,7 +177,7 @@ describe('témoin CF-E0 : écritures des connecteurs en espace d’équipe (éta
     ]);
   });
 
-  it('R1 à R4 : réalignement de B (objet et historique retirés, lien orphelin, trace et copie gardées) ; analyse refusée au compte limité', async () => {
+  it('R1 à R4 : réalignement de B (objet et historique retirés, lien orphelin, trace et copie gardées) ; analyse permise au compte limité (CF-E1b)', async () => {
     const { root, a, b, p, alpha, before, realignB } = await team();
     const { c, applied } = await connectAndApply(b, root, alpha, before.ref, 'Créé par le connecteur sur B');
     expect(applied.outcome).toBe('applied');
@@ -209,9 +209,11 @@ describe('témoin CF-E0 : écritures des connecteurs en espace d’équipe (éta
     expect(connectorEvents()).toBe(0);
     expect(db().get<{ n: number }>('SELECT COUNT(*) AS n FROM connector_syncs WHERE connection_id = ?', c.id)!.n).toBe(1);
     expect(copies()).toBe(1);
-    // R4 : le compte limité au projet ne peut plus analyser sa propre connexion (projet cherché dans l'historique).
-    // Inversé par CF-E1b (`resolveAccessTarget`).
-    await expect(b.call('connectors.analyse', { id: c.id })).rejects.toThrow(/seule une permission sur tout l’espace s’applique/);
+    // R4 (inversé par CF-E1b) : l'historique ne donne plus le projet de la connexion ; le crochet `resolveAccessTarget`
+    // du module rend celui de la ligne de connexion du poste. Le compte limité au projet analyse sa propre connexion,
+    // et la ligne au lien orphelin y est « à revoir » (ni rapprochée ni recréée).
+    const an = await b.call('connectors.analyse', { id: c.id });
+    expect(an.rows.find((r) => r.line === 3)).toMatchObject({ kind: 'new_in_file', status: 'signal', itemId: null, allowed: ['keep'] });
   });
 
   it('M1 à M3 : compte de messagerie et proposition restent sur B, puis disparaissent au réalignement', async () => {
