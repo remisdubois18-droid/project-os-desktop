@@ -6,6 +6,16 @@
  * refuse la lecture (`INTERNAL` : donnée corrompue — jamais une absence silencieuse, même règle que
  * `meetings.guestCopies`). Sans la table (espace dont le module `sync` n'est pas monté) : aucune copie.
  * Aucune écriture : le port ne lit que les copies détenues, jamais les tables réelles.
+ *
+ * Attribution des copies (fiche `uc08-visibilite`, tranche T1e, manque M1-e ; R-48 Q-4 : un poste partagé par
+ * plusieurs comptes ne présente « que ce que lit le compte qui synchronise ») : le point remet ces copies au compte
+ * titulaire du jeton du nœud (`sync_state.token_account`). Si un autre compte de l'espace est choisi sur ce poste,
+ * elles ne sont pas les siennes et le port n'en rend **aucune** — même règle que les copies de réunion
+ * (`meetings.guestCopies`, revue CTRL nº 9, M109-1) et que `requireTokenHolder` (`sync/service.ts`). Aucun compte
+ * choisi (auteur = profil du poste) ou titulaire non encore confirmé (`token_account` absent) : copies rendues.
+ * Effet voulu sur la garde d'écriture « copie reçue, en lecture seule » du noyau (`core/handlers.ts`), qui lit ce
+ * port : pour cet autre compte, l'identifiant d'une copie n'existe pas sur ce poste (`NOT_FOUND`, comme un
+ * identifiant inconnu — rien ne révèle la copie du titulaire) ; rien n'est écrit, avant comme après.
  */
 import { PosError } from '../../../core/contracts/errors';
 import {
@@ -27,13 +37,27 @@ function hasCopyTable(session: WorkspaceSession): boolean {
   return session.db.get<{ x: number }>(`SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'sync_copy_documents'`) !== undefined;
 }
 
+/**
+ * Vrai si les copies détenues par ce poste sont celles du compte choisi (tranche T1e, M1-e) : titulaire du jeton
+ * non confirmé (`token_account` absent), compte choisi titulaire du jeton, ou aucun compte de l'espace choisi
+ * (auteur = profil du poste). Faux pour tout autre compte de l'espace choisi sur ce poste. Même test, sur les mêmes
+ * tables, que `meetings.guestCopies` et `requireTokenHolder` (la fusion des trois tests en une fonction partagée
+ * est proposée pour la prochaine tranche qui touche `sync/service.ts`).
+ */
+function copiesOfChosenAccount(session: WorkspaceSession): boolean {
+  const holder = session.db.get<{ value: string }>(`SELECT value FROM sync_state WHERE key = 'token_account'`);
+  const holderId = holder ? ((JSON.parse(holder.value) as { id?: string } | null)?.id ?? null) : null;
+  if (holderId === null || holderId === session.actor.id) return true;
+  return session.db.get<{ x: number }>('SELECT 1 AS x FROM access_accounts WHERE id = ?', session.actor.id) === undefined;
+}
+
 function row(session: WorkspaceSession, kind: 'item' | 'project', id: string): CopyRow | undefined {
-  if (!hasCopyTable(session)) return undefined;
+  if (!hasCopyTable(session) || !copiesOfChosenAccount(session)) return undefined;
   return session.db.get<CopyRow>('SELECT id, document FROM sync_copy_documents WHERE kind = ? AND id = ?', kind, id);
 }
 
 function rows(session: WorkspaceSession, kind: 'item' | 'project'): CopyRow[] {
-  if (!hasCopyTable(session)) return [];
+  if (!hasCopyTable(session) || !copiesOfChosenAccount(session)) return [];
   return session.db.all<CopyRow>('SELECT id, document FROM sync_copy_documents WHERE kind = ? ORDER BY id', kind);
 }
 
