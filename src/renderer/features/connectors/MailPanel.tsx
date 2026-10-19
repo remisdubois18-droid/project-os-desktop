@@ -2,12 +2,16 @@
  * Section « Messagerie » de la page « Connecteurs » (mission 4 (b)) : comptes IMAP/SMTP d'un projet, mot de passe dans
  * le coffre du poste, test sans lecture ni envoi, lecture seule des derniers messages, message → proposition à valider,
  * envoi après aperçu exact et accord explicite, trace des envois (sans le texte).
+ *
+ * Tranche CF-E0 (fiche `connecteurs-familles` v11) : bandeau d'équipe en tête du panneau — comptes de messagerie et
+ * propositions créés ici restent sur ce poste.
  */
 import { useId, useState } from 'react';
 import type { MailAccount, MailListing, MailSendPreview, ConnectorRemoteTest } from '../../../core/contracts/api/connectors';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
+import { TeamNotice } from './TeamNotice';
 
 type Security = 'tls' | 'starttls' | 'none';
 
@@ -303,6 +307,7 @@ export function MailPanel() {
         <h2 id={`${uid}-title`}>Messagerie</h2>
         <Button onClick={() => setCreating(true)}>Nouveau compte de messagerie</Button>
       </header>
+      <TeamNotice genre="mail" place="mail" />
       <p className="muted small">
         IMAP en lecture seule et SMTP (testés sur serveur simulé ; compatibilité avec votre serveur à vérifier par le test). Un message devient une proposition à
         valider ; chaque envoi est montré puis confirmé. Aucun texte de message n’est conservé, hors d’une proposition.
