@@ -3,11 +3,17 @@
  * du poste et test de connexion ; pour toute connexion, politique d'écriture — confirmation de chaque synchronisation
  * (défaut) ou application par politique dans un périmètre explicite, les opérations sensibles restant confirmées — et
  * application selon la politique.
+ *
+ * Tranche CF-E0 (fiche `connecteurs-familles` v11) : bandeau d'équipe près de l'application par politique ; le compte
+ * rendu de `connectors.run` cite les lignes signalées ou en erreur de `runResult.analysis` (lignes rendues, jamais le
+ * texte des raisons), qui ne sont pas traitées par la politique.
  */
 import { useId, useState } from 'react';
 import type { ConnectorPolicyRun, ConnectorRemoteTest, ConnectorSummary } from '../../../core/contracts/api/connectors';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Badge, Button, ErrorBanner, FormField } from '../../components/ui';
+import { policyPendingMessage } from './pending-rows';
+import { TeamNotice } from './TeamNotice';
 
 export function ConnectionAccess({ connection, onChanged }: { connection: ConnectorSummary; onChanged: () => void }) {
   const uid = useId();
@@ -149,6 +155,7 @@ export function ConnectionAccess({ connection, onChanged }: { connection: Connec
             </span>
           )}
         </div>
+        <TeamNotice genre={c.kind} place="policy" />
         {current && (
           <div className="connectors-actions">
             <Button variant="primary" size="sm" disabled={busy} onClick={() => run(async () => setRunResult(await call('connectors.run', { id: c.id })))}>
@@ -156,23 +163,44 @@ export function ConnectionAccess({ connection, onChanged }: { connection: Connec
             </Button>
           </div>
         )}
-        {runResult &&
-          (runResult.applied ? (
-            <p className="connectors-done" role="status">
-              Synchronisation appliquée selon la politique : {runResult.sync!.counts.toProject} ligne(s) reportée(s) dans le projet, {runResult.sync!.counts.toFile} dans le fichier.
-            </p>
-          ) : (
-            <div role="status">
-              <p className="connectors-warning">Rien n’a été appliqué par la politique :</p>
-              <ul className="connectors-messages">
-                {runResult.reasons.map((r) => (
-                  <li key={r}>{r}</li>
-                ))}
-              </ul>
-              <p className="hint">Utilisez « Analyser la synchronisation » pour confirmer ces opérations une à une.</p>
-            </div>
-          ))}
+        {runResult && <PolicyRunReport runResult={runResult} />}
       </fieldset>
+    </div>
+  );
+}
+
+/**
+ * Compte rendu d'une application par politique (`connectors.run`) : appliquée ou non, puis les lignes signalées ou en
+ * erreur de `runResult.analysis`, que la politique n'a pas traitées (tranche CF-E0). Les lignes citées sont calculées
+ * à partir des lignes rendues (filtrées par le contrôle d'accès), jamais à partir du texte des raisons.
+ */
+export function PolicyRunReport({ runResult }: { runResult: ConnectorPolicyRun }) {
+  const pending = policyPendingMessage(runResult.analysis.rows);
+  return runResult.applied ? (
+    <div role="status" data-policy-run="applied">
+      <p className="connectors-done">
+        Synchronisation appliquée selon la politique : {runResult.sync!.counts.toProject} ligne(s) reportée(s) dans le projet, {runResult.sync!.counts.toFile} dans le fichier.
+      </p>
+      {pending && (
+        <p className="connectors-warning" data-policy-pending>
+          {pending}
+        </p>
+      )}
+    </div>
+  ) : (
+    <div role="status" data-policy-run="not-applied">
+      <p className="connectors-warning">Rien n’a été appliqué par la politique :</p>
+      <ul className="connectors-messages">
+        {runResult.reasons.map((r) => (
+          <li key={r}>{r}</li>
+        ))}
+      </ul>
+      {pending && (
+        <p className="connectors-warning" data-policy-pending>
+          {pending}
+        </p>
+      )}
+      <p className="hint">Utilisez « Analyser la synchronisation » pour confirmer ces opérations une à une.</p>
     </div>
   );
 }
