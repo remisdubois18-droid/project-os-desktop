@@ -332,7 +332,33 @@ export interface ReplicationDeclaration {
    * `SharedContentDeclaration`).
    */
   managedFiles?: readonly ManagedFilesDeclaration[];
+  /**
+   * Forme d'écriture des lignes répliquées, **par genre d'entité** (R-ECR v7, fiche `sync-documents` §2.2 ; tranche T6b,
+   * critère CA-14) : clé = genre d'entité qui désigne les lignes d'une table du module (valeur de `events.entity_kind`
+   * et de `UnrecordedWrite.entityKind`, par exemple `finance_capacity`), valeur = forme (`WriteForm`). Indexée par genre,
+   * jamais une valeur unique pour le module : un module peut porter des tables de formes différentes, et le point ne
+   * connaît d'une écriture égale que son genre d'entité (relecture du 2026-10-19). Une seule forme par genre : deux
+   * modules qui déclarent deux formes différentes pour le même genre n'en ont aucune (la règle d'entité s'applique).
+   *
+   * Lue aujourd'hui par le seul point (`supersededEqualWrite`) : une écriture égale d'une entité dont le genre est
+   * déclaré `'P'` n'est jamais refusée par la règle d'entité ; tout autre genre (non déclaré, `'A'`, `'L'`) garde la
+   * règle d'entité (forme L : refus sans conflit de la saisie égale concurrente, décision I-5 A du 18 octobre 2026).
+   * Ne déclarer `'P'` qu'avec le port au retour du module (tranche T0p) : sans lui, l'heure et l'auteur de la ligne
+   * peuvent différer d'un poste à l'autre après une écriture égale acceptée. Aucune table réelle n'est déclarée par T6b.
+   */
+  writeForms?: Readonly<Record<string, WriteForm>>;
 }
+
+/**
+ * Forme d'écriture d'une table répliquée (R-ECR v7, fiche `sync-documents` §2.2, R-ECR-3) ; une table suit une seule
+ * forme :
+ * - `'A'` (affectation seule) : ligne sans métadonnée commune (`updated_at`, `updated_by`) ni colonne mixte ;
+ * - `'P'` (port au retour) : clés écrites par des opérations séparées qui partagent une métadonnée commune ou une colonne
+ *   mixte ; la dernière écriture retenue par le point est rétablie sur le poste d'origine par le port du module (T0p) ;
+ * - `'L'` (celle que T6 a intégrée) : chaque écriture affecte toutes les clés de valeur de la ligne (capacités) ; une
+ *   écriture égale concurrente est refusée sans conflit au point (I-5 A).
+ */
+export type WriteForm = 'A' | 'P' | 'L';
 
 /* ------------------------------------------------------------------ Portées des tables (R-48, ADR-K11 v4 §A, v5 §4 ; lot L0) */
 

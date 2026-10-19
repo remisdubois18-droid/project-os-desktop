@@ -42,7 +42,7 @@ import { reduceToScope } from '../modules/sync/reduced';
 import { createArchive } from '../modules/backup/archive';
 import { quoteIdent, SqliteDb } from '../db/sqlite';
 import { workspacePaths } from '../workspace/layout';
-import type { CaptureTransaction, TableScope } from '../modules/types';
+import type { BackendModule, CaptureTransaction, TableScope, WriteForm } from '../modules/types';
 import type { Db } from '../db/sqlite';
 
 export interface AuthorityAccount {
@@ -940,17 +940,33 @@ export class PointAuthority implements SyncAuthority {
    * point, puis 7 ou un retrait refusés en conflit : sonde Z3). Aucune opération concurrente sur l'entité : appliquée.
    * Message du refus, sinon `null` ; dit du point de vue de l'auteur (sonde Z4 : la saisie a pu changer la valeur sur
    * son poste, elle n'est égale qu'au point) — résumé neutre de la valeur, jamais « identique » ni « inchangée ».
+   *
+   * Forme P (tranche T6b, critère CA-14 de la fiche `sync-documents` §2.17) : une écriture égale d'une entité dont le
+   * genre est déclaré en forme P (`ReplicationDeclaration.writeForms`) n'est jamais jugée ici — ses clés sont écrites
+   * par des opérations séparées qui partagent l'heure et l'auteur de la ligne ; la règle d'entité y refuserait une
+   * écriture égale d'une clé parce qu'une autre clé de la ligne a été écrite ailleurs, et ce refus ne serait recouvert
+   * par rien (§2.2). Elle est appliquée comme toute écriture ; la convergence de l'heure et de l'auteur revient au port
+   * au retour du module (T0p). Tout autre genre (non déclaré, forme A ou L) garde la règle d'entité (I-5 A).
    */
   private supersededEqualWrite(tx: CaptureTransaction, p: PendingReplay, silent: readonly UnrecordedWrite[]): string | null {
     const op = p.op as SyncOperation | undefined;
     if (!silent.length || !op || typeof op.baseSeq !== 'number' || op.method.startsWith('items.') || op.method.startsWith('proposals.')) return null;
+    const judged = silent.filter((w) => !this.portFormKinds().has(w.entityKind));
+    if (!judged.length) return null;
     const index = p.index ?? new ConcurrencyIndex(tx.session.db, p.node);
-    for (const w of silent) {
+    for (const w of judged) {
       if (!index.rowsFor(w.entityId, op.baseSeq).length) continue;
       const what = w.summary ? ` (${w.summary})` : '';
       return `Même valeur déjà au point${what} : un autre poste a écrit sur cette donnée depuis votre lecture, et votre saisie y donne la valeur déjà présente. Elle n’est pas rejouée au point (rien n’y est écrasé) ; ce poste reçoit les écritures du point dans leur ordre et s’y aligne, heure et auteur de la dernière saisie compris ; aucun arbitrage n’est nécessaire.`;
     }
     return null;
+  }
+
+  /** Genres d'entité déclarés en forme P par les modules de l'application (`portFormKindsOf`), lus une fois. */
+  private portKinds: ReadonlySet<string> | null = null;
+  private portFormKinds(): ReadonlySet<string> {
+    this.portKinds ??= portFormKindsOf(this.app.modules);
+    return this.portKinds;
   }
 
   /**
@@ -2620,6 +2636,20 @@ export class ConcurrencyIndex {
     if (upTo !== null) for (const list of this.byEntity.values()) list.sort((x, y) => x.seq - y.seq);
     this.loadedAfter = baseSeq;
   }
+}
+
+/**
+ * Genres d'entité en forme P (`ReplicationDeclaration.writeForms`, tranche T6b) : genres déclarés `'P'` par au moins un
+ * module et par aucun autre sous une autre forme. Jamais deux formes pour une même table (fiche `sync-documents` §2.2) :
+ * un genre déclaré sous deux formes différentes n'en a aucune, et la règle d'entité de `supersededEqualWrite` s'y
+ * applique (choix prudent : refus sans conflit, rien d'écrasé).
+ */
+function portFormKindsOf(modules: readonly Pick<BackendModule, 'replication'>[]): ReadonlySet<string> {
+  const forms = new Map<string, Set<WriteForm>>();
+  for (const m of modules) {
+    for (const [kind, form] of Object.entries(m.replication?.writeForms ?? {})) forms.set(kind, (forms.get(kind) ?? new Set<WriteForm>()).add(form));
+  }
+  return new Set([...forms].filter(([, f]) => f.size === 1 && f.has('P')).map(([kind]) => kind));
 }
 
 /**
