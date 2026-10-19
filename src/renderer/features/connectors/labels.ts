@@ -55,6 +55,7 @@ export const SYNC_DECISION_LABELS: Record<ConnectorRowDecision, string> = {
   delete_item: 'Supprimer l’objet dans Project OS',
   unlink: 'Ne plus synchroniser cet objet',
   remove_row: 'Retirer la ligne du fichier',
+  link: 'Relier la ligne à cet objet',
 };
 
 export const SYNC_RESOLUTION_LABELS: Record<ConnectorResolution, string> = {

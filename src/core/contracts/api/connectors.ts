@@ -110,7 +110,7 @@ export const calendarConfigSchema = z.union([outgoingCalendarConfigSchema, incom
 export type CalendarConfig = z.infer<typeof calendarConfigSchema>;
 
 /** Décisions possibles sur une ligne (voir `ConnectorSyncRow.allowed`). */
-export const CONNECTOR_ROW_DECISIONS = ['create', 'skip', 'add', 'keep', 'restore_row', 'delete_item', 'unlink', 'remove_row'] as const;
+export const CONNECTOR_ROW_DECISIONS = ['create', 'skip', 'add', 'keep', 'restore_row', 'delete_item', 'unlink', 'remove_row', 'link'] as const;
 export type ConnectorRowDecision = (typeof CONNECTOR_ROW_DECISIONS)[number];
 
 /** Choix sur un conflit : garder la valeur de Project OS, prendre celle du fichier, ou ignorer (rien n'est écrit). */
