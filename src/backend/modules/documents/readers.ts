@@ -29,7 +29,7 @@ import { isMpx, parseMpx, PLANNING_LIMITS, type PlanningLimits } from '../../../
 import { isMspdi, mspdiResourceTable, mspdiTaskTable, parseMspdi, type MspdiProject } from '../../../core/imports/mspdi';
 import { planningFromMpx } from '../../../core/formats/mspdi-writer';
 import type { FormatDeclaration } from '../../../core/formats/types';
-import { checkNodeBudget, invalidPackage, MAX_DOCUMENT_BYTES, parsePart, readEntries, type Entry } from './package';
+import { checkNodeBudget, invalidPackage, parsePart, readCapacityError, readEntries, READ_TOOL_MAX_BYTES, type Entry } from './package';
 
 export interface DocumentReader {
   /** Clé de l'inventaire. */
@@ -51,7 +51,8 @@ function readBounded(file: string): Buffer {
     if (PosError.is(e)) throw e;
     throw new PosError('NOT_FOUND', 'Fichier introuvable ou illisible.', { path: file });
   }
-  if (size > MAX_DOCUMENT_BYTES) throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale de ${MAX_DOCUMENT_BYTES / 1024 / 1024} Mo.`);
+  // Capacité du lecteur (`READ_TOOL_MAX_BYTES`), jamais celle du document (D-SD-5).
+  if (size > READ_TOOL_MAX_BYTES) throw readCapacityError(size);
   return readFileSync(file);
 }
 

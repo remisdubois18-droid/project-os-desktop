@@ -81,10 +81,10 @@ versions ne sont jamais remplacées.
   message le dit et rappelle qu’une copie encore ouverte ou verrouillée dans l’éditeur n’a pas pu être relue.
 - Un document que le relevé ne peut pas enregistrer (copie OneNote refusée par le lecteur ou illisible, copie trop
   volumineuse) n’empêche pas le relevé des autres : il est nommé avec son motif, suivi des versions enregistrées.
-- Une copie de travail est bornée à **50 Mo**, comme un import. Au-delà, elle n’est jamais enregistrée comme version et
-  reste sur le disque ; la génération, l’import d’une version et l’archivage de ce document sont refusés (rien n’est
-  remplacé ni figé) tant qu’elle n’a pas été réduite. Le retour dans l’application la passe sans message ; la liste la
-  montre « Modifié hors application ».
+- Aucune taille maximale d’un document (décision D-SD-5 du 18 octobre 2026) : au-delà de 50 Mo, le fichier est enregistré
+  en entier, mais son texte n’est pas indexé et son aperçu est indisponible (« trop gros pour le lecteur »). Si le disque
+  de l’espace est plein, rien n’est remplacé et le message le dit. Exception : un fichier OneNote de plus de 16 Mo reste
+  refusé pour l’instant (sa prise en charge sans texte, décision D-SD-14, est prévue).
 
 > En test, l’éditeur est simulé. L’ouverture réelle dans Word, Excel ou PowerPoint est à vérifier sur Windows
 > (recette `VERIFICATION_WINDOWS.md`, étapes H3 à H5).

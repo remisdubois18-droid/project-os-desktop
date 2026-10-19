@@ -10,10 +10,10 @@
  *   référence, présentées avec leur provenance ; le report d'une valeur passe par le noyau, sur action humaine.
  * Toute écriture est transactionnelle et tracée dans l'historique (entités `document` et `document_template`).
  */
-import { createHash } from 'node:crypto';
-import { chmodSync, closeSync, existsSync, fstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, statSync, unlinkSync, writeFileSync, type BigIntStats } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
+import { chmodSync, closeSync, constants as fsConstants, existsSync, fstatSync, fsyncSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, renameSync, statSync, unlinkSync, writeFileSync, writeSync, type BigIntStats, type Stats } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, extname, join } from 'node:path';
+import { basename, dirname, extname, join } from 'node:path';
 import type {
   Binding,
   BindingIssue,
@@ -64,14 +64,15 @@ import { portableFileName } from '../../../core/domain/archive-paths';
 import { newId } from '../../../core/domain/ids';
 import { findState, findType, findWorkflow, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
 import { copyExportFile, prepareExportTarget } from '../../util/export-target';
-import { makeWritable, runInWorkDirectory, writeFileAtomic } from '../../util/files';
+import { makeWritable, publishWithoutReplace, runInWorkDirectory, TEMP_SUFFIX, writeFileAtomic } from '../../util/files';
 import { sha256 } from '../../util/hash';
 import { READ_NONBLOCK, readBoundedFile } from '../../util/bounded-file';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
-import { adapterFor, adapterOf } from './adapters';
+import { ADAPTERS, adapterFor, adapterOf } from './adapters';
+import { CONVERTED_PIECES } from './conversions';
 import { writeLibraryPackage } from './docx';
-import { MAX_DOCUMENT_BYTES } from './package';
+import { isToolCapacityError, previewTooLarge, READ_TOOL_MAX_BYTES, textTooLargeNote } from './package';
 import { readerFor } from './readers';
 
 export const DOCUMENT_ENTITY = 'document';
@@ -288,46 +289,217 @@ function readDigest(path: string, size: number): { sha: string | null; stamp: st
   }
 }
 
+const WRITE_FAILURE = 'L’écriture du fichier dans l’espace a échoué (fichier encore ouvert dans un éditeur ?) ; rien n’a été enregistré. Fermez le document puis réessayez.';
+
+/* ------------------------------------------------------------------ Copie en flux des documents (T2b, D-SD-5) */
+
+/** Taille des blocs de la lecture et de l'écriture en flux d'un document (1 Mio). */
+export const DOCUMENT_CHUNK_BYTES = 1024 * 1024;
+let copyChunk: Buffer | undefined;
+
 /**
- * Octets d'une copie de travail modifiée, lus sur un descripteur. La taille est contrôlée avant toute allocation, contre
- * la borne d'une version (`MAX_DOCUMENT_BYTES`, celle de l'import) : `tooLarge` porte la taille constatée. Elle n'est
- * jamais confondue avec un refus d'ouverture ou de lecture (verrou d'un éditeur, droits, autre chose qu'un fichier
- * ordinaire) ni avec une copie qui change de taille pendant la lecture (éditeur qui enregistre) : `unreadable`.
- * Remplace une lecture du fichier entier sans borne, qui mettait une copie de plus de 2 Gio sur le compte d'un verrou.
+ * Lecture et écriture d'un bloc de la copie en flux. Remplaçables par un essai seulement (disque plein simulé, relevé de
+ * la mémoire à chaque bloc) ; le produit ne les change jamais.
  */
-function readWorkingCopy(path: string): Buffer | { tooLarge: number } | 'unreadable' {
-  let fd: number;
-  try {
-    fd = openSync(path, READ_NONBLOCK);
-  } catch {
-    return 'unreadable';
+export const documentCopyIo = {
+  read: (fd: number, buffer: Buffer): number => readSync(fd, buffer, 0, buffer.length, null),
+  write: (fd: number, buffer: Buffer, length: number): number => writeSync(fd, buffer, 0, length),
+};
+
+/** Fichier écrit en flux dans l'espace, pas encore publié : taille et empreinte des octets écrits, calculées au passage. */
+interface StagedFile {
+  path: string;
+  size: number;
+  sha256: string;
+}
+
+/** Octets copiés (taille, empreinte), ou source illisible : `absent`, `unreadable`, `longer` (au-delà de `maxBytes`). */
+type CopyOutcome = { size: number; sha256: string } | 'absent' | 'unreadable' | 'longer';
+
+const NO_SPACE_CODES = new Set(['ENOSPC', 'EDQUOT']);
+
+function systemCodeOf(e: unknown): string | undefined {
+  const code = (e as { code?: unknown } | null)?.code;
+  return typeof code === 'string' && code !== '' ? code : undefined;
+}
+
+/**
+ * Échec d'une écriture dans l'espace pendant une copie : place insuffisante (`ENOSPC`, `EDQUOT`) dite telle quelle, avec
+ * ce qui n'a pas été fait (`what`) ; autre échec : message commun d'écriture (fichier ouvert dans un éditeur ?).
+ */
+function copyWriteFailure(e: unknown, what: string): PosError {
+  if (PosError.is(e)) return e;
+  const code = systemCodeOf(e);
+  if (code && NO_SPACE_CODES.has(code)) {
+    return new PosError('INTERNAL', `Place insuffisante sur le disque de l’espace : ${what} ; rien n’a été remplacé. Libérez de la place, puis réessayez.`, { systemCode: code });
   }
+  return new PosError('INTERNAL', WRITE_FAILURE, { message: e instanceof Error ? e.message : String(e), ...(code ? { systemCode: code } : {}) });
+}
+
+/** Retire un temporaire de la copie en flux s'il existe (jamais un fichier de la personne : nom propre à l'appel). */
+function removeTemp(path: string): void {
   try {
-    const st = fstatSync(fd);
-    if (!st.isFile()) return 'unreadable';
-    if (st.size > MAX_DOCUMENT_BYTES) return { tooLarge: st.size };
-    const bytes = Buffer.alloc(st.size + 1);
-    let count = 0;
-    while (count < bytes.length) {
-      const n = readSync(fd, bytes, count, bytes.length - count, null);
-      if (n === 0) break;
-      count += n;
-    }
-    if (count !== st.size || fstatSync(fd).size !== st.size) return 'unreadable';
-    return bytes.subarray(0, count);
+    unlinkSync(path);
   } catch {
-    return 'unreadable';
-  } finally {
-    closeSync(fd);
+    /* absent ou déjà publié */
   }
 }
 
-/** Motif exact d'une copie de travail au-delà de la borne d'une version : relevé demandé, ou remplacement et gel refusés. */
-function tooLargeMessage(size: number, mode: 'explicit' | 'refuse'): string {
-  const head = `La copie de travail modifiée pèse ${Math.ceil(size / 1024 / 1024)} Mo, au-delà de la taille maximale d’une version (${MAX_DOCUMENT_BYTES / 1024 / 1024} Mo) : `;
-  return mode === 'explicit'
-    ? `${head}elle n’a pas été enregistrée comme version et reste sur le disque. Réduisez sa taille, puis relancez la vérification.`
-    : `${head}elle ne peut pas être conservée comme version, donc rien n’a été remplacé ni figé ; elle reste sur le disque. Réduisez sa taille, puis réessayez.`;
+/** Nom d'un temporaire propre à un appel, à côté de `target` (ignoré par le réalignement : `TEMP_SUFFIX`). */
+const tempBeside = (target: string): string => `${target}.${randomUUID()}${TEMP_SUFFIX}`;
+
+/**
+ * Copie **en flux** de `source` vers le fichier neuf `temp` (création exclusive), par blocs de `DOCUMENT_CHUNK_BYTES`,
+ * empreinte SHA-256 calculée au passage : le fichier n'est jamais chargé en mémoire, quelle que soit sa taille (D-SD-5 :
+ * aucune limite de taille d'un document en usage individuel). La source est lue sur un descripteur (`READ_NONBLOCK`,
+ * lien jamais suivi avec `noFollow`) : `absent` si elle n'existe pas ; `unreadable` si elle ne peut être lue jusqu'au
+ * bout (droits, verrou d'un éditeur, autre chose qu'un fichier ordinaire) ou change de taille pendant la lecture
+ * (éditeur qui enregistre) ; `longer` si elle dépasse `maxBytes` (lecture arrêtée là). Une écriture impossible (place
+ * insuffisante, droits) lève un refus explicite (`copyWriteFailure`). Hors d'une copie réussie, `temp` est retiré.
+ */
+function copyToNewFile(source: string, temp: string, what: string, opts: { noFollow?: boolean; maxBytes?: number } = {}): CopyOutcome {
+  let input: number;
+  try {
+    input = openSync(source, READ_NONBLOCK | (opts.noFollow ? fsConstants.O_NOFOLLOW : 0));
+  } catch (e) {
+    return isAbsent(e) ? 'absent' : 'unreadable';
+  }
+  let output: number | null = null;
+  let created = false;
+  let complete = false;
+  try {
+    let before: Stats;
+    try {
+      before = fstatSync(input);
+    } catch {
+      return 'unreadable';
+    }
+    if (!before.isFile()) return 'unreadable';
+    try {
+      mkdirSync(dirname(temp), { recursive: true });
+      output = openSync(temp, 'wx');
+      created = true;
+    } catch (e) {
+      throw copyWriteFailure(e, what);
+    }
+    const hash = createHash('sha256');
+    const chunk = (copyChunk ??= Buffer.allocUnsafe(DOCUMENT_CHUNK_BYTES));
+    let total = 0;
+    for (;;) {
+      let n: number;
+      try {
+        n = documentCopyIo.read(input, chunk);
+      } catch {
+        return 'unreadable';
+      }
+      if (n === 0) break;
+      total += n;
+      if (opts.maxBytes !== undefined && total > opts.maxBytes) return 'longer';
+      // Fichier allongé pendant la lecture : d'autres octets que ceux annoncés, relevé à refaire une fois lisible.
+      if (total > before.size) return 'unreadable';
+      hash.update(chunk.subarray(0, n));
+      try {
+        for (let done = 0; done < n; ) done += documentCopyIo.write(output, done === 0 ? chunk : chunk.subarray(done), n - done);
+      } catch (e) {
+        throw copyWriteFailure(e, what);
+      }
+    }
+    try {
+      if (total !== before.size || fstatSync(input).size !== before.size) return 'unreadable';
+    } catch {
+      return 'unreadable';
+    }
+    try {
+      fsyncSync(output);
+      const fd = output;
+      output = null;
+      closeSync(fd);
+    } catch (e) {
+      throw copyWriteFailure(e, what);
+    }
+    complete = true;
+    return { size: total, sha256: hash.digest('hex') };
+  } finally {
+    closeSync(input);
+    if (output !== null) {
+      try {
+        closeSync(output);
+      } catch {
+        /* le refus déjà levé prime */
+      }
+    }
+    if (created && !complete) removeTemp(temp);
+  }
+}
+
+/**
+ * Publie un fichier écrit en flux comme fichier de version : jamais par-dessus un fichier existant (`CONFLICT`), puis en
+ * lecture seule. En cas d'échec, l'appelant retire le temporaire (`StagedFile.path`).
+ */
+function publishVersionFile(staged: StagedFile, target: string): void {
+  try {
+    mkdirSync(dirname(target), { recursive: true });
+    publishWithoutReplace(staged.path, target);
+  } catch (e) {
+    if (PosError.is(e) && e.code === 'CONFLICT') throw new PosError('CONFLICT', 'Un fichier de version existe déjà à cet emplacement : rien n’a été remplacé.', { target });
+    throw copyWriteFailure(e, 'la version n’a pas été enregistrée');
+  }
+  chmodSync(target, 0o444);
+}
+
+/**
+ * Remplace `target` (copie de travail) par le fichier complet `temp`, comme `writeFileAtomic` : protection en écriture
+ * levée, droits de la copie gardés, renommage ; la copie reste entière jusqu'au renommage. `temp` est retiré si le
+ * remplacement échoue (fichier encore ouvert dans un éditeur ?).
+ */
+function replaceWithFile(temp: string, target: string): void {
+  try {
+    if (existsSync(target)) {
+      makeWritable(target);
+      try {
+        chmodSync(temp, statSync(target).mode & 0o7777);
+      } catch {
+        /* droits par défaut */
+      }
+    }
+    renameSync(temp, target);
+  } catch (e) {
+    removeTemp(temp);
+    throw copyWriteFailure(e, 'la copie de travail n’a pas été remplacée');
+  }
+}
+
+/**
+ * Copie en flux `source` vers le fichier complet `target` (copie de travail), contrôlée contre la taille et l'empreinte
+ * attendues avant de remplacer quoi que ce soit : d'autres octets ne sont jamais publiés (`WORKSPACE_INVALID` par
+ * `altered`). Source absente ou illisible : `missing(outcome)`.
+ */
+function copyCheckedTo(
+  source: string,
+  target: string,
+  expected: { size: number; sha256: string },
+  what: string,
+  refuse: { missing: (outcome: 'absent' | 'unreadable') => PosError; altered: () => PosError },
+): void {
+  const temp = tempBeside(target);
+  const copied = copyToNewFile(source, temp, what, { maxBytes: expected.size });
+  if (copied === 'absent' || copied === 'unreadable') throw refuse.missing(copied);
+  if (copied === 'longer' || copied.size !== expected.size || copied.sha256 !== expected.sha256) {
+    removeTemp(temp);
+    throw refuse.altered();
+  }
+  replaceWithFile(temp, target);
+}
+
+/**
+ * Note d'une version dont le texte n'a pas été lu parce que le fichier dépasse la capacité de l'outil qui le lirait
+ * (lecteur, adaptateur ou conversion) ; `null` pour un format qu'aucun outil ne lit ou un fichier dans la capacité.
+ */
+function capacityNote(fileName: string, size: number): string | null {
+  if (size <= READ_TOOL_MAX_BYTES) return null;
+  const ext = extname(fileName).toLowerCase();
+  const read = !!readerFor(fileName) || ADAPTERS.some((a) => a.extensions.includes(ext)) || ext in CONVERTED_PIECES;
+  return read ? textTooLargeNote() : null;
 }
 
 /**
@@ -335,8 +507,6 @@ function tooLargeMessage(size: number, mode: 'explicit' | 'refuse'): string {
  * jamais confondu avec `missing` par une décision (une copie qu'on n'a pas pu relire n'est ni remplacée ni figée).
  */
 type FileCheck = 'missing' | 'unreadable' | 'same' | 'different';
-
-const WRITE_FAILURE = 'L’écriture du fichier dans l’espace a échoué (fichier encore ouvert dans un éditeur ?) ; rien n’a été enregistré. Fermez le document puis réessayez.';
 
 /**
  * Lecture bornée d'une copie OneNote (`readBoundedFile`, lien jamais suivi). Une erreur système à l'ouverture (copie
@@ -348,7 +518,23 @@ function readOneCopy(path: string): Buffer {
   try {
     return readBoundedFile(path, MAX_ONE_INPUT_BYTES, 'La copie OneNote', { noFollow: true, checkMtime: true });
   } catch (e) {
-    if (PosError.is(e)) throw e;
+    if (PosError.is(e)) {
+      // Au-delà de la capacité du lecteur OneNote (16 Mio, T2c en attente de D-SD-14) : la cause est dite telle quelle.
+      let size = 0;
+      try {
+        size = statSync(path).size;
+      } catch {
+        /* message d'origine */
+      }
+      if (size > MAX_ONE_INPUT_BYTES) {
+        throw new PosError(
+          'UNSUPPORTED',
+          `La copie OneNote pèse ${Math.ceil(size / 1024 / 1024)} Mio, au-delà de la capacité du lecteur OneNote (${MAX_ONE_INPUT_BYTES / 1024 / 1024} Mio) : aucune version sans texte vérifié n’a été créée ; la copie modifiée reste sur le disque.`,
+          { size, maxBytes: MAX_ONE_INPUT_BYTES },
+        );
+      }
+      throw e;
+    }
     const code = (e as { code?: unknown } | null)?.code;
     const known = typeof code === 'string' && code !== '';
     throw new PosError(
@@ -397,7 +583,7 @@ export class DocumentService {
    * dans l'application (`syncOne`, mode `automatic`), qui ne relit pas une copie dont l'identité n'a pas bougé ; une
    * modification ainsi manquée n'est que différée.
    *
-   * Toute autre décision relit les octets (`checkFile` sans réutilisation, ou `versionBytes`) :
+   * Toute autre décision relit les octets (`checkFile` sans réutilisation, ou `restoreWorkingCopy`) :
    * - usage d'un fichier : modèle (aperçu, génération, relecture, copie, export), version ouverte, prévisualisée ou
    *   exportée (`pathToOpen`, `versionFile`), version dont les valeurs sont comparées aux données ou y sont reportées
    *   (divergences, UC-28), dernière version recopiée pour recréer une copie de travail absente ;
@@ -416,8 +602,9 @@ export class DocumentService {
    * en entier, 357 à 370 ms (1,8 ms avant) — mesure faite sur l'ancien relevé au retour ; un clic sur « Vérifier les
    * fichiers modifiés » relit de même chaque copie et devrait coûter autant (déduit, non mesuré), processus principal
    * occupé ; le relevé automatique au retour ne relit que les copies dont l'identité a bougé ou trop récentes
-   * pour être mémorisées ; archivage, environ 60 ms de plus ; recréation d'une copie, environ 50 ms de plus. Une copie de
-   * travail n'est jamais lue au-delà de la borne d'une version (`MAX_DOCUMENT_BYTES`). Limite, sans traitement propre aux
+   * pour être mémorisées ; archivage, environ 60 ms de plus ; recréation d'une copie, environ 50 ms de plus. Aucune
+   * borne de taille d'un document (D-SD-5) : copies et versions sont lues et écrites en flux (`copyToNewFile`), jamais
+   * chargées en mémoire ; le coût croît avec la taille du fichier. Limite, sans traitement propre aux
    * partages réseau : sur un lecteur réseau, chaque décision lit tout le fichier à distance (20 Mo à 100 Mbit/s :
    * environ 1,7 s, calcul non mesuré), et une vérification demandée lit ainsi toutes les copies de travail du projet.
    */
@@ -456,24 +643,17 @@ export class DocumentService {
   }
 
   /**
-   * Octets du fichier d'une version, contrôlés contre sa taille et son empreinte enregistrées : ce sont ces octets-là, et
-   * eux seuls, que l'appelant utilise (aucun intervalle entre contrôle et lecture). Absent ou illisible : `NOT_FOUND` ;
-   * autres octets : `WORKSPACE_INVALID`.
+   * Recrée la copie de travail `target` depuis le fichier de la version `r`, copié en flux et contrôlé contre sa taille et
+   * son empreinte enregistrées **avant** de publier quoi que ce soit : ce sont ces octets-là, et eux seuls, qui deviennent
+   * la copie (aucun intervalle entre contrôle et écriture). Absent ou illisible : `NOT_FOUND` ; autres octets :
+   * `WORKSPACE_INVALID`, et rien n'est écrit.
    */
-  private versionBytes(r: VersionRow, purpose: string): Buffer {
+  private restoreWorkingCopy(r: VersionRow, target: string, purpose: string): void {
     const path = this.abs(r.relative_path);
-    let bytes: Buffer | null;
-    try {
-      bytes = readBoundedFile(path, Number(r.size), `Le fichier de la version ${r.version}`);
-    } catch (e) {
-      // Plus grand que la taille enregistrée, autre chose qu'un fichier ordinaire, changé pendant la lecture : altéré.
-      if (!PosError.is(e)) throw new PosError('NOT_FOUND', `Le fichier de la version ${r.version} est ${isAbsent(e) ? 'introuvable' : 'illisible'} dans l’espace : ${purpose}.`, { path });
-      bytes = null;
-    }
-    if (bytes === null || sha256(bytes) !== r.sha256) {
-      throw new PosError('WORKSPACE_INVALID', `Le fichier de la version ${r.version} a été altéré sur le disque : il ne correspond plus à son empreinte ; ${purpose}.`, { path });
-    }
-    return bytes;
+    copyCheckedTo(path, target, { size: Number(r.size), sha256: r.sha256 }, `la copie de travail n’a pas été recréée`, {
+      missing: (outcome) => new PosError('NOT_FOUND', `Le fichier de la version ${r.version} est ${outcome === 'absent' ? 'introuvable' : 'illisible'} dans l’espace : ${purpose}.`, { path }),
+      altered: () => new PosError('WORKSPACE_INVALID', `Le fichier de la version ${r.version} a été altéré sur le disque : il ne correspond plus à son empreinte ; ${purpose}.`, { path }),
+    });
   }
 
   private record(projectId: string | null, entityKind: string, entityId: string, action: string, summary: string, data: Record<string, unknown> = {}): void {
@@ -1407,7 +1587,8 @@ export class DocumentService {
     source: VersionSource;
     fileName: string;
     relativePath: string;
-    content: Buffer;
+    /** Taille et empreinte des octets du fichier de version, tels qu'écrits. */
+    stored: { size: number; sha256: string };
     templateVersionId: string | null;
     bindings: Binding[] | null;
     referenceValues: ReferenceValues | null;
@@ -1426,8 +1607,8 @@ export class DocumentService {
       v.source,
       v.fileName,
       v.relativePath,
-      v.content.length,
-      sha256(v.content),
+      v.stored.size,
+      v.stored.sha256,
       v.templateVersionId,
       v.bindings ? JSON.stringify(v.bindings) : null,
       v.referenceValues ? JSON.stringify(v.referenceValues) : null,
@@ -1440,7 +1621,11 @@ export class DocumentService {
     );
   }
 
-  /** Texte d'un fichier pour la recherche (formats connus) ; vide sinon. */
+  /**
+   * Texte d'un fichier pour la recherche (formats connus) ; vide sinon, y compris au-delà de la capacité de l'outil de
+   * lecture (`READ_TOOL_MAX_BYTES`) : le document est accepté sans texte (D-SD-5), la note de version le dit
+   * (`capacityNote`).
+   */
   private textOf(path: string): string {
     if (extname(path).toLowerCase() === '.one') throw new PosError('UNSUPPORTED', 'Le texte OneNote nécessite le lecteur asynchrone. Aucune version sans texte vérifié n’a été créée.');
     try {
@@ -1466,16 +1651,23 @@ export class DocumentService {
     const v = resolved ?? this.versionFile(documentId, versionId);
     if (extname(v.fileName).toLowerCase() === '.one') throw new PosError('UNSUPPORTED', 'L’aperçu OneNote nécessite le lecteur asynchrone ; aucun texte partiel n’est affiché.');
     const reader = readerFor(v.fileName);
-    let paragraphs: string[];
-    if (reader) paragraphs = reader.paragraphs(v.path);
-    else {
-      let adapter;
+    let adapter;
+    if (!reader) {
       try {
         adapter = adapterFor(v.fileName);
       } catch {
         throw new PosError('UNSUPPORTED', `Aperçu indisponible : le format de « ${v.fileName} » n’est pas lu par Project OS (voir « Formats pris en charge »). Ouvrez le fichier dans l’éditeur du poste.`, { fileName: v.fileName });
       }
-      paragraphs = adapter.read(v.path).text.split('\n');
+    }
+    // Capacité de l'outil de lecture (D-SD-5 : celle de l'outil, jamais celle du document) : aperçu indisponible, dit
+    // avant toute lecture ; le document reste entier.
+    if (fileSize(v.path) > READ_TOOL_MAX_BYTES) throw previewTooLarge(v.fileName);
+    let paragraphs: string[];
+    try {
+      paragraphs = reader ? reader.paragraphs(v.path) : adapter!.read(v.path).text.split('\n');
+    } catch (e) {
+      if (isToolCapacityError(e)) throw previewTooLarge(v.fileName);
+      throw e;
     }
     return { version: v.version, fileName: v.fileName, paragraphs };
   }
@@ -1562,7 +1754,7 @@ export class DocumentService {
           source: 'generated',
           fileName,
           relativePath,
-          content,
+          stored: { size: content.length, sha256: sha256(content) },
           templateVersionId: tv.id,
           bindings,
           referenceValues: built.values,
@@ -1597,17 +1789,39 @@ export class DocumentService {
     }
   }
 
-  private importedContent(sourcePath: string, converted?: ConvertedPieceText | PreparedPieceContent): { content: Buffer; text: string } {
+  /**
+   * Contenu d'un document importé : octets préparés par un lecteur asynchrone (`.one`), ou fichier choisi copié **en flux**
+   * dans l'espace (`StagedFile`, jamais chargé en mémoire), sans borne de taille (D-SD-5 : aucune limite de taille d'un
+   * document en usage individuel). La capacité d'un outil de lecture ne refuse jamais le document : au-delà, son texte
+   * est vide et la note de version le dit (`capacityNote`). Seul le `.one` garde la capacité de son lecteur (16 Mio) :
+   * l'enregistrer sans texte vérifié reviendrait à trancher D-SD-14 (sous-tranche T2c). L'appelant retire le fichier
+   * copié s'il n'est pas publié (`removeTemp`).
+   */
+  private importedContent(sourcePath: string, converted?: ConvertedPieceText | PreparedPieceContent): { content: Buffer | StagedFile; text: string; note: string | null } {
     if (converted && 'bytes' in converted) {
       if (converted.sourceName !== basename(sourcePath) || sha256(converted.bytes) !== converted.sha256) throw new PosError('CONFLICT', 'Les octets préparés du document ne correspondent plus à la lecture. Relancez l’import.');
-      const max = extname(sourcePath).toLowerCase() === '.one' ? MAX_ONE_INPUT_BYTES : MAX_DOCUMENT_BYTES;
-      if (converted.bytes.length > max) throw new PosError('VALIDATION', 'Le document dépasse la taille maximale autorisée.');
-      return { content: converted.bytes, text: converted.text };
+      if (extname(sourcePath).toLowerCase() === '.one' && converted.bytes.length > MAX_ONE_INPUT_BYTES) {
+        throw new PosError(
+          'VALIDATION',
+          `Le fichier OneNote pèse ${Math.ceil(converted.bytes.length / 1024 / 1024)} Mio, au-delà de la capacité du lecteur OneNote (${MAX_ONE_INPUT_BYTES / 1024 / 1024} Mio) : il ne peut pas être enregistré sans texte vérifié. Aucun document n’a été créé.`,
+          { size: converted.bytes.length, maxBytes: MAX_ONE_INPUT_BYTES },
+        );
+      }
+      return { content: converted.bytes, text: converted.text, note: converted.note };
     }
     // Un appel direct ne doit pas contourner le lecteur asynchrone et enregistrer un ONE sans index vérifié.
     if (extname(sourcePath).toLowerCase() === '.one') throw new PosError('UNSUPPORTED', 'L’import OneNote nécessite le lecteur asynchrone. Aucun document n’a été créé.');
-    if (fileSize(sourcePath) > MAX_DOCUMENT_BYTES) throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale de ${MAX_DOCUMENT_BYTES / 1024 / 1024} Mo.`);
-    return { content: readFileSync(sourcePath), text: converted?.text ?? this.textOf(sourcePath) };
+    fileSize(sourcePath);
+    const temp = join(this.abs('files/documents'), `.import-${randomUUID()}${TEMP_SUFFIX}`);
+    const copied = copyToNewFile(sourcePath, temp, 'le document n’a pas été importé');
+    if (typeof copied !== 'object') throw new PosError('NOT_FOUND', 'Fichier introuvable ou illisible.', { path: sourcePath });
+    const staged: StagedFile = { path: temp, ...copied };
+    try {
+      return { content: staged, text: converted?.text ?? this.textOf(sourcePath), note: converted ? converted.note : capacityNote(sourcePath, staged.size) };
+    } catch (e) {
+      removeTemp(temp);
+      throw e;
+    }
   }
 
   importFile(p: {
@@ -1618,9 +1832,10 @@ export class DocumentService {
     fields?: FieldValues | undefined;
     origin?: { kind: 'import'; importId: string; sourceLabel: string } | undefined;
   }, converted?: ConvertedPieceText | PreparedPieceContent): DocumentDetail {
-    const { content, text } = this.importedContent(p.sourcePath, converted);
+    const { content, text, note } = this.importedContent(p.sourcePath, converted);
     const written: string[] = [];
     const undoWorking: (() => void)[] = [];
+    const discard: string[] = Buffer.isBuffer(content) ? [] : [content.path];
     try {
       const id = this.s.tx(() => {
         const project = this.s.projects.get(p.projectId);
@@ -1630,7 +1845,7 @@ export class DocumentService {
         // Provenance facultative (reprise d'un projet existant, chantier H) : enregistrée sur l'objet par le noyau.
         const item = this.createDocumentItem(project, type, p.title, p.fields, null, extname(p.sourcePath).toLowerCase(), p.origin);
         const details = this.details(item.id)!;
-        this.addFileVersion(item, details, content, 'imported', text, converted?.note ?? null, written, extname(p.sourcePath).toLowerCase() === '.one' ? undoWorking : undefined);
+        this.addFileVersion(item, details, content, 'imported', text, note, written, extname(p.sourcePath).toLowerCase() === '.one' ? { undo: undoWorking, discard } : undefined);
         this.record(project.id, DOCUMENT_ENTITY, item.id, 'imported', `Document importé : ${basename(p.sourcePath)} (version 1)`, { ref: item.ref, fileName: basename(p.sourcePath) });
         return item.id;
       });
@@ -1639,24 +1854,55 @@ export class DocumentService {
       for (const f of written) removeQuietly(f);
       for (const undo of undoWorking.reverse()) undo();
       throw e;
+    } finally {
+      for (const f of discard) removeTemp(f);
     }
   }
 
-  private addFileVersion(item: Item, details: DetailsRow, content: Buffer, source: VersionSource, text: string, note: string | null, written: string[], undoWorking?: (() => void)[]): number {
+  /**
+   * Fichier d'une nouvelle version, puis copie de travail (sauf relevé `external`, dont la copie est la source). `content` :
+   * octets en mémoire (`.one` préparé), ou fichier déjà copié en flux dans l'espace (`StagedFile`), publié sans recopie
+   * puis recopié en flux vers la copie de travail, contrôlé par son empreinte avant de la remplacer. `oneUndo` (import d'un
+   * `.one`) : la copie de travail précédente est d'abord copiée en flux à côté d'elle, pour être rétablie si la
+   * transaction échoue (`undo`) ; ce double est retiré dans tous les cas par l'appelant (`discard`).
+   */
+  private addFileVersion(item: Item, details: DetailsRow, content: Buffer | StagedFile, source: VersionSource, text: string, note: string | null, written: string[], oneUndo?: { undo: (() => void)[]; discard: string[] }): number {
     const version = this.nextVersion(item.id);
     const { relativePath, fileName } = this.versionPath(details, version);
     const target = this.abs(relativePath);
-    writeFileAtomic(target, content, { readOnly: true, failure: WRITE_FAILURE });
+    const stored = Buffer.isBuffer(content) ? { size: content.length, sha256: sha256(content) } : { size: content.size, sha256: content.sha256 };
+    if (Buffer.isBuffer(content)) writeFileAtomic(target, content, { readOnly: true, failure: WRITE_FAILURE });
+    else publishVersionFile(content, target);
     written.push(target);
     if (source !== 'external') {
       const workingPath = this.abs(details.working_path);
-      const previous = undoWorking && existsSync(workingPath) ? readBoundedFile(workingPath, MAX_DOCUMENT_BYTES, 'La copie de travail', { noFollow: true, checkMtime: true }) : null;
-      writeFileAtomic(workingPath, content, { readOnly: false, replaceReadOnly: true, failure: WRITE_FAILURE });
-      undoWorking?.push(() => {
-        if (previous) writeFileAtomic(workingPath, previous, { readOnly: false, replaceReadOnly: true, failure: WRITE_FAILURE });
-        else removeQuietly(workingPath);
-        this.digests.delete(workingPath);
-      });
+      if (oneUndo) {
+        let previous: string | null = null;
+        if (existsSync(workingPath)) {
+          previous = tempBeside(workingPath);
+          oneUndo.discard.push(previous);
+          const kept = copyToNewFile(workingPath, previous, 'la copie de travail n’a pas été remplacée', { noFollow: true });
+          if (typeof kept !== 'object') throw new PosError('CONFLICT', 'La copie de travail n’a pas pu être relue avant d’être remplacée (fichier verrouillé ou modifié pendant la lecture ?) : rien n’a été remplacé. Réessayez.', { path: workingPath });
+        }
+        const kept = previous;
+        oneUndo.undo.push(() => {
+          if (kept) {
+            try {
+              replaceWithFile(kept, workingPath);
+            } catch {
+              /* le double reste à côté de la copie jusqu'à son retrait : le refus d'origine prime */
+            }
+          } else removeQuietly(workingPath);
+          this.digests.delete(workingPath);
+        });
+      }
+      if (Buffer.isBuffer(content)) writeFileAtomic(workingPath, content, { readOnly: false, replaceReadOnly: true, failure: WRITE_FAILURE });
+      else {
+        copyCheckedTo(target, workingPath, stored, 'la copie de travail n’a pas été remplacée', {
+          missing: () => new PosError('INTERNAL', WRITE_FAILURE, { path: target }),
+          altered: () => new PosError('WORKSPACE_INVALID', 'Le fichier de la nouvelle version a changé sur le disque pendant sa recopie : la copie de travail n’a pas été remplacée.', { path: target }),
+        });
+      }
       this.digests.delete(workingPath);
     }
     this.insertVersion({
@@ -1666,7 +1912,7 @@ export class DocumentService {
       source,
       fileName,
       relativePath,
-      content,
+      stored,
       templateVersionId: null,
       bindings: null,
       referenceValues: null,
@@ -1679,13 +1925,14 @@ export class DocumentService {
   }
 
   importVersion(p: { documentId: string; sourcePath: string; note?: string | undefined }, converted?: ConvertedPieceText | PreparedPieceContent): DocumentDetail {
-    const { content, text } = this.importedContent(p.sourcePath, converted);
-    // Copie de travail remplacée ci-dessous : une modification hors application est conservée d'abord, sur ses octets
-    // relus ; copie présente mais illisible : import refusé.
-    this.syncOne(p.documentId, 'refuse');
+    const { content, text, note } = this.importedContent(p.sourcePath, converted);
     const written: string[] = [];
     const undoWorking: (() => void)[] = [];
+    const discard: string[] = Buffer.isBuffer(content) ? [] : [content.path];
     try {
+      // Copie de travail remplacée ci-dessous : une modification hors application est conservée d'abord, sur ses octets
+      // relus ; copie présente mais illisible : import refusé.
+      this.syncOne(p.documentId, 'refuse');
       this.s.tx(() => {
         const c = this.docContext(p.documentId);
         this.assertDocWritable(c);
@@ -1694,7 +1941,7 @@ export class DocumentService {
         if (current && extname(p.sourcePath).toLowerCase() !== current) {
           throw new PosError('VALIDATION', `Le fichier doit avoir la même extension que le document (${current}).`);
         }
-        const version = this.addFileVersion(c.item, c.details, content, 'imported', text, [p.note, converted?.note].filter(Boolean).join('\n') || null, written, extname(p.sourcePath).toLowerCase() === '.one' ? undoWorking : undefined);
+        const version = this.addFileVersion(c.item, c.details, content, 'imported', text, [p.note, note].filter(Boolean).join('\n') || null, written, extname(p.sourcePath).toLowerCase() === '.one' ? { undo: undoWorking, discard } : undefined);
         this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'version_imported', `Version ${version} importée : ${basename(p.sourcePath)}`, { ref: c.item.ref, version });
       });
       return this.get(p.documentId);
@@ -1702,6 +1949,8 @@ export class DocumentService {
       for (const f of written) removeQuietly(f);
       for (const undo of undoWorking.reverse()) undo();
       throw e;
+    } finally {
+      for (const f of discard) removeTemp(f);
     }
   }
 
@@ -1716,9 +1965,11 @@ export class DocumentService {
    * principal (relecture docs-sha-suite : ≈ 0,4 s pour 6 copies de 20 Mo en local, davantage sur un partage). Une
    * modification manquée ainsi (dates remises à dessein) n'est que différée : toute demande de la personne et toute
    * conservation relisent les octets. Copie présente mais illisible (droits, verrou d'un éditeur, enregistrement en
-   * cours) : passée par le relevé (elle reste sur le disque, relevée une fois lisible), refus en mode `refuse`. Copie
-   * au-delà de la borne d'une version (`MAX_DOCUMENT_BYTES`, celle de l'import) : jamais lue ni enregistrée ; passée par
-   * le relevé automatique, signalée avec son motif exact sur demande, refus en mode `refuse` (rien de remplacé ni figé).
+   * cours) : passée par le relevé (elle reste sur le disque, relevée une fois lisible), refus en mode `refuse`. Aucune
+   * borne de taille (D-SD-5) : la copie est copiée en flux à côté des versions (`copyToNewFile`, jamais chargée en
+   * mémoire), son empreinte calculée au passage décide, puis ce fichier devient la version sans être relu ; au-delà de la
+   * capacité de l'outil de lecture, la version est enregistrée sans texte, avec sa note (`capacityNote`). Place
+   * insuffisante : refus explicite, la copie reste sur le disque et aucune version n'est créée.
    */
   private syncOne(documentId: string, mode: SyncMode): ExternalChange | null {
     const details = this.details(documentId);
@@ -1733,30 +1984,31 @@ export class DocumentService {
     }
     if (check !== 'different') return null;
     if (extname(workingPath).toLowerCase() === '.one') throw new PosError('UNSUPPORTED', 'Cette copie OneNote a changé. Actualisez les documents pour la relire avant de créer une version ; la copie modifiée est conservée.');
-    const content = readWorkingCopy(workingPath);
-    if (content === 'unreadable') {
-      // Verrou posé entre le contrôle et la lecture (éditeur qui enregistre) : le relevé passe la copie, relevée une fois
-      // lisible (relecture docs-sha-suite : la boucle s'arrêtait sur elle et les suivantes n'étaient pas relevées).
+    // Copie en flux à côté des versions (même volume : publiée ensuite par lien, sans recopie).
+    const temp = this.abs(`files/documents/${details.document_id}/versions/.releve-${randomUUID()}${TEMP_SUFFIX}`);
+    const copied = copyToNewFile(workingPath, temp, 'la modification n’a pas été enregistrée comme version et reste sur le disque');
+    if (typeof copied !== 'object') {
+      // Verrou posé entre le contrôle et la lecture (éditeur qui enregistre), copie disparue ou changée pendant la
+      // lecture : le relevé passe la copie, relevée une fois lisible (relecture docs-sha-suite : la boucle s'arrêtait sur
+      // elle et les suivantes n'étaient pas relevées).
       if (mode !== 'refuse') return null;
       throw new PosError('INTERNAL', 'La copie de travail modifiée n’a pas pu être lue (fichier encore verrouillé par l’éditeur ?). Réessayez après l’avoir fermée.', { path: workingPath });
     }
-    if (!Buffer.isBuffer(content)) {
-      if (mode === 'automatic') return null;
-      throw new PosError('VALIDATION', tooLargeMessage(content.tooLarge, mode), { path: workingPath, size: content.tooLarge, maxBytes: MAX_DOCUMENT_BYTES });
-    }
-    // Décision validée par les octets lus : une copie revenue au contenu de la dernière version ne crée pas de version.
-    if (sha256(content) === latest.sha256) {
-      this.digests.delete(workingPath);
-      return null;
-    }
-    const text = this.textOf(workingPath);
+    const staged: StagedFile = { path: temp, ...copied };
     const written: string[] = [];
     try {
+      // Décision validée par les octets lus : une copie revenue au contenu de la dernière version ne crée pas de version.
+      if (staged.sha256 === latest.sha256) {
+        this.digests.delete(workingPath);
+        return null;
+      }
+      const text = this.textOf(workingPath);
+      const note = capacityNote(workingPath, staged.size);
       return this.s.tx(() => {
         const c = this.docContext(documentId);
         // Un document archivé, supprimé ou d'un projet clôturé n'accepte pas de nouvelle version : signalé tel quel.
         if (c.item.deletedAt || c.details?.archived_at || c.project.status !== 'active') return null;
-        const version = this.addFileVersion(c.item, details, content, 'external', text, null, written);
+        const version = this.addFileVersion(c.item, details, staged, 'external', text, note, written);
         this.digests.delete(workingPath);
         this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'external_change', `Modification hors application enregistrée comme version ${version}`, { ref: c.item.ref, version });
         return { documentId, ref: c.item.ref, version };
@@ -1764,6 +2016,8 @@ export class DocumentService {
     } catch (e) {
       for (const f of written) removeQuietly(f);
       throw e;
+    } finally {
+      removeTemp(temp);
     }
   }
 
@@ -1929,7 +2183,7 @@ export class DocumentService {
       // octets relus et contrôlés. Des octets altérés recopiés ici deviendraient, au relevé suivant, une version « hors
       // application » en règle.
       const latest = rows[rows.length - 1]!;
-      writeFileAtomic(path, this.versionBytes(latest, 'la copie de travail n’en est pas recréée'), { readOnly: false, replaceReadOnly: true, failure: WRITE_FAILURE });
+      this.restoreWorkingCopy(latest, path, 'la copie de travail n’en est pas recréée');
       this.digests.delete(path);
     }
     return { path, readOnly: false };

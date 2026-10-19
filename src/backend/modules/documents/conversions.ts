@@ -15,7 +15,7 @@ import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import type { ModuleContext } from '../types';
 import { convertFile, converterFamilyOf, requireConverter } from './converter';
 import { readerFor } from './readers';
-import { MAX_DOCUMENT_BYTES } from './package';
+import { isToolCapacityError, previewTooLarge, READ_TOOL_MAX_BYTES, textTooLargeNote } from './package';
 import type { ConvertedPieceText, DocumentService } from './service';
 
 const WHAT = 'Export PDF';
@@ -104,8 +104,17 @@ export async function previewPdf(d: DocumentService, store: PreviewStore, p: Api
   const v = d.versionFile(p.documentId, p.versionId);
   const family = converterFamilyOf(v.fileName);
   if (!family) throw new PosError('UNSUPPORTED', `${what} : le format de « ${v.fileName} » n’est pas pris en charge par la conversion en PDF.`, { fileName: v.fileName });
+  // Capacité de l'outil (D-SD-5) : un document plus gros reste accepté et intact ; son aperçu est dit indisponible avant
+  // tout lancement du convertisseur.
+  if ((regularFileSize(v.path) ?? 0) > READ_TOOL_MAX_BYTES) throw previewTooLarge(v.fileName);
   const converter = await requireConverter(family, what);
-  const pdf = await convertFile(converter.path, v.path, 'pdf', what);
+  let pdf: Buffer;
+  try {
+    pdf = await convertFile(converter.path, v.path, 'pdf', what);
+  } catch (e) {
+    if (isToolCapacityError(e)) throw previewTooLarge(v.fileName);
+    throw e;
+  }
   if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', `${what} : le convertisseur a produit un fichier qui n’est pas un PDF ; il n’a pas été gardé.`);
   const target = store.write(`${p.documentId}-v${v.version}.pdf`, pdf);
   return { path: target, version: v.version, converter: converter.title };
@@ -165,12 +174,28 @@ export const CONVERTED_PIECES: Readonly<Record<string, string>> = { '.vsd': 'odg
 export const PUB_TEXT_LIMITS = { paragraphs: 20_000, chars: 5_000_000 };
 const PUB_TEXT_NOTICE = 'Texte lu par conversion en ODG : mise en page, images et objets incorporés non indexés. Le fichier PUB original est conservé.';
 
+/**
+ * Octets d'une publication pour sa lecture par conversion. `READ_TOOL_MAX_BYTES` est la capacité de cette lecture, jamais
+ * la taille d'un document (D-SD-5) : une publication plus grosse est importée sans texte (`withPublisherText`) et son
+ * aperçu est dit indisponible (`previewFileText`) ; ce refus ne protège plus qu'un fichier grossi entre-temps.
+ */
 function publicationBytes(sourcePath: string): Buffer {
   const stat = statSync(sourcePath);
-  if (!stat.isFile() || stat.size > MAX_DOCUMENT_BYTES) throw new PosError('VALIDATION', 'La publication doit être un fichier de 50 Mo au plus.');
+  if (!stat.isFile()) throw new PosError('VALIDATION', 'La publication doit être un fichier ordinaire.');
+  if (stat.size > READ_TOOL_MAX_BYTES) throw previewTooLarge(basename(sourcePath));
   const content = readFileSync(sourcePath);
-  if (content.length > MAX_DOCUMENT_BYTES) throw new PosError('VALIDATION', 'La publication dépasse la taille maximale de 50 Mo.');
+  if (content.length > READ_TOOL_MAX_BYTES) throw previewTooLarge(basename(sourcePath));
   return content;
+}
+
+/** Taille d'un fichier ordinaire, ou `null` (absent, autre chose qu'un fichier) : le refus revient au chemin ordinaire. */
+function regularFileSize(path: string): number | null {
+  try {
+    const st = statSync(path);
+    return st.isFile() ? st.size : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Contrôle de famille par le lecteur OLE existant, sans interprétation du binaire Publisher. */
@@ -182,21 +207,40 @@ function checkPublisher(bytes: Uint8Array): void {
   }
 }
 
-/** Conversion puis lecture ODF contrôlée ; le convertisseur ne décide jamais seul que le résultat est exploitable. */
-async function convertedPieceText(sourcePath: string, what: string): Promise<{ paragraphs: string[]; converter: string }> {
+/**
+ * Conversion puis lecture ODF contrôlée ; le convertisseur ne décide jamais seul que le résultat est exploitable.
+ * `preview` (nom de la version montrée) : aperçu d'un document déjà enregistré ; au-delà de la capacité de l'outil
+ * (source, produit du convertisseur ou lecture du produit), l'aperçu est dit indisponible (D-SD-5), le document n'est
+ * jamais en cause. Sans `preview` (lecture à l'import d'une publication de la capacité), les refus restent ceux d'avant.
+ */
+async function convertedPieceText(sourcePath: string, what: string, preview?: string): Promise<{ paragraphs: string[]; converter: string }> {
   const ext = extname(sourcePath).toLowerCase();
   const target = CONVERTED_PIECES[ext];
   if (!target) throw new PosError('INTERNAL', `${what} : aucun format de conversion pour cette pièce.`);
+  const capacity = (e: unknown): unknown => (preview !== undefined && isToolCapacityError(e) ? previewTooLarge(preview) : e);
+  // Capacité de la lecture par conversion : dite avant tout lancement du convertisseur.
+  if (preview !== undefined && (regularFileSize(sourcePath) ?? 0) > READ_TOOL_MAX_BYTES) throw previewTooLarge(preview);
   if (ext === '.pub') checkPublisher(publicationBytes(sourcePath));
   const converter = await requireConverter(converterFamilyOf(sourcePath)!, what);
-  const data = await convertFile(converter.path, sourcePath, `${target}:draw8`, what);
+  let data: Buffer;
+  try {
+    data = await convertFile(converter.path, sourcePath, `${target}:draw8`, what);
+  } catch (e) {
+    // Produit plus gros que la capacité du convertisseur : même issue pour un aperçu.
+    throw capacity(e);
+  }
   const dir = mkdtempSync(join(tmpdir(), 'project-os-piece-'));
   try {
     const converted = join(dir, `piece.${target}`);
     writeFileSync(converted, data, { mode: 0o600 });
     const reader = readerFor(converted);
     if (!reader) throw new PosError('INTERNAL', `${what} : aucun lecteur pour le format produit.`);
-    const paragraphs = reader.paragraphs(converted);
+    let paragraphs: string[];
+    try {
+      paragraphs = reader.paragraphs(converted);
+    } catch (e) {
+      throw capacity(e);
+    }
     if (ext === '.pub' && (paragraphs.length > PUB_TEXT_LIMITS.paragraphs || paragraphs.reduce((sum, p) => sum + p.length, 0) > PUB_TEXT_LIMITS.chars)) {
       throw new PosError('VALIDATION', `${what} : le texte dépasse les limites de ${PUB_TEXT_LIMITS.paragraphs.toLocaleString('fr-FR')} paragraphes ou ${PUB_TEXT_LIMITS.chars.toLocaleString('fr-FR')} caractères ; rien n’a été importé.`);
     }
@@ -212,6 +256,9 @@ async function convertedPieceText(sourcePath: string, what: string): Promise<{ p
  */
 export async function withPublisherText<T>(sourcePath: string, fn: (path: string, read?: ConvertedPieceText) => T | Promise<T>): Promise<T> {
   if (extname(sourcePath).toLowerCase() !== '.pub') return fn(sourcePath);
+  // Publication plus grosse que la capacité de sa lecture (D-SD-5) : document accepté sans texte, copié en flux par le
+  // service depuis le fichier choisi ; le convertisseur n'est pas lancé.
+  if ((regularFileSize(sourcePath) ?? 0) > READ_TOOL_MAX_BYTES) return fn(sourcePath, { text: '', note: textTooLargeNote() });
   const content = publicationBytes(sourcePath);
   const dir = mkdtempSync(join(tmpdir(), 'project-os-publication-'));
   try {
@@ -234,6 +281,6 @@ export async function previewFileText(d: DocumentService, p: ApiParams<'document
   const target = CONVERTED_PIECES[extname(v.fileName).toLowerCase()];
   if (!target) return d.previewFile(p.documentId, p.versionId, v);
   const what = `Aperçu du texte de « ${v.fileName} » (par conversion)`;
-  const read = await convertedPieceText(v.path, what);
+  const read = await convertedPieceText(v.path, what, v.fileName);
   return { version: v.version, fileName: v.fileName, paragraphs: extname(v.fileName).toLowerCase() === '.pub' ? [PUB_TEXT_NOTICE, ...read.paragraphs] : read.paragraphs };
 }
