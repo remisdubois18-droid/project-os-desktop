@@ -447,6 +447,21 @@ prouvés par sonde à la tête, sans décision du propriétaire en attente :
   limite et position dans `portfolio.targets` (module), oracle d'existence de `imports.preview` (module), aperçu de
   modèle en mode projet trop restreint, textes libres saisis (noms de ressources, nom du fichier audio), totaux de module.
 
+### Tranches prêtes des fiches révisées, lancées le 2026-10-19 (moment A fait par la coordination)
+
+Tranches que les relectures du 2026-10-19 ne contestent pas et qu'aucune question ouverte ne touche ; même règle (arbres
+isolés, relecture adversariale, intégration par la coordination). Attribution C-3 : la coordination reprend, pour ces seules
+tranches, les zones des chantiers clos qu'elles touchent.
+- `sd-T2b` (FORMATS, D-SD-5) : borne de 50 Mio retirée en usage individuel — `src/backend/modules/documents/{service,package,readers,odt,rtf,converter,conversions}.ts`, `src/renderer/features/documents/**`, essais `documents*` ;
+- `sd-T6b` (K, COORD) : `supersededEqualWrite` et la forme P — `src/backend/modules/types.ts`, `src/backend/sync-server/authority.ts`, `tests/integration/sync-forme-p-egale.test.ts` ;
+- `sd-T12` (COORD, D-SD-7) : évaluation des licences et du coût de la coédition — note nouvelle sous `docs/conception/` ;
+- `uc08-T0` (U, C-3) : messages au lieu d'un chargement sans fin — `ProjectPage.tsx` (l. 199-200), `ProjectsPage.tsx`, `my-work/MyWorkPage.tsx`, `meetings/AllMeetingsPage.tsx`, `projects/partial-read-notice.tsx` (nouveau), essais `ux-lecture-limitee`, `uc08-lecture-limitee`, `uc08-copie-regle` ;
+- `uc08-T8` (COORD) : limites décidées écrites dans les guides — deux chapitres de `docs/guide/`, un essai unitaire ;
+- `uc08-T1e` (**sécurité**, K, C-3) : copies partielles réservées au titulaire du jeton — `src/backend/modules/sync/copies.ts`, `tests/integration/copies-titulaire.test.ts` ;
+- `cf-E1a` (M, COORD) : rapprochement sûr et références uniques des connecteurs — `src/backend/modules/connectors/{spreadsheet,service,policy,labels}.ts`, `src/core/contracts/api/connectors.ts` (ajout seulement), essais `connectors-lien-orphelin`, `connectors-policy`, `connectors-references-uniques`, `connectors-lecteur-partiel`, e2e `connectors-rapprochement` ;
+- `cf-E0` (U, COORD) : affichage factuel en équipe — `team-notice.ts`, `TeamNotice.tsx`, `pending-rows.ts` (nouveaux), `SyncPanel.tsx`, `ConnectionAccess.tsx`, `MailPanel.tsx` (écrans des connecteurs), essais `connectors-equipe-*`, `connectors-lignes-signalees` ;
+- `cf-C` (COORD) : choix des outils prioritaires — `docs/conception/CONNECTEURS_PRIORITES.md` (nouveau).
+
 ## Chevauchements connus
 
 Les preuves sont dans `audit-2026-09-27.md`. La colonne « Chemins ou fonctions » sert au contrôle automatique pour
