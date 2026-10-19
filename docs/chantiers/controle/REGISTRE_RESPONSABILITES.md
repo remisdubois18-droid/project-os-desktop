@@ -488,8 +488,31 @@ seules tranches, les zones des chantiers clos qu'elles touchent.
 Branches non intégrées touchant ces fichiers (procédure P-8, 2026-10-19) : `coord-csvtail`, `coord-k17`, `mc-essai-88`, `mc-essai-90`,
 `mc17-essai`, `mc22-essai`, `mc28-essai`, `mc29-essai` ; `git cherry HEAD <branche>` n'y trouve aucun commit absent de la tête.
 
-En attente (pas lancée) : `ap-T0` (assistants), après la conciliation des zones de `UC31.moteur-local` (M) et `UC36.ecritures-services`
-(IDENTITE) et après `uc08-E2` si elle est lancée ; jamais en même temps que `sd-T1c`, `uc08-ACC-1` ou `cf-CF0`.
+En attente (pas lancée) : `ap-T0` (assistants), après l'intégration de `cf-CF0` (même `migrations-frozen.test.ts`) et la conciliation
+des zones de `UC31.moteur-local` (M) et `UC36.ecritures-services` (IDENTITE) ; jamais en même temps que `sd-T1c` ou `uc08-ACC-1b`.
+La condition « après `uc08-E2` » est retirée (fiche `uc08-visibilite` v14 : fichiers disjoints) ; `uc08-E2-b` vient après `ap-T0`.
+
+### Tranches prêtes des fiches du 19 octobre, troisième vague, lancées le 2026-10-19 au soir (moment A fait par la coordination)
+
+Fiches persistées : `sync-documents` v13 et `uc08-visibilite` v14, approuvées. Même règle (arbres isolés, relecture adversariale,
+intégration par la coordination) ; attribution C-3 pour les zones des chantiers clos touchées. Fichiers disjoints entre elles et de
+`cf-CF0` et `cf-E1b` en cours (procédure P-8 refaite le 2026-10-19 : arbres en cours = connecteurs et fournisseurs seulement).
+- `sd-T2c` (FORMATS, D-SD-14 A) : gros `.one` acceptés sans texte au-delà de 16 Mio — `src/backend/modules/documents/{index,one,service}.ts`,
+  messages éventuels sous `src/renderer/features/documents/**`, `tests/integration/documents-sans-borne.test.ts` (bloc (7)),
+  `tests/integration/documents-one-gros.test.ts` (nouveau) ;
+- `sd-T3a` (K, C-3) : dépôt du contenu par un écrivain limité — `src/backend/modules/access/service.ts` (`accountWritesInProject`),
+  `src/backend/sync-server/authority.ts` (PUT des contenus), `src/backend/modules/sync/{contents,service}.ts`,
+  `tests/integration/sync-depot-ecrivain-limite.test.ts` (nouveau), et, si le champ `filesDenied` est requis,
+  `tests/integration/meetings-attachments.test.ts` et `tests/unit/sync-fichiers-geres.test.ts` ; avant `sd-T1c` (même `sync/service.ts`),
+  avant `uc08-FRR` (même `access/service.ts`) et avant `sd-T0r` (même `authority.ts`) ;
+- `uc08-E2` (**sécurité**, U/K, C-3, C-18) : rattachement d'une proposition ou d'un lien à une réunion — `src/backend/modules/core/{handlers,proposals}.ts`,
+  `tests/integration/acces-rattachement-reunion.test.ts` et `tests/integration/acces-rattachement-deux-postes.test.ts` (nouveaux) ;
+- `uc08-ACC-1a` (COORD, C-3) : désignation, fonctions pures (Q-DES (b)) — `src/core/access/designation.ts` et
+  `tests/unit/acces-designation.test.ts` (nouveaux), sans ajout à `src/core/access/index.ts`.
+
+En file : `sd-T1c` (après `sd-T3a` ; couplage d'essais de réalignement avec `cf-E1b`), `uc08-FRR` (après `sd-T3a`), `uc08-ACC-1b`
+(après `sd-T1c` et `ap-T0`), `uc08-E2-b` (après `uc08-E2` et `ap-T0`). Bloquée : `uc08-RO`, par Q-RO-IA et Q-DES-W (questions au
+propriétaire, `DECISIONS_A_PRENDRE.md` §8).
 
 ## Chevauchements connus
 
