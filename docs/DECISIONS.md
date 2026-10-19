@@ -106,6 +106,14 @@ Réponses données dans la conversation, question par question
 | D-SD-3 | A : un import en équipe au-delà de 4 Mio par opération est refusé avec une explication et un découpage proposé. |
 | D-SD-4 | C : aucun espace d'équipe n'est encore utilisé sur plusieurs postes réels ; aucune reprise, limite écrite. |
 | D-SD-5 | Aucune limite de taille d'un document en usage individuel. En équipe, tous les fichiers doivent pouvoir passer : chantier à prévoir (transfert qui reprend après une coupure, alerte de place sur le point). En attendant, au-delà de la borne actuelle du transport (128 Mio), le fichier reste sur son poste avec un message clair. |
+| D-SD-6 | A : une version à contenu actif (macros, scripts) reçue d'un autre membre déclenche un avertissement avant sa première ouverture sur ce poste. |
+| D-SD-7 | Le choix est laissé à l'administrateur de l'équipe entre la présence en direct (« Marie modifie ce document », versions parallèles signalées) et la coédition en direct par un connecteur facultatif (Microsoft 365, ONLYOFFICE ou Collabora), après évaluation des licences et du coût ; sans ce service, la présence en direct s'applique. |
+| D-SD-8 | A : l'invité d'une réunion reçoit en lecture seule les documents produits par la réunion (par exemple le fichier du compte rendu). |
+| D-SD-9 | A : le travail jamais accepté par le point (accès au projet perdu, écriture refusée) est gardé dans un dossier de récupération propre au poste, présenté à la personne, exportable et effaçable par elle ; rien n'est retiré sans son choix. |
+| D-SD-10 | Les trois options restent possibles pour un modèle privé (sur le poste de son auteur ; synchronisé avec l'étiquette « hors bibliothèque » ; synchronisé et visible de son seul auteur) : l'administrateur fixe celles qui sont permises, l'auteur choisit dans ce cadre. |
+| D-SD-11 | A : le fichier d'origine d'un import reste sur le poste qui importe ; seules les lignes importées et validées voyagent. |
+| D-SD-12 | B : publier une nouvelle version d'un modèle exige d'être connecté au point. |
+| D-SD-13 | A : une validation faite pendant qu'une autre version arrive est refusée par le point ; la personne revalide en connaissance de cause. |
 
 Méthode de travail choisie le même jour : les chantiers continuent par workflows (plusieurs agents en arbres isolés,
 relecture adversariale) ; les autres décisions des fiches sont posées par lots dans la conversation.
