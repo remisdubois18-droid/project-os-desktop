@@ -355,7 +355,9 @@ Socle commun [V] :
   (`stateSha`, `service.ts:463-470` ; `calendarStateKey`, `src/core/connectors/ics.ts:367`).
 - **Processus** : le backend tourne dans le processus principal d'Electron (`src/main/main.ts:8,223`).
 - **Mode entrant** : `SheetInput.mode = 'calendar-incoming'` (`spreadsheet.ts:107`) impose `idColumn = 'UID'`
-  (`spreadsheet.ts:283`). Réseau et politique refusés (`INCOMING_MANUAL`, `service.ts:288,431,525,964`). Garantie :
+  (`spreadsheet.ts:283`). Réseau et politique refusés (`INCOMING_MANUAL` : constante `service.ts:293` à la tête `583f3d9c`,
+  gardes l. 452 politique, 546 exécution, 689 validation, 985 analyse, 1292 application par politique ; corrigé aux finitions
+  de CF0, la v12 citait `:288,431,525,964`, numéros d'une tête antérieure, comme au §2.3 et au §2.18). Garantie :
   « empreinte recontrôlée après les écritures du noyau, avant validation de la transaction. Source changée ou refus
   tardif → objets et liens annulés » (`docs/chantiers/M-fournisseurs.md:4044-4045`, `service.ts:1304-1305`). Un UID en
   double est déjà refusé à la lecture de l'agenda (`ics.ts:353`).
@@ -894,7 +896,9 @@ la barrière de version (§2.19).
 
 `calendar.direction` est un autre champ, déjà au contrat (`'outgoing'` facultatif pour l'agenda sortant, `'incoming'`
 pour l'agenda ICS entrant, `contracts/api/connectors.ts:86,102`). Il n'est pas touché et reste hors de la règle 2 du
-§2.18 : l'agenda entrant local reste permis, avec ses gardes actuelles (`INCOMING_MANUAL`, `service.ts:288,431,525`).
+§2.18 : l'agenda entrant local reste permis, avec ses gardes actuelles (`INCOMING_MANUAL`, constante `service.ts:293` à la tête
+`583f3d9c` ; gardes l. 452 politique, 546 exécution, 689 validation, 985 analyse, 1292 application par politique ; la v12 citait
+par erreur `:288,431,525`, numéros d'une tête antérieure, mineur 2 de la dernière relecture).
 
 **Moteur** : `SheetInput.mode` devient `'incoming'` (type interne à M), avec la clé donnée par la configuration.
 L'agenda entrant garde `UID`. Ses essais sont rejoués (`connectors-calendar-import.test.ts`).
@@ -1790,14 +1794,19 @@ même contrat sont intégrées l'une après l'autre (§3.4).
   2. **équivalence du sens du tableur** : `remote.kind` ∈ {`rest`, `carddav`, `git`, `ldap`, `feed`} ⇔ (`kind = 'spreadsheet'` et
      `spreadsheet.direction` égal à une valeur **traitée par la version**). Valeurs : `incoming` (CF1a) ; `both` (CF-W seulement), permis pour `rest` si le descripteur déclare `write.update` **et** (v12, défaut majeur de la relecture v11) si son origine, rendue par `availableDescriptors`, est `fourni` (descripteur livré avec l'application, dont le profil simulé d'écriture est un essai du dépôt) **ou** si le rejeu d'écriture de son profil a réussi pour son empreinte exacte (CF-X, §2.12) ; sinon refus « Ce connecteur n'a pas d'écriture vérifiée par un profil rejoué : lecture seule. » ; permis pour un genre standard si `sourceOf(kind).capabilities.writes` est vrai. **CardDAV** (v10, mineur de la relecture v9) : `writes` vaut faux dans `sources/carddav.ts` jusqu'au sous-lot d'écriture CardDAV, qui le passe à vrai ; entre l'intégration du moteur CF-W et celle de ce sous-lot, `both` est refusé pour `carddav` (essai). `git`, `feed` et `ldap` : `writes` faux. **Comparaison exacte** : toute autre valeur, y compris une valeur future, est refusée partout, 0 requête (essai). Refus : une source sans sens ; un sens sur une connexion de tableur locale, WebDAV ou CalDAV. En CF0, `spreadsheet.direction` est toujours refusé.
      `calendar.direction` (agenda) est hors de cette règle : l'agenda ICS entrant local reste permis
-     (`contracts/api/connectors.ts:102` ; gardes `INCOMING_MANUAL`, `service.ts:288,431,525`) ;
+     (`contracts/api/connectors.ts:102` ; `INCOMING_MANUAL` : constante `service.ts:293` à la tête `583f3d9c`, gardes l. 452
+     politique, 546 exécution, 689 validation, 985 analyse, 1292 application par politique ; corrigé à la construction de CF0,
+     la v12 citait `:288,431,525`, mineur 2 de la dernière relecture) ;
   3. source `incoming` : tout `master` vaut `file` (« la source ») ; sinon refus. Source `both` (CF-W) : maîtres par champ permis, tous « la source » à l'activation ; **v11** : un maître « Project OS » n'est permis que sur une colonne écrivable (REST : colonne qui a une entrée dans `write.update.fields`, dont le pointeur a passé les bornes du schéma, v12, §2.21 ; CardDAV : liste exportée par `sources/carddav.ts`, §2.21 « Écriture sans perte ») ; sinon refus avec motif ;
   4. `remote.source` présent ⇔ `remote.kind = 'rest'` ;
   5. entrée absente ou non activable (`designed`) ;
   6. (CF1a) descripteur absent, version différente, valeur de `params` ou `filters` manquante, inconnue ou hors motif.
 - **Contrôlée à** : `create` (remplace le contrôle de `service.ts:743` à `4a291a08`, l. 722 avant CF-E1a), `update` (même pour un simple libellé),
   `testRemote`, `setPolicy`, `analyseAny` et `analyseFull` (donc `analyse`, `apply`, `run`), `applyAny`, `run`.
-  Toujours avant toute lecture réseau et toute écriture.
+  Toujours avant toute lecture réseau et toute écriture. Construction de CF0 : l'appel dans `analyseFull` est une **seconde
+  défense** pour les méthodes de l'API (`connectors.analyse`, `apply` et `run` passent par `analyseAny`, `applyAny` et `run`,
+  qui refusent déjà avant lui) ; sans lui, tous les essais restent verts (relecture de CF0). Il reste le seul contrôle des
+  méthodes synchrones `analyse` et `apply` du service (fichier local), qu'aucune méthode de l'API n'appelle à `583f3d9c`.
 - **`create` et `update` jugent les valeurs nouvelles**, après fusion avec la connexion rangée. Une modification qui
   corrige une forme rangée invalide est acceptée ; une modification qui la laisse invalide, même pour un libellé, est
   refusée (H4, S4 et S5). Une modification qui remet la version du descripteur à jour est donc possible, sans retirer la
@@ -1818,7 +1827,7 @@ même contrat sont intégrées l'une après l'autre (§3.4).
   - 18 fichiers, 299 essais existants verts ; contrôle de types vert.
 - Effet de bord bienvenu : une entrée ramenée à `designed` arrête aussi les connexions existantes (§1.10, point 8).
 
-### 2.19 Barrière de version (CF0) [P, choix technique de la coordination]
+### 2.19 Barrière de version (CF0) [P, retenue dans la tranche CF0]
 
 - Constat [V] : §2.15. Chemins réels : retour à une version ancienne sur le même poste ; restauration d'une sauvegarde
   (base copiée entière, `archive.ts:291`) sur un poste resté ancien.
@@ -1831,7 +1840,13 @@ même contrat sont intégrées l'une après l'autre (§3.4).
 - Coût : un espace ouvert par une version ≥ CF0 ne s'ouvre plus dans une version < CF0. C'est l'effet de toute
   migration nouvelle.
 - Alternative : pas de barrière ; limite écrite (« protection par le format du corps seulement »). Non recommandée.
-- Choix de la coordination au moment A de CF0 [O] ; ce n'est pas une décision métier.
+- **Retenue [P]** dans la tranche CF0 (mineur 1 de la dernière relecture : une seule marque, plus de choix laissé au moment A ; §5
+  point 4 fermé). Choix technique réversible, pas une décision métier : si la coordination l'écarte à l'intégration, la tranche
+  perd `migrations.ts`, l'entrée de `migrations-frozen.test.ts` et l'essai de barrière, et la limite ci-dessus est écrite.
+- **Construite** (arbre `cf-CF0`, 2026-10-19) : migration `connectors.0006_barriere_familles`, `CREATE INDEX IF NOT EXISTS
+  connector_connections_transport ON connector_connections (transport)` ; essais « barrière » de
+  `tests/integration/connectors-usage-guard.test.ts` (espace et sauvegarde refusés par la version sans la migration,
+  `WORKSPACE_TOO_NEW`) ; empreinte figée proposée dans `tests/unit/migrations-frozen.test.ts` (entrée de l'intégrateur).
 
 ### 2.20 Valeurs reçues d'une source : empreinte à la place des valeurs (CF-T) [D pour la règle, P pour la mise en œuvre]
 
@@ -2577,8 +2592,8 @@ temps. CF-E1b est prête et attendue la première ; si CF4 arrive avant, CF-E1b 
     d'appel ; `create` et `update` jugent les valeurs nouvelles ; motif précis à la création ; prototype :
     `garde4-service.diff`) ;
   - `src/backend/modules/connectors/migrations.ts` (barrière de version, §2.19 : **retenue [P] dans la tranche**, v12 ; si la
-    coordination l'écarte au moment A, la tranche perd ce fichier et l'essai de barrière, et la limite « protection par le format du
-    corps seulement » est écrite : la tranche reste prête) ;
+    coordination l'écarte à l'intégration, la tranche perd ce fichier, l'entrée de `migrations-frozen.test.ts` et l'essai de
+    barrière, et la limite « protection par le format du corps seulement » est écrite : la tranche reste intégrable) ;
   - `src/core/connectors/catalog.ts` et `src/core/connectors/catalog/<outil>.ts` (un fichier par outil : 5 existants
     et `carddav`, `ldap`, `microsoft-graph`, `google`, `jira`, `trello`, `gitlab`, `github`, `confluence`, `notion` ;
     ordre de `CONNECTOR_CATALOG` conservé ; les rangs combinés `github-gitlab` et `confluence-notion` restent affichés
@@ -2617,16 +2632,54 @@ temps. CF-E1b est prête et attendue la première ; si CF4 arrive avant, CF-E1b 
   `providers.spec.ts`.
 - Imports vérifiés : sans `RemoteKind`, `ConnectionForm.tsx:55` ne passe pas le contrôle de types (G2) ; avec, 0 erreur
   (H5).
-- Terminé : essais nouveaux verts ; verify vert ; page « Fournisseurs » identique pour les entrées actuelles, sauf la
-  capacité « import (entrant) » de `file-calendar` ; journal des contrats écrit par COORD.
+- Terminé : essais nouveaux verts ; verify vert ; page « Fournisseurs » : mêmes entrées, mêmes libellés, mêmes états et
+  mêmes capacités que les entrées actuelles, sauf la capacité « import (entrant) » de `file-calendar` ; l'**ordre affiché**
+  change avec le regroupement par famille principale (une ligne d'en-tête par famille ; par exemple, le tableur d'échange
+  passe de la première ligne au groupe « Gestion de projet »), l'**ordre des données** de `CONNECTOR_CATALOG` est gardé
+  (mêmes identifiants, même ordre) ; journal des contrats écrit par COORD. Le §3.2 et le §3.5 ne demandaient qu'une colonne
+  « Famille » : le regroupement vient de la consigne de la coordination à la construction (corrigé aux finitions de CF0,
+  mineur de la relecture de la tranche).
 - Dépendances : CF-E1a **intégrée** (ordre de fichier sur `service.ts` et `contracts/api/connectors.ts` tenu). `index.ts` n'est pas
   touché (aucune méthode nouvelle). Points d'appel de la règle d'usage dans `service.ts` à `4a291a08` : création (contrôle actuel
   l. 743, CalDAV l. 659), modification, `testRemote`, `setPolicy`, analyse, application, exécution (§1.11 pour les lignes).
 - Essais capables d'échouer, à la tête : schémas de `connectors-contract.test.ts` (formes nouvelles refusées par le contrat
   actuel, `REMOTE_KINDS = ['webdav', 'caldav']`, `contracts/api/connectors.ts:129`) ; « connexion `rest` rangée dans la base :
-  0 requête » (la version actuelle la lit comme du WebDAV et envoie `PROPFIND` puis `GET`, §2.2, annexe G3) ; barrière : un espace
+  0 requête » (la version actuelle la lit comme du WebDAV : **`connectors.analyse` envoie un seul `GET`** ; le `PROPFIND` vient de
+  `connectors.testRemote`, annexe G1 ; `GET, GET, PUT` de l'annexe G3 est l'analyse suivie de l'application ; corrigé à la
+  construction, mineur 3 de la dernière relecture : la v12 écrivait « `PROPFIND` puis `GET` » pour l'analyse) ; barrière : un espace
   qui porte la migration est refusé (`WORKSPACE_TOO_NEW`, `src/backend/db/migrations.ts:39-44`) par une version qui ne la connaît
   pas, et la restauration aussi (`backup/archive.ts:678`).
+- **Préalables de coordination** (repris ici, mineur 1 de la dernière relecture ; aucun n'est une question ouverte de la tranche, au
+  pire ils la réduisent) : (a) registre à jour avant la procédure de chevauchement, CH-83 sur `contracts/api/connectors.ts` compris
+  (§5 point 9) — **fait au moment A** (`583f3d9c` : statuts de CH-78 à CH-87 corrigés, `REGISTRE…`, section « seconde vague ») ;
+  (b) examen de chevauchement de `ProvidersPage.tsx` avec `assistants-projet-admin` (§5 point 39) — le registre attribue le fichier
+  à `cf-CF0` (`REGISTRE…:479`) ; ordre retenu : CF0 avant T4, T7 et T15 des assistants, jamais en même temps ; le renommage du groupe
+  (D7) reste à sa tranche ; la consignation de l'examen lui-même reste à la coordination [O] ; (c) forme des témoins
+  « conçu » sans entrée nommée (§5 point 49), à confirmer par M à la relecture de la tranche ; (d) barrière retenue (§2.19, §5 point
+  4 fermé) ; (e) entrée de `migrations-frozen.test.ts` : une tranche à la fois, jamais en même temps que `ap-T0`.
+- **Construite le 2026-10-19** (arbre `cf-CF0`, tête `583f3d9c`, [V] par les essais ci-dessous) ; écarts et précisions :
+  - contrat : en plus des formes du §2.14, `SOURCE_REMOTE_KINDS` et `SourceRemoteKind` (genres de source, lus par la règle d'usage et
+    les écrans) ; `ConnectorAnalysis.source?` a la forme `ConnectorSourceReading` (`kind`, `descriptor`, `pages`, `records`,
+    `quotaRemaining`, `null` = inconnu) [P], jamais rendue avant CF1a, qui peut la compléter de champs facultatifs ;
+  - règle d'usage : `usageProblem(kind, remote, config, ctx)` lit le JSON rangé sans validation ; listes `TREATED_REMOTE_KINDS`
+    (`webdav`, `caldav`) et `TREATED_SOURCE_DIRECTIONS` (vide), que CF1a remplace par les capacités des modules de source ; un genre
+    inconnu de la version (par exemple venu d'une version plus récente) est refusé par la règle 1 ;
+  - `service.ts` : `assertUsable` sur la connexion rangée dans `testRemote`, `setPolicy`, `analyseAny`, `run`, `analyseFull`,
+    `applyAny` ; `create` et `update` jugent les valeurs (après fusion pour `update`) ; le contrôle de la seule entrée du catalogue
+    à la création est remplacé ;
+  - catalogue : `gitlab.ts` et `notion.ts` existent sans entrée (rangs combinés dans `github.ts` et `confluence.ts`) ;
+  - écrans : libellé de l'adresse selon le protocole (`sources/registry.ts`, `remoteKindSlot`) — pour CalDAV « Agenda sur le
+    serveur » au lieu de « Fichier sur le serveur » ; regroupement par famille principale dans « Fournisseurs » (un `tbody` par
+    famille, `data-connector-family`), colonne « Famille » avec « (aussi : …) » ; le nom du groupe « Connecteurs d'outils » n'est
+    pas changé (le renommage D7 appartient à une autre tranche) ;
+  - essais : outils communs `tests/integration/connectors-usage-guard-commun.ts` (non exécuté seul), partagé par le fichier commun
+    et les quatre fichiers par genre ; une tranche qui inverse son fichier de genre n'a pas à le modifier ;
+  - finitions (mineurs de la relecture de la tranche) : la règle 5 a son essai capable d'échouer,
+    `tests/integration/connectors-usage-guard-catalogue.test.ts`, par le paramètre `UsageContext` du constructeur de
+    `ConnectorService` (contexte où l'entrée `webdav` devient « conçue ») : création refusée, connexion rangée refusée
+    partout, 0 requête, rouge quand la règle 5 est neutralisée ; « reste permis » vérifie aussi `setSecret`, `clearSecret`
+    et `getSync` (d'une synchronisation faite avant que la forme ne soit rangée), sans requête, rouge quand l'un d'eux appelle
+    `assertUsable` ; l'appel dans `analyseFull` est dit seconde défense (§2.18).
 
 **CF1a — Moteur des sources entrantes réseau** (M)
 
@@ -3003,6 +3056,7 @@ plus de cas `carddav` (mineur 3).
 | `tests/e2e/connectors-lignes-signalees.spec.ts`, `tests/unit-web/connectors-lignes-signalees.test.ts` | CF-E0 (**intégrée**) ; CF8 garde la synthèse |
 | `tests/integration/connectors-usage-guard.test.ts` | CF0 → CF1a → CF-W (genres `rest`, entrant, `both` pour `rest` ; aucun cas `carddav`, `ldap`, `feed`, `git`) |
 | `tests/integration/connectors-usage-guard-{carddav,ldap,feed,git}.test.ts` | CF0 (création, refus) → respectivement CF3, CF3b (inversion de la création ; `both` reste refusé, Q-CF-A), CF-F, CF7 (inversion), un fichier par tranche |
+| `tests/integration/connectors-usage-guard-commun.ts` (outils communs, construit en CF0) | CF0 → CF1a → CF-W (comme le fichier commun) ; CF3, CF3b, CF-F et CF7 l'emploient sans le modifier |
 | `tests/integration/connectors-lecteur-partiel.test.ts` | CF-E1a (**intégrée**) ; rejoué par CF-W |
 | `src/core/connectors/descriptor.ts`, `tests/unit/connectors-descriptor.test.ts` | CF1a → CF-W (`write.update`, `semantics`, `merge`, bornes des pointeurs, v12) → CF-X (gel du format v1 ; profil d'écriture) → CF5 (`oauth2` accepté) → CF-W2 (`write.create` accepté ; additif : une version sans CF-W2 refuse ce champ), une à la fois |
 | `src/core/connectors/rest-body.ts`, `tests/unit/connectors-rest-body.test.ts` (v12) | CF-W → CF-W2 (corps de création) |
@@ -3052,7 +3106,7 @@ peuvent partir ensemble (fichiers disjoints) ; l'ordre ne vaut que si la coordin
 
 | Ordre | Tranche | Fichiers attribués (code et essais) | Question ouverte ? | Intégrable seule | Essais capables d'échouer | Taille |
 |---|---|---|---|---|---|---|
-| 1 | **CF0** | `src/core/contracts/api/connectors.ts` ; `src/backend/modules/connectors/usable.ts` (nouveau), `connectors/service.ts`, `connectors/migrations.ts` (barrière) ; `src/core/connectors/catalog.ts` et `src/core/connectors/catalog/<outil>.ts` (nouveaux) ; `src/renderer/features/connectors/ConnectionForm.tsx`, `ConnectorsPage.tsx`, `sources/registry.ts`, `sources/{RestSourceForm,CarddavForm,GitForm,LdapForm,FeedForm}.tsx`, `panels/PagesPanel.tsx` (nouveaux, vides) ; `src/renderer/features/providers/connector-families.ts` (nouveau), `ProvidersPage.tsx` ; essais `tests/unit/connectors-contract.test.ts`, `tests/unit/providers-familles.test.ts`, `tests/integration/connectors-usage-guard.test.ts`, `connectors-usage-guard-{carddav,ldap,feed,git}.test.ts` (nouveaux) ; témoins réécrits `tests/integration/connectors-webdav.test.ts`, `connectors-caldav.test.ts`, `tests/e2e/providers.spec.ts` | **aucune** : décisions du propriétaire prises ; barrière retenue [P] (si la coordination l'écarte, la tranche perd un fichier et reste prête, §3.2) ; choix du témoin « conçu » supprimé (témoins sans entrée nommée, v12) | oui : contrats additifs refusés à l'usage par la règle d'usage de la même tranche ; aucune entrée nouvelle activable ; CF-E1a déjà intégrée (ordre de fichier) | oui : schémas nouveaux rouges contre le contrat actuel (`contracts/api/connectors.ts:129`) ; « connexion `rest` rangée : 0 requête » rouge à la tête (lue comme du WebDAV, `PROPFIND` puis `GET`, annexe G3) ; barrière rouge sans la migration ; témoins nouveaux rouges si une entrée non activable perd le libellé « conçu » | 0,9–1,3 |
+| 1 | **CF0** | `src/core/contracts/api/connectors.ts` ; `src/backend/modules/connectors/usable.ts` (nouveau), `connectors/service.ts`, `connectors/migrations.ts` (barrière) ; `src/core/connectors/catalog.ts` et `src/core/connectors/catalog/<outil>.ts` (nouveaux) ; `src/renderer/features/connectors/ConnectionForm.tsx`, `ConnectorsPage.tsx`, `sources/registry.ts`, `sources/{RestSourceForm,CarddavForm,GitForm,LdapForm,FeedForm}.tsx`, `panels/PagesPanel.tsx` (nouveaux, vides) ; `src/renderer/features/providers/connector-families.ts` (nouveau), `ProvidersPage.tsx` ; essais `tests/unit/connectors-contract.test.ts`, `tests/unit/providers-familles.test.ts`, `tests/integration/connectors-usage-guard.test.ts`, `connectors-usage-guard-{carddav,ldap,feed,git}.test.ts`, `connectors-usage-guard-catalogue.test.ts` (règle 5, finitions) et leurs outils communs `connectors-usage-guard-commun.ts` (nouveaux) ; témoins réécrits `tests/integration/connectors-webdav.test.ts`, `connectors-caldav.test.ts`, `tests/e2e/providers.spec.ts` ; entrée de `tests/unit/migrations-frozen.test.ts` (intégrateur) | **aucune** : décisions du propriétaire prises ; barrière retenue [P] (§2.19 ; si la coordination l'écarte, la tranche perd un fichier et reste prête, §3.2) ; choix du témoin « conçu » supprimé (témoins sans entrée nommée, v12). **Préalables de coordination** (pas des questions ; au pire ils réduisent la tranche, §3.2) : registre à jour, CH-83 compris (§5 point 9, fait au moment A, `583f3d9c`) ; examen de `ProvidersPage.tsx` avec les assistants (§5 point 39 : CF0 avant T4, T7, T15) ; forme des témoins « conçu » à confirmer par M (§5 point 49) ; `migrations-frozen.test.ts` jamais en même temps que `ap-T0` | oui : contrats additifs refusés à l'usage par la règle d'usage de la même tranche ; aucune entrée nouvelle activable ; CF-E1a déjà intégrée (ordre de fichier) | oui : schémas nouveaux rouges contre le contrat actuel (`contracts/api/connectors.ts:129`) ; « connexion `rest` rangée : 0 requête » rouge à la tête (lue comme du WebDAV : l'analyse envoie **un seul `GET`**, le test de connexion un `PROPFIND` ; rejoué à `583f3d9c`) ; barrière rouge sans la migration ; témoins nouveaux rouges si une entrée non activable perd le libellé « conçu » (défaut injecté) | 0,9–1,3 |
 | 2 | **CF-E1b** | `src/backend/modules/connectors/access.ts` (nouveau), `connectors/index.ts` (une ligne `resolveAccessTarget`) ; essais `tests/integration/connectors-acces-realignement.test.ts` (nouveau), `tests/integration/connectors-equipe-constat.test.ts` (R4 inversé) | **aucune** | oui : gardée par CF-E1a, intégrée ; le crochet n'est consulté que si l'historique ne donne pas le projet, un projet absent reste refusé (`targets.ts:240-246`) | oui : « analyse permise après réalignement » rouge à la tête (le témoin intégré affirme le refus, `connectors-equipe-constat.test.ts:214`) ; Z « collab » rouge contre le prototype v4 (`e1c`) | 0,2–0,4 |
 
 Disjonction vérifiée [V, `git worktree list`, `git status`, `grep` des fiches voisines de `patches20`] :
@@ -3163,7 +3217,8 @@ question de cette fiche.
 1. Précision de `connectors.analyse` pour une source réseau (IDENTITE ; §2.16).
 2. Branches inaccessibles de sept chantiers : P-8 incomplet pour elles (§1.9).
 3. `UC_PARTAGE` : UC-39 dans les fiches de M, Q, S, sans découpage au registre (moment A).
-4. Barrière de version de CF0 : la retenir ou écrire la limite (§2.19).
+4. **Fermé** (mineur 1 de la dernière relecture) : barrière de version de CF0 retenue [P] dans la tranche (§2.19) et construite
+   (`connectors.0006_barriere_familles`) ; la coordination peut encore l'écarter à l'intégration (la limite est alors écrite).
 5. Méthodes « locales, déclarées » d'autres modules (par exemple un import) : historique perdu de même au
    réalignement [H, non essayé] ; à vérifier par K.
 6. Liens orphelins : jamais retirés aujourd'hui (deux liens « A-2 » après Z5) ; sans effet avec CF-E1a. Retrait (au
@@ -3248,7 +3303,7 @@ question de cette fiche.
 38. **Modules de source et `capabilities`** (CF1a, §2.18 règle 1) : la règle 1 lit les modules ; à confirmer par M au moment A.
     Alternative : liste écrite dans `usable.ts`, qui rend CF3, CF3b, CF-F et CF7 non disjointes.
 39. **`ProvidersPage.tsx`** partagé avec la fiche `assistants-projet-admin` : examen de chevauchement par la coordination avant CF0,
-    CF-S, CF-D et CF-X.
+    CF-S, CF-D et CF-X. Pour CF0 : repris comme préalable dans sa ligne (§3.2, §3.5) ; le registre attribue le fichier à `cf-CF0`.
 40. **Port CF-WK** (v11, élargi en v12 ; §2.21 « Équipe », §3.3) : faits [V] : six états de `sync_ops` (`sync/index.ts:56`) ; une
     opération non captée (`declared`) est gardée en `local` sans nommer ses objets (`journal.ts:36`, `:46-53`) ; précédent de port
     fourni par `sync` : `stationCopies?` (`types.ts:479`, `:771`). À choisir par K : (a) ranger, pour chaque opération non captée,
@@ -3278,7 +3333,9 @@ question de cette fiche.
 48. **Sélection du courriel CardDAV** (v12, §2.21) : copie de la règle de `vcardContact` dans `vcard-patch.ts`, gardée par l'essai
     différentiel ; si R (responsable de `vcard.ts`) propose d'exporter la sélection, la copie est remplacée par l'import.
 49. **Témoins « conçu » sans entrée nommée** (v12, CF0) : la forme « toute entrée non activable est « conçue » » remplace le choix d'une
-    entrée au moment A ; à confirmer par M.
+    entrée au moment A ; à confirmer par M. Construite en CF0 (témoins de `connectors-webdav`, `connectors-caldav` et
+    `providers.spec.ts` ; rouges contre un défaut injecté — une entrée non activable libellée « testé » — que l'ancien témoin
+    nommé `carddav` laissait passer) ; reprise comme préalable dans la ligne de CF0 (§3.5).
 
 ---
 

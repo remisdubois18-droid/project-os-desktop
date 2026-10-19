@@ -1,0 +1,99 @@
+/**
+ * Règle d'usage des connexions (fiche `connecteurs-familles` §2.18, tranche CF0 ; complétée en CF1a) — responsable :
+ * Chantier M. Une forme que la version ne traite pas est refusée **partout et avant toute requête** : à la création, à
+ * la modification (même d'un simple libellé), au test, au réglage de la politique, à l'analyse, à l'application et à
+ * l'exécution par politique. Lire et retirer une connexion inutilisable restent permis (`list`, `get`, `syncs`,
+ * `getSync`, `archive`, `setSecret`, `clearSecret`, `catalog`).
+ *
+ * Pourquoi : une source est rangée comme un tableur d'échange sur le transport `webdav` (les contraintes figées de la
+ * base interdisent un genre nouveau) ; seul `remote.kind` la distingue d'un fichier WebDAV. Sans cette règle, la version
+ * lirait une connexion `rest` comme un fichier WebDAV (`GET`, puis `PUT` si le corps se lit comme un tableur).
+ *
+ * Refus, dans l'ordre :
+ * 1. genre réseau non traité par la version (CF0 : tout sauf `webdav` et `caldav`) ;
+ * 2. équivalence du sens du tableur : un genre de source ⇔ (`kind = 'spreadsheet'` et `spreadsheet.direction` égal à une
+ *    valeur **traitée par la version**, par comparaison exacte) ; un sens sur une connexion locale, WebDAV ou CalDAV est
+ *    refusé ; en CF0, aucune valeur n'est traitée ; `calendar.direction` (agenda ICS) est hors de cette règle ;
+ * 3. source entrante : tout maître vaut « la source » (`file`) ;
+ * 4. `remote.source` présent ⇔ `remote.kind = 'rest'` ;
+ * 5. entrée de catalogue absente ou non activable (`designed`).
+ * La règle 6 (descripteur, version, valeurs des paramètres) est ajoutée par CF1a.
+ *
+ * Les valeurs sont lues telles que rangées (JSON de la base, jamais validé à la lecture) : la règle ne suppose aucune
+ * forme et refuse tout ce qu'elle ne reconnaît pas.
+ */
+import { SOURCE_REMOTE_KINDS, type ConnectorKind } from '../../../core/contracts/api/connectors';
+import { connectorActivatable } from '../../../core/connectors/catalog';
+
+/** Genres réseau traités par cette version (règle 1). CF1a remplace cette liste par les capacités des modules de source. */
+export const TREATED_REMOTE_KINDS: readonly string[] = ['webdav', 'caldav'];
+/** Valeurs de `spreadsheet.direction` traitées par cette version (règle 2) : aucune en CF0 ; `incoming` en CF1a, `both` en CF-W. */
+export const TREATED_SOURCE_DIRECTIONS: readonly string[] = [];
+
+/** Accès de la règle au catalogue (remplaçable dans les essais du moteur). */
+export interface UsageContext {
+  /** L'entrée de catalogue existe et son état permet l'usage. */
+  activatable(entryId: string): boolean;
+  /** Entrée de catalogue qui porte un descripteur REST ; `null` : aucune (CF0 : toujours `null`). */
+  entryOfDescriptor(descriptorId: string): string | null;
+}
+
+export const DEFAULT_USAGE_CONTEXT: UsageContext = {
+  activatable: connectorActivatable,
+  entryOfDescriptor: () => null,
+};
+
+const NOTHING_DONE = 'Rien n’est lu ni écrit.';
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isSourceKind = (k: string) => (SOURCE_REMOTE_KINDS as readonly string[]).includes(k);
+const shown = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v) ?? String(v));
+
+/**
+ * Motif du refus d'usage d'une connexion, ou `null` si la version la traite. `remote` : configuration réseau rangée ou
+ * demandée (`null` pour un fichier local) ; `config` : configuration du genre (`{ spreadsheet }` ou `{ calendar }`).
+ * `create` et `update` passent les valeurs **après fusion** avec la connexion rangée.
+ */
+export function usageProblem(kind: ConnectorKind | string, remote: unknown, config: unknown, ctx: UsageContext = DEFAULT_USAGE_CONTEXT): string | null {
+  const net = remote === null || remote === undefined ? null : isRecord(remote) ? remote : {};
+  const remoteKind = net ? (typeof net.kind === 'string' ? net.kind : shown(net.kind)) : null;
+  const sheet = isRecord(config) && isRecord(config.spreadsheet) ? config.spreadsheet : null;
+
+  // 1. Genre réseau non traité par la version (tout genre inconnu compris).
+  if (remoteKind !== null && !TREATED_REMOTE_KINDS.includes(remoteKind)) {
+    return `Le connecteur « ${remoteKind} » n’est pas encore testé : il ne peut pas être utilisé. ${NOTHING_DONE}`;
+  }
+
+  // 2. Équivalence du sens du tableur (comparaison exacte ; `calendar.direction` hors de la règle).
+  const source = remoteKind !== null && isSourceKind(remoteKind);
+  const hasDirection = !!sheet && 'direction' in sheet && sheet.direction !== undefined;
+  if (source) {
+    if (kind !== 'spreadsheet' || !sheet) return `Une source « ${remoteKind} » se décrit comme un tableur entrant : connexion inutilisable. ${NOTHING_DONE}`;
+    if (!hasDirection) return `Une source « ${remoteKind} » est toujours entrante : connexion inutilisable. ${NOTHING_DONE}`;
+    if (!TREATED_SOURCE_DIRECTIONS.includes(sheet.direction as string)) {
+      return `Le sens « ${shown(sheet.direction)} » n’est pas traité par cette version : connexion inutilisable. ${NOTHING_DONE}`;
+    }
+  } else if (hasDirection) {
+    return `Un sens d’échange (« ${shown(sheet!.direction)} ») ne vaut que pour une source d’enregistrements (REST, CardDAV, Git, LDAP, flux), pas pour un fichier d’échange ni un agenda : connexion inutilisable. ${NOTHING_DONE}`;
+  }
+
+  // 3. Source entrante : la source est maître de tous ses champs.
+  if (source && sheet!.direction === 'incoming') {
+    const fields = Array.isArray(sheet!.fields) ? sheet!.fields : [];
+    if (fields.some((f) => !isRecord(f) || f.master !== 'file')) return `Source entrante : la source est maître de tous les champs. ${NOTHING_DONE}`;
+  }
+
+  // 4. `remote.source` présent ⇔ source REST.
+  const hasSource = !!net && 'source' in net && net.source !== undefined;
+  if (remoteKind === 'rest' && !hasSource) return `Une source REST désigne son descripteur : connexion inutilisable. ${NOTHING_DONE}`;
+  if (remoteKind !== 'rest' && hasSource) return `Seule une source REST désigne un descripteur : connexion inutilisable. ${NOTHING_DONE}`;
+
+  // 5. Entrée de catalogue de la connexion : absente ou non activable → refus.
+  let entry: string | null;
+  if (remoteKind === null) entry = kind === 'spreadsheet' ? 'file-spreadsheet' : kind === 'calendar' ? 'file-calendar' : null;
+  else if (remoteKind === 'rest') {
+    const descriptor = isRecord(net!.source) && typeof net!.source.descriptor === 'string' ? net!.source.descriptor : null;
+    entry = descriptor ? ctx.entryOfDescriptor(descriptor) : null;
+  } else entry = remoteKind;
+  if (!entry || !ctx.activatable(entry)) return `Ce connecteur n’est pas encore testé : il ne peut pas être utilisé. ${NOTHING_DONE}`;
+  return null;
+}

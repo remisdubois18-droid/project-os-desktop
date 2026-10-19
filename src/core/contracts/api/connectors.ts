@@ -78,6 +78,14 @@ export const spreadsheetConfigSchema = z.strictObject({
    * classeur, par défaut « Feuille1 »). Seules les cellules synchronisées de cette feuille changent.
    */
   sheet: sheetParam.optional(),
+  /**
+   * Sens d'une **source d'enregistrements entrante** (fiche `connecteurs-familles` §2.3, tranche CF0, additif) :
+   * `incoming` = lecture seule, la source est maître de tous ses champs. N'existe que sur une connexion dont le genre
+   * réseau est une source (`SOURCE_REMOTE_KINDS`), jamais sur un tableur local, WebDAV ou CalDAV. Règle d'usage
+   * (`connectors/usable.ts`) : une valeur que la version ne traite pas est refusée partout, avant toute requête ; en
+   * CF0, **toute** valeur est refusée (aucune source n'est encore traitée). `calendar.direction` est un autre champ.
+   */
+  direction: z.literal('incoming').optional(),
 });
 export type SpreadsheetConfig = z.infer<typeof spreadsheetConfigSchema>;
 
@@ -125,8 +133,24 @@ export type ConnectorTransport = (typeof CONNECTOR_TRANSPORTS)[number];
 export const WEBDAV_AUTHS = ['none', 'basic', 'bearer'] as const;
 export type WebdavAuth = (typeof WEBDAV_AUTHS)[number];
 
-/** Protocole d'une connexion réseau : fichier d'échange sur WebDAV, ou collection d'agenda CalDAV (mission 4). */
-export const REMOTE_KINDS = ['webdav', 'caldav'] as const;
+/**
+ * Protocole d'une connexion réseau : fichier d'échange sur WebDAV, collection d'agenda CalDAV (mission 4), ou **source
+ * d'enregistrements entrante** (tranche CF0 de la fiche `connecteurs-familles`, additif) : API REST décrite par un
+ * descripteur (`rest`), carnet CardDAV (`carddav`), dépôt de code (`git`), annuaire LDAP (`ldap`), flux RSS ou Atom
+ * (`feed`). Une source est rangée comme un tableur d'échange (`kind = 'spreadsheet'`, `transport = 'webdav'`, genre dans
+ * `remote.kind`). **Contrat seulement** : la règle d'usage (`connectors/usable.ts`) refuse partout, avant toute requête,
+ * un genre que la version ne traite pas ; en CF0, tout sauf `webdav` et `caldav`.
+ */
+export const REMOTE_KINDS = ['webdav', 'caldav', 'rest', 'carddav', 'git', 'ldap', 'feed'] as const;
+export type RemoteKind = (typeof REMOTE_KINDS)[number];
+/** Genres réseau qui sont des sources d'enregistrements entrantes (schéma B de la fiche `connecteurs-familles` §2.2). */
+export const SOURCE_REMOTE_KINDS = ['rest', 'carddav', 'git', 'ldap', 'feed'] as const satisfies readonly RemoteKind[];
+export type SourceRemoteKind = (typeof SOURCE_REMOTE_KINDS)[number];
+
+/** Clé d'un descripteur ou d'une valeur de source (identifiant court, sans espace). */
+const sourceKey = z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/);
+/** Valeurs d'une source (paramètres ou filtres du descripteur), par clé : 20 au plus, jamais un secret. */
+const sourceValues = z.record(sourceKey, z.string().max(500)).refine((r) => Object.keys(r).length <= 20, '20 valeurs au plus.');
 
 export const remoteConfigSchema = z.strictObject({
   kind: z.enum(REMOTE_KINDS),
@@ -139,6 +163,20 @@ export const remoteConfigSchema = z.strictObject({
   allowInsecure: z.boolean().optional(),
   /** Délai maximal d'un échange avec le serveur, corps compris, en secondes (défaut : 30). */
   timeoutSeconds: z.number().int().min(1).max(600).optional(),
+  /**
+   * Source REST décrite (fiche `connecteurs-familles` §2.4, forme complète écrite en CF0) : descripteur choisi, sa
+   * version au moment du réglage, valeurs de ses paramètres et de ses filtres. Présent si et seulement si
+   * `kind = 'rest'` (règle d'usage). Jamais un secret (le jeton reste dans le coffre du poste). Les valeurs sont
+   * contrôlées contre le descripteur à chaque usage à partir de CF1a.
+   */
+  source: z
+    .strictObject({
+      descriptor: sourceKey,
+      version: z.number().int().min(1),
+      params: sourceValues,
+      filters: sourceValues.optional(),
+    })
+    .optional(),
 });
 export type RemoteConfig = z.infer<typeof remoteConfigSchema>;
 
@@ -432,8 +470,25 @@ export interface ConnectorValueChoice {
   candidates: { key: string; label: string }[];
 }
 
+/**
+ * Lecture d'une source d'enregistrements entrante (fiche `connecteurs-familles` §2.3 et §2.5 ; forme ajoutée en CF0,
+ * rendue à partir de CF1a seulement, qui peut la compléter de champs facultatifs). Aucune valeur inventée.
+ */
+export interface ConnectorSourceReading {
+  kind: SourceRemoteKind;
+  /** Descripteur lu (source REST), `null` pour un genre standard. */
+  descriptor: { id: string; version: number } | null;
+  /** Pages lues et enregistrements retenus. */
+  pages: number;
+  records: number;
+  /** Quota restant annoncé par l'outil ; `null` : inconnu (jamais déduit). */
+  quotaRemaining: number | null;
+}
+
 export interface ConnectorAnalysis {
   connection: ConnectorSummary;
+  /** Source d'enregistrements entrante lue (absent pour un fichier d'échange ou un agenda) ; jamais rendu avant CF1a. */
+  source?: ConnectorSourceReading;
   /** Première synchronisation : export des objets, ou rapprochement avec un fichier existant (référence puis titre). */
   first: boolean;
   file: {

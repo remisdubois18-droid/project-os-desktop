@@ -163,4 +163,17 @@ export const connectorsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'connectors.0006_barriere_familles',
+    description: 'Connecteurs (tranche CF0, familles) : barrière de version — index sans effet sur les données ; une version sans la règle d’usage refuse l’espace',
+    up(db) {
+      db.exec(`
+        -- Barrière de version (fiche connecteurs-familles §2.19) : une version qui ne connaît pas cette migration refuse
+        -- d'ouvrir l'espace (WORKSPACE_TOO_NEW) et d'en restaurer une sauvegarde (migrations inconnues). Elle ne lirait pas
+        -- une source (REST, CardDAV, Git, LDAP, flux) ni un tableur « entrant » comme un fichier WebDAV ordinaire.
+        -- Index seul, sans effet sur les données.
+        CREATE INDEX IF NOT EXISTS connector_connections_transport ON connector_connections (transport);
+      `);
+    },
+  },
 ];

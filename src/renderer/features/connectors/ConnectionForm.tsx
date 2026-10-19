@@ -16,9 +16,11 @@ import {
   type ConnectorMaster,
   type ConnectorSummary,
   type ConnectorTransport,
+  type RemoteKind,
   type SpreadsheetConfig,
   type WebdavAuth,
 } from '../../../core/contracts/api/connectors';
+import { remoteKindSlot, type SourceValues } from './sources/registry';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, FormField } from '../../components/ui';
@@ -51,8 +53,15 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
   const [label, setLabel] = useState(existing?.label ?? '');
   const [filePath, setFilePath] = useState(existing?.filePath ?? '');
   const [transport, setTransport] = useState<ConnectorTransport>(existing?.transport ?? 'file');
-  /** Protocole réseau : fichier sur WebDAV, ou collection d'agenda CalDAV (agenda seulement, mission 4). */
-  const [remoteKind, setRemoteKind] = useState<'webdav' | 'caldav'>(existing?.remote?.kind ?? 'webdav');
+  /**
+   * Protocole réseau : fichier sur WebDAV, ou collection d'agenda CalDAV (agenda seulement, mission 4). Typé sur tous les
+   * genres du contrat (tranche CF0) : une connexion rangée d'un genre de source garde son genre ; seuls WebDAV et CalDAV
+   * sont proposés à la création tant qu'aucune source n'est traitée.
+   */
+  const [remoteKind, setRemoteKind] = useState<RemoteKind>(existing?.remote?.kind ?? 'webdav');
+  /** Valeurs d'une source REST (`remote.source`), saisies par son sous-formulaire (vide en CF0). */
+  const [sourceValues, setSourceValues] = useState<SourceValues | null>(existing?.remote?.source ?? null);
+  const SourceForm = transport === 'webdav' ? remoteKindSlot(remoteKind).Form : null;
   const [auth, setAuth] = useState<WebdavAuth>(existing?.remote?.auth ?? 'basic');
   const [username, setUsername] = useState(existing?.remote?.username ?? '');
   const [allowInsecure, setAllowInsecure] = useState(existing?.remote?.allowInsecure ?? false);
@@ -72,7 +81,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
   const [busy, setBusy] = useState(false);
 
   const touched = useRef(false);
-  const snapshot = JSON.stringify([projectId, kind, label, filePath, transport, remoteKind, auth, username, allowInsecure, timeoutSeconds, typeKey, idColumn, sheet, fields, calendar, calendarDirection]);
+  const snapshot = JSON.stringify([projectId, kind, label, filePath, transport, remoteKind, sourceValues, auth, username, allowInsecure, timeoutSeconds, typeKey, idColumn, sheet, fields, calendar, calendarDirection]);
   const savedSnapshot = useRef(snapshot);
   // Les suggestions chargées automatiquement ne sont pas une saisie à perdre.
   if (!touched.current) savedSnapshot.current = snapshot;
@@ -157,6 +166,8 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
               ...(existing?.spreadsheet?.valueMappings && existing.typeKey === typeKey ? { valueMappings: existing.spreadsheet.valueMappings } : {}),
               // Classeur : feuille toujours enregistrée, pour ne jamais changer de feuille si l'ordre des onglets change.
               ...(isWorkbook(filePath) ? { sheet: sheet.trim() ? sheet : CONNECTOR_DEFAULT_SHEET } : {}),
+              // Sens d'une source rangée (tranche CF0) : gardé tel quel ; le service juge s'il est traité par la version.
+              ...(existing?.spreadsheet?.direction ? { direction: existing.spreadsheet.direction } : {}),
             }
           : undefined;
       const payload = kind === 'spreadsheet' ? { spreadsheet: spreadsheet! } : incoming ? { calendar: {
@@ -166,7 +177,12 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
       } } : { calendar };
       const where =
         transport === 'webdav'
-          ? { remote: { kind: kind === 'calendar' ? remoteKind : ('webdav' as const), url: filePath.trim(), auth, ...(username.trim() ? { username: username.trim() } : {}), ...(allowInsecure ? { allowInsecure } : {}), ...(timeoutSeconds.trim() ? { timeoutSeconds: Number(timeoutSeconds) } : {}) } }
+          ? { remote: {
+              // Un tableur n'est jamais sur CalDAV ; un genre de source rangé est gardé (le service juge s'il est traité).
+              kind: kind === 'calendar' || remoteKind !== 'caldav' ? remoteKind : ('webdav' as const),
+              url: filePath.trim(), auth, ...(username.trim() ? { username: username.trim() } : {}), ...(allowInsecure ? { allowInsecure } : {}), ...(timeoutSeconds.trim() ? { timeoutSeconds: Number(timeoutSeconds) } : {}),
+              ...(remoteKind === 'rest' && sourceValues ? { source: sourceValues } : {}),
+            } }
           : { filePath };
       const result = existing
         ? await call('connectors.update', { id: existing.id, rev: existing.rev, label: label.trim(), ...where, ...payload })
@@ -280,6 +296,8 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
           >
             <input id={`${uid}-url`} value={filePath} onChange={(e) => setFilePath(e.target.value)} placeholder="https://…" />
           </FormField>
+          {/* Emplacement du sous-formulaire d'une source (tranche CF0) : vide, rempli par la tranche de chaque genre. */}
+          {SourceForm && <SourceForm value={sourceValues} onChange={(v) => { touched.current = true; setSourceValues(v); }} idBase={`${uid}-source`} />}
           <div className="connectors-grid">
             <FormField label="Authentification" htmlFor={`${uid}-auth`}>
               <select id={`${uid}-auth`} value={auth} onChange={(e) => setAuth(e.target.value as WebdavAuth)}>
