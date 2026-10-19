@@ -14,9 +14,14 @@
  * où une cellule vide conserve la valeur ; CH-26).
  *
  * Première synchronisation : export des objets du type, ou rapprochement avec un fichier existant par `buildPlan` de
- * l'import (référence puis titre) ; ensuite, une ligne n'est reconnue que par sa référence Project OS (colonne des
- * identifiants), jamais par son titre. Aucune suppression automatique : une ligne disparue ou un objet supprimé est
- * signalé, et ne disparaît que sur un choix explicite.
+ * l'import (référence puis titre), appliqué à la confirmation, jamais par politique ; ensuite, une ligne n'est reconnue
+ * que par son lien (référence écrite par cette connexion), jamais par son titre. Rapprochement sûr (tranche CF-E1a,
+ * fiche `connecteurs-familles` §2.11) : une clé portée par plusieurs lignes, ou dont le seul lien désigne un objet qui
+ * n'est plus sur ce poste, n'est rapprochée de rien ; une ligne sans lien dont la référence est celle d'un objet non
+ * relié, ou qui a la forme des références Project OS de la méthode sans objet ici, n'écrit rien par défaut (« Relier la
+ * ligne à cet objet » ou « Créer l'objet dans Project OS » sur choix) ; aucune référence n'est écrite si une autre
+ * ligne la porte (`settleReferences`, `settleCreations`, `writtenDuplicateKeys`). Aucune suppression automatique : une
+ * ligne disparue ou un objet supprimé est signalé, et ne disparaît que sur un choix explicite.
  *
  * Les contrôles du noyau sont expliqués par ses fonctions pures (`applyFieldPatch`, `initialFieldValues`,
  * `missingRequired`, `evaluateRules`, `checkTransition`) ; les écritures sont faites ensuite par les services du noyau,
@@ -149,6 +154,11 @@ export interface PlannedSheetRow extends ConnectorSyncRow {
   op: SheetProjectOp | null;
   fileOp: SheetFileOp | null;
   linkOp: SheetLinkOp | null;
+  /**
+   * Indicateur interne (CF-E1a, R3 h), jamais publié : création, hors première synchronisation, qui remplacerait dans le
+   * fichier un identifiant non vide (autre outil ou autre méthode). Le service en compte les lignes pour la politique.
+   */
+  replacesId?: boolean;
 }
 
 export interface SheetPlan {
@@ -159,6 +169,11 @@ export interface SheetPlan {
   warnings: string[];
   counts: ConnectorSyncCounts;
   decisionsTaken: number;
+  /**
+   * CF-E1a (R4, R5) : clés (majuscules) des lignes dont la référence n'est pas réécrite par l'application, avec leur
+   * ligne. Le service y contrôle la référence d'un objet créé (règle R5).
+   */
+  fixedKeys: Map<string, number>;
 }
 
 const MASTER_LABEL = { project: 'Project OS', file: 'le fichier' } as const;
@@ -325,6 +340,19 @@ export function planSheetSync(input: SheetInput): SheetPlan {
   };
   const paired = new Set<string>();
   const cellsOf = (i: number): string[] => table!.rows[i]!.cells;
+  // CF-E1a (R2) : clés ambiguës, lignes retenues (aucun rapprochement, aucune écriture) et leur motif.
+  const heldKeys = new Map<string, string>();
+  const heldLines = new Map<number, { why: string; error: boolean }>();
+  // CF-E1a (R3 d) : lignes dont la référence a la forme des références Project OS d'un type de la méthode (préfixe-n),
+  // sans objet disponible ici.
+  const foreignRefLines = new Map<number, string>();
+  const typeOfPrefix = new Map(def.objectTypes.map((t) => [t.refPrefix.toUpperCase(), t.label]));
+  const refShape = new RegExp(`^(${[...typeOfPrefix.keys()].join('|')})-[1-9][0-9]*$`, 'i');
+  const refShaped = (k: string) => refShape.test(k.trim());
+  const otherType = (k: string): string | null => {
+    const prefix = k.trim().toUpperCase().replace(/-[0-9]+$/, '');
+    return prefix === type.refPrefix.toUpperCase() ? null : typeOfPrefix.get(prefix) ?? null;
+  };
 
   if (table && problems.length === 0) {
     table.rows.forEach((r, i) => {
@@ -360,34 +388,76 @@ export function planSheetSync(input: SheetInput): SheetPlan {
         }
       }
     } else {
-      const seen = new Map<string, number>();
-      const unlinkedByRef = new Map(typeItems.filter((it) => !it.deletedAt && !linkByItem.has(it.id)).map((it) => [it.ref.toUpperCase(), it]));
-      table.rows.forEach((r, i) => {
-        const key = idIdx >= 0 ? (incoming ? r.cells[idIdx]! : r.cells[idIdx]!.trim()) : '';
+      // CF-E1a (R1 à R3). Lien orphelin : son objet n'est pas dans les objets du projet sur ce poste (retiré par
+      // un réalignement). Clé ambiguë : portée par plusieurs lignes (R2 a), n'ayant qu'un lien orphelin (R2 b) ou
+      // plusieurs liens vivants (R2 c) ; aucune ligne de cette clé n'est rapprochée ni recréée.
+      const keyAt = (i: number): string => (idIdx >= 0 ? (incoming ? table.rows[i]!.cells[idIdx]! : table.rows[i]!.cells[idIdx]!.trim()) : '');
+      const linesByKey = new Map<string, number[]>();
+      table.rows.forEach((_, i) => {
+        const key = keyAt(i);
         if (!key) return;
-        const k = keyOf(key);
-        const firstLine = seen.get(k);
-        if (firstLine !== undefined) {
-          note(i).errors.push(`Référence « ${key} » en double : déjà présente à la ligne ${firstLine}. Retirez ou corrigez l’une des deux lignes.`);
-          return;
+        const at = linesByKey.get(keyOf(key));
+        if (at) at.push(i);
+        else linesByKey.set(keyOf(key), [i]);
+      });
+      const liveByKey = new Map<string, SheetLink[]>();
+      const orphanKeys = new Set<string>();
+      for (const l of input.links) {
+        const k = keyOf(l.rowKey);
+        if (!itemById.has(l.itemId)) {
+          orphanKeys.add(k);
+          continue;
         }
-        seen.set(k, r.line);
-        const link = linkByKey.get(k);
-        const linked = link ? itemById.get(link.itemId) : undefined;
+        const at = liveByKey.get(k);
+        if (at) at.push(l);
+        else liveByKey.set(k, [l]);
+      }
+      const unlinkedByRef = new Map(typeItems.filter((it) => !it.deletedAt && !linkByItem.has(it.id)).map((it) => [it.ref.toUpperCase(), it]));
+      for (const [k, lines] of linesByKey) {
+        const live = liveByKey.get(k) ?? [];
+        const key = keyAt(lines[0]!);
+        let held: { why: string; error: boolean } | null = null;
+        if (lines.length > 1) {
+          held = { error: true, why: `Référence « ${key} » en double : lignes ${lines.map((i) => table.rows[i]!.line).join(', ')}. Aucune de ces lignes n’est rapprochée d’un objet ; rien n’est écrit pour elles. Retirez ou corrigez les lignes en trop.` };
+        } else if (live.length === 0 && orphanKeys.has(k)) {
+          held = {
+            error: false,
+            why: incoming
+              ? 'Événement relié à un objet qui n’est plus sur ce poste (retiré par un réalignement) : il n’est ni rapproché d’un autre objet ni recréé. Rien n’est écrit pour lui.'
+              : 'Ligne reliée à un objet qui n’est plus sur ce poste (retiré par un réalignement) : elle n’est ni rapprochée d’un autre objet ni recréée. Rien n’est écrit pour elle. Pour la reprendre, retirez-la du fichier ou videz sa référence.',
+          };
+        } else if (live.length > 1) {
+          held = { error: true, why: `Référence « ${key} » reliée à plusieurs objets : la ligne n’est rapprochée d’aucun d’eux ; rien n’est écrit pour elle.` };
+        }
+        if (held) {
+          heldKeys.set(k, held.error ? `ligne${lines.length > 1 ? 's' : ''} ${lines.map((i) => table.rows[i]!.line).join(', ')}, en erreur` : `ligne ${table.rows[lines[0]!]!.line}, reliée à un objet qui n’est plus sur ce poste`);
+          for (const i of lines) heldLines.set(i, held);
+          // Objets reliés sous cette clé : ni « disparus du fichier », ni ajoutés.
+          for (const l of live) paired.add(l.itemId);
+          continue;
+        }
+        const i = lines[0]!;
+        const linked = live[0] ? itemById.get(live[0].itemId) : undefined;
         if (linked) {
           pairs.set(i, { item: linked, by: 'link' });
           paired.add(linked.id);
-          return;
+          continue;
         }
         const byRef = incoming ? undefined : unlinkedByRef.get(k);
         if (byRef) {
           pairs.set(i, { item: byRef, by: 'ref' });
           paired.add(byRef.id);
-          note(i).warnings.push(`Ligne reliée à ${byRef.ref} par sa référence.`);
-          return;
+          continue;
         }
-        if (!incoming) note(i).warnings.push(`Référence « ${key} » inconnue pour ce type : la ligne est traitée comme une nouvelle ligne.`);
-      });
+        if (incoming) continue;
+        // CF-E1a (R3 d) : une référence de la forme des références Project OS de ce type, qu'aucun objet disponible
+        // ici ne porte, a pu être écrite depuis un autre poste ou un autre espace : pas de création par défaut.
+        if (refShaped(key)) {
+          foreignRefLines.set(i, key.trim());
+          continue;
+        }
+        note(i).warnings.push(`Référence « ${key} » inconnue pour ce type : la ligne est traitée comme une nouvelle ligne.`);
+      }
     }
   }
 
@@ -426,11 +496,10 @@ export function planSheetSync(input: SheetInput): SheetPlan {
         const pair = pairs.get(i);
         if (!pair) return;
         const n = rowNotes.get(i);
-        rows.push(
-          cancelled(i) ? cancelledRow(i, pair.item) : pair.item.deletedAt
-            ? deletedRow(pair.item, r.line, i, n?.warnings ?? [], choices, incoming)
-            : compareRow(ctx, input, pair.item, r.line, i, cellsOf(i), idIdx, colIdx, linkByItem.get(pair.item.id) ?? null, pair.by, n),
-        );
+        const planned = cancelled(i) ? cancelledRow(i, pair.item) : pair.item.deletedAt
+          ? deletedRow(pair.item, r.line, i, n?.warnings ?? [], choices, incoming)
+          : compareRow(ctx, input, pair.item, r.line, i, cellsOf(i), idIdx, colIdx, linkByItem.get(pair.item.id) ?? null, pair.by, n);
+        rows.push(!first && pair.by === 'ref' && planned.kind === 'matched' ? refMatchRow(planned, pair.item, choices) : planned);
       });
     }
     // 2. Objets reliés dont la ligne a disparu du fichier.
@@ -461,6 +530,12 @@ export function planSheetSync(input: SheetInput): SheetPlan {
     // 3. Objets du type encore jamais synchronisés : ajoutés au fichier.
     for (const item of incoming ? [] : typeItems) {
       if (item.deletedAt || paired.has(item.id) || linkByItem.has(item.id)) continue;
+      const heldAt = heldKeys.get(keyOf(item.ref));
+      if (heldAt) {
+        rows.push(base({ id: `item:${item.id}`, kind: 'new_in_project', itemId: item.id, ref: item.ref, title: item.title, status: 'signal', allowed: ['keep'], decision: 'keep',
+          warnings: [`La référence ${item.ref} figure déjà dans le fichier (${heldAt}) : objet non ajouté au fichier.`] }));
+        continue;
+      }
       const allowed: ConnectorRowDecision[] = ['add', 'skip'];
       const decision = chosen(allowed, 'add', choices.rows?.[`item:${item.id}`]);
       rows.push(
@@ -486,10 +561,32 @@ export function planSheetSync(input: SheetInput): SheetPlan {
     if (table) {
       table.rows.forEach((r, i) => {
         if (pairs.has(i)) return;
-        rows.push(cancelled(i) ? cancelledRow(i) : newFileRow(ctx, input, r.line, i, cellsOf(i), idIdx, colIdx, rowNotes.get(i)));
+        const held = heldLines.get(i);
+        if (held) {
+          const ti = colIdx.get('title') ?? -1;
+          const errors = [...(rowNotes.get(i)?.errors ?? []), ...(held.error ? [held.why] : [])];
+          rows.push(base({ id: `line:${r.line}`, kind: 'new_in_file', line: r.line, fileIndex: i, title: (ti >= 0 ? cellsOf(i)[ti]?.trim() : '') || '(sans titre)',
+            status: errors.length ? 'error' : 'signal', allowed: errors.length ? [] : ['keep'], decision: errors.length ? null : 'keep', errors, warnings: held.error ? [] : [held.why] }));
+          return;
+        }
+        const fresh = cancelled(i) ? cancelledRow(i) : newFileRow(ctx, input, r.line, i, cellsOf(i), idIdx, colIdx, rowNotes.get(i));
+        const foreign = foreignRefLines.get(i);
+        if (foreign !== undefined) {
+          rows.push(foreignRefRow(fresh, foreign, choices, otherType(foreign), type.label));
+          return;
+        }
+        if (first && !incoming && fresh.op?.kind === 'create' && idIdx >= 0 && refShaped(cellsOf(i)[idIdx]!)) {
+          const k = cellsOf(i)[idIdx]!.trim();
+          const other = otherType(k);
+          fresh.warnings.unshift(`Première synchronisation : la référence ${k} a la forme des références Project OS ${other ? `du type « ${other} »` : 'de ce type'}, mais aucun objet de ce type ne la porte sur ce poste. Si elle a été écrite depuis un autre poste ou un autre espace, celui-ci reliera ensuite cette ligne à un autre de ses objets.`);
+        }
+        rows.push(fresh);
       });
     }
   }
+
+  // R4 (CF-E1a : fonction exportée, rejouée par le service après les annulations de la simulation).
+  const fixedKeys = !blocked && table && !incoming && idIdx >= 0 ? settleReferences(table, idIdx, rows) : new Map<string, number>();
 
   rows.sort((a, b) => (a.line ?? Number.MAX_SAFE_INTEGER) - (b.line ?? Number.MAX_SAFE_INTEGER));
   // Normalisations du texte d'un enregistrement modifié (NOUVEAU-J-4) : annoncées avant confirmation. Les
@@ -519,7 +616,244 @@ export function planSheetSync(input: SheetInput): SheetPlan {
     warnings,
     counts: countRows(rows),
     decisionsTaken: rows.filter((r) => r.decisionTaken).length,
+    fixedKeys,
   };
+}
+
+/**
+ * CF-E1a, R4 : aucune écriture ne donne à une ligne une référence que porte une autre ligne après l'application (ligne
+ * orpheline, en erreur, ignorée, retenue ou annulée comprise). Calcul linéaire ; quand une ligne retenue l'est à cause
+ * d'une autre elle-même retenue, le message nomme la ligne d'origine, à corriger. Rend les clés fixes (clé
+ * actuelle des lignes dont la référence n'est pas réécrite), contre lesquelles le service contrôle les créations (R5).
+ * Appelée par `planSheetSync`, puis par le service après chaque annulation de la simulation (une ligne annulée garde sa
+ * clé actuelle).
+ */
+export function settleReferences(table: SheetTable, idIdx: number, rows: PlannedSheetRow[]): Map<string, number> {
+  // Liste de travail : une clé devient fixe une fois, chaque réécriture est retenue au plus une fois (calcul linéaire).
+  const upper = (k: string) => k.toUpperCase();
+  const fixedKeys = new Map<string, number>();
+  const originOf = new Map<number, number>();
+  const byIndex = new Map(rows.filter((r) => r.fileIndex !== null).map((r) => [r.fileIndex!, r]));
+  const rewrites = (r: PlannedSheetRow | undefined) => !!r?.fileOp && (r.fileOp.kind === 'remove' || r.fileOp.kind === 'fill' || (r.fileOp.kind === 'set' && r.fileOp.id));
+  const target = (r: PlannedSheetRow): string | null => {
+    if (!r.fileOp || !r.ref) return null; // création : référence connue à l'écriture seulement (R5)
+    if (r.fileOp.kind === 'set' && r.fileOp.id) return upper(r.ref);
+    if (r.fileOp.kind === 'fill' && r.itemId && r.fileIndex === null) return upper(r.ref); // ligne ajoutée ou remise
+    return null;
+  };
+  const withhold = (r: PlannedSheetRow, at: number, origin: number) => {
+    r.op = null;
+    r.fileOp = null;
+    r.linkOp = null;
+    r.decisionTaken = false;
+    r.state = null;
+    r.changes = [];
+    r.warnings = r.warnings.filter((w) => !w.startsWith('Réécriture'));
+    const fix = origin === at ? `Retirez ou corrigez la ligne ${at}.` : `La ligne ${at} ne peut pas non plus être réécrite : la ligne à corriger est la ligne ${origin}.`;
+    if (r.kind === 'missing_in_file') {
+      r.allowed = r.allowed.filter((d) => d !== 'restore_row');
+      r.decision = 'keep';
+      r.status = 'signal';
+      r.warnings.push(`Ligne non remise : la référence ${r.ref} figure déjà à la ligne ${at} du fichier.${origin === at ? '' : ` ${fix}`}`);
+      return;
+    }
+    r.status = 'signal';
+    r.allowed = ['keep'];
+    r.decision = 'keep';
+    r.warnings.push(
+      r.kind === 'new_in_project'
+        ? `La référence ${r.ref} figure déjà à la ligne ${at} du fichier : objet non ajouté au fichier.${origin === at ? '' : ` ${fix}`}`
+        : `La référence de cet objet est ${r.ref}, différente de celle de la ligne, et ${r.ref} figure déjà à la ligne ${at} du fichier : rien n’est écrit pour cette ligne (ni l’objet, ni le fichier, ni le lien). ${fix}`,
+    );
+  };
+  table.rows.forEach((row, i) => {
+    if (rewrites(byIndex.get(i))) return;
+    const key = row.cells[idIdx]!.trim();
+    if (key && !fixedKeys.has(upper(key))) {
+      fixedKeys.set(upper(key), row.line);
+      originOf.set(row.line, row.line);
+    }
+  });
+  const byTarget = new Map<string, PlannedSheetRow[]>();
+  for (const r of rows) {
+    const t = target(r);
+    if (t === null) continue;
+    const at = byTarget.get(t);
+    if (at) at.push(r);
+    else byTarget.set(t, [r]);
+  }
+  const queue = [...fixedKeys.keys()].filter((k) => byTarget.has(k));
+  const done = new Set<PlannedSheetRow>();
+  while (queue.length) {
+    const k = queue.pop()!;
+    const at = fixedKeys.get(k)!;
+    for (const r of byTarget.get(k) ?? []) {
+      if (done.has(r)) continue;
+      done.add(r);
+      const origin = originOf.get(at) ?? at;
+      withhold(r, at, origin);
+      if (r.fileIndex === null) continue;
+      const row = table.rows[r.fileIndex]!;
+      const cur = row.cells[idIdx]!.trim();
+      if (!cur || fixedKeys.has(upper(cur))) continue;
+      fixedKeys.set(upper(cur), row.line);
+      originOf.set(row.line, origin);
+      if (byTarget.has(upper(cur))) queue.push(upper(cur));
+    }
+  }
+  for (const r of rows) {
+    const at = r.kind === 'missing_in_file' && r.ref ? fixedKeys.get(upper(r.ref)) : undefined;
+    if (at === undefined || !r.allowed.includes('restore_row')) continue;
+    r.allowed = r.allowed.filter((d) => d !== 'restore_row');
+    r.warnings.push(`Ligne non remise possible : la référence ${r.ref} figure déjà à la ligne ${at} du fichier.`);
+  }
+  return fixedKeys;
+}
+
+/**
+ * CF-E1a, R5 borné : contrôle des créations sans réécrire en base. `made` : référence obtenue par chaque création
+ * dans l'unique simulation des écritures du noyau, dans l'ordre d'application. La t-ième création retenue recevra la
+ * t-ième de ces références. Une création dont la référence prévue est portée aujourd'hui par une autre ligne du fichier
+ * (ligne non retirée), ou par la clé finale d'une réécriture, est annulée ; sa ligne garde sa clé actuelle, déjà
+ * comptée : aucune cascade, un seul passage. Rend les créations annulées ; leur motif est écrit par
+ * `explainCreationClashes`, appelée après le recalcul de R4 (le motif dépend de l'état final de la ligne nommée).
+ */
+export type CreationClash = { row: PlannedSheetRow; ref: string; line: number };
+export function settleCreations(table: SheetTable, idIdx: number, rows: PlannedSheetRow[], made: Map<string, string>): CreationClash[] {
+  const upper = (k: string) => k.toUpperCase();
+  const byIndex = new Map(rows.filter((r) => r.fileIndex !== null).map((r) => [r.fileIndex!, r]));
+  const holders = new Map<string, number>();
+  table.rows.forEach((row, i) => {
+    const r = byIndex.get(i);
+    if (r?.fileOp?.kind === 'remove') return;
+    const key = row.cells[idIdx]!.trim();
+    if (!key || holders.has(upper(key))) return;
+    holders.set(upper(key), row.line);
+  });
+  for (const r of rows) {
+    const t = r.fileOp && r.ref && ((r.fileOp.kind === 'set' && r.fileOp.id) || (r.fileOp.kind === 'fill' && r.itemId && r.fileIndex === null)) ? upper(r.ref) : null;
+    if (t && !holders.has(t)) holders.set(t, r.line ?? 0);
+  }
+  const seq = [...made.values()];
+  let n = 0;
+  const clashes: CreationClash[] = [];
+  for (const r of rows) {
+    if (r.op?.kind !== 'create' || !made.has(r.id)) continue;
+    const ref = seq[n];
+    if (ref === undefined) break;
+    const own = r.fileIndex !== null ? upper(table.rows[r.fileIndex]!.cells[idIdx]!.trim()) : '';
+    const h = holders.get(upper(ref));
+    if (h !== undefined && upper(ref) !== own) {
+      r.op = null;
+      r.fileOp = null;
+      r.linkOp = null;
+      r.decisionTaken = false;
+      r.status = 'error';
+      r.warnings = r.warnings.filter((w) => !w.startsWith('Réécriture') && !w.startsWith('Écriture dans le fichier'));
+      clashes.push({ row: r, ref, line: h });
+      continue;
+    }
+    holders.set(upper(ref), r.line ?? 0);
+    // R3 h : l'objet reçoit justement la référence de la cellule, qui ne change donc pas.
+    if (upper(ref) === own) r.replacesId = false;
+    n++;
+  }
+  return clashes;
+}
+
+/**
+ * CF-E1a, R5 : motif d'une création annulée, selon l'état final de la ligne qui porte la référence : « à revoir »
+ * (décider d'abord), créée ou réécrite par cette même application (relancer après), sinon à corriger. Règle R9 : le motif
+ * cite la ligne qui porte la référence par son numéro et la valeur de sa cellule, sans rien dire de l'objet de cette
+ * ligne (que le compte peut ne pas lire) ; les choix possibles sont dans le message de cette ligne.
+ */
+export function explainCreationClashes(rows: PlannedSheetRow[], clashes: CreationClash[]): void {
+  const byLine = new Map(rows.filter((r) => r.line !== null).map((r) => [r.line!, r]));
+  for (const c of clashes) {
+    const h = byLine.get(c.line);
+    const review = !!h && h.status === 'signal' && (h.allowed.includes('create') || h.allowed.includes('link'));
+    const rewritten = !!h && (h.op?.kind === 'create' || (h.fileOp?.kind === 'set' && !!h.fileOp.id));
+    c.row.errors.push(
+      review
+        ? `La référence ${c.ref} que recevrait l’objet créé figure déjà à la ligne ${c.line} du fichier, qui attend votre choix : rien n’est créé pour cette ligne. Décidez d’abord de la ligne ${c.line} (voir son message), ou retirez-la, ou corrigez sa référence, puis relancez l’analyse.`
+        : rewritten
+          ? `La référence ${c.ref} que recevrait l’objet créé figure aujourd’hui à la ligne ${c.line} du fichier, que cette application crée ou réécrit : rien n’est créé pour cette ligne cette fois. Relancez l’analyse après l’application.`
+          : `La référence ${c.ref} que recevrait l’objet créé figure déjà à la ligne ${c.line} du fichier : rien n’est créé pour cette ligne. Retirez ou corrigez la ligne ${c.line}, puis relancez l’analyse.`,
+    );
+  }
+}
+
+/**
+ * CF-E1a, R3 d : ligne dont la référence a la forme des références Project OS du type, sans objet disponible sur ce
+ * poste (hors première synchronisation). Rien n'est écrit par défaut ; « create » crée l'objet, sur choix.
+ * Règle R9 : la ligne n'a pas d'objet (`itemId` nul) et le filtre d'accès la garde ; un seul texte, qu'aucun objet ne
+ * porte la référence, qu'il soit supprimé ou déjà relié à une autre ligne (l'état d'un objet que le compte peut ne pas
+ * lire n'est pas dit).
+ */
+function foreignRefRow(row: PlannedSheetRow, key: string, choices: SyncChoices, other: string | null, own: string): PlannedSheetRow {
+  const why = other
+    ? `La ligne ${row.line} porte la référence ${key} : elle a la forme des références du type « ${other} », pas de ce type (« ${own} »). Elle a pu être écrite par une connexion d’un autre type, depuis un autre poste ou un autre espace. Rien n’est écrit par défaut.`
+    : `La ligne ${row.line} porte la référence ${key}, de la forme des références Project OS de ce type, mais aucun objet disponible de ce type ne la porte sur ce poste. Elle a pu être écrite depuis un autre poste ou un autre espace. Rien n’est écrit par défaut.`;
+  const then = `« Créer l’objet dans Project OS » crée un objet ici et remplace ${key} dans le fichier par sa référence, si elle diffère. Le poste ou l’espace qui a écrit ${key} reliera ensuite cette ligne à un autre de ses objets.`;
+  if (row.status === 'error' || row.status === 'conflict') return { ...row, warnings: [why, ...row.warnings] };
+  const allowed: ConnectorRowDecision[] = ['keep', 'create'];
+  const decision = chosen(allowed, 'keep', choices.rows?.[row.id]);
+  if (decision === 'create' && row.op?.kind === 'create') return { ...row, allowed, decision, warnings: [`Ligne ${row.line} créée par votre choix. ${then}`, ...row.warnings] };
+  return { ...row, status: 'signal', allowed, decision: 'keep', changes: [], state: null, decisionTaken: false, op: null, fileOp: null, linkOp: null, replacesId: false, warnings: [why, then] };
+}
+
+/**
+ * CF-E1a, R3 b : hors première synchronisation, une ligne sans lien dont la référence est celle d'un objet non relié
+ * n'écrit rien par défaut (« à revoir ») ; « Relier la ligne à cet objet » (décision `link`) applique la comparaison.
+ */
+function refMatchRow(row: PlannedSheetRow, item: Item, choices: SyncChoices): PlannedSheetRow {
+  const why = `La ligne ${row.line} n’est reliée à aucun objet par cette connexion. Sa référence ${item.ref} est celle de l’objet « ${item.title} »${item.createdBy ? ` (créé par ${item.createdBy})` : ''}. Rien n’est écrit par défaut : choisissez « Relier la ligne à cet objet » seulement si la ligne le désigne. Une référence écrite depuis un autre poste ou un autre espace peut désigner un autre objet.`;
+  if (row.status === 'error' || row.status === 'conflict') return { ...row, warnings: [why, ...row.warnings] };
+  const allowed: ConnectorRowDecision[] = ['keep', 'link'];
+  const decision = chosen(allowed, 'keep', choices.rows?.[row.id]);
+  const by = item.createdBy ? ` (créé par ${item.createdBy})` : '';
+  if (decision === 'link') return { ...row, allowed, decision, warnings: [`La ligne ${row.line} est reliée par votre choix à l’objet « ${item.title} » (${item.ref})${by}. Vérifiez qu’elle le désigne : une référence écrite depuis un autre poste ou un autre espace peut désigner un autre objet.`, ...row.warnings] };
+  const preview = row.changes
+    .filter((c) => c.direction === 'to_project' || c.direction === 'to_file')
+    .map((c) => (c.direction === 'to_project' ? `${c.label} de l’objet « ${c.project} » → « ${c.result} »` : `${c.label} dans le fichier « ${c.file} » → « ${c.result} »`));
+  return {
+    ...row,
+    status: 'signal',
+    allowed,
+    decision,
+    changes: [],
+    state: null,
+    decisionTaken: false,
+    op: null,
+    fileOp: null,
+    linkOp: null,
+    warnings: [why, ...(preview.length ? [`Si vous la reliez : ${preview.join(' ; ')}.`] : [])],
+  };
+}
+
+/**
+ * CF-E1a, R6 : clés portées par plusieurs lignes du fichier après l'application, plus souvent qu'avant (un
+ * doublon déjà présent dans le fichier lu, que l'application ne touche pas, n'est pas compté). `rows` : lignes après les
+ * écritures du noyau (référence des objets créés connue).
+ */
+export function writtenDuplicateKeys(table: SheetTable | null, config: SpreadsheetConfig, rows: PlannedSheetRow[]): string[] {
+  const idIdx = table ? columnIndex(table.headers, config.idColumn) : -1;
+  const before = new Map<string, number>();
+  const after = new Map<string, number>();
+  const bump = (m: Map<string, number>, k: string) => {
+    if (k) m.set(k, (m.get(k) ?? 0) + 1);
+  };
+  const byIndex = new Map(rows.filter((r) => r.fileIndex !== null).map((r) => [r.fileIndex!, r]));
+  table?.rows.forEach((row, i) => {
+    const cur = idIdx >= 0 ? (row.cells[idIdx] ?? '').trim().toUpperCase() : '';
+    bump(before, cur);
+    const r = byIndex.get(i);
+    if (r?.fileOp?.kind === 'remove') return;
+    const rewritten = !!r?.fileOp && (r.fileOp.kind === 'fill' || (r.fileOp.kind === 'set' && r.fileOp.id));
+    bump(after, rewritten ? (r!.ref ?? '').toUpperCase() : cur);
+  });
+  for (const r of rows) if (r.fileIndex === null && r.fileOp?.kind === 'fill' && r.ref) bump(after, r.ref.toUpperCase());
+  return [...after].filter(([k, n]) => n > 1 && n > (before.get(k) ?? 0)).map(([k]) => k);
 }
 
 function fieldChange(
@@ -615,7 +949,9 @@ function compareRow(
       direction = f.master === 'project' ? 'to_file' : 'to_project';
       noteText = link
         ? `Champ encore jamais synchronisé : ${MASTER_LABEL[f.master]} est maître.`
-        : `Première synchronisation : ${MASTER_LABEL[f.master]} est maître de ce champ.`;
+        : input.first
+          ? `Première synchronisation : ${MASTER_LABEL[f.master]} est maître de ce champ.`
+          : `Ligne encore jamais synchronisée par cette connexion : ${MASTER_LABEL[f.master]} est maître de ce champ.`;
     } else {
       const posChanged = !sameValue(posV, baseV);
       const fileChanged = !sameValue(fileV, baseV);
@@ -675,7 +1011,7 @@ function compareRow(
     fileOp: null,
     linkOp: null,
   };
-  if (!link && by !== 'link') warnings.unshift(`Première synchronisation : ligne rapprochée de ${item.ref} par ${by === 'ref' ? 'sa référence' : 'son titre'}.`);
+  if (input.first && !link && by !== 'link') warnings.unshift(`Première synchronisation : ligne rapprochée de ${item.ref} (« ${item.title} »${item.createdBy ? `, créé par ${item.createdBy}` : ''}) par ${by === 'ref' ? 'sa référence' : 'son titre'}.`);
   if (errors.length) {
     row.status = 'error';
     return row;
@@ -794,6 +1130,8 @@ function newFileRow(
         };
         if (originalId && input.mode !== 'calendar-incoming') {
           row.warnings.push(`Réécriture : l’identifiant « ${originalId} » sera remplacé par la référence Project OS de l’objet créé ; il reste dans la provenance de l’objet.`);
+          // CF-E1a, R3 h : hors première synchronisation, la politique n'applique jamais cette création (à confirmer).
+          if (!input.first) row.replacesId = true;
         }
         if (input.mode !== 'calendar-incoming') row.fileOp = { kind: 'fill' };
         // Toutes les valeurs écrites vers le fichier, annoncées avant confirmation (NOUVEAU-J2-1) : état initial,

@@ -155,3 +155,61 @@ describe('liste commune des opérations sensibles (D3-4) : adoption par les conn
     expect(sensitiveOperationsOf(analysis({}), ctx)).toEqual([]);
   });
 });
+
+/**
+ * Tranche CF-E1a (fiche `connecteurs-familles` v11, §2.11 R3 c, R3 d, R3 h, g et R9 b) : un rapprochement par référence ou
+ * une création d'une référence de forme Project OS ne s'appliquent jamais par politique ; une création qui réécrirait un
+ * identifiant non vide non plus ; quand rien n'est écrit, la raison compte les lignes signalées ou en erreur, sans les
+ * citer. Les champs `replacingCreations` et `writes` du contexte sont facultatifs : absents, la règle d'avant (essai
+ * d'équivalence ci-dessus, inchangé).
+ */
+describe('politique et rapprochement sûr (CF-E1a)', () => {
+  const create = (o: Partial<ConnectorSyncRow> = {}) => row({ id: 'line:3', kind: 'new_in_file', line: 3, itemId: null, ref: null, status: 'create', decision: 'create', allowed: ['create', 'skip'], ...o });
+  const open = { mode: 'policy' as const, toProject: true, toFile: true, createItems: true };
+  const local = { network: false, scopeCurrent: true };
+
+  it('Pol : un rapprochement par référence choisi hors première synchronisation est sensible ; « à revoir » ne l’est pas', () => {
+    const linked = row({ kind: 'matched', line: 3, decision: 'link', allowed: ['keep', 'link'], changes: [change('to_project')] });
+    const v = policyVerdict(analysis({ rows: [linked] }), open, local);
+    expect(v).toEqual({ allowed: false, reasons: ['1 ligne(s) sans lien reliée(s) à un objet par leur référence : premier rapprochement, à confirmer.'] });
+    expect(sensitiveOperationsOf(analysis({ rows: [linked] }), local).map((x) => x.category)).toEqual(['first_synchronisation']);
+    const kept = row({ kind: 'matched', line: 3, status: 'signal', decision: 'keep', allowed: ['keep', 'link'] });
+    expect(policyVerdict(analysis({ rows: [kept, row({ changes: [change('to_project')] })] }), open, local)).toEqual({ allowed: true, reasons: [] });
+  });
+
+  it('Pol7 : filet de R3 d ; lignes signalées comptées sans être citées ; « Rien à synchroniser. » sans ligne signalée', () => {
+    const chosen = policyVerdict(analysis({ rows: [create({ allowed: ['keep', 'create'] })] }), open, { ...local, writes: 1 });
+    expect(chosen).toEqual({ allowed: false, reasons: ['1 création(s) pour une référence inconnue ici, de la forme des références Project OS : à confirmer.'] });
+    const pending = policyVerdict(
+      analysis({ nothingToDo: true, rows: [create({ status: 'signal', decision: 'keep', allowed: ['keep', 'create'] }), row({ id: 'item:b', kind: 'matched', line: 4, status: 'signal', decision: 'keep', allowed: ['keep', 'link'] })] }),
+      open,
+      { ...local, writes: 0 },
+    );
+    expect(pending).toEqual({ allowed: false, reasons: ['Rien n’est écrit : 2 ligne(s) signalée(s) ou en erreur attendent votre choix ou une correction du fichier. Ouvrez « Analyser la synchronisation » pour choisir.'] });
+    expect(pending.reasons.join(' ')).not.toMatch(/ligne \d/);
+    expect(policyVerdict(analysis({ nothingToDo: true }), open, { ...local, writes: 0 })).toEqual({ allowed: false, reasons: ['Rien à synchroniser.'] });
+    expect(policyVerdict(analysis({ rows: [create()] }), open, { ...local, writes: 1 })).toEqual({ allowed: true, reasons: [] });
+  });
+
+  it('Pol8 (R3 h) : une création à identifiant non vide remplacé est « à confirmer » ; une création à cellule vide est permise', () => {
+    expect(policyVerdict(analysis({ rows: [create()] }), open, { ...local, replacingCreations: 1, writes: 1 })).toEqual({
+      allowed: false,
+      reasons: ['1 création(s) avec un identifiant d’un autre outil ou d’une autre méthode, qui serait remplacé dans le fichier : à confirmer.'],
+    });
+    expect(policyVerdict(analysis({ rows: [create()] }), open, { ...local, replacingCreations: 0, writes: 1 })).toEqual({ allowed: true, reasons: [] });
+    expect(policyVerdict(analysis({ rows: [create()] }), open, local)).toEqual({ allowed: true, reasons: [] });
+  });
+
+  it('Pol9 : `writes` décide de « rien n’est écrit » (une ligne en erreur rend `nothingToDo` faux) ; champ absent : règle d’avant', () => {
+    const failed = row({ id: 'line:4', kind: 'new_in_file', line: 4, itemId: null, ref: null, status: 'error', errors: ['…'] });
+    expect(policyVerdict(analysis({ rows: [failed] }), open, { ...local, writes: 0 })).toEqual({
+      allowed: false,
+      reasons: ['Rien n’est écrit : 1 ligne(s) signalée(s) ou en erreur attendent votre choix ou une correction du fichier. Ouvrez « Analyser la synchronisation » pour choisir.'],
+    });
+    expect(policyVerdict(analysis({ rows: [failed, row({ changes: [change('to_project')] })] }), open, { ...local, writes: 1 })).toEqual({ allowed: true, reasons: [] });
+    for (const nothingToDo of [false, true]) {
+      const a = analysis({ nothingToDo, rows: [failed] });
+      expect(policyVerdict(a, open, local)).toEqual(legacyPolicyVerdict(a, open, local));
+    }
+  });
+});

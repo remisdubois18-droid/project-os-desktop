@@ -8,6 +8,11 @@
  * prudentes et réversibles) : suppression ou retrait (objet ou ligne), écrasement d'une valeur modifiée des deux côtés
  * (tout conflit), décision arrivant dans un état terminé, première synchronisation (premier envoi hors du poste pour une
  * connexion réseau, premier rapprochement), périmètre de la connexion modifié depuis la politique.
+ *
+ * Rapprochement sûr (tranche CF-E1a, fiche `connecteurs-familles` §2.11) : une ligne reliée à un objet par sa référence,
+ * hors première synchronisation, compte comme premier rapprochement ; une création pour une référence de la forme des
+ * références Project OS, ou qui remplacerait un identifiant non vide, est toujours à confirmer ; quand rien n'est écrit,
+ * la raison compte les lignes signalées ou en erreur, sans les citer.
  */
 import type { ConnectorAnalysis, ConnectorPolicyInput } from '../contracts/api/connectors';
 import type { SensitiveOperationCategoryId } from '../contracts/sensitive-operations';
@@ -20,7 +25,14 @@ export interface PolicyVerdict {
 const SENSITIVE_DECISIONS = new Set(['delete_item', 'remove_row', 'unlink']);
 
 type VerdictAnalysis = Pick<ConnectorAnalysis, 'first' | 'rows' | 'counts' | 'decisionsTaken' | 'problems' | 'nothingToDo'>;
-type VerdictContext = { network: boolean; scopeCurrent: boolean };
+/**
+ * Contexte du verdict. Champs facultatifs (tranche CF-E1a), calculés par le service sur les lignes internes du plan,
+ * que l'analyse publique ne porte pas :
+ * - `replacingCreations` : créations qui remplaceraient dans le fichier un identifiant non vide (R3 h) ; absent : 0 ;
+ * - `writes` : lignes qui écriraient quelque chose (objet, fichier ou lien nouveau) ; absent : la règle d'avant
+ *   (`nothingToDo` seul décide de « Rien à synchroniser »).
+ */
+type VerdictContext = { network: boolean; scopeCurrent: boolean; replacingCreations?: number; writes?: number };
 
 /**
  * Correspondance des opérations d'une synchronisation vers la **liste commune** des catégories d'opérations sensibles
@@ -30,8 +42,12 @@ type VerdictContext = { network: boolean; scopeCurrent: boolean };
 const CONNECTOR_SENSITIVE: Record<SensitiveOperationCategoryId, (a: VerdictAnalysis, o: VerdictContext) => string | null> = {
   scope_changed: (_a, o) =>
     o.scopeCurrent ? null : 'Le périmètre de la connexion (fichier, type, correspondances ou serveur) a changé depuis la politique : reconfirmez la politique ou confirmez cette synchronisation.',
-  first_synchronisation: (a, o) =>
-    !a.first ? null : o.network ? 'Première synchronisation : premier envoi de données hors du poste, à confirmer.' : 'Première synchronisation : premier rapprochement du fichier et des objets, à confirmer.',
+  first_synchronisation: (a, o) => {
+    if (a.first) return o.network ? 'Première synchronisation : premier envoi de données hors du poste, à confirmer.' : 'Première synchronisation : premier rapprochement du fichier et des objets, à confirmer.';
+    // CF-E1a (R3 c) : une ligne sans lien reliée à un objet par sa référence, sur choix, est un premier rapprochement.
+    const n = a.rows.filter((r) => r.kind === 'matched' && r.decision === 'link').length;
+    return n ? `${n} ligne(s) sans lien reliée(s) à un objet par leur référence : premier rapprochement, à confirmer.` : null;
+  },
   overwrite_both_sides: (a) => (a.counts.conflicts > 0 ? `${a.counts.conflicts} conflit(s) : une valeur modifiée des deux côtés n’est jamais écrasée sans votre choix.` : null),
   terminal_state_decision: (a) => (a.decisionsTaken > 0 ? `${a.decisionsTaken} décision(s) arrivant dans un état terminé : confirmation distincte nécessaire.` : null),
   deletion: (a) => {
@@ -64,8 +80,21 @@ export function policyVerdict(analysis: VerdictAnalysis, policy: ConnectorPolicy
   if (!policy.toProject && (toProject > 0 || creations > 0)) reasons.push(`${toProject + creations} ligne(s) modifieraient le projet : la politique ne l’autorise pas.`);
   if (policy.toProject && !policy.createItems && creations > 0) reasons.push(`${creations} création(s) d’objet : la politique ne les autorise pas.`);
   if (!policy.toFile && toFile > 0) reasons.push(`${toFile} ligne(s) réécriraient le fichier : la politique ne l’autorise pas.`);
-  if (!reasons.length && analysis.nothingToDo) return { allowed: false, reasons: ['Rien à synchroniser.'] };
-  return { allowed: reasons.length === 0, reasons };
+  // CF-E1a (R3 d, filet) : une création choisie pour une référence inconnue ici, de la forme des références Project OS.
+  const foreign = analysis.rows.filter((r) => r.kind === 'new_in_file' && r.decision === 'create' && r.allowed.includes('keep')).length;
+  if (foreign) reasons.push(`${foreign} création(s) pour une référence inconnue ici, de la forme des références Project OS : à confirmer.`);
+  // CF-E1a (R3 h) : une création qui remplacerait un identifiant non vide (autre outil ou autre méthode) n'est jamais
+  // appliquée par politique.
+  const replacing = opts.replacingCreations ?? 0;
+  if (replacing > 0) reasons.push(`${replacing} création(s) avec un identifiant d’un autre outil ou d’une autre méthode, qui serait remplacé dans le fichier : à confirmer.`);
+  if (reasons.length) return { allowed: false, reasons };
+  if (opts.writes === undefined) return analysis.nothingToDo ? { allowed: false, reasons: ['Rien à synchroniser.'] } : { allowed: true, reasons: [] };
+  if (opts.writes > 0) return { allowed: true, reasons: [] };
+  // Rien n'est écrit (CF-E1a, R2 g) : les lignes signalées ou en erreur sont comptées, jamais citées (règle R9 : une
+  // raison ne cite ni numéro de ligne, ni objet ; l'écran les cite à partir des lignes rendues, filtrées).
+  const pending = analysis.rows.filter((r) => r.status === 'signal' || r.status === 'error').length;
+  if (!pending) return { allowed: false, reasons: ['Rien à synchroniser.'] };
+  return { allowed: false, reasons: [`Rien n’est écrit : ${pending} ligne(s) signalée(s) ou en erreur attendent votre choix ou une correction du fichier. Ouvrez « Analyser la synchronisation » pour choisir.`] };
 }
 
 /**
