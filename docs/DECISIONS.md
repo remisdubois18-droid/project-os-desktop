@@ -132,6 +132,15 @@ Réponses données dans la conversation, question par question
 | D-CF-10 | Project OS crée un connecteur à partir du nom de l'outil ou d'un lien : détection automatique sans IA (standards OpenAPI, CardDAV, WebDAV, RSS et catalogue d'outils connus), puis assistant IA facultatif pour un outil inconnu ; l'administrateur valide toujours avant usage. Les connecteurs à code passent par les extensions quand leur isolement Windows (X4) est validé. |
 | D-CF-11 | A et B : un connecteur apporté par une extension est rejoué contre son profil simulé à l'installation, affiché avec son origine, puis « conçu » jusqu'à un test de connexion réussi et tracé. |
 | D-CF-12 | B2, portée S1 : pour les nouvelles sources entrantes, la trace ne garde pas les valeurs reçues et la base des liens les garde en empreinte ; aucune source entrante activable avant cette règle. |
+| D1 (assistants) | B : l'assistant Projet répond aux questions sourcées, fait le point et propose des créations d'objets acceptées ou refusées par la personne ; les modifications viendront ensuite ; pas de portefeuille. |
+| D2 (assistants) | B + E : l'assistant Administration répond sur la configuration des méthodes, propose une modification d'un brouillon de méthode appliquée par la personne, et aide à partir du guide ; ni comptes, ni rôles, ni journal. |
+| D3 (assistants) | Les données envoyées à l'IA sont choisies par l'administrateur ; par défaut, le minimum (références, titres, états, phase, dates), textes longs, personnes et montants seulement s'ils sont cochés. |
+| D4 (assistants) | A : les réponses sont gardées sur le poste, visibles et effaçables par leur seul auteur, et figurent dans les sauvegardes. |
+| D5 (assistants) | (a) A et (b) A : en équipe, propositions en brouillon puis « Publier dans l'équipe » ; les copies partielles reçues ne sont jamais envoyées. |
+| D6 (assistants) | A : une case d'accord par assistant, aucune cochée d'avance ; un assistant ou une donnée ajoutés demandent un nouvel accord. |
+| D7 (assistants) | Le droit d'interroger un assistant reste un droit attribuable dans les rôles ; le groupe « fournisseurs » est renommé à l'écran en un nom plus parlant, par exemple « Utilisation de l'IA ». |
+| D8 (assistants) | A : la justification d'une proposition est gardée avec la réponse, visible de son seul auteur ; la proposition porte une mention fixe. |
+| D9 (assistants) | A : un objet n'est envoyé à l'IA que si le compte lit cet objet ; un droit de module ne suffit pas. |
 
 Méthode de travail choisie le même jour : les chantiers continuent par workflows (plusieurs agents en arbres isolés,
 relecture adversariale) ; les autres décisions des fiches sont posées par lots dans la conversation.
