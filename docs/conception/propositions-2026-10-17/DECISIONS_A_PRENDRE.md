@@ -870,3 +870,35 @@ D-CF-5 : « deux sens activables ». Les « deux sens » de la sortie comprennen
 
 Recommandation [P] : (a) : c'est le sens courant de « deux sens ». La conception traite le risque de doublon (intention au journal, identifiant lu, lien rangé dans la même transaction, jamais de second envoi silencieux). Effet : + 0 à + 1,2 unité.
 
+## 8. Questions nouvelles nées de la seconde révision du 2026-10-19
+
+Questions relevées par les fiches `sync-documents` v13 et `uc08-visibilite` v14, approuvées le 2026-10-19. Aucune ne bloque une tranche prête ; Q-RO-IA et Q-DES-W bloquent la seule tranche RO de `uc08-visibilite`.
+
+### Q-SD-17 (fiche `sync-documents`)
+
+Microsoft 365 doit-il rester parmi les services de coédition de D-SD-7 ? D-SD-7 laisse à l'administrateur le choix entre la présence en direct et la coédition par un connecteur facultatif (Microsoft 365, ONLYOFFICE ou Collabora), « après évaluation des licences et du coût ». La note T12 intégrée (docs/conception/COEDITION_LICENCES.md, f0a70fff) conclut pour Microsoft 365 « Non évaluable, avec deux conditions défavorables [S] ». D'après des extraits de recherche des pages officielles, le programme de partenaires de stockage (édition par WOPI) « n'est pas ouvert directement aux clients Microsoft 365 » ; la note en déduit [H] qu'un point d'équipe auto-hébergé ne remplit probablement pas la condition. La voie sur site (Office Online Server) a une fin de support annoncée au 2026-12-31 [S]. Aucune page primaire de Microsoft n'a pu être lue, et la voie OneDrive ou SharePoint n'est pas évaluée. Ne dépendent pas de la réponse : la présence en direct (T11), toutes les tranches avant T13, et l'évaluation d'ONLYOFFICE et de Collabora.
+
+- (a) Garder Microsoft 365 dans D-SD-7 et trancher après la vérification à la source (§6 point 4 de la note T12) ; T13 ne traite Microsoft 365 qu'après.
+- (b) Retirer Microsoft 365 dès maintenant des services de coédition de D-SD-7, sur la foi des extraits ; ONLYOFFICE et Collabora restent.
+- (c) Garder Microsoft 365 seulement pour une équipe dont les documents sont aussi stockés chez Microsoft (OneDrive ou SharePoint), voie non évaluée ; les fichiers sortiraient alors vers Microsoft.
+
+Recommandation [P] : (a) : aucune tranche prête ni prochaine n'en dépend, et les faits défavorables sont des extraits secondaires ; la vérification à la source peut précéder T13.
+
+### Q-RO-IA (fiche `uc08-visibilite`)
+
+Un rédacteur de réunion de portée partielle peut-il faire extraire par l'assistant les actions de la transcription de sa réunion, puis publier ces propositions dans l'équipe ?
+
+- (a) Garder l'extraction pour sa réunion : l'extraction, l'envoi qu'elle fait à l'assistant et la publication des brouillons d'une transcription de sa réunion restent permis selon ses rôles ; toute autre demande à l'assistant lui est refusée. Les propositions publiées paraissent dans les propositions du projet, sans rattachement à la réunion (sourceId: null, recordings/shares.ts l. 913).
+- (b) À la lettre de « Toute autre écriture suit D-UC08-2 » : l'extraction échoue (envoi refusé) et la publication est refusée ; le rédacteur partiel saisit ses propositions à la main dans la réunion (meetings.createProposal, gardé par Q-RO (b)). Un compte de portée entière ou sans portée n'est pas touché.
+
+Recommandation [P] : (a) : l'assistant ne fait que proposer, et Q-RO (b) place la limite à l'acceptation, que le rédacteur partiel ne peut plus faire ; la même proposition saisie à la main reste permise. Faits : l'extraction appelle providers.run, écriture sur le projet (catalog.ts l. 423) ; en équipe, elle ne crée que des brouillons (providers/service.ts l. 825-847) ; la publication est une écriture sur le projet (catalog.ts l. 457). Ni E2 ni E2-b ne changent l'extraction ou la publication. Seule RO attend cette réponse.
+
+### Q-DES-W (fiche `uc08-visibilite`)
+
+Sur une action où il est désigné, un compte qui ne lit qu'une partie du projet écrit-il selon ses rôles, ou seulement selon le mode d'accès choisi pour les personnes désignées ?
+
+- (a) Ses rôles, suppression comprise ; le mode ne s'ajoute que pour une action qu'il ne lit pas. C'est l'état d'aujourd'hui pour Carla et Tia.
+- (b) Ses rôles, sans supprimer ni créer : il modifie les champs et change l'état ; le mode read_write ouvre la même chose à qui ne lit pas l'action. Carla modifie ses actions mais ne les supprime plus.
+- (c) Le mode seul : read_write permet de modifier les champs et l'état ; read et request ne permettent rien, même si ses rôles le permettent. Avec le défaut request, Carla et Tia ne modifient plus leurs actions tant qu'un créateur de réunion ou l'administrateur n'a pas choisi read_write.
+
+Recommandation [P] : (b) : elle garde le travail quotidien sur ses propres actions, retire la suppression à un compte « en lecture seule partout » (D-UC08-2) et suit le sens de « modifier » retenu pour le mode. Faits : aujourd'hui, un compte de portée partial écrit selon ses rôles, suppression comprise (catalog.ts l. 188). D-UC08-ACC définit les modes pour une action « qu'elle ne lit pas », alors que Carla et Tia lisent leurs actions. Sur un poste à copie, rien n'est modifiable (Q-ACC-W (a)) : la question ne vaut que sur le poste qui détient le projet. La désignation est lue sur les valeurs enregistrées. Seule RO attend cette réponse.

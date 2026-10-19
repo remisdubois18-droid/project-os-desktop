@@ -1,98 +1,137 @@
-> **Proposition de conception, révisée le 2026-10-19 selon les décisions du propriétaire du 2026-10-18.** Statut :
-> **non approuvée, 4 défaut(s) majeur(s) en annexe**. Questions nouvelles : [`DECISIONS_A_PRENDRE.md`](DECISIONS_A_PRENDRE.md) §7. Les sondes citées sous `/tmp` et `/dev/shm` ne sont pas conservées.
+> **Proposition de conception, révisée le 2026-10-19 selon les décisions du propriétaire des 18 et 19 octobre 2026.** Statut : **approuvée par la relecture d'architecte du 2026-10-19 (v13)**, 6 défaut(s) mineur(s) en annexe, à reprendre à la prochaine révision.
+> Tranches déclarées prêtes par la fiche : T2c; T3a; T1c. Questions au propriétaire : 1 (voir [`DECISIONS_A_PRENDRE.md`](DECISIONS_A_PRENDRE.md)). Les sondes citées sous `/tmp` et `/dev/shm` ne sont pas conservées.
 
-> **Fiche révisée le 2026-10-19 (v11), selon les arbitrages du propriétaire du 18 octobre 2026** (`docs/DECISIONS.md`,
-> section « Arbitrages du propriétaire — 18 octobre 2026 »). Statut : **à relire par l'architecte**. La v10 a été refusée
-> (4 défauts majeurs, 4 mineurs ; texte reproduit en annexe E). La v11 les traite (§11, section finale). **Trois
-> questions restent au propriétaire** : D-SD-14 (un `.one` de plus de 16 Mio ; bloque T2c), D-SD-15 (gestes de modèle
-> qui exigent la connexion au point ; bloque T4 et T4p) et **D-SD-16** (décision de jalon, clôture, référence de base et
-> compte rendu publié faits en équipe : lignes figées que le point peut refuser ; bloque T0j et la partie
-> « publication » de T0m) (§4.2). Les autres points [O] sont techniques ou de coordination.
+> **Fiche révisée le 2026-10-19 (v13)**, selon les arbitrages du propriétaire du 18 et du 19 octobre 2026 (`docs/DECISIONS.md`,
+> sections « Arbitrages du propriétaire — 18 octobre 2026 » et « Arbitrages du propriétaire — 19 octobre 2026 »). Statut :
+> **à relire par l'architecte**. La v12 a été refusée (1 défaut majeur, 8 mineurs ; texte reproduit en annexe G). La v13 les
+> traite (section finale « Réponses à la relecture »). Les décisions du 19 octobre restent appliquées et citées mot pour mot
+> (§4.2). **Une question nouvelle, non bloquante, est préparée pour le propriétaire** (§4.4, Q-SD-17 : portée de D-SD-7 pour
+> Microsoft 365, née de la note T12 intégrée). **Tranches prêtes, dans l'ordre : T2c, T3a, T1c** (T1c après T3a sur
+> `sync/service.ts`, §3.3). T12 est **intégrée** (`f0a70fff`).
 > Les chemins `/tmp/…` et `/dev/shm/…` cités désignent des sondes de sessions de conception, qui ne sont pas conservées.
 
-# Fiche de conception `sync-documents` v11 : documents et pièces synchronisés par empreinte (UC-42, lot C5)
+# Fiche de conception `sync-documents` v13 : documents et pièces synchronisés par empreinte (UC-42, lot C5)
 
-Révisée le 2026-10-19 après la relecture d'architecte de la v10 (refus : 4 défauts majeurs, 4 mineurs ; réponses au §11).
-Lecture seule sur le dépôt. Tête lue : `dfacd919`.
+Révisée le 2026-10-19 après la relecture d'architecte de la v12 (refus : 1 défaut majeur, 8 mineurs ; réponses dans la
+section finale). Lecture seule sur le dépôt. **Tête lue : `fcb702ee`** (`git rev-parse HEAD` :
+`fcb702ee4c6194e2066f0bb7d42561e9789665cf`). Depuis `4a291a08` (tête de la v12), six commits, tous documentaires :
+`989041f2` (`uc08-T8`), `f0a70fff` (`sd-T12`), `da565878` (`cf-C`), `337d1507` (fiches `assistants-projet-admin` v8 et
+`connecteurs-familles` v12, approuvées), `583f3d9c` (registre : moment A de la seconde vague) et `fcb702ee` (registre des
+décisions : choix CF-C). **Aucun fichier de `src/` n'a changé** [V, `git diff --stat 4a291a08 HEAD -- src` : vide ;
+`docs/DECISIONS.md` inchangé]. Le registre (`583f3d9c`, l. 465-492) dit : `sd-T12`, `uc08-T8` et `cf-C` « approuvés au
+tour 4 […] et intégrés » ; seconde vague « lancées le 2026-10-19 au soir (moment A fait par la coordination) » : `cf-CF0`
+et `cf-E1b` ; `ap-T0` « en attente (pas lancée) » ; statuts de CH-78 à CH-87 et CH-102 corrigés « intégré ».
 
 Je n'ai modifié aucun fichier du dépôt ; cette fiche est écrite hors dépôt. Je n'ai écrit aucun code. **Aucune sonde n'a
-été exécutée pour la v10 ni pour la v11**, et aucun arbre n'a été créé : chaque constat nouveau est relu au code de la
-tête (`grep`, `sed`, `git blame`), avec son fichier et sa ligne. Les sondes citées des versions précédentes gardent leur
-date. Ce que la v11 a relu est au §1.3 quinquies.
+été exécutée pour la v13**, et aucun arbre n'a été créé : chaque constat nouveau est relu au code de la tête (`grep`,
+`sed -n`, `git show`, `git diff`), avec son fichier et sa ligne. La sonde du relecteur de la v12 (T3a, permission à
+règle ; arbre détaché de `4a291a08` sous `/dev/shm`, retiré) est reprise telle quelle [V du relecteur] : les fichiers
+qu'elle touche sont identiques à la tête. Les sondes des versions précédentes gardent leur date et leur tête. Ce que la
+v13 a relu est au §1.3 septies.
 
-**Relu à la tête `dfacd919` pour la v10** (toujours valable en v11) [V, lecture et `grep`] :
-- `sync-finance-portefeuille` (T6) est **intégré** (`5b755ca9`) ; sa règle d'entité de `supersededEqualWrite` est à
-  `sync-server/authority.ts:944-960`, son contexte figé `pinnedParams` à `:968-986` ;
-- `realign-magasin-sauvegardes` (T1b) est **intégré** (`90850a5c`) : il retire et compte les contenus du travail non
-  envoyé (`sync/realign.ts:585-640`), ce que D-SD-9 A écarte (§2.8) ; `fuites-preparation-divergences` (`f12c67eb`),
-  `fuites-message-fournisseur` (`90850a5c`) et CS-1 (`41a6bc9a`) sont intégrés ; `fuites-historique-listes` est **en
-  cours** sur `access/service.ts` ;
-- `MAX_DOCUMENT_BYTES` = 50 Mio refuse un document **aussi en usage individuel** (`documents/package.ts:17`) ;
-  `CONTENT_MAX_BYTES` = 128 Mio et `SHARED_CONTENT_MAX_BYTES` = 4 Mio (`core/sync/protocol.ts:68, 76`) ;
-- **inventaire** (§2.2) : `grep "assertWritable("` dans `src/backend/modules` : **31 appels** hors définition
-  (`core/projects.ts:186`) ; `grep -E "\b(project|fresh|current)\.status\b"` : **17 lectures** du statut d'un projet ;
-  soit **48 relevés**. Sept des 31 appels sont dans des **modules sans `replication`** : `imports/service.ts:592, 1061`
-  et `documents/service.ts:1247, 1505, 1627, 1971, 1976` (`imports/index.ts:34`, `documents/index.ts:200-201` ;
-  `declaredModules`, `app/backend-app.ts:164`). Ils ne sont **ni captés ni rejoués** aujourd'hui : la v9 disait le
-  contraire, à tort. Trois lectures du statut sont des contrôles dans une écriture captée : `core/phases.ts:401`
-  (`close`), **`core/phases.ts:428`** (`setStatus` : `reopen`, `archive`, `unarchive` ; oublié par la v9) et
-  `core/project-migration.ts:57` (`migrate`, par `plan`) ;
-- **écritures de la ligne `projects`** : **huit méthodes** jouent `requireRev` puis écrivent `rev = rev + 1` :
-  `projects.update` (`core/projects.ts:282, 309`), `phases.decide` (`core/phases.ts:323, 351`), `projects.close`
-  (`:400, 411`), `projects.reopen`, `projects.archive` et `projects.unarchive` (`setStatus`, `:427, 430`),
-  `projects.migrate` (`core/project-migration.ts:67, 132`) et `projects.revertMigration` (`:207, 239`). `phases.assignRole`
-  écrit `role_assignments` sans `rev` ni `updated_*` (`core/phases.ts:207`) ;
-- **clés étrangères des documents vers les modèles** : `document_details.template_id REFERENCES document_templates`
-  (`documents/migrations.ts:59`) et `document_versions.template_version_id REFERENCES document_template_versions`
-  (`:78`). Elles sont actives (`db/sqlite.ts:62`) et contrôlées par l'état réduit (`sync/reduced.ts:251-254`), le
-  réalignement (`sync/realign.ts:993-1003`) et l'ouverture de l'espace (`workspace/integrity.ts:15-16`). Aucune autre
-  table ne désigne `document_details` ni `document_versions` ;
-- **règle P31-6** : `finalState` (`core/sync/journal.ts:33-40`) classe `local / multi-transaction` toute opération de
-  plus d'une transaction (`:38`), et `local` une opération non captée pour une raison autre que `station` ou
-  `outside-call` (`:34-37`) ; un état final nul retire la ligne du journal (`sync/service.ts:1308-1316`) ;
-- **méthodes documentaires sans chemin local** : `generate`, `syncExternal`, `setArchived` et `applyDivergence`
-  (`core/contracts/api/documents.ts:616-624, 649, 659, 662`) ; `importFile` et `importVersion` ont `sourcePath` ;
-- **nom du modèle dans l'événement de génération** : « Version N générée depuis le modèle « nom » »
-  (`documents/service.ts:1575-1582`) ;
-- **références remises** : `meeting_minutes_drafts` fait `rev + 1` à `meetings/service.ts:1200, 1302` ; l'arbitrage
-  `transition-invalid` est à `sync/index.ts:610-636` ; les `it.fails` de `sync-capacites-equipe.test.ts` sont aux lignes
-  934 (A6), 956 (RV1), 994 (A5), 1005 (A2), 1016 (A3) ; `stationTables` du module `sync` à `sync/index.ts:849-866`,
-  `stationFileDirs` à `:871` ; l'étape 6 du réalignement filtre une table propre au poste par sa colonne `project_id`
-  (`realign.ts:951-977`) ; `pinnedParams` n'agit que sur une seule entité (`authority.ts:977`) ; les lectures du statut
-  dans `connectors/service.ts` sont aux lignes 967 et 1178 (la v9 citait `:1103`, faux) ;
-- `role_assignments` est une colonne de la table `projects` (`core/migrations.ts:286`).
+**Références de lignes.** Entre `dfacd919` (tête de la v11) et `4a291a08`, seuls ces fichiers de `src` cités par la fiche
+ont changé : `access/service.ts` (`fuites-historique-listes`), `connectors/service.ts` (CF-E1a),
+`documents/{service,package,readers,odt,rtf,converter,conversions}.ts` (T2b), `sync/copies.ts` (T1e de `uc08-visibilite`),
+`modules/types.ts` et `sync-server/authority.ts` (T6b) [V, `git diff --stat dfacd919 4a291a08 -- src`]. Dans les sections
+1 à 6, leurs numéros de ligne sont **remis à la tête `4a291a08`**, identique à `fcb702ee` pour tout `src/`. Deux
+références décalées d'une ligne en v12 sont corrigées : `sync/service.ts:2599` (remise « à envoyer » du renvoi explicite,
+`reason = NULL`) et `:1853` (rejeu `source: 'received'` après réalignement). Les sections historiques (§7 à §12, annexes A
+à G) gardent les numéros de leur version.
+
+**Relu à la tête `fcb702ee` pour la v13** [V, lecture et `grep`] :
+- **intégrés depuis la v11** (`git log`) : T2b (`27160be4`, D-SD-5 : aucune taille maximale en usage individuel),
+  T6b (`d7bd07e2` : `writeForms` par genre d'entité), `uc08-T0` (`0489843f`), `uc08-T1e` (`53108180`, `sync/copies.ts`),
+  CF-E1a (`dfbe8fc1`), CF-E0 (`ef745ae6`), `fuites-historique-listes` (`e7c7ed4d`, `access/service.ts`) ; **depuis la v12** :
+  **T12** (`f0a70fff`, `docs/conception/COEDITION_LICENCES.md`), `uc08-T8` (`989041f2`), `cf-C` (`da565878`) ;
+- **chantiers en cours** : aucun de cette fiche ; **d'une fiche voisine, `cf-CF0` et `cf-E1b`** (connecteurs), lancés
+  (registre `583f3d9c`, l. 470-486) et en construction dans `.claude/worktrees/wf_36d785df-315-1` (CF0 :
+  `connectors/{migrations,service,usable}.ts`, `core/connectors/catalog.ts`, `contracts/api/connectors.ts`,
+  `ConnectionForm.tsx`, `ConnectorsPage.tsx`, `ProvidersPage.tsx`) et `-315-2` (CF-E1b : `connectors/{access,index}.ts`,
+  `connectors-acces-realignement.test.ts`, `connectors-equipe-constat.test.ts`) [V, `git worktree list`, `git status
+  --short`]. Leurs fichiers comptent dans la disjonction (§3.3). Les arbres `wf_479d42bf-e3f-1` à `-3` gardent les fichiers
+  des trois tranches documentaires, intégrées ; `/dev/shm/cfC-rev-15254`, `/dev/shm/vg-head` et `/dev/shm/rel-cf-E1b/tree`
+  sont des arbres détachés de relecture. `ap-T0` (assistants) attend : « jamais en même temps que `sd-T1c`, `uc08-ACC-1`
+  ou `cf-CF0` » (registre, l. 491-492) ;
+- **règle d'entité de `supersededEqualWrite`** : `sync-server/authority.ts:951-963` ; elle ignore désormais les genres
+  d'entité déclarés `'P'` (`:954-955`, `portFormKindsOf`, `:2647`) ; contexte figé `pinnedParams` à `:984-1002` ;
+- **T2b** : `READ_TOOL_MAX_BYTES` (50 Mio) n'est plus que la capacité des outils de lecture (`documents/package.ts:23`) ;
+  `MAX_DOCUMENT_BYTES` en est un ancien nom, gardé (`:35`) ; un `.one` de plus de 16 Mio reste refusé, avec sa cause, par
+  **trois fonctions** : `snapshotOne` (`documents/one.ts:34-44`, refus `:36`), appelée pour l'import
+  (`documents/index.ts:131`), la nouvelle version (`:145`) et l'aperçu (`:167`) ; `readOneCopy`
+  (`documents/service.ts:517-541`, relevé d'une copie de travail, appelée `:2115`, `:2135`) ; `importedContent`
+  (`:1803-1809`, octets préparés d'un appel direct) ; essai qui le fige : `tests/integration/documents-sans-borne.test.ts:480-511` ;
+- **inventaire** (§2.2) : toujours **31 appels** de `assertWritable(` hors définition et **17 lectures** du statut d'un
+  projet, soit **48 relevés** ; les sept appels des modules sans `replication` sont désormais
+  `imports/service.ts:592, 1061` et `documents/service.ts:1427, 1697, 1842, 2225, 2230` ;
+- **changements de l'auteur au journal** : `sync_ops.changes` (`sync/index.ts:120`) garde, pour une opération qui vise
+  une entité par `params.id`, la liste `{ key, before, after }` lue dans l'événement que la transaction a écrit
+  (`sync/service.ts:1211-1225`, `changesOf` `:1242-1257`) ; `items.update` et `projects.update` y écrivent les seules clés
+  changées (`core/items.ts:273-277`, `core/projects.ts:298-304`) ; une clé calculée par formule y figure mais n'est jamais
+  dans les paramètres (`core/items.ts:169`, `:268`) ; **la clé n'est pas toujours le chemin du paramètre** :
+  `phases.assignRole` écrit `roles.<roleKey>` pour le paramètre `person` (`core/phases.ts:208-213`) ; **les valeurs sont
+  normalisées** avant comparaison : `trim` du titre (`core/items.ts:264`), du nom, du code et de la description
+  (`core/projects.ts:291-293`), de la personne (`core/phases.ts:197`) ;
+- **écrans qui renvoient des valeurs inchangées** : `ItemEditor.tsx:174` envoie `title: currentTitle` à chaque
+  `items.update` (seul `fields` est un écart, `:166-171`) ; `ProjectSheet.tsx:47` envoie `name`, `code` et `description`
+  à chaque `projects.update` ;
+- **appel imbriqué** : `api/dispatcher.ts:243-245` rend non capturable toute l'opération appelante dès qu'un appel imbriqué
+  a une raison, sauf `undeclared` sans écriture ; `packs/service.ts:154` appelle `documents.getTemplate` en imbriqué ;
+  `documents.importFile` porte `sourcePath` : sa raison est `local-path` (`api/dispatcher.ts:70`), pas `undeclared` ;
+- **droits des méthodes du poste** : `sync.journal` et `sync.conflicts` sont `always` (`core/access/catalog.ts:538-542,
+  555-559`), plafond compté à 61 (`tests/unit/access.test.ts:80-108`) ; une méthode sans précision prend la règle par
+  défaut, écriture et portée espace (`catalog.ts:638-640`) ;
+- **restauration comme copie** : `ensureCopy` passe les opérations en attente « ancien nœud » (`sync/service.ts:558-570`,
+  aussi `:1972` et `:3137`) ; le point rend `duplicate` pour une opération déjà reçue, sans la rejouer
+  (`authority.ts:689-700`) ; le poste lit `duplicate` dont l'original est `applied` comme acceptée (`sync/service.ts:2804`)
+  et écrit alors une ligne `own` dans `sync_received` (`:2813-2823`) ; au tirage, un rejeu raté d'une opération qui a une
+  telle ligne est compté reçu (`row || r.ok`, `:2983`) sans être consigné (cas de la marque `at-return` aujourd'hui,
+  `:2977-2982`) ; la réapplication après réalignement rejoue en `source: 'received'` (`:1853`) et ne saute que si tous les
+  `createdIds` sont présents (`:1835`) ;
+- **dépôt d'un contenu** (T3a) : le `PUT` exige `accountWritesProject` (`authority.ts:2206`), décision `items.create` sur
+  `{ projectId }` (`access/service.ts:685-688`), sans type, objet ni sujet : une portée type ou objet ne couvre pas cette
+  cible (`core/access/decision.ts:58-61`) et une permission à règle est écartée faute d'objet (`:229-232`) ; le poste lit
+  tout `401` ou `403` au dépôt comme un jeton refusé (`sync/contents.ts:104, 641`), arrête les `HEAD` suivants
+  (`:610-612`), retient l'opération qui porte la référence (`blocksSend`, `:654-656`) et, l'ordre étant gardé, les
+  suivantes (`sync/service.ts:2714-2723`) ; bilan « jeton refusé pour les contenus partagés : copies masquées » (`:3040`) ;
+  règle écrite du contrat de capture : « `sync` garantit la présence du contenu au point avant d'y faire accepter
+  l'opération » (`core/contracts/capture.ts:231-233`) ; au rejeu, une pièce jointe est écrite sans son fichier
+  (`meetings/service.ts:930-947`, L4.7b).
 
 **Non relu à la tête** [H] : les sondes de la v7 (mutation, h1 à h9, pc1, pc2, cat-1, des-1) ne sont pas rejouées ; leurs
-résultats restent [V] de la v7 (§1.3). Chaque tranche relit les numéros de ligne de ses fichiers avant de commencer
-(procédure P-8).
+résultats restent [V] de la v7 (§1.3). La sonde du relecteur de la v11 sur les lignes figées (annexe F, majeur 3) et celle
+du relecteur de la v12 sur T3a (annexe G, défaut majeur) sont reprises telles quelles [V du relecteur, têtes `dfacd919` et
+`4a291a08`] : `core/baselines.ts`, `meetings/service.ts`, `core/phases.ts`, `sync/contents.ts`, `sync-server/authority.ts`
+et `access/service.ts` sont identiques à la tête `fcb702ee`. Chaque tranche relit les numéros de ligne de ses fichiers avant
+de commencer (procédure P-8).
 
 Marques : **[V]** vérifié (code lu ou essai exécuté, avec sa référence) ; **[D]** décision confirmée du propriétaire
 (citée mot pour mot) ; **[C]** choix écrit de la coordination ou d'un chantier (réversible) ; **[H]** hypothèse ;
-**[P]** proposition de cette fiche ; **[O]** point ouvert.
+**[P]** proposition de cette fiche ; **[O]** point ouvert ; **[S]** fait d'une source secondaire rapporté par la note T12,
+non lu à la source.
 
 **UC visés** : UC-42 (travail d'équipe), UC-27 (versions validées), UC-23 à UC-26 (modèles, fichiers, gros fichiers),
 UC-28 (divergences) ; par T6 : UC-18, UC-21 ; par T6r : UC-09, UC-20 (rôles de projet) ; par T1b/T1c/T1d : UC-29 (pièces
-jointes) ; par T0r, T0n, T0m : UC-22 (clôture) en équipe ; par T5 : UC-08, UC-36 (lecteurs partiels, invités).
+jointes) ; par T0r, T0n, T0j, T0m : UC-22 (clôture), UC-19 (références de base), UC-32 (comptes rendus) en équipe ; par
+T5 : UC-08, UC-36 (lecteurs partiels, invités).
 
 **Chantiers dont la fiche dépend, non reconçus ici** (registre `REGISTRE_RESPONSABILITES.md`) :
 - Intégrés : `sync-fichiers-hors-portee` (T1, `778db792`), `acces-resume-projet` (`3c425fce`),
   `fuites-preparation-divergences` (`f12c67eb`), `fuites-message-fournisseur` (`90850a5c`),
   `realign-copie-chaque-cycle` (CS-1, `41a6bc9a`), `sync-finance-portefeuille` (T6, `5b755ca9`, gardé par I-1 A),
-  `realign-magasin-sauvegardes` (T1b, `90850a5c`).
-- **Chantier en cours** (lancé par la coordination après le 2026-10-14, non intégré) : `fuites-historique-listes`
-  (`access/service.ts` et ses essais) seul [V, registre l. 439-444 ; `git log` : aucun commit d'intégration].
-- **Lignes « actif », « en développement » ou « accepté » ouvertes avant le 2026-10-14** sur des fichiers de la fiche :
-  R par CH-40 (« accepté », `core/phases.ts`, `core/baselines.ts`, `core/history.ts`, `finance/service.ts`,
-  `imports/service.ts`) ; DATA par `TECH.integrite-audit` (`workspace/session.ts`, `core/items.ts`, 2026-10-12) ; R par
-  CH-79 (`documents/converter.ts`) et CH-80 (`sync/**` hors `sync-server`, `dispatcher.ts`, `session.ts`,
-  `call-context.ts`) ; L par CH-81 (`core/contracts/api/**`) ; K par CH-82 (`sync-server/**`) ; COORD par CH-87
-  (`types.ts`, `backend-app.ts`, `capture.ts`, `catalog.ts`) ; K par CH-49 (`meetings/**`) ; M (`connectors/**`,
-  `providers/**`) ; O (`hosting/**`). Toutes datent d'avant la section « Reprise du 2026-10-14 — coordination seule »
-  (registre l. 311-316 ; `git blame` : CH-79 à CH-82 le 2026-10-11, CH-87 le 2026-10-11, `TECH.integrite-audit` le
-  2026-10-12, CH-40 le 2026-09-30). Cette section dit : « Les chantiers ouverts sont suspendus. […] **seule la
-  coordination fait évoluer le code** jusqu'à nouvel ordre. » Lecture unique de la procédure P-8 retenue par la fiche :
-  §1.4. Ces lignes ne sont pas des chantiers en cours ; elles ne bloquent pas une tranche. Une tranche n'est lancée
-  qu'après le moment A (attribution de ses fichiers au registre), comme toute tranche.
+  `realign-magasin-sauvegardes` (T1b, `90850a5c`), `fuites-historique-listes` (`e7c7ed4d`), **`sd-T2b`** (`27160be4`),
+  **`sd-T6b`** (`d7bd07e2`), **`sd-T12`** (`f0a70fff`), et, des fiches voisines, `uc08-T0`, `uc08-T1e`, `uc08-T8`
+  (`989041f2`), `cf-E1a`, `cf-E0`, `cf-C` (`da565878`).
+- **En cours, d'une fiche voisine** : `cf-CF0`, `cf-E1b` (registre `583f3d9c`, l. 470-486). Aucun chantier de cette
+  fiche n'est en cours.
+- **Lignes ouvertes avant le 2026-10-14** sur des fichiers de la fiche : R par CH-40 (« accepté », `core/phases.ts`,
+  `core/baselines.ts`, `core/history.ts`, `finance/service.ts`, `imports/service.ts`) ; DATA par `TECH.integrite-audit`
+  (`workspace/session.ts`, `core/items.ts`, 2026-10-12) ; CH-79 (`documents/converter.ts`), CH-80 (`sync/**` hors
+  `sync-server`, `dispatcher.ts`, `session.ts`, `call-context.ts`), CH-81 (`core/contracts/api/**`), CH-82
+  (`sync-server/**`), CH-87 (`types.ts`, `backend-app.ts`, `capture.ts`, `catalog.ts`) — **ces cinq dernières marquées
+  « intégré » par le registre `583f3d9c`** (moment A du 2026-10-19 au soir) ; K par CH-49
+  (`meetings/**`) ; M (`connectors/**`, `providers/**`) ; O (`hosting/**`). Lecture unique de la procédure P-8 retenue par
+  la fiche : §1.4. Elles ne bloquent pas une tranche ; une tranche n'est lancée qu'après le moment A (attribution de ses
+  fichiers au registre).
 - Constat repris du code : T1b a intégré le retrait compté des contenus du travail non envoyé, comme « comportement
   provisoire » jusqu'à D-SD-9. D-SD-9 A le remplace : tranche **T1c** (§3.1).
 
@@ -105,67 +144,41 @@ jointes) ; par T0r, T0n, T0m : UC-22 (clôture) en équipe ; par T5 : UC-08, UC-
   plusieurs ordinateurs, comptes, rôles, synchronisation, hors ligne, conflits) ». UC-27 : « Une version validée demeure
   consultable ; la nouvelle version ne remplace pas silencieusement l'ancienne. » Garde-fou : « Une divergence entre
   sources est visible et arbitrable. Une synchronisation ne choisit pas automatiquement quelle vérité métier écraser. »
-- **Décisions du propriétaire du 18 octobre 2026** [D], citées mot pour mot au §4 : D-SD-0 A (« documents, finances,
-  portefeuille, imports et packs sont synchronisés entre les postes d'une équipe, chacun avec ses limites écrites ») ;
-  I-1 à I-5 ; D-SD-1 A ; D-SD-2 B ; D-SD-3 A ; D-SD-4 C ; D-SD-5 ; D-SD-6 A ; D-SD-7 ; D-SD-8 A ; D-SD-9 A ; D-SD-10 ;
-  D-SD-11 A ; D-SD-12 B ; D-SD-13 A. Les décisions d'UC-08, de connecteurs et d'assistants qui touchent cette fiche sont
-  citées au §4 avec leur effet.
-- **Ce que la v11 change** (réponses à la relecture de la v10, §11) :
-  - **Dossier de récupération : liste des champs saisis, méthode par méthode** (majeur 1). Une entrée `operation` ne
-    garde que les champs que la liste `sync/recovery-fields.ts` (K) déclare « saisis par la personne » pour la méthode
-    (ou pour la méthode désignante, §2.8). Un essai de structure échoue si une méthode n'y est pas classée, ou si un champ
-    déclaré saisi est aussi un champ porté par `pinParams` (`pinnedFields`, T0) ou réécrit par le point (`pointFields`,
-    T0n). Les prérequis de `decide` et `close`, l'instantané d'une référence et les valeurs lues dans un document par
-    `applyDivergence` n'entrent donc jamais au dossier. T1c reste hors de `types.ts`.
-  - **Lignes figées du noyau** (majeur 2). `milestone_decisions` et `project_baselines` refusent toute suppression et
-    toute modification (`core/migrations.ts:208-212, 221-235`), comme `meeting_minutes`
-    (`meetings/migrations.ts:89-92`). Le port γ ne peut donc pas retirer une décision refusée, et le numéro d'une
-    référence ne peut pas être donné par le point après coup. La fiche applique sa propre règle R-ECR-5 (« écrite sur son
-    poste au retour seulement ») et pose la question **D-SD-16** au propriétaire. Nouvelle tranche **T0j**, bloquée par
-    D-SD-16. T0n ne porte plus ni retrait de décision, ni numéro de référence.
-  - **Méthodes de Documents non captées dès T3** (majeur 3). T3 classe **chaque** méthode `documents.*` : captée,
-    désignante, non captée jusqu'à T4 (méthodes de modèle) ou propre au poste (déclaration nouvelle `stationMethods` :
-    `refreshWorkingCopy`, `pathToOpen`, `previewFile`, `previewPdf`). Essai de structure rouge si une méthode manque ;
-    essai de comportement : rien ne part au point, rien n'est posé sur un autre poste.
-  - **D-SD-9 A pour les opérations `local`** (majeur 4). Le réalignement verse au dossier toute écriture de ce poste ni
-    acceptée ni réappliquée, quel que soit son état (`refused`, `local` sauf `in-point-state`, `interrupted` avec au
-    moins une transaction), avec les fichiers des objets qu'elle a créés. Une écriture renvoyable (`old-node`,
-    `not-registered`) d'un projet gardé est réappliquée comme une écriture en attente ; si elle ne peut pas l'être, son
-    effet est appliqué à son retour du point.
-  - **Lecture unique de P-8** (mineur 5) : la reprise du 2026-10-14 suspend les chantiers ouverts avant elle ; seul
-    `fuites-historique-listes` est en cours. Tranches prêtes refaites : **T1c, T2b, T6b, T12**.
-  - **Mineurs 6 à 8** : état servi de plus de 1 Gio (tranche nouvelle **T3e**) ; garde de D-SD-13 A par compte ; raison
-    `designating` avant `local-path` ; phrases périmées corrigées.
-- **Ce que la v10 changeait** (réponses à la relecture de la v9, §10, historique) :
-  - **Ligne `projects` en forme P, `rev` fixée par le point** (majeur 1). Huit méthodes écrivent la ligne avec
-    `requireRev` puis `rev + 1`. Le point réécrit `params.rev` à sa propre valeur avant le rejeu (déclaration
-    `pointParams`, T0n), comme `analyze` le fait pour les objets. Un poste qui reçoit écrit `rev = params.rev + 1`, sans
-    `requireRev`. Le port au retour réaffirme `rev`, `updated_at` et `updated_by`. Le repli de la v9 (« `rev` sans effet
-    visible ») est retiré : il était faux. Le port au retour passe de T3 à une tranche nouvelle, **T0p**.
-  - **Inventaire refait** (majeur 1) : 48 relevés dans tous les modules ; statut `not-replicated` pour `imports` et
-    `documents` ; `phases.ts:428` ajouté ; un relevé non classé fait échouer l'essai.
-  - **Clés étrangères vers les modèles retirées** (majeur 2) par la migration `documents.0005` de T3 : un document peut
-    désigner un modèle absent du poste. Sans cela, T3 elle-même échoue dès qu'un document généré est reçu (les modèles ne
-    sont répliqués qu'en T4). Essais en T3, T4 et T4p.
-  - **Méthodes désignantes déclarées** (majeur 3) : leur opération hôte n'est jamais journalisée (raison `designating`,
-    état final nul) ; ouverture, blocs et scellement dans **une seule transaction** (règle P31-6) ; `setArchived` devient
-    désignante (`[recordVersion?, writeArchived]`).
-  - **Dossier de récupération** (majeur 4, mineur 12) : aucune donnée du point, ni titre d'un objet existant ; compte
-    auteur ; dédoublonnage par opération d'origine ; déclaré propre au poste et reporté entier au réalignement. La
-    déclaration `recoverableStation` passe dans une tranche à part, **T1d**.
-  - **Contenu actif, D-SD-6 A** (majeur 5) : marque propre (`document_active_content_ack`) ; avertissement avant le premier
-    aperçu et avant la première ouverture dans l'éditeur.
-  - Mineurs : **D-SD-15** posée au propriétaire (portée de D-SD-12 B) ; choix du mode des modèles privés existants sur
-    l'écran du passage en équipe ; T4p (0) et (11) corrigés ; fichiers et suites complétés ; références remises ;
-    résultat de pc3-close fixé ; essais de coédition déplacés en T13 ; T13 retirée des tranches prêtes ; nom d'un modèle
-    privé retiré de l'événement de génération.
-- **Découpage** : intégrées : T1, T1b (à corriger par T1c), T6 ; à construire : T1c, T1d, T0, T0k, T0p, T0r, T6b, T0n,
-  T0j, T0m, T6r, T2b, T2, T3a, T3+T3v, T3b, T3c, T3d, T3e, T9, T11, T12, T4, T4p, T5, T7, T8, T13, T10 ; **en attente du
-  propriétaire** : T2c (D-SD-14), T4 et T4p (D-SD-15), T0j et la partie « publication » de T0m (D-SD-16).
-- **Tranches prêtes aujourd'hui** (critère strict du §3.3, lecture unique de P-8 du §1.4) : **T1c, T2b, T6b, T12**. Les
-  autres attendent une tranche non construite, le chantier en cours `fuites-historique-listes` ou une réponse du
-  propriétaire.
-- **Taille** [H] : 128 à 187 cycles restants (§6), recette Windows et deux PC réels en plus.
+- **Décisions du propriétaire** [D], citées mot pour mot au §4 : du 18 octobre 2026, D-SD-0 A à D-SD-13 A, I-1 à I-5 ;
+  du 19 octobre 2026, D-SD-14 A, D-SD-15 B et D-SD-16 A. Les décisions d'UC-08, de connecteurs et d'assistants qui
+  touchent cette fiche sont citées au §4 avec leur effet (dont Q-DOC, Q-COPY, Q-ACC-W, Q-PART pour T5, Q-CF-B pour T13,
+  D-AP-1 et D-AP-2 pour T1d). **Question préparée** (§4.4, non bloquante) : Q-SD-17, portée de D-SD-7 pour Microsoft 365.
+- **Ce que la v13 change** (réponses à la relecture de la v12, section finale) :
+  - **T3a refaite** (défaut majeur). Le dépôt est ouvert à toute permission d'écriture qui peut atteindre le projet,
+    **règle comprise et non évaluée** (`accountWritesInProject`, sur-approximation voulue) ; un `403 no_write_access` n'est
+    plus lu comme un jeton refusé, mais **l'opération qui porte le contenu refusé reste retenue**, comme à la tête : jamais
+    une opération acceptée sans son contenu (règle du contrat, `capture.ts:231-233`), même si la fonction se trompe ou si un
+    chemin d'écriture hors des rôles s'ajoute ; le bilan dit le vrai motif. Le « choix (ii) » (lecture restreinte aux
+    contenus désignés) est **retiré** : il privait un lecteur en retard (L4.7b D1) ; la lecture d'un compte partiel reste
+    à T5. Essais réécrits avec un écrivain des seules réunions et une permission à règle (cas de la sonde du relecteur).
+  - **T1c** (mineurs) : clé de changement paramétrée (`phases.assignRole` → `roles.<roleKey>`) ; normalisation (`trim`)
+    prise en compte, avec l'essai (16b) (iv) ; `documents.importFile` est `local-path` et l'essai de structure (20) classe
+    les méthodes d'écriture des modules sans `replication` ; échec du rejeu d'une écriture marquée `effect_absent` : marque
+    gardée, échec consigné et présenté (essai (16i)).
+  - **T2c** : l'essai (10) ne pouvait pas échouer avant T3 : il devient un essai de non-régression, hors des essais
+    comptés ; les lieux du refus sont décrits en trois fonctions et quatre gestes, partout pareil.
+  - **T12 intégrée** (`f0a70fff`) ; la conséquence que sa note présente pour D-SD-7 devient la question Q-SD-17 (§4.4).
+  - **Passe interrompue de l'après-midi** (en-tête, §1.5, §3.2) relue : la mention « T12 en cours » est remplacée par
+    « intégrée » ; les fiches `assistants-projet-admin` v8 et `connecteurs-familles` v12 sont approuvées (`337d1507`) ;
+    `cf-CF0` et `cf-E1b` sont lancées ; l'ordre « T1c d'abord sur `catalog.ts` » est gardé, et le registre l'impose déjà
+    (« jamais en même temps que `sd-T1c` »).
+- **Ce que la v12 changeait** (historique, §12) : décisions du 19 octobre appliquées (T2c, gardes de D-SD-15 B, règle de
+  D-SD-16 A) ; dossier de récupération limité aux clés réellement écrites ; écritures « ancien nœud » jamais rejouées au
+  réalignement ; faits des lignes figées corrigés ; méthodes propres au poste appelées en imbriqué ; droits `always` du
+  dossier.
+- **Découpage** : intégrées : T1, T1b (à corriger par T1c), T6, **T6b**, **T2b**, **T12** ; à construire : T2c, T3a, T1c,
+  T1d, T0, T0k, T0p, T0r, T0n, T0j, T0m, T6r, T2, T3+T3v, T3b, T3c, T3d, T3e, T9, T11, T4, T4p, T5, T7, T8, T13, T10.
+  Aucune tranche n'attend une décision du propriétaire ; T13 attend, entre autres, les vérifications du §6 de la note T12.
+- **Tranches prêtes aujourd'hui** (critère du §3.3), dans l'ordre : **T2c**, **T3a**, **T1c** (après T3a : fichier commun
+  `sync/service.ts`). Fichiers disjoints des tranches en cours (`cf-CF0`, `cf-E1b`) et des tranches prêtes des fiches
+  voisines, sauf `catalog.ts` avec `ap-T0` (registre : jamais en même temps que T1c ; T1c d'abord, recommandé) et l'entrée
+  de `migrations-frozen.test.ts` (une intégration à la fois).
+- **Taille** [H] : 125 à 183 cycles restants (§6), recette Windows et deux PC réels en plus.
 
 ---
 
@@ -196,24 +209,26 @@ jointes) ; par T0r, T0n, T0m : UC-22 (clôture) en équipe ; par T5 : UC-08, UC-
 | Surface invité (`access/reach.ts:114-122`) | `GUEST_READ_METHODS` comprend `documents.get`, `pathToOpen`, `exportPdf`, `previewPdf`, `previewFile` | [C] |
 | Registre (`REGISTRE_RESPONSABILITES.md:359`, commit `0b031dad`) | T1 et T6 lancés comme « tranches sans décision du propriétaire en attente » | [C], classement de la coordination ; il ne cite ni D-SD-0 ni `STATUS.md:96` |
 | Registre (l. 405-410, `c502f493`) | `realign-magasin-sauvegardes` : « tranche T1b de la fiche `sync-documents` » ; `sync/realign.ts`, `sync/station.ts`, essais nouveaux ; « pas `sync/service.ts` » | [C] |
-| `STATUS.md:96` | Décision listée : « synchronisation des documents, finances, portefeuille, imports et packs ou limite écrite (UC-42) » ; la même ligne cite « borne de 50 Mo d'une version modifiée hors application (UC-26, UC-27) » et « refus répété d'un `.one` modifié illisible (UC-26) » | [D] répondu : D-SD-0 A et D-SD-5 (§4). Le refus d'un `.one` n'est pas répondu : D-SD-14 (§4.2 point 1). La ligne de `STATUS.md` est à mettre à jour par COORD [C] |
+| `STATUS.md:96` (tête `4a291a08`) | Décisions listées : « synchronisation des documents, finances, portefeuille, imports et packs ou limite écrite (UC-42) » ; « borne de 50 Mo d'une version modifiée hors application (UC-26, UC-27 ; levée en usage individuel le 2026-10-19, décision D-SD-5) » ; « refus répété d'un `.one` modifié illisible (UC-26) » | [D] répondu : D-SD-0 A et D-SD-5 (§4.1). D-SD-14 A (§4.2) traite un `.one` **trop gros pour le lecteur** ; le « refus répété d'un `.one` modifié **illisible** » est une autre décision listée, hors de cette fiche [O, §4.3 point 6]. La ligne est à mettre à jour par COORD à l'intégration de T2c [C] |
 | Question D-SD-12 (`DECISIONS_A_PRENDRE.md`, l. 208-216) | « Nouvelle version ou publication d'un modèle hors ligne. Sous les deux options, publication et abandon ne sont écrits sur le poste qu'au retour du point (R-ECR-5). » ; option A : « Comme les documents : en attente, numéro au point, versions parallèles » ; option B : « Connexion au point exigée » | [D] pour la question ; la réponse du propriétaire est citée au §4.1 |
-| Arbitrages du 18 octobre 2026 | `docs/DECISIONS.md`, section « Arbitrages du propriétaire — 18 octobre 2026 » : D-SD-0 à D-SD-13, I-1 à I-5, et les décisions d'UC-08, de connecteurs et d'assistants qui touchent cette fiche | [D], citées mot pour mot au §4 |
+| Arbitrages du 18 octobre 2026 | `docs/DECISIONS.md`, section « Arbitrages du propriétaire — 18 octobre 2026 » : D-SD-0 à D-SD-13, I-1 à I-5, et les décisions d'UC-08, de connecteurs et d'assistants qui touchent cette fiche | [D], citées mot pour mot au §4.1 |
+| Questions D-SD-14 à D-SD-16 (`DECISIONS_A_PRENDRE.md`, l. 774-803) | Posées par la v11 avec leurs options et une recommandation [P] (A, B, A) | [D] pour la question ; les réponses sont citées au §4.2 |
+| Arbitrages du 19 octobre 2026 | `docs/DECISIONS.md`, section « Arbitrages du propriétaire — 19 octobre 2026 » (l. 148-169) : D-SD-14 A, D-SD-15 B, D-SD-16 A, et Q-RO, Q-PART, Q-DOC, Q-COPY, Q-DES, Q-VIS, Q-ACC-W, D-AP-1, D-AP-2, Q-CF-A à Q-CF-E | [D], citées mot pour mot au §4.2 avec leur effet |
 
-### 1.2 Ce qui existe (références remises à la tête `dfacd919`)
+### 1.2 Ce qui existe (références remises à la tête `4a291a08`, identique à `fcb702ee` pour `src/`)
 
 | Élément | Fichier:ligne | Constat |
 |---|---|---|
 | Déclaration de Documents | `documents/index.ts:198-207` | Portées seulement ; aucune `replication`. Modèles : portée `workspace` [V] |
 | Schéma | `documents/migrations.ts:4-117` | `document_versions` : `UNIQUE (document_id, version)`, `relative_path UNIQUE`, ni mise à jour ni suppression ; version de modèle publiée figée par déclencheur (`:48-53`) ; `document_templates` : `updated_at`, `updated_by` communs à toutes les clés, `archived_at` ; `document_details` : `archived_at`, `archived_by`, aucune colonne `updated_*` [V] |
-| **Colonne mixte** | `documents/service.ts:594, 986-987, 1303, 1980-1981` | L'état archivé **est** `archived_at !== null` (modèle `:594`, document `:1303`). La même colonne porte l'heure de l'archivage ; `archived_by` son auteur [V] |
-| Numéro de version | `documents/service.ts:1392-1395` | `MAX(version) + 1` lu localement [V] |
-| Version validée | `documents/service.ts:1349-1364` | Pour chaque `transitioned` vers « terminé » : version de plus haut numéro dont `created_at <= e.at` [V, sonde S4] |
-| Archivage d'un document | `documents/service.ts:1968-1983` | Relit la copie de travail avant sa transaction (`:1972`) ; `assertWritable` (`:1971, 1976`) ; fichier géré exigé (`:1977-1979`) ; **sort tôt sur valeur égale** (`:1980`) ; pose `archived_at`/`archived_by` (`:1981`) [V] |
-| Écritures de modèle | `documents/service.ts:880-910, 968-992` | `associateTemplate` sort tôt (`:884`), puis deux contrôles qui ne protègent qu'un changement : modèle de bibliothèque (`:885-887`), versions publiées (`:888-890`). `dissociateTemplate` sort tôt (`:902`), contrôle des versions publiées (`:903-905`). `updateTemplate` : `archived_at` écrit seulement si la valeur change (`:986-987`), sortie (`:990`). Toutes appellent `touchTemplate`, qui écrit `updated_at`/`updated_by` sans condition (`:970-972`) [V] |
-| **Contrôles de l'état des modèles** | `documents/service.ts:706-709, 945-952, 1000, 1050-1054, 1089, 1496` | `checkAssociation` lit le catalogue des méthodes (`:706-709`). Nouvelle version : modèle archivé (`:945`), brouillon déjà présent (`:947-949`), format (`:952`). `setBindings` : brouillon exigé (`:1000`). Publication : brouillon (`:1050`), archivé (`:1052`), association (`:1053`), validation des correspondances sur la base locale (`:1054`). Abandon : brouillon (`:1089`), puis fichier retiré du disque (`removeQuietly`). Génération : modèle archivé (`:1496`). `scope` n'est jamais modifié après la création [V, `grep`] |
+| **Colonne mixte** | `documents/service.ts:774, 1166-1167, 1483, 2234-2235` | L'état archivé **est** `archived_at !== null` (modèle `:774`, document `:1483`). La même colonne porte l'heure de l'archivage ; `archived_by` son auteur [V] |
+| Numéro de version | `documents/service.ts:1572-1575` | `MAX(version) + 1` lu localement [V] |
+| Version validée | `documents/service.ts:1529-1544` | Pour chaque `transitioned` vers « terminé » : version de plus haut numéro dont `created_at <= e.at` [V, sonde S4] |
+| Archivage d'un document | `documents/service.ts:2222-2237` | Relit la copie de travail avant sa transaction (`:2226`) ; `assertWritable` (`:2225, 2230`) ; fichier géré exigé (`:2231-2233`) ; **sort tôt sur valeur égale** (`:2234`) ; pose `archived_at`/`archived_by` (`:2235`) [V] |
+| Écritures de modèle | `documents/service.ts:1060-1090, 1148-1172` | `associateTemplate` sort tôt (`:1064`), puis deux contrôles qui ne protègent qu'un changement : modèle de bibliothèque (`:1065-1067`), versions publiées (`:1068-1070`). `dissociateTemplate` sort tôt (`:1082`), contrôle des versions publiées (`:1083-1085`). `updateTemplate` : `archived_at` écrit seulement si la valeur change (`:1166-1167`), sortie (`:1170`). Toutes appellent `touchTemplate`, qui écrit `updated_at`/`updated_by` sans condition (`:1150-1152`) [V] |
+| **Contrôles de l'état des modèles** | `documents/service.ts:886-889, 1125-1132, 1180, 1230-1234, 1269, 1688` | `checkAssociation` lit le catalogue des méthodes (`:886-889`). Nouvelle version : modèle archivé (`:1125`), brouillon déjà présent (`:1127-1129`), format (`:1132`). `setBindings` : brouillon exigé (`:1180`). Publication : brouillon (`:1230`), archivé (`:1232`), association (`:1233`), validation des correspondances sur la base locale (`:1234`). Abandon : brouillon (`:1269`), puis fichier retiré du disque (`removeQuietly`). Génération : modèle archivé (`:1688`). `scope` n'est jamais modifié après la création [V, `grep`] |
 | Usage à l'écran | `TemplateView.tsx:220, 369, 439, 441, 578, 583` | `setBindings`, `associateTemplate`, `dissociateTemplate`, archiver/restaurer (`updateTemplate`, seul appel), publier, abandonner : tous à l'écran [V, `grep`] |
-| Événements des documents | `documents/service.ts:479-481` | `record(…)` n'écrit **aucun `changes`** ; les 10 événements de modèle ont `projectId` nul [V] |
+| Événements des documents | `documents/service.ts:659-661` | `record(…)` n'écrit **aucun `changes`** ; les 10 événements de modèle ont `projectId` nul [V] |
 | Heure des écritures | `workspace/session.ts:127-129, 136, 280` | Hors rejeu, `now()` relit l'horloge à chaque appel ; l'heure de l'opération (`at`) est relue après le gestionnaire ; `clockNow()` rend toujours l'horloge. Au rejeu, `now()` rend `at` [V, sonde H4] |
 | Méthodes non captées | `core/contracts/capture.ts:55` ; `recordings/index.ts:107` ; `api/dispatcher.ts:66-76, 201, 215, 245` | `sync.*`, `backup.*`, `workspace.*`… : méthodes du poste ; un paramètre chemin local rend la méthode non capturable (`:70`) ; `recordings.*` : déclarées non captées. La raison est posée à l'ouverture de l'opération (`:215`). **Un appel imbriqué non capturable rend ensuite toute l'opération non captée** (`:245`) [V] |
 | **Appel imbriqué** | `api/dispatcher.ts:203-206` ; `workspace/session.ts:264-270` ; `sync/service.ts:3757` | Un appel imbriqué **rejoint l'opération de l'appel parent** : une méthode locale (non captée) ne peut pas produire une opération captée par `app.call`. Une transaction n'est signalée à la capture que si elle écrit l'historique ou des lignes. Précédent de K pour une écriture d'arbitrage : `journalResolution` inscrit lui-même l'opération au journal [V] |
@@ -222,9 +237,9 @@ jointes) ; par T0r, T0n, T0m : UC-22 (clôture) en équipe ; par T5 : UC-08, UC-
 | Historique | `core/migrations.ts:131-144` ; `session.ts:353-372` | `events` ne porte pas l'identifiant de l'opération ; `events` est « reproduit » par le rejeu (`core/index.ts:29`), hors des empreintes (`concordance.ts:37-45`) [V] |
 | Portée des événements | `core/index.ts:56` ; `sync/scopes.ts:160` | `events` : portée projet par `project_id` ; une valeur nulle donne la portée espace [V] |
 | Rôles de projet | `core/phases.ts:195-215` ; `core/migrations.ts:286` ; `core/projects.ts:308-316` | `role_assignments` est une colonne de la table **`projects`** (objet du noyau, qui porte `updated_at`, `updated_by`, `rev`). `assignRole` y écrit `JSON.stringify` dans l'ordre d'insertion, sans toucher `updated_*` ni `rev`, et sort sur valeur égale (`:207`). L'événement `role_assigned` porte `changes: roles.<clé>` [V, tête `dfacd919` ; corrige la v7, qui la plaçait dans `project_phases`] |
-| Fiche du projet | `core/projects.ts:186-190, 282-283, 305, 308-316` ; `core/phases.ts:323, 351, 400-401, 411, 427-430` ; `core/project-migration.ts:67, 132, 207, 239` | `assertWritable` : `FORBIDDEN` « Ce projet est clôturé ou archivé » si le projet n'est pas actif (`:186-190`, appelé à `:283` par `update`). **Huit méthodes** écrivent la ligne `projects` avec `requireRev(project.rev, params.rev)` puis `rev = rev + 1`, `updated_at`, `updated_by` : `update`, `decide`, `close`, `reopen`, `archive`, `unarchive`, `migrate`, `revertMigration`. `requireRev` est joué à l'appel, au rejeu du point et au rejeu reçu. Le refus `CONFLICT` d'une `rev` périmée n'est classé en conflit par aucune règle (`conflictOfRefusal`, `authority.ts:1088-1107`, ne connaît que `projects.create`) [V, tête] |
+| Fiche du projet | `core/projects.ts:186-190, 282-283, 305, 308-316` ; `core/phases.ts:323, 351, 400-401, 411, 427-430` ; `core/project-migration.ts:67, 132, 207, 239` | `assertWritable` : `FORBIDDEN` « Ce projet est clôturé ou archivé » si le projet n'est pas actif (`:186-190`, appelé à `:283` par `update`). **Huit méthodes** écrivent la ligne `projects` avec `requireRev(project.rev, params.rev)` puis `rev = rev + 1`, `updated_at`, `updated_by` : `update`, `decide`, `close`, `reopen`, `archive`, `unarchive`, `migrate`, `revertMigration`. `requireRev` est joué à l'appel, au rejeu du point et au rejeu reçu. Le refus `CONFLICT` d'une `rev` périmée n'est classé en conflit par aucune règle (`conflictOfRefusal`, `authority.ts:1104-1123`, ne connaît que `projects.create`) [V, tête] |
 | Objets du noyau | `core/items.ts:195, 263, 329, 384, 404` | `create`, `update`, `transition`, `delete`, `restore` jouent `assertWritable` à chaque exécution, rejeu reçu compris [V] |
-| **Refus d'un module au point** | `authority.ts:739-774, 1088-1107` | Un refus du gestionnaire au rejeu du point donne un conflit seulement par `conflictOfRefusal` : `FORBIDDEN` → « droit retiré », quelle qu'en soit la cause (`:1102`) ; `IMMUTABLE` pour `items.*`, `CONFLICT` pour `projects.create` ; **aucun conflit** pour un refus `CONFLICT`, `IMMUTABLE`, `VALIDATION` ou `NOT_FOUND` d'un module [V] |
+| **Refus d'un module au point** | `authority.ts:739-774, 1104-1123` | Un refus du gestionnaire au rejeu du point donne un conflit seulement par `conflictOfRefusal` : `FORBIDDEN` → « droit retiré », quelle qu'en soit la cause (`:1118`) ; `IMMUTABLE` pour `items.*`, `CONFLICT` pour `projects.create` ; **aucun conflit** pour un refus `CONFLICT`, `IMMUTABLE`, `VALIDATION` ou `NOT_FOUND` d'un module [V] |
 | Refus reçu par le poste | `sync/service.ts:2825-2836` ; `:4157-4167` | L'opération passe `refused`, motif au journal ; conflit enregistré seulement s'il est fourni. L'écriture reste appliquée sur le poste. « Droit retiré » : choix « prendre acte » seul [V] |
 | **Rejeu reçu refusé** | `sync/service.ts:2971-2984, 3028, 3896-3906` | Consigné `failed`, compté (« N reçue(s) non appliquée(s) ici »). La liste du journal, qui nourrit l'avertissement « Écart avec le point », est **filtrée par compte** (B-17) : un échec d'une opération d'un autre compte n'est jamais montré au compte choisi [V, sonde pc2] |
 | Analyse C4 du point | `authority.ts:820-849`, `:729-736` | Seulement `items.*` et `proposals.create` [V]. Pour un objet sans écriture concurrente d'un autre nœud, `analyze` réécrit la révision de base à celle du point ; les paramètres réécrits sont gardés et distribués (`:736`). **Rien de tel pour la table `projects`** : aucune des huit écritures ni `phases.assignRole` n'y passe (§2.2) |
@@ -232,7 +247,7 @@ jointes) ; par T0r, T0n, T0m : UC-22 (clôture) en équipe ; par T5 : UC-08, UC-
 | Arbitrage d'un `transition-invalid` | `sync/index.ts:610-636` (MC18-K-3) | Opération renvoyée seule, sans écriture ni événement local [V] |
 | Réalignement d'un objet | `sync/index.ts:562-806` ; `sync/service.ts:3339-3355` | « Garder celle du point » : écritures locales non envoyées, objets du noyau seulement (`realignAsPoint` refuse toute autre méthode) [V] |
 | Envoi puis tirage | `sync/service.ts:2653` puis `:2911` | L'envoi précède le tirage. Une opération qui attend son contenu retient les suivantes (`:2721-2723`). Une opération trop grosse passe « locale » sans rien retenir (`:2725-2728`) [V] |
-| Retour d'une opération du poste | `sync/service.ts:2934` ; `authority.ts:1387` | Le point sert au poste ses propres opérations ; le poste les saute, sauf marque `at-return` [V] |
+| Retour d'une opération du poste | `sync/service.ts:2934` ; `authority.ts:1403` | Le point sert au poste ses propres opérations ; le poste les saute, sauf marque `at-return` [V] |
 | Hors de portée | `sync/realign.ts:851-866` ; `sync/service.ts:2587-2596, 2707-2711` | Une opération en attente d'un projet perdu passe `local` / `out-of-scope` ; elle n'est **jamais** renvoyée, même si l'accès revient [V] |
 | Échange du réalignement | `sync/realign.ts:1312-1346` | L'ancienne copie est mise de côté, puis **supprimée entière** après l'échange (`:1336`) [V] |
 | Réapplication après réalignement | `sync/service.ts:1819-1868` | Rejoue toutes les opérations en attente : nouveaux événements [V] |
@@ -240,31 +255,38 @@ jointes) ; par T0r, T0n, T0m : UC-22 (clôture) en équipe ; par T5 : UC-08, UC-
 | Tables propres au poste au réalignement | `sync/realign.ts:956-963` | Ligne d'un projet perdu (`project_id`) non reportée [V] |
 | Portée d'une ligne (fil) | `core/sync/protocol.ts:383-388` | `rowScopeSchema` : `workspace`, `project`, `account` seulement [V] |
 | Lecteurs de la sorte de portée | voir §2.9 | Admission par **toutes** les portées (`every`) ; **six** lecteurs n'échouent pas au typage si une sorte s'ajoute [V, sonde `grant`] |
-| Portée servie | `authority.ts:1379, 1706` ; `sync/service.ts:2303` | `{ accountId, projects }` : aucun droit hors projet [V] |
+| Portée servie | `authority.ts:1395, 1722` ; `sync/service.ts:2303` | `{ accountId, projects }` : aucun droit hors projet [V] |
 | Codes des contenus | `core/sync/protocol.ts:79-89` | `no_write_access` existe ; `no_read_access` n'existe pas [V] |
-| Lecture d'un contenu | `authority.ts:2206-2229` | Servi à un lecteur du projet s'il est au magasin pour ce projet, qu'une ligne le désigne ou non (`:2229`) [V] |
-| Dépôt | `authority.ts:2190` ; `access/service.ts:536` | `PUT` exige `accountWritesProject` [V] |
-| Refus au dépôt | `sync/contents.ts:104, 610-619, 640-642` | `401` et `403` lus comme « jeton refusé » [V] |
+| Lecture d'un contenu | `authority.ts:2221-2262` | Servi à un lecteur du projet s'il est au magasin pour ce projet, qu'une ligne le désigne ou non (`:2245`), ou à l'invité d'une réunion dont une pièce jointe le désigne (`:2229-2241`) ; `GET` et `HEAD` partagent ce code (`HEAD` : `:2255-2259`). Un contenu déposé avant le retrait de sa pièce reste servi au lecteur en retard, exprès (`sync/contents.ts:548-551`, L4.7b D1 ; essai `sync-fichiers-introuvables.test.ts:108`) [V] |
+| Dépôt | `authority.ts:2206` ; `access/service.ts:685-688` | `PUT` exige `accountWritesProject` : décision `items.create` sur `{ projectId }`, sans type, objet ni sujet ; une portée type ou objet ne couvre pas (`core/access/decision.ts:58-61`), une permission à règle est écartée (`:229-232`) [V] |
+| Refus au dépôt | `sync/contents.ts:104, 610-619, 640-642` ; `sync/service.ts:2714-2723, 3040` | `401` et `403` lus comme « jeton refusé » : `HEAD` suivants arrêtés, opération retenue avec les suivantes, bilan « jeton refusé … copies masquées » [V] |
+| Présence du contenu avant acceptation | `core/contracts/capture.ts:231-233` ; `meetings/service.ts:930-947` | Règle écrite : « `sync` garantit la présence du contenu au point avant d'y faire accepter l'opération » ; au rejeu, la pièce jointe est écrite même sans fichier (L4.7b) [V] |
 | Colonne `reason` | `sync/service.ts:569, 1320, 1972, 3137, 3518` | Écrasée par `old-node` ou `not-registered` [V] |
-| Relevé hors application | `documents/service.ts:1723-1770` ; `DocumentsTab.tsx:81-89` | Compare à la dernière version ; à chaque retour du focus [V] |
+| Relevé hors application | `documents/service.ts:1974-2024` ; `DocumentsTab.tsx:81-89` | Compare à la dernière version ; à chaque retour du focus [V] |
 | Résultats documentaires | `contracts/api/documents.ts:693-698, 714, 717, 719` | `generate` → `version: DocumentVersion` ; `syncExternal` → `version: number` [V] |
-| `applyDivergence` | `documents/service.ts:2193-2385` | Relit la version, vérifie les droits de lecture des objets désignés, puis écrit `projects.update` ou `items.update` par `runServiceOperation` (`:2354`, appels `:2363-2365` et `:2370-2371`), puis l'événement `documents.divergence_applied` (`:2376`) [V, tête] |
+| `applyDivergence` | `documents/service.ts:2447-2639` | Relit la version, vérifie les droits de lecture des objets désignés, puis écrit `projects.update` ou `items.update` par `runServiceOperation` (`:2354`, appels `:2363-2365` et `:2370-2371`), puis l'événement `documents.divergence_applied` (`:2376`) [V, tête] |
 | Lecture d'un modèle | `access/catalog.ts:272-273` ; `core/access/decision.ts:150-174, 238` | `getTemplate` en `anyScope` [V] |
 | Restauration comme copie | `backup/archive.ts:749-783` ; `sync/service.ts:566-570, 3893` | Opérations « ancien nœud », renvoyables après inscription [V] |
-| Invités | `meetings/guests.ts:25-43` ; `authority.ts:2222` | `guestsOf` reçoit l'identifiant de la version, pas du document [V] |
+| Invités | `meetings/guests.ts:25-43` ; `authority.ts:2238` | `guestsOf` reçoit l'identifiant de la version, pas du document [V] |
 | Bornes | `protocol.ts:76, 141, 171` ; `server.ts:273` ; `sync/service.ts:3999, 2725-2728` | 128 Mio ; ≤ 10 000 ; `entityId` ≤ 64 ; corps 8 Mo ; opération > 4 Mio jamais envoyée [V] |
-| Borne d'un document | `documents/package.ts:17, 42, 55` ; `documents/service.ts:308, 327, 1603-1609, 1653, 1745` ; `documents/readers.ts:54`, `odt.ts:123`, `rtf.ts:29`, `converter.ts:40`, `conversions.ts:170-172` ; `documents/one.ts:36`, `core/documents/one.ts:12` | `MAX_DOCUMENT_BYTES` = 50 Mio refuse l'import (`service.ts:1609`), la version et la copie de travail (`readWorkingCopy`, `:308`, lue en mémoire) **aussi en usage individuel**. Les lecteurs, le convertisseur et la publication de pièces `.vsd` / `.pub` (`conversions.ts:170-172`) la reprennent comme borne d'outil ; `textOf` attrape l'erreur d'un lecteur et rend un texte vide (`service.ts:1442-1452`). Un `.one` est borné à 16 Mio (`MAX_ONE_INPUT_BYTES`, `one.ts:36`, `service.ts:1603`) et **refusé sans texte vérifié** (`service.ts:1445, 1608`). Contraire à D-SD-5 [V, tête `dfacd919`] |
+| **Taille d'un document** (T2b intégrée, `27160be4`) | `documents/package.ts:23, 29, 35, 38` ; `documents/service.ts:360, 498-503` ; `documents/readers.ts:54-55`, `odt.ts:122-127`, `rtf.ts:29-30`, `converter.ts:40, 46`, `conversions.ts:185-187` | En usage individuel, aucune taille maximale d'un document : copie en flux (`copyToNewFile`, `service.ts:360`). `READ_TOOL_MAX_BYTES` (50 Mio, `package.ts:23`) n'est plus que la capacité des outils de lecture ; au-delà, le document est accepté sans texte ni aperçu (`capacityNote`, `service.ts:498-503` ; message `PREVIEW_TOO_LARGE`, `package.ts:38`) ; le paquet qui se décompresse démesurément reste refusé (`PACKAGE_EXPANDED_MAX_BYTES`, 200 Mio, `package.ts:29`) [V, tête] |
+| **`.one` de plus de 16 Mio** (T2c) | `documents/one.ts:34-44` ; `documents/index.ts:131, 145, 167` ; `documents/service.ts:517-541, 1630, 1652, 1800-1813, 2107-2140` ; `core/documents/one.ts:12` ; essai `tests/integration/documents-sans-borne.test.ts:480-511` | Le lecteur confiné reçoit les octets par l'entrée standard, bornés à 16 Mio (`MAX_ONE_INPUT_BYTES`). Au-delà, l'import et la nouvelle version sont refusés à la capture (`snapshotOne`, `one.ts:36`, appelé par `index.ts:131, 145`), le relevé d'une copie de travail aussi (`readOneCopy`, `service.ts:517-541`), et un appel direct du service avec des octets préparés (`service.ts:1803-1809`) ; l'aperçu passe par la même capture (`index.ts:167`). Message qui dit la cause ; aucun document créé. Contraire à D-SD-14 A [V, tête] |
 | Bornes du transport | `core/sync/protocol.ts:68, 76` | `SHARED_CONTENT_MAX_BYTES` = 4 Mio (contenus partagés) ; `CONTENT_MAX_BYTES` = 128 Mio (fichiers gérés) [V, tête] |
 | Travail non accepté au réalignement | `sync/realign.ts:585-640` (T1b intégré), `:851-880`, `:927-946`, `:1336` | (1) `planContents` ne reporte pas le contenu d'une écriture non acceptée d'un projet perdu : `contentsDropped` et `contentsUnsentDropped`. (2) Le journal `sync_ops` est reporté ; les opérations en attente d'un projet perdu passent `local` / `out-of-scope` et ne sont pas réappliquées : **seul leur effet sur les tables répliquées disparaît** (objets, réunions, finance, rôles), la copie préparée reprenant l'état servi. (3) `sync_conflicts` et `sync_divergences` des projets perdus sont retirés (`conflictsDropped`, `divergencesDropped`) ; ceux d'un projet gardé sont reportés, **mais la valeur du poste qu'ils décrivent (écriture refusée, valeur « prise en acte ») est remplacée par l'état servi**. La copie d'origine est ensuite supprimée (`:1336`). D-SD-9 A écarte ces retraits sans choix de la personne [V, lecture, tête] |
-| Appelants de `assertWritable` et lectures du statut d'un projet | 48 relevés (§0), définition `core/projects.ts:186` | **Modules avec `replication`, méthodes captées** : noyau `core/items.ts:195, 263, 329, 384, 404` ; `core/phases.ts:191, 244, 324` ; `core/links.ts:127, 167` ; `core/proposals.ts:138, 421` ; `core/baselines.ts:58` ; `core/projects.ts:283` ; `meetings/service.ts:253, 511, 1111, 1132` ; `finance/service.ts:104`. **Modules avec `replication`, méthodes déclarées non captées** : `connectors/service.ts:729, 786` ; `connectors/mail-service.ts:158, 262` ; `providers/service.ts:664`. **Modules sans `replication`** (méthodes `undeclared`, jamais captées ni rejouées) : `imports/service.ts:592, 1061` ; `documents/service.ts:1247, 1505, 1627, 1971, 1976`. **Contrôles du statut dans une écriture captée** : `core/phases.ts:401` (`close`), `:428` (`setStatus`), `core/project-migration.ts:57` (`migrate`). **Lectures du statut hors écriture captée** : `core/phases.ts:147, 388, 391` (aperçus), `meetings/service.ts:478-479`, `connectors/service.ts:967, 1178`, `imports/service.ts:489, 860`, `documents/service.ts:1758, 1854, 1923, 2181`, et la définition `core/projects.ts:187` [V, `grep`, tête] |
-| Règle d'entité de `supersededEqualWrite` | `sync-server/authority.ts:944-960` | T6 intégré (quatrième tour) : refus d'une saisie égale dès qu'un autre nœud a écrit **quoi que ce soit** sur l'entité depuis la base (`index.rowsFor(w.entityId, op.baseSeq)`) ; ignore `items.*` et `proposals.*`. CA-14 non tenu (§2.17) [V, tête] |
+| Appelants de `assertWritable` et lectures du statut d'un projet | 48 relevés (§0), définition `core/projects.ts:186` | **Modules avec `replication`, méthodes captées** : noyau `core/items.ts:195, 263, 329, 384, 404` ; `core/phases.ts:191, 244, 324` ; `core/links.ts:127, 167` ; `core/proposals.ts:138, 421` ; `core/baselines.ts:58` ; `core/projects.ts:283` ; `meetings/service.ts:253, 511, 1111, 1132` ; `finance/service.ts:104`. **Modules avec `replication`, méthodes déclarées non captées** : `connectors/service.ts:750, 807` ; `connectors/mail-service.ts:158, 262` ; `providers/service.ts:664`. **Modules sans `replication`** (méthodes `undeclared`, jamais captées ni rejouées) : `imports/service.ts:592, 1061` ; `documents/service.ts:1427, 1697, 1842, 2225, 2230`. **Contrôles du statut dans une écriture captée** : `core/phases.ts:401` (`close`), `:428` (`setStatus`), `core/project-migration.ts:57` (`migrate`). **Lectures du statut hors écriture captée** : `core/phases.ts:147, 388, 391` (aperçus), `meetings/service.ts:478-479`, `connectors/service.ts:988, 1212`, `imports/service.ts:489, 860`, `documents/service.ts:2010, 2108, 2177, 2435`, et la définition `core/projects.ts:187` [V, `grep`, tête] |
+| Règle d'entité de `supersededEqualWrite` | `sync-server/authority.ts:951-963, 965-970, 2647-2653` ; `modules/types.ts:335-349, 361` | T6 intégré (quatrième tour) : refus d'une saisie égale dès qu'un autre nœud a écrit **quoi que ce soit** sur l'entité depuis la base (`index.rowsFor(w.entityId, op.baseSeq)`) ; ignore `items.*` et `proposals.*`. **T6b intégrée** (`d7bd07e2`) : `ReplicationDeclaration.writeForms`, forme **par genre d'entité** (`types.ts:349`, `WriteForm` `:361`) ; une écriture égale d'un genre déclaré `'P'` n'est jamais jugée par la règle d'entité (`authority.ts:954-955`) ; un genre déclaré sous deux formes n'en a aucune (`portFormKindsOf`, `:2647`). Aucune table réelle n'est déclarée. CA-14 tenu pour le mécanisme (§2.17) [V, tête ; essai `tests/integration/sync-forme-p-egale.test.ts:190-227`] |
+| **Changements de l'auteur au journal** (v12) | `sync/index.ts:120` ; `sync/service.ts:1211-1225, 1242-1257` ; `core/items.ts:169, 268, 273-277` ; `core/projects.ts:298-304` | `sync_ops.changes` garde, pour une opération qui vise une entité par `params.id` (ou une seule entité qui n'est pas un objet), les `{ key, before, after }` de l'événement écrit par la transaction ; `null` sinon. `items.update` et `projects.update` n'y mettent que les clés changées ; une clé calculée par formule y figure (`items.ts:268, 276`) mais n'est jamais dans les paramètres (`rejectComputed`, `:169`) [V, tête] |
+| **Écrans qui renvoient des valeurs inchangées** (v12) | `renderer/features/projects/ItemEditor.tsx:166-174` ; `renderer/features/projects/ProjectSheet.tsx:43-47` | `items.update` reçoit toujours `title: currentTitle` (seul `fields` est un écart, `:166-171`) ; `projects.update` reçoit toujours `name`, `code` et `description` (seul `fields` est un écart, `:43-46`) [V, tête] |
+| **Appel imbriqué d'une méthode non capturable** (v12) | `api/dispatcher.ts:200-203, 243-245` ; `app/backend-app.ts:164-168` ; `packs/service.ts:154` | La raison d'un appel est calculée à chaque appel (`:201`) ; un appel imbriqué qui a une raison rend toute l'opération non capturable, sauf `undeclared` sans écriture (`:245`). La politique de capture ne connaît que `declaredModules`, `uncaptured`, `external` (`backend-app.ts:164-168`). `packs.create` appelle `documents.getTemplate` en imbriqué ; `packs` n'a pas de `replication` aujourd'hui (méthodes `undeclared`) [V, tête] |
+| **Droits des méthodes du poste** (v12) | `core/access/catalog.ts:87, 538-542, 555-559, 638-640` ; `tests/unit/access.test.ts:80-108` | `sync.journal` et `sync.conflicts` sont `always`, motif « même après un retrait de droits » ; une méthode sans précision prend la règle par défaut : écriture, portée espace ; le nombre de méthodes `always` est plafonné à 61 par un essai qui exige un motif [V, tête] |
+| **Restauration comme copie et doublons** (v12) | `sync/service.ts:558-570, 1972, 3137, 2583-2601, 2804, 2931-2934` ; `sync-server/authority.ts:689-700` | Une copie restaurée passe ses opérations en attente « ancien nœud » ; le dossier d'origine a pu les envoyer. Le renvoi explicite les remet « à envoyer » (`:2599`) ; le point rend `duplicate` pour une opération déjà reçue, sans la rejouer, avec son issue d'origine (`original`) ; le poste lit `duplicate` d'origine `applied` comme acceptée (`:2804`) ; le retour d'une opération du poste est sauté, sauf marque `at-return` (`:2931-2934`) [V, tête] |
 | **Clés étrangères vers les modèles** | `documents/migrations.ts:59, 78` ; `db/sqlite.ts:62` ; `sync/reduced.ts:251-254` ; `sync/realign.ts:993-1003` ; `workspace/integrity.ts:15-16` | `document_details.template_id` et `document_versions.template_version_id` désignent les tables de modèles. `foreign_keys = ON` : une insertion qui désigne un modèle absent échoue. Une rupture refuse l'état réduit, refuse le réalignement (hors tables propres au poste) et rend l'espace `WORKSPACE_INVALID` à l'ouverture [V, tête] |
 | **Règle P31-6** | `core/sync/journal.ts:33-40` ; `sync/service.ts:1308-1316` | Une opération de plus d'une transaction reste `local / multi-transaction`, jamais envoyée. Une opération non captée est inscrite `local` avec sa raison, sauf `station` et `outside-call` (état final nul : ligne retirée) [V, tête] |
 | Paramètres des méthodes documentaires | `core/contracts/api/documents.ts:616-624, 626-635, 636, 649, 659, 662` | `importFile` et `importVersion` ont `sourcePath` (chemin local : non capturables). `generate`, `syncExternal`, `setArchived` et `applyDivergence` n'en ont pas : ils deviennent capturables dès que le module déclare une `replication` [V, tête] |
-| Événement de génération | `documents/service.ts:1575-1582` | Le résumé de `generated` nomme le modèle ; les événements d'un document sont de portée projet [V, tête] |
-| **Lignes figées du noyau et des réunions** (v11) | `core/migrations.ts:208-212, 221-235` ; `meetings/migrations.ts:85-93` ; `core/phases.ts:277-293, 336, 410` ; `core/baselines.ts:74-87` ; `meetings/service.ts:1340-1362` | `milestone_decisions` : « Une décision de jalon est un enregistrement officiel : ni modification ni suppression » (déclencheurs `no_update`, `no_delete`). `project_baselines` : `UNIQUE (project_id, number)`, `no_update`, `no_delete`. `meeting_minutes` : `UNIQUE (meeting_id, version)`, « compte rendu publié », ni modification ni suppression. `decide` et `close` insèrent la décision par `recordDecision` dans la transaction de l'appel ; `capture` calcule `MAX(number) + 1` et l'instantané (objets, jalons, budget) sur l'état local ; `publishMinutes` calcule `version = last + 1` et lit le brouillon local. Les seules suppressions sous déclencheur levé se font dans une **copie de préparation** (`realign.ts:1011-1017`, `station.ts:131-136`) [V, tête] |
+| Événement de génération | `documents/service.ts:1767-1774` | Le résumé de `generated` nomme le modèle ; les événements d'un document sont de portée projet [V, tête] |
+| **Lignes figées du noyau et des réunions** (v11) | `core/migrations.ts:208-212, 221-235` ; `meetings/migrations.ts:85-93` ; `core/phases.ts:277-293, 336, 410` ; `core/baselines.ts:74-87` ; `meetings/service.ts:1340-1362` | `milestone_decisions` : « Une décision de jalon est un enregistrement officiel : ni modification ni suppression » (déclencheurs `no_update`, `no_delete`). `project_baselines` : `UNIQUE (project_id, number)`, `no_update`, `no_delete`. `meeting_minutes` : `UNIQUE (meeting_id, version)`, « compte rendu publié », ni modification ni suppression. `decide` et `close` insèrent la décision par `recordDecision` dans la transaction de l'appel ; `capture` calcule `MAX(number) + 1` et l'instantané (objets, jalons, budget) sur l'état local ; `publishMinutes` calcule `version = last + 1` et lit le brouillon local ; une seconde version exige un motif (`meetings/service.ts:1349-1351`). Les seules suppressions sous déclencheur levé se font dans une **copie de préparation** (`realign.ts:1011-1017`, `station.ts:131-136`) [V, tête]. **Effets sondés par le relecteur de la v11** (annexe F, majeur 3 ; `chain({audit:true})` de `sync-capacites-equipe.test.ts`, tête `dfacd919`, fichiers inchangés depuis) : (1) A et B capturent chacun une référence hors ligne : `receivedFailed` = 0 aux trois synchronisations ; le point et A ont RA = 2, RB = 3, B a RB = 2, RA = 3 ; seule `project_baselines` diffère : le même numéro désigne deux références différentes, **en silence** (le rejeu reçu recalcule `MAX(number) + 1` sur le poste) ; (2) comptes rendus publiés en concurrence : la publication de B est refusée au point (VALIDATION « Indiquez le motif de la correction ») ; celle de A échoue sur B pour la même raison, après le CONFLICT du brouillon ; 2 `receivedFailed` ; B garde « v1 Lou : Texte de B », l'équipe « v1 Camille : Texte de A » [V du relecteur] |
 | **Prérequis d'un jalon** (v11) | `core/contracts/entities.ts:301-307` | `CheckResult.failing: { id, ref, title }[]` : titres d'objets existants du projet [V, tête] |
-| **Réapplication après réalignement** (v11) | `sync/service.ts:1819-1868` ; `sync/realign.ts:851-880` ; `:2583-2601` | `reapplyAfterRealign` ne prend que `state = 'pending'` (`:1822`). Une écriture `local` (`too-large`, `multi-transaction`, `declared`, `undeclared`, `local-path`…), `interrupted` ou `refused` n'est ni réappliquée ni gardée : le report la compte seulement (`unreappliedCreations`, `realign.ts:866-871`). Une écriture renvoyable (`old-node`, `not-registered`) d'un projet gardé n'est pas réappliquée ; son renvoi explicite la remet `pending` avec `reason = NULL` (`service.ts:2598`), et son retour est sauté (`:2933-2934`, seule la marque `at-return` l'applique) : son effet manque durablement sur son poste d'origine [V, lecture ; non sondé] |
+| **Réapplication après réalignement** (v11) | `sync/service.ts:1819-1868` ; `sync/realign.ts:851-880` ; `:2583-2601` | `reapplyAfterRealign` ne prend que `state = 'pending'` (`:1822`). Une écriture `local` (`too-large`, `multi-transaction`, `declared`, `undeclared`, `local-path`…), `interrupted` ou `refused` n'est ni réappliquée ni gardée : le report la compte seulement (`unreappliedCreations`, `realign.ts:866-871`). Une écriture renvoyable (`old-node`, `not-registered`) d'un projet gardé n'est pas réappliquée ; son renvoi explicite la remet `pending` avec `reason = NULL` (`service.ts:2599`), et son retour est sauté (`:2933-2934`, seule la marque `at-return` l'applique) : son effet manque durablement sur son poste d'origine [V, lecture ; non sondé] |
 | **Signalement d'une transaction à la capture** (v11) | `workspace/session.ts:258-270` ; `api/dispatcher.ts:66-76` | Une transaction est signalée dès qu'elle écrit l'historique **ou** change une ligne, table propre au poste comprise. Ordre des raisons : `secret`, `binary`, `station`, `local-path`, `declared`, `external`, `undeclared` [V, tête] |
 | **Borne de l'état servi** (v11) | `sync-server/server.ts:107, 277` ; `sync/index.ts:333, 479` ; `sync/service.ts:1514, 4004` ; `authority.ts:552-560` ; `backup/archive.ts:203-235` ; `core/backup/format.ts:130-132` | L'état initial et l'état réduit servis sont des sauvegardes de l'espace du point (`backup.create`), bornées à 1 Gio au point et à la réception (`sync.join`, `snapshot?reduced=1`). Une sauvegarde contient tout `files/` sauf les sauvegardes automatiques [V, tête] |
 
@@ -288,11 +310,21 @@ message du commit ; I-1 A le garde) [V, lecture du code à la tête et du messag
   conflit une saisie égale concurrente, ce que le propriétaire a gardé (I-5 A : « une saisie égale à la valeur du point,
   concurrente d'une autre écriture de la même capacité, est refusée sans conflit à arbitrer ») ; I-4 A : la ressaisie
   identique par l'API en mode individuel qui change l'heure et l'auteur est une limite acceptée ;
-- **contexte figé** (`pinnedParams`, `authority.ts:968`) : le point ajoute à l'opération distribuée les valeurs qu'il a
+- **contexte figé** (`pinnedParams`, `authority.ts:984`) : le point ajoute à l'opération distribuée les valeurs qu'il a
   relues (unité et période d'une capacité) ; un poste qui reçoit les reprend sans relire son état (R-ECR-7a appliquée
   par T6 à ses deux méthodes) ; seule `finance.setCapacity` est figée aujourd'hui ;
 - la règle d'entité de `supersededEqualWrite` (§1.2) est celle que la v7 jugeait incompatible avec la forme P (CA-14) ;
 - défauts voisins figés en `it.fails` (réunions, références de base, rôles de projet : RV1, A6) : repris par T6r, T0m.
+
+**État de T6b et de T2b, intégrées le 2026-10-19** [V, `git show --stat`, lecture du code] :
+- **T6b** (`d7bd07e2`) : `types.ts` (+26 lignes), `authority.ts` (+32, −2), essai `sync-forme-p-egale.test.ts` ; forme
+  déclarée **par genre d'entité** (`writeForms`), et non par module comme la v11 l'écrivait (mineur 6 de sa relecture) ;
+  aucun genre réel déclaré ; le port au retour reste à construire (T0p) avant toute déclaration `'P'` réelle
+  (commentaire de `types.ts:346-347`) ;
+- **T2b** (`27160be4`) : `documents/{service,package,readers,odt,rtf,converter,conversions}.ts`, essais
+  `documents-sans-borne.test.ts` (nouveau), `documents-releve-projet.test.ts`, `formats-publisher.test.ts`,
+  `docs/STATUS.md`, `docs/guide/08-documents-modeles.md` ; message du commit : « 22 essais rouges à la tête puis verts
+  (mémoire mesurée à +2 Mio pour 129 Mio) […] Un .one de plus de 16 Mio reste refusé avec sa cause (D-SD-14 à venir) ».
 
 ### 1.3 Essais et sondes exécutés pour la v7
 
@@ -347,13 +379,13 @@ Tête `dfacd919` [V] :
   projet répliquée (`connectors/index.ts:38-42`) dont les méthodes sont aujourd'hui `uncapturedMethods`.
 - **Sonde de typage de la sorte `grant`** (copie détachée de la tête sous le dossier de travail de la session, `git
   archive HEAD`, `grant` ajoutée à `rowScopeSchema`, `tsc -p tsconfig.node.json --noEmit`, 5 s) : **4 lignes** en erreur
-  (`sync/service.ts:2327` ; `authority.ts:1333, 1485, 1647`), comme à la v6. Les six lecteurs muets sont à la tête :
-  `authority.ts:1419, 1505, 2707-2709` ; `sync/service.ts:2161-2162` ; `realign.ts:275-283` ; `access/service.ts:441`.
-  `authority.ts:2074` (relevé par la relecture) n'est pas un lecteur de `RowScope` : il lit des copies partielles
+  (`sync/service.ts:2327` ; `authority.ts:1349, 1501, 1663`), comme à la v6. Les six lecteurs muets sont à la tête :
+  `authority.ts:1435, 1521, 2737-2739` ; `sync/service.ts:2161-2162` ; `realign.ts:275-283` ; `access/service.ts:590`.
+  `authority.ts:2090` (relevé par la relecture) n'est pas un lecteur de `RowScope` : il lit des copies partielles
   (`c.kind` désigne `project`, `item`, `withdraw`). Le compte « 4 + 6 = 10 » est donc **refait et inchangé**.
 - **Cartes de lignes** : voir §0 ; chaque ligne reportée a été contrôlée sur son texte.
 - **Chemin d'un modèle `local`** : `stationTables` / `stationFileDirs` / `stationEventKinds` ne quittent jamais le poste
-  (`modules/types.ts:271-326` ; retrait à l'état initial du point, `authority.ts:2473-2481`, et à `sync.join`,
+  (`modules/types.ts:271-326` ; retrait à l'état initial du point, `authority.ts:2489-2497`, et à `sync.join`,
   `sync/index.ts:522`) ; les tables propres au poste sans `project_id` sont reportées au réalignement
   (`realign.ts:956-963`) ; un appel imbriqué d'une méthode déclarée non captée rend toute l'opération non captée
   (`api/dispatcher.ts:245`). Précédent : le module `recordings` (`recordings/index.ts:72-108`).
@@ -365,7 +397,7 @@ Non rejoué : aucun essai de la fiche (aucun code n'existe).
 
 Tête `dfacd919`, lecture et `grep`, sans essai exécuté [V] :
 - les huit écritures de la ligne `projects`, leur `requireRev` et leur `rev + 1` (§0) ; `analyze` et le chemin des
-  paramètres réécrits au point (`authority.ts:729-736, 820-849`) ; `pinnedParams` (`:968-986`) ;
+  paramètres réécrits au point (`authority.ts:729-736, 820-849`) ; `pinnedParams` (`:984-1002`) ;
 - les 48 relevés de l'inventaire et l'absence de `replication` de `imports` et `documents` ;
 - les clés étrangères des documents vers les modèles et leurs trois contrôles ;
 - `finalState` et `journalCallEnd` (P31-6) ; les schémas des méthodes documentaires ;
@@ -402,18 +434,97 @@ Tête `dfacd919`, lecture, `grep`, `sed` et `git blame`, sans essai exécuté ni
   dès le moment A fait »), de `connecteurs-familles` v10 (CF-E1a, CF-E0, CF-C) et d'`assistants-projet-admin` v6
   (aucune) ; demande O-4 (c) et (d) d'`assistants-projet-admin` (l. 1237-1244).
 
+### 1.3 sexies Ce que la v12 a vérifié
+
+Tête `4a291a08`, lecture, `grep`, `sed`, `git log`, `git show --stat`, `git diff dfacd919 4a291a08`, sans essai exécuté ni
+arbre créé [V] :
+- les commits intégrés depuis la v11 et leurs fichiers (en-tête) ; le registre (l. 438-468) et `CONTRACTS.md` (deux lignes
+  du 2026-10-19) ;
+- la remise des numéros de ligne des sept fichiers changés (en-tête, « Références de lignes ») ; les 48 relevés de
+  l'inventaire, recomptés ;
+- majeur 1 : `ItemEditor.tsx:166-174`, `ProjectSheet.tsx:43-47`, `items.update` (`core/items.ts:250-305`),
+  `projects.update` (`core/projects.ts:272-321`), `sync_ops.changes` (`sync/index.ts:120`, `sync/service.ts:1211-1257`) ;
+- majeur 2 : `ensureCopy` (`sync/service.ts:558-570`), `retireOtherNodes` (`:3136-3138`), inscription (`:1972`),
+  `reapplyAfterRealign` (`:1819-1867`), renvoi explicite (`:2583-2601`), lecture des résultats d'envoi (`:2804`),
+  tirage (`:2931-2934`), idempotence du point (`authority.ts:689-700`) ;
+- majeur 3 : `baselines.capture` (`core/baselines.ts:55-101`), `publishMinutes` (`meetings/service.ts:1340-1362`) ; texte des
+  questions D-SD-14 à D-SD-16 (`DECISIONS_A_PRENDRE.md:774-803`) ; décisions du 19 octobre (`DECISIONS.md:148-169`) ;
+- majeur 4 : `uncapturedReason` (`api/dispatcher.ts:65-76`), appel imbriqué (`:200-203, 243-245`), politique de capture
+  (`backend-app.ts:164-168`), `finalState` (`core/sync/journal.ts:33-40`), `STATION_METHOD_PATTERNS`
+  (`core/contracts/capture.ts:55`), `packs/service.ts:150-158`, absence de `replication` dans `packs/index.ts` ;
+- mineurs : `catalog.ts:87, 538-560, 638-640`, `access.test.ts:80-108` ; `writeForms` (`types.ts:335-361`,
+  `authority.ts:951-970, 2641-2653`) ; déclaration de `connectors` (`connectors/index.ts:33-37`) et appels périodiques des
+  écrans des connecteurs (`grep setInterval` dans `renderer/features/connectors` : aucun ; `connectors/mail-wire.ts:261`
+  est la surveillance d'un échange en cours, non un relevé) ;
+- T2c : `documents/one.ts:34-44`, `documents/index.ts:128-172`, `documents/service.ts:517-541, 1620-1640, 1796-1825, 2192-2214`
+  (recherche par titre, `:2199`) ;
+- T3a : `authority.ts:2200-2245` (dépôt et lecture d'un contenu), `access/service.ts:680-688`.
+
+Relu en plus le 2026-10-19 au soir, à la même tête (reprise de la révision après un redémarrage de la session) [V] :
+- chaque `fichier:ligne` de l'en-tête, du §1.2 à T1c, T2c et T3a, et des réponses de la section finale, relu par `sed -n`
+  (aucun écart trouvé ; seul ajout : `sync/service.ts:2933-2934` pour le tirage, la règle « connue » étant à `:2934`) ;
+- les 31 appels de `assertWritable(` (`grep -rn` dans `src/backend/modules`, hors définition) ;
+- les 24 branches non intégrées : aucun ajout de `recovery-fields`, `sync_recovery`, `stationMethods`, `effect_absent`,
+  `recoveryList`, `accountWritesInProject`, `core_pending_writes` (`git diff HEAD...<branche> -- src`) ;
+- `git worktree list` et l'état de chaque arbre : trois reprises documentaires alors en cours (intégrées depuis,
+  §1.3 septies) ;
+- `reapplyAfterRealign` ne lit que les opérations `pending` (`sync/service.ts:1822`) : une écriture `old-node` n'est pas
+  rejouée par la tête au réalignement ; elle reste `local`, et après un renvoi explicite (`:2583-2601`) le tirage la
+  saute comme « connue » (`:2934`) : son effet n'arrive jamais sur la copie (cas (16f) et (16h) de T1c, rouges à la tête) ;
+- dernière migration de `sync` : `sync.0015_received_account` (`sync/index.ts:290`) ; une migration intégrée est figée
+  dans `tests/unit/migrations-frozen.test.ts` (liste `INTEGRATED`, l. 126) : T1c y ajoute la sienne à l'intégration ;
+- les listes de tranches prêtes des trois fiches voisines, dans leur révision du 2026-10-19 (alors hors dépôt) :
+  `uc08-visibilite` E2 et ACC-1a ; `connecteurs-familles` CF0 et CF-E1b ; `assistants-projet-admin` T0 (état à jour au
+  §3.3) ;
+- les décisions des 18 et 19 octobre : chaque texte cité aux §4.1 et §4.2 comparé à `DECISIONS.md` l. 98-169 par un
+  script (égalité de chaîne) : toutes présentes mot pour mot.
+
+### 1.3 septies Ce que la v13 a vérifié
+
+Tête `fcb702ee` (première lecture à `337d1507`, registre alors non commité, identique sur ces lignes), lecture, `grep`,
+`sed -n`, `git log`, `git show --stat`, `git diff`, sans essai exécuté ni arbre créé [V] :
+- `git diff --stat 4a291a08 HEAD -- src` : vide ; registre `583f3d9c`, l. 463-492 ;
+  `git worktree list` et `git status --short` de chaque arbre ; `git branch -a --no-merged HEAD` : mêmes 24 branches ;
+- défaut majeur (T3a) : `authority.ts:2193-2262` (`PUT`, `GET`, `HEAD` d'un contenu), `access/service.ts:676-705`,
+  `core/access/decision.ts:36-62, 162-185, 220-245` (`intersectScope`, `scopeCovers`, `grantsFor`, boucle des règles),
+  `sync/contents.ts:60-97, 104, 540-656`, `sync/service.ts:428, 2655-2723, 3025-3050`,
+  `sync-server/server.ts:307-346` (codes du jeton refusé : `forbidden`, `token_refused`, `token_expired`,
+  `account_disabled`), `core/contracts/capture.ts:226-252` (règle de présence, `FILE_REF_PARAM` `:234`, `fileRefsOf`),
+  `core/access/catalog.ts:253` (`meetings.addAttachment`, cible `item('meetingId')`), `meetings/index.ts:80-82`
+  (`managedFiles`), `meetings/service.ts:925-947` ; présence de `sync-fichiers-introuvables.test.ts` (T1 à `:108`),
+  `meetings-attachments.test.ts`, `meetings-attachments-indisponibles.test.ts` ;
+- mineurs de T1c : `core/phases.ts:195-213`, `core/items.ts:258-280`, `core/projects.ts:286-306`,
+  `api/dispatcher.ts:60-76`, `core/contracts/capture.ts:63, 117-121` (`LOCAL_PATH_PARAM`), `sync/service.ts:1340-1368,
+  2804-2823, 2925-2984` ;
+- T2c : `documents/index.ts:128-172`, `documents/one.ts:34-44`, `documents/service.ts:515-520, 1795-1813, 1630` ;
+- T12 : `docs/conception/COEDITION_LICENCES.md` (206 lignes ; §0, §4 à §8) ;
+- fiches voisines approuvées (`docs/conception/propositions-2026-10-17/assistants-projet-admin.md` v8, T0 l. 714-735 ;
+  `connecteurs-familles.md` v12, CF0 et CF-E1b, l. 1655, 2388, 2421-2422) ; copie hors dépôt d'`uc08-visibilite` v13
+  (non approuvée ; §3.1 à §3.3, l. 1188-1260) ;
+- les décisions des 18 et 19 octobre citées aux §4.1 et §4.2, comparées de nouveau à `DECISIONS.md` l. 91-169 par un
+  script (égalité de chaîne).
+
 ### 1.4 Branches et arbres non intégrés (procédure P-8)
 
-- `git branch -a --no-merged HEAD`, relancé à la tête `dfacd919` : 24 branches (limite : pas de `git fetch`). Recherche
-  dans leurs différences avec la tête (`git diff HEAD...<branche> -- src`) de quatorze jetons de cette fiche
-  (`refusedWrite`, `refused-write`, `pinParams`, `designate`, `onOwnReturn`, `capturing()`, `rowScopeAdmits`,
-  `stationFiles`, `recoverable`, `sync_recovery`, `resendOversize`, `presence-v1`, `contents-resume`, `grant`) : **aucun**.
+- `git branch -a --no-merged HEAD`, relancé à la tête `fcb702ee` (v13) : les mêmes 24 branches qu'à `4a291a08` (limite : pas
+  de `git fetch`) ; jetons nouveaux de la v13 (`accountWritesInProject`, `filesDenied`) : aucun. Recherche
+  dans leurs différences avec la tête (`git diff HEAD...<branche> -- src`) des jetons `recovery-fields`, `sync_recovery`,
+  `stationMethods`, `effect_absent`, `writeForms`, `core_pending_writes`, `appliedOnReturn`, `onOwnReturn`,
+  `designatingMethods` : **aucun** (v12) ; la v11 avait cherché quatorze autres jetons (`refusedWrite`, `refused-write`,
+  `pinParams`, `designate`, `capturing()`, `rowScopeAdmits`, `stationFiles`, `recoverable`, `resendOversize`,
+  `presence-v1`, `contents-resume`, `grant`…) : aucun. `origin/main` porte deux commits que la tête n'a pas : deux flux
+  de recette Windows (`.github/workflows/qualification-*.yml`), sans fichier de `src`.
   Les branches `coord-csvtail`, `coord-k17`, `mc-essai-88`, `-89`, `-90`, `mc17-essai`, `mc22-essai`, `mc28-essai` sont
   d'anciens essais d'intégration à base ancienne : elles touchent `sync/index.ts`, `sync/service.ts`, `authority.ts`,
   `access/service.ts`, `core/proposals.ts`, `connectors/*`, `documents/{index,readers}.ts` sans porter de fonction de
   cette fiche. Les autres ne touchent aucun fichier visé.
-- Arbres de travail : ceux de T6, T1b, `fuites-preparation-divergences` et `fuites-message-fournisseur` sont intégrés.
-  `fuites-historique-listes` est en cours (`access/service.ts`).
+- Arbres de travail : ceux de T6, T1b, `fuites-preparation-divergences`, `fuites-message-fournisseur`,
+  `fuites-historique-listes` (`e7c7ed4d`) et des neuf tranches lancées le 2026-10-19 sont intégrés. Les arbres
+  `.claude/worktrees/wf_479d42bf-e3f-1` à `-3` portent encore, non commités, les fichiers des trois reprises documentaires
+  **intégrées depuis** (`f0a70fff`, `989041f2`, `da565878`) ; `/dev/shm/cfC-rev-15254` et `/dev/shm/vg-head` sont des
+  arbres détachés de relecture [V, `git worktree list`, `git status --short`]. Aucun ne touche `src/`. `cf-CF0` et
+  `cf-E1b` sont en construction dans `.claude/worktrees/wf_36d785df-315-1` et `-315-2` (fichiers à l'en-tête), relus par
+  l'arbre détaché `/dev/shm/rel-cf-E1b/tree`.
 - **Lecture unique de la procédure P-8 retenue par la fiche** (mineur 5 de la relecture de la v10). Textes [V] :
   - légende du registre (l. 47-48) : un chevauchement « `accepté` (partage légitime ou dette consignée : **ne bloque
     pas**, toute extension est un nouveau constat) » ;
@@ -431,17 +542,17 @@ Tête `dfacd919`, lecture, `grep`, `sed` et `git blame`, sans essai exécuté ni
   2. une ligne de chantier ou de fonction ouverte **avant** le 2026-10-14 (CH-40, CH-49, CH-79 à CH-87,
      `TECH.integrite-audit`, M, O, K) est suspendue : ce n'est pas un « chantier en cours » au sens du critère des
      tranches prêtes ; son responsable historique reste cité ;
-  3. un « chantier en cours » est un chantier lancé par la coordination depuis la reprise et non intégré. À la tête :
-     **`fuites-historique-listes`** seul (`access/service.ts` et ses essais) ;
+  3. un « chantier en cours » est un chantier lancé par la coordination depuis la reprise et non intégré. À la tête
+     `fcb702ee` (registre `583f3d9c`) : **`cf-CF0` et `cf-E1b`** (fiche `connecteurs-familles`),
+     dont les fichiers comptent dans la disjonction ; aucun de cette fiche ; `sd-T12`, `uc08-T8` et `cf-C` sont intégrés ;
   4. toute tranche, prête ou non, n'est lancée qu'après le moment A de la procédure : la coordination inscrit ses
      fichiers au registre. Ce n'est pas une décision ouverte ; c'est la même règle que la mention « prête dès le moment A
      fait » de la fiche `uc08-visibilite` v11 (C-3) ;
   5. si le propriétaire relance un chantier suspendu, la coordination refait P-8 pour toute tranche qui touche ses
      fichiers.
-  Conséquences : les motifs « CH-40 », « `TECH.integrite-audit` », « CH-79 à CH-87 » ne bloquent plus T0, T0r, T0n, T6r,
-  T2b ni T8 ; seuls restent l'ordre entre tranches, `fuites-historique-listes` et les décisions ouvertes (§3.3). La v10
-  bloquait sur CH-40 (« accepté ») et sur `TECH.integrite-audit`, mais ne citait ni CH-79 à CH-87 ni la reprise : elle
-  appliquait le registre dans deux sens.
+  Conséquences : les motifs « CH-40 », « `TECH.integrite-audit` », « CH-79 à CH-87 » ne bloquent ni T0, T0r, T0n, T6r,
+  T2c, T3a ni T8 ; seul reste l'ordre entre tranches (§3.3). La v10 bloquait sur CH-40 (« accepté ») et sur
+  `TECH.integrite-audit`, mais ne citait ni CH-79 à CH-87 ni la reprise : elle appliquait le registre dans deux sens.
 - **CH-40** (registre, l. 489, « accepté ») confie à R, pour la vague 7, `finance/service.ts`, `portfolio/service.ts`,
   `core/phases.ts`, `core/history.ts`, `core/baselines.ts` et `imports/service.ts`. Il ne bloque pas (point 1). Il dit
   aussi que R « ne change **aucune** déclaration de capture ni de réplication » : c'est déjà le partage de la fiche
@@ -468,13 +579,18 @@ Tête `dfacd919`, lecture, `grep`, `sed` et `git blame`, sans essai exécuté ni
 
 | Chantier | Périmètre au registre [V] | Conséquence pour cette fiche |
 |---|---|---|
-| T6 (intégré, `5b755ca9`) | `finance/index.ts`, `portfolio/index.ts`, `sync/{service,index}.ts`, `sync-server/authority.ts`, `core/sync/conflicts.ts`, `ConflictsSection.tsx`, `setCapacity`, écrans de charge | Détection des écritures concurrentes : la fiche en dépend. **CA-14 non tenu** : tranche T6b. Défauts figés en `it.fails` (`tests/integration/sync-capacites-equipe.test.ts:934-1027`) : RV1 et A6 → T6r ; A2 et A3 (réunions) → T0m ; A5 (`baselines.capture`) → T0n |
+| T6 (intégré, `5b755ca9`) | `finance/index.ts`, `portfolio/index.ts`, `sync/{service,index}.ts`, `sync-server/authority.ts`, `core/sync/conflicts.ts`, `ConflictsSection.tsx`, `setCapacity`, écrans de charge | Détection des écritures concurrentes : la fiche en dépend. CA-14 : tenu par T6b (intégrée). Défauts figés en `it.fails` (`tests/integration/sync-capacites-equipe.test.ts:934-1027`) : RV1 et A6 → T6r ; A2 et A3 (réunions) → T0m ; A5 (`baselines.capture`) → T0n |
+| T6b (intégrée, `d7bd07e2`) | `types.ts`, `authority.ts`, essai `sync-forme-p-egale` | `writeForms` par genre d'entité ; T0n, T3 et T4 déclarent leurs genres `'P'` (`project`, `document`, `document_template`) **après** T0p |
+| T2b (intégrée, `27160be4`) | `documents/{service,package,readers,odt,rtf,converter,conversions}.ts`, essais `documents*` | Aucune taille maximale en usage individuel ; `.one` de plus de 16 Mio : T2c (D-SD-14 A) |
 | T1b (intégré, `90850a5c`) | `sync/realign.ts`, `sync/station.ts`, essais | Retire les contenus du travail non envoyé : **corrigé par T1c** (D-SD-9 A). T2, T3 et T4 attendent T1c |
 | `fuites-preparation-divergences`, `fuites-message-fournisseur`, CS-1 | intégrés | Plus de blocage sur `documents/service.ts` ni sur `sync/service.ts` du fait de CS-1 |
-| `fuites-historique-listes` (en cours) | `access/service.ts` | T3a, T4 et T5 attendent son intégration |
-| `uc08-visibilite`, `connecteurs`, `assistants` (fiches parallèles) | `access/**`, `meetings/**`, `connectors/**`, `providers/**` | T0m (réunions), T5 (lecteurs partiels, accès des personnes désignées) et T13 (famille de connecteurs) se coordonnent avec elles (P-8). **D-UC08-3 (boutons absents) est la tranche T2b de `uc08-visibilite`** : cette fiche n'ajoute aucun contenu pour elle (CTRL-5) ; `DocumentView.tsx` et `TemplateView.tsx` sont des fichiers communs, ordre à fixer en P-8 |
+| `fuites-historique-listes` (intégré, `e7c7ed4d`) | `access/service.ts` | Plus de blocage de T3a, T4 ni T5 sur ce fichier |
+| `sd-T12`, `uc08-T8`, `cf-C` (intégrés : `f0a70fff`, `989041f2`, `da565878`) | `docs/conception/COEDITION_LICENCES.md` ; `docs/guide/etats.md`, `docs/guide/03-methodes-studio.md`, `tests/unit/guide-limites-uc08.test.ts` ; `docs/conception/CONNECTEURS_PRIORITES.md` | T12 intégrée : T13 attend les vérifications du §6 de sa note ; question Q-SD-17 préparée (§4.4). Aucun de ces fichiers n'est touché par T1c, T2c ou T3a |
+| `cf-CF0`, `cf-E1b` (**en cours**, registre `583f3d9c`, l. 470-486 ; arbres `wf_36d785df-315-1`, `-2`) | CF0 : `contracts/api/connectors.ts`, `connectors/{usable,service,migrations}.ts`, `core/connectors/catalog*`, écrans des connecteurs, `ProvidersPage.tsx`, essais, entrée de `migrations-frozen.test.ts` ; CF-E1b : `connectors/access.ts`, `connectors/index.ts`, deux essais | Aucun fichier commun avec T2c, T3a, T1c, sauf l'entrée de `migrations-frozen.test.ts` (CF0 et T1c : une intégration à la fois) ; couplage d'essais T1c / CF-E1b écrit au registre (« la seconde intégrée rejoue les essais de réalignement de l'autre ») ; CF0 n'ajoute aucune méthode (fiche `connecteurs` l. 1655), donc rien à classer dans `recovery-fields.ts` |
+| `uc08-T0`, `uc08-T1e`, `cf-E1a`, `cf-E0` (intégrés) | écrans des projets et des connecteurs, `sync/copies.ts`, `connectors/{service,spreadsheet,policy}.ts`, `contracts/api/connectors.ts` | Aucun fichier d'une tranche prête de cette fiche (§3.3) ; T1c ne touche pas `sync/copies.ts` |
+| `uc08-visibilite` (v13, en relecture, hors dépôt), `connecteurs-familles` v12 et `assistants-projet-admin` v8 (approuvées, `337d1507`) | `access/**`, `meetings/**`, `connectors/**`, `providers/**`, écrans | T0m (réunions), T5 (lecteurs partiels, accès des personnes désignées), T1d (D-AP-1, D-AP-2) et T13 (famille de connecteurs) se coordonnent avec elles (P-8). **D-UC08-3 (boutons absents) est une tranche de `uc08-visibilite`** : cette fiche n'ajoute aucun contenu pour elle (CTRL-5) ; `DocumentView.tsx` et `TemplateView.tsx` sont des fichiers communs, ordre à fixer en P-8. Tranches prêtes ou en file qui touchent un fichier de T1c ou de T3a : `ap-T0` (`catalog.ts`, avec T1c), FRR d'`uc08` (`access/service.ts`, après T3a), ACC-1b d'`uc08` (`catalog.ts`, après T1c et `ap-T0`) ; ordre au §3.3. **Règle écrite pour `uc08`** : la tranche qui ouvre une écriture hors des rôles (D-UC08-ACC, mode « lecture et modification ») l'ajoute à `accountWritesInProject` (§2.10) |
 | `TECH.integrite-audit` (DATA, « en développement », 2026-10-12) | `workspace/session.ts`, `core/items.ts` (registre l. 294) | Suspendue par la reprise du 2026-10-14 (§1.4) : aucun blocage ; responsable historique cité |
-| CH-79 à CH-87 (« actif », 2026-10-11) | `documents/converter.ts` (CH-79), `sync/**`, `dispatcher.ts`, `session.ts`, `call-context.ts` (CH-80), `core/contracts/api/**` (CH-81), `sync-server/**` (CH-82), `types.ts`, `backend-app.ts`, `capture.ts`, `catalog.ts` (CH-87) | Suspendus par la reprise (§1.4) : aucun blocage ; P-8 refaite si l'un est relancé |
+| CH-79 à CH-87 (« actif » jusqu'au 2026-10-19 ; « intégré » depuis le registre `583f3d9c`) | `documents/converter.ts` (CH-79), `sync/**`, `dispatcher.ts`, `session.ts`, `call-context.ts` (CH-80), `core/contracts/api/**` (CH-81), `sync-server/**` (CH-82), `types.ts`, `backend-app.ts`, `capture.ts`, `catalog.ts` (CH-87) | Aucun blocage, dans les deux états du registre (§1.4) |
 | `connecteurs` (CF-E0, CF-E1a, CF-E1b, CF8) | `connectors/**` (chantier M) | Les écritures de connecteurs seront captées par CF8 (D-CF-6 B) : CF8 passe les appels `pending-capture` de l'inventaire de T0n à `handled` (§2.2) |
 
 ### 1.6 Ce qui manque face à l'exigence
@@ -498,8 +614,8 @@ Tête `dfacd919`, lecture, `grep`, `sed` et `git blame`, sans essai exécuté ni
 14. **Travail non accepté jamais retiré sans le choix de la personne** : dossier de récupération propre au poste
     (D-SD-9 A), y compris le travail **sans fichier** d'un projet perdu, la saisie recouverte (classe β) et la valeur
     gardée par « prendre acte » que le réalignement remplacerait (T1c, T0r, T3c).
-15. **Aucune limite de taille d'un document en usage individuel ; en équipe, tous les fichiers passent** (D-SD-5 : T2b,
-    T3d).
+15. **Aucune limite de taille d'un document en usage individuel ; en équipe, tous les fichiers passent** (D-SD-5 : T2b
+    intégrée, T3d) ; **un `.one` de plus de 16 Mio accepté sans texte extrait** (D-SD-14 A : T2c).
 16. **Présence en direct et coédition au choix de l'administrateur** (D-SD-7 : T11, T12, T13).
 17. **Contrôles de l'état et refus à tous les appelants de `assertWritable` et à tous les contrôles du statut d'un
     projet** (R-ECR-7 exhaustive, 48 relevés : T0n, T0m, T3, T8, et M pour `connectors` à la capture de ses écritures).
@@ -507,10 +623,15 @@ Tête `dfacd919`, lecture, `grep`, `sed` et `git blame`, sans essai exécuté ni
     A3, A5 figés en `it.fails` (T0p, T0n, T0m, T6r).
 19. **Version de plus de 128 Mio avant T3d** : état, numéro et chaîne de base écrits (§2.4, §2.6).
 20. **Lignes figées écrites en équipe** (décision de jalon, clôture, référence de base, compte rendu publié) : jamais
-    écrites sur un poste avant l'acceptation du point, numéro donné par le point (R-ECR-5 ; D-SD-16 ; T0j, T0m).
-21. **Dossier de récupération sans donnée du point** : liste des champs saisis, méthode par méthode (T1c, T0, T0n).
+    écrites sur un poste avant l'acceptation du point, numéro donné par le point (R-ECR-5 ; D-SD-16 A ; T0j, T0m-p).
+21. **Dossier de récupération sans donnée du point** : liste des champs saisis, méthode par méthode, et seules les clés
+    que l'opération a réellement changées (T1c, T0, T0n).
 22. **État servi au-delà de 1 Gio** : un espace d'équipe riche en documents doit pouvoir être rejoint et réaligné
     (D-SD-5 ; T3e).
+23. **Écriture d'une copie restaurée jamais rejouée à l'aveugle** : son effet n'est rétabli que lorsque le point sert
+    l'opération (T1c).
+24. **Lecture propre au poste appelée par une opération captée sans la rendre locale** (T3).
+25. **Gestes de modèle hors ligne** selon D-SD-15 B (T4, T4p).
 
 ---
 
@@ -537,9 +658,10 @@ Tête `dfacd919`, lecture, `grep`, `sed` et `git blame`, sans essai exécuté ni
   **dossier de récupération** (§2.8), jamais à l'effacement : **fichiers, travail sans fichier, saisie recouverte et valeur
   gardée par « prendre acte »**. Ce que la tête retire déjà (contenus du travail non envoyé, effet des écritures d'un projet
   perdu, valeur d'un conflit remplacée par l'état servi) est corrigé par T1c ; la copie de travail modifiée, par T2.
-- **Taille** (D-SD-5 [D]) : aucune limite de taille d'un document en usage individuel (T2b) ; en équipe, tous les
-  fichiers doivent pouvoir passer (T3d). En attendant T3d, au-delà de 128 Mio (borne actuelle du transport), le fichier
-  reste sur son poste avec un message clair (§2.4).
+- **Taille** (D-SD-5 [D]) : aucune limite de taille d'un document en usage individuel (T2b, intégrée) ; un `.one` de
+  plus de 16 Mio est accepté sans texte extrait (D-SD-14 A [D], T2c) ; en équipe, tous les fichiers doivent pouvoir
+  passer (T3d). En attendant T3d, au-delà de 128 Mio (borne actuelle du transport), le fichier reste sur son poste avec un
+  message clair (§2.4).
 - **Mode individuel** : comportement inchangé, à deux exceptions écrites. (1) T0 : une opération captée garde une seule
   heure, lue la première fois. (2) T6 : une capacité ressaisie à l'identique par l'API met à jour heure et auteur (choix
   de T6). Les modules de documents gardent leur sortie anticipée et leur publication immédiate hors équipe
@@ -548,7 +670,7 @@ Tête `dfacd919`, lecture, `grep`, `sed` et `git blame`, sans essai exécuté ni
 ### 2.2 Règle R-ECR v7 : écritures répliquées d'une ligne existante [P]
 
 **Constat** [V].
-- Le poste d'origine applique son écriture tout de suite. Le point la lui renvoie au tirage (`authority.ts:1387`) ; il
+- Le poste d'origine applique son écriture tout de suite. Le point la lui renvoie au tirage (`authority.ts:1403`) ; il
   la saute (`sync/service.ts:2934`). Entre les deux, il rejoue les écritures des autres postes que le point a placées
   **avant** la sienne. L'ordre diffère donc entre l'origine et le point.
 - Une écriture refusée par le point reste appliquée sur son poste, jusqu'à ce qu'une écriture reçue la recouvre. Rien
@@ -582,8 +704,8 @@ Tête `dfacd919`, lecture, `grep`, `sed` et `git blame`, sans essai exécuté ni
 (Les sondes (vii) s'appellent `vi-c16`, les sondes (viii) `assoc-1`, `assoc-2` dans `sdv7-modeles-v6.test.ts`.)
 
 **Responsables** (CTRL-5).
-- Détection et arbitrage des écritures concurrentes : T6 (intégré), puis **T6b** pour CA-14 (registre, ligne
-  `sync-finance-portefeuille` ou ligne propre à nommer par la coordination).
+- Détection et arbitrage des écritures concurrentes : T6 (intégré), puis T6b (intégrée, `d7bd07e2` : `writeForms`,
+  CA-14) ; chaque module déclare ses genres en forme P dans la tranche qui lui donne son port au retour (T0n, T3, T4).
 - Appel du port au retour : **K, en T0p** (`sync/service.ts`), après le commit de contrat de COORD (`onOwnReturn?`).
   La v9 le plaçait en T3 ; la ligne `projects` en a besoin dès T0n (ci-dessous).
 - `session.capturing()`, `CaptureHook.journals?`, heure et identifiant de l'opération désignante : contrat de COORD
@@ -593,7 +715,7 @@ Tête `dfacd919`, lecture, `grep`, `sed` et `git blame`, sans essai exécuté ni
 - **Dossier de récupération** (D-SD-9 A) : K (T1c, `sync/**`, dont la liste des champs saisis `sync/recovery-fields.ts`) ;
   chaque tranche qui ajoute une méthode captée y classe ses champs (comme l'inventaire de R-ECR-7a) ; chaque module y
   verse ce qu'il décide (documents en T3c, noyau en T0r).
-- **Lignes figées** (R-ECR-5 étendue au noyau et aux réunions, D-SD-16) : responsable du noyau (COORD) pour `decide`,
+- **Lignes figées** (R-ECR-5 étendue au noyau et aux réunions, D-SD-16 A [D]) : responsable du noyau (COORD) pour `decide`,
   `close`, `capture` (T0j) ; K ou C pour `publishMinutes` (T0m) ; appel au retour par K (contrat `appliedOnReturn` de T0p).
 - La règle : COORD, dans `CONTRACTS.md` §9.
 - Application dans chaque module : T6 pour `setCapacity` ; FORMATS pour les documents (T3, T4) ; R ou COORD pour
@@ -665,12 +787,17 @@ du noyau suivent la machinerie d'objets de K pour R-ECR-1 à R-ECR-4, et R-ECR-7
     approuvée au quatrième tour) [V]. CA-7 et CA-14 la conditionnent (§2.17).
   - **Jamais deux formes sur une même table.** Un port qui réaffirme et `latestWrite` ne commutent pas (contre-mutation
     v6 `LATEST_KEPT` : C10 « B écrit la première » rouge) [V].
-  - **`supersededEqualWrite` et la forme P** [V, §1.3 point 6 ; code à `authority.ts:944-960`] : la règle intégrée est la
-    **règle d'entité** (refus dès qu'un autre nœud a écrit quoi que ce soit sur l'entité). Elle n'est pas compatible avec
-    la forme P : (h1) et (assoc-2) rougissent. Une écriture égale de `archived_at` refusée n'est pas recouverte par une
-    écriture de la description. La fiche exige donc **CA-14** (§2.17), que la tranche **T6b** rend tenu avant T4 : la
-    déclaration de table `writeForm` (COORD) dit la forme, et `supersededEqualWrite` ignore les entités d'une table en
-    forme P (ou ne juge que par clés). En forme P, la convergence ne dépend pas de ce refus : sans lui, C17 donne trois
+  - **`supersededEqualWrite` et la forme P** [V, §1.3 point 6 ; code à `authority.ts:951-963`] : la règle intégrée par
+    T6 est la **règle d'entité** (refus dès qu'un autre nœud a écrit quoi que ce soit sur l'entité). Elle n'est pas
+    compatible avec la forme P : (h1) et (assoc-2) rougissent ; une écriture égale de `archived_at` refusée n'est pas
+    recouverte par une écriture de la description. **CA-14 est tenu par T6b, intégrée** (`d7bd07e2`) : la déclaration
+    `ReplicationDeclaration.writeForms` (`types.ts:349`) donne la forme **par genre d'entité** (`'A'`, `'P'`, `'L'`,
+    `types.ts:361`), et `supersededEqualWrite` ne juge jamais une écriture égale d'un genre déclaré `'P'`
+    (`authority.ts:954-955`) ; un genre déclaré sous deux formes n'en a aucune (`:2647-2653`). La v11 prévoyait une valeur
+    unique par module (`writeForm`) : la relecture a montré qu'un module porte des tables de formes différentes et que le
+    point ne connaît d'une écriture égale que son genre d'entité (mineur 6) ; T6b a suivi la forme par genre. Genres à
+    déclarer `'P'`, chacun **après** T0p (commentaire de `types.ts:346-347`) : `project` (noyau, T0n), `document`
+    (T3), `document_template` (T4). En forme P, la convergence ne dépend pas de ce refus : sans lui, C17 donne trois
     espaces identiques une fois que A a tiré ; contrôlés juste après le cycle de B, ils diffèrent encore, état
     transitoire (`c17-sans-refus.log`) [V].
 - **Ligne `projects` : forme P, `rev` fixée par le point** (T0p, T0n, T6r ; défaut majeur 1 de la relecture de la v9,
@@ -682,9 +809,9 @@ du noyau suivent la machinerie d'objets de K pour R-ECR-1 à R-ECR-4, et R-ECR-7
     fait donc refuser au point toutes les écritures suivantes de ce poste (`CONFLICT`), et échouer à la réception une
     écriture acceptée par le point (`receivedFailed`) ;
   - le refus `CONFLICT` d'une `rev` périmée n'est présenté par aucune règle (`conflictOfRefusal`,
-    `authority.ts:1088-1107`) ; rien ne réécrit la base au point, à la différence d'`analyze` pour les objets
+    `authority.ts:1104-1123`) ; rien ne réécrit la base au point, à la différence d'`analyze` pour les objets
     (`authority.ts:820-849`) ;
-  - `pinnedParams` (`authority.ts:968-986`) ne fige que des clés à la fois paramètres et clés de changements, pour une
+  - `pinnedParams` (`authority.ts:984-1002`) ne fige que des clés à la fois paramètres et clés de changements, pour une
     seule entité : il ne fige pas `rev` ;
   - l'ordre diffère entre l'origine et le point (§2.2, constat) : le poste d'origine saute sa propre opération au retour.
     Sans port, `rev`, `updated_at` et `updated_by` y gardent la valeur d'une écriture reçue plus tôt [H, raisonnement ;
@@ -707,16 +834,16 @@ du noyau suivent la machinerie d'objets de K pour R-ECR-1 à R-ECR-4, et R-ECR-7
      `rev = params.rev + 1` (paramètres servis par le point), `updated_at = op.at` et `updated_by = op.accountName`, sans
      condition, comme toute métadonnée pure de la forme P.
   5. **Écriture égale** : `projects.update` sort aujourd'hui sur valeur égale (`projects.ts:305`) ; en équipe, R-ECR-1 et
-     R-ECR-4 s'appliquent (écriture déclarée par `noteUnrecordedWrite`). La table est déclarée `writeForm: 'P'` (T6b) :
-     `supersededEqualWrite` ne la refuse pas sous la règle d'entité (CA-14).
+     R-ECR-4 s'appliquent (écriture déclarée par `noteUnrecordedWrite`). Le noyau déclare `writeForms: { project: 'P' }`
+     (contrat de T6b, déclaration en T0n) : `supersededEqualWrite` ne la refuse pas sous la règle d'entité (CA-14).
   6. **Refus au point** : classe γ par défaut (`classOf`). Le port `refusedWrites.realign` écrit la ligne du point
      entière (valeurs, `rev`, `updated_*`, `role_assignments`), après versement au dossier de ce que la personne avait
      saisi. **Il ne retire jamais une ligne figée** : `milestone_decisions` refuse toute suppression
      (`core/migrations.ts:208-212`, « Une décision de jalon est un enregistrement officiel : ni modification ni
      suppression »). La v10 faisait retirer ici la décision de jalon de `decide` ou `close` : c'était impossible (majeur
      2 de la relecture de la v10). En T0n, un refus de `decide` ou de `close` n'offre donc que « prendre acte » (la
-     décision reste sur ce poste, dite non synchronisée), limite écrite jusqu'à **T0j**, qui applique R-ECR-5 selon la
-     réponse à **D-SD-16** (ci-dessous et §4.2 point 3).
+     décision reste sur ce poste, dite non synchronisée), limite écrite jusqu'à **T0j**, qui applique R-ECR-5 selon
+     **D-SD-16 A [D]** (ci-dessous) : la décision n'est alors plus jamais écrite sur le poste avant l'acceptation du point.
   7. **Valeurs calculées sur l'état local** : `decide` et `close` enregistrent les prérequis vus
      (`recordDecision(..., checks)`). Ils sont calculés à l'origine et portés par l'opération (`session.pinParams`,
      contrat de T0 ; champ `checks` déclaré dans `pinnedFields`). Le point valide la décision sur son propre état, mais
@@ -738,7 +865,7 @@ du noyau suivent la machinerie d'objets de K pour R-ECR-1 à R-ECR-4, et R-ECR-7
 - **R-ECR-4, aucune sortie anticipée en équipe ; à valeur égale, aucun contrôle de changement.** Quand
   `session.capturing()` est vrai, une écriture égale à la valeur en place écrit quand même ses métadonnées pures et ses
   colonnes mixtes, et se déclare (R-ECR-1). Elle ne joue pas les contrôles qui ne protègent qu'un changement :
-  « modèle de bibliothèque » (`documents/service.ts:885-887`) et « versions publiées » (`:888-890`, `:903-905`). Elle
+  « modèle de bibliothèque » (`documents/service.ts:1065-1067`) et « versions publiées » (`:1068-1070`, `:1083-1085`). Elle
   garde les contrôles du droit et de l'état de l'objet, **à l'appel et au point seulement** (R-ECR-7a). Au point, la
   valeur « égale » est jugée sur l'état du point : une écriture égale à l'origine qui change au point y joue ses
   contrôles. Hors équipe, un module garde sa sortie anticipée. T6 réécrit dans les deux modes (son choix, écrit ; limite
@@ -749,47 +876,71 @@ du noyau suivent la machinerie d'objets de K pour R-ECR-1 à R-ECR-4, et R-ECR-7
   du point »), pour être captée (`session.ts:264-270`). La publication porte l'état validé (**P-PUB**, §2.9). Une
   seconde publication est refusée au point et n'est appliquée nulle part.
 
-  **D-SD-12 B [D]** : « B : publier une nouvelle version d'un modèle exige d'être connecté au point. » La question posée
-  portait sur « Nouvelle version ou publication d'un modèle hors ligne » (§1.1). Quels gestes la réponse couvre :
-  **question D-SD-15 au propriétaire** (§4.2 point 2) [H]. Trois gestes sont en cause : (1) `publishTemplateVersion` ;
-  (2) `importTemplateVersion` (nouvelle version d'un modèle existant) ; (3) la création d'un modèle avec sa première
-  version (`importTemplate`, `addFromLibrary`, `copyTemplate`, qui produisent `createTemplate` puis
-  `recordTemplateVersion`). Le geste (1) est couvert par le texte même de la décision. La conception de T4 suit la
-  recommandation de la question (option B : gestes (1) et (2)) ; T4 n'est pas prête avant la réponse.
+  **D-SD-12 B [D]** : « B : publier une nouvelle version d'un modèle exige d'être connecté au point. » **D-SD-15 B [D]**
+  (19 octobre 2026) : « B : publier un modèle et enregistrer une nouvelle version d'un modèle existant exigent d'être
+  connecté au point ; créer un modèle reste possible hors ligne. » Gestes gardés : (1) `publishTemplateVersion` ;
+  (2) `importTemplateVersion` (nouvelle version d'un modèle existant). Geste non gardé : (3) la création d'un modèle avec
+  sa première version (`importTemplate`, `addFromLibrary`, `copyTemplate`, qui produisent `createTemplate` puis
+  `recordTemplateVersion`) ; hors ligne, le modèle existe tout de suite sur le poste, sa première version reste
+  « en attente du point » (classe α) et prend le numéro 1 au point (le modèle est nouveau : aucune version parallèle).
   - Un geste gardé est refusé **à l'appel** quand le poste n'est pas connecté au point (messages : « Publier une version
     de modèle exige la connexion au point » ; « Enregistrer une nouvelle version de modèle exige la connexion au point »),
     sans ligne en attente. Hors équipe, aucune garde. « Connecté » = le point a répondu à `/v1/health` depuis moins de
     15 s [P]. Si la liaison tombe entre l'appel et le tirage, l'opération reste « en attente du point » (classe α).
+  - La garde (2) vaut aussi pour un modèle créé hors ligne et pas encore accepté : il « existe » sur le poste, et D-SD-15
+    B ne distingue pas un modèle accepté d'un modèle en attente [P, lecture littérale de la décision].
   - Le numéro d'une version de modèle est donné par le point. Un second brouillon enregistré par un autre poste pendant
-    que le premier existe est refusé au point (« brouillon déjà présent », classe α, gardé en attente avec son motif).
-  - **Faits par option** : si (2) n'est pas gardé (option A), deux brouillons du même modèle enregistrés hors ligne
-    donnent ce refus α pour le second, à la reconnexion ; il n'y a jamais deux brouillons au point. Si (3) est gardé
-    (option C), un modèle ne peut pas être créé hors ligne ; s'il ne l'est pas (options A et B), sa première version ne
-    peut pas être parallèle (le modèle est nouveau) et prend le numéro 1 au point.
-- **R-ECR-5 pour les lignes figées du noyau et des réunions** (majeur 2 de la relecture de la v10 ; tranche **T0j**,
-  partie « publication » de **T0m**). Constat [V, tête] : quatre écritures captées, déjà répliquées aujourd'hui, insèrent
-  une ligne figée dans la transaction de l'appel :
+    que le premier existe est refusé au point (« brouillon déjà présent », classe α, gardé en attente avec son motif) :
+    sous la garde (2), ce cas ne naît que d'une liaison tombée entre l'appel et le tirage.
+- **R-ECR-5 pour les lignes figées du noyau et des réunions** (tranche **T0j**, sous-tranche **T0m-p** ; décision
+  **D-SD-16 A [D]**, 19 octobre 2026 : « A : en équipe, une décision de jalon, une clôture, une référence de base et un
+  compte rendu publié restent possibles hors ligne mais « en attente du point » ; ils ne sont écrits sur le poste qu'au
+  retour du point, qui donne le numéro ; un refus est montré, et la personne garde son geste ou le verse au dossier de
+  récupération. »). Constat [V, tête] : quatre écritures captées, déjà répliquées aujourd'hui, insèrent une ligne figée
+  dans la transaction de l'appel :
   - `phases.decide` et `projects.close` : `milestone_decisions` (`recordDecision`, `phases.ts:277-293`), sans suppression
     ni modification possibles (`core/migrations.ts:208-212`) ;
-  - `baselines.capture` : `project_baselines`, `number = MAX(number) + 1` lu sur le poste (`baselines.ts:74`),
-    `UNIQUE (project_id, number)`, sans suppression ni modification (`core/migrations.ts:221-235`) ;
-  - `meetings.publishMinutes` : `meeting_minutes`, `version = last + 1` lu sur le poste et sections lues dans le
-    brouillon local (`meetings/service.ts:1340-1362`), `UNIQUE (meeting_id, version)`, sans suppression ni modification
-    (`meetings/migrations.ts:85-93`).
-  Effets [H, raisonnement sur ce code ; non sondé] : (a) un refus au point (projet déjà clôturé par un autre poste,
-  prérequis non remplis au point, référence déjà prise pour le même changement, `baselines.ts:70-72`) laisse la ligne sur
-  son poste, sans port possible : divergence durable ; (b) A et B capturent hors ligne, chacun localement n° 3 ; au point,
-  A prend 3 et B 4 (rejeu sur l'état du point) ; B garde son n° 3 figé et reçoit la référence n° 3 de A : violation de
-  l'unicité, `receivedFailed`, divergence durable. Même chose pour deux publications concurrentes d'un compte rendu.
-  **Règle [P], recommandation de D-SD-16 (option A)** : en équipe (`session.capturing()` vrai, hors rejeu), ces quatre
-  gestes suivent R-ECR-5 : à l'appel, contrôles complets (droit, `rev`, statut, phase, prérequis, bilan) et une ligne
-  propre au poste « en attente du point » (`core_pending_writes`, `meeting_pending_publications`), qui suffit à capter
-  l'opération (`session.ts:258-270`) ; au point, l'effet entier (numéro donné par le point, `pointFields`) ; sur le poste
-  d'origine, l'effet écrit **au retour** par K (contrat `appliedOnReturn` et `onApplied` de T0p), avec les paramètres
-  servis par le point ; refus : classe α (garder en attente, ou verser au dossier). Sur le poste d'origine, tant que la
-  clôture est en attente, toute écriture du projet est refusée à l'appel (« Clôture en attente du point »), contrôle de
-  l'appel seulement (R-ECR-7a) ; un second `decide` de la même phase aussi (« Décision de jalon en attente du point »).
-  Hors équipe, rien ne change. **T0j suit la réponse du propriétaire** ; la fiche ne retient aucune option à sa place.
+  - `baselines.capture` : `project_baselines`, `number = MAX(number) + 1` lu sur le poste (`baselines.ts:74`), au rejeu
+    reçu comme à l'appel, `UNIQUE (project_id, number)`, sans suppression ni modification (`core/migrations.ts:221-235`) ;
+  - `meetings.publishMinutes` : `meeting_minutes`, `version = last + 1` lu sur le poste, sections lues dans le brouillon
+    local, motif exigé pour une version suivante (`meetings/service.ts:1340-1362`, motif `:1349-1351`),
+    `UNIQUE (meeting_id, version)`, sans suppression ni modification (`meetings/migrations.ts:85-93`).
+  Effets à la tête :
+  - (a) un refus au point (projet déjà clôturé par un autre poste, prérequis non remplis au point, référence déjà prise
+    pour le même changement, `baselines.ts:70-72`) laisse la ligne sur son poste, sans port possible : divergence durable
+    [H, lecture ; essai pc3-close] ;
+  - (b) **références concurrentes** [V, sonde du relecteur de la v11, annexe F] : A et B capturent chacun une référence
+    hors ligne ; **aucun** refus, aucun conflit, aucun `receivedFailed` ; le point et A ont RA = 2, RB = 3 ; B a RB = 2,
+    RA = 3 : le rejeu reçu recalcule le numéro sur l'état du poste ; le même numéro désigne deux références officielles
+    différentes, **en silence**. La v11 annonçait une violation d'unicité et un `receivedFailed` : c'était faux ;
+  - (c) **comptes rendus publiés en concurrence** [V, même sonde] : la publication de B est refusée au point (VALIDATION
+    « Indiquez le motif de la correction », la v1 de A étant déjà là) ; celle de A échoue sur B pour la même raison,
+    après le CONFLICT du brouillon ; 2 `receivedFailed` ; B garde « v1 Lou : Texte de B », l'équipe « v1 Camille : Texte
+    de A ».
+  **Règle (D-SD-16 A)** : en équipe (`session.capturing()` vrai, hors rejeu), ces quatre gestes suivent R-ECR-5 :
+  - **à l'appel** : contrôles complets (droit, `rev`, statut, phase, prérequis, bilan, motif) ; aucune ligne figée ; une
+    ligne propre au poste « en attente du point » (`core_pending_writes`, `meeting_pending_publications`), qui suffit à
+    capter l'opération (`session.ts:258-270`) ; les valeurs calculées sur le poste sont portées (`pinParams` : prérequis
+    `checks`, instantané `snapshot`, sections du compte rendu `sections`) ;
+  - **au point** : l'effet entier, avec le numéro donné par le point (`pointParams` ; `pointFields` : `number` de la
+    référence, `version` du compte rendu) ; contrôles de l'état du point (R-ECR-7a) ;
+  - **à la réception** : l'effet écrit avec les paramètres servis par le point (numéro, prérequis, instantané, sections),
+    sans relire l'état local ni le brouillon local, sans contrôle de l'état local (R-ECR-7a) ; c'est ce qui supprime (b)
+    et (c) chez les postes qui reçoivent ;
+  - **au retour sur le poste d'origine** : l'effet écrit par K (contrat `appliedOnReturn` et `onApplied` de T0p), avec
+    les mêmes paramètres ; la ligne en attente est retirée ;
+  - **refus** : classe α ; la ligne en attente garde le motif ; l'écran le montre ; la personne choisit « garder » (le
+    geste reste affiché, en attente, non retenu) ou « verser au dossier de récupération » (champs saisis seulement,
+    §2.8) ; rien n'est jamais écrit dans une table figée du poste ;
+  - **tant qu'un geste est en attente sur le poste d'origine** [P] : une clôture en attente fait refuser à l'appel toute
+    écriture du projet (« Clôture en attente du point ») ; une décision en attente fait refuser un second `decide` de la
+    même phase (« Décision de jalon en attente du point ») ; une publication en attente fait refuser une seconde
+    publication du même compte rendu (« Publication en attente du point »). Contrôles de l'appel seulement (R-ECR-7a).
+    Raison : c'est ce que la personne voit aujourd'hui (après une clôture, le projet n'est plus modifiable sur son
+    poste ; après une décision, la phase a avancé ; après une publication, la suivante exige un motif), sans écrire de
+    ligne figée ; ce n'est pas une règle métier nouvelle ;
+  - une capture de référence en attente n'empêche pas une seconde capture : chacune reçoit son numéro au point ;
+  - hors équipe, rien ne change.
 - **R-ECR-6, valeur « dernière écriture acceptée par le point gagne ».** Là où un choix écrit l'admet (préférences,
   ADR-U1 §5), la valeur suit la forme P comme une métadonnée pure, sauf si une écriture plus récente du même poste sur
   la même clé n'est pas encore revenue (elle réaffirmera à son tour ; essai v). À faire confirmer par K et U [C].
@@ -804,16 +955,16 @@ du noyau suivent la machinerie d'objets de K pour R-ECR-1 à R-ECR-4, et R-ECR-7
 
     | Module, méthode | Contrôles de l'état local (à l'appel et au point) | Tranche |
     |---|---|---|
-    | `documents.setArchived` (désignante) → `documents.writeArchived` (désignée) | projet écrivable (`:1971, 1976`) ; fichier géré présent (`:1977-1979`) ; module sans `replication` aujourd'hui : rien n'est rejoué avant T3 | T3 |
+    | `documents.setArchived` (désignante) → `documents.writeArchived` (désignée) | projet écrivable (`:2225, 2230`) ; fichier géré présent (`:2231-2233`) ; module sans `replication` aujourd'hui : rien n'est rejoué avant T3 | T3 |
     | `documents.recordVersion` | projet écrivable ; document non archivé (§2.4) | T3 |
     | `documents.create` | projet écrivable | T3 |
-    | `generate`, `importVersion`, `syncExternal`, `applyDivergence` (désignantes, §2.4) | à l'appel seulement : `assertWritable` (`:1247, 1505, 1627`), modèle archivé (`:1496`), statut lu par `syncOne` (`:1758`) ; chaque opération désignée rejoue au point ses propres contrôles | T3 |
-    | `associateTemplate` | bibliothèque (`:885-887`) ; versions publiées (`:888-890`) ; catalogue des méthodes (`checkAssociation`, `:706-709`) | T4 |
-    | `dissociateTemplate` | versions publiées (`:903-905`) | T4 |
-    | `setBindings` | brouillon (`:1000`) | T4 |
-    | `publishTemplateVersion` | brouillon (`:1050`) ; archivé (`:1052`) ; association (`:1053`) ; validation (`:1054`) ; au point, état validé égal au sien (P-PUB) | T4 |
-    | `discardTemplateDraft` | brouillon (`:1089`) | T4 |
-    | `recordTemplateVersion` | archivé (`:945`) ; brouillon déjà présent (`:947-949`) ; format (`:952`) | T4 |
+    | `generate`, `importVersion`, `syncExternal`, `applyDivergence` (désignantes, §2.4) | à l'appel seulement : `assertWritable` (`:1427, 1697, 1842`), modèle archivé (`:1688`), statut lu par `syncOne` (`:2010`) ; chaque opération désignée rejoue au point ses propres contrôles | T3 |
+    | `associateTemplate` | bibliothèque (`:1065-1067`) ; versions publiées (`:1068-1070`) ; catalogue des méthodes (`checkAssociation`, `:886-889`) | T4 |
+    | `dissociateTemplate` | versions publiées (`:1083-1085`) | T4 |
+    | `setBindings` | brouillon (`:1180`) | T4 |
+    | `publishTemplateVersion` | brouillon (`:1230`) ; archivé (`:1232`) ; association (`:1233`) ; validation (`:1234`) ; au point, état validé égal au sien (P-PUB) | T4 |
+    | `discardTemplateDraft` | brouillon (`:1269`) | T4 |
+    | `recordTemplateVersion` | archivé (`:1125`) ; brouillon déjà présent (`:1127-1129`) ; format (`:1132`) | T4 |
     | `core/items.ts` : `create`, `update`, `transition`, `delete`, `restore` | projet écrivable (`:195, 263, 329, 384, 404`) | T0r |
     | `core/phases.ts` : méthodes qui appellent `assertWritable` (`:191, 244, 324`), dont `assignRole` | projet écrivable | T0n, T6r |
     | `core/links.ts` (`:127, 167`) | projet écrivable | T0n |
@@ -828,7 +979,7 @@ du noyau suivent la machinerie d'objets de K pour R-ECR-1 à R-ECR-4, et R-ECR-7
     | `connectors/service.ts` (`:729, 786`), `connectors/mail-service.ts` (`:158, 262`) | projet écrivable | **sans objet aujourd'hui** (`connectors.*` déclaré non capté) ; la tranche qui capte ces écritures (CF8, D-CF-6 B, M) applique R-ECR-7a/7b avant de retirer `connectors.*` de `uncapturedMethods` |
     | `providers/service.ts` (`:664`) | projet écrivable | sans objet : tables propres au poste et `providers.*` non captées (exception écrite, M) |
 
-    Numéros de ligne : relevés à la tête `dfacd919` (§0). **Essai d'inventaire** (T0n) [P] :
+    Numéros de ligne : relevés à la tête `4a291a08` (en-tête ; mêmes 48 relevés qu'à `dfacd919`). **Essai d'inventaire** (T0n) [P] :
     `tests/integration/assert-writable-inventory.test.ts` et sa liste `assert-writable-inventory.ts`. L'essai lit les
     sources de **tous** les modules de `src/backend/modules`, avec ou sans `replication`. Il relève deux motifs :
     `assertWritable(` et `\b(project|fresh|current)\.status\b`. Le premier jour, il trouve **48 relevés** (31 + 17).
@@ -836,7 +987,7 @@ du noyau suivent la machinerie d'objets de K pour R-ECR-1 à R-ECR-4, et R-ECR-7
     - `handled` : contrôle joué à l'appel et au point seulement (`replaySource !== 'received'`), avec ses essais (ix) et (x) ;
     - `open` : défaut connu, tranche nommée (au premier jour : `meetings/service.ts`, T0m) ;
     - `exception` : jamais joué dans une écriture rejouée, raison écrite (définition `projects.ts:187` ; lectures et aperçus
-      `phases.ts:147, 388, 391`, `meetings/service.ts:478-479`, `connectors/service.ts:967, 1178` ; `providers/service.ts:664`,
+      `phases.ts:147, 388, 391`, `meetings/service.ts:478-479`, `connectors/service.ts:988, 1212` ; `providers/service.ts:664`,
       tables propres au poste, M) ;
     - `pending-capture` : module avec `replication` dont les méthodes sont déclarées non captées (`connectors/service.ts`,
       `mail-service.ts`) ; l'essai vérifie que `uncapturedMethods` contient encore le motif ;
@@ -884,7 +1035,7 @@ du noyau suivent la machinerie d'objets de K pour R-ECR-1 à R-ECR-4, et R-ECR-7
     | `setArchived` | projet clôturé ou archivé (`FORBIDDEN`) | γ | « garder celle du point » rétablit `archived_at` et `archived_by` du point [H, essai T3 (22)] |
     | | droit retiré (`FORBIDDEN`) | γ | idem |
     | | document inconnu (`NOT_FOUND` : création refusée, projet perdu) | γ lié | avec la création |
-    | | fichier géré absent (`:1977-1979`) | γ | à sonder en T3 : si le point le juge, γ [H] |
+    | | fichier géré absent (`:2231-2233`) | γ | à sonder en T3 : si le point le juge, γ [H] |
     | `documents.create` | projet clôturé ; droit retiré | γ | « garder celle du point » verse la copie de travail, les versions en attente et les métadonnées au dossier de récupération, puis retire l'objet ici (D-SD-9 A) |
     | `recordVersion` | document archivé au point (`IMMUTABLE`) | α | ligne en attente avec le motif |
     | | projet clôturé ; droit retiré | α, γ pour le droit | versement au dossier de récupération ou garde en attente |
@@ -902,7 +1053,7 @@ du noyau suivent la machinerie d'objets de K pour R-ECR-1 à R-ECR-4, et R-ECR-7
     | `setBindings` | version publiée au point | β | P-PUB porte les correspondances [V, h3] |
     | | brouillon abandonné au point | β [H] | la réception retire la ligne |
     | | droit retiré ; modèle inconnu | γ ; γ lié | [P, h9] |
-    | `publishTemplateVersion` | brouillon absent ; archivé ; association ; validation (`:1050-1054`) ; état validé différent du point (P-PUB) ; déjà publiée | α | ligne en attente avec le motif [V, h4-inv, h7, h7b] |
+    | `publishTemplateVersion` | brouillon absent ; archivé ; association ; validation (`:1230-1234`) ; état validé différent du point (P-PUB) ; déjà publiée | α | ligne en attente avec le motif [V, h4-inv, h7, h7b] |
     | | droit retiré | γ | |
     | `discardTemplateDraft` | brouillon absent au point (déjà publié ou abandonné) | α | retrait contre modification : conflit, comme C7 de T6 |
     | | droit retiré | γ | |
@@ -913,10 +1064,10 @@ du noyau suivent la machinerie d'objets de K pour R-ECR-1 à R-ECR-4, et R-ECR-7
     | | objet inconnu ; transition invalide | γ lié ; conflit `transition-invalid` existant | |
     | `projects.update` | même clé, autre valeur, écriture concurrente d'un autre nœud (détection de T6) | conflit `same-field` de T6 | « saisir », « prendre acte » |
     | | projet clôturé ou archivé au point ; droit retiré | γ | « garder celle du point » écrit la ligne `projects` du point entière, `rev` comprise (ci-dessus) [P, (xvii)] |
-    | `phases.decide` | phase déjà décidée au point ; prérequis non remplis au point (`CONFLICT`, `VALIDATION`) | T0n : γ, « prendre acte » seul (la décision figée reste sur ce poste, dite non synchronisée ; limite écrite) ; T0j : **α** sous D-SD-16 A ou B | T0j : rien d'écrit sur le poste avant le retour ; ligne en attente avec le motif ; garder en attente, ou verser le commentaire et les réserves au dossier |
+    | `phases.decide` | phase déjà décidée au point ; prérequis non remplis au point (`CONFLICT`, `VALIDATION`) | T0n : γ, « prendre acte » seul (la décision figée reste sur ce poste, dite non synchronisée ; limite écrite) ; T0j : **α** (D-SD-16 A) | T0j : rien d'écrit sur le poste avant le retour ; ligne en attente avec le motif ; garder, ou verser le commentaire et les réserves au dossier |
     | `projects.close` | projet déjà clôturé au point (`:401`) ; bilan refusé au point | idem | idem pour le bilan [P, pc3-close de T0j] |
-    | `baselines.capture` | projet clôturé ; droit retiré ; référence déjà prise pour le même changement (`baselines.ts:70-72`) | T0n : γ, « prendre acte » seul ; T0j : **α** | T0j : numéro donné par le point (`pointFields`), jamais lu sur le poste ; ligne en attente avec le motif [P, A5b] |
-    | `meetings.publishMinutes` | projet clôturé ; droit retiré ; brouillon identique au point | T0m : α sous D-SD-16 A ou B | version donnée par le point, sections portées ; ligne en attente avec le motif |
+    | `baselines.capture` | projet clôturé ; droit retiré ; référence déjà prise pour le même changement (`baselines.ts:70-72`) | T0n : γ, « prendre acte » seul ; T0j : **α** (D-SD-16 A) | T0j : numéro donné par le point (`pointFields`), jamais recalculé sur un poste, ni à l'appel ni à la réception ; ligne en attente avec le motif [P, A5b] |
+    | `meetings.publishMinutes` | projet clôturé ; droit retiré ; brouillon identique au point ; **motif de correction absent alors qu'une version a été publiée entre-temps au point** (`VALIDATION`, `meetings/service.ts:1349-1351`) | T0m-p : **α** (D-SD-16 A) | version donnée par le point, sections portées ; ligne en attente avec le motif ; la personne peut publier de nouveau, avec un motif, une fois la version arrivée (geste nouveau, jamais automatique) |
     | `reopen`, `archive`, `unarchive` | statut du point différent du statut attendu (`:428`) | γ | port : ligne du point |
     | `migrate`, `revertMigration` | `plan.blocking`, `revertible` ou statut au point | γ | port : ligne du point ; objets : limite (xvii-m) |
     | Autres appelants du §2.2 (T0n, T0m, T8) | projet clôturé ; droit retiré | γ | port `refusedWrites` du module |
@@ -950,7 +1101,7 @@ tableau des causes) :
 | `publishTemplateVersion` | `versions.<id>.status`, plus l'état validé déclaré (association, correspondances, version de méthode) | écrite au retour (R-ECR-5) | — |
 | `discardTemplateDraft` | `versions.<id>` (retrait) | écrite au retour | — |
 | `createTemplate`, `recordTemplateVersion` | création | — | — |
-| `generate` sur un document existant | aucune à l'appel : `template_id` (`documents/service.ts:1523-1528`) est écrit au retour avec `recordVersion` (R-ECR-7b : si elle est refusée, rien n'est resté écrit sur le poste d'origine) | — | — |
+| `generate` sur un document existant | aucune à l'appel : `template_id` (`documents/service.ts:1715-1720`) est écrit au retour avec `recordVersion` (R-ECR-7b : si elle est refusée, rien n'est resté écrit sur le poste d'origine) | — | — |
 
 R-ECR-3 et R-ECR-4 ne demandent aucune migration. Deux migrations viennent d'ailleurs : `documents.0005` (T3) reconstruit
 `document_details` et `document_versions` **sans leurs clés étrangères vers les modèles** (§2.3, §2.9 ; la v9 écrivait
@@ -998,11 +1149,16 @@ R-ECR-3 et R-ECR-4 ne demandent aucune migration. Deux migrations viennent d'ail
   (b) conflit ouvert, ou résolu par « prendre acte », d'un projet gardé, puis réalignement : la valeur du poste est dans le
   dossier, la valeur du point est rétablie, trois espaces identiques ; (c) travail sans fichier d'un projet perdu (objet,
   réunion, capacité, rôle) : une entrée `operation` par écriture, lisible, exportable, effaçable ; (d) aucune valeur du
-  point dans le dossier, ni champ de `pinnedFields` ou de `pointFields`, ni valeur lue dans un document (`applyDivergence`) ;
+  point dans le dossier, ni champ de `pinnedFields` ou de `pointFields`, ni valeur lue dans un document (`applyDivergence`),
+  **ni valeur d'avant l'écriture** : un champ renvoyé inchangé par l'écran (titre d'`ItemEditor.tsx:174`, nom, code et
+  description de `ProjectSheet.tsx:47`) n'y est pas ; un champ réellement changé (renommage) y est ;
   (e) écriture `local` (trop grosse, à plusieurs transactions, interrompue après une transaction, non déclarée,
   déclarée non captée sur une table répliquée) d'un projet **gardé**, puis réalignement : entrée `operation`, fichiers des
-  objets créés compris ; (f) écriture renvoyable (`old-node`, `not-registered`) d'un projet gardé : réappliquée, ou appliquée
-  à son retour. Rouge si une valeur ou une écriture disparaît sans entrée (T1c (13) à (16e), T0r) ;
+  objets créés compris ; (f) écriture renvoyable (`old-node`, `not-registered`) d'un projet gardé : **jamais rejouée au
+  réalignement** ; entrée versée et marque `effect_absent` ; effet appliqué seulement quand le point sert l'opération
+  (renvoi accepté, ou opération envoyée par le dossier d'origine après l'état servi), jamais sur une réponse `duplicate`
+  dont l'effet est déjà dans l'état servi. Rouge si une valeur ou une écriture disparaît sans entrée, ou si une écriture
+  déjà retenue par l'équipe est rejouée sur ce poste (T1c (13) à (16g), T0r) ;
 - (xvii) ligne `projects`, une ligne d'essai par méthode, horloge réelle, A, B et le point comparés `rev` comprise :
   (a) `projects.update` de clés différentes sur A et B sans tirer : les deux acceptées, identiques ; même clé : conflit
   `same-field` ; (b) B change la description pendant que A décide un jalon accepté avant : identiques, `rev`,
@@ -1018,9 +1174,13 @@ R-ECR-3 et R-ECR-4 ne demandent aucune migration. Deux migrations viennent d'ail
   locale en attente : objets identiques, **`it.fails`** avec limite écrite (hors de T0n) ; (xvii-h) `decide` et `close`
   refusés au point en T0n : conflit γ présenté avec « prendre acte » seul, aucune suppression tentée d'une ligne figée
   (rouge si le port lance un `DELETE` : déclencheur `IMMUTABLE`) ;
-- (xviii) lignes figées en équipe (T0j, T0m, selon D-SD-16) : rien d'écrit dans une table figée sur le poste d'origine
-  avant le retour ; numéro donné par le point ; deux captures concurrentes : n° 3 et n° 4 partout, aucun `receivedFailed`
-  (A5b) ; deux clôtures concurrentes : une seule décision partout (pc3-close) ; rouge si la ligne est écrite à l'appel ;
+- (xviii) lignes figées en équipe (T0j, T0m-p, D-SD-16 A) : rien d'écrit dans une table figée sur le poste d'origine
+  avant le retour ; numéro donné par le point ; deux captures concurrentes (dernière référence n° 1) : la première
+  arrivée au point a le n° 2, la seconde le n° 3, **les mêmes lignes `project_baselines` sur A, B et le point** (A5b ;
+  rouge à la tête : B a les deux numéros inversés, sans aucun refus ni `receivedFailed`, d'où une comparaison des lignes
+  et non des compteurs) ; deux clôtures concurrentes : une seule décision partout (pc3-close) ; deux publications
+  concurrentes : seule la v1 arrivée la première au point existe partout, la seconde est refusée et présentée (T0m-p) ;
+  rouge si une ligne figée est écrite à l'appel ou si un numéro est recalculé à la réception ;
 - (pc1-rev) conflit sur le même champ d'un objet : « garder celle du point » → trois espaces identiques, `rev` compris.
 
 **Preuve** [V, §1.3 points 1 à 6] : `mutation_v6.py` (port, `capturing()`, affectation, modèles répliqués,
@@ -1045,16 +1205,17 @@ création refusée, l'opération désignée ; essais écrits en T0r, T3 et T4.
 - L'ordre du point fait foi, pas l'horloge : sous horloges décalées, « modifié le » peut reculer.
 - Historique (`events`, reproduit, hors empreintes) : à valeur égale, l'historique de B garde sa saisie, celui du point
   la première. [O] pour T6 : limite écrite, ou événement « valeur confirmée » (CA-7).
-- Classe α : hors ligne, l'abandon d'un brouillon de modèle reste « en attente du point » sur son poste ; une
-  publication est refusée à l'appel (D-SD-12 B [D]) ; les autres gestes gardés dépendent de la réponse à D-SD-15 (§2.2
-  R-ECR-5).
+- Classe α : hors ligne, l'abandon d'un brouillon de modèle et la première version d'un modèle créé hors ligne restent
+  « en attente du point » sur leur poste ; une publication et une nouvelle version d'un modèle existant sont refusées à
+  l'appel (D-SD-12 B, D-SD-15 B [D]).
 - Classe γ, « prendre acte » : la valeur du poste reste, non synchronisée ; la divergence est dite sur le poste.
 - Ligne `projects` : `rev` peut reculer d'un cran sur le poste d'origine pendant qu'une écriture plus récente attend ;
   après « prendre acte », `rev` diffère jusqu'à la prochaine écriture reçue de la ligne (ci-dessus). `migrate` : objets
   recalculés sur l'état local, hors de T0n (xvii-m).
 - Lignes figées (décision de jalon, clôture, référence, compte rendu publié) : entre T0n et T0j, un refus au point
-  laisse la ligne sur son poste, « prendre acte » seul (comportement de la tête, désormais présenté). Avec T0j, selon
-  D-SD-16 : « en attente du point » jusqu'au retour (A), ou refus à l'appel hors ligne (B).
+  laisse la ligne sur son poste, « prendre acte » seul (comportement de la tête, désormais présenté), et deux références
+  concurrentes gardent des numéros inversés sur l'un des postes (comportement de la tête). Avec T0j et T0m-p (D-SD-16 A) :
+  « en attente du point » jusqu'au retour, en ligne comme hors ligne ; numéro du point partout.
 - Poste d'une version antérieure, sans le port ni R-ECR-7 : ses métadonnées et ses rejeux reçus peuvent diverger (§2.13).
 
 ### 2.3 Données [P]
@@ -1079,11 +1240,11 @@ création refusée, l'opération désignée ; essais écrits en T0r, T3 et T4.
 | `document_version_seen` (nouvelle, `documents.0006`) | Propre au poste : `version_id`, **`account_id`**, `seen_at` (clé : `version_id`, `account_id`) ; version ouverte (aperçu ou `pathToOpen`) sur ce poste, **par ce compte**, après son arrivée. Sert **seulement** la garde de D-SD-13 A (T3v) : « revalider » n'est offert qu'au compte qui a lui-même ouvert la version arrivée (mineur 7 (1) de la relecture de la v10). Écrite par des méthodes déclarées `stationMethods` (§2.4) : jamais captée ni rejouée | — | T3v |
 | `document_active_content_ack` (nouvelle, `documents.0006`, employée par T3b) | Propre au poste : `version_id`, `gesture` (`preview` ou `open`), `account_id`, `acknowledged_at`. Posée **seulement** quand la personne confirme l'avertissement de contenu actif, pour ce geste. Aucune autre méthode ne l'écrit (D-SD-6 A ; la v9 réutilisait `document_version_seen`, qu'un aperçu remplit). Écrite par une méthode déclarée `stationMethods` : jamais captée, donc jamais posée sur un autre poste du même compte (majeur 3 (b) de la relecture de la v10) | — | T3v (table), T3b (emploi) |
 | Présence en direct | **Éphémère** : mémoire du point (durée de vie 60 s sans signal [P]), jamais au journal, jamais dans une sauvegarde ni une archive, jamais écrite sur un poste | — | T11 |
-| `sync_recovery_items` (nouvelle, migration du module `sync`) | **Dossier de récupération**, propre au poste, déclaré dans `stationTables` (`sync/index.ts:849`) avec le dossier `recovery` dans `stationFileDirs` (`:871`) : jamais dans l'état initial du point ni dans l'archive de `sync.join` (`authority.ts:2473-2481`, `sync/index.ts:522`). Colonnes : `id`, `kind` (`contents` : contenu du magasin d'une écriture non acceptée ; `operation` : écriture du poste jamais acceptée ni réappliquée, avec ou sans fichier ; `refused-value` : valeur saisie refusée, recouverte ou prise en acte, remplacée par celle du point ; `station-row` : ligne d'une table propre au poste déclarée `recoverableStation`, T1d ; `working-copy` : T2 ; `document` : T3c), `account_id` (compte auteur de l'écriture), `origin_project_id` (information, **pas** `project_id` : l'étape 6 du réalignement filtrerait la ligne, `realign.ts:951-977`), `entity_kind`, `entity_id`, `label`, `payload` (JSON lisible, 64 Kio au plus : libellé de la méthode et **seuls les champs que la liste `sync/recovery-fields.ts` déclare saisis par la personne** pour cette méthode, ou pour sa méthode désignante ; **jamais** un autre champ des paramètres, donc ni titre d'un objet existant, ni champ de `pinnedFields` ou de `pointFields`, ni valeur lue dans un document, §2.8), `size`, `sha256`, `file_path` (nul sans fichier ; sous `files/recovery/<id>/`), `reason`, `origin_operation_id`, `item_key` (rang de l'entrée dans l'opération : empreinte, clé de champ), `created_at`, `erased_at`. **Unique** : (`origin_operation_id`, `kind`, `item_key`). **Effacer** retire le fichier et le `payload` et pose `erased_at` : la ligne vide empêche de verser de nouveau la même entrée. Reportée **entière** au réalignement (traitée avec les tables `sync_*`, hors étape 6) ; jamais retirée par une sortie d'équipe ; jamais servie ni déposée ; incluse dans les sauvegardes du poste | — | T1c |
-| `sync_ops.effect_absent` (nouvelle colonne, migration du module `sync`) | Propre au poste : vrai quand l'effet d'une écriture renvoyable (`old-node`, `not-registered`) n'a pas pu être réappliqué après un réalignement ; son retour du point l'applique alors, comme la marque `at-return`, sans écraser `reason` (§2.8) | — | T1c |
+| `sync_recovery_items` (nouvelle, migration du module `sync`) | **Dossier de récupération**, propre au poste, déclaré dans `stationTables` (`sync/index.ts:849`) avec le dossier `recovery` dans `stationFileDirs` (`:871`) : jamais dans l'état initial du point ni dans l'archive de `sync.join` (`authority.ts:2489-2497`, `sync/index.ts:522`). Colonnes : `id`, `kind` (`contents` : contenu du magasin d'une écriture non acceptée ; `operation` : écriture du poste jamais acceptée ni réappliquée, avec ou sans fichier ; `refused-value` : valeur saisie refusée, recouverte ou prise en acte, remplacée par celle du point ; `station-row` : ligne d'une table propre au poste déclarée `recoverableStation`, T1d ; `working-copy` : T2 ; `document` : T3c), `account_id` (compte auteur de l'écriture), `origin_project_id` (information, **pas** `project_id` : l'étape 6 du réalignement filtrerait la ligne, `realign.ts:951-977`), `entity_kind`, `entity_id`, `label`, `payload` (JSON lisible, 64 Kio au plus : libellé de la méthode et **seuls les champs que la liste `sync/recovery-fields.ts` déclare saisis par la personne** pour cette méthode, ou pour sa méthode désignante, **et que l'opération a réellement écrits** : entité créée par l'opération, ou clé changée d'après `sync_ops.changes` ; **jamais** un autre champ des paramètres ni une valeur d'avant l'écriture, donc ni titre ou nom en place renvoyé inchangé par un écran, ni champ de `pinnedFields` ou de `pointFields`, ni valeur lue dans un document, §2.8), `size`, `sha256`, `file_path` (nul sans fichier ; sous `files/recovery/<id>/`), `reason`, `origin_operation_id`, `item_key` (rang de l'entrée dans l'opération : empreinte, clé de champ), `created_at`, `erased_at`, `outcome` (nul ; `retained` : acceptée ensuite au renvoi ; `retained-elsewhere` : déjà retenue par l'équipe, envoyée depuis un autre dossier ; `refused` : refusée au renvoi) et `outcome_at`, posés par K seulement pour une écriture renvoyable (§2.8), jamais un retrait. **Unique** : (`origin_operation_id`, `kind`, `item_key`). **Effacer** retire le fichier et le `payload` et pose `erased_at` : la ligne vide empêche de verser de nouveau la même entrée. Reportée **entière** au réalignement (traitée avec les tables `sync_*`, hors étape 6) ; jamais retirée par une sortie d'équipe ; jamais servie ni déposée ; incluse dans les sauvegardes du poste | — | T1c |
+| `sync_ops.effect_absent` (nouvelle colonne, migration du module `sync`) | Propre au poste : vrai quand le réalignement a retiré de ce poste l'effet d'une écriture renvoyable (`old-node`, `not-registered`) d'un projet gardé, **sans la rejouer** ; l'effet n'est appliqué que si le point sert ensuite cette opération ; la marque est levée sans rien appliquer sur une réponse `duplicate` dont l'effet est déjà dans l'état servi, ou sur un refus ; `reason` n'est jamais écrasé (§2.8) | — | T1c |
 | `sync_ops.designated_by` (nouvelle colonne, migration du module `sync`) | Propre au poste : méthode désignante d'une opération désignée (`importFile`, `applyDivergence`…) ; lue par le dossier de récupération pour choisir les champs saisis (§2.8) | — | T0 |
-| `core_pending_writes` (nouvelle, migration du noyau) | Propre au poste (`stationTables` du noyau) : `operation_id`, `project_id`, `method` (`phases.decide`, `projects.close`, `baselines.capture`), `entered` (champs saisis : nature, commentaire, réserves, bilan, libellé), `created_at`, `refusal` ; retirée au retour (`onApplied`) ou gardée avec le motif d'un refus ; déclarée `recoverableStation` (T1d) pour un projet perdu | — | T0j (selon D-SD-16) |
-| `meeting_pending_publications` (nouvelle, migration des réunions) | Propre au poste : même rôle pour `meetings.publishMinutes` (sections portées par l'opération) | — | T0m (selon D-SD-16) |
+| `core_pending_writes` (nouvelle, migration du noyau) | Propre au poste (`stationTables` du noyau) : `operation_id`, `project_id`, `method` (`phases.decide`, `projects.close`, `baselines.capture`), `entered` (champs saisis : nature, commentaire, réserves, bilan, libellé), `created_at`, `refusal` ; retirée au retour (`onApplied`) ou gardée avec le motif d'un refus ; déclarée `recoverableStation` (T1d) pour un projet perdu | — | T0j (D-SD-16 A) |
+| `meeting_pending_publications` (nouvelle, migration des réunions) | Propre au poste : même rôle pour `meetings.publishMinutes` (sections portées par l'opération, motif saisi) | — | T0m-p (D-SD-16 A) |
 | `sync_content_uploads` (nouvelle, migration du module `sync`) | Propre au poste : `sha256`, `size`, `offset_confirmed`, `state`, `updated_at` ; reprise d'un dépôt ou d'une lecture après une coupure | — | T3d |
 
 Une migration par tranche : une migration intégrée est figée (`migrations-frozen`). Les tables propres au poste portent
@@ -1095,14 +1256,14 @@ projet : au réalignement, ses lignes suivent le verdict `grant` de la copie pr�
 | Méthode | Sur le poste, à l'appel | Opération(s) captée(s) | Au point, à la réception, au retour |
 |---|---|---|---|
 | `documents.importFile` (locale) | Lit, convertit, met au magasin, dépose ; crée la copie ; contrôles de l'état | 1) `documents.create`, appliquée tout de suite ; 2) `documents.recordVersion` (v1), appliquée au retour ; toutes deux **désignées** (ci-dessous) | 1) crée l'objet ; 2) numérote v1 dans l'ordre du point. Refus : `create` γ, `recordVersion` α |
-| `documents.generate` (désignante) | Rendu local, dépôt ; **n'écrit aucune ligne répliquée à l'appel sur un document existant** (`template_id`, `documents/service.ts:1523-1528`, passe dans `recordVersion`) ; si le modèle est `local` ou `own-account`, le résumé de l'événement ne le nomme pas (« modèle privé », §2.9) | Nouveau : `create` puis `recordVersion` ; existant : `recordVersion` seule (elle porte `templateId?`) ; désignées | Idem |
+| `documents.generate` (désignante) | Rendu local, dépôt ; **n'écrit aucune ligne répliquée à l'appel sur un document existant** (`template_id`, `documents/service.ts:1715-1720`, passe dans `recordVersion`) ; si le modèle est `local` ou `own-account`, le résumé de l'événement ne le nomme pas (« modèle privé », §2.9) | Nouveau : `create` puis `recordVersion` ; existant : `recordVersion` seule (elle porte `templateId?`) ; désignées | Idem |
 | `documents.importVersion`, `syncExternal` (désignantes) | Travail local sur la copie, dépôt | `recordVersion` au retour, désignée | Numérotée dans l'ordre du point |
 | `documents.applyDivergence` (désignante) | Relit la version, calcule l'écart | **Deux** opérations désignées, chacune avec son identifiant : (1) `projects.update` ou `items.update`, appliquée tout de suite ; (2) `documents.noteDivergenceApplied` (événement seul), appliquée tout de suite | Rejeu sans lecture de fichier. `items.update` : analyse C4. `projects.update` : règle propre de la table `projects` (§2.2) ; chaque opération est refusée ou acceptée pour elle-même |
 | `documents.setArchived` (désignante) | Lecture de la copie avant la transaction ; puis, **dans une seule transaction** : contrôles de l'état, conservation de la copie si elle a changé, archivage | Désignées : `recordVersion` (si la copie a changé, appliquée au retour), puis `documents.writeArchived` (nouvelle méthode captée, appliquée tout de suite), R-ECR v7 (§2.2, colonnes mixtes) | Au point : contrôles de l'état ; appliquée, ou refusée et présentée (γ). À la réception : écrite sans contrôle de l'état local, jamais de lecture de fichier |
 | `documents.acknowledgeParallel` (nouvelle) | Appliquée | Telle quelle (ligne d'ajout seul) | Appliquée ; refus γ |
 | `documents.refreshWorkingCopy` (nouvelle, propre au poste) | §2.5 | Aucune : déclarée **`stationMethods`** (T3), raison `station`, jamais journalisée | — |
 | `documents.adoptPendingVersions` (nouvelle, locale) | §2.11 | Aucune : déclarée **`uncapturedMethods`** (T3), journalisée « écrite localement, non synchronisée », ce qui est vrai (elle écrit `document_versions` sur ce poste seul) | — |
-| Modèles : `importTemplate`, `addFromLibrary`, `copyTemplate`, `importTemplateVersion` | **Désignantes.** Garde de connexion selon la réponse à D-SD-15 (§2.2 R-ECR-5 ; conception : recommandation B, `importTemplateVersion` seule) ; sinon locales, dépôt, contrôles de l'état. Modèle `local` ou `own-account` : §2.9 | `createTemplate` (appliquée tout de suite), puis `recordTemplateVersion` (au retour : brouillon, numéro au point), désignées, **deux opérations** ; `importTemplateVersion` : `recordTemplateVersion` seule | Idem ; refus : `createTemplate` γ, `recordTemplateVersion` α |
+| Modèles : `importTemplate`, `addFromLibrary`, `copyTemplate`, `importTemplateVersion` | **Désignantes.** Garde de connexion pour `importTemplateVersion` seule (D-SD-15 B [D], §2.2 R-ECR-5) ; la création reste possible hors ligne ; sinon locales, dépôt, contrôles de l'état. Modèle `local` ou `own-account` : §2.9 | `createTemplate` (appliquée tout de suite), puis `recordTemplateVersion` (au retour : brouillon, numéro au point), désignées, **deux opérations** ; `importTemplateVersion` : `recordTemplateVersion` seule | Idem ; refus : `createTemplate` γ, `recordTemplateVersion` α |
 | `updateTemplate`, `setBindings`, `associateTemplate`, `dissociateTemplate` | Appliquées après les contrôles de l'état | Telles quelles ; R-ECR v7 | Au point : contrôles de l'état ; appliquée, ou refusée et présentée (`refused-write`, classe par cause : §2.2). À la réception et au retour : aucun contrôle de l'état local |
 | `publishTemplateVersion` | **Refusée si le poste n'est pas connecté au point (D-SD-12 B [D])** ; sinon contrôles et validation ; ligne « publication en attente du point » seulement (R-ECR-5) | Telle quelle, avec l'état validé (P-PUB) ; appliquée au retour | Au point : contrôles, état validé égal au sien, validation ; publiée, ou refusée et présentée. Partout ailleurs : l'état porté est écrit tel quel, puis la ligne est figée |
 | `discardTemplateDraft` | Ligne « abandon en attente du point » ; brouillon et fichier gardés | Telle quelle ; appliquée au retour | Au point : brouillon exigé ; appliquée, ou refusée et présentée. Au retour et à la réception : ligne et fichier retirés |
@@ -1141,12 +1302,30 @@ Conséquences :
      `stationMethods` qui écrirait une table répliquée n'est pas détectée par le code (la session ne compte pas les
      changements par table) : limite écrite ; la revue de chaque tranche le vérifie, et l'essai (25e) de T3 compare les
      empreintes avant et après chaque appel.
+     **Appel imbriqué d'une méthode `stationMethods`** (majeur 4 de la relecture de la v11) [V pour le code, P pour la
+     règle] : aujourd'hui, un appel imbriqué qui a une raison rend toute l'opération appelante non capturable, sauf
+     `undeclared` sans écriture (`api/dispatcher.ts:243-245`). Une opération captée qui lit un modèle en imbriqué
+     (`packs.create` → `documents.getTemplate`, `packs/service.ts:154`) deviendrait `station` dès que T3 déclare cette
+     lecture : `finalState` rendrait un état nul et retirerait la ligne du journal (`sync/service.ts:1308-1316`) ; le
+     pack ne partirait jamais, sans signal. Aujourd'hui l'exception `undeclared` protège ces lectures (le module
+     `documents` n'a pas de `replication`). Règle de T3 :
+     - la politique de capture gagne la liste des méthodes déclarées `stationMethods` (`app/backend-app.ts:164-168`,
+       champ `station`) ;
+     - à `dispatcher.ts:245`, un appel imbriqué de raison `station` **dont la méthode figure dans cette liste** et qui
+       n'a écrit aucune transaction (`op.transactions === txBefore`) ne change pas la raison de l'opération appelante :
+       même exception que `undeclared` ;
+     - s'il a écrit (marque propre au poste), l'opération appelante prend la raison `declared` et est journalisée
+       « écrite localement, non synchronisée » : jamais l'état nul de `station`, donc jamais un retrait silencieux ;
+       au rejeu ailleurs, la marque ne serait pas posée, puisque l'opération n'est pas rejouée ;
+     - les méthodes de `STATION_METHOD_PATTERNS` (`sync.*`, `workspace.*`, `backup.*`…) gardent leur règle actuelle :
+       rien ne change pour elles.
+     Essais T3 (25f) et (25g).
   1. **Une seule transaction** (règle P31-6, `core/sync/journal.ts:38`) : `open`, les blocs `inDesignated` et `seal` sont
      dans **la même transaction** de la méthode désignante. Chaque opération désignée est rejouée seule, en une
      transaction, au point et chez un poste qui reçoit ; à l'origine, ses effets et son inscription sont atomiques. Les
      lectures de fichiers (copie de travail, rendu) se font avant la transaction. Une méthode désignante qui écrit en
      deux transactions est une erreur interne en mode d'essai (la v9 laissait `setArchived` faire la conservation dans une
-     transaction à part, `documents/service.ts:1972, 1758-1770` : l'opération aurait été `multi-transaction`, jamais
+     transaction à part, `documents/service.ts:2226, 2010-2024` : l'opération aurait été `multi-transaction`, jamais
      envoyée).
   2. `CaptureHook.designate?.open(session, { method, operations: [m1, m2, …] })`, appelé avant la première écriture, dans
      cette transaction : K rend `{ at, operations: [{ operationId }, …] }`, **une seule heure** et **un identifiant par
@@ -1166,7 +1345,7 @@ Conséquences :
     `[documents.recordVersion?, documents.writeArchived]` ; `applyDivergence` `[projects.update | items.update,
     documents.noteDivergenceApplied]` ; méthodes de modèle `[createTemplate, recordTemplateVersion]` (T4).
   - **Tout effet d'une méthode désignante sur une ligne répliquée est porté par une opération désignée** (R-ECR-7b) :
-    `generate` ne pose plus `template_id` à l'appel (`documents/service.ts:1523-1528`, insertion de la ligne
+    `generate` ne pose plus `template_id` à l'appel (`documents/service.ts:1715-1720`, insertion de la ligne
     `document_details` d'un document créé hors du module comprise) ; `recordVersion` porte `templateId?` et son port les
     écrit **au retour**. Refusée (α), rien n'est resté écrit sur le poste d'origine.
   - Précédent à corriger par T0 : `journalResolution` (`sync/service.ts:3757-3785`) lit `at = this.s.now()` au moment du
@@ -1204,7 +1383,7 @@ Conséquences :
   version acceptée est écrite, archivé ou non. Essais T3 (19) et (19b).
 - **Document archivé au point quand la version arrive** : `recordVersion` est refusée au rejeu du point, avec ce motif.
   La version reste en attente sur son poste (α). Jamais une version perdue en silence (aujourd'hui, `syncOne` rend
-  `null` sur un document archivé, `service.ts:1758`).
+  `null` sur un document archivé, `documents/service.ts:2010`).
 - **Un refus du point** laisse la ligne en attente avec son motif. L'écran lit l'état au journal par `operation_id`.
 - Champs portés par `recordVersion`, calculés à l'origine : `fileRef`, `projectId`, `workingName`, `baseVersionId`,
   `stateAtCreation`, note ≤ 2 000. Taille bornée (quelques Kio, loin des 4 Mio de `:2725-2728`) : essai unitaire.
@@ -1249,7 +1428,7 @@ Aucune alternative à D-SD-1 A n'est conservée : `generate` et `syncExternal` c
 **Copie servie** : jamais. `stationFiles` déclare `document_details.working_path` (ligne répliquée) : le retrait marche
 pour toute archive. La migration `documents.0004` remplit `document_working_copies` pour les espaces existants.
 
-**Passage en équipe** : l'archive transmise au point contient les copies du poste [V, `authority.ts:2473-2481`]. Le
+**Passage en équipe** : l'archive transmise au point contient les copies du poste [V, `authority.ts:2489-2497`]. Le
 point les retire à l'ouverture (T2).
 
 Répartition : T2 pose la table, la base, la référence, le retrait des copies servies, la migration et les textes. T3
@@ -1378,7 +1557,7 @@ la personne a gardées par « prendre acte ». Aucune lecture restreinte n'est r
 choix γ « garder celle du point », ce qui laissait trois retraits sans choix (défaut bloquant 2 de la relecture de la v8,
 §9).
 
-- **Ce que la tête, ou la conception, retirait sans le choix de la personne** [V, tête `dfacd919`] :
+- **Ce que la tête, ou la conception, retirait sans le choix de la personne** [V, tête `dfacd919`, fichiers `sync/**` inchangés à `4a291a08`] :
   1. les contenus du magasin d'une écriture non acceptée d'un projet perdu : `planContents` (`sync/realign.ts:585-640`,
      `contentsUnsentDropped`) ;
   2. l'**effet sans fichier** d'une écriture en attente d'un projet perdu : le journal `sync_ops` est reporté en
@@ -1397,7 +1576,7 @@ choix γ « garder celle du point », ce qui laissait trois retraits sans choix 
      (`unreappliedCreations`, `realign.ts:866-871`). La v10 en créait elle-même un cas : une référence de plus de 4 Mio
      (« locale / trop gros », §2.16) ;
   8. l'**effet d'une écriture renvoyable** (`old-node`, `not-registered`) d'un projet gardé : ni réappliquée, ni gardée ;
-     au renvoi, `reason` repasse à `NULL` (`service.ts:2598`) et son retour est sauté (`:2933-2934`) : l'effet manque
+     au renvoi, `reason` repasse à `NULL` (`service.ts:2599`) et son retour est sauté (`:2933-2934`) : l'effet manque
      durablement sur son poste d'origine [V, lecture ; le [H] de la relecture est confirmé par le code, non sondé].
   D-SD-4 C dit qu'aucun espace réel n'est utilisé sur plusieurs postes : rien n'est déjà perdu à réparer [D].
 - **Dossier de récupération** (tranche **T1c**, K, `sync/**`) :
@@ -1411,7 +1590,7 @@ choix γ « garder celle du point », ce qui laissait trois retraits sans choix 
     | Sorte | Versée par | Au moment de | Contenu |
     |---|---|---|---|
     | `contents` | K (T1c) | réalignement : contenu du magasin d'une écriture non acceptée et non reportée (version en attente, pièce jointe) | l'octet-fichier, empreinte, nom, taille |
-    | `operation` | K (T1c) | réalignement : toute écriture de ce poste dont l'effet n'est, après le report, **ni accepté ni réappliqué** : état `refused` ; état `local` pour toute raison sauf `in-point-state` (`out-of-scope`, `too-large`, `multi-transaction`, `stopped`, `undeclared`, `declared`, `local-path`, `external`, `secret`, `binary`) ; état `interrupted` avec `transactions > 0` ; écriture renvoyable dont la réapplication a échoué (ci-dessous). **Sauf** : méthode classée « sans effet répliqué » dans la liste des champs saisis ; écriture qui a déjà une entrée `refused-value` par son conflit | le libellé de la méthode (catalogue d'accès), le genre et l'identifiant de l'entité, la date, le motif (raison du journal), **les seuls champs déclarés saisis** pour la méthode (ou pour sa méthode désignante, `sync_ops.designated_by`), les identifiants des objets créés, et les **fichiers de ces objets** présents dans la copie d'origine sous un dossier `objectFileDirs` et absents de la copie préparée (copiés sous `files/recovery/<id>/`). **Jamais** un autre champ des paramètres (défaut majeur 4 de la relecture de la v9 ; majeur 1 de la relecture de la v10) |
+    | `operation` | K (T1c) | réalignement : toute écriture de ce poste dont l'effet n'est, après le report, **ni accepté ni réappliqué** : état `refused` ; état `local` pour toute raison sauf `in-point-state` (`out-of-scope`, `too-large`, `multi-transaction`, `stopped`, `undeclared`, `declared`, `local-path`, `external`, `secret`, `binary`) ; état `interrupted` avec `transactions > 0` ; écriture renvoyable d'un projet gardé dont le réalignement a retiré l'effet (ci-dessous). **Sauf** : méthode classée « sans effet répliqué » dans la liste des champs saisis ; écriture qui a déjà une entrée `refused-value` par son conflit | le libellé de la méthode (catalogue d'accès), le genre et l'identifiant de l'entité, la date, le motif (raison du journal), **les seuls champs déclarés saisis** pour la méthode (ou pour sa méthode désignante, `sync_ops.designated_by`) **que l'opération a réellement écrits** (règle ci-dessous), les identifiants des objets créés, et les **fichiers de ces objets** présents dans la copie d'origine sous un dossier `objectFileDirs` et absents de la copie préparée (copiés sous `files/recovery/<id>/`). **Jamais** un autre champ des paramètres (défaut majeur 4 de la relecture de la v9 ; majeur 1 de la relecture de la v10) |
     | `refused-value` | K (T1c pour le réalignement) ; K avec le module (T0r pour β et γ) | réalignement : chaque `sync_conflicts` ouvert, ou résolu par « prendre acte », d'un projet gardé dont la valeur du poste diffère de l'état servi ; réception d'une écriture qui recouvre une saisie refusée (β) ; « garder celle du point » (γ) | les champs `mine` (clé, valeur saisie), le genre et l'identifiant de l'entité, le motif ; **jamais** `theirs` |
     | `station-row` | K (T1d) pour chaque module qui déclare `recoverableStation` | réalignement : ligne d'une table propre au poste déclarée, d'un projet perdu (au lieu de son retrait, étape 6) | la ligne (colonnes déclarées), le compte auteur |
     | `working-copy` | FORMATS (T2) par `recoverableStation` | réalignement : copie de travail modifiée et non enregistrée d'un projet perdu | l'octet-fichier |
@@ -1430,25 +1609,95 @@ choix γ « garder celle du point », ce qui laissait trois retraits sans choix 
       `applyDivergence` déclare `{ fields: [] }`, car la valeur reportée est lue dans une version du document ; ses
       opérations désignées `items.update` et `projects.update` ne versent donc aucune valeur ;
     - un champ absent de la liste n'est jamais versé : la règle est une liste blanche, pas une liste d'exclusions ;
+    - **un champ de la liste n'est versé que si l'opération l'a réellement écrit** (majeur 1 de la relecture de la v11).
+      Les écrans renvoient des valeurs que la personne n'a pas saisies : `ItemEditor.tsx:174` envoie `title: currentTitle`
+      à chaque `items.update`, `ProjectSheet.tsx:47` envoie `name`, `code` et `description` à chaque `projects.update`
+      [V, tête]. Une liste par chemin de paramètre garderait donc le titre en place de l'objet et le nom du projet, qui
+      sont des valeurs du point ; les retirer de la liste perdrait un renommage saisi (contraire à D-SD-9 A). Règle :
+      - chaque entrée de la liste dit sa sorte : `create` (l'opération crée l'entité qu'elle décrit : `items.create`,
+        `documents.create`, `baselines.capture`, `phases.decide` pour la décision…) ou `update` (elle modifie une entité
+        existante : `items.update`, `projects.update`…), avec, pour `update`, la clé de changement de chaque chemin
+        (par défaut le même nom : `title` → `title`, `fields.*` → `fields.*`) ; **une clé peut être paramétrée** par la
+        valeur d'un autre paramètre : `phases.assignRole` écrit la clé `roles.<roleKey>` pour le paramètre `person`
+        (`core/phases.ts:208-213`), déclarée `{ path: 'person', key: 'roles.{roleKey}' }` (relevé de la relecture de la
+        v12) ; l'essai de structure (20) refuse une clé paramétrée dont le paramètre n'existe pas dans le schéma ;
+        `assignRole` n'a pas de `params.id` : ses changements viennent de la seule entité notifiée qui n'est pas un objet
+        (`changesOf`, `sync/service.ts:1236-1257` ; ici le projet), ce que l'essai (13) vérifie [H, non sondé] ;
+      - **normalisation** : une méthode peut normaliser la valeur avant de l'écrire (`trim` du titre, `core/items.ts:264` ;
+        du nom, du code et de la description, `core/projects.ts:291-293` ; de la personne, `core/phases.ts:197`). Chaque
+        champ `update` déclare la normalisation de sa méthode (`normalize: 'trim'` ou `'trim-empty-null'`) ; une clé ne
+        compte comme écrite que si `normalize(before)` ≠ `after`. Sinon, une valeur du point stockée sans `trim` (par un
+        import ou un connecteur) et renvoyée telle quelle par `ItemEditor` ou `ProjectSheet` serait comptée écrite et
+        versée (relevé de la relecture de la v12) ;
+      - `create` : un champ de la liste présent dans les paramètres est versé si l'opération a bien créé son entité
+        (`sync_ops.created_ids` non vide, lu dans la copie d'origine) ; sinon rien n'est versé ;
+      - `update` : un champ de la liste présent dans les paramètres est versé **seulement si `sync_ops.changes`** (colonne
+        existante, `sync/index.ts:120`, écrite à l'inscription de l'opération depuis l'événement de sa transaction,
+        `sync/service.ts:1211-1257`) **porte sa clé avec `normalize(before)` ≠ `after`** ; la valeur versée est `after` ;
+        **`before` n'est jamais versé** (il n'est lu que pour cette comparaison). `changes` absent (opération qui touche
+        plusieurs entités, ou bornée) : aucune valeur versée, seulement le libellé, la date et le motif (limite écrite) ;
+      - une clé calculée par formule figure dans `changes` (`core/items.ts:268, 276`) mais jamais dans les paramètres
+        (`rejectComputed`, `:169`) : elle n'est donc jamais versée ;
+      - la lecture se fait dans la copie d'origine, avant l'échange (comme tout le dossier) ;
+    - l'essai (16b) de T1c rejoue les paramètres **exacts** de ces deux écrans, et l'essai de garde (16b-src) relit leur
+      source : si un écran ajoute une clé à l'appel, l'essai échoue tant que le cas n'est pas couvert ;
     - **essai de structure** `tests/integration/recovery-fields-inventory.test.ts` (rouge si) : une méthode capturable
-      d'un module qui déclare une `replication`, ou une méthode non captée d'un module qui déclare des tables répliquées,
+      d'un module qui déclare une `replication`, une méthode non captée d'un module qui déclare des tables répliquées, ou
+      **une méthode d'écriture d'un module sans `replication`** (ses écritures sont journalisées `local`, raison
+      `undeclared` ou `local-path`, et versées au dossier : au moins `documents.importFile`, `create`, champ `title`)
       n'est pas classée ; un champ déclaré n'existe pas dans le schéma des paramètres de la méthode ; (à partir de T0) un
       champ déclaré saisi figure dans `pinnedFields` de la méthode ; (à partir de T0n) il figure dans `pointFields` ;
     - chaque tranche qui ajoute une méthode captée la classe dans la même tranche (T0n, T0j, T0m, T3, T4, T4p, T7, T8, CF8
       de la fiche `connecteurs`, T14 d'`assistants-projet-admin`), comme l'inventaire de R-ECR-7a ; le fichier est partagé
       dans l'ordre du §3.2 ;
     - classement initial (T1c) : méthodes captées du noyau, de la finance, du portefeuille, des réunions, de l'accès ;
-      méthodes non captées de `connectors.*` (tables répliquées, responsable M) classées `{ fields: [] }` par défaut ;
+      méthodes non captées de `connectors.*`, **une par une selon les tables qu'elles écrivent** (mineur 8 de la relecture
+      de la v11) : celles qui n'écrivent que les tables propres au poste du module (`connector_connections`,
+      `connector_links`, `connector_syncs`, dossier `connectors`, `connectors/index.ts:33-37`) sont
+      `'no-replicated-effect'` ; celles qui écrivent une table répliquée (objets créés ou modifiés par un relevé,
+      `connector_mail_accounts` et ses tables liées) sont `{ fields: [] }` ; classement relu par M [V à refaire par T1c
+      méthode par méthode] ;
       `ui.*`, `extensions.*`, `hosting.*`, `providers.*` : `'no-replicated-effect'` si leurs tables sont toutes propres au
-      poste [V à refaire par T1c module par module] ; `documents.*` et `imports.*` (`undeclared` aujourd'hui) : champs
-      saisis de `importFile` (`title`, `fields`, `sourcePath`, chemin gardé sur ce poste seulement), de `generate`, etc.
-  - **Écritures renvoyables d'un projet gardé** (majeur 4 de la relecture de la v10) [P, mécanisme au choix de K] : le
-    réalignement les réapplique sur la copie préparée comme les écritures en attente (`reapplyAfterRealign` étendu aux
-    écritures `local` de raison `old-node` ou `not-registered` qui ne sont pas `out-of-scope`). Si la réapplication
-    échoue, l'écriture reste renvoyable, `sync_ops.effect_absent` passe à vrai, et une entrée `operation` est versée (motif
-    « effet non rétabli sur ce poste »). Au retour du point d'une écriture renvoyée avec `effect_absent`, le tirage la
-    rejoue comme une opération reçue (même règle que la marque `at-return`, `service.ts:2931-2934`), puis efface la marque.
-    `reason` n'est jamais écrasé (il porte `old-node` ou `not-registered`, que lit le renvoi explicite, `:2592`).
+      poste [V à refaire par T1c module par module] ; `documents.*` et `imports.*` (sans `replication` aujourd'hui ;
+      `documents.importFile` et `importVersion` ont la raison `local-path`, car ils portent `sourcePath`,
+      `api/dispatcher.ts:70` ; les autres méthodes d'écriture `undeclared`) : champs saisis de `importFile` (`title`,
+      `fields`, `sourcePath`, chemin gardé sur ce poste seulement), de `generate`, etc.
+  - **Écritures renvoyables d'un projet gardé** (`old-node`, `not-registered` ; majeur 4 de la relecture de la v10,
+    majeur 2 de celle de la v11) [P] :
+    - **constat** [V, tête] : `old-node` désigne les opérations en attente d'un espace copié ou restauré comme copie
+      (`ensureCopy`, `sync/service.ts:558-570` ; aussi `:1972` et `:3137`) ; le dossier d'origine a pu les envoyer déjà.
+      C'est pourquoi elles ne sont jamais renvoyées en silence et que le point est idempotent (`authority.ts:689-700`,
+      réponse `duplicate`, sans rejeu). Le réalignement remplace l'état du poste par l'état servi, qui contient leur
+      effet si le dossier d'origine les a envoyées (ou les écritures plus récentes de l'équipe), et ne le contient pas
+      sinon ;
+    - **ce que la v11 faisait, et pourquoi c'est retiré** : elle les rejouait sur la copie préparée, en
+      `source: 'received'` (`:1853`), sautées seulement si tous les `createdIds` étaient présents (`:1835`). Une
+      modification sans contrôle de `rev` aurait écrasé sur ce poste une valeur plus récente de l'équipe (divergence
+      durable et silencieuse) ; une modification avec `requireRev` aurait échoué en CONFLICT et fait verser « travail non
+      retenu » pour un travail que l'équipe avait retenu ;
+    - **règle** : le réalignement **ne les rejoue jamais**. Pour chacune, il pose `sync_ops.effect_absent` et verse une
+      entrée `operation` (champs saisis selon la règle ci-dessus), motif « retirée de ce poste par le réalignement ; elle a
+      peut-être déjà été retenue par l'équipe depuis un autre dossier : « Renvoyer » le vérifie ». `reason` n'est jamais
+      écrasé (il porte `old-node` ou `not-registered`, que lit le renvoi explicite, `:2592`) ;
+    - **renvoi explicite** (existant, `:2583-2601`), lu au résultat de l'envoi (`:2804`) :
+      - `applied` (le point l'accepte maintenant) : rien n'est écrit tout de suite ; le point la sert au tirage comme une
+        opération de ce poste ; le tirage, qui la sauterait (`:2931-2934`), la rejoue parce qu'elle porte
+        `effect_absent` (même règle que la marque `at-return`), puis lève la marque ; l'entrée est annotée
+        `outcome = 'retained'` ; **si ce rejeu échoue** (relevé de la relecture de la v12 : la ligne `own` écrite au
+        résultat d'envoi, `sync/service.ts:2813-2823`, ferait compter l'échec comme reçu, `row || r.ok`, `:2983`) : la
+        marque **reste**, l'échec est consigné (ligne `own` de `sync_received` passée à `failed` avec son motif) et compté
+        dans « reçue(s) non appliquée(s) ici », l'entrée est annotée `outcome = 'replay-failed'` avec le motif ; rien n'est
+        retiré ; le tirage suivant ne la sert plus (`last_seq` avancé) : l'effet reste absent, comme le dit l'entrée ;
+      - `duplicate` dont l'original est `applied` et dont le numéro `seq` rendu par le point est au plus le dernier numéro
+        tiré (`last_seq`) : son effet est déjà dans l'état servi ; **rien n'est appliqué** ; la marque est levée ;
+        `outcome = 'retained-elsewhere'` (« déjà retenue par l'équipe, envoyée depuis un autre dossier ») ;
+      - `duplicate` d'original `applied` dont le `seq` dépasse `last_seq` : l'opération sera servie par un tirage
+        suivant (envoyée par l'autre dossier après l'état servi) ; la marque reste, et le tirage la rejoue à son passage,
+        même si elle vient d'un autre nœud (le tirage la tiendrait sinon pour connue, `:2933`) ;
+      - refus, ou `duplicate` d'original `refused` : rien n'est appliqué ; la marque est levée ; `outcome = 'refused'`,
+        motif du refus ; l'entrée reste ;
+    - sans renvoi, rien ne change : l'entrée reste, l'effet reste absent, comme le dit son motif ; aucune purge ;
+    - une annotation n'est jamais un retrait : l'entrée ne quitte le dossier que par « effacer » (D-SD-9 A, R-14).
   - **Comment** : le réalignement écrit le dossier **avant** l'échange des copies, à partir de la copie d'origine encore
     entière ; si l'écriture échoue, il s'arrête et la copie d'origine reste entière (jamais de perte). Le bilan dit : « N
     élément(s) de votre travail non retenu, gardé(s) dans le dossier de récupération : accès au projet retiré / valeur du
@@ -1457,10 +1706,25 @@ choix γ « garder celle du point », ce qui laissait trois retraits sans choix 
   - **Présentation** : écran « Travail non retenu par l'équipe » [P, libellé à fixer par U], par entrée : nature, nom du
     fichier ou libellé de l'écriture, date, taille, motif. **Chaque entrée n'est présentée qu'à son compte auteur**
     (`account_id`), sur ce poste (cloison de D4 demandée par la fiche `assistants`, O-4). Le **nom du projet** et le
-    **titre de l'objet** ne sont jamais stockés : ils sont lus à l'affichage dans l'état courant, **seulement si le compte
-    les lit encore** ; sinon « projet dont l'accès a été retiré » et « objet de ce projet » (R-48 : « chaque poste ne reçoit
-    que les projets qu'il peut lire », SEC-B-17). Les valeurs affichées sont celles que la personne a elle-même saisies ;
-    l'export JSON ne contient que la ligne stockée, donc aucune donnée du point.
+    **titre de l'objet tels qu'ils sont en place** (au point ou avant l'écriture) ne sont jamais stockés : ils sont lus à
+    l'affichage dans l'état courant, **seulement si le compte les lit encore** ; sinon « projet dont l'accès a été
+    retiré » et « objet de ce projet » (R-48 : « chaque poste ne reçoit que les projets qu'il peut lire », SEC-B-17). Un
+    titre ou un nom **que la personne a elle-même saisi** (création, renommage) est une saisie comme une autre : il est
+    gardé, montré à elle seule et exporté. L'export JSON ne contient que la ligne stockée, donc aucune donnée du point.
+    **Regroupement à l'écran** [P] : les entrées `operation` d'une même méthode, d'un même projet et d'un même jour sont
+    montrées sur une seule ligne dépliable (« 12 synchronisations du connecteur « Tableur RH », le 19 octobre ») ; le
+    stockage reste une entrée par opération (dédoublonnage, export, effacement une à une ou par groupe). Fréquence réelle
+    des écritures de connecteur [V, `grep`] : aucun relevé périodique n'est lancé par les écrans
+    (`renderer/features/connectors`, aucun `setInterval`) ; chaque relevé est un geste de la personne.
+  - **Droits** (mineur 5 de la relecture de la v11) : `sync.recoveryList`, `sync.recoveryOpen`, `sync.recoveryExport` et
+    `sync.recoveryErase` sont déclarées `always` dans `core/access/catalog.ts`, comme `sync.journal` et `sync.conflicts`
+    (`:538-542, 555-559`, motif « présentés même après un retrait de droits ») : sans précision, elles prendraient la règle
+    par défaut, écriture et portée espace (`:638-640`), et un compte en lecture seule, ou dont l'écriture a été retirée
+    (le cas même de D-SD-9 A), ne pourrait ni lister, ni exporter, ni effacer ses entrées. Chacune ne sert que les entrées
+    du compte choisi (`account_id`) ; une entrée d'un autre compte n'existe pas pour lui (`NOT_FOUND`). Le plafond de
+    `tests/unit/access.test.ts:108` passe de 61 à 65, avec leur motif. Noms à deux segments, comme toutes les méthodes
+    du contrat (la v11 écrivait `sync.recovery.list`, forme qu'aucune méthode n'emploie) ; méthodes du poste
+    (`sync.*`, `STATION_METHOD_PATTERNS`) : jamais captées.
   - **Dédoublonnage** : une écriture `refused` ou `out-of-scope` reste au journal et passerait à chaque réalignement. La
     clé unique (`origin_operation_id`, `kind`, `item_key`) et l'insertion « si absente » versent chaque entrée une seule
     fois ; une entrée effacée garde sa ligne vide (`erased_at`) et n'est pas versée de nouveau.
@@ -1493,13 +1757,13 @@ choix γ « garder celle du point », ce qui laissait trois retraits sans choix 
 ### 2.9 Modèles [P, D-SD-10 et D-SD-12 B [D]]
 
 - **Clé « espace » au point** (K) : le magasin du point gagne une clé (empreinte, espace). Point ouvert C5 de K
-  (`types.ts:493-496`).
+  (`types.ts:519-522`).
 - **Portée par la décision d'accès.** Portée de table `{ kind: 'method', method: 'documents.getTemplate' }` (COORD,
   `types.ts`). Elle donne aux lignes une **nouvelle sorte de portée de ligne** `{ kind: 'grant', method }` (K,
   `rowScopeSchema`, `protocol.ts:383-388`). Admission : le compte obtient la décision de cette méthode, cible espace
   (`decide`, `anyScope`). `GET` d'un contenu de clé espace suit la même décision.
   - Pourquoi une sorte nouvelle : traduire la portée en plusieurs portées `account` casserait l'admission, qui exige
-    **toutes** les portées d'une opération (`every`, `sync/service.ts:2327`, `authority.ts:1333`) [V].
+    **toutes** les portées d'une opération (`every`, `sync/service.ts:2327`, `authority.ts:1349`) [V].
 - **Lecteurs de la sorte de portée**. Une seule fonction d'admission ne remplace pas les lecteurs qui ne décident pas une
   admission. Sonde [V, v6, **rejouée à la tête en v9**, §1.3 ter] : avec `grant` ajoutée, le typage échoue à 4 lignes
   seulement ; **six** lecteurs l'ignoreraient en silence.
@@ -1507,29 +1771,29 @@ choix γ « garder celle du point », ce qui laissait trois retraits sans choix 
   | Lecteur | Rôle | Avec `grant` aujourd'hui |
   |---|---|---|
   | `sync/service.ts:2327` | admission au tirage (poste) | erreur de typage |
-  | `authority.ts:1333` | admission au tirage (point) | erreur de typage |
-  | `authority.ts:1485` | portée d'un objet disparu | erreur de typage |
-  | `authority.ts:1647` | clé de regroupement | erreur de typage |
-  | `authority.ts:1419` | extension de la portée servie | muet |
-  | `authority.ts:1505` | relevé des projets touchés | muet |
-  | `authority.ts:2707-2709` | partage projets / comptes de la mémoire de portée | muet |
+  | `authority.ts:1349` | admission au tirage (point) | erreur de typage |
+  | `authority.ts:1501` | portée d'un objet disparu | erreur de typage |
+  | `authority.ts:1663` | clé de regroupement | erreur de typage |
+  | `authority.ts:1435` | extension de la portée servie | muet |
+  | `authority.ts:1521` | relevé des projets touchés | muet |
+  | `authority.ts:2737-2739` | partage projets / comptes de la mémoire de portée | muet |
   | `sync/service.ts:2161-2162` | garde « objet absent » | muet |
   | `sync/realign.ts:275-283` | preuve gardé / perdu | muet |
-  | `access/service.ts:441` | rejeu reçu couvert | muet |
+  | `access/service.ts:590` | rejeu reçu couvert | muet |
   | `sync/scopes.ts:73, 208, 246` | `switch` sur la portée de **table** | à étendre pour `method` |
 
   Règle : le premier commit de K en T4 réécrit **chaque** lecteur de la sorte de ligne (4 + 6 = 10) en `switch (s.kind)`
   exhaustif, terminé par `assertNever(s)`. Les lecteurs d'admission partagent `rowScopeAdmits(scope, view)`. Les autres
   gardent leur rôle, mais avec le même `switch`. Essai : sur ce commit, ajouter `grant` sans le traiter fait échouer
   `npm run typecheck` aux 4 lecteurs typés, et un essai de structure aux 6 autres (sonde rejouée à la tête : 4 lignes ;
-  les 6 muets relus un par un, §1.3 ter). `backup/audit.ts:183` et `authority.ts:2074` n'en sont pas.
+  les 6 muets relus un par un, §1.3 ter). `backup/audit.ts:183` et `authority.ts:2090` n'en sont pas.
 - **Rejeu reçu couvert** : `receivedReplayCovers` couvre aussi une opération de portée `grant` dont la méthode est celle
   de la portée, cible espace.
-- **Événements des modèles** : `project_id` nul (`documents/service.ts:479-481`), donc portée espace (`scopes.ts:160`,
+- **Événements des modèles** : `project_id` nul (`documents/service.ts:659-661`), donc portée espace (`scopes.ts:160`,
   `core/index.ts:56`). Règle : la portée de table de `events` gagne une portée par genre d'entité (COORD, `types.ts` ;
   déclaration dans `core/index.ts`) ; le module documents déclare `document_template` →
   `{ kind: 'method', method: 'documents.getTemplate' }`.
-- **Perte du droit** : la portée servie gagne `grants` (`authority.ts:1706`, `:1379` ; `sync/service.ts:2303` ;
+- **Perte du droit** : la portée servie gagne `grants` (`authority.ts:1722`, `:1395` ; `sync/service.ts:2303` ;
   `PullResponseV2.scopeChanged`). Un droit perdu rend `scopeChanged`, puis le réalignement retire les lignes `grant` non
   obtenues (`realign.ts`, preuve `lost`), leurs fichiers (`objectFileDirs` `documents/modeles`, T1), leurs événements et
   leurs contenus du magasin (§2.8). La vue réduite lit `grants` (`sync/reduced.ts`).
@@ -1549,13 +1813,14 @@ choix γ « garder celle du point », ce qui laissait trois retraits sans choix 
   réalignement retire lignes, fichiers, événements et contenus.
 - **Compatibilité** : un poste qui n'annonce pas la capacité ne reçoit jamais une opération de portée `grant` : retenue
   et signalée (précédent `link-end`).
-- **Pas de nouveau code `403`** : un compte qui ne lit pas reçoit `404 unknown_content` (`authority.ts:2226`).
+- **Pas de nouveau code `403`** : un compte qui ne lit pas reçoit `404 unknown_content` (`authority.ts:2242`).
 - **Dépôt** : `PUT` de clé espace accepté si la décision d'une écriture du groupe `templates` est accordée.
 - **R-ECR v7** pour toutes les écritures de modèle (forme P, classes par cause du §2.2). **D-SD-12 B [D]** (R-ECR-5) :
-  la publication exige la connexion au point ; la portée de la garde (nouvelle version, création) est la question
-  D-SD-15 (§4.2 point 2). Sous chacune de ses options, deux brouillons concurrents d'un même modèle sont départagés au
-  point (le second est refusé, « brouillon déjà présent », classe α). Il n'y a **pas** de « versions parallèles » de
-  modèle (§2.6 vaut pour les documents).
+  la publication exige la connexion au point ; **D-SD-15 B [D]** y ajoute la nouvelle version d'un modèle existant et
+  laisse la création possible hors ligne (§2.2 R-ECR-5). Deux brouillons concurrents d'un même modèle sont départagés au
+  point (le second est refusé, « brouillon déjà présent », classe α ; sous la garde, ce cas ne naît que d'une liaison
+  tombée entre l'appel et le tirage). Il n'y a **pas** de « versions parallèles » de modèle (§2.6 vaut pour les
+  documents).
 - **P-PUB, publication qui porte l'état validé** [P, prouvée par mutation, §1.3] :
   - l'opération distribuée par le point porte l'association (`methodKey`, `typeKey`), les correspondances (`bindings`)
     et la version de méthode (`methodVersion`) que le point a validées ;
@@ -1565,7 +1830,7 @@ choix γ « garder celle du point », ce qui laissait trois retraits sans choix 
     ligne partout. Aucun poste ne relit ses correspondances ni son catalogue de méthodes ;
   - **mise en œuvre**, choix technique de K et FORMATS, écrit en tête de T4 [C] : (i) contexte figé du point
     (`pinnedParams`, T6 quatrième tour), **seulement si la publication n'écrit qu'une entité** (`pinnedParams` exige une
-    seule entité, `authority.ts:977`) : la publication déclare ces clés dans ses `changes`, la
+    seule entité, `authority.ts:993`) : la publication déclare ces clés dans ses `changes`, la
     détection de T6 rend le refus des clés concurrentes (recommandé : un seul mécanisme) ; (ii) sinon, paramètres
     complétés à l'appel (contrat COORD `session.pinParams(patch)`, `call-context.ts` et `session.ts` : ajoute des champs
     déclarés au schéma aux paramètres captés, avant la première transaction, jamais au rejeu) et égalité vérifiée au
@@ -1590,7 +1855,7 @@ choix γ « garder celle du point », ce qui laissait trois retraits sans choix 
     1. **Réalignement** : les tables propres au poste sans `project_id` sont reportées (`realign.ts:956-963`), le dossier
        sous `stationFileDirs` aussi (entrée non résolue reportée) : le modèle survit au réalignement de son auteur ;
     2. **Passage en équipe et `sync.join`** : les données propres au poste sont retirées de l'état initial du point
-       (`authority.ts:2473-2481`, `restoreWithoutStationData`) et de l'espace rejoint (`sync/index.ts:522`) : aucun poste
+       (`authority.ts:2489-2497`, `restoreWithoutStationData`) et de l'espace rejoint (`sync/index.ts:522`) : aucun poste
        autre que celui de l'auteur ne reçoit ligne, fichier ni événement. **Limite écrite** : l'archive de départ est une
        sauvegarde complète du poste de l'auteur ; elle contient ses modèles `local` jusqu'à son retrait à l'ouverture du
        point (même régime que les copies de travail et les enregistrements audio, EC-52) ;
@@ -1598,14 +1863,14 @@ choix γ « garder celle du point », ce qui laissait trois retraits sans choix 
        dans l'état réduit : A (qui porte un modèle `local`), B et le point restent identiques ;
   - **`own-account`** (« synchronisé et visible de son seul auteur ») : tables `document_account_templates` et
     `document_account_template_versions`, **répliquées** à portée de table `{ kind: 'account', column:
-    'owner_account_id' }` (existante, `modules/types.ts:373-378`) : servies aux seuls postes du compte auteur, **jamais
+    'owner_account_id' }` (existante, `modules/types.ts:399-404`) : servies aux seuls postes du compte auteur, **jamais
     enregistrées sur les postes des autres comptes** (le schéma refusé en R-48 enregistrait « le titre et la date […] sur
     les postes de toute l'équipe, cachés à l'écran » : celui-ci ne les envoie pas). Contenus des versions : **clé de contenu
     « compte »** (K : `contentKeySchema`, `PUT` et `GET` acceptés pour le seul compte propriétaire, `404 unknown_content`
     sinon) ; historique : genre `document_template_account` en `stationEventKinds` (l'historique reste au poste où
     l'action a eu lieu : limite écrite). Cette sorte de portée de **table** existe : aucune sorte de portée de **ligne**
-    n'est ajoutée ; la publication et la nouvelle version y suivent la même garde qu'en mode `team` (D-SD-12 B, portée
-    selon D-SD-15) ; les autres écritures suivent la forme P, hors ligne compris ;
+    n'est ajoutée ; la publication et la nouvelle version y suivent la même garde qu'en mode `team` (D-SD-12 B,
+    D-SD-15 B) ; la création reste possible hors ligne ; les autres écritures suivent la forme P, hors ligne compris ;
   - **choix et cadre** : l'administrateur fixe `private_template_modes` (`documents.setTeamOptions`, T11) ; valeur par
     défaut tant qu'il n'a rien fixé : `local` seul [P], le seul mode qui n'envoie rien ; l'auteur choisit, **à la création**,
     un mode permis. **Le mode ne change plus ensuite** [P] : pour en changer, l'auteur copie le modèle (`copyTemplate`) dans
@@ -1622,7 +1887,7 @@ choix γ « garder celle du point », ce qui laissait trois retraits sans choix 
     départ soit faite. Aucun modèle n'est envoyé aux comptes qui lisent les modèles sans ce choix. Espaces déjà en équipe à
     l'arrivée de T4p (aucun réel, D-SD-4 C [D]) : leurs modèles privés restent en mode `team`, limite écrite (R-16) ;
   - **nom d'un modèle privé dans l'historique d'un document** : le résumé de `generated` nomme le modèle
-    (`documents/service.ts:1575-1582`) et l'événement est de portée projet. Pour un modèle `local` ou `own-account`, le
+    (`documents/service.ts:1767-1774`) et l'événement est de portée projet. Pour un modèle `local` ou `own-account`, le
     résumé dit « modèle privé » et les données gardent l'identifiant seul ; essai T4p (13) ;
   - T4p suit T4 **sans livraison entre les deux** : avant T4p, les modèles privés d'un espace d'équipe sont en mode `team`,
     seul mode existant ;
@@ -1633,35 +1898,46 @@ choix γ « garder celle du point », ce qui laissait trois retraits sans choix 
 ### 2.10 Droits, dépôt, invités [P]
 
 - **Écriture** : contrôlée localement puis au point sous le compte auteur (existant).
-- **Dépôt d'un écrivain limité** (T3a) :
-  - `PUT` d'un contenu de projet accepté si le compte a au moins une écriture qui atteint le projet :
-    `accountWritesInProject` (K, `access/service.ts`), pour ce seul usage.
-  - Un `403` de code `no_write_access` n'est plus lu comme « jeton refusé » (`contents.ts:104, 640-642`). Le contenu
-    passe « refusé pour ce compte ». Les autres dépôts du cycle continuent.
-  - **Choix de K déduit de D-SD-2 B** [P] (la décision [D] dit seulement : « un compte en accès partiel qui lit un
-    document en reçoit le fichier à la demande, en lecture seule » ; la règle « servir seulement un contenu désigné » est
-    une déduction de la fiche, réversible) : `GET` sert à tout lecteur du projet un contenu présent au magasin pour ce
-    projet, qu'une ligne le désigne ou non (`authority.ts:2229`) ; après T3a, un écrivain limité peut rendre des octets
-    lisibles sans opération acceptée. Comme un compte qui ne lit qu'une partie du projet recevra des fichiers **à la
-    demande** (T5), le point ne servira **qu'un contenu désigné par une ligne acceptée** dont le compte lit l'objet
-    (option (ii) de la v7, environ +1 cycle, compté dans T3a) ; (i) est écartée. T3a n'est « terminée » qu'avec cet essai.
-- **Lecture** : `GET` aux lecteurs du projet (existant) ; pour un compte qui ne lit qu'une partie du projet, voir
-  « Copies partielles » (T5).
+- **Dépôt d'un contenu** (T3a, refaite en v13) :
+  - `PUT` d'un contenu de projet accepté si **`accountWritesInProject`** (K, `access/service.ts`) : le compte actif a,
+    par une attribution, une permission dont le sélecteur couvre au moins une méthode d'écriture et dont la portée
+    effective peut couvrir une cible du projet (espace ; projet ; type ou objet, sans projet ou de ce projet), **avec ou
+    sans règle, la règle n'étant pas évaluée**. C'est une sur-approximation voulue de « une opération de ce compte qui
+    désigne ce contenu peut être acceptée dans ce projet » : la décision de l'opération porte sur son objet
+    (`meetings.addAttachment` : la réunion), que le dépôt ne connaît pas.
+  - **Règle écrite** [P] : toute tranche qui ajoute une décision d'écriture **hors des rôles** (par exemple l'accès
+    « en lecture et modification » d'une personne désignée, D-UC08-ACC, fiche `uc08-visibilite`) l'ajoute à
+    `accountWritesInProject` et un cas à l'essai (3) de T3a.
+  - Un `403` de code `no_write_access` n'est plus lu comme « jeton refusé » (`contents.ts:104, 640-642`) : les autres
+    dépôts du cycle continuent ; un `403` d'un autre code (jeton) garde la lecture actuelle. **Le contenu refusé reste en
+    attente et l'opération qui le porte reste retenue**, comme à la tête : règle du contrat, « `sync` garantit la
+    présence du contenu au point avant d'y faire accepter l'opération » (`core/contracts/capture.ts:231-233`). La v12
+    libérait cette opération ; la sonde du relecteur a montré qu'une permission à règle la faisait accepter sans son
+    contenu, perdu pour l'équipe et sans signal à l'auteur. Le bilan dit le vrai motif (« non déposé(s) : le compte …
+    n'écrit pas dans ce projet »).
+- **Lecture d'un contenu** : `GET` et `HEAD` aux lecteurs du projet et aux invités d'une réunion dont une pièce jointe
+  désigne le contenu (existant, **inchangé par T3a**). Le « choix (ii) » de la v12 (servir seulement un contenu désigné par
+  une ligne du point) est **retiré** : un lecteur en retard rejoue l'ajout d'une pièce retirée depuis, et le dépôt sert
+  exprès ce contenu (`sync/contents.ts:548-551`, L4.7b D1) ; `HEAD` partage le même code (`authority.ts:2255-2259`).
+  Le contenu non désigné d'une écriture refusée n'est servi qu'à un lecteur de tout le projet qui connaît son empreinte ;
+  aucune ligne ne la lui donne. Pour un compte qui ne lit qu'une partie du projet, la décision de lecture d'un contenu est
+  T5.
 - **Copies partielles** (Q-10) [D, D-SD-2 B] : « un compte en accès partiel qui lit un document en reçoit le fichier à
   la demande, en lecture seule (tranche T5) ; jusque-là, l'objet seul. » Jusqu'à T5 : l'objet seul, « fichier
   disponible sur les postes qui lisent tout le projet ». Avec T5 : le fichier d'une version acceptée est demandé au
-  point au moment d'ouvrir ou d'aperçu (jamais tiré d'office), servi selon le choix (ii) de T3a (contenu désigné, objet
-  lu), posé en **lecture seule** ; `pathToOpen` dit « lecture seule ». La lecture seule est imposée par le noyau
-  (D-UC08-2 : « Un compte qui ne lit qu'une partie d'un projet est en lecture seule partout, imposée par le noyau, sauf
-  sur les actions où il est désigné (accès selon D-UC08-ACC) ») : T5 ne code pas cette règle, il demande la décision
-  d'accès de l'écriture sur le document. Une personne désignée sur une action avec le mode « accès automatique en
-  lecture et modification » (D-UC08-ACC) a la décision d'écriture sur « l'action et les documents qui lui sont liés » :
-  ses versions passent par T3a (écrivain limité).
+  point au moment d'ouvrir ou d'aperçu (jamais tiré d'office), servi **par la règle de lecture que T5 ajoute pour ces
+  seuls comptes** (contenu désigné par une ligne d'un objet que le compte lit), posé en **lecture seule** ; `pathToOpen`
+  dit « lecture seule ». La lecture seule est imposée par le noyau (D-UC08-2 : « Un compte qui ne lit qu'une partie d'un
+  projet est en lecture seule partout, imposée par le noyau, sauf sur les actions où il est désigné (accès selon
+  D-UC08-ACC) ») : T5 ne code pas cette règle, il demande la décision d'accès de l'écriture sur le document. Une personne
+  désignée sur une action avec le mode « accès automatique en lecture et modification » (D-UC08-ACC) a la décision
+  d'écriture sur « l'action et les documents qui lui sont liés » : ses versions sont déposées si `accountWritesInProject`
+  couvre ce chemin (règle écrite ci-dessus) ; sinon elles restent retenues, motif dit, jamais perdues.
 - **Invités** [D, D-SD-8 A] : « l'invité d'une réunion reçoit en lecture seule les documents produits par la réunion
   (par exemple le fichier du compte rendu). » La surface arbitrée [C] accorde `documents.get` et `pathToOpen` sur un
   objet produit par la réunion : elles restent dans `GUEST_READ_METHODS` ; T5 fait servir le fichier, en rapportant la
   version à son document avant `guestsOf` (qui reçoit aujourd'hui l'identifiant de la version, pas du document :
-  `meetings/guests.ts:25-43`, `authority.ts:2222`) ; lecture seule.
+  `meetings/guests.ts:25-43`, `authority.ts:2238`) ; lecture seule.
 - **Contenu actif** reçu d'un autre membre : D-SD-6 A [D] (T3b).
 - **Conflit `refused-write`** : `describe`, au point, ne rend les valeurs du point que si le compte auteur lit l'entité
   au point (décision d'accès) ; sinon des champs sans valeur, et « prendre acte » seul (T0r).
@@ -1678,15 +1954,15 @@ choix γ « garder celle du point », ce qui laissait trois retraits sans choix 
   adoption applique les publications et abandons de modèle en attente.
 - **Restauration sur place** : reprise depuis `last_seq` ; doublons idempotents ; contenus redemandés (existant).
 - **Sauvegarde du point** : après une restauration ancienne, les postes redéposent (`contents.ts:568-581`).
-- **Intégrité** : `pathToOpen` contrôle l'empreinte (`service.ts:1915-1919`). Preuve en T10.
+- **Intégrité** : `pathToOpen` contrôle l'empreinte (`documents/service.ts:2169-2173`). Preuve en T10.
 
 ### 2.12 Contrats partagés : un responsable, un commit en tête de tranche
 
 Chaque tranche ouvre par un commit de contrat seul, par le responsable du contrat, avec ses essais. `types.ts` est à
-COORD ; ses commits se suivent, un par tranche, **dans l'ordre unique de construction du §3.2 : T6b, T1d, T0, T0p, T0r,
-T0n, T0j, T2, T3, T3v, T4, T4p**. T1c ne touche pas `types.ts` (sa liste des champs saisis est un fichier de K,
-`sync/recovery-fields.ts` ; la déclaration `recoverableStation` est T1d). T11 ne touche pas `types.ts` (la v10 la
-comptait à tort dans cette suite). Les commits de `types.ts` des fiches voisines (par exemple `fuites-invite-produits` de
+COORD ; ses commits se suivent, un par tranche, **dans l'ordre unique de construction du §3.2 : T6b (intégrée,
+`d7bd07e2`), T1d, T0, T0p, T0r, T0n, T0j, T2, T3, T3v, T4, T4p**. T1c ne touche pas `types.ts` (sa liste des champs
+saisis est un fichier de K, `sync/recovery-fields.ts` ; la déclaration `recoverableStation` est T1d). T11 ne touche pas
+`types.ts` (la v10 la comptait à tort dans cette suite). T2c, T3a et T12 non plus. Les commits de `types.ts` des fiches voisines (par exemple `fuites-invite-produits` de
 `uc08-visibilite`) s'insèrent dans cet ordre par la procédure P-8.
 
 **Documents de la coordination** [P, même règle que `connecteurs-familles` §3.5] : `docs/CONTRACTS.md`, `docs/STATUS.md`,
@@ -1706,12 +1982,12 @@ texte proposé. Ils ne comptent pas dans la disjonction des tranches prêtes.
 | `src/backend/modules/core/index.ts`, `finance/index.ts`, `meetings/index.ts`, `documents/index.ts` | COORD (noyau), R ou COORD (finance, CH-40), K (réunions), FORMATS (documents) | **Déclaration `refusedWrites`** de chaque module (la v8 ne listait pas ces fichiers) : noyau et `projects` en T0r et T0n, finance en T0n, réunions en T0m, documents en T3 et T4 | T0r, T0n, T0m, T3, T4 | oui |
 | `src/backend/modules/types.ts` | COORD | `ReplicationDeclaration.stationFiles` | T2 | oui |
 | `src/backend/modules/types.ts` | COORD | `ReplicationDeclaration.onOwnReturn?` (R-ECR-3, forme P) ; **`ReplicationDeclaration.appliedOnReturn?`** et **`ReplicationDeclaration.onApplied?`** (avancés de T3 : T0j en a besoin pour les lignes figées du noyau) | **T0p** | oui |
-| idem | COORD | `ManagedFilesDeclaration.projectPath?` ; `BackendModule.syncFacts?` (`retireAdopted`) ; **`ReplicationDeclaration.stationMethods?`** (méthodes qui n'écrivent que des tables propres au poste : raison `station`, §2.4) | T3 | oui |
+| idem | COORD | `ManagedFilesDeclaration.projectPath?` ; `BackendModule.syncFacts?` (`retireAdopted`) ; **`ReplicationDeclaration.stationMethods?`** (méthodes qui n'écrivent que des tables propres au poste : raison `station`, §2.4) ; politique de capture `station` (`app/backend-app.ts:164-168`) et règle de l'appel imbriqué (`api/dispatcher.ts:245` : une méthode `stationMethods` sans écriture ne change pas la raison de l'appelante ; avec écriture, l'appelante prend `declared`) | T3 | oui (aucune méthode de `STATION_METHOD_PATTERNS` ne change) |
 | `sync/service.ts` | K | Implémentation de `designate` pour N opérations (comme `journalResolution`, `:3757`) | T0 | oui |
 | `sync/service.ts` | K | Appel du port `onOwnReturn` au retour d'une opération du poste | T0p | oui |
 | `src/backend/modules/types.ts`, `sync-server/authority.ts` | COORD (contrat), K (appel) | `ReplicationDeclaration.pointParams?(session, op)` : le point réécrit, avant son rejeu, des paramètres de base depuis son état (`rev` des huit écritures de `projects` en T0n ; numéro d'une référence de base en T0j) ; gardés et distribués par le chemin d'`analyze` (`authority.ts:729-736`) ; **`ReplicationDeclaration.pointFields?: Record<string, readonly string[]>`** (champs que `pointParams` peut réécrire, par méthode ; jamais versés au dossier) | T0n | oui |
-| `src/backend/modules/core/index.ts` | COORD | Déclarations du noyau : `pointParams`, `pointFields`, `pinnedFields`, `onOwnReturn` de `projects`, `writeForm: 'P'` de `projects`, `refusedWrites` de `projects` | T0n | oui |
-| `src/backend/modules/core/{index,migrations}.ts`, `meetings/{index,migrations}.ts` | COORD (noyau), K ou C (réunions) | Selon D-SD-16 : `appliedOnReturn` et `onApplied` de `decide`, `close`, `capture` (T0j) et de `publishMinutes` (T0m) ; tables propres au poste `core_pending_writes`, `meeting_pending_publications` ; `pointFields` : `number` (référence), `version` (compte rendu) | T0j, T0m | oui |
+| `src/backend/modules/core/index.ts` | COORD | Déclarations du noyau : `pointParams`, `pointFields`, `pinnedFields`, `onOwnReturn` de `projects`, `writeForms: { project: 'P' }`, `refusedWrites` de `projects` | T0n | oui |
+| `src/backend/modules/core/{index,migrations}.ts`, `meetings/{index,migrations}.ts` | COORD (noyau), K ou C (réunions) | D-SD-16 A : `appliedOnReturn` et `onApplied` de `decide`, `close`, `capture` (T0j) et de `publishMinutes` (T0m-p) ; tables propres au poste `core_pending_writes`, `meeting_pending_publications` ; `pointFields` : `number` (référence), `version` (compte rendu) ; `pinnedFields` : `sections` (compte rendu) | T0j, T0m-p | oui |
 | `src/backend/modules/sync/recovery-fields.ts` (nouveau) | K | Liste des champs saisis, méthode par méthode (§2.8) ; complétée par chaque tranche qui ajoute une méthode captée | T1c, puis T0n, T0j, T0m, T3, T4, T4p, T7, T8 | — |
 | idem | COORD | `ReplicationDeclaration.contentWrites?` ; `syncFacts.unappliedOwnOps`, `syncFacts.pointSeqOf` ; **`ReplicationDeclaration.conflictGuards?`** (le module dit si un choix d'arbitrage est permis, D-SD-13 A, §2.7) | T3v | oui |
 | idem | COORD | `TableScope` : `{ kind: 'method', method }` ; portée de table par genre d'entité (pour `events`) ; `BackendModule.syncFacts.pointConnected?(session)` (le point a répondu à `/v1/health` depuis moins de 15 s [H] : garde de D-SD-12 B) | T4 | oui |
@@ -1721,24 +1997,24 @@ texte proposé. Ils ne comptent pas dans la disjonction des tranches prêtes.
 | Lecteurs de `RowScope` (§2.9) et `sync/scopes.ts` | K | `switch` exhaustifs, `rowScopeAdmits` | T4 (premier commit) | oui |
 | `src/core/sync/conflicts.ts` | K | Champ `version` d'un `transition-invalid` | T3v | oui |
 | `noteUnrecordedWrite`, `supersededEqualWrite`, `pinnedParams` | T6 (puis K) | Employés tels quels par les modules ; propriété CA-14 exigée de `supersededEqualWrite` | — | — |
-| `src/core/access/catalog.ts` | K | Précisions des nouvelles méthodes `documents.*` | T3, T4 | oui |
+| `src/core/access/catalog.ts`, `tests/unit/access.test.ts` | K | T1c : `sync.recoveryList`, `sync.recoveryOpen`, `sync.recoveryExport` (lecture), `sync.recoveryErase` (écriture), `always`, motif écrit ; plafond de l'essai 61 → 65 ; T3, T3d, T11, T4, T4p : précisions des nouvelles méthodes `documents.*` | T1c, T3, T3d, T11, T4, T4p | oui |
 | `src/core/contracts/api/documents.ts` | FORMATS | T2 : `workingCopy` ; T3 : `create`, `recordVersion`, `pendingVersions`, `adoptPendingVersions`, `refreshWorkingCopy`, `acknowledgeParallel`, `noteDivergenceApplied`, `pathToOpen.pendingVersionId`, `DocumentVersion.baseVersionId` et `parallelTo`, résultats de `generate` et `syncExternal` ; T3v : `DocumentDetail.validationPending` ; T4 : `createTemplate`, `recordTemplateVersion`, `publishTemplateVersion` (`methodKey?`, `typeKey?`, `bindings?`), `TemplateDetail.pending` | T2 à T4 | **T3 non** sous D-SD-1 A |
 | `src/core/contracts/api/imports.ts` | DATA | `imports.apply` | T8 | oui |
 | `src/core/contracts/api/packs.ts` | G | `packs.record` | T7 | oui |
 | `docs/CONTRACTS.md` §9 | COORD | R-ECR v7 (classes de colonnes, formes A, P et L, ligne `projects` en forme P avec `rev` fixée par le point, méthodes désignantes et P31-6, convention de l'écriture égale, contrôles de changement, R-ECR-7, inventaire des appelants de `assertWritable`) ; limites de T6 ; règle du report du magasin (T1b) ; dossier de récupération (T1c) ; règle de chaque tranche | T6, T0r, T1b puis toutes | — |
 | Migrations | FORMATS ; COORD pour le noyau ; K pour `sync` | `documents.0004` (T2), `documents.0005` (T3 ; reconstruction de `document_details` et `document_versions` sans clé étrangère vers les modèles), `documents.0006` (T3v : `document_validations`, `document_version_seen`, `document_active_content_ack`), `documents.0007` (T11, `document_team_options`), `documents.0008` (T4, `document_template_pending`), `documents.0009` (T4p, tables `local`), `documents.0010` (T4p, tables `own-account`) ; migrations du noyau (T0 : `events.operation_id` ; T0j : `core_pending_writes`) ; migration des réunions (T0m : `meeting_pending_publications`) ; migrations de `sync` (T1c : `sync_recovery_items`, `sync_ops.effect_absent` ; T0 : `sync_ops.designated_by` ; T3d : `sync_content_uploads`) | T0, T0j, T0m, T1c, T2, T3, T3v, T3d, T11, T4, T4p | figées une fois intégrées |
-| `types.ts` | COORD | `ReplicationDeclaration.writeForm?: 'A' \| 'P' \| 'L'` (forme de la table, lue par `supersededEqualWrite`) | T6b | oui |
+| `types.ts` | COORD | **Fait** (T6b, `d7bd07e2`) : `ReplicationDeclaration.writeForms?: Readonly<Record<string, WriteForm>>`, forme par genre d'entité, lue par `supersededEqualWrite` (`types.ts:349, 361` ; `CONTRACTS.md`, ligne du 2026-10-19) | T6b | oui |
 | `core/sync/protocol.ts`, `sync-server/{authority,contents}.ts`, `sync/contents.ts`, `/v1/health` | K | Dépôt par morceaux avec reprise (`Content-Range`, état du dépôt, lecture par `Range`), place libre du point (`freeBytes`) et refus `insufficient_space` avant réception ; capacité `contents-resume-v1` ; levée de la borne de 128 Mio | T3d | oui (capacité annoncée) |
 | `core/sync/protocol.ts`, `sync-server/authority.ts`, `sync/{index,service,contents}.ts`, `backup/archive.ts` | K ; COORD pour `backup/**` | État servi sans les octets des fichiers gérés désignés par une empreinte du magasin du point ; fichiers lus ensuite par `/v1/contents` (avec la reprise de T3d) ; capacité `snapshot-lean-v1` ; option de `backup.create` qui omet ces fichiers (§3.1 T3e) | T3e | oui (capacité annoncée) |
 | `sync-server/server.ts` (`/v1/health`, `:436`), `modules/hosting/{service,index}.ts`, `renderer/features/hosting/HostingPage.tsx` | K (route), O (module `hosting` et écran d'administration du point) | `freeBytes` dans `/v1/health` ; alerte de place affichée à l'administrateur du point, seuil réglable (la v8 ne listait pas l'écran) | T3d | oui |
 | `core/sync/protocol.ts`, `sync-server/authority.ts`, `core/contracts/api/sync.ts` | K | Présence : `POST /v1/presence`, lecture pour les documents lus par le compte ; capacité `presence-v1` ; éphémère | T11 | oui (capacité annoncée) |
-| `src/core/contracts/api/sync.ts`, `renderer/features/sync/` | K | `sync.recovery.list`, `.open`, `.export`, `.delete` (filtrés par compte auteur) ; écran « Travail non retenu par l'équipe » ; bilan de réalignement (`recovered`) ; valeur `realigned` de `resolution` (`sync/service.ts:4149`) | T1c | oui |
+| `src/core/contracts/api/sync.ts`, `renderer/features/sync/` | K | `sync.recoveryList`, `sync.recoveryOpen`, `sync.recoveryExport`, `sync.recoveryErase` (entrées du compte choisi seulement) ; écran « Travail non retenu par l'équipe » (regroupement par méthode, projet et jour) ; bilan de réalignement (`recovered`) ; valeur `realigned` de `resolution` (`sync/service.ts:4149`) ; `outcome` d'une entrée | T1c | oui |
 | `src/core/contracts/api/documents.ts`, `core/access/catalog.ts` | FORMATS, K | T3d : `documents.resendOversize` ; T11 : `documents.setTeamOptions` (administration), `documents.presence`, `DocumentDetail.editingBy` ; T4p : `TemplateDetail.mode`, `mode?` des méthodes de création de modèle, `documents.markStationOnly` (interne, déclarée non captée), `documents.assignInitialTemplateModes` (locale, passage en équipe) ; T3 : `documents.writeArchived` (captée, désignée par `setArchived`) ; T13 : `documents.openCoedit` | T3, T3d, T11, T4p, T13 | oui |
 | contrat de coédition (`CoeditProvider`) | COORD, famille connecteurs | Ouvrir une session de coédition pour une version, rendre le fichier enregistré ; déclaré par le connecteur, configuré par l'administrateur | T13 | oui |
 
 Implémentations liées : appel de `onOwnReturn`, de l'effet au retour (`appliedOnReturn`) et de `onApplied` par K dans
 `sync/service.ts` (T0p) ; ports de chaque module en forme P (noyau pour `projects` en T0n, documents en T3, modèles en
-T4) ; appel de `pointParams` par K (T0n) ; effets au retour des lignes figées (T0j, T0m, selon D-SD-16) ;
+T4) ; appel de `pointParams` par K (T0n) ; effets au retour des lignes figées (T0j, T0m-p, D-SD-16 A) ;
 ports `refusedWrites` du noyau et de `projects` (T0r, T0n), de la finance (T0n), des réunions (T0m), des documents (T3) et
 des modèles (T4).
 
@@ -1747,7 +2023,7 @@ des modèles (T4).
 - Hypothèse écrite [C] (`CONTRACTS.md` §9.2) : postes et point de même version.
 - **Point ancien** : le poste lit `/v1/health`. Toute opération de documents reste « en attente : point à mettre à
   jour ». La réaffirmation au retour ne demande rien au point : il sert déjà au poste ses propres opérations
-  (`authority.ts:1387`) [V].
+  (`authority.ts:1403`) [V].
 - **Poste ancien** face à un point à jour : il n'annonce pas `documents-v1` ; le point retient ses opérations
   `documents.*` et ne lui remet aucune opération de portée `grant`, ni aucun conflit `refused-write`. Les capacités
   suivent la forme de T6, sans port : aucun écart nouveau pour elles.
@@ -1764,9 +2040,12 @@ des modèles (T4).
 - Portée : T1 et T1b (intégrés) avant tout ajout de contenus (T3, T4).
 - Travail non accepté (fichiers, écritures sans fichier, valeurs refusées ou prises en acte) : dossier de récupération
   du poste (D-SD-9 A), jamais envoyé ni servi ni déposé (§2.8). Il ne garde que les champs que la liste
-  `sync/recovery-fields.ts` déclare saisis par la personne, et les fichiers des objets que ce poste a créés ; jamais une
-  valeur du point, le titre d'un objet existant, un champ porté (`pinnedFields`) ou réécrit par le point
-  (`pointFields`), ni une valeur lue dans un document ; un essai de structure le tient. Chaque entrée n'est montrée qu'à
+  `sync/recovery-fields.ts` déclare saisis par la personne **et que l'opération a réellement écrits** (entité créée, ou
+  clé changée d'après `sync_ops.changes`), et les fichiers des objets que ce poste a créés ; jamais une valeur du point ni
+  une valeur d'avant l'écriture (titre ou nom en place renvoyé inchangé par un écran), un champ porté (`pinnedFields`) ou
+  réécrit par le point (`pointFields`), ni une valeur lue dans un document ; un essai de structure et l'essai (16b), avec
+  les paramètres réels des écrans, le tiennent. Les méthodes du dossier sont `always` mais ne servent que les entrées du
+  compte choisi. Chaque entrée n'est montrée qu'à
   son compte auteur ; le nom d'un projet ou d'un objet que le compte ne lit plus n'y est pas montré (R-48, SEC-B-17).
 - Marques propres au poste (« vue », « avertissement confirmé ») : écrites par des méthodes `stationMethods`, jamais
   captées ni posées sur un autre poste (§2.4).
@@ -1819,7 +2098,8 @@ des modèles (T4).
   sauvegardes d'un autre poste. L'archive de départ du passage en équipe est une sauvegarde complète du poste de l'auteur :
   elle le contient jusqu'à son retrait à l'ouverture du point (§2.9). Le mode d'un modèle ne change pas : on le copie
   dans un autre mode (§2.9).
-- Un `.one` au-delà de la capacité du lecteur (16 Mio) reste refusé comme document jusqu'à la réponse à D-SD-14 (§4.2 point 1).
+- Un `.one` au-delà de la capacité du lecteur (16 Mio) est accepté sans texte extrait, avec la mention « texte non
+  extrait : fichier trop gros pour le lecteur », retrouvé par son seul nom ; ni aperçu ni texte (D-SD-14 A [D], T2c).
 - Ligne `projects` : `rev` peut reculer d'un cran sur le poste d'origine pendant qu'une écriture plus récente attend ;
   après « prendre acte », elle diffère jusqu'à la prochaine écriture reçue (§2.2). `migrate` : objets recalculés sur
   l'état local, hors de T0n (xvii-m).
@@ -1828,12 +2108,16 @@ des modèles (T4).
   version partagée (§2.4).
 - Inventaire des appelants de `assertWritable` et des lectures du statut d'un projet : un essai de structure le tient
   (§2.2) ; toute exception est écrite ; un contrôle écrit sous un autre nom de variable échappe au motif.
-- Lignes figées en équipe (D-SD-16) : entre T0n et T0j, un refus au point d'une décision de jalon, d'une clôture ou d'une
-  référence laisse la ligne sur son poste (« prendre acte » seul) ; avec T0j, selon la réponse, « en attente du point »
-  jusqu'au retour, ou refus à l'appel hors ligne.
-- Dossier de récupération : une méthode classée `{ fields: [] }` (par exemple les écritures de `connectors.*` avant CF8)
-  ne garde que son libellé, sa date et son motif ; la personne sait ce qui a été fait, pas les valeurs. Une méthode
-  `stationMethods` qui écrirait une table répliquée n'est pas détectée par le code (§2.4).
+- Lignes figées en équipe (D-SD-16 A) : entre T0n et T0j, un refus au point d'une décision de jalon, d'une clôture ou
+  d'une référence laisse la ligne sur son poste (« prendre acte » seul) ; avec T0j et T0m-p, « en attente du point »
+  jusqu'au retour, en ligne comme hors ligne ; pendant l'attente d'une clôture, le projet ne se modifie plus sur ce poste.
+- Dossier de récupération : une modification dont `sync_ops.changes` est absent (opération qui touche plusieurs entités)
+  ne garde que son libellé, sa date et son motif ; une écriture d'une copie restaurée retirée par le réalignement n'est
+  rétablie qu'au renvoi accepté (§2.8).
+- Dossier de récupération : une méthode classée `{ fields: [] }` (par exemple les écritures de `connectors.*` sur des
+  tables répliquées avant CF8) ne garde que son libellé, sa date et son motif ; la personne sait ce qui a été fait, pas
+  les valeurs ; l'écran regroupe ces entrées par méthode, projet et jour. Une méthode `stationMethods` qui écrirait une
+  table répliquée n'est pas détectée par le code (§2.4).
 - Avant T3e : un espace d'équipe dont l'état servi dépasse 1 Gio ne peut être ni rejoint ni réaligné [V pour la borne,
   H pour le seuil réel] (T3e).
 
@@ -1844,21 +2128,21 @@ des modèles (T4).
 | Finance, portefeuille | Synchronisés [D, D-SD-0 A, I-1 A] | T6 intégré (réplication, détection, `setCapacity` en forme L) ; `finance/service.ts:104` : R-ECR-7a (T0n) | T0n |
 | Rôles de projet | Convergents (T6r) | Colonne `role_assignments` de la ligne `projects`, table en **forme P avec `rev` fixée par le point** (§2.2). T6r : JSON canonique (RV1), compte associé dans les changements (A6), R-ECR-1 et R-ECR-4 (écriture égale déclarée), **R-ECR-7a et 7b** (`assertWritable` de `phases.ts:191, 244, 324`) ; `assignRole` garde son comportement actuel (il n'écrit ni `updated_*` ni `rev`) | T0r, T0n, T0k (CH-40 « accepté » ne bloque pas, §1.4) |
 | Objets du noyau (`core/items.ts`) | Convergents face à une clôture | T0r : R-ECR-7a (`assertWritable` à l'appel et au point) ; R-ECR-7b (refus pour projet clôturé présenté et arbitrable) ; port qui écrit la ligne du point entière, `rev` compris | aucune décision du propriétaire |
-| Autres appelants du noyau (`core/{links,proposals,baselines,projects,phases,project-migration}.ts`) | Convergents face à une clôture | T0n : même règle que `items.ts`, essais (ix) et (x) par appelant, essai d'inventaire ; **ligne `projects`** : huit écritures, forme P, `rev` fixée par le point, contrôles de domaine joués à l'appel et au point seulement (§2.2) ; **A5** (T0n) : `baselines.capture` calcule l'instantané sur l'état du poste qui rejoue (`baselines.ts:75-79`) → instantané calculé à l'origine et porté (`session.pinParams`, champ `snapshot` dans `pinnedFields`), opération bornée à 4 Mio (au-delà : « locale / trop gros », comportement existant, **versée au dossier au réalignement**, §2.8). Résultat attendu fixé : même référence partout (essai A5). **Numéro et lignes figées** (T0j, selon D-SD-16) : numéro donné par le point (`pointFields`), décision, clôture et référence écrites au retour sous l'option A (essais A5b, pc3-close) | T0, T0k, T0p, T0r, T6b ; T0j : D-SD-16 |
-| Réunions (`meetings/service.ts`) | Convergentes face à une clôture, et pour A2 et A3 | T0m : `assertWritable` de `:253, 511, 1111, 1132` rejoué à la réception → même règle ; **A2 et A3** (`meetings.updateAgendaPoint`, `meetings.updateNotes`) : les événements portent leurs `changes` par clé et notifient le point d'ordre du jour (ou la réunion) comme entité, pour que la détection de T6 les voie ; `it.fails` passés à `it` ; **publication d'un compte rendu** (`publishMinutes`, `meetings/service.ts:1340-1362`) : ligne figée, version et sections lues sur le poste [H, lecture, non sondé] → R-ECR-5 selon D-SD-16 (§2.2). **Hors de cette fiche** : `meeting_minutes_drafts` (`meetings/service.ts:1200, 1302`, `rev + 1` contraire à R-ECR-2, divergence non sondée [H], [O] pour C) | T0r, T0n ; moment A (CH-49 suspendu) ; D-SD-16 pour la publication |
+| Autres appelants du noyau (`core/{links,proposals,baselines,projects,phases,project-migration}.ts`) | Convergents face à une clôture | T0n : même règle que `items.ts`, essais (ix) et (x) par appelant, essai d'inventaire ; **ligne `projects`** : huit écritures, forme P, `rev` fixée par le point, contrôles de domaine joués à l'appel et au point seulement (§2.2) ; **A5** (T0n) : `baselines.capture` calcule l'instantané sur l'état du poste qui rejoue (`baselines.ts:75-79`) → instantané calculé à l'origine et porté (`session.pinParams`, champ `snapshot` dans `pinnedFields`), opération bornée à 4 Mio (au-delà : « locale / trop gros », comportement existant, **versée au dossier au réalignement**, §2.8). Résultat attendu fixé : même référence partout (essai A5). **Numéro et lignes figées** (T0j, D-SD-16 A) : numéro donné par le point (`pointFields`) et jamais recalculé à la réception ; décision, clôture et référence écrites au retour (essais A5b, pc3-close) | T0, T0k, T0p, T0r, T6b (intégrée) ; T0j : D-SD-16 A prise |
+| Réunions (`meetings/service.ts`) | Convergentes face à une clôture, et pour A2 et A3 | T0m : `assertWritable` de `:253, 511, 1111, 1132` rejoué à la réception → même règle ; **A2 et A3** (`meetings.updateAgendaPoint`, `meetings.updateNotes`) : les événements portent leurs `changes` par clé et notifient le point d'ordre du jour (ou la réunion) comme entité, pour que la détection de T6 les voie ; `it.fails` passés à `it` ; **publication d'un compte rendu** (`publishMinutes`, `meetings/service.ts:1340-1362`) : ligne figée, version et sections lues sur le poste [V, sonde du relecteur de la v11] → R-ECR-5 selon D-SD-16 A (§2.2 ; T0m-p : version donnée par le point, sections portées ; la sonde du relecteur montre aujourd'hui un refus au point et deux `receivedFailed`). **Hors de cette fiche** : `meeting_minutes_drafts` (`meetings/service.ts:1200, 1302`, `rev + 1` contraire à R-ECR-2 ; la même sonde montre un CONFLICT du brouillon avant la publication [V du relecteur] ; [O] pour C) | T0r, T0n ; moment A (CH-49 suspendu) ; D-SD-16 A prise |
 | Imports | Synchronisés [D, D-SD-0 A] ; **non répliqués aujourd'hui** (aucune `replication`, `imports/index.ts:34`) | `imports.preview` et `execute` locales ; `imports.apply` désignée ; `revert` capté sous R-ECR v7 ; `assertWritable` de `imports/service.ts:592, 1061` sous R-ECR-7a ; fichier d'origine : reste sur le poste (D-SD-11 A) ; au-delà de 4 Mio : refus expliqué (D-SD-3 A) | D-SD-0, T3, T0n |
 | Packs | Synchronisés [D, D-SD-0 A] | `packs.record` captée (≤ 1 Mio) ; même clé et même version des deux côtés → refus présenté | T0r |
 | Interface | À synchroniser | ADR-U1 §4. Préférences : R-ECR-6. `ui_team_templates` : R-ECR-2 (pas de `rev + 1`). À faire confirmer par K et U [C] | aucune décision du propriétaire (R-51 [D]) |
-| Connecteurs (D-CF-5, D-CF-6, D-CF-12) | Configuration et secrets propres au poste (déjà déclarés) ; **écritures** d'un connecteur dans les données répliquées | Aujourd'hui `connectors.*` est **déclaré non capté** (`connectors/index.ts:33-37`) : les quatre `assertWritable` de `connectors/` ne sont pas rejoués, et `connector_mail_accounts` (table de projet répliquée) n'est écrite que sur le poste. Avec D-CF-6 B (« avant la sortie, les écritures des connecteurs sont répliquées par le point comme les autres données »), ces écritures passent par des méthodes captées et sont sous R-ECR v7 : CF8 applique R-ECR-7a/7b avant de retirer `connectors.*` de `uncapturedMethods` ; l'inventaire de T0n le garde (statut `pending-capture`, §2.2). Ce que chaque connecteur écrit est conçu par la fiche `connecteurs`, pas ici. Dossier de récupération : `connectors.*` est classé `{ fields: [] }` par T1c (libellé, date, motif) ; M affine la liste et CF8 la reprend quand ces écritures deviennent captées | fiche `connecteurs` (M) |
-| Assistants (D4, D5) | Réponses propres au poste | D4 A : les réponses restent sur le poste, visibles et effaçables par leur seul auteur, dans les sauvegardes. D5 (a) : propositions en brouillon puis « Publier dans l'équipe » (méthode captée dédiée, fiche `assistants`). **D5 (b)** : « copies jamais envoyées » vise l'**envoi à l'IA** des copies partielles reçues (`DECISIONS_A_PRENDRE.md:583-588`, option B : « copies envoyables, marquées « copie », avec un nouvel accord »), pas la synchronisation : **cette fiche n'en tire aucune règle** (la v8 en faisait une garde de T5, retirée) | fiche `assistants` |
+| Connecteurs (D-CF-5, D-CF-6, D-CF-12) | Configuration et secrets propres au poste (déjà déclarés) ; **écritures** d'un connecteur dans les données répliquées | Aujourd'hui `connectors.*` est **déclaré non capté** (`connectors/index.ts:33-37`) : les quatre `assertWritable` de `connectors/` ne sont pas rejoués, et `connector_mail_accounts` (table de projet répliquée) n'est écrite que sur le poste. Avec D-CF-6 B (« avant la sortie, les écritures des connecteurs sont répliquées par le point comme les autres données »), ces écritures passent par des méthodes captées et sont sous R-ECR v7 : CF8 applique R-ECR-7a/7b avant de retirer `connectors.*` de `uncapturedMethods` ; l'inventaire de T0n le garde (statut `pending-capture`, §2.2). Ce que chaque connecteur écrit est conçu par la fiche `connecteurs`, pas ici. Dossier de récupération : T1c classe chaque méthode `connectors.*` selon les tables qu'elle écrit (`'no-replicated-effect'` pour les seules tables propres au poste du module, `{ fields: [] }` pour une écriture d'une table répliquée : libellé, date, motif) ; l'écran regroupe ces entrées par méthode, projet et jour ; M relit le classement et CF8 le reprend quand ces écritures deviennent captées | fiche `connecteurs` (M) |
+| Assistants (D4, D5, D-AP-1, D-AP-2) | Réponses propres au poste | **D-AP-1, D-AP-2 C** [D, 19 octobre] : les réponses et brouillons d'un projet qui quitte le poste « restent sur le poste, masqués et effaçables par leur auteur, et redeviennent lisibles (et publiables) si le projet revient » : ils ne sont donc **pas** versés au dossier de récupération ; l'étape 6 du réalignement, qui retire aujourd'hui les lignes propres au poste d'un projet perdu (`realign.ts:951-977`), doit les garder ; T1d offre pour cela le mode `keep` de `recoverableStation` (§3.1) [P], que la fiche `assistants` emploie ou remplace (P-8). D4 A : les réponses restent sur le poste, visibles et effaçables par leur seul auteur, dans les sauvegardes. D5 (a) : propositions en brouillon puis « Publier dans l'équipe » (méthode captée dédiée, fiche `assistants`). **D5 (b)** : « copies jamais envoyées » vise l'**envoi à l'IA** des copies partielles reçues (`DECISIONS_A_PRENDRE.md:583-588`, option B : « copies envoyables, marquées « copie », avec un nouvel accord »), pas la synchronisation : **cette fiche n'en tire aucune règle** (la v8 en faisait une garde de T5, retirée) | fiche `assistants` |
 | `ui_station_preferences`, `ui_meta` | Propres au poste | Déjà déclarés | — |
 
 ### 2.17 Critères d'acceptation de T6 (seul responsable de la détection)
 
-**Modèle intégré** [V, tête `dfacd919`, T6 quatrième tour, `5b755ca9`] : détection générique dans la transaction du rejeu
+**Modèle intégré** [V, tête `4a291a08`, T6 quatrième tour, `5b755ca9`, et T6b, `d7bd07e2`] : détection générique dans la transaction du rejeu
 au point (`entityWriteConflict`, `ConcurrencyIndex`) ; opérations d'autres nœuds seulement ; règle pure
 `analyzeEntityWrite` ; règle 2 limitée au contexte ; `noteUnrecordedWrite`, `rememberEntityKeys`,
-`supersededEqualWrite` **à l'entité** (`authority.ts:944-960`) ; contexte figé (`pinnedParams`, `:968`) ; « saisir »,
+`supersededEqualWrite` **à l'entité** (`authority.ts:951-963`) ; contexte figé (`pinnedParams`, `:984`) ; « saisir »,
 « prendre acte », « renvoyer ma saisie ». La fiche ne reconçoit pas T6 ; elle écrit les propriétés dont elle dépend.
 Les décisions I-1 (garder T6), I-4 (limite acceptée) et I-5 (refus silencieux d'une saisie égale concurrente) sont
 prises [D].
@@ -1880,14 +2164,15 @@ prises [D].
 | CA-11 | Audits ouverts (A2, A3 réunions ; A5 références ; A6 compte d'un rôle) : chacun vert, ou `it.fails` avec limite écrite et responsable nommé | §9 et rapport | cinq `it.fails` (`sync-capacites-equipe.test.ts:934, 956, 994, 1005, 1016`) ; **attribués** : A2 et A3 → T0m ; A5 → T0n (résultat attendu fixé : même référence partout) ; A6 et RV1 → T6r |
 | ~~CA-12~~ | **Retiré** (v6) : le port au retour n'est pas demandé à T6. K le construit en **T0p** (la v9 le plaçait en T3) | — | — |
 | CA-13 | Défauts de la relecture du second tour (S4, S7, S10, MX13, écrans de charge) traités | Relecture du troisième tour | sondes de relecture présentes (`review14-sfp-t3/`), verdict non trouvé [O] |
-| **CA-14** | **`supersededEqualWrite` compatible avec la forme P** : il ne refuse une écriture égale que si l'une de **ses clés** a reçu une autre valeur d'un autre nœud depuis la base (règle du tour 3), **ou** il ignore les entités d'une table déclarée en forme P (`writeForm`). §9 l'écrit | (h1) et (assoc-2) rejoués sur la version intégrée de T6, avec la mutation de la fiche ou avec T4 : verts | **non tenu** : la version intégrée (tour 4) applique la règle d'entité (`authority.ts:944-960`) ; (h1) et (assoc-2) sont rouges sous cette sémantique [V, §1.3 point 6]. Tranche **T6b**, avant T4 |
+| **CA-14** | **`supersededEqualWrite` compatible avec la forme P** : il ne refuse une écriture égale que si l'une de **ses clés** a reçu une autre valeur d'un autre nœud depuis la base (règle du tour 3), **ou** il ignore les écritures d'un genre déclaré en forme P (`writeForms`, T6b). §9 l'écrit | (h1) et (assoc-2) rejoués sur la version intégrée de T6, avec la mutation de la fiche ou avec T4 : verts | **tenu pour le mécanisme** (v12) : T6b intégrée (`d7bd07e2`) ignore les genres déclarés `'P'` dans `writeForms` (`authority.ts:954-955`), essais `sync-forme-p-egale.test.ts` (1), (2), (2b) ; aucun genre réel n'est encore déclaré ; (h1) et (assoc-2) complets restent des essais de T4 (port au retour des modèles) |
 
 **Note de la v8.** T6 est **intégré** (`5b755ca9`, décision I-1 A) ; le message du commit dit « relecture adversariale
 (approuvé au quatrième tour) » et cite les essais rouges puis verts. CA-1 à CA-8, CA-10 et CA-13 ne sont pas rejoués
-ici [H]. CA-9 (RV1) et la part rôles de CA-11 (A6) restent des `it.fails` : ils passent à T6r (avec T0n, T0r) ; A2 et A3 passent à T0m, A5 à T0n (la v8 les disait « repris par T6r, T0m » : aucune tranche ne les prenait). CA-14
-est le seul critère que la fiche sait non tenu ; il conditionne **T4**, pas T6 (déjà intégré). Le critère est confié à
-**T6b** (K, `authority.ts`, `types.ts` de COORD pour `writeForm`), petit changement [P] : `supersededEqualWrite` lit la
-forme de la table ; la saisie égale de la forme L garde le refus sans conflit (I-5 A) ; la forme P ne le subit pas.
+ici [H]. CA-9 (RV1) et la part rôles de CA-11 (A6) restent des `it.fails` : ils passent à T6r (avec T0n, T0r) ; A2 et A3 passent à T0m, A5 à T0n (la v8 les disait « repris par T6r, T0m » : aucune tranche ne les prenait).
+**Note de la v12.** CA-14 a été confié à T6b, intégrée le 2026-10-19 (`d7bd07e2`) avec une forme **par genre
+d'entité** (`writeForms`), et non par table ni par module : la saisie égale de la forme L garde le refus sans conflit
+(I-5 A) ; un genre déclaré `'P'` ne le subit pas. Il ne reste à T4 que la preuve complète (h1) et (assoc-2), avec le
+port au retour des modèles.
 
 ---
 
@@ -1907,100 +2192,159 @@ passage en équipe, à inscrire au moment A) ; responsable à inscrire au moment
 `types.ts`, `call-context.ts`, `dispatcher.ts`, `core/migrations.ts`, `core/index.ts`, `CONTRACTS.md`, `STATUS.md`,
 registre ; Q et S pour T10. Un seul chantier par fichier à la fois.
 
-Trois décisions du propriétaire restent ouvertes : **D-SD-14** (bloque T2c), **D-SD-15** (bloque T4 et T4p) et
-**D-SD-16** (bloque T0j et la partie « publication » de T0m) (§4.2). Les autres tranches ne dépendent que de décisions
-prises (§4.1) ; les points [O] restants sont techniques ou de coordination (§4.2). La v10 écrivait ici « Toutes les
-décisions du propriétaire dont dépendent ces tranches sont prises », alors que D-SD-14 et D-SD-15 étaient ouvertes.
+**Aucune décision du propriétaire ne reste ouverte** pour les tranches de cette fiche : D-SD-14, D-SD-15 et D-SD-16 sont
+tranchées le 19 octobre 2026 (A, B, A ; §4.2). Les points [O] restants sont techniques, de coordination ou
+d'environnement (§4.3). La v11 bloquait T2c, T4, T4p, T0j et T0m-p sur ces trois questions.
 
 ### 3.1 Tranches
 
-**Intégrées** : **T1** (`778db792`), **T1b** (`90850a5c`, corrigée par T1c), **T6** (`5b755ca9`, I-1 A), CS-1
-(`41a6bc9a`), `fuites-preparation-divergences` (`f12c67eb`).
+**Intégrées** : **T1** (`778db792`), **T1b** (`90850a5c`, corrigée par T1c), **T6** (`5b755ca9`, I-1 A), **T6b**
+(`d7bd07e2`, 2026-10-19), **T2b** (`27160be4`, 2026-10-19), **T12** (`f0a70fff`, 2026-10-19, documentaire), CS-1
+(`41a6bc9a`), `fuites-preparation-divergences` (`f12c67eb`), `fuites-historique-listes` (`e7c7ed4d`). Leur contenu reste
+décrit plus bas (T6b, T2b, T12) pour les tranches qui en dépendent.
 
-**T1c — Dossier de récupération** (nouvelle ; K ; D-SD-9 A)
+**T1c — Dossier de récupération** (nouvelle ; K ; D-SD-9 A ; **prête**, §3.3)
 - Contenu (§2.8) :
   - table `sync_recovery_items` et dossier `files/recovery/` (§2.3), **déclarés dans `stationTables` et `stationFileDirs`
     du module `sync`** (`sync/index.ts:849-871`), reportés entiers au réalignement avec les tables `sync_*` (hors étape 6) ;
     colonne `origin_project_id` (jamais `project_id`) ; colonne `account_id` ; clé unique (`origin_operation_id`, `kind`,
-    `item_key`) ; effacement qui laisse une ligne vide (`erased_at`) ;
+    `item_key`) ; effacement qui laisse une ligne vide (`erased_at`) ; colonnes `outcome`, `outcome_at` ;
   - sortes produites par T1c : `contents`, `operation`, `refused-value` (au réalignement) ; T0r produit `refused-value` pour
     β et γ, T1d `station-row`, T2 `working-copy`, T3c `document` ;
   - `planContents` verse au dossier le contenu d'une écriture non acceptée sortie de portée au lieu de le compter retiré ;
   - **liste des champs saisis** `sync/recovery-fields.ts` et son essai de structure (§2.8) : classement initial de toutes
-    les méthodes concernées des modules existants ; liste blanche ; une opération désignée prend les champs de sa méthode
-    désignante (à partir de T0, qui ajoute `sync_ops.designated_by`) ;
+    les méthodes concernées des modules existants, **modules sans `replication` compris** (`documents.importFile` :
+    `create`, `title`), chacune de sorte `create` ou `update` (ou `{ fields: [] }`, `'no-replicated-effect'`) ; liste
+    blanche ; clé de changement par champ, **paramétrée au besoin** (`phases.assignRole` : `person` → `roles.{roleKey}`) ;
+    normalisation déclarée (`trim`, `trim-empty-null`) ; **un champ n'est versé que si l'opération l'a réellement écrit**
+    (entité créée, ou clé de `sync_ops.changes` avec `normalize(before)` ≠ `after` ; `before` jamais versé) ; une opération désignée prend les
+    champs de sa méthode désignante (à partir de T0, qui ajoute `sync_ops.designated_by`) ; `connectors.*` classé méthode
+    par méthode selon ses tables ;
   - **travail sans fichier et écritures locales** : pour chaque écriture de ce poste dont l'effet n'est ni accepté ni
     réappliqué après le report (`refused` ; `local` sauf `in-point-state` ; `interrupted` avec `transactions > 0` ; projet
     perdu **ou gardé**), une entrée `operation` lisible : libellé de la méthode, genre et identifiant de l'entité, date,
-    motif, **seuls les champs déclarés saisis**, identifiants des objets créés et leurs fichiers sous `objectFileDirs`
-    absents de la copie préparée ; versée **avant** l'échange, à partir de la copie d'origine encore entière ;
-  - **écritures renvoyables d'un projet gardé** (`old-node`, `not-registered`) : réappliquées comme les écritures en
-    attente ; en cas d'échec, `sync_ops.effect_absent` (migration de `sync`) et entrée `operation` ; au retour du point
-    d'une écriture renvoyée marquée, effet appliqué au tirage, comme `at-return` ;
+    motif, **seuls les champs déclarés saisis et réellement écrits**, identifiants des objets créés et leurs fichiers sous
+    `objectFileDirs` absents de la copie préparée ; versée **avant** l'échange, à partir de la copie d'origine encore
+    entière ;
+  - **écritures renvoyables d'un projet gardé** (`old-node`, `not-registered`) : **jamais rejouées au réalignement** ;
+    marque `sync_ops.effect_absent` (migration de `sync`) et entrée `operation` qui le dit ; au renvoi explicite : effet
+    appliqué au tirage seulement si le point sert l'opération (`applied`, ou `duplicate` d'origine `applied` dont le
+    `seq` dépasse le dernier tiré), marque levée sans rien appliquer sur un `duplicate` déjà dans l'état servi ou sur un
+    refus ; **rejeu raté au tirage : marque gardée, échec consigné (`sync_received` à `failed`, motif) et compté « reçue
+    non appliquée », entrée annotée `replay-failed`** ; entrée annotée (`outcome`), jamais retirée ;
   - **valeurs gardées** : pour chaque `sync_conflicts` ouvert, ou résolu par « prendre acte », d'un projet gardé dont la
     valeur du poste diffère de l'état servi, une entrée `refused-value` (champs `mine` seulement) ; le conflit reporté est
     marqué résolu `realigned` (valeur nouvelle de `resolution`, type à `sync/service.ts:4149`) avec l'identifiant de
     l'entrée ;
-  - écriture du dossier **avant** l'échange des copies, réalignement arrêté si elle échoue ; `sync.recovery.list/open/
-    export/delete`, filtrés par compte auteur ; écran « Travail non retenu par l'équipe » ; bilan « N élément(s) …
-    gardé(s) dans le dossier de récupération » ; nom du projet et titre de l'objet lus à l'affichage, seulement si le
-    compte les lit encore.
+  - écriture du dossier **avant** l'échange des copies, réalignement arrêté si elle échoue ; méthodes
+    `sync.recoveryList`, `sync.recoveryOpen`, `sync.recoveryExport`, `sync.recoveryErase`, **déclarées `always` dans
+    `core/access/catalog.ts`** (motif écrit ; plafond de `tests/unit/access.test.ts:108` relevé de 61 à 65), qui ne servent
+    que les entrées du compte choisi ; écran « Travail non retenu par l'équipe », entrées regroupées par méthode, projet
+    et jour ; bilan « N élément(s) … gardé(s) dans le dossier de récupération » ; nom du projet et titre de l'objet en
+    place lus à l'affichage, seulement si le compte les lit encore.
   - T1c **ne touche pas `types.ts`** : la liste des champs saisis est un fichier de K ; la déclaration
     `recoverableStation` est la tranche T1d ; `pinnedFields` (T0) et `pointFields` (T0n) sont ajoutés à l'essai de
     structure par ces tranches.
-- Fichiers : K : `sync/{realign,station,index,recovery,recovery-fields,service}.ts` (`recovery.ts` et `recovery-fields.ts`
-  nouveaux ; `service.ts` pour le type de `resolution`, `reapplyAfterRealign` et le tirage ; `index.ts` pour la migration
-  de `sync` : `sync_recovery_items`, `sync_ops.effect_absent`), `core/contracts/api/sync.ts`,
-  `renderer/features/sync/{RecoveryFolder,SyncPage}.tsx` (`RecoveryFolder.tsx` nouveau) ; essais nouveaux
-  `tests/integration/sync-dossier-recuperation*.test.ts`, `tests/integration/recovery-fields-inventory.test.ts`.
+- Fichiers : K : `src/backend/modules/sync/{realign,station,index,recovery,recovery-fields,service}.ts` (`recovery.ts` et
+  `recovery-fields.ts` nouveaux ; `service.ts` pour le type de `resolution`, la lecture des résultats d'envoi d'une
+  écriture marquée et le tirage ; `index.ts` pour la migration de `sync` : `sync_recovery_items`,
+  `sync_ops.effect_absent`), `src/core/contracts/api/sync.ts`, `src/core/access/catalog.ts` (quatre précisions `always`),
+  `tests/unit/access.test.ts` (plafond), `src/renderer/features/sync/{RecoveryFolder,SyncPage}.tsx` (`RecoveryFolder.tsx`
+  nouveau) ; essais nouveaux `tests/integration/sync-dossier-recuperation*.test.ts`,
+  `tests/integration/recovery-fields-inventory.test.ts`, `tests/unit/recovery-fields-ecrans.test.ts` ; à l'intégration,
+  l'entrée de la nouvelle migration de `sync` (après `sync.0015_received_account`, `sync/index.ts:290`) dans la liste
+  `INTEGRATED` de `tests/unit/migrations-frozen.test.ts` (l. 126 ; règle 11 des chantiers, en tête du fichier).
 - Essais : (1) pièce jointe en attente d'un projet perdu : contenu dans le dossier, plus de `contentsUnsentDropped` (le
   contenu est compté retiré à la tête [V, lecture de `realign.ts:631`]) ; (2) écriture du dossier impossible (disque
   plein, droit) : réalignement arrêté, copie d'origine entière ; (3) exporter : octets égaux, empreinte égale ; JSON lisible
   pour une écriture ; (4) effacer : octets et `payload` retirés, ligne vide gardée ; seule action qui retire ; (5) sortie
   d'équipe puis restauration comme copie : dossier présent ; (6) un compte qui ne lit plus le projet ne voit ni son nom ni
-  le titre de l'objet ; (7) un autre poste ne peut ni lire (`404`) ni recevoir le contenu ; (8) poste hors ligne : rien
-  n'est retiré ni versé avant la reconnexion ; (9) sauvegarde et restauration sur place : dossier rendu ; (10) mode
+  le titre en place de l'objet ; (7) un autre poste ne peut ni lire (`404`) ni recevoir le contenu ; (8) poste hors ligne :
+  rien n'est retiré ni versé avant la reconnexion ; (9) sauvegarde et restauration sur place : dossier rendu ; (10) mode
   individuel inchangé ; (11) **passage en équipe et `sync.join`** : l'état initial du point et l'espace rejoint ne
   contiennent ni `sync_recovery_items` ni `files/recovery/` (rouge si la table n'est pas déclarée propre au poste) ;
   (12) bilan juste ; **(13) travail sans fichier d'un projet perdu (objet créé, réunion, capacité, rôle) : une entrée
-  `operation` par écriture, lisible, avec les valeurs saisies ; rouge à la tête** ; **(14) conflit `same-field` ouvert
+  `operation` par écriture, lisible, avec les valeurs saisies (rôle : la personne saisie, lue à la clé
+  `roles.<roleKey>` ; rouge si la clé n'est pas paramétrée) ; rouge à la tête** ; **(14) conflit `same-field` ouvert
   d'un projet gardé, puis réalignement : la valeur du poste est dans le dossier, la valeur du point est rétablie, le
   conflit est marqué `realigned`, trois espaces identiques ; rouge à la tête** ; **(15) idem après « prendre acte »** ;
   **(16) aucune valeur du point (`theirs`) dans le dossier ; une écriture refusée sans conflit (module avant T0r) a son
-  entrée `operation`** ; **(16b) modification d'un objet existant d'un projet perdu : l'entrée ne contient pas son titre
-  (ni dans la table, ni dans l'export) ; seul le champ saisi y est** ; **(16c) liste blanche : une écriture dont les
-  paramètres portent des champs non déclarés (`rev`, identifiants de cibles, champ témoin `readValue` d'un module
-  d'essai) : aucun n'est dans l'entrée ni dans l'export ; rouge si K copie les paramètres entiers** ; **(16d) écriture
-  `local / too-large`, `local / multi-transaction` (module témoin) et `interrupted` après une transaction, d'un projet
-  **gardé**, puis réalignement : une entrée `operation` chacune ; `interrupted` sans transaction : aucune entrée ; rouge à
-  la tête** ; **(16e) document importé sur un espace d'équipe avant T3 (méthode `undeclared`), projet gardé, puis
-  réalignement : entrée avec le titre saisi et le fichier de l'objet copié sous `files/recovery/` ; rouge à la tête
-  (registre l. 426-427 : « pertes au réalignement d'un document ou d'un import fait sur ce poste »)** ; **(16f) écriture
-  renvoyable (`old-node`, après une restauration comme copie) d'un projet gardé : après réalignement, effet présent sur le poste ; si sa réapplication
-  échoue (module témoin), marque `effect_absent`, entrée versée, puis inscription, renvoi explicite et tirage : effet
-  appliqué, trois espaces identiques ; rouge à la tête (effet absent sur l'origine)** ; **(17) deux réalignements de suite :
-  une seule entrée par écriture ; après effacement, aucune entrée n'est versée de nouveau** ; **(18) deux comptes sur le
-  même poste : chacun ne voit, n'exporte et n'efface que ses entrées** ; **(19) ligne d'entrée d'un projet perdu reportée au
-  réalignement suivant (rouge si la colonne s'appelait `project_id`)** ; **(20) essai de structure de la liste des
-  champs : vert le premier jour ; rouge si une méthode capturable d'un module avec `replication` n'est pas classée, ou si
-  un champ déclaré n'est pas dans le schéma de ses paramètres**.
-- Terminé quand : (1) à (20) verts sur l'assemblage ; suites `sync-realign*`, `sync-etat-reduit*`, `sync-replication*`,
-  `backup*` vertes.
-- Dépend de : T1b intégrée. Aucune décision du propriétaire (D-SD-9 A). Fichiers : CH-80 (`sync/**`, « actif », du
-  2026-10-11) est suspendu par la reprise du 2026-10-14 (§1.4) ; moment A avant lancement.
+  entrée `operation`** ; **(16b) paramètres réels des écrans** (majeur 1 de la relecture de la v11) : sur un projet ensuite
+  perdu, (i) `items.update` avec les paramètres exacts d'`ItemEditor.tsx:174` (`id`, `rev`, `title` = titre en place,
+  `fields` = un seul champ changé) : l'entrée contient ce champ, **ni le titre ni aucun autre champ**, dans la table comme
+  dans l'export ; (ii) `projects.update` avec les paramètres exacts de `ProjectSheet.tsx:47` (`name`, `code`,
+  `description` en place, `fields` = un champ changé) : l'entrée ne contient **ni le nom, ni le code, ni la description**,
+  seulement le champ changé ; (iii) renommage d'un objet (`title` changé) : le nouveau titre saisi est dans l'entrée,
+  l'ancien n'y est nulle part ; rouge si la règle s'appuie sur la seule présence d'un chemin dans les paramètres ;
+  (iv) **normalisation** (relevé de la relecture de la v12) : le titre de l'objet et le nom du projet sont stockés au point
+  sans `trim` (« Titre », « Projet » entourés d'espaces, écrits comme par un import ou un connecteur) ; `items.update` et
+  `projects.update` avec les paramètres exacts des deux écrans et un seul champ changé : l'entrée ne contient ni le
+  titre ni le nom ; rouge si la règle compare `before` brut à `after` ;
+  **(16b-src) essai de garde** (`tests/unit/recovery-fields-ecrans.test.ts`) : il relit la source de ces deux écrans et
+  vérifie que les clés passées à `items.update` et à `projects.update` sont celles que (16b) rejoue ; rouge si un écran
+  ajoute une clé, tant que (16b) ne la couvre pas ; **(16c) liste blanche** : une écriture dont les paramètres portent des
+  champs non déclarés (`rev`, identifiants de cibles, champ témoin `readValue` d'un module d'essai) : aucun n'est dans
+  l'entrée ni dans l'export ; une clé calculée par formule n'y est jamais ; rouge si K copie les paramètres entiers ;
+  **(16d) écriture `local / too-large`, `local / multi-transaction` (module témoin) et `interrupted` après une
+  transaction, d'un projet **gardé**, puis réalignement : une entrée `operation` chacune ; `interrupted` sans
+  transaction : aucune entrée ; rouge à la tête** ; **(16e) document importé sur un espace d'équipe avant T3
+  (`documents.importFile`, raison `local-path` : `sourcePath`, `api/dispatcher.ts:70`), projet gardé, puis réalignement :
+  entrée avec le titre saisi et le fichier de l'objet copié sous
+  `files/recovery/` ; rouge à la tête (registre l. 426-427 : « pertes au réalignement d'un document ou d'un import fait
+  sur ce poste »)** ; **(16f) restauration comme copie, le dossier d'origine n'a pas synchronisé l'écriture** : après
+  réalignement, l'écriture n'est pas rejouée (aucun rejeu `source: 'received'` pendant le réalignement), son effet est
+  absent, `effect_absent` vrai, entrée versée ; inscription, renvoi explicite : réponse `applied`, effet appliqué au
+  tirage, entrée annotée `retained`, trois espaces identiques ; **(16g) restauration comme copie, le dossier d'origine a
+  déjà synchronisé l'écriture, puis l'équipe a écrit une valeur plus récente sur la même clé** (majeur 2 de la relecture
+  de la v11) : après réalignement, la valeur de l'équipe est sur la copie (rouge si la copie rejoue l'écriture et écrase la
+  valeur plus récente) ; une écriture de même genre avec `requireRev` ne produit aucun CONFLICT sur la copie ; renvoi
+  explicite : réponse `duplicate` d'origine `applied`, rien n'est appliqué, marque levée, entrée annotée
+  `retained-elsewhere` (et non « travail non retenu » seul) ; trois espaces identiques ; **(16h) même cas, mais le dossier
+  d'origine envoie l'écriture après l'état servi de la copie** : au tirage suivant, l'opération (d'un autre nœud, même
+  identifiant) est rejouée sur la copie malgré sa ligne au journal ; marque levée ; trois espaces identiques ; rouge si le
+  tirage la saute comme « connue » ; **(16i) échec du rejeu au tirage** (relevé de la relecture de la v12) : même cas que
+  (16f), mais un module témoin fait échouer le rejeu de l'opération servie : la marque `effect_absent` reste, la ligne
+  `sync_received` de l'opération porte `failed` et le motif, le bilan compte une « reçue(s) non appliquée(s) ici »,
+  l'entrée est annotée `replay-failed` ; rouge si l'échec est compté « reçue » (`row || r.ok`, `sync/service.ts:2983`) ;
+  **(17) deux réalignements de suite : une seule entrée par écriture ; après
+  effacement, aucune entrée n'est versée de nouveau** ; **(18) deux comptes sur le même poste : chacun ne voit, n'exporte
+  et n'efface que ses entrées ; l'entrée d'un autre compte rend `NOT_FOUND`** ; **(18b) droits** (mineur 5) : un compte en
+  lecture seule, puis un compte dont le droit d'écriture sur le projet a été retiré, listent, ouvrent, exportent et
+  effacent leurs entrées ; rouge si une méthode du dossier prend la règle par défaut (`catalog.ts:638-640`) ;
+  **(19) ligne d'entrée d'un projet perdu reportée au réalignement suivant (rouge si la colonne s'appelait
+  `project_id`)** ; **(20) essai de structure de la liste des champs : vert le premier jour ; rouge si une méthode
+  capturable d'un module avec `replication`, ou une méthode d'écriture d'un module sans `replication` (au moins
+  `documents.importFile`), n'est pas classée, si un champ déclaré n'est pas dans le schéma de ses paramètres, si une clé
+  paramétrée nomme un paramètre absent, ou si une entrée `update` n'a pas de clé de changement** ; **(21) écran : douze entrées `operation` d'une
+  même méthode de connecteur, d'un même projet et d'un même jour sont présentées sur une ligne dépliable ; effacer le
+  groupe retire les douze ; l'export les garde une à une**.
+- Terminé quand : (1) à (21) verts sur l'assemblage, (16i) compris ; suites `sync-realign*`, `sync-etat-reduit*`,
+  `sync-replication*`, `backup*`, `access*` vertes ; essais de réalignement de `cf-E1b` rejoués si elle est intégrée avant
+  (registre).
+- Dépend de : T1b intégrée. Aucune décision du propriétaire (D-SD-9 A). **Après T3a sur `sync/service.ts`** (fichier
+  commun : T3a y ajoute le champ du cycle et une ligne du bilan ; §3.3). Fichiers : CH-80 (`sync/**`) et CH-87
+  (`catalog.ts`) ne bloquent pas (§1.4) ; moment A avant lancement. `catalog.ts` est aussi visé par `ap-T0` (trois lignes
+  du bloc `providers`) et par ACC-1b d'`uc08-visibilite` (en file derrière T1c et `ap-T0`) : un chantier à la fois sur ce
+  fichier ; le registre écrit déjà « `ap-T0` … jamais en même temps que `sd-T1c` » ; ordre recommandé au §3.3.
 
-**T1d — Tables propres au poste versées au dossier** (nouvelle ; COORD pour le contrat, K ; D-SD-9 A)
+**T1d — Tables propres au poste versées au dossier, ou gardées** (nouvelle ; COORD pour le contrat, K ; D-SD-9 A ;
+D-AP-1, D-AP-2)
 - Contenu : contrat `ReplicationDeclaration.recoverableStation?` (`types.ts`, §2.12) ; à l'étape 6 du réalignement
   (`realign.ts:951-977`), une ligne d'une table déclarée dont le projet est perdu est versée au dossier (sorte
   `station-row`, compte auteur par `accountColumn`) au lieu d'être retirée ; ses fichiers déclarés suivent ; seules les
-  colonnes de `columns` sont versées quand la liste est donnée (demande O-4 (c) d'`assistants-projet-admin`).
+  colonnes de `columns` sont versées quand la liste est donnée (demande O-4 (c) d'`assistants-projet-admin`). **Mode
+  `keep`** [P, v12] : une table déclarée `{ table, keep: true }` garde ses lignes d'un projet perdu telles quelles, sans
+  versement, pour un module qui les masque lui-même (D-AP-1, D-AP-2 C : réponses et brouillons d'un assistant
+  « masqués et effaçables par leur auteur », lisibles de nouveau si le projet revient) ; la fiche `assistants` l'emploie
+  ou en demande un autre (P-8).
 - Fichiers : COORD : `src/backend/modules/types.ts` ; K : `sync/realign.ts`, `sync/recovery.ts` ; essais nouveaux.
 - Essais : module de test qui déclare `recoverableStation` : ligne d'un projet perdu versée, lisible par son seul compte
   auteur, exportable, effaçable ; avec `columns`, une colonne non listée n'est ni dans l'entrée ni dans l'export (rouge si
-  la ligne entière est versée) ; table non déclarée : comportement actuel (retrait compté) ; deux réalignements : une seule
-  entrée.
-- Dépend de : T1c ; ordre de `types.ts` (§2.12 : après T6b). Aucune décision du propriétaire. Employée par T2 (copies de travail) et par
-  la fiche `assistants` (T14 : `provider_ask_drafts`, `provider_answers`).
+  la ligne entière est versée) ; avec `keep`, la ligne reste dans sa table après le réalignement, absente du dossier, et
+  toujours présente après un regain du projet (rouge si l'étape 6 la retire) ; table non déclarée : comportement actuel
+  (retrait compté) ; deux réalignements : une seule entrée.
+- Dépend de : T1c ; ordre de `types.ts` (§2.12 : premier commit après T6b, intégrée). Aucune décision du propriétaire.
+  Employée par T2 (copies de travail), T0j (`core_pending_writes`) et, en mode `keep`, par la fiche `assistants`.
 
 **T0 — Heure d'opération, opération des événements, contrat de capture et de désignation**
 - Contenu :
@@ -2051,8 +2395,8 @@ décisions du propriétaire dont dépendent ces tranches sont prises », alors q
   comme `importFile`) : raison `designating`, aucune ligne d'hôte, pas de `local / local-path` ; rouge si `local-path` est
   testé avant `designating`** ; **(14) une opération désignée porte `designated_by` = méthode désignante**.
 - Terminé quand : H4 vert sur l'assemblage, (2) à (14) verts.
-- Dépend de : T1c (fichiers `sync/service.ts`, `sync/index.ts` et `recovery-fields.ts`, dans l'ordre du §3.2) ; T6b
-  et T1d (ordre de `types.ts`). Aucune décision du propriétaire. `TECH.integrite-audit` et CH-40 ne bloquent pas (§1.4).
+- Dépend de : T1c (fichiers `sync/service.ts`, `sync/index.ts` et `recovery-fields.ts`, dans l'ordre du §3.2) ; T1d
+  (ordre de `types.ts`, après T6b intégrée). Aucune décision du propriétaire. `TECH.integrite-audit` et CH-40 ne bloquent pas (§1.4).
 
 **T0k — Implémentation de `CaptureHook.journals`** (K)
 - Contenu : `journals(session)` rend la condition de `journalTransaction` (poste inscrit, ou espace d'équipe avec un
@@ -2086,7 +2430,7 @@ décisions du propriétaire dont dépendent ces tranches sont prises », alors q
   - contrat `ReplicationDeclaration.refusedWrites?` (COORD) : `classOf(method, error)`, `describe`, `realign`, et
     **`recover(session, op)`** (valeurs et fichiers saisis par la personne, **filtrés par la liste des champs saisis**,
     §2.8) ;
-  - sorte `refused-write`, appel de `describe` au point par `conflictOfRefusal` (`authority.ts:1088-1107`), appel de
+  - sorte `refused-write`, appel de `describe` au point par `conflictOfRefusal` (`authority.ts:1104-1123`), appel de
     `realign` par `resolveConflict`, « projet clôturé » distingué de « droit retiré » (K ; le moyen, code ou détail, est le
     choix de K [C]) ; classe γ par défaut ;
   - **dossier de récupération (D-SD-9 A)** : K appelle `recover` et verse une entrée `refused-value` (a) **à la réception
@@ -2116,7 +2460,7 @@ décisions du propriétaire dont dépendent ces tranches sont prises », alors q
   création y rend α ou γ « prendre acte » seul, jamais un port qui supprime (rouge si le port lance un `DELETE`)** ;
   suites `sync-conflicts*` vertes.
 - Terminé quand : (pc1) à (pc9) verts sur l'assemblage ; aucune régression des suites `sync-*`, `items*`, `projects*`.
-- Dépend de : T1c (dossier, liste des champs saisis) ; T0. Aucune décision du propriétaire. `TECH.integrite-audit` ne
+- Dépend de : T1c (dossier, liste des champs saisis) ; T0 ; T3a (même fichier `authority.ts`, ordre du §3.2). Aucune décision du propriétaire. `TECH.integrite-audit` ne
   bloque pas (§1.4).
 
 **T0n — Ligne `projects`, autres appelants du noyau, finance et inventaire** (nouvelle ; COORD ; K pour `authority.ts` ; M pour le classement de `connectors/` et `providers/` ; défaut majeur 1 des relectures de la v7, de la v8 et de la v9 ; majeur 2 de la relecture de la v10)
@@ -2125,8 +2469,8 @@ décisions du propriétaire dont dépendent ces tranches sont prises », alors q
     `core/phases.ts` (`:191, 244, 324`), `core/links.ts` (`:127, 167`), `core/proposals.ts` (`:138, 421`),
     `core/baselines.ts` (`:58`) et `finance/service.ts` (`:104`) ;
   - **ligne `projects`** (§2.2) pour les huit écritures : `pointParams` (le point réécrit `params.rev` ; `pointFields` :
-    `rev`), `rev = params.rev + 1` au rejeu reçu, port `onOwnReturn` (T0p) pour `rev` et `updated_*`, `writeForm: 'P'`
-    (T6b), contrôles du statut (`:401`, `:428`, `project-migration.ts:57`) et de domaine (phase courante, prérequis,
+    `rev`), `rev = params.rev + 1` au rejeu reçu, port `onOwnReturn` (T0p) pour `rev` et `updated_*`,
+    `writeForms: { project: 'P' }` (contrat de T6b, intégrée), contrôles du statut (`:401`, `:428`, `project-migration.ts:57`) et de domaine (phase courante, prérequis,
     `closureOverview`, `revertible`) joués à l'appel et au point seulement, prérequis de `decide` et `close` portés
     (`session.pinParams` ; `pinnedFields` : `checks`) ; port γ qui écrit la ligne du point entière pour `update`,
     `reopen`, `archive`, `unarchive`, `migrate`, `revertMigration` et `assignRole` ;
@@ -2144,7 +2488,7 @@ décisions du propriétaire dont dépendent ces tranches sont prises », alors q
     modules n'est modifié ; `imports` et `documents` : `not-replicated`.
 - Fichiers : COORD : `src/backend/modules/core/{phases,links,proposals,baselines,projects,project-migration}.ts` (CH-40
   « accepté » pour `phases.ts` et `baselines.ts`, sans blocage, §1.4), `src/backend/modules/core/index.ts` (`pointParams`,
-  `pointFields`, `pinnedFields`, `onOwnReturn`, `writeForm`, `refusedWrites` de `projects`),
+  `pointFields`, `pinnedFields`, `onOwnReturn`, `writeForms`, `refusedWrites` de `projects`),
   `src/backend/modules/finance/service.ts`, `src/backend/modules/finance/index.ts`, `src/core/contracts/api/core.ts`
   (champs portés : prérequis, instantané) ; COORD : `src/backend/modules/types.ts` (`pointParams`, `pointFields`) ; K :
   `src/backend/sync-server/authority.ts` (appel de `pointParams` à côté d'`analyze`, `:729-736`),
@@ -2162,73 +2506,92 @@ décisions du propriétaire dont dépendent ces tranches sont prises », alors q
   du §2.2.
 - Terminé quand : essais verts ; suites `phases*`, `links*`, `proposals*`, `baselines*`, `projects*`, `finance*` vertes ;
   inventaire et liste des champs saisis tenus.
-- Dépend de : T0 (`pinParams`, `pinnedFields`), T0k, T0p, T0r, T6b. Aucune décision du propriétaire (D-SD-16 ne touche
-  que T0j).
+- Dépend de : T0 (`pinParams`, `pinnedFields`), T0k, T0p, T0r ; T6b intégrée. Aucune décision du propriétaire
+  (D-SD-16 A, prise, touche T0j).
 
 **T0j — Lignes figées du noyau en équipe : décision de jalon, clôture, référence de base** (nouvelle ; COORD ; K pour
-l'appel au retour ; majeur 2 de la relecture de la v10 ; **non prête : attend D-SD-16**, §4.2 point 3)
-- Contenu, si le propriétaire répond **A** (recommandation) : en équipe, `phases.decide`, `projects.close` et
-  `baselines.capture` suivent R-ECR-5 (§2.2) : à l'appel, contrôles complets et ligne `core_pending_writes` (« décision de
-  jalon en attente du point », « clôture en attente du point », « référence n° ? en attente du point ») ; déclarées
-  `appliedOnReturn` (T0p) : effet entier écrit au retour avec les paramètres servis par le point ; `pointFields` :
-  `number` de la référence (le point le réécrit à `MAX + 1` de son état) ; refus : α (garder en attente ; verser au
-  dossier, champs saisis seulement) ; tant qu'une clôture est en attente, toute écriture du projet est refusée à l'appel
-  (« Clôture en attente du point ») ; un second `decide` de la même phase aussi ; `core_pending_writes` déclarée
-  `recoverableStation` (T1d) pour un projet perdu ; écrans (phases, clôture, références). Si **B** : même mécanisme,
-  plus un refus à l'appel quand le poste n'est pas connecté au point (« … exige la connexion au point »), garde
-  `syncFacts.pointConnected` (contrat de T4 avancé ici). Si **C** : rien ne change à T0n ; T0j se réduit aux essais
-  témoins de la divergence et à sa présentation. Si **D** : levée du déclencheur pour le seul retrait et la
-  renumérotation sur le poste d'origine d'une ligne refusée, dans une migration du noyau, après versement au dossier.
+l'appel au retour ; majeur 2 de la relecture de la v10 ; **D-SD-16 A [D]**)
+- Contenu (D-SD-16 A, §2.2 R-ECR-5) : en équipe, `phases.decide`, `projects.close` et `baselines.capture` restent possibles
+  hors ligne et suivent R-ECR-5 : à l'appel, contrôles complets et ligne `core_pending_writes` (« décision de jalon en
+  attente du point », « clôture en attente du point », « référence n° ? en attente du point ») ; rien n'est écrit dans
+  `milestone_decisions` ni `project_baselines` ; déclarées `appliedOnReturn` (T0p) : effet entier écrit au retour avec les
+  paramètres servis par le point ; `pointFields` : `number` de la référence (le point le réécrit à `MAX + 1` de son
+  état) ; **à la réception, le numéro porté est écrit tel quel, jamais recalculé** (la tête le recalcule : cause de la
+  divergence silencieuse sondée par le relecteur) ; prérequis et instantané portés (`pinParams`, T0n) ; refus : α, montré,
+  avec deux choix : « garder » (le geste reste affiché en attente, non retenu) ou « verser au dossier » (champs saisis
+  seulement) ; tant qu'une clôture est en attente, toute écriture du projet est refusée à l'appel (« Clôture en attente du
+  point ») ; un second `decide` de la même phase aussi ; `core_pending_writes` déclarée `recoverableStation` (T1d) pour
+  un projet perdu ; écrans (phases, clôture, références) : état « en attente du point », refus et ses deux choix.
 - Fichiers : COORD : `src/backend/modules/core/{phases,baselines,index,migrations}.ts` (`core_pending_writes`,
   déclarations), `src/core/contracts/api/core.ts` (état « en attente »), `src/renderer/features/projects/{PhasesTab,
   BaselinesTab}.tsx` et le dialogue de clôture (CH-40 « accepté », sans blocage), `src/backend/modules/sync/recovery-fields.ts`
   (K) ; essais nouveaux `tests/integration/sync-lignes-figees.test.ts`.
-- Essais (option A) : **(pc3-close) A et B clôturent chacun le projet sans tirer ; A synchronise d'abord : la clôture de A
-  est acceptée ; celle de B est refusée au point (`:401`) ; B n'a jamais écrit de décision ; sa ligne en attente garde le
+- Essais : **(pc3-close) A et B clôturent chacun le projet sans tirer ; A synchronise d'abord : la clôture de A est
+  acceptée ; celle de B est refusée au point (`:401`) ; B n'a jamais écrit de décision ; sa ligne en attente garde le
   motif ; « verser au dossier » : le bilan de B est dans le dossier ; trois espaces identiques avec une seule décision de
   clôture, celle de A ; rouge à la tête (décision de B gardée en silence)** ; **(A5b) A et B capturent chacun une
-  référence hors ligne : n° 3 et n° 4 partout, instantanés portés, aucun `receivedFailed` ; rouge à la tête (unicité
-  violée sur B)** ; (dj-1) `decide` hors ligne : phase inchangée sur le poste jusqu'au retour, puis identique partout ;
-  (dj-2) refus du point pour un prérequis non rempli au point : rien d'écrit sur le poste, motif présenté ; (dj-3) clôture
-  en attente : `items.update` du projet refusé à l'appel ; (dj-4) réalignement avec une décision en attente : retour sauté,
-  ligne en attente retirée par `onApplied` ; (dj-5) mode individuel : comportement actuel. Chaque essai est rouge si la
-  ligne figée est écrite à l'appel en équipe.
-- Dépend de : **D-SD-16** ; T0n, T0p, T1d. Non prête.
+  référence hors ligne (dernière référence n° 1) ; A synchronise, puis B, puis A : rien n'est écrit dans
+  `project_baselines` de A ni de B avant le retour ; RA = 2 et RB = 3 sur A, sur B et au point, instantanés portés ; les
+  lignes `project_baselines` des trois espaces sont comparées une à une (numéro, libellé, instantané) ; rouge à la tête :
+  B a RB = 2 et RA = 3, **sans aucun refus ni `receivedFailed`** (sonde du relecteur de la v11) — l'essai ne s'appuie donc
+  jamais sur un compteur d'échecs** ; (A5c) même scénario, B reçoit la référence de A avant le retour de la sienne : RA = 2
+  écrit à la réception avec le numéro porté, puis RB = 3 au retour ; (dj-1) `decide` hors ligne : phase inchangée sur le
+  poste jusqu'au retour, puis identique partout ; (dj-2) refus du point pour un prérequis non rempli au point : rien
+  d'écrit sur le poste, motif présenté, « garder » et « verser au dossier » offerts ; (dj-3) clôture en attente :
+  `items.update` du projet refusé à l'appel ; (dj-4) réalignement avec une décision en attente : retour sauté, ligne en
+  attente retirée par `onApplied` ; (dj-5) mode individuel : comportement actuel. Chaque essai est rouge si la ligne figée
+  est écrite à l'appel en équipe.
+- Dépend de : T0n, T0p, T1d. D-SD-16 A prise [D].
 
 **T0m — Réunions : contrôles de projet à la réception, défauts A2, A3, publication d'un compte rendu** (nouvelle ; K pour `meetings/**` ou C ; défaut majeur 1 de la v7 ; A2 et A3 attribués en v9 ; publication ajoutée en v11)
 - Contenu : même règle pour `meetings/service.ts` (`:253, 511, 1111, 1132`) : R-ECR-7a et 7b, port `refusedWrites`,
   essais (ix) et (x) ; **A2 et A3** : `meetings.updateAgendaPoint` et `meetings.updateNotes` écrivent des événements qui
   portent leurs `changes` par clé et notifient le point d'ordre du jour (ou la réunion) comme entité, pour que la
-  détection de T6 les voie (`sync-capacites-equipe.test.ts:1005-1027`) ; **publication d'un compte rendu**
-  (`publishMinutes`, `:1340-1362`, ligne figée, version lue sur le poste) : selon D-SD-16, même règle que T0j (version
-  donnée par le point, sections portées, ligne `meeting_pending_publications`) — sous-tranche **T0m-p**, non prête avant
-  la réponse ; classement des méthodes des réunions dans la liste des champs saisis ; `meeting_minutes_drafts` reste hors
-  de cette fiche (§2.16).
+  détection de T6 les voie (`sync-capacites-equipe.test.ts:1005-1027`) ; classement des méthodes des réunions dans la
+  liste des champs saisis ; `meeting_minutes_drafts` reste hors de cette fiche (§2.16).
+- **Sous-tranche T0m-p — publication d'un compte rendu** (D-SD-16 A [D]) : `publishMinutes` (`:1340-1362`, ligne figée,
+  version et sections lues sur le poste) suit la même règle que T0j : à l'appel, contrôles complets (dont le motif d'une
+  version suivante, `:1349-1351`) et ligne `meeting_pending_publications` ; sections portées (`pinParams` ; `pinnedFields` :
+  `sections`) ; version donnée par le point (`pointFields` : `version`) ; à la réception, sections et version portées
+  écrites telles quelles, sans relire le brouillon local ni le dernier numéro local, sans contrôle de l'état local
+  (motif, brouillon identique) ; au retour, effet écrit par K (`appliedOnReturn`) ; refus : α, montré, « garder » ou
+  « verser au dossier » (sections saisies et motif) ; une seconde publication du même compte rendu est refusée à l'appel
+  tant que la première est en attente.
 - Fichiers : `src/backend/modules/meetings/service.ts`, `src/backend/modules/meetings/index.ts` (déclaration
-  `refusedWrites`), `meetings/migrations.ts` (T0m-p), `tests/integration/sync-capacites-equipe.test.ts` (A2, A3 : lignes
-  1005, 1016 ; après T0n, même fichier), `src/backend/modules/sync/recovery-fields.ts`, essais nouveaux.
+  `refusedWrites`, `appliedOnReturn`, `pinnedFields`, `pointFields`), `meetings/migrations.ts` (T0m-p),
+  `tests/integration/sync-capacites-equipe.test.ts` (A2, A3 : lignes 1005, 1016 ; après T0n, même fichier),
+  `src/backend/modules/sync/recovery-fields.ts`, écran du compte rendu (`renderer/features/meetings/**`, état « en attente
+  du point »), essais nouveaux.
 - Essais : une opération de réunion acceptée au point avant une clôture locale : appliquée sur le poste, aucun
   `receivedFailed` ; une opération refusée pour projet clôturé : conflit présenté et arbitrable ; **A2 et A3 : conflit
-  présenté, trois espaces identiques (`it.fails` passés à `it`)** ; (T0m-p) deux publications concurrentes du compte rendu
-  d'une même réunion : versions 2 et 3 partout, aucun `receivedFailed`.
-- Dépend de : T0r ; T0n (fichier d'essai commun) ; ordre avec les tranches « en file » de `uc08-visibilite` sur
-  `meetings/service.ts` au moment A (CH-49 suspendu, §1.4) ; **D-SD-16** pour T0m-p seulement.
+  présenté, trois espaces identiques (`it.fails` passés à `it`)** ; **(T0m-p) causes corrigées d'après la sonde du
+  relecteur de la v11** : (p1) brouillon rédigé en ligne et identique partout ; A (Camille) et B (Lou) publient chacun la
+  v1 hors ligne ; A synchronise d'abord : sa v1 est acceptée ; la publication de B est refusée au point pour le motif de
+  correction exigé (`VALIDATION`) et montrée sur B ; rien n'a été écrit dans `meeting_minutes` de B ; B reçoit la v1 de A ;
+  aucun `receivedFailed` ; `meeting_minutes` identique sur A, B et le point (une seule ligne, « v1 Camille ») ; rouge à la
+  tête (B garde sa « v1 Lou », la v1 de A y échoue) ; (p2) scénario exact de la sonde : A et B modifient chacun le
+  brouillon hors ligne (« Texte de A », « Texte de B »), puis publient ; A synchronise d'abord ; le refus du brouillon de B
+  (`CONFLICT` du module) est présenté (T0r, γ) ; la publication de B est refusée (motif) et montrée ; la publication de A
+  reçue sur B écrit **les sections portées** (« Texte de A ») et non le brouillon local de B ; aucun `receivedFailed` ;
+  rouge à la tête (2 `receivedFailed`, B garde « v1 Lou : Texte de B ») ; la divergence propre de `meeting_minutes_drafts` (`rev + 1`) reste hors de cette fiche ([O] pour C), et
+  l'essai ne compare que `meeting_minutes` ; (p3) B, après la réception, publie de nouveau avec un motif : v2 de B
+  acceptée, identique partout ; (p4) mode individuel : comportement actuel. La v11 attendait « versions 2 et 3 partout » :
+  c'était faux, une seconde version sans motif est refusée au point.
+- Dépend de : T0r ; T0n (fichier d'essai commun) ; ordre avec les tranches de `uc08-visibilite` sur
+  `meetings/service.ts` au moment A (CH-49 suspendu, §1.4) ; T0m-p : T0p, T1d. D-SD-16 A prise [D].
 
-**T6b — CA-14 : `supersededEqualWrite` et la forme P** (nouvelle ; K, COORD ; **prête**, §3.3)
-- Contenu : déclaration `ReplicationDeclaration.writeForm?: 'A' | 'P' | 'L'` (COORD) ; `supersededEqualWrite`
-  (`authority.ts:944-960`) ignore les entités d'une table déclarée `'P'` (règle d'entité gardée pour les autres) ; forme L
-  inchangée (I-5 A : refus silencieux de la saisie égale concurrente) ; texte du §9 de `CONTRACTS.md` livré, écrit par la
-  coordination à l'intégration. Aucune table réelle n'est déclarée `'P'` dans cette tranche : comportement des modules
-  inchangé.
-- Fichiers : COORD : `src/backend/modules/types.ts` ; K : `src/backend/sync-server/authority.ts` ; essai nouveau
-  `tests/integration/sync-forme-p-egale.test.ts` (module témoin).
-- Essais : (1) module témoin, table déclarée `writeForm: 'P'`, écriture égale de A pendant qu'un autre nœud écrit une
-  autre clé de la ligne : **acceptée** au point, aucun refus `supersededEqualWrite` (rouge sous la règle d'entité de la
-  tête) ; (2) même scénario, table sans déclaration : refus actuel (rouge si la règle change pour tous) ; (3) C10 ×2, C17,
-  C20, sondes ABA ×4 et « retenue » de T6 : toujours verts (I-5 A). (h1) et (assoc-2) complets (trois espaces identiques)
-  demandent le port au retour : ils restent des essais de T4.
-- Dépend de : T6 intégré. Aucune décision du propriétaire. Avant T0n (la table `projects` est déclarée en forme P) et
-  T4. Premier commit de la suite de `types.ts` (§2.12).
+**T6b — CA-14 : `supersededEqualWrite` et la forme P** — **intégrée** (`d7bd07e2`, 2026-10-19 ; K, COORD)
+- Livré [V, `git show --stat`, lecture] : `ReplicationDeclaration.writeForms?: Readonly<Record<string, WriteForm>>`, forme
+  **par genre d'entité** (`types.ts:349`, `WriteForm` `:361`) ; `supersededEqualWrite` ignore les écritures égales d'un
+  genre déclaré `'P'` (`authority.ts:954-955`), règle d'entité gardée pour tout autre genre ; un genre déclaré sous deux
+  formes n'en a aucune (`portFormKindsOf`, `:2647-2653`) ; essai `tests/integration/sync-forme-p-egale.test.ts`
+  ((1), (2), (2b), `:190-227`) ; ligne de `CONTRACTS.md` du 2026-10-19. Aucun genre réel déclaré : comportement des
+  modules inchangé.
+- Écart avec la v11, voulu : la v11 prévoyait une valeur unique par module (`writeForm`) ; la relecture de la v11
+  (mineur 6) a demandé une forme par table ou par genre d'entité ; T6b a suivi le genre d'entité, seule identité que le
+  point connaît d'une écriture égale.
+- Reste ailleurs : déclarations réelles en T0n (`project`), T3 (`document`), T4 (`document_template`), chacune après
+  T0p ; (h1) et (assoc-2) complets en T4.
 
 **T6r — Rôles de projet convergents**
 - Contenu : RV1 (JSON canonique de `role_assignments`, R-ECR-2) ; A6 (`roles.<clé>.accountId` dans les changements de
@@ -2244,52 +2607,69 @@ l'appel au retour ; majeur 2 de la relecture de la v10 ; **non prête : attend D
 - Terminé quand : RV1 et A6 verts sur l'assemblage ; essais `phases*` verts.
 - Dépend de : T0, T0k, T0r, T0n, T0m (fichier d'essai commun). Aucune décision du propriétaire.
 
-**T2b — Retrait de la borne de 50 Mio en usage individuel** (nouvelle ; FORMATS ; D-SD-5)
-- Contenu :
-  - suppression de `MAX_DOCUMENT_BYTES` comme borne d'un **document** : import (`documents/service.ts:1609`), version,
-    copie de travail (`readWorkingCopy` `:308`, `:327`, `:1653`, `:1745`), conservation avant remplacement ; lecture,
-    empreinte et copie **en flux** (descripteur, blocs de 1 Mio), sans charger le fichier en mémoire (`readBoundedFile`
-    n'est plus la voie de ces fichiers) ; erreurs de place disque dites clairement ;
-  - **principe : la capacité d'un outil ne refuse jamais le document.** Les bornes d'outil gardent leur valeur sous un
-    nom et un rôle propres : lecteurs (`readers.ts:54`), ODF (`odt.ts:123`), RTF (`rtf.ts:29`), paquets
-    (`package.ts:42`), convertisseur (`converter.ts:40`), conversion des pièces `.vsd` / `.pub` (`conversions.ts:170-172`),
-    texte par `textOf` (`service.ts:1442-1452`). Quand un fichier dépasse la capacité d'un outil, le **document est
-    accepté**, le texte et l'aperçu sont indisponibles avec le message « aperçu indisponible pour ce fichier (trop gros
-    pour le lecteur) » ; la protection contre un paquet qui se décompresse démesurément (`package.ts:55`) reste,
-    exprimée sur l'extraction (200 Mio) et non sur la taille du document ;
-  - **`.one`** : le lecteur confiné reçoit les octets par l'entrée standard (16 Mio, `MAX_ONE_INPUT_BYTES`,
-    `one.ts:36`, `service.ts:1603`) et le texte vérifié est exigé (`service.ts:1445, 1608`). Un `.one` de 16 Mio au plus
-    est inchangé. **Un `.one` au-delà reste refusé comme aujourd'hui, avec un message qui dit la cause** : le lever
-    reviendrait à enregistrer un document sans texte vérifié, ce qui touche la décision encore listée à `STATUS.md:96`
-    (« refus répété d'un `.one` modifié illisible »). Sous-tranche **T2c**, en attente de **D-SD-14** (§4.2 point 1) ;
-  - en équipe avant T3d : §2.4.
-- Fichiers : FORMATS : `documents/{service,package,readers,odt,rtf,converter,conversions}.ts` (la v8 ne listait que
-  `service.ts` et `package.ts`), `renderer/features/documents/**` (messages), essais `documents*.test.ts` qui affirment le
-  refus à 50 Mio (inversés).
-- Essais : (1) import, version et copie de travail d'un fichier de 129 Mio (au-delà des deux bornes de 50 et 128 Mio) :
-  acceptés, empreinte juste, **mémoire bornée : le pic de `process.memoryUsage().arrayBuffers + heapUsed`, échantillonné
-  toutes les 10 ms, reste inférieur à la valeur de départ + 48 Mio** (une lecture entière en ajouterait plus de 129 : l'essai
-  peut échouer) [P, seuil à vérifier à la première exécution, jamais au-dessus de la moitié de la taille du fichier] ; (2)
-  `pathToOpen` contrôle l'empreinte ; (3) sauvegarde et restauration sur place du document ; (4) disque plein : message
-  clair, rien de remplacé ; (5) aperçu et texte d'un fichier plus gros que la capacité de **chaque** outil listé (DOCX et
-  XLSX par `readers.ts`, ODT, RTF, `.pub`, conversion) : indisponibles avec message, **document accepté**, intact ; (6)
-  paquet qui se décompresse démesurément : toujours refusé ; (7) `.one` de 16 Mio : inchangé ; `.one` de 17 Mio : refusé
-  avec le message de la cause, aucun document créé ; (8) mode individuel : suites existantes vertes sauf les essais de
-  refus à 50 Mio, inversés.
-- Terminé quand : (1) à (8) verts sur l'assemblage.
-- Dépend de : rien d'autre (`documents/service.ts` est libre depuis `f12c67eb` ; `converter.ts` est dans CH-79, « actif »
-  du 2026-10-11, suspendu par la reprise du 2026-10-14, §1.4). Aucune décision du propriétaire pour ce périmètre.
-  `STATUS.md:96` (borne de 50 Mo) est à mettre à jour par COORD à l'intégration.
+**T2b — Retrait de la borne de 50 Mio en usage individuel** — **intégrée** (`27160be4`, 2026-10-19 ; FORMATS ; D-SD-5)
+- Livré [V, `git show --stat`, lecture] : copie en flux (blocs de 1 Mio, empreinte au passage, publication sans
+  écrasement) pour l'import, la nouvelle version, le relevé de la copie de travail et la conservation ;
+  `READ_TOOL_MAX_BYTES` (`documents/package.ts:23`) n'est plus que la capacité des outils de lecture ; au-delà, le
+  document est accepté intact, sans texte indexé ni aperçu (`capacityNote`, `documents/service.ts:498-503`) ; paquet
+  démesuré toujours refusé (`package.ts:29`) ; disque plein dit sans rien remplacer. Essais :
+  `tests/integration/documents-sans-borne.test.ts` (nouveau, (1) à (8)), `documents-releve-projet.test.ts`,
+  `formats-publisher.test.ts` ; message du commit : « 22 essais rouges à la tête puis verts (mémoire mesurée à +2 Mio
+  pour 129 Mio), suite complète, e2e documents ; relecture adversariale approuvée ».
+- Laissé à T2c : un `.one` de plus de 16 Mio reste refusé avec sa cause (essai `documents-sans-borne.test.ts:480-511`).
+- `STATUS.md:96` dit déjà « levée en usage individuel le 2026-10-19, décision D-SD-5 » [V].
 
-**T2c — Gros `.one`** (sous-tranche de T2b ; FORMATS ; **non prête : attend D-SD-14**, §4.2 point 1)
-- Contenu si le propriétaire répond A : un `.one` au-delà de 16 Mio est accepté comme document (octets copiés en flux,
-  empreinte), avec la mention « texte non extrait : fichier trop gros pour le lecteur » et la recherche par le seul nom ;
-  si B : le refus actuel est la règle écrite et T2c disparaît.
-- Fichiers : FORMATS : `documents/{service,one}.ts`, `core/documents/one.ts`, messages ; essais `one*.test.ts`.
-- Essais (A) : `.one` de 17 Mio puis 129 Mio : acceptés, empreinte juste, mémoire bornée (même mesure que T2b (1)), texte
-  non extrait dit, document retrouvé par son nom, `pathToOpen` contrôle l'empreinte ; `.one` de 16 Mio : texte vérifié
-  comme avant.
-- Dépend de : T2b ; **D-SD-14**.
+**T2c — Gros `.one`** (sous-tranche de T2b ; FORMATS ; **D-SD-14 A [D]** : « A : un fichier .one de plus de 16 Mio est
+accepté comme document, sans texte extrait, avec la mention « texte non extrait : fichier trop gros pour le
+lecteur ». » ; **prête**, §3.3)
+- Constat [V, tête] : le lecteur ONE confiné reçoit les octets par l'entrée standard, bornés à 16 Mio
+  (`MAX_ONE_INPUT_BYTES`, `core/documents/one.ts:12`). Au-delà, refus avec la cause dans **trois fonctions**, pour quatre
+  gestes et les octets préparés : `snapshotOne` (`documents/one.ts:34-44`, refus `:36`), appelée pour l'import et la
+  nouvelle version (`documents/index.ts:131, 145`) et pour l'aperçu (`:167`) ; `readOneCopy`
+  (`documents/service.ts:517-541`, relevé d'une copie de travail, appelée à `:2115`, `:2135`) ; `importedContent`
+  (`service.ts:1803-1809`, octets préparés d'un appel direct). Un appel direct du service sans le lecteur est
+  refusé pour tout `.one` (`service.ts:1630, 1813`), ce qui garde le texte vérifié de tout `.one` lisible.
+- Contenu [P] :
+  - **taille relevée d'abord**, par `stat` sans suivre les liens, avant toute lecture : au plus 16 Mio, chemin actuel
+    inchangé (lecteur confiné, texte vérifié) ; au-delà, **chemin « trop gros pour le lecteur »** ;
+  - ce chemin, pour l'import, la nouvelle version et le relevé de la copie : octets copiés en flux (`copyToNewFile`,
+    `service.ts:360`, comme T2b), empreinte au passage, version enregistrée avec un texte vide et la note de version
+    « texte non extrait : fichier trop gros pour le lecteur » (texte exact de la décision) ; aucun appel au lecteur ;
+  - garde de l'appel direct : le service n'accepte un `.one` sans lecteur que si la taille relevée dépasse 16 Mio au
+    moment de la copie, et contrôle l'empreinte copiée ; un `.one` de 16 Mio au plus reste refusé sans lecteur
+    (`service.ts:1630, 1813` gardés) ;
+  - aperçu d'une version `.one` de plus de 16 Mio : « Aperçu indisponible pour ce fichier (trop gros pour le lecteur) »
+    (`PREVIEW_TOO_LARGE`, `package.ts:38`), sans lancer le lecteur ; `pathToOpen` contrôle l'empreinte et ouvre le
+    fichier dans l'éditeur du poste comme tout document ;
+  - recherche : par le titre et la référence, comme tout document (`documents/service.ts:2192-2213`, titre `:2199`) ;
+    aucun texte indexé ;
+  - en équipe avant T3d : la règle du §2.4 (128 Mio) s'applique comme à tout fichier ;
+  - hors du périmètre : le « refus répété d'un `.one` modifié **illisible** » (`STATUS.md:96`) : un `.one` de 16 Mio au
+    plus que le lecteur ne sait pas lire reste refusé comme aujourd'hui (§4.3 point 6).
+- Fichiers : FORMATS : `src/backend/modules/documents/{index,one,service}.ts`, messages éventuels sous
+  `src/renderer/features/documents/**` (la note de version est déjà affichée : à vérifier en tête de tranche) ; essais
+  `tests/integration/documents-sans-borne.test.ts` (bloc (7), `:480-511` : le cas de 17 Mio à l'import, `:499`, est
+  inversé ; les cas de 16 Mio et des octets préparés restent) et
+  `tests/integration/documents-one-gros.test.ts` (nouveau).
+- Essais : (1) import d'un `.one` de 17 Mio puis de 129 Mio : document créé, empreinte juste, note « texte non extrait :
+  fichier trop gros pour le lecteur », texte vide, lecteur jamais lancé (compteur d'appels du lecteur à zéro), mémoire
+  bornée (même mesure que T2b (1), seuil de la tête) ; rouge à la tête (`documents-sans-borne.test.ts:499` : refusé) ;
+  (2) nouvelle version d'un `.one` de 17 Mio sur un document existant : acceptée, même note ; (3) copie de travail `.one`
+  modifiée qui dépasse 16 Mio : relevé qui crée une version avec la note, au lieu du refus de `readOneCopy` ; rouge à la
+  tête ; (4) aperçu de cette version : message « aperçu indisponible… », aucun lecteur lancé ; (5) recherche par le
+  titre : document trouvé ; par un mot de son contenu : non trouvé (aucun texte indexé) ; (6) `.one` de 16 Mio : texte
+  vérifié comme avant (le bloc (7) de T2b, cas de 16 Mio, reste vert) ; (7) appel direct du service avec des octets
+  préparés de 17 Mio (`documents-sans-borne.test.ts:511`) : toujours refusé (des octets donnés comme lus par le lecteur
+  ne peuvent pas dépasser sa capacité) ; appel direct sans octets préparés : `.one` de 15 Mio refusé comme aujourd'hui
+  (`service.ts:1813`), `.one` de 17 Mio pris par le chemin « trop gros pour le lecteur » ; (8) `pathToOpen` :
+  empreinte contrôlée ; (9) sauvegarde et restauration sur place : document intact ; (10) **non-régression, non comptée
+  parmi les essais qui peuvent échouer** (relevé de la relecture de la v12) : sur un espace d'équipe avant T3, l'import
+  d'un `.one` de 17 Mio est accepté sur le poste, son opération est journalisée `local` / `local-path`
+  (`api/dispatcher.ts:70` ; `documents` n'a pas de `replication`) et rien n'est envoyé ; la règle du §2.4 (128 Mio) ne
+  s'appliquera qu'avec T3, dont l'essai la couvre.
+- Terminé quand : (1) à (10) verts sur l'assemblage ; suites `documents*` vertes ; `STATUS.md:96` mis à jour par COORD.
+- Dépend de : T2b (intégrée). D-SD-14 A prise [D]. Fichiers : `documents/**` sans chantier en cours ; CH-79
+  (`converter.ts`, non touché) suspendu.
 
 **T2 — Copie de travail propre au poste**
 - Contenu : base et référence ; relevé contre la référence ; `document_texts` ; retrait des copies servies et à
@@ -2304,16 +2684,100 @@ l'appel au retour ; majeur 2 de la relecture de la v10 ; **non prête : attend D
   après redémarrage ; (5) réalignement : copie d'un projet gardé reportée, d'un projet perdu **versée au dossier** (premier
   essai qui peut passer pour cette sorte : la v8 le plaçait dans T1c, avant que la table de base et de référence existe).
 - Terminé : mode individuel identique ; parcours prouvé.
-- Dépend de : T1d (`recoverableStation`) ; T2b (même fichier `documents/service.ts`). Aucune décision du propriétaire.
+- Dépend de : T1d (`recoverableStation`) ; T2c (même fichier `documents/service.ts`). Aucune décision du propriétaire.
 
-**T3a — Dépôt d'un écrivain limité**
-- Fichiers : K : `access/service.ts` (`accountWritesInProject`), `sync-server/authority.ts` (ligne du `PUT`, lecture d'un
-  contenu désigné seulement), `sync/contents.ts`.
-- Essais : écrivain limité au type `note` dépose (200) ; un `403 no_write_access` ne bloque pas les autres dépôts ;
-  pièce jointe d'un écrivain limité ; **un contenu déposé mais désigné par aucune ligne acceptée n'est pas servi en
-  lecture** (choix (ii), déduit de D-SD-2 B [P]).
-- Terminé : sonde S2 de la v2 devenue essai vert ; choix (ii) écrit (§2.10).
-- Dépend de : `fuites-historique-listes` (`access/service.ts`) ; T0r (`authority.ts`). Aucune décision du propriétaire.
+**T3a — Dépôt d'un écrivain limité** (K ; **prête**, §3.3 ; refaite en v13 après le défaut majeur de la relecture de
+la v12)
+- Constat [V, tête ; sonde du relecteur de la v12, tête `4a291a08`, fichiers identiques à `fcb702ee`] :
+  - le `PUT` d'un contenu de projet exige `accountWritesProject` (`authority.ts:2206`), décision `items.create` sur
+    `{ projectId }` (`access/service.ts:685-688`), sans type, sans objet et sans sujet : une permission de portée type ou
+    objet ne couvre pas cette cible (`core/access/decision.ts:58-61`) et une permission qui porte une règle est écartée,
+    « cette opération n'en vise aucun » (`:229-232`). L'opération, elle, est décidée sur son objet (`meetings.addAttachment`
+    vise la réunion, `core/access/catalog.ts:253`). Un écrivain limité (portée type ou objet, ou permission à règle) écrit
+    donc sur son poste, et son dépôt reçoit `403 no_write_access` ;
+  - au poste, tout `401` ou `403` au dépôt est lu comme un jeton refusé (`sync/contents.ts:104, 641`) : les `HEAD` suivants
+    du cycle s'arrêtent (`:610-612`), le contenu reste en attente (`:642`), l'opération qui porte la référence est retenue
+    (`blocksSend`, `:654-656`) et, l'ordre étant gardé, les suivantes aussi (`sync/service.ts:2714-2723`) ; le bilan dit
+    « jeton refusé pour les contenus partagés : copies masquées » (`:3040`) ;
+  - sonde du relecteur (rôle de Lou : lecture, plus `meetings.addAttachment` sous la règle
+    `{ op: 'filled', field: 'date_reunion' }`, attribué sur Alpha) : à la tête, ajout local accepté, `PUT` refusé (`403`),
+    opération retenue : blocage, sans perte. Avec le point (b) de la v12 (opération libérée sur `403 no_write_access`) :
+    opération acceptée au point, ligne `meeting_attachments` au point et sur A, contenu absent (`HEAD` `404`), A affiche
+    « 1 fichier(s) joint(s) introuvable(s) … sans le fichier », B, l'auteur, ne reçoit aucun signal et refait le `PUT` à
+    chaque cycle, en silence : **perte du fichier pour l'équipe** ;
+  - le contrat de capture écrit la règle que la v12 rompait : « `sync` garantit la présence du contenu au point avant d'y
+    faire accepter l'opération » (`core/contracts/capture.ts:231-233`) ; au rejeu, le module écrit la pièce jointe sans
+    son fichier (`meetings/service.ts:930-947`, L4.7b) ;
+  - aujourd'hui, la seule méthode qui porte une référence de fichier est `meetings.addAttachment` ; la seule table
+    `managedFiles` est `meeting_attachments` (`meetings/index.ts:82`). Il n'existe pas de pièce jointe de note.
+- Contenu [P] :
+  - (a) **`accountWritesInProject(accountId, projectId)`** (K, `access/service.ts`), qui remplace `accountWritesProject`
+    au `PUT` (son seul appelant, `grep`) : vrai si le compte est actif et a, par une attribution, une permission dont le
+    sélecteur couvre au moins une méthode d'écriture du catalogue (nature `write` ou `admin`, hors `always`) et dont la
+    portée effective (`intersectScope`) peut couvrir une cible du projet : tout l'espace ; le projet ; un type, sans projet
+    ou de ce projet ; un objet, sans projet ou de ce projet ; **avec ou sans règle, la règle n'étant pas évaluée**. C'est
+    une sur-approximation voulue : le dépôt ne connaît pas l'objet de l'opération ; il ne doit refuser que le compte dont
+    aucune opération ne pourrait être acceptée dans ce projet. Un chemin d'écriture hors des rôles ajouté plus tard
+    (D-UC08-ACC, mode « lecture et modification ») y est ajouté par la tranche qui le crée (règle du §2.10) ;
+  - (b) au poste, un `403` dont le code (`POS_ERROR_HEADER`) est `no_write_access` **n'est plus lu comme un jeton refusé** :
+    `tokenRefused` reste faux et les autres dépôts du cycle continuent ; un `403` d'un autre code (`forbidden` : jeton
+    refusé, expiré ou compte désactivé, `sync-server/server.ts:330-346`) garde la lecture actuelle. Le contenu refusé
+    reste **en attente**, et **l'opération qui le porte reste retenue, comme à la tête** (`blocksSend` inchangé) : un dépôt
+    refusé ne laisse jamais partir une opération sans son contenu, même si (a) se trompe ou si un chemin d'écriture hors des
+    rôles n'y est pas encore. Le bilan dit le motif : « N fichier(s) joint(s) non déposé(s) : le compte « X » n'écrit pas
+    dans ce projet au point ; les écritures qui les portent restent à envoyer » (champ `filesDenied` du cycle,
+    `sync/contents.ts:60-97`, initialisé `sync/service.ts:428` ; ligne du bilan, `:3025-3050`) ; chaque cycle qui reçoit
+    ce refus le dit ;
+  - (c) **lecture inchangée** : `GET` et `HEAD` d'un contenu restent ceux de la tête (`authority.ts:2221-2262`). Le
+    « choix (ii) » de la v12 est retiré (§2.10 : lecteur en retard, L4.7b D1 ; `HEAD` partagé). La lecture d'un contenu
+    par un compte qui ne lit qu'une partie du projet est T5 ;
+  - T3a ne touche ni la boucle d'envoi ni le tirage : dans `sync/service.ts`, seulement l'initialisation du cycle et une
+    ligne du bilan.
+- Limite [P] : un compte qui n'a plus aucune écriture dans le projet garde ses écritures à envoyer retenues tant que le
+  droit manque (comportement de la tête ; motif désormais exact) ; la sortie de cette retenue est un point technique
+  (§4.3 point 11), hors de T3a.
+- Fichiers : K : `src/backend/modules/access/service.ts` (`accountWritesInProject`), `src/backend/sync-server/authority.ts`
+  (ligne du `PUT`, `:2206`), `src/backend/modules/sync/contents.ts` (lecture du `403`, `:104`, `:610-644` ; champ
+  `filesDenied` de `ContentCycle`), `src/backend/modules/sync/service.ts` (initialisation du cycle, `:428` ; ligne du bilan,
+  `:3025-3050`) ; essai nouveau `tests/integration/sync-depot-ecrivain-limite.test.ts` ; essais existants relus en tête de
+  tranche, sans changement attendu : `sync-contents.test.ts`, `sync-contenus-point.test.ts`, `sync-k14-contrat.test.ts`,
+  `sync-flux.test.ts`, `sync-sec-serveur.test.ts`, `sync-envoi-contenu-renvoye.test.ts`, `sync-portee-copie-stable.test.ts`,
+  **`sync-fichiers-introuvables.test.ts`**, **`meetings-attachments.test.ts`**, **`meetings-attachments-indisponibles.test.ts`**,
+  `collaboration-l7-preuve.test.ts` ; un essai existant qui attendrait un `403 no_write_access` lu comme jeton refusé est
+  adapté, avec la raison écrite.
+- Essais (`sync-depot-ecrivain-limite.test.ts`) :
+  (1) **écrivain des seules réunions** : rôle de lecture, plus une permission d'écriture du groupe `meetings` de portée
+  « type de la réunion » sur Alpha ; il joint un fichier à une réunion : dépôt `200`, opération appliquée au point, ligne
+  et contenu sur un autre poste, empreinte égale ; rouge à la tête (`403`, opération retenue, bilan « jeton refusé ») ;
+  (2) **écrivain sous règle** (cas de la sonde du relecteur) : rôle de lecture, plus `meetings.addAttachment` sous la
+  règle `{ op: 'filled', field: 'date_reunion' }`, attribué sur Alpha ; réunion datée : dépôt `200`, opération appliquée,
+  A reçoit la pièce et son fichier (`HEAD` `200` au point) ; rouge à la tête ;
+  (3) **invariant « opération acceptable ⇒ dépôt accepté »**, table de configurations sur Alpha : aucune écriture ;
+  écriture de portée « type de la réunion » ; écriture de portée d'un autre type ; permission à règle remplie ; permission
+  à règle non remplie ; portée objet sur la réunion ; administrateur de l'espace ; pour chacune, si la décision du point
+  accepte `meetings.addAttachment` sur une réunion d'Alpha (décision sur l'objet), `accountWritesInProject` est vrai ;
+  rouge si la fonction est calculée comme `accountWritesProject` (cas règle, type et objet) ;
+  (4) **dépôt refusé, opération retenue** : droit d'écriture retiré au point après un ajout fait hors ligne ; `PUT`
+  `403 no_write_access` ; l'opération reste à envoyer, jamais acceptée sans son contenu (aucune ligne au point ni sur un
+  autre poste) ; bilan « non déposé(s) : le compte … n'écrit pas dans ce projet », sans « jeton refusé » ; rouge à la tête
+  (message du jeton) et rouge si l'opération part (mutation (b) de la v12) ;
+  (5) **un refus de dépôt n'arrête pas les autres** : même cycle, second contenu d'un projet Beta où le compte écrit :
+  déposé (`200`) ; rouge à la tête (`HEAD` arrêtés, `contents.ts:610-612`) ;
+  (6) **jeton refusé réel** (`403`, code `forbidden`) : lu comme aujourd'hui (arrêt des `HEAD`, message du jeton) ; rouge si
+  T3a lit tout `403` comme un refus de dépôt ;
+  (7) **lecteur en retard** (L4.7b D1) : l'écrivain de (1) ajoute puis retire une pièce avant l'envoi ; un lecteur qui
+  tire ensuite reçoit le contenu au rejeu de l'ajout, sans « introuvable » ; rouge à la tête (dépôt refusé) et rouge si la
+  lecture est restreinte aux contenus désignés ;
+  (8) permission à règle **non remplie** (réunion sans date) : dépôt `200` (sur-approximation), opération refusée au point
+  avec le motif de la règle, présenté à l'auteur ; aucune ligne `meeting_attachments` au point ni ailleurs ;
+  (9) compte sans aucune écriture dans le projet : `403 no_write_access` au dépôt, comme aujourd'hui ;
+  (10) essai de structure : aucune méthode `always` du catalogue n'a de paramètre de référence de fichier
+  (`FILE_REF_PARAM`, `core/contracts/capture.ts:234`) ; rouge sinon (le dépôt devrait alors être ouvert à tout compte).
+- Terminé quand : (1) à (10) verts sur l'assemblage ; suites `sync-contents*`, `sync-contenus*`, `sync-flux*`, `sync-sec*`,
+  `sync-fichiers-introuvables*`, `meetings-attachments*` vertes ; §2.10 tel qu'écrit.
+- Dépend de : rien de non construit (`fuites-historique-listes` intégré, `e7c7ed4d`). Suites de fichiers : `authority.ts`
+  avant T0r ; `access/service.ts` avant FRR d'`uc08-visibilite` ; `sync/service.ts` **avant T1c** (§3.2, §3.3). Aucune
+  décision du propriétaire.
 
 **T3 — Documents de projet synchronisés** (jamais intégrée sans T3v)
 - Contenu : `replication`, `create`, `recordVersion`, versions en attente et chaîne, `appliedOnReturn`, retour sauté
@@ -2329,9 +2793,13 @@ l'appel au retour ; majeur 2 de la relecture de la v10 ; **non prête : attend D
   complet des méthodes `documents.*`** (§2.4 : captées, désignantes, `uncapturedMethods` pour les méthodes de modèle
   jusqu'à T4 et pour `adoptPendingVersions`, `stationMethods` pour `refreshWorkingCopy`, `pathToOpen`, `previewFile`,
   `previewPdf` et les autres lectures), contrat `stationMethods` et raison `station` pour elles (majeur 3 de la relecture
-  de la v10), classement des méthodes de Documents dans la liste des champs saisis.
+  de la v10), **règle de l'appel imbriqué d'une méthode `stationMethods`** (§2.4 ; majeur 4 de la relecture de la v11 :
+  sans écriture, elle ne change pas la raison de l'opération appelante ; avec écriture, l'appelante prend `declared`),
+  déclaration `writeForms: { document: 'P' }` (contrat de T6b), classement des méthodes de Documents dans la liste des
+  champs saisis.
 - Fichiers : COORD : `types.ts` (`stationMethods`, `projectPath`, `syncFacts`), `api/dispatcher.ts` (`stationMethods` →
-  raison `station`), `app/backend-app.ts` (politique de capture) ; K : `sync/recovery-fields.ts`, `core/sync/protocol.ts`, `core/access/catalog.ts`,
+  raison `station` ; exception de l'appel imbriqué à `:245`), `app/backend-app.ts` (politique de capture : liste
+  `station`, `:164-168`) ; K : `sync/recovery-fields.ts`, `core/sync/protocol.ts`, `core/access/catalog.ts`,
   `sync/{contents,service,realign}.ts`, `sync-server/authority.ts` ; FORMATS : `documents/**`,
   `contracts/api/documents.ts` (non additif), `renderer/features/documents/**` ; essai d'inventaire
   `tests/integration/assert-writable-inventory.ts` (classement des relevés de `documents`, après T0n).
@@ -2381,12 +2849,19 @@ l'appel au retour ; majeur 2 de la relecture de la v10 ; **non prête : attend D
   rien (compteur d'opérations inchangé), B et A2 inchangés ; `refreshWorkingCopy`, `pathToOpen`, `previewFile`,
   `previewPdf` appelés sur A : aucune ligne au journal, rien au point ; après ouverture et confirmation de l'avertissement
   sur A, A2 n'a ni `document_version_seen` ni `document_active_content_ack` ; empreintes des tables répliquées de A
-  inchangées par chaque appel `stationMethods` ; rouge si une méthode est captée**.
+  inchangées par chaque appel `stationMethods` ; rouge si une méthode est captée** ; **(25f) appel imbriqué depuis une
+  opération captée** (majeur 4 de la relecture de la v11) : une méthode captée d'un module témoin (comme `packs.create`,
+  `packs/service.ts:154`) appelle en imbriqué `documents.getTemplate`, puis `documents.listTemplates` : l'opération reste
+  `pending`, part au point, y est rejouée, et arrive sur B ; rouge si elle devient `station` (ligne retirée du journal,
+  `sync/service.ts:1308-1316`) ; **(25g) même opération, mais la méthode imbriquée est une méthode `stationMethods` qui
+  écrit sa marque** (`pathToOpen` d'une version, qui pose `document_version_seen`) : l'opération est journalisée
+  `local / declared` (« écrite localement, non synchronisée »), visible au journal ; rouge si sa ligne disparaît (état
+  nul) ; (25h) une méthode captée qui appelle `sync.status` ou `workspace.current` en imbriqué garde le comportement actuel
+  (`STATION_METHOD_PATTERNS` inchangés).
   E2e : version de A ouvrable sur B.
 - Terminé : critère C5 satisfait sur l'assemblage sous Linux, **avec T3v intégrée dans le même moment**.
-- Dépend de : T0, T0k, T0p, T0r, T0n (inventaire), T1c, T1d, T2, T2b, T3a, T6b (le module documents est en forme P) ;
-  D-SD-0, D-SD-1, D-SD-4 C,
-  D-SD-5, D-SD-13 prises [D]. D-SD-4 C : aucune tranche de reprise des espaces existants.
+- Dépend de : T0, T0k, T0p, T0r, T0n (inventaire), T1c, T1d, T2, T2c, T3a ; T2b et T6b intégrées (le module documents
+  est en forme P) ; D-SD-0, D-SD-1, D-SD-4 C, D-SD-5, D-SD-13, D-SD-14 prises [D]. D-SD-4 C : aucune tranche de reprise des espaces existants.
 
 **T3v — Validation en équipe (R-VAL v4)**
 - Fichiers : COORD : `types.ts` (`conflictGuards`) ; K : `sync-server/authority.ts` (K1, K2), `sync/service.ts` (K2, K3,
@@ -2533,17 +3008,22 @@ d'un autre membre déclenche un avertissement avant sa première ouverture sur c
 - Terminé quand : (1) à (10) verts sur l'assemblage avec un point réel.
 - Dépend de : T3+T3v ; T3a. Le mode `coedition` n'est accepté qu'avec T13. Aucune décision du propriétaire.
 
-**T12 — Évaluation des licences et du coût des services de coédition** (nouvelle ; COORD ; D-SD-7)
-- Contenu : note d'architecture (ADR) pour Microsoft 365, ONLYOFFICE et Collabora : licence et conditions de
-  redistribution et d'usage, coût (abonnement ou hébergement, limites d'une offre communautaire), exigences
-  d'hébergement, protocole d'intégration (WOPI ou interface propre au service [H], à vérifier à la source), données qui
-  sortent du poste, fonctionnement sous Windows, comportement hors ligne. Chaque affirmation sourcée et datée
-  (CLAUDE.md : « ne présume pas qu'un projet gratuit est librement redistribuable »). Conclusion par service : utilisable
-  ou non, avec quelles conditions.
-- Fichiers : `docs/` (ADR nouvelle). Aucun code.
-- Terminé quand : l'ADR est écrite, sourcée et relue ; la coordination lève ou non T13 pour chaque service.
-- Dépend de : rien. Aucune décision du propriétaire ; si l'évaluation montre un coût ou une condition qui change la
-  décision D-SD-7 (« après évaluation des licences et du coût »), la coordination le présente [O].
+**T12 — Évaluation des licences et du coût des services de coédition** — **intégrée** (`f0a70fff`, 2026-10-19 ; COORD ;
+D-SD-7)
+- Livré [V, `git show --stat f0a70fff`, lecture] : `docs/conception/COEDITION_LICENCES.md` (206 lignes ; statut
+  « évaluation partielle » ; approuvée au quatrième tour avec sept défauts mineurs inscrits à son §8). Les faits dont la
+  source n'était pas joignable sont marqués [S] ou [N], jamais [V] (option (a) de la v12). Conclusion « provisoire » par
+  service (§5) : ONLYOFFICE Docs communautaire « Possible sous conditions [H] » ; éditions payantes d'ONLYOFFICE « Non
+  évaluable » ; Microsoft 365 « Non évaluable, avec deux conditions défavorables [S] » ; recommandation de la note :
+  « ne lever T13 pour aucun service tant que le §6 n'est pas fait ».
+- Reste, hors de cette fiche : les vérifications du §6 de la note (pages primaires des éditeurs, relecture juridique de
+  la licence d'ONLYOFFICE, pages primaires de Microsoft, essai réel d'un service), qui demandent un accès réseau que
+  l'environnement n'a pas (§4.3 point 4). La conséquence que la note présente pour la portée de D-SD-7 est préparée en
+  question au propriétaire (Q-SD-17, §4.4).
+- Contenu demandé à T12 (référence pour la reprise du §6) : licence et conditions de redistribution et d'usage, coût,
+  exigences d'hébergement, protocole d'intégration, données qui sortent du poste, fonctionnement sous Windows, comportement
+  hors ligne, chaque fait sourcé et daté (CLAUDE.md : « ne présume pas qu'un projet gratuit est librement
+  redistribuable »).
 
 **T13 — Connecteur de coédition au choix de l'administrateur** (nouvelle ; famille connecteurs, FORMATS ; D-SD-7)
 - Contenu [P] : contrat `CoeditProvider` (ouvrir une session de coédition pour une version, rendre le fichier
@@ -2565,10 +3045,12 @@ d'un autre membre déclenche un avertissement avant sa première ouverture sur c
   parallèle si une autre personne a enregistré hors ligne ; **(8) `coedition` avec un connecteur encore « conçu » (essai
   de connexion non fait ou échoué) : refusé, repli sur la présence ; (8b) poste dont le connecteur n'a pas passé l'essai :
   présence et message, sans erreur** (venus de T11). **Vérifié** (D-CF-1) : essai contre le serveur simulé dans
-  l'application assemblée, avec la recette Windows.
+  l'application assemblée, avec la recette Windows ; Q-CF-B [D] : « La recette Windows de D-CF-1 est la recette hébergée
+  (GitHub Actions) ; la recette humaine sur Windows 11 seulement pour un connecteur qui ouvre des fichiers Office » : un
+  connecteur de coédition ouvre des fichiers Office, il passe donc aussi la recette humaine sur Windows 11.
 - Terminé quand : essais verts ; le connecteur affiche son origine (D-CF-11).
-- Dépend de : T12 (par service ; son résultat peut amener la coordination à présenter au propriétaire un coût ou une
-  condition qui change la portée de D-SD-7) ; T11 ; T3+T3v ; tranches CF-S et CF-X de la fiche `connecteurs` (non
+- Dépend de : les vérifications du §6 de la note T12 (intégrée, `f0a70fff`), service par service ; la réponse à
+  Q-SD-17 pour Microsoft 365 (§4.4) ; T11 ; T3+T3v ; tranches CF-S et CF-X de la fiche `connecteurs` (non
   construites) ; **CF-XC et donc X4 si l'adaptateur d'un service exige du code d'extension**. **Non prête** (§3.3).
 
 **T4 — Modèles synchronisés**
@@ -2577,9 +3059,10 @@ d'un autre membre déclenche un avertissement avant sa première ouverture sur c
   fichiers, événements, contenus) et pour les espaces existants ; dépôt ; `createTemplate`, `recordTemplateVersion` ;
   R-ECR v7 (forme P, ports, colonne mixte `archived_at`, clés égales déclarées, contrôles de changement sautés,
   **contrôles de l'état à l'appel et au point, classes par cause**, dont le catalogue des méthodes pour
-  `associateTemplate`) ; **P-PUB** (mise en œuvre écrite en tête, §2.9) ; **garde de connexion** de la publication (D-SD-12 B) et des gestes que fixera D-SD-15 (§2.2 R-ECR-5 ;
-  `syncFacts.pointConnected`) et abandon au retour (R-ECR-5, `document_template_pending`, `documents.0008`) ; `refusedWrites` des modèles ; **retrait des méthodes de modèle de `uncapturedMethods`** (posées par T3) et leur
-  classement en captées ou désignantes (essai (25d) de T3 mis à jour) ; classement de leurs champs saisis. **Mode `team`
+  `associateTemplate`) ; **P-PUB** (mise en œuvre écrite en tête, §2.9) ; **garde de connexion** de la publication et de la nouvelle version d'un modèle existant (D-SD-12 B,
+  D-SD-15 B ; §2.2 R-ECR-5 ; `syncFacts.pointConnected`), création d'un modèle permise hors ligne et abandon au retour (R-ECR-5, `document_template_pending`, `documents.0008`) ; `refusedWrites` des modèles ; **retrait des méthodes de modèle de `uncapturedMethods`** (posées par T3) et leur
+  classement en captées ou désignantes (essai (25d) de T3 mis à jour) ; classement de leurs champs saisis ; déclaration
+  `writeForms: { document_template: 'P' }` (contrat de T6b). **Mode `team`
   seul** : `local` et `own-account` sont la tranche T4p, livrée juste après.
 - Fichiers : COORD : `types.ts` (`method`, portée par genre d'entité, `syncFacts.pointConnected`), `core/index.ts`, et `call-context.ts`,
   `session.ts` si P-PUB suit (ii) ; K : `core/sync/protocol.ts`, `sync/{scopes,service,realign,contents,reduced}.ts`,
@@ -2601,8 +3084,10 @@ d'un autre membre déclenche un avertissement avant sa première ouverture sur c
   associe à une autre méthode, A publie ; (h8) création de modèle refusée (droit retiré) : « garder celle du point » le
   retire ici ; (h9) correspondances refusées pour un droit retiré : « garder celle du point » → identiques ; seconde
   publication : refus présenté, jamais appliquée sur le poste qui l'a faite ; **publication hors ligne : refusée à l'appel
-  avec le message de D-SD-12 B, aucune ligne en attente ; chaque geste gardé selon D-SD-15 : refusé hors ligne avec son
-  message, aucune ligne ; chaque geste non gardé : accepté hors ligne, version en attente (α), numéro au point ; liaison
+  avec le message de D-SD-12 B, aucune ligne en attente ; nouvelle version d'un modèle existant hors ligne : refusée à
+  l'appel avec son message, aucune ligne (D-SD-15 B), y compris pour un modèle créé hors ligne et pas encore accepté ;
+  création d'un modèle hors ligne (`importTemplate`, `addFromLibrary`, `copyTemplate`) : acceptée, modèle présent sur le
+  poste, première version en attente (α), numéro 1 au point, identique partout après la reconnexion ; liaison
   coupée entre l'appel et le tirage : ligne en attente (α) ; deux postes qui enregistrent un brouillon du même modèle : le
   second est refusé au point (« brouillon déjà présent »), aucune version parallèle de modèle** ; **(grant-fk) compte C qui
   lit le projet sans lire les modèles, puis perte du droit de lire les modèles pour un autre compte : documents générés
@@ -2611,8 +3096,8 @@ d'un autre membre déclenche un avertissement avant sa première ouverture sur c
   rejeu reçu d'une opération `grant` : aucune décision refaite ; ajouter `grant` sans la traiter : `npm run typecheck`
   rouge aux 4 lecteurs typés et essai de structure rouge aux 6 autres (§2.9).
 - Terminé : parcours UC-23 à UC-25 en équipe ; (h1) et (assoc-2) verts sur la version intégrée de T6 après T6b (CA-14).
-- Dépend de : T3+T3v ; T0r ; T0n ; T1c ; T6b ; `fuites-historique-listes` (`access/service.ts`). D-SD-12 B prise [D] ;
-  **D-SD-15 ouverte** (portée de la garde) : non prête avant la réponse.
+- Dépend de : T3+T3v ; T0r ; T0n ; T1c ; T0p ; T6b et `fuites-historique-listes` intégrés. D-SD-12 B et D-SD-15 B
+  prises [D].
 
 **T4p — Modèles privés : trois modes dans le cadre de l'administrateur** (nouvelle ; K, FORMATS ; D-SD-10)
 - Contenu : §2.9 « Modèles `private` » : **un magasin par mode**, sans colonne `sharing` ni nouvelle sorte de portée de
@@ -2649,7 +3134,8 @@ d'un autre membre déclenche un avertissement avant sa première ouverture sur c
   mode `team` : B qui lit les modèles le voit « hors bibliothèque », C ne le reçoit pas ; (7) mode fixé à la création, copie
   dans un autre mode ; (8) l'administrateur retire un mode : les modèles existants le gardent et restent utilisables (R-16),
   aucun nouveau modèle ne le prend ; (9) sortie d'équipe ; (10) sauvegarde et restauration sur place ; (11) hors ligne :
-  `local` fonctionne en entier ; `team` et `own-account` : publication refusée, et chaque geste gardé selon D-SD-15 ;
+  `local` fonctionne en entier ; `team` et `own-account` : publication et nouvelle version refusées (D-SD-12 B,
+  D-SD-15 B), création acceptée ;
   renommage, archivage et correspondances acceptés hors ligne et synchronisés au retour (la v9 refusait toute écriture
   hors ligne, plus que T4) ; **(12) B génère un document depuis son modèle `local`, puis depuis un modèle `own-account` :
   aucune erreur de clé étrangère sur B ni sur A ; A voit « modèle non disponible sur ce poste »** ; **(13) l'historique du
@@ -2657,25 +3143,38 @@ d'un autre membre déclenche un avertissement avant sa première ouverture sur c
   modèles privés : l'écran propose `local` par défaut ; l'archive de départ ne les porte dans les tables répliquées que si
   le mode `team` a été choisi ; un compte qui lit les modèles ne reçoit que ceux-là**.
 - Terminé quand : (0) à (14) verts avec un point réel.
-- Dépend de : T4 (et livrée sans publication entre les deux, §2.9) ; T11 (options d'équipe). D-SD-10 prise [D] ;
-  **D-SD-15 ouverte** (gestes gardés en `team` et `own-account`) : non prête avant la réponse.
+- Dépend de : T4 (et livrée sans publication entre les deux, §2.9) ; T11 (options d'équipe). D-SD-10 et D-SD-15 B
+  prises [D].
 
 **T5 — Copies partielles et invités**
-- Fichiers : K : `sync-server/authority.ts` (version rapportée à son document avant `guestsOf`, lecture d'un contenu
-  désigné d'un objet lu), `sync/service.ts` ; FORMATS : écran.
-- Essais : compte partiel (D-SD-2 B) : le fichier est demandé à l'ouverture, jamais tiré d'office, posé en lecture
-  seule ; le contenu d'un document que le compte ne lit pas : 404 ; modification refusée par le noyau, sauf accès
-  « lecture et modification » d'une personne désignée (D-UC08-ACC) qui passe par T3a ; invité (D-SD-8 A) : lit en
-  lecture seule le fichier d'un document produit par sa réunion, 404 pour une autre réunion. (La garde « une copie partielle
-  reçue n'est jamais renvoyée » de la v8 est **retirée** : D5 (b) vise l'envoi à l'IA, §2.16.)
+- Fichiers : K : `sync-server/authority.ts` (version rapportée à son document avant `guestsOf` ; **lecture d'un contenu
+  par un compte qui ne lit qu'une partie du projet : contenu désigné par une ligne d'un objet qu'il lit**, règle que la
+  v12 plaçait dans T3a, retirée de T3a en v13 ; la lecture d'un compte qui lit tout le projet reste celle de la tête),
+  `sync/service.ts` ; FORMATS : écran.
+- Décisions du 19 octobre qui précisent T5 [D] (§4.2) : **Q-DOC (a)** « D-SD-8 prime ; l'invité reçoit en lecture seule
+  les documents produits par la réunion, même si sa règle de masquage les cacherait » ; **Q-COPY (a)** « une action
+  ouverte à la personne désignée (D-UC08-ACC) est copiée sur son poste, en lecture seule » ; **Q-ACC-W (a)** « une
+  personne désignée ne modifie pas l'action depuis une copie partielle ; elle le fait depuis un poste qui détient le
+  projet » ; **Q-PART (a)** : seuls les comptes de portée partielle au sens du code sont en lecture seule selon D-UC08-2.
+- Essais : compte partiel (D-SD-2 B, Q-PART (a)) : le fichier est demandé à l'ouverture, jamais tiré d'office, posé en
+  lecture seule ; le contenu d'un document que le compte ne lit pas : 404 ; modification refusée par le noyau ;
+  personne désignée (D-UC08-ACC, Q-COPY (a)) : les documents liés à l'action copiée sont lus à la demande, en lecture
+  seule, sur le poste qui détient la copie ; **sur ce poste, aucune version n'est enregistrée** (Q-ACC-W (a)) ; depuis un
+  poste qui détient le projet, une personne en mode « lecture et modification » enregistre une version, déposée si
+  `accountWritesInProject` couvre ce chemin (sinon retenue, motif dit) ; un lecteur de tout le projet garde la lecture de
+  la tête (essai (7) de T3a) ; invité (D-SD-8 A, Q-DOC (a)) : lit en lecture seule le fichier d'un document produit par sa réunion,
+  **même si sa règle de masquage cacherait ce document**, et reçoit 404 pour une autre réunion. (La garde « une copie
+  partielle reçue n'est jamais renvoyée » de la v8 est **retirée** : D5 (b) vise l'envoi à l'IA, §2.16.)
 - Terminé : comportements décidés, prouvés avec un point réel.
-- Dépend de : T4 (`authority.ts`) ; T3a (choix (ii)) ; `fuites-historique-listes` ; la décision d'accès D-UC08-ACC de la
-  fiche `uc08-visibilite` (P-8). D-SD-2 B et D-SD-8 A prises [D]. Les boutons de modification absents (D-UC08-3) sont la
-  tranche T2b de `uc08-visibilite`, hors de cette fiche (CTRL-5).
+- Dépend de : T4 (`authority.ts`) ; T3a (dépôt) ; la décision d'accès D-UC08-ACC et la copie des actions de la fiche
+  `uc08-visibilite` (P-8). D-SD-2 B, D-SD-8 A, Q-DOC, Q-COPY, Q-ACC-W et Q-PART prises [D]. Les boutons de modification
+  absents (D-UC08-3) relèvent de `uc08-visibilite`, hors de cette fiche (CTRL-5).
 
 **T7 — Packs** : G : `contracts/api/packs.ts`, `packs/**`. Pack de 1 Mio sur A, présent sur B ; même clé et version
-des deux côtés → refus présenté. Terminé : parcours prouvé ; modèles résolus sur B après T4. Dépend de : T0r ; T4 pour
-les modèles. D-SD-0 A prise [D].
+des deux côtés → refus présenté ; `packs.create`, qui lit un modèle en imbriqué (`packs/service.ts:154`), reste captée
+(règle de l'appel imbriqué de T3, essai (25f)) : essai propre de T7, pack créé avec un modèle sur A, présent sur B.
+Terminé : parcours prouvé ; modèles résolus sur B après T4. Dépend de : T0r ; T3 (appel imbriqué) ; T4 pour les
+modèles. D-SD-0 A prise [D].
 
 **T8 — Imports** : DATA : `imports/**`, `contracts/api/imports.ts`, `renderer/features/imports/**`. Import CSV sur A
 → objets et lot sur B ; annulation concurrente sous R-ECR v7 : essais (i) à (xi) ; `assertWritable` de
@@ -2698,64 +3197,72 @@ préalable au statut « vérifié ». Dépend de : toutes.
 ### 3.2 Ordre exact
 
 **Séquence unique de construction** (une tranche à la fois par fichier partagé ; des tranches à fichiers disjoints
-peuvent courir en parallèle, avec leurs commits de `types.ts` dans cet ordre) :
+peuvent courir en parallèle, avec leurs commits de `types.ts` dans cet ordre ; T6b et T2b sont intégrées) :
 
-{T1c ∥ T2b ∥ T6b ∥ T12} → T1d → T0 → T0k → T0p → T0r → T0n → T0j (après D-SD-16) → T0m → T6r → T2 → T3a → T3+T3v → T3b →
-T3c → T3d → T3e → T9 → T11 → T4 → T4p → T5 → T7 → T8 → T13 → T10. **T12** (évaluation, sans code) court dès maintenant ;
-T13 attend son résultat. **T2c** (gros `.one`) s'insère après T2b si le propriétaire répond A à D-SD-14. **T4 et T4p**
-attendent la réponse à D-SD-15 ; **T0j et T0m-p** la réponse à D-SD-16.
+{T2c ∥ (T3a → T1c)} → T1d → T0 → T0k → T0p → T0r → T0n → T0j → T0m (T0m-p compris) → T6r → T2 → T3+T3v → T3b → T3c →
+T3d → T3e → T9 → T11 → T4 → T4p → T5 → T7 → T8 → T13 → T10. **T12** (évaluation, sans code) est **intégrée**
+(`f0a70fff`) ; T13 attend les vérifications du §6 de sa note et la réponse à Q-SD-17 pour Microsoft 365. Aucune autre
+tranche n'attend une décision du propriétaire.
 
-Suite par fichier partagé [V, périmètres du registre à la tête ; fiches voisines du lot relues] :
+Suite par fichier partagé [V, périmètres du registre à la tête `fcb702ee` ; fiches
+voisines relues dans leur état du 2026-10-19 au soir] :
 
 | Fichier | Suite |
 |---|---|
-| `sync-server/authority.ts` | T6b → T0r → T0n → T3a → T3 → T3v → T3d → T3e → T11 → T4 → T4p → T5 ; `fuites-invite-produits` et ACC-5 de `uc08-visibilite` (en file) s'y insèrent au moment A |
-| `sync/service.ts` | T1c (`resolution`, réapplication, retour d'un effet absent) → T0 (`journalResolution`, `designate`) → T0k → T0p (`onOwnReturn`, `appliedOnReturn`, `onApplied`) → T0r → T3 → T3v → T3d → T3e → T11 → T4 → T5 |
-| `sync/index.ts` | T1c (migration) → T0 (migration `designated_by`) → T0k → T0r → T3v → T3e |
-| `sync/recovery-fields.ts`, `tests/integration/recovery-fields-inventory.test.ts` | T1c → T0 (`pinnedFields`) → T0n (`pointFields`) → T0j → T0m → T3 → T4 → T4p → T7 → T8 ; CF8 (`connecteurs`), T14 (`assistants-projet-admin`) au moment A |
+| `sync-server/authority.ts` | T6b (intégrée) → **T3a** (ligne du `PUT`) → T0r → T0n → T3 → T3v → T3d → T3e → T11 → T4 → T4p → T5 ; les tranches de `uc08-visibilite` qui le touchent s'y insèrent au moment A |
+| `access/service.ts` | `fuites-historique-listes` (intégré) → **T3a** → FRR et la série d'`uc08-visibilite` → T4 (ordre au moment A) |
+| `sync/contents.ts` | **T3a** → T3 → T3d → T3e → T4 → T4p |
+| `sync/service.ts` | **T3a** (initialisation du cycle, ligne du bilan) → **T1c** (`resolution`, résultats d'envoi et tirage d'une écriture marquée `effect_absent`, échec du rejeu) → T0 (`journalResolution`, `designate`) → T0k → T0p (`onOwnReturn`, `appliedOnReturn`, `onApplied`) → T0r → T3 → T3v → T3d → T3e → T11 → T4 → T5 |
+| `sync/index.ts` | **T1c** (migration) → T0 (migration `designated_by`) → T0k → T0r → T3v → T3e |
+| `sync/recovery-fields.ts`, `tests/integration/recovery-fields-inventory.test.ts` | **T1c** → T0 (`pinnedFields`) → T0n (`pointFields`) → T0j → T0m → T3 → T4 → T4p → T7 → T8 ; CF8 (`connecteurs`), T14 (`assistants-projet-admin`) au moment A |
+| `core/access/catalog.ts`, `tests/unit/access.test.ts` | **T1c** (méthodes du dossier, `always`, plafond) → `ap-T0` (`catalog.ts` seul ; registre : « jamais en même temps que `sd-T1c` ») → ACC-1b d'`uc08-visibilite` → T3 → T3d → T11 → T4 → T4p ; ordre recommandé au §3.3, réversible entre T1c et `ap-T0` |
+| `tests/unit/migrations-frozen.test.ts` | entrée ajoutée par l'intégrateur de chaque tranche qui ajoute une migration (`cf-CF0`, `ap-T0`, ACC-1b, T1c, T0, T0r, T3v, T3e, T2…) ; une intégration à la fois |
 | `core/sync/journal.ts`, `core/contracts/capture.ts` | T0 |
-| `api/dispatcher.ts`, `app/backend-app.ts` | T0 → T3 (`stationMethods`) |
+| `api/dispatcher.ts`, `app/backend-app.ts` | T0 → T3 (`stationMethods`, règle de l'appel imbriqué) |
 | `core/sync/conflicts.ts`, `ConflictsSection.tsx` | T0r → T3v |
-| `core/sync/protocol.ts`, `contracts/api/sync.ts` | T1c → T0r → T3 → T3d → T3e → T11 → T4 → T4p |
+| `core/sync/protocol.ts`, `contracts/api/sync.ts` | **T1c** (`contracts/api/sync.ts`) → T0r → T3 → T3d → T3e → T11 → T4 → T4p |
 | `core/items.ts` | T0r |
 | `core/{links,proposals,projects,project-migration}.ts`, `finance/{service,index}.ts` | T0n |
 | `core/{phases,baselines}.ts`, `contracts/api/core.ts` | T0n → T0j → T6r (`phases.ts`) |
 | `core/index.ts` | T0r → T0n → T0j → T4 |
 | `core/migrations.ts` | T0 → T0j |
-| `meetings/service.ts`, `meetings/index.ts` | T0m (T0m-p après D-SD-16) ; tranches « en file » de `uc08-visibilite` ordonnées au moment A |
-| `sync/realign.ts` | T1c → T1d → T2 → T3 → T3c → T4 → T4p |
-| `sync/recovery.ts` | T1c → T1d |
-| `sync/station.ts` | T1c → T2 |
+| `meetings/service.ts`, `meetings/index.ts`, `meetings/migrations.ts` | T0m (T0m-p compris) ; tranches de `uc08-visibilite` ordonnées au moment A |
+| `sync/realign.ts` | **T1c** → T1d → T2 → T3 → T3c → T4 → T4p |
+| `sync/recovery.ts` | **T1c** → T1d |
+| `sync/station.ts` | **T1c** → T2 |
 | `sync/reduced.ts` | T2 → T4 |
 | `sync/scopes.ts` | T4 → T4p |
-| `sync/contents.ts` | T3a → T3 → T3d → T3e → T4 → T4p |
 | `backup/**`, `core/backup/format.ts` | T3e (CH-80, CH-81, CH-85 : ordre au moment A) |
-| `access/service.ts` | `fuites-historique-listes` → T3a → T4 |
-| `documents/service.ts` | T2b → T2c → T2 → T3 → T3v → T3b → T3c → T3d → T11 → T4 → T4p → T13 |
+| `documents/service.ts`, `documents/index.ts` | T2b (intégrée) → **T2c** → T2 → T3 → T3v → T3b → T3c → T3d → T11 → T4 → T4p → T13 |
+| `documents/one.ts` | **T2c** |
+| `tests/integration/documents-sans-borne.test.ts` | T2b (intégrée) → **T2c** |
 | `DocumentView.tsx` | T2 → T3 → T3v → T3b → T11 |
-| `types.ts` | T6b → T1d → T0 → T0p → T0r → T0n → T0j → T2 → T3 → T3v → T4 → T4p ; commits des fiches voisines insérés au moment A |
+| `renderer/features/sync/**` | **T1c** → T0r (`ConflictsSection.tsx`, `ReceivedDivergence.tsx`) → T3v |
+| `types.ts` | T6b (intégrée) → T1d → T0 → T0p → T0r → T0n → T0j → T2 → T3 → T3v → T4 → T4p ; commits des fiches voisines insérés au moment A |
 | `session.ts`, `call-context.ts` | T0 → T4 (si P-PUB suit (ii)) → T9 (lecture seule) |
 | `tests/integration/sync-capacites-equipe.test.ts` | T0n (A5) → T0m (A2, A3) → T6r (A6, RV1) |
 | `tests/integration/assert-writable-inventory.ts` | T0n → T3 → T8 ; CF8 de la fiche `connecteurs` (M) quand `connectors.*` quitte `uncapturedMethods` |
 | `renderer/features/projects/{PhasesTab,BaselinesTab}.tsx` | T0j |
 | `renderer/features/team-setup/PromoteWizard.tsx` | T4p |
-| `connectors/**` | CF-E1a, CF-E0, CF-E1b, CF8 (M) : hors de cette fiche ; l'inventaire de T0n et la liste des champs saisis les suivent |
+| `packs/**` | T7 |
+| `connectors/**` | CF-E1a et CF-E0 intégrées ; CF-E1b, CF8 (M) : hors de cette fiche ; l'inventaire de T0n et la liste des champs saisis les suivent |
 | `hosting/**`, `HostingPage.tsx` | T3d (O) |
 
 Étapes :
-1. **Maintenant** (après le moment A de chacune) : `fuites-historique-listes` (en cours) ; **T1c**, **T2b**, **T6b**,
-   **T12** en parallèle (fichiers disjoints, §3.3) ; inscrire au registre les responsables de `core/links.ts`,
-   `core/proposals.ts` et de `PromoteWizard.tsx` ; poser D-SD-14, D-SD-15 et D-SD-16 au propriétaire.
-2. Après T1c et T6b : **T1d**, puis **T0** (fichiers `sync/service.ts`, `sync/index.ts`, `recovery-fields.ts` après T1c ;
-   `types.ts` après T6b et T1d), puis **T0k** et **T0p**.
-3. Après T0 et T1c : **T0r**.
-4. Après T0k, T0p, T0r et T6b : **T0n** ; après la réponse à D-SD-16 : **T0j** ; puis **T0m**, puis **T6r**.
-5. Après T1d et T2b : **T2** ; après `fuites-historique-listes` et T0r : **T3a**.
+1. **Maintenant** (après le moment A de chacune) : **T2c** et **T3a**, en parallèle (fichiers disjoints, §3.3) ; **T1c**
+   dès T3a intégrée (fichier commun `sync/service.ts`) ; inscrire au registre les responsables de `core/links.ts`,
+   `core/proposals.ts` et de `PromoteWizard.tsx`. Si la coordination préfère T1c d'abord, T3a l'attend : jamais les deux
+   en même temps.
+2. Après T1c : **T1d**, puis **T0** (fichiers `sync/service.ts`, `sync/index.ts`, `recovery-fields.ts` après T1c ;
+   `types.ts` après T1d), puis **T0k** et **T0p**.
+3. Après T0, T1c et T3a (`authority.ts`) : **T0r**.
+4. Après T0k, T0p et T0r : **T0n** ; puis **T0j** ; puis **T0m** (T0m-p compris) ; puis **T6r**.
+5. Après T1d et T2c : **T2**.
 6. Après T0n, T2, T3a : **T3**, puis **T3v** ; les deux intégrées au même moment.
 7. Puis T3b, T3c, T3d, T3e, T9 (après T0 ; après T3 si les préférences suivent la forme P), T11.
-8. Après la réponse à D-SD-15 : T4 (après T6b, T0n), T4p ; puis T5 (D-UC08-ACC de la fiche `uc08-visibilite`).
-9. T7 après T0r (sa partie « modèles » après T4). T8 après T0, T0k, T0r, T0n, T3. T13 après T12, T11, T3+T3v, CF-S et CF-X
-   (et X4 si du code d'extension est exigé).
+8. T4 (après T3+T3v, T0n, T0p), T4p ; puis T5 (D-UC08-ACC et copies d'actions de la fiche `uc08-visibilite`).
+9. T7 après T0r et T3 (sa partie « modèles » après T4). T8 après T0, T0k, T0r, T0n, T3. T13 après les vérifications du
+   §6 de la note T12, T11, T3+T3v, CF-S et CF-X (et X4 si du code d'extension est exigé).
 10. T10 en dernier.
 
 Aucune tranche intégrée seule ne rouvre un défaut :
@@ -2764,117 +3271,131 @@ Aucune tranche intégrée seule ne rouvre un défaut :
 - T3 et T4 attendent T1b (intégrée) **et T1c** : sinon le travail non envoyé d'un projet perdu est retiré sans le choix
   de la personne ; T2 attend T1d pour la même raison (copie de travail) ;
 - T6r, T3 et T4 attendent T0k : sans `capturing()`, l'écriture égale n'est pas captée en équipe [V, v6, `NO_CAPTURING`] ;
-- **T0n attend T0p et T6b** : sans le port au retour, `rev` et `updated_*` de la ligne `projects` divergent (xvii-b) ;
-  sans `writeForm`, une écriture égale de la fiche est refusée sans être recouverte (CA-14) ;
+- **T0n attend T0p** : sans le port au retour, `rev` et `updated_*` de la ligne `projects` divergent (xvii-b) ; et une
+  déclaration `'P'` sans port est exclue par le contrat de T6b (`types.ts:346-347`) ;
 - **T3 et T4 attendent T0r, et T6r, T4 et T8 attendent T0n** : sans le mécanisme commun et sans l'inventaire, une
   écriture refusée reste appliquée sans arbitrage (h2b, pc1) ;
 - **T3 attend le contrat de T0** (désignation à N opérations, une transaction, raison `designating`) : sinon l'heure
   d'une opération désignée est relue, et un hôte capturable part en plus des opérations désignées ;
+- **T3 porte la règle de l'appel imbriqué** dans le même commit que `stationMethods` : sinon une opération captée qui lit
+  un modèle devient `station` et disparaît du journal (majeur 4 de la relecture de la v11) ;
 - **T4 porte R-ECR-7 et P-PUB dans la même tranche** : la réplication des modèles sans eux rouvre h2b, h3, h4, h4-inv,
   h7 et h7b [V, §1.3 points 2 et 5] ;
-- **T4 attend T6b** (CA-14) : sous la règle d'entité, (h1) et (assoc-2) sont rouges [V] ;
 - T4 commence par les `switch` exhaustifs : sinon six lecteurs ignorent `grant` [V] ;
 - T4p suit T4 sans livraison entre les deux (§2.9) ;
-- T11 seule refuse le mode `coedition` (essai (8)) : il n'existe qu'avec T13.
+- T11 seule refuse le mode `coedition` (essai (8)) : il n'existe qu'avec T13 ;
 - **T3 déclare toutes les méthodes `documents.*`** (captées, désignantes, non captées, propres au poste) : sinon les méthodes
   de modèle partent au point dès T3, sans R-ECR-7 ni P-PUB, et les marques « vue » et « avertissement confirmé » sont
   rejouées sur d'autres postes (majeur 3 de la relecture de la v10) ;
-- **T0n ne retire aucune ligne figée** ; T0j attend D-SD-16 : sinon un port tente une suppression refusée par un
-  déclencheur, ou une référence prend un numéro que le point ne peut pas corriger (majeur 2 de la relecture de la v10) ;
-- **T1c porte la liste des champs saisis dès son premier jour** : sinon une entrée `operation` verse des champs lus
-  (majeur 1 de la relecture de la v10) ; T0 et T0n ajoutent leurs champs portés à l'essai de structure dans la même
-  tranche ;
-- **T6b n'en déclare aucune table réelle en forme P** : intégrée seule, elle ne change le comportement d'aucun module ;
+- **T0n ne retire aucune ligne figée** ; T0j et T0m-p appliquent D-SD-16 A : aucune ligne figée écrite avant le retour ;
+- **T1c porte la liste des champs saisis et la règle des clés réellement écrites dès son premier jour** : sinon une entrée
+  `operation` verse des valeurs d'avant l'écriture (majeur 1 de la relecture de la v11) ; T0 et T0n ajoutent leurs champs
+  portés à l'essai de structure dans la même tranche ;
+- **T1c ne rejoue aucune écriture renvoyable** : sinon une valeur plus récente de l'équipe est écrasée sur une copie
+  restaurée (majeur 2 de la relecture de la v11) ;
+- **T1c porte les droits `always` de ses méthodes** : sinon un compte en lecture seule ne peut ni lister, ni exporter,
+  ni effacer ses entrées (mineur 5) ;
+- **T2c garde le texte vérifié de tout `.one` lisible** : le chemin sans lecteur n'est ouvert qu'au-delà de 16 Mio relevés ;
+- **T3a ne laisse jamais partir une opération dont le dépôt est refusé** (défaut majeur de la relecture de la v12) :
+  l'invariant ne dépend pas de l'exactitude de `accountWritesInProject` ; elle ne change pas la lecture (le choix (ii)
+  de la v12, qui privait un lecteur en retard, est retiré) ; ses essais (3), (4) et (7) le tiennent ;
+- **T1c après T3a sur `sync/service.ts`** : régions différentes du fichier (cycle et bilan ; résultats d'envoi et tirage),
+  mais un seul chantier à la fois ;
 - **T3e après T3d** : l'état servi allégé lit les fichiers avec la reprise de T3d.
 
 ### 3.3 Tranches prêtes à construire
 
 **Critère** (consigne de la relecture) : une tranche est « prête » si (1) aucune décision ouverte ne la touche ; (2) ses
-fichiers sont disjoints de toute autre tranche prête (de cette fiche et des fiches voisines du lot) et de tout chantier en
-cours ; (3) elle est intégrable seule sans rouvrir un défaut ; (4) ses essais peuvent échouer. Une tranche qui attend une
-autre tranche non construite n'est pas prête : elle le deviendra dans l'ordre du §3.2.
+fichiers sont disjoints des autres tranches prêtes, de cette fiche et des fiches voisines, et de tout chantier de code en
+cours — sinon l'ordre imposé est écrit ; (3) elle est intégrable seule sans rouvrir un défaut ; (4) ses essais peuvent
+échouer. Une tranche qui attend une autre tranche non construite n'est pas prête : elle le deviendra dans l'ordre du §3.2.
 
 **Lecture de P-8 appliquée** (une seule, §1.4) : « chantier en cours » = chantier lancé par la coordination depuis la
-reprise du 2026-10-14 et non intégré : **`fuites-historique-listes`** seul (`access/service.ts` et ses essais). Les
-lignes ouvertes avant la reprise (CH-40 « accepté », CH-49, CH-79 à CH-87, `TECH.integrite-audit`, M, O) sont suspendues
-et ne bloquent pas. Les documents de la coordination (`CONTRACTS.md`, `STATUS.md`, guide, registre) ne comptent pas dans
-la disjonction (§2.12). Chaque tranche est lancée après son moment A. La v10 appliquait le registre dans deux sens : elle
-bloquait sur CH-40, « accepté », et ne citait pas CH-79 à CH-87 (mineur 5 de la relecture de la v10).
+reprise du 2026-10-14 et non intégré. **État lu le 2026-10-19 au soir** [V, `git log`, `git worktree list`, registre
+`583f3d9c`] : aucun chantier de cette fiche ; T12 intégrée (`f0a70fff`), avec `uc08-T8` (`989041f2`) et
+`cf-C` (`da565878`) ; **en cours, d'une fiche voisine : `cf-CF0` et `cf-E1b`** (arbres `wf_36d785df-315-1` et `-2`) ; **en attente, non
+lancée : `ap-T0`**.
+Les lignes ouvertes avant la reprise (CH-40 « accepté », CH-49, CH-79 à CH-87, `TECH.integrite-audit`, M, O) ne bloquent
+pas. Les documents de la coordination (`CONTRACTS.md`, `STATUS.md`, guide, registre) ne comptent pas dans la disjonction
+(§2.12). Chaque tranche est lancée après son moment A.
 
-**Tranches prêtes des fiches voisines** (état du 2026-10-19, fiches en révision, relues pour leurs fichiers) [V,
-lecture] : `uc08-visibilite` v11 : T0 (`ProjectPage.tsx`, `ProjectsPage.tsx`, `my-work/MyWorkPage.tsx`,
-`meetings/AllMeetingsPage.tsx`, `projects/partial-read-notice.tsx`, essais `ux-lecture-limitee`, `uc08-lecture-limitee`,
-`uc08-copie-regle`), T8 (`docs/guide/etats.md`, `docs/guide/03-methodes-studio.md`, `guide-limites-uc08.test.ts`), T1e
-(`sync/copies.ts` seulement) ; `connecteurs-familles` v10 : CF-E1a (`spreadsheet.ts`, `connectors/service.ts`,
-`policy.ts`, `contracts/api/connectors.ts`, `renderer/features/connectors/labels.ts`, essais), CF-E0 (`team-notice.ts`,
-`TeamNotice.tsx`, `pending-rows.ts`, `renderer/features/connectors/{SyncPanel,ConnectionAccess,MailPanel}.tsx`, essais),
-CF-C (`docs/conception/CONNECTEURS_PRIORITES.md`) ; `assistants-projet-admin` v6 : aucune.
+**Fiches voisines** [V : `docs/conception/propositions-2026-10-17/` à `fcb702ee` (depuis `337d1507`) pour `assistants-projet-admin` v8 et
+`connecteurs-familles` v12, approuvées ; copie hors dépôt pour `uc08-visibilite` v13, non approuvée] :
 
-**Prêtes aujourd'hui** (quatre ; fichiers disjoints deux à deux et de ceux ci-dessus) :
-
-| Tranche | Fichiers | Décision ouverte ? | Intégrable seule | Essais qui peuvent échouer |
+| Tranche voisine | État | Fichiers | Fichier commun avec T2c, T3a, T1c | Ordre imposé |
 |---|---|---|---|---|
-| **T1c** (K) | `sync/{realign,station,index,recovery,recovery-fields,service}.ts`, `core/contracts/api/sync.ts`, `renderer/features/sync/{RecoveryFolder,SyncPage}.tsx`, essais nouveaux | aucune (D-SD-9 A prise ; D-SD-14 à 16 ne la touchent pas ; O-4 (d) d'`assistants` est tenue par la liste des champs saisis, T14 y classera sa méthode) | oui : elle remplace un retrait que la tête fait déjà ; elle n'emploie aucun contrat non construit (`pinnedFields`, `pointFields` arrivent avec T0 et T0n, qui étendent son essai de structure) | (1), (13), (14), (15), (16d), (16e), (16f) rouges à la tête ; (11), (16b), (16c), (17), (18), (19), (20) rougissent si la déclaration propre au poste, la liste blanche, la clé unique, le compte ou le nom de colonne manquent |
-| **T2b** (FORMATS) | `documents/{service,package,readers,odt,rtf,converter,conversions}.ts`, `renderer/features/documents/**`, essais `documents*.test.ts` | aucune pour son périmètre (`.one` au-delà de 16 Mio : T2c, D-SD-14) | oui (mode individuel) | (1) et (5) rouges à la tête (refus à 50 Mio) ; (1) peut échouer par la mesure de mémoire |
-| **T6b** (K, COORD) | `src/backend/modules/types.ts`, `src/backend/sync-server/authority.ts`, `tests/integration/sync-forme-p-egale.test.ts` (nouveau) | aucune | oui : aucune table réelle n'est déclarée en forme P ; seul le module témoin en dépend | (1) rouge à la tête (règle d'entité) ; (2) rouge si la règle change pour toutes les tables |
-| **T12** (COORD) | `docs/` : note d'architecture nouvelle | aucune ; ses conclusions peuvent amener une question, sans la supposer | oui (aucun code) | vérification contradictoire : sources datées, relecture qui peut refuser |
+| `cf-CF0` | en cours | `src/core/contracts/api/connectors.ts`, `src/backend/modules/connectors/{usable,service,migrations}.ts`, `src/core/connectors/catalog.ts` et `catalog/**`, écrans des connecteurs, `ProvidersPage.tsx`, `connector-families.ts`, essais, entrée de `migrations-frozen.test.ts` | l'entrée de `migrations-frozen.test.ts` (T1c), ajoutée par l'intégrateur ; aucune méthode nouvelle (fiche `connecteurs` l. 1655 : « Aucune méthode »), donc rien à classer dans `recovery-fields.ts` | une intégration à la fois sur `migrations-frozen.test.ts` |
+| `cf-E1b` | en cours | `src/backend/modules/connectors/access.ts` (nouveau), `connectors/index.ts`, `connectors-acces-realignement.test.ts`, `connectors-equipe-constat.test.ts` | aucun ; couplage d'essais avec T1c (réalignement) | registre : « la seconde intégrée rejoue les essais de réalignement de l'autre » |
+| `ap-T0` | prête, en attente | `src/core/contracts/api/providers.ts`, `src/core/providers/**`, `src/backend/modules/providers/**`, `src/core/access/catalog.ts` (lignes de `askPreview`, `askRuns`, `ask`), `migrations-frozen.test.ts`, `docs/CONTRACTS.md`, essais | `catalog.ts` et l'entrée de `migrations-frozen.test.ts` (T1c) | registre : « jamais en même temps que `sd-T1c` » ; recommandation [P] : **T1c d'abord** (elle corrige un retrait que la tête fait déjà, `sync/realign.ts:631` ; `ap-T0` ajoute une fonction nouvelle) ; réversible |
+| `uc08` E2, ACC-1a | annoncées prêtes (v13, non approuvée) | `src/backend/modules/core/{handlers,proposals}.ts`, `src/core/access/designation.ts`, essais nouveaux | aucun | — |
+| `uc08` FRR | en file | `src/backend/modules/access/service.ts`, `access/citations.ts` (nouveau), essais | `access/service.ts` (T3a) | FRR après T3a (les deux fiches) |
+| `uc08` ACC-1b | en file | `contracts/api/meetings.ts`, `catalog.ts`, `meetings/{service,index,migrations}.ts`, entrée de `migrations-frozen.test.ts`, essai | `catalog.ts` (T1c) | après T1c et `ap-T0` (sa fiche) |
 
-Vérifications de disjonction [V, lecture des listes] : T1c ne touche ni `sync/copies.ts` (T1e de `uc08-visibilite`) ni
-`renderer/features/connectors/SyncPanel.tsx` (CF-E0, fichier distinct de `renderer/features/sync/SyncPage.tsx`) ; T6b
-ne touche aucun fichier d'une tranche prête voisine (`fuites-invite-produits`, devenue FIP-a « en file » et FIP-b
-« bloquée », et ACC-5, « en file », dans la v11 de `uc08-visibilite`) ; T2b ne touche aucun fichier de `uc08-visibilite`
-ni de `connecteurs-familles` ; aucune des quatre ne touche `access/service.ts`.
+**Prêtes aujourd'hui, dans l'ordre de lancement recommandé** :
+
+| Ordre | Tranche | Fichiers | Décision ouverte ? | Intégrable seule | Essais qui peuvent échouer |
+|---|---|---|---|---|---|
+| 1 | **T2c** (FORMATS) | `src/backend/modules/documents/{index,one,service}.ts`, messages éventuels sous `src/renderer/features/documents/**`, `tests/integration/documents-sans-borne.test.ts` (bloc (7)), `tests/integration/documents-one-gros.test.ts` (nouveau) | aucune (D-SD-14 A prise) | oui (mode individuel ; en équipe, rien n'est envoyé avant T3) ; texte vérifié gardé pour tout `.one` lisible | (1) et (3) rouges à la tête (refus) ; (6) et (7) rouges si le chemin sans lecteur s'ouvre en deçà de 16 Mio ; (10) est de non-régression, non compté |
+| 2 | **T3a** (K) | `src/backend/modules/access/service.ts`, `src/backend/sync-server/authority.ts` (ligne du `PUT`), `src/backend/modules/sync/contents.ts`, `src/backend/modules/sync/service.ts` (cycle et bilan), `tests/integration/sync-depot-ecrivain-limite.test.ts` (nouveau) ; essais existants de `/v1/contents` et des pièces jointes relus | aucune | oui : dépôt élargi, retenue gardée sur refus (jamais d'opération acceptée sans son contenu), lecture inchangée | (1), (2), (4), (5), (7) rouges à la tête ; (3) rouge si la fonction ignore les règles, types ou objets ; (4) rouge si l'opération part ; (6) rouge si tout `403` est lu comme un refus de dépôt ; (10) rouge si une méthode `always` porte une référence de fichier |
+| 3 | **T1c** (K), **après T3a** (`sync/service.ts`) | `src/backend/modules/sync/{realign,station,index,recovery,recovery-fields,service}.ts`, `src/core/contracts/api/sync.ts`, `src/core/access/catalog.ts`, `tests/unit/access.test.ts`, `src/renderer/features/sync/{RecoveryFolder,SyncPage}.tsx`, essais nouveaux (`tests/integration/sync-dossier-recuperation*.test.ts`, `tests/integration/recovery-fields-inventory.test.ts`, `tests/unit/recovery-fields-ecrans.test.ts`) ; à l'intégration, entrée de sa migration dans `tests/unit/migrations-frozen.test.ts` | aucune (D-SD-9 A prise ; O-4 (d) d'`assistants` tenue par la liste des champs saisis) | oui : elle remplace un retrait que la tête fait déjà ; aucun contrat non construit (`sync_ops.changes` existe) ; elle ne rejoue aucune écriture renvoyable ; ses méthodes sont `always` | (1), (13), (14), (15), (16b) dont (iv), (16d), (16e), (16f), (16g), (16h), (16i), (18b) rouges à la tête ou sans la pièce prévue ; (11), (16c), (17), (18), (19), (20), (21) rougissent si la déclaration propre au poste, la liste blanche, la clé unique, le compte, le nom de colonne, le classement ou le regroupement manquent |
+
+Vérifications de disjonction [V, lecture des listes] : T2c ne touche que `documents/**` et deux essais de documents ;
+T3a et T1c n'ont en commun que `sync/service.ts` (ordre imposé : T3a puis T1c) ; T3a ne touche ni `sync/realign.ts`, ni
+`sync/index.ts`, ni `catalog.ts` ; T1c ne touche ni `sync/contents.ts`, ni `access/service.ts`, ni `authority.ts`, ni
+`sync/copies.ts` ; aucune des trois ne touche `types.ts` ni un fichier de `cf-CF0` ou de `cf-E1b` ; seuls recouvrements
+avec une tranche voisine : `catalog.ts` (T1c, `ap-T0`, ACC-1b), `access/service.ts` (T3a, FRR) et l'entrée de
+`migrations-frozen.test.ts` (T1c, `cf-CF0`, `ap-T0`, ACC-1b), chacun avec son ordre ci-dessus.
 
 **Non prêtes, avec la raison** :
 
 | Tranche | Raison |
 |---|---|
-| T1d | attend T1c (`realign.ts`, `recovery.ts`) ; `types.ts` après T6b |
-| T0 | partage `sync/service.ts`, `sync/index.ts` et `recovery-fields.ts` avec T1c (prête) ; `types.ts` après T6b et T1d |
+| T1d | attend T1c (`realign.ts`, `recovery.ts`) |
+| T0 | partage `sync/service.ts`, `sync/index.ts` et `recovery-fields.ts` avec T1c ; `types.ts` après T1d |
 | T0k, T0p | attendent T0 |
-| T0r | attend T0 et T1c |
-| T0n | attend T0, T0k, T0p, T0r, T6b |
-| **T0j** | **D-SD-16 ouverte** ; attend T0n, T0p, T1d |
-| T0m | attend T0r, T0n ; **T0m-p : D-SD-16 ouverte** |
+| T0r | attend T0, T1c ; `authority.ts` après T3a |
+| T0n | attend T0, T0k, T0p, T0r |
+| T0j | attend T0n, T0p, T1d (D-SD-16 A prise) |
+| T0m | attend T0r, T0n ; T0m-p aussi T0p et T1d (D-SD-16 A prise) |
 | T6r | attend T0n, T0m (fichier d'essai commun) |
-| T2 | attend T1d et T2b |
-| T2c | **D-SD-14 ouverte** |
-| T3a | `access/service.ts` (`fuites-historique-listes` en cours) ; attend T0r |
+| T2 | attend T1d et T2c (`documents/service.ts`) |
 | T3+T3v, T3b, T3c, T3d, T3e, T9, T11, T5, T7, T8, T10 | attendent des tranches non construites ; T3d touche aussi `hosting/**` (O, suspendu : ordre au moment A) |
-| T4, T4p | **D-SD-15 ouverte** ; attendent T3+T3v, T0n, T6b, T11 |
-| T13 | attend T12 (qui peut rouvrir la portée de D-SD-7), CF-S et CF-X (non construites), peut-être X4 |
+| T4, T4p | attendent T3+T3v, T0n, T0p, T11 (D-SD-15 B prise) |
+| T13 | attend les vérifications du §6 de la note T12 (accès réseau), Q-SD-17 pour Microsoft 365 (§4.4), T11, T3+T3v, CF-S et CF-X (non construites), peut-être X4 |
 
-Points techniques ou de coordination, non bloquants pour T1c, T2b, T6b et T12 (§4.2) : moments A (responsables de
-`core/links.ts`, `core/proposals.ts`, `PromoteWizard.tsx`, ordre de `meetings/**` et de `backup/**`) ; le résultat de
-T12 ; le responsable de la partie « objets » de `migrate` (xvii-m).
+Points techniques ou de coordination, non bloquants pour T2c, T3a et T1c (§4.3) : moments A (responsables de
+`core/links.ts`, `core/proposals.ts`, `PromoteWizard.tsx`, ordre de `meetings/**` et de `backup/**`) ; sortie de la
+retenue d'une écriture dont le dépôt est refusé (point 11) ; le responsable de la partie « objets » de `migrate` (xvii-m).
 
 ### 3.4 Lignes proposées au registre
 
 - `realign-magasin-sauvegardes` : intégré ; sa mesure provisoire est remplacée par T1c (ajouter la référence) ;
 - `UC42.dossier-recuperation` (K, T1c, T1d, T0r, T3c, T2 : dossier de récupération, D-SD-9 A ; sortes `contents`,
   `operation`, `refused-value`, `station-row`, `working-copy`, `document` ; liste des champs saisis
-  `sync/recovery-fields.ts`, complétée par chaque tranche qui ajoute une méthode captée ; écritures locales et
-  renvoyables) ;
+  `sync/recovery-fields.ts`, complétée par chaque tranche qui ajoute une méthode captée, avec la règle des clés
+  réellement écrites ; écritures locales ; écritures renvoyables jamais rejouées au réalignement ; méthodes `always`) ;
 - `UC42.heure-operation` (COORD, T0 : heure d'opération, `operation_id`, contrat `capturing()`, contrat `designate`) ;
 - `UC42.capture-equipe` (K, T0k : implémentation de `journals`) ; `UC42.port-retour` (COORD pour le contrat, K, T0p :
   `onOwnReturn`, `appliedOnReturn`, `onApplied`) ;
 - `UC42.ecritures-refusees` (K pour le mécanisme, COORD pour le contrat, responsable du noyau pour `core/items.ts`,
   T0r) ; `UC42.ecritures-refusees-noyau` (R ou COORD, K pour `pointParams` dans `authority.ts`, T0n : appelants du noyau, finance,
   ligne `projects`, A5, inventaire des 48 relevés) ; `UC42.lignes-figees-noyau` (COORD, K pour l'appel au retour, T0j :
-  décision de jalon, clôture, référence de base, selon D-SD-16) ; `UC42.ecritures-refusees-reunions` (K ou C, T0m :
-  appelants, A2, A3 ; T0m-p : publication d'un compte rendu, selon D-SD-16) ;
-- `UC42.formes-ecriture` (K, COORD, T6b : `writeForm`, CA-14) ;
+  décision de jalon, clôture, référence de base, D-SD-16 A) ; `UC42.ecritures-refusees-reunions` (K ou C, T0m :
+  appelants, A2, A3 ; T0m-p : publication d'un compte rendu, D-SD-16 A) ;
+- `UC42.formes-ecriture` (K, COORD, T6b : `writeForms`, CA-14) : **intégré** (`d7bd07e2`), ligne à inscrire avec sa
+  référence ;
 - `UC42.roles-projet-convergents` (R ou COORD, T6r) ;
-- `UC42.documents-sans-borne` (FORMATS, T2b ; T2c en attente de D-SD-14) ;
+- `UC42.documents-sans-borne` (FORMATS, T2b **intégrée** `27160be4` ; T2c, D-SD-14 A, prête) ;
 - `UC42.copie-travail-poste` (FORMATS pour le module, K pour `stationFiles`, T2) ;
-- `UC42.depot-ecrivain-limite` (K, T3a) ;
+- `UC42.depot-ecrivain-limite` (K, T3a : dépôt ouvert à toute permission d'écriture qui peut atteindre le projet,
+  règle non évaluée ; refus de dépôt jamais lu comme un jeton refusé ; retenue de l'opération gardée ; lecture inchangée) ;
 - `UC42.reaffirmation-retour` (FORMATS, T3 : ports `onOwnReturn` des documents, opérations désignées du module) ;
 - `UC42.documents-equipe` (FORMATS, T3 à T5, partie module, ports compris) ;
 - `UC42.documents-transport` (K, T3 à T5, partie canal et point, portée `grant`, lecteurs exhaustifs) ;
 - `UC42.gros-fichiers` (K, FORMATS, T3d : reprise et alerte de place) ; `UC42.etat-servi-allege` (K, COORD pour
   `backup/**`, T3e : état servi sans les octets des fichiers, au-delà de 1 Gio) ;
 - `UC42.validation-equipe` (K pour la détection et le port, FORMATS pour le calcul, T3v) ;
-- `UC42.presence-direct` (K, FORMATS, T11) ; `UC42.coedition-evaluation` (COORD, T12) ; `UC42.coedition-connecteur`
+- `UC42.presence-direct` (K, FORMATS, T11) ; `UC42.coedition-evaluation` (COORD, T12, **intégrée** `f0a70fff`) ; `UC42.coedition-connecteur`
   (famille connecteurs, T13) ;
 - `UC42.modeles-prives` (K, FORMATS, T4p : magasins `local` et `own-account`) ;
 - `UC42.replication-packs` (G, T7) ; `UC42.replication-imports` (DATA, T8) ; ERGO (U, T9).
@@ -2894,27 +3415,27 @@ Réponses du propriétaire, reprises **mot pour mot** de `docs/DECISIONS.md`, se
 | Code | Décision [D] | Effet dans la fiche |
 |---|---|---|
 | **D-SD-0** | A : documents, finances, portefeuille, imports et packs sont synchronisés entre les postes d'une équipe, chacun avec ses limites écrites. | Les cinq sont synchronisés : T6 (intégré, I-1), T3 à T5, T7, T8. Le chemin « la coordination décide à la place du propriétaire » (v7, §3.2 étape 3) est supprimé. `STATUS.md:96` à mettre à jour (COORD). |
-| **I-1** | La synchronisation des capacités, intégrée le 2026-10-17 (`5b755ca9`), est gardée (cohérente avec D-SD-0 = A). | T6 gardé ; CA-14 reste à tenir (T6b). |
+| **I-1** | La synchronisation des capacités, intégrée le 2026-10-17 (`5b755ca9`), est gardée (cohérente avec D-SD-0 = A). | T6 gardé ; CA-14 tenu pour le mécanisme par T6b, intégrée (`d7bd07e2`). |
 | **I-2** | A : reporter un écart d'un document dans la fiche du projet exige « Lire un projet » et « Modifier un projet ». | Hors de cette fiche (déjà intégré par `fuites-preparation-divergences`). |
 | **I-3** | A : un lecteur partiel voit le vrai statut d'un projet dans la liste des projets. | Hors de cette fiche. |
 | **I-4** | A : en mode individuel, une ressaisie identique par l'API qui change l'heure et l'auteur d'une capacité est une limite acceptée. | Limite écrite de T6 (R-ECR-4, §2.1 mode individuel). |
 | **I-5** | A : une saisie égale à la valeur du point, concurrente d'une autre écriture de la même capacité, est refusée sans conflit à arbitrer. | Refus sans conflit de la saisie égale concurrente conservé (forme L, T6b ne le change pas). |
 | **D-SD-1** | A : une version créée sur un poste en équipe reste « en attente » sans numéro jusqu'au point, puis prend son numéro dans l'ordre du point. | T3 : version « en attente », numéro au point (§2.4, §2.6) ; B et C retirées. |
-| **D-SD-2** | B : un compte en accès partiel qui lit un document en reçoit le fichier à la demande, en lecture seule (tranche T5) ; jusque-là, l'objet seul. | T5 : fichier à la demande, lecture seule (§2.10) ; choix (ii) de T3a **déduit** par la fiche [P] ; jusque-là l'objet seul. |
+| **D-SD-2** | B : un compte en accès partiel qui lit un document en reçoit le fichier à la demande, en lecture seule (tranche T5) ; jusque-là, l'objet seul. | T5 : fichier à la demande, lecture seule (§2.10), servi par la règle de lecture que T5 ajoute pour ces seuls comptes (contenu désigné par une ligne d'un objet lu) ; le choix (ii) que la v12 plaçait dans T3a est retiré ; jusque-là l'objet seul. |
 | **D-SD-3** | A : un import en équipe au-delà de 4 Mio par opération est refusé avec une explication et un découpage proposé. | T8 : refus expliqué, découpage proposé. |
 | **D-SD-4** | C : aucun espace d'équipe n'est encore utilisé sur plusieurs postes réels ; aucune reprise, limite écrite. | Aucune tranche de reprise ; limite écrite (§2.13). |
-| **D-SD-5** | Aucune limite de taille d'un document en usage individuel. En équipe, tous les fichiers doivent pouvoir passer : chantier à prévoir (transfert qui reprend après une coupure, alerte de place sur le point). En attendant, au-delà de la borne actuelle du transport (128 Mio), le fichier reste sur son poste avec un message clair. | T2b (plus de borne de 50 Mio en individuel, outils de lecture compris ; `.one` au-delà de 16 Mio : D-SD-14, T2c), T3d (reprise et alerte de place), et avant T3d un fichier de plus de 128 Mio reste sur son poste avec un message clair (§2.4). Remplace la borne de 50 Mo recommandée par la v7. |
+| **D-SD-5** | Aucune limite de taille d'un document en usage individuel. En équipe, tous les fichiers doivent pouvoir passer : chantier à prévoir (transfert qui reprend après une coupure, alerte de place sur le point). En attendant, au-delà de la borne actuelle du transport (128 Mio), le fichier reste sur son poste avec un message clair. | T2b, **intégrée** (`27160be4` : plus de borne de 50 Mio en individuel, outils de lecture compris ; `.one` au-delà de 16 Mio : D-SD-14 A, T2c), T3d (reprise et alerte de place), et avant T3d un fichier de plus de 128 Mio reste sur son poste avec un message clair (§2.4). Remplace la borne de 50 Mo recommandée par la v7. |
 | **D-SD-6** | A : une version à contenu actif (macros, scripts) reçue d'un autre membre déclenche un avertissement avant sa première ouverture sur ce poste. | T3b : marque propre ; avertissement avant le premier aperçu et avant la première ouverture dans l'éditeur, ce qui tient la décision sous les deux lectures d'« ouverture » (§3.1). |
 | **D-SD-7** | Le choix est laissé à l'administrateur de l'équipe entre la présence en direct (« Marie modifie ce document », versions parallèles signalées) et la coédition en direct par un connecteur facultatif (Microsoft 365, ONLYOFFICE ou Collabora), après évaluation des licences et du coût ; sans ce service, la présence en direct s'applique. | T11 (réglage d'équipe et présence), T12 (évaluation licences et coût), T13 (connecteur de coédition) ; réservation (option B de la v7) non retenue. |
 | **D-SD-8** | A : l'invité d'une réunion reçoit en lecture seule les documents produits par la réunion (par exemple le fichier du compte rendu). | T5 : lecture seule du fichier pour l'invité ; `GUEST_READ_METHODS` inchangé. |
 | **D-SD-9** | A : le travail jamais accepté par le point (accès au projet perdu, écriture refusée) est gardé dans un dossier de récupération propre au poste, présenté à la personne, exportable et effaçable par elle ; rien n'est retiré sans son choix. | T1c (dossier de récupération : fichiers, travail sans fichier, écritures locales et renvoyables, valeurs gardées ; liste des champs saisis), T0r (saisie recouverte ou écrasée), T2 (copie de travail), T3c ; corrige T1b intégrée (§2.8). |
 | **D-SD-10** | Les trois options restent possibles pour un modèle privé (sur le poste de son auteur ; synchronisé avec l'étiquette « hors bibliothèque » ; synchronisé et visible de son seul auteur) : l'administrateur fixe celles qui sont permises, l'auteur choisit dans ce cadre. | T4p : trois modes, **un magasin par mode**, cadre fixé par l'administrateur, l'auteur choisit à la création ; au passage en équipe, l'administrateur fixe le cadre et l'auteur choisit le mode de chaque modèle privé existant (§2.9). |
 | **D-SD-11** | A : le fichier d'origine d'un import reste sur le poste qui importe ; seules les lignes importées et validées voyagent. | T8 : le fichier d'origine reste sur le poste qui importe. |
-| **D-SD-12** | B : publier une nouvelle version d'un modèle exige d'être connecté au point. | T4 : la publication est refusée hors ligne. Les autres gestes (nouvelle version d'un modèle existant, création d'un modèle) : **question D-SD-15** (§4.2) [H] ; l'abandon reste au retour (R-ECR-5). |
+| **D-SD-12** | B : publier une nouvelle version d'un modèle exige d'être connecté au point. | T4 : la publication est refusée hors ligne ; la portée de la garde est fixée par D-SD-15 B (§4.2) : nouvelle version d'un modèle existant gardée aussi, création permise hors ligne ; l'abandon reste au retour (R-ECR-5). |
 | **D-SD-13** | A : une validation faite pendant qu'une autre version arrive est refusée par le point ; la personne revalide en connaissance de cause. | T3v : le point refuse la validation ; la personne revalide après avoir ouvert la version arrivée ; « prendre acte » n'est pas offert pour ce conflit (§2.7). |
 | **D-UC08-2** | Un compte qui ne lit qu'une partie d'un projet est en lecture seule partout, imposée par le noyau, sauf sur les actions où il est désigné (accès selon D-UC08-ACC). | T5 ne code pas la lecture seule : le noyau l'impose ; T5 demande la décision d'accès. |
 | **D-UC08-3** | (c) : quand le compte ne peut certainement pas modifier un élément, les boutons de modification sont absents, avec une note qui l'explique (même règle que le menu, R-51). | Hors de cette fiche : tranche T2b de `uc08-visibilite` (CTRL-5). La v8 annonçait un effet en T3 et T5 sans contenu ni essai : retiré. |
-| **D-UC08-ACC** | Accès d'une personne désignée sur une action qu'elle ne lit pas : le mode est choisi par l'administrateur ou par le créateur de la réunion, parmi trois : demande d'accès à l'administrateur, accès automatique en lecture, accès automatique en lecture et modification. Il couvre l'action et les documents qui lui sont liés. | T5 : les documents liés à une action où la personne est désignée suivent le mode choisi (lecture, ou lecture et modification via T3a). |
+| **D-UC08-ACC** | Accès d'une personne désignée sur une action qu'elle ne lit pas : le mode est choisi par l'administrateur ou par le créateur de la réunion, parmi trois : demande d'accès à l'administrateur, accès automatique en lecture, accès automatique en lecture et modification. Il couvre l'action et les documents qui lui sont liés. | T5 : les documents liés à une action où la personne est désignée suivent le mode choisi (lecture, ou lecture et modification : dépôt si `accountWritesInProject` couvre ce chemin, que la tranche d'`uc08-visibilite` qui l'ouvre y ajoute ; sinon retenu, motif dit). |
 | **D-CF-1** | A : pour la sortie, un connecteur est « vérifié » après un essai contre un serveur simulé, dans l'application assemblée, avec la recette Windows (le propriétaire assouplit ici, pour les connecteurs, la règle « un test simulé ne suffit pas » de `DELIVERY_PLAN.md`). D-CF-9 est sans objet. | T13 : « vérifié » après un essai contre un serveur simulé dans l'application assemblée, avec la recette Windows. |
 | **D-CF-6** | B : avant la sortie, les écritures des connecteurs sont répliquées par le point comme les autres données ; d'ici là, limite affichée et rapprochement sûr (CF-E0, CF-E1a, CF-E1b). | §2.16 : les écritures des connecteurs passeront par des méthodes captées, donc sous R-ECR v7 ; aujourd'hui `connectors.*` est non capté ; inventaire de T0n (`pending-capture`). |
 | **D-CF-10** | Project OS crée un connecteur à partir du nom de l'outil ou d'un lien : détection automatique sans IA (standards OpenAPI, CardDAV, WebDAV, RSS et catalogue d'outils connus), puis assistant IA facultatif pour un outil inconnu ; l'administrateur valide toujours avant usage. Les connecteurs à code passent par les extensions quand leur isolement Windows (X4) est validé. | T13 : le connecteur de coédition est créé et configuré dans la famille de connecteurs ; un connecteur qui exige du code d'extension attend X4. |
@@ -2922,88 +3443,111 @@ Réponses du propriétaire, reprises **mot pour mot** de `docs/DECISIONS.md`, se
 | **D4 (assistants)** | A : les réponses sont gardées sur le poste, visibles et effaçables par leur seul auteur, et figurent dans les sauvegardes. | §2.16 : réponses propres au poste. |
 | **D5 (assistants)** | (a) A et (b) A : en équipe, propositions en brouillon puis « Publier dans l'équipe » ; les copies partielles reçues ne sont jamais envoyées. | §2.16 : (a) hors de cette fiche (fiche `assistants`) ; (b) vise l'envoi à l'IA, pas la synchronisation : aucune règle ici (la garde de T5 de la v8 est retirée). |
 
-### 4.2 Points ouverts [O] : trois questions au propriétaire, le reste technique ou de coordination
+### 4.2 Décisions prises le 19 octobre 2026 [D]
 
-1. **D-SD-14, question au propriétaire : un `.one` de plus de 16 Mio.** D-SD-5 dit « Aucune limite de taille d'un document en
-   usage individuel ». Un `.one` est lu par un lecteur confiné qui reçoit les octets par l'entrée standard (16 Mio,
-   `MAX_ONE_INPUT_BYTES`) et le produit refuse tout document `.one` sans texte vérifié (`documents/service.ts:1445, 1608`) :
-   un `.one` plus gros reste refusé comme document. Le lever revient à enregistrer un document sans texte vérifié, ce qui
-   touche la décision encore listée à `STATUS.md:96` (« refus répété d'un `.one` modifié illisible »). Options : **A.**
-   accepter le fichier comme document, sans texte extrait, avec la mention « texte non extrait : fichier trop gros pour le
-   lecteur » (recherche par le seul nom) ; **B.** garder le refus, avec un message qui dit la cause, comme limite écrite de
-   D-SD-5. Recommandation [P] : A (D-SD-5 est explicite ; le texte reste vérifié pour tout `.one` que le lecteur sait lire).
-   **Bloque : T2c seulement.**
-2. **D-SD-15, question au propriétaire : portée de D-SD-12 B.** La décision dit : « B : publier une nouvelle version d'un
-   modèle exige d'être connecté au point. » La question posée portait sur « Nouvelle version ou publication d'un modèle
-   hors ligne » ; son option A était « Comme les documents : en attente, numéro au point, versions parallèles », son
-   option B « Connexion au point exigée » (`DECISIONS_A_PRENDRE.md`, l. 208-216). Trois gestes sont en cause :
-   (1) publier une version ; (2) enregistrer une nouvelle version d'un modèle existant (`importTemplateVersion`) ;
-   (3) créer un modèle avec sa première version (`importTemplate`, `addFromLibrary`, `copyTemplate`). Faits : la
-   publication est toujours couverte ; deux brouillons d'un même modèle ne coexistent jamais au point (le second est
-   refusé, « brouillon déjà présent ») ; la première version d'un modèle nouveau ne peut pas être parallèle. Options :
-   **A.** connexion exigée pour (1) seulement : hors ligne, un brouillon enregistré reste « en attente du point » ; si un
-   autre poste en a enregistré un entre-temps, il est refusé à la reconnexion et gardé en attente avec son motif ;
-   **B.** connexion exigée pour (1) et (2) ; un modèle peut être créé hors ligne ; **C.** connexion exigée pour (1), (2)
-   et (3). Recommandation [P] : **B** (elle suit le libellé de la question pour les versions d'un modèle existant, et garde
-   la création hors ligne, où aucun conflit de version n'est possible). La conception de T4 et T4p suit B en attendant [H].
-   **Bloque : T4 et T4p.** La v9 appliquait C sans le demander (mineur 6 de sa relecture).
-3. **D-SD-16, question au propriétaire : décision de jalon, clôture, référence de base et compte rendu publié, faits en
-   équipe.** Aucune décision du 18 octobre ne traite ces gestes. Faits [V, code de la tête] :
-   - ces quatre lignes sont figées dès leur écriture. Le schéma dit : « Une décision de jalon est un enregistrement
-     officiel : ni modification ni suppression » (`core/migrations.ts:208-212`). Les références de base
-     (`core/migrations.ts:221-235`) et les comptes rendus publiés (`meetings/migrations.ts:85-93`) refusent aussi toute
-     modification et toute suppression, et leur numéro est unique dans le projet ou la réunion ;
-   - aujourd'hui, en équipe, le geste écrit la ligne tout de suite sur le poste qui le fait, puis l'envoie au point ;
-   - le point peut le refuser après coup : projet déjà clôturé depuis un autre poste, prérequis non remplis dans l'état
-     du point, référence déjà prise pour la même demande de changement. La ligne ne peut alors pas être retirée du poste :
-     elle y reste, seule, et ce poste diffère de l'équipe [H, raisonnement sur ce code ; essais pc3-close et A5b prévus] ;
-   - le numéro d'une référence (et la version d'un compte rendu) est calculé sur le poste ; deux postes hors ligne peuvent
-     prendre le même numéro ; le point leur donne deux numéros différents, et l'un des postes ne peut plus recevoir la
-     référence de l'autre [H, même raisonnement].
-   Options :
-   **A.** « En attente du point » : en équipe, ces gestes ne sont écrits sur le poste qu'au retour du point, comme une
-   version de document (D-SD-1 A). D'ici là, l'écran dit « décision de jalon en attente du point », « clôture en attente
-   du point » (le projet ne se modifie plus sur ce poste pendant ce temps) ou « référence n° ? en attente du point ». Le
-   numéro vient du point. Un refus est montré ; la personne garde le geste en attente ou le verse au dossier de
-   récupération. Hors ligne, le geste reste possible ; il prend effet à la reconnexion.
-   **B.** Connexion exigée : ces gestes sont refusés à l'appel si le poste n'est pas connecté au point (comme la
-   publication d'un modèle, D-SD-12 B). Connecté, ils prennent effet au retour du point, en quelques secondes, comme en
-   A.
-   **C.** Comportement actuel gardé : la ligne est écrite tout de suite ; en cas de refus ou de numéro déjà pris, elle
-   reste sur ce poste, montrée « non retenue par le point » ; le poste diffère de l'équipe jusqu'à un réalignement, qui la
-   verse au dossier de récupération.
-   **D.** Lever la règle « ni modification ni suppression » pour un seul cas : sur le poste qui a fait le geste, une ligne
-   refusée par le point peut être retirée, ou renumérotée, après versement de sa saisie au dossier de récupération ; le
-   geste reste écrit tout de suite.
-   Recommandation [P] : **A** (aucune ligne officielle n'est modifiée ni supprimée ; le travail hors ligne reste possible ;
-   même règle que les versions de documents). **Bloque : T0j et T0m-p.** T0n ne dépend pas de la réponse (il ne retire
-   aucune ligne figée, §2.2).
-4. **Résultat de T12.** D-SD-7 laisse la coédition « après évaluation des licences et du coût ». Si l'évaluation montre un
-   coût ou une condition qui change la portée de la décision, la coordination le présente avant T13 ; la présence ne
-   dépend pas du résultat.
-5. **P-8.** Lecture unique au §1.4 [C] : lignes ouvertes avant la reprise du 2026-10-14 suspendues ; « accepté » non
-   bloquant ; seul `fuites-historique-listes` est en cours. Restent à faire au moment A de chaque tranche : responsables
-   de `core/links.ts`, `core/proposals.ts` (T0n) et de `PromoteWizard.tsx` (T4p) ; ordre de `meetings/**` avec les
-   tranches « en file » de `uc08-visibilite` (T0m) ; ordre de `backup/**` (T3e) ; classement de `connectors/**` et
-   `providers/**` (M, inventaire de T0n, liste des champs saisis) ; `hosting/**` (O, T3d) ; ordre de `types.ts` et
-   d'`authority.ts` avec FIP-a et ACC-5 de `uc08-visibilite`. Si le propriétaire relance un chantier suspendu, P-8 est
-   refaite pour les tranches qui touchent ses fichiers.
-6. **`STATUS.md:96`** à mettre à jour par COORD (D-SD-0 A, D-SD-5) ; **`fuites-historique-listes`** (`access/service.ts`) à
-   intégrer avant T3a, T4, T5.
-7. **Bornes d'outils sous D-SD-5** [P]. Aperçu, extraction de texte et conversion gardent leur capacité maximale, dite par
-   un message, **sans refuser le document** (T2b). D-SD-5 vise la taille d'un document, qui n'est plus bornée ; la capacité
-   d'un outil de lecture est une limite écrite, non une interprétation de la décision.
-8. **`migrate` et ses objets** [O, technique] : les valeurs des objets sont recalculées sur l'état local
+Réponses du propriétaire, reprises **mot pour mot** de `docs/DECISIONS.md`, section « Arbitrages du propriétaire —
+19 octobre 2026 » (l. 148-169 ; questions de `DECISIONS_A_PRENDRE.md` §7). Elles remplacent les trois questions de la
+v11 (D-SD-14, D-SD-15, D-SD-16). La colonne « Effet » est de cette fiche [P].
+
+| Code | Décision [D] | Effet dans la fiche |
+|---|---|---|
+| **D-SD-14** | A : un fichier .one de plus de 16 Mio est accepté comme document, sans texte extrait, avec la mention « texte non extrait : fichier trop gros pour le lecteur ». | T2c définie et prête (§3.1) : chemin sans lecteur au-delà de 16 Mio relevés, note de version au texte exact de la décision, aucun texte indexé, recherche par le titre ; texte vérifié gardé pour tout `.one` lisible. Le « refus répété d'un `.one` modifié illisible » (`STATUS.md:96`) reste hors de cette décision (§4.3 point 6). |
+| **D-SD-15** | B : publier un modèle et enregistrer une nouvelle version d'un modèle existant exigent d'être connecté au point ; créer un modèle reste possible hors ligne. | §2.2 R-ECR-5, §2.4, §2.9 : garde de connexion pour `publishTemplateVersion` et `importTemplateVersion` ; création (`importTemplate`, `addFromLibrary`, `copyTemplate`) hors ligne, première version en attente, numéro 1 au point ; T4 et T4p sans question ouverte. Lecture littérale [P] : un modèle créé hors ligne et pas encore accepté « existe » sur le poste ; sa nouvelle version hors ligne est refusée. |
+| **D-SD-16** | A : en équipe, une décision de jalon, une clôture, une référence de base et un compte rendu publié restent possibles hors ligne mais « en attente du point » ; ils ne sont écrits sur le poste qu'au retour du point, qui donne le numéro ; un refus est montré, et la personne garde son geste ou le verse au dossier de récupération. | §2.2 R-ECR-5 (règle, sans option de repli) ; T0j (`decide`, `close`, `capture`) et T0m-p (`publishMinutes`) ; numéro et sections portés à la réception ; refus α avec « garder » ou « verser au dossier » ; pendant l'attente, mêmes refus à l'appel qu'aujourd'hui après le geste (clôture, phase, publication). Essais A5b, A5c, pc3-close, T0m-p (p1) à (p4), causes corrigées d'après la sonde du relecteur. |
+| **Q-PART** | (a) : seuls les comptes de portée partielle au sens du code (lecture limitée à un type ou à des objets, sans « Lire un projet ») sont en lecture seule selon D-UC08-2 ; les autres gardent ce que leur rôle permet. | T5 : la lecture seule des fichiers vaut pour ces seuls comptes ; un écrivain limité (qui lit le projet) dépose et enregistre par T3a. |
+| **Q-DOC** | (a) : D-SD-8 prime ; l'invité reçoit en lecture seule les documents produits par la réunion, même si sa règle de masquage les cacherait. | T5 : essai de l'invité dont la règle de masquage cacherait le document produit par sa réunion : fichier lu, en lecture seule. |
+| **Q-COPY** | (a) : une action ouverte à la personne désignée (D-UC08-ACC) est copiée sur son poste, en lecture seule. | T5 : les documents liés à cette action sont lus à la demande, en lecture seule, sur ce poste. |
+| **Q-ACC-W** | (a) : une personne désignée ne modifie pas l'action depuis une copie partielle ; elle le fait depuis un poste qui détient le projet. | T5 : aucune version enregistrée depuis une copie partielle ; depuis un poste qui détient le projet, le dépôt suit T3a (`accountWritesInProject`, retenue sur refus). |
+| **Q-RO** | (b) : un rédacteur de réunion à portée partielle garde les écritures de sa réunion (planifier, tenir, préparer et publier le compte rendu, rejeter une proposition), mais ne peut pas accepter une proposition, qui créerait ou modifierait un élément du projet. | T0m-p : la règle « en attente du point » vaut pour tout compte autorisé à publier, rédacteur à portée partielle compris ; le droit lui-même relève de `uc08-visibilite`. |
+| **Q-DES** | (b) : est désignée une personne citée dans tout champ « personne » d'un élément de type action. | T5 : la « personne désignée » dont les documents liés sont lus suit cette définition, appliquée par `uc08-visibilite`. |
+| **Q-VIS** | (a) : en mode « demande d'accès », la personne désignée voit dans « Mon travail » la référence et le titre de l'action, avec la demande d'accès. | Hors de cette fiche ; aucun fichier n'est servi avant l'accès accordé. |
+| **D-AP-1, D-AP-2** | C : les réponses et brouillons de l'assistant d'un projet qui quitte le poste restent sur le poste, masqués et effaçables par leur auteur, et redeviennent lisibles (et publiables) si le projet revient. | T1d gagne le mode `keep` de `recoverableStation` [P] : lignes gardées telles quelles à l'étape 6 du réalignement, sans versement au dossier ; la fiche `assistants` l'emploie ou le remplace (P-8) ; §2.16. |
+| **Q-CF-B** | La recette Windows de D-CF-1 est la recette hébergée (GitHub Actions) ; la recette humaine sur Windows 11 seulement pour un connecteur qui ouvre des fichiers Office. | T13 : un connecteur de coédition ouvre des fichiers Office : recette hébergée et recette humaine sur Windows 11. |
+| **Q-CF-A** | L'annuaire d'entreprise (LDAP, Active Directory) est en lecture seule en v1. | Hors de cette fiche. |
+| **Q-CF-C** | (a) : à la sortie, détection et catalogue, fichiers de réglages, extensions et assistant IA facultatif pour créer un connecteur. | Hors de cette fiche ; T13 crée le connecteur de coédition dans ce cadre (D-CF-10). |
+| **Q-CF-D** | (a) : « deux sens » comprend la création chez l'outil et la mise à jour, avec protection contre les doublons. | Hors de cette fiche. |
+| **Q-CF-E** | (a) : OAuth des outils web, messagerie par OAuth, Microsoft 365 et Google (première ressource par fournisseur) à la sortie. | Hors de cette fiche ; le connecteur de coédition Microsoft 365 (T13) s'appuiera sur cet OAuth, sans changer T13. |
+
+### 4.3 Points ouverts [O] : techniques, de coordination ou d'environnement (aucun pour le propriétaire)
+
+1. **Moments A et P-8.** Lecture unique au §1.4 [C] : lignes ouvertes avant la reprise du 2026-10-14 non bloquantes
+   (marquées « intégré » par le registre `583f3d9c` pour CH-78 à CH-87 et CH-102) ; « accepté » non
+   bloquant. Restent à faire au moment A de chaque tranche : responsables de `core/links.ts`, `core/proposals.ts` (T0n) et
+   de `PromoteWizard.tsx` (T4p) ; ordre de `meetings/**` avec les tranches de `uc08-visibilite` (T0m) ; ordre de
+   `backup/**` (T3e) ; classement de `connectors/**` et `providers/**` (M, inventaire de T0n, liste des champs saisis) ;
+   `hosting/**` (O, T3d) ; ordre de `types.ts` et d'`authority.ts` avec les tranches de `uc08-visibilite` ; ordre de
+   `catalog.ts` entre T1c, `ap-T0` et ACC-1b (faits et recommandation au §3.3 : T1c d'abord) ; ordre de `sync/service.ts`
+   entre T3a et T1c (recommandation : T3a d'abord, §3.2). Si le propriétaire relance un chantier suspendu, P-8 est refaite
+   pour les tranches qui touchent ses fichiers.
+2. **`STATUS.md:96`** à mettre à jour par COORD à l'intégration de T2c (D-SD-14 A) ; la mention de la borne de 50 Mo y
+   est déjà corrigée (T2b).
+3. **Bornes d'outils sous D-SD-5** [P]. Aperçu, extraction de texte et conversion gardent leur capacité maximale, dite par
+   un message, **sans refuser le document** (T2b, intégrée ; T2c pour le `.one`). La capacité d'un outil de lecture est
+   une limite écrite, non une interprétation de la décision.
+4. **Vérifications du §6 de la note T12** [O, environnement]. Faits : T12 est intégrée (`f0a70fff`) ; la note dit que le
+   poste d'exécution n'a joint que `github.com` (§0) et recommande de « ne lever T13 pour aucun service tant que le §6
+   n'est pas fait ». Options : (a) faire le §6 quand T13 devient la prochaine tranche, depuis un environnement qui joint les
+   sites des éditeurs ; (b) le faire plus tôt à partir de documents fournis par le propriétaire. Recommandation [P] : (a),
+   puisque la présence (T11) et toutes les tranches avant T13 n'en dépendent pas. La question de portée que la note
+   présente est au §4.4.
+5. **`migrate` et ses objets** [O, technique] : les valeurs des objets sont recalculées sur l'état local
    (`project-migration.ts:98-127`) ; hors de T0n, essai témoin (xvii-m) ; la coordination nomme le responsable.
-9. **Valeurs par défaut** [P], réversibles : `private_template_modes` = `local` seul tant que l'administrateur n'a rien fixé ;
-   présence 15 s / 60 s ; seuils de mémoire des essais (48 Mio, 64 Mio) ; fraîcheur de « connecté au point » (15 s).
-10. **Écritures d'extensions perdues au réalignement** [O, coordination] (registre l. 426-428 : « d'une extension
-    installée (module des extensions : tables ni répliquées ni propres au poste) ») : le module des extensions n'a ni
-    tables répliquées ni tables propres au poste pour ses installations ; la liste des champs saisis de T1c le classe
-    selon ce que N déclare ; la coordination nomme qui traite la perte elle-même. Hors de cette fiche.
+6. **`.one` modifié illisible** [O, hors de cette fiche] : `STATUS.md:96` liste encore le « refus répété d'un `.one`
+   modifié illisible (UC-26) » parmi les décisions du propriétaire. D-SD-14 A traite la taille, pas un fichier illisible
+   de moins de 16 Mio ; T2c ne change rien à ce refus. La coordination garde la ligne de `STATUS.md` ou la pose au
+   propriétaire, hors de cette fiche.
+7. **Valeurs par défaut** [P], réversibles : `private_template_modes` = `local` seul tant que l'administrateur n'a rien fixé ;
+   présence 15 s / 60 s ; seuils de mémoire des essais (48 Mio, 64 Mio) ; fraîcheur de « connecté au point » (15 s) ;
+   regroupement des entrées du dossier par méthode, projet et jour.
+8. **Écritures d'extensions perdues au réalignement** [O, coordination] (registre l. 426-428 : « d'une extension
+   installée (module des extensions : tables ni répliquées ni propres au poste) ») : la liste des champs saisis de T1c
+   classe le module selon ce que N déclare ; la coordination nomme qui traite la perte elle-même. Hors de cette fiche.
+9. **`meeting_minutes_drafts`** [O, pour C] : `rev + 1` (`meetings/service.ts:1200, 1302`), contraire à R-ECR-2 ; la sonde
+   du relecteur de la v11 montre un CONFLICT du brouillon avant deux publications concurrentes. T0r présente le refus ;
+   la convergence des brouillons reste hors de cette fiche.
+10. **Mode `keep` de T1d** [P, coordination] : proposé pour D-AP-1 et D-AP-2 C ; la fiche `assistants-projet-admin`
+    l'adopte ou demande un autre contrat, au moment A de T1d.
+11. **Sortie de la retenue d'une écriture dont le dépôt est refusé** [O, technique, K]. Faits : à la tête comme après
+    T3a, une opération dont le contenu reçoit `403 no_write_access` reste à envoyer, avec les suivantes (ordre gardé,
+    `sync/service.ts:2714-2723`), tant que le compte n'a aucune écriture qui atteint le projet. Options : (a) la laisser
+    retenue jusqu'au retour du droit (tête) ; (b) offrir au journal « verser au dossier de récupération » pour cette
+    écriture (geste de T1c, mécanisme commun de T0r) ; (c) la refuser localement après N cycles. Recommandation [P] : (b),
+    dans T0r, qui traite déjà les écritures refusées ; (c) écartée (retrait sans le choix de la personne, contraire à
+    D-SD-9 A).
+12. **Marque `at-return` : rejeu raté compté reçu** [O, technique, K] : même cause que (16i) de T1c (`row || r.ok`,
+    `sync/service.ts:2983` ; marque gardée, `:2977-2982`, mais l'échec n'est ni consigné ni compté). Recommandation [P] :
+    traiter la marque `at-return` avec la même règle dans T1c (mêmes lignes), si la coordination l'accepte au moment A ;
+    T1c n'en dépend pas.
 
-La v9 avait aussi deux points désormais retirés : la « lecture [C] » de D-SD-12 B (remplacée par D-SD-15) et les replis des
-sondes de départ de T0n (résultats attendus fixés : (xvii), pc3-close, A5).
+La v9 avait aussi deux points désormais retirés : la « lecture [C] » de D-SD-12 B (remplacée par D-SD-15, tranchée B) et
+les replis des sondes de départ de T0n (résultats attendus fixés : (xvii), pc3-close, A5). La v11 avait trois questions au
+propriétaire (D-SD-14, D-SD-15, D-SD-16), tranchées le 19 octobre (§4.2).
+
+### 4.4 Question préparée pour le propriétaire (non bloquante)
+
+**Q-SD-17 — Microsoft 365 parmi les services de coédition de D-SD-7.**
+- **Décision en vigueur** [D, D-SD-7] : « Le choix est laissé à l'administrateur de l'équipe entre la présence en direct
+  (« Marie modifie ce document », versions parallèles signalées) et la coédition en direct par un connecteur facultatif
+  (Microsoft 365, ONLYOFFICE ou Collabora), après évaluation des licences et du coût ; sans ce service, la présence en
+  direct s'applique. »
+- **Faits** (note T12 intégrée, `docs/conception/COEDITION_LICENCES.md`) : pour Microsoft 365, la conclusion est « Non
+  évaluable, avec deux conditions défavorables [S] » (§5). Les extraits de recherche des pages officielles disent que le
+  programme de partenaires de stockage (édition par WOPI) « n'est pas ouvert directement aux clients Microsoft 365 » [S] ;
+  la note en tire qu'« un point d'équipe auto-hébergé ne remplit probablement pas la condition » [H] ; la voie sur site
+  (Office Online Server) a une « fin de support annoncée au 2026-12-31 [S] ». Aucune page primaire de Microsoft n'a pu
+  être lue (§0) ; la voie par OneDrive ou SharePoint n'est pas évaluée [N] (§6 point 4 (d)). La note présente la
+  conséquence au propriétaire sans la décider (§8).
+- **Ce qui ne dépend pas de la réponse** : la présence en direct (T11) et toutes les tranches avant T13 ; ONLYOFFICE et
+  Collabora gardent leur évaluation propre.
+- **Options** :
+  - (a) garder Microsoft 365 dans D-SD-7 et trancher après la vérification à la source (§6 point 4 de la note) ; T13 ne
+    traite Microsoft 365 qu'après ;
+  - (b) retirer Microsoft 365 des services de coédition de D-SD-7 dès maintenant, sur la foi des extraits ; ONLYOFFICE et
+    Collabora restent ;
+  - (c) garder Microsoft 365 seulement pour une équipe dont les documents sont aussi stockés chez Microsoft (OneDrive ou
+    SharePoint), voie non évaluée ; les fichiers sortiraient alors vers Microsoft.
+- **Recommandation** [P] : (a). Aucune tranche prête ni prochaine n'en dépend, et les faits défavorables sont des extraits
+  secondaires ; la vérification à la source peut précéder T13.
 
 ---
 
@@ -3014,10 +3558,13 @@ sondes de départ de T0n (résultats attendus fixés : (xvii), pc3-close, A5).
 | **`requireRev` rejoué au point et à la réception sur la ligne `projects`** | Écritures suivantes d'un poste refusées, écritures acceptées qui échouent à la réception | `pointParams` au point, `rev = params.rev + 1` à la réception, port au retour (T0p, T0n ; essais (xvii)) |
 | **Clés étrangères des documents vers des modèles absents** | État réduit non servi, réalignement refusé, espace qui ne s'ouvre plus | `documents.0005` dès T3 ; essais T3 (1b), T4 (grant-fk), T4p (12) |
 | **Opération hôte d'une méthode désignante** | Hôte capté en plus des désignées, ou laissé « local » au journal ; archivage jamais envoyé (P31-6) | Raison `designating`, une seule transaction (T0 (4), (12) ; T3 (19b), (30)) |
-| **Valeur du point dans le dossier de récupération** | Titre d'un objet, prérequis d'un jalon, instantané d'une référence ou valeur lue dans un document, d'un projet perdu, gardés et exportables (R-48) | Liste blanche des champs saisis, méthode par méthode ; champs `pinnedFields` et `pointFields` exclus par essai de structure ; noms lus à l'affichage (T1c (16b), (16c), (20) ; T0n (rf-pin)) |
-| **Ligne figée écrite avant l'acceptation du point** | Décision de jalon, clôture, référence ou compte rendu refusés au point mais impossibles à retirer ; numéro de référence en double (`receivedFailed`) | R-ECR-5 selon D-SD-16 (T0j, T0m-p) ; en attendant, aucun port ne tente de suppression (T0n (xvii-h), T0r (pc9)) |
+| **Valeur du point dans le dossier de récupération** | Titre d'un objet, nom d'un projet, prérequis d'un jalon, instantané d'une référence ou valeur lue dans un document, d'un projet perdu, gardés et exportables (R-48) ; les écrans renvoient le titre et le nom en place à chaque modification (`ItemEditor.tsx:174`, `ProjectSheet.tsx:47`) | Liste blanche des champs saisis, méthode par méthode, **et seules les clés réellement écrites** (`sync_ops.changes`, `before` ≠ `after` ; `before` jamais versé) ; champs `pinnedFields` et `pointFields` exclus par essai de structure ; noms en place lus à l'affichage (T1c (16b), (16b-src), (16c), (20) ; T0n (rf-pin)) |
+| **Ligne figée écrite avant l'acceptation du point** | Décision de jalon, clôture, référence ou compte rendu refusés au point mais impossibles à retirer ; **même numéro désignant deux références différentes, en silence** (aucun refus ni `receivedFailed`, sonde du relecteur de la v11) ; compte rendu publié en concurrence : refus au point et deux `receivedFailed` | R-ECR-5 selon D-SD-16 A (T0j, T0m-p) : rien d'écrit avant le retour, numéro et sections portés à la réception ; essais A5b (lignes comparées, pas des compteurs), A5c, pc3-close, T0m-p (p1) à (p4) ; en attendant, aucun port ne tente de suppression (T0n (xvii-h), T0r (pc9)) |
 | **Méthode de Documents captée par erreur dès T3** | Modèles répliqués en partie avant T4 ; marques « vue » et « avertissement confirmé » posées sur un autre poste | Classement complet des méthodes `documents.*`, `stationMethods` (T3 (25d), (25e)) |
-| **Effet d'une écriture `local` ou renvoyable perdu au réalignement d'un projet gardé** | Travail retiré sans le choix de la personne (D-SD-9 A) ; effet absent sur l'origine après renvoi | Entrée `operation` pour toute écriture ni acceptée ni réappliquée ; réapplication des écritures renvoyables, `effect_absent` (T1c (16d) à (16f)) |
+| **Effet d'une écriture `local` ou renvoyable perdu au réalignement d'un projet gardé** | Travail retiré sans le choix de la personne (D-SD-9 A) | Entrée `operation` pour toute écriture ni acceptée ni réappliquée ; écriture renvoyable : marque `effect_absent`, effet appliqué seulement quand le point la sert (T1c (16d) à (16h)) |
+| **Écriture d'une copie restaurée rejouée au réalignement** (conception de la v11) | Valeur plus récente de l'équipe écrasée en silence sur la copie ; CONFLICT et « travail non retenu » pour un travail que l'équipe avait retenu | Aucune écriture renvoyable n'est rejouée au réalignement ; `duplicate` lève la marque sans rien appliquer (T1c (16g), (16h)) |
+| **Lecture propre au poste appelée en imbriqué par une opération captée** | Opération captée devenue `station`, retirée du journal, jamais envoyée (pack créé avec un modèle, `packs/service.ts:154`) | Exception « sans écriture » pour les méthodes `stationMethods` ; avec écriture, l'appelante est journalisée `local / declared` (T3 (25f), (25g) ; T7) |
+| **Méthodes du dossier sous la règle par défaut** | Compte en lecture seule ou privé d'écriture incapable de lister, exporter ou effacer son travail (D-SD-9 A) | Méthodes `always` filtrées par compte (T1c (18b)) |
 | **État servi de plus de 1 Gio** | Espace d'équipe impossible à rejoindre ou à réaligner (D-SD-5) | État servi sans les octets des fichiers (T3e) |
 | **Avertissement de contenu actif sauté** | Fichier à macros ouvert dans l'éditeur sans avertissement (D-SD-6 A) | Marque propre par geste (T3b (1), (3)) |
 | Écriture répliquée hors R-ECR v7 | Poste divergent sans conflit (cas ii à xii) | R-ECR v7 au §9 ; essais (i) à (xi) par tranche |
@@ -3025,7 +3572,7 @@ sondes de départ de T0n (résultats attendus fixés : (xvii), pc3-close, A5).
 | **Écriture refusée laissée appliquée** | Divergence durable, sans arbitrage (h2b, pc1) | R-ECR-7b, T0r ; essai (x) [V, `NO_REFUSAL_CONFLICT`] |
 | **Publication figée différente d'un poste à l'autre** | Version publiée qui n'est pas la même partout (h3, h7b) | P-PUB ; essais h3, h7b [V, `NO_PIN_BINDINGS`, `NO_POINT_EQUAL`] |
 | **Publication ou abandon écrits à l'appel** | Version figée ou fichier effacé sur un poste, refusés au point (h4-inv, h7) | R-ECR-5 ; essai (xi) [V, `NO_RETURN_APPLY`] |
-| **Règle d'entité de `supersededEqualWrite` sur une table en forme P** | Écriture égale d'une colonne mixte refusée, non recouverte (h1, assoc-2) | CA-14 avant T4 [V, variante] |
+| **Règle d'entité de `supersededEqualWrite` sur une table en forme P** | Écriture égale d'une colonne mixte refusée, non recouverte (h1, assoc-2) | CA-14 tenu pour le mécanisme par T6b (intégrée, `writeForms`) ; déclarations réelles après T0p (T0n, T3, T4) [V, variante] |
 | Méthode locale qui appelle en imbriqué une méthode captée | Opération jamais capturée, document absent du point | Opération désignée (T3) ; essai T3 (25) |
 | Colonne mixte traitée comme métadonnée pure | Valeur qui recule au retour (v-X) | Classe « mixte » ; port sous condition ; essai (v-X) [V, v6] |
 | Colonne mixte écrite seulement sur changement | Divergence durable sans conflit (iii-X) | R-ECR-4 ; essai (iii-X) [V, v6] |
@@ -3048,12 +3595,13 @@ sondes de départ de T0n (résultats attendus fixés : (xvii), pc3-close, A5).
 | T3 intégrée seule | Version validée par `created_at` (S4) | T3 et T3v intégrées ensemble |
 | Copie remplacée d'office | Changements perdus sans signal | §2.5 ; essai T3 (9) |
 | Validation écrite à la réponse d'envoi | Version validée différente sur le poste du valideur | Écriture au retour du tirage ; essai T3v (8) |
-| `403` lu comme jeton refusé | Cycle de dépôt bloqué | T3a |
+| `403 no_write_access` lu comme jeton refusé | Autres dépôts du cycle arrêtés, motif faux au bilan | T3a (b) ; essais (4) à (6) |
+| Opération acceptée sans son contenu après un dépôt refusé (permission à règle, chemin d'écriture hors des rôles) | Fichier perdu pour l'équipe, sans signal à l'auteur (sonde du relecteur de la v12) | T3a garde la retenue (`capture.ts:231-233`) ; sur-approximation de `accountWritesInProject` ; essais (3), (4) ; règle écrite pour `uc08-visibilite` (§2.10) |
 | Sorte de portée `grant` ignorée par un lecteur muet | Opération retenue, rejeu qui refait les décisions, ligne mal retirée | `switch` exhaustifs en tête de T4 ; essai de typage [V] |
 | Événements de modèle remis à tous | Noms et résumés de modèles sur des postes sans droit | Portée des événements par genre d'entité (T4) |
 | `describe` qui rend des valeurs non lues | Valeurs d'un objet montrées à un compte qui ne le lit plus | Valeurs rendues seulement si l'auteur lit l'entité au point (§2.10) |
 | Chantier suspendu relancé (CH-40, CH-79 à CH-87, `TECH.integrite-audit`) | Deux chantiers sur un même fichier | Lecture unique de P-8 (§1.4) ; P-8 refaite si le propriétaire relance un chantier ; moment A avant chaque tranche |
-| Document refusé au-delà de 50 Mio en usage individuel (aujourd'hui) | Contraire à D-SD-5 | T2b (outils compris) ; `.one` au-delà de 16 Mio : D-SD-14 |
+| `.one` de plus de 16 Mio refusé (aujourd'hui) | Contraire à D-SD-14 A | T2c ; le refus à 50 Mio des autres documents est levé par T2b (intégrée) |
 | Changement non additif du contrat documentaire | Essais et écrans cassés | Trois écrans et 20 fichiers listés ; un seul commit FORMATS |
 | Windows (ACL du magasin, `shell.openPath`, éditeurs) | Non prouvé | Recette hébergée puis machine virtuelle, avec l'accord du propriétaire |
 | Opération désignée dont l'heure est relue après l'ouverture | Colonnes datées différentes entre origine et point (H4) sur chaque document créé en équipe | `open` / `seal` et gel de l'heure (T0) ; essai (10) de T0 et (25b) de T3 |
@@ -3061,7 +3609,7 @@ sondes de départ de T0n (résultats attendus fixés : (xvii), pc3-close, A5).
 | Classe de refus unique par méthode | Une cause non recouverte rangée β : divergence durable (cat-1) | `classOf(method, error)`, γ par défaut, un essai par cause |
 | Port des objets qui récrit sans `rev` | `rev` divergent après tout conflit C4 refusé | Le port écrit la ligne du point entière (T0r, pc1-rev) |
 | `describe` ou signalement d'un échec reçu qui nomme un objet non lu | Fuite d'un nom (SEC-B-17) | « le nombre ; l'objet seulement si le compte choisi le lit » (T0r, pc3) |
-| `supersededEqualWrite` à l'entité sur une table en forme P (code intégré) | (h1) et (assoc-2) rouges quand les modèles sont répliqués | T6b avant T4 |
+| Déclaration `'P'` d'un genre sans port au retour | Heure et auteur de la ligne différents d'un poste à l'autre après une écriture égale acceptée (commentaire de `types.ts:346-347`) | Chaque genre réel déclaré `'P'` dans une tranche postérieure à T0p (T0n, T3, T4) |
 | Dossier de récupération qui grossit sans limite | Disque du poste plein | Taille affichée ; aucune purge automatique (R-14) ; effacement par la personne |
 | Transfert d'un gros fichier coupé | Renvoi complet, point plein | T3d : reprise à l'octet confirmé, refus avant réception, alerte de place |
 | Présence persistée ou remise à un compte qui ne lit pas | Fuite du nom de la personne qui modifie | Éphémère, mémoire du point, décision d'accès à la lecture (T11, essai 3 et 6) |
@@ -3072,25 +3620,26 @@ sondes de départ de T0n (résultats attendus fixés : (xvii), pc3-close, A5).
 
 ## 6. Estimation recalculée [H]
 
-En cycles, unité de R-48 (33 à 54 cycles). Restant à faire à partir d'aujourd'hui (2026-10-19). T1, T1b, T6 et CS-1 sont intégrés : 0.
+En cycles, unité de R-48 (33 à 54 cycles). Restant à faire à partir d'aujourd'hui (2026-10-19, tête `fcb702ee`). T1, T1b, T6, T6b, T2b, T12 et CS-1 sont intégrés : 0.
 
 | Tranche | Taille | Cycles | Écart avec la v8 |
 |---|---|---|---|
-| T1c | M | 6–8 | v10 : 5–7 ; +1 : liste des champs saisis et son essai, écritures locales et renvoyables, fichiers des objets créés |
+| T1c | M | 7–9 | v11 : 6–8 ; +1 : clés réellement écrites et essais des écrans, écritures renvoyables jamais rejouées (`outcome`, tirage d'une écriture marquée), droits `always`, regroupement à l'écran |
 | T1d | S | 1–2 | nouvelle (déclaration `recoverableStation`, sortie de T1c) |
 | T0 | M | 4–7 | v10 : 4–6 ; `pinnedFields`, ordre des raisons, `designated_by` |
 | T0k | S | 1–1 | inchangé |
 | T0p | S | 1–2 | nouvelle (port au retour, avancé de T3) |
 | T0r | M | 4–6 | v8 : 3–5 ; `recover` (β et γ), attribution de `core/index.ts` |
 | T0n | L | 6–9 | v9 : 4–6 ; huit écritures de `projects`, `pointParams`, prérequis portés, inventaire de 48 relevés à cinq statuts |
-| T0j | M | 3–5 | nouvelle (lignes figées du noyau, selon D-SD-16) |
-| T0m | S | 4–5 | v10 : 3–4 ; T0m-p (publication d'un compte rendu, selon D-SD-16) |
-| T6b | S | 1–2 | inchangé |
+| T0j | M | 3–5 | v11 : 3–5 ; D-SD-16 A (option retenue par la v11 comme recommandation) |
+| T0m | S | 4–5 | v11 : 4–5 ; T0m-p (publication d'un compte rendu, D-SD-16 A ; causes corrigées) |
+| T6b | — | 0 | **intégrée** (`d7bd07e2`) |
 | T6r | S | 1–2 | inchangé |
-| T2b | M | 3–4 | v8 : 2–3 ; outils de lecture, conversion, seuils de mémoire, `.one` à 16 Mio |
+| T2b | — | 0 | **intégrée** (`27160be4`) |
+| T2c | S | 1–2 | v11 : hors total ; D-SD-14 A |
 | T2 | M | 4–6 | inchangé |
-| T3a | S | 2–3 | inchangé |
-| T3 | XL | 15–21 | v10 : 15–20 ; classement complet des méthodes, `stationMethods` |
+| T3a | S | 2–3 | v12 : 2–3 ; choix (ii) retiré (−1), invariant, bilan et essais (1) à (10) (+1) |
+| T3 | XL | 15–22 | v11 : 15–21 ; règle de l'appel imbriqué d'une méthode `stationMethods`, essais (25f) à (25h) |
 | T3v | L | 7–9 | v8 : 6–8 ; garde de D-SD-13 A, `document_version_seen`, `conflictGuards` |
 | T3b | S | 2–3 | v9 : 1–2 ; marque propre par geste, avertissement à l'aperçu |
 | T3c | S | 3–4 | inchangé |
@@ -3098,7 +3647,7 @@ En cycles, unité de R-48 (33 à 54 cycles). Restant à faire à partir d'aujour
 | T3e | M | 5–7 | nouvelle (état servi sans les octets des fichiers) |
 | T9 | M | 3–5 | inchangé |
 | T11 | M | 4–6 | inchangé (+ coédition par poste) |
-| T12 | S | 1–2 | inchangé |
+| T12 | — | 0 | **intégrée** (`f0a70fff`) ; le §6 de sa note est compté dans T13 |
 | T13 | L | 8–12 | inchangé, un premier service |
 | T4 | L | 10–13 | inchangé (garde d'enregistrement d'une version : inclus) |
 | T4p | L | 9–12 | v9 : 8–11 ; écran du passage en équipe, nom d'un modèle privé, essais (12) à (14) |
@@ -3106,17 +3655,19 @@ En cycles, unité de R-48 (33 à 54 cycles). Restant à faire à partir d'aujour
 | T7 | S | 2–3 | inchangé |
 | T8 | L | 4–7 | inchangé |
 | T10 | M | 3–5 | inchangé |
-| **Total** | | **128–187** | v10 : 118–171 |
+| **Total** | | **125–183** | v12 : 126–185 |
 
-Hors total : **T2c** (gros `.one`, 1 à 2 cycles, si D-SD-14 = A) ; services de coédition au-delà du premier (T13b, T13c :
+Hors total : services de coédition au-delà du premier (T13b, T13c :
 3 à 5 cycles chacun [H]) ; recette Windows et deux PC réels. Le total de la v9 monte de 12 à 17 cycles par rapport à la v8 :
 travail sans fichier et valeurs gardées (T1c, T0r), désignation à N opérations (T0, T3), inventaire et règle de `projects` (T0n),
 A2 et A3 (T0m), outils de lecture (T2b), garde de D-SD-13 (T3v), magasins des modèles privés (T4p). Si l'évaluation de T12
 écarte un service, T13 est réduit d'autant.
 
-La v11 ajoute 10 à 16 cycles à la v10 : liste des champs saisis et écritures locales (T1c), `pinnedFields` (T0), lignes
-figées (T0j, T0m-p, selon D-SD-16 ; sous l'option C, T0j se réduit à 1 cycle), classement des méthodes de Documents
-(T3), état servi allégé (T3e). La colonne « Écart » de la table compare désormais à la v10 pour les lignes changées.
+La v11 ajoutait 10 à 16 cycles à la v10 : liste des champs saisis et écritures locales (T1c), `pinnedFields` (T0), lignes
+figées (T0j, T0m-p), classement des méthodes de Documents (T3), état servi allégé (T3e). La v12 retire T6b et T2b
+(intégrées, 4 à 6 cycles), ajoute T2c (1 à 2, D-SD-14 A), T1c (+1) et T3 (+0 à 1) : total 126 à 185. La v13 retire T12
+(intégrée, 1 à 2 cycles) : total 125 à 183 ; T1c et T3a restent dans leur fourchette. La colonne « Écart » compare à la
+version précédente pour les lignes changées.
 
 ---
 
@@ -3282,14 +3833,14 @@ changé (T1b intégrée avec un retrait contraire à D-SD-9 A ; refus à 50 Mio 
 Verdict : non approuvée.
 
 - **major** — R-ECR-7 is stated for every method, but it is only applied to items.*, documents and templates. T6r, one of the fiche's own tranches, claims convergence it does not deliver.
-  
+
   What the fiche says:
   - R-ECR-7 covers « Toute méthode captée qui modifie une ligne existante d'une table répliquée » (§2.2).
   - CA-3 makes it the contract of all modules in CONTRACTS.md §9.
   - §3.3 says « T0r : corrige pc1 et pc2, présents aujourd'hui ».
   - §2.16 lists « Objets du noyau | Convergents face à une clôture ».
   - But the R-ECR-7a table and T0r only cover `assertWritable` in `core/items.ts`.
-  
+
   Where the gap is [V, head c502f493]: `assertWritable` is also replayed on received operations in:
   - `core/phases.ts:191, 244, 324`;
   - `core/links.ts:127, 167`;
@@ -3298,94 +3849,94 @@ Verdict : non approuvée.
   - `meetings/service.ts:253, 511, 1075, 1096`;
   - `imports/service.ts:592, 1061` (T8);
   - `finance/service.ts:65` (T6).
-  
+
   Probes `rvw9-noyau-clos.test.ts`, red at head:
   - (pc2-role) A assigns a role, B closes the project without pulling. On B, `phases.assignRole` received ends FORBIDDEN « Ce projet est clôturé ». B has role null, the point has Dominique. No conflict. Durable divergence.
   - (pc1-role) B assigns a role offline, A closes. The point refuses it as `right-removed`, with « prendre acte » as the only choice. B keeps « Lou-Sponsor », the point has nothing.
   - (pc2-link) `links.create` received ends FORBIDDEN on B: 0 links on B, 1 at the point.
-  
+
   What this means for the fiche:
   - T6r (`phases.assignRole`) claims « Rôles de projet convergents » (forme A) without R-ECR-7a/7b, without the refusal port, without tests (ix)/(x), and without depending on T0r.
   - No inventory, tranche or written limit covers links, proposals, baselines or meetings. Unlike R-ECR-2, which names `ui_team_templates` and `meeting_minutes_drafts`.
   - The T0r estimate (2 to 4 cycles) is based on items.* only.
-  
+
   Needed:
   - Extend T0r, or add a named tranche, for every caller of assertWritable on a replicated table. Or write the limit with an owner for each.
   - Add R-ECR-7 and the T0r dependency to T6r.
   - Make the R-ECR-7a table exhaustive.
-  
+
   Probes and log: `/tmp/claude-0/-home-user-project-os-desktop/d0258111-12d8-5652-bc3a-b4e34ea7c1d9/scratchpad/conception/v4/relecture-v7-sondes-sync-documents/` (`rvw9-noyau-clos.test.ts`, `tete-rvw9.log`).
 - **major** — The new « opération désignée » contract does not fix the operation time, so H4 (two time reads) comes back on the main path of T3.
-  
+
   The chain:
   - The designated operation mirrors writes made by a local, uncaptured method (importFile, generate, applyDivergence, createTemplate). Its effect is « appliquée tout de suite » on the origin.
   - T0 explicitly freezes `now()` only for captured operations: « Méthodes du poste et non captées gardent l'horloge » (§3.1). `now()` = `replay?.at || clock()` [V, `session.ts:127-129`].
   - The contract `designate?(session, { method, params, createdIds, changes })` carries no `at`. It is modelled on `journalResolution`, which takes `at = this.s.now()` at journaling time [V, `sync/service.ts:3548-3576`].
   - The point and the receiving postes replay with `op.at`. The origin keeps the times of its own local writes.
   - The fiche's sentence (§2.2 R-ECR-0) « une opération non captée n'est jamais rejouée : sans effet » no longer holds once designate exists.
-  
+
   Proof on the precedent itself: `rvw9-designate-heure.test.ts` (des-1, stepping clock on B), red at head. After « garder la mienne » (nested items.update, then journalResolution):
   - B `items.updated_at` 20:41:06.644, while the point and A have 20:41:09.644;
   - `differingTables(B, point) = [items]`, durable.
-  
+
   With a real clock this is H4 (18 of 60 at head). Every document or template created in team mode would diverge on its timestamps.
-  
+
   Also missing:
   - local events carry the operation_id of the local operation, not that of the designated one (breaks T0 test (6) and the recognition in R-VAL point 6);
   - T3 test (25) only checks identifiers and cannot fail on this.
-  
+
   Needed:
   - T0 freezes the time of any operation that designates (or of every operation), and `designate` inherits that `at` and that operation_id;
   - a test « importFile/generate/applyDivergence en équipe, horloge réelle et horloge à pas : A, B et point identiques (empreintes) ».
 - **major** — Part of the previous major defect remains, in the β/γ classes of R-ECR-7b. One cause of refusal for associateTemplate is neither listed nor recovered, and the contract cannot express a class per cause.
-  
+
   The contradiction:
   - The T0r contract is `refusedWrites.classOf(method)`: one class per method.
   - The table, however, classes by cause (β « versions publiées », γ « droit retiré »).
   - `associateTemplate` is classed β, yet `checkAssociation` (`documents/service.ts:706-709, 881`, kept « à l'appel et au point », even at equal value under R-ECR-4) can refuse at the point after a method version accepted earlier. `method_versions` is replicated.
   - Receiving that method version does not rewrite the association, so the β condition (« sa réception récrit toutes les colonnes ») is false.
-  
+
   Probe `rvw9-catalogue.test.ts` (cat-1), on tree t7 (T6 round 3 + mutation v6 + C10 + mutation v7), red:
   - A imports test.documents 1.1.0, where « note » loses the document trait. B, without pulling, associates the template with note.
   - The point refuses: VALIDATION « Le type « Note » n'est pas un type de document ».
   - B keeps `method_key` test.documents / updated_by Lou; the point keeps '' / Camille.
   - `differB = [document_templates]`, with « prendre acte » as the only choice.
-  
+
   Needed:
   - classOf(method, error), or the class returned by `describe`;
   - the catalog cause as γ for associateTemplate (and for the equal-value re-association);
   - a complete list of causes per method (the NOT_FOUND cases are missing too), with a test per cause.
-  
+
   Log: `cat-1.log` in the same folder.
 - **minor** — Factual error behind forme A, carried over from the previous review and repeated by the revision.
-  
+
   `role_assignments` is a column of the `projects` table (`core/migrations.ts:286` ; `phases.ts:155, 207`), not of `project_phases`. The `projects` row does carry `updated_at`, `updated_by` and `rev` (`core/migrations.ts:66-70` ; `projects.ts:308-316`).
-  
+
   The following are therefore false:
   - R-ECR-3, forme A « `project_phases.role_assignments` (… aucune colonne `updated_*`) »;
   - §1.2 « Rôles de projet … aucune colonne updated_* [V] »;
   - §2.16 « forme A (aucune métadonnée pure) ».
-  
+
   The classification also clashes with « Les objets du noyau suivent la machinerie d'objets de K » and with « Jamais deux formes sur une même table ». Rewrite the form of the projects row (noyau object; assignRole writes a JSON key without metadata) and fix the [V].
 - **minor** — The γ « garder celle du point » for items, as specified in T0r (« écrit comme la réception »), cannot meet the pc1 test (« trois espaces identiques »), because of the rev counter.
-  
+
   Proof at head (`rvw9-designate-heure.test.ts`, theirs-1, red):
   - after a same-field conflict, receiving the winning operation on top of the refused local write sets B's `items.rev` to 3, while the point has 2;
   - « garder celle du point » does not correct it;
   - `differB = [items]`.
-  
+
   The contract `describe → { key, mine, theirs }` carries neither rev nor updated_at/updated_by. R-ECR-2 allows a counter « sur un objet du noyau » as though that machinery converged, which it does not.
-  
+
   Needed:
   - specify that the items port writes the point's row (rev and metadata included), and that describe carries those values;
   - hand to K the head finding: a durable rev divergence after every refused C4 conflict.
 - **minor** — Security: T0r asks that the failure of a received replay from another account be shown to the chosen account with « au moins le nombre et l'objet » (§3.1).
-  
+
   SEC-B-17 (`docs/securite/SEC-B_AUTORISATION.md:14`) was fixed precisely because « un refus peut nommer un projet invisible du lecteur ». Showing the object to an account that does not read it would bring that leak back.
-  
+
   Needed: write « le nombre ; l'objet seulement si le compte choisi le lit », with a test (a chosen account without read access sees no name).
 - **minor** — Stale state and inconsistencies in the fiche.
-  
+
   1. **T6 round 4 has been delivered.** The patch `patches14/sync-finance-portefeuille-t4.patch` (20:22, before this revision) exists and confirms the entity rule:
      - `supersededEqualWrite: if (!index.rowsFor(w.entityId, op.baseSeq).length) continue;`, patch l. 911-916;
      - so CA-14 is not met by the delivered round.
@@ -3393,7 +3944,7 @@ Verdict : non approuvée.
   2. **Ordering of `types.ts`.** §3.2 gives « T0 → T0r → T2 », which contradicts step 2, where T2 comes after T1b and fuites while T0r waits for T6.
   3. **Registry reference.** CH-40 is at line 460 of the registry (c502f493), not line 444, and it also covers `core/baselines.ts`.
 - **minor** — Possible decision taken in place of the owner. §3.2 step 3 allows T6 to be integrated on a decision of the coordination that « lit R-03 comme couvrant finance et portefeuille ». `STATUS.md:96` lists that question among the owner's decisions (D-SD-0).
-  
+
   Even labelled [C] and reversible, this path settles a product decision in place of a human (CLAUDE.md). Keep only « réponse du propriétaire », or « question posée au propriétaire » if the coordination needs to unblock it.
 
 ## 9. Réponses à la relecture de la v8 (annexe D)
@@ -3748,7 +4299,7 @@ T1c non prête.
 
 ---
 
-## 11. Réponses à la relecture
+## 11. Réponses à la relecture de la v10 (historique)
 
 Relecture de la v10 (2026-10-19, annexe E) : refus, 4 défauts majeurs, 4 mineurs. Chaque défaut est relu au code de la
 tête `dfacd919` (`grep`, `sed`, `git blame`), sans sonde exécutée ni arbre créé ; le dépôt est inchangé. Verdicts :
@@ -3864,7 +4415,7 @@ T1c (16f), T3e (1)). Les fiches voisines ont été relues pour les fichiers de l
 état du 2026-10-19 ; elles sont elles-mêmes en révision.
 
 
-## Annexe — dernière relecture d'architecte (2026-10-19)
+## Annexe F — relecture d'architecte de la v11 (2026-10-19), reproduite telle qu'elle a été transmise ; réponses au §12
 
 - **major** — Le majeur 1 n'est corrigé qu'en partie. La liste blanche se fait par chemin de paramètre. Or les écrans renvoient des valeurs que la personne n'a pas saisies. `src/renderer/features/projects/ItemEditor.tsx:174` envoie `title: currentTitle` à chaque `items.update` ; seul `fields` est un écart, calculé aux lignes 166-171. `ProjectSheet.tsx:47` envoie `name`, `code` et `description` à chaque `projects.update`. Si `title` et `name` sont dans la liste (le §2.8 donne `title` en exemple), l'entrée `operation` d'un projet perdu garde le titre existant de l'objet et le nom du projet. Ce sont des valeurs du point. Cela contredit le §2.8 (« Le nom du projet et le titre de l'objet ne sont jamais stockés »), le §2.14, l'essai (16b), R-48 et SEC-B-17. Si on les retire de la liste, un renommage saisi est perdu, ce qui contredit D-SD-9 A. Les essais (16b) et (16c) peuvent passer avec des paramètres faits à la main alors que le vrai client fuit. Correction : ne garder que les clés de la liste dont l'opération a réellement changé la valeur (avant et après dans ses événements, lus dans la copie d'origine avant l'échange). Rejouer (16b) avec les paramètres réels d'ItemEditor et de ProjectSheet. T1c n'est pas prête tant que ce point reste ouvert.
 - **major** — Le correctif du majeur 4 crée une divergence. T1c réapplique les écritures `old-node` sans savoir si le point les a déjà. `old-node` désigne les opérations en attente d'un espace copié ou restauré comme copie (`sync/service.ts:557-571` ensureCopy, aussi `:1972` et `:3137`). Le dossier d'origine peut les avoir déjà envoyées. C'est pour cela qu'elles ne sont jamais renvoyées en silence, et que le point est idempotent (`authority.ts:689-700`, statut `duplicate`). T1c (§2.8, essai 16f) les rejoue sur la copie préparée, qui contient déjà leur effet et les écritures postérieures de l'équipe. Le rejeu se fait en `source: 'received'` (`service.ts:1852`). Il n'est sauté que si tous les `createdIds` sont présents (`:1835`). Conséquences : (a) une modification sans contrôle de `rev` écrase sur ce poste une valeur plus récente de l'équipe, d'où une divergence durable et silencieuse ; (b) une modification avec `requireRev` échoue en CONFLICT. Dans le cas (b), la marque `effect_absent` est posée et une entrée « travail non retenu » est versée pour un travail que l'équipe a bien retenu. La marque n'est jamais levée, car l'opération n'est plus jamais servie. L'essai (16f) porte justement sur une « restauration comme copie », mais sans le cas « déjà acceptée via le dossier d'origine ». Correction : ne pas réappliquer `old-node` ; verser l'entrée, poser `effect_absent`, et n'appliquer l'effet que si le point sert l'opération renvoyée (et non `duplicate`). Ajouter un essai où le dossier d'origine a synchronisé.
@@ -3874,3 +4425,335 @@ T1c (16f), T3e (1)). Les fiches voisines ont été relues pour les fichiers de l
 - **minor** — La forme du contrat `writeForm` de T6b ne correspond pas à la règle. `ReplicationDeclaration` est déclarée par module (`src/backend/modules/types.ts:287`). T6b y ajoute une valeur unique `writeForm?: 'A' | 'P' | 'L'`, alors que le §2.2 dit « forme de la table » et « jamais deux formes sur une même table ». Le noyau porte `projects` (forme P) et d'autres tables. `supersededEqualWrite` ne connaît que `entityKind` (`core/sync/conflicts.ts:299-306`). T6b est le premier commit de la suite de `types.ts` : il faut indexer la déclaration par table ou par genre d'entité avant de la figer.
 - **minor** — Des faits sont devenus périmés pendant la relecture. La tête a avancé : `fuites-historique-listes` est intégré (`e7c7ed4d`, registre l. 444). Sont à revoir : « seul chantier en cours » (§1.4, §3.3), le blocage de T3a et le §4.2 point 6. La fiche `assistants-projet-admin` est en v7 (la fiche cite la v6) ; sa conclusion « aucune tranche prête » est inchangée.
 - **minor** — [H, non sondé] Classer `connectors.*` en `{ fields: [] }` par défaut verse au dossier une entrée `operation` pour chaque appel de connecteur journalisé `local / declared`, au premier réalignement. Avec des relevés périodiques, l'écran « Travail non retenu » risque d'être noyé sous des entrées qui ne sont pas du travail de la personne au sens de D-SD-9. Il faudrait regrouper ces entrées par méthode ou justifier le classement, après avoir vérifié la fréquence réelle de ces appels.
+
+---
+
+## 12. Réponses à la relecture de la v11 (historique)
+
+Relecture de la v11 (2026-10-19, annexe F) : 4 défauts majeurs, 4 mineurs. Chaque défaut est relu au code de la tête
+`4a291a08` (`grep`, `sed`, `git show`, `git diff dfacd919 4a291a08`), sans sonde exécutée ni arbre créé ; le dépôt est
+inchangé. Verdicts : **corrigé** (conception changée), **réfuté** (preuve contraire), **question au propriétaire**.
+Aucun défaut n'est réfuté ; aucune question nouvelle n'est posée au propriétaire.
+
+**Décisions du 19 octobre 2026 appliquées (consigne (1)).** D-SD-14 A, D-SD-15 B et D-SD-16 A sont citées mot pour mot
+au §4.2 et remplacent les trois questions de la v11 :
+- D-SD-14 A → T2c définie et prête (§3.1) ; §1.2, §1.6, §2.1, §2.15, §5 mis à jour ;
+- D-SD-15 B → garde de connexion pour `publishTemplateVersion` et `importTemplateVersion`, création permise hors ligne
+  (§2.2 R-ECR-5, §2.4, §2.9 ; T4, T4p : essais réécrits) ; les « faits par option » de la v11 sont retirés ;
+- D-SD-16 A → règle unique au §2.2 R-ECR-5 (sans options B, C, D) ; T0j et T0m-p définies ; refus α avec « garder » ou
+  « verser au dossier » ; pendant l'attente, mêmes refus à l'appel que ceux que la personne voit aujourd'hui après le
+  geste (clôture, phase, publication), sans règle métier nouvelle [P, justifié au §2.2].
+Les autres décisions du 19 octobre qui touchent la fiche sont citées avec leur effet : Q-PART, Q-DOC, Q-COPY, Q-ACC-W,
+Q-DES (T5), Q-RO (T0m-p), D-AP-1 et D-AP-2 (T1d, mode `keep`), Q-CF-B (T13), Q-CF-E (T13, sans changement).
+
+**Tranches intégrées (consigne (3)).** T6b (`d7bd07e2`) et T2b (`27160be4`) sont marquées intégrées au §3.1, avec ce
+qu'elles livrent et ce qu'elles laissent ; `uc08-T0`, `uc08-T1e`, CF-E1a et CF-E0 (fiches voisines) et
+`fuites-historique-listes` (`e7c7ed4d`) sont notés intégrés (en-tête, §1.4, §1.5). T12 est notée refusée au second tour et
+« à reprendre » (registre l. 465-468).
+
+**Majeur 1 — liste blanche par chemin : valeurs du point au dossier, ou renommage perdu.** **Corrigé.** Vérifié :
+`ItemEditor.tsx:174` envoie `title: currentTitle` à chaque `items.update` (seul `fields` est un écart, `:166-171`) ;
+`ProjectSheet.tsx:47` envoie `name`, `code`, `description` à chaque `projects.update` ; `items.update` et
+`projects.update` écrivent dans l'événement les seules clés changées (`core/items.ts:273-277`,
+`core/projects.ts:298-304`) ; `sync_ops.changes` les garde déjà à l'inscription de l'opération (`sync/index.ts:120`,
+`sync/service.ts:1211-1257`). Corrections (§2.3, §2.8, §2.14, §3.1 T1c) :
+- chaque entrée de la liste des champs saisis dit sa sorte, `create` ou `update` ; un champ `update` n'est versé que si
+  `sync_ops.changes`, lu dans la copie d'origine avant l'échange, porte sa clé avec `before` ≠ `after` ; la valeur versée
+  est `after` ; `before` n'est jamais lu pour le dossier ; un champ `create` n'est versé que si l'opération a créé son
+  entité ; `changes` absent : aucune valeur, seulement libellé, date, motif (limite écrite au §2.15) ;
+- une clé calculée par formule figure dans `changes` mais jamais dans les paramètres (`core/items.ts:169, 268`) : jamais
+  versée ;
+- conséquence : le titre et le nom **en place** n'entrent jamais au dossier ; un renommage saisi y entre (D-SD-9 A) ; la
+  phrase du §2.8 est précisée (« le nom du projet et le titre de l'objet tels qu'ils sont en place ne sont jamais
+  stockés ; un titre ou un nom saisi l'est »), et le §2.14, (xvi)(d) et le risque correspondant la suivent ;
+- essais : T1c (16b) rejoue les paramètres **exacts** des deux écrans, et un renommage ; (16b-src) relit la source des
+  deux écrans et échoue si une clé s'ajoute à l'appel sans être couverte ; T1c reste prête parce que la règle
+  n'emploie qu'une colonne existante.
+
+**Majeur 2 — écritures `old-node` rejouées au réalignement.** **Corrigé.** Vérifié : `ensureCopy` passe les opérations
+en attente « ancien nœud » (`sync/service.ts:558-570`, aussi `:1972`, `:3137`) ; le point rend `duplicate` sans rejouer
+(`authority.ts:689-700`), avec `seq` et `original` (`core/sync/protocol.ts:195-205`) ; `reapplyAfterRealign` rejoue en
+`source: 'received'` (`sync/service.ts:1852`) et ne saute que si tous les `createdIds` sont présents (`:1835`) ; le tirage
+saute une opération connue (`:2933`). Corrections (§2.3, §2.8, §3.1 T1c) :
+- le réalignement **ne rejoue jamais** une écriture renvoyable ; il pose `effect_absent` et verse une entrée qui dit que
+  l'écriture a peut-être déjà été retenue depuis un autre dossier ;
+- au renvoi explicite : `applied` → effet appliqué quand le point sert l'opération au tirage ; `duplicate` d'origine
+  `applied` déjà dans l'état servi (`seq` au plus `last_seq`) → rien n'est appliqué, marque levée, entrée annotée
+  `retained-elsewhere` ; `duplicate` dont le `seq` dépasse `last_seq` → la marque reste et le tirage rejoue l'opération à
+  son passage, même venue d'un autre nœud ; refus → marque levée, entrée annotée `refused` ; une annotation n'est jamais
+  un retrait ;
+- essais : (16f) dossier d'origine sans synchronisation ; **(16g) dossier d'origine déjà synchronisé, puis valeur plus
+  récente de l'équipe** (rouge si la copie l'écrase ; aucun CONFLICT d'une écriture à `requireRev`) ; (16h) écriture
+  envoyée par l'autre dossier après l'état servi.
+
+**Majeur 3 — faits de D-SD-16, de R-ECR-5 (b), du risque et des essais A5b et T0m-p.** **Corrigé**, d'après la sonde du
+relecteur (reprise [V du relecteur, tête `dfacd919`] ; `core/baselines.ts`, `meetings/service.ts` et `core/phases.ts`
+sont identiques à `4a291a08`). Vérifié au code : le numéro est `MAX(number) + 1` lu sur le poste (`baselines.ts:74`), à
+l'appel comme au rejeu reçu ; une seconde version d'un compte rendu exige un motif (`meetings/service.ts:1349-1351`).
+Corrections : §1.2 (ligne des lignes figées, effets sondés), §2.2 R-ECR-5 (effets (b) et (c) réécrits : aucune
+violation d'unicité ni `receivedFailed` pour les références, mais des numéros inversés en silence ; refus au point et deux
+`receivedFailed` pour les comptes rendus), tableau des causes (motif de correction ajouté pour `publishMinutes`), essais
+(xviii), T0j (A5b compare les lignes `project_baselines` une à une, jamais un compteur ; A5c ajouté), T0m-p ((p1) à (p4) :
+la seconde publication sans motif est refusée, la v1 arrivée la première existe partout ; le CONFLICT préalable du
+brouillon est un cas à part, (p2)), risque du §5. La question D-SD-16 ayant été tranchée A le 19 octobre, la description
+fautive de l'option C n'a plus d'objet ; la règle A, elle, ne dépendait pas de la cause (aucune ligne figée écrite avant
+le retour, numéro porté à la réception).
+
+**Majeur 4 — `stationMethods` contamine l'opération appelante.** **Corrigé.** Vérifié : `api/dispatcher.ts:243-245`
+(exception limitée à `undeclared` sans écriture) ; `finalState` rend un état nul pour `station` et la ligne est retirée
+(`core/sync/journal.ts:33-35`, `sync/service.ts:1308-1316`) ; `packs/service.ts:154` appelle `documents.getTemplate` en
+imbriqué ; `packs` n'a pas de `replication` aujourd'hui. Corrections (§2.4, §2.12, T3, T7, §3.2, §5) :
+- la politique de capture gagne la liste des méthodes `stationMethods` (`app/backend-app.ts:164-168`) ;
+- à `dispatcher.ts:245`, un appel imbriqué d'une méthode de cette liste qui n'a rien écrit ne change pas la raison de
+  l'appelante ; s'il a écrit, l'appelante prend `declared` et reste visible au journal, jamais l'état nul ;
+- `STATION_METHOD_PATTERNS` inchangés ;
+- essais T3 (25f) (appel imbriqué de `getTemplate` et `listTemplates` depuis une opération captée : elle part et arrive
+  sur B), (25g) (marque écrite : `local / declared`, ligne visible), (25h) (méthodes du poste inchangées) ; T7 vérifie un
+  pack créé avec un modèle.
+
+**Mineur 5 — droits de `sync.recovery*`.** **Corrigé.** Vérifié : `catalog.ts:538-542, 555-559` (`always`, motif « même
+après un retrait de droits »), règle par défaut `:638-640`, plafond `access.test.ts:108` (61). T1c déclare
+`sync.recoveryList`, `sync.recoveryOpen`, `sync.recoveryExport` (lecture) et `sync.recoveryErase` (écriture) `always`, filtrées
+par compte ; plafond relevé à 65 avec leur motif ; `catalog.ts` et `access.test.ts` ajoutés aux fichiers de T1c ; essai
+(18b) avec un compte en lecture seule et un compte privé d'écriture ; suite de `catalog.ts` ajoutée au §3.2 (T1c → T3 →
+T3d → T11 → T4 → T4p). Les noms passent à deux segments, comme toutes les méthodes du contrat (aucune méthode à trois
+segments n'existe, `grep` de `src/core/contracts/api`).
+
+**Mineur 6 — forme du contrat `writeForm`.** **Corrigé par la construction.** T6b a été intégrée le 2026-10-19 avec
+`writeForms` **par genre d'entité** (`types.ts:349, 361` ; `authority.ts:954-955, 2647-2653`), la forme que la relecture
+demandait. La fiche reprend ce contrat partout : genres `project` (T0n), `document` (T3), `document_template` (T4),
+chacun déclaré après T0p ; CA-14 tenu pour le mécanisme (§2.17).
+
+**Mineur 7 — faits périmés.** **Corrigé.** `fuites-historique-listes` est intégré (`e7c7ed4d`, registre l. 439-447) : il
+ne bloque plus T3a, T4, T5 (§1.4, §1.5, §3.1, §3.2) ; « seul chantier en cours » est remplacé par « aucun chantier de code
+en cours » (§1.4, §3.3) ; l'ancien point 6 du §4.2 est retiré ; T3a devient prête (elle n'attendait T0r que pour l'ordre
+d'`authority.ts`, inversé au §3.2). La fiche `assistants-projet-admin` est en v7 (relue dans son état du 2026-10-19) ;
+la fiche ne s'appuie plus sur les tranches prêtes des fiches voisines, en révision le même jour : la disjonction se refait
+au moment A (§3.3).
+
+**Mineur 8 — entrées des connecteurs.** **Corrigé.** Vérifié : aucun relevé périodique n'est lancé par les écrans des
+connecteurs (`grep setInterval` dans `renderer/features/connectors` : aucun ; `connectors/mail-wire.ts:261` surveille un
+échange en cours) ; chaque relevé est un geste de la personne. Corrections : T1c classe chaque méthode `connectors.*`
+selon les tables qu'elle écrit (`'no-replicated-effect'` pour les seules tables propres au poste,
+`connectors/index.ts:33-37` ; `{ fields: [] }` pour une table répliquée) ; l'écran regroupe les entrées d'une même
+méthode, d'un même projet et d'un même jour (essai (21)) ; le stockage reste une entrée par opération.
+
+**Tranches prêtes (consigne (4))**, dans l'ordre de lancement recommandé, fichiers disjoints deux à deux, aucun chantier
+de code en cours, aucune question ouverte (§3.3) :
+1. **T1c** — `src/backend/modules/sync/{realign,station,index,recovery,recovery-fields,service}.ts`,
+   `src/core/contracts/api/sync.ts`, `src/core/access/catalog.ts`, `tests/unit/access.test.ts`,
+   `src/renderer/features/sync/{RecoveryFolder,SyncPage}.tsx`, essais nouveaux ;
+2. **T2c** — `src/backend/modules/documents/{index,one,service}.ts`, messages éventuels de
+   `src/renderer/features/documents/**`, `tests/integration/documents-sans-borne.test.ts`,
+   `tests/integration/documents-one-gros.test.ts` ;
+3. **T3a** — `src/backend/modules/access/service.ts`, `src/backend/sync-server/authority.ts`,
+   `src/backend/modules/sync/contents.ts`, `tests/integration/sync-depot-ecrivain-limite.test.ts` (essais existants de
+   `/v1/contents` relus) ;
+4. **T12** (reprise, documentaire) — note nouvelle sous `docs/conception/`.
+
+**Questions restantes (consigne (5)).** Aucune pour le propriétaire. Points [O] neutres au §4.3 : moments A (point 1),
+`STATUS.md:96` (point 2), sources non joignables de T12 (point 4, faits, options (a) et (b), recommandation (a)),
+`migrate` (point 5), `.one` illisible hors de D-SD-14 (point 6), extensions (point 8), `meeting_minutes_drafts`
+(point 9), mode `keep` de T1d à faire adopter par la fiche `assistants` (point 10).
+
+**Ce que j'ai changé en plus, trouvé en vérifiant** :
+- remise des numéros de ligne des sept fichiers de `src` changés depuis `dfacd919`, par comparaison ligne à ligne des deux
+  versions ; les lignes changées ont été relues à la main (en-tête) ;
+- T3a ne touche plus `sync/service.ts` : le contenu refusé ne retient plus l'opération qui le désigne (`blocksSend`,
+  `sync/contents.ts:654`) ; essai (2b) ;
+- T2c garde le refus d'octets « préparés » de plus de 16 Mio (ils ne peuvent pas venir du lecteur) et le texte vérifié
+  de tout `.one` lisible ;
+- estimation : 126 à 185 cycles (T6b et T2b retirées, T2c comptée, T1c et T3 relevées).
+
+**Limites de cette révision** : aucune sonde exécutée ; la cause des effets sondés des lignes figées est celle du
+relecteur (tête `dfacd919`, fichiers inchangés depuis) ; l'exactitude de `sync_ops.changes` pour chaque méthode classée
+`update` est lue dans le code de `items.update` et `projects.update`, et à vérifier méthode par méthode par T1c (essai de
+structure (20)) ; la règle de l'appel imbriqué n'est pas sondée (essais (25f) à (25h)) ; les fiches voisines sont en
+révision et leurs tranches prêtes ne sont pas encore arrêtées.
+
+---
+
+## Annexe G — relecture d'architecte de la v12 (2026-10-19), reproduite telle qu'elle a été transmise ; réponses dans la section finale
+
+- **major** — T3a, déclarée prête : (b) peut provoquer une perte silencieuse du fichier pour l'équipe. Défaut confirmé par une sonde. La fiche affirme qu'une opération dont le dépôt a reçu 403 no_write_access « part, et le point la refuse avec son motif ». C'est faux quand l'écriture du compte vient d'une permission de rôle qui porte une règle. decide() sans objet écarte une telle permission (core/access/decision.ts:228-231), comme accountWritesProject (access/service.ts:685-688) et toute version de accountWritesInProject calculée de la même façon. L'opération, elle, est décidée avec l'objet. Le point accepte ensuite une pièce jointe sans contenu au rejeu (meetings/service.ts:930-947, comportement L4.7b D3). Sonde exécutée dans un arbre détaché sous /dev/shm (git archive de 4a291a08), retiré ensuite. Rôle de Lou : lecture, plus meetings.addAttachment sous la règle {op:'filled', field:'date_reunion'}, attribué sur Alpha. À la tête : accountWritesProject(Lou) vaut false ; l'ajout local passe ; le PUT reçoit 403 ; le message dit « jeton refusé … copies masquées » ; l'opération reste pending (blocage, sans perte). Avec la mutation qui applique (b) tel qu'écrit (contents.ts:640-641 : 403 no_write_access n'est plus lu comme un jeton refusé et ne retient plus l'opération) : l'opération est envoyée et passe applied ; la ligne meeting_attachments existe au point et sur A ; le contenu manque au point (HEAD 404) ; A affiche « 1 fichier(s) joint(s) introuvable(s) … sans le fichier » ; B, l'auteur, ne reçoit aucun signal ; les cycles suivants refont le PUT et reçoivent 403 en silence. L'essai (2b) ne couvre que le compte sans aucune écriture. L'invariant « dépôt refusé ⇒ opération refusée au point » n'est ni écrit ni essayé. Il ne tiendra pas non plus pour l'écriture D-UC08-ACC, que le §2.10 fait passer par T3a. Correction : définir accountWritesInProject comme « toute permission d'écriture, avec ou sans règle, dont la portée couvre le projet », plus les chemins hors rôle à venir. Ou bien garder la retenue de l'opération quand le dépôt est refusé, avec un motif présenté. Ajouter un essai avec une permission à règle. T3a n'est pas prête en l'état.
+- **minor** — T3a, essais (1) et (3) : la « pièce jointe d'une note » n'existe pas. Seule meeting_attachments est déclarée en managedFiles (meetings/index.ts:82). La seule méthode qui porte un fileRef est meetings.addAttachment, et sa décision porte sur l'objet réunion (catalog.ts:253 ; capture.ts:247-255). Il faut réécrire (1) et (3) avec un écrivain du seul type réunion, et avec un écrivain sous règle (voir le défaut majeur).
+- **minor** — T3a, choix (ii). La justification du §3.2 (« chaque poste ne lit un contenu qu'après avoir reçu l'opération acceptée qui le désigne ») est fausse pour un lecteur en retard. La règle porte sur l'état courant du point : une pièce jointe ajoutée puis retirée donne 404, puis un bilan « introuvable(s) » parasite. Cela défait l'intention écrite de L4.7b D1 (« déposé quand même pour que le rejeu des lecteurs le serve », sync/contents.ts:548-551). Le sort de HEAD n'est pas dit, alors que GET et HEAD partagent le même code (authority.ts:2229-2259). Si HEAD est restreint, tests/integration/sync-fichiers-introuvables.test.ts T1 (HEAD 200 sur un contenu déposé que rien ne désigne) casse, et un dépôt pas encore désigné est renvoyé à chaque cycle. Ce fichier et meetings-attachments.test.ts manquent à la liste des essais existants à relire. Le §2.10 (« dont le compte lit l'objet ») contredit le §3.1 (« la décision de lecture par objet est T5 »).
+- **minor** — T1c, liste des champs saisis. La correspondance « chemin → clé de changement » est statique par défaut. Or phases.assignRole écrit la clé roles.<roleKey> (core/phases.ts:208), alors que la saisie est le paramètre person. L'essai (13) (« rôle … avec les valeurs saisies ») exige une clé paramétrée ; la fiche doit le prévoir dans le format de recovery-fields.ts. Autre cas : la règle before ≠ after compte comme « écrite » une normalisation. Le trim du titre (items.ts:264) et du nom ou de la description (projects.ts:291-293) le montrent : une valeur du point stockée sans trim (par un import ou un connecteur) entrerait au dossier par ItemEditor ou ProjectSheet. Il faut ajouter ce cas à (16b). Sonde exécutée : avec les paramètres exacts d'ItemEditor, sync_ops.changes ne porte que fields.description, sans le titre ; un enregistrement de ProjectSheet sans changement n'inscrit aucune opération. La règle majeure 1 est donc confirmée.
+- **minor** — T1c (16e) : documents.importFile porte sourcePath, sa raison est donc local-path (dispatcher.ts:69-70), et non undeclared. L'essai de structure (20) n'exige pas de classer les modules sans replication, alors que (16e) a besoin du classement de documents.importFile (create, title). Il faut le dire.
+- **minor** — T1c, marque effect_absent : l'échec du rejeu au tirage n'est pas spécifié. Après un renvoi applied ou duplicate, le résultat d'envoi écrit une ligne 'own' dans sync_received (sync/service.ts:2811-2820). Un rejeu raté au tirage est alors compté comme reçu (row || r.ok) et n'est ni consigné ni présenté. Il faut dire que la marque reste et que l'échec est montré, et ajouter un cas d'échec à (16f)-(16h).
+- **minor** — T2c : l'essai (10) (« mode d'équipe … partie selon §2.4 ») ne peut pas échouer avant T3. Documents n'a pas de replication, et importFile est local-path, donc jamais envoyé. Incohérence : l'en-tête compte trois endroits de refus, T2c en compte quatre (aperçu, index.ts:167).
+- **minor** — T12, reprise : sonde de l'environnement le 2026-10-19. onlyoffice.com, collaboraonline.com et learn.microsoft.com sont injoignables (curl 000) ; github.com répond 403 par le proxy. Même les licences ne sont pas vérifiables. Avec l'option (a), la note conclura « non établi » pour les trois services : la « conclusion par service : utilisable ou non » et le critère « sourcée » sont hors d'atteinte. Il faut aligner le contenu et le critère de fin sur (a), ou attendre (b).
+- **minor** — Deux références décalées d'une ligne : sync/service.ts:2598 (l'UPDATE … reason = NULL est à :2599) et :1852 (l'appel du rejeu source 'received' est à :1853). Les quelque 35 autres références contrôlées sont exactes.
+
+Synthèse du relecteur (extrait) : « Elle n'est pas approuvable : T3a n'est pas prête. » Décisions « reprises
+fidèlement » ; défauts de l'annexe F « tous traités » ; « environ 35 » références contrôlées, deux décalées d'une ligne ;
+T1c « prête, sous réserve de mineurs » ; T2c « prête » ; T12 « prête, mais de peu d'usage ».
+
+---
+
+## 13. Réponses à la relecture
+
+Relecture de la v12 (2026-10-19, annexe G) : 1 défaut majeur, 8 mineurs. Chaque défaut est relu au code de la tête
+`fcb702ee` (fichiers de `src/` identiques à `4a291a08`, tête de la relecture), sans sonde nouvelle ni arbre créé ; la
+sonde du relecteur est reprise telle quelle. Verdicts : **corrigé** (conception changée), **réfuté** (preuve contraire),
+**question au propriétaire**. Aucun défaut n'est réfuté.
+
+**Consigne (1) — décisions du 19 octobre.** Elles étaient déjà appliquées par la v12 (D-SD-14 A → T2c ; D-SD-15 B → T4,
+T4p ; D-SD-16 A → T0j, T0m-p ; Q-PART, Q-DOC, Q-COPY, Q-ACC-W, Q-DES → T5 ; Q-RO → T0m-p ; D-AP-1, D-AP-2 → T1d ;
+Q-CF-B, Q-CF-E → T13) et le relecteur les a trouvées « reprises fidèlement ». `docs/DECISIONS.md` n'a pas changé depuis
+(`git diff --stat 4a291a08 HEAD -- docs/DECISIONS.md` : vide) ; les citations des §4.1 et §4.2 ont été comparées de
+nouveau par script. Aucune question de cette fiche n'était encore ouverte ; les effets de Q-ACC-W et de D-UC08-ACC sur le
+dépôt suivent la nouvelle T3a (§4.1, §4.2).
+
+**Passe interrompue de l'après-midi (scripts `edit1.py` à `edit3.py`, plus `edit4.py`).** Relue lot par lot contre le
+dépôt :
+- lot 1 (en-tête) : « T12 en cours, quatrième tour, arbre `wf_479d42bf-e3f-1` » était juste quand il a été écrit ; c'est
+  faux depuis `f0a70fff` : **corrigé** (« intégrée »). La liste « T1c, T2c, T3a » devient « T2c, T3a, T1c », car la
+  nouvelle T3a touche `sync/service.ts` ;
+- lot 2 (§1.3 sexies, §1.4, §1.5) : numéros relus et justes (`sync/service.ts:1822`, `:2583-2601`, `:2934` ;
+  `sync/index.ts:290` ; `tests/unit/migrations-frozen.test.ts:126` ; `catalog.ts:419-424` ; `access.test.ts:108` ;
+  `sync/realign.ts:631`) ; « trois reprises documentaires en cours » et « fiches voisines non approuvées » sont devenus
+  faux : **corrigés** (intégrées ; `assistants-projet-admin` v8 et `connecteurs-familles` v12 approuvées, `337d1507`) ;
+- lot 3 (§3.2, §3.3, §3.4, §4.3, §6) : « T12 en cours » **corrigé** partout ; FRR après T3a et l'ordre de `catalog.ts`
+  (T1c d'abord, puis la T0 des assistants, puis ACC-1b) **gardés** ; le registre (`583f3d9c`) impose déjà « `ap-T0` …
+  jamais en même temps que `sd-T1c` » ; la suite de `migrations-frozen.test.ts` est **complétée** (`cf-CF0`, `ap-T0`,
+  ACC-1b) ;
+- `edit4.py` (entrée de la migration de T1c dans `migrations-frozen.test.ts`) : juste, **gardé**.
+
+**Majeur — T3a (b) : perte silencieuse du fichier pour l'équipe.** **Corrigé.** Vérifié [V, tête] : le `PUT` décide sans
+objet (`access/service.ts:685-688`) et écarte une permission à règle (`core/access/decision.ts:229-232`) ou de portée type
+ou objet (`:58-61`), alors que l'opération est décidée sur la réunion (`core/access/catalog.ts:253`) ; au rejeu, la pièce
+jointe est écrite sans fichier (`meetings/service.ts:930-947`) ; le contrat de capture écrit déjà la règle que la v12
+rompait : « `sync` garantit la présence du contenu au point avant d'y faire accepter l'opération »
+(`core/contracts/capture.ts:231-233`). La v13 prend **les deux corrections proposées**, qui se complètent (T3a, §2.10,
+§3.2, §3.3, §5) :
+- (a) `accountWritesInProject` vaut vrai pour toute permission d'écriture, avec ou sans règle (règle non évaluée), dont la
+  portée peut couvrir une cible du projet : le cas de Lou dépose (essai (2)) ;
+- (b) la retenue est gardée : un `403 no_write_access` n'est plus lu comme un jeton refusé (les autres dépôts continuent,
+  le bilan dit le vrai motif), mais l'opération qui porte le contenu refusé reste à envoyer ; l'invariant « jamais une
+  opération acceptée sans son contenu » ne dépend donc ni de l'exactitude de (a), ni d'un chemin d'écriture futur hors
+  des rôles (D-UC08-ACC) ; une règle écrite oblige la tranche d'`uc08-visibilite` qui ouvre ce chemin à l'ajouter à (a)
+  (§2.10, §1.5) ;
+- essais : (3) table de configurations (sans écriture, portée type, autre type, règle remplie, règle non remplie, portée
+  objet, administrateur), rouge si la fonction ignore la règle, le type ou l'objet ; (4) mutation de la v12 (opération
+  libérée) rouge ; (5) et (6) pour la lecture du `403` ;
+- conséquence : T3a touche `sync/service.ts` (initialisation du cycle, ligne du bilan) ; T1c passe après elle sur ce
+  fichier (§3.2, §3.3) ; la sortie de la retenue pour un compte privé de toute écriture est un point technique (§4.3
+  point 11, recommandation : « verser au dossier », dans T0r).
+
+**Mineur 1 — essais (1) et (3) : la « pièce jointe d'une note » n'existe pas.** **Corrigé.** Vérifié : seule
+`meeting_attachments` est en `managedFiles` (`meetings/index.ts:82`) ; seule `meetings.addAttachment` porte une référence
+de fichier. Essais réécrits : (1) écrivain des seules réunions (portée « type de la réunion »), (2) écrivain sous règle
+(cas de la sonde), (8) règle non remplie ; le constat de T3a le dit.
+
+**Mineur 2 — choix (ii) : justification fausse pour un lecteur en retard, `HEAD` non dit, essais manquants, §2.10 contre
+§3.1.** **Corrigé**, en retirant le choix (ii) de T3a. Vérifié : le dépôt sert exprès le contenu d'une pièce ajoutée puis
+retirée (`sync/contents.ts:548-551`) ; `HEAD` et `GET` partagent le code (`authority.ts:2221-2262`, `HEAD` `:2255-2259`) ;
+`sync-fichiers-introuvables.test.ts` T1 (`:108`) l'essaie. La justification de la v12 était fausse. `GET` et `HEAD`
+restent ceux de la tête ; l'essai (7) (lecteur en retard) est rouge si la lecture est restreinte ;
+`sync-fichiers-introuvables.test.ts`, `meetings-attachments.test.ts` et `meetings-attachments-indisponibles.test.ts` sont
+ajoutés aux essais relus ; la contradiction du §2.10 et du §3.1 disparaît : la lecture par objet, pour les seuls comptes
+qui ne lisent qu'une partie du projet, est T5 (§2.10, T5, §4.1). Effet sur la sécurité : le contenu non désigné d'une
+écriture refusée reste lisible par un lecteur de tout le projet qui connaîtrait son empreinte, qu'aucune ligne ne lui
+donne (§2.10).
+
+**Mineur 3 — T1c : clé paramétrée de `phases.assignRole`, normalisation par `trim`.** **Corrigé.** Vérifié :
+`core/phases.ts:208-213` (clé `roles.${params.roleKey}`), `:197` (`trim` de la personne) ; `core/items.ts:264` ;
+`core/projects.ts:291-293`. §2.8 : une clé peut être paramétrée (`{ path: 'person', key: 'roles.{roleKey}' }`), l'essai
+de structure (20) refuse un paramètre absent ; chaque champ `update` déclare sa normalisation et ne compte comme écrit que
+si `normalize(before)` ≠ `after`. Essais : (13) (rôle) et (16b) (iv) (titre et nom stockés sans `trim`, paramètres exacts
+des écrans : ni titre ni nom au dossier). La sonde du relecteur confirme la règle de la v12 (seule `fields.description`
+dans `changes` avec les paramètres d'`ItemEditor`).
+
+**Mineur 4 — T1c (16e) : `documents.importFile` est `local-path`, et (20) doit classer les modules sans `replication`.**
+**Corrigé.** Vérifié : `api/dispatcher.ts:70` ; `LOCAL_PATH_PARAM` (`core/contracts/capture.ts:63`). (16e) nomme la
+raison `local-path` ; le §2.8 et l'essai (20) exigent le classement des méthodes d'écriture des modules sans `replication`
+(au moins `documents.importFile` : `create`, `title`).
+
+**Mineur 5 — marque `effect_absent` : échec du rejeu au tirage non spécifié.** **Corrigé.** Vérifié : ligne `own` écrite
+au résultat d'envoi (`sync/service.ts:2813-2823`) ; `row || r.ok` (`:2983`). Règle (§2.8, T1c) : la marque reste, la
+ligne `sync_received` passe à `failed` avec le motif, l'échec est compté « reçue(s) non appliquée(s) ici », l'entrée est
+annotée `replay-failed`. Essai (16i). Le même défaut touche la marque `at-return` existante (`:2977-2982`) : point
+technique au §4.3 (point 12), proposé à T1c au moment A.
+
+**Mineur 6 — T2c : l'essai (10) ne peut pas échouer avant T3 ; trois ou quatre lieux de refus.** **Corrigé.** (10)
+devient un essai de non-régression, non compté (avant T3, `importFile` est `local-path`, rien n'est envoyé) ; les lieux
+sont décrits partout de la même façon : trois fonctions (`snapshotOne`, `readOneCopy`, `importedContent`), quatre gestes
+(import, nouvelle version, aperçu, relevé) et les octets préparés (en-tête, T2c).
+
+**Mineur 7 — T12 : sources injoignables, critère hors d'atteinte.** **Traité par les faits.** T12 a été reprise selon
+l'option (a), approuvée au quatrième tour et intégrée (`f0a70fff`) : sa note marque [S] ou [N] tout fait non lu à la
+source, dit elle-même que le critère « chaque affirmation sourcée et datée » n'est « pas rempli » pour les prix et
+Microsoft 365 (§4 de la note), conclut « provisoire » et recommande de ne lever T13 pour aucun service avant son §6. La
+fiche marque T12 intégrée, fait attendre T13 sur ce §6 (§3.1, §3.3, §4.3 point 4) et prépare la question de portée que la
+note présente (Q-SD-17, §4.4).
+
+**Mineur 8 — deux références décalées d'une ligne.** **Corrigé** dans les sections 1 à 6 : `sync/service.ts:2599` (trois
+endroits : §1.2 deux lignes, §2.8) et `:1853` (en-tête, §2.8). Les sections historiques gardent les numéros de leur
+version.
+
+**Tranches intégrées (consigne (3)).** T12 (`f0a70fff`) est marquée intégrée (§3.1, §3.4, §6) ; T1, T1b, T6, T6b, T2b
+l'étaient ; des fiches voisines, `uc08-T8` (`989041f2`) et `cf-C` (`da565878`) s'ajoutent à la liste (en-tête, §1.5).
+
+**Tranches prêtes (consigne (4))**, dans l'ordre (§3.3) :
+1. **T2c** — `src/backend/modules/documents/{index,one,service}.ts`, messages éventuels sous
+   `src/renderer/features/documents/**`, `tests/integration/documents-sans-borne.test.ts`,
+   `tests/integration/documents-one-gros.test.ts` (nouveau) ;
+2. **T3a** — `src/backend/modules/access/service.ts`, `src/backend/sync-server/authority.ts`,
+   `src/backend/modules/sync/contents.ts`, `src/backend/modules/sync/service.ts`,
+   `tests/integration/sync-depot-ecrivain-limite.test.ts` (nouveau) ; essais existants relus ;
+3. **T1c**, après T3a (`sync/service.ts`) — `src/backend/modules/sync/{realign,station,index,recovery,recovery-fields,service}.ts`,
+   `src/core/contracts/api/sync.ts`, `src/core/access/catalog.ts`, `tests/unit/access.test.ts`,
+   `src/renderer/features/sync/{RecoveryFolder,SyncPage}.tsx`, essais nouveaux ; entrée de `migrations-frozen.test.ts` à
+   l'intégration.
+Ordres imposés avec les fiches voisines : `catalog.ts` (T1c, `ap-T0`, ACC-1b), `access/service.ts` (T3a puis FRR),
+`migrations-frozen.test.ts` (une intégration à la fois), couplage d'essais T1c / `cf-E1b` (registre).
+
+**Questions restantes (consigne (5)).** Une, au propriétaire, non bloquante : **Q-SD-17** (§4.4 : faits de la note T12,
+options (a) attendre la vérification à la source, (b) retirer Microsoft 365, (c) le garder pour les équipes qui stockent
+chez Microsoft ; recommandation (a)). Points techniques ou de coordination, qui ne sont pas des questions au propriétaire :
+§4.3 (moments A, `STATUS.md:96`, §6 de la note T12, `migrate`, `.one` illisible, extensions, `meeting_minutes_drafts`,
+mode `keep`, sortie de la retenue, marque `at-return`).
+
+**Limites de cette révision** : aucune sonde exécutée ; la conception nouvelle de T3a est tenue par des essais capables
+d'échouer, non par une sonde ; l'état des chantiers en cours (`cf-CF0`, `cf-E1b`) est celui du registre `583f3d9c` et de
+leurs arbres au soir du 2026-10-19 ; leurs fichiers peuvent encore s'étendre avant intégration (P-8 au moment A) ; `uc08-visibilite` v13 n'est pas approuvée, ses tranches peuvent
+encore changer ; les faits de la question Q-SD-17 sont ceux de la note T12 ([S], non lus à la source).
+
+## Annexe — dernière relecture d'architecte (v13, 2026-10-19), texte reçu
+Verdict : approuvée.
+- **minor** : T3a, liste des fichiers incomplète. Deux essais construisent un ContentCycle littéral : tests/integration/meetings-attachments.test.ts:93-95 et tests/unit/sync-fichiers-geres.test.ts:54-56. Or le typecheck couvre tests/ (tsconfig.node.json, include « tests »). Si le champ filesDenied est requis, ces deux fichiers ne compilent plus. sync-fichiers-geres.test.ts manque à la liste, et meetings-attachments.test.ts y est déclaré « sans changement attendu ». Correction : rendre le champ facultatif, ou ajouter les deux fichiers. Aucune autre tranche prête ne les touche, la disjonction n'en souffre pas.
+- **minor** : T3a, portée du PUT non décrite. authority.ts:2203-2219 reçoit aussi les contenus partagés des enregistrements (RECORDINGS_SHARED_CONTENT, recordings/index.ts:85-93). recordingShares.publish est une écriture sur project() (catalog.ts:443). Cas touché : un éditeur qui a recordingShares.publish sans items.create. À la tête, il reçoit 403 no_write_access, compté depositRefused ; le partage est alors accepté sans contenu (limite écrite à contents.ts:63-67, MC38-K37-4). Avec accountWritesInProject, il dépose. L'effet est favorable, mais la fiche ne le dit pas et aucun essai ne le couvre. recordings-shares*.test.ts manque aux essais relus, et le commentaire de contents.ts:63-67 devient en partie faux. Correction : ajouter un cas à l'essai (contenu déposé, partage servi) et mettre ce commentaire à jour.
+- **minor** : T3a, l'essai (6) ne peut pas échouer contre la mutation qu'il vise. Un jeton vraiment refusé (inconnu, expiré, compte désactivé) est refusé par server.ts:325-347 sur toutes les routes. Le HEAD (contents.ts:616-619) reçoit donc 403 forbidden le premier et pose tokenRefused, et aucun PUT ne part. La lecture du 403 au PUT, que T3a change (contents.ts:640-641), n'est jamais exercée. Une mutation qui lirait tout 403 au PUT comme un refus de dépôt laisse (6) vert. Correction : une requête simulée (HEAD 404, puis PUT 403 forbidden), comme le fait tests/unit/sync-fichiers-geres.test.ts.
+- **minor** : T3a, montage des essais (8) et (5). Essai (8), « réunion sans date » : decide() évalue la règle sur le sujet localement aussi, donc l'ajout est refusé sur le poste ; aucune opération, aucun dépôt. Pour observer « dépôt 200 puis refus au point », la réunion doit être datée sur le poste de l'auteur et non datée au point (date effacée par un autre poste synchronisé avant). Il faut l'écrire. Essai (5) : il n'est rouge à la tête que si le contenu refusé d'Alpha est examiné avant celui de Beta. L'ordre est celui des lignes (contents.ts:565), puis des opérations (:587). Il faut le fixer dans l'essai. Ajouter aussi au bilan de (4) une vérification : la ligne existante « N en attente du dépôt du contenu partagé (nouvel essai à la prochaine synchronisation) » (sync/service.ts:3030) compte aussi l'écriture retenue, ce qui est trompeur à côté du nouveau motif.
+- **minor** : Q-SD-17 (§4.4) cite le « §8 » de la note T12 pour « présente la conséquence au propriétaire sans la décider ». Dans la note intégrée (f0a70fff), le §8 contient les réserves de la relecture du tour 4. L'énoncé est au §5 (l. 154 et 156-159), qui dit aussi « Aucune décision du propriétaire n'est demandée à ce stade ». La fiche doit corriger la référence et dire pourquoi elle prépare la question dès maintenant (non bloquante, recommandation (a), cohérente avec la note). Contrôle exécuté : les trois patchs t4 appliqués sur 4a291a08 dans un arbre détaché sous /dev/shm, retiré ensuite. Les fichiers intégrés n'en diffèrent que par la ligne de statut et le §8 de la note, ajoutés par la coordination ; uc08-T8 et cf-C ont aussi de petites différences, sans effet sur cette fiche.
+- **minor** : Coordination, sans effet sur les tranches prêtes de cette fiche. (a) La suite par fichier du §3.2 donne « core/{links,proposals,projects,project-migration}.ts → T0n ». Or la tranche E2 d'uc08, annoncée prête, touche src/backend/modules/core/{handlers,proposals}.ts : il faut écrire E2 → T0n. L'abréviation core/items.ts (et ses voisines) désigne src/backend/modules/core/**, ambiguë avec src/core/**. (b) Le critère du §3.3 dit « une tranche qui attend une autre tranche non construite n'est pas prête », alors que T1c est « prête, après T3a ». Il s'agit d'une mise en série sur sync/service.ts, réversible (§3.2, étape 1), que permet le point (2) du critère. Il faut l'écrire ainsi (« en série avec T3a, ordre réversible ») : uc08 classe FRR « en file » dans la même situation.
+
+Synthèse du relecteur : Fiche approuvable : aucun défaut bloquant ni majeur, six mineurs. La relecture a été faite à la tête réelle fcb702ee, et non à 4a291a08 comme le dit la consigne. Entre les deux, `git diff --stat 4a291a08 HEAD -- src docs/DECISIONS.md` est vide, et le dépôt est propre.
+
+**Décisions.** Les 44 citations des §4.1 et §4.2 ont été comparées par script à docs/DECISIONS.md, l. 91-169 : toutes y figurent mot pour mot. Les effets indiqués sont fidèles, y compris Q-PART, Q-ACC-W et D-UC08-ACC repris dans T3a.
+
+**Défauts de la relecture de la v12.** Les neuf défauts sont traités.
+- Le défaut majeur de T3a est fermé. Sur un 403 no_write_access, l'écriture qui porte le contenu reste retenue (blocksSend inchangé, contents.ts:654-656). C'est la règle du contrat, citée juste : « sync garantit la présence du contenu au point avant d'y faire accepter l'opération » (capture.ts:231-233).
+- La nouvelle fonction accountWritesInProject s'accorde avec le code de la décision d'accès : intersectScope et scopeCovers (decision.ts:36-62), boucle des règles (decision.ts:225-237).
+- Aujourd'hui, seuls les rôles accordent une écriture. Les permissions dérivées « invité » et « copie partielle » ne donnent que la lecture (access/service.ts:747-777). La délégation ne fait que restreindre.
+- Le choix (ii) est retiré ; GET et HEAD restent inchangés (authority.ts:2221-2262).
+- Mineurs de T1c (clé `roles.{roleKey}`, normalisation par trim, local-path, échec du rejeu d'une écriture marquée effect_absent) : faits relus au code (phases.ts:197-213 ; items.ts:264 ; projects.ts:291-293 ; service.ts:2813-2822, 2977-2983).
+- Mineurs de T2c, de T12 et des deux références décalées (:2599 et :1853) : corrigés.
+
+**Références de lignes.** Environ 45 références contrôlées sont exactes, dont authority.ts:2206, access/service.ts:685-688, decision.ts:58-61 et 229-232, contents.ts:104, 610-612, 641-642, sync/service.ts:428, 2714-2723 et 3040. L'estimation de 125 à 183 cycles a été recalculée : la somme est juste.
+
+**Sondes.** Pour la fiche, aucune sonde n'était nécessaire, l'auteur s'appuyant sur celle du relecteur précédent. J'ai fait un seul contrôle, dans un arbre détaché sous /dev/shm, retiré ensuite : les trois patchs t4 appliqués sur 4a291a08 et comparés aux fichiers intégrés. Les fichiers intégrés n'en diffèrent que par des retouches de la coordination : statut et §8 ajoutés à la note, petites différences dans uc08-T8 et cf-C.
+
+**Tranches déclarées prêtes.**
+- **T2c** est prête. D-SD-14 A est prise ; les trois fonctions et les quatre gestes sont exacts (one.ts:34-44, index.ts:131/145/167, service.ts:517-541, 1803-1813) ; ses fichiers sont disjoints ; les essais (1) et (3) sont rouges à la tête.
+- **T3a** est prête : aucune question ouverte, pas de perte ni de divergence nouvelle. Ses fichiers sont disjoints de cf-CF0 et cf-E1b (vérifié par `git status` des arbres wf_36d785df-315-1 et -2), d'ap-T0 et des tranches E2 et ACC-1a d'uc08. FRR d'uc08 est en file après elle.
+- **T1c** est prête, en série avec T3a sur sync/service.ts. Ordres écrits pour catalog.ts (ap-T0, ACC-1b) et pour migrations-frozen.test.ts.
+
+**Mineurs restants.**
+- Les essais construisent un ContentCycle littéral : il faut rendre `filesDenied` facultatif ou déclarer tests/unit/sync-fichiers-geres.test.ts et meetings-attachments.test.ts.
+- Le PUT élargi touche aussi les partages de transcriptions des enregistrements : l'effet est favorable, mais non dit ni essayé.
+- L'essai (6) ne peut pas échouer : un vrai jeton refusé est arrêté dès le HEAD, avant tout PUT.
+- Le montage des essais (8) et (5) est à préciser, avec un bilan trompeur à vérifier dans (4).
+- La question Q-SD-17 cite le §8 de la note T12 au lieu du §5.
+- La suite par fichier de core/proposals.ts omet E2 d'uc08, et la formulation « prête après T3a » est à préciser.
