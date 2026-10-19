@@ -144,3 +144,26 @@ Réponses données dans la conversation, question par question
 
 Méthode de travail choisie le même jour : les chantiers continuent par workflows (plusieurs agents en arbres isolés,
 relecture adversariale) ; les autres décisions des fiches sont posées par lots dans la conversation.
+
+## Arbitrages du propriétaire — 19 octobre 2026 (questions nées de la révision des fiches)
+
+Réponses données dans la conversation (`docs/conception/propositions-2026-10-17/DECISIONS_A_PRENDRE.md` §7) :
+
+| Code | Décision |
+|---|---|
+| D-SD-14 | A : un fichier .one de plus de 16 Mio est accepté comme document, sans texte extrait, avec la mention « texte non extrait : fichier trop gros pour le lecteur ». |
+| D-SD-15 | B : publier un modèle et enregistrer une nouvelle version d'un modèle existant exigent d'être connecté au point ; créer un modèle reste possible hors ligne. |
+| D-SD-16 | A : en équipe, une décision de jalon, une clôture, une référence de base et un compte rendu publié restent possibles hors ligne mais « en attente du point » ; ils ne sont écrits sur le poste qu'au retour du point, qui donne le numéro ; un refus est montré, et la personne garde son geste ou le verse au dossier de récupération. |
+| Q-RO | (b) : un rédacteur de réunion à portée partielle garde les écritures de sa réunion (planifier, tenir, préparer et publier le compte rendu, rejeter une proposition), mais ne peut pas accepter une proposition, qui créerait ou modifierait un élément du projet. |
+| Q-PART | (a) : seuls les comptes de portée partielle au sens du code (lecture limitée à un type ou à des objets, sans « Lire un projet ») sont en lecture seule selon D-UC08-2 ; les autres gardent ce que leur rôle permet. |
+| Q-DOC | (a) : D-SD-8 prime ; l'invité reçoit en lecture seule les documents produits par la réunion, même si sa règle de masquage les cacherait. |
+| Q-COPY | (a) : une action ouverte à la personne désignée (D-UC08-ACC) est copiée sur son poste, en lecture seule. |
+| Q-DES | (b) : est désignée une personne citée dans tout champ « personne » d'un élément de type action. |
+| Q-VIS | (a) : en mode « demande d'accès », la personne désignée voit dans « Mon travail » la référence et le titre de l'action, avec la demande d'accès. |
+| Q-ACC-W | (a) : une personne désignée ne modifie pas l'action depuis une copie partielle ; elle le fait depuis un poste qui détient le projet. |
+| D-AP-1, D-AP-2 | C : les réponses et brouillons de l'assistant d'un projet qui quitte le poste restent sur le poste, masqués et effaçables par leur auteur, et redeviennent lisibles (et publiables) si le projet revient. |
+| Q-CF-A | L'annuaire d'entreprise (LDAP, Active Directory) est en lecture seule en v1. |
+| Q-CF-B | La recette Windows de D-CF-1 est la recette hébergée (GitHub Actions) ; la recette humaine sur Windows 11 seulement pour un connecteur qui ouvre des fichiers Office. |
+| Q-CF-C | (a) : à la sortie, détection et catalogue, fichiers de réglages, extensions et assistant IA facultatif pour créer un connecteur. |
+| Q-CF-D | (a) : « deux sens » comprend la création chez l'outil et la mise à jour, avec protection contre les doublons. |
+| Q-CF-E | (a) : OAuth des outils web, messagerie par OAuth, Microsoft 365 et Google (première ressource par fournisseur) à la sortie. |
