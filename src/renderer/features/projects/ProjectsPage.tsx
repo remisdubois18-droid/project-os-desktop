@@ -4,13 +4,14 @@ import type { ProjectReach } from '../../../core/contracts/api/access';
 import { toIsoDate } from '../../../core/domain/dates';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { Badge, Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
+import { Badge, Button, EmptyState, Spinner } from '../../components/ui';
 import { callIfAllowed } from '../../components/permissions';
 import { plural } from '../../components/text';
 import { useNavigation } from '../../shell/navigation';
 import { copyScopeCount, isCopy, neutralDateTime } from './copy-text';
 import { ModulePanels } from './module-panels';
 import { NewProjectWizard } from './NewProjectWizard';
+import { ListErrorNotice } from './partial-read-notice';
 
 const STATUS_LABEL = { active: 'Actif', closed: 'Clôturé', archived: 'Archivé' } as const;
 
@@ -73,7 +74,8 @@ export function ProjectsPage() {
           </Button>
         ))}
       </div>
-      <ErrorBanner error={projects.error} />
+      {/* Liste refusée : message expliqué avec « Détails » (fiche `uc08-visibilite`, T0) ; autre erreur : bandeau habituel. */}
+      <ListErrorNotice error={projects.error} />
       {overview.error && (
         <p className="muted small" role="status" data-testid="overdue-unavailable">
           Les retards par projet n’ont pas pu être lus : {overview.error.message}
