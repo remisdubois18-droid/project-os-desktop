@@ -52,7 +52,14 @@ test('fournisseur local simulé : test, activation consentie, assistant, proposi
     await expect(page.locator('tr[data-provider="openai"] .badge')).toHaveText('Testé sur serveur simulé');
     await expect(page.locator('tr[data-connector-catalog="webdav"] .badge')).toHaveText('Testé sur serveur simulé');
     await expect(page.locator('tr[data-connector-catalog="caldav"] .badge')).toHaveText('Testé sur serveur simulé');
-    await expect(page.locator('tr[data-connector-catalog="carddav"] .badge')).toHaveText('Conçu');
+    // Témoin sans entrée nommée (tranche CF0) : toute entrée non activable du catalogue a le badge « Conçu » ; il reste
+    // vrai quand une tranche rend une entrée activable. Connecteurs regroupés par famille principale (un groupe chacune).
+    const catalog = await api<{ id: string; family: string; activatable: boolean }[]>(page, 'connectors.catalog', {});
+    const designed = catalog.filter((c) => !c.activatable);
+    expect(designed.length).toBeGreaterThan(0);
+    for (const c of designed) await expect(page.locator(`tr[data-connector-catalog="${c.id}"] .badge`), c.id).toHaveText('Conçu');
+    for (const c of catalog) await expect(page.locator(`tbody[data-connector-family="${c.family}"] tr[data-connector-catalog="${c.id}"]`), c.id).toHaveCount(1);
+    await expect(page.locator('section[aria-labelledby="providers-connectors"] tbody[data-connector-family]')).toHaveCount(new Set(catalog.map((c) => c.family)).size);
     // Protocole et références de décision (« R-31 ») seulement dans « Détails techniques », replié.
     await expect(page.locator('[data-technical-details] th', { hasText: 'Protocole' })).toHaveCount(1); // assistants seulement : ni la transcription ni les connecteurs n'ont de protocole déclaré
     await expect(page.locator('[data-technical-details] th', { hasText: 'Protocole' }).first()).toBeHidden();

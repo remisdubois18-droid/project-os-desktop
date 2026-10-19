@@ -13,7 +13,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { ConnectorAnalysis, SpreadsheetConfig, SyncChoices } from '../../src/core/contracts/api/connectors';
+import { REMOTE_KINDS, type ConnectorAnalysis, type RemoteKind, type SpreadsheetConfig, type SyncChoices } from '../../src/core/contracts/api/connectors';
 import { CSV_BOM, csvLines, readCsvCell } from '../../src/core/domain/csv';
 import { dateStyles, decodeBytes, readSheet as readXlsxSheet, readTable, sharedStrings, workbookSheets } from '../../src/core/imports';
 import { ZipReader } from '../../src/backend/util/zip';
@@ -91,11 +91,25 @@ function filesUnder(dir: string): string[] {
 }
 
 describe('connexion WebDAV', () => {
-  it('catalogue : WebDAV testé sur serveur simulé, CardDAV conçu (jamais choisi)', async () => {
+  it('catalogue : WebDAV testé sur serveur simulé ; toute entrée non activable est « conçue » et jamais choisie', async () => {
     const cat = await app.call('connectors.catalog');
     expect(cat.find((c) => c.id === 'webdav')).toMatchObject({ statusLabel: 'testé sur serveur simulé', activatable: true, transport: 'network' });
-    expect(cat.find((c) => c.id === 'carddav')).toMatchObject({ statusLabel: 'conçu', activatable: false });
     expect(cat.find((c) => c.id === 'file-spreadsheet')).toMatchObject({ statusLabel: 'testé (tests automatisés du dépôt)' });
+    // Témoin sans entrée nommée (tranche CF0) : il reste vrai quand une tranche rend une entrée activable.
+    const designed = cat.filter((c) => !c.activatable);
+    expect(designed.length).toBeGreaterThan(0);
+    for (const c of designed) {
+      expect(c, c.id).toMatchObject({ status: 'designed', statusLabel: 'conçu' });
+      // Jamais choisie : une connexion de ce genre réseau est refusée à la création, avant toute requête.
+      if ((REMOTE_KINDS as readonly string[]).includes(c.id)) {
+        await expect(
+          app.call('connectors.create', { projectId, kind: 'spreadsheet', label: c.label, remote: { kind: c.id as RemoteKind, url: `${dav.url}/dav/${c.id}/`, auth: 'none' }, spreadsheet: { ...CONFIG, direction: 'incoming' } }),
+          c.id,
+        ).rejects.toMatchObject({ code: 'VALIDATION' });
+      }
+    }
+    expect(await app.call('connectors.list', { projectId })).toEqual([]);
+    expect(dav.log).toEqual([]);
   });
 
   it('création contrôlée ; secret dans le coffre, jamais dans l’espace ; test sans écriture', async () => {

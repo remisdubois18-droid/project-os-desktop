@@ -75,6 +75,7 @@ import {
 } from '../../../core/connectors';
 import { newId } from '../../../core/domain/ids';
 import { OWN_UID_SUFFIX } from './caldav';
+import { DEFAULT_USAGE_CONTEXT, usageProblem, type UsageContext } from './usable';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { importTargets, suggestMapping } from '../../../core/imports';
 import { icsTable } from '../../../core/imports/ics';
@@ -350,7 +351,20 @@ export class ConnectorService {
   constructor(
     private readonly s: WorkspaceSession,
     private readonly secrets: SecretStore,
+    /** Accès de la règle d'usage au catalogue (fiche `connecteurs-familles` §2.18) ; remplaçable dans les essais du moteur. */
+    private readonly usage: UsageContext = DEFAULT_USAGE_CONTEXT,
   ) {}
+
+  /**
+   * Règle d'usage (tranche CF0, `usable.ts`) sur la connexion **telle que rangée** : JSON de la base lu sans
+   * validation, pour qu'une forme nouvelle (genre, sens, source) ne soit jamais lue comme une ancienne. Appelée avant
+   * toute lecture réseau et toute écriture ; refus `VALIDATION` avec le motif précis.
+   */
+  private assertUsable(r: ConnectionRow): void {
+    const remote = r.transport === 'webdav' ? (parseJson<unknown>(r.remote ?? 'null', null) ?? {}) : null;
+    const problem = usageProblem(r.kind, remote, parseJson<unknown>(r.config, null), this.usage);
+    if (problem) throw new PosError('VALIDATION', problem);
+  }
 
   /* ------------------------------------------------------------------------ Catalogue, réseau, politique */
 
@@ -431,6 +445,7 @@ export class ConnectorService {
 
   async testRemote(id: string): Promise<ConnectorRemoteTest> {
     const r = this.row(id);
+    this.assertUsable(r);
     const remote = this.remoteOf(r);
     if (!remote) throw new PosError('VALIDATION', 'Cette connexion utilise un fichier local : aucun serveur à tester.');
     const at = this.s.now();
@@ -449,6 +464,7 @@ export class ConnectorService {
       const r = this.row(p.id);
       requireRev(Number(r.rev), p.rev);
       if (r.archived_at) throw new PosError('IMMUTABLE', 'Cette connexion est retirée : elle ne se modifie plus.');
+      this.assertUsable(r);
       if (incomingCalendar(this.config(r)) && p.policy.mode !== 'confirm') throw new PosError('VALIDATION', INCOMING_MANUAL);
       const stored: StoredPolicy | null = p.policy.mode === 'policy' ? { ...p.policy, configuredBy: this.s.actor.name, configuredById: this.s.actor.id, configuredAt: this.s.now(), scope: this.scopeOf(r) } : null;
       this.s.db.run('UPDATE connector_connections SET policy = ?, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?', stored ? JSON.stringify(stored) : null, this.s.now(), this.s.actor.name, r.id);
@@ -537,12 +553,14 @@ export class ConnectorService {
 
   async analyseAny(id: string, choices: SyncChoices = {}): Promise<ConnectorAnalysis> {
     const r = this.row(id);
+    this.assertUsable(r);
     return this.analyseFull(id, choices, await this.snapshot(r)).public;
   }
 
   /** Application par politique : rien n'est écrit si une opération est sensible ou hors du périmètre accordé. */
   async run(id: string): Promise<ConnectorPolicyRun> {
     const r = this.row(id);
+    this.assertUsable(r);
     if (incomingCalendar(this.config(r))) return { applied: false, reasons: [INCOMING_MANUAL], analysis: this.analyseFull(id, {}).public, sync: null };
     const stored = this.storedPolicy(r);
     const snap = await this.snapshot(r);
@@ -739,10 +757,10 @@ export class ConnectorService {
     const remote = p.remote ?? null;
     if (remote && p.filePath) throw new PosError('VALIDATION', 'Une connexion utilise un fichier local ou un serveur, pas les deux.');
     if (!remote && !p.filePath) throw new PosError('VALIDATION', 'Choisissez le fichier d’échange, ou décrivez le serveur.');
-    // Seul un connecteur testé est choisi (R-26) : le catalogue en fait foi.
-    if (!connectorActivatable(remote ? (remote.kind === 'caldav' ? 'caldav' : 'webdav') : p.kind === 'spreadsheet' ? 'file-spreadsheet' : 'file-calendar')) {
-      throw new PosError('VALIDATION', 'Ce connecteur n’est pas encore testé : il ne peut pas être utilisé.');
-    }
+    // Seul un connecteur testé est choisi (R-26) et seule une forme traitée par la version est rangée : règle d'usage
+    // (tranche CF0, `usable.ts`), qui remplace le seul contrôle de l'entrée du catalogue ; motif précis rendu.
+    const problem = usageProblem(p.kind, remote, { ...(p.spreadsheet ? { spreadsheet: p.spreadsheet } : {}), ...(p.calendar ? { calendar: p.calendar } : {}) }, this.usage);
+    if (problem) throw new PosError('VALIDATION', problem);
     const filePath = remote ? remote.url.trim() : p.filePath!;
     const storedRemote = remote ? { ...remote, url: remote.url.trim() } : null;
     this.s.tx(() => {
@@ -829,6 +847,13 @@ export class ConnectorService {
       const previousRemote = this.remoteOf(r);
       // Le secret ne suit jamais un changement d'hôte (ou d'identifiant) sans être ressaisi (revue du moment C, m2).
       dropSecret = !!previousRemote && !!remote && (originOf(previousRemote.url) !== originOf(remote.url) || accountOf(previousRemote) !== accountOf(remote));
+      // Règle d'usage (tranche CF0) sur les valeurs **après fusion** avec la connexion rangée : une modification qui
+      // corrige une forme rangée invalide est acceptée ; une modification qui la laisse invalide, même d'un libellé, est
+      // refusée. La configuration rangée est relue telle quelle (JSON de la base, jamais validé à la lecture).
+      const mergedRemote = p.remote ? remote : r.transport === 'webdav' ? (parseJson<unknown>(r.remote ?? 'null', null) ?? {}) : null;
+      const mergedConfig = p.spreadsheet || p.calendar ? cfg : parseJson<unknown>(r.config, null);
+      const problem = usageProblem(r.kind, mergedRemote, mergedConfig, this.usage);
+      if (problem) throw new PosError('VALIDATION', problem);
       const filePath = remote ? remote.url : (p.filePath ?? r.file_path);
       const label = p.label?.trim() ?? r.label;
       cfg = this.withSheet(cfg, filePath, remote);
@@ -968,6 +993,8 @@ export class ConnectorService {
 
   private analyseFull(id: string, choices: SyncChoices, snap?: Snapshot, account?: WriteAccount): Analysis {
     const conn = this.row(id);
+    // Règle d'usage refaite à chaque analyse, donc à chaque application (fichier local compris).
+    this.assertUsable(conn);
     const writer = account ?? { accountId: this.s.actor.id, accountName: this.s.actor.name };
     const remote = conn.transport === 'webdav';
     if (remote && !snap) throw new PosError('INTERNAL', 'Connexion réseau : le fichier distant doit être lu avant l’analyse.');
@@ -1225,6 +1252,8 @@ export class ConnectorService {
   /** Application confirmée (défaut) ou par politique, quel que soit le transport. */
   async applyAny(p: ApplyParams, mode: 'confirmed' | 'policy' = 'confirmed'): Promise<ConnectorSyncDetail> {
     const conn = this.row(p.id);
+    // Avant toute lecture du serveur (la relecture de `applyRemote`) : règle d'usage (tranche CF0).
+    this.assertUsable(conn);
     if (conn.transport !== 'webdav') return this.applyCore(p, { mode });
     return this.applyRemote(p, conn, mode);
   }
