@@ -12,13 +12,15 @@
  *    réutilisable ; une demande explicite relit les octets ;
  * 4. copie de travail sans borne de taille : au-delà de 50 Mo, version « hors application » enregistrée au-delà de la
  *    borne de l'import (`MAX_DOCUMENT_BYTES`) ; au-delà de 2 Gio, lecture impossible prise pour un verrou (motif faux
- *    « verrouillé » pour la génération, l'import et l'archivage) et « Relire » muet.
+ *    « verrouillé » pour la génération, l'import et l'archivage) et « Relire » muet. **Inversé par D-SD-5** (décision du
+ *    propriétaire du 18 octobre 2026, tranche T2b) : plus aucune borne de taille d'un document en usage individuel ; la
+ *    copie est lue en flux et enregistrée comme version, quelle que soit sa taille.
  *
  * Le lecteur OneNote est doublé (`readOne` espionné) : ces essais portent sur le relevé, pas sur le format. Le coût est
  * compté en boîte blanche : `checkFile` enrobé, appels sur un chemin donné ; un appel sans mémoire relit la copie en
  * entier quand elle a la taille de la dernière version.
  */
-import { closeSync, ftruncateSync, openSync, readFileSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { readFileSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -251,53 +253,60 @@ describe('constat 2 : coût du relevé automatique au retour dans l’applicatio
   });
 });
 
-describe('constat 4 : copie de travail au-delà de la taille maximale d’une version (50 Mo)', () => {
-  const relevé = (mo: number) =>
-    `La copie de travail modifiée pèse ${mo} Mo, au-delà de la taille maximale d’une version (50 Mo) : elle n’a pas été enregistrée comme version et reste sur le disque. Réduisez sa taille, puis relancez la vérification.`;
-  const refusé = (mo: number) =>
-    `La copie de travail modifiée pèse ${mo} Mo, au-delà de la taille maximale d’une version (50 Mo) : elle ne peut pas être conservée comme version, donc rien n’a été remplacé ni figé ; elle reste sur le disque. Réduisez sa taille, puis réessayez.`;
-
+describe('constat 4 inversé par D-SD-5 (T2b) : copie de travail au-delà de l’ancienne borne de 50 Mo, enregistrée comme version', () => {
   async function publishedTemplate() {
     const t = await app.call('documents.importTemplate', { sourcePath: writeDocx(join(env.root, 'Note de lancement.docx')), name: 'Note de lancement', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
     await app.call('documents.setBindings', { versionId: t.versions[0]!.id, bindings: NOTE_BINDINGS as unknown as Binding[] });
     return app.call('documents.publishTemplateVersion', { versionId: t.versions[0]!.id });
   }
 
-  /** La copie porte toujours la modification, aucune version n'a été créée, le document n'est pas figé. */
-  async function untouched(d: DocumentDetail, sha: string, size: number): Promise<void> {
-    const after = await app.call('documents.get', { documentId: d.item.id });
-    expect(after.versions.map((v) => v.version)).toEqual([1]);
-    expect(after.archived).toBe(false);
-    expect(after.workingCopy).toBe('modified');
-    const bytes = readFileSync(d.workingPath!);
-    expect([bytes.length, sha256(bytes)]).toEqual([size, sha]);
+  /** Versions du document : numéro, source, taille, empreinte. */
+  async function versionsDetail(documentId: string) {
+    return (await app.call('documents.get', { documentId })).versions.map((v) => [v.version, v.source, v.size, v.sha256]);
   }
 
-  it('60 Mo : « Relire » et « Vérifier les fichiers modifiés » le signalent avec le motif exact ; le retour la passe ; aucune version', async () => {
+  it('60 Mo : « Relire » l’enregistre comme version ; « Vérifier les fichiers modifiés » et le retour n’ont plus rien à relever', async () => {
     const d = await importDocx('Compte rendu');
     const big = Buffer.alloc(60 * MIO, 1);
     writeFileSync(d.workingPath!, big);
-    await expect(app.call('documents.syncExternal', { documentId: d.item.id })).rejects.toMatchObject({ code: 'VALIDATION', message: relevé(60) });
-    const e = await rejection(app.call('documents.syncExternal', { projectId }));
-    expect(e).toMatchObject({ code: 'VALIDATION', message: `Un document n’a pas été relevé — ${d.item.ref} « Compte rendu » : ${relevé(60)}` });
-    // Relevé automatique : passée sans erreur à chaque retour (la liste la montre « modifiée ») ; signalée sur demande.
+    expect(await app.call('documents.syncExternal', { documentId: d.item.id })).toEqual([{ documentId: d.item.id, ref: d.item.ref, version: 2 }]);
+    expect(await app.call('documents.syncExternal', { projectId })).toEqual([]);
     expect(await app.call('documents.syncExternal', { projectId, automatic: true })).toEqual([]);
-    await untouched(d, sha256(big), big.length);
+    expect((await versionsDetail(d.item.id))[1]).toEqual([2, 'external', big.length, sha256(big)]);
+    expect((await app.call('documents.get', { documentId: d.item.id })).workingCopy).toBe('unchanged');
   });
 
-  it('60 Mo : génération, import d’une version et archivage refusés avec le motif exact ; rien n’est remplacé ni figé', async () => {
+  it('60 Mo, retour dans l’application : relevée comme version par le relevé automatique', async () => {
+    const d = await importDocx('Compte rendu');
+    const big = Buffer.alloc(60 * MIO, 4);
+    writeFileSync(d.workingPath!, big);
+    expect(await app.call('documents.syncExternal', { projectId, automatic: true })).toEqual([{ documentId: d.item.id, ref: d.item.ref, version: 2 }]);
+    expect((await versionsDetail(d.item.id))[1]).toEqual([2, 'external', big.length, sha256(big)]);
+  });
+
+  it('60 Mo : génération, import d’une version et archivage conservent d’abord la modification comme version', async () => {
     const t = await publishedTemplate();
     const d = await importDocx('Compte rendu');
     const big = Buffer.alloc(60 * MIO, 2);
     writeFileSync(d.workingPath!, big);
-    const refusal = { code: 'VALIDATION', message: refusé(60) };
-    await expect(app.call('documents.generate', { projectId, templateId: t.id, documentId: d.item.id })).rejects.toMatchObject(refusal);
-    await expect(app.call('documents.importVersion', { documentId: d.item.id, sourcePath: writeDocx(join(env.root, 'v2.docx')) })).rejects.toMatchObject(refusal);
-    await expect(app.call('documents.setArchived', { documentId: d.item.id, archived: true })).rejects.toMatchObject(refusal);
-    await untouched(d, sha256(big), big.length);
-  });
+    await app.call('documents.generate', { projectId, templateId: t.id, documentId: d.item.id });
+    expect((await versionsDetail(d.item.id)).map(([v, source]) => [v, source])).toEqual([[1, 'imported'], [2, 'external'], [3, 'generated']]);
+    expect((await versionsDetail(d.item.id))[1]).toEqual([2, 'external', big.length, sha256(big)]);
 
-  it('50 Mo tout juste (borne incluse) : enregistrée comme version, comme à l’import', async () => {
+    const again = Buffer.alloc(60 * MIO, 5);
+    writeFileSync(d.workingPath!, again);
+    await app.call('documents.importVersion', { documentId: d.item.id, sourcePath: writeDocx(join(env.root, 'v5.docx')) });
+    expect((await versionsDetail(d.item.id)).slice(3).map(([v, source, size]) => [v, source, size])).toEqual([[4, 'external', again.length], [5, 'imported', expect.any(Number)]]);
+
+    const last = Buffer.alloc(60 * MIO, 6);
+    writeFileSync(d.workingPath!, last);
+    await app.call('documents.setArchived', { documentId: d.item.id, archived: true });
+    const after = await app.call('documents.get', { documentId: d.item.id });
+    expect(after.archived).toBe(true);
+    expect(after.versions.map((v) => [v.version, v.source, v.sha256]).at(-1)).toEqual([6, 'external', sha256(last)]);
+  }, 60_000);
+
+  it('50 Mo tout juste : enregistrée comme version, comme à l’import', async () => {
     const d = await importDocx('Compte rendu');
     const limit = Buffer.alloc(50 * MIO, 3);
     writeFileSync(d.workingPath!, limit);
@@ -306,22 +315,7 @@ describe('constat 4 : copie de travail au-delà de la taille maximale d’une ve
     expect([v2.source, v2.size, v2.sha256]).toEqual(['external', limit.length, sha256(limit)]);
   });
 
-  // Fichier creux (rien n'est écrit sur le disque sous Linux) ; sous NTFS, l'allongement réserverait 2,2 Go réels.
-  it.skipIf(process.platform === 'win32')('au-delà de 2 Gio : même motif exact, jamais « verrouillé » ; « Relire » n’est plus muet', async () => {
-    const d = await importDocx('Compte rendu');
-    const size = 2200 * MIO;
-    const fd = openSync(d.workingPath!, 'r+');
-    try {
-      ftruncateSync(fd, size);
-    } finally {
-      closeSync(fd);
-    }
-    await expect(app.call('documents.syncExternal', { documentId: d.item.id })).rejects.toMatchObject({ code: 'VALIDATION', message: relevé(2200) });
-    expect(await app.call('documents.syncExternal', { projectId, automatic: true })).toEqual([]);
-    const refusal = { code: 'VALIDATION', message: refusé(2200) };
-    await expect(app.call('documents.importVersion', { documentId: d.item.id, sourcePath: writeDocx(join(env.root, 'v2.docx')) })).rejects.toMatchObject(refusal);
-    await expect(app.call('documents.setArchived', { documentId: d.item.id, archived: true })).rejects.toMatchObject(refusal);
-    const after = await app.call('documents.get', { documentId: d.item.id });
-    expect([after.versions.length, after.archived, after.workingCopy]).toEqual([1, false, 'modified']);
-  });
+  // L'ancien essai « au-delà de 2 Gio » (motif « verrouillé » faux, « Relire » muet) n'a plus d'objet : la copie est lue
+  // en flux, sans tampon unique de sa taille. Il écrirait désormais 2,2 Go réels ; la lecture en flux et la mémoire
+  // bornée sont prouvées sur 129 Mio par `documents-sans-borne.test.ts`.
 });

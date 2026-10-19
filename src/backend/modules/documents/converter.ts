@@ -12,9 +12,9 @@
  * - Exécution isolée : copie de l'entrée dans un dossier temporaire (jamais l'original), profil jetable
  *   (`-env:UserInstallation`), macros désactivées et mise à jour des liens refusée dans ce profil, `--headless
  *   --norestore --nolockcheck`, délai borné (120 s, processus arrêté au-delà), taille de sortie bornée
- *   (`MAX_DOCUMENT_BYTES`) ; le dossier temporaire est retiré avant de rendre la main (contrat commun de
- *   `util/files.ts`, jamais `rmSync`) ; s'il ne peut pas l'être, l'erreur en porte l'avertissement, ou le journal du
- *   poste la trace. Le résultat n'est jamais cru : l'appelant le contrôle (en-tête PDF, ou relecture par l'adaptateur du
+ *   (`CONVERTER_OUTPUT_MAX_BYTES`, capacité du convertisseur, jamais celle d'un document : D-SD-5) ; le dossier
+ *   temporaire est retiré avant de rendre la main (contrat commun de `util/files.ts`, jamais `rmSync`) ; s'il ne
+ *   peut pas l'être, l'erreur en porte l'avertissement, ou le journal du poste la trace. Le résultat n'est jamais cru : l'appelant le contrôle (en-tête PDF, ou relecture par l'adaptateur du
  *   format produit, comme un fichier importé).
  */
 import { spawn } from 'node:child_process';
@@ -28,16 +28,22 @@ import type { ConverterFamily, ConverterStatus } from '../../../core/contracts/a
 import { PosError } from '../../../core/contracts/errors';
 import { appIsPackaged } from '../../app/packaged';
 import { removeWorkDirectory, runInWorkDirectory } from '../../util/files';
-import { MAX_DOCUMENT_BYTES } from './package';
 
 /** Variable d'environnement qui désigne le convertisseur (`none` : aucun) ; ignorée dans l'application installée (SEC-A-2). */
 export const CONVERTER_ENV = 'PROJECT_OS_CONVERTER';
 
 /**
+ * Capacité du convertisseur : taille du fichier qu'il produit (50 Mio). C'est la borne d'un **outil** (D-SD-5 du
+ * propriétaire : aucune limite de taille d'un document en usage individuel) : un aperçu ou un texte qu'elle empêche est
+ * dit indisponible, le document n'est jamais refusé pour elle.
+ */
+export const CONVERTER_OUTPUT_MAX_BYTES = 50 * 1024 * 1024;
+
+/**
  * Bornes de l'exécution : modifiables par un essai seulement (délai court pour prouver l'arrêt) ; le produit ne les
  * change jamais.
  */
-export const converterLimits = { timeoutMs: 120_000, maxBytes: MAX_DOCUMENT_BYTES };
+export const converterLimits = { timeoutMs: 120_000, maxBytes: CONVERTER_OUTPUT_MAX_BYTES };
 
 const FAMILIES: readonly ConverterFamily[] = ['text', 'spreadsheet', 'presentation', 'drawing'];
 
@@ -320,7 +326,7 @@ export async function convertFile(exe: string, source: string, target: string, w
         throw new PosError('VALIDATION', `${what} : le convertisseur n’a produit aucun fichier${tail ? ` (${tail})` : ''}.`, { exitCode: r.code, produced });
       }
       const size = statSync(expected).size;
-      if (size > converterLimits.maxBytes) throw new PosError('VALIDATION', `${what} : le fichier converti dépasse la taille maximale de ${Math.round(converterLimits.maxBytes / 1024 / 1024)} Mo ; il n’a pas été gardé.`, { size });
+      if (size > converterLimits.maxBytes) throw new PosError('VALIDATION', `${what} : le fichier converti dépasse la taille maximale de ${Math.round(converterLimits.maxBytes / 1024 / 1024)} Mo ; il n’a pas été gardé.`, { size, toolCapacity: true, maxBytes: converterLimits.maxBytes });
       return readFileSync(expected);
     },
     conversionLeftover,
