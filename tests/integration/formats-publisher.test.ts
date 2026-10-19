@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { CONVERTER_ENV, converterLimits, converterStatus, resetConverterCache } from '../../src/backend/modules/documents/converter';
 import { PUB_TEXT_LIMITS } from '../../src/backend/modules/documents/conversions';
-import { MAX_DOCUMENT_BYTES } from '../../src/backend/modules/documents/package';
+import { PREVIEW_TOO_LARGE, READ_TOOL_MAX_BYTES } from '../../src/backend/modules/documents/package';
 import { odgReader } from '../../src/backend/modules/documents/readers';
 import { DocumentService } from '../../src/backend/modules/documents/service';
 import { sha256 } from '../../src/backend/util/hash';
@@ -115,16 +115,30 @@ describe('Publisher : pipeline, convertisseur simulé avec ODG réellement enreg
     expect(sha256(readFileSync(source))).toBe(before);
   });
 
-  it.each(['ODG renommé', 'OLE d’une autre famille', 'PUB tronqué', 'source trop grande'] as const)('%s : refus avant lancement du convertisseur', async (kind) => {
+  it.each(['ODG renommé', 'OLE d’une autre famille', 'PUB tronqué'] as const)('%s : refus avant lancement du convertisseur', async (kind) => {
     const path = join(env.root, 'faux.pub');
     if (kind === 'ODG renommé') copyFileSync(join(FIXTURES, 'demonstration.odg'), path);
     if (kind === 'OLE d’une autre famille') copyFileSync(join(__dirname, '../fixtures/formats/exports-office/source.doc'), path);
     if (kind === 'PUB tronqué') writeFileSync(path, readFileSync(join(FIXTURES, 'demonstration.pub')).subarray(0, 256));
-    if (kind === 'source trop grande') { const fd = openSync(path, 'w'); try { ftruncateSync(fd, MAX_DOCUMENT_BYTES + 1); } finally { closeSync(fd); } }
     const before = sha256(readFileSync(path));
     await expect(importFile(path)).rejects.toMatchObject({ code: 'VALIDATION' });
     expect(existsSync(converterLog)).toBe(false);
     expect(await app.call('documents.list', { projectId })).toEqual([]);
+    expect(sha256(readFileSync(path))).toBe(before);
+  });
+
+  // D-SD-5 (décision du propriétaire, 18 octobre 2026 ; tranche T2b de `sync-documents`) : aucune limite de taille d'un
+  // document en usage individuel. Inversé : une publication plus grosse que la capacité de sa lecture était refusée.
+  it('source plus grosse que la capacité de lecture : document accepté sans texte, convertisseur non lancé', async () => {
+    const path = join(env.root, 'grande.pub');
+    const fd = openSync(path, 'w'); try { ftruncateSync(fd, READ_TOOL_MAX_BYTES + 1); } finally { closeSync(fd); }
+    const before = sha256(readFileSync(path));
+    const doc = await importFile(path);
+    expect(existsSync(converterLog)).toBe(false);
+    expect([doc.versions[0]!.size, doc.versions[0]!.sha256]).toEqual([READ_TOOL_MAX_BYTES + 1, before]);
+    expect(doc.versions[0]!.note).toContain(PREVIEW_TOO_LARGE);
+    await expect(app.call('documents.previewFile', { documentId: doc.item.id, versionId: doc.versions[0]!.id })).rejects.toMatchObject({ code: 'UNSUPPORTED', message: expect.stringContaining(PREVIEW_TOO_LARGE) });
+    expect(existsSync(converterLog)).toBe(false);
     expect(sha256(readFileSync(path))).toBe(before);
   });
 

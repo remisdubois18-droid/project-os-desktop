@@ -21,7 +21,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { basename } from 'node:path';
 import { writeFileAtomic } from '../../util/files';
 import type { DocumentFormatAdapter } from './adapters';
-import { anonymizedCopy, checkNodeBudget, encodeLike, identifyingOf, MAX_DOCUMENT_BYTES, odfNoMetadataPart, invalidPackage, packageParts, packageRemarks, partText, replaceInPart, unreadableParts, parsePart as parseEntry, readEntries as readPackage, writeEntries as writePackage, type Entry } from './package';
+import { anonymizedCopy, checkNodeBudget, encodeLike, identifyingOf, odfNoMetadataPart, READ_TOOL_MAX_BYTES, invalidPackage, packageParts, packageRemarks, partText, replaceInPart, unreadableParts, parsePart as parseEntry, readEntries as readPackage, writeEntries as writePackage, type Entry } from './package';
 
 const MIMETYPE = 'mimetype';
 const CONTENT = 'content.xml';
@@ -119,8 +119,13 @@ function odfAdapter(kind: OdfKind, flat = false): DocumentFormatAdapter {
   /** Paquet lu et contrôlé : type ODF attendu (document ou modèle), contenu présent. */
   const readEntries = (file: string): Entry[] => {
     if (flat) {
-      // Un seul fichier XML : même taille maximale et même budget de nœuds qu'un paquet, avant toute analyse.
-      if (statSync(file).size > MAX_DOCUMENT_BYTES) throw invalid('fichier trop volumineux');
+      // Un seul fichier XML : même capacité de lecture (`READ_TOOL_MAX_BYTES`, celle de l'outil, jamais celle du
+      // document : D-SD-5) et même budget de nœuds qu'un paquet, avant toute analyse.
+      const size = statSync(file).size;
+      if (size > READ_TOOL_MAX_BYTES) {
+        const refusal = invalid('fichier trop volumineux');
+        throw new PosError(refusal.code, refusal.message, { ...(refusal.details as object), toolCapacity: true, size, maxBytes: READ_TOOL_MAX_BYTES });
+      }
       const entries = [{ name: basename(file), data: readFileSync(file) }];
       checkNodeBudget(entries);
       return entries;

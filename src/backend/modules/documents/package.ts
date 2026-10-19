@@ -13,8 +13,61 @@ import { attr, depthExceeds, depthMessage, elements, parseXml, rawElementsExceed
 import { writeFileAtomic } from '../../util/files';
 import { ZipReader, ZipWriter } from '../../util/zip';
 
-/** Taille maximale d'un modèle ou d'un document traité. */
-export const MAX_DOCUMENT_BYTES = 50 * 1024 * 1024;
+/**
+ * Capacité des outils de lecture du module (paquets ZIP ou XML, lecteurs en lecture seule, ODF à plat, RTF, lecture des
+ * publications) : au-delà, l'outil ne lit pas le fichier. C'est la borne d'un **outil**, jamais celle d'un document
+ * (D-SD-5 du propriétaire, 18 octobre 2026 : aucune limite de taille d'un document en usage individuel) : un document
+ * plus gros est accepté, conservé en entier, et son texte et son aperçu sont indisponibles (`PREVIEW_TOO_LARGE`). Un
+ * modèle n'est utilisable que lu par ces outils : il reste borné par elle.
+ */
+export const READ_TOOL_MAX_BYTES = 50 * 1024 * 1024;
+
+/**
+ * Protection contre un paquet qui se décompresse démesurément : total des parties décompressées (200 Mio), exprimé sur
+ * l'extraction et non sur la taille du fichier (même valeur qu'avant T2b : quatre fois l'ancienne borne).
+ */
+export const PACKAGE_EXPANDED_MAX_BYTES = 200 * 1024 * 1024;
+
+/**
+ * Ancien nom de `READ_TOOL_MAX_BYTES`, gardé pour les appelants existants (contrats par ajout seulement).
+ * @deprecated N'est plus la borne d'un document (D-SD-5) : employer `READ_TOOL_MAX_BYTES`, capacité des outils de lecture.
+ */
+export const MAX_DOCUMENT_BYTES = READ_TOOL_MAX_BYTES;
+
+/** Message d'un document plus gros que la capacité d'un outil de lecture (aperçu, texte, conversion) : document accepté. */
+export const PREVIEW_TOO_LARGE = 'Aperçu indisponible pour ce fichier (trop gros pour le lecteur)';
+
+const MO = (bytes: number) => Math.round(bytes / 1024 / 1024);
+
+/**
+ * Aperçu (texte ou PDF) d'un document plus gros que la capacité de l'outil qui le lirait : indisponible, document intact.
+ * `UNSUPPORTED` : l'opération n'est pas disponible pour ce fichier, rien n'est en faute.
+ */
+export function previewTooLarge(fileName: string, maxBytes = READ_TOOL_MAX_BYTES): PosError {
+  return new PosError(
+    'UNSUPPORTED',
+    `${PREVIEW_TOO_LARGE} : « ${fileName} » dépasse ${MO(maxBytes)} Mo, capacité de l’outil de lecture. Le document est conservé en entier ; ouvrez-le dans l’éditeur du poste.`,
+    { fileName, toolCapacity: true, maxBytes },
+  );
+}
+
+/** Note d'une version dont le texte n'a pas été lu parce que le fichier dépasse la capacité de l'outil de lecture. */
+export function textTooLargeNote(maxBytes = READ_TOOL_MAX_BYTES): string {
+  return `${PREVIEW_TOO_LARGE} : texte non indexé pour la recherche (fichier de plus de ${MO(maxBytes)} Mo, capacité de l’outil de lecture). Le fichier est conservé en entier.`;
+}
+
+/**
+ * Refus d'un outil de lecture au-delà de sa capacité. `details.toolCapacity` le distingue d'un fichier inexploitable :
+ * le module Documents en fait « aperçu indisponible », jamais un refus du document. Message inchangé pour un modèle.
+ */
+export function readCapacityError(size: number): PosError {
+  return new PosError('VALIDATION', `Le fichier dépasse la taille maximale de ${READ_TOOL_MAX_BYTES / 1024 / 1024} Mo.`, { toolCapacity: true, size, maxBytes: READ_TOOL_MAX_BYTES });
+}
+
+/** Vrai pour un refus dû à la capacité d'un outil (`readCapacityError`, ODF à plat, sortie du convertisseur). */
+export function isToolCapacityError(e: unknown): boolean {
+  return PosError.is(e) && typeof e.details === 'object' && e.details !== null && (e.details as { toolCapacity?: unknown }).toolCapacity === true;
+}
 
 export interface Entry {
   name: string;
@@ -39,7 +92,7 @@ export function readEntries(file: string, invalid: InvalidPackage, required: str
     if (PosError.is(e)) throw e;
     throw new PosError('NOT_FOUND', 'Fichier introuvable ou illisible.', { path: file });
   }
-  if (size > MAX_DOCUMENT_BYTES) throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale de ${MAX_DOCUMENT_BYTES / 1024 / 1024} Mo.`);
+  if (size > READ_TOOL_MAX_BYTES) throw readCapacityError(size);
   let zip: ZipReader;
   try {
     zip = ZipReader.open(file);
@@ -52,7 +105,7 @@ export function readEntries(file: string, invalid: InvalidPackage, required: str
     const entries: Entry[] = [];
     for (const entry of zip.entries) {
       total += entry.size;
-      if (total > 4 * MAX_DOCUMENT_BYTES) throw invalid('contenu décompressé trop volumineux');
+      if (total > PACKAGE_EXPANDED_MAX_BYTES) throw invalid('contenu décompressé trop volumineux');
       entries.push({ name: entry.name, data: zip.read(entry) });
     }
     const missing = required.filter((r) => !entries.some((e) => e.name === r));

@@ -12,7 +12,7 @@ import { summarizeInspection } from '../../../core/documents/wordml';
 import { DOCUMENTS_FORMATS } from '../../../core/formats/documents';
 import { writeFileAtomic } from '../../util/files';
 import type { DocumentFormatAdapter } from './adapters';
-import { MAX_DOCUMENT_BYTES, packageRemarks } from './package';
+import { packageRemarks, readCapacityError, READ_TOOL_MAX_BYTES } from './package';
 
 const WRITE_FAILURE = 'Écriture du document impossible';
 
@@ -26,7 +26,8 @@ function read(file: string): RtfParse {
     if (PosError.is(e)) throw e;
     throw new PosError('NOT_FOUND', 'Fichier introuvable ou illisible.', { path: file });
   }
-  if (size > MAX_DOCUMENT_BYTES) throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale de ${MAX_DOCUMENT_BYTES / 1024 / 1024} Mo.`);
+  // Capacité du moteur RTF (`READ_TOOL_MAX_BYTES`), jamais celle du document (D-SD-5).
+  if (size > READ_TOOL_MAX_BYTES) throw readCapacityError(size);
   return parseRtf(readFileSync(file));
 }
 
