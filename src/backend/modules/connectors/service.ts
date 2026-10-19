@@ -62,6 +62,11 @@ import {
   parseIcs,
   planCalendar,
   planSheetSync,
+  writtenDuplicateKeys,
+  settleReferences,
+  settleCreations,
+  explainCreationClashes,
+  columnIndex,
   predictedItem,
   type CalendarLinkBase,
   type PlannedSheetRow,
@@ -318,8 +323,24 @@ const EMPTY_COUNTS: ConnectorSyncCounts = { toProject: 0, toFile: 0, unchanged: 
 
 /** Ligne publique (sans les données d'exécution). */
 function publicRow(r: ConnectorSyncRow & Partial<PlannedSheetRow>): ConnectorSyncRow {
-  const { fileIndex: _f, op: _o, fileOp: _fo, linkOp: _l, ...row } = r;
+  const { fileIndex: _f, op: _o, fileOp: _fo, linkOp: _l, replacesId: _r, ...row } = r;
   return row;
+}
+
+/**
+ * Comptes internes passés à la politique (tranche CF-E1a, fiche `connecteurs-familles` §2.11 g et h) : la politique ne
+ * voit que l'analyse publique, dont les lignes ne portent ni les écritures prévues ni l'identifiant remplacé ; aucun champ
+ * n'est ajouté au contrat partagé. `writes` : lignes qui écriraient un objet, le fichier ou un lien (une base de lien
+ * rafraîchie d'une ligne déjà reliée n'en est pas une) ; `replacingCreations` : créations qui remplaceraient dans le
+ * fichier un identifiant non vide (R3 h). Tableur sortant seulement ; ailleurs, aucun compte (règle d'avant).
+ */
+function verdictCounts(a: Analysis): { replacingCreations?: number; writes?: number } {
+  if (!a.sheet || a.sheet.incomingUids) return {};
+  const rows = a.sheet.rows;
+  return {
+    replacingCreations: rows.filter((r) => r.replacesId === true && r.op?.kind === 'create').length,
+    writes: rows.filter((r) => !!r.op || !!r.fileOp || (!!r.linkOp && (r.linkOp.kind !== 'set' || r.kind === 'matched'))).length,
+  };
 }
 
 export class ConnectorService {
@@ -529,7 +550,7 @@ export class ConnectorService {
     const full = this.analyseFull(id, {}, snap, account ?? undefined);
     const analysis = full.public;
     if (stored && !account) return { applied: false, reasons: [POLICY_WITHOUT_ACCOUNT], analysis, sync: null };
-    const verdict = policyVerdict(analysis, stored ?? { mode: 'confirm' }, { network: r.transport === 'webdav', scopeCurrent: !!stored && stored.scope === this.scopeOf(r) });
+    const verdict = policyVerdict(analysis, stored ?? { mode: 'confirm' }, { network: r.transport === 'webdav', scopeCurrent: !!stored && stored.scope === this.scopeOf(r), ...verdictCounts(full) });
     if (!verdict.allowed) {
       // Feuille trop grande pour être réécrite (MC20-M-2) : application par politique refusée, inscrite à l'historique.
       const sheet = full.sheet?.file?.workbook;
@@ -1014,10 +1035,15 @@ export class ConnectorService {
       if (incoming) warnings.push('Agenda entrant : fichier conservé à l’identique, seuls les champs associés sont repris. Dates civiles, heures et fuseaux restent distincts ; fin de journée entière exclusive. Récurrences refusées. Annulations et disparitions signalées sans supprimer ni modifier l’objet.');
       // Décision d'accès des écritures (D3-3, P31-15) : la simulation des écritures du noyau, au nom du compte de
       // l'opération, présente chaque refus sur sa ligne ; une ligne refusée n'est ni appliquée ni réécrite.
-      const refused = this.refusals(conn, project, type, rows, writer);
+      // CF-E1a (R5 borné) : une seule simulation des écritures du noyau (refus d'accès, références obtenues par les
+      // créations) ; le contrôle des créations (R5) puis R4 sont calculés ensuite, sans réécrire en base.
+      const made = new Map<string, string>();
+      const refused = this.refusals(conn, project, type, rows, writer, made);
+      let touched = false;
       for (const row of rows) {
         const why = refused.get(row.id);
         if (!why) continue;
+        touched = true;
         row.errors.push(`Écriture refusée pour le compte « ${writer.accountName} » : ${why}`);
         row.status = 'error';
         row.op = null;
@@ -1025,8 +1051,15 @@ export class ConnectorService {
         row.linkOp = null;
         row.decisionTaken = false;
       }
-      const counts = refused.size ? countRows(rows) : plan.counts;
-      const decisionsTaken = refused.size ? rows.filter((r) => r.decisionTaken).length : plan.decisionsTaken;
+      const idIdxNow = file?.table && !incoming ? columnIndex(file.table.headers, config.idColumn) : -1;
+      if (file?.table && idIdxNow >= 0) {
+        const clashes = settleCreations(file.table, idIdxNow, rows, made);
+        if (clashes.length) touched = true;
+        if (touched) settleReferences(file.table, idIdxNow, rows);
+        explainCreationClashes(rows, clashes);
+      }
+      const counts = touched ? countRows(rows) : plan.counts;
+      const decisionsTaken = touched ? rows.filter((r) => r.decisionTaken).length : plan.decisionsTaken;
       // Blocages dus au classeur (cellule calculée) : les lignes restent affichées, pour changer une décision (NOUVEAU-D-3).
       const fileProblems: string[] = [];
       let encodingNote: string | null = null;
@@ -1092,7 +1125,8 @@ export class ConnectorService {
             !first &&
             (!incoming || rows.every((r) => r.status === 'unchanged')) &&
             rows.every((r) => !r.op && !r.fileOp && (!r.linkOp || r.linkOp.kind === 'set')) &&
-            rows.every((r) => r.status === 'unchanged' || r.status === 'signal' || r.status === 'skip'),
+            rows.every((r) => r.status === 'unchanged' || r.status === 'signal' || r.status === 'skip') &&
+            rows.every((r) => r.kind !== 'matched' || !r.linkOp),
           fingerprint: '',
         },
       };
@@ -1265,7 +1299,7 @@ export class ConnectorService {
     const stored = this.storedPolicy(a.conn);
     if (io.mode === 'policy') {
       // Défense en profondeur : la politique est revérifiée sur l'analyse exactement appliquée.
-      const verdict = policyVerdict(pub, stored ?? { mode: 'confirm' }, { network: a.conn.transport === 'webdav', scopeCurrent: !!stored && stored.scope === this.scopeOf(a.conn) });
+      const verdict = policyVerdict(pub, stored ?? { mode: 'confirm' }, { network: a.conn.transport === 'webdav', scopeCurrent: !!stored && stored.scope === this.scopeOf(a.conn), ...verdictCounts(a) });
       if (!verdict.allowed) throw new PosError('VALIDATION', 'La politique de la connexion n’autorise pas cette synchronisation : confirmez-la après analyse.', verdict.reasons.map((message) => ({ message })));
     } else if (pub.decisionsTaken > 0 && p.confirmDecisionsTaken !== true) {
       throw new PosError('VALIDATION', `${pub.decisionsTaken} décision(s) arrivent dans un état terminé : cochez la confirmation distincte avant d’appliquer. Rien n’a été modifié.`);
@@ -1283,6 +1317,11 @@ export class ConnectorService {
       // Écritures au nom du compte de l'opération (D3-3) : un refus imprévu à l'analyse garde son code FORBIDDEN.
       this.s.runServiceOperation({ kind: 'connector', operationId: syncId, ...account }, () => this.s.tx(() => {
         const rows = a.sheet ? this.applySheet(a, syncId) : this.applyCalendar(a, syncId);
+        // CF-E1a (R6, contrôle final) : l'application n'écrit jamais une référence déjà portée par une autre ligne du fichier.
+        if (a.sheet && !a.sheet.incomingUids) {
+          const dup = writtenDuplicateKeys(a.sheet.file?.table ?? null, a.sheet.config, rows as PlannedSheetRow[]);
+          if (dup.length) throw new PosError('CONFLICT', `La référence ${dup.join(', ')} figurerait sur plusieurs lignes du fichier après l’application : rien n’a été modifié. Relancez l’analyse.`);
+        }
         const counts = pub.counts;
         const pending = rows.reduce((n, r) => n + r.changes.filter((c) => c.direction === 'conflict' && (c.resolution === null || c.resolution === 'ignore')).length, 0);
         // Le fichier, en dernier.
@@ -1486,7 +1525,7 @@ export class ConnectorService {
    * (P31-15) : un point de reprise isole chaque ligne ; seuls les refus de la décision d'accès (`FORBIDDEN`) sont
    * rendus (les autres erreurs restent celles de l'application). Sans décision installée (mode individuel), aucun refus.
    */
-  private refusals(conn: ConnectionRow, project: Project, type: ObjectTypeDef, rows: PlannedSheetRow[], account: WriteAccount): Map<string, string> {
+  private refusals(conn: ConnectionRow, project: Project, type: ObjectTypeDef, rows: PlannedSheetRow[], account: WriteAccount, made?: Map<string, string>): Map<string, string> {
     const out = new Map<string, string>();
     if (!rows.some((r) => r.op) || this.s.db.inTransaction) return out;
     const syncId = newId();
@@ -1500,6 +1539,9 @@ export class ConnectorService {
             try {
               this.writeSheetRow(conn, project, type, row, syncId, created);
               this.s.db.exec('RELEASE connector_row');
+              // CF-E1a (R5) : référence obtenue par la création, dans l'ordre d'application.
+              const it = row.op.kind === 'create' ? created.get(row.id) : undefined;
+              if (made && it) made.set(row.id, it.ref);
             } catch (e) {
               this.s.db.exec('ROLLBACK TO connector_row');
               this.s.db.exec('RELEASE connector_row');
