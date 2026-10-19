@@ -2574,6 +2574,19 @@ temps. CF-E1b est prête et attendue la première ; si CF4 arrive avant, CF-E1b 
 - Terminé : compte limité au projet : analyse permise après réalignement ; ligne orpheline « à revoir » ; **objet de
   Camille intact dans H1, Z, P6, Q7 et U7** (titre et historique) ; aucune recréation ; projet perdu : connexion, liens,
   trace, copies et historique absents ; historique commun inchangé (témoin MC88-M-3 vert) ; verify vert.
+- Finitions après la relecture du tour 1 (deux défauts mineurs) [V, essais rejoués] :
+  - Q7 au rôle « collab » après réalignement ajouté à `connectors-acces-realignement.test.ts` (l'application de Bob sur B,
+    qui écrit A-2, passe par le crochet) ; rouge sans la ligne `resolveAccessTarget` de `index.ts` (refus prudent sur
+    `connectors.analyse`). Sur B, la référence locale de l'objet de Camille diffère (A-2 y est l'objet créé par le
+    connecteur de Bob, écriture non répliquée avant CF8) : l'attente porte sur le titre et l'historique, comme le critère
+    « Terminé » ;
+  - défense en profondeur (principe de K, `targets.ts` : « un autre identifiant ajouté à l'appel ne choisit pas la
+    cible ») : le crochet ne lit `id` ou `connectionId` que pour les méthodes dont la règle d'accès porte sur cet
+    identifiant (listes `CONNECTION_BY_ID`, `connectors.syncs`, `connectors.getSync` de `access.ts`) ; jamais pour
+    `connectors.list`, `inspect`, `create` (règle sur `projectId`), `catalog` ni une méthode nouvelle non listée. Essai
+    nouveau (appel direct du crochet et de `resolveCallTarget`, les schémas stricts rejetant déjà le paramètre en trop),
+    qui confronte aussi ces listes aux règles du catalogue d'accès : rouge contre l'ancien crochet, contre un crochet qui
+    lit `id` pour `connectors.list` seul, et contre une liste où manque `connectors.run`.
 - Dépendances : CF-E1a et CF-E0 **intégrées** (garde et témoin). Essais rejoués à `a0d77cd4`, après l'intégration de
   `fuites-preparation-divergences` et de `realign-magasin-sauvegardes` ; à rejouer à la tête courante, qui contient
   `fuites-historique-listes` (`e7c7ed4d`), `realign-copie-chaque-cycle` (`41a6bc9a`), T1e (`sync/copies.ts`, `53108180`) et T6b
