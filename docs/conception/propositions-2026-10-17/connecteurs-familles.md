@@ -1,22 +1,30 @@
-> **Proposition de conception, révisée le 2026-10-19 selon les décisions du propriétaire du 2026-10-18.** Statut :
-> **non approuvée, 1 défaut(s) majeur(s) en annexe**. Questions nouvelles : [`DECISIONS_A_PRENDRE.md`](DECISIONS_A_PRENDRE.md) §7. Les sondes citées sous `/tmp` et `/dev/shm` ne sont pas conservées.
+> **Proposition de conception, révisée le 2026-10-19 selon les décisions du propriétaire des 18 et 19 octobre 2026.** Statut : **approuvée par la relecture d'architecte du 2026-10-19 (v12)**, 6 défaut(s) mineur(s) en annexe, à reprendre à la prochaine révision.
+> Tranches déclarées prêtes par la fiche : CF0; CF-E1b. Questions au propriétaire : 0. Les sondes citées sous `/tmp` et `/dev/shm` ne sont pas conservées.
 
-> **Fiche de conception v11, révisée le 2026-10-19 selon les arbitrages du propriétaire du 18 octobre 2026** (`docs/DECISIONS.md`,
-> section « Arbitrages du propriétaire — 18 octobre 2026 », réponses définitives, citées mot pour mot au §1.1 et au §4).
-> Statut : **décisions prises ; fiche non encore approuvée** : la v11 n'est pas relue. La v10 a été relue (non approuvée : deux
-> défauts majeurs, six mineurs ; texte reçu en annexe O, réponses au §8.7). **Cinq questions de précision** sont à présenter
-> au propriétaire (§4) : Q-CF-A (écriture dans l'annuaire LDAP), Q-CF-B (sens de « la recette Windows »), Q-CF-C (création
-> assistée et descripteurs d'extension : à la sortie ou après ?), Q-CF-D (« deux sens » : la création chez l'outil fait-elle
-> partie de la sortie ?) et **Q-CF-E** (D-CF-4 = B, option « C. Pas d'OAuth pour la sortie » non retenue : quelles tranches OAuth
-> à la sortie ?). Elles ne bloquent la construction d'aucune des trois tranches **prêtes** (CF-E1a, CF-E0, CF-C, §3.5) ; elles fixent
-> le contenu du minimum de sortie (§7), CF-V (Q-CF-B), CF-W2 (Q-CF-D) et une éventuelle écriture LDAP (Q-CF-A).
-> Les corrections des relectures v8, v9 et v10 sont des **propositions [P], non prototypées** : leurs essais sont à écrire rouge puis
-> vert dans les tranches concernées. Deux constats de la relecture v10 ont été **sondés** en v11 (§1.8, point 10). Les chemins
-> `/tmp/…` et `/dev/shm/…` cités désignent des sondes de sessions de conception, qui ne sont pas conservées.
+> **Fiche de conception v12, révisée le 2026-10-19 selon les arbitrages du propriétaire des 18 et 19 octobre 2026**
+> (`docs/DECISIONS.md`, sections « Arbitrages du propriétaire — 18 octobre 2026 (fiches de conception du 2026-10-17) » et
+> « Arbitrages du propriétaire — 19 octobre 2026 (questions nées de la révision des fiches) », citées mot pour mot au §1.1 et au §4).
+> Statut : **non approuvée tant que la v12 n'est pas relue.** La v11 a été relue (un défaut majeur, six mineurs ; texte reçu en
+> annexe P, réponses au §8.8). **Tête relue : `4a291a08`** (`git rev-parse HEAD` = `4a291a080fb007b85506a0e734bb77000a923395`).
+> - **Les cinq questions de précision de la v11 sont tranchées** (19 octobre 2026) : Q-CF-A, Q-CF-B, Q-CF-C, Q-CF-D, Q-CF-E (§4). La
+>   fiche en applique les réponses [D] à ses règles, à ses tranches et à ses essais. **Aucune question au propriétaire ne reste ouverte
+>   pour cette fiche** (§4) ; restent des points de coordination et de technique (§5).
+> - **Tranches intégrées depuis la v11** [V, `git log`] : **CF-E1a** (`dfbe8fc1`) et **CF-E0** (`ef745ae6`) ; le registre les dit
+>   « approuvés par leur relecture et intégrés » (`REGISTRE_RESPONSABILITES.md:465`). **CF-C** a été lancée puis **refusée au second
+>   tour** (« attributions de sources inexactes », `REGISTRE…:465-468`) : son document est encore en cours dans un arbre de travail
+>   (§1.9). Les autres tranches intégrées le même jour (T2b, T6b de `sync-documents` ; T0, T1e de `uc08-visibilite`) ne touchent aucun
+>   fichier des connecteurs, sauf `src/backend/modules/types.ts` (T6b, `writeForms`), dont les numéros de ligne se décalent (§1.11).
+> - **Tranches prêtes v12** (§3.5 ; critère : aucune question ouverte, fichiers disjoints entre elles et du code en cours, intégrables
+>   seules sans rouvrir un défaut, essais capables d'échouer) : **CF0, puis CF-E1b** (ordre recommandé ; elles peuvent partir ensemble).
+> - Les corrections de la v12 (défauts de l'annexe P) sont des **propositions [P], non prototypées** ; leurs essais sont à écrire rouge
+>   puis vert dans les tranches concernées. Les numéros de ligne des sections historiques (§1.2 à §1.5, §2.11 « CF-E1a » et « CF-E0 »,
+>   annexes) sont ceux des têtes qu'elles citent ; les références des tranches à construire sont relues à `4a291a08` (§1.11). Les
+>   chemins `/tmp/…` et `/dev/shm/…` cités désignent des sondes de sessions de conception, qui ne sont pas conservées.
 
-# Fiche de conception `connecteurs-familles` v11 : un connecteur testé par famille d'outils (UC-39, R-18, R-26, R-30)
+# Fiche de conception `connecteurs-familles` v12 : un connecteur testé par famille d'outils (UC-39, R-18, R-26, R-30)
 
-Révisée le 2026-10-19, en lecture seule sur le dépôt, sur `claude/cool-curie-c6snmd`. **Tête relue : `e7c7ed4d`** (la consigne
+Révisée (v12) le 2026-10-19, en lecture seule sur le dépôt, sur `claude/cool-curie-c6snmd`. **Tête relue en v12 : `4a291a08`**
+(« Vérifié en v12 », ci-dessous ; relecture de la v11 traitée au §8.8). Historique : v11 relue à `e7c7ed4d` (la consigne
 de révision nommait `dfacd919` ; la branche a avancé d'un commit, `e7c7ed4d`, qui intègre le chantier `fuites-historique-listes` :
 `access/service.ts`, ses essais, `STATUS.md` et le registre ; `git diff --stat dfacd919 e7c7ed4d` ne touche aucun fichier des
 connecteurs) [V]. v7 relue à `a0d77cd4` ; relecture de la v8 traitée en v9 (§8.5) ; de la v9 en v10 (§8.6) ; de la v10 en v11 (§8.7).
@@ -77,8 +85,28 @@ chantier `realign-copie-chaque-cycle`, constat CS-1, `sync/service.ts` seul), pu
   - `connectors/service.ts:729, 786` et `mail-service.ts:158, 262` : les quatre `assertWritable(` du module (grep).
   - Recherche P-8 refaite (§1.9) : 24 branches non intégrées, aucune correspondance.
   - Deux sondes exécutées dans un arbre détaché `/dev/shm/cf-v11-sonde` à `e7c7ed4d`, retiré ensuite (§1.8, point 10).
-- Aucun fichier du dépôt n'est modifié par cette révision ; `git status` vide avant et après ; `git worktree list` identique
-  avant et après. Le rappel de la révision v7 (arbres d'essai, sondes, dossiers) est gardé en annexe L.
+- **Vérifié en v12** [V, tête `4a291a08`] :
+  - `git log` : depuis `e7c7ed4d`, `47bfdf1b` (fiches révisées), `d7f357db` (décisions du 19 octobre), puis six intégrations
+    (`27160be4` T2b, `d7bd07e2` T6b, `0489843f` T0, `53108180` T1e, `dfbe8fc1` CF-E1a, `ef745ae6` CF-E0) et `4a291a08` (journal des
+    contrats : `writeForms`, décision `link` ; registre). `git diff --stat e7c7ed4d HEAD` sur les dossiers des connecteurs, de l'accès,
+    de `sync`, de `src/main`, de `src/backend/app` et sur `types.ts` : `connectors/service.ts` (+58/−), `policy.ts`, `spreadsheet.ts`
+    (+394), `labels.ts`, `ConnectionAccess.tsx`, `SyncPanel.tsx`, `MailPanel.tsx`, trois fichiers nouveaux d'écran
+    (`TeamNotice.tsx`, `team-notice.ts`, `pending-rows.ts`), `sync/copies.ts` (T1e) et `types.ts` (+26, T6b). **`sync/service.ts`,
+    `remote.ts`, `index.ts` des connecteurs, `access/catalog.ts`, `contracts/api/connectors.ts` (une ligne, l. 113) inchangés
+    ailleurs** ; leurs numéros de ligne cités valent donc encore, sauf ceux de §1.11 ;
+  - `docs/DECISIONS.md:148-169` (décisions du 19 octobre) ; `docs/conception/propositions-2026-10-17/DECISIONS_A_PRENDRE.md:825-871`
+    (texte des questions Q-CF-A à Q-CF-E telles que présentées) ;
+  - défauts de l'annexe P relus au code : `remote.ts:125-151` (`send`), `:142`, `:148`, `:154-163` (`httpProblem`) ;
+    `src/core/imports/vcard.ts:273-276` (`byPreference`, non exportée), `:294` (`emails`) ; `sync/index.ts:56` (états de
+    `sync_ops`) ; `sync/service.ts:569`, `:2710`, `:2727`, `:3518` (passage à `local`) et `:2829-2839` (refus, conflit, effet
+    gardé) ; `src/core/sync/journal.ts:16`, `:36` ; `src/backend/api/dispatcher.ts:71` (`declared`) ;
+  - essais des tranches intégrées listés par `grep` (§1.11) ; U7b est dans `tests/integration/connectors-lien-orphelin.test.ts:313` ;
+  - recherche P-8 refaite (§1.9) : 24 branches non intégrées, aucune correspondance ; `node scripts/controle/check-overlaps.mjs
+    --chantier M --base HEAD` : code 2, « vérification incomplète » (sept branches introuvables, comme en v11) ;
+  - `git worktree list` : trois arbres de la coordination à `4a291a08`, tous documentaires (§1.9) ; pendant la révision, un quatrième
+    est apparu, créé par une autre session (`/dev/shm/rev-uc08-T8-t3`, détaché à `4a291a08`, relecture de la tranche documentaire T8
+    de `uc08-visibilite` : deux pages du guide et `tests/unit/guide-limites-uc08.test.ts`), sans fichier des connecteurs.
+- Aucun fichier du dépôt n'est modifié par cette révision ; `git status` vide avant et après ; aucun arbre créé par elle. Le rappel de la révision v7 (arbres d'essai, sondes, dossiers) est gardé en annexe L.
 
 Marques : **[V]** vérifié (code lu ou essai exécuté, avec sa référence) ; **[D]** décision du propriétaire (citée mot
 pour mot) ; **[C]** choix écrit de la coordination ou d'un chantier (réversible) ; **[H]** hypothèse ; **[P]**
@@ -88,113 +116,76 @@ proposition de cette fiche ; **[O]** point ouvert.
 
 ## 0. En bref
 
-- **Arbitrages du propriétaire du 18 octobre 2026** [D] : les douze questions D-CF-1 à D-CF-12 sont tranchées (textes mot pour
-  mot au §1.1 et au §4). **Aucune décision du propriétaire n'est attendue pour construire les trois tranches prêtes du §3.5.** Cinq questions de précision lui sont à présenter (§4 : Q-CF-A à Q-CF-E) ; elles touchent CF-V, CF-W2, une éventuelle écriture LDAP et le **contenu du minimum de sortie**, jamais la construction des tranches prêtes.
-  - **D-CF-1 = A** : « pour la sortie, un connecteur est « vérifié » après un essai contre un serveur simulé, dans l'application
-    assemblée, avec la recette Windows (le propriétaire assouplit ici, pour les connecteurs, la règle « un test simulé ne suffit
-    pas » de `DELIVERY_PLAN.md`). D-CF-9 est sans objet. » La tranche d'essais sur services réels (CF9 de la v7) disparaît ;
-    CF-V la remplace (§2.23).
-  - **D-CF-2 et D-CF-3** : outils les plus utilisés d'abord, choix laissé à la coordination sur des données d'usage publiques
-    (tranche CF-C [C], §3.3), et ajout facile d'outils spécifiques (D-CF-10).
-  - **D-CF-4 = B** (chaque organisation enregistre sa propre application OAuth : CF5, CF5b, CF6 ne sont plus bloquées ; l'option
-    « C. Pas d'OAuth pour la sortie » n'est pas retenue : CF5 entre au minimum de sortie, CF5b et CF6 selon Q-CF-E, §4) ;
-    **D-CF-5** (sens choisi par connexion par l'administrateur : lecture seule par défaut pour les tickets et les contacts, deux
-    sens activables, publication seule vers le wiki : tranche nouvelle CF-W, §2.21) ; **D-CF-6 = B** (écritures des connecteurs
-    répliquées par le point avant la sortie : CF8 est confirmée ; d'ici là CF-E0, CF-E1a, CF-E1b) ; **D-CF-7** (CardDAV et LDAP
-    dès la sortie : CF3 et CF3b nouvelle) ; **D-CF-8 = B** (publication page par page : CF4) ; **D-CF-12 = B2, portée S1** (CF-T
-    obligatoire avant toute source entrante activable, §2.20).
-  - **D-CF-10** : création d'un connecteur à partir d'un nom ou d'un lien, par détection automatique sans IA puis assistant IA
-    facultatif, validation toujours par l'administrateur (tranches nouvelles CF-S, CF-D, CF-F, CF-IA ; §2.22) ; connecteurs à
-    code par les extensions quand l'isolement Windows (X4) sera validé (CF-XC, non prête). **D-CF-11 = A et B** : profil simulé
-    rejoué à l'installation, origine affichée, « conçu » jusqu'à un test de connexion réussi et tracé (CF-X, §2.12).
+- **Arbitrages du propriétaire** [D] : les douze décisions du 18 octobre (D-CF-1 à D-CF-12) et les cinq réponses du 19 octobre
+  (Q-CF-A à Q-CF-E) sont citées mot pour mot au §1.1 et au §4. **Aucune question au propriétaire ne reste ouverte pour cette fiche.**
+  - **Q-CF-A** : « L'annuaire d'entreprise (LDAP, Active Directory) est en lecture seule en v1. » → CF3b en lecture seule ; aucune
+    tranche d'écriture LDAP en v1 ; `ldap` refuse `both` (§2.10, §2.21).
+  - **Q-CF-B** : « La recette Windows de D-CF-1 est la recette hébergée (GitHub Actions) ; la recette humaine sur Windows 11 seulement
+    pour un connecteur qui ouvre des fichiers Office. » → CF-V n'attend plus de réponse ; elle suit CF0 sur ses fichiers (§2.23).
+  - **Q-CF-C** : « (a) : à la sortie, détection et catalogue, fichiers de réglages, extensions et assistant IA facultatif pour créer un
+    connecteur. » → CF-S, CF-D, CF-F, CF-X et CF-IA entrent au minimum de sortie (§7).
+  - **Q-CF-D** : « (a) : « deux sens » comprend la création chez l'outil et la mise à jour, avec protection contre les doublons. » →
+    CF-W2 entre au minimum de sortie ; elle n'attend plus que CF-W et CF-C (§2.21, §3.3).
+  - **Q-CF-E** : « (a) : OAuth des outils web, messagerie par OAuth, Microsoft 365 et Google (première ressource par fournisseur) à la
+    sortie. » → CF5, CF5b et la première ressource de CF6 par fournisseur au minimum de sortie (lecture déjà retenue en v11).
+- **Intégré depuis la v11** [V] : **CF-E1a** (`dfbe8fc1` : rapprochement sûr, références uniques, R3 h, compte `writes`, règle R9,
+  décision `link`) et **CF-E0** (`ef745ae6` : bandeau d'équipe, lignes signalées et en erreur citées à partir des lignes rendues) ;
+  relectures approuvées (registre l. 465). Les chemins d'écrasement 1 à 3 du fichier partagé (ci-dessous) sont fermés dans les
+  essais intégrés, avec les limites écrites (méthode qui lit sans aucun type du préfixe écrit, sous confirmation ; première
+  synchronisation). Restent à écrire par la coordination : l'écart à `ECARTS.md`, la réserve de la ligne UC-39 de `STATUS.md:86` et les
+  phrases du guide (§1.11, §5 points 12 et 14).
+- **CF-C** : lancée le 2026-10-19, **refusée au second tour**, document en cours dans un arbre de la coordination (§1.9). Cause écrite
+  par le document lui-même : aucune page primaire n'a pu être ouverte depuis l'environnement. Tant que CF-C n'est pas intégrée, CF1b,
+  CF2, CF4, CF6, CF7, CF-W2 et les sous-lots d'écriture REST de CF-W ne démarrent pas.
+- **Tranches prêtes v12** (§3.5) : **CF0** (contrats additifs, règle d'usage, barrière de version, catalogue rangé par outil) et
+  **CF-E1b** (cible d'accès d'une connexion après réalignement). Fichiers disjoints entre elles, des trois arbres en cours et de toute
+  tranche intégrée en cours de relecture. Ensuite, par vagues aux fichiers disjoints (§3.5) : CF1a ; CF-T ∥ CF-R ; CF-S ∥ CF3 ∥ CF3b ∥
+  CF-F ; CF-V (après CF0) ; puis la file commune (CF-W, CF-D, CF8, CF-X, CF5, CF5b…). Pas prêtes : CF-WK (mécanisme à choisir par K,
+  élargi en v12), CF-IA (cadre des assistants), CF-XC (X4), et tout ce qui attend CF-C.
+- **Défauts de la relecture v11 traités** (annexe P, §8.8) [P] :
+  - **majeur, écriture REST sans perte** : pointeurs d'écriture bornés (membres d'objet seulement, ni indice ni « - », profondeur selon
+    la sémantique documentée) ; construction du corps écrite (fonction pure `buildUpdateBody`) ; **en v1, `both` n'est permis pour une
+    source REST que si son descripteur est fourni avec l'application, ou si l'écriture de son profil joint a été rejouée avec succès pour
+    son empreinte** (CF-X) ; trois essais imposés (§2.21) ;
+  - **règle d'équipe de CF-W** : un champ n'est envoyé à l'outil que si aucune opération de ce poste qui l'a écrit n'est dans un état
+    autre que `applied` (`open`, `pending`, `interrupted`, `local` de toute raison, `refused`), écritures locales déclarées des
+    connecteurs comprises ; CF-WK rend ces champs (§2.21, §3.3) ;
+  - **échecs de transport typés** : CF1a expose de `remote.ts` un échange d'écriture qui rend le genre de l'échec sans texte « rien n'a
+    été modifié » ; un enregistrement `inconnu` porte un message propre ; essais étendus aux délais et coupures (§2.6, §2.21) ;
+  - **fichier d'essai** : le refus de `both` pour `carddav` est dans `connectors-sens.test.ts`, que le sous-lot CardDAV inverse ;
+  - **CardDAV, « Courriel »** : choix de l'adresse recopié de `vcardContact` et prouvé par un essai différentiel, plus les deux cas
+    demandés ; carte sans adresse non vide : refus de l'enregistrement ;
+  - **incohérences** : §2.16 « Réseau » corrigé ; U7b situé ; fichiers de CF-WK (`types.ts`, `sync/index.ts`) inscrits au §3.4.
 - **État réel** [V] : messagerie, agendas et fichiers ont un connecteur réseau, testé sur serveur simulé seulement. Gestion de
   projet : fichier seulement. Connaissance et Développement : rien. Contacts (CardDAV, LDAP) : rien. Pas d'OAuth. Pas de
   pagination. Aucune écriture vers un outil par API. Aucune extension ne peut apporter un connecteur.
-- **Fichier d'échange partagé : quatre chemins d'écrasement dans le code actuel** [V, annexes H à K]. Deux postes d'une équipe ou
-  deux espaces peuvent relier le même fichier ; un même espace, non (`service.ts:650-657`).
-  1. Après un réalignement, une ligne au lien orphelin est rapprochée de l'objet d'un autre compte (H1, C).
-  2. Sans réalignement, une ligne écrite ailleurs dont la référence désigne ici un autre objet le réécrit, par défaut et même
-     par politique ; message faux « Première synchronisation » (P, Q, E6).
-  3. Une ligne écrite ailleurs dont la référence est inconnue ici est créée, par défaut et par politique, et sa référence est
-     réécrite dans le fichier ; l'autre poste ou l'autre espace relie ensuite la ligne réécrite à un autre de ses objets
-     (U6, EU6) ; entre deux espaces qui synchronisent des types différents, un objet de plus à chaque tour (X7).
-     **Corrigé en v8, précisé en v9** : CF-E1a v7 ne ferme ce chemin que si la méthode de l'espace qui lit a **un type du préfixe
-     écrit par l'autre** (méthodes identiques, ou méthodes qui partagent un préfixe : « phases » a un type Action de préfixe A
-     comme « simple », X7m cas 2 vert avec la v7, §1.4). Quand la méthode qui lit n'a **aucun type** de ce préfixe (X7m cas 1 :
-     « simple » A, D, R face à une méthode importée T, J, K), il reste ouvert, par défaut et par politique. La v8 propose de le
-     fermer **sous politique** (R3 h) et écrit la limite qui reste sous confirmation.
-  4. À la première synchronisation d'un poste sur un fichier déjà écrit ailleurs, la règle de l'import (référence, puis titre)
-     et la création d'une référence inconnue s'appliquent à la confirmation (PP6 ; essai unitaire I7).
-- **Références en double** (v5) [V, annexe I] : le code actuel peut écrire dans le fichier une référence déjà portée par une
-  autre ligne, même en mode individuel (S). La première ligne l'emporte ensuite (S, D). Variante en équipe : une création
-  refusée garde sa référence, une autre la reçoit (F).
+- **Fichier d'échange partagé : quatre chemins d'écrasement constatés à `e7c7ed4d`** [V, annexes H à K] (deux postes d'une équipe ou
+  deux espaces peuvent relier le même fichier ; un même espace, non, `service.ts:671-678` à `4a291a08`) :
+  1. après un réalignement, une ligne au lien orphelin rapprochée de l'objet d'un autre compte (H1, C) ;
+  2. sans réalignement, une ligne écrite ailleurs dont la référence désigne ici un autre objet le réécrivait (P, Q, E6) ;
+  3. une ligne écrite ailleurs dont la référence est inconnue ici était créée et sa référence réécrite (U6, EU6, X7) ;
+  4. première synchronisation d'un poste sur un fichier déjà écrit ailleurs : règle de l'import, à la confirmation (PP6, I7).
+  **Avec CF-E1a intégrée** : 1 à 3 fermés dans les essais (`connectors-lien-orphelin`, `connectors-references-uniques`), sauf, sous
+  confirmation, entre méthodes sans préfixe commun (X7m cas 1, témoin de limite) ; 4 reste une limite écrite (§5, point 11). Le
+  chemin 1 pour un compte limité attend CF-E1b (refus R4 aujourd'hui).
 - **Mode équipe** [V] : écritures locales, perdues au réalignement ; même objet sous deux références selon le poste (X) ; comptes
   de messagerie et propositions jamais envoyés au point (H3). **D-CF-6 = B [D]** : CF8 les réplique avant la sortie ; d'ici là,
-  « limite affichée et rapprochement sûr (CF-E0, CF-E1a, CF-E1b) ».
-- **CF-E1a v8** (moteur, service, politique ; sans décision du propriétaire) :
-  - R2 : clés ambiguës jamais rapprochées ; R3 b et R3 c : rapprochement par référence seulement sur le choix « Relier la ligne
-    à cet objet », jamais par politique ; R3 d : référence de la forme des références Project OS **de la méthode locale**, sans
-    objet ici, « à revoir » ; R4 : aucune référence écrite deux fois (calcul linéaire, ligne d'origine nommée) ; R5 borné ; R6
-    contrôle final ; sous politique, les lignes signalées sont comptées par la raison et citées par l'écran (v11, R9) ; R9 :
-    aucun message ne nomme l'objet d'une autre ligne.
-  - **Ajouts de la v8 [P, non prototypés]** : **R3 h** (hors première synchronisation, aucune création dont la cellule
-    d'identifiant non vide serait réécrite n'est appliquée par politique : « à confirmer » ; v9 : l'indicateur passe à la politique par un compte interne du contexte, sans champ public nouveau, §2.11 h) ; **lignes en erreur** comptées comme
-    les lignes signalées par la raison de la politique, par `pendingRows` et par le compte rendu ; motif de R5 qui ne propose
-    « relier » que si un objet porte la référence (v11 : le motif ne propose plus ni « relier » ni « créer » ; il renvoie au
-    message de la ligne qui porte la référence, R9).
-  - Prototype v7 à `5b755ca9`, rejoué à `a0d77cd4` : chemins 1 à 3 fermés dans les sondes **à méthodes identiques ou à préfixe commun** (H1, Z, C,
-    P6, Q7, U7, EU7, X7) ; 5 000 lignes analysées en 0,33 à 0,49 s ; 100 fichiers et 762 essais existants verts ; types verts.
-- **Défauts de la relecture de la v7, traités en v8** (§8.4) : (major) chemin 3 ouvert entre méthodes différentes → R3 h, limite
-  écrite, essais X7m, phrases fausses corrigées (§0, §1.3, §2.11, §2.16, §3.2, §6) ; (minor 1) lignes en erreur masquées sous
-  politique → comptées ; (minor 2) « relier son objet » faux pour un objet local à un autre poste → limite écrite, motif corrigé.
-- **Limites écrites** : première synchronisation (chemin 4) appliquée à la confirmation, jamais par politique ; « Créer l'objet »
-  réécrit la cellule ; un poste à une version sans CF-E1a réécrit encore en croix ; méthode qui lit sans aucun type du préfixe écrit, sous
-  confirmation (X7m cas 1) ; un outil tiers dont les identifiants ont la forme préfixe-n demande un choix par ligne nouvelle (et, sous
-  politique, une confirmation par R3 h). Point ouvert technique : §5, points 11 et 16.
+  « limite affichée et rapprochement sûr (CF-E0, CF-E1a, CF-E1b) » : CF-E0 et CF-E1a sont intégrées, CF-E1b est prête.
 - **Règle d'usage** : équivalence écrite sur `spreadsheet.direction` seul, par comparaison exacte des valeurs traitées
   (`incoming`, puis `both` avec CF-W) ; `calendar.direction` (agenda) hors de la règle 2.
-- **Tranches prêtes** (§3.5 ; critère : aucune décision ouverte, fichiers disjoints entre elles et de tout chantier en cours,
-  intégrables seules sans rouvrir un défaut, essais capables d'échouer) : **CF-E1a, CF-E0 et CF-C**, seulement. À la tête
-  `e7c7ed4d`, aucun chantier n'est en cours au registre : `fuites-historique-listes` est intégré, et les « actif » de CH-78 à CH-83,
-  CH-86 et CH-87 sont périmés (intégrés le 2026-10-11 et le 2026-10-12, §1.9). Les autres tranches sans décision ouverte deviennent prêtes à
-  l'intégration de leurs préalables, **par vagues aux fichiers disjoints** (§3.5) : CF0 et CF-E1b ; CF1a ; CF-T et CF-R ; CF-S, CF3,
-  CF3b, CF-F ; puis, une à la fois sur les fichiers communs, CF-WK (port de K), CF-W, CF-D, CF8, CF-X, CF5, CF5b ; le sous-lot
-  d'écriture CardDAV après CF-W et CF3. Après le choix CF-C : CF1b, CF2, CF4, CF6, CF7, sous-lots d'écriture REST de CF-W ; CF-W2
-  attend aussi Q-CF-D. Pas prêtes : CF-V (Q-CF-B), CF-IA (cadre des assistants), CF-XC (X4).
-- **Règle des messages face au filtre d'accès** (v11 ; mineur de la relecture v10 ; sondé, §1.8 point 10) [P] : le filtre de
-  `fuites-historique-listes` retire les lignes liées à un objet que le compte ne lit pas et neutralise les messages de niveau
-  synchronisation qui citent leur référence ou leur titre. Il ne voit ni un numéro de ligne, ni un message porté par une ligne
-  gardée. Règle : (1) un message de niveau synchronisation (`warnings`, `problems`, `error`, `reasons`) ne cite ni numéro de
-  ligne, ni auteur, ni état d'objet, ni identifiant distant ; il ne cite une référence ou un titre que s'ils sont ceux d'une ligne
-  de la même vue ; (2) un message de ligne ne nomme que l'objet de son `itemId` ; il cite une autre ligne par son numéro et la
-  valeur de sa cellule (contenu du fichier), sans rien dire de l'objet de cette ligne ; (3) toute liste de lignes affichée est
-  calculée par l'écran à partir des lignes rendues (filtrées). Elle vaut pour CF-E1a, CF-E0 et CF-W (§2.11, §2.21).
-- **CF-W v11** (défauts de la relecture v10) :
-  - **écriture sans perte chez l'outil** : CardDAV par lecture-modification-écriture de la carte relue à l'étape 1, propriétés
-    non reliées gardées octet pour octet, colonnes écrivables limitées ; REST par `PATCH`, ou `PUT` seulement si l'outil documente
-    une mise à jour partielle (`semantics: 'partial'`) ; un outil dont la seule écriture remplace tout l'enregistrement n'est pas
-    inscrit en écriture (§2.21) ;
-  - **séquence complétée** : compte qui confirme gardé au journal ; chaque réponse classée (`fait`, `refusé`, `inconnu`) ; T0 ne
-    refait pas la base des champs destinés à l'outil (sonde : sinon une modification faite chez l'outil est écrasée sans conflit) ;
-  - **interface avec CF8 et `sync-documents`** : en équipe, seule une valeur sans opération locale en attente du point est envoyée
-    à l'outil (port CF-WK de K) ; CF8 capte T0 et applique R-ECR-7a et R-ECR-7b.
-- **Minimum qui couvre les six familles de R-26** (niveau « vérifié » de D-CF-1 A, sous réserve de Q-CF-B) : CF-E0, CF-E1a, CF0,
-  CF1a, CF-T, CF-C, CF1b, CF4, CF-V, soit 10,1 à 15,0 unités [H]. **Ce n'est pas le minimum de sortie.**
-- **Minimum de sortie v11 : 27,2 à 42,2 unités [H]** (§7) : les six familles, plus ce que les textes confirmés rendent obligatoire
-  à la sortie : CF-E1b et CF8 (D-CF-6 = B, « avant la sortie ») ; CF3 et CF3b (D-CF-7, « dès la sortie ») ; CF-S, CF-D et CF-F
-  (R-30, `DELIVERY_PLAN.md:90-92` ; UC-39, `USE_CASES.md:72` ; D-CF-10) ; CF-W, CF-WK et deux sous-lots d'écriture, tickets et
-  CardDAV (D-CF-5) ; **CF5 (D-CF-4 = B : l'option « C. Pas d'OAuth pour la sortie » n'a pas été retenue)** ; et, selon la lecture
-  [H] posée en Q-CF-E, **CF5b et la première ressource de CF6 pour Microsoft et pour Google** (la question D-CF-4 visait « Microsoft,
-  Google, Atlassian » et bloquait « CF5, CF5b, CF6 »). Selon les réponses : Q-CF-C (+ 0 à + 4,2), Q-CF-D (+ 0 à + 1,2), Q-CF-E
-  (− 0 à − 5,1), Q-CF-A (écriture LDAP, non estimée). Bornes : 24,6 à 47,6 unités. Le critère « authentification possible par jeton »
-  de CF-C ne sert plus à sortir OAuth du minimum : il ne départage que des outils.
-- **Pas de décision du propriétaire ouverte pour construire les tranches prêtes** ; **cinq questions de précision à lui
-  présenter** (§4) : Q-CF-A (le sens « deux sens activables » de D-CF-5 vaut-il pour l'annuaire LDAP ? la fiche le fige en lecture
-  seule en attendant) ; Q-CF-B (« la recette Windows » de D-CF-1 : hébergée seule, ou aussi la recette humaine sur Windows 11 ?) ;
-  Q-CF-C (CF-X et CF-IA font-elles partie de la sortie ?) ; Q-CF-D (la création d'un enregistrement chez l'outil fait-elle partie
-  des « deux sens » de la sortie ?) ; Q-CF-E (OAuth à la sortie : CF5 seule, ou aussi CF5b et CF6 ?). Restent des points de
-  coordination et des questions techniques (§5), dont : mise à jour des textes qui disent encore « un test simulé ne suffit pas »
-  (point 17), mise à jour du registre (point 9), tranches qui attendent un autre chantier (CF-IA : cadre des assistants ; CF-XC : X4).
+- **Règle des messages face au filtre d'accès** (R9, intégrée avec CF-E1a et CF-E0) : un message de synchronisation ne cite ni numéro
+  de ligne, ni auteur, ni état d'objet, ni identifiant distant ; un message de ligne ne nomme que l'objet de son `itemId` ; toute
+  liste de lignes est calculée par l'écran à partir des lignes rendues. Elle vaut pour CF-W (§2.11, §2.21).
+- **Minimum qui couvre les six familles de R-26** (niveau « vérifié » de D-CF-1 A et Q-CF-B) : CF-E0 et CF-E1a (intégrées), CF0,
+  CF1a, CF-T, CF-C, CF1b, CF4, CF-V, soit 10,2 à 15,2 unités [H], dont 2,0 à 2,9 déjà faites. **Ce n'est pas le minimum de sortie.**
+- **Minimum de sortie v12 : 31,5 à 48,9 unités [H]** (§7), dont 2,0 à 2,9 faites (CF-E1a, CF-E0) : **reste 29,5 à 46,0**. Il
+  comprend, en plus des six familles, ce que les textes confirmés rendent obligatoire à la sortie : CF-E1b et CF8 (D-CF-6) ; CF3 et
+  CF3b en lecture (D-CF-7, Q-CF-A) ; CF-S, CF-D, CF-F, CF-X et CF-IA (D-CF-10, D-CF-11, Q-CF-C) ; CF-W, CF-WK, CF-W2 et deux sous-lots
+  d'écriture, tickets et CardDAV (D-CF-5, Q-CF-D) ; CF5, CF5b et la première ressource de CF6 pour Microsoft et pour Google (D-CF-4,
+  Q-CF-E). Plus de variation selon une réponse attendue.
+- **Points ouverts** (§5) : coordination et technique seulement, dont la reprise de CF-C (sources primaires), le mécanisme de CF-WK
+  (K), la mise à jour du registre et des textes qui disent encore « un test simulé ne suffit pas » (points 9 et 17), et les documents
+  de la coordination laissés par CF-E1a et CF-E0 (points 12 et 14).
 
 ---
 
@@ -209,14 +200,14 @@ effet sur les connecteurs :
 
 | Code | Décision du propriétaire, mot pour mot (`docs/DECISIONS.md`) | Effet sur la fiche |
 |---|---|---|
-| D-CF-1 | A : pour la sortie, un connecteur est « vérifié » après un essai contre un serveur simulé, dans l'application assemblée, avec la recette Windows (le propriétaire assouplit ici, pour les connecteurs, la règle « un test simulé ne suffit pas » de `DELIVERY_PLAN.md`). D-CF-9 est sans objet. | Critère de « vérifié » pour un connecteur ; CF9 supprimée ; CF-V (§2.23) ; quelle recette Windows : Q-CF-B. |
+| D-CF-1 | A : pour la sortie, un connecteur est « vérifié » après un essai contre un serveur simulé, dans l'application assemblée, avec la recette Windows (le propriétaire assouplit ici, pour les connecteurs, la règle « un test simulé ne suffit pas » de `DELIVERY_PLAN.md`). D-CF-9 est sans objet. | Critère de « vérifié » pour un connecteur ; CF9 supprimée ; CF-V (§2.23) ; quelle recette Windows : Q-CF-B, tranchée le 19 octobre (ci-dessous). |
 | D-CF-2, D-CF-3 | Livrer d'abord les connecteurs des outils les plus utilisés (choix laissé à la coordination, sur des données d'usage publiques), et permettre d'en ajouter facilement de spécifiques (D-CF-10). | CF-C (choix de coordination sur données publiques) ; CF1b, CF2, CF4, CF7 après CF-C ; ajout facile : CF-S, CF-D, CF-X. |
-| D-CF-4 | B : chaque organisation enregistre sa propre application OAuth et saisit son identifiant ; aucun coût pour le propriétaire ; conception compatible avec un identifiant fourni plus tard. | CF5, CF5b, CF6 ne sont plus bloquées ; saisie de l'identifiant par l'organisation (§2.7) ; l'option « C. Pas d'OAuth pour la sortie » n'est pas retenue : CF5 au minimum de sortie ; CF5b et CF6 : Q-CF-E. |
-| D-CF-5 | Sens choisi par connexion par l'administrateur : lecture seule par défaut pour les tickets et les contacts, deux sens activables ; publication seule vers le wiki. | CF-W : sens par connexion (§2.21) ; CF4 en publication seule ; LDAP : Q-CF-A. |
-| D-CF-6 | B : avant la sortie, les écritures des connecteurs sont répliquées par le point comme les autres données ; d'ici là, limite affichée et rapprochement sûr (CF-E0, CF-E1a, CF-E1b). | CF8 confirmée avant la sortie ; CF-E0, CF-E1a, CF-E1b d'ici là. |
+| D-CF-4 | B : chaque organisation enregistre sa propre application OAuth et saisit son identifiant ; aucun coût pour le propriétaire ; conception compatible avec un identifiant fourni plus tard. | CF5, CF5b, CF6 ne sont plus bloquées ; saisie de l'identifiant par l'organisation (§2.7) ; l'option « C. Pas d'OAuth pour la sortie » n'est pas retenue : CF5 au minimum de sortie ; CF5b et CF6 : Q-CF-E, tranchée le 19 octobre (a). |
+| D-CF-5 | Sens choisi par connexion par l'administrateur : lecture seule par défaut pour les tickets et les contacts, deux sens activables ; publication seule vers le wiki. | CF-W : sens par connexion (§2.21) ; CF4 en publication seule ; LDAP : Q-CF-A, tranchée le 19 octobre (lecture seule en v1) ; création chez l'outil : Q-CF-D, tranchée le 19 octobre (a). |
+| D-CF-6 | B : avant la sortie, les écritures des connecteurs sont répliquées par le point comme les autres données ; d'ici là, limite affichée et rapprochement sûr (CF-E0, CF-E1a, CF-E1b). | CF8 confirmée avant la sortie ; CF-E0 et CF-E1a **intégrées** (`ef745ae6`, `dfbe8fc1`) ; CF-E1b prête (§3.5). |
 | D-CF-7 | CardDAV et LDAP (annuaire d'entreprise, Active Directory) dès la sortie. | CF3 (CardDAV) et CF3b (LDAP), dès la sortie. |
 | D-CF-8 | B : publication vers le wiki page par page, trace exacte, reprise sans doublon. | CF4 : page par page, trace exacte, reprise sans doublon (§2.9). |
-| D-CF-10 | Project OS crée un connecteur à partir du nom de l'outil ou d'un lien : détection automatique sans IA (standards OpenAPI, CardDAV, WebDAV, RSS et catalogue d'outils connus), puis assistant IA facultatif pour un outil inconnu ; l'administrateur valide toujours avant usage. Les connecteurs à code passent par les extensions quand leur isolement Windows (X4) est validé. | CF-S, CF-D, CF-F, CF-IA ; CF-XC non prête (X4) (§2.22). |
+| D-CF-10 | Project OS crée un connecteur à partir du nom de l'outil ou d'un lien : détection automatique sans IA (standards OpenAPI, CardDAV, WebDAV, RSS et catalogue d'outils connus), puis assistant IA facultatif pour un outil inconnu ; l'administrateur valide toujours avant usage. Les connecteurs à code passent par les extensions quand leur isolement Windows (X4) est validé. | CF-S, CF-D, CF-F, CF-IA ; CF-XC non prête (X4) (§2.22) ; présence à la sortie : Q-CF-C, tranchée le 19 octobre (a). |
 | D-CF-11 | A et B : un connecteur apporté par une extension est rejoué contre son profil simulé à l'installation, affiché avec son origine, puis « conçu » jusqu'à un test de connexion réussi et tracé. | CF-X : profil rejoué, origine affichée, « conçu » jusqu'à l'essai de connexion (§2.12). |
 | D-CF-12 | B2, portée S1 : pour les nouvelles sources entrantes, la trace ne garde pas les valeurs reçues et la base des liens les garde en empreinte ; aucune source entrante activable avant cette règle. | CF-T obligatoire avant toute source entrante activable (§2.20). |
 | D-SD-7 | Le choix est laissé à l'administrateur de l'équipe entre la présence en direct (« Marie modifie ce document », versions parallèles signalées) et la coédition en direct par un connecteur facultatif (Microsoft 365, ONLYOFFICE ou Collabora), après évaluation des licences et du coût ; sans ce service, la présence en direct s'applique. | Un connecteur de coédition est une entrée de catalogue ; la fonction appartient à `sync-documents` (§2.24). |
@@ -231,6 +222,24 @@ effet sur les connecteurs :
 
 Ces arbitrages remplacent les « questions ouvertes » et les « [O] » de la v7 qui les concernaient. Ce qu'ils ne disent pas reste
 ouvert (§5).
+
+**Arbitrages du propriétaire du 19 octobre 2026** [D] (`docs/DECISIONS.md:148-169`, section « Arbitrages du propriétaire — 19
+octobre 2026 (questions nées de la révision des fiches) », « Réponses données dans la conversation
+(`docs/conception/propositions-2026-10-17/DECISIONS_A_PRENDRE.md` §7) »). Réponses définitives, citées mot pour mot ; elles
+remplacent les cinq questions de précision de la v11 (texte des questions : `DECISIONS_A_PRENDRE.md:825-871`). Les décisions
+des autres fiches ne sont reprises que pour leur effet sur les connecteurs :
+
+| Code | Décision du propriétaire, mot pour mot (`docs/DECISIONS.md`) | Effet sur la fiche |
+|---|---|---|
+| Q-CF-A | L'annuaire d'entreprise (LDAP, Active Directory) est en lecture seule en v1. | CF3b en lecture seule ; `ldap` refuse `both` (`capabilities.writes` faux) ; aucune tranche d'écriture LDAP en v1 (§2.10, §2.21). |
+| Q-CF-B | La recette Windows de D-CF-1 est la recette hébergée (GitHub Actions) ; la recette humaine sur Windows 11 seulement pour un connecteur qui ouvre des fichiers Office. | CF-V : critère d'une exécution fixé (recette hébergée, application installée) ; recette humaine en plus pour les connecteurs dont le format d'échange est un fichier Office (§2.23). |
+| Q-CF-C | (a) : à la sortie, détection et catalogue, fichiers de réglages, extensions et assistant IA facultatif pour créer un connecteur. | Option (a) de la question : CF-S, CF-D, CF-F, CF-X et CF-IA au minimum de sortie (§2.12, §2.22, §7). |
+| Q-CF-D | (a) : « deux sens » comprend la création chez l'outil et la mise à jour, avec protection contre les doublons. | CF-W2 au minimum de sortie, après CF-W et CF-C ; protection contre les doublons : intention au journal, identifiant lu, lien rangé dans la même transaction, recherche `findBy`, jamais de second envoi silencieux (§2.21). |
+| Q-CF-E | (a) : OAuth des outils web, messagerie par OAuth, Microsoft 365 et Google (première ressource par fournisseur) à la sortie. | CF5, CF5b et la première ressource de CF6 par fournisseur au minimum de sortie (§2.7, §3.3, §7). |
+| Q-PART | (a) : seuls les comptes de portée partielle au sens du code (lecture limitée à un type ou à des objets, sans « Lire un projet ») sont en lecture seule selon D-UC08-2 ; les autres gardent ce que leur rôle permet. | Précise D-UC08-2 (§2.24) : les écritures d'un connecteur restent décidées objet par objet par le noyau ; aucun changement de cette fiche. |
+
+La phrase « fichiers de réglages » de Q-CF-C est lue [P] comme les descripteurs saisis ou rangés par l'administrateur (CF-S), qui sont
+des fichiers de réglages sans code ; elle répond à l'option (a), qui listait CF-S, CF-D, CF-F, CF-X et CF-IA (`DECISIONS_A_PRENDRE.md:853-861`).
 
 **Textes antérieurs du propriétaire** [D] :
 
@@ -706,6 +715,12 @@ Conséquence : sous Windows, la seule voie possible pour la sortie, sans X4, est
       l'erreur cite l'objet caché (forme du message de R2 a v10), et une raison qui cite les lignes (forme de R2 g v10). Sortie : la
       ligne de l'objet caché est retirée ; l'erreur de la ligne gardée reste intacte (« … Objet relié : « Action SECRET-LIEE » ») ;
       la raison reste intacte (« … (ligne 4, ligne 99) »), la ligne 4 étant celle de l'objet caché.
+11. **Révision v12** : **aucune sonde**, aucun essai rejoué. Vérifications par commande et par lecture : `git log`, `git diff --stat` et
+    `git diff -U0 e7c7ed4d HEAD` (numéros de ligne, §1.11), `grep` du code et des essais intégrés, `git worktree list` et `git status`
+    des trois arbres ouverts, recherche P-8 sur 24 branches, `check-overlaps.mjs` (code 2, « vérification incomplète »). Les essais de
+    CF-E1a et de CF-E0 ont été exécutés par leurs tranches avant intégration (message de `dfbe8fc1` : « essais rouges à la tête puis
+    verts, e2e, relecture adversariale approuvée » ; de `ef745ae6` : « unit-web, e2e, relecture adversariale approuvée ») ; cette
+    révision ne les a pas rejoués.
 
 ### 1.9 Branches et arbres non intégrés (procédure P-8)
 
@@ -740,6 +755,16 @@ Conséquence : sous Windows, la seule voie possible pour la sortie, sans X4, est
     `row.warnings`) ne sont pas filtrés ; un **numéro de ligne** n'est jamais reconnu (sonde S-F, §1.8 point 10). Ses essais
     `acces-fuites-balayage-complet.test.ts` et `acces-fuites-charge-colonnes.test.ts` appellent ces méthodes : ils sont dans la
     suite de la tête et sont rejoués par CF-E1a, CF-E0 et CF-W (§3.2, §3.3).
+  - **v12, à `4a291a08`** (`git worktree list`, `GIT_OPTIONAL_LOCKS=0 git status --short` dans chaque arbre, sans modification) :
+    trois arbres de la coordination à `4a291a08`, **documentaires**, aucun fichier de code : `wf_b964e04b-303-1`
+    (`docs/conception/COEDITION_LICENCES.md`, tranche T12 de `sync-documents`) ; `wf_b964e04b-303-2` (`docs/guide/03-methodes-studio.md`,
+    `docs/guide/etats.md`, `tests/unit/guide-limites-uc08.test.ts`, tranche T8 de `uc08-visibilite`) ; `wf_b964e04b-303-3`
+    (`docs/conception/CONNECTEURS_PRIORITES.md`, 210 lignes indexées, **tranche CF-C de cette fiche**). Les trois ont été refusées au
+    second tour et sont « à reprendre » (`REGISTRE…:465-468`). Le document de CF-C dit lui-même qu'« aucune page primaire n'a donc
+    été ouverte » (outil de lecture de pages sans résolution de noms) et que son choix est « provisoire jusqu'à la relecture des pages
+    primaires » ; il n'est pas intégré et n'engage aucune tranche. `scratchpad/audit/wt-q` (`d848508a`) : XLSB, hors connecteurs.
+    Recherche P-8 refaite sur les 24 branches non intégrées, lignes ajoutées de `src/**`, avec en plus `ldap|openapi|detectConnector|
+    usageProblem|descriptor-source|exchangeRaw` : **aucune correspondance**.
 - **Conclusion** [V, limitée] : aucune implémentation des familles manquantes, d'OAuth, d'une règle de lien orphelin,
   d'unicité des références, d'un rapprochement explicite ni d'un traitement des références inconnues dans les branches
   et arbres accessibles. Les branches de sept chantiers (dont IDENTITE et DATA) sont inaccessibles [O] (contrôle des
@@ -767,9 +792,56 @@ Conséquence : sous Windows, la seule voie possible pour la sortie, sans X4, est
    réécrit alors ses objets par lien (§1.4, EU6 ; §1.5, U6) ; deux espaces qui relient un même fichier pour des types
    différents créent un objet de plus à chaque tour (§1.4, X7). Défauts du parcours « fichiers » déjà livré. **Étendu en v8** : entre deux espaces de méthodes différentes, la création est même appliquée par politique (X7m).
 10. Sens des échanges (D-CF-5) : aucun connecteur d'outil n'écrit vers un outil par API ; le contrat des sources est « entrant » seulement (§2.3).
-11. LDAP (D-CF-7) : aucun code ; entrée `ldap` « conçu » (`catalog.ts:101`) ; aucun composant LDAP déclaré dans `package.json` [V].
-12. Création d'un connecteur à partir d'un nom ou d'un lien (D-CF-10) : aucun mécanisme de détection, d'assistant ni de validation par l'administrateur.
+11. LDAP (D-CF-7) : aucun code ; entrée `ldap` « conçu » (`catalog.ts:101`) ; aucun composant LDAP déclaré dans `package.json` [V]. Lecture seule en v1 (Q-CF-A [D]).
+12. Création d'un connecteur à partir d'un nom ou d'un lien (D-CF-10) : aucun mécanisme de détection, d'assistant ni de validation par l'administrateur ; à la sortie, avec les extensions et l'assistant (Q-CF-C [D]).
 13. Dossier de récupération (D-SD-9) : en conception dans `sync-documents` (T3c) ; les refus de `connectors.commitWrites` (CF8) devront y entrer.
+14. « vérifié » (D-CF-1, Q-CF-B) : aucun connecteur n'a d'attribut de vérification ni de libellé qualifié ; le seul libellé `verified` dit « vérifié sur un compte réel » (§2.23).
+
+### 1.11 Tranches intégrées depuis la v11 (v12) [V, tête `4a291a08`]
+
+**CF-E1a** (`dfbe8fc1`, « Connecteurs : rapprochement sûr et références uniques (UC-39, tranche CF-E1a) ») : `connectors/service.ts`,
+`src/core/connectors/policy.ts`, `src/core/connectors/spreadsheet.ts`, `contracts/api/connectors.ts` (une ligne),
+`renderer/features/connectors/labels.ts` ; essais nouveaux `tests/unit/connectors-lien-orphelin.test.ts`,
+`tests/integration/connectors-lien-orphelin.test.ts`, `connectors-references-uniques.test.ts`, `connectors-lecteur-partiel.test.ts`,
+`tests/e2e/connectors-rapprochement.spec.ts` ; `tests/unit/connectors-policy.test.ts` étendu. Relu au code :
+- `spreadsheet.ts` : `replacesId` (l. 161, posé l. 1134), `fixedKeys` (l. 176), forme des références de la méthode locale
+  (`refShape`, l. 350), `refMatchRow` (l. 502, définie l. 809), `foreignRefRow` (l. 575, définie l. 793), `settleReferences`
+  (l. 631), `settleCreations` (l. 722), `explainCreationClashes` (l. 770), `writtenDuplicateKeys` (l. 839) ;
+- `policy.ts` : `VerdictContext` avec `replacingCreations?` et `writes?` (l. 35), `policyVerdict` (l. 73), raison R3 h (l. 89),
+  « Rien n'est écrit : … signalée(s) ou en erreur … » sans liste (l. 97), règle d'avant si `writes` est absent (l. 91) ;
+- contrat : `CONNECTOR_ROW_DECISIONS` contient `link` (`contracts/api/connectors.ts:113`) ; journal des contrats écrit
+  (`docs/CONTRACTS.md`, entrée du 2026-10-19, commit `4a291a08`) ;
+- essais : X7m cas 1 à 4 (`connectors-references-uniques.test.ts:198-247`), U7b (`connectors-lien-orphelin.test.ts:313`), lecteur
+  partiel (`connectors-lecteur-partiel.test.ts:32`), Pol8 et Pol9 (`connectors-policy.test.ts:194`, `:203`).
+
+**CF-E0** (`ef745ae6`, « Connecteurs : affichage factuel en équipe et lignes signalées (UC-39, tranche CF-E0) ») : `team-notice.ts`
+(`teamNotice`, l. 30-35), `TeamNotice.tsx`, `pending-rows.ts` (`pendingRows` l. 35, `nothingToDoMessage` l. 62, `policyPendingMessage`
+l. 72), `SyncPanel.tsx` (bandeau l. 122, message l. 226), `ConnectionAccess.tsx` (bandeau l. 158, compte rendu l. 178), `MailPanel.tsx`
+(bandeau l. 310) ; essais `tests/unit-web/connectors-equipe-bandeau.test.ts`, `connectors-lignes-signalees.test.ts` (cas du lecteur
+partiel l. 125), `tests/e2e/connectors-equipe-bandeau.spec.ts`, `connectors-lignes-signalees.spec.ts`,
+`tests/integration/connectors-equipe-constat.test.ts` (témoin : E1 à E3 l. 126, X l. 152, R1 à R4 l. 180, M1 à M3 l. 217).
+
+**Ce qui n'a pas suivi** [V, `grep`] : aucune ligne de `docs/coordination/ECARTS.md` sur le rapprochement par référence, les références
+en double ou le mode équipe des connecteurs (EC-41 ne parle que des connexions à des outils) ; la ligne UC-39 de `docs/STATUS.md:86` ne
+porte pas la réserve « hors mode équipe » ; `docs/guide/12-connecteurs-assistants.md` ne contient ni « Relier la ligne » ni
+« rapproch ». Ce sont des documents de la coordination (§3.5, règle des documents ; §5, points 12 et 14).
+
+**Numéros de ligne à `4a291a08`** des références qui servent aux tranches à construire (les sections historiques gardent ceux de leur
+tête) [V, `grep` et `git diff -U0 e7c7ed4d HEAD`] :
+- `connectors/service.ts` : `INCOMING_MANUAL` l. 293 (gardes l. 452, 546, 985) ; `inFlight` l. 348 ; `scopeOf` l. 390-395 (`remote` et
+  `config`, l. 394) ; `stateSha` l. 489 ; appels de `policyVerdict` l. 553 et 1302 ; contrôle CalDAV l. 659 ; fichier déjà relié
+  l. 671-678 ; contrôle d'activation à la création l. 743 ; `assertWritable` l. 750 et 807 ; `nothingToDo` l. 1122 ; empreinte
+  publiée l. 1207-1213 ; `applyRemote` l. 1241-1287 (« Rien n'a été modifié », l. 1280) ; liens l. 1471-1472 ; `refusals` l. 1528 ;
+- `spreadsheet.ts` : `mode` l. 112 ; `unreadable` l. 123 ; `planSheetSync` l. 292 ; objets ajoutés au fichier en mode fichier
+  (`incoming ? [] : typeItems`, l. 531 ; défaut `add`, l. 539-540) ; comparaison d'un champ l. 945-973 (valeurs égales l. 945-946 ;
+  « encore jamais synchronisé », le maître l'emporte, l. 947-954 ; conflit l. 958 ; maître « la source » l. 965-968 ; maître
+  « Project OS » qui écrase un changement du seul fichier, l. 969-973) ; `linkOp` `set` l. 1045 ;
+- `src/backend/modules/types.ts` : `ModuleContext` l. 100 ; `writeForms` l. 349 ; `StationCopiesPorts` l. 479 ; `BackendModule`
+  l. 702 ; `resolveAccessTarget` l. 754 (l. 728 à `e7c7ed4d`) ; `stationCopies?` l. 771 ;
+- `access/service.ts` : `projectOfEntity` l. 442 (l. 293 à `a0d77cd4`) ;
+- `SyncPanel.tsx` : « dernier état » l. 277 (l. 259 à `e7c7ed4d`) ;
+- inchangés depuis `e7c7ed4d` : `contracts/api/connectors.ts` (hors l. 113), `connectors/index.ts` (`replication` l. 33-37,
+  `createHandlers` l. 43, catalogue l. 56), `remote.ts`, `access/catalog.ts`, `sync/service.ts`, `catalog.ts`.
 
 ---
 
@@ -962,6 +1034,20 @@ Aides pures `src/core/connectors/paging.ts` et `rate-limit.ts`, testées seules 
 - **Essais imposés** : serveur injoignable (`ECONNREFUSED`) ; délai dépassé ; coupure avant réponse sur connexion
   réutilisée (une reprise) ; coupure au milieu de la page 2 (analyse refusée, aucune disparition conclue) ; le serveur
   simulé enregistre chaque méthode et l'essai exige `GET` seulement, test de connexion compris.
+- **Échecs de transport typés pour une écriture** (v12 ; mineur 2 de la relecture v11) [P]. Constat [V] : `send` (`remote.ts:125-151`)
+  convertit chaque échec de transport en `PosError` dont le texte dit « rien n'a été modifié » : adresse refusée (l. 128), délai
+  (l. 142), serveur injoignable ou coupure (l. 148) ; `httpProblem` (l. 154-163) dit de même pour les 3xx, 4xx et 5xx. Le genre de
+  l'échec est perdu. Pour une lecture c'est vrai ; pour une écriture (`PATCH`, `PUT`, `POST` de CF-W et CF-W2), un délai ou une coupure
+  après l'envoi laisse l'issue **inconnue**. La reprise unique ne vise déjà que les lectures (`RETRYABLE_METHODS`, l. 106 ; l. 147).
+  **CF1a** (responsable de `remote.ts`) exporte donc, à côté d'`exchange`, une fonction d'échange **sans texte** :
+  `exchangeTyped(remote, secret, method, extra?, body?, url?, opts?)` qui rend `{ ok: true, response }` ou `{ ok: false, failure }`,
+  avec `failure = { kind: 'refused-url' | 'unreachable' | 'timeout' | 'reset' | 'too-large', sent: 'no' | 'maybe', code: string | null }` :
+  `sent: 'no'` seulement si la requête n'a certainement pas quitté le poste (adresse refusée avant l'envoi ; échec de connexion,
+  `ECONNREFUSED`, `ENOTFOUND`, `EHOSTUNREACH`) ; `'maybe'` pour un délai, une coupure (`ECONNRESET`, `EPIPE`, `UND_ERR_SOCKET`) ou une
+  réponse trop grosse. Le statut HTTP reste dans `response` : l'appelant le classe lui-même. `send` et `httpProblem` gardent leurs
+  textes pour WebDAV et CalDAV (comportement inchangé, essais existants rejoués) ; `send` devient une enveloppe d'`exchangeTyped`.
+  Essai de CF1a (`tests/integration/connectors-rest.test.ts`) : `PATCH` vers un serveur qui lit le corps puis ferme la
+  connexion → `{ kind: 'reset', sent: 'maybe' }`, aucune reprise ; port fermé → `{ kind: 'unreachable', sent: 'no' }`.
 - **Proxy et autorité de certification d'entreprise** : tranche CF-R (§2.13).
 - **OAuth sous Windows** : essai hébergé de la boucle locale et du navigateur (CF5).
 
@@ -1049,11 +1135,16 @@ Aides pures `src/core/connectors/paging.ts` et `rate-limit.ts`, testées seules 
   - Mêmes garanties que CardDAV : budget total, bornes de lignes, entrée absente signalée et jamais supprimée, empreinte de l'état utile, CF-T avant activation.
   - Composant : Node n'a pas de client LDAP ; adoption d'un composant open source seulement après évaluation de sa licence, de sa maintenance et de sa redistribution (consigne du dépôt) ; sinon client minimal borné (BER, liaison, recherche) écrit par le lot [H]. Serveur simulé pour les essais : même évaluation.
   - Réseau : TCP direct, que le proxy HTTP de CF-R ne couvre pas ; certificat d'une autorité d'entreprise par l'option système de CF-R (b) [H].
-  - **Hors de la décision, donc ouvert** [O] : créer des comptes ou des rôles de Project OS depuis l'annuaire ; écrire dans l'annuaire : **question de précision Q-CF-A à présenter au propriétaire** (§4) — D-CF-5 dit « lecture seule par défaut pour les tickets et les contacts, deux sens activables » sans viser LDAP ; la fiche prévoit `ldap` en lecture seule en attendant (§2.21).
+  - **Lecture seule en v1** [D] (Q-CF-A, 19 octobre 2026 : « L'annuaire d'entreprise (LDAP, Active Directory) est en lecture seule en
+    v1. ») : `sources/ldap.ts` exporte `capabilities.writes = false` ; `both` est refusé pour `ldap` par la règle d'usage (§2.18,
+    règle 2), essai dans `connectors-usage-guard-ldap.test.ts` ; aucune tranche d'écriture LDAP n'est conçue ni estimée.
+  - **Hors de la décision, donc ouvert** [O] : créer des comptes ou des rôles de Project OS depuis l'annuaire (non demandé, non conçu ; §5, point 21).
 
 ### 2.11 Références uniques, rapprochement par référence et mode équipe [P]
 
-**CF-E1a v8, sans décision du propriétaire : rapprochement sûr et références uniques.** La v7 (prototype ci-dessous) reste la base vérifiée ; les ajouts de la v8 (R3 h, motif de R5, lignes en erreur de la politique) sont **[P], non prototypés**. Prototype : `patch-e1d-v5.py` (v5),
+**CF-E1a, sans décision du propriétaire : rapprochement sûr et références uniques — INTÉGRÉE le 2026-10-19 (`dfbe8fc1`, §1.11).** Le texte
+ci-dessous est la conception de référence de la tranche intégrée, gardé pour les tranches qui en dépendent (CF-E1b, CF1a, CF-T, CF-W,
+CF8) ; ses numéros de ligne sont ceux des têtes qu'il cite (avant l'intégration). La v7 (prototype ci-dessous) était la base vérifiée ; les ajouts de la v8 (R3 h, motif de R5, lignes en erreur de la politique) sont **[P], non prototypés**. Prototype : `patch-e1d-v5.py` (v5),
 `patch-e1a6.py` (v6), puis `patch-e1a7.py` (v7). Écarts : `v7-sur-tete.diff` (615 lignes : `spreadsheet.ts` +347/−25,
 `service.ts` +31/−5, `policy.ts` +16/−3, contrat +1/−1, libellé +1) et `v7-sur-v6.diff` (406 lignes), dans
 `…/sondes-connecteurs-familles-v7/`.
@@ -1321,7 +1412,8 @@ l'historique n'affiche pas les décisions (`SyncHistory.tsx` n'importe que `SYNC
 - **Méthodes différentes sur un même fichier** (nouveau en v8, X7m) : deux espaces qui relient le même fichier avec des méthodes de préfixes différents ne se reconnaissent pas. Sous **confirmation**, chaque espace propose de créer les lignes de l'autre (« Réécriture … ») et, si la personne confirme par défaut, la boucle de X7 recommence ; sous **politique**, R3 h l'empêche (confirmation exigée). Aucune règle ne sait, hors méthode locale, ce qu'est une référence Project OS (§5, point 16).
 - **Ligne d'un autre poste dont l'objet n'arrivera jamais, avant CF8** (nouveau en v8, U7b) : voir « Pourquoi un choix et pas un refus ». CF8 la résout pour les lignes écrites après elle.
 
-**CF-E0, sans décision : affichage factuel**, qui ne tranche pas D-CF-6.
+**CF-E0, sans décision : affichage factuel**, qui ne tranche pas D-CF-6 — **INTÉGRÉE le 2026-10-19 (`ef745ae6`, §1.11)** ; texte gardé
+comme conception de référence (CF8 retire les bandeaux qu'elle rend faux).
 
 - **Condition du bandeau** : fonction pure `teamNotice(node, status)` dans
   `src/renderer/features/connectors/team-notice.ts`, qui rend `'point'`, `'equipe'` ou `null` :
@@ -1417,10 +1509,10 @@ l'historique n'affiche pas les décisions (`SyncHistory.tsx` n'importe que `SYNC
 - Écart nouveau proposé à `ECARTS.md` (COORD, numéro attribué par elle). Réserve proposée sur la ligne UC-39 de
   `STATUS.md:86` : « vérifié (Linux), hors mode équipe ».
 
-**CF-E1b, sans décision : accès du compte à sa connexion après réalignement.** Ne s'intègre **jamais** sans CF-E1a :
-seule, elle ouvre H1, Z et C aux comptes limités (arbre `e1b` de la v4 ; arbre `e1c`, Z « collab »).
+**CF-E1b, sans décision : accès du compte à sa connexion après réalignement — PRÊTE en v12** (CF-E1a est intégrée ; §3.5). Ne
+s'intègre **jamais** sans CF-E1a : seule, elle ouvre H1, Z et C aux comptes limités (arbre `e1b` de la v4 ; arbre `e1c`, Z « collab »).
 
-- Le module déclare `resolveAccessTarget` (`types.ts:728`), dans un fichier nouveau
+- Le module déclare `resolveAccessTarget` (`types.ts:754` à `4a291a08` ; l. 728 avant T6b), dans un fichier nouveau
   `src/backend/modules/connectors/access.ts` (prototype `e1-connectors-access.ts`), comme les réunions, documents et
   packs. Pour `connectors.*` hors messagerie : `id` (ou `connectionId` pour `connectors.syncs`, ou la connexion de la
   trace pour `connectors.getSync`) → `{ projectId: connector_connections.project_id, objectId }`. Le crochet n'est
@@ -1502,7 +1594,8 @@ seule, elle ouvre H1, Z et C aux comptes limités (arbre `e1b` de la v4 ; arbre 
     commun de R-ECR-7b (T0r de `sync-documents`, K).
 15. **Interface avec CF-W en équipe** (v11) : voir §2.21, « Équipe ». Une écriture vers Project OS de T0, refusée plus tard par le
     point, ne rend fausse aucune écriture faite chez l'outil : les valeurs envoyées à l'outil sont des valeurs déjà acceptées par le
-    point (port CF-WK) et portent sur d'autres champs que T0 (maîtres « Project OS » contre « la source »). Le refus suit R-ECR-7b et
+    point (port CF-WK, qui exclut tout champ écrit par une opération de ce poste non `applied`, v12) et portent sur d'autres champs
+   que T0 (maîtres « Project OS » contre « la source »). Le refus suit R-ECR-7b et
     le dossier de récupération. Si la valeur écrite par T0 est ensuite retirée du poste, la nouvelle analyse repropose le champ venu
     de l'outil : la base (refaite par T0) et l'outil sont égaux, seul le côté Project OS diffère, et le maître est « la source »
     (`spreadsheet.ts:630-633`).
@@ -1528,6 +1621,14 @@ seule, elle ouvre H1, Z et C aux comptes limités (arbre `e1b` de la v4 ; arbre 
 - **État affiché (D-CF-11 = A et B [D] : « un connecteur apporté par une extension est rejoué contre son profil simulé à l'installation, affiché avec son origine, puis « conçu » jusqu'à un test de connexion réussi et tracé »)**, mise en œuvre [P] :
   - l'extension joint un **profil simulé** (format `project-os/connector-profile` v1 : échanges attendus, réponses et résultat attendu, sans code) ; **sans profil, la contribution est refusée à l'installation**, faute de pouvoir la rejouer [O : lecture de « rejoué contre son profil simulé » à confirmer au moment A, §5, point 22] ;
   - le rejeu tourne **dans le produit**, pas seulement dans les essais : un transport simulé en mémoire, injecté dans l'échange borné (`exchange`), sans port ni réseau ; il exécute la lecture, la pagination, la correspondance et l'empreinte du descripteur contre les réponses du profil et compare au résultat attendu ; l'issue est gardée (date, empreinte du descripteur) et affichée (« profil joint rejoué avec succès le … » ou l'échec) ;
+  - **rejeu de l'écriture** (v12 ; défaut majeur de la relecture v11, point 3) [P] : un descripteur qui porte `write` (§2.21) ne peut
+    passer en `both` que si son profil contient des **échanges d'écriture** (enregistrement avant, requête attendue : méthode, chemin,
+    corps JSON exact ; réponse ; enregistrement après d'après la documentation) et que leur rejeu réussit. Le rejeu construit le corps
+    par `buildUpdateBody` (§2.21) pour le changement du profil, le compare octet pour octet au corps attendu, et contrôle dans le profil
+    lui-même que tout membre de l'enregistrement que le corps ne vise pas est **identique avant et après** (le profil affirme la
+    sémantique partielle qu'il prétend). L'issue est rangée **par empreinte du descripteur** (`connector_descriptors`, CF-S) ; un
+    descripteur modifié perd son rejeu d'écriture. Sans échanges d'écriture, le descripteur reste en lecture seule. Le même rejeu vaut
+    pour un descripteur rangé par CF-S, CF-D ou CF-IA auquel l'administrateur joint un profil (même format) ;
   - l'**origine** (extension, version, signature) est affichée dans `ProvidersPage.tsx` et sur la connexion ;
   - tant qu'aucun **essai de connexion** n'a réussi sur ce poste pour ce descripteur (par un administrateur, tracé : qui, quand, empreinte du descripteur, issue, jamais de valeur reçue), l'état affiché est « conçu » et l'usage est refusé (règle d'usage, §2.18, règle 5). L'essai est la méthode `connectors.testDescriptor` de CF-S : adresse et jeton saisis, jeton en mémoire seulement, un `GET` de la première page ; il ne range ni connexion ni lien (sans cela, la création, refusée tant que l'entrée n'est pas activable, ne permettrait jamais l'essai) ;
   - après un essai réussi, la connexion peut être créée et l'état affiché devient « testé sur ce poste le … par … » (libellé calculé par `descriptors-store.ts`, M), **sans nouvel état** dans `PROVIDER_STATUSES` (§2.14) ; un changement de version du descripteur ou d'adresse de base refait « conçu » [P].
@@ -1551,22 +1652,24 @@ même contrat sont intégrées l'une après l'autre (§3.4).
 
 | Contrat | Responsable (registre) | Changement | Tranche |
 |---|---|---|---|
-| `src/core/contracts/api/connectors.ts` | M (`REGISTRE…:194`) ; journal COORD (`CONTRACTS.md` §8) | **CF-E1a** : `CONNECTOR_ROW_DECISIONS += 'link'` (additif, l. 113) ; R3 d n'emploie que `keep` et `create`. **CF0** : `REMOTE_KINDS += 'rest','carddav','git','ldap','feed'` et type exporté `RemoteKind` ; `remoteConfigSchema.source?` sous sa forme complète (§2.4) ; `spreadsheetConfigSchema.direction?: 'incoming'` (tableur seulement ; `calendar.direction` inchangé) ; `ConnectorAnalysis.source?`. Aucune méthode, aucun `oauth2`. Tous refusés à l'usage tant qu'une tranche ne les traite pas (§2.18). **CF-T** (D-CF-12 = B2, S1 [D]) : `ConnectorSyncDetail.valuesWithheld?: true` ; `connectors.rekeyLinks` ; avec lui, `project`, `file`, `result` de `ConnectorFieldChange` (l. 369-371) valent `''` et signifient « non conservé » ; la base des liens garde une empreinte (`hmac1:`, §2.20) ; pas de méthode de purge. **CF4** : `connectors.pages*`. **CF-S** : `connectors.installedDescriptors`, `validateDescriptor`, `testDescriptor`. **CF-X** : `readDescriptor`, `importDescriptor`, `setDescriptorEnabled`. **CF-D** : `connectors.detect`. **CF-IA** : tâche de création dans le cadre des assistants. **CF-W** : `spreadsheet.direction += 'both'`, `RestSourceDescriptor.write` (sans `create` ; `update` avec `semantics: 'partial'` et `semanticsDoc`, v11), méthode `connectors.setDirection`, détail additif `ConnectorSyncDetail.remote` (nombres seulement, v11 ; l'état de chaque enregistrement est sur sa ligne). **CF-W2** : `write.create`, `write.idFrom`, `write.create.findBy`, décision `create_at_tool` (v10). **CF5** : `oauth2` pour `rest`, `connectors.oauth*`. **CF5b** : `auth?` de `connectors.mailCreate`. **CF8** : `connectors.commitWrites` | CF-E1a, CF0, CF-T, CF-S, CF-X, CF-W, CF-W2, CF-D, CF-IA, CF4, CF5, CF5b, CF8 |
-| `src/renderer/features/connectors/labels.ts` (`SYNC_DECISION_LABELS`) | M | **CF-E1a** : libellé de `link` (obligatoire, `Record` complet) | CF-E1a |
-| `src/core/connectors/policy.ts` (correspondance avec la liste commune ; CH-39 résolu, `REGISTRE…:530`) | M | **CF-E1a** : une ligne `matched` de décision `link`, hors première synchronisation, compte dans `first_synchronisation` ; filet de R3 d (raison hors catégorie) ; raison « lignes signalées ou en erreur » au lieu de « Rien à synchroniser. » quand rien n'est écrit (compte interne `writes`, v10) ; `VerdictContext` : `replacingCreations?` et `writes?`, facultatifs ; aucune catégorie ni liste nouvelle. Essai d'équivalence de `CONNECTOR_SENSITIVE_ORDER` et de l'ancienne implémentation rejoué sans changement (vert) | CF-E1a |
+| `src/core/contracts/api/connectors.ts` | M (`REGISTRE…:194`) ; journal COORD (`CONTRACTS.md` §8) | **CF-E1a (intégrée, `dfbe8fc1` ; journal écrit par `4a291a08`)** : `CONNECTOR_ROW_DECISIONS += 'link'` (additif, l. 113) ; R3 d n'emploie que `keep` et `create`. **CF0** : `REMOTE_KINDS += 'rest','carddav','git','ldap','feed'` et type exporté `RemoteKind` ; `remoteConfigSchema.source?` sous sa forme complète (§2.4) ; `spreadsheetConfigSchema.direction?: 'incoming'` (tableur seulement ; `calendar.direction` inchangé) ; `ConnectorAnalysis.source?`. Aucune méthode, aucun `oauth2`. Tous refusés à l'usage tant qu'une tranche ne les traite pas (§2.18). **CF-T** (D-CF-12 = B2, S1 [D]) : `ConnectorSyncDetail.valuesWithheld?: true` ; `connectors.rekeyLinks` ; avec lui, `project`, `file`, `result` de `ConnectorFieldChange` (l. 369-371) valent `''` et signifient « non conservé » ; la base des liens garde une empreinte (`hmac1:`, §2.20) ; pas de méthode de purge. **CF4** : `connectors.pages*`. **CF-S** : `connectors.installedDescriptors`, `validateDescriptor`, `testDescriptor`. **CF-X** : `readDescriptor`, `importDescriptor`, `setDescriptorEnabled`. **CF-D** : `connectors.detect`. **CF-IA** : tâche de création dans le cadre des assistants. **CF-W** : `spreadsheet.direction += 'both'`, `RestSourceDescriptor.write` (sans `create` ; `update` avec `semantics: 'partial'`, `merge`, `semanticsDoc` et `fields` de la forme `{ pointer, wholeList? }`, v12), méthode `connectors.setDirection`, détail additif `ConnectorSyncDetail.remote` (nombres seulement ; l'état de chaque enregistrement est sur sa ligne). **CF-W2** (à la sortie, Q-CF-D [D]) : `write.create`, `write.idFrom`, `write.create.findBy`, décision `create_at_tool`. **CF5** : `oauth2` pour `rest`, `connectors.oauth*`. **CF5b** : `auth?` de `connectors.mailCreate`. **CF8** : `connectors.commitWrites` | CF-E1a, CF0, CF-T, CF-S, CF-X, CF-W, CF-W2, CF-D, CF-IA, CF4, CF5, CF5b, CF8 |
+| `src/renderer/features/connectors/labels.ts` (`SYNC_DECISION_LABELS`) | M | **CF-E1a (intégrée)** : libellé de `link` ; **CF-W2** : libellé de `create_at_tool` | CF-E1a, CF-W2 |
+| `src/core/connectors/policy.ts` (correspondance avec la liste commune ; CH-39 résolu) | M | **CF-E1a (intégrée ; `VerdictContext` l. 35, `policyVerdict` l. 73 à `4a291a08`)** : une ligne `matched` de décision `link`, hors première synchronisation, compte dans `first_synchronisation` ; filet de R3 d (raison hors catégorie) ; raison « lignes signalées ou en erreur » au lieu de « Rien à synchroniser. » quand rien n'est écrit (compte interne `writes`, v10) ; `VerdictContext` : `replacingCreations?` et `writes?`, facultatifs ; aucune catégorie ni liste nouvelle. Essai d'équivalence de `CONNECTOR_SENSITIVE_ORDER` et de l'ancienne implémentation rejoué sans changement (vert) | CF-E1a |
 | `ConnectorCatalogDescriptor` (`src/core/connectors/catalog.ts`) | M | **CF0** : `alsoFamilies?`, `descriptor?: { id, version }` ; entrées rangées par outil. **CF-V** (D-CF-1 = A [D]) : `verification?: { date, run, platform: 'windows', basis: 'serveur simulé' }` et son libellé (§2.23) | CF0, CF-V |
 | Format `project-os/connector-descriptor` v1 (`descriptor.ts`) | M | interne jusqu'à CF-X ; figé à l'intégration de CF-X | CF1a, CF-X |
 | Rapprochement et références (`planSheetSync`, `SheetPlan`, `settleReferences`, `settleCreations`, `writtenDuplicateKeys` ; internes à M) | M | **CF-E1a** : R1 à R6, dont R3 b et R3 d ; `SheetPlan.fixedKeys` ; R4 et R5 linéaires. **CF1a** : mode `'incoming'` généralisé sur R1, R2, R3 a | CF-E1a, CF1a |
 | Migrations de `connectors` | M ; gel à l'intégration (règle 11, `docs/chantiers/README.md:59-61`, par l'intégrateur, COORD pendant la reprise) | **CF0** : barrière de version (§2.19, index sans effet sur les données) ; CF4 : `connector_page_*` (dont `connector_page_runs`) ; CF5 : `auth_state` ; CF8 : état intermédiaire ; CF-S : `connector_descriptors` ; CF-W : `connector_remote_writes` (journal propre au poste, v10 ; compte qui confirme `by_id`, `by_name`, et mode, v11) et barrière ; CF-W2 : barrière seule. Numéros à l'intégration. CF-E1a : aucune | CF0, CF-S, CF4, CF5, CF8, CF-W |
 | `src/core/providers/status.ts` (`PROVIDER_STATUSES`) | M (`TECH.etats-integration`, `REGISTRE…:211`) ; lu par providers, hosting, sync | **non modifié** [P]. Ajouter un état casse le contrôle de types (`HostingPage.tsx:47`, G5), change `providers.ts:191`, `sync.ts:35,78`, `hosting.ts:114`, et `isActivatable` ne l'activerait pas (`status.ts:26-27`) | — |
-| `resolveAccessTarget` (`src/backend/modules/types.ts:728`) | COORD (`TECH.capture-operations`, `REGISTRE…:244`), crochet de K-3 | employé, non modifié | CF-E1b |
+| `resolveAccessTarget` (`src/backend/modules/types.ts:754` à `4a291a08`) | COORD (`TECH.capture-operations`), crochet de K-3 | employé, non modifié | CF-E1b |
 | `sync.node`, `sync.status` (`contracts/api/sync.ts:38-66,118-145`) | K (COORD pendant la reprise) | lus, non modifiés ; CF-E0 lit les cinq états de `SyncNode.state` | CF-E0 |
-| Port de lecture des opérations locales en attente du point (v11) | K (COORD pendant la reprise) | **nouveau, CF-WK** : pour un projet et des identifiants d'objets, rend ceux qui ont une opération `open`, `pending` ou `interrupted` dans `sync_ops` ; lecture seule ; forme (fonction interne du module `sync` ou port de `ModuleContext`) choisie par K au moment A [O] | CF-WK, CF-W |
-| `src/core/connectors/vcard-patch.ts` (v11) | M | **nouveau, interne** : `patchVCard`, lecture-modification-écriture d'une carte ; `src/core/imports/vcard.ts` (lecture commune, R) n'est pas modifié | sous-lot CardDAV de CF-W |
-| `ConnectorPolicyRun.analysis` (`contracts/api/connectors.ts:522-529`) | M | lu, non modifié : CF-E0 y lit les lignes signalées | CF-E0 |
+| Port de lecture des écritures non acceptées par le point (v11, élargi en v12) | K (COORD pendant la reprise) | **nouveau, CF-WK** : pour un projet et des identifiants d'objets, rend, par objet, les champs écrits sur ce poste par une opération dont l'état n'est pas `applied` (`open`, `pending`, `interrupted`, `local` de toute raison dont `declared`, `refused` tant que le point n'a pas renvoyé le champ ni qu'un réalignement n'a eu lieu) ; lecture seule ; forme recommandée [P] : port déclaré sur `BackendModule` et fourni par le seul module `sync`, comme `stationCopies?: StationCopiesPorts` (`types.ts:479`, `:771`) ; mécanisme pour les opérations non captées choisi par K au moment A [O] | CF-WK, CF-W, CF-W2 |
+| `src/core/connectors/vcard-patch.ts` (v11) | M | **nouveau, interne** : `patchVCard`, lecture-modification-écriture d'une carte ; sélection de « Courriel » recopiée de `vcardContact` (v12) ; `src/core/imports/vcard.ts` (lecture commune, R) n'est pas modifié | sous-lot CardDAV de CF-W |
+| `src/core/connectors/rest-body.ts` (v12) | M | **nouveau, interne** : `buildUpdateBody` (corps d'une mise à jour ou d'une création REST, §2.21) | CF-W, CF-W2 |
+| `src/backend/modules/connectors/remote.ts` (`exchange`, `exchangeTyped`, v12) | M (`TECH.transport-http`) | **interne** : échange borné exporté par CF1a, avec une variante qui rend le genre d'un échec de transport sans texte (§2.6) | CF1a |
+| `ConnectorPolicyRun.analysis` (`contracts/api/connectors.ts:522-529`) | M | lu, non modifié : CF-E0 (intégrée) y lit les lignes signalées | CF-E0 |
 | `src/core/contracts/api/extensions.ts`, `src/core/extensions/manifest.ts`, migrations des extensions | N (`REGISTRE…:189`) | nature `connector-source` ; `extension_contributions` reconstruite | CF-X |
 | `src/core/providers/secret-binding.ts` | M (`TECH.transport-http`, `REGISTRE…:210`) | format v2 OAuth ; v1 lu comme avant | CF5 |
-| `src/backend/modules/types.ts` (`ModuleContext`) | COORD (`REGISTRE…:244`) ; la tenue par `sync-fichiers-hors-portee` (`REGISTRE…:366`) n'a plus d'objet (chantier intégré par `778db792`) | port `httpFetch` (CF-R) ; port d'ouverture du navigateur (CF5) | CF-R, CF5 |
+| `src/backend/modules/types.ts` (`ModuleContext`, `BackendModule`) | COORD ; la tenue par `sync-fichiers-hors-portee` n'a plus d'objet (chantier intégré par `778db792`) ; dernier changement : `writeForms` (T6b, `d7bd07e2`) | port `httpFetch` (CF-R) ; port d'ouverture du navigateur (CF5) ; port de lecture de CF-WK sur `BackendModule` si K retient la forme recommandée (v12) | CF-R, CF5, CF-WK |
 | `src/core/access/catalog.ts` | IDENTITE (`REGISTRE…:186,243`) | précisions des méthodes nouvelles ; `commitWrites` en `project()` | CF-S, CF-D, CF-X, CF-W, CF4, CF5, CF8 |
 | Déclaration de réplication (`connectors/index.ts:33-37`) | M | tables nouvelles (CF4, CF-S, CF-W : `connector_remote_writes`) ; exclusion de `commitWrites` et des méthodes de messagerie captées (CF8). CF-E1b n'y touche pas | CF4, CF-S, CF-W, CF8 |
 | Capacités du protocole (`src/core/sync/protocol.ts`) | K (COORD pendant la reprise) | option (i) de CF8 : capacité nouvelle [O] | CF8 |
@@ -1632,9 +1735,11 @@ même contrat sont intégrées l'une après l'autre (§3.4).
   (lignes ignorées comprises), les copies précédentes (connexions en deux sens) et les sauvegardes [V, §1.6]. Règle des sources nouvelles : D-CF-12 = B2, portée S1 [D] (§2.20).
 - **Secrets** : coffre, liés à l'origine ; jamais dans une adresse ni un paramètre capté (`SECRET_PARAM`,
   `capture.ts:77`) ; masqués dans les messages ; jamais dans `remote.source`.
-- **Réseau** : `GET` seulement pour une source REST (`PROPFIND` de lecture permis pour CardDAV) ; redirections jamais
-  suivies ; suivant de même origine ; écoute OAuth sur `127.0.0.1`, usage unique, `Host` contrôlé. Genre ou sens non
-  traité : aucune requête (§2.18).
+- **Réseau** (corrigé en v12 ; mineur 6 de la relecture v11) : une source en `incoming` n'émet que `GET` (`PROPFIND` de lecture
+  permis pour CardDAV). En `both` (CF-W), et seulement à la confirmation d'une personne : `PATCH`, ou `PUT` partiel documenté, pour
+  une mise à jour REST ; `PUT` avec `If-Match` d'une carte relue pour CardDAV ; `POST` (REST) ou `PUT` avec `If-None-Match: *`
+  (CardDAV) pour une création de CF-W2. Jamais `DELETE`. Redirections jamais suivies ; suivant de même origine ; écoute OAuth sur
+  `127.0.0.1`, usage unique, `Host` contrôlé. Genre ou sens non traité : aucune requête (§2.18).
 - **Disponibilité** : l'analyse tourne dans le processus principal d'Electron (§1.2). CF-E1a v7 la borne : une seule
   simulation des écritures par analyse, calculs linéaires ; 5 000 lignes en moins de 2 s dans les sondes (annexe K4).
 - **Licences** : aucune dépendance nouvelle avant LDAP (CF3b) et l'analyse XML des flux (CF-F), évaluées avant adoption (consigne du dépôt).
@@ -1667,7 +1772,7 @@ même contrat sont intégrées l'une après l'autre (§3.4).
   renonce à toute la synchronisation, ou corrige le fichier (§5, point 11).
 - Postes ou espaces à des versions différentes sur un même fichier (§2.15).
 - **Méthode qui lit sans aucun type du préfixe écrit par l'autre, sur un même fichier** (X7m cas 1 ; pas le cas 2, fermé par la v7) : la boucle de X7 reste possible sous confirmation par défaut ; sous politique, R3 h exige une confirmation pour toute création qui réécrirait un identifiant non vide (§2.11). Sous politique, un fichier dont la colonne des références vient d'un autre outil demande donc une confirmation (contournement : CF-E1c, §5 point 16).
-- Deux sens (CF-W) : mises à jour de lignes reliées seulement (création chez l'outil : CF-W2) ; jamais de suppression distante ; fenêtre de course résiduelle pour un outil sans écriture conditionnelle ; seuls les champs reliés de maître « Project OS » qui changent sont modifiés chez l'outil, le reste de l'enregistrement est gardé (§2.21, « Écriture sans perte ») ; outil à écriture par remplacement entier : pas d'écriture ; CardDAV : sept colonnes écrivables ; en équipe, objet modifié sur ce poste et pas encore accepté par le point : rien n'est envoyé pour lui jusqu'à la synchronisation (§2.21, « Équipe »).
+- Deux sens (CF-W, CF-W2) : mises à jour de lignes reliées (CF-W) et création chez l'outil, à la confirmation, objet par objet (CF-W2, Q-CF-D [D]) ; jamais de suppression distante ; fenêtre de course résiduelle pour un outil sans écriture conditionnelle ; seuls les champs reliés de maître « Project OS » qui changent sont modifiés chez l'outil, le reste de l'enregistrement est gardé **dans les limites prouvées par un essai ou un rejeu** (§2.21, « Écriture sans perte » : pointeurs d'écriture bornés aux membres d'objet, profondeur fixée par la sémantique déclarée, tableaux jamais visés par un indice) ; **un descripteur qui n'est ni fourni avec l'application ni rejoué en écriture reste en lecture seule** (v12) ; une colonne lue par un pointeur indexé (par exemple le premier responsable) n'est pas écrivable ; outil à écriture par remplacement entier : pas d'écriture ; CardDAV : sept colonnes écrivables ; en équipe, champ écrit sur ce poste par une opération que le point n'a pas acceptée : rien n'est envoyé pour son enregistrement jusqu'à la synchronisation (§2.21, « Équipe »). LDAP : lecture seule en v1 (Q-CF-A [D]).
 - Détection (CF-D) : un brouillon issu d'OpenAPI peut être incomplet ; rien n'est deviné (§2.22). Un descripteur créé est propre au poste.
 - Connexions existantes (tableur, agenda, WebDAV, CalDAV) : la trace et la base des liens gardent les valeurs (D-CF-12 portée S1, §2.20).
 
@@ -1683,14 +1788,14 @@ même contrat sont intégrées l'une après l'autre (§3.4).
      non traités). CF3, CF3b, CF-F et CF7 passent `implemented` à vrai **dans leur propre fichier** de source : ni `usable.ts` ni
      `sources/index.ts` ne sont touchés par elles (mineur de la relecture v9) ;
   2. **équivalence du sens du tableur** : `remote.kind` ∈ {`rest`, `carddav`, `git`, `ldap`, `feed`} ⇔ (`kind = 'spreadsheet'` et
-     `spreadsheet.direction` égal à une valeur **traitée par la version**). Valeurs : `incoming` (CF1a) ; `both` (CF-W seulement), permis pour `rest` si le descripteur déclare `write.update`, et pour un genre standard si `sourceOf(kind).capabilities.writes` est vrai. **CardDAV** (v10, mineur de la relecture v9) : `writes` vaut faux dans `sources/carddav.ts` jusqu'au sous-lot d'écriture CardDAV, qui le passe à vrai ; entre l'intégration du moteur CF-W et celle de ce sous-lot, `both` est refusé pour `carddav` (essai). `git`, `feed` et `ldap` : `writes` faux. **Comparaison exacte** : toute autre valeur, y compris une valeur future, est refusée partout, 0 requête (essai). Refus : une source sans sens ; un sens sur une connexion de tableur locale, WebDAV ou CalDAV. En CF0, `spreadsheet.direction` est toujours refusé.
+     `spreadsheet.direction` égal à une valeur **traitée par la version**). Valeurs : `incoming` (CF1a) ; `both` (CF-W seulement), permis pour `rest` si le descripteur déclare `write.update` **et** (v12, défaut majeur de la relecture v11) si son origine, rendue par `availableDescriptors`, est `fourni` (descripteur livré avec l'application, dont le profil simulé d'écriture est un essai du dépôt) **ou** si le rejeu d'écriture de son profil a réussi pour son empreinte exacte (CF-X, §2.12) ; sinon refus « Ce connecteur n'a pas d'écriture vérifiée par un profil rejoué : lecture seule. » ; permis pour un genre standard si `sourceOf(kind).capabilities.writes` est vrai. **CardDAV** (v10, mineur de la relecture v9) : `writes` vaut faux dans `sources/carddav.ts` jusqu'au sous-lot d'écriture CardDAV, qui le passe à vrai ; entre l'intégration du moteur CF-W et celle de ce sous-lot, `both` est refusé pour `carddav` (essai). `git`, `feed` et `ldap` : `writes` faux. **Comparaison exacte** : toute autre valeur, y compris une valeur future, est refusée partout, 0 requête (essai). Refus : une source sans sens ; un sens sur une connexion de tableur locale, WebDAV ou CalDAV. En CF0, `spreadsheet.direction` est toujours refusé.
      `calendar.direction` (agenda) est hors de cette règle : l'agenda ICS entrant local reste permis
      (`contracts/api/connectors.ts:102` ; gardes `INCOMING_MANUAL`, `service.ts:288,431,525`) ;
-  3. source `incoming` : tout `master` vaut `file` (« la source ») ; sinon refus. Source `both` (CF-W) : maîtres par champ permis, tous « la source » à l'activation ; **v11** : un maître « Project OS » n'est permis que sur une colonne écrivable (REST : colonne qui a un pointeur dans `write.update.fields` ; CardDAV : liste exportée par `sources/carddav.ts`, §2.21 « Écriture sans perte ») ; sinon refus avec motif ;
+  3. source `incoming` : tout `master` vaut `file` (« la source ») ; sinon refus. Source `both` (CF-W) : maîtres par champ permis, tous « la source » à l'activation ; **v11** : un maître « Project OS » n'est permis que sur une colonne écrivable (REST : colonne qui a une entrée dans `write.update.fields`, dont le pointeur a passé les bornes du schéma, v12, §2.21 ; CardDAV : liste exportée par `sources/carddav.ts`, §2.21 « Écriture sans perte ») ; sinon refus avec motif ;
   4. `remote.source` présent ⇔ `remote.kind = 'rest'` ;
   5. entrée absente ou non activable (`designed`) ;
   6. (CF1a) descripteur absent, version différente, valeur de `params` ou `filters` manquante, inconnue ou hors motif.
-- **Contrôlée à** : `create` (remplace le contrôle de `service.ts:722`), `update` (même pour un simple libellé),
+- **Contrôlée à** : `create` (remplace le contrôle de `service.ts:743` à `4a291a08`, l. 722 avant CF-E1a), `update` (même pour un simple libellé),
   `testRemote`, `setPolicy`, `analyseAny` et `analyseFull` (donc `analyse`, `apply`, `run`), `applyAny`, `run`.
   Toujours avant toute lecture réseau et toute écriture.
 - **`create` et `update` jugent les valeurs nouvelles**, après fusion avec la connexion rangée. Une modification qui
@@ -1783,47 +1888,73 @@ Mise en œuvre [P] (faits du code : §1.6, T1 à T4) :
 ### 2.21 Sens d'un échange choisi par connexion (D-CF-5) : lecture seule par défaut, deux sens activables (CF-W) [D pour la règle, P pour la mise en œuvre]
 
 **Décision** [D] D-CF-5 : « Sens choisi par connexion par l'administrateur : lecture seule par défaut pour les tickets et les
-contacts, deux sens activables ; publication seule vers le wiki. »
+contacts, deux sens activables ; publication seule vers le wiki. » Précisions du 19 octobre 2026 [D] : Q-CF-A « L'annuaire
+d'entreprise (LDAP, Active Directory) est en lecture seule en v1. » ; Q-CF-D « (a) : « deux sens » comprend la création chez l'outil
+et la mise à jour, avec protection contre les doublons. »
 
 Conséquence : l'invariant de la v7 (« une source REST est toujours entrante, rien n'est écrit vers elle ») devient la valeur par
 défaut, non plus une règle absolue.
 
 - **Valeurs** [P] : `spreadsheet.direction` ∈ {`incoming`, `both`}. `incoming` : lecture seule, valeur écrite par CF0 et CF1a (seule
-  valeur de l'énumération avant CF-W). `both` : valeur ajoutée par CF-W, permise pour `rest` dont le descripteur déclare `write.update`, et pour `carddav` après le
-  sous-lot d'écriture CardDAV (`capabilities.writes`, §2.18 règle 2) ; refusée pour `git` et `feed` (aucun chemin d'écriture) et, **en attendant la réponse à Q-CF-A (§4)**, pour `ldap` (lecture seule). Wiki : publication seule (CF4),
-  sans choix de sens.
+  valeur de l'énumération avant CF-W). `both` : valeur ajoutée par CF-W, permise pour `rest` dont le descripteur déclare `write.update`
+  **et** qui est fourni avec l'application ou dont l'écriture a été rejouée (v12, ci-dessous « Origine du descripteur »), et pour
+  `carddav` après le sous-lot d'écriture CardDAV (`capabilities.writes`, §2.18 règle 2) ; refusée pour `git` et `feed` (aucun chemin
+  d'écriture) et pour `ldap` (**Q-CF-A [D] : lecture seule en v1**). Wiki : publication seule (CF4), sans choix de sens.
 - **Qui choisit** : l'administrateur, par connexion (précision d'accès en administration, `access/catalog.ts`, IDENTITE). Une
   connexion est créée en `incoming` ; passer à `both` est une modification de la connexion, avec un écran qui dit ce qui pourra
-  être écrit chez l'outil. Changer le sens change le périmètre d'une politique : `scopeOf` lit `remote` **et** `config` (`service.ts:369-374`, l. 373), et
-  `spreadsheet.direction` est dans `config` (justification corrigée en v10). La politique doit être reconfirmée.
+  être écrit chez l'outil. Changer le sens change le périmètre d'une politique : `scopeOf` lit `remote` **et** `config`
+  (`service.ts:390-395`, l. 394, à `4a291a08`), et `spreadsheet.direction` est dans `config`. La politique doit être reconfirmée.
 - **Les maîtres par champ restent le mécanisme** : en `both`, chaque champ relié a un maître, « la source » (défaut) ou « Project
   OS ». **Tous les maîtres valent « la source » à l'activation** : passer à `both` sans choisir de maître n'écrit rien chez
   l'outil. Les règles 2 et 3 du §2.18 s'ajustent (§2.18).
-- **Section `write` du descripteur** [P] (données, sans code) : `update?` et `concurrency` (`etag`, `updated-at` ou `none`). Absent =
-  lecture seule. **`create?` est réservé à CF-W2** (ci-dessous) : un descripteur qui le porte est refusé par le schéma tant que CF-W2
-  n'est pas intégrée. Forme de `update` (v11, « Écriture sans perte » ci-dessous) : `{ method: 'PATCH' | 'PUT', path, semantics:
-  'partial', semanticsDoc: <adresse de la documentation de l'outil>, contentType, fields: { <colonne>: <pointeur JSON> } }`.
+- **Section `write` du descripteur** [P] (données, sans code) : `update?`, `create?` (CF-W2) et `concurrency` (`etag`, `updated-at`
+  ou `none`). Absent = lecture seule. **`create?` est réservé à CF-W2** : un descripteur qui le porte est refusé par le schéma tant que
+  CF-W2 n'est pas intégrée. Forme de `update` (v12) :
+
+  ```ts
+  interface RestWriteUpdate {
+    method: 'PATCH' | 'PUT';               // PUT seulement avec semantics 'partial' (ci-dessous)
+    path: string;                          // gabarit, mêmes règles que resource.path (§2.4)
+    semantics: 'partial';                  // seule valeur en v1 : les membres absents du corps ne changent pas
+    merge: 'top-level' | 'deep';           // v12 : profondeur à laquelle la documentation garantit la mise à jour partielle
+    semanticsDoc: string;                  // adresse https de la documentation de l'outil qui le dit
+    contentType: 'application/json' | 'application/merge-patch+json';
+    fields: Record<string /* libellé de colonne */, { pointer: string; wholeList?: true }>;
+  }
+  ```
+
   Concurrence : écriture conditionnelle quand l'outil l'offre ; sinon relecture de l'enregistrement juste avant l'écriture et
   comparaison de l'empreinte (fenêtre résiduelle écrite). Pour CardDAV (genre standard, sans descripteur) : `PUT` d'une carte
   **existante** avec `If-Match`, par lecture-modification-écriture ; `UID` et `ETag` viennent de la lecture de CF3 (le sous-lot
   d'écriture CardDAV suit donc CF3). 412 ou 409 : rien n'est écrit **pour cet enregistrement**, et les suivants ne sont pas envoyés
   (séquence ci-dessous) ; l'écriture des enregistrements précédents est faite et tracée.
-- **Écriture sans perte chez l'outil** [P, v11 ; défaut majeur 2 de la relecture v10 ; non prototypée]. Constat [V] : un `PUT`
-  CardDAV remplace la ressource vCard entière ; la lecture de CF3 passe par `vcardTable`, qui ne rend que 14 colonnes
-  (`vcard.ts:316-331`), et `vcard.ts` n'exporte aucun sérialiseur. Une carte reconstruite à partir des colonnes effacerait chez le
-  serveur la photo, les adresses, les notes, les autres numéros et les propriétés `X-`. Côté REST, un `PUT` qui remplace
-  l'enregistrement, avec un corps limité aux champs déclarés, effacerait les autres. Rien de cela ne se rattrape depuis Project OS
-  (aucune compensation, CF-T ne garde que des empreintes). Règle : **seuls les champs reliés dont le maître est « Project OS » et
-  dont la valeur change sont modifiés chez l'outil ; tout le reste de l'enregistrement est conservé**. Mise en œuvre :
+- **Écriture sans perte chez l'outil** [P, v11, bornée en v12 ; défaut majeur 2 de la relecture v10 et défaut majeur de la relecture
+  v11 ; non prototypée]. Constat [V] : un `PUT` CardDAV remplace la ressource vCard entière ; la lecture de CF3 passe par `vcardTable`,
+  qui ne rend que 14 colonnes (`VCARD_TABLE_HEADERS`, `vcard.ts:316-331`), et `vcard.ts` n'exporte aucun sérialiseur. Une carte
+  reconstruite à partir des colonnes effacerait chez le serveur la photo, les adresses, les notes, les autres numéros et les propriétés
+  `X-`. Côté REST, un `PUT` qui remplace l'enregistrement effacerait les autres champs ; et même un `PATCH` documenté comme partiel
+  **au premier niveau** remplace un tableau ou un objet imbriqué entiers, comme une fusion JSON Merge Patch (RFC 7396) remplace un
+  tableau. Rien de cela ne se rattrape depuis Project OS (aucune compensation, CF-T ne garde que des empreintes). Règle : **seuls les
+  champs reliés dont le maître est « Project OS » et dont la valeur change sont modifiés chez l'outil ; tout le reste de
+  l'enregistrement est conservé, dans les limites que le schéma borne et qu'un essai ou un rejeu prouve.** Mise en œuvre :
   - **CardDAV : lecture-modification-écriture.** À l'étape 1 de la séquence, la relecture garde en mémoire, pour chaque carte à
     écrire, son texte brut et son `ETag` (budget total de §2.3). Une fonction pure `patchVCard(texte, modifications)`
-    (`src/core/connectors/vcard-patch.ts`, nouveau, M ; `vcard.ts` n'est pas modifié) :
+    (`src/core/connectors/vcard-patch.ts`, nouveau, M ; `vcard.ts`, de R, n'est pas modifié) :
     - n'accepte qu'une carte par ressource (RFC 6352 §5.1 [H : à relire au lot]) et les versions 3.0 et 4.0 ; sinon refus de
       l'enregistrement, rien n'est envoyé pour lui (erreur de ligne) ;
     - **colonnes écrivables** (v1) : « Nom complet » (`FN`, une seule), « Nom » et « Prénom » (composantes 0 et 1 de `N` ; les autres
-      composantes gardées telles qu'écrites), « Fonction » (`TITLE`), « Rôle » (`ROLE`), « Note » (`NOTE`, une seule), « Courriel »
-      (la propriété `EMAIL` que `vcardContact` a retenue en premier, repérée par sa ligne). Une propriété absente est ajoutée avant
-      `END:VCARD`. Deux propriétés candidates (deux `FN`, deux `TITLE`…) : refus de l'enregistrement ;
+      composantes gardées telles qu'écrites), « Fonction » (`TITLE`), « Rôle » (`ROLE`), « Note » (`NOTE`, une seule), « Courriel ».
+      Une propriété absente est ajoutée avant `END:VCARD`. Deux propriétés candidates (deux `FN`, deux `TITLE`…) : refus de
+      l'enregistrement ;
+    - **« Courriel »** (v12 ; mineur 4 de la relecture v11) : la propriété visée est **celle que `vcardContact` montre** dans la
+      colonne. Constat [V] : `vcardContact` trie les `EMAIL` par `byPreference` (`PREF` présent, ou `TYPE` qui contient `pref`, d'abord ;
+      sinon l'ordre du fichier, tri stable), puis écarte les valeurs vides (`vcard.ts:273-276`, `:294`) ; `byPreference` n'est pas
+      exportée et `VCardContact` ne rend que des textes. `patchVCard` lit la carte par `parseVCards` (exportée ; chaque
+      `VCardProperty` porte sa ligne de début, l. 16-26) et **recopie la règle** : même test de préférence, même tri stable, première
+      valeur non vide après `vcardText(…).trim()`. Carte dont aucune adresse n'est non vide mais qui a des `EMAIL` vides : refus de
+      l'enregistrement (« adresse à écrire ambiguë ») ; carte sans `EMAIL` : propriété ajoutée. Garde contre une divergence de la copie :
+      essai différentiel (ci-dessous). Alternative écartée en v12 : faire exporter la sélection par R (`vcard.ts`), qui ajouterait un
+      fichier et un responsable à la tranche ; elle reste possible si R la propose ;
     - **colonnes non écrivables** (v1) : « Organisation » (composantes réunies), « Téléphone » (la cellule porte les types),
       « Autres courriels », « Autres téléphones », « Adresse », « Catégories », « Identifiant ». Un maître « Project OS » sur l'une
       d'elles est refusé par la règle d'usage (§2.18, règle 3), avec le motif. `sources/carddav.ts` exporte cette liste dans ses
@@ -1837,14 +1968,51 @@ défaut, non plus une règle absolue.
     `semanticsDoc` : la documentation de l'outil dit que les champs absents du corps ne changent pas (cas, par exemple, de l'édition
     d'un ticket GitLab ou Jira [H : à relire sur la documentation au lot, `checkedAgainst`]). `semantics` n'a qu'une valeur en v1 :
     un outil dont la seule écriture remplace tout l'enregistrement n'est pas inscrit en écriture (limite écrite) ; un corps complet
-    relu (lecture-modification-écriture JSON) pourra s'ajouter par une tranche à part, s'il le faut. Le corps ne contient que les
-    pointeurs des champs à écrire (maître « Project OS », valeur changée) ; jamais un champ de maître « la source », jamais un champ
-    non relié, jamais `null` pour une valeur absente. Le profil simulé de l'outil reproduit la sémantique documentée.
+    relu (lecture-modification-écriture JSON) pourra s'ajouter par une tranche à part, s'il le faut.
+  - **Pointeurs d'écriture bornés** (v12 ; défaut majeur de la relecture v11, (a)) [P]. Le schéma de `descriptor.ts` refuse, à la
+    validation du descripteur (donc avant tout usage et sans requête) :
+    - un pointeur qui n'est pas un pointeur JSON (RFC 6901) de **1 à 4 jetons** ;
+    - un jeton, une fois `~0` et `~1` décodés, qui ne vérifie pas `^[A-Za-z_][A-Za-z0-9_.:-]{0,63}$` : donc **jamais un indice de tableau**
+      (`0`, `12`), **jamais « - »**, jamais un jeton vide ;
+    - avec `merge: 'top-level'`, un pointeur de plus d'un jeton (la documentation ne garantit que le premier niveau ; un objet
+      imbriqué serait remplacé entier) ; `merge: 'deep'` (fusion récursive des objets, documentée : par exemple RFC 7396, ou le
+      `fields` d'une édition Jira [H]) permet jusqu'à 4 jetons ;
+    - deux pointeurs égaux, ou dont l'un est un préfixe de l'autre (`/fields` et `/fields/summary`) ;
+    - une colonne `as: 'list'` sans `wholeList: true`, ou avec un `listItem` (liste d'objets) ; `wholeList: true` sur une colonne d'un
+      autre genre. `wholeList: true` dit que la colonne remplace **tout** le tableau de l'outil : la colonne ne doit être reliée en
+      maître « Project OS » que si la liste de Project OS est la liste entière (aperçu de l'écran du sens : « remplace toute la liste
+      chez l'outil ») ;
+    - une colonne dont le pointeur de **lecture** contient un indice (`/assignees/0/username`) ne peut pas recevoir de pointeur
+      d'écriture : elle n'est pas écrivable, et la règle 3 du §2.18 refuse un maître « Project OS » sur elle.
+  - **Construction du corps** (v12 ; défaut majeur, (a), point 2) [P] : fonction pure `buildUpdateBody(update, toWrite)`
+    (`src/core/connectors/rest-body.ts`, nouveau, M). `toWrite` ne contient que les colonnes de maître « Project OS » dont la valeur
+    change ; jamais un champ de maître « la source », jamais un champ non relié. Elle part de `{}` ; pour chaque colonne, dans l'ordre
+    des pointeurs, elle crée les objets intermédiaires des jetons (jamais un tableau) et pose au dernier jeton la valeur convertie selon
+    `as` : `text` et `url` → chaîne ; `date` → `AAAA-MM-JJ` ; `datetime` → ISO 8601 en UTC ; `list` (`wholeList`) → tableau de chaînes.
+    **Jamais `null`** : une valeur vidée dans Project OS pour une colonne écrite met la ligne en erreur (« valeur vide : l'outil ne la
+    reçoit pas ; rien n'est écrit pour cet enregistrement ») et sa base est gardée. Le corps est sérialisé en JSON à clés dans l'ordre
+    de construction, envoyé avec `contentType`. Le profil simulé de l'outil reproduit la sémantique documentée (`merge`).
+  - **Origine du descripteur** (v12 ; défaut majeur, (b), point 3) [P]. Les descripteurs saisis à la main (CF-S), détectés puis modifiés
+    (CF-D), proposés par l'IA (CF-IA) ou apportés par une extension (CF-X) peuvent porter `write.update` sans que personne ne vérifie
+    leur écriture : `semanticsDoc` n'est qu'une adresse ; l'essai de connexion est un `GET` ; le rejeu du profil n'exécutait que la
+    lecture. Règle (§2.18, règle 2) : **`both` n'est permis pour une source REST que si son descripteur est d'origine `fourni`** (livré
+    avec l'application ; son profil simulé d'écriture est un essai du dépôt, sous-lot d'écriture par outil) **ou si le rejeu de
+    l'écriture de son profil joint a réussi pour son empreinte exacte** (CF-X, §2.12). Avant CF-X, seuls les descripteurs fournis
+    peuvent écrire. Un descripteur modifié perd son rejeu. La création chez l'outil (CF-W2) suit la même règle.
   - **Essais imposés** (sous-lot CardDAV et moteur CF-W) :
     - unitaire `tests/unit/connectors-vcard-patch.test.ts` : carte 3.0 avec `PHOTO` en base64 repliée, deux `ADR`, `NOTE`, deux
       `TEL`, `item1.EMAIL` et `item1.X-ABLabel`, `X-CUSTOM`, `CATEGORIES` ; écriture de « Fonction » et de « Prénom » : le texte
       rendu ne diffère de l'entrée que par les lignes `TITLE` et `N` ; toutes les autres lignes physiques identiques ; carte 2.1 :
-      refus ; deux `TITLE` : refus ; colonne « Adresse » : refus ;
+      refus ; deux `TITLE` : refus ; colonne « Adresse » : refus ; **v12** : `EMAIL;TYPE=pref` en seconde position → c'est elle qui est
+      réécrite, la première reste octet pour octet ; `EMAIL` vide en première position puis une adresse → la seconde est réécrite ;
+      seulement des `EMAIL` vides → refus ; **essai différentiel** : pour chaque carte d'un jeu d'au moins 40 cartes (ordres et
+      combinaisons de `PREF=1`, `TYPE=pref`, `TYPE=INTERNET,pref`, `TYPE=PREF` en capitales, valeurs vides, groupes), la propriété que
+      `patchVCard` réécrit porte la valeur `vcardContact(carte).emails[0]` ; rouge contre une sélection « première `EMAIL` du fichier » ;
+    - unitaire `tests/unit/connectors-descriptor.test.ts` (fichier de CF1a, étendu par CF-W) : **pointeur d'écriture indexé
+      (`/assignees/0/username`) refusé par le schéma** ; « - » refusé ; jeton vide refusé ; deux jetons avec `merge: 'top-level'`
+      refusés ; pointeurs en préfixe refusés ; colonne `list` sans `wholeList` refusée ; `PUT` sans `semantics` refusé ;
+    - unitaire `tests/unit/connectors-rest-body.test.ts` (nouveau) : corps exact pour un, deux et trois pointeurs, objets intermédiaires
+      créés, aucune clé d'un champ non visé, aucune valeur `null`, conversion des dates ;
     - intégration `connectors-sens.test.ts`, CardDAV : **« propriétés non reliées de la carte conservées après écriture »** : le
       serveur simulé garde la carte reçue ; après l'application, elle est relue et comparée à l'originale, ligne par ligne, hors
       la propriété écrite ; rouge contre une écriture reconstruite à partir des colonnes de `vcardTable` ;
@@ -1852,26 +2020,38 @@ défaut, non plus une règle absolue.
       conservés chez l'outil »** : enregistrement simulé à six champs, deux reliés, un seul de maître « Project OS » ; le corps reçu
       ne contient que ce pointeur ; après l'écriture, les cinq autres champs sont inchangés sur le serveur ; rouge contre un corps
       qui porte toutes les colonnes reliées ou des `null` ; descripteur `PUT` sans `semantics` ou avec une autre valeur : refusé par
-      le schéma, 0 requête.
-- **CF-W v1 n'écrit que des mises à jour de lignes déjà reliées** [P ; défaut majeur de la relecture v8]. L'identité d'une ligne
-  d'une source entrante est « identifiant distant exact, jamais par titre ni par référence » (§2.3). Créer un enregistrement chez
-  l'outil sans lire l'identifiant qu'il attribue ni le ranger dans le lien le ferait voir, à l'analyse suivante, comme une ligne
-  nouvelle de la source : création de l'objet, puis de l'enregistrement de nouveau, boucle de doublons que rien ne défait puisqu'il
-  n'y a jamais de suppression distante.
-  - **Objets Project OS absents de la source** : `skip`, sans autre choix. Le planificateur n'en produit aucun en mode entrant
-    (`spreadsheet.ts:462`, `incoming ? [] : typeItems`) ; le mode fichier les ajoute par défaut (`add`, `spreadsheet.ts:464-465`),
-    ce qui contredirait « passer à `both` sans choisir de maître n'écrit rien chez l'outil ». Une source `both` **reste planifiée
-    en mode entrant** : CF-W ajoute seulement des opérations d'écriture pour les lignes **reliées** dont le maître d'un champ est
-    « Project OS » ; elle n'emploie jamais le défaut `add` du mode fichier. Fichier touché : `spreadsheet.ts`.
-- **Séquence d'application de N écritures** [P, v10, complétée en v11 ; défaut majeur de la relecture v9, mineurs 5 et 6 de la
-  relecture v10 ; non prototypée]. Constat [V] : le seul chemin d'écriture distante, `applyRemote` (`service.ts:1207-1253`), envoie
-  **un seul** `PUT` conditionnel (fichier entier) : passage à blanc, `PUT`, application refaite, `remoteRestore` après un échec. Il
-  ne s'étend pas à N enregistrements : un échec au `PATCH` k laisserait k − 1 enregistrements écrits chez l'outil, et le message
-  « Rien n'a été modifié » (l. 1246) serait faux. CF-W suit donc une voie à part, `applySource`, dans cet ordre :
-  1. **Contrôles** : `inFlight` (une application à la fois par connexion) ; relecture de la source et nouvelle analyse ; empreinte
-     identique à celle de l'analyse confirmée, sinon `CONFLICT` et rien n'est envoyé (comme aujourd'hui). La relecture garde, pour
-     chaque enregistrement à écrire, son `ETag` et, pour CardDAV, le texte brut de la carte (« Écriture sans perte »). **En équipe**,
-     tout enregistrement dont l'objet a une opération locale en attente du point est retiré des envois (« Équipe », ci-dessous).
+      le schéma, 0 requête ;
+    - intégration `connectors-sens.test.ts`, REST (v12) : **« champ tableau non relié conservé chez l'outil après écriture »** :
+      enregistrement simulé `{ title, state, assignees: [{username:'a'},{username:'b'}], labels: ['x','y'] }`, serveur qui applique une
+      fusion documentée au premier niveau (un tableau présent dans le corps remplace le tableau) ; colonnes « Titre » (maître « Project
+      OS », `/title`) et « Responsable » lue par `/assignees/0/username` (maître « la source ») ; après l'écriture du titre,
+      `assignees` et `labels` sont identiques ; rouge contre une construction du corps qui reprend les pointeurs de lecture ou toutes les
+      colonnes reliées ;
+    - intégration `connectors-sens.test.ts`, REST (v12) : **« `both` refusé pour un descripteur dont l'écriture n'a pas été
+      rejouée »** : descripteur d'essai injecté par la source de descripteurs, avec `write.update`, origine `detection` (puis
+      `saisi`, puis `extension` sans échanges d'écriture) : `connectors.setDirection` vers `both` refusé avec le motif, et une connexion
+      rangée dans la base en `both` est refusée partout, **0 requête** ; même descripteur d'origine `fourni` : accepté.
+- **CF-W v1 n'écrit que des mises à jour de lignes déjà reliées** [P ; défaut majeur de la relecture v8 ; la création est CF-W2,
+  ci-dessous]. L'identité d'une ligne d'une source entrante est « identifiant distant exact, jamais par titre ni par référence »
+  (§2.3). Créer un enregistrement chez l'outil sans lire l'identifiant qu'il attribue ni le ranger dans le lien le ferait voir, à
+  l'analyse suivante, comme une ligne nouvelle de la source : création de l'objet, puis de l'enregistrement de nouveau, boucle de
+  doublons que rien ne défait puisqu'il n'y a jamais de suppression distante.
+  - **Objets Project OS absents de la source** : `skip`, sans autre choix, dans CF-W. Le planificateur n'en produit aucun en mode
+    entrant (`spreadsheet.ts:531` à `4a291a08`, `incoming ? [] : typeItems`) ; le mode fichier les ajoute par défaut (`add`,
+    `spreadsheet.ts:539-540`), ce qui contredirait « passer à `both` sans choisir de maître n'écrit rien chez l'outil ». Une source
+    `both` **reste planifiée en mode entrant** : CF-W ajoute seulement des opérations d'écriture pour les lignes **reliées** dont le
+    maître d'un champ est « Project OS » ; elle n'emploie jamais le défaut `add` du mode fichier. Fichier touché : `spreadsheet.ts`.
+    CF-W2 ajoute la création sur choix, défaut `skip` (ci-dessous).
+- **Séquence d'application de N écritures** [P, v10, complétée en v11 et v12 ; non prototypée]. Constat [V] : le seul chemin
+  d'écriture distante, `applyRemote` (`service.ts:1241-1287` à `4a291a08`), envoie **un seul** `PUT` conditionnel (fichier entier) :
+  passage à blanc, `PUT`, application refaite, `remoteRestore` après un échec. Il ne s'étend pas à N enregistrements : un échec au
+  `PATCH` k laisserait k − 1 enregistrements écrits chez l'outil, et le message « Rien n'a été modifié » (l. 1280) serait faux. CF-W
+  suit donc une voie à part, `applySource`, dans cet ordre :
+  1. **Contrôles** : `inFlight` (une application à la fois par connexion, `service.ts:348`) ; relecture de la source et nouvelle
+     analyse ; empreinte identique à celle de l'analyse confirmée, sinon `CONFLICT` et rien n'est envoyé (comme aujourd'hui). La
+     relecture garde, pour chaque enregistrement à écrire, son `ETag` et, pour CardDAV, le texte brut de la carte (« Écriture sans
+     perte »). **En équipe**, tout enregistrement dont un champ à envoyer a été écrit sur ce poste par une opération que le point n'a
+     pas acceptée est retiré des envois (« Équipe », ci-dessous).
   2. **Passage à blanc** des écritures locales (vers Project OS), par les services du noyau, sous le compte qui confirme. Un refus
      du noyau arrête tout ici : aucune requête d'écriture n'est partie ; « Rien n'a été modifié » est alors exact.
   3. **Transaction locale T0, validée avant tout envoi** : changements vers Project OS (champs dont le maître est « la source ») ;
@@ -1881,19 +2061,19 @@ défaut, non plus une règle absolue.
        l'outil (maître « la source », ou valeur égale des deux côtés). Pour un champ destiné à l'outil, **T0 garde l'ancienne base** ;
        seule Tk la refait, après un 2xx. Raison : si T0 refaisait la base à la valeur de Project OS et que l'outil répondait 412, la
        modification faite chez l'outil serait vue, à l'analyse suivante, comme un changement de ce seul côté, et le maître
-       « Project OS » l'écraserait sans conflit (`spreadsheet.ts:634-637` ; sonde S-B : `to_file`, sans conflit). Avec l'ancienne base,
-       les deux côtés ont changé : conflit à arbitrer.
+       « Project OS » l'écraserait sans conflit (`spreadsheet.ts:969-973` à `4a291a08` ; sonde S-B : `to_file`, sans conflit). Avec
+       l'ancienne base, les deux côtés ont changé : conflit à arbitrer (l. 958).
      - **Journal** `connector_remote_writes`, table nouvelle **propre au poste** : connexion, synchronisation, rang, identifiant
-       distant, objet, genre `update`, champs et empreintes (jamais de valeur), état, date, **compte qui confirme (`by_id`,
-       `by_name`) et mode** (v11 ; mineur 5 a de la relecture v10 : la trace exige `by_name NOT NULL`, `migrations.ts:44`). La trace
-       `connector_syncs` est immuable (déclencheur `connector_syncs_no_update`) et ne peut pas suivre l'avancement.
+       distant, objet, genre `update` (ou `create`, CF-W2), champs et empreintes (jamais de valeur), état, date, **compte qui confirme
+       (`by_id`, `by_name`) et mode** (la trace exige `by_name NOT NULL`, `migrations.ts:44`). La trace `connector_syncs` est immuable
+       (déclencheur `connector_syncs_no_update`) et ne peut pas suivre l'avancement.
      - Comme les écritures vers Project OS sont faites **avant** les envois, **aucun refus du noyau sur ce poste ne peut survenir
        après un `PATCH`**. En équipe, le point peut refuser T0 plus tard : voir « Équipe ».
   4. **Pour k = 1 à N** : écriture conditionnelle (`If-Match` avec l'`ETag` relu ; sinon `updated-at` ; sinon relecture de
-     l'enregistrement et comparaison d'empreinte juste avant). Chaque réponse est **classée** (v11 ; mineur 5 b de la relecture
-     v10) :
+     l'enregistrement et comparaison d'empreinte juste avant), **par `exchangeTyped`** (CF1a, §2.6 ; v12), jamais par `send`, dont les
+     textes disent « rien n'a été modifié ». Chaque issue est **classée** :
 
-     | Réponse | État du journal | Raison |
+     | Issue | État du journal | Raison |
      |---|---|---|
      | 2xx | `fait` | transaction Tk, propre au poste seulement : journal k `fait`, base du lien refaite en empreinte pour les champs envoyés, `ETag` nouveau ; aucune écriture du noyau dans Tk |
      | 412, 409 | `refusé` (« modifié chez l'outil ») | écriture conditionnelle refusée : rien n'est écrit |
@@ -1901,37 +2081,56 @@ défaut, non plus une règle absolue.
      | 429 | `refusé` (« quota ») | non traitée par l'outil ; pas de nouvel essai dans la séquence (une reprise est une nouvelle analyse confirmée) |
      | 3xx | `inconnu` | redirections jamais suivies ; un 303 après une écriture peut dire qu'elle a eu lieu |
      | 5xx | `inconnu` | l'outil, ou un relais, a pu écrire avant de répondre |
-     | coupure, délai, réponse illisible après l'envoi | `inconnu` | l'envoi a pu arriver |
+     | échec de transport `sent: 'maybe'` (délai, coupure, réponse trop grosse), réponse illisible | `inconnu` | l'envoi a pu arriver |
+     | échec de transport `sent: 'no'` (adresse refusée avant l'envoi, connexion impossible) | `non envoyé` | la requête n'a pas quitté le poste (v12) |
 
-     Après le premier état autre que `fait` : journal k + 1 à N `non envoyé`, arrêt. **Aucun envoi après le premier échec.**
+     Après la première issue autre que `fait` : journal k + 1 à N `non envoyé`, arrêt. **Aucun envoi après le premier échec.**
+     **Message d'un enregistrement `inconnu`** (v12 ; mineur 2 de la relecture v11), porté par **sa ligne** (`row.warnings`) : « Écriture
+     chez l'outil incertaine : <aucune réponse dans le délai de N s | connexion coupée après l'envoi | réponse trop grosse | réponse
+     <code> de l'outil>. L'enregistrement a pu être modifié chez l'outil. Rien n'est renvoyé d'office : relancez l'analyse, qui montrera
+     son état. » Message d'un enregistrement `non envoyé` faute de connexion : « Outil injoignable avant l'envoi : rien n'a été envoyé
+     pour cet enregistrement. »
   5. **Trace finale**, une seule ligne immuable, écrite après la dernière étape : `outcome` `applied` si T0 a changé quelque chose
      ou si au moins un enregistrement est `fait`, sinon `failed` (la contrainte `outcome IN ('applied', 'failed')`,
      `migrations.ts:45`, ne change pas : aucune reconstruction de table). Détail additif `ConnectorSyncDetail.remote` : **nombres
      seulement** (prévus, écrits, refusés, inconnus, non envoyés) ; l'état de chaque enregistrement est porté par **sa ligne**
      (`row.warnings`, ligne de son `itemId`), jamais par une liste à part : le filtre d'accès retire ainsi l'état d'un
-     enregistrement relié à un objet que le compte ne lit pas (règle R9, §2.11 ; v11). Message d'un succès partiel, sans
-     identifiant ni numéro de ligne : « Écriture chez l'outil arrêtée : 1 enregistrement écrit sur 3 ; 1 a été modifié chez l'outil
-     depuis l'analyse, rien ne lui a été écrit (voir sa ligne) ; 1 non envoyé. Les changements vers Project OS sont appliqués.
-     Relancez l'analyse. » « Rien n'a été modifié » n'apparaît **que** si T0 n'a rien changé et qu'aucun enregistrement n'est
-     `fait` ni `inconnu`.
+     enregistrement relié à un objet que le compte ne lit pas (règle R9, §2.11). Message d'un succès partiel, sans identifiant ni
+     numéro de ligne : « Écriture chez l'outil arrêtée : 1 enregistrement écrit sur 3 ; 1 a été modifié chez l'outil depuis
+     l'analyse, rien ne lui a été écrit (voir sa ligne) ; 1 non envoyé. Les changements vers Project OS sont appliqués. Relancez
+     l'analyse. » « Rien n'a été modifié » n'apparaît **que** si T0 n'a rien changé et qu'aucun enregistrement n'est `fait` ni
+     `inconnu`.
   6. **Reprise** : une application interrompue avant l'étape 5 (arrêt de l'application) laisse des lignes de journal `prévu` sans
      trace. À l'ouverture suivante de la connexion, avant toute analyse, ces lignes passent à `inconnu` et la trace manquante est
      écrite (« interrompue »), **au nom du compte qui avait confirmé** (`by_name` lu au journal ; date de l'application, et date du
      constat dans le détail), avec ce que le journal sait. La nouvelle analyse tranche sans rien renvoyer d'office : un champ dont
-     la valeur est égale des deux côtés est vu inchangé (`spreadsheet.ts:611-612`) ; **sa base n'est refaite qu'à la prochaine
-     application** (`linkOp` `set`, `spreadsheet.ts:709` ; sonde S-B), pas par l'analyse ; un champ encore différent est
+     la valeur est égale des deux côtés est vu inchangé (`spreadsheet.ts:945-946`) ; **sa base n'est refaite qu'à la prochaine
+     application** (`linkOp` `set`, `spreadsheet.ts:1045` ; sonde S-B), pas par l'analyse ; un champ encore différent est
      reproposé, à confirmer, ou vu en conflit si l'outil a changé entre-temps (ancienne base gardée, étape 3).
-  - **Équipe** (v11 ; mineur 6 de la relecture v10) [P] : une valeur envoyée à l'outil doit être une valeur acceptée par le point.
-    Sinon, un `PATCH` publierait chez l'outil une écriture locale encore en attente, que le point peut refuser ensuite (droit retiré,
-    projet clos ; R-ECR-7b de `sync-documents`), et l'outil garderait une valeur que Project OS n'a plus. Règle : quand le poste est
-    d'une équipe (`sync.node` autre que `individual`), un enregistrement dont l'objet a une opération locale en état `open`,
-    `pending` ou `interrupted` (table `sync_ops`, `sync/index.ts:44-62`) n'est pas envoyé : sa ligne passe « à revoir » (« Une
-    modification de cet objet faite sur ce poste attend le point : rien n'est écrit chez l'outil pour lui. Relancez l'analyse après
-    la synchronisation. »). CF-W ne lit pas `sync_ops` : elle appelle un **port de lecture de K** (tranche **CF-WK**, §3.3 ; forme
-    choisie par K au moment A [O]). Un objet sans opération en attente a une valeur acceptée par le point (ou jamais partie, en
-    individuel). Les écritures T0 (vers Project OS) sont locales avant CF8 (comme aujourd'hui) ; après CF8, elles passent par
-    `commitWrites` et le point peut les refuser après les envois : ce refus ne touche que des champs venus de l'outil, jamais une
-    valeur envoyée à l'outil ; il suit R-ECR-7b et le dossier de récupération (§2.11, CF8 points 14 et 15).
+  - **Équipe** (v11, corrigée en v12 ; mineur 1 de la relecture v11) [P] : une valeur envoyée à l'outil doit être une valeur que le
+    point a acceptée. Constat [V] : `sync_ops.state` vaut `open`, `pending`, `applied`, `refused`, `local` ou `interrupted`
+    (`sync/index.ts:56`). Hors `applied`, la valeur écrite ici n'est pas (ou pas encore) celle du point :
+    - `open`, `pending`, `interrupted` : en cours ou à envoyer ;
+    - `local` : jamais synchronisée ; raisons `not-registered` et `old-node` (renvoyables plus tard, `sync/service.ts:3518`, `:569`),
+      `out-of-scope` et `too-large` (jamais envoyées, `:2710`, `:2727`), `multi-transaction` et les raisons du contrat de capture, dont
+      `declared` (`src/core/sync/journal.ts:36-38` ; `dispatcher.ts:71`) : **toute méthode `connectors.*` est `declared`**
+      (`connectors/index.ts:36`), donc toute écriture faite par un connecteur sur ce poste avant CF8 (une autre connexion de tableur
+      qui a modifié l'objet, E3, ou la T0 de CF-W elle-même) ;
+    - `refused` : l'effet peut rester sur le poste (« l'effet resté ici est présenté par le conflit du point »,
+      `sync/service.ts:2829-2839`).
+    Règle : quand le poste est d'une équipe (`sync.node` autre que `individual`), **un enregistrement n'est pas envoyé si l'un des
+    champs à lui envoyer a été écrit sur ce poste par une opération dont l'état n'est pas `applied`**, quelle que soit sa raison, et,
+    pour `refused`, tant que le point n'a pas renvoyé depuis une valeur de ce champ ou qu'un réalignement n'a pas eu lieu. La règle est
+    **par champ** : une écriture locale déclarée de la T0 de CF-W, qui ne touche que des champs de maître « la source », ne bloque pas
+    l'envoi d'un champ de maître « Project OS » du même objet ; sinon, avant CF8, aucun objet déjà synchronisé par CF-W ne pourrait plus
+    être écrit chez l'outil. Sa ligne passe « à revoir » (« Une modification de cet objet faite sur ce poste n'a pas été acceptée par le
+    point : rien n'est écrit chez l'outil pour lui. Relancez l'analyse après la synchronisation. »). CF-W ne lit pas `sync_ops` : elle
+    appelle le port de K (tranche **CF-WK**, §3.3). Difficulté écrite pour K [V] : une opération `declared` ne nomme pas ses objets dans
+    `sync_ops` (les paramètres d'un `connectors.apply` désignent la connexion ; `base_revs` n'est rempli que pour `{ id, rev }` ou
+    `{ itemId, baseRev }`, `journal.ts:46-53`) ; CF-WK doit donc ranger les objets et champs écrits par une opération non captée, ou les
+    retrouver autrement, au choix de K [O, §5 point 40]. Les écritures T0 (vers Project OS) sont locales avant CF8 (comme aujourd'hui) ;
+    après CF8, elles passent par `commitWrites` et le point peut les refuser après les envois : ce refus ne touche que des champs venus
+    de l'outil, jamais une valeur envoyée à l'outil ; il suit R-ECR-7b et le dossier de récupération (§2.11, CF8 points 14 et 15).
   - **Pas de compensation** [P] : la fiche n'annule pas chez l'outil les enregistrements déjà écrits. Raisons : CF-T ne garde pas les
     valeurs d'avant (empreintes seulement) ; une écriture de compensation serait une écriture non confirmée, qui pourrait écraser
     une modification faite entre-temps chez l'outil. Chaque enregistrement écrit est juste en lui-même (un champ, un maître).
@@ -1944,34 +2143,51 @@ défaut, non plus une règle absolue.
       base d'avant gardée) ; r3 reproposé. Rouge contre une T0 qui refait la base des champs destinés à l'outil (r2 serait
       `to_file` sans conflit, sonde S-B) ;
     - **412 sur l'enregistrement 1, T0 vide** : trace `failed`, « Rien n'a été modifié » ;
-    - **classement des réponses** (v11) : pour chacune de 400, 403, 404, 422, 429 sur r2 : r2 `refusé`, r3 non envoyé ; pour 500,
+    - **classement des réponses** : pour chacune de 400, 403, 404, 422, 429 sur r2 : r2 `refusé`, r3 non envoyé ; pour 500,
       502, 503 et 307 sur r2 : r2 `inconnu`, r3 non envoyé, aucun « Rien n'a été modifié » même si T0 est vide ;
-    - **délai sur r2** : r2 `inconnu`, r3 non envoyé ;
+    - **délai sur r2, et coupure de r2 après réception du corps** (v12) : r2 `inconnu`, r3 non envoyé ; **ni la trace, ni les
+      raisons, ni `warnings` ou `problems`, ni aucun message de ligne ne contient « rien n'a été modifié » (casse ignorée)** ; la ligne
+      de r2 porte le message d'un enregistrement `inconnu` ; rouge contre une écriture par `send` (textes des l. 142 et 148 de
+      `remote.ts`) ;
+    - **outil injoignable avant r1** (v12) : r1 `non envoyé`, aucun envoi ; message « rien n'a été envoyé » ;
     - **arrêt simulé après le `PATCH` r2 réussi, avant T2** : à la réouverture, trace « interrompue » au nom du compte qui avait
       confirmé (et non du compte qui ouvre), r2 `inconnu` ; analyse suivante : r2 `unchanged` avec `linkOp` `set` ; application
       confirmée suivante : **aucun `PATCH` envoyé**, base de r2 refaite ;
     - **refus du noyau au passage à blanc** : zéro requête d'écriture ;
-    - **équipe** (v11) : poste d'équipe, objet de r2 modifié localement et non encore accepté par le point : r2 « à revoir », aucun
-      `PATCH` r2 ; r1 et r3 envoyés ; après la synchronisation, nouvelle analyse : r2 proposé. Rouge contre une mise en œuvre qui
-      envoie toute valeur de Project OS ;
-    - **lecteur partiel** (v11) : compte qui ne lit pas l'objet de r2 : la trace et `getSync` filtrés ne contiennent ni
+    - **équipe** (v12, une attente par état) : poste d'équipe ; le champ « Titre » de l'objet de r2, de maître « Project OS », écrit
+      localement par une opération : `pending` ; `local` `not-registered` ; `local` `old-node` ; `local` `out-of-scope` ; `local`
+      `too-large` ; `local` `declared` (une connexion de tableur du même poste a modifié ce titre, E3) ; `refused` avec conflit ouvert ;
+      `refused` sans conflit ; `interrupted` → **r2 « à revoir », aucun `PATCH` r2**, r1 et r3 envoyés ; même objet dont seul un champ
+      de maître « la source » a été écrit par la T0 précédente de CF-W (`local` `declared`) → r2 **envoyé** ; opération `applied` → r2
+      envoyé ; après la synchronisation qui rend `applied` la seule opération en attente, nouvelle analyse : r2 proposé. Rouge contre
+      une mise en œuvre qui envoie toute valeur de Project OS, ou qui ne regarde que `open`, `pending` et `interrupted` ;
+    - **lecteur partiel** : compte qui ne lit pas l'objet de r2 : la trace et `getSync` filtrés ne contiennent ni
       l'identifiant distant de r2 ni son état.
     Ces essais échouent contre une mise en œuvre qui continue après un 412, qui renvoie un enregistrement, qui écrit « Rien n'a été
     modifié » après une écriture possible, ou qui range l'état des enregistrements hors des lignes.
-- **Création chez l'outil (CF-W2)** [P ; tranche à part, après CF-W, le choix CF-C et la réponse à Q-CF-D ; non prototypée] : `write.create` (méthode, chemin,
-  correspondance du corps) et `write.idFrom` (où lire l'identifiant attribué : pointeur JSON de la réponse, ou en-tête `Location` ;
-  pour CardDAV, l'`UID` est choisi par Project OS, donc connu d'avance). Séquence :
-  1. **intention** écrite localement avant l'envoi, dans le journal de CF-W (`connector_remote_writes`, genre `create` : connexion, objet, empreinte du corps, état `prévu` ; v10 : pas de table à part) ;
-  2. envoi (`POST` ; pour CardDAV `PUT` avec `If-None-Match: *`) ;
+- **Création chez l'outil (CF-W2)** [**D pour sa présence à la sortie** (Q-CF-D (a), 19 octobre 2026 : « « deux sens » comprend la
+  création chez l'outil et la mise à jour, avec protection contre les doublons ») ; **P** pour la mise en œuvre ; tranche à part, après
+  CF-W et le choix CF-C ; non prototypée] : `write.create` (méthode, chemin, correspondance du corps, mêmes bornes de pointeurs et même
+  `buildUpdateBody` que `update`) et `write.idFrom` (où lire l'identifiant attribué : pointeur JSON de la réponse, ou en-tête
+  `Location` ; pour CardDAV, l'`UID` est choisi par Project OS, donc connu d'avance). Même règle d'origine que la mise à jour (rejeu
+  d'écriture du profil, ou descripteur fourni). Séquence (la **protection contre les doublons** demandée par la décision) :
+  1. **intention** écrite localement avant l'envoi, dans le journal de CF-W (`connector_remote_writes`, genre `create` : connexion,
+     objet, empreinte du corps, état `prévu`) ;
+  2. envoi (`POST` ; pour CardDAV `PUT` avec `If-None-Match: *`), par `exchangeTyped` ;
   3. lecture de l'identifiant attribué dans la réponse ; **sans identifiant lisible, l'intention passe à « à vérifier » et rien
      d'autre n'est envoyé** ;
   4. **dans une même transaction locale** : lien (identifiant distant exact vers l'objet), trace en empreintes, intention `faite` ;
-  5. coupure entre 2 et 4 : l'intention reste `prévu`. À la reprise, recherche de l'enregistrement par la marque déclarée
-     `write.create.findBy` (champ ou étiquette propre à Project OS, écrit à la création) ; trouvé : lien rangé, rien de nouveau
-     envoyé ; introuvable, ou outil sans recherche : « à vérifier » à l'écran, **jamais** un second envoi silencieux.
-  Décision par objet à la confirmation, jamais par politique ; défaut `skip`. En `both`, le planificateur produit pour chaque objet Project OS absent de la source une ligne `new_in_project`, `allowed: ['skip', 'create_at_tool']` (décision nouvelle du contrat, libellé dans `labels.ts`), défaut `skip` : **`spreadsheet.ts` est un fichier de CF-W2** (mineur de la relecture v9). Plusieurs créations suivent la séquence de CF-W (une à la fois, arrêt au premier échec, trace d'un succès partiel). Essais : **création puis nouvelle analyse = ligne
-  reliée, inchangée, aucun doublon proposé** ; coupure après l'envoi : reprise sans second enregistrement ; réponse sans
-  identifiant : refus avec motif ; `findBy` absent et coupure : « à vérifier » ; jamais de `DELETE`.
+  5. coupure entre 2 et 4, ou issue `inconnu` : l'intention reste `prévu`. À la reprise, recherche de l'enregistrement par la marque
+     déclarée `write.create.findBy` (champ ou étiquette propre à Project OS, écrit à la création) ; trouvé : lien rangé, rien de
+     nouveau envoyé ; introuvable, ou outil sans recherche : « à vérifier » à l'écran, **jamais** un second envoi silencieux.
+  Décision par objet à la confirmation, jamais par politique ; défaut `skip`. En `both`, le planificateur produit pour chaque objet
+  Project OS absent de la source une ligne `new_in_project`, `allowed: ['skip', 'create_at_tool']` (décision nouvelle du contrat,
+  libellé dans `labels.ts`), défaut `skip` : **`spreadsheet.ts` est un fichier de CF-W2**. Plusieurs créations suivent la séquence de
+  CF-W (une à la fois, arrêt au premier échec, trace d'un succès partiel). En équipe, un objet dont un champ envoyé a une opération non
+  `applied` n'est pas créé chez l'outil (règle « Équipe »). Essais : **création puis nouvelle analyse = ligne reliée, inchangée, aucun
+  doublon proposé** ; coupure après l'envoi : reprise sans second enregistrement ; réponse sans identifiant : refus avec motif ;
+  `findBy` absent et coupure : « à vérifier » ; délai à l'envoi : intention `prévu`, aucun second `POST` à l'application suivante
+  tant que `findBy` n'a pas tranché ; jamais de `DELETE`.
 - **Jamais de suppression distante** [P] (comme la publication, §2.9) : un objet supprimé dans Project OS est signalé, pas retiré
   chez l'outil. Pas de `DELETE`.
 - **Toujours confirmé, jamais par politique** [P, comme « aucune politique au premier lot » des sources] : l'écriture vers un
@@ -1982,29 +2198,40 @@ défaut, non plus une règle absolue.
   l'outil vers Project OS passent par les services du noyau (`authorizeServiceWrite`) comme aujourd'hui.
 - **Trace** : empreintes seulement (§2.20) ; qui, quand, quel enregistrement distant, quel champ, issue.
 - **Compatibilité** : la migration de CF-W crée `connector_remote_writes` (propre au poste : `stationTables` de `index.ts:33-37`,
-  `connectors-portees.test.ts:56`) et sert de barrière (§2.19) : une version sans CF-W n'ouvre pas l'espace. La règle d'usage compare la valeur **exactement** (CF1a) : une version qui ne connaît que `incoming` refuse `both`.
+  `connectors-portees.test.ts:56`) et sert de barrière (§2.19) : une version sans CF-W n'ouvre pas l'espace. La règle d'usage compare
+  la valeur **exactement** (CF1a) : une version qui ne connaît que `incoming` refuse `both`.
 - **Par outil** : le moteur de CF-W (contrat, règle d'usage, écran du sens, écriture, concurrence, trace) est une tranche ; la
   section `write` d'un outil est un sous-lot par outil (0,3 à 0,5), après le choix de CF-C. Le tableur local, WebDAV et CalDAV ne
   changent pas (leurs maîtres par champ existent déjà).
-- **Essais** : serveur simulé qui enregistre chaque méthode : en `incoming`, `GET` seulement ; **objet Project OS absent de la source : `skip`, aucune requête d'écriture** ; `both` sans maître choisi : analyse identique à celle de `incoming` ; en `both` avec tous les maîtres à la
-  source, aucun `PUT`, `POST` ni `PATCH` ; un maître « Project OS » : `PATCH` conditionnel exact ; 412 sur un seul enregistrement : rien d'écrit pour lui ; version du
-  descripteur changée : refus ; valeur `both` lue par la règle de CF1a : refus partout, 0 requête ; objet non lisible par le
-  compte : non envoyé ; jamais de `DELETE` ; secret masqué ; **`both` refusé pour `carddav` tant que le sous-lot d'écriture
-  CardDAV n'est pas intégré** ; **N écritures : les essais de la séquence ci-dessus** (« 412 sur l'enregistrement 2 de 3 », etc.).
+- **Essais** : serveur simulé qui enregistre chaque méthode : en `incoming`, `GET` seulement ; **objet Project OS absent de la source :
+  `skip`, aucune requête d'écriture** ; `both` sans maître choisi : analyse identique à celle de `incoming` ; en `both` avec tous les
+  maîtres à la source, aucun `PUT`, `POST` ni `PATCH` ; un maître « Project OS » : `PATCH` conditionnel exact ; 412 sur un seul
+  enregistrement : rien d'écrit pour lui ; version du descripteur changée : refus ; valeur `both` lue par la règle de CF1a : refus
+  partout, 0 requête ; objet non lisible par le compte : non envoyé ; jamais de `DELETE` ; secret masqué ; **`both` refusé pour
+  `carddav` tant que le sous-lot d'écriture CardDAV n'est pas intégré : cas dans `connectors-sens.test.ts`** (v12 ; mineur 3 de la
+  relecture v11 : il n'est plus dans `connectors-usage-guard.test.ts` ; le sous-lot CardDAV, qui possède `connectors-sens.test.ts`
+  après CF-W, l'inverse dans le même fichier) ; **`both` refusé pour `ldap`** (Q-CF-A ; cas dans `connectors-usage-guard-ldap.test.ts`,
+  CF3b) ; **N écritures : les essais de la séquence ci-dessus**.
 - **Limites** [P] : un outil sans écriture conditionnelle garde une fenêtre de course entre la relecture et l'écriture ; une
   application de N écritures peut s'arrêter après k − 1 écritures (succès partiel tracé, sans compensation, repris par une nouvelle
-  analyse confirmée) ; **seuls les champs reliés de maître « Project OS » dont la valeur change sont modifiés chez l'outil, le reste
-  de l'enregistrement est conservé** (v11 : vrai par `PATCH` ou `PUT` partiel documenté en REST, par lecture-modification-écriture en
-  CardDAV ; la v10 l'affirmait sans le garantir) ; un outil dont l'écriture remplace tout l'enregistrement n'est pas inscrit en
-  écriture ; en CardDAV, sept colonnes seulement sont écrivables ; en équipe, un objet modifié sur ce poste et pas encore accepté par
-  le point attend la synchronisation.
+  analyse confirmée) ; **seuls les champs reliés de maître « Project OS » dont la valeur change sont modifiés chez l'outil ; le reste
+  de l'enregistrement est conservé dans la mesure où l'outil respecte la sémantique que son descripteur déclare** (v12 : en REST, par
+  `PATCH` ou `PUT` partiel documenté, pointeurs bornés aux membres d'objet à la profondeur documentée, jamais un indice de tableau,
+  tableau entier seulement s'il est déclaré tel ; garanti par un essai pour un descripteur fourni, par le rejeu du profil pour un
+  autre ; la conformité du service réel à sa documentation n'est pas prouvée, comme pour toute lecture, D-CF-1 ; en CardDAV, par
+  lecture-modification-écriture) ; un descripteur sans écriture prouvée reste en lecture seule ; une colonne lue par un pointeur
+  indexé n'est pas écrivable ; un outil dont l'écriture remplace tout l'enregistrement n'est pas inscrit en écriture ; en CardDAV,
+  sept colonnes seulement sont écrivables ; une valeur vidée n'est pas envoyée (ligne en erreur) ; en équipe, un champ écrit sur ce
+  poste par une opération non acceptée par le point attend la synchronisation ; LDAP en lecture seule (Q-CF-A).
 
 ### 2.22 Création d'un connecteur à partir d'un nom ou d'un lien (D-CF-10) [D pour le principe, P pour la mise en œuvre]
 
 **Décision** [D] D-CF-10 : « Project OS crée un connecteur à partir du nom de l'outil ou d'un lien : détection automatique sans
 IA (standards OpenAPI, CardDAV, WebDAV, RSS et catalogue d'outils connus), puis assistant IA facultatif pour un outil inconnu ;
 l'administrateur valide toujours avant usage. Les connecteurs à code passent par les extensions quand leur isolement Windows (X4)
-est validé. »
+est validé. » Précision du 19 octobre 2026 [D] (Q-CF-C) : « (a) : à la sortie, détection et catalogue, fichiers de réglages,
+extensions et assistant IA facultatif pour créer un connecteur. » : CF-S, CF-D, CF-F, CF-X et CF-IA sont à la sortie. « Facultatif »
+reste lu comme « jamais obligatoire pour la personne » : sans assistant, la saisie manuelle et la détection fonctionnent (étape 7).
 
 Parcours [P] (écran « Ajouter un outil » de `ProvidersPage.tsx`, en administration) :
 
@@ -2081,15 +2308,22 @@ suffit pas » de `DELIVERY_PLAN.md`). D-CF-9 est sans objet. »
   (`not.toBe('verified')`) reste vrai. Choix de M (`TECH.etats-integration`) au moment A [O].
 - **La limite de « testé sur serveur simulé »** (§2.17) subsiste et reste affichée : le profil est écrit d'après la documentation
   (`checkedAgainst`), pas contre le service réel.
-- **Quelle recette Windows : question de précision à présenter au propriétaire (Q-CF-B, §4)** [O]. D-CF-1 dit « avec la recette
-  Windows » sans dire laquelle, et deux textes du propriétaire se côtoient : `DELIVERY_PLAN.md:59` exige « recette Windows réussie, y
-  compris l'ouverture réelle dans Word et Excel » ; l'arbitrage du 15 octobre (`docs/DECISIONS.md:88`) confie « l'installateur,
-  l'audio et la recette humaine » à la machine virtuelle Windows 11 locale et les essais automatiques aux Actions GitHub Windows.
-  `STATUS.md` distingue la recette hébergée et la recette humaine (12B, non faite). **La coordination ne tranche pas.** La fiche
-  propose la recette hébergée de l'application installée comme base [P] et laisse au propriétaire de dire si la recette humaine est
-  exigée en plus. **Tant que la réponse manque, CF-V n'est pas prête** (le critère d'une exécution n'est pas fixé) et les
-  connecteurs restent « testés sur serveur simulé ». Chaque exécution hébergée est facturable et attend l'accord du propriétaire
-  (`OPEN_QUESTIONS.md:85`) : CF-V regroupe plusieurs connecteurs par exécution [P].
+- **Quelle recette Windows** [D] (Q-CF-B, 19 octobre 2026) : « La recette Windows de D-CF-1 est la recette hébergée (GitHub
+  Actions) ; la recette humaine sur Windows 11 seulement pour un connecteur qui ouvre des fichiers Office. » Mise en œuvre [P] :
+  - **une exécution qualifiante** est une recette hébergée Windows (`windows-2022`) qui installe l'application (installateur NSIS,
+    installation silencieuse) et joue, **sur l'application installée**, l'e2e du connecteur contre son serveur simulé, avec 0 échec
+    pour cet e2e ; sont consignés la date, le numéro d'exécution, la tête et la liste des e2e joués [V : la recette hébergée joue déjà
+    les e2e sur l'application installée, run 38980506888, « 0 échec », `docs/STATUS.md:17` ; que les e2e des connecteurs existants
+    (`connectors-webdav.spec.ts`, `connectors-mail.spec.ts`, `connectors.spec.ts`) en fassent partie est **à relire dans le journal de
+    l'exécution** au moment A de CF-V, la fiche ne l'affirme pas] ;
+  - **recette humaine en plus** (Windows 11, machine virtuelle locale, `docs/DECISIONS.md:88` ; « attend la qualification »,
+    décision 12B) pour un connecteur « qui ouvre des fichiers Office ». Lecture [P] : un connecteur dont le format d'échange est un
+    fichier Office, c'est-à-dire `file-spreadsheet` et `webdav` quand le fichier relié est un classeur XLSX, et un connecteur de
+    coédition (D-SD-7). Les sources réseau (REST, CardDAV, LDAP, flux, Git), CalDAV, IMAP et SMTP n'en ouvrent pas : la recette
+    hébergée suffit ;
+  - **CF-V n'attend plus de réponse** : elle suit CF0 sur `catalog.ts` et `ProvidersPage.tsx` (§3.4) ; chaque exécution hébergée est
+    facturable et attend l'accord du propriétaire (`OPEN_QUESTIONS.md:85`) : CF-V regroupe plusieurs connecteurs par exécution [P].
+    Le mot « vérifié » ne s'affiche pour aucun connecteur avant une exécution consignée.
 - **Textes à mettre à jour** (COORD) : `DELIVERY_PLAN.md:5` (exception pour les connecteurs, citant D-CF-1), `STATUS.md:86` (ligne
   UC-39), `FOURNISSEURS.md:104-105`, le commentaire de `status.ts`. `CLAUDE.md:22` (« un test simulé ne clôt pas un cas d'usage »)
   est une consigne commune du dépôt : l'exception de D-CF-1 vaut pour les connecteurs ; sa mention dans `CLAUDE.md` est au
@@ -2116,7 +2350,11 @@ Un responsable par fonction (registre) : cette fiche n'en recrée aucune.
   sur les actions où il est désigné » ; D-UC08-3 : boutons de modification absents avec une note) : les écritures d'un connecteur
   passent par `authorizeServiceWrite` objet par objet, donc un lecteur partiel n'écrit pas par un connecteur ce qu'il ne pourrait
   pas écrire à la main. Les boutons « Appliquer » des écrans de connexion absents pour un compte qui ne peut certainement pas
-  écrire sont la fonction de `uc08-visibilite` ; CF-E0 n'y touche pas [O].
+  écrire sont la fonction de `uc08-visibilite` ; CF-E0 n'y touche pas [O]. **Q-PART [D]** (19 octobre 2026 : « (a) : seuls les
+  comptes de portée partielle au sens du code (lecture limitée à un type ou à des objets, sans « Lire un projet ») sont en lecture
+  seule selon D-UC08-2 ; les autres gardent ce que leur rôle permet. ») précise quels comptes D-UC08-2 vise ; la règle reste
+  appliquée par le noyau, objet par objet : aucune règle de connecteur ne la recopie. Le filtre d'accès des lectures (R9) vaut pour
+  ces mêmes comptes.
 
 ---
 
@@ -2135,55 +2373,59 @@ v5 ; Z, C avec la v4 ; Z « collab » pour CF-E1b).
 
 ### 3.1 Vue d'ensemble
 
-Colonne « État » (v10, critère de la consigne de révision) : **prête** = aucune décision ouverte ne la touche, ses fichiers sont
-disjoints de toute autre tranche prête et de tout chantier en cours, elle est intégrable seule sans rouvrir un défaut, et ses essais
-peuvent échouer. **après X** = aucune décision ouverte, mais elle attend X (une tranche, un choix de la coordination, un examen de
-chevauchement ou une question au propriétaire) ; elle ne devient prête qu'à ce moment, dans une vague aux fichiers disjoints
-(§3.5).
+Colonne « État » (critère de la consigne de révision) : **intégrée** = commit d'intégration sur la branche, relecture approuvée
+(§1.11) ; **en cours** = lancée, dans un arbre de la coordination ; **prête** = aucune question ouverte ne la touche, ses fichiers sont
+disjoints de toute autre tranche prête et de tout code en cours, elle est intégrable seule sans rouvrir un défaut, et ses essais
+peuvent échouer ; **après X** = aucune question ouverte, mais elle attend X (une tranche, un choix technique, un examen de
+chevauchement) ; elle ne devient prête qu'à ce moment, dans une vague aux fichiers disjoints (§3.5). Depuis le 19 octobre, aucune
+tranche n'attend plus une réponse du propriétaire.
 
-| Tranche | Contenu | Dépend de (tranches) | Ne s'intègre pas sans | Décisions prises | Taille | État |
+| Tranche | Contenu | Dépend de (tranches) | Ne s'intègre pas sans | Décisions | Taille | État |
 |---|---|---|---|---|---|---|
-| CF-E1a | Rapprochement sûr et références uniques : R1 à R6 dont R3 b, R3 c, R3 d ; **R3 h (v8)** ; R4 et R5 bornés ; raisons de la politique, **lignes en erreur comprises (v8)**, **compte interne `writes` (v10)** ; **règle R9 des messages face au filtre d'accès (v11)** ; décision `link` ; libellé | — | ses essais rouges puis verts (U7, EU7, X7, **X7m 3 et 4, U7b**, Q7, F7, R5n7, P6, Q6, E6, F6, H1, Z, C, S, D, U-*, I1 à I8, Pol7, **Pol8, Pol9**, R4n, R5n, **lecteur partiel**) ; rejeu de `acces-fuites-*` | aucune ; D-CF-6 = B (d'ici CF8) | 1,3–1,8 | **prête** |
-| CF-E0 | Affichage factuel : bandeau (`sync.node`, `sync.status`, cinq états, phrase du tableur), lignes signalées **et en erreur** (deux messages), **lignes citées à partir des lignes rendues, jamais du texte des raisons (v11)**, trois emplacements, témoin, e2e, écart, réserve UC-39 | — | — | aucune ; D-CF-6 = B (bandeaux retirés par CF8) | 0,7–1,1 | **prête** |
-| CF-C | Choix des outils prioritaires par la coordination, sur données d'usage publiques ; pour CF6, première ressource, type d'objet et voie par fournisseur (documentaire, §3.3) | — | — | D-CF-2, D-CF-3 (choix délégué) | 0,3–0,5 | **prête** |
-| CF-E1b | Cible d'accès des connexions (`resolveAccessTarget`) | CF-E1a, CF-E0 (témoin, même fichier d'essai) | CF-E1a | aucune | 0,2–0,4 | après CF-E1a et CF-E0 |
-| CF0 | Contrats additifs (forme complète de `source`, genres `rest`, `carddav`, `git`, `ldap`, `feed`), règle d'usage, barrière, catalogue rangé par outil, emplacements d'écran | CF-E1a | règle d'usage dans la même tranche | aucune (barrière : choix de coordination) | 0,9–1,3 | après CF-E1a |
-| CF1a | Moteur des sources entrantes, équivalence du sens (comparaison exacte), empreinte, pagination, quotas, budget, versions ; **modules `sources/<genre>.ts` et leurs `capabilities` (v10)** | CF0, CF-E1a | équivalence dans la même tranche | aucune | 2,7–3,7 | après CF0 |
-| CF-R | Proxy et certificats du système | CF1a | — | aucune | 0,8–1,5 | après CF1a (CH-78, sur `src/main/**`, est intégré : `f77c9ecb`) |
-| CF-T | Conservation des valeurs reçues : trace sans valeurs, base des liens en empreinte, comparaison par empreintes dans le planificateur, réinitialisation de la clé (§2.20) ; écran de l'analyse (`SyncPanel.tsx`) | CF1a | — | D-CF-12 = B2, S1 | 0,8–1,5 | après CF1a |
-| CF-S | Magasin des descripteurs du poste, validation par l'administrateur, essai de connexion, état et origine affichés (§2.12, §2.22) | CF1a, CF-T | CF-T | D-CF-10, D-CF-11 | 1,0–1,6 | après CF-T |
-| CF-X | Descripteur apporté par une extension déclarative + profil simulé rejoué à l'installation | CF-S | — | D-CF-10, D-CF-11 ; présence à la sortie : Q-CF-C | 1,6–2,6 | après CF-S (CH-86, sur `src/core/extensions/**`, est intégré : `1ee53e0c`) |
-| CF-D | Détection sans IA : catalogue d'outils connus, OpenAPI, CardDAV, WebDAV, RSS (§2.22) | CF-S | — | D-CF-10 | 1,0–1,6 | après CF-S |
-| CF-F | Source « flux » RSS et Atom, entrante ; ligne d'import dans `catalog.ts` (v10) | CF1a, CF-T | CF-T | D-CF-10 | 0,6–1,0 | après CF-T (composant XML à évaluer) |
-| CF-IA | Assistant IA facultatif de création d'un connecteur (§2.22) | CF-D, CF-S ; cadre des assistants (T0, T3, T4 de `assistants-projet-admin`) | cadre des assistants | D-CF-10 ; D3, D4, D6, D7, D8 ; présence à la sortie : Q-CF-C | 1,0–1,6 | après le cadre des assistants |
+| CF-E1a | Rapprochement sûr et références uniques : R1 à R6 dont R3 b, R3 c, R3 d, R3 h ; raisons de la politique, lignes en erreur comprises, compte interne `writes` ; règle R9 ; décision `link` ; libellé | — | — | aucune ; D-CF-6 = B (d'ici CF8) | 1,3–1,8 | **intégrée** (`dfbe8fc1`) |
+| CF-E0 | Affichage factuel : bandeau (`sync.node`, `sync.status`, cinq états, phrase du tableur), lignes signalées et en erreur citées à partir des lignes rendues, trois emplacements, témoin | — | — | aucune ; D-CF-6 = B (bandeaux retirés par CF8) | 0,7–1,1 | **intégrée** (`ef745ae6`) ; écart et réserve UC-39 à écrire par COORD (§5, point 12) |
+| CF-C | Choix des outils prioritaires par la coordination, sur données d'usage publiques ; pour CF6, première ressource, type d'objet et voie par fournisseur (documentaire, §3.3) | — | — | D-CF-2, D-CF-3 (choix délégué) | 0,3–0,5 | **en cours** (arbre `wf_b964e04b-303-3`, second tour refusé ; sources primaires à lire, §5 point 28) |
+| CF-E1b | Cible d'accès des connexions (`resolveAccessTarget`) | CF-E1a (intégrée), CF-E0 (intégrée, témoin) | CF-E1a | aucune | 0,2–0,4 | **prête** |
+| CF0 | Contrats additifs (forme complète de `source`, genres `rest`, `carddav`, `git`, `ldap`, `feed`), règle d'usage, barrière de version, catalogue rangé par outil, emplacements d'écran, témoins « conçu » sans entrée nommée | CF-E1a (intégrée) | règle d'usage dans la même tranche | aucune (barrière retenue [P], §2.19) | 0,9–1,3 | **prête** |
+| CF1a | Moteur des sources entrantes, équivalence du sens (comparaison exacte), empreinte, pagination, quotas, budget, versions ; modules `sources/<genre>.ts` et leurs `capabilities` ; **`exchangeTyped` (v12)** | CF0 | équivalence dans la même tranche | aucune | 2,8–3,9 | après CF0 |
+| CF-R | Proxy et certificats du système | CF1a | — | aucune | 0,8–1,5 | après CF1a |
+| CF-T | Conservation des valeurs reçues : trace sans valeurs, base des liens en empreinte, comparaison par empreintes, réinitialisation de la clé (§2.20) ; écran de l'analyse | CF1a | — | D-CF-12 = B2, S1 | 0,8–1,5 | après CF1a |
+| CF-S | Magasin des descripteurs du poste, validation par l'administrateur, essai de connexion, état et origine affichés (§2.12, §2.22) | CF1a, CF-T | CF-T | D-CF-10, D-CF-11, Q-CF-C | 1,0–1,6 | après CF-T |
+| CF-X | Descripteur apporté par une extension déclarative + profil simulé rejoué à l'installation, **écriture comprise (v12)** | CF-S ; CF-W pour le rejeu d'écriture | — | D-CF-10, D-CF-11 ; à la sortie (Q-CF-C) | 1,8–2,9 | après CF-S et CF-W (file commune) |
+| CF-D | Détection sans IA : catalogue d'outils connus, OpenAPI, CardDAV, WebDAV, RSS (§2.22) | CF-S | — | D-CF-10, Q-CF-C | 1,0–1,6 | après CF-S |
+| CF-F | Source « flux » RSS et Atom, entrante ; ligne d'import dans `catalog.ts` | CF1a, CF-T | CF-T | D-CF-10, Q-CF-C | 0,6–1,0 | après CF-T (composant XML à évaluer) |
+| CF-IA | Assistant IA facultatif de création d'un connecteur (§2.22) | CF-D, CF-S ; cadre des assistants (T0, T3, T4 de `assistants-projet-admin`) | cadre des assistants | D-CF-10 ; D3, D4, D6, D7, D8 ; à la sortie (Q-CF-C) | 1,0–1,6 | après le cadre des assistants |
 | CF1b | Premier descripteur de forge, e2e paramétré | CF1a, CF-T, CF-C | CF-T | D-CF-3 (par CF-C), D-CF-12 | 0,6–0,9 | après CF-C et CF-T |
 | CF2 | Descripteurs suivants (un sous-lot par outil) | CF1b | — | D-CF-3 (par CF-C) | 0,3–0,6 chacun | après CF1b |
 | CF3 | CardDAV entrant | CF1a, CF-T | CF-T | D-CF-7, D-CF-12 | 0,8–1,2 | après CF-T |
-| CF3b | LDAP entrant, lecture seule (annuaire d'entreprise, Active Directory) ; l'écriture dépend de Q-CF-A | CF1a, CF-T | CF-T ; évaluation du composant | D-CF-7, D-CF-12 | 1,2–1,9 | après CF-T (composant à évaluer) |
+| CF3b | LDAP entrant, **lecture seule en v1** (annuaire d'entreprise, Active Directory) | CF1a, CF-T | CF-T ; évaluation du composant | D-CF-7, D-CF-12, **Q-CF-A** | 1,2–1,9 | après CF-T (composant à évaluer) |
 | CF4 | Publication vers un wiki, page par page | CF0, CF-C ; jamais en même temps que CF-E1b sur `index.ts` | — | D-CF-2 (par CF-C), D-CF-5, D-CF-8 = B | 2,2–3,2 | après CF-C |
-| CF-W | Sens par connexion : moteur des deux sens, **mises à jour de lignes reliées seulement**, **séquence de N écritures et journal `connector_remote_writes` (v10)**, **écriture sans perte, réponses classées, base gardée dans T0, compte au journal, règle d'équipe (v11)** (§2.21) ; sous-lots d'écriture par outil (REST : après CF-C ; CardDAV, avec `vcard-patch.ts` : après CF3) | CF1a, CF-T, CF-WK ; sous-lots : CF-C ou CF3 | CF-T ; CF-WK | D-CF-5 | 2,0–2,9 ; REST +0,3–0,5 par outil ; CardDAV +0,6–0,9 | moteur après CF-T et CF-WK (et après CF-S sur les fichiers communs) ; outils après CF-C ou CF3 |
-| CF-WK | Port de lecture des opérations locales en attente du point (K ; §2.21, « Équipe ») | — | — | aucune | 0,2–0,4 | après le choix de forme par K (moment A) ; fichiers de `sync/**` seulement |
-| CF-W2 | Création chez l'outil : identifiant lu, lien rangé dans la même transaction, intention au journal de CF-W, reprise sans doublon (§2.21) | CF-W ; sous-lots : CF-C | CF-W | D-CF-5 ; présence à la sortie : Q-CF-D | 0,8–1,2 | après CF-W, CF-C et la réponse à Q-CF-D |
-| CF5 | OAuth natif, écran de saisie de l'identifiant, port navigateur (COORD), migration `auth_state` | CF1a, CF-R (`types.ts`, `main.ts`) | — | D-CF-4 = B | 2,7–3,8 + 0,5 | après CF1a ; après CF-R sur `types.ts` et `main.ts` si CF-R est construite ; **au minimum de sortie** (D-CF-4 = B, option C non retenue) |
-| CF5b | XOAUTH2 messagerie | CF5, CF-E0 (`MailPanel.tsx`) | — | D-CF-4 = B | 0,6–1,1 | après CF5 |
-| CF6 | Microsoft 365 et Google : première ressource par fournisseur, fixée par CF-C ; ressources suivantes en sous-lots | CF5, CF-T, CF-C | CF-T | D-CF-4 = B, D-CF-12 | 1–2 par fournisseur + 0,3–0,6 par ressource | après CF-C et CF5 |
+| CF-W | Sens par connexion : moteur des deux sens, mises à jour de lignes reliées, séquence de N écritures et journal, écriture sans perte, réponses classées, base gardée dans T0, règle d'équipe ; **pointeurs bornés, `buildUpdateBody`, règle d'origine, issues de transport typées (v12)** (§2.21) ; sous-lots d'écriture par outil (REST : après CF-C ; CardDAV, avec `vcard-patch.ts` : après CF3) | CF1a, CF-T, CF-WK ; sous-lots : CF-C ou CF3 | CF-T ; CF-WK | D-CF-5 | 2,3–3,3 ; REST +0,3–0,5 par outil ; CardDAV +0,7–1,0 | moteur après CF-T, CF-WK et CF-S (fichiers communs) ; outils après CF-C ou CF3 |
+| CF-WK | Port de lecture des champs écrits par une opération non acceptée par le point (K ; §2.21, « Équipe »), **élargi en v12** | — | — | aucune | 0,4–0,7 | après le choix du mécanisme par K (§5, point 40) ; `sync/index.ts` après T1c de `sync-documents` si elle est lancée |
+| CF-W2 | Création chez l'outil : identifiant lu, lien rangé dans la même transaction, intention au journal de CF-W, reprise sans doublon (§2.21) | CF-W ; sous-lots : CF-C | CF-W | D-CF-5, **Q-CF-D (a)** | 0,8–1,2 | après CF-W et CF-C |
+| CF5 | OAuth natif, écran de saisie de l'identifiant, port navigateur (COORD), migration `auth_state` | CF1a, CF-R (`types.ts`, `main.ts`) | — | D-CF-4 = B, Q-CF-E | 2,7–3,8 + 0,5 | après CF1a ; après CF-R sur `types.ts` et `main.ts` si CF-R est construite |
+| CF5b | XOAUTH2 messagerie | CF5, CF-E0 (`MailPanel.tsx`, intégrée) | — | D-CF-4 = B, **Q-CF-E (a)** | 0,6–1,1 | après CF5 |
+| CF6 | Microsoft 365 et Google : première ressource par fournisseur, fixée par CF-C ; ressources suivantes en sous-lots | CF5, CF-T, CF-C | CF-T | D-CF-4 = B, D-CF-12, **Q-CF-E (a)** | 1–2 par fournisseur + 0,3–0,6 par ressource | après CF-C et CF5 |
 | CF7 | Git en lecture des références | CF1a, CF-T, CF-C | CF-T | D-CF-3 (par CF-C), D-CF-12 | 0,7–1 | après CF-C (facultative) |
-| CF8 | Écritures répliquées (tableur, agenda, messagerie **et T0 de CF-W**), références du point, poste ancien, dossier de récupération, **R-ECR-7a, R-ECR-7b et inventaire de T0n (v11)** | CF1a, CF-E1b ; T0n et T0r de `sync-documents` ; `realign-copie-chaque-cycle` **intégré** (`41a6bc9a`) | — | D-CF-6 = B | 3,4–5,4 | après CF1a, CF-E1b, T0n et T0r (choix techniques au moment A) |
-| CF-V | Passage à « vérifié » : recette Windows par connecteur, attribut de vérification, libellé, textes (§2.23) | une tranche de connecteur ; **réponse à Q-CF-B** ; recette Windows | — | D-CF-1 = A ; Q-CF-B à présenter | 0,6–1,0 + recette | **pas prête** (Q-CF-B) |
+| CF8 | Écritures répliquées (tableur, agenda, messagerie et T0 de CF-W), références du point, poste ancien, dossier de récupération, R-ECR-7a, R-ECR-7b et inventaire de T0n | CF1a, CF-E1b ; T0n et T0r de `sync-documents` | — | D-CF-6 = B | 3,4–5,4 | après CF1a, CF-E1b, T0n et T0r (choix techniques au moment A) |
+| CF-V | Passage à « vérifié » : exécution hébergée qualifiante par connecteur, recette humaine pour les connecteurs à fichier Office, attribut de vérification, libellé, textes (§2.23) | CF0 (fichiers) ; une exécution hébergée accordée | — | D-CF-1 = A, **Q-CF-B** | 0,6–1,0 + recette | après CF0 ; l'exécution attend l'accord du propriétaire pour une exécution facturable |
 | CF-XC | Connecteurs à code par les extensions exécutables | X4 validé (isolement Windows) | — | D-CF-10 | non estimée | **non prête** |
-| CF-E1c | Réglage facultatif « la colonne des références vient d'un autre outil » (§5, point 16) | CF-E1a | — | aucune | 0,3–0,5 | optionnelle [P] |
+| CF-E1c | Réglage facultatif « la colonne des références vient d'un autre outil » (§5, point 16) | CF-E1a (intégrée) | — | aucune | 0,3–0,5 | optionnelle [P], après la mesure du §5 point 16 |
 
 Unité : le lot CalDAV de la mission 4 (b) de M (`caldav.ts` 272 lignes, serveur simulé 172, essais 293, e2e partiel). Les tailles des
 tranches nouvelles (CF-T, CF-S, CF-D, CF-F, CF-IA, CF-W, CF-W2, CF3b, CF-V, CF-E1c) sont des estimations **[H]** ; aucune ne vient
-d'un prototype. CF-W passe de 1,6–2,4 à 1,8–2,6 en v10 (séquence de N écritures, journal, reprise, essais d'échec partiel). En v11 : CF-W 2,0–2,9 (écriture sans perte côté REST, réponses classées, base gardée, règle d'équipe) ; sous-lot CardDAV 0,6–0,9 (`vcard-patch.ts`) ; CF-WK 0,2–0,4 (nouvelle) ; CF8 3,4–5,4 (R-ECR-7, inventaire) ; CF-E1a 1,3–1,8 (R9, essai du lecteur partiel) ; CF-E0 0,7–1,1.
+d'un prototype. En v12 : CF1a 2,8–3,9 (`exchangeTyped`) ; CF-W 2,3–3,3 (pointeurs bornés, `buildUpdateBody`, règle d'origine, issues
+typées, essais d'équipe par état) ; sous-lot CardDAV 0,7–1,0 (essai différentiel du courriel) ; CF-WK 0,4–0,7 (tous les états non
+`applied`, par champ, opérations non captées) ; CF-X 1,8–2,9 (rejeu d'écriture).
 
 **CF-E1b et CF4** : aucune dépendance de fonction. Les deux touchent `connectors/index.ts` ; elles ne le modifient pas en même
-temps. CF-E1b, sans décision, est attendue la première ; si CF4 arrive avant, CF-E1b se rebase sur elle. CF-E1b n'est donc pas un
-préalable de CF4, ni du minimum des six familles.
+temps. CF-E1b est prête et attendue la première ; si CF4 arrive avant, CF-E1b se rebase sur elle.
 
 ### 3.2 Détail des premières tranches (sans décision du propriétaire)
 
-**CF-E1a — Rapprochement sûr et références uniques** (M ; K relit ; COORD pour le journal et le guide)
+**CF-E1a — Rapprochement sûr et références uniques** (M ; K relit ; COORD pour le journal et le guide) — **INTÉGRÉE le 2026-10-19
+(`dfbe8fc1`)** : fichiers et essais relus au §1.11 ; le journal des contrats est écrit (`4a291a08`) ; **le guide n'est pas écrit**
+(§5, point 14). Le détail ci-dessous est la conception de la tranche, gardé comme référence.
 
 - Fichiers :
   - `src/core/connectors/spreadsheet.ts` : R1 à R4 dans `planSheetSync` ; R3 b (`refMatchRow`) ; **R3 d
@@ -2268,7 +2510,9 @@ préalable de CF4, ni du minimum des six familles.
   ligne R3 d, redonnent le comportement actuel, sur choix, jamais par politique. Elle corrige aussi des défauts du mode
   individuel (S, D, R, E6, EU7, X7) : elle vient en premier.
 
-**CF-E0 — Affichage factuel : bandeau d'équipe et lignes signalées** (M ; COORD pour les documents)
+**CF-E0 — Affichage factuel : bandeau d'équipe et lignes signalées** (M ; COORD pour les documents) — **INTÉGRÉE le 2026-10-19
+(`ef745ae6`)** : fichiers et essais relus au §1.11 ; **l'écart à `ECARTS.md` et la réserve de la ligne UC-39 ne sont pas écrits**
+(§5, point 12). Le détail ci-dessous est la conception de la tranche, gardé comme référence.
 
 - Fichiers : `src/renderer/features/connectors/team-notice.ts` (nouveau, fonction pure) ; `TeamNotice.tsx` (nouveau ;
   lit `sync.node` et `callIfAllowed('sync.status')` ; reçoit le genre de la connexion pour la phrase du tableur) ;
@@ -2298,7 +2542,7 @@ préalable de CF4, ni du minimum des six familles.
   le libellé de `link` est dans `labels.ts`, les raisons de la politique dans `policy.ts`). Ses textes sont vrais avant
   et après CF-E1a et CF-E1b.
 
-**CF-E1b — Accès du compte à sa connexion après réalignement** (M ; K relit)
+**CF-E1b — Accès du compte à sa connexion après réalignement** (M ; K relit) — **PRÊTE (v12)**
 
 - Fichiers : `src/backend/modules/connectors/access.ts` (nouveau, crochet ; prototype `e1-connectors-access.ts`) ;
   `src/backend/modules/connectors/index.ts` (import et une ligne `resolveAccessTarget`) ;
@@ -2307,14 +2551,21 @@ préalable de CF4, ni du minimum des six familles.
   (R4 inversé).
 - Essai capable d'échouer [V] : Z au rôle « collab » est **rouge avec le prototype de la v4** (`e1c` : écrasement,
   historique « updated » × 2 par Bob) et vert avec CF-E1a v5, v6 et v7 (`e1d`, `e1d6`, `e1d7g`). H1 au rôle « collab »
-  est rouge sans CF-E1a (arbre `e1b` de la v4) et vert avec elle.
+  est rouge sans CF-E1a (arbre `e1b` de la v4) et vert avec elle. **À la tête `4a291a08`** (CF-E1a intégrée, sans CF-E1b) :
+  « compte limité au projet : analyse permise après réalignement » est rouge, puisque le témoin intégré affirme aujourd'hui le refus
+  (`connectors-equipe-constat.test.ts:214`, « seule une permission sur tout l'espace s'applique ») ; CF-E1b inverse cette attente.
 - Essais existants rejoués sans changement : `connectors-station.test.ts`, `connectors-portees.test.ts`,
   `tests/integration/access*.test.ts`, `documents-access.test.ts`, `tests/unit/access*.test.ts`.
 - Terminé : compte limité au projet : analyse permise après réalignement ; ligne orpheline « à revoir » ; **objet de
   Camille intact dans H1, Z, P6, Q7 et U7** (titre et historique) ; aucune recréation ; projet perdu : connexion, liens,
   trace, copies et historique absents ; historique commun inchangé (témoin MC88-M-3 vert) ; verify vert.
-- Dépendances : CF-E1a intégrée (garde) ; CF-E0 (témoin). Essais rejoués à `a0d77cd4`, après l'intégration de
-  `fuites-preparation-divergences` et de `realign-magasin-sauvegardes` ; à rejouer après `fuites-historique-listes` ; `realign-copie-chaque-cycle` est intégré (`41a6bc9a`), rejeu au moment A (§2.11).
+- Dépendances : CF-E1a et CF-E0 **intégrées** (garde et témoin). Essais rejoués à `a0d77cd4`, après l'intégration de
+  `fuites-preparation-divergences` et de `realign-magasin-sauvegardes` ; à rejouer à la tête courante, qui contient
+  `fuites-historique-listes` (`e7c7ed4d`), `realign-copie-chaque-cycle` (`41a6bc9a`), T1e (`sync/copies.ts`, `53108180`) et T6b
+  (`types.ts`, `d7bd07e2`) : rejeu de `acces-fuites-*.test.ts` et de `copies-titulaire.test.ts` en plus de la liste ci-dessus.
+  Crochet : `resolveAccessTarget` est à `types.ts:754` ; consulté par `resolveCallTarget` (`src/core/access/targets.ts:222`) via
+  `fromModule` (l. 240-246), qui contrôle `isProject` (l. 244) ; `projectOfEntity` est à `access/service.ts:442`. Précédents :
+  `meetings/index.ts:70`, `documents/index.ts:198`, `packs/index.ts:28`, `recordings/index.ts:119`.
 
 **CF0 — Contrats additifs, règle d'usage et pré-câblage** (M ; journal COORD)
 
@@ -2325,7 +2576,9 @@ préalable de CF4, ni du minimum des six familles.
     `spreadsheet.direction` et ignore `calendar.direction`) et `src/backend/modules/connectors/service.ts` (8 points
     d'appel ; `create` et `update` jugent les valeurs nouvelles ; motif précis à la création ; prototype :
     `garde4-service.diff`) ;
-  - `src/backend/modules/connectors/migrations.ts` (barrière de version, §2.19, si la coordination la retient) ;
+  - `src/backend/modules/connectors/migrations.ts` (barrière de version, §2.19 : **retenue [P] dans la tranche**, v12 ; si la
+    coordination l'écarte au moment A, la tranche perd ce fichier et l'essai de barrière, et la limite « protection par le format du
+    corps seulement » est écrite : la tranche reste prête) ;
   - `src/core/connectors/catalog.ts` et `src/core/connectors/catalog/<outil>.ts` (un fichier par outil : 5 existants
     et `carddav`, `ldap`, `microsoft-graph`, `google`, `jira`, `trello`, `gitlab`, `github`, `confluence`, `notion` ;
     ordre de `CONNECTOR_CATALOG` conservé ; les rangs combinés `github-gitlab` et `confluence-notion` restent affichés
@@ -2352,8 +2605,12 @@ préalable de CF4, ni du minimum des six familles.
     `ldap` avec CF3b, `feed` avec CF-F, `git` avec CF7). Chaque tranche **inverse son seul fichier** (création permise une fois
     l'entrée activable, refus tant qu'elle ne l'est pas) ; CF3, CF3b, CF-F et CF7, qui partent en parallèle (§3.5), ne partagent
     donc aucun fichier d'essai. Le fichier commun reste à CF0 → CF1a → CF-W.
-- Essais existants touchés : témoin « conçu » déplacé de `carddav` vers une entrée qui reste « conçue » à l'intégration (choix au moment A : `trello`, `notion` ou `google`, selon CF-C et CF6 ; `ldap` ne convient plus, CF3b la construit) dans
-  `tests/integration/connectors-webdav.test.ts:97`, `connectors-caldav.test.ts:73`, `tests/e2e/providers.spec.ts:55` ;
+- Essais existants touchés (v12 : plus de choix d'entrée au moment A) : les témoins « conçu » nommés `carddav`
+  (`tests/integration/connectors-webdav.test.ts:97`, `connectors-caldav.test.ts:73`, `tests/e2e/providers.spec.ts:55`) sont réécrits
+  **sans entrée nommée** : « toute entrée du catalogue dont `activatable` est faux a le libellé « conçu » (badge « Conçu ») et
+  n'est jamais proposée à la création ». Ils restent vrais quand CF3, CF3b, CF-F, CF6 ou CF4 rendent une entrée activable : aucune de
+  ces tranches ne touche plus ces trois fichiers. Les autres attentes de ces lignes (WebDAV, CalDAV « testé sur serveur simulé »,
+  `file-spreadsheet`) restent ; la mention R-21 de `carddav` (`providers.spec.ts:61` et `:67`, `providers-textes.test.ts:40`) reste ;
   `tests/unit/migrations-frozen.test.ts` (gel de la barrière, par l'intégrateur). Rejoués sans changement :
   `connectors-policy.test.ts:80-86`, `providers-textes.test.ts:33-41`, `access.test.ts`,
   **`connectors-calendar-import.test.ts`** (règle 2), e2e `connectors.spec.ts`, `connectors-webdav.spec.ts`,
@@ -2362,8 +2619,14 @@ préalable de CF4, ni du minimum des six familles.
   (H5).
 - Terminé : essais nouveaux verts ; verify vert ; page « Fournisseurs » identique pour les entrées actuelles, sauf la
   capacité « import (entrant) » de `file-calendar` ; journal des contrats écrit par COORD.
-- Dépendances : après CF-E1a sur `service.ts` et `contracts/api/connectors.ts` (ordre de fichier). `index.ts` n'est pas
-  touché (aucune méthode nouvelle).
+- Dépendances : CF-E1a **intégrée** (ordre de fichier sur `service.ts` et `contracts/api/connectors.ts` tenu). `index.ts` n'est pas
+  touché (aucune méthode nouvelle). Points d'appel de la règle d'usage dans `service.ts` à `4a291a08` : création (contrôle actuel
+  l. 743, CalDAV l. 659), modification, `testRemote`, `setPolicy`, analyse, application, exécution (§1.11 pour les lignes).
+- Essais capables d'échouer, à la tête : schémas de `connectors-contract.test.ts` (formes nouvelles refusées par le contrat
+  actuel, `REMOTE_KINDS = ['webdav', 'caldav']`, `contracts/api/connectors.ts:129`) ; « connexion `rest` rangée dans la base :
+  0 requête » (la version actuelle la lit comme du WebDAV et envoie `PROPFIND` puis `GET`, §2.2, annexe G3) ; barrière : un espace
+  qui porte la migration est refusé (`WORKSPACE_TOO_NEW`, `src/backend/db/migrations.ts:39-44`) par une version qui ne la connaît
+  pas, et la restauration aussi (`backup/archive.ts:678`).
 
 **CF1a — Moteur des sources entrantes réseau** (M)
 
@@ -2372,7 +2635,8 @@ préalable de CF4, ni du minimum des six familles.
   `src/backend/modules/connectors/service.ts` (aiguillage vers `sources/` ; voie entrante réseau ; relecture et
   empreinte canonique à l'application ; test par `GET` ; option de source de descripteurs) ;
   `src/backend/modules/connectors/usable.ts` (règle 1 lue dans `sources/index.ts` ; **règles 2 et 3, équivalence du sens** ; règle 6) ;
-  `descriptor-source.ts` (nouveau) ; `remote.ts` (export d'`exchange` avec `maxBytes` facultatif, racine `rest`) ;
+  `descriptor-source.ts` (nouveau) ; `remote.ts` (export d'`exchange` avec `maxBytes` facultatif, racine `rest` ; **v12 :
+  `exchangeTyped`, échec de transport typé sans texte, `send` réécrit en enveloppe, comportement de WebDAV et CalDAV inchangé**, §2.6) ;
   `sources/index.ts`, `sources/rest.ts` (nouveaux), `sources/carddav.ts`, `sources/git.ts`, `sources/ldap.ts`, `sources/feed.ts` (nouveaux, refus « non
   testé », derrière la règle d'usage ; **chacun exporte `capabilities = { implemented, writes }`**, `rest` : `implemented` vrai,
   `writes` faux ; les quatre autres : tout faux ; `sources/index.ts` les réunit une fois pour toutes, v10, §2.18 règle 1) ; `src/renderer/features/connectors/sources/RestSourceForm.tsx` (rempli, piloté
@@ -2422,7 +2686,7 @@ empreintes des sources entrantes nouvelles, marqueur `rekeyed` : conflit si les 
 trace des sources entrantes nouvelles : champ, sens, issue, empreinte ; lignes ignorées par identifiant distant ; base des liens en
 empreinte HMAC-SHA-256, clé au coffre, `link-key` ; réinitialisation) ; `index.ts` (gestionnaire de `rekeyLinks`) ;
 `access/catalog.ts` (précision : administration) ; `SyncHistory.tsx` (« valeur non conservée ») ; **`SyncPanel.tsx`** (écran de l'analyse,
-l. 259 : « dernier état : non conservé », et « source » au lieu de « fichier » pour une source entrante nouvelle ; action de
+l. 277 à `4a291a08` : « dernier état : non conservé », et « source » au lieu de « fichier » pour une source entrante nouvelle ; action de
 réinitialisation avec son texte ; v10 : fichier ajouté, mineur de la relecture v9). Aucune migration, aucune méthode de purge. Essais : annexe D inversée
 sur une source entrante ; base sans valeur en clair, comparaison à trois points inchangée (changement distant, changement local,
 retour à l'égalité, par empreintes) ; coffre verrouillé : refus ; clé absente : refus, puis réinitialisation → conflits sur les seuls
@@ -2432,7 +2696,10 @@ récupérable après perte de la clé. Ne tourne pas en même temps qu'une autre
 
 **CF-C — Choix des outils prioritaires** (D-CF-2, D-CF-3 [D] : « Livrer d'abord les connecteurs des outils les plus utilisés
 (choix laissé à la coordination, sur des données d'usage publiques) ») : tranche **documentaire** de la coordination, sans code.
-Livrable [P] : `docs/conception/CONNECTEURS_PRIORITES.md` et une ligne au registre des décisions, marquées **[C]** (choix réversible
+**État v12 : en cours** (arbre `wf_b964e04b-303-3` ; refusée au second tour le 2026-10-19 pour « attributions de sources
+inexactes », `REGISTRE…:465-468` ; le document dit n'avoir ouvert aucune page primaire, §1.9). Condition de reprise [P] : lire les
+pages primaires des sources citées depuis un environnement qui les atteint, ou retenir seulement des sources lisibles ; sinon
+la tranche reste en cours. Livrable [P] : `docs/conception/CONNECTEURS_PRIORITES.md` et une ligne au registre des décisions, marquées **[C]** (choix réversible
 de la coordination, pas du propriétaire). Contenu : pour chaque famille encore sans connecteur (Connaissance ; Développement et
 gestion de projet par API), les outils candidats (et, pour CF6, par fournisseur, la première ressource, le type d'objet de Project OS et la voie, API REST ou CalDAV), les **données d'usage publiques** consultées (source, date, lien) et l'outil
 retenu, plus l'outil du second sous-lot. Cette fiche ne fournit aucun chiffre d'usage. Critères de départage écrits d'avance [P] :
@@ -2464,8 +2731,10 @@ création de connexion et analyse sur serveur simulé, avec CF-T actif.
   `project-os/connector-profile` v1**).
 - M : `contracts/api/connectors.ts` (`importDescriptor`, `readDescriptor`, `setDescriptorEnabled` ; `installedDescriptors`,
   `testDescriptor` viennent de CF-S) ; `profile-replay.ts` (nouveau : transport simulé en mémoire injecté dans `exchange`, rejeu
-  de la lecture, de la pagination, de la correspondance et de l'empreinte contre le résultat attendu du profil) ; affichage de
-  l'origine et du résultat du rejeu (`ProvidersPage.tsx`).
+  de la lecture, de la pagination, de la correspondance et de l'empreinte contre le résultat attendu du profil ; **v12 : rejeu des
+  échanges d'écriture du profil par `buildUpdateBody`**, issue rangée par empreinte dans `connector_descriptors`, lue par la règle
+  d'origine de `usable.ts`, §2.12, §2.21) ; affichage de l'origine et du résultat du rejeu (`ProvidersPage.tsx`) ; à la sortie
+  (Q-CF-C [D]).
 - IDENTITE : `access/catalog.ts`.
 - Essais : `tests/unit/extensions-connector-source.test.ts`, `tests/integration/extensions-connector-source.test.ts` (installer,
   rejouer le profil, lister avec l'origine, essai de connexion, créer, analyser, désinstaller → refus à l'usage ; profil absent :
@@ -2500,7 +2769,8 @@ cadre des assistants (contrat commun des questions, genres de données, case d'a
 un outil ». Ne s'intègre pas avant les tranches T0, T3 et T4 de `assistants-projet-admin` [O : état de ces tranches à lire au
 moment A]. Essais : case décochée = aucun envoi ; données hors minimum jamais envoyées ; sortie invalide rejetée ; réponse et
 justification visibles de leur seul auteur, effaçables, présentes dans la sauvegarde ; mention fixe ; droit absent = tâche absente.
-Terminé : sans assistant, la création manuelle et la détection fonctionnent identiquement.
+Terminé : sans assistant, la création manuelle et la détection fonctionnent identiquement. À la sortie (Q-CF-C [D]), donc
+liée au cadre des assistants : son ordre suit l'intégration de T0, T3 et T4 de `assistants-projet-admin`.
 
 **CF1b — Premier descripteur** (D-CF-3 par CF-C ; D-CF-12 par CF-T) : `src/core/connectors/descriptors/<forge>-issues.ts` ;
 `catalog/<forge>.ts` (et l'autre moitié du rang combiné, `alsoFamilies: ['Gestion de projet']`) ; une ligne d'import dans
@@ -2521,14 +2791,15 @@ ni `sources/index.ts`, v10) ; `caldav.ts` (indicateur additif) ; `catalog/cardda
 `providers.spec.ts:61-66` gardés. Dépend de CF1a et CF-T ; en parallèle de CF-S, CF3b, CF1b et CF2 (fichiers disjoints, vérifiés au §3.5). Terminé :
 `carddav` `simulated`, e2e vert. L'écriture (deux sens) est un sous-lot de CF-W.
 
-**CF3b — LDAP** (D-CF-7 [D] ; §2.10) : `sources/ldap.ts` (`capabilities.implemented` vrai, `writes` faux, sans toucher `usable.ts`),
+**CF3b — LDAP** (D-CF-7 [D] ; **Q-CF-A [D] : lecture seule en v1** ; §2.10) : `sources/ldap.ts` (`capabilities.implemented` vrai, `writes` faux, sans toucher `usable.ts`),
 `sources/LdapForm.tsx` (remplis) ; `catalog/ldap.ts` ; `tests/integration/connectors-usage-guard-ldap.test.ts` (inversé, v11) ; `package.json` et `package-lock.json` si un client LDAP est adopté (§3.4) ; **évaluation du composant**
 (client LDAP : licence, maintenance, redistribution ; sinon client minimal borné) consignée avant adoption, comme la consigne du
 dépôt l'exige ; serveur LDAP simulé pour les essais (même évaluation) ; `tests/integration/connectors-ldap.test.ts` ;
 `tests/e2e/connectors-ldap.spec.ts`. Essais : liaison simple sur connexion non chiffrée refusée ; `ldaps` et StartTLS ; recherche
 paginée sur plus de 1 000 entrées ; identifiant stable (`entryUUID` ou `objectGUID`) ; entrée absente signalée, jamais supprimée ;
 budget et bornes ; mot de passe au coffre, masqué ; CF-T ; `GET`/`PUT` HTTP jamais émis. Terminé : `ldap` `simulated`, e2e vert.
-Hors tranche [O] : comptes et rôles créés depuis l'annuaire ; écriture dans l'annuaire (§5).
+Essai ajouté (v12) : `both` refusé pour `ldap`, 0 requête (`connectors-usage-guard-ldap.test.ts`). Hors tranche [O] : comptes et
+rôles créés depuis l'annuaire (§5). Écriture dans l'annuaire : exclue en v1 (Q-CF-A).
 
 **CF4 — Publication** (D-CF-2 par CF-C, D-CF-5, D-CF-8 = B [D]) : `contracts/api/connectors.ts` (`pages*`) ; `src/core/access/catalog.ts` ;
 `src/core/connectors/pages.ts` ; `src/backend/modules/connectors/pages-service.ts`, `<wiki>.ts` ; `migrations.ts` (ajout seul :
@@ -2543,61 +2814,88 @@ wiki `simulated`, migration figée, e2e vert. `index.ts` : jamais en même temps
 
 **CF-W — Sens par connexion, mises à jour de lignes reliées** (M ; IDENTITE pour les précisions ; D-CF-5 [D] ; §2.21) :
 
-- Fichiers (liste complète v10 ; mineur de la relecture v9) :
-  - `contracts/api/connectors.ts` : `spreadsheet.direction += 'both'` ; `RestSourceDescriptor.write` sans `create` ; méthode
-    `connectors.setDirection` ; détail additif `ConnectorSyncDetail.remote` (écritures prévues, faites, refusées, inconnues, non
-    envoyées) ;
+- Fichiers (liste complète, v12) :
+  - `contracts/api/connectors.ts` : `spreadsheet.direction += 'both'` ; `RestSourceDescriptor.write` sans `create` (forme de `update`
+    du §2.21, dont `merge` et `fields: { pointer, wholeList? }`) ; méthode `connectors.setDirection` ; détail additif
+    `ConnectorSyncDetail.remote` (écritures prévues, faites, refusées, inconnues, non envoyées) ;
   - **`src/backend/modules/connectors/index.ts`** : gestionnaire de `connectors.setDirection` (obligatoire : le type
     `Handlers<keyof ConnectorsApi & string>` est complet, `index.ts:43`, `types.ts:26-28`) ; `connector_remote_writes` ajoutée à
     `stationTables` (`index.ts:33-37`) ;
   - `src/core/connectors/spreadsheet.ts` : opérations d'écriture vers la source pour les lignes reliées dont le maître est
     « Project OS » ; aucune ligne `new_in_project` en `both` ;
-  - `usable.ts` : règles 2 et 3 du §2.18 (dont `capabilities.writes`) ;
-  - `service.ts` : `applySource` (séquence en six temps du §2.21), concurrence, journal (compte qui confirme), classement des
-    réponses, base des champs destinés à l'outil gardée dans T0, état de chaque enregistrement sur sa ligne (R9), règle d'équipe
-    par le port de CF-WK, trace en empreintes, reprise d'une application interrompue ;
-  - `src/core/connectors/descriptor.ts` : schéma de `write.update` (`PATCH`, ou `PUT` avec `semantics: 'partial'` et
-    `semanticsDoc`) ;
-  - `sources/rest.ts` : écriture de mise à jour (corps limité aux pointeurs à écrire) ;
+  - `usable.ts` : règles 2 et 3 du §2.18 (dont `capabilities.writes` et, v12, la **règle d'origine** : `fourni` ou rejeu d'écriture
+    réussi pour l'empreinte) ;
+  - `service.ts` : `applySource` (séquence en six temps du §2.21, écrits par `exchangeTyped`), concurrence, journal (compte qui
+    confirme), classement des issues (dont `non envoyé` et `inconnu` de transport, v12), base des champs destinés à l'outil gardée dans
+    T0, état de chaque enregistrement sur sa ligne (R9), règle d'équipe par champ par le port de CF-WK, trace en empreintes, reprise
+    d'une application interrompue ;
+  - `src/core/connectors/descriptor.ts` : schéma de `write.update` (`PATCH`, ou `PUT` avec `semantics: 'partial'`, `merge`,
+    `semanticsDoc` ; **bornes des pointeurs d'écriture**, v12) ;
+  - **`src/core/connectors/rest-body.ts`** (nouveau, v12) : `buildUpdateBody` ;
+  - `sources/rest.ts` : écriture de mise à jour (corps par `buildUpdateBody`) ;
   - `migrations.ts` : table `connector_remote_writes` et barrière ;
-  - écrans : `ConnectionAccess.tsx` (réglage du sens) ; **`SyncPanel.tsx`** (libellé « chez l'outil » des écritures prévues ; compte
-    rendu d'un succès partiel) ;
+  - écrans : `ConnectionAccess.tsx` (réglage du sens ; aperçu « remplace toute la liste chez l'outil » d'une colonne `wholeList`) ;
+    **`SyncPanel.tsx`** (libellé « chez l'outil » des écritures prévues ; compte rendu d'un succès partiel) ;
   - `access/catalog.ts` (précision de `connectors.setDirection` : administration) ;
-  - essais : `tests/integration/connectors-sens.test.ts` (serveur simulé qui enregistre chaque requête ; essais du §2.21, dont
-    « 412 sur l'enregistrement 2 de 3 ») ; `tests/integration/connectors-usage-guard.test.ts` (`both`, dont `carddav` refusé) ;
+  - essais : `tests/integration/connectors-sens.test.ts` (serveur simulé qui enregistre chaque requête ; essais du §2.21, dont « 412
+    sur l'enregistrement 2 de 3 », délai et coupure sans « rien n'a été modifié », équipe par état, champ tableau non relié conservé,
+    `both` refusé pour un descripteur sans écriture rejouée, **`both` refusé pour `carddav`**) ; `tests/unit/connectors-descriptor.test.ts`
+    (bornes des pointeurs ; fichier de CF1a, étendu) ; `tests/unit/connectors-rest-body.test.ts` (nouveau) ;
+    `tests/integration/connectors-usage-guard.test.ts` (`both` pour `rest`, comparaison exacte ; **plus aucun cas `carddav`**, v12) ;
     **`tests/integration/connectors-portees.test.ts:56`** (`replication` exact, table ajoutée) ; `tests/unit/migrations-frozen.test.ts`
     (empreinte de la migration, par l'intégrateur).
-- **Sous-lot CardDAV** : `src/core/connectors/vcard-patch.ts` (nouveau, `patchVCard`, §2.21 « Écriture sans perte ») ;
-  `sources/carddav.ts` (texte brut et `ETag` gardés à la relecture, écriture par `patchVCard`, `If-Match` avec l'`ETag` relu ;
-  `capabilities.writes` vrai ; liste des colonnes écrivables) ; `tests/unit/connectors-vcard-patch.test.ts` (nouveau) ; ajout aux
-  essais de `connectors-sens.test.ts` (`both` accepté pour `carddav` ; « propriétés non reliées de la carte conservées après
-  écriture » ; maître « Project OS » sur « Adresse » refusé). **Après CF3**, dans l'ordre `carddav.ts` du §3.4.
-- Sous-lots par outil REST, après CF-C : section `write.update` du descripteur et profil simulé d'écriture.
+- **Sous-lot CardDAV** : `src/core/connectors/vcard-patch.ts` (nouveau, `patchVCard`, §2.21 « Écriture sans perte », sélection du
+  courriel recopiée de `vcardContact`) ; `sources/carddav.ts` (texte brut et `ETag` gardés à la relecture, écriture par `patchVCard`,
+  `If-Match` avec l'`ETag` relu ; `capabilities.writes` vrai ; liste des colonnes écrivables) ;
+  `tests/unit/connectors-vcard-patch.test.ts` (nouveau ; cas du courriel préféré en seconde position, du courriel vide en première
+  position, des courriels tous vides, et essai différentiel contre `vcardContact`, v12) ; `tests/integration/connectors-sens.test.ts`
+  (**inverse le refus de `both` pour `carddav`** ; « propriétés non reliées de la carte conservées après écriture » ; maître « Project
+  OS » sur « Adresse » refusé). **Après CF3**, dans l'ordre `carddav.ts` du §3.4. Il ne touche ni `connectors-usage-guard.test.ts` ni
+  `connectors-usage-guard-carddav.test.ts` (v12 ; mineur 3 de la relecture v11).
+- Sous-lots par outil REST, après CF-C : section `write.update` du descripteur (origine `fourni`) et profil simulé d'écriture, dont
+  l'essai « champ tableau non relié conservé » pour chaque tableau de l'enregistrement de l'outil.
 - Terminé : essais du §2.21 verts ; une connexion `incoming` n'émet jamais autre chose que `GET` ; une connexion `both` à maîtres
   « la source » n'émet aucune écriture ; un objet Project OS absent de la source n'en produit aucune ; un 412 au milieu de N
-  écritures arrête l'envoi, la trace dit exactement ce qui est écrit, et l'analyse suivante ne renvoie rien d'office.
-- Essais existants rejoués (v11) : `tests/integration/acces-fuites-balayage-complet.test.ts`, `acces-fuites-charge-colonnes.test.ts`
-  (filtre de `connectors.apply` et `getSync` sur la trace nouvelle).
-- Dépendances du moteur : CF1a, CF-T, **CF-WK** (le moteur n'attend pas CF3). Fichiers communs avec CF-S (contrat, `index.ts`,
-  `migrations.ts`, `access/catalog.ts`, `connectors-portees.test.ts`, `migrations-frozen.test.ts`) : jamais en même temps qu'elle.
+  écritures arrête l'envoi, la trace dit exactement ce qui est écrit, et l'analyse suivante ne renvoie rien d'office ; aucun message
+  ne dit « rien n'a été modifié » après un envoi possible ; un descripteur sans écriture prouvée reste en lecture seule.
+- Essais existants rejoués : `tests/integration/acces-fuites-balayage-complet.test.ts`, `acces-fuites-charge-colonnes.test.ts`
+  (filtre de `connectors.apply` et `getSync` sur la trace nouvelle) ; essais de CF-E1a et de CF-E0 (intégrées) ; `connectors-webdav`
+  et `connectors-caldav` (`send` réécrit par CF1a, déjà rejoués alors).
+- Dépendances du moteur : CF1a (dont `exchangeTyped`), CF-T, **CF-WK** (le moteur n'attend pas CF3). Fichiers communs avec CF-S
+  (contrat, `index.ts`, `migrations.ts`, `access/catalog.ts`, `connectors-portees.test.ts`, `migrations-frozen.test.ts`) : jamais en
+  même temps qu'elle.
 
-**CF-WK — Port de lecture des opérations locales en attente du point** (K, COORD pendant la reprise ; v11 ; §2.21, « Équipe ») :
-une lecture seule qui rend, pour un projet et des identifiants d'objets, ceux qui ont une opération `open`, `pending` ou
-`interrupted` dans `sync_ops` (`sync/index.ts:44-62`). Forme choisie par K au moment A [O] : fonction interne exposée par le module
-`sync` (fichier nouveau `src/backend/modules/sync/pending-local.ts` et sa déclaration), ou port de `ModuleContext` (`types.ts`,
-COORD). Essais : objet modifié par une méthode captée, avant et après l'accord du point ; objet créé ; opération refusée ; poste
-individuel : rien. Ne modifie ni `sync/service.ts` ni le protocole. Préalable de CF-W pour la règle d'équipe.
+**CF-WK — Port de lecture des champs écrits par une opération non acceptée par le point** (K, COORD pendant la reprise ; v11, élargie
+en v12 ; §2.21, « Équipe ») : une lecture seule qui rend, pour un projet et des identifiants d'objets, **par objet, les champs écrits
+sur ce poste par une opération dont l'état n'est pas `applied`** (`sync_ops.state`, `sync/index.ts:56`) : `open`, `pending`,
+`interrupted`, `local` de toute raison (`not-registered`, `old-node`, `out-of-scope`, `too-large`, `multi-transaction`, `declared` et les
+autres raisons de capture), `refused` tant que le point n'a pas renvoyé depuis une valeur de ce champ ou qu'un réalignement n'a pas eu
+lieu. **Écritures non captées** [V] : une opération `declared` (toute méthode `connectors.*`, `connectors/index.ts:36`) est gardée au
+journal en `local` (`journal.ts:36`), mais ses paramètres désignent la connexion et `base_revs` reste vide (`journal.ts:46-53`) : le
+journal ne nomme pas les objets qu'elle a écrits. Le mécanisme qui les retrouve est **à choisir par K** [O, §5 point 40] (par exemple :
+ranger, pour une opération non captée, les objets et champs notifiés par la session pendant l'appel ; ou comparer les champs de
+l'objet à la dernière valeur reçue du point). Forme recommandée [P] : port déclaré sur `BackendModule` et fourni par le seul module
+`sync`, sur le précédent `stationCopies?: StationCopiesPorts` (`types.ts:479`, `:771`) ; fichiers : `src/backend/modules/types.ts`
+(COORD), `src/backend/modules/sync/index.ts` (déclaration), `src/backend/modules/sync/pending-local.ts` (nouveau), et, selon le
+mécanisme, une migration de `sync` ; `tests/integration/sync-ecritures-non-acceptees.test.ts` (nouveau). Essais (un par état et par
+raison, chacun rouge contre un port qui ne lit que `open`, `pending` et `interrupted`) : champ écrit par une méthode captée, avant et
+après l'accord du point ; objet créé ; `local` `not-registered`, `old-node`, `out-of-scope`, `too-large` ; `local` `declared` par une
+connexion de tableur du même poste (E3) ; `refused` avec conflit ouvert et sans conflit ; `interrupted` ; champ d'un autre objet ou
+autre champ du même objet : non rendu ; poste individuel : rien. Ne modifie ni `sync/service.ts` ni le protocole. Préalable de CF-W
+pour la règle d'équipe. **Pas prête** : mécanisme des écritures non captées à choisir par K ; `sync/index.ts` est aussi un fichier de
+T1c de `sync-documents` (une tranche à la fois, §3.4).
 
-**CF-W2 — Création chez l'outil** (M ; D-CF-5 [D] ; §2.21 ; **[P], après CF-W, le choix CF-C et la réponse à Q-CF-D**) :
-`write.create`, `write.idFrom`, `write.create.findBy` au schéma du descripteur ; décision `create_at_tool` au contrat et son libellé
-(`labels.ts`) ; **`spreadsheet.ts`** (en `both`, une ligne `new_in_project` par objet absent de la source, `allowed: ['skip',
-'create_at_tool']`, défaut `skip`) ; journal de CF-W (`connector_remote_writes`, genre `create`, états `prévu`, `fait`, `à vérifier`) ;
-`migrations.ts` (barrière seule, aucune table nouvelle : ni `index.ts` ni `connectors-portees.test.ts` ne changent) ;
-`migrations-frozen.test.ts` (intégrateur) ; `service.ts` (séquence en cinq temps, lien et trace dans une même transaction, plusieurs
-créations selon la séquence de CF-W) ; `sources/rest.ts` ; `sources/carddav.ts` pour CardDAV (après le sous-lot d'écriture) ;
-`SyncPanel.tsx` (choix par objet) ; essais du §2.21 (dont « création puis nouvelle analyse = relié, inchangé, aucun doublon » et
-« deuxième création sur trois refusée : la première reliée, la troisième non envoyée »). Ne s'intègre pas sans CF-W ; jamais par
-politique.
+**CF-W2 — Création chez l'outil** (M ; D-CF-5 [D] ; **Q-CF-D (a) [D] : à la sortie** ; §2.21 ; après CF-W et le choix CF-C ; non
+prototypée) : `write.create`, `write.idFrom`, `write.create.findBy` au schéma du descripteur (mêmes bornes de pointeurs que `update`) ;
+décision `create_at_tool` au contrat et son libellé (`labels.ts`) ; **`spreadsheet.ts`** (en `both`, une ligne `new_in_project` par
+objet absent de la source, `allowed: ['skip', 'create_at_tool']`, défaut `skip`) ; journal de CF-W (`connector_remote_writes`, genre
+`create`, états `prévu`, `fait`, `à vérifier`) ; `rest-body.ts` (corps de création) ; `migrations.ts` (barrière seule, aucune table
+nouvelle : ni `index.ts` ni `connectors-portees.test.ts` ne changent) ; `migrations-frozen.test.ts` (intégrateur) ; `service.ts`
+(séquence en cinq temps, lien et trace dans une même transaction, plusieurs créations selon la séquence de CF-W, écrits par
+`exchangeTyped`) ; `sources/rest.ts` ; `sources/carddav.ts` pour CardDAV (après le sous-lot d'écriture) ; `SyncPanel.tsx` (choix par
+objet) ; essais du §2.21 (dont « création puis nouvelle analyse = relié, inchangé, aucun doublon », « deuxième création sur trois
+refusée : la première reliée, la troisième non envoyée », « délai à l'envoi : aucun second `POST` tant que `findBy` n'a pas tranché »)
+dans `connectors-sens.test.ts`. Ne s'intègre pas sans CF-W ; jamais par politique.
 
 **CF5 — OAuth** (D-CF-4 = B [D]) : `src/core/providers/secret-binding.ts` (v2) ; `sources/rest.ts` et `oauth.ts` (nouveau, boucle
 locale, PKCE) ; `service.ts` (lecture du secret et rafraîchissement, état `auth_state`) ; `migrations.ts` (`auth_state`) ;
@@ -2609,10 +2907,11 @@ l'identifiant d'application de l'organisation** et guide par fournisseur) et `Re
 sans identifiant saisi : bouton absent, connexion « conçue » ; Windows hébergé ; `migrations-frozen.test.ts`. Terminé : connexion OAuth
 simulée de bout en bout, e2e vert.
 
-**CF5b — XOAUTH2** (D-CF-4 = B) : `mail-service.ts`, `mail-wire.ts` ; `contracts/api/connectors.ts` (`auth?` de `mailCreate`) ;
+**CF5b — XOAUTH2** (D-CF-4 = B ; **Q-CF-E (a) [D] : à la sortie**) : `mail-service.ts`, `mail-wire.ts` ; `contracts/api/connectors.ts` (`auth?` de `mailCreate`) ;
 `MailPanel.tsx` (choix du mode, après le bandeau de CF-E0) ; `connectors-mail.test.ts` étendu ; e2e `connectors-mail.spec.ts` rejoué.
 
-**CF6 — Microsoft 365, Google** (D-CF-4 = B, D-CF-12 [D]) : **après CF-C** (v9). Les entrées du catalogue couvrent des ressources
+**CF6 — Microsoft 365, Google** (D-CF-4 = B, D-CF-12 [D] ; **Q-CF-E (a) [D] : première ressource par fournisseur à la sortie**) :
+**après CF-C** (v9). Les entrées du catalogue couvrent des ressources
 hétérogènes (`catalog.ts:102-103` : agendas, messages, OneDrive, SharePoint et Planner pour Microsoft ; agendas et fichiers pour
 Google). Une entrée n'est donc pas une tranche : **CF-C fixe**, par fournisseur, la première ressource, le type d'objet de Project
 OS qui en résulte et la voie (API REST du fournisseur par descripteur, ou CalDAV si l'agenda existant le couvre déjà, `caldav.ts`).
@@ -2640,12 +2939,18 @@ arrive, la ligne devient un rapprochement ou est reliée) ; essais « point anci
 conservé au dossier de récupération ; bandeaux retirés ; essai d'inventaire de T0n vert avec `connectors.*` retiré de
 `uncapturedMethods` ; refus au point d'un T0 de CF-W après ses envois : aucune valeur de l'outil touchée, refus présenté (R-ECR-7b).
 
-**CF-V — Passage à « vérifié »** (COORD, M ; D-CF-1 = A [D] ; §2.23) : `catalog.ts` et `catalog/<id>.ts` (attribut `verification`) ;
-libellé de `ProvidersPage.tsx` ; `docs/exploitation/RECETTE_CONNECTEURS.md` (parcours à exécuter par connecteur sur l'application
-installée sous Windows, exécutions regroupées) ; `DELIVERY_PLAN.md:5`, `STATUS.md:86`, `FOURNISSEURS.md:104-105`, commentaire de
-`status.ts` (COORD) ; `tests/unit/connectors-policy.test.ts:84` inchangé. Terminé, par connecteur : essai sur serveur simulé vert
-dans l'application assemblée, exécution Windows consignée (date, exécution, tête), libellé qualifié affiché ; **jamais** « vérifié
-sur un compte réel ».
+**CF-V — Passage à « vérifié »** (COORD, M ; D-CF-1 = A [D] ; **Q-CF-B [D]** ; §2.23) : `catalog.ts` et `catalog/<id>.ts` (attribut
+`verification`) ; libellé de `ProvidersPage.tsx` ; `docs/exploitation/RECETTE_CONNECTEURS.md` (exécution hébergée qualifiante par
+connecteur, e2e joués sur l'application installée, exécutions regroupées ; recette humaine sur Windows 11 pour `file-spreadsheet` et
+`webdav` avec un classeur XLSX, et pour un connecteur de coédition) ; `DELIVERY_PLAN.md:5`, `STATUS.md:86`, `FOURNISSEURS.md:104-105`,
+commentaire de `status.ts` (COORD) ; `tests/unit/connectors-policy.test.ts:84` inchangé ; essai nouveau
+`tests/unit/connectors-verification.test.ts` (aucun libellé « vérifié » sans `verification` complète ; jamais « vérifié sur un compte
+réel » pour un connecteur ; un connecteur à fichier Office n'est « vérifié » qu'avec la recette humaine consignée en plus) ; rouge à la
+tête (aucun attribut, aucun libellé qualifié). Terminé, par connecteur : essai sur serveur simulé vert dans l'application installée
+sous Windows hébergé, exécution consignée (date, exécution, tête), recette humaine consignée pour un connecteur à fichier Office,
+libellé qualifié affiché ; **jamais** « vérifié sur un compte réel ». **Après CF0** (mêmes fichiers `catalog.ts`, `ProvidersPage.tsx`) ;
+l'exécution hébergée attend l'accord du propriétaire pour une exécution facturable (`OPEN_QUESTIONS.md:85`), qui n'est pas une
+question de cette fiche.
 
 **CF-XC — Connecteurs à code** (D-CF-10 [D]) : non prête. Conditions : isolement Windows X4 validé (`STATUS.md:85`) ; procédure de
 chevauchement au moment A (CH-86 est intégré) ;
@@ -2657,184 +2962,199 @@ absent), le comportement de CF-E1a vaut. Ne s'intègre pas avant la mesure du §
 
 ### 3.4 Fichiers chauds et ordre exact
 
-Table complétée en v10 (mineurs de la relecture v9 : `index.ts`, `connectors-portees.test.ts`, `usable.ts`, `catalog.ts`,
-`SyncPanel.tsx`, `spreadsheet.ts`, `sources/rest.ts` ; ajouts : `sources/index.ts`, `package.json`, `migrations-frozen.test.ts`,
-`connectors-sens.test.ts`, `ProvidersPage.tsx` partagé avec une autre fiche).
+Table complétée en v10, mise à jour en v12 : CF-E1a et CF-E0 sont **intégrées** (premières de leurs lignes) ; ajouts de la v12 :
+`rest-body.ts`, `connectors-rest-body.test.ts`, `connectors-descriptor.test.ts`, `sync/index.ts` et `types.ts` pour CF-WK
+(mineur 6 de la relecture v11), `connectors-verification.test.ts`, témoins « conçu » de CF0 ; `connectors-usage-guard.test.ts` ne porte
+plus de cas `carddav` (mineur 3).
 
 | Fichier | Tranches, dans l'ordre d'intégration |
 |---|---|
-| `src/core/connectors/spreadsheet.ts` | CF-E1a → CF1a → CF-T → CF-W → CF-W2 |
-| `src/core/connectors/policy.ts` | CF-E1a seulement |
-| `contracts/api/connectors.ts` | **CF-E1a → CF0** → puis une à la fois, dans l'ordre de la file commune (§3.5) : CF-T, CF-S, CF-W, CF-D, CF8, CF-X, CF5, CF5b ; après CF-C ou une réponse du propriétaire : CF4, CF-W2, CF-IA |
-| `src/renderer/features/connectors/labels.ts` | CF-E1a → CF-W2 (décision `create_at_tool`) ; ensuite seulement une tranche qui ajoute une décision |
-| `connectors/service.ts` | **CF-E1a → CF0** → CF1a → puis une à la fois : CF-T, CF-W, CF8, CF5, CF-W2 |
-| `connectors/usable.ts` | CF0 → CF1a → CF-W. CF3, CF3b, CF-F et CF7 **n'y touchent pas** : la règle 1 lit `sources/index.ts` (§2.18) |
+| `src/core/connectors/spreadsheet.ts` | CF-E1a (**intégrée**) → CF1a → CF-T → CF-W → CF-W2 |
+| `src/core/connectors/policy.ts` | CF-E1a (**intégrée**) ; aucune autre tranche |
+| `contracts/api/connectors.ts` | CF-E1a (**intégrée**) → **CF0** → puis une à la fois, dans l'ordre de la file commune (§3.5) : CF-T, CF-S, CF-W, CF-D, CF8, CF-X, CF5, CF5b ; après CF-C : CF4, CF-W2 ; après le cadre des assistants : CF-IA |
+| `src/renderer/features/connectors/labels.ts` | CF-E1a (**intégrée**) → CF-W2 (décision `create_at_tool`) ; ensuite seulement une tranche qui ajoute une décision |
+| `connectors/service.ts` | CF-E1a (**intégrée**) → **CF0** → CF1a → puis une à la fois : CF-T, CF-W, CF8, CF5, CF-W2 |
+| `connectors/usable.ts` | CF0 → CF1a → CF-W (règle d'origine, v12). CF3, CF3b, CF-F et CF7 **n'y touchent pas** : la règle 1 lit `sources/index.ts` (§2.18) |
 | `connectors/sources/index.ts` | CF1a seulement (réunit les cinq modules de source et leurs `capabilities`) |
 | `connectors/descriptor-source.ts` | CF1a → CF-S |
-| `connectors/descriptors-store.ts` | CF-S seulement ; CF-X, CF-D, CF-IA l'emploient |
-| `connectors/index.ts` | CF-E1b et CF4 jamais en même temps (CF-E1b attendue la première) → puis une à la fois : CF-T, CF-S, **CF-W** (gestionnaire `setDirection`, `stationTables`), CF-D, CF8, CF-X, CF5. CF-W2 n'y touche pas (aucune table, aucune méthode nouvelle) |
-| `connectors/remote.ts` | CF1a → CF-R → CF-X (paramètre facultatif de transport simulé injecté dans `exchange`, sans dépendre du port `httpFetch` de CF-R) |
-| `connectors/sources/rest.ts` | CF1a → puis une à la fois, dans l'ordre d'arrivée : CF-W, CF5, CF-W2. **CF5 n'attend ni CF-C ni CF-W2** (mineur de la relecture v9) |
+| `connectors/descriptors-store.ts` | CF-S → CF-X (issue du rejeu d'écriture par empreinte, v12) ; CF-D, CF-IA l'emploient |
+| `connectors/index.ts` | **CF-E1b** (prête) et CF4 jamais en même temps (CF-E1b attendue la première) → puis une à la fois : CF-T, CF-S, **CF-W** (gestionnaire `setDirection`, `stationTables`), CF-D, CF8, CF-X, CF5. CF-W2 n'y touche pas (aucune table, aucune méthode nouvelle). CF0 n'y touche pas |
+| `connectors/access.ts` (nouveau) | CF-E1b seulement |
+| `connectors/remote.ts` | CF1a (`exchange`, `exchangeTyped`, v12) → CF-R → CF-X (paramètre facultatif de transport simulé injecté dans `exchange`, sans dépendre du port `httpFetch` de CF-R) |
+| `connectors/sources/rest.ts` | CF1a → puis une à la fois, dans l'ordre d'arrivée : CF-W, CF5, CF-W2. CF5 n'attend ni CF-C ni CF-W2 |
 | `connectors/sources/carddav.ts` | CF1a (refus « non testé ») → **CF3** (lecture, `ETag`, `implemented`) → sous-lot d'écriture CardDAV de CF-W (`writes`) → CF-W2 |
-| `connectors/sources/ldap.ts`, `sources/feed.ts`, `sources/git.ts` | CF1a → CF3b ; CF1a → CF-F ; CF1a → CF7 (un fichier par tranche) |
+| `connectors/sources/ldap.ts`, `sources/feed.ts`, `sources/git.ts` | CF1a → CF3b ; CF1a → CF-F ; CF1a → CF7 (un fichier par tranche ; `ldap` garde `writes` faux, Q-CF-A) |
 | `connectors/mail-service.ts` | une à la fois : CF8, CF5b |
 | `connectors/migrations.ts` | CF0 (barrière) → puis une à la fois : CF-S, CF-W (`connector_remote_writes`, barrière), CF8, CF5, CF4, CF-W2 (barrière) ; numéros à l'intégration |
 | `tests/unit/migrations-frozen.test.ts` | l'intégrateur, une entrée par migration, dans l'ordre de `migrations.ts` |
-| `access/catalog.ts` | une à la fois : CF-T, CF-S, CF-W, CF-D, CF8, CF-X, CF5, CF4 |
-| `src/backend/modules/types.ts` | CF-R → CF5 |
+| `access/catalog.ts` | une à la fois : CF-T, CF-S, CF-W, CF-D, CF8, CF-X, CF5, CF4 ; **T1c de `sync-documents`** y ajoute, selon cette fiche (révision du 2026-10-19), les méthodes `sync.recovery*` : une tranche à la fois entre les deux fiches |
+| `src/backend/modules/types.ts` | T6b (`writeForms`, **intégrée**, `d7bd07e2`) → une à la fois : CF-R, CF5, **CF-WK** si K retient le port sur `BackendModule` (v12) |
 | `src/main/main.ts`, `src/backend/app/backend-app.ts` | CF-R → CF5 |
-| `src/core/connectors/catalog.ts` | CF0 → puis une à la fois, seulement pour un outil sans fichier créé en CF0 : **CF-F** (`feed`, v10), CF1b, CF2, CF4, CF7 (`git`) → CF-V |
+| `src/core/connectors/catalog.ts` | **CF0** (rangement par outil) → CF-V (attribut `verification`) ; puis une à la fois, seulement pour un outil sans fichier créé en CF0 : CF-F (`feed`), CF1b, CF2, CF4, CF7 (`git`) |
 | `package.json`, `package-lock.json` | une à la fois : CF3b (client LDAP, serveur LDAP simulé), CF-F (seulement si un composant XML est retenu) ; fichiers communs à tout le dépôt : examen de chevauchement au lancement |
-| `tests/unit/connectors-policy.test.ts` | CF-E1a → CF-V (inchangé par CF-V) |
+| `tests/unit/connectors-policy.test.ts` | CF-E1a (**intégrée**) ; inchangé ensuite (CF-V le rejoue) |
+| `tests/unit/connectors-verification.test.ts` (nouveau, v12) | CF-V seulement |
+| `tests/integration/connectors-webdav.test.ts:97`, `connectors-caldav.test.ts:73`, `tests/e2e/providers.spec.ts:55` (témoins « conçu ») | **CF0** (réécrits sans entrée nommée, v12) ; aucune autre tranche (CF1a et CF-R rejouent `connectors-webdav` et `connectors-caldav` sans les modifier) |
 | `tests/integration/connectors-portees.test.ts` | une à la fois : CF-S, **CF-W** (`connector_remote_writes`), CF8, CF-X, CF4 |
-| `tests/integration/connectors-equipe-constat.test.ts` | CF-E0 → CF-E1b → CF8 |
-| `tests/unit/connectors-lien-orphelin.test.ts`, `tests/integration/connectors-lien-orphelin.test.ts` | CF-E1a → (CF1a pour les cas de source ; CF8 si ses attentes changent) |
-| `tests/integration/connectors-references-uniques.test.ts`, `tests/e2e/connectors-rapprochement.spec.ts` | CF-E1a seulement (X7m, U7b compris) |
-| `tests/e2e/connectors-lignes-signalees.spec.ts`, `tests/unit-web/connectors-lignes-signalees.test.ts` | CF-E0 (création) ; rejoués par CF-E1a si elle s'intègre après ; CF8 garde la synthèse |
-| `tests/integration/connectors-usage-guard.test.ts` | CF0 → CF1a → CF-W (genres `rest`, entrant, `both` ; v11 : plus aucun cas `carddav`, `ldap`, `feed`, `git`) |
-| `tests/integration/connectors-usage-guard-{carddav,ldap,feed,git}.test.ts` (v11) | CF0 (création, refus) → respectivement CF3, CF3b, CF-F, CF7 (inversion), un fichier par tranche |
-| `tests/integration/connectors-lecteur-partiel.test.ts` (v11) | CF-E1a ; rejoué par CF-E0 et CF-W |
-| `src/core/connectors/descriptor.ts` | CF1a → CF-W (`write.update`, `semantics`) → CF-X (gel du format v1) → CF5 (`oauth2` accepté) → CF-W2 (`write.create` accepté ; additif : une version sans CF-W2 refuse ce champ), une à la fois |
-| `src/core/connectors/vcard-patch.ts`, `tests/unit/connectors-vcard-patch.test.ts` (v11) | sous-lot d'écriture CardDAV de CF-W seulement |
+| `tests/integration/connectors-equipe-constat.test.ts` | CF-E0 (**intégrée**) → **CF-E1b** (R4 inversé) → CF8 |
+| `tests/integration/connectors-acces-realignement.test.ts` (nouveau) | CF-E1b seulement |
+| `tests/unit/connectors-lien-orphelin.test.ts`, `tests/integration/connectors-lien-orphelin.test.ts` (dont U7b, l. 313) | CF-E1a (**intégrée**) → (CF1a pour les cas de source ; CF8 si ses attentes changent) |
+| `tests/integration/connectors-references-uniques.test.ts` (X7m), `tests/e2e/connectors-rapprochement.spec.ts` | CF-E1a (**intégrée**) ; aucune autre tranche (U7b n'y est pas : mineur 6 de la relecture v11) |
+| `tests/e2e/connectors-lignes-signalees.spec.ts`, `tests/unit-web/connectors-lignes-signalees.test.ts` | CF-E0 (**intégrée**) ; CF8 garde la synthèse |
+| `tests/integration/connectors-usage-guard.test.ts` | CF0 → CF1a → CF-W (genres `rest`, entrant, `both` pour `rest` ; aucun cas `carddav`, `ldap`, `feed`, `git`) |
+| `tests/integration/connectors-usage-guard-{carddav,ldap,feed,git}.test.ts` | CF0 (création, refus) → respectivement CF3, CF3b (inversion de la création ; `both` reste refusé, Q-CF-A), CF-F, CF7 (inversion), un fichier par tranche |
+| `tests/integration/connectors-lecteur-partiel.test.ts` | CF-E1a (**intégrée**) ; rejoué par CF-W |
+| `src/core/connectors/descriptor.ts`, `tests/unit/connectors-descriptor.test.ts` | CF1a → CF-W (`write.update`, `semantics`, `merge`, bornes des pointeurs, v12) → CF-X (gel du format v1 ; profil d'écriture) → CF5 (`oauth2` accepté) → CF-W2 (`write.create` accepté ; additif : une version sans CF-W2 refuse ce champ), une à la fois |
+| `src/core/connectors/rest-body.ts`, `tests/unit/connectors-rest-body.test.ts` (v12) | CF-W → CF-W2 (corps de création) |
+| `src/core/connectors/vcard-patch.ts`, `tests/unit/connectors-vcard-patch.test.ts` | sous-lot d'écriture CardDAV de CF-W seulement |
 | `tests/integration/assert-writable-inventory.ts` (fiche `sync-documents`) | T0n → T3 → T8 (`sync-documents`) → CF8 (relevés de `connectors/`), une à la fois |
-| `tests/integration/connectors-sens.test.ts` | CF-W → sous-lot d'écriture CardDAV → sous-lots REST → CF-W2 |
-| `SyncPanel.tsx` | CF-E0 → puis une à la fois : **CF-T** (l. 259), CF-W, CF8, CF-W2 |
-| `ConnectionAccess.tsx` | CF-E0 → CF-W (écran du sens) → CF8 |
-| `MailPanel.tsx` | CF-E0 → puis une à la fois : CF8, CF5b |
+| `tests/integration/connectors-sens.test.ts` | CF-W (dont le refus de `both` pour `carddav`) → sous-lot d'écriture CardDAV (inverse ce refus) → sous-lots REST → CF-W2 |
+| `SyncPanel.tsx` | CF-E0 (**intégrée**) → puis une à la fois : **CF-T** (l. 277), CF-W, CF8, CF-W2 |
+| `ConnectionAccess.tsx` | CF-E0 (**intégrée**) → CF-W (écran du sens) → CF8 |
+| `MailPanel.tsx` | CF-E0 (**intégrée**) → puis une à la fois : CF8, CF5b |
+| `TeamNotice.tsx`, `team-notice.ts`, `pending-rows.ts` | CF-E0 (**intégrée**) → CF8 (bandeaux rendus faux retirés) |
 | `SyncHistory.tsx` | CF-T seulement |
-| `ConnectorsPage.tsx`, `ConnectionForm.tsx` | CF0 seulement (CF-W : écran du sens dans `ConnectionAccess.tsx`) |
-| `ProvidersPage.tsx` | CF0 → CF-S → CF-D → CF-X → CF-V ; **partagé avec la fiche `assistants-projet-admin` (T3, T4, T7, T15, selon sa relecture)** : une tranche à la fois entre les deux fiches |
+| `ConnectorsPage.tsx`, `ConnectionForm.tsx`, `sources/*Form.tsx` (vides), `panels/PagesPanel.tsx` (vide), `connector-families.ts` | **CF0** (création) ; puis chaque formulaire par sa tranche (CF1a, CF3, CF3b, CF-F, CF7, CF4) |
+| `ProvidersPage.tsx` | **CF0** → CF-V → CF-S → CF-D → CF-X ; **partagé avec la fiche `assistants-projet-admin` (T4, T7, T15 ; son point AC-13)** : une tranche à la fois entre les deux fiches |
 | `caldav.ts` | CF3 seulement |
 | `sources/RestSourceForm.tsx` | CF0 (vide) → CF1a → CF5 |
-| `docs/CONTRACTS.md` (journal, COORD) | une écriture par tranche de contrat, dans l'ordre de la ligne `contracts/api/connectors.ts` |
-| `docs/guide/12-connecteurs-assistants.md` (COORD) | CF-E1a (deux phrases, plus la limite des méthodes différentes) → tranches suivantes |
-| `docs/STATUS.md`, `docs/coordination/ECARTS.md`, registre (COORD) | écrits par la coordination à l'intégration de chaque tranche, une ligne à la fois (§3.5, règle des documents) |
-| `sync/**`, `src/core/sync/protocol.ts` | `sync-finance-portefeuille` (`5b755ca9`), `realign-magasin-sauvegardes` (`90850a5c`) et `realign-copie-chaque-cycle` (`41a6bc9a`) **intégrés** → CF-WK (fichier nouveau de `sync/`, v11) → CF8 ; tranches de `sync-documents` sur `sync/**` : une à la fois, ordre fixé par la coordination |
+| `docs/CONTRACTS.md` (journal, COORD) | une écriture par tranche de contrat, dans l'ordre de la ligne `contracts/api/connectors.ts` (CF-E1a : écrit par `4a291a08`) |
+| `docs/guide/12-connecteurs-assistants.md` (COORD) | phrases de CF-E1a (**non écrites**, §5 point 14) → tranches suivantes |
+| `docs/STATUS.md`, `docs/coordination/ECARTS.md`, registre (COORD) | écrits par la coordination à l'intégration de chaque tranche, une ligne à la fois (§3.5, règle des documents) ; l'écart et la réserve de CF-E0 restent à écrire (§5, point 12) |
+| `src/backend/modules/sync/index.ts` | **T1c de `sync-documents`** (prête selon cette fiche, révision du 2026-10-19 ; si elle est lancée) → CF-WK (déclaration du port, v12) → CF8 (option (i)) ; une tranche à la fois |
+| autres fichiers de `sync/**`, `src/core/sync/protocol.ts` | `sync-finance-portefeuille` (`5b755ca9`), `realign-magasin-sauvegardes` (`90850a5c`), `realign-copie-chaque-cycle` (`41a6bc9a`) et T1e (`sync/copies.ts`, `53108180`) **intégrés** → CF-WK (`sync/pending-local.ts`, nouveau ; migration de `sync` selon le mécanisme) → CF8 ; tranches de `sync-documents` sur `sync/**` : une à la fois, ordre fixé par la coordination |
 | `DELIVERY_PLAN.md`, `STATUS.md`, `FOURNISSEURS.md`, `status.ts` (commentaire) | CF-V (COORD) |
 
-Aucune tranche intégrable seule ne rouvre un défaut : CF-E1a est la première et n'en rouvre aucun (preuve v7 : `e1a7g`, tête plus
-CF-E1a seule ; les ajouts des v8 et v10 sont à prouver rouge puis vert) ; CF-E0 n'écrit rien ; CF-E1b est gardée par CF-E1a ; CF0 et
-CF1a portent leur règle d'usage dans la même tranche ; CF-T précède toute source entrante activable (D-CF-12) ; CF-W ne s'intègre pas
-sans la comparaison exacte du sens de CF1a, refuse `both` pour `carddav` jusqu'au sous-lot CardDAV, n'écrit chez l'outil que par
-`PATCH`, `PUT` partiel documenté ou lecture-modification-écriture (v11), et attend CF-WK. `fuites-historique-listes`
-(`access/service.ts`), intégré par `e7c7ed4d`, ne touche aucun fichier de cette fiche ; ses essais `acces-fuites-*` sont rejoués par
-CF-E1a, CF-E0, CF-E1b et CF-W (§1.9, §3.2, §3.3).
+Aucune tranche intégrable seule ne rouvre un défaut : CF-E1a et CF-E0 sont intégrées (relectures approuvées, §1.11) ; CF-E1b est gardée
+par CF-E1a ; CF0 et CF1a portent leur règle d'usage dans la même tranche ; CF-T précède toute source entrante activable (D-CF-12) ;
+CF-W ne s'intègre pas sans la comparaison exacte du sens de CF1a ni sans `exchangeTyped`, refuse `both` pour `carddav` jusqu'au sous-lot
+CardDAV, n'écrit chez l'outil que par `PATCH`, `PUT` partiel documenté ou lecture-modification-écriture, avec des pointeurs bornés et
+seulement pour un descripteur fourni ou rejoué en écriture (v12), et attend CF-WK. `fuites-historique-listes` (`access/service.ts`),
+intégré par `e7c7ed4d`, ne touche aucun fichier de cette fiche ; ses essais `acces-fuites-*` sont rejoués par CF-E1b et CF-W.
 
 ### 3.5 Tranches prêtes, puis vagues dans l'ordre
 
-**Critère** (consigne de la révision) : une tranche est **prête** si aucune décision ouverte ne la touche, si ses fichiers sont
-disjoints de toute autre tranche prête et de tout chantier en cours, si elle est intégrable seule sans rouvrir un défaut, et si ses
+**Critère** (consigne de la révision) : une tranche est **prête** si aucune question ouverte ne la touche, si ses fichiers sont
+disjoints de toute autre tranche prête et de tout code en cours, si elle est intégrable seule sans rouvrir un défaut, et si ses
 essais peuvent échouer. Tailles en unités, **[H]**.
 
-**Règle des documents de la coordination** [P] : `docs/STATUS.md`, `docs/coordination/ECARTS.md`, `docs/CONTRACTS.md`, le guide et
-les registres sont écrits par la coordination à l'intégration, une tranche à la fois. Ils ne sont pas attribués aux tranches et ne
-comptent pas dans la disjonction. Les tranches livrent le texte proposé.
+**Règle des documents de la coordination** [P] : `docs/STATUS.md`, `docs/coordination/ECARTS.md`, `docs/CONTRACTS.md`, le guide, les
+registres et l'entrée de `tests/unit/migrations-frozen.test.ts` (empreinte d'une migration, ajoutée par l'intégrateur, §3.4) sont
+écrits par la coordination à l'intégration, une tranche à la fois. Ils ne sont pas attribués aux tranches et ne comptent pas dans la
+disjonction. Les tranches livrent le texte proposé.
 
-**Prêtes aujourd'hui : CF-E1a, CF-E0 et CF-C** [V par lecture des fichiers attribués, tête `e7c7ed4d`]
+**Intégrées depuis la v11** : CF-E1a (`dfbe8fc1`), CF-E0 (`ef745ae6`) (§1.11). **En cours** : CF-C (documentaire, arbre
+`wf_b964e04b-303-3`, à reprendre ; §1.9, §3.3) — elle n'est pas dans la liste ci-dessous parce qu'elle est déjà lancée.
 
-| Tranche | Fichiers attribués (code et essais) | Décision ouverte ? | Intégrable seule | Essais capables d'échouer | Taille |
-|---|---|---|---|---|---|
-| CF-E1a | `spreadsheet.ts`, `connectors/service.ts`, `policy.ts`, `contracts/api/connectors.ts`, `labels.ts` ; `tests/unit/connectors-lien-orphelin.test.ts`, `tests/unit/connectors-policy.test.ts`, `tests/integration/connectors-lien-orphelin.test.ts`, `tests/integration/connectors-references-uniques.test.ts`, `tests/integration/connectors-lecteur-partiel.test.ts` (v11), `tests/e2e/connectors-rapprochement.spec.ts` | aucune : Q-CF-A à Q-CF-E ne la touchent pas | oui (preuve v7 `e1a7g` ; ajouts v8, v10 et v11 à prouver) | oui : U7, EU7, X7, Q7, F7, R5n7, X7m 3 et 4, I4 à I8, Pol7 à Pol9 rouges à la tête ; U7b rouge avec la v7 ; lecteur partiel rouge avec les messages de la v10 et les variantes de R3 d de la v7 | 1,3–1,8 |
-| CF-E0 | `team-notice.ts`, `TeamNotice.tsx`, `pending-rows.ts` (nouveaux), `SyncPanel.tsx`, `ConnectionAccess.tsx`, `MailPanel.tsx` ; `tests/unit-web/connectors-equipe-bandeau.test.ts`, `tests/unit-web/connectors-lignes-signalees.test.ts`, `tests/e2e/connectors-equipe-bandeau.spec.ts`, `tests/e2e/connectors-lignes-signalees.spec.ts`, `tests/integration/connectors-equipe-constat.test.ts` | aucune | oui (n'écrit rien) | oui : textes actuels rouges ; e2e du bandeau rouge avec `sync.status` seul ; attente robuste à R2 a ; cas « raison qui cite une ligne absente des lignes rendues » rouge contre une lecture du texte des raisons (v11) | 0,7–1,1 |
-| CF-C | `docs/conception/CONNECTEURS_PRIORITES.md` (nouveau, documentaire) | aucune (D-CF-2, D-CF-3 délèguent le choix) | oui (aucun code) | pas d'essai exécutable : **vérification contradictoire** qui peut échouer (chaque outil retenu a une source publique datée et liée ; chaque critère de départage est appliqué par écrit ; un relecteur refuse le document si une source manque ou ne dit pas ce qui est cité) | 0,3–0,5 |
+**Prêtes aujourd'hui, dans l'ordre recommandé : 1. CF0, 2. CF-E1b** [V par lecture des fichiers attribués, tête `4a291a08`]. Elles
+peuvent partir ensemble (fichiers disjoints) ; l'ordre ne vaut que si la coordination n'en lance qu'une : CF0 ouvre la file commune
+(CF1a, puis toute la suite), CF-E1b ferme le dernier écart d'accès de D-CF-6 « d'ici là ».
 
-Disjonction vérifiée :
-- **entre elles** : aucun fichier commun aux trois listes ;
-- **chantiers en cours** : aucun à `e7c7ed4d` (§1.9). `fuites-historique-listes` est intégré ; ses fichiers (`access/service.ts`,
-  `acces-fuites-*.test.ts`) ne sont dans aucune liste ci-dessus ; ses essais sont **rejoués** par CF-E1a et CF-E0 (§3.2) ; la règle
-  R9 (§2.11) rend leurs messages compatibles avec son filtre. Arbres résiduels `wf_a5baaab1-a48-1` et `-3` : ce chantier intégré ;
-- **tranches prêtes des autres fiches** (`sync-documents`, `uc08-visibilite`, `assistants-projet-admin`, versions de `patches18`) :
-  recherche des fichiers ci-dessus dans les trois fiches ; aucune n'en modifie un (`uc08-visibilite` cite `MailPanel.tsx:33` comme
-  appelant de `projects.list`, sans le modifier ; `sync-documents` les cite dans sa propre vérification de disjonction, l. 2805-2820)
-  [V, `grep`] ;
-- **couplage d'essais** traité : la seconde des deux, CF-E1a ou CF-E0, rejoue les e2e de l'autre (§3.2).
+| Ordre | Tranche | Fichiers attribués (code et essais) | Question ouverte ? | Intégrable seule | Essais capables d'échouer | Taille |
+|---|---|---|---|---|---|---|
+| 1 | **CF0** | `src/core/contracts/api/connectors.ts` ; `src/backend/modules/connectors/usable.ts` (nouveau), `connectors/service.ts`, `connectors/migrations.ts` (barrière) ; `src/core/connectors/catalog.ts` et `src/core/connectors/catalog/<outil>.ts` (nouveaux) ; `src/renderer/features/connectors/ConnectionForm.tsx`, `ConnectorsPage.tsx`, `sources/registry.ts`, `sources/{RestSourceForm,CarddavForm,GitForm,LdapForm,FeedForm}.tsx`, `panels/PagesPanel.tsx` (nouveaux, vides) ; `src/renderer/features/providers/connector-families.ts` (nouveau), `ProvidersPage.tsx` ; essais `tests/unit/connectors-contract.test.ts`, `tests/unit/providers-familles.test.ts`, `tests/integration/connectors-usage-guard.test.ts`, `connectors-usage-guard-{carddav,ldap,feed,git}.test.ts` (nouveaux) ; témoins réécrits `tests/integration/connectors-webdav.test.ts`, `connectors-caldav.test.ts`, `tests/e2e/providers.spec.ts` | **aucune** : décisions du propriétaire prises ; barrière retenue [P] (si la coordination l'écarte, la tranche perd un fichier et reste prête, §3.2) ; choix du témoin « conçu » supprimé (témoins sans entrée nommée, v12) | oui : contrats additifs refusés à l'usage par la règle d'usage de la même tranche ; aucune entrée nouvelle activable ; CF-E1a déjà intégrée (ordre de fichier) | oui : schémas nouveaux rouges contre le contrat actuel (`contracts/api/connectors.ts:129`) ; « connexion `rest` rangée : 0 requête » rouge à la tête (lue comme du WebDAV, `PROPFIND` puis `GET`, annexe G3) ; barrière rouge sans la migration ; témoins nouveaux rouges si une entrée non activable perd le libellé « conçu » | 0,9–1,3 |
+| 2 | **CF-E1b** | `src/backend/modules/connectors/access.ts` (nouveau), `connectors/index.ts` (une ligne `resolveAccessTarget`) ; essais `tests/integration/connectors-acces-realignement.test.ts` (nouveau), `tests/integration/connectors-equipe-constat.test.ts` (R4 inversé) | **aucune** | oui : gardée par CF-E1a, intégrée ; le crochet n'est consulté que si l'historique ne donne pas le projet, un projet absent reste refusé (`targets.ts:240-246`) | oui : « analyse permise après réalignement » rouge à la tête (le témoin intégré affirme le refus, `connectors-equipe-constat.test.ts:214`) ; Z « collab » rouge contre le prototype v4 (`e1c`) | 0,2–0,4 |
+
+Disjonction vérifiée [V, `git worktree list`, `git status`, `grep` des fiches voisines de `patches20`] :
+- **entre elles** : aucun fichier commun (CF0 ne touche ni `connectors/index.ts` ni `connectors-equipe-constat.test.ts` ; CF-E1b ne
+  touche ni le contrat, ni `service.ts`, ni `usable.ts`) ;
+- **code en cours** : aucun ; les trois arbres ouverts à `4a291a08` ne portent que des documents (`COEDITION_LICENCES.md`, deux pages
+  du guide et `tests/unit/guide-limites-uc08.test.ts`, `CONNECTEURS_PRIORITES.md`), aucun fichier des deux listes (§1.9) ; aucune des
+  24 branches non intégrées n'ajoute de ligne qui touche ces fonctions (P-8, §1.9) ;
+- **tranches intégrées le 2026-10-19** : T2b (`documents/**`), T6b (`types.ts`, `sync-server/authority.ts`), T0 (écrans des projets,
+  de « Mon travail » et des réunions), T1e (`sync/copies.ts`) : aucun fichier des deux listes ;
+- **tranches annoncées prêtes par les fiches voisines** (révisions du 2026-10-19 de `patches20`, non intégrées) : `sync-documents`
+  T1c, T2c, T3a, T12 ; `assistants-projet-admin` T0 ; `uc08-visibilite` FRR, E2, ACC-1. Aucune ne liste un fichier de CF0 ou de
+  CF-E1b, sauf **`tests/unit/migrations-frozen.test.ts`**, que la T0 des assistants liste et que CF0 touche par sa barrière : c'est
+  l'entrée de l'intégrateur (règle des documents), une à la fois, dans l'ordre d'intégration ; et **`ProvidersPage.tsx`** de CF0, que
+  les tranches T4, T7 et T15 des assistants touchent (non prêtes : elles dépendent de T3) : CF0 avant elles, jamais en même temps
+  (AC-13 de cette fiche voisine). `src/core/access/catalog.ts`, que touchent T1c, la T0 des assistants, FRR, E2 et ACC-1, n'est dans
+  aucune des deux listes ;
+- **couplage d'essais** : CF0 et CF-E1b rejouent `connectors-*` et `acces-fuites-*` ; CF-E1b rejoue `copies-titulaire.test.ts` (T1e),
+  la seconde intégrée rejoue les essais de l'autre.
 
 **Ensuite : une file commune et des voies parallèles.** Les fichiers communs (`contracts/api/connectors.ts`, `connectors/service.ts`,
-`connectors/index.ts`, `connectors/migrations.ts`, `access/catalog.ts`, `connectors-portees.test.ts`, `migrations-frozen.test.ts`)
-n'acceptent qu'une tranche à la fois. Ordre proposé de la file [C, révisable par la coordination] :
+`connectors/index.ts`, `connectors/migrations.ts`, `access/catalog.ts`, `connectors-portees.test.ts`) n'acceptent qu'une tranche à la
+fois. Ordre proposé de la file [C, révisable par la coordination] :
 
-CF-E1a → CF0 → CF1a → CF-T → CF-S → CF-W → CF-D → CF8 → CF-X → CF5 → CF5b ; puis, quand leur condition est levée : CF4 (CF-C),
-CF6 (CF-C et CF5), CF-W2 (CF-C et Q-CF-D), CF-IA (cadre des assistants).
+CF0 → CF1a → CF-T → CF-S → CF-W → CF-D → CF8 → CF-X → CF5 → CF5b ; puis, quand leur condition est levée : CF4 (CF-C), CF6 (CF-C et
+CF5), CF-W2 (CF-W et CF-C), CF-IA (cadre des assistants).
 
 Voies parallèles, dont les fichiers sont disjoints de la file et entre elles au moment où elles sont lancées :
 
 | Vague | Peuvent partir ensemble | Condition | Fichiers (disjonction) |
 |---|---|---|---|
-| 2 | CF0 (file) ∥ CF-E1b ∥ CF-WK | après CF-E1a ; CF-E1b aussi après CF-E0 ; CF-WK dès que K a choisi sa forme | CF0 : contrat, `usable.ts`, `service.ts`, `migrations.ts`, `catalog.ts` et `catalog/*`, `ConnectionForm.tsx`, `ConnectorsPage.tsx`, `ProvidersPage.tsx`, formulaires vides, `connectors-usage-guard*.test.ts` ; CF-E1b : `access.ts`, `index.ts`, ses essais, `connectors-equipe-constat.test.ts` ; CF-WK : fichier nouveau de `sync/` (ou `types.ts` si K choisit un port, alors pas en même temps que CF-R ni CF5) |
-| 3 | CF1a (file) | après CF0 | — |
-| 4 | CF-T (file) ∥ CF-R | après CF1a | CF-R : `types.ts`, `backend-app.ts`, `main.ts`, `remote.ts`, `providers/http.ts` |
-| 5 | CF-S (file) ∥ CF3 ∥ CF3b ∥ CF-F | après CF-T ; CF-F en parallèle de CF3b seulement sans composant XML, sinon après lui (`package.json`) | CF3 : `sources/carddav.ts`, `caldav.ts`, `catalog/carddav.ts`, `CarddavForm.tsx`, `connectors-usage-guard-carddav.test.ts`, essais ; CF3b : `sources/ldap.ts`, `LdapForm.tsx`, `catalog/ldap.ts`, `connectors-usage-guard-ldap.test.ts`, `package.json` ; CF-F : `sources/feed.ts`, `FeedForm.tsx`, `catalog/feed.ts`, `catalog.ts`, `connectors-usage-guard-feed.test.ts` |
-| 6 | CF-W (file) ∥ CF-R si pas encore faite | après CF-S et CF-WK | — |
+| 1 (prêtes) | CF0 (file) ∥ CF-E1b | aucune | ci-dessus |
+| 2 | CF1a (file) ∥ CF-V | après CF0 ; CF-V aussi après l'accord du propriétaire pour une exécution hébergée facturable | CF-V : `catalog.ts`, `catalog/<id>.ts` (attribut), `ProvidersPage.tsx` (libellé), `connectors-verification.test.ts`, `docs/exploitation/RECETTE_CONNECTEURS.md` ; CF1a ne touche aucun de ces fichiers |
+| 3 | CF-T (file) ∥ CF-R | après CF1a | CF-R : `types.ts`, `backend-app.ts`, `main.ts`, `remote.ts`, `providers/http.ts` |
+| 4 | CF-S (file) ∥ CF3 ∥ CF3b ∥ CF-F | après CF-T ; CF-F en parallèle de CF3b seulement sans composant XML, sinon après lui (`package.json`) ; CF-S après CF-V sur `ProvidersPage.tsx` | CF3 : `sources/carddav.ts`, `caldav.ts`, `catalog/carddav.ts`, `CarddavForm.tsx`, `connectors-usage-guard-carddav.test.ts`, essais ; CF3b : `sources/ldap.ts`, `LdapForm.tsx`, `catalog/ldap.ts`, `connectors-usage-guard-ldap.test.ts`, `package.json` ; CF-F : `sources/feed.ts`, `FeedForm.tsx`, `catalog/feed.ts`, `catalog.ts`, `connectors-usage-guard-feed.test.ts` (après CF-V sur `catalog.ts`) |
+| 5 | CF-WK | mécanisme choisi par K (§5, point 40) ; `sync/index.ts` après T1c de `sync-documents` si elle est lancée ; `types.ts` jamais en même temps que CF-R ou CF5 | `types.ts`, `sync/index.ts`, `sync/pending-local.ts`, son essai |
+| 6 | CF-W (file) | après CF-S et CF-WK | — |
 | 7 | sous-lot d'écriture CardDAV | après CF-W et CF3 | `vcard-patch.ts`, `connectors-vcard-patch.test.ts`, `sources/carddav.ts`, `connectors-sens.test.ts` |
-| 8 | CF-D, CF8, CF-X, CF5, CF5b (file, l'une après l'autre) | CF8 : après CF-E1b, T0n et T0r de `sync-documents` ; CF5 : après CF-R sur `types.ts` et `main.ts` si CF-R est construite | — |
-| après CF-C | CF1b → CF2 ; CF4 (file) ; sous-lots d'écriture REST de CF-W ; CF6 (après CF5) ; CF7 (facultative) | document CF-C intégré | CF1b, CF2, CF7 : `catalog.ts` une à la fois ; CF7 : `connectors-usage-guard-git.test.ts` ; CF4 : file commune et `index.ts` |
-| après une réponse | CF-W2 (Q-CF-D, et CF-C) ; CF-V (Q-CF-B) ; écriture LDAP (Q-CF-A, non conçue) | réponse du propriétaire | — |
+| 8 | CF-D, CF8, CF-X, CF5, CF5b (file, l'une après l'autre) | CF8 : après CF-E1b, T0n et T0r de `sync-documents` ; CF-X : après CF-W (rejeu d'écriture) ; CF5 : après CF-R sur `types.ts` et `main.ts` si CF-R est construite | — |
+| après CF-C | CF1b → CF2 ; CF4 (file) ; sous-lots d'écriture REST de CF-W ; CF-W2 (après CF-W) ; CF6 (après CF5) ; CF7 (facultative) | document CF-C intégré | CF1b, CF2, CF7 : `catalog.ts` une à la fois ; CF7 : `connectors-usage-guard-git.test.ts` ; CF4 : file commune et `index.ts` |
+| après le cadre des assistants | CF-IA | T0, T3 et T4 de `assistants-projet-admin` intégrées | `assistants/connector-draft.ts`, écran « Ajouter un outil » |
 
-**Pas prêtes** : CF-V (Q-CF-B, une tranche de connecteur et la recette Windows d'abord) ; CF-W2 (Q-CF-D) ; CF-IA (le cadre des
-assistants doit être intégré) ; CF-XC (X4) ; CF-WK (forme à choisir par K). Optionnelle : CF-E1c. Q-CF-E ne bloque aucune
-construction : elle dit seulement si CF5b et CF6 sont dans la sortie.
+**Pas prêtes** : CF-WK (mécanisme des écritures non captées à choisir par K) ; CF-IA (cadre des assistants) ; CF-XC (X4) ; toutes
+celles qui attendent CF-C (en cours). Optionnelle : CF-E1c. Aucune n'attend une réponse du propriétaire.
 
-Conditions hors décision : choix de la coordination sur la barrière de version (§2.19) ; forme du port CF-WK (K) ; procédure de
-chevauchement au lancement de chaque tranche, avec un registre à jour (CH-78 à CH-83, CH-86, CH-87 marqués « actif » à tort, §5 point
-9) ; examen de chevauchement avec `assistants-projet-admin` pour `ProvidersPage.tsx` (CF0, CF-S, CF-D, CF-X) ; ordre avec
-`sync-documents` sur `assert-writable-inventory.ts` (CF8) ; rejeu des essais de CF-E1a, CF-E0 et CF-E1b au moment A sur la tête alors
-courante.
+Conditions hors décision : procédure de chevauchement au lancement de chaque tranche, avec un registre à jour (CH-78 à CH-83, CH-86,
+CH-87 marqués « actif » à tort, §5 point 9) ; examen de chevauchement avec `assistants-projet-admin` pour `ProvidersPage.tsx` (CF0,
+CF-V, CF-S, CF-D, CF-X) ; ordre avec `sync-documents` sur `sync/index.ts` (CF-WK, CF8), `access/catalog.ts` et
+`assert-writable-inventory.ts` (CF8) ; rejeu des essais de CF-E1a et de CF-E0 par chaque tranche qui touche leurs fichiers.
 
 ---
 
 ## 4. Décisions du propriétaire
 
-**Toutes prises le 18 octobre 2026** [D] (`docs/DECISIONS.md`, « Arbitrages du propriétaire — 18 octobre 2026 »). Les réponses sont citées
-mot pour mot ci-dessous, avec leur effet sur cette fiche. Les options présentées dans la v7 (A, B, C, D, B2, S1, S2) ne sont plus
-reprises : seule la réponse vaut. Les textes antérieurs du propriétaire sont au §1.1.
+**Toutes prises, le 18 et le 19 octobre 2026** [D] (`docs/DECISIONS.md`, sections « Arbitrages du propriétaire — 18 octobre 2026
+(fiches de conception du 2026-10-17) » et « Arbitrages du propriétaire — 19 octobre 2026 (questions nées de la révision des
+fiches) »). Les réponses sont citées mot pour mot ci-dessous, avec leur effet sur cette fiche. Les options présentées dans les
+versions précédentes ne sont plus reprises : seule la réponse vaut. Les textes antérieurs du propriétaire sont au §1.1.
+
+**18 octobre 2026** :
 
 | Code | Décision du propriétaire, mot pour mot (`docs/DECISIONS.md`) | Effet sur la fiche |
 |---|---|---|
-| D-CF-1 | A : pour la sortie, un connecteur est « vérifié » après un essai contre un serveur simulé, dans l'application assemblée, avec la recette Windows (le propriétaire assouplit ici, pour les connecteurs, la règle « un test simulé ne suffit pas » de `DELIVERY_PLAN.md`). D-CF-9 est sans objet. | Critère de « vérifié » pour un connecteur ; CF9 supprimée ; CF-V (§2.23) ; quelle recette Windows : Q-CF-B. |
-| D-CF-2, D-CF-3 | Livrer d'abord les connecteurs des outils les plus utilisés (choix laissé à la coordination, sur des données d'usage publiques), et permettre d'en ajouter facilement de spécifiques (D-CF-10). | CF-C (choix de coordination sur données publiques) ; CF1b, CF2, CF4, CF7 après CF-C ; ajout facile : CF-S, CF-D, CF-X. |
-| D-CF-4 | B : chaque organisation enregistre sa propre application OAuth et saisit son identifiant ; aucun coût pour le propriétaire ; conception compatible avec un identifiant fourni plus tard. | CF5, CF5b, CF6 ne sont plus bloquées ; saisie de l'identifiant par l'organisation (§2.7) ; l'option « C. Pas d'OAuth pour la sortie » n'est pas retenue : CF5 au minimum de sortie ; CF5b et CF6 : Q-CF-E. |
-| D-CF-5 | Sens choisi par connexion par l'administrateur : lecture seule par défaut pour les tickets et les contacts, deux sens activables ; publication seule vers le wiki. | CF-W : sens par connexion (§2.21) ; CF4 en publication seule ; LDAP : Q-CF-A. |
-| D-CF-6 | B : avant la sortie, les écritures des connecteurs sont répliquées par le point comme les autres données ; d'ici là, limite affichée et rapprochement sûr (CF-E0, CF-E1a, CF-E1b). | CF8 confirmée avant la sortie ; CF-E0, CF-E1a, CF-E1b d'ici là. |
-| D-CF-7 | CardDAV et LDAP (annuaire d'entreprise, Active Directory) dès la sortie. | CF3 (CardDAV) et CF3b (LDAP), dès la sortie. |
+| D-CF-1 | A : pour la sortie, un connecteur est « vérifié » après un essai contre un serveur simulé, dans l'application assemblée, avec la recette Windows (le propriétaire assouplit ici, pour les connecteurs, la règle « un test simulé ne suffit pas » de `DELIVERY_PLAN.md`). D-CF-9 est sans objet. | Critère de « vérifié » pour un connecteur ; CF9 supprimée ; CF-V (§2.23) ; recette : Q-CF-B. |
+| D-CF-2, D-CF-3 | Livrer d'abord les connecteurs des outils les plus utilisés (choix laissé à la coordination, sur des données d'usage publiques), et permettre d'en ajouter facilement de spécifiques (D-CF-10). | CF-C (en cours) ; CF1b, CF2, CF4, CF6, CF7, CF-W2 et sous-lots REST de CF-W après CF-C ; ajout facile : CF-S, CF-D, CF-X. |
+| D-CF-4 | B : chaque organisation enregistre sa propre application OAuth et saisit son identifiant ; aucun coût pour le propriétaire ; conception compatible avec un identifiant fourni plus tard. | Saisie de l'identifiant par l'organisation (§2.7) ; CF5 au minimum de sortie ; CF5b et CF6 : Q-CF-E. |
+| D-CF-5 | Sens choisi par connexion par l'administrateur : lecture seule par défaut pour les tickets et les contacts, deux sens activables ; publication seule vers le wiki. | CF-W, CF-W2 (§2.21) ; CF4 en publication seule ; LDAP : Q-CF-A ; création : Q-CF-D. |
+| D-CF-6 | B : avant la sortie, les écritures des connecteurs sont répliquées par le point comme les autres données ; d'ici là, limite affichée et rapprochement sûr (CF-E0, CF-E1a, CF-E1b). | CF8 avant la sortie ; CF-E0 et CF-E1a intégrées ; CF-E1b prête. |
+| D-CF-7 | CardDAV et LDAP (annuaire d'entreprise, Active Directory) dès la sortie. | CF3 (CardDAV) et CF3b (LDAP, lecture seule par Q-CF-A), dès la sortie. |
 | D-CF-8 | B : publication vers le wiki page par page, trace exacte, reprise sans doublon. | CF4 : page par page, trace exacte, reprise sans doublon (§2.9). |
-| D-CF-10 | Project OS crée un connecteur à partir du nom de l'outil ou d'un lien : détection automatique sans IA (standards OpenAPI, CardDAV, WebDAV, RSS et catalogue d'outils connus), puis assistant IA facultatif pour un outil inconnu ; l'administrateur valide toujours avant usage. Les connecteurs à code passent par les extensions quand leur isolement Windows (X4) est validé. | CF-S, CF-D, CF-F, CF-IA ; CF-XC non prête (X4) (§2.22). |
-| D-CF-11 | A et B : un connecteur apporté par une extension est rejoué contre son profil simulé à l'installation, affiché avec son origine, puis « conçu » jusqu'à un test de connexion réussi et tracé. | CF-X : profil rejoué, origine affichée, « conçu » jusqu'à l'essai de connexion (§2.12). |
+| D-CF-10 | Project OS crée un connecteur à partir du nom de l'outil ou d'un lien : détection automatique sans IA (standards OpenAPI, CardDAV, WebDAV, RSS et catalogue d'outils connus), puis assistant IA facultatif pour un outil inconnu ; l'administrateur valide toujours avant usage. Les connecteurs à code passent par les extensions quand leur isolement Windows (X4) est validé. | CF-S, CF-D, CF-F, CF-IA ; CF-XC non prête (X4) (§2.22) ; présence à la sortie : Q-CF-C. |
+| D-CF-11 | A et B : un connecteur apporté par une extension est rejoué contre son profil simulé à l'installation, affiché avec son origine, puis « conçu » jusqu'à un test de connexion réussi et tracé. | CF-X : profil rejoué (écriture comprise, v12), origine affichée, « conçu » jusqu'à l'essai de connexion (§2.12). |
 | D-CF-12 | B2, portée S1 : pour les nouvelles sources entrantes, la trace ne garde pas les valeurs reçues et la base des liens les garde en empreinte ; aucune source entrante activable avant cette règle. | CF-T obligatoire avant toute source entrante activable (§2.20). |
+
+**19 octobre 2026** (réponses aux cinq questions de précision de la v11) :
+
+| Code | Décision du propriétaire, mot pour mot (`docs/DECISIONS.md`) | Effet sur la fiche |
+|---|---|---|
+| Q-CF-A | L'annuaire d'entreprise (LDAP, Active Directory) est en lecture seule en v1. | CF3b en lecture seule ; `ldap` refuse `both` ; aucune tranche d'écriture LDAP ; essai de refus dans `connectors-usage-guard-ldap.test.ts` (§2.10, §2.21, §3.3). |
+| Q-CF-B | La recette Windows de D-CF-1 est la recette hébergée (GitHub Actions) ; la recette humaine sur Windows 11 seulement pour un connecteur qui ouvre des fichiers Office. | CF-V n'attend plus de réponse ; exécution qualifiante définie ; recette humaine pour les connecteurs à fichier Office, lus [P] comme `file-spreadsheet` et `webdav` avec un classeur XLSX, et un connecteur de coédition (§2.23). |
+| Q-CF-C | (a) : à la sortie, détection et catalogue, fichiers de réglages, extensions et assistant IA facultatif pour créer un connecteur. | CF-S, CF-D, CF-F, CF-X et CF-IA au minimum de sortie (option (a), `DECISIONS_A_PRENDRE.md:853-861`) ; CF-IA lie la sortie au cadre des assistants (§2.22, §7). |
+| Q-CF-D | (a) : « deux sens » comprend la création chez l'outil et la mise à jour, avec protection contre les doublons. | CF-W2 au minimum de sortie ; elle n'attend que CF-W et CF-C ; protection contre les doublons par la séquence de CF-W2 (§2.21). |
+| Q-CF-E | (a) : OAuth des outils web, messagerie par OAuth, Microsoft 365 et Google (première ressource par fournisseur) à la sortie. | CF5, CF5b et la première ressource de CF6 par fournisseur au minimum de sortie ; CF6 attend CF-C pour la ressource (§3.3, §7). |
+| Q-PART | (a) : seuls les comptes de portée partielle au sens du code (lecture limitée à un type ou à des objets, sans « Lire un projet ») sont en lecture seule selon D-UC08-2 ; les autres gardent ce que leur rôle permet. | Aucun changement : les écritures d'un connecteur restent décidées par le noyau, objet par objet (§2.24). |
 
 Précisions de lecture [P], sans ajouter de règle :
 
 - **D-CF-2 et D-CF-3** ne choisissent pas d'outil : elles délèguent le choix à la coordination, sur des données publiques. Ce choix
-  est une tranche (CF-C), marqué [C], réversible. Tant qu'il n'est pas fait, CF1b, CF2, CF4, CF7 et les sous-lots d'écriture de CF-W ne
-  démarrent pas ; ce n'est pas une décision du propriétaire en attente.
+  est une tranche (CF-C), marqué [C], réversible. Tant qu'il n'est pas intégré, les tranches qui en dépendent ne démarrent pas ; ce
+  n'est pas une décision du propriétaire en attente.
 - **D-CF-9** est « sans objet » (D-CF-1 = A) : plus d'essai sur un service réel, plus de conditions à fixer.
-- **D-CF-4 = B** : l'identifiant d'application est saisi par l'organisation ; le propriétaire n'enregistre aucune application et
-  n'engage aucun coût.
-- **D-CF-7** : « CardDAV et LDAP (annuaire d'entreprise, Active Directory) dès la sortie » ; la décision ne dit ni l'écriture dans l'annuaire (Q-CF-A, ci-dessous) ni la création de comptes depuis l'annuaire (§5, point 21).
-- **D-CF-10** pose trois choses : la création à partir d'un nom ou d'un lien (détection sans IA puis assistant IA facultatif), la
-  validation de l'administrateur avant usage, et les connecteurs à code par les extensions « quand leur isolement Windows (X4) est
-  validé » (condition externe à cette fiche).
+- **Q-CF-C, « fichiers de réglages »** : lus comme les descripteurs sans code saisis ou rangés par l'administrateur (CF-S) ; la réponse
+  porte la lettre (a) de la question, qui listait CF-S, CF-D, CF-F, CF-X et CF-IA.
+- **Q-CF-B, « un connecteur qui ouvre des fichiers Office »** : lu comme un connecteur dont le format d'échange est un fichier Office
+  (§2.23) ; si la coordination veut une autre liste, c'est une précision de lecture, pas une nouvelle règle.
+- **Règle d'origine de l'écriture REST** (v12, §2.21) : choix de sécurité de la fiche [P], pas une restriction de D-CF-5 : tout
+  descripteur peut écrire dès que son écriture est prouvée (fourni avec l'application, ou profil d'écriture rejoué, D-CF-11).
 
-- **D-CF-4** : la question proposait « A. Le propriétaire », « B. Chaque organisation saisit son client_id », « C. Pas d'OAuth pour
-  la sortie » (`DECISIONS_A_PRENDRE.md:405-415`). Le choix de B, et non de C, met OAuth dans la sortie : CF5 entre au minimum de
-  sortie. Le critère « authentification possible par jeton » de CF-C (§3.3) départage des outils ; il ne sert pas à retirer OAuth.
-  Quelles tranches OAuth au juste (CF5b, CF6) : Q-CF-E [H].
-
-**Questions de précision à présenter au propriétaire** (Q-CF-A et Q-CF-B en v9, relevées par la relecture de la v8 ; Q-CF-C et Q-CF-D
-en v10, relevées en traitant la relecture de la v9 ; Q-CF-E en v11, relevée par la relecture de la v10). Ce sont des ambiguïtés que
-la coordination ne tranche pas. Elles ne remettent pas en cause les douze décisions ci-dessus :
-
-| Code | Question | Pourquoi la coordination ne la tranche pas | Recommandation [P] | Tranches touchées |
-|---|---|---|---|---|
-| Q-CF-A | D-CF-5 dit « lecture seule par défaut pour les tickets et les contacts, deux sens activables ». L'annuaire d'entreprise (LDAP, Active Directory, D-CF-7) fait-il partie des « contacts » aux deux sens activables, ou reste-t-il en lecture seule ? | Écrire dans l'annuaire d'une organisation est une opération sensible que la décision ne vise pas expressément. | Lecture seule en v1 ; deux sens seulement sur demande expresse, par une tranche à part (non estimée). | CF3b est construite en lecture seule dans tous les cas ; seule une tranche d'écriture LDAP en dépend. |
-| Q-CF-B | D-CF-1 conditionne « vérifié » à « la recette Windows ». S'agit-il de la recette hébergée (Actions GitHub Windows : application installée, e2e du connecteur) seule, ou aussi de la recette humaine sur la machine virtuelle Windows 11 (ouverture réelle dans Word et Excel, `DELIVERY_PLAN.md:59` ; `docs/DECISIONS.md:88`) ? | Deux textes du propriétaire se côtoient ; la recette humaine coûte du temps humain, l'hébergée une exécution facturable. | Hébergée en base ; humaine seulement si le propriétaire l'exige pour un connecteur qui ouvre des fichiers Office. | CF-V (pas prête) ; le mot « vérifié » ne s'affiche pour aucun connecteur avant la réponse. |
-| Q-CF-C | D-CF-10 répond à la question « par quelle voie pour la sortie ? » (`DECISIONS_A_PRENDRE.md:475-486`). Elle nomme la détection sans IA, « puis assistant IA facultatif pour un outil inconnu » ; elle ne nomme pas les descripteurs apportés par une extension déclarative (option B de la question). D-CF-11 fixe l'état d'un connecteur apporté par une extension. Que faut-il **à la sortie** ? (a) CF-S, CF-D, CF-F, CF-X et CF-IA ; (b) CF-S, CF-D, CF-F et CF-X, l'assistant IA après ; (c) CF-S, CF-D et CF-F, les extensions et l'assistant après. | « Facultatif » peut vouloir dire « jamais obligatoire pour l'utilisateur » ou « à livrer plus tard » ; D-CF-11 suppose que des extensions apportent des connecteurs, sans dire quand. Faits : CF-X 1,6–2,6, après CF-S ; CF-IA 1,0–1,6, après les tranches T0, T3 et T4 de `assistants-projet-admin`, ce qui lierait la sortie à ce cadre ; UC-41 (assistants) fait déjà partie des 42 cas vérifiés avant diffusion (R-30). **Fait ajouté en v11** : la question D-CF-10 proposait « A. Descripteurs fournis avec l'application seulement », « B. A, plus des descripteurs apportés par une extension déclarative », « C. Connecteurs apportés par une extension à code (bloqué sous Windows sans X4) », « D. B pour la sortie, C après X4 », recommandée (`DECISIONS_A_PRENDRE.md:475-486`). La réponse reprend « C après X4 », seconde moitié de D ; elle ne reprend pas sa première moitié, « B pour la sortie », et ne la refuse pas non plus. La question D-CF-11 portait sur l'« État affiché d'un descripteur apporté par une extension » (« Bloque : CF-X ») et a reçu une réponse (A et B). CH-86 (`src/core/extensions/**`) est intégré (`1ee53e0c`) : CF-X n'attend plus d'examen de chantier actif. | (a) : la question portait sur la sortie, la réponse cite l'assistant, et D-CF-11 fixe l'état d'un descripteur d'extension ; « facultatif » lu comme « jamais obligatoire pour l'utilisateur » (UC-41, R-19). | Aucune construction ; contenu du minimum de sortie (+ 0 à + 4,2 unités). |
-| Q-CF-D | D-CF-5 : « lecture seule par défaut pour les tickets et les contacts, deux sens activables ». Le « deux sens » de la sortie comprend-il la **création** d'un enregistrement chez l'outil à partir d'un objet Project OS (CF-W2) ? (a) création et mise à jour à la sortie ; (b) mise à jour des enregistrements déjà reliés à la sortie, création après ; (c) mise à jour seulement, aucune création chez l'outil. | La décision ne dit pas si « deux sens » vise les champs d'enregistrements déjà reliés, ou aussi les objets nés dans Project OS. Faits : CF-W2 [P], non prototypée, 0,8–1,2 ; une création sans lien rangé donnerait des doublons qu'aucune suppression distante ne retire ; la conception la borne (intention au journal, identifiant lu, recherche `findBy`, jamais de second envoi silencieux) ; création toujours confirmée objet par objet, jamais par politique. | (a) : sens courant de « deux sens » ; le risque de doublon est traité par la conception et par l'essai « création puis nouvelle analyse = relié, aucun doublon ». | CF-W2 (pas prête avant la réponse ; non construite si (c)) ; minimum de sortie (+ 0 à + 1,2). |
-| Q-CF-E | D-CF-4 = B : « chaque organisation enregistre sa propre application OAuth et saisit son identifiant ; aucun coût pour le propriétaire ; conception compatible avec un identifiant fourni plus tard. » L'option « C. Pas d'OAuth pour la sortie » n'a pas été retenue ; CF5 (OAuth des sources REST) est donc dans la sortie. Quelles autres tranches OAuth la sortie comprend-elle ? (a) CF5, CF5b (messagerie IMAP et SMTP par XOAUTH2) et CF6 (Microsoft 365 et Google, première ressource par fournisseur, fixée par CF-C) ; (b) CF5 et CF5b, CF6 après ; (c) CF5 seule, CF5b et CF6 après. | La question D-CF-4 demandait « OAuth : qui enregistre les applications (client_id) chez Microsoft, Google, Atlassian ? » et indiquait « Bloque : CF5, CF5b, CF6 » (`DECISIONS_A_PRENDRE.md:405-415`). La réponse dit qui enregistre ; elle ne dit pas quelles tranches sont à la sortie. Faits : CF5 3,2–4,3 (port compris) ; CF5b 0,6–1,1 ; CF6 2,0–4,0 pour deux fournisseurs ; CF6 attend CF-C (ressource, type d'objet, voie) ; sans CF5b, un compte Microsoft 365 ou Google ne se connecte en messagerie que si le fournisseur accepte encore un mot de passe d'application [H : à vérifier par fournisseur au lot] ; la fiche ne l'affirme pas. | (a) : la question nommait Microsoft et Google et listait les trois tranches comme bloquées ; ne pas avoir retenu C se lit le plus simplement comme « OAuth chez ces fournisseurs à la sortie ». Le minimum de sortie du §7 suit (a) en attendant ; (b) le réduit de 2,0 à 4,0 ; (c) de 2,6 à 5,1. | Aucune construction (CF5, CF5b, CF6 sont conçues) ; contenu du minimum de sortie. |
-
-**Aucune autre décision du propriétaire n'est attendue pour cette fiche.** Les cinq questions sont des précisions de lecture : la
-fiche ne les tranche pas ; elle marque [H] chaque lecture provisoire qu'elle en fait (LDAP en lecture seule ; minimum de sortie
-sans CF-X, CF-IA ni CF-W2, avec CF5, CF5b et la première ressource de CF6 ; bornes données à côté, §7). Les points qui restent sont de la coordination, de la
-technique ou d'autres fiches (§5).
+**Aucune question au propriétaire ne reste ouverte pour cette fiche.** Les points qui restent sont de la coordination, de la
+technique ou d'autres fiches (§5) ; aucun ne demande un choix du propriétaire. Une exécution hébergée facturable attend son accord
+(`OPEN_QUESTIONS.md:85`) : c'est une règle déjà décidée (« chaque exécution facturable attend l'accord du propriétaire »), pas une
+question de cette fiche.
 
 ---
 
@@ -2854,8 +3174,8 @@ technique ou d'autres fiches (§5).
    (`778db792`, `3c425fce`) mais encore rangés sous « Chantiers de construction lancés », sans la mention ;
    `sync-finance-portefeuille`, `fuites-preparation-divergences`, `fuites-message-fournisseur` et
    `realign-magasin-sauvegardes` la portent (l. 382, 403, 422). La tenue de `types.ts` par le premier
-   (`REGISTRE…:366`) n'a plus d'objet. **v11** : la table des chantiers dit encore « actif » pour CH-78 (l. 542), CH-79 (l. 543),
-   CH-80 (l. 544), CH-81 (l. 545), CH-82 (l. 546), CH-83 (l. 547), CH-86 (l. 550) et CH-87 (l. 551), alors qu'ils sont consignés
+   (`REGISTRE…:366`) n'a plus d'objet. **v11, relu en v12 à `4a291a08`** : la table des chantiers dit encore « actif » pour CH-78
+   (l. 562), CH-79 (l. 563), CH-80 (l. 564), CH-81 (l. 565), CH-82 (l. 566), CH-83 (l. 567), CH-86 (l. 570) et CH-87 (l. 571), alors qu'ils sont consignés
    intégrés : `f77c9ecb` (2026-10-11, « CH-78/79/81/82/83 integres »), `22134678` (CH-80 « cloture »), `1ee53e0c` (2026-10-11,
    « CH-86 integre »), `9cf7c8ff` et `b538bc53` (2026-10-12, CH-87), tous ancêtres de `e7c7ed4d`. Zones concernées par cette fiche :
    `src/main/**` (CH-78 ; CF-R, CF5), `src/core/contracts/api/**` (CH-81) et `contracts/api/connectors.ts` (CH-83 ; CF-E1a, CF0 et
@@ -2877,27 +3197,29 @@ technique ou d'autres fiches (§5).
       diffère et une référence de forme Project OS inconnue. Pour : ferme PP6. Contre : un fichier exporté puis
       modifié, relié par une connexion nouvelle, demanderait un choix par ligne modifiée ;
     - (c) statu quo, limite écrite.
-    Recommandation : (a) au moment A de CF-E1a si M l'accepte sans élargir la tranche, sinon au moment A de CF8, avec
-    les références données par le point ; (b) seulement si un essai avec les fichiers des premiers utilisateurs le
+    Recommandation : (a) au moment A de CF8, avec les références données par le point (v12 : CF-E1a a été intégrée sans (a) ;
+    `compareRow`, `spreadsheet.ts:901`, rend encore `allowed: []`, l. 1005) ; (b) seulement si un essai avec les fichiers des premiers utilisateurs le
     justifie. D'ici là : limite écrite, messages (CF-E1a), phrase du bandeau (CF-E0), témoins PP6 et I7, à inverser si
     la règle change.
-12. Écarts à ouvrir par COORD pour les références en double, le rapprochement par référence et les références inconnues
-    écrites ailleurs (chemins 2 et 3, X7 ; §1.4, §1.5), en plus de celui du mode équipe (CF-E0) ; réserve possible sur
-    UC-39 tant que CF-E1a n'est pas intégrée.
+12. **Documents laissés par CF-E1a et CF-E0** (v12, [V] §1.11) : l'écart du mode équipe des connecteurs (CF-E0) et la réserve
+    « vérifié (Linux), hors mode équipe » de la ligne UC-39 (`STATUS.md:86`) ne sont pas écrits ; aucun écart n'a été ouvert pour les
+    références en double, le rapprochement par référence et les références inconnues écrites ailleurs, **corrigés** par CF-E1a : un
+    écart « constaté puis corrigé » suffit à la traçabilité (recommandation [P]). À écrire par COORD avant la tranche suivante qui
+    touche UC-39.
 13. CF8 : proposer `link` par défaut pour une ligne dont la référence a été donnée par le point et écrite après son
     accord ? Seulement si l'information est rangée (le fichier ne la porte pas, §1.2) ; moment A de CF8.
-14. Guide : deux phrases dans `docs/guide/12-connecteurs-assistants.md` (COORD, avec CF-E1a) : « Relier la ligne à cet
-    objet » ; référence écrite ailleurs et inconnue ici. Le guide ne dit rien aujourd'hui du rapprochement par
-    référence (recherche `référence`, `rapproch`, `reli` : aucune ligne).
+14. Guide : deux phrases dans `docs/guide/12-connecteurs-assistants.md` (COORD) : « Relier la ligne à cet objet » ; référence écrite
+    ailleurs et inconnue ici ; plus la limite des méthodes différentes (X7m cas 1). **v12 : CF-E1a est intégrée et le guide n'en dit
+    toujours rien** (`grep` de « Relier la ligne » et de « rapproch » : aucune ligne).
 15. **Versions différentes sur un même fichier** (§2.15) : note de version à écrire par COORD. Faut-il refuser, en
     équipe, d'appliquer une connexion de tableur quand un poste annonce une version sans CF-E1a ? Il faudrait une
     capacité annoncée (précédents `src/core/sync/protocol.ts:347,364,376`) : à examiner par K et M au moment A de CF8,
     avec l'option (i).
-16. **Identifiants d'un outil tiers et méthodes différentes** (R3 d, R3 h, X7m ; §2.11, §2.17) : fréquence à mesurer au moment A de CF-E1a sur des fichiers réels des premiers utilisateurs. Trois pistes pour la **confirmation** (R3 h ferme déjà la politique), à trancher par M : (a) statu quo, limite écrite ; (b) forme élargie, tout identifiant de la forme lettres-tiret-nombre est « à revoir » (coût : un choix par ligne pour tout fichier d'un outil tiers comme « PROJ-12 ») ; (c) réglage additif de la connexion « la colonne des références vient d'un autre outil » (CF-E1c, contrat de M, tranche à part), sans lequel (b) serait trop coûteux. Recommandation [P] : (a) puis (c) si la mesure le justifie ; (b) seulement avec (c).
+16. **Identifiants d'un outil tiers et méthodes différentes** (R3 d, R3 h, X7m ; §2.11, §2.17) : fréquence à mesurer sur des fichiers réels des premiers utilisateurs (CF-E1a est intégrée sans cette mesure ; elle conditionne CF-E1c). Trois pistes pour la **confirmation** (R3 h ferme déjà la politique), à trancher par M : (a) statu quo, limite écrite ; (b) forme élargie, tout identifiant de la forme lettres-tiret-nombre est « à revoir » (coût : un choix par ligne pour tout fichier d'un outil tiers comme « PROJ-12 ») ; (c) réglage additif de la connexion « la colonne des références vient d'un autre outil » (CF-E1c, contrat de M, tranche à part), sans lequel (b) serait trop coûteux. Recommandation [P] : (a) puis (c) si la mesure le justifie ; (b) seulement avec (c).
 17. **Textes à mettre à jour pour D-CF-1** (COORD) : `DELIVERY_PLAN.md:5`, `STATUS.md:86`, `FOURNISSEURS.md:104-105`, commentaire de `status.ts` ; et la mention dans `CLAUDE.md:22`, consigne commune dont la modification revient au propriétaire ou à la coordination (§2.23).
-18. **Quelle « recette Windows » pour un connecteur** : **question de précision Q-CF-B, présentée au propriétaire** (§4, §2.23). Chaque exécution hébergée attend son accord (`OPEN_QUESTIONS.md:85`) : regrouper les connecteurs par exécution.
+18. **Quelle « recette Windows » pour un connecteur** : **tranchée** (Q-CF-B [D], §4, §2.23). Reste à la coordination : lire dans le journal d'une exécution hébergée si les e2e des connecteurs existants y sont joués sur l'application installée ; regrouper les connecteurs par exécution (chaque exécution facturable attend l'accord du propriétaire, `OPEN_QUESTIONS.md:85`).
 19. **Libellé de « vérifié »** (§2.23) : attribut `verification` sans nouvel état (recommandé) ou autre solution ; choix de M (`TECH.etats-integration`).
-20. **LDAP en écriture ?** **Question de précision Q-CF-A, présentée au propriétaire** (§4) ; la fiche prévoit `ldap` en lecture seule en attendant ; écrire dans un annuaire d'entreprise n'est pas conçu.
+20. **LDAP en écriture** : **tranchée**, lecture seule en v1 (Q-CF-A [D]) ; aucun point ouvert.
 21. **Comptes et rôles depuis l'annuaire** : non demandé par D-CF-7, non conçu.
 22. **Profil joint obligatoire** (D-CF-11 A, §2.12) : la fiche lit « rejoué contre son profil simulé à l'installation » comme exigeant un profil ; à confirmer au moment A.
 23. **Détection** (§2.22) : adresses locales ou privées refusées sauf confirmation explicite ; `PROPFIND` non authentifié réservé aux protocoles DAV ; précision d'accès de `connectors.detect` (lecture qui consomme le réseau, comme point 1).
@@ -2905,45 +3227,67 @@ technique ou d'autres fiches (§5).
 25. **Partage d'un descripteur créé dans l'équipe** : non conçu ; un descripteur créé ou rangé est propre au poste (§2.22).
 26. **CF-XC** : conditions de la validation de X4 (`STATUS.md:85`, `OPEN_QUESTIONS.md:99`) ; CH-86 est intégré (point 9).
 27. **Reprise unique d'une lecture coupée** (`OPEN_QUESTIONS.md:111`) : question du propriétaire toujours ouverte (A, B ou C) ; les sources REST reprendront la règle choisie (§2.6). Elle ne bloque aucune tranche du §3.5.
-28. **CF-C** : emplacement du document de choix et du registre (`docs/conception/CONNECTEURS_PRIORITES.md` proposé), sources publiques à citer ; aucun chiffre n'est donné ici.
+28. **CF-C** (v12) : en cours, refusée au second tour (« attributions de sources inexactes ») ; son document dit n'avoir ouvert aucune page
+    primaire depuis l'environnement (§1.9). Faits : D-CF-2 et D-CF-3 exigent « des données d'usage publiques » ; sept tranches en
+    dépendent (CF1b, CF2, CF4, CF6, CF7, CF-W2, sous-lots REST de CF-W). Options de coordination : (a) relire les pages primaires depuis
+    un environnement qui les atteint, puis reprendre le document ; (b) ne retenir que les sources lisibles ici, en écrivant la limite ;
+    (c) laisser CF-C en cours. Recommandation [P] : (a), car (b) fonderait un choix réversible mais structurant sur des extraits non
+    vérifiés, ce que le refus du second tour reproche déjà ; ce n'est pas une question au propriétaire.
 29. **Dossier de récupération** : T3c de `sync-documents` pas encore intégrée ; repli de CF8 (§2.11, point 12).
 30. **Précision d'accès de `connectors.testDescriptor`, de `connectors.rekeyLinks` et du réglage du sens** (IDENTITE) : administration.
-31. **CF-W2** (création chez l'outil) : séquence, `findBy`, états d'intention à confirmer par M au moment A ; l'écran de choix par objet ; aucune création par politique. Sa présence à la sortie : Q-CF-D (§4).
+31. **CF-W2** (création chez l'outil) : séquence, `findBy`, états d'intention à confirmer par M au moment A ; l'écran de choix par objet ; aucune création par politique. Présence à la sortie : **tranchée** (Q-CF-D (a) [D]).
 32. **CF6** : première ressource, type d'objet et voie (REST ou CalDAV) par fournisseur, fixés par CF-C (§3.3).
 33. **Réinitialisation de la clé de comparaison** (CF-T) : texte de l'écran, droit (administration) et marqueur `rekeyed` à confirmer au moment A ; le coffre est-il hors des sauvegardes ? [H]
-34. **`policyVerdict` et le compte `replacingCreations`** : à confirmer par M au moment A de CF-E1a (alternative : champ public additif, refusée en v9 pour ne pas élargir le contrat).
+34. **`policyVerdict` et le compte `replacingCreations`** : **fermé** par l'intégration de CF-E1a (`VerdictContext`, `policy.ts:35`, champ interne, aucun champ public).
 35. **Note de correction du document de décision** (COORD) : `DECISIONS_A_PRENDRE.md:430` (et `connecteurs-familles.md:1857` du dépôt) disent « CF-E1a v7 ferme les chemins 1 à 3 dans les sondes ». Exact : à méthodes identiques ou à préfixe commun ; ouvert quand la méthode qui lit n'a aucun type du préfixe écrit (X7m cas 1). La décision D-CF-6 = B ne dépend pas de ce fait ; la note sert la traçabilité (§8.5).
 36. **Journal `connector_remote_writes` et séquence de N écritures** (CF-W, §2.21) : forme de la table, états, reprise à
     l'ouverture et message d'un succès partiel à confirmer par M au moment A. L'absence de compensation est un choix [P] de la
     fiche, écrit avec ses raisons ; aucune décision du propriétaire n'est requise, car aucune écriture vers un outil n'a lieu sans
     confirmation et la trace dit exactement ce qui est écrit.
-37. **Compte interne `writes` de `policyVerdict`** (CF-E1a, §2.11 g) : même choix que `replacingCreations` (aucun champ public) ; à
-    confirmer par M au moment A.
+37. **Compte interne `writes` de `policyVerdict`** (CF-E1a, §2.11 g) : **fermé** par l'intégration (`policy.ts:91-97`).
 38. **Modules de source et `capabilities`** (CF1a, §2.18 règle 1) : la règle 1 lit les modules ; à confirmer par M au moment A.
     Alternative : liste écrite dans `usable.ts`, qui rend CF3, CF3b, CF-F et CF7 non disjointes.
 39. **`ProvidersPage.tsx`** partagé avec la fiche `assistants-projet-admin` : examen de chevauchement par la coordination avant CF0,
     CF-S, CF-D et CF-X.
-40. **Port CF-WK** (v11, §2.21 « Équipe », §3.3) : forme (fonction interne du module `sync`, ou port de `ModuleContext`) et nom à
-    choisir par K ; lecture seule de `sync_ops` ; aucun changement du protocole.
+40. **Port CF-WK** (v11, élargi en v12 ; §2.21 « Équipe », §3.3) : faits [V] : six états de `sync_ops` (`sync/index.ts:56`) ; une
+    opération non captée (`declared`) est gardée en `local` sans nommer ses objets (`journal.ts:36`, `:46-53`) ; précédent de port
+    fourni par `sync` : `stationCopies?` (`types.ts:479`, `:771`). À choisir par K : (a) ranger, pour chaque opération non captée,
+    les objets et champs que la session notifie pendant l'appel (une table propre au poste, migration de `sync`) ; (b) comparer, par
+    champ, la valeur de l'objet à la dernière valeur reçue du point (aucune table, mais une lecture des opérations reçues par objet) ;
+    (c) exclure tout objet d'un projet où une opération non captée a écrit depuis la dernière synchronisation (simple, plus large :
+    bloque des objets non touchés). Recommandation [P] : (a), précis par champ et lisible par le dossier de récupération ; (c)
+    seulement comme repli provisoire, limite écrite. Forme recommandée : le port sur `BackendModule`, comme `stationCopies`. Aucun
+    changement du protocole. Tant que ce choix manque, CF-WK et CF-W ne sont pas prêtes.
 41. **Colonnes écrivables de CardDAV** (v11, §2.21) : liste v1 (sept colonnes) à confirmer par M au moment A du sous-lot ; le
     « Téléphone » (cellule avec types) et « Organisation » (composantes réunies) pourront s'ajouter par une lecture de cellule dédiée.
 42. **Sémantique partielle des outils REST** (v11, §2.21) : pour chaque outil retenu par CF-C, la documentation qui dit que les champs
     absents du corps ne changent pas est citée dans `semanticsDoc` et relue au lot ; un outil sans telle garantie reste en lecture
     seule. Un corps complet relu (lecture-modification-écriture JSON) n'est pas conçu.
-43. **Règle R9 des messages** (v11, §2.11) : à confirmer par M au moment A de CF-E1a ; la même règle vaut pour toute tranche qui ajoute
-    un message à une vue filtrée par `filterConnectorRows`. Alternative écartée : élargir `neutralMessages` aux numéros de ligne
+43. **Règle R9 des messages** (v11, §2.11) : **intégrée** avec CF-E1a (essai `connectors-lecteur-partiel.test.ts`) ; la même règle vaut pour
+    toute tranche qui ajoute un message à une vue filtrée par `filterConnectorRows` (CF-W). Alternative écartée : élargir `neutralMessages` aux numéros de ligne
     (`access/service.ts`, COORD) ; elle ne règle pas les messages des lignes gardées, et elle ferait de CF-E1a une tranche sur
     `access/service.ts`.
 44. **Classes R-ECR-7b de `commitWrites`** (v11, CF8 point 14) : proposées [P] (γ pour accès perdu ou projet non écrivable ; β ou γ
     pour une révision dépassée) ; à confirmer par K et M au moment A de CF8, avec le mécanisme commun de T0r.
+45. **Bornes des pointeurs d'écriture** (v12, §2.21) : grammaire des jetons (`^[A-Za-z_][A-Za-z0-9_.:-]{0,63}$`), profondeur 4 et valeurs
+    de `merge` à confirmer par M au moment A de CF-W ; un outil dont les champs ont des noms numériques resterait non écrivable (limite).
+46. **`exchangeTyped`** (v12, §2.6) : nom, forme et classement `sent` des codes d'erreur à confirmer par M au moment A de CF1a ; `send`
+    et ses textes ne changent pas pour WebDAV et CalDAV.
+47. **Profil d'écriture** (v12, §2.12) : format des échanges d'écriture du profil `project-os/connector-profile` v1, à figer avec le
+    format du descripteur dans CF-X.
+48. **Sélection du courriel CardDAV** (v12, §2.21) : copie de la règle de `vcardContact` dans `vcard-patch.ts`, gardée par l'essai
+    différentiel ; si R (responsable de `vcard.ts`) propose d'exporter la sélection, la copie est remplacée par l'import.
+49. **Témoins « conçu » sans entrée nommée** (v12, CF0) : la forme « toute entrée non activable est « conçue » » remplace le choix d'une
+    entrée au moment A ; à confirmer par M.
 
 ---
 
 ## 6. Risques et registre
 
-**Registre (moment A)**, lignes nouvelles `prévu` : `UC39.references-uniques` (M ; remplace `UC39.lien-orphelin` ;
-couvre aussi le rapprochement par référence, les références inconnues écrites ailleurs et la décision `link`),
-`UC39.equipe-affichage` (M), `UC39.acces-connexion-realignement` (M), `UC39.regle-usage` (M), `UC39.source-rest` (M), `UC39.magasin-descripteurs` (M), `UC39.deux-sens` (M, CF-W et CF-W2), `UC39.creation-connecteur` (M, détection et assistant), `UC39.ldap` (M), `UC39.flux` (M), `UC39.choix-outils` (COORD),
+**Registre (moment A)**, lignes nouvelles `prévu` (v12 : `UC39.references-uniques` et `UC39.equipe-affichage` sont à inscrire
+**intégrées** — CF-E1a et CF-E0 n'ont au registre que la liste des tranches lancées le 2026-10-19, `REGISTRE…:461-468`) :
+`UC39.references-uniques` (M ; remplace `UC39.lien-orphelin` ; couvre aussi le rapprochement par référence, les références inconnues
+écrites ailleurs et la décision `link`), `UC39.equipe-affichage` (M), `UC39.acces-connexion-realignement` (M), `UC39.regle-usage` (M), `UC39.source-rest` (M), `UC39.magasin-descripteurs` (M), `UC39.deux-sens` (M, CF-W et CF-W2), `UC39.creation-connecteur` (M, détection et assistant), `UC39.ldap` (M), `UC39.flux` (M), `UC39.choix-outils` (COORD),
 `UC39.descripteur-<id>` (M), `UC39.carddav` (M), `UC39.publication-pages` (M), `UC39.descripteur-extension` (M et N),
 `UC39.oauth` (M), `UC39.ecritures-equipe` (M, K), `UC39.valeurs-recues` (M), `TECH.reseau-entreprise` (COORD, M),
 `TECH.port-navigateur` (COORD), `IF.precisions-acces-connecteurs` (IDENTITE), `UC39.verifie-windows` (COORD ; remplace `UC39.essais-services-reels`), `TECH.operations-locales-en-attente` (K, CF-WK, v11).
@@ -2978,10 +3322,15 @@ couvre aussi le rapprochement par référence, les références inconnues écrit
 | Échec au milieu de N écritures vers un outil (CF-W) | enregistrements 1 à k − 1 écrits, la suite non ; message faux « Rien n'a été modifié » ; doublon d'envoi à la reprise | écritures vers Project OS avant tout envoi ; un envoi à la fois, arrêt au premier refus ; journal propre au poste ; trace finale exacte ; reprise sans renvoi d'office (§2.21) ; essai « 412 sur l'enregistrement 2 de 3 » |
 | Écriture par remplacement entier chez l'outil (CF-W, v11) | photo, adresses, notes, autres numéros, propriétés `X-` d'une carte, ou champs non décrits d'un ticket effacés chez l'outil, sans retour possible | CardDAV : lecture-modification-écriture de la carte relue, autres lignes octet pour octet, colonnes écrivables limitées ; REST : `PATCH` ou `PUT` partiel documenté seulement ; essais « propriétés non reliées conservées » (§2.21) |
 | Base refaite trop tôt (CF-W, v11) | après un 412, la modification faite chez l'outil est écrasée sans conflit | T0 garde la base des champs destinés à l'outil ; seule Tk la refait ; essai « 412 sur 2 de 3 » avec conflit attendu (sonde S-B) |
-| Valeur locale non acceptée publiée chez l'outil (CF-W en équipe, v11) | l'outil garde une valeur que le point refuse ensuite | port CF-WK : objet avec opération en attente non envoyé ; essai « équipe » |
+| Valeur locale non acceptée publiée chez l'outil (CF-W en équipe, v11, élargi en v12) | l'outil garde une valeur que le point refuse ensuite, ou qu'il n'a jamais reçue (`local`, `refused`) | port CF-WK : champ écrit par une opération non `applied`, de tout état et de toute raison, non envoyé ; essais « équipe » par état |
+| Pointeur d'écriture indexé ou trop profond (CF-W, v12) | tableau ou objet imbriqué remplacé chez l'outil (autres responsables effacés), sans retour | bornes du schéma (membres d'objet, profondeur selon `merge`, tableau entier seulement s'il est déclaré) ; `buildUpdateBody` ; essai « champ tableau non relié conservé » |
+| Écriture d'un descripteur non vérifié (CF-S, CF-D, CF-IA, CF-X ; v12) | écriture chez l'outil selon une sémantique que personne n'a éprouvée | `both` seulement pour un descripteur fourni ou dont le profil d'écriture est rejoué pour son empreinte ; essai « `both` refusé » |
+| Message « rien n'a été modifié » après un envoi (CF-W, v12) | la personne croit qu'aucun enregistrement n'a changé alors qu'il a pu l'être | `exchangeTyped` sans texte ; issue `inconnu` avec son message ; essais délai et coupure |
+| Mauvaise adresse réécrite en CardDAV (v12) | une adresse non modifiée écrasée chez le serveur, puis reproposée à chaque analyse | sélection recopiée de `vcardContact` ; essai différentiel et deux cas |
 | Message qui nomme un objet illisible (CF-E1a, CF-E0, CF-W ; v11) | titre ou état d'un objet que le compte ne lit pas, ou numéro d'une ligne retirée, dans une vue filtrée | règle R9 ; essai du lecteur partiel ; rejeu des essais `acces-fuites-*` (sonde S-F) |
 | Registre périmé (v11) | procédure de chevauchement jouée contre des chantiers déjà intégrés, ou tranche retenue à tort | mise à jour du registre par COORD (§5, point 9) |
-| Minimum de sortie qui déclasse une capacité décidée (relectures v9 et v10) | sortie sans extensibilité, sans deux sens ou sans OAuth | minimum v11 avec CF-S, CF-D, CF-F, CF-W, deux sous-lots d'écriture, CF5, et CF5b et CF6 selon Q-CF-E ; Q-CF-C, Q-CF-D et Q-CF-E au propriétaire (§4, §7) |
+| Minimum de sortie qui déclasse une capacité décidée (relectures v9 et v10) | sortie sans extensibilité, sans deux sens ou sans OAuth | minimum v12 fixé par les décisions du 19 octobre : CF-S, CF-D, CF-F, CF-X, CF-IA, CF-W, CF-W2, deux sous-lots d'écriture, CF5, CF5b, CF6 (§7) |
+| Choix des outils non sourcé (CF-C, v12) | sept tranches bâties sur un classement d'extraits non vérifiés | CF-C refusée tant que ses sources primaires ne sont pas lues (§5, point 28) |
 | LDAP (CF3b) | dépendance non évaluée, limites de pagination, DN instable | évaluation avant adoption, recherche paginée, `entryUUID` ou `objectGUID` |
 | Libellé « vérifié » faux (D-CF-1) | « vérifié sur un compte réel » affiché sans compte réel | attribut `verification` qualifié, `verified` réservé (§2.23) |
 | Mémoire du processus principal | arrêt de l'application (précédent EC-58) | budget total, aucun instantané, essai mesuré |
@@ -2995,18 +3344,27 @@ couvre aussi le rapprochement par référence, les références inconnues écrit
 
 | Ensemble | Tranches | Unités |
 |---|---|---|
-| Six premières, sans aucune dépendance de choix | CF-E1a (1,3 à 1,8), CF-E0 (0,7 à 1,1), CF-E1b, CF0, CF1a, CF-R | 6,6 à 9,8 |
-| Socle des décisions | CF-T, CF-C, CF-S, CF-X, CF-D, CF-F, CF3, CF3b, CF-W (moteur, 2,0 à 2,9), CF-WK (0,2 à 0,4), sous-lot d'écriture CardDAV de CF-W (0,6 à 0,9) | 10,1 à 16,1 |
+| Six premières, sans aucune dépendance de choix | CF-E1a (1,3 à 1,8) et CF-E0 (0,7 à 1,1), **intégrées** ; CF-E1b, CF0, CF1a (2,8 à 3,9), CF-R | 6,7 à 10,0, dont 2,0 à 2,9 faites |
+| Socle des décisions | CF-T, CF-C, CF-S, CF-X (1,8 à 2,9), CF-D, CF-F, CF3, CF3b, CF-W (moteur, 2,3 à 3,3), CF-WK (0,4 à 0,7), sous-lot d'écriture CardDAV de CF-W (0,7 à 1,0) | 10,9 à 17,2 |
 | Écritures répliquées | CF8 | 3,4 à 5,4 |
 | Après le choix CF-C | CF1b, CF2 (×2), CF4, sous-lots d'écriture REST de CF-W (×2), CF-W2, CF6 (×2) | 6,8 à 11,5 |
 | OAuth, XOAUTH2 | CF5 (avec le port COORD), CF5b | 3,8 à 5,4 |
 | Assistant IA de création, passage à « vérifié » | CF-IA, CF-V | 1,6 à 2,6 |
-| **Ensemble recommandé** | tous les ensembles ci-dessus | **32,3 à 50,8** |
+| **Ensemble recommandé** | tous les ensembles ci-dessus | **33,2 à 52,1**, dont 2,0 à 2,9 faites |
 | Optionnelles | CF7 (0,7 à 1,0), CF-E1c (0,3 à 0,5) | 1,0 à 1,5 |
-| **Minimum qui couvre les six familles de R-26** (niveau « vérifié » de D-CF-1 A, sous réserve de Q-CF-B) | CF-E0, CF-E1a, CF0, CF1a, CF-T, CF-C, CF1b, CF4, CF-V | 10,1 à 15,0 |
-| **Minimum de sortie v11** : ce que les textes confirmés rendent obligatoire à la sortie, avec les lectures provisoires [H] des cinq questions (LDAP en lecture seule ; CF-X, CF-IA, CF-W2 hors du minimum ; CF5b et CF6 dedans, Q-CF-E (a)) | minimum des six familles (10,1 à 15,0) + CF-E1b (0,2 à 0,4) et CF8 (3,4 à 5,4) pour D-CF-6 = B + CF3 (0,8 à 1,2) et CF3b (1,2 à 1,9) pour D-CF-7 + CF-S (1,0 à 1,6), CF-D (1,0 à 1,6) et CF-F (0,6 à 1,0) pour R-30 (« plateforme extensible », `DELIVERY_PLAN.md:90-92`), UC-39 (« ajout d'outil sans modifier le cœur », `USE_CASES.md:72`) et D-CF-10 + CF-W (2,0 à 2,9), CF-WK (0,2 à 0,4), sous-lot d'écriture REST de l'outil de CF1b (0,3 à 0,5) et sous-lot CardDAV (0,6 à 0,9) pour D-CF-5 + **CF5 (3,2 à 4,3) pour D-CF-4 = B** (option « C. Pas d'OAuth pour la sortie » non retenue) + **CF5b (0,6 à 1,1) et CF6, première ressource pour Microsoft et pour Google (2,0 à 4,0)**, lecture (a) de Q-CF-E | **27,2 à 42,2** |
-| Variations selon les réponses | Q-CF-C : (a) + CF-X et CF-IA (2,6 à 4,2) ; (b) + CF-X (1,6 à 2,6) ; (c) + 0. Q-CF-D : (a) + CF-W2 (0,8 à 1,2) ; (b) et (c) + 0. Q-CF-E : (a) + 0 ; (b) − CF6 (2,0 à 4,0) ; (c) − CF5b et CF6 (2,6 à 5,1). Q-CF-A : écriture LDAP, non estimée | plancher **24,6 à 37,1** (Q-CF-E (c), Q-CF-C (c), Q-CF-D (b) ou (c)) ; plafond **30,6 à 47,6** (Q-CF-C (a), Q-CF-D (a), Q-CF-E (a)) ; hors LDAP |
-| Hors estimation | CF-XC (X4), recette Windows de l'application installée et accord du propriétaire pour les exécutions facturables (`OPEN_QUESTIONS.md:85`), essais à deux postes réels, évaluations de composants (LDAP, XML), écriture LDAP (Q-CF-A), corps complet relu pour un outil REST à écriture par remplacement (§5, point 42) | — |
+| **Minimum qui couvre les six familles de R-26** (niveau « vérifié » de D-CF-1 A et Q-CF-B) | CF-E0, CF-E1a (intégrées), CF0, CF1a, CF-T, CF-C, CF1b, CF4, CF-V | 10,2 à 15,2 |
+| **Minimum de sortie v12** : ce que les textes et les décisions rendent obligatoire à la sortie, sans lecture provisoire | minimum des six familles (10,2 à 15,2) + CF-E1b (0,2 à 0,4) et CF8 (3,4 à 5,4) pour D-CF-6 = B + CF3 (0,8 à 1,2) et CF3b en lecture (1,2 à 1,9) pour D-CF-7 et Q-CF-A + CF-S (1,0 à 1,6), CF-D (1,0 à 1,6), CF-F (0,6 à 1,0), **CF-X (1,8 à 2,9) et CF-IA (1,0 à 1,6)** pour D-CF-10, D-CF-11 et **Q-CF-C (a)** + CF-W (2,3 à 3,3), CF-WK (0,4 à 0,7), sous-lot d'écriture REST de l'outil de CF1b (0,3 à 0,5), sous-lot CardDAV (0,7 à 1,0) et **CF-W2 (0,8 à 1,2)** pour D-CF-5 et **Q-CF-D (a)** + CF5 (3,2 à 4,3), CF5b (0,6 à 1,1) et CF6, première ressource pour Microsoft et pour Google (2,0 à 4,0), pour D-CF-4 = B et **Q-CF-E (a)** | **31,5 à 48,9**, dont 2,0 à 2,9 faites : **reste 29,5 à 46,0** |
+| Variations selon les réponses | **aucune** : les cinq questions sont tranchées (§4) | — |
+| Hors estimation | CF-XC (X4), exécutions hébergées et accord du propriétaire pour chacune (`OPEN_QUESTIONS.md:85`), recette humaine Windows 11 des connecteurs à fichier Office (décision 12B, « attend la qualification »), essais à deux postes réels, évaluations de composants (LDAP, XML), reprise de CF-C (sources primaires), corps complet relu pour un outil REST à écriture par remplacement (§5, point 42) | — |
+
+Écarts avec la v11 (v12) : CF-E1a et CF-E0 sont faites (2,0 à 2,9 unités) ; CF1a passe de 2,7–3,7 à 2,8–3,9 (`exchangeTyped`) ; CF-W de
+2,0–2,9 à 2,3–3,3 (pointeurs bornés, `buildUpdateBody`, règle d'origine, issues de transport typées, essais d'équipe par état) ;
+sous-lot CardDAV de 0,6–0,9 à 0,7–1,0 (essai différentiel du courriel) ; CF-WK de 0,2–0,4 à 0,4–0,7 (tous les états non `applied`,
+par champ, opérations non captées) ; CF-X de 1,6–2,6 à 1,8–2,9 (rejeu d'écriture). Ensemble recommandé : 32,3–50,8 devient 33,2–52,1.
+Minimum des six familles : 10,1–15,0 devient 10,2–15,2. Minimum de sortie : 27,2–42,2 (avec les lectures provisoires de la v11)
+devient 31,5–48,9, dont + 3,6 à + 5,7 pour Q-CF-C (a) et Q-CF-D (a) (CF-X 1,8 à 2,9, CF-IA 1,0 à 1,6, CF-W2 0,8 à 1,2) et + 0,7 à
++ 1,0 pour les corrections de la relecture v11 ; Q-CF-E (a) confirme la lecture de la v11 (+ 0) ; Q-CF-A ne demande aucune tranche.
+Les bornes de la v11 (24,6 à 47,6 selon les réponses) n'ont plus d'objet.
 
 Écarts avec la v10 (v11) : CF-E1a passe de 1,2–1,7 à 1,3–1,8 (règle R9, essai du lecteur partiel) ; CF-E0 de 0,7–1,0 à 0,7–1,1 (lignes
 citées à partir des lignes rendues, cas du lecteur partiel) ; CF-W de 1,8–2,6 à 2,0–2,9 (écriture sans perte côté REST, réponses
@@ -3622,6 +3980,81 @@ Synthèse reçue :
 > Fiche relue : /tmp/claude-0/-home-user-project-os-desktop/d0258111-12d8-5652-bc3a-b4e34ea7c1d9/scratchpad/patches18/fiches/connecteurs-familles.md
 
 
+## Annexe P — Relecture d'architecte de la v11 (2026-10-19), texte reçu
+
+Texte reçu tel quel (relecture de la v11 ; les numéros de ligne cités sont ceux de la v11). Réponses au §8.8.
+
+- **major** — L'écriture REST sans perte n'est garantie ni par le schéma ni par un essai dès que le descripteur ne vient pas d'un sous-lot fourni. La fiche affirme pourtant cette garantie : §2.21, l. 1994, « vrai par `PATCH` ou `PUT` partiel documenté », et §2.17, « le reste de l'enregistrement est gardé ».
+
+  (a) Pointeurs non bornés. Les pointeurs de `write.update.fields` ne sont pas limités (l. 1801, 1833-1840). Un jeton d'indice de tableau est permis, ainsi qu'un objet imbriqué. La façon de construire le corps à partir d'un pointeur n'est pas écrite. Or un `PATCH` documenté comme partiel au premier niveau remplace un tableau entier, et une fusion JSON Merge Patch (RFC 7396) aussi.
+  - Scénario : la colonne « Responsable » est reliée à `/assignees/0/username`. C'est le pointeur naturel, celui de la lecture.
+  - Le maître « Project OS » est permis, car la règle 3 (l. 1686) accepte toute colonne qui a un pointeur d'écriture.
+  - Le corps envoyé est `{"assignees":[{"username":"x"}]}`.
+  - Résultat : les autres responsables sont effacés chez l'outil. La perte est sans retour, car il n'y a pas de compensation et CF-T ne garde que des empreintes.
+
+  (b) Aucune restriction selon l'origine. Rien n'empêche ces descripteurs de porter `write.update` :
+  - un descripteur saisi à la main (CF-S, l. 2029) ;
+  - un brouillon détecté puis modifié (CF-D, l. 2023) ;
+  - un brouillon de l'IA (CF-IA) ;
+  - un descripteur d'extension (CF-X).
+
+  Rien ne vérifie leur écriture :
+  - `semanticsDoc` n'est qu'une adresse, que personne ne relit ;
+  - l'essai de connexion se limite à un `GET` (l. 1529) ;
+  - le rejeu du profil n'exécute que la lecture (l. 1527) ;
+  - seuls les sous-lots fournis ont un « profil simulé d'écriture » (l. 2572).
+
+  CF-S, CF-D et CF-W font partie du minimum de sortie : ce chemin existe donc dès la sortie.
+
+  À faire :
+  1. Borner les pointeurs d'écriture : membres d'objet seulement, ni indice ni « - » ; une colonne `list` n'est écrite en entier que si elle est déclarée ainsi.
+  2. Écrire comment le corps est construit à partir des pointeurs.
+  3. En v1, n'accepter `write` que pour les descripteurs fournis. Sinon, exiger qu'un profil d'écriture soit rejoué avant de permettre `both`.
+  4. Ajouter trois essais :
+     - un pointeur indexé est refusé par le schéma ;
+     - `both` est refusé pour un descripteur dont l'écriture n'a pas été rejouée ;
+     - un champ tableau non relié est conservé chez l'outil après écriture.
+- **minor** — La règle d'équipe de CF-W est incomplète (§2.21 « Équipe », l. 1924-1932 ; CF-WK, l. 2581-2585). Le port ne rend que les opérations `open`, `pending` et `interrupted`. Or `sync_ops` connaît deux autres états où la valeur locale n'a pas été acceptée par le point :
+  - `local` : raisons `not-registered` et `old-node`, qui seront renvoyées, et `out-of-scope` et `too-large`, qui ne partiront jamais (`sync/service.ts:569, 2710, 2727, 3518`) ;
+  - `refused` : l'effet reste sur le poste tant qu'un conflit est ouvert (`sync/service.ts:2826-2836`, « l'effet resté ici est présenté par le conflit du point »).
+
+  La phrase « Un objet sans opération en attente a une valeur acceptée par le point » (l. 1928) est donc fausse. CF-W publierait chez l'outil une valeur que le point a refusée, ou qu'il n'a jamais reçue. L'outil la garderait jusqu'à une nouvelle application confirmée. C'est le risque que le mineur 6 de la relecture v10 visait. De plus, l'essai « opération refusée » de CF-WK n'écrit pas le résultat attendu.
+
+  À faire : exclure tout objet qui a une opération autre que `applied` (au minimum `local`, et `refused` tant qu'un conflit est ouvert), et ajouter les essais correspondants.
+- **minor** — CF-W écrit par la fonction d'échange commune `exchange`, c'est-à-dire `send` (`remote.ts:125-151`, §2.6). Or `send` transforme les échecs de transport en `PosError`, dont le texte dit « rien n'a été modifié » : délai (l. 142), serveur injoignable (l. 148), et `httpProblem` pour les réponses 3xx et 5xx (l. 154-163). En plus, le genre de l'échec est perdu.
+
+  Pour un `PATCH`, un délai ou une coupure doit être classé `inconnu`, et ce texte serait faux. Pourtant :
+  - `remote.ts` n'est pas dans les fichiers de CF-W (§3.4 : CF1a → CF-R → CF-X) ;
+  - l'essai « délai sur r2 » ne vérifie pas que la ligne ne contient pas « rien n'a été modifié ».
+
+  À faire :
+  - que CF1a expose des erreurs de transport typées, ou une variante d'écriture d'`exchange` ;
+  - dire quel message porte la ligne d'un enregistrement `inconnu` ;
+  - étendre l'assertion « aucun « Rien n'a été modifié » » aux cas de délai et de coupure.
+- **minor** — Un fichier d'essai reste non attribué, malgré la correction du mineur 5 de la v10. La liste de CF-W (l. 2564) place « `both`, dont `carddav` refusé » dans `connectors-usage-guard.test.ts`. Or le §3.4 (l. 2691) dit que ce fichier ne contient plus aucun cas `carddav` en v11.
+
+  Le sous-lot d'écriture CardDAV doit inverser ce refus. Pourtant, ses fichiers (vague 7 : `vcard-patch.ts`, `connectors-vcard-patch.test.ts`, `sources/carddav.ts`, `connectors-sens.test.ts`) ne comprennent ni `connectors-usage-guard.test.ts` ni `connectors-usage-guard-carddav.test.ts`. Ce sous-lot ne peut donc pas s'intégrer vert sans toucher un fichier qui ne lui est pas attribué.
+
+  À faire : mettre le refus dans `connectors-sens.test.ts`, ou attribuer le fichier au sous-lot et l'inscrire au §3.4.
+- **minor** — CardDAV, colonne « Courriel » : `patchVCard` doit écrire « la propriété `EMAIL` que `vcardContact` a retenue en premier, repérée par sa ligne ». Mais :
+  - `vcardContact` choisit cette adresse avec `byPreference` : `PREF` ou `TYPE=pref` d'abord, puis l'ordre du fichier, les valeurs vides étant écartées (`vcard.ts:273-276, 294`) ;
+  - cette fonction n'est pas exportée ;
+  - `VCardContact` ne rend que des textes, pas la propriété ni sa ligne ;
+  - `vcard.ts` doit rester inchangé.
+
+  `patchVCard` doit donc recopier la règle. Si sa copie diverge, il écrit dans une autre adresse `EMAIL` que celle montrée : une adresse que la personne n'a pas modifiée est écrasée chez le serveur, puis la même écriture est reproposée à chaque analyse. L'essai unitaire prévu ne couvre que « Fonction » et « Prénom ».
+
+  À faire :
+  - ajouter deux cas à l'essai : `EMAIL;TYPE=pref` en seconde position, et `EMAIL` vide en première position ;
+  - ou faire exporter la sélection par le responsable de `vcard.ts` (R).
+- **minor** — Q-CF-E : un fait utile au choix est laissé en hypothèse. La question dit que, sans CF5b, un compte Microsoft 365 ou Google ne se connecte en messagerie que si le fournisseur accepte encore un mot de passe d'application [H], « la fiche ne l'affirme pas ». Or Microsoft a publiquement désactivé l'authentification de base IMAP et POP dans Exchange Online à partir d'octobre 2022. Avec l'option (c), un compte de messagerie Microsoft 365 ne pourrait donc pas se connecter à la sortie.
+
+  La question reste neutre dans sa forme, mais elle sous-estime l'effet de (c). À faire : vérifier ce fait par fournisseur avant de présenter la question, et l'écrire dans la colonne des faits.
+- **minor** — Incohérences de rapport :
+  - §2.16, « Réseau » (l. 1632) : la fiche dit encore « `GET` seulement pour une source REST », alors que CF-W envoie `PATCH` ou `PUT` en `both`.
+  - U7b est placé dans `connectors-lien-orphelin.test.ts` (l. 2216) et dans `connectors-references-uniques.test.ts` (§3.4, l. 2689).
+  - CF-WK annonce « fichier nouveau de `sync/` » (§3.4), mais son détail ajoute « et sa déclaration » (l. 2583), ce qui touche probablement `sync/index.ts`, fichier de T1c de `sync-documents`. Quand K choisit le port de `ModuleContext`, la ligne `types.ts` du §3.4 (« CF-R → CF5 ») ne cite pas CF-WK.
+
 ## 8. Réponses à la relecture
 
 ### 8.1 Relectures précédentes — rappel
@@ -4073,76 +4506,156 @@ prêtes des trois autres fiches.
 Ce qui reste ouvert après la v11 : les cinq questions au propriétaire (§4) ; les points techniques 36 à 44 du §5, à confirmer par M
 ou K au moment A ; la mise à jour du registre par COORD (point 9) ; la preuve rouge puis verte de chaque ajout, dans sa tranche.
 
+### 8.8 Onzième relecture (v11) : réponses de la v12
 
-## Annexe — dernière relecture d'architecte (2026-10-19)
+La relecture de la v11 relevait un défaut majeur et six mineurs (texte reçu en annexe P). Chaque défaut a été vérifié au code à la
+tête **`4a291a08`** ; la v12 applique en plus les décisions du propriétaire du 19 octobre 2026 et l'intégration de CF-E1a et de
+CF-E0. Aucune sonde n'a été exécutée : les corrections sont des **propositions [P]**, avec leurs essais à écrire rouge puis vert dans
+leur tranche. Aucun fichier du dépôt n'est modifié.
 
-- **major** — L'écriture REST sans perte n'est garantie ni par le schéma ni par un essai dès que le descripteur ne vient pas d'un sous-lot fourni. La fiche affirme pourtant cette garantie : §2.21, l. 1994, « vrai par `PATCH` ou `PUT` partiel documenté », et §2.17, « le reste de l'enregistrement est gardé ».
-  
-  (a) Pointeurs non bornés. Les pointeurs de `write.update.fields` ne sont pas limités (l. 1801, 1833-1840). Un jeton d'indice de tableau est permis, ainsi qu'un objet imbriqué. La façon de construire le corps à partir d'un pointeur n'est pas écrite. Or un `PATCH` documenté comme partiel au premier niveau remplace un tableau entier, et une fusion JSON Merge Patch (RFC 7396) aussi.
-  - Scénario : la colonne « Responsable » est reliée à `/assignees/0/username`. C'est le pointeur naturel, celui de la lecture.
-  - Le maître « Project OS » est permis, car la règle 3 (l. 1686) accepte toute colonne qui a un pointeur d'écriture.
-  - Le corps envoyé est `{"assignees":[{"username":"x"}]}`.
-  - Résultat : les autres responsables sont effacés chez l'outil. La perte est sans retour, car il n'y a pas de compensation et CF-T ne garde que des empreintes.
-  
-  (b) Aucune restriction selon l'origine. Rien n'empêche ces descripteurs de porter `write.update` :
-  - un descripteur saisi à la main (CF-S, l. 2029) ;
-  - un brouillon détecté puis modifié (CF-D, l. 2023) ;
-  - un brouillon de l'IA (CF-IA) ;
-  - un descripteur d'extension (CF-X).
-  
-  Rien ne vérifie leur écriture :
-  - `semanticsDoc` n'est qu'une adresse, que personne ne relit ;
-  - l'essai de connexion se limite à un `GET` (l. 1529) ;
-  - le rejeu du profil n'exécute que la lecture (l. 1527) ;
-  - seuls les sous-lots fournis ont un « profil simulé d'écriture » (l. 2572).
-  
-  CF-S, CF-D et CF-W font partie du minimum de sortie : ce chemin existe donc dès la sortie.
-  
-  À faire :
-  1. Borner les pointeurs d'écriture : membres d'objet seulement, ni indice ni « - » ; une colonne `list` n'est écrite en entier que si elle est déclarée ainsi.
-  2. Écrire comment le corps est construit à partir des pointeurs.
-  3. En v1, n'accepter `write` que pour les descripteurs fournis. Sinon, exiger qu'un profil d'écriture soit rejoué avant de permettre `both`.
-  4. Ajouter trois essais :
-     - un pointeur indexé est refusé par le schéma ;
-     - `both` est refusé pour un descripteur dont l'écriture n'a pas été rejouée ;
-     - un champ tableau non relié est conservé chez l'outil après écriture.
-- **minor** — La règle d'équipe de CF-W est incomplète (§2.21 « Équipe », l. 1924-1932 ; CF-WK, l. 2581-2585). Le port ne rend que les opérations `open`, `pending` et `interrupted`. Or `sync_ops` connaît deux autres états où la valeur locale n'a pas été acceptée par le point :
-  - `local` : raisons `not-registered` et `old-node`, qui seront renvoyées, et `out-of-scope` et `too-large`, qui ne partiront jamais (`sync/service.ts:569, 2710, 2727, 3518`) ;
-  - `refused` : l'effet reste sur le poste tant qu'un conflit est ouvert (`sync/service.ts:2826-2836`, « l'effet resté ici est présenté par le conflit du point »).
-  
-  La phrase « Un objet sans opération en attente a une valeur acceptée par le point » (l. 1928) est donc fausse. CF-W publierait chez l'outil une valeur que le point a refusée, ou qu'il n'a jamais reçue. L'outil la garderait jusqu'à une nouvelle application confirmée. C'est le risque que le mineur 6 de la relecture v10 visait. De plus, l'essai « opération refusée » de CF-WK n'écrit pas le résultat attendu.
-  
-  À faire : exclure tout objet qui a une opération autre que `applied` (au minimum `local`, et `refused` tant qu'un conflit est ouvert), et ajouter les essais correspondants.
-- **minor** — CF-W écrit par la fonction d'échange commune `exchange`, c'est-à-dire `send` (`remote.ts:125-151`, §2.6). Or `send` transforme les échecs de transport en `PosError`, dont le texte dit « rien n'a été modifié » : délai (l. 142), serveur injoignable (l. 148), et `httpProblem` pour les réponses 3xx et 5xx (l. 154-163). En plus, le genre de l'échec est perdu.
-  
-  Pour un `PATCH`, un délai ou une coupure doit être classé `inconnu`, et ce texte serait faux. Pourtant :
-  - `remote.ts` n'est pas dans les fichiers de CF-W (§3.4 : CF1a → CF-R → CF-X) ;
-  - l'essai « délai sur r2 » ne vérifie pas que la ligne ne contient pas « rien n'a été modifié ».
-  
-  À faire :
-  - que CF1a expose des erreurs de transport typées, ou une variante d'écriture d'`exchange` ;
-  - dire quel message porte la ligne d'un enregistrement `inconnu` ;
-  - étendre l'assertion « aucun « Rien n'a été modifié » » aux cas de délai et de coupure.
-- **minor** — Un fichier d'essai reste non attribué, malgré la correction du mineur 5 de la v10. La liste de CF-W (l. 2564) place « `both`, dont `carddav` refusé » dans `connectors-usage-guard.test.ts`. Or le §3.4 (l. 2691) dit que ce fichier ne contient plus aucun cas `carddav` en v11.
-  
-  Le sous-lot d'écriture CardDAV doit inverser ce refus. Pourtant, ses fichiers (vague 7 : `vcard-patch.ts`, `connectors-vcard-patch.test.ts`, `sources/carddav.ts`, `connectors-sens.test.ts`) ne comprennent ni `connectors-usage-guard.test.ts` ni `connectors-usage-guard-carddav.test.ts`. Ce sous-lot ne peut donc pas s'intégrer vert sans toucher un fichier qui ne lui est pas attribué.
-  
-  À faire : mettre le refus dans `connectors-sens.test.ts`, ou attribuer le fichier au sous-lot et l'inscrire au §3.4.
-- **minor** — CardDAV, colonne « Courriel » : `patchVCard` doit écrire « la propriété `EMAIL` que `vcardContact` a retenue en premier, repérée par sa ligne ». Mais :
-  - `vcardContact` choisit cette adresse avec `byPreference` : `PREF` ou `TYPE=pref` d'abord, puis l'ordre du fichier, les valeurs vides étant écartées (`vcard.ts:273-276, 294`) ;
-  - cette fonction n'est pas exportée ;
-  - `VCardContact` ne rend que des textes, pas la propriété ni sa ligne ;
-  - `vcard.ts` doit rester inchangé.
-  
-  `patchVCard` doit donc recopier la règle. Si sa copie diverge, il écrit dans une autre adresse `EMAIL` que celle montrée : une adresse que la personne n'a pas modifiée est écrasée chez le serveur, puis la même écriture est reproposée à chaque analyse. L'essai unitaire prévu ne couvre que « Fonction » et « Prénom ».
-  
-  À faire :
-  - ajouter deux cas à l'essai : `EMAIL;TYPE=pref` en seconde position, et `EMAIL` vide en première position ;
-  - ou faire exporter la sélection par le responsable de `vcard.ts` (R).
-- **minor** — Q-CF-E : un fait utile au choix est laissé en hypothèse. La question dit que, sans CF5b, un compte Microsoft 365 ou Google ne se connecte en messagerie que si le fournisseur accepte encore un mot de passe d'application [H], « la fiche ne l'affirme pas ». Or Microsoft a publiquement désactivé l'authentification de base IMAP et POP dans Exchange Online à partir d'octobre 2022. Avec l'option (c), un compte de messagerie Microsoft 365 ne pourrait donc pas se connecter à la sortie.
-  
-  La question reste neutre dans sa forme, mais elle sous-estime l'effet de (c). À faire : vérifier ce fait par fournisseur avant de présenter la question, et l'écrire dans la colonne des faits.
-- **minor** — Incohérences de rapport :
-  - §2.16, « Réseau » (l. 1632) : la fiche dit encore « `GET` seulement pour une source REST », alors que CF-W envoie `PATCH` ou `PUT` en `both`.
-  - U7b est placé dans `connectors-lien-orphelin.test.ts` (l. 2216) et dans `connectors-references-uniques.test.ts` (§3.4, l. 2689).
-  - CF-WK annonce « fichier nouveau de `sync/` » (§3.4), mais son détail ajoute « et sa déclaration » (l. 2583), ce qui touche probablement `sync/index.ts`, fichier de T1c de `sync-documents`. Quand K choisit le port de `ModuleContext`, la ligne `types.ts` du §3.4 (« CF-R → CF5 ») ne cite pas CF-WK.
+**Décisions du 19 octobre appliquées** (§1.1, §4, mot pour mot) : Q-CF-A (LDAP en lecture seule en v1 : §2.10, §2.21, CF3b, essai
+de refus de `both`) ; Q-CF-B (recette hébergée, recette humaine pour un connecteur qui ouvre des fichiers Office : §2.23, CF-V, qui
+n'attend plus de réponse) ; Q-CF-C (a) (CF-S, CF-D, CF-F, CF-X, CF-IA à la sortie : §2.22, §7) ; Q-CF-D (a) (CF-W2 à la sortie : §2.21,
+§3.3) ; Q-CF-E (a) (CF5, CF5b, CF6 à la sortie : §3.3, §7) ; Q-PART (§2.24, sans effet sur les règles de la fiche). **Aucune question
+au propriétaire ne reste ouverte** pour cette fiche (§4).
+
+**Tranches marquées intégrées** : CF-E1a (`dfbe8fc1`) et CF-E0 (`ef745ae6`), relues au code (§1.11), avec ce qui n'a pas suivi
+(écart, réserve UC-39, guide : §5, points 12 et 14). CF-C est **en cours** (second tour refusé, §1.9, §5 point 28).
+
+1. **Majeur — écriture REST sans perte non garantie hors des sous-lots fournis.** **Juste.** Vérifié : la v11 n'imposait aucune borne
+   aux pointeurs de `write.update.fields` ni la façon de construire le corps ; le rejeu de profil de CF-X n'exécutait que la lecture
+   (§2.12 de la v11) ; aucune règle ne liait `both` à l'origine du descripteur. Fait :
+   - (a) **pointeurs bornés** (§2.21) : pointeur JSON de 1 à 4 jetons, chaque jeton un nom de membre (ni indice, ni « - », ni vide) ;
+     un seul jeton avec `merge: 'top-level'` ; pas de pointeurs en préfixe ; une colonne `list` n'est écrite en entier que si elle
+     est déclarée `wholeList`, jamais une liste d'objets ; une colonne lue par un pointeur indexé n'est pas écrivable (règle 3 du §2.18) ;
+   - (a) **construction du corps** écrite : `buildUpdateBody` (`rest-body.ts`, nouveau), objets intermédiaires seulement, conversion
+     par genre, jamais `null`, valeur vidée = ligne en erreur ;
+   - (b) **règle d'origine** (§2.18 règle 2, §2.21) : `both` permis pour une source REST seulement si son descripteur est `fourni` ou si
+     le rejeu d'écriture de son profil a réussi pour son empreinte (CF-X étend le rejeu à l'écriture, §2.12 ; valable aussi pour un
+     descripteur de CF-S, CF-D ou CF-IA auquel un profil est joint) ; même règle pour CF-W2 ;
+   - **trois essais demandés**, dans `connectors-descriptor.test.ts` (pointeur indexé refusé par le schéma) et
+     `connectors-sens.test.ts` (« `both` refusé pour un descripteur dont l'écriture n'a pas été rejouée », 0 requête ; « champ tableau
+     non relié conservé chez l'outil après écriture », rouge contre un corps construit sur les pointeurs de lecture), plus
+     `connectors-rest-body.test.ts` ;
+   - la phrase fausse de la v11 (« vrai par `PATCH` ou `PUT` partiel documenté ») est remplacée par une garantie bornée et prouvée
+     (§2.21, Limites ; §2.17) ; tailles : CF-W 2,3 à 3,3 ; CF-X 1,8 à 2,9.
+2. **Mineur 1 — règle d'équipe incomplète.** **Juste**, et plus large que relevé. Vérifié : `sync_ops.state` a six valeurs
+   (`sync/index.ts:56`) ; passages à `local` (`sync/service.ts:569`, `:2710`, `:2727`, `:3518`) ; refus qui laisse l'effet sur le poste
+   (`:2829-2839`) ; en plus, **toute méthode `connectors.*` est `declared`** (`connectors/index.ts:36`, `dispatcher.ts:71`), donc
+   gardée en `local` (`journal.ts:36`) sans nommer ses objets (`journal.ts:46-53`). Fait (§2.21 « Équipe », CF-WK §3.3) :
+   - la phrase « un objet sans opération en attente a une valeur acceptée par le point » est retirée ;
+   - règle : un enregistrement n'est pas envoyé si un champ à lui envoyer a été écrit sur ce poste par une opération dont l'état n'est
+     pas `applied` (toute raison de `local`, `refused` jusqu'à une valeur renvoyée par le point ou un réalignement) ; la règle est **par
+     champ**, faute de quoi la T0 de CF-W, locale avant CF8, bloquerait toute écriture ultérieure ;
+   - CF-WK rend ces champs ; le mécanisme pour les opérations non captées est un choix de K, présenté avec trois options et une
+     recommandation (§5, point 40) ; CF-WK passe à 0,4 à 0,7 et n'est pas prête tant que ce choix manque ;
+   - essais : un cas par état et par raison, dont `local` `declared` d'une autre connexion (E3) et `refused` avec et sans conflit ; le
+     résultat attendu de « opération refusée » est écrit (champ rendu, aucun `PATCH`).
+3. **Mineur 2 — `send` et « rien n'a été modifié ».** **Juste.** Vérifié : `remote.ts:125-151`, textes l. 128, 142, 148 ; `httpProblem`
+   l. 154-163. Fait : CF1a exporte `exchangeTyped` (échec typé, `sent: 'no' | 'maybe'`, aucun texte), `send` en devient l'enveloppe
+   sans changement pour WebDAV et CalDAV (§2.6) ; CF-W et CF-W2 écrivent par `exchangeTyped` ; issues `inconnu` (délai, coupure,
+   réponse trop grosse) et `non envoyé` (connexion impossible) classées, chacune avec le message de sa ligne (§2.21, étape 4) ;
+   l'assertion « aucun « rien n'a été modifié » » couvre le délai et la coupure, sur la trace, les raisons, `warnings`, `problems` et les
+   messages de ligne. `remote.ts` reste un fichier de CF1a (§3.4).
+4. **Mineur 3 — fichier d'essai non attribué.** **Juste.** Fait : le refus de `both` pour `carddav` est dans `connectors-sens.test.ts`
+   (CF-W), que le sous-lot CardDAV possède et inverse ; `connectors-usage-guard.test.ts` n'a plus aucun cas `carddav` ; listes de CF-W
+   et du sous-lot, lignes du §3.4 corrigées.
+5. **Mineur 4 — « Courriel » en CardDAV.** **Juste.** Vérifié : `byPreference` (`vcard.ts:273-276`) non exportée ; valeurs vides écartées
+   après le tri (`:294`) ; `VCardContact` ne rend que des textes. Fait : `patchVCard` lit la carte par `parseVCards` (propriétés avec
+   leur ligne) et recopie la règle ; les deux cas demandés (`EMAIL;TYPE=pref` en seconde position, `EMAIL` vide en première) ; carte
+   aux seuls `EMAIL` vides refusée ; **essai différentiel** contre `vcardContact` sur au moins 40 cartes, rouge contre « première `EMAIL`
+   du fichier ». L'export par R reste possible (§5, point 48). Sous-lot CardDAV : 0,7 à 1,0.
+6. **Mineur 5 — fait laissé en hypothèse dans Q-CF-E.** **Sans objet depuis la décision.** Q-CF-E a été tranchée (a) le 19 octobre :
+   CF5b (messagerie par OAuth) est à la sortie, ce qui couvre le cas visé (un compte Microsoft 365 ou Google sans mot de passe
+   d'application). Le fait public cité par la relecture (fin de l'authentification de base IMAP et POP dans Exchange Online) n'a pas été
+   relu à la source dans cette session [H] ; il ne change plus aucun choix et sera relu au lot de CF5b, avec les guides par
+   fournisseur (§2.7).
+7. **Mineur 6 — incohérences de rapport.** **Justes toutes trois.**
+   - §2.16 « Réseau » réécrit : `GET` seulement en `incoming` ; en `both`, `PATCH` ou `PUT` partiel documenté, `PUT` conditionnel
+     CardDAV, `POST` ou `PUT` `If-None-Match` de création (CF-W2) ; jamais `DELETE`.
+   - U7b : vérifié dans `tests/integration/connectors-lien-orphelin.test.ts:313` (intégré) ; la ligne du §3.4 qui le plaçait dans
+     `connectors-references-uniques.test.ts` est corrigée.
+   - CF-WK : ses fichiers sont écrits (`types.ts` si le port est sur `BackendModule`, `sync/index.ts` pour sa déclaration,
+     `sync/pending-local.ts`, son essai) ; la ligne `types.ts` du §3.4 cite CF-WK (après T6b, une tranche à la fois avec CF-R et CF5) ;
+     `sync/index.ts` est inscrit après T1c de `sync-documents`.
+
+**Ce que j'ai changé en plus, trouvé en vérifiant** :
+- **numéros de ligne** des références qui servent aux tranches à construire, recalculés à `4a291a08` par `git diff -U0 e7c7ed4d HEAD`
+  et `grep` (§1.11) : `connectors/service.ts` et `spreadsheet.ts` ont bougé avec CF-E1a, `types.ts` avec T6b (`resolveAccessTarget`
+  l. 754), `SyncPanel.tsx` avec CF-E0 (l. 277) ; les sections historiques gardent ceux de leur tête ;
+- **CF0 rendue prête** sans choix laissé au moment A : barrière retenue [P] (son retrait ne ferait que réduire la tranche) ; témoins
+  « conçu » réécrits sans entrée nommée, ce qui évite à CF3, CF3b, CF-F, CF6 et CF4 de toucher `connectors-webdav.test.ts`,
+  `connectors-caldav.test.ts` et `providers.spec.ts` ;
+- **CF-E1b** : son essai rouge à la tête est l'inverse du témoin intégré de CF-E0 (`connectors-equipe-constat.test.ts:214`) ;
+- **§5 point 11** : CF-E1a a été intégrée sans l'option (a) (`spreadsheet.ts:1005`, `allowed: []`) ; la recommandation passe à CF8 ;
+- **points fermés** par l'intégration : 34, 37, 43 ; **points tranchés** par le propriétaire : 18, 20, 31.
+
+**Tranches prêtes après la v12** (§3.5), dans l'ordre, fichiers disjoints entre elles et de tout code en cours (trois arbres
+documentaires seulement), aucune question ouverte :
+1. **CF0** — `src/core/contracts/api/connectors.ts`, `connectors/{usable,service,migrations}.ts`, `src/core/connectors/catalog.ts` et
+   `catalog/<outil>.ts`, `ConnectionForm.tsx`, `ConnectorsPage.tsx`, `sources/registry.ts`, cinq formulaires et `panels/PagesPanel.tsx`
+   vides, `providers/connector-families.ts`, `ProvidersPage.tsx` ; essais `connectors-contract`, `providers-familles`,
+   `connectors-usage-guard` et ses quatre fichiers par genre, témoins réécrits de `connectors-webdav`, `connectors-caldav` et
+   `providers.spec.ts` ;
+2. **CF-E1b** — `connectors/access.ts` (nouveau), `connectors/index.ts` ; essais `connectors-acces-realignement` (nouveau),
+   `connectors-equipe-constat` (R4 inversé).
+Recouvrement noté avec les fiches voisines : `migrations-frozen.test.ts` (entrée de l'intégrateur, aussi listée par la T0 des
+assistants) et `ProvidersPage.tsx` (T4, T7, T15 des assistants, non prêtes) : une tranche à la fois.
+
+Ce qui reste ouvert après la v12 : aucune question au propriétaire ; la reprise de CF-C (point 28) ; le mécanisme de CF-WK (point 40) ;
+les documents de la coordination laissés par CF-E1a et CF-E0 (points 12 et 14) ; la mise à jour du registre (point 9) ; les points
+techniques 45 à 49, à confirmer par M au moment A ; la preuve rouge puis verte de chaque correction, dans sa tranche.
+
+## Annexe — dernière relecture d'architecte (v12, 2026-10-19), texte reçu
+Verdict : approuvée.
+- **minor** : Le choix de la barrière de version est marqué de deux façons contradictoires, et des préalables de CF0 n'apparaissent pas dans la table des tranches prêtes. Le §3.2, le §3.5 et le §8.8 disent « barrière retenue [P] » et « plus aucun choix laissé au moment A ». Pourtant, le §2.19 garde « Choix de la coordination au moment A de CF0 [O] », et le §5 point 4 reste ouvert (« la retenir ou écrire la limite »). D'autres points du §5 visent CF0 alors que la colonne « Question ouverte ? » de CF0 dit « aucune » : le point 49 (témoins « conçu », « à confirmer par M »), le point 39 (examen de chevauchement sur ProvidersPage.tsx avant CF0) et le point 9. Le point 9 a été vérifié : le registre, l. 567, dit encore CH-83 « actif » sur src/core/contracts/api/connectors.ts, et la fiche demande de le corriger avant la procédure de chevauchement. Aucun de ces points n'empêche CF0 d'être prête, puisqu'ils ne font au pire que réduire la tranche ou relèvent du rangement de la coordination. Mais la fiche doit le dire d'une seule façon : le §2.19 passe en [P] « retenue », le point 4 est fermé, et les préalables de coordination sont repris dans la ligne de CF0.
+- **minor** : La fiche affirme que « chaque numéro de ligne écrit dans les sections à construire a été vérifié à 4a291a08 ». C'est faux pour deux sections. Au §2.18 (règle d'usage de CF0, règle 2), la fiche cite les gardes INCOMING_MANUAL à `service.ts:288,431,525` ; à la tête, la constante est l. 293 et les gardes sont l. 452, 546 et 985 (le §1.11 donne les bons numéros). Au §2.20 (CF-T), elle cite `spreadsheet.ts:612-633` et `:614-619` ; à la tête, la comparaison d'un champ est l. 945-973, comme le dit le §1.11. Il faut corriger ces deux sections ou nuancer l'affirmation.
+- **minor** : Essai rouge de CF0, « connexion rest rangée : 0 requête ». La fiche dit qu'à la tête, la connexion est « lue comme du WebDAV, `PROPFIND` puis `GET` (annexe G3) ». Une sonde jouée à 4a291a08 (tête exportée sous /dev/shm, puis retirée) montre autre chose : `connectors.analyse` sur une ligne rangée en `remote.kind = 'rest'` envoie un seul `GET`. L'annexe G3 elle-même écrit « GET, GET, PUT » pour l'analyse suivie de l'application ; le `PROPFIND` vient de testRemote (G1). L'essai reste bien rouge à la tête, puisqu'il y a une requête au lieu de zéro. Seule la description est à corriger.
+- **minor** : CF-E1b n'a aucun essai négatif qui vérifie que le crochet rend le projet de la connexion elle-même. L'essai rouge est l'inversion de R4 ; les cas Z, H1, P6, Q7 et U7 au rôle « collab » sont des cas positifs ; le cas « projet perdu » ne couvre qu'un projet retiré du poste. Un crochet qui rendrait un mauvais projet ne serait détecté par aucun essai : par exemple, s'il lisait l'id de getSync comme un id de connexion, ou s'il rendait le projet du compte. Il faut ajouter à connectors-acces-realignement.test.ts le cas suivant : après réalignement, un compte « collab » d'Alpha appelle analyse, puis getSync, sur une connexion ou une synchronisation de Beta, projet que le poste garde, et il est refusé. Cet essai est rouge contre un crochet qui rend un autre projet.
+- **minor** : Le couplage d'essais du §3.5 ne cite que T1e. Or T1c de sync-documents, déclarée prête par cette fiche voisine, modifie le réalignement : versement au dossier de récupération des opérations `local` de raison `declared`, dont `connectors.apply`, et dossier écrit avant l'échange des copies. CF-E1b, elle, s'appuie sur le réalignement : connectors-equipe-constat R1 à R4, et connectors-acces-realignement. Il n'y a pas de fichier commun, mais il faut écrire que la seconde des deux tranches intégrée rejoue les essais de réalignement de l'autre.
+- **minor** : Règle d'origine de l'écriture REST (§4, « pas une restriction de D-CF-5 »). Pour un descripteur saisi (CF-S), détecté (CF-D) ou proposé par l'IA (CF-IA), `both` exige que l'administrateur joigne un profil d'écriture. Or le rejeu compare ce profil au descripteur qu'il a lui-même écrit : c'est une attestation par l'auteur, pas une preuve de la sémantique partielle de l'outil. En pratique, un outil ajouté par l'administrateur reste en lecture seule tant que celui-ci n'a pas rédigé de profil. Il faut l'écrire comme une limite dans le §2.17 et dans la ligne de risque du §6. Cela touche CF-W et CF-X, qui ne sont pas des tranches prêtes.
+
+Synthèse du relecteur : Relecture hostile de la fiche connecteurs-familles v12, à la tête 4a291a08. Le dépôt n'est pas modifié (`git status` vide). J'ai approuvé la fiche : aucun défaut bloquant ou majeur ne reste, seulement six mineurs.
+
+**Décisions** [V]
+- Je les ai comparées mot pour mot par script, de DECISIONS.md vers la fiche : D-CF-1 à D-CF-12, Q-CF-A à Q-CF-E, Q-PART, D-SD-7, D-SD-9, D-SD-11, D-UC08-2, D3, D4, D6, D7 et D8. Toutes sont présentes à l'identique.
+- Les effets sont fidèles :
+  - Q-CF-A : `ldap` refuse `both` ;
+  - Q-CF-B : recette hébergée, recette humaine seulement pour les fichiers Office (lecture marquée [P]) ; CF-V vient après CF0, et une exécution facturable attend l'accord du propriétaire ;
+  - Q-CF-C (a) : la lecture suit l'option (a) de DECISIONS_A_PRENDRE.md:853-861 ;
+  - Q-CF-D (a) : CF-W2, CardDAV compris ;
+  - Q-CF-E (a).
+- J'ai refait le calcul du minimum de sortie : 31,5 à 48,9 unités, dont 2,0 à 2,9 faites, il reste 29,5 à 46,0. C'est exact.
+
+**Défauts de l'annexe P** : les sept sont traités.
+- Majeur : pointeurs bornés, `buildUpdateBody`, règle d'origine, trois essais.
+- Mineurs : règle d'équipe par champ, tous les états autres que `applied` compris ; `exchangeTyped` et messages des issues « inconnu » et « non envoyé » ; refus CardDAV dans connectors-sens ; courriel CardDAV avec ses deux cas et un essai différentiel ; Q-CF-E sans objet depuis la décision ; incohérences corrigées.
+- Au code : remote.ts:125-163, sync/index.ts:56, sync/service.ts:569, 2710, 2727, 3518 et 2829-2839, journal.ts:36 et 46-53, vcard.ts:16-26, 273-276 et 294. Tous exacts.
+
+**Affirmations vérifiées**
+- Numéros de ligne du §1.11 : service.ts, spreadsheet.ts, types.ts:754, access/service.ts:442, targets.ts:222, 231-232 et 240-246, contracts/api/connectors.ts:102, 113 et 129, ConnectionForm:55, ProvidersPage:319, les témoins webdav:97, caldav:73 et providers.spec:55, migrations.ts:35-44, archive.ts:291, 432 et 674-679, backup/index.ts. Tous exacts.
+- Intégrations CF-E1a et CF-E0 : exactes.
+- Documents de la coordination non suivis : confirmés (ECARTS, STATUS:86, guide).
+- Registre:465-468 : exact.
+- Arbres de travail : les trois en cours sont documentaires ; CF-C reconnaît n'avoir ouvert aucune page primaire.
+- Recherche P-8 : 24 branches non intégrées, aucune ne contient les fonctions de CF0 ni de CF-E1b.
+- check-overlaps.mjs : code 2, « vérification incomplète », comme annoncé.
+- Les fichiers que les deux tranches doivent créer n'existent pas encore.
+
+**Sondes**, sur la tête exportée par `git archive` sous /dev/shm/rev-cf-v12-sonde, dossier retiré ensuite
+- Le témoin connectors-equipe-constat est vert à la tête (4 sur 4).
+- Avec le prototype du crochet CF-E1b (access.ts plus une ligne d'index.ts), le contrôle de types est vert et seul R4 passe au rouge (connectors-equipe-constat.test.ts:214 : l'analyse est désormais permise). Restent verts connectors-station, connectors-portees, copies-titulaire, connectors-lien-orphelin, connectors-lecteur-partiel, les acces-fuites-*, documents-access et les essais access (38 fichiers, 256 essais). La tranche est donc intégrable seule et son essai peut échouer.
+- Une connexion `rest` rangée dans la base est lue comme du WebDAV à la tête : `analyse` envoie un `GET`. L'essai « 0 requête » de CF0 est donc bien rouge à la tête.
+
+**Tranches déclarées prêtes**
+- CF0 et CF-E1b sont réellement prêtes : aucune question du propriétaire, fichiers disjoints entre eux, du code en cours et des tranches prêtes voisines (T1c, T2c, T3a, T12, T0 des assistants, FRR, E2, ACC-1).
+- Seules exceptions : l'entrée de migrations-frozen, écrite par l'intégrateur une tranche à la fois, et ProvidersPage.tsx, partagé avec T4, T7 et T15 des assistants, qui ne sont pas prêtes.
+- La règle d'usage est dans la même tranche que les contrats, et le crochet ne joue que lorsque l'historique ne donne pas le projet.
+
+**Mineurs**
+- Barrière notée tantôt [O], tantôt « retenue [P] », et points 4, 9, 39 et 49 du §5 non repris dans la ligne de CF0.
+- Numéros de ligne périmés aux §2.18 et §2.20, contrairement à ce qu'affirme la fiche.
+- Description du rouge de CF0 inexacte : « `PROPFIND` puis `GET` » au lieu d'un seul `GET`.
+- Pas d'essai négatif de CF-E1b sur une connexion d'un autre projet que le poste garde.
+- Couplage d'essais avec T1c (réalignement) non écrit.
+- Règle d'origine : le profil joint par l'administrateur n'est qu'une attestation par l'auteur, à écrire comme limite.
