@@ -12,12 +12,13 @@ import { MY_WORK_ENCARTS } from '../../../core/ui/templates';
 import { useQuery } from '../../api/hooks';
 import { useToast } from '../../components/toast';
 import { plural } from '../../components/text';
-import { Button, DashboardCard, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
+import { Button, DashboardCard, EmptyState, Spinner } from '../../components/ui';
 import { usePrefs } from '../../shell/menu/usePreferences';
 import { useNavigation } from '../../shell/navigation';
 import { requestMeeting } from '../../shell/menu/meeting-request';
 import { ModulePanels } from '../projects/module-panels';
 import { NewProjectWizard } from '../projects/NewProjectWizard';
+import { ListErrorNotice } from '../projects/partial-read-notice';
 import { cancelMyWork, loadMyWork, rowMeta, workRows, type MyWork, type MyWorkListKind } from './data';
 import { MyWorkFullList } from './MyWorkFullList';
 
@@ -267,7 +268,8 @@ export function MyWorkPage() {
           }
         />
       )}
-      <ErrorBanner error={data.error} />
+      {/* Liste des projets refusée : message expliqué avec « Détails » (fiche `uc08-visibilite`, T0). */}
+      <ListErrorNotice error={data.error} />
       {data.loading && !w && <Spinner />}
       {w && w.activeCount === 0 && (
         <EmptyState

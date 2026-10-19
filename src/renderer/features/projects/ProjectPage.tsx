@@ -39,6 +39,7 @@ import { TimelineView } from './views/TimelineView';
 import { ViewActions } from './views/view-actions';
 import { DEFAULT_VIEW_TABLE_OPTIONS } from '../../../core/domain/view-table';
 import { callIfAllowed, callOrIfAllowed } from '../../components/permissions';
+import { PartialReadNotice } from './partial-read-notice';
 
 /** Onglets propres à l'écran du projet (hors modules et vues), accessibles par `ProjectContext.showTab` —
  *  chaque clé produite par `projectNavAdapter` sans préfixe `tab:`/`view:` y figure. */
@@ -197,6 +198,10 @@ export function ProjectPage({
   }, [projectId, active]);
 
   if (detail.error) return <div className="page"><ErrorBanner error={detail.error} /></div>;
+  if (items.error) return <div className="page"><ErrorBanner error={items.error} /></div>;
+  // Lecture de base abstenue (`null` : droit partiel ou absent, aucun appel fait) : message expliqué au lieu d'un
+  // chargement sans fin (fiche `uc08-visibilite`, T0). Aucun appel contrôlé ajouté : le message est choisi par l'aperçu.
+  if (!ctx && (detail.data === null || items.data === null)) return <div className="page"><PartialReadNotice projectId={projectId} /></div>;
   if (!ctx) return <div className="page"><Spinner /></div>;
 
   const def = ctx.method.definition;
