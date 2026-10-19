@@ -114,6 +114,14 @@ Réponses données dans la conversation, question par question
 | D-SD-11 | A : le fichier d'origine d'un import reste sur le poste qui importe ; seules les lignes importées et validées voyagent. |
 | D-SD-12 | B : publier une nouvelle version d'un modèle exige d'être connecté au point. |
 | D-SD-13 | A : une validation faite pendant qu'une autre version arrive est refusée par le point ; la personne revalide en connaissance de cause. |
+| D-UC08-7 (1) | Une personne qui lit les réunions d'un projet, sans lire ses actions, voit le compte rendu en entier et le titre des éléments de la réunion ; elle n'ouvre pas un élément qui ne la concerne pas. Une personne désignée sur une action (responsable ou intervenante) doit pouvoir ouvrir cette action et ses documents liés : voir D-UC08-ACC. |
+| D-UC08-ACC | Accès d'une personne désignée sur une action qu'elle ne lit pas : le mode est choisi par l'administrateur ou par le créateur de la réunion, parmi trois : demande d'accès à l'administrateur, accès automatique en lecture, accès automatique en lecture et modification. Il couvre l'action et les documents qui lui sont liés. |
+| D-UC08-7 (2) | R1 : « Préparer le compte rendu » reste possible pour tout rédacteur de la réunion, même s'il ne lit pas tous les éléments repris. |
+| D-UC08-8 | (b) avec la règle D-UC08-ACC : le titre d'un élément repris à l'ordre du jour ou visé par une proposition reste visible au lecteur de la réunion ; il n'ouvre pas l'élément, sauf s'il y est désigné. |
+| D-UC08-2 | Un compte qui ne lit qu'une partie d'un projet est en lecture seule partout, imposée par le noyau, sauf sur les actions où il est désigné (accès selon D-UC08-ACC). |
+| D-UC08-3 | (c) : quand le compte ne peut certainement pas modifier un élément, les boutons de modification sont absents, avec une note qui l'explique (même règle que le menu, R-51). |
+| D-UC08-5 | (A) : pas de droits par champ pour l'instant ; la limite est écrite. |
+| D-UC08-6 | (A) : pas de vue réservée à des rôles pour l'instant ; une vue n'est masquée que si aucun de ses types n'est lisible ; une capacité « voir la vue » pourra s'ajouter plus tard. |
 
 Méthode de travail choisie le même jour : les chantiers continuent par workflows (plusieurs agents en arbres isolés,
 relecture adversariale) ; les autres décisions des fiches sont posées par lots dans la conversation.
