@@ -700,3 +700,173 @@ confiés à des chantiers par la coordination ; les autres attendent les décisi
 - Traces d'assistant non cloisonnées entre comptes d'un même poste : providers.runs n'a aucun filtre par compte (providers/service.ts:1027-1038, SELECT sur project_id et config_id seulement). Preuve : P10, Basile lit la trace du compte propriétaire (by « Testeur »). Sonde S1 de la v2, code inchangé depuis : la citation de l'envoi d'Alix est visible de Basile dans sourceExcerpt.
 - Accord d'activation jamais relu et étendu en silence : il est enregistré comme union de libellés à l'activation (providers/service.ts:614-619) et prepare ne le relit pas (l. 646-694). Preuve : git show 15f716f6 (2026-09-28) ajoute « ou la transcription que vous choisissez » aux données de « Réunion — actions » ; les accords antérieurs, qui ne nomment pas cette donnée, continuent de servir l'envoi de transcriptions sans nouvel accord.
 
+
+## 7. Questions nouvelles nées de la révision du 2026-10-19
+
+Posées par la révision des fiches après les décisions du 2026-10-18 ; options et recommandation [P] de la fiche.
+
+### Q-RO (fiche `uc08-visibilite`)
+
+Un rédacteur de réunion qui ne lit qu'une partie du projet (par exemple le seul type « réunion ») peut-il écrire la réunion, préparer son compte rendu et décider des propositions de la réunion ? Faits : Rémi écrit le contenu et l'élément réunion, et planifie, mais n'accepte ni ne rejette de proposition. Max (même lecture, plus le groupe des réunions en écriture sur le projet) accepte et rejette ; l'acceptation crée l'élément dans le projet. Décisions en cause : D-UC08-2 et D-UC08-7 (2).
+
+- (a) À la lettre de D-UC08-2 : un compte de portée partielle n'écrit plus rien de la réunion. Rémi ne planifie plus, ne tient plus la réunion et ne prépare plus le compte rendu ; Max ne décide plus des propositions.
+- (b) Exception pour la réunion : le compte garde les écritures de la réunion et le rejet des propositions, mais l'acceptation (qui crée ou modifie un élément du projet) est refusée. Toute autre écriture suit D-UC08-2.
+- (b') Comme (b), avec une liste que vous choisissez (par exemple sans la suppression de la réunion, ou avec l'acceptation).
+
+Recommandation [P] : (b) : elle respecte les deux décisions. En attendant votre réponse, RO-a laisse ces écritures comme aujourd'hui, et seulement celles-là.
+
+### Q-PART (fiche `uc08-visibilite`)
+
+Un compte qui ne lit pas tout le projet, sans être dans le cas « portée partielle » du code, est-il en lecture seule au sens de D-UC08-2 ? Deux exemples : Basile lit le projet mais seulement ses actions ; Pia lit les éléments sans lire la fiche du projet.
+
+- (a) Portée partielle seulement : Basile et Pia gardent leurs écritures selon leurs rôles.
+- (b) Tout compte qui ne lit pas tout le projet : Basile et Pia passent en lecture seule, sauf sur les actions où ils sont désignés (tranche RO-c).
+
+Recommandation [P] : (a) : elle suit la définition déjà en vigueur et le modèle des postes.
+
+### Q-DOC (fiche `uc08-visibilite`)
+
+Un invité qui lit déjà une partie du projet, et dont la règle masque un document produit par la réunion (par exemple le fichier du compte rendu), reçoit-il ce document ? D-SD-8 et la décision 10A se recouvrent sur ce cas. Aujourd'hui, le document est lisible sur le poste détenteur et absent de la copie de l'invité.
+
+- (a) D-SD-8 prime : l'invité reçoit le document en lecture seule, sur les deux postes.
+- (b) 10A prime : sa règle de masquage s'applique, il ne reçoit le document sur aucun poste.
+
+Recommandation [P] : (a) : D-SD-8 vise nommément ces documents, et le compte rendu est déjà envoyé à tout invité.
+
+### Q-COPY (fiche `uc08-visibilite`)
+
+Une personne désignée sur une action que sa règle de masquage lui cache reçoit-elle cette action sur son poste à copie, quand le mode lui en ouvre l'accès ? D-UC08-7 (1) et Q-11 se recouvrent sur ce cas.
+
+- (a) D-UC08-ACC prime : l'action est copiée, en lecture seule.
+- (b) Q-11 prime : l'action n'est pas copiée ; la personne l'ouvre sur un poste qui détient le projet.
+
+Recommandation [P] : (a) : c'est la décision la plus récente qui nomme la personne désignée, et la copie reste en lecture seule.
+
+### Q-DES (fiche `uc08-visibilite`)
+
+Quels champs désignent une personne « responsable ou intervenante », et sur quels éléments ?
+
+- (a) Le champ du rôle responsable (assignee) des types qui portent le trait « action ».
+- (b) Tout champ personne des types qui portent le trait « action ».
+- (c) Tout champ personne de tout élément.
+
+Recommandation [P] : (b) : elle couvre « intervenante » sans ouvrir les décisions. Les tranches en file construisent (a), commune aux trois options.
+
+### Q-VIS (fiche `uc08-visibilite`)
+
+En mode « demande d'accès », que voit d'une action une personne désignée qui ne lit rien du projet ?
+
+- (a) La référence et le titre de l'action, dans « Mon travail ».
+- (b) Seulement l'existence : « une action vous désigne dans un projet ».
+- (c) Rien : la demande n'est possible que depuis une réunion qu'elle lit.
+
+Recommandation [P] : (a) : sans elle, le mode « demande » ne sert pas à une personne extérieure au projet.
+
+### Q-ACC-W (fiche `uc08-visibilite`)
+
+Une personne désignée en mode « accès automatique en lecture et modification », dont le poste ne détient qu'une copie partielle du projet, doit-elle pouvoir modifier l'action depuis ce poste ? Q-10 (ii) veut la copie en lecture seule.
+
+- (a) Non : la modification se fait sur un poste qui détient le projet.
+- (b) Oui : exception à Q-10 (ii), avec un chemin d'écriture sur la copie, renvoyé au point (conception à chiffrer).
+
+Recommandation [P] : (a), jusqu'à ce qu'une équipe réelle le demande.
+
+### D-SD-16 (fiche `sync-documents`)
+
+En équipe, une décision de jalon, une clôture, une référence de base et un compte rendu publié sont des lignes figées : ni modification ni suppression (core/migrations.ts:208-212, 221-235 ; meetings/migrations.ts:85-93), avec un numéro unique. Aujourd'hui, le geste les écrit tout de suite sur le poste. Si le point le refuse ensuite (projet déjà clôturé ailleurs, prérequis non remplis au point, référence déjà prise pour le même changement), la ligne ne peut pas être retirée et ce poste diffère de l'équipe. Deux postes hors ligne peuvent aussi prendre le même numéro de référence. Comment ces gestes doivent-ils se comporter en équipe ?
+
+- A : « en attente du point » ; le geste n'est écrit sur le poste qu'au retour du point, comme une version de document (D-SD-1 A) ; le numéro vient du point ; un refus est montré et la personne garde le geste en attente ou le verse au dossier de récupération ; le geste reste possible hors ligne
+- B : connexion exigée ; le geste est refusé à l'appel si le poste n'est pas connecté au point (comme la publication d'un modèle, D-SD-12 B) ; connecté, il prend effet au retour du point
+- C : comportement actuel gardé ; la ligne est écrite tout de suite ; en cas de refus ou de numéro déjà pris, elle reste sur le poste, marquée « non retenue par le point », jusqu'à un réalignement qui la verse au dossier
+- D : lever la règle « ni modification ni suppression » pour un seul cas : sur le poste d'origine, une ligne refusée par le point peut être retirée ou renumérotée, après versement de sa saisie au dossier
+
+Recommandation [P] : A [P] : aucune ligne officielle n'est modifiée ni supprimée, le travail hors ligne reste possible, et c'est la même règle que pour les versions de documents. Bloque T0j et T0m-p seulement.
+
+### D-SD-15 (fiche `sync-documents`)
+
+Portée de D-SD-12 B (« publier une nouvelle version d'un modèle exige d'être connecté au point ») : quels gestes de modèle exigent la connexion au point ?
+
+- A : la publication seulement
+- B : la publication et l'enregistrement d'une nouvelle version d'un modèle existant ; la création d'un modèle reste possible hors ligne
+- C : la publication, la nouvelle version et la création d'un modèle
+
+Recommandation [P] : B [P] : elle suit le libellé de la question pour les versions d'un modèle existant et garde la création hors ligne, où aucun conflit de version n'est possible. Bloque T4 et T4p.
+
+### D-SD-14 (fiche `sync-documents`)
+
+Un .one de plus de 16 Mio (capacité du lecteur confiné) est aujourd'hui refusé comme document, faute de texte vérifié (documents/service.ts:1445, 1608). Faut-il l'accepter ?
+
+- A : l'accepter comme document, sans texte extrait, avec la mention « texte non extrait : fichier trop gros pour le lecteur » (recherche par le seul nom)
+- B : garder le refus, avec un message qui dit la cause, comme limite écrite de D-SD-5
+
+Recommandation [P] : A [P] : D-SD-5 est explicite, et le texte reste vérifié pour tout .one que le lecteur sait lire. Bloque T2c seulement.
+
+### D-AP-1 (fiche `assistants-projet-admin`)
+
+Quand le projet d'une réponse de l'assistant Projet quitte le poste, que devient cette réponse : est-ce du travail de la personne, que D-SD-9 garde, ou une consultation du projet ? Faits : le réalignement suit le seul titulaire du jeton du poste. Si un autre compte perd l'accès, sa réponse reste masquée et effaçable dans toutes les options. Si le titulaire perd l'accès, les réponses de tous les comptes sur ce projet suivent l'option choisie. Les sauvegardes et l'export complet contiennent toutes les réponses.
+
+- A : la réponse suit le projet ; elle est retirée au réalignement pour tous les comptes, et le bilan le dit (0 point)
+- B : seule la question saisie va au dossier de récupération de son auteur ; le reste est retiré (+1 point ; attend T1d de sync-documents)
+- C : la réponse reste sur le poste, masquée et effaçable, et redevient lisible si le projet revient ; elle entre dans les nouvelles sauvegardes et exports (0 point)
+- D : toute la réponse va au dossier de récupération de son auteur, lisible et exportable (+1 point ; attend T1d)
+
+Recommandation [P] : C : elle traite pareil le titulaire et les autres comptes, ne retire rien sans le choix de l'auteur, ne rend rien lisible et ne dépend d'aucune autre fiche. A si le propriétaire veut que le contenu d'un projet quitte le poste.
+
+### D-AP-2 (fiche `assistants-projet-admin`)
+
+En équipe, que deviennent les brouillons de propositions de l'assistant quand leur projet quitte le poste, et que garde l'entrée du dossier de récupération d'une publication refusée ? Faits : mêmes règles du titulaire du jeton et des sauvegardes que pour D-AP-1. Un brouillon contient des propositions de l'IA, que la personne n'a pas saisies. Une publication refusée pendant que le projet reste lisible garde son brouillon dans tous les cas.
+
+- A : le brouillon suit le projet et est retiré au réalignement ; l'entrée operation ne garde que le libellé, la date, le motif et le nombre de propositions (0 point)
+- B : le brouillon va au dossier de récupération de son auteur, propositions comprises, au réalignement et dans l'entrée operation (+1 point ; attend T1d et O-4 (d))
+- C : le brouillon reste sur le poste, masqué et effaçable, et peut être republié si le projet revient ; l'entrée operation ne reprend pas les propositions (0 point)
+
+Recommandation [P] : C, pour les mêmes motifs que D-AP-1 ; elle garde aussi la possibilité de publier quand l'accès revient. A si le propriétaire préfère que les sorties de l'IA quittent le poste avec le projet.
+
+### Q-CF-E (fiche `connecteurs-familles`)
+
+D-CF-4 = B : « chaque organisation enregistre sa propre application OAuth et saisit son identifiant ; aucun coût pour le propriétaire ; conception compatible avec un identifiant fourni plus tard. » L'option « C. Pas d'OAuth pour la sortie » n'a pas été retenue, donc CF5 (OAuth des sources REST) est dans la sortie. La question d'origine demandait « qui enregistre les applications (client_id) chez Microsoft, Google, Atlassian ? » et indiquait « Bloque : CF5, CF5b, CF6 ». Quelles autres tranches OAuth la sortie comprend-elle ? Faits : CF5 3,2–4,3 unités ; CF5b (messagerie IMAP et SMTP par XOAUTH2) 0,6–1,1 ; CF6 (Microsoft 365 et Google, première ressource par fournisseur, choisie par CF-C) 2,0–4,0 ; aucune de ces tranches ne bloque une tranche prête.
+
+- (a) CF5, CF5b et CF6 (première ressource par fournisseur) à la sortie
+- (b) CF5 et CF5b à la sortie, CF6 après
+- (c) CF5 seule à la sortie, CF5b et CF6 après
+
+Recommandation [P] : (a) : la question nommait Microsoft et Google et listait les trois tranches comme bloquées ; ne pas retenir C se lit le plus simplement comme « OAuth chez ces fournisseurs à la sortie ». Le minimum de sortie du §7 suit (a) en attendant la réponse ; (b) le réduit de 2,0 à 4,0 unités, (c) de 2,6 à 5,1.
+
+### Q-CF-A (fiche `connecteurs-familles`)
+
+D-CF-5 dit « lecture seule par défaut pour les tickets et les contacts, deux sens activables ». L'annuaire d'entreprise (LDAP, Active Directory ; D-CF-7) fait-il partie des « contacts » qu'on peut passer en deux sens, ou reste-t-il en lecture seule ?
+
+- Lecture seule en v1
+- Deux sens activables, comme pour CardDAV
+
+Recommandation [P] : Lecture seule en v1 ; deux sens seulement sur demande expresse, par une tranche à part (non estimée). CF3b est construite en lecture seule dans les deux cas.
+
+### Q-CF-B (fiche `connecteurs-familles`)
+
+D-CF-1 conditionne « vérifié » à « la recette Windows ». S'agit-il de la recette hébergée (Actions GitHub Windows : application installée, e2e du connecteur) seule, ou aussi de la recette humaine sur la machine virtuelle Windows 11 (DELIVERY_PLAN.md:59 ; DECISIONS.md:88) ?
+
+- Recette hébergée seule
+- Recette hébergée et recette humaine sur Windows 11
+
+Recommandation [P] : La recette hébergée sert de base ; la recette humaine seulement si le propriétaire l'exige pour un connecteur qui ouvre des fichiers Office. Tant que la réponse manque, CF-V n'est pas prête et aucun connecteur n'est affiché « vérifié ».
+
+### Q-CF-C (fiche `connecteurs-familles`)
+
+D-CF-10 répond à « par quelle voie pour la sortie ? ». Elle reprend « C après X4 », seconde moitié de l'option D recommandée (« B pour la sortie, C après X4 ») ; elle ne reprend pas « B pour la sortie » et ne la refuse pas non plus. D-CF-11 fixe l'état d'un descripteur apporté par une extension. Que faut-il à la sortie ?
+
+- (a) CF-S, CF-D, CF-F, CF-X et CF-IA
+- (b) CF-S, CF-D, CF-F et CF-X, l'assistant IA après
+- (c) CF-S, CF-D et CF-F, les extensions et l'assistant après
+
+Recommandation [P] : (a) : la question portait sur la sortie, la réponse cite l'assistant, et D-CF-11 fixe l'état d'un descripteur d'extension ; « facultatif » est lu comme « jamais obligatoire pour l'utilisateur ». Effet : + 0 à + 4,2 unités au minimum de sortie.
+
+### Q-CF-D (fiche `connecteurs-familles`)
+
+D-CF-5 : « deux sens activables ». Les « deux sens » de la sortie comprennent-ils la création, chez l'outil, d'un enregistrement à partir d'un objet Project OS (CF-W2) ?
+
+- (a) Création et mise à jour à la sortie
+- (b) Mise à jour des enregistrements déjà reliés à la sortie, création après
+- (c) Mise à jour seulement, aucune création chez l'outil
+
+Recommandation [P] : (a) : c'est le sens courant de « deux sens ». La conception traite le risque de doublon (intention au journal, identifiant lu, lien rangé dans la même transaction, jamais de second envoi silencieux). Effet : + 0 à + 1,2 unité.
+
