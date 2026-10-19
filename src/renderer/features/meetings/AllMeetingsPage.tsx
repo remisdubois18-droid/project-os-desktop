@@ -16,6 +16,7 @@ import { loadGenerations, readProjectRights, SupersededLoadError } from '../../c
 import { plural } from '../../components/text';
 import { useNavigation } from '../../shell/navigation';
 import { requestMeeting } from '../../shell/menu/meeting-request';
+import { ListErrorNotice } from '../projects/partial-read-notice';
 import { GuestCopyPanel } from './GuestCopyPanel';
 
 type Period = 'week' | 'upcoming' | 'past' | 'all';
@@ -127,7 +128,8 @@ export function AllMeetingsPage() {
         <input id="meetings-all-search" type="search" placeholder="Rechercher par titre, référence ou projet" value={query} onChange={(e) => setQuery(e.target.value)} />
         {data.data && <span className="muted small">{plural(rows.length, 'réunion', 'réunions', 'Aucune réunion')}</span>}
       </div>
-      <ErrorBanner error={data.error} />
+      {/* Liste des projets refusée : message expliqué avec « Détails » (fiche `uc08-visibilite`, T0). */}
+      <ListErrorNotice error={data.error} />
       {data.loading && !data.data && <Spinner />}
       {data.data && data.data.refused > 0 && (
         <p className="muted small" role="status">
