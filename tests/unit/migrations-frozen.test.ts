@@ -232,6 +232,9 @@ const INTEGRATED: Record<string, string> = {
   // CH-99 (worktree sec-syncid) : `account_id` sur `sync_received` — journal filtré par identifiant, comptes
   // homonymes séparés ; ALTER gardé par une lecture de schéma + backfill déductible (empreinte « lectures » ci-dessous).
   'sync.0015_received_account': '9e4f8fbbfd5ca0f595e2da09e6cbd4a20ec9908ead91e771f7382849198db680',
+  // Tranche CF0 (fiche `connecteurs-familles` §2.19, M, entrée de l'intégrateur) : barrière de version des familles de
+  // connecteurs — CREATE INDEX IF NOT EXISTS seul, aucune lecture (empreinte « lectures » identique).
+  'connectors.0006_barriere_familles': 'ce15218b599830aac3d4c9a0a284ae32a8f3505e6f95dacc0c868898303c02c4',
 };
 
 /**

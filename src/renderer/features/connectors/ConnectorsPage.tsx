@@ -14,6 +14,8 @@ import { ConnectionAccess } from './ConnectionAccess';
 import { ConnectionForm } from './ConnectionForm';
 import { SYNC_FAILURE_LABELS, SYNC_KIND_LABELS, SYNC_MASTER_LABELS } from './labels';
 import { MailPanel } from './MailPanel';
+import { PagesPanel } from './panels/PagesPanel';
+import { remoteKindSlot } from './sources/registry';
 import { SyncHistory } from './SyncHistory';
 import { SyncPanel } from './SyncPanel';
 
@@ -157,7 +159,8 @@ export function ConnectorsPage() {
               <dd>{selected.calendar?.direction === 'incoming' ? 'Agenda entrant (ICS)' : SYNC_KIND_LABELS[selected.kind]}</dd>
             </div>
             <div>
-              <dt>{selected.transport === 'webdav' ? 'Fichier sur le serveur' : 'Fichier'}</dt>
+              {/* Libellé selon le protocole (tranche CF0) : fichier, agenda ou source sur le serveur. */}
+              <dt>{selected.transport === 'webdav' && selected.remote ? remoteKindSlot(selected.remote.kind).location : selected.transport === 'webdav' ? 'Fichier sur le serveur' : 'Fichier'}</dt>
               <dd>{selected.filePath}</dd>
             </div>
             <div>
@@ -211,6 +214,8 @@ export function ConnectorsPage() {
       )}
 
       <MailPanel />
+      {/* Emplacement de la publication vers un wiki (tranche CF0, vide ; rempli par CF4). */}
+      <PagesPanel />
 
       {archiving && <ArchiveDialog connection={archiving} onClose={() => setArchiving(null)} onDone={() => { setArchiving(null); setMode({ kind: 'none' }); }} />}
     </div>

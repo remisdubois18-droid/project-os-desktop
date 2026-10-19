@@ -12,6 +12,7 @@ import type { ProviderCatalogEntry, ProviderConfig } from '../../../core/contrac
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, Modal, Spinner } from '../../components/ui';
+import { connectorFamilyText, groupConnectorsByFamily } from './connector-families';
 import { ProviderDialog, TestSteps } from './ProviderDialog';
 import { badgeText, splitTechnical } from './technical';
 
@@ -309,21 +310,29 @@ export function ProvidersPage() {
               <th>État</th>
             </tr>
           </thead>
-          <tbody>
-            {(connectors.data ?? []).map((c) => (
-              <tr key={c.id} data-connector-catalog={c.id}>
-                <td>
-                  <strong>{c.label}</strong>
-                  <div className="small muted">{c.standard}</div>
-                </td>
-                <td>{c.family}</td>
-                <td className="small">{c.capabilities.map((x) => splitTechnical(x).visible).join(', ')}</td>
-                <td>
-                  <StatusBadge status={c.status} label={c.statusLabel} />
-                </td>
+          {/* Regroupement par famille (tranche CF0) : un groupe par famille principale, ordre du catalogue gardé. */}
+          {groupConnectorsByFamily(connectors.data ?? []).map((g) => (
+            <tbody key={g.family} data-connector-family={g.family}>
+              <tr>
+                <th colSpan={4} scope="rowgroup">
+                  {g.family}
+                </th>
               </tr>
-            ))}
-          </tbody>
+              {g.entries.map((c) => (
+                <tr key={c.id} data-connector-catalog={c.id}>
+                  <td>
+                    <strong>{c.label}</strong>
+                    <div className="small muted">{c.standard}</div>
+                  </td>
+                  <td>{connectorFamilyText(c)}</td>
+                  <td className="small">{c.capabilities.map((x) => splitTechnical(x).visible).join(', ')}</td>
+                  <td>
+                    <StatusBadge status={c.status} label={c.statusLabel} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          ))}
         </table>
         <TechnicalDetails first="Connecteur" items={(connectors.data ?? []).map((c) => ({ id: c.id, label: c.label, texts: c.capabilities }))} />
       </section>
