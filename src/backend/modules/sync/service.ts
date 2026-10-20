@@ -15,7 +15,7 @@ import { connect as tlsConnect } from 'node:tls';
 import { Readable } from 'node:stream';
 import type { RemoteHistoryResult, SyncConflict, SyncConflictKind, SyncHostingProfile, SyncHostingProfileFacts, SyncJournal, SyncJournalEntry, SyncNode, SyncOperationState, SyncOperationStates, SyncRunResult, SyncStatus, SyncTestResult } from '../../../core/contracts/api/sync';
 import type { ApiResponse } from '../../../core/contracts/api';
-import { fileRefSchema, matchesMethodPattern, STATION_METHOD_PATTERNS } from '../../../core/contracts/capture';
+import { fileRefSchema, fileRefsOf, matchesMethodPattern, STATION_METHOD_PATTERNS } from '../../../core/contracts/capture';
 import { PosError } from '../../../core/contracts/errors';
 import { API_MODULE_PARAMS } from '../../../core/contracts/api';
 import { newId } from '../../../core/domain/ids';
@@ -425,7 +425,7 @@ export function syncCycleRunning(cycles: ReadonlySet<string>): boolean {
 
 /** Bilan vierge d'un cycle de contenus (partagés et fichiers gérés). */
 function newContentCycle(): ContentCycle {
-  return { notDeposited: new Set(), retryAfterPush: false, deposited: 0, depositRefused: new Set(), received: 0, removed: 0, tokenRefused: false, filesDeposited: 0, filesReceived: 0, filesMaterialized: 0, filesPending: new Set(), filesMissing: new Set() };
+  return { notDeposited: new Set(), retryAfterPush: false, deposited: 0, depositRefused: new Set(), received: 0, removed: 0, tokenRefused: false, filesDeposited: 0, filesReceived: 0, filesMaterialized: 0, filesPending: new Set(), filesMissing: new Set(), filesDenied: new Set() };
 }
 
 /**
@@ -2662,6 +2662,9 @@ export class SyncService {
       cycle.notDeposited.clear();
       cycle.retryAfterPush = false;
       cycle.filesPending.clear();
+      // Refus de dépôt (`403 no_write_access`, T3a) : verdict de la passe, comme `filesPending` — un contenu refusé
+      // à la première passe puis déposé à la seconde n'est pas dit « non déposé » au bilan.
+      cycle.filesDenied?.clear();
       awaitingContent = 0;
       const rows = this.s.db.all<OpRow>(`SELECT * FROM sync_ops WHERE state = 'pending' AND node = ? ORDER BY local_seq LIMIT 2000`, node.node);
       const mine = rows.filter((r) => sender !== null && r.account_id === sender);
@@ -3027,7 +3030,40 @@ export class SyncService {
     const parts = [`${sent} opération(s) envoyée(s)`, `${refused} refusée(s) par le point`, `${received} reçue(s) et appliquée(s)`];
     if (receivedFailed) parts.push(`${receivedFailed} reçue(s) non appliquée(s) ici`);
     if (cycle.deposited) parts.push(`${cycle.deposited} contenu(s) partagé(s) déposé(s) au point`);
-    if (awaitingContent) parts.push(`${awaitingContent} en attente du dépôt du contenu partagé (nouvel essai à la prochaine synchronisation)`);
+    // T3a (`sync-documents`) : fichiers joints dont le dépôt a reçu `403 no_write_access` — motif vrai, jamais « jeton
+    // refusé ». Les écritures retenues derrière le premier qui en porte un (ordre gardé, suivantes comprises) sont
+    // dites ici, pas sous « en attente du dépôt du contenu partagé » ; « chaque cycle qui reçoit ce refus le dit ».
+    let deniedHeld = 0;
+    if (cycle.filesDenied?.size) {
+      const denied = cycle.filesDenied;
+      const held = sender === null ? [] : this.s.db.all<{ params: string | null; account_name: string | null }>(`SELECT params, account_name FROM sync_ops WHERE state = 'pending' AND node = ? AND account_id = ? ORDER BY local_seq LIMIT 2000`, node.node, sender);
+      const first = held.findIndex((r) => {
+        try {
+          return fileRefsOf(r.params === null ? null : JSON.parse(r.params)).some((ref) => denied.has(ref.sha256));
+        } catch {
+          return false;
+        }
+      });
+      if (first >= 0) deniedHeld = Math.min(held.length - first, awaitingContent);
+      // Compte nommé s'il est connu : nom gardé avec l'écriture retenue, sinon nom du titulaire au registre des comptes
+      // de ce poste (contenu d'une ligne présente, sans écriture en attente qui le porte).
+      let who = first >= 0 ? held[first]!.account_name : null;
+      if (!who && sender !== null) {
+        try {
+          who = this.s.db.get<{ name: string }>('SELECT name FROM access_accounts WHERE id = ?', sender)?.name ?? null;
+        } catch {
+          who = null;
+        }
+      }
+      // Aucune écriture retenue ne porte un contenu refusé (ligne déjà acceptée dont le point a perdu le contenu) :
+      // rien « à envoyer » — le dépôt est seulement essayé de nouveau à chaque synchronisation.
+      const tail =
+        first >= 0
+          ? `les écritures qui les portent restent à envoyer${deniedHeld ? ` (${deniedHeld} écriture(s) retenue(s), suivantes comprises)` : ''}`
+          : 'aucune écriture en attente ne les porte (nouvel essai de dépôt à chaque synchronisation)';
+      parts.push(`${denied.size} fichier(s) joint(s) non déposé(s) : ${who ? `le compte « ${who} »` : 'le compte de ce poste'} n’écrit pas dans ce projet au point ; ${tail}`);
+    }
+    if (awaitingContent - deniedHeld > 0) parts.push(`${awaitingContent - deniedHeld} en attente du dépôt du contenu partagé (nouvel essai à la prochaine synchronisation)`);
     if (cycle.depositRefused.size) parts.push(`${cycle.depositRefused.size} dépôt(s) de contenu partagé refusé(s) : motif au journal`);
     if (cycle.received) parts.push(`${cycle.received} contenu(s) partagé(s) reçu(s)`);
     if (cycle.removed) parts.push(`${cycle.removed} copie(s) retirée(s)`);

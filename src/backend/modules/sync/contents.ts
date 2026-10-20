@@ -63,7 +63,12 @@ export interface ContentCycle {
    * Partages dont le contenu publié n'est pas (encore) au point pour une raison passagère : la publication attend.
    * Limite écrite (revue MC38-K37-4) : après un refus **définitif** du dépôt (contenu local absent ou altéré, `413`,
    * `400` codé, `403 no_*`), la publication part sans son contenu ; le point la refuse si le droit d'écriture manque,
-   * sinon le partage est accepté sans contenu (copies en attente, annoncées après le délai).
+   * sinon le partage est accepté sans contenu (copies en attente, annoncées après le délai). Depuis T3a
+   * (`sync-documents`), le dépôt est ouvert à toute écriture qui peut atteindre le projet (`accountWritesInProject`,
+   * point) : un éditeur qui a `recordingShares.publish` sans `items.create` dépose, et son partage est servi ;
+   * `403 no_write_access` ne vise plus qu'un compte sans aucune écriture dans le projet, dont la publication (écriture
+   * sur le projet) est refusée au point. Le partage accepté sans contenu reste possible après `413`, `400` codé ou
+   * un contenu local absent ou altéré.
    */
   notDeposited: Set<string>;
   /** Dépôt à refaire après l'envoi des opérations qui précèdent (projet encore inconnu du point). */
@@ -82,12 +87,20 @@ export interface ContentCycle {
   /** Fichiers gérés posés au chemin déclaré pendant ce cycle (matérialisation). */
   filesMaterialized: number;
   /**
-   * Empreintes de fichiers gérés dont la présence au point n'est pas confirmée pour une raison passagère
-   * (dépôt impossible, refus passager, projet pas encore connu) : une opération qui porte la référence
-   * attend — jamais un envoi sans son contenu. Un contenu **définitivement** absent n'est jamais posé ici :
-   * il est introuvable (`filesMissing`), l'écriture est synchronisée sans lui (L4.7b).
+   * Empreintes de fichiers gérés dont la présence au point n'est pas confirmée (dépôt impossible, refus passager,
+   * projet pas encore connu, dépôt refusé `403 no_write_access`) : une opération qui porte la référence attend —
+   * jamais un envoi sans son contenu (`core/contracts/capture.ts`, `FILE_REF_PARAM`). Un contenu **définitivement**
+   * absent n'est jamais posé ici : il est introuvable (`filesMissing`), l'écriture est synchronisée sans lui (L4.7b).
    */
   filesPending: Set<string>;
+  /**
+   * Empreintes de fichiers gérés dont le dépôt a reçu `403 no_write_access` pendant la dernière passe d'envoi du
+   * cycle (T3a de `sync-documents` ; vidé avec `filesPending` à chaque passe) : le compte du jeton n'écrit pas dans le
+   * projet au point. Jamais lu comme un jeton refusé (les autres dépôts du cycle continuent) ; chaque empreinte est
+   * aussi dans `filesPending` (l'écriture en attente qui la porte, s'il y en a une, reste à envoyer). Facultatif :
+   * absent, rien n'a été refusé ainsi (bilans écrits avant T3a).
+   */
+  filesDenied?: Set<string>;
   /**
    * Empreintes de fichiers gérés définitivement absentes — `404` `unknown_content` ou `410` au point et rien
    * au magasin ni au chemin déclaré de ce poste (L4.7b, arbitrage REP-20261009-1920) : présentées au bilan,
@@ -552,7 +565,8 @@ export class ManagedFiles {
    * serve, L4.7b). `HEAD` contrôle la présence au point — un contenu déjà déposé avant la perte du fichier
    * local n'a pas à être redéposé — puis `PUT` du contenu du magasin. `404 unknown_project` au dépôt : projet
    * pas encore connu du point, dépôt refait après l'envoi des opérations qui précèdent (`cycle.retryAfterPush`).
-   * Verdict par couple : confirmé (`200`), **en attente** (`filesPending` : jeton refusé, transport, autre
+   * Verdict par couple : confirmé (`200`), **en attente** (`filesPending` : jeton refusé, dépôt refusé
+   * `403 no_write_access` — aussi dans `filesDenied`, sans arrêter les autres dépôts —, transport, autre
    * statut, ou ligne héritée dont le fichier est encore au chemin déclaré d'empreinte différente — origine
    * plausible, jamais écrasé), ou **introuvable** (`filesMissing` : `404`/`410` au point et rien sur ce poste).
    */
@@ -638,7 +652,11 @@ export class ManagedFiles {
       }
       const code = put.headers.get(POS_ERROR_HEADER) ?? '';
       if (put.status === 404 && code === 'unknown_project') cycle.retryAfterPush = true;
-      if (refused(put.status)) cycle.tokenRefused = true;
+      // `403 no_write_access` : refus de **dépôt** (le compte n'écrit pas dans ce projet au point), jamais un jeton
+      // refusé — les autres dépôts du cycle continuent ; le contenu reste en attente et l'opération qui le porte
+      // reste retenue (T3a). Tout autre `401`/`403` (`forbidden` : jeton refusé, expiré, compte désactivé) : jeton.
+      if (put.status === 403 && code === 'no_write_access') (cycle.filesDenied ??= new Set()).add(ref.sha256);
+      else if (refused(put.status)) cycle.tokenRefused = true;
       cycle.filesPending.add(ref.sha256);
     } catch {
       cycle.filesPending.add(ref.sha256);
