@@ -1,0 +1,123 @@
+/**
+ * Accord par assistant et par genre de données (fiche `assistants-projet-admin` v8, §2.4, tranche T0 ; décision D6 = A
+ * du propriétaire) : genres à clé stable, table figée des libellés des accords anciens, `consentCovers`.
+ */
+import { describe, expect, it } from 'vitest';
+import {
+  ASK_ASSISTANTS,
+  ASK_TASKS,
+  ASSISTANTS,
+  DATA_KINDS,
+  DATA_KIND_LABELS,
+  LEGACY_CONSENT_LABELS,
+  consentAssistants,
+  consentCovers,
+  consentKinds,
+  requiredKinds,
+  type StoredConsent,
+} from '../../src/core/providers';
+
+const OLD_LABEL = 'le texte du compte rendu que vous saisissez ou collez';
+const CURRENT_LABEL = 'le texte du compte rendu que vous saisissez ou collez, ou la transcription que vous choisissez';
+const FIXED_LABEL = 'des consignes fixes (ci-dessous), sans aucune autre donnée du projet';
+
+const legacy = (dataSent: string[]): StoredConsent => ({ by: 'Alix', at: '2026-10-01T00:00:00Z', destination: 'hors du poste', dataSent });
+const current = (assistants: string[], kinds: string[]): StoredConsent => ({ ...legacy([]), assistants, kinds });
+
+describe('genres de données à clé stable', () => {
+  it('liste figée des clés de T0 (une clé n’est jamais retirée ni réutilisée) et un libellé par clé', () => {
+    expect([...DATA_KINDS]).toEqual(['meeting.text', 'meeting.transcription', 'instructions.fixed', 'project.summary', 'project.items', 'methods.published']);
+    expect(Object.keys(DATA_KIND_LABELS).sort()).toEqual([...DATA_KINDS].sort());
+    for (const k of DATA_KINDS) expect(DATA_KIND_LABELS[k].trim().length, k).toBeGreaterThan(0);
+  });
+
+  it('chaque tâche nomme des genres connus ; les tâches des assistants interrogés sont celles du catalogue', () => {
+    for (const t of ASK_TASKS) {
+      for (const k of [...t.kinds, ...Object.values(t.sources ?? {}).flat()]) expect(DATA_KINDS as readonly string[], `${t.key} : ${k}`).toContain(k);
+    }
+    expect(new Set(ASK_TASKS.map((t) => t.key)).size).toBe(ASK_TASKS.length);
+    for (const a of ASK_ASSISTANTS) {
+      for (const t of a.tasks) expect(ASK_TASKS.find((x) => x.key === t.key), t.key).toMatchObject({ assistant: a.kind, kinds: t.kinds });
+    }
+  });
+});
+
+describe('table figée des libellés des accords anciens', () => {
+  it('contenu exact (aucune entrée modifiée, ajoutée ou retirée sans décision)', () => {
+    expect(LEGACY_CONSENT_LABELS).toEqual({
+      [OLD_LABEL]: ['meeting.text'],
+      [CURRENT_LABEL]: ['meeting.text', 'meeting.transcription'],
+      [FIXED_LABEL]: ['instructions.fixed'],
+    });
+    expect(Object.isFrozen(LEGACY_CONSENT_LABELS)).toBe(true);
+  });
+
+  it('les libellés que `providers.enable` écrit aujourd’hui pour un assistant sont tous traduits (un libellé changé sans la table casse cet essai)', () => {
+    const labels = [...new Set(ASSISTANTS.flatMap((a) => a.dataSent))];
+    for (const l of labels) expect(Object.keys(LEGACY_CONSENT_LABELS), l).toContain(l);
+  });
+
+  it('accord sans `assistants` → « Réunion — actions » seulement ; sans accord → aucun assistant', () => {
+    expect(consentAssistants(legacy([CURRENT_LABEL]))).toEqual(['meeting-actions']);
+    expect(consentAssistants(null)).toEqual([]);
+    expect(consentAssistants(current(['project'], []))).toEqual(['project']);
+  });
+
+  it('libellé d’avant 15f716f6 → texte seul ; libellé actuel → texte et transcription ; consignes → consignes ; inconnu → rien', () => {
+    expect(consentKinds(legacy([OLD_LABEL]))).toEqual(['meeting.text']);
+    expect(consentKinds(legacy([CURRENT_LABEL])).sort()).toEqual(['meeting.text', 'meeting.transcription']);
+    expect(consentKinds(legacy([FIXED_LABEL]))).toEqual(['instructions.fixed']);
+    expect(consentKinds(legacy(['un court message fixe lors du test de connexion', 'libellé inventé', 'constructor', '__proto__']))).toEqual([]);
+    // Un accord nouveau (T3) porte ses genres : la table n'est plus lue.
+    expect(consentKinds({ ...legacy([CURRENT_LABEL]), kinds: ['project.items'] })).toEqual(['project.items']);
+  });
+});
+
+describe('consentCovers (fonction pure)', () => {
+  const meetingAll = legacy([CURRENT_LABEL, FIXED_LABEL, 'un court message fixe lors du test de connexion']);
+  const meetingOld = legacy([OLD_LABEL, FIXED_LABEL]);
+
+  it('accord ancien (libellé actuel) : « Réunion — actions » couvert pour le texte et la transcription ; aucun autre assistant', () => {
+    expect(consentCovers(meetingAll, 'meeting-actions', 'meeting.actions', 'text')).toBe(true);
+    expect(consentCovers(meetingAll, 'meeting-actions', 'meeting.actions', 'transcription')).toBe(true);
+    expect(consentCovers(meetingAll, 'project', 'project.question')).toBe(false);
+    expect(consentCovers(meetingAll, 'administration', 'admin.question')).toBe(false);
+  });
+
+  it('accord ancien (libellé d’avant 15f716f6) : texte couvert, transcription non couverte', () => {
+    expect(consentCovers(meetingOld, 'meeting-actions', 'meeting.actions', 'text')).toBe(true);
+    expect(consentCovers(meetingOld, 'meeting-actions', 'meeting.actions', 'transcription')).toBe(false);
+  });
+
+  it('faux pour un assistant non nommé, vrai pour un assistant nommé avec ses genres, faux s’il manque un genre', () => {
+    const project = current(['project'], ['instructions.fixed', 'project.summary', 'project.items']);
+    expect(consentCovers(project, 'project', 'project.question')).toBe(true);
+    expect(consentCovers(project, 'project', 'project.status')).toBe(true);
+    expect(consentCovers(project, 'meeting-actions', 'meeting.actions', 'text')).toBe(false);
+    expect(consentCovers(project, 'administration', 'admin.question')).toBe(false);
+    for (const missing of ['instructions.fixed', 'project.summary', 'project.items']) {
+      const partial = current(['project'], ['instructions.fixed', 'project.summary', 'project.items'].filter((k) => k !== missing));
+      expect(consentCovers(partial, 'project', 'project.question'), missing).toBe(false);
+    }
+    // Genres présents mais assistant non nommé.
+    expect(consentCovers(current([], ['instructions.fixed', 'project.summary', 'project.items']), 'project', 'project.question')).toBe(false);
+    expect(consentCovers(current(['administration'], ['instructions.fixed', 'methods.published']), 'administration', 'admin.question')).toBe(true);
+  });
+
+  it('prudence : tâche inconnue, tâche d’un autre assistant, source inconnue ou absente → faux ; sans accord → faux', () => {
+    const all = current(['meeting-actions', 'project', 'administration'], [...DATA_KINDS]);
+    expect(consentCovers(all, 'project', 'project.inconnue')).toBe(false);
+    expect(consentCovers(all, 'project', 'admin.question')).toBe(false);
+    expect(consentCovers(all, 'meeting-actions', 'meeting.actions')).toBe(false);
+    expect(consentCovers(all, 'meeting-actions', 'meeting.actions', 'audio')).toBe(false);
+    expect(consentCovers(all, 'project', 'project.question', 'text')).toBe(false);
+    expect(consentCovers(null, 'project', 'project.question')).toBe(false);
+    expect(consentCovers(all, 'meeting-actions', 'meeting.actions', 'transcription')).toBe(true);
+  });
+
+  it('genres exigés par demande', () => {
+    expect(requiredKinds('meeting-actions', 'meeting.actions', 'text')).toEqual(['instructions.fixed', 'meeting.text']);
+    expect(requiredKinds('administration', 'admin.question')).toEqual(['instructions.fixed', 'methods.published']);
+    expect(requiredKinds('project', 'admin.question')).toBeNull();
+  });
+});

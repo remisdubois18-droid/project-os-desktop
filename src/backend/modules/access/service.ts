@@ -674,17 +674,38 @@ export class AccessService {
   }
 
   /**
-   * Décisions du point de synchronisation au moment d'une demande (C5, ADR-K8 (b3)) : le compte (actif) lit-il, écrit-il
-   * dans ce projet ? Mêmes règles que l'API (`projects.get`, `items.create`), sans trace de refus.
+   * Décision du point de synchronisation au moment d'une demande (C5, ADR-K8 (b3)) : le compte (actif) lit-il ce
+   * projet ? Mêmes règles que l'API (`projects.get`), sans trace de refus.
    */
   accountReadsProject(accountId: string, projectId: string): boolean {
     const account = this.load().accounts.find((a) => a.id === accountId && a.active) ?? null;
     return !!account && this.decideFor('projects.get', { projectId }, account).allowed;
   }
 
-  accountWritesProject(accountId: string, projectId: string): boolean {
+  /**
+   * Dépôt d'un contenu au point (`PUT /v1/contents`, tranche T3a de `sync-documents`) : vrai si le compte (actif) a,
+   * par une attribution, une permission dont le sélecteur couvre au moins une méthode d'écriture du catalogue (nature
+   * `write` ou `admin`, hors méthodes toujours permises) et dont la portée effective (`intersectScope`) **peut**
+   * couvrir une cible du projet : tout l'espace ; ce projet ; un type ou un objet, sans projet ou de ce projet —
+   * **avec ou sans règle, la règle n'étant pas évaluée**.
+   *
+   * Sur-approximation voulue : le dépôt ne connaît pas l'objet de l'opération qui désignera le contenu (la décision
+   * de `meetings.addAttachment` porte sur la réunion) ; il ne refuse que le compte dont **aucune** opération ne
+   * pourrait être acceptée dans ce projet. L'invariant « jamais une opération acceptée sans son contenu » ne dépend
+   * pas de cette fonction : sur un refus de dépôt, le poste garde l'opération qui porte le contenu (`ManagedFiles`).
+   * Règle écrite (§2.10 de la fiche) : toute tranche qui ajoute une décision d'écriture **hors des rôles** (par
+   * exemple D-UC08-ACC) l'ajoute ici, avec un cas à l'essai (3) de `sync-depot-ecrivain-limite.test.ts`.
+   */
+  accountWritesInProject(accountId: string, projectId: string): boolean {
     const account = this.load().accounts.find((a) => a.id === accountId && a.active) ?? null;
-    return !!account && this.decideFor('items.create', { projectId }, account).allowed;
+    if (!account) return false;
+    const writes = [...ACCESS_RULES.values()].filter((r) => r.status !== 'always' && r.nature !== 'read');
+    return heldPermissions(this.load(), account.id).some((h) => {
+      const reaches =
+        h.scope.kind === 'workspace' ||
+        (h.scope.kind === 'project' ? h.scope.projectId === projectId : !h.scope.projectId || h.scope.projectId === projectId);
+      return reaches && writes.some((r) => selectorCovers(h.grant, r));
+    });
   }
 
   /**
