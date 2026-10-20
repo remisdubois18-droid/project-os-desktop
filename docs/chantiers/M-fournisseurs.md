@@ -160,14 +160,10 @@ du moment A ; résumé et limites conservées (R-32) ci-dessous.
 > (`claude/chantier-cf-connecteurs`). `tests/helpers/simulated/**` devient partagé, une tranche à la fois. Les puces ci-dessous ne valent
 > plus, pour ces chemins, que pour M sur le moteur local.
 
-- `src/core/contracts/api/providers.ts` (méthodes `providers.*` ; pré-câblé vide)
-- `src/core/providers/**`, `src/backend/modules/providers/**`, `src/renderer/features/providers/**`
-- Module Connecteurs (transfert) : contrat API à COORD pour la tranche du 2026-10-12 ; `src/core/connectors/**`,
-  `src/backend/modules/connectors/**`, `src/renderer/features/connectors/**`
-- `tests/unit/providers*.test.ts`, `tests/integration/providers*.test.ts`, `tests/e2e/providers*.spec.ts`,
-  `tests/unit/connectors*.test.ts`, `tests/unit/xlsx-sheet.test.ts`, `tests/integration/connectors*.test.ts`,
-  `tests/e2e/connectors-webdav.spec.ts`, `tests/e2e/connectors.spec.ts`, `tests/fixtures/connectors/**`, `tests/fixtures/providers/**`,
-  `tests/helpers/simulated/**` (serveurs simulés)
+- `src/backend/modules/providers/localEngine.ts`, `src/core/providers/localStt.ts`, `src/core/providers/transcription.ts` : seulement le moteur local de transcription (UC-31, R-34 ; chemin `providers.transcribe`)
+- `src/backend/modules/providers/service.ts` (méthodes `transcribe` et `transcribeLocal`), `src/backend/modules/providers/index.ts` (entrée `providers.transcribe`) : seulement le chemin `providers.transcribe` du moteur local, une tranche à la fois selon la table d'ordre de passage du registre (CH-104)
+- `tests/unit/local-stt.test.ts`, `tests/integration/local-transcription.test.ts`, `tests/e2e/local-stt.spec.ts`
+- `tests/helpers/simulated/**` : seulement une tranche à la fois
 - Mission 2 (UC-30, UC-31) : `src/core/contracts/api/recordings.ts` (méthodes `recordings.*` ; pré-câblé vide),
   chemin transféré le 2026-10-12 (voir CORR-DATA/IDENTITE/AUDIO), `src/backend/modules/recordings/shares.ts`, chemin transféré le 2026-10-12 (voir CORR-DATA/IDENTITE/AUDIO),
   `tests/unit/recordings*.test.ts`, `tests/integration/recordings*.test.ts`, `tests/e2e/recordings-shares.spec.ts`, `tests/e2e/recordings.spec.ts`,
