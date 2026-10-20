@@ -17,6 +17,7 @@ import {
   SOURCE_ID_COLUMN,
   type RestSourceDescriptor,
 } from '../../src/core/connectors/descriptor';
+import { GENERIC_DESCRIPTOR } from '../helpers/simulated/rest-profiles/generique';
 
 const BASE: RestSourceDescriptor = {
   format: 'project-os/connector-descriptor',
@@ -30,9 +31,9 @@ const BASE: RestSourceDescriptor = {
   tokenHint: 'Jeton',
   resource: {
     path: 'projects/{projet}/issues',
-    params: [{ key: 'projet', label: 'Projet', pattern: '[a-z0-9.%-]+' }],
+    params: [{ key: 'projet', label: 'Projet', pattern: '[a-z0-9.%\\-]+' }],
     query: { state: 'all' },
-    filters: [{ key: 'labels', label: 'Étiquette', pattern: '[a-z-]*' }],
+    filters: [{ key: 'labels', label: 'Étiquette', pattern: '[a-z\\-]*' }],
   },
   pagination: { kind: 'link-header', pageSize: 100 },
   records: {
@@ -81,6 +82,18 @@ describe('R-10 : schéma du descripteur', () => {
 
   it('témoin : un en-tête ordinaire est permis', () => {
     expect(parseDescriptor({ ...BASE, headers: { 'X-Api-Version': '2022-11-28' } }).headers).toEqual({ 'X-Api-Version': '2022-11-28' });
+  });
+
+  it('motif invalide sous le drapeau `v` du navigateur refusé (relecture 1, défaut 7) : `[a-z0-9-]*`, permis en `u`, refusé avec son motif ; `[a-z0-9\\-]*` permis', () => {
+    const withPattern = (pattern: string) => ({ ...BASE, resource: { ...BASE.resource, params: [{ key: 'projet', label: 'Projet', pattern }] } });
+    expect(() => new RegExp('^(?:[a-z0-9-]*)$', 'u')).not.toThrow();
+    expect(() => parseDescriptor(withPattern('[a-z0-9-]*'))).toThrow(/Motif invalide : expression régulière attendue, compilable avec le drapeau « v »/);
+    expect(() => parseDescriptor({ ...BASE, resource: { ...BASE.resource, filters: [{ key: 'labels', label: 'Étiquette', pattern: '[a-z-]*' }] } })).toThrow(/drapeau « v »/);
+    expect(parseDescriptor(withPattern('[a-z0-9\\-]*')).resource.params[0]!.pattern).toBe('[a-z0-9\\-]*');
+  });
+
+  it('témoin : le descripteur générique des essais d’intégration passe le schéma', () => {
+    expect(parseDescriptor(JSON.parse(JSON.stringify(GENERIC_DESCRIPTOR)))).toEqual(GENERIC_DESCRIPTOR);
   });
 
   it('pointeur invalide (« ~2 ») et paramètre de chemin non déclaré refusés', () => {
@@ -146,6 +159,11 @@ describe('R-10 : règle 6 (`sourceValuesProblem`)', () => {
     expect(sourceValuesProblem(BASE, { ...ok, params: { projet: 'Équipe' } })).toMatch(/^Valeur de « Projet » hors de la forme attendue/);
     expect(sourceValuesProblem(BASE, { ...ok, filters: { autre: 'x' } })).toMatch(/^Filtre « autre » inconnu/);
     expect(sourceValuesProblem(BASE, null)).toMatch(/^Valeurs de la source illisibles/);
+  });
+  it('motif propre au drapeau `v` (`[\\w--\\d]+`, différence de classes) : accepté par le schéma, appliqué par la règle 6 comme par le navigateur (relecture 1, défaut 7)', () => {
+    const d = parseDescriptor({ ...BASE, resource: { ...BASE.resource, params: [{ key: 'projet', label: 'Projet', pattern: '[\\w--\\d]+' }] } });
+    expect(sourceValuesProblem(d, { ...ok, params: { projet: 'equipe' } })).toBeNull();
+    expect(sourceValuesProblem(d, { ...ok, params: { projet: 'equipe1' } })).toMatch(/^Valeur de « Projet » hors de la forme attendue/);
   });
 });
 
