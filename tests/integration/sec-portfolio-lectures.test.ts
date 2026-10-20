@@ -1,10 +1,11 @@
 /**
  * Chantier SEC — décideur de lecture « à blanc » du portefeuille (`portfolio/reads.ts`), fichier de référence des copies
- * d'`extensions` et d'`imports`. Reprise après relecture (2026-10-20, AC-4, MI-2, MI-3) :
+ * d'`extensions` et d'`imports` (ces copies doivent s'y aligner) :
  * - aucun raccourci « lit tout l'espace » : une copie détenue n'accorde rien de plus à un compte partiel (la cible
  *   d'espace, elle, lui serait accordée par la permission dérivée « copie partielle ») ;
  * - `item` : décision égale à l'appel direct `items.get` (objet lu, objet non lu, identifiant inconnu, objet copié) ;
- * - un objet qui ne se relit plus (valeurs illisibles) est non lu, sans exception ;
+ * - un objet qui ne se relit plus (valeurs illisibles, ou valeurs qui ne sont pas un objet : `null`, tableau, nombre,
+ *   texte) est non lu, sans exception ;
  * - aucune écriture pendant les décisions.
  */
 import { join } from 'node:path';
@@ -91,5 +92,31 @@ describe('SEC — décideur de lecture à blanc du portefeuille', () => {
     const reads = readDecider(s, PORTFOLIO_READ);
     expect(() => reads.item(a.id)).not.toThrow();
     expect(reads.item(a.id)).toBe(false);
+  }, 60_000);
+
+  it('valeurs qui ne sont pas un objet (null, tableau, nombre, texte) : non lu, sans exception, pour un compte « @moi »', async () => {
+    const app = await workspace();
+    const alpha = await app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
+    const a = await app.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'A', fields: { responsable: 'Lou' } });
+    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
+    await member(app, owner.id, 'Lou', [group('portfolio'), mine]);
+    const s = app.requireSession();
+    expect(readDecider(s, PORTFOLIO_READ).item(a.id)).toBe(true);
+    const out: [string, unknown][] = [];
+    for (const raw of ['null', '[]', '42', '"texte"']) {
+      s.db.run('UPDATE items SET fields = ? WHERE id = ?', raw, a.id);
+      const reads = readDecider(s, PORTFOLIO_READ);
+      try {
+        out.push([raw, reads.item(a.id)]);
+      } catch (e) {
+        out.push([raw, `exception ${(e as Error).name}: ${(e as Error).message}`]);
+      }
+    }
+    expect(out).toEqual([
+      ['null', false],
+      ['[]', false],
+      ['42', false],
+      ['"texte"', false],
+    ]);
   }, 60_000);
 });

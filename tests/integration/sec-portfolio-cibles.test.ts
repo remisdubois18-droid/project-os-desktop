@@ -1,19 +1,20 @@
 /**
- * Chantier SEC, correctif D (conception §3.D) — `portfolio.targets` : la décision de lecture précède la limite.
+ * Chantier SEC, correctif D — `portfolio.targets` : la décision de lecture précède la limite.
  *
- * Constat (sonde `sec-sonde-portfolio`, 2026-10-20) : le module coupait la liste des candidats à `limit` (50 par défaut)
- * **avant** le filtre d'accès. Un compte qui ne lit pas certains objets recevait moins de cibles lisibles qu'il n'en
- * existe et, en faisant varier `limit` ou `query`, apprenait combien d'objets illisibles précèdent le premier qu'il lit,
- * et si un objet illisible (ou un projet illisible) porte un texte donné.
+ * Constat (sondes du chantier SEC, `docs/chantiers/SEC-fuites-modules.md`, 2026-10-20) : le module coupait la liste des
+ * candidats à `limit` (50 par défaut) **avant** le filtre d'accès. Un compte qui ne lit pas certains objets recevait
+ * moins de cibles lisibles qu'il n'en existe et, en faisant varier `limit` ou `query`, apprenait combien d'objets
+ * illisibles précèdent le premier qu'il lit, et si un objet illisible (ou un projet illisible) porte un texte donné.
  *
  * Règle vérifiée : la réponse d'un compte est celle qu'il recevrait si les objets qu'il ne lit pas n'existaient pas —
  * les cibles lisibles du mode individuel, dans leur ordre, coupées à `limit`. Non-régressions : mode individuel,
  * propriétaire et lecteur de tout l'espace en équipe rendent exactement la liste d'avant (`toEqual`).
  *
- * Reprise après relecture (2026-10-20, AC-1 et AC-2, sondes S1 et S2) : chaque chemin de décision est exercé — raccourci
- * « type » (Ivo), décision objet par objet sous règle « @moi » et portée « objet » (DÉCISION PAR OBJET), et projets dont le
- * compte lit des objets sans « Lire un projet » (PROJET SANS FICHE). Défauts injectés rendus rouges : décision objet
- * toujours refusée, décision au type seulement, projets non lus gardés dans le parcours.
+ * Chaque chemin de décision est exercé — raccourci « type » (Ivo), décision objet par objet sous règle « @moi » et portée
+ * « objet » (DÉCISION PAR OBJET), projets dont le compte lit des objets sans « Lire un projet » (PROJET SANS FICHE), y
+ * compris le projet demandé lui-même (PROJET DEMANDÉ SANS FICHE). Défauts injectés rendus rouges : décision objet
+ * toujours refusée, décision au type seulement, projets non lus gardés dans le parcours, projet demandé gardé sans
+ * « Lire un projet ».
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -148,7 +149,7 @@ describe('SEC D — portfolio.targets : la limite compte les seules cibles lisib
   }, 120_000);
 });
 
-describe('SEC D — chemins de décision (reprise après relecture, AC-1 et AC-2)', () => {
+describe('SEC D — chemins de décision', () => {
   it('DÉCISION PAR OBJET — règle « @moi » : la limite compte les seules cibles lues sous la règle (limit 1..3) ; filtre d’accès sans effet', async () => {
     const app = await workspace();
     const beta = await app.call('projects.create', { name: 'Beta', methodKey: 'builtin.simple' });
@@ -195,6 +196,24 @@ describe('SEC D — chemins de décision (reprise après relecture, AC-1 et AC-2
     await expect(app.call('projects.get', { id: alpha.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     expect(ids(await app.call('portfolio.targets', { projectId: beta.id, limit: 2 }))).toEqual([b.id, g.id]);
     expect(ids(await app.call('portfolio.targets', { projectId: beta.id }))).toEqual([b.id, g.id]);
+  }, 60_000);
+
+  it('PROJET DEMANDÉ SANS FICHE — le projet demandé, dont le compte lit des objets par type sans « Lire un projet », est écarté comme les autres : réponse égale à la liste sans lui', async () => {
+    const app = await workspace();
+    const alpha = await app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
+    const beta = await app.call('projects.create', { name: 'Beta', methodKey: 'builtin.simple' });
+    for (let i = 0; i < 3; i++) await app.call('items.create', { projectId: alpha.id, typeKey: 'decision', title: `Alpha décision ${i}` });
+    const b1 = await app.call('items.create', { projectId: beta.id, typeKey: 'action', title: 'Beta action 1' });
+    const b2 = await app.call('items.create', { projectId: beta.id, typeKey: 'decision', title: 'Beta décision 2' });
+    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
+    await member(app, owner.id, 'Tia', [group('portfolio'), readType('decision'), readProject(beta.id)]);
+    // Liste sans Alpha, dans l'ordre de référence (projet demandé d'abord : ici écarté, reste Beta).
+    const without = [b1.id, b2.id];
+    for (const limit of [1, 2, 3]) expect([limit, ids(await app.call('portfolio.targets', { projectId: alpha.id, limit }))]).toEqual([limit, without.slice(0, limit)]);
+    expect(ids(await app.call('portfolio.targets', { projectId: alpha.id }))).toEqual(without);
+    expect(ids(await app.call('portfolio.targets', { projectId: alpha.id, query: 'Alpha', limit: 1 }))).toEqual([]);
+    // Contrôle après les appels sondés : la fiche d'Alpha n'est pas lue, ses décisions le sont (par type).
+    await expect(app.call('projects.get', { id: alpha.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
   }, 60_000);
 });
 
