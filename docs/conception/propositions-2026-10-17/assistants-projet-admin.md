@@ -9,6 +9,38 @@
 > (Q-AP-ADM), répondue ; 0 ouverte (§4.4). Les chemins `/tmp/…` et `/dev/shm/…` cités désignent des sondes de sessions de
 > conception, non conservées.
 
+## Reprise après la pause du 2026-10-20
+
+Pause générale demandée par le propriétaire (message de la coordination, 2026-10-20 vers 16:30Z). Rien n'est perdu : tout est
+commité et poussé sur `claude/chantier-ap-assistants`.
+
+- **Tranches**
+  - `ap-T17` : **intégrée** par la coordination (`bdf95890`) ; livrée par `80250b0c`.
+  - `ap-T0p` : **construite, non relue**. Dernier commit : `f8ea7d5d` (« PAUSE (non livré) — ap-T0p »), qui ne livre rien.
+    Fichiers : `src/core/contracts/api/providers.ts` et `src/backend/modules/providers/contexts/types.ts` (union `notSent`),
+    `src/backend/modules/providers/index.ts` (en-tête), `tests/integration/providers-run-ledger.test.ts`,
+    `tests/unit/providers-ask-contract.test.ts`, `tests/unit/providers-secret-confinement.test.ts` (nouveau). Vérifications du
+    constructeur [V, non refaites] : 135 essais `providers*` verts, `typecheck`, `lint:boundaries`, `lint:overlaps` à 0, suite
+    complète 5 387 passés et 10 échecs d'environnement connus ; défauts injectés, chacun détecté. Rapport complet :
+    `pause-2026-10-20/ap-T0p-rapport-constructeur.md`.
+  - `ap-T3` : non commencée ; attend l'intégration d'`uc08-E2-b` (file de `service.ts`) et celle d'`ap-T0p`.
+  - Autres tranches : non commencées (ordre au §4.3).
+- **À faire à la reprise, dans l'ordre**
+  1. Relecture hostile d'`ap-T0p` (Opus 5.5, xhigh ; elle touche la sécurité). Points à juger : trous du confinement par analyse
+     de texte (alias d'import, `import()` dynamique, déstructuration de `ctx`, `require`, réexport) ; faux positifs pour T1 et
+     T2 ; lecture large du constructeur « nom `secrets` interdit hors de la construction des services dans `index.ts` » (à
+     confirmer) ; union `notSent` et journal des contrats ; en-tête d'`index.ts` (`providers.transcribe`, `localEngine.ts` à M).
+  2. Reprises éventuelles, puis commit de livraison « … (UC-41, tranche ap-T0p) » et ligne au §11.
+  3. `ap-T3` après l'intégration d'`uc08-E2-b` ; `ap-T6` à son tour sur `catalog.ts` (§3.1).
+- **Agents** : aucun en cours au moment de la pause. La relecture hostile d'`ap-T0p` venait d'être lancée et a été interrompue
+  avant d'écrire quoi que ce soit : aucun constat à reprendre.
+- **Relectures** : fiche v12 approuvée (mineurs traités en v12.1) ; v13 (report des décisions de coordination) non relue.
+- **Questions au propriétaire en attente** : aucune (Q-AP-ADM répondue, `docs/DECISIONS.md`, section AP).
+- **Messages de la coordination** : `c08a1ac9` et `e6403753` (avec le complément UC40/UC41) **sont appliqués** dans la v13
+  (`de282bd5`). Reste à signaler à la coordination un écart : la limite de lecture de la table des responsabilités est
+  `UC30.conservation-audit` (la ligne `ERGO.echelles-seuils` coupe la table, `overlaps-lib.mjs:128`), non
+  `ERGO.echelles-seuils`.
+
 # Fiche de conception `assistants-projet-admin` v13 : assistants « Projet » et « Administration » (UC-41)
 
 - **Dépôt** : v13 : tête relue `e6403753` (passages de la coordination du 2026-10-20 : `c08a1ac9`, puis `e6403753`), branche
