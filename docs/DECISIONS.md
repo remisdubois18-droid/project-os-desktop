@@ -213,3 +213,4 @@ inscrit ses réponses **dans sa seule section** ci-dessous, mot pour mot, avec l
 
 | Code | Date | Décision |
 |---|---|---|
+| Q-AP-ADM | 2026-10-20 | Question : le refus de Q-RO-IA (« toute autre demande à l'assistant lui est refusée ») vaut-il aussi pour l'assistant Administration, qui ne lit aucune donnée de projet ? Réponse du propriétaire, mot pour mot : « Autoriser » — option présentée : « Le refus ne vise que les demandes sur le projet. Camille garde l'assistant Administration si ses rôles le lui permettent, puisqu'il ne lit aucune donnée du projet Voirie. » |
