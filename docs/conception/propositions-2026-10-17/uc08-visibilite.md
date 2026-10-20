@@ -1,8 +1,8 @@
 > **Proposition de conception, version 17 (tour 2), révisée le 2026-10-20** selon la décision **UC08-SIMPLIFIER** du propriétaire
 > (première version simplifiée), **UC08-REGEN** et **UC08-RO-IMPORT** (`docs/DECISIONS.md` l. 211-213), **Q-AP-ADM** (branche AP) et la
 > **relecture hostile du tour 1 de la v17** (non approuvée : 1 bloquant, 2 majeurs, 9 mineurs ; réponses au §8). Statut : **à relire
-> (tour 2)**. Branche `claude/chantier-uc08-visibilite`, tête réelle `e5a35efb` (fusion `df8988fc` de la coordination `157fb758`, puis
-> les décisions UC08 du 2026-10-20). Intégrées : T0 (`0489843f`), T1e (`53108180`), T8 (`989041f2`), **E2** (`c674e4a3`), **ACC-1a**
+> (tour 2)**. Branche `claude/chantier-uc08-visibilite`, tête réelle `e56869dc` (fusion `df8988fc` de la coordination `157fb758`, les
+> décisions UC08 du 2026-10-20, puis le brouillon de cette fiche commité par la coordination). Intégrées : T0 (`0489843f`), T1e (`53108180`), T8 (`989041f2`), **E2** (`c674e4a3`), **ACC-1a**
 > (`ac9058c7`), **RO-1** (`785839a7`), **T8-b** (`f0876a86`) ; d'autres domaines : `sd-T3a` (`7129ee55`), `sd-T2c` (`dd69c3ab`), `ap-T0`
 > (`2f9d3406`). En construction par d'autres agents : **E2-b**, **FRR** (comportement inchangé par ce tour). **Première version : 12
 > tranches à construire** (§3.3), dont **RO-1s prête maintenant** ; tranches et exceptions **reportées après la première version** :
@@ -18,16 +18,17 @@ de la section des reports (§3.6) gardent la tête de leur version (`8adfbe26`, 
 
 **Base de cette révision.**
 
-- **Tête réelle : `e5a35efb`** = `df8988fc` (fusion de `origin/claude/cool-curie-c6snmd` = `157fb758` dans cette branche) + `4239f2f9`
+- **Tête réelle : `e56869dc`** (= `e5a35efb` + le brouillon de cette fiche, commité par la coordination ; aucun fichier de `src/` ni
+  de `tests/` n'y change) ; `e5a35efb` = `df8988fc` (fusion de `origin/claude/cool-curie-c6snmd` = `157fb758` dans cette branche) + `4239f2f9`
   (UC08-REGEN, UC08-SIMPLIFIER) + `e5a35efb` (UC08-RO-IMPORT) [V : `git log`]. Depuis la tête du tour 1 (`33866b7c`), 39 fichiers de
   `src/` et `tests/` ont changé (E2, ACC-1a, RO-1, T8-b, `sd-T3a`, `sd-T2c`, `ap-T0`) [V : `git diff --stat 33866b7c e5a35efb -- src
   tests`] : les numéros de ligne d'`access/service.ts` (+21 après la l. 690, `accountWritesInProject`), de `core/proposals.ts`,
   `core/handlers.ts`, `providers/service.ts` et `documents/service.ts` ont bougé et sont relus.
 - **Décisions nouvelles** : UC08-REGEN, UC08-RO-IMPORT, UC08-SIMPLIFIER (`docs/DECISIONS.md` l. 211-213) ; Q-AP-ADM, inscrite sur la
   branche AP (`origin/claude/chantier-ap-assistants`, `docs/DECISIONS.md` l. 216, `e9aec0ef`), pas encore sur la coordination.
-- **Constructions en cours** dans ce conteneur (`git worktree list`) : `.claude/worktrees/agent-a1d368c51bf0ee80c` (E2-b :
-  `providers/service.ts`, `AssistantsTab.tsx` modifiés) et `.claude/worktrees/agent-a3af460e754d95364` (FRR : rien de modifié à la
-  relève), tous deux à `4239f2f9`, lus sans y toucher.
+- **Constructions en cours** dans ce conteneur (`git worktree list`, lus sans y toucher) : E2-b, `.claude/worktrees/agent-a1d368c51bf0ee80c`,
+  commit détaché `8c915873` (`providers/service.ts`, `AssistantsTab.tsx`, essai), en relecture (`/dev/shm/reve2b/tree`) ; FRR,
+  `.claude/worktrees/agent-a3af460e754d95364`, à `4239f2f9`, rien de modifié à la relève.
 
 **Légende.** **[V]** vérifié (fichier et ligne à `e5a35efb`, commande, ou sonde nommée) ; **[D]** décision du propriétaire, citée mot pour
 mot ; **[C]** choix de la coordination (réversible, R-42) ; **[H]** hypothèse ou interprétation ; **[P]** proposition de cette conception ;
@@ -264,7 +265,23 @@ précisée **sauf** `items.update` et `items.transition` de l'action visée, du 
 règle de la première version (borne de RO-2 : `authorizeServiceWrite` non touché). Commande : `UC08_RO2S=1 npx vitest run tests/integration
 tests/unit`.
 
-@@SONDE_RO2S@@
+Résultats [V] : 5 521 essais dans 506 fichiers ; avec la sonde, 38 en échec dans 11 fichiers ; chaque fichier en échec rejoué seul, avec et
+sans la sonde (témoin, `ro2s-temoin.txt`) :
+
+| Fichier | Avec la sonde | Témoin | Cause | Responsable |
+|---|---|---|---|---|
+| `tests/integration/acces-fuites-preparation-divergences.test.ts` | 16 en échec sur 39 | 39 verts | comptes de portée `partial` : `documents.applyDivergence` et `documents.syncExternal` (Red, Wri, Wpj, Cel, Pre, Typ, Rul), `meetings.addAgendaPoint`, `updateNotes`, `createProposal` (Rui, Gus) | COORD (chantier `fuites-preparation-divergences`, intégré) |
+| `tests/integration/acces-rattachement-reunion.test.ts` | 9 en échec sur 21 | 21 verts | comptes de portée `partial` : `links.delete`, `links.create` (Lia, Rémi-L), `proposals.create` (Tia), `meetings.createProposal` (Rémi) | COORD (E2, intégrée `c674e4a3`) |
+| `tests/integration/connectors-lecteur-partiel.test.ts` | 1 sur 1 | vert | `connectors.run` (Coline, qui lit un objet du projet) | **CF** (CF-E1a) |
+| `documents-one`, `extensions-x3-securite`, `extensions-x3`, `formats-pieces` (intégration et unitaire), `formats-matrix` | 4, 2, 1, 1, 1, 1 | mêmes échecs | environnement (lecteur OneNote, composants facultatifs) | — |
+| `imports-planning-bornes`, `import-bornes-enregistrement` (unitaires) | en échec dans la suite complète | verts seuls, avec et sans la sonde | charge (bornes de durée) | — |
+
+Refus relevés (`ro2s.log`, 33) : `documents.applyDivergence` 10, `documents.syncExternal` 5, `meetings.addAgendaPoint` 4, `links.delete` 4,
+`proposals.create` 3, `recordings.extractActions` 2, `meetings.createProposal` 2, `meetings.updateNotes` 1, `links.create` 1,
+`connectors.run` 1 ; **aucun essai existant ne passe par l'exception** (aucune entrée « désignée »). Borne : `authorizeServiceWrite` non
+touché par la sonde (aucune opération de service d'un compte partiel n'y arrive : leur appel de premier niveau est refusé avant). **Guides** :
+le texte de RO-2 appliqué dans l'arbre fait échouer 6 cas de `guide-limites-uc08.test.ts` (l. 46, 59, 67, sur les deux guides), ceux que
+RO-2 réécrit ; `tests/unit-web/ux-aide-etats.test.ts` reste vert (3 sur 3) [V].
 
 **Sonde `sonde-guides-ro2`** (Node seul, lecture des deux guides du dépôt) : texte de la cellule UC-08 que RO-2 écrit (§3, RO-2) et ses
 attentes : à la tête, 26 vérifications fausses sur 34 ; avec le texte, 34 sur 34, que RJ soit intégrée ou non ; mutation « ce qui reste
@@ -283,17 +300,17 @@ rev11b, rev12, rev13 ; sources dans le bloc-notes d'une session antérieure, abs
 
 ### 1.6 Branches, chantiers en cours, registre (procédure P-8)
 
-Contrôle du **2026-10-20**, à `e5a35efb` [V : `git fetch --all --prune` ; `git branch -r` ; `git rev-list --count` et `git diff --stat`
+Contrôle du **2026-10-20**, à `e56869dc` (`src/` et `tests/` identiques à `e5a35efb`) [V : `git fetch --all --prune` ; `git branch -r` ; `git rev-list --count` et `git diff --stat`
 contre `origin/claude/cool-curie-c6snmd` = `157fb758` ; `git worktree list` ; `git grep`].
 
 | Branche ou arbre | Tête | Non intégré | Fichiers touchés | Recoupement avec la première version |
 |---|---|---|---|---|
-| `claude/chantier-uc08-visibilite` | `e5a35efb` | 7 commits | `docs/DECISIONS.md` (section UC08, l. 202-213), cette fiche | — |
+| `claude/chantier-uc08-visibilite` | `e56869dc` | 8 commits | `docs/DECISIONS.md` (section UC08, l. 202-213), cette fiche (brouillon du tour 2 commité par la coordination) | — |
 | `claude/chantier-ap-assistants` | `25da0a15` | 8 commits | `docs/DECISIONS.md` (Q-AP-ADM, l. 216), fiche AP v11 (approuvée, r3) | aucun fichier ; contenu : Q-AP-ADM (§1.2), O-17 (RO-2), T0p (point d'insertion d'E2-b), O-13 (E2-b d'abord) |
 | `claude/chantier-cf-connecteurs` | `4cd5738a` | 4 commits | `docs/DECISIONS.md` (Q-CF-F), fiche CF | aucun fichier ; contenu : « les écritures d'un connecteur restent soumises au noyau objet par objet » (contredit par UC08-RO-IMPORT pour un compte partiel : note à CF, §3, RO-2) |
 | `claude/chantier-sec-fuites-modules` | `f151749d` | 5 commits | `docs/DECISIONS.md` (SEC-1, SEC-2, SEC-3), fiche SEC | aucun fichier ; contenu : import d'un compte partiel (SEC-1, SEC-3) — UC08-RO-IMPORT (note à SEC, §3, RO-2) |
 | `claude/chantier-sd-documents` | **absente du dépôt** | — | — | session SD lancée (registre l. 88) ; zone `documents/**`, `sync-server/**` : FIP-a, FIP-b (C-3, §4.3) |
-| `.claude/worktrees/agent-a1d368c51bf0ee80c` | `4239f2f9` | non commité | `providers/service.ts`, `AssistantsTab.tsx` | **E2-b** en construction (contrôle au début de `run()`, avant `prepare`, extraction reconnue par `callInfo()`) |
+| `.claude/worktrees/agent-a1d368c51bf0ee80c` (et `/dev/shm/reve2b/tree`, relecture) | `8c915873` (commit détaché, sur aucune branche) | 1 commit | `providers/service.ts`, `AssistantsTab.tsx`, essai | **E2-b** construite, en relecture, non intégrée (contrôle au début de `run()`, avant `prepare`, extraction reconnue par `callInfo()`, « jamais par `recordingGuard.defer` ») |
 | `.claude/worktrees/agent-a3af460e754d95364` | `4239f2f9` | rien | — | **FRR** en construction |
 
 - **Branches anciennes** (`claude/*` des chantiers A à U, `devin/*`, `codex/*`, `reprise/2026-10-14-*`) : sur les fichiers des tranches de la
@@ -633,7 +650,16 @@ la première version : RO-1s), **T8-b** (`f0876a86`). Notes de leurs constructeu
   C10 réécrites, §3.4) ; **essais existants qui passent au rouge** (sonde `ro2s`, §1.5), adaptés par RO-2 avec leur attribution (C-3, P-6)
   ou par leur responsable :
 
-  @@ESSAIS_ROUGES@@
+  - `tests/integration/acces-fuites-preparation-divergences.test.ts` (16 cas ; COORD ; file de ce fichier : FRR → FIP-a → RO-2) : ses
+    comptes de portée `partial` y vérifient les réponses des modules (refus communs, sans indice) ; RO-2 leur donne une portée qui n'est pas
+    `partial` là où le cas porte sur le filtre du module (portée `none` pour un rédacteur sans lecture, lecture de tout le projet sinon), sans
+    changer ce que vérifie le cas, et ajoute un cas « compte partiel : refus de lecture seule, `readOnly: true` » par méthode (C-3, P-6) ;
+  - `tests/integration/acces-rattachement-reunion.test.ts` (9 cas ; E2, COORD) : même traitement pour Lia, Rémi-L, Tia et Rémi ; la
+    revue indépendante de RO-2 vérifie que chaque cas d'E2 reste rouge sous sa mutation d'E2 (`assertLinkKindCreatable`,
+    `assertProducedByRemovable`, `assertCitableSource`) ; un cas « Lia partielle : refus de lecture seule avant E2 » s'ajoute ;
+  - `tests/integration/connectors-lecteur-partiel.test.ts` (1 cas ; **zone CF**) : `connectors.run` de Coline refusé [D UC08-RO-IMPORT] ; à
+    adapter par CF avant l'intégration de RO-2 (note ci-dessous), ou par RO-2 avec annonce P-6 si CF n'a pas de tranche prête ;
+  - `tests/unit/guide-limites-uc08.test.ts` (6 cas) : réécrits par RO-2 (point 4).
 
 - **Essais** (`acces-lecture-seule-noyau`, mode équipe ; « rouge » : échoue avant RO-2 ; chaque refus vérifie `details.capability` et
   `readOnly: true`, m4) :
