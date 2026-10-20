@@ -2,7 +2,7 @@
  * Contrôle d'accès, logique pure (chantier K, UC-36 ; R-21, RC-03) : catalogue déduit et exhaustif, règle par défaut,
  * refus par défaut, union des attributions, portées espace, projet, type et objet, règle explicite, préréglages.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import type { AccessAccount, AccessAssignment, AccessPermission, AccessRole } from '../../src/core/contracts/api/access';
 import { API_MODULE_PARAMS, API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
@@ -349,5 +349,148 @@ describe('MC36-P-6 : libellé d’une nature, élision', () => {
     const { selectorText } = await import('../../src/core/access/decision');
     const t = (nature: 'read' | 'write' | 'admin') => selectorText({ kind: 'nature', nature }, (m) => m);
     expect([t('read'), t('write'), t('admin')]).toEqual(['toutes les capacités de lecture', 'toutes les capacités d’écriture', 'toutes les capacités d’administration']);
+  });
+});
+
+
+/*
+ * T17 — rendu de l'éditeur de rôles. Sans DOM (environnement `node`), `renderToStaticMarkup` ne rend que l'état initial
+ * du formulaire « Ajouter une permission » (« Une capacité »). Pour rendre le sélecteur « Groupe », l'essai fixe l'état
+ * initial « Ce qui est accordé » à « Un groupe de capacités », comme un clic de la personne : seul l'appel
+ * `useState('capability')` est remplacé, et seulement pendant ce rendu. Les autres essais de ce fichier n'utilisent pas
+ * React (même procédé que `tests/unit-web/studio-garde-sortie.test.ts`).
+ */
+const t17Render = vi.hoisted(() => ({ grantKind: null as string | null }));
+vi.mock('react', async (importOriginal) => {
+  const react = await importOriginal<Record<string, unknown> & { useState: (init: unknown) => unknown }>();
+  return { ...react, useState: (init: unknown) => react.useState(t17Render.grantKind !== null && init === 'capability' ? t17Render.grantKind : init) };
+});
+
+describe('T17 (UC-41, D7) : groupe « providers » affiché « Utilisation de l’IA »', () => {
+  const OLD = 'Fournisseurs et assistants';
+  const NEW = 'Utilisation de l’IA';
+
+  it('libellé du groupe : « Utilisation de l’IA », l’ancien libellé n’apparaît plus ; clé `providers` et clés des groupes inchangées', async () => {
+    const { selectorText } = await import('../../src/core/access/decision');
+    const { groupLabel } = await import('../../src/core/access/catalog');
+    expect(ACCESS_GROUPS.find((g) => g.key === 'providers')?.label).toBe(NEW);
+    expect(groupLabel('providers')).toBe(NEW);
+    expect(selectorText({ kind: 'group', group: 'providers', nature: 'write' }, (m) => m)).toBe(`groupe « ${groupLabel('providers')} » (écriture)`);
+    // Plus nulle part au catalogue affiché : groupes, entrées (libellé de groupe), libellés et notes des capacités.
+    expect(ACCESS_GROUPS.map((g) => g.label)).not.toContain(OLD);
+    const entries = catalogEntries(RULES);
+    expect(JSON.stringify({ groups: ACCESS_GROUPS, entries })).not.toContain(OLD);
+    for (const e of entries.filter((x) => x.group === 'providers')) expect(e.groupLabel, e.method).toBe(groupLabel('providers'));
+    // L'ensemble des clés de groupe ne change pas (ordre compris : l'éditeur de rôles et l'aperçu trient sur cet ordre).
+    expect(ACCESS_GROUPS.map((g) => g.key)).toEqual([
+      'workspace', 'methods', 'projects', 'items', 'links', 'proposals', 'milestones', 'history', 'backup', 'studio', 'packs', 'meetings', 'documents',
+      'templates', 'risks', 'finance', 'portfolio', 'imports', 'extensions', 'connectors', 'providers', 'recordings', 'files', 'access', 'sync', 'interface',
+      'default',
+    ]);
+  });
+
+  it('règles du groupe : chaque méthode `providers.*` précisée reste dans le groupe `providers`, avec sa nature', () => {
+    // Relevé à la tête 25da0a15 (après `ap-T0`) : les tranches suivantes ajoutent des méthodes, aucune ne sort du groupe.
+    const before: Record<string, string> = {
+      'providers.archive': 'admin', 'providers.ask': 'write', 'providers.askPreview': 'read', 'providers.askRuns': 'read', 'providers.catalog': 'read',
+      'providers.clearKey': 'admin', 'providers.create': 'admin', 'providers.disable': 'admin', 'providers.enable': 'admin', 'providers.get': 'read',
+      'providers.list': 'read', 'providers.preview': 'read', 'providers.run': 'write', 'providers.runs': 'read', 'providers.setKey': 'admin',
+      'providers.test': 'write', 'providers.transcribe': 'write', 'providers.update': 'admin',
+    };
+    for (const [method, nature] of Object.entries(before)) {
+      const rule = RULES.get(method);
+      expect(rule, method).toBeDefined();
+      expect([rule!.group, rule!.nature, rule!.status === 'default'], method).toEqual(['providers', nature, false]);
+    }
+    for (const rule of RULES.values()) if (rule.method.startsWith('providers.') && rule.status !== 'default') expect(rule.group, rule.method).toBe('providers');
+  });
+
+  it('un rôle enregistré avant le renommage garde ses droits, ni plus ni moins : permissions stockées par clé de groupe', () => {
+    // Colonne `access_roles.permissions` : JSON des permissions (service.ts, `JSON.stringify` à l'écriture, `JSON.parse` à la lecture).
+    const stored = '[{"grant":{"kind":"group","group":"providers","nature":"write"},"scope":{"kind":"project","projectId":"p1"}},{"grant":{"kind":"group","group":"providers","nature":"read"},"scope":{"kind":"workspace"}}]';
+    const permissions = JSON.parse(stored) as AccessPermission[];
+    const s: AccessState = {
+      accounts: [account],
+      roles: [{ id: 'r-ia', name: 'Assistants (avant T17)', description: '', permissions, fromPreset: null, createdAt: '2026-10-01T00:00:00Z', rev: 3 }],
+      assignments: [{ id: 'as-ia', accountId: 'a', roleId: 'r-ia', scope: WS, createdAt: '2026-10-01T00:00:00Z', createdBy: 'a' }],
+    };
+    const ask = check('providers.ask', { projectId: P1 }, s);
+    expect(ask.allowed).toBe(true);
+    expect(ask.reasons).toEqual([expect.objectContaining({ roleName: 'Assistants (avant T17)', permissionIndex: 0, scopeText: 'le projet « Alpha »' })]);
+    expect(check('providers.askPreview', { projectId: P2 }, s).allowed).toBe(true);
+    expect(check('providers.list', WORKSPACE_TARGET, s).allowed).toBe(true);
+    // Pas plus de droits qu'avant : écriture limitée au projet, aucune administration du groupe, rien hors du groupe.
+    expect(check('providers.ask', { projectId: P2 }, s).allowed).toBe(false);
+    expect(check('providers.setKey', WORKSPACE_TARGET, s).allowed).toBe(false);
+    expect(check('items.create', { projectId: P1 }, s).allowed).toBe(false);
+    expect(check('connectors.create', { projectId: P1 }, s).allowed).toBe(false);
+    expect(check('projects.create', WORKSPACE_TARGET, s).allowed).toBe(false);
+  });
+
+  it('le Journal garde « Fournisseurs » (O-7 : D7 ne vise que le groupe de droits)', async () => {
+    const { MODULE_ACTION_LABELS, journalActionText } = await import('../../src/core/journal/action-labels');
+    expect(MODULE_ACTION_LABELS.providers).toBe('Fournisseurs');
+    expect(journalActionText('providers.t17_unknown_action')).toBe('Fournisseurs');
+  });
+
+  it('écran : `access.catalog` (gestionnaire réel), éditeur de rôles et aperçu des permissions affichent « Utilisation de l’IA »', async () => {
+    const { join } = await import('node:path');
+    const { groupLabel } = await import('../../src/core/access/catalog');
+    const { BACKEND_MODULES } = await import('../../src/backend/modules/registry');
+    const { testEnv } = await import('../helpers/backend');
+    // Chemins non littéraux : les types DOM (renderer, react-dom) restent hors de la configuration Node des tests.
+    const modules = ['react', 'react-dom/server', '../../src/renderer/features/access/PermissionsTable', '../../src/renderer/features/access/RoleEditor'];
+    const { createElement } = (await import(/* @vite-ignore */ modules[0]!)) as { createElement: (type: unknown, props: unknown) => unknown };
+    const { renderToStaticMarkup } = (await import(/* @vite-ignore */ modules[1]!)) as { renderToStaticMarkup: (element: unknown) => string };
+    const { PermissionsTable } = (await import(/* @vite-ignore */ modules[2]!)) as { PermissionsTable: unknown };
+    const { RoleEditor } = (await import(/* @vite-ignore */ modules[3]!)) as { RoleEditor: unknown };
+    const label = groupLabel('providers');
+    expect(label).toBe(NEW);
+
+    const env = testEnv();
+    try {
+      const app = env.makeApp({ modules: [...BACKEND_MODULES] });
+      await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Équipe fictive' });
+      await app.call('access.enableTeam', { confirm: true });
+
+      // Réponse de la méthode `access.catalog` : source du sélecteur « Groupe » de l'éditeur de rôles.
+      const catalog = await app.call('access.catalog');
+      expect(catalog.groups.find((g) => g.key === 'providers')?.label).toBe(label);
+      expect(catalog.groups.map((g) => g.key)).toEqual(ACCESS_GROUPS.map((g) => g.key));
+      expect(JSON.stringify(catalog)).not.toContain(OLD);
+      for (const c of catalog.capabilities.filter((x) => x.group === 'providers')) expect(c.groupLabel, c.method).toBe(label);
+
+      // Rôle enregistré par l'API puis relu de la base : permission du groupe par sa clé.
+      const created = await app.call('access.createRole', { name: 'Assistants', permissions: [{ grant: { kind: 'group', group: 'providers', nature: 'write' }, scope: { kind: 'workspace' } }] });
+      const role = (await app.call('access.roles')).find((r) => r.id === created.id)!;
+      expect(role.permissions).toEqual([{ grant: { kind: 'group', group: 'providers', nature: 'write' }, scope: { kind: 'workspace' } }]);
+
+      // Éditeur de rôles : permission listée, groupe de la liste « Capacité », puis sélecteur « Groupe ».
+      const editor = (grantKind: string | null) => {
+        t17Render.grantKind = grantKind;
+        try {
+          return renderToStaticMarkup(createElement(RoleEditor, { role, catalog, projects: [], onClose: () => undefined, onSaved: () => undefined }));
+        } finally {
+          t17Render.grantKind = null;
+        }
+      };
+      const byCapability = editor(null);
+      expect(byCapability).toContain(`groupe « ${label} » (écriture)`);
+      expect(byCapability).toContain(`<optgroup label="${label}">`);
+      expect(byCapability).not.toContain(OLD);
+      expect(byCapability).toContain('<option value="group">Un groupe de capacités</option>');
+      const byGroup = editor('group');
+      expect(byGroup).toMatch(new RegExp(`<option value="providers"[^>]*>${label}</option>`));
+      expect(byGroup).not.toContain(OLD);
+
+      // Aperçu des permissions effectives du compte courant : en-tête du groupe.
+      const mine = await app.call('access.myPermissions');
+      expect(mine.capabilities.some((c) => c.group === 'providers')).toBe(true);
+      const table = renderToStaticMarkup(createElement(PermissionsTable, { data: mine, idPrefix: 't17' }));
+      expect(table).toContain(`<tr class="access-group-row"><th colSpan="4">${label}</th></tr>`);
+      expect(table).not.toContain(OLD);
+    } finally {
+      env.cleanup();
+    }
   });
 });
