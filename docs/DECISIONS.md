@@ -203,6 +203,10 @@ inscrit ses réponses **dans sa seule section** ci-dessous, mot pour mot, avec l
 
 | Code | Date | Décision |
 |---|---|---|
+| UC08-RJ-TOUS (I-n) | 2026-10-20 | Question : « Max lit tout le projet « Travaux », mais n'a le droit de modifier que les réunions. Lors du comité du 12 mars, une action a été proposée et Max veut la rejeter. […] Faut-il le lui permettre ? » Réponse : « Oui, pour tous (Recommandé) » : toute personne qui peut modifier une réunion peut en rejeter les propositions, qu'elle lise tout le projet (Max) ou seulement une partie (Rémi) ; l'acceptation ne change pas. |
+| UC08-TEST-ASSIST (I-j) | 2026-10-20 | Question : « […] un bouton « Tester la connexion » d'un assistant, réglé pour tout l'espace de travail : il n'envoie aucune donnée d'aucun projet. Faut-il le laisser à Rémi, selon ses rôles dans l'espace ? » Réponse : « Oui, il reste permis (Recommandé) » : le test ne touche aucun projet ; la lecture seule du projet ne s'applique pas ; Rémi le garde si ses rôles dans l'espace le permettent. |
+| UC08-TRANSCRIRE (I-l) | 2026-10-20 | Question : « Rémi a enregistré l'audio du comité du 12 mars et veut le transcrire en texte. […] Faut-il traiter la transcription comme une écriture normale de sa réunion, qu'il garde ? » Réponse : « Oui, il transcrit (Recommandé) » : transcrire fait partie de « tenir » sa réunion (Q-RO) ; selon ses rôles ; le service de transcription reste celui de l'espace. |
+| UC08-MOI-PARTIEL (I-i) | 2026-10-20 | Question : « Carla a le droit de lire le projet « Travaux », mais seulement les éléments où elle est nommée (règle « @moi »). […] Faut-il compter Carla parmi eux ? » Réponse : « Oui, lecture seule (Recommandé) » : Carla est en lecture seule, sauf les exceptions déjà décidées (actions où elle est désignée, ses réunions). |
 
 ### Fuites restantes des modules (session `SEC`, branche `claude/chantier-sec-fuites-modules`)
 
