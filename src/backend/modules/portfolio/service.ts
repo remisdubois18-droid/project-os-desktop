@@ -23,6 +23,7 @@ import { toEvent } from '../core/history';
 import { parseJson } from '../../util/json';
 import { buildEdges, computeProjectRow, computeSharedWorkload, computeTotals, DEPENDENCY_KIND, DEPENDENCY_RULES, portfolioRules, REPLACEMENT_END_LABEL, type PortfolioPhasesView } from '../../../core/portfolio';
 import type { WorkspaceSession } from '../../workspace/session';
+import { PORTFOLIO_READ, readDecider } from './reads';
 
 interface CapacityRow {
   resource: string;
@@ -523,8 +524,18 @@ export class PortfolioService {
     if (!cache.project(projectId)) this.s.projects.get(projectId); // NOT_FOUND
     const q = normalize(query?.trim() ?? '');
     const lim = limit ?? 50;
+    // Chantier SEC (correctif D) : la décision de lecture du compte précède la limite. Le filtre d'accès (gardé) ne
+    // s'appliquait qu'après la coupe : un compte partiel recevait moins de cibles lisibles qu'il n'en existe et, en
+    // faisant varier `limit` ou `query`, apprenait combien d'objets illisibles précèdent le premier qu'il lit, et si un
+    // objet (ou un projet) illisible porte un texte donné. La réponse ne dépend plus que des objets lus : les `lim`
+    // premières cibles lisibles, dans l'ordre d'avant. Mode individuel et lecteur de tout : projet et objets accordés
+    // d'un bloc, aucune décision par objet, réponse identique.
+    const reads = readDecider(this.s, PORTFOLIO_READ);
     const out: DependencyTarget[] = [];
-    const projects = this.selected(cache, false).sort((a, b) => Number(b.id === projectId) - Number(a.id === projectId));
+    // Projets que le compte ne lit pas (« Lire un projet », règle du filtre d'accès) : écartés d'un bloc, avant tout chargement.
+    const projects = this.selected(cache, false)
+      .filter((p) => reads.project(p.id))
+      .sort((a, b) => Number(b.id === projectId) - Number(a.id === projectId));
     cache.preloadItems(projects.map((p) => p.id));
     for (const p of projects) {
       const lookup = cache.typeInfo(cache.def(p));
@@ -542,6 +553,8 @@ export class PortfolioService {
           projectName: p.name,
         };
         if (q && !normalize(`${t.ref} ${t.title} ${t.projectName} ${t.typeLabel}`).includes(q)) continue;
+        // Texte d'abord (coût : une décision par candidat retenu), puis décision `items.get` avant de compter vers la limite.
+        if (!reads.row(it)) continue;
         out.push(t);
         // Même troncature que `slice(0, lim)` : les `lim` premiers retenus, dans l'ordre de parcours (EC-19).
         if (out.length >= lim) return out;
