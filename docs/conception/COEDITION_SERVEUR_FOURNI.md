@@ -4,6 +4,11 @@ Statut : **évaluation documentaire, à relire** (relecture adverse). Rédigée 
 (tranche `sd-T12b`), d'après la fiche `docs/conception/propositions-2026-10-17/sync-documents.md` v17 (T12b). **Reprise
 le même jour (v2)** après une relecture adverse qui l'a refusée : verdict d'ONLYOFFICE passé à `non établi` (§10, avec
 sa justification), faits du cas (ii) récrits sans constat tiré d'une source secondaire, sources séparées une par fichier.
+**Reprise (v3)** après une seconde relecture adverse qui l'a refusée : verdict de Collabora passé lui aussi à
+`non établi` (§10), par le même raisonnement que celui d'ONLYOFFICE ; une seule justification pour les deux verdicts ;
+points (v) et (vi) du §10 récrits pour les deux serveurs ; exigence de Windows 11 ou Windows Server 2025 de Rancher
+Desktop reportée au tableau du §2.1 et dans les deux lignes de verdict ; Redis réservé aux éditions commerciales au
+moins depuis la 8.3.3 (§1.1). Aucun des deux verdicts n'est donc établi.
 Aucun code. Cette note **ne décide rien** et **ne rédige aucun texte juridique**. Elle dit ce qui est établi, ce qui ne
 l'est pas, et ce qu'il faut encore vérifier. Elle complète la note T12 (`docs/conception/COEDITION_LICENCES.md`), sans la
 modifier. UC visé : UC-26 (coédition, D-SD-7, Q-SD-17).
@@ -26,15 +31,17 @@ adresse et sa date de lecture) ou est suivi d'un `fichier:ligne` du dépôt.
   leurs **dépôts de sources** sur GitHub (fichiers Markdown bruts), pas sur les sites publiés.
 - **Aucun essai.** Aucun installateur n'a été lancé, aucun serveur démarré, aucune mémoire mesurée, aucun poste Windows
   utilisé. Les verdicts reposent sur des documents et du code lus. Seul un essai réel sur un PC Windows 10 ou 11
-  ordinaire établirait qu'un serveur y fonctionne.
+  ordinaire établirait qu'un serveur y fonctionne. C'est pourquoi les deux verdicts du §10 sont `non établi` : les
+  documents lus établissent des conditions **nécessaires** (droits d'administrateur, WSL 2, virtualisation, version de
+  Windows), pas qu'elles **suffisent**.
 - **Versions.** Les fichiers de construction d'ONLYOFFICE sont lus à la branche `master` du dépôt
   `ONLYOFFICE/document-server-package` (tête `ff85db83`) **et** à l'étiquette de construction `v10.0.0.176`, la plus
   haute des étiquettes `v10.0.0.*` (`exe/common.iss` identique aux deux). Le code du serveur d'ONLYOFFICE est lu au
   commit `3e71b09` du sous-module `server`, celui que fixe l'étiquette `v10.0.0` du dépôt `ONLYOFFICE/DocumentServer`
   (tête de l'étiquette `16bac9f9`), et à `master` (`f037d2c4`). Rien ne prouve que le binaire publié a été construit
   exactement depuis ces révisions : c'est probable, non établi. Collabora est lu au miroir `CollaboraOnline/online.mirror`,
-  branche `main` (`f4168b8c` ; la tête était `a8521584` à la reprise, où les fichiers relus pour la v2 ont gardé leur
-  nombre de lignes) ; la documentation de WSL à `MicrosoftDocs/WSL`, `main` (`50342fc5`).
+  branche `main` (`f4168b8c` ; la tête était `a8521584` aux reprises, où les fichiers relus pour la v2 et la v3 ont
+  gardé leur nombre de lignes) ; la documentation de WSL à `MicrosoftDocs/WSL`, `main` (`50342fc5`).
 - **Collecte reprise.** Un relevé de sources fait plus tôt le même jour par un autre agent
   (`…/scratchpad/sd/sources-t12b.md`) n'avait pas été relu par son auteur. Chaque fait marqué [V] ici a été relu par la
   session (fichier retéléchargé, ligne relue). Plusieurs numéros de ligne de ce relevé étaient décalés d'une ligne
@@ -72,12 +79,14 @@ adresse et sa date de lecture) ou est suivi d'un `fichier:ligne` du dépôt.
   Redis ni Python : ces composants ne le sont que si l'édition est commerciale (`Check: IsCommercial`, l. 513-516)
   [V, src-2] ; `IsCommercial` ne vaut vrai que pour les éditions « developer » et « enterprise » (l. 1123-1129)
   [V, src-1]. Redis était déjà réservé aux éditions commerciales à la 9.3.1 (`Check: IsCommercial and not
-  IsRedisInstalled`, l. 504) ; Python, PostgreSQL et RabbitMQ y étaient proposés sans cette condition (l. 501-503)
-  [V, src-3] ; la 9.4.0 porte la condition pour les quatre (l. 508-511) [V, src-4]. Restent, pour l'édition communautaire :
+  IsRedisInstalled and not UseLocalStorage`, l. 504) ; Python, PostgreSQL et RabbitMQ y étaient proposés sans cette
+  condition (l. 501-503) [V, src-3] ; il l'était au moins depuis la 8.3.3 (même condition à l'étiquette `v8.3.3.23`,
+  l. 488 ; `IsCommercial` y vaut vrai pour « developer » et « enterprise » seulement, l. 1017-1023) [V, src-54] ; la
+  9.4.0 porte la condition pour les quatre (l. 508-511) [V, src-4]. Restent, pour l'édition communautaire :
   **OpenSSL** (composant fixe, s'il manque, l. 512) et WinAcme (facultatif, l. 511) [V, src-2], et les **deux runtimes
   Visual C++** (2013 et 2015-2022), ajoutés au démarrage de l'assistant (l. 714-718) [V, src-1]. La note T12 et la fiche
   (v16) listaient Erlang, RabbitMQ, PostgreSQL et Redis comme prérequis de Windows : c'est vrai des éditions payantes,
-  plus de l'édition communautaire depuis la 9.4 (dès la 9.3.1 pour Redis).
+  plus de l'édition communautaire depuis la 9.4 (pour Redis, au moins depuis la 8.3.3).
 - **Hors ligne.** L'installateur principal **télécharge** ses prérequis : variantes `Dependency_Add*` (OpenSSL depuis
   `download.onlyoffice.com`, `products.iss` l. 343-353) [V, src-5] ; il ne le fait qu'**hors mode silencieux** (l. 714,
   1488) [V, src-1]. En mode silencieux, rien n'est téléchargé : les prérequis doivent être déjà là. Le dépôt construit
@@ -98,7 +107,11 @@ adresse et sa date de lecture) ou est suivi d'un `fichier:ligne` du dépôt.
 
 - Aucun serveur Online pour Windows n'a été trouvé [S] ([forum Collabora](https://forum.collaboraonline.com/t/how-to-setup-the-collabora-online-in-windows/2743), page non lue).
   Le dossier Windows du dépôt est « the Collabora Office Windows desktop app » (`windows/coda/README.md` l. 4)
-  [V, src-21], l'application de bureau, pas le serveur. Le serveur se construit sous Linux (`./autogen.sh
+  [V, src-21], l'application de bureau, pas le serveur. L'option de construction pour Windows de `configure.ac`,
+  `--enable-windowsapp`, sert à construire cette application : « Use in Git Bash/MSYS2 (or WSL2) on a Windows PC where
+  you will build the Windows app that works similarly to the iOS app » (l. 245-248) [V, src-39]. Qu'il faille donc
+  WSL 2 ou un conteneur pour faire tourner le serveur sous Windows est [H, déduit de ces faits et de l'extrait du forum].
+  Le serveur se construit sous Linux (`./autogen.sh
   --with-distro=CPLinux-LOKit-Dev`, README du miroir l. 117) [V, src-20].
 - Forme publiée lisible d'ici : l'image `collabora/code`, étiquette `latest` mise à jour le 2026-10-09, **490 703 931
   octets** compressés pour `amd64` [V, src-47]. Paquets Linux de l'éditeur : non lus (hôte refusé) [N].
@@ -225,7 +238,7 @@ fichier) [V, `docs/juridique/POINTS_A_VALIDER_LICENCE.md:59-60`].
 |---|---|---|
 | Point courant, **natif** Windows | installateur Windows : **administrateur** à l'installation et à chaque mise à jour, trois services Windows à démarrage automatique (§1.1) ; l'installateur accepte Windows 7 SP1 ou plus en 64 bits (§1.1) ; un extrait de la documentation de l'éditeur cite « 64-bit Windows Server 2016 or higher » [S] ([exigences Windows](https://helpcenter.onlyoffice.com/installation/docs-community-sys-reqs-windows.aspx), page non lue) ; fonctionnement sur Windows 10 ou 11 : **ni établi ni exclu** [N] | aucun serveur natif [S] |
 | Point courant, **WSL 2** | possible avec un paquet Linux (`.deb`, §1.1) [H, non essayé] ; WSL 2 activé par un administrateur, virtualisation, Windows 10 version 2004 ou plus, ou Windows 11 | même chose, avec CODE [H, non essayé] |
-| Point courant, **conteneur** | Docker Desktop payant pour une administration ; Rancher ou Podman Desktop : WSL 2 ou Hyper-V activé par un administrateur ; Rancher : connexion à Internet permanente ; moteur libre dans une distribution WSL 2 : non évalué [N] | idem |
+| Point courant, **conteneur** | Docker Desktop payant pour une administration ; Rancher ou Podman Desktop : WSL 2 ou Hyper-V activé par un administrateur ; Rancher : Windows 11 ou Windows Server 2025 seulement (donc pas sous Windows 10), connexion à Internet permanente ; moteur libre dans une distribution WSL 2 : non évalué [N] | idem |
 | Point **installé à part** (Linux, conteneur) | paquets Linux et image publiés (§1.1) [H : fonctionnement non essayé] | image publiée [H : idem] |
 
 ### 2.2 Sens poste → serveur
@@ -433,30 +446,39 @@ version publiée (« up to 20 recommended » ; « suitable for home use »). C'e
 
 ## 10. Conclusion par serveur, par forme et par voie réseau (provisoire)
 
-Point courant — ONLYOFFICE : non établi — aucune voie n'est établie comme fonctionnant sur un PC Windows 10 ou 11 ordinaire ; voie native (installateur Windows de l'éditeur) : condition nécessaire établie, droits d'administrateur sur le PC à l'installation et à chaque mise à jour (`PrivilegesRequired=admin`, trois services Windows, `HKLM`, `common.iss` l. 164, 455-462 [V, src-1] ; services à démarrage automatique avec Windows, `Converter.xml` l. 7 [V, src-51]), contraire à l'installation sans droits de l'ADR-0009 (`docs/ARCHITECTURE_DECISIONS.md:101-103`) ; l'installateur accepte Windows 7 SP1 ou plus en 64 bits (l. 143, 168 [V, src-1]), mais un extrait de la documentation de l'éditeur, page non lue, cite « Windows Server 2016 or higher » [S] : fonctionnement sur Windows 10 ou 11 ni établi ni exclu [N] ; voie WSL 2 ou conteneur (paquet `.deb` ou image) : WSL 2 activé une fois par un administrateur, virtualisation, Windows 10 version 2004 ou plus, ou Windows 11 (`install.md` l. 16, 20 [V, src-26]), fonctionnement du serveur dans WSL 2 [H, non essayé] ; pour l'établir : essai des deux voies sur un PC Windows 10 et un PC Windows 11 ordinaires, et lecture de la page d'exigences de l'éditeur depuis un environnement qui la joint (point (vi)) ; cas (ii).
+Point courant — ONLYOFFICE : non établi — aucune voie n'est établie comme fonctionnant sur un PC Windows 10 ou 11 ordinaire ; voie native (installateur Windows de l'éditeur) : condition nécessaire établie, droits d'administrateur sur le PC à l'installation et à chaque mise à jour (`PrivilegesRequired=admin`, trois services Windows, `HKLM`, `common.iss` l. 164, 455-462 [V, src-1] ; trois services à démarrage automatique avec Windows, `Converter.xml`, `DocService.xml` et `Proxy.xml` l. 7-8 [V, src-51] [V, src-52] [V, src-53]), contraire à l'installation sans droits de l'ADR-0009 (`docs/ARCHITECTURE_DECISIONS.md:101-103`) ; l'installateur accepte Windows 7 SP1 ou plus en 64 bits (l. 143, 168 [V, src-1]), mais un extrait de la documentation de l'éditeur, page non lue, cite « Windows Server 2016 or higher » [S] : fonctionnement sur Windows 10 ou 11 ni établi ni exclu [N] ; voie WSL 2 (paquet `.deb` ou image) : conditions nécessaires établies, WSL 2 activé une fois par un administrateur, virtualisation, Windows 10 version 2004 ou plus, ou Windows 11 (`install.md` l. 16, 20 [V, src-26]), fonctionnement du serveur dans WSL 2 [H, non essayé] ; voies conteneur : Docker Desktop payant pour une administration (l. 5 [V, src-31]), Rancher Desktop réservé à Windows 11 ou Windows Server 2025 et à une connexion à Internet permanente (l. 91-97 [V, src-34]), Podman Desktop [S], moteur libre dans WSL 2 [N] ; pour l'établir : essai des deux voies sur un PC Windows 10 et un PC Windows 11 ordinaires, et lecture de la page d'exigences de l'éditeur depuis un environnement qui la joint (point (vi)) ; cas (ii).
 
-Point courant — Collabora : sous condition — aucun serveur natif pour Windows [S] (le dossier Windows du dépôt est l'application de bureau, `windows/coda/README.md` l. 4 [V, src-21]) ; il faut WSL 2 activé une fois par un administrateur, la virtualisation et Windows 10 version 2004 ou plus, ou Windows 11 (`install.md` l. 16, 20 [V, src-26]) ; fonctionnement de CODE dans une distribution WSL 2 sur un point courant [H, non essayé] (§2.1, point (vi)) ; Docker Desktop est payant pour une administration (l. 5 [V, src-31]) ; Rancher Desktop demande une connexion à Internet permanente (l. 97 [V, src-34]) ; pour joindre le serveur depuis le réseau : renvoi de port ou pare-feu Hyper-V réglés par un administrateur (§2.3) ; cas (ii).
+Point courant — Collabora : non établi — aucune voie n'est établie comme fonctionnant sur un PC Windows 10 ou 11 ordinaire ; aucun serveur natif pour Windows [S] (le dossier Windows du dépôt est l'application de bureau, `windows/coda/README.md` l. 4 [V, src-21] ; l'option `--enable-windowsapp` construit cette application, `configure.ac` l. 245-248 [V, src-39]) ; conditions nécessaires établies : WSL 2 activé une fois par un administrateur, la virtualisation, Windows 10 version 2004 ou plus, ou Windows 11 (`install.md` l. 16, 20 [V, src-26]) ; fonctionnement de CODE dans une distribution WSL 2 [H, non essayé], paquets Linux de l'éditeur non lus [N] ; voies conteneur : Docker Desktop payant pour une administration (l. 5 [V, src-31]), Rancher Desktop réservé à Windows 11 ou Windows Server 2025 et à une connexion à Internet permanente (l. 91-97 [V, src-34]), Podman Desktop [S], moteur libre dans WSL 2 [N] ; pour joindre le serveur depuis le réseau : renvoi de port ou pare-feu Hyper-V réglés par un administrateur (§2.3) ; pour l'établir : essai de CODE sous WSL 2 sur un PC Windows 10 et un PC Windows 11 ordinaires, et lecture de la page des paquets CODE de l'éditeur depuis un environnement qui la joint (point (vi)) ; cas (ii).
 
 Limites gratuites — ONLYOFFICE : restreignent le choix — « up to 20 recommended » (utilisateurs) au `Readme.md` de l'étiquette `v10.0.0`, l. 79 [V, src-44] ; aucune limite dure dans le code de la version 10.0.0 (`0x7fffffff`) [V, src-15] ; binaire publié non inspecté [N] ; cas (ii).
 
 Limites gratuites — Collabora : restreignent le choix — « suitable for home use », « aimed at home users » sur l'image publiée [V, src-38] ; « not recommended for production » et 10 documents / 20 connexions [S] ; code par défaut 9999 (`configure.ac` l. 1397-1411) [V, src-39] ; options de l'image publiée [N] ; cas (ii).
 
 **Pourquoi ces deux verdicts** [P, lecture de la session soumise à la relecture]. La fiche définit `sous condition` comme
-« il tourne gratuitement si une condition nommée est remplie ».
+« il tourne gratuitement si une condition nommée est remplie » : c'est dire que la condition **suffit**. Le même
+raisonnement vaut pour les deux serveurs (la v1 de cette note écrivait `sous condition` pour les deux, la v2 encore pour
+Collabora).
 
-- *ONLYOFFICE : `non établi`* (la v1 de cette note écrivait `sous condition`). Les droits d'administrateur de la voie
-  native sont une condition **nécessaire**, lue au fichier [V, src-1] ; rien n'établit qu'elle **suffit** : l'installateur
-  accepte Windows 7 SP1 ou plus, mais le seul texte de l'éditeur sur les systèmes pris en charge, lu par extrait, cite
-  Windows Server [S], et aucun essai n'a été fait. La voie WSL 2 ou conteneur n'est pas mieux établie ([H, non essayé]).
-  Surtout, la condition à nommer dépend de la voie qui marche : si la voie native fonctionne sur Windows 10 ou 11, la
-  condition est « un administrateur à l'installation et à chaque mise à jour », sans WSL 2 ni virtualisation ; sinon,
-  c'est WSL 2 comme pour Collabora, ou Windows Server. La recommandation préparée au cas (ii) change avec elle (§4.4 de
-  la fiche : (a) pour une condition remplie une fois, (b) ou (c) si la condition est Windows Server). Écrire
-  `sous condition` en choisissant la voie WSL 2 reviendrait à trancher cette incertitude à la place de l'essai.
-- *Collabora : `sous condition`*. Il n'y a qu'une voie (Linux, sous WSL 2 ou en conteneur) ; ses conditions sont toutes
-  lues aux sources [V, src-26] [V, src-31] ; c'est l'exemple même que la fiche donne au cas (ii). Reste une hypothèse, que la ligne dit
-  désormais : le fonctionnement de CODE dans WSL 2 sur un point courant [H, non essayé]. Si l'essai échouait, le
-  verdict deviendrait `non`. La relecture a jugé ce verdict acceptable sous cette réserve.
+- **Une condition nécessaire lue n'établit pas le fonctionnement.** Les sources lues établissent ce qu'il faut au moins :
+  pour ONLYOFFICE natif, des droits d'administrateur à l'installation et à chaque mise à jour [V, src-1] ; pour la voie
+  WSL 2 (ONLYOFFICE ou Collabora), l'activation de WSL 2 par un administrateur, la virtualisation et Windows 10 version
+  2004 ou plus, ou Windows 11 [V, src-26]. Rien n'établit que ces conditions **suffisent** : aucun essai n'a été fait ;
+  pour ONLYOFFICE, le seul texte de l'éditeur sur les systèmes pris en charge, lu par extrait, cite Windows Server [S] ;
+  pour Collabora, le fonctionnement de CODE dans une distribution WSL 2 est [H, non essayé] et les paquets Linux de
+  l'éditeur, qu'il faudrait pour une telle distribution, ne sont pas lus [N].
+- **La condition à nommer dépend de la voie qui marche.** ONLYOFFICE : si la voie native fonctionne sur Windows 10 ou 11,
+  la condition est « un administrateur à l'installation et à chaque mise à jour », sans WSL 2 ; sinon, c'est WSL 2, ou
+  Windows Server. Collabora : la seule forme publiée lue est l'image de conteneur [V, src-47] ; sur un Windows 10, aucune
+  voie gratuite n'est documentée de bout en bout (Docker Desktop payant pour une administration [V, src-31], Rancher
+  Desktop réservé à Windows 11 ou Windows Server 2025 et à une connexion à Internet permanente [V, src-34], Podman
+  Desktop [S], moteur libre dans WSL 2 [N], distribution WSL 2 avec CODE [H, non essayé]) ; la condition varie donc aussi
+  selon la voie (Windows 10 ou 11 en distribution WSL 2, Windows 11 et Internet permanent avec Rancher).
+- **L'issue de l'essai change la recommandation du §4.4 de la fiche.** Pour une condition remplie une fois, la
+  recommandation préparée est (a) ; si l'essai échoue, le verdict devient `non` et la recommandation passe à (b) ou (c),
+  ou à (d) si aucun des deux serveurs ne fonctionne sur un PC ordinaire. Écrire `sous condition` en choisissant une voie
+  reviendrait à trancher cette incertitude à la place de l'essai. L'exemple du cas (ii) dans la fiche (« Collabora ne
+  s'installe pas directement sous Windows : il lui faut […] WSL 2 ») est une illustration [P] de la question, écrite
+  avant T12b, pas une source.
 
 **(i) F2a est-elle faisable ?** Techniquement, pas sans condition :
 
@@ -464,8 +486,8 @@ Limites gratuites — Collabora : restreignent le choix — « suitable for home
   jour, §1.1) ; non pour Collabora (activation de WSL 2 par un administrateur, §2.1). F2a reste possible si
   l'installateur de Project OS demande une élévation **à l'installation et à chaque mise à jour** (ONLYOFFICE natif),
   ou **une fois** pour activer WSL 2 (Collabora, ou ONLYOFFICE sous WSL 2), ou si WSL 2 est déjà activé ; cela s'écarte
-  d'ADR-0009 et de H-05 : c'est la condition du cas (ii). Pour ONLYOFFICE, F2a suppose en outre qu'une des deux voies
-  soit établie sur un point courant (verdict `non établi`) ;
+  d'ADR-0009 et de H-05 : c'est la condition du cas (ii). Pour chaque serveur, F2a suppose en outre qu'une voie soit
+  établie sur un point courant (deux verdicts `non établi`) ;
 - **hors ligne** : ONLYOFFICE oui en principe, en embarquant le serveur (916 210 008 octets) et OpenSSL et les deux
   Visual C++ (tailles et droits de redistribution [N]) ; l'installateur « Prerequisites » n'est pas publié parmi les
   actifs et embarque surtout des composants inutiles à l'édition communautaire (§1.1). Collabora : il faut construire une
@@ -497,14 +519,20 @@ tri-licence) ; compatibilité avec D-16 et D-29 ; lien entre le connecteur de T1
   vérifier qu'il fonctionne sur un PC Windows 10 ou 11 ordinaire ; un extrait de la documentation de l'éditeur, page non
   lue, cite Windows Server 2016 ou plus [S], alors que son installateur Windows accepte Windows 7 SP1 ou plus [V, src-1] ;
   s'il fonctionne directement sous Windows, il faut un compte administrateur du PC pour l'installer et pour chaque mise
-  à jour [V, src-1], et ses trois services démarrent avec Windows [V, src-51] ; autre voie possible, non essayée : le « Linux intégré à
+  à jour [V, src-1], et ses trois services démarrent avec Windows [V, src-51] [V, src-52] [V, src-53] ; autre voie
+  possible, non essayée : le « Linux intégré à
   Windows » (WSL 2), aux mêmes conditions que Collabora (activé une fois par un administrateur, virtualisation,
   Windows 10 version 2004 ou plus, ou Windows 11) [H] ; ce qui reste à vérifier : point (vi) ; la version gratuite est
   « recommandée jusqu'à 20 » utilisateurs [V, src-44], sans limite dure dans le code [V, src-15] ;
-- cas (ii), Collabora : il faut le « Linux intégré à Windows » (WSL 2), activé une fois par un administrateur, avec la
-  virtualisation, sur Windows 10 version 2004 ou plus, ou Windows 11 [V, src-26] ; son fonctionnement dans WSL 2 n'a pas été
-  essayé [H] ; la version gratuite est présentée « pour un usage domestique » [V, src-38] ; une ancienne limite de 10 documents
-  et 20 connexions est rapportée, non vérifiée [S] ;
+- cas (ii), Collabora (variante « on n'a pas pu vérifier que… » du §4.4, verdict `non établi`) : on n'a pas pu
+  vérifier qu'il fonctionne sur un PC Windows 10 ou 11 ordinaire ; à notre connaissance, il n'existe pas de version de
+  ce serveur pour Windows [S] ; sous Windows, l'option de construction du dépôt vise l'application de bureau
+  [V, src-39] ; il devrait tourner dans le « Linux intégré à Windows » (WSL 2) [H, non essayé], qu'un compte
+  administrateur du PC doit activer une fois, avec la virtualisation activée, sur Windows 10 version 2004 ou plus, ou
+  Windows 11 [V, src-26] ; parmi les voies conteneur lues, Docker Desktop est payant pour une administration
+  [V, src-31] et Rancher Desktop exige Windows 11 et une connexion à Internet permanente [V, src-34] (Podman Desktop
+  [S], moteur libre dans WSL 2 [N]) ; ce qui reste à vérifier : point (vi) ; la version gratuite est présentée « pour un usage domestique » [V, src-38] ; une
+  ancienne limite de 10 documents et 20 connexions est rapportée, non vérifiée [S] ;
 - cas (iv) : F2a dépend d'une élévation à l'installation (et, pour ONLYOFFICE natif, à chaque mise à jour) ; F2b serait
   un second fichier, lancé lui aussi en administrateur ; F1 exige Internet à l'installation ;
 - cas (v) : ONLYOFFICE publie à un rythme irrégulier (près de cinq mois entre la 9.4.0 et la 10.0.0), CODE une
@@ -514,8 +542,8 @@ tri-licence) ; compatibilité avec D-16 et D-29 ; lien entre le connecteur de T1
   ONLYOFFICE ne publie aucun avis de sécurité sur GitHub et n'y a pas de `SECURITY.md` (page de l'éditeur non lue) ;
   (α) laisse une faille ouverte jusqu'au prochain installateur de Project OS.
 
-**(vi) Ce qui reste à vérifier.** Un verdict est `non établi` (ONLYOFFICE) ; les autres verdicts et effets peuvent
-changer avec ces points.
+**(vi) Ce qui reste à vérifier.** Deux verdicts sont `non établi` (ONLYOFFICE et Collabora) ; les effets des limites
+gratuites peuvent aussi changer avec ces points.
 
 - **Pour établir le verdict d'ONLYOFFICE** : essai sur un PC Windows 10 et un PC Windows 11 ordinaires (64 bits, sans
   Docker Desktop) de la voie native (installation par un administrateur, démarrage des trois services, ouverture d'un
@@ -523,8 +551,11 @@ changer avec ces points.
   lecture, depuis un environnement qui joint l'éditeur, de la page d'exigences
   (`helpcenter.onlyoffice.com/installation/docs-community-sys-reqs-windows.aspx`, source à joindre). Le verdict
   deviendra alors `sous condition` (avec la condition de la voie qui marche) ou `non` ;
-- **Pour confirmer celui de Collabora** : essai de CODE dans une distribution WSL 2 sur un point courant (cages des
-  processus enfants, capacités, démarrage du service, §2.1) ;
+- **Pour établir celui de Collabora** : essai de CODE dans une distribution WSL 2 sur un PC Windows 10 et un PC
+  Windows 11 ordinaires (64 bits, sans Docker Desktop ; cages des processus enfants, capacités, démarrage du service,
+  §2.1 ; ouverture d'un document servi par le point, mise à jour) ; lecture, depuis un environnement qui joint l'éditeur,
+  de sa page des paquets CODE pour Linux (`collaboraonline.com`, source à joindre). Le verdict deviendra alors
+  `sous condition` (avec la condition de la voie qui marche) ou `non` ;
 - tailles et licences d'OpenSSL de FireDaemon et des runtimes Visual C++ (`download.onlyoffice.com`, site de Microsoft) ;
   installateur « Prerequisites » publié ou non (site de l'éditeur) ;
 - limites compilées dans le binaire ONLYOFFICE publié et dans l'image CODE (inspection des binaires, essai à plus de
@@ -535,10 +566,12 @@ changer avec ces points.
   du point par chaque serveur sous WSL 2 en NAT ; mémoire réelle sur un poste de point ;
 - pages de Microsoft (`learn.microsoft.com`) pour T13m et SharePoint Server.
 
-Selon le §4.4 de la fiche, la coordination complète d'abord ces points, en premier le verdict `non établi`
-d'ONLYOFFICE, si un environnement qui joint les éditeurs et un poste Windows 10 ou 11 le permettent ; sinon, elle pose
-la question du cas (ii) pour ONLYOFFICE avec la variante « on n'a pas pu vérifier que… », en exposant l'incertitude
-ci-dessus. Ce choix revient à la coordination, pas à cette note.
+Selon le §4.4 de la fiche, la règle du verdict `non établi` vaut pour les deux serveurs : la coordination complète
+d'abord ces points, en premier les deux verdicts, si un environnement qui joint les éditeurs et des postes Windows 10 et
+11 le permettent ; sinon, elle pose les deux questions du cas (ii) ensemble, dans un seul message, serveur par serveur,
+avec la variante « on n'a pas pu vérifier que… », en exposant l'incertitude ci-dessus ; l'option (d) du §4.4 (aucun des
+deux serveurs sur un PC ordinaire) devient alors une issue possible, à préparer. Ce choix revient à la coordination, pas
+à cette note.
 
 ## Sources
 
@@ -578,12 +611,12 @@ Toutes lues par la session le 2026-10-20 ; fichiers bruts par `curl`, pages GitH
 - src-31 : https://raw.githubusercontent.com/docker/docs/main/content/includes/desktop-license-update.md — 2026-10-20 (6 lignes)
 - src-32 : https://raw.githubusercontent.com/rancher-sandbox/rancher-desktop/main/LICENSE — 2026-10-20 (Apache 2.0)
 - src-33 : https://raw.githubusercontent.com/podman-desktop/podman-desktop/main/LICENSE — 2026-10-20 (Apache 2.0)
-- src-34 : https://raw.githubusercontent.com/rancher-sandbox/docs.rancherdesktop.io/main/docs/getting-started/installation.md — 2026-10-20 (352 lignes)
+- src-34 : https://raw.githubusercontent.com/rancher-sandbox/docs.rancherdesktop.io/main/docs/getting-started/installation.md — 2026-10-20 (352 lignes ; l. 91-97 relues pour la v3, `main` à `0a32ddb2`)
 - src-35 : https://raw.githubusercontent.com/MicrosoftDocs/WSL/main/WSL/wsl-config.md — 2026-10-20 (356 lignes)
 - src-36 : https://hub.docker.com/v2/repositories/onlyoffice/documentserver/ — 2026-10-20, API Docker Hub (description complète : « Recommended System Requirements »)
 - src-37 : https://github.com/CollaboraOnline/online/security/advisories — 2026-10-20, WebFetch (page 1, dix avis)
 - src-38 : https://hub.docker.com/v2/repositories/collabora/code/ — 2026-10-20, API Docker Hub (description courte et complète)
-- src-39 : https://raw.githubusercontent.com/CollaboraOnline/online.mirror/main/configure.ac — 2026-10-20, `main` à `f4168b8c` (3118 lignes)
+- src-39 : https://raw.githubusercontent.com/CollaboraOnline/online.mirror/main/configure.ac — 2026-10-20, `main` à `f4168b8c` (3118 lignes) ; l. 245-248 relues pour la v3 à `a8521584` (3118 lignes)
 - src-40 : https://raw.githubusercontent.com/ONLYOFFICE/server/3e71b09/Common/sources/utils.js — 2026-10-20, commit `3e71b09` (1541 lignes)
 - src-41 : https://raw.githubusercontent.com/ONLYOFFICE/api.onlyoffice.com/master/site/docs/docs-api/using-wopi/overview.md — 2026-10-20 (126 lignes)
 - src-42 : https://raw.githubusercontent.com/ONLYOFFICE/server/master/Common/config/default.json — 2026-10-20, `master` à `f037d2c4` (645 lignes)
@@ -598,3 +631,4 @@ Toutes lues par la session le 2026-10-20 ; fichiers bruts par `curl`, pages GitH
 - src-51 : https://raw.githubusercontent.com/ONLYOFFICE/document-server-package/v10.0.0.176/exe/winsw/Converter.xml — 2026-10-20, étiquette `v10.0.0.176` (23 lignes, identique à `master`)
 - src-52 : https://raw.githubusercontent.com/ONLYOFFICE/document-server-package/v10.0.0.176/exe/winsw/DocService.xml — 2026-10-20, étiquette `v10.0.0.176` (23 lignes, identique à `master`)
 - src-53 : https://raw.githubusercontent.com/ONLYOFFICE/document-server-package/v10.0.0.176/exe/winsw/Proxy.xml — 2026-10-20, étiquette `v10.0.0.176` (23 lignes, identique à `master`)
+- src-54 : https://raw.githubusercontent.com/ONLYOFFICE/document-server-package/v8.3.3.23/exe/common.iss — 2026-10-20, étiquette `v8.3.3.23` à `59f1ce86` (1435 lignes)
