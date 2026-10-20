@@ -1,21 +1,24 @@
 /**
- * Chantier SEC, correctif E (conception §3.E) — `portfolio.overview` : le résumé de la dernière activité d'un projet
+ * Chantier SEC, correctif E — `portfolio.overview` : le résumé de la dernière activité d'un projet
  * (`rows[].lastActivity.summary`) ne cite jamais un objet que le compte ne lit pas.
  *
- * Constat (sonde `sec-sonde-totaux`, cas T3, 2026-10-20) : le résumé d'un événement de lien résolvait les extrémités sur
- * tout l'espace, sans décision d'accès ; un compte qui lit tout le projet Alpha et son historique recevait la référence
- * et le titre d'un objet d'un autre projet qu'il ne lit pas. Variante intra-projet (hypothèse de la sonde, vérifiée
- * ici) : un lecteur de l'historique du projet qui ne lit pas chaque objet recevait « Modification : REF « titre » » d'un
- * objet caché. La synthèse étant gardée d'un appel à l'autre (EC-19), le compte fait désormais partie de la clé.
+ * Constat (sondes du chantier SEC, `docs/chantiers/SEC-fuites-modules.md`, 2026-10-20) : le résumé d'un événement de
+ * lien résolvait les extrémités sur tout l'espace, sans décision d'accès ; un compte qui lit tout le projet Alpha et
+ * son historique recevait la référence et le titre d'un objet d'un autre projet qu'il ne lit pas. Variante intra-projet
+ * (hypothèse de la sonde, vérifiée ici) : un lecteur de l'historique du projet qui ne lit pas chaque objet recevait
+ * « Modification : REF « titre » » d'un objet caché. La synthèse étant gardée d'un appel à l'autre (EC-19), le compte
+ * fait désormais partie de la clé.
  *
  * Non-régressions : mode individuel, propriétaire et lecteur de tout en équipe reçoivent la même synthèse (`toEqual`,
  * résumé compris).
  *
- * Reprise après relecture (2026-10-20, AC-3 et MI-1, sondes S3a et S4) : la décision porte sur l'objet, pas sur son
- * projet (LECTEUR DE LA FICHE) ; la charge D8 d'une extrémité de remplacement suit la règle L5-5 / Q-13 — citée à qui lit
- * le projet du lien, comme `portfolio.dependencies` la lui sert, et non citée à un lecteur de l'historique qui ne lit pas
- * la fiche du projet (CHARGE D8). Défauts injectés rendus rouges : décision au niveau du projet de l'objet, charge citée
- * sans décision, charge refusée au lecteur du projet du lien.
+ * La décision porte sur l'objet, pas sur son projet (LECTEUR DE LA FICHE). Charge D8 d'une extrémité de remplacement
+ * (objet absent du poste) : règle stricte de la conception — citée seulement à qui lit l'objet lui-même (lecteur de
+ * tout l'espace, copie détenue de l'objet), jamais à un autre compte, lecteur du projet du lien ou de son historique
+ * compris (repli neutre) ; et seulement la charge du lien de l'événement, jamais celle d'un autre lien vers le même
+ * objet (LIEN RETIRÉ, DEUX LIENS VIVANTS). `portfolio.dependencies` n'est pas concerné. Défauts injectés rendus rouges :
+ * décision au niveau du projet de l'objet, charge citée sans décision, charge citée au lecteur du projet du lien,
+ * charge prise sur un autre lien.
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -69,7 +72,7 @@ async function crossProject() {
 }
 
 describe('SEC E — portfolio.overview : la dernière activité ne cite pas un objet illisible', () => {
-  it('T3 — lien vers l’objet d’un autre projet illisible : résumé neutre « Création d’un lien »', async () => {
+  it('lien vers l’objet d’un autre projet illisible : résumé neutre « Création d’un lien »', async () => {
     const w = await crossProject();
     await member(w.app, w.owner.id, 'Lou', [group('portfolio'), readProject(w.alpha.id)]);
     await expect(w.app.call('items.get', { id: w.up.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
@@ -117,7 +120,7 @@ describe('SEC E — portfolio.overview : la dernière activité ne cite pas un o
   }, 60_000);
 });
 
-describe('SEC E — décision sur l’objet et charge D8 (reprise après relecture, AC-3 et MI-1)', () => {
+describe('SEC E — décision sur l’objet et charge D8', () => {
   it('LECTEUR DE LA FICHE — lit la fiche de Beta (« Lire un projet ») sans lire l’objet amont : résumé neutre', async () => {
     const w = await crossProject();
     await member(w.app, w.owner.id, 'Lou', [group('projects'), group('portfolio'), readProject(w.alpha.id), readType('decision', w.beta.id)]);
@@ -141,29 +144,30 @@ describe('SEC E — décision sur l’objet et charge D8 (reprise après relectu
     );
     s.tx(() => s.record({ projectId: alpha.id, entityKind: 'link', entityId: 'l-posed', action: 'created', data: { fromId: down.id, toId: 'objet-de-b', kind: 'depends_on', toProjectId: beta.id } }));
     const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    expect(await summaryOf(app, alpha.id)).toContain('« Charge SECRET-D8 »'); // propriétaire : cité, marqué
+    expect(await summaryOf(app, alpha.id)).toBe(`Création d’un lien : ${down.ref} « Action Alpha » dépend de B-12 « Charge SECRET-D8 » (hors de la copie détenue)`); // propriétaire : lit tout, cité et marqué
     return { app, alpha, beta, owner };
   }
 
-  it('CHARGE D8 — lecteur d’Alpha (projet du lien) : charge citée dans le résumé, comme dans portfolio.dependencies', async () => {
+  it('CHARGE D8 — jamais citée à qui ne lit pas l’objet lui-même : lecteur de la fiche d’Alpha (projet du lien), de Beta, de l’historique d’Alpha → repli neutre', async () => {
     const w = await withCharge();
+    const profiles: [string, AccessPermission[]][] = [
+      ['fiche d’Alpha', [group('portfolio'), readProject(w.alpha.id)]],
+      ['fiches d’Alpha et de Beta', [group('projects'), group('portfolio'), readProject(w.alpha.id), readProject(w.beta.id)]],
+      ['historique et actions d’Alpha, sans la fiche', [group('portfolio'), readHistory(w.alpha.id), readType('action', w.alpha.id)]],
+      ['fiche et historique d’Alpha, objets d’action de Beta', [group('projects'), group('portfolio'), group('history'), readProject(w.alpha.id), readType('action', w.beta.id)]],
+    ];
+    const seen: [string, string | undefined][] = [];
+    for (const [name, permissions] of profiles) {
+      await member(w.app, w.owner.id, `Compte ${seen.length}`, permissions);
+      seen.push([name, await summaryOf(w.app, w.alpha.id)]);
+    }
+    expect(seen).toEqual(profiles.map(([name]) => [name, 'Création d’un lien']));
+    expect(JSON.stringify(seen)).not.toMatch(/B-12|SECRET-D8|hors de la copie/);
+    // `portfolio.dependencies` n'est pas concerné : il sert la charge au lecteur du projet dépendant (inchangé).
     await member(w.app, w.owner.id, 'Lou', [group('portfolio'), readProject(w.alpha.id)]);
+    expect(JSON.stringify(await w.app.call('portfolio.dependencies', { today, projectId: w.alpha.id }))).toContain('Charge SECRET-D8');
+    // Contrôles après les lectures sondées (un refus inscrit à l'historique d'Alpha en deviendrait la dernière activité).
     await expect(w.app.call('projects.get', { id: w.beta.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    const summary = await summaryOf(w.app, w.alpha.id);
-    expect(summary).toContain('B-12 « Charge SECRET-D8 »');
-    expect(summary).toMatch(/^Création d’un lien : /);
-    const dep = await w.app.call('portfolio.dependencies', { today, projectId: w.alpha.id });
-    expect(JSON.stringify(dep)).toContain('Charge SECRET-D8'); // même charge servie par le lien (L5-5)
-  }, 60_000);
-
-  it('CHARGE D8 — lecteur de l’historique et des actions d’Alpha qui ne lit pas la fiche d’Alpha : charge non citée (repli neutre)', async () => {
-    const w = await withCharge();
-    await member(w.app, w.owner.id, 'Tia', [group('portfolio'), readHistory(w.alpha.id), readType('action', w.alpha.id)]);
-    // Le filtre d'accès rend le résumé du module tel quel (historique lu) ; l'extrémité aval (action d'Alpha) est lue :
-    // seule la décision sur la charge neutralise le résumé.
-    expect(await summaryOf(w.app, w.alpha.id)).toBe('Création d’un lien');
-    // Contrôle après la lecture sondée : le refus est inscrit à l'historique d'Alpha et en deviendrait la dernière activité.
-    await expect(w.app.call('projects.get', { id: w.alpha.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
   }, 60_000);
 
   it('CHARGE D8 — lecteur de tout l’espace : charge citée (résumé égal à celui du propriétaire)', async () => {
@@ -171,6 +175,71 @@ describe('SEC E — décision sur l’objet et charge D8 (reprise après relectu
     const ownerSummary = await summaryOf(w.app, w.alpha.id);
     await member(w.app, w.owner.id, 'Wil', [group('portfolio'), group('history'), readAll]);
     expect(await summaryOf(w.app, w.alpha.id)).toBe(ownerSummary);
+  }, 60_000);
+});
+
+/**
+ * Alpha et Gamma dépendent tous deux de l'objet de Beta absent du poste : deux liens, deux extrémités de remplacement
+ * posées comme par le point. `gammaFirst` : la ligne `link_ends` de Gamma est posée avant celle d'Alpha.
+ */
+async function twoLinks(opts: { gamma: boolean; gammaTitle?: string; gammaFirst?: boolean }) {
+  const app = await workspace();
+  const alpha = await app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
+  const beta = await app.call('projects.create', { name: 'Beta', methodKey: 'builtin.simple' });
+  const gamma = await app.call('projects.create', { name: 'Gamma', methodKey: 'builtin.simple' });
+  const downA = await app.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Action Alpha' });
+  const downG = await app.call('items.create', { projectId: gamma.id, typeKey: 'action', title: 'Action Gamma' });
+  const s = app.requireSession();
+  const link = (id: string, projectId: string, fromId: string, title: string) => {
+    s.db.run(`INSERT INTO links (id, project_id, from_id, to_id, kind, created_at, created_by) VALUES (?, ?, ?, 'objet-de-b', 'depends_on', '2026-10-08T00:00:00Z', 'Point')`, id, projectId, fromId);
+    s.db.run(
+      `INSERT INTO link_ends (link_id, item_id, project_id, ref, title, state_label, category, deleted, computed_at)
+       VALUES (?, 'objet-de-b', ?, 'B-12', ?, 'En cours', 'active', 0, '2026-10-08T12:00:00Z')`,
+      id,
+      beta.id,
+      title,
+    );
+  };
+  if (opts.gamma && opts.gammaFirst) link('l-gamma', gamma.id, downG.id, opts.gammaTitle ?? 'Charge SECRET-D8');
+  link('l-alpha', alpha.id, downA.id, 'Charge SECRET-D8');
+  if (opts.gamma && !opts.gammaFirst) link('l-gamma', gamma.id, downG.id, opts.gammaTitle ?? 'Charge SECRET-D8');
+  s.tx(() => s.record({ projectId: alpha.id, entityKind: 'link', entityId: 'l-alpha', action: 'created', data: { fromId: downA.id, toId: 'objet-de-b', kind: 'depends_on', toProjectId: beta.id } }));
+  if (opts.gamma) s.tx(() => s.record({ projectId: gamma.id, entityKind: 'link', entityId: 'l-gamma', action: 'created', data: { fromId: downG.id, toId: 'objet-de-b', kind: 'depends_on', toProjectId: beta.id } }));
+  const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
+  return { app, alpha, beta, gamma, downA, owner };
+}
+
+describe('SEC E — charge D8 : jamais celle d’un autre lien vers le même objet', () => {
+  it('LIEN RETIRÉ — lien d’Alpha supprimé, lien de Gamma (illisible) vers le même objet : repli neutre pour le lecteur d’Alpha et pour le propriétaire', async () => {
+    const w = await twoLinks({ gamma: true });
+    await w.app.call('links.delete', { id: 'l-alpha' }); // propriétaire : extrémité d'Alpha partie en CASCADE
+    expect(await summaryOf(w.app, w.alpha.id)).toBe('Suppression d’un lien'); // propriétaire : rien de la charge du lien de Gamma
+    await member(w.app, w.owner.id, 'Lou', [group('portfolio'), readProject(w.alpha.id)]);
+    const summary = await summaryOf(w.app, w.alpha.id);
+    const hist = await w.app.call('history.list', { projectId: w.alpha.id });
+    const deps = await w.app.call('portfolio.dependencies', { today, projectId: w.alpha.id });
+    expect(JSON.stringify(hist)).not.toContain('SECRET-D8'); // l'historique ne joint plus rien (lien retiré)
+    expect(JSON.stringify(deps)).not.toContain('SECRET-D8');
+    expect(summary).toBe('Suppression d’un lien');
+    await expect(w.app.call('projects.get', { id: w.gamma.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  }, 60_000);
+
+  it('LIEN RETIRÉ, témoin — même scénario sans lien de Gamma : repli neutre', async () => {
+    const w = await twoLinks({ gamma: false });
+    await w.app.call('links.delete', { id: 'l-alpha' });
+    await member(w.app, w.owner.id, 'Lou', [group('portfolio'), readProject(w.alpha.id)]);
+    expect(await summaryOf(w.app, w.alpha.id)).toBe('Suppression d’un lien');
+  }, 60_000);
+
+  it('DEUX LIENS VIVANTS — charge de Gamma posée d’abord et différente : le propriétaire reçoit celle du lien d’Alpha, le lecteur d’Alpha aucune', async () => {
+    const w = await twoLinks({ gamma: true, gammaTitle: 'Charge SECRET-GAMMA', gammaFirst: true });
+    expect(await summaryOf(w.app, w.alpha.id)).toBe(`Création d’un lien : ${w.downA.ref} « Action Alpha » dépend de B-12 « Charge SECRET-D8 » (hors de la copie détenue)`);
+    await member(w.app, w.owner.id, 'Lou', [group('portfolio'), readProject(w.alpha.id)]);
+    const summary = await summaryOf(w.app, w.alpha.id);
+    const hist = await w.app.call('history.list', { projectId: w.alpha.id });
+    expect(JSON.stringify(hist)).not.toContain('SECRET-GAMMA');
+    expect(summary).not.toContain('SECRET-GAMMA');
+    expect(summary).toBe('Création d’un lien');
   }, 60_000);
 });
 

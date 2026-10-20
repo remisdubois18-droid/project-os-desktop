@@ -1,22 +1,22 @@
 /**
- * Lectures du compte de l'appel, décidées « à blanc » (chantier SEC, conception §1), sans trace ni écriture —
- * contrairement à `app.checkAccess` ou à un appel imbriqué, qui inscrivent chaque refus au Journal (un événement par
- * candidat refusé). La décision est celle de `session.checkServiceWrite` pour une méthode de lecture (`items.get`,
- * `projects.get`) : branche « lecture » de la décision installée par `access` (décision ordinaire, puis permissions
- * dérivées « invité » et « copie partielle »). Mode individuel (aucune décision installée, ou `access` hors équipe) :
- * tout est accordé.
+ * Lectures du compte de l'appel, décidées « à blanc » (chantier SEC), sans trace ni écriture — contrairement à
+ * `app.checkAccess` ou à un appel imbriqué, qui inscrivent chaque refus au Journal (un événement par candidat refusé). La
+ * décision est celle de `session.checkServiceWrite` pour une méthode de lecture (`items.get`, `projects.get`) : branche
+ * « lecture » de la décision installée par `access` (décision ordinaire, puis permissions dérivées « invité » et « copie
+ * partielle »). Mode individuel (aucune décision installée, ou `access` hors équipe) : tout est accordé.
  *
- * Égalité vérifiée (relecture du 2026-10-20, sonde S6) : `item`/`row` rendent la décision d'un appel direct de
- * `items.get` et du filtre d'accès (`itemReader`), objet copié et identifiant inconnu compris ; `project` rend celle du
- * filtre `canRead('projects.get')` et d'un appel direct pour tout projet réel. Écart voulu : `project` passe une cible
- * résolue, il refuse donc un projet absent des tables réelles même détenu en copie (l'appel direct l'accorderait) ; sans
- * effet ici, un projet copié n'étant pas listé. Aucun raccourci « lit tout l'espace » : une cible d'espace est accordée à
- * un compte partiel par la permission dérivée « copie partielle » dès qu'un projet est détenu en copie
- * (`access/reach.ts`), elle ne prouve donc pas qu'un compte lit tout (relecture, AC-4).
+ * Égalité vérifiée par les essais `tests/integration/sec-portfolio-lectures.test.ts` et `sec-portfolio-cibles.test.ts` :
+ * `item`/`row` rendent la décision d'un appel direct de `items.get` et du filtre d'accès (`itemReader`), objet copié et
+ * identifiant inconnu compris ; `project` rend celle du filtre `canRead('projects.get')` et d'un appel direct pour tout
+ * projet réel. Écart voulu : `project` passe une cible résolue, il refuse donc un projet absent des tables réelles même
+ * détenu en copie (l'appel direct l'accorderait) ; sans effet ici, un projet copié n'étant pas listé. Aucun raccourci
+ * « lit tout l'espace » : une cible d'espace est accordée à un compte partiel par la permission dérivée « copie
+ * partielle » dès qu'un projet est détenu en copie (`access/reach.ts`), elle ne prouve donc pas qu'un compte lit tout.
  *
- * Fichier de référence : les copies d'`extensions` et d'`imports` (l'import entre modules est interdit,
- * `lint:boundaries`) sont alignées sur celle-ci ; seule différence voulue, la nature d'opération propre au module
- * (`PORTFOLIO_READ` ici). Emplacement commun, ou port de lecture d'`access`, demandé à la coordination (H-7).
+ * Variante de référence : `extensions` et `imports` en tiennent chacun une copie (l'import entre modules est interdit,
+ * `lint:boundaries`). Ces copies doivent être alignées sur celle-ci — seule différence voulue, la nature d'opération
+ * propre au module (`PORTFOLIO_READ` ici) ; ce fichier n'affirme pas qu'elles le sont, leur alignement revient à leurs
+ * responsables. Un emplacement commun, ou un port de lecture d'`access`, est demandé à la coordination.
  *
  * Nature d'opération : « portfolio » est absente de `ServiceOperationKind` (contrat de la coordination, même point
  * ouvert que les natures « meeting » et « document ») ; la décision ne s'en sert que pour le libellé d'un message de

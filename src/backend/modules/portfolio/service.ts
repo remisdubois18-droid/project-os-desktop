@@ -175,7 +175,7 @@ class ReadCache {
   private readonly defs = new Map<string, MethodDefinition>();
   private readonly itemsByProject = new Map<string, Item[]>();
   private readonly itemById = new Map<string, Item | null>();
-  private readonly endByItemId = new Map<string, LinkEnd | null>();
+  private readonly endByLink = new Map<string, LinkEnd | null>();
   /** Type et états par clé, par définition (EC-19 : accès direct en place des `find` répétés). */
   private readonly typeLookups = new Map<MethodDefinition, Map<string, { type: ObjectTypeDef; states: Map<string, WorkflowStateDef> }>>();
   readonly projects: ProjectSummary[];
@@ -287,22 +287,26 @@ class ReadCache {
   }
 
   /**
-   * Extrémité de remplacement désignant cet objet cible (lot L5-4, §1 du REP) : une ligne `link_ends` existe et
-   * `items` ne détient pas l'objet — même condition structurelle que `isReplacementEnd` (MC108 ; le vrai objet
-   * primerait, D4). La charge D8 (référence, titre, état, catégorie, « supprimé ») est la seule donnée rendue.
+   * Extrémité de remplacement de **ce lien** désignant cet objet (lot L5-4, §1 du REP) : la ligne `link_ends` du lien
+   * existe et `items` ne détient pas l'objet — même condition structurelle que `isReplacementEnd` (MC108 ; le vrai objet
+   * primerait, D4), même lecture que la charge `toEnd` jointe par l'historique (`link_id` et objet). Jamais la ligne d'un
+   * autre lien vers le même objet ; lien retiré (extrémité partie en CASCADE) : rien. La charge D8 (référence, titre,
+   * état, catégorie, « supprimé ») est la seule donnée rendue.
    */
-  replacementEnd(itemId: string): LinkEnd | null {
-    if (!this.endByItemId.has(itemId)) {
+  linkEnd(linkId: string, itemId: string): LinkEnd | null {
+    const key = `${linkId}|${itemId}`;
+    if (!this.endByLink.has(key)) {
       const r = this.s.db.get<LinkEndRow>(
         `SELECT e.item_id, e.project_id, e.ref, e.title, e.state_label, e.category, e.deleted, e.computed_at
          FROM link_ends e
-         WHERE e.item_id = ? AND NOT EXISTS (SELECT 1 FROM items i WHERE i.id = e.item_id)
+         WHERE e.link_id = ? AND e.item_id = ? AND NOT EXISTS (SELECT 1 FROM items i WHERE i.id = e.item_id)
          LIMIT 1`,
+        linkId,
         itemId,
       );
-      this.endByItemId.set(itemId, r ? toLinkEnd(r) : null);
+      this.endByLink.set(key, r ? toLinkEnd(r) : null);
     }
-    return this.endByItemId.get(itemId)!;
+    return this.endByLink.get(key)!;
   }
 }
 
@@ -330,7 +334,7 @@ export class PortfolioService {
   /**
    * Liens de dépendance possédés par les projets donnés (chaque lien appartient au projet de son objet aval) :
    * même lecture que `links.list` projet par projet, regroupée en une requête par lot et ordre conservé (EC-19).
-   * Les extrémités de remplacement (`link_ends`, objet cible absent — même condition que `replacementEnds`) sont
+   * Les extrémités de remplacement (`link_ends`, objet cible absent — même condition que `ReadCache.linkEnd`) sont
    * jointes dans la même passe.
    */
   private ownedLinks(projectIds: readonly string[]): Link[] {
@@ -412,7 +416,7 @@ export class PortfolioService {
    * Résumé de la dernière activité d'un projet. Chantier SEC (correctif E) : un objet n'est cité (référence, titre) que si
    * le compte de l'appel le lit (`reads`, décision `items.get` à blanc) — un lien vers l'objet d'un autre projet illisible,
    * ou l'événement d'un objet caché lu par un lecteur de l'historique du projet, le nommaient. Objet illisible : même repli
-   * qu'un objet introuvable. Exception : la charge D8 d'une extrémité de remplacement suit la règle L5-5 (ci-dessous). Le
+   * qu'un objet introuvable. La charge D8 d'une extrémité de remplacement suit la même règle (ci-dessous). Le
    * texte stocké de l'événement (`data.summary`) suit la règle de l'historique (inchangé).
    */
   private describeEvent(ev: HistoryEvent, cache: ReadCache, reads: ReadDecider): string {
@@ -428,19 +432,20 @@ export class PortfolioService {
       // Extrémités résolues à la lecture (lot L5-4) : objet réel d'abord (D4), sinon la charge D8 servie par le
       // lien — référence et titre seuls, marqués ; jamais de nom ni de statut de projet cible (rien au-delà de la charge).
       // Extrémité que le compte ne lit pas : non citée, repli « <action> d'un lien » (comme une extrémité introuvable).
-      // Charge D8 (objet absent du poste, extrémité de remplacement) : citée à qui lit le projet du lien (projet de
-      // l'événement), ou lit l'objet lui-même (lecteur de l'espace, copie détenue de l'objet). Règle L5-5 (arbitrage
-      // REP-20261009-0940 §4-5) et Q-13 (registre R-48 : un lecteur de A voit le titre et l'état de l'objet de B dont A
-      // dépend) : la charge est la version autorisée, livrée par le lien ; `portfolio.dependencies` la sert au même
-      // compte (relecture du 2026-10-20, MI-1). Plus strict que `maskDependencies` pour un lecteur de l'historique du
-      // projet qui ne lit pas la fiche du projet : repli neutre (point ouvert).
+      // Charge D8 (objet absent du poste, extrémité de remplacement) : règle stricte de la conception du chantier SEC —
+      // citée seulement à qui lit l'objet lui-même (`reads.item` : lecteur de tout l'espace, ou détenteur de la copie de
+      // cet objet), qui lit déjà l'objet. À tout autre compte, lecteur du projet du lien ou de son historique
+      // compris, elle n'est jamais citée : repli neutre. L'extension au résumé de la règle des dépendances vers un projet
+      // non lu (Q-13, registre R-48) n'est pas une décision du propriétaire ; `portfolio.dependencies`, qui sert la charge
+      // au lecteur du projet dépendant, n'est pas concerné. Charge lue sur le lien de l'événement seul
+      // (`ReadCache.linkEnd`) : jamais celle d'un autre lien vers le même objet ; lien retiré : repli neutre.
       const d = (ev.data ?? {}) as { fromId?: unknown; toId?: unknown; kind?: unknown };
       const text = (id: unknown): { label: string; charge: boolean } | null => {
         if (typeof id !== 'string') return null;
         const found = cache.item(id);
         if (found) return reads.row(found.item) ? { label: `${found.item.ref} « ${found.item.title} »`, charge: false } : null;
-        const end = cache.replacementEnd(id);
-        return end && ((ev.projectId !== null && reads.project(ev.projectId)) || reads.item(id)) ? { label: `${end.ref} « ${end.title} »`, charge: true } : null;
+        const end = cache.linkEnd(ev.entityId, id);
+        return end && reads.item(id) ? { label: `${end.ref} « ${end.title} »`, charge: true } : null;
       };
       const from = text(d.fromId);
       const to = text(d.toId);
