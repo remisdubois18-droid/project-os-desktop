@@ -20,7 +20,28 @@ Ce sont des **constats à confirmer** (hypothèses), pas des défauts prouvés :
 ## État
 
 - 2026-10-20 : chantier inscrit au registre ; session à lancer.
-- 2026-10-20 : session lancée ; quatre sondes de confirmation en cours (Opus 5.5 high, essais sondes `tests/integration/sec-sonde-*.test.ts`, non poussés) : `extensions.activity`/`panels`, `portfolio.targets`, `imports.preview`, totaux et textes libres. Résultats des sondes à reporter ici.
+- 2026-10-20 : session lancée ; quatre sondes de confirmation en cours (Opus 5.5 high, essais sondes `tests/integration/sec-sonde-*.test.ts`, non poussés) : `extensions.activity`/`panels`, `portfolio.targets`, `imports.preview`, totaux et textes libres. Résultats ci-dessous.
+- 2026-10-20 : sondes terminées (résultats vérifiés par exécution, sauf mention « lecture du code ») :
+  - `extensions.activity` : **confirmé** — un compte qui ne lit que le module voit les exécutions de tous, avec identifiants
+    d'objet et de projet (`runs[].appliedWrites`, `calls[].target`) et le message libre de l'extension (titre d'objet) ;
+    `activity()` (`extensions/service.ts` ~1968) sans filtre, `filterResult` ne traite pas la méthode.
+  - `extensions.panels` : **partiel** — lectures de l'exécution bien filtrées (vert) ; un lien vers un objet illisible posé
+    par l'extension est rendu (identifiant seul ; contrôle contre les accords de l'extension, pas le compte : `service.ts`
+    ~1765, `broker.ts` ~475). Hypothèse : il faut à l'extension un relais pour connaître l'identifiant.
+  - `extensions.get` : **nouveau, confirmé** — `grants[].scopeText` nomme un projet illisible (`service.ts` ~1243, ~1275) ;
+    `extensions.inspect` par lecture du code.
+  - `portfolio.targets` : **confirmé** — limite posée par le module avant le filtre d'accès (`portfolio/service.ts` ~547) :
+    la longueur selon `limit` et `query` révèle le nombre et le contenu d'objets illisibles. Ordre de la liste rendue : infirmé.
+  - `portfolio.overview` : **nouveau, confirmé** — `lastActivity.summary` cite titre et référence d'un objet d'un projet
+    illisible (`describeEvent`, ~410-436). Déjà limites écrites dans `access/service.ts` (hors zone) : ligne d'un projet
+    illisible et totaux (T1), total « Décisions attendues » et avancement comptant des illisibles (T2),
+    `portfolio.workload` nom d'un projet illisible (T4b), `imports.list/get` `counts` d'un lot illisible (T6).
+    Infirmés : charge partagée (recalculée sur les lus), noms de ressources de `portfolio.capacities` (donnée propre).
+  - `imports.preview` / `imports.execute` : **confirmé** — l'erreur neutre du filtre S1 sert d'oracle : référence ou titre
+    d'un objet illisible ≠ inexistant, ambiguïté avec un seul candidat, totaux, champ « référence », refus `CONFLICT` à
+    l'exécution. Infirmés : référence d'un autre type, deux illisibles de même titre, `imports.scanDocuments`.
+- 2026-10-20 : décisions SEC-1 (import d'un compte partiel, interprétation à confirmer) et SEC-2 (journal d'activité :
+  masquer ce qu'il ne lit pas) inscrites dans `docs/DECISIONS.md`. Conception des correctifs en cours (Opus 5.5 xhigh).
 
 ## Livraisons à intégrer
 
