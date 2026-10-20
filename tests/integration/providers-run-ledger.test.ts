@@ -3,6 +3,9 @@
  * en `recordFailedRun`, passerelle de connexion pour le moteur des questions (T1, T2 : connexion, requête avec la clé
  * liée à l'adresse, envoi, relecture, épuration), traces des demandes jamais listées par `providers.runs`, et bouchons
  * `UNSUPPORTED` de `providers.askPreview`, `providers.ask`, `providers.askRuns` (rien de lu, d'écrit ni d'envoyé).
+ * Tranche T0p : épuration du texte gardé quand l'erreur n'en a pas de distinct (`kept` = `message`), refus du registre
+ * avant toute requête (connexion de transcription, réglage incomplet, adresse refusée, clé absente du coffre) et
+ * lectures du coffre comptées (`connection` aucune, `chatRequest` une).
  * Serveur local seulement (aucun réseau extérieur, aucun identifiant réel).
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
@@ -27,6 +30,16 @@ let lastAuth = '';
 let chatReply: (user: string) => Reply = () => ({ status: 200, body: { model: 'modele-a', choices: [{ message: { role: 'assistant', content: 'Réponse.' } }], usage: { prompt_tokens: 2, completion_tokens: 3 } } });
 let server: Server;
 let base = '';
+
+/** Coffre d'essai qui compte ses lectures de clés du module `providers` (vue du module comprise). */
+class CountingSecretStore extends MemorySecretStore {
+  reads = 0;
+  override get(key: string): string | null {
+    if (key.startsWith('providers/')) this.reads++;
+    return super.get(key);
+  }
+}
+let vault: CountingSecretStore;
 
 function readBody(req: IncomingMessage): Promise<Buffer> {
   return new Promise((resolve) => {
@@ -78,6 +91,7 @@ beforeEach(async () => {
   const { mkdtempSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   root = mkdtempSync(join(tmpdir(), 'pos-run-ledger-'));
+  vault = new CountingSecretStore();
   app = new BackendApp({
     settingsDir: join(root, 'settings'),
     appName: 'Project OS',
@@ -86,7 +100,7 @@ beforeEach(async () => {
     desktop: false,
     defaultWorkspacesDir: join(root, 'ws'),
     defaultUserName: 'Testeur',
-    secrets: new MemorySecretStore(),
+    secrets: vault,
   });
   await app.call('workspace.create', { directory: join(root, 'ws', 'espace'), name: 'WS' });
   projectId = (await app.call('projects.create', { name: 'Refonte', methodKey: 'builtin.simple' })).id;
@@ -130,6 +144,16 @@ function leaksInWorkspace(fragments: readonly string[]): string[] {
   return [...new Set(out)];
 }
 
+/** Erreur levée par `f` (`null` si rien n'est levé). */
+function thrown(f: () => unknown): PosError | null {
+  try {
+    f();
+    return null;
+  } catch (e) {
+    return e as PosError;
+  }
+}
+
 const askBase = (configId: string, over: Partial<FailedRunBase> = {}): FailedRunBase => ({
   id: `ask-${Math.random().toString(36).slice(2)}`,
   config_id: configId,
@@ -163,6 +187,28 @@ describe('recordFailedRun : seul le texte gardé est écrit', () => {
     const history = await app.call('history.list', { limit: 1000 });
     const event = history.find((e) => e.entityKind === 'provider_run' && e.entityId === b.id)!;
     expect(event.data).toMatchObject({ summary: 'Assistant « Administration — configuration » (Ma connexion) : échec, aucune réponse gardée — Requête refusée par le fournisseur (400).' });
+  });
+
+  it('erreur sans texte gardé distinct (kept = message) qui porte la clé : clé absente de kept, de shown, de l’historique et de toute table', async () => {
+    const c = await connection();
+    const raw = new AssistantError('bad_request', `Refus du fournisseur : ${KEY}`);
+    // Condition de l'essai : sans quatrième argument, le texte gardé est le message (`protocols.ts`, `kept ?? message`).
+    expect(raw.kept).toBe(raw.message);
+    const b = askBase(c.id);
+    const rec = ledger().recordFailedRun(b, raw);
+    expect(rec.runId).toBe(b.id);
+    for (const [label, text] of [['kept', rec.kept], ['shown', rec.shown]] as const) {
+      expect(text, label).toMatch(/^Refus du fournisseur : /);
+      expect(text, label).not.toContain(KEY);
+      expect(text, label).not.toContain('LEDGER-QXZW');
+    }
+    const row = app.requireSession().db.get<{ error: string; warnings: string }>('SELECT error, warnings FROM provider_runs WHERE id = ?', b.id)!;
+    expect(row).toEqual({ error: rec.kept, warnings: '[]' });
+    expect(leaksInWorkspace([KEY, 'LEDGER-QXZW'])).toEqual([]);
+    const history = await app.call('history.list', { limit: 1000 });
+    const event = history.find((e) => e.entityKind === 'provider_run' && e.entityId === b.id)!;
+    expect(JSON.stringify(event)).not.toContain(KEY);
+    expect(event.data).toMatchObject({ summary: `Assistant « Administration — configuration » (Ma connexion) : échec, aucune réponse gardée — ${rec.kept}` });
   });
 
   it('run() inchangé : un serveur qui recopie le texte envoyé (400) → trace sans le texte, compte auteur écrit, tâche nulle, résumé d’avant', async () => {
@@ -254,6 +300,83 @@ describe('passerelle de connexion du registre (T1 et T2 sans toucher service.ts)
     expect(err?.code).toBe('VALIDATION');
     const moved = l.connection(c.id);
     expect(() => l.chatRequest(moved, { system: 's', messages: [{ role: 'user', content: 'u' }], maxTokens: 16 })).toThrow(/autre adresse|ressaisir/i);
+    expect(chats).toBe(0);
+  });
+});
+
+describe('refus du registre avant toute requête (tranche T0p)', () => {
+  const REQUEST = { system: 'Consignes fixes.', messages: [{ role: 'user' as const, content: 'Question témoin' }], maxTokens: 16 };
+
+  it('connexion de transcription activée en base : « n’est pas un assistant », par connection et par chatRequest, sans lecture du coffre', async () => {
+    const assistant = await connection();
+    const t = await app.call('providers.create', { providerId: 'transcription-external', baseUrl: base, model: 'whisper-1' });
+    await app.call('providers.setKey', { id: t.id, key: KEY });
+    app.requireSession().db.run('UPDATE provider_configs SET enabled = 1 WHERE id = ?', t.id);
+    const l = ledger();
+    const forged = { ...l.connection(assistant.id), configId: t.id };
+    vault.reads = 0;
+    const expected = { code: 'VALIDATION', message: `« ${t.label} » n’est pas un assistant.` };
+    expect(thrown(() => l.connection(t.id))).toMatchObject(expected);
+    expect(thrown(() => l.chatRequest(forged, REQUEST))).toMatchObject(expected);
+    expect(vault.reads).toBe(0);
+    expect(chats).toBe(0);
+  });
+
+  it('adresse ou modèle vidés en base : « Réglage incomplet », par connection et par chatRequest, sans lecture du coffre', async () => {
+    const c = await connection();
+    const l = ledger();
+    const conn = l.connection(c.id);
+    const db = app.requireSession().db;
+    const expected = { code: 'VALIDATION', message: 'Réglage incomplet : adresse et modèle sont nécessaires.' };
+    for (const column of ['base_url', 'model'] as const) {
+      db.run(`UPDATE provider_configs SET ${column} = NULL WHERE id = ?`, c.id);
+      vault.reads = 0;
+      expect(thrown(() => l.connection(c.id)), column).toMatchObject(expected);
+      expect(thrown(() => l.chatRequest(conn, REQUEST)), column).toMatchObject(expected);
+      expect(vault.reads, column).toBe(0);
+      db.run(`UPDATE provider_configs SET ${column} = ? WHERE id = ?`, column === 'base_url' ? base : 'modele-a', c.id);
+    }
+    // Réglage rétabli : la même connexion repart (le refus venait bien du champ vidé).
+    expect(l.connection(c.id)).toMatchObject({ baseUrl: base, model: 'modele-a' });
+    expect(chats).toBe(0);
+  });
+
+  it('adresse refusée par checkEndpoint (http hors de la boucle locale, sans allowInsecure) : refus motivé, sans lecture du coffre', async () => {
+    const c = await connection();
+    const l = ledger();
+    const conn = l.connection(c.id);
+    app.requireSession().db.run('UPDATE provider_configs SET base_url = ? WHERE id = ?', 'http://serveur.exemple/openai/v1', c.id);
+    vault.reads = 0;
+    for (const [label, f] of [['connection', () => l.connection(c.id)], ['chatRequest', () => l.chatRequest(conn, REQUEST)]] as const) {
+      const err = thrown(f);
+      expect(err, label).toMatchObject({ code: 'VALIDATION', message: 'Adresse du point d’accès refusée.' });
+      expect(JSON.stringify(err?.details), label).toMatch(/Liaison non chiffrée \(http\) vers un autre poste/);
+    }
+    expect(vault.reads).toBe(0);
+    expect(chats).toBe(0);
+  });
+
+  it('api-key sans clé au coffre : connection passe (aucune lecture), chatRequest refuse après une seule lecture', async () => {
+    const c = await connection();
+    expect(vault.delete(`providers/${c.id}`)).toBe(true);
+    const l = ledger();
+    vault.reads = 0;
+    const conn = l.connection(c.id);
+    expect(vault.reads).toBe(0);
+    expect(thrown(() => l.chatRequest(conn, REQUEST))).toMatchObject({ code: 'VALIDATION', message: 'Aucune clé enregistrée dans le coffre du poste pour cette connexion.' });
+    expect(vault.reads).toBe(1);
+    expect(chats).toBe(0);
+  });
+
+  it('lectures du coffre comptées : connection n’en fait aucune, chatRequest une seule', async () => {
+    const c = await connection();
+    const l = ledger();
+    vault.reads = 0;
+    const conn = l.connection(c.id);
+    expect(vault.reads).toBe(0);
+    const req = l.chatRequest(conn, REQUEST);
+    expect(vault.reads).toBe(1);
+    expect(JSON.stringify(req.spec.headers)).toContain(KEY);
     expect(chats).toBe(0);
   });
 });
