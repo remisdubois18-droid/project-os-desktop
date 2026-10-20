@@ -4191,7 +4191,7 @@ interface ConflictRow {
   account_id: string | null;
   detected_at: string;
   state: 'open' | 'resolved';
-  resolution: 'mine' | 'theirs' | 'manual' | 'acknowledge' | null;
+  resolution: 'mine' | 'theirs' | 'manual' | 'acknowledge' | 'realigned' | null;
   resolved_by: string | null;
   resolved_at: string | null;
 }
