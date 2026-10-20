@@ -1757,7 +1757,10 @@ export class ExtensionService {
     }
   }
 
-  /** La description est-elle toujours valable pour ce compte (version, liens couverts par les accords `data.read`) ? */
+  /**
+   * La description est-elle toujours valable pour ce compte (version, liens couverts par les accords `data.read` et lus
+   * par le compte) ?
+   */
   private panelStillValid(r: ExtensionRow, e: PanelEntry): boolean {
     if (e.version !== r.current_version || e.accountId !== this.s.actor.id) return false;
     // Liens seulement si la version demande `data.read` (RX-3).
@@ -1768,11 +1771,16 @@ export class ExtensionService {
       const scope = parseGrantScope(g.scope);
       return scope && this.grantWithinCeiling(g, this.policy().ceiling) ? [intersectScope({ kind: 'workspace' }, scope)!] : [];
     });
+    // Lecture du compte du panneau (chantier `sec-fuites-modules`, correctif B ; `e.accountId` est le compte actif,
+    // vérifié ci-dessus) : décision à blanc, sans trace ; mode individuel : tout est lu.
+    const account = readDecider(this.s, 'extension');
     for (const itemId of panelLinkedItems(e.description)) {
       const row = this.s.db.get<{ project_id: string; type_key: string; deleted_at: string | null }>('SELECT project_id, type_key, deleted_at FROM items WHERE id = ?', itemId);
       if (!row || row.deleted_at !== null) return false;
       if (e.placement === 'project' && row.project_id !== e.projectId) return false;
       if (!reads.some((x) => scopeCovers(x, { projectId: row.project_id, typeKey: row.type_key, objectId: itemId }))) return false;
+      // Objet que le compte ne lit pas (droits retirés depuis la publication) : même issue qu'un objet supprimé.
+      if (!account.item(itemId)) return false;
     }
     return panelDescriptionSchema.safeParse(e.description).success;
   }
