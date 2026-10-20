@@ -3,6 +3,34 @@
 Créée le 2026-10-20 par la coordination ; tenue ensuite par la session du chantier (branche `claude/chantier-sec-fuites-modules`).
 C'est l'état de reprise si la session s'arrête.
 
+
+## Reprise après la pause du 2026-10-20
+
+Pause générale demandée par le propriétaire (coordination, vers 16:30Z). État au moment de la pause :
+
+- **Tranche SEC-1** (fuites de `portfolio`, `extensions`, `imports`) : **faite et livrée à intégrer**, rien à moitié.
+  Correctifs `f053947` → `e5d717d` ; fusions de la coordination `edff5a0` (157fb75) puis `ba94e41` (`c08a1ac9`) ; dernier
+  commit avant la pause `a577140`. Détail, vérifications et points pour la coordination : section « Livraisons à intégrer ».
+- **Aucun agent en cours** à la pause : sondes, conception, constructions, reprises et quatre tours de relecture hostile
+  tous terminés ; dernière relecture hostile **approuvée**, ses deux derniers points corrigés (`9a51ff2`, `31fb33b`).
+  Rapports d'agents (non versionnés, scratchpad du conteneur, perdus si le conteneur est repris) : leur substance est
+  recopiée dans cette fiche. Les quatre essais sondes du début (rouges à la tête d'origine, non livrés) sont gardés pour
+  mémoire dans `docs/chantiers/pause-2026-10-20/SEC/` (extension `.ts.txt`, hors suite d'essais).
+- **Suite complète** (sur `edff5a0`) : 5 435 passés, 10 échecs, tous d'environnement (lecteur OneNote absent, `extensions-x3*`
+  sous TMPDIR /dev), identiques sur la coordination seule. Sur `ba94e41` : seulement les essais ciblés (566 passés, 3 échecs
+  `extensions-x3*` d'environnement, verts sans TMPDIR), typecheck 0, frontières et chevauchements conformes.
+- **Questions au propriétaire en attente** : aucune posée sans réponse. À confirmer à l'occasion (non posée) : sens de
+  « rattacher » dans SEC-4 (compris « déjà présent, ignoré », sans nouvelle version).
+- **Messages de la coordination** : passage `c08a1ac9` **intégré** (fusion `ba94e41`) ; décision UC08-RO-IMPORT **examinée,
+  sans contradiction** (voir « Cohérence avec UC08-RO-IMPORT » plus bas) ; proposition « Fichiers attribués » examinée et
+  laissée à la coordination (attributions anciennes en double) ; identifiant de tranche dans les titres : appliqué depuis
+  `a577140`.
+- **À faire à la reprise, dans l'ordre** : 1) fusionner la branche de coordination ; 2) attendre l'intégration de SEC-1
+  par la coordination et corriger ce qu'elle demanderait ; 3) suivre les points hors zone transmis (`documents.importFile`,
+  historique `extensions.run_failed`, commentaires d'`access/service.ts`) seulement si la coordination les attribue ;
+  4) éventuel raccourci de performance du journal d'activité (proposé, non posé).
+- **Tâches programmées** : la session n'en a créé aucune (rien à désactiver).
+
 ## Origine
 
 Points restés ouverts après les chantiers `fuites-historique-listes` (`e7c7ed4d`) et `fuites-preparation-divergences`
