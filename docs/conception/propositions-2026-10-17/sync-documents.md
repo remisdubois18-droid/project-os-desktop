@@ -1,17 +1,80 @@
-> **Proposition de conception, révisée le 2026-10-19 selon les décisions du propriétaire des 18 et 19 octobre 2026.** Statut : **approuvée par la relecture d'architecte du 2026-10-19 (v13)**, 6 défaut(s) mineur(s) en annexe, à reprendre à la prochaine révision.
-> Tranches déclarées prêtes par la fiche : T2c; T3a; T1c. Questions au propriétaire : 1 (voir [`DECISIONS_A_PRENDRE.md`](DECISIONS_A_PRENDRE.md)). Les sondes citées sous `/tmp` et `/dev/shm` ne sont pas conservées.
+> **Proposition de conception, révisée le 2026-10-19 selon les décisions du propriétaire des 18 et 19 octobre 2026.** Statut : **approuvée par la relecture d'architecte du 2026-10-19 (v16)**, 7 défaut(s) mineur(s) en annexe, à reprendre à la prochaine révision.
+> Tranches déclarées prêtes par la fiche : T12b; T1c. Questions au propriétaire : 0. Les sondes citées sous `/tmp` et `/dev/shm` ne sont pas conservées.
 
-> **Fiche révisée le 2026-10-19 (v13)**, selon les arbitrages du propriétaire du 18 et du 19 octobre 2026 (`docs/DECISIONS.md`,
-> sections « Arbitrages du propriétaire — 18 octobre 2026 » et « Arbitrages du propriétaire — 19 octobre 2026 »). Statut :
-> **à relire par l'architecte**. La v12 a été refusée (1 défaut majeur, 8 mineurs ; texte reproduit en annexe G). La v13 les
-> traite (section finale « Réponses à la relecture »). Les décisions du 19 octobre restent appliquées et citées mot pour mot
-> (§4.2). **Une question nouvelle, non bloquante, est préparée pour le propriétaire** (§4.4, Q-SD-17 : portée de D-SD-7 pour
-> Microsoft 365, née de la note T12 intégrée). **Tranches prêtes, dans l'ordre : T2c, T3a, T1c** (T1c après T3a sur
-> `sync/service.ts`, §3.3). T12 est **intégrée** (`f0a70fff`).
+> **Proposition de conception, révisée le 2026-10-20 (v16, tour 3 de la révision Q-SD-17)** après la relecture
+> d'architecte de la v15 (refus : 1 défaut majeur, 7 mineurs ; texte reçu à l'annexe J, réponses à la section 16).
+> Statut : **à relire par l'architecte** (tour 3). La v13 avait été approuvée (annexe H).
+> Tranches déclarées prêtes par la fiche : **T12b**, puis **T1c**. Questions au propriétaire posées maintenant : **0** ;
+> deux questions sont **préparées**, pour le cas (ii) (un serveur qui ne tourne pas gratuitement sur un point courant) et
+> pour le cas (iv) (serveur fourni seulement hors de l'installateur) du §4.4 ; elles dépendent de la conclusion de T12b et
+> ne seront posées que si leur cas se présente. Les sondes citées sous `/tmp` et `/dev/shm` ne sont pas conservées.
+> Ordre : **T12b** (documentaire, évaluation de la fourniture d'un serveur libre), puis **T1c** (en série après
+> l'intégration de `sd-T3a`, en finitions, et d'`ap-T0`, en construction). **Aucune tranche de code de coédition n'est
+> prête** : l'avis juridique est une condition humaine de T13 et T13s, pas une question.
+
+> **Fiche révisée le 2026-10-20 (v16).** Elle applique Q-SD-17, Q-RO-IA et Q-DES-W (`docs/DECISIONS.md` l. 171-177,
+> citées mot pour mot au §4.2 bis). La v16 corrige la v15 sur un point de fond : **« Les deux, au choix de l'admin »**.
+> Pour **chaque** serveur (ONLYOFFICE, Collabora), T12b rend un verdict écrit sur un **point courant** (poste Windows 10 ou
+> 11 qui fait tourner l'application Electron, installateur par utilisateur, sans Docker Desktop payant, WSL 2 et ses
+> droits compris) ; un verdict autre que `oui` ouvre le cas (ii) **pour ce serveur**, et la question revient au
+> propriétaire, en langage simple, avant toute construction de la sous-tranche de T13s qui le fournit. Elle ajoute aussi :
+> WSL 2 dans les deux sens de flux, la règle de licence du dépôt et ses contrôles de construction, la voie des correctifs
+> de sécurité (rangée n° 12), des vérifications de T12b refaites et essayées, l'état P-8 à la tête `52339cf8`, et les
+> demandes O-4 (e) et (f) d'`assistants-projet-admin`.
 > Les chemins `/tmp/…` et `/dev/shm/…` cités désignent des sondes de sessions de conception, qui ne sont pas conservées.
 
-# Fiche de conception `sync-documents` v13 : documents et pièces synchronisés par empreinte (UC-42, lot C5)
+# Fiche de conception `sync-documents` v16 : documents et pièces synchronisés par empreinte (UC-42, lot C5)
 
+**Lecture de la v16** (2026-10-20, tour 3). Lecture seule sur le dépôt, **tête `52339cf8`** [V, `git rev-parse HEAD` :
+`52339cf8d504af810e9daf7112f38f674697eb61`]. Depuis `b1806751` (tête de la v15), cinq commits : `5b6cd1a6` et `43d0b2ad`
+(`cf-CF0`, `cf-E1b`), `c48c2955` (contrats, statut et registre : les deux intégrées), `12395101` (registre : moment A
+d'`ap-T0`), `52339cf8` (fiche `uc08-visibilite` v16 approuvée, cinquième vague `uc08-T8b` et `uc08-RO-1`). Dans `src/`,
+seuls les fichiers des connecteurs et des fournisseurs changent, plus une entrée de `tests/unit/migrations-frozen.test.ts`
+[V, `git diff --stat b1806751 52339cf8`] ; aucun fichier cité par T12b ni par T1c ; `docs/DECISIONS.md` inchangé. Arbres
+[V, `git worktree list`, `git status --short` de chacun] : `ap-T0` dans `.claude/worktrees/wf_7a5f0ca1-042-1` (à
+`12395101`) ; finitions de la troisième vague dans `wf_51026898-fa3-1` à `-4` et `-9` (à `b1806751`) ; cinquième vague
+dans `wf_0289c9cf-814-2` (à `52339cf8`, verrouillé, sans fichier modifié à la lecture) ; détail au §1.4. La v16 ne change
+que ce que la relecture de la v15 vise (T12b, T13s, §1.3 octies, §1.4, §4.4 et leurs reprises au §0, §1.5, §2.14, §3.2 à
+§3.4, §4.3, §5, §6), les demandes O-4 (e) et (f) (T1d, T0n), plus l'annexe J et la section 16. Faits tiers nouveaux lus à
+la source par `curl` sur `raw.githubusercontent.com` (MicrosoftDocs/WSL, ONLYOFFICE, Collabora, docker/docs), les pages
+publiées étant injoignables (ENOTFOUND) ; détail au §1.3 octies, « Ajouts de la v16 ». Aucun fichier du dépôt modifié,
+aucun code, aucun arbre créé.
+
+**Lecture de la v15 (historique)** (2026-10-19 au soir, tour 2). Lecture seule sur le dépôt, **même tête `b1806751`** [V,
+`git rev-parse HEAD`] ; `git worktree list` et `git status --short` des six arbres de chantier rendent les mêmes fichiers
+qu'à la v14 (seconde vague `wf_9585b7fa-da6-1`, `-2` à `b1806751` ; troisième vague `wf_e1fdde96-548-1` à `-4` à
+`cdd64cdc`) ; aucun arbre ne touche `docs/juridique/` ni un fichier `COEDITION_*` [V]. La copie principale du dépôt porte,
+non validés, les fichiers de `cf-CF0` et `cf-E1b` (intégration en cours par la coordination, dont
+`tests/unit/migrations-frozen.test.ts` et `src/core/connectors/catalog.ts`) [V, `git status --short`, 49 entrées] : aucun
+fichier de T12b ; pour T1c, l'ordre « une intégration à la fois sur `migrations-frozen.test.ts` » s'applique déjà. La v15 ne change que ce que la
+relecture de la v14 vise : T11, T12b, T13, T13s, T13m et leurs reprises (§0, §1.3 octies, §2.12, §2.14, §2.15, §3.2 à
+§3.4, §4.3, §4.4, §5, §6), plus l'annexe I et la section 15. Faits nouveaux au §1.3 octies, partie « Ajouts de la v15 » :
+lus au code (`hosting/service.ts:348-351`, `sync/service.ts:334` et `:668-688`, `electron-builder.yml:74-76` et `:94`,
+`POINTS_A_VALIDER_LICENCE.md:52`, `:59-60`, registre l. 260) et chez les éditeurs (fichiers bruts de
+`raw.githubusercontent.com`, lus par `curl` : `how-it-works.md`, `doceditor.md` d'ONLYOFFICE ; `wsd/protocol.txt` et
+`README.md` du miroir de Collabora) ou par extraits de recherche [S] (`learn.microsoft.com` et
+`sdk.collaboraonline.com` : ENOTFOUND le 2026-10-19). Aucun fichier du dépôt modifié, aucun code, aucun arbre créé.
+
+**Lecture de la v14 (historique)** (2026-10-19 au soir). Lecture seule sur le dépôt. **Tête lue : `b1806751`** (`git rev-parse HEAD` :
+`b18067510e86d566657f1403165c1353edc733c2`). Depuis `fcb702ee` (tête de la v13), deux commits, documentaires :
+`cdd64cdc` (fiches `sync-documents` v13 et `uc08-visibilite` v14 approuvées ; troisième vague inscrite au registre) et
+`b1806751` (décisions du soir : Q-RO-IA (a), Q-DES-W (b), Q-SD-17). **Aucun fichier de `src/` n'a changé** [V,
+`git diff --stat fcb702ee HEAD -- src` : vide]. `docs/DECISIONS.md` gagne la section « Réponses données dans la
+conversation le 19 octobre 2026 au soir » (l. 171-177) ; `docs/DEPENDENCIES.md:182` est déjà revue par la coordination
+(« Non adopté tant que l'avis juridique […] et l'évaluation technique (Windows, mémoire, taille de l'installateur) ne sont
+pas faits ») [V]. Registre (`REGISTRE_RESPONSABILITES.md` l. 470-515) [V] : seconde vague `cf-CF0`, `cf-E1b` (en
+finitions, arbres `.claude/worktrees/wf_9585b7fa-da6-1` et `-2`, à la tête `b1806751`) ; troisième vague `sd-T2c`,
+`sd-T3a`, `uc08-E2`, `uc08-ACC-1a` lancées (arbres `wf_e1fdde96-548-4`, `-548-1`, `-548-2`, `-548-3`, à `cdd64cdc`) ;
+en file : `sd-T1c` (après `sd-T3a`), `uc08-FRR` (après `sd-T3a`), `uc08-ACC-1b`, `uc08-E2-b` ; `ap-T0` en attente
+[V, `git worktree list`, `git status --short` de chaque arbre]. La v14 ne refait que T11 à T13 et ce qui en dépend
+(§0, §1.3 octies, §1.5, §1.6, §2.12, §2.14, §2.15, §3.1 à §3.4, §4.2 bis, §4.3, §4.4, §5, §6) et la liste des tranches
+prêtes ; le reste est la v13 approuvée. Je n'ai modifié aucun fichier du dépôt et n'ai écrit aucun code ; aucune sonde de
+code ni aucun arbre n'a été créé. Les faits sur des produits tiers viennent de pages lues (WebFetch : `github.com`,
+`hub.docker.com`) ou, quand l'hôte était injoignable (« getaddrinfo ENOTFOUND » pour `helpcenter.onlyoffice.com`,
+`www.collaboraonline.com`, `learn.microsoft.com`, `support.microsoft.com`, `www.gnu.org`, `www.mozilla.org`), d'extraits
+de recherche marqués [S] avec leur adresse et la date du 2026-10-19 (§1.3 octies).
+
+**Lecture de la v13 (historique, inchangée).**
 Révisée le 2026-10-19 après la relecture d'architecte de la v12 (refus : 1 défaut majeur, 8 mineurs ; réponses dans la
 section finale). Lecture seule sur le dépôt. **Tête lue : `fcb702ee`** (`git rev-parse HEAD` :
 `fcb702ee4c6194e2066f0bb7d42561e9789665cf`). Depuis `4a291a08` (tête de la v12), six commits, tous documentaires :
@@ -106,13 +169,16 @@ de commencer (procédure P-8).
 
 Marques : **[V]** vérifié (code lu ou essai exécuté, avec sa référence) ; **[D]** décision confirmée du propriétaire
 (citée mot pour mot) ; **[C]** choix écrit de la coordination ou d'un chantier (réversible) ; **[H]** hypothèse ;
-**[P]** proposition de cette fiche ; **[O]** point ouvert ; **[S]** fait d'une source secondaire rapporté par la note T12,
-non lu à la source.
+**[P]** proposition de cette fiche ; **[O]** point ouvert ; **[S]** fait d'une source secondaire (extrait de recherche
+web ou page de tiers), rapporté par la note T12 ou relevé par la v14 ou une version suivante avec son adresse et sa date, non lu à la
+source ;
+**[N]** non vérifié.
 
 **UC visés** : UC-42 (travail d'équipe), UC-27 (versions validées), UC-23 à UC-26 (modèles, fichiers, gros fichiers),
 UC-28 (divergences) ; par T6 : UC-18, UC-21 ; par T6r : UC-09, UC-20 (rôles de projet) ; par T1b/T1c/T1d : UC-29 (pièces
 jointes) ; par T0r, T0n, T0j, T0m : UC-22 (clôture), UC-19 (références de base), UC-32 (comptes rendus) en équipe ; par
-T5 : UC-08, UC-36 (lecteurs partiels, invités).
+T5 : UC-08, UC-36 (lecteurs partiels, invités) ; par T11 à T13m : UC-26 (ouverture d'un document : coédition au choix
+de l'administrateur, Q-SD-17) et UC-42.
 
 **Chantiers dont la fiche dépend, non reconçus ici** (registre `REGISTRE_RESPONSABILITES.md`) :
 - Intégrés : `sync-fichiers-hors-portee` (T1, `778db792`), `acces-resume-projet` (`3c425fce`),
@@ -121,8 +187,10 @@ T5 : UC-08, UC-36 (lecteurs partiels, invités).
   `realign-magasin-sauvegardes` (T1b, `90850a5c`), `fuites-historique-listes` (`e7c7ed4d`), **`sd-T2b`** (`27160be4`),
   **`sd-T6b`** (`d7bd07e2`), **`sd-T12`** (`f0a70fff`), et, des fiches voisines, `uc08-T0`, `uc08-T1e`, `uc08-T8`
   (`989041f2`), `cf-E1a`, `cf-E0`, `cf-C` (`da565878`).
-- **En cours, d'une fiche voisine** : `cf-CF0`, `cf-E1b` (registre `583f3d9c`, l. 470-486). Aucun chantier de cette
-  fiche n'est en cours.
+- **En cours** (registre à `52339cf8`, l. 476-552) : d'une fiche voisine, `ap-T0` (quatrième vague, en construction),
+  `uc08-E2`, `uc08-ACC-1a` (troisième vague, en finitions), `uc08-T8b`, `uc08-RO-1` (cinquième vague) ; **de cette fiche,
+  `sd-T2c` et `sd-T3a`** (troisième vague, en finitions). En file : `sd-T1c` (après `sd-T3a` et `ap-T0`), `uc08-FRR`,
+  `uc08-RJ`, `uc08-ACC-1b`, `uc08-E2-b`, `uc08-RO-2`. **Intégrées depuis la v15** : `cf-CF0` et `cf-E1b` (`c48c2955`).
 - **Lignes ouvertes avant le 2026-10-14** sur des fichiers de la fiche : R par CH-40 (« accepté », `core/phases.ts`,
   `core/baselines.ts`, `core/history.ts`, `finance/service.ts`, `imports/service.ts`) ; DATA par `TECH.integrite-audit`
   (`workspace/session.ts`, `core/items.ts`, 2026-10-12) ; CH-79 (`documents/converter.ts`), CH-80 (`sync/**` hors
@@ -147,8 +215,58 @@ T5 : UC-08, UC-36 (lecteurs partiels, invités).
 - **Décisions du propriétaire** [D], citées mot pour mot au §4 : du 18 octobre 2026, D-SD-0 A à D-SD-13 A, I-1 à I-5 ;
   du 19 octobre 2026, D-SD-14 A, D-SD-15 B et D-SD-16 A. Les décisions d'UC-08, de connecteurs et d'assistants qui
   touchent cette fiche sont citées au §4 avec leur effet (dont Q-DOC, Q-COPY, Q-ACC-W, Q-PART pour T5, Q-CF-B pour T13,
-  D-AP-1 et D-AP-2 pour T1d). **Question préparée** (§4.4, non bloquante) : Q-SD-17, portée de D-SD-7 pour Microsoft 365.
-- **Ce que la v13 change** (réponses à la relecture de la v12, section finale) :
+  D-AP-1 et D-AP-2 pour T1d) ; **du 19 octobre au soir** (§4.2 bis) : **Q-SD-17** (coédition fournie et connecteur),
+  Q-RO-IA et Q-DES-W (effets limités à T5 et à la coordination avec `uc08-visibilite`). **Aucune question au
+  propriétaire posée maintenant** (§4.4) ; quatre cas de retour vers lui y sont écrits ; les cas (ii) et (iv) ont chacun
+  une question préparée, non posée, qui dépend de la conclusion de T12b.
+- **Ce que la v16 change** (relecture de la v15, section 16) :
+  - **« Les deux, au choix de l'admin »** (majeur) : T12b rend, **pour chaque serveur**, un verdict écrit sur un point
+    courant (Windows 10 ou 11, application Electron, installateur par utilisateur, sans Docker Desktop payant, WSL 2 et
+    ses droits compris) : `oui`, `sous condition`, `non` ou `non établi` ; tout verdict autre que `oui` ouvre le cas (ii)
+    **pour ce serveur** (§4.4, question préparée, non posée) ; T13s-O et T13s-C ne sont construites, chacune, qu'après un
+    verdict `oui` ou la réponse du propriétaire. Faits lus à la source [V] : l'installateur Windows d'ONLYOFFICE exige les
+    droits d'administrateur et installe des services ; le dépôt de Collabora ne porte, pour Windows, que l'application de
+    bureau ; WSL 2 s'active en administrateur avec la virtualisation ; Docker Desktop est payant pour une administration.
+    Le cas (ii) est donc probable pour les deux serveurs [H], sans être établi ;
+  - **WSL 2** dans les deux sens de flux (en NAT, Linux joint Windows par l'adresse de l'hôte) ; règle de licence du dépôt
+    (`DEPENDENCIES.md:166-167`), précédent R-FONC002-ONE, contrôles de construction et découpage de l'installateur ;
+    correctifs de sécurité (rangée n° 12, H-05) ; vérifications (1a), (1b), (3), (5), (6) de T12b refaites et essayées
+    sur des témoins ; en-tête du §1.4 rétabli ; marques [C] corrigées en [V] ;
+  - **P-8 refait à `52339cf8`** : `cf-CF0` et `cf-E1b` intégrées, `ap-T0` en construction : T1c vient après `sd-T3a`
+    **et** `ap-T0` ; demandes O-4 (e) et (f) d'`assistants-projet-admin` reprises (T1d, T0n).
+- **Ce que la v15 changeait** (relecture de la v14, section 15 ; historique) :
+  - **forme de diffusion** : F2a (paquet officiel dans l'installateur de Project OS) applique la lettre de Q-SD-17 ;
+    **F1** (téléchargement chez l'éditeur) et **F2b** (installateur compagnon) **s'en écartent** : cas (iv) de retour au
+    propriétaire (§4.4), et T13s ne se construit dans ces formes qu'après sa confirmation ;
+  - **flux réseau** : l'éditeur se charge dans la fenêtre de chaque participant depuis le serveur de documents ([V],
+    `how-it-works.md` d'ONLYOFFICE ; `wsd/protocol.txt` de Collabora). Voie retenue [P] : **(a) relais par le point**
+    (serveur sur la boucle locale, le point relaie HTTP et WebSocket sur son adresse HTTPS) ; repli **(b)** : écoute
+    réseau en HTTPS exigée dès qu'un second poste coédite ; T12b évalue les deux sens ;
+  - **T13** : secret JWT au point seulement ; configuration d'éditeur signée par le point ; rappel restreint à l'origine
+    du serveur configuré (SSRF), essais (12) et (13) ;
+  - **Word de bureau** : la coédition y suppose OneDrive ou SharePoint, **y compris SharePoint Server sur site** [S] ;
+    Q-SD-17 (4) est citée comme une information donnée au propriétaire, que la coordination lui signale comme en partie
+    inexacte (§4.3 point 20), sans rien décider ;
+  - vérification (1) de T12b recalibrée et essayée sur un témoin ; faits utiles ajoutés (installateur par utilisateur,
+    dépendances téléchargées par l'installateur d'ONLYOFFICE, tailles d'images, avertissement de version sans appel
+    réseau d'office) ; rangée 10 du tableau juridique citée juste ; T13m et D-CF-11 mis en cohérence.
+- **Ce que la v14 changeait** (Q-SD-17, historique ; corrigé par la v15 là où la section 15 le dit) :
+  - **T12b** (nouvelle, documentaire, prête) : évaluation technique et juridique de la fourniture d'un serveur libre avec
+    un produit propriétaire (formes de diffusion, Windows, mémoire, taille, mises à jour de sécurité, limites des éditions
+    gratuites, rappel d'enregistrement vers le point), et dossier de questions pour l'avis juridique ;
+  - **T13 refaite** : connecteur à renseigner vers un serveur existant de l'organisation (ONLYOFFICE Docs par son API ou
+    par WOPI, Collabora Online par WOPI), hôte de coédition au point, fichier rendu enregistré comme nouvelle version ;
+  - **T13s** (nouvelle) : serveur ONLYOFFICE ou Collabora fourni avec le produit, au choix de l'administrateur (T13s-O,
+    T13s-C) ; **T13m** (nouvelle) : Microsoft 365 comme serveur existant, seulement après vérification à la source ;
+  - **T11 inchangée** : la présence en direct reste le défaut et le repli ; la coédition dans Word de bureau suppose
+    OneDrive ou SharePoint (SharePoint Server sur site compris) [S] et reste hors de T11 et de T13 ;
+  - faits nouveaux (§1.3 octies) : ONLYOFFICE Docs pour Windows annonce Windows Server 2016 ou plus récent [S] ; aucun
+    serveur Collabora Online natif pour Windows n'a été trouvé [S] ; Docker Desktop est payant pour les administrations et
+    les grandes organisations [S] ; images de conteneur : 899,7 Mo (ONLYOFFICE) et 468 Mo (Collabora CODE, « suitable for
+    home use ») [V, Docker Hub] ;
+  - défauts de l'annexe H qui touchent ces sections traités (référence §5 de la note T12, ordre `uc08-E2` → T0n,
+    « prête en série ») ; les quatre défauts de T3a sont laissés à la tranche en construction (section finale).
+- **Ce que la v13 changeait** (historique, réponses à la relecture de la v12, §13) :
   - **T3a refaite** (défaut majeur). Le dépôt est ouvert à toute permission d'écriture qui peut atteindre le projet,
     **règle comprise et non évaluée** (`accountWritesInProject`, sur-approximation voulue) ; un `403 no_write_access` n'est
     plus lu comme un jeton refusé, mais **l'opération qui porte le contenu refusé reste retenue**, comme à la tête : jamais
@@ -171,14 +289,18 @@ T5 : UC-08, UC-36 (lecteurs partiels, invités).
   D-SD-16 A) ; dossier de récupération limité aux clés réellement écrites ; écritures « ancien nœud » jamais rejouées au
   réalignement ; faits des lignes figées corrigés ; méthodes propres au poste appelées en imbriqué ; droits `always` du
   dossier.
-- **Découpage** : intégrées : T1, T1b (à corriger par T1c), T6, **T6b**, **T2b**, **T12** ; à construire : T2c, T3a, T1c,
-  T1d, T0, T0k, T0p, T0r, T0n, T0j, T0m, T6r, T2, T3+T3v, T3b, T3c, T3d, T3e, T9, T11, T4, T4p, T5, T7, T8, T13, T10.
-  Aucune tranche n'attend une décision du propriétaire ; T13 attend, entre autres, les vérifications du §6 de la note T12.
-- **Tranches prêtes aujourd'hui** (critère du §3.3), dans l'ordre : **T2c**, **T3a**, **T1c** (après T3a : fichier commun
-  `sync/service.ts`). Fichiers disjoints des tranches en cours (`cf-CF0`, `cf-E1b`) et des tranches prêtes des fiches
-  voisines, sauf `catalog.ts` avec `ap-T0` (registre : jamais en même temps que T1c ; T1c d'abord, recommandé) et l'entrée
-  de `migrations-frozen.test.ts` (une intégration à la fois).
-- **Taille** [H] : 125 à 183 cycles restants (§6), recette Windows et deux PC réels en plus.
+- **Découpage** : intégrées : T1, T1b (à corriger par T1c), T6, **T6b**, **T2b**, **T12**, **cf-CF0 et cf-E1b** (fiche voisine) ; **en finitions** : T2c,
+  T3a ; à construire : T12b, T1c, T1d, T0, T0k, T0p, T0r, T0n, T0j, T0m, T6r, T2, T3+T3v, T3b, T3c, T3d, T3e, T9, T11, T4,
+  T4p, T5, T7, T8, T13, T13s (T13s-O, T13s-C), T13m, T10. Aucune tranche n'attend une décision du propriétaire ; **T13 et
+  T13s attendent l'avis juridique** (condition humaine, pas une question ; T13m n'en dépend que par T13), T12b et des
+  tranches non construites ; T13s en F1 ou F2b attendrait en plus la confirmation du propriétaire (cas (iv)) ; T13s-O ou
+  T13s-C, pour un serveur dont le verdict de T12b n'est pas `oui`, attend la réponse du propriétaire au cas (ii).
+- **Tranches prêtes aujourd'hui** (critère du §3.3), dans l'ordre : **T12b** (documentaire, fichiers disjoints de tout
+  chantier), puis **T1c**, en série après l'intégration de `sd-T3a` (fichier commun `sync/service.ts`) et d'`ap-T0`
+  (`catalog.ts`, `migrations-frozen.test.ts` ; registre : « `sd-T1c` […] attendent `ap-T0` ») ; couplage d'essais de
+  réalignement avec `cf-E1b` (intégrée : T1c rejoue ses essais).
+- **Taille** [H] : 141 à 206 cycles restants (§6 ; la v15 disait 140 à 205 : T12b élargie aux verdicts par serveur, à
+  WSL 2, aux règles de licence et aux correctifs), recette Windows et deux PC réels en plus.
 
 ---
 
@@ -504,6 +626,157 @@ Tête `fcb702ee` (première lecture à `337d1507`, registre alors non commité, 
 - les décisions des 18 et 19 octobre citées aux §4.1 et §4.2, comparées de nouveau à `DECISIONS.md` l. 91-169 par un
   script (égalité de chaîne).
 
+### 1.3 octies Ce que les v14, v15 et v16 ont vérifié
+
+**Au dépôt**, tête `b1806751`, lecture, `grep`, `sed -n`, `git diff`, sans essai ni arbre créé [V] :
+- `git diff --stat fcb702ee HEAD -- src` : vide ; `docs/DECISIONS.md` l. 24 (D-16), 37 (D-29), 110 (D-SD-7), 171-177 ;
+  registre l. 465-515 ; `git worktree list` et `git status --short` des six arbres `wf_9585b7fa-da6-*` et
+  `wf_e1fdde96-548-*` ; `git branch -a --no-merged HEAD` : 24 branches, aucune n'ajoute `wopi`, `onlyoffice`, `coedit` ni
+  `CoeditProvider` à `src/` (`git diff HEAD...<branche> -- src`) ; `git grep -i "coedit\|wopi\|onlyoffice" HEAD -- src` :
+  rien (les seules lignes rendues par « collabora » sont le mot « Collaboration ») ;
+- positions du dépôt sur un éditeur intégré : `docs/DEPENDENCIES.md:182` (revue au 2026-10-19, Q-SD-17, « Non adopté tant
+  que l'avis juridique […] ») et `:183` (transcription locale : « ~400 Mo dans l'installateur ») ;
+  `docs/chantiers/D-documents.md:245-246` (« OnlyOffice AGPL écarté ») ; `docs/USE_CASES.md:49` (UC-26, R-02 : « la
+  modification d'un fichier reste faite dans l'éditeur du poste (pas d'édition intégrée demandée) ») ;
+- hébergement du point : `src/core/contracts/api/hosting.ts:37-74` (`hosting.createLocal`, `startLocal`, `stopLocal`… :
+  point lancé sur le poste, donc sous Windows dans l'application Electron) ; `docs/chantiers/O-hebergement.md:24-29`
+  (point installable ailleurs : conteneur, unité systemd, service Windows) ; `deploy/point/` (`Containerfile`,
+  `compose.example.yaml`, `project-os-point.service`, `windows/project-os-point.xml`) ; précédent de diffusion :
+  `deploy/point/windows/project-os-point.xml:5-7` (« WinSW n'est pas distribué par le projet : l'exploitant le télécharge
+  lui-même ») ; certificat autosigné et épinglage : `O-hebergement.md:95-96` ;
+- balayage des contenus orphelins au point : `src/backend/sync-server/authority.ts:205-210` (grâce de sept jours,
+  `SWEEP_GRACE_DEFAULT_MS`) ; règle d'adresse des connecteurs : `src/core/providers/endpoint.ts:47` (HTTP refusé hors
+  boucle locale sans `allowInsecure`), `src/backend/modules/connectors/remote.ts:36` ; extensions : HTTPS seulement
+  (`src/backend/modules/extensions/network.ts:43-44`) ;
+- installateur : `electron-builder.yml:34-53` (`extraResources` du moteur de transcription), `:77-80` (cible `nsis`,
+  x64), `:92-100` (`nsis`) ; aucun composant de coédition ;
+- `docs/STATUS.md:85` (X4 « non fait », code d'extension désactivé sous Windows) ; fiche `connecteurs-familles`
+  l. 1099 (« Coédition (D-SD-7) | — | entrée de catalogue ; fonction de `sync-documents` ») ;
+- `docs/juridique/POINTS_A_VALIDER_LICENCE.md` (66 lignes ; tableau l. 41-60 ; la **rangée n° 10** du tableau,
+  « Composants tiers », est à la **ligne 52** du fichier : elle vise l'attribution des licences MIT et des composants de
+  Chromium **et** demande une « règle pour toute dépendance future distribuée » ; deux rangées portent le numéro 17, aux
+  **lignes 59 et 60** du fichier) [v15 : formulation corrigée, la v14 mêlait numéro de rangée et numéro de ligne] ;
+- note T12 : `docs/conception/COEDITION_LICENCES.md` §3.1 (l. 80-103), §5 (l. 146-159), §6 (l. 161-174), §8
+  (l. 181-206).
+
+**Produits tiers**, consultés le 2026-10-19 (WebFetch et WebSearch) :
+
+| Fait | Niveau | Source |
+|---|---|---|
+| Conditions additionnelles de la licence d'ONLYOFFICE Docs (« Additional Terms », au titre de l'article 7) : conserver les mentions ; « Modified versions of the Program must carry prominent notices stating that they have been modified » ; mentions « displayed through a clearly accessible and prominently visible user interface feature » ; aucun droit sur les marques et logos ; contenus non logiciels sous CC BY-SA 4.0 ; **aucune clause de conservation du logo** (le fichier cite l'article 7(b) comme « preservation of specified reasonable legal notices or author attributions ») | [V] | [LICENSE de ONLYOFFICE/DocumentServer](https://github.com/ONLYOFFICE/DocumentServer/blob/master/LICENSE) (branche principale) |
+| AGPL v3, même fichier : §5, « Inclusion of a covered work in an aggregate does not cause this License to apply to the other parts of the aggregate » ; §6, transmettre le code objet « provided that you also convey the machine-readable Corresponding Source » ; §13, l'obligation d'offrir la source aux utilisateurs à distance vaut « if you modify the Program » | [V] | idem |
+| MPL 2.0 : §3.2(a), la forme exécutable distribuée « must also be made available in Source Code Form » ; §3.3, « You may create and distribute a Larger Work under terms of Your choice, provided that You also comply » avec la licence pour les fichiers couverts | [V] (texte de la MPL 2.0 lu dans un dépôt tiers ; `COPYING` de Collabora ne porte que l'en-tête) | [hashicorp/consul-template LICENSE](https://github.com/hashicorp/consul-template/blob/main/LICENSE) ; [CollaboraOnline/online COPYING](https://github.com/CollaboraOnline/online/blob/main/COPYING) |
+| ONLYOFFICE Docs : WOPI activé par `wopi.enable` (`false` par défaut), dans `/etc/onlyoffice/documentserver/local.json` ou `%ProgramFiles%\ONLYOFFICE\DocumentServer\config\local.json` sous Windows ; « Starting from version 6.4 » ; l'édition qui l'inclut n'est pas dite | [V] | [overview WOPI](https://github.com/ONLYOFFICE/api.onlyoffice.com/blob/master/site/docs/docs-api/using-wopi/overview.md) |
+| ONLYOFFICE Docs : dernière version publiée « ONLYOFFICE-DocumentServer-10.0.0 », marquée « Latest », datée « 12 Oct » ; précédentes 9.4.0 (19 May), 9.3.1 (03 Mar), 9.3.0 (24 Feb), 9.2.1 (17 Dec), 9.2.0 (01 Dec), 9.1.0 (14 Oct) ; année non affichée ; liste des fichiers publiés non chargée | [V] pour les étiquettes et jours ; année [H] | [releases DocumentServer](https://github.com/ONLYOFFICE/DocumentServer/releases) |
+| Image `onlyoffice/documentserver` : 899,7 Mo ; RAM « 4 GB or more », processeur double cœur 2 GHz, 2 Go de disque et 2 Go d'échange ; hôte Linux 64 bits ; licence AGPL v3 ; aucune limite de connexions affichée | [V] | [Docker Hub onlyoffice/documentserver](https://hub.docker.com/r/onlyoffice/documentserver) |
+| Image `collabora/code` : « an awesome, Online Office suite image suitable for home use » ; 468 Mo ; étiquette `latest` mise à jour « 11 days ago » ; renvoie au site de l'éditeur pour les versions professionnelles | [V] | [Docker Hub collabora/code](https://hub.docker.com/r/collabora/code) |
+| ONLYOFFICE Docs Community pour Windows : « 64-bit Windows Server 2016 or higher » ; prérequis Erlang, RabbitMQ, Redis, PostgreSQL ; 2 Go de RAM au minimum, 4 Go dans le tableau de dimensionnement, 40 Go de disque ; installateur `onlyoffice-documentserver.exe` avec mode silencieux ; aucune version cliente de Windows citée | [S] | recherches « ONLYOFFICE Docs Community Edition for Windows installation system requirements RAM » et « "ONLYOFFICE Docs" Windows installer … » : [docs-community-sys-reqs-windows](https://helpcenter.onlyoffice.com/installation/docs-community-sys-reqs-windows.aspx), [docs-community-install-windows](https://helpcenter.onlyoffice.com/installation/docs-community-install-windows.aspx) (pages non lues : ENOTFOUND) |
+| Collabora Online : aucun serveur natif pour Windows trouvé ; sous Windows, l'image de conteneur ou une compilation sous WSL ; bannière de CODE « limited to 10 documents, and 20 connections » (fil ancien) ; CODE décrit comme destiné aux essais, à l'usage domestique et aux petites équipes, « not recommended for production » | [S] | recherches « Collabora Online server Windows support Docker WSL CODE not for production » et « Collabora Online Development Edition CODE limitations … » : [forum Collabora](https://forum.collaboraonline.com/t/how-to-setup-the-collabora-online-in-windows/2743), [fil Nextcloud](https://help.nextcloud.com/t/collabora-document-limitation-by-purpose-10docs-20connections/4425), [selfhostyourself](https://selfhostyourself.com/services/collabora-online-development-edition) (pages non lues) |
+| Collabora Online : environ 1 Go de base plus 30 à 100 Mo par utilisateur ; un processus « Kit » par document ouvert | [S] | recherche « Collabora Online memory requirements per document per user sizing » : [fil Nextcloud](https://help.nextcloud.com/t/system-requirements-for-collabora-online/30694/3), [forum Collabora](https://forum.collaboraonline.com/t/for-a-minimal-home-server-it-possible-to-reduce-ram-usage/4045) (pages non lues) |
+| Docker Desktop : gratuit pour les petites entreprises (moins de 250 salariés et moins de 10 M$ de chiffre d'affaires), l'usage personnel, l'enseignement et les projets libres non commerciaux ; abonnement payant pour l'usage professionnel des grandes organisations et des **administrations** (« Government Entities ») | [S] | recherche « Docker Desktop license free small businesses … » : [docs.docker.com, Docker Desktop license agreement](https://docs.docker.com/subscription/desktop-license/), [FAQ](https://www.docker.com/pricing/faq) (pages non lues) |
+| WSL : publié sous licence MIT le 2025-05-19 ; Windows 10, 11, Windows Server 2016 et suivants ; WSL 2 fait tourner une machine virtuelle (Hyper-V) avec un noyau Linux (GPLv2) | [S] | recherche « WSL Windows Subsystem for Linux open source license MIT … » : [Wikipédia](https://en.wikipedia.org/wiki/Windows_Subsystem_for_Linux), [itsfoss](https://itsfoss.com/news/wsl-is-open-source/) (pages non lues) |
+| NSIS (moteur de l'installateur Windows d'`electron-builder`) : installateur limité à environ 2 Go | [S] | recherche « electron-builder NSIS installer larger than 2GB limit error » : [wiki NSIS](https://nsis.sourceforge.io/Failure_when_compiling_a_big_installer) (page non lue) |
+| Coédition dans Word de bureau : documents enregistrés dans OneDrive ou SharePoint | [S] | recherche limitée à `support.microsoft.com` et `learn.microsoft.com` : [Document collaboration and co-authoring](https://support.microsoft.com/en-us/office/document-collaboration-and-co-authoring-ee1509b4-1f6e-401e-b04a-782d26f564a4), [Troubleshoot co-authoring Word documents](https://support.microsoft.com/en-us/office/troubleshoot-co-authoring-word-documents-ef55a598-fa04-4614-a4a6-1a5056eb5a6b) (WebFetch : ENOTFOUND) |
+| Microsoft 365, programme de partenaires de stockage (CSPP) : page primaire toujours non lue | [N] | [overview CSPP](https://learn.microsoft.com/en-us/microsoft-365/cloud-storage-partner-program/online/overview) (WebFetch : ENOTFOUND, 2026-10-19) |
+
+Ce qui reste non établi après la v14, à la charge de T12b ou de T13m : taille de l'installateur Windows d'ONLYOFFICE ;
+limite effective de connexions des versions publiées (ONLYOFFICE et CODE) ; présence de WOPI dans l'édition
+communautaire d'ONLYOFFICE ; serveur sur Windows 10 ou 11 sans WSL ; licences des composants tiers des deux serveurs
+(`THIRDPARTYLICENSES` de Collabora, paquets des images Linux) ; tout fait Microsoft à la source.
+
+**Ajouts de la v15** (relecture de la v14), même tête `b1806751` :
+
+Au dépôt [V], relus par `sed -n` et `grep -n` :
+- le point lui-même écoute **la boucle locale par défaut**, et **toute autre adresse exige un certificat et sa clé** :
+  `src/core/contracts/api/hosting.ts:32` (« Adresse d'écoute : boucle locale par défaut ; toute autre adresse exige un
+  certificat et sa clé (HTTPS, K) ») ; `src/backend/modules/hosting/service.ts:348-351` (`p.host ?? '127.0.0.1'` ; « Hors
+  de ce poste, le point exige un certificat et sa clé (HTTPS) ») ; un point qui sert une équipe de plusieurs postes est
+  donc déjà à l'écoute du réseau en HTTPS ;
+- **épinglage du certificat du point** : livré pour le **transport du poste** (Node) : `sync/service.ts:668-688`
+  (`configure`, empreinte gardée par origine) et `:334` (empreinte du certificat comparée à la connexion) ; registre
+  l. 260 (`UC42.epinglage-point`, « API intégrée au moment C MC35 », écrans en MC36 et MC38). La question O-3 citée par
+  `O-hebergement.md:95-96` est donc close pour le transport. **Rien** ne vérifie un certificat pour une **fenêtre**
+  Electron : `git grep -n "setCertificateVerifyProc\|certificate-error" HEAD -- src` ne rend rien [V] ;
+- installateur Windows **par utilisateur** : `electron-builder.yml:94` (`perMachine: false`) ; produit sans appel réseau
+  d'office : `electron-builder.yml:74-76` (« Aucune publication ni fichier de mise à jour (latest.yml) : pas de mise à
+  jour automatique (aucune dépendance à un serveur) » ; `publish: null`) ;
+- fenêtres : `src/main/main.ts` (seul `new BrowserWindow` de l'application avec `print-host.ts` et
+  `extension-host/host.ts`) ; aucune fenêtre d'éditeur tiers.
+
+Produits tiers, consultés le 2026-10-19 :
+
+| Fait | Niveau | Source |
+|---|---|---|
+| ONLYOFFICE : « **Document editor** - the user interface for viewing and editing documents […] ; it communicates with the **document editing service** » ; le script de l'API se charge depuis le serveur : `<script … src="https://documentserver/web-apps/apps/api/documents/api.js">`, « Where `documentserver` is the name of the server with ONLYOFFICE Docs installed » ; le constructeur « replaces that element with an `<iframe>` that loads the editor from the ONLYOFFICE Docs server » | [V] | [how-it-works.md](https://raw.githubusercontent.com/ONLYOFFICE/api.onlyoffice.com/master/site/docs/docs-api/get-started/how-it-works/how-it-works.md) (l. 16) ; [doceditor.md](https://raw.githubusercontent.com/ONLYOFFICE/api.onlyoffice.com/master/site/docs/docs-api/usage-api/doceditor.md) (l. 14, 17, 40, 49), lus par `curl` le 2026-10-19 |
+| Collabora Online : le processus parent de `coolwsd` est « the one keeping open the Websocket connections to the clients » ; session par document « /cool/ws » ; « if SSL is enabled in either Online or the integration, both must have SSL enabled » | [V] | [wsd/protocol.txt](https://raw.githubusercontent.com/CollaboraOnline/online.mirror/main/wsd/protocol.txt) (l. 1382-1383, 1971) ; [README.md du miroir](https://raw.githubusercontent.com/CollaboraOnline/online.mirror/main/README.md) (l. 75-77), lus par `curl` le 2026-10-19 |
+| Collabora derrière un mandataire inverse : port 9980 par défaut ; chemin WebSocket `/cool/<id>/ws` à relayer comme WebSocket ; `ssl.enable false` et `ssl.termination true` pour terminer TLS au mandataire ; `server_name` ; hôtes WOPI autorisés (`storage.wopi.host`) | [S] | recherche « Collabora Online iframe WOPI host browser connects websocket coolwsd reverse proxy » : [Proxy settings](https://sdk.collaboraonline.com/docs/installation/Proxy_settings.html) (WebFetch : ENOTFOUND), [forum Collabora](https://forum.collaboraonline.com/t/unable-to-load-document-in-collabora-after-setting-up-the-reverse-proxy/1218) |
+| ONLYOFFICE Docs pour Windows : l'installateur vérifie les prérequis manquants, **les télécharge et les installe** avant le serveur (Redis 5.0.9 en MSI, PostgreSQL) ; la base et l'utilisateur PostgreSQL sont créés à la main | [S] (diff ancien d'une page d'aide, guide tiers) | recherche « ONLYOFFICE Docs Community Windows installer dependencies downloaded during installation… » : [commit du centre d'aide](https://git.onlyoffice.com/IlyaSobolev/helpcenter/commit/b67740e9862d8d9fff9bb3eb7e9e9746c230a0da), [it-connect.fr](https://www.it-connect.fr/installer-onlyoffice-docs-sur-windows-server-2022-et-lintegrer-a-nextcloud/) |
+| SharePoint Server sur site (Subscription Edition et 2019 cités) : coédition dans Word, PowerPoint, OneNote et Visio, « the default state for documents stored in SharePoint Server », sans réglage du serveur | [S] | recherches « SharePoint Server co-authoring Word desktop on-premises… » : [co-authoring overview](https://learn.microsoft.com/en-us/sharepoint/governance/co-authoring-overview) (WebFetch : ENOTFOUND), [TechNet ff718249](https://technet.microsoft.com/ff718249(office.15)) ; selon le relecteur de la v14, coédition « de base et non caractère par caractère » [S du relecteur] |
+| Tailles affichées par Docker Hub (899,7 Mo, 468 Mo) : tailles d'**images**, à ne pas comparer telles quelles à la limite d'environ 2 Go de NSIS | [H] (relecture de la v14) | à mesurer par T12b sur les fichiers réellement livrés |
+
+**Ajouts de la v16** (relecture de la v15), tête `52339cf8` :
+
+Au dépôt [V], relus par `sed -n`, `grep -n` et `git diff` :
+- `git diff --stat b1806751 52339cf8` : cinq commits ; `src/` ne change que par `cf-CF0` (`5b6cd1a6`) et `cf-E1b`
+  (`43d0b2ad`), intégrées (`c48c2955`) : fichiers de `connectors/**`, `core/connectors/**`, `contracts/api/connectors.ts`,
+  écrans des connecteurs et des fournisseurs, une entrée de `tests/unit/migrations-frozen.test.ts` ; **aucun fichier cité
+  par T12b ni par T1c n'a changé**, hors cette entrée (lue par T1c à son intégration). `12395101` (registre : moment A
+  d'`ap-T0`) ; `52339cf8` (fiche `uc08-visibilite` v16 approuvée, cinquième vague, questions Q-RO-SH et Q-DES-DOC).
+  `docs/DECISIONS.md` inchangé (Q-SD-17 toujours à la l. 177) ;
+- **règle de licence du dépôt** : `docs/DEPENDENCIES.md:166-167` (« Licence du code **et** des données/modèles distribués ;
+  permissive tant que le modèle de licence du produit n'est pas arbitré (point A3). Copyleft fort (GPL/AGPL) exclu des
+  composants distribués sans décision explicite ») ; `:169-170` (règle 4 : revue consignée et liste `SHIPPED`) ; `:182`
+  (ligne « Éditeur Office intégré (UC-26) », revue par Q-SD-17) ;
+- **précédent** : `docs/DECISIONS.md:79`, **R-FONC002-ONE** (« exception A3 exclusivement pour le lecteur ONE audité
+  onenote_parser et onenote_parser_macros 2.0.0 […], MPL-2.0. Provenance, graphe, notices et accès aux sources couvertes
+  correspondantes obligatoires ; redistribution dans un Larger Work propriétaire à examiner sous MPL3.3 sans extension
+  globale aux composants MPL ») ;
+- **contrôles de construction** : `scripts/licences-lib.mjs:6` (`PERMISSIVE` : MIT, Apache-2.0, BSD… ; ni AGPL ni MPL),
+  `:13` (`SHIPPED`, paquets npm distribués), `:17-22` (`ONE_MPL_EXCEPTION`, version, révision, archive et empreintes du
+  seul lecteur ONE) ; `scripts/bundle-net.mjs:26-27` (« paquet regroupé hors des composants distribués », « paquet
+  regroupé sans licence permissive ») ; `scripts/check-licenses.mjs:1-4` (« Échoue si un composant embarqué […] n'a pas
+  une licence permissive connue ») ; `scripts/check-package.mjs:1-16` (inspection du paquet : `app.asar`, fichiers d'essai,
+  `resources/engine`) et `:139-158` (dossiers nommés `odb`, `engine`, `access`, fusibles) ; aucun de ces contrôles n'a de
+  liste fermée des dossiers de `resources/` : un serveur copié par `extraResources` n'y serait **ni refusé ni inventorié**
+  (nuance au mineur 5 de la relecture de la v15, qui écrivait « refuseraient ») ; il faut les étendre (COORD) ;
+- **diffusion en morceaux** : `scripts/split-installer.mjs:1-2` (« Découpe l'installateur Windows en morceaux de moins de 30
+  Mo (limite de transfert de fichiers vers l'utilisateur) ») et `:10` (`PART_SIZE = 28 * 1024 * 1024`) ;
+- **mises à jour** : `docs/DECISIONS.md:65` (H-05 : « Installateur NSIS par utilisateur, non signé, sans mise à jour
+  automatique », R-05, ADR-0009) ; `docs/ARCHITECTURE_DECISIONS.md:99-103` (ADR-0009, « Proposée » : « installation dans
+  le profil utilisateur sans droits administrateur ; pas de signature de code ni de mise à jour automatique ») ;
+  `docs/juridique/POINTS_A_VALIDER_LICENCE.md:54` (rangée n° 12, « Mises à jour et sécurité », règlement (UE) 2024/2847) ;
+- registre à `52339cf8` : seconde vague close (l. 494 : `cf-CF0` et `cf-E1b` « approuvées, finies […] et intégrées ») ;
+  troisième vague en finitions (l. 503-520) ; cinquième vague `uc08-T8b` et `uc08-RO-1` lancées le 2026-10-20 (l. 522-532) ;
+  quatrième vague `ap-T0` lancée (l. 534-552 ; « `sd-T1c`, `uc08-ACC-1b` et `uc08-E2-b` attendent `ap-T0` », l. 540) ;
+  demandes O-4 et O-10 « transmises : à reprendre à la prochaine révision de ces fiches » (l. 540-541) ;
+- fiche `uc08-visibilite` v16 (approuvée) : ordre de `catalog.ts` « `ap-T0` → RJ si `sd-T1c` n'est pas lancée (elle
+  attend aussi `sd-T3a`), sinon `sd-T1c` → RJ ; puis ACC-1b » (l. 1083-1085) ; l'essai de cohérence de RO-1 ne vise que les
+  règles « de nature `write` ou `admin`, de statut autre que `always` » (l. 1028-1029) : les quatre méthodes de T1c, `always`,
+  en sont hors (`partialWritePreview` rend `null`) ;
+- fiche `assistants-projet-admin` v8, O-4 (l. 1237-1242) : (e) « la fiche `assistants` n'emploie jamais
+  `recoverableStation` » (aussi §0 point 1, l. 52-56, et AC-11, l. 237-241) ; (f) inscrire à l'inventaire de T0n
+  `askPropose` en `exception` et `publish.ts` en `handled` s'il a son propre relevé.
+
+Produits tiers, lus le 2026-10-20 à la source (fichiers bruts de `raw.githubusercontent.com` lus par `curl` ; révision de
+la branche lue par `git ls-remote`) :
+
+| Fait | Niveau | Source |
+|---|---|---|
+| WSL 2 en mode NAT (par défaut) : un service de Linux se joint depuis Windows par `localhost` (l. 60-62) ; pour joindre Windows depuis Linux, « you need to use the IP address of your host machine » (l. 64-66 ; l. 53 : requis « with the default NAT network mode ») ; « WSL 2 has a virtualized ethernet adapter with its own unique IP address » et l'accès depuis le réseau passe par `netsh interface portproxy` (l. 86-95) ; mode « mirrored » : « On machines running Windows 11 22H2 and higher », boucle locale `127.0.0.1` dans les deux sens et accès direct du réseau (l. 54, 123-133) ; pare-feu Hyper-V : commandes « in PowerShell window with admin privileges » (l. 136-139), actif par défaut « On machines running Windows 11 22H2 and higher, with WSL 2.0.9 and higher » (l. 158-160) | [V] | [MicrosoftDocs/WSL `WSL/networking.md`](https://raw.githubusercontent.com/MicrosoftDocs/WSL/main/WSL/networking.md) (source de `learn.microsoft.com/windows/wsl/networking`, injoignable : ENOTFOUND) |
+| WSL : « You must be running Windows 10 version 2004 and higher (Build 19041 and higher) or Windows 11 » ; « Open PowerShell in **administrator** mode […] enter the wsl --install command, then restart your machine » ; installation manuelle : activer le composant « Virtual Machine Platform », « Your machine will require virtualization capabilities », PowerShell « as Administrator » | [V] | [`WSL/install.md`](https://raw.githubusercontent.com/MicrosoftDocs/WSL/main/WSL/install.md) l. 16, 20 ; [`WSL/install-manual.md`](https://raw.githubusercontent.com/MicrosoftDocs/WSL/main/WSL/install-manual.md) l. 44-46 |
+| Installateur Windows d'ONLYOFFICE Docs (Inno Setup) : `PrivilegesRequired=admin` (l. 164) ; `MinVersion=6.1sp1` (l. 168) ; `ArchitecturesAllowed=x64` (l. 143) ; services Windows par WinSW (`DocService.xml`, l. 84, 325) sous `NT Authority\LocalService` (l. 70) ; clés sous `HKLM` (l. 356-363) ; « JWT is enabled by default. A random secret is generated automatically » (l. 214) ; prérequis à télécharger cochés dans l'assistant (« Download prerequisites », l. 229 ; l. 1493-1519) | [V] | [ONLYOFFICE/document-server-package `exe/common.iss`](https://raw.githubusercontent.com/ONLYOFFICE/document-server-package/master/exe/common.iss), branche `master` à `ff85db83` |
+| Prérequis téléchargés par cet installateur : Erlang OTP 27.3.4.16 (`github.com/erlang/otp`, l. 145), RabbitMQ 4.3.5 (l. 178), PostgreSQL 18.6 (`get.enterprisedb.com`, l. 211), Redis 7.4.0 (l. 245), Python, win-acme, OpenSSL (l. 287-353) | [V] | [`exe/products.iss`](https://raw.githubusercontent.com/ONLYOFFICE/document-server-package/master/exe/products.iss), même révision |
+| ONLYOFFICE Docs, requêtes sortantes du serveur : `externalRequest.directIfIn` `{ "allowList": [], "jwtToken": true }` (l. 308-311), `action.blockPrivateIP: true` (l. 313-315), `request-filtering-agent` `allowPrivateIPAddress: false`, `allowMetaIPAddress: false` (l. 472-474) ; `isAllowDirectRequest` : une adresse portée par le jeton JWT est demandée directement (l. 332-347) ; sinon, adresses privées filtrées (l. 375-398) | [V] | [ONLYOFFICE/server `Common/config/default.json`](https://raw.githubusercontent.com/ONLYOFFICE/server/master/Common/config/default.json) et [`Common/sources/utils.js`](https://raw.githubusercontent.com/ONLYOFFICE/server/master/Common/sources/utils.js), `master` à `f037d2c4` (relecteur de la v15 : l. 472-474 et 332-347, confirmées) |
+| Collabora : le dossier Windows du dépôt est « the Collabora Office Windows desktop app (`windows/`) » (l. 4), construit sans WSL (l. 9-10) ; la construction du serveur Online passe par `./autogen.sh --with-distro=CPLinux-LOKit-Dev` (README l. 117) | [V] (aucune cible serveur Windows dans ces fichiers ; absence d'un serveur natif pour Windows : [S], inchangé) | [online.mirror `windows/coda/README.md`](https://raw.githubusercontent.com/CollaboraOnline/online.mirror/main/windows/coda/README.md), [`README.md`](https://raw.githubusercontent.com/CollaboraOnline/online.mirror/main/README.md), `main` à `bd9e87ee` |
+| Docker Desktop : « free for small businesses (fewer than 250 employees AND less than $10 million in annual revenue), personal use, education, and non-commercial open source projects » ; « Paid subscriptions are also required for government entities » (l. 3-5) ; sous Windows : installation par utilisateur sans droits d'administrateur (l. 35-41), mais fond WSL 2 à activer (l. 65-66), Windows 10 ou 11 **Enterprise, Pro, or Education** (l. 62-63), « 8GB system RAM » (l. 70), virtualisation dans le BIOS (l. 71) | [V] (passe de [S] à [V]) | [docker/docs `content/includes/desktop-license-update.md`](https://raw.githubusercontent.com/docker/docs/main/content/includes/desktop-license-update.md) et [`content/manuals/desktop/setup/install/windows-install.md`](https://raw.githubusercontent.com/docker/docs/main/content/manuals/desktop/setup/install/windows-install.md), `main` à `7efe9009` (`docs.docker.com` : ENOTFOUND) |
+| Podman Desktop et Rancher Desktop : licence Apache 2.0 ; Rancher Desktop « runs on Windows, macOS and Linux » | [V] (licence) ; dépendance à WSL 2 sous Windows : [H] | [podman-desktop `LICENSE`](https://raw.githubusercontent.com/podman-desktop/podman-desktop/main/LICENSE), [rancher-desktop `LICENSE`](https://raw.githubusercontent.com/rancher-sandbox/rancher-desktop/main/LICENSE), [`README.md`](https://raw.githubusercontent.com/rancher-sandbox/rancher-desktop/main/README.md) l. 6 |
+| ONLYOFFICE Docs Community pour Windows : « 64-bit Windows Server 2016 or higher » ; aucune source ne cite Windows 10 ou 11 | [S] (inchangé ; recherche du 2026-10-20) | [docs-community-sys-reqs-windows](https://helpcenter.onlyoffice.com/installation/docs-community-sys-reqs-windows.aspx) (WebFetch : ENOTFOUND le 2026-10-20) |
+
+Conséquence relevée [H, à établir par T12b] : sur un **point courant**, aucun des deux serveurs ne paraît tourner sans
+condition : ONLYOFFICE demande les droits d'administrateur (et sa documentation vise Windows Server) ; Collabora demande un
+Linux, donc WSL 2 ou un conteneur, dont l'activation demande un administrateur et la virtualisation. Le cas (ii) du §4.4
+est donc **probable pour les deux serveurs** ; il n'est pas établi tant que T12b n'a pas conclu.
+
 ### 1.4 Branches et arbres non intégrés (procédure P-8)
 
 - `git branch -a --no-merged HEAD`, relancé à la tête `fcb702ee` (v13) : les mêmes 24 branches qu'à `4a291a08` (limite : pas
@@ -524,7 +797,34 @@ Tête `fcb702ee` (première lecture à `337d1507`, registre alors non commité, 
   **intégrées depuis** (`f0a70fff`, `989041f2`, `da565878`) ; `/dev/shm/cfC-rev-15254` et `/dev/shm/vg-head` sont des
   arbres détachés de relecture [V, `git worktree list`, `git status --short`]. Aucun ne touche `src/`. `cf-CF0` et
   `cf-E1b` sont en construction dans `.claude/worktrees/wf_36d785df-315-1` et `-315-2` (fichiers à l'en-tête), relus par
-  l'arbre détaché `/dev/shm/rel-cf-E1b/tree`.
+  l'arbre détaché `/dev/shm/rel-cf-E1b/tree` (état de la v13).
+- **Arbres à la tête `b1806751` (v14)** [V, `git worktree list`, `git status --short`] : `cf-CF0` et `cf-E1b` dans
+  `.claude/worktrees/wf_9585b7fa-da6-1` et `-2` (en finitions ; le premier modifie aussi
+  `docs/conception/propositions-2026-10-17/connecteurs-familles.md`) ; `sd-T3a`, `uc08-E2`, `uc08-ACC-1a`, `sd-T2c`
+  dans `wf_e1fdde96-548-1` à `-548-4` ; arbres détachés de relecture `/dev/shm/rel-sd-T2c-wt` et
+  `/dev/shm/rel-sd-T3a-tree` (à `cdd64cdc`). Aucun ne touche un fichier de coédition, `docs/juridique/` ni
+  `docs/conception/COEDITION_*`.
+- **Arbres à la tête `52339cf8` (v16)** [V, `git worktree list`, `git status --short` de chaque arbre, 2026-10-20] :
+  - `.claude/worktrees/wf_7a5f0ca1-042-1` (à `12395101`, **`ap-T0`**, quatrième vague) : `contracts/api/providers.ts`,
+    `core/providers/{ask,consent,index}.ts`, `providers/{migrations,index,service,ask-service}.ts`, `providers/contexts/**`,
+    **`src/core/access/catalog.ts`**, **`tests/unit/migrations-frozen.test.ts`**, `access-precisions-m.test.ts`, essais
+    nouveaux ; arbres détachés de relecture `/dev/shm/rel-ap-T0-def` et `/dev/shm/rel-ap-T0-wt`, mêmes fichiers ;
+  - `wf_51026898-fa3-1` (à `b1806751`, **`sd-T3a`**, finitions) : `access/service.ts`, `sync/{contents,service}.ts`,
+    `sync-server/authority.ts`, `sync-depot-ecrivain-limite.test.ts` ; `-2` (`uc08-E2`) : `core/{handlers,proposals}.ts`,
+    deux essais ; `-3` (`uc08-ACC-1a`) : `core/access/designation.ts`, un essai ; `-4` et `-9` (**`sd-T2c`**) :
+    `documents/{index,one,service}.ts`, `core/formats/pieces.ts`, `docs/formats/MATRICE.md`,
+    `docs/guide/08-documents-modeles.md`, deux essais ;
+  - `wf_0289c9cf-814-2` (à `52339cf8`, verrouillé) : aucun fichier modifié à la lecture ; cinquième vague (`uc08-T8b` :
+    `docs/guide/etats.md`, `docs/guide/03-methodes-studio.md`, `tests/unit/guide-limites-uc08.test.ts` ; `uc08-RO-1` :
+    `src/core/access/partial-write.ts`, `tests/unit/acces-lecture-seule-regle.test.ts` ; registre l. 522-532) ;
+  - `wf_9585b7fa-da6-1`, `-2` (à `b1806751`) : fichiers de `cf-CF0` et `cf-E1b`, **intégrées** depuis (`c48c2955`,
+    registre l. 494) ; `wf_e1fdde96-548-1` à `-4` (à `cdd64cdc`) : état antérieur des tranches de la troisième vague ;
+    `/dev/shm/rel-sd-T2c-wt`, `/dev/shm/rel-sd-T3a-tree` ne figurent plus à `git worktree list` ;
+  - **aucun** ne touche `docs/juridique/` ni `docs/conception/COEDITION_*` ; `git branch -a --no-merged HEAD` : 24 branches,
+    aucune ne touche ces chemins ni n'ajoute `coedit`, `wopi` ou `onlyoffice` (`git diff --name-only HEAD...<branche>`) ;
+    `git grep -i "coedit\|wopi\|onlyoffice" HEAD -- src` : rien ;
+  - fichiers de T1c tenus par un arbre en cours : `catalog.ts` et `migrations-frozen.test.ts` (`ap-T0`), `sync/service.ts`
+    (`sd-T3a`) ; d'où l'ordre du §3.3.
 - **Lecture unique de la procédure P-8 retenue par la fiche** (mineur 5 de la relecture de la v10). Textes [V] :
   - légende du registre (l. 47-48) : un chevauchement « `accepté` (partage légitime ou dette consignée : **ne bloque
     pas**, toute extension est un nouveau constat) » ;
@@ -544,7 +844,9 @@ Tête `fcb702ee` (première lecture à `337d1507`, registre alors non commité, 
      tranches prêtes ; son responsable historique reste cité ;
   3. un « chantier en cours » est un chantier lancé par la coordination depuis la reprise et non intégré. À la tête
      `fcb702ee` (registre `583f3d9c`) : **`cf-CF0` et `cf-E1b`** (fiche `connecteurs-familles`),
-     dont les fichiers comptent dans la disjonction ; aucun de cette fiche ; `sd-T12`, `uc08-T8` et `cf-C` sont intégrés ;
+     dont les fichiers comptent dans la disjonction ; aucun de cette fiche ; `sd-T12`, `uc08-T8` et `cf-C` sont intégrés.
+     **À la tête `52339cf8` (v16)** : `ap-T0`, `sd-T2c`, `sd-T3a`, `uc08-E2`, `uc08-ACC-1a`, `uc08-T8b`, `uc08-RO-1` ;
+     `cf-CF0` et `cf-E1b` sont intégrées ;
   4. toute tranche, prête ou non, n'est lancée qu'après le moment A de la procédure : la coordination inscrit ses
      fichiers au registre. Ce n'est pas une décision ouverte ; c'est la même règle que la mention « prête dès le moment A
      fait » de la fiche `uc08-visibilite` v11 (C-3) ;
@@ -585,10 +887,13 @@ Tête `fcb702ee` (première lecture à `337d1507`, registre alors non commité, 
 | T1b (intégré, `90850a5c`) | `sync/realign.ts`, `sync/station.ts`, essais | Retire les contenus du travail non envoyé : **corrigé par T1c** (D-SD-9 A). T2, T3 et T4 attendent T1c |
 | `fuites-preparation-divergences`, `fuites-message-fournisseur`, CS-1 | intégrés | Plus de blocage sur `documents/service.ts` ni sur `sync/service.ts` du fait de CS-1 |
 | `fuites-historique-listes` (intégré, `e7c7ed4d`) | `access/service.ts` | Plus de blocage de T3a, T4 ni T5 sur ce fichier |
-| `sd-T12`, `uc08-T8`, `cf-C` (intégrés : `f0a70fff`, `989041f2`, `da565878`) | `docs/conception/COEDITION_LICENCES.md` ; `docs/guide/etats.md`, `docs/guide/03-methodes-studio.md`, `tests/unit/guide-limites-uc08.test.ts` ; `docs/conception/CONNECTEURS_PRIORITES.md` | T12 intégrée : T13 attend les vérifications du §6 de sa note ; question Q-SD-17 préparée (§4.4). Aucun de ces fichiers n'est touché par T1c, T2c ou T3a |
-| `cf-CF0`, `cf-E1b` (**en cours**, registre `583f3d9c`, l. 470-486 ; arbres `wf_36d785df-315-1`, `-2`) | CF0 : `contracts/api/connectors.ts`, `connectors/{usable,service,migrations}.ts`, `core/connectors/catalog*`, écrans des connecteurs, `ProvidersPage.tsx`, essais, entrée de `migrations-frozen.test.ts` ; CF-E1b : `connectors/access.ts`, `connectors/index.ts`, deux essais | Aucun fichier commun avec T2c, T3a, T1c, sauf l'entrée de `migrations-frozen.test.ts` (CF0 et T1c : une intégration à la fois) ; couplage d'essais T1c / CF-E1b écrit au registre (« la seconde intégrée rejoue les essais de réalignement de l'autre ») ; CF0 n'ajoute aucune méthode (fiche `connecteurs` l. 1655), donc rien à classer dans `recovery-fields.ts` |
+| `sd-T12`, `uc08-T8`, `cf-C` (intégrés : `f0a70fff`, `989041f2`, `da565878`) | `docs/conception/COEDITION_LICENCES.md` ; `docs/guide/etats.md`, `docs/guide/03-methodes-studio.md`, `tests/unit/guide-limites-uc08.test.ts` ; `docs/conception/CONNECTEURS_PRIORITES.md` | T12 intégrée ; Q-SD-17 tranchée le 19 au soir (§4.2 bis) : T12b complète son évaluation dans une note nouvelle, sans toucher la note T12 ; T13 et T13s attendent l'avis juridique (T13m par T13). Aucun de ces fichiers n'est touché par T12b ni par T1c |
+| `sd-T2c`, `sd-T3a`, `uc08-E2`, `uc08-ACC-1a` (**en finitions**, troisième vague, registre l. 503-520 ; arbres `wf_51026898-fa3-4` et `-9`, `-1`, `-2`, `-3`, à `b1806751` ; état antérieur dans `wf_e1fdde96-548-*`) | T2c : `documents/{index,one,service}.ts`, deux essais (finitions : aussi `core/formats/pieces.ts`, `docs/formats/MATRICE.md`, `docs/guide/08-documents-modeles.md`) ; T3a : `access/service.ts`, `sync-server/authority.ts`, `sync/{contents,service}.ts`, `sync-depot-ecrivain-limite.test.ts` (et, si `filesDenied` est requis, `meetings-attachments.test.ts`, `sync-fichiers-geres.test.ts`) ; E2 : `modules/core/{handlers,proposals}.ts`, deux essais ; ACC-1a : `core/access/designation.ts`, un essai | T1c attend l'intégration de T3a (`sync/service.ts`) ; T12b ne touche aucun de ces fichiers ; T2 attend T2c (`documents/service.ts`) ; T0n attend E2 (`modules/core/proposals.ts`) |
+| `cf-CF0`, `cf-E1b` (**intégrées** depuis la v15 : `5b6cd1a6`, `43d0b2ad`, `c48c2955` ; registre l. 494) | CF0 : `contracts/api/connectors.ts`, `connectors/{usable,service,migrations}.ts`, `core/connectors/catalog*`, écrans des connecteurs, `ProvidersPage.tsx`, essais, entrée de `migrations-frozen.test.ts` ; CF-E1b : `connectors/access.ts`, `connectors/index.ts`, deux essais | Plus d'ordre sur `migrations-frozen.test.ts` avec CF0 (intégrée) ; couplage d'essais T1c / CF-E1b écrit au registre (« la seconde intégrée rejoue les essais de réalignement de l'autre ») : T1c, seconde, rejoue `connectors-acces-realignement.test.ts` ; CF0 n'ajoute aucune méthode (fiche `connecteurs` l. 1655), donc rien à classer dans `recovery-fields.ts` |
+| `ap-T0` (**en construction**, quatrième vague, registre l. 534-552 ; arbre `wf_7a5f0ca1-042-1`, à `12395101`) | `contracts/api/providers.ts`, `core/providers/**`, `providers/**`, `catalog.ts` (trois lignes du bloc providers), une entrée de `migrations-frozen.test.ts`, `access-precisions-m.test.ts`, essais | Fichiers communs avec T1c : `catalog.ts` et l'entrée de `migrations-frozen.test.ts` ; **T1c après `ap-T0`** (registre l. 540 : « `sd-T1c` […] attendent `ap-T0` ») |
+| `uc08-T8b`, `uc08-RO-1` (**en construction**, cinquième vague, registre l. 522-532 ; arbre `wf_0289c9cf-814-2`) | T8b : `docs/guide/etats.md`, `docs/guide/03-methodes-studio.md`, `tests/unit/guide-limites-uc08.test.ts` ; RO-1 : `src/core/access/partial-write.ts`, `tests/unit/acces-lecture-seule-regle.test.ts` (nouveaux) | Aucun fichier commun avec T12b ni T1c ; l'essai de cohérence de RO-1 ne vise que les règles `write` et `admin` de statut autre que `always` (fiche `uc08-visibilite` l. 1028-1029) : les quatre méthodes `always` de T1c en sont hors |
 | `uc08-T0`, `uc08-T1e`, `cf-E1a`, `cf-E0` (intégrés) | écrans des projets et des connecteurs, `sync/copies.ts`, `connectors/{service,spreadsheet,policy}.ts`, `contracts/api/connectors.ts` | Aucun fichier d'une tranche prête de cette fiche (§3.3) ; T1c ne touche pas `sync/copies.ts` |
-| `uc08-visibilite` (v13, en relecture, hors dépôt), `connecteurs-familles` v12 et `assistants-projet-admin` v8 (approuvées, `337d1507`) | `access/**`, `meetings/**`, `connectors/**`, `providers/**`, écrans | T0m (réunions), T5 (lecteurs partiels, accès des personnes désignées), T1d (D-AP-1, D-AP-2) et T13 (famille de connecteurs) se coordonnent avec elles (P-8). **D-UC08-3 (boutons absents) est une tranche de `uc08-visibilite`** : cette fiche n'ajoute aucun contenu pour elle (CTRL-5) ; `DocumentView.tsx` et `TemplateView.tsx` sont des fichiers communs, ordre à fixer en P-8. Tranches prêtes ou en file qui touchent un fichier de T1c ou de T3a : `ap-T0` (`catalog.ts`, avec T1c), FRR d'`uc08` (`access/service.ts`, après T3a), ACC-1b d'`uc08` (`catalog.ts`, après T1c et `ap-T0`) ; ordre au §3.3. **Règle écrite pour `uc08`** : la tranche qui ouvre une écriture hors des rôles (D-UC08-ACC, mode « lecture et modification ») l'ajoute à `accountWritesInProject` (§2.10) |
+| `uc08-visibilite` v16 (approuvée, `52339cf8`), `connecteurs-familles` v12 et `assistants-projet-admin` v8 (approuvées, `337d1507`) | `access/**`, `meetings/**`, `connectors/**`, `providers/**`, écrans | T0m (réunions), T5 (lecteurs partiels, accès des personnes désignées), T1d (D-AP-1, D-AP-2) et T13 (famille de connecteurs) se coordonnent avec elles (P-8). **D-UC08-3 (boutons absents) est une tranche de `uc08-visibilite`** : cette fiche n'ajoute aucun contenu pour elle (CTRL-5) ; `DocumentView.tsx` et `TemplateView.tsx` sont des fichiers communs, ordre à fixer en P-8. Tranches en cours ou en file qui touchent un fichier de T1c ou de T3a : `ap-T0` (`catalog.ts`, en construction : T1c après), FRR d'`uc08` (`access/service.ts`, après T3a), RJ d'`uc08` (`catalog.ts`, après `ap-T0`, avant ou après T1c selon l'ordre de lancement), ACC-1b d'`uc08` (`catalog.ts`, après T1c, `ap-T0` et RJ) ; ordre au §3.3. **Règle écrite pour `uc08`** : la tranche qui ouvre une écriture hors des rôles (D-UC08-ACC, mode « lecture et modification ») l'ajoute à `accountWritesInProject` (§2.10) |
 | `TECH.integrite-audit` (DATA, « en développement », 2026-10-12) | `workspace/session.ts`, `core/items.ts` (registre l. 294) | Suspendue par la reprise du 2026-10-14 (§1.4) : aucun blocage ; responsable historique cité |
 | CH-79 à CH-87 (« actif » jusqu'au 2026-10-19 ; « intégré » depuis le registre `583f3d9c`) | `documents/converter.ts` (CH-79), `sync/**`, `dispatcher.ts`, `session.ts`, `call-context.ts` (CH-80), `core/contracts/api/**` (CH-81), `sync-server/**` (CH-82), `types.ts`, `backend-app.ts`, `capture.ts`, `catalog.ts` (CH-87) | Aucun blocage, dans les deux états du registre (§1.4) |
 | `connecteurs` (CF-E0, CF-E1a, CF-E1b, CF8) | `connectors/**` (chantier M) | Les écritures de connecteurs seront captées par CF8 (D-CF-6 B) : CF8 passe les appels `pending-capture` de l'inventaire de T0n à `handled` (§2.2) |
@@ -616,7 +921,9 @@ Tête `fcb702ee` (première lecture à `337d1507`, registre alors non commité, 
     gardée par « prendre acte » que le réalignement remplacerait (T1c, T0r, T3c).
 15. **Aucune limite de taille d'un document en usage individuel ; en équipe, tous les fichiers passent** (D-SD-5 : T2b
     intégrée, T3d) ; **un `.one` de plus de 16 Mio accepté sans texte extrait** (D-SD-14 A : T2c).
-16. **Présence en direct et coédition au choix de l'administrateur** (D-SD-7 : T11, T12, T13).
+16. **Présence en direct et coédition au choix de l'administrateur** (D-SD-7 : T11, T12) ; **serveur de coédition libre
+    fourni avec l'installateur, au choix de l'administrateur entre ONLYOFFICE et Collabora, et connecteur vers un serveur
+    existant** (Q-SD-17 : T12b, T13, T13s, T13m), sous réserve de l'avis juridique.
 17. **Contrôles de l'état et refus à tous les appelants de `assertWritable` et à tous les contrôles du statut d'un
     projet** (R-ECR-7 exhaustive, 48 relevés : T0n, T0m, T3, T8, et M pour `connectors` à la capture de ses écritures).
 18. **Convergence de la ligne `projects`** (huit écritures avec `rev + 1`, aucune forme aujourd'hui) et des défauts A2,
@@ -2010,7 +2317,10 @@ texte proposé. Ils ne comptent pas dans la disjonction des tranches prêtes.
 | `core/sync/protocol.ts`, `sync-server/authority.ts`, `core/contracts/api/sync.ts` | K | Présence : `POST /v1/presence`, lecture pour les documents lus par le compte ; capacité `presence-v1` ; éphémère | T11 | oui (capacité annoncée) |
 | `src/core/contracts/api/sync.ts`, `renderer/features/sync/` | K | `sync.recoveryList`, `sync.recoveryOpen`, `sync.recoveryExport`, `sync.recoveryErase` (entrées du compte choisi seulement) ; écran « Travail non retenu par l'équipe » (regroupement par méthode, projet et jour) ; bilan de réalignement (`recovered`) ; valeur `realigned` de `resolution` (`sync/service.ts:4149`) ; `outcome` d'une entrée | T1c | oui |
 | `src/core/contracts/api/documents.ts`, `core/access/catalog.ts` | FORMATS, K | T3d : `documents.resendOversize` ; T11 : `documents.setTeamOptions` (administration), `documents.presence`, `DocumentDetail.editingBy` ; T4p : `TemplateDetail.mode`, `mode?` des méthodes de création de modèle, `documents.markStationOnly` (interne, déclarée non captée), `documents.assignInitialTemplateModes` (locale, passage en équipe) ; T3 : `documents.writeArchived` (captée, désignée par `setArchived`) ; T13 : `documents.openCoedit` | T3, T3d, T11, T4p, T13 | oui |
-| contrat de coédition (`CoeditProvider`) | COORD, famille connecteurs | Ouvrir une session de coédition pour une version, rendre le fichier enregistré ; déclaré par le connecteur, configuré par l'administrateur | T13 | oui |
+| contrat de coédition (`CoeditProvider`) | COORD, famille connecteurs | Ouvrir une session de coédition pour une version, rendre le fichier enregistré, fermer ; deux adaptateurs livrés avec l'application (`onlyoffice-docs`, `collabora-wopi`), un troisième après T13m ; déclaré par le connecteur, configuré par l'administrateur (adresse du serveur sur le poste, **aucun secret** ; secret JWT au point seulement), jamais utilisé avant un essai de connexion réussi et tracé (état « conçu » repris de D-CF-11 par proposition [P], §2.14) | T13 (T13m pour Microsoft 365) | oui |
+| `core/sync/protocol.ts`, `sync-server/**` (routes nouvelles) | K | Hôte de coédition au point (§3.1 T13) : session de coédition liée à une version et à un compte, jeton de session court, configuration d'éditeur signée au point (secret JWT au point seulement), lecture du fichier de base et réception du fichier enregistré (rappel d'ONLYOFFICE, téléchargé seulement depuis l'origine du serveur configuré, ou `PutFile` de WOPI), contenu reçu tenu par la session jusqu'à son enregistrement comme version ; capacité `coedit-v1` ; **relais** HTTP et WebSocket vers le serveur fourni (T13s, voie (a)) | T13, T13s | oui (capacité annoncée) |
+| `modules/hosting/**`, `HostingPage.tsx`, `electron-builder.yml` | O (hébergement), COORD (installateur) | Serveur de coédition fourni : choix ONLYOFFICE ou Collabora, installation en F2a (ou en F1, F2b après confirmation du propriétaire, cas (iv) du §4.4) selon T12b et l'avis juridique, démarrage et arrêt avec le point, version et vérification de mise à jour sur geste de l'administrateur, mentions de licence | T13s | oui |
+| `src/main/coedit-window.ts` (nouveau), `src/main/main.ts` | COORD (responsable à inscrire au moment A) | Fenêtre isolée de l'éditeur : partition propre, sans Node, navigation limitée à l'origine du serveur ou du relais, certificat vérifié par l'empreinte épinglée du point (relais) ou par l'autorité reconnue (serveur existant) | T13 (fenêtre), T13s (vérification par empreinte) | non (interne à l'application) |
 
 Implémentations liées : appel de `onOwnReturn`, de l'effet au retour (`appliedOnReturn`) et de `onApplied` par K dans
 `sync/service.ts` (T0p) ; ports de chaque module en forme P (noyau pour `projects` en T0n, documents en T3, modèles en
@@ -2066,10 +2376,42 @@ des modèles (T4).
 - **Gros fichiers** : le point refuse un dépôt avant de le recevoir quand la place manque (code `insufficient_space`) ;
   les dépôts partiels sont retirés après 7 jours comme les orphelins (`authority.ts:207-210`) ; aucune lecture ni reprise
   ne sort du périmètre de la décision d'accès du contenu.
-- **Coédition** : sortir un document vers un service tiers (Microsoft 365 en particulier) est une décision de
-  l'administrateur de l'équipe, jamais un défaut ; le service, ses jetons et ses limites sont affichés avec leur origine
-  (D-CF-11) ; sans ce service, la présence s'applique et aucun octet ne sort. Un connecteur de coédition encore « conçu » (essai de
-  connexion non fait ou non tracé) n'est **jamais** utilisé : « conçu » désigne l'état d'avant l'essai (D-CF-11).
+- **Coédition** : envoyer un document à un serveur de coédition (fourni, existant, ou Microsoft 365 après T13m) est une
+  décision de l'administrateur de l'équipe, jamais un défaut ; le service, ses jetons et ses limites sont affichés avec
+  leur origine ; sans ce service, la présence s'applique et aucun octet ne sort. Un connecteur de coédition encore
+  « conçu » (essai de connexion non fait ou non tracé) n'est **jamais** utilisé. D-CF-11 [D] vise « un connecteur apporté
+  par une extension » ; les adaptateurs de coédition sont livrés avec l'application (T13) : la fiche leur **reprend**
+  l'état « conçu » et la règle de l'essai **par proposition** [P], non en application de la décision.
+- **Deux sens de flux** [V pour les faits, P pour la règle] : (1) **poste → serveur** : l'éditeur se charge dans la fenêtre
+  de chaque participant depuis le serveur de documents et se relie lui-même au service d'édition (ONLYOFFICE : `api.js`
+  et `<iframe>` servis par le serveur ; Collabora : WebSocket gardé par `coolwsd`, §1.3 octies) ; (2) **serveur →
+  point** : le serveur lit la version et rend le fichier enregistré au point (rappel ou WOPI). Les deux sens passent par
+  une adresse HTTPS hors de la boucle locale, comme le point lui-même (`hosting/service.ts:348-351`). **Serveur sous
+  WSL 2** [V pour les faits, §1.3 octies, ajouts de la v16] : en NAT, Windows joint le serveur par `localhost`, mais le
+  serveur joint le point par l'adresse de l'hôte, donc hors de la boucle locale et en HTTPS, à travers le pare-feu de
+  l'interface virtuelle ; ONLYOFFICE ne télécharge une adresse privée que si elle est dans le jeton JWT : les adresses de
+  lecture et de rappel sont portées par la configuration signée par le point ; T12b établit les réglages par mode.
+- **Serveur fourni : voie (a), relais par le point** [P] : le serveur fourni n'écoute que la **boucle locale** de la
+  machine du point ; le point **relaie** vers lui, sur son adresse et son certificat HTTPS déjà configurés, les requêtes
+  HTTP et WebSocket des fenêtres d'éditeur ; chaque requête relayée porte le jeton de session de T13, que le point vérifie
+  (document, version, compte, expiration) avant de relayer. La fenêtre d'éditeur de chaque poste vérifie le certificat du
+  point par l'**empreinte épinglée** (celle du transport, `sync/service.ts:668-688`, `:334`), à appliquer à la partition
+  de la fenêtre, ce que rien ne fait aujourd'hui (§1.3 octies) ; empreinte différente : chargement refusé. **Repli,
+  voie (b)**, seulement si T12b établit le relais impossible : le serveur fourni écoute le réseau de l'équipe **en HTTPS
+  dès qu'un second poste coédite**, avec son propre certificat, épinglé lui aussi par chaque poste ; jamais en HTTP hors de
+  la boucle locale. Dans les deux voies, un poste dont la vérification échoue reste sous la présence, avec un message.
+- **Serveur existant** (T13) : la fenêtre se relie directement au serveur de l'organisation, en HTTPS (même règle que
+  `endpoint.ts:47`), avec son certificat reconnu par l'autorité de l'organisation.
+- **Secrets** [P] : le secret JWT d'ONLYOFFICE est gardé **au point seulement** (l'intégrateur signe) ; aucun poste, aucun
+  lecteur ne le détient ; la configuration d'éditeur est signée par le point pour un compte qui lit le document. Le serveur
+  de coédition ne lit que la version ouverte, par un jeton de session court lié au document, à la version et au compte ;
+  il n'écrit jamais dans une version existante (T13) ; une session n'est ouverte qu'à un compte qui lit le document, en
+  lecture seule s'il ne peut pas enregistrer de version.
+- **Rappel** [P] : le point ne télécharge le fichier rendu que depuis l'**origine** (schéma, hôte, port) du serveur
+  configuré, sans suivre de redirection vers une autre origine ; toute autre adresse est refusée et tracée, sans requête
+  émise (requête forgée côté serveur, SSRF) ; WOPI : filtre d'hôtes du serveur [V, note T12 l. 95].
+- L'éditeur du serveur s'ouvre dans une fenêtre isolée de l'application (partition de session propre, sans accès à Node,
+  navigation limitée à l'origine du serveur ou du relais) [P].
 
 ### 2.15 Limites [P]
 
@@ -2091,7 +2433,21 @@ des modèles (T4).
 - Classe γ : après « prendre acte », la valeur du poste reste non synchronisée, dite sur le poste.
 - Avant T3d : un fichier de plus de 128 Mio reste sur son poste en équipe, avec un message clair (D-SD-5 [D]).
 - Présence : aucune hors ligne ; l'estimation « modifie » repose sur l'ouverture et les fichiers témoins d'éditeur [H].
-- Coédition : nécessite le service choisi et le réseau ; hors de ce cadre, la présence s'applique (D-SD-7 [D]).
+- Coédition : nécessite le service choisi et le réseau ; hors de ce cadre, la présence s'applique (D-SD-7 [D]). Elle se
+  fait dans l'éditeur du serveur (ONLYOFFICE ou Collabora), pas dans Word de bureau : la coédition simultanée dans Word de
+  bureau suppose un document enregistré dans OneDrive ou SharePoint, **SharePoint Server sur site compris** [S, §1.3
+  octies] ; Q-SD-17 (4) rapporte que le propriétaire a été informé qu'elle « passe par le nuage de Microsoft » : c'est
+  une information donnée avant la décision, en partie inexacte, que la coordination lui signale (§4.3 point 20) ; un
+  document ouvert avec l'éditeur du poste reste sous la présence (T11).
+- Serveur fourni (T13s) : limites de l'édition gratuite affichées à l'administrateur (ONLYOFFICE : « up to 20 recommended »
+  [V, note T12 §3.1] ; Collabora CODE : « suitable for home use » [V], 10 documents et 20 connexions selon une bannière
+  ancienne [S]) ; prérequis du poste ou du serveur du point (Windows Server ou WSL 2, mémoire) [S] ; mises à jour de
+  sécurité faites par l'administrateur, jamais en silence ; la vérification d'une version plus récente n'appelle
+  l'éditeur du serveur que sur un geste de l'administrateur (`electron-builder.yml:74-76`). Installateur de Project OS
+  par utilisateur (`electron-builder.yml:94`) : l'installation d'un service Windows demande une élévation [H, T12b] ;
+  en F1 ou avec un installateur d'ONLYOFFICE qui télécharge ses prérequis [S], l'installation exige Internet.
+- Serveur fourni, voie (a) : la coédition n'est offerte qu'aux postes qui joignent le point en HTTPS et dont la fenêtre
+  d'éditeur accepte son certificat ; un point sur la seule boucle locale ne sert que son propre poste.
 - Dossier de récupération : jamais purgé automatiquement, il occupe de la place sur le poste ; il n'est pas servi aux
   autres postes (D-SD-9 A [D]).
 - Un modèle privé en mode `local` n'existe que sur le poste de son auteur (D-SD-10 [D]) ; il n'est pas dans les
@@ -2134,7 +2490,7 @@ des modèles (T4).
 | Packs | Synchronisés [D, D-SD-0 A] | `packs.record` captée (≤ 1 Mio) ; même clé et même version des deux côtés → refus présenté | T0r |
 | Interface | À synchroniser | ADR-U1 §4. Préférences : R-ECR-6. `ui_team_templates` : R-ECR-2 (pas de `rev + 1`). À faire confirmer par K et U [C] | aucune décision du propriétaire (R-51 [D]) |
 | Connecteurs (D-CF-5, D-CF-6, D-CF-12) | Configuration et secrets propres au poste (déjà déclarés) ; **écritures** d'un connecteur dans les données répliquées | Aujourd'hui `connectors.*` est **déclaré non capté** (`connectors/index.ts:33-37`) : les quatre `assertWritable` de `connectors/` ne sont pas rejoués, et `connector_mail_accounts` (table de projet répliquée) n'est écrite que sur le poste. Avec D-CF-6 B (« avant la sortie, les écritures des connecteurs sont répliquées par le point comme les autres données »), ces écritures passent par des méthodes captées et sont sous R-ECR v7 : CF8 applique R-ECR-7a/7b avant de retirer `connectors.*` de `uncapturedMethods` ; l'inventaire de T0n le garde (statut `pending-capture`, §2.2). Ce que chaque connecteur écrit est conçu par la fiche `connecteurs`, pas ici. Dossier de récupération : T1c classe chaque méthode `connectors.*` selon les tables qu'elle écrit (`'no-replicated-effect'` pour les seules tables propres au poste du module, `{ fields: [] }` pour une écriture d'une table répliquée : libellé, date, motif) ; l'écran regroupe ces entrées par méthode, projet et jour ; M relit le classement et CF8 le reprend quand ces écritures deviennent captées | fiche `connecteurs` (M) |
-| Assistants (D4, D5, D-AP-1, D-AP-2) | Réponses propres au poste | **D-AP-1, D-AP-2 C** [D, 19 octobre] : les réponses et brouillons d'un projet qui quitte le poste « restent sur le poste, masqués et effaçables par leur auteur, et redeviennent lisibles (et publiables) si le projet revient » : ils ne sont donc **pas** versés au dossier de récupération ; l'étape 6 du réalignement, qui retire aujourd'hui les lignes propres au poste d'un projet perdu (`realign.ts:951-977`), doit les garder ; T1d offre pour cela le mode `keep` de `recoverableStation` (§3.1) [P], que la fiche `assistants` emploie ou remplace (P-8). D4 A : les réponses restent sur le poste, visibles et effaçables par leur seul auteur, dans les sauvegardes. D5 (a) : propositions en brouillon puis « Publier dans l'équipe » (méthode captée dédiée, fiche `assistants`). **D5 (b)** : « copies jamais envoyées » vise l'**envoi à l'IA** des copies partielles reçues (`DECISIONS_A_PRENDRE.md:583-588`, option B : « copies envoyables, marquées « copie », avec un nouvel accord »), pas la synchronisation : **cette fiche n'en tire aucune règle** (la v8 en faisait une garde de T5, retirée) | fiche `assistants` |
+| Assistants (D4, D5, D-AP-1, D-AP-2) | Réponses propres au poste | **D-AP-1, D-AP-2 C** [D, 19 octobre] : les réponses et brouillons d'un projet qui quitte le poste « restent sur le poste, masqués et effaçables par leur auteur, et redeviennent lisibles (et publiables) si le projet revient » : ils ne sont donc **pas** versés au dossier de récupération ; l'étape 6 du réalignement, qui retire aujourd'hui les lignes propres au poste d'un projet perdu (`realign.ts:951-977`), doit les garder ; la fiche `assistants` v8 le fait elle-même (colonne `scope_project_id` sans clé étrangère, que l'étape 6 ne vise pas) et n'emploie jamais `recoverableStation` (sa demande O-4 (e)) ; le mode `keep` que la v12 proposait dans T1d est retiré [P, v16]. D4 A : les réponses restent sur le poste, visibles et effaçables par leur seul auteur, dans les sauvegardes. D5 (a) : propositions en brouillon puis « Publier dans l'équipe » (méthode captée dédiée, fiche `assistants`). **D5 (b)** : « copies jamais envoyées » vise l'**envoi à l'IA** des copies partielles reçues (`DECISIONS_A_PRENDRE.md:583-588`, option B : « copies envoyables, marquées « copie », avec un nouvel accord »), pas la synchronisation : **cette fiche n'en tire aucune règle** (la v8 en faisait une garde de T5, retirée) | fiche `assistants` |
 | `ui_station_preferences`, `ui_meta` | Propres au poste | Déjà déclarés | — |
 
 ### 2.17 Critères d'acceptation de T6 (seul responsable de la détection)
@@ -2193,15 +2549,19 @@ passage en équipe, à inscrire au moment A) ; responsable à inscrire au moment
 registre ; Q et S pour T10. Un seul chantier par fichier à la fois.
 
 **Aucune décision du propriétaire ne reste ouverte** pour les tranches de cette fiche : D-SD-14, D-SD-15 et D-SD-16 sont
-tranchées le 19 octobre 2026 (A, B, A ; §4.2). Les points [O] restants sont techniques, de coordination ou
-d'environnement (§4.3). La v11 bloquait T2c, T4, T4p, T0j et T0m-p sur ces trois questions.
+tranchées le 19 octobre 2026 (A, B, A ; §4.2) ; Q-SD-17, Q-RO-IA et Q-DES-W le 19 au soir (§4.2 bis). Les points [O]
+restants sont techniques, de coordination ou d'environnement (§4.3). **L'avis juridique** sur la diffusion d'un serveur
+libre (D-16) est une **condition humaine** de T13 et T13s (T13m n'en dépend que par T13), non une décision ouverte. Une
+construction de T13s en forme F1 ou F2b attendrait en plus la confirmation du propriétaire (cas (iv) du §4.4). La v11 bloquait T2c, T4, T4p,
+T0j et T0m-p sur ces trois questions.
 
 ### 3.1 Tranches
 
 **Intégrées** : **T1** (`778db792`), **T1b** (`90850a5c`, corrigée par T1c), **T6** (`5b755ca9`, I-1 A), **T6b**
 (`d7bd07e2`, 2026-10-19), **T2b** (`27160be4`, 2026-10-19), **T12** (`f0a70fff`, 2026-10-19, documentaire), CS-1
 (`41a6bc9a`), `fuites-preparation-divergences` (`f12c67eb`), `fuites-historique-listes` (`e7c7ed4d`). Leur contenu reste
-décrit plus bas (T6b, T2b, T12) pour les tranches qui en dépendent.
+décrit plus bas (T6b, T2b, T12) pour les tranches qui en dépendent. **En construction** (troisième vague, registre
+l. 495-515) : **T2c**, **T3a** ; leur description ci-dessous est celle de la v13 approuvée.
 
 **T1c — Dossier de récupération** (nouvelle ; K ; D-SD-9 A ; **prête**, §3.3)
 - Contenu (§2.8) :
@@ -2332,19 +2692,18 @@ D-AP-1, D-AP-2)
 - Contenu : contrat `ReplicationDeclaration.recoverableStation?` (`types.ts`, §2.12) ; à l'étape 6 du réalignement
   (`realign.ts:951-977`), une ligne d'une table déclarée dont le projet est perdu est versée au dossier (sorte
   `station-row`, compte auteur par `accountColumn`) au lieu d'être retirée ; ses fichiers déclarés suivent ; seules les
-  colonnes de `columns` sont versées quand la liste est donnée (demande O-4 (c) d'`assistants-projet-admin`). **Mode
-  `keep`** [P, v12] : une table déclarée `{ table, keep: true }` garde ses lignes d'un projet perdu telles quelles, sans
-  versement, pour un module qui les masque lui-même (D-AP-1, D-AP-2 C : réponses et brouillons d'un assistant
-  « masqués et effaçables par leur auteur », lisibles de nouveau si le projet revient) ; la fiche `assistants` l'emploie
-  ou en demande un autre (P-8).
+  colonnes de `columns` sont versées quand la liste est donnée (liste blanche, demandée à l'origine par O-4 (c)
+  d'`assistants-projet-admin` ; gardée pour T2 et T0j). **La fiche `assistants` v8 n'emploie jamais `recoverableStation`**
+  (sa demande O-4 (e) ; ses §0 point 1 et AC-11 : réponses et brouillons portent `scope_project_id` sans clé étrangère,
+  que l'étape 6 ne vise pas). **Mode `keep` retiré** [P, v16] : la v12 l'avait ajouté pour cette seule fiche ; sans
+  demandeur, il n'est ni construit ni essayé ; un module qui en aurait besoin le demandera par P-8.
 - Fichiers : COORD : `src/backend/modules/types.ts` ; K : `sync/realign.ts`, `sync/recovery.ts` ; essais nouveaux.
 - Essais : module de test qui déclare `recoverableStation` : ligne d'un projet perdu versée, lisible par son seul compte
   auteur, exportable, effaçable ; avec `columns`, une colonne non listée n'est ni dans l'entrée ni dans l'export (rouge si
-  la ligne entière est versée) ; avec `keep`, la ligne reste dans sa table après le réalignement, absente du dossier, et
-  toujours présente après un regain du projet (rouge si l'étape 6 la retire) ; table non déclarée : comportement actuel
+  la ligne entière est versée) ; table non déclarée : comportement actuel
   (retrait compté) ; deux réalignements : une seule entrée.
 - Dépend de : T1c ; ordre de `types.ts` (§2.12 : premier commit après T6b, intégrée). Aucune décision du propriétaire.
-  Employée par T2 (copies de travail), T0j (`core_pending_writes`) et, en mode `keep`, par la fiche `assistants`.
+  Employée par T2 (copies de travail) et T0j (`core_pending_writes`) ; pas par la fiche `assistants` (O-4 (e)).
 
 **T0 — Heure d'opération, opération des événements, contrat de capture et de désignation**
 - Contenu :
@@ -2483,7 +2842,10 @@ D-AP-1, D-AP-2)
     en T0n (A5 ne capture qu'une fois) ; deux captures concurrentes sont T0j (A5b) ;
   - **liste des champs saisis** (§2.8) : classement des méthodes touchées ; la règle « aucun champ de `pointFields` n'est
     déclaré saisi » s'ajoute à son essai de structure ;
-  - **inventaire** (§2.2) : 48 relevés, cinq statuts, rouge sur un relevé non classé ;
+  - **inventaire** (§2.2) : 48 relevés, cinq statuts, rouge sur un relevé non classé ; **relevés futurs de la fiche
+    `assistants-projet-admin`** (sa demande O-4 (f), règle R-INV b) : `askPropose` (sa T9) classé `exception`, et
+    `publish.ts` (sa T14) classé `handled` s'il porte son propre relevé ; chaque relevé est inscrit par la tranche qui le
+    crée, l'essai d'inventaire rougissant sinon ;
   - `connectors` et `providers` : classement seulement (`pending-capture` ou `exception`), responsable M ; aucun code de ces
     modules n'est modifié ; `imports` et `documents` : `not-replicated`.
 - Fichiers : COORD : `src/backend/modules/core/{phases,links,proposals,baselines,projects,project-migration}.ts` (CH-40
@@ -2972,20 +3334,30 @@ d'un autre membre déclenche un avertissement avant sa première ouverture sur c
   projets qu'il lit ; (9) mode individuel : sauvegardes inchangées.
 - Dépend de : T3d (reprise), T3. Aucune décision du propriétaire.
 
-**T11 — Présence en direct et réglage d'équipe** (nouvelle ; K, FORMATS ; D-SD-7)
+**T11 — Présence en direct et réglage d'équipe** (nouvelle ; K, FORMATS ; D-SD-7 ; inchangée par Q-SD-17)
 - Décision [D, D-SD-7] : « Le choix est laissé à l'administrateur de l'équipe entre la présence en direct (« Marie
   modifie ce document », versions parallèles signalées) et la coédition en direct par un connecteur facultatif
   (Microsoft 365, ONLYOFFICE ou Collabora), après évaluation des licences et du coût ; sans ce service, la présence en
-  direct s'applique. »
+  direct s'applique. » Q-SD-17 [D] (§4.2 bis) précise le service de coédition ; elle ne change ni le défaut ni le repli.
+- **Ce qui reste vrai après Q-SD-17** [P] : la présence est le mode par défaut et le repli de toute coédition (service
+  absent, injoignable, non essayé sur ce poste, hors ligne) ; le mode `coedition` n'est accepté qu'avec un service de
+  coédition, fourni (T13s) ou existant (T13, T13m), dont le connecteur a passé son essai de connexion ; un document ouvert
+  avec l'éditeur du poste (Word de bureau compris) reste sous la présence : la coédition simultanée dans Word de bureau
+  suppose un document enregistré dans OneDrive ou SharePoint, SharePoint Server sur site compris [S, §1.3 octies] ;
+  elle n'est offerte que par T13m, si sa vérification l'ouvre. Q-SD-17 (4) rapporte l'information donnée au
+  propriétaire (« passe par le nuage de Microsoft ») ; la fiche la cite, sans la reprendre comme un fait (§4.3 point 20).
 - Contenu [P] :
   - table `document_team_options` (`documents.0007`) et `documents.setTeamOptions` (nature administration) : option
     `concurrent_edit_mode` = `presence` (par défaut) ou `coedition`. **`coedition` n'est acceptée que si, sur le poste de
-    l'administrateur, un connecteur de coédition a passé son essai de connexion réussi et tracé** (D-CF-11 [D] : « conçu »
-    jusqu'à un test de connexion réussi et tracé ; un connecteur encore « conçu » est donc **refusé**, et non accepté comme
-    la v8 l'écrivait par un contresens). Les connecteurs sont propres au poste (adresse et secret au coffre du poste) :
+    l'administrateur, un connecteur de coédition a passé son essai de connexion réussi et tracé** (règle reprise de D-CF-11
+    par proposition [P] : la décision vise « un connecteur apporté par une extension », « conçu » jusqu'à un test de
+    connexion réussi et tracé ; les adaptateurs de coédition sont livrés avec l'application et la fiche leur applique la
+    même règle ; un connecteur encore « conçu » est donc **refusé**, et non accepté comme la v8 l'écrivait par un
+    contresens). Les connecteurs sont propres au poste (adresse et secret au coffre du poste) :
     chaque poste n'utilise la coédition que si son propre connecteur a passé son essai, sinon la présence s'applique avec
-    un message ; option `private_template_modes` (utilisée par T4p ; défaut `local` seul, et `team` avant T4p) ; écran
-    d'administration d'équipe ;
+    un message (le connecteur du poste ne porte que l'adresse du serveur, aucun secret : T13) ; option
+    `private_template_modes` (utilisée par T4p ; défaut `local` seul, et `team` avant T4p) ; écran d'administration
+    d'équipe ;
   - **présence** : un poste qui ouvre un document pour le modifier publie « modifie » au point (`POST /v1/presence`,
     rafraîchi toutes les 15 s [P], durée de vie 60 s) ; l'état est en mémoire du point, jamais journalisé ni sauvegardé ;
     le document et la liste des documents affichent « Marie modifie ce document » aux comptes qui le lisent ; à
@@ -3006,52 +3378,404 @@ d'un autre membre déclenche un avertissement avant sa première ouverture sur c
   `presence-v1` : rien, sans erreur ; (10) e2e de deux applications. Les essais d'un connecteur « conçu » ou essayé
   passent en T13 (la v9 les mettait ici, alors que `CoeditProvider` n'arrive qu'avec T13).
 - Terminé quand : (1) à (10) verts sur l'assemblage avec un point réel.
-- Dépend de : T3+T3v ; T3a. Le mode `coedition` n'est accepté qu'avec T13. Aucune décision du propriétaire.
+- Dépend de : T3+T3v ; T3a (en construction). Le mode `coedition` n'est accepté qu'avec T13. Aucune décision du
+  propriétaire ; T11 ne dépend pas de l'avis juridique.
 
 **T12 — Évaluation des licences et du coût des services de coédition** — **intégrée** (`f0a70fff`, 2026-10-19 ; COORD ;
 D-SD-7)
 - Livré [V, `git show --stat f0a70fff`, lecture] : `docs/conception/COEDITION_LICENCES.md` (206 lignes ; statut
   « évaluation partielle » ; approuvée au quatrième tour avec sept défauts mineurs inscrits à son §8). Les faits dont la
-  source n'était pas joignable sont marqués [S] ou [N], jamais [V] (option (a) de la v12). Conclusion « provisoire » par
-  service (§5) : ONLYOFFICE Docs communautaire « Possible sous conditions [H] » ; éditions payantes d'ONLYOFFICE « Non
-  évaluable » ; Microsoft 365 « Non évaluable, avec deux conditions défavorables [S] » ; recommandation de la note :
-  « ne lever T13 pour aucun service tant que le §6 n'est pas fait ».
-- Reste, hors de cette fiche : les vérifications du §6 de la note (pages primaires des éditeurs, relecture juridique de
-  la licence d'ONLYOFFICE, pages primaires de Microsoft, essai réel d'un service), qui demandent un accès réseau que
-  l'environnement n'a pas (§4.3 point 4). La conséquence que la note présente pour la portée de D-SD-7 est préparée en
-  question au propriétaire (Q-SD-17, §4.4).
-- Contenu demandé à T12 (référence pour la reprise du §6) : licence et conditions de redistribution et d'usage, coût,
-  exigences d'hébergement, protocole d'intégration, données qui sortent du poste, fonctionnement sous Windows, comportement
-  hors ligne, chaque fait sourcé et daté (CLAUDE.md : « ne présume pas qu'un projet gratuit est librement
-  redistribuable »).
+  source n'était pas joignable sont marqués [S] ou [N], jamais [V]. Conclusion « provisoire » par service (§5, l. 146-159) :
+  ONLYOFFICE Docs communautaire « Possible sous conditions [H] » ; éditions payantes d'ONLYOFFICE « Non évaluable » ;
+  Collabora CODE « À confirmer ; décrit par le fournisseur comme non destiné à la production [S] » ; Microsoft 365 « Non
+  évaluable, avec deux conditions défavorables [S] » ; recommandation de la note : « ne lever T13 pour aucun service tant
+  que le §6 n'est pas fait ».
+- **Après Q-SD-17** : la note visait un serveur « externe, installé et exploité par l'administrateur, que le produit
+  appelle par le réseau ; le produit ne l'embarque ni ne le redistribue » (§2, l. 69-71). Q-SD-17 demande l'inverse pour le
+  serveur fourni : le produit le **fournit**. La note ne couvre donc ni la diffusion, ni l'installation, ni les mises à
+  jour : c'est T12b. Les éditions payantes (prix du §3, points 1 et 3 de son §6) perdent leur poids : Q-SD-17 veut un
+  serveur gratuit ; elles restent utiles pour un serveur **existant** d'une organisation (T13), sans changer le
+  connecteur. Le point 4 de son §6 (Microsoft) passe à T13m ; le point 6 (essai réel) à T13 et T13s.
+- La note n'est pas modifiée par la v14 (elle est approuvée et intégrée) ; T12b est une note nouvelle qui la cite.
 
-**T13 — Connecteur de coédition au choix de l'administrateur** (nouvelle ; famille connecteurs, FORMATS ; D-SD-7)
-- Contenu [P] : contrat `CoeditProvider` (ouvrir une session de coédition pour une version, rendre le fichier
-  enregistré) ; le connecteur est créé et configuré par l'administrateur dans la famille de connecteurs (D-CF-10),
-  **« conçu » jusqu'à** un test de connexion réussi et tracé (D-CF-11), puis « testé sur ce poste le … par … » (fiche
-  `connecteurs` §2.12, CF-S, sans nouvel état) ; la coédition n'est offerte qu'après cet essai ; mode `coedition` des options
-  d'équipe (T11) ; à la
-  fermeture de la session, le fichier rendu est enregistré comme **nouvelle version** par `recordVersion` désignée,
-  avec `baseVersionId` ; hors service ou hors ligne : repli sur la présence avec un message ; lecture seule : session
-  en lecture seule ; aucun octet ne sort sans le choix de l'administrateur (§2.14). Premier service : celui que T12
-  retient ; les autres en sous-tranches (T13b, T13c). **Origine et code** (D-CF-10, D-CF-11 [D]) : un adaptateur de
-  coédition livré avec l'application ne passe pas par les extensions ; un connecteur apporté par une extension est rejoué
-  contre son profil simulé à l'installation et affiché avec son origine (CF-X) ; un connecteur qui exige du **code**
-  passe par les extensions à code, donc **après la validation de l'isolement Windows X4** (« Les connecteurs à code passent
-  par les extensions quand leur isolement Windows (X4) est validé » ; CF-XC, « non prête » ; X4 « non fait », `STATUS.md:85`).
-- Fichiers : famille connecteurs (`connectors/**`, fiche `connecteurs`), FORMATS : `documents/**`, écran.
-- Essais : profil de serveur simulé du service : ouverture, enregistrement → nouvelle version ; service injoignable →
-  repli présence ; compte en lecture seule ; changement de mode par l'administrateur avec une session ouverte ; version
-  parallèle si une autre personne a enregistré hors ligne ; **(8) `coedition` avec un connecteur encore « conçu » (essai
-  de connexion non fait ou échoué) : refusé, repli sur la présence ; (8b) poste dont le connecteur n'a pas passé l'essai :
-  présence et message, sans erreur** (venus de T11). **Vérifié** (D-CF-1) : essai contre le serveur simulé dans
-  l'application assemblée, avec la recette Windows ; Q-CF-B [D] : « La recette Windows de D-CF-1 est la recette hébergée
-  (GitHub Actions) ; la recette humaine sur Windows 11 seulement pour un connecteur qui ouvre des fichiers Office » : un
-  connecteur de coédition ouvre des fichiers Office, il passe donc aussi la recette humaine sur Windows 11.
-- Terminé quand : essais verts ; le connecteur affiche son origine (D-CF-11).
-- Dépend de : les vérifications du §6 de la note T12 (intégrée, `f0a70fff`), service par service ; la réponse à
-  Q-SD-17 pour Microsoft 365 (§4.4) ; T11 ; T3+T3v ; tranches CF-S et CF-X de la fiche `connecteurs` (non
-  construites) ; **CF-XC et donc X4 si l'adaptateur d'un service exige du code d'extension**. **Non prête** (§3.3).
+**T12b — Évaluation de la fourniture d'un serveur de coédition libre avec le produit** (nouvelle ; COORD ;
+documentaire ; Q-SD-17 (1), (2), (4) ; refaite en v15 ; **v16 : verdict serveur par serveur sur un point courant (cas (ii)
+du §4.4), WSL 2 dans les deux sens de flux, règle de licence et contrôles de construction du dépôt, correctifs de sécurité,
+vérifications (1a), (1b), (3), (5) et (6) refaites et essayées sur des témoins**)
+- Décisions [D] : Q-SD-17 (§4.2 bis), dont la réponse du propriétaire « je souhaite quelque chose intégré à l'outil dans
+  l'installeur mais que cela reste gratuit », « Les deux, au choix de l'admin » (ONLYOFFICE et Collabora), et la lecture
+  de la coordination (1) « un serveur de coédition libre et gratuit est fourni avec l'installateur, au choix de
+  l'administrateur entre ONLYOFFICE et Collabora », « à confirmer par le propriétaire au besoin » ; D-16
+  (`DECISIONS.md:24` : « Composants tiers à licences compatibles ; texte juridique avant diffusion »), D-29 (`:37`) ;
+  H-05 (`DECISIONS.md:65` : « Installateur NSIS par utilisateur, non signé, sans mise à jour automatique »).
+- **Point courant** (définition de la fiche [P], que la note reprend telle quelle) : un poste **Windows 10 ou 11, 64 bits**,
+  qui fait tourner l'application Electron et y lance le point (`hosting.startLocal`, `hosting.ts:37-74`), installée par
+  l'installateur **par utilisateur** (`perMachine: false`, `electron-builder.yml:94` ; ADR-0009,
+  `ARCHITECTURE_DECISIONS.md:99-103` : « installation dans le profil utilisateur sans droits administrateur ») ; **sans
+  Docker Desktop**, payant pour une administration [V, §1.3 octies, ajouts de la v16] ; **WSL 2 non activé au départ** :
+  son activation demande un compte administrateur et la virtualisation [V, idem]. Un point installé à part (conteneur,
+  systemd, service Windows ; `O-hebergement.md:24-29`) est évalué aussi, mais ne tient pas lieu de point courant dans le
+  verdict.
+- Contenu : une note nouvelle `docs/conception/COEDITION_SERVEUR_FOURNI.md`. Légende reprise de la note T12 ([V], [S],
+  [N], [H], [P], [C]), avec **une règle de citation plus stricte** : après le §0, chaque `[V]` est de la forme `[V, src-N]`
+  ou est suivi, avant le `[V]` suivant de la même ligne, d'une adresse `http…` ou d'un `fichier:ligne` ; chaque `src-N` est
+  défini une fois dans la section finale « Sources », avec son adresse et sa date de lecture ; la légende et le §0
+  (limites) en sont exceptés. Elle reprend les faits du §1.3 octies (v14 à v16) et les complète. Elle ne décide rien et ne
+  rédige aucun texte juridique. Sections exigées, **titrées exactement `## 0. ` à `## 10. ` puis `## Sources`** (aucun
+  autre titre de niveau 2) :
+  0. **Limites** de l'évaluation et légende ;
+  1. **Formes de diffusion**, pour chacun des deux serveurs, **rapportées à la lettre de Q-SD-17**, avec les obligations
+     lues et les questions au juriste :
+     - **F2a, paquet officiel dans l'installateur de Project OS** : le paquet non modifié du serveur est **dans** le fichier
+       d'installation, programme séparé (processus et port distincts, échanges par HTTP seulement). **Applique la lettre**
+       (« intégré à l'outil dans l'installeur »). Faits : AGPL §5 (agrégat, [V]) ; transmission du code objet avec la
+       source correspondante (AGPL §6, [V]) ; MPL §3.2(a) et §3.3 ([V]) ; licences des composants tiers livrés
+       (prérequis Windows d'ONLYOFFICE : Erlang, RabbitMQ, PostgreSQL, Redis [V, `exe/products.iss`] ; paquets d'une image
+       Linux ou d'une distribution WSL [H]). À établir : faisabilité dans un installateur **par utilisateur** alors que
+       l'installateur Windows d'ONLYOFFICE exige les droits d'administrateur (`PrivilegesRequired=admin`) et installe des
+       services Windows [V, `exe/common.iss`, §1.3 octies] ; installation **hors ligne**, cet installateur téléchargeant
+       ses prérequis chez leurs éditeurs [V, `exe/products.iss`] ; taille (section 4) ;
+     - **F2b, installateur compagnon** livré à côté de Project OS (même page de téléchargement ou même support) : mêmes
+       obligations que F2a. **S'écarte de la lettre** (« dans l'installeur ») : le serveur est fourni avec le produit, pas
+       dans son installateur ;
+     - **F1, téléchargement à la source** : l'installateur ou l'écran d'administration du point télécharge, à la demande
+       de l'administrateur, le paquet officiel non modifié chez l'éditeur du serveur, vérifié par une empreinte publiée ;
+       Project OS ne transmet aucun octet du serveur (précédent : WinSW, `deploy/point/windows/project-os-point.xml:5-7`).
+       **S'écarte de la lettre** : rien du serveur n'est dans l'installateur ; il faut un accès à Internet au moment de
+       l'installation. À établir : qui « transmet » au sens de l'AGPL §6 et de la MPL §3.2 ; ce qu'il reste à afficher
+       (mentions de l'article 7) ; poste ou réseau sans accès à Internet ;
+     - **F3, version modifiée** (marque, réglages compilés, correctifs) : à décrire pour l'écarter ou non [P] — AGPL §13
+       (« if you modify the Program », [V]) et condition « Modified versions […] must carry prominent notices » ([V]) ;
+     - pour chaque forme : sources offertes (où, combien de temps), mentions de l'article 7 dans l'interface (« À propos »
+       de l'écran de coédition, [V] pour l'exigence), marques (« aucun droit » sur ONLYOFFICE ; nom « Collabora ») ;
+     - **règle de licence du dépôt et son précédent** : « Copyleft fort (GPL/AGPL) exclu des composants distribués sans
+       décision explicite » (`DEPENDENCIES.md:166-167`) ; **R-FONC002-ONE** (`DECISIONS.md:79`) accorde l'exception MPL
+       « exclusivement » au lecteur ONE, « sans extension globale aux composants MPL », avec « accès aux sources couvertes
+       correspondantes obligatoires ». La note écrit, comme **lecture [P] soumise au juriste et à la relecture**, que
+       Q-SD-17 (« Remplace, pour la coédition, la ligne « Éditeur Office intégré (UC-26) » de `DEPENDENCIES.md` […], sous
+       réserve de cet avis ») tient lieu de la décision explicite qu'exige la règle, pour ONLYOFFICE (AGPL) comme pour
+       Collabora (MPL 2.0), sous réserve de l'avis ; que l'exception ONE ne s'étend pas à eux ; et qu'il leur faut une
+       exception propre, aussi bornée (version, empreinte, sources, avis), sur le modèle de `ONE_MPL_EXCEPTION` ;
+     - **contrôles de construction du dépôt** : `scripts/licences-lib.mjs:6` (`PERMISSIVE`, sans AGPL ni MPL), `:13`
+       (`SHIPPED`), `:17-22` (`ONE_MPL_EXCEPTION`), `scripts/bundle-net.mjs:26-27` (refus d'un paquet regroupé hors des
+       composants distribués ou sans licence permissive), `scripts/check-licenses.mjs:1-4`, `scripts/check-package.mjs:1-16`
+       (contrôle des seuls dossiers nommés : `app.asar`, `engine`, `odb`, `access`, formats) et règle 4 de
+       `DEPENDENCIES.md:169-170` (revue consignée, liste `SHIPPED`). Fait relu [V, §1.3 octies] : ces contrôles ne voient
+       que les paquets npm et les composants nommés ; un serveur copié par `extraResources` n'y serait ni refusé ni
+       inventorié. F2a et F2b exigent donc de les **étendre** (COORD, dans T13s) pour inventorier le serveur, vérifier ses
+       avis et ses sources et le borner comme l'exception ONE ; la note dit ce qu'il faut ajouter, sans l'écrire ;
+     - rédaction d'une rangée nouvelle du tableau de `docs/juridique/POINTS_A_VALIDER_LICENCE.md` : n° **18**, « Serveur
+       de coédition fourni (Q-SD-17) », questions F2a, F2b, F1, F3 pour ONLYOFFICE (AGPL v3 et article 7) et pour
+       Collabora (MPL 2.0 et parties tierces), compatibilité avec D-16 et D-29, lien entre le connecteur de T13 et un
+       serveur AGPL (question déjà posée par la note T12, §5 l. 150), portée de la « décision explicite » de la règle
+       2 de `DEPENDENCIES.md` ; elle renvoie, avec ces mots exacts, à la **« rangée n° 10 »** (« Composants tiers », ligne
+       52 du fichier : « règle pour toute dépendance future distribuée ») et à la **« rangée n° 12 »** (« Mises à jour et
+       sécurité », ligne 54 : règlement (UE) 2024/2847, « gestion des vulnérabilités ») : livrer un serveur dans
+       l'installateur rend le diffuseur comptable des vulnérabilités du composant livré ; le doublon de la rangée n° 17
+       (lignes 59 et 60 du fichier) est signalé à la coordination sans être corrigé ;
+  2. **Plateformes et flux réseau, dans les deux sens** :
+     - où tourne le serveur, **pour chaque serveur**, sur un **point courant** d'abord, puis sur un point installé à part :
+       natif, WSL 2 ou conteneur ; ONLYOFFICE pour Windows : documentation « Windows Server 2016 or higher » [S] alors que
+       l'installateur n'exige que Windows 7 SP1 64 bits (`MinVersion=6.1sp1`, `ArchitecturesAllowed=x64`) mais demande les
+       droits d'administrateur et installe des services [V, `exe/common.iss`] ; Collabora : le dépôt ne documente, pour
+       Windows, que l'application de bureau « Collabora Office » [V, `windows/coda/README.md` l. 4] et aucun serveur Online
+       natif pour Windows n'a été trouvé [S] ; conteneur sans Docker Desktop (moteurs libres sous licence Apache 2.0 :
+       Podman Desktop, Rancher Desktop [V, fichiers `LICENSE`] ; leur dépendance à WSL 2 sous Windows : [H], à établir) ;
+       WSL 2 : Windows 10 version 2004 (build 19041) ou plus, ou Windows 11 ; activation en mode administrateur et
+       composant « Virtual Machine Platform » ; virtualisation exigée [V, MicrosoftDocs/WSL] ;
+     - **sens poste → serveur** : l'éditeur se charge dans la fenêtre de chaque participant depuis le serveur et se relie
+       lui-même au service d'édition (ONLYOFFICE : `web-apps/apps/api/documents/api.js` et `<iframe>` [V, §1.3 octies] ;
+       Collabora : WebSocket `/cool/…/ws` gardé par `coolwsd` [V]) ; donc **chaque poste** qui coédite doit joindre le
+       serveur. Évaluer les deux voies du §2.14 : **(a) relais par le point** (le point, déjà en HTTPS sur le réseau pour
+       une équipe de plusieurs postes, `hosting/service.ts:348-351`, relaie HTTP et WebSocket vers le serveur) — à établir :
+       adresses absolues produites par le serveur derrière un mandataire, en-têtes à transmettre, réglages `ssl.termination`
+       et `server_name` de Collabora [S], réglages équivalents d'ONLYOFFICE [N], débit et mémoire du relais ; **(b) écoute
+       réseau du serveur en HTTPS** — port ouvert et pare-feu Windows du poste du point, second certificat ; pour les deux :
+       certificat accepté par la **fenêtre** Electron de chaque poste, alors que l'épinglage n'existe que pour le transport
+       (`sync/service.ts:668-688`, `:334` ; rien pour une fenêtre, §1.3 octies) ; Collabora exige SSL des deux côtés ou
+       d'aucun [V, README l. 75-77] ;
+     - **serveur sous WSL 2 ou dans un conteneur** (cas probable d'un point courant pour Collabora, et pour ONLYOFFICE hors
+       de son installateur Windows [H]) : en mode NAT, le mode par défaut, Windows joint un service de Linux par
+       `localhost`, mais Linux joint Windows **par l'adresse IP de l'hôte**, pas par la boucle locale ; un poste du réseau
+       ne joint la machine virtuelle qu'à travers un renvoi de port (`netsh interface portproxy`) ; le mode « mirrored »
+       (boucle locale dans les deux sens, accès direct du réseau) n'existe que sous Windows 11 22H2 ou plus récent ; pare-feu
+       Hyper-V actif par défaut sous Windows 11 22H2 avec WSL 2.0.9 ou plus, réglé par un administrateur [V,
+       `networking.md`, §1.3 octies]. La section dit, pour chaque voie ((a), (b)) et chaque mode (NAT, mirrored, conteneur),
+       quelle adresse joint quoi, et quels droits chaque réglage demande ;
+     - **sens serveur → point** : renvoi à la section 7 ;
+  3. **Mémoire et disque**, par serveur et par cas, comparés à ce que l'application occupe déjà sur le poste du point :
+     ONLYOFFICE 4 Go de RAM [V, Docker Hub, adresse au §1.3 octies] (2 Go au minimum sous Windows [S]) ; Collabora environ
+     1 Go plus 30 à 100 Mo par utilisateur [S] ; machine virtuelle de WSL 2 ; mémoire du relais (voie (a)) ;
+  4. **Taille de l'installateur** : les tailles affichées par Docker Hub (899,7 Mo, 468 Mo) sont des tailles d'**images** ;
+     elles ne se comparent pas telles quelles à la limite d'environ 2 Go de NSIS [S] : mesurer les fichiers réellement
+     livrés en F2a ou F2b (installateur Windows d'ONLYOFFICE et ses prérequis [N], archive d'une distribution WSL ou d'une
+     image) ; moteur de transcription déjà livré (~400 Mo, `DEPENDENCIES.md:183` ; borne de `resources/engine`,
+     `check-package.mjs:47`) ; **diffusion actuelle en morceaux** : `scripts/split-installer.mjs:1-2` et `:10` découpent
+     l'installateur Windows en morceaux de 28 Mio pour une « limite de transfert de fichiers vers l'utilisateur » ; la note
+     dit combien de morceaux F2a ajouterait et ce que cela change pour la personne qui installe ; conséquence pour F2a (un
+     installateur pour tous, ou F2b, ou F1 : ces deux dernières sont le cas (iv) du §4.4) ;
+  5. **Mises à jour de sécurité du serveur fourni** : rythme de publication lu (ONLYOFFICE : 10.0.0 « Latest » le
+     « 12 Oct », 9.4.0 le « 19 May »… [V, adresse au §1.3 octies] ; CODE : `latest` mis à jour « 11 days ago » [V]) ; où
+     lire les avis de sécurité de chaque éditeur [N] ; **comment un correctif parvient aux utilisateurs** alors que le
+     produit n'a pas de mise à jour automatique (H-05, `DECISIONS.md:65` ; R-05 ; ADR-0009 ; `electron-builder.yml:74-76`) :
+     (α) par un nouvel installateur de Project OS qui porte la version corrigée (le serveur suit alors le rythme du
+     produit) ; (β) par le paquet de l'éditeur, installé par l'administrateur (la version en place diverge alors de celle
+     livrée, avec ses avis et ses sources) ; la note compare les deux et dit ce que la rangée n° 12 doit trancher ; qui met
+     à jour (l'administrateur du point), comment le produit l'en avertit **sans appel réseau d'office** (vérification
+     déclenchée par l'administrateur, facultative), ce que devient le serveur quand le produit n'est plus mis à jour, et
+     l'**élévation** qu'exige chaque mise à jour (service Windows, WSL 2) face à H-05 et ADR-0009 ; mesure de base :
+     serveur jamais exposé directement au réseau en voie (a) — elle ne remplace pas les mises à jour ;
+  6. **Limites des éditions gratuites** : ONLYOFFICE « up to 20 recommended » et aucune limite dure dans la branche
+     principale (note T12 §3.1, l. 86) ; version publiée [N] ; CODE : « suitable for home use » [V], « not recommended for
+     production » et 10 documents / 20 connexions [S], code de `configure.ac` contradictoire (note T12 §3.2, l. 112) ;
+     présence de WOPI dans l'édition communautaire d'ONLYOFFICE [N] ;
+  7. **Sens serveur → point : lecture et rappel d'enregistrement** (note T12 §3.1, l. 92-103) : le serveur télécharge
+     lui-même le fichier et rappelle une adresse de l'intégrateur ; la note établit que le poste de bureau n'est pas
+     joignable ; T12b dit, pour le serveur fourni sur la machine du point et pour un serveur existant ailleurs (réseau), ce
+     que le point doit exposer, avec quel jeton (JWT exigé pour les adresses locales [V, note T12 l. 94] ; secret au point
+     seulement, §2.14 ; filtre d'hôtes WOPI depuis la v10.0 [V, l. 95] ; clés de preuve WOPI [N]) et quel certificat
+     (point à certificat autosigné : le serveur existant doit l'accepter, réglage du serveur [N]) ; **sous WSL 2 en NAT**,
+     le serveur joint le point par l'adresse de l'hôte : le point doit écouter une adresse joignable de la machine
+     virtuelle, donc en HTTPS (`hosting/service.ts:348-351`), et le pare-feu de l'interface vEthernet ou Hyper-V entre en
+     jeu ; ONLYOFFICE refuse par défaut de télécharger depuis une adresse privée (`blockPrivateIP: true`,
+     `allowPrivateIPAddress: false`), sauf pour une adresse portée par le jeton JWT (`directIfIn.jwtToken: true`) [V,
+     `Common/config/default.json`, `Common/sources/utils.js`, §1.3 octies] : les adresses de lecture et de rappel figurent
+     donc dans la configuration signée par le point (T13) ; et comment le point restreint le téléchargement du fichier
+     rendu à l'origine du serveur configuré (SSRF) ;
+  8. **Microsoft 365** : rappel de ce qui reste à lire à la source pour T13m (note T12 §6 point 4) et de l'échec de lecture
+     du 2026-10-19 ; **SharePoint Server sur site** comme serveur existant possible (coédition dans Word de bureau [S]) ;
+  9. **Ce qui reste vrai** de la présence (T11) et de la coédition dans Word de bureau : elle suppose OneDrive ou
+     SharePoint, **SharePoint Server sur site compris** [S] ; la section le précise et **signale à la coordination** que
+     l'information donnée au propriétaire avant Q-SD-17 (« passe par le nuage de Microsoft », Q-SD-17 (4)) était en
+     partie inexacte, **sans rien décider** ;
+  10. **Conclusion par serveur, par forme et par voie réseau**, provisoire, et recommandation [P] pour T13s, sans
+      décision. Elle porte d'abord **une ligne de verdict par serveur**, au format exact
+      `Point courant — ONLYOFFICE : <verdict> — <conditions et sources>` et
+      `Point courant — Collabora : <verdict> — <conditions et sources>`, où `<verdict>` vaut :
+      `oui` (le serveur tourne gratuitement sur un point courant **sans autre prérequis** que l'installateur par
+      utilisateur de Project OS, sans Docker Desktop payant et sans droits d'administrateur) ; `sous condition` (il
+      tourne gratuitement si une condition nommée est remplie : droits d'administrateur une fois, WSL 2 activé,
+      virtualisation, édition ou version de Windows, mémoire, Windows Server…) ; `non` ; ou `non établi`. Pour
+      `sous condition`, `non` et `non établi`, la ligne écrit « cas (ii) » : la coordination revient alors vers le
+      propriétaire **pour ce serveur** (§4.4) avant toute construction de la sous-tranche de T13s qui le fournit. Elle dit
+      ensuite en toutes lettres : (i) si **F2a** est faisable (installateur par utilisateur, hors ligne, taille,
+      contrôles de construction) ; (ii) que **F1 et F2b s'écartent de la lettre** de Q-SD-17 et que, si seule l'une
+      d'elles est retenue, la coordination revient vers le propriétaire (**cas (iv)** du §4.4) avant toute construction de
+      T13s dans cette forme ; (iii) la voie réseau recommandée ((a) relais ou (b) écoute réseau en HTTPS), pour chaque mode
+      de WSL 2 s'il y a lieu ; (iv) la liste de ce que l'avis juridique doit trancher avant T13 et T13s ; (v) les faits
+      qui servent les questions préparées des cas (ii) et (iv), sans choisir à la place du propriétaire.
+- Fichiers : `docs/conception/COEDITION_SERVEUR_FOURNI.md` (nouveau) ; `docs/juridique/POINTS_A_VALIDER_LICENCE.md` (une
+  rangée ajoutée au tableau). Aucun fichier de `src/`, de `tests/`, de `scripts/`, ni la note T12.
+- Vérifications (capables d'échouer ; bloc extrait de la fiche et exécuté par la v16 sur des témoins, voir ci-dessous) :
+
+    ```sh
+    N=docs/conception/COEDITION_SERVEUR_FOURNI.md
+    L=docs/juridique/POINTS_A_VALIDER_LICENCE.md
+    # (1a) après le §0 (légende et limites exceptées), chaque [V] est « [V, src-N] » ou suivi, avant le [V] suivant, d'une adresse
+    #      ou d'un fichier:ligne ; « manque : ## 0. » si le §0 manque
+    awk '/^## /{ if (z) b=1 } /^## 0\. /{ z=1; b=0 } b { n = split($0, p, /\[V/); for (i = 2; i <= n; i++) if (p[i] ~ /^[],]/ && p[i] !~ /^, src-[0-9]+\]/ && p[i] !~ /https?:\/\// && p[i] !~ /[A-Za-z0-9_.\/-]+\.[a-z]+:[0-9]/) { print NR": "$0; break } } END { if (!z) print "manque : ## 0." }' "$N"
+    # (1b) tout src-N cité est défini dans « ## Sources » avec une adresse et une date
+    D=$(mktemp -d)
+    awk '/^## Sources/{s=1;next} /^## /{s=0} s && /https?:\/\// && /20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ { match($0,/src-[0-9]+/); if (RSTART) print substr($0,RSTART,RLENGTH) }' "$N" | sort -u > "$D/def"
+    grep -o '\[V, src-[0-9]*\]' "$N" | grep -o 'src-[0-9]*' | sort -u > "$D/used"
+    comm -23 "$D/used" "$D/def"; rm -r "$D"
+    # (3) sections « ## 0. » à « ## 10. » et « ## Sources », aucun autre titre de niveau 2
+    for i in 0 1 2 3 4 5 6 7 8 9 10; do grep -q "^## $i\. " "$N" || echo "manque : ## $i."; done
+    grep -q '^## Sources$' "$N" || echo "manque : ## Sources"
+    grep -n '^## ' "$N" | grep -v -E '^[0-9]+:## ([0-9]+\. |Sources$)'
+    # (5) rangée n° 18 présente, qui renvoie aux rangées n° 10 et n° 12
+    grep -q '^| 18 |' "$L" || echo "manque : rangée 18"
+    for r in 10 12; do grep '^| 18 |' "$L" | grep -q "rangée n° $r\b" || echo "rangée 18 sans renvoi à la rangée $r"; done
+    # (6) verdict par serveur sur un point courant ; « cas (ii) » écrit si le verdict n'est pas « oui » ; F2a, cas (iv), deux sens, WSL 2
+    for s in ONLYOFFICE Collabora; do
+      l=$(awk -v s="$s" '/^## 10\. /{b=1;next} /^## /{b=0} b && index($0, "Point courant — " s " : ")' "$N")
+      [ -n "$l" ] || { echo "manque : verdict point courant $s"; continue; }
+      printf '%s\n' "$l" | grep -q -E " : (oui|sous condition|non|non établi) — " || echo "verdict illisible : $s"
+      if printf '%s\n' "$l" | grep -q -E " : (sous condition|non|non établi) — " && ! printf '%s\n' "$l" | grep -q 'cas (ii)'; then echo "cas (ii) non nommé : $s"; fi
+    done
+    for t in 'F2a' 'cas (iv)'; do awk '/^## 10\. /{b=1;next} /^## /{b=0} b' "$N" | grep -q "$t" || echo "section 10 : « $t » absent"; done
+    for t in 'poste → serveur' 'serveur → point' 'WSL 2'; do awk '/^## 2\. /{b=1;next} /^## /{b=0} b' "$N" | grep -q "$t" || echo "section 2 : « $t » absent"; done
+    awk '/^## 7\. /{b=1;next} /^## /{b=0} b' "$N" | grep -q 'WSL 2' || echo "section 7 : « WSL 2 » absent"
+    ```
+
+  Le bloc ne rend rien sur une note et une rangée conformes. En plus :
+  - (2) chaque `fichier:ligne` cité est relu par `sed -n` à la tête d'intégration, sans écart ;
+  - (4) aucun fait d'un hôte injoignable n'est marqué [V] (la relecture rejoue un échantillon de WebFetch ou de `curl`) ;
+  - (5 bis) la rangée n° 18 est une question, pas une réponse, et nomme F2a, F2b, F1 et F3 (relecture) ;
+  - (6 bis) chaque verdict est tenu par ses sources : un `oui` pour un serveur qui exige des droits d'administrateur, WSL 2,
+    Docker Desktop ou Windows Server sur le point courant est un défaut (relecture) ;
+  - (7) la relecture adverse peut refuser la note (même règle que T12).
+  Essais de calibrage faits par la v16 [V] (bloc extrait de la fiche par script et exécuté, `N` et `L` remplacés par les
+  fichiers essayés ; témoins sous la sonde de la v16, non conservés) : sur une note conforme (§0 à §10, « Sources », deux
+  verdicts « sous condition » et « non » avec « cas (ii) ») et une rangée conforme, **rien** ; sur une note dont une ligne
+  porte `[V](https://…)` puis `[V, Docker Hub]`, (1a) rend la ligne (la v15 l'acceptait, l'adresse étant sur la ligne) et
+  (1b) rend `src-4` non défini ; sur la même note **sans numéros de section** (« ## Formes de diffusion »…), (1a) rend
+  « manque : ## 0. », (3) rend les onze sections manquantes et les onze titres non numérotés, (6) rend les deux verdicts
+  manquants et les termes absents (cas du témoin du relecteur de la v15) ; sur une note dont le verdict de Collabora est
+  « sous condition » sans « cas (ii) », (6) rend « cas (ii) non nommé : Collabora » ; sur une note sans verdict de
+  Collabora et une rangée sans renvoi à la rangée n° 12, (5) et (6) le rendent ; un titre « ## Annexe libre » est rendu par
+  (3) et le `[V]` sans source qui le suit par (1a). Sur la note T12 (`COEDITION_LICENCES.md`, qui n'a pas à suivre cette
+  règle), (1a) rend 9 lignes (l. 87, 92, 95, 99, 116, 150, 151, 152, 157) et exclut le §0 (l. 19, 33).
+- Terminé quand : note et rangée intégrées après la relecture adverse ; aucun code.
+- Dépend de : rien (T12 intégrée). Aucune décision du propriétaire ; **prête** (§3.3). Les cas (ii) et (iv) ne sont pas
+  des conditions de T12b : c'est elle qui les établit ou les écarte, serveur par serveur ; leurs questions préparées
+  (§4.4) ne sont posées qu'après sa conclusion.
+
+**T13 — Coédition par un serveur existant de l'organisation : connecteur à renseigner et hôte au point** (refaite ;
+famille connecteurs (M), K pour le point, FORMATS, COORD pour la fenêtre ; D-SD-7, Q-SD-17 (2) ; **secrets et rappel
+repris en v15**)
+- Décision [D, Q-SD-17 (2), lecture de la coordination] : « une organisation qui a déjà un serveur de coédition s'y
+  branche par un connecteur à renseigner ».
+- Contenu [P] :
+  - contrat `CoeditProvider` (ouvrir une session pour une version, rendre le fichier enregistré, fermer) et **deux
+    adaptateurs livrés avec l'application** (hors des extensions ; D-CF-10 et D-CF-11 [D] visent les connecteurs apportés
+    par une extension : la fiche reprend leur état « conçu » et leur essai **par proposition** [P], §2.14) :
+    `onlyoffice-docs` (interface propre, ou WOPI si l'administrateur l'a activé, `wopi.enable` [V]) et `collabora-wopi`
+    (découverte WOPI [N], à lire à la source) ; Microsoft 365 hors de T13 (T13m) ; entrée « Coédition » du catalogue des
+    connecteurs (fiche `connecteurs-familles` l. 1099) ;
+  - **réglages et secrets** : sur chaque poste, le connecteur ne porte que l'**adresse du serveur** (HTTPS hors boucle
+    locale, même règle que `endpoint.ts:47`) ; **le secret JWT d'ONLYOFFICE n'est connu que du point** (réglage de
+    l'administrateur du point, §4.3 point 14), jamais rangé au coffre d'un poste : dans le modèle d'ONLYOFFICE, seul
+    l'intégrateur signe, ici le point ; un membre ou un lecteur ne détient donc aucune clé qui signerait une configuration
+    d'éditeur ou un rappel ; Collabora : le jeton d'accès WOPI est le jeton de session du point ;
+  - **hôte de coédition au point** (K) : le point est la seule brique joignable par le serveur (note T12 §3.1, l. 99-103) ;
+    `documents.openCoedit` demande au point une session liée au document, à la version de base et au compte qui ouvre ;
+    le point refait la décision d'accès, **signe la configuration d'éditeur** (ONLYOFFICE) ou émet le jeton d'accès
+    (WOPI), sert le fichier de la version (son contenu est déjà au point avec T3) par un jeton de session court, et reçoit
+    le fichier enregistré (rappel d'ONLYOFFICE ou `PutFile` de WOPI) ; chaque appel refait la décision d'accès du compte
+    de la session : un compte qui ne lit pas le document n'ouvre rien ; un lecteur ouvre en lecture seule (aucun
+    enregistrement accepté) ;
+  - **rappel « prêt à enregistrer »** (ONLYOFFICE) : il est signé (JWT vérifié au point) ; l'adresse du fichier qu'il
+    porte n'est téléchargée que si son **origine** (schéma, hôte, port) est celle du serveur configuré ; aucune
+    redirection vers une autre origine n'est suivie ; taille bornée par la session ; toute autre adresse est refusée et
+    tracée, sans requête émise (requête forgée côté serveur, SSRF, au point) ;
+  - **enregistrement** : le fichier reçu est rangé au magasin du point comme contenu **tenu par la session** (jamais
+    retiré par le balayage des orphelins, `authority.ts:205-210`, tant qu'il n'est pas enregistré ou abandonné) ; le poste
+    qui a ouvert la session l'enregistre comme **nouvelle version** par `recordVersion` désignée, avec `baseVersionId`
+    (T3) ; la coédition n'écrit jamais dans une version existante ; le point ne rédige aucune opération lui-même (§4.3
+    point 13) ; une autre version enregistrée entre-temps donne deux versions parallèles signalées (T3) ;
+  - **poste** : l'éditeur du serveur s'ouvre dans une fenêtre isolée (§2.14 ; `src/main/coedit-window.ts`), qui se relie
+    **directement** au serveur existant (sens poste → serveur, §2.14) avec la vérification habituelle du certificat ;
+    l'**essai de connexion** a deux parties : au point, par l'administrateur (secret, joignabilité dans les deux sens
+    entre le point et le serveur) ; sur chaque poste (chargement de `api.js` ou de la découverte WOPI dans la fenêtre
+    isolée) ; le connecteur est « conçu » jusqu'à ces essais réussis et tracés, puis « testé sur ce poste le … par … »
+    (fiche `connecteurs` §2.12, CF-S) ;
+  - mode `coedition` des options d'équipe (T11) ; hors service, hors ligne ou poste non essayé : repli sur la présence avec
+    un message ; aucun octet ne sort sans le choix de l'administrateur (§2.14).
+- Fichiers : famille connecteurs (`src/backend/modules/connectors/**`, `src/core/connectors/catalog/**`,
+  `contracts/api/connectors.ts` : M, fiche `connecteurs`) ; K : `sync-server/**` (routes de la session, signature,
+  rappel), `core/sync/protocol.ts` (capacité `coedit-v1`), `sync/**` côté poste ; FORMATS : `documents/**`,
+  `contracts/api/documents.ts` (`documents.openCoedit`) ; `core/access/catalog.ts` ; COORD : `src/main/coedit-window.ts`
+  (nouveau), `src/main/main.ts` ; écran (`DocumentView.tsx`).
+- Essais : (1) serveur simulé au profil ONLYOFFICE (télécharge à l'adresse donnée, rappelle avec l'état « prêt à
+  enregistrer ») : ouverture, enregistrement → **nouvelle** version avec `baseVersionId` ; rouge si une version existante
+  est réécrite ; (2) serveur simulé au profil WOPI (Collabora) : `CheckFileInfo`, `GetFile`, `Lock`, `PutFile` → nouvelle
+  version ; (3) jeton de session absent, expiré ou d'un autre document : refus, rien n'est servi ni rangé ; (4) compte qui
+  ne lit pas le document : aucune session ; lecteur : session en lecture seule, enregistrement refusé ; (5) serveur
+  injoignable → repli présence ; (6) changement de mode par l'administrateur avec une session ouverte ; (7) version
+  parallèle si une autre personne a enregistré hors ligne ; **(8) `coedition` avec un connecteur encore « conçu » :
+  refusé, repli sur la présence ; (8b) poste dont le connecteur n'a pas passé l'essai : présence et message, sans
+  erreur** (venus de T11) ; (9) contenu reçu puis poste ouvreur hors ligne au-delà de la grâce du balayage : contenu
+  gardé, enregistré au retour (rouge si le balayage le retire) ; (10) adresse HTTP hors boucle locale sans
+  `allowInsecure` : refusée ; (11) secret JWT faux : le rappel du serveur simulé est refusé par le point ; **(12) rappel
+  signé dont l'adresse du fichier vise une autre origine** (`http://127.0.0.1:<port d'administration>`,
+  `http://169.254.169.254/`, ou le serveur configuré qui répond 302 vers une autre origine) : refusé et tracé, **aucune
+  requête** reçue par le serveur témoin de l'autre origine (rouge si le compteur dépasse 0) ; **(13) aucun secret sur un
+  poste** : après la configuration et l'ouverture d'une session par un membre et par un lecteur, le coffre et la base de
+  chaque poste ne contiennent pas le secret (recherche de la chaîne, rouge si trouvée) ; une configuration d'éditeur non
+  signée par le point est refusée par le serveur simulé. **Vérifié** (D-CF-1) : essai contre le serveur simulé dans
+  l'application assemblée, avec la recette Windows ; Q-CF-B [D] : recette hébergée et recette humaine sur Windows 11 (un
+  connecteur de coédition ouvre des fichiers Office) ; en plus [P], un essai de bout en bout contre les images officielles
+  des deux serveurs dans la recette hébergée, **depuis deux postes** (note T12 §6 point 6 : seul un essai réel établit
+  que le rappel atteint le point).
+- Terminé quand : essais verts ; le connecteur affiche son origine ; essai de bout en bout vert pour les deux serveurs.
+- Dépend de : **l'avis juridique** sur le lien entre le connecteur et un serveur AGPL (note T12 §5, l. 150 ; rangée de
+  T12b au tableau juridique) — condition humaine ; T12b intégrée ; T11 ; T3+T3v (contenu des versions au point) ; CF0
+  (catalogue, intégrée) et CF-S (essai de connexion, rangement) de la fiche `connecteurs` ; moment A de `src/main/**`
+  (COORD) ; CF-X et X4 seulement si un adaptateur venait d'une extension (aucun ici). **Non prête** (§3.3).
+
+**T13s — Serveur de coédition libre fourni avec le produit, au choix de l'administrateur** (nouvelle ; O pour
+l'hébergement, COORD pour l'installateur et la fenêtre, K pour le relais ; Q-SD-17 (1)) — sous-tranches **T13s-O**
+(ONLYOFFICE) et **T13s-C** (Collabora), en série (mêmes fichiers) ; forme et voie réseau reprises en v15 ; **condition
+par serveur ajoutée en v16**
+- Décision [D, Q-SD-17 (1), lecture de la coordination] : « un serveur de coédition libre et gratuit est fourni avec
+  l'installateur, au choix de l'administrateur entre ONLYOFFICE et Collabora » ; réponse du propriétaire : « je souhaite
+  quelque chose intégré à l'outil dans l'installeur mais que cela reste gratuit ».
+- **Serveur par serveur** [P, v16 ; relecture de la v15, majeur] : chaque sous-tranche n'est construite qu'après un
+  verdict `oui` de T12b pour son serveur sur un point courant (section 10 de T12b), **ou** après la réponse du
+  propriétaire au cas (ii) du §4.4 pour ce serveur, et dans la limite de cette réponse (par exemple : condition affichée,
+  point installé à part seulement, ou serveur non fourni). Si le propriétaire écarte un serveur, sa sous-tranche n'est pas
+  construite ; l'autre peut l'être. La coordination ne restreint ni ne conditionne seule « au choix de l'admin ».
+- **Forme** [P] : **F2a** (paquet officiel non modifié dans l'installateur de Project OS), si T12b l'établit faisable et
+  si l'avis juridique l'admet. **F1 ou F2b seulement après la confirmation du propriétaire** (cas (iv) du §4.4) : elles
+  s'écartent de la lettre de la décision ; la coordination ne fixe pas seule le sens de « dans l'installeur ».
+- **Voie réseau** [P, §2.14] : **(a) relais par le point** : le serveur n'écoute que la boucle locale de la machine du
+  point (sous WSL 2 en NAT, celle de la machine virtuelle, que Windows joint par `localhost` ; réglages par mode établis
+  par T12b, sections 2 et 7) ; le point relaie vers lui, sur son adresse et son certificat HTTPS (`hosting/service.ts:348-351`), les requêtes
+  HTTP et WebSocket des fenêtres d'éditeur des postes, après vérification du jeton de session de T13 ; chaque poste
+  vérifie le certificat du point dans la partition de la fenêtre par l'empreinte épinglée (`sync/service.ts:668-688`).
+  Repli **(b)** si T12b établit le relais impossible : écoute réseau du serveur en HTTPS, exigée dès qu'un second poste
+  coédite, certificat propre épinglé par chaque poste, port et pare-feu réglés par l'administrateur.
+- Contenu [P] :
+  - écran d'administration du point (« Serveur de coédition sur ce poste », module `hosting`) : choix entre ONLYOFFICE et
+    Collabora ; affichage, avant l'installation, des limites de l'édition gratuite, de la mémoire et du disque requis, des
+    prérequis du poste (Windows Server, WSL 2, virtualisation, droits d'administrateur) et des mentions de licence
+    (article 7 d'ONLYOFFICE, sources offertes) ; refus expliqué si un prérequis manque — **seulement pour un prérequis
+    que le verdict de T12b ou la réponse du propriétaire au cas (ii) admet** ; un serveur que le propriétaire n'a pas
+    retenu n'est pas proposé ;
+  - **contrôles de construction étendus** (COORD ; F2a ou F2b) : le serveur livré est inventorié par
+    `scripts/check-licenses.mjs`, ses avis et ses sources vérifiés, et borné par une exception propre sur le modèle de
+    `ONE_MPL_EXCEPTION` (`licences-lib.mjs:17-22`) ; `scripts/check-package.mjs` contrôle son dossier ;
+  - installation, démarrage et arrêt avec le point ; secret JWT créé et gardé au point (jamais remis à un poste) ;
+    connecteur de T13 préconfiguré sur l'adresse du **relais** du point, **toujours soumis à l'essai de connexion**, sur
+    chaque poste ;
+  - version installée affichée ; **vérification d'une version plus récente seulement sur un geste de l'administrateur**
+    (bouton « Vérifier maintenant », facultatif ; aucun appel à l'éditeur du serveur au démarrage ni à l'ouverture de
+    l'écran : `electron-builder.yml:74-76`) ; mise à jour faite par l'administrateur, jamais en silence ; désinstallation
+    sans toucher aux documents (ils sont au point).
+- Fichiers : `src/backend/modules/hosting/**`, `src/renderer/features/hosting/HostingPage.tsx` (O) ; `sync-server/**`
+  (relais, K ; après T13) ; `src/main/coedit-window.ts` (vérification par empreinte, COORD ; après T13) ;
+  `electron-builder.yml`, `scripts/check-licenses.mjs`, `scripts/licences-lib.mjs`, `scripts/check-package.mjs` (COORD, en F2a ou F2b) ; `deploy/coedition/**` (nouveau) ;
+  `docs/exploitation/COEDITION.md` (nouveau) ; avis de licence livrés.
+- Essais : (1) parcours d'installation, démarrage, coédition de deux comptes **sur deux postes distincts** (le second
+  poste n'héberge ni le point ni le serveur), arrêt, sur la recette hébergée Windows et sous Linux ; rouge si le second
+  poste ne charge pas l'éditeur ou retombe sur la présence ; (2) serveur absent : mode `coedition` refusé, présence ;
+  (3) mentions de licence et lien vers les sources visibles dans l'écran (rouge si absents) ; (4) seulement si F1 est
+  confirmée : paquet dont l'empreinte diffère, refus, rien d'installé ; (5) prérequis manquant (mémoire, WSL,
+  virtualisation, droits) : refus expliqué avant toute installation ; (6) **aucune requête** vers le serveur simulé de
+  publication au démarrage du point ni à l'ouverture de l'écran (compteur à 0, rouge sinon) ; sur le geste
+  « Vérifier maintenant » : avertissement de version, aucune mise à jour sans l'administrateur ; (7) arrêt du point :
+  arrêt du serveur ; (8) voie (a) : depuis un **autre poste**, le serveur ne répond ni sur l'adresse réseau de la machine,
+  ni, sous WSL 2 en NAT, sur l'adresse de la machine virtuelle, ni, en mode « mirrored », sur une adresse de l'hôte
+  (connexion refusée, rouge sinon) ; requête relayée sans jeton de session, avec un jeton expiré ou d'un autre document : refusée par le
+  point, rien n'atteint le serveur ; WebSocket de l'éditeur relayé (session de deux postes tenue plus de 60 s) ; voie (b),
+  si retenue : aucune écoute en HTTP hors boucle locale ; (8b) certificat du point différent de l'empreinte épinglée :
+  la fenêtre d'éditeur refuse le chargement, présence et message ; **(8c)** si le serveur tourne sous WSL 2 en NAT : la
+  lecture de la version et le rappel atteignent le point par l'adresse de l'hôte, en HTTPS, et leurs adresses figurent dans
+  la configuration signée par le point (rouge si le serveur les refuse comme adresses privées ou si le point écoute en
+  HTTP hors de la boucle locale) ; (9) recette humaine sur Windows 11 avec deux PC
+  (Q-CF-B), dont le cas du poste qui héberge le point.
+- Terminé quand : (1) à (9) verts pour le serveur de la sous-tranche, sur l'assemblage.
+- Dépend de : **l'avis juridique** sur la forme de diffusion (condition humaine) ; T12b intégrée ; **pour chaque
+  sous-tranche, un verdict `oui` de T12b pour son serveur ou la réponse du propriétaire au cas (ii)** ; T13 ; en F1 ou
+  F2b, la confirmation du propriétaire (cas (iv)) ; moment A pour `hosting/**` (O, suspendu, §1.4), l'installateur (COORD),
+  `sync-server/**` (K) et `src/main/**` (COORD). **Non prête**.
+
+**T13m — Microsoft 365 comme serveur existant d'une organisation, après vérification à la source** (nouvelle ;
+famille connecteurs ; Q-SD-17 (3))
+- Décision [D, Q-SD-17 (3), lecture de la coordination] : « Microsoft 365 n'est pas retiré : il reste à vérifier à la
+  source (`docs/conception/COEDITION_LICENCES.md` §6) comme serveur existant d'une organisation ».
+- Contenu : d'abord la vérification à la source du §6 point 4 de la note T12 (éligibilité du programme de partenaires de
+  stockage, licence d'édition `SHAREPOINTWAC`, Office Online Server et sa fin de support annoncée au 2026-12-31 [S], voie
+  par OneDrive ou SharePoint et l'API Graph [N], **SharePoint Server sur site** comme serveur existant d'une organisation
+  (coédition dans Word de bureau [S, §1.3 octies]), tarifs), écrite dans une note ; ensuite seulement, s'il existe une voie
+  ouverte à une organisation cliente, un adaptateur de `CoeditProvider` qui s'appuie sur l'OAuth Microsoft 365 de la
+  fiche `connecteurs` (Q-CF-E (a), CF5) ; les documents sortent alors vers Microsoft, choix de l'administrateur affiché.
+- Essais : définis après la vérification ; au minimum ceux de T13 (1) à (8b) sur un profil simulé.
+- Dépend de : un environnement qui joint `learn.microsoft.com` (§4.3 point 4) ; T13 (et, par T13, l'avis juridique) ;
+  CF5 ; l'avis juridique n'est pas une condition propre à T13m (aucune licence libre en jeu), sauf ce que la note de
+  vérification fera apparaître. **Non
+  prête**. Si la vérification ferme toute voie, la coordination le présente au propriétaire (§4.4).
 
 **T4 — Modèles synchronisés**
 - Contenu : **premier commit de K : `switch` exhaustifs de tous les lecteurs (§2.9)** ; clé espace ; portée `grant` ;
@@ -3200,9 +3924,12 @@ préalable au statut « vérifié ». Dépend de : toutes.
 peuvent courir en parallèle, avec leurs commits de `types.ts` dans cet ordre ; T6b et T2b sont intégrées) :
 
 {T2c ∥ (T3a → T1c)} → T1d → T0 → T0k → T0p → T0r → T0n → T0j → T0m (T0m-p compris) → T6r → T2 → T3+T3v → T3b → T3c →
-T3d → T3e → T9 → T11 → T4 → T4p → T5 → T7 → T8 → T13 → T10. **T12** (évaluation, sans code) est **intégrée**
-(`f0a70fff`) ; T13 attend les vérifications du §6 de sa note et la réponse à Q-SD-17 pour Microsoft 365. Aucune autre
-tranche n'attend une décision du propriétaire.
+T3d → T3e → T9 → T11 → T4 → T4p → T5 → T7 → T8 → T13 → T13s-O → T13s-C → T13m → T10. **T12** (évaluation, sans code) est
+**intégrée** (`f0a70fff`) ; **T12b** (documentaire) court dès maintenant, en parallèle de tout (aucun fichier commun) ; T2c
+et T3a sont en finitions. T13 et T13s attendent **l'avis juridique** (condition humaine) et T12b ; T13m attend T13
+(donc, par elle, l'avis juridique) et la vérification Microsoft à la source. Aucune tranche n'attend une décision du
+propriétaire ; T13s en F1 ou F2b attendrait la confirmation du propriétaire (cas (iv) du §4.4) ; T13s-O ou T13s-C, pour
+un serveur dont le verdict de T12b n'est pas `oui`, attendrait sa réponse au cas (ii).
 
 Suite par fichier partagé [V, périmètres du registre à la tête `fcb702ee` ; fiches
 voisines relues dans leur état du 2026-10-19 au soir] :
@@ -3210,7 +3937,7 @@ voisines relues dans leur état du 2026-10-19 au soir] :
 | Fichier | Suite |
 |---|---|
 | `sync-server/authority.ts` | T6b (intégrée) → **T3a** (ligne du `PUT`) → T0r → T0n → T3 → T3v → T3d → T3e → T11 → T4 → T4p → T5 ; les tranches de `uc08-visibilite` qui le touchent s'y insèrent au moment A |
-| `access/service.ts` | `fuites-historique-listes` (intégré) → **T3a** → FRR et la série d'`uc08-visibilite` → T4 (ordre au moment A) |
+| `access/service.ts` | `fuites-historique-listes` (intégré) → **T3a** (en construction) → FRR et la série d'`uc08-visibilite` → T4 (ordre au moment A) |
 | `sync/contents.ts` | **T3a** → T3 → T3d → T3e → T4 → T4p |
 | `sync/service.ts` | **T3a** (initialisation du cycle, ligne du bilan) → **T1c** (`resolution`, résultats d'envoi et tirage d'une écriture marquée `effect_absent`, échec du rejeu) → T0 (`journalResolution`, `designate`) → T0k → T0p (`onOwnReturn`, `appliedOnReturn`, `onApplied`) → T0r → T3 → T3v → T3d → T3e → T11 → T4 → T5 |
 | `sync/index.ts` | **T1c** (migration) → T0 (migration `designated_by`) → T0k → T0r → T3v → T3e |
@@ -3222,7 +3949,7 @@ voisines relues dans leur état du 2026-10-19 au soir] :
 | `core/sync/conflicts.ts`, `ConflictsSection.tsx` | T0r → T3v |
 | `core/sync/protocol.ts`, `contracts/api/sync.ts` | **T1c** (`contracts/api/sync.ts`) → T0r → T3 → T3d → T3e → T11 → T4 → T4p |
 | `core/items.ts` | T0r |
-| `core/{links,proposals,projects,project-migration}.ts`, `finance/{service,index}.ts` | T0n |
+| `src/backend/modules/core/{links,proposals,projects,project-migration}.ts`, `finance/{service,index}.ts` | `uc08-E2` (en construction, `core/{handlers,proposals}.ts`) → T0n ; `uc08-E2-b` au moment A |
 | `core/{phases,baselines}.ts`, `contracts/api/core.ts` | T0n → T0j → T6r (`phases.ts`) |
 | `core/index.ts` | T0r → T0n → T0j → T4 |
 | `core/migrations.ts` | T0 → T0j |
@@ -3233,7 +3960,12 @@ voisines relues dans leur état du 2026-10-19 au soir] :
 | `sync/reduced.ts` | T2 → T4 |
 | `sync/scopes.ts` | T4 → T4p |
 | `backup/**`, `core/backup/format.ts` | T3e (CH-80, CH-81, CH-85 : ordre au moment A) |
-| `documents/service.ts`, `documents/index.ts` | T2b (intégrée) → **T2c** → T2 → T3 → T3v → T3b → T3c → T3d → T11 → T4 → T4p → T13 |
+| `documents/service.ts`, `documents/index.ts` | T2b (intégrée) → **T2c** (en construction) → T2 → T3 → T3v → T3b → T3c → T3d → T11 → T4 → T4p → T13 |
+| `sync-server/**` (routes de coédition), `core/sync/protocol.ts` | … → T11 → T4 → T4p → T5 → **T13** (hôte de coédition, signature, rappel restreint, `coedit-v1`) → T13s-O (relais) → T13s-C |
+| `modules/hosting/**`, `HostingPage.tsx` | T3d (O, alerte de place) → T13s-O → T13s-C |
+| `src/main/coedit-window.ts` (nouveau), `src/main/main.ts` | T13 (fenêtre isolée) → T13s-O (vérification par empreinte) → T13s-C ; ordre avec les autres chantiers de `src/main/**` au moment A |
+| `connectors/**`, `core/connectors/catalog/**` | `cf-CF0`, `cf-E1b` (en finitions) → CF-S… (fiche `connecteurs`) → T13 (adaptateurs, entrée « Coédition ») → T13m |
+| `docs/conception/COEDITION_SERVEUR_FOURNI.md` (nouveau), `docs/juridique/POINTS_A_VALIDER_LICENCE.md` | **T12b** seule |
 | `documents/one.ts` | **T2c** |
 | `tests/integration/documents-sans-borne.test.ts` | T2b (intégrée) → **T2c** |
 | `DocumentView.tsx` | T2 → T3 → T3v → T3b → T11 |
@@ -3249,10 +3981,9 @@ voisines relues dans leur état du 2026-10-19 au soir] :
 | `hosting/**`, `HostingPage.tsx` | T3d (O) |
 
 Étapes :
-1. **Maintenant** (après le moment A de chacune) : **T2c** et **T3a**, en parallèle (fichiers disjoints, §3.3) ; **T1c**
-   dès T3a intégrée (fichier commun `sync/service.ts`) ; inscrire au registre les responsables de `core/links.ts`,
-   `core/proposals.ts` et de `PromoteWizard.tsx`. Si la coordination préfère T1c d'abord, T3a l'attend : jamais les deux
-   en même temps.
+1. **Maintenant** (après le moment A de chacune) : **T12b** dès maintenant ; **T2c** et **T3a** en finitions ; **T1c**
+   dès T3a et `ap-T0` intégrées (fichiers communs `sync/service.ts`, `catalog.ts`, `migrations-frozen.test.ts`) ;
+   inscrire au registre les responsables de `core/links.ts`, `core/proposals.ts` et de `PromoteWizard.tsx`.
 2. Après T1c : **T1d**, puis **T0** (fichiers `sync/service.ts`, `sync/index.ts`, `recovery-fields.ts` après T1c ;
    `types.ts` après T1d), puis **T0k** et **T0p**.
 3. Après T0, T1c et T3a (`authority.ts`) : **T0r**.
@@ -3261,8 +3992,10 @@ voisines relues dans leur état du 2026-10-19 au soir] :
 6. Après T0n, T2, T3a : **T3**, puis **T3v** ; les deux intégrées au même moment.
 7. Puis T3b, T3c, T3d, T3e, T9 (après T0 ; après T3 si les préférences suivent la forme P), T11.
 8. T4 (après T3+T3v, T0n, T0p), T4p ; puis T5 (D-UC08-ACC et copies d'actions de la fiche `uc08-visibilite`).
-9. T7 après T0r et T3 (sa partie « modèles » après T4). T8 après T0, T0k, T0r, T0n, T3. T13 après les vérifications du
-   §6 de la note T12, T11, T3+T3v, CF-S et CF-X (et X4 si du code d'extension est exigé).
+9. T7 après T0r et T3 (sa partie « modèles » après T4). T8 après T0, T0k, T0r, T0n, T3. T13 après l'avis juridique,
+   T12b, T11, T3+T3v, CF0 et CF-S ; T13s-O puis T13s-C après T13 et l'avis juridique sur la forme de diffusion (et, en
+   F1 ou F2b, après la confirmation du propriétaire) ; T13m après T13, CF5 et la vérification Microsoft à la source.
+9 bis. **T12b maintenant**, à tout moment : elle ne touche que deux documents.
 10. T10 en dernier.
 
 Aucune tranche intégrée seule ne rouvre un défaut :
@@ -3284,6 +4017,22 @@ Aucune tranche intégrée seule ne rouvre un défaut :
 - T4 commence par les `switch` exhaustifs : sinon six lecteurs ignorent `grant` [V] ;
 - T4p suit T4 sans livraison entre les deux (§2.9) ;
 - T11 seule refuse le mode `coedition` (essai (8)) : il n'existe qu'avec T13 ;
+- **T13 ne range jamais un fichier reçu du serveur comme contenu orphelin** : sinon le balayage du point
+  (`authority.ts:205-210`) retire le travail de coédition d'un ouvreur resté hors ligne plus de sept jours (essai (9)) ;
+- **T13s n'arrive qu'après T13** : le serveur fourni passe par le même connecteur, le même hôte au point et le même essai de
+  connexion qu'un serveur existant ; sinon un serveur « fourni » serait utilisé sans essai (D-CF-11) ;
+- **aucune tranche de coédition n'est intégrée sans l'avis juridique** (T13 et T13s ; T13m par T13) ; T12b ne fait que
+  préparer le dossier ;
+- **T13s n'est intégrée qu'avec le relais par le point et la vérification du certificat dans la fenêtre** (ou, en repli,
+  l'écoute réseau en HTTPS) : sinon seul le poste du point coéditerait et Q-SD-17 (1) serait vidée (relecture de la v14,
+  majeur 2 ; essais (1), (8), (8b) de T13s) ;
+- **T13s n'est construite en F1 ou F2b qu'après la confirmation du propriétaire** (cas (iv) du §4.4) : ces formes
+  s'écartent de la lettre de Q-SD-17 (relecture de la v14, majeur 1) ;
+- **T13s-O et T13s-C ne sont construites, chacune, qu'après un verdict `oui` de T12b pour leur serveur sur un point
+  courant, ou la réponse du propriétaire au cas (ii) pour ce serveur** : sinon la coordination fixerait seule ce que
+  devient « Les deux, au choix de l'admin » (relecture de la v15, majeur) ;
+- **T13 ne range aucun secret JWT sur un poste et ne télécharge un fichier rendu que depuis l'origine du serveur
+  configuré** (essais (12), (13)) ;
 - **T3 déclare toutes les méthodes `documents.*`** (captées, désignantes, non captées, propres au poste) : sinon les méthodes
   de modèle partent au point dès T3, sans R-ECR-7 ni P-PUB, et les marques « vue » et « avertissement confirmé » sont
   rejouées sur d'autres postes (majeur 3 de la relecture de la v10) ;
@@ -3307,44 +4056,62 @@ Aucune tranche intégrée seule ne rouvre un défaut :
 
 **Critère** (consigne de la relecture) : une tranche est « prête » si (1) aucune décision ouverte ne la touche ; (2) ses
 fichiers sont disjoints des autres tranches prêtes, de cette fiche et des fiches voisines, et de tout chantier de code en
-cours — sinon l'ordre imposé est écrit ; (3) elle est intégrable seule sans rouvrir un défaut ; (4) ses essais peuvent
-échouer. Une tranche qui attend une autre tranche non construite n'est pas prête : elle le deviendra dans l'ordre du §3.2.
+cours ou pris au registre — sinon l'ordre imposé est écrit ; (3) elle est intégrable seule sans rouvrir un défaut ; (4) ses
+essais peuvent échouer. Une tranche qui attend le **contenu** d'une autre tranche non construite n'est pas prête : elle le
+deviendra dans l'ordre du §3.2. Une tranche qui ne partage avec une autre qu'un **fichier**, sans dépendre de son contenu,
+est prête **en série** avec elle : l'ordre imposé est écrit (cas de T1c après T3a sur `sync/service.ts` ; `uc08` classe
+FRR « en file » dans la même situation, le registre aussi pour T1c).
 
 **Lecture de P-8 appliquée** (une seule, §1.4) : « chantier en cours » = chantier lancé par la coordination depuis la
-reprise du 2026-10-14 et non intégré. **État lu le 2026-10-19 au soir** [V, `git log`, `git worktree list`, registre
-`583f3d9c`] : aucun chantier de cette fiche ; T12 intégrée (`f0a70fff`), avec `uc08-T8` (`989041f2`) et
-`cf-C` (`da565878`) ; **en cours, d'une fiche voisine : `cf-CF0` et `cf-E1b`** (arbres `wf_36d785df-315-1` et `-2`) ; **en attente, non
-lancée : `ap-T0`**.
+reprise du 2026-10-14 et non intégré. **État lu à `52339cf8`** [V, `git log`, `git worktree list`, `git status --short`,
+registre l. 476-552] : **de cette fiche, `sd-T2c` et `sd-T3a` en finitions** (arbres `wf_51026898-fa3-4`, `-9` et `-1`) ;
+d'une fiche voisine, **`ap-T0` en construction** (`wf_7a5f0ca1-042-1`), `uc08-E2` et `uc08-ACC-1a` en finitions
+(`wf_51026898-fa3-2`, `-3`), `uc08-T8b` et `uc08-RO-1` lancées (`wf_0289c9cf-814-2`) ; `cf-CF0` et `cf-E1b` intégrées ;
+en file : `sd-T1c`, `uc08-FRR`, `uc08-RJ`, `uc08-ACC-1b`, `uc08-E2-b`, `uc08-RO-2`.
 Les lignes ouvertes avant la reprise (CH-40 « accepté », CH-49, CH-79 à CH-87, `TECH.integrite-audit`, M, O) ne bloquent
 pas. Les documents de la coordination (`CONTRACTS.md`, `STATUS.md`, guide, registre) ne comptent pas dans la disjonction
 (§2.12). Chaque tranche est lancée après son moment A.
 
-**Fiches voisines** [V : `docs/conception/propositions-2026-10-17/` à `fcb702ee` (depuis `337d1507`) pour `assistants-projet-admin` v8 et
-`connecteurs-familles` v12, approuvées ; copie hors dépôt pour `uc08-visibilite` v13, non approuvée] :
+**Fiches voisines** [V : `docs/conception/propositions-2026-10-17/` à `52339cf8` : `assistants-projet-admin` v8,
+`connecteurs-familles` v12, `uc08-visibilite` v16, approuvées ; registre l. 476-552 pour les états] :
 
 | Tranche voisine | État | Fichiers | Fichier commun avec T2c, T3a, T1c | Ordre imposé |
 |---|---|---|---|---|
-| `cf-CF0` | en cours | `src/core/contracts/api/connectors.ts`, `src/backend/modules/connectors/{usable,service,migrations}.ts`, `src/core/connectors/catalog.ts` et `catalog/**`, écrans des connecteurs, `ProvidersPage.tsx`, `connector-families.ts`, essais, entrée de `migrations-frozen.test.ts` | l'entrée de `migrations-frozen.test.ts` (T1c), ajoutée par l'intégrateur ; aucune méthode nouvelle (fiche `connecteurs` l. 1655 : « Aucune méthode »), donc rien à classer dans `recovery-fields.ts` | une intégration à la fois sur `migrations-frozen.test.ts` |
-| `cf-E1b` | en cours | `src/backend/modules/connectors/access.ts` (nouveau), `connectors/index.ts`, `connectors-acces-realignement.test.ts`, `connectors-equipe-constat.test.ts` | aucun ; couplage d'essais avec T1c (réalignement) | registre : « la seconde intégrée rejoue les essais de réalignement de l'autre » |
-| `ap-T0` | prête, en attente | `src/core/contracts/api/providers.ts`, `src/core/providers/**`, `src/backend/modules/providers/**`, `src/core/access/catalog.ts` (lignes de `askPreview`, `askRuns`, `ask`), `migrations-frozen.test.ts`, `docs/CONTRACTS.md`, essais | `catalog.ts` et l'entrée de `migrations-frozen.test.ts` (T1c) | registre : « jamais en même temps que `sd-T1c` » ; recommandation [P] : **T1c d'abord** (elle corrige un retrait que la tête fait déjà, `sync/realign.ts:631` ; `ap-T0` ajoute une fonction nouvelle) ; réversible |
-| `uc08` E2, ACC-1a | annoncées prêtes (v13, non approuvée) | `src/backend/modules/core/{handlers,proposals}.ts`, `src/core/access/designation.ts`, essais nouveaux | aucun | — |
+| `cf-CF0` | **intégrée** (`5b6cd1a6`, `c48c2955`) | — | aucun désormais (l'entrée de `migrations-frozen.test.ts` est dans la tête) | aucun |
+| `cf-E1b` | **intégrée** (`43d0b2ad`, `c48c2955`) | `src/backend/modules/connectors/access.ts`, `connectors/index.ts`, `connectors-acces-realignement.test.ts`, `connectors-equipe-constat.test.ts` | aucun ; couplage d'essais avec T1c (réalignement) | registre : « la seconde intégrée rejoue les essais de réalignement de l'autre » : T1c rejoue `connectors-acces-realignement.test.ts` |
+| `ap-T0` | **en construction** (`wf_7a5f0ca1-042-1`, quatrième vague) | `src/core/contracts/api/providers.ts`, `src/core/providers/**`, `src/backend/modules/providers/**`, `src/core/access/catalog.ts` (trois lignes du bloc providers), une entrée de `migrations-frozen.test.ts`, `access-precisions-m.test.ts`, `docs/CONTRACTS.md`, essais | `catalog.ts` et l'entrée de `migrations-frozen.test.ts` (T1c) | registre l. 540 : « `sd-T1c` […] attendent `ap-T0` » : **T1c après `ap-T0`** (la recommandation de la v15, « T1c d'abord », supposait `ap-T0` en attente : retirée) |
+| `uc08` RJ | en file (après `ap-T0`) | `src/core/access/catalog.ts` (une ligne du bloc des réunions), essai | `catalog.ts` (T1c) | fiche `uc08-visibilite` v16 l. 1083-1085 : « `ap-T0` → RJ si `sd-T1c` n'est pas lancée […], sinon `sd-T1c` → RJ ; puis ACC-1b » ; un responsable à la fois |
+| `uc08` T8b, RO-1 | **en construction** (cinquième vague, `wf_0289c9cf-814-2`) | T8b : `docs/guide/etats.md`, `docs/guide/03-methodes-studio.md`, `tests/unit/guide-limites-uc08.test.ts` ; RO-1 : `src/core/access/partial-write.ts`, `tests/unit/acces-lecture-seule-regle.test.ts` (nouveaux) | aucun (RO-1 ne modifie pas `catalog.ts` ; son essai de cohérence exclut les règles `always`, dont les quatre de T1c) | aucun |
+| `uc08` E2, ACC-1a | en finitions (`wf_51026898-fa3-2`, `-3`) | `src/backend/modules/core/{handlers,proposals}.ts`, `src/core/access/designation.ts`, essais nouveaux | aucun | E2 avant T0n (`core/proposals.ts`) |
 | `uc08` FRR | en file | `src/backend/modules/access/service.ts`, `access/citations.ts` (nouveau), essais | `access/service.ts` (T3a) | FRR après T3a (les deux fiches) |
-| `uc08` ACC-1b | en file | `contracts/api/meetings.ts`, `catalog.ts`, `meetings/{service,index,migrations}.ts`, entrée de `migrations-frozen.test.ts`, essai | `catalog.ts` (T1c) | après T1c et `ap-T0` (sa fiche) |
+| `uc08` ACC-1b | en file | `contracts/api/meetings.ts`, `catalog.ts`, `meetings/{service,index,migrations}.ts`, entrée de `migrations-frozen.test.ts`, essai | `catalog.ts` (T1c) | après T1c, `ap-T0` et RJ (sa fiche) |
+
+**En finitions, de cette fiche** (prêtes en v13, prises au registre le 2026-10-19 au soir) : **T2c**
+(`documents/{index,one,service}.ts`, deux essais) et **T3a** (`access/service.ts`, `authority.ts`, `sync/{contents,service}.ts`,
+`sync-depot-ecrivain-limite.test.ts`, et deux essais si `filesDenied` est requis). Leur conception est celle de la v13 ; les
+défauts mineurs de l'annexe H qui les visent reviennent à leur construction et à leur relecture (section finale).
 
 **Prêtes aujourd'hui, dans l'ordre de lancement recommandé** :
 
 | Ordre | Tranche | Fichiers | Décision ouverte ? | Intégrable seule | Essais qui peuvent échouer |
 |---|---|---|---|---|---|
-| 1 | **T2c** (FORMATS) | `src/backend/modules/documents/{index,one,service}.ts`, messages éventuels sous `src/renderer/features/documents/**`, `tests/integration/documents-sans-borne.test.ts` (bloc (7)), `tests/integration/documents-one-gros.test.ts` (nouveau) | aucune (D-SD-14 A prise) | oui (mode individuel ; en équipe, rien n'est envoyé avant T3) ; texte vérifié gardé pour tout `.one` lisible | (1) et (3) rouges à la tête (refus) ; (6) et (7) rouges si le chemin sans lecteur s'ouvre en deçà de 16 Mio ; (10) est de non-régression, non compté |
-| 2 | **T3a** (K) | `src/backend/modules/access/service.ts`, `src/backend/sync-server/authority.ts` (ligne du `PUT`), `src/backend/modules/sync/contents.ts`, `src/backend/modules/sync/service.ts` (cycle et bilan), `tests/integration/sync-depot-ecrivain-limite.test.ts` (nouveau) ; essais existants de `/v1/contents` et des pièces jointes relus | aucune | oui : dépôt élargi, retenue gardée sur refus (jamais d'opération acceptée sans son contenu), lecture inchangée | (1), (2), (4), (5), (7) rouges à la tête ; (3) rouge si la fonction ignore les règles, types ou objets ; (4) rouge si l'opération part ; (6) rouge si tout `403` est lu comme un refus de dépôt ; (10) rouge si une méthode `always` porte une référence de fichier |
-| 3 | **T1c** (K), **après T3a** (`sync/service.ts`) | `src/backend/modules/sync/{realign,station,index,recovery,recovery-fields,service}.ts`, `src/core/contracts/api/sync.ts`, `src/core/access/catalog.ts`, `tests/unit/access.test.ts`, `src/renderer/features/sync/{RecoveryFolder,SyncPage}.tsx`, essais nouveaux (`tests/integration/sync-dossier-recuperation*.test.ts`, `tests/integration/recovery-fields-inventory.test.ts`, `tests/unit/recovery-fields-ecrans.test.ts`) ; à l'intégration, entrée de sa migration dans `tests/unit/migrations-frozen.test.ts` | aucune (D-SD-9 A prise ; O-4 (d) d'`assistants` tenue par la liste des champs saisis) | oui : elle remplace un retrait que la tête fait déjà ; aucun contrat non construit (`sync_ops.changes` existe) ; elle ne rejoue aucune écriture renvoyable ; ses méthodes sont `always` | (1), (13), (14), (15), (16b) dont (iv), (16d), (16e), (16f), (16g), (16h), (16i), (18b) rouges à la tête ou sans la pièce prévue ; (11), (16c), (17), (18), (19), (20), (21) rougissent si la déclaration propre au poste, la liste blanche, la clé unique, le compte, le nom de colonne, le classement ou le regroupement manquent |
+| 1 | **T12b** (COORD, documentaire) | `docs/conception/COEDITION_SERVEUR_FOURNI.md` (nouveau), `docs/juridique/POINTS_A_VALIDER_LICENCE.md` (une rangée) | aucune (Q-SD-17 prise) ; l'avis juridique n'est pas une condition de T12b : elle le prépare ; les cas (ii) et (iv) ne sont pas des conditions : T12b les établit ou les écarte, serveur par serveur | oui : deux documents, aucun code, aucun contrat | bloc de vérifications exécuté par la v16 sur six témoins : (1a) rougit sur chaque `[V]` sans source, même sur une ligne qui en porte un autre sourcé, et sur un §0 absent ; (1b) sur un `src-N` non défini ; (3) sur une section manquante ou un titre non numéroté ; (5) sur une rangée n° 18 absente ou sans renvoi aux rangées n° 10 et n° 12 ; (6) sur un verdict de serveur absent ou illisible, un verdict autre que `oui` sans « cas (ii) », l'absence de F2a, du cas (iv), d'un sens de flux ou de WSL 2 ; (2), (4), (5 bis), (6 bis) en relecture ; la relecture adverse peut refuser |
+| 2 | **T1c** (K), **en série après `sd-T3a`** (en finitions ; `sync/service.ts`) **et `ap-T0`** (en construction ; `catalog.ts`, `migrations-frozen.test.ts`) | `src/backend/modules/sync/{realign,station,index,recovery,recovery-fields,service}.ts`, `src/core/contracts/api/sync.ts`, `src/core/access/catalog.ts`, `tests/unit/access.test.ts`, `src/renderer/features/sync/{RecoveryFolder,SyncPage}.tsx`, essais nouveaux (`tests/integration/sync-dossier-recuperation*.test.ts`, `tests/integration/recovery-fields-inventory.test.ts`, `tests/unit/recovery-fields-ecrans.test.ts`) ; à l'intégration, entrée de sa migration dans `tests/unit/migrations-frozen.test.ts` | aucune (D-SD-9 A prise ; O-4 (d) d'`assistants` tenue par la liste des champs saisis) | oui : elle remplace un retrait que la tête fait déjà ; aucun contrat non construit (`sync_ops.changes` existe) ; elle ne rejoue aucune écriture renvoyable ; ses méthodes sont `always` | (1), (13), (14), (15), (16b) dont (iv), (16d), (16e), (16f), (16g), (16h), (16i), (18b) rouges à la tête ou sans la pièce prévue ; (11), (16c), (17), (18), (19), (20), (21) rougissent si la déclaration propre au poste, la liste blanche, la clé unique, le compte, le nom de colonne, le classement ou le regroupement manquent |
 
-Vérifications de disjonction [V, lecture des listes] : T2c ne touche que `documents/**` et deux essais de documents ;
-T3a et T1c n'ont en commun que `sync/service.ts` (ordre imposé : T3a puis T1c) ; T3a ne touche ni `sync/realign.ts`, ni
-`sync/index.ts`, ni `catalog.ts` ; T1c ne touche ni `sync/contents.ts`, ni `access/service.ts`, ni `authority.ts`, ni
-`sync/copies.ts` ; aucune des trois ne touche `types.ts` ni un fichier de `cf-CF0` ou de `cf-E1b` ; seuls recouvrements
-avec une tranche voisine : `catalog.ts` (T1c, `ap-T0`, ACC-1b), `access/service.ts` (T3a, FRR) et l'entrée de
-`migrations-frozen.test.ts` (T1c, `cf-CF0`, `ap-T0`, ACC-1b), chacun avec son ordre ci-dessus.
+Ordres imposés : **T1c** après l'intégration de `sd-T3a` (`sync/service.ts` ; registre l. 550 : « En file : `sd-T1c`
+(après `sd-T3a` ; couplage d'essais de réalignement avec `cf-E1b`) ») **et après celle d'`ap-T0`** (`catalog.ts` et
+l'entrée de `migrations-frozen.test.ts`, que l'arbre `wf_7a5f0ca1-042-1` modifie ; registre l. 540) ; sur `catalog.ts`,
+l'ordre de la fiche `uc08-visibilite` v16 tient : `ap-T0` → T1c si elle est lancée avant RJ, sinon RJ → T1c ; puis ACC-1b ;
+T1c, intégrée après `cf-E1b`, rejoue ses essais de réalignement (registre l. 492). **T12b** n'a aucun ordre imposé et
+peut courir dès maintenant, en parallèle de tout.
+
+Vérifications de disjonction [V, lecture des listes et `git status --short` des arbres à `52339cf8`] : T12b ne touche que
+deux documents, qu'aucun arbre ni aucune branche non intégrée ne modifie (parmi les documents, les arbres modifient
+seulement `docs/formats/MATRICE.md`, `docs/guide/08-documents-modeles.md`, `connecteurs-familles.md` et, à venir,
+`docs/guide/etats.md` et `docs/guide/03-methodes-studio.md`) ; T1c ne touche ni `sync/contents.ts`, ni
+`access/service.ts`, ni `authority.ts`, ni `sync/copies.ts`, ni `partial-write.ts`, ni un fichier de `sd-T2c`, `uc08-E2`,
+`uc08-ACC-1a`, `uc08-T8b`, `uc08-RO-1` ; ses fichiers communs avec une tranche prise sont `sync/service.ts` (`sd-T3a`),
+`catalog.ts` et, à l'intégration, `migrations-frozen.test.ts` (`ap-T0`) ; T12b et T1c n'ont aucun fichier commun.
 
 **Non prêtes, avec la raison** :
 
@@ -3359,11 +4126,13 @@ avec une tranche voisine : `catalog.ts` (T1c, `ap-T0`, ACC-1b), `access/service.
 | T0m | attend T0r, T0n ; T0m-p aussi T0p et T1d (D-SD-16 A prise) |
 | T6r | attend T0n, T0m (fichier d'essai commun) |
 | T2 | attend T1d et T2c (`documents/service.ts`) |
-| T3+T3v, T3b, T3c, T3d, T3e, T9, T11, T5, T7, T8, T10 | attendent des tranches non construites ; T3d touche aussi `hosting/**` (O, suspendu : ordre au moment A) |
+| T3+T3v, T3b, T3c, T3d, T3e, T9, T11, T5, T7, T8, T10 | attendent des tranches non construites ; T3d touche aussi `hosting/**` (O, suspendu : ordre au moment A) ; T11 attend aussi T3a (en construction) |
 | T4, T4p | attendent T3+T3v, T0n, T0p, T11 (D-SD-15 B prise) |
-| T13 | attend les vérifications du §6 de la note T12 (accès réseau), Q-SD-17 pour Microsoft 365 (§4.4), T11, T3+T3v, CF-S et CF-X (non construites), peut-être X4 |
+| T13 | **avis juridique** (condition humaine) ; T12b ; T11, T3+T3v, CF-S (non construites) ; CF0 intégrée (`c48c2955`) ; moment A de `src/main/**` |
+| T13s-O, T13s-C | **avis juridique** sur la forme de diffusion ; T12b (forme faisable, voie réseau, **verdict du serveur sur un point courant**) ; si ce verdict n'est pas `oui`, réponse du propriétaire au cas (ii) pour ce serveur ; T13 ; en F1 ou F2b, confirmation du propriétaire (cas (iv)) ; moment A de `hosting/**` (O), de l'installateur, de `sync-server/**` (relais) et de `src/main/**` |
+| T13m | vérification Microsoft à la source (environnement, §4.3 point 4) ; T13 ; CF5 de la fiche `connecteurs` |
 
-Points techniques ou de coordination, non bloquants pour T2c, T3a et T1c (§4.3) : moments A (responsables de
+Points techniques ou de coordination, non bloquants pour T12b et T1c (§4.3) : moments A (responsables de
 `core/links.ts`, `core/proposals.ts`, `PromoteWizard.tsx`, ordre de `meetings/**` et de `backup/**`) ; sortie de la
 retenue d'une écriture dont le dépôt est refusé (point 11) ; le responsable de la partie « objets » de `migrate` (xvii-m).
 
@@ -3395,8 +4164,13 @@ retenue d'une écriture dont le dépôt est refusé (point 11) ; le responsable 
 - `UC42.gros-fichiers` (K, FORMATS, T3d : reprise et alerte de place) ; `UC42.etat-servi-allege` (K, COORD pour
   `backup/**`, T3e : état servi sans les octets des fichiers, au-delà de 1 Gio) ;
 - `UC42.validation-equipe` (K pour la détection et le port, FORMATS pour le calcul, T3v) ;
-- `UC42.presence-direct` (K, FORMATS, T11) ; `UC42.coedition-evaluation` (COORD, T12, **intégrée** `f0a70fff`) ; `UC42.coedition-connecteur`
-  (famille connecteurs, T13) ;
+- `UC42.presence-direct` (K, FORMATS, T11) ; `UC42.coedition-evaluation` (COORD, T12, **intégrée** `f0a70fff` ; T12b,
+  évaluation du serveur fourni et dossier juridique, prête) ; `UC42.coedition-connecteur` (famille connecteurs pour les
+  adaptateurs, K pour l'hôte au point, FORMATS pour la version, T13 ; condition : avis juridique) ;
+  `UC42.coedition-serveur-fourni` (O, COORD pour l'installateur et la fenêtre, K pour le relais du point, T13s-O,
+  T13s-C ; conditions : avis juridique ; par serveur, verdict `oui` de T12b ou réponse du propriétaire au cas (ii) ; en
+  F1 ou F2b, confirmation du propriétaire) ; `UC42.coedition-microsoft`
+  (famille connecteurs, T13m ; après vérification à la source) ;
 - `UC42.modeles-prives` (K, FORMATS, T4p : magasins `local` et `own-account`) ;
 - `UC42.replication-packs` (G, T7) ; `UC42.replication-imports` (DATA, T8) ; ERGO (U, T9).
 
@@ -3461,12 +4235,25 @@ v11 (D-SD-14, D-SD-15, D-SD-16). La colonne « Effet » est de cette fiche [P].
 | **Q-RO** | (b) : un rédacteur de réunion à portée partielle garde les écritures de sa réunion (planifier, tenir, préparer et publier le compte rendu, rejeter une proposition), mais ne peut pas accepter une proposition, qui créerait ou modifierait un élément du projet. | T0m-p : la règle « en attente du point » vaut pour tout compte autorisé à publier, rédacteur à portée partielle compris ; le droit lui-même relève de `uc08-visibilite`. |
 | **Q-DES** | (b) : est désignée une personne citée dans tout champ « personne » d'un élément de type action. | T5 : la « personne désignée » dont les documents liés sont lus suit cette définition, appliquée par `uc08-visibilite`. |
 | **Q-VIS** | (a) : en mode « demande d'accès », la personne désignée voit dans « Mon travail » la référence et le titre de l'action, avec la demande d'accès. | Hors de cette fiche ; aucun fichier n'est servi avant l'accès accordé. |
-| **D-AP-1, D-AP-2** | C : les réponses et brouillons de l'assistant d'un projet qui quitte le poste restent sur le poste, masqués et effaçables par leur auteur, et redeviennent lisibles (et publiables) si le projet revient. | T1d gagne le mode `keep` de `recoverableStation` [P] : lignes gardées telles quelles à l'étape 6 du réalignement, sans versement au dossier ; la fiche `assistants` l'emploie ou le remplace (P-8) ; §2.16. |
+| **D-AP-1, D-AP-2** | C : les réponses et brouillons de l'assistant d'un projet qui quitte le poste restent sur le poste, masqués et effaçables par leur auteur, et redeviennent lisibles (et publiables) si le projet revient. | Sans effet sur T1d depuis la v16 : la fiche `assistants` v8 garde ses lignes par une colonne `scope_project_id` sans clé étrangère et n'emploie jamais `recoverableStation` (O-4 (e)) ; le mode `keep` proposé par la v12 est retiré ; §2.16. |
 | **Q-CF-B** | La recette Windows de D-CF-1 est la recette hébergée (GitHub Actions) ; la recette humaine sur Windows 11 seulement pour un connecteur qui ouvre des fichiers Office. | T13 : un connecteur de coédition ouvre des fichiers Office : recette hébergée et recette humaine sur Windows 11. |
 | **Q-CF-A** | L'annuaire d'entreprise (LDAP, Active Directory) est en lecture seule en v1. | Hors de cette fiche. |
 | **Q-CF-C** | (a) : à la sortie, détection et catalogue, fichiers de réglages, extensions et assistant IA facultatif pour créer un connecteur. | Hors de cette fiche ; T13 crée le connecteur de coédition dans ce cadre (D-CF-10). |
 | **Q-CF-D** | (a) : « deux sens » comprend la création chez l'outil et la mise à jour, avec protection contre les doublons. | Hors de cette fiche. |
 | **Q-CF-E** | (a) : OAuth des outils web, messagerie par OAuth, Microsoft 365 et Google (première ressource par fournisseur) à la sortie. | Hors de cette fiche ; le connecteur de coédition Microsoft 365 (T13) s'appuiera sur cet OAuth, sans changer T13. |
+
+### 4.2 bis Décisions prises le 19 octobre 2026 au soir [D]
+
+Réponses du propriétaire, reprises **mot pour mot** de `docs/DECISIONS.md`, l. 171-177 (« Réponses données dans la
+conversation le 19 octobre 2026 au soir »). Q-SD-17 contient elle-même une « lecture de la coordination, à confirmer par le
+propriétaire au besoin », reprise telle qu'elle est écrite ; la fiche l'applique sans l'étendre. La colonne « Effet » est
+de cette fiche [P].
+
+| Code | Décision [D] | Effet dans la fiche |
+|---|---|---|
+| **Q-SD-17** | Coédition des fichiers Office (D-SD-7, niveau 3), réponse du propriétaire : « je souhaite quelque chose intégré à l'outil dans l'installeur mais que cela reste gratuit et si on a déjà un serveur dans notre organisation qu'on ait juste un connecteur à renseigner ou à connecter », et pour le serveur libre : « Les deux, au choix de l'admin » (ONLYOFFICE et Collabora). Lecture de la coordination, à confirmer par le propriétaire au besoin : (1) un serveur de coédition libre et gratuit est fourni avec l'installateur, au choix de l'administrateur entre ONLYOFFICE et Collabora ; (2) une organisation qui a déjà un serveur de coédition s'y branche par un connecteur à renseigner ; (3) Microsoft 365 n'est pas retiré : il reste à vérifier à la source (`docs/conception/COEDITION_LICENCES.md` §6) comme serveur existant d'une organisation ; (4) le propriétaire a été informé, avant de répondre, que la diffusion d'un serveur libre avec un produit propriétaire (D-16) impose des obligations de licence (AGPL pour ONLYOFFICE) et un avis juridique avant diffusion, et que la coédition simultanée dans l'application Word de bureau passe par le nuage de Microsoft. Remplace, pour la coédition, la ligne « Éditeur Office intégré (UC-26) » de `DEPENDENCIES.md` (OnlyOffice et Collabora écartés pour une distribution fermée), sous réserve de cet avis. | (1) → T12b (évaluation de la diffusion, des plateformes, des deux sens de flux, de la mémoire, de la taille, des mises à jour, des limites gratuites, du rappel vers le point) puis T13s-O et T13s-C, en forme F2a (dans l'installateur) ; F1 ou F2b seulement après confirmation du propriétaire (cas (iv) du §4.4, v15) ; (2) → T13 refaite (connecteur à renseigner, hôte au point) ; (3) → T13m (après vérification à la source) ; (4) → aucune tranche de coédition n'est intégrée sans l'avis juridique, condition humaine ; la coédition dans Word de bureau reste hors de T11 et de T13 (§2.15) ; (4) est une information donnée au propriétaire, citée et non reprise comme un fait (§4.3 point 20). La ligne de `DEPENDENCIES.md:182` est déjà revue. T11 inchangée. La question Q-SD-17 de la v13 (§4.4) est close. |
+| **Q-RO-IA** | (a) : un rédacteur de réunion à portée partielle peut faire extraire par l'assistant les actions de la transcription de sa réunion et publier ces propositions selon ses rôles ; il ne peut pas les accepter (Q-RO) ; toute autre demande à l'assistant lui est refusée. | Hors de cette fiche (fiches `assistants-projet-admin` et `uc08-visibilite`) : aucune tranche de cette fiche ne touche l'extraction ni la publication des propositions. |
+| **Q-DES-W** | (b) : sur une action où il est désigné, un compte de portée partielle modifie les champs et change l'état selon ses rôles, mais ne supprime ni ne crée ; le mode « lecture + modification » ouvre la même chose à une personne désignée qui ne lit pas l'action. | T5 : un compte de portée partielle désigné sur une action, ou une personne en mode « lecture + modification », peut enregistrer une version d'un document lié **si** `uc08-visibilite` lit « modifie les champs » comme le permettant (§4.3 point 16) ; dans ce cas, le dépôt de son contenu passe par T3a et la règle écrite du §2.10 s'applique (le chemin d'écriture hors des rôles est ajouté à `accountWritesInProject` par la tranche d'`uc08` qui l'ouvre). Q-ACC-W (a) reste : rien depuis une copie partielle. |
 
 ### 4.3 Points ouverts [O] : techniques, de coordination ou d'environnement (aucun pour le propriétaire)
 
@@ -3476,7 +4263,7 @@ v11 (D-SD-14, D-SD-15, D-SD-16). La colonne « Effet » est de cette fiche [P].
    de `PromoteWizard.tsx` (T4p) ; ordre de `meetings/**` avec les tranches de `uc08-visibilite` (T0m) ; ordre de
    `backup/**` (T3e) ; classement de `connectors/**` et `providers/**` (M, inventaire de T0n, liste des champs saisis) ;
    `hosting/**` (O, T3d) ; ordre de `types.ts` et d'`authority.ts` avec les tranches de `uc08-visibilite` ; ordre de
-   `catalog.ts` entre T1c, `ap-T0` et ACC-1b (faits et recommandation au §3.3 : T1c d'abord) ; ordre de `sync/service.ts`
+   `catalog.ts` entre `ap-T0`, T1c, RJ et ACC-1b (§3.3 : `ap-T0` en construction d'abord, puis T1c et RJ dans l'ordre de lancement, puis ACC-1b ; la recommandation « T1c d'abord » de la v15 est retirée) ; ordre de `sync/service.ts`
    entre T3a et T1c (recommandation : T3a d'abord, §3.2). Si le propriétaire relance un chantier suspendu, P-8 est refaite
    pour les tranches qui touchent ses fichiers.
 2. **`STATUS.md:96`** à mettre à jour par COORD à l'intégration de T2c (D-SD-14 A) ; la mention de la borne de 50 Mo y
@@ -3484,12 +4271,15 @@ v11 (D-SD-14, D-SD-15, D-SD-16). La colonne « Effet » est de cette fiche [P].
 3. **Bornes d'outils sous D-SD-5** [P]. Aperçu, extraction de texte et conversion gardent leur capacité maximale, dite par
    un message, **sans refuser le document** (T2b, intégrée ; T2c pour le `.one`). La capacité d'un outil de lecture est
    une limite écrite, non une interprétation de la décision.
-4. **Vérifications du §6 de la note T12** [O, environnement]. Faits : T12 est intégrée (`f0a70fff`) ; la note dit que le
-   poste d'exécution n'a joint que `github.com` (§0) et recommande de « ne lever T13 pour aucun service tant que le §6
-   n'est pas fait ». Options : (a) faire le §6 quand T13 devient la prochaine tranche, depuis un environnement qui joint les
-   sites des éditeurs ; (b) le faire plus tôt à partir de documents fournis par le propriétaire. Recommandation [P] : (a),
-   puisque la présence (T11) et toutes les tranches avant T13 n'en dépendent pas. La question de portée que la note
-   présente est au §4.4.
+4. **Vérifications à la source** [O, environnement]. Faits : le 2026-10-19, WebFetch joint `github.com` et
+   `hub.docker.com`, mais rend « getaddrinfo ENOTFOUND » pour `helpcenter.onlyoffice.com`, `www.collaboraonline.com`,
+   `learn.microsoft.com`, `support.microsoft.com`, `www.gnu.org`, `www.mozilla.org` (§1.3 octies). Après Q-SD-17, le §6
+   de la note T12 se répartit ainsi : points 1 et 3 (tarifs des éditions payantes) perdent leur poids (serveur gratuit),
+   leurs limites et la présence de WOPI passent à T12b ; point 2 (avis juridique) devient la condition de T13 et T13s ;
+   point 4 (Microsoft) passe à T13m ; points 5 et 6 (Windows, hors ligne, essai réel) à T12b, T13 et T13s. Options : (a)
+   faire T12b maintenant avec les sources joignables et marquer le reste [S] ou [N], puis compléter depuis un
+   environnement qui joint les éditeurs avant T13s ; (b) attendre cet environnement pour T12b. Recommandation [P] : (a) :
+   T12b sert d'abord à préparer l'avis juridique, qui porte sur des textes de licence lisibles sur `github.com`.
 5. **`migrate` et ses objets** [O, technique] : les valeurs des objets sont recalculées sur l'état local
    (`project-migration.ts:98-127`) ; hors de T0n, essai témoin (xvii-m) ; la coordination nomme le responsable.
 6. **`.one` modifié illisible** [O, hors de cette fiche] : `STATUS.md:96` liste encore le « refus répété d'un `.one`
@@ -3505,8 +4295,8 @@ v11 (D-SD-14, D-SD-15, D-SD-16). La colonne « Effet » est de cette fiche [P].
 9. **`meeting_minutes_drafts`** [O, pour C] : `rev + 1` (`meetings/service.ts:1200, 1302`), contraire à R-ECR-2 ; la sonde
    du relecteur de la v11 montre un CONFLICT du brouillon avant deux publications concurrentes. T0r présente le refus ;
    la convergence des brouillons reste hors de cette fiche.
-10. **Mode `keep` de T1d** [P, coordination] : proposé pour D-AP-1 et D-AP-2 C ; la fiche `assistants-projet-admin`
-    l'adopte ou demande un autre contrat, au moment A de T1d.
+10. **Mode `keep` de T1d** [P, coordination] : **clos en v16** ; la fiche `assistants-projet-admin` v8 ne l'emploie pas
+    (O-4 (e)) ; il est retiré de T1d (point 22).
 11. **Sortie de la retenue d'une écriture dont le dépôt est refusé** [O, technique, K]. Faits : à la tête comme après
     T3a, une opération dont le contenu reçoit `403 no_write_access` reste à envoyer, avec les suivantes (ordre gardé,
     `sync/service.ts:2714-2723`), tant que le compte n'a aucune écriture qui atteint le projet. Options : (a) la laisser
@@ -3518,36 +4308,147 @@ v11 (D-SD-14, D-SD-15, D-SD-16). La colonne « Effet » est de cette fiche [P].
     `sync/service.ts:2983` ; marque gardée, `:2977-2982`, mais l'échec n'est ni consigné ni compté). Recommandation [P] :
     traiter la marque `at-return` avec la même règle dans T1c (mêmes lignes), si la coordination l'accepte au moment A ;
     T1c n'en dépend pas.
+13. **Qui enregistre la version rendue par le serveur de coédition** [O, technique, K et FORMATS]. Faits : le point ne
+    rédige aucune opération (il rejoue celles des postes) ; le balayage retire un contenu que rien ne désigne après sept
+    jours (`authority.ts:205-210`). Options : (a) le poste qui a ouvert la session enregistre la version, le contenu reçu
+    étant tenu par la session au point jusque-là ; (b) tout poste d'un participant peut l'enregistrer, le premier gagne ;
+    (c) le point écrit la version lui-même. Recommandation [P] : (a), avec un geste « enregistrer la coédition » offert à
+    tout participant qui peut écrire si l'ouvreur ne revient pas ; (c) écartée (un auteur de point n'existe pas dans le
+    modèle des opérations).
+14. **Secret partagé et certificats** [O, technique, O et K]. Faits : le secret JWT d'ONLYOFFICE est celui de
+    l'intégrateur, ici **le point seulement** (§2.14, T13) ; un serveur existant doit faire confiance au certificat du
+    point, souvent autosigné ; l'épinglage du certificat du point est **livré pour le transport** du poste
+    (`sync/service.ts:668-688`, `:334` ; registre l. 260 ; la question O-3 de `O-hebergement.md:95-96` est close pour
+    lui), **pas pour une fenêtre** Electron (§1.3 octies). Restent à établir par T12b puis à concevoir par T13 et T13s :
+    où l'administrateur règle le secret côté point ; comment le serveur existant accepte le certificat du point (réglage
+    du serveur [N]) ; comment la fenêtre d'éditeur applique l'empreinte épinglée (partition de la fenêtre).
+15. **UC-26 et R-02 face à Q-SD-17** [C, coordination]. `docs/USE_CASES.md:49` dit « la modification d'un fichier reste
+    faite dans l'éditeur du poste (pas d'édition intégrée demandée) ». Lecture [C] : Q-SD-17, postérieure et explicite,
+    demande « quelque chose intégré à l'outil » **pour la coédition** ; l'ouverture ordinaire reste celle de l'éditeur du
+    poste ; l'éditeur du serveur ne s'ouvre qu'en mode `coedition` choisi par l'administrateur. La coordination annote
+    `USE_CASES.md:49` à l'intégration de T13. Ce n'est pas une question au propriétaire : sa réponse vise ce cas.
+16. **Q-DES-W et documents liés à une action** [O, coordination avec `uc08-visibilite`] : « modifie les champs […] mais ne
+    supprime ni ne crée » ; D-UC08-ACC couvre « l'action et les documents qui lui sont liés ». Savoir si enregistrer une
+    nouvelle version d'un document lié est « modifier » relève de la fiche `uc08-visibilite` (responsable de D-UC08-ACC) ;
+    T5 applique sa lecture au moment A, sans règle propre ici.
+17. **Diffusion et marques dans l'installateur** [O, coordination] : la rangée n° 10 du tableau de
+    `docs/juridique/POINTS_A_VALIDER_LICENCE.md` (« Composants tiers », ligne 52 du fichier) vise l'attribution des
+    licences MIT et des composants de Chromium et demande une « règle pour toute dépendance future distribuée » ; la
+    rangée nouvelle de T12b (n° 18) porte le serveur de coédition et y renvoie, ainsi qu'à la rangée n° 12 (« Mises à jour
+    et sécurité », ligne 54, règlement (UE) 2024/2847). Le doublon de la rangée n° 17 (lignes 59 et 60 du fichier) est à
+    corriger par la coordination. Règle du dépôt : « Copyleft fort (GPL/AGPL) exclu des composants distribués sans
+    décision explicite » (`DEPENDENCIES.md:166-167`) ; précédent R-FONC002-ONE (`DECISIONS.md:79`), sans extension aux
+    autres composants MPL ; contrôles de construction à étendre (COORD, T13s) : ils ne voient aujourd'hui ni ne refusent un
+    serveur copié par `extraResources` (§1.3 octies, ajouts de la v16).
+18. **Voie réseau du serveur fourni** [O, technique, K, O, COORD]. Faits : l'éditeur se charge dans la fenêtre de chaque
+    participant depuis le serveur de documents [V, §1.3 octies] ; le point écoute la boucle locale par défaut et exige
+    HTTPS pour toute autre adresse (`hosting/service.ts:348-351`). Options : (a) relais par le point (serveur sur la
+    boucle locale ; une adresse, un certificat déjà épinglé ; contrôle du jeton de session à chaque requête) ; (b) écoute
+    réseau du serveur en HTTPS dès qu'un second poste coédite (second port, second certificat, pare-feu). Recommandation
+    [P] : (a), retenue par la fiche (§2.14, T13s) ; (b) en repli si T12b établit le relais impossible. **Sous WSL 2**
+    [V, §1.3 octies] : en NAT, le relais joint le serveur par `localhost`, mais le sens serveur → point passe par l'adresse
+    de l'hôte (HTTPS, pare-feu de l'interface virtuelle) ; le mode « mirrored » n'existe que sous Windows 11 22H2 ou plus
+    récent. Question technique, pas une question au propriétaire ; ce qui en dépend du propriétaire (un serveur qui ne
+    tourne que sous condition) est le cas (ii) du §4.4.
+19. **Avertissement de nouvelle version du serveur fourni** [O, technique, O] : le produit ne fait aucun appel réseau
+    d'office (`electron-builder.yml:74-76`) ; la vérification d'une version plus récente est facultative et déclenchée
+    par l'administrateur (T13s, essai (6)).
+20. **Information donnée au propriétaire sur Word de bureau** [O, coordination]. Q-SD-17 (4) rapporte que le
+    propriétaire a été informé, avant de répondre, que la coédition simultanée dans Word de bureau « passe par le nuage
+    de Microsoft ». Les extraits lus [S, §1.3 octies] disent « OneDrive ou SharePoint », et SharePoint Server **sur site**
+    permet aussi la coédition dans Word de bureau. La coordination signale au propriétaire que cette information était en
+    partie inexacte ; la fiche ne décide rien et ne change aucune tranche (Word de bureau reste hors de T11 et de T13 ;
+    SharePoint Server entre dans la vérification de T13m). Ce n'est pas une question : la réponse du propriétaire ne
+    portait pas sur Word de bureau.
+21. **Correctifs de sécurité du serveur fourni** [O, technique et juridique, COORD, O] : le produit n'a pas de mise à jour
+    automatique (H-05, `DECISIONS.md:65` ; ADR-0009) ; un correctif du serveur parvient soit par un nouvel installateur de
+    Project OS, soit par le paquet de l'éditeur installé par l'administrateur (version divergente) ; T12b section 5 les
+    compare ; la rangée n° 12 du tableau juridique porte la question des obligations ; T13s applique la voie retenue.
+22. **Demandes O-4 (e) et (f) d'`assistants-projet-admin`** [C, transmises au moment A d'`ap-T0`, registre l. 540-541] :
+    reprises (T1d : `recoverableStation` jamais employé par cette fiche-là, mode `keep` retiré ; T0n : relevés futurs
+    d'`askPropose` et de `publish.ts` à l'inventaire).
 
 La v9 avait aussi deux points désormais retirés : la « lecture [C] » de D-SD-12 B (remplacée par D-SD-15, tranchée B) et
 les replis des sondes de départ de T0n (résultats attendus fixés : (xvii), pc3-close, A5). La v11 avait trois questions au
 propriétaire (D-SD-14, D-SD-15, D-SD-16), tranchées le 19 octobre (§4.2).
 
-### 4.4 Question préparée pour le propriétaire (non bloquante)
+### 4.4 Questions au propriétaire : aucune posée maintenant (deux questions préparées, cas (ii) et (iv))
 
-**Q-SD-17 — Microsoft 365 parmi les services de coédition de D-SD-7.**
-- **Décision en vigueur** [D, D-SD-7] : « Le choix est laissé à l'administrateur de l'équipe entre la présence en direct
-  (« Marie modifie ce document », versions parallèles signalées) et la coédition en direct par un connecteur facultatif
-  (Microsoft 365, ONLYOFFICE ou Collabora), après évaluation des licences et du coût ; sans ce service, la présence en
-  direct s'applique. »
-- **Faits** (note T12 intégrée, `docs/conception/COEDITION_LICENCES.md`) : pour Microsoft 365, la conclusion est « Non
-  évaluable, avec deux conditions défavorables [S] » (§5). Les extraits de recherche des pages officielles disent que le
-  programme de partenaires de stockage (édition par WOPI) « n'est pas ouvert directement aux clients Microsoft 365 » [S] ;
-  la note en tire qu'« un point d'équipe auto-hébergé ne remplit probablement pas la condition » [H] ; la voie sur site
-  (Office Online Server) a une « fin de support annoncée au 2026-12-31 [S] ». Aucune page primaire de Microsoft n'a pu
-  être lue (§0) ; la voie par OneDrive ou SharePoint n'est pas évaluée [N] (§6 point 4 (d)). La note présente la
-  conséquence au propriétaire sans la décider (§8).
-- **Ce qui ne dépend pas de la réponse** : la présence en direct (T11) et toutes les tranches avant T13 ; ONLYOFFICE et
-  Collabora gardent leur évaluation propre.
-- **Options** :
-  - (a) garder Microsoft 365 dans D-SD-7 et trancher après la vérification à la source (§6 point 4 de la note) ; T13 ne
-    traite Microsoft 365 qu'après ;
-  - (b) retirer Microsoft 365 des services de coédition de D-SD-7 dès maintenant, sur la foi des extraits ; ONLYOFFICE et
-    Collabora restent ;
-  - (c) garder Microsoft 365 seulement pour une équipe dont les documents sont aussi stockés chez Microsoft (OneDrive ou
-    SharePoint), voie non évaluée ; les fichiers sortiraient alors vers Microsoft.
-- **Recommandation** [P] : (a). Aucune tranche prête ni prochaine n'en dépend, et les faits défavorables sont des extraits
-  secondaires ; la vérification à la source peut précéder T13.
+**Q-SD-17 est tranchée** (§4.2 bis). La question préparée par la v13 (Microsoft 365 parmi les services de D-SD-7) est
+close par la réponse du propriétaire, plus large : serveur libre fourni, au choix de l'administrateur entre ONLYOFFICE et
+Collabora ; connecteur vers un serveur existant ; Microsoft 365 gardé, à vérifier. La v13 citait à tort le « §8 » de la
+note T12 pour « présente la conséquence au propriétaire sans la décider » : l'énoncé est au §5 de la note (l. 154 et
+156-159), qui dit aussi « Aucune décision du propriétaire n'est demandée à ce stade ». La v13 préparait néanmoins la question parce que la
+note annonçait un effet possible sur D-SD-7 et qu'aucune tranche n'en dépendait ; le propriétaire y a répondu le soir
+même (annexe H, mineur 5 : référence corrigée ici).
+
+Ce qui n'est **pas** une question au propriétaire :
+- l'**avis juridique** sur la diffusion d'un serveur AGPL ou MPL avec un produit propriétaire (D-16, D-29) : c'est une
+  **condition humaine** de T13 et T13s (T13m n'en dépend que par T13), préparée par T12b (dossier au tableau
+  `docs/juridique/`) ;
+- la mémoire, la taille de l'installateur, la voie réseau (relais ou écoute réseau, §4.3 point 18), les réglages de WSL
+  2 : questions techniques, établies par T12b et conçues par T13s ; **mais** si un serveur ne tourne pas gratuitement sur
+  un point courant sans condition, ce que devient « au choix de l'admin » revient au propriétaire (cas (ii) ci-dessous) ;
+- la faisabilité de **F2a** (paquet dans l'installateur) : question technique et juridique, établie par T12b et l'avis ;
+- les vérifications à la source (§4.3 point 4) : environnement.
+
+**La forme de diffusion n'est pas une question purement technique.** F2a applique la lettre de Q-SD-17 (« intégré à
+l'outil dans l'installeur ») ; **F1** (téléchargement chez l'éditeur au moment de l'installation) et **F2b**
+(installateur compagnon) **s'en écartent**. La lecture de la coordination est « à confirmer par le propriétaire au
+besoin » : la coordination ne fixe donc pas seule le sens de « dans l'installeur ». Tant que F2a reste possible, rien
+n'est demandé ; si elle tombe, c'est le cas (iv) ci-dessous.
+
+**« Les deux, au choix de l'admin » n'est pas non plus une question purement technique** (relecture de la v15, majeur).
+Le propriétaire a demandé que l'administrateur choisisse entre ONLYOFFICE et Collabora, et que cela reste gratuit. Si un
+des deux serveurs ne tourne pas gratuitement sur un point courant (poste Windows 10 ou 11 qui fait tourner l'application,
+installateur par utilisateur, sans Docker Desktop payant ; WSL 2 et ses droits compris), le choix de l'administrateur se
+restreint ou se conditionne : la coordination ne fixe pas seule ce que devient alors « au choix de l'admin ». T12b donne
+un verdict par serveur (section 10) ; un verdict autre que `oui` ouvre le cas (ii) **pour ce serveur**, et la sous-tranche
+de T13s qui le fournit n'est pas construite avant la réponse du propriétaire. Les faits relus par la v16 rendent ce cas
+probable pour les deux serveurs [H, §1.3 octies, ajouts de la v16], sans l'établir.
+
+**Quand la coordination reviendrait vers le propriétaire** (la lecture de Q-SD-17 est « à confirmer par le propriétaire au
+besoin ») : (i) si l'avis juridique écarte toutes les formes de diffusion pour un serveur ou pour les deux ; **(ii) si T12b
+conclut, pour un serveur ou pour les deux, qu'il ne tourne pas gratuitement sur un point courant sans condition (verdict
+`sous condition`, `non` ou `non établi`, section 10 de T12b)** ; (iii) si T13m ferme toute voie Microsoft 365 pour une
+organisation cliente ; **(iv) si T12b ou l'avis juridique ne retient, pour un serveur ou pour les deux, qu'une forme hors
+de l'installateur de Project OS (F1 ou F2b)**. Chaque cas serait alors posé en langage simple, avec un exemple, des options
+et une recommandation. Si plusieurs cas se présentent à la fois, ils sont posés ensemble, dans un seul message, serveur par
+serveur. Les questions préparées ci-dessous **ne sont pas posées maintenant** : leur objet et leur recommandation dépendent
+de la conclusion de T12b.
+
+**Question préparée pour le cas (ii)** (non posée ; posée seulement pour le ou les serveurs dont le verdict n'est pas
+`oui`, recommandation à confirmer par la conclusion de T12b) :
+- *Question* : le serveur de coédition « X » ne fonctionne pas tel quel sur un PC Windows ordinaire qui héberge le point
+  d'équipe. Que préférez-vous ?
+- *Exemple* : Collabora ne s'installe pas directement sous Windows : il lui faut le « Linux intégré à Windows » (WSL 2),
+  que seul un compte administrateur du PC peut activer, une fois, et qui exige que la virtualisation soit activée dans le
+  PC. Sur un PC où le service informatique ne l'a pas activé, l'administrateur de l'équipe ne pourrait pas choisir
+  Collabora ; il pourrait toujours choisir ONLYOFFICE si celui-ci fonctionne.
+- *Options* : (a) garder « X » au choix, avec une condition affichée : l'écran explique l'action à faire une fois (par
+  exemple activer WSL 2 avec un compte administrateur) et refuse l'installation tant qu'elle n'est pas faite ; (b) proposer
+  « X » seulement quand le point est installé sur une machine à part (serveur Linux, conteneur), pas sur un PC Windows
+  ordinaire ; (c) ne pas fournir « X » : l'autre serveur reste fourni, et une organisation qui a déjà « X » s'y branche par
+  le connecteur ; (d) si aucun des deux ne fonctionne sur un PC ordinaire : ne fournir aucun serveur, seulement le
+  connecteur vers un serveur existant et la présence en direct.
+- *Recommandation* [P, provisoire] : (a), parce qu'elle garde les deux serveurs au choix de l'administrateur et reste
+  gratuite, en disant honnêtement ce qu'il faut faire une fois ; à revoir selon T12b (si la condition est Windows Server
+  ou une édition payante, (b) ou (c)).
+
+**Question préparée pour le cas (iv)** (non posée ; posée seulement si le cas se présente, recommandation à confirmer
+par la conclusion de T12b) :
+- *Question* : le serveur de coédition ne peut pas être mis dans le fichier d'installation de Project OS. Comment
+  préférez-vous qu'il soit fourni ?
+- *Exemple* : l'administrateur installe Project OS sur le poste qui héberge le point d'équipe. Avec l'option (a), une case
+  « Installer aussi le serveur de coédition ONLYOFFICE » le fait télécharger chez son éditeur pendant l'installation
+  (plusieurs centaines de Mo ; un poste sans Internet ne peut pas l'installer ainsi). Avec l'option (b), il reçoit, à côté
+  de l'installateur de Project OS, un second fichier « Serveur de coédition » à lancer sur ce même poste (sans Internet si
+  T12b l'établit).
+- *Options* : (a) téléchargé chez l'éditeur au moment de l'installation (F1) ; (b) livré dans un second fichier
+  d'installation, fourni avec Project OS (F2b) ; (c) pas de serveur fourni : seulement le connecteur vers un serveur
+  existant et la présence en direct.
+- *Recommandation* [P, provisoire] : (b), parce qu'elle reste « fournie avec » le produit et peut marcher sans accès à
+  Internet ; à revoir selon la conclusion de T12b (installation hors ligne) et l'avis juridique.
 
 ---
 
@@ -3614,18 +4515,31 @@ propriétaire (D-SD-14, D-SD-15, D-SD-16), tranchées le 19 octobre (§4.2).
 | Transfert d'un gros fichier coupé | Renvoi complet, point plein | T3d : reprise à l'octet confirmé, refus avant réception, alerte de place |
 | Présence persistée ou remise à un compte qui ne lit pas | Fuite du nom de la personne qui modifie | Éphémère, mémoire du point, décision d'accès à la lecture (T11, essai 3 et 6) |
 | Coédition par un service tiers sans choix de l'administrateur | Octets d'un document qui sortent de l'équipe | Option d'équipe `coedition` refusée tant qu'aucun connecteur n'a passé son essai de connexion réussi et tracé (un connecteur encore « conçu » est refusé, D-CF-11) ; origine affichée (T11, T13) |
+| **Serveur libre diffusé sans remplir ses obligations** (sources, mentions de l'article 7, licences des composants tiers) | Diffusion contraire à l'AGPL ou à la MPL, risque juridique pour le propriétaire (D-16) | Avis juridique avant toute intégration (T13, T13s) ; dossier de T12b ; mentions et sources vérifiées par un essai (T13s (3)) ; formes F2a, F2b, F1 et F3 étudiées par T12b ; F1 ou F2b seulement après confirmation du propriétaire (cas (iv)) |
+| **Serveur fourni jamais mis à jour** | Failles connues exposées sur la machine du point ; obligations de la rangée n° 12 (règlement (UE) 2024/2847) | Serveur sur la boucle locale derrière le relais du point, qui vérifie le jeton de session (voie (a), T13s (8)) ; version affichée et vérification sur geste de l'administrateur (T13s (6)) ; voie des correctifs comparée par T12b (nouvel installateur ou paquet de l'éditeur ; H-05) ; mises à jour par l'administrateur |
+| **Seul le poste du point coédite** (serveur fourni sur la boucle locale, sans relais) | Essai de connexion des autres postes en échec, présence partout ailleurs : Q-SD-17 (1) vidée | Relais par le point (voie (a)) ou écoute réseau en HTTPS (voie (b)) ; certificat vérifié dans la fenêtre par l'empreinte ; essais T13s (1) sur deux postes, (8), (8b) |
+| **Secret JWT sur chaque poste** | Un membre ou un lecteur signe une configuration d'éditeur ou forge un rappel | Secret au point seulement ; configuration signée par le point (T13 (13)) |
+| **Adresse de rappel forgée** | Le point télécharge depuis une adresse interne (SSRF) | Origine du serveur configuré seulement, aucune redirection suivie (T13 (12)) |
+| **Forme hors de l'installateur retenue sans le propriétaire** | Lecture de Q-SD-17 étendue par la coordination seule | Cas (iv) du §4.4, question préparée ; T13s en F1 ou F2b seulement après sa confirmation |
+| **Appel réseau d'office vers l'éditeur du serveur** | Dépendance à un serveur, contraire à `electron-builder.yml:74-76` | Vérification de version facultative, sur geste de l'administrateur (T13s (6)) |
+| **Fichier de coédition reçu retiré par le balayage** | Travail de plusieurs personnes perdu si l'ouvreur reste hors ligne sept jours | Contenu tenu par la session (T13 (9) ; §4.3 point 13) |
+| **Machine du point sans prérequis** (Windows client sans WSL 2 ni virtualisation, mémoire) | Serveur fourni impossible ou instable sur le poste du point | Verdict par serveur de T12b ; cas (ii) au propriétaire avant construction ; prérequis admis affichés et refus expliqué avant installation (T13s (5)) ; connecteur vers un serveur existant (T13) ; présence (T11) |
+| **« Au choix de l'admin » restreint par la coordination seule** (un serveur seulement sous condition sur un point courant) | Lecture de Q-SD-17 fixée sans le propriétaire (relecture de la v15, majeur) | Verdict écrit par serveur (T12b section 10, vérification (6)) ; cas (ii) du §4.4, question préparée ; T13s-O et T13s-C chacune après un verdict `oui` ou la réponse du propriétaire |
+| **Serveur sous WSL 2 injoignable dans un sens** (NAT : Linux ne joint Windows que par l'adresse de l'hôte) | Rappel ou lecture en échec ; coédition limitée au poste du point | T12b sections 2 et 7 par mode ; point en HTTPS sur une adresse joignable ; adresses dans la configuration signée ; essais T13s (8), (8c) |
+| **Limites de l'édition gratuite** (CODE : 10 documents, 20 connexions [S] ; ONLYOFFICE : 20 utilisateurs recommandés) | Refus ou lenteur au-delà, sans explication | Limites affichées au choix du serveur (T13s) ; essai réel (T13) |
 | Modèle privé `own-account` enregistré sur les postes des autres comptes | Schéma refusé en R-48 | Portée de **table** `account` (T4p, essai (6)) |
 
 ---
 
 ## 6. Estimation recalculée [H]
 
-En cycles, unité de R-48 (33 à 54 cycles). Restant à faire à partir d'aujourd'hui (2026-10-19, tête `fcb702ee`). T1, T1b, T6, T6b, T2b, T12 et CS-1 sont intégrés : 0.
+En cycles, unité de R-48 (33 à 54 cycles). Restant à faire à partir d'aujourd'hui (2026-10-20, tête `52339cf8`, v16).
+T1, T1b, T6, T6b, T2b, T12 et CS-1 sont intégrés : 0. T2c et T3a, en finitions, restent comptées.
 
 | Tranche | Taille | Cycles | Écart avec la v8 |
 |---|---|---|---|
 | T1c | M | 7–9 | v11 : 6–8 ; +1 : clés réellement écrites et essais des écrans, écritures renvoyables jamais rejouées (`outcome`, tirage d'une écriture marquée), droits `always`, regroupement à l'écran |
-| T1d | S | 1–2 | nouvelle (déclaration `recoverableStation`, sortie de T1c) |
+| T1d | S | 1–2 | nouvelle (déclaration `recoverableStation`, sortie de T1c) ; v16 : mode `keep` retiré, sans effet sur la fourchette |
 | T0 | M | 4–7 | v10 : 4–6 ; `pinnedFields`, ordre des raisons, `designated_by` |
 | T0k | S | 1–1 | inchangé |
 | T0p | S | 1–2 | nouvelle (port au retour, avancé de T3) |
@@ -3647,18 +4561,21 @@ En cycles, unité de R-48 (33 à 54 cycles). Restant à faire à partir d'aujour
 | T3e | M | 5–7 | nouvelle (état servi sans les octets des fichiers) |
 | T9 | M | 3–5 | inchangé |
 | T11 | M | 4–6 | inchangé (+ coédition par poste) |
-| T12 | — | 0 | **intégrée** (`f0a70fff`) ; le §6 de sa note est compté dans T13 |
-| T13 | L | 8–12 | inchangé, un premier service |
+| T12 | — | 0 | **intégrée** (`f0a70fff`) |
+| T12b | S | 3–4 | v15 : 2–3 ; verdict par serveur sur un point courant, WSL 2 dans les deux sens, règle de licence et contrôles de construction, correctifs de sécurité, vérifications refaites |
+| T13 | L | 11–15 | v14 : 10–14 ; signature au point, rappel restreint à l'origine, fenêtre isolée, essais (12), (13) |
+| T13s-O | M | 6–9 | v14 : 5–7 ; relais HTTP et WebSocket au point, vérification par empreinte dans la fenêtre, essais sur deux postes |
+| T13s-C | M | 4–7 | v14 : 4–6 ; relais WebSocket de Collabora (`/cool/…/ws`) |
 | T4 | L | 10–13 | inchangé (garde d'enregistrement d'une version : inclus) |
 | T4p | L | 9–12 | v9 : 8–11 ; écran du passage en équipe, nom d'un modèle privé, essais (12) à (14) |
 | T5 | M | 4–6 | inchangé (garde de copie partielle retirée) |
 | T7 | S | 2–3 | inchangé |
 | T8 | L | 4–7 | inchangé |
 | T10 | M | 3–5 | inchangé |
-| **Total** | | **125–183** | v12 : 126–185 |
+| **Total** | | **141–206** | v15 : 140–205 |
 
-Hors total : services de coédition au-delà du premier (T13b, T13c :
-3 à 5 cycles chacun [H]) ; recette Windows et deux PC réels. Le total de la v9 monte de 12 à 17 cycles par rapport à la v8 :
+Hors total : T13m (Microsoft 365, 3 à 5 cycles [H], seulement si la vérification à la source ouvre une voie) ; recette
+Windows et deux PC réels ; délai de l'avis juridique (humain, non chiffré). Le total de la v9 monte de 12 à 17 cycles par rapport à la v8 :
 travail sans fichier et valeurs gardées (T1c, T0r), désignation à N opérations (T0, T3), inventaire et règle de `projects` (T0n),
 A2 et A3 (T0m), outils de lecture (T2b), garde de D-SD-13 (T3v), magasins des modèles privés (T4p). Si l'évaluation de T12
 écarte un service, T13 est réduit d'autant.
@@ -3666,8 +4583,12 @@ A2 et A3 (T0m), outils de lecture (T2b), garde de D-SD-13 (T3v), magasins des mo
 La v11 ajoutait 10 à 16 cycles à la v10 : liste des champs saisis et écritures locales (T1c), `pinnedFields` (T0), lignes
 figées (T0j, T0m-p), classement des méthodes de Documents (T3), état servi allégé (T3e). La v12 retire T6b et T2b
 (intégrées, 4 à 6 cycles), ajoute T2c (1 à 2, D-SD-14 A), T1c (+1) et T3 (+0 à 1) : total 126 à 185. La v13 retire T12
-(intégrée, 1 à 2 cycles) : total 125 à 183 ; T1c et T3a restent dans leur fourchette. La colonne « Écart » compare à la
-version précédente pour les lignes changées.
+(intégrée, 1 à 2 cycles) : total 125 à 183 ; T1c et T3a restent dans leur fourchette. La v14 remplace T13 (8 à 12) par
+T13 (10 à 14) et ajoute T12b (1 à 2), T13s-O (5 à 7) et T13s-C (4 à 6) : 125 − 8 + 10 + 1 + 5 + 4 = 137 et
+183 − 12 + 14 + 2 + 7 + 6 = 200. La v15 porte T12b à 2–3 (+1, +1), T13 à 11–15 (+1, +1), T13s-O à 6–9 (+1, +2) et
+T13s-C à 4–7 (+0, +1) : 137 + 1 + 1 + 1 + 0 = 140 et 200 + 1 + 1 + 2 + 1 = 205. La v16 porte T12b à 3–4 (+1, +1) :
+140 + 1 = 141 et 205 + 1 = 206 ; T13s garde sa fourchette (les essais (8) élargi et (8c) remplacent des essais déjà
+comptés). La colonne « Écart » compare à la version précédente pour les lignes changées.
 
 ---
 
@@ -4591,7 +5512,7 @@ T1c « prête, sous réserve de mineurs » ; T2c « prête » ; T12 « prête, m
 
 ---
 
-## 13. Réponses à la relecture
+## 13. Réponses à la relecture de la v12 (historique)
 
 Relecture de la v12 (2026-10-19, annexe G) : 1 défaut majeur, 8 mineurs. Chaque défaut est relu au code de la tête
 `fcb702ee` (fichiers de `src/` identiques à `4a291a08`, tête de la relecture), sans sonde nouvelle ni arbre créé ; la
@@ -4720,7 +5641,7 @@ d'échouer, non par une sonde ; l'état des chantiers en cours (`cf-CF0`, `cf-E1
 leurs arbres au soir du 2026-10-19 ; leurs fichiers peuvent encore s'étendre avant intégration (P-8 au moment A) ; `uc08-visibilite` v13 n'est pas approuvée, ses tranches peuvent
 encore changer ; les faits de la question Q-SD-17 sont ceux de la note T12 ([S], non lus à la source).
 
-## Annexe — dernière relecture d'architecte (v13, 2026-10-19), texte reçu
+## Annexe H — relecture d'architecte de la v13 (2026-10-19), texte reçu ; réponses dans la section finale
 Verdict : approuvée.
 - **minor** : T3a, liste des fichiers incomplète. Deux essais construisent un ContentCycle littéral : tests/integration/meetings-attachments.test.ts:93-95 et tests/unit/sync-fichiers-geres.test.ts:54-56. Or le typecheck couvre tests/ (tsconfig.node.json, include « tests »). Si le champ filesDenied est requis, ces deux fichiers ne compilent plus. sync-fichiers-geres.test.ts manque à la liste, et meetings-attachments.test.ts y est déclaré « sans changement attendu ». Correction : rendre le champ facultatif, ou ajouter les deux fichiers. Aucune autre tranche prête ne les touche, la disjonction n'en souffre pas.
 - **minor** : T3a, portée du PUT non décrite. authority.ts:2203-2219 reçoit aussi les contenus partagés des enregistrements (RECORDINGS_SHARED_CONTENT, recordings/index.ts:85-93). recordingShares.publish est une écriture sur project() (catalog.ts:443). Cas touché : un éditeur qui a recordingShares.publish sans items.create. À la tête, il reçoit 403 no_write_access, compté depositRefused ; le partage est alors accepté sans contenu (limite écrite à contents.ts:63-67, MC38-K37-4). Avec accountWritesInProject, il dépose. L'effet est favorable, mais la fiche ne le dit pas et aucun essai ne le couvre. recordings-shares*.test.ts manque aux essais relus, et le commentaire de contents.ts:63-67 devient en partie faux. Correction : ajouter un cas à l'essai (contenu déposé, partage servi) et mettre ce commentaire à jour.
@@ -4757,3 +5678,469 @@ Synthèse du relecteur : Fiche approuvable : aucun défaut bloquant ni majeur, s
 - Le montage des essais (8) et (5) est à préciser, avec un bilan trompeur à vérifier dans (4).
 - La question Q-SD-17 cite le §8 de la note T12 au lieu du §5.
 - La suite par fichier de core/proposals.ts omet E2 d'uc08, et la formulation « prête après T3a » est à préciser.
+
+---
+
+## Annexe I — relecture d'architecte de la v14 (2026-10-19, tour 1), texte reçu ; réponses à la section 15
+
+Verdict : **refusée** (`approve: false`).
+- **major** : Q-SD-17 est mal reprise sur la forme de diffusion. La lecture de la coordination dit « un serveur de coédition libre et gratuit est fourni avec l'installateur », et le propriétaire a écrit « intégré à l'outil dans l'installeur ». La forme F1 de T12b fait l'inverse : « l'installateur ou l'écran d'administration du point télécharge, à la demande de l'administrateur, le paquet officiel […] chez l'éditeur ; Project OS ne transmet aucun octet du serveur ». Il faut un accès Internet à l'installation, et le cas « poste sans accès à Internet » est seulement « à établir ». Pourtant la fiche traite F1 comme un choix technique. Le §4.4 range « la forme de diffusion (F1, F2) » parmi les « questions techniques ». T13s se construit « dans la forme que T12b recommande et que l'avis juridique admet (F1 ou F2) ». Le §5 donne « forme F1 étudiée en premier » comme parade. Enfin, la liste « Quand la coordination reviendrait vers le propriétaire » (cas (i) à (iii)) ne prévoit pas le cas où seule une forme hors de l'installateur serait retenue. La coordination fixerait donc seule le sens de « dans l'installeur », alors que la lecture est « à confirmer par le propriétaire au besoin ». Correction : écrire que F1 s'écarte de la lettre de la décision ; l'ajouter comme cas (iv) de retour au propriétaire ; T12b le dit dans sa conclusion (section 10) ; T13s ne se construit en F1 qu'après confirmation.
+- **major** : La spécification de T12b, tranche déclarée prête, repose sur une prémisse réseau fausse (sections 5 et 7, reprises au §2.14, au §5 et dans T13s (8)) : le serveur fourni « écoute la boucle locale du poste du point par défaut ». Chez ONLYOFFICE comme chez Collabora, l'éditeur est chargé dans la fenêtre de chaque participant depuis le serveur de documents, puis se relie lui-même au service d'édition. Côté ONLYOFFICE : api.js sous web-apps/apps/api/documents/, et « the document editor […] communicates with the document editing service » ([V] how-it-works.md sur github.com ; [S] api.onlyoffice.com/docs/docs-api/usage-api/doceditor, recherche du 2026-10-19). Côté Collabora : iframe et liaison WOPI. Or la fiche ne décrit que le sens serveur → point (téléchargement et rappel, section 7) et aucun relais par le point (aucune occurrence de « relais » ou de « proxy »). Avec ce défaut, seul le poste qui héberge le point peut coéditer : l'essai de connexion de chaque autre poste échoue, la présence s'applique (T11), et Q-SD-17 (1) est vidée. T13s (1) « coédition de deux comptes » ne passe qu'avec deux comptes sur le même poste. La note T12b évaluerait donc « quel poste fait tourner le serveur » sans le flux poste → serveur : port ouvert sur le poste Windows du point, pare-feu, certificat que la fenêtre Electron de chaque poste doit accepter alors que l'épinglage du point n'est pas livré (O-hebergement.md:95-96). Correction : les sections 2 et 7 de T12b couvrent les deux sens ; §2.14, §5 et T13s (8) choisissent l'une de deux voies, soit un relais par le point (à concevoir), soit une écoute réseau en HTTPS exigée dès qu'un second poste coédite.
+- **minor** : La vérification (1) de T12b est mal calibrée. J'ai appliqué `grep -n '\[V\]' … | grep -v 'http\|:[0-9]'` à la note T12, qui a la légende et les usages que T12b doit reprendre : il rend 10 lignes (légende l. 7, puis l. 19, 33, et des renvois courts comme « how-it-works », « README DocumentServer », l. 87, 92, 95, 116, 151, 152). Une note conforme serait donc refusée. À l'inverse, le motif ne voit pas la forme la plus courante d'un [V] sans adresse, « [V, Docker Hub] » : la fiche elle-même l'écrit dans T12b section 3. Correction : exclure la légende, accepter la source dans la même ligne de tableau ou dans une liste de sources nommées, et chercher aussi `\[V,`.
+- **minor** : Word de bureau : T11 et le §0 écrivent que la coédition « passe par le nuage de Microsoft [S, §1.3 octies] », alors que la source citée dit « OneDrive ou SharePoint ». Or SharePoint Server sur site (2016, 2019, SE) permet aussi une coédition, de base et non caractère par caractère, dans Word de bureau ([S] learn.microsoft.com/en-us/sharepoint/governance/co-authoring-overview, recherche du 2026-10-19). Le point (4) de Q-SD-17 rapporte une information donnée au propriétaire : il faut le citer, pas le reprendre comme un fait. T12b section 9 doit préciser ce point et le signaler à la coordination, sans rien décider : l'information donnée avant la décision était en partie inexacte.
+- **minor** : POINTS_A_VALIDER_LICENCE.md : « ligne 10 (« Composants tiers ») » désigne la rangée n° 10 du tableau (ligne 52 du fichier), alors que « l. 59 et 60 » sont des lignes du fichier. De plus, cette rangée ne vise pas « que des licences MIT et Chromium » : elle demande aussi une « règle pour toute dépendance future distribuée » (l. 52). La ligne 18 que T12b ajoute doit y renvoyer. À corriger au §1.3 octies et au point 17 du §4.3.
+- **minor** : Faits utiles à T12b qui ne sont pas relevés : (a) l'installateur NSIS s'installe par utilisateur (`perMachine: false`, electron-builder.yml:94), alors que le serveur ONLYOFFICE pour Windows s'installe comme un service, avec PostgreSQL, RabbitMQ, Redis 5.0 et Erlang ; selon son guide [S], il télécharge pendant l'installation les dépendances qui manquent, si bien que F2 hors ligne est aussi à établir ; (b) les tailles de Docker Hub (899,7 Mo, 468 Mo) sont des tailles d'images, à ne pas comparer telles quelles à la limite d'environ 2 Go de NSIS ; (c) l'avertissement de nouvelle version (T13s (6)) suppose un appel réseau vers l'éditeur du serveur, alors que le produit écrit « Aucune publication […] aucune dépendance à un serveur » (electron-builder.yml:74-76). Cet appel est à rendre facultatif et déclenché par l'administrateur.
+- **minor** : T13 (non prête), sécurité : (a) le secret JWT d'ONLYOFFICE est rangé dans le coffre de chaque poste (le connecteur porte « adresse du serveur et secret JWT », et « chaque poste essaie le sien »). Tout membre, lecteur compris, détient alors la clé qui signe les configurations d'éditeur et authentifie les rappels, alors que dans le modèle d'ONLYOFFICE seul l'intégrateur signe, ici le point. (b) Le rappel « prêt à enregistrer » porte une adresse que le point télécharge : il faut la restreindre à l'origine du serveur configuré (risque de requête forgée côté serveur, SSRF, au point), et aucun essai ne le couvre. À reprendre dans T13, avec un essai.
+- **minor** : Deux incohérences mineures. (a) Le §4.4 dit que l'avis juridique est la « condition humaine de T13, T13s et T13m », alors que T13m dit « l'avis juridique n'est pas une condition propre à T13m » ; il faut choisir une formulation, par exemple « par T13 seulement ». (b) D-CF-11 vise « un connecteur apporté par une extension ». Les adaptateurs livrés avec l'application (T13) en reprennent l'état « conçu » par une proposition [P], pas en application de la décision ; il faut le marquer comme tel.
+
+Synthèse du relecteur (reprise) : relecture hostile de la v14, tour 1, faite à la tête `b1806751` en lecture seule, sans sonde ni arbre. Décisions : Q-SD-17, Q-RO-IA et Q-DES-W citées mot pour mot (comparaison par script à `DECISIONS.md` l. 175-177, trois sur trois) ; la « lecture de la coordination » citée comme telle ; aucune question au propriétaire ; défaut majeur 1 (forme de diffusion rangée parmi les questions techniques ; aucun cas de retour au propriétaire pour une forme hors de l'installateur). Références : une trentaine de `fichier:ligne` exactes (dont `hosting.ts:37-74`, `O-hebergement.md:24-29` et 95-96, `project-os-point.xml:5-7`, `authority.ts:205-210`, `endpoint.ts:47`, `remote.ts:36`, `network.ts:43-44`, `electron-builder.yml:34-53`, 77-80 et 92-100, `DEPENDENCIES.md:182-183`, `USE_CASES.md:49`, `D-documents.md:245-246`, `STATUS.md:85`, note T12 l. 69-71, 86, 94-95, 99-103, 112, 146-174, registre l. 470-515, `realign.ts:631`, doublon de la rangée 17 aux lignes 59 et 60) ; `git grep` ne trouve aucun code de coédition dans `src/` ; estimation 137 à 200 recalculée juste. Faits tiers relus [V] (conditions additionnelles d'ONLYOFFICE, AGPL §5 et §13, `wopi.enable`, versions 10.0.0 et 9.4.0, images de 899,7 Mo et 468 Mo) et confirmés [S] (Windows Server 2016 pour ONLYOFFICE, aucun Collabora natif, Docker Desktop payant pour les administrations, WSL sous MIT, limite de NSIS, Word de bureau par OneDrive ou SharePoint) ; inexactitude mineure : SharePoint Server sur site. Tranches déclarées prêtes : **T1c** réellement prête (conception inchangée depuis la v13 ; seul fichier commun `sync/service.ts` avec `sd-T3a`, ordres écrits avec `ap-T0`, `cf-CF0`, `cf-E1b`) ; **T12b** à fichiers disjoints, intégrable seule, mais défaut majeur 2 (prémisse de la boucle locale) et vérification (1) mal calibrée. Annexe H : mineurs 5 et 6 corrigés ; mineurs 1 à 4 laissés à `sd-T3a` avec une raison valable. Verdict : refusée, deux défauts majeurs, correction textuelle.
+
+---
+
+## 14. Réponses à la relecture de la v13 (historique, v14)
+
+**Relecture reçue pour ce tour** : aucune relecture de la v14 (tour 1 de la révision demandée par Q-SD-17). La dernière
+relecture est celle de la v13 (annexe H, « approuvée », six défauts mineurs). Consigne appliquée : ses défauts sont
+traités **s'ils touchent ce que la v14 change** (T11 à T13 et leurs dépendances, §3.2, §3.3, §4.4). Verdicts :
+**corrigé**, **laissé à la tranche en construction** (avec la raison).
+
+**Mineurs 1 à 4 — T3a (liste des fichiers et `filesDenied` ; portée du `PUT` pour les partages d'enregistrements ;
+essai (6) qui ne peut pas échouer ; montage des essais (8), (5) et bilan de (4)).** **Laissés à la tranche en
+construction.** T3a est prise au registre (troisième vague, arbre `wf_e1fdde96-548-1`) ; la v14 ne change pas sa
+conception. Le registre a déjà repris le mineur 1 dans le périmètre lancé (« et, si le champ `filesDenied` est requis,
+`tests/integration/meetings-attachments.test.ts` et `tests/unit/sync-fichiers-geres.test.ts` », l. 503-506) [V]. Les
+mineurs 2 à 4 portent sur les essais de T3a : ils reviennent à sa construction et à sa relecture adverse, qui les
+vérifient sur son code ; les réécrire dans la fiche pendant la construction ferait deux sources pour la même tranche.
+
+**Mineur 5 — Q-SD-17 cite le §8 de la note T12 au lieu du §5.** **Corrigé** (§4.4) : l'énoncé est au §5 de la note
+(l. 154 et 156-159) ; la question est close, le propriétaire ayant répondu le 19 au soir (§4.2 bis).
+
+**Mineur 6 — coordination : (a) `uc08-E2` absent de la suite de `core/proposals.ts` et abréviation ambiguë ; (b)
+« prête après T3a ».** **Corrigé.** (a) §3.2 : la ligne s'écrit `src/backend/modules/core/{links,proposals,projects,
+project-migration}.ts` et porte `uc08-E2` (en construction) → T0n ; §1.5 le redit. (b) §3.3 : le critère distingue
+l'attente d'un **contenu** (non prête) et le partage d'un **fichier** (prête **en série**, ordre écrit) ; T1c est
+« prête, en série après `sd-T3a` ».
+
+**Consigne (1) — décisions reprises mot pour mot.** Q-SD-17, Q-RO-IA et Q-DES-W sont citées au §4.2 bis, extraites par
+script de `docs/DECISIONS.md` l. 175-177 et comparées par égalité de chaîne (trois sur trois) ; la « lecture de la
+coordination » est citée comme telle, dans la décision, et désignée comme lecture partout où la fiche s'y appuie (T13,
+T13s, T13m). D-SD-7 reste citée mot pour mot (T11, §4.1). Règles, tranches et essais adaptés : T11 (ce qui reste vrai),
+T12 (portée après Q-SD-17), **T12b** (nouvelle), **T13** (refaite), **T13s-O, T13s-C** et **T13m** (nouvelles), §2.12,
+§2.14, §2.15, §3.2, §3.3, §3.4, §4.3 (points 4, 13 à 17), §4.4, §5, §6.
+
+**Consigne (2) — évaluation technique et juridique.** Ce que la v14 établit déjà (§1.3 octies) et ce qu'elle confie à T12b :
+- forme de diffusion : textes lus [V] (AGPL §5, §6, §13 ; conditions additionnelles d'ONLYOFFICE, **sans clause de logo** ;
+  MPL §3.2(a), §3.3) ; trois formes à soumettre au juriste (F1 téléchargement à la source, F2 agrégat, F3 version
+  modifiée) ; aucune conclusion juridique n'est tirée ici ;
+- plateformes : ONLYOFFICE pour Windows annoncé pour Windows Server 2016 ou plus [S] ; aucun Collabora natif sous Windows
+  [S] ; Docker Desktop payant pour une administration [S] ; WSL 2 sous licence MIT, avec virtualisation [S] ; la machine
+  du point peut être un poste Windows (Electron) ou une machine à part (`hosting.ts:37-74`, `O-hebergement.md:24-29`) ;
+- mémoire et taille : 4 Go pour ONLYOFFICE et images de 899,7 Mo et 468 Mo [V] ; environ 1 Go plus 30 à 100 Mo par
+  utilisateur pour Collabora [S] ; ~400 Mo déjà livrés pour la transcription (`DEPENDENCIES.md:183`) ; limite d'environ
+  2 Go de NSIS [S] ;
+- mises à jour : rythme de publication lu [V] ; avis de sécurité [N] ; règle proposée : écoute locale, avertissement,
+  mise à jour par l'administrateur ;
+- limites gratuites : ONLYOFFICE « up to 20 recommended » [V, note T12] ; CODE « suitable for home use » [V],
+  10 documents et 20 connexions [S] ;
+- rappel vers le point : hôte de coédition au point, contenu tenu par la session (T13 ; §4.3 points 13 et 14) ;
+- Microsoft 365 : pages primaires toujours injoignables (ENOTFOUND) → T13m ; Word de bureau : coédition par OneDrive ou
+  SharePoint [S] → hors de T11 et de T13.
+
+**Consigne (3) — tranches prêtes, dans l'ordre** (§3.3) :
+1. **T12b** (COORD, documentaire) — `docs/conception/COEDITION_SERVEUR_FOURNI.md` (nouveau),
+   `docs/juridique/POINTS_A_VALIDER_LICENCE.md` (une ligne) ; aucun ordre imposé ; vérifications (1) à (6) capables
+   d'échouer ;
+2. **T1c** (K), **en série après l'intégration de `sd-T3a`** — `src/backend/modules/sync/{realign,station,index,recovery,
+   recovery-fields,service}.ts`, `src/core/contracts/api/sync.ts`, `src/core/access/catalog.ts`,
+   `tests/unit/access.test.ts`, `src/renderer/features/sync/{RecoveryFolder,SyncPage}.tsx`, essais nouveaux ; entrée de
+   `migrations-frozen.test.ts` à l'intégration (une à la fois avec `cf-CF0`) ; jamais en même temps qu'`ap-T0` ; couplage
+   d'essais avec `cf-E1b`. Conception inchangée depuis la v13 approuvée.
+**Non prêtes** : T13, T13s-O, T13s-C (avis juridique, condition humaine ; T12b ; tranches non construites), T13m
+(vérification à la source, T13, CF5). T2c et T3a sont en construction.
+
+**Consigne (4) — questions au propriétaire** : **aucune** (§4.4). L'avis juridique est une condition, pas une question ;
+la forme de diffusion, les plateformes et les mises à jour sont techniques ; les vérifications à la source relèvent de
+l'environnement. Le §4.4 dit dans quels cas la coordination reviendrait vers le propriétaire.
+
+**Références vérifiées au code pour la v14** (tête `b1806751`, `sed -n` ou `grep -n`) : `DECISIONS.md:24, 37, 110,
+171-177` ; `DEPENDENCIES.md:182, 183` ; `D-documents.md:245-246` ; `USE_CASES.md:49` ; `STATUS.md:85` ;
+`hosting.ts:37-74` ; `O-hebergement.md:24-29, 95-96` ; `deploy/point/windows/project-os-point.xml:5-7` ;
+`authority.ts:205-210` ; `endpoint.ts:47` ; `remote.ts:36` ; `network.ts:43-44` ; `electron-builder.yml:34-53, 77-80,
+92-100` ; `POINTS_A_VALIDER_LICENCE.md` l. 41-60 ; `COEDITION_LICENCES.md` l. 69-71, 80-103, 86, 92-95, 112, 146-159,
+161-174, 181-206 ; `connecteurs-familles.md` l. 1099 ; registre l. 470-515.
+
+**Limites de cette révision** : aucune sonde de code ni aucun arbre ; la conception de l'hôte de coédition (T13) et du
+serveur fourni (T13s) n'est tenue que par des essais écrits, non par une sonde ; les faits de produits tiers marqués [S]
+viennent d'extraits de recherche (hôtes des éditeurs injoignables le 2026-10-19) et les années des publications
+d'ONLYOFFICE ne sont pas affichées ; l'état des arbres est celui du 2026-10-19 au soir et peut changer avant les
+intégrations (P-8 au moment A).
+
+---
+
+## 15. Réponses à la relecture de la v14 (historique, v15)
+
+**Relecture reçue pour ce tour** : relecture d'architecte de la v14, tour 1 (annexe I : refus, 2 défauts majeurs,
+7 mineurs). Verdicts : **corrigé** (avec le lieu), **corrigé en partie** (avec la raison). Tête relue : `b1806751`, dépôt en
+lecture seule ; aucun fichier du dépôt modifié ; aucun arbre créé ; les seules commandes exécutées hors lecture sont les
+vérifications (1a) et (1b) de T12b, essayées sur un témoin et sur la note T12 (fichiers de travail hors dépôt).
+
+**Majeur 1 — forme de diffusion rapportée à la lettre de Q-SD-17.** **Corrigé.**
+- Formes renommées et classées par rapport à la décision : **F2a** (paquet officiel dans l'installateur de Project OS)
+  applique la lettre (« intégré à l'outil dans l'installeur ») ; **F2b** (installateur compagnon) et **F1**
+  (téléchargement chez l'éditeur) **s'en écartent** ; F1 exige Internet à l'installation (T12b section 1).
+- §4.4 : la forme de diffusion n'est plus rangée parmi les questions techniques ; **cas (iv)** ajouté (« si T12b ou l'avis
+  juridique ne retient […] qu'une forme hors de l'installateur de Project OS (F1 ou F2b) »), avec une **question
+  préparée** (non posée), neutre, en langage simple, avec un exemple, trois options et une recommandation provisoire.
+- T12b section 10 dit si F2a est faisable et nomme le cas (iv) ; vérification (6) le contrôle.
+- T13s : construite en F2a ; « F1 ou F2b seulement après la confirmation du propriétaire » ; essai (4) seulement si F1
+  est confirmée ; §3.2 (règle d'intégration), §3.3 (non prêtes), §3.4, §2.12, §0, en-tête et §5 (« forme F1 étudiée en
+  premier » remplacé ; risque « forme hors de l'installateur retenue sans le propriétaire » ajouté).
+- Faits ajoutés qui rendent F2a incertaine, à établir par T12b : installateur par utilisateur
+  (`electron-builder.yml:94`) face à un serveur ONLYOFFICE installé comme service [S] ; installateur d'ONLYOFFICE qui
+  télécharge ses prérequis [S] (F2a et F2b hors ligne à établir).
+
+**Majeur 2 — flux poste → serveur.** **Corrigé.**
+- Faits relus à la source [V] (fichiers bruts lus par `curl`, §1.3 octies) : ONLYOFFICE, « Document editor […] communicates
+  with the document editing service » (`how-it-works.md` l. 16), `api.js` sous `web-apps/apps/api/documents/` et
+  `<iframe>` « that loads the editor from the ONLYOFFICE Docs server » (`doceditor.md` l. 14, 17, 40, 49) ; Collabora, le
+  processus parent « keeping open the Websocket connections to the clients » (`wsd/protocol.txt` l. 1382-1383) et SSL
+  des deux côtés ou d'aucun (`README.md` du miroir, l. 75-77) ; relais de Collabora [S].
+- Au dépôt [V] : le point écoute la boucle locale par défaut et exige HTTPS ailleurs (`hosting.ts:32`,
+  `hosting/service.ts:348-351`). **Nuance au constat du relecteur** : l'épinglage du certificat du point **est livré pour
+  le transport** du poste (`sync/service.ts:668-688`, `:334` ; registre l. 260, « API intégrée au moment C MC35 ») ;
+  `O-hebergement.md:95-96` est une question close ; ce qui manque est l'épinglage pour une **fenêtre** Electron (aucun
+  `setCertificateVerifyProc` ni `certificate-error` dans `src/`). La conclusion du relecteur tient donc pour la fenêtre.
+- Voie choisie [P] (§2.14, T13s, §4.3 point 18) : **(a) relais par le point** (serveur sur la boucle locale ; HTTP et
+  WebSocket relayés sur l'adresse HTTPS du point après contrôle du jeton de session ; certificat du point vérifié dans la
+  partition de la fenêtre par l'empreinte épinglée) ; repli **(b)** écoute réseau en HTTPS dès qu'un second poste coédite,
+  seulement si T12b établit le relais impossible.
+- T12b section 2 couvre le sens poste → serveur (deux voies, pare-feu, certificat de la fenêtre), section 7 le sens
+  serveur → point ; vérification (6) contrôle les deux sens ; section 5 ne prend plus la boucle locale comme mesure de
+  sécurité suffisante.
+- T13s : essai (1) **sur deux postes distincts** (rouge si le second ne charge pas l'éditeur) ; (8) relais : aucune
+  réponse sur l'adresse réseau, jeton absent ou faux refusé au point, WebSocket tenu ; (8b) empreinte différente :
+  chargement refusé. Fichiers ajoutés : `sync-server/**` (relais, K), `src/main/coedit-window.ts` (COORD). §5 : risque
+  « seul le poste du point coédite » ajouté ; §3.2 : règle d'intégration ajoutée. T13 (serveur existant) : la fenêtre se
+  relie directement au serveur, en HTTPS.
+
+**Mineur 3 — vérification (1) de T12b.** **Corrigé.** Règle de citation écrite dans T12b (adresse, `fichier:ligne` ou
+`[V, src-N]` défini dans « Sources ») ; (1a) exclut la légende et le §0, cherche `\[V[],]` ; (1b) contrôle les `src-N`.
+Commandes mises dans un bloc, extraites de la fiche et exécutées : sur le témoin, (1a) rend la seule ligne
+`[V, Docker Hub]` et (1b) rend `src-3` (non défini) ; sur un témoin conforme, rien ; sur la note T12, (1a) rend 8 lignes
+(renvois courts) et exclut l. 7, 19 et 33. Le bloc est réutilisable tel quel par la relecture.
+
+**Mineur 4 — Word de bureau.** **Corrigé.** T11, §0, §2.15 et T12b section 9 : « OneDrive ou SharePoint, SharePoint
+Server sur site compris » [S, §1.3 octies, deux recherches du 2026-10-19 ; `learn.microsoft.com` en ENOTFOUND] ; Q-SD-17 (4)
+est citée comme information donnée au propriétaire, non reprise comme un fait ; §4.3 point 20 : la coordination signale
+au propriétaire que l'information était en partie inexacte, sans rien décider ; T13m vérifie aussi SharePoint Server sur
+site. Ce n'est pas une question : la réponse du propriétaire ne portait pas sur Word de bureau.
+
+**Mineur 5 — rangée 10 du tableau juridique.** **Corrigé** (§1.3 octies, §4.3 point 17, T12b section 1, vérification (5)) :
+rangée n° 10 = ligne 52 du fichier ; elle demande aussi une « règle pour toute dépendance future distribuée » ; la rangée
+n° 18 de T12b y renvoie ; doublon de la rangée n° 17 aux lignes 59 et 60 du fichier [V, `grep -n '^| 10 \|^| 17 '`].
+
+**Mineur 6 — faits utiles à T12b.** **Corrigé.** (a) installateur par utilisateur (`electron-builder.yml:94`) et
+prérequis téléchargés par l'installateur d'ONLYOFFICE [S] : T12b section 1 (F2a, F2b hors ligne à établir) et §2.15 ;
+(b) tailles d'images à ne pas comparer à la limite de NSIS : T12b section 4 (mesurer les fichiers livrés) et §1.3 octies ;
+(c) avertissement de version : facultatif, sur geste de l'administrateur (`electron-builder.yml:74-76`) — T13s contenu et
+essai (6) (aucune requête au démarrage ni à l'ouverture de l'écran, rouge sinon), T12b section 5, §4.3 point 19, §5.
+
+**Mineur 7 — sécurité de T13.** **Corrigé.** (a) Secret JWT **au point seulement** ; le connecteur d'un poste ne porte que
+l'adresse ; le point signe la configuration d'éditeur pour un compte qui lit le document ; essai (13) (aucun secret dans
+le coffre ni la base d'un poste, membre et lecteur ; configuration non signée par le point refusée). (b) Rappel
+restreint à l'origine du serveur configuré, sans redirection suivie ; essai (12) (adresse interne, adresse de
+métadonnées, redirection 302 : refus tracé, compteur de requêtes du témoin à 0). §2.12, §2.14, §3.2 et §5 suivent ; T11
+précise que le connecteur du poste ne porte aucun secret.
+
+**Mineur 8 — incohérences.** **Corrigé.** (a) Formulation unique : l'avis juridique est la condition humaine de **T13 et
+T13s ; T13m n'en dépend que par T13** (en-tête, §0, §1.5, §3 introduction, §3.2, §4.4, T13m). (b) D-CF-11 : « vise un
+connecteur apporté par une extension » ; l'état « conçu » des adaptateurs livrés est **repris par proposition [P]**
+(§2.12, §2.14, T11, T13).
+
+**Consigne (1) — décisions.** Q-SD-17, Q-RO-IA et Q-DES-W restent citées mot pour mot au §4.2 bis (texte inchangé depuis
+la v14, comparé par le relecteur à `DECISIONS.md` l. 175-177, trois sur trois) ; la réponse du propriétaire (« intégré à
+l'outil dans l'installeur ») et la lecture de la coordination sont citées dans T12b et T13s ; seule la colonne « Effet »
+change (forme F2a, cas (iv), information de (4)).
+
+**Consigne (2) — défauts de l'annexe H.** Inchangés : mineurs 5 et 6 corrigés en v14 ; mineurs 1 à 4 laissés à `sd-T3a`
+(en construction, arbre `wf_e1fdde96-548-1`, fichiers inchangés depuis la v14 [V, `git status --short`]) ; le relecteur
+de la v14 a admis la raison.
+
+**Consigne (3) — tranches prêtes, dans l'ordre** (§3.3) :
+1. **T12b** (COORD, documentaire) — `docs/conception/COEDITION_SERVEUR_FOURNI.md` (nouveau),
+   `docs/juridique/POINTS_A_VALIDER_LICENCE.md` (une rangée, n° 18) ; aucune question ouverte ; aucun arbre en cours ne
+   touche ces fichiers ni `docs/juridique/` [V] ; aucune tranche prête d'une fiche voisine non plus ; intégrable seule
+   (aucun code, aucun contrat) ; vérifications (1a) à (7) capables d'échouer, (1a) et (1b) essayées ;
+2. **T1c** (K), **en série après l'intégration de `sd-T3a`** — `src/backend/modules/sync/{realign,station,index,recovery,
+   recovery-fields,service}.ts`, `src/core/contracts/api/sync.ts`, `src/core/access/catalog.ts`,
+   `tests/unit/access.test.ts`, `src/renderer/features/sync/{RecoveryFolder,SyncPage}.tsx`, essais nouveaux ; entrée de
+   `migrations-frozen.test.ts` à l'intégration (une à la fois avec `cf-CF0`) ; jamais en même temps qu'`ap-T0` ; couplage
+   d'essais avec `cf-E1b`. Conception inchangée depuis la v13 approuvée ; jugée « réellement prête » par le relecteur.
+**Non prêtes** : T13 (avis juridique ; T12b ; T11, T3+T3v, CF-S ; CF0 ; moment A de `src/main/**`) ; T13s-O, T13s-C (avis
+juridique ; T12b ; T13 ; en F1 ou F2b, confirmation du propriétaire) ; T13m (vérification à la source, T13, CF5).
+
+**Consigne (4) — questions au propriétaire** : **aucune posée**. Une question est **préparée** pour le cas (iv) (§4.4),
+posée seulement si T12b ou l'avis juridique ne retient qu'une forme hors de l'installateur. L'avis juridique reste une
+condition ; la voie réseau, la mémoire, la taille et les mises à jour sont techniques ; l'information inexacte sur Word
+de bureau est un signalement de la coordination, pas une question.
+
+**Références vérifiées au code pour la v15** (tête `b1806751`, `sed -n` ou `grep -n`) : `hosting.ts:32`, `:37-74` ;
+`hosting/service.ts:348-351` ; `sync/service.ts:290`, `:334`, `:668-688` ; registre l. 260 ; `electron-builder.yml:74-76`,
+`:94` ; `POINTS_A_VALIDER_LICENCE.md:52`, `:59`, `:60` ; `O-hebergement.md:95-96` ; `src/main/main.ts` (fenêtres) ;
+`git grep -n "setCertificateVerifyProc\|certificate-error" HEAD -- src` : vide ; note T12 l. 7, 19, 33, 86, 92-103, 112,
+150 ; `DECISIONS.md:171-177` (inchangé). Estimation recalculée par script : 140 à 205.
+
+**Limites de cette révision** : aucune sonde de code ; le relais par le point (voie (a)) n'est tenu que par des essais
+écrits, et sa faisabilité (adresses absolues, en-têtes, WebSocket) reste à établir par T12b ; les faits marqués [S]
+(Windows d'ONLYOFFICE, relais de Collabora, SharePoint Server) viennent d'extraits de recherche, les pages primaires étant
+injoignables le 2026-10-19 ; l'état des arbres est celui du 2026-10-19 au soir (intégration de `cf-CF0` et `cf-E1b` en
+cours dans la copie principale, non validée) et peut changer avant les intégrations (P-8 au moment A).
+
+---
+
+## Annexe J — relecture d'architecte de la v15 (2026-10-20, tour 2), texte reçu ; réponses à la section 16
+
+Verdict : **refusée** (`approve: false`).
+- **major** : La clause « Les deux, au choix de l'admin » de Q-SD-17 est appliquée avec une condition de retour incomplète, et cela touche T12b, déclarée prête. Au §4.4, les cas (i) et (iv) disent « pour un serveur ou pour les deux ». Le cas (ii) ne joue que si « aucun des deux serveurs ne peut tourner gratuitement sur la machine d'un point courant ». La section 10 de T12b demande seulement si F2a est faisable (installateur par utilisateur, hors ligne, taille), sans dire sur quelle machine de point. Elle ne demande pas, serveur par serveur, s'il tourne sur un point courant, c'est-à-dire un poste Windows 10 ou 11 qui fait tourner l'application Electron. Or les faits déjà relevés par la fiche rendent ce cas probable : Collabora n'a pas de serveur natif pour Windows [S] ; ONLYOFFICE pour Windows annonce Windows Server 2016 ou plus récent [S] ; Docker Desktop est payant pour une administration [S] ; WSL 2 exige des droits d'administrateur et la virtualisation. Exemple : ONLYOFFICE tourne sur le poste du point, mais Collabora seulement sur un point Linux ou sous WSL 2. La fiche ferait alors construire T13s-C avec un « refus expliqué si un prérequis manque », sans revenir au propriétaire. La coordination fixerait seule ce que veut dire « au choix de l'admin », alors que sa lecture est « à confirmer par le propriétaire au besoin ». C'est le même genre de défaut que le majeur 1 de la v14. Correction : écrire le cas (ii) « pour un serveur ou pour les deux » ; dans la section 10 de T12b, exiger pour chaque serveur une conclusion sur un point courant (Windows 10 ou 11, installateur par utilisateur, sans Docker Desktop payant) et l'ouverture du cas (ii) le cas échéant ; ajouter à la vérification (6) un contrôle de cette conclusion.
+- **minor** : L'en-tête du §1.4 a été abîmé par la révision. À la ligne 679 de la fiche, il ne reste que « et arbres non intégrés (procédure P-8) » : « ### 1.4 Branches » a disparu. La v14 l'avait à la ligne 612 et la version du dépôt à la ligne 507. `grep '^#'` ne trouve plus de §1.4, alors que la fiche y renvoie une dizaine de fois (« lecture unique de P-8, §1.4 »). À rétablir.
+- **minor** : Des lectures de code sont marquées [C] au lieu de [V]. Ligne 652 : « Au dépôt [C], relus par `sed -n` et `grep -n` ». Ligne 5513 : « Au dépôt [C] : le point écoute la boucle locale… ». Or la légende réserve [C] aux choix écrits de la coordination ou d'un chantier.
+- **minor** : La vérification (1a) de T12b reste calibrée sur une seule forme de titres. L'awk ne commence qu'à `/^## 1[. ]/`, et la vérification (3) n'impose pas cette numérotation (« grep -n '^## ' et relecture »). Essai fait : sur une note témoin titrée « ## Formes de diffusion », avec `[V]` et `[V, Docker Hub]` sans adresse, (1a) ne rend rien. Une note qui ne numérote pas ses sections passe donc sans contrôle. Correction : imposer « ## N. » dans la vérification (3), ou faire démarrer (1a) à la fin du §0. Détail : (1b) écrit dans /tmp/def et /tmp/used ; un `mktemp` conviendrait mieux.
+- **minor** : La section 7 de T12b et la voie (a) supposent que le serveur fourni est sur la boucle locale de la machine du point. Or, sur un point Windows, Collabora, et ONLYOFFICE hors de Windows Server, ne tourneraient que sous WSL 2 ou dans un conteneur. En mode NAT de WSL 2 (le mode par défaut), Linux joint Windows par l'adresse IP de l'hôte, pas par 127.0.0.1 ; le mode « mirrored » n'existe que sous Windows 11 22H2 ou plus récent [S, learn.microsoft.com/windows/wsl/networking, recherche du 2026-10-19 ; WebFetch rend ENOTFOUND]. Le sens serveur → point (lecture de la version et rappel) ne passe alors pas par la boucle locale : le point doit écouter une adresse joignable depuis la machine virtuelle, et le pare-feu de l'interface vEthernet entre en jeu. Les sections 2 et 7 de T12b doivent traiter ce cas. L'essai (8) de T13s (« ne répond pas sur l'adresse réseau de la machine ») doit aussi viser l'adresse de la machine virtuelle. Fait utile, lu à la source [V, raw.githubusercontent.com/ONLYOFFICE/server, Common/config/default.json l. 472-474 et Common/sources/utils.js l. 332-347] : par défaut, ONLYOFFICE refuse de télécharger depuis une adresse privée (`allowPrivateIPAddress: false`), sauf si l'adresse figure dans le jeton JWT (`directIfIn.jwtToken`).
+- **minor** : Le cahier des charges de T12b ne cite ni la règle de licence du dépôt, ni son précédent, ni ses contrôles de construction. (a) DEPENDENCIES.md:166-167 : « Copyleft fort (GPL/AGPL) exclu des composants distribués sans décision explicite ». (b) R-FONC002-ONE (DECISIONS.md:79) : l'exception MPL est accordée « exclusivement » au lecteur ONE, « sans extension globale aux composants MPL », avec « accès aux sources couvertes correspondantes obligatoires ». C'est le précédent direct pour Collabora (MPL 2.0) et, par analogie, pour les sources d'ONLYOFFICE ; T12b doit dire que Q-SD-17 tient lieu de décision explicite pour les deux serveurs, sous réserve de l'avis. (c) Les contrôles `scripts/check-licenses.mjs`, `licences-lib.mjs` (ONE_MPL_EXCEPTION), `bundle-net.mjs` et `check-package.mjs` refuseraient aujourd'hui un composant AGPL ou MPL dans l'installateur : la faisabilité de F2a suppose de les modifier (COORD). (d) `scripts/split-installer.mjs` découpe l'installateur en morceaux de 28 Mio, à cause d'une « limite de transfert de fichiers vers l'utilisateur » : c'est une contrainte de diffusion à ajouter à la section 4 (taille). Les sections 1 et 4 doivent citer ces quatre points.
+- **minor** : Mises à jour de sécurité en F2a. La rangée n° 18 ne renvoie qu'à la rangée n° 10. Elle doit renvoyer aussi à la rangée n° 12 (« Mises à jour et sécurité », règlement (UE) 2024/2847), car livrer un serveur dans l'installateur rend le diffuseur responsable des vulnérabilités du composant livré. La section 5 doit dire comment un correctif du serveur parvient aux utilisateurs alors que le produit n'a pas de mise à jour automatique (H-05 et R-05 ; electron-builder.yml:74-76) : par un nouvel installateur de Project OS, ou par le paquet de l'éditeur, ce qui ferait diverger la version livrée. T12b doit aussi citer H-05 et l'ADR-0009 (installateur NSIS par utilisateur, hypothèse) quand elle évalue l'élévation qu'exige un service Windows ou WSL 2.
+- **minor** : L'état P-8 n'est plus à jour. Deux arbres de plus existent, `.claude/worktrees/wf_51026898-fa3-1` et `-2` (verrouillés par un agent, à `b1806751`, créés à 23 h 22). Ils portent les fichiers de sd-T3a (`access/service.ts`, `sync/{contents,service}.ts`, `authority.ts`, essai) et d'uc08-E2. La fiche parle de « six arbres ». Aucun fichier nouveau, et la disjonction de T12b et de T1c est inchangée : c'est à écrire. De même, la fiche voisine uc08-visibilite v15 (en relecture) déclare prêtes T8-b (`docs/guide/*`) et RO-1 (`src/core/access/partial-write.ts`, nouveau, et son essai). Le tableau des voisines cite la v14. Les fichiers sont disjoints de T1c et de T12b. L'essai de cohérence de RO-1 ne couvre que les règles `write` et `admin` du catalogue, alors que les quatre méthodes de T1c sont `always` ; c'est à mentionner.
+
+Synthèse du relecteur (reprise telle quelle) :
+
+> Refusée : un défaut majeur, sept mineurs. Relecture hostile de la fiche sync-documents v15, tour 2, faite en lecture seule à la tête b1806751.
+>
+> **Décisions**
+> - Q-SD-17, Q-RO-IA et Q-DES-W sont citées mot pour mot : comparaison par script avec DECISIONS.md l. 175-177, trois sur trois. La lecture de la coordination est citée comme telle.
+> - Ce qui reste un défaut : le cas (ii) de retour au propriétaire ne couvre que le cas où aucun des deux serveurs ne tourne sur un point courant. Les cas (i) et (iv) disent « pour un serveur ou pour les deux ». De son côté, la section 10 de T12b ne demande pas de conclusion serveur par serveur sur un poste Windows qui héberge le point. La clause « Les deux, au choix de l'admin » serait donc interprétée par la coordination seule (majeur, il touche T12b).
+>
+> **Références au dépôt, relues à la tête**
+> - Toutes exactes : hosting/service.ts:348-351, hosting.ts:32, sync/service.ts:334 et 668-688, electron-builder.yml:74-76 et 94, POINTS_A_VALIDER_LICENCE.md l. 52 et 59-60, registre l. 260, DECISIONS.md:24 et 37, endpoint.ts:47, authority.ts:205-210, project-os-point.xml:5-7, O-hebergement.md:24-29 et 95-96, note T12 l. 69-71, 86, 92-103 et 112, fiche connecteurs l. 1099 (version à la tête).
+> - `git grep` ne trouve dans src ni setCertificateVerifyProc ni certificate-error.
+> - 49 entrées dans la copie principale ; estimation de 140 à 205 cycles recalculée juste.
+>
+> **Faits sur les produits tiers**
+> - Relus à la source par curl :
+>   - ONLYOFFICE : how-it-works.md l. 16, doceditor.md l. 14, 17, 40 et 49, conditions additionnelles de la licence, AGPL §5 et §13.
+>   - Collabora : wsd/protocol.txt l. 1382-1383, README l. 75-77.
+> - Par WebFetch : la version 10.0.0 marquée « Latest » le 12 Oct ; l'image collabora/code de 468 MB, « suitable for home use ».
+> - Confirmés par recherche [S] : Windows Server 2016 pour ONLYOFFICE, aucun Collabora natif pour Windows, Docker Desktop payant pour les administrations, limite d'environ 2 Go de NSIS, coédition par SharePoint Server sur site.
+> - helpcenter.onlyoffice.com rend ENOTFOUND.
+>
+> **Tranches déclarées prêtes**
+> - **T12b**
+>   - Fichiers disjoints : vérifié sur les huit arbres, dont deux nouveaux (wf_51026898-fa3-1 et -2), sur la copie principale, sur les 24 branches non intégrées et sur les tranches prêtes des voisines. Aucune question ouverte ; intégrable seule.
+>   - Sonde dans un arbre détaché /dev/shm/rev15-sd-t12b, retiré ensuite : les vérifications (5) et (6) fonctionnent.
+>   - Mais (1a) ne contrôle rien si la note ne numérote pas ses titres « ## 1. ».
+>   - Sa conclusion doit traiter le cas (ii) serveur par serveur (majeur).
+> - **T1c** : réellement prête en série après sd-T3a. Les ordres écrits avec ap-T0, cf-CF0 et cf-E1b tiennent ; aucun fichier commun avec RO-1 ni T8-b.
+>
+> **Mineurs**
+> - En-tête du §1.4 abîmé par la révision.
+> - Lectures de code marquées [C] au lieu de [V].
+> - Le cas WSL 2 et conteneur manque dans les deux sens de flux (en mode NAT, Linux ne joint Windows que par l'adresse de l'hôte).
+> - La règle de licence du dépôt (copyleft exclu sans décision explicite) et l'exception MPL R-FONC002-ONE ne sont pas citées ; les contrôles de construction (check-licenses, check-package) et split-installer non plus.
+> - La rangée 18 doit renvoyer aussi à la rangée 12 (mises à jour et sécurité, règlement 2024/2847) ; H-05 n'est pas cité.
+> - L'état des arbres de chantier et des fiches voisines n'est plus à jour.
+>
+> Aucune tranche de code de coédition n'est déclarée prête ; l'avis juridique reste une condition humaine.
+
+---
+
+## 16. Réponses à la relecture
+
+Relecture reçue : relecture d'architecte de la v15 (tour 2 de la révision Q-SD-17), **refusée**, un défaut majeur et sept
+mineurs ; texte reproduit à l'annexe J. Lecture seule du dépôt à la tête `52339cf8` [V, `git rev-parse HEAD` :
+`52339cf8d504af810e9daf7112f38f674697eb61`] ; la relecture avait lu `b1806751`. Entre les deux, `src/` ne change que par
+`cf-CF0` et `cf-E1b`, intégrées (`c48c2955`) : aucun fichier cité par T12b ni par T1c, hors l'entrée de
+`migrations-frozen.test.ts` [V, `git diff --stat b1806751 52339cf8`]. Aucun fichier du dépôt modifié, aucun code, aucun
+arbre créé ; les témoins des vérifications de T12b et les sources tierces lues sont sous la sonde de la session, non
+conservés.
+
+**Majeur — « Les deux, au choix de l'admin » : verdict serveur par serveur sur un point courant.** **Juste. Corrigé.**
+- §4.4 : le cas (ii) dit désormais « pour un serveur ou pour les deux », comme (i) et (iv) ; il s'ouvre sur un verdict
+  `sous condition`, `non` ou `non établi` ; un paragraphe nouveau explique pourquoi la coordination ne fixe pas seule ce
+  que devient « au choix de l'admin » ; une **question préparée pour le cas (ii)**, en langage simple, avec exemple,
+  options et recommandation provisoire, **n'est pas posée** : elle dépend de la conclusion de T12b. Si (ii) et (iv) se
+  présentent ensemble, ils sont posés dans un seul message, serveur par serveur.
+- T12b : définition écrite du **point courant** (Windows 10 ou 11, 64 bits, application Electron qui lance le point,
+  installateur par utilisateur, `electron-builder.yml:94` et ADR-0009, sans Docker Desktop payant, WSL 2 non activé au
+  départ) ; la section 2 évalue chaque serveur d'abord sur ce point ; la section 10 porte **une ligne de verdict par
+  serveur**, au format exact `Point courant — <serveur> : <verdict> — …`, avec « cas (ii) » écrit dès que le verdict n'est
+  pas `oui` ; `oui` n'est permis que sans autre prérequis que l'installateur par utilisateur (vérification (6 bis)).
+- Vérification (6) : contrôle par script des deux verdicts, de leur forme et du « cas (ii) » ; essayée sur des témoins
+  (rouge sur un verdict manquant et sur « sous condition » sans « cas (ii) »).
+- T13s : chaque sous-tranche (T13s-O, T13s-C) n'est construite qu'après un verdict `oui` de T12b pour son serveur, ou
+  après la réponse du propriétaire au cas (ii) pour ce serveur ; le « refus expliqué si un prérequis manque » ne vaut
+  que pour un prérequis que le verdict ou la réponse du propriétaire admet. Repris au §0, au §3.2 (règle d'ordre), au §3.3
+  (non prêtes), au §3.4, au §5 (risque nouveau) et au §6.
+- Faits relus à la source [V] (§1.3 octies, ajouts de la v16), qui confirment que le cas est probable pour les deux
+  serveurs [H] : l'installateur Windows d'ONLYOFFICE exige les droits d'administrateur (`PrivilegesRequired=admin`),
+  installe des services Windows et télécharge ses prérequis ; le dépôt de Collabora ne porte, pour Windows, que
+  l'application de bureau ; WSL 2 s'active en mode administrateur avec la virtualisation ; Docker Desktop est payant pour
+  une administration et demande, sous Windows, une édition Enterprise, Pro ou Education.
+
+**Mineur 1 — en-tête du §1.4.** **Juste. Corrigé** : « ### 1.4 Branches et arbres non intégrés (procédure P-8) » est
+rétabli ; le reste de ligne « et arbres non intégrés (procédure P-8) » collé après le tableau du §1.3 octies est retiré
+[V : `grep -n '^### 1.4'` rend une ligne].
+
+**Mineur 2 — lectures de code marquées [C].** **Juste. Corrigé** : « Au dépôt [C] » devient « Au dépôt [V] » au §1.3
+octies (ajouts de la v15) et à la section 15 (réponse au majeur 2 de la v14) ; la légende est inchangée ([C] reste réservé
+aux choix écrits de la coordination ou d'un chantier).
+
+**Mineur 3 — vérification (1a) calibrée sur une seule forme de titres ; (1b) dans `/tmp`.** **Juste. Corrigé.**
+- La vérification (3) impose les titres `## 0. ` à `## 10. ` et `## Sources`, et rend tout autre titre de niveau 2 ;
+  (1a) démarre à la fin du §0 et rend « manque : ## 0. » si le §0 manque : une note non numérotée ne passe plus.
+- (1a) contrôle aussi **chaque** `[V]` d'une ligne, pas la ligne entière : une ligne qui porte `[V](https://…)` puis
+  `[V, Docker Hub]` est rendue (la v15 l'acceptait) ; la règle de citation de la note est écrite en conséquence.
+- (1b) écrit dans un dossier de `mktemp -d`, retiré ensuite.
+- Essais [V] : bloc extrait de la fiche et exécuté sur six témoins et sur la note T12 (résultats dans T12b) ; le témoin du
+  relecteur (« ## Formes de diffusion » avec `[V]` et `[V, Docker Hub]` sans adresse) est rendu par (1a), (3) et (6).
+
+**Mineur 4 — WSL 2 et conteneur dans les deux sens de flux.** **Juste. Corrigé.**
+- Faits lus à la source [V] (`MicrosoftDocs/WSL`, `WSL/networking.md`, source de la page que la relecture n'avait pu lire) :
+  en NAT, Windows joint Linux par `localhost`, Linux joint Windows par l'adresse de l'hôte ; un poste du réseau ne joint la
+  machine virtuelle que par un renvoi de port ; « mirrored » seulement sous Windows 11 22H2 ou plus récent ; pare-feu
+  Hyper-V actif par défaut sous Windows 11 22H2 avec WSL 2.0.9 ou plus. La règle d'ONLYOFFICE sur les adresses privées et
+  l'exception du jeton JWT sont relues [V] (`default.json` l. 308-315 et 472-474, `utils.js` l. 332-347 et 375-398).
+- T12b sections 2 et 7 traitent le cas WSL 2 et conteneur, par voie et par mode (vérification (6) : « WSL 2 » exigé dans
+  les deux sections) ; §2.14 : note sur le sens serveur → point sous WSL 2 ; §4.3 point 18 complété.
+- T13s essai (8) vise aussi l'adresse de la machine virtuelle (WSL 2 en NAT) et, en mode « mirrored », les adresses de
+  l'hôte, depuis un autre poste ; essai (8c) nouveau : sous WSL 2 en NAT, lecture et rappel atteignent le point par
+  l'adresse de l'hôte en HTTPS, et les adresses figurent dans la configuration signée.
+
+**Mineur 5 — règle de licence du dépôt, précédent et contrôles de construction.** **Juste sur le fond. Corrigé, avec une
+nuance.**
+- T12b section 1 cite `DEPENDENCIES.md:166-167` (copyleft fort exclu sans décision explicite) et R-FONC002-ONE
+  (`DECISIONS.md:79`, exception « exclusivement » pour le lecteur ONE, « sans extension globale aux composants MPL ») ;
+  elle écrit, comme **lecture [P] soumise au juriste**, que Q-SD-17 tient lieu de décision explicite pour les deux
+  serveurs, sous réserve de l'avis, et qu'il faut une exception propre, aussi bornée que `ONE_MPL_EXCEPTION`.
+- Contrôles cités : `licences-lib.mjs:6`, `:13`, `:17-22`, `bundle-net.mjs:26-27`, `check-licenses.mjs:1-4`,
+  `check-package.mjs:1-16` et `:139-158`. **Nuance** [V] : ces contrôles ne voient que les paquets npm et les dossiers
+  nommés ; un serveur copié par `extraResources` n'y serait **ni refusé ni inventorié** — ce n'est pas un refus qui
+  bloquerait F2a, c'est une absence de contrôle ; il faut les étendre (COORD, dans T13s), ce que T12b décrit.
+- Section 4 : `split-installer.mjs:1-2` et `:10` (morceaux de 28 Mio, « limite de transfert de fichiers vers
+  l'utilisateur ») ; borne de `resources/engine` (`check-package.mjs:47`).
+
+**Mineur 6 — mises à jour de sécurité, rangée 12, H-05.** **Juste. Corrigé.**
+- La rangée n° 18 renvoie aux rangées n° 10 **et** n° 12 (« Mises à jour et sécurité », règlement (UE) 2024/2847), avec
+  ces mots exacts ; la vérification (5) le contrôle par script (essayée : rouge sans la rangée n° 12).
+- Section 5 de T12b : voies (α) nouvel installateur de Project OS et (β) paquet de l'éditeur installé par l'administrateur
+  (version divergente), comparées ; H-05 (`DECISIONS.md:65`), R-05, ADR-0009 (`ARCHITECTURE_DECISIONS.md:99-103`) et
+  l'élévation qu'exige chaque mise à jour (service Windows, WSL 2) sont cités. §5 : risque « serveur fourni jamais mis à
+  jour » complété.
+
+**Mineur 7 — état P-8 et fiches voisines.** **Juste. Corrigé et refait à `52339cf8`.**
+- Arbres [V, `git worktree list`, `git status --short`] : `ap-T0` dans `wf_7a5f0ca1-042-1` (et deux arbres détachés de
+  relecture `/dev/shm/rel-ap-T0-def`, `-wt`) ; finitions de la troisième vague dans `wf_51026898-fa3-1` (sd-T3a), `-2`
+  (uc08-E2), `-3` (uc08-ACC-1a), `-4` et `-9` (sd-T2c, avec `pieces.ts`, `MATRICE.md` et le chapitre 08 du guide) ;
+  cinquième vague : `wf_0289c9cf-814-2`, verrouillé, sans fichier modifié à la lecture ; `wf_9585b7fa-da6-1`, `-2` portent
+  encore les fichiers de `cf-CF0` et `cf-E1b`, intégrées ; `wf_e1fdde96-548-1` à `-4`, l'état antérieur de la troisième
+  vague. Aucun ne touche `docs/juridique/` ni `docs/conception/COEDITION_*` ; 24 branches non intégrées, aucune sur ces
+  chemins.
+- Conséquences pour T1c : `cf-CF0` intégrée, l'ordre sur `migrations-frozen.test.ts` passe à `ap-T0` ; `ap-T0` est en
+  construction et tient `catalog.ts` : T1c vient **après `sd-T3a` et après `ap-T0`** (registre l. 540 et 550), puis
+  avant RJ d'`uc08` si elle est lancée la première (fiche `uc08-visibilite` v16, l. 1083-1085) ; la recommandation de la
+  v15 « T1c d'abord » sur `catalog.ts` est retirée (elle supposait `ap-T0` en attente).
+- Fiches voisines : `uc08-visibilite` **v16** approuvée (`52339cf8`) ; T8-b (`docs/guide/etats.md`,
+  `docs/guide/03-methodes-studio.md`, `tests/unit/guide-limites-uc08.test.ts`) et RO-1
+  (`src/core/access/partial-write.ts`, `tests/unit/acces-lecture-seule-regle.test.ts`) **en construction** (cinquième
+  vague), disjointes de T12b et de T1c [V] ; l'essai de cohérence de RO-1 ne vise que les règles `write` et `admin` de
+  statut autre que `always` (fiche l. 1028-1029) : les quatre méthodes `always` de T1c en sont hors, ce qui est voulu
+  (méthodes du poste, lisibles et effaçables par un compte en lecture seule) ; une méthode de T1c qui ne serait pas
+  `always` tomberait sous la règle « écriture nouvelle refusée par défaut au compte `partial` » de RO-1 — l'essai de
+  droits de T1c le rougit déjà.
+
+**Demandes O-4 (e) et (f) d'`assistants-projet-admin`** (registre l. 540-541, « à reprendre à la prochaine révision ») :
+**reprises.** (e) T1d ne dit plus que la fiche `assistants` emploie `recoverableStation` ; le mode `keep`, qui n'avait que
+ce demandeur, est retiré de T1d [P] (contenu et essai), un module futur le demandera par P-8. (f) T0n inscrit à son
+inventaire les relevés futurs de cette fiche (`askPropose` en `exception`, `publish.ts` en `handled` s'il a son propre
+relevé), posés par la tranche qui les crée.
+
+**Suites.**
+- Estimation [H] : T12b passe à 3–4 cycles (+1, +1) ; total **141 à 206** (§6, recalculé par script).
+- Tranches prêtes, dans l'ordre : **T12b** (aucun ordre imposé), puis **T1c**, en série après l'intégration de `sd-T3a`
+  et d'`ap-T0` (§3.3). Non prêtes : T13, T13s-O, T13s-C, T13m ; l'avis juridique est une condition humaine, pas une
+  question ; T13s-O et T13s-C attendent en plus le verdict de T12b et, s'il n'est pas `oui`, la réponse au cas (ii).
+- Questions au propriétaire posées maintenant : **aucune**. Deux questions préparées (cas (ii) et (iv)), non posées.
+
+**Limites de cette révision** : aucune sonde de code ; la faisabilité du relais (voie (a)) et les verdicts restent à
+établir par T12b ; les faits WSL, Docker et ONLYOFFICE passent à [V] par les sources des pages (dépôts publics), les pages
+publiées restant injoignables (ENOTFOUND) ; l'exigence « Windows Server 2016 » d'ONLYOFFICE reste [S] ; l'état des arbres
+est celui du 2026-10-20 et peut changer avant les intégrations (P-8 au moment A).
+
+## Annexe — dernière relecture d'architecte (v16, 2026-10-19), texte reçu
+Verdict : approuvée.
+- **minor** : Une ligne périmée au §3.2 contredit l'ordre de T1c. Dans le tableau « Suite par fichier partagé », la rangée `core/access/catalog.ts`, `tests/unit/access.test.ts` (l. 3942 de la fiche) écrit encore « **T1c** (méthodes du dossier, `always`, plafond) → `ap-T0` […] ; ordre recommandé au §3.3, réversible entre T1c et `ap-T0` ». Or le §3.3, le §4.3 point 1, la section 16 et le registre (l. 540 : « `sd-T1c` […] attendent `ap-T0` ») mettent T1c après `ap-T0`. `ap-T0` modifie d'ailleurs déjà `catalog.ts` (+3 lignes) et `migrations-frozen.test.ts` (+4) dans `wf_7a5f0ca1-042-1`. Dans le même tableau, l. 3964 dit `cf-CF0` et `cf-E1b` « (en finitions) » alors qu'elles sont intégrées (`c48c2955`), et l'en-tête cite encore « registre à la tête `fcb702ee` ». L'ordre qui fait foi (§3.3 et registre) est juste ; il reste à aligner cette rangée pour qu'aucune lecture du §3.2 ne lance T1c avant `ap-T0`.
+- **minor** : L'état P-8 a changé depuis la lecture de l'auteur ; la disjonction de T12b et de T1c tient toujours. Constat à 52339cf8 vers 01 h Z : `wf_0289c9cf-814-2` n'est plus verrouillé et porte, indexés, `src/core/access/partial-write.ts` et `tests/unit/acces-lecture-seule-regle.test.ts` (RO-1). Deux arbres nouveaux : `-814-3` (T8b : `docs/guide/etats.md`, `docs/guide/03-methodes-studio.md`, `tests/unit/guide-limites-uc08.test.ts`) et `-814-7` (verrouillé, fichiers de RO-1 non suivis). Le §1.4 ne cite pas non plus l'arbre de vérification `/tmp/claude-0/-home-user-project-os-desktop/d0258111-12d8-5652-bc3a-b4e34ea7c1d9/scratchpad/audit/wt-q` (`coord-p6-sheetjs` à `d848508a`, depuis le 2026-10-14). Celui-ci porte des changements non validés de `scripts/check-package.mjs`, `dispatcher.ts`, `backend-app.ts`, `types.ts` et `main.ts`. Aucun de ces arbres ne touche un fichier de T12b ni de T1c. En revanche, `check-package.mjs` est un fichier que T13s prévoit d'étendre : à relever à son moment A.
+- **minor** : Le fait [V] sur l'installation hors ligne d'ONLYOFFICE est incomplet. La fiche dit que l'installateur « télécharg[e] ses prérequis chez leurs éditeurs » [V, `exe/products.iss`]. C'est exact pour le parcours de `common.iss` (l. 1493-1519 : `Dependency_AddErlang`, `AddRabbitMq`, `AddPostgreSQL`…). Mais `products.iss` définit aussi une variante `Dependency_AddBundled*` pour chaque prérequis (l. 87-327 : VC, Erlang, RabbitMQ, PostgreSQL, Redis, Python, WinAcme, OpenSSL). Ces variantes passent par `ExtractTemporaryFile`, donc par un fichier embarqué : une variante embarquée, hors ligne, est prévue par l'éditeur. Avant de conclure sur F2a hors ligne (et donc sur le cas (iv)), les sections 1 et 4 de T12b devraient vérifier si une construction de ce type existe et quelle taille elle a.
+- **minor** : La vérification (1a) peut être contournée par l'ordre des sections. (1a) ne contrôle que ce qui suit `## 0.`, et (3) n'impose pas l'ordre des titres. Essai fait avec le bloc extrait de la fiche : sur une note dont le `## 0.` est placé en dernier, un `[V, Docker Hub]` sans source au §3 n'est pas rendu, et (3) ne rend rien non plus. Il suffit d'ajouter à (3) un contrôle d'ordre, par exemple : le premier titre de niveau 2 doit être `## 0. ` et les numéros doivent croître.
+- **minor** : Le cas (ii) ouvert par un verdict « non établi » n'est pas réglé. Un verdict `non établi` ouvre le cas (ii), mais la question préparée suppose un constat négatif (« ne fonctionne pas tel quel sur un PC Windows ordinaire »). La fiche doit dire si, pour « non établi », la coordination complète d'abord l'évaluation (environnement qui joint les éditeurs, §4.3 point 4) ou pose la question en exposant l'incertitude. Sinon, le propriétaire serait interrogé sur des faits non établis, avec une formulation inexacte.
+- **minor** : Les limites des éditions gratuites ne figurent ni dans le verdict ni dans les cas de retour. CODE est décrit comme « suitable for home use » [V] et « not recommended for production », avec 10 documents et 20 connexions [S] ; ONLYOFFICE annonce « up to 20 recommended ». Le verdict `oui` ne porte que sur le fait de tourner gratuitement sur un point courant. Or « que cela reste gratuit » et « au choix de l'admin » peuvent être restreints en pratique par ces limites. La section 10 de T12b devrait dire, serveur par serveur, si ces limites restreignent le choix, et nourrir la question préparée du cas (ii). Sans cela, la coordination jugerait seule qu'une édition « pour usage domestique » répond à la demande.
+- **minor** : Personne n'est désigné pour choisir la voie des correctifs de sécurité du serveur fourni. Le §4.3 point 21 et la section 5 de T12b comparent (α) un nouvel installateur de Project OS et (β) le paquet de l'éditeur installé par l'administrateur, puis écrivent « T13s applique la voie retenue » sans dire par qui elle est retenue. Avec (β), la version qui tourne n'est plus celle de l'installateur, et la politique de mises à jour manuelles confirmée par le propriétaire (H-05, R-05) change. Il faut dire qui tranche, et faire de (β) un retour au propriétaire, comme le cas (iv), s'il est retenu. T13s n'est pas prête, d'où la gravité mineure.
+
+Synthèse du relecteur : Approuvée : aucun défaut bloquant ni majeur, sept défauts mineurs. Relecture hostile de la fiche sync-documents v16 (tour 3), faite en lecture seule à la tête 52339cf8.
+
+**Décisions**
+- Q-SD-17, Q-RO-IA et Q-DES-W sont citées mot pour mot. Je l'ai vérifié par script contre `DECISIONS.md` l. 175-177. La lecture de la coordination est citée comme telle, avec « à confirmer par le propriétaire au besoin ».
+- « Les deux, au choix de l'admin » est désormais appliqué serveur par serveur, ce qui corrige le majeur du tour 2 :
+  - T12b rend un verdict par serveur sur un point courant, au format contrôlable, et `oui` n'est permis que sans droits d'administrateur, sans WSL 2 et sans Docker Desktop ;
+  - tout autre verdict ouvre le cas (ii) pour ce serveur ;
+  - T13s-O et T13s-C ne se construisent, chacune, qu'après un `oui` ou après la réponse du propriétaire.
+- « Dans l'installeur » : seule F2a suit la lettre. F1 et F2b renvoient au cas (iv).
+- Rien n'est décidé à la place du propriétaire. Les deux questions préparées ne sont pas posées.
+
+**Défauts du tour 2 : tous traités**
+- En-tête du §1.4 rétabli.
+- Marques [C] passées à [V].
+- Vérifications (1a), (1b), (3), (5) et (6) refaites.
+- WSL 2 traité dans les deux sens de flux, avec l'essai (8c).
+- Règle de licence `DEPENDENCIES.md:166-167`, précédent R-FONC002-ONE et contrôles de construction cités, avec la nuance juste qu'ils ne voient pas `extraResources`. `split-installer.mjs` est ajouté.
+- La rangée 18 renvoie aux rangées 10 et 12. H-05 et l'ADR-0009 sont cités.
+- P-8 refait à 52339cf8.
+
+**Références au dépôt, relues à la tête : toutes exactes**
+- `DECISIONS.md` :24, :37, :65 et :79 ; `DEPENDENCIES.md` :166-170, :182 et :183 ; `ARCHITECTURE_DECISIONS.md` :99-103 ; `electron-builder.yml` :74-76 et :94.
+- `hosting.ts` :32 et :37-74 ; `hosting/service.ts` :348-351 ; `sync/service.ts` :334 et :668-688.
+- `licences-lib.mjs` :6, :13 et :17-22 ; `bundle-net.mjs` :26-27 ; `check-licenses.mjs` :1-4 ; `check-package.mjs` :1-16, :47 et :139-158 ; `split-installer.mjs` :1-2 et :10.
+- `POINTS_A_VALIDER_LICENCE.md` l. 52, 54, 59 et 60 ; `project-os-point.xml` :5-7 ; `O-hebergement.md` :24-29.
+- Registre l. 494, 503, 522, 534, 540 et 550 ; fiche `uc08-visibilite` l. 1028-1029 et 1083-1085 ; fiche `assistants-projet-admin` l. 1237-1242.
+
+**Faits sur les produits tiers**
+- Relus à la source par curl :
+  - WSL : `networking.md`, `install.md`, `install-manual.md` (lignes justes) ;
+  - ONLYOFFICE : `common.iss` (`PrivilegesRequired=admin` l. 164, `MinVersion` l. 168, x64 l. 143, `LocalService`, HKLM), `products.iss`, `default.json` l. 308-315 et 472-474, `utils.js` l. 332-347 et 375-398 ;
+  - Collabora : `windows/coda/README.md` l. 4 et `README.md` l. 75-77 et 117 ;
+  - Docker : documentation des licences (« government entities ») et de l'installation Windows (installation par utilisateur, éditions Enterprise, Pro ou Education, 8 Go de mémoire) ;
+  - Podman Desktop et Rancher Desktop : licence Apache 2.0.
+- « Windows Server 2016 » pour ONLYOFFICE : confirmé par WebSearch, et à juste titre marqué [S] (WebFetch de helpcenter : ENOTFOUND).
+- Nuance non relevée par la fiche : `products.iss` prévoit aussi des prérequis embarqués (variantes `Dependency_AddBundled*`).
+
+**Tranches déclarées prêtes**
+- **T12b**
+  - Fichiers disjoints de tous les arbres, des 24 branches non intégrées et de la copie principale : vérifié. Aucune ligne du registre ne vise `docs/juridique/`.
+  - Aucune question ouverte ; intégrable seule.
+  - Le bloc de vérifications, extrait de la fiche, a tourné sur sept témoins et sur la note T12 :
+    - les résultats annoncés sont confirmés, dont les neuf lignes de la note T12 en (1a) ;
+    - le bloc ne rend rien sur une note conforme ;
+    - il ressort sur un verdict absent ou placé hors du §10, sur un tiret court, sur un « cas (ii) » manquant et sur une rangée 18 sans les renvois ;
+    - seul contournement trouvé : placer le §0 en dernier (mineur).
+- **T1c** : réellement prête en série, après l'intégration de sd-T3a (`sync/service.ts`) et d'ap-T0 (`catalog.ts` +3 lignes, `migrations-frozen.test.ts`, vérifié dans l'arbre).
+  - Elle n'a aucun fichier commun avec T8b, RO-1, E2, ACC-1a ni T2c.
+  - Les quatre méthodes `always` sont exclues de l'essai de cohérence de RO-1.
+  - Une rangée périmée du §3.2 contredit cet ordre (mineur).
+
+**Estimation** : 141 à 206 cycles, total refait par script et exact.
+
+**Mineurs restants**
+- Rangée périmée du §3.2 sur l'ordre de `catalog.ts`.
+- État des arbres changé depuis la lecture : -814-2 porte RO-1, -814-3 et -814-7 sont nouveaux, l'arbre `wt-q` n'est pas cité.
+- Prérequis embarqués d'ONLYOFFICE non signalés.
+- Contournement de (1a) par l'ordre des sections.
+- Cas (ii) ouvert sur un verdict « non établi ».
+- Limites des éditions gratuites absentes du verdict.
+- Responsable du choix entre (α) et (β) pour les correctifs de sécurité non désigné.
