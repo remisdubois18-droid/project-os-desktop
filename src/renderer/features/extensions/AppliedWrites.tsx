@@ -47,11 +47,16 @@ export function AppliedWritesNotice({
         {when ? `par l’exécution du ${when}` : 'par cette exécution'} (politique « Appliquer sans confirmation ») ; chacune est tracée dans
         l’historique.
       </p>
-      <ul>
-        {applied.items.slice(0, APPLIED_ITEMS_SHOWN).map((i) => (
-          <AppliedItem key={i.itemId} itemId={i.itemId} projectId={i.projectId} kind={(i.kinds?.length ? i.kinds : [i.kind]).map((k) => KIND_LABELS[k]).join(', ')} open={open} />
-        ))}
-      </ul>
+      {applied.items.length === 0 ? (
+        // Exécution masquée pour ce compte (décision SEC-2) : le nombre reste, les objets écrits ne sont pas présentés.
+        <p className="small">Objets écrits non présentés : cette exécution a touché un élément ou un projet que ce compte ne lit pas.</p>
+      ) : (
+        <ul>
+          {applied.items.slice(0, APPLIED_ITEMS_SHOWN).map((i) => (
+            <AppliedItem key={i.itemId} itemId={i.itemId} projectId={i.projectId} kind={(i.kinds?.length ? i.kinds : [i.kind]).map((k) => KIND_LABELS[k]).join(', ')} open={open} />
+          ))}
+        </ul>
+      )}
       {applied.items.length > APPLIED_ITEMS_SHOWN && (
         <p className="small">
           et {applied.items.length - APPLIED_ITEMS_SHOWN} autre{applied.items.length - APPLIED_ITEMS_SHOWN > 1 ? 's' : ''} objet
