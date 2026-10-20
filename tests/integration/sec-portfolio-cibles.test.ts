@@ -9,6 +9,11 @@
  * Règle vérifiée : la réponse d'un compte est celle qu'il recevrait si les objets qu'il ne lit pas n'existaient pas —
  * les cibles lisibles du mode individuel, dans leur ordre, coupées à `limit`. Non-régressions : mode individuel,
  * propriétaire et lecteur de tout l'espace en équipe rendent exactement la liste d'avant (`toEqual`).
+ *
+ * Reprise après relecture (2026-10-20, AC-1 et AC-2, sondes S1 et S2) : chaque chemin de décision est exercé — raccourci
+ * « type » (Ivo), décision objet par objet sous règle « @moi » et portée « objet » (DÉCISION PAR OBJET), et projets dont le
+ * compte lit des objets sans « Lire un projet » (PROJET SANS FICHE). Défauts injectés rendus rouges : décision objet
+ * toujours refusée, décision au type seulement, projets non lus gardés dans le parcours.
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -28,6 +33,9 @@ const WRITE: AccessPermission['grant'] = { kind: 'nature', nature: 'write' };
 const group = (g: string): AccessPermission => ({ grant: { kind: 'group', group: g, nature: 'read' }, scope: WS });
 const readType = (typeKey: string): AccessPermission => ({ grant: READ, scope: { kind: 'type', typeKey } });
 const readProject = (projectId: string): AccessPermission => ({ grant: READ, scope: { kind: 'project', projectId } });
+const readObject = (objectId: string): AccessPermission => ({ grant: READ, scope: { kind: 'object', objectId } });
+/** Lecture de tout l'espace, sous la règle « responsable = @moi » : décision objet par objet (aucun raccourci). */
+const mine = { grant: READ, scope: WS, rule: { op: 'eq', field: 'responsable', value: '@moi' } } as AccessPermission;
 const profileOf = (app: BackendApp): Actor => (app as unknown as { profile: () => Actor }).profile();
 
 async function member(app: BackendApp, ownerId: string, name: string, permissions: AccessPermission[]) {
@@ -138,6 +146,56 @@ describe('SEC D — portfolio.targets : la limite compte les seules cibles lisib
     }
     expect(await app.call('portfolio.targets', { projectId: beta.id })).toEqual(readable);
   }, 120_000);
+});
+
+describe('SEC D — chemins de décision (reprise après relecture, AC-1 et AC-2)', () => {
+  it('DÉCISION PAR OBJET — règle « @moi » : la limite compte les seules cibles lues sous la règle (limit 1..3) ; filtre d’accès sans effet', async () => {
+    const app = await workspace();
+    const beta = await app.call('projects.create', { name: 'Beta', methodKey: 'builtin.simple' });
+    for (let i = 0; i < 4; i++) await app.call('items.create', { projectId: beta.id, typeKey: 'action', title: `Zoé ${i}`, fields: { responsable: 'Zoé' } });
+    const l1 = await app.call('items.create', { projectId: beta.id, typeKey: 'action', title: 'Lou 1', fields: { responsable: 'Lou' } });
+    const l2 = await app.call('items.create', { projectId: beta.id, typeKey: 'action', title: 'Lou 2', fields: { responsable: 'Lou' } });
+    const full = await app.call('portfolio.targets', { projectId: beta.id, limit: 200 });
+    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
+    await member(app, owner.id, 'Lou', [group('projects'), group('portfolio'), mine]);
+    // Ni le type ni le projet ne sont lus sans condition : seule la décision objet par objet accorde les objets de Lou.
+    await expect(app.call('items.get', { id: full[0]!.itemId })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await app.call('items.get', { id: l1.id });
+    const readable = full.filter((t) => t.itemId === l1.id || t.itemId === l2.id);
+    expect(readable).toHaveLength(2);
+    for (const limit of [1, 2, 3]) {
+      const seen = await app.call('portfolio.targets', { projectId: beta.id, limit });
+      expect(ids(seen), `limit ${limit}`).toEqual(ids(readable.slice(0, limit)));
+      expect(accessService(app.requireSession()).filterResult('portfolio.targets', seen, profileOf(app))).toEqual(seen);
+    }
+  }, 60_000);
+
+  it('DÉCISION PAR OBJET — portée « objet » : l’unique objet lu est rendu avec limit 1, après trois objets illisibles du même type', async () => {
+    const app = await workspace();
+    const beta = await app.call('projects.create', { name: 'Beta', methodKey: 'builtin.simple' });
+    for (let i = 0; i < 3; i++) await app.call('items.create', { projectId: beta.id, typeKey: 'action', title: `Caché ${i}` });
+    const o = await app.call('items.create', { projectId: beta.id, typeKey: 'action', title: 'Objet lu' });
+    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
+    await member(app, owner.id, 'Obi', [group('projects'), group('portfolio'), readObject(o.id)]);
+    expect(ids(await app.call('portfolio.targets', { projectId: beta.id, limit: 1 }))).toEqual([o.id]);
+    expect(ids(await app.call('portfolio.targets', { projectId: beta.id }))).toEqual([o.id]);
+  }, 60_000);
+
+  it('PROJET SANS FICHE — objets d’un projet lus par type, sans « Lire un projet » : ils ne comptent pas vers la limite', async () => {
+    const app = await workspace();
+    // Projets parcourus par nom après le projet demandé : Alpha (non lu) précède Gamma (lu).
+    const alpha = await app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
+    const beta = await app.call('projects.create', { name: 'Beta', methodKey: 'builtin.simple' });
+    const gamma = await app.call('projects.create', { name: 'Gamma', methodKey: 'builtin.simple' });
+    const b = await app.call('items.create', { projectId: beta.id, typeKey: 'action', title: 'Beta action' });
+    for (let i = 0; i < 3; i++) await app.call('items.create', { projectId: alpha.id, typeKey: 'decision', title: `Alpha décision ${i}` });
+    const g = await app.call('items.create', { projectId: gamma.id, typeKey: 'action', title: 'Gamma action' });
+    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
+    await member(app, owner.id, 'Tia', [group('portfolio'), readType('decision'), readProject(beta.id), readProject(gamma.id)]);
+    await expect(app.call('projects.get', { id: alpha.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(ids(await app.call('portfolio.targets', { projectId: beta.id, limit: 2 }))).toEqual([b.id, g.id]);
+    expect(ids(await app.call('portfolio.targets', { projectId: beta.id }))).toEqual([b.id, g.id]);
+  }, 60_000);
 });
 
 describe('SEC D — non-régressions : réponse inchangée pour qui lit tout', () => {
