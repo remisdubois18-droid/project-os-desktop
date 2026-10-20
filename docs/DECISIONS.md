@@ -193,6 +193,7 @@ inscrit ses réponses **dans sa seule section** ci-dessous, mot pour mot, avec l
 
 | Code | Date | Décision |
 |---|---|---|
+| Q-CF-F | 2026-10-20 | Question : suite de CF1a après trois tours de relecture de la fiche (plan d'essais refusé deux fois). Réponse du propriétaire, mot pour mot : « Construire, corriger en route (Recommandé) » — option décrite : « Je construis CF1a et je corrige ces quatre essais et le défaut du quota pendant la construction. La relecture hostile du code vérifie que chaque essai échoue bien quand on injecte son défaut. Rien n'est livré à la coordination sans cette preuve. » |
 
 ### Synchronisation des documents (session `SD`, branche `claude/chantier-sd-documents`)
 
