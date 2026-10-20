@@ -12,6 +12,9 @@
  * - L'empreinte ne porte que sur le contenu : l'avertissement d'un dossier de travail resté du lecteur Access
  *   (`WORK_DIRECTORY_LEFT`) est montré dans l'aperçu et ajouté au message d'un refus, jamais compté dans l'empreinte ni
  *   inscrit dans l'historique ; après une exécution réussie, il est consigné au journal du poste.
+ * - Compte partiel (`partialAccount`, décisions SEC-1, SEC-3 et SEC-4) : l'import d'un tableau ne fait que mettre à jour
+ *   des objets lus, l'import d'un dossier de documents ne fait que rattacher des fichiers aux documents lus ; rien n'est
+ *   créé, et la réponse ne dépend jamais d'un objet caché.
  * Les écritures passent toutes par les services du noyau (`session.items`, `session.projects`).
  */
 import { chmodSync, existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
@@ -74,7 +77,7 @@ import { isMspdi, mspdiResourceTable, mspdiTaskTable, parseMspdi } from '../../.
 import { type AccessResult } from '../../../core/imports/access';
 import { readAccess, WORK_DIRECTORY_LEFT } from './access';
 import { readOdb } from './odb';
-import { readDecider } from './reads';
+import { readDecider, type ReadDecider } from './reads';
 import type { OdbResult } from '../../../core/imports/odb';
 import { typedCellDisplay, typedMappingDiagnostics, typedTableToCsv } from '../../../core/imports/typed-table';
 import { readBoundedFile } from '../../util/bounded-file';
@@ -166,6 +169,18 @@ const OUTCOME_OF_STATUS = { create: 'created', update: 'updated', unchanged: 'un
  */
 const PARTIAL_IMPORT_REFUSAL =
   'Ce compte ne peut, par import, que mettre à jour des éléments qu’il voit : cette ligne ne correspond à aucun d’eux, elle n’est pas importée (rien n’est créé ni modifié). Créez l’élément à l’écran, ou faites faire l’import complet par un compte qui voit tout le projet.';
+
+/**
+ * Fichier d'un dossier de documents refusé à un compte partiel (décision SEC-4, « même règle » que SEC-3) : il créerait
+ * un document. Un seul message, quelle que soit la raison (titre d'un document caché, titre nouveau, document créé hors
+ * de l'assistant puis présenté au lot).
+ */
+const PARTIAL_DOCUMENT_REFUSAL =
+  'Ce compte ne peut, par import, que rattacher des fichiers aux documents qu’il voit : ce fichier ne correspond à aucun d’eux, il n’est pas importé. Créez le document à l’écran, ou faites faire l’import complet par un compte qui voit tout le projet.';
+
+/** Fichier rattaché, pour un compte partiel, au document lu de même titre (SEC-4) : non importé à nouveau. */
+const attachedDocument = (m: { ref: string; title: string }): string =>
+  `Rattaché au document ${m.ref} « ${m.title} », déjà présent : non importé à nouveau (ce compte ne crée pas de document par import).`;
 
 /**
  * Plan d'un compte partiel (décisions SEC-1 et SEC-3, chantier `sec-fuites-modules`) : l'import ne fait que mettre à
@@ -486,6 +501,22 @@ export class ImportService {
     return { refused: true, table: { headers: [], headerLine: 0, rows: [], emptyLines: 0, issues: [] }, problems: [message] };
   }
 
+  /**
+   * Compte partiel (décisions SEC-1, SEC-3 et SEC-4, chantier `sec-fuites-modules`), critère unique de l'import d'un
+   * tableau et de l'import d'un dossier de documents : propriété des seules permissions du compte, jamais des données
+   * (sinon la réponse dirait qu'un objet caché existe). Non partiel : le compte lit sans condition tout objet de **chaque
+   * type** de la méthode dans ce projet (`allOfType`, qui couvre la lecture de tout le projet ou de tout l'espace), que
+   * ce type ait des objets ou non — l'import peut rapprocher une référence de tout type (avertissement « autre type »),
+   * lier par un champ « référence », et l'empreinte porte les révisions de tous les objets du projet ; `items.list` ne
+   * rend que des objets de types de la méthode. Jamais la décision sur une cible d'espace : la permission dérivée
+   * « copie partielle » l'accorde à un compte partiel dès que le poste détient une copie (`access/reach.ts`).
+   * Conservateur : un compte qui lit tout par une règle (même toujours vraie) ou par des portées « objet » est partiel.
+   */
+  private partialAccount(projectId: string, def: MethodDefinition): { reads: ReadDecider; partial: boolean } {
+    const reads = readDecider(this.s, 'import');
+    return { reads, partial: !def.objectTypes.every((t) => reads.allOfType(projectId, t.key)) };
+  }
+
   private targetContext(target: ImportTarget, typeKey: string): Analysis['context'] {
     let project: Project | null = null;
     let method: MethodVersionRecord;
@@ -519,19 +550,13 @@ export class ImportService {
     } : this.loadTable(p.sourcePath, content, settings);
     const table = loaded.table;
     const fileName = basename(p.sourcePath);
-    // Compte partiel (décisions SEC-1 et SEC-3, chantier `sec-fuites-modules`) : propriété de ses permissions, jamais
-    // des données (sinon la réponse dirait qu'un objet caché existe). Non partiel : le compte lit sans condition tout
-    // objet de **chaque type** de la méthode dans ce projet (`allOfType`, qui couvre la lecture de tout le projet ou de
-    // tout l'espace) — l'import peut rapprocher une référence de tout type (avertissement « autre type »), lier par un
-    // champ « référence », et l'empreinte porte les révisions de tous les objets du projet ; `items.list` ne rend que des
-    // objets de types de la méthode. Jamais la décision sur une cible d'espace : la permission dérivée « copie
-    // partielle » l'accorde à un compte partiel dès que le poste détient une copie (`access/reach.ts`).
-    // Partiel : rapprochement sur les seuls objets lus, aucune création (`planForPartialAccount`), empreinte des seuls
-    // objets lus. Mode individuel, lecteur de tout, nouveau projet : tous les objets, réponse inchangée.
+    // Compte partiel (`partialAccount`) : rapprochement sur les seuls objets lus, aucune création
+    // (`planForPartialAccount`), empreinte des seuls objets lus. Mode individuel, lecteur de tout, nouveau projet : tous
+    // les objets, réponse inchangée.
     const all = project ? this.s.items.list({ projectId: project.id }) : [];
-    const reads = project ? readDecider(this.s, 'import') : null;
-    const partial = !!project && !def.objectTypes.every((t) => reads!.allOfType(project.id, t.key));
-    const existing = partial ? all.filter((i) => reads!.row(i)) : all;
+    const account = project ? this.partialAccount(project.id, def) : null;
+    const partial = !!account?.partial;
+    const existing = partial ? all.filter((i) => account!.reads.row(i)) : all;
     const planInput: PlanInput = { table, def, type, existing, currentPhase: project?.currentPhase ?? def.phases[0]?.key ?? null, settings, fileName };
     const plan = partial ? planForPartialAccount(planInput) : buildPlan(planInput);
 
@@ -1122,7 +1147,13 @@ export class ImportService {
     } catch {
       throw new PosError('NOT_FOUND', `Dossier introuvable ou illisible : ${p.directory}`);
     }
-    const existing = this.s.items.list({ projectId: project.id, typeKeys: [type.key] });
+    // Compte partiel (SEC-4) : rapprochement sur les seuls documents lus ; chaque fichier est soit rattaché au document
+    // lu de même titre, soit refusé (il créerait un document) avec le même message — titre d'un document caché ≡ titre
+    // nouveau. Aucun fichier n'est alors importable : l'assistant ne coche ni n'importe un fichier qui porte un motif.
+    // Non partiel (mode individuel, lecteur de tout) : réponse inchangée.
+    const account = this.partialAccount(project.id, def);
+    const all = this.s.items.list({ projectId: project.id, typeKeys: [type.key] });
+    const existing = account.partial ? all.filter((i) => account.reads.row(i)) : all;
     const byTitle = new Map(existing.map((i) => [normalizeLabel(i.title), i]));
     const files = entries.map((name) => {
       const path = join(p.directory, name);
@@ -1133,6 +1164,7 @@ export class ImportService {
       let problem: string | null = null;
       if (name.startsWith('~$') || name.startsWith('.')) problem = 'Fichier temporaire ou caché : non importé.';
       else if (size === 0) problem = 'Fichier vide : non importé.';
+      else if (account.partial) problem = same ? attachedDocument(same) : PARTIAL_DOCUMENT_REFUSAL;
       return { fileName: name, path, size, extension, title: title.slice(0, 500), match: same ? { itemId: same.id, ref: same.ref, title: same.title } : null, problem };
     });
     return { batchId: newId(), directory: p.directory, types: types.map((t) => ({ key: t.key, label: t.label })), typeKey: type.key, files };
@@ -1153,17 +1185,18 @@ export class ImportService {
       const def = this.s.projects.methodOf(project);
       const type = this.documentTypes(def).find((t) => t.key === p.typeKey);
       if (!type) throw new PosError('VALIDATION', `Le type « ${p.typeKey} » n’est pas un type de document de la méthode.`);
-      // Objet que le compte ne lit pas (relecture SEC, HZ-2) : sa référence n'est jamais rendue. Hors document créé par ce
-      // lot dans ce projet (provenance du lot : la création du compte lui-même, lignes réduites ensuite par `access`),
-      // même refus qu'un identifiant introuvable (celui d'`items.get`) : rien ne dit que l'objet existe.
-      const reads = readDecider(this.s, 'import');
+      // Compte partiel (SEC-4) : aucune ligne « créé » — même refus pour tout document (lu, caché, introuvable, de ce lot
+      // ou d'un autre), décidé avant toute lecture de l'objet : rien ne dit que l'objet existe.
+      // Non partiel : un objet qu'il ne lit pas (autre projet) donne le refus d'un identifiant introuvable (celui
+      // d'`items.get`) ; sa référence n'est jamais rendue.
+      const account = this.partialAccount(project.id, def);
       const rows: RowRecord[] = p.results.map((r, index) => {
         let item: Item | null = null;
         if (r.outcome === 'created') {
+          if (account.partial) throw new PosError('VALIDATION', `Ligne ${index + 1} : ${PARTIAL_DOCUMENT_REFUSAL}`);
           if (!r.itemId) throw new PosError('VALIDATION', `Ligne ${index + 1} : élément créé non indiqué.`);
           item = this.s.items.get(r.itemId);
-          const ownOfBatch = !!p.batchId && item.origin.kind === 'import' && item.origin.importId === p.batchId && item.projectId === project.id && item.typeKey === type.key;
-          if (!ownOfBatch && !reads.row(item)) throw new PosError('NOT_FOUND', 'Élément introuvable.', { id: r.itemId });
+          if (!account.reads.row(item)) throw new PosError('NOT_FOUND', 'Élément introuvable.', { id: r.itemId });
           if (item.projectId !== project.id || item.typeKey !== type.key) throw new PosError('VALIDATION', `${item.ref} n’est pas un document de ce projet.`);
           if (p.batchId && (item.origin.kind !== 'import' || item.origin.importId !== p.batchId)) {
             throw new PosError('VALIDATION', `${item.ref} ne porte pas la provenance de ce lot d’import.`);

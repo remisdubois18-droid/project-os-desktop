@@ -55,6 +55,10 @@ const IVO = (readId: string): AccessPermission[] => [
 const REFUSAL =
   'Ce compte ne peut, par import, que mettre à jour des éléments qu’il voit : cette ligne ne correspond à aucun d’eux, elle n’est pas importée (rien n’est créé ni modifié). Créez l’élément à l’écran, ou faites faire l’import complet par un compte qui voit tout le projet.';
 
+/** Décision SEC-4 : fichier d'un dossier qui créerait un document, refusé à un compte partiel — même message pour tous. */
+const DOCUMENT_REFUSAL =
+  'Ce compte ne peut, par import, que rattacher des fichiers aux documents qu’il voit : ce fichier ne correspond à aucun d’eux, il n’est pas importé. Créez le document à l’écran, ou faites faire l’import complet par un compte qui voit tout le projet.';
+
 /** Compte créé par l'administrateur, avec un rôle à ces permissions sur tout l'espace, puis choisi sur le poste. */
 async function member(app: BackendApp, ownerId: string, name: string, permissions: AccessPermission[]) {
   await app.call('access.selectAccount', { accountId: ownerId });
@@ -109,7 +113,7 @@ describe('imports.preview : rien d’un objet illisible ; référence illisible 
 
   it('lecteur d’une seule action : ni objet, ni référence, ni titre, ni valeur d’un objet illisible ; lignes refusées non écrites, aucun objet illisible touché', async () => {
     const s = await setup();
-    // État de chaque objet illisible avant tout (mode individuel) : comparé après l'exécution d'Ivo (AC-4).
+    // État de chaque objet illisible avant tout (mode individuel) : comparé après l'exécution d'Ivo.
     const hiddenState = async () => Promise.all(s.hidden.map(async (h) => {
       const x = await s.app.call('items.get', { id: h.id });
       return [x.id, x.rev, x.title, x.fields];
@@ -148,7 +152,7 @@ describe('imports.preview : rien d’un objet illisible ; référence illisible 
     expect(batch.counts).toMatchObject({ created: 0, updated: 1, error: 4 });
     expect(leaks(batch, SECRETS)).toEqual([]);
     await s.app.call('access.selectAccount', { accountId: owner.id });
-    // AC-4 : aucun objet illisible touché (référence, titre — `parTitre`, que le mode individuel aurait mis à jour —,
+    // Aucun objet illisible touché (référence, titre — `parTitre`, que le mode individuel aurait mis à jour —,
     // les deux homonymes et la décision) ; aucun objet créé.
     expect(await hiddenState()).toEqual(hiddenBefore);
     expect((await s.app.call('items.list', { projectId: s.p.id })).length).toBe(s.hidden.length + 1);
@@ -181,8 +185,8 @@ describe('imports.preview : rien d’un objet illisible ; référence illisible 
 
 /* ------------------------------------------------------------------ Dossier de documents (S2) */
 
-describe('imports.scanDocuments : rapprochement sur les seuls documents lus (S2)', () => {
-  it('document illisible du même titre : non rapproché ; document lu de même titre qu’un illisible : rapproché ; lecteur du type : inchangé', async () => {
+describe('imports.scanDocuments : rapprochement sur les seuls documents lus (S2, puis SEC-4)', () => {
+  it('document illisible du même titre : non rapproché ; document lu de même titre qu’un illisible : rapproché ; lecteur de chaque type : inchangé', async () => {
     const app = await workspace();
     await app.call('methods.importDefinition', { definition: noteMethod() });
     const p = await app.call('projects.create', { name: 'P', methodKey: NOTE_METHOD_KEY, fields: { objectif: 'Objectif', responsable: 'Zed' } });
@@ -211,8 +215,13 @@ describe('imports.scanDocuments : rapprochement sur les seuls documents lus (S2)
     const seen = await scan();
     expect(leaks(seen, [secret.id, secret.ref, ombre.id, ombre.ref])).toEqual([]);
     expect(seen.files.map((f) => f.match)).toEqual([null, { itemId: lu.id, ref: lu.ref, title: 'Doc commun' }, null]);
-    expect(seen.files.map((f) => ({ ...f, match: null }))).toEqual(individual.files.map((f) => ({ ...f, match: null })));
-    await member(app, owner.id, 'Nina', [group('projects'), group('imports'), readType('note')]);
+    // Décision SEC-4 (Ivo est partiel) : fichier rattaché au document lu, les autres refusés avec le même message ;
+    // aucun fichier importable (détail : `sec-imports-documents`). Le reste : celui du module.
+    expect(seen.files.map((f) => f.problem)).toEqual([DOCUMENT_REFUSAL, `Rattaché au document ${lu.ref} « Doc commun », déjà présent : non importé à nouveau (ce compte ne crée pas de document par import).`, DOCUMENT_REFUSAL]);
+    expect(seen.files.map((f) => ({ ...f, match: null, problem: null }))).toEqual(individual.files.map((f) => ({ ...f, match: null, problem: null })));
+    // Lecteur de chaque type de la méthode (non partiel) : réponse du mode individuel. (Un lecteur des seules notes est
+    // partiel, critère commun aux imports.)
+    await member(app, owner.id, 'Nina', [group('projects'), group('imports'), ...noteMethod().objectTypes.map((t) => readType(t.key))]);
     expect(await scan()).toEqual(individual);
   }, 60_000);
 });
