@@ -4,6 +4,19 @@
 > (CF, SD, UC08, AP, SEC) sont arrêtés après sauvegarde de leur travail sur leur branche (commits « PAUSE (non livré) » et
 > note « Reprise après la pause du 2026-10-20 » dans chaque fiche). Ne relancer aucune session, n'intégrer aucune
 > livraison et ne lancer aucune tranche avant la reprise décidée par le propriétaire.
+>
+> Sauvegardes vérifiées par la coordination le 2026-10-20 à 17:05Z (branche poussée, session à l'arrêt, aucun agent actif) :
+>
+> | Session | Branche | Tête poussée | Note de reprise | Livré, non intégré | En cours (PAUSE, non livré) |
+> |---|---|---|---|---|---|
+> | CF | `claude/chantier-cf-connecteurs` | `31998413` | `docs/conception/propositions-2026-10-17/pause-2026-10-20/REPRISE.md` (branche CF) | — | CF1a, reprise 3 non relue (`3742db53`) ; défaut injecté d'un agent gardé en `.patch`, à ne pas appliquer |
+> | SD | `claude/chantier-sd-documents` | `598cd81c` | même chemin (branche SD) | sd-T3a-f (`3fc1dfe`, `c76c0dd`), relecture approuvée | sd-T1c à moitié (`b7298bdc`, `2bed4326`) ; fiche v18 refusée, v18.1 à écrire ; décisions Q-SD-20 à Q-SD-23 sur la branche |
+> | UC08 | `claude/chantier-uc08-visibilite` | `b6831e59` | même chemin (branche UC08) | uc08-E2-b (`5be81fe9`), uc08-FRR (`93c63c87`), relectures approuvées | fiche v17 tour 3 (`b85c3639`) ; décisions UC08-DESIGNE-LIT et UC08-E1-LIRE sur la branche |
+> | AP | `claude/chantier-ap-assistants` | `d49f907a` | en tête de la fiche `assistants-projet-admin.md` (branche AP) | — | ap-T0p construite, non relue (`f8ea7d5d`) |
+> | SEC | `claude/chantier-sec-fuites-modules` | `53cce43a` | en tête de `docs/chantiers/SEC-fuites-modules.md` (branche SEC) | — | SEC-1 (`53cce43a`) |
+>
+> Coordination : réparation des tables coupées du registre arrêtée avant toute modification
+> (`docs/chantiers/controle/notes/2026-10-20-reparation-tables/`).
 
 Coordination : session Claude Code de la branche `claude/cool-curie-c6snmd` (responsable des contrats, de
 l'intégration et de `docs/STATUS.md`). Chaque chantier travaille dans sa propre session Cloud, sur sa branche,
