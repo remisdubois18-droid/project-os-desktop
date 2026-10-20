@@ -6,7 +6,8 @@
  * - **une seule borne d'octets** : chaque échange reçoit `maxBytes` = budget restant (10 Mio pour toute la lecture) ;
  *   l'échange s'arrête dès que la page dépasse ce reste, sans la lire au-delà ; la somme des corps lus sert seulement à
  *   calculer ce reste ;
- * - chaque page est convertie aussitôt en lignes (`recordsOfPage`) ; le corps brut n'est pas gardé ;
+ * - chaque page est convertie aussitôt en lignes (`recordsOfPage`) ; le corps brut n'est pas gardé ; les cellules coupées à
+ *   `SOURCE_CELL_MAX` caractères sont comptées (`cut`), et l'analyse le signale ;
  * - plus de 5 000 enregistrements : lecture arrêtée avec son motif (avant de demander la page suivante) ;
  * - pagination par `nextPage` (50 pages au plus ; adresse suivante contrôlée par l'échange avant l'envoi) ;
  * - quota : une seule attente si elle tient en 10 s et dans le budget de temps, sinon arrêt (`rateDecision`) ;
@@ -63,6 +64,7 @@ export async function readRest(ctx: SourceReadContext): Promise<SourceReading> {
   let left = ctx.budget.maxBytes;
   let waited = false;
   let quotaRemaining: number | null = null;
+  let cut = 0;
   for (;;) {
     if (Date.now() >= ctx.budget.deadline) throw new PosError('CONFLICT', `Lecture de la source « ${host} » : temps de lecture épuisé ; ${NOTHING}`);
     const res = await exchange(ctx.remote, ctx.secret, 'GET', requestHeaders(d), undefined, url, { maxBytes: left });
@@ -82,6 +84,7 @@ export async function readRest(ctx: SourceReadContext): Promise<SourceReading> {
     const body = jsonOf(res, host);
     const page = recordsOfPage(d, body);
     rows.push(...page.rows);
+    cut += page.cut;
     state.pages++;
     if (rows.length > CONNECTOR_MAX_ROWS) {
       throw new PosError('VALIDATION', `La source compte plus de ${countText(CONNECTOR_MAX_ROWS)} enregistrements : lecture arrêtée, ${NOTHING}`);
@@ -93,7 +96,7 @@ export async function readRest(ctx: SourceReadContext): Promise<SourceReading> {
   }
   const { table, canonical } = sourceTable(descriptorHeaders(d), rows, ctx.linked);
   const bytes = new TextEncoder().encode(canonical);
-  return { table, canonical, sha256: sha256(bytes), size: bytes.length, pages: state.pages, records: rows.length, quotaRemaining };
+  return { table, canonical, sha256: sha256(bytes), size: bytes.length, pages: state.pages, records: rows.length, quotaRemaining, cut };
 }
 
 /** Test de connexion : adresse, puis un `GET` de la première page (accès, réponse lisible). Aucune écriture. */

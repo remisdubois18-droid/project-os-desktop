@@ -92,6 +92,22 @@ describe('R-4 a : fins et borne', () => {
     expect(r.last).toEqual({ kind: 'problem', reason: 'La source compte plus de 50 pages : lecture arrêtée, rien n’est conclu ni écrit.' });
   });
 
+  // Relecture 2, défaut 1 : `Number(total)` lisait `null`, `""`, `false` et `[]` comme 0, donc comme la fin de la liste.
+  const ILLEGIBLE = { kind: 'problem', reason: 'Total des enregistrements illisible dans la réponse de la source : lecture arrêtée, rien n’est conclu.' };
+  for (const total of [null, '', false, [], undefined, 'abc', {}, -1, '1e3']) {
+    it(`\`offset-total\`, total illisible (${JSON.stringify(total) ?? 'absent'}) → motif, jamais la fin (relecture 2, défaut 1)`, () => {
+      const r = drive({ kind: 'offset-total', pageSize: 10, totalPointer: '/total' }, FIRST, () => ({ records: 10, body: { total } }));
+      expect(r.urls).toEqual([FIRST]);
+      expect(r.last).toEqual(ILLEGIBLE);
+    });
+  }
+
+  it('`offset-total`, total en chaîne de chiffres (« 30 ») : lu comme 30, trois pages', () => {
+    const r = drive({ kind: 'offset-total', pageSize: 10, totalPointer: '/total' }, FIRST, () => ({ records: 10, body: { total: '30' } }));
+    expect(r.urls.map((x) => new URL(x).searchParams.get('offset'))).toEqual([null, '10', '20']);
+    expect(r.last).toEqual({ kind: 'end' });
+  });
+
   it('adresse suivante rendue telle que le serveur la donne (autre origine comprise : contrôlée par l’échange, pas ici)', () => {
     expect(linkNext('<https://ailleurs.exemple.test/x>; rel="next"')).toBe('https://ailleurs.exemple.test/x');
     expect(linkNext('<a>; rel=prev, <b>; rel=next')).toBe('b');

@@ -21,7 +21,10 @@ import { CONNECTOR_FAMILIES } from './catalog';
 
 /** Colonne des identifiants distants d'une source : la seule clé d'une ligne (jamais le titre, jamais une référence). */
 export const SOURCE_ID_COLUMN = 'Identifiant';
-/** Longueur maximale d'une cellule lue (au-delà, la valeur est coupée et la coupure signalée). */
+/**
+ * Longueur maximale d'une cellule lue : au-delà, la valeur est coupée et la coupure comptée (`recordsOfPage`, `cut`), puis
+ * signalée par l'analyse (avertissement). Une différence au-delà de cette longueur ne se voit pas (relecture 2, défaut 7).
+ */
 export const SOURCE_CELL_MAX = 10_000;
 /** Longueur maximale d'un identifiant distant. */
 export const SOURCE_ID_MAX = 200;
