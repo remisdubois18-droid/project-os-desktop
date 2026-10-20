@@ -1,6 +1,7 @@
 /**
- * CONTRAT DE MODULE « providers » — responsable : Chantier M — Fournisseurs (UC-39 outils, UC-40, UC-41 ; plus tard
- * UC-31). Les méthodes de ce module sont préfixées par `providers.`. Seul le responsable du module modifie ce fichier.
+ * CONTRAT DE MODULE « providers » — responsable : session de domaine AP (UC-40, UC-41), depuis le 2026-10-20 ; le chemin de
+ * transcription locale (`providers.transcribe`, UC-31) reste au chantier M. Les méthodes de ce module sont préfixées par
+ * `providers.`. Une tranche à la fois (registre) ; journal des contrats écrit par la coordination.
  * Décisions R-18, R-19, R-26, R-27 ; régime des écritures : RC-01 (`docs/coordination/REGISTRE_DECISIONS.md`).
  *
  * Principes :
