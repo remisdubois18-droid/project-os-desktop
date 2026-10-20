@@ -422,6 +422,9 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'providers.preview': r('Préparer une demande à un assistant', 'providers', project()),
   'providers.run': w('Envoyer une demande à un assistant (propositions)', 'providers', project()),
   'providers.runs': r('Lister les demandes à un assistant', 'providers', optProject()),
+  'providers.askPreview': r('Préparer une question à un assistant (Projet, Administration)', 'providers', project()),
+  'providers.ask': w('Poser une question à un assistant (Projet, Administration)', 'providers', project()),
+  'providers.askRuns': r('Lister les questions posées aux assistants (sans contenu)', 'providers', optProject()),
   'providers.transcribe': always(
     'Transcrire un enregistrement (jeton d’accord)',
     'providers',
