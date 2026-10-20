@@ -14,13 +14,15 @@
  * la taille relevée « sans suivre les liens » (lien à l'import, copie de travail remplacée par un lien) et le « contrôle
  * sur les octets copiés » (gardes de course : fichier ou copie de travail qui rétrécit entre le relevé de sa taille et
  * sa copie ; copie de travail qui grossit au-delà de 16 Mio entre ce relevé et sa lecture par le chemin du lecteur ;
+ * fichier ou copie de travail remplacé par un lien entre ce relevé et sa copie, gardes (c1) et (c2) de la tranche T3a-f ;
  * simulé en doublant `oneBeyondReader` autour de la vraie mesure).
  *
- * Limite : les deux essais de liens sont ignorés sous Windows (`it.skipIf`, convention de `bounded-file.test.ts`).
- * Node n'y définit pas `O_NOFOLLOW` : l'ouverture « sans suivre les liens » (`readBoundedFile`, copie en flux du
- * service) y suit le lien. Seule la mesure (`lstat`) reste sans suivre les liens sous Windows. Un troisième essai simule
- * ce cas sous Linux pour la copie de travail (ouverture qui suit le lien) : le refus dit alors « n'est pas un fichier
- * ordinaire », jamais la taille de la cible.
+ * Limite : cinq essais sont ignorés sous Windows (`it.skipIf`, convention de `bounded-file.test.ts`) : les trois essais
+ * de liens (dont « Windows simulé ») et les deux gardes de course par lien (c1), (c2). Node n'y définit pas
+ * `O_NOFOLLOW` : l'ouverture « sans suivre les liens » (`readBoundedFile`, copie en flux du service) y suit le lien. Seule
+ * la mesure (`lstat`) reste sans suivre les liens sous Windows. Le troisième essai de liens simule ce cas sous Linux pour
+ * la copie de travail (ouverture qui suit le lien) : le refus dit alors « n'est pas un fichier ordinaire », jamais la
+ * taille de la cible.
  *
  * Le lecteur est doublé (`readOne`) : son compteur d'appels prouve qu'il n'est jamais lancé au-delà de 16 Mio. La mesure
  * de la mémoire est celle de T2b (`documents-sans-borne.test.ts`, en-tête) : pic de `arrayBuffers + heapUsed` relevé
@@ -77,6 +79,21 @@ function shrinkAfterMeasure(path: string, size: number) {
   return vi.spyOn(one, 'oneBeyondReader').mockImplementation((p) => {
     const beyond = realBeyond(p);
     if (p === path && beyond) truncateSync(p, size);
+    return beyond;
+  });
+}
+
+/**
+ * Fichier remplacé par un lien vers `target` juste après la mesure de sa taille (au-delà de 16 Mio), avant sa copie
+ * (gardes (c1), (c2) de T3a-f : la copie en flux ouvre sans suivre les liens, `noFollow`).
+ */
+function linkAfterMeasure(path: string, target: string) {
+  return vi.spyOn(one, 'oneBeyondReader').mockImplementation((p) => {
+    const beyond = realBeyond(p);
+    if (p === path && beyond) {
+      rmSync(p);
+      symlinkSync(target, p);
+    }
     return beyond;
   });
 }
@@ -540,6 +557,43 @@ describe('contrôle sur les octets copiés (gardes de course)', () => {
     const v2 = (await app.call('documents.get', { documentId: doc.item.id })).versions[1]!;
     expect([v2.size, v2.sha256, v2.note]).toEqual([GROS, sha, NOTE]);
     expect(leftovers()).toEqual([]);
+  }, 60_000);
+
+  it.skipIf(process.platform === 'win32')('(c1) T3a-f : fichier remplacé par un lien vers un .one de 18 Mio entre le relevé de sa taille et sa copie (appel direct) : refus NOT_FOUND, aucun document, cible jamais importée', async () => {
+    const source = join(env.root, 'Carnet lie.one');
+    writeLarge(source, GROS, 40);
+    const cible = join(env.root, 'Cible18.one');
+    const sha = writeLarge(cible, 18 * MIO, 41);
+    const spy = linkAfterMeasure(source, cible);
+    const e = syncRejection(() => documents().importFile({ projectId, typeKey: 'note', title: 'Carnet lie', sourcePath: source }));
+    console.info(`(c1) refus : ${e.code} « ${e.message} »`);
+    expect(spy).toHaveBeenCalledWith(source);
+    expect(e).toMatchObject({ code: 'NOT_FOUND', message: 'Fichier introuvable ou illisible.' });
+    expect(reader).not.toHaveBeenCalled();
+    expect(await app.call('documents.list', { projectId })).toEqual([]);
+    expect(versionCount()).toBe(0);
+    expect(leftovers()).toEqual([]);
+    expect(fileSha(cible)).toBe(sha);
+  }, 60_000);
+
+  it.skipIf(process.platform === 'win32')('(c2) T3a-f : copie de travail remplacée par un lien vers un .one de 18 Mio entre le relevé de sa taille et sa copie : passée sans refus, relevé [], aucune version, cible jamais relevée', async () => {
+    const doc = await smallOne();
+    const working = doc.workingPath!;
+    writeLarge(working, GROS, 42);
+    const cible = join(env.root, 'Cible18b.one');
+    const sha = writeLarge(cible, 18 * MIO, 43);
+    const spy = linkAfterMeasure(working, cible);
+    // Mode `explicit` : la copie illisible sans suivre les liens (ELOOP) est passée en silence, comme une copie
+    // verrouillée, et relevée une fois lisible ; seul le mode `refuse` lève une erreur.
+    const out = documents().syncExternal({ documentId: doc.item.id });
+    console.info(`(c2) rendu : ${JSON.stringify(out)}`);
+    expect(spy).toHaveBeenCalledWith(working);
+    expect(out).toEqual([]);
+    expect(versionCount()).toBe(1);
+    expect((await app.call('documents.get', { documentId: doc.item.id })).versions.map((v) => v.version)).toEqual([1]);
+    expect(reader).toHaveBeenCalledTimes(1);
+    expect(leftovers()).toEqual([]);
+    expect(fileSha(cible)).toBe(sha);
   }, 60_000);
 });
 
