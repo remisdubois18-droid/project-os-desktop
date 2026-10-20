@@ -23,7 +23,7 @@ import { toEvent } from '../core/history';
 import { parseJson } from '../../util/json';
 import { buildEdges, computeProjectRow, computeSharedWorkload, computeTotals, DEPENDENCY_KIND, DEPENDENCY_RULES, portfolioRules, REPLACEMENT_END_LABEL, type PortfolioPhasesView } from '../../../core/portfolio';
 import type { WorkspaceSession } from '../../workspace/session';
-import { PORTFOLIO_READ, readDecider } from './reads';
+import { PORTFOLIO_READ, readDecider, type ReadDecider } from './reads';
 
 interface CapacityRow {
   resource: string;
@@ -408,25 +408,33 @@ export class PortfolioService {
     return out;
   }
 
-  private describeEvent(ev: HistoryEvent, cache: ReadCache): string {
+  /**
+   * Résumé de la dernière activité d'un projet. Chantier SEC (correctif E) : un objet n'est cité (référence, titre) que si
+   * le compte de l'appel le lit (`reads`, décision `items.get` à blanc) — un lien vers l'objet d'un autre projet illisible,
+   * ou l'événement d'un objet caché lu par un lecteur de l'historique du projet, le nommaient. Objet illisible : même repli
+   * qu'un objet introuvable. Le texte stocké de l'événement (`data.summary`) suit la règle de l'historique (inchangé).
+   */
+  private describeEvent(ev: HistoryEvent, cache: ReadCache, reads: ReadDecider): string {
     const summary = (ev.data as { summary?: unknown } | null)?.summary;
     if (typeof summary === 'string' && summary.trim()) return summary;
     const action = ACTION_LABELS[ev.action] ?? ev.action;
     if (ev.entityKind === 'item') {
       const found = cache.item(ev.entityId);
-      if (found) return `${action} : ${found.item.ref} « ${found.item.title} »`;
+      if (found && reads.row(found.item)) return `${action} : ${found.item.ref} « ${found.item.title} »`;
     }
     if (ev.entityKind === 'project') return `${action} du projet`;
     if (ev.entityKind === 'link') {
       // Extrémités résolues à la lecture (lot L5-4) : objet réel d'abord (D4), sinon la charge D8 servie par le
       // lien — référence et titre seuls, marqués ; jamais de nom ni de statut de projet cible (rien au-delà de la charge).
+      // Extrémité que le compte ne lit pas : non citée, repli « <action> d'un lien » (comme une extrémité introuvable).
+      // Charge D8 (objet absent du poste) : décision sur la cible non résolue (lecteur de l'espace ou copie).
       const d = (ev.data ?? {}) as { fromId?: unknown; toId?: unknown; kind?: unknown };
       const text = (id: unknown): { label: string; charge: boolean } | null => {
         if (typeof id !== 'string') return null;
         const found = cache.item(id);
-        if (found) return { label: `${found.item.ref} « ${found.item.title} »`, charge: false };
+        if (found) return reads.row(found.item) ? { label: `${found.item.ref} « ${found.item.title} »`, charge: false } : null;
         const end = cache.replacementEnd(id);
-        return end ? { label: `${end.ref} « ${end.title} »`, charge: true } : null;
+        return end && reads.item(id) ? { label: `${end.ref} « ${end.title} »`, charge: true } : null;
       };
       const from = text(d.fromId);
       const to = text(d.toId);
@@ -443,13 +451,16 @@ export class PortfolioService {
    * Synthèse du portefeuille. Optimisation EC-19 (lot R4) : tant que la base n'a pas changé (même marque, même date du
    * jour, même filtre), la synthèse précédente est rendue (copie) sans être recalculée ; toute écriture, locale ou d'une
    * autre connexion, la fait recalculer. Le résultat est identique au calcul complet (banc `portfolio-bench.test.ts`).
+   * Chantier SEC (correctif E) : la synthèse dépend du compte de l'appel (résumés de la dernière activité) ; le compte fait
+   * partie de la clé — sans lui, la synthèse d'un compte serait servie à un autre sur le même poste.
    */
   overview(today: string, includeClosed: boolean): PortfolioOverview {
-    const key = `${this.dbStamp()}|${today}|${includeClosed}`;
+    const keyOf = () => `${this.dbStamp()}|${today}|${includeClosed}|${this.s.actor.id}`;
+    const key = keyOf();
     if (this.overviewCache?.key === key) return structuredClone(this.overviewCache.value);
     const value = this.computeOverview(today, includeClosed);
     // Marque relue après le calcul : une écriture pendant le calcul (impossible dans le même fil, mais sans coût) invalide.
-    if (`${this.dbStamp()}|${today}|${includeClosed}` === key) this.overviewCache = { key, value: structuredClone(value) };
+    if (keyOf() === key) this.overviewCache = { key, value: structuredClone(value) };
     return value;
   }
 
@@ -467,6 +478,7 @@ export class PortfolioService {
 
     const phases = this.phaseViews(selected, cache);
     const lastEvents = cache.lastEvents(ids);
+    const reads = readDecider(this.s, PORTFOLIO_READ);
     const rows = selected.map((p) => {
       const def = cache.def(p);
       const lastEvent = lastEvents.get(p.id) ?? null;
@@ -478,7 +490,7 @@ export class PortfolioService {
           items: cache.liveItems(p.id),
           phases: phases.get(p.id) ?? null,
           lastEvent,
-          lastEventSummary: lastEvent ? this.describeEvent(lastEvent, cache) : undefined,
+          lastEventSummary: lastEvent ? this.describeEvent(lastEvent, cache, reads) : undefined,
           dependencyConflicts: conflictsByProject.get(p.id) ?? 0,
         },
         today,
