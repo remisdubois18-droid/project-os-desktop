@@ -1,0 +1,46 @@
+# R-4 a dans le moteur (page écartée par `skipIf`) — page dont tous les enregistrements sont écartés par `skipIf` lue comme une page vide (fin)
+# remplacement dans src/backend/modules/connectors/sources/rest.ts :
+#   ancien : 'records: page.rows.length + page.skipped }'
+#   nouveau : 'records: page.rows.length }'
+# commande : npx vitest run tests/integration/connectors-rest.test.ts
+# code de sortie : 1 (16.9 s)
+
+
+ RUN  v5.0.2 /tmp/claude-0/-home-user-project-os-desktop/4585eaf7-dfb0-5f84-97a6-a485cb19bd67/scratchpad/wt-cf1a
+
+ ❯ tests/integration/connectors-rest.test.ts (55 tests | 1 failed) 11317ms
+   ❯ R-4 a dans le moteur : la boucle de lecture de `readRest` (relecture 1, défauts 2 et 3) (2)
+     × première page faite seulement d’enregistrements écartés par `skipIf` (demandes de fusion) : la lecture continue à la page 2 95ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 54 passed (55)
+   Start at  16:28:09
+   Duration  16.01s (tests 71%, transform 24%, import 5%)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-4 a dans le moteur : la boucle de lecture de `readRest` (relecture 1, défauts 2 et 3) > première page faite seulement d’enregistrements écartés par `skipIf` (demandes de fusion) : la lecture continue à la page 2
+AssertionError: expected { kind: 'rest', …(4) } to match object { pages: 2, records: 2 }
+(5 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "pages": 2,
+-   "records": 2,
++   "pages": 1,
++   "records": 0,
+  }
+
+ ❯ tests/integration/connectors-rest.test.ts:361:22
+    359|     const a = await analyse(id);
+    360|     expect(a.problems).toEqual([]);
+    361|     expect(a.source).toMatchObject({ pages: 2, records: 2 });
+       |                      ^
+    362|     expect(a.rows.map((r) => [r.status, r.title])).toEqual([
+    363|       ['create', 'Ticket 3'],
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

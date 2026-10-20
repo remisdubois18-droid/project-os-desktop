@@ -1,0 +1,556 @@
+# R-8 (identifiant exact) — mode `calendar-incoming` pour une source (contrôle UID)
+# remplacement dans src/backend/modules/connectors/service.ts :
+#   ancien : "        ...(isSrc ? { mode: 'incoming' as const } : {}),"
+#   nouveau : "        ...(isSrc ? { mode: 'calendar-incoming' as const } : {}),"
+# commande : npx vitest run tests/integration/connectors-rest.test.ts
+# code de sortie : 1 (16.5 s)
+
+
+ RUN  v5.0.2 /tmp/claude-0/-home-user-project-os-desktop/4585eaf7-dfb0-5f84-97a6-a485cb19bd67/scratchpad/wt-cf1a
+
+ ❯ tests/integration/connectors-rest.test.ts (55 tests | 26 failed) 11016ms
+   ❯ R-1 et R-2 : source REST entrante, de bout en bout (4)
+     × R-1 : création par la requête de `sourceCreateRequest`, analyse, application confirmée ; `analysis.source` rendu ; `GET` seulement 308ms
+   ❯ R-3 : empreinte d’application d’une source (7)
+     × pages rendues dans un autre ordre et champ non relié (`updated_at`) changé entre analyse et application → application acceptée 138ms
+     × colonne reliée changée entre analyse et application → `CONFLICT`, rien d’écrit 104ms
+     × quota restant qui baisse à chaque requête (relecture v13 tour 3, défaut 1) → analyse puis application acceptée 99ms
+     × nombre de pages changé sans changement des enregistrements retenus (demandes de fusion ajoutées après l’analyse, écartées par `skipIf` ; relecture 2, défaut 3) → application acceptée 94ms
+     × colonne NON reliée (« Étiquettes ») qui franchit la coupure de 10 000 caractères entre analyse et application → application acceptée (relecture 3, défaut 2, témoin W7) 90ms
+     × avertissement de coupure hors de l’empreinte d’application (relecture 3, défaut 2) : cellule reliée de 10 000 caractères finissant par « … », puis plus longue et coupée à la même forme → forme canonique égale, avertissement apparu, application acceptée 88ms
+   ❯ R-4 a dans le moteur : la boucle de lecture de `readRest` (relecture 1, défauts 2 et 3) (2)
+     × plus de 50 pages lues par le moteur → analyse refusée avec le motif de la pagination, 50 requêtes, aucune disparition conclue 114ms
+     × première page faite seulement d’enregistrements écartés par `skipIf` (demandes de fusion) : la lecture continue à la page 2 84ms
+   ❯ R-4 b : adresse suivante rendue par le serveur (5)
+     × autre origine (second serveur) : `refused-url`, analyse refusée, aucune requête ni jeton reçus par l’autre serveur 96ms
+     × hors du chemin de base (« /api/v4evil/x ») : refusée, analyse refusée, aucune requête de plus 90ms
+     × hors du chemin de base (« /api/v4/../v4evil/x ») : refusée, analyse refusée, aucune requête de plus 84ms
+     × hors du chemin de base (« /api/v4/%2e%2e/v4evil/x ») : refusée, analyse refusée, aucune requête de plus 95ms
+   ❯ R-5 : bornes de la lecture (4)
+     × R-5 a : plus de 5 000 enregistrements (10 pages de 1 000) → refus avec le motif de la lecture après la page 6, 6 requêtes, rien d’écrit 134ms
+     × R-5 b : 50 pages de 1 Mio → refus « … dépasse la taille maximale de 10 Mo … », 11 requêtes au plus ; l’échange k reçoit le budget moins les corps déjà lus ; appels observés = requêtes reçues ; tas borné 247ms
+     × cellule de plus de 10 000 caractères : coupée ; seules les coupures des colonnes reliées sont comptées par la lecture et signalées par l’analyse, avec leur nombre (deux, sur deux pages) ; colonne non reliée coupée sans compte ni avertissement ; 10 000 caractères tout juste : ni coupée ni signalée (relecture 2, défaut 7 ; relecture 3, défauts 2 et 4) 104ms
+   ❯ R-7 : échanges typés (serveur neuf pour chaque cas) (9)
+     × R-7 f : précondition (synchronisation appliquée, pages 1 et 2 reliées), puis coupure au milieu de la page 2 → analyse refusée avec motif, aucune ligne « disparue » 113ms
+   ❯ R-8 : identité, workflow, garde manuelle, secret (10)
+     × identifiant distant exact (« AB-1 » et « ab-1 » sont deux enregistrements), clé « Identifiant », aucun contrôle `UID` 113ms
+     × jamais rapproché par titre : un objet de même titre reste à part, un objet est créé 123ms
+     × identifiant en double : les deux lignes en erreur (R2 a), rien de créé 88ms
+     × enregistrement disparu : signalé, jamais supprimé (seule décision : garder) 102ms
+     × ticket fermé : changement de statut repris 86ms
+     × transition interdite par le workflow : erreur de ligne, statut inchangé 87ms
+     × lien orphelin (objet qui n’est plus sur ce poste) : ni rapproché ni recréé 96ms
+     × première synchronisation sensible (une politique ne l’appliquerait pas) 97ms
+   ❯ R-9 b : règle d’usage d’une source REST (entrée d’essai activable) (7)
+     × version changée après une synchronisation : `update` à la version à jour accepté, liens gardés, analyse permise 99ms
+
+ Test Files  1 failed (1)
+      Tests  26 failed | 29 passed (55)
+   Start at  16:24:27
+   Duration  15.70s (tests 71%, transform 24%, import 5%)
+
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 26 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-1 et R-2 : source REST entrante, de bout en bout > R-1 : création par la requête de `sourceCreateRequest`, analyse, application confirmée ; `analysis.source` rendu ; `GET` seulement
+AssertionError: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "Agenda entrant : UID est la clé et le fichier est maître des champs associés.",
++ ]
+
+ ❯ tests/integration/connectors-rest.test.ts:160:24
+    158|     const id = await createSource();
+    159|     const a = await analyse(id);
+    160|     expect(a.problems).toEqual([]);
+       |                        ^
+    161|     expect(a.source).toEqual({ kind: 'rest', descriptor: { id: GENERIC…
+    162|     expect(a.file).toMatchObject({ path: rest().base, fileName: GENERI…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/26]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-3 : empreinte d’application d’une source > pages rendues dans un autre ordre et champ non relié (`updated_at`) changé entre analyse et application → application acceptée
+PosError: La synchronisation ne peut pas être appliquée.
+ ❯ BackendApp.call src/backend/app/backend-app.ts:247:22
+    245|   async call<M extends ApiMethod>(method: M, ...args: undefined extend…
+    246|     const r = await this.dispatcher.invoke(method, args[0]);
+    247|     if (!r.ok) throw new PosError(r.error.code, r.error.message, r.err…
+       |                      ^
+    248|     return r.data as ApiResult<M>;
+    249|   }
+ ❯ tests/integration/connectors-rest.test.ts:241:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/26]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-3 : empreinte d’application d’une source > colonne reliée changée entre analyse et application → `CONFLICT`, rien d’écrit
+AssertionError: analyse sans problème: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "Agenda entrant : UID est la clé et le fichier est maître des champs associés.",
++ ]
+
+ ❯ sync tests/integration/connectors-rest.test.ts:100:47
+     98| async function sync(id: string) {
+     99|   const a = await analyse(id);
+    100|   expect(a.problems, 'analyse sans problème').toEqual([]);
+       |                                               ^
+    101|   return g.app.call('connectors.apply', { id, fingerprint: a.fingerpri…
+    102| }
+ ❯ tests/integration/connectors-rest.test.ts:249:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/26]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-3 : empreinte d’application d’une source > quota restant qui baisse à chaque requête (relecture v13 tour 3, défaut 1) → analyse puis application acceptée
+PosError: La synchronisation ne peut pas être appliquée.
+ ❯ BackendApp.call src/backend/app/backend-app.ts:247:22
+    245|   async call<M extends ApiMethod>(method: M, ...args: undefined extend…
+    246|     const r = await this.dispatcher.invoke(method, args[0]);
+    247|     if (!r.ok) throw new PosError(r.error.code, r.error.message, r.err…
+       |                      ^
+    248|     return r.data as ApiResult<M>;
+    249|   }
+ ❯ tests/integration/connectors-rest.test.ts:285:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/26]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-3 : empreinte d’application d’une source > nombre de pages changé sans changement des enregistrements retenus (demandes de fusion ajoutées après l’analyse, écartées par `skipIf` ; relecture 2, défaut 3) → application acceptée
+AssertionError: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "Agenda entrant : UID est la clé et le fichier est maître des champs associés.",
++ ]
+
+ ❯ tests/integration/connectors-rest.test.ts:294:24
+    292|     const id = await createSource();
+    293|     const a = await analyse(id);
+    294|     expect(a.problems).toEqual([]);
+       |                        ^
+    295|     expect(a.source).toMatchObject({ pages: 2, records: 3 });
+    296|     const [p1, p2] = genericIssues(2, 50);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/26]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-3 : empreinte d’application d’une source > colonne NON reliée (« Étiquettes ») qui franchit la coupure de 10 000 caractères entre analyse et application → application acceptée (relecture 3, défaut 2, témoin W7)
+AssertionError: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "Agenda entrant : UID est la clé et le fichier est maître des champs associés.",
++ ]
+
+ ❯ tests/integration/connectors-rest.test.ts:311:24
+    309|     const id = await createSource();
+    310|     const a = await analyse(id);
+    311|     expect(a.problems).toEqual([]);
+       |                        ^
+    312|     expect(a.warnings.filter((w) => w.startsWith('Source : '))).toEqua…
+    313|     rest().issues[0]!.labels = ['x'.repeat(12_000)];
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/26]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-3 : empreinte d’application d’une source > avertissement de coupure hors de l’empreinte d’application (relecture 3, défaut 2) : cellule reliée de 10 000 caractères finissant par « … », puis plus longue et coupée à la même forme → forme canonique égale, avertissement apparu, application acceptée
+AssertionError: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "Agenda entrant : UID est la clé et le fichier est maître des champs associés.",
++ ]
+
+ ❯ tests/integration/connectors-rest.test.ts:325:24
+    323|     const id = await createSource({ fields: [...FIELDS, { target: 'fie…
+    324|     const a = await analyse(id);
+    325|     expect(a.problems).toEqual([]);
+       |                        ^
+    326|     expect(sourceWarnings(a)).toEqual([]);
+    327|     rest().issues[0]!.labels = [`${'x'.repeat(9_999)}${'y'.repeat(3_00…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/26]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-4 a dans le moteur : la boucle de lecture de `readRest` (relecture 1, défauts 2 et 3) > plus de 50 pages lues par le moteur → analyse refusée avec le motif de la pagination, 50 requêtes, aucune disparition conclue
+AssertionError: analyse sans problème: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "Agenda entrant : UID est la clé et le fichier est maître des champs associés.",
++ ]
+
+ ❯ sync tests/integration/connectors-rest.test.ts:100:47
+     98| async function sync(id: string) {
+     99|   const a = await analyse(id);
+    100|   expect(a.problems, 'analyse sans problème').toEqual([]);
+       |                                               ^
+    101|   return g.app.call('connectors.apply', { id, fingerprint: a.fingerpri…
+    102| }
+ ❯ tests/integration/connectors-rest.test.ts:342:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/26]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-4 a dans le moteur : la boucle de lecture de `readRest` (relecture 1, défauts 2 et 3) > première page faite seulement d’enregistrements écartés par `skipIf` (demandes de fusion) : la lecture continue à la page 2
+AssertionError: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "Agenda entrant : UID est la clé et le fichier est maître des champs associés.",
++ ]
+
+ ❯ tests/integration/connectors-rest.test.ts:360:24
+    358|     const id = await createSource();
+    359|     const a = await analyse(id);
+    360|     expect(a.problems).toEqual([]);
+       |                        ^
+    361|     expect(a.source).toMatchObject({ pages: 2, records: 2 });
+    362|     expect(a.rows.map((r) => [r.status, r.title])).toEqual([
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/26]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-4 b : adresse suivante rendue par le serveur > autre origine (second serveur) : `refused-url`, analyse refusée, aucune requête ni jeton reçus par l’autre serveur
+AssertionError: expected [ …(2) ] to deeply equal [ StringMatching{…} ]
+
+- Expected
++ Received
+
+  [
+    "Le serveur désigne une adresse refusée (autre serveur « http://127.0.0.1:35133 ») : aucune requête n’y est envoyée, le secret non plus. Rien n’a été modifié.",
++   "Agenda entrant : UID est la clé et le fichier est maître des champs associés.",
+  ]
+
+ ❯ tests/integration/connectors-rest.test.ts:379:26
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/26]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-4 b : adresse suivante rendue par le serveur > hors du chemin de base (« /api/v4evil/x ») : refusée, analyse refusée, aucune requête de plus
+ FAIL  tests/integration/connectors-rest.test.ts > R-4 b : adresse suivante rendue par le serveur > hors du chemin de base (« /api/v4/../v4evil/x ») : refusée, analyse refusée, aucune requête de plus
+ FAIL  tests/integration/connectors-rest.test.ts > R-4 b : adresse suivante rendue par le serveur > hors du chemin de base (« /api/v4/%2e%2e/v4evil/x ») : refusée, analyse refusée, aucune requête de plus
+AssertionError: expected [ …(2) ] to deeply equal [ StringMatching{…} ]
+
+- Expected
++ Received
+
+  [
+    "Le serveur désigne une adresse refusée (hors de la collection configurée) : aucune requête n’y est envoyée, le secret non plus. Rien n’a été modifié.",
++   "Agenda entrant : UID est la clé et le fichier est maître des champs associés.",
+  ]
+
+ ❯ tests/integration/connectors-rest.test.ts:394:26
+    392|       const id = await createSource();
+    393|       const a = await analyse(id);
+    394|       expect(a.problems).toEqual([expect.stringMatching(/^Le serveur d…
+       |                          ^
+    395|       expect(rest().log.map((l) => l.path.split('?')[0])).toEqual([`/a…
+    396|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/26]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-5 : bornes de la lecture > R-5 a : plus de 5 000 enregistrements (10 pages de 1 000) → refus avec le motif de la lecture après la page 6, 6 requêtes, rien d’écrit
+AssertionError: expected [ …(2) ] to deeply equal [ StringMatching{…} ]
+
+- Expected
++ Received
+
+  [
+    "La source compte plus de 5 000 enregistrements : lecture arrêtée, rien n’est conclu ni écrit.",
++   "Agenda entrant : UID est la clé et le fichier est maître des champs associés.",
+  ]
+
+ ❯ tests/integration/connectors-rest.test.ts:419:24
+    417|     const id = await createSource();
+    418|     const a = await analyse(id);
+    419|     expect(a.problems).toEqual([expect.stringMatching(/^La source comp…
+       |                        ^
+    420|     expect(a.rows).toEqual([]);
+    421|     expect(rest().log.map((l) => pageOf(l.path))).toEqual(['1', '2', '…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/26]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-5 : bornes de la lecture > R-5 b : 50 pages de 1 Mio → refus « … dépasse la taille maximale de 10 Mo … », 11 requêtes au plus ; l’échange k reçoit le budget moins les corps déjà lus ; appels observés = requêtes reçues ; tas borné
+AssertionError: expected [ …(2) ] to deeply equal [ StringMatching{…} ]
+
+- Expected
++ Received
+
+  [
+    "Le fichier dépasse la taille maximale de 10 Mo pour un connecteur.",
++   "Agenda entrant : UID est la clé et le fichier est maître des champs associés.",
+  ]
+
+ ❯ tests/integration/connectors-rest.test.ts:440:26
+    438|       gc();
+    439|       heap.push(process.memoryUsage().heapUsed - before);
+    440|       expect(a.problems).toEqual([expect.stringMatching(/dépasse la ta…
+       |                          ^
+    441|       expect(rest().log.length).toBeLessThanOrEqual(11);
+    442|       expect(seen.calls.length, 'appels observés = requêtes reçues').t…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/26]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-5 : bornes de la lecture > cellule de plus de 10 000 caractères : coupée ; seules les coupures des colonnes reliées sont comptées par la lecture et signalées par l’analyse, avec leur nombre (deux, sur deux pages) ; colonne non reliée coupée sans compte ni avertissement ; 10 000 caractères tout juste : ni coupée ni signalée (relecture 2, défaut 7 ; relecture 3, défauts 2 et 4)
+AssertionError: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "Agenda entrant : UID est la clé et le fichier est maître des champs associés.",
++ ]
+
+ ❯ tests/integration/connectors-rest.test.ts:481:28
+    479|     const id = await createSource({ fields: [...FIELDS, { target: 'fie…
+    480|     const exact = await analyse(id);
+    481|     expect(exact.problems).toEqual([]);
+       |                            ^
+    482|     expect(sourceWarnings(exact), '10 000 caractères tout juste').toEq…
+    483|     expect((await readRest(readContext({ linked }))).cut).toBe(0);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/26]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-7 : échanges typés (serveur neuf pour chaque cas) > R-7 f : précondition (synchronisation appliquée, pages 1 et 2 reliées), puis coupure au milieu de la page 2 → analyse refusée avec motif, aucune ligne « disparue »
+AssertionError: analyse sans problème: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "Agenda entrant : UID est la clé et le fichier est maître des champs associés.",
++ ]
+
+ ❯ sync tests/integration/connectors-rest.test.ts:100:47
+     98| async function sync(id: string) {
+     99|   const a = await analyse(id);
+    100|   expect(a.problems, 'analyse sans problème').toEqual([]);
+       |                                               ^
+    101|   return g.app.call('connectors.apply', { id, fingerprint: a.fingerpri…
+    102| }
+ ❯ tests/integration/connectors-rest.test.ts:632:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/26]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-8 : identité, workflow, garde manuelle, secret > identifiant distant exact (« AB-1 » et « ab-1 » sont deux enregistrements), clé « Identifiant », aucun contrôle `UID`
+AssertionError: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "Agenda entrant : UID est la clé et le fichier est maître des champs associés.",
++ ]
+
+ ❯ tests/integration/connectors-rest.test.ts:648:24
+    646|     const id = await createSource();
+    647|     const a = await analyse(id);
+    648|     expect(a.problems).toEqual([]);
+       |                        ^
+    649|     expect(a.rows.map((r) => r.status)).toEqual(['create', 'create']);
+    650|     await g.app.call('connectors.apply', { id, fingerprint: a.fingerpr…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/26]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-8 : identité, workflow, garde manuelle, secret > jamais rapproché par titre : un objet de même titre reste à part, un objet est créé
+AssertionError: expected [] to deeply equal [ [ 'new_in_file', 'create', null ] ]
+
+- Expected
++ Received
+
+- [
+-   [
+-     "new_in_file",
+-     "create",
+-     null,
+-   ],
+- ]
++ []
+
+ ❯ tests/integration/connectors-rest.test.ts:661:61
+    659|     const id = await createSource();
+    660|     const a = await analyse(id);
+    661|     expect(a.rows.map((r) => [r.kind, r.status, r.itemId])).toEqual([[…
+       |                                                             ^
+    662|     await g.app.call('connectors.apply', { id, fingerprint: a.fingerpr…
+    663|     const all = await items();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/26]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-8 : identité, workflow, garde manuelle, secret > identifiant en double : les deux lignes en erreur (R2 a), rien de créé
+AssertionError: expected [] to deeply equal [ Array(2) ]
+
+- Expected
++ Received
+
+- [
+-   [
+-     "error",
+-     true,
+-   ],
+-   [
+-     "error",
+-     true,
+-   ],
+- ]
++ []
+
+ ❯ tests/integration/connectors-rest.test.ts:672:86
+    670|     const id = await createSource();
+    671|     const a = await analyse(id);
+    672|     expect(a.rows.map((r) => [r.status, r.errors.some((e) => /en doubl…
+       |                                                                                      ^
+    673|       ['error', true],
+    674|       ['error', true],
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/26]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-8 : identité, workflow, garde manuelle, secret > enregistrement disparu : signalé, jamais supprimé (seule décision : garder)
+AssertionError: analyse sans problème: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "Agenda entrant : UID est la clé et le fichier est maître des champs associés.",
++ ]
+
+ ❯ sync tests/integration/connectors-rest.test.ts:100:47
+     98| async function sync(id: string) {
+     99|   const a = await analyse(id);
+    100|   expect(a.problems, 'analyse sans problème').toEqual([]);
+       |                                               ^
+    101|   return g.app.call('connectors.apply', { id, fingerprint: a.fingerpri…
+    102| }
+ ❯ tests/integration/connectors-rest.test.ts:683:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[19/26]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-8 : identité, workflow, garde manuelle, secret > ticket fermé : changement de statut repris
+AssertionError: analyse sans problème: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "Agenda entrant : UID est la clé et le fichier est maître des champs associés.",
++ ]
+
+ ❯ sync tests/integration/connectors-rest.test.ts:100:47
+     98| async function sync(id: string) {
+     99|   const a = await analyse(id);
+    100|   expect(a.problems, 'analyse sans problème').toEqual([]);
+       |                                               ^
+    101|   return g.app.call('connectors.apply', { id, fingerprint: a.fingerpri…
+    102| }
+ ❯ tests/integration/connectors-rest.test.ts:698:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[20/26]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-8 : identité, workflow, garde manuelle, secret > transition interdite par le workflow : erreur de ligne, statut inchangé
+AssertionError: analyse sans problème: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "Agenda entrant : UID est la clé et le fichier est maître des champs associés.",
++ ]
+
+ ❯ sync tests/integration/connectors-rest.test.ts:100:47
+     98| async function sync(id: string) {
+     99|   const a = await analyse(id);
+    100|   expect(a.problems, 'analyse sans problème').toEqual([]);
+       |                                               ^
+    101|   return g.app.call('connectors.apply', { id, fingerprint: a.fingerpri…
+    102| }
+ ❯ tests/integration/connectors-rest.test.ts:709:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[21/26]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-8 : identité, workflow, garde manuelle, secret > lien orphelin (objet qui n’est plus sur ce poste) : ni rapproché ni recréé
+AssertionError: analyse sans problème: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "Agenda entrant : UID est la clé et le fichier est maître des champs associés.",
++ ]
+
+ ❯ sync tests/integration/connectors-rest.test.ts:100:47
+     98| async function sync(id: string) {
+     99|   const a = await analyse(id);
+    100|   expect(a.problems, 'analyse sans problème').toEqual([]);
+       |                                               ^
+    101|   return g.app.call('connectors.apply', { id, fingerprint: a.fingerpri…
+    102| }
+ ❯ tests/integration/connectors-rest.test.ts:722:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22/26]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-8 : identité, workflow, garde manuelle, secret > première synchronisation sensible (une politique ne l’appliquerait pas)
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ tests/integration/connectors-rest.test.ts:739:78
+    737|     const verdict = policyVerdict(a, { mode: 'policy', toProject: true…
+    738|     expect(verdict.allowed).toBe(false);
+    739|     expect(verdict.reasons.some((r) => /^Première synchronisation/.tes…
+       |                                                                              ^
+    740|   });
+    741|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[23/26]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-9 b : règle d’usage d’une source REST (entrée d’essai activable) > version changée après une synchronisation : `update` à la version à jour accepté, liens gardés, analyse permise
+AssertionError: analyse sans problème: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "Agenda entrant : UID est la clé et le fichier est maître des champs associés.",
++ ]
+
+ ❯ sync tests/integration/connectors-rest.test.ts:100:47
+     98| async function sync(id: string) {
+     99|   const a = await analyse(id);
+    100|   expect(a.problems, 'analyse sans problème').toEqual([]);
+       |                                               ^
+    101|   return g.app.call('connectors.apply', { id, fingerprint: a.fingerpri…
+    102| }
+ ❯ tests/integration/connectors-rest.test.ts:820:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[24/26]⎯
+

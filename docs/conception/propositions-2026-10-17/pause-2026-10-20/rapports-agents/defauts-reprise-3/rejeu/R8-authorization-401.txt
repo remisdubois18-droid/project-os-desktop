@@ -1,0 +1,41 @@
+# R-8 (secret masqué) — en-tête `authorization` repris dans le motif d’un 401 (lecture et test de la source)
+# remplacement dans src/backend/modules/connectors/sources/rest.ts :
+#   ancien : "    if (res.status !== 200) throw new PosError('CONFLICT', statusProblem(res.status, host));"
+#   nouveau : "    if (res.status !== 200) throw new PosError('CONFLICT', `${statusProblem(res.status, host)} En-tête envoyé : authorization: Bearer ${ctx.secret}`);"
+# remplacement dans src/backend/modules/connectors/sources/rest.ts :
+#   ancien : "    steps.push({ label: 'Source', ok: false, detail: statusProblem(res.status, host) });"
+#   nouveau : "    steps.push({ label: 'Source', ok: false, detail: `${statusProblem(res.status, host)} En-tête envoyé : authorization: Bearer ${ctx.secret}` });"
+# commande : npx vitest run tests/integration/connectors-rest.test.ts
+# code de sortie : 1 (16.4 s)
+
+
+ RUN  v5.0.2 /tmp/claude-0/-home-user-project-os-desktop/4585eaf7-dfb0-5f84-97a6-a485cb19bd67/scratchpad/wt-cf1a
+
+ ❯ tests/integration/connectors-rest.test.ts (55 tests | 1 failed) 11101ms
+   ❯ R-8 : identité, workflow, garde manuelle, secret (10)
+     × secret masqué : un 401 ne reprend ni le jeton, ni `Bearer`, ni `authorization` (lecture et test, avant tout masquage du service) 80ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 54 passed (55)
+   Start at  16:27:21
+   Duration  15.63s (tests 72%, transform 23%, import 5%)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-8 : identité, workflow, garde manuelle, secret > secret masqué : un 401 ne reprend ni le jeton, ni `Bearer`, ni `authorization` (lecture et test, avant tout masquage du service)
+AssertionError: expected 'Lecture de la source « 127.0.0.1:4197…' not to contain 'jeton-essai-4242'
+
+Expected: "jeton-essai-4242"
+Received: "Lecture de la source « 127.0.0.1:41973 » : accès refusé par l’outil (401). Vérifiez le jeton ou le mot de passe enregistré ; rien n’est conclu ni écrit. En-tête envoyé : authorization: Bearer jeton-essai-4242"
+
+ ❯ tests/integration/connectors-rest.test.ts:765:24
+    763|     for (const text of [read, probe]) {
+    764|       expect(text).toMatch(/accès refusé par l’outil \(401\)/);
+    765|       expect(text).not.toContain(TOKEN);
+       |                        ^
+    766|       expect(text).not.toMatch(/bearer|authorization/i);
+    767|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

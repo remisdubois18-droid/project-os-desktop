@@ -1,0 +1,38 @@
+# R-8 (lien orphelin) — lien orphelin recréé
+# remplacement dans src/core/connectors/spreadsheet.ts :
+#   ancien : '        } else if (live.length === 0 && orphanKeys.has(k)) {'
+#   nouveau : '        } else if (live.length === 0 && orphanKeys.has(k) && !incoming) {'
+# commande : npx vitest run tests/integration/connectors-rest.test.ts
+# code de sortie : 1 (17.5 s)
+
+
+ RUN  v5.0.2 /tmp/claude-0/-home-user-project-os-desktop/4585eaf7-dfb0-5f84-97a6-a485cb19bd67/scratchpad/wt-cf1a
+
+ ❯ tests/integration/connectors-rest.test.ts (55 tests | 1 failed) 11689ms
+   ❯ R-8 : identité, workflow, garde manuelle, secret (10)
+     × lien orphelin (objet qui n’est plus sur ce poste) : ni rapproché ni recréé 119ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 54 passed (55)
+   Start at  16:26:12
+   Duration  16.64s (tests 71%, transform 24%, import 5%)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-8 : identité, workflow, garde manuelle, secret > lien orphelin (objet qui n’est plus sur ce poste) : ni rapproché ni recréé
+AssertionError: expected 'create' to be 'signal' // Object.is equality
+
+Expected: "signal"
+Received: "create"
+
+ ❯ tests/integration/connectors-rest.test.ts:726:64
+    724|     g.access.requireSession().db.run("INSERT INTO connector_links (con…
+    725|     const a = await analyse(id);
+    726|     expect(a.rows.find((r) => r.title === 'Ticket 9')?.status).toBe('s…
+       |                                                                ^
+    727|     expect(a.rows.find((r) => r.title === 'Ticket 9')?.warnings.join('…
+    728|     await g.app.call('connectors.apply', { id, fingerprint: a.fingerpr…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

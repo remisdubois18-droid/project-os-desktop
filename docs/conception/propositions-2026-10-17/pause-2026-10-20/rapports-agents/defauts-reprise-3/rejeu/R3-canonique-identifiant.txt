@@ -1,0 +1,49 @@
+# R-3 (second cas, R-3 b unitaire) — forme canonique réduite à l’identifiant
+# remplacement dans src/core/connectors/descriptor.ts :
+#   ancien : '.filter(({ h, i }) => i === 0 || linked.includes(h));'
+#   nouveau : '.filter(({ i }) => i === 0);'
+# commande : npx vitest run tests/unit/connectors-descriptor.test.ts tests/integration/connectors-rest.test.ts
+# code de sortie : 1 (16.5 s)
+
+
+ RUN  v5.0.2 /tmp/claude-0/-home-user-project-os-desktop/4585eaf7-dfb0-5f84-97a6-a485cb19bd67/scratchpad/wt-cf1a
+
+ ❯ tests/unit/connectors-descriptor.test.ts (27 tests | 1 failed) 36ms
+   ❯ R-3 b : forme canonique d’une source (empreinte) (4)
+     × colonne reliée changée → forme différente 5ms
+ ❯ tests/integration/connectors-rest.test.ts (55 tests | 1 failed) 11208ms
+   ❯ R-3 : empreinte d’application d’une source (7)
+     × empreinte publiée de la source (`analysis.file.sha256`) : égale si les pages changent d’ordre ou si des colonnes non reliées changent ; différente si une colonne reliée change (relecture 1, défaut 1) 121ms
+
+ Test Files  2 failed (2)
+      Tests  2 failed | 80 passed (82)
+   Start at  16:22:46
+   Duration  15.74s (tests 70%, transform 24%, import 6%)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-3 : empreinte d’application d’une source > empreinte publiée de la source (`analysis.file.sha256`) : égale si les pages changent d’ordre ou si des colonnes non reliées changent ; différente si une colonne reliée change (relecture 1, défaut 1)
+AssertionError: colonne reliée « Titre » changée: expected 'f778b45a0eb3df923c8f912222e905d0d2dd3…' not to be 'f778b45a0eb3df923c8f912222e905d0d2dd3…' // Object.is equality
+ ❯ tests/integration/connectors-rest.test.ts:275:56
+    273|     expect(s1, 'pages dans un autre ordre').toBe(s0);
+    274|     expect(s2, 'colonnes non reliées (Mis à jour, Étiquettes) changées…
+    275|     expect(s3, 'colonne reliée « Titre » changée').not.toBe(s2);
+       |                                                        ^
+    276|     expect(s4, 'colonne reliée « Statut » changée').not.toBe(s3);
+    277|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/unit/connectors-descriptor.test.ts > R-3 b : forme canonique d’une source (empreinte) > colonne reliée changée → forme différente
+AssertionError: expected '[{"Identifiant":"10"},{"Identifiant":…' not to be '[{"Identifiant":"10"},{"Identifiant":…' // Object.is equality
+ ❯ tests/unit/connectors-descriptor.test.ts:206:101
+    204|   });
+    205|   it('colonne reliée changée → forme différente', () => {
+    206|     expect(canonicalSource(headers, [...page1, ['2', 'Deux (renommé)',…
+       |                                                                                                     ^
+    207|   });
+    208|   it('tableau dans l’ordre canonique (code de caractère), rang = rang …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+

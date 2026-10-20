@@ -1,0 +1,13 @@
+diff --git a/src/backend/modules/connectors/service.ts b/src/backend/modules/connectors/service.ts
+index 55a9d9b3..6c2046d9 100644
+--- a/src/backend/modules/connectors/service.ts
++++ b/src/backend/modules/connectors/service.ts
+@@ -755,7 +755,7 @@ export class ConnectorService {
+       issues.push('Le choix d’une feuille ne vaut que pour un classeur Excel (.xlsx) : retirez-le ou choisissez un classeur.');
+     }
+     if (source && 'spreadsheet' in cfg) {
+-      if (cfg.spreadsheet.idColumn !== SOURCE_ID_COLUMN) issues.push(`La colonne des identifiants d’une source est « ${SOURCE_ID_COLUMN} » (identifiant distant de chaque enregistrement).`);
++      if (cfg.spreadsheet.idColumn !== SOURCE_ID_COLUMN && cfg.spreadsheet.idColumn === '') issues.push(`La colonne des identifiants d’une source est « ${SOURCE_ID_COLUMN} » (identifiant distant de chaque enregistrement).`);
+       const d = remote!.source ? this.usage.descriptorOf?.(remote!.source.descriptor)?.descriptor : undefined;
+       if (d) {
+         const headers = descriptorHeaders(d);

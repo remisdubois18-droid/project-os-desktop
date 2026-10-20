@@ -1,0 +1,62 @@
+# R-6 (budget de temps, horloge d’essai) — budget de temps contrôlé après l’échange (J2 : une requête part avec un budget épuisé)
+# remplacement dans src/backend/modules/connectors/sources/rest.ts :
+#   ancien : "    if (Date.now() >= ctx.budget.deadline) throw new PosError('CONFLICT', `Lecture de la source « ${host} » : temps de lecture épuisé ; ${NOTHING}`);\n    const res = await exchange(ctx.remote, ctx.secret, 'GET', requestHeaders(d), undefined, url, { maxBytes: left });\n"
+#   nouveau : "    const res = await exchange(ctx.remote, ctx.secret, 'GET', requestHeaders(d), undefined, url, { maxBytes: left });\n    if (Date.now() >= ctx.budget.deadline) throw new PosError('CONFLICT', `Lecture de la source « ${host} » : temps de lecture épuisé ; ${NOTHING}`);\n"
+# contrôle de types du défaut (tsc -p tsconfig.node.json) : code 0
+# commande : npx vitest run tests/integration/connectors-rest.test.ts
+# code de sortie : 1 (17.7 s)
+
+
+ RUN  v5.0.2 /tmp/claude-0/-home-user-project-os-desktop/4585eaf7-dfb0-5f84-97a6-a485cb19bd67/scratchpad/wt-cf1a
+
+ ❯ tests/integration/connectors-rest.test.ts (55 tests | 1 failed) 11645ms
+   ❯ R-6 : quotas (7)
+     × budget de temps de la lecture (§2.5 ; relecture 2, défaut 4) : déjà épuisé → refus avec motif, aucune requête ; épuisé entre deux pages → refus, aucune page de plus (horloge d’essai avancée par l’échange, sans délai réel ; relecture 3, défaut 3) 131ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 54 passed (55)
+   Start at  16:15:13
+   Duration  16.82s (tests 70%, transform 25%, import 5%)
+
+  Transform  transforming modules took 4.19s · 25% of tracked time, re-done on every run
+             persist transforms across runs with fsModuleCache: true
+             learn more: https://vitest.dev/guide/improving-performance#caching-between-reruns
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-6 : quotas > budget de temps de la lecture (§2.5 ; relecture 2, défaut 4) : déjà épuisé → refus avec motif, aucune requête ; épuisé entre deux pages → refus, aucune page de plus (horloge d’essai avancée par l’échange, sans délai réel ; relecture 3, défaut 3)
+AssertionError: aucune requête: expected [ { method: 'GET', …(3) } ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   {
++     "authorization": "Bearer jeton-essai-4242",
++     "headers": {
++       "accept": "application/json",
++       "accept-encoding": "gzip, deflate",
++       "accept-language": "*",
++       "authorization": "Bearer jeton-essai-4242",
++       "connection": "keep-alive",
++       "host": "127.0.0.1:43753",
++       "sec-fetch-mode": "cors",
++       "user-agent": "node",
++     },
++     "method": "GET",
++     "path": "/api/v4/projects/equipe-essai/issues?state=all&per_page=100",
++   },
++ ]
+
+ ❯ tests/integration/connectors-rest.test.ts:535:42
+    533|     rest().issues.push(...genericIssues(3));
+    534|     await expect(readRest(readContext({ budget: { maxBytes: CONNECTOR_…
+    535|     expect(rest().log, 'aucune requête').toEqual([]);
+       |                                          ^
+    536|     // Horloge de l'essai : chaque échange « dure » 300 ms (l'envelopp…
+    537|     // la page 1 tient, la page 2 finit après la fin du budget ; la pa…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

@@ -1,0 +1,35 @@
+# R-10 (descripteur générique des essais) — motifs du profil générique invalides en `v` (`[a-z0-9-]*`, forme du tour précédent)
+# remplacement dans tests/helpers/simulated/rest-profiles/generique.ts :
+#   ancien : "pattern: '[a-z0-9\\\\-]*'"
+#   nouveau : "pattern: '[a-z0-9-]*'"
+# commande : npx vitest run tests/unit/connectors-descriptor.test.ts
+# code de sortie : 1 (1.4 s)
+
+
+ RUN  v5.0.2 /tmp/claude-0/-home-user-project-os-desktop/4585eaf7-dfb0-5f84-97a6-a485cb19bd67/scratchpad/wt-cf1a
+
+ ❯ tests/unit/connectors-descriptor.test.ts (27 tests | 1 failed) 40ms
+   ❯ R-10 : schéma du descripteur (11)
+     × témoin : le descripteur générique des essais d’intégration passe le schéma 7ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 26 passed (27)
+   Start at  16:29:05
+   Duration  557ms (transform 66%, import 19%, tests 10%, setup 3%, worker 1%)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/connectors-descriptor.test.ts > R-10 : schéma du descripteur > témoin : le descripteur générique des essais d’intégration passe le schéma
+PosError: Descripteur de connecteur refusé : resource.filters.0.pattern : Motif invalide : expression régulière attendue, compilable avec le drapeau « v » du navigateur (échappez « - » dans une classe : « [a-z0-9\-] »).
+ ❯ parseDescriptor src/core/connectors/descriptor.ts:170:9
+    168|   if (r.success) return r.data;
+    169|   const issues = r.error.issues.map((i) => ({ message: `${i.path.join(…
+    170|   throw new PosError('VALIDATION', `Descripteur de connecteur refusé :…
+       |         ^
+    171| }
+    172|
+ ❯ tests/unit/connectors-descriptor.test.ts:96:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

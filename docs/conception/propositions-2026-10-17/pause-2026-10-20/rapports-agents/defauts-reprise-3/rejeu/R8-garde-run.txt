@@ -1,0 +1,44 @@
+# R-8 (garde de run) — garde `SOURCE_MANUAL` absente de `run`
+# remplacement dans src/backend/modules/connectors/service.ts :
+#   ancien : '    if (this.isSource(r)) return { applied: false, reasons: [SOURCE_MANUAL], analysis: this.analyseFull(id, {}, await this.snapshot(r)).public, sync: null };\n'
+#   nouveau : ''
+# commande : npx vitest run tests/integration/connectors-rest.test.ts
+# code de sortie : 1 (17.1 s)
+
+
+ RUN  v5.0.2 /tmp/claude-0/-home-user-project-os-desktop/4585eaf7-dfb0-5f84-97a6-a485cb19bd67/scratchpad/wt-cf1a
+
+ ❯ tests/integration/connectors-rest.test.ts (55 tests | 1 failed) 11267ms
+   ❯ R-8 : identité, workflow, garde manuelle, secret (10)
+     × mode politique refusé (`setPolicy`), et `run` refusé même avec une politique rangée en base : `reasons` = [`SOURCE_MANUAL`], rien d’écrit 115ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 54 passed (55)
+   Start at  16:26:48
+   Duration  16.26s (tests 70%, transform 25%, import 5%)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-8 : identité, workflow, garde manuelle, secret > mode politique refusé (`setPolicy`), et `run` refusé même avec une politique rangée en base : `reasons` = [`SOURCE_MANUAL`], rien d’écrit
+AssertionError: expected [ …(2) ] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+  [
+-   "Une source d’enregistrements se synchronise sur confirmation dans cette version.",
++   "Le périmètre de la connexion (fichier, type, correspondances ou serveur) a changé depuis la politique : reconfirmez la politique ou confirmez cette synchronisation.",
++   "Première synchronisation : premier envoi de données hors du poste, à confirmer.",
+  ]
+
+ ❯ tests/integration/connectors-rest.test.ts:752:23
+    750|     const r = await g.app.call('connectors.run', { id });
+    751|     expect(r.applied).toBe(false);
+    752|     expect(r.reasons).toEqual([SOURCE_MANUAL]);
+       |                       ^
+    753|     expect(r.sync).toBeNull();
+    754|     expect(await items()).toEqual([]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

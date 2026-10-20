@@ -1,0 +1,55 @@
+# R-8 (doublon) — première des deux lignes gardée
+# remplacement dans src/core/connectors/spreadsheet.ts :
+#   ancien : '          for (const i of lines) heldLines.set(i, held);'
+#   nouveau : '          for (const i of incoming && lines.length > 1 ? lines.slice(1) : lines) heldLines.set(i, held);'
+# commande : npx vitest run tests/integration/connectors-rest.test.ts
+# code de sortie : 1 (17.9 s)
+
+
+ RUN  v5.0.2 /tmp/claude-0/-home-user-project-os-desktop/4585eaf7-dfb0-5f84-97a6-a485cb19bd67/scratchpad/wt-cf1a
+
+ ❯ tests/integration/connectors-rest.test.ts (55 tests | 1 failed) 11421ms
+   ❯ R-8 : identité, workflow, garde manuelle, secret (10)
+     × identifiant en double : les deux lignes en erreur (R2 a), rien de créé 95ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 54 passed (55)
+   Start at  16:25:01
+   Duration  16.95s (tests 68%, transform 26%, import 6%)
+
+  Transform  transforming modules took 4.39s · 26% of tracked time, re-done on every run
+             persist transforms across runs with fsModuleCache: true
+             learn more: https://vitest.dev/guide/improving-performance#caching-between-reruns
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-8 : identité, workflow, garde manuelle, secret > identifiant en double : les deux lignes en erreur (R2 a), rien de créé
+AssertionError: expected [ [ 'create', false ], …(1) ] to deeply equal [ Array(2) ]
+
+- Expected
++ Received
+
+@@ -1,9 +1,9 @@
+  [
+    [
+-     "error",
+-     true,
++     "create",
++     false,
+    ],
+    [
+      "error",
+      true,
+    ],
+
+ ❯ tests/integration/connectors-rest.test.ts:672:86
+    670|     const id = await createSource();
+    671|     const a = await analyse(id);
+    672|     expect(a.rows.map((r) => [r.status, r.errors.some((e) => /en doubl…
+       |                                                                                      ^
+    673|       ['error', true],
+    674|       ['error', true],
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

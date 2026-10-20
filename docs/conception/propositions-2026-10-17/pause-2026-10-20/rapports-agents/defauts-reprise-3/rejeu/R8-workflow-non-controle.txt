@@ -1,0 +1,38 @@
+# R-8 (transition interdite) — écriture de service sans contrôle du workflow (conditions de transition non vérifiées par le plan)
+# remplacement dans src/core/connectors/spreadsheet.ts :
+#   ancien : '          if (!check.allowed) {\n            errors.push(`Passage de'
+#   nouveau : '          if (!check.allowed && false) {\n            errors.push(`Passage de'
+# commande : npx vitest run tests/integration/connectors-rest.test.ts
+# code de sortie : 1 (17.6 s)
+
+
+ RUN  v5.0.2 /tmp/claude-0/-home-user-project-os-desktop/4585eaf7-dfb0-5f84-97a6-a485cb19bd67/scratchpad/wt-cf1a
+
+ ❯ tests/integration/connectors-rest.test.ts (55 tests | 1 failed) 11929ms
+   ❯ R-8 : identité, workflow, garde manuelle, secret (10)
+     × transition interdite par le workflow : erreur de ligne, statut inchangé 113ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 54 passed (55)
+   Start at  16:25:55
+   Duration  16.78s (tests 72%, transform 23%, import 5%)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-8 : identité, workflow, garde manuelle, secret > transition interdite par le workflow : erreur de ligne, statut inchangé
+AssertionError: expected 'update' to be 'error' // Object.is equality
+
+Expected: "error"
+Received: "update"
+
+ ❯ tests/integration/connectors-rest.test.ts:713:24
+    711|     const a = await analyse(id);
+    712|     const row = a.rows.find((r) => r.title === 'Ticket 1')!;
+    713|     expect(row.status).toBe('error');
+       |                        ^
+    714|     expect(row.errors.join(' ')).toMatch(/Passage de « À instruire » à…
+    715|     await g.app.call('connectors.apply', { id, fingerprint: a.fingerpr…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
