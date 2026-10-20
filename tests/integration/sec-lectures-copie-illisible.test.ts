@@ -10,8 +10,10 @@
  *
  * Exigence : `item` ne lève jamais ; ligne illisible ou décision qui échoue valent « non lu ». La synthèse d'un compte
  * partiel est rendue sans erreur, égale à celle d'avant la copie corrompue ; le propriétaire et un lecteur de tout
- * l'espace sont inchangés (la décision ordinaire accorde avant de consulter les copies). Les copies du décideur rendent
- * la même décision. Défaut injecté rendu rouge : retrait du `try/catch` de `item`.
+ * l'espace sont inchangés (la décision ordinaire accorde avant de consulter les copies). Les trois copies du décideur
+ * (portfolio, extensions, imports) rendent la même décision ; `imports` n'appelle pas `item` aujourd'hui, seule la
+ * décision directe est donc éprouvée pour lui. Défaut injecté rendu rouge : retrait du `try/catch` de `item` (portfolio,
+ * imports).
  *
  * Hypothèse de l'essai : la copie corrompue suppose une base locale abîmée ou un point défaillant ; l'appel direct
  * `items.get` échoue alors aussi (`INTERNAL`, inchangé, contrôlé en fin d'essai).
@@ -20,6 +22,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { readDecider as extensionReads } from '../../src/backend/modules/extensions/reads';
+import { readDecider as importReads } from '../../src/backend/modules/imports/reads';
 import { PORTFOLIO_READ, readDecider as portfolioReads } from '../../src/backend/modules/portfolio/reads';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -98,7 +101,7 @@ describe('SEC AC-2 — copie reçue illisible : décision « non lu », jamais u
     await expect(w.app.call('items.get', { id: BROKEN })).rejects.toMatchObject({ code: 'INTERNAL' });
   }, 90_000);
 
-  it('décideur `item` : partiel → false sans exception, propriétaire et lecteur de tout → true ; copies alignées (portfolio, extensions)', async () => {
+  it('décideur `item` : partiel → false sans exception, propriétaire et lecteur de tout → true ; copies alignées (portfolio, extensions, imports)', async () => {
     const w = await scenario();
     w.corrupt();
     const s = w.app.requireSession();
@@ -115,9 +118,10 @@ describe('SEC AC-2 — copie reçue illisible : décision « non lu », jamais u
       seen[name] = {
         portfolio: decide(() => portfolioReads(s, PORTFOLIO_READ).item(BROKEN)),
         extensions: decide(() => extensionReads(s, 'extension').item(BROKEN)),
+        imports: decide(() => importReads(s, 'import').item(BROKEN)),
       };
     }
-    const expected = Object.fromEntries(Object.keys(w.accounts).map((n) => [n, { portfolio: !w.partial.has(n), extensions: !w.partial.has(n) }]));
+    const expected = Object.fromEntries(Object.keys(w.accounts).map((n) => [n, { portfolio: !w.partial.has(n), extensions: !w.partial.has(n), imports: !w.partial.has(n) }]));
     expect(seen).toEqual(expected);
   }, 90_000);
 });
