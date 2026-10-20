@@ -4682,9 +4682,14 @@ tient `docs/CONTRACTS.md`, `docs/STATUS.md` et le registre. Chaque tranche livr�
 livraison à la v17** : la session n'a encore construit aucune tranche. **v17.1** : toujours aucune livraison ; la note de
 T12b est construite sur une branche de la session (`fd52531`) et sa relecture adverse l'a refusée au premier tour (un
 défaut majeur sur le verdict d'ONLYOFFICE) [V du relecteur de T12b] : elle n'est pas livrée.
+**Après la v17.1 (2026-10-20)** : T12b reprise deux fois (v2 `b3a33b6`, v3 `4ca7f52`), puis **approuvée** par la
+troisième relecture adverse (aucun défaut bloquant ni majeur ; ses mineurs 1 et 2 corrigés au commit de livraison) :
+verdicts des deux serveurs `non établi`, cas (ii) ouvert pour les deux (§4.4). Mineur 3 de cette relecture (contrôles
+(6d), (6e) et définition de ce qui établit `sous condition`) : pour la v18 de la fiche.
 
 | Tranche | Commit | Fichiers | Ligne proposée pour le journal des contrats | Ligne proposée pour `STATUS.md` | Commandes et résultats |
 |---|---|---|---|---|---|
+| T12b (SD, documentaire) | `5d79c39`, `b3a33b6`, `4ca7f52` et le commit de livraison qui suit sur `claude/chantier-sd-documents` | `docs/conception/COEDITION_SERVEUR_FOURNI.md` (nouveau) ; `docs/juridique/POINTS_A_VALIDER_LICENCE.md` (rangée n° 18 ; fichier sans responsable au registre, demande 8) | aucune (aucun contrat touché) | « T12b (UC-26) : évaluation du serveur de coédition fourni ; verdicts point courant ONLYOFFICE et Collabora `non établi` (cas (ii)) ; aucune construction de T13s avant la réponse du propriétaire et l'avis juridique » | bloc de vérifications de T12b (fiche v17.1, extrait par script) : sortie vide, code 0 ; `npm run lint:overlaps` : aucun chevauchement ; 27 `fichier:ligne` relus ; trois relectures adverses (refusée, refusée, approuvée) |
 
 **Demandes à la coordination** (fichiers qui ne sont pas à la session SD ; rien n'y est modifié par la v17) :
 1. **`docs/formats/LECTEUR_ONE.md`, l. 11** (note du constructeur de T2c, notes du 2026-10-20, l. 129) : texte actuel [V] :
