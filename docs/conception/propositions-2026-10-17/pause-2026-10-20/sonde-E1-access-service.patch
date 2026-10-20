@@ -1,0 +1,57 @@
+diff --git a/src/backend/modules/access/service.ts b/src/backend/modules/access/service.ts
+index 1bba9561..05a52960 100644
+--- a/src/backend/modules/access/service.ts
++++ b/src/backend/modules/access/service.ts
+@@ -57,6 +57,7 @@ import { normalizeLabel } from '../../../core/domain/text';
+ import { countStatuses } from '../../../core/imports/plan';
+ import { findType, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
+ import { PosError, type Issue } from '../../../core/contracts/errors';
++import { appendFileSync as e1Append } from 'node:fs';
+ import {
+   ACCESS_GROUPS,
+   MANAGE_CAPABILITY,
+@@ -398,6 +399,19 @@ export class AccessService {
+   private readonly denials = new Map<string, { at: number; repeated: number }>();
+   /** Modules vus au dernier contrôle d'appel — relus par `filterResult` (port `stationCopies`, lot L5-3b). */
+   private guardModules: readonly BackendModule[] = [];
++  /** Sonde E1 : l'élément enregistré visé est-il lu par la décision ordinaire (items.get, ou <module>.get si UC08_E1_MOD) ? */
++  private e1Reads(method: string, target: CallTarget, account: AccessAccount | null): boolean {
++    if (this.decideFor('items.get', target, account).allowed) return true;
++    if (process.env.UC08_E1_MOD === '1') {
++      const read = `${method.split('.')[0]}.get`;
++      const rule = ACCESS_RULES.get(read);
++      if (rule && rule.nature === 'read' && read !== 'items.get' && this.decideFor(read, target, account).allowed) return true;
++    }
++    return false;
++  }
++  private e1Log(line: string): void {
++    if (process.env.UC08_LOG) e1Append(process.env.UC08_LOG, `${line}\t${process.env.VITEST_POOL_ID ?? ''}\n`);
++  }
+   /**
+    * Profil du poste vu au dernier contrôle d'appel — relu par `effective` pour reconnaître l'aperçu du compte choisi
+    * sur ce poste (`access.myPermissions`, chantier `acces-resume-projet`, second tour). `null` : aucun contrôle encore.
+@@ -625,6 +639,13 @@ export class AccessService {
+     };
+     // Décision sans résoudre les noms (second tour d'`acces-resume-projet`, charge : `UNRESOLVED_NAMES`) ; un refus
+     // est redécidé (logique pure, même sens) avec la règle de la liste des projets du compte (`listsProject`).
++    if (process.env.UC08_E1_SW === '1' && common.rule && common.rule.nature !== 'read' && target.objectId && this.lookup.item(target.objectId)) {
++      const info = this.s.callInfo();
++      if (!(info.replayed && info.replaySource === 'received') && decideServiceWrite({ ...common, projectName: UNRESOLVED_NAMES }).allowed && !this.e1Reads(input.method, target, account)) {
++        this.e1Log(`e1-sw-refused\t${input.method}\t${input.operation.kind}\t${account?.name ?? '-'}`);
++        return { allowed: false, message: `UC08-E1-SW : écriture sur un élément non lu (${input.method}).`, details: { capability: input.method, readRequired: true } };
++      }
++    }
+     if (decideServiceWrite({ ...common, projectName: UNRESOLVED_NAMES }).allowed) return { allowed: true };
+     const visible = this.listedMemo(account);
+     const verdict = decideServiceWrite({ ...common, projectName: (id) => (visible(id) ? this.projectName(id) : MASKED_PROJECT) });
+@@ -822,6 +843,10 @@ export class AccessService {
+         break;
+       }
+     }
++    if (decision.allowed && process.env.UC08_E1 === '1' && rule.nature !== 'read' && target.objectId && this.lookup.item(target.objectId) && !this.e1Reads(method, target, account)) {
++      this.e1Log(`e1-refused\t${method}\t${account?.name ?? '-'}`);
++      throw new PosError('FORBIDDEN', `UC08-E1 : écriture sur un élément que le compte ne lit pas (${method}).`, { capability: method, readRequired: true });
++    }
+     if (decision.allowed) return;
+     // Refus de la décision ordinaire (ni invité, ni copie ne l'ont changé) : même décision (logique pure, même sens),
+     // message avec les noms masqués — un refus ne nomme que les projets de la liste du compte.
