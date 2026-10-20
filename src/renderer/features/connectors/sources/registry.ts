@@ -1,11 +1,13 @@
 /**
  * Emplacements d'écran des genres réseau (tranche CF0 de la fiche `connecteurs-familles`) : libellé du protocole,
- * libellé de l'adresse, et sous-formulaire de source. Les sous-formulaires des sources (REST, CardDAV, Git, LDAP, flux)
- * sont **vides** en CF0 : ils ne rendent rien et ne protègent rien (la règle d'usage du service refuse ces genres) ;
- * chacun est rempli par sa tranche (CF1a, CF3, CF7, CF3b, CF-F). Aucun genre nouveau n'est proposé à la création.
+ * libellé de l'adresse, et sous-formulaire de source. Les sous-formulaires des sources (CardDAV, Git, LDAP, flux) sont
+ * **vides** : ils ne rendent rien et ne protègent rien (la règle d'usage du service refuse ces genres) ; chacun est
+ * rempli par sa tranche (CF3, CF7, CF3b, CF-F). Le sous-formulaire REST est rempli par CF1a, piloté par le descripteur
+ * offert par le catalogue chargé (`catalog`, transmis par `ConnectionForm`). Le choix « Depuis un outil » n'est proposé
+ * que si `offeredSourceKinds(catalogue)` n'est pas vide (`source-choice.ts`) : jamais en CF1a.
  */
 import type { ReactNode } from 'react';
-import type { RemoteConfig, RemoteKind } from '../../../../core/contracts/api/connectors';
+import type { ConnectorCatalogEntry, RemoteConfig, RemoteKind } from '../../../../core/contracts/api/connectors';
 import { CarddavForm } from './CarddavForm';
 import { FeedForm } from './FeedForm';
 import { GitForm } from './GitForm';
@@ -21,6 +23,8 @@ export interface SourceFormProps {
   onChange(value: SourceValues | null): void;
   /** Identifiant de base des champs (accessibilité). */
   idBase: string;
+  /** Catalogue chargé par `ConnectionForm` (`connectors.catalog`) : seules ses entrées activables offrent un descripteur. */
+  catalog: readonly ConnectorCatalogEntry[];
 }
 
 export interface RemoteKindSlot {

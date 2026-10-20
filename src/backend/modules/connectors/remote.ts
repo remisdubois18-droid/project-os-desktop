@@ -79,7 +79,12 @@ export function allowedUrl(remote: RemoteConfig, url: string): string | null {
   }
   if (target.origin !== base.origin) return `autre serveur « ${target.origin} »`;
   if (target.username || target.password) return 'identifiant dans l’adresse';
-  const root = remote.kind === 'caldav' ? base.pathname : base.pathname.replace(/[^/]*$/, '');
+  // Racine : la collection CalDAV ; pour une source REST (tranche CF1a, fiche `connecteurs-familles` §2.4), le chemin de
+  // base **terminé par « / »** (ajouté s'il manque) : la comparaison se fait sur une limite de segment (`/api/v4evil/x`
+  // n'est pas sous `/api/v4`) ; sinon le dossier du fichier WebDAV. `target.pathname` est lu après résolution de « .. »
+  // et de « %2e%2e » par le parseur d'adresse.
+  const root =
+    remote.kind === 'caldav' ? base.pathname : remote.kind === 'rest' ? (base.pathname.endsWith('/') ? base.pathname : `${base.pathname}/`) : base.pathname.replace(/[^/]*$/, '');
   if (!target.pathname.startsWith(root)) return 'hors de la collection configurée';
   return null;
 }
@@ -122,11 +127,40 @@ function mayReuseConnection(origin: string | null, now: number): boolean {
   return last !== undefined && now - last < KEEP_ALIVE_MAX_MS;
 }
 
-async function send(remote: RemoteConfig, secret: string | null, method: string, extra: Record<string, string> = {}, body?: Uint8Array | string, url = remote.url): Promise<BoundedResponse> {
-  if (url !== remote.url) {
-    const why = allowedUrl(remote, url);
-    if (why) throw new PosError('CONFLICT', `Le serveur désigne une adresse refusée (${why}) : aucune requête n’y est envoyée, le secret non plus. Rien n’a été modifié.`);
-  }
+/**
+ * Échec d'un échange, **sans texte** (tranche CF1a, fiche `connecteurs-familles` §2.6) : genre de l'échec et ce qu'on sait
+ * de l'envoi. `sent: 'no'` seulement si la requête n'a certainement pas quitté le poste (adresse refusée avant l'envoi ;
+ * échec de connexion : `ECONNREFUSED`, `ENOTFOUND`, `EHOSTUNREACH`) ; `'maybe'` pour un délai, une coupure ou une réponse
+ * trop grosse : pour une écriture, l'issue est alors **inconnue**. Le statut HTTP reste dans la réponse.
+ */
+export interface ExchangeFailure {
+  kind: 'refused-url' | 'unreachable' | 'timeout' | 'reset' | 'too-large';
+  sent: 'no' | 'maybe';
+  code: string | null;
+}
+export type TypedExchange = { ok: true; response: BoundedResponse } | { ok: false; failure: ExchangeFailure };
+export interface ExchangeOptions {
+  /** Taille maximale du corps de cette réponse (défaut : `CONNECTOR_MAX_BYTES`) ; une source passe son budget restant. */
+  maxBytes?: number;
+}
+const NOT_SENT_CODES = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EHOSTUNREACH']);
+
+/**
+ * Un échange borné (transport unique, CH-36), sans texte. Toute adresse autre que `remote.url` est contrôlée **avant
+ * l'envoi** (`allowedUrl`) : refusée, aucune requête ne part et le secret non plus. Reprise unique d'une lecture coupée
+ * avant toute réponse, sur une connexion qui a pu être réutilisée (voir `RETRYABLE_METHODS`) ; jamais pour une écriture.
+ * Secret manquant : refus lisible (`PosError`) avant tout appel.
+ */
+export async function exchangeTyped(
+  remote: RemoteConfig,
+  secret: string | null,
+  method: string,
+  extra: Record<string, string> = {},
+  body?: Uint8Array | string,
+  url = remote.url,
+  opts: ExchangeOptions = {},
+): Promise<TypedExchange> {
+  if (url !== remote.url && allowedUrl(remote, url)) return { ok: false, failure: { kind: 'refused-url', sent: 'no', code: null } };
   // Secret manquant : refus lisible avant tout appel.
   const auth = headers(remote, secret);
   const timeoutMs = timeoutOf(remote);
@@ -134,21 +168,48 @@ async function send(remote: RemoteConfig, secret: string | null, method: string,
   const deadline = Date.now() + timeoutMs;
   for (let attempt = 1; ; attempt++) {
     try {
-      const res = await boundedFetch(fetch, { method, url, headers: { ...auth, ...extra }, body }, { timeoutMs: Math.max(1, deadline - Date.now()), maxBytes: CONNECTOR_MAX_BYTES });
+      const res = await boundedFetch(fetch, { method, url, headers: { ...auth, ...extra }, body }, { timeoutMs: Math.max(1, deadline - Date.now()), maxBytes: opts.maxBytes ?? CONNECTOR_MAX_BYTES });
       if (origin !== null) lastExchange.set(origin, Date.now());
-      return res;
+      return { ok: true, response: res };
     } catch (e) {
       if (!(e instanceof TransportError)) throw e;
-      if (e.kind === 'timeout') throw new PosError('CONFLICT', `Le serveur « ${hostOf(url)} » n’a pas répondu entièrement dans le délai de ${Math.round(timeoutMs / 1000)} s : rien n’a été modifié. Relancez l’analyse.`);
-      if (e.kind === 'too_large') throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale de ${CONNECTOR_MAX_BYTES / 1024 / 1024} Mo pour un connecteur.`);
+      if (e.kind === 'timeout') return { ok: false, failure: { kind: 'timeout', sent: 'maybe', code: null } };
+      if (e.kind === 'too_large') return { ok: false, failure: { kind: 'too-large', sent: 'maybe', code: null } };
       // Coupure avant toute réponse (`code` n'est relevé que lorsque `fetch` lui-même échoue) d'une lecture, sur une
       // connexion qui a pu être réutilisée : une reprise, une seule.
       const now = Date.now();
       if (attempt === 1 && e.code !== null && RESET_CODES.has(e.code) && RETRYABLE_METHODS.has(method.toUpperCase()) && mayReuseConnection(origin, now) && deadline - now > 0) continue;
-      throw new PosError('CONFLICT', `Serveur « ${hostOf(url)} » injoignable${e.code ? ` (${e.code})` : ''} : vérifiez l’adresse et le réseau. Rien n’a été modifié.`);
+      if (e.code !== null && NOT_SENT_CODES.has(e.code)) return { ok: false, failure: { kind: 'unreachable', sent: 'no', code: e.code } };
+      return { ok: false, failure: { kind: 'reset', sent: 'maybe', code: e.code } };
     }
   }
 }
+
+/**
+ * Échange avec textes (WebDAV, CalDAV, lecture d'une source) : enveloppe d'`exchangeTyped` qui garde les messages
+ * d'avant (« rien n'a été modifié »), vrais pour une lecture. Une écriture qui doit distinguer une issue inconnue appelle
+ * `exchangeTyped`.
+ */
+export async function exchange(
+  remote: RemoteConfig,
+  secret: string | null,
+  method: string,
+  extra: Record<string, string> = {},
+  body?: Uint8Array | string,
+  url = remote.url,
+  opts: ExchangeOptions = {},
+): Promise<BoundedResponse> {
+  const r = await exchangeTyped(remote, secret, method, extra, body, url, opts);
+  if (r.ok) return r.response;
+  const f = r.failure;
+  if (f.kind === 'refused-url') throw new PosError('CONFLICT', `Le serveur désigne une adresse refusée (${allowedUrl(remote, url) ?? 'adresse refusée'}) : aucune requête n’y est envoyée, le secret non plus. Rien n’a été modifié.`);
+  if (f.kind === 'timeout') throw new PosError('CONFLICT', `Le serveur « ${hostOf(url)} » n’a pas répondu entièrement dans le délai de ${Math.round(timeoutOf(remote) / 1000)} s : rien n’a été modifié. Relancez l’analyse.`);
+  if (f.kind === 'too-large') throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale de ${CONNECTOR_MAX_BYTES / 1024 / 1024} Mo pour un connecteur.`);
+  throw new PosError('CONFLICT', `Serveur « ${hostOf(url)} » injoignable${f.code ? ` (${f.code})` : ''} : vérifiez l’adresse et le réseau. Rien n’a été modifié.`);
+}
+
+/** Alias interne des échanges WebDAV et CalDAV (comportement et textes inchangés). */
+const send = exchange;
 
 /** Erreur HTTP lisible (jamais de secret ; le corps de la réponse n'est jamais repris). */
 function httpProblem(res: { status: number }, what: string): PosError {
