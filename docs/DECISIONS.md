@@ -183,3 +183,28 @@ Réponses données dans la conversation le 20 octobre 2026 (`DECISIONS_A_PRENDRE
 | Q-RO-SH | (a) : un rédacteur de réunion à portée partielle dont les rôles permettent de partager les enregistrements du projet partage la transcription ou l'audio de sa réunion, demande l'autorisation, arrête le partage et en supprime les copies, selon ses rôles ; le partage reste soumis à l'autorisation du responsable de l'espace. Un compte dont les rôles ne permettent pas ce partage reste refusé. |
 | Q-DES-DOC | (b) : sur un document lié à une action où elle est désignée, une personne qui a le droit de modifier cette action modifie les champs et l'état du document et en dépose ou régénère une nouvelle version, sans l'archiver ni le supprimer ; les versions précédentes restent. |
 | UC08-PERIMETRE | Tout garder : le périmètre de la fiche `uc08-visibilite` (sécurité et lecture seule, personnes désignées avec les trois modes, écrans) est construit en entier, dans l'ordre prévu (sécurité d'abord), sans report après la première version. |
+
+## Arbitrages du propriétaire — sessions de domaine (à partir du 2026-10-20)
+
+Depuis le 2026-10-20, chaque domaine a sa session Cloud, qui pose elle-même ses questions au propriétaire (choix du propriétaire) et
+inscrit ses réponses **dans sa seule section** ci-dessous, mot pour mot, avec la date. La coordination les relit à l'intégration.
+
+### Connecteurs (session `CF`, branche `claude/chantier-cf-connecteurs`)
+
+| Code | Date | Décision |
+|---|---|---|
+
+### Synchronisation des documents (session `SD`, branche `claude/chantier-sd-documents`)
+
+| Code | Date | Décision |
+|---|---|---|
+
+### Visibilité selon les droits (session `UC08`, branche `claude/chantier-uc08-visibilite`)
+
+| Code | Date | Décision |
+|---|---|---|
+
+### Assistants (session `AP`, branche `claude/chantier-ap-assistants`)
+
+| Code | Date | Décision |
+|---|---|---|
