@@ -61,7 +61,7 @@ export const ACCESS_GROUPS: AccessGroup[] = [
   { key: 'imports', label: 'Imports' },
   { key: 'extensions', label: 'Extensions' },
   { key: 'connectors', label: 'Connecteurs' },
-  { key: 'providers', label: 'Fournisseurs et assistants' },
+  { key: 'providers', label: 'Utilisation de l’IA' },
   { key: 'recordings', label: 'Enregistrements et transcriptions' },
   { key: 'files', label: 'Fichiers de l’espace' },
   { key: 'access', label: 'Comptes et droits' },
