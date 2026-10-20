@@ -1,5 +1,9 @@
 # Boîte de réception des questions
 
+> **PAUSE GÉNÉRALE (décision du propriétaire, 2026-10-20 vers 16:30Z).** Jusqu'à la reprise décidée par le
+> propriétaire : aucune réponse n'est envoyée, aucune session n'est relancée, aucune question n'est traitée par la veille
+> ni par une session. Les questions en attente restent en attente.
+
 Tenue par la coordination (session `session_01DicSTsgHcvBZyier39WbgU`, branche de référence
 `claude/cool-curie-c6snmd`). Format, statuts et règles : `README.md`. Dernière mise à jour : 2026-09-29T08:2xZ.
 
