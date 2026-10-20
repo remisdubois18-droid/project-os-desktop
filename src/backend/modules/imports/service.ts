@@ -72,6 +72,7 @@ import { isMspdi, mspdiResourceTable, mspdiTaskTable, parseMspdi } from '../../.
 import { type AccessResult } from '../../../core/imports/access';
 import { readAccess, WORK_DIRECTORY_LEFT } from './access';
 import { readOdb } from './odb';
+import { readDecider } from './reads';
 import type { OdbResult } from '../../../core/imports/odb';
 import { typedCellDisplay, typedMappingDiagnostics, typedTableToCsv } from '../../../core/imports/typed-table';
 import { readBoundedFile } from '../../util/bounded-file';
@@ -155,6 +156,46 @@ interface Applied {
 class RollbackSignal extends Error {}
 
 const OUTCOME_OF_STATUS = { create: 'created', update: 'updated', unchanged: 'unchanged', skip: 'skipped', error: 'error' } as const;
+
+/** Message du plan remplacé par celui de SEC-1 (ligne sans titre dont la référence n'est pas rapprochée). */
+const TITLE_AND_REF_MISSING = 'Titre vide et référence introuvable : la ligne ne peut ni créer ni mettre à jour un objet.';
+
+/** Ligne d'un compte partiel dont la référence ne désigne aucun objet qu'il lit (décision SEC-1). */
+const unreadReference = (ref: string): string =>
+  `La référence « ${ref} » ne désigne aucun élément que ce compte lit dans ce projet : la ligne n’est ni rapprochée ni créée (aucun doublon, rien de modifié). Si l’élément existe, faites importer la ligne par un compte qui le lit ; sinon, excluez la colonne de référence.`;
+
+/**
+ * Décision SEC-1 (chantier `sec-fuites-modules`, interprétation inscrite) : pour un compte partiel, une référence qui ne
+ * désigne aucun objet qu'il lit — objet caché **ou** inexistant, les deux sont indiscernables — met la ligne en erreur,
+ * avec le même message : rien n'est créé (aucun doublon d'un objet caché) ni modifié (une ligne en erreur n'est jamais
+ * écrite). `readable` : objets lus par le compte (ceux du rapprochement) ; règle de `byRef` du plan (objets non
+ * supprimés, tous types, référence en majuscules) : une référence d'un objet lu d'un autre type garde le rendu du module.
+ * Le texte de la référence est celui de la cellule (`readTargetCell` : rogné), écrit par la personne dans son fichier.
+ */
+function refuseUnreadReferences(rows: PlannedRow[], columns: readonly { header: string; target: string }[], readable: readonly Item[]): void {
+  const refs = new Set(readable.filter((i) => !i.deletedAt).map((i) => i.ref.toUpperCase()));
+  const column = columns.find((c) => c.target === 'ref')?.header ?? null;
+  for (const row of rows) {
+    const rv = row.cells.find((c) => c.target === 'ref')?.display ?? '';
+    if (!rv || refs.has(rv.toUpperCase())) continue;
+    Object.assign(row, {
+      title: row.cells.find((c) => c.target === 'title')?.display ?? row.title,
+      status: 'error',
+      proposed: null,
+      decision: null,
+      allowed: [],
+      match: null,
+      ambiguous: [],
+      state: null,
+      statePath: [],
+      changes: [],
+      warnings: [],
+      warningDetails: [],
+      decisionTaken: false,
+      errors: [{ column, message: unreadReference(rv) }, ...row.errors.filter((e) => e.message !== TITLE_AND_REF_MISSING)],
+    } satisfies Partial<PlannedRow>);
+  }
+}
 
 /** Nom de la copie du fichier importé : règle unique des noms portables (`portableFileName`, revue NOUVEAU-C-1). */
 function safeFileName(name: string): string {
@@ -443,8 +484,17 @@ export class ImportService {
     } : this.loadTable(p.sourcePath, content, settings);
     const table = loaded.table;
     const fileName = basename(p.sourcePath);
-    const existing = project ? this.s.items.list({ projectId: project.id }) : [];
+    // Compte partiel (décision SEC-1, chantier `sec-fuites-modules`) : compte qui ne lit pas sans condition tout objet
+    // du projet — propriété de ses permissions, jamais des données (critère du filtre S1 d'`access`). Rapprochement sur
+    // les seuls objets qu'il lit : titres, références, champs « référence », candidats d'un titre ambigu, et empreinte
+    // (révisions) ; un objet caché est traité comme absent. Mode individuel, lecteur de tout le projet, nouveau projet :
+    // tous les objets, réponse inchangée (empreinte comprise).
+    const all = project ? this.s.items.list({ projectId: project.id }) : [];
+    const reads = project ? readDecider(this.s, 'import') : null;
+    const partial = !!project && !reads!.allItems(project.id);
+    const existing = partial ? all.filter((i) => reads!.row(i)) : all;
     const plan = buildPlan({ table, def, type, existing, currentPhase: project?.currentPhase ?? def.phases[0]?.key ?? null, settings, fileName });
+    if (partial) refuseUnreadReferences(plan.rows, plan.columns, existing);
 
     if (database) {
       const diagnostics = typedMappingDiagnostics(database.result, plan.columns, plan.targets, settings);
@@ -533,7 +583,8 @@ export class ImportService {
       decisionsTaken: rows.filter((r) => r.decisionTaken).length,
       problems,
     };
-    // Empreinte : l'aperçu tel qu'affiché + l'état des objets du projet (révisions) au moment de l'aperçu.
+    // Empreinte : l'aperçu tel qu'affiché + l'état des objets du projet (révisions) au moment de l'aperçu ; pour un
+    // compte partiel, des seuls objets qu'il lit (SEC-1 : un objet caché modifié ne provoque pas de `CONFLICT`).
     const fingerprint = checksumOf({ preview, target: p.target, revisions: existing.map((i) => [i.id, i.rev]), project: project ? [project.id, project.rev] : null });
     return { preview: { ...preview, fingerprint }, plan: plan.rows, context, content, settings };
   }
