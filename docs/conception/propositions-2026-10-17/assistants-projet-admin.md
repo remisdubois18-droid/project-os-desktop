@@ -115,14 +115,19 @@ et la coordination a levé les demandes O-11 à O-16 et O-18 (`28479a52`). La v1
 « uniquement » ou « seulement » est une attribution conditionnelle (`overlaps-lib.mjs:290-310`) ; seule la première
 section de ce titre est lue (l. 300). Fondement [V] : la coordination a levé les demandes O-11 à O-16 et O-18
 (`28479a52`, O-16 option (a)). Zone transférée du chantier M (encart de `M-fournisseurs.md:154-161`, ligne AP du
-registre l. 90) ; six fonctions `UC41.*` à AP (l. 203-208) ; table « Fichiers partagés entre sessions : ordre de
-passage » (l. 543-559). La v12 y déplace les puces de l'ancienne section inactive « Zone proposée… », **sauf quatre**,
-gardées dans la section inactive suivante (vrai blocage du contrôle, O-19). Mesures : §1.5 (AC-21) et §11.
+registre l. 90) ; sept fonctions `UC41.*` à AP (l. 203-209) ; table « Fichiers partagés entre sessions : ordre de
+passage » (l. 556-578). La v12 y déplace les puces de l'ancienne section inactive « Zone proposée… » ; les quatre dernières,
+gardées jusque-là dans la section inactive suivante, y sont passées le 2026-10-20 : **O-19 est levée** par la coordination
+(entrée CH-104 du registre, variante « accepté » ; la demande nommait CH-103, identifiant déjà pris). Mesures : §1.5 (AC-21) et §11.
 
 - **UC** : UC-41 (« Utilisateur : solliciter les assistants Projet, Réunion ou Administration. »)
 - `docs/conception/propositions-2026-10-17/assistants-projet-admin.md` (cette fiche)
 - `docs/DECISIONS.md` : seulement la section « Assistants (session `AP`, branche `claude/chantier-ap-assistants`) » (réponses du propriétaire, mot pour mot)
 - `src/renderer/features/providers/**` : seulement les fichiers des tranches de la fiche (`connector-families.ts` reste à CF ; `ProvidersPage.tsx` et `AssistantsTab.tsx` une tranche à la fois, selon la table d'ordre de passage du registre)
+- `src/core/providers/**` : seulement les fichiers des tranches de la fiche (le moteur local de transcription, `localStt.ts` et `transcription.ts`, reste à M ; `secret-binding.ts` en lecture seule)
+- `src/backend/modules/providers/**` : seulement les fichiers des tranches de la fiche (le moteur local de transcription, `localEngine.ts` et le chemin `providers.transcribe` de `service.ts`, reste à M ; `service.ts` une tranche à la fois, selon la table d'ordre de passage du registre)
+- `tests/unit/providers-*.test.ts`, `tests/integration/providers-*.test.ts`, `tests/e2e/providers-*.spec.ts` : seulement les essais nouveaux des tranches et les rejeux annoncés
+- `tests/integration/connectors-portees.test.ts`, `tests/integration/connectors-station.test.ts` : seulement les entrées de T6, T15 et T14, à leur tour dans la table d'ordre de passage du registre (fichiers de la zone CF)
 - `src/core/contracts/api/providers.ts`, `src/core/contracts/api/assistantProposals.ts`, `src/core/contracts/api/assistantSettings.ts`, `src/core/contracts/api/index.ts` : seulement les ajouts des tranches, une tranche à la fois (fichiers partagés de la zone AP ; journal des contrats écrit par la coordination)
 - `src/core/access/catalog.ts` : seulement les lignes des tranches de la session (libellé du groupe en T17 ; lignes de T6, T9, T14, T15), une tranche à la fois selon la table d'ordre de passage du registre (partage inscrit dans `CORR-IDENTITE.md:12`)
 - `tests/unit/access.test.ts` : seulement l'essai du libellé (T17) et le plafond (T6, T14), une tranche à la fois selon la table d'ordre de passage du registre (partage inscrit dans `K-collaboration.md:242`)
@@ -140,25 +145,13 @@ et `docs/CONTRACTS.md` (coordination : entrée de l'intégrateur et journal, §2
 ## Zone attribuée par le registre, en attente du contrôle automatique (session AP, O-19)
 
 **Section volontairement inactive** [C] : son titre ne commence pas par « Fichiers attribués », aucun contrôle ne la lit
-(`overlaps-lib.mjs:300`). Ces chemins sont **attribués** à la session par le registre, que seule la coordination tient
-(ligne AP, l. 90 : « Zone (transférée du chantier M le 2026-10-20, moment B de la coordination, O-11) »), et par l'encart
-de la fiche M (`M-fournisseurs.md:154-161`). Mais le contrôle automatique ne peut pas encore les lire sans bloquer
-[V, mesuré sur une copie jetable, AC-21] : activées, ces quatre puces rendent `npm run lint:overlaps` à code 1, avec
-7 « bloquants déjà connus ». Ce sont des régressions de CH-57 et CH-58, « résolus » au registre (l. 595-596). Les puces de
-la fiche M (l. 163-170) nomment toujours ces chemins **sans condition** ; l'encart n'est pas une puce et le contrôle ne le
-lit pas. Or tout constat entre M et AP sur ces chemins est couvert par CH-58 (responsables « M, COORD », chemins
-`src/core/providers/**`, `src/backend/modules/providers/**`, `tests/**`), et un constat couvert par une entrée « résolu »
-devient bloquant, conditionnel ou non (`overlaps-lib.mjs:404-412, 821-827, 836`). Ce blocage vient du texte des fiches et
-du registre, non d'un code concurrent : la branche de M n'a aucun commit non intégré (`f6e4ab9`, note du contrôle,
-AC-21). Activer ces puces casserait `npm run check` pour toutes les sessions ; elles restent donc ici. Pour leurs chemins,
-le code 0 de `lint:overlaps` est une **vérification incomplète** (P-3, P-4). Demande **O-19** (§6), réécrite en v12.1 :
-son état cible complet, simulé sur une copie jetable, rend `npm run lint:overlaps` à code 0 (recette au §6) ; règle
-d'attente au §3.
-
-- `src/core/providers/**` : seulement les fichiers des tranches de la fiche (le moteur local de transcription, `localStt.ts` et `transcription.ts`, reste à M ; `secret-binding.ts` en lecture seule)
-- `src/backend/modules/providers/**` : seulement les fichiers des tranches de la fiche (le moteur local de transcription, `localEngine.ts` et le chemin `providers.transcribe` de `service.ts`, reste à M ; `service.ts` une tranche à la fois, selon la table d'ordre de passage du registre)
-- `tests/unit/providers-*.test.ts`, `tests/integration/providers-*.test.ts`, `tests/e2e/providers-*.spec.ts` : seulement les essais nouveaux des tranches et les rejeux annoncés
-- `tests/integration/connectors-portees.test.ts`, `tests/integration/connectors-station.test.ts` : seulement les entrées de T6, T15 et T14, à leur tour dans la table d'ordre de passage du registre (fichiers de la zone CF)
+(`overlaps-lib.mjs:300`). **O-19 est levée le 2026-10-20 par la coordination** (variante « accepté », entrée **CH-104**
+du registre, placée avant CH-57 ; CH-103 était déjà pris) : puces de la fiche M réduites au moteur local de transcription, à ses essais et à
+`tests/helpers/simulated/**` une tranche à la fois (O-19 (a)) ; les quatre puces de cette section sont passées dans la
+section « Fichiers attribués (session AP, UC-41) » ci-dessus (O-19 (d)). Cette section ne contient plus de puce.
+O-19 (b) est faite le même jour par la coordination : `TECH.transport-http` et `TECH.etats-integration` rattachées à AP,
+`UC31.transcription` et `UC31.moteur-local` réécrites et gardées à M (registre, entrée CH-104) ; `UC40.fournisseurs` et
+`UC41.assistants-ia` (M), qui renvoient à la fiche M, restent un point ouvert de la coordination.
 
 ---
 
