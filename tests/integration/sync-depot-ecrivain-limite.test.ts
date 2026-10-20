@@ -84,9 +84,11 @@ const ATTACH_PLACED: Perm = { grant: { kind: 'capability', method: 'meetings.add
 /**
  * Chaîne réelle : poste A (Camille administratrice), point ouvert sur l'archive de l'espace de A, serveur HTTP ;
  * Lou lit Alpha (et Bêta si demandé) et reçoit `write` en écriture sur Alpha ; `betaWrite` en écriture sur Bêta.
+ * `second` (T3a-f) : un second compte du poste B, qui lit Alpha et y reçoit ses propres écritures (présent dans
+ * l'archive du point, donc sur B après la jonction ; aucun jeton à lui).
  * A inscrite au point, poste B joint sous le jeton de Lou.
  */
-async function chain(opts: { write: Perm[]; betaWrite?: Perm[] }) {
+async function chain(opts: { write: Perm[]; betaWrite?: Perm[]; second?: { name: string; write: Perm[] } }) {
   env = testEnv();
   const root = env.root;
   const a = app('Camille');
@@ -104,6 +106,13 @@ async function chain(opts: { write: Perm[]; betaWrite?: Perm[] }) {
     await a.call('access.assign', { accountId: lou.id, roleId: lecture.id, scope: { kind: 'project', projectId: beta.id } });
     const ecritureBeta = await a.call('access.createRole', { name: 'Écriture Beta', permissions: opts.betaWrite! });
     await a.call('access.assign', { accountId: lou.id, roleId: ecritureBeta.id, scope: { kind: 'project', projectId: beta.id } });
+  }
+  let second: { id: string } | null = null;
+  if (opts.second) {
+    second = await a.call('access.createAccount', { name: opts.second.name });
+    await a.call('access.assign', { accountId: second.id, roleId: lecture.id, scope: { kind: 'project', projectId: alpha.id } });
+    const ecritureSecond = await a.call('access.createRole', { name: `Écriture ${opts.second.name}`, permissions: opts.second.write });
+    await a.call('access.assign', { accountId: second.id, roleId: ecritureSecond.id, scope: { kind: 'project', projectId: alpha.id } });
   }
 
   const archive = join(root, 'etat-initial.zip');
@@ -127,7 +136,7 @@ async function chain(opts: { write: Perm[]; betaWrite?: Perm[] }) {
   await b.call('access.selectAccount', { accountId: lou.id });
 
   const auth = (accountId: string, accountName: string) => ({ accountId, accountName, active: true });
-  return { root, a, p, b, alpha, beta, camille, lou, writeAlpha, authority, auth };
+  return { root, a, p, b, alpha, beta, camille, lou, second, writeAlpha, authority, auth };
 }
 
 /** Réunion planifiée sur A (datée, lieu donné), synchronisée jusqu'à B. */
@@ -451,7 +460,7 @@ describe('T3a — dépôt du contenu par un écrivain limité (sync-documents v1
     expect(syncB.message).not.toMatch(/restent à envoyer/);
   });
 
-  it('(12) refus de dépôt à la première passe, dépôt accepté à la seconde (droit rendu en cours de cycle) : rien dit « non déposé »', async () => {
+  it('(12) refus de dépôt à la première passe, dépôt accepté à la seconde (premier dépôt de X présenté sous un compte sans écriture) : rien dit « non déposé »', async () => {
     const c = await chain({ write: [MEETINGS_TYPE] });
     const meeting = await meetingOnB(c, c.alpha.id);
     // Ordre : Z (déposée, envoyée à la première passe), X (dépôt refusé à la première passe), Y (projet « inconnu »
@@ -484,6 +493,38 @@ describe('T3a — dépôt du contenu par un écrivain limité (sync-documents v1
     expect(seen.indexOf('PUT x 403')).toBeLessThan(seen.indexOf('PUT x 200'));
     expect(opState(c.b, 'meetings.addAttachment').map((o) => o.state)).toEqual(['applied', 'applied', 'applied']);
     expect(syncB.message).not.toMatch(/non déposé/);
+  });
+});
+
+/* ------------------------------------------------------------- T3a-f : bilan sur un poste à plusieurs comptes */
+
+describe('T3a-f — dépôt refusé sur un poste à deux comptes (sync-documents v17, montage du relecteur de T3a)', () => {
+  it('(13) Lou (lecture seule) titulaire du jeton, Max (écriture) joint un fichier sur B : bilan « restent à envoyer », compte « Lou », écriture de Max en attente', async () => {
+    const c = await chain({ write: [], second: { name: 'Max', write: [MEETINGS_TYPE] } });
+    const meeting = await meetingOnB(c, c.alpha.id);
+    // Sur B, Max est choisi et joint un fichier ; B synchronise ensuite sous le jeton de Lou (lecture seule).
+    await c.b.call('access.selectAccount', { accountId: c.second!.id });
+    const { sha } = await attach(c.b, meeting.id, c.root, 'annexe-13.txt', 'PIECE-T3AF-13');
+    await c.b.call('access.selectAccount', { accountId: c.lou.id });
+    const seen: string[] = [];
+    const original = c.authority.content.bind(c.authority);
+    const spy = vi.spyOn(c.authority, 'content').mockImplementation((account, method, sha256, projectId, body) =>
+      original(account, method, sha256, projectId, body).then((r) => (sha256 === sha && seen.push(`${method} ${account.accountName} ${r.status}`), r)),
+    );
+    const syncB = (await c.b.call('sync.syncNow')) as Sync;
+    spy.mockRestore();
+    const ops = c.b.requireSession().db.all<{ state: string; account_name: string | null }>("SELECT state, account_name FROM sync_ops WHERE method = 'meetings.addAttachment'");
+    console.info(`(13) requêtes : ${seen.join(', ')} ; opérations : ${JSON.stringify(ops)} ; bilan B : « ${syncB.message} »`);
+    // Montage : dépôt refusé sous le jeton de Lou ; l'écriture de Max reste en attente ; rien au point.
+    expect(seen).toEqual(['HEAD Lou 404', 'PUT Lou 403']);
+    expect(ops).toEqual([{ state: 'pending', account_name: 'Max' }]);
+    expect(attachmentRows(c.p)).toBe(0);
+    expect(syncB.message).not.toMatch(JETON);
+    // Attendu : première forme (une écriture en attente du poste porte le contenu refusé), compte nommé : Lou, titulaire
+    // dont le dépôt est refusé — jamais Max, compte de l'écriture trouvée.
+    expect(syncB.message).toMatch(NON_DEPOSE);
+    expect(syncB.message).not.toMatch(/aucune écriture en attente ne les porte/);
+    expect(syncB.message).not.toMatch(/« Max »/);
   });
 });
 
