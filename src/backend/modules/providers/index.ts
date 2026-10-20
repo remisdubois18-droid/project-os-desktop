@@ -1,7 +1,9 @@
 /**
- * Module backend « providers » — responsable : Chantier M — Fournisseurs (UC-39 outils, UC-40, UC-41).
- * Migrations : identifiants `providers.NNNN_nom`. Méthodes d'API : `providers.*` (contrat :
- * src/core/contracts/api/providers.ts). Secrets : vue du coffre du poste `ctx.secrets`, clés `providers/<connexion>`.
+ * Module backend « providers » — responsable : session de domaine AP (UC-40, UC-41), depuis le 2026-10-20 ; le chemin de
+ * transcription locale (`providers.transcribe`, UC-31, moteur `localEngine.ts`) reste au chantier M. Une tranche à la
+ * fois (registre, ordre de passage des fichiers partagés). Migrations : identifiants `providers.NNNN_nom`. Méthodes
+ * d'API : `providers.*` (contrat : src/core/contracts/api/providers.ts). Secrets : vue du coffre du poste `ctx.secrets`,
+ * clés `providers/<connexion>`, passée aux seuls services construits ci-dessous (essai `providers-secret-confinement`).
  * Catalogue des fournisseurs, connexions (désactivées par défaut), test de connexion, activation après accord sur les
  * données envoyées, assistant « Réunion — actions » qui ne crée que des propositions (D-08). Assistants « Projet » et
  * « Administration » (UC-41, tranche T0 de la fiche `assistants-projet-admin` v8) : trois gestionnaires branchés sur le
