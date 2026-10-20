@@ -9,6 +9,7 @@
 
 - `src/backend/modules/access/**`
 - `src/core/access/**`
+  - partage du 2026-10-20 : `src/core/access/catalog.ts` est partagé, une tranche à la fois, avec les sessions de domaine (AP, SD, UC08, CF) selon la table « Fichiers partagés entre sessions » du registre ; `src/core/access/{designation,partial-write}.ts` sont à UC08
 - `src/backend/app/vault.ts`
 - `src/renderer/features/access/**`
 - `src/renderer/features/my-work/**`

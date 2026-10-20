@@ -5,6 +5,7 @@ import { PosError } from '../../../core/contracts/errors';
 import type { Handlers, ModuleContext } from '../types';
 import { itemFromCopy } from './items';
 import { projectDetailFromCopy, projectSummaryFromCopy } from './projects';
+import { attachmentCheckedHere, decidedForCaller, designatedObject, PRODUCED_BY_LINK_KIND } from './proposals';
 
 /**
  * Copies partielles lues par le noyau (lot L5-3, REP-20261009-0930, C-7 option A) : quand la ligne réelle est
@@ -123,6 +124,50 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     }
   };
 
+  /**
+   * Règle 1 de la tranche `uc08-E2` (commentaire commun dans `proposals.ts`) : en **mode équipe**, le genre
+   * `produced_by` est réservé au noyau — posé par l'acceptation d'une proposition (`ProposalService.decide`, qui appelle
+   * le service des liens directement, inchangé) ; `links.create` appelé par l'API le refuse (`VALIDATION`), pour tout
+   * compte, après la décision ordinaire du dispatcher. Mode individuel inchangé (« Inchangés : tout le mode
+   * individuel », fiche v14 ; aucun invité n'y existe). Jamais au rejeu d'une opération reçue (le point fait foi : un
+   * point ancien a pu l'accepter). Les autres genres sont inchangés.
+   */
+  const assertLinkKindCreatable = async (kind: string): Promise<void> => {
+    if (kind !== PRODUCED_BY_LINK_KIND || !attachmentCheckedHere(s())) return;
+    // Sans module `access`, il n'y a pas de mode équipe.
+    if (!ctx.app.modules.some((m) => m.id === 'access') || !(await ctx.app.call('access.status')).team) return;
+    throw new PosError('VALIDATION', 'Ce genre de lien est posé par l’acceptation d’une proposition de réunion ; il ne se crée pas à la main.', {
+      path: 'kind',
+      reason: 'reserved_link_kind',
+    });
+  };
+
+  /**
+   * Règle 2 de la tranche `uc08-E2` : retirer un lien `produced_by` vers une réunion retire aux invités de la réunion la
+   * lecture de l'objet produit ; il faut **aussi** pouvoir proposer depuis cette réunion. S'ajoute à la décision
+   * ordinaire de `links.delete` (dispatcher, cible résolue au lien, sans type : jamais accordée à une permission limitée
+   * à des types), faite d'abord et inchangée ; n'ouvre `links.delete` à personne. Lien introuvable ou d'un autre genre :
+   * rien de plus (le service répond comme avant). `to_id` dont le type porte le trait `meeting` : décision à blanc de
+   * « Créer une proposition depuis une réunion » sur elle ; `to_id` absent des éléments : même décision sur la cible non
+   * résolue ; autre élément : aucune décision de plus (critère et limite : `proposals.ts`). Décision portée par la même
+   * opération que la règle 3 (`decidedForCaller` : opération de service en cours, sinon opération « meeting » du compte
+   * de l'appel) ; toujours accordée en mode individuel. Jamais au rejeu d'une opération reçue.
+   */
+  const assertProducedByRemovable = (linkId: string): void => {
+    const session = s();
+    if (!attachmentCheckedHere(session)) return;
+    const link = session.db.get<{ kind: string; to_id: string }>('SELECT kind, to_id FROM links WHERE id = ?', linkId);
+    if (!link || link.kind !== PRODUCED_BY_LINK_KIND) return;
+    const to = designatedObject(session, link.to_id);
+    if (to.found && !to.meeting) return;
+    if (decidedForCaller(session, 'delete', 'meetings.createProposal', to.target, 'Retrait d’un lien vers une réunion')) return;
+    throw new PosError(
+      'FORBIDDEN',
+      'Retrait refusé : ce lien rattache un élément à la réunion qui l’a produit ; le retirer demande aussi « Créer une proposition depuis une réunion » sur cette réunion.',
+      { capability: 'meetings.createProposal', reason: 'produced_by_link' },
+    );
+  };
+
   return {
     'app.info': () => ctx.app.info(),
     'app.startup': () => ctx.app.startupStatus(),
@@ -192,8 +237,15 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'items.restore': (p) => write(() => s().items.restore(p)),
 
     'links.list': (p) => s().links.list(p),
-    'links.create': (p) => write(() => s().links.create(p)),
-    'links.delete': (p) => write(() => s().links.delete(p.id)),
+    'links.create': async (p) => {
+      await assertLinkKindCreatable(p.kind);
+      return write(() => s().links.create(p));
+    },
+    'links.delete': (p) =>
+      write(() => {
+        assertProducedByRemovable(p.id);
+        return s().links.delete(p.id);
+      }),
 
     'proposals.list': (p) => s().proposals.list(p),
     'proposals.create': (p) => write(() => s().proposals.create(p)),

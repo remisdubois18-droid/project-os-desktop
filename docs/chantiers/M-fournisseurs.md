@@ -151,6 +151,15 @@ du moment A ; résumé et limites conservées (R-32) ci-dessous.
 
 ## Fichiers attribués (seuls modifiables)
 
+> **Transfert du 2026-10-20 (moment B de la coordination, demandes O-11 de la session AP et ouverture de la session CF)** : les zones
+> `src/core/contracts/api/providers.ts`, `src/core/providers/**`, `src/backend/modules/providers/**`, `src/renderer/features/providers/**`
+> et les essais `providers*` passent à la session de domaine **AP** (`claude/chantier-ap-assistants`), **sauf** le moteur local de
+> transcription (`src/backend/modules/providers/localEngine.ts`, `src/core/providers/localStt.ts`, `src/core/providers/transcription.ts`,
+> chemin `providers.transcribe`) et la trousse R-34, qui restent à M. Les zones Connecteurs (`src/core/connectors/**`,
+> `src/backend/modules/connectors/**`, `src/renderer/features/connectors/**`, essais `connectors*`) passent à la session **CF**
+> (`claude/chantier-cf-connecteurs`). `tests/helpers/simulated/**` devient partagé, une tranche à la fois. Les puces ci-dessous ne valent
+> plus, pour ces chemins, que pour M sur le moteur local.
+
 - `src/core/contracts/api/providers.ts` (méthodes `providers.*` ; pré-câblé vide)
 - `src/core/providers/**`, `src/backend/modules/providers/**`, `src/renderer/features/providers/**`
 - Module Connecteurs (transfert) : contrat API à COORD pour la tranche du 2026-10-12 ; `src/core/connectors/**`,

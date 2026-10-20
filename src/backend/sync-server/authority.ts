@@ -2182,7 +2182,7 @@ export class PointAuthority implements SyncAuthority {
 
   /**
    * Contenus (C5 partie protocole, ADR-K8 (b3), ADK9-8) : octets adressés par leur empreinte et rattachés à un projet,
-   * rangés hors de l'espace du point. Dépôt : compte qui écrit dans le projet, empreinte et taille vérifiées. Lecture et
+   * rangés hors de l'espace du point. Dépôt : compte qui peut écrire dans le projet (`accountWritesInProject`), empreinte et taille vérifiées. Lecture et
    * état : compte qui **lit** le projet au moment de la demande (mêmes règles que l'API) ; chaque remise est tracée.
    *
    * Corps d'un `PUT` (lot transport-flux, REP-20261009-2100) : `{ file, size }` — temporaire du dossier des contenus
@@ -2203,7 +2203,9 @@ export class PointAuthority implements SyncAuthority {
         if (method === 'PUT') {
           if (!projectId) return reply(400, 'project_required', 'Projet du contenu exigé (paramètre « projectId »).');
           if (!this.db.get('SELECT 1 AS x FROM projects WHERE id = ?', projectId)) return reply(404, 'unknown_project', 'Projet inconnu du point.');
-          if (!access.accountWritesProject(account.accountId, projectId)) return reply(403, 'no_write_access', `Le compte « ${account.accountName} » n’écrit pas dans ce projet : dépôt refusé.`);
+          // Toute écriture qui peut atteindre le projet, règle non évaluée (T3a de `sync-documents`) : le poste garde
+          // l'opération qui porte un contenu refusé ; ce refus ne vise que le compte qui n'écrit nulle part dans le projet.
+          if (!access.accountWritesInProject(account.accountId, projectId)) return reply(403, 'no_write_access', `Le compte « ${account.accountName} » n’écrit pas dans ce projet : dépôt refusé.`);
           if (file === null) file = this.contents.stageBytes(body instanceof Uint8Array ? body : new Uint8Array());
           // Borne de transport commune (L4.7) : les contenus partagés restent bornés à SHARED_CONTENT_MAX_BYTES par
           // leur module ; les fichiers gérés (pièces jointes, 100 Mio) passent sous CONTENT_MAX_BYTES.
