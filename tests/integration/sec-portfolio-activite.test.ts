@@ -18,7 +18,8 @@
  * compris (repli neutre) ; et seulement la charge du lien de l'événement, jamais celle d'un autre lien vers le même
  * objet (LIEN RETIRÉ, DEUX LIENS VIVANTS). `portfolio.dependencies` n'est pas concerné. Défauts injectés rendus rouges :
  * décision au niveau du projet de l'objet, charge citée sans décision, charge citée au lecteur du projet du lien,
- * charge prise sur un autre lien.
+ * charge prise sur un autre lien, mémoire de la charge indexée par l'objet seul (J1 de la relecture finale : TROIS
+ * LIENS, UNE SYNTHÈSE).
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -240,6 +241,49 @@ describe('SEC E — charge D8 : jamais celle d’un autre lien vers le même obj
     expect(JSON.stringify(hist)).not.toContain('SECRET-GAMMA');
     expect(summary).not.toContain('SECRET-GAMMA');
     expect(summary).toBe('Création d’un lien');
+  }, 60_000);
+});
+
+describe('SEC E — charge D8 : mémoire par lien ET objet dans une même synthèse', () => {
+  /**
+   * Relecture finale (AC-1) : les essais ci-dessus n'appellent `ReadCache.linkEnd` qu'une fois par objet et par synthèse ;
+   * une mémoire indexée par l'objet seul (injection J1) y survivait. Ici, trois projets d'une **même** synthèse ont pour
+   * dernier événement un lien vers le même objet absent du poste : Alpha et Gamma (liens vivants, charges différentes),
+   * Zeta (lien retiré). Quel que soit l'ordre de calcul des lignes, une mémoire par objet seul sert à au moins deux lignes
+   * la charge (ou l'absence de charge) d'un autre lien.
+   */
+  it('TROIS LIENS, UNE SYNTHÈSE — chaque ligne cite la charge de son propre lien ; le lien retiré, aucune (mode individuel et propriétaire)', async () => {
+    const app = await workspace();
+    const beta = await app.call('projects.create', { name: 'Beta', methodKey: 'builtin.simple' });
+    const s = app.requireSession();
+    const projects: Record<string, { id: string; downRef: string }> = {};
+    for (const name of ['Alpha', 'Gamma', 'Zeta']) {
+      const p = await app.call('projects.create', { name, methodKey: 'builtin.simple' });
+      const down = await app.call('items.create', { projectId: p.id, typeKey: 'action', title: `Action ${name}` });
+      const linkId = `l-${name.toLowerCase()}`;
+      s.db.run(`INSERT INTO links (id, project_id, from_id, to_id, kind, created_at, created_by) VALUES (?, ?, ?, 'objet-de-b', 'depends_on', '2026-10-08T00:00:00Z', 'Point')`, linkId, p.id, down.id);
+      s.db.run(
+        `INSERT INTO link_ends (link_id, item_id, project_id, ref, title, state_label, category, deleted, computed_at)
+         VALUES (?, 'objet-de-b', ?, 'B-12', ?, 'En cours', 'active', 0, '2026-10-08T12:00:00Z')`,
+        linkId,
+        beta.id,
+        `Charge du lien ${name}`,
+      );
+      s.tx(() => s.record({ projectId: p.id, entityKind: 'link', entityId: linkId, action: 'created', data: { fromId: down.id, toId: 'objet-de-b', kind: 'depends_on', toProjectId: beta.id } }));
+      projects[name] = { id: p.id, downRef: down.ref };
+    }
+    await app.call('links.delete', { id: 'l-zeta' }); // extrémité de Zeta partie en CASCADE ; Alpha et Gamma visent encore l'objet
+    const live = (name: string) => `Création d’un lien : ${projects[name]!.downRef} « Action ${name} » dépend de B-12 « Charge du lien ${name} » (hors de la copie détenue)`;
+    const expected = { Alpha: live('Alpha'), Gamma: live('Gamma'), Zeta: 'Suppression d’un lien' };
+    const summaries = async (includeClosed: boolean) => {
+      const rows = (await app.call('portfolio.overview', { today, includeClosed })).rows;
+      return Object.fromEntries(Object.entries(projects).map(([name, p]) => [name, rows.find((r) => r.projectId === p.id)!.lastActivity?.summary]));
+    };
+    expect(await summaries(false)).toEqual(expected); // mode individuel
+    expect(await summaries(true)).toEqual(expected);
+    await app.call('access.enableTeam', { confirm: true });
+    expect(await summaries(false)).toEqual(expected); // propriétaire en équipe
+    expect(await summaries(true)).toEqual(expected);
   }, 60_000);
 });
 

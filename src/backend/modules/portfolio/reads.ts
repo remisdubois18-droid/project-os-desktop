@@ -16,7 +16,9 @@
  * Variante de référence : `extensions` et `imports` en tiennent chacun une copie (l'import entre modules est interdit,
  * `lint:boundaries`). Ces copies doivent être alignées sur celle-ci — seule différence voulue, la nature d'opération
  * propre au module (`PORTFOLIO_READ` ici) ; ce fichier n'affirme pas qu'elles le sont, leur alignement revient à leurs
- * responsables. Un emplacement commun, ou un port de lecture d'`access`, est demandé à la coordination.
+ * responsables. Un emplacement commun, ou un port de lecture d'`access`, est demandé à la coordination. `item` ne lève
+ * jamais : ligne illisible ou décision qui échoue (copie reçue corrompue) valent « non lu », comme dans `extensions`
+ * (essai `sec-lectures-copie-illisible.test.ts`).
  *
  * Nature d'opération : « portfolio » est absente de `ServiceOperationKind` (contrat de la coordination, même point
  * ouvert que les natures « meeting » et « document ») ; la décision ne s'en sert que pour le libellé d'un message de
@@ -99,16 +101,22 @@ export function readDecider(s: WorkspaceSession, kind: Kind) {
       ),
     /**
      * Lit l'objet de cet identifiant, relu par SQL (supprimé compris). Introuvable : cible non résolue (une lecture de
-     * tout l'espace, ou la copie détenue de cet objet, la couvre ; comme l'appel direct). Objet qui ne se relit plus :
-     * non lu, jamais une exception.
+     * tout l'espace, ou la copie détenue de cet objet, la couvre ; comme l'appel direct). Objet qui ne se relit plus, ou
+     * décision qui échoue (copie reçue illisible : `INTERNAL` levé par le port des copies, message portant l'identifiant
+     * de l'objet) : non lu, jamais une exception — l'appelant (synthèse du portefeuille) n'échoue pas et ne transmet
+     * aucun message ; même règle que la copie d'`extensions`.
      */
     item: (id: string): boolean => {
       const known = memo.get(`i|${id}`);
       if (known !== undefined) return known;
-      const r = readRow(s, id);
-      if (r === null) return once(`i|${id}`, () => false);
-      if (r === undefined) return once(`i|${id}`, () => ask('items.get', { projectId: null, objectId: id }));
-      return d.row(r);
+      try {
+        const r = readRow(s, id);
+        if (r === null) return once(`i|${id}`, () => false);
+        if (r === undefined) return once(`i|${id}`, () => ask('items.get', { projectId: null, objectId: id }));
+        return d.row(r);
+      } catch {
+        return once(`i|${id}`, () => false);
+      }
     },
   };
   return d;
