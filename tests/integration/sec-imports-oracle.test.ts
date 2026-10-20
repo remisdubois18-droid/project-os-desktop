@@ -1,6 +1,6 @@
 /**
- * Chantier `sec-fuites-modules`, correctif F (sécurité ; UC-06, UC-36) — oracle d'existence d'`imports.preview` et
- * d'`imports.execute` (sonde `sec-sonde-imports`, rapport `sondes/imports.md`).
+ * Chantier `sec-fuites-modules` (sécurité ; UC-06, UC-36) — oracle d'existence d'`imports.preview` et
+ * d'`imports.execute`. (Import d'un dossier de documents, décision SEC-4 : `sec-imports-documents`.)
  *
  * Constat : le module rapprochait les lignes du fichier de **tous** les objets du projet ; le filtre S1 neutralisait
  * ensuite la ligne rapprochée d'un objet illisible (erreur neutre), alors que la même ligne sur un objet absent donnait
@@ -16,7 +16,8 @@
  * les objets cachés n'existent plus).
  * « Compte partiel » : propriété des seules permissions — il ne lit pas sans condition tout objet de chaque type de la
  * méthode dans le projet. Un lecteur de chaque type par portées « type » n'est pas partiel ; un lecteur du seul type
- * importé l'est ; une copie partielle détenue (qui accorde la cible d'espace) n'y change rien.
+ * importé l'est, comme un lecteur de tous les types sauf un, que ce type ait des objets ou non ; une copie partielle
+ * détenue (qui accorde la cible d'espace) n'y change rien.
  * Non-régression : mode individuel, administrateur, lecteurs de tout l'espace, du projet ou de chaque type reçoivent la
  * même réponse (`toEqual`, empreinte comprise).
  */
@@ -172,6 +173,29 @@ describe('décision de lecture du module (à blanc) ≡ appel direct d’items.g
     expect([reads.item(cachee.id), zoe.item(cachee.id), zoe.item('introuvable')]).toEqual([true, false, false]);
     expect(session.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE action = 'access.denied'")!.n).toBe(denied);
   }, 60_000);
+
+  it('objet qui ne se relit plus (valeurs illisibles) : non lu, sans exception (comme la copie de référence du portefeuille)', async () => {
+    const { readDecider } = await import('../../src/backend/modules/imports/reads');
+    env = testEnv();
+    const app = env.makeApp();
+    await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Équipe' });
+    const p = await app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
+    const a = await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'A', fields: { responsable: 'Mia' } });
+    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
+    const s = app.requireSession();
+    for (const [name, permissions] of [
+      ['Mia', [...IMPORTER, { grant: READ, scope: WS, rule: MINE }]],
+      ['Tom', [...IMPORTER, readType('action')]],
+    ] as const) {
+      await member(app, owner.id, name, [...permissions]);
+      expect(readDecider(s, 'import').item(a.id)).toBe(true);
+      s.db.run('UPDATE items SET fields = ? WHERE id = ?', '{illisible', a.id);
+      const reads = readDecider(s, 'import');
+      expect(() => reads.item(a.id)).not.toThrow();
+      expect(reads.item(a.id)).toBe(false);
+      s.db.run('UPDATE items SET fields = ? WHERE id = ?', JSON.stringify({ responsable: 'Mia' }), a.id);
+    }
+  }, 60_000);
 });
 
 
@@ -316,7 +340,7 @@ describe('imports.preview, compte partiel : mises à jour des seuls objets lus, 
     expect(w.team.owner).toEqual(w.individual);
     expect(w.team.Lou).toEqual(w.individual);
     expect(w.team.Pia).toEqual(w.individual);
-    // AC-1 : le lecteur de chaque type garde la création, référence inconnue comprise (lignes « A-999 », « D-999 »).
+    // Le lecteur de chaque type garde la création, référence inconnue comprise (lignes « A-999 », « D-999 »).
     expect(w.team.Tom).toEqual(w.individual);
     // Mode individuel : comportement du module (références absentes : création ; homonymes : ambiguïté).
     expect(w.individual.rows.map((r) => r.status)).toEqual(['update', 'create', 'unchanged', 'create', 'create', 'create', 'create', 'create', 'update', 'error', 'unchanged', 'error', 'unchanged', 'create', 'error']);
@@ -342,7 +366,7 @@ describe('imports.preview, compte partiel : mises à jour des seuls objets lus, 
     // « Créer » demandé sur des lignes rapprochées ou refusées : sans effet (aperçu identique, empreinte comprise).
     expect(w.seenCreateAsked).toEqual(w.seen);
     // Ligne sans titre d'une référence lue d'un autre type : ne crée rien, rendu du module — sauf le doublon de la ligne
-    // précédente (même référence), refusée : une ligne refusée ne réserve rien (AC-3).
+    // précédente (même référence), refusée : une ligne refusée ne réserve rien.
     const ind = row(w.individual, R.autreTypeLuSansTitre);
     expect(ind.warningDetails.at(-1)!.code).toBe('duplicate_ref');
     expect(row(w.seen, R.autreTypeLuSansTitre)).toEqual({ ...ind, duplicateOf: null, warnings: ind.warnings.slice(0, -1), warningDetails: ind.warningDetails.slice(0, -1) });
@@ -407,7 +431,7 @@ describe('imports.execute, compte partiel : rien créé, seuls les objets lus mi
   let env: TestEnv;
   afterEach(() => env?.cleanup());
 
-  async function setup(permissions: (ids: { lue: string; decision: string }) => AccessPermission[] = ({ lue }) => [...IMPORTER, readObject(lue)]) {
+  async function setup(permissions: (ids: { lue: string; decision: string }) => AccessPermission[] = ({ lue }) => [...IMPORTER, readObject(lue)], name = 'Ivo') {
     env = testEnv();
     const app = env.makeApp();
     await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Équipe' });
@@ -416,7 +440,7 @@ describe('imports.execute, compte partiel : rien créé, seuls les objets lus mi
     const cachee = await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Action cachée', fields: { description: 'Texte caché' } });
     const decision = await app.call('items.create', { projectId: p.id, typeKey: 'decision', title: 'Décision lue' });
     const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const ivo = await member(app, owner.id, 'Ivo', permissions({ lue: lue.id, decision: decision.id }));
+    const ivo = await member(app, owner.id, name, permissions({ lue: lue.id, decision: decision.id }));
     const params = (name: string, content: string, mapping = ['ref', 'title'], typeKey = 'action') => {
       const csv = join(env.root, `${name}.csv`);
       writeFileSync(csv, content);
@@ -462,7 +486,7 @@ describe('imports.execute, compte partiel : rien créé, seuls les objets lus mi
     expect(after.filter((x) => x[0] !== s.lue.id)).toEqual(before.filter((x) => x[0] !== s.lue.id));
   }, 60_000);
 
-  it('une ligne refusée ne « réserve » pas l’objet lu de même titre (AC-3) : la ligne légitime suivante est une mise à jour', async () => {
+  it('une ligne refusée ne « réserve » pas l’objet lu de même titre : la ligne légitime suivante est une mise à jour', async () => {
     const s = await setup();
     const mapping = ['ref', 'title', 'field:description'];
     for (const second of [`${s.lue.ref};Action lue;nouvelle description`, `;action lue;nouvelle description`]) {
@@ -471,6 +495,12 @@ describe('imports.execute, compte partiel : rien créé, seuls les objets lus mi
       expect(pv.rows[0]).toMatchObject(REFUSED);
       expect(pv.rows[1]).toMatchObject({ status: 'update', proposed: 'update', duplicateOf: null, warningDetails: [], match: { itemId: s.lue.id } });
     }
+    // Ligne refusée par son seul titre (titre nouveau, sans référence) : elle ne réserve pas non plus ce titre ; la ligne
+    // suivante, qui renomme l'objet lu en ce titre, est une mise à jour (et non « doublon de la ligne 2 »).
+    const parTitre = s.params('reserve-titre', `Référence;Titre;Description\n;Titre libre;x\n${s.lue.ref};Titre libre;nouvelle description\n`, mapping);
+    const pvTitre = await s.app.call('imports.preview', parTitre);
+    expect(pvTitre.rows[0]).toMatchObject(REFUSED);
+    expect(pvTitre.rows[1]).toMatchObject({ status: 'update', proposed: 'update', duplicateOf: null, warningDetails: [], match: { itemId: s.lue.id } });
     const params = s.params('reserve', `Référence;Titre;Description\n${s.cachee.ref};Action lue;x\n${s.lue.ref};Action lue;nouvelle description\n`, mapping);
     const pv = await s.app.call('imports.preview', params);
     await s.app.call('imports.execute', { ...params, fingerprint: pv.fingerprint });
@@ -487,6 +517,27 @@ describe('imports.execute, compte partiel : rien créé, seuls les objets lus mi
     expect((await s.app.call('imports.preview', params)).fingerprint).toBe(pv.fingerprint);
     const batch = await s.app.call('imports.execute', { ...params, fingerprint: pv.fingerprint });
     expect(batch.counts).toMatchObject({ created: 0, updated: 1 });
+  }, 60_000);
+
+  it('critère « compte partiel » : lecteur de tous les types sauf un (les réunions), ce type vide puis avec un objet caché — même aperçu, aucune création', async () => {
+    // Eva lit sans condition les actions et les décisions, aucune réunion. Le critère ne dépend ni de l'existence
+    // d'objets d'un type (type vide d'abord), ni des seuls types visés par le fichier ou ses champs « référence ».
+    const s = await setup(() => [...IMPORTER, readType('action'), readType('decision')], 'Eva');
+    const params = s.params('eva', `Référence;Titre\n;titre nouveau\nR-1;x\n${s.lue.ref};Action lue renommée\n`);
+    const before = await s.app.call('imports.preview', params);
+    const reunion = await s.asOwner(() => s.app.call('items.create', { projectId: s.p.id, typeKey: 'reunion', title: 'Réunion cachée', fields: { date_reunion: '2026-10-01' } }));
+    expect(reunion.ref).toBe('R-1');
+    await expect(s.app.call('items.get', { id: reunion.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    const after = await s.app.call('imports.preview', params);
+    expect(after).toEqual(before);
+    expect(before.rows.map((r) => r.status)).toEqual(['error', 'error', 'update']);
+    for (const i of [0, 1]) expect(before.rows[i]).toMatchObject(REFUSED);
+    expect(before.rows.filter((r) => r.status === 'create' || r.allowed.includes('create'))).toEqual([]);
+    expect(before.counts.create).toBe(0);
+    const state = await s.state();
+    const batch = await s.app.call('imports.execute', { ...params, fingerprint: before.fingerprint });
+    expect(batch.counts).toMatchObject({ created: 0, updated: 1 });
+    expect(await s.state()).toHaveLength(state.length);
   }, 60_000);
 
   it('décisions prises : comptées sur les seules lignes de mise à jour d’objets lus (homonyme caché déjà pris ≡ titre nouveau)', async () => {
@@ -509,34 +560,5 @@ describe('imports.execute, compte partiel : rien créé, seuls les objets lus mi
     expect(await s.app.call('imports.preview', params)).toEqual(seen);
     const batch = await s.app.call('imports.execute', { ...params, fingerprint: seen.fingerprint, confirmDecisionsTaken: true });
     expect(batch.counts).toMatchObject({ created: 0, updated: 1 });
-  }, 60_000);
-});
-
-/* ------------------------------------------------------------------ Lot de documents (relecture, HZ-2) */
-
-describe('imports.recordDocuments : l’identifiant d’un objet non lu donne le refus d’un identifiant introuvable', () => {
-  let env: TestEnv;
-  afterEach(() => env?.cleanup());
-
-  it('objet caché ≡ identifiant introuvable (aucune référence rendue) ; objet lu : message du module', async () => {
-    env = testEnv();
-    const app = env.makeApp();
-    await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Équipe' });
-    await app.call('methods.importDefinition', { definition: noteMethod() });
-    const p = await app.call('projects.create', { name: 'Alpha', methodKey: NOTE_METHOD_KEY, fields: { objectif: 'O', responsable: 'Zed' } });
-    const lue = await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Action lue' });
-    const cachee = await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Action cachée' });
-    const record = (itemId: string) =>
-      failure(app.call('imports.recordDocuments', { projectId: p.id, directory: env.root, typeKey: 'note', results: [{ fileName: 'a.docx', outcome: 'created', itemId }] }));
-    const individual = { lue: await record(lue.id), cachee: await record(cachee.id), introuvable: await record('introuvable') };
-    expect(individual.cachee).toEqual({ code: 'VALIDATION', message: `${cachee.ref} n’est pas un document de ce projet.` });
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    expect({ lue: await record(lue.id), cachee: await record(cachee.id), introuvable: await record('introuvable') }).toEqual(individual);
-    await member(app, owner.id, 'Ivo', [group('projects'), group('imports'), group('imports', 'write'), group('documents'), readObject(lue.id)]);
-    await expect(app.call('items.get', { id: cachee.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    const seen = { lue: await record(lue.id), cachee: await record(cachee.id), introuvable: await record('introuvable') };
-    expect(seen.lue).toEqual(individual.lue);
-    expect(seen.cachee).toEqual(seen.introuvable);
-    expect(JSON.stringify(seen)).not.toContain(cachee.ref);
   }, 60_000);
 });
