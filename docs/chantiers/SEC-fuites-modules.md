@@ -19,7 +19,7 @@ Ce sont des **constats à confirmer** (hypothèses), pas des défauts prouvés :
 
 ## État
 
-- 2026-10-20 : chantier inscrit au registre ; session à lancer.
+- 2026-10-20 : chantier inscrit au registre ; session `session_01VSE5hr1MzBEhUeiS3MEjaq` lancée.
 
 ## Livraisons à intégrer
 
