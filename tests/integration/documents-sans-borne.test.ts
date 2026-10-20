@@ -4,7 +4,8 @@
  * travail passent en flux, sans charger le fichier en mémoire ; la capacité d'un outil de lecture (lecteurs, paquets,
  * ODF à plat, RTF, publication, convertisseur) ne refuse jamais le document : son texte et son aperçu sont
  * indisponibles, avec le message « aperçu indisponible pour ce fichier (trop gros pour le lecteur) ». Un `.one` au-delà
- * de 16 Mio reste refusé (T2c, en attente de D-SD-14).
+ * de 16 Mio est accepté sans texte extrait (T2c, D-SD-14 A du 19 octobre 2026 ; essais complets dans
+ * `documents-one-gros.test.ts`).
  *
  * Essais (numéros de la fiche) : (1) import, version et copie de travail d'un fichier de 129 Mio, mémoire bornée ;
  * (2) `pathToOpen` contrôle l'empreinte ; (3) sauvegarde et restauration ; (4) disque plein ; (5) capacité de chaque
@@ -477,7 +478,7 @@ describe('(6) paquet qui se décompresse démesurément', () => {
   }, 60_000);
 });
 
-describe('(7) OneNote : 16 Mio inchangé, au-delà refusé avec sa cause', () => {
+describe('(7) OneNote : 16 Mio inchangé, au-delà accepté sans texte (T2c, D-SD-14 A), octets préparés de 17 Mio refusés', () => {
   function fakeReader() {
     return vi.spyOn(one, 'readOne').mockImplementation(async (source) => ({
       content: { ...source, text: 'Page 1\nCarnet de chantier', note: 'Lecteur doublé : stockage seulement.' },
@@ -496,16 +497,15 @@ describe('(7) OneNote : 16 Mio inchangé, au-delà refusé avec sa cause', () =>
     expect(await app.call('documents.search', { projectId, query: 'Carnet de chantier' })).toHaveLength(1);
   }, 60_000);
 
-  it('17 Mio : refusé avec la cause (16 Mio du lecteur), aucun document créé', async () => {
+  it('17 Mio : accepté sans texte extrait, avec la mention de la décision, lecteur jamais lancé (cas inversé par T2c)', async () => {
     const read = fakeReader();
     const source = join(env.root, 'Gros carnet.one');
-    writeLarge(source, 17 * MIO, 12);
-    const e = await rejection(importFile(source, 'Gros carnet'));
-    expect(e.message).toContain('16 Mio');
-    expect(e.message).toContain('dépasse');
+    const sha = writeLarge(source, 17 * MIO, 12);
+    const doc = await importFile(source, 'Gros carnet');
     expect(read).not.toHaveBeenCalled();
-    expect(await app.call('documents.list', { projectId })).toEqual([]);
-    expect(versionCount()).toBe(0);
+    expect(doc.versions.map((v) => [v.size, v.sha256, v.note])).toEqual([[17 * MIO, sha, 'texte non extrait : fichier trop gros pour le lecteur']]);
+    expect(await app.call('documents.search', { projectId, query: 'Carnet de chantier' })).toEqual([]);
+    expect(versionCount()).toBe(1);
   }, 60_000);
 
   it('17 Mio d’octets préparés (appel direct du service) : refus qui dit la cause, aucun document créé', () => {
