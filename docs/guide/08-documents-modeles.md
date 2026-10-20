@@ -79,8 +79,8 @@ versions ne sont jamais remplacées.
 - Au retour dans l’application, le relevé est automatique et rapide : une copie dont la taille et les dates n’ont pas
   bougé n’est pas relue. **Vérifier les fichiers modifiés** relit chaque copie en entier ; sans nouvelle version, le
   message le dit et rappelle qu’une copie encore ouverte ou verrouillée dans l’éditeur n’a pas pu être relue.
-- Un document que le relevé ne peut pas enregistrer (copie OneNote refusée par le lecteur ou illisible, copie trop
-  volumineuse) n’empêche pas le relevé des autres : il est nommé avec son motif, suivi des versions enregistrées.
+- Un document que le relevé ne peut pas enregistrer (copie OneNote refusée par le lecteur ou illisible, copie OneNote
+  qui a grossi pendant le relevé) n’empêche pas le relevé des autres : il est nommé avec son motif, suivi des versions enregistrées.
 - Aucune taille maximale d’un document (décision D-SD-5 du 18 octobre 2026) : au-delà de 50 Mo, le fichier est enregistré
   en entier, mais son texte n’est pas indexé et son aperçu est indisponible (« trop gros pour le lecteur »). Si le disque
   de l’espace est plein, rien n’est remplacé et le message le dit. Un fichier OneNote de plus de 16 Mio est accepté de
