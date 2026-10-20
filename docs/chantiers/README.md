@@ -6,6 +6,21 @@ dans ses fichiers, et consigne son avancement dans sa fiche : **c'est l'état de
 Depuis le 2026-10-20 (choix du propriétaire), les quatre domaines issus des fiches de conception du 2026-10-17 ont chacun leur
 session (CF, SD, UC08, AP), qui pose elle-même ses questions au propriétaire ; la coordination ne fait plus qu'inscrire, intégrer et vérifier.
 
+**Modèle et effort par tâche** (consigne du propriétaire, 2026-10-20 ; reprend son choix « Réparti ») — chaque agent ou tâche reçoit
+le modèle et l'effort de sa catégorie, jamais un réglage unique pour tout :
+
+| Tâche | Modèle | Effort |
+|---|---|---|
+| Conception ou révision d'une fiche, arbitrage d'architecture, préparation d'une question au propriétaire | Opus 5.5 | xhigh |
+| Relecture hostile (fiche, code, document), revue de contrat, vérification de sécurité | Opus 5.5 | xhigh |
+| Construction d'une tranche de code, reprise après relecture, finitions d'essais | Opus 5.5 | high |
+| Sonde ciblée, reproduction d'un défaut, comparaison de sorties d'essais | Opus 5.5 | medium |
+| Documentation pure (guide, note, registre, inventaire), recherche et collecte de sources web | Sonnet 5.5 | medium |
+| Tâche mécanique sans jugement (copie ou application de patchs, extraction de résultats, mise en forme, relevé de lignes) | Sonnet 5.5 | low |
+
+Une tâche qui touche la sécurité ou l'accès aux données monte d'un cran (au moins Opus 5.5, high) ; une tâche purement mécanique ne
+justifie jamais Opus xhigh.
+
 | Chantier | Fiche | Branche | Session Cloud | UC | État |
 |---|---|---|---|---|---|
 | A — Résilience de l'espace | [A-resilience.md](A-resilience.md) | `claude/chantier-a-resilience` | `session_01TRU6Auo2sqLsqeBwzjPvMs` | UC-03, UC-37 | **intégré** le 2026-09-26 (`5a22350`) ; relance (`dada806`) intégrée le 2026-09-27 (`61a746a`) |
