@@ -1,5 +1,5 @@
-> **Proposition de conception, révisée le 2026-10-20 (v13) par la session de domaine CF, à la tête `bedbb95e`.** Statut : **v13 non relue** (la v12 a été approuvée par la relecture d'architecte du 2026-10-19, six défauts mineurs traités au §8.9).
-> Tranches déclarées prêtes par la fiche : CF1a; CF-V (partie code). Questions au propriétaire : 0. Les sondes citées sous `/tmp` et `/dev/shm` ne sont pas conservées.
+> **Proposition de conception, révisée le 2026-10-20 (v13, finition 2) par la session de domaine CF, à la tête `bedbb95e`.** Statut : **v13 approuvée au tour 1 ; finition 1 refusée au tour 2 ; finition 2 refusée au tour 3 (un défaut majeur, trois essais de CF1a incapables d'échouer, deux mineurs ; texte reçu dans l'annexe finale)**. Relecture d'architecte du tour 1 (2026-10-20) : v13 approuvée, six défauts mineurs, traités au §8.10. Relecture du tour 2 (même jour, sur la finition 1) : « Verdict : refusée », pour un seul motif, un essai de CF1a (R-5) incapable d'échouer avec son défaut nommé ; aucun défaut bloquant ni majeur, cinq mineurs, traités au §8.11. Textes reçus dans les deux dernières annexes. La v12 avait été approuvée le 2026-10-19, six défauts mineurs traités au §8.9.
+> Tranches déclarées prêtes par la fiche : CF1a. Questions au propriétaire : 0. CF-V (partie code) n'est plus déclarée prête depuis la finition 1 : le choix du libellé « vérifié » revient à M (`TECH.etats-integration`) tant que la coordination n'a pas inscrit son transfert au registre (§5, point 19). Les sondes citées sous `/tmp` et `/dev/shm` ne sont pas conservées.
 
 > **Fiche de conception v13, révisée le 2026-10-20** à la tête **`bedbb95e`** (`git rev-parse HEAD` =
 > `bedbb95e88265eac3996226b7ba9ceeadae96bef`), selon les arbitrages du propriétaire des 18 et 19 octobre 2026 (`docs/DECISIONS.md`,
@@ -10,12 +10,14 @@
 >   des décisions de la coordination, `fcb702ee`). **La v12 disait CF-C « refusée au second tour » : c'était l'état du tour 2 ; elle a
 >   été reprise, approuvée et intégrée le même jour** (`REGISTRE_RESPONSABILITES.md:475-478`). Son choix reste **provisoire** jusqu'à la
 >   relecture des pages primaires (point O-1 de la note) : CF1b, CF2 et CF4 attendent O-1 (§1.12, §3.5).
-> - **Tranches prêtes v13** (§3.5) : **CF1a**, puis **CF-V** (partie code). Critère : aucune question ouverte du propriétaire ; fichiers
+> - **Tranche prête v13, finition 2** (§3.5) : **CF1a**. **CF-V (partie code)** n'est plus déclarée prête (§5, point 19 : la fonction
+>   `TECH.etats-integration` est tenue par M au registre et son transfert n'est pas inscrit). Critère : aucune question ouverte du propriétaire ; fichiers
 >   disjoints des tranches prises au registre par les autres domaines (`sd-T2c`, `sd-T3a`, `uc08-E2`, `uc08-ACC-1a`, `ap-T0`,
->   `uc08-T8b`, `uc08-RO-1`, lancées et non intégrées à `bedbb95e`) ; intégrables seules ; essais rouges à la tête avec, pour chacun, le
->   défaut injecté qui le fait échouer.
-> - Les numéros de ligne des sections à construire (§2.3 à §2.6, §2.18, §2.20, §3.2 « CF1a ») sont **relus à `bedbb95e`** et marqués
->   comme tels ; les autres gardent la tête qu'ils citent (sections historiques, annexes, tranches lointaines : relus au moment A de leur
+>   `uc08-T8b`, `uc08-RO-1`, lancées et non intégrées à `bedbb95e`) ; intégrables seules ; essais rouges avec, pour chacun, le
+>   défaut injecté nommé qui le fait échouer (finition 2 : un rouge « à la tête » ne compte que pour un comportement qui existe à la tête).
+> - Les numéros de ligne des sections à construire (§2.3 à §2.6, §2.14, §2.18, §2.20, §3.2 « CF1a », §3.3 « CF-V ») sont **relus à
+>   `bedbb95e`** et marqués comme tels (finition 1 : reprise complétée, §8.10 point 5 ; finition 2 : `caldav.ts:162-168`, groupe des emplacements de
+>   `ConnectionForm.tsx`, outils communs `connectors-usage-guard-commun.ts`, §8.11) ; les autres gardent la tête qu'ils citent (sections historiques, annexes, tranches lointaines : relus au moment A de leur
 >   tranche, §1.12). Les chemins `/tmp/…` et `/dev/shm/…` désignent des sondes de sessions de conception, non conservées.
 > - **Pendant la révision**, la branche locale a été avancée en avance rapide jusqu'à **`5500afbd`** (« merge
 >   origin/claude/cool-curie-c6snmd: Fast-forward », 09:41 d'après `git reflog`, opération extérieure à cette session) : cinq commits
@@ -23,11 +25,30 @@
 >   « actives, fiche d'abord », chantier SEC des fuites restantes des modules ; section SEC de `DECISIONS.md`) ; aucun fichier de code ni de
 >   la zone CF [V, `git show --stat`]. Les numéros de ligne du **registre** cités ici sont ceux de `bedbb95e` : à `5500afbd`, ajouter 1
 >   à ceux qui dépassent 91 (ligne SEC insérée). Effets sur les tranches futures : §5, point 53.
+> - **Finition 1 (2026-10-20)** : réponse aux six défauts mineurs de la relecture de la v13, tour 1 (§8.10 ; texte reçu en annexe
+>   « Relecture d'architecte de la v13, tour 1 »). Les essais de CF1a sont rendus capables d'échouer et réalisables avec l'outillage du dépôt (R-7 précédé d'un échange abouti
+>   vers la même origine ; R-11 en fonctions pures et vue rendue en statique ; motifs exacts de R-9) et nommés un par un au §3.2 : fichier,
+>   cas, défaut injecté, sonde. Un seul mécanisme fournit les descripteurs (`usageContextFor(session)`, `descriptorOf`) ; `resourceUrl`
+>   (noyau) construit l'adresse, l'échange du service la contrôle ; numéros de ligne relevés corrigés ; CF-V (partie code) retirée des
+>   tranches prêtes. Sonde dans une copie `git archive bedbb95e` (`…/scratchpad/v13/sonde-f1`, retirée ensuite ; §1.8, point 13). La
+>   branche locale est à `1521ac6d` (fiche v13 sur `5500afbd`) ; aucun code n'a changé depuis `bedbb95e` [V, `git diff --stat bedbb95e
+>   HEAD -- src tests scripts package.json` : vide].
+> - **Finition 2 (2026-10-20)** : réponse aux cinq défauts mineurs de la relecture du tour 2, qui a refusé la finition 1 pour R-5 (§8.11 ;
+>   texte reçu en annexe finale). R-5 observe la borne passée à chaque échange (`vi.mock` de `remote.ts`, enveloppe qui appelle
+>   l'échange réel) : le défaut « `maxBytes` par échange » la rend rouge. Critère « Terminé » de CF1a resserré : chaque essai rouge avec son
+>   défaut nommé. Essai e2e nouveau R-12 (aucun choix « Depuis un outil » dans l'application assemblée) ; `vi.mock` des descripteurs
+>   fournis dans R-11 d ; limite écrite pour l'envoi d'une source, gardé à partir de CF1b. Changement de `connectors-usage-guard-commun.ts`
+>   écrit (serveur REST sur demande). Valeurs « . » et « .. » refusées ; racine d'une base REST terminée par « / ». Sonde f2 dans une
+>   copie `git archive bedbb95e` (`…/scratchpad/v13/sonde-f2`, retirée ensuite ; §1.8, point 14), e2e compris. Code inchangé depuis
+>   `bedbb95e` [V, `git diff --quiet bedbb95e HEAD -- src tests scripts package.json`].
 
 # Fiche de conception `connecteurs-familles` v13 : un connecteur testé par famille d'outils (UC-39, R-18, R-26, R-30)
 
 Révisée (v13) le 2026-10-20 par la session de domaine CF, sur `claude/chantier-cf-connecteurs` (= `bedbb95e`) ; **tête relue :
-`bedbb95e`** (« Vérifié en v13 », ci-dessous ; dernière relecture de la v12 traitée au §8.9). `origin/claude/cool-curie-c6snmd` a
+`bedbb95e`** (« Vérifié en v13 », ci-dessous ; dernière relecture de la v12 traitée au §8.9). **Finition 1** le même jour, sur la
+branche à `1521ac6d` (code identique à `bedbb95e`) : relecture de la v13, tour 1, traitée au §8.10 (« Vérifié en finition 1 de la
+v13 », ci-dessous). **Finition 2** le même jour, même branche : relecture du tour 2 traitée au §8.11 (« Vérifié en finition 2 de la
+v13 », ci-dessous). `origin/claude/cool-curie-c6snmd` a
 avancé pendant la révision d'un commit documentaire, `26346832` (une ligne de `docs/chantiers/README.md` : identifiant de la session CF),
 sans effet sur cette fiche [V, `git show --stat 26346832`]. Révisée (v12) le 2026-10-19 à `4a291a08`. Historique : v11 relue à `e7c7ed4d` (la consigne
 de révision nommait `dfacd919` ; la branche a avancé d'un commit, `e7c7ed4d`, qui intègre le chantier `fuites-historique-listes` :
@@ -135,6 +156,34 @@ chantier `realign-copie-chaque-cycle`, constat CS-1, `sync/service.ts` seul), pu
     moteur (défaut injecté) : une source `rest` serait lue comme un fichier WebDAV ;
   - `git status` du dépôt : seule cette fiche modifiée par la révision ; aucun commit, aucun arbre de travail créé (`git worktree list` :
     l'arbre principal seul).
+- **Vérifié en finition 1 de la v13** [V, code de `bedbb95e`, identique à `HEAD` = `1521ac6d` pour `src/`, `tests/`, `scripts/` et
+  `package.json`] :
+  - registre à `bedbb95e` (`git show`) : `TECH.etats-integration` l. 221 (M, `src/core/providers/status.ts`), `UC39.connecteurs` l. 198,
+    `TECH.transport-http` l. 220, `UC38.extensions` l. 193, IDENTITE l. 190 et 253, `TECH.operations-sensibles` l. 255, CH-78 l. 650 et
+    CH-86 l. 658 (« statut corrigé le 2026-10-19 ») ; à `5500afbd`, `TECH.etats-integration` l. 222 ;
+  - code relu par `sed -n` : `remote.ts` (l. 106, 110, 120-123, 126-129, 138, 147), `usable.ts` (l. 29-44, 56-99), `service.ts`
+    (constructeur l. 351-356, `usage` l. 355 ; appels de `usageProblem` l. 365, 762, 855, tous avec `this.usage`), `ConnectionForm.tsx`
+    (envoi l. 155-197), `sources/registry.ts`, `RestSourceForm.tsx`, `src/renderer/api/hooks.ts:17-35`,
+    `tests/helpers/config-essais.mts:54`, `scripts/check-boundaries.mjs` (`INTERNAL`, l. 9-15 ; globales interdites au noyau, l. 19),
+    `connectors-usage-guard.test.ts` (l. 23-35, 70-88, 149-158), contrat (`ConnectorFieldChange` l. 401-409, `ConnectorPolicyRun`
+    l. 577-584), `catalog.ts` (l. 34-54), `connectors/index.ts:35-39`, `types.ts` (`stationCopies?` l. 772) ;
+  - `git log --oneline 4a291a08..bedbb95e` : 16 commits (§1.12) ;
+  - **sonde f1** (§1.8, point 13), dans une copie, retirée ensuite ;
+  - `node scripts/controle/check-overlaps.mjs --statique` sur la fiche finie : code 0, « aucun chevauchement trouvé » ; `git status` :
+    seule cette fiche modifiée ; aucun commit.
+- **Vérifié en finition 2 de la v13** [V, code de `bedbb95e`, identique à `HEAD` = `1521ac6d` pour `src/`, `tests/`, `scripts/` et
+  `package.json`, `git diff --quiet`] :
+  - code relu par `sed -n` : `caldav.ts` (`caldavProblems` l. 83-91 ; budget : `let total` l. 162, somme l. 167, refus l. 168),
+    `remote.ts` (`allowedUrl` l. 71-85, racine l. 82 ; `lastExchange` l. 110, posé l. 138), `src/core/providers/transport.ts`
+    (`boundedFetch` l. 70-135, lecture annulée dès que `maxBytes` est dépassé, l. 109-111), `connectors-usage-guard-commun.ts`
+    (`useGuardEnvironment` l. 71, serveur WebDAV l. 75, `expectRefusedEverywhere` l. 136, journal vérifié vide l. 148, 160 et 163),
+    `ConnectionForm.tsx` (groupe « Emplacement du fichier » l. 252-272 ; envoi l. 155-197), `tests/e2e/connectors.spec.ts`
+    (« Nouvelle connexion » l. 81, 158, 263, 332), précédents de `vi.mock` avec l'original (`sync-station-verrou.test.ts:17`,
+    `imports-access-leftover-interne.test.ts:24-25`, `vi.hoisted`) ;
+  - parseur d'adresse, par `node` (v22) : `encodeURIComponent` laisse `..` et `.` tels quels ; `%2E%2E` est résolu comme `..` ;
+  - **sonde f2** (§1.8, point 14), dans une copie, retirée ensuite, e2e compris ;
+  - `node scripts/controle/check-overlaps.mjs --statique` sur la fiche finie : code 0, « aucun chevauchement trouvé » ; `git status` :
+    seule cette fiche modifiée ; aucun commit.
 
 Marques : **[V]** vérifié (code lu ou essai exécuté, avec sa référence) ; **[D]** décision du propriétaire (citée mot
 pour mot) ; **[C]** choix écrit de la coordination ou d'un chantier (réversible) ; **[H]** hypothèse ; **[P]**
@@ -174,16 +223,23 @@ proposition de cette fiche ; **[O]** point ouvert.
   §3.5 : CF1b, CF2, CF4 attendent O-1 (coordination, pas le propriétaire) ; CF7 n'attend plus CF-C ; CF6 a ses premières ressources,
   mais Google Agenda par CalDAV exige OAuth sur CalDAV, que le §2.7 refuse (§5, point 50) ; CF-W2 et les sous-lots d'écriture REST
   restent après CF-W et suivent l'outil de CF1b ; Trello demande une forme d'en-tête que le descripteur refuse (§5, point 51).
-- **Tranches prêtes v13** (§3.5) : **1. CF1a** (moteur des sources entrantes réseau ; construction détaillée au §3.2) ; **2. CF-V,
-  partie code** (attribut de vérification et libellé qualifié ; l'exécution hébergée de chaque connecteur attend l'accord du
-  propriétaire, règle déjà décidée). Fichiers disjoints entre elles et des tranches lancées par les autres domaines. Pas prêtes :
-  CF-T et CF-R (après CF1a) ; CF-S, CF3, CF3b, CF-F, CF7 (après CF-T) ; CF-WK (mécanisme à choisir par K) ; CF-W ; CF8 (T0n, T0r de
+- **Tranche prête v13, finition 2** (§3.5) : **CF1a** (moteur des sources entrantes réseau ; construction détaillée au §3.2, chaque
+  essai nommé avec son fichier, son cas, son défaut injecté et ce qu'une sonde en a confirmé ; chaque essai doit être rouge avec son
+  défaut nommé). **CF-V, partie code** (attribut de
+  vérification et libellé qualifié) n'est **plus déclarée prête** : le libellé est un état affiché d'intégration, fonction
+  `TECH.etats-integration` tenue par M au registre ; elle le redevient quand la coordination inscrit son transfert (§5, points 19 et 52) ;
+  l'exécution hébergée de chaque connecteur attend l'accord du propriétaire, règle déjà décidée. Fichiers disjoints des tranches lancées
+  par les autres domaines. Pas prêtes : CF-V partie code (transfert du point 19) ; CF-T et CF-R (après CF1a) ; CF-S, CF3, CF3b, CF-F, CF7 (après CF-T) ; CF-WK (mécanisme à choisir par K) ; CF-W ; CF8 (T0n, T0r de
   `sync-documents`) ; CF1b, CF2, CF4 (O-1, CF-T) ; CF5, CF5b, CF6 ; CF-IA (T0, T3, T4, T6 des assistants ; `ap-T0` lancée, non
   intégrée) ; CF-XC (X4).
 - **Défauts de la dernière relecture v12** (six mineurs, §8.9) : barrière marquée d'une seule façon et préalables de CF0 repris dans
   sa ligne (fait par les finitions de CF0, relu) ; numéros de ligne relus à `bedbb95e` ; « un seul `GET` » corrigé partout ; essai
   négatif « autre projet » de CF-E1b **livré** (`connectors-acces-realignement.test.ts:362`) et prouvé rouge contre deux crochets fautifs
   (sonde v13) ; couplage d'essais avec T1c de `sync-documents` écrit ; limite de la règle d'origine de l'écriture REST écrite (§2.17, §6).
+- **Relectures de la v13** : tour 1, v13 approuvée, six mineurs traités par la finition 1 (§8.10 : CF-V rendue à M, essais de CF1a
+  rendus capables d'échouer, un seul mécanisme des descripteurs) ; tour 2, finition 1 refusée pour un essai incapable d'échouer (R-5),
+  cinq mineurs traités par la finition 2 (§8.11 : borne de chaque échange observée ; critère « Terminé » resserré ; e2e R-12 et
+  `vi.mock` de R-11 d ; changement des outils communs écrit ; valeurs « . » et « .. » ; racine REST terminée par « / »).
 - **Demande O-10 des assistants appliquée** (§2.22, §2.24, §3.1, §3.3, §5 point 24) : CF-IA ajoute une tâche et un genre à `ask.ts` et
   `consent.ts`, emploie le stockage des réponses de T6, sans second stockage, et s'intègre après T0, T3, T4 et T6.
 - **État réel** [V] : messagerie, agendas et fichiers ont un connecteur réseau, testé sur serveur simulé seulement. Gestion de
@@ -217,7 +273,7 @@ proposition de cette fiche ; **[O]** point ouvert.
 - **Points ouverts** (§5) : coordination et technique seulement, dont O-1 de CF-C (pages primaires), le mécanisme de CF-WK (K), OAuth
   sur CalDAV pour Google (point 50), la forme d'en-tête de Trello (point 51), **le transfert au registre de la zone de M (connecteurs)
   à la session CF, à faire par la coordination avant de lancer CF1a** (point 52 : `check-overlaps.mjs --chantier CF` relève 13
-  attributions doubles), les zones des sessions AP et SEC pour des tranches futures (point 53), les textes qui disent encore « un test
+  attributions doubles), **le transfert de `TECH.etats-integration`, ou du seul libellé qualifié des connecteurs, avant CF-V** (point 19), les zones des sessions AP et SEC pour des tranches futures (point 53), les textes qui disent encore « un test
   simulé ne suffit pas » (point 17) et les documents de la coordination laissés par CF-E1a et CF-E0 (points 12 et 14).
 
 ---
@@ -388,7 +444,7 @@ Socle commun [V] :
   (`remote.ts:125-151`) fixe `maxBytes: CONNECTOR_MAX_BYTES` (`remote.ts:137` ; 10 Mio,
   `contracts/api/connectors.ts:40`), **par échange**.
 - **Précédent de budget total** : la lecture CalDAV additionne les octets et s'arrête au-delà de `CONNECTOR_MAX_BYTES`
-  (`caldav.ts:160-168`).
+  (`caldav.ts:162-168` : somme l. 167, refus l. 168 ; la v13 écrivait `160-168`, finition 2).
 - **Empreinte réduite** : pour CalDAV, l'empreinte porte sur l'état des événements, pas sur les octets
   (`stateSha`, `service.ts:463-470` ; `calendarStateKey`, `src/core/connectors/ics.ts:367`).
 - **Processus** : le backend tourne dans le processus principal d'Electron (`src/main/main.ts:8,223`).
@@ -460,7 +516,7 @@ Socle commun [V] :
   comprise**, bien que ses tables aient une portée de projet (`index.ts:39-41` ; choix de M,
   `M-fournisseurs.md:3859-3863`). L'historique reste commun, avec le nom de fichier seul (choix de M, `service.ts:760`,
   MC88-M-3).
-- **Droits** : précisions `connectors.*` dans `src/core/access/catalog.ts:379-408` (IDENTITE, `REGISTRE…:186,243`).
+- **Droits** : précisions `connectors.*` dans `src/core/access/catalog.ts:379-408` (IDENTITE, `REGISTRE…:186,243` à `4a291a08` ; l. 190 et 253 à `bedbb95e`).
   Une règle `entity()` cherche le projet par l'historique (`projectOfEntity`, `access/service.ts:293` à `a0d77cd4`), puis, si
   l'élément reste introuvable, demande au module (`resolveCallTarget`, `src/core/access/targets.ts:222-233` ;
   `fromModule`, l. 240-246 ; crochet `resolveAccessTarget`, `types.ts:728`). Le module des connecteurs ne déclare pas ce
@@ -472,7 +528,7 @@ Socle commun [V] :
   `registered` (`contracts/api/sync.ts:119-125` ; `sync/service.ts:1016-1060`). `registered` suppose l'équipe, un
   point et ce poste inscrit. `SyncStatus.point` dit si un point est configuré (`contracts/api/sync.ts:42-50`).
 - **Secrets** : `SECRET_PARAM` (`src/core/contracts/capture.ts:77`) ; `vaultLockedError` (`src/backend/app/secrets.ts:139`).
-- **États** : `PROVIDER_STATUSES` (`src/core/providers/status.ts:13`, M, `TECH.etats-integration`, `REGISTRE…:211`) est
+- **États** : `PROVIDER_STATUSES` (`src/core/providers/status.ts:13`, M, `TECH.etats-integration`, `REGISTRE…:211` à `4a291a08`, l. 221 à `bedbb95e`) est
   lu par les contrats `providers.ts:191`, `sync.ts:35,78`, `hosting.ts:114`. `isActivatable` n'active que
   `simulated` et `verified` (`status.ts:26-27`). **`verified` se lit « vérifié sur un compte réel »** (`PROVIDER_STATUS_LABELS`) et le commentaire dit « seulement après une recette consignée avec le propriétaire » : D-CF-1 = A ne peut pas s'y inscrire tel quel (§2.23).
 
@@ -710,7 +766,7 @@ Une source entrante (CF1a) n'écrit jamais vers la source : elle ne produit pas 
 - Une contribution est installée par appel au module qui la porte (`extensions/service.ts:740-770`).
 - Extensions à code : X1, X2, X3 intégrés ; X4 non fait ; code « non activé sous Windows et macOS (échec explicite) »
   (`docs/conception/EXTENSIONS_CODE.md:6-16`). Leurs écritures appliquées sous `network.hosts` exigent une validation
-  humaine (SEC-G-1, CH-86, intégré le 2026-10-11 par `1ee53e0c` ; la table du registre le dit encore « actif », l. 550).
+  humaine (SEC-G-1, CH-86, intégré le 2026-10-11 par `1ee53e0c` ; la table du registre le disait encore « actif », l. 550 ; statut corrigé par `583f3d9c`, l. 658 à `bedbb95e`, §5 point 9).
 - Fiche M : « Hors mission : […] connecteurs apportés par une extension (après le lot X3 du chantier N) »
   (`M-fournisseurs.md:82-83`).
 
@@ -777,6 +833,61 @@ Conséquence : sous Windows, la seule voie possible pour la sortie, sans X4, est
     - **CF-E1b** : l'essai « cas négatif » (`connectors-acces-realignement.test.ts:362`) est vert à la tête ; **rouge** avec un crochet
       qui rend le projet de la première connexion du poste (Alpha : « promise resolved … instead of rejecting ») et **rouge** avec un
       crochet qui lit l'`id` de `connectors.getSync` comme un identifiant de connexion ; vert de nouveau, crochet rétabli.
+13. **Finition 1 de la v13 : une sonde** [V], dans une copie exportée par `git archive bedbb95e` sous `…/scratchpad/v13/sonde-f1`
+    (dépendances liées depuis `sonde-tete`), **retirée ensuite** ; le dépôt n'est pas modifié. Sources des essais et des prototypes gardées
+    sous `…/scratchpad/v13/sources-f1/` : `sonde-f1-r7.test.ts`, `connectors-source-form.test.ts`, `sonde-f1-resource-url.test.ts`,
+    `sonde-f1-r1-requete.test.ts`,
+    `remote.proto.ts`, `descriptor.ts`, `descriptor-source.ts`, `source-choice.ts`, `RestSourceForm.tsx`, et les différences de
+    `usable.ts`, `registry.ts`, `ConnectionForm.tsx` et `connectors-usage-guard.test.ts` (`*.diff`). Chaque défaut injecté a été rétabli :
+    - **R-9** : règle 1 ouverte à `rest` et `TREATED_SOURCE_DIRECTIONS = ['incoming']`, les cinq attentes réécrites avec les motifs exacts
+      du §2.18 : 17 essais verts sur 17 ; à la tête, ces cinq attentes rouges (motif de la règle 1), les 12 autres vertes ;
+    - **R-7** : prototype minimal d'`exchangeTyped` (même boucle que `send`), serveur `node:http` qui lit le corps puis détruit la
+      connexion : 9 essais verts. `PATCH`, `PUT`, `POST` ou `DELETE` ajouté à `RETRYABLE_METHODS` : le cas de cette méthode est rouge (deux
+      envois reçus). Le cas sans échange préalable (forme de la v13) reste **vert malgré** « `PATCH` repris » (un seul `PATCH` reçu).
+      « Reprise sans échange préalable » : le cas du premier échange est rouge. « Reprise retirée » : les cinq cas à précondition sont
+      rouges. « Contrôle d'adresse retiré » : le cas d'une autre origine est rouge, et l'autre serveur reçoit `Authorization: Bearer jeton` ;
+    - **R-10** (`resourceUrl`) : la valeur `../../../x` est encodée, l'adresse reste sous `/api/v4/` ; sans `encodeURIComponent`, rouge ;
+    - **R-11** : fonctions pures et vue minimales ; à la tête, le fichier d'essai est rouge (module absent) ; avec les prototypes, 4 verts ;
+      chacun des cinq défauts du §3.2 rend son cas rouge, les autres restent verts ;
+    - **couches** : un `descriptor.ts` (noyau) qui importe `allowedUrl` de `remote.ts` fait échouer `node scripts/check-boundaries.mjs`
+      (« la couche « core » ne peut pas importer « backend » », code 1) ; sans cet import, « conformes », code 0 ;
+    - **R-1 et l'écran** : un essai d'intégration (`sonde-f1-r1-requete.test.ts`) importe `sourceCreateRequest` ; si `source-choice.ts`
+      importe `registry.ts` (qui charge les sous-formulaires `.tsx`), `tsc -p tsconfig.node.json` échoue (types du navigateur absents) ;
+      s'il n'importe que `src/core/**`, le contrôle de types passe et, à la tête, la requête est refusée par la règle 1, 0 requête ;
+    - **mécanisme unique** : `availableDescriptors(session)`, `usageContextFor(session)`, `UsageContext.descriptorOf?` facultatif et
+      `usage = usageContextFor(s)` au constructeur. `tsc -p tsconfig.node.json` et `tsc -p tsconfig.web.json` passent sans erreur ; les
+      frontières sont conformes ; 12 fichiers et 152 essais sont verts (`connectors-usage-guard*`, `connectors-webdav`,
+      `connectors-caldav`, `connectors.test.ts`, `tests/unit-web/connectors-*`).
+14. **Finition 2 de la v13 : une sonde** [V], dans une copie exportée par `git archive bedbb95e` sous `…/scratchpad/v13/sonde-f2`, avec
+    ses propres dépendances (copie de celles de `sonde-tete`, plus le binaire d'Electron 44.7.0, dont l'empreinte SHA-256 est celle de
+    `node_modules/electron/checksums.json`), **retirée ensuite** avec ce binaire ; le dépôt n'est pas modifié. Point de départ : les
+    prototypes de la sonde rf1 du relecteur (`…/scratchpad/v13/sources-rf1/sonde-rf1.diff`, sans la fiche). Sources et sorties gardées
+    sous `…/scratchpad/v13/sources-f2/` (`sonde-f2.diff`, essais, sorties de chaque passage). Chaque défaut injecté a été rétabli :
+    - **R-5** : `exchange` (enveloppe d'`exchangeTyped`) et boucle de pages minimale (`sources/rest.ts`, `maxBytes` = budget restant) ;
+      l'essai remplace `exchange` par `vi.mock` (enveloppe qui note la borne et la taille rendue, puis appelle l'échange réel) ; serveur
+      `node:http` de 50 pages de 1 Mio. Vert : 11 requêtes, bornes de 10 485 760, 9 437 195, … , 109 octets, refus « dépasse la taille
+      maximale de 10 Mo ». Défaut « `maxBytes` par échange au lieu du budget restant », somme de `caldav.ts` gardée : le refus et le
+      compte de requêtes restent verts, la borne est **rouge** (« échange 2: expected 10485760 to be 9437195 »). Défaut « aucun budget
+      total » : **rouge** (« promise resolved { pages: 50, bytes: 52428291 } instead of rejecting ») ;
+    - **R-12** (e2e : `node scripts/build.mjs`, puis `node scripts/run-e2e.mjs tests/e2e/connectors-sources.spec.ts`, sous `xvfb-run`) :
+      vert à la tête ; vert avec le prototype du choix conditionnel de `ConnectionForm.tsx` ; **rouge** avec « choix rendu sans
+      condition » (trois libellés au lieu de deux) ; **rouge** trois fois sur trois avec « genre proposé d'après le catalogue sans lire
+      `activatable` ». Avec le prototype, `connectors.spec.ts`, `connectors-webdav.spec.ts` et `providers.spec.ts` restent verts (6 essais
+      e2e sur 6, R-12 compris) ;
+    - **R-11 d** : avec `vi.mock` de `descriptors/index.ts` (`PROVIDED_DESCRIPTORS = [ESSAI]`, `vi.hoisted`), 5 verts ; défaut
+      « descripteurs fournis rendus sans lire le catalogue » : **rouge** (cas 4 et cas ajouté) ; sans `vi.mock`, le cas 4 de la
+      finition 1 reste vert avec ce défaut, comme la relecture du tour 2 l'avait dit ;
+    - **R-10** : `resourceUrl` refuse un segment « . » ou « .. » (valeur `..`, valeur `.`, deux valeurs `.` accolées) ; `...`, `a..b` et
+      `%2e%2e` restent des valeurs ordinaires ; une base sans « / » final est construite sous `/api/v4/` ; la règle 6 rend un motif pour
+      `..`. Défauts « seconde défense retirée de `resourceUrl` » et « `..` admis par la règle 6 » : chacun **rouge** sur son cas ;
+    - **R-4 b** : base `…/api/v4` sans « / » final ; `exchangeTyped` vers `/api/v4evil/x`, `/api/v4/../v4evil/x` et
+      `/api/v4/%2e%2e/v4evil/x` : `refused-url`, aucune requête ni jeton reçus ; `/api/v4/projects/x/issues` permise. Défaut « racine sans
+      « / » final » (racine = chemin de base, comme pour CalDAV) : **rouge**, le serveur reçoit `Bearer jeton` ; racine de la tête (dossier
+      du fichier) : **rouge** aussi ;
+    - **contrôles** : `tsc -p tsconfig.node.json` et `tsc -p tsconfig.web.json` : code 0 ; `node scripts/check-boundaries.mjs` :
+      « conformes », code 0 (le noyau n'importe que `src/core/**`, dont `contracts/errors`) ; 15 fichiers d'essai et 159 essais verts
+      (`connectors-usage-guard*`, `connectors-webdav`, `connectors-caldav`, `connectors.test.ts`, `tests/unit-web/connectors-*` et les
+      essais de la sonde).
 
 ### 1.9 Branches et arbres non intégrés (procédure P-8)
 
@@ -910,17 +1021,18 @@ tête) [V, `grep` et `git diff -U0 e7c7ed4d HEAD`] :
   publiée l. 1207-1213 ; `applyRemote` l. 1241-1287 (« Rien n'a été modifié », l. 1280) ; liens l. 1471-1472 ; `refusals` l. 1528 ;
 - `spreadsheet.ts` : `mode` l. 112 ; `unreadable` l. 123 ; `planSheetSync` l. 292 ; objets ajoutés au fichier en mode fichier
   (`incoming ? [] : typeItems`, l. 531 ; défaut `add`, l. 539-540) ; comparaison d'un champ l. 945-973 (valeurs égales l. 945-946 ;
-  « encore jamais synchronisé », le maître l'emporte, l. 947-954 ; conflit l. 958 ; maître « la source » l. 965-968 ; maître
+  « encore jamais synchronisé », le maître l'emporte, l. 947-954 ; conflit l. 958 ; maître « la source » l. 966-969, la v12 et la v13 écrivaient 965-968 ; maître
   « Project OS » qui écrase un changement du seul fichier, l. 969-973) ; `linkOp` `set` l. 1045 ;
 - `src/backend/modules/types.ts` : `ModuleContext` l. 100 ; `writeForms` l. 349 ; `StationCopiesPorts` l. 479 ; `BackendModule`
-  l. 702 ; `resolveAccessTarget` l. 754 (l. 728 à `e7c7ed4d`) ; `stationCopies?` l. 771 ;
+  l. 702 ; `resolveAccessTarget` l. 754 (l. 728 à `e7c7ed4d`) ; `stationCopies?` l. 772 (la v12 et la v13 écrivaient 771) ;
 - `access/service.ts` : `projectOfEntity` l. 442 (l. 293 à `a0d77cd4`) ;
 - `SyncPanel.tsx` : « dernier état » l. 277 (l. 259 à `e7c7ed4d`) ;
 - inchangés depuis `e7c7ed4d` : `contracts/api/connectors.ts` (hors l. 113), `connectors/index.ts` (`replication` l. 33-37,
   `createHandlers` l. 43, catalogue l. 56), `remote.ts`, `access/catalog.ts`, `sync/service.ts`, `catalog.ts`.
 - (v13) Ces numéros valent encore à `bedbb95e` pour `spreadsheet.ts`, `types.ts`, `access/service.ts`, `remote.ts`, `access/catalog.ts`,
   `sync/service.ts` et `SyncPanel.tsx` (fichiers inchangés depuis `4a291a08`) ; ceux de `connectors/service.ts`, `index.ts`, du contrat
-  et de `catalog.ts` ont changé avec CF0 et CF-E1b : voir le §1.12.
+  et de `catalog.ts` ont changé avec CF0 et CF-E1b : voir le §1.12. Finition 1 (relecture v13, défaut 5) : « maître « la source » » et
+  `stationCopies?` corrigés ci-dessus, déjà faux à `4a291a08`.
 
 ### 1.12 Tranches intégrées depuis la v12 (v13) [V, tête `bedbb95e`]
 
@@ -930,7 +1042,9 @@ la coordination), `337d1507` (fiches assistants v8 et connecteurs v12), `583f3d9
 CH-87 et CH-102 corrigés au registre, ce qui ferme le §5 point 9 pour ces chantiers), `5b6cd1a6` (CF0), `43d0b2ad` (CF-E1b), `c48c2955`
 (journal, statut, registre), `12395101` (moment A d'`ap-T0` ; demandes O-4 et O-10 « transmises »), `cdd64cdc`, `b1806751`, `52339cf8`,
 `59802924`, `01edd399` (fiches et décisions des autres domaines, sans fichier des connecteurs), `bedbb95e` (sessions de domaine ;
-section CF de `DECISIONS.md` créée, vide).
+section CF de `DECISIONS.md` créée, vide) ; et, avant `da565878`, `f0a70fff` (tranche sd-T12 : `docs/conception/COEDITION_LICENCES.md`,
+documentaire) et `989041f2` (tranche uc08-T8 : `docs/guide/03-methodes-studio.md`, `docs/guide/etats.md`,
+`tests/unit/guide-limites-uc08.test.ts`, hors connecteurs). **16 commits** (finition 1 : la v13 en listait 14, relecture v13, défaut 5).
 
 **CF0** (`5b6cd1a6`, « Connecteurs : contrat commun des familles, règle d'usage et catalogue par outil (UC-39, tranche CF0) »),
 45 fichiers. Message : « Essais : 28 rouges sur 32 à la tête ; règle 5 et gestes permis prouvés par défauts injectés. Relectures adverses
@@ -947,8 +1061,8 @@ approuvées (construction, finitions). » Relu au code à `bedbb95e` :
 - contrat (`contracts/api/connectors.ts`, 683 lignes) : `spreadsheetConfigSchema.direction` (l. 88, `z.literal('incoming')`),
   `REMOTE_KINDS` (l. 144), `RemoteKind` (l. 145), `SOURCE_REMOTE_KINDS` (l. 147), `remoteConfigSchema` (l. 155) et `source` (l. 172-179),
   `ConnectorSourceReading` (l. 477-486), `ConnectorAnalysis.source?` (l. 491) ; journal écrit (`docs/CONTRACTS.md:425`) ;
-- catalogue : `src/core/connectors/catalog.ts` (84 lignes : `ConnectorCatalogDescriptor` l. 33-54 dont `alsoFamilies?` l. 38 et
-  `descriptor?` l. 53 ; `BY_TOOL` l. 57-73 ; `connectorStatusLabel` l. 77-79 ; `connectorActivatable` l. 81-84) et un fichier par outil
+- catalogue : `src/core/connectors/catalog.ts` (84 lignes : `ConnectorCatalogDescriptor` l. 34-54 dont `alsoFamilies?` l. 39 et
+  `descriptor?` l. 53, la v13 écrivait l. 33-54 et l. 38 ; `BY_TOOL` l. 57-73 ; `connectorStatusLabel` l. 77-79 ; `connectorActivatable` l. 81-84) et un fichier par outil
   sous `src/core/connectors/catalog/` (15 fichiers ; `gitlab.ts` et `notion.ts` sans entrée ; les rangs combinés `github-gitlab` et
   `confluence-notion` sont dans `github.ts` et `confluence.ts`). **Les références « `catalog.ts:100-107` » des sections antérieures
   désignent désormais ces fichiers** ;
@@ -1024,7 +1138,7 @@ la note) [V, lu] :
   `CONNECTOR_ROW_DECISIONS` l. 121 ; `WEBDAV_AUTHS` l. 133 ; `ConnectorFieldChange` l. 401 (`project`, `file`, `result` l. 407-409) ;
   `ConnectorRowStatus` l. 431 ; `ConnectorSyncRow` l. 433 ; `ConnectorAnalysis` l. 488 (`file.format` : `'csv' | 'xlsx' | 'ics'`) ;
   `ConnectorPolicyRun` l. 577 ;
-- inchangés depuis `4a291a08` : `types.ts` (`resolveAccessTarget` l. 754, `stationCopies?` l. 771), `access/targets.ts` (l. 222,
+- inchangés depuis `4a291a08` : `types.ts` (`resolveAccessTarget` l. 754, `stationCopies?` l. 772, la v13 écrivait 771), `access/targets.ts` (l. 222,
   231-232, 240-246), `access/service.ts` (`projectOfEntity` l. 442), `caldav.ts` (budget l. 160-168), `ics.ts`, `policy.ts`.
 
 ---
@@ -1125,14 +1239,20 @@ et rien ne lui est écrit.
 
 **Bornes mémoire** [P] :
 
-- **Budget total** de `CONNECTOR_MAX_BYTES` (10 Mio) pour toute la lecture, pages comprises, sur le modèle de
-  `caldav.ts:160-168`. Chaque échange reçoit `maxBytes` = budget restant. Signature de l'échange :
+- **Budget total** de `CONNECTOR_MAX_BYTES` (10 Mio) pour toute la lecture, pages comprises. **Une seule borne** (finition 2,
+  relecture v13 tour 2, défaut 1) : chaque échange reçoit `maxBytes` = budget restant ; l'échange s'arrête donc dès que la page dépasse
+  ce reste, sans la lire au-delà (`boundedFetch` annule la lecture au premier morceau qui dépasse, `transport.ts:109-111`). La somme
+  des corps lus sert seulement à calculer ce reste ; ce n'est pas une seconde borne. CalDAV, lui, additionne après chaque lecture et
+  refuse au-delà (`caldav.ts:162-168` : somme l. 167, refus l. 168) : il peut lire une ressource entière de trop. La source REST ne
+  reprend pas cette forme. Signature de l'échange :
   `exchange(remote, secret, method, extra?, body?, url?, opts?: { maxBytes?: number })` (paramètre facultatif ajouté ;
   défaut `CONNECTOR_MAX_BYTES`, comportement actuel inchangé) — écrit dans CF1a (§3.2).
 - Chaque page est convertie aussitôt en lignes normalisées ; le corps brut est libéré.
 - Tableau borné : 5 000 lignes (`CONNECTOR_MAX_ROWS`), cellules bornées (titre : `TITLE_MAX_LENGTH`).
-- Essai : 50 pages de 1 Mio → refus à 10 Mio avec message ; hausse du tas mesurée et bornée (meilleure de trois
-  mesures, règle MC58-COORD-4) ; rien d'écrit.
+- Essai (R-5 b, §3.2) : 50 pages de 1 Mio → refus à 10 Mio avec message, 11 requêtes au plus ; **la borne passée à chaque échange
+  est observée** (`vi.mock` de `remote.ts`, enveloppe qui appelle l'échange réel) : l'échange k reçoit 10 Mio moins la somme des pages
+  déjà lues ; hausse du tas mesurée et bornée (meilleure de trois mesures, règle MC58-COORD-4) ; rien d'écrit. Sans cette observation,
+  le défaut « `maxBytes` par échange au lieu du budget restant » laissait le cas vert [V, sondes rf1 et f2].
 
 **Données reçues** [V, §1.6 ; D-CF-12 = B2, portée S1 [D]] : la trace ne garde pas les valeurs reçues et la base des liens les garde en empreinte (§2.20). **Aucune source entrante n'est activable avant CF-T** (CF1b, CF2, CF3, CF3b, CF-F, CF-S, CF6, CF7 l'attendent).
 
@@ -1164,6 +1284,18 @@ interface RestSourceDescriptor {
 - **Aucun code** : pointeurs JSON (RFC 6901) bornés, aucune expression.
 - **Gabarit d'adresse** : valeurs encodées ; adresse finale de même origine et sous le chemin de base (règle
   d'`allowedUrl`, `remote.ts:71-85`, étendue au genre `rest`). Pour `rest`, `remote.url` est l'adresse de base saisie.
+  **Racine** (finition 2, relecture v13 tour 2, défaut 5) : le chemin de l'adresse de base **terminé par « / »**, ajouté s'il manque ;
+  `resourceUrl` construit sous cette racine, `allowedUrl` compare sur elle, donc sur une limite de segment (`/api/v4evil/x` n'est pas
+  sous une base `…/api/v4`). **Segments « . » et « .. »** : `encodeURIComponent` ne les change pas, et le parseur d'adresse les résout,
+  même encodés (`%2E%2E` vaut `..`) [V, `node`] ; une valeur `..` lirait une autre ressource, sous le chemin de base. La règle 6 refuse
+  donc une valeur de `params` égale à « . » ou « .. » ; `resourceUrl` refuse en seconde défense une adresse dont un segment du chemin,
+  valeurs substituées, vaut « . » ou « .. » (deux valeurs « . » accolées comprises).
+  **Deux couches** (finition 1, relecture v13 défaut 6) : `resourceUrl` (noyau, `descriptor.ts`) **construit et encode** l'adresse,
+  sans la contrôler ; le **contrôle** est fait par l'échange du service (`exchange`, `exchangeTyped` de `remote.ts`), avant l'envoi,
+  pour toute adresse autre que `remote.url`, comme le fait déjà `send` (`remote.ts:126-129`). Toutes les adresses d'une source
+  (première page et pages suivantes) diffèrent de l'adresse de base : toutes passent par ce contrôle. Le noyau ne peut pas importer le
+  service (`scripts/check-boundaries.mjs`, `INTERNAL.core = ['core']`, contrôle de `npm run lint:boundaries`, dans `npm run check`)
+  [V, sonde f1 : un `descriptor.ts` qui importe `allowedUrl` fait échouer le contrôle, code 1 ; sans cet import, code 0].
 - **Ce que la connexion range** (`remote.source`, forme complète écrite dans CF0) :
 
   ```ts
@@ -1182,7 +1314,7 @@ interface RestSourceDescriptor {
   - Jamais un secret dans `params` ni `filters` (le jeton reste au coffre ; `SECRET_PARAM`).
   - `source` présent ⇔ `remote.kind = 'rest'` (règle d'usage, §2.18).
   - Les valeurs sont contrôlées à chaque usage contre le descripteur (CF1a) : clé inconnue, valeur manquante ou hors
-    motif → refus avec motif.
+    motif, valeur de `params` égale à « . » ou « .. » (finition 2) → refus avec motif.
   - Changer une valeur change le périmètre d'une politique (`scopeOf` lit `remote`, `service.ts:404-409` à `bedbb95e`) : la
     politique doit être reconfirmée.
   - CF1a, CF2, CF3 et CF7 ne changent pas cette forme.
@@ -1193,11 +1325,19 @@ interface RestSourceDescriptor {
   (`{"title": …}`, annexe D, T2).
 - **Rangement** : un fichier d'entrées de catalogue par outil (`src/core/connectors/catalog/<outil>.ts`), un fichier par
   descripteur (`src/core/connectors/descriptors/<id>.ts`). L'entrée désigne son descripteur ; aucune liste à part.
-- **Source des descripteurs** : `src/backend/modules/connectors/descriptor-source.ts` (CF1a) rend
-  `availableDescriptors(session): { descriptor, entryId, activatable, origin }[]`. En CF1a : les descripteurs des
-  entrées du catalogue fourni. En CF-X : plus les descripteurs installés (§2.12). La règle d'usage et le moteur ne
-  passent que par cette fonction. `ConnectorService` reçoit en option une autre source (essais du moteur avec un
-  descripteur d'essai, sans entrée de catalogue ni `index.ts`).
+- **Source des descripteurs : un seul mécanisme** (finition 1, relecture v13 défaut 6) :
+  - `src/backend/modules/connectors/descriptor-source.ts` (CF1a) rend `availableDescriptors(session: WorkspaceSession | null):
+    AvailableDescriptor[]`, avec `AvailableDescriptor = { descriptor, entryId, activatable, origin }`. C'est la **seule signature**. En
+    CF1a, la session n'est pas lue : descripteurs des entrées du catalogue fourni (aucun). En CF-S, puis CF-X : plus les descripteurs
+    rangés dans l'espace (§2.12), lus par la session, sans changer la signature.
+  - Le même fichier rend `usageContextFor(session): UsageContext` : `activatable`, `entryOfDescriptor` et `descriptorOf(id)`
+    (facultatif dans le type), tous lus dans `availableDescriptors(session)`. C'est le contexte par défaut de `ConnectorService`
+    (paramètre `usage` du constructeur, `service.ts:355`, qui vaut aujourd'hui `DEFAULT_USAGE_CONTEXT`).
+  - La règle d'usage (règles 5 et 6) **et** la lecture de la source (`snapshot`, test de connexion) lisent le même `this.usage` : le
+    descripteur lu est celui que la règle a jugé. Les essais du moteur injectent un descripteur d'essai par ce seul paramètre
+    (`useGuardEnvironment({ usage })`, `connectors-usage-guard-commun.ts:71`), sans entrée de catalogue ni `index.ts`.
+  - Le contenu du contexte de lecture est écrit au §3.2 (CF1a, point 6, `SourceReadContext`) : configuration réseau, secret,
+    descripteur, valeurs, colonnes reliées, budget restant.
 
 Exemples réalistes [H, à relire sur la documentation au moment du lot] : GitHub mêle demandes de fusion et tickets
 (`skipIf: ['/pull_request']`) ; Jira Cloud pagine par `nextPageToken` sur `/rest/api/3/search/jql` ; Trello accepte un
@@ -1208,7 +1348,8 @@ en-tête `Authorization`.
 Aides pures `src/core/connectors/paging.ts` et `rate-limit.ts`, testées seules :
 
 - Suivant : `Link: <…>; rel="next"` (RFC 8288), `X-Next-Page`, `offset`/`total`, curseur du corps, `@odata.nextLink`.
-  Adresse suivante d'une autre origine ou hors du chemin de base : refusée, le secret ne part pas. Jeton déjà vu ou page
+  Adresse suivante d'une autre origine ou hors du chemin de base : refusée par l'échange du service (§2.4, « Deux couches » ;
+  `paging.ts` rend l'adresse sans la contrôler), le secret ne part pas. Jeton déjà vu ou page
   vide : arrêt.
 - Bornes : 50 pages, 5 000 enregistrements, budget total de 10 Mio (§2.3), délai par échange (`timeoutSeconds`,
   30 s), budget de l'analyse 5 minutes.
@@ -1223,9 +1364,11 @@ Aides pures `src/core/connectors/paging.ts` et `rate-limit.ts`, testées seules 
   d'échange actuelle (`send`, `remote.ts:125-151`) sous le nom `exchange`, avec le paramètre `maxBytes` facultatif
   (§2.3). La source REST hérite de la reprise unique d'une lecture coupée (`remote.ts:87-123`, inchangé à `bedbb95e`), telle que la décidera
   `OPEN_QUESTIONS.md:111`, du délai sur l'échange entier et des messages d'erreur.
-- **Essais imposés** : serveur injoignable (`ECONNREFUSED`) ; délai dépassé ; coupure avant réponse sur connexion
-  réutilisée (une reprise) ; coupure au milieu de la page 2 (analyse refusée, aucune disparition conclue) ; le serveur
-  simulé enregistre chaque méthode et l'essai exige `GET` seulement, test de connexion compris.
+- **Essais imposés** : serveur injoignable (`ECONNREFUSED`) ; délai dépassé ; coupure avant réponse **au premier échange avec
+  l'origine** (aucune reprise ; serveur neuf, car `lastExchange` est commun à tout le fichier d'essai) et **après un échange abouti vers la même origine** (une reprise : la condition `mayReuseConnection`,
+  `remote.ts:120-123`, appliquée l. 147, exige un échange abouti depuis moins de dix minutes, `lastExchange`, l. 110, posé l. 138) ;
+  coupure au milieu de la page 2 (analyse refusée, aucune disparition conclue) ; le serveur simulé enregistre chaque méthode et
+  l'essai exige `GET` seulement, test de connexion compris. Cas, défauts et sondes : §3.2, R-7.
 - **Échecs de transport typés pour une écriture** (v12 ; mineur 2 de la relecture v11) [P]. Constat [V] : `send` (`remote.ts:125-151`)
   convertit chaque échec de transport en `PosError` dont le texte dit « rien n'a été modifié » : adresse refusée (l. 128), délai
   (l. 142), serveur injoignable ou coupure (l. 148) ; `httpProblem` (l. 154-163) dit de même pour les 3xx, 4xx et 5xx. Le genre de
@@ -1238,8 +1381,11 @@ Aides pures `src/core/connectors/paging.ts` et `rate-limit.ts`, testées seules 
   `ECONNREFUSED`, `ENOTFOUND`, `EHOSTUNREACH`) ; `'maybe'` pour un délai, une coupure (`ECONNRESET`, `EPIPE`, `UND_ERR_SOCKET`) ou une
   réponse trop grosse. Le statut HTTP reste dans `response` : l'appelant le classe lui-même. `send` et `httpProblem` gardent leurs
   textes pour WebDAV et CalDAV (comportement inchangé, essais existants rejoués) ; `send` devient une enveloppe d'`exchangeTyped`.
-  Essai de CF1a (`tests/integration/connectors-rest.test.ts`) : `PATCH` vers un serveur qui lit le corps puis ferme la
-  connexion → `{ kind: 'reset', sent: 'maybe' }`, aucune reprise ; port fermé → `{ kind: 'unreachable', sent: 'no' }`.
+  Essai de CF1a (`tests/integration/connectors-rest.test.ts`, R-7 du §3.2) : **précondition**, dans le même essai, un `GET` abouti
+  vers la même origine puis un `GET` coupé repris une fois (deux `GET` reçus : la connexion pouvait être reprise) ; ensuite `PATCH`,
+  `PUT`, `POST` et `DELETE` vers un serveur qui lit le corps puis ferme la connexion → `{ kind: 'reset', sent: 'maybe' }`, **un seul**
+  envoi reçu chacun ; port fermé → `{ kind: 'unreachable', sent: 'no' }`. Sans la précondition, l'essai ne peut pas échouer : au premier
+  échange avec une origine, rien n'est repris, défaut compris [V, sonde f1 ; relecture v13, défaut 2].
 - **Proxy et autorité de certification d'entreprise** : tranche CF-R (§2.13).
 - **OAuth sous Windows** : essai hébergé de la boucle locale et du navigateur (CF5).
 
@@ -1559,7 +1705,7 @@ application ; `src/core/connectors/policy.ts`) :
     R3 d, raison qui liste les lignes) ; rouge avec les variantes de R3 d du prototype v7 (`e1a7g`).
 
 **Contrat** : une seule valeur additive, la décision `link` dans `CONNECTOR_ROW_DECISIONS`
-(`contracts/api/connectors.ts:113` ; M, `REGISTRE…:194` ; journal tenu par COORD, `CONTRACTS.md` §8), et son libellé
+(`contracts/api/connectors.ts:113` ; M, `REGISTRE…:194` à `4a291a08`, l. 198 à `bedbb95e` ; journal tenu par COORD, `CONTRACTS.md` §8), et son libellé
 `link: 'Relier la ligne à cet objet'` (`labels.ts`, obligatoire : le `Record` est complet). R3 d n'emploie que des
 décisions existantes (`keep`, `create`). Aucune autre forme partagée ne change. L'écran affiche déjà `allowed`, les
 erreurs et les avertissements (`SyncPanel.tsx:288-296`) : aucun code d'écran nouveau dans CF-E1a. Ajouts internes à M :
@@ -1817,8 +1963,9 @@ elle ouvrirait H1, Z et C aux comptes limités (arbre `e1b` de la v4 ; arbre `e1
   - `connectors.catalog` reste indépendant de tout espace ouvert (`index.ts:56`). Méthode nouvelle
     `connectors.installedDescriptors` (espace requis, CF-S) pour les descripteurs installés, avec origine et signature.
     `ProvidersPage.tsx` affiche les deux listes quand un espace est ouvert.
-  - L'activation d'un descripteur installé passe par `availableDescriptors(session)` (`descriptor-source.ts`, §2.4),
-    que CF-X étend par `descriptors-store.ts`. La règle d'usage (`usable.ts`) et `service.ts` ne changent pas.
+  - L'activation d'un descripteur installé passe par `availableDescriptors(session)` et `usageContextFor(session)`
+    (`descriptor-source.ts`, §2.4), que CF-X étend par `descriptors-store.ts`. La règle d'usage (`usable.ts`) et `service.ts` ne
+    changent pas (depuis CF1a, le service prend `usageContextFor(s)` pour contexte par défaut).
     `connectorActivatable` reste réservé au catalogue fourni.
 - Sécurité : aucun code ; en-têtes interdits (§2.4) ; adresse saisie par la personne ; secret lié à l'origine ;
   écritures dans Project OS par le moteur, confirmées.
@@ -1852,32 +1999,33 @@ elle ouvrirait H1, Z et C aux comptes limités (arbre `e1b` de la v4 ; arbre `e1
 
 Additifs, sauf deux changements de sens écrits ci-dessous (valeurs retenues de CF-T ; barrière de version de CF0).
 Aucune migration publiée n'est modifiée. Un seul responsable modifie un contrat à la fois ; les tranches qui touchent le
-même contrat sont intégrées l'une après l'autre (§3.4).
+même contrat sont intégrées l'une après l'autre (§3.4). Numéros du code et du registre de cette table relus à `bedbb95e` (finition 1 ;
+relecture v13, défaut 5) ; à `5500afbd`, ajouter 1 aux numéros du registre qui dépassent 91.
 
 | Contrat | Responsable (registre) | Changement | Tranche |
 |---|---|---|---|
-| `src/core/contracts/api/connectors.ts` | M (`REGISTRE…:194`) ; journal COORD (`CONTRACTS.md` §8) | **CF-E1a (intégrée, `dfbe8fc1` ; journal écrit par `4a291a08`)** : `CONNECTOR_ROW_DECISIONS += 'link'` (additif, l. 113) ; R3 d n'emploie que `keep` et `create`. **CF0 (intégrée, `5b6cd1a6` ; journal `docs/CONTRACTS.md:425`)** : `REMOTE_KINDS += 'rest','carddav','git','ldap','feed'` (l. 144) et types exportés `RemoteKind`, `SOURCE_REMOTE_KINDS`, `SourceRemoteKind` ; `remoteConfigSchema.source?` sous sa forme complète (§2.4, l. 172-179) ; `spreadsheetConfigSchema.direction?: 'incoming'` (l. 88 ; tableur seulement ; `calendar.direction` inchangé) ; `ConnectorAnalysis.source?` de type `ConnectorSourceReading` (l. 477-491). Aucune méthode, aucun `oauth2`. Tous refusés à l'usage tant qu'une tranche ne les traite pas (§2.18). **CF1a** : aucun changement du contrat [P] (`file.format` vaut `'csv'` pour une source, la présence de `source` la distingue, §3.2). **CF-T** (D-CF-12 = B2, S1 [D]) : `ConnectorSyncDetail.valuesWithheld?: true` ; `connectors.rekeyLinks` ; avec lui, `project`, `file`, `result` de `ConnectorFieldChange` (l. 369-371) valent `''` et signifient « non conservé » ; la base des liens garde une empreinte (`hmac1:`, §2.20) ; pas de méthode de purge. **CF4** : `connectors.pages*`. **CF-S** : `connectors.installedDescriptors`, `validateDescriptor`, `testDescriptor`. **CF-X** : `readDescriptor`, `importDescriptor`, `setDescriptorEnabled`. **CF-D** : `connectors.detect`. **CF-IA** : tâche de création dans le cadre des assistants. **CF-W** : `spreadsheet.direction += 'both'`, `RestSourceDescriptor.write` (sans `create` ; `update` avec `semantics: 'partial'`, `merge`, `semanticsDoc` et `fields` de la forme `{ pointer, wholeList? }`, v12), méthode `connectors.setDirection`, détail additif `ConnectorSyncDetail.remote` (nombres seulement ; l'état de chaque enregistrement est sur sa ligne). **CF-W2** (à la sortie, Q-CF-D [D]) : `write.create`, `write.idFrom`, `write.create.findBy`, décision `create_at_tool`. **CF5** : `oauth2` pour `rest`, `connectors.oauth*`. **CF5b** : `auth?` de `connectors.mailCreate`. **CF8** : `connectors.commitWrites` | CF-E1a, CF0, CF-T, CF-S, CF-X, CF-W, CF-W2, CF-D, CF-IA, CF4, CF5, CF5b, CF8 |
+| `src/core/contracts/api/connectors.ts` | M (`UC39.connecteurs`, `REGISTRE…:198` ; la v13 écrivait `:194`) ; journal COORD (`CONTRACTS.md` §8) | **CF-E1a (intégrée, `dfbe8fc1` ; journal écrit par `4a291a08`)** : `CONNECTOR_ROW_DECISIONS += 'link'` (additif, l. 113) ; R3 d n'emploie que `keep` et `create`. **CF0 (intégrée, `5b6cd1a6` ; journal `docs/CONTRACTS.md:425`)** : `REMOTE_KINDS += 'rest','carddav','git','ldap','feed'` (l. 144) et types exportés `RemoteKind`, `SOURCE_REMOTE_KINDS`, `SourceRemoteKind` ; `remoteConfigSchema.source?` sous sa forme complète (§2.4, l. 172-179) ; `spreadsheetConfigSchema.direction?: 'incoming'` (l. 88 ; tableur seulement ; `calendar.direction` inchangé) ; `ConnectorAnalysis.source?` de type `ConnectorSourceReading` (l. 477-491). Aucune méthode, aucun `oauth2`. Tous refusés à l'usage tant qu'une tranche ne les traite pas (§2.18). **CF1a** : aucun changement du contrat [P] (`file.format` vaut `'csv'` pour une source, la présence de `source` la distingue, §3.2). **CF-T** (D-CF-12 = B2, S1 [D]) : `ConnectorSyncDetail.valuesWithheld?: true` ; `connectors.rekeyLinks` ; avec lui, `project`, `file`, `result` de `ConnectorFieldChange` (l. 407-409 ; la v13 écrivait 369-371) valent `''` et signifient « non conservé » ; la base des liens garde une empreinte (`hmac1:`, §2.20) ; pas de méthode de purge. **CF4** : `connectors.pages*`. **CF-S** : `connectors.installedDescriptors`, `validateDescriptor`, `testDescriptor`. **CF-X** : `readDescriptor`, `importDescriptor`, `setDescriptorEnabled`. **CF-D** : `connectors.detect`. **CF-IA** : tâche de création dans le cadre des assistants. **CF-W** : `spreadsheet.direction += 'both'`, `RestSourceDescriptor.write` (sans `create` ; `update` avec `semantics: 'partial'`, `merge`, `semanticsDoc` et `fields` de la forme `{ pointer, wholeList? }`, v12), méthode `connectors.setDirection`, détail additif `ConnectorSyncDetail.remote` (nombres seulement ; l'état de chaque enregistrement est sur sa ligne). **CF-W2** (à la sortie, Q-CF-D [D]) : `write.create`, `write.idFrom`, `write.create.findBy`, décision `create_at_tool`. **CF5** : `oauth2` pour `rest`, `connectors.oauth*`. **CF5b** : `auth?` de `connectors.mailCreate`. **CF8** : `connectors.commitWrites` | CF-E1a, CF0, CF-T, CF-S, CF-X, CF-W, CF-W2, CF-D, CF-IA, CF4, CF5, CF5b, CF8 |
 | `src/renderer/features/connectors/labels.ts` (`SYNC_DECISION_LABELS`) | M | **CF-E1a (intégrée)** : libellé de `link` ; **CF-W2** : libellé de `create_at_tool` | CF-E1a, CF-W2 |
 | `src/core/connectors/policy.ts` (correspondance avec la liste commune ; CH-39 résolu) | M | **CF-E1a (intégrée ; `VerdictContext` l. 35, `policyVerdict` l. 73 à `4a291a08`)** : une ligne `matched` de décision `link`, hors première synchronisation, compte dans `first_synchronisation` ; filet de R3 d (raison hors catégorie) ; raison « lignes signalées ou en erreur » au lieu de « Rien à synchroniser. » quand rien n'est écrit (compte interne `writes`, v10) ; `VerdictContext` : `replacingCreations?` et `writes?`, facultatifs ; aucune catégorie ni liste nouvelle. Essai d'équivalence de `CONNECTOR_SENSITIVE_ORDER` et de l'ancienne implémentation rejoué sans changement (vert) | CF-E1a |
-| `ConnectorCatalogDescriptor` (`src/core/connectors/catalog.ts`) | M | **CF0 (intégrée)** : `alsoFamilies?` (l. 38), `descriptor?: { id, version }` (l. 53) ; entrées rangées par outil (`catalog/<outil>.ts`). **CF-V** (D-CF-1 = A [D]) : `verification?: { date, run, platform: 'windows', basis: 'serveur simulé' }` et son libellé (§2.23) | CF0, CF-V |
+| `ConnectorCatalogDescriptor` (`src/core/connectors/catalog.ts`) | M | **CF0 (intégrée)** : `alsoFamilies?` (l. 39), `descriptor?: { id, version }` (l. 53) ; entrées rangées par outil (`catalog/<outil>.ts`). **CF-V** (D-CF-1 = A [D]) : `verification?: { date, run, platform: 'windows', basis: 'serveur simulé' }` et son libellé (§2.23) ; la forme du libellé est un choix de M (`TECH.etats-integration`) tant que son transfert n'est pas inscrit (§5, point 19) | CF0, CF-V |
 | Format `project-os/connector-descriptor` v1 (`descriptor.ts`) | M | interne jusqu'à CF-X ; figé à l'intégration de CF-X | CF1a, CF-X |
 | Rapprochement et références (`planSheetSync`, `SheetPlan`, `settleReferences`, `settleCreations`, `writtenDuplicateKeys` ; internes à M) | M | **CF-E1a** : R1 à R6, dont R3 b et R3 d ; `SheetPlan.fixedKeys` ; R4 et R5 linéaires. **CF1a** : mode `'incoming'` généralisé sur R1, R2, R3 a | CF-E1a, CF1a |
-| Migrations de `connectors` | M ; gel à l'intégration (règle 11, `docs/chantiers/README.md:59-61`, par l'intégrateur, COORD pendant la reprise) | **CF0 (intégrée)** : barrière de version `connectors.0006_barriere_familles` (§2.19, index sans effet sur les données) ; CF4 : `connector_page_*` (dont `connector_page_runs`) ; CF5 : `auth_state` ; CF8 : état intermédiaire ; CF-S : `connector_descriptors` ; CF-W : `connector_remote_writes` (journal propre au poste, v10 ; compte qui confirme `by_id`, `by_name`, et mode, v11) et barrière ; CF-W2 : barrière seule. Numéros à l'intégration. CF-E1a : aucune | CF0, CF-S, CF4, CF5, CF8, CF-W |
-| `src/core/providers/status.ts` (`PROVIDER_STATUSES`) | M (`TECH.etats-integration`, `REGISTRE…:211`) ; lu par providers, hosting, sync | **non modifié** [P]. Ajouter un état casse le contrôle de types (`HostingPage.tsx:47`, G5), change `providers.ts:191`, `sync.ts:35,78`, `hosting.ts:114`, et `isActivatable` ne l'activerait pas (`status.ts:26-27`) | — |
+| Migrations de `connectors` | M ; gel à l'intégration (règle 11, `docs/chantiers/README.md:65-67` à `bedbb95e`, l. 81-83 à `5500afbd`, par l'intégrateur, COORD pendant la reprise) | **CF0 (intégrée)** : barrière de version `connectors.0006_barriere_familles` (§2.19, index sans effet sur les données) ; CF4 : `connector_page_*` (dont `connector_page_runs`) ; CF5 : `auth_state` ; CF8 : état intermédiaire ; CF-S : `connector_descriptors` ; CF-W : `connector_remote_writes` (journal propre au poste, v10 ; compte qui confirme `by_id`, `by_name`, et mode, v11) et barrière ; CF-W2 : barrière seule. Numéros à l'intégration. CF-E1a : aucune | CF0, CF-S, CF4, CF5, CF8, CF-W |
+| `src/core/providers/status.ts` (`PROVIDER_STATUSES`) | M (`TECH.etats-integration`, `REGISTRE…:221` ; la v13 écrivait `:211`) ; lu par providers, hosting, sync | **non modifié** [P]. Ajouter un état casse le contrôle de types (`HostingPage.tsx:47`, G5), change `providers.ts:191`, `sync.ts:35,78`, `hosting.ts:114`, et `isActivatable` ne l'activerait pas (`status.ts:26-27`) | — |
 | `resolveAccessTarget` (`src/backend/modules/types.ts:754`, inchangé à `bedbb95e`) | COORD (`TECH.capture-operations`), crochet de K-3 | employé, non modifié ; déclaré par le module des connecteurs (`connectors/index.ts:26`, **CF-E1b intégrée**) | CF-E1b |
 | `sync.node`, `sync.status` (`contracts/api/sync.ts:38-66,118-145`) | K (COORD pendant la reprise) | lus, non modifiés ; CF-E0 lit les cinq états de `SyncNode.state` | CF-E0 |
-| Port de lecture des écritures non acceptées par le point (v11, élargi en v12) | K (COORD pendant la reprise) | **nouveau, CF-WK** : pour un projet et des identifiants d'objets, rend, par objet, les champs écrits sur ce poste par une opération dont l'état n'est pas `applied` (`open`, `pending`, `interrupted`, `local` de toute raison dont `declared`, `refused` tant que le point n'a pas renvoyé le champ ni qu'un réalignement n'a eu lieu) ; lecture seule ; forme recommandée [P] : port déclaré sur `BackendModule` et fourni par le seul module `sync`, comme `stationCopies?: StationCopiesPorts` (`types.ts:479`, `:771`) ; mécanisme pour les opérations non captées choisi par K au moment A [O] | CF-WK, CF-W, CF-W2 |
+| Port de lecture des écritures non acceptées par le point (v11, élargi en v12) | K (COORD pendant la reprise) | **nouveau, CF-WK** : pour un projet et des identifiants d'objets, rend, par objet, les champs écrits sur ce poste par une opération dont l'état n'est pas `applied` (`open`, `pending`, `interrupted`, `local` de toute raison dont `declared`, `refused` tant que le point n'a pas renvoyé le champ ni qu'un réalignement n'a eu lieu) ; lecture seule ; forme recommandée [P] : port déclaré sur `BackendModule` et fourni par le seul module `sync`, comme `stationCopies?: StationCopiesPorts` (`types.ts:479`, `:772`) ; mécanisme pour les opérations non captées choisi par K au moment A [O] | CF-WK, CF-W, CF-W2 |
 | `src/core/connectors/vcard-patch.ts` (v11) | M | **nouveau, interne** : `patchVCard`, lecture-modification-écriture d'une carte ; sélection de « Courriel » recopiée de `vcardContact` (v12) ; `src/core/imports/vcard.ts` (lecture commune, R) n'est pas modifié | sous-lot CardDAV de CF-W |
 | `src/core/connectors/rest-body.ts` (v12) | M | **nouveau, interne** : `buildUpdateBody` (corps d'une mise à jour ou d'une création REST, §2.21) | CF-W, CF-W2 |
 | `src/backend/modules/connectors/remote.ts` (`exchange`, `exchangeTyped`, v12) | M (`TECH.transport-http`) | **interne** : échange borné exporté par CF1a, avec une variante qui rend le genre d'un échec de transport sans texte (§2.6) | CF1a |
-| `ConnectorPolicyRun.analysis` (`contracts/api/connectors.ts:522-529`) | M | lu, non modifié : CF-E0 (intégrée) y lit les lignes signalées | CF-E0 |
-| `src/core/contracts/api/extensions.ts`, `src/core/extensions/manifest.ts`, migrations des extensions | N (`REGISTRE…:189`) | nature `connector-source` ; `extension_contributions` reconstruite | CF-X |
-| `src/core/providers/secret-binding.ts` | M (`TECH.transport-http`, `REGISTRE…:210`) | format v2 OAuth ; v1 lu comme avant | CF5 |
+| `ConnectorPolicyRun.analysis` (`contracts/api/connectors.ts:577-584`, `analysis` l. 582 ; la v13 écrivait `:522-529`) | M | lu, non modifié : CF-E0 (intégrée) y lit les lignes signalées | CF-E0 |
+| `src/core/contracts/api/extensions.ts`, `src/core/extensions/manifest.ts`, migrations des extensions | N (`UC38.extensions`, `REGISTRE…:193`) | nature `connector-source` ; `extension_contributions` reconstruite | CF-X |
+| `src/core/providers/secret-binding.ts` | M (`TECH.transport-http`, `REGISTRE…:220`) | format v2 OAuth ; v1 lu comme avant | CF5 |
 | `src/backend/modules/types.ts` (`ModuleContext`, `BackendModule`) | COORD ; la tenue par `sync-fichiers-hors-portee` n'a plus d'objet (chantier intégré par `778db792`) ; dernier changement : `writeForms` (T6b, `d7bd07e2`) | port `httpFetch` (CF-R) ; port d'ouverture du navigateur (CF5) ; port de lecture de CF-WK sur `BackendModule` si K retient la forme recommandée (v12) | CF-R, CF5, CF-WK |
-| `src/core/access/catalog.ts` | IDENTITE (`REGISTRE…:186,243`) | précisions des méthodes nouvelles ; `commitWrites` en `project()` | CF-S, CF-D, CF-X, CF-W, CF4, CF5, CF8 |
-| Déclaration de réplication (`connectors/index.ts:33-37`) | M | tables nouvelles (CF4, CF-S, CF-W : `connector_remote_writes`) ; exclusion de `commitWrites` et des méthodes de messagerie captées (CF8). CF-E1b n'y touche pas | CF4, CF-S, CF-W, CF8 |
+| `src/core/access/catalog.ts` | IDENTITE (`REGISTRE…:190,253`) | précisions des méthodes nouvelles ; `commitWrites` en `project()` | CF-S, CF-D, CF-X, CF-W, CF4, CF5, CF8 |
+| Déclaration de réplication (`connectors/index.ts:35-39` ; la v13 écrivait `:33-37`) | M | tables nouvelles (CF4, CF-S, CF-W : `connector_remote_writes`) ; exclusion de `commitWrites` et des méthodes de messagerie captées (CF8). CF-E1b n'y touche pas | CF4, CF-S, CF-W, CF8 |
 | Capacités du protocole (`src/core/sync/protocol.ts`) | K (COORD pendant la reprise) | option (i) de CF8 : capacité nouvelle [O] | CF8 |
-| `src/core/contracts/sensitive-operations.ts` (`TECH.operations-sensibles`, `REGISTRE…:245`) | COORD | **aucun** : la catégorie `first_synchronisation` et son libellé « premier rapprochement » existent. CF-W écrit vers un outil seulement à la confirmation (§2.21) : une catégorie pour la politique serait un ajout de COORD, hors CF-W [O] | — |
+| `src/core/contracts/sensitive-operations.ts` (`TECH.operations-sensibles`, `REGISTRE…:255`) | COORD | **aucun** : la catégorie `first_synchronisation` et son libellé « premier rapprochement » existent. CF-W écrit vers un outil seulement à la confirmation (§2.21) : une catégorie pour la politique serait un ajout de COORD, hors CF-W [O] | — |
 | Cadre des assistants (`assistants-projet-admin` : T0 contrat commun et `src/core/providers/{ask,consent}.ts`, T3 accord, T4 case par assistant, **T6 stockage des réponses** `provider_answers`) | AP (session de domaine) ; journal COORD | **demande O-10 (AC-14) appliquée** : CF-IA ajoute **une tâche et un genre** à `ask.ts` et `consent.ts` (clé de genre jamais réutilisée), emploie le stockage des réponses de T6 (`answers`, `deleteAnswer`), **sans second stockage**, et s'intègre après T0, T3, T4 et T6, en série sur `ask.ts` et `consent.ts` (§2.22). À `bedbb95e`, `ap-T0` est lancée, non intégrée : `ask.ts` et `consent.ts` n'existent pas [V] | CF-IA |
 
 ### 2.15 Compatibilité avec les versions et points anciens
@@ -2003,7 +2151,9 @@ construit ; les ajouts de CF1a et de CF-W restent des propositions, marquées co
   `bedbb95e`), qui lit le JSON rangé sans le valider et refuse tout ce qu'elle ne reconnaît pas ; contexte `UsageContext`
   (`activatable`, `entryOfDescriptor`, l. 34-39), remplaçable dans les essais par le constructeur de `ConnectorService` (l. 355).
 - **Entrée de catalogue d'une connexion** [V] (l. 90-97) : fichier local → `file-spreadsheet` ou `file-calendar` ; réseau → `remote.kind` (`webdav`, `caldav`, `carddav`, `git`, `ldap`, `feed`) ; `rest` → l'entrée qui porte le descripteur
-  `remote.source.descriptor` (`ctx.entryOfDescriptor` ; en CF0 : toujours `null`, donc refus ; dès CF1a [P] : par `availableDescriptors`).
+  `remote.source.descriptor` (`ctx.entryOfDescriptor` ; en CF0 : toujours `null`, donc refus ; dès CF1a [P] : par le contexte
+  `usageContextFor(session)`, qui lit `availableDescriptors(session)` ; la règle 6 et la lecture de la source lisent le même
+  `ctx.descriptorOf`, §2.4).
 - **Refus, dans l'ordre** :
   1. genre réseau non traité par la version [V] : `TREATED_REMOTE_KINDS` (l. 29) = `webdav`, `caldav` ; tout autre genre, inconnu
      compris, est refusé (l. 61-64). **Dès CF1a (v10)** [P], la règle lit
@@ -2022,7 +2172,8 @@ construit ; les ajouts de CF1a et de CF-W restent des propositions, marquées co
      Source `both` (CF-W) [P] : maîtres par champ permis, tous « la source » à l'activation ; **v11** : un maître « Project OS » n'est permis que sur une colonne écrivable (REST : colonne qui a une entrée dans `write.update.fields`, dont le pointeur a passé les bornes du schéma, v12, §2.21 ; CardDAV : liste exportée par `sources/carddav.ts`, §2.21 « Écriture sans perte ») ; sinon refus avec motif ;
   4. `remote.source` présent ⇔ `remote.kind = 'rest'` [V, l. 85-88] ;
   5. entrée absente ou non activable (`designed`) [V, l. 90-97 ; essai `connectors-usage-guard-catalogue.test.ts`] ;
-  6. (CF1a) [P] descripteur absent, version différente, valeur de `params` ou `filters` manquante, inconnue ou hors motif.
+  6. (CF1a) [P] descripteur absent, version différente, valeur de `params` ou `filters` manquante, inconnue ou hors motif ; valeur de
+     `params` égale à « . » ou « .. » (finition 2, §2.4).
 - **Contrôlée à** [V, `service.ts` à `bedbb95e`] : `create` (l. 760-763, valeurs demandées ; remplace l'ancien contrôle de la seule
   entrée du catalogue), `update` (l. 850-856, après fusion, même pour un simple libellé), et, par `assertUsable` (l. 363-367) sur la
   connexion rangée : `testRemote` (l. 448), `setPolicy` (l. 467), `analyseAny` (l. 556), `run` (l. 563), `analyseFull` (l. 997),
@@ -2048,9 +2199,17 @@ construit ; les ajouts de CF1a et de CF-W restent des propositions, marquées co
   par genre (`-carddav`, `-ldap`, `-feed`, `-git`), `connectors-usage-guard-catalogue.test.ts` (règle 5), `tests/unit/connectors-contract.test.ts`.
 - **Ce que CF1a change** [P ; détail de construction au §3.2] : la règle 1 lit les capacités des modules de source au lieu de
   `TREATED_REMOTE_KINDS` ; `TREATED_SOURCE_DIRECTIONS` devient `['incoming']` ; la règle 5 trouve l'entrée d'un descripteur par
-  `availableDescriptors` ; la règle 6 est ajoutée ; les attentes « Le connecteur « rest » n'est pas encore testé » de
-  `connectors-usage-guard.test.ts` (l. 23-35, 70-74, 76-82, 149-158) deviennent le motif de la règle 5 ou 6, celle de la l. 84-88
-  (« sans sens ni descripteur ») le motif de la règle 2.
+  `ctx.entryOfDescriptor` du contexte `usageContextFor(session)` ; la règle 6 est ajoutée (`ctx.descriptorOf`). Les attentes « Le
+  connecteur « rest » n'est pas encore testé » de `connectors-usage-guard.test.ts` prennent ces **motifs exacts** [V, sonde f1, avec
+  la règle 1 ouverte à `rest` et `incoming` traité ; finition 1, relecture v13 défaut 4] :
+  - l. 23-35 (création, attente exacte l. 32), 70-74 (l. 73) et 76-82 (l. 81) : règle 5, « Ce connecteur n’est pas encore testé : il
+    ne peut pas être utilisé. Rien n’est lu ni écrit. » (aucune entrée ne porte le descripteur `gitlab-issues` ; la règle 6 n'est pas
+    atteinte) ;
+  - l. 84-88 (l. 87) **et 149-158** (l. 155) : règle 2, « Une source « rest » est toujours entrante : connexion inutilisable. Rien n’est
+    lu ni écrit. » (forme rangée sans sens ; à la l. 149, `update` fournit `spreadsheet: PROJECT_MASTERED`, sans `direction`, et la
+    règle juge les valeurs après fusion, `service.ts:850-856`).
+  Les cinq attentes réécrites sont rouges à la tête (motif de la règle 1) et vertes avec la règle de CF1a ; les douze autres essais du
+  fichier restent verts.
 - **Prototype** [V, H4, v4, historique] (`garde4-service.diff`, `garde4-contract.diff`) : il ne lit que `spreadsheet.direction` :
   - règle de CF0 : création, test, analyse, application, exécution, modification refusées ; 0 requête ;
   - CF1a simulée (`rest` traité, entrée d'essai activable) avec la règle de la v3 (« sens permis, non exigé ») :
@@ -2097,7 +2256,7 @@ Mise en œuvre [P] (faits du code : §1.6, T1 à T4) :
   purge, aucune méthode `connectors.purge`).
 - **Trace** (`connector_syncs.details`, immuable) : par ligne, le champ, le sens, l'issue et une empreinte ; jamais la valeur.
   `ConnectorSyncDetail.valuesWithheld: true`. Les chaînes `project`, `file`, `result` de `ConnectorFieldChange`
-  (`contracts/api/connectors.ts:369-371`, obligatoires) valent `''` et signifient « non conservé ». Une ligne ignorée est citée
+  (`contracts/api/connectors.ts:407-409` à `bedbb95e`, obligatoires ; la v13 écrivait 369-371) valent `''` et signifient « non conservé ». Une ligne ignorée est citée
   par son identifiant distant seulement. L'historique affiche « valeur non conservée » (`SyncHistory.tsx`).
 - **Base des liens** (`connector_links.base`) : pour chaque champ relié, une empreinte HMAC-SHA-256 préfixée `hmac1:`, calculée
   avec une clé propre à la connexion, tirée à la création et rangée au coffre du poste (`connectors/<id>/link-key`, jamais en
@@ -2568,7 +2727,13 @@ suffit pas » de `DELIVERY_PLAN.md`). D-CF-9 est sans objet. »
   `verification?: { date, run, platform: 'windows', basis: 'serveur simulé' }` ; la page « Fournisseurs » affiche alors « vérifié
   (serveur simulé, application assemblée, recette Windows du … , exécution … ) », le mot « vérifié » n'apparaissant jamais sans
   cette qualification. `verified` (« compte réel ») reste réservé aux fournisseurs. Le test `connectors-policy.test.ts:84`
-  (`not.toBe('verified')`) reste vrai. Choix de M (`TECH.etats-integration`) au moment A [O].
+  (`not.toBe('verified')`) reste vrai. **Responsable du choix : M** (`TECH.etats-integration`, `REGISTRE…:221` à `bedbb95e`, l. 222
+  à `5500afbd` : « États d'une intégration externe … », tenue par M, reprise en lecture seule par les autres intégrations) [V,
+  registre]. Le libellé qualifié ajoute un état affiché pour les connecteurs ; la zone CF (l. 87) ne nomme pas cette fonction, ni le
+  transfert du point 52. **Tant que la coordination n'a pas inscrit au registre le transfert à la session CF de
+  `TECH.etats-integration`, ou du seul libellé qualifié des connecteurs (D-CF-1), ou consigné le choix de M, la partie code de CF-V
+  n'est pas prête** (§3.3, §3.5 ; §5, point 19 ; finition 1, relecture v13 défaut 1). La forme ci-dessus reste la proposition de
+  cette fiche [P], à soumettre à M ou au responsable inscrit.
 - **La limite de « testé sur serveur simulé »** (§2.17) subsiste et reste affichée : le profil est écrit d'après la documentation
   (`checkedAgainst`), pas contre le service réel.
 - **Quelle recette Windows** [D] (Q-CF-B, 19 octobre 2026) : « La recette Windows de D-CF-1 est la recette hébergée (GitHub
@@ -2584,8 +2749,8 @@ suffit pas » de `DELIVERY_PLAN.md`). D-CF-9 est sans objet. »
     fichier Office, c'est-à-dire `file-spreadsheet` et `webdav` quand le fichier relié est un classeur XLSX, et un connecteur de
     coédition (D-SD-7). Les sources réseau (REST, CardDAV, LDAP, flux, Git), CalDAV, IMAP et SMTP n'en ouvrent pas : la recette
     hébergée suffit ;
-  - **CF-V n'attend plus de réponse** : CF0 est intégrée ; la **partie code** de CF-V (attribut, libellé, essai) est prête et ne
-    touche que `catalog.ts` (v13 : `ProvidersPage.tsx` affiche déjà `statusLabel`, il n'est pas modifié) ; chaque exécution hébergée est
+  - **CF-V n'attend plus de réponse du propriétaire** : CF0 est intégrée ; la **partie code** de CF-V (attribut, libellé, essai) ne
+    touche que `catalog.ts` et attend seulement l'inscription du transfert du point 19 (finition 1) (v13 : `ProvidersPage.tsx` affiche déjà `statusLabel`, il n'est pas modifié) ; chaque exécution hébergée est
     facturable et attend l'accord du propriétaire (`OPEN_QUESTIONS.md:85`) : CF-V regroupe plusieurs connecteurs par exécution [P] (§3.3).
     Le mot « vérifié » ne s'affiche pour aucun connecteur avant une exécution consignée.
 - **Textes à mettre à jour** (COORD) : `DELIVERY_PLAN.md:5` (exception pour les connecteurs, citant D-CF-1), `STATUS.md:86` (ligne
@@ -2657,7 +2822,7 @@ tranche n'attend plus une réponse du propriétaire.
 | CF-C | Choix des outils prioritaires par la coordination, sur données d'usage publiques ; pour CF6, première ressource, type d'objet et voie par fournisseur (documentaire, §3.3) | — | — | D-CF-2, D-CF-3 (choix délégué) | 0,3–0,5 | **intégrée** (`da565878`, approuvée au tour 4 ; choix [C] provisoire jusqu'à O-1, §1.12) |
 | CF-E1b | Cible d'accès des connexions (`resolveAccessTarget`) | CF-E1a (intégrée), CF-E0 (intégrée, témoin) | CF-E1a | aucune | 0,2–0,4 | **intégrée** (`43d0b2ad`) |
 | CF0 | Contrats additifs (forme complète de `source`, genres `rest`, `carddav`, `git`, `ldap`, `feed`), règle d'usage, barrière de version, catalogue rangé par outil, emplacements d'écran, témoins « conçu » sans entrée nommée | CF-E1a (intégrée) | règle d'usage dans la même tranche | aucune (barrière retenue, §2.19) | 0,9–1,3 | **intégrée** (`5b6cd1a6`) |
-| CF1a | Moteur des sources entrantes, équivalence du sens (comparaison exacte), empreinte, pagination, quotas, budget, versions ; modules `sources/<genre>.ts` et leurs `capabilities` ; **`exchangeTyped` (v12)** ; choix générique des sources dans `ConnectionForm.tsx` et `RestSourceForm.tsx` rempli, cachés tant qu'aucune entrée de source n'est activable (v13) | CF0 (intégrée) | équivalence dans la même tranche | aucune | 2,9–4,1 | **prête** (§3.2, §3.5) |
+| CF1a | Moteur des sources entrantes, équivalence du sens (comparaison exacte), empreinte, pagination, quotas, budget, versions ; modules `sources/<genre>.ts` et leurs `capabilities` ; **`exchangeTyped` (v12)** ; choix générique des sources dans `ConnectionForm.tsx` et `RestSourceForm.tsx` rempli, cachés tant qu'aucune entrée de source n'est activable (v13 ; fonctions pures dans `sources/source-choice.ts`, finition 1) | CF0 (intégrée) | équivalence dans la même tranche | aucune | 2,9–4,1 | **prête** (§3.2, §3.5) |
 | CF-R | Proxy et certificats du système | CF1a | — | aucune | 0,8–1,5 | après CF1a |
 | CF-T | Conservation des valeurs reçues : trace sans valeurs, base des liens en empreinte, comparaison par empreintes, réinitialisation de la clé (§2.20) ; écran de l'analyse | CF1a | — | D-CF-12 = B2, S1 | 0,8–1,5 | après CF1a |
 | CF-S | Magasin des descripteurs du poste, validation par l'administrateur, essai de connexion, état et origine affichés (§2.12, §2.22) | CF1a, CF-T | CF-T | D-CF-10, D-CF-11, Q-CF-C | 1,0–1,6 | après CF-T |
@@ -2678,7 +2843,7 @@ tranche n'attend plus une réponse du propriétaire.
 | CF6 | Microsoft 365 et Google : première ressource par fournisseur, fixée par CF-C (**Planner** par Graph REST ; **Google Agenda** par CalDAV) ; ressources suivantes en sous-lots | CF5, CF-T, CF-C (intégrée) | CF-T | D-CF-4 = B, D-CF-12, **Q-CF-E (a)** | 1–2 par fournisseur + 0,3–0,6 par ressource | après CF5 ; Google : après le point 50 (OAuth sur CalDAV) |
 | CF7 | Git en lecture des références | CF1a, CF-T | CF-T | D-CF-3, D-CF-12 | 0,7–1 | après CF-T (facultative) ; n'attend plus CF-C (la note ne choisit rien pour Git) |
 | CF8 | Écritures répliquées (tableur, agenda, messagerie et T0 de CF-W), références du point, poste ancien, dossier de récupération, R-ECR-7a, R-ECR-7b et inventaire de T0n | CF1a, CF-E1b ; T0n et T0r de `sync-documents` | — | D-CF-6 = B | 3,4–5,4 | après CF1a, CF-E1b, T0n et T0r (choix techniques au moment A) |
-| CF-V | Passage à « vérifié » : exécution hébergée qualifiante par connecteur, recette humaine pour les connecteurs à fichier Office, attribut de vérification, libellé, textes (§2.23) | CF0 (intégrée) ; une exécution hébergée accordée | — | D-CF-1 = A, **Q-CF-B** | 0,6–1,0 + recette | **prête pour sa partie code** (§3.5) ; chaque exécution attend l'accord du propriétaire pour une exécution facturable |
+| CF-V | Passage à « vérifié » : exécution hébergée qualifiante par connecteur, recette humaine pour les connecteurs à fichier Office, attribut de vérification, libellé, textes (§2.23) | CF0 (intégrée) ; une exécution hébergée accordée | — | D-CF-1 = A, **Q-CF-B** | 0,6–1,0 + recette | **partie code conçue, plus déclarée prête** (finition 1 : transfert de `TECH.etats-integration` à inscrire, §5 point 19) ; chaque exécution attend l'accord du propriétaire pour une exécution facturable |
 | CF-XC | Connecteurs à code par les extensions exécutables | X4 validé (isolement Windows) | — | D-CF-10 | non estimée | **non prête** |
 | CF-E1c | Réglage facultatif « la colonne des références vient d'un autre outil » (§5, point 16) | CF-E1a (intégrée) | — | aucune | 0,3–0,5 | optionnelle [P], après la mesure du §5 point 16 |
 
@@ -2863,61 +3028,95 @@ rejoués à `bedbb95e`, §1.8 point 12, §1.12]. Ce qui est construit :
   `migrations-frozen.test.ts` libérée pour `ap-T0` (`REGISTRE…:546-547`).
 - Restent hors tranche : la règle 6 et les modules de source (CF1a) ; le renommage du groupe (D7, fiche des assistants).
 
-**CF1a — Moteur des sources entrantes réseau** (session CF, zone CF du registre l. 87) — **PRÊTE (v13)** [P ; faits du code relus à
-`bedbb95e`, §1.12 ; trois essais rouges établis par la sonde v13, §1.8 point 12]
+**CF1a — Moteur des sources entrantes réseau** (session CF, zone CF du registre l. 87) — **PRÊTE (v13, finition 2)** [P ; faits du code
+relus à `bedbb95e`, §1.12 ; pour chaque essai, la table ci-dessous dit ce qu'une sonde a confirmé]
 
 But : la version **traite** le genre `rest` en lecture seule (`incoming`), de bout en bout dans le service, sans aucune entrée de
 catalogue activable (aucun changement visible). Une source ne devient utilisable qu'avec CF-T (D-CF-12) puis une entrée activable
 (CF1b). Aucun contrat, aucune méthode, aucune migration, aucun fichier partagé de la ligne CF du registre (l. 87) : ni
 `contracts/api/connectors.ts`, ni `ProvidersPage.tsx`, ni `migrations-frozen.test.ts`, ni `access/catalog.ts`, ni `sync/**`. Une
 version CF0 qui ouvre un espace où CF1a a rangé une source `rest` la refuse partout (règle 1 de CF0) : pas de barrière nécessaire.
+Aucune dépendance nouvelle (`package.json` non touché).
 
 - **Fichiers et fonctions** (tous nouveaux sauf mention) :
-  1. `src/core/connectors/descriptor.ts` : `restSourceDescriptorSchema` (zod strict, interface du §2.4 **sans `write`** : une clé
-     `write` est refusée jusqu'à CF-W ; `auth` limité à `bearer` et `basic`, `oauth2` refusé avec motif jusqu'à CF5 ; `headers` sans
+  1. `src/core/connectors/descriptor.ts` (noyau : n'importe que `src/core/**` et `zod`, sans `Buffer` ni `process`, règles de
+     `scripts/check-boundaries.mjs`) : `restSourceDescriptorSchema` (zod strict, interface du §2.4 **sans `write`** : une clé `write`
+     est refusée jusqu'à CF-W ; `auth` limité à `bearer` et `basic`, `oauth2` refusé avec motif jusqu'à CF5 ; `headers` sans
      `authorization`, `cookie`, `proxy-*`, `host`, en toute casse ; pointeurs RFC 6901 bornés ; `pagination.totalPointer?` ajouté pour
      `offset-total`, format interne jusqu'à CF-X) ; `parseDescriptor(json)` (refus `VALIDATION` avec motif) ; `pointerGet(doc, pointer)`
-     (`~0`, `~1`, absent = `undefined`) ; `resourceUrl(base, d, values)` (valeurs encodées par `encodeURIComponent`, adresse finale
-     contrôlée par `allowedUrl`) ; `sourceValuesProblem(d, source)` (règle 6 : version différente, clé inconnue, valeur manquante ou
-     hors motif) ; `SOURCE_ID_COLUMN` (« Identifiant ») et `descriptorHeaders(d)` ; `recordsOfPage(d, body)` (`records.at`, `skipIf`,
-     identifiant en texte, conversion par `as`, cellules bornées). Aucun `Buffer` ni `process` (règle de la couche `core`) ;
+     (`~0`, `~1`, absent = `undefined`) ; `resourceUrl(base, d, values)` : **construit et encode seulement** l'adresse de la première
+     page (chemin du descripteur résolu sous la racine de l'adresse de base, terminée par « / », ajoutée s'il manque ; valeurs par
+     `encodeURIComponent`, `resource.query` ajouté) ; elle ne contrôle ni l'origine ni le chemin de base : c'est l'échange du service
+     qui le fait (point 5 ; §2.4, « Deux couches ») ; elle refuse seulement, en seconde défense (`INTERNAL`), un segment du chemin qui
+     vaut « . » ou « .. » après substitution (finition 2, §2.4 ; erreur tirée de `src/core/contracts/errors.ts`, dans le noyau) ;
+     `sourceValuesProblem(d, source)` (règle 6 : version différente, clé inconnue, valeur manquante ou hors motif, valeur de `params`
+     égale à « . » ou « .. ») ; `SOURCE_ID_COLUMN`
+     (« Identifiant ») et `descriptorHeaders(d)` ; `recordsOfPage(d, body)` (`records.at`, `skipIf`, identifiant en texte, conversion
+     par `as`, cellules bornées) ;
   2. `src/core/connectors/descriptors/index.ts` : `PROVIDED_DESCRIPTORS` (liste **vide** en CF1a ; CF1b puis chaque sous-lot de CF2 y
      ajoutent une ligne, une tranche à la fois) ;
   3. `src/core/connectors/paging.ts` : `nextPage(kind, page, state)` pour `link-header` (RFC 8288, plusieurs `rel`), `next-page-header`
-     (`X-Next-Page`), `offset-total`, `body-cursor`, `odata-next-link` ; rend l'adresse suivante, la fin ou un motif ; jeton ou adresse
-     déjà vus et page vide : fin ; 50 pages au plus ;
+     (`X-Next-Page`), `offset-total`, `body-cursor`, `odata-next-link` ; rend l'adresse suivante telle que le serveur la donne, sans la
+     contrôler (elle passe par l'échange, point 5), la fin ou un motif ; jeton ou adresse déjà vus et page vide : fin ; 50 pages au
+     plus ;
   4. `src/core/connectors/rate-limit.ts` : `quotaOf(status, headers, now)` (`Retry-After` en secondes ou en date HTTP, `RateLimit-*`,
      `X-RateLimit-Remaining`/`-Reset`) ; `rateDecision(quota, budgetLeftMs)` : une seule attente si elle tient en 10 s et dans le
      budget, sinon arrêt ; quota restant `null` s'il n'est pas annoncé (jamais déduit) ;
   5. `src/backend/modules/connectors/remote.ts` (existant, 249 lignes, inchangé depuis `4a291a08`) : `exchangeTyped(remote, secret,
-     method, extra?, body?, url?, opts?)` (échec typé sans texte, §2.6) ; `exchange(…, opts?: { maxBytes?: number })` exporté,
-     enveloppe d'`exchangeTyped` qui garde les textes de `send` (l. 125-151) ; `send` devient un alias interne (WebDAV, CalDAV
-     inchangés) ; `allowedUrl` (l. 71-85) prend pour racine d'une source `rest` le chemin de base entier, comme pour CalDAV (l. 82) ;
-  6. `src/backend/modules/connectors/sources/index.ts` : `interface SourceModule { capabilities: { implemented; writes }; read(ctx);
-     probe(ctx) }`, `sourceOf(kind)` ; `sources/rest.ts` : `capabilities = { implemented: true, writes: false }`, `readRest` (boucle de
-     pages par `exchange` avec `maxBytes` = budget restant de `CONNECTOR_MAX_BYTES`, `accept: application/json` et en-têtes fixes du
-     descripteur, statut 200 exigé, JSON lu, `recordsOfPage`, plus de 5 000 enregistrements refusé, `nextPage`, `rateDecision`) qui rend
-     `{ table, canonical, sha256, size, pages, records, quotaRemaining }` ; forme canonique du §2.3 (lignes triées par identifiant,
-     réduites à l'identifiant et aux colonnes reliées, JSON à clés triées, SHA-256) ; `probeRest` (un `GET` de la première page) ;
-     `sources/carddav.ts`, `git.ts`, `ldap.ts`, `feed.ts` : `capabilities` tout faux, `read` et `probe` refusent « non testé » ;
-  7. `src/backend/modules/connectors/descriptor-source.ts` : `AvailableDescriptor { descriptor, entryId, activatable, origin:
-     'fourni' }`, `availableDescriptors()` (entrées de `CONNECTOR_CATALOG` qui portent `descriptor` et `PROVIDED_DESCRIPTORS` de même
-     identifiant et même version ; aucune en CF1a) ;
-  8. `src/backend/modules/connectors/usable.ts` (existant) : `UsageContext.descriptorOf?(id)` facultatif (le contexte injecté par
-     `connectors-usage-guard-catalogue.test.ts:17` reste valable) ; `DEFAULT_USAGE_CONTEXT` lit `availableDescriptors()` pour
-     `entryOfDescriptor` et `descriptorOf` ; règle 1 : `webdav`, `caldav` ou `sourceOf(kind)?.capabilities.implemented`
-     (`TREATED_REMOTE_KINDS`, l. 29, ne garde que les deux genres de fichier) ; règle 2 : `TREATED_SOURCE_DIRECTIONS = ['incoming']`
-     (l. 31) ; règle 6 après la règle 5 : `sourceValuesProblem` ; sans `descriptorOf`, une source `rest` est refusée ;
+     method, extra?, body?, url?, opts?: { maxBytes?: number })` (échec typé sans texte, §2.6). Il garde, pour toute adresse autre que
+     `remote.url`, le **contrôle d'`allowedUrl` avant l'envoi** (comme `send`, l. 126-129 : `{ kind: 'refused-url', sent: 'no' }`, aucune
+     requête, secret jamais envoyé), et la **reprise unique** de `send` (l. 147 : lecture seulement, coupure avant réponse, origine jointe
+     avec succès depuis moins de dix minutes, `mayReuseConnection`, l. 120-123). `exchange(…, opts?)` est exporté : enveloppe
+     d'`exchangeTyped` qui garde les textes de `send` (l. 125-151) ; `send` devient un alias interne (WebDAV, CalDAV inchangés) ;
+     `allowedUrl` (l. 71-85) prend pour racine d'une source `rest` le chemin de base **terminé par « / »**, ajouté s'il manque (finition
+     2 : « le chemin de base entier, comme pour CalDAV », l. 82, laissait passer `/api/v4evil/x` sous une base `…/api/v4` ; CalDAV, lui,
+     exige une adresse terminée par « / », `caldavProblems`, `caldav.ts:83-91`). Les adresses d'une
+     source (première page, pages suivantes) diffèrent toutes de `remote.url`, l'adresse de base : toutes passent par ce contrôle ;
+  6. `src/backend/modules/connectors/sources/index.ts` : `interface SourceModule { capabilities: { implemented: boolean; writes: boolean };
+     read(ctx: SourceReadContext): Promise<SourceReading>; probe(ctx: SourceReadContext): Promise<ProbeStep[]> }`, `sourceOf(kind)`.
+     **Contexte de lecture** `SourceReadContext` (finition 1, relecture v13 défaut 6), construit par `service.ts` (point 9) :
+     - `remote: RemoteConfig` : configuration réseau rangée (adresse de base, authentification, identifiant, délai, `source`) ;
+     - `secret: string | null` : valeur du coffre (`secretOf`, `service.ts:390-396`) ;
+     - `descriptor: RestSourceDescriptor` : `this.usage.descriptorOf(remote.source.descriptor).descriptor`, celui que la règle d'usage a
+       jugé (point 8) ;
+     - `values: { params: Record<string, string>; filters?: Record<string, string> }` : `remote.source` ;
+     - `linked: string[]` : colonnes reliées (`config.spreadsheet.fields[].column`), pour la forme canonique ;
+     - `budget: { maxBytes: number; deadline: number }` : reste de `CONNECTOR_MAX_BYTES` et fin du budget de l'analyse (5 min, §2.5),
+       décomptés page à page par le module ; le reste est passé tel quel en `maxBytes` à chaque échange, seule borne d'octets (§2.3).
+     Le contexte ne contient pas l'échange : `readRest` importe `exchange` de `remote.ts`, et l'essai R-5 b l'observe par `vi.mock`
+     (finition 2).
+     `sources/rest.ts` : `capabilities = { implemented: true, writes: false }` ; `readRest(ctx)` (boucle de pages par `exchange` avec
+     `maxBytes` = budget restant, `accept: application/json` et en-têtes fixes du descripteur, statut 200 exigé, JSON lu, `recordsOfPage`,
+     plus de 5 000 enregistrements refusé, `nextPage`, `rateDecision`) rend `SourceReading = { table, canonical, sha256, size, pages,
+     records, quotaRemaining }` ; forme canonique du §2.3 (lignes triées par identifiant, réduites à l'identifiant et aux colonnes de
+     `ctx.linked`, JSON à clés triées, SHA-256) ; `probeRest(ctx)` (un `GET` de la première page). `sources/carddav.ts`, `git.ts`,
+     `ldap.ts`, `feed.ts` : `capabilities` tout faux, `read` et `probe` refusent « non testé » ;
+  7. `src/backend/modules/connectors/descriptor-source.ts` (**un seul mécanisme**, §2.4) : `AvailableDescriptor { descriptor, entryId,
+     activatable, origin: 'fourni' }` ; `availableDescriptors(session: WorkspaceSession | null): AvailableDescriptor[]`, **seule
+     signature** (en CF1a, la session n'est pas lue : entrées de `CONNECTOR_CATALOG` qui portent `descriptor` et `PROVIDED_DESCRIPTORS`
+     de même identifiant et même version ; aucune en CF1a ; CF-S y ajoute les descripteurs rangés de l'espace) ;
+     `usageContextFor(session): UsageContext` (`activatable` = `connectorActivatable` ; `entryOfDescriptor` et `descriptorOf` lus dans
+     `availableDescriptors(session)`) ;
+  8. `src/backend/modules/connectors/usable.ts` (existant) : `UsageContext.descriptorOf?(id): AvailableDescriptor | null`, facultatif (le
+     contexte injecté par `connectors-usage-guard-catalogue.test.ts:17` reste valable) ; `DEFAULT_USAGE_CONTEXT` inchangé (il ne sert
+     plus que de défaut à `usageProblem` : sans `descriptorOf`, toute source `rest` est refusée) ; règle 1 : `webdav`, `caldav` ou
+     `sourceOf(kind)?.capabilities.implemented` (`TREATED_REMOTE_KINDS`, l. 29, ne garde que les deux genres de fichier) ; règle 2 :
+     `TREATED_SOURCE_DIRECTIONS = ['incoming']` (l. 31) ; règle 6 après la règle 5 : `sourceValuesProblem` sur le descripteur rendu par
+     `ctx.descriptorOf` ;
   9. `src/backend/modules/connectors/service.ts` (existant) :
+     - constructeur (l. 351-356) : `usage: UsageContext = usageContextFor(s)` au lieu de `DEFAULT_USAGE_CONTEXT` (l. 355). Le même
+       `this.usage` sert à `assertUsable` (l. 363-367 : règles 5 et 6) et à la lecture (`snapshot`, `testRemote`) ; un essai injecte un
+       descripteur d'essai pour les deux par ce seul paramètre (`useGuardEnvironment({ usage })`, `connectors-usage-guard-commun.ts:71`) ;
      - `validate` (l. 672-716) : pour une source, ni format de fichier d'échange (l. 683) ni feuille de classeur (l. 678-680,
        684-686) ; `idColumn` égal à `SOURCE_ID_COLUMN` et chaque colonne reliée parmi `descriptorHeaders` ; doublon refusé seulement
        pour la **même** source (même adresse de base, même descripteur, mêmes valeurs ; l. 689-696 compare aujourd'hui l'adresse seule) ;
-     - `snapshot` (l. 542-552) : une source rend `{ source: SourceReading }` (lecture par `sourceOf(kind).read`) ou `{ error }` ;
+     - `snapshot` (l. 542-552) : une source construit son `SourceReadContext` (point 6) et rend `{ source: SourceReading }` par
+       `sourceOf(kind).read(ctx)`, ou `{ error }` ; descripteur introuvable (impossible après `assertUsable`) : `INTERNAL` ;
      - `analyseFull` (l. 994-1243) : branche source avant la lecture du tableau (l. 1029-1043) : table de la lecture, `mode: 'incoming'`,
        `fileSha` = empreinte canonique ; `public.source` rempli ; `public.file` : `path` = adresse de base, `fileName` = libellé du
        descripteur, `format: 'csv'` (forme tabulaire normalisée, aucune valeur nouvelle au contrat), `sheet: null`, `size` = taille de la
        forme canonique, `changedOutside: false` ;
-     - `testRemote` (l. 446-460) : une source appelle `probe` (un `GET`) au lieu de `remoteProbe` (l. 453, `PROPFIND`) ;
+     - `testRemote` (l. 446-460) : une source appelle `sourceOf(kind).probe(ctx)` (un `GET`) au lieu de `remoteProbe` (l. 453, `PROPFIND`) ;
      - `applyRemote` (l. 1270-1318) : relecture de la source (déjà là, `snapshot`), passage à blanc qui doit rendre `content === null`
        (sinon `INTERNAL`, « écriture vers une source refusée ») ; jamais `remotePut` ; l'empreinte comparée par `applyCore`
        (l. 1325-1327) couvre la forme canonique ;
@@ -2928,70 +3127,110 @@ version CF0 qui ouvre un espace où CF1a a rangé une source `rest` la refuse pa
       (l. 112) ; `incoming` vrai pour les deux (l. 294) ; contrôle `UID` pour l'agenda seul (l. 298), « tous les maîtres valent la
       source » pour les deux ; aucun objet ajouté au fichier (l. 531), aucune réécriture d'identifiant (l. 989), conflit signalé
       (l. 1046), création sans `fill` (l. 1107-1139) ; R1, R2, R3 a de CF-E1a gardées ; R3 b, R3 c, R3 d, R3 h sans objet ;
-  11. écrans : `src/renderer/features/connectors/ConnectionForm.tsx` (existant) : choix générique « Depuis un outil » listant les
-      genres de `SOURCE_REMOTE_KINDS` dont une entrée du catalogue (rendu par `connectors.catalog`) est activable, **caché quand il n'y en
-      a aucune** (cas de CF1a) ; envoi de `spreadsheet.direction: 'incoming'` et de maîtres « la source » ; aucun bouton propre à un
-      genre (CF3, CF3b, CF-F et CF7 ne toucheront que leur sous-formulaire) ; `sources/RestSourceForm.tsx` (rempli : descripteur choisi
-      parmi `PROVIDED_DESCRIPTORS` dont l'entrée est activable, paramètres et filtres avec leur motif) ;
+  11. écrans (finition 1, relecture v13 défaut 3 : le choix des genres et la requête de création sortent du composant, pour être
+      essayés sans document simulé) :
+      - `src/renderer/features/connectors/sources/source-choice.ts` (**nouveau**, fonctions pures, sans React ni appel ; n'importe que
+        `src/core/**`, jamais `registry.ts`, qui charge les composants `.tsx` : R-1, essai d'intégration contrôlé par
+        `tsconfig.node.json` sans types du navigateur, l'importe [V, sonde f1 : par `registry.ts`, `tsc -p tsconfig.node.json` échoue]) :
+        `restDescriptorsOffered(catalog, provided = PROVIDED_DESCRIPTORS)` (descripteurs fournis dont une entrée **activable** du
+        catalogue porte l'identifiant **et** la version) ; `offeredSourceKinds(catalog, provided)` (genres de `SOURCE_REMOTE_KINDS`
+        proposés : `rest` s'il y a un descripteur offert, un genre standard si son entrée est activable ; vide en CF1a) ;
+        `sourceCreateRequest(input)` (paramètres de `connectors.create` pour une source : `kind: 'spreadsheet'`, `remote` du genre choisi
+        avec `source`, `spreadsheet` avec `idColumn = SOURCE_ID_COLUMN`, `direction: 'incoming'` et tous les maîtres `file`) ;
+      - `ConnectionForm.tsx` (existant) : charge `connectors.catalog` par `useQuery`, comme `ProvidersPage.tsx:130` ; choix « Depuis un
+        outil » : un bouton radio de plus dans le groupe « Emplacement du fichier » (l. 252-272), pour un tableur, rendu seulement si
+        `offeredSourceKinds(catalogue)` n'est pas vide (caché en CF1a ; essai e2e R-12) ; pour une source, le gestionnaire d'envoi
+        (l. 155-197) envoie `sourceCreateRequest(…)` et rien d'autre. **Limite [O]** (finition 2, relecture v13 tour 2, défaut 3) : en
+        CF1a, aucun essai n'atteint ce chemin, faute d'entrée activable dans l'application assemblée. Un gestionnaire qui bâtirait la
+        requête à la main sans `direction` serait refusé par le service (règle 2 ; R-9 b, « création sans sens → refus »), jamais
+        accepté en silence. L'e2e de CF1b (`connectors-rest.spec.ts`) crée une source par ce formulaire et garde ce chemin. Une
+        fonction de plus n'y changerait rien : un gestionnaire qui ne l'appellerait pas échapperait aux essais unitaires. Aucun bouton
+        propre à un genre (CF3, CF3b, CF-F et CF7 ne toucheront que leur sous-formulaire) ;
+      - `sources/registry.ts` (existant) : `SourceFormProps.catalog`, le catalogue chargé par `ConnectionForm`, transmis à chaque
+        sous-formulaire ;
+      - `sources/RestSourceForm.tsx` (existant, vide) : `RestSourceFormView({ descriptors, value, onChange, idBase })`, vue sans effet
+        (libellé du descripteur, paramètres et filtres avec leur motif et l'attribut `pattern`), et `RestSourceForm(props)` qui la rend
+        avec `restDescriptorsOffered(props.catalog)`. C'est le découpage de `TeamNoticeView` et de `team-notice.ts` (CF-E0).
+      Pourquoi [V] : les essais tournent en `environment: 'node'` (`tests/helpers/config-essais.mts:54`), sans document simulé (ni
+      `jsdom`, ni `happy-dom`, ni `@testing-library` au dépôt) ; un rendu statique ne lit aucune donnée chargée par `useQuery`
+      (`src/renderer/api/hooks.ts:17-35`) ; un e2e (`node scripts/build.mjs`, puis `node scripts/run-e2e.mjs`) ne peut pas montrer le
+      choix, faute d'entrée activable dans l'application assemblée de CF1a et de crochet d'essai dans le produit pour en injecter une ;
+      il vérifie en revanche son **absence**, promesse visible de CF1a : essai R-12 (finition 2) ;
   12. aides d'essai **hors de la zone écrite au registre** (§5, point 52) : `tests/helpers/simulated/rest-server.ts` (serveur REST simulé
-      qui enregistre chaque requête, pages, 429, coupures) et `tests/helpers/simulated/rest-profiles/generique.ts`.
-- **Essais nouveaux, chacun rouge à la tête ou avec son défaut injecté** (fichiers : `tests/unit/connectors-descriptor.test.ts`,
-  `connectors-paging.test.ts`, `connectors-rate-limit.test.ts`, `tests/integration/connectors-rest.test.ts`,
-  `tests/unit-web/connectors-source-form.test.ts` ; cas ajoutés à `tests/integration/connectors-usage-guard.test.ts`) :
-  - **R-1 « source REST entrante, entrée d'essai activable : création, analyse et application confirmée ; `analysis.source` rendu ;
-    requêtes reçues : `GET` seulement »** (`connectors-rest.test.ts`, descripteur d'essai par `UsageContext.descriptorOf`) : **rouge à
-    `bedbb95e`** (refus de la règle 1, 0 requête, sonde v13) ; **défaut injecté** « règle d'usage ouverte sans moteur »
-    (`TREATED_REMOTE_KINDS` += `rest`, `TREATED_SOURCE_DIRECTIONS` = `['incoming']`) : rouge (création refusée par le format du
-    fichier d'échange ; connexion rangée lue comme un CSV par un `GET`, `source` absent ; sonde v13) ;
-  - **R-2 « test de connexion d'une source : un `GET` de la première page, jamais `PROPFIND` »** : rouge avec le même défaut (le test
-    envoie un `PROPFIND`, sonde v13) ;
-  - **R-3 « empreinte canonique : pages dans un autre ordre et champ non relié changé entre analyse et application → application
-    acceptée ; colonne reliée changée → `CONFLICT` »** : défaut injecté « empreinte des octets reçus » → rouge sur le premier cas ;
-  - **R-4 pagination** : trois pages assemblées pour chacun des cinq genres ; défaut « arrêt après la première page » → rouge (compte
-    d'enregistrements) ; suivant d'une autre origine ou hors du chemin de base refusé, **aucune requête reçue par l'autre serveur** ;
-    défaut « suivant sans `allowedUrl` » → rouge (le second serveur reçoit le jeton) ; curseur répété : fin ;
-  - **R-5 bornes** : plus de 5 000 enregistrements refusé ; 50 pages de 1 Mio refusées à 10 Mio avec motif, hausse du tas bornée (meilleure
-    de trois mesures) ; défaut « `maxBytes` par échange au lieu du budget restant » → rouge ;
-  - **R-6 quotas** : 429 avec `Retry-After: 1` → une attente puis réussite ; `Retry-After: 30` → arrêt lisible ; 403 avec
-    `X-RateLimit-Remaining: 0` → arrêt ; quota rendu ou `null` ; défaut « quota absent lu comme 0 » → rouge ;
-  - **R-7 transport** : injoignable, délai, coupure avant réponse sur connexion réutilisée (une reprise du `GET`), coupure en page 2
-    (analyse refusée, aucune ligne signalée « disparue ») ; `exchangeTyped` : `PATCH` vers un serveur qui lit le corps puis ferme →
-    `{ kind: 'reset', sent: 'maybe' }` et **un seul** `PATCH` reçu ; port fermé → `{ kind: 'unreachable', sent: 'no' }` ; adresse
-    refusée → `{ kind: 'refused-url', sent: 'no' }`, 0 requête ; défaut « reprise d'une écriture coupée » → rouge (deux `PATCH`) ;
-  - **R-8 identité et écritures dans Project OS** : identifiant distant exact ; identifiant en double : les deux lignes en erreur (R2 a) ;
-    enregistrement disparu : signalé, jamais supprimé ; ticket fermé : changement de statut ; transition interdite : erreur de ligne ;
-    lien orphelin : ni rapproché ni recréé ; première synchronisation sensible ; `setPolicy` en mode politique et `run` refusés
-    (`SOURCE_MANUAL`) ; secret masqué dans les messages et la trace ; défaut « mode `calendar-incoming` pour une source » → rouge
-    (contrôle `UID`) ;
-  - **R-9 règle d'usage** (`connectors-usage-guard.test.ts`) : connexion `rest` rangée **sans** `spreadsheet.direction`, entrée
-    activable → refus partout, 0 requête (rouge avec la règle de la v3 « sens permis, non exigé » : `GET` puis `PUT`, H4) ; `both`
-    rangé → refus partout (comparaison exacte) ; maître « Project OS » → refus ; création sans sens → refus ; création entrante →
-    acceptée ; modification qui retire le sens → refus, qui l'ajoute → acceptée ; version du descripteur changée → refus partout ;
-    `update` à la version à jour → accepté, liens gardés, analyse permise ; entrée `designed` → refus à chaque usage. Les attentes
-    actuelles de ce fichier qui disent « Le connecteur « rest » n'est pas encore testé » (l. 23-35, 70-74, 76-82, 149-158) prennent le
-    motif de la règle 5, celle de la l. 84-88 le motif de la règle 2 (§2.18) ;
-  - **R-10 unitaires** : `connectors-descriptor.test.ts` (schéma ; `write`, `oauth2` et en-têtes interdits refusés, `authorization` en
-    minuscules compris ; `pointerGet` ; `resourceUrl` qui encode `a/../b` et reste sous le chemin de base ; règle 6) — défauts « sans
-    `encodeURIComponent` » et « contrôle d'en-tête sensible à la casse » → rouges ; `connectors-paging.test.ts` ;
-    `connectors-rate-limit.test.ts` ;
-  - **R-11 écran** (`connectors-source-form.test.ts`) : sans entrée de source activable, aucun choix « Depuis un outil » (comme à la
-    tête) ; avec une entrée REST activable injectée, choix affiché, paramètres du descripteur et leur motif, envoi de `remote.kind:
-    'rest'`, `source`, `direction: 'incoming'`, maîtres « la source » ; rouge à la tête (`RestSourceForm` rend `null`) ; défaut « envoi
-    sans `direction` » → rouge.
+      qui enregistre chaque requête, avec son en-tête `authorization` ; pages, 429 ; fermeture de la connexion après lecture du corps,
+      sur demande, par méthode, chemin et rang de la requête) et `tests/helpers/simulated/rest-profiles/generique.ts` ; et, dans la
+      zone, `tests/integration/connectors-usage-guard-commun.ts` (existant, outils communs ; finition 2, relecture v13 tour 2, défaut 4) :
+      `useGuardEnvironment({ usage?, rest? })` ; avec `rest: true`, il démarre aussi `rest-server.ts` (profil générique) dans
+      `beforeAll`, à côté du serveur WebDAV (l. 75), le rend en `g.rest` (adresse, journal des requêtes, réglages) et vide son journal
+      avant chaque essai ; `expectRefusedEverywhere` (l. 136) exige aussi `g.rest.log` vide quand ce serveur est démarré. Sans `rest`,
+      rien ne change pour les fichiers qui l'emploient. `connectors-rest.test.ts` l'emploie avec `{ usage, rest: true }` (R-1 à R-3,
+      R-4 b, R-5, R-6, R-8, R-9 b ; R-4 b démarre en plus un second serveur pour l'autre origine) ; chaque cas R-7 démarre son propre
+      serveur, neuf.
+- **Essais nouveaux** (finition 1, resserrés en finition 2 : un cas par ligne, avec son fichier, le défaut injecté qui doit le faire
+  échouer, et ce qu'une sonde en a confirmé). **Sonde v13** : §1.8, point 12. **Sonde f1** : §1.8, point 13 (copie `git archive
+  bedbb95e`, prototypes minimaux ; sources gardées sous `…/scratchpad/v13/sources-f1/`). **Sonde rf1** : celle du relecteur du tour 2
+  (annexe finale, « Sondes de cette relecture » ; sources sous `…/scratchpad/v13/sources-rf1/`). **Sonde f2** : §1.8, point 14 (sources
+  sous `…/scratchpad/v13/sources-f2/`). « Non » : cas et défaut proposés [P], à prouver dans la tranche. Chaque cas doit être rouge
+  **avec son défaut nommé** (« Terminé », ci-dessous).
+
+  | Essai | Fichier | Cas | Défaut injecté → échec attendu | Sonde |
+  |---|---|---|---|---|
+  | R-1 | `tests/integration/connectors-rest.test.ts` (environnement `useGuardEnvironment({ usage, rest: true })`, point 12) | source REST entrante ; entrée d'essai activable et descripteur d'essai injectés par `usage` ; création avec la requête de `sourceCreateRequest`, analyse, application confirmée ; `analysis.source` rendu ; requêtes reçues : `GET` seulement | « règle d'usage ouverte sans moteur » (`TREATED_REMOTE_KINDS` += `rest`, `TREATED_SOURCE_DIRECTIONS` = `['incoming']`) → rouge : création refusée (sonde v13 : par le format du fichier d'échange ; sonde rf1, requête de `sourceCreateRequest` : « La connexion est incomplète ou invalide. »), connexion rangée lue comme un CSV par un `GET`, `source` absent. Rouge « à la tête » admis seulement avec les modules nouveaux présents et le service de `bedbb95e` : refus par la règle 1, 0 requête | oui : sonde v13 (défaut) ; sonde f1 (modules présents, service de la tête : règle 1, 0 requête) ; sonde rf1 (défaut, avec `sourceCreateRequest`) |
+  | R-2 | même fichier | test de connexion d'une source : un `GET` de la première page, jamais `PROPFIND` | même défaut → rouge (le test envoie un `PROPFIND`) ; à la tête, modules présents : refus par la règle 1, 0 requête | oui, sonde v13 |
+  | R-3 | même fichier | pages rendues dans un autre ordre et champ non relié (`updated_at`) changé entre analyse et application → application acceptée ; colonne reliée changée → `CONFLICT` | « empreinte des octets reçus » → rouge sur le premier cas (`CONFLICT`) ; « forme canonique réduite à l'identifiant » → rouge sur le second (application acceptée) | non |
+  | R-4 a | `tests/unit/connectors-paging.test.ts` | trois pages assemblées pour chacun des cinq genres de pagination ; jeton ou adresse déjà vus : fin ; page vide : fin ; 51e page : motif | « arrêt après la première page » → rouge (compte) ; « jeton déjà vu non retenu » → rouge (51 pages demandées) | non |
+  | R-4 b | `connectors-rest.test.ts` | adresse suivante d'une autre origine (second serveur), ou hors du chemin de base, rendue par le serveur : `refused-url`, analyse refusée, **aucune requête ni jeton** reçus par l'autre serveur ; **base sans « / » final** (`…/api/v4`, finition 2) : `/api/v4evil/x`, `/api/v4/../v4evil/x` et `/api/v4/%2e%2e/v4evil/x` refusées, aucune requête ni jeton ; `/api/v4/…` permise | « contrôle d'adresse retiré de l'échange » (`remote.ts:126-129`, repris par `exchangeTyped`) → rouge : l'autre serveur reçoit `Authorization: Bearer …` ; « racine sans « / » final » (racine = chemin de base, comme pour CalDAV, l. 82) → rouge : le serveur reçoit `Bearer jeton` sur `/api/v4evil/x` | oui pour l'échange : sonde f1 et sonde rf1 (contrôle retiré : refus, 0 requête ; avec le défaut, `Bearer jeton` reçu) ; sonde f2 (racine : rouge avec le défaut et avec la racine de la tête) ; non pour la boucle de pages |
+  | R-5 a | `connectors-rest.test.ts` | plus de 5 000 enregistrements → refus avec motif, rien d'écrit | « borne de 5 000 non appliquée » → rouge (analyse acceptée) | non |
+  | R-5 b | même fichier ; `vi.mock` de `src/backend/modules/connectors/remote.ts` avec l'original (`vi.hoisted` ; précédent `imports-access-leftover-interne.test.ts:24-25`) : `exchange` remplacé par une enveloppe qui note `opts.maxBytes` et la taille du corps rendu, puis appelle l'échange réel (les autres cas du fichier n'en sont pas changés) | 50 pages de 1 Mio → refus « … dépasse la taille maximale de 10 Mo … » ; 11 requêtes au plus ; l'échange k reçoit `CONNECTOR_MAX_BYTES` moins la somme des corps déjà lus ; hausse du tas bornée (meilleure de trois mesures) | « `maxBytes` par échange au lieu du budget restant » (somme après lecture gardée, forme de `caldav.ts:167-168`) → rouge sur la borne de l'échange 2 ; « aucun budget total, seule la borne de 10 Mio par échange » → rouge (50 pages lues, aucun refus) | oui, sonde f2 (boucle minimale) : vert ; premier défaut rouge (« échange 2: expected 10485760 to be 9437195 ») ; second rouge (« promise resolved { pages: 50, bytes: 52428291 } »). Sonde rf1 : sans l'observation de la borne (forme de la finition 1), le premier défaut laissait le cas vert |
+  | R-6 | `tests/unit/connectors-rate-limit.test.ts`, `connectors-rest.test.ts` | 429 avec `Retry-After: 1` → une attente puis réussite ; `Retry-After: 30` → arrêt lisible ; 403 avec `X-RateLimit-Remaining: 0` → arrêt pour quota ; quota rendu, ou `null` s'il n'est pas annoncé | « quota absent lu comme 0 » → rouge (`quotaRemaining` vaut `0`) ; « attente sans plafond » → rouge (attente de 30 s) ; « 403 lu comme refus d'accès » → rouge (motif d'accès au lieu du quota) | non |
+  | R-7 a | `connectors-rest.test.ts` (échanges typés ; serveur qui lit le corps puis ferme la connexion ; **serveur neuf**, donc origine jamais jointe dans le fichier : `lastExchange`, `remote.ts:110`, est commun à tout le fichier, chaque fichier tournant dans son processus, `pool: 'forks'`) | `GET` coupé au **premier** échange avec l'origine → `{ kind: 'reset', sent: 'maybe' }`, un seul `GET` reçu | « reprise sans échange préalable » (`mayReuseConnection` ignorée, l. 147) → rouge (deux `GET`) | oui, sondes f1 et rf1 |
+  | R-7 b | même fichier | **précondition** : `GET` abouti vers la même origine, puis `GET` coupé **repris une fois** (deux `GET` reçus, réponse rendue : la connexion pouvait être reprise) ; ensuite, un cas chacun, `PATCH`, `PUT`, `POST` et `DELETE` coupés → `{ kind: 'reset', sent: 'maybe' }`, **un seul** envoi reçu | « écriture reprise » (`PATCH`, `PUT`, `POST` ou `DELETE` ajouté à `RETRYABLE_METHODS`, l. 106) → rouge (deux envois) ; « reprise retirée » → rouge sur la précondition, qui empêche l'essai de devenir vide | oui, sondes f1 et rf1 (chacun des quatre défauts d'écriture et la reprise retirée) ; sans la précondition, le cas de la v13 reste vert avec « `PATCH` repris » (un seul `PATCH` reçu), confirmé aussi |
+  | R-7 c | même fichier | port fermé → `{ kind: 'unreachable', sent: 'no', code: 'ECONNREFUSED' }` | « échec de connexion classé `sent: 'maybe'` » → rouge | oui : cas vert dans la sonde f1 ; défaut rouge dans la sonde rf1 (la finition 1 le disait non joué) |
+  | R-7 d | même fichier | adresse refusée → `{ kind: 'refused-url', sent: 'no', code: null }`, 0 requête | « contrôle d'adresse retiré » → rouge (voir R-4 b) | oui, sondes f1 et rf1 |
+  | R-7 e | même fichier | délai dépassé → `{ kind: 'timeout', sent: 'maybe' }` | « délai classé `sent: 'no'` » → rouge | oui, sonde rf1 |
+  | R-7 f | `connectors-rest.test.ts` (lecture) | **précondition** : une première synchronisation appliquée avec les pages 1 et 2 complètes (lignes de la page 2 reliées) ; puis coupure au milieu de la page 2 → analyse refusée avec motif, aucune ligne signalée « disparue » | « page coupée lue comme la fin de la liste » → rouge (analyse acceptée, lignes de la page 2 signalées disparues) | non |
+  | R-8 | `connectors-rest.test.ts` | identifiant distant exact ; identifiant en double : les deux lignes en erreur (R2 a) ; enregistrement disparu : signalé, jamais supprimé ; ticket fermé : changement de statut ; transition interdite : erreur de ligne ; lien orphelin : ni rapproché ni recréé ; première synchronisation sensible ; `setPolicy` en mode politique et `run` refusés (`SOURCE_MANUAL`) ; secret masqué dans les messages et la trace | un défaut par sous-cas (finition 2) : « mode `calendar-incoming` pour une source » → rouge (contrôle `UID`) ; « rapprochement par titre » → rouge (objet de même titre relié) ; « première des deux lignes gardée » → rouge ; « disparition proposée en suppression » → rouge ; « colonne de statut lue à la création seulement » → rouge (statut inchangé) ; « écriture de service sans contrôle du workflow » → rouge (transition interdite appliquée) ; « lien orphelin recréé » → rouge (second objet) ; « première synchronisation non signalée » → rouge ; « garde `SOURCE_MANUAL` absente » → rouge (`run` applique) ; « en-tête `authorization` repris dans le motif d'un 401 » → rouge (jeton lisible) | non |
+  | R-9 a | `tests/integration/connectors-usage-guard.test.ts` (existant) | attentes réécrites, motifs exacts (§2.18) : l. 32, 73 et 81 → règle 5, « Ce connecteur n’est pas encore testé : il ne peut pas être utilisé. Rien n’est lu ni écrit. » ; l. 87 et 155 → règle 2, « Une source « rest » est toujours entrante : connexion inutilisable. Rien n’est lu ni écrit. » | rouges à la tête (cinq essais : motif de la règle 1) : comportement qui existe à la tête | oui, sondes f1 et rf1 : cinq rouges à la tête ; 17 verts sur 17 avec la règle 1 ouverte à `rest` et `incoming` traité |
+  | R-9 b | `connectors-rest.test.ts` (finition 2 : déplacé de `connectors-usage-guard.test.ts`, dont l'environnement n'a ni entrée activable ni serveur REST ; refus vérifiés par `expectRefusedEverywhere`, journaux WebDAV et REST vides) | `rest` rangé **sans** `spreadsheet.direction`, entrée activable → refus partout, 0 requête ; `both` rangé → refus partout ; maître « Project OS » → refus ; création sans sens → refus ; création entrante → acceptée ; modification qui retire le sens → refus, qui l'ajoute → acceptée ; version du descripteur changée → refus partout ; `update` à la version à jour → accepté, liens gardés, analyse permise ; entrée `designed` → refus à chaque usage | « sens permis, non exigé » (règle de la v3) → rouge (une requête au lieu de 0) ; « règle 6 absente » → rouge (version changée lue) ; « `both` traité » → rouge | non ; le premier défaut a été montré par le prototype H4 de la v4 (annexe H) |
+  | R-10 | `tests/unit/connectors-descriptor.test.ts` | schéma : `write`, `oauth2` et en-têtes interdits refusés, **sous les deux formes** `Authorization` et `authorization` (de même `Cookie`, `Proxy-*`, `Host`) ; `pointerGet` (`~0`, `~1`) ; `resourceUrl` : la valeur `../../../x` est encodée, l'adresse reste sous le chemin de base (`/api/v4/projects/..%2F..%2F..%2Fx/issues`) ; **valeur `..`, valeur `.` et deux valeurs `.` accolées refusées** ; `...`, `a..b` et `%2e%2e` gardées ; base sans « / » final construite sous `/api/v4/` ; règle 6 (`sourceValuesProblem`), dont le motif pour `..` | « sans `encodeURIComponent` » → rouge (adresse hors du chemin de base) ; « contrôle d'en-tête sensible à la casse » → rouge (sur l'une des deux formes) ; « `~1` non décodé » → rouge ; « seconde défense retirée de `resourceUrl` » (valeur `..` non refusée) → rouge (adresse `/api/v4/issues`) ; « `..` admis par la règle 6 » → rouge | oui pour `resourceUrl` (sonde f1 : encodage ; sonde f2 : « . », « .. », base sans « / ») et pour le motif de `..` (sonde f2) ; non pour le schéma, `pointerGet` et le reste de la règle 6 |
+  | R-11 a | `tests/unit-web/connectors-source-form.test.ts` | catalogue de la version (`CONNECTOR_CATALOG` rendu comme par `connectors.catalog`) et entrée REST `designed` portant un descripteur → `offeredSourceKinds` vide : aucun choix « Depuis un outil » | « genre proposé dès qu'une entrée porte un descripteur ou l'identifiant du genre, sans lire `activatable` » → rouge | oui, sondes f1 et rf1 (et deux variantes, sonde rf1) |
+  | R-11 b | même fichier | entrée REST activable dont le descripteur fourni a même identifiant et même version → `['rest']`, et `restDescriptorsOffered` rend ce descripteur ; version différente → rien | « version non comparée » → rouge | oui, sondes f1 et rf1 |
+  | R-11 c | même fichier | `sourceCreateRequest` → objet exact : `kind: 'spreadsheet'`, `remote.kind: 'rest'`, `remote.source`, `idColumn` = `SOURCE_ID_COLUMN`, `direction: 'incoming'`, maîtres `file` | « envoi sans `direction` » → rouge ; « maîtres laissés à `project` » → rouge (ces défauts portent sur la fonction ; l'appel par le gestionnaire d'envoi est la limite [O] du point 11) | oui, sondes f1 et rf1 (les deux) |
+  | R-11 d | même fichier ; `vi.mock` de `src/core/connectors/descriptors/index.ts` (`PROVIDED_DESCRIPTORS = [ESSAI]`, `vi.hoisted` ; finition 2) | `RestSourceFormView` rendu en statique (`renderToStaticMarkup`) avec un descripteur : libellé, paramètre, motif affiché et attribut `pattern` ; `RestSourceForm` avec le catalogue de la version, puis avec une entrée `designed` qui porte le descripteur : rendu vide ; avec une entrée activable qui le porte : descripteur rendu | « motif du paramètre non rendu » → rouge ; « descripteurs fournis rendus sans lire le catalogue » → rouge (avec `vi.mock` ; sans lui, `PROVIDED_DESCRIPTORS` étant vide en CF1a, ce défaut laisse le cas vert) | oui : sondes f1 et rf1 (premier défaut) ; sonde f2 (second défaut, rouge avec `vi.mock`, vert sans) |
+  | R-12 | `tests/e2e/connectors-sources.spec.ts` (nouveau, finition 2 ; application assemblée : `node scripts/build.mjs`, puis `node scripts/run-e2e.mjs`) | « Nouvelle connexion » : tableur → libellés du groupe « Emplacement du fichier » exactement « Sur ce poste », « Sur un serveur WebDAV (dont Nextcloud) » ; agenda → les mêmes, plus « Dans un agenda CalDAV » ; aucun texte « Depuis un outil » | « choix rendu sans condition » → rouge (trois libellés au lieu de deux). Vert à la tête : comportement qui existe à la tête, la preuve est ce défaut. Variante « genre proposé d'après le catalogue sans lire `activatable` » : rouge aussi, mais ce rouge suppose le catalogue chargé avant l'attente ; la preuve de ce défaut reste R-11 a | oui, sonde f2 : vert à la tête et avec le prototype ; rouge avec le défaut ; rouge trois fois sur trois avec la variante |
+
+  Sonde f1, en plus [V] : avec ces prototypes, `node scripts/check-boundaries.mjs` rend « conformes » (code 0) ; `tsc -p
+  tsconfig.node.json` et `tsc -p tsconfig.web.json` passent sans erreur ; les essais rejoués dans la copie sont verts
+  (`connectors-usage-guard*`, `connectors-webdav`, `connectors-caldav`, `connectors.test.ts` et `tests/unit-web/connectors-*`, l'essai
+  R-11 compris : 12 fichiers, 152 essais). Elle ne prototype ni la boucle de pages, ni l'empreinte
+  canonique, ni le moteur entrant : ces cas restent marqués « non ».
+
+  Sonde f2, en plus [V] (§1.8, point 14) : avec les prototypes de la sonde rf1 et ceux de la finition 2 (`exchange`, boucle de pages
+  minimale, refus des segments « . » et « .. », racine REST, choix conditionnel de `ConnectionForm.tsx`), contrôle de types (node et
+  web) et frontières conformes ; 15 fichiers d'essai et 159 essais verts ; e2e `connectors-sources`, `connectors`, `connectors-webdav`
+  et `providers` : 6 sur 6 verts. L'empreinte canonique, le moteur entrant et la pagination complète ne sont toujours pas prototypés.
 - **Essais existants rejoués** : `connectors-usage-guard-{carddav,ldap,feed,git,catalogue}.test.ts` (inchangés : ces genres restent
   non traités), `connectors-calendar-import.test.ts` (mode généralisé), `connectors.test.ts`, `connectors-webdav.test.ts` et
   `connectors-caldav.test.ts` (`remote.ts` remanié, textes inchangés), `tests/unit/connectors.test.ts`, `connectors-guards.test.ts`,
   `connectors-lien-orphelin` (unitaire et intégration), `connectors-references-uniques`, `connectors-lecteur-partiel`,
   `connectors-equipe-constat`, `connectors-acces-realignement`, `acces-fuites-balayage-complet`, `acces-fuites-charge-colonnes`,
   `tests/unit/connectors-contract.test.ts` (catalogue inchangé), `tests/unit-web/connectors-*` ; e2e `connectors.spec.ts`,
-  `connectors-webdav.spec.ts`, `providers.spec.ts` ; `npm run check` puis `npm run test:e2e`.
-- **Terminé** quand : R-1 à R-11 rouges (à la tête ou avec leur défaut, consigné dans la livraison) puis verts ; essais existants verts ;
-  `npm run verify` vert sur l'assemblage ; **aucune entrée activable** (catalogue et page « Fournisseurs » inchangés, essai
-  `connectors-contract`) ; WebDAV et CalDAV inchangés ; aucun fichier partagé de la ligne CF touché ; livraison inscrite à « Livraisons
-  à intégrer » (après le §7) avec ses commandes et résultats ; §2.18 et ce paragraphe passés en [V]. Le statut d'UC-39 ne change pas.
-- **Ordre de fichier** : `service.ts`, `usable.ts`, `connectors-usage-guard.test.ts` et `connectors-usage-guard-commun.ts` après CF0
-  (intégrée) ; `spreadsheet.ts` après CF-E1a (intégrée) ; ensuite CF-T sur `spreadsheet.ts`, `service.ts` ; CF-R sur `remote.ts`.
-- **Taille** [H] : 2,9 à 4,1 unités (2,8 à 3,9 en v12, plus le choix générique de `ConnectionForm.tsx`).
+  `connectors-webdav.spec.ts`, `providers.spec.ts` (rejoués verts avec le prototype de la sonde f2) ; `npm run check` (dont `npm run
+  lint:boundaries`) puis `npm run test:e2e`.
+- **Terminé** quand : chaque ligne de la table ci-dessus **rouge avec son défaut nommé** (défaut injecté et sortie consignés dans la
+  livraison), puis verte (finition 2, relecture v13 tour 2, défaut 2). Un rouge « à la tête » ne compte que pour un comportement qui
+  existe à la tête : R-9 a ; R-1 et R-2, avec les modules nouveaux présents et le service de la tête (refus par la règle 1, aucune
+  requête). Un fichier d'essai qui échoue au chargement, parce que son module n'existe pas encore, ne prouve rien. Essais existants
+  verts ; `npm run verify` vert sur l'assemblage ; **aucune entrée activable** (catalogue et page « Fournisseurs »
+  inchangés, essai `connectors-contract`) ; WebDAV et CalDAV inchangés ; aucun fichier partagé de la ligne CF touché ; livraison inscrite
+  à « Livraisons à intégrer » (après le §7) avec ses commandes et résultats ; §2.18 et ce paragraphe passés en [V]. Le statut d'UC-39 ne
+  change pas.
+- **Ordre de fichier** : `service.ts`, `usable.ts`, `connectors-usage-guard.test.ts` (R-9 a) et `connectors-usage-guard-commun.ts`
+  (option `rest`, point 12) après CF0 (intégrée) ; `tests/e2e/connectors-sources.spec.ts` (nouveau) : CF1a, puis CF1b qui l'inverse
+  pour le tableur ; `spreadsheet.ts` après CF-E1a (intégrée) ; ensuite CF-T sur `spreadsheet.ts`, `service.ts` ; CF-R sur `remote.ts` ;
+  `sources/registry.ts` et `sources/source-choice.ts` : CF1a seule.
+- **Taille** [H] : 2,9 à 4,1 unités (2,8 à 3,9 en v12, plus le choix générique de `ConnectionForm.tsx` ; inchangée par les finitions 1
+  et 2 : sortir la requête et le choix du composant, un e2e court et l'option `rest` des outils communs restent dans la fourchette).
 
 **CF-R — Proxy et certificats du système** (COORD pour le port ; M pour les transports)
 
@@ -3000,8 +3239,8 @@ version CF0 qui ouvre un espace où CF1a a rangé une source `rest` la refuse pa
   `tests/integration/transport-proxy.test.ts` (nouveau).
 - Terminé : essai proxy et autorité privée vert sous Linux et sur le Windows hébergé ; repli Node vérifié pour le point
   et les essais.
-- Dépendances : CF1a (`remote.ts`). Zone `src/main/**` de CH-78 : chantier **intégré** (`f77c9ecb`, 2026-10-11) ; la table du
-  registre le dit encore « actif » (`REGISTRE…:542`, à corriger par COORD, §5 point 9) ; la procédure de chevauchement est jouée au
+- Dépendances : CF1a (`remote.ts`). Zone `src/main/**` de CH-78 : chantier **intégré** (`f77c9ecb`, 2026-10-11) ; statut corrigé
+  au registre par `583f3d9c` (`REGISTRE…:650` à `bedbb95e`, §5 point 9 fermé ; la v13 le disait encore « actif ») ; la procédure de chevauchement est jouée au
   moment A comme pour toute tranche. `providers/http.ts` n'est pas dans le périmètre de `fuites-message-fournisseur`
   (`protocols.ts`, `transcription.ts`, `providers/service.ts`) [V, arbre `wf_11fd408f-62e-2`].
 
@@ -3040,7 +3279,8 @@ descripteur, issue, jamais de valeur) ; `ProvidersPage.tsx` (liste des descripte
 propre, l'infobulle actuelle de `simulated` ne vaut pas pour un descripteur de l'éditeur) ; précisions d'accès (IDENTITE) ;
 `index.ts` (gestionnaires, table dans `stationTables`, `hasProjectData`) ; `tests/integration/connectors-portees.test.ts:56` (table
 propre au poste ajoutée à `replication`) ; saisie manuelle d'un descripteur (JSON validé par le schéma) pour l'administrateur,
-sans IA. `service.ts`, `usable.ts` et `catalog.ts` ne sont pas touchés (la règle d'usage passe par `availableDescriptors`).
+sans IA. `service.ts`, `usable.ts` et `catalog.ts` ne sont pas touchés (la règle d'usage et la lecture passent par
+`usageContextFor(session)` et `availableDescriptors(session)`, §2.4 ; `activatable` y couvre aussi l'entrée d'un descripteur rangé).
 Essais : un descripteur rangé non validé ou non testé : création refusée, état « conçu » ; validé et testé : activable ; descripteur
 modifié : validation et essai retirés ; `connectors.catalog` sans espace ouvert inchangé ; `migrations-frozen.test.ts`.
 Dépend de CF-T (rend des sources activables). Terminé : un descripteur saisi par l'administrateur passe validation, essai,
@@ -3062,8 +3302,8 @@ création de connexion et analyse sur serveur simulé, avec CF-T actif.
   rejouer le profil, lister avec l'origine, essai de connexion, créer, analyser, désinstaller → refus à l'usage ; profil absent :
   contribution refusée ; profil dont le rejeu échoue : contribution installée « conçue », échec affiché), e2e. Existants :
   `tests/integration/extensions.test.ts`, `extensions-station.test.ts`, `connectors-portees.test.ts`, `migrations-frozen.test.ts`.
-  CH-86 (zone `src/core/extensions/**`) est **intégré** (`1ee53e0c`, 2026-10-11) ; la table du registre le dit encore « actif »
-  (`REGISTRE…:550`, §5 point 9). La procédure de chevauchement est jouée au moment A.
+  CH-86 (zone `src/core/extensions/**`) est **intégré** (`1ee53e0c`, 2026-10-11) ; statut corrigé au registre par `583f3d9c`
+  (`REGISTRE…:658` à `bedbb95e`, §5 point 9 fermé ; la v13 le disait encore « actif »). La procédure de chevauchement est jouée au moment A.
 - Terminé : un descripteur apporté par une extension, sans nouvelle version de l'application, est rejoué contre son profil à
   l'installation, affiché avec son origine, reste « conçu » jusqu'à l'essai de connexion réussi et tracé, puis passe l'e2e ; format
   figé.
@@ -3106,7 +3346,10 @@ ligne dans `descriptors/index.ts` ; `catalog/github.ts` (entrée GitHub propre, 
 de projet']`) et `catalog/gitlab.ts` (l'autre moitié du rang combiné `github-gitlab`, « conçue ») ; aucune ligne dans `catalog.ts`
 (les deux fichiers y sont importés depuis CF0) ; `tests/helpers/simulated/rest-profiles/<forge>-issues.ts` ;
 `tests/integration/connectors-rest-<forge>.test.ts` ; `tests/e2e/connectors-rest.spec.ts` (nouveau, paramétré par les entrées REST
-`simulated`). L'écran (`ConnectionForm.tsx`, `RestSourceForm.tsx`) vient de CF1a : CF1b ne le touche pas. **Lecture seule** (valeur
+`simulated`) ; `tests/e2e/connectors-sources.spec.ts` (R-12 de CF1a, inversé pour le tableur : le choix « Depuis un outil » apparaît,
+il reste absent pour un agenda ; finition 2). L'écran (`ConnectionForm.tsx`, `RestSourceForm.tsx`) vient de CF1a : CF1b ne le touche
+pas. Son e2e `connectors-rest.spec.ts` crée la source **par le formulaire** : il garde l'envoi de `sourceCreateRequest`, que CF1a ne
+peut pas atteindre (§3.2, CF1a, point 11, limite [O]). **Lecture seule** (valeur
 `incoming`) ; l'écriture de l'outil est le sous-lot de CF-W. Terminé : entrée `simulated`
 avec sa preuve ; e2e vert (création, secret, test, analyse, application, redémarrage, nouvelle analyse sans changement) ; trace
 conforme à CF-T ; FOURNISSEURS §4.1 et STATUS mis à jour par COORD.
@@ -3211,7 +3454,7 @@ journal en `local` (`journal.ts:36`), mais ses paramètres désignent la connexi
 journal ne nomme pas les objets qu'elle a écrits. Le mécanisme qui les retrouve est **à choisir par K** [O, §5 point 40] (par exemple :
 ranger, pour une opération non captée, les objets et champs notifiés par la session pendant l'appel ; ou comparer les champs de
 l'objet à la dernière valeur reçue du point). Forme recommandée [P] : port déclaré sur `BackendModule` et fourni par le seul module
-`sync`, sur le précédent `stationCopies?: StationCopiesPorts` (`types.ts:479`, `:771`) ; fichiers : `src/backend/modules/types.ts`
+`sync`, sur le précédent `stationCopies?: StationCopiesPorts` (`types.ts:479`, `:772`) ; fichiers : `src/backend/modules/types.ts`
 (COORD), `src/backend/modules/sync/index.ts` (déclaration), `src/backend/modules/sync/pending-local.ts` (nouveau), et, selon le
 mécanisme, une migration de `sync` ; `tests/integration/sync-ecritures-non-acceptees.test.ts` (nouveau). Essais (un par état et par
 raison, chacun rouge contre un port qui ne lit que `open`, `pending` et `interrupted`) : champ écrit par une méthode captée, avant et
@@ -3280,8 +3523,11 @@ conservé au dossier de récupération ; bandeaux retirés ; essai d'inventaire 
 **CF-V — Passage à « vérifié »** (session CF pour le code ; COORD pour les textes ; D-CF-1 = A [D] ; **Q-CF-B [D]** ; §2.23) :
 deux parties [P, v13].
 
-- **CF-V, partie code — PRÊTE (v13)** : `src/core/connectors/catalog.ts` (attribut `verification?: { date, run, platform: 'windows',
-  basis: 'serveur simulé', humanRecipe?: { date } }` dans `ConnectorCatalogDescriptor`, l. 33-54 à `bedbb95e` ; `connectorStatusLabel`,
+- **CF-V, partie code — conçue ; plus déclarée prête (finition 1)** : elle attend l'inscription au registre du transfert à la session
+  CF de `TECH.etats-integration`, ou du seul libellé qualifié des connecteurs, ou le choix consigné de M (§2.23 ; §5, point 19) ;
+  d'ici là, la forme du libellé est un choix de M. Contenu, inchangé : `src/core/connectors/catalog.ts` (attribut `verification?: {
+  date, run, platform: 'windows', basis: 'serveur simulé', humanRecipe?: { date } }` dans `ConnectorCatalogDescriptor`, l. 34-54 à
+  `bedbb95e` ; `connectorStatusLabel`,
   l. 77-79, rend « vérifié (serveur simulé, application assemblée, recette Windows du …, exécution …) » seulement si l'attribut est
   complet, et pour un connecteur à fichier Office seulement avec la recette humaine consignée) ; essai nouveau
   `tests/unit/connectors-verification.test.ts`. Aucune entrée ne reçoit l'attribut dans cette partie : aucun libellé ne change à
@@ -3289,7 +3535,7 @@ deux parties [P, v13].
   `ConnectorCatalogEntry` (`contracts/api/connectors.ts:564`, qui étend le descripteur) : ligne du journal des contrats par la
   coordination, comme pour CF0. Essai rouge à la tête : une entrée d'essai qui porte `verification` complète garde le libellé « testé
   sur serveur simulé » (l'attribut est ignoré) ; défauts injectés : libellé « vérifié » quand `run` manque → rouge ; « vérifié sur un
-  compte réel » pour un connecteur → rouge ; `file-spreadsheet` qualifié sans recette humaine → rouge. Rejoués :
+  compte réel » pour un connecteur → rouge ; `file-spreadsheet` qualifié sans recette humaine → rouge (aucun de ces défauts n'a été joué par une sonde [P]). Rejoués :
   `tests/unit/connectors-policy.test.ts:84` (`not.toBe('verified')`), `providers-textes.test.ts`, `connectors-contract.test.ts`, e2e
   `providers.spec.ts`. Terminé : essais rouges puis verts ; aucun connecteur affiché « vérifié » ; texte proposé de
   `docs/exploitation/RECETTE_CONNECTEURS.md` livré à la coordination (fichier hors de la zone CF, §5 point 52). Taille [H] : 0,2 à 0,3.
@@ -3356,11 +3602,12 @@ fois, après vérification du registre de la branche de coordination.
 | `tests/unit/connectors-lien-orphelin.test.ts`, `tests/integration/connectors-lien-orphelin.test.ts` (dont U7b, l. 313) | CF-E1a (**intégrée**) → (CF1a pour les cas de source ; CF8 si ses attentes changent) |
 | `tests/integration/connectors-references-uniques.test.ts` (X7m), `tests/e2e/connectors-rapprochement.spec.ts` | CF-E1a (**intégrée**) ; aucune autre tranche (U7b n'y est pas : mineur 6 de la relecture v11) |
 | `tests/e2e/connectors-lignes-signalees.spec.ts`, `tests/unit-web/connectors-lignes-signalees.test.ts` | CF-E0 (**intégrée**) ; CF8 garde la synthèse |
-| `tests/integration/connectors-usage-guard.test.ts` | CF0 (**intégrée**) → **CF1a** (motifs des règles 5 et 6, cas R-9) → CF-W (genres `rest`, entrant, `both` pour `rest` ; aucun cas `carddav`, `ldap`, `feed`, `git`) |
+| `tests/integration/connectors-usage-guard.test.ts` | CF0 (**intégrée**) → **CF1a** (motifs exacts des règles 5 et 2, cas R-9 a ; la v13 écrivait « règles 5 et 6 » ; R-9 b est dans `connectors-rest.test.ts`, finition 2) → CF-W (genres `rest`, entrant, `both` pour `rest` ; aucun cas `carddav`, `ldap`, `feed`, `git`) |
 | `tests/integration/connectors-usage-guard-{carddav,ldap,feed,git}.test.ts` | CF0 (création, refus) → respectivement CF3, CF3b (inversion de la création ; `both` reste refusé, Q-CF-A), CF-F, CF7 (inversion), un fichier par tranche |
-| `tests/integration/connectors-usage-guard-commun.ts` (outils communs) | CF0 (**intégrée**) → CF1a → CF-W (comme le fichier commun) ; CF3, CF3b, CF-F et CF7 l'emploient sans le modifier |
+| `tests/integration/connectors-usage-guard-commun.ts` (outils communs) | CF0 (**intégrée**) → CF1a (option `rest` : serveur REST simulé sur demande, `g.rest`, journal vérifié par `expectRefusedEverywhere` ; §3.2, point 12) → CF-W (comme le fichier commun) ; CF3, CF3b, CF-F et CF7 l'emploient sans le modifier |
 | `tests/helpers/simulated/rest-server.ts`, `tests/helpers/simulated/rest-profiles/*` (nouveaux, v13 ; hors de la zone écrite au registre, §5 point 52) | **CF1a** (serveur et profil générique) → CF1b, CF2, CF6 (un profil par outil, fichier propre) → CF-W (échanges d'écriture), CF5 (OAuth) ; serveur : une tranche à la fois |
 | `tests/unit-web/connectors-source-form.test.ts` (nouveau, v13) | **CF1a** seulement ; une tranche de genre (CF3, CF3b, CF-F, CF7) écrit son propre essai d'écran |
+| `tests/e2e/connectors-sources.spec.ts` (nouveau, finition 2 : R-12) | **CF1a** (aucun choix de source) → CF1b (choix présent pour le tableur) ; ensuite, seulement une tranche qui change les emplacements du formulaire |
 | `tests/integration/connectors-lecteur-partiel.test.ts` | CF-E1a (**intégrée**) ; rejoué par CF-W |
 | `src/core/connectors/descriptor.ts`, `tests/unit/connectors-descriptor.test.ts` | CF1a → CF-W (`write.update`, `semantics`, `merge`, bornes des pointeurs, v12) → CF-X (gel du format v1 ; profil d'écriture) → CF5 (`oauth2` accepté) → CF-W2 (`write.create` accepté ; additif : une version sans CF-W2 refuse ce champ), une à la fois |
 | `src/core/connectors/rest-body.ts`, `tests/unit/connectors-rest-body.test.ts` (v12) | CF-W → CF-W2 (corps de création) |
@@ -3372,10 +3619,10 @@ fois, après vérification du registre de la branche de coordination.
 | `MailPanel.tsx` | CF-E0 (**intégrée**) → puis une à la fois : CF8, CF5b |
 | `TeamNotice.tsx`, `team-notice.ts`, `pending-rows.ts` | CF-E0 (**intégrée**) → CF8 (bandeaux rendus faux retirés) |
 | `SyncHistory.tsx` | CF-T seulement |
-| `ConnectorsPage.tsx`, `ConnectionForm.tsx`, `sources/*Form.tsx` (vides), `panels/PagesPanel.tsx` (vide), `connector-families.ts` | CF0 (création, **intégrée**) ; `ConnectionForm.tsx` : **CF1a** (choix générique des sources, v13), puis aucune tranche de genre ; chaque sous-formulaire par sa tranche (`RestSourceForm.tsx` CF1a, `CarddavForm.tsx` CF3, `LdapForm.tsx` CF3b, `FeedForm.tsx` CF-F, `GitForm.tsx` CF7) ; `PagesPanel.tsx` CF4 |
+| `ConnectorsPage.tsx`, `ConnectionForm.tsx`, `sources/*Form.tsx` (vides), `panels/PagesPanel.tsx` (vide), `connector-families.ts` | CF0 (création, **intégrée**) ; `ConnectionForm.tsx` : **CF1a** (choix générique des sources, v13), puis aucune tranche de genre ; chaque sous-formulaire par sa tranche (`RestSourceForm.tsx` CF1a, `CarddavForm.tsx` CF3, `LdapForm.tsx` CF3b, `FeedForm.tsx` CF-F, `GitForm.tsx` CF7) ; `PagesPanel.tsx` CF4 ; `sources/registry.ts` (`SourceFormProps.catalog`) et `sources/source-choice.ts` (nouveau, fonctions pures) : **CF1a** seulement (finition 1) |
 | `ProvidersPage.tsx` (**fichier partagé**, registre l. 87 et l. 498) | CF0 (**intégrée**) → CF-S → CF-D → CF-X ; CF-V n'y touche plus (v13) ; **partagé avec la fiche `assistants-projet-admin` (T4, T7, T15 ; son point AC-13)** : une tranche à la fois entre les deux fiches, après vérification du registre de la branche de coordination |
 | `caldav.ts` | CF3 seulement |
-| `sources/RestSourceForm.tsx` | CF0 (vide, **intégrée**) → **CF1a** (rempli) → CF5 (bouton OAuth) |
+| `sources/RestSourceForm.tsx` | CF0 (vide, **intégrée**) → **CF1a** (rempli : `RestSourceFormView` et `RestSourceForm`) → CF5 (bouton OAuth) |
 | `docs/CONTRACTS.md` (journal, COORD) | une écriture par tranche de contrat, dans l'ordre de la ligne `contracts/api/connectors.ts` (CF-E1a : écrit par `4a291a08`) |
 | `docs/guide/12-connecteurs-assistants.md` (COORD) | phrases de CF-E1a (**non écrites**, §5 point 14) → tranches suivantes |
 | `docs/STATUS.md`, `docs/coordination/ECARTS.md`, registre (COORD) | écrits par la coordination à l'intégration de chaque tranche, une ligne à la fois (§3.5, règle des documents) ; l'écart et la réserve de CF-E0 restent à écrire (§5, point 12) |
@@ -3397,7 +3644,9 @@ intégré par `e7c7ed4d`, ne touche aucun fichier de cette fiche ; ses essais `a
 (2) ses fichiers sont disjoints des tranches prises au registre par les autres domaines (registre relu sur
 `origin/claude/cool-curie-c6snmd` à `bedbb95e` : lignes SD, UC08 et AP, l. 88-90 ; vagues, l. 460-556) et du travail poussé non
 intégré (procédure P-8, §1.9) ; (3) elle est intégrable seule sans rouvrir un défaut ; (4) chacun de ses essais nouveaux est rouge à la
-tête ou avec un défaut injecté nommé. Tailles en unités, **[H]**.
+tête ou avec un défaut injecté nommé. Tailles en unités, **[H]**. **Application à CF1a** (finition 2, relecture v13 tour 2, défaut 2) :
+« rouge à la tête » s'entend d'un comportement qui existe à la tête ; un essai qui échoue au chargement, faute de module, ne compte pas ;
+chaque essai de CF1a doit être rouge avec son défaut nommé (§3.2, « Terminé »).
 
 **Règle des documents de la coordination** [P] : `docs/STATUS.md`, `docs/coordination/ECARTS.md`, `docs/CONTRACTS.md`, le guide, les
 registres et l'entrée de `tests/unit/migrations-frozen.test.ts` sont écrits par la coordination à l'intégration, une tranche à la fois.
@@ -3422,13 +3671,15 @@ du registre de la branche de coordination. Dans la zone CF, la file commune (§3
 | `uc08-RO-1` (UC08) | lancée | `src/core/access/partial-write.ts`, essai `acces-lecture-seule-regle` | aucun |
 | `sd-T1c`, `uc08-FRR`, `uc08-ACC-1b`, `uc08-E2-b`, `uc08-RJ`, `uc08-RO-2` | en file | `sync/**`, `access/service.ts`, `access/catalog.ts`, `recovery-fields.ts`… | aucun ; `sd-T1c` rejoue les essais de réalignement de CF-E1b (§2.11) |
 
-**Prêtes v13, dans l'ordre : 1. CF1a ; 2. CF-V (partie code).** Fichiers disjoints entre elles (CF1a ne touche pas `catalog.ts` ;
-CF-V ne touche aucun fichier de CF1a) : elles peuvent partir ensemble ; si une seule part, CF1a d'abord (elle ouvre la file commune).
+**Prête (v13, finition 2) : CF1a.** **CF-V (partie code) n'est plus déclarée prête** (relecture v13, défaut 1) : la forme du libellé
+est un choix de M (`TECH.etats-integration`, `REGISTRE…:221` à `bedbb95e`) tant que la coordination n'a pas inscrit son transfert
+(§5, point 19). Sa ligne reste dans la table, marquée « en attente », pour qu'elle parte dès l'inscription. Les deux ont des fichiers
+disjoints (CF1a ne touche pas `catalog.ts` ; CF-V ne touche aucun fichier de CF1a) : CF-V pourra alors partir en parallèle de CF1a.
 
 | Ordre | Tranche | Fichiers attribués (code et essais) | Question ouverte ? | Intégrable seule | Essai rouge à la tête, et défaut injecté qui doit le faire échouer | Fichier partagé (registre l. 87) | Taille |
 |---|---|---|---|---|---|---|---|
-| 1 | **CF1a** (§3.2) | `src/core/connectors/{descriptor,paging,rate-limit}.ts`, `src/core/connectors/descriptors/index.ts` (nouveaux) ; `src/core/connectors/spreadsheet.ts` ; `src/backend/modules/connectors/{remote,usable,service}.ts` ; `src/backend/modules/connectors/descriptor-source.ts`, `sources/{index,rest,carddav,git,ldap,feed}.ts` (nouveaux) ; `src/renderer/features/connectors/ConnectionForm.tsx`, `sources/RestSourceForm.tsx` ; essais `tests/unit/connectors-{descriptor,paging,rate-limit}.test.ts`, `tests/integration/connectors-rest.test.ts`, `tests/unit-web/connectors-source-form.test.ts` (nouveaux), `tests/integration/connectors-usage-guard.test.ts` et `connectors-usage-guard-commun.ts` ; aides `tests/helpers/simulated/rest-server.ts`, `rest-profiles/generique.ts` (nouvelles, hors zone écrite, point 52) | **aucune du propriétaire** ; points techniques 38 (modules de source) et 46 (`exchangeTyped`) : choix de la session CF, responsable de la zone, confirmés par la relecture de la tranche. **Préalable de coordination** (pas une question) : transfert au registre de la zone de M à CF et zone des aides REST (§5, point 52), sans lequel `check-overlaps.mjs` rend « chevauchement à résoudre » | oui : aucune entrée activable ; équivalence du sens et règle 6 dans la tranche ; une version CF0 refuse une source rangée par CF1a (règle 1) ; aucun contrat ni migration | **R-1** « source REST entrante, entrée d'essai activable : création, analyse, application, `GET` seulement » : rouge à `bedbb95e` (refus de la règle 1, 0 requête, sonde v13) et avec le défaut « règle d'usage ouverte sans moteur » (connexion lue comme un CSV, création refusée par le format) ; **R-2** test de connexion par `GET` (défaut : `PROPFIND`) ; **R-3** empreinte canonique (défaut : empreinte des octets) ; **R-11** écran (rouge à la tête, `RestSourceForm` vide ; défaut : envoi sans `direction`) ; R-4 à R-10 au §3.2 | **aucun** | 2,9–4,1 |
-| 2 | **CF-V, partie code** (§3.3) | `src/core/connectors/catalog.ts` (attribut `verification`, `connectorStatusLabel`) ; essai `tests/unit/connectors-verification.test.ts` (nouveau) ; texte proposé de `docs/exploitation/RECETTE_CONNECTEURS.md` (hors zone, livré à la coordination) | **aucune du propriétaire** (Q-CF-B tranchée) ; l'exécution hébergée, hors de cette partie, attend l'accord du propriétaire par exécution facturable (règle décidée) ; point 19 (forme du libellé) : choix de la session CF. Même préalable de coordination que CF1a (point 52 : `catalog.ts` attribué à M) | oui : aucune entrée ne reçoit l'attribut, aucun libellé ne change | rouge à la tête : une entrée d'essai qui porte `verification` complète garde « testé sur serveur simulé » ; défauts injectés : « vérifié » sans `run` ; « vérifié sur un compte réel » pour un connecteur ; `file-spreadsheet` qualifié sans recette humaine | aucun fichier de la ligne CF ; ligne du journal des contrats (`ConnectorCatalogEntry` étend le descripteur) par COORD | 0,2–0,3 |
+| 1 | **CF1a** (§3.2) | `src/core/connectors/{descriptor,paging,rate-limit}.ts`, `src/core/connectors/descriptors/index.ts` (nouveaux) ; `src/core/connectors/spreadsheet.ts` ; `src/backend/modules/connectors/{remote,usable,service}.ts` ; `src/backend/modules/connectors/descriptor-source.ts`, `sources/{index,rest,carddav,git,ldap,feed}.ts` (nouveaux) ; `src/renderer/features/connectors/ConnectionForm.tsx`, `sources/RestSourceForm.tsx`, `sources/registry.ts`, `sources/source-choice.ts` (nouveau) ; essais `tests/unit/connectors-{descriptor,paging,rate-limit}.test.ts`, `tests/integration/connectors-rest.test.ts`, `tests/unit-web/connectors-source-form.test.ts`, `tests/e2e/connectors-sources.spec.ts` (nouveaux), `tests/integration/connectors-usage-guard.test.ts` et `connectors-usage-guard-commun.ts` ; aides `tests/helpers/simulated/rest-server.ts`, `rest-profiles/generique.ts` (nouvelles, hors zone écrite, point 52) | **aucune du propriétaire** ; points techniques 38 (modules de source) et 46 (`exchangeTyped`) : choix de la session CF, responsable de la zone, confirmés par la relecture de la tranche. **Préalable de coordination** (pas une question) : transfert au registre de la zone de M à CF et zone des aides REST (§5, point 52), sans lequel `check-overlaps.mjs` rend « chevauchement à résoudre » | oui : aucune entrée activable ; équivalence du sens et règle 6 dans la tranche ; une version CF0 refuse une source rangée par CF1a (règle 1) ; aucun contrat ni migration | chaque essai rouge **avec son défaut nommé** (finition 2) : **R-1** « source REST entrante, entrée d'essai activable : création, analyse, application, `GET` seulement » : rouge avec le défaut « règle d'usage ouverte sans moteur » (création refusée, connexion lue comme un CSV ; sondes v13 et rf1) ; à la tête, modules nouveaux présents : refus par la règle 1, 0 requête (sonde f1) ; **R-2** test de connexion par `GET` (défaut : `PROPFIND`) ; **R-3** empreinte canonique (défaut : empreinte des octets) ; **R-5 b** borne de chaque échange observée (défauts : `maxBytes` par échange, aucun budget total ; sonde f2) ; **R-7** échanges typés, après un échange abouti vers la même origine (défauts : écriture reprise, reprise retirée ; sondes f1 et rf1) ; **R-9 a** motifs exacts (sondes f1 et rf1) ; **R-11** écran en fonctions pures et vue rendue en statique, `vi.mock` des descripteurs fournis (sondes f1, rf1 et f2) ; **R-12** e2e : aucun choix « Depuis un outil » (défaut : choix rendu sans condition ; sonde f2) ; les autres au §3.2, avec fichier, cas, défaut et sonde | **aucun** | 2,9–4,1 |
+| — (en attente) | **CF-V, partie code** (§3.3) | `src/core/connectors/catalog.ts` (attribut `verification`, `connectorStatusLabel`) ; essai `tests/unit/connectors-verification.test.ts` (nouveau) ; texte proposé de `docs/exploitation/RECETTE_CONNECTEURS.md` (hors zone, livré à la coordination) | **aucune du propriétaire** (Q-CF-B tranchée) ; l'exécution hébergée, hors de cette partie, attend l'accord du propriétaire par exécution facturable (règle décidée) ; **point 19 (forme du libellé) : choix de M (`TECH.etats-integration`, registre l. 221) tant que son transfert n'est pas inscrit — pas prête d'ici là** (finition 1 ; la v13 écrivait « choix de la session CF », contraire au registre). Même préalable de coordination que CF1a pour `catalog.ts` (point 52) | oui : aucune entrée ne reçoit l'attribut, aucun libellé ne change | rouge à la tête : une entrée d'essai qui porte `verification` complète garde « testé sur serveur simulé » ; défauts injectés : « vérifié » sans `run` ; « vérifié sur un compte réel » pour un connecteur ; `file-spreadsheet` qualifié sans recette humaine | aucun fichier de la ligne CF ; ligne du journal des contrats (`ConnectorCatalogEntry` étend le descripteur) par COORD | 0,2–0,3 |
 
 Disjonction vérifiée [V, registre relu, `git worktree list`, P-8 du §1.9] :
 - **entre elles** : aucun fichier commun ;
@@ -3446,7 +3697,7 @@ Google après le point 50), CF-W2 (CF-W), CF-IA (CF-D, CF-S, T0, T3, T4 et T6 de
 
 | Vague | Peuvent partir ensemble | Condition | Fichiers (disjonction) |
 |---|---|---|---|
-| 1 (prêtes) | CF1a (file) ∥ CF-V (partie code) | aucune | ci-dessus |
+| 1 (prêtes) | CF1a (file) ; CF-V (partie code) en parallèle dès l'inscription du transfert du point 19 | CF1a : aucune ; CF-V : transfert de `TECH.etats-integration` inscrit par la coordination | ci-dessus |
 | 2 | CF-T (file) ∥ CF-R | après CF1a | CF-R : `types.ts`, `backend-app.ts`, `main.ts`, `remote.ts`, `providers/http.ts` (`providers/**` hors des fichiers d'`ap-T0`) |
 | 3 | CF-S (file) ∥ CF3 ∥ CF3b ∥ CF-F ∥ CF7 | après CF-T ; CF-F en parallèle de CF3b seulement sans composant XML (`package.json`) ; CF-F et CF7 l'une après l'autre sur `catalog.ts` ; CF-S seule sur `ProvidersPage.tsx` (fichier partagé) | CF3 : `sources/carddav.ts`, `caldav.ts`, `catalog/carddav.ts`, `CarddavForm.tsx`, `connectors-usage-guard-carddav.test.ts`, essais ; CF3b : `sources/ldap.ts`, `LdapForm.tsx`, `catalog/ldap.ts`, `connectors-usage-guard-ldap.test.ts`, `package.json` ; CF-F : `sources/feed.ts`, `FeedForm.tsx`, `catalog/feed.ts`, `catalog.ts`, `connectors-usage-guard-feed.test.ts` ; CF7 : `sources/git.ts`, `GitForm.tsx`, `catalog/git.ts`, `catalog.ts`, `connectors-usage-guard-git.test.ts` |
 | 4 | CF1b → CF2 (sous-lots) ; CF4 (file) | après CF-T (CF1b, CF2) et après **O-1** de la note CF-C (CF1b, CF2, CF4) ; CF2-3 après le point 51 | CF1b, CF2 : `descriptors/index.ts` une à la fois, `catalog/<outil>.ts`, profils simulés ; CF4 : file commune et `index.ts` |
@@ -3458,7 +3709,7 @@ Google après le point 50), CF-W2 (CF-W), CF-IA (CF-D, CF-S, T0, T3, T4 et T6 de
 | 10 | CF-IA | après CF-D, CF-S et T0, T3, T4, T6 des assistants (`ap-T0` lancée, non intégrée) | `connectors/assistant-draft.ts`, écran « Ajouter un outil » ; une ligne dans `ask.ts`, `consent.ts` et `providers/contexts/index.ts` (fichiers d'AP, une tranche à la fois) |
 | hors file | CF-V, exécution par connecteur | accord du propriétaire pour chaque exécution facturable | `catalog/<id>.ts` (attribut) |
 
-**Pas prêtes** : CF-T, CF-R (après CF1a) ; CF-S, CF3, CF3b, CF-F, CF7 (après CF-T) ; CF1b, CF2, CF4 (O-1, plus CF-T pour CF1b et
+**Pas prêtes** : CF-V partie code (transfert du point 19) ; CF-T, CF-R (après CF1a) ; CF-S, CF3, CF3b, CF-F, CF7 (après CF-T) ; CF1b, CF2, CF4 (O-1, plus CF-T pour CF1b et
 CF2) ; CF-WK (mécanisme des écritures non captées à choisir par K) ; CF-W et ses sous-lots ; CF8 (T0n, T0r de `sync-documents`) ; CF-D,
 CF-X, CF5, CF5b, CF6, CF-W2 (file) ; CF-IA (cadre des assistants) ; CF-XC (X4). Optionnelle : CF-E1c. **Aucune n'attend une réponse du
 propriétaire.**
@@ -3469,14 +3720,15 @@ relu avant tout fichier partagé ; ordre avec `sync-documents` sur `sync/index.t
 `assert-writable-inventory.ts` (CF8) ; ordre avec `assistants-projet-admin` sur `ProvidersPage.tsx` (CF-S, CF-D, CF-X) et sur `ask.ts`,
 `consent.ts` (CF-IA) ; rejeu des essais des tranches intégrées par chaque tranche qui touche leurs fichiers.
 
-## Fichiers des tranches prêtes (v13 : CF1a, CF-V partie code)
+## Fichiers des tranches prêtes (v13, finition 2 : CF1a)
 
 Liste destinée à la section « Fichiers attribués » que lit `node scripts/controle/check-overlaps.mjs` (procédure de contrôle des
 chevauchements, moment A, étape 2). **Elle n'en porte pas encore le titre** : essayée sous ce titre (v13), elle fait relever par l'outil
 13 attributions doubles M et CF, et `npm run lint:overlaps`, qui fait partie de `npm run check`, échoue (« chevauchement à résoudre »,
 code 1 ; à la tête sans elle : « aucun chevauchement trouvé », code 0). La coordination la renomme « Fichiers attribués » après le
-transfert de la zone de M à la session CF (§5, point 52). Elle ne vaut que pour les deux tranches prêtes ; les autres tranches ont leurs
-fichiers au §3.2, au §3.3 et au §3.4.
+transfert de la zone de M à la session CF (§5, point 52). Elle ne vaut que pour la tranche prête, CF1a ; les fichiers de CF-V, partie code
+(`src/core/connectors/catalog.ts`, `tests/unit/connectors-verification.test.ts`), y seront ajoutés quand le transfert du point 19
+sera inscrit (finition 1) ; les autres tranches ont leurs fichiers au §3.2, au §3.3 et au §3.4.
 
 - **UC** : UC-39
 - CF1a, noyau : `src/core/connectors/descriptor.ts`, `src/core/connectors/paging.ts`, `src/core/connectors/rate-limit.ts`,
@@ -3484,14 +3736,14 @@ fichiers au §3.2, au §3.3 et au §3.4.
 - CF1a, service : `src/backend/modules/connectors/remote.ts`, `src/backend/modules/connectors/usable.ts`,
   `src/backend/modules/connectors/service.ts`, `src/backend/modules/connectors/descriptor-source.ts`,
   `src/backend/modules/connectors/sources/`
-- CF1a, écrans : `src/renderer/features/connectors/ConnectionForm.tsx`, `src/renderer/features/connectors/sources/RestSourceForm.tsx`
+- CF1a, écrans : `src/renderer/features/connectors/ConnectionForm.tsx`, `src/renderer/features/connectors/sources/RestSourceForm.tsx`,
+  `src/renderer/features/connectors/sources/registry.ts`, `src/renderer/features/connectors/sources/source-choice.ts`
 - CF1a, essais : `tests/unit/connectors-descriptor.test.ts`, `tests/unit/connectors-paging.test.ts`,
   `tests/unit/connectors-rate-limit.test.ts`, `tests/integration/connectors-rest.test.ts`,
-  `tests/unit-web/connectors-source-form.test.ts`, `tests/integration/connectors-usage-guard.test.ts`,
-  `tests/integration/connectors-usage-guard-commun.ts`
+  `tests/unit-web/connectors-source-form.test.ts`, `tests/e2e/connectors-sources.spec.ts`,
+  `tests/integration/connectors-usage-guard.test.ts`, `tests/integration/connectors-usage-guard-commun.ts`
 - CF1a, aides d'essai nouvelles (zone à élargir par la coordination, §5 point 52) : `tests/helpers/simulated/rest-server.ts`,
   `tests/helpers/simulated/rest-profiles/`
-- CF-V, partie code : `src/core/connectors/catalog.ts`, `tests/unit/connectors-verification.test.ts`
 
 ---
 
@@ -3617,7 +3869,14 @@ question de cette fiche.
 16. **Identifiants d'un outil tiers et méthodes différentes** (R3 d, R3 h, X7m ; §2.11, §2.17) : fréquence à mesurer sur des fichiers réels des premiers utilisateurs (CF-E1a est intégrée sans cette mesure ; elle conditionne CF-E1c). Trois pistes pour la **confirmation** (R3 h ferme déjà la politique), à trancher par M : (a) statu quo, limite écrite ; (b) forme élargie, tout identifiant de la forme lettres-tiret-nombre est « à revoir » (coût : un choix par ligne pour tout fichier d'un outil tiers comme « PROJ-12 ») ; (c) réglage additif de la connexion « la colonne des références vient d'un autre outil » (CF-E1c, contrat de M, tranche à part), sans lequel (b) serait trop coûteux. Recommandation [P] : (a) puis (c) si la mesure le justifie ; (b) seulement avec (c).
 17. **Textes à mettre à jour pour D-CF-1** (COORD) : `DELIVERY_PLAN.md:5`, `STATUS.md:86`, `FOURNISSEURS.md:104-105`, commentaire de `status.ts` ; et la mention dans `CLAUDE.md:22`, consigne commune dont la modification revient au propriétaire ou à la coordination (§2.23).
 18. **Quelle « recette Windows » pour un connecteur** : **tranchée** (Q-CF-B [D], §4, §2.23). Reste à la coordination : lire dans le journal d'une exécution hébergée si les e2e des connecteurs existants y sont joués sur l'application installée ; regrouper les connecteurs par exécution (chaque exécution facturable attend l'accord du propriétaire, `OPEN_QUESTIONS.md:85`).
-19. **Libellé de « vérifié »** (§2.23) : attribut `verification` sans nouvel état (recommandé) ou autre solution ; choix de M (`TECH.etats-integration`).
+19. **Libellé de « vérifié »** (§2.23 ; finition 1, relecture v13 défaut 1) : **responsable : M**, qui tient `TECH.etats-integration`
+    (`REGISTRE…:221` à `bedbb95e`, l. 222 à `5500afbd` ; fichier `src/core/providers/status.ts`) [V, registre]. Proposition [P] de cette
+    fiche : attribut `verification` sans nouvel état, `PROVIDER_STATUSES` inchangé, libellé calculé dans `catalog.ts`
+    (`connectorStatusLabel`, zone CF). **CF-V (partie code) n'est pas prête tant que la coordination n'a pas inscrit au registre l'une
+    de ces deux issues** : (a) transfert à la session CF de `TECH.etats-integration`, ou du seul libellé qualifié des connecteurs
+    (D-CF-1), la ligne de la fonction mentionnant ce libellé (recommandé [P] : le libellé ne vit que dans `catalog.ts`, et aucun
+    lecteur de `PROVIDER_STATUSES` n'est touché) ; (b) choix de la forme par M, consigné. Ce n'est pas une question du propriétaire.
+    La v13 écrivait au §3.5 « choix de la session CF » : c'était contraire au registre.
 20. **LDAP en écriture** : **tranchée**, lecture seule en v1 (Q-CF-A [D]) ; aucun point ouvert.
 21. **Comptes et rôles depuis l'annuaire** : non demandé par D-CF-7, non conçu.
 22. **Profil joint obligatoire** (D-CF-11 A, §2.12) : la fiche lit « rejoué contre son profil simulé à l'installation » comme exigeant un profil ; à confirmer au moment A.
@@ -3656,7 +3915,7 @@ question de cette fiche.
     Pour CF-S, CF-D et CF-X : une tranche à la fois, registre relu au lancement. CF-V ne le touche plus (v13). **Point fermé pour CF0.**
 40. **Port CF-WK** (v11, élargi en v12 ; §2.21 « Équipe », §3.3) : faits [V] : six états de `sync_ops` (`sync/index.ts:56`) ; une
     opération non captée (`declared`) est gardée en `local` sans nommer ses objets (`journal.ts:36`, `:46-53`) ; précédent de port
-    fourni par `sync` : `stationCopies?` (`types.ts:479`, `:771`). À choisir par K : (a) ranger, pour chaque opération non captée,
+    fourni par `sync` : `stationCopies?` (`types.ts:479`, `:772`). À choisir par K : (a) ranger, pour chaque opération non captée,
     les objets et champs que la session notifie pendant l'appel (une table propre au poste, migration de `sync`) ; (b) comparer, par
     champ, la valeur de l'objet à la dernière valeur reçue du point (aucune table, mais une lecture des opérations reçues par objet) ;
     (c) exclure tout objet d'un projet où une opération non captée a écrit depuis la dernière synchronisation (simple, plus large :
@@ -3708,7 +3967,9 @@ question de cette fiche.
     connecteurs (comme « K repris par COORD »), et ajouter à la zone CF `tests/helpers/simulated/rest-server.ts` et
     `tests/helpers/simulated/rest-profiles/**` (fichiers nouveaux de CF1a). Ce n'est pas un chevauchement de travail : M n'a aucun
     commit non intégré (note de l'outil : « 0 commit(s) non intégré(s) »). Tant que ce transfert n'est pas fait, la liste garde un autre
-    titre, pour que `npm run lint:overlaps` (dans `npm run check`) reste vert.
+    titre, pour que `npm run lint:overlaps` (dans `npm run check`) reste vert. **Finition 1** : ce transfert ne nomme pas
+    `TECH.etats-integration` ; pour que CF-V (partie code) devienne prête, il doit la nommer aussi, ou au moins le libellé qualifié des
+    connecteurs (point 19).
 53. **Zones des sessions AP et SEC** (v13, registre à `5500afbd`, l. 90-91) : la zone d'AP comprend `src/core/providers/**`,
     `src/backend/modules/providers/**` et `src/renderer/features/providers/**` (sauf `connector-families.ts`) ; celle de SEC
     `src/core/extensions/**` et `src/backend/modules/extensions/**`. Fichiers de tranches futures de cette fiche qui y tombent :
@@ -3856,7 +4117,7 @@ texte proposé ; la coordination intègre, écrit ses documents et vérifie sur 
 est retirée (ou marquée « intégrée, `<commit>` ») quand la coordination l'a intégrée.
 
 **État au 2026-10-20 (v13) : aucune livraison en attente.** CF0 et CF-E1b sont intégrées (`5b6cd1a6`, `43d0b2ad`, journal et statut
-par `c48c2955`) ; CF1a et CF-V (partie code) sont prêtes, non construites.
+par `c48c2955`) ; CF1a est prête, non construite ; CF-V (partie code) attend l'inscription du transfert du point 19 (finition 1).
 
 Gabarit d'une entrée :
 
@@ -5084,7 +5345,7 @@ techniques 45 à 49, à confirmer par M au moment A ; la preuve rouge puis verte
 
 ### 8.9 Réponses à la dernière relecture v12 (v13)
 
-La dernière relecture de la v12 (2026-10-19, texte reçu en annexe finale) a approuvé la fiche avec six défauts mineurs. Chacun a été
+La dernière relecture de la v12 (2026-10-19, texte reçu en annexe « dernière relecture d'architecte (v12) ») a approuvé la fiche avec six défauts mineurs. Chacun a été
 relu au code ou au dépôt à `bedbb95e`. Deux étaient déjà traités par les finitions de CF0, qui ont modifié la fiche dans le commit
 `5b6cd1a6` ; la v13 le vérifie et achève le reste.
 
@@ -5093,7 +5354,7 @@ relu au code ou au dépôt à `bedbb95e`. Deux étaient déjà traités par les 
    barrière **intégrée** [V] (`migrations.ts:166-178`, `migrations-frozen.test.ts:237`, essais l. 187-211) ; les préalables sont tous
    traités (registre mis à jour par `583f3d9c` ; examen de `ProvidersPage.tsx` consigné, `REGISTRE…:498` ; témoins « conçu » construits ;
    entrée de `migrations-frozen.test.ts`) ; points 9, 39 (pour CF0) et 49 du §5 fermés.
-2. **Numéros de ligne périmés au §2.18 et au §2.20.** **Juste ; fait.** Les finitions de CF0 avaient corrigé le §2.18 à `583f3d9c`, mais
+2. **Numéros de ligne périmés au §2.18 et au §2.20.** **Juste ; fait** (finition 1 : reprise incomplète, complétée au §8.10, point 5). Les finitions de CF0 avaient corrigé le §2.18 à `583f3d9c`, mais
    CF0 elle-même a ensuite décalé `service.ts`. La v13 relit à `bedbb95e` : `INCOMING_MANUAL` l. 294, gardes l. 468, 564, 707, 1012 et
    1321 (§2.3, §2.18) ; comparaison d'un champ `spreadsheet.ts:945-973`, « encore jamais synchronisé » l. 947-954 (§2.20) ; maître « la
    source » l. 966-969 (§2.11, CF8 point 15). L'en-tête ne prétend plus que « chaque numéro » est vérifié : il nomme les sections relues
@@ -5123,11 +5384,12 @@ relu au code ou au dépôt à `bedbb95e`. Deux étaient déjà traités par les 
 - **sections de CF0 et de CF-E1b** (§2.11, §2.18, §2.19, §3.2) réécrites pour décrire ce qui est intégré, marqué [V], avec les finitions
   livrées (registre l. 498) ;
 - **demande O-10** des assistants appliquée (§2.14, §2.22, §2.24, §3.1, §3.3, §5 point 24) ; état d'`ap-T0` relu (lancée, non intégrée) ;
-- **§3.5 refait** : CF1a, puis CF-V (partie code) ; table des tranches des autres domaines prises au registre ; règle « une tranche à la
+- **§3.5 refait** : CF1a, puis CF-V (partie code ; retirée des tranches prêtes par la finition 1, §8.10 point 1) ; table des tranches des autres domaines prises au registre ; règle « une tranche à la
   fois » et fichiers partagés de la ligne CF ; vagues suivantes ; **CF1a détaillée au §3.2** (fichiers, fonctions, onze essais nommés
   avec leur défaut injecté, critère « terminé ») ; elle gagne le choix générique des sources dans `ConnectionForm.tsx` (sans lui, CF3,
   CF3b, CF-F et CF7 auraient chacune touché ce fichier, ou aucune source n'aurait d'écran) ;
-- **CF-V découpée** en une partie code, prête, qui ne touche plus `ProvidersPage.tsx`, et une exécution par connecteur ;
+- **CF-V découpée** en une partie code (déclarée prête en v13 ; plus prête depuis la finition 1, §8.10 point 1), qui ne touche plus
+  `ProvidersPage.tsx`, et une exécution par connecteur ;
 - **liste des fichiers des tranches prêtes** ajoutée après le §3.5 ; essayée sous le titre « Fichiers attribués » (que la procédure
   demande et que `check-overlaps.mjs` lit), elle révèle la double attribution M et CF au registre et fait échouer `npm run lint:overlaps` :
   elle garde donc un autre titre jusqu'au transfert (§5, point 52) ;
@@ -5138,6 +5400,206 @@ relu au code ou au dépôt à `bedbb95e`. Deux étaient déjà traités par les 
 O-1 de la note CF-C ; le transfert de la zone de M à CF au registre, à faire avant CF1a (point 52) ; le mécanisme de CF-WK (point 40) ;
 OAuth sur CalDAV (point 50) ; Trello (point 51) ; zones AP et SEC pour les tranches futures (point 53) ; documents de la coordination
 (points 12, 14, 17) ; la preuve rouge puis verte de chaque essai de CF1a et de CF-V, dans leur tranche.
+
+### 8.10 Réponses à la relecture v13, tour 1
+
+La relecture d'architecte de la v13 (2026-10-20, texte reçu en annexe « Relecture d'architecte de la v13, tour 1 ») a approuvé la fiche avec six défauts mineurs. Chacun a été
+relu au code de `bedbb95e`, identique à `HEAD` (`1521ac6d`) pour `src/`, `tests/`, `scripts/` et `package.json`. Les défauts qui portent
+sur des essais de CF1a ont été éprouvés par la sonde f1 (§1.8, point 13). La fiche reste la v13 (finition 1).
+
+1. **CF-V (partie code) : libellé « choix de la session CF » au §3.5, « choix de M » au §2.23 et au §5.** **Juste ; tranché selon le
+   registre.** `TECH.etats-integration` est tenue par M (`REGISTRE…:221` à `bedbb95e`, l. 222 à `5500afbd`). La zone CF (l. 87) ne la
+   nomme pas, et le transfert du point 52 non plus. Le responsable est donc écrit d'une seule façon, M, au §2.14, au §2.23, au §3.3, au
+   §3.5 et au §5, point 19. Conséquence : **CF-V (partie code) n'est plus déclarée prête.** Elle le redevient quand la coordination
+   inscrit au registre l'une de ces issues : le transfert à la session CF de `TECH.etats-integration`, ou du seul libellé qualifié des
+   connecteurs (recommandé [P]) ; ou le choix de M, consigné (§5, point 19 ; ajout au point 52). L'en-tête, le §0, le §3.1, le §3.5
+   (texte, table, vagues, « Pas prêtes »), la liste « Fichiers des tranches prêtes » (CF-V retirée) et « Livraisons à intégrer » le
+   disent. CF1a reste prête avec son préalable de transfert (point 52) : ses choix (points 38 et 46) portent sur des fichiers que la ligne
+   CF du registre donne à la session CF. Le libellé de CF-V relève d'une fonction transversale qu'aucune ligne ne donne à CF.
+2. **R-7 : le cas « `PATCH` coupé, un seul `PATCH` reçu » ne pouvait pas échouer.** **Juste ; corrigé et prouvé.** La reprise n'a lieu
+   que si l'origine a été jointe avec succès dans le processus depuis moins de dix minutes (`mayReuseConnection`, `remote.ts:120-123`,
+   appliquée l. 147 ; `lastExchange`, l. 110, posé l. 138). R-7 a maintenant une précondition dans le même essai : un `GET` abouti vers
+   la même origine, puis un `GET` coupé repris une fois. Les deux `GET` reçus sont l'assertion qui prouve que la connexion pouvait être
+   reprise. Viennent ensuite `PATCH`, `PUT`, `POST` et `DELETE` coupés, un cas chacun : un seul envoi reçu. Le `GET` coupé suit la même
+   règle, avec un cas de plus au premier échange (aucune reprise). Sonde f1 :
+   - chaque méthode d'écriture ajoutée à `RETRYABLE_METHODS` rend son cas rouge ;
+   - la reprise retirée rend la précondition rouge ;
+   - le cas sans précondition (forme de la v13) reste vert avec « `PATCH` repris », comme la relecture l'avait montré avec `PUT`.
+   Écrit au §2.6 et au §3.2 (R-7 a à f).
+3. **R-11 : impossible à écrire tel quel avec l'outillage d'essai du dépôt.** **Juste ; remplacé.** Les essais tournent en `environment:
+   'node'`, sans document simulé, et aucune dépendance n'est ajoutée. Le choix des genres et la requête de création sortent du composant :
+   - `src/renderer/features/connectors/sources/source-choice.ts` (nouveau, ajouté aux fichiers de CF1a) : `restDescriptorsOffered`,
+     `offeredSourceKinds`, `sourceCreateRequest` ;
+   - `RestSourceForm.tsx` exporte une vue sans effet, `RestSourceFormView`, rendue en statique (`renderToStaticMarkup`, comme
+     `connectors-equipe-bandeau.test.ts`) ;
+   - `SourceFormProps` reçoit le catalogue (`sources/registry.ts`, ajouté aux fichiers).
+   R-11 a quatre cas, chacun avec son défaut. Le premier (aucun choix sans entrée activable) a le défaut « genre proposé sans lire
+   `activatable` ». Sonde f1 : à la tête, fichier rouge ; avec des prototypes minimaux, quatre verts ; chacun des cinq défauts rend son
+   cas rouge ; frontières conformes, contrôle de types vert. Un e2e a été écarté : l'application assemblée de CF1a n'a aucune entrée
+   activable, et le produit n'a pas de crochet d'essai pour en injecter une. Les e2e existants (`connectors.spec.ts`, `providers.spec.ts`)
+   sont rejoués. R-1 crée sa connexion avec la requête de `sourceCreateRequest` : l'écran et le service jugent la même forme. Pour cela,
+   `source-choice.ts` n'importe que `src/core/**` ; la sonde a montré qu'un import de `registry.ts` fait échouer `tsc -p
+   tsconfig.node.json`.
+4. **R-9 et §2.18 : motif mal prédit pour l'essai des l. 149-158.** **Juste ; corrigé, motifs exacts vérifiés.** La sonde f1 ouvre la
+   règle 1 à `rest` et traite `incoming`, comme le fera CF1a. Les l. 23 (attente exacte l. 32), 70 (l. 73) et 76 (l. 81) reçoivent le
+   motif exact de la règle 5 ; les l. 84 (l. 87) et 149 (l. 155), celui de la règle 2. Avec ces motifs écrits entiers et ancrés (`^…$`) :
+   17 verts sur 17 ; à la tête, cinq rouges. Corrigé au §2.18 et au §3.2 (R-9 a).
+5. **Numéros de ligne : reprise du mineur 2 de la v12 incomplète.** **Juste ; fait**, et étendu aux numéros trouvés en relisant :
+   - §2.20 et §2.14 : `project`, `file`, `result` de `ConnectorFieldChange` aux l. 407-409 ;
+   - §2.14 : `ConnectorPolicyRun` l. 577-584 (`analysis` l. 582) ; `connectors/index.ts:35-39` ; `types.ts:772` ; règle 11 de
+     `docs/chantiers/README.md` aux l. 65-67 (l. 81-83 à `5500afbd`) ;
+   - §2.14, registre : contrat sous `UC39.connecteurs` l. 198 ; `TECH.etats-integration` l. 221 ; trouvés en relisant la table,
+     `UC38.extensions` l. 193 (au lieu de 189), `TECH.transport-http` l. 220 (210), IDENTITE l. 190 et 253 (186, 243),
+     `TECH.operations-sensibles` l. 255 (245) ; tous à `bedbb95e` ;
+   - §3.3 (CF-V), §1.12, §2.14 : `ConnectorCatalogDescriptor` l. 34-54, `alsoFamilies?` l. 39 ;
+   - §1.11 : maître « la source » l. 966-969 et `stationCopies?` l. 772, déjà faux à `4a291a08` ; de même au §1.12, au §3.3 (CF-WK) et au
+     §5, point 40 ;
+   - §1.12 : liste des commits complétée (`f0a70fff`, `989041f2`), 16 en tout ;
+   - §1.2 et §2.11 (sections historiques) : numéros du registre marqués de leur tête (`4a291a08`), avec ceux de `bedbb95e`.
+   L'en-tête nomme les sections relues à `bedbb95e` : §2.3 à §2.6, §2.14, §2.18, §2.20, §3.2 « CF1a » et §3.3 « CF-V ».
+6. **Deux mécanismes pour la source des descripteurs ; une fonction du noyau qui appellerait le service.** **Juste ; un seul mécanisme,
+   deux couches.**
+   - **Mécanisme** : `availableDescriptors(session: WorkspaceSession | null)`, seule signature (la session sert à CF-S) ;
+     `usageContextFor(session)` (`activatable`, `entryOfDescriptor`, `descriptorOf`) devient le contexte par défaut de `ConnectorService`
+     (l. 355). La règle d'usage (règles 5 et 6) et la lecture lisent le même `this.usage` ; les essais n'injectent que lui. Écrit au §2.4,
+     au §2.12, au §2.18, au §3.2 (points 7 à 9) et au §3.3 (CF-S).
+   - **Contexte de lecture** : `SourceReadContext` nommé au §3.2 (point 6) : configuration réseau, secret, descripteur, valeurs, colonnes
+     reliées, budget restant.
+   - **Couches** : `resourceUrl` (noyau) construit et encode seulement ; le contrôle d'adresse est fait par `exchange` et
+     `exchangeTyped` (service), comme par `send` aujourd'hui (`remote.ts:126-129`), pour toute adresse autre que `remote.url`. `paging.ts`
+     ne contrôle rien non plus. Écrit au §2.4, au §2.5 et au §3.2 (points 1, 3, 5).
+   - Sonde f1 : un noyau qui importe le service fait échouer `check-boundaries.mjs` (code 1) ; la forme retenue passe les frontières et
+     le contrôle de types, et garde 152 essais verts.
+
+**Ce que j'ai changé en plus, trouvé en vérifiant** :
+- §3.2 (CF-R) et §3.3 (CF-X) disaient CH-78 et CH-86 « encore actifs » au registre : leurs statuts sont corrigés depuis `583f3d9c`
+  (`REGISTRE…:650` et `:658` à `bedbb95e`, « statut corrigé le 2026-10-19 »). Corrigé.
+- R-10 : le cas `a/../b` de la v13 ne sortait pas du chemin de base (à cette profondeur, `..` reste sous `/api/v4/`), donc le défaut
+  « sans `encodeURIComponent` » ne le rendait pas rouge sur « reste sous le chemin de base ». Remplacé par `../../../x`, qui sort sans
+  encodage [V, sonde f1].
+- R-4 : le défaut « suivant sans `allowedUrl` » est rattaché à l'échange du service, où le contrôle se fait (« contrôle d'adresse retiré
+  de l'échange ») ; chaque essai de CF1a a au moins un défaut nommé, R-7 et R-11 un par cas.
+- CF1a gagne deux fichiers d'écran (`sources/source-choice.ts`, nouveau ; `sources/registry.ts`) : §3.2, §3.4, §3.5, liste des fichiers.
+  Taille et estimations du §7 inchangées [H].
+- `node scripts/controle/check-overlaps.mjs --statique` sur la fiche finie : code 0, « aucun chevauchement trouvé » (la liste des
+  fichiers garde son titre provisoire, point 52).
+
+**Ce qui reste ouvert après la finition 1** : aucune question au propriétaire. Restent : le transfert du point 52 (avant CF1a) et celui
+du point 19 (avant CF-V, partie code), par la coordination ; les cas marqués « non » dans la table du §3.2, à prouver dans la tranche ;
+le reste comme au §8.9.
+
+### 8.11 Réponses à la relecture v13, tour 2
+
+La relecture d'architecte du tour 2 (2026-10-20, texte reçu en annexe finale) porte sur la finition 1. **Verdict reçu : « refusée »**,
+pour un seul motif : le défaut mineur 1 (R-5 ne pouvait pas échouer avec son défaut nommé), la consigne de la relecture excluant
+l'approbation dans ce cas. Aucun défaut bloquant ni majeur ; cinq mineurs. La relecture confirme le traitement des six défauts du
+tour 1, dont R-7, R-9 et R-11 par sonde (sa synthèse, points 1 à 6). Chaque défaut a été relu au code de `bedbb95e`, identique à `HEAD`
+(`1521ac6d`) pour `src/`, `tests/`, `scripts/` et `package.json`. Ceux qui portent sur un essai ont été éprouvés par la sonde f2 (§1.8,
+point 14), e2e compris. La fiche reste la v13 (finition 2). L'en-tête suit le verdict reçu : « finition 1 refusée au tour 2 ;
+finition 2 non relue ».
+
+1. **R-5 : le défaut « `maxBytes` par échange au lieu du budget restant » ne rendait pas rouge le cas « 50 pages de 1 Mio »** (motif du
+   refus). **Juste ; corrigé par la voie (a), complétée par la voie (c), et prouvé.**
+   - **Une seule borne** (§2.3) : chaque échange reçoit `maxBytes` = budget restant ; la somme des corps lus ne sert qu'à calculer ce
+     reste. La phrase « sur le modèle de `caldav.ts:160-168` » invitait à écrire aussi la somme comme seconde borne ; elle est remplacée.
+     CalDAV additionne après lecture (`caldav.ts:167-168`) et peut lire une ressource entière de trop ; la source ne reprend pas cette
+     forme.
+   - **R-5 coupé en deux cas** (§3.2). R-5 b observe la borne passée à chaque échange. Il remplace `exchange` par `vi.mock`, avec une
+     enveloppe qui note `opts.maxBytes` et la taille rendue, puis appelle l'échange réel. Précédents au dépôt de `vi.mock` avec
+     l'original et de `vi.hoisted` : `imports-access-leftover-interne.test.ts:24-25`, `sync-station-verrou.test.ts:17`.
+     `SourceReadContext` ne change pas : l'échange n'y entre pas, et le mécanisme reste unique (tour 1, défaut 6).
+   - **Sonde f2.** Avec la conception, l'essai est vert : 11 requêtes, bornes décroissantes de 10 485 760 à 109 octets, refus avec
+     motif. Avec le défaut nommé, somme gardée, le refus et le compte de requêtes restent verts, comme dans la sonde rf1 ; mais la borne
+     de l'échange 2 est rouge (« expected 10485760 to be 9437195 »). Voie (c) : le défaut « aucun budget total, seule la borne de 10 Mio
+     par échange » est rouge (50 pages lues, aucun refus).
+   - **Numéro de ligne.** La relecture situe la somme de CalDAV aux l. 165-166. À `bedbb95e`, la somme est l. 167 et le refus l. 168 ;
+     les l. 165-166 traitent les réponses 404 et les autres statuts [V, `sed -n`]. La fiche cite désormais `caldav.ts:162-168`, au §1.2
+     et au §2.3.
+2. **Critère « Terminé » de CF1a satisfait par un rouge à la tête.** **Juste ; resserré.**
+   - « Terminé » (§3.2) : chaque ligne doit être rouge **avec son défaut nommé**, défaut et sortie consignés, puis verte.
+   - Un rouge à la tête ne compte que pour un comportement qui existe à la tête : R-9 a ; R-1 et R-2, avec les modules nouveaux
+     présents et le service de la tête. R-12 aussi est vert à la tête : sa preuve est son défaut.
+   - Un échec au chargement, faute de module, ne prouve rien.
+   - Le critère (4) du §3.5, texte de la consigne, garde sa lettre ; son application à CF1a est écrite à sa suite. La ligne CF1a du
+     §3.5 et l'en-tête le disent aussi.
+   - Chaque ligne de la table a désormais au moins un défaut nommé. R-3, R-6, R-8 et R-10 en ont un par sous-cas. R-11 d n'est plus
+     « rouge à la tête ».
+3. **Branchement des écrans de CF1a sans essai capable d'échouer.** **Juste ; deux essais ajoutés et une limite écrite.**
+   - **Condition d'affichage : essai e2e nouveau R-12** (`tests/e2e/connectors-sources.spec.ts`), dans l'application assemblée. Il
+     vérifie l'absence du choix, promesse visible de CF1a : libellés exacts du groupe « Emplacement du fichier », pour un tableur et pour
+     un agenda, et aucun texte « Depuis un outil ». Sonde f2, avec une construction et un e2e réels sous `xvfb-run` :
+     - vert à la tête et avec le prototype ;
+     - rouge avec « choix rendu sans condition » ;
+     - rouge trois fois sur trois avec une variante qui lit le catalogue sans `activatable`. Ce rouge suppose le catalogue chargé avant
+       l'attente : la preuve de ce défaut reste R-11 a ;
+     - les e2e existants `connectors`, `connectors-webdav` et `providers` restent verts avec le prototype.
+     CF1b inversera R-12 pour le tableur (§3.3, §3.4).
+   - **Filtre de `RestSourceForm` : `vi.mock` dans R-11 d.** `PROVIDED_DESCRIPTORS` est remplacé par `[ESSAI]`. Le défaut nommé
+     « descripteurs fournis rendus sans lire le catalogue » rend le cas rouge. Sans `vi.mock`, le même défaut laisse le cas vert, comme
+     la relecture l'a dit [V, sonde f2].
+   - **Envoi : limite [O]** écrite au §3.2, point 11.
+     - En CF1a, aucun essai n'atteint le gestionnaire d'envoi d'une source : l'application assemblée n'a aucune entrée activable.
+     - Une requête bâtie à la main sans `direction` serait refusée par le service (règle 2 ; R-9 b), jamais acceptée en silence.
+     - L'e2e de CF1b (`connectors-rest.spec.ts`) crée une source par le formulaire et garde ce chemin.
+     - Extraire une fonction de plus ne changerait rien : un gestionnaire qui ne l'appellerait pas échapperait encore aux essais
+       unitaires.
+4. **`connectors-usage-guard-commun.ts` attribué sans changement écrit.** **Juste ; changement écrit** (§3.2, point 12).
+   - Option `rest` de `useGuardEnvironment` : un serveur REST simulé démarré à côté du serveur WebDAV, rendu en `g.rest`.
+   - `expectRefusedEverywhere` exige aussi le journal REST vide quand ce serveur est démarré.
+   - Sans l'option, rien ne change pour les fichiers qui l'emploient.
+   - R-9 b passe de `connectors-usage-guard.test.ts` à `connectors-rest.test.ts`, qui emploie `{ usage, rest: true }` : il a besoin d'une
+     entrée activable et d'un serveur REST (« analyse permise »). `connectors-usage-guard.test.ts` ne garde que R-9 a.
+5. **[P] Adresse d'une source : valeur `..` et base sans « / » final.** **Juste ; corrigé et prouvé.**
+   - (a) **Valeurs « . » et « .. ».** Encoder les points ne suffit pas : le parseur d'adresse résout `%2E%2E` comme `..` [V, `node`].
+     - La règle 6 refuse donc une valeur de `params` égale à « . » ou « .. ».
+     - `resourceUrl` refuse, en seconde défense, tout segment « . » ou « .. » après substitution, deux valeurs « . » accolées
+       comprises.
+     - Cas ajoutés à R-10, un défaut chacun. Sonde f2 : verts, et chaque défaut rouge.
+   - (b) **Racine d'une base REST.** C'est le chemin de base terminé par « / », ajouté s'il manque, pour `resourceUrl` comme pour
+     `allowedUrl` (§2.4 ; §3.2, points 1 et 5). Une base sans « / » reste admise : `validate` ne l'exige pas, et la comparaison se fait
+     sur une limite de segment.
+     - Cas ajouté à R-4 b. Sonde f2 : `/api/v4evil/x`, `/api/v4/../v4evil/x` et `/api/v4/%2e%2e/v4evil/x` sont refusées, sans
+       requête ni jeton.
+     - Le défaut « racine sans « / » final » est rouge, de même que la racine de la tête (dossier du fichier).
+
+**Observations de la relecture, reprises** :
+- R-7 a : « serveur neuf » écrit (origine jamais jointe dans le fichier), au §2.6 et au §3.2 ;
+- R-9 b : la parenthèse « (`GET` puis `PUT`) » devient « une requête au lieu de 0 » ;
+- R-10 : les deux formes `Authorization` et `authorization` sont nommées ;
+- R-8 : un défaut par sous-cas ;
+- R-7 f : la précondition d'une première synchronisation est écrite ;
+- annexes des relectures de la v13 : le texte reçu est placé dans un bloc délimité, pour que ses titres n'entrent plus dans le plan de
+  la fiche. Il est inchangé ; un script l'a vérifié pour les deux annexes ;
+- §0 : les relectures de la v13 y sont résumées.
+
+**Points de la consigne de cette finition, relus** [V] :
+- **R-7, cas `PATCH` coupé** : la précondition, un échange abouti vers la même origine pour que `mayReuseConnection` joue, est confirmée
+  par les sondes f1 et rf1. Chaque méthode d'écriture ajoutée à `RETRYABLE_METHODS` rend son cas rouge. Inchangé.
+- **R-9, motifs exacts** : confirmés par les sondes f1 et rf1. Inchangés.
+- **Mécanisme unique et couches** : inchangés. La finition 2 n'ajoute rien à `SourceReadContext` ; R-5 b passe par `vi.mock`.
+  - Le refus des segments « . » et « .. » de `resourceUrl` est dans le noyau et n'importe que `src/core/**` (`contracts/errors`) :
+    `check-boundaries.mjs` rend « conformes » (sonde f2).
+  - Le contrôle d'adresse reste dans l'échange du service.
+- **Numéros de ligne** : `caldav.ts:160-168` est remplacé par `162-168` au §1.2 et au §2.3. Les autres numéros cités par la relecture
+  ont été relus et sont exacts (« Vérifié en finition 2 de la v13 »).
+- **CF-V et le libellé « vérifié »** : le responsable est écrit d'une seule façon, **M**, conforme au registre
+  (`TECH.etats-integration`, `REGISTRE…:221` à `bedbb95e`, l. 222 à `5500afbd`) ; la relecture du tour 2 l'a confirmé. **CF-V
+  (partie code) n'est pas déclarée prête** tant que la coordination n'a pas inscrit au registre le transfert de cette fonction, ou du
+  seul libellé qualifié des connecteurs, à la session CF (§5, point 19). Un `grep` ne trouve aucune phrase qui la dise prête hors de
+  l'historique.
+
+**Ce que j'ai changé en plus, trouvé en vérifiant** :
+- §3.4 : la ligne de `connectors-usage-guard.test.ts` disait « motifs des règles 5 et 6 ». Les motifs exacts de R-9 a sont ceux des
+  règles 5 et 2 (§2.18) ; corrigé.
+- §8.9, §8.10 et l'en-tête renvoyaient à « l'annexe finale », qui ne l'est plus : les renvois nomment leur annexe.
+- La consigne de cette finition annonçait une relecture du tour 2 approuvée et demandait l'en-tête « v13 approuvée au tour 2 ». Le texte
+  reçu (annexe finale) dit « Verdict : refusée » : l'en-tête suit le texte reçu.
+
+**Ce qui reste ouvert après la finition 2** : aucune question au propriétaire. Restent :
+- le transfert du point 52, avant CF1a, et celui du point 19, avant CF-V (partie code), par la coordination ;
+- les cas marqués « non » dans la table du §3.2, à prouver dans la tranche ;
+- la limite de l'envoi d'une source en CF1a, gardé à partir de CF1b ;
+- le reste comme au §8.9.
 
 ## Annexe — dernière relecture d'architecte (v12, 2026-10-19), texte reçu
 Verdict : approuvée.
@@ -5192,3 +5654,955 @@ Synthèse du relecteur : Relecture hostile de la fiche connecteurs-familles v12,
 - Pas d'essai négatif de CF-E1b sur une connexion d'un autre projet que le poste garde.
 - Couplage d'essais avec T1c (réalignement) non écrit.
 - Règle d'origine : le profil joint par l'administrateur n'est qu'une attestation par l'auteur, à écrire comme limite.
+
+## Annexe — Relecture d'architecte de la v13, tour 1, texte reçu
+
+*Texte reçu tel quel (relecture du 2026-10-20 ; les numéros de ligne de la fiche qu'il cite sont ceux de la v13 avant la finition 1).
+Réponses au §8.10. Finition 2 : le texte est placé dans un bloc délimité, pour que ses titres n'entrent pas dans le plan de la fiche
+(observation de la relecture du tour 2) ; il est inchangé.*
+
+~~~~text
+Verdict : approuvée
+
+Relecture hostile d'architecte de la fiche `docs/conception/propositions-2026-10-17/connecteurs-familles.md` révisée en v13 (session CF,
+UC-39), le 2026-10-20. Le code et les documents sont relus à la tête `bedbb95e`, par `git show` et dans une copie exportée par
+`git archive bedbb95e` sous `…/scratchpad/v13/sonde-r1`. Cette copie est retirée après usage. Je n'ai modifié aucun fichier du dépôt
+(`git status` : seule la fiche, modifiée par le réviseur ; aucun commit, aucun arbre de travail).
+
+[V] La branche locale est à `5500afbd` depuis le début de cette relecture. Elle a été avancée en avance rapide, hors de cette session et
+avant elle, comme le dit l'en-tête de la fiche. Les cinq commits de `bedbb95e..5500afbd` sont documentaires.
+
+Aucun défaut bloquant ni majeur. Six défauts mineurs, classés du plus utile au moins utile à corriger. Aucun n'empêche CF1a ni la partie
+code de CF-V d'être prêtes au sens du critère du §3.5. Le défaut 1 retire seulement à CF-V une contradiction sur le responsable d'un
+choix ; les défauts 2 à 4 portent sur des essais proposés [P], à corriger avant la construction ; les défauts 5 et 6 portent sur la
+précision du texte.
+
+---
+
+## Défauts
+
+### 1. Mineur — CF-V (partie code) : le choix du libellé est dit « de la session CF » au §3.5, mais reste ouvert et attribué à M ailleurs
+
+**Constat.** [V] La ligne 2 du tableau des tranches prêtes (§3.5) dit : « point 19 (forme du libellé) : choix de la session CF ». Deux
+autres passages de la fiche n'ont pas été mis à jour en v13 et disent le contraire :
+- le §2.23 dit : « Choix de M (`TECH.etats-integration`) au moment A [O]. » ;
+- le §5, point 19, dit : « attribut `verification` sans nouvel état (recommandé) ou autre solution ; choix de M
+  (`TECH.etats-integration`). ».
+
+Ces deux textes sont identiques à ceux de la v12, d'après `git show HEAD:` de la fiche. Au registre, à `bedbb95e`, la fonction
+`TECH.etats-integration` est tenue par M, l. 221. Sa définition : « États d'une intégration externe : « conçu » …, « testé sur serveur
+simulé », « vérifié sur un compte réel » (après recette avec le propriétaire) ». Elle est « reprise en lecture seule » par les autres
+intégrations. La fiche la cite encore à « `REGISTRE…:211` » (§1.2, §2.14).
+
+Le libellé qualifié que construit CF-V (« vérifié (serveur simulé, application assemblée, recette Windows du …) ») ajoute un état
+affiché pour les connecteurs. Le transfert demandé au point 52 ne nomme que « les lignes `UC39.*` et la zone de M sur les
+connecteurs », pas `TECH.etats-integration`. Pour les points 38 et 46, la v13 a écrit qu'ils revenaient à la session CF et les a
+fermés. Pour le point 19, elle ne l'a pas fait. C'est la même forme de contradiction que le mineur 1 de la relecture v12 (une marque
+[O] d'un côté, un choix retenu de l'autre).
+
+**Correction attendue.** Choisir l'une des deux voies et l'écrire partout (§2.23, §5 point 19, §3.5, §8.9) :
+- (a) fermer le [O] en faveur de la session CF. Justification possible [P] : le libellé est calculé dans `catalog.ts`
+  (`connectorStatusLabel`, zone UC39) et `PROVIDER_STATUSES` reste inchangé. Il faut alors ajouter au préalable de coordination de
+  CF-V (point 52) la mise à jour de la ligne `TECH.etats-integration`, qui doit mentionner le libellé qualifié des connecteurs
+  (D-CF-1) ;
+- (b) garder le choix à M, et l'inscrire comme préalable dans la ligne de CF-V.
+
+### 2. Mineur — CF1a, essai R-7 : le cas « `PATCH` coupé, un seul `PATCH` reçu » ne peut pas échouer avec son défaut nommé
+
+**Constat.** Le §3.2 (R-7) et le §2.6 proposent [P] l'essai suivant : « `PATCH` vers un serveur qui lit le corps puis ferme →
+`{ kind: 'reset', sent: 'maybe' }` et **un seul** `PATCH` reçu ». Il doit devenir rouge avec le défaut « reprise d'une écriture
+coupée » (deux `PATCH`).
+
+[V, code] À la tête, la reprise n'a lieu que si `mayReuseConnection(origin, now)` est vrai (`remote.ts:120`, condition de la l. 147).
+Cela suppose qu'un échange avec la même origine a abouti dans le processus, il y a moins de dix minutes (`lastExchange`, l. 110 et
+l. 138).
+
+[V, sonde r1] J'ai injecté le défaut « `PUT` ajouté à `RETRYABLE_METHODS` » et joué un serveur qui lit le corps puis coupe :
+- premier échange avec l'origine : **1** `PUT` reçu (l'essai resterait vert malgré le défaut) ;
+- après un `remoteGet` abouti vers la même origine : **2** `PUT` reçus (rouge) ;
+- sans le défaut : 1 `PUT` dans les deux cas.
+
+Écrit tel quel, sur un serveur neuf, l'essai ne détecte donc pas le défaut qu'il nomme. L'essai reste formellement « rouge à la tête »,
+mais seulement parce qu'`exchangeTyped` n'existe pas encore. Or il garde la règle dont dépendra CF-W (« jamais de reprise d'une
+écriture »).
+
+**Correction attendue.** Écrire la précondition dans R-7 et au §2.6 : un `GET` abouti vers la même origine juste avant le `PATCH`,
+dans le même essai, et une assertion qui prouve que la connexion pouvait être reprise. Le cas du `GET` coupé, qui dit déjà « sur
+connexion réutilisée », suit la même règle.
+
+### 3. Mineur — CF1a, essai R-11 (écran) : impossible à écrire tel quel avec l'outillage d'essai du dépôt
+
+**Constat.** [V] Les essais tournent dans `environment: 'node'` (`tests/helpers/config-essais.mts:54`). Aucune bibliothèque de
+document simulé n'est installée : `jsdom`, `happy-dom` et `@testing-library` sont absents de `package.json` et de `node_modules`. Les
+essais `tests/unit-web/` existants ne font qu'un rendu statique (`renderToStaticMarkup`, par exemple
+`connectors-equipe-bandeau.test.ts:7` et `:21`). Or :
+- `ConnectionForm.tsx` charge ses données par `useQuery`, c'est-à-dire par un effet (`src/renderer/api/hooks.ts:17-35`). Un rendu
+  statique ne lit donc aucun catalogue ;
+- la requête envoyée est construite dans le gestionnaire d'envoi lui-même (`ConnectionForm.tsx:170-189`).
+
+R-11 demande trois choses que ce rendu ne permet pas :
+- « envoi de `remote.kind: 'rest'`, `source`, `direction: 'incoming'`, maîtres « la source » » ;
+- le défaut « envoi sans `direction` → rouge » ;
+- le premier cas, « sans entrée de source activable, aucun choix », est vert à la tête, et aucun défaut ne lui est nommé.
+
+Un constructeur doit donc inventer une coupure testable, ou ajouter une dépendance. Une dépendance toucherait `package.json`,
+fichier commun absent de la liste et soumis à l'examen des licences. Dans les deux cas, il s'écarte de la fiche.
+
+**Correction attendue.** Nommer dans le §3.2 une fonction pure, exportée de `ConnectionForm.tsx` ou d'un fichier nouveau sous
+`src/renderer/features/connectors/sources/` (à ajouter à la liste des fichiers). Par exemple, une fonction qui rend les genres
+proposés pour un catalogue donné, et une qui construit la requête de création. R-11 les appelle directement, et rend
+`RestSourceForm` en statique avec un descripteur et un catalogue donnés (propriétés ou `vi.mock`). Il faut aussi nommer un défaut pour
+le premier cas, par exemple « choix affiché sans entrée activable ».
+
+### 4. Mineur — CF1a, essai R-9 et §2.18 : motif mal prédit pour l'essai existant des l. 149-158
+
+**Constat.** Le §3.2 (R-9) dit que les attentes des l. 23-35, 70-74, 76-82 et 149-158 de `connectors-usage-guard.test.ts` « prennent le
+motif de la règle 5 ». Le §2.18 dit « le motif de la règle 5 ou 6 ».
+
+[V, lecture et sonde r1] À la l. 149, l'essai range une source puis appelle `update` avec `spreadsheet: PROJECT_MASTERED`, sans
+`direction`. La règle juge les valeurs après fusion (`service.ts:850-856`) ; la règle 2 refuse donc avant la règle 5. Dans la copie
+exportée, j'ai ouvert la règle 1 à `rest` et le sens à `incoming`, comme le fera CF1a. Résultat :
+- l'essai de la l. 149 reçoit « Une source « rest » est toujours entrante… », c'est-à-dire la règle 2, comme celui de la l. 84 ;
+- ceux des l. 23, 70 et 76 reçoivent « Ce connecteur n'est pas encore testé… » (règle 5), comme prévu.
+
+**Correction attendue.** Au §3.2 et au §2.18 : l. 23-35, 70-74 et 76-82 → règle 5 ; l. 84-88 **et 149-158** → règle 2.
+
+### 5. Mineur — numéros de ligne : la reprise du mineur 2 de la v12 est incomplète
+
+**Constat.** [V à `bedbb95e`] L'en-tête affirme que les numéros des §2.3 à §2.6, du §2.18, du §2.20 et du §3.2 (CF1a) sont relus à
+`bedbb95e`. Le §8.9, point 2, dit « Juste ; fait ». Il reste pourtant ceci :
+- **§2.20** (section annoncée relue) : `project`, `file`, `result` de `ConnectorFieldChange` sont cités à
+  « `contracts/api/connectors.ts:369-371` ». Ce sont les numéros de `4a291a08`. À `bedbb95e`, ils sont aux l. 407-409, comme le dit
+  le §1.12 lui-même. Les l. 369-371 tombent dans `ConnectorSummary` ;
+- **§3.3 (CF-V, tranche prête)** : « `ConnectorCatalogDescriptor`, l. 33-54 à `bedbb95e` ». L'interface est aux l. 34-54. De même,
+  le §1.12 et le §2.14 placent `alsoFamilies?` à la l. 38, au lieu de 39 ;
+- **§1.11** : la note v13 dit que les numéros de `spreadsheet.ts` « valent encore à `bedbb95e` ». Elle couvre « maître « la
+  source » l. 965-968 », or c'est l. 966-969, comme le dit le §8.9 ;
+- **§2.14**, que le compte rendu du réviseur dit relu à `bedbb95e`, garde plusieurs numéros anciens sans marque de tête :
+  - `:369-371` ;
+  - `ConnectorPolicyRun.analysis` à `:522-529` (à la tête, l. 577 ; les l. 522-529 sont `ConnectorSync`) ;
+  - `connectors/index.ts:33-37` (à la tête, l. 35-39) ;
+  - `REGISTRE…:194` et `:211` (à la tête, l. 194 est `UC38.origine-visible` et `TECH.etats-integration` est l. 221) ;
+- **§1.12** : la liste « Commits » donne 14 des 16 commits de `4a291a08..bedbb95e`. Elle omet `f0a70fff` (sd-T12, documentaire) et
+  ne cite `989041f2` que dans l'en-tête.
+
+**Correction attendue.** Corriger ces numéros, ou les marquer de la tête qu'ils citent. Compléter la liste des commits.
+
+### 6. Mineur — CF1a : deux mécanismes pour la source des descripteurs, et une fonction du noyau qui appellerait le service
+
+**Constat.** Deux mécanismes concurrents sont décrits [P] :
+- le **§2.4** donne `availableDescriptors(session): { descriptor, entryId, activatable, origin }[]`, et dit que « `ConnectorService`
+  reçoit en option une autre source (essais du moteur avec un descripteur d'essai…) » ;
+- le **§3.2** (points 7 et 8) donne `availableDescriptors()` sans paramètre et `UsageContext.descriptorOf?(id)`. R-1 emploie ce
+  second mécanisme.
+
+Le §3.2 ne dit pas non plus d'où la lecture (`snapshot` → `sourceOf(kind).read(ctx)`) tire le descripteur, ni ce que contient `ctx`.
+
+Par ailleurs, le §3.2 (point 1) place dans `src/core/connectors/descriptor.ts` une fonction `resourceUrl` dont l'« adresse finale [est]
+contrôlée par `allowedUrl` ». Or `allowedUrl` est dans `src/backend/modules/connectors/remote.ts`. [V] Le noyau ne peut pas importer
+le service : `scripts/check-boundaries.mjs`, `INTERNAL.core = ['core']`, contrôle qui fait partie de `npm run check`. Un constructeur
+qui suivrait la lettre du texte ferait échouer ce contrôle.
+
+**Correction attendue.**
+- Retenir un seul mécanisme, par exemple `UsageContext.descriptorOf`, lu à la fois par la règle d'usage et par la lecture, et une
+  seule signature d'`availableDescriptors`.
+- Nommer le contenu de `ctx` : configuration réseau, secret, descripteur, valeurs, budget restant.
+- Écrire que `resourceUrl` (noyau) construit et encode l'adresse seulement, et que le contrôle d'adresse est fait côté service, par
+  `send` ou `exchange` (`remote.ts:126-129`), ce qui est déjà le cas pour toute adresse différente de `remote.url`.
+
+---
+
+## Synthèse de ce que j'ai vérifié
+
+### États « intégrée » [V]
+
+`git merge-base --is-ancestor` confirme que les trois commits sont ancêtres de `bedbb95e` :
+- **CF0, `5b6cd1a6`** : 45 fichiers. Le message dit « 28 rouges sur 32 à la tête ; règle 5 et gestes permis prouvés par défauts
+  injectés ».
+- **CF-E1b, `43d0b2ad`** : 5 fichiers. Le message dit « suite complète 5 280 réussis, 4 échecs d'environnement ».
+- **CF-C, `da565878`** : `CONNECTEURS_PRIORITES.md`, 224 lignes. Le registre, l. 475-478, dit « approuvés au tour 4 … et intégrés »,
+  et `fcb702ee` ajoute la ligne de la coordination.
+
+La fiche corrige à juste titre la v12, qui disait CF-C « refusée au second tour ».
+- `c48c2955` écrit `CONTRACTS.md:425` et la phrase « tranches CF0 et CF-E1b intégrées » de `STATUS.md:86`.
+- Le registre, l. 498, consigne les finitions.
+- Entre `4a291a08` et `bedbb95e`, seuls `5b6cd1a6`, `43d0b2ad` et `989041f2` touchent `src/` ou `tests/` (49 fichiers).
+
+### Numéros de ligne à `bedbb95e` [V]
+
+J'ai relu un par un, par `sed -n`, les numéros des sections à construire :
+- **`connectors/service.ts`** (1 751 lignes) : environ 60 numéros, tous exacts. Par exemple : `INCOMING_MANUAL` l. 294 ; gardes
+  l. 468, 564, 707, 1012 et 1321 ; `assertUsable` l. 363-367 ; `testRemote` l. 446-460 ; `validate` l. 672-716 ; `create` et
+  `update` ; `analyseFull` l. 994-1243 ; `applyRemote` l. 1270-1318 ; `applyCore` l. 1320-1327 ; `refusals` l. 1068 et 1557.
+- **`usable.ts`** (99 lignes, règles 1 à 5) : exacts.
+- **`remote.ts`** (249 lignes ; l. 35-48, 50-58, 71-85, 82, 87-123, 106, 125-151, 128, 142, 147, 148, 154-163, 169, 181, 224) :
+  exacts.
+- **`spreadsheet.ts`** (1 385 lignes ; l. 112, 123, 292, 294, 298, 308, 531, 539-540, 945-973, 947-954, 989, 1045-1046,
+  1107-1139) : exacts.
+- **Contrat** (683 lignes ; l. 40, 88, 94, 110, 121, 133, 144-147, 155, 172-179, 401, 407-409, 431, 433, 477-491, 488, 564, 577) :
+  exacts.
+- **CF-E1b** : `access.ts` (l. 30-63), `index.ts` (l. 13, 26, 35-39, 45, 58-59), `connectors-acces-realignement.test.ts` (457
+  lignes, l. 155 à 404) : exacts.
+- **Écrans et témoins** : `ConnectionForm.tsx` (l. 61, 64, 184, 259, 263), `ConnectorsPage.tsx` (l. 163, 218),
+  `ProvidersPage.tsx` (l. 315, 330), témoins « conçu » (`connectors-webdav.test.ts:94-102`, `connectors-caldav.test.ts:70-76`,
+  `providers.spec.ts:55-57`), `migrations.ts:166-178`, `migrations-frozen.test.ts:237`, `connectors-usage-guard-commun.ts`
+  (l. 71, 123, 136), `connectors-usage-guard-catalogue.test.ts:17` : exacts.
+- **Exceptions** : celles du défaut 5.
+
+### Reprise des six mineurs de la v12
+
+- **1. Barrière marquée d'une seule façon** : repris. Le §2.19 est marqué [V] et le point 4 du §5 est fermé. Les points 9, 39 et 49
+  sont fermés, preuves au registre (`583f3d9c`, `12395101`, l. 498).
+- **2. Numéros de ligne** : repris en partie. Les numéros du §2.18 et ceux de `spreadsheet.ts` au §2.20 sont justes. Il reste le
+  défaut 5.
+- **3. Un seul `GET`** : repris. Le §2.2 est corrigé. [V, sonde r1, avec le défaut « règle ouverte sans moteur »] l'analyse fait un
+  `GET`, le test un `PROPFIND`, et la création est refusée par le format du fichier d'échange. À la tête : refus et 0 requête.
+- **4. Essai négatif de CF-E1b** : livré (l. 362). [V, sonde r1] Il est vert à la tête, et rouge avec un crochet qui lit l'`id` de
+  `getSync` comme un identifiant de connexion. Il échoue sur le témoin `getSync` d'Alpha, refusé « sur l'espace ».
+- **5. Couplage avec T1c** : repris au §2.11, au §3.4 et au registre (l. 493-496). Le critère « Terminé » de T1c le dit aussi
+  (`sync-documents.md:2321-2322`).
+- **6. Attestation de l'auteur du profil** : reprise comme limite au §2.17 (l. 1981) et dans le risque du §6 (l. 3767). Le §4 est
+  nuancé (l. 3543).
+
+### Demande O-10 [V]
+
+`assistants-projet-admin.md` à `bedbb95e`, AC-14 (l. 247-249) et O-10 (l. 1247-1248), demande trois choses : une tâche et un genre
+dans `ask.ts` et `consent.ts`, le stockage de T6, et l'intégration après T0, T3, T4 et T6 sans second stockage. Elles sont écrites :
+- au §3.1 (dépendances, « Ne s'intègre pas sans ») ;
+- au §3.3 (CF-IA : `provider_answers`, aucune table nouvelle) ;
+- au §2.22, au §2.24, au §2.14, au §3.4 et au §5, point 24.
+
+[V] `ap-T0` est lancée, non intégrée : `ask.ts`, `consent.ts` et `ask-service.ts` sont absents de `bedbb95e`, de `5500afbd` et des
+120 branches distantes (`git cat-file -e`).
+
+### Tranches prêtes contre le critère
+
+**Questions ouvertes.**
+- Aucune question au propriétaire ne touche CF1a ni CF-V.
+- Les points techniques 38 et 46 sont attribués à la session CF.
+- CF-V garde la contradiction du défaut 1.
+
+**Disjonction [V].**
+- Le registre à `bedbb95e` donne les lignes SD, UC08 et AP (l. 88-90) et les vagues (l. 460-556) : `sd-T2c`, `sd-T3a`, `uc08-E2`,
+  `uc08-ACC-1a`, `ap-T0`, `uc08-T8b`, `uc08-RO-1`. Aucun de leurs fichiers ne figure dans la liste des tranches prêtes.
+- À `5500afbd`, les zones UC08, AP et SEC (l. 90-92) n'en contiennent aucun non plus.
+- `ap-T0` touche `access/catalog.ts` et `migrations-frozen.test.ts`, que ni CF1a ni CF-V ne touchent.
+- Les fiches `uc08-visibilite`, `sync-documents`, `assistants-projet-admin` et `SEC-fuites-modules`, à `5500afbd`, ne citent aucun
+  fichier de CF1a ni de CF-V comme fichier d'une de leurs tranches.
+
+**P-8 [V].**
+- `git fetch --all --prune` a fait apparaître une branche nouvelle, `origin/claude/chantier-sec-fuites-modules` : un commit,
+  `docs/chantiers/SEC-fuites-modules.md` seulement.
+- 14 branches distantes ont des commits absents de `5500afbd`. Aucune ne touche `src/`, ni un fichier de la liste des tranches
+  prêtes (`git diff --name-only <base> <branche>`).
+- `git worktree list` : l'arbre principal seul. Deux branches locales seulement.
+
+**Contrôle des chevauchements [V].**
+- `node scripts/controle/check-overlaps.mjs --statique` sur la fiche v13 : code 0, « aucun chevauchement trouvé ».
+- `--chantier CF --base HEAD` : code 2, « vérification incomplète », comme l'annonce la fiche. Le point 52, transfert de la zone de M
+  à faire par la coordination, est un préalable bien écrit.
+
+**Intégrable seule.**
+- CF1a ne touche aucun fichier partagé de la ligne CF (l. 87), aucun contrat ni aucune migration, et n'a aucune entrée activable.
+  Une version CF0 refuse toute source `rest` par la règle 1.
+- CF-V ne touche que `catalog.ts` ; `ConnectorCatalogEntry` hérite de l'attribut, d'où la ligne de journal demandée à la
+  coordination.
+- [V] À la tête, les 10 fichiers d'essai de CF0 et de CF-E1b donnent 54 essais verts (sonde r1).
+
+**Essais capables d'échouer.**
+- R-1 et R-2 le sont [V, sonde r1].
+- R-3 à R-6, R-8 et R-10 nomment un défaut plausible [P].
+- R-7 (`PATCH`) ne l'est pas sans précondition (défaut 2, prouvé par sonde).
+- R-11 n'est pas constructible tel quel (défaut 3).
+- La prédiction de R-9 sur les l. 149-158 est fausse (défaut 4).
+- Les essais de CF-V sont rouges à la tête et ont trois défauts nommés.
+
+### Détail de CF1a pour un constructeur
+
+Il est suffisant pour l'essentiel :
+- 12 groupes de fichiers et de fonctions, avec leurs numéros de ligne exacts ;
+- l'ordre des fichiers ;
+- le critère « Terminé » ; les commandes `npm run check`, `npm run verify` et `npm run test:e2e` existent bien dans `package.json` ;
+- la liste des essais existants rejoués.
+
+Les manques sont ceux des défauts 3 et 6.
+
+### « Livraisons à intégrer »
+
+La section est présente, après le §7. Elle est vide, avec un gabarit complet : commit, fichiers, ligne du journal au format
+`CONTRACTS.md` §8 « Date | Contrat | Changement | Compatibilité » (vérifié l. 166), ligne de `STATUS.md`, commandes et résultats.
+
+### Décisions mot pour mot [V, script]
+
+Pour chaque ligne des tableaux de `docs/DECISIONS.md` à `bedbb95e` (l. 91-186) dont le code est cité par la fiche, un script a
+cherché le texte exact dans la fiche (espaces normalisés). Sont présents à l'identique :
+- D-CF-1 à D-CF-12 (dont « D-CF-2, D-CF-3 ») ;
+- Q-CF-A à Q-CF-E ;
+- Q-PART, D-SD-7, D-SD-9, D-SD-11, D-UC08-2, D3, D4, D6, D7 et D8.
+
+D-UC08-3 n'est pas cité entre guillemets mais résumé, sans prétention de citation. D9 est cité en partie, et l'extrait est exact.
+
+La section « Connecteurs (session CF…) » (l. 192-195) est vide, comme le dit la fiche. À `5500afbd`, seule une section SEC a été
+ajoutée.
+
+### Estimations du §7 [V, recalcul]
+
+- Minimum des six familles : 10,3 à 15,4, dont 3,2 à 4,7 faites.
+- Minimum de sortie : 31,6 à 49,1, dont 3,4 à 5,1 faites ; reste 28,2 à 44,0.
+- Ensemble recommandé : 33,3 à 52,3.
+- Socle : 10,9 à 17,2.
+
+Tous ces totaux sont exacts.
+
+### Annexes reçues
+
+Les annexes M, N, O, P et la dernière annexe v12 sont identiques à celles de `HEAD` : leurs textes reçus ne sont pas retouchés.
+
+### Sondes [V]
+
+Toutes ont été faites dans `…/scratchpad/v13/sonde-r1` (`git archive bedbb95e`, dépendances liées depuis `sonde-tete`). Chaque
+défaut injecté a été rétabli, et la copie a été retirée ensuite :
+1. règle 1 ouverte à `rest` avec le sens `incoming` → motifs de `connectors-usage-guard.test.ts` (défaut 4) ;
+2. crochet de CF-E1b qui lit l'`id` de `getSync` comme un identifiant de connexion → rouge ;
+3. sonde CF1a du réviseur rejouée, à la tête puis avec le défaut ;
+4. `PUT` ajouté à `RETRYABLE_METHODS` → reprise visible seulement après un échange abouti (défaut 2) ;
+5. 54 essais de CF0 et de CF-E1b rejoués à la tête.
+
+### Points que je n'ai pas vérifiés [O]
+
+- Je n'ai joué ni `npm run check` complet ni l'e2e.
+- Je n'ai pas relu les numéros de ligne des sections historiques, des annexes et des tranches lointaines : la fiche les déclare
+  relus au moment A de leur tranche.
+- Je n'ai relu aucun fait externe de la note CF-C (O-1).
+~~~~
+
+## Annexe — Relecture d'architecte de la v13, tour 2, texte reçu
+
+*Texte reçu tel quel, dans un bloc délimité (relecture du 2026-10-20, sur la finition 1 ; les numéros de ligne de la fiche qu'il cite
+sont ceux de la finition 1). Réponses au §8.11.*
+
+~~~~text
+Verdict : refusée
+
+Relecture hostile d'architecte de la **finition 1** de la fiche `docs/conception/propositions-2026-10-17/connecteurs-familles.md`
+(v13, session CF, UC-39), le 2026-10-20. J'ai relu le diff de l'arbre de travail contre `HEAD`
+(`git diff HEAD -- <fiche>` : 727 lignes ajoutées, 172 retirées), le compte rendu `finition-1.md` et les défauts d'origine
+`relecture-1.md`.
+
+Sondes : copie exportée par `git archive bedbb95e` sous
+`/tmp/claude-0/-home-user-project-os-desktop/4585eaf7-dfb0-5f84-97a6-a485cb19bd67/scratchpad/v13/sonde-rf1`. Les dépendances y sont
+liées depuis `sonde-tete`. La copie est **retirée** après usage. Ses sources (essais, prototype, différence complète) sont gardées sous
+`/tmp/claude-0/-home-user-project-os-desktop/4585eaf7-dfb0-5f84-97a6-a485cb19bd67/scratchpad/v13/sources-rf1/`.
+
+[V] La branche est à `1521ac6d`. `git diff --stat bedbb95e HEAD -- src tests scripts package.json` est vide : le code relu est celui de
+`bedbb95e`. Je n'ai modifié aucun fichier du dépôt. `git status` ne montre que la fiche, modifiée par le réviseur. Aucun commit.
+
+**Motif du refus.** Le défaut injecté nommé pour l'essai **R-5** de CF1a ne peut pas le faire échouer [V, sonde rf1]. La consigne de
+cette relecture exclut l'approbation dans ce cas.
+
+Pour le reste : aucun défaut bloquant ni majeur. Les six défauts de la relecture v13, tour 1, sont traités, au texte et au code ; les
+sondes de R-7, R-9 et R-11 confirment le traitement. Cinq défauts mineurs restent, le premier étant le motif du refus. Ils sont classés
+du plus utile au moins utile à corriger.
+
+---
+
+## Défauts
+
+### 1. Mineur (motif du refus) : R-5, le défaut « `maxBytes` par échange au lieu du budget restant » ne rend pas rouge le cas « 50 pages de 1 Mio »
+
+**Constat.**
+- Le §3.2, R-5, dit : « 50 pages de 1 Mio → refus à 10 Mio avec motif, hausse du tas bornée (meilleure de trois mesures) ». Le défaut
+  nommé est « `maxBytes` par échange au lieu du budget restant », et la colonne « Sonde » dit « non ».
+- Le §2.3 décrit le budget « sur le modèle de `caldav.ts:160-168` ». Ce modèle fait la somme après chaque lecture et refuse au-delà de
+  `CONNECTOR_MAX_BYTES` (`caldav.ts:165-166`, relu). Le même §2.3 dit aussi : « Chaque échange reçoit `maxBytes` = budget restant ».
+- Le §3.2, point 6, dit le budget « décompté page à page par le module ».
+
+Un constructeur qui suit la lettre écrit donc les deux bornes. Avec le défaut, la somme refuse encore la lecture, une page plus tard.
+
+[V, sonde rf1, `sonde-rf1-r5.test.ts`] J'ai écrit une boucle de pages minimale sur le modèle de CalDAV, avec le prototype
+d'`exchangeTyped`, contre un serveur `node:http` qui sert 50 pages de 1 Mio :
+
+| Variante | Refus | Pages acceptées | Requêtes reçues | Réponses servies en entier | Motif |
+|---|---|---|---|---|---|
+| Fiche (`maxBytes` = budget restant) | oui | 10 | 11 | 11 | « La source dépasse 10 Mo. » |
+| Avec le défaut nommé | oui | 11 | 11 | 11 | identique |
+
+Les deux variantes sont vertes sur les attentes du cas. La seule différence est une page de 1 Mio de plus, lue puis libérée. Or le
+§2.3 dit : « chaque page est convertie aussitôt […] le corps brut est libéré ». Cette page ne se voit donc pas sur la hausse du tas
+mesurée en meilleure de trois.
+
+Le défaut a pourtant un effet réel : une page peut aller jusqu'à 10 Mio au-delà du budget, soit près de 20 Mio lus au lieu de 10. Le
+cas, lui, ne le voit pas.
+
+C'est la même forme que le défaut 2 de la relecture du tour 1 sur R-7, que la finition 1 annonçait avoir réglée pour tous les essais.
+L'en-tête dit en effet : « Les essais de CF1a sont rendus capables d'échouer ».
+
+**Correction attendue.** Choisir l'une de ces voies, et l'écrire au §2.3 et au §3.2 (R-5) :
+- (a) **observer la borne passée à chaque échange.** `readRest` reçoit l'échange par son contexte (`SourceReadContext`), ou l'essai
+  remplace `exchange` par `vi.mock`. L'essai vérifie que l'appel `k` reçoit `CONNECTOR_MAX_BYTES` moins la somme des pages déjà lues.
+  Défaut nommé inchangé → rouge ;
+- (b) **un cas où une page dépasse le budget restant tout en restant sous 10 Mio**, avec un compte des octets lus rendu par le module
+  (par exemple 9 pages de 1 Mio puis une page de 5 Mio : la fiche refuse après 10 Mio lus au plus ; le défaut en lit 14) ;
+- (c) en plus du cas actuel, nommer pour lui le défaut qu'il détecte vraiment : « aucun budget total, seule la borne de 10 Mio par
+  échange ».
+
+### 2. Mineur : le critère « Terminé » de CF1a se satisfait d'un rouge à la tête, que tout fichier d'essai nouveau a sans rien prouver
+
+**Constat.** Le §3.2 (CF1a, « Terminé ») dit : « chaque ligne de la table ci-dessus rouge (à la tête ou avec son défaut, consigné dans
+la livraison) puis verte ». Le critère (4) du §3.5 dit de même : « rouge à la tête ou avec un défaut injecté nommé ».
+
+[V, sonde rf1] À la tête, les fichiers d'essai nouveaux échouent **au chargement**, parce que leurs modules n'existent pas :
+- R-1 à R-8 et R-10 : `connectors-rest.test.ts`, `connectors-paging.test.ts`, `connectors-rate-limit.test.ts`,
+  `connectors-descriptor.test.ts` ;
+- R-11 : `connectors-source-form.test.ts`, qui échoue sur « Cannot find module '../../src/core/connectors/descriptor' ».
+
+C'est vrai même pour R-1. Son fichier importe `sourceCreateRequest` (`source-choice.ts`, nouveau) : à la vraie tête, il échoue à
+l'import, pas par la règle 1. Le refus par la règle 1, sans aucune requête, n'a été vu qu'avec le prototype de `source-choice.ts`
+présent (sonde f1 et sonde rf1).
+
+Un constructeur peut donc remplir le critère sans jouer un seul défaut nommé. C'est ainsi que le trou du défaut 1 passerait inaperçu.
+Ce critère existait déjà en v13 (« R-1 à R-11 rouges (à la tête ou avec leur défaut…) ») ; la finition 1 ne l'a pas resserré.
+
+**Correction attendue.** Écrire : « chaque ligne **rouge avec son défaut nommé** (défaut et sortie consignés dans la livraison), puis
+verte ». Un rouge « à la tête » ne compte que pour un comportement qui existe à la tête, c'est-à-dire :
+- R-9 a ;
+- R-1 et R-2, avec les modules nouveaux présents et le service de la tête (refus par la règle 1, aucune requête).
+
+### 3. Mineur : le branchement des écrans de CF1a n'a aucun essai capable d'échouer
+
+**Constat.** Les défauts nommés de R-11 portent sur les fonctions pures et la vue sans effet. Je les ai tous rendus rouges (sonde
+rf1). Trois choses écrites au §3.2, point 11, ne sont gardées par aucun essai :
+- **la condition d'affichage.** Le choix « Depuis un outil » n'est rendu que si `offeredSourceKinds(catalogue)` n'est pas vide. Un
+  `ConnectionForm.tsx` qui l'affiche sans condition, ou qui lit `SOURCE_REMOTE_KINDS` directement, ne fait échouer aucun essai ;
+- **l'envoi.** Le gestionnaire d'envoi d'une source « envoie `sourceCreateRequest(…)` et rien d'autre ». Un gestionnaire qui construit
+  la requête à la main, sans `direction`, ne fait rien échouer (R-1 appelle la fonction pure, pas le composant) ;
+- **le filtre de `RestSourceForm` par le catalogue.** Le second volet de R-11 d (« `RestSourceForm` avec le catalogue de la version :
+  rendu vide ») reste vide quoi que fasse le composant, puisque `PROVIDED_DESCRIPTORS` est vide en CF1a.
+
+Le §3.2 écarte un e2e au motif qu'il « ne peut pas montrer le choix ». C'est vrai pour montrer le choix, pas pour vérifier son
+absence, qui est la promesse visible de CF1a (« aucun changement visible »). Or `tests/e2e/connectors.spec.ts` ouvre déjà le formulaire
+« Nouvelle connexion » (l. 81, 158, 263 et 332 à `bedbb95e`).
+
+**Correction attendue.**
+- Ajouter à CF1a une attente e2e : dans l'application assemblée, le formulaire ne montre aucun choix « Depuis un outil ». Défaut nommé :
+  « choix rendu sans condition » → rouge. Il faut alors un fichier e2e nouveau, ou `connectors.spec.ts` ajouté à la liste des fichiers.
+- Dans R-11 d, remplacer `PROVIDED_DESCRIPTORS` par `vi.mock` (`[ESSAI]`) et rendre `RestSourceForm` avec le catalogue de la version :
+  rendu vide attendu. Défaut nommé : « descripteurs fournis rendus sans lire le catalogue ».
+- Pour l'envoi, soit sortir le choix de la requête dans une fonction pure appelée par le gestionnaire, soit écrire la limite [O].
+
+### 4. Mineur : `connectors-usage-guard-commun.ts` est attribué à CF1a sans que la fiche dise ce qui y change
+
+**Constat.** Le fichier figure :
+- dans la ligne CF1a du §3.5 ;
+- dans la liste « Fichiers des tranches prêtes » ;
+- au §3.4 (« CF0 → CF1a → CF-W ») ;
+- dans l'« Ordre de fichier » du §3.2.
+
+Aucun des points 1 à 12 du §3.2 ne dit ce qu'il reçoit. [V] R-1 n'emploie que `useGuardEnvironment({ usage })`, qui existe déjà
+(l. 71) et ne démarre qu'un serveur WebDAV (l. 74-76). Le paramètre `usage` reprend `UsageContext`, où `descriptorOf` devient
+facultatif (point 8) : rien n'y oblige à un changement.
+
+Un constructeur doit deviner : faut-il démarrer le serveur REST simulé, ajouter `descriptorOf` à une aide, ou ne rien toucher ? De
+plus, attribuer un fichier commun sans changement écrit élargit la zone à tort (procédure de chevauchement).
+
+**Correction attendue.** Écrire le changement au point 12 (par exemple « démarre aussi `rest-server.ts` sur demande »), ou retirer le
+fichier des listes.
+
+### 5. Mineur [P] : l'adresse d'une source reste confinée « sous le chemin de base » par un préfixe de texte, et une valeur `..` change la ressource lue
+
+**Constat.**
+- **(a) Valeur `..`.** `encodeURIComponent` ne touche ni `.` ni `..`. [V, `node`] Pour le gabarit `projects/{id}/issues` sous
+  `https://gitlab.example/api/v4/` :
+  - `..` donne `/api/v4/issues` ;
+  - `.` donne `/api/v4/projects/issues`.
+
+  L'adresse reste sous le chemin de base : le contrôle de l'échange la laisse passer, et la source lit une autre ressource que celle
+  décrite. Seul le motif du paramètre (règle 6) peut l'arrêter. La finition a relevé ce comportement (§8.10 : « `a/../b` […] reste
+  sous `/api/v4/` »), mais elle a changé la valeur de l'essai au lieu de la règle.
+- **(b) Base sans « / » final.** Le §3.2, point 5, prend pour racine d'une source `rest` « le chemin de base entier, comme pour
+  CalDAV (l. 82) ». CalDAV exige une adresse terminée par « / » (`caldavProblems`, `caldav.ts:83-91`). Rien ne l'exige pour une base
+  REST, et le prototype de `resourceUrl` ajoute « / » en silence.
+
+  [V, `node`] Avec la base `https://h.example/api/v4`, le chemin `/api/v4evil/x` passe le `startsWith` d'`allowedUrl`. L'origine est la
+  même : le secret ne quitte pas le serveur. Mais « sous le chemin de base » n'est plus garanti.
+
+**Correction attendue.**
+- `resourceUrl` refuse une valeur égale à `.` ou `..`, ou encode les points. Ajouter un cas à R-10, avec le défaut « valeur `..` non
+  refusée ».
+- `validate` exige pour une base REST une adresse terminée par « / », comme CalDAV, ou `allowedUrl` compare sur une limite de segment.
+  Ajouter un cas à R-4 b, avec le défaut « racine sans « / » final ».
+
+---
+
+## Synthèse de ce que j'ai vérifié
+
+### Reprise des six défauts de la relecture v13, tour 1
+
+1. **CF-V et le libellé « vérifié »** : repris [V].
+   - Le responsable est écrit d'une seule façon, M, aux endroits suivants : l'en-tête (l. 2, l. 18-19), le §0 (l. 208), le §2.14, le
+     §2.23, le §3.1 (l. 2775), le §3.3 (l. 3414-3418), le §3.5 (texte, table, vagues, « Pas prêtes »), la liste des fichiers, le §5
+     (points 19 et 52), « Livraisons à intégrer » (l. 4008) et le §8.9.
+   - Un `grep` ne trouve plus de « CF-V […] prête » hors de l'historique.
+   - Au registre de `bedbb95e`, `TECH.etats-integration` est bien à la l. 221.
+2. **R-7** : repris et prouvé [V, sonde rf1, `sonde-rf1-r7.test.ts`, serveur `node:http` qui lit le corps puis détruit la connexion].
+   - Avec le prototype d'`exchangeTyped`, les 8 cas sont verts.
+   - `PATCH`, `PUT`, `POST` ou `DELETE` ajouté à `RETRYABLE_METHODS` : seul le cas de cette méthode est rouge.
+   - « Reprise retirée » : les 4 cas R-7 b sont rouges, sur la précondition.
+   - « Reprise sans échange préalable » : R-7 a est rouge (deux `GET`).
+   - « `ECONNREFUSED` classé `maybe` » : R-7 c est rouge. La fiche disait ce défaut « non joué ».
+   - « Délai classé `sent: 'no'` » : R-7 e est rouge. La fiche disait « non ».
+   - « Contrôle d'adresse retiré » : R-7 d est rouge.
+3. **R-11** : repris et prouvé [V, sonde rf1].
+   - À la tête, le fichier est rouge : module absent.
+   - Avec les prototypes, les 4 cas sont verts.
+   - Chacun des cinq défauts nommés rend son cas rouge. Deux variantes du défaut de R-11 a, « `activatable` ignoré pour `rest`
+     seulement » et « ignoré pour les genres standard seulement », sont rouges aussi : le catalogue de la version a des entrées
+     `carddav` et `ldap` conçues.
+   - `tsc -p tsconfig.node.json` et `tsc -p tsconfig.web.json` rendent le code 0 ; `check-boundaries.mjs` rend « conformes ».
+   - Un `import type { SourceValues } from './registry'` dans `source-choice.ts` fait échouer `tsc -p tsconfig.node.json` (code 141).
+     La règle « jamais `registry.ts` » est donc juste. Le type se tire du contrat (`NonNullable<RemoteConfig['source']>`), comme le fait
+     `registry.ts:16`.
+4. **R-9** : repris et prouvé [V, sonde rf1].
+   - Les cinq attentes (l. 32, 73, 81, 87 et 155) sont réécrites avec les motifs exacts, ancrés.
+   - À la tête : 5 rouges et 12 verts.
+   - Avec la règle 1 ouverte à `rest` et `TREATED_SOURCE_DIRECTIONS = ['incoming']` : 17 verts sur 17. Les six fichiers
+     `connectors-usage-guard*` donnent 29 verts sur 29.
+   - [V, lecture] `create` et `update` jugent l'usage avant `validate` (`service.ts:762` et `:855`, avant `:770` et `:860`). Le futur
+     contrôle de `idColumn = SOURCE_ID_COLUMN` ne masquera donc pas ces motifs.
+5. **Numéros de ligne** : repris [V, `git show bedbb95e:`].
+   - Contrat : `ConnectorFieldChange` l. 401 (`project`, `file`, `result` l. 407-409) ; `ConnectorPolicyRun` l. 577-584
+     (`analysis` l. 582).
+   - Registre : `UC39.connecteurs` l. 198 ; `TECH.transport-http` l. 220 ; `TECH.etats-integration` l. 221 ; `UC38.extensions` l. 193 ;
+     l. 190, 253 et 255 ; CH-78 l. 650 ; CH-86 l. 658.
+   - `catalog.ts` : l. 34-54, `alsoFamilies?` l. 39, `descriptor?` l. 53.
+   - `connectors/index.ts:35-39` ; `types.ts:772` ; `spreadsheet.ts:966-969`.
+   - Règle 11 de `docs/chantiers/README.md` : l. 65-67, et l. 81-83 à `5500afbd`.
+   - Numéros nouveaux : `service.ts` 351-356, 355, 365, 390-396, 446-460, 453, 462, 468, 542-552, 561, 564, 672-716, 683, 689-696,
+     1029-1043, 1270-1318, 1325-1327 ; `remote.ts` 106, 110, 120-123, 126-129, 138, 147 ; `check-boundaries.mjs` l. 9-15 et 19 ;
+     `config-essais.mts:54` ; `hooks.ts:17-35` ; `ProvidersPage.tsx:130` ; `connectors-usage-guard-commun.ts:71`.
+   - Tous ces numéros sont exacts.
+6. **Un seul mécanisme, deux couches** : repris [V].
+   - La signature `availableDescriptors(session)` est la seule partout : §2.4 (l. 1259), §2.12 (l. 1896), §2.18 (l. 2085), §3.2
+     (l. 3017) et §3.3 (l. 3177).
+   - La phrase « reçoit en option une autre source » a disparu.
+   - `SourceReadContext` est nommé (§3.2, point 6).
+   - `resourceUrl` et `paging.ts` construisent l'adresse sans la contrôler ; le contrôle est fait par l'échange.
+   - [V, sonde rf1] Un `descriptor.ts` (noyau) qui importe `allowedUrl` fait échouer `check-boundaries.mjs` (code 1) ; sans cet import,
+     le code est 0.
+
+### Chaque essai de CF1a face à son défaut nommé
+
+- **Rouge avec son défaut, par sonde** [V, sonde rf1] :
+  - **R-1**, avec le défaut « règle d'usage ouverte sans moteur » : la requête de `sourceCreateRequest` est refusée par `validate`
+    (« La connexion est incomplète ou invalide. ») ;
+  - **R-7 a à e** ;
+  - **R-9 a** ;
+  - **R-11 a à d**.
+- **Déjà prouvés** [V] : R-2 (sonde v13, relecture du tour 1) ; R-4 b, côté échange (mon R-7 d).
+- **Rouge par lecture** [P, non prototypés] :
+  - R-3 : avec une empreinte des octets, l'ordre des pages et `updated_at` changent l'empreinte, d'où `CONFLICT`. La forme canonique,
+    triée et réduite aux colonnes reliées, ne change pas.
+  - R-4 a ; R-6 (`quotaRemaining` vaut `0` au lieu de `null`) ; R-8 ; R-9 b ; R-10.
+  - R-7 f : rouge par « analyse refusée ». L'attente « aucune ligne disparue » n'a de sens qu'après une première synchronisation : à
+    écrire dans le cas.
+- **Ne peut pas échouer avec son défaut nommé** : **R-5** (défaut 1).
+
+Observations, sans défaut compté :
+- **R-7 a.** `lastExchange` est commun au module, pour tout le fichier : chaque fichier tourne dans son processus, avec
+  `pool: 'forks'`. R-7 a demande donc une origine jamais jointe dans le fichier. Avec un serveur REST partagé (`beforeAll`, comme
+  `useGuardEnvironment` le fait pour WebDAV), le code juste serait rouge. À écrire : « serveur neuf ».
+- **R-9 b.** La parenthèse « (`GET` puis `PUT`) » vient du prototype de la v4. En CF1a, `applyRemote` n'appelle jamais `remotePut`.
+  L'essai reste rouge par « 0 requête ».
+- **R-10.** Nommer les deux formes de l'en-tête interdit (`Authorization` et `authorization`). Sinon, un contrôle sensible à la casse
+  sur une liste en minuscules passe le cas « en minuscules ».
+- **R-8.** Plusieurs sous-cas n'ont pas de défaut propre : ticket fermé, transition interdite, lien orphelin, secret masqué. Le défaut
+  2 les rendrait visibles.
+
+### Outillage [V]
+
+- Les essais tournent en `environment: 'node'` avec `--expose-gc` (`config-essais.mts`).
+- `react-dom/server` (`renderToStaticMarkup`) et `node:http` sont présents.
+- `useGuardEnvironment({ usage })` existe (l. 71).
+- La mesure du tas a des précédents (`backup-export-stream.test.ts`, `documents-sans-borne.test.ts`).
+- `scripts/build.mjs` et `scripts/run-e2e.mjs` existent.
+- Des essais importent déjà du code de `src/renderer` sous `tsconfig.node.json` (`team-setup-messages.test.ts:3`,
+  `providers-familles.test.ts:8`).
+- `rest-server.ts` et `rest-profiles/` sont à créer, après élargissement de la zone (point 52, préalable bien écrit).
+
+### Détail de CF1a pour un constructeur
+
+Le détail est suffisant pour l'essentiel :
+- **12 groupes de fichiers et de fonctions**, avec des signatures, et des numéros de ligne justes.
+- **Couches permises** (`check-boundaries.mjs` et `dependency-scopes.mjs`) :
+  - les fichiers du noyau n'importent que `src/core/**` et `zod`, sans `Buffer` ni `process` ;
+  - les fichiers du service restent dans le module, plus `workspace/session` en type ;
+  - `source-choice.ts` n'importe que `src/core/**` ;
+  - les prototypes passent le contrôle.
+- **Contexte par défaut.** `usage = usageContextFor(s)` en paramètre par défaut du constructeur passe `tsc`. `index.ts:18` construit
+  le service sans troisième argument et reçoit donc ce défaut.
+
+Les manques sont ceux des défauts 3 et 4.
+
+### Autres contrôles [V]
+
+- Avec les prototypes, 12 fichiers et 152 essais existants restent verts (`connectors-usage-guard*`, `connectors-webdav`,
+  `connectors-caldav`, `connectors.test.ts`, `tests/unit-web/connectors-*`), comme dans la sonde f1.
+- `node scripts/controle/check-overlaps.mjs --statique` sur la fiche finie (copie) : code 0, « aucun chevauchement trouvé ».
+- L'annexe finale contient `relecture-1.md` à l'identique : une occurrence, vérifiée par script. Elle garde ses titres de niveau 2
+  (« ## Défauts », « ## Synthèse… »), comme elle le déclare. Ces titres apparaissent donc dans le plan de la fiche comme des sections
+  de premier niveau. C'est une gêne de forme, sans défaut compté.
+- Les sources de la sonde f1 citées au §1.8, point 13, sont toutes présentes sous `…/scratchpad/v13/sources-f1/`.
+- Le §0 ne résume pas le §8.10 comme il résume le §8.9. C'est sans effet.
+
+### Sondes de cette relecture [V]
+
+Les sondes ont été faites dans `…/scratchpad/v13/sonde-rf1` : `git archive bedbb95e`, avec un dépôt git local à la copie pour rétablir
+chaque défaut. La copie est **retirée**. Sources gardées sous
+`/tmp/claude-0/-home-user-project-os-desktop/4585eaf7-dfb0-5f84-97a6-a485cb19bd67/scratchpad/v13/sources-rf1/` : `sonde-rf1.diff`,
+`sonde-rf1-r7.test.ts`, `sonde-rf1-r5.test.ts`, `sonde-rf1-r1.test.ts`, `connectors-source-form.test.ts` et `source-choice.ts`.
+
+1. **R-9** : les cinq attentes sont réécrites, puis la règle 1 est ouverte à `rest` et le sens `incoming` traité.
+2. **R-7** : prototype d'`exchangeTyped` et 8 cas, puis 9 défauts joués un à un.
+3. **R-11** : prototypes, 4 cas, puis 8 défauts joués un à un. Le contrôle de types tourne aussi avec un import de type de
+   `registry.ts`.
+4. **R-5** : boucle de pages sur le modèle de CalDAV, jouée avec et sans le défaut nommé.
+5. **R-1** : création par `sourceCreateRequest`, avec le défaut « règle ouverte sans moteur ».
+6. **Couches** : noyau qui importe le service ; `tsc` pour `node` et pour le web ; `check-boundaries.mjs` ; `check-overlaps.mjs
+   --statique`.
+7. **Essais existants** : les 12 fichiers rejoués.
+
+### Points que je n'ai pas vérifiés [O]
+
+- Je n'ai joué ni `npm run check` complet ni l'e2e.
+- Je n'ai prototypé ni R-3, ni R-4, ni R-6, ni R-8, ni R-9 b, ni R-10 au-delà de `resourceUrl`.
+- Je n'ai relu aucun fait externe : pages des outils, note CF-C, O-1.
+- Je n'ai pas relu les numéros de ligne des sections historiques, des annexes ni des tranches lointaines.
+~~~~
+
+## Annexe — Relecture d'architecte de la v13, tour 3 (finition 2, 2026-10-20), texte reçu
+
+Verdict : refusée
+
+Relecture hostile d'architecte de la **finition 2** de la fiche `docs/conception/propositions-2026-10-17/connecteurs-familles.md`
+(v13, session CF, UC-39), le 2026-10-20. J'ai relu :
+- le diff de l'arbre de travail contre `HEAD`, et en particulier la part de la finition 2 (différence entre
+  `…/scratchpad/v13/fiche-v13-avant-f2.md` et la fiche : 749 lignes de différence) ;
+- le compte rendu `finition-2.md` ;
+- les défauts d'origine `relecture-2.md`.
+
+Sondes : copie exportée par `git archive bedbb95e` sous
+`/tmp/claude-0/-home-user-project-os-desktop/4585eaf7-dfb0-5f84-97a6-a485cb19bd67/scratchpad/v13/sonde-rf2`, dépendances copiées de
+`sonde-tete`, binaire d'Electron 44.7.0 téléchargé de la publication GitHub (SHA-256 `3ae7d5bd…555a`, identique à
+`node_modules/electron/checksums.json`). Point de départ : `sources-f2/sonde-f2.diff` appliqué tel quel. La copie, le binaire et une
+seconde copie (contrôle des chevauchements) sont **retirés**. Sources et sorties gardées sous
+`/tmp/claude-0/-home-user-project-os-desktop/4585eaf7-dfb0-5f84-97a6-a485cb19bd67/scratchpad/v13/sources-rf2/` ; scripts sous
+`/tmp/claude-0/-home-user-project-os-desktop/4585eaf7-dfb0-5f84-97a6-a485cb19bd67/scratchpad/v13/scripts-rf2/`.
+
+[V] La branche est à `1521ac6d`. `git diff --quiet bedbb95e HEAD -- src tests scripts package.json` réussit : le code relu est celui de
+`bedbb95e`. Je n'ai modifié aucun fichier du dépôt. `git status` ne montre que la fiche, modifiée par le réviseur. Aucun commit.
+
+**Motifs du refus.**
+- Un défaut **majeur** de conception de CF1a : le quota restant publié dans l'analyse entre dans l'empreinte d'application. Toute
+  application d'une source dont le serveur décompte ses requêtes est refusée (`CONFLICT`) [V, sonde rf2, défaut 1].
+- **Trois essais de CF1a ne peuvent pas échouer avec leur défaut nommé** [V, sonde rf2] :
+  - R-5 a (défaut 2) ;
+  - le second cas de R-3 (défaut 3) ;
+  - le sous-cas « secret masqué » de R-8 (défaut 4).
+
+  Les trois défauts nommés sont nouveaux en finition 2. Chacun a la forme du défaut qui a fait refuser le tour 2 : une seconde garde,
+  déjà dans le code de la tête, rend le résultat attendu même quand le défaut est présent.
+
+Pour le reste, les cinq défauts du tour 2 sont traités, au texte et au code. Les sondes de R-7, R-9 a, R-11, R-12 (e2e), R-5 b, R-4 b et
+R-10 confirment chaque rouge annoncé. Deux mineurs s'ajoutent (défauts 5 et 6).
+
+---
+
+## Défauts
+
+### 1. Majeur : le quota restant publié dans l'analyse entre dans l'empreinte d'application ; une source qui décompte ses requêtes n'est jamais appliquée
+
+**Constat.**
+- Le §2.5 dit : « Quota restant affiché ou « inconnu » ».
+- Le §3.2, point 6 : `readRest` rend `SourceReading = { …, quotaRemaining }`.
+- Le §3.2, point 9 : `analyseFull` remplit `public.source`. Le contrat a déjà `ConnectorAnalysis.source?: ConnectorSourceReading`, dont
+  `quotaRemaining` (`src/core/contracts/api/connectors.ts`, `ConnectorSourceReading`).
+- [V, lecture] L'empreinte rendue à `connectors.apply` est `checksumOf({ shown, … })`. `shown` est **toute l'analyse publiée**, sauf
+  `fingerprint` et `connection` (`service.ts:1233-1241`).
+- `applyRemote` relit la source (`snapshot`, l. 1276), puis `applyCore` compare les empreintes (l. 1325-1327).
+
+Un serveur qui annonce un quota restant décroissant à chaque requête rend donc une autre valeur à la relecture. L'empreinte change, et
+l'application est refusée avec « Le fichier, les objets du projet ou la connexion ont changé depuis l'analyse ». Une nouvelle analyse
+n'y change rien : le cas se reproduit à chaque tentative.
+
+Le §2.3 traite le rang des lignes (« L'analyse publiée, qui entre dans l'empreinte d'application […] est donc stable quand l'ordre des
+pages change »), mais il oublie ce champ.
+
+[V, sonde rf2, `sonde-rf2-quota.test.ts`, `simulation-quota.diff`] Dans le service de la tête, sur le chemin WebDAV (même
+`analyseFull`, même `applyCore`), j'ai fait publier un `source` dont `quotaRemaining` baisse de 1 à chaque lecture. Je n'ai fait aucun
+changement de données entre l'analyse et l'application :
+
+| Variante | Résultat de l'application |
+|---|---|
+| Quota constant (témoin) | appliquée |
+| Quota décroissant | `CONFLICT` |
+
+Sorties : `quota-fixe.txt`, `quota-decroissant.txt`.
+
+Aucun essai de CF1a ne le verrait. R-1 et R-3 n'exigent pas de quota annoncé, et R-6 vérifie le quota rendu sans appliquer.
+
+[H, fait externe non relu ici] GitHub (`X-RateLimit-Remaining`) et GitLab (`RateLimit-Remaining`) annoncent un tel quota décroissant.
+Ce sont les outils de CF1b. La fiche elle-même prévoit de lire ces en-têtes (§2.5 ; §3.2, point 4).
+
+**Correction attendue.**
+- Écrire au §2.3 et au §3.2, point 9, que les champs variables de la lecture n'entrent pas dans l'empreinte : au moins
+  `source.quotaRemaining`, et toute attente signalée par `rateDecision`. Pour cela, soit `checksumOf` reçoit `shown` sans ces champs
+  (`service.ts:1233-1241`, fichier de CF1a), soit le quota est publié hors de l'analyse empreinte.
+- Ajouter à R-3 un cas : un serveur dont le quota restant baisse à chaque requête → analyse puis application acceptée. Défaut nommé :
+  « quota dans l'empreinte » → rouge (`CONFLICT`).
+
+### 2. Mineur (motif du refus) : R-5 a, le défaut « borne de 5 000 non appliquée » ne rend pas le cas rouge ; une seconde borne existe en aval
+
+**Constat.**
+- Le §3.2, R-5 a, dit : « plus de 5 000 enregistrements → refus avec motif, rien d'écrit ». Le défaut nommé est « borne de 5 000 non
+  appliquée → rouge (analyse acceptée) ».
+- [V, lecture] La table lue passe ensuite par `planSheetSync` (§3.2, points 9 et 10). Or `planSheetSync` refuse au-delà de
+  `CONNECTOR_MAX_ROWS`, quel que soit le mode (`spreadsheet.ts:326`, dans la branche « table présente »). Le problème vient alors dans
+  `public.problems`, les lignes sont vidées (`service.ts:1059-1060`), et l'application est refusée (`service.ts:1324`).
+- Le fait annoncé, « analyse acceptée », est donc faux.
+
+[V, sonde rf2, `sonde-rf2-bornes-aval.test.ts`, cas R-5 a, sortie `r5a-vu.txt`] Une table distante de 5 001 lignes, lue par le service
+de la tête, rend :
+- `problems` = « Le fichier contient 5 001 lignes : la limite est de 5 000. » (et « Le fichier réécrit compterait 5 001 lignes… ») ;
+- 0 ligne ;
+- `apply` refusé en `VALIDATION`.
+
+Avec le défaut nommé, la lecture ne refuse plus, mais ce contrôle d'aval rend toujours « refus avec motif, rien d'écrit ». Le cas reste
+vert. [P] La branche source n'est pas prototypée, mais elle emprunte ce même `planSheetSync` (point 9).
+
+**Correction attendue.**
+- Donner le motif propre de la lecture, par exemple « La source compte plus de 5 000 enregistrements : lecture arrêtée. Rien n'est lu
+  ni écrit. ».
+- Faire exiger par le cas ce motif exact, et l'arrêt de la lecture. Par exemple, 10 pages de 1 000 enregistrements : refus après la
+  page 6, 6 requêtes.
+- Écrire l'échec attendu avec le défaut : rouge, parce que le motif de `planSheetSync` remplace celui de la lecture et que 10
+  requêtes partent au lieu de 6.
+
+### 3. Mineur (motif du refus) : R-3, second cas, le défaut « forme canonique réduite à l'identifiant » laisse le cas vert
+
+**Constat.**
+- Le §3.2, R-3, dit : « colonne reliée changée → `CONFLICT` ». La finition 2 ajoute le défaut « forme canonique réduite à
+  l'identifiant → rouge sur le second (application acceptée) ».
+- [V, lecture] L'empreinte d'application couvre aussi les lignes publiées (`rows`, `changes`, `counts`, `nothingToDo` :
+  `service.ts:1233-1241`). Une colonne reliée changée entre l'analyse et l'application change ces lignes à la relecture. Le
+  `CONFLICT` vient donc aussi de là, quelle que soit l'empreinte du fichier.
+
+[V, sonde rf2, `sonde-rf2-r3.test.ts`, `simulation-r3-forme-reduite.diff`] J'ai joué ce cas dans le service de la tête (chemin WebDAV,
+maîtres « la source »), après une première synchronisation. J'ai simulé le défaut en rendant constants `fileSha`, `file.sha256` et
+`changedOutside` pour une connexion réseau : c'est ce que rendrait une forme réduite aux identifiants, qui ne changent pas. Puis j'ai
+changé le titre sur le serveur entre l'analyse et l'application.
+
+| Variante | Résultat de l'application |
+|---|---|
+| Témoin | `CONFLICT` |
+| Défaut simulé | `CONFLICT` |
+
+Le cas reste vert avec le défaut. Sorties : `r3-temoin.txt`, `r3-forme-reduite-identifiant.txt`.
+
+**Correction attendue.**
+- Prouver la sensibilité de la forme canonique là où rien d'autre ne la masque : un essai unitaire de la fonction qui la calcule.
+  Colonne reliée changée → empreinte différente ; ordre des pages, ou colonne non reliée changée → empreinte égale. Le défaut nommé
+  y est rouge.
+- Pour le cas de service, nommer un défaut qu'il voit : par exemple « lecture de l'analyse réutilisée à l'application, sans
+  relecture » → rouge (application acceptée avec des données périmées).
+
+### 4. Mineur (motif du refus) : R-8, sous-cas « secret masqué », le défaut nommé est masqué par le service ; la garde de `run` n'est pas observable telle qu'écrite
+
+**Constat.**
+- Le défaut nommé est « en-tête `authorization` repris dans le motif d'un 401 → rouge (jeton lisible) ».
+- [V, lecture] Le service passe déjà toute erreur de lecture et de test par `scrubSecrets` : `snapshot`, l. 550 ; `testRemote`,
+  l. 453 et 457 ; cause de la trace, l. 1679.
+
+[V, sonde rf2, `sonde-rf2-bornes-aval.test.ts`, cas R-8, sortie `r8-vu.txt`] J'ai injecté dans `send` un motif de 401 qui reprend
+l'en-tête. Connexion `bearer`, jeton `jeton-essai-4242`. L'analyse et le test de connexion rendent tous deux « Accès refusé (401) ;
+en-tête envoyé : authorization: Bearer •••• ».
+
+Le jeton n'est pas lisible : un cas qui exige « secret absent des messages » reste vert avec le défaut.
+
+**Le même sous-cas de R-8 a une seconde faiblesse** [P, lecture] : « garde `SOURCE_MANUAL` absente → rouge (`run` applique) ».
+- Sans politique rangée, `run` ne s'applique jamais : `policyVerdict` rend « Aucune politique d'application » (`policy.ts:74`).
+- Or `setPolicy` refuse la politique pour une source.
+
+Si l'on retire la seule garde de `run`, le cas ne voit donc « `run` refusé » rouge que s'il exige le motif `SOURCE_MANUAL` dans
+`reasons`.
+
+**Correction attendue.**
+- Pour le secret, observer le motif avant le masquage du service : appeler `readRest` et `probeRest` sur un serveur qui répond 401, et
+  exiger que le message ne contienne ni le jeton, ni `Bearer`, ni `authorization`. On peut aussi exiger l'absence de `Bearer` et
+  d'`authorization` dans les messages du service.
+- Pour `run`, exiger `reasons` = [`SOURCE_MANUAL`], et ranger une politique directement en base (`storeForm`) pour voir la garde de
+  `run` seule.
+- Corriger l'échec annoncé : ce n'est pas « `run` applique ».
+
+### 5. Mineur : R-5 b se vide si la lecture ne passe pas par `exchange`
+
+**Constat.** L'essai vérifie que « l'échange k reçoit `CONNECTOR_MAX_BYTES` moins la somme des corps déjà lus » pour chaque appel
+**observé** de l'enveloppe. Or le point 5 exporte aussi `exchangeTyped`. Une lecture qui l'appelle directement n'est observée par aucun
+appel, et la vérification de la borne ne porte alors sur rien.
+
+[V, sonde rf2, sorties `r5b-par-echange.txt` et `r5b-contournement.txt`] J'ai joué l'essai de la sonde f2 :
+
+| Variante | Résultat |
+|---|---|
+| Défaut nommé seul (« `maxBytes` par échange », somme gardée) | rouge, « échange 2: expected 10485760 to be 9437195 » |
+| Même défaut, lecture par `exchangeTyped` | **vert** : refus « 10 Mo » et 11 requêtes, comme attendu, et aucune borne vérifiée |
+
+**Correction attendue.** Ajouter à R-5 b : nombre d'appels observés = nombre de requêtes reçues par le serveur (11 ici).
+
+### 6. Mineur : le critère « Terminé » n'exige pas de jouer **chaque** défaut nommé d'une ligne
+
+**Constat.** Le §3.2, « Terminé », dit : « chaque ligne de la table ci-dessus rouge avec son défaut nommé ». Depuis la finition 2,
+R-3, R-6, R-8 et R-10 portent plusieurs défauts, un par sous-cas. Un seul rouge par ligne remplit la lettre du critère. Les sous-cas des
+défauts 3 et 4 passeraient alors inaperçus, comme R-5 au tour 2.
+
+**Correction attendue.** Écrire « chaque défaut nommé de chaque ligne joué, rouge sur son cas, défaut et sortie consignés, puis vert ».
+
+---
+
+## Synthèse de ce que j'ai vérifié
+
+### Reprise des cinq défauts du tour 2
+
+1. **R-5, voie (a) complétée par la voie (c)** : repris pour R-5 b [V, sonde rf2].
+   - Le §2.3 n'écrit plus qu'une borne.
+   - L'essai de la sonde f2 est vert avec la conception, et rouge avec « `maxBytes` par échange » (« échange 2: expected 10485760 to
+     be 9437195 »).
+   - Défaut « aucun budget total » : sortie f2 relue (`r5-defaut-d2.txt`, « promise resolved { pages: 50, bytes: 52428291 } »), non
+     rejoué.
+   - Reste le trou du défaut 5. Le nouveau R-5 a a le défaut 2.
+2. **Critère « Terminé »** : resserré [V, lecture]. Un échec au chargement ne compte plus. R-9 a, et R-1 et R-2 avec les modules
+   présents, sont les seuls rouges « à la tête ». Reste la formulation du défaut 6.
+3. **Écran** : repris et prouvé [V, sonde rf2, construction et e2e réels sous `xvfb-run`].
+   - R-12 :
+     - vert avec les écrans de `bedbb95e` ;
+     - vert avec le prototype ;
+     - rouge avec « choix rendu sans condition » (trois libellés au lieu de deux) ;
+     - rouge avec « `SOURCE_REMOTE_KINDS` lu directement » (variante relevée au tour 2) ;
+     - rouge trois fois sur trois avec « genre standard proposé sans lire `activatable` ».
+   - R-11 d avec `vi.mock` : rouge avec « descripteurs fournis rendus sans lire le catalogue » (cas 4 et 4 bis). Sans `vi.mock`, le
+     cas 4 reste vert.
+   - Limite [O] de l'envoi : exacte [V, lecture]. Le gestionnaire de la tête (l. 155-197) n'ajoute pas `direction` à une création, et
+     le service refuse toute requête mal formée : règles 2 et 3 ; `idColumn` contrôlé par `validate`, point 9.
+4. **`connectors-usage-guard-commun.ts`** : changement écrit [V, lecture]. Les numéros sont exacts : `useGuardEnvironment` l. 71,
+   serveur WebDAV l. 75, `expectRefusedEverywhere` l. 136, journal vérifié l. 148, 160 et 163.
+5. **Adresse d'une source** : repris et prouvé [V, sonde rf2].
+   - R-10 : vert. Chaque défaut est rouge sur son cas :
+     - « seconde défense retirée » ;
+     - « `..` admis par la règle 6 » ;
+     - « sans `encodeURIComponent` », rouge sur le cas `%2e%2e`.
+   - R-4 b : vert. Rouges :
+     - « racine sans « / » final » (`Bearer jeton` reçu sur `/api/v4evil/x`) ;
+     - la racine de la tête (dossier du fichier).
+   - [V, lecture] `allowedUrl` compare `target.pathname` après `new URL(url, base)`, donc après résolution de `..` et de `%2e%2e`
+     (`remote.ts:76-83`).
+
+Observations reprises [V] :
+- **R-7 a, « serveur neuf »** : justifié. Mon cas témoin montre qu'avec le code juste, un `GET` coupé vers une origine déjà jointe
+  dans le fichier est repris (deux `GET`).
+- **R-7 f, R-9 b et R-10** : précondition, parenthèse et deux formes écrites.
+- **Annexes** : les deux relectures de la v13 sont présentes à l'identique, une occurrence chacune (vérifié par script). Les quatre
+  titres `##` sont dans des blocs `~~~~`.
+
+### Chaque essai de CF1a face à son défaut nommé
+
+- **Rouge avec son défaut, par ma sonde** [V, sonde rf2] :
+  - **R-7 a à e** : 9 cas écrits à neuf (`sonde-rf2-r7.test.ts`). Chacun des neuf défauts rend rouge son seul cas :
+    - « écriture reprise » pour `PATCH`, `PUT`, `POST` et `DELETE`, un défaut par méthode ;
+    - « reprise sans échange préalable » → R-7 a ;
+    - « reprise retirée » → les 4 cas R-7 b, sur la précondition ;
+    - « `ECONNREFUSED` classé `maybe` » → R-7 c ;
+    - « délai classé `no` » → R-7 e ;
+    - « contrôle d'adresse retiré » → R-7 d.
+  - **R-9 a** :
+    - cinq rouges avec `usable.ts` de la tête, 12 verts ;
+    - 17 verts sur 17 avec la règle ouverte ;
+    - 29 verts sur 29 sur les six fichiers `connectors-usage-guard*` ;
+    - variante « sens non traité » : 3 rouges (l. 32, 73, 81).
+  - **R-11 a à d** :
+    - 5 verts ;
+    - rouges : deux variantes de R-11 a, R-11 b, deux défauts de R-11 c, deux défauts de R-11 d.
+  - **R-12**, **R-5 b**, **R-4 b**, **R-10** : comme ci-dessus.
+- **Déjà prouvés par d'autres sondes** [V, sorties relues] : R-1 (sondes v13, f1, rf1) ; R-2 (sonde v13).
+- **Rouge par lecture** [P, non prototypés] :
+  - R-3, premier cas (empreinte des octets → `CONFLICT`) ;
+  - R-4 a ;
+  - R-6 (trois défauts) ;
+  - R-7 f ;
+  - R-8, sous-cas autres que ceux du défaut 4 ;
+  - R-9 b (trois défauts).
+- **Ne peuvent pas échouer avec leur défaut nommé** :
+  - **R-5 a** (défaut 2) ;
+  - **R-3, second cas** (défaut 3) ;
+  - **R-8, sous-cas « secret masqué »** (défaut 4).
+
+### Outillage [V]
+
+- `vi.mock` avec l'original et `vi.hoisted` existent au dépôt : `imports-access-leftover-interne.test.ts:24-25`,
+  `sync-station-verrou.test.ts:17`.
+- `renderToStaticMarkup`, `node:http`, `@playwright/test` (`tests/e2e/app.ts` : `sandbox`, `launch`) sont présents.
+- `scripts/build.mjs` (3,9 s) et `scripts/run-e2e.mjs`, qui prend un fichier en argument, existent. Playwright est configuré avec
+  `testDir: 'tests/e2e'`, si bien que `npm run test:e2e` prendra `connectors-sources.spec.ts`.
+- `xvfb-run` est présent. Le binaire d'Electron n'est pas dans les dépendances copiées : il faut le télécharger (fait, empreinte
+  vérifiée).
+
+### Détail de CF1a pour un constructeur
+
+Le détail est suffisant, hors des défauts 1 à 5 :
+- fichiers, fonctions et signatures ; numéros de ligne relus ci-dessous ;
+- couches [V, sonde rf2, avec les prototypes] :
+  - `tsc -p tsconfig.node.json` et `tsc -p tsconfig.web.json` rendent le code 0 ;
+  - `node scripts/check-boundaries.mjs` rend « conformes » ;
+  - `descriptor.ts` n'importe que `src/core/**`, `contracts/errors` compris ;
+  - `source-choice.ts` n'importe que le noyau ;
+  - `sources/rest.ts` importe `../remote` dans le module ;
+- le fichier e2e nouveau entre dans le motif `connectors*` de la ligne CF du registre (l. 87 à `bedbb95e`), sous le même préalable de
+  transfert (point 52).
+
+Numéros relus à `bedbb95e`, tous exacts [V] :
+- `caldav.ts` : 83-91, 162, 165, 167, 168 (la finition a raison contre ma relecture du tour 2) ;
+- `remote.ts` : 71, 82, 106, 110, 120, 126, 138, 147 ;
+- `transport.ts` : 70-135, 109-111 ;
+- `ConnectionForm.tsx` : 155-197, 252-272 ;
+- `tests/e2e/connectors.spec.ts` : 81, 158, 263, 332 ;
+- `connectors-usage-guard-commun.ts` : 71, 75, 136, 148, 160, 163.
+
+### Autres contrôles [V]
+
+- Avec les prototypes de la sonde f2, 16 fichiers et 168 essais sont verts (`essais-rejoues.txt`). Ce sont les 15 fichiers et
+  159 essais de la finition, plus mes 9 cas R-7.
+- e2e `connectors-sources`, `connectors`, `connectors-webdav` et `providers` : 6 sur 6 verts (`e2e-rejoues.txt`).
+- `node scripts/controle/check-overlaps.mjs --statique` sur la fiche finie, dans une copie : code 0, « aucun chevauchement trouvé »
+  (`overlaps.txt`).
+
+### Sondes de cette relecture [V]
+
+Copie `git archive bedbb95e`, dépôt git local pour rétablir chaque défaut, puis copie **retirée**. Sources et sorties sous
+`…/scratchpad/v13/sources-rf2/` :
+- prototypes appliqués : `prototypes-f2-appliques.diff` ;
+- essais : `sonde-rf2-r7.test.ts`, `sonde-rf2-bornes-aval.test.ts`, `sonde-rf2-r3.test.ts`, `sonde-rf2-quota.test.ts` ;
+- simulations : `simulation-r3-forme-reduite.diff`, `simulation-quota.diff` ;
+- une sortie par passage.
+
+Les défauts ont été injectés par `scripts-rf2/jouer.sh` et `jouer-e2e.sh` (remplacement exact, une occurrence exigée), puis rétablis.
+
+Deux injections ont d'abord échoué pour une mauvaise raison, une `ReferenceError` faute d'import :
+- R-11 d, « sans catalogue » ;
+- R-5 b, « par échange » et « contournement ».
+
+Elles ont été rejouées avec l'import ; seules les sorties valides sont gardées.
+
+### Points que je n'ai pas vérifiés [O]
+
+- Je n'ai joué ni `npm run check` complet, ni la suite e2e entière.
+- Je n'ai prototypé ni le moteur entrant, ni la pagination, ni R-3 (premier cas), R-4 a, R-6, R-7 f, R-8 (hors défaut 4) et R-9 b.
+- Les en-têtes de quota de GitHub et de GitLab n'ont pas été relus ici (défaut 1, [H]).
+- Je n'ai pas relu les numéros de ligne des sections historiques, des annexes ni des tranches lointaines.
