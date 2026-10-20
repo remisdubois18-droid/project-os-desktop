@@ -201,6 +201,30 @@ describe('R-1 et R-2 : source REST entrante, de bout en bout', () => {
     expect([otherProject.remote?.url, filtered.remote?.url]).toEqual([rest().base, rest().base]);
     expect(rest().log, 'aucune requête à la création').toEqual([]);
   });
+
+  it('clé et colonnes d’une source (§2.3, §3.2 point 9 ; relecture 2, défaut 2) : colonne des identifiants autre que « Identifiant », ou colonne reliée que le descripteur ne lit pas → refus avec motif, en création comme en modification', async () => {
+    const KEY = 'La colonne des identifiants d’une source est « Identifiant » (identifiant distant de chaque enregistrement).';
+    const UNKNOWN = 'La colonne « Inconnue » n’est pas lue par ce connecteur (colonnes : Titre, Statut, Étiquettes, Mis à jour, Adresse).';
+    const refusal = (p: Promise<unknown>) => p.then(() => null, (e: unknown) => e as { code?: string; details?: { message: string }[] });
+    const r = request();
+    const otherKey = { ...r.spreadsheet, idColumn: 'Adresse' };
+    const unknownColumn = request({ fields: [{ target: 'title', column: 'Titre' }, { target: 'state', column: 'Inconnue' }] }).spreadsheet;
+    for (const [what, spreadsheet, message] of [['clé « Adresse »', otherKey, KEY], ['colonne « Inconnue »', unknownColumn, UNKNOWN]] as const) {
+      const err = await refusal(g.app.call('connectors.create', { ...r, spreadsheet }));
+      expect(err?.code, `création, ${what}`).toBe('VALIDATION');
+      expect(err?.details?.map((d) => d.message), `création, ${what}`).toEqual([message]);
+    }
+    expect(await g.app.call('connectors.list', { projectId: g.projectId }), 'rien de créé').toEqual([]);
+    const c = await g.app.call('connectors.create', r);
+    for (const [what, spreadsheet, message] of [['clé « Adresse »', otherKey, KEY], ['colonne « Inconnue »', unknownColumn, UNKNOWN]] as const) {
+      const err = await refusal(g.app.call('connectors.update', { id: c.id, rev: c.rev, spreadsheet }));
+      expect(err?.code, `modification, ${what}`).toBe('VALIDATION');
+      expect(err?.details?.map((d) => d.message), `modification, ${what}`).toEqual([message]);
+    }
+    const kept = await g.app.call('connectors.get', { id: c.id });
+    expect([kept.rev, kept.spreadsheet?.idColumn, kept.spreadsheet?.fields.map((f) => f.column)]).toEqual([c.rev, 'Identifiant', ['Titre', 'Statut']]);
+    expect(rest().log).toEqual([]);
+  });
 });
 
 /* ============================================================================================ R-3 */
@@ -258,6 +282,22 @@ describe('R-3 : empreinte d’application d’une source', () => {
     const done = await g.app.call('connectors.apply', { id, fingerprint: a.fingerprint });
     expect(done.outcome).toBe('applied');
     expect((await items()).length).toBe(3);
+  });
+
+  it('nombre de pages changé sans changement des enregistrements retenus (demandes de fusion ajoutées après l’analyse, écartées par `skipIf` ; relecture 2, défaut 3) → application acceptée', async () => {
+    rest().issues.push(...genericIssues(3));
+    const id = await createSource();
+    const a = await analyse(id);
+    expect(a.problems).toEqual([]);
+    expect(a.source).toMatchObject({ pages: 2, records: 3 });
+    const [p1, p2] = genericIssues(2, 50);
+    rest().issues.push({ ...p1!, pull_request: { url: 'u' } }, { ...p2!, pull_request: { url: 'u' } });
+    rest().log.length = 0;
+    const done = await g.app.call('connectors.apply', { id, fingerprint: a.fingerprint });
+    expect(done.outcome).toBe('applied');
+    expect(rest().log.map((l) => pageOf(l.path)), 'relecture à l’application : 3 pages').toEqual(['1', '2', '3']);
+    expect((await items()).map((i) => i.title).sort()).toEqual(['Ticket 1', 'Ticket 2', 'Ticket 3']);
+    expect((await analyse(id)).source).toMatchObject({ pages: 3, records: 3 });
   });
 });
 
@@ -394,6 +434,25 @@ describe('R-5 : bornes de la lecture', () => {
     console.log(`R-5 b, pics pendant la lecture (Mio) : ${peaks.map((x) => (x / MIB).toFixed(2)).join(', ')}`);
     expect(Math.min(...peaks), 'pic pendant la lecture (meilleure de trois mesures)').toBeLessThan(6 * MIB);
   });
+
+  it('cellule de plus de 10 000 caractères : coupée, coupure comptée par la lecture et signalée par l’analyse (relecture 2, défaut 7) ; 10 000 caractères tout juste : ni coupée ni signalée', async () => {
+    const CUT = 'Source : 1 valeur(s) de plus de 10\u202f000 caractères coupée(s) à la lecture ; une modification au-delà de cette longueur n’est pas vue.';
+    rest().issues.push(...genericIssues(3));
+    rest().issues[0]!.labels = ['x'.repeat(10_000)];
+    const id = await createSource();
+    const exact = await analyse(id);
+    expect(exact.problems).toEqual([]);
+    expect(exact.warnings.filter((w) => w.startsWith('Source : '))).toEqual([]);
+    expect((await readRest(readContext())).cut).toBe(0);
+    rest().issues[1]!.labels = ['y'.repeat(12_000)];
+    const reading = await readRest(readContext());
+    expect(reading.cut).toBe(1);
+    const cell = reading.table.rows.find((r) => r.cells[0] === '2')!.cells[3]!;
+    expect([cell.length, cell.endsWith('…')]).toEqual([10_000, true]);
+    const a = await analyse(id);
+    expect(a.problems).toEqual([]);
+    expect(a.warnings.filter((w) => w.startsWith('Source : '))).toEqual([CUT]);
+  });
 });
 
 /* ============================================================================================= R-6 */
@@ -421,6 +480,26 @@ describe('R-6 : quotas', () => {
     const t0 = Date.now();
     await expect(readRest(readContext())).rejects.toMatchObject({ message: expect.stringMatching(/^Quota de l’outil atteint : il demande d’attendre 30 s/) });
     expect(Date.now() - t0).toBeLessThan(5000);
+    expect(rest().log).toHaveLength(1);
+  });
+
+  it('budget de temps de la lecture (§2.5 ; relecture 2, défaut 4) : déjà épuisé → refus avec motif, aucune requête ; épuisé entre deux pages → refus, aucune page de plus', async () => {
+    const SPENT = new RegExp(`^Lecture de la source « 127\\.0\\.0\\.1:\\d+ » : temps de lecture épuisé ; rien n’est conclu ni écrit\\.$`);
+    rest().issues.push(...genericIssues(3));
+    await expect(readRest(readContext({ budget: { maxBytes: CONNECTOR_MAX_BYTES, deadline: Date.now() - 1 } }))).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(SPENT) });
+    expect(rest().log, 'aucune requête').toEqual([]);
+    // Une page par 300 ms, budget de 450 ms : la page 1 tient, la page 2 finit après la fin du budget ; la page 3 n'est pas demandée.
+    rest().set({ pageSize: 1, delayMs: 300 });
+    await expect(readRest(readContext({ budget: { maxBytes: CONNECTOR_MAX_BYTES, deadline: Date.now() + 450 } }))).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(SPENT) });
+    expect(rest().log.map((l) => pageOf(l.path))).toEqual(['1', '2']);
+  });
+
+  it('attente demandée au-delà du temps de lecture restant (`Retry-After: 5`, 2 s restantes ; relecture 2, défaut 4) → arrêt sans attendre, motif du quota, une requête', async () => {
+    rest().issues.push(...genericIssues(3));
+    rest().set({ respond: [{ status: 429, headers: { 'retry-after': '5' } }] });
+    const t0 = Date.now();
+    await expect(readRest(readContext({ budget: { maxBytes: CONNECTOR_MAX_BYTES, deadline: Date.now() + 2000 } }))).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(/^Quota de l’outil atteint : il demande d’attendre 5 s/) });
+    expect(Date.now() - t0).toBeLessThan(1500);
     expect(rest().log).toHaveLength(1);
   });
 

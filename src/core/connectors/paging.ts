@@ -54,6 +54,17 @@ function withParam(url: string, name: string, value: string): string {
   return u.toString();
 }
 
+/**
+ * Total lu dans le corps (`offset-total`) : un nombre fini et positif, ou une chaîne de chiffres. Toute autre valeur
+ * (`null`, `""`, `false`, `[]`, objet, texte) est illisible : `null`, donc un motif, jamais 0 ni la fin de la liste (§2.5 ;
+ * relecture 2, défaut 1 : `Number(null)`, `Number("")`, `Number(false)` et `Number([])` valent 0).
+ */
+function totalOf(v: unknown): number | null {
+  if (typeof v === 'number') return Number.isFinite(v) && v >= 0 ? v : null;
+  if (typeof v === 'string' && /^\d+$/.test(v.trim())) return Number(v.trim());
+  return null;
+}
+
 const lastSegment = (ptr: string) => (ptr.split('/').pop() ?? 'cursor').replace(/~1/g, '/').replace(/~0/g, '~');
 
 /** Page suivante, fin, ou motif (borne de pages, total illisible). */
@@ -76,8 +87,8 @@ export function nextPage(p: DescriptorPagination, page: PageView, state: PagingS
       break;
     }
     case 'offset-total': {
-      const total = Number(pointerGet(page.body, p.totalPointer ?? '/total'));
-      if (!Number.isFinite(total)) return { kind: 'problem', reason: 'Total des enregistrements illisible dans la réponse de la source : lecture arrêtée, rien n’est conclu.' };
+      const total = totalOf(pointerGet(page.body, p.totalPointer ?? '/total'));
+      if (total === null) return { kind: 'problem', reason: 'Total des enregistrements illisible dans la réponse de la source : lecture arrêtée, rien n’est conclu.' };
       const param = p.offsetParam ?? 'offset';
       const offset = (Number(new URL(page.url).searchParams.get(param) ?? '0') || 0) + page.records;
       if (offset < total) {

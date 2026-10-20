@@ -51,6 +51,8 @@ export interface SourceReading {
   records: number;
   /** Quota restant annoncé par l'outil à la dernière réponse ; `null` : inconnu (jamais déduit). */
   quotaRemaining: number | null;
+  /** Cellules coupées à `SOURCE_CELL_MAX` caractères pendant la lecture (signalées par l'analyse). */
+  cut: number;
 }
 
 export interface ProbeStep {

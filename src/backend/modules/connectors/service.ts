@@ -84,11 +84,12 @@ import { OWN_UID_SUFFIX } from './caldav';
 import { usageProblem, type UsageContext } from './usable';
 import { usageContextFor } from './descriptor-source';
 import { sourceOf, type SourceReadContext, type SourceReading } from './sources/index';
-import { SOURCE_ID_COLUMN, descriptorHeaders } from '../../../core/connectors/descriptor';
+import { SOURCE_CELL_MAX, SOURCE_ID_COLUMN, descriptorHeaders } from '../../../core/connectors/descriptor';
 import { jsonEqual } from '../../../core/domain/canonical';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { importTargets, suggestMapping } from '../../../core/imports';
 import { icsTable } from '../../../core/imports/ics';
+import { formatCount } from '../../../core/imports/csv';
 import { checksumOf, sha256 } from '../../util/hash';
 import { isWithinDirectory } from '../../util/paths';
 import { parseJson } from '../../util/json';
@@ -1150,6 +1151,11 @@ export class ConnectorService {
       const warnings = [...plan.warnings];
       if (incoming) warnings.push('Agenda entrant : fichier conservé à l’identique, seuls les champs associés sont repris. Dates civiles, heures et fuseaux restent distincts ; fin de journée entière exclusive. Récurrences refusées. Annulations et disparitions signalées sans supprimer ni modifier l’objet.');
       if (isSrc) warnings.push('Source entrante, en lecture seule : rien n’est jamais écrit dans l’outil ; seuls les champs associés sont repris. Un enregistrement absent de la source est signalé, jamais supprimé.');
+      // Cellules coupées à la lecture (relecture 2, défaut 7) : signalées, jamais en silence ; une différence au-delà de la
+      // coupure ne se voit pas.
+      if (isSrc && reading && reading.cut > 0) {
+        warnings.push(`Source : ${reading.cut} valeur(s) de plus de ${formatCount(SOURCE_CELL_MAX)} caractères coupée(s) à la lecture ; une modification au-delà de cette longueur n’est pas vue.`);
+      }
       // Décision d'accès des écritures (D3-3, P31-15) : la simulation des écritures du noyau, au nom du compte de
       // l'opération, présente chaque refus sur sa ligne ; une ligne refusée n'est ni appliquée ni réécrite.
       // CF-E1a (R5 borné) : une seule simulation des écritures du noyau (refus d'accès, références obtenues par les
