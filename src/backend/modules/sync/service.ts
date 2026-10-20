@@ -3049,7 +3049,10 @@ export class SyncService {
       // T3a-f (poste à plusieurs comptes) : la fin de ligne dépend de toute écriture en attente du poste (tout compte)
       // qui porte un contenu refusé — l'écriture d'un autre compte n'est pas un contenu « perdu au point ». Le décompte
       // `deniedHeld` reste celui du titulaire (seul dont les écritures partent dans ce cycle) ; le compte nommé reste le
-      // titulaire dont le dépôt est refusé, jamais le compte de l'écriture trouvée.
+      // titulaire dont le dépôt est refusé, jamais le compte de l'écriture trouvée. Borne `LIMIT 2000`, la même que la
+      // boucle d'envoi (`SELECT * FROM sync_ops … LIMIT 2000` en tête de passe) : au-delà de 2000 écritures en attente
+      // du poste, une écriture porteuse non lue fait dire à tort « aucune écriture en attente ne les porte » ; aucune
+      // donnée n'est perdue (l'écriture reste gardée, le dépôt est essayé de nouveau à chaque synchronisation).
       const carried = first >= 0 || this.s.db.all<{ params: string | null }>(`SELECT params FROM sync_ops WHERE state = 'pending' AND node = ? ORDER BY local_seq LIMIT 2000`, node.node).some(carries);
       // Compte nommé s'il est connu : nom gardé avec l'écriture retenue, sinon nom du titulaire au registre des comptes
       // de ce poste (contenu d'une ligne présente, sans écriture en attente qui le porte).

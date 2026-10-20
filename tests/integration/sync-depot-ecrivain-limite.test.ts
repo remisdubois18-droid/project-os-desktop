@@ -526,6 +526,40 @@ describe('T3a-f — dépôt refusé sur un poste à deux comptes (sync-documents
     expect(syncB.message).not.toMatch(/aucune écriture en attente ne les porte/);
     expect(syncB.message).not.toMatch(/« Max »/);
   });
+
+  it('(14) contenu perdu au point, écriture en attente de Max qui ne le porte pas : seconde forme, sans « restent à envoyer » (sonde S2 de la relecture de T3a-f)', async () => {
+    // Max : écriture de nature `write` sur tout l'espace (attribuée sur Alpha) — la portée « type de la réunion »
+    // refuserait `meetings.schedule`.
+    const c = await chain({ write: [MEETINGS_TYPE], second: { name: 'Max', write: [{ grant: { kind: 'nature', nature: 'write' }, scope: { kind: 'workspace' } }] } });
+    const meeting = await meetingOnB(c, c.alpha.id);
+    const { sha } = await attach(c.b, meeting.id, c.root, 'annexe-14.txt', 'PIECE-T3AF-14');
+    expect(await c.b.call('sync.syncNow')).toMatchObject({ ok: true });
+    expect(opState(c.b, 'meetings.addAttachment').map((o) => o.state)).toEqual(['applied']);
+    // Max écrit sur B une écriture sans fichier, laissée en attente ; Lou perd l'écriture ; le point « perd » le contenu
+    // (montage de (11)).
+    await c.b.call('access.selectAccount', { accountId: c.second!.id });
+    await c.b.call('meetings.schedule', { projectId: c.alpha.id, title: 'Point Max', date: '2026-10-13', fields: { lieu: 'Salle 2' } });
+    await c.b.call('access.selectAccount', { accountId: c.lou.id });
+    await c.a.call('access.unassign', { id: c.writeAlpha.id });
+    expect(await c.a.call('sync.syncNow')).toMatchObject({ ok: true });
+    const seen: string[] = [];
+    const original = c.authority.content.bind(c.authority);
+    const spy = vi.spyOn(c.authority, 'content').mockImplementation((account, method, sha256, projectId, body) => {
+      const lost = method === 'HEAD' && sha256 === sha;
+      return original(account, method, lost ? '0'.repeat(64) : sha256, projectId, body).then((r) => (sha256 === sha && seen.push(`${method} ${r.status}`), r));
+    });
+    const syncB = (await c.b.call('sync.syncNow')) as Sync;
+    spy.mockRestore();
+    const pending = c.b.requireSession().db.all<{ method: string; account_name: string | null }>(`SELECT method, account_name FROM sync_ops WHERE state = 'pending'`);
+    console.info(`(14) requêtes : ${seen.join(', ')} ; en attente : ${JSON.stringify(pending)} ; bilan B : « ${syncB.message} »`);
+    expect(seen).toEqual(['HEAD 404', 'PUT 403']);
+    expect(pending).toEqual([{ method: 'meetings.schedule', account_name: 'Max' }]);
+    expect(syncB.message).not.toMatch(JETON);
+    // Une écriture en attente d'un autre compte qui ne porte pas le contenu refusé ne change pas la forme : le contenu
+    // est perdu au point, rien ne le porte.
+    expect(syncB.message).toMatch(/1 fichier\(s\) joint\(s\) non déposé\(s\) : le compte « Lou » n’écrit pas dans ce projet au point ; aucune écriture en attente ne les porte/);
+    expect(syncB.message).not.toMatch(/restent à envoyer/);
+  });
 });
 
 /* -------------------------------------------- Contenus partagés des enregistrements (mineur 2 de la relecture v13) */
