@@ -30,6 +30,29 @@ class ComponentFailure extends Error {
 const componentFailure = (reason: UnavailableReason, message: string): never => { throw new ComponentFailure(reason, message); };
 const ordinary = { noFollow: true, checkMtime: true };
 
+/**
+ * Note de version d'un `.one` au-delà de la capacité du lecteur : texte exact de la décision D-SD-14 A du propriétaire
+ * (19 octobre 2026), « un fichier .one de plus de 16 Mio est accepté comme document, sans texte extrait, avec la mention
+ * « texte non extrait : fichier trop gros pour le lecteur ». »
+ */
+export const ONE_TOO_LARGE_NOTE = 'texte non extrait : fichier trop gros pour le lecteur';
+
+/**
+ * Taille relevée d'un `.one` avant toute lecture, sans suivre les liens (T2c, D-SD-14 A) : vrai seulement pour un fichier
+ * ordinaire de plus de 16 Mio (`MAX_ONE_INPUT_BYTES`), qui prend le chemin « trop gros pour le lecteur » (aucun texte,
+ * lecteur jamais lancé). Tout autre cas (16 Mio au plus, absent, lien, autre chose qu'un fichier ordinaire) suit le
+ * chemin du lecteur, qui le lit avec son texte vérifié ou le refuse avec sa cause, comme avant. Le service refait le
+ * contrôle sur les octets copiés : un fichier qui rétrécit entre ce relevé et la copie reste refusé sans lecteur.
+ */
+export function oneBeyondReader(path: string): boolean {
+  try {
+    const st = lstatSync(path);
+    return st.isFile() && st.size > MAX_ONE_INPUT_BYTES;
+  } catch {
+    return false;
+  }
+}
+
 /** Le chemin n'est plus lu après cette capture, y compris si l'utilisateur le remplace pendant await. */
 export function snapshotOne(path: string, expectedSha256?: string): OneSourceSnapshot {
   let bytes: Buffer;

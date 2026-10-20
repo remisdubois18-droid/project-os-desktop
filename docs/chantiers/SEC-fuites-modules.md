@@ -19,7 +19,7 @@ Ce sont des **constats à confirmer** (hypothèses), pas des défauts prouvés :
 
 ## État
 
-- 2026-10-20 : chantier inscrit au registre ; session à lancer.
+- 2026-10-20 : chantier inscrit au registre ; session `session_01VSE5hr1MzBEhUeiS3MEjaq` lancée.
 - 2026-10-20 : session lancée ; quatre sondes de confirmation en cours (Opus 5.5 high, essais sondes `tests/integration/sec-sonde-*.test.ts`, non poussés) : `extensions.activity`/`panels`, `portfolio.targets`, `imports.preview`, totaux et textes libres. Résultats ci-dessous.
 - 2026-10-20 : sondes terminées (résultats vérifiés par exécution, sauf mention « lecture du code ») :
   - `extensions.activity` : **confirmé** — un compte qui ne lit que le module voit les exécutions de tous, avec identifiants
