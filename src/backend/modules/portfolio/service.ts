@@ -412,7 +412,8 @@ export class PortfolioService {
    * Résumé de la dernière activité d'un projet. Chantier SEC (correctif E) : un objet n'est cité (référence, titre) que si
    * le compte de l'appel le lit (`reads`, décision `items.get` à blanc) — un lien vers l'objet d'un autre projet illisible,
    * ou l'événement d'un objet caché lu par un lecteur de l'historique du projet, le nommaient. Objet illisible : même repli
-   * qu'un objet introuvable. Le texte stocké de l'événement (`data.summary`) suit la règle de l'historique (inchangé).
+   * qu'un objet introuvable. Exception : la charge D8 d'une extrémité de remplacement suit la règle L5-5 (ci-dessous). Le
+   * texte stocké de l'événement (`data.summary`) suit la règle de l'historique (inchangé).
    */
   private describeEvent(ev: HistoryEvent, cache: ReadCache, reads: ReadDecider): string {
     const summary = (ev.data as { summary?: unknown } | null)?.summary;
@@ -427,14 +428,19 @@ export class PortfolioService {
       // Extrémités résolues à la lecture (lot L5-4) : objet réel d'abord (D4), sinon la charge D8 servie par le
       // lien — référence et titre seuls, marqués ; jamais de nom ni de statut de projet cible (rien au-delà de la charge).
       // Extrémité que le compte ne lit pas : non citée, repli « <action> d'un lien » (comme une extrémité introuvable).
-      // Charge D8 (objet absent du poste) : décision sur la cible non résolue (lecteur de l'espace ou copie).
+      // Charge D8 (objet absent du poste, extrémité de remplacement) : citée à qui lit le projet du lien (projet de
+      // l'événement), ou lit l'objet lui-même (lecteur de l'espace, copie détenue de l'objet). Règle L5-5 (arbitrage
+      // REP-20261009-0940 §4-5) et Q-13 (registre R-48 : un lecteur de A voit le titre et l'état de l'objet de B dont A
+      // dépend) : la charge est la version autorisée, livrée par le lien ; `portfolio.dependencies` la sert au même
+      // compte (relecture du 2026-10-20, MI-1). Plus strict que `maskDependencies` pour un lecteur de l'historique du
+      // projet qui ne lit pas la fiche du projet : repli neutre (point ouvert).
       const d = (ev.data ?? {}) as { fromId?: unknown; toId?: unknown; kind?: unknown };
       const text = (id: unknown): { label: string; charge: boolean } | null => {
         if (typeof id !== 'string') return null;
         const found = cache.item(id);
         if (found) return reads.row(found.item) ? { label: `${found.item.ref} « ${found.item.title} »`, charge: false } : null;
         const end = cache.replacementEnd(id);
-        return end && reads.item(id) ? { label: `${end.ref} « ${end.title} »`, charge: true } : null;
+        return end && ((ev.projectId !== null && reads.project(ev.projectId)) || reads.item(id)) ? { label: `${end.ref} « ${end.title} »`, charge: true } : null;
       };
       const from = text(d.fromId);
       const to = text(d.toId);
