@@ -1,0 +1,36 @@
+# R-10 (règle 6 et drapeau `v`) — règle 6 compilée avec `u` (autre compilation que le navigateur)
+# remplacement dans src/core/connectors/descriptor.ts :
+#   ancien : "const fullMatch = (p: string, v: string): boolean => new RegExp(`^(?:${p})$`, 'v').test(v);"
+#   nouveau : "const fullMatch = (p: string, v: string): boolean => new RegExp(`^(?:${p})$`, 'u').test(v);"
+# commande : npx vitest run tests/unit/connectors-descriptor.test.ts
+# code de sortie : 1 (1.4 s)
+
+
+ RUN  v5.0.2 /tmp/claude-0/-home-user-project-os-desktop/4585eaf7-dfb0-5f84-97a6-a485cb19bd67/scratchpad/wt-cf1a
+
+ ❯ tests/unit/connectors-descriptor.test.ts (27 tests | 1 failed) 38ms
+   ❯ R-10 : règle 6 (`sourceValuesProblem`) (4)
+     × motif propre au drapeau `v` (`[\w--\d]+`, différence de classes) : accepté par le schéma, appliqué par la règle 6 comme par le navigateur (relecture 1, défaut 7) 6ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 26 passed (27)
+   Start at  16:29:02
+   Duration  529ms (transform 59%, import 24%, tests 11%, setup 4%, worker 2%)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/connectors-descriptor.test.ts > R-10 : règle 6 (`sourceValuesProblem`) > motif propre au drapeau `v` (`[\w--\d]+`, différence de classes) : accepté par le schéma, appliqué par la règle 6 comme par le navigateur (relecture 1, défaut 7)
+SyntaxError: Invalid regular expression: /^(?:[\w--\d]+)$/u: Invalid character class
+ ❯ fullMatch src/core/connectors/descriptor.ts:222:54
+    220| const isRecord = (v: unknown): v is Record<string, unknown> => typeof …
+    221| /** Même forme et même drapeau que l'attribut HTML `pattern` du formul…
+    222| const fullMatch = (p: string, v: string): boolean => new RegExp(`^(?:$…
+       |                                                      ^
+    223|
+    224| /**
+ ❯ sourceValuesProblem src/core/connectors/descriptor.ts:240:10
+ ❯ tests/unit/connectors-descriptor.test.ts:165:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

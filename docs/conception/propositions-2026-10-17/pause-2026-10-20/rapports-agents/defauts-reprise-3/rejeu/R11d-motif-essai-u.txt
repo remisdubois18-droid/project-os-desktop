@@ -1,0 +1,52 @@
+# R-11 d (motif rendu permis par le navigateur) — motif du descripteur d’essai du formulaire invalide en `v` (`^[a-z0-9-]+$`, ignoré par Chromium)
+# remplacement dans tests/unit-web/connectors-source-form.test.ts :
+#   ancien : "pattern: '^[a-z0-9\\\\-]+$' }]"
+#   nouveau : "pattern: '^[a-z0-9-]+$' }]"
+# commande : npx vitest run tests/unit-web/connectors-source-form.test.ts
+# code de sortie : 1 (1.4 s)
+
+
+ RUN  v5.0.2 /tmp/claude-0/-home-user-project-os-desktop/4585eaf7-dfb0-5f84-97a6-a485cb19bd67/scratchpad/wt-cf1a
+
+ ❯ tests/unit-web/connectors-source-form.test.ts (6 tests | 2 failed) 37ms
+   ❯ R-11 d : sous-formulaire REST (3)
+     × vue rendue en statique : libellé du descripteur, paramètre, motif affiché et attribut `pattern` 17ms
+     × motif rendu permis par le navigateur (relecture 1, défaut 7) : le descripteur passe le schéma, et chaque attribut `pattern` se compile comme le navigateur le compile (`^(?:motif)$`, drapeau `v`) 11ms
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 4 passed (6)
+   Start at  16:29:03
+   Duration  544ms (transform 54%, import 32%, tests 10%, setup 3%, worker 1%)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit-web/connectors-source-form.test.ts > R-11 d : sous-formulaire REST > vue rendue en statique : libellé du descripteur, paramètre, motif affiché et attribut `pattern`
+AssertionError: expected 'Depuis un outil : Tickets d’essai Pro…' to contain 'Forme attendue : ^[a-z0-9\-]+$'
+
+Expected: "Forme attendue : ^[a-z0-9\-]+$"
+Received: "Depuis un outil : Tickets d’essai Projet de l’outil Forme attendue : ^[a-z0-9-]+$ Lecture seule : rien n’est jamais écrit dans l’outil. Jeton en lecture seule."
+
+ ❯ tests/unit-web/connectors-source-form.test.ts:103:24
+    101|     expect(text(html)).toContain('Tickets d’essai');
+    102|     expect(text(html)).toContain('Projet de l’outil');
+    103|     expect(text(html)).toContain('Forme attendue : ^[a-z0-9\\-]+$');
+       |                        ^
+    104|     expect(html).toContain('pattern="^[a-z0-9\\-]+$"');
+    105|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/unit-web/connectors-source-form.test.ts > R-11 d : sous-formulaire REST > motif rendu permis par le navigateur (relecture 1, défaut 7) : le descripteur passe le schéma, et chaque attribut `pattern` se compile comme le navigateur le compile (`^(?:motif)$`, drapeau `v`)
+PosError: Descripteur de connecteur refusé : resource.params.0.pattern : Motif invalide : expression régulière attendue, compilable avec le drapeau « v » du navigateur (échappez « - » dans une classe : « [a-z0-9\-] »).
+ ❯ Module.parseDescriptor src/core/connectors/descriptor.ts:170:9
+    168|   if (r.success) return r.data;
+    169|   const issues = r.error.issues.map((i) => ({ message: `${i.path.join(…
+    170|   throw new PosError('VALIDATION', `Descripteur de connecteur refusé :…
+       |         ^
+    171| }
+    172|
+ ❯ tests/unit-web/connectors-source-form.test.ts:108:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+

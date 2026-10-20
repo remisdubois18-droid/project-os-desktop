@@ -1,0 +1,43 @@
+# R-3 (une coupure signalée) — coupure comptée mais non signalée pour une seule cellule (`cut > 1` ; défaut de la reprise 2, chaîne à jour)
+# remplacement dans src/backend/modules/connectors/service.ts :
+#   ancien : 'isSrc && reading && reading.cut > 0 ?'
+#   nouveau : 'isSrc && reading && reading.cut > 1 ?'
+# contrôle de types du défaut (tsc -p tsconfig.node.json) : code 0
+# commande : npx vitest run tests/integration/connectors-rest.test.ts
+# code de sortie : 1 (17.8 s)
+
+
+ RUN  v5.0.2 /tmp/claude-0/-home-user-project-os-desktop/4585eaf7-dfb0-5f84-97a6-a485cb19bd67/scratchpad/wt-cf1a
+
+ ❯ tests/integration/connectors-rest.test.ts (55 tests | 1 failed) 11688ms
+   ❯ R-3 : empreinte d’application d’une source (7)
+     × avertissement de coupure hors de l’empreinte d’application (relecture 3, défaut 2) : cellule reliée de 10 000 caractères finissant par « … », puis plus longue et coupée à la même forme → forme canonique égale, avertissement apparu, application acceptée 126ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 54 passed (55)
+   Start at  16:14:25
+   Duration  16.90s (tests 70%, transform 25%, import 5%)
+
+  Transform  transforming modules took 4.22s · 25% of tracked time, re-done on every run
+             persist transforms across runs with fsModuleCache: true
+             learn more: https://vitest.dev/guide/improving-performance#caching-between-reruns
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-3 : empreinte d’application d’une source > avertissement de coupure hors de l’empreinte d’application (relecture 3, défaut 2) : cellule reliée de 10 000 caractères finissant par « … », puis plus longue et coupée à la même forme → forme canonique égale, avertissement apparu, application acceptée
+AssertionError: une coupure signalée: expected [] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+- [
+-   "Source : 1 valeur(s) de plus de 10 000 caractères coupée(s) à la lecture ; une modification au-delà de cette longueur n’est pas vue.",
+- ]
++ []
+
+ ❯ tests/integration/connectors-rest.test.ts:330:55
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

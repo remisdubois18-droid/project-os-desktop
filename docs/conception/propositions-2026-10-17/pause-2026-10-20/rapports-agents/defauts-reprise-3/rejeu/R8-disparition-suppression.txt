@@ -1,0 +1,49 @@
+# R-8 (disparu) — disparition proposée en suppression
+# remplacement dans src/core/connectors/spreadsheet.ts :
+#   ancien : "      const allowed: ConnectorRowDecision[] = incoming ? ['keep'] : ['keep', 'restore_row', 'delete_item', 'unlink'];"
+#   nouveau : "      const allowed: ConnectorRowDecision[] = calendarIncoming ? ['keep'] : incoming ? ['keep', 'delete_item'] : ['keep', 'restore_row', 'delete_item', 'unlink'];"
+# commande : npx vitest run tests/integration/connectors-rest.test.ts
+# code de sortie : 1 (17.6 s)
+
+
+ RUN  v5.0.2 /tmp/claude-0/-home-user-project-os-desktop/4585eaf7-dfb0-5f84-97a6-a485cb19bd67/scratchpad/wt-cf1a
+
+ ❯ tests/integration/connectors-rest.test.ts (55 tests | 1 failed) 12058ms
+   ❯ R-8 : identité, workflow, garde manuelle, secret (10)
+     × enregistrement disparu : signalé, jamais supprimé (seule décision : garder) 110ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 54 passed (55)
+   Start at  16:25:19
+   Duration  16.80s (tests 72%, transform 22%, import 5%)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-8 : identité, workflow, garde manuelle, secret > enregistrement disparu : signalé, jamais supprimé (seule décision : garder)
+AssertionError: expected { line: null, …(13) } to match object { status: 'signal', …(3) }
+(10 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+    "allowed": [
+      "keep",
++     "delete_item",
+    ],
+    "decision": "keep",
+    "status": "signal",
+    "title": "Ticket 2",
+  }
+
+ ❯ tests/integration/connectors-rest.test.ts:687:21
+    685|     const a = await analyse(id);
+    686|     const missing = a.rows.find((r) => r.kind === 'missing_in_file')!;
+    687|     expect(missing).toMatchObject({ status: 'signal', allowed: ['keep'…
+       |                     ^
+    688|     const asked = await analyse(id, { rows: { [missing.id]: 'delete_it…
+    689|     expect(asked.problems.length).toBeGreaterThan(0);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

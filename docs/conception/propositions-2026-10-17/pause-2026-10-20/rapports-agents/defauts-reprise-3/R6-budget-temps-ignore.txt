@@ -1,0 +1,102 @@
+# R-6 (budget de temps, horloge d’essai) — budget de temps de la lecture ignoré (I2)
+# remplacement dans src/backend/modules/connectors/sources/rest.ts :
+#   ancien : "    if (Date.now() >= ctx.budget.deadline) throw new PosError('CONFLICT', `Lecture de la source « ${host} » : temps de lecture épuisé ; ${NOTHING}`);\n"
+#   nouveau : ''
+# contrôle de types du défaut (tsc -p tsconfig.node.json) : code 0
+# commande : npx vitest run tests/integration/connectors-rest.test.ts
+# code de sortie : 1 (17.7 s)
+
+
+ RUN  v5.0.2 /tmp/claude-0/-home-user-project-os-desktop/4585eaf7-dfb0-5f84-97a6-a485cb19bd67/scratchpad/wt-cf1a
+
+ ❯ tests/integration/connectors-rest.test.ts (55 tests | 1 failed) 11682ms
+   ❯ R-6 : quotas (7)
+     × budget de temps de la lecture (§2.5 ; relecture 2, défaut 4) : déjà épuisé → refus avec motif, aucune requête ; épuisé entre deux pages → refus, aucune page de plus (horloge d’essai avancée par l’échange, sans délai réel ; relecture 3, défaut 3) 119ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 54 passed (55)
+   Start at  16:14:49
+   Duration  16.84s (tests 70%, transform 25%, import 5%)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-6 : quotas > budget de temps de la lecture (§2.5 ; relecture 2, défaut 4) : déjà épuisé → refus avec motif, aucune requête ; épuisé entre deux pages → refus, aucune page de plus (horloge d’essai avancée par l’échange, sans délai réel ; relecture 3, défaut 3)
+AssertionError: promise resolved "{ …(8) }" instead of rejecting
+
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "canonical": "[{\"Identifiant\":\"1\",\"Statut\":\"opened\",\"Titre\":\"Ticket 1\"},{\"Identifiant\":\"2\",\"Statut\":\"opened\",\"Titre\":\"Ticket 2\"},{\"Identifiant\":\"3\",\"Statut\":\"opened\",\"Titre\":\"Ticket 3\"}]",
++   "cut": 0,
++   "pages": 2,
++   "quotaRemaining": null,
++   "records": 3,
++   "sha256": "e5be6f1cf2931e260ef1480b8b7bcf04b57c81f902cb9131b0cfee55d22797dc",
++   "size": 172,
++   "table": {
++     "emptyLines": 0,
++     "headerLine": 1,
++     "headers": [
++       "Identifiant",
++       "Titre",
++       "Statut",
++       "Étiquettes",
++       "Mis à jour",
++       "Adresse",
++     ],
++     "issues": [],
++     "rows": [
++       {
++         "cells": [
++           "1",
++           "Ticket 1",
++           "opened",
++           "",
++           "2026-10-01T08:00:00Z",
++           "https://outil.exemple.test/equipe/issues/1",
++         ],
++         "issue": null,
++         "line": 2,
++       },
++       {
++         "cells": [
++           "2",
++           "Ticket 2",
++           "opened",
++           "",
++           "2026-10-01T08:00:00Z",
++           "https://outil.exemple.test/equipe/issues/2",
++         ],
++         "issue": null,
++         "line": 3,
++       },
++       {
++         "cells": [
++           "3",
++           "Ticket 3",
++           "opened",
++           "",
++           "2026-10-01T08:00:00Z",
++           "https://outil.exemple.test/equipe/issues/3",
++         ],
++         "issue": null,
++         "line": 4,
++       },
++     ],
++   },
+  }
+
+ ❯ tests/integration/connectors-rest.test.ts:534:113
+    532|     const SPENT = new RegExp(`^Lecture de la source « 127\\.0\\.0\\.1:…
+    533|     rest().issues.push(...genericIssues(3));
+    534|     await expect(readRest(readContext({ budget: { maxBytes: CONNECTOR_…
+       |                                                                                                                 ^
+    535|     expect(rest().log, 'aucune requête').toEqual([]);
+    536|     // Horloge de l'essai : chaque échange « dure » 300 ms (l'envelopp…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

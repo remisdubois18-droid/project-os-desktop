@@ -1,0 +1,123 @@
+# R-4 a (`offset-total`, total illisible) — total non numérique lu comme 0 (`Number(total)`, forme livrée avant la reprise 2)
+# remplacement dans src/core/connectors/paging.ts :
+#   ancien : "  if (typeof v === 'number') return Number.isFinite(v) && v >= 0 ? v : null;\n  if (typeof v === 'string' && /^\\d+$/.test(v.trim())) return Number(v.trim());\n  return null;"
+#   nouveau : '  const n = Number(v);\n  return Number.isFinite(n) ? n : null;'
+# contrôle de types du défaut (tsc -p tsconfig.node.json) : code 0
+# commande : npx vitest run tests/unit/connectors-paging.test.ts
+# code de sortie : 1 (1.3 s)
+
+
+ RUN  v5.0.2 /tmp/claude-0/-home-user-project-os-desktop/4585eaf7-dfb0-5f84-97a6-a485cb19bd67/scratchpad/wt-cf1a
+
+ ❯ tests/unit/connectors-paging.test.ts (20 tests | 6 failed) 34ms
+   ❯ R-4 a : fins et borne (15)
+     × `offset-total`, total illisible (null) → motif, jamais la fin (relecture 2, défaut 1) 8ms
+     × `offset-total`, total illisible ("") → motif, jamais la fin (relecture 2, défaut 1) 2ms
+     × `offset-total`, total illisible (false) → motif, jamais la fin (relecture 2, défaut 1) 1ms
+     × `offset-total`, total illisible ([]) → motif, jamais la fin (relecture 2, défaut 1) 1ms
+     × `offset-total`, total illisible (-1) → motif, jamais la fin (relecture 2, défaut 1) 1ms
+     × `offset-total`, total illisible ("1e3") → motif, jamais la fin (relecture 2, défaut 1) 3ms
+
+ Test Files  1 failed (1)
+      Tests  6 failed | 14 passed (20)
+   Start at  16:29:13
+   Duration  543ms (transform 63%, import 22%, tests 10%, setup 4%, worker 2%)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/connectors-paging.test.ts > R-4 a : fins et borne > `offset-total`, total illisible (null) → motif, jamais la fin (relecture 2, défaut 1)
+ FAIL  tests/unit/connectors-paging.test.ts > R-4 a : fins et borne > `offset-total`, total illisible ("") → motif, jamais la fin (relecture 2, défaut 1)
+ FAIL  tests/unit/connectors-paging.test.ts > R-4 a : fins et borne > `offset-total`, total illisible (false) → motif, jamais la fin (relecture 2, défaut 1)
+ FAIL  tests/unit/connectors-paging.test.ts > R-4 a : fins et borne > `offset-total`, total illisible ([]) → motif, jamais la fin (relecture 2, défaut 1)
+ FAIL  tests/unit/connectors-paging.test.ts > R-4 a : fins et borne > `offset-total`, total illisible (-1) → motif, jamais la fin (relecture 2, défaut 1)
+AssertionError: expected { kind: 'end' } to deeply equal { kind: 'problem', …(1) }
+
+- Expected
++ Received
+
+  {
+-   "kind": "problem",
+-   "reason": "Total des enregistrements illisible dans la réponse de la source : lecture arrêtée, rien n’est conclu.",
++   "kind": "end",
+  }
+
+ ❯ tests/unit/connectors-paging.test.ts:101:22
+     99|       const r = drive({ kind: 'offset-total', pageSize: 10, totalPoint…
+    100|       expect(r.urls).toEqual([FIRST]);
+    101|       expect(r.last).toEqual(ILLEGIBLE);
+       |                      ^
+    102|     });
+    103|   }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  tests/unit/connectors-paging.test.ts > R-4 a : fins et borne > `offset-total`, total illisible ("1e3") → motif, jamais la fin (relecture 2, défaut 1)
+AssertionError: expected [ …(50) ] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+  [
+    "https://outil.exemple.test/api/items?state=all",
++   "https://outil.exemple.test/api/items?state=all&offset=10",
++   "https://outil.exemple.test/api/items?state=all&offset=20",
++   "https://outil.exemple.test/api/items?state=all&offset=30",
++   "https://outil.exemple.test/api/items?state=all&offset=40",
++   "https://outil.exemple.test/api/items?state=all&offset=50",
++   "https://outil.exemple.test/api/items?state=all&offset=60",
++   "https://outil.exemple.test/api/items?state=all&offset=70",
++   "https://outil.exemple.test/api/items?state=all&offset=80",
++   "https://outil.exemple.test/api/items?state=all&offset=90",
++   "https://outil.exemple.test/api/items?state=all&offset=100",
++   "https://outil.exemple.test/api/items?state=all&offset=110",
++   "https://outil.exemple.test/api/items?state=all&offset=120",
++   "https://outil.exemple.test/api/items?state=all&offset=130",
++   "https://outil.exemple.test/api/items?state=all&offset=140",
++   "https://outil.exemple.test/api/items?state=all&offset=150",
++   "https://outil.exemple.test/api/items?state=all&offset=160",
++   "https://outil.exemple.test/api/items?state=all&offset=170",
++   "https://outil.exemple.test/api/items?state=all&offset=180",
++   "https://outil.exemple.test/api/items?state=all&offset=190",
++   "https://outil.exemple.test/api/items?state=all&offset=200",
++   "https://outil.exemple.test/api/items?state=all&offset=210",
++   "https://outil.exemple.test/api/items?state=all&offset=220",
++   "https://outil.exemple.test/api/items?state=all&offset=230",
++   "https://outil.exemple.test/api/items?state=all&offset=240",
++   "https://outil.exemple.test/api/items?state=all&offset=250",
++   "https://outil.exemple.test/api/items?state=all&offset=260",
++   "https://outil.exemple.test/api/items?state=all&offset=270",
++   "https://outil.exemple.test/api/items?state=all&offset=280",
++   "https://outil.exemple.test/api/items?state=all&offset=290",
++   "https://outil.exemple.test/api/items?state=all&offset=300",
++   "https://outil.exemple.test/api/items?state=all&offset=310",
++   "https://outil.exemple.test/api/items?state=all&offset=320",
++   "https://outil.exemple.test/api/items?state=all&offset=330",
++   "https://outil.exemple.test/api/items?state=all&offset=340",
++   "https://outil.exemple.test/api/items?state=all&offset=350",
++   "https://outil.exemple.test/api/items?state=all&offset=360",
++   "https://outil.exemple.test/api/items?state=all&offset=370",
++   "https://outil.exemple.test/api/items?state=all&offset=380",
++   "https://outil.exemple.test/api/items?state=all&offset=390",
++   "https://outil.exemple.test/api/items?state=all&offset=400",
++   "https://outil.exemple.test/api/items?state=all&offset=410",
++   "https://outil.exemple.test/api/items?state=all&offset=420",
++   "https://outil.exemple.test/api/items?state=all&offset=430",
++   "https://outil.exemple.test/api/items?state=all&offset=440",
++   "https://outil.exemple.test/api/items?state=all&offset=450",
++   "https://outil.exemple.test/api/items?state=all&offset=460",
++   "https://outil.exemple.test/api/items?state=all&offset=470",
++   "https://outil.exemple.test/api/items?state=all&offset=480",
++   "https://outil.exemple.test/api/items?state=all&offset=490",
+  ]
+
+ ❯ tests/unit/connectors-paging.test.ts:100:22
+     98|     it(`\`offset-total\`, total illisible (${JSON.stringify(total) ?? …
+     99|       const r = drive({ kind: 'offset-total', pageSize: 10, totalPoint…
+    100|       expect(r.urls).toEqual([FIRST]);
+       |                      ^
+    101|       expect(r.last).toEqual(ILLEGIBLE);
+    102|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+

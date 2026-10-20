@@ -1,0 +1,44 @@
+# R-5 c (compte des coupures) — compte des coupures non reporté (« 1 valeur(s) » quel que soit le compte ; J1 de la relecture 3)
+# remplacement dans src/backend/modules/connectors/service.ts :
+#   ancien : '`Source : ${reading.cut} valeur(s)'
+#   nouveau : '`Source : 1 valeur(s)'
+# contrôle de types du défaut (tsc -p tsconfig.node.json) : code 0
+# commande : npx vitest run tests/integration/connectors-rest.test.ts
+# code de sortie : 1 (17.3 s)
+
+
+ RUN  v5.0.2 /tmp/claude-0/-home-user-project-os-desktop/4585eaf7-dfb0-5f84-97a6-a485cb19bd67/scratchpad/wt-cf1a
+
+ ❯ tests/integration/connectors-rest.test.ts (55 tests | 1 failed) 11579ms
+   ❯ R-5 : bornes de la lecture (4)
+     × cellule de plus de 10 000 caractères : coupée ; seules les coupures des colonnes reliées sont comptées par la lecture et signalées par l’analyse, avec leur nombre (deux, sur deux pages) ; colonne non reliée coupée sans compte ni avertissement ; 10 000 caractères tout juste : ni coupée ni signalée (relecture 2, défaut 7 ; relecture 3, défauts 2 et 4) 130ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 54 passed (55)
+   Start at  16:13:36
+   Duration  16.49s (tests 71%, transform 24%, import 5%)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-5 : bornes de la lecture > cellule de plus de 10 000 caractères : coupée ; seules les coupures des colonnes reliées sont comptées par la lecture et signalées par l’analyse, avec leur nombre (deux, sur deux pages) ; colonne non reliée coupée sans compte ni avertissement ; 10 000 caractères tout juste : ni coupée ni signalée (relecture 2, défaut 7 ; relecture 3, défauts 2 et 4)
+AssertionError: expected [ Array(1) ] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+  [
+-   "Source : 2 valeur(s) de plus de 10 000 caractères coupée(s) à la lecture ; une modification au-delà de cette longueur n’est pas vue.",
++   "Source : 1 valeur(s) de plus de 10 000 caractères coupée(s) à la lecture ; une modification au-delà de cette longueur n’est pas vue.",
+  ]
+
+ ❯ tests/integration/connectors-rest.test.ts:499:31
+    497|     const a = await analyse(id);
+    498|     expect(a.problems).toEqual([]);
+    499|     expect(sourceWarnings(a)).toEqual([cutWarning(2)]);
+       |                               ^
+    500|   });
+    501| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

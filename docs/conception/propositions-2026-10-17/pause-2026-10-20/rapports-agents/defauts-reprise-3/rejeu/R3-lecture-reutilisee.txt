@@ -1,0 +1,303 @@
+# R-3 (second cas, service) — lecture de l’analyse réutilisée à l’application, sans relecture
+# remplacement dans src/backend/modules/connectors/service.ts :
+#   ancien : '      if (source) return { source: await sourceOf(remote.kind)!.read(this.sourceContext(r, remote, this.secretOf(r))) };'
+#   nouveau : '      if (source) {\n        const kept = (this as unknown as { kept?: Map<string, SourceReading> }).kept ?? new Map<string, SourceReading>();\n        (this as unknown as { kept?: Map<string, SourceReading> }).kept = kept;\n        if (!kept.has(r.id)) kept.set(r.id, await sourceOf(remote.kind)!.read(this.sourceContext(r, remote, this.secretOf(r))));\n        return { source: kept.get(r.id)! };\n      }'
+# commande : npx vitest run tests/integration/connectors-rest.test.ts
+# code de sortie : 1 (17.0 s)
+
+
+ RUN  v5.0.2 /tmp/claude-0/-home-user-project-os-desktop/4585eaf7-dfb0-5f84-97a6-a485cb19bd67/scratchpad/wt-cf1a
+
+ ❯ tests/integration/connectors-rest.test.ts (55 tests | 13 failed) 11068ms
+   ❯ R-1 et R-2 : source REST entrante, de bout en bout (4)
+     × R-1 : création par la requête de `sourceCreateRequest`, analyse, application confirmée ; `analysis.source` rendu ; `GET` seulement 230ms
+   ❯ R-3 : empreinte d’application d’une source (7)
+     × colonne reliée changée entre analyse et application → `CONFLICT`, rien d’écrit 137ms
+     × empreinte publiée de la source (`analysis.file.sha256`) : égale si les pages changent d’ordre ou si des colonnes non reliées changent ; différente si une colonne reliée change (relecture 1, défaut 1) 112ms
+     × nombre de pages changé sans changement des enregistrements retenus (demandes de fusion ajoutées après l’analyse, écartées par `skipIf` ; relecture 2, défaut 3) → application acceptée 110ms
+     × avertissement de coupure hors de l’empreinte d’application (relecture 3, défaut 2) : cellule reliée de 10 000 caractères finissant par « … », puis plus longue et coupée à la même forme → forme canonique égale, avertissement apparu, application acceptée 94ms
+   ❯ R-4 a dans le moteur : la boucle de lecture de `readRest` (relecture 1, défauts 2 et 3) (2)
+     × plus de 50 pages lues par le moteur → analyse refusée avec le motif de la pagination, 50 requêtes, aucune disparition conclue 109ms
+   ❯ R-5 : bornes de la lecture (4)
+     × cellule de plus de 10 000 caractères : coupée ; seules les coupures des colonnes reliées sont comptées par la lecture et signalées par l’analyse, avec leur nombre (deux, sur deux pages) ; colonne non reliée coupée sans compte ni avertissement ; 10 000 caractères tout juste : ni coupée ni signalée (relecture 2, défaut 7 ; relecture 3, défauts 2 et 4) 106ms
+   ❯ R-6 : quotas (7)
+     × quota rendu par l’analyse, ou `null` s’il n’est pas annoncé 83ms
+   ❯ R-7 : échanges typés (serveur neuf pour chaque cas) (9)
+     × R-7 f : précondition (synchronisation appliquée, pages 1 et 2 reliées), puis coupure au milieu de la page 2 → analyse refusée avec motif, aucune ligne « disparue » 95ms
+   ❯ R-8 : identité, workflow, garde manuelle, secret (10)
+     × enregistrement disparu : signalé, jamais supprimé (seule décision : garder) 96ms
+     × ticket fermé : changement de statut repris 89ms
+     × transition interdite par le workflow : erreur de ligne, statut inchangé 98ms
+     × lien orphelin (objet qui n’est plus sur ce poste) : ni rapproché ni recréé 105ms
+
+ Test Files  1 failed (1)
+      Tests  13 failed | 42 passed (55)
+   Start at  16:23:02
+   Duration  16.04s (tests 70%, transform 25%, import 5%)
+
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 13 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-1 et R-2 : source REST entrante, de bout en bout > R-1 : création par la requête de `sourceCreateRequest`, analyse, application confirmée ; `analysis.source` rendu ; `GET` seulement
+AssertionError: expected [ 'GET', 'GET' ] to deeply equal [ 'GET', 'GET', 'GET', 'GET' ]
+
+- Expected
++ Received
+
+  [
+    "GET",
+    "GET",
+-   "GET",
+-   "GET",
+  ]
+
+ ❯ tests/integration/connectors-rest.test.ts:177:23
+    175|     ]);
+    176|     // Analyse (2 pages), puis relecture à l'application (2 pages) : d…
+    177|     expect(methods()).toEqual(['GET', 'GET', 'GET', 'GET']);
+       |                       ^
+    178|     expect(rest().log.every((l) => l.path.startsWith(`/api/v4/projects…
+    179|     // Deuxième synchronisation : rien à faire, toujours aucune écritu…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/13]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-3 : empreinte d’application d’une source > colonne reliée changée entre analyse et application → `CONFLICT`, rien d’écrit
+AssertionError: expected undefined to be 'Ticket 1' // Object.is equality
+
+- Expected:
+"Ticket 1"
+
++ Received:
+undefined
+
+ ❯ tests/integration/connectors-rest.test.ts:252:62
+    250|     rest().issues[0]!.title = 'Ticket 1 (renommé dans l’outil)';
+    251|     const a = await analyse(id);
+    252|     expect(a.rows.find((r) => r.status === 'update')?.title).toBe('Tic…
+       |                                                              ^
+    253|     rest().issues[0]!.title = 'Ticket 1 (renommé une seconde fois)';
+    254|     await expect(g.app.call('connectors.apply', { id, fingerprint: a.f…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/13]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-3 : empreinte d’application d’une source > empreinte publiée de la source (`analysis.file.sha256`) : égale si les pages changent d’ordre ou si des colonnes non reliées changent ; différente si une colonne reliée change (relecture 1, défaut 1)
+AssertionError: colonne reliée « Titre » changée: expected 'e5be6f1cf2931e260ef1480b8b7bcf04b57c8…' not to be 'e5be6f1cf2931e260ef1480b8b7bcf04b57c8…' // Object.is equality
+ ❯ tests/integration/connectors-rest.test.ts:275:56
+    273|     expect(s1, 'pages dans un autre ordre').toBe(s0);
+    274|     expect(s2, 'colonnes non reliées (Mis à jour, Étiquettes) changées…
+    275|     expect(s3, 'colonne reliée « Titre » changée').not.toBe(s2);
+       |                                                        ^
+    276|     expect(s4, 'colonne reliée « Statut » changée').not.toBe(s3);
+    277|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/13]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-3 : empreinte d’application d’une source > nombre de pages changé sans changement des enregistrements retenus (demandes de fusion ajoutées après l’analyse, écartées par `skipIf` ; relecture 2, défaut 3) → application acceptée
+AssertionError: relecture à l’application : 3 pages: expected [] to deeply equal [ '1', '2', '3' ]
+
+- Expected
++ Received
+
+- [
+-   "1",
+-   "2",
+-   "3",
+- ]
++ []
+
+ ❯ tests/integration/connectors-rest.test.ts:301:90
+    299|     const done = await g.app.call('connectors.apply', { id, fingerprin…
+    300|     expect(done.outcome).toBe('applied');
+    301|     expect(rest().log.map((l) => pageOf(l.path)), 'relecture à l’appli…
+       |                                                                                          ^
+    302|     expect((await items()).map((i) => i.title).sort()).toEqual(['Ticke…
+    303|     expect((await analyse(id)).source).toMatchObject({ pages: 3, recor…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/13]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-3 : empreinte d’application d’une source > avertissement de coupure hors de l’empreinte d’application (relecture 3, défaut 2) : cellule reliée de 10 000 caractères finissant par « … », puis plus longue et coupée à la même forme → forme canonique égale, avertissement apparu, application acceptée
+AssertionError: une coupure signalée: expected [] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+- [
+-   "Source : 1 valeur(s) de plus de 10 000 caractères coupée(s) à la lecture ; une modification au-delà de cette longueur n’est pas vue.",
+- ]
++ []
+
+ ❯ tests/integration/connectors-rest.test.ts:330:55
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/13]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-4 a dans le moteur : la boucle de lecture de `readRest` (relecture 1, défauts 2 et 3) > plus de 50 pages lues par le moteur → analyse refusée avec le motif de la pagination, 50 requêtes, aucune disparition conclue
+AssertionError: expected [] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+- [
+-   "La source compte plus de 50 pages : lecture arrêtée, rien n’est conclu ni écrit.",
+- ]
++ []
+
+ ❯ tests/integration/connectors-rest.test.ts:349:24
+    347|     rest().log.length = 0;
+    348|     const a = await analyse(id);
+    349|     expect(a.problems).toEqual(['La source compte plus de 50 pages : l…
+       |                        ^
+    350|     expect(a.rows.filter((r) => r.kind === 'missing_in_file')).toEqual…
+    351|     expect(a.rows).toEqual([]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/13]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-5 : bornes de la lecture > cellule de plus de 10 000 caractères : coupée ; seules les coupures des colonnes reliées sont comptées par la lecture et signalées par l’analyse, avec leur nombre (deux, sur deux pages) ; colonne non reliée coupée sans compte ni avertissement ; 10 000 caractères tout juste : ni coupée ni signalée (relecture 2, défaut 7 ; relecture 3, défauts 2 et 4)
+AssertionError: expected [] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+- [
+-   "Source : 2 valeur(s) de plus de 10 000 caractères coupée(s) à la lecture ; une modification au-delà de cette longueur n’est pas vue.",
+- ]
++ []
+
+ ❯ tests/integration/connectors-rest.test.ts:499:31
+    497|     const a = await analyse(id);
+    498|     expect(a.problems).toEqual([]);
+    499|     expect(sourceWarnings(a)).toEqual([cutWarning(2)]);
+       |                               ^
+    500|   });
+    501| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/13]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-6 : quotas > quota rendu par l’analyse, ou `null` s’il n’est pas annoncé
+AssertionError: expected null to be 4999 // Object.is equality
+
+- Expected:
+4999
+
++ Received:
+null
+
+ ❯ tests/integration/connectors-rest.test.ts:573:56
+    571|     expect((await analyse(id)).source?.quotaRemaining).toBeNull();
+    572|     rest().set({ quota: { header: 'X-RateLimit-Remaining', remaining: …
+    573|     expect((await analyse(id)).source?.quotaRemaining).toBe(4999);
+       |                                                        ^
+    574|   });
+    575| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/13]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-7 : échanges typés (serveur neuf pour chaque cas) > R-7 f : précondition (synchronisation appliquée, pages 1 et 2 reliées), puis coupure au milieu de la page 2 → analyse refusée avec motif, aucune ligne « disparue »
+AssertionError: expected [] to deeply equal [ StringMatching{…} ]
+
+- Expected
++ Received
+
+- [
+-   StringMatching /injoignable.*Rien n’a été modifié\./,
+- ]
++ []
+
+ ❯ tests/integration/connectors-rest.test.ts:636:24
+    634|     rest().set({ cut: ({ query }) => (query.get('page') === '2' ? 'mid…
+    635|     const a = await analyse(id);
+    636|     expect(a.problems).toEqual([expect.stringMatching(/injoignable.*Ri…
+       |                        ^
+    637|     expect(a.rows.filter((r) => r.kind === 'missing_in_file')).toEqual…
+    638|     expect(a.rows).toEqual([]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/13]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-8 : identité, workflow, garde manuelle, secret > enregistrement disparu : signalé, jamais supprimé (seule décision : garder)
+AssertionError: expected undefined to match object { status: 'signal', …(3) }
+
+- Expected:
+{
+  "allowed": [
+    "keep",
+  ],
+  "decision": "keep",
+  "status": "signal",
+  "title": "Ticket 2",
+}
+
++ Received:
+undefined
+
+ ❯ tests/integration/connectors-rest.test.ts:687:21
+    685|     const a = await analyse(id);
+    686|     const missing = a.rows.find((r) => r.kind === 'missing_in_file')!;
+    687|     expect(missing).toMatchObject({ status: 'signal', allowed: ['keep'…
+       |                     ^
+    688|     const asked = await analyse(id, { rows: { [missing.id]: 'delete_it…
+    689|     expect(asked.problems.length).toBeGreaterThan(0);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/13]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-8 : identité, workflow, garde manuelle, secret > ticket fermé : changement de statut repris
+AssertionError: expected { …(14) } to match object { status: 'update', state: { …(2) } }
+(12 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "state": {
+-     "from": "À faire",
+-     "to": "Terminée",
+-   },
+-   "status": "update",
++   "state": null,
++   "status": "unchanged",
+  }
+
+ ❯ tests/integration/connectors-rest.test.ts:701:56
+    699|     rest().issues[0]!.state = 'closed';
+    700|     const a = await analyse(id);
+    701|     expect(a.rows.find((r) => r.title === 'Ticket 1')).toMatchObject({…
+       |                                                        ^
+    702|     await g.app.call('connectors.apply', { id, fingerprint: a.fingerpr…
+    703|     expect((await items()).find((i) => i.title === 'Ticket 1')?.state)…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/13]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-8 : identité, workflow, garde manuelle, secret > transition interdite par le workflow : erreur de ligne, statut inchangé
+AssertionError: expected 'unchanged' to be 'error' // Object.is equality
+
+Expected: "error"
+Received: "unchanged"
+
+ ❯ tests/integration/connectors-rest.test.ts:713:24
+    711|     const a = await analyse(id);
+    712|     const row = a.rows.find((r) => r.title === 'Ticket 1')!;
+    713|     expect(row.status).toBe('error');
+       |                        ^
+    714|     expect(row.errors.join(' ')).toMatch(/Passage de « À instruire » à…
+    715|     await g.app.call('connectors.apply', { id, fingerprint: a.fingerpr…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/13]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-8 : identité, workflow, garde manuelle, secret > lien orphelin (objet qui n’est plus sur ce poste) : ni rapproché ni recréé
+AssertionError: expected undefined to be 'signal' // Object.is equality
+
+- Expected:
+"signal"
+
++ Received:
+undefined
+
+ ❯ tests/integration/connectors-rest.test.ts:726:64
+    724|     g.access.requireSession().db.run("INSERT INTO connector_links (con…
+    725|     const a = await analyse(id);
+    726|     expect(a.rows.find((r) => r.title === 'Ticket 9')?.status).toBe('s…
+       |                                                                ^
+    727|     expect(a.rows.find((r) => r.title === 'Ticket 9')?.warnings.join('…
+    728|     await g.app.call('connectors.apply', { id, fingerprint: a.fingerpr…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/13]⎯
+
