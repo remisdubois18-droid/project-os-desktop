@@ -51,7 +51,13 @@ Ce sont des **constats à confirmer** (hypothèses), pas des défauts prouvés :
   (`access/reach.ts` ~208) → journal non masqué. À corriger : nom de capacité libre visible, coût de `reads.item`, essais
   trop faibles (défauts injectés restés verts dans les trois modules), import : régression d'un lecteur par portées
   « type », réservation d'un titre par une ligne refusée, doublons par titre → question au propriétaire, réponse SEC-3
-  (pas de création par import pour un compte partiel). Reprise en cours (Opus 5.5 high), puis seconde relecture.
+  (pas de création par import pour un compte partiel). Reprise (Opus 5.5 high), puis seconde relecture.
+- 2026-10-20 : seconde relecture : extensions approuvé avec réserves ; portfolio à reprendre (la reprise citait la charge D8
+  d'un autre lien : fuite nouvelle ; choix non confirmé) → retour à la règle de la conception (charge citée seulement à qui
+  lit l'objet, prise sur le seul lien de l'événement) ; imports : essais à compléter, et l'import d'un dossier de documents
+  crée encore pour un compte partiel → question au propriétaire, réponse SEC-4 (même règle). Troisième tour, relecture
+  finale (Opus 5.5 xhigh) : **approuvé** ; deux derniers points corrigés (essai de la charge par lien ; une décision de
+  lecture qui échoue rend « non lu »). Correctifs poussés le 2026-10-20 ; voir « Livraisons à intégrer ».
 - Hors zone relevés (pour la coordination, non traités) : résumé `extensions.run_failed` qui recopie le message libre dans
   l'historique ; nom de projet dans `permission_granted` ; un refus `items.get` inscrit devient la « dernière activité » du
   projet dans la synthèse du portefeuille ; commentaires des filtres S1 et « sonde PD » d'`access/service.ts` devenus faux ;
@@ -59,5 +65,68 @@ Ce sont des **constats à confirmer** (hypothèses), pas des défauts prouvés :
 
 ## Livraisons à intégrer
 
-(à remplir par la session : tranche, commit, fichiers, ligne proposée pour le journal des contrats, ligne proposée pour STATUS,
-commandes de vérification et résultats)
+**Tranche SEC-1 (2026-10-20)** — UC-08 (droits), UC-21/UC-36 (portefeuille), UC-12/UC-19 (imports), UC-37/UC-38
+(extensions). 15 commits, de `f053947` à `e5d717d` (puis fusion de la coordination `edff5a0`), un par correctif ou tour :
+
+| Commit | Objet |
+|---|---|
+| `f053947`, `0e05550`, `9a51ff2` | `portfolio.targets` : décision de lecture du compte **avant** la limite (plus de fuite par la limite, la position ni `query`) |
+| `0e0020b`, `b37f20d`, `9a51ff2` | `portfolio.overview` : `lastActivity.summary` ne cite ni objet ni extrémité de lien non lus ; charge D8 citée seulement à qui lit l'objet, prise sur le seul lien de l'événement ; compte dans la clé du cache |
+| `0807c6a` | `extensions.get` / `inspect` : `grants[].scopeText` ne nomme plus un projet non lu (« (projet non visible) ») |
+| `e566f46` | `extensions.panels` : un lien vers un objet non lu par le compte invalide le panneau (comme un objet supprimé) |
+| `08ea45d`, `7ce0d3d`, `76ffa41` | `extensions.activity` (SEC-2) : exécution qui a touché un objet ou projet non lu → cibles, écritures, message libre et nom de capacité libre remplacés par une mention neutre ; date, extension, statut, nombres restent ; bandeau `AppliedWrites.tsx` neutre |
+| `0fc605c`, `b42792a`, `eab75bd`, `31fb33b` | `imports.preview` / `execute` (SEC-1, SEC-3) : pour un compte partiel (critère sur les seules permissions), rapprochement sur les seuls objets lus, aucune création, toute autre ligne refusée par le même message (plus d'oracle d'existence, pas de doublon) ; `imports.scanDocuments` / `recordDocuments` (SEC-4) : idem pour un dossier de documents |
+| `e5d717d` | en-tête de `extensions/reads.ts` |
+
+**Fichiers** : `src/backend/modules/{portfolio,extensions,imports}/reads.ts` (nouveaux : décision de lecture « à blanc » par
+`session.checkServiceWrite`, sans trace au Journal), `portfolio/service.ts`, `extensions/{service,broker}.ts`,
+`extensions/call-targets.ts` (nouveau), `imports/service.ts`, `src/renderer/features/extensions/AppliedWrites.tsx`
+(**hors de la zone déclarée** : mention neutre du bandeau, à contrôler au chevauchement) ; essais nouveaux
+`tests/integration/sec-{portfolio-cibles,portfolio-activite,portfolio-lectures,lectures-copie-illisible,extensions-accords,extensions-panneaux,extensions-activite,extensions-reprise,imports-oracle,imports-documents}.test.ts` ;
+témoins adaptés : `acces-fuites-imports-apercu`, `acces-fuites-balayage-complet` (assertions du filtre S1 remplacées par
+SEC-1/SEC-3, chaque assertion changée commentée), `capture-precablage` (examen limité aux écritures : les lectures à blanc
+passent par la même décision), `portfolio-bench` (mesure ajoutée, désactivée par défaut). Aucun contrat d'API modifié.
+
+**Ligne proposée pour le journal des contrats** : « SEC-1 (2026-10-20) : forme des réponses inchangée ; valeurs neutres
+pour un compte partiel dans `extensions.activity` (SEC-2), `extensions.get/inspect` (`scopeText`), `portfolio.overview`
+(`lastActivity.summary`) ; `imports.preview/execute/scanDocuments/recordDocuments` : un compte partiel ne crée rien
+(SEC-3, SEC-4), message unique. »
+
+**Ligne proposée pour `ACCESS_NOTICES`** : « Import par un compte qui ne lit pas tout : il ne peut que mettre à jour les
+éléments qu'il voit ; un compte qui voit tout fait l'import complet (SEC-3, SEC-4). » Et retirer des limites écrites
+`portfolio.targets` (limite et position, « sonde PD ») et l'oracle d'`imports.preview`, désormais fermés.
+
+**Ligne proposée pour STATUS** (UC-08) : « Fuites restantes des modules portefeuille, extensions et imports fermées
+(chantier SEC, tranche SEC-1, 2026-10-20) ; restent T1/T2/T4b/T6 (limites écrites, D9 / D-UC08-7). »
+
+**Vérifications exécutées** (sur la branche fusionnée `edff5a0`) : `npm run typecheck` 0 ; `npm run lint:boundaries`
+conformes ; `npm run lint:overlaps` aucun chevauchement ; suite complète `TMPDIR=/dev/shm/sec npx vitest run
+--maxWorkers=3` : 5 435 essais passés, 10 échecs dans 6 fichiers (`documents-one`, `extensions-x3`,
+`extensions-x3-securite`, `formats-pieces` ×2, `formats-matrix`) ; relancés avec le TMPDIR par défaut : `extensions-x3*`
+verts, restent 7 échecs liés au lecteur OneNote absent du conteneur (`documents-one`, `formats-pieces`, `formats-matrix`),
+**identiques sur la branche de coordination seule** (`157fb75`), donc sans lien avec SEC. Avant fusion (arbre assemblé `a91f0ca`) : suite complète 10 échecs, tous d'environnement
+connus (`documents-one`, `extensions-x3*`, `formats-*`) ; e2e `extensions-applied` et `extensions-code` 8/8 (seconde
+relecture). Chaque correctif : essai rouge à la tête, vert après, défauts réinjectés rougissant les essais (tableaux dans
+les rapports de relecture, non versionnés).
+
+**Pour la coordination (hors zone, non touchés)** :
+- `src/backend/modules/documents/service.ts` `importFile` (~1827) : un compte partiel qui appelle directement
+  `documents.importFile` avec une provenance d'import crée encore un doublon d'un document caché ; SEC-4 ne tient qu'au
+  niveau de l'assistant. Essai rouge proposé : créer par le propriétaire une note « Doc secret » cachée au compte, puis
+  `documents.importFile` du compte partiel sur un fichier de même nom → attendu : refus, aucune création.
+- `extensions/service.ts` résumé `extensions.run_failed` (~1927) recopie le message libre dans l'historique de l'espace
+  (lu par `history.list`), et le nom de projet figure dans `permission_granted` / `policy_changed` : à traiter dans
+  `filterHistoryEvents` (`access/service.ts`) ou par une règle d'historique.
+- Un refus `items.get` inscrit au Journal devient la « dernière activité » d'un projet dans la synthèse du portefeuille.
+- Commentaires d'`access/service.ts` devenus faux : filtre S1 d'`imports.preview` (~1202, ~1378), « sonde PD » de
+  `portfolio.targets` (~973-977), `filterDocumentScan`.
+- T1, T2, T4b, T6 (portefeuille et lots d'import d'un compte partiel) : limites déjà écrites, en attente de D9 / D-UC08-7.
+- Emplacement commun des trois `reads.ts` (contrat partagé, `ModuleContext`) ; nature « portfolio » absente de
+  `ServiceOperationKind`.
+
+**Limites et points ouverts** : coût — journal d'activité du propriétaire en équipe ~64 ms pour les 20 lignes de l'écran,
+~1 s pour 500 (raccourci sûr proposé, non posé) ; `portfolio.targets` d'un compte partiel ~270-350 ms au pire sur 12 000
+objets (seuil proposé 300 ms ; lecture par lots = emplacement commun) ; un compte qui lit tous les documents reste
+« partiel » pour l'import de dossier (critère prudent) ; « rattacher » (SEC-4) compris comme « déjà présent, ignoré »,
+sans nouvelle version — à confirmer ; essai d'écran du bandeau neutre non ajouté (harnais e2e hors zone). Rien n'est
+« terminé » avant l'intégration sur le produit assemblé.
