@@ -11,9 +11,10 @@
  * - balayage final : `portfolio.targets` rendait les objets candidats d'une dépendance (référence, titre, état) que
  *   le compte ne lit pas ; `documents.previewTemplate` rendait, avec les données d'un projet, les listes de ses objets.
  * Non-régression : administrateur et lecteurs de tout reçoivent la réponse du mode individuel (`toEqual`).
- * Révisé par le chantier `sec-fuites-modules` (décision SEC-1, essai `sec-imports-oracle`) : l'erreur neutre de S1
- * disait qu'un objet de cette référence ou de ce titre existe ; le module rapproche désormais sur les seuls objets lus
- * (titre d'un objet illisible : création ; référence non lue, cachée ou inexistante : même erreur, ligne non écrite).
+ * Révisé par le chantier `sec-fuites-modules` (décisions SEC-1 et SEC-3, essai `sec-imports-oracle`) : l'erreur neutre
+ * de S1 disait qu'un objet de cette référence ou de ce titre existe ; le module rapproche désormais sur les seuls objets
+ * lus, et un compte partiel ne crée rien par import : toute ligne qui créerait un objet (référence non lue, cachée ou
+ * inexistante ; titre d'un objet illisible ou titre nouveau) est refusée avec le même message, non écrite.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -49,10 +50,10 @@ const IVO = (readId: string): AccessPermission[] => [
   readObject(readId),
   { grant: WRITE, scope: { kind: 'type', typeKey: 'action' } },
 ];
-/** Décision SEC-1 (remplace l'erreur neutre S1 de ces lignes) : référence qu'un compte partiel ne lit pas, cachée ou
- * inexistante. */
-const UNREAD_REF = (ref: string) =>
-  `La référence « ${ref} » ne désigne aucun élément que ce compte lit dans ce projet : la ligne n’est ni rapprochée ni créée (aucun doublon, rien de modifié). Si l’élément existe, faites importer la ligne par un compte qui le lit ; sinon, excluez la colonne de référence.`;
+/** Décisions SEC-1 et SEC-3 (remplacent l'erreur neutre S1 de ces lignes) : ligne d'un compte partiel qui ne met à
+ * jour aucun objet qu'il lit (référence cachée ou inexistante, titre caché ou nouveau) — même message pour toutes. */
+const REFUSAL =
+  'Ce compte ne peut, par import, que mettre à jour des éléments qu’il voit : cette ligne ne correspond à aucun d’eux, elle n’est pas importée (rien n’est créé ni modifié). Créez l’élément à l’écran, ou faites faire l’import complet par un compte qui voit tout le projet.';
 
 /** Compte créé par l'administrateur, avec un rôle à ces permissions sur tout l'espace, puis choisi sur le poste. */
 async function member(app: BackendApp, ownerId: string, name: string, permissions: AccessPermission[]) {
@@ -106,8 +107,14 @@ describe('imports.preview : rien d’un objet illisible ; référence illisible 
     return { app, p, lue, parRef, ambi, parTitre, autre, hidden, csv, lines, preview, individual };
   }
 
-  it('lecteur d’une seule action : ni objet, ni référence, ni titre, ni valeur d’un objet illisible ; lignes à référence illisible non écrites', async () => {
+  it('lecteur d’une seule action : ni objet, ni référence, ni titre, ni valeur d’un objet illisible ; lignes refusées non écrites, aucun objet illisible touché', async () => {
     const s = await setup();
+    // État de chaque objet illisible avant tout (mode individuel) : comparé après l'exécution d'Ivo (AC-4).
+    const hiddenState = async () => Promise.all(s.hidden.map(async (h) => {
+      const x = await s.app.call('items.get', { id: h.id });
+      return [x.id, x.rev, x.title, x.fields];
+    }));
+    const hiddenBefore = await hiddenState();
     // Sonde de départ (mode individuel) : l'aperçu porte les objets rapprochés, leurs valeurs, les candidats et l'objet
     // d'un autre type.
     const SECRETS = ['SECRET-PREV', 'SECRET-DESC', 'SECRET-AMBI', 'SECRET-TITRE', 'SECRET-AUTRE', ...s.hidden.filter((h) => h !== s.autre).map((h) => h.id), s.ambi[0]!.ref, s.ambi[1]!.ref, s.parTitre.ref];
@@ -120,48 +127,55 @@ describe('imports.preview : rien d’un objet illisible ; référence illisible 
     const seen = await s.preview();
     expect(leaks(seen, SECRETS)).toEqual([]);
     const [lue, parRef, ambi, autre, parTitre] = seen.rows;
-    // Ligne d'un objet lu : celle du module.
-    expect(lue).toEqual(s.individual.rows[0]);
-    // Décision SEC-1 (chantier `sec-fuites-modules`, essai `sec-imports-oracle`), qui remplace la règle S1 de ces
-    // lignes : le module rapproche sur les seuls objets lus. Référence d'un objet illisible (de ce type ou d'un autre) :
-    // erreur « référence non lue », la même que pour une référence inexistante (plus d'erreur neutre S1, qui disait
-    // qu'un objet de cette référence existe) ; titre d'un objet illisible : comme un titre sans objet (création).
-    for (const [row, title, ref] of [[parRef!, 'titre du fichier', s.parRef.ref], [autre!, 'nouvelle action', s.autre.ref]] as const) {
-      expect(row).toMatchObject({ title, status: 'error', proposed: null, decision: null, allowed: [], match: null, ambiguous: [], state: null, changes: [], warnings: [], warningDetails: [], decisionTaken: false });
-      expect(row.errors).toEqual([{ column: 'Référence', message: UNREAD_REF(ref) }]);
+    // Ligne d'un objet lu : celle du module, « créer » retiré des choix (SEC-3 : un compte partiel ne crée rien).
+    expect(lue).toEqual({ ...s.individual.rows[0]!, allowed: ['update', 'skip'] });
+    // Décisions SEC-1 et SEC-3 (chantier `sec-fuites-modules`, essai `sec-imports-oracle`), qui remplacent la règle S1 de
+    // ces lignes : le module rapproche sur les seuls objets lus et ne crée rien pour un compte partiel. Référence d'un
+    // objet illisible (de ce type ou d'un autre), titre d'un objet illisible, titre ambigu entre objets illisibles :
+    // toutes refusées avec le même message et la même forme que pour une référence ou un titre sans objet.
+    for (const [row, title] of [[parRef!, 'titre du fichier'], [ambi!, 'action secret-ambi'], [autre!, 'nouvelle action'], [parTitre!, 'action secret-titre']] as const) {
+      expect(row).toMatchObject({ title, status: 'error', proposed: null, decision: null, allowed: [], match: null, ambiguous: [], duplicateOf: null, state: null, changes: [], warnings: [], warningDetails: [], decisionTaken: false });
+      expect(row.errors).toEqual([{ column: null, message: REFUSAL }]);
     }
-    expect(parTitre).toMatchObject({ title: 'action secret-titre', status: 'create', proposed: 'create', match: null, ambiguous: [], errors: [], warningDetails: [] });
-    // Titre ambigu entre objets illisibles : la ligne du module sans eux (création, sans avertissement ni candidat).
-    expect(ambi).toEqual({ ...s.individual.rows[2]!, ambiguous: [], warnings: [], warningDetails: [] });
-    expect(seen.counts).toEqual({ create: 2, update: 1, unchanged: 0, skip: 0, error: 2 });
+    expect(seen.counts).toEqual({ create: 0, update: 1, unchanged: 0, skip: 0, error: 4 });
     // Décision importée comme prise sur une ligne masquée (simulation du filtre sur l'aperçu réel) : plus comptée.
     const taken: ImportPreview = { ...s.individual, rows: s.individual.rows.map((r, i) => (i === 1 ? { ...r, decisionTaken: true } : r)), decisionsTaken: 1 };
     const filtered = accessService(s.app.requireSession()).filterResult('imports.preview', taken, profileOf(s.app)) as ImportPreview;
     expect([filtered.decisionsTaken, filtered.rows[1]!.decisionTaken]).toEqual([0, false]);
-    // SEC-1 : l'empreinte est celle du module (objets lus) ; l'exécution passe et n'écrit pas les lignes en erreur (les
-    // deux références illisibles) — S1 refusait l'exécution (`CONFLICT`) tant que la ligne restait dans le fichier.
+    // SEC-1 : l'empreinte est celle du module (objets lus) ; l'exécution passe et n'écrit que la ligne de l'objet lu
+    // (SEC-3 : rien n'est créé) — S1 refusait l'exécution (`CONFLICT`) tant que la ligne restait dans le fichier.
     const batch = await s.app.call('imports.execute', { target: { projectId: s.p.id }, sourcePath: s.csv, typeKey: 'action', fingerprint: seen.fingerprint });
-    expect(batch.counts).toMatchObject({ created: 2, updated: 1 });
+    expect(batch.counts).toMatchObject({ created: 0, updated: 1, error: 4 });
     expect(leaks(batch, SECRETS)).toEqual([]);
     await s.app.call('access.selectAccount', { accountId: owner.id });
-    expect((await s.app.call('items.get', { id: s.parRef.id })).fields.description).toBe('Texte SECRET-DESC');
+    // AC-4 : aucun objet illisible touché (référence, titre — `parTitre`, que le mode individuel aurait mis à jour —,
+    // les deux homonymes et la décision) ; aucun objet créé.
+    expect(await hiddenState()).toEqual(hiddenBefore);
+    expect((await s.app.call('items.list', { projectId: s.p.id })).length).toBe(s.hidden.length + 1);
+    expect((await s.app.call('items.get', { id: s.lue.id })).fields.description).toBe('Nouvelle desc');
   }, 60_000);
 
-  it('titre d’un objet illisible : création, empreinte des seuls objets lus (SEC-1) ; administrateur et lecteur de chaque type : aperçu inchangé', async () => {
+  it('titre d’un objet illisible ≡ titre nouveau : refusé, empreinte des seuls objets lus (SEC-1, SEC-3) ; administrateur et lecteur de chaque type : aperçu inchangé', async () => {
     const s = await setup();
     const owner = (await s.app.call('access.enableTeam', { confirm: true })).currentAccount!;
     expect(await s.preview()).toEqual(s.individual);
     await member(s.app, owner.id, 'Tom', [group('projects'), group('imports'), ...TYPES.map(readType), { grant: WRITE, scope: WS }]);
     expect(await s.preview()).toEqual(s.individual);
     // Seule la ligne « inchangée » (rapprochée par titre) désigne un objet illisible : rien ne s'écrirait par elle.
-    writeFileSync(s.csv, ['Référence;Titre', ';action secret-titre'].join('\n') + '\n');
+    writeFileSync(s.csv, ['Référence;Titre', ';action secret-titre', ';titre jamais vu'].join('\n') + '\n');
     const unchanged = await s.preview();
-    await member(s.app, owner.id, 'Ivo', IVO(s.lue.id));
+    expect(unchanged.rows.map((r) => r.status)).toEqual(['unchanged', 'create']);
+    const ivo = await member(s.app, owner.id, 'Ivo', IVO(s.lue.id));
     const seen = await s.preview();
-    // SEC-1 (remplace S1) : titre d'un objet illisible ≡ titre sans objet, création ; l'empreinte ne porte que les
-    // révisions des objets lus par Ivo : elle diffère de celle de Tom (lecteur de chaque type).
-    expect(seen.rows[0]!.status).toBe('create');
-    expect(seen.fingerprint).not.toBe(unchanged.fingerprint);
+    // SEC-1 et SEC-3 (remplacent S1) : titre d'un objet illisible ≡ titre sans objet, refusé (ni rapprochement, ni
+    // création) ; l'empreinte ne porte que les révisions des objets lus par Ivo : une modification de l'objet illisible
+    // ne la change pas.
+    expect(seen.rows.map((r) => ({ ...r, cells: [], title: '', line: 0, index: 0 }))).toEqual([0, 1].map(() => ({ ...seen.rows[1]!, cells: [], title: '', line: 0, index: 0 })));
+    expect(seen.rows[0]).toMatchObject({ status: 'error', errors: [{ column: null, message: REFUSAL }] });
+    await s.app.call('access.selectAccount', { accountId: owner.id });
+    await s.app.call('items.update', { id: s.parTitre.id, rev: s.parTitre.rev, title: 'Action SECRET-TITRE renommée' });
+    await s.app.call('access.selectAccount', { accountId: ivo.id });
+    expect((await s.preview()).fingerprint).toBe(seen.fingerprint);
   }, 60_000);
 });
 
