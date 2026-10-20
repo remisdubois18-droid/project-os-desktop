@@ -1,0 +1,9 @@
+
+ RUN  v5.0.2 /dev/shm/uc08v17t3/tree
+
+
+ Test Files  22 passed (22)
+      Tests  249 passed (249)
+   Start at  15:23:08
+   Duration  153.09s (tests 80%, import 12%, transform 7%)
+

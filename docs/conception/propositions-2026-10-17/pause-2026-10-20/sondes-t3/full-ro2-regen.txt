@@ -1,0 +1,1056 @@
+
+ RUN  v5.0.2 /dev/shm/uc08v17t3/tree
+
+ ❯ tests/integration/formats-pieces.test.ts (15 tests | 1 failed) 5405ms
+   ❯ aperçu d’un fichier de document (2)
+     × faux ONE : import refusé sans objet, version, index ni écriture de pièce 265ms
+ ❯ tests/integration/extensions-x3-securite.test.ts (20 tests | 2 failed) 8880ms
+   ❯ M2-N-4 : attente du choix d’un fichier (1)
+     × décompte suspendu pendant le dialogue, repris après ; choix au-delà de la limite propre : abandonné, rien n’est lu 365ms
+   ❯ M2-N-8 : fichier choisi (1)
+     × /proc, /sys, /dev et fichiers non ordinaires refusés ; fichier d’un autre espace du poste refusé ; titre présenté comme texte de l’extension 673ms
+ ❯ tests/integration/documents-one.test.ts (15 tests | 4 failed) 4572ms
+   ❯ ONE réel : moteur préparé, corpus binaire fictif et API Documents (5)
+     × importe et prévisualise deux pages Unicode, conserve original/index/pertes après réouverture (formats:one:import) (formats:one:preview) 505ms
+     × lit les quatre cellules du tableau réel dans leur ordre, avec perte de mise en page explicite 395ms
+     × encre réelle : refus explicite du contenu entier, aucune version partielle 221ms
+     × synchronise une vraie copie ONE modifiée puis importe une nouvelle version sans écraser les précédentes 354ms
+ ❯ tests/integration/extensions-x3.test.ts (10 tests | 1 failed) 2947ms
+   ❯ files.choose : fichier choisi dans le dialogue du système, lecture seule (2)
+     × contenu remis ; aucun chemin rendu ; annulation ; fichiers de l’espace, des réglages, lien, trop gros refusés ; au plus 3 choix 215ms
+ ❯ tests/unit/formats-pieces.test.ts (27 tests | 1 failed) 1848ms
+   ❯ lecteurs : chaque déclaration a son lecteur (et ses extensions) (2)
+     × ONE passe par le vrai lecteur asynchrone, qualifié seulement sur Linux x64 23ms
+ ❯ tests/unit/formats-matrix.test.ts (17 tests | 1 failed | 1 skipped) 143125ms
+   ❯ déclarations et preuves (formats:matrice) (11)
+     × chaque case « couverte » est prouvée : les fichiers cités sont exécutés et la marque figure dans le titre d’un test réellement passé (ni ignoré, ni « à faire ») ; seules les cases d’un composant facultatif absent ici (autre plate-forme, ou Access ni préparé ni exigé) sont écartées, et signalées à part 141689ms
+ ❯ tests/integration/acces-fuites-preparation-divergences.test.ts (39 tests | 16 failed) 5123ms
+   ❯ balayage des réunions : alertes et détail réduits aux objets lisibles (4)
+     × meetings.checkProposal et meetings.get : ni titre voisin, ni objet produit illisible 130ms
+     × meetings.updateNotes et meetings.setMeetingType : même détail réduit que meetings.get (lecteur-rédacteur, rédacteur seul) 111ms
+   ❯ réunions, troisième tour : invité, alertes de propositions, planification, ordre du jour (7)
+     × meetings.addAgendaPoint({ itemId }) : lecture exigée — même refus pour un élément illisible, d’un autre projet ou introuvable 156ms
+     × meetings.addAgendaPoint : poste à copies partielles — lecture dérivée « copie » comme items.get, introuvable non couvert 124ms
+     × meetings.addAgendaPoint en rejeu : reçu et couvert, « le point fait foi » (lecture non refaite) ; local, lecture décidée pour l’auteur 117ms
+     × meetings.addAgendaPoint : invité rédacteur de la réunion — objet produit repris (lecture dérivée « invité », comme items.get) 110ms
+   ❯ documents.divergences : fiche du projet et éléments illisibles retirés, jamais masqués (6)
+     × rédacteur du seul document : deux valeurs devinées de la fiche (juste et fausse) donnent la même réponse 124ms
+   ❯ documents.divergences : emplacement qui désigne un élément illisible (2)
+     × rédacteur du document : titre deviné de l’élément désigné (juste et faux), même réponse 111ms
+   ❯ documents.applyDivergence : la permission d’écrire le document ne suffit pas pour la fiche du projet ni un autre objet (5)
+     × rédacteur du seul document : même refus pour toute ligne d’un autre élément — qu’elle existe, ait changé ou non ; rien n’est écrit 130ms
+     × avec « Lire » et « Modifier » le projet, ou l’objet : le report passe ; les autres lignes, même refus 118ms
+     × rédacteur de tout élément du type listé, sans le lire : même refus pour toute ligne — introuvable, ajoutée, évoluée, reportable 136ms
+     × refus du noyau après le contrôle (règle remplie avant le report, plus après) : refus du module, détails sans valeur de l’objet 138ms
+   ❯ documents.applyDivergence : réponse identique sans rien écrire, avec la valeur juste et avec une fausse (5)
+     × champ « référence » du document vers une décision illisible : même refus ; lecteur de la décision : réponses du module 122ms
+     × cellule « référence » d’une action lue et modifiable, vers une décision illisible : même refus ; lecteur de la décision : réponses du module 111ms
+     × « Modifier un projet » sans « Lire un projet » : même refus pour toute liaison de la fiche, valeur devinée ou non ; rien n’est écrit 112ms
+     × élément désigné supprimé (hors des éléments du projet) : même refus que pour un élément illisible ; lecteur du projet : réponses du module 126ms
+ ❯ tests/integration/acces-rattachement-reunion.test.ts (21 tests | 10 failed) 3558ms
+   ❯ règle 3 : source d’une proposition décidée à blanc, quel que soit sourceKind (8)
+     × Tia (type action) : création et modification rattachées à Copil refusées FORBIDDEN, `meeting` et `bidon` (rouge) ; source AUTRE acceptée (garde) 307ms
+     × gardes : Rémi propose depuis Copil (meetings.createProposal et proposals.create d’une réunion) ; l’administratrice reçoit encore « introuvable » 139ms
+     × écriture de service (opération « assistant ») : Gus (portée objet sur Copil) acceptée (garde) ; Direct (aucun droit `meetings`) refusée (rouge) 143ms
+   ❯ règle 1 : links.create de genre produced_by refusé par l’API en équipe (3)
+     × chaîne rev12 : Lia relie SECRETE-S à Copil — VALIDATION, aucun lien, Gil toujours refusé (rouge) ; `relates_to` accepté (garde) 180ms
+   ❯ règle 2 : links.delete d’un lien produced_by vers une réunion exige aussi de pouvoir proposer depuis elle (6)
+     × Lia (liens sur l’espace, n’écrit pas Copil) : refusée FORBIDDEN avec le message de la règle 2, lien gardé (rouge) 147ms
+     × gardes : Rémi-L et l’administratrice retirent le lien 139ms
+     × `to_id` absent de la table des éléments (objet hors de la copie détenue) : Lia refusée FORBIDDEN `produced_by_link`, l’administratrice le retire (rouge contre « if (!to.meeting) return; ») 136ms
+     × ligne de réunion corrompue (valeurs hors méthode, puis champs illisibles) : aucune WORKSPACE_INVALID avant la décision — Lia et Wil reçoivent le refus commun, l’administratrice retire le lien 137ms
+     × garde : lien produced_by vers un élément qui n’est pas une réunion (AUTRE) — Lia le retire, Gil ne lit l’objet ni avant ni après 122ms
+   ❯ limite écrite : une ancienne réunion dont le type a perdu le trait `meeting` (EC-22) n’est plus traitée comme une réunion (1)
+     × réunion encore typée : Direct refusé (rouge) ; trait retiré par migration : Direct y rattache (seule la lecture est demandée), Gil lit l’objet, Lia retire le lien sans décision de plus (relevé) 130ms
+ ❯ tests/integration/acces-resume-projet-partiel.test.ts (17 tests | 1 failed) 2256ms
+   ❯ acces-resume-projet, second tour : charge, nom masqué de myPermissions, tri, portée projet, clôture (8)
+     × charge : lecture et écriture du type « action » attribuées sur Beta — aucun appel ne décide les éléments un par un 173ms
+Switched to a new branch 'devin/chantier-k-demo'
+Switched to branch 'devin/preparation-locale'
+Switched to a new branch 'devin/l-demo'
+Switched to branch 'devin/preparation-locale'
+Switched to a new branch 'livraison-libre'
+Switched to branch 'devin/preparation-locale'
+Switched to a new branch 'devin/orphelin'
+Switched to branch 'devin/preparation-locale'
+ ❯ tests/integration/connectors-lecteur-partiel.test.ts (1 test | 1 failed) 273ms
+   ❯ lecteur partiel : messages du rapprochement sûr (R9) (1)
+     × analyse, politique et synchronisation enregistrée : ni titre ni identifiant d’un objet illisible, ni état d’objet, ni numéro de ligne dans une raison 268ms
+ ❯ tests/unit/guide-limites-uc08.test.ts (29 tests | 6 failed) 37ms
+   ❯ guide etats.md, ligne UC-08 (14)
+     × emploie les états de la légende : lecture seule imposée par le noyau sur le poste détenteur, conçue non disponible ; copie partielle déjà vérifiée 8ms
+     × Q-RO et Q-PART : portée partielle au sens du code, écritures de la réunion gardées, pas d’acceptation de proposition 1ms
+     × Q-RO-IA et Q-DES-W : « conçu, non disponible » porte sur les refus, jamais sur ce que le code permet déjà 1ms
+   ❯ guide 03-methodes-studio.md, ligne UC-08 (14)
+     × emploie les états de la légende : lecture seule imposée par le noyau sur le poste détenteur, conçue non disponible ; copie partielle déjà vérifiée 1ms
+     × Q-RO et Q-PART : portée partielle au sens du code, écritures de la réunion gardées, pas d’acceptation de proposition 1ms
+     × Q-RO-IA et Q-DES-W : « conçu, non disponible » porte sur les refus, jamais sur ce que le code permet déjà 1ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 44 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/acces-fuites-preparation-divergences.test.ts > balayage des réunions : alertes et détail réduits aux objets lisibles > meetings.checkProposal et meetings.get : ni titre voisin, ni objet produit illisible
+PosError: UC08-RO2 : lecture seule du compte partiel (meetings.createProposal).
+ ❯ BackendApp.call src/backend/app/backend-app.ts:247:22
+    245|   async call<M extends ApiMethod>(method: M, ...args: undefined extend…
+    246|     const r = await this.dispatcher.invoke(method, args[0]);
+    247|     if (!r.ok) throw new PosError(r.error.code, r.error.message, r.err…
+       |                      ^
+    248|     return r.data as ApiResult<M>;
+    249|   }
+ ❯ tests/integration/acces-fuites-preparation-divergences.test.ts:231:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/44]⎯
+
+ FAIL  tests/integration/acces-fuites-preparation-divergences.test.ts > balayage des réunions : alertes et détail réduits aux objets lisibles > meetings.updateNotes et meetings.setMeetingType : même détail réduit que meetings.get (lecteur-rédacteur, rédacteur seul)
+PosError: UC08-RO2 : lecture seule du compte partiel (meetings.updateNotes).
+ ❯ BackendApp.call src/backend/app/backend-app.ts:247:22
+    245|   async call<M extends ApiMethod>(method: M, ...args: undefined extend…
+    246|     const r = await this.dispatcher.invoke(method, args[0]);
+    247|     if (!r.ok) throw new PosError(r.error.code, r.error.message, r.err…
+       |                      ^
+    248|     return r.data as ApiResult<M>;
+    249|   }
+ ❯ tests/integration/acces-fuites-preparation-divergences.test.ts:249:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/44]⎯
+
+ FAIL  tests/integration/acces-fuites-preparation-divergences.test.ts > réunions, troisième tour : invité, alertes de propositions, planification, ordre du jour > meetings.addAgendaPoint({ itemId }) : lecture exigée — même refus pour un élément illisible, d’un autre projet ou introuvable
+AssertionError: expected { …(5) } to deeply equal { capability: 'items.get', …(2) }
+
+- Expected
++ Received
+
+  {
+-   "capability": "items.get",
+-   "itemId": "01a159fc-ac53-7e66-bf8d-b6aa029e4758",
+-   "reason": "agenda_item",
++   "account": {
++     "id": "01a159fc-ac71-7324-8b08-5b74ef7d6987",
++     "name": "Rui",
++   },
++   "capability": "meetings.addAgendaPoint",
++   "label": "Ajouter un point à l’ordre du jour",
++   "projectId": "01a159fc-ac52-71fc-a60f-f7e055bdba4e",
++   "readOnly": true,
+  }
+
+ ❯ tests/integration/acces-fuites-preparation-divergences.test.ts:373:27
+    371|     for (const itemId of [hidden.id, elsewhere.id, randomUUID()]) {
+    372|       const err = await failure(app.call('meetings.addAgendaPoint', { …
+    373|       expect(err.details).toEqual({ capability: 'items.get', reason: '…
+       |                           ^
+    374|       refusals.push({ code: err.code, message: err.message });
+    375|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/44]⎯
+
+ FAIL  tests/integration/acces-fuites-preparation-divergences.test.ts > réunions, troisième tour : invité, alertes de propositions, planification, ordre du jour > meetings.addAgendaPoint : poste à copies partielles — lecture dérivée « copie » comme items.get, introuvable non couvert
+AssertionError: expected { code: 'FORBIDDEN', …(2) } to match object { code: 'NOT_FOUND' }
+(7 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "code": "NOT_FOUND",
++   "code": "FORBIDDEN",
+  }
+
+ ❯ tests/integration/acces-fuites-preparation-divergences.test.ts:408:97
+    406|     ]);
+    407|     // Objet détenu en copie : la lecture lui est accordée (comme `ite…
+    408|     expect(await failure(app.call('meetings.addAgendaPoint', { meeting…
+       |                                                                                                 ^
+    409|     // Identifiant ni réel ni copié : même refus qu'un élément illisib…
+    410|     const absent = await failure(app.call('meetings.addAgendaPoint', {…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/44]⎯
+
+ FAIL  tests/integration/acces-fuites-preparation-divergences.test.ts > réunions, troisième tour : invité, alertes de propositions, planification, ordre du jour > meetings.addAgendaPoint en rejeu : reçu et couvert, « le point fait foi » (lecture non refaite) ; local, lecture décidée pour l’auteur
+AssertionError: expected { ok: false, error: { …(3) } } to match object { ok: false, error: { …(2) } }
+(8 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+    "error": {
+      "code": "FORBIDDEN",
+      "details": {
+-       "reason": "agenda_item",
++       "account": {
++         "id": "01a159fc-ad67-75f7-896a-2f3b9dad6191",
++         "name": "Rui",
++       },
++       "capability": "meetings.addAgendaPoint",
++       "label": "Ajouter un point à l’ordre du jour",
++       "projectId": "01a159fc-ad4e-7684-85b6-dd760f60e981",
++       "readOnly": true,
+      },
+    },
+    "ok": false,
+  }
+
+ ❯ tests/integration/acces-fuites-preparation-divergences.test.ts:431:45
+    429|     // Deux entités créées : le lien d'ordre du jour et le point.
+    430|     const op = () => ({ id: newId(), method: 'meetings.addAgendaPoint'…
+    431|     expect(await sync.capture.replay(op())).toMatchObject({ ok: false,…
+       |                                             ^
+    432|     expect(await sync.capture.replay({ ...op(), source: 'received', sc…
+    433|     expect((await app.call('meetings.get', { meetingId })).agenda.map(…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/44]⎯
+
+ FAIL  tests/integration/acces-fuites-preparation-divergences.test.ts > réunions, troisième tour : invité, alertes de propositions, planification, ordre du jour > meetings.addAgendaPoint : invité rédacteur de la réunion — objet produit repris (lecture dérivée « invité », comme items.get)
+PosError: UC08-RO2 : lecture seule du compte partiel (meetings.addAgendaPoint).
+ ❯ BackendApp.call src/backend/app/backend-app.ts:247:22
+    245|   async call<M extends ApiMethod>(method: M, ...args: undefined extend…
+    246|     const r = await this.dispatcher.invoke(method, args[0]);
+    247|     if (!r.ok) throw new PosError(r.error.code, r.error.message, r.err…
+       |                      ^
+    248|     return r.data as ApiResult<M>;
+    249|   }
+ ❯ tests/integration/acces-fuites-preparation-divergences.test.ts:445:13
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/44]⎯
+
+ FAIL  tests/integration/acces-fuites-preparation-divergences.test.ts > documents.divergences : fiche du projet et éléments illisibles retirés, jamais masqués > rédacteur du seul document : deux valeurs devinées de la fiche (juste et fausse) donnent la même réponse
+PosError: UC08-RO2 : lecture seule du compte partiel (documents.syncExternal).
+ ❯ BackendApp.call src/backend/app/backend-app.ts:247:22
+    245|   async call<M extends ApiMethod>(method: M, ...args: undefined extend…
+    246|     const r = await this.dispatcher.invoke(method, args[0]);
+    247|     if (!r.ok) throw new PosError(r.error.code, r.error.message, r.err…
+       |                      ^
+    248|     return r.data as ApiResult<M>;
+    249|   }
+ ❯ guess tests/integration/acces-fuites-preparation-divergences.test.ts:497:3
+ ❯ tests/integration/acces-fuites-preparation-divergences.test.ts:535:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/44]⎯
+
+ FAIL  tests/integration/acces-fuites-preparation-divergences.test.ts > documents.divergences : emplacement qui désigne un élément illisible > rédacteur du document : titre deviné de l’élément désigné (juste et faux), même réponse
+PosError: UC08-RO2 : lecture seule du compte partiel (documents.syncExternal).
+ ❯ BackendApp.call src/backend/app/backend-app.ts:247:22
+    245|   async call<M extends ApiMethod>(method: M, ...args: undefined extend…
+    246|     const r = await this.dispatcher.invoke(method, args[0]);
+    247|     if (!r.ok) throw new PosError(r.error.code, r.error.message, r.err…
+       |                      ^
+    248|     return r.data as ApiResult<M>;
+    249|   }
+ ❯ guess tests/integration/acces-fuites-preparation-divergences.test.ts:497:3
+ ❯ tests/integration/acces-fuites-preparation-divergences.test.ts:643:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/44]⎯
+
+ FAIL  tests/integration/acces-fuites-preparation-divergences.test.ts > documents.applyDivergence : la permission d’écrire le document ne suffit pas pour la fiche du projet ni un autre objet > rédacteur du seul document : même refus pour toute ligne d’un autre élément — qu’elle existe, ait changé ou non ; rien n’est écrit
+AssertionError: expected { key: 'actions[A-1].titre', …(2) } to deeply equal { key: 'actions[A-1].titre', …(2) }
+
+- Expected
++ Received
+
+  {
+    "code": "FORBIDDEN",
+    "details": {
+-     "capability": "items.update",
+-     "key": "actions[A-1].titre",
+-     "reason": "divergence_target",
++     "account": {
++       "id": "01a159fc-b358-763d-99d7-17f0f95e2b7f",
++       "name": "Red",
++     },
++     "capability": "documents.applyDivergence",
++     "label": "Reporter un écart de document",
++     "projectId": "01a159fc-b336-75b1-909f-a4662cf3d75a",
++     "readOnly": true,
+    },
+    "key": "actions[A-1].titre",
+  }
+
+ ❯ tests/integration/acces-fuites-preparation-divergences.test.ts:710:61
+    708|     for (const key of rowKeys) {
+    709|       const err = await failure(app.call('documents.applyDivergence', …
+    710|       expect({ key, code: err.code, details: err.details }).toEqual({ …
+       |                                                             ^
+    711|       expect(err.message).toMatch(/^Report refusé/);
+    712|       messages.add(withoutRef(err.message, key));
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/44]⎯
+
+ FAIL  tests/integration/acces-fuites-preparation-divergences.test.ts > documents.applyDivergence : la permission d’écrire le document ne suffit pas pour la fiche du projet ni un autre objet > avec « Lire » et « Modifier » le projet, ou l’objet : le report passe ; les autres lignes, même refus
+AssertionError: expected { …(5) } to deeply equal { capability: 'items.update', …(2) }
+
+- Expected
++ Received
+
+  {
+-   "capability": "items.update",
+-   "key": "actions[A-1].titre",
+-   "reason": "divergence_target",
++   "account": {
++     "id": "01a159fc-b3ce-7b50-b3ba-2f882e1fdfad",
++     "name": "Pre",
++   },
++   "capability": "documents.applyDivergence",
++   "label": "Reporter un écart de document",
++   "projectId": "01a159fc-b3b0-7650-b813-dfbe4e6dfa73",
++   "readOnly": true,
+  }
+
+ ❯ tests/integration/acces-fuites-preparation-divergences.test.ts:748:28
+    746|     const unread = await failure(app.call('documents.applyDivergence',…
+    747|     const missing = await failure(app.call('documents.applyDivergence'…
+    748|     expect(unread.details).toEqual(REPORT_DETAILS('items.update', a1Ke…
+       |                            ^
+    749|     expect(withoutRef(unread.message, a1Key)).toBe(withoutRef(missing.…
+    750|     // Quatrième tour : un report dans la fiche exige aussi « Lire un …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/44]⎯
+
+ FAIL  tests/integration/acces-fuites-preparation-divergences.test.ts > documents.applyDivergence : la permission d’écrire le document ne suffit pas pour la fiche du projet ni un autre objet > rédacteur de tout élément du type listé, sans le lire : même refus pour toute ligne — introuvable, ajoutée, évoluée, reportable
+AssertionError: expected { key: 'actions[A-99]', …(2) } to deeply equal { key: 'actions[A-99]', …(2) }
+
+- Expected
++ Received
+
+  {
+    "code": "FORBIDDEN",
+    "details": {
+-     "capability": "items.update",
+-     "key": "actions[A-99]",
+-     "reason": "divergence_target",
++     "account": {
++       "id": "01a159fc-b457-73c5-9687-58aadbc37909",
++       "name": "Typ",
++     },
++     "capability": "documents.applyDivergence",
++     "label": "Reporter un écart de document",
++     "projectId": "01a159fc-b43a-72d9-a494-c649e2253ffe",
++     "readOnly": true,
+    },
+    "key": "actions[A-99]",
+  }
+
+ ❯ tests/integration/acces-fuites-preparation-divergences.test.ts:782:61
+    780|     for (const key of keys) {
+    781|       const err = await failure(app.call('documents.applyDivergence', …
+    782|       expect({ key, code: err.code, details: err.details }).toEqual({ …
+       |                                                             ^
+    783|       messages.add(withoutRef(err.message, key));
+    784|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/44]⎯
+
+ FAIL  tests/integration/acces-fuites-preparation-divergences.test.ts > documents.applyDivergence : la permission d’écrire le document ne suffit pas pour la fiche du projet ni un autre objet > refus du noyau après le contrôle (règle remplie avant le report, plus après) : refus du module, détails sans valeur de l’objet
+AssertionError: expected { code: 'FORBIDDEN', …(2) } to deeply equal { code: 'FORBIDDEN', …(2) }
+
+- Expected
++ Received
+
+  {
+    "code": "FORBIDDEN",
+    "details": {
+-     "capability": "items.update",
+-     "key": "actions[A-1].titre",
+-     "reason": "divergence_target",
++     "account": {
++       "id": "01a159fc-b4db-7c7a-a443-74ad80f1407f",
++       "name": "Rul",
++     },
++     "capability": "documents.applyDivergence",
++     "label": "Reporter un écart de document",
++     "projectId": "01a159fc-b4b0-7f2d-990e-4f56242c89e9",
++     "readOnly": true,
+    },
+-   "message": StringMatching /^Report refusé : cette valeur irait dans l’objet A-1/,
++   "message": "UC08-RO2 : lecture seule du compte partiel (documents.applyDivergence).",
+  }
+
+ ❯ tests/integration/acces-fuites-preparation-divergences.test.ts:811:17
+    809|     const key = `actions[${a1.ref}].titre`;
+    810|     const err = await failure(app.call('documents.applyDivergence', { …
+    811|     expect(err).toEqual({ code: 'FORBIDDEN', message: expect.stringMat…
+       |                 ^
+    812|     expect(leaks(err.details, ['Mia', 'Titre du document', 'Action une…
+    813|     await app.call('access.selectAccount', { accountId: owner.id });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/44]⎯
+
+ FAIL  tests/integration/acces-fuites-preparation-divergences.test.ts > documents.applyDivergence : réponse identique sans rien écrire, avec la valeur juste et avec une fausse > champ « référence » du document vers une décision illisible : même refus ; lecteur de la décision : réponses du module
+PosError: UC08-RO2 : lecture seule du compte partiel (documents.syncExternal).
+ ❯ BackendApp.call src/backend/app/backend-app.ts:247:22
+    245|   async call<M extends ApiMethod>(method: M, ...args: undefined extend…
+    246|     const r = await this.dispatcher.invoke(method, args[0]);
+    247|     if (!r.ok) throw new PosError(r.error.code, r.error.message, r.err…
+       |                      ^
+    248|     return r.data as ApiResult<M>;
+    249|   }
+ ❯ tryReport tests/integration/acces-fuites-preparation-divergences.test.ts:893:5
+ ❯ tests/integration/acces-fuites-preparation-divergences.test.ts:913:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/44]⎯
+
+ FAIL  tests/integration/acces-fuites-preparation-divergences.test.ts > documents.applyDivergence : réponse identique sans rien écrire, avec la valeur juste et avec une fausse > cellule « référence » d’une action lue et modifiable, vers une décision illisible : même refus ; lecteur de la décision : réponses du module
+PosError: UC08-RO2 : lecture seule du compte partiel (documents.syncExternal).
+ ❯ BackendApp.call src/backend/app/backend-app.ts:247:22
+    245|   async call<M extends ApiMethod>(method: M, ...args: undefined extend…
+    246|     const r = await this.dispatcher.invoke(method, args[0]);
+    247|     if (!r.ok) throw new PosError(r.error.code, r.error.message, r.err…
+       |                      ^
+    248|     return r.data as ApiResult<M>;
+    249|   }
+ ❯ tryReport tests/integration/acces-fuites-preparation-divergences.test.ts:893:5
+ ❯ tests/integration/acces-fuites-preparation-divergences.test.ts:943:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/44]⎯
+
+ FAIL  tests/integration/acces-fuites-preparation-divergences.test.ts > documents.applyDivergence : réponse identique sans rien écrire, avec la valeur juste et avec une fausse > « Modifier un projet » sans « Lire un projet » : même refus pour toute liaison de la fiche, valeur devinée ou non ; rien n’est écrit
+PosError: UC08-RO2 : lecture seule du compte partiel (documents.syncExternal).
+ ❯ BackendApp.call src/backend/app/backend-app.ts:247:22
+    245|   async call<M extends ApiMethod>(method: M, ...args: undefined extend…
+    246|     const r = await this.dispatcher.invoke(method, args[0]);
+    247|     if (!r.ok) throw new PosError(r.error.code, r.error.message, r.err…
+       |                      ^
+    248|     return r.data as ApiResult<M>;
+    249|   }
+ ❯ tryReport tests/integration/acces-fuites-preparation-divergences.test.ts:893:5
+ ❯ tests/integration/acces-fuites-preparation-divergences.test.ts:997:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/44]⎯
+
+ FAIL  tests/integration/acces-fuites-preparation-divergences.test.ts > documents.applyDivergence : réponse identique sans rien écrire, avec la valeur juste et avec une fausse > élément désigné supprimé (hors des éléments du projet) : même refus que pour un élément illisible ; lecteur du projet : réponses du module
+AssertionError: expected { code: 'FORBIDDEN', …(2) } to match object { code: 'FORBIDDEN', …(1) }
+(8 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+    "code": "FORBIDDEN",
+    "details": {
+-     "reason": "divergence_reference",
++     "account": {
++       "id": "01a159fc-b7ec-75ba-9932-be8d72ed7317",
++       "name": "Wri",
++     },
++     "capability": "documents.applyDivergence",
++     "label": "Reporter un écart de document",
++     "projectId": "01a159fc-b7d5-7010-b7c5-09906013be96",
++     "readOnly": true,
+    },
+  }
+
+ ❯ tests/integration/acces-fuites-preparation-divergences.test.ts:1023:18
+    1021|     // La comparaison rend désormais l'identifiant brut ; la réponse n…
+    1022|     expect(await tryReport(app, documentId, workingPath, 'redacteur'))…
+    1023|     expect(live).toMatchObject({ code: 'FORBIDDEN', details: { reason:…
+       |                  ^
+    1024|     // Lecteur de tout le projet (qui connaît chaque élément) : répons…
+    1025|     await member(app, owner.id, 'Prw', [
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/44]⎯
+
+ FAIL  tests/integration/acces-rattachement-reunion.test.ts > règle 3 : source d’une proposition décidée à blanc, quel que soit sourceKind > Tia (type action) : création et modification rattachées à Copil refusées FORBIDDEN, `meeting` et `bidon` (rouge) ; source AUTRE acceptée (garde)
+AssertionError: expected { code: 'FORBIDDEN', …(2) } to deeply equal { code: 'FORBIDDEN', …(2) }
+
+- Expected
++ Received
+
+  {
+    "code": "FORBIDDEN",
+    "details": {
+-     "reason": "proposal_source",
++     "account": {
++       "id": "01a159ff-1ed3-780d-8514-ff54a7ce50e8",
++       "name": "Tia",
++     },
++     "capability": "proposals.create",
++     "label": "Créer une proposition",
++     "projectId": "01a159ff-1eb3-75e1-ba2b-bc3d5d4e25d9",
++     "readOnly": true,
+    },
+-   "message": "La source indiquée n’existe pas ou ce compte ne peut pas y rattacher une proposition.",
++   "message": "UC08-RO2 : lecture seule du compte partiel (proposals.create).",
+  }
+
+ ❯ tests/integration/acces-rattachement-reunion.test.ts:161:22
+    159|         w.app.call('proposals.create', { projectId: w.alpha, sourceKin…
+    160|       );
+    161|       expect(create).toEqual({ code: 'FORBIDDEN', message: SOURCE_REFU…
+       |                      ^
+    162|       const update = await failure(
+    163|         w.app.call('proposals.create', { projectId: w.alpha, sourceKin…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/44]⎯
+
+ FAIL  tests/integration/acces-rattachement-reunion.test.ts > règle 3 : source d’une proposition décidée à blanc, quel que soit sourceKind > gardes : Rémi propose depuis Copil (meetings.createProposal et proposals.create d’une réunion) ; l’administratrice reçoit encore « introuvable »
+PosError: UC08-RO2 : lecture seule du compte partiel (meetings.createProposal).
+ ❯ BackendApp.call src/backend/app/backend-app.ts:247:22
+    245|   async call<M extends ApiMethod>(method: M, ...args: undefined extend…
+    246|     const r = await this.dispatcher.invoke(method, args[0]);
+    247|     if (!r.ok) throw new PosError(r.error.code, r.error.message, r.err…
+       |                      ^
+    248|     return r.data as ApiResult<M>;
+    249|   }
+ ❯ tests/integration/acces-rattachement-reunion.test.ts:214:24
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/44]⎯
+
+ FAIL  tests/integration/acces-rattachement-reunion.test.ts > règle 3 : source d’une proposition décidée à blanc, quel que soit sourceKind > écriture de service (opération « assistant ») : Gus (portée objet sur Copil) acceptée (garde) ; Direct (aucun droit `meetings`) refusée (rouge)
+PosError: La source indiquée n’existe pas ou ce compte ne peut pas y rattacher une proposition.
+ ❯ ProposalService.assertCitableSource src/backend/modules/core/proposals.ts:361:11
+    359|     const method = source.meeting ? 'meetings.createProposal' : 'items…
+    360|     if (decidedForCaller(this.s, 'propose', method, source.target, `So…
+    361|     throw new PosError('FORBIDDEN', UNCITABLE_SOURCE_MESSAGE, { reason…
+       |           ^
+    362|   }
+    363|
+ ❯ src/backend/modules/core/proposals.ts:240:14
+ ❯ src/backend/workspace/session.ts:260:21
+ ❯ SqliteDb.transaction src/backend/db/sqlite.ts:138:22
+ ❯ WorkspaceSession.tx src/backend/workspace/session.ts:258:24
+ ❯ ProposalService.create src/backend/modules/core/proposals.ts:233:19
+ ❯ tests/integration/acces-rattachement-reunion.test.ts:229:19
+ ❯ runAsServiceOperation src/backend/workspace/call-context.ts:133:18
+ ❯ WorkspaceSession.runServiceOperation src/backend/workspace/session.ts:328:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[19/44]⎯
+
+ FAIL  tests/integration/acces-rattachement-reunion.test.ts > règle 1 : links.create de genre produced_by refusé par l’API en équipe > chaîne rev12 : Lia relie SECRETE-S à Copil — VALIDATION, aucun lien, Gil toujours refusé (rouge) ; `relates_to` accepté (garde)
+AssertionError: expected { code: 'FORBIDDEN', …(2) } to match object { code: 'VALIDATION', …(1) }
+(6 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "code": "VALIDATION",
+-   "message": "Ce genre de lien est posé par l’acceptation d’une proposition de réunion ; il ne se crée pas à la main.",
++   "code": "FORBIDDEN",
++   "message": "UC08-RO2 : lecture seule du compte partiel (links.create).",
+  }
+
+ ❯ tests/integration/acces-rattachement-reunion.test.ts:307:21
+    305|     await w.as('Lia');
+    306|     const refused = await failure(w.app.call('links.create', { project…
+    307|     expect(refused).toMatchObject({ code: 'VALIDATION', message: RESER…
+       |                     ^
+    308|     expect(linksOf(w, w.secrete.id)).toEqual([]);
+    309|     await w.as('Gil');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[20/44]⎯
+
+ FAIL  tests/integration/acces-rattachement-reunion.test.ts > règle 2 : links.delete d’un lien produced_by vers une réunion exige aussi de pouvoir proposer depuis elle > Lia (liens sur l’espace, n’écrit pas Copil) : refusée FORBIDDEN avec le message de la règle 2, lien gardé (rouge)
+AssertionError: expected { code: 'FORBIDDEN', …(2) } to deeply equal { code: 'FORBIDDEN', …(2) }
+
+- Expected
++ Received
+
+  {
+    "code": "FORBIDDEN",
+    "details": {
+-     "capability": "meetings.createProposal",
+-     "reason": "produced_by_link",
++     "account": {
++       "id": "01a159ff-25e6-7838-85e5-4157ff175c72",
++       "name": "Lia",
+      },
+-   "message": "Retrait refusé : ce lien rattache un élément à la réunion qui l’a produit ; le retirer demande aussi « Créer une proposition depuis une réunion » sur cette réunion.",
++     "capability": "links.delete",
++     "label": "Supprimer un lien",
++     "projectId": "01a159ff-25dc-7c1b-aee1-44598cd1699d",
++     "readOnly": true,
++   },
++   "message": "UC08-RO2 : lecture seule du compte partiel (links.delete).",
+  }
+
+ ❯ tests/integration/acces-rattachement-reunion.test.ts:354:21
+    352|     await w.as('Lia');
+    353|     const refused = await failure(w.app.call('links.delete', { id: lin…
+    354|     expect(refused).toEqual({ code: 'FORBIDDEN', message: DETACH_REFUS…
+       |                     ^
+    355|     expect(linksOf(w, itemId)).toEqual([{ to_id: w.copil.id, kind: 'pr…
+    356|     for (const secret of ['Copil secret', w.copil.ref, 'Produite pour …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[21/44]⎯
+
+ FAIL  tests/integration/acces-rattachement-reunion.test.ts > règle 2 : links.delete d’un lien produced_by vers une réunion exige aussi de pouvoir proposer depuis elle > gardes : Rémi-L et l’administratrice retirent le lien
+PosError: UC08-RO2 : lecture seule du compte partiel (links.delete).
+ ❯ BackendApp.call src/backend/app/backend-app.ts:247:22
+    245|   async call<M extends ApiMethod>(method: M, ...args: undefined extend…
+    246|     const r = await this.dispatcher.invoke(method, args[0]);
+    247|     if (!r.ok) throw new PosError(r.error.code, r.error.message, r.err…
+       |                      ^
+    248|     return r.data as ApiResult<M>;
+    249|   }
+ ❯ tests/integration/acces-rattachement-reunion.test.ts:375:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22/44]⎯
+
+ FAIL  tests/integration/acces-rattachement-reunion.test.ts > règle 2 : links.delete d’un lien produced_by vers une réunion exige aussi de pouvoir proposer depuis elle > `to_id` absent de la table des éléments (objet hors de la copie détenue) : Lia refusée FORBIDDEN `produced_by_link`, l’administratrice le retire (rouge contre « if (!to.meeting) return; »)
+AssertionError: expected { code: 'FORBIDDEN', …(2) } to deeply equal { code: 'FORBIDDEN', …(2) }
+
+- Expected
++ Received
+
+  {
+    "code": "FORBIDDEN",
+    "details": {
+-     "capability": "meetings.createProposal",
+-     "reason": "produced_by_link",
++     "account": {
++       "id": "01a159ff-27c7-702e-bf50-d655727c0be6",
++       "name": "Lia",
+      },
+-   "message": "Retrait refusé : ce lien rattache un élément à la réunion qui l’a produit ; le retirer demande aussi « Créer une proposition depuis une réunion » sur cette réunion.",
++     "capability": "links.delete",
++     "label": "Supprimer un lien",
++     "projectId": "01a159ff-27bd-7bc2-9884-d5f87a3afd44",
++     "readOnly": true,
++   },
++   "message": "UC08-RO2 : lecture seule du compte partiel (links.delete).",
+  }
+
+ ❯ tests/integration/acces-rattachement-reunion.test.ts:397:21
+    395|     await w.as('Lia');
+    396|     const refused = await failure(w.app.call('links.delete', { id: one…
+    397|     expect(refused).toEqual({ code: 'FORBIDDEN', message: DETACH_REFUS…
+       |                     ^
+    398|     expect(linksOf(w, one.itemId)).toEqual([{ to_id: absentOne, kind: …
+    399|     // L'administratrice (tout l'espace) passe la décision sur la cibl…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[23/44]⎯
+
+ FAIL  tests/integration/acces-rattachement-reunion.test.ts > règle 2 : links.delete d’un lien produced_by vers une réunion exige aussi de pouvoir proposer depuis elle > ligne de réunion corrompue (valeurs hors méthode, puis champs illisibles) : aucune WORKSPACE_INVALID avant la décision — Lia et Wil reçoivent le refus commun, l’administratrice retire le lien
+AssertionError: expected { code: 'WORKSPACE_INVALID', …(2) } to deeply equal { code: 'FORBIDDEN', …(2) }
+
+- Expected
++ Received
+
+  {
+-   "code": "FORBIDDEN",
++   "code": "WORKSPACE_INVALID",
+    "details": {
+-     "capability": "meetings.createProposal",
+-     "reason": "produced_by_link",
++     "entityId": "01a159ff-2846-70f0-a364-7d8cb62192b5",
++     "issues": [
++       {
++         "message": "« Date » doit être une date valide (AAAA-MM-JJ).",
++         "path": "fields.date_reunion",
+        },
+-   "message": "Retrait refusé : ce lien rattache un élément à la réunion qui l’a produit ; le retirer demande aussi « Créer une proposition depuis une réunion » sur cette réunion.",
++     ],
++   },
++   "message": "Les valeurs enregistrées ne correspondent plus à la méthode de cet élément. Rien n’a été modifié : conservez une copie de l’espace pour sa récupération.",
+  }
+
+ ❯ tests/integration/acces-rattachement-reunion.test.ts:426:77
+    424|       // Règle 2 : Lia reçoit le refus d'E2, jamais WORKSPACE_INVALID …
+    425|       await w.as('Lia');
+    426|       expect(await failure(w.app.call('links.delete', { id: one.linkId…
+       |                                                                             ^
+    427|         code: 'FORBIDDEN',
+    428|         message: DETACH_REFUSED,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[24/44]⎯
+
+ FAIL  tests/integration/acces-rattachement-reunion.test.ts > règle 2 : links.delete d’un lien produced_by vers une réunion exige aussi de pouvoir proposer depuis elle > garde : lien produced_by vers un élément qui n’est pas une réunion (AUTRE) — Lia le retire, Gil ne lit l’objet ni avant ni après
+PosError: UC08-RO2 : lecture seule du compte partiel (proposals.create).
+ ❯ BackendApp.call src/backend/app/backend-app.ts:247:22
+    245|   async call<M extends ApiMethod>(method: M, ...args: undefined extend…
+    246|     const r = await this.dispatcher.invoke(method, args[0]);
+    247|     if (!r.ok) throw new PosError(r.error.code, r.error.message, r.err…
+       |                      ^
+    248|     return r.data as ApiResult<M>;
+    249|   }
+ ❯ tests/integration/acces-rattachement-reunion.test.ts:452:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[25/44]⎯
+
+ FAIL  tests/integration/acces-rattachement-reunion.test.ts > limite écrite : une ancienne réunion dont le type a perdu le trait `meeting` (EC-22) n’est plus traitée comme une réunion > réunion encore typée : Direct refusé (rouge) ; trait retiré par migration : Direct y rattache (seule la lecture est demandée), Gil lit l’objet, Lia retire le lien sans décision de plus (relevé)
+PosError: UC08-RO2 : lecture seule du compte partiel (links.delete).
+ ❯ BackendApp.call src/backend/app/backend-app.ts:247:22
+    245|   async call<M extends ApiMethod>(method: M, ...args: undefined extend…
+    246|     const r = await this.dispatcher.invoke(method, args[0]);
+    247|     if (!r.ok) throw new PosError(r.error.code, r.error.message, r.err…
+       |                      ^
+    248|     return r.data as ApiResult<M>;
+    249|   }
+ ❯ tests/integration/acces-rattachement-reunion.test.ts:519:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[26/44]⎯
+
+ FAIL  tests/integration/acces-resume-projet-partiel.test.ts > acces-resume-projet, second tour : charge, nom masqué de myPermissions, tri, portée projet, clôture > charge : lecture et écriture du type « action » attribuées sur Beta — aucun appel ne décide les éléments un par un
+AssertionError: expected { allowed: false, …(2) } to deeply equal { allowed: true }
+
+- Expected
++ Received
+
+  {
+-   "allowed": true,
++   "allowed": false,
++   "details": {
++     "capability": "items.create",
++     "readOnly": true,
++   },
++   "message": "UC08-RO2-SW : lecture seule du compte partiel (items.create).",
+  }
+
+ ❯ tests/integration/acces-resume-projet-partiel.test.ts:271:36
+    269|     // Appels accordés : le nom masqué n'est pas résolu (la liste du c…
+    270|     await app.call('methods.list');
+    271|     expect(serviceWrite('action')).toEqual({ allowed: true });
+       |                                    ^
+    272|     expect(decisions.listings()).toBe(0);
+    273|     // Appels de la relecture : un appel accordé, la liste, un refus, …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[27/44]⎯
+
+ FAIL  tests/integration/connectors-lecteur-partiel.test.ts > lecteur partiel : messages du rapprochement sûr (R9) > analyse, politique et synchronisation enregistrée : ni titre ni identifiant d’un objet illisible, ni état d’objet, ni numéro de ligne dans une raison
+PosError: UC08-RO2 : lecture seule du compte partiel (connectors.run).
+ ❯ BackendApp.call src/backend/app/backend-app.ts:247:22
+    245|   async call<M extends ApiMethod>(method: M, ...args: undefined extend…
+    246|     const r = await this.dispatcher.invoke(method, args[0]);
+    247|     if (!r.ok) throw new PosError(r.error.code, r.error.message, r.err…
+       |                      ^
+    248|     return r.data as ApiResult<M>;
+    249|   }
+ ❯ asColine tests/integration/connectors-lecteur-partiel.test.ts:63:93
+ ❯ tests/integration/connectors-lecteur-partiel.test.ts:81:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[28/44]⎯
+
+ FAIL  tests/integration/documents-one.test.ts > ONE réel : moteur préparé, corpus binaire fictif et API Documents > importe et prévisualise deux pages Unicode, conserve original/index/pertes après réouverture (formats:one:import) (formats:one:preview)
+AssertionError: Le lecteur OneNote facultatif est absent. Préparez le composant avec l’application ; aucun téléchargement n’est effectué à l’import.: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ tests/integration/documents-one.test.ts:41:46
+     39|   it('importe et prévisualise deux pages Unicode, conserve original/in…
+     40|     const status = await app.call('documents.oneStatus', { refresh: tr…
+     41|     expect(status.available, status.message).toBe(true);
+       |                                              ^
+     42|     sourcePath = join(fixtures, 'multipage.one');
+     43|     const original = readFileSync(sourcePath), authored = expected('mu…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[29/44]⎯
+
+ FAIL  tests/integration/documents-one.test.ts > ONE réel : moteur préparé, corpus binaire fictif et API Documents > lit les quatre cellules du tableau réel dans leur ordre, avec perte de mise en page explicite
+PosError: Le lecteur OneNote facultatif est absent. Préparez le composant avec l’application ; aucun téléchargement n’est effectué à l’import.
+ ❯ BackendApp.call src/backend/app/backend-app.ts:247:22
+    245|   async call<M extends ApiMethod>(method: M, ...args: undefined extend…
+    246|     const r = await this.dispatcher.invoke(method, args[0]);
+    247|     if (!r.ok) throw new PosError(r.error.code, r.error.message, r.err…
+       |                      ^
+    248|     return r.data as ApiResult<M>;
+    249|   }
+ ❯ tests/integration/documents-one.test.ts:68:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[30/44]⎯
+
+ FAIL  tests/integration/documents-one.test.ts > ONE réel : moteur préparé, corpus binaire fictif et API Documents > encre réelle : refus explicite du contenu entier, aucune version partielle
+AssertionError: expected PosError: Le lecteur OneNote facultatif e… { …(2) } to match object { code: 'UNSUPPORTED', …(1) }
+(1 matching property omitted from actual)
+
+- Expected
++ Received
+
+- {
++ PosError {
+    "code": "UNSUPPORTED",
+    "details": {
+      "one": {
+-       "losses": ArrayContaining [
+-         ObjectContaining {
+-           "kind": "INK_NOT_RENDERED",
+-         },
+-       ],
+-       "reason": "UNSUPPORTED_CONTENT",
++       "reason": "COMPONENT_MISSING",
+      },
+    },
+  }
+
+ ❯ tests/integration/documents-one.test.ts:88:61
+     86|     sourcePath = join(fixtures, 'unsupported-ink.one');
+     87|     const bytes = readFileSync(sourcePath);
+     88|     await expect(app.call('documents.importFile', params())).rejects.t…
+       |                                                             ^
+     89|       code: 'UNSUPPORTED',
+     90|       details: { one: { reason: 'UNSUPPORTED_CONTENT', losses: expect.…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[31/44]⎯
+
+ FAIL  tests/integration/documents-one.test.ts > ONE réel : moteur préparé, corpus binaire fictif et API Documents > synchronise une vraie copie ONE modifiée puis importe une nouvelle version sans écraser les précédentes
+PosError: Le lecteur OneNote facultatif est absent. Préparez le composant avec l’application ; aucun téléchargement n’est effectué à l’import.
+ ❯ BackendApp.call src/backend/app/backend-app.ts:247:22
+    245|   async call<M extends ApiMethod>(method: M, ...args: undefined extend…
+    246|     const r = await this.dispatcher.invoke(method, args[0]);
+    247|     if (!r.ok) throw new PosError(r.error.code, r.error.message, r.err…
+       |                      ^
+    248|     return r.data as ApiResult<M>;
+    249|   }
+ ❯ tests/integration/documents-one.test.ts:100:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[32/44]⎯
+
+ FAIL  tests/integration/extensions-x3-securite.test.ts > M2-N-4 : attente du choix d’un fichier > décompte suspendu pendant le dialogue, repris après ; choix au-delà de la limite propre : abandonné, rien n’est lu
+AssertionError: expected { ok: false, …(1) } to match object { ok: true, data: { chosen: true } }
+(3 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "data": {
+-     "chosen": true,
+-   },
+-   "ok": true,
++   "ok": false,
+  }
+
+ ❯ tests/integration/extensions-x3-securite.test.ts:196:18
+    194|     app.registerHandlers({ 'shell.chooseFile': () => ((pausedDuringDia…
+    195|     const ok = await run(async (ctx) => ({ f: await ctx.call('files.ch…
+    196|     expect(ok.f).toMatchObject({ ok: true, data: { chosen: true } });
+       |                  ^
+    197|     expect(pausedDuringDialog).toBe(1);
+    198|     expect(host.clockEvents).toEqual(['pause', 'reprise']);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[33/44]⎯
+
+ FAIL  tests/integration/extensions-x3-securite.test.ts > M2-N-8 : fichier choisi > /proc, /sys, /dev et fichiers non ordinaires refusés ; fichier d’un autre espace du poste refusé ; titre présenté comme texte de l’extension
+AssertionError: expected 'Fichier du système (/proc, /sys, /dev…' to contain 'espace de travail du poste'
+
+Expected: "espace de travail du poste"
+Received: "Fichier du système (/proc, /sys, /dev) : il ne peut pas être remis à une extension."
+
+ ❯ tests/integration/extensions-x3-securite.test.ts:344:44
+    342|     for (const a of attempts) expect(results[a], a).toMatchObject({ ok…
+    343|     if (process.platform === 'linux') expect(results['/proc/self/statu…
+    344|     expect(results[other]!.error!.message).toContain('espace de travai…
+       |                                            ^
+    345|     expect(JSON.stringify(results)).not.toContain('AUTRE-ESPACE');
+    346|     expect(titles[0]).toBe('Extension « Lecture d’un projet (exemple) …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[34/44]⎯
+
+ FAIL  tests/integration/extensions-x3.test.ts > files.choose : fichier choisi dans le dialogue du système, lecture seule > contenu remis ; aucun chemin rendu ; annulation ; fichiers de l’espace, des réglages, lien, trop gros refusés ; au plus 3 choix
+AssertionError: expected { ok: false, …(1) } to match object { ok: true, …(1) }
+(3 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "data": {
+-     "chosen": true,
+-     "name": "note.txt",
+-     "size": 14,
+-   },
+-   "ok": true,
++   "ok": false,
+  }
+
+ ❯ tests/integration/extensions-x3.test.ts:135:16
+    133|     }
+    134|     const [ok, cancel, settings, fourth, workspace, link, big, eighth]…
+    135|     expect(ok).toMatchObject({ ok: true, data: { chosen: true, name: '…
+       |                ^
+    136|     expect(Buffer.from(ok!.data!.base64 as string, 'base64').toString(…
+    137|     expect(JSON.stringify(ok)).not.toContain(outside);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[35/44]⎯
+
+ FAIL  tests/integration/formats-pieces.test.ts > aperçu d’un fichier de document > faux ONE : import refusé sans objet, version, index ni écriture de pièce
+AssertionError: Le lecteur OneNote facultatif est absent. Préparez le composant avec l’application ; aucun téléchargement n’est effectué à l’import.: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ tests/integration/formats-pieces.test.ts:76:106
+     74|     writeFileSync(one, fake);
+     75|     const status = await app.call('documents.oneStatus', { refresh: tr…
+     76|     if (process.platform === 'linux' && process.arch === 'x64') expect…
+       |                                                                                                          ^
+     77|     await expect(app.call('documents.importFile', { projectId, typeKey…
+     78|       code: 'UNSUPPORTED',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[36/44]⎯
+
+ FAIL  tests/unit/formats-matrix.test.ts > déclarations et preuves (formats:matrice) > chaque case « couverte » est prouvée : les fichiers cités sont exécutés et la marque figure dans le titre d’un test réellement passé (ni ignoré, ni « à faire ») ; seules les cases d’un composant facultatif absent ici (autre plate-forme, ou Access ni préparé ni exigé) sont écartées, et signalées à part
+AssertionError: expected [ { …(2) }, { …(2) }, { …(2) } ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   {
++     "file": "tests/integration/documents-one.test.ts",
++     "tag": "formats:one:import",
++   },
++   {
++     "file": "tests/integration/documents-one.test.ts",
++     "tag": "formats:one:preview",
++   },
++   {
++     "file": "tests/integration/imports-odb.test.ts",
++     "tag": "formats:odb:import",
++   },
++ ]
+
+ ❯ tests/unit/formats-matrix.test.ts:128:23
+    126|       expect(requiredProofs().length).toBeGreaterThan(0);
+    127|       const missing = proofVerdicts().filter((p) => p.verdict === 'man…
+    128|       expect(missing).toEqual([]);
+       |                       ^
+    129|     },
+    130|     600_000,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[37/44]⎯
+
+ FAIL  tests/unit/formats-pieces.test.ts > lecteurs : chaque déclaration a son lecteur (et ses extensions) > ONE passe par le vrai lecteur asynchrone, qualifié seulement sur Linux x64
+PosError: Le lecteur OneNote facultatif est absent. Préparez le composant avec l’application ; aucun téléchargement n’est effectué à l’import.
+ ❯ readOne src/backend/modules/documents/one.ts:277:11
+    275|     if (PosError.is(e)) throw e;
+    276|     const status = unavailable(e);
+    277|     throw new PosError('UNSUPPORTED', status.message, { one: { reason:…
+       |           ^
+    278|   }
+    279| }
+ ❯ tests/unit/formats-pieces.test.ts:49:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[38/44]⎯
+
+ FAIL  tests/unit/guide-limites-uc08.test.ts > guide etats.md, ligne UC-08 > emploie les états de la légende : lecture seule imposée par le noyau sur le poste détenteur, conçue non disponible ; copie partielle déjà vérifiée
+AssertionError: expected '| UC-08 | Formulaires, vues, tableaux…' to match /lecture seule du lecteur partiel : co…/
+
+- Expected:
+/lecture seule du lecteur partiel : conçu, non disponible sur le poste qui détient le projet, où le noyau doit l’imposer/
+
++ Received:
+"| UC-08 | Formulaires, vues, tableaux de bord | vérifié (Linux), hors droits | Vérifié sous Linux (formulaires, vues, tableaux de bord). Limites décidées le 2026-10-18 (D-UC08-2, D-UC08-5, D-UC08-6, D-UC08-7, D-UC08-8, D-UC08-ACC, `DECISIONS.md`, 2026-10-18 ; précisées le 2026-10-19 par Q-RO, Q-PART, Q-DES, Q-VIS, Q-COPY, Q-ACC-W, Q-RO-IA, Q-DES-W, `DECISIONS.md`, 2026-10-19 ; revues le 2026-10-20 par UC08-SIMPLIFIER, UC08-MOI-PARTIEL, UC08-RO-IMPORT, UC08-DESIGNE-LIT, UC08-REGEN, UC08-RJ-TOUS, UC08-TEST-ASSIST, `DECISIONS.md`, 2026-10-20) : droits par champ non prévus pour l’instant (un compte qui lit un élément en lit tous les champs ; un compte qui peut le modifier peut en modifier tous les champs, sauf les champs calculés) ; vue réservée à des rôles non prévue pour l’instant (le masquage d’une vue dont aucun type n’est lisible : conçu, non disponible ; une capacité « voir la vue » pourra s’ajouter plus tard) ; compte rendu d’une réunion : tout lecteur qui voit le compte rendu le voit en entier ; il nomme les éléments (référence, titre et faits clés — responsable, échéance, date — au moment de la préparation), y compris ceux que ce lecteur ne peut pas lire ; le titre d’un élément repris à l’ordre du jour ou visé par une proposition reste visible au lecteur de la réunion, sans ouvrir l’élément sauf s’il y est désigné (D-UC08-8) ; « Préparer le compte rendu » reste ouvert à tout rédacteur de la réunion qui n’est pas de portée partielle, qui peut relire le titre et les faits clés actuels d’éléments qu’il ne lit pas (D-UC08-7) ; pour un rédacteur de portée partielle, il est reporté avec les écritures de sa réunion (UC08-SIMPLIFIER) ; lecture seule du lecteur partiel : intégré, non vérifié de bout en bout sur le poste qui détient le projet, où le noyau l’impose à un compte de portée partielle au sens du code (lecture limitée à un type ou à des objets, sans « Lire un projet », ou sous une règle « @moi », UC08-MOI-PARTIEL), avec une seule exception : sur une action de ce projet où il est désigné et qu’il peut lire, il en modifie les champs et en change l’état selon ses rôles (D-UC08-2, Q-PART, UC08-SIMPLIFIER, UC08-DESIGNE-LIT) ; il n’y importe aucun fichier et n’y lance aucun connecteur (UC08-RO-IMPORT) ; conseil : pour qu’un rédacteur tienne une réunion, lui donner « Lire un projet » sur ce projet, ce qui le sort de la portée partielle (Q-PART) ; la copie partielle reçue sur un autre poste est déjà en lecture seule (vérifié sous Linux, e2e `copie-partielle.spec.ts`, vert sur l’application assemblée, CH-93) ; reportés après la première version (UC08-SIMPLIFIER), décidés mais non construits pour un compte de portée partielle : les écritures de sa réunion et le rejet de ses propositions (Q-RO), l’extraction et la publication des actions par l’assistant (Q-RO-IA), le partage des enregistrements (Q-RO-SH), les documents liés à une action désignée (Q-DES-DOC, UC08-RELIRE-DOC) et le remplissage d’une partie d’un document (UC08-REGEN) ; jusque-là, ces écritures lui sont refusées comme toute autre, l’acceptation d’une proposition comprise (Q-RO) ; rejet d’une proposition d’une réunion par toute personne qui peut modifier cette réunion sans être de portée partielle (UC08-RJ-TOUS) : conçu, non disponible ; le test de connexion d’un assistant réglé pour l’espace ne touche aucun projet : hors de la lecture seule, selon les rôles dans l’espace (UC08-TEST-ASSIST) ; génération d’un document depuis un modèle, nouveau document ou nouvelle version, réservée au compte qui lit chaque élément que le modèle reprend, quel que soit ce compte (UC08-REGEN) : conçu, non disponible ; accès d’une personne désignée qui ne lit pas l’action (trois modes) : reporté après la première version (UC08-SIMPLIFIER), conçu, non disponible (est désignée une personne citée dans tout champ « personne » d’un élément de type action, Q-DES ; en mode « demande d’accès », elle voit dans « Mon travail » la référence et le titre de l’action avec la demande, Q-VIS ; l’action ouverte lui est copiée sur son poste en lecture seule, Q-COPY ; elle ne la modifie pas depuis une copie partielle mais depuis un poste qui détient le projet, Q-ACC-W ; en mode « lecture et modification », elle en modifie les champs et en change l’état, sans la supprimer ni créer d’élément, Q-DES-W) ; réserves : Windows non vérifié, deux postes non vérifiés, recette humaine non faite | [3](03-methodes-studio.md), [4](04-projets-vues.md) |"
+
+ ❯ tests/unit/guide-limites-uc08.test.ts:47:19
+     45|   });
+     46|   it('emploie les états de la légende : lecture seule imposée par le n…
+     47|     expect(ligne).toMatch(/lecture seule du lecteur partiel : conçu, n…
+       |                   ^
+     48|     expect(ligne).toMatch(/la copie partielle reçue sur un autre poste…
+     49|     expect(ligne).toMatch(/accès des personnes désignées : conçu, non …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[39/44]⎯
+
+ FAIL  tests/unit/guide-limites-uc08.test.ts > guide etats.md, ligne UC-08 > Q-RO et Q-PART : portée partielle au sens du code, écritures de la réunion gardées, pas d’acceptation de proposition
+AssertionError: expected '| UC-08 | Formulaires, vues, tableaux…' to match /portée partielle au sens du code \(le…/
+
+- Expected:
+/portée partielle au sens du code \(lecture limitée à un type ou à des objets, sans « Lire un projet »\), sauf sur les actions où il est désigné \(D-UC08-2, Q-PART\)/
+
++ Received:
+"| UC-08 | Formulaires, vues, tableaux de bord | vérifié (Linux), hors droits | Vérifié sous Linux (formulaires, vues, tableaux de bord). Limites décidées le 2026-10-18 (D-UC08-2, D-UC08-5, D-UC08-6, D-UC08-7, D-UC08-8, D-UC08-ACC, `DECISIONS.md`, 2026-10-18 ; précisées le 2026-10-19 par Q-RO, Q-PART, Q-DES, Q-VIS, Q-COPY, Q-ACC-W, Q-RO-IA, Q-DES-W, `DECISIONS.md`, 2026-10-19 ; revues le 2026-10-20 par UC08-SIMPLIFIER, UC08-MOI-PARTIEL, UC08-RO-IMPORT, UC08-DESIGNE-LIT, UC08-REGEN, UC08-RJ-TOUS, UC08-TEST-ASSIST, `DECISIONS.md`, 2026-10-20) : droits par champ non prévus pour l’instant (un compte qui lit un élément en lit tous les champs ; un compte qui peut le modifier peut en modifier tous les champs, sauf les champs calculés) ; vue réservée à des rôles non prévue pour l’instant (le masquage d’une vue dont aucun type n’est lisible : conçu, non disponible ; une capacité « voir la vue » pourra s’ajouter plus tard) ; compte rendu d’une réunion : tout lecteur qui voit le compte rendu le voit en entier ; il nomme les éléments (référence, titre et faits clés — responsable, échéance, date — au moment de la préparation), y compris ceux que ce lecteur ne peut pas lire ; le titre d’un élément repris à l’ordre du jour ou visé par une proposition reste visible au lecteur de la réunion, sans ouvrir l’élément sauf s’il y est désigné (D-UC08-8) ; « Préparer le compte rendu » reste ouvert à tout rédacteur de la réunion qui n’est pas de portée partielle, qui peut relire le titre et les faits clés actuels d’éléments qu’il ne lit pas (D-UC08-7) ; pour un rédacteur de portée partielle, il est reporté avec les écritures de sa réunion (UC08-SIMPLIFIER) ; lecture seule du lecteur partiel : intégré, non vérifié de bout en bout sur le poste qui détient le projet, où le noyau l’impose à un compte de portée partielle au sens du code (lecture limitée à un type ou à des objets, sans « Lire un projet », ou sous une règle « @moi », UC08-MOI-PARTIEL), avec une seule exception : sur une action de ce projet où il est désigné et qu’il peut lire, il en modifie les champs et en change l’état selon ses rôles (D-UC08-2, Q-PART, UC08-SIMPLIFIER, UC08-DESIGNE-LIT) ; il n’y importe aucun fichier et n’y lance aucun connecteur (UC08-RO-IMPORT) ; conseil : pour qu’un rédacteur tienne une réunion, lui donner « Lire un projet » sur ce projet, ce qui le sort de la portée partielle (Q-PART) ; la copie partielle reçue sur un autre poste est déjà en lecture seule (vérifié sous Linux, e2e `copie-partielle.spec.ts`, vert sur l’application assemblée, CH-93) ; reportés après la première version (UC08-SIMPLIFIER), décidés mais non construits pour un compte de portée partielle : les écritures de sa réunion et le rejet de ses propositions (Q-RO), l’extraction et la publication des actions par l’assistant (Q-RO-IA), le partage des enregistrements (Q-RO-SH), les documents liés à une action désignée (Q-DES-DOC, UC08-RELIRE-DOC) et le remplissage d’une partie d’un document (UC08-REGEN) ; jusque-là, ces écritures lui sont refusées comme toute autre, l’acceptation d’une proposition comprise (Q-RO) ; rejet d’une proposition d’une réunion par toute personne qui peut modifier cette réunion sans être de portée partielle (UC08-RJ-TOUS) : conçu, non disponible ; le test de connexion d’un assistant réglé pour l’espace ne touche aucun projet : hors de la lecture seule, selon les rôles dans l’espace (UC08-TEST-ASSIST) ; génération d’un document depuis un modèle, nouveau document ou nouvelle version, réservée au compte qui lit chaque élément que le modèle reprend, quel que soit ce compte (UC08-REGEN) : conçu, non disponible ; accès d’une personne désignée qui ne lit pas l’action (trois modes) : reporté après la première version (UC08-SIMPLIFIER), conçu, non disponible (est désignée une personne citée dans tout champ « personne » d’un élément de type action, Q-DES ; en mode « demande d’accès », elle voit dans « Mon travail » la référence et le titre de l’action avec la demande, Q-VIS ; l’action ouverte lui est copiée sur son poste en lecture seule, Q-COPY ; elle ne la modifie pas depuis une copie partielle mais depuis un poste qui détient le projet, Q-ACC-W ; en mode « lecture et modification », elle en modifie les champs et en change l’état, sans la supprimer ni créer d’élément, Q-DES-W) ; réserves : Windows non vérifié, deux postes non vérifiés, recette humaine non faite | [3](03-methodes-studio.md), [4](04-projets-vues.md) |"
+
+ ❯ tests/unit/guide-limites-uc08.test.ts:60:19
+     58|   });
+     59|   it('Q-RO et Q-PART : portée partielle au sens du code, écritures de …
+     60|     expect(ligne).toMatch(/portée partielle au sens du code \(lecture …
+       |                   ^
+     61|     expect(ligne).toMatch(/garde les écritures de sa réunion selon ses…
+     62|     expect(ligne).toMatch(/ce rejet, décidé par Q-RO : conçu, non disp…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[40/44]⎯
+
+ FAIL  tests/unit/guide-limites-uc08.test.ts > guide etats.md, ligne UC-08 > Q-RO-IA et Q-DES-W : « conçu, non disponible » porte sur les refus, jamais sur ce que le code permet déjà
+AssertionError: expected '| UC-08 | Formulaires, vues, tableaux…' to match /ce rédacteur peut faire extraire par …/
+
+- Expected:
+/ce rédacteur peut faire extraire par l’assistant les actions de la transcription de sa réunion/
+
++ Received:
+"| UC-08 | Formulaires, vues, tableaux de bord | vérifié (Linux), hors droits | Vérifié sous Linux (formulaires, vues, tableaux de bord). Limites décidées le 2026-10-18 (D-UC08-2, D-UC08-5, D-UC08-6, D-UC08-7, D-UC08-8, D-UC08-ACC, `DECISIONS.md`, 2026-10-18 ; précisées le 2026-10-19 par Q-RO, Q-PART, Q-DES, Q-VIS, Q-COPY, Q-ACC-W, Q-RO-IA, Q-DES-W, `DECISIONS.md`, 2026-10-19 ; revues le 2026-10-20 par UC08-SIMPLIFIER, UC08-MOI-PARTIEL, UC08-RO-IMPORT, UC08-DESIGNE-LIT, UC08-REGEN, UC08-RJ-TOUS, UC08-TEST-ASSIST, `DECISIONS.md`, 2026-10-20) : droits par champ non prévus pour l’instant (un compte qui lit un élément en lit tous les champs ; un compte qui peut le modifier peut en modifier tous les champs, sauf les champs calculés) ; vue réservée à des rôles non prévue pour l’instant (le masquage d’une vue dont aucun type n’est lisible : conçu, non disponible ; une capacité « voir la vue » pourra s’ajouter plus tard) ; compte rendu d’une réunion : tout lecteur qui voit le compte rendu le voit en entier ; il nomme les éléments (référence, titre et faits clés — responsable, échéance, date — au moment de la préparation), y compris ceux que ce lecteur ne peut pas lire ; le titre d’un élément repris à l’ordre du jour ou visé par une proposition reste visible au lecteur de la réunion, sans ouvrir l’élément sauf s’il y est désigné (D-UC08-8) ; « Préparer le compte rendu » reste ouvert à tout rédacteur de la réunion qui n’est pas de portée partielle, qui peut relire le titre et les faits clés actuels d’éléments qu’il ne lit pas (D-UC08-7) ; pour un rédacteur de portée partielle, il est reporté avec les écritures de sa réunion (UC08-SIMPLIFIER) ; lecture seule du lecteur partiel : intégré, non vérifié de bout en bout sur le poste qui détient le projet, où le noyau l’impose à un compte de portée partielle au sens du code (lecture limitée à un type ou à des objets, sans « Lire un projet », ou sous une règle « @moi », UC08-MOI-PARTIEL), avec une seule exception : sur une action de ce projet où il est désigné et qu’il peut lire, il en modifie les champs et en change l’état selon ses rôles (D-UC08-2, Q-PART, UC08-SIMPLIFIER, UC08-DESIGNE-LIT) ; il n’y importe aucun fichier et n’y lance aucun connecteur (UC08-RO-IMPORT) ; conseil : pour qu’un rédacteur tienne une réunion, lui donner « Lire un projet » sur ce projet, ce qui le sort de la portée partielle (Q-PART) ; la copie partielle reçue sur un autre poste est déjà en lecture seule (vérifié sous Linux, e2e `copie-partielle.spec.ts`, vert sur l’application assemblée, CH-93) ; reportés après la première version (UC08-SIMPLIFIER), décidés mais non construits pour un compte de portée partielle : les écritures de sa réunion et le rejet de ses propositions (Q-RO), l’extraction et la publication des actions par l’assistant (Q-RO-IA), le partage des enregistrements (Q-RO-SH), les documents liés à une action désignée (Q-DES-DOC, UC08-RELIRE-DOC) et le remplissage d’une partie d’un document (UC08-REGEN) ; jusque-là, ces écritures lui sont refusées comme toute autre, l’acceptation d’une proposition comprise (Q-RO) ; rejet d’une proposition d’une réunion par toute personne qui peut modifier cette réunion sans être de portée partielle (UC08-RJ-TOUS) : conçu, non disponible ; le test de connexion d’un assistant réglé pour l’espace ne touche aucun projet : hors de la lecture seule, selon les rôles dans l’espace (UC08-TEST-ASSIST) ; génération d’un document depuis un modèle, nouveau document ou nouvelle version, réservée au compte qui lit chaque élément que le modèle reprend, quel que soit ce compte (UC08-REGEN) : conçu, non disponible ; accès d’une personne désignée qui ne lit pas l’action (trois modes) : reporté après la première version (UC08-SIMPLIFIER), conçu, non disponible (est désignée une personne citée dans tout champ « personne » d’un élément de type action, Q-DES ; en mode « demande d’accès », elle voit dans « Mon travail » la référence et le titre de l’action avec la demande, Q-VIS ; l’action ouverte lui est copiée sur son poste en lecture seule, Q-COPY ; elle ne la modifie pas depuis une copie partielle mais depuis un poste qui détient le projet, Q-ACC-W ; en mode « lecture et modification », elle en modifie les champs et en change l’état, sans la supprimer ni créer d’élément, Q-DES-W) ; réserves : Windows non vérifié, deux postes non vérifiés, recette humaine non faite | [3](03-methodes-studio.md), [4](04-projets-vues.md) |"
+
+ ❯ tests/unit/guide-limites-uc08.test.ts:68:19
+     66|   });
+     67|   it('Q-RO-IA et Q-DES-W : « conçu, non disponible » porte sur les ref…
+     68|     expect(ligne).toMatch(/ce rédacteur peut faire extraire par l’assi…
+       |                   ^
+     69|     expect(ligne).toMatch(/publier ces propositions selon ses rôles, c…
+     70|     expect(ligne).toMatch(/refus de l’acceptation de ces propositions …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[41/44]⎯
+
+ FAIL  tests/unit/guide-limites-uc08.test.ts > guide 03-methodes-studio.md, ligne UC-08 > emploie les états de la légende : lecture seule imposée par le noyau sur le poste détenteur, conçue non disponible ; copie partielle déjà vérifiée
+AssertionError: expected '| Sections de formulaire, fiche proje…' to match /lecture seule du lecteur partiel : co…/
+
+- Expected:
+/lecture seule du lecteur partiel : conçu, non disponible sur le poste qui détient le projet, où le noyau doit l’imposer/
+
++ Received:
+"| Sections de formulaire, fiche projet, vues, tableau de bord — UC-08 | Vérifié sous Linux (e2e `studio-2.spec.ts`, `forms.spec.ts`, `project-form.spec.ts`, `dashboard.spec.ts`) ; **limites décidées le 2026-10-18** (D-UC08-2, D-UC08-5, D-UC08-6, D-UC08-7, D-UC08-8, D-UC08-ACC, `DECISIONS.md`, 2026-10-18 ; précisées le 2026-10-19 par Q-RO, Q-PART, Q-DES, Q-VIS, Q-COPY, Q-ACC-W, Q-RO-IA, Q-DES-W, `DECISIONS.md`, 2026-10-19 ; revues le 2026-10-20 par UC08-SIMPLIFIER, UC08-MOI-PARTIEL, UC08-RO-IMPORT, UC08-DESIGNE-LIT, UC08-REGEN, UC08-RJ-TOUS, UC08-TEST-ASSIST, `DECISIONS.md`, 2026-10-20) : droits par champ non prévus pour l’instant (un compte qui lit un élément en lit tous les champs ; un compte qui peut le modifier peut en modifier tous les champs, sauf les champs calculés) ; vue réservée à des rôles non prévue pour l’instant (le masquage d’une vue dont aucun type n’est lisible : conçu, non disponible ; une capacité « voir la vue » pourra s’ajouter plus tard) ; compte rendu d’une réunion : tout lecteur qui voit le compte rendu le voit en entier ; il nomme les éléments (référence, titre et faits clés — responsable, échéance, date — au moment de la préparation), y compris ceux que ce lecteur ne peut pas lire ; le titre d’un élément repris à l’ordre du jour ou visé par une proposition reste visible au lecteur de la réunion, sans ouvrir l’élément sauf s’il y est désigné (D-UC08-8) ; « Préparer le compte rendu » reste ouvert à tout rédacteur de la réunion qui n’est pas de portée partielle, qui peut relire le titre et les faits clés actuels d’éléments qu’il ne lit pas (D-UC08-7) ; pour un rédacteur de portée partielle, il est reporté avec les écritures de sa réunion (UC08-SIMPLIFIER) ; lecture seule du lecteur partiel : intégré, non vérifié de bout en bout sur le poste qui détient le projet, où le noyau l’impose à un compte de portée partielle au sens du code (lecture limitée à un type ou à des objets, sans « Lire un projet », ou sous une règle « @moi », UC08-MOI-PARTIEL), avec une seule exception : sur une action de ce projet où il est désigné et qu’il peut lire, il en modifie les champs et en change l’état selon ses rôles (D-UC08-2, Q-PART, UC08-SIMPLIFIER, UC08-DESIGNE-LIT) ; il n’y importe aucun fichier et n’y lance aucun connecteur (UC08-RO-IMPORT) ; conseil : pour qu’un rédacteur tienne une réunion, lui donner « Lire un projet » sur ce projet, ce qui le sort de la portée partielle (Q-PART) ; la copie partielle reçue sur un autre poste est déjà en lecture seule (vérifié sous Linux, e2e `copie-partielle.spec.ts`, vert sur l’application assemblée, CH-93) ; reportés après la première version (UC08-SIMPLIFIER), décidés mais non construits pour un compte de portée partielle : les écritures de sa réunion et le rejet de ses propositions (Q-RO), l’extraction et la publication des actions par l’assistant (Q-RO-IA), le partage des enregistrements (Q-RO-SH), les documents liés à une action désignée (Q-DES-DOC, UC08-RELIRE-DOC) et le remplissage d’une partie d’un document (UC08-REGEN) ; jusque-là, ces écritures lui sont refusées comme toute autre, l’acceptation d’une proposition comprise (Q-RO) ; rejet d’une proposition d’une réunion par toute personne qui peut modifier cette réunion sans être de portée partielle (UC08-RJ-TOUS) : conçu, non disponible ; le test de connexion d’un assistant réglé pour l’espace ne touche aucun projet : hors de la lecture seule, selon les rôles dans l’espace (UC08-TEST-ASSIST) ; génération d’un document depuis un modèle, nouveau document ou nouvelle version, réservée au compte qui lit chaque élément que le modèle reprend, quel que soit ce compte (UC08-REGEN) : conçu, non disponible ; accès d’une personne désignée qui ne lit pas l’action (trois modes) : reporté après la première version (UC08-SIMPLIFIER), conçu, non disponible (est désignée une personne citée dans tout champ « personne » d’un élément de type action, Q-DES ; en mode « demande d’accès », elle voit dans « Mon travail » la référence et le titre de l’action avec la demande, Q-VIS ; l’action ouverte lui est copiée sur son poste en lecture seule, Q-COPY ; elle ne la modifie pas depuis une copie partielle mais depuis un poste qui détient le projet, Q-ACC-W ; en mode « lecture et modification », elle en modifie les champs et en change l’état, sans la supprimer ni créer d’élément, Q-DES-W) ; réserves : Windows non vérifié, deux postes non vérifiés, recette humaine non faite |"
+
+ ❯ tests/unit/guide-limites-uc08.test.ts:47:19
+     45|   });
+     46|   it('emploie les états de la légende : lecture seule imposée par le n…
+     47|     expect(ligne).toMatch(/lecture seule du lecteur partiel : conçu, n…
+       |                   ^
+     48|     expect(ligne).toMatch(/la copie partielle reçue sur un autre poste…
+     49|     expect(ligne).toMatch(/accès des personnes désignées : conçu, non …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[42/44]⎯
+
+ FAIL  tests/unit/guide-limites-uc08.test.ts > guide 03-methodes-studio.md, ligne UC-08 > Q-RO et Q-PART : portée partielle au sens du code, écritures de la réunion gardées, pas d’acceptation de proposition
+AssertionError: expected '| Sections de formulaire, fiche proje…' to match /portée partielle au sens du code \(le…/
+
+- Expected:
+/portée partielle au sens du code \(lecture limitée à un type ou à des objets, sans « Lire un projet »\), sauf sur les actions où il est désigné \(D-UC08-2, Q-PART\)/
+
++ Received:
+"| Sections de formulaire, fiche projet, vues, tableau de bord — UC-08 | Vérifié sous Linux (e2e `studio-2.spec.ts`, `forms.spec.ts`, `project-form.spec.ts`, `dashboard.spec.ts`) ; **limites décidées le 2026-10-18** (D-UC08-2, D-UC08-5, D-UC08-6, D-UC08-7, D-UC08-8, D-UC08-ACC, `DECISIONS.md`, 2026-10-18 ; précisées le 2026-10-19 par Q-RO, Q-PART, Q-DES, Q-VIS, Q-COPY, Q-ACC-W, Q-RO-IA, Q-DES-W, `DECISIONS.md`, 2026-10-19 ; revues le 2026-10-20 par UC08-SIMPLIFIER, UC08-MOI-PARTIEL, UC08-RO-IMPORT, UC08-DESIGNE-LIT, UC08-REGEN, UC08-RJ-TOUS, UC08-TEST-ASSIST, `DECISIONS.md`, 2026-10-20) : droits par champ non prévus pour l’instant (un compte qui lit un élément en lit tous les champs ; un compte qui peut le modifier peut en modifier tous les champs, sauf les champs calculés) ; vue réservée à des rôles non prévue pour l’instant (le masquage d’une vue dont aucun type n’est lisible : conçu, non disponible ; une capacité « voir la vue » pourra s’ajouter plus tard) ; compte rendu d’une réunion : tout lecteur qui voit le compte rendu le voit en entier ; il nomme les éléments (référence, titre et faits clés — responsable, échéance, date — au moment de la préparation), y compris ceux que ce lecteur ne peut pas lire ; le titre d’un élément repris à l’ordre du jour ou visé par une proposition reste visible au lecteur de la réunion, sans ouvrir l’élément sauf s’il y est désigné (D-UC08-8) ; « Préparer le compte rendu » reste ouvert à tout rédacteur de la réunion qui n’est pas de portée partielle, qui peut relire le titre et les faits clés actuels d’éléments qu’il ne lit pas (D-UC08-7) ; pour un rédacteur de portée partielle, il est reporté avec les écritures de sa réunion (UC08-SIMPLIFIER) ; lecture seule du lecteur partiel : intégré, non vérifié de bout en bout sur le poste qui détient le projet, où le noyau l’impose à un compte de portée partielle au sens du code (lecture limitée à un type ou à des objets, sans « Lire un projet », ou sous une règle « @moi », UC08-MOI-PARTIEL), avec une seule exception : sur une action de ce projet où il est désigné et qu’il peut lire, il en modifie les champs et en change l’état selon ses rôles (D-UC08-2, Q-PART, UC08-SIMPLIFIER, UC08-DESIGNE-LIT) ; il n’y importe aucun fichier et n’y lance aucun connecteur (UC08-RO-IMPORT) ; conseil : pour qu’un rédacteur tienne une réunion, lui donner « Lire un projet » sur ce projet, ce qui le sort de la portée partielle (Q-PART) ; la copie partielle reçue sur un autre poste est déjà en lecture seule (vérifié sous Linux, e2e `copie-partielle.spec.ts`, vert sur l’application assemblée, CH-93) ; reportés après la première version (UC08-SIMPLIFIER), décidés mais non construits pour un compte de portée partielle : les écritures de sa réunion et le rejet de ses propositions (Q-RO), l’extraction et la publication des actions par l’assistant (Q-RO-IA), le partage des enregistrements (Q-RO-SH), les documents liés à une action désignée (Q-DES-DOC, UC08-RELIRE-DOC) et le remplissage d’une partie d’un document (UC08-REGEN) ; jusque-là, ces écritures lui sont refusées comme toute autre, l’acceptation d’une proposition comprise (Q-RO) ; rejet d’une proposition d’une réunion par toute personne qui peut modifier cette réunion sans être de portée partielle (UC08-RJ-TOUS) : conçu, non disponible ; le test de connexion d’un assistant réglé pour l’espace ne touche aucun projet : hors de la lecture seule, selon les rôles dans l’espace (UC08-TEST-ASSIST) ; génération d’un document depuis un modèle, nouveau document ou nouvelle version, réservée au compte qui lit chaque élément que le modèle reprend, quel que soit ce compte (UC08-REGEN) : conçu, non disponible ; accès d’une personne désignée qui ne lit pas l’action (trois modes) : reporté après la première version (UC08-SIMPLIFIER), conçu, non disponible (est désignée une personne citée dans tout champ « personne » d’un élément de type action, Q-DES ; en mode « demande d’accès », elle voit dans « Mon travail » la référence et le titre de l’action avec la demande, Q-VIS ; l’action ouverte lui est copiée sur son poste en lecture seule, Q-COPY ; elle ne la modifie pas depuis une copie partielle mais depuis un poste qui détient le projet, Q-ACC-W ; en mode « lecture et modification », elle en modifie les champs et en change l’état, sans la supprimer ni créer d’élément, Q-DES-W) ; réserves : Windows non vérifié, deux postes non vérifiés, recette humaine non faite |"
+
+ ❯ tests/unit/guide-limites-uc08.test.ts:60:19
+     58|   });
+     59|   it('Q-RO et Q-PART : portée partielle au sens du code, écritures de …
+     60|     expect(ligne).toMatch(/portée partielle au sens du code \(lecture …
+       |                   ^
+     61|     expect(ligne).toMatch(/garde les écritures de sa réunion selon ses…
+     62|     expect(ligne).toMatch(/ce rejet, décidé par Q-RO : conçu, non disp…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[43/44]⎯
+
+ FAIL  tests/unit/guide-limites-uc08.test.ts > guide 03-methodes-studio.md, ligne UC-08 > Q-RO-IA et Q-DES-W : « conçu, non disponible » porte sur les refus, jamais sur ce que le code permet déjà
+AssertionError: expected '| Sections de formulaire, fiche proje…' to match /ce rédacteur peut faire extraire par …/
+
+- Expected:
+/ce rédacteur peut faire extraire par l’assistant les actions de la transcription de sa réunion/
+
++ Received:
+"| Sections de formulaire, fiche projet, vues, tableau de bord — UC-08 | Vérifié sous Linux (e2e `studio-2.spec.ts`, `forms.spec.ts`, `project-form.spec.ts`, `dashboard.spec.ts`) ; **limites décidées le 2026-10-18** (D-UC08-2, D-UC08-5, D-UC08-6, D-UC08-7, D-UC08-8, D-UC08-ACC, `DECISIONS.md`, 2026-10-18 ; précisées le 2026-10-19 par Q-RO, Q-PART, Q-DES, Q-VIS, Q-COPY, Q-ACC-W, Q-RO-IA, Q-DES-W, `DECISIONS.md`, 2026-10-19 ; revues le 2026-10-20 par UC08-SIMPLIFIER, UC08-MOI-PARTIEL, UC08-RO-IMPORT, UC08-DESIGNE-LIT, UC08-REGEN, UC08-RJ-TOUS, UC08-TEST-ASSIST, `DECISIONS.md`, 2026-10-20) : droits par champ non prévus pour l’instant (un compte qui lit un élément en lit tous les champs ; un compte qui peut le modifier peut en modifier tous les champs, sauf les champs calculés) ; vue réservée à des rôles non prévue pour l’instant (le masquage d’une vue dont aucun type n’est lisible : conçu, non disponible ; une capacité « voir la vue » pourra s’ajouter plus tard) ; compte rendu d’une réunion : tout lecteur qui voit le compte rendu le voit en entier ; il nomme les éléments (référence, titre et faits clés — responsable, échéance, date — au moment de la préparation), y compris ceux que ce lecteur ne peut pas lire ; le titre d’un élément repris à l’ordre du jour ou visé par une proposition reste visible au lecteur de la réunion, sans ouvrir l’élément sauf s’il y est désigné (D-UC08-8) ; « Préparer le compte rendu » reste ouvert à tout rédacteur de la réunion qui n’est pas de portée partielle, qui peut relire le titre et les faits clés actuels d’éléments qu’il ne lit pas (D-UC08-7) ; pour un rédacteur de portée partielle, il est reporté avec les écritures de sa réunion (UC08-SIMPLIFIER) ; lecture seule du lecteur partiel : intégré, non vérifié de bout en bout sur le poste qui détient le projet, où le noyau l’impose à un compte de portée partielle au sens du code (lecture limitée à un type ou à des objets, sans « Lire un projet », ou sous une règle « @moi », UC08-MOI-PARTIEL), avec une seule exception : sur une action de ce projet où il est désigné et qu’il peut lire, il en modifie les champs et en change l’état selon ses rôles (D-UC08-2, Q-PART, UC08-SIMPLIFIER, UC08-DESIGNE-LIT) ; il n’y importe aucun fichier et n’y lance aucun connecteur (UC08-RO-IMPORT) ; conseil : pour qu’un rédacteur tienne une réunion, lui donner « Lire un projet » sur ce projet, ce qui le sort de la portée partielle (Q-PART) ; la copie partielle reçue sur un autre poste est déjà en lecture seule (vérifié sous Linux, e2e `copie-partielle.spec.ts`, vert sur l’application assemblée, CH-93) ; reportés après la première version (UC08-SIMPLIFIER), décidés mais non construits pour un compte de portée partielle : les écritures de sa réunion et le rejet de ses propositions (Q-RO), l’extraction et la publication des actions par l’assistant (Q-RO-IA), le partage des enregistrements (Q-RO-SH), les documents liés à une action désignée (Q-DES-DOC, UC08-RELIRE-DOC) et le remplissage d’une partie d’un document (UC08-REGEN) ; jusque-là, ces écritures lui sont refusées comme toute autre, l’acceptation d’une proposition comprise (Q-RO) ; rejet d’une proposition d’une réunion par toute personne qui peut modifier cette réunion sans être de portée partielle (UC08-RJ-TOUS) : conçu, non disponible ; le test de connexion d’un assistant réglé pour l’espace ne touche aucun projet : hors de la lecture seule, selon les rôles dans l’espace (UC08-TEST-ASSIST) ; génération d’un document depuis un modèle, nouveau document ou nouvelle version, réservée au compte qui lit chaque élément que le modèle reprend, quel que soit ce compte (UC08-REGEN) : conçu, non disponible ; accès d’une personne désignée qui ne lit pas l’action (trois modes) : reporté après la première version (UC08-SIMPLIFIER), conçu, non disponible (est désignée une personne citée dans tout champ « personne » d’un élément de type action, Q-DES ; en mode « demande d’accès », elle voit dans « Mon travail » la référence et le titre de l’action avec la demande, Q-VIS ; l’action ouverte lui est copiée sur son poste en lecture seule, Q-COPY ; elle ne la modifie pas depuis une copie partielle mais depuis un poste qui détient le projet, Q-ACC-W ; en mode « lecture et modification », elle en modifie les champs et en change l’état, sans la supprimer ni créer d’élément, Q-DES-W) ; réserves : Windows non vérifié, deux postes non vérifiés, recette humaine non faite |"
+
+ ❯ tests/unit/guide-limites-uc08.test.ts:68:19
+     66|   });
+     67|   it('Q-RO-IA et Q-DES-W : « conçu, non disponible » porte sur les ref…
+     68|     expect(ligne).toMatch(/ce rédacteur peut faire extraire par l’assi…
+       |                   ^
+     69|     expect(ligne).toMatch(/publier ces propositions selon ses rôles, c…
+     70|     expect(ligne).toMatch(/refus de l’acceptation de ces propositions …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[44/44]⎯
+
+
+ Test Files  11 failed | 494 passed | 3 skipped (508)
+      Tests  44 failed | 5350 passed | 5 expected fail | 139 skipped (5538)
+   Start at  15:29:03
+   Duration  1402.81s (tests 84%, import 14%, transform 2%)
+
+    Isolate  508 workers spawned · ~224ms startup each (spawn + environment, per file)
+             at least ~56.61s faster with isolate: false — reuses workers across files instead of one per file
+
+exit 1
