@@ -1,52 +1,55 @@
 > **Proposition de conception, version 17 (tour 3), révisée le 2026-10-20** selon la **relecture hostile du tour 2 de la v17** (non
 > approuvée : 0 bloquant, 4 majeurs, 9 mineurs ; réponses au §8), la décision **UC08-DESIGNE-LIT** du propriétaire (`docs/DECISIONS.md`
-> l. 213), la traduction d'**UC08-REGEN** demandée par la session UC08 pour ce tour, et l'état réel des livraisons. Statut : **à relire
-> (tour 3)** — dernier tour de relecture permis. Branche `claude/chantier-uc08-visibilite`, tête réelle **`5be81fe9`** (E2-b, poussée par
-> la session UC08, tirée de `6c03a99c`) sur `37b7e14a` (UC08-DESIGNE-LIT). Intégrées : T0 (`0489843f`), T1e (`53108180`), T8 (`989041f2`),
-> **E2** (`c674e4a3`), **ACC-1a** (`ac9058c7`), **RO-1** (`785839a7`), **T8-b** (`f0876a86`) ; d'autres domaines : `sd-T3a` (`7129ee55`),
-> `sd-T2c` (`dd69c3ab`), `ap-T0` (`2f9d3406`), et sur la coordination depuis le tour 2 : **`ap-T17`** (`80250b0c`, par `bdf95890`).
-> **Livrée sur la branche, à intégrer** : **E2-b** (`5be81fe9`, relecture approuvée, finitions faites ; §9). **En finitions** : **FRR**
-> (relecture non approuvée : fuite par différence sur la suppression ; rien n'en est reporté ici). **Première version : 13 tranches à
-> construire** (§3.3), dont **RO-1s prête maintenant** et **REGEN prête dès l'attribution C-3 de la session SD** ; reports : §3.6.
-> Questions au propriétaire : aucune. Les chemins sous `/tmp` et `/dev/shm` désignent des sondes ou des arbres de session, non conservés
-> dans le dépôt.
+> l. 216), la traduction d'**UC08-REGEN** demandée par la session UC08 pour ce tour, le passage de la coordination **`c08a1ac9`** (C-3,
+> C-21, O-20, O-21) et l'état réel des livraisons. Statut : **à relire (tour 3)** — dernier tour de relecture permis. Branche
+> `claude/chantier-uc08-visibilite`, base de cette révision **`f959094f`** (fusion de la coordination `c08a1ac9` dans la branche, sur
+> `5be81fe9`, E2-b) ; la branche porte en plus `ea735359`, brouillon de cette fiche commité par la session. Intégrées : T0 (`0489843f`),
+> T1e (`53108180`), T8 (`989041f2`), **E2** (`c674e4a3`), **ACC-1a** (`ac9058c7`), **RO-1** (`785839a7`), **T8-b** (`f0876a86`) ; d'autres
+> domaines : `sd-T3a` (`7129ee55`), `sd-T2c` (`dd69c3ab`), `ap-T0` (`2f9d3406`), **`ap-T17`** (`80250b0c`, par `bdf95890`). **Livrée sur la
+> branche, à intégrer** : **E2-b** (`5be81fe9`, relecture approuvée, finitions faites ; §9). **En finitions** : **FRR** (relecture non
+> approuvée ; rien n'en est reporté ici). **Première version : 13 tranches à construire** (§3.3), dont **RO-1s prête maintenant** et **REGEN
+> prête dès l'attribution C-3** (zone SD) ; reports : §3.6. Question au propriétaire : **une, Q-E1** (§4.4), qui ne retient aucune tranche.
+> Les chemins sous `/tmp` et `/dev/shm` désignent des sondes ou des arbres de session, non conservés dans le dépôt.
 
 # Fiche de conception `uc08-visibilite`, version 17 (tour 3) : UC-08, ce que les vues respectent des droits
 
 Révision du tour 2 de la v17 (`094e1efa`, non approuvé), rédigée le 2026-10-20 dans la session UC08. Seul ce fichier est modifié ; aucun
 commit ; aucun code. Sondes (§1.5) dans un arbre détaché de `37b7e14a` sous `/dev/shm/uc08v17t3/tree` (`node_modules` relié ; fichiers
-d'E2-b repris de `5be81fe9` pour les essais d'E2 et d'E2-b), retiré ensuite. Chaque fichier:ligne cité pour une tranche de la première
-version est relu à `5be81fe9` (`grep -n`, `sed -n`) ; les références de la section des reports (§3.6) gardent la tête de leur version
-(`8adfbe26`, `52339cf8`) et le disent.
+d'E2-b repris de `5be81fe9`, et pour `access.test.ts` la version de `f959094f`), retiré ensuite. Chaque fichier:ligne cité pour une
+tranche de la première version est relu à `f959094f` (`grep -n`, `sed -n`) ; les références de la section des reports (§3.6) gardent la
+tête de leur version (`8adfbe26`, `52339cf8`) et le disent.
 
 **Base de cette révision.**
 
-- **Tête réelle : `5be81fe9`** = `37b7e14a` (UC08-DESIGNE-LIT, `docs/DECISIONS.md` seul) + E2-b (`providers/service.ts`,
-  `AssistantsTab.tsx`, `acces-rattachement-envoi.test.ts` nouveau, `acces-rattachement-reunion.test.ts` adapté) ; `37b7e14a` = `094e1efa`
-  (fiche du tour 2) + la décision [V : `git log`, `git show --stat`]. `src/` et `tests/` de `37b7e14a` sont identiques à ceux de
-  `e5a35efb` [V : `git diff --stat e5a35efb 37b7e14a -- src tests` vide] : les numéros de ligne du tour 2 restent justes, sauf
-  `providers/service.ts` (E2-b : +1 après la l. 25, +14 après la l. 818).
-- **Coordination** (`origin/claude/cool-curie-c6snmd`) : **`128724b4`**, qui a intégré les branches de domaine SEC (`4119a10e`), CF
-  (`b34502b7`), UC08 (`58745fc4`, jusqu'à `094e1efa`), AP (`bdf95890`, jusqu'à `370eefdc`, dont **`ap-T17`**) et SD (`128724b4`, jusqu'à
-  `b3a33b62`, dont T12b) ; entre `5be81fe9` et elle, `src/` et `tests/` ne diffèrent que par `ap-T17` (`catalog.ts`, une ligne du groupe
-  `providers` ; `tests/unit/access.test.ts`, +145) [V : `git diff --stat 37b7e14a origin/claude/cool-curie-c6snmd -- src tests`].
-- **Décision nouvelle** : **UC08-DESIGNE-LIT** (l. 213) ; la section UC08 de `DECISIONS.md` couvre désormais les l. 202-214
-  (UC08-RJ-TOUS l. 206 … UC08-REGEN l. 211, UC08-RO-IMPORT l. 212, UC08-DESIGNE-LIT l. 213, UC08-SIMPLIFIER l. 214).
+- **Base réelle : `f959094f`** = fusion de la coordination `c08a1ac9` dans la branche, sur `5be81fe9` (E2-b : `providers/service.ts`,
+  `AssistantsTab.tsx`, `acces-rattachement-envoi.test.ts` nouveau, `acces-rattachement-reunion.test.ts` adapté), lui-même sur `37b7e14a`
+  (UC08-DESIGNE-LIT, `docs/DECISIONS.md` seul) et `094e1efa` (fiche du tour 2) [V : `git log`, `git show --stat`]. La fusion n'apporte dans
+  `src/` et `tests/` que **`ap-T17`** : `src/core/access/catalog.ts` l. 64 (libellé du groupe `providers`, une ligne remplacée, aucun
+  décalage) et `tests/unit/access.test.ts` (+145) ; **`src/backend/modules/access/service.ts` n'y change pas** [V : `git diff --stat 5be81fe9
+  f959094f -- src tests` ; `git diff 5be81fe9 f959094f -- src/backend/modules/access/service.ts` vide]. `src/` et `tests/` de `37b7e14a` sont
+  ceux de `e5a35efb` [V] : les numéros de ligne du tour 2 restent justes, sauf `providers/service.ts` (E2-b : +1 après la l. 25, +14 après
+  la l. 818). Hors code, la fusion apporte : `docs/DECISIONS.md` (Q-CF-F, Q-SD-18, Q-SD-19, SEC-1 à SEC-4, Q-AP-ADM inscrites ;
+  UC08-PERIMETRE annotée « Remplacée pour la première version par UC08-SIMPLIFIER » ; la section UC08 est désormais aux l. 205-217 :
+  UC08-RJ-TOUS l. 209, UC08-REGEN l. 214, UC08-RO-IMPORT l. 215, UC08-DESIGNE-LIT l. 216, UC08-SIMPLIFIER l. 217), le registre (C-3, C-21,
+  O-20, O-21 de ce tour, table « ordre de passage » l. 557-579), les fiches des autres sessions et `docs/guide/08-documents-modeles.md`
+  (l. 82-83, phrase OneNote, hors de la cellule UC-08).
+- **Coordination** (`origin/claude/cool-curie-c6snmd`) : **`c08a1ac9`** (passage du 2026-10-20 après les fusions de domaine : SEC
+  `4119a10e`, CF `b34502b7`, UC08 `58745fc4`, AP `bdf95890` dont `ap-T17`, SD `128724b4` dont T12b).
 - **Livraisons et constructions** : E2-b approuvée (relecture `…/scratchpad/rev-e2b.md` : 0 bloquant, 0 majeur, 4 mineurs), finitions
   (`6c03a99c`), poussée en `5be81fe9` ; FRR en finitions dans `.claude/worktrees/agent-a3af460e754d95364` (`d02400eb`, sur `4239f2f9` ;
   relecture `…/scratchpad/rev-frr.md` : non approuvée, 2 majeurs dont la suppression déduite par différence).
 
-**Légende.** **[V]** vérifié (fichier et ligne à `5be81fe9`, commande, ou sonde nommée) ; **[D]** décision du propriétaire, citée mot pour
+**Légende.** **[V]** vérifié (fichier et ligne à `f959094f`, commande, ou sonde nommée) ; **[D]** décision du propriétaire, citée mot pour
 mot ; **[C]** choix de la coordination (réversible, R-42) ; **[H]** hypothèse ou interprétation ; **[P]** proposition de cette conception ;
 **[O]** point ouvert.
 
 ## 0. Synthèse
 
-1. **Les décisions qui font la première version** [D] : UC08-SIMPLIFIER (l. 214, texte au §1.1) : « Je bouche toutes les fuites
+1. **Les décisions qui font la première version** [D] : UC08-SIMPLIFIER (l. 217, texte au §1.1) : « Je bouche toutes les fuites
    (sécurité). Un compte qui ne lit qu'une partie d'un projet est en lecture seule, avec une seule exception : modifier les champs et l'état
-   de l'action où il est désigné. […] » ; **UC08-DESIGNE-LIT** (l. 213) : « Zoé ne modifie l'action où elle est désignée que si ses droits
+   de l'action où il est désigné. […] » ; **UC08-DESIGNE-LIT** (l. 216) : « Zoé ne modifie l'action où elle est désignée que si ses droits
    lui permettent aussi de la lire ; sinon l'administrateur lui donne la lecture (par exemple la règle « @moi ») ; aucune fuite. » ;
-   **UC08-REGEN** (l. 211) : « celui qui génère le CDC complet doit tout voir ». Q-RO (b), Q-RO-IA, Q-RO-SH, Q-DES-DOC, UC08-RELIRE-DOC et
+   **UC08-REGEN** (l. 214) : « celui qui génère le CDC complet doit tout voir ». Q-RO (b), Q-RO-IA, Q-RO-SH, Q-DES-DOC, UC08-RELIRE-DOC et
    le mode « lecture + modification » de Q-DES-W restent acquises pour la suite.
 2. **Première version** [P, traduction] :
    - **fuites bouchées** : E2-b (livrée, `5be81fe9`), FRR (en finitions), **REGEN** (nouvelle : la génération d'un document n'est permise
@@ -57,8 +60,8 @@ mot ; **[C]** choix de la coordination (réversible, R-42) ; **[H]** hypothèse 
      être accordée) ; tout le reste lui est refusé, réunions, assistant, partage, documents, import et connecteurs compris (UC08-RO-IMPORT) :
      RO-1s (retrait des exceptions reportées de RO-1, déjà intégrée) puis RO-2 (branchement, prédicat mémorisé par compte, projet et
      opération) ;
-   - **rejet d'une proposition de réunion pour les comptes non partiels** (UC08-RJ-TOUS) : RJ, **après RO-2** (aucune fenêtre où un compte
-     partiel rejetterait) ;
+   - **rejet d'une proposition de réunion pour les comptes non partiels** (UC08-RJ-TOUS) : RJ, à son rang de la file de `catalog.ts`
+     (après `sd-T1c`) ; si elle est intégrée avant RO-2, la fenêtre entre les deux est une limite écrite (§2.8) ;
    - **droits annoncés à l'écran** (D-UC08-3 (c), D-UC08-6 (A)) : T2a, T2b.
 3. **Reportées après la première version** (§3.6) : `MEETING_WRITES`, `MEETING_SHARES` et l'extraction pour le compte partiel ;
    `DESIGNATED_DOCUMENT_WRITES` ; RO-1b ; les trois modes (ACC-1b, ACC-2, ACC-3, ACC-4, ACC-5, ACC-9) ; le remplissage partiel du CDC
@@ -71,9 +74,10 @@ mot ; **[C]** choix de la coordination (réversible, R-42) ; **[H]** hypothèse 
    responsable et son adaptation (dont la garde Gus d'E2 et `acces-resume-projet-partiel`) ; majeur 3 → prédicat **mémorisé par (compte, projet, opération)**,
    R5n7 rejoué : 92,4 s sans mémo, 3,3 s avec (borne 30 s) ; majeur 4 → exception soumise à la lecture (UC08-DESIGNE-LIT), cas rouge et
    mutation, phrase fausse corrigée, limite E1 écrite ; m1 à m9 traités.
-6. **Ordre** (§3.2) : RO-1s → REGEN → (FRR) → FIP-a → RO-2 → RJ → T1a → T1b → T1c → T1g-n → T1g-e → FIP-b → T2a → T2b, selon la table du
-   registre « Fichiers partagés entre sessions : ordre de passage » ; demandes de mise à jour de cette table au §4.3 (C-21) ; attribution
-   **C-3** de `documents/service.ts` à demander à la session SD pour REGEN.
+6. **Ordre** (§3.2) : RO-1s et REGEN dès maintenant ; FRR → FIP-a → RO-2 sur `access/service.ts` ; RJ dès `sd-T1c` sur `catalog.ts` ;
+   puis T1a → T1b → T1c → T1g-n → T1g-e → FIP-b → T2a → T2b, selon la table du registre « Fichiers partagés entre sessions : ordre de
+   passage » (l. 557-579), mise à jour par la coordination à ce passage (C-3, C-21, O-21 : §4.3) ; reste à obtenir : l'attribution **C-3**
+   de `documents/service.ts` pour REGEN (à SD, ou à COORD pour cette tranche).
 7. **Statut proposé pour STATUS** [P] (C-4) : composition dans le Studio « vérifié (Linux) » ; respect des droits « intégré, avec manques
    M1-d, M1-g, M1-h (REGEN), M2, M7, M8 (première version : exception unique), M9 » ; refus avant l'envoi d'un appel direct à l'assistant
    « intégré » à l'intégration d'E2-b ; lecture seule du lecteur partiel sur le poste détenteur « conçu, non disponible (UC08-SIMPLIFIER) »
@@ -126,13 +130,13 @@ mot ; **[C]** choix de la coordination (réversible, R-42) ; **[H]** hypothèse 
   | Q-RO-IA | « (a) : un rédacteur de réunion à portée partielle peut faire extraire par l'assistant les actions de la transcription de sa réunion et publier ces propositions selon ses rôles ; il ne peut pas les accepter (Q-RO) ; toute autre demande à l'assistant lui est refusée. » |
   | Q-DES-W | « (b) : sur une action où il est désigné, un compte de portée partielle modifie les champs et change l'état selon ses rôles, mais ne supprime ni ne crée ; le mode « lecture + modification » ouvre la même chose à une personne désignée qui ne lit pas l'action. » |
 
-- **[D] Arbitrages du 20 octobre 2026** (`docs/DECISIONS.md` l. 179-185 et 206-214) :
+- **[D] Arbitrages du 20 octobre 2026** (`docs/DECISIONS.md` l. 179-185 et 209-217) :
 
   | Code | Décision ou réponse (mot pour mot) |
   |---|---|
   | Q-RO-SH | « (a) : un rédacteur de réunion à portée partielle dont les rôles permettent de partager les enregistrements du projet partage la transcription ou l'audio de sa réunion, demande l'autorisation, arrête le partage et en supprime les copies, selon ses rôles ; le partage reste soumis à l'autorisation du responsable de l'espace. Un compte dont les rôles ne permettent pas ce partage reste refusé. » |
   | Q-DES-DOC | « (b) : sur un document lié à une action où elle est désignée, une personne qui a le droit de modifier cette action modifie les champs et l'état du document et en dépose ou régénère une nouvelle version, sans l'archiver ni le supprimer ; les versions précédentes restent. » |
-  | UC08-PERIMETRE | « Tout garder : le périmètre de la fiche `uc08-visibilite` (sécurité et lecture seule, personnes désignées avec les trois modes, écrans) est construit en entier, dans l'ordre prévu (sécurité d'abord), sans report après la première version. » |
+  | UC08-PERIMETRE | « Tout garder : le périmètre de la fiche `uc08-visibilite` (sécurité et lecture seule, personnes désignées avec les trois modes, écrans) est construit en entier, dans l'ordre prévu (sécurité d'abord), sans report après la première version. » Annotée par la coordination (`c08a1ac9`) : « **Remplacée pour la première version par UC08-SIMPLIFIER** […] ; texte d'origine gardé. » |
   | UC08-RJ-TOUS (I-n) | « Oui, pour tous (Recommandé) » : « toute personne qui peut modifier une réunion peut en rejeter les propositions, qu'elle lise tout le projet (Max) ou seulement une partie (Rémi) ; l'acceptation ne change pas. » |
   | UC08-TEST-ASSIST (I-j) | « Oui, il reste permis (Recommandé) » : « le test ne touche aucun projet ; la lecture seule du projet ne s'applique pas ; Rémi le garde si ses rôles dans l'espace le permettent. » |
   | UC08-TRANSCRIRE (I-l) | « Oui, il transcrit (Recommandé) » : « transcrire fait partie de « tenir » sa réunion (Q-RO) ; selon ses rôles ; le service de transcription reste celui de l'espace. » |
@@ -140,7 +144,7 @@ mot ; **[C]** choix de la coordination (réversible, R-42) ; **[H]** hypothèse 
   | UC08-RELIRE-DOC | « Oui, c'est un dépôt (Recommandé) » : « le bouton enregistre une nouvelle version ; les précédentes restent ; même résultat qu'un dépôt de version. » |
   | UC08-REGEN | Réponse du propriétaire, mot pour mot : « si elle doit généré le CDC faut bien qu'elle puisse voir tous les éléments car sinon il serait incomplet par contre si on demande a une personne de remplir qu'une partie du cdc il faut qu'elle voit que la partie qui la concerne ». Reformulation reposée, réponse mot pour mot : « celui qui génère le CDC complet doit tout voir, et celui qui ne remplit qu'une partie ne voit que sa partie ». « **Revu aussitôt par UC08-SIMPLIFIER** (ci-dessous) : le remplissage partiel est reporté après la première version. » |
   | UC08-RO-IMPORT | Question : « Pour Carla, qu'est-ce qui l'emporte ? » Réponse : « La lecture seule (Recommandé) » : « sur ce projet, Carla ne peut ni importer un fichier ni lancer un connecteur ; la règle de SEC-3 reste vraie pour les autres comptes (à transmettre aux sessions SEC et CF par la coordination). » |
-  | **UC08-DESIGNE-LIT** (l. 213) | Question : « Zoé est désignée responsable de l'action « Commander les matériaux », mais ses droits ne lui permettent pas d'ouvrir cette action (elle ne lit que les réunions). Aujourd'hui, si elle modifie l'état de l'action, le logiciel lui renvoie l'action entière, description comprise : elle lit ce qu'elle ne devrait pas lire. Que faire en première version ? » Réponse : « Il faut pouvoir la lire (Recommandé) » : « Zoé ne modifie l'action où elle est désignée que si ses droits lui permettent aussi de la lire ; sinon l'administrateur lui donne la lecture (par exemple la règle « @moi ») ; aucune fuite. » |
+  | **UC08-DESIGNE-LIT** (l. 216) | Question : « Zoé est désignée responsable de l'action « Commander les matériaux », mais ses droits ne lui permettent pas d'ouvrir cette action (elle ne lit que les réunions). Aujourd'hui, si elle modifie l'état de l'action, le logiciel lui renvoie l'action entière, description comprise : elle lit ce qu'elle ne devrait pas lire. Que faire en première version ? » Réponse : « Il faut pouvoir la lire (Recommandé) » : « Zoé ne modifie l'action où elle est désignée que si ses droits lui permettent aussi de la lire ; sinon l'administrateur lui donne la lecture (par exemple la règle « @moi ») ; aucune fuite. » |
   | UC08-SIMPLIFIER | Question : « Pour la gestion des droits, quelle ambition pour la première version ? » Réponse : « Simplifier (Recommandé) » — option décrite : « Je bouche toutes les fuites (sécurité). Un compte qui ne lit qu'une partie d'un projet est en lecture seule, avec une seule exception : modifier les champs et l'état de l'action où il est désigné. Je reporte après la première version : les écritures de réunion de Rémi, le partage d'enregistrements, les documents liés, les trois modes de désignation et le remplissage partiel du CDC. Environ la moitié des tranches en moins. » « Change, pour la première version, UC08-PERIMETRE (« tout garder ») ; les décisions Q-RO (b), Q-RO-IA, Q-RO-SH, Q-DES-DOC, UC08-RELIRE-DOC et le mode « lecture + modification » de Q-DES-W restent acquises pour la suite, non construites en première version (à relire par la coordination). » |
 
 - **[D] Q-AP-ADM** (inscrite par AP, `e9aec0ef`, intégrée sur la coordination : `docs/DECISIONS.md` de `128724b4` l. 231) : « Réponse du propriétaire, mot pour mot : « Autoriser » — option
@@ -180,8 +184,8 @@ mot ; **[C]** choix de la coordination (réversible, R-42) ; **[H]** hypothèse 
   conception, non attribuée à une décision] ; les effets dans un projet d'une écriture de cible d'espace (`extensions.run`, `backup.restore`…)
   passent par `authorizeServiceWrite`, où RO-2 pose la même règle (point 2 de RO-2).
 - **Comptes non partiels** (portée `entire` ou `none`, invités) : rôles inchangés (Q-PART (a)) ; **le rejet d'une proposition d'une
-  réunion est décidé sur la réunion** [D UC08-RJ-TOUS] : tranche RJ, après RO-2 ; pour un compte partiel, ce rejet est une écriture de sa
-  réunion, reportée.
+  réunion est décidé sur la réunion** [D UC08-RJ-TOUS] : tranche RJ ; pour un compte partiel, ce rejet est une écriture de sa réunion,
+  reportée (refusée par RO-2 ; fenêtre si RJ précède RO-2, §2.8).
 - **Désignation par mode** (D-UC08-ACC, Q-VIS, Q-COPY, Q-ACC-W, `read_write` de Q-DES-W) : reportée. **En première version, la désignation
   n'ouvre rien à qui ne lit pas l'action** : un compte partiel désigné sur une action qu'il ne lit pas ne la modifie pas (refus de lecture
   seule, rien n'est rendu) [D UC08-DESIGNE-LIT] ; un compte **non partiel** dont les rôles écrivent une action sans la lire la modifie selon
@@ -214,7 +218,7 @@ produit = document géré au critère de `docContext`, `documents/service.ts` l.
 
 ### 1.3 Exigences et état
 
-| N° | Exigence | Source | État à `5be81fe9` |
+| N° | Exigence | Source | État à `f959094f` |
 |---|---|---|---|
 | M1 | Aucune lecture ne rend au compte une donnée qu'il ne lit pas | UC-08, R-21 [D] | **Non tenu** : M1-a, b, c, e, f fermés ; M1-d : FRR (en finitions) ; M1-g : FIP-a, FIP-b ; **M1-h** (génération par un compte qui ne lit pas tout ce que le modèle reprend, portée `entire` ou `none`) : **REGEN** ; E2 intégrée (`c674e4a3`) ; E2-b livrée (`5be81fe9`) |
 | M2 | Un compte qui lit une partie d'un projet voit cette partie, et seulement elle ; il y est en lecture seule, sauf l'action où il est désigné et qu'il lit | D-UC08-2, Q-PART, UC08-MOI-PARTIEL, UC08-SIMPLIFIER, UC08-DESIGNE-LIT, UC08-RO-IMPORT [D] | Poste à copie : tenu. Poste détenteur : message (T0), vue partielle non construite (T1a, T1b). Lecture seule du noyau : règle pure intégrée (RO-1, listes plus larges), à réduire (RO-1s) et à brancher (RO-2) |
@@ -224,7 +228,7 @@ produit = document géré au critère de `docContext`, `documents/service.ts` l.
 | M6 | Droits par champ ou par vue | lecture (ii) d'UC-08 | Écarté pour l'instant (D-UC08-5, D-UC08-6) : limites écrites (T8) |
 | M7 | Un invité voit la réunion où il est invité | R-48, 10A, D-SD-8 [D] | Son poste : tenu ; documents produits masqués : FIP-b. Poste détenteur : T1g-n, T1g-e |
 | M8 | Une personne désignée… | D-UC08-ACC, Q-VIS, Q-COPY, Q-ACC-W, Q-DES-W, UC08-DESIGNE-LIT [D] | **Première version** : seule l'exception de la lecture seule (RO-2), pour une action que le compte lit. Modes : reportés (§3.6) |
-| M9 | Toute personne qui peut modifier une réunion en rejette les propositions | Q-RO (b), UC08-RJ-TOUS [D] | Non tenu pour un compte dont l'écriture ne couvre que les réunions : `meetings.rejectProposal` (`entity()`, `catalog.ts` l. 260) résolu sans type (`targets.ts` l. 149-157), refusé (`decision.ts` l. 58-59) [V : `t2-RJ`]. Première version : comptes non partiels (RJ, après RO-2) ; compte partiel : reporté |
+| M9 | Toute personne qui peut modifier une réunion en rejette les propositions | Q-RO (b), UC08-RJ-TOUS [D] | Non tenu pour un compte dont l'écriture ne couvre que les réunions : `meetings.rejectProposal` (`entity()`, `catalog.ts` l. 260) résolu sans type (`targets.ts` l. 149-157), refusé (`decision.ts` l. 58-59) [V : `t2-RJ`]. Première version : comptes non partiels (RJ) ; compte partiel : reporté (RO-2) |
 
 **M1-d, information par information** (FRR, en finitions ; spécification du tour 1 inchangée) [V : C1, C2 à `dfacd919` ;
 `filterMeetingDetail`, `access/service.ts` l. 1792] : d1 état actuel d'un élément créé (retiré en entier, à rendre pour l'objet créé par une
@@ -247,7 +251,7 @@ produits aussi (FIP-b).
 | les mêmes sur une action désignée **qu'il ne lit pas** | selon les rôles (élément entier rendu, [V : `designe-Remi`]) | **refusées** (rien n'est rendu) | **UC08-DESIGNE-LIT** |
 | les mêmes sur une action non désignée, sur une action d'un autre projet, sur un élément relié à son action | selon les rôles | **refusées** | UC08-SIMPLIFIER ; B1 |
 | `items.delete`, `items.restore`, `items.create`, `proposals.create` (sur son action comme ailleurs) | selon les rôles | **refusées** (sur son action désignée et lue : texte `designated` de RO-1s) | Q-DES-W, D-UC08-2 |
-| écritures `meetings.*` (`schedule`, `updateNotes`, `generateMinutes`, ordre du jour, participants, pièces jointes, propositions, compte rendu), `items.*` d'une réunion, `meetings.rejectProposal`, `proposals.reject` | selon les rôles (Rémi : sauf le rejet, M9) | **refusées** | Q-RO (b) et R1 reportés pour lui (UC08-SIMPLIFIER) |
+| écritures `meetings.*` (`schedule`, `updateNotes`, `generateMinutes`, ordre du jour, participants, pièces jointes, propositions, compte rendu), `items.*` d'une réunion, `meetings.rejectProposal`, `proposals.reject` | selon les rôles (Rémi : sauf le rejet, M9, jusqu'à RJ) | **refusées** | Q-RO (b) et R1 reportés pour lui (UC08-SIMPLIFIER) |
 | `meetings.acceptProposal`, `proposals.accept` | selon les rôles | **refusées** | Q-RO (b), D-UC08-2 |
 | `recordings.*` d'écriture (capture, accord, import audio, transcription, extraction) et `providers.run` imbriqué | selon les rôles | **refusées** | Q-RO, UC08-TRANSCRIRE, Q-RO-IA reportés |
 | `recordingShares.publishProposals`, `publish`, `requestGrant`, `preview`, `stop`, `purge` | selon les rôles | **refusées** | Q-RO-IA, Q-RO-SH reportés |
@@ -258,7 +262,7 @@ produits aussi (FIP-b).
 | `providers.test` ; `providers.ask` / `askPreview` sans projet (assistant Administration) | selon les rôles dans l'espace | **inchangées** (hors prédicat) | UC08-TEST-ASSIST ; Q-AP-ADM |
 | lectures, méthodes « toujours permises » | — | inchangées | — |
 
-### 1.4 Code existant (fichier:ligne à `5be81fe9`)
+### 1.4 Code existant (fichier:ligne à `f959094f`)
 
 - **Accès** (`src/backend/modules/access/service.ts`, 3 264 lignes au compte de `wc -l`, la dernière vide : code jusqu'à la l. 3263) :
   `ACCESS_RULES` l. 97 ; `ACCESS_NOTICES` l. 103 ; `MASKED_PROJECT` l. 118 ; `lookup` l. 433 ; `lookupWith` l. 467 ; `invalidate` l. 484 ;
@@ -282,7 +286,7 @@ produits aussi (FIP-b).
   importateur depuis E2-b** : `providers/service.ts` l. 26 (`EXTRACTION_SEND`, lu l. 830) [V : `grep -rn partial-write src`] ; aucun
   appelant des fonctions de la règle.
 - **Désignation (ACC-1a)** : `designationFieldsOf` l. 21, `designatedOn` l. 44-59 (`src/core/access/designation.ts`).
-- **Catalogue** (`src/core/access/catalog.ts`, à `5be81fe9` ; `ap-T17` change la l. 64 sur la coordination) : défaut « portée « espace » »
+- **Catalogue** (`src/core/access/catalog.ts`, à `f959094f` ; `ap-T17` y a changé la l. 64, sans décalage) : défaut « portée « espace » »
   l. 5-7 ; `entity`, `moduleEntity` l. 79, 81 ; `items.get` l. 183, `items.*` l. 184-189 ; `links.*` l. 191-192 ; `proposals.*`
   l. 196-203 ; `meetings.acceptProposal`, `rejectProposal`, `generateMinutes` l. 259-261 ; documents l. 297-316 (`documents.generate`
   l. 297, cible `firstOf` : document, sinon projet) ; `imports.execute` l. 344 ; `connectors.apply` l. 386, `connectors.run` l. 395 ;
@@ -343,6 +347,7 @@ Résultats [V] :
 | 22 fichiers d'essais qui appellent `documents.generate` (liste par `grep`) | — | **249 sur 249 verts** sous `UC08_REGEN=1` ; aucun refus tracé (89 générations, chacune décidée en 1 à 5 lectures à blanc) |
 | `acces-rattachement-envoi` (E2-b) et `acces-rattachement-reunion` (E2, adapté par E2-b), à `5be81fe9` | 29 sur 29 | sous `UC08_RO2=1 UC08_RO2_SW=1` : **E2-b 8 sur 8 vert** ; E2 **10 rouges** (liste au §3, RO-2) |
 | `acces-fuites-preparation-divergences`, `acces-resume-projet-partiel`, `connectors-lecteur-partiel`, `connectors-references-uniques`, avec toutes les gardes | verts | **16, 1, 1 rouges ; `connectors-references-uniques` 13 sur 13 vert** (mémo) |
+| `e1` (Wil : écrit le type action, ne lit rien ; portée `none`) | `items.get` `FORBIDDEN` ; `items.update` accepté, la réponse rend la description (« SECRET-E1 ») | — (aucune garde de cette fiche : Q-E1) |
 | Charge de REGEN (`zz-uc08t3-charge`, 1 500 actions listées) | Rul (« @moi », nommé dans toutes) 0,9 s ; Lea (lit tout) 0,6 s | Rul : 1 503 lectures à blanc, **0,7 à 0,9 s** ; Lea : 3 lectures (raccourci par type), 0,4 à 0,6 s |
 
 **Suite complète avec toutes les gardes de RO-2 et REGEN** (`UC08_RO2=1 UC08_RO2_SW=1 UC08_REGEN=1 npx vitest run tests/integration
@@ -381,38 +386,45 @@ relecture du tour 2 (`rev-t2/ro1s.out`).
 
 ### 1.6 Branches, chantiers en cours, registre (procédure P-8)
 
-Contrôle refait le **2026-10-20** à `5be81fe9` (relecture du tour 2, mineur 5) [V : `git fetch --all --prune` (123 branches distantes) ;
-`git rev-list --count` et `git diff --stat` contre la coordination `origin/claude/cool-curie-c6snmd` = `128724b4` ; `git log <coordination>..<branche>
--- <fichiers de la première version>` ; `git worktree list` ; `git grep`].
+Contrôle refait le **2026-10-20** à `f959094f` (relecture du tour 2, mineur 5 ; demande de la session après la fusion) [V : `git fetch
+--all --prune` (123 branches distantes) ; `git rev-list --count` et `git diff --stat` contre la coordination `origin/claude/cool-curie-c6snmd`
+= `c08a1ac9` ; `git log <coordination>..<branche> -- <fichiers des tranches de la première version et essais qu'elles touchent>` ;
+`git worktree list` ; `git grep`].
 
-| Branche ou arbre | Tête | Non intégré (contre `128724b4`) | Fichiers touchés hors fiches | Recoupement avec la première version |
+| Branche ou arbre | Tête | Non intégré (contre `c08a1ac9`) | Fichiers touchés hors fiches | Recoupement avec la première version |
 |---|---|---|---|---|
-| `claude/chantier-uc08-visibilite` | `5be81fe9` | 2 commits (`37b7e14a` UC08-DESIGNE-LIT, `5be81fe9` E2-b) | E2-b : `providers/service.ts`, `AssistantsTab.tsx`, `acces-rattachement-envoi.test.ts` (nouveau), `acces-rattachement-reunion.test.ts` | E2-b à intégrer (§9) ; `acces-rattachement-reunion` repris par RO-2 |
-| `claude/cool-curie-c6snmd` (coordination) | `128724b4` | — | depuis `094e1efa` : **`ap-T17`** (`80250b0c`) : `src/core/access/catalog.ts` l. 64 (libellé du groupe `providers`), `tests/unit/access.test.ts` (+145) | **tête de la file de `catalog.ts` intégrée** : la file reprend à `sd-T1c` (RJ, T1a, T1g-n, T2a après) |
-| `claude/chantier-ap-assistants` | `370eefdc` | **0** (intégrée par `bdf95890`) | — | fiche AP v12.1 : **T3**, et non plus T0p, change `run()` et `prepare` (note d'E2-b, §3) |
+| `claude/chantier-uc08-visibilite` | `ea735359` (brouillon de cette fiche) sur `f959094f` | 4 commits : `37b7e14a` (UC08-DESIGNE-LIT), `5be81fe9` (E2-b), la fusion `f959094f`, `ea735359` | E2-b : `providers/service.ts`, `AssistantsTab.tsx`, `acces-rattachement-envoi.test.ts` (nouveau), `acces-rattachement-reunion.test.ts` | E2-b à intégrer (§9) ; `acces-rattachement-reunion` repris par RO-2 |
+| `claude/cool-curie-c6snmd` (coordination) | `c08a1ac9` | — | depuis `094e1efa` : **`ap-T17`** (`80250b0c`) : `catalog.ts` l. 64, `tests/unit/access.test.ts` (+145) ; registre (C-3, C-21, O-20, O-21) | **tête de la file de `catalog.ts` intégrée** : la file reprend à `sd-T1c` → `uc08-RJ` |
+| `claude/chantier-ap-assistants` | `370eefdc` | **0** (intégrée par `bdf95890`) | — | fiche AP v12.1 : **`ap-T3`**, et non plus `ap-T0p`, change `run()` et `prepare` ; **O-21** : `ap-T0p` sort de la file de `providers/service.ts` |
 | `claude/chantier-cf-connecteurs` | `4cd5738a` | 0 (intégrée par `b34502b7`) | — | `connectors-lecteur-partiel`, `connectors-references-uniques` (zone CF) touchés par RO-2 (§3, RO-2) |
-| `claude/chantier-sec-fuites-modules` | `edff5a09` | 16 commits (fusion de `157fb758` seulement) | `extensions/**`, `imports/**`, `portfolio/**` (SEC-1 à SEC-4), essais `sec-*`, `acces-fuites-imports-apercu`, `acces-fuites-balayage-complet`, `capture-precablage`, `portfolio-bench` | **aucun fichier des tranches** [V : `git log … -- src/core/access src/backend/modules/access src/backend/modules/documents docs/guide …` vide] ; `acces-fuites-imports-apercu.test.ts` appelle `documents.generate` : REGEN le rejoue sur la version de SEC si SEC est intégrée avant elle |
-| `claude/chantier-sd-documents` | `079e9f92` | 4 commits (fiche v18, **T3a-f** livrée) | `sync/service.ts`, `documents-one-gros.test.ts`, `sync-depot-ecrivain-limite.test.ts` | aucun fichier des tranches ; file de `documents/service.ts` dans la fiche SD v18 : `T2b → T2c → T2 → T3 → …`, **aucune tranche en construction** ; prochaine tranche de SD : T1c (`catalog.ts`) → **REGEN demande sa place sur `documents/service.ts` (C-3, §4.3)** |
-| `.claude/worktrees/agent-a1d368c51bf0ee80c` | `6c03a99c` (verrouillé) | — | E2-b, finitions de la relecture | poussée en `5be81fe9` (même arbre de fichiers) |
-| `.claude/worktrees/agent-a3af460e754d95364` | `d02400eb` (sur `4239f2f9`) | 1 commit, non poussé | `access/service.ts` (+86), `access/citations.ts` (nouveau), `acces-canaux-reunion.test.ts` (nouveau), `acces-citations.test.ts` (nouveau), `acces-fuites-preparation-divergences.test.ts` (55 lignes) | **FRR** en finitions ; ouvre la file d'`access/service.ts` ; les 16 cas de `acces-fuites-preparation-divergences` que RO-2 fait passer au rouge sont à recompter sur la version de FRR (§3, RO-2) |
+| `claude/chantier-sec-fuites-modules` | `06eb2030` | 17 commits (dernière fusion de la coordination : `157fb758` ; tranche SEC-1 livrée) | `extensions/**`, `imports/**`, `portfolio/**` (SEC-1 à SEC-4), essais `sec-*`, `acces-fuites-imports-apercu`, `acces-fuites-balayage-complet`, `capture-precablage`, `portfolio-bench` | **aucun fichier des tranches ni des essais qu'elles touchent** [V : `git log` vide sur ces chemins] ; `acces-fuites-imports-apercu.test.ts` appelle `documents.generate` : REGEN le rejoue sur la version de SEC si SEC est intégrée avant elle |
+| `claude/chantier-sd-documents` | `56ceda6c` | 5 commits (fiche v18, **T3a-f** livrée, deux fusions) | `sync/service.ts`, `documents-one-gros.test.ts`, `sync-depot-ecrivain-limite.test.ts` | **aucun fichier des tranches** [V] ; file de `documents/service.ts` dans la fiche SD v18 : `T2b → T2c → T2 → T3 → …`, **aucune tranche en construction** ; prochaine tranche de SD : T1c (`catalog.ts`) → **REGEN demande sa place sur `documents/service.ts` (C-3, §4.3)** |
+| `.claude/worktrees/agent-a1d368c51bf0ee80c` | `6c03a99c` (verrouillé) | — | E2-b, finitions | poussée en `5be81fe9` (même arbre de fichiers) |
+| `.claude/worktrees/agent-a3af460e754d95364` (et `/dev/shm/revfrr2/tree`, relecture) | `6c8d7f5f` (sur `4239f2f9`, finitions) | 1 commit, non poussé | `access/service.ts` (+101), `access/citations.ts` (nouveau), `acces-canaux-reunion.test.ts` (nouveau), `acces-citations.test.ts` (nouveau), `acces-fuites-preparation-divergences.test.ts` (54 lignes) | **FRR** en finitions ; ouvre la file d'`access/service.ts` ; les 16 cas de `acces-fuites-preparation-divergences` que RO-2 fait passer au rouge sont à recompter sur la version de FRR (§3, RO-2) |
 
 - **Branches anciennes** (`claude/*` des chantiers A à U, `devin/*`, `codex/*`, `reprise/2026-10-14-*`, `claude/recette-windows`) : sur les
   fichiers des tranches de la première version (`documents/service.ts` compris), le plus récent commit non intégré date du **2026-10-13**
   [V : `git log <coordination>..<branche> -- <fichiers>`, toutes branches] ; historique d'avant la reprise du 2026-10-14 [H].
 - **Chantiers actifs sans branche lisible** : IDENTITE (`src/core/access/**`, `src/backend/modules/access/**`, registre l. 191) et AUDIO
-  (`recordings/**`, l. 261, 307) : aucune branche `codex/corrections-*` au dépôt. RO-1s, RO-2, T1a, T1c, T1g-n, T2a touchent la zone IDENTITE
-  (C-3 comme les tranches précédentes) ; aucune tranche de la première version ne touche `recordings/**`.
-- **Zone SD** (registre l. 88) : `src/backend/modules/documents/**` et les essais `documents*` ; REGEN y touche `documents/service.ts` (C-3)
-  et nomme son essai hors de cette zone (`acces-generation-lecture.test.ts`).
+  (`recordings/**`, l. 261, 307) : aucune branche `codex/corrections-*` au dépôt. **C-3 accordée par la coordination** (registre l. 627-642) :
+  `partial-write.ts` à `uc08-RO-1s` seule ; `access/**` à COORD pour FIP-a, RO-2, T1a, T1c, T1g-n, T2a ; aucune tranche de la première
+  version ne touche `recordings/**`.
+- **Zone SD** (registre l. 88) : `src/backend/modules/documents/**` et les essais `documents*` ; REGEN y touche `documents/service.ts` (C-3
+  à obtenir) et nomme son essai hors de cette zone (`acces-generation-lecture.test.ts`) ; `documents/{index,managed}.ts` et
+  `sync-server/authority.ts` restent à SD, le rang de FIP-a et de FIP-b y est fixé à leur moment A (registre l. 579).
 - **Noms nouveaux** : aucune référence ne contient `designatedIn`, `meetingOfCall`, `acces-lecture-seule-noyau`, `acces-rejet-reunion`,
   `acces-generation-lecture`, `generation_unread` dans `src/` ou `tests/` [V : `git grep`] ; `partial-write.ts` n'est importé que par
   `providers/service.ts` (`EXTRACTION_SEND`, E2-b) [V].
-- **Registre à `5be81fe9`** (identique à celui de la coordination [V : `diff`]) : table « Fichiers partagés entre sessions : ordre de
-  passage » (l. 543-559 ; files l. 552-559 : `catalog.ts` l. 552, `providers/service.ts` l. 553, `access/service.ts`
-  l. 554, `docs/guide/**` l. 559) ; « État au 2026-10-20 » (l. 539-541) ; lignes périmées : l. 534 (« ordre ensuite sur
-  `partial-write.ts` : RO-1 → ACC-1b → RO-2 → ACC-3 »), l. 536-537 (« En file (fiche v16) : `uc08-RJ` (… après `ap-T0`), `uc08-RO-2`
-  (après Q-RO-SH et Q-DES-DOC …) »), l. 578 (« Bloquée : `uc08-RO` ») ; la file de `catalog.ts` (l. 552) commence encore par `ap-T17`,
-  intégrée.
+- **Registre à `f959094f`** (identique à celui de `c08a1ac9` [V]) : table « Fichiers partagés entre sessions : ordre de passage »
+  **l. 557-579** (règle réécrite par O-20, l. 559-567 : « intégrée » = marquée au registre avec l'empreinte de son commit d'intégration ;
+  titres de commit portant l'identifiant de tranche ; files l. 571-579 : `catalog.ts` l. 571, `providers/service.ts` l. 572,
+  `access/service.ts` l. 573, `docs/guide/**` l. 578, zone SD l. 579) ; « État au 2026-10-20 » l. 552-555 (empreintes : E2 `c674e4a3`,
+  ACC-1a `ac9058c7`, RO-1 `785839a7`, T8-b `f0876a86`) ; réponses aux demandes C-3 et C-21 de cette fiche l. 627-642 ; lignes annotées
+  (l. 545 : `partial-write.ts` « RO-1 → RO-1s seule » ; l. 677 : « Bloquée » et ACC-1b retirée) ; reste au texte d'avant : l. 548-550 (« En
+  file (fiche v16) »), sans effet sur l'ordre.
+- **Contrôle automatique** : `npm run lint:overlaps` : « aucun chevauchement trouvé » ; **limite connue** (registre l. 652-656, 692-693) :
+  la table « Chevauchements connus » n'est lue que jusqu'à CH-59 ; ce verdict ne vaut donc pas pour les entrées suivantes (chantier ouvert
+  par COORD).
 
 ### 1.7 Constats de la zone sync
 
@@ -428,7 +440,8 @@ Wil écrit les actions sans les lire : `items.update` lui rend l'élément entie
 créée [V : RO2]. Même famille : un compte **partiel** désigné qui écrit l'action sans la lire (relecture du tour 2, majeur 4) — fermé par
 UC08-DESIGNE-LIT dans RO-2 ; la génération d'un document par un compte qui ne lit pas ce que le modèle reprend (ancienne M1-h) — fermée par
 REGEN. Reste, hors des tranches de cette fiche : la réponse d'une écriture d'un compte **non partiel** qui écrit sans lire (limite, §2.8 ;
-C-11).
+C-11 ; question Q-E1, §4.4) [V : sonde `e1` à la tête : Wil, portée `none`, `items.get` refusé, `items.update` accepté, réponse avec la
+description].
 
 ### 1.9 E2 : intégrée (`c674e4a3`)
 
@@ -499,7 +512,7 @@ version, un compte partiel ne publie rien (RO-2) ; le reste est à qualifier par
 | `src/backend/modules/types.ts` (contrat des modules) | COORD | FIP-a (`managedDocuments`, `guestRelation`), T1g-n (`meetingsOfGuest`) | crochets facultatifs additifs ; journal « Module backend » |
 | `src/backend/modules/documents/{index,managed}.ts` | **zone SD** (registre l. 88) | FIP-a | C-3 avec SD |
 | `src/backend/sync-server/authority.ts` | **zone SD** | FIP-b | C-3 avec SD |
-| Guides (`docs/guide/etats.md`, `03-methodes-studio.md`, `tests/unit/guide-limites-uc08.test.ts`) | COORD (S) | **RO-2** (cellule réécrite selon UC08-SIMPLIFIER, UC08-DESIGNE-LIT, R1, conseil, REGEN ; absorbe T8-c), RJ, FIP-b, T2b ; REGEN si elle vient après RO-2 | file `docs/guide/**` (§3.2) |
+| Guides (`docs/guide/etats.md`, `03-methodes-studio.md`, `tests/unit/guide-limites-uc08.test.ts`) | COORD (S) | **RO-2** (cellule réécrite selon UC08-SIMPLIFIER, UC08-DESIGNE-LIT, R1, conseil, REGEN ; absorbe T8-c), FIP-b, T2b ; RJ et REGEN si elles viennent après RO-2 | file `docs/guide/**` (registre l. 578) |
 
 ### 2.5 Compatibilité avec les postes et les points anciens
 
@@ -565,8 +578,9 @@ noyau décide à l'écriture. Conflits : inchangés (`rev`). Windows : aucun cod
   refus, rien n'est rendu (UC08-DESIGNE-LIT ; l'administrateur lui donne la lecture, par exemple « @moi »).
 - **Écriture sans lecture d'un compte non partiel** (constat E1, C-11) : un compte de portée `entire` ou `none` dont les rôles écrivent un
   élément qu'il ne lit pas (Wil, qui écrit les actions sans les lire) le modifie selon ses rôles et **reçoit l'élément entier dans la
-  réponse** ; idem pour l'élément créé par `meetings.acceptProposal` (Max) ; limite de la première version, non fermée par cette fiche,
-  indépendante de la désignation [V : C2-WIL, RO2].
+  réponse** ; de même pour l'élément créé par `meetings.acceptProposal` quand le compte qui accepte n'est pas partiel et ne lit pas le
+  type créé (constat RO2 : Max) ; limite de la première version, non fermée par cette fiche,
+  indépendante de la désignation [V : C2-WIL, RO2, sonde `e1`] ; question Q-E1 au propriétaire (§4.4).
 - **Copie partielle reçue** : en lecture seule (Q-10 (ii)) ; l'exception de la désignation ne s'applique que sur un poste qui détient le
   projet (Q-ACC-W).
 - **Documents produits** [D Q-DOC (a)] : remis à tout invité en lecture seule ; avant FIP-b, absents de la copie d'un invité partiel dont la
@@ -579,7 +593,12 @@ noyau décide à l'écriture. Conflits : inchangés (`rev`). Windows : aucun cod
   `acces-rattachement-reunion`) ».
 - **Refus décidés à blanc non tracés** : le refus d'E2-b (avant l'envoi) et celui de REGEN ne laissent pas de trace au journal des refus
   (décision à blanc, comme la règle 3 d'E2 et `applyDivergence`) ; M3 « tracée » n'est tenue que pour les refus du contrôle d'appel.
-- **Rejet décidé sur la réunion** [D UC08-RJ-TOUS] : pour les comptes non partiels en première version, après RO-2.
+- **Rejet décidé sur la réunion** [D UC08-RJ-TOUS] : pour les comptes non partiels en première version. **Fenêtre si RJ est intégrée
+  avant RO-2** (ordre de la file de `catalog.ts`, choix de la coordination ; relecture du tour 2, m4) : entre les deux, un compte partiel
+  qui écrit les réunions (Rémi) peut rejeter une proposition de sa réunion — écriture permise par UC08-RJ-TOUS (« qu'elle lise tout le
+  projet (Max) ou seulement une partie (Rémi) »), reportée par UC08-SIMPLIFIER ; aucune donnée de plus ne lui est rendue (la réponse est
+  celle de `meetings.rejectProposal`, filtrée comme les autres réponses de la réunion) ; les guides, encore au texte de T8-b, disent ce
+  rejet « conçu, non disponible » jusqu'à RO-2, qui le refuse et réécrit la cellule (`<état de RJ>`).
 - **Désignation par nom libre** : homonymes désignés ensemble ; un nom mal orthographié ne désigne personne.
 - « Vérifié » au sens de R-30 demande Windows, deux postes réels et la recette humaine (12B).
 
@@ -612,9 +631,9 @@ hors liste à inscrire) ; entrée du §9.
   d'E2, cas « Direct, source Copil » : `FORBIDDEN` et zéro requête). **Ce dernier fichier n'était pas dans la liste de la tranche** : la
   modification est faite **avec l'accord de la session UC08** ; à inscrire au registre à l'intégration (note de la relecture d'E2-b, C-21).
 - **Note pour AP** (relecture d'E2-b) : depuis la fiche AP v12, c'est la tranche **`ap-T3`**, et non plus `ap-T0p`, qui change `run()` et
-  `prepare`. **`ap-T3` devra garder le contrôle d'E2-b en tête de `run()`, avant `prepare`, et rejouer `acces-rattachement-envoi`** ;
-  `ap-T0p` ne touche que des commentaires, `send` et `runLedger` (fusion simulée propre avec la branche AP ; ses numéros de ligne après la
-  l. 818 sont décalés par E2-b, de +14 à `5be81fe9`) (C-22).
+  `prepare`. **`ap-T3` devra garder le contrôle d'E2-b en tête de `run()`, avant `prepare`, et rejouer `acces-rattachement-envoi`**. Depuis
+  **O-21** (acceptée, registre l. 572 et 623-625), `ap-T0p` sort de la file de `providers/service.ts` : la file est `uc08-E2-b` → `ap-T3` →
+  `ap-T4` → `ap-T5` ; les numéros de ligne de `service.ts` cités par AP après la l. 818 sont décalés par E2-b (+14 à `5be81fe9`) (C-22).
 - **Conséquence pour RO-1s** : `partial-write.ts` a désormais un importateur (`EXTRACTION_SEND`, l. 26) : RO-1s le garde (§3, RO-1s).
 - **Sous la garde de RO-2** [V : sonde du tour 3] : `acces-rattachement-envoi` reste vert (8 sur 8) ; RO-2 n'a rien à y adapter.
 
@@ -792,7 +811,7 @@ par ce tour ; rien n'en est reporté au §9. Ouvre la file d'`access/service.ts`
   UC08-RO-IMPORT, UC08-TEST-ASSIST, Q-AP-ADM.
 - **Lancement** : file d'`access/service.ts` : `uc08-FRR` → `uc08-FIP-a` → **`uc08-RO-2`** ; RO-1s intégrée ; ACC-1a et E2 intégrées [V] ;
   E2-b intégrée de préférence (sinon RO-2 rejoue `acces-rattachement-envoi` à l'intégration d'E2-b) ; première de la file `docs/guide/**`.
-  N'attend ni RJ (qui vient après elle) ni REGEN (son texte des guides tient compte de l'état de REGEN).
+  N'attend ni RJ ni REGEN : son texte des guides et ses essais tiennent compte de leur état.
 - **Prédicat** : compte (de l'appel, ou de l'opération de service) dont `reachFor(account, projectId)` vaut `'partial'` (`access/service.ts`
   l. 2330) sur le projet de la cible résolue ; mode équipe ; hors rejeu reçu ; cible d'espace hors prédicat (`providers.test` [D
   UC08-TEST-ASSIST], assistant Administration [D Q-AP-ADM]). **Mémorisé par (compte, projet, opération)** (relecture du tour 2, majeur 3) :
@@ -850,12 +869,12 @@ par ce tour ; rien n'en est reporté au §9. Ouvre la file d'`access/service.ts`
        propositions (Q-RO), l’extraction et la publication des actions par l’assistant (Q-RO-IA), le partage des enregistrements (Q-RO-SH),
        les documents liés à une action désignée (Q-DES-DOC, UC08-RELIRE-DOC) et le remplissage d’une partie d’un document (UC08-REGEN) ;
        jusque-là, ces écritures lui sont refusées comme toute autre, l’acceptation d’une proposition comprise (Q-RO) ; rejet d’une proposition
-       d’une réunion par toute personne qui peut modifier cette réunion sans être de portée partielle (UC08-RJ-TOUS) : conçu, non disponible ;
+       d’une réunion par toute personne qui peut modifier cette réunion sans être de portée partielle (UC08-RJ-TOUS) : <état de RJ> ;
        le test de connexion d’un assistant réglé pour l’espace ne touche aucun projet : hors de la lecture seule, selon les rôles dans
        l’espace (UC08-TEST-ASSIST) ; génération d’un document depuis un modèle, nouveau document ou nouvelle version, réservée au compte qui
-       lit chaque élément que le modèle reprend, quel que soit ce compte (UC08-REGEN) : <état de REGEN> », où `<état de REGEN>` est
-       « intégré, non vérifié de bout en bout » si REGEN est intégrée, « conçu, non disponible » sinon (RJ vient après RO-2 : son état est
-       toujours « conçu, non disponible » ici ; RJ le change à son tour) ;
+       lit chaque élément que le modèle reprend, quel que soit ce compte (UC08-REGEN) : <état de REGEN> », où `<état de RJ>` et `<état de
+       REGEN>` valent « intégré, non vérifié de bout en bout » si la tranche est intégrée, « conçu, non disponible » sinon ; une tranche
+       intégrée après RO-2 prend un tour de `docs/guide/**` pour passer sa clause (registre l. 578) [V : les deux états essayés, 44 sur 44] ;
      - « accès des personnes désignées : conçu, non disponible ( » devient « accès d’une personne désignée qui ne lit pas l’action (trois
        modes) : reporté après la première version (UC08-SIMPLIFIER), conçu, non disponible ( » ;
      - `guide-limites-uc08.test.ts` : le cas R1 (l. 42-45) est étendu (« qui n’est pas de portée partielle », report du rédacteur partiel) ;
@@ -908,8 +927,10 @@ par ce tour ; rien n'en est reporté au §9. Ouvre la file d'`access/service.ts`
     `recordings.transcribe`, `meetings.generateMinutes` : refusés (rouges ; reportés, UC08-SIMPLIFIER) ;
   - **Max** (lit le seul type réunion, groupe `meetings` en écriture **sur le projet** : la décision ordinaire accepte le rejet comme
     l'acceptation, seule RO-2 les refuse) : `meetings.acceptProposal`, `meetings.rejectProposal` (MAXR) refusés, `readOnly: true` (rouges
-    [V : RO2, `t2-RJ`] ; **mutation : prédicat vidé → les deux acceptés**). Le rejet de Rémi (écrit le seul type réunion) n'est plus dans
-    cet essai : avant RJ, la décision ordinaire le refuse déjà, sans `readOnly` (m7) ; il entre dans l'essai de RJ, qui vient après RO-2 ;
+    [V : RO2, `t2-RJ`] ; **mutation : prédicat vidé → les deux acceptés**) ; **Rémi** (écrit le seul type réunion),
+    `meetings.rejectProposal` : **si RJ est intégrée avant RO-2**, refusé par RO-2 seule, `readOnly: true` (rouge ; mutation : prédicat
+    vidé → accepté) ; **sinon** la décision ordinaire le refuse déjà, sans `readOnly`, et le cas n'est pas une garde de RO-2 (m7) : il est
+    porté par l'essai de RJ ;
   - **Rexia** : `recordings.extractActions`, `providers.run` direct (sans source puis avec Copil), `recordingShares.publishProposals`
     refusés, aucune requête au fournisseur simulé (rouges [V : rev11b]) ;
   - **UC08-RO-IMPORT** : Carla, `imports.execute` d'un fichier sur Q, `connectors.run` et `connectors.apply` d'une connexion de Q :
@@ -955,25 +976,25 @@ par ce tour ; rien n'en est reporté au §9. Ouvre la file d'`access/service.ts`
 - **Modèle et effort** : construction Opus 5.5, xhigh ; relecture Opus 5.5, xhigh ; sonde de rejeu avant construction (`sonde-t3.py` à la
   tête de la file, FRR et FIP-a comprises) : Opus 5.5, high. **Estimation** : 6 à 9 h.
 
-#### RJ : rejet d'une proposition de réunion décidé sur la réunion, comptes non partiels — en file (après RO-2 et `sd-T1c`)
+#### RJ : rejet d'une proposition de réunion décidé sur la réunion, comptes non partiels — en file (`catalog.ts` : après `sd-T1c`)
 
 - **UC.** UC-08 (M9), UC-29, UC-36 ; [D] UC08-RJ-TOUS (« toute personne qui peut modifier une réunion peut en rejeter les propositions […] ;
   l'acceptation ne change pas »). En première version, seuls les comptes non partiels en profitent : pour un compte partiel, RO-2 refuse le
   rejet (écriture de sa réunion, reportée).
-- **Lancement** (m4) : **après l'intégration de RO-2**, pour qu'aucun compte partiel ne puisse rejeter entre RJ et RO-2 (fenêtre du tour 2
-  : après RJ seule, la cible du rejet est typée et la décision ordinaire accepte le rejet de Rémi, qui n'écrit que les réunions, alors que
-  UC08-SIMPLIFIER le reporte et que les guides le disent non disponible) ; sur `catalog.ts`, `ap-T17` est intégrée (`80250b0c`) et RJ vient
-  après `sd-T1c` ; la coordination l'inscrit à la première place libre de la file de `catalog.ts` après l'intégration de RO-2, les tranches
-  d'AP prêtes avant passant devant (C-21) ; un tour de `docs/guide/**` après RO-2.
+- **Lancement** : file de `catalog.ts` fixée par la coordination (registre l. 571, C-21) : `ap-T17` (intégrée, `bdf95890`) → `sd-T1c` →
+  **`uc08-RJ`** ; RJ part quand `sd-T1c` est intégrée. **Avant ou après RO-2** (m4) : si RJ est intégrée **avant** RO-2, la fenêtre entre
+  les deux (un compte partiel qui écrit les réunions peut rejeter) est une limite écrite (§2.8) et RJ ne touche pas les guides (RO-2 écrira
+  `<état de RJ>` « intégré ») ; si elle est intégrée **après** RO-2, elle prend un tour de `docs/guide/**` pour passer sa clause (registre
+  l. 578).
 - **Comportement** [V : `t2-RJ` ; ligne de RJ rejouée sur toute la suite à la tête, §1.5] : `catalog.ts` l. 260, `entity()` →
   `moduleEntity()` (aide l. 81) ; le module des réunions rend la réunion de la proposition (`meetings/access.ts` l. 20, 35-41), typée par
   `fromModule` (`targets.ts` l. 240-249) ; proposition hors réunion : même « Cette proposition ne provient pas d’une réunion. »
   (`meetings/service.ts` l. 1088) ; **`meetings.acceptProposal` ne change pas** (l. 259). Aucun contrat, aucune migration, aucun écran.
-  **Guides** : la clause « (UC08-RJ-TOUS) : conçu, non disponible » écrite par RO-2 devient « (UC08-RJ-TOUS) : intégré, non vérifié de bout
-  en bout » dans les deux guides, et l'attente correspondante de `guide-limites-uc08.test.ts` suit [V : `sonde-guides-ro2-t3.mjs`, 42 sur 44
-  avant ce tour, 44 sur 44 après].
-- **Fichiers** : `src/core/access/catalog.ts` (une ligne) ; `tests/integration/acces-rejet-reunion.test.ts` (nouveau) ; guides (trois
-  fichiers, une clause).
+  **Guides, seulement si RJ vient après RO-2** : la clause « (UC08-RJ-TOUS) : conçu, non disponible » écrite par RO-2 devient
+  « (UC08-RJ-TOUS) : intégré, non vérifié de bout en bout » dans les deux guides, et l'attente correspondante de `guide-limites-uc08.test.ts`
+  suit [V : `sonde-guides-ro2-t3.mjs`, 42 sur 44 avant ce tour, 44 sur 44 après].
+- **Fichiers** : `src/core/access/catalog.ts` (une ligne) ; `tests/integration/acces-rejet-reunion.test.ts` (nouveau) ; si RJ vient après
+  RO-2 : guides (trois fichiers, une clause).
 - **Essais** (mode équipe) :
   - **rouges** : **MaxE** (lit tout le projet, n'écrit que le type réunion : le Max de la question UC08-RJ-TOUS) et **MaxO** (lit tout le
     projet, n'écrit que l'objet Copil) rejettent une proposition de Copil ; motif au journal de la réunion (`proposal_rejected`) [V : code,
@@ -982,16 +1003,17 @@ par ce tour ; rien n'en est reporté au §9. Ouvre la file d'`access/service.ts`
     projet, groupe `meetings` en écriture sur le projet) : rejet accepté avant et après, **`meetings.acceptProposal` accepté avant et après** ;
     `meetings.acceptProposal` refusé à MaxE et MaxO avant et après (mutation : `acceptProposal` typée aussi) ; proposition hors réunion :
     même `VALIDATION` (mutation : résolution par l'historique cassée) ; la même opération de MaxE rejouée au point réel : acceptée,
-    proposition rejetée sur les deux postes ; **Rémi** (partiel, écrit le seul type réunion) : rejet refusé avant RJ par la décision
-    ordinaire, **après RJ par RO-2 (`readOnly: true`)** — seul cas où RO-2 est la seule barrière du rejet (mutation : prédicat de RO-2 vidé →
-    rejet accepté) ;
-  - **guides** : l'attente « (UC08-RJ-TOUS) : intégré, non vérifié de bout en bout » (mutation : clause laissée « conçu, non disponible »).
+    proposition rejetée sur les deux postes ; **Rémi** (partiel, écrit le seul type réunion), **seulement si RO-2 est intégrée avant RJ** :
+    rejet refusé avant RJ par la décision ordinaire, **après RJ par RO-2 (`readOnly: true`)** — RO-2 est alors la seule barrière du rejet
+    (mutation : prédicat de RO-2 vidé → rejet accepté) ; si RJ vient avant RO-2, ce cas est porté par l'essai de RO-2 ;
+  - **guides** (si RJ vient après RO-2) : l'attente « (UC08-RJ-TOUS) : intégré, non vérifié de bout en bout » (mutation : clause laissée
+    « conçu, non disponible »).
 - **Modèle et effort** : construction Opus 5.5, xhigh ; relecture Opus 5.5, xhigh. **Moment A** : C-3 (`catalog.ts`, une ligne du bloc des
-  réunions ; `docs/guide/**`, une clause). **Estimation** : 1,5 à 2 h.
+  réunions, accordée par la coordination, registre l. 634 ; `docs/guide/**`, une clause si RJ vient après RO-2). **Estimation** : 1 à 2 h.
 
-#### T1a : lecture distincte de la vue partielle et aperçu exact (noyau) — en file (après RO-2 et RJ)
+#### T1a : lecture distincte de la vue partielle et aperçu exact (noyau) — en file (après RO-2 ; sur `catalog.ts`, à son tour après RJ)
 
-- **Lancement** : RO-2 intégrée (`access/service.ts`) ; tour de `catalog.ts` après RJ (C-21) ; E2 intégrée (`core/handlers.ts`) ; C-1, C-2 ;
+- **Lancement** : RO-2 intégrée (`access/service.ts`) ; sur `catalog.ts`, à son tour après RJ (registre l. 571) ; E2 intégrée (`core/handlers.ts`) ; C-1, C-2 ;
   `acces-resume-projet-partiel.test.ts` dans l'état laissé par RO-2 (cas de charge adapté).
 - **Fichiers** : contrats `api/core.ts`, `entities.ts` ; `modules/core/handlers.ts`, `modules/core/projects.ts` ; `catalog.ts`
   (`projects.partialView`) ; `access/service.ts` (`check`, `effective`, `filterResult`, `listsProject`, `partialSummary`) ; nouveau
@@ -1024,9 +1046,9 @@ par ce tour ; rien n'en est reporté au §9. Ouvre la file d'`access/service.ts`
   `meetings-invite-poste-detenteur`, `access-derivees` ; ligne E3 de la matrice. **Modèle** : Opus 5.5, xhigh. 5,5 à 8 h.
 - **T1g-e** (écrans) : `AllMeetingsPage.tsx`, `GuestCopyPanel.tsx` ; e2e Gil, Cara, Ève. **Modèle** : Opus 5.5, high. 1,5 à 2,5 h.
 
-#### FIP-b (`fuites-invite-produits`, partie 2) : documents produits remis à l'invité partiel, au point — en file (après RO-2 et RJ sur les guides)
+#### FIP-b (`fuites-invite-produits`, partie 2) : documents produits remis à l'invité partiel, au point — en file (après RO-2 sur les guides)
 
-- **Lancement** : FIP-a intégrée ; file `docs/guide/**` : `uc08-RO-2` → `uc08-RJ` → **`uc08-FIP-b`** ; C-3 avec SD (`sync-server/authority.ts`) ;
+- **Lancement** : FIP-a intégrée ; file `docs/guide/**` : `uc08-RO-2` → **`uc08-FIP-b`** (RJ entre deux si elle vient après RO-2) ; C-3 avec SD (`sync-server/authority.ts`) ;
   `access/service.ts` seulement si T1g-n est intégrée.
 - **Comportement** [D Q-DOC (a)] : `guestProducedFiltered` (`authority.ts` l. 1843) remet à l'invité partiel les documents produits par la
   réunion, en lecture seule, même masqués par sa règle ; les décisions et actions produites restent filtrées (10A). Guides : « documents
@@ -1036,7 +1058,7 @@ par ce tour ; rien n'en est reporté au §9. Ouvre la file d'`access/service.ts`
 #### T2a : droits annoncés, noyau (D-UC08-3 (c), D-UC08-6 (A)) — en file (après T1g-n)
 
 `access.myItemRights`, `access.myTypeRights`, par la même fonction que `check()` (lecture seule de RO-2, copie reçue) ; fichiers
-`api/access.ts`, `access/service.ts`, `catalog.ts` (tour à demander, C-21) ; essai `acces-droits-annonces`. Tia : `update: false` hors
+`api/access.ts`, `access/service.ts`, `catalog.ts` (à son tour, registre l. 571) ; essai `acces-droits-annonces`. Tia : `update: false` hors
 désignation ; Carla : sur son action désignée, `update` et `transition` selon ses rôles, `delete: false`. **Modèle** : Opus 5.5, xhigh.
 **Estimation** : 3 à 4,5 h.
 
@@ -1044,52 +1066,58 @@ désignation ; Carla : sur son action désignée, `update` et `transition` selon
 
 Boutons absents avec note (`ItemEditor.tsx`, `ProjectPage.tsx`, `item-rights.ts`) ; onglets déduits des types lisibles
 (`projectNavAdapter.ts`) ; e2e : Carla modifie et fait avancer son action désignée, « Supprimer » absent avec la note ; Tia : boutons absents ;
-guides : cellules de la lecture seule à « Vérifié sous Linux » (tour de `docs/guide/**` après FIP-b, C-21). **Modèle** : Opus 5.5, high.
+guides : cellules de la lecture seule à « Vérifié sous Linux » (tour de `docs/guide/**` après FIP-b, registre l. 578). **Modèle** : Opus 5.5, high.
 **Estimation** : 6 à 10 h.
 
 ### 3.1 Fichiers par tranche et chevauchements
 
-| Fichier | Tranches de la première version (dans l'ordre) | Autres, ordre du registre |
+Les files citées sont celles de la table « Fichiers partagés entre sessions : ordre de passage » du registre (l. 557-579, à `f959094f`),
+mise à jour par la coordination à son passage `c08a1ac9` (C-21, O-21) ; une tranche n'y commence qu'après l'**intégration** de la
+précédente, au sens de la règle O-20 (l. 559-567 : marquée « intégré » au registre avec l'empreinte de son commit d'intégration).
+
+| Fichier | Tranches de la première version (dans l'ordre) | File du registre |
 |---|---|---|
-| `src/core/access/partial-write.ts`, `tests/unit/acces-lecture-seule-regle.test.ts` | **RO-1s** (garde `EXTRACTION_SEND`, importé par E2-b) | aucune |
-| `src/backend/modules/documents/service.ts` (`generate`) | **REGEN** | **zone SD** : file de la fiche SD v18 `T2 → T3 → …` ; REGEN avant `sd-T2` (C-3, C-21) |
-| `src/core/access/catalog.ts`, `tests/unit/access.test.ts` | **RJ** (après RO-2), T1a, T1g-n, T2a | ~~`ap-T17`~~ (intégrée) → `sd-T1c` → tranches d'AP prêtes avant RO-2 → `uc08-RJ` (après RO-2) → … ; T1a, T1g-n, T2a à inscrire (C-21) |
-| `providers/service.ts`, `AssistantsTab.tsx` | **E2-b** (livrée, `5be81fe9`) | `uc08-E2-b` → `ap-T0p` → `ap-T3` (garde le contrôle d'E2-b en tête de `run()`, rejoue `acces-rattachement-envoi`) → `ap-T4` → `ap-T5` |
-| `access/service.ts` | **FRR** (en finitions), **FIP-a**, **RO-2**, T1a, T1c, T1g-n, FIP-b (si T1g-n), T2a | `uc08-FRR` → `uc08-FIP-a` → `uc08-RO-2` → (~~`uc08-ACC-3`~~) ; T1a, T1c, T1g-n, T2a à inscrire après RO-2 (C-21) |
-| `docs/guide/**` (`etats.md`, `03-methodes-studio.md`, `guide-limites-uc08.test.ts`) | **RO-2**, RJ, FIP-b, T2b ; REGEN si intégrée après RO-2 | `uc08-RO-2` → `uc08-RJ` → `uc08-FIP-b` → (~~`uc08-ACC-4`~~) ; T2b à sa place, REGEN au besoin (C-21) |
+| `src/core/access/partial-write.ts`, `tests/unit/acces-lecture-seule-regle.test.ts` | **RO-1s** (garde `EXTRACTION_SEND`, importé par E2-b) | `uc08-RO-1s` seule ; RO-2 l'importe sans l'écrire (l. 632-633) |
+| `src/backend/modules/documents/service.ts` (`generate`) | **REGEN** | **zone SD**, hors de la table ; file de la fiche SD v18 `T2 → T3 → …` ; REGEN avant `sd-T2` (C-3, C-21 à obtenir) |
+| `src/core/access/catalog.ts`, `tests/unit/access.test.ts` | **RJ**, T1a, T1g-n, T2a | `ap-T17` (intégrée, `bdf95890`) → `sd-T1c` → `uc08-RJ` ; puis, à leur tour, une à la fois dans l'ordre de leur moment A : `uc08-T1a` → `uc08-T1g-n` → `uc08-T2a` et `ap-T6` → `ap-T9` → `ap-T15` → `ap-T14` (l. 571) |
+| `providers/service.ts`, `AssistantsTab.tsx` | **E2-b** (livrée, `5be81fe9`) | `uc08-E2-b` → `ap-T3` (garde le contrôle d'E2-b en tête de `run()`, rejoue `acces-rattachement-envoi`) → `ap-T4` → `ap-T5` ; `ap-T0p` sortie (O-21, l. 572) |
+| `access/service.ts` | **FRR** (en finitions), **FIP-a**, **RO-2**, T1a, T1c, T1g-n, FIP-b (si elle le touche), T2a | `uc08-FRR` → `uc08-FIP-a` → `uc08-RO-2` → `uc08-T1a` → `uc08-T1c` → `uc08-T1g-n` → `uc08-FIP-b` (si elle touche ce fichier) → `uc08-T2a` (l. 573) |
+| `docs/guide/**` (`etats.md`, `03-methodes-studio.md`, `guide-limites-uc08.test.ts`) | **RO-2**, FIP-b, T2b ; RJ et REGEN si elles viennent après RO-2 | `uc08-RO-2` → `uc08-FIP-b` → `uc08-T2b` ; `uc08-RJ` entre deux si elle est intégrée après `uc08-RO-2` (l. 578) ; REGEN de même (à inscrire, C-21) |
+| `documents/{index,managed}.ts`, `sync-server/authority.ts` | FIP-a ; FIP-b | **zone SD** ; rang de FIP-a et de FIP-b fixé à leur moment A (l. 579) |
 | `tests/integration/acces-canaux-reunion.test.ts` | créé par FRR ; étendu par FIP-a, RO-2, T1c, T1g-n | un responsable à la fois (C-8) |
 | `tests/integration/acces-fuites-preparation-divergences.test.ts` | FRR, FIP-a, RO-2 | — |
 | `tests/integration/acces-rattachement-reunion.test.ts` | E2-b (livrée, accord UC08), RO-2 | — |
 | `tests/integration/acces-resume-projet-partiel.test.ts` | RO-2, T1a | — |
-| `tests/integration/connectors-lecteur-partiel.test.ts` | RO-2 (ou CF) | **zone CF** |
+| `tests/integration/connectors-lecteur-partiel.test.ts` | RO-2 (ou CF) | **zone CF** ; adaptateur choisi au moment A de RO-2 (l. 641-642) |
 | `tests/integration/connectors-references-uniques.test.ts` | RO-2 le rejoue (garde de charge), sans le modifier | **zone CF** |
-| `modules/types.ts` | FIP-a, T1g-n | `sd-T1d`, CF-R, CF5 au moment A |
-| `documents/{index,managed}.ts`, `sync-server/authority.ts` | FIP-a ; FIP-b | **zone SD** (C-3) |
-| `meetings/{service,index,guests}.ts`, `reach.ts`, `decision.ts`, `access/index.ts`, `contracts/api/{meetings,access}.ts` | FIP-a (`guests.ts`, `reach.ts`), T1g-n, T2a (`access.ts`) | — |
+| `modules/types.ts`, `meetings/**` | FIP-a, T1g-n | C-3 à la coordination pour ces deux tranches ; `types.ts` avec `sd-T1d`, `cf-CF-R`, `cf-CF5` au moment A (l. 639-640) |
+| `reach.ts`, `decision.ts`, `access/index.ts`, `contracts/api/{meetings,access}.ts` | FIP-a (`reach.ts`), T1g-n, T2a (`access.ts`) | — |
 | `contracts/api/core.ts`, `entities.ts`, `core/handlers.ts`, `core/projects.ts`, `access/partial-read.ts` | T1a ; T1c (`partial-read.ts`) | — |
 | écrans | T1b, T1g-e, T2b | — |
 
 ### 3.2 Ordre imposé
 
 1. **Moment A de chaque tranche, par la coordination** (P-8, C-3, contrôle automatique, revue indépendante) ; la table « Fichiers partagés
-   entre sessions : ordre de passage » du registre (l. 543-559) fait foi : une tranche ne commence sur un fichier qu'après l'intégration de
-   celle qui la précède dans la file.
-2. **Sécurité d'abord** : E2-b (livrée) et FRR (finitions) ; RO-1s (prête maintenant) ; REGEN (prête dès C-3) ; puis FIP-a, RO-2 ; RJ après
-   RO-2 ; les écrans après leur noyau.
-3. **`providers/service.ts`, `AssistantsTab.tsx`** : **`uc08-E2-b`** (livrée) → `ap-T0p` → `ap-T3` → `ap-T4` → `ap-T5`.
-4. **`documents/service.ts`** : **`uc08-REGEN`** avant `sd-T2` (C-3 avec SD).
-5. **`access/service.ts`** : **`uc08-FRR`** (ouvre la file) → `uc08-FIP-a` → `uc08-RO-2` → T1a → T1c → T1g-n → FIP-b (si T1g-n) → T2a.
-6. **`catalog.ts`** : ~~`ap-T17`~~ (intégrée) → `sd-T1c` → (tranches d'AP prêtes avant RO-2) → **`uc08-RJ`** (après RO-2) → T1a → T1g-n →
-   T2a → tranches d'AP restantes (insertions par la coordination, C-21).
-7. **`docs/guide/**`** : **`uc08-RO-2`** → `uc08-RJ` → `uc08-FIP-b` → T2b ; REGEN entre deux si elle est intégrée après RO-2.
+   entre sessions : ordre de passage » du registre (l. 557-579) fait foi.
+2. **Sécurité d'abord** : E2-b (livrée) et FRR (finitions) ; RO-1s (prête maintenant) ; REGEN (prête dès C-3) ; puis FIP-a, RO-2 ; les
+   écrans après leur noyau.
+3. **`providers/service.ts`, `AssistantsTab.tsx`** : **`uc08-E2-b`** (livrée) → `ap-T3` → `ap-T4` → `ap-T5` (O-21 : `ap-T0p` sortie).
+4. **`documents/service.ts`** : **`uc08-REGEN`** avant `sd-T2` (C-3 à obtenir de la coordination et de SD).
+5. **`access/service.ts`** : **`uc08-FRR`** (ouvre la file) → `uc08-FIP-a` → `uc08-RO-2` → `uc08-T1a` → `uc08-T1c` → `uc08-T1g-n` →
+   `uc08-FIP-b` (si elle touche ce fichier) → `uc08-T2a`.
+6. **`catalog.ts`** (remplace le point 5 du tour 2) : `ap-T17` (intégrée) → `sd-T1c` → **`uc08-RJ`**, puis `uc08-T1a` → `uc08-T1g-n` →
+   `uc08-T2a` et `ap-T6` → `ap-T9` → `ap-T15` → `ap-T14`, chacune à son tour, une à la fois, dans l'ordre des moments A, l'ordre interne de
+   chaque session gardé [C : registre l. 571, choix réversible de la coordination].
+7. **`docs/guide/**`** : **`uc08-RO-2`** → `uc08-FIP-b` → `uc08-T2b` ; `uc08-RJ` (et REGEN) entre deux si elles sont intégrées après RO-2.
 8. **`partial-write.ts`** : RO-1s seule (RO-2 l'importe ; E2-b importe `EXTRACTION_SEND`).
 9. **Écrans**, chacun après sa tranche de noyau : T1b (T1a) ; T1g-e (T1g-n, T1b) ; T2b (T2a, T1b).
 
 **Aucune tranche intégrée seule ne rouvre un défaut** [P] : RO-1s (sans appelant de la règle ; `EXTRACTION_SEND` gardé) ; REGEN (resserre
 une écriture pour tout compte, n'ouvre rien) ; E2-b (resserre) ; FRR (rend des titres décidés) ; FIP-a (réduit) ; **RO-2 (réduit les
-écritures d'un compte `partial`, ne décide jamais sur une donnée libre ; l'exception exige la lecture)** ; RJ (ouvre le seul rejet décidé,
-pour les seuls comptes non partiels puisque RO-2 est déjà là ; l'acceptation inchangée) ; T1a (n'ouvre ni l'historique ni `meetings.*`) ;
-T1c (FHL intégré) ; FIP-b (élargit une lecture décidée, après E2) ; T2a, T2b (annoncent ce que décide `check()`).
+écritures d'un compte `partial`, ne décide jamais sur une donnée libre ; l'exception exige la lecture)** ; RJ (ouvre le seul rejet décidé
+par UC08-RJ-TOUS, l'acceptation inchangée ; avant RO-2, il l'ouvre aussi au compte partiel qui écrit les réunions, comme la décision le
+dit, jusqu'à RO-2 : fenêtre écrite, §2.8, sans donnée rendue de plus) ; T1a (n'ouvre ni l'historique ni `meetings.*`) ; T1c (FHL intégré) ;
+FIP-b (élargit une lecture décidée, après E2) ; T2a, T2b (annoncent ce que décide `check()`).
 
 ### 3.3 Tranches de la première version : état et intégration qui les rend prêtes
 
@@ -1100,22 +1128,22 @@ intégrable seule sans rouvrir un défaut, essais capables d'échouer ; sinon l'
 |---|---|---|---|
 | — | E2-b | **livrée** sur la branche (`5be81fe9`), approuvée | — (à intégrer, §9) |
 | — | FRR | en finitions (agent) | — |
-| 1 | **RO-1s** | **prête maintenant** | — (RO-1 intégrée) |
+| 1 | **RO-1s** | **prête maintenant** (C-3 accordée, registre l. 632) | — (RO-1 intégrée) |
 | 2 | **REGEN** | **prête dès l'attribution C-3** (zone SD) | — |
-| 3 | FIP-a | en file | FRR |
-| 4 | RO-2 | en file | FIP-a et RO-1s |
-| 5 | RJ | en file | RO-2 et `sd-T1c` (`ap-T17` intégrée) |
-| 6 | T1a | en file | RO-2 et RJ (`catalog.ts`) |
+| 3 | RJ | en file | `sd-T1c` (`ap-T17` intégrée) |
+| 4 | FIP-a | en file | FRR |
+| 5 | RO-2 | en file | FIP-a et RO-1s |
+| 6 | T1a | en file | RO-2 ; sur `catalog.ts`, RJ puis son tour |
 | 7 | T1b | en file | T1a |
 | 8 | T1c | en file | T1b |
-| 9 | T1g-n | en file | T1c, FIP-a |
+| 9 | T1g-n | en file | T1c, FIP-a ; sur `catalog.ts`, son tour |
 | 10 | T1g-e | en file | T1g-n, T1b |
-| 11 | FIP-b | en file | RO-2 et RJ (guides), FIP-a |
-| 12 | T2a | en file | T1g-n |
+| 11 | FIP-b | en file | RO-2 (guides), FIP-a |
+| 12 | T2a | en file | T1g-n ; sur `catalog.ts`, son tour |
 | 13 | T2b | en file | T2a, T1b, FIP-b (guides) |
 
 Treize tranches à construire, plus E2-b livrée et FRR en finitions, contre vingt-trois au tour 1 (§6). **Bloquée** : aucune.
-**Question** : aucune.
+**Question** : Q-E1 (§4.4), qui ne retient aucune de ces tranches.
 
 ### 3.4 Essai partagé `acces-canaux-reunion` : chaque canal, chaque secret
 
@@ -1124,7 +1152,7 @@ Créé par FRR (spécification de la matrice : v14 du dépôt, `b1806751`, §3.4
 
 | Ligne | Compte, canal | Présents exigés | Rouge à la tête | Corrigé par |
 |---|---|---|---|---|
-| C7b | Max (partiel) : `rejectProposal`, `acceptProposal` ; **MaxE, Basile** (non partiels) : `rejectProposal`, `acceptProposal` | Max : refus de lecture seule pour les deux ; MaxE : rejet accepté, acceptation refusée ; Basile : les deux acceptés | Max : oui (rejet et acceptation acceptés à la tête) ; MaxE : rejet (M9) | RO-2 (Max) ; RJ, après RO-2 (MaxE) |
+| C7b | Max (partiel) : `rejectProposal`, `acceptProposal` ; **MaxE, Basile** (non partiels) : `rejectProposal`, `acceptProposal` | Max : refus de lecture seule pour les deux ; MaxE : rejet accepté, acceptation refusée ; Basile : les deux acceptés | Max : oui (rejet et acceptation acceptés à la tête) ; MaxE : rejet (M9) | RO-2 (Max) ; RJ (MaxE) |
 | C8 | Rémi (partiel) : participants, réunion, `schedule`, `recordings.*` | **refus de lecture seule** (reporté, UC08-SIMPLIFIER) | oui (acceptés à la tête) | RO-2 |
 | C10 | Rexia : extraction, publication, `providers.run` direct | refus, aucune requête | oui | RO-2 |
 | G1 | Inventaire (§1.3.1) | chaque règle classée | — | FRR ; RO-1s (unitaire) |
@@ -1306,7 +1334,7 @@ ACC-5 5 à 7,5 h ; ACC-9 3 à 5 h ; remplissage partiel : non estimé.
 | Q-DES-W (b) | « selon ses rôles » pour l'exception ; mode `read_write` reporté | RO-2 ; §3.6 |
 | **UC08-RO-IMPORT** | `imports.execute`, `connectors.run`, `connectors.apply` et les écritures de service d'un compte partiel refusés ; notes à SEC et CF | RO-2 |
 | **UC08-REGEN** | génération (nouvelle version ou nouveau document) réservée, **pour tout compte**, au lecteur de chaque élément que le modèle reprend ; remplissage partiel reporté | **REGEN** ; RO-2 (compte partiel) ; §3.6 |
-| UC08-RJ-TOUS | rejet décidé sur la réunion, comptes non partiels, après RO-2 | RJ |
+| UC08-RJ-TOUS | rejet décidé sur la réunion, comptes non partiels (fenêtre écrite si RJ précède RO-2) | RJ ; RO-2 |
 | UC08-TEST-ASSIST, Q-AP-ADM | cibles d'espace hors prédicat | RO-2 (gardes, O-17) |
 | D-UC08-3 (c), D-UC08-6 (A) | boutons absents avec note ; onglets déduits des types lisibles | T2a, T2b ; T1b |
 | D-UC08-5 | limites écrites ; `items.update` pris en entier | T8 ; RO-2 (guides) |
@@ -1326,56 +1354,81 @@ ACC-5 5 à 7,5 h ; ACC-9 3 à 5 h ; remplissage partiel : non estimé.
   compris** (le filtre lit leur état) ; le document lui-même est compté quand le modèle le lit, même s'il vient d'être créé.
 - REGEN s'applique à tout compte, `entire` compris, ce que la décision demande (« doit tout voir ») ; un compte qui génère aujourd'hui sans
   lire ce que le modèle reprend perd la génération (aucun essai existant ne change [V]).
-- Aucune ne ferme une écriture que la première version garde, ni n'en ouvre une qu'elle refuse ; aucune question au propriétaire.
+- Aucune ne ferme une écriture que la première version garde, ni n'en ouvre une qu'elle refuse ; seule question au propriétaire : Q-E1
+  (§4.4), hors de ces interprétations.
 
 ### 4.3 Choix et signalements à la coordination (moment A)
+
+**Réponses déjà données par la coordination** (passage `c08a1ac9`, registre l. 557-579 et 623-642) [C] :
+
+- **C-3** : `partial-write.ts` à `uc08-RO-1s` seule (RO-2 l'importe sans l'écrire) ; `catalog.ts` à `uc08-RJ`, `uc08-T1a`, `uc08-T1g-n`,
+  `uc08-T2a`, chacune à son rang ; `access/**` à COORD pour FIP-a, RO-2, T1a, T1c, T1g-n, T2a, une à la fois ; `documents/{index,managed}.ts`
+  (FIP-a) et `sync-server/authority.ts` (FIP-b) restent à SD, rang fixé à leur moment A ; `types.ts` et `meetings/**` (FIP-a, T1g-n) à la
+  coordination ; l'adaptateur de `connectors-lecteur-partiel.test.ts` (CF ou RO-2 avec annonce P-6) choisi au moment A de RO-2.
+- **C-21** : ACC-1b, ACC-3, ACC-4 retirées des files ; files d'`access/service.ts`, de `docs/guide/**` et de `catalog.ts` telles que §3.1 ;
+  lignes l. 545 et 677 annotées.
+- **O-20** : règle de la table réécrite (« intégrée » = marquée au registre avec son empreinte) ; les titres des commits de la session
+  portent l'identifiant de la tranche (`uc08-RO-1s : …`, `uc08-REGEN : …`) ; empreintes des tranches intégrées : E2 `c674e4a3`, ACC-1a
+  `ac9058c7`, RO-1 `785839a7`, T8-b `f0876a86`.
+- **O-21** : `ap-T0p` sort de la file de `providers/service.ts` (`uc08-E2-b` → `ap-T3` → `ap-T4` → `ap-T5`).
+- **C-22** : transmis : CF et SEC reçoivent UC08-RO-IMPORT ; AP reçoit O-17 et AC-15, limités aux demandes qui portent sur un projet.
+- UC08-PERIMETRE annotée « Remplacée pour la première version par UC08-SIMPLIFIER » ; STATUS tenu par la coordination (C-4).
+
+**Demandes restantes** :
 
 - **C-1** : amender le REP-2200 (lecture seule imposée par le noyau, exception unique de UC08-SIMPLIFIER soumise à la lecture,
   UC08-DESIGNE-LIT ; boutons absents).
 - **C-2** : `projects.list` accordé à tout compte qui détient une lecture (recommandé).
-- **C-3** : responsables uniques au registre : `partial-write.ts` pour **RO-1s** (COORD, zone IDENTITE) ; **`documents/service.ts`
-  (`generate`) pour REGEN, avec la session SD, dont c'est la zone (registre l. 88)** — attribution à `uc08-REGEN`, ou construction par SD
-  sur cette spécification ; `catalog.ts` pour **RJ** (file du registre) ; `access/**` pour FIP-a, RO-2, T1a, T1c, T1g-n, T2a (zone IDENTITE) ;
-  `documents/{index,managed}.ts` (FIP-a) et `sync-server/authority.ts` (FIP-b) avec la session SD ; `types.ts`, `meetings/**` (FIP-a, T1g-n) ;
-  essais existants que RO-2 change (§3, RO-2) : `acces-fuites-preparation-divergences`, `acces-rattachement-reunion`,
-  `acces-resume-projet-partiel` (COORD, par RO-2 avec annonce P-6), `connectors-lecteur-partiel.test.ts` (zone CF) par CF ou par RO-2 avec
-  annonce P-6.
+- **C-3 de REGEN** : `src/backend/modules/documents/service.ts` (`generate` et une fonction privée nouvelle) est dans la zone de la session
+  SD (registre l. 88) : attribution à demander **à SD, ou à COORD pour cette seule tranche**, comme pour les tranches UC08 précédentes ; à
+  défaut, SD construit REGEN sur cette spécification. **C-21 de REGEN** : rang de `uc08-REGEN` dans la file de `documents/service.ts` de la
+  fiche SD (avant `sd-T2`), une ligne pour ce fichier dans la table « ordre de passage » si la coordination l'y inscrit, et REGEN dans la
+  file de `docs/guide/**` si elle est intégrée après RO-2.
+- **À inscrire à l'intégration d'E2-b** : `tests/integration/acces-rattachement-reunion.test.ts` (essai d'E2) modifié par E2-b avec
+  l'accord de la session UC08 (relecture d'E2-b, mineur 1) ; marquer `uc08-E2-b` « intégrée » avec son empreinte (O-20), ce qui ouvre
+  `ap-T3` sur `providers/service.ts`.
 - **C-4** : ligne UC-08 de STATUS (§0.7) à l'intégration.
 - **C-5** : conception de T1g, (a1) recommandé. **C-8** : essais partagés et guides, un responsable à la fois. **C-10** : essai « invité
   relié » et 10A. **C-11** : E1 — un compte **non partiel** qui écrit un élément sans le lire reçoit l'élément entier en réponse (Wil,
-  `items.update` ; Max, `meetings.acceptProposal`) ; UC08-DESIGNE-LIT le ferme pour le compte partiel désigné, REGEN pour la génération,
-  le reste demeure à la coordination. **C-15** : titre consigné lu dans `created`. **C-16** : état intermédiaire avant RO-2 accepté.
-  **C-17** : définition de « prête ». **C-19** : E3.
-- **C-21 : files du registre** (table « ordre de passage », l. 543-559) — ce que la première version retire et ce qu'elle demande :
-  - **retirées** : `uc08-ACC-1b` de la file de `catalog.ts`, `uc08-ACC-3` de celle d'`access/service.ts`, `uc08-ACC-4` de celle de
-    `docs/guide/**` (reportées, §3.6) ; `ap-T17` de la tête de la file de `catalog.ts` (intégrée, `80250b0c`) ;
-  - **à inscrire** : `catalog.ts` : `uc08-RJ` **après l'intégration de RO-2**, à la première place libre (les tranches d'AP prêtes avant
-    passent devant), puis `uc08-T1a`, `uc08-T1g-n`, `uc08-T2a` à leur tour ; `access/service.ts` : `uc08-RO-2` → `uc08-T1a` → `uc08-T1c` →
-    `uc08-T1g-n` → `uc08-FIP-b` (si elle touche ce fichier) → `uc08-T2a` ; `docs/guide/**` : `uc08-RO-2` → `uc08-RJ` → `uc08-FIP-b` →
-    `uc08-T2b` (à la place de `uc08-ACC-4`), `uc08-REGEN` après `uc08-RO-2` si REGEN est intégrée après elle ; **ligne nouvelle
-    `src/backend/modules/documents/service.ts`** : `uc08-REGEN` → `sd-T2` → … (file de la fiche SD) ; `providers/service.ts` : `ap-T3`
-    porte la garde du contrôle d'E2-b (note ci-dessous) ;
-  - **à inscrire à l'intégration d'E2-b** : la modification de `tests/integration/acces-rattachement-reunion.test.ts` (essai d'E2) par
-    E2-b, faite avec l'accord de la session UC08 (relecture d'E2-b, mineur 1) ;
-  - **registre à corriger** : l. 534 (« RO-1 → ACC-1b → RO-2 → ACC-3 » : désormais RO-1 → RO-1s, RO-2 n'écrivant pas `partial-write.ts`) ;
-    l. 536-537 (« En file (fiche v16) » : RJ et RO-2 n'attendent plus de question) ; l. 578 (« Bloquée : `uc08-RO` ») ; la ligne UC08
-    (l. 89) : première version selon UC08-SIMPLIFIER, `recordings/**` hors de la zone utile.
-- **C-22 : transmissions P-9** : à CF et à SEC l'effet d'UC08-RO-IMPORT (notes du §3, RO-2), à CF la garde de charge R5n7 ; à SEC, le
-  rejeu par REGEN de `acces-fuites-imports-apercu` sur sa version ; à AP, O-17 reprise dans RO-2, AC-15 limité aux demandes sur un projet
-  (Q-AP-ADM) et **la note d'E2-b : `ap-T3` (et non plus `ap-T0p`) change `run()` et `prepare`, garde le contrôle d'E2-b en tête de `run()`
-  et rejoue `acces-rattachement-envoi`** ; à SD, la demande C-3 de REGEN.
+  `items.update` [V : sonde `e1`, §1.5] ; Max, `meetings.acceptProposal`) ; UC08-DESIGNE-LIT le ferme pour le compte partiel désigné,
+  REGEN pour la génération ; le reste dépend de la réponse à **Q-E1** (§4.4). **C-15** : titre consigné lu dans `created`. **C-16** : état
+  intermédiaire avant RO-2 accepté. **C-17** : définition de « prête ». **C-19** : E3.
+- **C-22 (complément)** : à CF, R5n7 de `connectors-references-uniques` devient la garde de charge de RO-2 (sans modification du fichier) ;
+  à SEC, REGEN rejoue `acces-fuites-imports-apercu` sur sa version ; à AP, la note d'E2-b (`ap-T3` garde le contrôle en tête de `run()` et
+  rejoue `acces-rattachement-envoi`) ; à SD, la demande C-3 de REGEN.
+- **Registre** : l. 548-550 (« En file (fiche v16) ») à annoter comme les l. 545 et 677.
 
 ### 4.4 Questions au propriétaire
 
-Aucune. UC08-DESIGNE-LIT tranche ce que la relecture du tour 2 relevait sur l'exception (majeur 4) ; UC08-REGEN, telle que traduite par la
-session UC08 pour ce tour, tranche la génération (majeur 1) ; les autres défauts du tour 2 relèvent de la conception.
+UC08-DESIGNE-LIT tranche ce que la relecture du tour 2 relevait sur l'exception (majeur 4) ; UC08-REGEN, telle que traduite par la session
+UC08 pour ce tour, tranche la génération (majeur 1). **Une question nouvelle**, qui ne retient aucune tranche de la première version (sans
+réponse : limite écrite au §2.8) :
+
+**Q-E1 — Modifier un élément qu'on ne peut pas lire** [O]. Constat [V : sonde `e1`, §1.5 ; C2-WIL] : un compte dont les rôles permettent
+de **modifier** les actions d'un projet sans permettre de les **lire** (ce n'est pas un compte partiel : il ne lit rien du projet) modifie
+une action et reçoit en réponse l'action entière, description comprise. UC08-DESIGNE-LIT a fermé ce cas pour une personne désignée qui ne
+lit qu'une partie du projet ; il reste pour les autres comptes. Formulation proposée :
+
+> « Wil a le droit de modifier les actions du projet « Travaux », mais pas de les lire. Quand il change le titre d'une action, le logiciel
+> lui renvoie l'action entière, description comprise : il lit ce qu'il ne devrait pas lire. Que faire en première version ? »
+>
+> 1. **Il faut pouvoir lire pour modifier (Recommandé)** : Wil ne modifie une action que si ses droits lui permettent aussi de la lire ;
+>    sinon l'administrateur lui donne la lecture. Même règle que pour Zoé ; aucune fuite ; une tranche courte de plus.
+> 2. **Il modifie sans rien voir** : la modification passe, mais le logiciel ne lui renvoie rien de l'action ; l'écran ne peut pas lui
+>    montrer ce qu'il vient de modifier ; plus de travail.
+> 3. **Laisser ainsi pour la première version** : la limite est écrite dans les guides ; à revoir plus tard.
+
+Avec la réponse 1, la traduction [P] serait une tranche « E1 » (après RO-2, `access/service.ts`) : pour toute écriture dont la cible est un
+élément enregistré, la décision ordinaire de lecture (`items.get`) sur cette cible doit être accordée, pour tout compte en mode équipe ;
+essais à relever sur toute la suite avant de la lancer (des essais existants emploient des comptes qui écrivent sans lire, Wil dans
+`acces-rattachement-reunion` par exemple).
 
 ### 4.5 Points ouverts sans question
 
-Alignement de l'invité (I-e) ; écrans de la réunion dans la vue partielle ; E1 pour les comptes non partiels (C-11) ; E3 (C-19) ; liens
-`produced_by` créés avant E2 ; contenu déposé au point par un compte partiel sans opération acceptée (§1.7) ; refus « à blanc » non tracés
-(E2-b, REGEN) ; aperçu d'un modèle avec les données d'un projet réservé à qui lit tout l'espace (refus plus large que REGEN, limite de son
-auteur) ; Windows et facturation de la recette hébergée.
+Alignement de l'invité (I-e) ; écrans de la réunion dans la vue partielle ; E3 (C-19) ; liens `produced_by` créés avant E2 ; contenu
+déposé au point par un compte partiel sans opération acceptée (§1.7) ; refus « à blanc » non tracés (E2-b, REGEN) ; aperçu d'un modèle avec
+les données d'un projet réservé à qui lit tout l'espace (refus plus large que REGEN, limite de son auteur) ; adaptateur de
+`connectors-lecteur-partiel` (moment A de RO-2) ; Windows et facturation de la recette hébergée.
 
 ## 5. Risques et parades
 
@@ -1407,17 +1460,17 @@ R-52 : « estimations en durée réelle ». Étalonnage : environ une heure par 
 | **REGEN** | ~60 à 90 lignes (`generate`, éléments repris, décisions à blanc) ; essai d'intégration (~300 lignes) | 2 à 3,5 h | C-3 (SD) |
 | FIP-a | ~100 à 170 lignes ; trois essais | 3,5 à 5 h | FRR |
 | **RO-2** | ~100 à 140 lignes (branchement dans `check` et `authorizeServiceWrite`, mémo, désignation lue, aperçu) ; essai d'intégration (~500 lignes) ; guides ; trois fichiers d'essais existants adaptés | 6 à 9 h | FIP-a, RO-1s |
-| RJ | une ligne ; un essai d'intégration (~220 lignes, rejeu au point réel) ; une clause des guides | 1,5 à 2 h | RO-2, `sd-T1c` |
-| T1a | ~400 lignes ; cinq essais | 6 à 9 h | RO-2, RJ |
+| RJ | une ligne ; un essai d'intégration (~220 lignes, rejeu au point réel) ; une clause des guides si elle vient après RO-2 | 1 à 2 h | `sd-T1c` |
+| T1a | ~400 lignes ; cinq essais | 6 à 9 h | RO-2 ; RJ sur `catalog.ts` |
 | T1b | ~340 lignes d'écran | 3,5 à 5,5 h | T1a |
 | T1c | ~60 lignes | 2 à 3,5 h | T1b |
 | T1g-n, T1g-e | ~420 et ~130 lignes | 5,5 à 8 h ; 1,5 à 2,5 h | T1c, FIP-a ; T1g-n, T1b |
-| FIP-b | ~40 à 80 lignes | 2 à 3,5 h | RO-2, RJ (guides), FIP-a |
+| FIP-b | ~40 à 80 lignes | 2 à 3,5 h | RO-2 (guides), FIP-a |
 | T2a | ~150 lignes | 3 à 4,5 h | T1g-n |
 | T2b | ~500 lignes d'écran et e2e | 6 à 10 h | T2a, T1b, FIP-b |
 
-- **Première version** (treize tranches) : **43,5 à 68 h** (tour 2 : 40 à 63 h ; écart : REGEN, mémo et adaptations de RO-2, tour de guides
-  de RJ), plus les finitions de FRR. Tour 1 : 81 à 124,5 h restantes (vingt-trois tranches). **Reports** : §3.6 (34,5 à 52,5 h, plus le
+- **Première version** (treize tranches) : **43 à 68 h** (tour 2 : 40 à 63 h ; écart : REGEN, mémo et adaptations de RO-2, tour de guides
+  éventuel de RJ), plus les finitions de FRR. Tour 1 : 81 à 124,5 h restantes (vingt-trois tranches). **Reports** : §3.6 (34,5 à 52,5 h, plus le
   remplissage partiel).
 - Chemin critique de RO-2 : FRR (finitions), puis FIP-a (3,5 à 5 h). REGEN et RO-1s en parallèle, dès maintenant (REGEN après C-3). Aucune
   bibliothèque nouvelle.
@@ -1444,7 +1497,7 @@ R-52 : « estimations en durée réelle ». Étalonnage : environ une heure par 
 
 ### Relecture hostile du tour 2 de la v17 (2026-10-20, non approuvée) : 0 bloquant, 4 majeurs, 9 mineurs
 
-Vérifications faites à `5be81fe9` : `git fetch`, P-8 (§1.6) ; références des tranches relues ; sonde du tour 3 (§1.5) : RO-2 complète
+Vérifications faites à `f959094f` : `git fetch`, P-8 (§1.6) ; références des tranches relues ; sonde du tour 3 (§1.5) : RO-2 complète
 (`check()` et `authorizeServiceWrite`, mémo, UC08-DESIGNE-LIT), REGEN, ligne de RJ, guides.
 
 **Majeur 1 — UC08-REGEN non traduite : un compte `entire` qui ne lit pas tout régénère.** **Juste** [V : sonde `regen-Zed`, même résultat
@@ -1489,13 +1542,16 @@ n’est pas de portée partielle … reporté avec les écritures de sa réunion
 donner « Lire un projet » sur ce projet, ce qui le sort de la portée partielle (Q-PART) ») [V : `projects.get` sans règle donne `entire`] ;
 attente et mutation « conseil omis » (2 fausses) ; garde Rédac dans l'essai de RO-2.
 
-**m4 — fenêtre entre RJ et RO-2.** **Juste.** RJ vient **après** RO-2 (§3, RJ ; §3.2) : aucune fenêtre ; RO-2 écrit « conçu, non
-disponible » pour le rejet, RJ le change à son tour de guides [V : attentes de RJ 42 puis 44 sur 44].
+**m4 — fenêtre entre RJ et RO-2.** **Juste.** La coordination a fixé la file de `catalog.ts` (`sd-T1c` → `uc08-RJ`, registre l. 571,
+passage `c08a1ac9`) : RJ peut donc précéder RO-2. La fenêtre est écrite comme limite (§2.8 : un compte partiel qui écrit les réunions peut
+rejeter jusqu'à RO-2, comme UC08-RJ-TOUS le dit, sans donnée rendue de plus ; les guides le disent encore non disponible) ; RO-2 écrit
+`<état de RJ>` selon l'ordre réel ; si RJ vient après RO-2, elle prend un tour de guides [V : les deux états essayés, 44 sur 44].
 
-**m5 — P-8 périmé.** **Juste.** Refait à `5be81fe9` contre la coordination `128724b4` (§1.6) : branche SD présente (`079e9f92`, T3a-f,
-aucun fichier de la première version ; file de `documents/service.ts` sans tranche en construction) ; `ap-T17` **intégrée** sur la
-coordination (`80250b0c`, `catalog.ts` l. 64, `access.test.ts`), donc la tête de la file de `catalog.ts` est passée ; SEC (16 commits, aucun
-fichier des tranches) ; branches anciennes : rien après le 2026-10-13.
+**m5 — P-8 périmé.** **Juste.** Refait à `f959094f` contre la coordination `c08a1ac9` (§1.6) : branche SD présente (`56ceda6c`, T3a-f,
+aucun fichier de la première version ; file de `documents/service.ts` sans tranche en construction) ; `ap-T17` **intégrée** (`80250b0c`,
+par `bdf95890` : `catalog.ts` l. 64, `access.test.ts`), donc la tête de la file de `catalog.ts` est passée ; AP et CF sans commit non
+intégré ; SEC (17 commits, aucun fichier des tranches) ; FRR en finitions (`6c8d7f5f`) ; branches anciennes : rien après le 2026-10-13 ;
+`access/service.ts` inchangé par la fusion [V].
 
 **m6 — ligne de RJ non rejouée à la tête.** **Juste.** Rejouée sur toute la suite à `37b7e14a` (§1.5) : RJRES_COURT.
 
@@ -1508,7 +1564,7 @@ seule RO-2 le refuse (même mutation).
 message masqué (§3, RO-2 ; §2.6).
 
 **m9 — exactitude.** **Juste.** `access/service.ts` : 3 264 lignes au compte de `wc -l`, dont une dernière vide (code jusqu'à la l. 3263) ;
-`designatedOn` l. 44-59 ; tête réelle relue après commit (`5be81fe9`) ; la suite de 5 521 essais est confirmée par la relecture.
+`designatedOn` l. 44-59 ; tête réelle relue après commit (`f959094f`, puis `ea735359`, brouillon de cette fiche) ; la suite de 5 521 essais est confirmée par la relecture.
 
 **Ce que la relecture approuvait et qui reste** : application fidèle d'UC08-SIMPLIFIER (exception plus étroite que la décision, rien d'autre
 ouvert, 2 « partielles » et 87 « refusées » confirmés par `buildRules`) ; reports exacts ; ordre et registre ; essais de RO-1s et de RJ
@@ -1531,7 +1587,8 @@ Chaque tranche construite par la session ajoute une entrée ; la coordination la
 
 ```text
 Tranche : E2-b (UC : UC-08 M3, UC-40) — commit 5be81fe9 sur claude/chantier-uc08-visibilite (tiré de 6c03a99c, finitions de 8c915873),
-  base 4239f2f9
+  base 4239f2f9 ; titre du commit « Refus avant l'envoi d'un appel direct avec une réunion source non citable (UC-08, tranche E2-b) »,
+  antérieur à la règle O-20 : identifiant au registre uc08-E2-b, à marquer « intégrée » avec l'empreinte du commit d'intégration
 Fichiers : nouveau tests/integration/acces-rattachement-envoi.test.ts (8 cas : 4 rouges, 4 gardes) ;
   modifiés src/backend/modules/providers/service.ts (run() : règle 3 d'E2 avant prepare ; EXTRACTION_SEND importé de
   core/access/partial-write.ts), src/renderer/features/providers/AssistantsTab.tsx (indice),
@@ -1557,7 +1614,7 @@ Limites et décisions ouvertes : l'aperçu (providers.preview) garde les répons
   (EXTRACTION_SEND), que RO-1s garde.
 ```
 
-Gabarit d'une entrée :
+Gabarit d'une entrée (titre du commit : `uc08-<tranche> : …`, règle O-20) :
 
 ```text
 Tranche : <nom> (UC : …) — commit <empreinte> sur claude/chantier-uc08-visibilite, base <empreinte de la coordination>
