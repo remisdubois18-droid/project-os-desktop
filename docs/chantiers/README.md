@@ -3,6 +3,8 @@
 Coordination : session Claude Code de la branche `claude/cool-curie-c6snmd` (responsable des contrats, de
 l'intégration et de `docs/STATUS.md`). Chaque chantier travaille dans sa propre session Cloud, sur sa branche,
 dans ses fichiers, et consigne son avancement dans sa fiche : **c'est l'état de reprise si une session s'arrête**.
+Depuis le 2026-10-20 (choix du propriétaire), les quatre domaines issus des fiches de conception du 2026-10-17 ont chacun leur
+session (CF, SD, UC08, AP), qui pose elle-même ses questions au propriétaire ; la coordination ne fait plus qu'inscrire, intégrer et vérifier.
 
 | Chantier | Fiche | Branche | Session Cloud | UC | État |
 |---|---|---|---|---|---|
@@ -27,6 +29,10 @@ dans ses fichiers, et consigne son avancement dans sa fiche : **c'est l'état de
 | R — Noyau | [R-noyau.md](R-noyau.md) | `claude/chantier-r-noyau` | `session_01MUAzh9LVXDpAG2nCfeyxFh` | UC-06, UC-09, UC-19, UC-21, UC-25, UC-27 ; transversal | **actif**, lancé le 2026-09-30 vers 15:14Z (moment A de la vague 7, R-39, R-41) |
 | S — Guide utilisateur | [S-guide.md](S-guide.md) | `claude/chantier-s-guide` | `session_01GrbmQ9AFKx78FWs2V9C3GX` | transversal (documentation) | **actif**, lancé le 2026-09-30 vers 15:14Z (moment A de la vague 7, R-39) |
 | U — Ergonomie | [U-ergonomie.md](U-ergonomie.md) | `claude/chantier-u-ergonomie` | `session_01WbM7LBBHw2vnKr7Ap5gqPh` | transversal (ergonomie de tous les écrans, R-50, R-51) | **actif**, lancé le 2026-10-05 à 10:42:47Z (moment A du 2026-10-05 ; transfert CH-48, pré-câblage P-U1 ; base `4b34514`) |
+| CF — Connecteurs (session de domaine) | [connecteurs-familles.md](../conception/propositions-2026-10-17/connecteurs-familles.md) | `claude/chantier-cf-connecteurs` | à créer (2026-10-20) | UC-39 | **actif** : fiche v12 ; CF0 et CF-E1b intégrées (`5b6cd1a6`, `43d0b2ad`) |
+| SD — Synchronisation des documents (session de domaine) | [sync-documents.md](../conception/propositions-2026-10-17/sync-documents.md) | `claude/chantier-sd-documents` | à créer après `sd-T3a`, `sd-T2c` | UC-26, UC-27, UC-42 | **prévu** |
+| UC08 — Visibilité selon les droits (session de domaine) | [uc08-visibilite.md](../conception/propositions-2026-10-17/uc08-visibilite.md) | `claude/chantier-uc08-visibilite` | à créer après `uc08-E2`, `uc08-ACC-1a`, `uc08-T8b`, `uc08-RO-1` | UC-08 | **prévu** |
+| AP — Assistants (session de domaine) | [assistants-projet-admin.md](../conception/propositions-2026-10-17/assistants-projet-admin.md) | `claude/chantier-ap-assistants` | à créer après `ap-T0` | UC-41 | **prévu** |
 | Coordination | `STATUS.md` | `claude/cool-curie-c6snmd` | `session_01DicSTsgHcvBZyier39WbgU` | contrats, noyau, écrans du noyau, méthodes fournies, intégration, suivi ; UC-09 (exécution), UC-14, UC-15, UC-19, UC-20, UC-22 ; Studio depuis la clôture de G (CTRL-10) ; registre des responsabilités | en cours |
 
 Session de coordination : `session_01DicSTsgHcvBZyier39WbgU`. Les sessions sont consultables dans claude.ai/code.
