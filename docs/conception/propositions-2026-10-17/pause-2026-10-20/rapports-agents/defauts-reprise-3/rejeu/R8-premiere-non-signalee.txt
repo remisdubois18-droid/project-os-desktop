@@ -1,0 +1,62 @@
+# R-8 (première synchronisation) — première synchronisation non signalée
+# remplacement dans src/backend/modules/connectors/service.ts :
+#   ancien : '    const first = !lastApplied;\n    const cfg = this.config(conn);'
+#   nouveau : '    const first = !lastApplied && !this.isSource(conn);\n    const cfg = this.config(conn);'
+# commande : npx vitest run tests/integration/connectors-rest.test.ts
+# code de sortie : 1 (17.5 s)
+
+
+ RUN  v5.0.2 /tmp/claude-0/-home-user-project-os-desktop/4585eaf7-dfb0-5f84-97a6-a485cb19bd67/scratchpad/wt-cf1a
+
+ ❯ tests/integration/connectors-rest.test.ts (55 tests | 2 failed) 11561ms
+   ❯ R-1 et R-2 : source REST entrante, de bout en bout (4)
+     × R-1 : création par la requête de `sourceCreateRequest`, analyse, application confirmée ; `analysis.source` rendu ; `GET` seulement 209ms
+   ❯ R-8 : identité, workflow, garde manuelle, secret (10)
+     × première synchronisation sensible (une politique ne l’appliquerait pas) 84ms
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 53 passed (55)
+   Start at  16:26:30
+   Duration  16.72s (tests 70%, transform 25%, import 5%)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-1 et R-2 : source REST entrante, de bout en bout > R-1 : création par la requête de `sourceCreateRequest`, analyse, application confirmée ; `analysis.source` rendu ; `GET` seulement
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ tests/integration/connectors-rest.test.ts:163:21
+    161|     expect(a.source).toEqual({ kind: 'rest', descriptor: { id: GENERIC…
+    162|     expect(a.file).toMatchObject({ path: rest().base, fileName: GENERI…
+    163|     expect(a.first).toBe(true);
+       |                     ^
+    164|     expect(a.rows.map((r) => [r.kind, r.status, r.title])).toEqual([
+    165|       ['new_in_file', 'create', 'Ticket 1'],
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-8 : identité, workflow, garde manuelle, secret > première synchronisation sensible (une politique ne l’appliquerait pas)
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ tests/integration/connectors-rest.test.ts:736:21
+    734|     const id = await createSource();
+    735|     const a = await analyse(id);
+    736|     expect(a.first).toBe(true);
+       |                     ^
+    737|     const verdict = policyVerdict(a, { mode: 'policy', toProject: true…
+    738|     expect(verdict.allowed).toBe(false);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+

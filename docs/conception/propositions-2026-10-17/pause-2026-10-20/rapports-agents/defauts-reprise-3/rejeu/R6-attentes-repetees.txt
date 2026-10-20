@@ -1,0 +1,96 @@
+# R-6 (une seule attente) — plusieurs attentes de quota par lecture (`waited = true` retiré)
+# remplacement dans src/backend/modules/connectors/sources/rest.ts :
+#   ancien : '        waited = true;\n'
+#   nouveau : ''
+# commande : npx vitest run tests/integration/connectors-rest.test.ts
+# code de sortie : 1 (17.5 s)
+
+
+ RUN  v5.0.2 /tmp/claude-0/-home-user-project-os-desktop/4585eaf7-dfb0-5f84-97a6-a485cb19bd67/scratchpad/wt-cf1a
+
+ ❯ tests/integration/connectors-rest.test.ts (55 tests | 1 failed) 12000ms
+   ❯ R-6 : quotas (7)
+     × une seule attente par lecture (relecture 1, défaut 4) : deux 429 `Retry-After: 1` de suite → arrêt « de nouveau après une attente », deux requêtes 2103ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 54 passed (55)
+   Start at  16:28:26
+   Duration  16.69s (tests 73%, transform 23%, import 5%)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-6 : quotas > une seule attente par lecture (relecture 1, défaut 4) : deux 429 `Retry-After: 1` de suite → arrêt « de nouveau après une attente », deux requêtes
+AssertionError: promise resolved "{ …(8) }" instead of rejecting
+
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "canonical": "[{\"Identifiant\":\"1\",\"Statut\":\"opened\",\"Titre\":\"Ticket 1\"},{\"Identifiant\":\"2\",\"Statut\":\"opened\",\"Titre\":\"Ticket 2\"},{\"Identifiant\":\"3\",\"Statut\":\"opened\",\"Titre\":\"Ticket 3\"}]",
++   "cut": 0,
++   "pages": 2,
++   "quotaRemaining": null,
++   "records": 3,
++   "sha256": "e5be6f1cf2931e260ef1480b8b7bcf04b57c81f902cb9131b0cfee55d22797dc",
++   "size": 172,
++   "table": {
++     "emptyLines": 0,
++     "headerLine": 1,
++     "headers": [
++       "Identifiant",
++       "Titre",
++       "Statut",
++       "Étiquettes",
++       "Mis à jour",
++       "Adresse",
++     ],
++     "issues": [],
++     "rows": [
++       {
++         "cells": [
++           "1",
++           "Ticket 1",
++           "opened",
++           "",
++           "2026-10-01T08:00:00Z",
++           "https://outil.exemple.test/equipe/issues/1",
++         ],
++         "issue": null,
++         "line": 2,
++       },
++       {
++         "cells": [
++           "2",
++           "Ticket 2",
++           "opened",
++           "",
++           "2026-10-01T08:00:00Z",
++           "https://outil.exemple.test/equipe/issues/2",
++         ],
++         "issue": null,
++         "line": 3,
++       },
++       {
++         "cells": [
++           "3",
++           "Ticket 3",
++           "opened",
++           "",
++           "2026-10-01T08:00:00Z",
++           "https://outil.exemple.test/equipe/issues/3",
++         ],
++         "issue": null,
++         "line": 4,
++       },
++     ],
++   },
+  }
+
+ ❯ tests/integration/connectors-rest.test.ts:518:42
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

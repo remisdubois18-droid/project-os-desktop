@@ -1,0 +1,66 @@
+# R-8 (ticket fermé) — colonne de statut lue à la création seulement
+# remplacement dans src/core/connectors/spreadsheet.ts :
+#   ancien : '  for (const f of input.config.fields) {\n    const idx = colIdx.get(f.target)!;\n    const posV'
+#   nouveau : "  for (const f of input.config.fields.filter((x) => !(isIncoming(input) && x.target === 'state'))) {\n    const idx = colIdx.get(f.target)!;\n    const posV"
+# commande : npx vitest run tests/integration/connectors-rest.test.ts
+# code de sortie : 1 (18.1 s)
+
+
+ RUN  v5.0.2 /tmp/claude-0/-home-user-project-os-desktop/4585eaf7-dfb0-5f84-97a6-a485cb19bd67/scratchpad/wt-cf1a
+
+ ❯ tests/integration/connectors-rest.test.ts (55 tests | 2 failed) 11955ms
+   ❯ R-8 : identité, workflow, garde manuelle, secret (10)
+     × ticket fermé : changement de statut repris 114ms
+     × transition interdite par le workflow : erreur de ligne, statut inchangé 121ms
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 53 passed (55)
+   Start at  16:25:37
+   Duration  17.21s (tests 70%, transform 24%, import 5%)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-8 : identité, workflow, garde manuelle, secret > ticket fermé : changement de statut repris
+AssertionError: expected { …(14) } to match object { status: 'update', state: { …(2) } }
+(12 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "state": {
+-     "from": "À faire",
+-     "to": "Terminée",
+-   },
+-   "status": "update",
++   "state": null,
++   "status": "unchanged",
+  }
+
+ ❯ tests/integration/connectors-rest.test.ts:701:56
+    699|     rest().issues[0]!.state = 'closed';
+    700|     const a = await analyse(id);
+    701|     expect(a.rows.find((r) => r.title === 'Ticket 1')).toMatchObject({…
+       |                                                        ^
+    702|     await g.app.call('connectors.apply', { id, fingerprint: a.fingerpr…
+    703|     expect((await items()).find((i) => i.title === 'Ticket 1')?.state)…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-8 : identité, workflow, garde manuelle, secret > transition interdite par le workflow : erreur de ligne, statut inchangé
+AssertionError: expected 'unchanged' to be 'error' // Object.is equality
+
+Expected: "error"
+Received: "unchanged"
+
+ ❯ tests/integration/connectors-rest.test.ts:713:24
+    711|     const a = await analyse(id);
+    712|     const row = a.rows.find((r) => r.title === 'Ticket 1')!;
+    713|     expect(row.status).toBe('error');
+       |                        ^
+    714|     expect(row.errors.join(' ')).toMatch(/Passage de « À instruire » à…
+    715|     await g.app.call('connectors.apply', { id, fingerprint: a.fingerpr…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+

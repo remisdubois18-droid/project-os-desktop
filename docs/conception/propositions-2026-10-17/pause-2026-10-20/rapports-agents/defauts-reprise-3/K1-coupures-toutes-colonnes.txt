@@ -1,0 +1,68 @@
+# R-5 c et `recordsOfPage` (coupures comptées) — coupures de toutes les colonnes comptées, reliées ou non (forme de comptage de la reprise 2)
+# remplacement dans src/core/connectors/descriptor.ts :
+#   ancien : '    if (counted[i]) cut++;\n'
+#   nouveau : '    cut++;\n'
+# contrôle de types du défaut (tsc -p tsconfig.node.json) : code 0
+# commande : npx vitest run tests/integration/connectors-rest.test.ts tests/unit/connectors-descriptor.test.ts
+# code de sortie : 1 (18.2 s)
+
+
+ RUN  v5.0.2 /tmp/claude-0/-home-user-project-os-desktop/4585eaf7-dfb0-5f84-97a6-a485cb19bd67/scratchpad/wt-cf1a
+
+ ❯ tests/unit/connectors-descriptor.test.ts (27 tests | 1 failed) 41ms
+   ❯ lecture d’une page (`recordsOfPage`) (3)
+     × cellules de plus de 10 000 caractères : toutes coupées ; seules celles des colonnes reliées comptées (relecture 3, défaut 2) 7ms
+ ❯ tests/integration/connectors-rest.test.ts (55 tests | 1 failed) 11799ms
+   ❯ R-5 : bornes de la lecture (4)
+     × cellule de plus de 10 000 caractères : coupée ; seules les coupures des colonnes reliées sont comptées par la lecture et signalées par l’analyse, avec leur nombre (deux, sur deux pages) ; colonne non reliée coupée sans compte ni avertissement ; 10 000 caractères tout juste : ni coupée ni signalée (relecture 2, défaut 7 ; relecture 3, défauts 2 et 4) 135ms
+
+ Test Files  2 failed (2)
+      Tests  2 failed | 80 passed (82)
+   Start at  16:12:22
+   Duration  17.30s (tests 67%, transform 27%, import 6%)
+
+  Transform  transforming modules took 4.79s · 27% of tracked time, re-done on every run
+             persist transforms across runs with fsModuleCache: true
+             learn more: https://vitest.dev/guide/improving-performance#caching-between-reruns
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-5 : bornes de la lecture > cellule de plus de 10 000 caractères : coupée ; seules les coupures des colonnes reliées sont comptées par la lecture et signalées par l’analyse, avec leur nombre (deux, sur deux pages) ; colonne non reliée coupée sans compte ni avertissement ; 10 000 caractères tout juste : ni coupée ni signalée (relecture 2, défaut 7 ; relecture 3, défauts 2 et 4)
+AssertionError: colonne non reliée coupée: expected 1 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 1
+
+ ❯ tests/integration/connectors-rest.test.ts:487:55
+    485|     rest().issues[1]!.web_url = `https://outil.exemple.test/${'y'.repe…
+    486|     const unlinked = await readRest(readContext({ linked }));
+    487|     expect(unlinked.cut, 'colonne non reliée coupée').toBe(0);
+       |                                                       ^
+    488|     expect([cellOf(unlinked, '2', 5).length, cellOf(unlinked, '2', 5).…
+    489|     expect(sourceWarnings(await analyse(id)), 'colonne non reliée coup…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/unit/connectors-descriptor.test.ts > lecture d’une page (`recordsOfPage`) > cellules de plus de 10 000 caractères : toutes coupées ; seules celles des colonnes reliées comptées (relecture 3, défaut 2)
+AssertionError: Titre ×2 et Statut ×1 comptés ; Étiquettes (non reliée) coupée sans compte ; Statut à 10 000 tout juste non coupé: expected 4 to be 3 // Object.is equality
+
+- Expected
++ Received
+
+- 3
++ 4
+
+ ❯ tests/unit/connectors-descriptor.test.ts:186:139
+    184|     expect(page.rows.map((r) => r.map((c) => c.length))).toEqual([[1, …
+    185|     expect(page.rows.map((r) => r.slice(1, 4).map((c) => c === '' || c…
+    186|     expect(page.cut, 'Titre ×2 et Statut ×1 comptés ; Étiquettes (non …
+       |                                                                                                                                           ^
+    187|     expect(recordsOfPage(BASE, body, []).cut, 'aucune colonne reliée')…
+    188|     expect(recordsOfPage(BASE, body, ['Étiquettes']).cut).toBe(1);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+

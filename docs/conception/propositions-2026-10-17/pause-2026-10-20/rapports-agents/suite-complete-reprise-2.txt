@@ -1,0 +1,257 @@
+
+ RUN  v5.0.2 /tmp/claude-0/-home-user-project-os-desktop/4585eaf7-dfb0-5f84-97a6-a485cb19bd67/scratchpad/wt-cf1a
+
+ ❯ tests/integration/documents-one.test.ts (15 tests | 4 failed) 1485ms
+   ❯ ONE réel : moteur préparé, corpus binaire fictif et API Documents (5)
+     × importe et prévisualise deux pages Unicode, conserve original/index/pertes après réouverture (formats:one:import) (formats:one:preview) 138ms
+     × lit les quatre cellules du tableau réel dans leur ordre, avec perte de mise en page explicite 95ms
+     × encre réelle : refus explicite du contenu entier, aucune version partielle 100ms
+     × synchronise une vraie copie ONE modifiée puis importe une nouvelle version sans écraser les précédentes 90ms
+ ❯ tests/integration/formats-pieces.test.ts (15 tests | 1 failed) 2175ms
+   ❯ aperçu d’un fichier de document (2)
+     × faux ONE : import refusé sans objet, version, index ni écriture de pièce 150ms
+ ❯ tests/unit/formats-pieces.test.ts (27 tests | 1 failed) 727ms
+   ❯ lecteurs : chaque déclaration a son lecteur (et ses extensions) (2)
+     × ONE passe par le vrai lecteur asynchrone, qualifié seulement sur Linux x64 22ms
+ ❯ tests/unit/formats-matrix.test.ts (17 tests | 1 failed | 1 skipped) 65289ms
+   ❯ déclarations et preuves (formats:matrice) (11)
+     × chaque case « couverte » est prouvée : les fichiers cités sont exécutés et la marque figure dans le titre d’un test réellement passé (ni ignoré, ni « à faire ») ; seules les cases d’un composant facultatif absent ici (autre plate-forme, ou Access ni préparé ni exigé) sont écartées, et signalées à part 64493ms
+ ❯ tests/integration/extensions-x3-securite.test.ts (20 tests | 2 failed) 2264ms
+   ❯ M2-N-4 : attente du choix d’un fichier (1)
+     × décompte suspendu pendant le dialogue, repris après ; choix au-delà de la limite propre : abandonné, rien n’est lu 75ms
+   ❯ M2-N-8 : fichier choisi (1)
+     × /proc, /sys, /dev et fichiers non ordinaires refusés ; fichier d’un autre espace du poste refusé ; titre présenté comme texte de l’extension 181ms
+ ❯ tests/integration/extensions-x3.test.ts (10 tests | 1 failed) 1189ms
+   ❯ files.choose : fichier choisi dans le dialogue du système, lecture seule (2)
+     × contenu remis ; aucun chemin rendu ; annulation ; fichiers de l’espace, des réglages, lien, trop gros refusés ; au plus 3 choix 145ms
+Switched to a new branch 'devin/chantier-k-demo'
+Switched to branch 'devin/preparation-locale'
+Switched to a new branch 'devin/l-demo'
+Switched to branch 'devin/preparation-locale'
+Switched to a new branch 'livraison-libre'
+Switched to branch 'devin/preparation-locale'
+Switched to a new branch 'devin/orphelin'
+Switched to branch 'devin/preparation-locale'
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 10 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/documents-one.test.ts > ONE réel : moteur préparé, corpus binaire fictif et API Documents > importe et prévisualise deux pages Unicode, conserve original/index/pertes après réouverture (formats:one:import) (formats:one:preview)
+AssertionError: Le lecteur OneNote facultatif est absent. Préparez le composant avec l’application ; aucun téléchargement n’est effectué à l’import.: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ tests/integration/documents-one.test.ts:41:46
+     39|   it('importe et prévisualise deux pages Unicode, conserve original/in…
+     40|     const status = await app.call('documents.oneStatus', { refresh: tr…
+     41|     expect(status.available, status.message).toBe(true);
+       |                                              ^
+     42|     sourcePath = join(fixtures, 'multipage.one');
+     43|     const original = readFileSync(sourcePath), authored = expected('mu…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/10]⎯
+
+ FAIL  tests/integration/documents-one.test.ts > ONE réel : moteur préparé, corpus binaire fictif et API Documents > lit les quatre cellules du tableau réel dans leur ordre, avec perte de mise en page explicite
+PosError: Le lecteur OneNote facultatif est absent. Préparez le composant avec l’application ; aucun téléchargement n’est effectué à l’import.
+ ❯ BackendApp.call src/backend/app/backend-app.ts:247:22
+    245|   async call<M extends ApiMethod>(method: M, ...args: undefined extend…
+    246|     const r = await this.dispatcher.invoke(method, args[0]);
+    247|     if (!r.ok) throw new PosError(r.error.code, r.error.message, r.err…
+       |                      ^
+    248|     return r.data as ApiResult<M>;
+    249|   }
+ ❯ tests/integration/documents-one.test.ts:68:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/10]⎯
+
+ FAIL  tests/integration/documents-one.test.ts > ONE réel : moteur préparé, corpus binaire fictif et API Documents > encre réelle : refus explicite du contenu entier, aucune version partielle
+AssertionError: expected PosError: Le lecteur OneNote facultatif e… { …(2) } to match object { code: 'UNSUPPORTED', …(1) }
+(1 matching property omitted from actual)
+
+- Expected
++ Received
+
+- {
++ PosError {
+    "code": "UNSUPPORTED",
+    "details": {
+      "one": {
+-       "losses": ArrayContaining [
+-         ObjectContaining {
+-           "kind": "INK_NOT_RENDERED",
+-         },
+-       ],
+-       "reason": "UNSUPPORTED_CONTENT",
++       "reason": "COMPONENT_MISSING",
+      },
+    },
+  }
+
+ ❯ tests/integration/documents-one.test.ts:88:61
+     86|     sourcePath = join(fixtures, 'unsupported-ink.one');
+     87|     const bytes = readFileSync(sourcePath);
+     88|     await expect(app.call('documents.importFile', params())).rejects.t…
+       |                                                             ^
+     89|       code: 'UNSUPPORTED',
+     90|       details: { one: { reason: 'UNSUPPORTED_CONTENT', losses: expect.…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/10]⎯
+
+ FAIL  tests/integration/documents-one.test.ts > ONE réel : moteur préparé, corpus binaire fictif et API Documents > synchronise une vraie copie ONE modifiée puis importe une nouvelle version sans écraser les précédentes
+PosError: Le lecteur OneNote facultatif est absent. Préparez le composant avec l’application ; aucun téléchargement n’est effectué à l’import.
+ ❯ BackendApp.call src/backend/app/backend-app.ts:247:22
+    245|   async call<M extends ApiMethod>(method: M, ...args: undefined extend…
+    246|     const r = await this.dispatcher.invoke(method, args[0]);
+    247|     if (!r.ok) throw new PosError(r.error.code, r.error.message, r.err…
+       |                      ^
+    248|     return r.data as ApiResult<M>;
+    249|   }
+ ❯ tests/integration/documents-one.test.ts:100:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/10]⎯
+
+ FAIL  tests/integration/extensions-x3-securite.test.ts > M2-N-4 : attente du choix d’un fichier > décompte suspendu pendant le dialogue, repris après ; choix au-delà de la limite propre : abandonné, rien n’est lu
+AssertionError: expected { ok: false, …(1) } to match object { ok: true, data: { chosen: true } }
+(3 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "data": {
+-     "chosen": true,
+-   },
+-   "ok": true,
++   "ok": false,
+  }
+
+ ❯ tests/integration/extensions-x3-securite.test.ts:196:18
+    194|     app.registerHandlers({ 'shell.chooseFile': () => ((pausedDuringDia…
+    195|     const ok = await run(async (ctx) => ({ f: await ctx.call('files.ch…
+    196|     expect(ok.f).toMatchObject({ ok: true, data: { chosen: true } });
+       |                  ^
+    197|     expect(pausedDuringDialog).toBe(1);
+    198|     expect(host.clockEvents).toEqual(['pause', 'reprise']);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/10]⎯
+
+ FAIL  tests/integration/extensions-x3-securite.test.ts > M2-N-8 : fichier choisi > /proc, /sys, /dev et fichiers non ordinaires refusés ; fichier d’un autre espace du poste refusé ; titre présenté comme texte de l’extension
+AssertionError: expected 'Fichier du système (/proc, /sys, /dev…' to contain 'espace de travail du poste'
+
+Expected: "espace de travail du poste"
+Received: "Fichier du système (/proc, /sys, /dev) : il ne peut pas être remis à une extension."
+
+ ❯ tests/integration/extensions-x3-securite.test.ts:344:44
+    342|     for (const a of attempts) expect(results[a], a).toMatchObject({ ok…
+    343|     if (process.platform === 'linux') expect(results['/proc/self/statu…
+    344|     expect(results[other]!.error!.message).toContain('espace de travai…
+       |                                            ^
+    345|     expect(JSON.stringify(results)).not.toContain('AUTRE-ESPACE');
+    346|     expect(titles[0]).toBe('Extension « Lecture d’un projet (exemple) …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/10]⎯
+
+ FAIL  tests/integration/extensions-x3.test.ts > files.choose : fichier choisi dans le dialogue du système, lecture seule > contenu remis ; aucun chemin rendu ; annulation ; fichiers de l’espace, des réglages, lien, trop gros refusés ; au plus 3 choix
+AssertionError: expected { ok: false, …(1) } to match object { ok: true, …(1) }
+(3 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "data": {
+-     "chosen": true,
+-     "name": "note.txt",
+-     "size": 14,
+-   },
+-   "ok": true,
++   "ok": false,
+  }
+
+ ❯ tests/integration/extensions-x3.test.ts:135:16
+    133|     }
+    134|     const [ok, cancel, settings, fourth, workspace, link, big, eighth]…
+    135|     expect(ok).toMatchObject({ ok: true, data: { chosen: true, name: '…
+       |                ^
+    136|     expect(Buffer.from(ok!.data!.base64 as string, 'base64').toString(…
+    137|     expect(JSON.stringify(ok)).not.toContain(outside);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/10]⎯
+
+ FAIL  tests/integration/formats-pieces.test.ts > aperçu d’un fichier de document > faux ONE : import refusé sans objet, version, index ni écriture de pièce
+AssertionError: Le lecteur OneNote facultatif est absent. Préparez le composant avec l’application ; aucun téléchargement n’est effectué à l’import.: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ tests/integration/formats-pieces.test.ts:76:106
+     74|     writeFileSync(one, fake);
+     75|     const status = await app.call('documents.oneStatus', { refresh: tr…
+     76|     if (process.platform === 'linux' && process.arch === 'x64') expect…
+       |                                                                                                          ^
+     77|     await expect(app.call('documents.importFile', { projectId, typeKey…
+     78|       code: 'UNSUPPORTED',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/10]⎯
+
+ FAIL  tests/unit/formats-matrix.test.ts > déclarations et preuves (formats:matrice) > chaque case « couverte » est prouvée : les fichiers cités sont exécutés et la marque figure dans le titre d’un test réellement passé (ni ignoré, ni « à faire ») ; seules les cases d’un composant facultatif absent ici (autre plate-forme, ou Access ni préparé ni exigé) sont écartées, et signalées à part
+AssertionError: expected [ { …(2) }, { …(2) }, { …(2) } ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   {
++     "file": "tests/integration/documents-one.test.ts",
++     "tag": "formats:one:import",
++   },
++   {
++     "file": "tests/integration/documents-one.test.ts",
++     "tag": "formats:one:preview",
++   },
++   {
++     "file": "tests/integration/imports-odb.test.ts",
++     "tag": "formats:odb:import",
++   },
++ ]
+
+ ❯ tests/unit/formats-matrix.test.ts:128:23
+    126|       expect(requiredProofs().length).toBeGreaterThan(0);
+    127|       const missing = proofVerdicts().filter((p) => p.verdict === 'man…
+    128|       expect(missing).toEqual([]);
+       |                       ^
+    129|     },
+    130|     600_000,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/10]⎯
+
+ FAIL  tests/unit/formats-pieces.test.ts > lecteurs : chaque déclaration a son lecteur (et ses extensions) > ONE passe par le vrai lecteur asynchrone, qualifié seulement sur Linux x64
+PosError: Le lecteur OneNote facultatif est absent. Préparez le composant avec l’application ; aucun téléchargement n’est effectué à l’import.
+ ❯ readOne src/backend/modules/documents/one.ts:277:11
+    275|     if (PosError.is(e)) throw e;
+    276|     const status = unavailable(e);
+    277|     throw new PosError('UNSUPPORTED', status.message, { one: { reason:…
+       |           ^
+    278|   }
+    279| }
+ ❯ tests/unit/formats-pieces.test.ts:49:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/10]⎯
+
+
+ Test Files  6 failed | 503 passed | 3 skipped (512)
+      Tests  10 failed | 5482 passed | 5 expected fail | 139 skipped (5636)
+   Start at  15:23:36
+   Duration  655.39s (tests 82%, import 16%, transform 2%)
+
+    Isolate  512 workers spawned · ~174ms startup each (spawn + environment, per file)
+             at least ~29.60s faster with isolate: false — reuses workers across files instead of one per file
+
+exit 1

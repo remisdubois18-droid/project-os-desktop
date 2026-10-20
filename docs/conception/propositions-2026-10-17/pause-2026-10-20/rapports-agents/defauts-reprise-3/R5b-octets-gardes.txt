@@ -1,0 +1,48 @@
+# R-5 b (pic pendant la lecture, 40 pages, seuil 20 Mio ; variante) — octets reçus de chaque page gardés jusqu’à la fin (`res.body` gardé)
+# remplacement dans src/backend/modules/connectors/sources/rest.ts :
+#   ancien : '  let quotaRemaining: number | null = null;\n'
+#   nouveau : '  let quotaRemaining: number | null = null;\n  const kept: Uint8Array[] = [];\n'
+# remplacement dans src/backend/modules/connectors/sources/rest.ts :
+#   ancien : '    left -= res.body.length;\n'
+#   nouveau : '    left -= res.body.length;\n    kept.push(res.body);\n'
+# remplacement dans src/backend/modules/connectors/sources/rest.ts :
+#   ancien : '  const { table, canonical } = sourceTable('
+#   nouveau : '  void kept.length;\n  const { table, canonical } = sourceTable('
+# contrôle de types du défaut (tsc -p tsconfig.node.json) : code 0
+# commande : npx vitest run tests/integration/connectors-rest.test.ts
+# code de sortie : 1 (16.9 s)
+
+
+ RUN  v5.0.2 /tmp/claude-0/-home-user-project-os-desktop/4585eaf7-dfb0-5f84-97a6-a485cb19bd67/scratchpad/wt-cf1a
+
+stdout | tests/integration/connectors-rest.test.ts > R-5 : bornes de la lecture > R-5 b (pic, relecture 1, défaut 6) : pendant la lecture de 40 pages de 1 Mio, le pic du tas et des tampons reste sous 20 Mio (corps brut libéré page à page ; meilleure de trois mesures)
+R-5 b, pics pendant la lecture (Mio) : 39.03, 39.11, 39.09
+
+ ❯ tests/integration/connectors-rest.test.ts (55 tests | 1 failed) 11113ms
+   ❯ R-5 : bornes de la lecture (4)
+     × R-5 b (pic, relecture 1, défaut 6) : pendant la lecture de 40 pages de 1 Mio, le pic du tas et des tampons reste sous 20 Mio (corps brut libéré page à page ; meilleure de trois mesures) 2180ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 54 passed (55)
+   Start at  16:11:58
+   Duration  16.05s (tests 70%, transform 25%, import 5%)
+
+  Transform  transforming modules took 4.00s · 25% of tracked time, re-done on every run
+             persist transforms across runs with fsModuleCache: true
+             learn more: https://vitest.dev/guide/improving-performance#caching-between-reruns
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-5 : bornes de la lecture > R-5 b (pic, relecture 1, défaut 6) : pendant la lecture de 40 pages de 1 Mio, le pic du tas et des tampons reste sous 20 Mio (corps brut libéré page à page ; meilleure de trois mesures)
+AssertionError: pic pendant la lecture (meilleure de trois mesures): expected 40923257 to be less than 20971520
+ ❯ tests/integration/connectors-rest.test.ts:468:87
+    466|     }
+    467|     console.log(`R-5 b, pics pendant la lecture (Mio) : ${peaks.map((x…
+    468|     expect(Math.min(...peaks), 'pic pendant la lecture (meilleure de t…
+       |                                                                                       ^
+    469|   });
+    470|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

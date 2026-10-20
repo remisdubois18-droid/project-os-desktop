@@ -1,0 +1,202 @@
+# R-5 b (relecture tour 3 défaut 5) — lecture par `exchangeTyped` (hors de l’enveloppe observée), avec `maxBytes` par échange
+# remplacement dans src/backend/modules/connectors/sources/rest.ts :
+#   ancien : "    const res = await exchange(ctx.remote, ctx.secret, 'GET', requestHeaders(d), undefined, url, { maxBytes: left });"
+#   nouveau : "    const typed = await exchangeTyped(ctx.remote, ctx.secret, 'GET', requestHeaders(d), undefined, url, { maxBytes: CONNECTOR_MAX_BYTES });\n    if (!typed.ok) throw new PosError('CONFLICT', `Échange interrompu (${typed.failure.kind}).`);\n    const res = typed.response;"
+# remplacement dans src/backend/modules/connectors/sources/rest.ts :
+#   ancien : '    left -= res.body.length;\n'
+#   nouveau : "    left -= res.body.length;\n    if (left < 0) throw new PosError('VALIDATION', `La source dépasse la taille maximale de ${CONNECTOR_MAX_BYTES / 1024 / 1024} Mo pour un connecteur.`);\n"
+# remplacement dans src/backend/modules/connectors/sources/rest.ts :
+#   ancien : 'import { CONNECTOR_MAX_ROWS } from'
+#   nouveau : 'import { CONNECTOR_MAX_BYTES, CONNECTOR_MAX_ROWS } from'
+# remplacement dans src/backend/modules/connectors/sources/rest.ts :
+#   ancien : "import { exchange, remoteProblems } from '../remote';"
+#   nouveau : "import { exchange, exchangeTyped, remoteProblems } from '../remote';"
+# commande : npx vitest run tests/integration/connectors-rest.test.ts
+# code de sortie : 1 (17.2 s)
+
+
+ RUN  v5.0.2 /tmp/claude-0/-home-user-project-os-desktop/4585eaf7-dfb0-5f84-97a6-a485cb19bd67/scratchpad/wt-cf1a
+
+ ❯ tests/integration/connectors-rest.test.ts (55 tests | 7 failed) 11241ms
+   ❯ R-4 b : adresse suivante rendue par le serveur (5)
+     × autre origine (second serveur) : `refused-url`, analyse refusée, aucune requête ni jeton reçus par l’autre serveur 125ms
+     × hors du chemin de base (« /api/v4evil/x ») : refusée, analyse refusée, aucune requête de plus 103ms
+     × hors du chemin de base (« /api/v4/../v4evil/x ») : refusée, analyse refusée, aucune requête de plus 92ms
+     × hors du chemin de base (« /api/v4/%2e%2e/v4evil/x ») : refusée, analyse refusée, aucune requête de plus 95ms
+   ❯ R-5 : bornes de la lecture (4)
+     × R-5 b : 50 pages de 1 Mio → refus « … dépasse la taille maximale de 10 Mo … », 11 requêtes au plus ; l’échange k reçoit le budget moins les corps déjà lus ; appels observés = requêtes reçues ; tas borné 242ms
+   ❯ R-6 : quotas (7)
+     × budget de temps de la lecture (§2.5 ; relecture 2, défaut 4) : déjà épuisé → refus avec motif, aucune requête ; épuisé entre deux pages → refus, aucune page de plus (horloge d’essai avancée par l’échange, sans délai réel ; relecture 3, défaut 3) 86ms
+   ❯ R-7 : échanges typés (serveur neuf pour chaque cas) (9)
+     × R-7 f : précondition (synchronisation appliquée, pages 1 et 2 reliées), puis coupure au milieu de la page 2 → analyse refusée avec motif, aucune ligne « disparue » 129ms
+
+ Test Files  1 failed (1)
+      Tests  7 failed | 48 passed (55)
+   Start at  16:24:10
+   Duration  16.47s (tests 69%, transform 25%, import 6%)
+
+  Transform  transforming modules took 4.16s · 25% of tracked time, re-done on every run
+             persist transforms across runs with fsModuleCache: true
+             learn more: https://vitest.dev/guide/improving-performance#caching-between-reruns
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-4 b : adresse suivante rendue par le serveur > autre origine (second serveur) : `refused-url`, analyse refusée, aucune requête ni jeton reçus par l’autre serveur
+AssertionError: expected [ 'Échange interrompu (refused-url).' ] to deeply equal [ StringMatching{…} ]
+
+- Expected
++ Received
+
+  [
+-   StringMatching /^Le serveur désigne une adresse refusée \(autre serveur « http:\/\/127\.0\.0\.1:\d+ »\) : aucune requête n’y est envoyée, le secret non plus\./,
++   "Échange interrompu (refused-url).",
+  ]
+
+ ❯ tests/integration/connectors-rest.test.ts:379:26
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-4 b : adresse suivante rendue par le serveur > hors du chemin de base (« /api/v4evil/x ») : refusée, analyse refusée, aucune requête de plus
+ FAIL  tests/integration/connectors-rest.test.ts > R-4 b : adresse suivante rendue par le serveur > hors du chemin de base (« /api/v4/../v4evil/x ») : refusée, analyse refusée, aucune requête de plus
+ FAIL  tests/integration/connectors-rest.test.ts > R-4 b : adresse suivante rendue par le serveur > hors du chemin de base (« /api/v4/%2e%2e/v4evil/x ») : refusée, analyse refusée, aucune requête de plus
+AssertionError: expected [ 'Échange interrompu (refused-url).' ] to deeply equal [ StringMatching{…} ]
+
+- Expected
++ Received
+
+  [
+-   StringMatching /^Le serveur désigne une adresse refusée \(hors de la collection configurée\)/,
++   "Échange interrompu (refused-url).",
+  ]
+
+ ❯ tests/integration/connectors-rest.test.ts:394:26
+    392|       const id = await createSource();
+    393|       const a = await analyse(id);
+    394|       expect(a.problems).toEqual([expect.stringMatching(/^Le serveur d…
+       |                          ^
+    395|       expect(rest().log.map((l) => l.path.split('?')[0])).toEqual([`/a…
+    396|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-5 : bornes de la lecture > R-5 b : 50 pages de 1 Mio → refus « … dépasse la taille maximale de 10 Mo … », 11 requêtes au plus ; l’échange k reçoit le budget moins les corps déjà lus ; appels observés = requêtes reçues ; tas borné
+AssertionError: appels observés = requêtes reçues: expected +0 to be 11 // Object.is equality
+
+- Expected
++ Received
+
+- 11
++ 0
+
+ ❯ tests/integration/connectors-rest.test.ts:442:70
+    440|       expect(a.problems).toEqual([expect.stringMatching(/dépasse la ta…
+    441|       expect(rest().log.length).toBeLessThanOrEqual(11);
+    442|       expect(seen.calls.length, 'appels observés = requêtes reçues').t…
+       |                                                                      ^
+    443|       let read = 0;
+    444|       for (const [k, c] of seen.calls.entries()) {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-6 : quotas > budget de temps de la lecture (§2.5 ; relecture 2, défaut 4) : déjà épuisé → refus avec motif, aucune requête ; épuisé entre deux pages → refus, aucune page de plus (horloge d’essai avancée par l’échange, sans délai réel ; relecture 3, défaut 3)
+AssertionError: promise resolved "{ …(8) }" instead of rejecting
+
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "canonical": "[{\"Identifiant\":\"1\",\"Statut\":\"opened\",\"Titre\":\"Ticket 1\"},{\"Identifiant\":\"2\",\"Statut\":\"opened\",\"Titre\":\"Ticket 2\"},{\"Identifiant\":\"3\",\"Statut\":\"opened\",\"Titre\":\"Ticket 3\"}]",
++   "cut": 0,
++   "pages": 3,
++   "quotaRemaining": null,
++   "records": 3,
++   "sha256": "e5be6f1cf2931e260ef1480b8b7bcf04b57c81f902cb9131b0cfee55d22797dc",
++   "size": 172,
++   "table": {
++     "emptyLines": 0,
++     "headerLine": 1,
++     "headers": [
++       "Identifiant",
++       "Titre",
++       "Statut",
++       "Étiquettes",
++       "Mis à jour",
++       "Adresse",
++     ],
++     "issues": [],
++     "rows": [
++       {
++         "cells": [
++           "1",
++           "Ticket 1",
++           "opened",
++           "",
++           "2026-10-01T08:00:00Z",
++           "https://outil.exemple.test/equipe/issues/1",
++         ],
++         "issue": null,
++         "line": 2,
++       },
++       {
++         "cells": [
++           "2",
++           "Ticket 2",
++           "opened",
++           "",
++           "2026-10-01T08:00:00Z",
++           "https://outil.exemple.test/equipe/issues/2",
++         ],
++         "issue": null,
++         "line": 3,
++       },
++       {
++         "cells": [
++           "3",
++           "Ticket 3",
++           "opened",
++           "",
++           "2026-10-01T08:00:00Z",
++           "https://outil.exemple.test/equipe/issues/3",
++         ],
++         "issue": null,
++         "line": 4,
++       },
++     ],
++   },
+  }
+
+ ❯ tests/integration/connectors-rest.test.ts:545:110
+    543|     };
+    544|     try {
+    545|       await expect(readRest(readContext({ budget: { maxBytes: CONNECTO…
+       |                                                                                                              ^
+    546|     } finally {
+    547|       clock.mockRestore();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-7 : échanges typés (serveur neuf pour chaque cas) > R-7 f : précondition (synchronisation appliquée, pages 1 et 2 reliées), puis coupure au milieu de la page 2 → analyse refusée avec motif, aucune ligne « disparue »
+AssertionError: expected [ 'Échange interrompu (reset).' ] to deeply equal [ StringMatching{…} ]
+
+- Expected
++ Received
+
+  [
+-   StringMatching /injoignable.*Rien n’a été modifié\./,
++   "Échange interrompu (reset).",
+  ]
+
+ ❯ tests/integration/connectors-rest.test.ts:636:24
+    634|     rest().set({ cut: ({ query }) => (query.get('page') === '2' ? 'mid…
+    635|     const a = await analyse(id);
+    636|     expect(a.problems).toEqual([expect.stringMatching(/injoignable.*Ri…
+       |                        ^
+    637|     expect(a.rows.filter((r) => r.kind === 'missing_in_file')).toEqual…
+    638|     expect(a.rows).toEqual([]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+

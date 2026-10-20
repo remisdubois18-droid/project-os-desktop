@@ -1,0 +1,35 @@
+# R-1 (doublon, §3.2 point 9) — doublon refusé pour la même adresse de base et le même genre, quelles que soient les valeurs (forme qui passe le contrôle de types)
+# remplacement dans src/backend/modules/connectors/service.ts :
+#   ancien : '        return other?.kind === remote.kind && jsonEqual(other?.source ?? null, remote.source ?? null);'
+#   nouveau : '        return other?.kind === remote.kind || jsonEqual(other?.source ?? null, remote.source ?? null);'
+# commande : npx vitest run tests/integration/connectors-rest.test.ts
+# code de sortie : 1 (16.6 s)
+
+
+ RUN  v5.0.2 /tmp/claude-0/-home-user-project-os-desktop/4585eaf7-dfb0-5f84-97a6-a485cb19bd67/scratchpad/wt-cf1a
+
+ ❯ tests/integration/connectors-rest.test.ts (55 tests | 1 failed) 11134ms
+   ❯ R-1 et R-2 : source REST entrante, de bout en bout (4)
+     × doublon (§3.2, point 9 ; relecture 1, défaut 5) : la **même** source refusée ; même adresse de base avec d’autres valeurs (autre projet, filtre) acceptée 100ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 54 passed (55)
+   Start at  16:28:44
+   Duration  15.85s (tests 71%, transform 24%, import 5%)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-1 et R-2 : source REST entrante, de bout en bout > doublon (§3.2, point 9 ; relecture 1, défaut 5) : la **même** source refusée ; même adresse de base avec d’autres valeurs (autre projet, filtre) acceptée
+PosError: La connexion est incomplète ou invalide.
+ ❯ BackendApp.call src/backend/app/backend-app.ts:247:22
+    245|   async call<M extends ApiMethod>(method: M, ...args: undefined extend…
+    246|     const r = await this.dispatcher.invoke(method, args[0]);
+    247|     if (!r.ok) throw new PosError(r.error.code, r.error.message, r.err…
+       |                      ^
+    248|     return r.data as ApiResult<M>;
+    249|   }
+ ❯ tests/integration/connectors-rest.test.ts:202:26
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

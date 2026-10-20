@@ -1,0 +1,107 @@
+# R-8 (garde de setPolicy) — garde `SOURCE_MANUAL` absente de `setPolicy`
+# remplacement dans src/backend/modules/connectors/service.ts :
+#   ancien : "      if (this.isSource(r) && p.policy.mode !== 'confirm') throw new PosError('VALIDATION', SOURCE_MANUAL);\n"
+#   nouveau : ''
+# commande : npx vitest run tests/integration/connectors-rest.test.ts
+# code de sortie : 1 (16.2 s)
+
+
+ RUN  v5.0.2 /tmp/claude-0/-home-user-project-os-desktop/4585eaf7-dfb0-5f84-97a6-a485cb19bd67/scratchpad/wt-cf1a
+
+ ❯ tests/integration/connectors-rest.test.ts (55 tests | 1 failed) 10860ms
+   ❯ R-8 : identité, workflow, garde manuelle, secret (10)
+     × mode politique refusé (`setPolicy`), et `run` refusé même avec une politique rangée en base : `reasons` = [`SOURCE_MANUAL`], rien d’écrit 138ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 54 passed (55)
+   Start at  16:27:05
+   Duration  15.41s (tests 71%, transform 24%, import 5%)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-8 : identité, workflow, garde manuelle, secret > mode politique refusé (`setPolicy`), et `run` refusé même avec une politique rangée en base : `reasons` = [`SOURCE_MANUAL`], rien d’écrit
+AssertionError: promise resolved "{ …(27) }" instead of rejecting
+
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "archiveReason": null,
++   "archivedAt": null,
++   "archivedBy": null,
++   "calendar": null,
++   "createdAt": "2026-10-20T16:27:19.680Z",
++   "createdBy": "Testeur",
++   "fileName": "v4",
++   "filePath": "http://127.0.0.1:39977/api/v4",
++   "hasSecret": true,
++   "id": "01a15a23-8500-7b0f-ac1f-a3a56bde3b96",
++   "kind": "spreadsheet",
++   "label": "Tickets de l’outil",
++   "lastAppliedAt": null,
++   "lastSync": null,
++   "linked": 0,
++   "pendingConflicts": 0,
++   "policy": {
++     "configuredAt": "2026-10-20T16:27:19.688Z",
++     "configuredBy": "Testeur",
++     "configuredById": "01a15a23-8498-7acb-95f9-85bfe6b13fa4",
++     "createItems": true,
++     "current": true,
++     "mode": "policy",
++     "toFile": false,
++     "toProject": true,
++   },
++   "projectId": "01a15a23-84fd-7af5-988b-b9286176da0c",
++   "projectName": "Projet fictif",
++   "remote": {
++     "auth": "bearer",
++     "kind": "rest",
++     "source": {
++       "descriptor": "essai-tickets",
++       "params": {
++         "projet": "equipe-essai",
++       },
++       "version": 1,
++     },
++     "url": "http://127.0.0.1:39977/api/v4",
++   },
++   "rev": 2,
++   "secretToReEnter": false,
++   "spreadsheet": {
++     "direction": "incoming",
++     "fields": [
++       {
++         "column": "Titre",
++         "master": "file",
++         "target": "title",
++       },
++       {
++         "column": "Statut",
++         "master": "file",
++         "target": "state",
++       },
++     ],
++     "idColumn": "Identifiant",
++     "typeKey": "action",
++     "valueMappings": {
++       "state": {
++         "closed": "terminee",
++         "opened": "a_faire",
++       },
++     },
++   },
++   "transport": "webdav",
++   "typeKey": "action",
++   "typeLabel": "Action",
++   "updatedAt": "2026-10-20T16:27:19.688Z",
+  }
+
+ ❯ tests/integration/connectors-rest.test.ts:746:158
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

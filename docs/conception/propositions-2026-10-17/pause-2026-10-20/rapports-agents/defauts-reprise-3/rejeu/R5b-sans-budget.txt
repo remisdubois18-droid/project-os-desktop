@@ -1,0 +1,46 @@
+# R-5 b — aucun budget total, seule la borne de 10 Mio par échange
+# remplacement dans src/backend/modules/connectors/sources/rest.ts :
+#   ancien : "    const res = await exchange(ctx.remote, ctx.secret, 'GET', requestHeaders(d), undefined, url, { maxBytes: left });"
+#   nouveau : "    const res = await exchange(ctx.remote, ctx.secret, 'GET', requestHeaders(d), undefined, url, { maxBytes: CONNECTOR_MAX_BYTES });"
+# remplacement dans src/backend/modules/connectors/sources/rest.ts :
+#   ancien : 'import { CONNECTOR_MAX_ROWS } from'
+#   nouveau : 'import { CONNECTOR_MAX_BYTES, CONNECTOR_MAX_ROWS } from'
+# commande : npx vitest run tests/integration/connectors-rest.test.ts
+# code de sortie : 1 (17.0 s)
+
+
+ RUN  v5.0.2 /tmp/claude-0/-home-user-project-os-desktop/4585eaf7-dfb0-5f84-97a6-a485cb19bd67/scratchpad/wt-cf1a
+
+ ❯ tests/integration/connectors-rest.test.ts (55 tests | 1 failed) 11498ms
+   ❯ R-5 : bornes de la lecture (4)
+     × R-5 b : 50 pages de 1 Mio → refus « … dépasse la taille maximale de 10 Mo … », 11 requêtes au plus ; l’échange k reçoit le budget moins les corps déjà lus ; appels observés = requêtes reçues ; tas borné 619ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 54 passed (55)
+   Start at  16:23:53
+   Duration  16.21s (tests 72%, transform 23%, import 5%)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-5 : bornes de la lecture > R-5 b : 50 pages de 1 Mio → refus « … dépasse la taille maximale de 10 Mo … », 11 requêtes au plus ; l’échange k reçoit le budget moins les corps déjà lus ; appels observés = requêtes reçues ; tas borné
+AssertionError: expected [] to deeply equal [ StringMatching{…} ]
+
+- Expected
++ Received
+
+- [
+-   StringMatching /dépasse la taille maximale de 10 Mo/,
+- ]
++ []
+
+ ❯ tests/integration/connectors-rest.test.ts:440:26
+    438|       gc();
+    439|       heap.push(process.memoryUsage().heapUsed - before);
+    440|       expect(a.problems).toEqual([expect.stringMatching(/dépasse la ta…
+       |                          ^
+    441|       expect(rest().log.length).toBeLessThanOrEqual(11);
+    442|       expect(seen.calls.length, 'appels observés = requêtes reçues').t…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

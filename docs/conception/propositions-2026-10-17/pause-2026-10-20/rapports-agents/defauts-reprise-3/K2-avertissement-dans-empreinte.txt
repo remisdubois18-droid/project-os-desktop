@@ -1,0 +1,40 @@
+# R-3 (avertissement hors de l’empreinte) — avertissement de coupure dans l’empreinte d’application (forme d’empreinte de la reprise 2 ; comptage des colonnes reliées gardé)
+# remplacement dans src/backend/modules/connectors/service.ts :
+#   ancien : '        encodingNote,\n        cutWarning,\n'
+#   nouveau : '        encodingNote,\n'
+# contrôle de types du défaut (tsc -p tsconfig.node.json) : code 0
+# commande : npx vitest run tests/integration/connectors-rest.test.ts
+# code de sortie : 1 (18.3 s)
+
+
+ RUN  v5.0.2 /tmp/claude-0/-home-user-project-os-desktop/4585eaf7-dfb0-5f84-97a6-a485cb19bd67/scratchpad/wt-cf1a
+
+ ❯ tests/integration/connectors-rest.test.ts (55 tests | 1 failed) 11733ms
+   ❯ R-3 : empreinte d’application d’une source (7)
+     × avertissement de coupure hors de l’empreinte d’application (relecture 3, défaut 2) : cellule reliée de 10 000 caractères finissant par « … », puis plus longue et coupée à la même forme → forme canonique égale, avertissement apparu, application acceptée 130ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 54 passed (55)
+   Start at  16:12:47
+   Duration  17.33s (tests 68%, transform 26%, import 5%)
+
+  Transform  transforming modules took 4.55s · 26% of tracked time, re-done on every run
+             persist transforms across runs with fsModuleCache: true
+             learn more: https://vitest.dev/guide/improving-performance#caching-between-reruns
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-3 : empreinte d’application d’une source > avertissement de coupure hors de l’empreinte d’application (relecture 3, défaut 2) : cellule reliée de 10 000 caractères finissant par « … », puis plus longue et coupée à la même forme → forme canonique égale, avertissement apparu, application acceptée
+PosError: Le fichier, les objets du projet ou la connexion ont changé depuis l’analyse : rien n’a été modifié. Vérifiez la nouvelle analyse puis confirmez à nouveau.
+ ❯ BackendApp.call src/backend/app/backend-app.ts:247:22
+    245|   async call<M extends ApiMethod>(method: M, ...args: undefined extend…
+    246|     const r = await this.dispatcher.invoke(method, args[0]);
+    247|     if (!r.ok) throw new PosError(r.error.code, r.error.message, r.err…
+       |                      ^
+    248|     return r.data as ApiResult<M>;
+    249|   }
+ ❯ tests/integration/connectors-rest.test.ts:331:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

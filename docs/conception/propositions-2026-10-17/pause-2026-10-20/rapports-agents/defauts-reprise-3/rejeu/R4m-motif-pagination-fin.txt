@@ -1,0 +1,43 @@
+# R-4 a dans le moteur (plus de 50 pages) — motif de pagination lu comme la fin (`step.kind === 'problem'` → fin de la boucle)
+# remplacement dans src/backend/modules/connectors/sources/rest.ts :
+#   ancien : "    if (step.kind === 'problem') throw new PosError('VALIDATION', step.reason);"
+#   nouveau : "    if (step.kind === 'problem') break;"
+# commande : npx vitest run tests/integration/connectors-rest.test.ts
+# code de sortie : 1 (16.2 s)
+
+
+ RUN  v5.0.2 /tmp/claude-0/-home-user-project-os-desktop/4585eaf7-dfb0-5f84-97a6-a485cb19bd67/scratchpad/wt-cf1a
+
+ ❯ tests/integration/connectors-rest.test.ts (55 tests | 1 failed) 10830ms
+   ❯ R-4 a dans le moteur : la boucle de lecture de `readRest` (relecture 1, défauts 2 et 3) (2)
+     × plus de 50 pages lues par le moteur → analyse refusée avec le motif de la pagination, 50 requêtes, aucune disparition conclue 183ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 54 passed (55)
+   Start at  16:27:53
+   Duration  15.41s (tests 71%, transform 24%, import 5%)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-4 a dans le moteur : la boucle de lecture de `readRest` (relecture 1, défauts 2 et 3) > plus de 50 pages lues par le moteur → analyse refusée avec le motif de la pagination, 50 requêtes, aucune disparition conclue
+AssertionError: expected [] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+- [
+-   "La source compte plus de 50 pages : lecture arrêtée, rien n’est conclu ni écrit.",
+- ]
++ []
+
+ ❯ tests/integration/connectors-rest.test.ts:349:24
+    347|     rest().log.length = 0;
+    348|     const a = await analyse(id);
+    349|     expect(a.problems).toEqual(['La source compte plus de 50 pages : l…
+       |                        ^
+    350|     expect(a.rows.filter((r) => r.kind === 'missing_in_file')).toEqual…
+    351|     expect(a.rows).toEqual([]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

@@ -1,0 +1,44 @@
+# R-5 a — borne de 5 000 non appliquée dans la lecture
+# remplacement dans src/backend/modules/connectors/sources/rest.ts :
+#   ancien : '    if (rows.length > CONNECTOR_MAX_ROWS) {'
+#   nouveau : '    if (rows.length > CONNECTOR_MAX_ROWS && false) {'
+# commande : npx vitest run tests/integration/connectors-rest.test.ts
+# code de sortie : 1 (17.1 s)
+
+
+ RUN  v5.0.2 /tmp/claude-0/-home-user-project-os-desktop/4585eaf7-dfb0-5f84-97a6-a485cb19bd67/scratchpad/wt-cf1a
+
+ ❯ tests/integration/connectors-rest.test.ts (55 tests | 1 failed) 11423ms
+   ❯ R-5 : bornes de la lecture (4)
+     × R-5 a : plus de 5 000 enregistrements (10 pages de 1 000) → refus avec le motif de la lecture après la page 6, 6 requêtes, rien d’écrit 192ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 54 passed (55)
+   Start at  16:23:19
+   Duration  16.17s (tests 71%, transform 23%, import 5%)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-5 : bornes de la lecture > R-5 a : plus de 5 000 enregistrements (10 pages de 1 000) → refus avec le motif de la lecture après la page 6, 6 requêtes, rien d’écrit
+AssertionError: expected [ …(2) ] to deeply equal [ StringMatching{…} ]
+
+- Expected
++ Received
+
+  [
+-   StringMatching /^La source compte plus de 5.000 enregistrements : lecture arrêtée, rien n’est conclu ni écrit\.$/,
++   "Le fichier contient 10 000 lignes : la limite est de 5 000.",
++   "Le fichier réécrit compterait 10 000 lignes : la limite est de 5 000.",
+  ]
+
+ ❯ tests/integration/connectors-rest.test.ts:419:24
+    417|     const id = await createSource();
+    418|     const a = await analyse(id);
+    419|     expect(a.problems).toEqual([expect.stringMatching(/^La source comp…
+       |                        ^
+    420|     expect(a.rows).toEqual([]);
+    421|     expect(rest().log.map((l) => pageOf(l.path))).toEqual(['1', '2', '…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+

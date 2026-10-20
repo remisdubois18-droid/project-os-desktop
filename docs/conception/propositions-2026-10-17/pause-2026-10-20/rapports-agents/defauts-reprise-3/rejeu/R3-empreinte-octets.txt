@@ -1,0 +1,115 @@
+# R-3 (premier cas) — empreinte des octets reçus (au lieu de la forme canonique)
+# remplacement dans src/backend/modules/connectors/sources/rest.ts :
+#   ancien : '  let quotaRemaining: number | null = null;\n'
+#   nouveau : '  let quotaRemaining: number | null = null;\n  const received: Uint8Array[] = [];\n'
+# remplacement dans src/backend/modules/connectors/sources/rest.ts :
+#   ancien : '    left -= res.body.length;\n'
+#   nouveau : '    left -= res.body.length;\n    received.push(res.body);\n'
+# remplacement dans src/backend/modules/connectors/sources/rest.ts :
+#   ancien : 'sha256: sha256(bytes), size'
+#   nouveau : 'sha256: sha256(new Uint8Array(received.flatMap((b) => [...b]))), size'
+# commande : npx vitest run tests/integration/connectors-rest.test.ts
+# code de sortie : 1 (30.1 s)
+
+
+ RUN  v5.0.2 /tmp/claude-0/-home-user-project-os-desktop/4585eaf7-dfb0-5f84-97a6-a485cb19bd67/scratchpad/wt-cf1a
+
+stdout | tests/integration/connectors-rest.test.ts > R-5 : bornes de la lecture > R-5 b (pic, relecture 1, défaut 6) : pendant la lecture de 40 pages de 1 Mio, le pic du tas et des tampons reste sous 20 Mio (corps brut libéré page à page ; meilleure de trois mesures)
+R-5 b, pics pendant la lecture (Mio) : 40.02, 38.11, 39.09
+
+ ❯ tests/integration/connectors-rest.test.ts (55 tests | 6 failed) 23970ms
+   ❯ R-3 : empreinte d’application d’une source (7)
+     × pages rendues dans un autre ordre et champ non relié (`updated_at`) changé entre analyse et application → application acceptée 114ms
+     × empreinte publiée de la source (`analysis.file.sha256`) : égale si les pages changent d’ordre ou si des colonnes non reliées changent ; différente si une colonne reliée change (relecture 1, défaut 1) 135ms
+     × nombre de pages changé sans changement des enregistrements retenus (demandes de fusion ajoutées après l’analyse, écartées par `skipIf` ; relecture 2, défaut 3) → application acceptée 105ms
+     × colonne NON reliée (« Étiquettes ») qui franchit la coupure de 10 000 caractères entre analyse et application → application acceptée (relecture 3, défaut 2, témoin W7) 98ms
+     × avertissement de coupure hors de l’empreinte d’application (relecture 3, défaut 2) : cellule reliée de 10 000 caractères finissant par « … », puis plus longue et coupée à la même forme → forme canonique égale, avertissement apparu, application acceptée 103ms
+   ❯ R-5 : bornes de la lecture (4)
+     × R-5 b (pic, relecture 1, défaut 6) : pendant la lecture de 40 pages de 1 Mio, le pic du tas et des tampons reste sous 20 Mio (corps brut libéré page à page ; meilleure de trois mesures) 14879ms
+
+ Test Files  1 failed (1)
+      Tests  6 failed | 49 passed (55)
+   Start at  16:22:16
+   Duration  29.14s (tests 83%, transform 14%, import 3%)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-3 : empreinte d’application d’une source > pages rendues dans un autre ordre et champ non relié (`updated_at`) changé entre analyse et application → application acceptée
+PosError: Le fichier, les objets du projet ou la connexion ont changé depuis l’analyse : rien n’a été modifié. Vérifiez la nouvelle analyse puis confirmez à nouveau.
+ ❯ BackendApp.call src/backend/app/backend-app.ts:247:22
+    245|   async call<M extends ApiMethod>(method: M, ...args: undefined extend…
+    246|     const r = await this.dispatcher.invoke(method, args[0]);
+    247|     if (!r.ok) throw new PosError(r.error.code, r.error.message, r.err…
+       |                      ^
+    248|     return r.data as ApiResult<M>;
+    249|   }
+ ❯ tests/integration/connectors-rest.test.ts:241:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-3 : empreinte d’application d’une source > empreinte publiée de la source (`analysis.file.sha256`) : égale si les pages changent d’ordre ou si des colonnes non reliées changent ; différente si une colonne reliée change (relecture 1, défaut 1)
+AssertionError: pages dans un autre ordre: expected 'c0d0ba6b63a21610a7da3e3597ec17f93d908…' to be '4e3b98f50b2b1b09684fbd9f01df7f6d06469…' // Object.is equality
+
+Expected: "4e3b98f50b2b1b09684fbd9f01df7f6d064695cb70a737725330f60598a05041"
+Received: "c0d0ba6b63a21610a7da3e3597ec17f93d9085568a826af2028ef8dba3018205"
+
+ ❯ tests/integration/connectors-rest.test.ts:273:45
+    271|     rest().issues[1]!.state = 'closed';
+    272|     const s4 = await sha();
+    273|     expect(s1, 'pages dans un autre ordre').toBe(s0);
+       |                                             ^
+    274|     expect(s2, 'colonnes non reliées (Mis à jour, Étiquettes) changées…
+    275|     expect(s3, 'colonne reliée « Titre » changée').not.toBe(s2);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-3 : empreinte d’application d’une source > nombre de pages changé sans changement des enregistrements retenus (demandes de fusion ajoutées après l’analyse, écartées par `skipIf` ; relecture 2, défaut 3) → application acceptée
+PosError: Le fichier, les objets du projet ou la connexion ont changé depuis l’analyse : rien n’a été modifié. Vérifiez la nouvelle analyse puis confirmez à nouveau.
+ ❯ BackendApp.call src/backend/app/backend-app.ts:247:22
+    245|   async call<M extends ApiMethod>(method: M, ...args: undefined extend…
+    246|     const r = await this.dispatcher.invoke(method, args[0]);
+    247|     if (!r.ok) throw new PosError(r.error.code, r.error.message, r.err…
+       |                      ^
+    248|     return r.data as ApiResult<M>;
+    249|   }
+ ❯ tests/integration/connectors-rest.test.ts:299:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-3 : empreinte d’application d’une source > colonne NON reliée (« Étiquettes ») qui franchit la coupure de 10 000 caractères entre analyse et application → application acceptée (relecture 3, défaut 2, témoin W7)
+PosError: Le fichier, les objets du projet ou la connexion ont changé depuis l’analyse : rien n’a été modifié. Vérifiez la nouvelle analyse puis confirmez à nouveau.
+ ❯ BackendApp.call src/backend/app/backend-app.ts:247:22
+    245|   async call<M extends ApiMethod>(method: M, ...args: undefined extend…
+    246|     const r = await this.dispatcher.invoke(method, args[0]);
+    247|     if (!r.ok) throw new PosError(r.error.code, r.error.message, r.err…
+       |                      ^
+    248|     return r.data as ApiResult<M>;
+    249|   }
+ ❯ tests/integration/connectors-rest.test.ts:314:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-3 : empreinte d’application d’une source > avertissement de coupure hors de l’empreinte d’application (relecture 3, défaut 2) : cellule reliée de 10 000 caractères finissant par « … », puis plus longue et coupée à la même forme → forme canonique égale, avertissement apparu, application acceptée
+AssertionError: même forme canonique: expected '9966a3d034827af31a3388ddad1e947b21ff8…' to be '78990cbdf6e9a240344642749035eaa6854f2…' // Object.is equality
+
+Expected: "78990cbdf6e9a240344642749035eaa6854f2a321e10bfd31a125c6383dc3718"
+Received: "9966a3d034827af31a3388ddad1e947b21ff81dff7712dc43c54efc28c69dde2"
+
+ ❯ tests/integration/connectors-rest.test.ts:329:51
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  tests/integration/connectors-rest.test.ts > R-5 : bornes de la lecture > R-5 b (pic, relecture 1, défaut 6) : pendant la lecture de 40 pages de 1 Mio, le pic du tas et des tampons reste sous 20 Mio (corps brut libéré page à page ; meilleure de trois mesures)
+AssertionError: pic pendant la lecture (meilleure de trois mesures): expected 39956195 to be less than 20971520
+ ❯ tests/integration/connectors-rest.test.ts:468:87
+    466|     }
+    467|     console.log(`R-5 b, pics pendant la lecture (Mio) : ${peaks.map((x…
+    468|     expect(Math.min(...peaks), 'pic pendant la lecture (meilleure de t…
+       |                                                                                       ^
+    469|   });
+    470|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
