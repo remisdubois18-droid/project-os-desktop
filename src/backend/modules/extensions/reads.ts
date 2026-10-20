@@ -6,10 +6,15 @@
  * décision installée, ou `access` hors équipe) : tout est accordé.
  *
  * Copie : les modules `extensions`, `portfolio` et `imports` ont chacun la leur (l'import entre modules est interdit,
- * `lint:boundaries`). Elles DOIVENT rendre les mêmes décisions ; à ce jour, elles ne sont pas entièrement alignées (ligne
- * d'objet illisible, décision qui échoue : traitées différemment d'une copie à l'autre). Emplacement commun, ou port de
- * lecture du module `access`, demandé à la coordination. Propre à ce module : la nature d'opération `extension`, et
- * `item` qui ne lève jamais (une ligne illisible ou une décision qui échoue vaut « non lu »).
+ * `lint:boundaries`). Elles DOIVENT rendre les mêmes décisions. Vérifié par la sonde de la relecture finale SEC (7 comptes,
+ * 31 cibles, à `a91f0ca`), puis par l'essai `sec-lectures-copie-illisible.test.ts` pour le dernier écart, corrigé
+ * dans les deux autres : ligne d'objet illisible et décision qui échoue (copie reçue corrompue) valent « non lu » dans
+ * les trois, `item` ne lève jamais. Écriture propre à ce module (`parseJson`, `try/catch` autour de la relecture et de la
+ * décision), décisions égales. Écart voulu, commun aux trois copies : `project` passe une cible résolue ; il refuse donc
+ * un projet absent des tables réelles même détenu en copie, que l'appel direct `projects.get` accorderait (permission
+ * dérivée « copie partielle ») — effet ici : une exécution qui a lu un projet copié est masquée au compte qui ne lit ce
+ * projet que par sa copie, sans fuite. Emplacement commun, ou port de lecture du module `access`, demandé à la
+ * coordination. Propre à ce module : la nature d'opération `extension`.
  *
  * Aucun raccourci « lit tout l'espace » : la cible d'espace `{ projectId: null }` est accordée par la permission dérivée
  * « copie partielle » dès que le poste détient un projet en copie (bornée ensuite, pour les listes, par le filtrage du
@@ -65,8 +70,9 @@ export function readDecider(s: WorkspaceSession, kind: Kind) {
     /**
      * Lit l'objet de cet identifiant (supprimés compris) ; introuvable : cible non résolue (seule une lecture de tout
      * l'espace, ou la copie de cet objet, la couvre). Ligne lue en SQL, mémoire consultée d'abord ; un objet qui ne se
-     * relit plus (type absent de la méthode, valeurs non conformes) est décidé sur sa ligne ; une décision qui échoue
-     * vaut « non lu », jamais une exception.
+     * relit plus (type absent de la méthode, valeurs non conformes) est décidé sur sa ligne ; valeurs illisibles ou qui
+     * ne sont pas un objet (`parseJson` lève) et décision qui échoue (copie reçue corrompue) valent « non lu », jamais
+     * une exception.
      */
     item: (id: string): boolean => {
       const known = memo.get(`i|${id}`);
