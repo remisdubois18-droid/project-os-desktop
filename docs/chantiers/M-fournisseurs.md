@@ -23,7 +23,9 @@
   existante), services d'objets du noyau (révision, workflows, contrôles), lecture de fichiers de l'import
   (`src/core/imports/**`, **à réutiliser, jamais à réécrire**), écriture CSV `src/core/domain/csv.ts`, utilitaire ZIP.
 - **Responsable** au registre : `UC39.connecteurs` (transfert du chantier J, clos, module maintenu par COORD depuis),
-  `UC40.fournisseurs` (stockage, transcription, IA), `UC41.assistants-ia`.
+  `UC40.fournisseurs` (stockage, transcription, IA), `UC41.assistants-ia`. **2026-10-20** : `UC39.connecteurs`,
+  `UC39.agenda-entrant` et `TECH.xlsx-ecriture` passent à CF, `UC40.fournisseurs` et `UC41.assistants-ia` à AP (réalisées par M) ;
+  le moteur local de transcription reste à M (`UC31.moteur-local`, `UC31.transcription`).
 - **Dettes connues reprises** : chevauchement accepté CH-26 (moteur de l'import et moteur de synchronisation : les
   fonctions pures de `src/core/imports/**` sont réutilisées, jamais recopiées ; toute évolution de ces fonctions est
   une demande au coordinateur).
@@ -163,7 +165,7 @@ du moment A ; résumé et limites conservées (R-32) ci-dessous.
 - `src/backend/modules/providers/localEngine.ts`, `src/core/providers/localStt.ts`, `src/core/providers/transcription.ts` : seulement le moteur local de transcription (UC-31, R-34 ; chemin `providers.transcribe`)
 - `src/backend/modules/providers/service.ts` (méthodes `transcribe` et `transcribeLocal`), `src/backend/modules/providers/index.ts` (entrée `providers.transcribe`) : seulement le chemin `providers.transcribe` du moteur local, une tranche à la fois selon la table d'ordre de passage du registre (CH-104)
 - `tests/unit/local-stt.test.ts`, `tests/integration/local-transcription.test.ts`, `tests/e2e/local-stt.spec.ts`
-- `tests/helpers/simulated/**` : seulement une tranche à la fois
+- `tests/helpers/simulated/**` : seulement une tranche à la fois, sauf `rest-server.ts` et `rest-profiles/**`, à CF (fichiers nouveaux de CF1a ; point 52 de la fiche `connecteurs-familles`, choix de la coordination du 2026-10-20 ; registre, CH-105)
 - Mission 2 (UC-30, UC-31) : `src/core/contracts/api/recordings.ts` (méthodes `recordings.*` ; pré-câblé vide),
   chemin transféré le 2026-10-12 (voir CORR-DATA/IDENTITE/AUDIO), `src/backend/modules/recordings/shares.ts`, chemin transféré le 2026-10-12 (voir CORR-DATA/IDENTITE/AUDIO),
   `tests/unit/recordings*.test.ts`, `tests/integration/recordings*.test.ts`, `tests/e2e/recordings-shares.spec.ts`, `tests/e2e/recordings.spec.ts`,
