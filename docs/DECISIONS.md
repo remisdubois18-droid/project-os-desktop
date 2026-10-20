@@ -204,6 +204,11 @@ inscrit ses réponses **dans sa seule section** ci-dessous, mot pour mot, avec l
 | Code | Date | Décision |
 |---|---|---|
 
+### Fuites restantes des modules (session `SEC`, branche `claude/chantier-sec-fuites-modules`)
+
+| Code | Date | Décision |
+|---|---|---|
+
 ### Assistants (session `AP`, branche `claude/chantier-ap-assistants`)
 
 | Code | Date | Décision |
