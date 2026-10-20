@@ -1,12 +1,12 @@
 > **Proposition de conception, version 17, révisée le 2026-10-20 selon les décisions du propriétaire du 20 octobre 2026**
 > (Q-RO-SH (a), Q-DES-DOC (b), UC08-PERIMETRE, `docs/DECISIONS.md` l. 183-185 ; réponses de la session UC08 : UC08-RJ-TOUS,
-> UC08-TEST-ASSIST, UC08-TRANSCRIRE, UC08-MOI-PARTIEL, l. 206-209) **et la relecture d'architecte de la v16** (approuvée, huit défauts
-> mineurs, §8). Statut : **à relire (tour 1 de la v17)**. Branche `claude/chantier-uc08-visibilite`, tête `33866b7c` (coordination
+> UC08-TEST-ASSIST, UC08-TRANSCRIRE, UC08-MOI-PARTIEL, UC08-RELIRE-DOC, l. 206-210) **et la relecture d'architecte de la v16** (approuvée, huit défauts
+> mineurs, §8). Statut : **à relire (tour 1 de la v17)**. Branche `claude/chantier-uc08-visibilite`, tête `3672ea36` (coordination
 > `84004abf` et les réponses du 2026-10-20 dans `DECISIONS.md`) ; tête de la coordination : `5500afbd`. Intégrées : **T0** (`0489843f`),
 > **T1e** (`53108180`), **T8** (`989041f2`). En construction ou en finitions par la coordination : **E2, ACC-1a, T8-b, RO-1**. D'autres
 > domaines, qui retiennent des tranches de cette fiche : **`sd-T3a`, `ap-T0`** (et `sd-T2c`, pour FIP-a). Tranches préparées pour la suite
-> des intégrations (§3) : T8-c, RO-1b, RJ, E2-b, FRR, ACC-1b, FIP-a, RO-2. Question nouvelle au propriétaire : 1 (UC08-RELIRE-DOC, §4.4 ;
-> elle ne retient aucune tranche). Les chemins sous `/tmp` et `/dev/shm` désignent des sondes ou des arbres de session, non conservés dans
+> des intégrations (§3) : T8-c, RO-1b, RJ, E2-b, FRR, ACC-1b, FIP-a, RO-2. Questions au propriétaire : aucune (UC08-RELIRE-DOC,
+> posée par la v17, tranchée (a) le 2026-10-20). Les chemins sous `/tmp` et `/dev/shm` désignent des sondes ou des arbres de session, non conservés dans
 > le dépôt.
 
 # Fiche de conception `uc08-visibilite`, version 17 : UC-08, ce que les vues respectent des droits
@@ -18,7 +18,8 @@ dépôt n'a pu être lancé (pas de `node_modules` dans ce conteneur). Chaque fi
 
 **Base de cette révision.**
 
-- **Tête : `33866b7c`.** `git diff --stat 12395101 33866b7c -- src tests` est vide [V] : toute référence de `src/` ou de `tests/` vérifiée à
+- **Tête : `3672ea36`** (= `33866b7c` + la réponse UC08-RELIRE-DOC, une ligne de `docs/DECISIONS.md`, l. 210 [V : `git diff --stat`]).
+  `git diff --stat 12395101 33866b7c -- src tests` est vide [V] : toute référence de `src/` ou de `tests/` vérifiée à
   `12395101` par la v16 et par sa relecture vaut à la tête ; les références nouvelles de la v17 sont relues à `33866b7c`.
 - **Coordination** (`origin/claude/cool-curie-c6snmd`) : `5500afbd` = `84004abf` + « README des chantiers : sessions UC08, AP et SEC
   créées » (`docs/chantiers/README.md`, `docs/chantiers/SEC-fuites-modules.md`) [V : `git show --stat 5500afbd`].
@@ -44,11 +45,12 @@ cette conception ; **[O]** point ouvert.
    - réponses de la session : **UC08-RJ-TOUS** (le rejet d'une proposition de réunion est permis à toute personne qui peut modifier la
      réunion : I-n), **UC08-TEST-ASSIST** (`providers.test` reste permis selon les rôles dans l'espace : I-j), **UC08-TRANSCRIRE**
      (transcrire fait partie de « tenir » sa réunion : I-l), **UC08-MOI-PARTIEL** (Carla, lecture sous règle « @moi », est en lecture
-     seule : I-i).
+     seule : I-i), **UC08-RELIRE-DOC** (« Enregistrer comme nouvelle version » d'un document lié modifié dans Word est un dépôt de
+     version : I-f).
 2. **Ce que la v17 change** :
    - **deux listes fermées nouvelles** [D pour leur source ; P pour la liste] : `MEETING_SHARES` (`recordingShares.publish`, `requestGrant`,
      `preview`, `stop`, `purge`) et `DESIGNATED_DOCUMENT_WRITES` (`items.update`, `items.transition`, `documents.importVersion`,
-     `documents.generate` d'un document existant). RO-1 étant à la coordination, elles forment la **tranche RO-1b** (même fichier,
+     `documents.generate` d'un document existant, `documents.syncExternal` d'un document). RO-1 étant à la coordination, elles forment la **tranche RO-1b** (même fichier,
      `partial-write.ts`, après RO-1) ; RO-2 les branche ; ACC-2 (`read_write`) reprend la même liste pour les documents liés ;
    - **catalogue inchangé** : `recordingShares.publish` et `requestGrant` gardent la cible `project()` (`catalog.ts` l. 442-443) ; Rémi
      (portée type « réunion ») reste refusé par la décision ordinaire (`decision.ts` l. 58-59), ce que Q-RO-SH (a) dit expressément (mineur 2) ;
@@ -61,8 +63,8 @@ cette conception ; **[O]** point ouvert.
    - **tranches préparées** pour la suite des intégrations (§3), chacune avec fichiers, condition de lancement, essais capables d'échouer et
      mutation, modèle et effort ; **T8-c** ajoutée (guides des décisions du 20 octobre) ; **ordre imposé** au §3.2 ; section **« Livraisons à
      intégrer »** (§9, vide) ;
-   - **question nouvelle et réelle** : **UC08-RELIRE-DOC** (§4.4) — « Enregistrer comme nouvelle version » d'un document lié modifié dans
-     Word compte-t-il comme un dépôt de version ? Une ligne de `DESIGNATED_DOCUMENT_WRITES` en dépend ; aucune tranche n'attend.
+   - **question posée par la v17 et tranchée** : **UC08-RELIRE-DOC** (§4.4) — (a) « Oui, c'est un dépôt » : `documents.syncExternal` d'un
+     document lié entre dans `DESIGNATED_DOCUMENT_WRITES` (RO-1b) et la liste d'ACC-2 ; **plus aucune question ouverte**.
 3. **Tranches** (§3.3) :
    - **intégrées** : T0, T1e, T8 ; **à la coordination** : E2, ACC-1a, T8-b, RO-1 ;
    - **préparées, prêtes dès l'intégration de** : **T8-c** (T8-b) ; **RO-1b** (RO-1) ; **RJ** (`ap-T0`, T8-c) ; **E2-b** (E2, `ap-T0`) ;
@@ -168,7 +170,7 @@ cette conception ; **[O]** point ouvert.
   les rôles ne visent que le type « réunion » est déjà refusé aujourd'hui par la décision ordinaire (`recordingShares.publish` et
   `requestGrant` visent le projet, `catalog.ts` l. 442-443) ; la question ne vaut que pour un compte dont les rôles couvrent le projet. » ;
   option Q-DES-DOC (b) (l. 930) : « Champs, état et nouvelle version (dépôt ou régénération), sans archivage ni suppression. »
-- **[D] Réponses de la session UC08, 2026-10-20** (`docs/DECISIONS.md` l. 202-209, section « Visibilité selon les droits (session `UC08`…) ») :
+- **[D] Réponses de la session UC08, 2026-10-20** (`docs/DECISIONS.md` l. 202-210, section « Visibilité selon les droits (session `UC08`…) ») :
 
   | Code | Réponse (mot pour mot, question abrégée) |
   |---|---|
@@ -176,6 +178,7 @@ cette conception ; **[O]** point ouvert.
   | UC08-TEST-ASSIST (I-j) | « Oui, il reste permis (Recommandé) » : « le test ne touche aucun projet ; la lecture seule du projet ne s'applique pas ; Rémi le garde si ses rôles dans l'espace le permettent. » |
   | UC08-TRANSCRIRE (I-l) | « Oui, il transcrit (Recommandé) » : « transcrire fait partie de « tenir » sa réunion (Q-RO) ; selon ses rôles ; le service de transcription reste celui de l'espace. » |
   | UC08-MOI-PARTIEL (I-i) | « Oui, lecture seule (Recommandé) » : « Carla est en lecture seule, sauf les exceptions déjà décidées (actions où elle est désignée, ses réunions). » |
+  | UC08-RELIRE-DOC (I-f) | « Oui, c'est un dépôt (Recommandé) » : « le bouton enregistre une nouvelle version ; les précédentes restent ; même résultat qu'un dépôt de version. » (Question : Zoé, action « Rédiger le cahier des charges » liée au document « CDC », bouton « Enregistrer comme nouvelle version » après une modification dans Word.) |
 
 ### 1.2 Ce que les textes disent, et les traductions
 
@@ -192,7 +195,7 @@ cette conception ; **[O]** point ouvert.
   - **le partage des enregistrements de sa réunion**, si ses rôles permettent de partager les enregistrements du projet (Q-RO-SH (a)) ;
   - **ses actions désignées** : champs et état selon ses rôles, ni suppression ni création (Q-DES-W (b)) ;
   - **les documents liés à ses actions désignées**, s'il a le droit de modifier l'action : champs, état, nouvelle version déposée ou
-    régénérée ; ni archivage ni suppression (Q-DES-DOC (b)).
+    régénérée, « Enregistrer comme nouvelle version » compris (UC08-RELIRE-DOC) ; ni archivage ni suppression (Q-DES-DOC (b)).
   *Ce n'est pas encore le comportement du code* : le noyau accepte les écritures d'un compte partiel selon ses rôles [V à `dfacd919` :
   W2, RO1, RO2 ; `check()` inchangé, `access/service.ts` l. 720-816]. Tranches RO-1, RO-1b, RO-2.
 - **Le rejet d'une proposition de réunion est permis à toute personne qui peut modifier la réunion** (UC08-RJ-TOUS) ; aujourd'hui, un
@@ -228,7 +231,7 @@ cette conception ; **[O]** point ouvert.
 - **I-d. Administrateur et créateur** [C, C-12] : le créateur choisit le mode à la création ; l'administrateur fixe le défaut de l'équipe et
   peut le changer sur toute réunion ; le dernier choix vaut, journalisé.
 - **I-e. L'invité** garde « un intitulé neutre » pour les points repris (Q-3) ; alignement sur le lecteur : [O], sans tranche.
-- **I-f. Documents liés à une action désignée** [D Q-DES-DOC (b) ; P pour les méthodes] :
+- **I-f. Documents liés à une action désignée** [D Q-DES-DOC (b), UC08-RELIRE-DOC ; P pour les méthodes] :
   - « modifie les champs et l'état du document » = `items.update`, `items.transition` **du document** ;
   - « en dépose […] une nouvelle version » = `documents.importVersion` (`catalog.ts` l. 299, cible `item('documentId')`) ; « régénère » =
     `documents.generate` **avec `documentId`** (l. 297, `firstOf[item('documentId'), project()]` : avec `documentId`, la cible est le
@@ -236,9 +239,9 @@ cette conception ; **[O]** point ouvert.
   - « sans l'archiver ni le supprimer » : `documents.setArchived` (l. 314), `items.delete` et `items.restore` du document refusés ; aussi
     `documents.applyDivergence` (l. 316 ; il écrit la fiche du projet, I-2 de `DECISIONS.md`), `documents.importFile` (l. 298, création),
     `links.*` ;
-  - **« Enregistrer comme nouvelle version »** (`documents.syncExternal({ documentId })`, l. 300) : **question UC08-RELIRE-DOC** (§4.4) ;
-    tant qu'elle est ouverte, absent de la liste (refusé) ; le relevé de tout le projet (`syncExternal({ projectId })`) vise le projet :
-    refusé dans tous les cas ;
+  - **« Enregistrer comme nouvelle version »** (`documents.syncExternal({ documentId })`, l. 300, cible le document) : un dépôt
+    [D UC08-RELIRE-DOC] ; dans la liste ; le relevé de tout le projet (`syncExternal({ projectId })`) vise le projet, sans `objectId` :
+    refusé dans tous les cas (aucun document lié n'est la cible) ;
   - « une personne qui a le droit de modifier cette action » : compte désigné sur l'action enregistrée (I-k) **et** dont la décision
     ordinaire `items.update` sur l'action est accordée (ou, après ACC-2, la permission dérivée `read_write`) ; la décision ordinaire sur le
     document décide ensuite (« selon ses rôles ») ;
@@ -298,7 +301,7 @@ cette conception ; **[O]** point ouvert.
   `proposals.create`, `reject` d'un élément de type réunion. Une autre méthode dont la cible serait par hasard une réunion est refusée.
 
 **Points laissés ouverts** [O] : E1 (C-11) ; invité sur un poste partagé (M7, lien direct) ; écrans de la réunion dans la vue partielle ;
-alignement de l'invité (I-e) ; publication de brouillons extraits par un autre compte du même poste (E3, §1.10) ; **UC08-RELIRE-DOC** (§4.4).
+alignement de l'invité (I-e) ; publication de brouillons extraits par un autre compte du même poste (E3, §1.10).
 
 ### 1.3 Exigences et état
 
@@ -371,7 +374,7 @@ RO1, RO2] ; code inchangé depuis, sauf l'historique (FHL).
 | **`items.delete`, `items.restore` d'une action désignée ; `items.create`** | non | acceptés selon les rôles | — | **refusées** [D Q-DES-W (b)] |
 | **document lié à une action désignée** : `items.update`, `items.transition` du document, `documents.importVersion` (l. 299), `documents.generate` avec `documentId` (l. 297) | non | selon les rôles | — | **gardées selon ses rôles, s'il a le droit de modifier l'action** [D Q-DES-DOC (b)] (`DESIGNATED_DOCUMENT_WRITES`, RO-1b) |
 | document lié : `documents.setArchived` (l. 314), `items.delete`, `items.restore`, `documents.applyDivergence` (l. 316) ; `documents.generate` sans `documentId`, `documents.importFile` (l. 298) | non | selon les rôles | — | **refusées** [D Q-DES-DOC (b) : « sans l'archiver ni le supprimer » ; création : D-UC08-2] |
-| document lié : `documents.syncExternal({ documentId })` (l. 300, « Enregistrer comme nouvelle version ») | non | selon les rôles | — | **selon UC08-RELIRE-DOC** (§4.4) ; refusée tant que la liste ne la porte pas |
+| document lié : `documents.syncExternal({ documentId })` (l. 300, « Enregistrer comme nouvelle version ») | non | selon les rôles | — | **gardée selon ses rôles, s'il a le droit de modifier l'action** [D UC08-RELIRE-DOC] (`DESIGNATED_DOCUMENT_WRITES`) ; `syncExternal({ projectId })` refusée |
 
 **Règle de fermeture (G1)** [P] : l'essai partagé classe toute règle dont la cible se résout à la réunion, plus `proposals.create`,
 `proposals.accept`, `proposals.reject`, `providers.run`, `providers.preview`, `recordingShares.*`, `links.create`, `links.delete`. **Pour la
@@ -470,14 +473,15 @@ l. 23-29.
   (v16), la correction du mineur 1 (§3, note à T8-b), T8-c et la clause de RJ (§3), puis rejoue les expressions de
   `guide-limites-uc08.test.ts` (l. 22-76, 82, avec les attentes changées par chaque tranche). Résultats : tête, attentes de la tête : 61
   vérifications vraies sur 61 ; **tête, attentes de T8-b corrigée : 20 fausses** ; **T8-b v16 sans la correction : 8 fausses, dont le cas
-  négatif** (l'ancienne convention est attrapée) ; T8-b corrigée : 77 sur 77 ; T8-b corrigée, attentes de T8-c : 19 fausses ; T8-c : 91 sur
-  91 ; T8-c, attentes de RJ : 4 fausses ; RJ : 93 sur 93. Cellule UC-08 d'`etats.md` : 2 531 signes à la tête, 4 668 après RJ. **Non
+  négatif** (l'ancienne convention est attrapée) ; T8-b corrigée : 77 sur 77 ; T8-b corrigée, attentes de T8-c : 21 fausses ; T8-c : 93 sur
+  93 ; T8-c, attentes de RJ : 4 fausses ; RJ : 95 sur 95 (rejouée à `3672ea36`, UC08-RELIRE-DOC comprise). Cellule UC-08 d’`etats.md` : 2 531 signes à la tête, 4 799 après RJ. **Non
   exécuté** : vitest, `ux-aide-etats` (qui affiche `etats.md` dans l'application).
 - **`sonde-catalogue`** (`sonde-catalogue.mjs`, sortie `sonde-catalogue.out`) : lecture statique de `CAPABILITY_PRECISIONS` (`catalog.ts`),
   sans exécuter le module. 86 écritures ou administrations précisées, non « toujours », de cible autre que l'espace, plus deux entrées
   écrites par étalement que l'analyseur ne lit pas et relevées à la main (`access.assign`, `access.unassign`, l. 629-630) : **88**, comme
-  `t2-RO1` en v16 [V]. Classement : v16 (RO-1) 38 « partielles », 50 « refusées » ; **avec RO-1b : 45 « partielles », 43 « refusées »** (les cinq
-  de `MEETING_SHARES`, `documents.importVersion` et `documents.generate` passent « partielles ») [V]. Toutes les méthodes des listes existent
+  `t2-RO1` en v16 [V]. Classement : v16 (RO-1) 38 « partielles », 50 « refusées » ; **avec RO-1b : 46 « partielles », 42 « refusées »** (les cinq
+  de `MEETING_SHARES`, `documents.importVersion`, `documents.generate` et `documents.syncExternal` passent « partielles ») [V : sonde
+  rejouée à `3672ea36` après UC08-RELIRE-DOC]. Toutes les méthodes des listes existent
   au catalogue ; `ACCEPTANCES` n'a aucun élément commun avec les autres listes ; écritures `recordingShares.*` hors espace : exactement
   `requestGrant`, `publish`, `stop`, `purge`, `publishProposals`, `preview` ; aucune écriture `meetings.*` ou `recordings.*` hors espace non
   classée [V].
@@ -506,7 +510,7 @@ les deux branches locales) ; `git log`, `git cherry` et `git rev-list` contre `o
 
 | Branche | Tête | Non intégré | Fichiers touchés | Recoupement avec cette fiche |
 |---|---|---|---|---|
-| `claude/chantier-uc08-visibilite` | `33866b7c` | 1 commit | `docs/DECISIONS.md` (section UC08, l. 202-209) | source des réponses du 20 octobre (§1.1) ; cette fiche s'y ajoute |
+| `claude/chantier-uc08-visibilite` | `780de184` | 3 commits | `docs/DECISIONS.md` (section UC08, l. 202-210 : `33866b7c`, `3672ea36`) ; cette fiche (v17 avant UC08-RELIRE-DOC, `780de184`, commit de la coordination) | source des réponses du 20 octobre (§1.1) ; cette fiche s'y ajoute |
 | `claude/chantier-ap-assistants` | `2ed0bf2c` | 1 commit | `assistants-projet-admin.md` (v9, brouillon en relecture) | aucun fichier ; contenu : **AC-18** (E2-b modifie `providers/service.ts` et `AssistantsTab.tsx`, zone AP, demande O-13) ; **T0p** « une tranche à la fois avec `uc08-E2-b` ; si les deux sont prêtes le même jour, E2-b d'abord » ; **I-AP-1** (assistant Administration, cible d'espace, hors prédicat de RO-2) ; O-14 (chemin d'`access-precisions-m.test.ts`) |
 | `claude/chantier-cf-connecteurs` | `1521ac6d` | 1 commit | `connecteurs-familles.md` (v13) | aucun ; tranches prêtes CF1a et CF-V : `src/core/connectors/**`, `src/backend/modules/connectors/**`, écrans et essais des connecteurs, `tests/helpers/simulated/**` — disjoints |
 | `claude/chantier-sec-fuites-modules` | `5d7e7e67` | 1 commit | `docs/chantiers/SEC-fuites-modules.md` | aucun ; zone `extensions`, `portfolio`, `imports` ; **exclut** `access/service.ts`, `documents/**`, `core/**`, `recordings/**`, `meetings/**` (registre l. 91) |
@@ -655,7 +659,7 @@ de `meetings.get` un oracle de titres (§1.9, rev12).
 | `src/core/contracts/api/core.ts`, `entities.ts` | Coordination | T1a | additif : `projects.partialView`, `ProjectVisibility`, `ProjectPartialView` |
 | `contracts/api/core.ts` (**comportement** de `links.create`, `links.delete`, `proposals.create`) | Coordination | **E2** (coordination) | aucun schéma ; journal `CONTRACTS.md` §8 à l'intégration |
 | **comportement des écritures d'un compte de portée `partial`** | Coordination | **RO-2** | aucun schéma ; refus `FORBIDDEN` nouveaux, listés ; journal et ligne d'`ACCESS_NOTICES` à l'intégration |
-| `src/core/access/partial-write.ts` (nouveau) et son essai | COORD | **RO-1** (coordination) → **RO-1b** (`MEETING_SHARES`, `DESIGNATED_DOCUMENT_WRITES`) → ACC-1b (`meetings.setDesignatedAccess`) → RO-2 (une ligne seulement si UC08-RELIRE-DOC (a) arrive après RO-1b) → ACC-3 (`DESIGNATED_REQUESTS`) | fonctions pures et listes fermées ; non exportées par `src/core/access/index.ts` |
+| `src/core/access/partial-write.ts` (nouveau) et son essai | COORD | **RO-1** (coordination) → **RO-1b** (`MEETING_SHARES`, `DESIGNATED_DOCUMENT_WRITES`) → ACC-1b (`meetings.setDesignatedAccess`) → RO-2 → ACC-3 (`DESIGNATED_REQUESTS`) | fonctions pures et listes fermées ; non exportées par `src/core/access/index.ts` |
 | `src/backend/modules/types.ts` (contrat des modules) | COORD | FIP-a (`managedDocuments`, `guestRelation`), **RO-2 (`meetingOfCall`)**, T1g-n (`meetingsOfGuest`), ACC-2 (`designatedAccessModeFor`) | crochets facultatifs additifs ; journal « Module backend » à chaque intégration |
 | `src/backend/modules/recordings/{service,index}.ts` | M repris par COORD ; **zone AUDIO au registre** (l. 261, 307) | **RO-2** (`meetingOfRecordingsCall`, port) | fonction nouvelle et une ligne ; `resolveRecordingSharesAccessTarget` **inchangée** |
 | `src/core/contracts/api/meetings.ts` | COORD [H] | ACC-1b, T1g-n | `setDesignatedAccess`, `setDesignatedAccessDefault`, `designatedAccessMode` ; `listGuestViews`, `guestView` |
@@ -750,8 +754,8 @@ changent l'état de ce qu'elles rendent disponible, sans second texte (C-8).
   désignée avant l'appel : refusée (I-k).
 - **Documents liés à une action désignée** [D Q-DES-DOC (b)] : s'il peut modifier l'action, champs, état, nouvelle version déposée
   (`importVersion`) ou régénérée (`generate` du document) ; ni archivage ni suppression ; les versions précédentes restent ; pas de nouveau
-  document ni de report d'écart dans la fiche du projet. « Enregistrer comme nouvelle version » après une modification dans Word : selon
-  UC08-RELIRE-DOC. **Le relevé automatique des fichiers modifiés au retour dans l'application** vise tout le projet : refusé au compte
+  document ni de report d'écart dans la fiche du projet. « Enregistrer comme nouvelle version » après une modification dans Word est un
+  dépôt [D UC08-RELIRE-DOC]. **Le relevé automatique des fichiers modifiés au retour dans l'application** vise tout le projet : refusé au compte
   partiel (T1b ne le lance pas en vue partielle).
 - **Copie d'une personne désignée** [D Q-COPY (a), Q-ACC-W (a)] : l'action ouverte et ses documents liés sont copiés, même cachés par sa règle,
   en lecture seule ; pour modifier, la personne utilise un poste qui détient le projet.
@@ -840,12 +844,11 @@ d'accès = Opus 5.5, high ; guide décrivant des droits = Opus 5.5, high (au lie
 #### T8-c : les guides écrivent les décisions du 20 octobre — prête dès l'intégration de T8-b
 
 - **UC.** UC-08 (limites décidées) ; [D] Q-RO-SH (a), Q-DES-DOC (b), UC08-RJ-TOUS, UC08-TEST-ASSIST, UC08-TRANSCRIRE, UC08-MOI-PARTIEL.
-- **Lancement** : T8-b intégrée sur `origin/claude/cool-curie-c6snmd` (mêmes trois fichiers). Aucune question (UC08-RELIRE-DOC n'y figure
-  pas : le guide ne décrit que le décidé).
+- **Lancement** : T8-b intégrée sur `origin/claude/cool-curie-c6snmd` (mêmes trois fichiers). Aucune question.
 - **Fichiers** : `docs/guide/etats.md` (l. 16), `docs/guide/03-methodes-studio.md` (l. 9 et en-tête l. 5), `tests/unit/guide-limites-uc08.test.ts`.
 - **Contenu** [P, mots exacts, essayés en sonde] — dans la cellule UC-08 des deux guides, telle que T8-b corrigée l'aura laissée :
   - « Q-RO-IA, Q-DES-W, `DECISIONS.md`, 2026-10-19) » devient « Q-RO-IA, Q-DES-W, `DECISIONS.md`, 2026-10-19 ; puis le 2026-10-20 par Q-RO-SH,
-    Q-DES-DOC, UC08-RJ-TOUS, UC08-TEST-ASSIST, UC08-TRANSCRIRE, UC08-MOI-PARTIEL, `DECISIONS.md`, 2026-10-20) » ;
+    Q-DES-DOC, UC08-RJ-TOUS, UC08-TEST-ASSIST, UC08-TRANSCRIRE, UC08-MOI-PARTIEL, UC08-RELIRE-DOC, `DECISIONS.md`, 2026-10-20) » ;
   - après « sauf sur les actions où il est désigné (D-UC08-2, Q-PART) », ajouter « ; un compte qui lit sous une règle « @moi » y est compté
     (UC08-MOI-PARTIEL) » ;
   - « rejet d’une proposition de sa réunion par un rédacteur dont l’écriture ne couvre que les réunions : conçu, non disponible » devient
@@ -858,23 +861,24 @@ d'accès = Opus 5.5, high ; guide décrivant des droits = Opus 5.5, high (au lie
     assistant réglé pour l’espace ne touche aucun projet : il reste permis selon ses rôles dans l’espace (UC08-TEST-ASSIST) » ;
   - après « refus de la supprimer et de créer un élément : conçu, non disponible », ajouter « ; sur un document lié à cette action, s’il a le
     droit de modifier l’action, il en modifie les champs et l’état et en dépose ou régénère une nouvelle version selon ses rôles, ce qui reste
-    permis, les versions précédentes restant (Q-DES-DOC) ; refus de l’archiver et de le supprimer : conçu, non disponible » ;
+    permis, les versions précédentes restant (Q-DES-DOC) ; « Enregistrer comme nouvelle version » après une modification dans Word compte
+    comme un dépôt (UC08-RELIRE-DOC) ; refus de l’archiver et de le supprimer : conçu, non disponible » ;
   - dans la parenthèse de l'accès des personnes désignées, après « sans la supprimer ni créer d’élément, Q-DES-W », ajouter « ; sur un
     document lié à l’action, elle en modifie les champs et l’état et en dépose ou régénère une nouvelle version, sans l’archiver ni le
     supprimer, Q-DES-DOC » ;
   - en-tête de colonne du guide Studio : « des 2026-10-18 et 2026-10-19 » devient « des 2026-10-18, 2026-10-19 et 2026-10-20 ».
 - **Essais** : l'attente « précisées le 2026-10-19 par … » de T8-b s'étend à « … ; puis le 2026-10-20 par Q-RO-SH, Q-DES-DOC, UC08-RJ-TOUS,
-  UC08-TEST-ASSIST, UC08-TRANSCRIRE, UC08-MOI-PARTIEL, `DECISIONS\.md`, 2026-10-20 » ; l. 82 : « des 2026-10-18, 2026-10-19 et 2026-10-20 » ;
+  UC08-TEST-ASSIST, UC08-TRANSCRIRE, UC08-MOI-PARTIEL, UC08-RELIRE-DOC, `DECISIONS\.md`, 2026-10-20 » ; l. 82 : « des 2026-10-18, 2026-10-19 et 2026-10-20 » ;
   l'attente du rejet de T8-b est remplacée par `/par toute personne qui peut modifier cette réunion, même si son écriture ne couvre que les
   réunions \(UC08-RJ-TOUS\) : conçu, non disponible/` ; cas nouveaux : `/un compte qui lit sous une règle « @moi » y est compté
   \(UC08-MOI-PARTIEL\)/`, `/transcrit l’enregistrement de sa réunion par le service de transcription de l’espace, selon ses rôles, ce qui reste
   permis \(UC08-TRANSCRIRE\)/`, `/arrête le partage et en supprime les copies selon ses rôles et l’autorisation du responsable de l’espace, ce
   qui reste permis \(Q-RO-SH\)/`, `/il reste permis selon ses rôles dans l’espace \(UC08-TEST-ASSIST\)/`, `/en dépose ou régénère une nouvelle
-  version selon ses rôles, ce qui reste permis, les versions précédentes restant \(Q-DES-DOC\)/`, `/refus de l’archiver et de le supprimer :
-  conçu, non disponible/`, `/sans l’archiver ni le supprimer, Q-DES-DOC/` ; **cas négatif étendu** :
+  version selon ses rôles, ce qui reste permis, les versions précédentes restant \(Q-DES-DOC\)/`, `/« Enregistrer comme nouvelle version » après une modification dans Word compte comme un dépôt \(UC08-RELIRE-DOC\)/`,
+  `/refus de l’archiver et de le supprimer : conçu, non disponible/`, `/sans l’archiver ni le supprimer, Q-DES-DOC/` ; **cas négatif étendu** :
   `/(garde les écritures de sa réunion|publier ces propositions|en change l’état selon ses rôles|transcrit l’enregistrement|partage la
   transcription|test de connexion|régénère une nouvelle version selon ses rôles)[^;]*: conçu, non disponible/`.
-- **Capables d'échouer** [V : `sonde-guides`] : sur la cellule de T8-b corrigée, 19 vérifications fausses ; avec le texte, 91 sur 91.
+- **Capables d'échouer** [V : `sonde-guides`] : sur la cellule de T8-b corrigée, 21 vérifications fausses ; avec le texte, 93 sur 93.
   Mutations : retirer une mention fait échouer sa case ; écrire « : conçu, non disponible » dans le segment d'une écriture qui reste permise
   fait échouer le cas négatif.
 - **Modèle et effort** : Opus 5.5, high (guide qui décrit des droits) ; relecture Opus 5.5, xhigh. **Moment A** : C-3 (COORD (S)).
@@ -883,14 +887,13 @@ d'accès = Opus 5.5, high ; guide décrivant des droits = Opus 5.5, high (au lie
 #### RO-1b : listes fermées du partage et des documents liés — prête dès l'intégration de RO-1
 
 - **UC.** UC-08 (M2), UC-36 ; [D] Q-RO-SH (a), Q-DES-DOC (b). Tranche suivante de RO-1, qui est à la coordination ; même fichier.
-- **Lancement** : RO-1 intégrée (`partial-write.ts` et son essai existent sur la coordination). Aucune question : UC08-RELIRE-DOC ne change
-  qu'une ligne ; sans réponse, `documents.syncExternal` reste hors de la liste (refus, sens strict).
+- **Lancement** : RO-1 intégrée (`partial-write.ts` et son essai existent sur la coordination). Aucune question (UC08-RELIRE-DOC tranchée).
 - **Fichiers** : `src/core/access/partial-write.ts`, `tests/unit/acces-lecture-seule-regle.test.ts`. Aucun autre ; aucun appelant.
 - **Contenu** [D pour la source ; P pour la liste] :
   - `MEETING_SHARES` = `recordingShares.publish`, `recordingShares.requestGrant`, `recordingShares.preview`, `recordingShares.stop`,
     `recordingShares.purge` (5) ;
-  - `DESIGNATED_DOCUMENT_WRITES` = `items.update`, `items.transition`, `documents.importVersion`, `documents.generate` (4) ;
-    `documents.syncExternal` s'ajoute si UC08-RELIRE-DOC (a) ; exportée pour ACC-2 ;
+  - `DESIGNATED_DOCUMENT_WRITES` = `items.update`, `items.transition`, `documents.importVersion`, `documents.generate`,
+    `documents.syncExternal` (5) [D Q-DES-DOC (b), UC08-RELIRE-DOC] ; exportée pour ACC-2 ;
   - `PartialWriteCall.designatedDocument: boolean` : l'appelant a trouvé que la cible (`objectId` donné) est un document géré lié à une action
     enregistrée où le compte est désigné et qu'il a le droit de modifier (I-f) ; faux sans `objectId` (`documents.generate` sans
     `documentId`, `documents.importFile`) ;
@@ -903,9 +906,9 @@ d'accès = Opus 5.5, high ; guide décrivant des droits = Opus 5.5, high (au lie
   - `partialWritePreview` : classes `designated_document` (« sur les documents liés à vos actions désignées (modifier, changer l’état,
     déposer ou régénérer une version) ») et `share` (« pour le partage des enregistrements de votre réunion »), sur les mêmes listes [P : textes].
 - **Essais** (unitaire ; rouges sur la coordination après RO-1 : listes absentes) :
-  - **document lié** : avec `designatedDocument` vrai, `items.update`, `items.transition`, `documents.importVersion`, `documents.generate` →
-    passent (`designated_document`) ; `documents.setArchived`, `items.delete`, `items.restore`, `documents.applyDivergence`,
-    `documents.importFile`, `links.create`, `documents.syncExternal` (tant que UC08-RELIRE-DOC n'est pas (a)) → refus `designated_document` ;
+  - **document lié** : avec `designatedDocument` vrai, `items.update`, `items.transition`, `documents.importVersion`, `documents.generate`,
+    `documents.syncExternal` → passent (`designated_document`) ; `documents.setArchived`, `items.delete`, `items.restore`, `documents.applyDivergence`,
+    `documents.importFile`, `links.create` → refus `designated_document` ;
     avec `designatedDocument` faux, `documents.importVersion` → refus `read_only` ;
   - **partage** : chaque méthode de `MEETING_SHARES` avec `callMeeting` `writable` ou `unverifiable` → passe (`share`) ; `not_writable` ou
     `null` → refus `read_only` ; `links.create` et `recordingShares.publishProposals` avec `callMeeting` `writable` : inchangés (refus ;
@@ -916,10 +919,11 @@ d'accès = Opus 5.5, high ; guide décrivant des droits = Opus 5.5, high (au lie
   - **cohérence** : l'énoncé unique de RO-1, avec `designatedDocument` (faux, vrai) ajouté aux combinaisons ; **classement fermé** étendu :
     toute écriture `recordingShares.*` de cible autre que l'espace est dans `CALL_MEETING_METHODS`, `MEETING_SHARES` ou
     `MEETING_NAMESPACE_REFUSED` ;
-  - **comptes attendus** [V : `sonde-catalogue`] : sur 88 capacités, 45 « partielles », 43 « refusées » (RO-1 : 38 et 50).
+  - **comptes attendus** [V : `sonde-catalogue`, rejouée à `3672ea36`] : sur 88 capacités, 46 « partielles », 42 « refusées » (RO-1 : 38 et 50).
 - **Mutations qui font échouer** : règle 6b sans `MEETING_SHARES` (`callMeeting` ouvre toute méthode) → cas `links.create` et cohérence ;
-  `documents.setArchived` dans la liste → exclusion explicite et cas ; règle 3b sans liste → cas `items.delete` d'un document lié ; aperçu sans
-  la classe `share` → cohérence (cinq capacités) ; `recordingShares.*` nouvelle non classée → classement fermé.
+  `documents.setArchived` dans la liste → exclusion explicite et cas ; règle 3b sans liste → cas `items.delete` d'un document lié ;
+  `documents.syncExternal` retirée de la liste → son cas « passe » (UC08-RELIRE-DOC) ; aperçu sans la classe `share` → cohérence (cinq
+  capacités) ; `recordingShares.*` nouvelle non classée → classement fermé.
 - **Modèle et effort** : construction Opus 5.5, xhigh ; relecture Opus 5.5, xhigh. **Moment A** : C-3 (`src/core/access/**`, zone IDENTITE
   au registre, comme RO-1). **Estimation** : 1,5 à 2,5 h.
 
@@ -937,7 +941,7 @@ d'accès = Opus 5.5, high ; guide décrivant des droits = Opus 5.5, high (au lie
 - **Fichiers** : `src/core/access/catalog.ts` (une ligne) ; `tests/integration/acces-rejet-reunion.test.ts` (nouveau) ; guides
   (`docs/guide/etats.md`, `docs/guide/03-methodes-studio.md`, `tests/unit/guide-limites-uc08.test.ts`) : « (UC08-RJ-TOUS) : conçu, non
   disponible » devient « (UC08-RJ-TOUS) : intégré, non vérifié de bout en bout » ; l'attente de T8-c change d'autant et un cas négatif
-  `/\(UC08-RJ-TOUS\) : conçu, non disponible/` s'ajoute [V : `sonde-guides`, 4 fausses avant, 93 sur 93 après].
+  `/\(UC08-RJ-TOUS\) : conçu, non disponible/` s'ajoute [V : `sonde-guides`, 4 fausses avant, 95 sur 95 après].
 - **Essais** (mode équipe ; comptes de `t2-RJ`, plus **MaxE**, le Max de la question UC08-RJ-TOUS : lit tout le projet, n'écrit que le type
   réunion) :
   - **rouges à la tête** : Rémi (partiel, type réunion), Obj1 (partiel, objet Copil) [V : `t2-RJ`] et MaxE [V : code, non sondé] rejettent une
@@ -1022,8 +1026,7 @@ d'accès = Opus 5.5, high ; guide décrivant des droits = Opus 5.5, high (au lie
 - **UC.** UC-08 (M2), UC-36 ; [D] D-UC08-2, Q-PART (a), Q-RO (b), Q-RO-IA (a), Q-RO-SH (a), Q-DES-W (b), Q-DES-DOC (b), UC08-MOI-PARTIEL,
   UC08-TRANSCRIRE, UC08-TEST-ASSIST.
 - **Lancement** : FIP-a (série d'`access/service.ts` et de `types.ts` ; port `managedDocuments`), RJ (gardes de rejet), RO-1b (listes), ACC-1a
-  (`designatedOn`), E2 (garde de la décision à blanc de Rémi) et T8-c (guides) intégrées. Aucune question : UC08-RELIRE-DOC (a) arrivée après
-  RO-1b ajoute une ligne à `DESIGNATED_DOCUMENT_WRITES` dans RO-2. Moment A : C-3 pour `access/**` (zone IDENTITE au registre),
+  (`designatedOn`), E2 (garde de la décision à blanc de Rémi) et T8-c (guides) intégrées. Aucune question. Moment A : C-3 pour `access/**` (zone IDENTITE au registre),
   `recordings/{service,index}.ts` (zone AUDIO, l. 261, 307) et `types.ts` (COORD) ; transmettre à `assistants-projet-admin` l'effet sur
   `providers.ask`, `askPropose`, `assistantProposals.publish` (AC-15).
 - **Prédicat** [D Q-PART (a), UC08-MOI-PARTIEL, UC08-TEST-ASSIST] : compte (de l'appel, ou de l'opération de service) dont
@@ -1077,8 +1080,7 @@ d'accès = Opus 5.5, high ; guide décrivant des droits = Opus 5.5, high (au lie
   `src/backend/modules/recordings/index.ts` (une ligne) ; `tests/integration/acces-lecture-seule-noyau.test.ts` (nouveau) ;
   `tests/integration/acces-canaux-reunion.test.ts` (C7b, C8, C10, C10b, G1) ; guides (trois fichiers) : chaque « refus … : conçu, non
   disponible » de la lecture seule et « lecture seule du lecteur partiel : conçu, non disponible sur le poste qui détient le projet » passent
-  à « intégré, non vérifié de bout en bout » (jusqu'à l'e2e de T2c) ; `partial-write.ts` et son essai **seulement** si UC08-RELIRE-DOC (a)
-  arrive après RO-1b (une ligne, un cas).
+  à « intégré, non vérifié de bout en bout » (jusqu'à l'e2e de T2c) ; `partial-write.ts` n'est pas touché (listes de RO-1b).
 - **Essais** (`acces-lecture-seule-noyau`, mode équipe ; « rouge » : échoue sur la coordination avant RO-2 ; « garde » : verte avant, échoue
   après une modification fautive ; la mutation qui fait échouer est nommée) :
   - **Tia** (partielle, lit et écrit le type « action ») : `items.update` d'une action non désignée, `items.create` d'une action à son nom,
@@ -1097,7 +1099,8 @@ d'accès = Opus 5.5, high ; guide décrivant des droits = Opus 5.5, high (au lie
       `documents.importVersion` refusé (rouge ; mutation : `designatedDocument` vrai pour tout document géré) ; document lié à une action où
       elle n'est pas désignée : refusé (rouge) ; Carla après retrait de son droit de modifier A1 (toujours désignée) : `importVersion` de CDC
       refusé (rouge ; mutation : condition « droit de modifier l'action » omise) ; objet lié qui n'est pas un document géré : `items.update`
-      refusé (garde du port) ; `documents.syncExternal({ documentId: CDC })` : refusé tant que UC08-RELIRE-DOC n'est pas (a), accepté sinon ;
+      refusé (garde du port) ; `documents.syncExternal({ documentId: CDC })` (« Enregistrer comme nouvelle version ») accepté avant et après
+      (garde, UC08-RELIRE-DOC ; mutation : `syncExternal` retirée de la liste) ; `documents.syncExternal({ projectId })` refusé (rouge) ;
   - **Max** (partiel, lit le type réunion ; groupes `meetings` et `recordings` en écriture sur le projet) : `meetings.acceptProposal`
     (MAXA) refusée (rouge [V : RO2, `t2-RJ`]) ; `proposals.accept` d'une création d'un type réunion refusée (rouge [H : déduit de la cible,
     non sondé]) ; `proposals.reject` et `meetings.rejectProposal` (MAXR) acceptés avant et après (gardes ; mutation : rejet hors de
@@ -1155,7 +1158,8 @@ d'accès = Opus 5.5, high ; guide décrivant des droits = Opus 5.5, high (au lie
   (`designatedGranted()`), `access/service.ts` (`readsItem`), `access/partial-read.ts`, `access/index.ts`, `api/access.ts`. **Mode `read_write`** :
   `DESIGNATED_WRITES` sur l'action et **`DESIGNATED_DOCUMENT_WRITES` (importée de `partial-write.ts`) sur ses documents liés** [D Q-DES-W (b),
   Q-DES-DOC (b)] ; ni suppression, ni rétablissement, ni archivage, ni création. Essais : H3 (`read_write` : modification, transition, nouvelle
-  version du document lié accordées ; suppression, archivage, création refusés) ; Zoé (partielle, désignée sur une action que sa règle cache,
+  version du document lié accordées, « Enregistrer comme nouvelle version » compris (UC08-RELIRE-DOC ; mutation : liste d'ACC-2 distincte de
+  celle de RO-1b, sans `syncExternal`) ; suppression, archivage, création refusés) ; Zoé (partielle, désignée sur une action que sa règle cache,
   `read_write`) : modification et dépôt de version accordés (dérivés), archivage refusé. 7 à 11 h.
 - **ACC-5** — copies des personnes désignées (après ACC-2) : `access/service.ts`, `authority.ts` (`partialCopies`) ;
   `acces-copies-designes`. 5 à 7,5 h.
@@ -1190,7 +1194,7 @@ Contrôle P-8 du 2026-10-20 (§1.6). Colonne « Autres » : tranches d'autres do
 | Fichier | Tranches de cette fiche (dans l'ordre) | Autres, ordre retenu |
 |---|---|---|
 | `docs/guide/etats.md`, `docs/guide/03-methodes-studio.md`, `tests/unit/guide-limites-uc08.test.ts` | T8 (intégrée), T8-b (coordination), **T8-c**, **RJ**, RO-2, FIP-b, ACC-4 | `sd-T2c` touche un autre guide (`08-documents-modeles.md`) |
-| `src/core/access/partial-write.ts`, `tests/unit/acces-lecture-seule-regle.test.ts` | RO-1 (coordination), **RO-1b**, ACC-1b, RO-2 (si UC08-RELIRE-DOC tardive), ACC-3 | aucune |
+| `src/core/access/partial-write.ts`, `tests/unit/acces-lecture-seule-regle.test.ts` | RO-1 (coordination), **RO-1b**, ACC-1b, ACC-3 | aucune |
 | `src/core/access/designation.ts`, `tests/unit/acces-designation.test.ts` | ACC-1a (coordination) | — |
 | `src/core/access/catalog.ts` | **RJ**, ACC-1b, T1a, T1g-n, ACC-2, ACC-9, ACC-3, T2a | **`ap-T0` avant RJ** ; `sd-T1c` avant ou après RJ, jamais en même temps ; les deux avant ACC-1b |
 | `tests/integration/acces-rejet-reunion.test.ts` (nouveau) | RJ | — |
@@ -1225,7 +1229,7 @@ Contrôle P-8 du 2026-10-20 (§1.6). Colonne « Autres » : tranches d'autres do
 2. **Sécurité d'abord** [D UC08-PERIMETRE] : à disponibilité égale, FRR, E2-b, FIP-a, RO-1b, RJ, RO-2 passent avant les écrans ; T8-c
    (documentation) part dès qu'elle est prête, ne partageant aucun fichier avec elles.
 3. **Guides** : T8 (intégrée) → T8-b (coordination) → **T8-c** → **RJ** → RO-2 → FIP-b → ACC-4 ; une à la fois.
-4. **`partial-write.ts` et son essai** : RO-1 (coordination) → **RO-1b** → ACC-1b → (RO-2, seulement pour UC08-RELIRE-DOC tardive) → ACC-3 ;
+4. **`partial-write.ts` et son essai** : RO-1 (coordination) → **RO-1b** → ACC-1b → ACC-3 ;
    jamais deux en même temps.
 5. **`catalog.ts`** : `ap-T0` → **RJ** (ou `sd-T1c` → RJ, si `sd-T1c` est lancée la première) → ACC-1b → T1a → T1g-n → ACC-2 → ACC-9 → ACC-3 → T2a.
 6. **`access/service.ts`** : `sd-T3a` → **FRR** → **FIP-a** → **RO-2** → T1a → T1c → T1g-n → ACC-2 → ACC-5 → FIP-b (si T1g-n) → ACC-3 → T2a.
@@ -1266,7 +1270,7 @@ construction ou prise au registre, intégrable seule sans rouvrir un défaut, es
   | FIP-a, RJ, RO-1b, ACC-1a, E2, T8-c | **RO-2** | `access/service.ts`, `types.ts`, `recordings/{service,index}.ts`, essais, guides |
 
 - **En file** : T1a, T1b, T1c, T1g-n, T1g-e, ACC-2, ACC-5, FIP-b, ACC-9, ACC-3, T2a, T2b, T2c, T3, ACC-4.
-- **Bloquée** : aucune. **Question au propriétaire** : UC08-RELIRE-DOC (ne retient aucune tranche).
+- **Bloquée** : aucune. **Question au propriétaire** : aucune.
 
 ### 3.4 Essai partagé `acces-canaux-reunion` : chaque canal, chaque secret
 
@@ -1324,6 +1328,7 @@ dans cette matrice, qui ne porte que les canaux de la réunion.
 | **UC08-TEST-ASSIST** | cible d'espace hors prédicat ; garde `providers.test` | RO-2 ; T8-c |
 | **UC08-TRANSCRIRE** | `recordings.transcribe` reste dans `MEETING_WRITES` | RO-1 ; C8 ; T8-c |
 | **UC08-MOI-PARTIEL** | lecture sous règle dans le prédicat ; cas de Carla | RO-2 ; T8-c |
+| **UC08-RELIRE-DOC** | `documents.syncExternal` d'un document lié dans `DESIGNATED_DOCUMENT_WRITES` ; relevé du projet toujours refusé | RO-1b, RO-2, ACC-2 ; T8-c |
 
 ### 4.3 Choix de la coordination (moment A), sans le propriétaire
 
@@ -1352,12 +1357,14 @@ dans cette matrice, qui ne porte que les canaux de la réunion.
 
 ### 4.4 Questions au propriétaire
 
-Une seule, née de la traduction de Q-DES-DOC (b) en méthodes. Elle ne retient aucune tranche : sans réponse, la ligne reste refusée (sens
-strict) ; une réponse (a) ajoute une ligne à `DESIGNATED_DOCUMENT_WRITES` dans RO-1b, ou dans RO-2 si RO-1b est déjà intégrée.
+**Aucune question ouverte.** La seule question de la v17, née de la traduction de Q-DES-DOC (b) en méthodes, est tranchée :
+**UC08-RELIRE-DOC** [D] (`docs/DECISIONS.md` l. 210, 2026-10-20) : « Oui, c'est un dépôt (Recommandé) » : « le bouton enregistre une
+nouvelle version ; les précédentes restent ; même résultat qu'un dépôt de version. » Effet : `documents.syncExternal` d'un document lié
+entre dans `DESIGNATED_DOCUMENT_WRITES` (RO-1b), donc dans la liste de RO-2 et d'ACC-2. Question telle que posée, gardée pour mémoire :
 
 **UC08-RELIRE-DOC — enregistrer comme nouvelle version un document lié modifié dans Word**
 
-- **Question, prête à poser** : « Zoé est responsable de l'action « Rédiger le cahier des charges », liée au document « CDC » du projet
+- **Question** : « Zoé est responsable de l'action « Rédiger le cahier des charges », liée au document « CDC » du projet
   « Travaux ». Vous avez décidé qu'elle peut déposer ou régénérer une nouvelle version de ce document, sans l'archiver ni le supprimer. Elle
   ouvre « CDC » depuis Project OS, corrige trois paragraphes dans Word, enregistre, puis revient dans Project OS. Un bandeau dit « Le
   fichier a été modifié hors de l'application » avec un bouton « Enregistrer comme nouvelle version ». Faut-il lui permettre ce bouton ? »
@@ -1377,11 +1384,10 @@ strict) ; une réponse (a) ajoute une ligne à `DESIGNATED_DOCUMENT_WRITES` dans
 ### 4.5 Interprétations : toutes tranchées
 
 I-i, I-j (test), I-l et I-n sont tranchées le 2026-10-20 (UC08-MOI-PARTIEL, UC08-TEST-ASSIST, UC08-TRANSCRIRE, UC08-RJ-TOUS) ; Q-RO-SH et
-Q-DES-DOC le sont aussi. Restent des traductions [P], restrictives et réversibles, qui n'ouvrent aucune écriture non décidée : I-a, I-c
+Q-DES-DOC le sont aussi, et UC08-RELIRE-DOC (« Enregistrer comme nouvelle version » est un dépôt). Restent des traductions [P], restrictives et réversibles, qui n'ouvrent aucune écriture non décidée : I-a, I-c
 (`items.restore` avec la suppression), I-f (condition « droit de modifier l'action » ; `generate` sans document = création), I-k, I-m
 (« sa réunion » = réunion dont il tient les enregistrements ; arrêt et suppression d'un partage permis quand l'enregistrement est sur un autre
-poste, l'auteur du partage étant contrôlé par le gestionnaire), I-o. La seule interprétation qui ouvrirait une écriture (« Enregistrer comme
-nouvelle version ») est posée (UC08-RELIRE-DOC).
+poste, l'auteur du partage étant contrôlé par le gestionnaire), I-o. Aucune interprétation ouvrant ou fermant une écriture n'attend.
 
 **Points ouverts sans question** (techniques ou de coordination) : alignement de l'invité (I-e) ; écrans de la réunion dans la vue
 partielle ; E1 (C-11) ; E3 (C-19) ; liens `produced_by` créés avant E2 ; publication et partage au point sans réunion vérifiable (limite
@@ -1403,8 +1409,8 @@ acceptée, §2.8) ; assistant Administration d'un compte partiel (I-AP-1, fiche 
   précisée nouvelle visant un projet est refusée par défaut.
 - **Lecture seule qui casse la réunion ou le travail de l'action** : gardes Rémi, Obj1, Max, MaxE, Rexia, Carla (action, document lié).
 - **Garde qui ne garde rien** : chaque garde est écrite avec un compte dont une sonde ou le code montre qu'il passe la méthode à la tête.
-- **Décision tranchée par la fiche à la place du propriétaire** : « Enregistrer comme nouvelle version » posé (UC08-RELIRE-DOC) ; les guides
-  n'écrivent que le décidé.
+- **Décision tranchée par la fiche à la place du propriétaire** : « Enregistrer comme nouvelle version » posé et tranché (UC08-RELIRE-DOC) ;
+  les guides n'écrivent que le décidé.
 - **Guide qui annonce une protection inexistante** (R-51) : cas négatifs de T8-b et T8-c ; RJ et RO-2 changent l'état de ce qu'elles livrent.
 - **Filtre qui retire trop** : cases « présents » ; **indices non textuels** : B1, B7. **Protection apparente par un écran** : un e2e ne prouve
   jamais une protection. **Deux postes, deux réponses** : essais d'égalité (E3, H6, H8).
