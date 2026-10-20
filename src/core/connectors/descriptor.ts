@@ -36,19 +36,25 @@ const pointer = z
   .regex(POINTER, 'Pointeur JSON invalide (RFC 6901).')
   .refine((p) => p.split('/').length <= 17, 'Pointeur JSON trop profond (16 segments au plus).');
 
-/** Motif d'une valeur saisie : expression régulière compilable, bornée. */
+/**
+ * Motif d'une valeur saisie : expression régulière bornée, compilable **sous la forme qu'emploie le navigateur** pour
+ * l'attribut HTML `pattern` (`^(?:motif)$`, drapeau `v`) ; la règle 6 la compile de même (`fullMatch`). Un motif
+ * permis en `u` mais refusé en `v` (trait d'union non échappé dans une classe, comme `[a-z0-9-]`) serait ignoré par le
+ * formulaire : il est refusé ici (relecture 1 de CF1a, défaut 7).
+ */
+export function patternCompiles(p: string): boolean {
+  try {
+    new RegExp(`^(?:${p})$`, 'v');
+    return true;
+  } catch {
+    return false;
+  }
+}
 const pattern = z
   .string()
   .min(1)
   .max(200)
-  .refine((p) => {
-    try {
-      new RegExp(p, 'u');
-      return true;
-    } catch {
-      return false;
-    }
-  }, 'Motif invalide (expression régulière).');
+  .refine(patternCompiles, 'Motif invalide : expression régulière attendue, compilable avec le drapeau « v » du navigateur (échappez « - » dans une classe : « [a-z0-9\\-] »).');
 const descriptorValue = z.strictObject({ key: sourceKey, label: z.string().trim().min(1).max(100), pattern });
 
 /** En-têtes fixes jamais permis : ils porteraient un secret ou changeraient la destination (comparaison sans casse). */
@@ -207,7 +213,8 @@ export function resourceUrl(base: string, d: Pick<RestSourceDescriptor, 'resourc
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const fullMatch = (p: string, v: string): boolean => new RegExp(`^(?:${p})$`, 'u').test(v);
+/** Même forme et même drapeau que l'attribut HTML `pattern` du formulaire (`^(?:motif)$`, drapeau `v`). */
+const fullMatch = (p: string, v: string): boolean => new RegExp(`^(?:${p})$`, 'v').test(v);
 
 /**
  * Règle 6 de la règle d'usage (§2.18) : valeurs rangées d'une source contre son descripteur. Version différente, clé

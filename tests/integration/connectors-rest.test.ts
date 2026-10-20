@@ -99,6 +99,39 @@ async function sync(id: string) {
 }
 
 const gc = () => (globalThis as { gc?: () => void }).gc?.();
+/** Mémoire comptée : tas JavaScript et tampons (`ArrayBuffer`, où arrivent les octets reçus). */
+const used = () => {
+  const m = process.memoryUsage();
+  return m.heapUsed + m.arrayBuffers;
+};
+/**
+ * Pic de mémoire pendant `run` (au-dessus de la mesure de départ), sondé avec `gc` toutes les 20 ms environ, comme
+ * `peakHeapDuring` de `backup-export-stream.test.ts` : ce qui est gardé pendant la lecture compte, pas seulement ce qui
+ * reste après. `gc` est exigé (sans lui, la mesure ne dirait rien).
+ */
+async function peakDuring<T>(run: () => Promise<T>): Promise<{ peak: number; value: T }> {
+  const collect = (globalThis as { gc?: () => void }).gc;
+  if (!collect) throw new Error('`gc` absent : lancer Vitest avec --expose-gc.');
+  collect();
+  const base = used();
+  let peak = base;
+  let done = false;
+  const p = run().finally(() => (done = true));
+  let last = 0;
+  while (!done) {
+    if (Date.now() - last > 20) {
+      collect();
+      last = Date.now();
+      peak = Math.max(peak, used());
+    }
+    await new Promise((r) => setImmediate(r));
+  }
+  const value = await p;
+  // Dernière mesure après collecte : ce qui reste vivant (la lecture rendue), jamais les déchets non encore collectés.
+  collect();
+  peak = Math.max(peak, used());
+  return { peak: peak - base, value };
+}
 const items = async () => g.app.call('items.list', { projectId: g.projectId });
 const methods = () => rest().log.map((l) => l.method);
 const pageOf = (path: string) => new URL(path, 'http://x').searchParams.get('page') ?? '1';
@@ -154,6 +187,20 @@ describe('R-1 et R-2 : source REST entrante, de bout en bout', () => {
     expect(t.steps.map((s) => s.label)).toEqual(['Adresse', 'Source']);
     expect(rest().log.map((l) => `${l.method} ${pageOf(l.path)}`)).toEqual(['GET 1']);
   });
+
+  it('doublon (§3.2, point 9 ; relecture 1, défaut 5) : la **même** source refusée ; même adresse de base avec d’autres valeurs (autre projet, filtre) acceptée', async () => {
+    await createSource();
+    const dup = await g.app.call('connectors.create', request({ label: 'Même source, autre nom' })).then(
+      () => null,
+      (e: unknown) => e as { code?: string; details?: { message: string }[] },
+    );
+    expect(dup?.code).toBe('VALIDATION');
+    expect(dup?.details?.map((d) => d.message)).toEqual([expect.stringMatching(/^Cette source est déjà lue par la connexion « Tickets de l’outil »/)]);
+    const otherProject = await g.app.call('connectors.create', request({ label: 'Autre projet', source: { descriptor: GENERIC_DESCRIPTOR.id, version: 1, params: { projet: 'autre-projet' } } }));
+    const filtered = await g.app.call('connectors.create', request({ label: 'Filtrée', source: { descriptor: GENERIC_DESCRIPTOR.id, version: 1, params: { projet: GENERIC_PROJECT }, filters: { labels: 'bogue' } } }));
+    expect([otherProject.remote?.url, filtered.remote?.url]).toEqual([rest().base, rest().base]);
+    expect(rest().log, 'aucune requête à la création').toEqual([]);
+  });
 });
 
 /* ============================================================================================ R-3 */
@@ -181,6 +228,27 @@ describe('R-3 : empreinte d’application d’une source', () => {
     expect((await items()).map((i) => i.title).sort()).toEqual(['Ticket 1', 'Ticket 2', 'Ticket 3']);
   });
 
+  it('empreinte publiée de la source (`analysis.file.sha256`) : égale si les pages changent d’ordre ou si des colonnes non reliées changent ; différente si une colonne reliée change (relecture 1, défaut 1)', async () => {
+    rest().issues.push(...genericIssues(3));
+    const id = await createSource();
+    const sha = async () => (await analyse(id)).file.sha256;
+    const s0 = await sha();
+    expect(s0).toMatch(/^[0-9a-f]{64}$/);
+    rest().set({ order: 'reverse' });
+    const s1 = await sha();
+    rest().issues[0]!.updated_at = '2026-10-19T17:00:00Z';
+    rest().issues[0]!.labels = ['bogue'];
+    const s2 = await sha();
+    rest().issues[0]!.title = 'Ticket 1 (renommé dans l’outil)';
+    const s3 = await sha();
+    rest().issues[1]!.state = 'closed';
+    const s4 = await sha();
+    expect(s1, 'pages dans un autre ordre').toBe(s0);
+    expect(s2, 'colonnes non reliées (Mis à jour, Étiquettes) changées').toBe(s0);
+    expect(s3, 'colonne reliée « Titre » changée').not.toBe(s2);
+    expect(s4, 'colonne reliée « Statut » changée').not.toBe(s3);
+  });
+
   it('quota restant qui baisse à chaque requête (relecture v13 tour 3, défaut 1) → analyse puis application acceptée', async () => {
     rest().issues.push(...genericIssues(3));
     rest().set({ quota: { header: 'RateLimit-Remaining', remaining: 100, decrement: true } });
@@ -190,6 +258,39 @@ describe('R-3 : empreinte d’application d’une source', () => {
     const done = await g.app.call('connectors.apply', { id, fingerprint: a.fingerprint });
     expect(done.outcome).toBe('applied');
     expect((await items()).length).toBe(3);
+  });
+});
+
+/* ================================================================================== R-4 a (moteur) */
+describe('R-4 a dans le moteur : la boucle de lecture de `readRest` (relecture 1, défauts 2 et 3)', () => {
+  it('plus de 50 pages lues par le moteur → analyse refusée avec le motif de la pagination, 50 requêtes, aucune disparition conclue', async () => {
+    rest().issues.push(...genericIssues(4));
+    const id = await createSource();
+    await sync(id);
+    expect((await items()).length, 'précondition : 4 objets reliés').toBe(4);
+    // 120 tickets, 2 par page : 60 pages ; ordre inversé, les 4 tickets reliés sont après la 50e page.
+    rest().issues.push(...genericIssues(116, 5));
+    rest().set({ order: 'reverse' });
+    rest().log.length = 0;
+    const a = await analyse(id);
+    expect(a.problems).toEqual(['La source compte plus de 50 pages : lecture arrêtée, rien n’est conclu ni écrit.']);
+    expect(a.rows.filter((r) => r.kind === 'missing_in_file')).toEqual([]);
+    expect(a.rows).toEqual([]);
+    expect(rest().log).toHaveLength(50);
+  });
+
+  it('première page faite seulement d’enregistrements écartés par `skipIf` (demandes de fusion) : la lecture continue à la page 2', async () => {
+    const [a1, a2, b1, b2] = genericIssues(4);
+    rest().issues.push({ ...a1!, pull_request: { url: 'u' } }, { ...a2!, pull_request: { url: 'u' } }, b1!, b2!);
+    const id = await createSource();
+    const a = await analyse(id);
+    expect(a.problems).toEqual([]);
+    expect(a.source).toMatchObject({ pages: 2, records: 2 });
+    expect(a.rows.map((r) => [r.status, r.title])).toEqual([
+      ['create', 'Ticket 3'],
+      ['create', 'Ticket 4'],
+    ]);
+    expect(rest().log.map((l) => pageOf(l.path))).toEqual(['1', '2']);
   });
 });
 
@@ -273,8 +374,25 @@ describe('R-5 : bornes de la lecture', () => {
       }
       expect(read).toBeLessThanOrEqual(CONNECTOR_MAX_BYTES);
     }
-    expect(Math.min(...heap), 'hausse du tas (meilleure de trois mesures)').toBeLessThan(8 * MIB);
+    expect(Math.min(...heap), 'tas retenu après la lecture (fuite ; meilleure de trois mesures)').toBeLessThan(8 * MIB);
     expect(await items()).toEqual([]);
+  });
+
+  it('R-5 b (pic, relecture 1, défaut 6) : pendant la lecture de 16 pages de 1 Mio, le pic du tas et des tampons reste sous 6 Mio (corps brut libéré page à page ; meilleure de trois mesures)', async () => {
+    const MIB = 1024 * 1024;
+    const N = 16;
+    rest().issues.push(...genericIssues(N));
+    rest().set({ pageSize: 1, padBytes: MIB - 300 });
+    const peaks: number[] = [];
+    for (let round = 0; round < 3; round++) {
+      rest().log.length = 0;
+      const { peak, value } = await peakDuring(() => readRest(readContext({ budget: { maxBytes: 2 * CONNECTOR_MAX_BYTES, deadline: Date.now() + 300_000 } })));
+      expect(value.records).toBe(N);
+      expect(rest().log).toHaveLength(N);
+      peaks.push(peak);
+    }
+    console.log(`R-5 b, pics pendant la lecture (Mio) : ${peaks.map((x) => (x / MIB).toFixed(2)).join(', ')}`);
+    expect(Math.min(...peaks), 'pic pendant la lecture (meilleure de trois mesures)').toBeLessThan(6 * MIB);
   });
 });
 
@@ -288,6 +406,13 @@ describe('R-6 : quotas', () => {
     expect(Date.now() - t0).toBeGreaterThanOrEqual(900);
     expect(r.records).toBe(3);
     expect(rest().log.map((l) => pageOf(l.path))).toEqual(['1', '1', '2']);
+  });
+
+  it('une seule attente par lecture (relecture 1, défaut 4) : deux 429 `Retry-After: 1` de suite → arrêt « de nouveau après une attente », deux requêtes', async () => {
+    rest().issues.push(...genericIssues(3));
+    rest().set({ respond: [{ status: 429, headers: { 'retry-after': '1' } }, { status: 429, headers: { 'retry-after': '1' } }] });
+    await expect(readRest(readContext())).rejects.toMatchObject({ message: 'Quota de l’outil atteint de nouveau après une attente : lecture arrêtée, rien n’est conclu ni écrit. Réessayez plus tard.' });
+    expect(rest().log.map((l) => pageOf(l.path))).toEqual(['1', '1']);
   });
 
   it('429 avec `Retry-After: 30` → arrêt lisible, sans attendre', async () => {

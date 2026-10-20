@@ -36,9 +36,9 @@ export const GENERIC_DESCRIPTOR: RestSourceDescriptor = {
   tokenHint: 'Jeton d’accès en lecture seule.',
   resource: {
     path: 'projects/{projet}/issues',
-    params: [{ key: 'projet', label: 'Projet', pattern: '[a-z0-9][a-z0-9.-]*' }],
+    params: [{ key: 'projet', label: 'Projet', pattern: '[a-z0-9][a-z0-9.\\-]*' }],
     query: { state: 'all', per_page: '100' },
-    filters: [{ key: 'labels', label: 'Étiquette', pattern: '[a-z0-9-]*' }],
+    filters: [{ key: 'labels', label: 'Étiquette', pattern: '[a-z0-9\\-]*' }],
   },
   pagination: { kind: 'link-header', pageSize: 100 },
   records: {

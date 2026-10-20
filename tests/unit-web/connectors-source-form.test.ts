@@ -10,7 +10,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { ConnectorCatalogEntry } from '../../src/core/contracts/api/connectors';
 import { CONNECTOR_CATALOG, connectorActivatable, connectorStatusLabel } from '../../src/core/connectors/catalog';
-import { SOURCE_ID_COLUMN, type RestSourceDescriptor } from '../../src/core/connectors/descriptor';
+import { parseDescriptor, SOURCE_ID_COLUMN, type RestSourceDescriptor } from '../../src/core/connectors/descriptor';
 import { RestSourceForm, RestSourceFormView } from '../../src/renderer/features/connectors/sources/RestSourceForm';
 import { offeredSourceKinds, restDescriptorsOffered, sourceCreateRequest } from '../../src/renderer/features/connectors/sources/source-choice';
 
@@ -25,7 +25,7 @@ const ESSAI = vi.hoisted(
     baseUrl: { suggested: null, hint: 'Adresse de l’API' },
     auth: ['bearer'],
     tokenHint: 'Jeton en lecture seule.',
-    resource: { path: 'projets/{projet}/tickets', params: [{ key: 'projet', label: 'Projet de l’outil', pattern: '^[a-z0-9-]+$' }], query: { state: 'all' } },
+    resource: { path: 'projets/{projet}/tickets', params: [{ key: 'projet', label: 'Projet de l’outil', pattern: '^[a-z0-9\\-]+$' }], query: { state: 'all' } },
     pagination: { kind: 'link-header', pageSize: 100 },
     records: { at: '', id: '/id', columns: [{ label: 'Titre', pointer: '/title', as: 'text' }] },
     docsUrl: 'https://outil.exemple.test/docs',
@@ -100,8 +100,18 @@ describe('R-11 d : sous-formulaire REST', () => {
     const html = renderToStaticMarkup(createElement(RestSourceFormView, { descriptors: [ESSAI], value: null, onChange: () => undefined, idBase: 's' }));
     expect(text(html)).toContain('Tickets d’essai');
     expect(text(html)).toContain('Projet de l’outil');
-    expect(text(html)).toContain('Forme attendue : ^[a-z0-9-]+$');
-    expect(html).toContain('pattern="^[a-z0-9-]+$"');
+    expect(text(html)).toContain('Forme attendue : ^[a-z0-9\\-]+$');
+    expect(html).toContain('pattern="^[a-z0-9\\-]+$"');
+  });
+
+  it('motif rendu permis par le navigateur (relecture 1, défaut 7) : le descripteur passe le schéma, et chaque attribut `pattern` se compile comme le navigateur le compile (`^(?:motif)$`, drapeau `v`)', () => {
+    expect(parseDescriptor(JSON.parse(JSON.stringify(ESSAI)))).toEqual(ESSAI);
+    const html = renderToStaticMarkup(createElement(RestSourceFormView, { descriptors: [ESSAI], value: null, onChange: () => undefined, idBase: 's' }));
+    const patterns = [...html.matchAll(/pattern="([^"]*)"/g)].map((m) => m[1]!.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>'));
+    expect(patterns).toEqual(['^[a-z0-9\\-]+$']);
+    for (const p of patterns) expect(() => new RegExp(`^(?:${p})$`, 'v'), p).not.toThrow();
+    // Valeur hors motif : le navigateur la refuse (même compilation) ; la règle 6 du service aussi.
+    expect(new RegExp(`^(?:${patterns[0]})$`, 'v').test('ABC')).toBe(false);
   });
 
   it('`RestSourceForm` lit le catalogue : rien avec le catalogue de la version ni avec une entrée « conçue » ; le descripteur avec une entrée activable', () => {
