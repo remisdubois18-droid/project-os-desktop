@@ -8,3 +8,5 @@ export * from './transport';
 export * from './secret-binding';
 export * from './transcription';
 export * from './localStt';
+export * from './ask';
+export * from './consent';
