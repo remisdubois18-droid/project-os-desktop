@@ -22,8 +22,10 @@ import { CONNECTOR_FAMILIES } from './catalog';
 /** Colonne des identifiants distants d'une source : la seule clé d'une ligne (jamais le titre, jamais une référence). */
 export const SOURCE_ID_COLUMN = 'Identifiant';
 /**
- * Longueur maximale d'une cellule lue : au-delà, la valeur est coupée et la coupure comptée (`recordsOfPage`, `cut`), puis
- * signalée par l'analyse (avertissement). Une différence au-delà de cette longueur ne se voit pas (relecture 2, défaut 7).
+ * Longueur maximale d'une cellule lue : au-delà, la valeur est coupée. Les coupures des **colonnes reliées** sont comptées
+ * (`recordsOfPage`, `cut`), puis signalées par l'analyse (avertissement, hors de l'empreinte d'application) : une différence
+ * au-delà de cette longueur ne se voit pas (relecture 2, défaut 7). Une colonne non reliée n'est jamais synchronisée : sa
+ * coupure n'est ni comptée ni signalée (relecture 3, défaut 2). L'identifiant n'est jamais coupé (`SOURCE_ID_MAX`, refus).
  */
 export const SOURCE_CELL_MAX = 10_000;
 /** Longueur maximale d'un identifiant distant. */
@@ -259,7 +261,7 @@ export function descriptorHeaders(d: Pick<RestSourceDescriptor, 'records'>): str
 export interface PageRecords {
   rows: string[][];
   skipped: number;
-  /** Cellules coupées à `SOURCE_CELL_MAX` caractères. */
+  /** Cellules des colonnes reliées coupées à `SOURCE_CELL_MAX` caractères (les autres colonnes sont coupées sans compte). */
   cut: number;
 }
 
@@ -292,17 +294,19 @@ function cellOf(value: unknown, as: (typeof COLUMN_KINDS)[number], listItem: str
 /**
  * Lignes d'une page : la liste désignée par `records.at`, chaque enregistrement écarté si l'un des pointeurs de `skipIf`
  * désigne une valeur vraie, identifiant distant en texte (chaîne ou nombre, jamais vide), colonnes converties selon
- * `as`, cellules bornées. Réponse sans liste ou enregistrement sans identifiant : refus `VALIDATION` (rien n'est conclu).
+ * `as`, cellules bornées ; `cut` ne compte que les cellules coupées des colonnes reliées (`linked`, libellés : celles de la
+ * forme canonique). Réponse sans liste ou enregistrement sans identifiant : refus `VALIDATION` (rien n'est conclu).
  */
-export function recordsOfPage(d: Pick<RestSourceDescriptor, 'records'>, body: unknown): PageRecords {
+export function recordsOfPage(d: Pick<RestSourceDescriptor, 'records'>, body: unknown, linked: readonly string[]): PageRecords {
   const list = pointerGet(body, d.records.at);
   if (!Array.isArray(list)) throw new PosError('VALIDATION', `Réponse de la source inattendue : aucune liste d’enregistrements à « ${d.records.at || '/'} ». Rien n’est conclu ni écrit.`);
   const rows: string[][] = [];
   let skipped = 0;
   let cut = 0;
-  const bound = (s: string) => {
+  const counted = d.records.columns.map((c) => linked.includes(c.label));
+  const bound = (s: string, i: number) => {
     if (s.length <= SOURCE_CELL_MAX) return s;
-    cut++;
+    if (counted[i]) cut++;
     return `${s.slice(0, SOURCE_CELL_MAX - 1)}…`;
   };
   for (const rec of list) {
@@ -318,7 +322,7 @@ export function recordsOfPage(d: Pick<RestSourceDescriptor, 'records'>, body: un
     if (id === '' || id.length > SOURCE_ID_MAX) {
       throw new PosError('VALIDATION', `Réponse de la source inattendue : un enregistrement n’a pas d’identifiant lisible à « ${d.records.id} ». Rien n’est conclu ni écrit.`);
     }
-    rows.push([id, ...d.records.columns.map((c) => bound(cellOf(pointerGet(rec, c.pointer), c.as, c.listItem)))]);
+    rows.push([id, ...d.records.columns.map((c, i) => bound(cellOf(pointerGet(rec, c.pointer), c.as, c.listItem), i))]);
   }
   return { rows, skipped, cut };
 }

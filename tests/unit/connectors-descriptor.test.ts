@@ -170,12 +170,22 @@ describe('R-10 : règle 6 (`sourceValuesProblem`)', () => {
 describe('lecture d’une page (`recordsOfPage`)', () => {
   it('liste désignée, `skipIf`, identifiant numérique en texte, liste et date converties', () => {
     const body = { items: [{ iid: 4, title: 'A', state: 'opened', labels: [{ name: 'x' }, { name: 'y' }], due: '2026-11-02T10:00:00Z' }, { iid: 5, pull_request: { url: 'u' }, title: 'B' }] };
-    expect(recordsOfPage(BASE, body)).toEqual({ rows: [['4', 'A', 'opened', 'x; y', '2026-11-02']], skipped: 1, cut: 0 });
+    expect(recordsOfPage(BASE, body, ['Titre'])).toEqual({ rows: [['4', 'A', 'opened', 'x; y', '2026-11-02']], skipped: 1, cut: 0 });
     expect(descriptorHeaders(BASE)).toEqual([SOURCE_ID_COLUMN, 'Titre', 'Statut', 'Étiquettes', 'Échéance']);
   });
   it('réponse sans liste ou enregistrement sans identifiant : refus, rien n’est conclu', () => {
-    expect(() => recordsOfPage(BASE, { autre: [] })).toThrow(/aucune liste d’enregistrements à « \/items »/);
-    expect(() => recordsOfPage(BASE, { items: [{ title: 'sans identifiant' }] })).toThrow(/n’a pas d’identifiant lisible/);
+    expect(() => recordsOfPage(BASE, { autre: [] }, [])).toThrow(/aucune liste d’enregistrements à « \/items »/);
+    expect(() => recordsOfPage(BASE, { items: [{ title: 'sans identifiant' }] }, [])).toThrow(/n’a pas d’identifiant lisible/);
+  });
+  it('cellules de plus de 10 000 caractères : toutes coupées ; seules celles des colonnes reliées comptées (relecture 3, défaut 2)', () => {
+    const long = (c: string) => c.repeat(12_000);
+    const body = { items: [{ iid: 1, title: long('a'), state: long('b'), labels: [{ name: long('c') }] }, { iid: 2, title: long('d'), state: 'x'.repeat(10_000) }] };
+    const page = recordsOfPage(BASE, body, ['Titre', 'Statut']);
+    expect(page.rows.map((r) => r.map((c) => c.length))).toEqual([[1, 10_000, 10_000, 10_000, 0], [1, 10_000, 10_000, 0, 0]]);
+    expect(page.rows.map((r) => r.slice(1, 4).map((c) => c === '' || c.endsWith('…')))).toEqual([[true, true, true], [true, false, true]]);
+    expect(page.cut, 'Titre ×2 et Statut ×1 comptés ; Étiquettes (non reliée) coupée sans compte ; Statut à 10 000 tout juste non coupé').toBe(3);
+    expect(recordsOfPage(BASE, body, []).cut, 'aucune colonne reliée').toBe(0);
+    expect(recordsOfPage(BASE, body, ['Étiquettes']).cut).toBe(1);
   });
 });
 

@@ -51,7 +51,10 @@ export interface SourceReading {
   records: number;
   /** Quota restant annoncé par l'outil à la dernière réponse ; `null` : inconnu (jamais déduit). */
   quotaRemaining: number | null;
-  /** Cellules coupées à `SOURCE_CELL_MAX` caractères pendant la lecture (signalées par l'analyse). */
+  /**
+   * Cellules des colonnes reliées coupées à `SOURCE_CELL_MAX` caractères pendant la lecture (signalées par l'analyse, hors
+   * de l'empreinte d'application) ; une colonne non reliée coupée n'est pas comptée.
+   */
   cut: number;
 }
 
