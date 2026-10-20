@@ -6,8 +6,8 @@
  * - **une seule borne d'octets** : chaque échange reçoit `maxBytes` = budget restant (10 Mio pour toute la lecture) ;
  *   l'échange s'arrête dès que la page dépasse ce reste, sans la lire au-delà ; la somme des corps lus sert seulement à
  *   calculer ce reste ;
- * - chaque page est convertie aussitôt en lignes (`recordsOfPage`) ; le corps brut n'est pas gardé ; les cellules coupées à
- *   `SOURCE_CELL_MAX` caractères sont comptées (`cut`), et l'analyse le signale ;
+ * - chaque page est convertie aussitôt en lignes (`recordsOfPage`) ; le corps brut n'est pas gardé ; les cellules des
+ *   colonnes reliées coupées à `SOURCE_CELL_MAX` caractères sont comptées (`cut`), et l'analyse le signale ;
  * - plus de 5 000 enregistrements : lecture arrêtée avec son motif (avant de demander la page suivante) ;
  * - pagination par `nextPage` (50 pages au plus ; adresse suivante contrôlée par l'échange avant l'envoi) ;
  * - quota : une seule attente si elle tient en 10 s et dans le budget de temps, sinon arrêt (`rateDecision`) ;
@@ -82,7 +82,7 @@ export async function readRest(ctx: SourceReadContext): Promise<SourceReading> {
     if (res.status !== 200) throw new PosError('CONFLICT', statusProblem(res.status, host));
     left -= res.body.length;
     const body = jsonOf(res, host);
-    const page = recordsOfPage(d, body);
+    const page = recordsOfPage(d, body, ctx.linked);
     rows.push(...page.rows);
     cut += page.cut;
     state.pages++;
@@ -118,7 +118,7 @@ export async function probeRest(ctx: SourceReadContext): Promise<ProbeStep[]> {
     return steps;
   }
   try {
-    const page = recordsOfPage(ctx.descriptor, jsonOf(res, host));
+    const page = recordsOfPage(ctx.descriptor, jsonOf(res, host), ctx.linked);
     const left = quota.remaining === null ? 'quota restant inconnu' : `quota restant annoncé : ${quota.remaining}`;
     steps.push({ label: 'Source', ok: true, detail: `Accès accordé, lecture seule : ${page.rows.length} enregistrement(s) sur la première page (${left}).` });
   } catch (e) {

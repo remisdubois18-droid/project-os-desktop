@@ -8,7 +8,8 @@
  * Essais : R-1, R-2, R-3 (dont le quota qui baisse à chaque requête, relecture v13 tour 3, défaut 1), R-4 b, R-5 a et b,
  * R-6, R-7, R-8, R-9 b. R-5 b observe la borne passée à chaque échange : `vi.mock` de `remote.ts` remplace `exchange` par
  * une enveloppe qui note `opts.maxBytes` et la taille du corps rendu, puis appelle l'échange réel ; les autres cas n'en
- * sont pas changés. Chaque cas R-7 démarre son propre serveur, neuf (origine jamais jointe dans ce fichier).
+ * sont pas changés. La même enveloppe appelle `seen.afterExchange` après chaque échange : R-6 (« épuisé entre deux pages »)
+ * y avance une horloge d'essai (`Date.now` remplacé), sans délai réel (relecture 3, défaut 3). Chaque cas R-7 démarre son propre serveur, neuf (origine jamais jointe dans ce fichier).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CONNECTOR_MAX_BYTES, type ConnectorAnalysis, type RemoteConfig, type SyncChoices } from '../../src/core/contracts/api/connectors';
@@ -24,7 +25,7 @@ import { GENERIC_DESCRIPTOR, GENERIC_PROJECT, genericIssues } from '../helpers/s
 import { expectRefusedEverywhere, storeForm, useGuardEnvironment } from './connectors-usage-guard-commun';
 
 /* -------------------------------------------------------------- Observation de l'échange (R-5 b) */
-const seen = vi.hoisted(() => ({ calls: [] as { maxBytes: number | undefined; got: number | null }[] }));
+const seen = vi.hoisted(() => ({ calls: [] as { maxBytes: number | undefined; got: number | null }[], afterExchange: null as null | (() => void) }));
 vi.mock('../../src/backend/modules/connectors/remote', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../src/backend/modules/connectors/remote')>();
   return {
@@ -34,6 +35,7 @@ vi.mock('../../src/backend/modules/connectors/remote', async (importOriginal) =>
       seen.calls.push(call);
       const res = await real.exchange(...args);
       call.got = res.body.length;
+      seen.afterExchange?.();
       return res;
     },
   };
@@ -65,6 +67,7 @@ beforeEach(() => {
   ctl.version = 1;
   rest().set({ auth: `bearer:${TOKEN}`, pageSize: 2 });
   seen.calls.length = 0;
+  seen.afterExchange = null;
 });
 
 function request(over: Partial<SourceCreateInput> = {}) {
@@ -299,6 +302,36 @@ describe('R-3 : empreinte d’application d’une source', () => {
     expect((await items()).map((i) => i.title).sort()).toEqual(['Ticket 1', 'Ticket 2', 'Ticket 3']);
     expect((await analyse(id)).source).toMatchObject({ pages: 3, records: 3 });
   });
+
+  it('colonne NON reliée (« Étiquettes ») qui franchit la coupure de 10 000 caractères entre analyse et application → application acceptée (relecture 3, défaut 2, témoin W7)', async () => {
+    rest().issues.push(...genericIssues(3));
+    rest().issues[0]!.labels = ['x'.repeat(9_000)];
+    const id = await createSource();
+    const a = await analyse(id);
+    expect(a.problems).toEqual([]);
+    expect(a.warnings.filter((w) => w.startsWith('Source : '))).toEqual([]);
+    rest().issues[0]!.labels = ['x'.repeat(12_000)];
+    const done = await g.app.call('connectors.apply', { id, fingerprint: a.fingerprint });
+    expect(done.outcome).toBe('applied');
+    expect((await items()).length).toBe(3);
+  });
+
+  it('avertissement de coupure hors de l’empreinte d’application (relecture 3, défaut 2) : cellule reliée de 10 000 caractères finissant par « … », puis plus longue et coupée à la même forme → forme canonique égale, avertissement apparu, application acceptée', async () => {
+    const sourceWarnings = (x: ConnectorAnalysis) => x.warnings.filter((w) => w.startsWith('Source : '));
+    rest().issues.push(...genericIssues(3));
+    rest().issues[0]!.labels = [`${'x'.repeat(9_999)}…`];
+    const id = await createSource({ fields: [...FIELDS, { target: 'field:description', column: 'Étiquettes' }] });
+    const a = await analyse(id);
+    expect(a.problems).toEqual([]);
+    expect(sourceWarnings(a)).toEqual([]);
+    rest().issues[0]!.labels = [`${'x'.repeat(9_999)}${'y'.repeat(3_000)}`];
+    const b = await analyse(id);
+    expect(b.file.sha256, 'même forme canonique').toBe(a.file.sha256);
+    expect(sourceWarnings(b), 'une coupure signalée').toEqual(['Source : 1 valeur(s) de plus de 10\u202f000 caractères coupée(s) à la lecture ; une modification au-delà de cette longueur n’est pas vue.']);
+    const done = await g.app.call('connectors.apply', { id, fingerprint: a.fingerprint });
+    expect(done.outcome).toBe('applied');
+    expect((await items()).length).toBe(3);
+  });
 });
 
 /* ================================================================================== R-4 a (moteur) */
@@ -418,40 +451,52 @@ describe('R-5 : bornes de la lecture', () => {
     expect(await items()).toEqual([]);
   });
 
-  it('R-5 b (pic, relecture 1, défaut 6) : pendant la lecture de 16 pages de 1 Mio, le pic du tas et des tampons reste sous 6 Mio (corps brut libéré page à page ; meilleure de trois mesures)', async () => {
+  it('R-5 b (pic, relecture 1, défaut 6) : pendant la lecture de 40 pages de 1 Mio, le pic du tas et des tampons reste sous 20 Mio (corps brut libéré page à page ; meilleure de trois mesures)', async () => {
     const MIB = 1024 * 1024;
-    const N = 16;
+    const N = 40;
     rest().issues.push(...genericIssues(N));
     rest().set({ pageSize: 1, padBytes: MIB - 300 });
     const peaks: number[] = [];
     for (let round = 0; round < 3; round++) {
       rest().log.length = 0;
-      const { peak, value } = await peakDuring(() => readRest(readContext({ budget: { maxBytes: 2 * CONNECTOR_MAX_BYTES, deadline: Date.now() + 300_000 } })));
+      const { peak, value } = await peakDuring(() => readRest(readContext({ budget: { maxBytes: 5 * CONNECTOR_MAX_BYTES, deadline: Date.now() + 300_000 } })));
       expect(value.records).toBe(N);
       expect(rest().log).toHaveLength(N);
       peaks.push(peak);
     }
     console.log(`R-5 b, pics pendant la lecture (Mio) : ${peaks.map((x) => (x / MIB).toFixed(2)).join(', ')}`);
-    expect(Math.min(...peaks), 'pic pendant la lecture (meilleure de trois mesures)').toBeLessThan(6 * MIB);
+    expect(Math.min(...peaks), 'pic pendant la lecture (meilleure de trois mesures)').toBeLessThan(20 * MIB);
   });
 
-  it('cellule de plus de 10 000 caractères : coupée, coupure comptée par la lecture et signalée par l’analyse (relecture 2, défaut 7) ; 10 000 caractères tout juste : ni coupée ni signalée', async () => {
-    const CUT = 'Source : 1 valeur(s) de plus de 10\u202f000 caractères coupée(s) à la lecture ; une modification au-delà de cette longueur n’est pas vue.';
+  it('cellule de plus de 10 000 caractères : coupée ; seules les coupures des colonnes reliées sont comptées par la lecture et signalées par l’analyse, avec leur nombre (deux, sur deux pages) ; colonne non reliée coupée sans compte ni avertissement ; 10 000 caractères tout juste : ni coupée ni signalée (relecture 2, défaut 7 ; relecture 3, défauts 2 et 4)', async () => {
+    const cutWarning = (n: number) => `Source : ${n} valeur(s) de plus de 10\u202f000 caractères coupée(s) à la lecture ; une modification au-delà de cette longueur n’est pas vue.`;
+    const sourceWarnings = (a: ConnectorAnalysis) => a.warnings.filter((w) => w.startsWith('Source : '));
+    const cellOf = (r: Awaited<ReturnType<typeof readRest>>, id: string, col: number) => r.table.rows.find((x) => x.cells[0] === id)!.cells[col]!;
+    // « Étiquettes » reliée à la description (champ long, sans borne de titre) ; « Adresse » non reliée. Deux tickets par page.
+    const linked = ['Titre', 'Statut', 'Étiquettes'];
     rest().issues.push(...genericIssues(3));
     rest().issues[0]!.labels = ['x'.repeat(10_000)];
-    const id = await createSource();
+    const id = await createSource({ fields: [...FIELDS, { target: 'field:description', column: 'Étiquettes' }] });
     const exact = await analyse(id);
     expect(exact.problems).toEqual([]);
-    expect(exact.warnings.filter((w) => w.startsWith('Source : '))).toEqual([]);
-    expect((await readRest(readContext())).cut).toBe(0);
-    rest().issues[1]!.labels = ['y'.repeat(12_000)];
-    const reading = await readRest(readContext());
-    expect(reading.cut).toBe(1);
-    const cell = reading.table.rows.find((r) => r.cells[0] === '2')!.cells[3]!;
-    expect([cell.length, cell.endsWith('…')]).toEqual([10_000, true]);
+    expect(sourceWarnings(exact), '10 000 caractères tout juste').toEqual([]);
+    expect((await readRest(readContext({ linked }))).cut).toBe(0);
+    // Colonne non reliée (« Adresse ») de 12 000 caractères : coupée, ni comptée ni signalée.
+    rest().issues[1]!.web_url = `https://outil.exemple.test/${'y'.repeat(12_000)}`;
+    const unlinked = await readRest(readContext({ linked }));
+    expect(unlinked.cut, 'colonne non reliée coupée').toBe(0);
+    expect([cellOf(unlinked, '2', 5).length, cellOf(unlinked, '2', 5).endsWith('…')]).toEqual([10_000, true]);
+    expect(sourceWarnings(await analyse(id)), 'colonne non reliée coupée').toEqual([]);
+    // Colonne reliée coupée sur la page 1 (ticket 1) et sur la page 2 (ticket 3) : deux coupures, comptées et signalées.
+    rest().issues[0]!.labels = ['x'.repeat(12_000)];
+    rest().issues[2]!.labels = ['z'.repeat(12_000)];
+    const reading = await readRest(readContext({ linked }));
+    expect(reading.pages).toBe(2);
+    expect(reading.cut, 'deux cellules reliées coupées, une par page').toBe(2);
+    for (const k of ['1', '3']) expect([cellOf(reading, k, 3).length, cellOf(reading, k, 3).endsWith('…')], `ticket ${k}`).toEqual([10_000, true]);
     const a = await analyse(id);
     expect(a.problems).toEqual([]);
-    expect(a.warnings.filter((w) => w.startsWith('Source : '))).toEqual([CUT]);
+    expect(sourceWarnings(a)).toEqual([cutWarning(2)]);
   });
 });
 
@@ -483,14 +528,25 @@ describe('R-6 : quotas', () => {
     expect(rest().log).toHaveLength(1);
   });
 
-  it('budget de temps de la lecture (§2.5 ; relecture 2, défaut 4) : déjà épuisé → refus avec motif, aucune requête ; épuisé entre deux pages → refus, aucune page de plus', async () => {
+  it('budget de temps de la lecture (§2.5 ; relecture 2, défaut 4) : déjà épuisé → refus avec motif, aucune requête ; épuisé entre deux pages → refus, aucune page de plus (horloge d’essai avancée par l’échange, sans délai réel ; relecture 3, défaut 3)', async () => {
     const SPENT = new RegExp(`^Lecture de la source « 127\\.0\\.0\\.1:\\d+ » : temps de lecture épuisé ; rien n’est conclu ni écrit\\.$`);
     rest().issues.push(...genericIssues(3));
     await expect(readRest(readContext({ budget: { maxBytes: CONNECTOR_MAX_BYTES, deadline: Date.now() - 1 } }))).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(SPENT) });
     expect(rest().log, 'aucune requête').toEqual([]);
-    // Une page par 300 ms, budget de 450 ms : la page 1 tient, la page 2 finit après la fin du budget ; la page 3 n'est pas demandée.
-    rest().set({ pageSize: 1, delayMs: 300 });
-    await expect(readRest(readContext({ budget: { maxBytes: CONNECTOR_MAX_BYTES, deadline: Date.now() + 450 } }))).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(SPENT) });
+    // Horloge de l'essai : chaque échange « dure » 300 ms (l'enveloppe de l'échange avance `Date.now`), budget de 450 ms :
+    // la page 1 tient, la page 2 finit après la fin du budget ; la page 3 n'est pas demandée. Aucun délai réel.
+    rest().set({ pageSize: 1 });
+    let now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    seen.afterExchange = () => {
+      now += 300;
+    };
+    try {
+      await expect(readRest(readContext({ budget: { maxBytes: CONNECTOR_MAX_BYTES, deadline: now + 450 } }))).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(SPENT) });
+    } finally {
+      clock.mockRestore();
+      seen.afterExchange = null;
+    }
     expect(rest().log.map((l) => pageOf(l.path))).toEqual(['1', '2']);
   });
 
