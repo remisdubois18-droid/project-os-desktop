@@ -29,8 +29,9 @@ tête de leur version (`8adfbe26`, `52339cf8`) et le disent.
   f959094f -- src tests` ; `git diff 5be81fe9 f959094f -- src/backend/modules/access/service.ts` vide]. `src/` et `tests/` de `37b7e14a` sont
   ceux de `e5a35efb` [V] : les numéros de ligne du tour 2 restent justes, sauf `providers/service.ts` (E2-b : +1 après la l. 25, +14 après
   la l. 818). Hors code, la fusion apporte : `docs/DECISIONS.md` (Q-CF-F, Q-SD-18, Q-SD-19, SEC-1 à SEC-4, Q-AP-ADM inscrites ;
-  UC08-PERIMETRE annotée « Remplacée pour la première version par UC08-SIMPLIFIER » ; la section UC08 est désormais aux l. 205-217 :
-  UC08-RJ-TOUS l. 209, UC08-REGEN l. 214, UC08-RO-IMPORT l. 215, UC08-DESIGNE-LIT l. 216, UC08-SIMPLIFIER l. 217), le registre (C-3, C-21,
+  UC08-PERIMETRE annotée « Remplacée pour la première version par UC08-SIMPLIFIER » ; la section UC08 est désormais aux l. 205-218 :
+  UC08-RJ-TOUS l. 209, UC08-REGEN l. 214, UC08-RO-IMPORT l. 215, UC08-DESIGNE-LIT l. 216, **UC08-E1-LIRE l. 217** (réponse à Q-E1,
+  inscrite par la session en `07acc3c9`), UC08-SIMPLIFIER l. 218), le registre (C-3, C-21,
   O-20, O-21 de ce tour, table « ordre de passage » l. 557-579), les fiches des autres sessions et `docs/guide/08-documents-modeles.md`
   (l. 82-83, phrase OneNote, hors de la cellule UC-08).
 - **Coordination** (`origin/claude/cool-curie-c6snmd`) : **`c08a1ac9`** (passage du 2026-10-20 après les fusions de domaine : SEC
@@ -48,7 +49,7 @@ mot ; **[C]** choix de la coordination (réversible, R-42) ; **[H]** hypothèse 
 
 ## 0. Synthèse
 
-1. **Les décisions qui font la première version** [D] : UC08-SIMPLIFIER (l. 217, texte au §1.1) : « Je bouche toutes les fuites
+1. **Les décisions qui font la première version** [D] : UC08-SIMPLIFIER (l. 218, texte au §1.1) : « Je bouche toutes les fuites
    (sécurité). Un compte qui ne lit qu'une partie d'un projet est en lecture seule, avec une seule exception : modifier les champs et l'état
    de l'action où il est désigné. […] » ; **UC08-DESIGNE-LIT** (l. 216) : « Zoé ne modifie l'action où elle est désignée que si ses droits
    lui permettent aussi de la lire ; sinon l'administrateur lui donne la lecture (par exemple la règle « @moi ») ; aucune fuite. » ;
@@ -133,7 +134,7 @@ mot ; **[C]** choix de la coordination (réversible, R-42) ; **[H]** hypothèse 
   | Q-RO-IA | « (a) : un rédacteur de réunion à portée partielle peut faire extraire par l'assistant les actions de la transcription de sa réunion et publier ces propositions selon ses rôles ; il ne peut pas les accepter (Q-RO) ; toute autre demande à l'assistant lui est refusée. » |
   | Q-DES-W | « (b) : sur une action où il est désigné, un compte de portée partielle modifie les champs et change l'état selon ses rôles, mais ne supprime ni ne crée ; le mode « lecture + modification » ouvre la même chose à une personne désignée qui ne lit pas l'action. » |
 
-- **[D] Arbitrages du 20 octobre 2026** (`docs/DECISIONS.md` l. 179-185 et 209-217) :
+- **[D] Arbitrages du 20 octobre 2026** (`docs/DECISIONS.md` l. 179-185 et 209-218) :
 
   | Code | Décision ou réponse (mot pour mot) |
   |---|---|
@@ -148,6 +149,7 @@ mot ; **[C]** choix de la coordination (réversible, R-42) ; **[H]** hypothèse 
   | UC08-REGEN | Réponse du propriétaire, mot pour mot : « si elle doit généré le CDC faut bien qu'elle puisse voir tous les éléments car sinon il serait incomplet par contre si on demande a une personne de remplir qu'une partie du cdc il faut qu'elle voit que la partie qui la concerne ». Reformulation reposée, réponse mot pour mot : « celui qui génère le CDC complet doit tout voir, et celui qui ne remplit qu'une partie ne voit que sa partie ». « **Revu aussitôt par UC08-SIMPLIFIER** (ci-dessous) : le remplissage partiel est reporté après la première version. » |
   | UC08-RO-IMPORT | Question : « Pour Carla, qu'est-ce qui l'emporte ? » Réponse : « La lecture seule (Recommandé) » : « sur ce projet, Carla ne peut ni importer un fichier ni lancer un connecteur ; la règle de SEC-3 reste vraie pour les autres comptes (à transmettre aux sessions SEC et CF par la coordination). » |
   | **UC08-DESIGNE-LIT** (l. 216) | Question : « Zoé est désignée responsable de l'action « Commander les matériaux », mais ses droits ne lui permettent pas d'ouvrir cette action (elle ne lit que les réunions). Aujourd'hui, si elle modifie l'état de l'action, le logiciel lui renvoie l'action entière, description comprise : elle lit ce qu'elle ne devrait pas lire. Que faire en première version ? » Réponse : « Il faut pouvoir la lire (Recommandé) » : « Zoé ne modifie l'action où elle est désignée que si ses droits lui permettent aussi de la lire ; sinon l'administrateur lui donne la lecture (par exemple la règle « @moi ») ; aucune fuite. » |
+  | **UC08-E1-LIRE** (Q-E1, l. 217) | Question : « Wil a le droit de modifier les actions du projet « Travaux », mais pas de les lire (c'est réglable dans les rôles). Quand il change le titre d'une action, le logiciel lui renvoie l'action entière, description comprise : il lit ce qu'il ne devrait pas lire. Que faire en première version ? » Réponse : « Lire pour modifier (Recommandé) » : « même règle que pour Zoé, on ne modifie que ce qu'on peut lire ; Wil est refusé tant que ses rôles ne lui donnent pas aussi la lecture ; aucune fuite, une petite tranche de plus. » |
   | UC08-SIMPLIFIER | Question : « Pour la gestion des droits, quelle ambition pour la première version ? » Réponse : « Simplifier (Recommandé) » — option décrite : « Je bouche toutes les fuites (sécurité). Un compte qui ne lit qu'une partie d'un projet est en lecture seule, avec une seule exception : modifier les champs et l'état de l'action où il est désigné. Je reporte après la première version : les écritures de réunion de Rémi, le partage d'enregistrements, les documents liés, les trois modes de désignation et le remplissage partiel du CDC. Environ la moitié des tranches en moins. » « Change, pour la première version, UC08-PERIMETRE (« tout garder ») ; les décisions Q-RO (b), Q-RO-IA, Q-RO-SH, Q-DES-DOC, UC08-RELIRE-DOC et le mode « lecture + modification » de Q-DES-W restent acquises pour la suite, non construites en première version (à relire par la coordination). » |
 
 - **[D] Q-AP-ADM** (inscrite par AP, `e9aec0ef`, intégrée sur la coordination : `docs/DECISIONS.md` de `128724b4` l. 231) : « Réponse du propriétaire, mot pour mot : « Autoriser » — option
