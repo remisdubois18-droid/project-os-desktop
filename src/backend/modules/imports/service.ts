@@ -57,6 +57,8 @@ import {
   workbookSheets,
   type CsvParseResult,
   type CsvTable,
+  type Plan,
+  type PlanInput,
   type PlannedRow,
 } from '../../../core/imports';
 import { writeFileAtomic } from '../../util/files';
@@ -157,44 +159,77 @@ class RollbackSignal extends Error {}
 
 const OUTCOME_OF_STATUS = { create: 'created', update: 'updated', unchanged: 'unchanged', skip: 'skipped', error: 'error' } as const;
 
-/** Message du plan remplacé par celui de SEC-1 (ligne sans titre dont la référence n'est pas rapprochée). */
-const TITLE_AND_REF_MISSING = 'Titre vide et référence introuvable : la ligne ne peut ni créer ni mettre à jour un objet.';
-
-/** Ligne d'un compte partiel dont la référence ne désigne aucun objet qu'il lit (décision SEC-1). */
-const unreadReference = (ref: string): string =>
-  `La référence « ${ref} » ne désigne aucun élément que ce compte lit dans ce projet : la ligne n’est ni rapprochée ni créée (aucun doublon, rien de modifié). Si l’élément existe, faites importer la ligne par un compte qui le lit ; sinon, excluez la colonne de référence.`;
+/**
+ * Refus d'une ligne par un compte partiel (décisions SEC-1 et SEC-3) : un seul message, en langage simple, quelle que
+ * soit la raison (référence inexistante, référence cachée, titre caché, titre nouveau) ; il ne conseille jamais de
+ * retirer la colonne de référence (la ligne créerait alors un doublon d'un élément caché).
+ */
+const PARTIAL_IMPORT_REFUSAL =
+  'Ce compte ne peut, par import, que mettre à jour des éléments qu’il voit : cette ligne ne correspond à aucun d’eux, elle n’est pas importée (rien n’est créé ni modifié). Créez l’élément à l’écran, ou faites faire l’import complet par un compte qui voit tout le projet.';
 
 /**
- * Décision SEC-1 (chantier `sec-fuites-modules`, interprétation inscrite) : pour un compte partiel, une référence qui ne
- * désigne aucun objet qu'il lit — objet caché **ou** inexistant, les deux sont indiscernables — met la ligne en erreur,
- * avec le même message : rien n'est créé (aucun doublon d'un objet caché) ni modifié (une ligne en erreur n'est jamais
- * écrite). `readable` : objets lus par le compte (ceux du rapprochement) ; règle de `byRef` du plan (objets non
- * supprimés, tous types, référence en majuscules) : une référence d'un objet lu d'un autre type garde le rendu du module.
- * Le texte de la référence est celui de la cellule (`readTargetCell` : rogné), écrit par la personne dans son fichier.
+ * Plan d'un compte partiel (décisions SEC-1 et SEC-3, chantier `sec-fuites-modules`) : l'import ne fait que mettre à
+ * jour des objets **lus** ; il ne crée rien. `input.existing` : les seuls objets lus (rapprochement, champs
+ * « référence », candidats d'un titre ambigu) — un objet caché est absent, la réponse ne dépend donc que des objets lus,
+ * jamais de l'existence d'un objet caché.
+ * - Ligne refusée, toutes avec le même message et la même forme : référence (dernière colonne « Référence », règle du
+ *   plan) qui ne désigne aucun objet lu, cachée ou inexistante ; ou ligne titrée qui n'est rapprochée d'aucun objet lu
+ *   (titre caché, nouveau, ou ambigu entre objets lus) : elle créerait un objet.
+ * - Une ligne refusée ne rapproche ni ne « réserve » rien : le plan est recalculé avec ses cellules de titre et de
+ *   référence vidées (sinon un objet lu de même titre, rapproché puis refusé, faisait proposer « ignorer » à la ligne
+ *   légitime suivante : `already_matched`, `duplicate_title`). Le rapprochement d'une ligne ne dépend pas des autres
+ *   lignes : l'ensemble des lignes refusées est le même aux deux passes. Colonnes (échantillons), cibles, valeurs et
+ *   problèmes : ceux du fichier tel quel (première passe).
+ * - « Créer » n'est jamais une décision permise ni retenue (choix « créer » demandés retirés avant le plan).
  */
-function refuseUnreadReferences(rows: PlannedRow[], columns: readonly { header: string; target: string }[], readable: readonly Item[]): void {
-  const refs = new Set(readable.filter((i) => !i.deletedAt).map((i) => i.ref.toUpperCase()));
-  const column = columns.find((c) => c.target === 'ref')?.header ?? null;
-  for (const row of rows) {
-    const rv = row.cells.find((c) => c.target === 'ref')?.display ?? '';
-    if (!rv || refs.has(rv.toUpperCase())) continue;
-    Object.assign(row, {
-      title: row.cells.find((c) => c.target === 'title')?.display ?? row.title,
-      status: 'error',
-      proposed: null,
-      decision: null,
-      allowed: [],
-      match: null,
-      ambiguous: [],
-      state: null,
-      statePath: [],
-      changes: [],
-      warnings: [],
-      warningDetails: [],
-      decisionTaken: false,
-      errors: [{ column, message: unreadReference(rv) }, ...row.errors.filter((e) => e.message !== TITLE_AND_REF_MISSING)],
-    } satisfies Partial<PlannedRow>);
+function planForPartialAccount(input: PlanInput): Plan {
+  const settings: ImportSettings = input.settings.decisions
+    ? { ...input.settings, decisions: Object.fromEntries(Object.entries(input.settings.decisions).filter(([, d]) => d !== 'create')) }
+    : input.settings;
+  const first = buildPlan({ ...input, settings });
+  const readRefs = new Set(input.existing.filter((i) => !i.deletedAt).map((i) => i.ref.toUpperCase()));
+  const refused = new Set<number>();
+  for (const row of first.rows) {
+    const ref = row.cells.filter((c) => c.target === 'ref').at(-1)?.display ?? '';
+    const title = row.cells.find((c) => c.target === 'title')?.raw.trim() ?? '';
+    if ((ref && !readRefs.has(ref.toUpperCase())) || (!row.match && title)) refused.add(row.index);
   }
+  let rows = first.rows;
+  if (refused.size) {
+    const blank = new Set(first.columns.filter((c) => c.target === 'title' || c.target === 'ref').map((c) => c.index));
+    const table: CsvTable = { ...input.table, rows: input.table.rows.map((r, i) => (refused.has(i) ? { ...r, cells: r.cells.map((c, ci) => (blank.has(ci) ? '' : c)) } : r)) };
+    const second = buildPlan({ ...input, table, settings });
+    rows = first.rows.map((r, i) => (refused.has(i) ? r : second.rows[i]!));
+  }
+  for (const row of rows) {
+    if (refused.has(row.index) || row.decision === 'create') refuseRow(row);
+    else row.allowed = row.allowed.filter((d) => d !== 'create');
+  }
+  return { ...first, rows };
+}
+
+/** Ligne refusée à un compte partiel : forme unique, sans rien qui dépende d'un objet (ni rapprochement, ni candidat). */
+function refuseRow(row: PlannedRow): void {
+  Object.assign(row, {
+    title: row.cells.find((c) => c.target === 'title')?.display ?? '',
+    status: 'error',
+    proposed: null,
+    decision: null,
+    allowed: [],
+    match: null,
+    ambiguous: [],
+    duplicateOf: null,
+    state: null,
+    statePath: [],
+    changes: [],
+    errors: [{ column: null, message: PARTIAL_IMPORT_REFUSAL }],
+    warnings: [],
+    warningDetails: [],
+    decisionTaken: false,
+    titleValue: null,
+    patch: {},
+    phaseValue: undefined,
+  } satisfies Partial<PlannedRow>);
 }
 
 /** Nom de la copie du fichier importé : règle unique des noms portables (`portableFileName`, revue NOUVEAU-C-1). */
@@ -484,17 +519,21 @@ export class ImportService {
     } : this.loadTable(p.sourcePath, content, settings);
     const table = loaded.table;
     const fileName = basename(p.sourcePath);
-    // Compte partiel (décision SEC-1, chantier `sec-fuites-modules`) : compte qui ne lit pas sans condition tout objet
-    // du projet — propriété de ses permissions, jamais des données (critère du filtre S1 d'`access`). Rapprochement sur
-    // les seuls objets qu'il lit : titres, références, champs « référence », candidats d'un titre ambigu, et empreinte
-    // (révisions) ; un objet caché est traité comme absent. Mode individuel, lecteur de tout le projet, nouveau projet :
-    // tous les objets, réponse inchangée (empreinte comprise).
+    // Compte partiel (décisions SEC-1 et SEC-3, chantier `sec-fuites-modules`) : propriété de ses permissions, jamais
+    // des données (sinon la réponse dirait qu'un objet caché existe). Non partiel : le compte lit sans condition tout
+    // objet de **chaque type** de la méthode dans ce projet (`allOfType`, qui couvre la lecture de tout le projet ou de
+    // tout l'espace) — l'import peut rapprocher une référence de tout type (avertissement « autre type »), lier par un
+    // champ « référence », et l'empreinte porte les révisions de tous les objets du projet ; `items.list` ne rend que des
+    // objets de types de la méthode. Jamais la décision sur une cible d'espace : la permission dérivée « copie
+    // partielle » l'accorde à un compte partiel dès que le poste détient une copie (`access/reach.ts`).
+    // Partiel : rapprochement sur les seuls objets lus, aucune création (`planForPartialAccount`), empreinte des seuls
+    // objets lus. Mode individuel, lecteur de tout, nouveau projet : tous les objets, réponse inchangée.
     const all = project ? this.s.items.list({ projectId: project.id }) : [];
     const reads = project ? readDecider(this.s, 'import') : null;
-    const partial = !!project && !reads!.allItems(project.id);
+    const partial = !!project && !def.objectTypes.every((t) => reads!.allOfType(project.id, t.key));
     const existing = partial ? all.filter((i) => reads!.row(i)) : all;
-    const plan = buildPlan({ table, def, type, existing, currentPhase: project?.currentPhase ?? def.phases[0]?.key ?? null, settings, fileName });
-    if (partial) refuseUnreadReferences(plan.rows, plan.columns, existing);
+    const planInput: PlanInput = { table, def, type, existing, currentPhase: project?.currentPhase ?? def.phases[0]?.key ?? null, settings, fileName };
+    const plan = partial ? planForPartialAccount(planInput) : buildPlan(planInput);
 
     if (database) {
       const diagnostics = typedMappingDiagnostics(database.result, plan.columns, plan.targets, settings);
@@ -585,6 +624,7 @@ export class ImportService {
     };
     // Empreinte : l'aperçu tel qu'affiché + l'état des objets du projet (révisions) au moment de l'aperçu ; pour un
     // compte partiel, des seuls objets qu'il lit (SEC-1 : un objet caché modifié ne provoque pas de `CONFLICT`).
+    // `decisionsTaken` et `counts` : des lignes de ce plan, donc des seuls objets lus.
     const fingerprint = checksumOf({ preview, target: p.target, revisions: existing.map((i) => [i.id, i.rev]), project: project ? [project.id, project.rev] : null });
     return { preview: { ...preview, fingerprint }, plan: plan.rows, context, content, settings };
   }
@@ -1113,11 +1153,17 @@ export class ImportService {
       const def = this.s.projects.methodOf(project);
       const type = this.documentTypes(def).find((t) => t.key === p.typeKey);
       if (!type) throw new PosError('VALIDATION', `Le type « ${p.typeKey} » n’est pas un type de document de la méthode.`);
+      // Objet que le compte ne lit pas (relecture SEC, HZ-2) : sa référence n'est jamais rendue. Hors document créé par ce
+      // lot dans ce projet (provenance du lot : la création du compte lui-même, lignes réduites ensuite par `access`),
+      // même refus qu'un identifiant introuvable (celui d'`items.get`) : rien ne dit que l'objet existe.
+      const reads = readDecider(this.s, 'import');
       const rows: RowRecord[] = p.results.map((r, index) => {
         let item: Item | null = null;
         if (r.outcome === 'created') {
           if (!r.itemId) throw new PosError('VALIDATION', `Ligne ${index + 1} : élément créé non indiqué.`);
           item = this.s.items.get(r.itemId);
+          const ownOfBatch = !!p.batchId && item.origin.kind === 'import' && item.origin.importId === p.batchId && item.projectId === project.id && item.typeKey === type.key;
+          if (!ownOfBatch && !reads.row(item)) throw new PosError('NOT_FOUND', 'Élément introuvable.', { id: r.itemId });
           if (item.projectId !== project.id || item.typeKey !== type.key) throw new PosError('VALIDATION', `${item.ref} n’est pas un document de ce projet.`);
           if (p.batchId && (item.origin.kind !== 'import' || item.origin.importId !== p.batchId)) {
             throw new PosError('VALIDATION', `${item.ref} ne porte pas la provenance de ce lot d’import.`);
