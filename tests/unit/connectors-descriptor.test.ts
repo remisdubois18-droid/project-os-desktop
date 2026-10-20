@@ -71,7 +71,7 @@ describe('R-10 : schéma du descripteur', () => {
     ['Cookie', 'cookie'],
     ['Proxy-Authorization', 'proxy-authorization'],
     ['Host', 'host'],
-  ]) {
+  ] as const) {
     it(`en-tête interdit refusé sous les deux formes : « ${upper} » et « ${lower} »`, () => {
       for (const name of [upper, lower]) {
         expect(() => parseDescriptor({ ...BASE, headers: { [name]: 'x' } }), name).toThrow(/En-tête interdit dans un descripteur/);
