@@ -329,6 +329,11 @@ export function setAuthorityJournal(app: object, fn: ((tx: CaptureTransaction) =
   else authorityJournals.delete(app);
 }
 
+/** Dossier de récupération pas encore construit (commit de contrat de la tranche T1c). */
+function recoveryPending(): never {
+  throw new PosError('UNSUPPORTED', 'Dossier de récupération indisponible dans cette version.');
+}
+
 /** Taille maximale d'une archive de l'état du point reçue par `sync.join`. */
 const SNAPSHOT_MAX_BYTES = 1024 * 1024 * 1024;
 
@@ -443,6 +448,11 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
     'sync.remoteHistory': (p) => svc().remoteHistory(p),
     'sync.fetchContent': (p) => svc().fetchContent(p),
     'sync.fetchCopyAttachment': (p) => svc().fetchCopyAttachment(p),
+    // Dossier de récupération (T1c, D-SD-9 A) : contrat posé, implémentation dans le commit suivant de la tranche.
+    'sync.recoveryList': () => recoveryPending(),
+    'sync.recoveryOpen': () => recoveryPending(),
+    'sync.recoveryExport': () => recoveryPending(),
+    'sync.recoveryErase': () => recoveryPending(),
     'sync.join': async (p) => {
       const check = checkPointEndpoint(p.url);
       if (!check.ok || !check.url) throw new PosError('VALIDATION', check.problems[0] ?? 'Adresse invalide.');
