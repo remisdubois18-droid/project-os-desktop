@@ -1,6 +1,6 @@
 > **Proposition de conception v11, révisée le 2026-10-20 par la session de domaine AP (UC-41)**, selon le deuxième tour de
 > relecture (r2 : **v10 approuvée**, commit `426aa066`, 6 défauts mineurs ; texte reproduit au §9.13, réponses au §10.1).
-> Statut : **à relire par l'architecte**. Tranches déclarées prêtes par la fiche : aucune. Dès l'intégration d'`ap-T0` et
+> Statut : **approuvée par la relecture d'architecte du 2026-10-20 (r3, v11, commit `a0c2629f`)**, 4 défauts mineurs en annexe finale, à reprendre à la prochaine révision ; seule correction faite depuis : la puce `docs/DECISIONS.md` de la section « Fichiers attribués » (mineur 1 en partie, essayée par le relecteur). Tranches déclarées prêtes par la fiche : aucune. Dès l'intégration d'`ap-T0` et
 > la levée des demandes bloquantes à la coordination : T17 (après O-16) et T0p (après O-11, O-13, O-16 et le contrôle
 > d'activation de la zone) (§3, §4.3). Questions au propriétaire : 1 posée par la session (Q-AP-ADM), répondue ; 0 ouverte
 > (§4.4). Les chemins `/tmp/…` et `/dev/shm/…` cités désignent des sondes de sessions de conception, non conservées.
@@ -73,6 +73,7 @@ lue, l. 300). Elle ne porte que ce que la session peut construire avant O-11 : c
 
 - **UC** : UC-41 (« Utilisateur : solliciter les assistants Projet, Réunion ou Administration. »)
 - `docs/conception/propositions-2026-10-17/assistants-projet-admin.md` (cette fiche)
+- `docs/DECISIONS.md` : seulement la section « Assistants (session `AP`, branche `claude/chantier-ap-assistants`) » (réponses du propriétaire, mot pour mot)
 - `src/core/access/catalog.ts` : seulement les lignes des tranches de la session (libellé du groupe en T17 ; lignes de T6, T9, T14, T15), une tranche à la fois (fichier partagé de la ligne AP ; aussi attribué à IDENTITE, AC-22)
 - `tests/unit/access.test.ts` : seulement l'essai du libellé (T17) et le plafond (T6, T14), une tranche à la fois (fichier partagé de la ligne AP ; aussi attribué à K, AC-22)
 
@@ -2749,7 +2750,7 @@ Une ligne par livraison de la session AP ; la coordination l'intègre et écrit 
 |---|---|---|---|---|---|
 | Fiche v9 | `2ed0bf2c` | `docs/conception/propositions-2026-10-17/assistants-projet-admin.md` | aucune (aucun contrat changé) | aucune (aucune tranche de la fiche intégrée ; statut inchangé) | relectures à `84004abf` ; `git fetch --unshallow`, P-8 sur les 119 branches d'`origin` (15 non intégrées, aucune sur les fichiers de la fiche) ; relecture r1 : non approuvée (1 majeur, 10 mineurs, §9.11) |
 | Fiche v10 | `426aa066` | idem | aucune | aucune | relectures à `e9aec0ef` ; P-8 (122 branches, 17 non ancêtres, aucune sur les fichiers de la fiche) ; `npm run lint:overlaps` : code 0 avec la zone sous titre inactif (note « AP : aucune section », vérification incomplète) ; zone activée à l'essai : code 1 (AC-21) ; relecture r2 : **approuvée**, 6 mineurs (§9.13) |
-| Fiche v11 | à venir | idem | aucune | aucune | relectures à `dd2a295c` ; P-8 (aucune branche non intégrée sur les fichiers de la fiche, ni sur `CORR-IDENTITE.md` ou `K-collaboration.md`) ; `npm run lint:overlaps` : code 0, « aucun chevauchement trouvé » (détail ci-dessous) ; aucun essai de produit lancé |
+| Fiche v11 (approuvée r3) | `a0c2629f` ; annexe r3 et puce `DECISIONS.md` : commit suivant | idem | aucune | aucune | relectures à `dd2a295c` ; P-8 (aucune branche non intégrée sur les fichiers de la fiche, ni sur `CORR-IDENTITE.md` ou `K-collaboration.md`) ; `npm run lint:overlaps` : code 0, « aucun chevauchement trouvé » (détail ci-dessous) ; aucun essai de produit lancé |
 | | | | | | |
 
 **Contrôle automatique de la v11** [V] : `npm run lint:overlaps` (`check-overlaps.mjs --statique`) sur l'arbre de travail
@@ -2770,3 +2771,159 @@ ordre), O-16 (fonctions `UC41.*` déplacées à AP, ou COORD responsable et AP c
 les touchent) ; **non bloquantes** — O-14 (chemin `tests/integration/access-precisions-m.test.ts`, l. 552), O-17 (demande à
 `uc08-visibilite` : rejeu de `providers-admin-ask` par RO-2, à recopier dans sa fiche), O-18 (partage de `catalog.ts` et
 `access.test.ts` écrit dans les fiches IDENTITE et K) ; tranche T0p ajoutée à la suite d'`ap-T0`.
+
+## Annexe — dernière relecture d'architecte (r3, v11, 2026-10-20), texte reçu
+
+### Relecture hostile de la fiche `assistants-projet-admin` v11 (r3, dernier tour)
+
+**Ce que j'ai relu.** La fiche est au commit `a0c2629f`. L'arbre de travail est propre ; la branche
+`origin/claude/chantier-ap-assistants` est au même commit. Écart avec la v10 : `git diff 426aa066 HEAD`. J'ai aussi relu
+`docs/DECISIONS.md:216`, complétée par `dd2a295c`. Le code n'a pas changé depuis `84004abf`.
+
+**Ce que j'ai lancé**, sans rien écrire dans le dépôt :
+- `git fetch --all --prune` (références distantes seulement) ;
+- `npm run lint:overlaps` ;
+- `node scripts/controle/check-overlaps.mjs --statique` ;
+- `check-overlaps --chantier AP`, deux fois : sans base, puis avec `--base origin/claude/cool-curie-c6snmd` ;
+- une copie du dépôt dans le dossier de travail, pour essayer la correction proposée au défaut 1.
+
+Les numéros de ligne renvoient à la fiche au commit `a0c2629f`.
+
+#### Verdict : approuvée
+
+Il n'y a ni défaut bloquant ni défaut majeur, et il reste 4 défauts mineurs, pour l'annexe. Les 6 mineurs de la r2 sont corrigés
+dans le texte, et chaque correction est vérifiée au code. Deux corrections ont toutefois produit chacune un défaut nouveau : le
+défaut 1 (section active et contrôle d'activation) et le défaut 2 (`checkConsent` et aperçu).
+
+---
+
+#### Mesures demandées
+
+| Commande | Code | Résultat |
+|---|---|---|
+| `npm run lint:overlaps` | 0 | « aucun chevauchement trouvé » |
+| `check-overlaps --statique` | 0 | 0 bloquant ; 131 « à examiner », contre 123 avant. Les 8 nouveaux : IDENTITE sur `src/core/access/**`, K sur `tests/unit/access*.test.ts`, six `FICHIER_ATTRIBUE_AILLEURS` sur les fonctions `UC41.*`. La note « AP : aucune section » a disparu. Conforme au §11 |
+| `check-overlaps --chantier AP`, sans base | 2 | base retenue par défaut : `origin/devin/preparation-locale` ; 2 825 « bloquants » `HORS_ATTRIBUTION`. Résultat sans valeur |
+| `check-overlaps --chantier AP --base origin/claude/cool-curie-c6snmd` | 2 | **1 bloquant** : « AP modifie `docs/DECISIONS.md`, hors de ses fichiers attribués » ; 9 « à examiner », les mêmes que ci-dessus plus `UC_PARTAGE` ; 2 informations (`MODIF_CONCURRENTE` sur `DECISIONS.md`, avec UC08 et SEC) ; 7 « vérifications non exécutées » (branches `codex/*` absentes, AC-5) |
+
+---
+
+#### Défauts
+
+### 1. Mineur, introduit par la v11 : le contrôle d'activation ne peut pas réussir tel qu'écrit, et `docs/DECISIONS.md` manque à la section active
+
+- **Sections** : §3, « Contrôle d'activation » (l. 997-1002) ; « Fichiers attribués » (l. 67-83) ; T0p (l. 1074) ; §4.3,
+  ligne T0p (l. 1679).
+- **Preuves** :
+  - La règle exige que `check-overlaps --chantier AP` rende « aucun chevauchement trouvé » (code 0), « sinon T0p n'est pas
+    lancée ». C'est impossible aujourd'hui, pour trois raisons :
+    - **Branches `codex/*` absentes.** Les 7 « vérifications non exécutées » sur les branches `codex/*` donnent toujours
+      « vérification incomplète » (code 2). La fiche les sait illisibles (AC-5).
+    - **Base par défaut.** Sans `--base`, le contrôle compare à `origin/devin/preparation-locale` et rend 2 825 constats.
+    - **`docs/DECISIONS.md`.** Depuis que la fiche a une section active, le contrôle vérifie aussi `HORS_ATTRIBUTION`
+      (`overlaps-lib.mjs:688-690`, seulement quand des puces existent). La branche AP modifie `docs/DECISIONS.md` (`e9aec0ef`,
+      `dd2a295c`), ce que le propriétaire permet : chaque session inscrit ses réponses « dans sa seule section »
+      (`DECISIONS.md:187-190`). La section active ne le déclare pourtant pas.
+  - Conséquences :
+    - Le moment C de cette intégration (fiche et `DECISIONS.md`) rendra un bloquant.
+    - Chaque nouvelle réponse inscrite par la session le rendra de nouveau.
+    - À la lettre, T0p ne serait jamais lancée.
+- **Correction attendue** :
+  - Ajouter à la section active la puce « `docs/DECISIONS.md` : seulement la section « Assistants (session AP) », réponses
+    du propriétaire mot pour mot ». Essayé sur une copie : `--statique` rend toujours code 0, sans aucun constat nouveau.
+  - Écrire la commande exacte : `check-overlaps --chantier AP --base origin/claude/cool-curie-c6snmd`.
+  - Écrire le critère attendu : aucun bloquant concernant AP ; « vérification incomplète » admise seulement pour les branches
+    `codex/*` de l'AC-5, relevée par la revue.
+
+### 2. Mineur, introduit par la v11 : `checkConsent` ne connaît pas le genre « transcription » à l'aperçu, et l'effet sur les aperçus n'est pas écrit
+
+- **Sections** : §2.2.1 (l. 620-627) ; T3 (l. 1122-1148).
+- **Preuves** :
+  - La fiche dit que `prepare` « connaît `meeting.text` ou `meeting.transcription` selon `recordingGuard` »
+    (`contracts/api/providers.ts:128-138`), et l'essai de T3 l'utilise : « genre tiré de `recordingGuard`, connu avant
+    `checkConsent` » (l. 1143-1144).
+  - Or `recordingGuard` n'existe que sur `providers.run`. `providers.preview` prend `assistantInput` seul
+    (`providers.ts:118`), et `recordings.previewExtraction` l'appelle sans garde (`recordings/service.ts:1321, 1332`).
+  - À l'aperçu d'une extraction, `checkConsent` ne contrôle donc que `meeting.text`. Avec un accord ancien (texte seul),
+    l'aperçu passe et l'envoi est refusé : l'aperçu n'est plus exact quant à l'accord (§2.1 point 2).
+  - Plus largement, puisque `checkConsent` passe « avant le premier `build` », `providers.preview`,
+    `recordings.previewExtraction` et `askPreview` deviennent refusés quand l'accord ne couvre pas la demande. C'est un
+    changement de comportement de l'aperçu, qu'aucun essai ne décrit.
+  - Signature incohérente : `stillCurrent(connection)` à la l. 617, `stillCurrent(connection, demande)` à la l. 627.
+- **Correction attendue** :
+  - Dire ce que fait l'aperçu :
+    - soit il signale l'accord manquant sans refuser ;
+    - soit il refuse, et le genre de la transcription est alors connu à l'aperçu, par un marqueur additif du contrat
+      `providers.preview`, à faire passer par O-12.
+  - Ajouter l'essai : aperçu puis envoi d'une extraction avec un accord texte seul.
+  - Unifier la signature de `stillCurrent`.
+
+### 3. Mineur : liste blanche de l'assistant Administration presque complète, mais deux portes restent et la limite est surestimée
+
+- **Sections** : §2.3 (l. 683-696), §2.11 (l. 960-962), T2 (l. 1193-1226).
+- **Preuves** :
+  - **Champs de méthode.** La liste exclut bien `projectCount` (`methods.ts:44, 78`), `deprecation`, les dates, `checksum`,
+    les brouillons et les versions dépréciées. `origin` est une énumération (`method.ts:482`). Aucune API ne fabrique de
+    méthode à partir d'un projet (`core.ts:83-104`). Aucun autre champ de `MethodVersionSummary` ne compte ni ne nomme un
+    projet.
+  - **Champs d'espace.** Le contexte n'en reçoit aucun, ni nom d'espace, ni comptes, ni journal (§2.3).
+  - **Première porte : `definition.modules`.** C'est un enregistrement ouvert, `z.record(z.string(), z.unknown())`
+    (`method.ts:474`). Seuls `finance`, `meetings` et `risks` y ont un schéma (`core/*/config.ts`). La liste blanche s'arrête
+    aux clés du premier niveau et envoie ce bloc en entier, quel qu'en soit le contenu.
+  - **Seconde porte : les textes libres.** `name`, `description` (5 000 caractères, `method.ts:451-452`), les libellés et les
+    valeurs littérales des conditions et défauts (`method.ts:74, 99-102, 163`) sont écrits par l'administrateur et peuvent
+    nommer un projet, par exemple une méthode « Voirie 2026 ». La conception tient « aucune donnée tirée d'un projet par le
+    code ». Le §2.11 promet pourtant davantage : « cet assistant ne lit ni ne rend aucune donnée de projet » (l. 962).
+  - **Témoins d'intégration.** « Zoé Témoin » et « Motif témoin Voirie » ne prouvent pas l'exclusion du champ
+    `deprecation`. Une version publiée a toujours `deprecation: null` (`methods.ts:79-80`, remise à zéro à la remise en
+    service, l. 409). Ces témoins ne peuvent donc échouer que si l'on envoie aussi les versions dépréciées. La preuve de la
+    liste blanche est l'essai unitaire, qui est bien construit.
+- **Correction attendue** :
+  - N'envoyer de `modules` que les blocs de modules connus, relus par leur schéma, et écarter les clés inconnues.
+  - Écrire au §2.11 : « aucune donnée tirée des projets ; les textes de configuration écrits par l'administrateur partent
+    tels quels ».
+  - Dire que les témoins de dépréciation vérifient le filtre des versions, pas celui des champs.
+
+### 4. Mineur : la demande O-17 ne demande pas à `uc08-visibilite` de retirer ses renvois à I-AP-1
+
+- **Section** : O-17 (l. 1906-1910).
+- **Preuves** : la v17 de `uc08-visibilite`, en brouillon sur sa branche `origin/claude/chantier-uc08-visibilite`
+  (`780de184`), renvoie encore « pour l'assistant Administration » à « I-AP-1, v9 », aux l. 268-269, 1132, 1388 et 1493.
+  I-AP-1 est supprimée depuis la v10 et remplacée par la décision Q-AP-ADM (`DECISIONS.md:216`).
+- **Correction attendue** : compléter O-17 : remplacer I-AP-1 par Q-AP-ADM dans la fiche `uc08-visibilite`, en plus du rejeu
+  de `providers-admin-ask`. Préciser aussi que la demande est à recopier dans la fiche **`uc08-visibilite`** (P-9) : « cette
+  fiche » est ambigu.
+
+---
+
+#### Défauts de la r2 : vérification de la correction
+
+| r2 | Corrigé ? | Vérification |
+|---|---|---|
+| 1 (T17 masquée ; IDENTITE et K) | **oui** | Section active réduite (l. 67-83) ; zone inactive tenue pour une vérification incomplète (l. 87-91, §3) ; AC-22 conclut les deux recouvrements avec des preuves exactes (`CORR-IDENTITE.md:11`, `K-collaboration.md:241`, registre l. 68, 85, 254) ; O-18 ; contrôle d'activation inscrit. `lint:overlaps` à 0. Mais le contrôle d'activation est impossible tel qu'écrit, et `DECISIONS.md` manque (défaut 1) |
+| 2 (incohérences) | **oui** | §10.2 ligne 2, §11 et §5 réécrits pour l'état réel ; §11 : v10 = `426aa066` |
+| 3 (accord de T3) | **oui** | `checkConsent(connexion, { assistant, task, kinds })` après le contexte, avant le premier `build` ; `openAssistant` sans accord ; essai d'ordre dans T3 (l. 1141-1144 : projet avant accord, accord avant la clé). Reste l'aperçu (défaut 2) |
+| 4 (droits de l'essai, rejeu) | **oui** | `providers.askPreview` et `providers.ask` sur l'espace, plus `methods.list` et `methods.get` (`catalog.ts:142-143`) ; face refusée sans `providers.ask` seul ; O-17 (défaut 4) |
+| 5 (prémisse de Q-AP-ADM, trace) | **oui** | Liste blanche au §2.3 ; essai unitaire d'égalité exacte des champs ; question entière et options à `DECISIONS.md:216`, citées mot pour mot au §4.4 (vérifié par script : toutes les citations y figurent) ; la recommandation « Refuser » est tracée. Restent deux portes (défaut 3) |
+| 6 (essai `askRuns`) | **oui** | « Basile perd « Lire un projet » sur Alpha » : la trace reste en base, l'essai échoue si `projects.get` n'est pas relu ; la règle renvoie à l'étape 6 pour un projet parti (l. 588-590) |
+
+#### Synthèse
+
+**Vérifié** :
+- Citations : `DECISIONS.md:216`, `entities.ts:85-107`, `methods.ts:44, 78-80`, `method.ts:446-476`, `catalog.ts:142-143, 423`,
+  `providers.ts:128-138`, registre l. 68, 85, 90, 254.
+- Q-AP-ADM est citée mot pour mot partout. La nouvelle remarque de la fiche est juste : l'exemple posé au propriétaire
+  (« ajouter un rôle à un compte ») sort du périmètre de D2.
+- P-8 refait : 122 branches d'`origin`, 17 non intégrées, aucune sur les fichiers de la fiche, ni sur `CORR-IDENTITE.md` ou
+  `K-collaboration.md`. La branche UC08 est passée à `780de184` (v17 en brouillon, qui place E2-b avant T0p, dans le sens de
+  O-13).
+
+**Réponses aux trois points demandés** :
+- **Liste blanche** : elle tient la prémisse pour tout champ calculé ou tiré d'un projet. Restent le bloc ouvert `modules` et les
+  textes libres de l'administrateur (défaut 3).
+- **`checkConsent`** : l'ordre connexion, projet, accord, clé est juste et essayé. L'aperçu ne connaît pas le genre
+  « transcription » (défaut 2).
+- **Section active** : `lint:overlaps` et `--statique` rendent 0 et voient désormais T17. Mais `--chantier AP` relève
+  `docs/DECISIONS.md` en bloquant, et le contrôle d'activation exige un code 0 inatteignable (défaut 1).
+
+**Non vérifié** : le contenu d'`ap-T0`, qui n'est sur aucune branche poussée ; je n'ai lancé ni sonde ni essai de produit.
