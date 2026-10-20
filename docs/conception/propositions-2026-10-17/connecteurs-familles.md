@@ -4116,8 +4116,35 @@ fait ni commit sur la branche de coordination ni écriture dans `docs/CONTRACTS.
 texte proposé ; la coordination intègre, écrit ses documents et vérifie sur le produit assemblé (règle des documents, §3.5). Une entrée
 est retirée (ou marquée « intégrée, `<commit>` ») quand la coordination l'a intégrée.
 
-**État au 2026-10-20 (v13) : aucune livraison en attente.** CF0 et CF-E1b sont intégrées (`5b6cd1a6`, `43d0b2ad`, journal et statut
-par `c48c2955`) ; CF1a est prête, non construite ; CF-V (partie code) attend l'inscription du transfert du point 19 (finition 1).
+**État au 2026-10-20 (v13) : CF1a construite, relecture adverse à faire (entrée ci-dessous).** CF0 et CF-E1b sont intégrées (`5b6cd1a6`, `43d0b2ad`, journal et statut
+par `c48c2955`) ; CF-V (partie code) attend l'inscription du transfert du point 19 (finition 1).
+
+**Tranche `CF1a`** — Moteur des sources entrantes réseau (UC-39) — **construite le 2026-10-20, relecture adverse à faire** (décision
+Q-CF-F : « construire, corriger en route ») :
+- **Commits** : `f1546f38` (essais d'abord, modules nouveaux, rouges à la tête du service), `0ab7bf6e` (moteur, verts), puis ce
+  paragraphe, sur la branche locale `cf1a-build` (base `4cd5738a`, zone des connecteurs identique à `bedbb95e`) ; non poussés.
+- **Défauts du tour 3 corrigés en construction** : (1) quota restant et nombre de pages hors de l'empreinte d'application
+  (`analyseFull`), cas R-3 « quota qui baisse à chaque requête » rouge avec « quota dans l'empreinte » ; (2) R-5 a : motif propre de la
+  lecture, 10 pages de 1 000, arrêt après la page 6 (6 requêtes), rouge avec « borne de 5 000 non appliquée » (motif de `planSheetSync`
+  à la place) ; (3) R-3 b unitaire sur `canonicalSource` (rouge avec « forme canonique réduite à l'identifiant », le cas de service
+  restant vert avec ce défaut, comme annoncé) et défaut de service « lecture réutilisée sans relecture » ; (4) R-8 secret : `readRest` et
+  `probeRest` appelés directement sur un 401, ni jeton, ni `Bearer`, ni `authorization` ; `run` : politique rangée en base, `reasons` =
+  [`SOURCE_MANUAL`] ; (5) R-5 b : appels observés = requêtes reçues (rouge avec la lecture par `exchangeTyped`) ; (6) chaque défaut nommé
+  de chaque ligne joué (54 défauts, tous rouges sur leur cas, sorties gardées par la session).
+- **Fichiers** : ceux de la ligne 1 du §3.5, plus `src/backend/modules/connectors/sources/not-tested.ts` (module commun des genres non
+  traités, dans `sources/`) ; fichiers partagés de la ligne CF : **aucun** ; hors zone CF : `tests/helpers/simulated/rest-server.ts`,
+  `tests/helpers/simulated/rest-profiles/generique.ts` (nouveaux, élargissement du §5 point 52 à inscrire par la coordination).
+- **Journal des contrats** : aucune ligne (aucun contrat ni migration touchés ; `ConnectorAnalysis.source` existait depuis CF0).
+- **Écarts à la conception** : `nextPage(pagination, page, state)` reçoit l'objet `pagination` du descripteur (pas seulement le genre) ;
+  `pagination.offsetParam` et `cursorParam` ajoutés au format interne (comme `totalPointer`) ; `resourceUrl` prend `{ params, filters }`
+  et ajoute les filtres renseignés à la requête ; `sourceCreateRequest` accepte `valueMappings`, `timeoutSeconds`, `allowInsecure` ;
+  `pages` sort aussi de l'empreinte d'application ; cellules coupées à 10 000 caractères.
+- **Vérifications** : `npm run typecheck` (0), `npm run lint:boundaries` (conformes), `npm run lint:overlaps` (aucun chevauchement) ;
+  `npm run check` : 503 fichiers verts, 8 essais rouges dans 5 fichiers (`documents-one`, `documents-print-pdf-chromium`,
+  `formats-pieces` ×2, `formats-matrix`), **identiques à la base `4cd5738a`** dans cet environnement (moteur ONE et Chromium absents) ;
+  e2e `connectors-sources`, `connectors`, `connectors-webdav`, `providers` : 6 sur 6 verts (Electron 44.7.0, somme vérifiée).
+- **Limites** : `npm run verify` complet non joué ; envoi du formulaire pour une source non atteint par un essai (limite [O] du point
+  11) ; §2.18 et §3.2 restent [P] jusqu'à la relecture ; statut d'UC-39 inchangé.
 
 Gabarit d'une entrée :
 
