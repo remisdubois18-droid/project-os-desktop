@@ -20,6 +20,7 @@ Ce sont des **constats à confirmer** (hypothèses), pas des défauts prouvés :
 ## État
 
 - 2026-10-20 : chantier inscrit au registre ; session à lancer.
+- 2026-10-20 : session lancée ; quatre sondes de confirmation en cours (Opus 5.5 high, essais sondes `tests/integration/sec-sonde-*.test.ts`, non poussés) : `extensions.activity`/`panels`, `portfolio.targets`, `imports.preview`, totaux et textes libres. Résultats des sondes à reporter ici.
 
 ## Livraisons à intégrer
 
