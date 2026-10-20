@@ -97,4 +97,43 @@ export const providersMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'providers.0003_runs_scope',
+    description:
+      'UC-41 (assistants Projet et Administration, tranche T0) : traces des demandes — projet facultatif (espace pour l’Administration), tâche, compte auteur, issue « answered » (table propre au poste reconstruite, colonnes copiées par leur nom)',
+    up(db) {
+      // Table **propre au poste** : reconstruction sans perte, colonnes copiées par leur nom (jamais `SELECT *`). Les
+      // envois d'avant cette migration gardent tout, empreinte `sent_sha256` comprise ; `task` et `account_id` restent
+      // nuls pour eux. Une trace sans tâche (envoi de `providers.run`) garde un projet (contrainte ci-dessous). La colonne
+      // s'appelle toujours `project_id` (étape 6 du réalignement : traces d'un projet perdu retirées ; projet nul gardé).
+      db.exec(`
+        CREATE TABLE provider_runs_new (
+          id TEXT PRIMARY KEY,
+          config_id TEXT NOT NULL REFERENCES provider_configs(id),
+          project_id TEXT REFERENCES projects(id),
+          assistant TEXT NOT NULL,
+          task TEXT,
+          account_id TEXT,
+          at TEXT NOT NULL,
+          by_name TEXT NOT NULL,
+          destination TEXT NOT NULL,
+          model TEXT NOT NULL,
+          sent_chars INTEGER NOT NULL,
+          sent_sha256 TEXT NOT NULL,
+          outcome TEXT NOT NULL CHECK (outcome IN ('proposed', 'drafted', 'answered', 'failed')),
+          error TEXT,
+          error_kind TEXT,
+          proposal_ids TEXT NOT NULL,
+          warnings TEXT NOT NULL,
+          usage TEXT,
+          CHECK (task IS NOT NULL OR project_id IS NOT NULL)
+        );
+        INSERT INTO provider_runs_new (id, config_id, project_id, assistant, task, account_id, at, by_name, destination, model, sent_chars, sent_sha256, outcome, error, error_kind, proposal_ids, warnings, usage)
+          SELECT id, config_id, project_id, assistant, NULL, NULL, at, by_name, destination, model, sent_chars, sent_sha256, outcome, error, error_kind, proposal_ids, warnings, usage FROM provider_runs;
+        DROP TABLE provider_runs;
+        ALTER TABLE provider_runs_new RENAME TO provider_runs;
+        CREATE INDEX provider_runs_project ON provider_runs (project_id, at);
+      `);
+    },
+  },
 ];

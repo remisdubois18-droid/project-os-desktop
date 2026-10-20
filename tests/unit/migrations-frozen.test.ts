@@ -235,6 +235,10 @@ const INTEGRATED: Record<string, string> = {
   // Tranche CF0 (fiche `connecteurs-familles` §2.19, M, entrée de l'intégrateur) : barrière de version des familles de
   // connecteurs — CREATE INDEX IF NOT EXISTS seul, aucune lecture (empreinte « lectures » identique).
   'connectors.0006_barriere_familles': 'ce15218b599830aac3d4c9a0a284ae32a8f3505e6f95dacc0c868898303c02c4',
+  // Tranche T0 (fiche `assistants-projet-admin` v8, COORD) : traces des demandes aux assistants — `provider_runs` (propre
+  // au poste) reconstruite, colonnes copiées par leur nom ; INSERT SELECT dans le même `exec`, aucune lecture préalable
+  // (empreinte « lectures » identique).
+  'providers.0003_runs_scope': '9f01fbc99b1e9765b2d59ce305bd6a082c8675a131e1c7cb00eb679ff46619f1',
 };
 
 /**
