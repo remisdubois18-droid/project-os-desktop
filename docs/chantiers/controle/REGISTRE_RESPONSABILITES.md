@@ -536,6 +536,10 @@ finitions de la troisième vague (P-8 refait sur `12395101` par la fiche ; `sd-T
 En file (fiche v16) : `uc08-RJ` (une ligne de `catalog.ts`, après `ap-T0`), `uc08-RO-2` (après Q-RO-SH et Q-DES-DOC, questions au
 propriétaire, `DECISIONS_A_PRENDRE.md` §9).
 
+**État au 2026-10-20** : `sd-T3a`, `uc08-E2`, `uc08-ACC-1a`, `sd-T2c` (troisième vague), `ap-T0` (quatrième) et `uc08-RO-1`,
+`uc08-T8b` (cinquième) approuvées par leurs relectures (construction, finitions) et intégrées ; vérification de l'assemblage dans les
+commits. Les notes de fiche des constructeurs sont transmises aux sessions de domaine UC08, AP et SD, qui tiennent désormais leurs fiches.
+
 ### Quatrième vague : `ap-T0`, lancée le 2026-10-19 dans la nuit (moment A fait par la coordination)
 
 Fiche `assistants-projet-admin` v8 (approuvée). Moment A (§« Moment A » de la fiche) : AC-1 (six fonctions UC41.* inscrites à COORD),
@@ -549,7 +553,7 @@ libre.
   `src/core/contracts/api/providers.ts`, `src/core/providers/{ask,consent,index}.ts`, `src/backend/modules/providers/{migrations,index,service}.ts`,
   `src/backend/modules/providers/ask-service.ts` et `src/backend/modules/providers/contexts/{types,index,project,admin}.ts` (nouveaux, bouchons),
   `src/core/access/catalog.ts` (trois lignes du bloc providers), `tests/unit/migrations-frozen.test.ts` (une entrée),
-  `tests/unit/access-precisions-m.test.ts` (table attendue des trois méthodes), essais nouveaux `providers-ask-contract`, `providers-consent`,
+  `tests/integration/access-precisions-m.test.ts` (table attendue des trois méthodes), essais nouveaux `providers-ask-contract`, `providers-consent`,
   `providers-migration-0003`, `providers-run-ledger`. `docs/CONTRACTS.md` par la coordination.
 
 En file : `sd-T1c` (après `sd-T3a` ; couplage d'essais de réalignement avec `cf-E1b`), `uc08-FRR` (après `sd-T3a`), `uc08-ACC-1b`
