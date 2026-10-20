@@ -42,6 +42,20 @@ Ce sont des **constats à confirmer** (hypothèses), pas des défauts prouvés :
     l'exécution. Infirmés : référence d'un autre type, deux illisibles de même titre, `imports.scanDocuments`.
 - 2026-10-20 : décisions SEC-1 (import d'un compte partiel, interprétation à confirmer) et SEC-2 (journal d'activité :
   masquer ce qu'il ne lit pas) inscrites dans `docs/DECISIONS.md`. Conception des correctifs en cours (Opus 5.5 xhigh).
+- 2026-10-20 : conception (Opus 5.5 xhigh) : primitive de lecture « à blanc » `session.checkServiceWrite` (méthode
+  `items.get`/`projects.get`, sans trace au Journal, contrairement à `app.checkAccess`), assistant `reads.ts` par module
+  (import entre modules interdit). Construction (Opus 5.5 high, arbres isolés, non poussée) : portfolio D (`targets`) et E
+  (`overview` dernière activité), extensions C (`scopeText`), B (liens de panneau), A (`activity`, SEC-2), imports F (SEC-1).
+- 2026-10-20 : relectures hostiles (Opus 5.5 xhigh) : **à reprendre** pour les trois modules. Bloquant (extensions A) :
+  `reads.everything()` (cible d'espace) accordé à un compte partiel par la permission dérivée « copie partielle »
+  (`access/reach.ts` ~208) → journal non masqué. À corriger : nom de capacité libre visible, coût de `reads.item`, essais
+  trop faibles (défauts injectés restés verts dans les trois modules), import : régression d'un lecteur par portées
+  « type », réservation d'un titre par une ligne refusée, doublons par titre → question au propriétaire, réponse SEC-3
+  (pas de création par import pour un compte partiel). Reprise en cours (Opus 5.5 high), puis seconde relecture.
+- Hors zone relevés (pour la coordination, non traités) : résumé `extensions.run_failed` qui recopie le message libre dans
+  l'historique ; nom de projet dans `permission_granted` ; un refus `items.get` inscrit devient la « dernière activité » du
+  projet dans la synthèse du portefeuille ; commentaires des filtres S1 et « sonde PD » d'`access/service.ts` devenus faux ;
+  T1, T2, T4b, T6 (limites écrites, en attente de D9 / D-UC08-7) ; emplacement commun de `reads.ts` (contrat partagé).
 
 ## Livraisons à intégrer
 
