@@ -1,5 +1,10 @@
 # Chantiers parallèles
 
+> **PAUSE GÉNÉRALE (décision du propriétaire, 2026-10-20 vers 16:30Z).** Tous les chantiers et sessions de domaine
+> (CF, SD, UC08, AP, SEC) sont arrêtés après sauvegarde de leur travail sur leur branche (commits « PAUSE (non livré) » et
+> note « Reprise après la pause du 2026-10-20 » dans chaque fiche). Ne relancer aucune session, n'intégrer aucune
+> livraison et ne lancer aucune tranche avant la reprise décidée par le propriétaire.
+
 Coordination : session Claude Code de la branche `claude/cool-curie-c6snmd` (responsable des contrats, de
 l'intégration et de `docs/STATUS.md`). Chaque chantier travaille dans sa propre session Cloud, sur sa branche,
 dans ses fichiers, et consigne son avancement dans sa fiche : **c'est l'état de reprise si une session s'arrête**.
