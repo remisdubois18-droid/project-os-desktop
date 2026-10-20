@@ -339,6 +339,8 @@ interface Analysis {
   fileSha: string | null;
   /** Changement d'encodage annoncé par l'analyse (`null` : aucun) ; l'application refuse un encodage réel différent. */
   encodingNote?: string | null;
+  /** Avertissement de coupure d'une source (`null` : aucun) : montré, mais hors de l'empreinte d'application. */
+  cutWarning?: string | null;
 }
 
 const EMPTY_COUNTS: ConnectorSyncCounts = { toProject: 0, toFile: 0, unchanged: 0, conflicts: 0, unresolved: 0, errors: 0, signals: 0 };
@@ -1151,11 +1153,11 @@ export class ConnectorService {
       const warnings = [...plan.warnings];
       if (incoming) warnings.push('Agenda entrant : fichier conservé à l’identique, seuls les champs associés sont repris. Dates civiles, heures et fuseaux restent distincts ; fin de journée entière exclusive. Récurrences refusées. Annulations et disparitions signalées sans supprimer ni modifier l’objet.');
       if (isSrc) warnings.push('Source entrante, en lecture seule : rien n’est jamais écrit dans l’outil ; seuls les champs associés sont repris. Un enregistrement absent de la source est signalé, jamais supprimé.');
-      // Cellules coupées à la lecture (relecture 2, défaut 7) : signalées, jamais en silence ; une différence au-delà de la
-      // coupure ne se voit pas.
-      if (isSrc && reading && reading.cut > 0) {
-        warnings.push(`Source : ${reading.cut} valeur(s) de plus de ${formatCount(SOURCE_CELL_MAX)} caractères coupée(s) à la lecture ; une modification au-delà de cette longueur n’est pas vue.`);
-      }
+      // Cellules des colonnes reliées coupées à la lecture (relecture 2, défaut 7) : signalées, jamais en silence ; une
+      // différence au-delà de la coupure ne se voit pas. L'avertissement reste hors de l'empreinte d'application (relecture
+      // 3, défaut 2) : seules les données lues y entrent.
+      const cutWarning = isSrc && reading && reading.cut > 0 ? `Source : ${reading.cut} valeur(s) de plus de ${formatCount(SOURCE_CELL_MAX)} caractères coupée(s) à la lecture ; une modification au-delà de cette longueur n’est pas vue.` : null;
+      if (cutWarning) warnings.push(cutWarning);
       // Décision d'accès des écritures (D3-3, P31-15) : la simulation des écritures du noyau, au nom du compte de
       // l'opération, présente chaque refus sur sa ligne ; une ligne refusée n'est ni appliquée ni réécrite.
       // CF-E1a (R5 borné) : une seule simulation des écritures du noyau (refus d'accès, références obtenues par les
@@ -1221,6 +1223,7 @@ export class ConnectorService {
         // Source : empreinte de la forme canonique (identifiant et colonnes reliées), jamais des octets reçus.
         fileSha: agenda?.sha256 ?? reading?.sha256 ?? file?.sha256 ?? null,
         encodingNote,
+        cutWarning,
         sheet: {
           type,
           config,
@@ -1357,10 +1360,12 @@ export class ConnectorService {
     }
     // Empreinte d'application : l'analyse montrée, sauf les champs variables d'une lecture de source (quota restant,
     // nombre de pages), qui changent d'une requête à l'autre sans que les données changent (relecture v13, tour 3,
-    // défaut 1) ; les enregistrements lus, eux, y entrent (forme canonique, lignes, nombre d'enregistrements).
+    // défaut 1) ; les enregistrements lus, eux, y entrent (forme canonique, lignes, nombre d'enregistrements). L'avertissement
+    // de coupure n'y entre pas non plus (relecture 3, défaut 2) : il décrit la lecture, pas les données appliquées.
     const { fingerprint: _omit, connection: _c, source: readSource, ...shown } = result.public;
+    const cutWarning = result.cutWarning ?? null;
     result.public.fingerprint = checksumOf({
-      shown: readSource ? { ...shown, source: { kind: readSource.kind, descriptor: readSource.descriptor, records: readSource.records } } : shown,
+      shown: readSource ? { ...shown, warnings: shown.warnings.filter((w) => w !== cutWarning), source: { kind: readSource.kind, descriptor: readSource.descriptor, records: readSource.records } } : shown,
       connection: [conn.id, conn.rev],
       file: result.fileSha,
       revisions: items.map((i) => [i.id, i.rev, i.deletedAt]),
