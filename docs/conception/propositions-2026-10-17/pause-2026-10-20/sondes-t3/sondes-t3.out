@@ -1,0 +1,27 @@
+regen-Zed {"reach":"entire","regen":"OK","create":"FORBIDDEN","previewHasSecret":true,"versionsBefore":1,"versionsAfter":2,"listBefore":1,"listAfter":1,"env":{"RO2":"0","REGEN":"0","LIT":"1"}}
+regen-Wno {"reach":"none","regen":"OK","create":"FORBIDDEN","previewHasSecret":false,"versionsBefore":1,"versionsAfter":2,"listBefore":1,"listAfter":1,"env":{"RO2":"0","REGEN":"0","LIT":"1"}}
+regen-Lea {"reach":"entire","regen":"OK","create":"FORBIDDEN","previewHasSecret":true,"versionsBefore":1,"versionsAfter":2,"listBefore":1,"listAfter":1,"env":{"RO2":"0","REGEN":"0","LIT":"1"}}
+regen-Typ {"reach":"entire","regen":"OK","create":"FORBIDDEN","previewHasSecret":true,"versionsBefore":1,"versionsAfter":2,"listBefore":1,"listAfter":1,"env":{"RO2":"0","REGEN":"0","LIT":"1"}}
+regen-Zcr {"reach":"entire","regen":"OK","create":"OK","previewHasSecret":true,"versionsBefore":1,"versionsAfter":2,"listBefore":1,"listAfter":2,"env":{"RO2":"0","REGEN":"0","LIT":"1"}}
+regen-Lcr {"reach":"entire","regen":"OK","create":"OK","previewHasSecret":true,"versionsBefore":1,"versionsAfter":2,"listBefore":1,"listAfter":2,"env":{"RO2":"0","REGEN":"0","LIT":"1"}}
+regen-Rul {"reach":"entire","regen":"OK","create":"FORBIDDEN","previewHasSecret":true,"versionsBefore":1,"versionsAfter":2,"listBefore":1,"listAfter":1,"env":{"RO2":"0","REGEN":"0","LIT":"1"}}
+designe-Remi {"reach":"partial","get":"FORBIDDEN","upd":"OK","bodyHasSecret":true,"bodyHasTitle":true,"readOnly":false,"env":{"RO2":"0","REGEN":"0","LIT":"1"}}
+designe-Carla {"reach":"partial","get":"OK","upd":"OK","env":{"RO2":"0","REGEN":"0","LIT":"1"}}
+regen-Zed {"reach":"entire","regen":"FORBIDDEN generation_unread","create":"FORBIDDEN","previewHasSecret":false,"versionsBefore":1,"versionsAfter":1,"listBefore":1,"listAfter":1,"env":{"RO2":"1","REGEN":"1","LIT":"1"}}
+regen-Wno {"reach":"none","regen":"FORBIDDEN generation_unread","create":"FORBIDDEN","previewHasSecret":false,"versionsBefore":1,"versionsAfter":1,"listBefore":1,"listAfter":1,"env":{"RO2":"1","REGEN":"1","LIT":"1"}}
+regen-Lea {"reach":"entire","regen":"OK","create":"FORBIDDEN","previewHasSecret":true,"versionsBefore":1,"versionsAfter":2,"listBefore":1,"listAfter":1,"env":{"RO2":"1","REGEN":"1","LIT":"1"}}
+regen-Typ {"reach":"entire","regen":"OK","create":"FORBIDDEN","previewHasSecret":true,"versionsBefore":1,"versionsAfter":2,"listBefore":1,"listAfter":1,"env":{"RO2":"1","REGEN":"1","LIT":"1"}}
+regen-Zcr {"reach":"entire","regen":"FORBIDDEN generation_unread","create":"FORBIDDEN generation_unread","previewHasSecret":false,"versionsBefore":1,"versionsAfter":1,"listBefore":1,"listAfter":1,"env":{"RO2":"1","REGEN":"1","LIT":"1"}}
+regen-Lcr {"reach":"entire","regen":"OK","create":"OK","previewHasSecret":true,"versionsBefore":1,"versionsAfter":2,"listBefore":1,"listAfter":2,"env":{"RO2":"1","REGEN":"1","LIT":"1"}}
+regen-Rul {"reach":"entire","regen":"FORBIDDEN generation_unread","create":"FORBIDDEN","previewHasSecret":false,"versionsBefore":1,"versionsAfter":1,"listBefore":1,"listAfter":1,"env":{"RO2":"1","REGEN":"1","LIT":"1"}}
+designe-Remi {"reach":"partial","get":"FORBIDDEN","upd":"FORBIDDEN","bodyHasSecret":false,"bodyHasTitle":false,"readOnly":true,"env":{"RO2":"1","REGEN":"1","LIT":"1"}}
+designe-Carla {"reach":"partial","get":"OK","upd":"OK","env":{"RO2":"1","REGEN":"1","LIT":"1"}}
+regen-Zed {"reach":"entire","regen":"FORBIDDEN generation_unread","create":"FORBIDDEN","previewHasSecret":false,"versionsBefore":1,"versionsAfter":1,"listBefore":1,"listAfter":1,"env":{"RO2":"1","REGEN":"1","LIT":"1"}}
+regen-Wno {"reach":"none","regen":"FORBIDDEN generation_unread","create":"FORBIDDEN","previewHasSecret":false,"versionsBefore":1,"versionsAfter":1,"listBefore":1,"listAfter":1,"env":{"RO2":"1","REGEN":"1","LIT":"1"}}
+regen-Lea {"reach":"entire","regen":"OK","create":"FORBIDDEN","previewHasSecret":true,"versionsBefore":1,"versionsAfter":2,"listBefore":1,"listAfter":1,"env":{"RO2":"1","REGEN":"1","LIT":"1"}}
+regen-Typ {"reach":"entire","regen":"OK","create":"FORBIDDEN","previewHasSecret":true,"versionsBefore":1,"versionsAfter":2,"listBefore":1,"listAfter":1,"env":{"RO2":"1","REGEN":"1","LIT":"1"}}
+regen-Zcr {"reach":"entire","regen":"FORBIDDEN generation_unread","create":"FORBIDDEN generation_unread","previewHasSecret":false,"versionsBefore":1,"versionsAfter":1,"listBefore":1,"listAfter":1,"env":{"RO2":"1","REGEN":"1","LIT":"1"}}
+regen-Lcr {"reach":"entire","regen":"OK","create":"OK","previewHasSecret":true,"versionsBefore":1,"versionsAfter":2,"listBefore":1,"listAfter":2,"env":{"RO2":"1","REGEN":"1","LIT":"1"}}
+regen-Rul {"reach":"entire","regen":"FORBIDDEN generation_unread","create":"FORBIDDEN","previewHasSecret":false,"versionsBefore":1,"versionsAfter":1,"listBefore":1,"listAfter":1,"env":{"RO2":"1","REGEN":"1","LIT":"1"}}
+designe-Remi {"reach":"partial","get":"FORBIDDEN","upd":"FORBIDDEN","bodyHasSecret":false,"bodyHasTitle":false,"readOnly":true,"env":{"RO2":"1","REGEN":"1","LIT":"1"}}
+designe-Carla {"reach":"partial","get":"OK","upd":"OK","env":{"RO2":"1","REGEN":"1","LIT":"1"}}

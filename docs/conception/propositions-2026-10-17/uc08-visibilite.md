@@ -1,6 +1,6 @@
 > **Proposition de conception, version 17 (tour 3), révisée le 2026-10-20** selon la **relecture hostile du tour 2 de la v17** (non
-> approuvée : 0 bloquant, 4 majeurs, 9 mineurs ; réponses au §8), la décision **UC08-DESIGNE-LIT** du propriétaire (`docs/DECISIONS.md`
-> l. 216), la traduction d'**UC08-REGEN** demandée par la session UC08 pour ce tour, le passage de la coordination **`c08a1ac9`** (C-3,
+> approuvée : 0 bloquant, 4 majeurs, 9 mineurs ; réponses au §8), les décisions **UC08-DESIGNE-LIT** et **UC08-E1-LIRE** du propriétaire
+> (`docs/DECISIONS.md` l. 216, 217), la traduction d'**UC08-REGEN** demandée par la session UC08 pour ce tour, le passage de la coordination **`c08a1ac9`** (C-3,
 > C-21, O-20, O-21) et l'état réel des livraisons. Statut : **à relire (tour 3)** — dernier tour de relecture permis. Branche
 > `claude/chantier-uc08-visibilite`, base de cette révision **`f959094f`** (fusion de la coordination `c08a1ac9` dans la branche, sur
 > `5be81fe9`, E2-b) ; la branche porte en plus `ea735359` et `27d595ae` (brouillons de cette fiche, commités par la session) et, entre
@@ -8,7 +8,7 @@
 > T1e (`53108180`), T8 (`989041f2`), **E2** (`c674e4a3`), **ACC-1a** (`ac9058c7`), **RO-1** (`785839a7`), **T8-b** (`f0876a86`) ; d'autres
 > domaines : `sd-T3a` (`7129ee55`), `sd-T2c` (`dd69c3ab`), `ap-T0` (`2f9d3406`), **`ap-T17`** (`80250b0c`, par `bdf95890`). **Livrée sur la
 > branche, à intégrer** : **E2-b** (`5be81fe9`) et **FRR** (`93c63c87`), relectures approuvées, finitions faites ; §9. **Première
-> version : 13 tranches à construire** (§3.3), dont **RO-1s prête maintenant** et **REGEN prête dès l'attribution C-3** (zone SD) ; reports : §3.6. Question au propriétaire : **une, Q-E1** (§4.4), qui ne retient aucune tranche.
+> version : 14 tranches à construire** (§3.3), dont **RO-1s prête maintenant** et **REGEN prête dès l'attribution C-3** (zone SD) ; reports : §3.6. Questions au propriétaire : aucune ouverte (Q-E1, posée à ce tour, a reçu la réponse **UC08-E1-LIRE** : tranche LIRE).
 > Les chemins sous `/tmp` et `/dev/shm` désignent des sondes ou des arbres de session, non conservés dans le dépôt.
 
 # Fiche de conception `uc08-visibilite`, version 17 (tour 3) : UC-08, ce que les vues respectent des droits
@@ -53,11 +53,13 @@ mot ; **[C]** choix de la coordination (réversible, R-42) ; **[H]** hypothèse 
    (sécurité). Un compte qui ne lit qu'une partie d'un projet est en lecture seule, avec une seule exception : modifier les champs et l'état
    de l'action où il est désigné. […] » ; **UC08-DESIGNE-LIT** (l. 216) : « Zoé ne modifie l'action où elle est désignée que si ses droits
    lui permettent aussi de la lire ; sinon l'administrateur lui donne la lecture (par exemple la règle « @moi ») ; aucune fuite. » ;
-   **UC08-REGEN** (l. 214) : « celui qui génère le CDC complet doit tout voir ». Q-RO (b), Q-RO-IA, Q-RO-SH, Q-DES-DOC, UC08-RELIRE-DOC et
+   **UC08-REGEN** (l. 214) : « celui qui génère le CDC complet doit tout voir » ; **UC08-E1-LIRE** (l. 217) : « même règle que pour Zoé,
+   on ne modifie que ce qu'on peut lire ; Wil est refusé tant que ses rôles ne lui donnent pas aussi la lecture ». Q-RO (b), Q-RO-IA, Q-RO-SH, Q-DES-DOC, UC08-RELIRE-DOC et
    le mode « lecture + modification » de Q-DES-W restent acquises pour la suite.
 2. **Première version** [P, traduction] :
    - **fuites bouchées** : E2-b (livrée, `5be81fe9`), FRR (livrée, `93c63c87`), **REGEN** (nouvelle : la génération d'un document n'est permise
-     qu'au compte qui lit chaque élément que le modèle reprend, **quel que soit ce compte**), FIP-a, FIP-b, la vue partielle T1a, T1b, T1c,
+     qu'au compte qui lit chaque élément que le modèle reprend, **quel que soit ce compte**), **LIRE** (nouvelle : une écriture sur un
+     élément n'est accordée que si sa lecture l'est, pour tout compte ; constat E1), FIP-a, FIP-b, la vue partielle T1a, T1b, T1c,
      l'invité sur le poste détenteur T1g-n, T1g-e ;
    - **lecture seule du compte partiel, une seule exception** : `items.update` et `items.transition` **de l'action visée elle-même, dans le
      projet de la cible, où le compte est désigné et qu'il lit** (B1, UC08-DESIGNE-LIT : la décision ordinaire de lecture sur la cible doit
@@ -78,7 +80,7 @@ mot ; **[C]** choix de la coordination (réversible, R-42) ; **[H]** hypothèse 
    responsable et son adaptation (dont la garde Gus d'E2 et `acces-resume-projet-partiel`) ; majeur 3 → prédicat **mémorisé par (compte, projet, opération)**,
    R5n7 rejoué : 92,4 s sans mémo, 3,3 s avec (borne 30 s) ; majeur 4 → exception soumise à la lecture (UC08-DESIGNE-LIT), cas rouge et
    mutation, phrase fausse corrigée, limite E1 écrite ; m1 à m9 traités.
-6. **Ordre** (§3.2) : RO-1s et REGEN dès maintenant ; FRR → FIP-a → RO-2 sur `access/service.ts` ; RJ dès `sd-T1c` sur `catalog.ts` ;
+6. **Ordre** (§3.2) : RO-1s et REGEN dès maintenant ; FRR → LIRE → FIP-a → RO-2 sur `access/service.ts` (LIRE à inscrire, C-21) ; RJ dès `sd-T1c` sur `catalog.ts` ;
    puis T1a → T1b → T1c → T1g-n → T1g-e → FIP-b → T2a → T2b, selon la table du registre « Fichiers partagés entre sessions : ordre de
    passage » (l. 557-579), mise à jour par la coordination à ce passage (C-3, C-21, O-21 : §4.3) ; reste à obtenir : l'attribution **C-3**
    de `documents/service.ts` pour REGEN (à SD, ou à COORD pour cette tranche).
@@ -193,9 +195,9 @@ mot ; **[C]** choix de la coordination (réversible, R-42) ; **[H]** hypothèse 
   reportée (refusée par RO-2 ; fenêtre si RJ précède RO-2, §2.8).
 - **Désignation par mode** (D-UC08-ACC, Q-VIS, Q-COPY, Q-ACC-W, `read_write` de Q-DES-W) : reportée. **En première version, la désignation
   n'ouvre rien à qui ne lit pas l'action** : un compte partiel désigné sur une action qu'il ne lit pas ne la modifie pas (refus de lecture
-  seule, rien n'est rendu) [D UC08-DESIGNE-LIT] ; un compte **non partiel** dont les rôles écrivent une action sans la lire la modifie selon
-  ses rôles et reçoit en réponse l'élément entier, qu'il y soit désigné ou non : c'est le constat E1 (§1.8, C-11), indépendant de la
-  désignation, écrit comme limite (§2.8). (Le tour 2 écrivait « n'en reçoit rien de plus » : c'était faux pour le compte partiel qui écrit
+  seule, rien n'est rendu) [D UC08-DESIGNE-LIT] ; un compte **non partiel** dont les rôles écrivent une action sans la lire la modifiait
+  selon ses rôles et recevait en réponse l'élément entier (constat E1, §1.8) : **UC08-E1-LIRE** l'interdit à tout compte (tranche LIRE ; même
+  prédicat que la condition (d) de RO-2). (Le tour 2 écrivait « n'en reçoit rien de plus » : c'était faux pour le compte partiel qui écrit
   les actions, relecture du tour 2, majeur 4 [V : sonde `designe-non-lecteur`] ; c'est vrai après RO-2 avec UC08-DESIGNE-LIT [V : sonde
   `designe-Remi`, §1.5].)
 
@@ -225,7 +227,7 @@ produit = document géré au critère de `docContext`, `documents/service.ts` l.
 
 | N° | Exigence | Source | État à `f959094f` |
 |---|---|---|---|
-| M1 | Aucune lecture ne rend au compte une donnée qu'il ne lit pas | UC-08, R-21 [D] | **Non tenu** : M1-a, b, c, e, f fermés ; M1-d : **fermé par FRR** (livrée, `93c63c87`, à intégrer) ; M1-g : FIP-a, FIP-b ; **M1-h** (génération par un compte qui ne lit pas tout ce que le modèle reprend, portée `entire` ou `none`) : **REGEN** ; E2 intégrée (`c674e4a3`) ; E2-b livrée (`5be81fe9`) |
+| M1 | Aucune lecture ne rend au compte une donnée qu'il ne lit pas | UC-08, R-21 [D] | **Non tenu** : M1-a, b, c, e, f fermés ; M1-d : **fermé par FRR** (livrée, `93c63c87`, à intégrer) ; M1-g : FIP-a, FIP-b ; **M1-h** (génération par un compte qui ne lit pas tout ce que le modèle reprend, portée `entire` ou `none`) : **REGEN** ; **E1** (réponse d'une écriture sur un élément non lu, tout compte) : **LIRE** (UC08-E1-LIRE) ; E2 intégrée (`c674e4a3`) ; E2-b livrée (`5be81fe9`) |
 | M2 | Un compte qui lit une partie d'un projet voit cette partie, et seulement elle ; il y est en lecture seule, sauf l'action où il est désigné et qu'il lit | D-UC08-2, Q-PART, UC08-MOI-PARTIEL, UC08-SIMPLIFIER, UC08-DESIGNE-LIT, UC08-RO-IMPORT [D] | Poste à copie : tenu. Poste détenteur : message (T0), vue partielle non construite (T1a, T1b). Lecture seule du noyau : règle pure intégrée (RO-1, listes plus larges), à réduire (RO-1s) et à brancher (RO-2) |
 | M3 | Une modification non autorisée est refusée, expliquée, tracée | UC-08, UC-36, R-21 | Tenu, sauf l'envoi avant refus d'un appel direct : **fermé par E2-b** (livrée, à intégrer) ; refus « à blanc » non tracés (E2-b, REGEN : limite, §2.8) |
 | M4 | Boutons absents avec note | D-UC08-3 (c) [D] | Non tenu : T2a, T2b |
@@ -377,9 +379,10 @@ ne change**. Complément à `f959094f` (`catalog.ts` et `tests/unit/access.test.
 `acces-lecture-seule-regle`, `access-precisions-m` : 49 sur 49, avec et sans la ligne de RJ [V].
 
 **Guides** (`sonde-guides-ro2-t3.mjs`, Node seul, lecture des deux guides du dépôt) : texte de la cellule UC-08 que RO-2 écrit (§3, RO-2,
-point 4) et ses 22 attentes par guide (15 présences, 7 absences) : à la tête, 34 fausses sur 44 ; avec le texte, **44 sur 44** ; mutations
+point 4) et ses 23 attentes par guide (16 présences, 7 absences) : à la tête, 36 fausses sur 46 ; avec le texte, **46 sur 46** ; mutations
 « ce qui reste permis » gardé : 4 fausses ; « partage omis » : 2 ; « R1 non restreinte » (m2) : 4 ; « exception sans lecture »
-(UC08-DESIGNE-LIT) : 4 ; « conseil omis » (m3) : 2 ; tour de RJ après RO-2 : attentes de RJ 42 sur 44 avant, 44 sur 44 après [V]. Le
+(UC08-DESIGNE-LIT) : 4 ; « clause LIRE omise » : 2 ; « conseil omis » (m3) : 2 ; tour de RJ après RO-2 : attentes de RJ 44 sur 46 avant,
+46 sur 46 après [V]. Le
 texte appliqué aux guides de l'arbre fait échouer les 6 cas de `guide-limites-uc08.test.ts` que RO-2 réécrit (l. 46, 59, 67, deux
 guides) ; le cas R1 (l. 42) reste vert, d'où son extension par RO-2 ; `tests/unit-web/ux-aide-etats.test.ts` reste vert (3 sur 3) ; cellule
 d'`etats.md` : 3 350 → 4 436 signes [V].
@@ -448,14 +451,15 @@ CS-1, CS-2, M1-e corrigés. Règle gardée : **aucune tranche ne change `reach` 
 acceptée, le contenu déposé reste orphelin (sans lecture possible) [P : limite acceptée, ce n'est pas une décision d'écriture « hors des
 rôles » au sens de la l. 696-697].
 
-### 1.8 Constat E1 : écriture sans lecture (à la coordination, C-11)
+### 1.8 Constat E1 : écriture sans lecture — fermé par la tranche LIRE (UC08-E1-LIRE)
 
-Wil écrit les actions sans les lire : `items.update` lui rend l'élément entier [V : C2-WIL] ; `meetings.acceptProposal` rend à Max l'action
-créée [V : RO2]. Même famille : un compte **partiel** désigné qui écrit l'action sans la lire (relecture du tour 2, majeur 4) — fermé par
-UC08-DESIGNE-LIT dans RO-2 ; la génération d'un document par un compte qui ne lit pas ce que le modèle reprend (ancienne M1-h) — fermée par
-REGEN. Reste, hors des tranches de cette fiche : la réponse d'une écriture d'un compte **non partiel** qui écrit sans lire (limite, §2.8 ;
-C-11 ; question Q-E1, §4.4) [V : sonde `e1` à la tête : Wil, portée `none`, `items.get` refusé, `items.update` accepté, réponse avec la
-description].
+Wil écrit les actions sans les lire : `items.update` lui rend l'élément entier [V : C2-WIL ; sonde `e1` à la tête : Wil, portée `none`,
+`items.get` refusé, `items.update` accepté, réponse avec la description] ; `meetings.acceptProposal` rend à Max l'action créée [V : RO2] ;
+P4 de FRR : `proposals.reject` rend à Rex une proposition de modification avec `expected` et `baseRev`. Même famille : le compte partiel
+désigné qui écrit l'action sans la lire (UC08-DESIGNE-LIT) et la génération sans lecture (REGEN). **Décision UC08-E1-LIRE** (réponse à
+Q-E1, posée à ce tour) : on ne modifie que ce qu'on peut lire, pour tout compte — **tranche LIRE** de la première version (§3), qui ferme
+`items.update` de Wil et P4 ; reste hors de la règle la **création** (aucun élément enregistré visé), donc la réponse de l'acceptation
+d'une proposition de création (Max) : limite (§2.8).
 
 ### 1.9 E2 : intégrée (`c674e4a3`)
 
@@ -593,11 +597,11 @@ réponse, dans la ligne `CONTRACTS.md` §8 de leur tranche.
   large, inchangé) ; le remplissage d'une partie d'un document est reporté.
 - **Personne désignée qui ne lit pas l'action** : la désignation ne lui ouvre rien en première version (modes reportés) ; compte partiel :
   refus, rien n'est rendu (UC08-DESIGNE-LIT ; l'administrateur lui donne la lecture, par exemple « @moi »).
-- **Écriture sans lecture d'un compte non partiel** (constat E1, C-11) : un compte de portée `entire` ou `none` dont les rôles écrivent un
-  élément qu'il ne lit pas (Wil, qui écrit les actions sans les lire) le modifie selon ses rôles et **reçoit l'élément entier dans la
-  réponse** ; de même pour l'élément créé par `meetings.acceptProposal` quand le compte qui accepte n'est pas partiel et ne lit pas le
-  type créé (constat RO2 : Max) ; limite de la première version, non fermée par cette fiche,
-  indépendante de la désignation [V : C2-WIL, RO2, sonde `e1`] ; question Q-E1 au propriétaire (§4.4).
+- **Lire pour modifier** [D UC08-E1-LIRE] : une écriture sur un élément enregistré n'est accordée, pour tout compte, que si sa lecture
+  l'est (LIRE) ; un rôle qui écrit sans lire ne modifie plus rien de ce qu'il ne lit pas. **Reste hors de la règle la création** (aucun
+  élément enregistré visé) : la réponse d'une création rend l'élément créé, dont les valeurs viennent de l'appel, ou de la proposition que
+  le compte lit pour `meetings.acceptProposal` (constat RO2 : Max, compte non partiel qui ne lit pas le type créé) [P : limite, la décision
+  dit « modifier »].
 - **Copie partielle reçue** : en lecture seule (Q-10 (ii)) ; l'exception de la désignation ne s'applique que sur un poste qui détient le
   projet (Q-ACC-W).
 - **Documents produits** [D Q-DOC (a)] : remis à tout invité en lecture seule ; avant FIP-b, absents de la copie d'un invité partiel dont la
@@ -840,10 +844,58 @@ mutation X7 rouge ; 3 → documentation à la coordination) ; entrée du §9.
   `documents.generate` à Zoé (partielle) doit rester celui de RO-2 (`readOnly: true`), et non celui de REGEN.
 - **Modèle et effort** : construction Opus 5.5, xhigh ; relecture Opus 5.5, xhigh. **Estimation** : 2 à 3,5 h.
 
-#### FIP-a (`fuites-invite-produits`, partie 1) : décisions et actions produites, 10A sur le poste détenteur — en file (après FRR)
+#### LIRE : lire pour modifier, pour tout compte (UC08-E1-LIRE) — en file (`access/service.ts` : après FRR)
+
+- **UC.** UC-08 (M1, constat E1), UC-36 ; [D] **UC08-E1-LIRE** (l. 217) : « même règle que pour Zoé, on ne modifie que ce qu'on peut lire ;
+  Wil est refusé tant que ses rôles ne lui donnent pas aussi la lecture ; aucune fuite, une petite tranche de plus. » ; UC08-DESIGNE-LIT
+  (même règle pour la personne désignée). Ferme le constat E1 (§1.8), laissé jusqu'ici à la coordination (C-11).
+- **Règle** [P, traduction] : en mode équipe, pour **tout compte**, une écriture ou une administration (nature autre que `read`) **dont la
+  cible résolue est un élément enregistré** (`target.objectId` tel que `lookup.item(objectId)` existe) n'est accordée que si **la décision
+  ordinaire de lecture de cet élément** l'est aussi : `decideFor('items.get', target, account).allowed` (`access/service.ts` l. 733 à
+  `f959094f`, l. 735 après FRR), même cible `item()` que `items.update`, sans permission dérivée (invité, copie). **C'est le prédicat de la
+  condition (d) de RO-2 (UC08-DESIGNE-LIT)** : LIRE le pose une fois, pour tous ; RO-2, qui vient après, n'a plus à le refaire (§3, RO-2).
+  Jamais au rejeu reçu (le point fait foi) ; mode individuel inchangé ; méthodes « toujours » et lectures hors de la règle.
+- **Où** : (1) `check()`, après la décision ordinaire accordée, les permissions dérivées et les fichiers sources, avant
+  `if (decision.allowed) return;` (l. 823 à `f959094f`, l. 825 après FRR), avant la garde de RO-2 ; (2) `authorizeServiceWrite`
+  (l. 598-631, l. 600-633 après FRR), après une décision de service accordée, pour une cible d'élément enregistré, hors rejeu reçu — les
+  écritures de service (report d'un écart, import, connecteur, extension, assistant) suivent la même règle.
+- **Ce qui est couvert** (cibles résolues sur un élément) : `items.update`, `transition`, `delete`, `restore` ; les écritures de module dont
+  la cible est l'élément (`meetings.*` sur `meetingId`, `documents.*` sur `documentId`…) ; `proposals.*` dont la cible est l'élément visé
+  par la proposition (règle `proposal`, `targets.ts` l. 161-172 : refermant aussi P4 de FRR, `proposals.reject` qui rendait à Rex la
+  proposition MAJFZQ avec `expected` et `baseRev`). **Hors de la règle** : la création (aucun élément enregistré : `newItem`, `project()`),
+  `links.delete` et `meetings.acceptProposal` (cible `entity()` d'un identifiant qui n'est pas un élément), les cibles d'espace.
+- **Refus** [P] : `FORBIDDEN`, détails habituels de `check()` (`capability`, `label`, `account`, `projectId` masqué, `objectId`) plus
+  `readRequired: true` ; message : « Modification refusée : le compte « X » ne peut pas lire cet élément ; on ne modifie que ce qu'on peut
+  lire. Demandez la lecture à une personne qui gère les droits de l'espace. » ; trace `recordDenial` ; le gestionnaire n'est pas appelé :
+  **rien n'est rendu**. Service : `{ allowed: false, message, details: { capability, account, operation, readRequired: true } }`.
+- **Fichiers** : `src/backend/modules/access/service.ts` (`check`, `authorizeServiceWrite`, une fonction `readsTarget` réemployée par RO-2) ;
+  `tests/integration/acces-lire-pour-modifier.test.ts` (nouveau) ; essais existants adaptés (table ci-dessous). Aucun contrat, aucune
+  migration ; guides : une clause, écrite par RO-2 (point 4, `<état de LIRE>`), ou un tour de `docs/guide/**` si LIRE vient après RO-2.
+- **Lancement** : file d'`access/service.ts` : `uc08-FRR` → **`uc08-LIRE`** → `uc08-FIP-a` → `uc08-RO-2` → … [P : à inscrire par la
+  coordination, C-21 ; LIRE, courte, ferme une fuite et donne à RO-2 son prédicat (d)] ; C-3 de `access/**` à COORD pour `uc08-LIRE`,
+  comme pour les autres tranches UC08 de ce fichier (§4.3).
+- **Essais** (`acces-lire-pour-modifier`, mode équipe ; « rouge » : échoue avant LIRE ; chaque refus vérifie `readRequired: true`,
+  l'absence de tout contenu de l'élément dans la réponse d'erreur, et l'élément inchangé, relu par l'administratrice) :
+  - **rouges** [V : sonde `e1`, §1.5] : **Wil** (écrit le type action, ne lit rien ; portée `none`) : `items.update`, `items.transition`,
+    `items.delete` d'une action dont la description contient « SECRET-E1 » → refusés (avant LIRE : modification acceptée, description rendue) ;
+    **WilP** (« Lire un projet » et écriture des actions, sans lecture des actions ; portée `entire`) → refusé ; **Rémi-D** (lit le seul type
+    réunion, écrit les actions, désigné ; UC08-DESIGNE-LIT) → refusé [V : `designe-Remi`] ; **WilR** (lit les actions sous « @moi », écrit le
+    type action) : une action qui ne le nomme pas → refusée ; **Wo** (écrit les réunions sans les lire) : `meetings.updateNotes` → refusé ;
+    **écriture de service** : `session.checkServiceWrite` d'une opération « import » de Wil, `items.update` d'une action → `{ allowed: false,
+    readRequired: true }` ;
+  - **gardes** : **Lea** (lit tout l'espace, écrit les actions) : modification acceptée, réponse complète [V] ; WilR sur une action qui le
+    nomme : acceptée ; **Carla** (« @moi », désignée, partielle) : acceptée (garde aussi de RO-2) ; création d'une action par Wil (aucun
+    élément enregistré) : inchangée ; mode individuel : inchangé ; rejeu reçu d'une écriture de Wil acceptée par le point : appliqué ;
+  - **mutations** : garde retirée → Wil passe ; prédicat « lit le projet » (`projects.get`) au lieu de l'élément → WilP passe ; lecture
+    décidée sur la cible typée sans sujet → WilR (action qui le nomme) refusée, la garde échoue ; permissions dérivées comptées → cas « Wil
+    invité d'une réunion qui a produit l'action » passe ; point (2) retiré → l'écriture de service est accordée.
+- **Essais existants qui passent au rouge** [V : suite complète sous la garde, arbre détaché de `07acc3c9`, §1.5] : E1RES
+- **Modèle et effort** : construction Opus 5.5, xhigh ; relecture Opus 5.5, xhigh. **Estimation** : 1,5 à 3 h.
+
+#### FIP-a (`fuites-invite-produits`, partie 1) : décisions et actions produites, 10A sur le poste détenteur — en file (après LIRE)
 
 - **UC.** UC-30, UC-08 (M1-g) ; [D] 10A, Q-14, Q-DOC (a).
-- **Lancement** : FRR intégrée (file d'`access/service.ts` : `uc08-FRR` → **`uc08-FIP-a`**) ; `sd-T2c` intégrée [V] ; C-3 avec SD pour
+- **Lancement** : FRR et LIRE intégrées (file d'`access/service.ts` : `uc08-FRR` → `uc08-LIRE` → **`uc08-FIP-a`**) ; `sd-T2c` intégrée [V] ; C-3 avec SD pour
   `documents/{index,managed}.ts` ; `types.ts` en série avec `sd-T1d`, CF-R, CF5 au moment A.
 - **Règle** [P] : la permission dérivée « invité » couvre la réunion, ses pièces jointes et ses documents produits ; pour une décision ou une
   action produite, elle ne s'applique que si la portée du compte est autre que `partial`.
@@ -857,11 +909,12 @@ mutation X7 rouge ; 3 → documentation à la coordination) ; entrée du §9.
   produit retiré → B5d.
 - **Modèle et effort** : Opus 5.5, xhigh. **Estimation** : 3,5 à 5 h.
 
-#### RO-2 : lecture seule imposée par le noyau au compte de portée `partial` (exception unique) — en file (après FIP-a et RO-1s)
+#### RO-2 : lecture seule imposée par le noyau au compte de portée `partial` (exception unique) — en file (après FIP-a, LIRE et RO-1s)
 
 - **UC.** UC-08 (M2), UC-36 ; [D] D-UC08-2, Q-PART (a), Q-DES-W (b) (exception), UC08-DESIGNE-LIT, UC08-MOI-PARTIEL, UC08-SIMPLIFIER,
   UC08-RO-IMPORT, UC08-TEST-ASSIST, Q-AP-ADM.
-- **Lancement** : file d'`access/service.ts` : `uc08-FRR` → `uc08-FIP-a` → **`uc08-RO-2`** ; RO-1s intégrée ; ACC-1a et E2 intégrées [V] ;
+- **Lancement** : file d'`access/service.ts` : `uc08-FRR` → `uc08-LIRE` → `uc08-FIP-a` → **`uc08-RO-2`** ; RO-1s et LIRE intégrées ; ACC-1a et
+  E2 intégrées [V] ;
   E2-b intégrée de préférence (sinon RO-2 rejoue `acces-rattachement-envoi` à l'intégration d'E2-b) ; première de la file `docs/guide/**`.
   N'attend ni RJ ni REGEN : son texte des guides et ses essais tiennent compte de leur état.
 - **Prédicat** : compte (de l'appel, ou de l'opération de service) dont `reachFor(account, projectId)` vaut `'partial'` (`access/service.ts`
@@ -876,8 +929,10 @@ mutation X7 rouge ; 3 → documentation à la coordination) ; entrée du §9.
 - **Exception (`designatedIn`)**, calculée **pour toute méthode précisée dont la cible a un objet** (m1), pour un compte du prédicat, après
   une décision ordinaire accordée : `item = this.lookup.item(target.objectId)` ; `designatedIn = item.projectId` si **(a)** `item` existe,
   **(b)** `item.projectId === target.projectId` (B1), **(c)** `designatedOn(item, account.name, this.s.projects.methodOf(this.s.projects.get(
-  item.projectId)))` (ACC-1a), **(d)** `this.decideFor('items.get', target, account).allowed` — décision ordinaire de lecture sur la cible,
-  sans permission dérivée [D UC08-DESIGNE-LIT] ; sinon `null`. `partialWriteRefused` de RO-1s ne laisse passer que `items.update` et
+  item.projectId)))` (ACC-1a), **(d)** la cible est lue par la décision ordinaire — `readsTarget` de LIRE (`decideFor('items.get', target,
+  account)`, sans permission dérivée) [D UC08-DESIGNE-LIT, UC08-E1-LIRE] ; sinon `null`. **Même prédicat que LIRE**, qui l'impose déjà à
+  tout compte avant la garde de RO-2 : avec LIRE intégrée, (d) ne refuse rien de plus et n'est gardée que pour que `designatedIn` dise
+  exactement la décision (aperçu, texte `designated`). `partialWriteRefused` de RO-1s ne laisse passer que `items.update` et
   `items.transition` avec `designatedIn` égal au projet de la cible ; une autre écriture sur cette action reçoit le texte `designated`.
 - **Comportement** :
   1. **`check()`** : après la décision ordinaire, les permissions dérivées et les fichiers sources (avant `if (decision.allowed) return;`,
@@ -900,8 +955,8 @@ mutation X7 rouge ; 3 → documentation à la coordination) ; entrée du §9.
      sont reportés après la première version. » ;
   4. **guides** (absorbe T8-c) — cellule UC-08 des deux guides, texte exact [P, essayé par `sonde-guides-ro2-t3.mjs`, §1.5] :
      - « Q-RO-IA, Q-DES-W, `DECISIONS.md`, 2026-10-19) » devient « Q-RO-IA, Q-DES-W, `DECISIONS.md`, 2026-10-19 ; revues le 2026-10-20 par
-       UC08-SIMPLIFIER, UC08-MOI-PARTIEL, UC08-RO-IMPORT, UC08-DESIGNE-LIT, UC08-REGEN, UC08-RJ-TOUS, UC08-TEST-ASSIST, `DECISIONS.md`,
-       2026-10-20) » ;
+       UC08-SIMPLIFIER, UC08-MOI-PARTIEL, UC08-RO-IMPORT, UC08-DESIGNE-LIT, UC08-E1-LIRE, UC08-REGEN, UC08-RJ-TOUS, UC08-TEST-ASSIST,
+       `DECISIONS.md`, 2026-10-20) » ;
      - **R1** (m2) : « « Préparer le compte rendu » reste ouvert à tout rédacteur de la réunion, qui peut relire le titre et les faits clés
        actuels d’éléments qu’il ne lit pas » devient « « Préparer le compte rendu » reste ouvert à tout rédacteur de la réunion qui n’est pas
        de portée partielle, qui peut relire le titre et les faits clés actuels d’éléments qu’il ne lit pas (D-UC08-7) ; pour un rédacteur de
@@ -924,17 +979,18 @@ mutation X7 rouge ; 3 → documentation à la coordination) ; entrée du §9.
        d’une réunion par toute personne qui peut modifier cette réunion sans être de portée partielle (UC08-RJ-TOUS) : <état de RJ> ;
        le test de connexion d’un assistant réglé pour l’espace ne touche aucun projet : hors de la lecture seule, selon les rôles dans
        l’espace (UC08-TEST-ASSIST) ; génération d’un document depuis un modèle, nouveau document ou nouvelle version, réservée au compte qui
-       lit chaque élément que le modèle reprend, quel que soit ce compte (UC08-REGEN) : <état de REGEN> », où `<état de RJ>` et `<état de
-       REGEN>` valent « intégré, non vérifié de bout en bout » si la tranche est intégrée, « conçu, non disponible » sinon ; une tranche
-       intégrée après RO-2 prend un tour de `docs/guide/**` pour passer sa clause (registre l. 578) [V : les deux états essayés, 44 sur 44] ;
+       lit chaque élément que le modèle reprend, quel que soit ce compte (UC08-REGEN) : <état de REGEN> ; modification d’un élément réservée
+       au compte qui peut le lire, quel que soit ce compte (UC08-E1-LIRE) : <état de LIRE> », où `<état de RJ>`, `<état de REGEN>` et
+       `<état de LIRE>` valent « intégré, non vérifié de bout en bout » si la tranche est intégrée, « conçu, non disponible » sinon ; une tranche
+       intégrée après RO-2 prend un tour de `docs/guide/**` pour passer sa clause (registre l. 578) [V : les deux états essayés, 46 sur 46] ;
      - « accès des personnes désignées : conçu, non disponible ( » devient « accès d’une personne désignée qui ne lit pas l’action (trois
        modes) : reporté après la première version (UC08-SIMPLIFIER), conçu, non disponible ( » ;
      - `guide-limites-uc08.test.ts` : le cas R1 (l. 42-45) est étendu (« qui n’est pas de portée partielle », report du rédacteur partiel) ;
        les attentes de T8-b sur la clause Q-RO, Q-RO-IA, Q-DES-W et la lecture seule « conçu, non disponible » (cas l. 46-51, 59-66, 67-75)
-       sont remplacées par les quinze attentes et les sept cas négatifs de `sonde-guides-ro2-t3.mjs`, dont `not.toMatch(/ce qui reste
+       sont remplacées par les seize attentes et les sept cas négatifs de `sonde-guides-ro2-t3.mjs`, dont `not.toMatch(/ce qui reste
        permis/)`, `not.toMatch(/garde les écritures de sa réunion/)`, `not.toMatch(/reportés après la première version[^;]*: intégré/)`,
-       `not.toMatch(/reste ouvert à tout rédacteur de la réunion, qui peut/)`, `not.toMatch(/où il est désigné, il en modifie/)` [V : 34
-       fausses à la tête, 44 sur 44 avec le texte, cinq mutations attrapées ; §1.5].
+       `not.toMatch(/reste ouvert à tout rédacteur de la réunion, qui peut/)`, `not.toMatch(/où il est désigné, il en modifie/)` [V : 36
+       fausses à la tête, 46 sur 46 avec le texte, six mutations attrapées ; §1.5].
 - **Capacités retirées** : la table du §1.3.1. **Inchangés** : comptes `entire`, `none`, invités ; mode individuel ; lectures ; « toujours » ;
   cibles d'espace ; rejeu reçu ; `accountWritesInProject` (§1.7).
 - **Fichiers** : `src/backend/modules/access/service.ts` (`check`, `authorizeServiceWrite`, `effective`, `ACCESS_NOTICES`, mémo du
@@ -964,11 +1020,11 @@ mutation X7 rouge ; 3 → documentation à la coordination) ; entrée du §9.
     de A1 : refusé (rouge) ; une décision de Q où elle est nommée (`decideur`, sans trait `action`) : `items.update` refusé (rouge ; mutation :
     prédicat sans la lecture sous règle) ; A1 dont elle retire son nom : modification acceptée, la suivante refusée (garde d'I-k) ;
   - **UC08-DESIGNE-LIT** : **Rémi-D** (lit le seul type réunion, écrit le type action ; désigné responsable de l'action A3, dont la
-    description contient « SECRET-DESIGNE » ; `items.get` de A3 : `FORBIDDEN`) : `items.update` et `items.transition` de A3 → **refusés,
-    `readOnly: true`** (rouges [V : `designe-Remi`, accepté avant avec l'élément entier en réponse]) ; **rien n'est rendu** : la réponse
-    d'erreur ne contient ni le titre ni « SECRET-DESIGNE », A3 garde sa révision, son titre et son état (relus par l'administratrice) ;
-    **mutation : condition (d) retirée** (lecture de la cible non exigée) → accepté, élément entier rendu [V : `UC08_DESIGNE_LIT=0`] ;
-    variante : Rémi-D reçoit ensuite « @moi » sur le type action → la modification passe (garde : « l'administrateur lui donne la lecture ») ;
+    description contient « SECRET-DESIGNE » ; `items.get` de A3 : `FORBIDDEN`) : `items.update` et `items.transition` de A3 → refusés,
+    rien n'est rendu (ni titre ni « SECRET-DESIGNE », A3 inchangée) — **rouge de LIRE** (essai de LIRE), **garde ici** : le refus reste vrai
+    avec RO-2 (`readRequired: true` de LIRE) [V : `designe-Remi` : accepté avant, élément entier rendu ; refusé sous la garde] ; variante :
+    Rémi-D reçoit « @moi » sur le type action → la modification passe, `designatedIn` est son projet (garde : « l'administrateur lui donne
+    la lecture » ; mutation : `designatedIn` calculé sans (c) → une action non désignée lue passerait, cas Tia rouge) ;
   - **B1** : Carla, désignée sur l'action B1 du projet P (où elle lit tout), partielle dans Q, rôle qui écrit les actions de Q :
     `items.update` d'une action A2 de Q où elle n'est pas nommée → refusé (rouge) ; un élément de Q relié à B1 par un lien `depends_on`
     écrit par elle depuis P (`core/links.ts`, `CROSS_PROJECT_LINK_KINDS`) : `items.update` refusé (rouge) [mutations : désignation cherchée
@@ -1045,7 +1101,7 @@ mutation X7 rouge ; 3 → documentation à la coordination) ; entrée du §9.
   (`meetings/service.ts` l. 1088) ; **`meetings.acceptProposal` ne change pas** (l. 259). Aucun contrat, aucune migration, aucun écran.
   **Guides, seulement si RJ vient après RO-2** : la clause « (UC08-RJ-TOUS) : conçu, non disponible » écrite par RO-2 devient
   « (UC08-RJ-TOUS) : intégré, non vérifié de bout en bout » dans les deux guides, et l'attente correspondante de `guide-limites-uc08.test.ts`
-  suit [V : `sonde-guides-ro2-t3.mjs`, 42 sur 44 avant ce tour, 44 sur 44 après].
+  suit [V : `sonde-guides-ro2-t3.mjs`, 44 sur 46 avant ce tour, 46 sur 46 après].
 - **Fichiers** : `src/core/access/catalog.ts` (une ligne) ; `tests/integration/acces-rejet-reunion.test.ts` (nouveau) ; si RJ vient après
   RO-2 : guides (trois fichiers, une clause).
 - **Essais** (mode équipe) :
@@ -1134,7 +1190,7 @@ précédente, au sens de la règle O-20 (l. 559-567 : marquée « intégré » a
 | `src/backend/modules/documents/service.ts` (`generate`) | **REGEN** | **zone SD**, hors de la table ; file de la fiche SD v18 `T2 → T3 → …` ; REGEN avant `sd-T2` (C-3, C-21 à obtenir) |
 | `src/core/access/catalog.ts`, `tests/unit/access.test.ts` | **RJ**, T1a, T1g-n, T2a | `ap-T17` (intégrée, `bdf95890`) → `sd-T1c` → `uc08-RJ` ; puis, à leur tour, une à la fois dans l'ordre de leur moment A : `uc08-T1a` → `uc08-T1g-n` → `uc08-T2a` et `ap-T6` → `ap-T9` → `ap-T15` → `ap-T14` (l. 571) |
 | `providers/service.ts`, `AssistantsTab.tsx` | **E2-b** (livrée, `5be81fe9`) | `uc08-E2-b` → `ap-T3` (garde le contrôle d'E2-b en tête de `run()`, rejoue `acces-rattachement-envoi`) → `ap-T4` → `ap-T5` ; `ap-T0p` sortie (O-21, l. 572) |
-| `access/service.ts` | **FRR** (livrée, `93c63c87`), **FIP-a**, **RO-2**, T1a, T1c, T1g-n, FIP-b (si elle le touche), T2a | `uc08-FRR` → `uc08-FIP-a` → `uc08-RO-2` → `uc08-T1a` → `uc08-T1c` → `uc08-T1g-n` → `uc08-FIP-b` (si elle touche ce fichier) → `uc08-T2a` (l. 573) |
+| `access/service.ts` | **FRR** (livrée, `93c63c87`), **LIRE**, **FIP-a**, **RO-2**, T1a, T1c, T1g-n, FIP-b (si elle le touche), T2a | `uc08-FRR` → **`uc08-LIRE`** (à inscrire, C-21) → `uc08-FIP-a` → `uc08-RO-2` → `uc08-T1a` → `uc08-T1c` → `uc08-T1g-n` → `uc08-FIP-b` (si elle touche ce fichier) → `uc08-T2a` (l. 573) |
 | `docs/guide/**` (`etats.md`, `03-methodes-studio.md`, `guide-limites-uc08.test.ts`) | **RO-2**, FIP-b, T2b ; RJ et REGEN si elles viennent après RO-2 | `uc08-RO-2` → `uc08-FIP-b` → `uc08-T2b` ; `uc08-RJ` entre deux si elle est intégrée après `uc08-RO-2` (l. 578) ; REGEN de même (à inscrire, C-21) |
 | `documents/{index,managed}.ts`, `sync-server/authority.ts` | FIP-a ; FIP-b | **zone SD** ; rang de FIP-a et de FIP-b fixé à leur moment A (l. 579) |
 | `tests/integration/acces-canaux-reunion.test.ts` | créé par FRR ; étendu par FIP-a, RO-2, T1c, T1g-n | un responsable à la fois (C-8) |
@@ -1152,11 +1208,11 @@ précédente, au sens de la règle O-20 (l. 559-567 : marquée « intégré » a
 
 1. **Moment A de chaque tranche, par la coordination** (P-8, C-3, contrôle automatique, revue indépendante) ; la table « Fichiers partagés
    entre sessions : ordre de passage » du registre (l. 557-579) fait foi.
-2. **Sécurité d'abord** : E2-b et FRR (livrées) ; RO-1s (prête maintenant) ; REGEN (prête dès C-3) ; puis FIP-a, RO-2 ; les
+2. **Sécurité d'abord** : E2-b et FRR (livrées) ; RO-1s (prête maintenant) ; REGEN (prête dès C-3) ; puis LIRE, FIP-a, RO-2 ; les
    écrans après leur noyau.
 3. **`providers/service.ts`, `AssistantsTab.tsx`** : **`uc08-E2-b`** (livrée) → `ap-T3` → `ap-T4` → `ap-T5` (O-21 : `ap-T0p` sortie).
 4. **`documents/service.ts`** : **`uc08-REGEN`** avant `sd-T2` (C-3 à obtenir de la coordination et de SD).
-5. **`access/service.ts`** : **`uc08-FRR`** (ouvre la file) → `uc08-FIP-a` → `uc08-RO-2` → `uc08-T1a` → `uc08-T1c` → `uc08-T1g-n` →
+5. **`access/service.ts`** : **`uc08-FRR`** (ouvre la file) → **`uc08-LIRE`** [P, à inscrire, C-21] → `uc08-FIP-a` → `uc08-RO-2` → `uc08-T1a` → `uc08-T1c` → `uc08-T1g-n` →
    `uc08-FIP-b` (si elle touche ce fichier) → `uc08-T2a`.
 6. **`catalog.ts`** (remplace le point 5 du tour 2) : `ap-T17` (intégrée) → `sd-T1c` → **`uc08-RJ`**, puis `uc08-T1a` → `uc08-T1g-n` →
    `uc08-T2a` et `ap-T6` → `ap-T9` → `ap-T15` → `ap-T14`, chacune à son tour, une à la fois, dans l'ordre des moments A, l'ordre interne de
@@ -1184,19 +1240,20 @@ intégrable seule sans rouvrir un défaut, essais capables d'échouer ; sinon l'
 | 1 | **RO-1s** | **prête maintenant** (C-3 accordée, registre l. 632) | — (RO-1 intégrée) |
 | 2 | **REGEN** | **prête dès l'attribution C-3** (zone SD) | — |
 | 3 | RJ | en file | `sd-T1c` (`ap-T17` intégrée) |
-| 4 | FIP-a | en file | FRR |
-| 5 | RO-2 | en file | FIP-a et RO-1s |
-| 6 | T1a | en file | RO-2 ; sur `catalog.ts`, RJ puis son tour |
-| 7 | T1b | en file | T1a |
-| 8 | T1c | en file | T1b |
-| 9 | T1g-n | en file | T1c, FIP-a ; sur `catalog.ts`, son tour |
-| 10 | T1g-e | en file | T1g-n, T1b |
-| 11 | FIP-b | en file | RO-2 (guides), FIP-a |
-| 12 | T2a | en file | T1g-n ; sur `catalog.ts`, son tour |
-| 13 | T2b | en file | T2a, T1b, FIP-b (guides) |
+| 4 | **LIRE** | en file | FRR (et son inscription dans la file, C-21) |
+| 5 | FIP-a | en file | LIRE |
+| 6 | RO-2 | en file | FIP-a, LIRE et RO-1s |
+| 7 | T1a | en file | RO-2 ; sur `catalog.ts`, RJ puis son tour |
+| 8 | T1b | en file | T1a |
+| 9 | T1c | en file | T1b |
+| 10 | T1g-n | en file | T1c, FIP-a ; sur `catalog.ts`, son tour |
+| 11 | T1g-e | en file | T1g-n, T1b |
+| 12 | FIP-b | en file | RO-2 (guides), FIP-a |
+| 13 | T2a | en file | T1g-n ; sur `catalog.ts`, son tour |
+| 14 | T2b | en file | T2a, T1b, FIP-b (guides) |
 
-Treize tranches à construire, plus E2-b et FRR livrées, contre vingt-trois au tour 1 (§6). **Bloquée** : aucune.
-**Question** : Q-E1 (§4.4), qui ne retient aucune de ces tranches.
+Quatorze tranches à construire, plus E2-b et FRR livrées, contre vingt-trois au tour 1 (§6). **Bloquée** : aucune.
+**Question** : aucune (Q-E1 répondue : UC08-E1-LIRE, tranche LIRE).
 
 ### 3.4 Essai partagé `acces-canaux-reunion` : chaque canal, chaque secret
 
@@ -1388,6 +1445,7 @@ ACC-5 5 à 7,5 h ; ACC-9 3 à 5 h ; remplissage partiel : non estimé.
 | Q-DES-W (b) | « selon ses rôles » pour l'exception ; mode `read_write` reporté | RO-2 ; §3.6 |
 | **UC08-RO-IMPORT** | `imports.execute`, `connectors.run`, `connectors.apply` et les écritures de service d'un compte partiel refusés ; notes à SEC et CF | RO-2 |
 | **UC08-REGEN** | génération (nouvelle version ou nouveau document) réservée, **pour tout compte**, au lecteur de chaque élément que le modèle reprend ; remplissage partiel reporté | **REGEN** ; RO-2 (compte partiel) ; §3.6 |
+| **UC08-E1-LIRE** | toute écriture sur un élément enregistré exige sa lecture (décision ordinaire), pour tout compte ; création hors de la règle (limite) | **LIRE** ; RO-2 (condition (d), même prédicat) |
 | UC08-RJ-TOUS | rejet décidé sur la réunion, comptes non partiels (fenêtre écrite si RJ précède RO-2) | RJ ; RO-2 |
 | UC08-TEST-ASSIST, Q-AP-ADM | cibles d'espace hors prédicat | RO-2 (gardes, O-17) |
 | D-UC08-3 (c), D-UC08-6 (A) | boutons absents avec note ; onglets déduits des types lisibles | T2a, T2b ; T1b |
@@ -1408,8 +1466,9 @@ ACC-5 5 à 7,5 h ; ACC-9 3 à 5 h ; remplissage partiel : non estimé.
   compris** (le filtre lit leur état) ; le document lui-même est compté quand le modèle le lit, même s'il vient d'être créé.
 - REGEN s'applique à tout compte, `entire` compris, ce que la décision demande (« doit tout voir ») ; un compte qui génère aujourd'hui sans
   lire ce que le modèle reprend perd la génération (aucun essai existant ne change [V]).
-- Aucune ne ferme une écriture que la première version garde, ni n'en ouvre une qu'elle refuse ; seule question au propriétaire : Q-E1
-  (§4.4), hors de ces interprétations.
+- LIRE : « lire l'élément » = décision ordinaire de « Lire un objet » (`items.get`) sur la cible, sans permission dérivée ; la création
+  n'est pas une modification d'un élément enregistré (hors de la règle).
+- Aucune ne ferme une écriture que la première version garde, ni n'en ouvre une qu'elle refuse ; aucune question ouverte au propriétaire.
 
 ### 4.3 Choix et signalements à la coordination (moment A)
 
@@ -1443,10 +1502,13 @@ ACC-5 5 à 7,5 h ; ACC-9 3 à 5 h ; remplissage partiel : non estimé.
   `ap-T3` sur `providers/service.ts`.
 - **C-4** : ligne UC-08 de STATUS (§0.7) à l'intégration.
 - **C-5** : conception de T1g, (a1) recommandé. **C-8** : essais partagés et guides, un responsable à la fois. **C-10** : essai « invité
-  relié » et 10A. **C-11** : E1 — un compte **non partiel** qui écrit un élément sans le lire reçoit l'élément entier en réponse (Wil,
-  `items.update` [V : sonde `e1`, §1.5] ; Max, `meetings.acceptProposal`) ; UC08-DESIGNE-LIT le ferme pour le compte partiel désigné,
-  REGEN pour la génération ; le reste dépend de la réponse à **Q-E1** (§4.4). **C-15** : titre consigné lu dans `created`. **C-16** : état
+  relié » et 10A. **C-11** : E1 — **repris par cette fiche** : la décision UC08-E1-LIRE en fait la tranche LIRE (§3) ; reste à la
+  coordination la seule limite de la création (§2.8). **C-15** : titre consigné lu dans `created`. **C-16** : état
   intermédiaire avant RO-2 accepté. **C-17** : définition de « prête ». **C-19** : E3.
+- **C-3 et C-21 de LIRE** : `src/backend/modules/access/service.ts` à COORD pour `uc08-LIRE` (zone IDENTITE, comme FIP-a, RO-2, T1a, T1c,
+  T1g-n, T2a) ; file d'`access/service.ts` : `uc08-FRR` → **`uc08-LIRE`** → `uc08-FIP-a` → `uc08-RO-2` → … [P] ; `docs/guide/**` : la
+  clause de LIRE est écrite par RO-2 (`<état de LIRE>`), sans tour propre si LIRE précède RO-2 ; nouvel essai
+  `tests/integration/acces-lire-pour-modifier.test.ts` et essais existants adaptés (§3, LIRE).
 - **C-22 (complément)** : à CF, R5n7 de `connectors-references-uniques` devient la garde de charge de RO-2 (sans modification du fichier) ;
   à SEC, REGEN rejoue `acces-fuites-imports-apercu` sur sa version ; à AP, la note d'E2-b (`ap-T3` garde le contrôle en tête de `run()` et
   rejoue `acces-rattachement-envoi`) ; à SD, la demande C-3 de REGEN.
@@ -1454,32 +1516,15 @@ ACC-5 5 à 7,5 h ; ACC-9 3 à 5 h ; remplissage partiel : non estimé.
 
 ### 4.4 Questions au propriétaire
 
-UC08-DESIGNE-LIT tranche ce que la relecture du tour 2 relevait sur l'exception (majeur 4) ; UC08-REGEN, telle que traduite par la session
-UC08 pour ce tour, tranche la génération (majeur 1). **Une question nouvelle**, qui ne retient aucune tranche de la première version (sans
-réponse : limite écrite au §2.8, comme l'option 3) :
-
-**Q-E1 — Modifier un élément qu'on ne peut pas lire** [O]. Constat [V : sonde `e1`, §1.5 ; C2-WIL] : un compte dont les rôles permettent
-de **modifier** les actions d'un projet sans permettre de les **lire** (ce n'est pas un compte partiel : il ne lit rien du projet) modifie
-une action et reçoit en réponse l'action entière, description comprise. UC08-DESIGNE-LIT a fermé ce cas pour une personne désignée qui ne
-lit qu'une partie du projet ; il reste pour les autres comptes. Formulation proposée :
-
-> « Wil a le droit de modifier les actions du projet « Travaux », mais pas de les lire. Quand il change le titre d'une action, le logiciel
-> lui renvoie l'action entière, description comprise : il lit ce qu'il ne devrait pas lire. Que faire en première version ? »
->
-> 1. **Il faut pouvoir lire pour modifier (Recommandé)** : Wil ne modifie une action que si ses droits lui permettent aussi de la lire ;
->    sinon l'administrateur lui donne la lecture. Même règle que pour Zoé ; aucune fuite ; une tranche courte de plus.
-> 2. **Il modifie sans rien voir** : la modification passe, mais le logiciel ne lui renvoie rien de l'action ; l'écran ne peut pas lui
->    montrer ce qu'il vient de modifier ; plus de travail.
-> 3. **Laisser ainsi pour la première version** : la limite reste écrite (dans cette fiche) ; à revoir plus tard.
-
-Avec la réponse 1, la traduction [P] serait une tranche « E1 » (après RO-2, `access/service.ts`) : pour toute écriture dont la cible est un
-élément enregistré, la décision ordinaire de lecture (`items.get`) sur cette cible doit être accordée, pour tout compte en mode équipe ;
-essais à relever sur toute la suite avant de la lancer (des essais existants emploient des comptes qui écrivent sans lire, Wil dans
-`acces-rattachement-reunion` par exemple).
+Aucune ouverte. UC08-DESIGNE-LIT tranche ce que la relecture du tour 2 relevait sur l'exception (majeur 4) ; UC08-REGEN, telle que traduite
+par la session UC08 pour ce tour, tranche la génération (majeur 1). **Q-E1**, posée à ce tour (« Wil a le droit de modifier les actions
+du projet « Travaux », mais pas de les lire […] Que faire en première version ? »), a reçu la réponse **UC08-E1-LIRE** : « Lire pour
+modifier (Recommandé) » (`docs/DECISIONS.md` l. 217) ; traduction : tranche LIRE (§3).
 
 ### 4.5 Points ouverts sans question
 
-Alignement de l'invité (I-e) ; écrans de la réunion dans la vue partielle ; E3 (C-19) ; liens `produced_by` créés avant E2 ; contenu
+Alignement de l'invité (I-e) ; écrans de la réunion dans la vue partielle ; réponse d'une création à un compte qui ne lit pas le type créé
+(§2.8) ; E3 (C-19) ; liens `produced_by` créés avant E2 ; contenu
 déposé au point par un compte partiel sans opération acceptée (§1.7) ; refus « à blanc » non tracés (E2-b, REGEN) ; aperçu d'un modèle avec
 les données d'un projet réservé à qui lit tout l'espace (refus plus large que REGEN, limite de son auteur) ; adaptateur de
 `connectors-lecteur-partiel` (moment A de RO-2) ; Windows et facturation de la recette hébergée.
@@ -1512,8 +1557,9 @@ R-52 : « estimations en durée réelle ». Étalonnage : environ une heure par 
 | FRR | livrée (`93c63c87`) | — | intégration |
 | **RO-1s** | ~60 lignes retirées, ~40 écrites ; essai réécrit | 1 à 2 h | aucune |
 | **REGEN** | ~60 à 90 lignes (`generate`, éléments repris, décisions à blanc) ; essai d'intégration (~300 lignes) | 2 à 3,5 h | C-3 (SD) |
-| FIP-a | ~100 à 170 lignes ; trois essais | 3,5 à 5 h | FRR |
-| **RO-2** | ~100 à 140 lignes (branchement dans `check` et `authorizeServiceWrite`, mémo, désignation lue, aperçu) ; essai d'intégration (~500 lignes) ; guides ; trois fichiers d'essais existants adaptés | 6 à 9 h | FIP-a, RO-1s |
+| **LIRE** | ~30 à 50 lignes (`readsTarget`, deux gardes) ; essai d'intégration (~250 lignes) ; essais existants adaptés | 1,5 à 3 h | FRR |
+| FIP-a | ~100 à 170 lignes ; trois essais | 3,5 à 5 h | LIRE |
+| **RO-2** | ~100 à 140 lignes (branchement dans `check` et `authorizeServiceWrite`, mémo, désignation, aperçu) ; essai d'intégration (~500 lignes) ; guides ; essais existants adaptés | 6 à 9 h | FIP-a, LIRE, RO-1s |
 | RJ | une ligne ; un essai d'intégration (~220 lignes, rejeu au point réel) ; une clause des guides si elle vient après RO-2 | 1 à 2 h | `sd-T1c` |
 | T1a | ~400 lignes ; cinq essais | 6 à 9 h | RO-2 ; RJ sur `catalog.ts` |
 | T1b | ~340 lignes d'écran | 3,5 à 5,5 h | T1a |
@@ -1523,8 +1569,8 @@ R-52 : « estimations en durée réelle ». Étalonnage : environ une heure par 
 | T2a | ~150 lignes | 3 à 4,5 h | T1g-n |
 | T2b | ~500 lignes d'écran et e2e | 6 à 10 h | T2a, T1b, FIP-b |
 
-- **Première version** (treize tranches) : **43 à 68 h** (tour 2 : 40 à 63 h ; écart : REGEN, mémo et adaptations de RO-2, tour de guides
-  éventuel de RJ), plus les finitions de FRR. Tour 1 : 81 à 124,5 h restantes (vingt-trois tranches). **Reports** : §3.6 (34,5 à 52,5 h, plus le
+- **Première version** (quatorze tranches) : **44,5 à 71 h** (tour 2 : 40 à 63 h ; écart : REGEN, LIRE, mémo et adaptations de RO-2,
+  tour de guides éventuel de RJ), plus les finitions de FRR. Tour 1 : 81 à 124,5 h restantes (vingt-trois tranches). **Reports** : §3.6 (34,5 à 52,5 h, plus le
   remplissage partiel).
 - Chemin critique de RO-2 : l'intégration de FRR, puis FIP-a (3,5 à 5 h). REGEN et RO-1s en parallèle, dès maintenant (REGEN après C-3). Aucune
   bibliothèque nouvelle.
@@ -1602,7 +1648,7 @@ attente et mutation « conseil omis » (2 fausses) ; garde Rédac dans l'essai d
 **m4 — fenêtre entre RJ et RO-2.** **Juste.** La coordination a fixé la file de `catalog.ts` (`sd-T1c` → `uc08-RJ`, registre l. 571,
 passage `c08a1ac9`) : RJ peut donc précéder RO-2. La fenêtre est écrite comme limite (§2.8 : un compte partiel qui écrit les réunions peut
 rejeter jusqu'à RO-2, comme UC08-RJ-TOUS le dit, sans donnée rendue de plus ; les guides le disent encore non disponible) ; RO-2 écrit
-`<état de RJ>` selon l'ordre réel ; si RJ vient après RO-2, elle prend un tour de guides [V : les deux états essayés, 44 sur 44].
+`<état de RJ>` selon l'ordre réel ; si RJ vient après RO-2, elle prend un tour de guides [V : les deux états essayés, 46 sur 46].
 
 **m5 — P-8 périmé.** **Juste.** Refait à `f959094f` contre la coordination `c08a1ac9` (§1.6) : branche SD présente (`56ceda6c`, T3a-f,
 aucun fichier de la première version ; file de `documents/service.ts` sans tranche en construction) ; `ap-T17` **intégrée** (`80250b0c`,
@@ -1699,7 +1745,9 @@ STATUS, ligne UC-08 : « M1-d fermé par uc08-FRR (93c63c87) : les réponses de 
 Commandes et résultats : npx vitest run tests/integration/acces-* tests/unit/acces-* : 226/226 (16 fichiers ; B11 ajouté par la
   finition X7) ; npm run typecheck, lint:boundaries, lint:overlaps : sans erreur ; node scripts/build.mjs puis
   node scripts/run-e2e.mjs tests/e2e/meetings.spec.ts tests/e2e/meetings-invite.spec.ts tests/e2e/providers-meeting-source.spec.ts : 6/6 ;
-  suite complète : RÉSULTAT_SUITE_FRR ; rouges avant : service.ts et citations.ts de d02400eb avec les essais nouveaux, B10 (suppression)
+  suite complète de l'assemblage (E2-b, FRR, fusion de la coordination f959094f) à 93c63c87 : 5 427 réussis, 10 échecs, tous
+  d'environnement connus (documents-one ×4, extensions-x3-securite ×2, extensions-x3 ×1, formats-pieces ×2, formats-matrix ×1),
+  5 échecs attendus, 139 ignorés ; typecheck, lint:boundaries et lint:overlaps propres ; rouges avant : service.ts et citations.ts de d02400eb avec les essais nouveaux, B10 (suppression)
   et le cas Wo en échec ; mutations (une à une, rouge montré, retirées) : N1 (stale gardé), N2 (i3 trop filtré), N3 (élément cité =
   resultItemId : citedItemOf, B6 Pat, B6b Tom), N4, N7, N8 (copie au point : A1, E2), m1, m2, m3a, m3b, N9 et N11 (suppression : B10), N10
   (réduction sans lecture de la réunion : cas Wo), N12 (méthode recordings.* non classée : G1), X1 à X6 de la relecture, X7 (dernier
