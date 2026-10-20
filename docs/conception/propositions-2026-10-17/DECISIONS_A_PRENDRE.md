@@ -902,3 +902,32 @@ Sur une action où il est désigné, un compte qui ne lit qu'une partie du proje
 - (c) Le mode seul : read_write permet de modifier les champs et l'état ; read et request ne permettent rien, même si ses rôles le permettent. Avec le défaut request, Carla et Tia ne modifient plus leurs actions tant qu'un créateur de réunion ou l'administrateur n'a pas choisi read_write.
 
 Recommandation [P] : (b) : elle garde le travail quotidien sur ses propres actions, retire la suppression à un compte « en lecture seule partout » (D-UC08-2) et suit le sens de « modifier » retenu pour le mode. Faits : aujourd'hui, un compte de portée partial écrit selon ses rôles, suppression comprise (catalog.ts l. 188). D-UC08-ACC définit les modes pour une action « qu'elle ne lit pas », alors que Carla et Tia lisent leurs actions. Sur un poste à copie, rien n'est modifiable (Q-ACC-W (a)) : la question ne vaut que sur le poste qui détient le projet. La désignation est lue sur les valeurs enregistrées. Seule RO attend cette réponse.
+
+## 9. Questions nées de la révision de la nuit du 2026-10-19 au 2026-10-20 (fiche `uc08-visibilite` v16)
+
+Aucune ne bloque une tranche prête : elles ne changent que des listes de RO-2.
+
+### Q-RO-SH (fiche `uc08-visibilite`)
+
+Un rédacteur de réunion qui ne lit qu'une partie du projet, mais dont les rôles permettent de partager les enregistrements du projet,
+peut-il partager avec l'équipe la transcription (ou l'audio) de l'enregistrement de sa réunion, puis arrêter ce partage ? Correction
+de la relecture : un compte dont les rôles ne visent que le type « réunion » est déjà refusé aujourd'hui par la décision ordinaire
+(`recordingShares.publish` et `requestGrant` visent le projet, `catalog.ts` l. 442-443) ; la question ne vaut que pour un compte dont
+les rôles couvrent le projet.
+
+- (a) Oui, comme les autres écritures de sa réunion : il partage, demande l'autorisation, arrête et supprime les copies, selon ses rôles.
+- (b) Arrêter seulement : il ne partage pas, mais peut arrêter un partage déjà fait et en supprimer les copies.
+- (c) Non : tout lui est refusé ; un autre membre partage pour lui.
+
+Recommandation [P] : (a) : c'est le contenu de sa réunion ; il peut déjà en publier les actions extraites (Q-RO-IA), et le partage reste
+soumis à l'autorisation du responsable de l'espace.
+
+### Q-DES-DOC (fiche `uc08-visibilite`)
+
+Sur un document lié à une action où elle est désignée, que peut faire une personne qui a le droit de modifier cette action ?
+
+- (a) Comme l'action : champs et état du document seulement, pas de nouvelle version.
+- (b) Champs, état et nouvelle version (dépôt ou régénération), sans archivage ni suppression.
+- (c) Rien : le document lié reste en lecture seule, seule l'action se modifie.
+
+Recommandation [P] : (b) : une nouvelle version n'efface pas les précédentes, et produire le document est souvent le travail même de l'action.

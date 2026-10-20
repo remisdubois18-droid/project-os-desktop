@@ -507,7 +507,8 @@ intégration par la coordination) ; attribution C-3 pour les zones des chantiers
 `cf-CF0` et `cf-E1b` en cours (procédure P-8 refaite le 2026-10-19 : arbres en cours = connecteurs et fournisseurs seulement).
 - `sd-T2c` (FORMATS, D-SD-14 A) : gros `.one` acceptés sans texte au-delà de 16 Mio — `src/backend/modules/documents/{index,one,service}.ts`,
   messages éventuels sous `src/renderer/features/documents/**`, `tests/integration/documents-sans-borne.test.ts` (bloc (7)),
-  `tests/integration/documents-one-gros.test.ts` (nouveau) ;
+  `tests/integration/documents-one-gros.test.ts` (nouveau) ; finitions (2026-10-19) : en plus `docs/guide/08-documents-modeles.md`,
+  `src/core/formats/pieces.ts` et `docs/formats/MATRICE.md` (textes devenus faux avec D-SD-14 A) ;
 - `sd-T3a` (K, C-3) : dépôt du contenu par un écrivain limité — `src/backend/modules/access/service.ts` (`accountWritesInProject`),
   `src/backend/sync-server/authority.ts` (PUT des contenus), `src/backend/modules/sync/{contents,service}.ts`,
   `tests/integration/sync-depot-ecrivain-limite.test.ts` (nouveau), et, si le champ `filesDenied` est requis,
@@ -517,6 +518,18 @@ intégration par la coordination) ; attribution C-3 pour les zones des chantiers
   `tests/integration/acces-rattachement-reunion.test.ts` et `tests/integration/acces-rattachement-deux-postes.test.ts` (nouveaux) ;
 - `uc08-ACC-1a` (COORD, C-3) : désignation, fonctions pures (Q-DES (b)) — `src/core/access/designation.ts` et
   `tests/unit/acces-designation.test.ts` (nouveaux), sans ajout à `src/core/access/index.ts`.
+
+### Cinquième vague : `uc08-T8b` et `uc08-RO-1`, lancées le 2026-10-20 (moment A fait par la coordination)
+
+Fiche `uc08-visibilite` v16, approuvée (décisions Q-RO-IA (a) et Q-DES-W (b)). Fichiers disjoints entre eux, d'`ap-T0` et des
+finitions de la troisième vague (P-8 refait sur `12395101` par la fiche ; `sd-T2c` touche un autre chapitre du guide).
+- `uc08-T8b` (COORD) : guides des décisions Q-RO-IA et Q-DES-W — `docs/guide/etats.md`, `docs/guide/03-methodes-studio.md`,
+  `tests/unit/guide-limites-uc08.test.ts` ; avant RO-2, FIP-b et ACC-4 sur ces fichiers ;
+- `uc08-RO-1` (COORD, C-3) : règle pure de la lecture seule du compte partiel — `src/core/access/partial-write.ts` et
+  `tests/unit/acces-lecture-seule-regle.test.ts` (nouveaux), sans appelant ; ordre ensuite sur `partial-write.ts` : RO-1 → ACC-1b → RO-2 → ACC-3.
+
+En file (fiche v16) : `uc08-RJ` (une ligne de `catalog.ts`, après `ap-T0`), `uc08-RO-2` (après Q-RO-SH et Q-DES-DOC, questions au
+propriétaire, `DECISIONS_A_PRENDRE.md` §9).
 
 ### Quatrième vague : `ap-T0`, lancée le 2026-10-19 dans la nuit (moment A fait par la coordination)
 
