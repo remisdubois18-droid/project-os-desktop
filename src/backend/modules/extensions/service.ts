@@ -122,6 +122,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { RunBroker } from './broker';
 import { parseGrantHosts, serializeGrantHosts, widenedOrigins } from './grant-hosts';
 import { NO_HOST_STATUS, extensionHostFor } from './host-port';
+import { readDecider } from './reads';
 import { UNSIGNED, verifyExtensionSignature } from './signature';
 
 export const EXTENSION_ENTITY = 'extension';
@@ -1265,6 +1266,11 @@ export class ExtensionService {
   }
 
   private async grants(extensionId: string): Promise<ExtensionGrant[]> {
+    // Libellé de portée (chantier `sec-fuites-modules`, correctif C) : un projet que le compte de l'appel ne lit pas
+    // (« Lire un projet », décision à blanc, sans trace) n'est pas nommé — même mot que les refus du contrôle d'accès.
+    // Mode individuel : tout est lu, libellés inchangés.
+    const reads = readDecider(this.s, 'extension');
+    const shown = (id: string): string => (reads.project(id) ? this.projectName(id) : '(projet non visible)');
     return this.grantRows(extensionId).map((g) => {
       // Accord illisible : affiché comme tel (il n'ouvre rien au courtier), jamais comme la portée la plus large.
       const scope = parseGrantScope(g.scope);
@@ -1272,7 +1278,7 @@ export class ExtensionService {
         id: g.id,
         permission: g.permission,
         scope,
-        scopeText: scope ? scopeText(scope, this.projectName) : 'portée illisible (n’ouvre aucun accès)',
+        scopeText: scope ? scopeText(scope, shown) : 'portée illisible (n’ouvre aucun accès)',
         hosts: parseGrantHosts(g.hosts),
         schedule: this.grantSchedule(g),
         version: g.version,
