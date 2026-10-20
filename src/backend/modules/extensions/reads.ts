@@ -5,14 +5,17 @@
  * trace ni écriture — contrairement à `app.checkAccess`, qui inscrit chaque refus au Journal. Mode individuel (aucune
  * décision installée, ou `access` hors équipe) : tout est accordé.
  *
- * Copie de la variante de référence du module `portfolio` (lecture SQL de la ligne, mémoire consultée d'abord) : l'import
- * entre modules est interdit (`lint:boundaries`) ; emplacement commun demandé à la coordination (H-7).
+ * Copie : les modules `extensions`, `portfolio` et `imports` ont chacun la leur (l'import entre modules est interdit,
+ * `lint:boundaries`). Elles DOIVENT rendre les mêmes décisions ; à ce jour, elles ne sont pas entièrement alignées (ligne
+ * d'objet illisible, décision qui échoue : traitées différemment d'une copie à l'autre). Emplacement commun, ou port de
+ * lecture du module `access`, demandé à la coordination. Propre à ce module : la nature d'opération `extension`, et
+ * `item` qui ne lève jamais (une ligne illisible ou une décision qui échoue vaut « non lu »).
  *
- * Aucun raccourci « lit tout l'espace » (reprise après relecture, A-BLQ-1) : la cible d'espace `{ projectId: null }` est
- * accordée par la permission dérivée « copie partielle » dès que le poste détient un projet en copie (bornée ensuite,
- * pour les listes, par le filtrage du résultat) ; elle ne prouve donc pas qu'un compte lit tout. Chaque cible est décidée
- * pour elle-même, avec mémoire le temps de l'appel ; seuls raccourcis : par projet (`allItems`) et par type d'un projet
- * (`allOfType`), qui n'accordent que ce que la décision objet par objet accorderait.
+ * Aucun raccourci « lit tout l'espace » : la cible d'espace `{ projectId: null }` est accordée par la permission dérivée
+ * « copie partielle » dès que le poste détient un projet en copie (bornée ensuite, pour les listes, par le filtrage du
+ * résultat) ; elle ne prouve donc pas qu'un compte lit tout. Chaque cible est décidée pour elle-même, avec mémoire le
+ * temps de l'appel ; seuls raccourcis : par projet (`allItems`) et par type d'un projet (`allOfType`, mémoire par projet
+ * ET par type), qui n'accordent que ce que la décision objet par objet accorderait.
  *
  * Un décideur par appel : il capture le compte actif, il n'est jamais conservé d'un appel à l'autre. Règle d'emploi :
  * décider AVANT de tester l'existence (un objet introuvable est refusé à un compte partiel, comme un objet qu'il ne lit

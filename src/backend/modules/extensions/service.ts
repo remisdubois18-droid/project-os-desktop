@@ -135,16 +135,19 @@ const NEUTRAL_CALL_TARGET = 'élément non présenté';
 const NEUTRAL_CALL_MESSAGE = 'Détail non présenté (élément ou projet que ce compte ne lit pas).';
 /**
  * Capacité d'un appel d'une exécution masquée, quand son nom n'est pas une capacité connue du courtier : le nom est alors
- * un texte choisi par l'extension (jusqu'à 64 caractères), donc un message libre au sens de SEC-2 (reprise A-AC-1).
+ * un texte choisi par l'extension (jusqu'à 64 caractères), donc un message libre au sens de SEC-2.
  */
 const NEUTRAL_CALL_CAPABILITY = 'capacité non présentée';
 /**
  * Cible du journal que la relecture ne reconnaît pas : décidée comme un objet introuvable (cible non résolue, que seule
- * une lecture de tout l'espace couvre ; ni la copie partielle ni l'invité ne l'accordent : aucun objet, aucune copie ni
- * aucune réunion ne porte cet identifiant, hors du motif des identifiants de l'espace). Jamais la cible d'espace
- * `{ projectId: null }`, que la copie partielle accorde (reprise A-BLQ-1).
+ * une permission de lecture de tout l'espace couvre). Ni la copie partielle ni l'invité ne doivent l'accorder : aucun
+ * objet, aucune copie ni aucune réunion ne doit porter cet identifiant. Il compte donc plus de 64 caractères, au-delà de
+ * tout identifiant reçu d'un point de synchronisation (identifiants de copie bornés à 64 caractères par le protocole,
+ * `src/core/sync/protocol.ts`) ; ses espaces le mettent en outre hors du motif des identifiants tirés par l'espace.
+ * Jamais la cible d'espace `{ projectId: null }` sans objet, que la copie partielle accorde dès qu'un projet est détenu
+ * en copie. Exportée pour l’essai qui vérifie que le protocole refuse une copie de cet identifiant.
  */
-const UNKNOWN_TARGET_ID = 'cible inconnue du journal d’activité';
+export const UNKNOWN_TARGET_ID = 'cible inconnue du journal d’activité : aucun objet, aucune copie ni aucune réunion ne porte cet identifiant';
 
 interface ExtensionRow {
   id: string;
@@ -2004,7 +2007,8 @@ export class ExtensionService {
    * touché un objet ou un projet que ce compte ne lit pas, le message libre, les objets écrits et, pour chacun de ses
    * appels, la cible et le message sont remplacés par une mention neutre, ainsi que le nom d'une capacité inconnue du
    * courtier (texte choisi par l'extension). Lecteur de tout l'espace et mode individuel : journal inchangé. Aucun
-   * raccourci « lit tout » : chaque cible est décidée (avec mémoire), même pour le propriétaire (reprise A-BLQ-1).
+   * raccourci « lit tout » : chaque cible est décidée (avec mémoire), même pour le propriétaire (la cible d'espace,
+   * accordée par une copie partielle, ne prouve pas qu'un compte lit tout).
    */
   activity(id: string, limit = 50): { runs: ExtensionRunRecord[]; calls: ExtensionCallRecord[] } {
     this.requireRow(id);
