@@ -10,6 +10,12 @@
  *
  * Non-régressions : mode individuel, propriétaire et lecteur de tout en équipe reçoivent la même synthèse (`toEqual`,
  * résumé compris).
+ *
+ * Reprise après relecture (2026-10-20, AC-3 et MI-1, sondes S3a et S4) : la décision porte sur l'objet, pas sur son
+ * projet (LECTEUR DE LA FICHE) ; la charge D8 d'une extrémité de remplacement suit la règle L5-5 / Q-13 — citée à qui lit
+ * le projet du lien, comme `portfolio.dependencies` la lui sert, et non citée à un lecteur de l'historique qui ne lit pas
+ * la fiche du projet (CHARGE D8). Défauts injectés rendus rouges : décision au niveau du projet de l'objet, charge citée
+ * sans décision, charge refusée au lecteur du projet du lien.
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -26,6 +32,7 @@ const group = (g: string): AccessPermission => ({ grant: { kind: 'group', group:
 const readProject = (projectId: string): AccessPermission => ({ grant: READ, scope: { kind: 'project', projectId } });
 const readType = (typeKey: string, projectId: string): AccessPermission => ({ grant: READ, scope: { kind: 'type', typeKey, projectId } });
 const readHistory = (projectId: string): AccessPermission => ({ grant: { kind: 'group', group: 'history', nature: 'read' }, scope: { kind: 'project', projectId } });
+const readAll: AccessPermission = { grant: READ, scope: WS };
 const today = '2026-10-20';
 
 async function workspace() {
@@ -110,11 +117,68 @@ describe('SEC E — portfolio.overview : la dernière activité ne cite pas un o
   }, 60_000);
 });
 
+describe('SEC E — décision sur l’objet et charge D8 (reprise après relecture, AC-3 et MI-1)', () => {
+  it('LECTEUR DE LA FICHE — lit la fiche de Beta (« Lire un projet ») sans lire l’objet amont : résumé neutre', async () => {
+    const w = await crossProject();
+    await member(w.app, w.owner.id, 'Lou', [group('projects'), group('portfolio'), readProject(w.alpha.id), readType('decision', w.beta.id)]);
+    await w.app.call('projects.get', { id: w.beta.id });
+    await expect(w.app.call('items.get', { id: w.up.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(await summaryOf(w.app, w.alpha.id)).toBe('Création d’un lien');
+  }, 60_000);
+
+  /** Alpha dépend d'un objet de Beta absent du poste : lien et extrémité de remplacement (charge D8) posés comme par le point. */
+  async function withCharge() {
+    const app = await workspace();
+    const alpha = await app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
+    const beta = await app.call('projects.create', { name: 'Beta', methodKey: 'builtin.simple' });
+    const down = await app.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Action Alpha' });
+    const s = app.requireSession();
+    s.db.run(`INSERT INTO links (id, project_id, from_id, to_id, kind, created_at, created_by) VALUES ('l-posed', ?, ?, 'objet-de-b', 'depends_on', '2026-10-08T00:00:00Z', 'Point')`, alpha.id, down.id);
+    s.db.run(
+      `INSERT INTO link_ends (link_id, item_id, project_id, ref, title, state_label, category, deleted, computed_at)
+       VALUES ('l-posed', 'objet-de-b', ?, 'B-12', 'Charge SECRET-D8', 'En cours', 'active', 0, '2026-10-08T12:00:00Z')`,
+      beta.id,
+    );
+    s.tx(() => s.record({ projectId: alpha.id, entityKind: 'link', entityId: 'l-posed', action: 'created', data: { fromId: down.id, toId: 'objet-de-b', kind: 'depends_on', toProjectId: beta.id } }));
+    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
+    expect(await summaryOf(app, alpha.id)).toContain('« Charge SECRET-D8 »'); // propriétaire : cité, marqué
+    return { app, alpha, beta, owner };
+  }
+
+  it('CHARGE D8 — lecteur d’Alpha (projet du lien) : charge citée dans le résumé, comme dans portfolio.dependencies', async () => {
+    const w = await withCharge();
+    await member(w.app, w.owner.id, 'Lou', [group('portfolio'), readProject(w.alpha.id)]);
+    await expect(w.app.call('projects.get', { id: w.beta.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    const summary = await summaryOf(w.app, w.alpha.id);
+    expect(summary).toContain('B-12 « Charge SECRET-D8 »');
+    expect(summary).toMatch(/^Création d’un lien : /);
+    const dep = await w.app.call('portfolio.dependencies', { today, projectId: w.alpha.id });
+    expect(JSON.stringify(dep)).toContain('Charge SECRET-D8'); // même charge servie par le lien (L5-5)
+  }, 60_000);
+
+  it('CHARGE D8 — lecteur de l’historique et des actions d’Alpha qui ne lit pas la fiche d’Alpha : charge non citée (repli neutre)', async () => {
+    const w = await withCharge();
+    await member(w.app, w.owner.id, 'Tia', [group('portfolio'), readHistory(w.alpha.id), readType('action', w.alpha.id)]);
+    // Le filtre d'accès rend le résumé du module tel quel (historique lu) ; l'extrémité aval (action d'Alpha) est lue :
+    // seule la décision sur la charge neutralise le résumé.
+    expect(await summaryOf(w.app, w.alpha.id)).toBe('Création d’un lien');
+    // Contrôle après la lecture sondée : le refus est inscrit à l'historique d'Alpha et en deviendrait la dernière activité.
+    await expect(w.app.call('projects.get', { id: w.alpha.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  }, 60_000);
+
+  it('CHARGE D8 — lecteur de tout l’espace : charge citée (résumé égal à celui du propriétaire)', async () => {
+    const w = await withCharge();
+    const ownerSummary = await summaryOf(w.app, w.alpha.id);
+    await member(w.app, w.owner.id, 'Wil', [group('portfolio'), group('history'), readAll]);
+    expect(await summaryOf(w.app, w.alpha.id)).toBe(ownerSummary);
+  }, 60_000);
+});
+
 describe('SEC E — non-régressions : synthèse inchangée pour qui lit tout', () => {
   it('propriétaire en équipe et lecteur de tout l’espace : synthèse égale au mode individuel (résumé compris)', async () => {
     const w = await crossProject();
     expect(await w.app.call('portfolio.overview', { today })).toEqual(w.individual);
-    await member(w.app, w.owner.id, 'Tout', [group('projects'), group('portfolio'), group('history'), { grant: READ, scope: WS }]);
+    await member(w.app, w.owner.id, 'Tout', [group('projects'), group('portfolio'), group('history'), readAll]);
     expect(await w.app.call('portfolio.overview', { today })).toEqual(w.individual);
     await w.app.call('access.selectAccount', { accountId: w.owner.id });
     expect(await w.app.call('portfolio.overview', { today })).toEqual(w.individual);
