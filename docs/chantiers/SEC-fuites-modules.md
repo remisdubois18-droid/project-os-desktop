@@ -17,6 +17,23 @@ Ce sont des **constats à confirmer** (hypothèses), pas des défauts prouvés :
   `src/backend/modules/core/**` (`uc08-E2`), `recordings/**` et `meetings/**` (UC08), `sync/**` (SD). Un correctif qui en aurait
   besoin est décrit ici pour la coordination, sans toucher ces fichiers.
 
+## Fichiers touchés par la session (information ; pas une attribution contrôlée)
+
+Proposition [P] de la coordination (2026-10-20) examinée : une section « Fichiers attribués » donnerait des attributions
+doubles avec des fiches anciennes (N : `extensions/**` et `features/extensions/**` ; R : `portfolio/service.ts`,
+`portfolio-bench` ; DATA et ODB : `imports/{service,access,index,odb}.ts` ; K : `extensions/network.ts`) et deux
+responsabilités de la coordination (`UC21.export-graphe`, `TECH.capture-operations`) : `lint:overlaps` passe alors à
+« chevauchement à résoudre ». Laissé tel quel, à trancher par la coordination (clore ou réduire ces attributions anciennes).
+
+- `src/backend/modules/extensions/**`, `src/backend/modules/portfolio/**`, `src/backend/modules/imports/**`
+- `src/core/extensions/**`
+- `src/renderer/features/extensions/AppliedWrites.tsx` (seule mention neutre du bandeau, tranche SEC-1)
+- `tests/integration/sec-*.test.ts`
+- témoins adaptés par la tranche SEC-1 : `tests/integration/acces-fuites-imports-apercu.test.ts`,
+  `tests/integration/acces-fuites-balayage-complet.test.ts`, `tests/integration/capture-precablage.test.ts`,
+  `tests/integration/portfolio-bench.test.ts`
+- `docs/chantiers/SEC-fuites-modules.md`
+
 ## État
 
 - 2026-10-20 : chantier inscrit au registre ; session `session_01VSE5hr1MzBEhUeiS3MEjaq` lancée.
@@ -123,6 +140,15 @@ les rapports de relecture, non versionnés).
 - T1, T2, T4b, T6 (portefeuille et lots d'import d'un compte partiel) : limites déjà écrites, en attente de D9 / D-UC08-7.
 - Emplacement commun des trois `reads.ts` (contrat partagé, `ModuleContext`) ; nature « portfolio » absente de
   `ServiceOperationKind`.
+
+**Cohérence avec UC08-RO-IMPORT** (décision transmise par la coordination le 2026-10-20) : aucune contradiction. La
+tranche SEC-1 ne fait que **restreindre** l'import d'un compte partiel (pas de création, mises à jour des seuls objets lus) ;
+elle n'accorde rien. Quand `uc08-RO-2` refusera tout import et tout connecteur à un compte de portée partielle sur le projet,
+la règle SEC-3 restera une seconde barrière, et s'appliquera seule aux comptes que RO ne vise pas. À prévoir par `uc08-RO-2` :
+les essais `sec-imports-oracle`, `sec-imports-documents` et `acces-fuites-imports-apercu` font importer (aperçu, exécution,
+dossier de documents) des comptes qui ne lisent qu'une partie du projet et attendent la mise à jour d'un objet lu ; ils
+devront attendre le refus de lecture seule (ou donner au compte une portée complète sur le projet). La session SEC ne touche
+ni à la lecture seule ni à `access/service.ts`. Les connecteurs ne sont pas dans la zone SEC (rien de modifié).
 
 **Limites et points ouverts** : coût — journal d'activité du propriétaire en équipe ~64 ms pour les 20 lignes de l'écran,
 ~1 s pour 500 (raccourci sûr proposé, non posé) ; `portfolio.targets` d'un compte partiel ~270-350 ms au pire sur 12 000
