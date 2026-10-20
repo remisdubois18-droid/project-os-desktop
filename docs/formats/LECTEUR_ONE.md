@@ -8,7 +8,7 @@ La lecture F1 conserve les paragraphes et les libellés de liens sous forme de t
 
 Le tableau binaire fictif est lu cellule par cellule dans l'ordre vérifié ; la perte de sa mise en page est signalée. L'encre, les équations, les contenus inconnus ou les avertissements du parseur entraînent un refus explicite de la lecture entière ; aucun aperçu partiel ne doit être présenté comme complet. Un fichier illisible ou protégé n'est pas identifié comme déchiffrable. Les collections `.onetoc2` et `.onepkg` ne sont pas prises en charge.
 
-L'original fourni au lecteur et celui conservé par Documents proviennent de la même capture par descripteur, limitée à 16 Mio. Une lecture asynchrone ne relit pas le chemin source avant l'enregistrement. Les droits, le compte et l'espace actif sont réexaminés avant toute écriture ou restitution du texte.
+L'original fourni au lecteur et celui conservé par Documents proviennent de la même capture par descripteur, limitée à 16 Mio. Au-delà de 16 Mio (taille relevée sans suivre les liens), le fichier est conservé sans lecteur, sans texte extrait, avec la mention « texte non extrait : fichier trop gros pour le lecteur » (D-SD-14 A, 19 octobre 2026). Une lecture asynchrone ne relit pas le chemin source avant l'enregistrement. Les droits, le compte et l'espace actif sont réexaminés avant toute écriture ou restitution du texte.
 
 Une modification faite dans l'éditeur du poste suit la synchronisation Documents. Si sa lecture échoue, la copie modifiée reste intacte et l'ancienne version consultable ; aucune nouvelle version faussement indexée n'est créée. Une modification simultanée de la copie ou de la version entraîne un conflit à réessayer.
 
