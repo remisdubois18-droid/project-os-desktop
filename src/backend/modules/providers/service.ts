@@ -25,6 +25,7 @@ import { PosError, errorMessages } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
 import { findType } from '../../../core/domain/method-model';
 import {
+  ASK_ASSISTANTS,
   ASSISTANTS,
   AssistantError,
   MODEL_CAPABILITY_LABELS,
@@ -62,6 +63,9 @@ import {
   SECRET_OTHER_ADDRESS,
   withAssistantNote,
   type BoundSecret,
+  type AssistantRequest,
+  type HttpRequestSpec,
+  type StoredConsent,
   type AssistantDefinition,
   type AssistantErrorKind,
   type AssistantKind,
@@ -134,23 +138,119 @@ interface TestRow {
   duration_ms: number;
 }
 
-interface RunRow {
+/**
+ * Ligne de trace d'un envoi (`provider_runs`, table propre au poste ; migration `providers.0003_runs_scope`). `task` nul :
+ * envoi de `providers.run` (« Réunion — actions »), toujours rattaché à un projet ; `task` non nul : demande de
+ * `providers.ask` (T1, T2), projet nul pour l'assistant Administration. `account_id` : compte auteur (compte choisi
+ * actif en équipe, profil sinon) ; nul pour les envois d'avant 0003.
+ */
+export interface LedgerRunRow {
   id: string;
   config_id: string;
-  project_id: string;
+  project_id: string | null;
   assistant: string;
+  task: string | null;
+  account_id: string | null;
   at: string;
   by_name: string;
   destination: string;
   model: string;
   sent_chars: number;
   sent_sha256: string;
-  outcome: 'proposed' | 'drafted' | 'failed';
+  outcome: 'proposed' | 'drafted' | 'answered' | 'failed';
   error: string | null;
   error_kind: string | null;
   proposal_ids: string;
   warnings: string;
   usage: string | null;
+}
+
+/** Trace d'un envoi de `providers.run` (tâche nulle, projet toujours présent : contrainte de 0003). */
+type RunRow = LedgerRunRow & { project_id: string; task: null; outcome: 'proposed' | 'drafted' | 'failed' };
+
+/**
+ * Base d'une trace d'échec : ce qui est connu avant l'échec (tout sauf l'heure, l'issue, l'erreur, les propositions et
+ * les avertissements), et les libellés du résumé d'historique.
+ */
+export type FailedRunBase = Omit<LedgerRunRow, 'at' | 'outcome' | 'error' | 'error_kind' | 'proposal_ids' | 'warnings'> & {
+  labels: {
+    /** Libellé de l'assistant (« Réunion — actions », « Projet — questions et point »…). */
+    assistant: string;
+    /** Libellé de la connexion. */
+    config: string;
+    /** Fin du résumé d'historique ; « aucune proposition créée » par défaut (texte de `providers.run`). */
+    nothingKept?: string | undefined;
+  };
+};
+
+/** Trace d'échec écrite : texte gardé (sans message du fournisseur) et texte montré au seul appelant (épuré). */
+export interface FailedRunRecord {
+  runId: string;
+  kept: string;
+  shown: string;
+}
+
+/**
+ * Connexion d'assistant prête à l'envoi, résolue par le registre des envois : activée, de capacité `assistant`,
+ * adresse contrôlée (`checkEndpoint`), délai et jetons du réglage. Ne contient **jamais** la clé : elle n'est lue, liée
+ * à l'adresse, qu'au moment de construire une requête (`chatRequest`).
+ */
+export interface LedgerConnection {
+  configId: string;
+  rev: number;
+  label: string;
+  providerLabel: string;
+  model: string;
+  /** Adresse du réglage, telle qu'enregistrée (comparée à chaque requête et après la réponse). */
+  baseUrl: string;
+  destination: string;
+  sendsOutside: boolean;
+  timeoutMs: number;
+  maxTokens: number;
+  /** Coûts et limites saisis, sinon « inconnu ». */
+  costs: string;
+  /** Accord enregistré sur la connexion (relu à chaque `connection`), `null` sans accord. */
+  consent: StoredConsent | null;
+}
+
+/** Requête prête à l'envoi (clé liée à l'adresse comprise) et sa forme montrable (en-têtes masqués). */
+export interface LedgerRequest {
+  spec: HttpRequestSpec;
+  shown: { method: string; url: string; headers: Record<string, string>; body: string };
+}
+
+/**
+ * Registre des envois (`RunLedger`, fiche `assistants-projet-admin` v8, tranche T0) : interface **interne** au module
+ * `providers`, par laquelle le moteur des questions (`ask-service.ts`, T1 et T2) résout sa connexion, envoie et trace
+ * sans toucher aux membres privés de `ProviderService` ni dupliquer la gestion des clés. Mêmes règles que
+ * `providers.run` : aucune clé dans une trace ni dans ce qui est rendu ; la trace et l'historique d'un échec ne
+ * reçoivent que le texte gardé (`AssistantError.kept`), jamais le message du fournisseur.
+ */
+export interface RunLedger {
+  /**
+   * Connexion d'assistant activée, de capacité `assistant`, adresse et modèle présents, adresse acceptée ; sinon
+   * `VALIDATION` (ou `NOT_FOUND`), rien n'est envoyé. Mêmes messages que `providers.preview`.
+   */
+  connection(configId: string): LedgerConnection;
+  /**
+   * Requête de clavardage pour cette connexion : clé lue dans le coffre du poste **seulement si elle est liée à
+   * l'adresse actuelle** (R1-M-1), adresse et modèle inchangés depuis `connection` ; sinon `VALIDATION`, rien n'est
+   * envoyé.
+   */
+  chatRequest(conn: LedgerConnection, request: AssistantRequest): LedgerRequest;
+  /** Envoi d'une requête préparée (transport borné, délai de la connexion) et lecture de la réponse du protocole. */
+  send(conn: LedgerConnection, spec: HttpRequestSpec): Promise<{ text: string; model: string; usage: AssistantUsage }>;
+  /** Vrai si la connexion est encore activée, non retirée, à la même adresse et au même modèle (relecture après la réponse). */
+  unchanged(conn: LedgerConnection): boolean;
+  /** Texte sans la clé de la connexion ni fragment reconnaissable de clé. */
+  scrub(configId: string, text: string): string;
+  /** Écrit une trace (dans la transaction de l'appelant s'il y en a une). */
+  insertRun(row: LedgerRunRow): void;
+  /**
+   * Trace d'échec et son historique, en une transaction : seul `kept` (épuré) est écrit dans `provider_runs.error` et le
+   * résumé d'historique ; `shown` (message complet, épuré des secrets) est rendu pour le seul appelant.
+   */
+  recordFailedRun(base: FailedRunBase, raw: AssistantError, warnings?: string[]): FailedRunRecord;
 }
 
 interface AssistantInput {
@@ -203,6 +303,7 @@ export class ProviderService {
     return {
       providers: PROVIDER_CATALOG.map(catalogEntry),
       assistants: [...ASSISTANTS],
+      askAssistants: ASK_ASSISTANTS.map((a) => ({ ...a, tasks: a.tasks.map((t) => ({ ...t, kinds: [...t.kinds] })) })),
       capabilityLabels: MODEL_CAPABILITY_LABELS,
       capabilitySourceLabels: CAPABILITY_SOURCE_LABELS,
     };
@@ -651,8 +752,12 @@ export class ProviderService {
     return a;
   }
 
-  private prepare(p: AssistantInput): Prepared {
-    const r = this.row(p.configId);
+  /**
+   * Connexion d'assistant utilisable pour un envoi (partagée par `prepare` et le registre des envois) : activée, de
+   * capacité `assistant`, protocole, adresse et modèle présents, adresse acceptée. Aucune clé lue ici.
+   */
+  private openAssistant(configId: string) {
+    const r = this.row(configId);
     const d = this.descriptor(r);
     const o = this.options(r);
     if (r.archived_at || r.enabled !== 1) throw new PosError('VALIDATION', `La connexion « ${r.label} » n’est pas activée : activez-la dans « Fournisseurs » (données envoyées acceptées) avant tout envoi.`);
@@ -660,6 +765,11 @@ export class ProviderService {
     if (!d.protocol || !r.base_url || !r.model) throw new PosError('VALIDATION', 'Réglage incomplet : adresse et modèle sont nécessaires.');
     const endpoint = checkEndpoint(r.base_url, o.allowInsecure ?? false);
     if (!endpoint.ok) throw new PosError('VALIDATION', 'Adresse du point d’accès refusée.', endpoint.problems.map((message) => ({ message })));
+    return { r, d, o, endpoint, protocol: d.protocol, baseUrl: r.base_url, model: r.model };
+  }
+
+  private prepare(p: AssistantInput): Prepared {
+    const { r, d, o, endpoint, model } = this.openAssistant(p.configId);
     const project = this.s.projects.get(p.projectId);
     this.s.projects.assertWritable(project);
     const def = this.s.projects.methodOf(project);
@@ -671,7 +781,7 @@ export class ProviderService {
       const source = this.s.items.get(p.sourceItemId);
       if (source.projectId !== project.id) throw new PosError('VALIDATION', 'La source doit appartenir au projet.');
     }
-    const settings = { baseUrl: endpoint.url!, model: r.model, apiVersion: o.apiVersion ?? null };
+    const settings = { baseUrl: endpoint.url!, model, apiVersion: o.apiVersion ?? null };
     let secret: string | null = null;
     if (d.auth !== 'none') secret = this.secretFor(r, d);
     if (d.auth === 'api-key' && !secret) throw new PosError('VALIDATION', 'Aucune clé enregistrée dans le coffre du poste pour cette connexion.');
@@ -688,7 +798,7 @@ export class ProviderService {
     const bodies = specs.map((x) => x.body ?? '');
     const fingerprint = checksumOf({ config: [r.id, Number(r.rev)], url: spec.url, bodies, projectId: project.id, target: type.key, source: p.sourceItemId ?? null });
     const preview: AssistantPreview = {
-      config: { id: r.id, label: r.label, providerLabel: d.label, model: r.model, destination: destinationLabel(endpoint), sendsOutside: !endpoint.loopback },
+      config: { id: r.id, label: r.label, providerLabel: d.label, model, destination: destinationLabel(endpoint), sendsOutside: !endpoint.loopback },
       assistant,
       target: { key: type.key, label: type.label },
       dataSent: assistant.dataSent,
@@ -765,6 +875,8 @@ export class ProviderService {
       config_id: preview.config.id,
       project_id: p.projectId,
       assistant: p.assistant,
+      task: null,
+      account_id: this.s.actor.id,
       by_name: this.s.actor.name,
       destination: preview.config.destination,
       model: preview.config.model,
@@ -775,19 +887,9 @@ export class ProviderService {
     // Échec : la trace (`provider_runs`) et l'historique ne reçoivent que le texte gardé (`kept`), sans message du
     // fournisseur, qui peut recopier une partie du texte envoyé (sonde P10). Le message complet, épuré des secrets, est
     // rendu au seul appelant, dans la réponse de cet appel ; il n'est stocké nulle part.
+    // Écriture extraite dans `recordFailedRun` (registre des envois, tranche T0), partagée avec le moteur des questions.
     const fail = (raw: AssistantError, warnings: string[] = []) => {
-      const kept = this.scrub(preview.config.id, raw.kept);
-      const shown = this.scrub(preview.config.id, raw.message);
-      this.s.tx(() => {
-        this.insertRun({ ...base, at: this.s.now(), outcome: 'failed', error: kept, error_kind: raw.kind, proposal_ids: '[]', warnings: JSON.stringify(warnings) });
-        this.s.record({
-          projectId: p.projectId,
-          entityKind: PROVIDER_RUN_ENTITY,
-          entityId: runId,
-          action: 'created',
-          data: { ref: 'Assistant', title: preview.assistant.label, summary: `Assistant « ${preview.assistant.label} » (${preview.config.label}) : échec, aucune proposition créée — ${kept}` },
-        });
-      });
+      const { shown } = this.recordFailedRun({ ...base, labels: { assistant: preview.assistant.label, config: preview.config.label } }, raw, warnings);
       return { run: { ...this.getRun(runId), error: shown }, proposals: [], drafts: [] };
     };
     // Échec d'écriture des propositions ou des brouillons : le détail peut citer des valeurs de la réponse de
@@ -1018,14 +1120,18 @@ export class ProviderService {
     }
   }
 
-  private insertRun(r: RunRow): void {
+  /* ------------------------------------------------------------------- Registre des envois (RunLedger) */
+
+  private insertRun(r: LedgerRunRow): void {
     this.s.db.run(
-      `INSERT INTO provider_runs (id, config_id, project_id, assistant, at, by_name, destination, model, sent_chars, sent_sha256, outcome, error, error_kind, proposal_ids, warnings, usage)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO provider_runs (id, config_id, project_id, assistant, task, account_id, at, by_name, destination, model, sent_chars, sent_sha256, outcome, error, error_kind, proposal_ids, warnings, usage)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       r.id,
       r.config_id,
       r.project_id,
       r.assistant,
+      r.task,
+      r.account_id,
       r.at,
       r.by_name,
       r.destination,
@@ -1039,6 +1145,83 @@ export class ProviderService {
       r.warnings,
       r.usage,
     );
+  }
+
+  /**
+   * Trace d'échec (extraite de la fermeture `fail` de `run()`, comportement inchangé) : la trace (`provider_runs`) et
+   * l'historique ne reçoivent que le texte gardé (`kept`), sans message du fournisseur, qui peut recopier une partie du
+   * texte envoyé (sonde P10). Le message complet, épuré des secrets, est rendu (`shown`) pour le seul appelant ; il
+   * n'est stocké nulle part.
+   */
+  private recordFailedRun(base: FailedRunBase, raw: AssistantError, warnings: string[] = []): FailedRunRecord {
+    const { labels, ...row } = base;
+    const kept = this.scrub(row.config_id, raw.kept);
+    const shown = this.scrub(row.config_id, raw.message);
+    this.s.tx(() => {
+      this.insertRun({ ...row, at: this.s.now(), outcome: 'failed', error: kept, error_kind: raw.kind, proposal_ids: '[]', warnings: JSON.stringify(warnings) });
+      this.s.record({
+        projectId: row.project_id,
+        entityKind: PROVIDER_RUN_ENTITY,
+        entityId: row.id,
+        action: 'created',
+        data: { ref: 'Assistant', title: labels.assistant, summary: `Assistant « ${labels.assistant} » (${labels.config}) : échec, ${labels.nothingKept ?? 'aucune proposition créée'} — ${kept}` },
+      });
+    });
+    return { runId: row.id, kept, shown };
+  }
+
+  /**
+   * Registre des envois exposé au moteur des questions (`ask-service.ts`) : fermetures sur les membres privés de ce
+   * service, qui restent privés. Aucune méthode ne rend la clé ; `chatRequest` la place dans la seule requête.
+   */
+  runLedger(): RunLedger {
+    return {
+      connection: (configId) => {
+        const { r, d, o, endpoint, baseUrl, model } = this.openAssistant(configId);
+        return {
+          configId: r.id,
+          rev: Number(r.rev),
+          label: r.label,
+          providerLabel: d.label,
+          model,
+          baseUrl,
+          destination: destinationLabel(endpoint),
+          sendsOutside: !endpoint.loopback,
+          timeoutMs: (o.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS) * 1000,
+          maxTokens: o.maxTokens ?? DEFAULT_MAX_TOKENS,
+          costs: o.costNote?.trim() ? o.costNote.trim() : 'inconnu (aucune information saisie ; consultez les conditions du fournisseur)',
+          consent: parseJson<StoredConsent | null>(r.consent ?? 'null', null),
+        };
+      },
+      chatRequest: (conn, request) => {
+        const { r, d, o, endpoint, protocol, baseUrl, model } = this.openAssistant(conn.configId);
+        if (baseUrl !== conn.baseUrl || model !== conn.model) throw new PosError('VALIDATION', 'La connexion a été modifiée depuis sa lecture : rien n’a été envoyé.');
+        let secret: string | null = null;
+        if (d.auth !== 'none') secret = this.secretFor(r, d);
+        if (d.auth === 'api-key' && !secret) throw new PosError('VALIDATION', 'Aucune clé enregistrée dans le coffre du poste pour cette connexion.');
+        let spec: HttpRequestSpec;
+        try {
+          spec = buildChatRequest(protocol, { baseUrl: endpoint.url!, model, apiVersion: o.apiVersion ?? null }, secret, request);
+        } catch (e) {
+          throw new PosError('VALIDATION', errorMessages(e).join(' '));
+        }
+        return { spec, shown: { method: spec.method, url: spec.url, headers: redactHeaders(spec.headers), body: spec.body ?? '' } };
+      },
+      send: async (conn, spec) => {
+        const protocol = this.descriptor(this.row(conn.configId)).protocol;
+        if (!protocol) throw new AssistantError('bad_request', 'Cette connexion n’a pas d’adaptateur d’assistant : rien n’a été envoyé.');
+        const res = await sendHttp(spec, conn.timeoutMs);
+        const answer = parseChatResponse(protocol, res.status, res.text, conn.model);
+        return { text: answer.text, model: answer.model, usage: answer.usage };
+      },
+      unchanged: (conn) => {
+        const now = this.s.db.get<ConfigRow>('SELECT * FROM provider_configs WHERE id = ?', conn.configId);
+        return !!now && now.enabled === 1 && !now.archived_at && now.base_url === conn.baseUrl && now.model === conn.model;
+      },
+      scrub: (configId, text) => this.scrub(configId, text),
+      insertRun: (row) => this.insertRun(row),
+      recordFailedRun: (base, raw, warnings) => this.recordFailedRun(base, raw, warnings),
+    };
   }
 
   private toRun(r: RunRow): AssistantRun {
@@ -1071,7 +1254,9 @@ export class ProviderService {
     if (p.projectId) this.s.projects.get(p.projectId);
     return this.s.db
       .all<RunRow>(
-        'SELECT * FROM provider_runs WHERE (? IS NULL OR project_id = ?) AND (? IS NULL OR config_id = ?) ORDER BY at DESC, rowid DESC',
+        // Envois de `providers.run` seulement : les demandes de `providers.ask` (tâche non nulle) n'y figurent jamais
+        // (elles sont listées par `providers.askRuns`, sans contenu).
+        'SELECT * FROM provider_runs WHERE task IS NULL AND (? IS NULL OR project_id = ?) AND (? IS NULL OR config_id = ?) ORDER BY at DESC, rowid DESC',
         p.projectId ?? null,
         p.projectId ?? null,
         p.configId ?? null,

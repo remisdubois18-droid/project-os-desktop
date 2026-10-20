@@ -11,7 +11,7 @@
  * Toute écriture est transactionnelle et tracée dans l'historique (entités `document` et `document_template`).
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { chmodSync, closeSync, constants as fsConstants, existsSync, fstatSync, fsyncSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, renameSync, statSync, unlinkSync, writeFileSync, writeSync, type BigIntStats, type Stats } from 'node:fs';
+import { chmodSync, closeSync, constants as fsConstants, existsSync, fstatSync, fsyncSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, renameSync, statSync, unlinkSync, writeFileSync, writeSync, type BigIntStats, type Stats } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join } from 'node:path';
 import type {
@@ -74,6 +74,7 @@ import { CONVERTED_PIECES } from './conversions';
 import { writeLibraryPackage } from './docx';
 import { isToolCapacityError, previewTooLarge, READ_TOOL_MAX_BYTES, textTooLargeNote } from './package';
 import { readerFor } from './readers';
+import { ONE_TOO_LARGE_NOTE, oneBeyondReader } from './one';
 
 export const DOCUMENT_ENTITY = 'document';
 export const TEMPLATE_ENTITY = 'document_template';
@@ -519,17 +520,23 @@ function readOneCopy(path: string): Buffer {
     return readBoundedFile(path, MAX_ONE_INPUT_BYTES, 'La copie OneNote', { noFollow: true, checkMtime: true });
   } catch (e) {
     if (PosError.is(e)) {
-      // Au-delà de la capacité du lecteur OneNote (16 Mio, T2c en attente de D-SD-14) : la cause est dite telle quelle.
+      // Au-delà de la capacité du lecteur OneNote (16 Mio) : une copie plus grosse prend le chemin « trop gros pour le
+      // lecteur » (T2c, D-SD-14 A, `syncOne`), décidé sur sa taille relevée avant cette lecture ; elle n'arrive ici que si
+      // elle a grossi entre ce relevé et la lecture. La cause est dite, rien n'est créé, le relevé suivant la prendra.
+      // Taille relevée sans suivre les liens (`lstat`) : sous Windows, sans `O_NOFOLLOW`, la lecture suit un lien posé à
+      // la place de la copie ; la taille de sa cible ne doit pas être dite comme celle de la copie (relecture des
+      // finitions T2c). Un lien garde alors le refus d'origine, « n'est pas un fichier ordinaire ».
       let size = 0;
       try {
-        size = statSync(path).size;
+        const st = lstatSync(path);
+        if (st.isFile()) size = st.size;
       } catch {
         /* message d'origine */
       }
       if (size > MAX_ONE_INPUT_BYTES) {
         throw new PosError(
-          'UNSUPPORTED',
-          `La copie OneNote pèse ${Math.ceil(size / 1024 / 1024)} Mio, au-delà de la capacité du lecteur OneNote (${MAX_ONE_INPUT_BYTES / 1024 / 1024} Mio) : aucune version sans texte vérifié n’a été créée ; la copie modifiée reste sur le disque.`,
+          'CONFLICT',
+          `La copie OneNote a changé pendant sa lecture : elle pèse maintenant ${Math.ceil(size / 1024 / 1024)} Mio, au-delà de la capacité du lecteur OneNote (${MAX_ONE_INPUT_BYTES / 1024 / 1024} Mio). Aucune version n’a été créée ; la copie modifiée reste sur le disque, relancez la vérification.`,
           { size, maxBytes: MAX_ONE_INPUT_BYTES },
         );
       }
@@ -1793,9 +1800,12 @@ export class DocumentService {
    * Contenu d'un document importé : octets préparés par un lecteur asynchrone (`.one`), ou fichier choisi copié **en flux**
    * dans l'espace (`StagedFile`, jamais chargé en mémoire), sans borne de taille (D-SD-5 : aucune limite de taille d'un
    * document en usage individuel). La capacité d'un outil de lecture ne refuse jamais le document : au-delà, son texte
-   * est vide et la note de version le dit (`capacityNote`). Seul le `.one` garde la capacité de son lecteur (16 Mio) :
-   * l'enregistrer sans texte vérifié reviendrait à trancher D-SD-14 (sous-tranche T2c). L'appelant retire le fichier
-   * copié s'il n'est pas publié (`removeTemp`).
+   * est vide et la note de version le dit (`capacityNote`). Un `.one` garde son texte vérifié par le lecteur jusqu'à sa
+   * capacité (16 Mio) : de 16 Mio au plus, il n'est accepté qu'avec les octets préparés par le lecteur ; au-delà (D-SD-14 A,
+   * T2c), il est copié en flux sans lecteur, sans texte, avec la note de la décision (`ONE_TOO_LARGE_NOTE`), à condition
+   * que la taille relevée avant la copie **et** celle des octets copiés dépassent 16 Mio. Des octets préparés de plus de
+   * 16 Mio restent refusés : le lecteur ne peut pas les avoir lus. L'appelant retire le fichier copié s'il n'est pas
+   * publié (`removeTemp`).
    */
   private importedContent(sourcePath: string, converted?: ConvertedPieceText | PreparedPieceContent): { content: Buffer | StagedFile; text: string; note: string | null } {
     if (converted && 'bytes' in converted) {
@@ -1809,8 +1819,22 @@ export class DocumentService {
       }
       return { content: converted.bytes, text: converted.text, note: converted.note };
     }
-    // Un appel direct ne doit pas contourner le lecteur asynchrone et enregistrer un ONE sans index vérifié.
-    if (extname(sourcePath).toLowerCase() === '.one') throw new PosError('UNSUPPORTED', 'L’import OneNote nécessite le lecteur asynchrone. Aucun document n’a été créé.');
+    // Un appel direct ne doit pas contourner le lecteur asynchrone et enregistrer un ONE lisible sans index vérifié : seul
+    // un fichier ordinaire de plus de 16 Mio, relevé sans suivre les liens, prend le chemin « trop gros pour le lecteur ».
+    const isOne = extname(sourcePath).toLowerCase() === '.one';
+    const oneRefusal = () => new PosError('UNSUPPORTED', 'L’import OneNote nécessite le lecteur asynchrone. Aucun document n’a été créé.');
+    if (isOne && (converted || !oneBeyondReader(sourcePath))) throw oneRefusal();
+    if (isOne) {
+      const temp = join(this.abs('files/documents'), `.import-${randomUUID()}${TEMP_SUFFIX}`);
+      const copied = copyToNewFile(sourcePath, temp, 'le document n’a pas été importé', { noFollow: true });
+      if (typeof copied !== 'object') throw new PosError('NOT_FOUND', 'Fichier introuvable ou illisible.', { path: sourcePath });
+      // Fichier remplacé par un plus petit entre le relevé et la copie : il relève du lecteur, refus comme avant.
+      if (copied.size <= MAX_ONE_INPUT_BYTES) {
+        removeTemp(temp);
+        throw oneRefusal();
+      }
+      return { content: { path: temp, ...copied }, text: '', note: ONE_TOO_LARGE_NOTE };
+    }
     fileSize(sourcePath);
     const temp = join(this.abs('files/documents'), `.import-${randomUUID()}${TEMP_SUFFIX}`);
     const copied = copyToNewFile(sourcePath, temp, 'le document n’a pas été importé');
@@ -1983,10 +2007,14 @@ export class DocumentService {
       throw new PosError('INTERNAL', 'La copie de travail est présente mais n’a pas pu être relue (fichier verrouillé par l’éditeur, droits ?) : rien n’a été remplacé ni figé. Fermez-la ou rétablissez sa lecture, puis réessayez.', { path: workingPath });
     }
     if (check !== 'different') return null;
-    if (extname(workingPath).toLowerCase() === '.one') throw new PosError('UNSUPPORTED', 'Cette copie OneNote a changé. Actualisez les documents pour la relire avant de créer une version ; la copie modifiée est conservée.');
+    // Copie OneNote : relue par le lecteur asynchrone (gestionnaire du module) jusqu'à 16 Mio ; au-delà, relevée ici sans
+    // lecteur, sans texte, avec la note de la décision (T2c, D-SD-14 A), sur sa taille relevée puis sur les octets copiés.
+    const isOne = extname(workingPath).toLowerCase() === '.one';
+    const oneRefusal = () => new PosError('UNSUPPORTED', 'Cette copie OneNote a changé. Actualisez les documents pour la relire avant de créer une version ; la copie modifiée est conservée.');
+    if (isOne && !oneBeyondReader(workingPath)) throw oneRefusal();
     // Copie en flux à côté des versions (même volume : publiée ensuite par lien, sans recopie).
     const temp = this.abs(`files/documents/${details.document_id}/versions/.releve-${randomUUID()}${TEMP_SUFFIX}`);
-    const copied = copyToNewFile(workingPath, temp, 'la modification n’a pas été enregistrée comme version et reste sur le disque');
+    const copied = copyToNewFile(workingPath, temp, 'la modification n’a pas été enregistrée comme version et reste sur le disque', isOne ? { noFollow: true } : {});
     if (typeof copied !== 'object') {
       // Verrou posé entre le contrôle et la lecture (éditeur qui enregistre), copie disparue ou changée pendant la
       // lecture : le relevé passe la copie, relevée une fois lisible (relecture docs-sha-suite : la boucle s'arrêtait sur
@@ -2002,8 +2030,10 @@ export class DocumentService {
         this.digests.delete(workingPath);
         return null;
       }
-      const text = this.textOf(workingPath);
-      const note = capacityNote(workingPath, staged.size);
+      // Copie OneNote revenue à 16 Mio au plus entre le relevé de sa taille et sa copie : elle relève du lecteur.
+      if (isOne && staged.size <= MAX_ONE_INPUT_BYTES) throw oneRefusal();
+      const text = isOne ? '' : this.textOf(workingPath);
+      const note = isOne ? ONE_TOO_LARGE_NOTE : capacityNote(workingPath, staged.size);
       return this.s.tx(() => {
         const c = this.docContext(documentId);
         // Un document archivé, supprimé ou d'un projet clôturé n'accepte pas de nouvelle version : signalé tel quel.
@@ -2096,6 +2126,15 @@ export class DocumentService {
   isOneDocument(documentId: string): boolean {
     const details = this.details(documentId);
     return !!details && extname(details.working_path).toLowerCase() === '.one';
+  }
+
+  /**
+   * Copie de travail OneNote au-delà de la capacité du lecteur (taille relevée sans suivre les liens, avant toute
+   * lecture ; T2c, D-SD-14 A) : le relevé la prend par le chemin « trop gros pour le lecteur » (`syncOne`), sans lecteur.
+   */
+  oneCopyBeyondReader(documentId: string): boolean {
+    const details = this.details(documentId);
+    return !!details && extname(details.working_path).toLowerCase() === '.one' && oneBeyondReader(this.abs(details.working_path));
   }
 
   /**
@@ -2215,9 +2254,10 @@ export class DocumentService {
 
   /**
    * Archivage (gel du document) : une modification de la copie de travail non encore relevée est d'abord enregistrée
-   * comme version, sur ses octets relus ; copie présente mais illisible : archivage refusé. Copie OneNote : relevée
-   * seulement par le lecteur asynchrone (« Relire », retour dans l'application), non relue ici (limite : une modification
-   * OneNote non relevée reste sur le disque, hors des versions).
+   * comme version, sur ses octets relus ; copie présente mais illisible : archivage refusé. Copie OneNote : non relue ici,
+   * quelle que soit sa taille. Jusqu'à 16 Mio, elle n'est relevée que par le lecteur asynchrone (« Relire », retour dans
+   * l'application) ; au-delà (T2c, D-SD-14 A), `syncOne` pourrait la relever sans lecteur, mais l'archivage ne le fait pas
+   * encore (point ouvert). Limite : une modification OneNote non relevée reste sur le disque, hors des versions.
    */
   setArchived(documentId: string, archived: boolean): DocumentDetail {
     if (archived) {

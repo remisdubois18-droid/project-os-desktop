@@ -1,0 +1,51 @@
+/**
+ * Constructeurs de contexte des assistants « Projet » et « Administration » — interface **interne** au module
+ * `providers`, non partagée (fiche `assistants-projet-admin` v8, §2.7, tranche T0). Le serveur assemble le contexte :
+ * l'écran ne donne que la question et le périmètre ; chaque lecture passe par le dispatcher (`ctx.app.call`), donc par
+ * les contrôles et les filtres du compte appelant, et est **notée** sans contenu (`{ method, params }`) pour être relue
+ * après la réponse (T1, T2) et à la relecture des réponses gardées (T6).
+ *
+ * Bouchons en T0 : aucun constructeur n'assemble rien ; ils répondent `UNSUPPORTED` (moteurs T1 pour le Projet, T2 pour
+ * l'Administration).
+ */
+import type { AskInput } from '../../../../core/contracts/api/providers';
+import type { AskAssistantKind, DataKind } from '../../../../core/providers';
+
+/** Lecture faite pour assembler le contexte, notée sans contenu (relue par `ctx.app.checkAccess`). */
+export interface ContextRead {
+  method: string;
+  params: unknown;
+}
+
+/** Élément du contexte envoyé, avec sa référence exacte (une source citée n'est « vérifiée » que si elle y figure). */
+export interface ContextEntry {
+  ref: string;
+  /** Objet du projet ouvrable depuis une source vérifiée ; `null` pour une clé de méthode. */
+  itemId: string | null;
+  /** Ligne envoyée (données entre balises, ordre stable). */
+  line: string;
+}
+
+/** Contexte assemblé pour une demande (rien n'est envoyé par le constructeur). */
+export interface AskContext {
+  assistant: AskAssistantKind;
+  /** Projet de la demande ; `null` pour l'Administration. */
+  projectId: string | null;
+  /** Genres de données que le contexte contient (relus contre l'accord avant tout réseau). */
+  kinds: DataKind[];
+  entries: ContextEntry[];
+  /** Éléments envoyés, par type (ou par méthode), et leur nombre. */
+  sent: { label: string; count: number }[];
+  /** Éléments non envoyés (bornes : type et nombre ; droit manquant : nom seul, nombre nul). */
+  notSent: { label: string; reason: 'limit' | 'unreadable'; count: number | null }[];
+  reads: ContextRead[];
+}
+
+/** Appel imbriqué par le dispatcher (contrôles et filtres du compte appelant compris). */
+export type ContextCall = (method: string, params: unknown) => Promise<unknown>;
+
+/** Constructeur de contexte d'un assistant. */
+export interface ContextBuilder {
+  assistant: AskAssistantKind;
+  build(input: AskInput, call: ContextCall): Promise<AskContext>;
+}

@@ -39,6 +39,10 @@ describe('précisions des méthodes de M', () => {
       'providers.preview': ['read', 'project'],
       'providers.run': ['write', 'project'],
       'providers.runs': ['read', 'optionalProject'],
+      // Assistants « Projet » et « Administration » (fiche `assistants-projet-admin` v8, tranche T0, §2.7).
+      'providers.askPreview': ['read', 'project'],
+      'providers.ask': ['write', 'project'],
+      'providers.askRuns': ['read', 'optionalProject'],
       // Méthodes de N (relance 1 de la mission 2 ; accords au niveau de l'espace, D2-9).
       'extensions.policy': ['read', 'workspace'],
       'extensions.activity': ['read', 'workspace'],
@@ -75,6 +79,13 @@ describe('précisions des méthodes de M', () => {
       expect([r.nature, r.target.kind], method).toEqual([nature, target]);
     }
     for (const m of ['extensions.isolation', 'providers.transcribe', 'recordings.redeemSendConsent']) expect(ACCESS_RULES.get(m)?.status, m).toBe('always');
+    // Tranche T0 des assistants : ses trois méthodes sont exigées (jamais seulement signalées comme absentes), précisées
+    // dans le groupe `providers`, avec leur paramètre de projet (jamais la règle par défaut ni « toujours permise »).
+    for (const m of ['providers.askPreview', 'providers.ask', 'providers.askRuns']) {
+      const r = ACCESS_RULES.get(m);
+      expect(r, `${m} absente de l’API`).toBeDefined();
+      expect([r!.status, r!.group, r!.always ?? null, (r!.target as { param?: string }).param], m).toEqual(['precise', 'providers', null, 'projectId']);
+    }
     expect(ACCESS_RULES.get('recordings.importAudio')?.sources).toEqual(['sourcePath']);
   });
 
