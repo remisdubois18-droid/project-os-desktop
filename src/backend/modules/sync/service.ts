@@ -3036,15 +3036,21 @@ export class SyncService {
     let deniedHeld = 0;
     if (cycle.filesDenied?.size) {
       const denied = cycle.filesDenied;
-      const held = sender === null ? [] : this.s.db.all<{ params: string | null; account_name: string | null }>(`SELECT params, account_name FROM sync_ops WHERE state = 'pending' AND node = ? AND account_id = ? ORDER BY local_seq LIMIT 2000`, node.node, sender);
-      const first = held.findIndex((r) => {
+      const carries = (r: { params: string | null }) => {
         try {
           return fileRefsOf(r.params === null ? null : JSON.parse(r.params)).some((ref) => denied.has(ref.sha256));
         } catch {
           return false;
         }
-      });
+      };
+      const held = sender === null ? [] : this.s.db.all<{ params: string | null; account_name: string | null }>(`SELECT params, account_name FROM sync_ops WHERE state = 'pending' AND node = ? AND account_id = ? ORDER BY local_seq LIMIT 2000`, node.node, sender);
+      const first = held.findIndex(carries);
       if (first >= 0) deniedHeld = Math.min(held.length - first, awaitingContent);
+      // T3a-f (poste à plusieurs comptes) : la fin de ligne dépend de toute écriture en attente du poste (tout compte)
+      // qui porte un contenu refusé — l'écriture d'un autre compte n'est pas un contenu « perdu au point ». Le décompte
+      // `deniedHeld` reste celui du titulaire (seul dont les écritures partent dans ce cycle) ; le compte nommé reste le
+      // titulaire dont le dépôt est refusé, jamais le compte de l'écriture trouvée.
+      const carried = first >= 0 || this.s.db.all<{ params: string | null }>(`SELECT params FROM sync_ops WHERE state = 'pending' AND node = ? ORDER BY local_seq LIMIT 2000`, node.node).some(carries);
       // Compte nommé s'il est connu : nom gardé avec l'écriture retenue, sinon nom du titulaire au registre des comptes
       // de ce poste (contenu d'une ligne présente, sans écriture en attente qui le porte).
       let who = first >= 0 ? held[first]!.account_name : null;
@@ -3055,10 +3061,10 @@ export class SyncService {
           who = null;
         }
       }
-      // Aucune écriture retenue ne porte un contenu refusé (ligne déjà acceptée dont le point a perdu le contenu) :
-      // rien « à envoyer » — le dépôt est seulement essayé de nouveau à chaque synchronisation.
+      // Aucune écriture en attente du poste ne porte un contenu refusé (ligne déjà acceptée dont le point a perdu le
+      // contenu) : rien « à envoyer » — le dépôt est seulement essayé de nouveau à chaque synchronisation.
       const tail =
-        first >= 0
+        carried
           ? `les écritures qui les portent restent à envoyer${deniedHeld ? ` (${deniedHeld} écriture(s) retenue(s), suivantes comprises)` : ''}`
           : 'aucune écriture en attente ne les porte (nouvel essai de dépôt à chaque synchronisation)';
       parts.push(`${denied.size} fichier(s) joint(s) non déposé(s) : ${who ? `le compte « ${who} »` : 'le compte de ce poste'} n’écrit pas dans ce projet au point ; ${tail}`);
