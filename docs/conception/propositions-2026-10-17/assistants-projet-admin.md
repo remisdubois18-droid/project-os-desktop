@@ -1,97 +1,110 @@
-> **Proposition de conception v9, révisée le 2026-10-20 par la session de domaine AP (UC-41)**, selon la relecture
-> d'architecte de la v8 (approuvée, 7 défauts mineurs ; texte reproduit au §9.9, réponses au §10) et les décisions du
-> propriétaire du 19 octobre au soir et du 20 octobre 2026 (`docs/DECISIONS.md` l. 171-185). Statut : **à relire par
-> l'architecte**. Tranches déclarées prêtes par la fiche : aucune tant qu'`ap-T0` (en construction par la coordination)
-> n'est pas intégrée ; dès son intégration : T17 et T0p (§4.3). Questions au propriétaire : 0 (§4.4). Les chemins
-> `/tmp/…` et `/dev/shm/…` cités désignent des sondes de sessions de conception, non conservées.
+> **Proposition de conception v10, révisée le 2026-10-20 par la session de domaine AP (UC-41)**, selon la relecture
+> hostile de la v9 (r1 : non approuvée, 1 défaut majeur, 10 mineurs ; texte reproduit au §9.11, réponses au §10.1) et la
+> réponse du propriétaire à la question Q-AP-ADM (`docs/DECISIONS.md:216`). Statut : **à relire par l'architecte**.
+> Tranches déclarées prêtes par la fiche : aucune. Dès l'intégration d'`ap-T0` et la levée des demandes bloquantes à la
+> coordination : T17 (après O-16) et T0p (après O-11, O-13, O-16) (§4.3). Questions au propriétaire : 1 posée par la
+> session (Q-AP-ADM), répondue ; 0 ouverte (§4.4). Les chemins `/tmp/…` et `/dev/shm/…` cités désignent des sondes de
+> sessions de conception, non conservées.
 
-# Fiche de conception `assistants-projet-admin` v9 : assistants « Projet » et « Administration » (UC-41)
+# Fiche de conception `assistants-projet-admin` v10 : assistants « Projet » et « Administration » (UC-41)
 
-- **Dépôt** : tête relue `84004abf` (« DECISIONS.md : section de la session SEC »), branche `claude/chantier-ap-assistants`,
-  arbre de travail propre. Pendant la révision, `origin/claude/cool-curie-c6snmd` est passée à `5500afbd` (« README des
-  chantiers : sessions UC08, AP et SEC créées ») : `docs/chantiers/README.md` et `docs/chantiers/SEC-fuites-modules.md`
-  seulement, aucun fichier cité ici [V, `git diff --stat 84004abf origin/claude/cool-curie-c6snmd`].
-- **Mode** : révision documentaire par la session AP. Seul ce fichier est modifié ; aucun code, aucune sonde, aucun arbre
-  détaché. Chaque constat nouveau est relu au code de la tête (`sed -n`, `grep -n`, `awk`), avec son fichier et sa ligne.
-  Le clone de la session était superficiel (50 commits) : `git fetch --unshallow` a été fait pour la procédure P-8 (§1.5).
+- **Dépôt** : tête relue `e9aec0ef` (« DECISIONS.md : réponse du propriétaire Q-AP-ADM (session AP, UC-41) »), branche
+  `claude/chantier-ap-assistants`, arbre propre au départ. La v9 est le commit `2ed0bf2c`. Depuis `84004abf` (tête relue
+  pour la v9), seuls cette fiche et `docs/DECISIONS.md` (l. 216) ont changé [V, `git diff --stat 84004abf HEAD`] : aucun
+  numéro de code relu pour la v9 ne bouge. `origin/claude/cool-curie-c6snmd` est à `5500afbd` (README des chantiers).
+- **Mode** : révision documentaire par la session AP. Seul ce fichier est modifié ; aucun code, aucune sonde, aucun essai.
+  Chaque constat nouveau est relu au code de la tête (`sed -n`, `grep -n`, `awk`), avec son fichier et sa ligne. Seul
+  outil lancé : `node scripts/controle/check-overlaps.mjs --statique` (lecture seule ; résultat au §1.5, AC-21).
 - **Légende** : **[V]** vérifié (code, essai, document) ; **[D]** décision confirmée du propriétaire ; **[C]** choix de
   coordination, réversible ; **[H]** hypothèse ou interprétation ; **[P]** proposition de cette fiche ; **[O]** point ouvert.
-- **Fichiers cités qui ont changé entre `4a291a08` (v8) et `84004abf`** [V, `git diff --stat 4a291a08 HEAD -- src tests`,
-  `git log 4a291a08..HEAD`] : seulement par `cf-CF0` (`5b6cd1a6`) et `cf-E1b` (`43d0b2ad`) —
-  `src/renderer/features/providers/ProvidersPage.tsx` (accord affiché désormais l. 74-83), `connector-families.ts`
-  (nouveau, à CF), `tests/e2e/providers.spec.ts` (accord l. 98-100, était 91-93), `tests/unit/migrations-frozen.test.ts`
-  (entrée `connectors.0006_barriere_familles`, l. 235-237), `tests/unit/providers-familles.test.ts` (nouveau) ; et
-  `tests/unit/guide-limites-uc08.test.ts` (`uc08-T8`). Aucun fichier de `src/backend/modules/{providers,access,sync,
-  recordings}/**`, `src/core/providers/**`, `src/core/access/**`, `src/core/contracts/api/{providers,sync}.ts`,
-  `src/backend/sync-server/**` n'a changé : les numéros relus pour la v8 restent ceux du code, **sauf deux erreurs de la
-  v8 corrigées ici** (`sync/service.ts:1974` → l. 1972 ; `providers/service.ts:621-626` → l. 622-627).
-- **Relu à `84004abf` pour la v9** [V, lecture] : `providers/service.ts:213-227` (`row`, `descriptor`, `options`),
-  `:479-481` (`scrub`), `:484-489` (`secretFor`), `:613-633` (`enable`), `:654-702` (`prepare`), `:708-792` (`run()`
-  jusqu'à `fail`), `:806-810`, `:820-821`, `:825`, `:1021`, `:1070-1081` ; `providers/index.ts:16-17, 27-51` ;
-  `sync/service.ts:515-527` (`holderOf`), `:837-853` (`sendingHolder`), `:1009-1041` (`node()`), `:1698-1704`
-  (`requireTokenHolder`), `:1956-1975`, `:2400`, `:2559-2562`, `:2666-2667` ; `sync/realign.ts:849-866` ;
-  `core/sync/journal.ts:55-81` ; `core/contracts/api/sync.ts:97-104, 138` ; `core/contracts/api/providers.ts:1-3` ;
-  `recordings/service.ts:1319-1322, 1332, 1342-1354` ; `recordings/shares.ts:14-22, 895-916, 1210-1220` ;
-  `core/access/catalog.ts:64, 93, 415-430, 457, 487, 492, 513` ; `core/access/decision.ts:52-63, 218-245` ;
-  `access/reach.ts:54-83` ; `core/access/targets.ts:138-144` ; `tests/integration/access-precisions-m.test.ts:21-85` ;
-  `tests/unit/migrations-frozen.test.ts:1-8, 126-130, 228-237, 290-301` ; `tests/unit/access.test.ts:108` ;
-  `ProvidersPage.tsx:74-83` ; e2e `providers.spec.ts:98-100`, `providers-meeting-source.spec.ts:53`,
-  `tests/qualite/parcours3-reunion-assistee.spec.ts:49` ; registre l. 87-91, 202-208, 254, 264, 373-380, 398-404,
-  481-506, 527-557, 654, 656 ; `docs/DECISIONS.md:141, 157, 171-185` ; fiches `uc08-visibilite` v16 (§1.2 I-j, RO-1,
-  RO-2, E2-b, §2.4, §3.1) et `connecteurs-familles` v12 (§3.4, l. 3085).
+- **Fichiers cités qui ont changé entre `4a291a08` (v8) et `84004abf`** [V, `git diff --stat 4a291a08 84004abf -- src
+  tests`] : seulement par `cf-CF0` (`5b6cd1a6`) et `cf-E1b` (`43d0b2ad`) — `src/renderer/features/providers/ProvidersPage.tsx`
+  (accord affiché l. 74-83), `connector-families.ts` (nouveau, à CF), `tests/e2e/providers.spec.ts` (accord l. 98-100),
+  `tests/unit/migrations-frozen.test.ts` (entrée `connectors.0006_barriere_familles`, l. 235-237),
+  `tests/unit/providers-familles.test.ts` (nouveau) ; et `tests/unit/guide-limites-uc08.test.ts` (`uc08-T8`).
+- **Relu à `e9aec0ef` pour la v10** [V, lecture] : `docs/DECISIONS.md:187-216` ; `providers/service.ts:213-227, 479-489,
+  654-702, 806-810, 820-821, 1070-1081` ; `providers/index.ts:9, 16-17, 35` ; `core/providers/index.ts:8`,
+  `secret-binding.ts:29` ; `recordings/service.ts:1319-1354` ; `core/access/presets.ts:10-58` ;
+  `tests/unit/migrations-frozen.test.ts:126, 244, 264, 281, 290-301` ; `tests/integration/access-precisions-m.test.ts:21-85` ;
+  `tests/integration/recordings.test.ts:938` ; `docs/chantiers/M-fournisseurs.md:152-170` ; registre l. 70, 87-91, 202-208,
+  264, 492, 527-557 ; `scripts/controle/overlaps-lib.mjs:272-310, 395-420` ; fiches `uc08-visibilite` v16 (l. 1162-1164,
+  1402-1404) et `connecteurs-familles` v12 (§3.4 l. 3085, §3.5 l. 3134-3136) ; `sync-documents` v13 (l. 1601-1607).
 - **Fiches voisines**, citées par section : `uc08-visibilite` v16, `connecteurs-familles` v12, `sync-documents` v13, toutes
-  approuvées et au dépôt à cette tête.
-- **Repris des relectures, sans le refaire** : 19 essais verts dans `access.test.ts` ; 15 fichiers qui appellent
-  `providers.enable` ; plafond de 61 règles « toujours permises » (`tests/unit/access.test.ts:108`, relu).
+  approuvées et au dépôt à cette tête ; fiche du chantier M `docs/chantiers/M-fournisseurs.md` (chantier « actif »,
+  registre l. 70).
+- **Repris des relectures, sans le refaire** : 19 essais verts dans `access.test.ts` ; plafond de 61 règles « toujours
+  permises » (`tests/unit/access.test.ts:108`, relu). **Corrigé** : 16 fichiers d'essai appellent `providers.enable` (la
+  v9 en comptait 15 ; `access-precisions-m.test.ts` ne fait que le citer) [V, `grep -rl`].
 
 ---
 
-## 0. Ce qui change depuis la v8
+## 0. Ce qui change depuis la v9
 
-1. **Défauts mineurs de la relecture de la v8 traités** (texte au §9.9 ; réponses au §10) :
-   - (a) **moment A d'`ap-T0`** : fait par la coordination (registre l. 539-553) ; CH-81 est « intégré (consigné
-     `f77c9ecb`) — statut corrigé le 2026-10-19 (moment A) » (l. 654) ; la zone de `UC31.moteur-local` est conciliée
-     **pour `ap-T0` seule** (l. 264). La v9 écrit cet état (§1.5), sans refaire le moment A, annonce (P-6) ce que la
-     session touchera dans `providers/**` et demande à la coordination d'étendre la conciliation à la session (O-11) ;
-   - (b) **recouvrements** repris du registre : `cf-CF0` intégrée ; condition « après `uc08-E2` » retirée (l. 506) ;
-     `sd-T1c`, `uc08-ACC-1b`, `uc08-E2-b` attendent `ap-T0` (l. 544-545, 555-556). Critère « prête » élargi aux tranches
-     des autres fiches (§4.1). Convention de `migrations-frozen.test.ts` accordée : **entrée de l'intégrateur** (§2.7) ;
-   - (c) **lignes de catalogue de T0** : la coordination a ajouté à T0 la table attendue d'`access-precisions-m.test.ts`
-     (registre l. 552 ; le fichier est au dépôt sous `tests/integration/`, O-14) ; contenu attendu de
-     `providers-ask-contract` écrit (T0) ;
-   - (d) **`RunLedger` trop étroit** : nouvelle tranche **T0p — passerelle de connexion**, première tranche de la session
-     sur `providers/service.ts` après T0 : connexion, adresse, clé liée à l'adresse, délai, épuration et relecture après
-     l'envoi exposés au moteur des questions par `AssistantGateway`, sans dupliquer la gestion des clés (§2.2.1). T1 et T2
-     ne touchent plus `service.ts` ; T3 vient après T0p sur ce fichier. T1 et T2 sont prêtes [P] dès leurs tranches
-     précédentes intégrées (§4.3) ;
-   - (e) **§2.6 point 5** : les opérations `local` / `in-point-state` ont un effet au point (écritures d'un poste non
-     inscrit, déjà dans l'état initial du point) ; elles sont admises ; la non-duplication vient du saut des propositions
-     présentes. Essai ajouté à T14 ; limite au §2.11 ;
-   - (f) **précédent de R-TIT** : `sendingHolder()` et `node().tokenAccountId` au lieu de `requireTokenHolder` (§1.2,
-     §2.1 point 11) ; essai de T14 et T15 qui échoue si la règle lit `sync_state.token_account` ;
-   - (g) **§1.5** : `mc30-essai` et `mc-essai-90` n'existent pas dans le dépôt partagé ; constat corrigé ; P-8 refaite sur
-     toutes les branches d'`origin`.
-2. **Décisions reportées** : Q-RO-IA (a) (`DECISIONS.md:175`), mot pour mot au §1.1 et au §5 ; règle au §2.2.1 point 1 bis
-   (ce qui est gardé existe déjà : `recordings.extractActions` ; qui fait quoi avec `uc08-visibilite`, RO-1 et RO-2) ;
-   essais dans T1, T3, T5, T9 et T14. Q-RO (b) (l. 157) et UC08-PERIMETRE (l. 185) reportés pour leur effet ; Q-RO-SH,
-   Q-DES-W et Q-DES-DOC ne touchent pas les assistants (§1.1).
-3. **D7** : T17 retient « Utilisation de l'IA » [C] (D7 dit « par exemple ») ; le libellé est encore « Fournisseurs et
-   assistants » (`catalog.ts:64`) ; `cf-CF0` ne l'a pas changé (commit `5b6cd1a6` : « groupe non renommé : D7 à sa
-   tranche »).
-4. **Ordre de construction de la session AP après T0** (§4.3) : T17, T0p, T3, T1, T2, T4, T6, T5, T7, T8, T9, T11, T12,
-   T15, T14, T18. Écarts à l'ordre proposé par la consigne : T0p ajoutée ; T6 avant T5 et T15 avant T14 (dépendances).
-5. **Zone de la session** : fichiers des tranches confrontés à la ligne AP du registre (l. 90) ; essais nouveaux nommés
-   `providers-*` [C] ; fichiers hors zone (contrats de `providers`, essais `connectors-*`, `tests/qualite/**`, inventaires
-   de `sync-documents`) listés au §4.3 avec leur demande à la coordination (O-11 à O-15, §6).
-6. **Livraisons** : la session AP ne modifie ni `docs/CONTRACTS.md`, ni `docs/STATUS.md`, ni le registre. Chaque tranche
-   propose ses lignes dans la section « Livraisons à intégrer » (§11), écrites par la coordination.
-7. **Questions au propriétaire** : aucune (§4.4). Une interprétation est signalée sans question bloquante (I-AP-1 :
-   assistant Administration et compte partiel).
-8. **Citations corrigées** : `sync/service.ts:1974` → 1972 (opérations `old-node`) ; `providers/service.ts:621-626` →
-   622-627 ; `ProvidersPage.tsx:74-82` → 74-83 ; `providers.spec.ts:91-93` → 98-100 ; `parcours3-reunion-assistee.spec.ts`
-   est sous `tests/qualite/` ; `access-precisions-m.test.ts` sous `tests/integration/`.
-9. **Historique** : l'ancien §0 (v7 → v8) passe au §9.7, les réponses à la relecture de la v7 (ancien §10) au §9.8, le
-   texte de la relecture de la v8 (ancienne annexe) au §9.9.
+1. **Défaut majeur de la relecture de la v9 (I-AP-1)** : la session a posé la question au propriétaire, qui a tranché.
+   **Q-AP-ADM [D]** (`docs/DECISIONS.md:216`) : « Autoriser » — option présentée : « Le refus ne vise que les demandes sur
+   le projet. Camille garde l'assistant Administration si ses rôles le lui permettent, puisqu'il ne lit aucune donnée du
+   projet Voirie. » L'interprétation I-AP-1 est supprimée ; la règle est au §2.2.1 point 1 bis ; T2 porte l'essai à deux
+   faces qui fige la conduite (compte partiel admis, aucune donnée de projet envoyée ni rendue) ; §2.11, §4.4, §5 et
+   en-tête mis à jour.
+2. **Mineurs de la relecture de la v9** (numérotés comme elle, 2 à 11 ; réponses au §10.1) :
+   - (2) **zone de M et P-4** : O-11 couvre désormais les fichiers attribués de la fiche M
+     (`docs/chantiers/M-fournisseurs.md:152-168`) et l'en-tête du contrat ; O-11, O-13 et la nouvelle O-16 sont
+     **bloquantes** ; T0p et les tranches suivantes en dépendent (règle des demandes bloquantes, §3 ; §4.3). Zone de
+     la session écrite au format de `check-overlaps`, mais **inactive** (titre « Zone proposée… ») : active, elle ferait
+     passer le contrôle à « chevauchement à résoudre » (régressions de CH-57 et CH-58 entre AP et M) tant que la fiche M
+     n'est pas mise à jour ; la coordination l'active dans le même commit que l'acte O-11 (AC-21, §11) ;
+   - (3) **T0p** : la clé n'est plus lue à l'ouverture mais au premier `build` (ordre des erreurs de `prepare` gardé, essai
+     dédié) ; essai d'empreinte qui peut échouer (aperçu normalisé sans identifiants aléatoires, empreinte recalculée par
+     la formule de `service.ts:689`) ; essai de non-régression Q-RO-IA porté par T0p, rejoué par T3 ; T1 ne le porte plus ;
+   - (4) **confinement de la clé** : essai élargi à `src/core/providers/**`, aux imports d'`app/secrets` et de
+     `secret-binding`, et au seul passage de `ctx.secrets` dans `providers/index.ts` ; T0p nomme le branchement de la
+     passerelle (`index.ts` ou constructeur d'`ask-service.ts`, selon `ap-T0`) ;
+   - (5) **lignes de catalogue** de T6, T9, T14 et T15 vérifiées par l'essai `providers-*` de chaque tranche ;
+   - (6) **`askRuns` sans `projectId`** : portée écrite (Administration et projets lus en entier seulement), essai dans T1 ;
+   - (7) **R-INV** : T14 classe `providers.askDrafts` et `providers.discardAskDraft` (`'no-replicated-effect'`) ;
+   - (8) **`drafts_diverged`** : message neutre ; cas de la copie servie au retour du projet essayé dans T14 ;
+   - (9) **provenance au point** : limite écrite au §2.11, adossée à O-1 ;
+   - (10) **citations** : convention de `migrations-frozen.test.ts` (`connecteurs-familles` §3.5 l. 3134-3136, registre
+     l. 492) ; trois empreintes par migration ; 16 fichiers appellent `providers.enable` ;
+     `tests/integration/recordings.test.ts:938` ; rejeu de T0p complété (`providers-access`, `providers-textes`) ; ordre
+     E2-b avant T0p marqué [P] ;
+   - (11) **P-1** : nouvelle demande bloquante O-16 (transfert des six fonctions `UC41.*` à AP, ou mention écrite que
+     COORD en reste responsable et que AP construit pour elle).
+3. **Taille** : T0p passe à 2 points [H] ; périmètre décidé 44 points (§7).
+4. **T17** : son essai passe dans `tests/unit/access.test.ts` (fichier partagé de la ligne AP), hors des essais
+   `providers*` que la fiche M s'attribue.
+5. **Historique** : l'ancien §0 (v8 → v9) passe au §9.10 ; le texte de la relecture de la v9 est reproduit au §9.11 ; le
+   §10 garde les réponses à la v8 (§10.2) sous les réponses à la v9 (§10.1) ; §11 : v9 = `2ed0bf2c`, ligne v10 « à venir ».
+
+---
+
+## Zone proposée de la session AP (UC-41), à activer par la coordination
+
+**Section volontairement inactive** [C] : son titre ne commence pas par « Fichiers attribués », donc `scripts/controle/check-overlaps.mjs` ne la lit pas (`overlaps-lib.mjs:300`), et `npm run lint:overlaps` reste vert sur la branche AP. À la levée d'O-11 (fiche de M mise à jour), la coordination la renomme « ## Fichiers attribués (session AP, UC-41) » dans le même commit. Une fois activée, la section est lue par `scripts/controle/check-overlaps.mjs` (puces seulement ; une puce qui contient « uniquement » ou
+« seulement » est une attribution conditionnelle, `scripts/controle/overlaps-lib.mjs:290-310`). Elle reprend la zone de la
+ligne AP du registre (l. 90) et les fichiers des tranches. **Les puces de code sont conditionnelles** [C] : elles ne
+valent qu'après la levée des demandes bloquantes O-11 (zone et fiche de M) et O-16 (fonctions `UC41.*`) ; la coordination
+retire la condition à la levée. **Effet sur le contrôle** [V, §1.5 AC-21] : le recouvrement avec la fiche M est désormais
+visible. Sur `src/core/providers/**`, `src/backend/modules/providers/**`, les essais `providers*` et
+`connectors-portees`, `connectors-station`, il est lu comme une régression des chevauchements CH-57 et CH-58, « résolus »
+au registre (l. 573-574), donc **bloquant** malgré la condition (`overlaps-lib.mjs:821-837`) : `npm run lint:overlaps`, et
+avec lui `npm run check`, rend « chevauchement à résoudre » tant que la fiche M garde ces chemins. C'est l'état réel (P-4) :
+c'est pourquoi l'activation se fait dans le même commit que l'acte O-11 sur la fiche M (§11).
+
+- **UC** : UC-41 (« Utilisateur : solliciter les assistants Projet, Réunion ou Administration. »)
+- `docs/conception/propositions-2026-10-17/assistants-projet-admin.md` (cette fiche)
+- `src/core/providers/**` : seulement les fichiers des tranches, après la levée d'O-11 et d'O-16 (le moteur local de transcription reste à M)
+- `src/backend/modules/providers/**` : seulement les fichiers des tranches, après la levée d'O-11 et d'O-16 (le moteur local de transcription reste à M)
+- `src/renderer/features/providers/**` : seulement les fichiers des tranches, après la levée d'O-11, d'O-13 pour l'onglet des assistants et d'O-16 (le fichier des familles de connecteurs reste à CF ; la page des fournisseurs, une tranche à la fois avec CF)
+- `tests/unit/providers-*.test.ts`, `tests/integration/providers-*.test.ts`, `tests/e2e/providers-*.spec.ts` : seulement les essais nouveaux des tranches et les rejeux annoncés, après la levée d'O-11 et d'O-16
+- `src/core/access/catalog.ts`, `tests/unit/access.test.ts` : seulement les lignes des tranches, une tranche à la fois (fichiers partagés de la ligne AP)
+- `src/core/contracts/api/providers.ts`, `src/core/contracts/api/assistantProposals.ts`, `src/core/contracts/api/assistantSettings.ts`, `src/core/contracts/api/index.ts` : seulement après la levée d'O-11 et d'O-12 (journal des contrats par la coordination)
+- `tests/integration/connectors-portees.test.ts`, `tests/integration/connectors-station.test.ts`, `tests/qualite/parcours3-reunion-assistee.spec.ts`, `src/backend/modules/sync/recovery-fields.ts`, `tests/integration/assert-writable-inventory.ts` : seulement après l'attribution par la coordination (O-15), une tranche à la fois
+
+Tout autre fichier est en lecture seule pour la session, en particulier `src/backend/modules/providers/localEngine.ts`,
+`src/core/providers/{localStt,transcription,secret-binding}.ts`, `src/renderer/features/providers/connector-families.ts`,
+`tests/unit/migrations-frozen.test.ts` (entrées de l'intégrateur, §2.7) et `tests/integration/access-precisions-m.test.ts`
+(T0, coordination).
 
 ---
 
@@ -145,8 +158,8 @@
 - **[D] Arbitrages du 19 octobre au soir et du 20 octobre 2026** (`docs/DECISIONS.md:171-185`) qui touchent cette fiche :
   - **Q-RO-IA** (l. 175) : « (a) : un rédacteur de réunion à portée partielle peut faire extraire par l'assistant les
     actions de la transcription de sa réunion et publier ces propositions selon ses rôles ; il ne peut pas les accepter
-    (Q-RO) ; toute autre demande à l'assistant lui est refusée. » Effet : §2.2.1 point 1 bis ; essais de T1, T3, T5, T9,
-    T14 ; I-AP-1 (§4.4).
+    (Q-RO) ; toute autre demande à l'assistant lui est refusée. » Effet : §2.2.1 point 1 bis ; essais de T0p, T1, T3,
+    T5, T9, T14 ; pour l'assistant Administration, Q-AP-ADM (ci-dessous).
   - **Q-RO** (l. 157, 19 octobre) : « (b) : un rédacteur de réunion à portée partielle garde les écritures de sa réunion
     (planifier, tenir, préparer et publier le compte rendu, rejeter une proposition), mais ne peut pas accepter une
     proposition, qui créerait ou modifierait un élément du projet. » Effet : une proposition de l'assistant (T9, T14) est
@@ -160,6 +173,12 @@
   - **Non reportés** [V, lecture des textes] : Q-RO-SH (l. 183 : partage d'une transcription ou de l'audio), Q-DES-W
     (l. 176 : écritures sur une action désignée) et Q-DES-DOC (l. 184 : document lié à une action désignée) ne visent ni
     l'assistant ni ses données ; aucune tranche de cette fiche n'en dépend.
+- **[D] Décision de la session AP du 20 octobre 2026** (`docs/DECISIONS.md:216`, section « Assistants (session `AP`…) ») :
+  - **Q-AP-ADM** : « Question : le refus de Q-RO-IA (« toute autre demande à l'assistant lui est refusée ») vaut-il aussi
+    pour l'assistant Administration, qui ne lit aucune donnée de projet ? Réponse du propriétaire, mot pour mot :
+    « Autoriser » — option présentée : « Le refus ne vise que les demandes sur le projet. Camille garde l'assistant
+    Administration si ses rôles le lui permettent, puisqu'il ne lit aucune donnée du projet Voirie. » » Effet : §2.2.1
+    point 1 bis ; essai de T2 ; §2.11.
 - **[V] Documents de conception, pas des décisions** : `docs/conception/FOURNISSEURS.md:179-180` ;
   `docs/ARCHITECTURE_GUARDRAILS.md:30` et `:34`.
 
@@ -216,13 +235,14 @@
 | `projects.get` et portée | `core/access/decision.ts:52-63, 224-235` ; `access/reach.ts:61-64` ; `core/access/targets.ts:138-144` | une cible `project('id')` n'a ni type ni sujet : une permission de portée « type » ou « objet » ne la couvre pas (l. 58-61), une permission sous règle échoue (« porte sur un objet, et cette opération n'en vise aucun », l. 229-231). `projects.get` est donc accordée exactement à la portée `entire` (même test, `reach.ts:61-64`), hors permission dérivée d'une copie, qu'exclut D5 (b) |
 
 **Essais existants qui figent des éléments touchés** [V] : `connectors-portees.test.ts:60-65` (l. 62) ;
-`connectors-station.test.ts:19` ; `providers.test.ts:75` ; `recordings.test.ts:938` ;
+`connectors-station.test.ts:19` ; `providers.test.ts:75` ; `tests/integration/recordings.test.ts:938` ;
 `tests/integration/access-precisions-m.test.ts` (table attendue l. 21-66 ; méthode absente de l'API seulement signalée,
 l. 69-72 ; recensement de la règle par défaut, information sans échec, l. 81-85) ; e2e `tests/e2e/providers.spec.ts:98-100`
 (l. 91-93 avant `cf-CF0`), `providers-meeting-source.spec.ts:53`, `tests/qualite/parcours3-reunion-assistee.spec.ts:49` ;
 `tests/unit/access.test.ts:108` (plafond 61) ; `acces-fuites-balayage-complet.test.ts` (appelle `providers.runs`,
 `providers.preview`, `providers.enable` ; liste d'appels explicite, pas un relevé du catalogue) ;
-`tests/integration/sync-conflicts.test.ts:1281` ; 15 fichiers d'essai appellent `providers.enable`.
+`tests/integration/sync-conflicts.test.ts:1281` ; 16 fichiers d'essai appellent `providers.enable` (dont
+`tests/e2e/recordings-micro.spec.ts` ; `access-precisions-m.test.ts` ne fait que le citer) [V, `grep -rl`].
 
 ### 1.3 Essais et sondes (v3, [V] au 2026-10-17, non relancés)
 
@@ -254,7 +274,12 @@ fiches voisines déclarés et ordonnés (§3.1, §4.3).
 - **Branches** [V] : `git fetch --all --prune`, puis `git fetch --unshallow` (le clone de la session n'avait que 50
   commits : la forme à trois points échouait faute de base commune). Sur les 119 branches d'`origin`, 15 ne sont pas
   ancêtres de la tête ; `git diff --name-only HEAD...<branche>` ne relève, sur aucune d'elles, un chemin qui contient
-  `providers`, `access/catalog`, `migrations-frozen`, `access.test` ou `access-precisions`.
+  `providers`, `access/catalog`, `migrations-frozen`, `access.test` ou `access-precisions`. **Refait pour la v10** à
+  `e9aec0ef` après `git fetch --all --prune` : 122 branches à `origin`, 17 non ancêtres de la tête ; les branches de
+  session `claude/chantier-cf-connecteurs` (fiche CF v13 non relue, README, fiche SEC), `claude/chantier-sec-fuites-modules`
+  (`DECISIONS.md`, fiche SEC), `claude/chantier-uc08-visibilite` (`DECISIONS.md`) et `claude/cool-curie-c6snmd` (README,
+  fiche SEC) ne touchent aucun fichier de cette fiche, ni `AssistantsTab`, `ProvidersPage`, `partial-write` ou
+  `M-fournisseurs`. La v13 de CF (sur sa branche) déclare CF1a et CF-V prêtes ; CF-V n'y modifie plus `ProvidersPage.tsx`.
 - **`mc30-essai`, `mc-essai-90`** (défaut g de la relecture v8) [V] : ces branches n'existent ni localement ni à `origin`
   (`git branch -a`, `git ls-remote origin` : aucune référence `mc*`) ; `git diff HEAD...mc30-essai --stat` et
   `git diff HEAD...mc-essai-90 --stat` ne peuvent pas être exécutés ici. Constat corrigé : selon la relecture de la v8
@@ -309,33 +334,65 @@ fiches voisines déclarés et ordonnés (§3.1, §4.3).
 - **AC-14** : CF-IA (`connecteurs-familles`, dans la sortie par Q-CF-C (a)) ajoute une tâche et un genre à `ask.ts` et
   `consent.ts` et emploie le stockage des réponses de **T6** ; elle s'intègre après T0, T3, T4 et T6, sans second
   stockage. Demande O-10 (transmise, registre l. 545-546).
-- **AC-15** : la règle RO-1 de `uc08-visibilite` v16 (lancée le 2026-10-20, registre l. 527-534 ; branchée par RO-2,
-  en file) refuse au compte de portée `partial` les écritures dont la méthode commence par `providers.` ou `assistantProposals.` (classe `assistant`,
-  règle 8 : « Lecture seule : votre compte ne lit qu'une partie de ce projet ; seule l'extraction des actions de la
-  transcription de votre réunion vous est permise auprès de l'assistant. »), sauf l'envoi imbriqué dans
-  `recordings.extractActions` (règle 5) et `recordingShares.publishProposals` (règle 6) [V : lecture de RO-1]. Cette
-  fiche refuse déjà ce compte (§2.2.1 points 1 et 1 bis) : les refus convergent, seul le message diffère ; une lecture
-  (`askPreview`) passe RO-1 (règle 1) mais reste refusée ici. Q-PART (a) [D] : un compte qui lit le projet sans lire tous
-  ses types n'est pas partiel ; RO-a ne le vise pas.
+- **AC-15** : la règle RO-1 de `uc08-visibilite` v16 (lancée le 2026-10-20, registre l. 527-534 ; branchée par RO-2, en
+  file) refuse au compte de portée `partial` les écritures dont la méthode commence par `providers.` ou
+  `assistantProposals.` (classe `assistant`, règle 8 : « Lecture seule : votre compte ne lit qu'une partie de ce
+  projet ; seule l'extraction des actions de la transcription de votre réunion vous est permise auprès de l'assistant. »), sauf
+  l'envoi imbriqué dans `recordings.extractActions` (règle 5) et `recordingShares.publishProposals` (règle 6) [V :
+  lecture de RO-1]. Cette fiche refuse déjà ce compte (§2.2.1 points 1 et 1 bis) : les refus convergent, seul le message
+  diffère ; une lecture (`askPreview`) passe RO-1 (règle 1) mais reste refusée ici. Q-PART (a) [D] : un compte qui lit
+  le projet sans lire tous ses types n'est pas partiel ; RO-a ne le vise pas.
 - **AC-16** : l'inventaire des appels `assertWritable` de `sync-documents` (tranche T0n, R-ECR-7a : essai
   `tests/integration/assert-writable-inventory{,.test}.ts`, 48 relevés, rouge sur tout relevé non classé ; motifs
   `assertWritable(` et `\b(project|fresh|current)\.status\b`) compte déjà `providers/service.ts:664` en `exception`
   (tables propres au poste). Un nouveau relevé de cette fiche (`ask-service.ts` en T9, `publish.ts` en T14 s'il en a
   un) est classé par la **seconde** des deux tranches intégrées (règle R-INV, §2.1 point 10).
-- **AC-17 (nouveau) — zone de `UC31.moteur-local`** [V] : conciliée « pour cette seule tranche » (`ap-T0`) : « aucun code
-  de M en cours sur `src/core/providers/**` ni `src/backend/modules/providers/**` ; attribution C-3 à COORD des fichiers de
-  `ap-T0` pour cette seule tranche ; M garde la mesure R-34 et la recette hors ligne » (l. 264). La ligne de M (« en
-  développement ») liste toujours ces zones, que la ligne AP (l. 90) donne à la session. **Annonce P-6** [P] : la session
-  AP modifiera `src/backend/modules/providers/{service,index,migrations}.ts`, `ask-service.ts`, `contexts/**` et des
-  fichiers nouveaux de `src/backend/modules/providers/` et `src/core/providers/` ; **jamais** `localEngine.ts`,
-  `src/core/providers/localStt.ts`, `transcription.ts`, ni le chemin `providers.transcribe` de `service.ts`. Demande O-11.
-- **AC-18 (nouveau) — `uc08-E2-b` dans la zone AP** [V] : E2-b (fiche `uc08-visibilite` v16) modifie
-  `src/backend/modules/providers/service.ts` (`run()`) et `src/renderer/features/providers/AssistantsTab.tsx`, deux
-  fichiers de la zone AP (l. 90) que la ligne AP ne range pas parmi les partagés. Demande O-13 ; ordre au §3.1.
-- **AC-19 (nouveau) — fichiers hors zone** [V] : `src/core/contracts/api/providers.ts` (et les contrats nouveaux de T14,
-  T15) ; `tests/integration/connectors-portees.test.ts`, `connectors-station.test.ts` (zone CF) ;
+- **AC-17 — chevauchement avec le chantier M** [V] (défaut 2 de la relecture de la v9) : il est plus large que la fonction
+  `UC31.moteur-local`.
+  - Le chantier M est « actif » (registre l. 70). Sa fiche attribue en « Fichiers attribués (seuls modifiables) » toute la
+    zone de la session (`docs/chantiers/M-fournisseurs.md:152-168`) : `src/core/contracts/api/providers.ts` (l. 154),
+    `src/core/providers/**`, `src/backend/modules/providers/**`, `src/renderer/features/providers/**` (l. 155), les essais
+    `providers*` et `tests/helpers/simulated/**` (l. 158-161). L'en-tête du contrat nomme encore M : « CONTRAT DE MODULE
+    « providers » — responsable : Chantier M » (`src/core/contracts/api/providers.ts:1-3`).
+  - La fonction `UC31.moteur-local` (M, « en développement ») liste `src/core/providers/**` et
+    `src/backend/modules/providers/**`, conciliés « pour cette seule tranche » (`ap-T0`, l. 264).
+  - La ligne AP (l. 90) donne ces zones à la session. P-4 : « Un chevauchement à résoudre empêche d'attribuer ou
+    d'intégrer la partie concernée ». **Demande O-11, bloquante** pour toute tranche de la session qui touche ces fichiers
+    (toutes sauf T17). **Annonce P-6** [P] : la session modifiera, après la levée, `src/backend/modules/providers/
+    {service,index,migrations}.ts`, `ask-service.ts`, `contexts/**` et des fichiers nouveaux de `src/backend/modules/
+    providers/` et `src/core/providers/` ; **jamais** `localEngine.ts`, `src/core/providers/localStt.ts`,
+    `transcription.ts`, ni le chemin `providers.transcribe` de `service.ts`.
+- **AC-18 — `uc08-E2-b` dans la zone AP** [V] : E2-b (fiche `uc08-visibilite` v16) modifie
+  `src/backend/modules/providers/service.ts` (`run()`) et `src/renderer/features/providers/AssistantsTab.tsx`. Ces deux
+  fichiers sont dans la zone AP (l. 90) et dans celle de la session UC08 (« fichiers des tranches de la fiche », l. 89) ;
+  aucune des deux lignes ne les range parmi les partagés, et `uc08-visibilite.md:1403-1404` renvoie leur ordre « au moment
+  A » sans nommer T0p. **Demande O-13, bloquante** pour T0p, T3 (`service.ts`), T4 et T5 (`AssistantsTab.tsx`).
+- **AC-19 — fichiers hors zone** [V] : `src/core/contracts/api/providers.ts` (et les contrats nouveaux de T14, T15) ;
+  `tests/integration/connectors-portees.test.ts`, `connectors-station.test.ts` (zone CF) ;
   `tests/qualite/parcours3-reunion-assistee.spec.ts` (zone Q) ; `recovery-fields.ts`, `assert-writable-inventory.ts`
   (SD) ; `tests/integration/access-precisions-m.test.ts` (T0 seule). Tableau au §4.3 ; demandes O-12, O-14, O-15.
+- **AC-20 (nouveau) — P-1, fonctions `UC41.*`** [V] (défaut 11 de la relecture de la v9) : les six fonctions
+  `UC41.assistant-projet`, `UC41.assistant-administration`, `UC41.accord-par-assistant`, `UC41.publication-equipe`,
+  `UC41.reglage-donnees-ia`, `UC41.modules-en-option` sont « COORD | `claude/cool-curie-c6snmd` | prévu » (registre
+  l. 203-208), alors que la session les construit sur sa branche dès T0p. P-1 : « Une fonction qui change de mains change
+  de ligne (déplacée, jamais recopiée). » **Demande O-16, bloquante** pour toute tranche de la session (T17 comprise :
+  aucune des six lignes ne nomme le libellé du groupe de droits ; proposition [P] : le rattacher à
+  `UC41.accord-par-assistant`).
+- **AC-21 (nouveau) — contrôle automatique** [V, `node scripts/controle/check-overlaps.mjs --statique`, lecture seule,
+  arbre de travail de la v10] : à la v9, le contrôle notait « AP : aucune section « Fichiers attribués » » et rendait
+  « aucun chevauchement trouvé » (code 0) sans voir la zone. Avec la section de la v10 **activée** (essai fait sous le titre « Fichiers attribués ») : **« chevauchement à résoudre »
+  (code 1)** ; sous son titre inactif, le contrôle rend code 0 (`npm run lint:overlaps`, relancé le 2026-10-20).
+  - 7 bloquants « déjà connus », tous entre AP et M : régressions de CH-58 (`src/core/providers/**` ; essais
+    `providers*` unitaires, d'intégration et e2e ; `connectors-portees` et `connectors-station` contre
+    `tests/integration/connectors*.test.ts` de M) et de CH-57 (`src/backend/modules/providers/**`), chevauchements «
+    résolus » au registre (l. 573-574, responsables « M, COORD ») que la ligne AP rouvre ; un constat couvert par une
+    entrée « résolu » devient bloquant (`overlaps-lib.mjs:821-837`), condition ou non (l. 395-420).
+  - 13 constats nouveaux « à examiner » : recouvrements conditionnels avec M (contrat `providers.ts`, écran
+    `src/renderer/features/providers/**`), K (`tests/unit/access*.test.ts`, `src/backend/modules/sync/**`), IDENTITE
+    (`src/core/access/**`), Q (`tests/qualite/**`) ; six `FICHIER_ATTRIBUE_AILLEURS` des fonctions `UC41.*` à COORD sur la
+    fiche (O-16) ; `TECH.contrat-k14-c5` sur `contracts/api/index.ts` (O-12). Une information (K, `sync/**`).
+  - Les bloquants tombent quand la fiche M retire ou rend conditionnels ses chemins `providers` (O-11). Résultat repris
+    au §11.
 
 ---
 
@@ -362,8 +419,8 @@ Toute cette section est une **proposition** [P], sauf mention [D], [V] ou [C].
    Chaque essai de ce principe est écrit **au niveau du service** (contrôle d'accès contourné) **et** vérifie le message
    exact.
 8. **Décision non prise = rien de construit qui la préjuge** [C]. Les choix de coordination prennent l'état le plus
-   restrictif. (Aucune question au propriétaire ne reste ouverte pour cette fiche à la v9 ; une interprétation est
-   signalée, I-AP-1, §4.4.)
+   restrictif. (La session a posé une question au propriétaire le 2026-10-20, Q-AP-ADM, qui a reçu sa réponse ; aucune
+   ne reste ouverte, §4.4.)
 9. **Règle R-REC** [C] : une tranche qui crée une table propre au poste est intégrée avec le sort de ses lignes au
    réalignement (étapes 6 et 8, `realign.ts:951-977, 993-1012`), construit et essayé dans la même tranche. Pour
    `provider_answers` (T6) et `provider_ask_drafts` (T14), ce sort est fixé par D-AP-1/D-AP-2 = C [D] : la colonne de
@@ -377,7 +434,8 @@ Toute cette section est une **proposition** [P], sauf mention [D], [V] ou [C].
     inventaire, la **seconde** des deux tranches intégrées (celle de `sync-documents`, ou celle de cette fiche qui ajoute
     la méthode ou le relevé) classe l'entrée et porte son essai. Entrées visées : (a) `assistantProposals.publish`
     (T14 : `{ fields: [], counts: ['proposals'] }`), `assistantSettings.setDataClasses` (T15 : `{ fields: ['classes'] }`)
-    et, dès T15, les méthodes non captées `providers.*` (`'no-replicated-effect'`) ; (b) l'appel `assertWritable` de
+    et, dès T15, les méthodes non captées `providers.*` (`'no-replicated-effect'`), y compris celles qu'ajoute T14
+    après T15 (`providers.askDrafts`, `providers.discardAskDraft`) ; (b) l'appel `assertWritable` de
     `askPropose` dans `ask-service.ts` (T9, `exception` : méthode non captée, comme `providers/service.ts:664`) et tout
     contrôle d'état du projet dans `publish.ts` (T14, `handled` : joué à l'origine et au point seulement, jamais au rejeu
     reçu, R-ECR-7a). `ask` n'appelle pas `assertWritable` (il n'écrit rien dans le projet) [C].
@@ -470,12 +528,15 @@ Deux points sont **plus stricts** que D9, déclarés [C] : un type lu seulement 
      `partial-write.ts`. Cette fiche tient, dans ses propres services, le refus des demandes **qu'elle crée**
      (`askPreview` et `ask` du Projet, `askPropose`, `assistantProposals.publish`) par le point 1, avant tout réseau et
      toute écriture, avec ses essais (T1, T9, T14) ; et elle garantit que ses changements du chemin d'envoi (T0p, T3) ne
-     retirent pas l'extraction au rédacteur partiel (essai de non-régression de T3). Le prédicat de RO-2 n'est jamais
-     essayé ici.
-   - **Assistant Administration** [H, I-AP-1, §4.4] : sa demande vise l'espace (`providers.ask` sans `projectId` : cible
-     d'espace, `core/access/targets.ts:141-142`) et n'envoie aucune donnée de projet. Comme RO-2 (« cible d'espace : hors
-     prédicat »), cette fiche lit Q-RO-IA projet par projet : un compte partiel sur un projet n'est pas refusé de
-     l'assistant Administration de ce seul fait ; ses rôles décident. Interprétation signalée, non bloquante.
+     retirent pas l'extraction au rédacteur partiel (essai de non-régression de T0p, rejoué par T3). Le prédicat de RO-2
+     n'est jamais essayé ici.
+   - **Assistant Administration** [D] Q-AP-ADM (`DECISIONS.md:216`) : « Autoriser » — option présentée : « Le refus ne
+     vise que les demandes sur le projet. Camille garde l'assistant Administration si ses rôles le lui permettent,
+     puisqu'il ne lit aucune donnée du projet Voirie. » Sa demande vise l'espace (`providers.ask` sans `projectId` : cible
+     d'espace, `core/access/targets.ts:141-142`) ; son contexte ne lit que les méthodes publiées (§2.3) : un compte de
+     portée `partial` sur un projet garde l'assistant Administration si ses rôles le permettent ; aucune donnée de projet
+     n'est envoyée ni rendue. Essai à deux faces dans T2. RO-2 de `uc08-visibilite` ne le refuse pas non plus (« cible
+     d'espace : hors prédicat », `uc08-visibilite.md:1162-1164`).
 2. **Types** : un type est envoyé seulement si `items.list({ projectId, typeKeys: [type] })` est accepté. **Un appel par
    type** (un appel multiple est refusé en entier, sonde P7).
 3. **Type lu seulement par objet ou sous règle** (« @moi ») : type nommé « non lisible en entier par votre compte »,
@@ -500,7 +561,13 @@ Deux points sont **plus stricts** que D9, déclarés [C] : un type lu seulement 
 
 **Avertissements de la trace** (visibles des autres comptes) : genres et **nombres totaux** seulement. **`askRuns`**
 (traces des questions) ne rend ni question, ni réponse, ni référence, ni identifiant de proposition, ni avertissement
-libre : seulement assistant, tâche, date, issue, compteurs [P] (AC-9).
+libre : seulement assistant, tâche, date, issue, compteurs, projet et nom de l'auteur [P] (AC-9). **Portée de la liste**
+[P] (défaut 6 de la relecture de la v9 ; précédent : sans `projectId`, `providers.runs` rend les traces de tous les
+projets, `service.ts:1070-1081`, et `filterResult` n'en retire que les propositions, `access/service.ts:1039-1047,
+1321-1330`) : avec `projectId`, `projects.get` est exigé (refus du point 1 sinon) ; sans `projectId`, seulement les
+traces de l'assistant Administration (projet nul) et celles des projets que le compte lit en entier (`projects.get`
+accepté, relu à chaque appel) ; jamais une trace, un identifiant ni un nom d'un projet que le compte ne lit pas en
+entier ou qui n'est plus sur le poste. Essai dans T1.
 
 **Réponse et sources** (`src/core/providers/answer.ts`) : JSON `{"answer", "sources", "proposals"}` lu par
 `extractJsonObject` ; réponse en prose acceptée (20 000 caractères au plus, références `[X-n]` relevées, avertissement
@@ -517,21 +584,31 @@ questions par une interface interne `RunLedger` (`insertRun` avec `account_id` e
 warnings)`) ; `run()` l'appelle sans changer son comportement (les essais `providers-message-garde` le prouvent).
 `RunLedger` ne suffit pas pour **envoyer** : connexion, adresse, clé liée à l'adresse, délai et épuration sont privés
 (§1.2). **T0p** (première tranche de la session après T0 sur `service.ts`) ajoute l'interface interne `AssistantGateway`,
-mise en oeuvre par `ProviderService`, tirée de `prepare` (l. 655-662, 674-677, 698, 701) et de la relecture après
+mise en oeuvre par `ProviderService`, tirée de `prepare` (l. 655-662, 674-685, 698, 701) et de la relecture après
 l'envoi de `run()` (l. 806-810, 820-821) :
 - `openAssistant(configId)` : connexion relue, activée, de capacité `assistant`, protocole, adresse et modèle présents,
-  adresse contrôlée (`checkEndpoint`) ; clé lue par `secretFor` seulement (autre adresse → `VALIDATION` ; `api-key` sans
-  clé → `VALIDATION`) ; rend une connexion ouverte `{ id, rev, label, providerLabel, model, destination, sendsOutside,
-  costs, maxTokens, timeoutMs, consent }` et deux fonctions : `build(chats)` (requêtes par `buildChatRequest`, en-têtes
-  masqués par `redactHeaders` pour l'aperçu) et `send(i)` (`sendHttp` avec le délai, puis `parseChatResponse`). **La clé
-  n'est jamais un champ rendu** : elle reste dans la fermeture de `build` et `send` ;
+  adresse contrôlée (`checkEndpoint`) — les contrôles de `prepare` l. 655-662, dans le même ordre. **La clé n'est pas lue
+  à l'ouverture** (défaut 3 a de la relecture de la v9). Rend une connexion ouverte `{ id, rev, label, providerLabel,
+  model, destination, sendsOutside, costs, maxTokens, timeoutMs, consent }` et deux fonctions : `build(chats)` lit la clé
+  à son premier appel, par `secretFor` seulement (autre adresse → `VALIDATION` ; `api-key` sans clé → `VALIDATION`), puis
+  construit les requêtes par `buildChatRequest` et les en-têtes masqués par `redactHeaders` pour l'aperçu ; `send(i)`
+  envoie par `sendHttp` avec le délai, puis lit par `parseChatResponse`. **La clé n'est jamais un champ rendu** : elle
+  reste dans la fermeture de `build` et `send` ;
 - `stillCurrent(connection)` : les contrôles que `run()` fait après l'envoi (activée, non retirée, adresse et modèle
   inchangés) ; T3 y ajoute l'accord ;
 - `scrub(configId, text)` : `scrub` (l. 479-481).
-`prepare` est réécrit sur `openAssistant` sans changer son comportement : une seule gestion des clés. **Interdit** [C] :
-lire le coffre, `readBoundSecret` ou `secretKey` hors de `service.ts` (et de `index.ts`, qui remet le coffre au service) ;
-un essai de T0p échoue sinon. T1 et T2 envoient par `AssistantGateway`, tracent par `RunLedger` et ne modifient pas
-`service.ts`.
+`prepare` est réécrit en deux temps : `openAssistant` à la place des l. 655-662 ; ses contrôles du projet, du type et de
+la source (l. 663-673) restent à leur place ; `build` remplace les l. 674-685. L'ordre des erreurs de la tête est donc
+gardé : un projet clos avec une clé absente, ou liée à une autre adresse, rend l'erreur d'`assertWritable` (l. 664) comme
+aujourd'hui ; un essai de T0p le vérifie. **Interdit** [C] (défaut 4) : dans `src/backend/modules/providers/` et
+`src/core/providers/`, nommer `readBoundSecret`, `secretKey`, `SecretStore`, `secrets.get`, ou importer `app/secrets` ou
+`secret-binding`, hors de `service.ts`, de `core/providers/secret-binding.ts` (qui définit `readBoundSecret`, l. 29), de
+`core/providers/index.ts` (qui la réexporte, l. 8) et, dans `providers/index.ts`, de l'import de type `SecretStore`
+(l. 9) et du seul passage de `ctx.secrets` à la construction du service (l. 16-17, 35) ; un essai de T0p échoue sinon.
+**Branchement** : T0p remet `AssistantGateway` au moteur des questions par le chemin qu'`ap-T0` donne à `RunLedger`
+(`providers/index.ts` ou constructeur d'`ask-service.ts`) ; ces fichiers sont alors ajoutés à T0p (une ligne, une
+signature) ; forme à relire au commit d'`ap-T0`. T1 et T2 envoient par `AssistantGateway`, tracent par `RunLedger` et ne
+modifient pas `service.ts`.
 
 #### 2.2.2 Données choisies par l'administrateur (D3)
 
@@ -605,7 +682,7 @@ nouvel accord. »
     d'aujourd'hui (`service.ts:622-626`, `ProvidersPage.tsx:74-83`) ; `assistants` fourni pour elle : `VALIDATION`
     (« La liste d'assistants ne vaut que pour une connexion d'assistant. ») ;
   - `providers.enable` reçoit `assistants?` (T3) ; sans liste, il nomme `meeting-actions` et ses trois genres
-    **seulement** ; les 15 fichiers d'essai qui l'appellent gardent leur comportement ;
+    **seulement** ; les 16 fichiers d'essai qui l'appellent gardent leur comportement ;
   - « Renouveler l'accord » dans « Fournisseurs » dès qu'une tâche d'un assistant nommé n'est pas couverte (T4) ;
   - changement d'adresse ou de modèle : accord retiré (comportement existant).
 - **Une case par assistant, aucune cochée d'avance, au moins une** (T4), pour une connexion d'assistant seulement.
@@ -704,9 +781,13 @@ reçues ne sont jamais envoyées. » [D] D-AP-2 : citée au §1.1 (C).
        4, `recordings/shares.ts:902`). Sinon (`open`, `pending`, `applied`, `unknown`) : `CONFLICT already_published` ;
      - **contrôle des propositions locales**, pour chaque proposition du brouillon : **absente** du poste → créée ;
        **présente, en attente et de charge utile identique** (effet local gardé d'une publication refusée) → sautée
-       (point 4) ; **présente autrement** (acceptée, refusée ou modifiée sur ce poste) → refus `CONFLICT
-       drafts_diverged` : « Une proposition de ce brouillon a déjà été traitée sur ce poste alors que sa publication n'a
-       pas été acceptée par le point : abandonnez ce brouillon et relancez la demande. » (aucun renvoi au réalignement).
+       (point 4) ; **présente autrement** (acceptée, refusée ou modifiée, sur ce poste ou ailleurs : par exemple
+       présente et acceptée dans la copie servie au retour du projet) → refus `CONFLICT drafts_diverged`, message neutre
+       (défaut 8 de la relecture de la v9) : « Une proposition de ce brouillon existe déjà et n'est plus en attente : la
+       publication ne la recrée pas. Ouvrez l'onglet Propositions du projet pour voir ce qu'elle est devenue avant de
+       relancer une demande ; abandonnez ce brouillon si ses propositions y figurent déjà. » Le poste ne sait ni où ni
+       quand la proposition a été traitée, ni si la publication a été appliquée au point ; une demande relancée crée des
+       propositions sous de nouveaux identifiants, d'où le conseil de vérifier d'abord (aucun renvoi au réalignement).
   6. **Au rejeu** : aucune table du poste lue ni écrite.
   7. **Création** dans `runServiceOperation({ kind: 'assistant', label })` : source lisible gardée,
      `sourceKind: 'ai'`, `sourceId: null`, `sourceExcerpt` : **mention fixe** (D8). Une seule transaction ; une
@@ -752,11 +833,11 @@ reçues ne sont jamais envoyées. » [D] D-AP-2 : citée au §1.1 (C).
 | API `assistantSettings` (nouveau) | `src/core/contracts/api/assistantSettings.ts`, `index.ts` | `setDataClasses` (captée) | T15, T18 (clés des sources) | ajout |
 | Genres et tâches | `src/core/providers/consent.ts`, `ask.ts` | genres à clé stable, `consentCovers` | T0, T11, T12, T15, T18, CF-IA | une clé n'est jamais réutilisée |
 | Interface interne `RunLedger` | `providers/service.ts` (là où `ap-T0` la déclare) | `insertRun`, `recordFailedRun` extraits de `run()` | T0 (coordination) | comportement de `run()` inchangé |
-| Interface interne `AssistantGateway` | `providers/service.ts`, à côté de `RunLedger` | `openAssistant`, `stillCurrent`, `scrub`, tirés de `prepare` et de `run()` (§2.2.1) ; T3 : accord contrôlé dans `openAssistant` et relu dans `stillCurrent` | T0p, T3 | comportement de `prepare`, `preview` et `run()` inchangé ; aucune clé lue hors de `service.ts` |
-| Migrations `providers` | `providers/migrations.ts` ; gel dans `migrations-frozen.test.ts` | `0003_runs_scope` (T0) ; `0004_answers` (T6) ; `000N_data_settings` (T15) ; `000N_ask_drafts` (T14) | T0, T6, T15, T14 | figées à leur intégration. **Entrée de `migrations-frozen.test.ts` écrite par l'intégrateur** [C, convention accordée avec `connecteurs-familles` (§3.4 : « entrée de l'intégrateur […] une à la fois, dans l'ordre d'intégration ») et le registre (l. 488-489, 551)] : la tranche donne l'empreinte (`MIGRATIONS_FINGERPRINTS_OUT`, `migrations-frozen.test.ts:297-301`) dans sa ligne du §11 et ne modifie pas ce fichier ; pour T0, la coordination est constructeur et intégrateur |
+| Interface interne `AssistantGateway` | `providers/service.ts`, à côté de `RunLedger` | `openAssistant` (sans lire la clé), `build` et `send` (clé lue au premier `build`), `stillCurrent`, `scrub`, tirés de `prepare` et de `run()` (§2.2.1) ; T3 : accord contrôlé dans `openAssistant` et relu dans `stillCurrent` | T0p, T3 | ordre des contrôles et erreurs de `prepare`, `preview` et `run()` inchangés (essais de T0p) ; aucune clé lue hors de `service.ts` |
+| Migrations `providers` | `providers/migrations.ts` ; gel dans `migrations-frozen.test.ts` | `0003_runs_scope` (T0) ; `0004_answers` (T6) ; `000N_data_settings` (T15) ; `000N_ask_drafts` (T14) | T0, T6, T15, T14 | figées à leur intégration. **Entrées de `migrations-frozen.test.ts` écrites par l'intégrateur** [C, convention accordée avec `connecteurs-familles` (§3.5, l. 3134-3136 : « l'entrée de l'intégrateur (règle des documents), une à la fois, dans l'ordre d'intégration ») et le registre (l. 492 : « entrée de l'intégrateur, une tranche à la fois » ; l. 551)] : la tranche donne ses **trois** empreintes (SQL, lectures, texte de la migration : tables `INTEGRATED` l. 126, `INTEGRATED_READS` l. 244, `INTEGRATED_SOURCES` l. 264 ; sortie de `MIGRATIONS_FINGERPRINTS_OUT`, l. 297-301) dans sa ligne du §11 et ne modifie pas ce fichier ; pour T0, la coordination est constructeur et intégrateur |
 | Réplication de `providers` | `providers/index.ts` | `provider_answers`, `provider_ask_drafts` propres au poste (jamais `recoverableStation`) ; `provider_data_settings` **répliquée** ; espaces captés `assistantProposals.*`, `assistantSettings.*` | T6, T14, T15 | `connectors-portees.test.ts` et `connectors-station.test.ts` mis à jour dans la même tranche |
 | Gestionnaires | `providers/index.ts` | une ligne par méthode nouvelle | T0, T6, T9, T14, T15 | obligatoire |
-| Précisions d'accès | `src/core/access/catalog.ts` ; `tests/unit/access.test.ts:108` | une ligne par méthode, ajoutée par la tranche qui ajoute la méthode : T0 (`askPreview` : lecture, projet ; `askRuns` : lecture, projet facultatif ; `ask` : écriture, projet), T6 (`answers`, `deleteAnswer` : toujours permises, plafond +2), T9 (`askPropose` : écriture, projet), T14 (`assistantProposals.publish` : écriture, projet ; `askDrafts`, `discardAskDraft` : toujours permises, plafond +2), T15 (`setDataClasses` : administration ; `dataSettings` : lecture) ; libellé du groupe (T17) | T0, T6, T9, T14, T15, T17 | clé du groupe inchangée |
+| Précisions d'accès | `src/core/access/catalog.ts` ; `tests/unit/access.test.ts:108` | une ligne par méthode, ajoutée par la tranche qui ajoute la méthode : T0 (`askPreview` : lecture, projet ; `askRuns` : lecture, projet facultatif ; `ask` : écriture, projet), T6 (`answers`, `deleteAnswer` : toujours permises, plafond +2), T9 (`askPropose` : écriture, projet), T14 (`assistantProposals.publish` : écriture, projet ; `askDrafts`, `discardAskDraft` : toujours permises, plafond +2), T15 (`setDataClasses` : administration ; `dataSettings` : lecture) ; libellé du groupe (T17). Chaque tranche vérifie ses lignes dans son essai `providers-*` (statut, nature, sorte de cible, comme `access-precisions-m.test.ts:74-75`, et refus d'un préréglage sans le droit) | T0, T6, T9, T14, T15, T17 | clé du groupe inchangée |
 | Liste des champs saisis (`sync-documents` T1c) | `src/backend/modules/sync/recovery-fields.ts` | `assistantProposals.publish` (T14), `assistantSettings.setDataClasses` (T15), méthodes non captées `providers.*` (dès T15) | T14, T15, ou T1c si elle vient après (R-INV a) | ajout d'entrées |
 | Inventaire `assertWritable` (`sync-documents` T0n) | `tests/integration/assert-writable-inventory.ts` | relevé de `askPropose` (`ask-service.ts`, `exception`, T9) ; relevé de `publish.ts` s'il en a un (`handled`, T14) | T9, T14, ou T0n si elle vient après (R-INV b) | ajout d'entrées |
 | Capture, interface | `capture.ts`, `types.ts`, `templates.ts` | aucun | — | [V] |
@@ -768,7 +849,8 @@ par `assistant` (`project` : `projectId`, `perimeter` ; `administration` : sans 
 **Journal des contrats** (`docs/CONTRACTS.md` §8) : écrit par la coordination à l'intégration ; chaque tranche de la
 session propose sa ligne au §11. **Zone** : `src/core/contracts/api/providers.ts` (« Seul le responsable du module modifie
 ce fichier », responsable écrit « Chantier M », l. 1-3), `assistantProposals.ts`, `assistantSettings.ts` et
-`contracts/api/index.ts` ne sont pas dans la ligne AP du registre (l. 90) : demande O-12.
+`contracts/api/index.ts` ne sont pas dans la ligne AP du registre (l. 90) et `providers.ts` figure dans les fichiers
+attribués de M (`docs/chantiers/M-fournisseurs.md:154`) : demandes O-11 et O-12, bloquantes pour les tranches à contrat.
 
 ### 2.8 Fichiers nouveaux
 
@@ -833,7 +915,12 @@ ce projet.
   alors que l'écran dit « Publication non envoyée depuis ce poste » (`sync.operationState` ne rend pas le motif) ;
   « Publier de nouveau » n'y crée aucun doublon.
 - Un compte de portée partielle n'utilise ni l'assistant Projet ni ses propositions ; il garde l'extraction des actions de
-  la transcription de sa réunion et leur publication (Q-RO-IA), tenues par `uc08-visibilite`.
+  la transcription de sa réunion et leur publication (Q-RO-IA), tenues par `uc08-visibilite`, et l'assistant
+  Administration si ses rôles le permettent (Q-AP-ADM : cet assistant ne lit ni ne rend aucune donnée de projet).
+- Au point et sur les autres postes, une proposition publiée par `assistantProposals.publish` porte `sourceKind: 'ai'` et
+  la mention fixe d'après les seuls paramètres de l'opération (au rejeu, aucun brouillon n'est lu, §2.6 point 6) : un
+  poste modifié peut publier sous cette marque des propositions qui ne viennent pas de l'assistant, comme il le peut déjà
+  par `proposals.create` (O-1). D-08 reste tenue : toute proposition est acceptée ou refusée par une personne.
 - En équipe, sans compte choisi, aucune méthode de l'assistant ne répond.
 - Le groupe de droits est renommé à l'écran « Utilisation de l'IA » ; sa clé interne `providers` reste.
 
@@ -854,6 +941,14 @@ ne réussisse contre un bouchon `UNSUPPORTED`. Un essai de refus vérifie aussi 
 **Règle du catalogue** : la tranche qui ajoute une méthode au contrat ajoute **dans la même tranche** sa ligne de
 `catalog.ts`. Une tranche qui rend une méthode « toujours permise » relève dans la même tranche le plafond de
 `tests/unit/access.test.ts:108` d'autant de méthodes qu'elle en ajoute (T6 +2, T14 +2), sur la valeur courante (AC-12).
+L'essai `providers-*` de la tranche vérifie, pour chaque ligne ajoutée, `status`, `nature` et `target.kind` (comme
+`access-precisions-m.test.ts:74-75`, fichier fermé à la session) et, pour une méthode précisée, le refus sans requête d'un
+préréglage qui n'a pas le droit.
+
+**Règle des demandes bloquantes** [C, P-1, P-4, P-6] : une tranche n'est construite qu'après la levée, par la
+coordination, des demandes du §6 qui visent ses fichiers ou sa fonction : O-11 (zone et fiche de M) et O-16 (fonctions
+`UC41.*`) pour toute tranche de la session (T17 : O-16 seule) ; O-12 pour une tranche qui touche un contrat ; O-13 pour
+T0p, T3, T4, T5 ; O-15 pour T4, T6, T14, T15 (et T9 si T0n est intégrée). Tableau au §4.3.
 
 **Règle des livraisons** [C] : la session AP ne modifie ni `docs/CONTRACTS.md`, ni `docs/STATUS.md`, ni le registre. Là où
 une tranche les listait, lire : « ligne proposée dans la section Livraisons à intégrer de la fiche (§11) ; écrite par la
@@ -868,9 +963,10 @@ coordination (§4.3, « Fichiers hors zone »). Les essais nouveaux sont nommés
 ### Moment A (avant T0, coordination) — fait
 
 Fait par la coordination le 2026-10-19 (registre l. 539-553 ; état acte par acte au §1.5). Restent à la coordination,
-avant les tranches de la session qui en dépendent : O-11 (zone de `UC31.moteur-local` pour la session), O-12 (contrats de
-`providers`), O-13 (`uc08-E2-b` dans la zone AP), O-14 (chemin d'`access-precisions-m.test.ts` au registre), O-15
-(fichiers d'autres zones) — §6.
+avant les tranches de la session : les demandes **bloquantes** O-11 (zone de `UC31.moteur-local` et fichiers attribués de
+la fiche M), O-13 (`uc08-E2-b` dans la zone AP), O-16 (fonctions `UC41.*`, P-1), O-12 (contrats de `providers`) et O-15
+(fichiers d'autres zones) pour les tranches qu'elles visent ; O-14 (chemin d'`access-precisions-m.test.ts` au registre),
+non bloquante — §6.
 
 ### T0 — Contrat commun, genres, migration `providers.0003_runs_scope`, extraction de l'échec, bouchons — en construction (coordination)
 
@@ -918,40 +1014,63 @@ avant les tranches de la session qui en dépendent : O-11 (zone de `UC31.moteur-
 - **À relire par la session AP à l'intégration** [P] : forme et emplacement réels de `RunLedger` (T0p s'y accole) ; noms
   des bouchons de `contexts/*` ; empreinte de `0003`.
 
-### T0p — Passerelle de connexion pour le moteur des questions (nouvelle, défaut d de la relecture v8)
+### T0p — Passerelle de connexion pour le moteur des questions (défaut d de la relecture v8 ; revue en v10)
 
-- **Décisions** : aucune ouverte. Choix [C] : interface `AssistantGateway` (§2.2.1, §2.7) ; aucune clé lue hors de
-  `service.ts`. Non mise dans T0 : T0 est en construction par la coordination sur le périmètre inscrit (registre l. 548).
-- **Dépend de** : T0 intégrée. Premier passage de la session sur `providers/service.ts`, avant T3. Une tranche à la fois
-  avec `uc08-E2-b` (qui touche `run()`, avant `prepare`) ; si les deux sont prêtes le même jour, E2-b d'abord [P]
-  (sécurité ; UC08-PERIMETRE : « sécurité d'abord ») ; ordre fixé par la coordination (O-13). Zone : annonce P-6 faite
-  (AC-17), O-11.
+- **Décisions** : aucune ouverte ; Q-RO-IA (a) [D] pour l'essai de non-régression. Choix [C] : interface
+  `AssistantGateway` (§2.2.1, §2.7), clé lue au premier `build`, aucune clé lue hors de `service.ts`. Non mise dans T0 :
+  T0 est en construction par la coordination sur le périmètre inscrit (registre l. 548).
+- **Dépend de** : T0 intégrée ; **demandes bloquantes O-11, O-13 et O-16** (règle des demandes bloquantes, §3). Premier
+  passage de la session sur `providers/service.ts`, avant T3. Une tranche à la fois avec `uc08-E2-b` (qui touche `run()`,
+  avant `prepare`), dans l'ordre que la coordination inscrit (O-13). Proposition [P] : E2-b d'abord si les deux sont
+  prêtes le même jour, parce que c'est un correctif de sécurité (UC08-PERIMETRE ordonne le périmètre de
+  `uc08-visibilite`, pas l'ordre entre fiches).
 - **Fichiers** : `src/backend/modules/providers/service.ts` (`AssistantGateway` à côté de `RunLedger` ; `openAssistant`
-  tiré de `prepare`, l. 655-662, 674-677, 698, 701 ; `stillCurrent` tiré de `run()`, l. 806-810, 820-821 ; `prepare` et
-  `run()` réécrits dessus) ; essais nouveaux `tests/integration/providers-connection-gateway.test.ts`,
-  `tests/unit/providers-secret-confinement.test.ts`.
+  tiré de `prepare`, l. 655-662 ; `build` et `send` tirés des l. 674-685 et de la boucle d'envoi de `run()` ; `stillCurrent`
+  tiré de `run()`, l. 806-810, 820-821 ; `prepare` et `run()` réécrits dessus) ; **si `ap-T0` remet `RunLedger` par eux** :
+  `src/backend/modules/providers/index.ts` (une ligne) ou la signature du constructeur d'`ask-service.ts` ; essais
+  nouveaux `tests/integration/providers-connection-gateway.test.ts`, `tests/unit/providers-secret-confinement.test.ts`,
+  `tests/integration/providers-extraction-partielle.test.ts`.
 - **Essais** :
-  - **comportement inchangé** : `tests/unit/providers.test.ts`, `providers-message-garde` (unitaire et intégration),
-    `tests/integration/providers.test.ts`, `providers-simulated.test.ts`, `providers-loopback.test.ts`,
-    `providers-keepalive.test.ts`, `recordings.test.ts` rejoués sans modification ; empreinte d'aperçu identique avant
-    et après pour un même réglage (l'essai échoue si `fingerprint` change) ;
+  - **comportement inchangé**, rejoués sans modification : `tests/unit/providers.test.ts`,
+    `tests/unit/providers-textes.test.ts`, `providers-message-garde` (unitaire et intégration),
+    `tests/integration/providers.test.ts`, `tests/integration/providers-access.test.ts`, `providers-simulated.test.ts`,
+    `providers-loopback.test.ts`, `providers-keepalive.test.ts`, `tests/integration/recordings.test.ts` ;
+  - **ordre des erreurs** (défaut 3 a) : projet clos et clé absente → l'erreur d'`assertWritable` de la tête
+    (`service.ts:664`), pas « Aucune clé enregistrée » (l. 677) ; projet clos et clé liée à une autre adresse → la même
+    erreur d'`assertWritable` ; connexion désactivée et projet clos → l'erreur de connexion (l. 658) ; chaque cas compare le
+    code et le message exacts à ceux de la tête, sans requête au serveur simulé ;
+  - **aperçu et empreinte** (défaut 3 b : l'empreinte inclut les identifiants aléatoires de la connexion et du projet,
+    `service.ts:689`, `newId()` l. 358) : (i) l'aperçu de `providers.preview` est **normalisé** (identifiants de la
+    connexion, du projet et de la source remplacés par `<config>`, `<project>`, `<source>` ; `fingerprint` retiré) et comparé
+    à un texte de référence écrit dans l'essai, relevé à la tête qui précède T0p (commit cité au §11) : l'essai échoue si un
+    champ de l'aperçu, une requête, un corps ou un en-tête masqué change ; (ii) l'empreinte rendue est **recalculée** par
+    la formule de la tête, `checksumOf({ config: [id, rev], url, bodies, projectId, target, source })`
+    (`service.ts:689`, `checksumOf` de `src/backend/util/hash.ts:9`), à partir des valeurs connues de l'essai : l'essai
+    échoue si T0p change les entrées ou la formule ;
+  - **non-régression Q-RO-IA** (défaut 3 c ; T0p réécrit `prepare` et `run()`, qu'emprunte `recordings.extractActions`,
+    `recordings/service.ts:1332, 1354`) : un compte de portée `partial` qui écrit la réunion Copil et a « Envoyer une
+    demande à un assistant » sur le projet (comme Rexia dans `uc08-visibilite`) lance `recordings.previewExtraction` puis
+    `recordings.extractActions` sur la transcription de Copil, en équipe : brouillons créés comme à la tête ; l'essai échoue
+    si T0p ajoute un critère de compte ou change l'aperçu de l'extraction. T3 le rejoue ;
   - `providers-connection-gateway` : connexion désactivée, retirée, de transcription, sans adresse ou sans modèle →
     `VALIDATION` avant tout réseau (serveur simulé sans requête) ; adresse refusée par `checkEndpoint` → `VALIDATION` ;
-    clé liée à une autre adresse → `VALIDATION` (`SECRET_OTHER_ADDRESS`), aucune requête ; `api-key` sans clé →
-    `VALIDATION` ; connexion valide → une requête reçue par le serveur simulé, clé dans l'en-tête ; délai de 1 s sur un
-    serveur qui ne répond pas → échec en délai ; `JSON.stringify` de la connexion ouverte et des requêtes montrées par
-    `build` : clé témoin absente (l'essai échoue si la clé est un champ) ; `scrub` retire la clé témoin d'un texte ;
-    `stillCurrent` faux après changement d'adresse, de modèle, désactivation ;
-  - `providers-secret-confinement` (unitaire, lecture des sources) : aucun fichier de `src/backend/modules/providers/`
-    autre que `service.ts` et `index.ts` (qui remet le coffre au service, `index.ts:16-17, 35`) ne nomme
-    `readBoundSecret`, `secretKey`, `SecretStore` ni `secrets.get` ; le même contrôle appliqué à un texte témoin qui les
-    nomme signale une faute (paire positive et négative).
-- **Terminé** : critère serveur. **Taille** : 1 point [H].
+    clé liée à une autre adresse → `VALIDATION` (`SECRET_OTHER_ADDRESS`) au premier `build`, aucune requête ; `api-key`
+    sans clé → `VALIDATION` ; `openAssistant` seul ne lit pas le coffre (coffre d'essai qui compte ses lectures : zéro) ;
+    connexion valide → une requête reçue par le serveur simulé, clé dans l'en-tête ; délai de 1 s sur un serveur qui ne
+    répond pas → échec en délai ; `JSON.stringify` de la connexion ouverte et des requêtes montrées par `build` : clé témoin
+    absente (l'essai échoue si la clé est un champ) ; `scrub` retire la clé témoin d'un texte ; `stillCurrent` faux après
+    changement d'adresse, de modèle, désactivation ;
+  - `providers-secret-confinement` (unitaire, lecture des sources de `src/backend/modules/providers/` et de
+    `src/core/providers/`) : la règle « Interdit » du §2.2.1 (noms, imports d'`app/secrets` et de `secret-binding`,
+    `ctx.secrets` seulement passé à la construction du service dans `providers/index.ts`) ; le même contrôle, appliqué à
+    des textes témoins (un `ask-service.ts` qui reçoit `ctx.secrets`, un `answer.ts` qui importe `secret-binding`),
+    signale chaque faute (paire positive et négative).
+- **Terminé** : critère serveur. **Taille** : 2 points [H].
 
 ### T3 — Accord rattaché aux assistants et aux genres de données (serveur)
 
-- **Décisions** : D6 = A [D] ; Q-RO-IA (a) [D] pour l'essai de non-régression. **Dépend de** : T0, T0p (même
-  `service.ts`, après elle) ; O-12 (contrat).
+- **Décisions** : D6 = A [D] ; Q-RO-IA (a) [D] pour le rejeu de non-régression. **Dépend de** : T0, T0p (même
+  `service.ts`, après elle) ; demandes bloquantes O-11, O-12 (contrat), O-13, O-16.
 - **Fichiers** : `src/core/contracts/api/providers.ts` (`assistants?` de `enable`) ; `service.ts` (`enable` écrit
   `assistants` et `kinds` pour une connexion `assistant` seulement ; sans liste : `meeting-actions` seulement ; branche
   `transcription` inchangée, `assistants` refusé pour elle ; contrôle de l'accord dans `AssistantGateway.openAssistant` et
@@ -964,23 +1083,22 @@ avant les tranches de la session qui en dépendent : O-11 (zone de `UC31.moteur-
   retouché sans changement de clé → accord valable ; accord retiré pendant l'envoi → trace seule ; changement d'adresse →
   accord retiré ; persistance après réouverture ; connexions `transcription-local` et `transcription-external` activées
   sans liste → accord identique à celui de la tête, sans `assistants` ni `kinds`, transcription acceptée ;
-  `assistants` sur une connexion de transcription → `VALIDATION`, accord inchangé. Les 15 fichiers qui appellent
-  `providers.enable` restent verts sans modification.
-  **Non-régression Q-RO-IA** : un compte de portée `partial` qui écrit la réunion Copil et a « Envoyer une demande à un
-  assistant » sur le projet (comme Rexia dans `uc08-visibilite`) lance `recordings.extractActions` sur la transcription de
-  Copil, en équipe : avec un accord qui nomme `meeting-actions` et couvre `meeting.transcription`, brouillons créés comme à
-  la tête (l'essai échoue si T3 ajoute un critère de compte) ; avec un accord d'avant `15f716f6` (texte seul), refus avant
-  réseau, identique pour un compte de portée entière.
+  `assistants` sur une connexion de transcription → `VALIDATION`, accord inchangé. Les 16 fichiers qui appellent
+  `providers.enable`, dont `tests/e2e/recordings-micro.spec.ts`, restent verts sans modification.
+  **Rejeu de la non-régression Q-RO-IA de T0p**, complété pour l'accord : l'extraction du compte partiel passe avec un
+  accord qui nomme `meeting-actions` et couvre `meeting.transcription` ; avec un accord d'avant `15f716f6` (texte seul),
+  refus avant réseau, identique pour un compte de portée entière (l'essai échoue si T3 ajoute un critère de compte).
 - **Terminé** : critère serveur. **Taille** : 2 points.
 
 ### T1 — Moteur de l'assistant Projet : questions et point (serveur)
 
 - **Décisions** : aucune ouverte. Appliquent : D5-b A, D9 A, D3 (minimum seul tant que T15 manque), D4 A, Q-PART (a),
   Q-RO-IA (a).
-- **Dépend de** : T0, T0p, T3.
+- **Dépend de** : T0, T0p, T3 ; demandes bloquantes O-11, O-16.
 - **Fichiers** : `context-pack.ts`, `answer.ts` (nouveaux), `ask-service.ts` (remplace le bouchon ; envoi par
-  `AssistantGateway` ; échec par `RunLedger.recordFailedRun` ; refus sans compte choisi en équipe ; **pas d'appel
-  `assertWritable`**), `contexts/project.ts`, `contexts/index.ts` ; essais nouveaux. **Pas `service.ts`.**
+  `AssistantGateway` ; échec par `RunLedger.recordFailedRun` ; refus sans compte choisi en équipe ; portée d'`askRuns`
+  (§2.2.1) ; **pas d'appel `assertWritable`**), `contexts/project.ts`, `contexts/index.ts` ; essais nouveaux. **Pas
+  `service.ts`.**
 - **Essais** : unitaires `tests/unit/providers-context-pack.test.ts` et `tests/unit/providers-answer.test.ts` ; intégration
   `tests/integration/providers-project-ask.test.ts` :
   - **paire de l'accord** : accord qui ne nomme pas l'assistant Projet → refus avant réseau ; après
@@ -990,9 +1108,8 @@ avant les tranches de la session qui en dépendent : O-11 (zone de `UC31.moteur-
   - compte sans `projects.get` : au service, message exact « L'assistant Projet demande la lecture du projet entier. » ;
     par le dispatcher, refus et aucune requête ;
   - **compte de portée `partial`, rédacteur de sa réunion** (Q-RO-IA, §2.2.1 point 1 bis) : `askPreview` et `ask` du
-    Projet refusés, au service avec le message exact du point 1, par le dispatcher sans requête au serveur simulé ; dans le
-    même essai, `recordings.previewExtraction` sur la transcription de sa réunion reste acceptée comme à la tête (l'essai
-    échoue si le refus de cette fiche s'étend à l'extraction) ;
+    Projet refusés, au service avec le message exact du point 1, par le dispatcher sans requête au serveur simulé
+    (l'extraction de sa réunion n'est pas essayée ici : T1 ne touche pas son chemin ; essai de T0p, rejoué par T3) ;
   - compte qui lit le projet et « action » mais pas « risque » (non partiel, Q-PART) : interroge ; « risque » nommé sans
     référence ni nombre ; actions envoyées ;
   - compte sous « @moi » : type « non lisible en entier », aucune de ses actions envoyée ;
@@ -1006,25 +1123,43 @@ avant les tranches de la session qui en dépendent : O-11 (zone de `UC31.moteur-
   - **`askRuns` sans objet illisible** (AC-9) : un second compte qui ne lit que « action » appelle `askRuns` après une
     question d'Alix qui a lu « risque » : aucune référence, aucun titre, aucun identifiant d'objet dans la réponse
     (recherche brute) ; l'essai échoue si `askRuns` rend un champ de contenu ;
+  - **portée d'`askRuns` sans `projectId`** (défaut 6 de la relecture de la v9) : Alix interroge l'assistant Projet sur
+    Alpha et sur Bêta, puis l'assistant Administration ; Basile, qui lit Alpha en entier et pas Bêta, appelle `askRuns`
+    sans `projectId` : traces d'Alpha et de l'Administration seulement ; recherche brute de l'identifiant et du nom de
+    Bêta : absents (l'essai échoue sinon) ; `askRuns({ projectId: Bêta })` → refus du point 1, aucune trace ; Alix voit les
+    trois ; Alpha retiré du poste par un réalignement → sa trace n'est plus rendue à Basile ;
   - projet en copie refusé ; `tests/integration/providers-simulated-ask.test.ts` : boucle sur les dix fournisseurs simulés.
 - **Terminé** : critère serveur. **Taille** : 5 points.
 
 ### T2 — Moteur de l'assistant Administration : questions (serveur)
 
-- **Décisions** : aucune ouverte ; I-AP-1 [H] appliquée (§2.2.1 point 1 bis, §4.4). **Dépend de** : T0, T0p, T3, T1
-  (moteur `ask-service.ts` et `contexts/index.ts` : en série après T1).
+- **Décisions** : D2 (B) [D] ; **Q-AP-ADM [D]** (`DECISIONS.md:216`) : « Autoriser » (§2.2.1 point 1 bis). **Dépend de** :
+  T0, T0p, T3, T1 (moteur `ask-service.ts` et `contexts/index.ts` : en série après T1) ; demandes bloquantes O-11, O-16.
 - **Fichiers** : `admin-context.ts` (nouveau), `contexts/admin.ts`, `contexts/index.ts` (une entrée) ; essais
   `tests/unit/providers-admin-context.test.ts`, `tests/integration/providers-admin-ask.test.ts`. **Pas `service.ts`**
   (envoi par `AssistantGateway`).
 - **Essais** : `providers-admin-context` ; `providers-admin-ask` : accord sans l'Administration → refus avant réseau ;
   avec → requête ; aucun objet de projet ni brouillon de méthode dans le corps ; trace sans projet ; aucune donnée
-  `access.*` ni `history.list` ; échec du fournisseur tracé par `RunLedger` sans le message (texte témoin).
+  `access.*` ni `history.list` ; échec du fournisseur tracé par `RunLedger` sans le message (texte témoin) ;
+  **compte de portée `partial` (Q-AP-ADM)**, essai à deux faces qui fige la conduite décidée :
+  - Camille a un rôle personnalisé : « Envoyer une demande à un assistant » et la lecture des méthodes pour l'espace,
+    lecture du seul type « réunion » sur le projet Voirie, sans « Lire un projet » (portée `partial` sur Voirie,
+    `reach.ts:54-83`) ;
+  - **admise** : sa question à l'assistant Administration part (une requête reçue par le serveur simulé) ; recherche brute
+    dans le corps reçu, dans la réponse rendue et dans sa trace d'`askRuns` du nom « Voirie », de son identifiant et des
+    références et titres de ses objets, réunion qu'elle lit comprise : absents (l'essai échoue si une donnée de projet est
+    envoyée ou rendue) ; trace sans projet ;
+  - **refusée, même compte** : l'assistant Projet sur Voirie → refus du §2.2.1 point 1 avec le message exact, aucune
+    requête ; **refusée, autre compte** : le même rôle sans « Envoyer une demande à un assistant » → refus, aucune requête ;
+  - la seconde intégrée de T2 et de RO-2 (`uc08-visibilite`) rejoue cet essai par le dispatcher : RO-2 ne doit pas
+    refuser la demande d'espace (« cible d'espace : hors prédicat »).
 - **Terminé** : critère serveur. **Taille** : 2 points.
 
 ### T4 — Écran de l'accord : une case par assistant, « Renouveler l'accord »
 
-- **Décisions** : D6 = A [D]. **Dépend de** : T3 ; `ProvidersPage.tsx` libre (ordre de `connecteurs-familles` : CF0
-  intégrée, puis CF-V → CF-S → CF-D → CF-X, une tranche à la fois, AC-13) ; `AssistantsTab.tsx` libre (`uc08-E2-b`, O-13).
+- **Décisions** : D6 = A [D]. **Dépend de** : T3 ; demandes bloquantes O-11, O-13, O-15, O-16 (§4.3) ;
+  `ProvidersPage.tsx` libre (ordre de `connecteurs-familles` : CF0 intégrée, puis CF-V → CF-S → CF-D → CF-X, une tranche
+  à la fois, AC-13) ; `AssistantsTab.tsx` libre (`uc08-E2-b`, O-13).
 - **Fichiers** : `AssistantConsentChoices.tsx` (nouveau) ; `ProvidersPage.tsx` (point de montage) ; `AssistantsTab.tsx` ;
   e2e `tests/e2e/providers.spec.ts` (l. 98-100), `tests/e2e/providers-meeting-source.spec.ts` (l. 53),
   `tests/qualite/parcours3-reunion-assistee.spec.ts` (l. 49 ; zone Q, O-15) : cocher « Réunion — actions », modification
@@ -1037,7 +1172,7 @@ avant les tranches de la session qui en dépendent : O-11 (zone de `UC31.moteur-
 
 ### T5 — Écran de l'assistant Projet : questions et point
 
-- **Décisions** : D3, D4 A, D5-b A ; Q-RO-IA (a) [D]. **Dépend de** : T1, T4, T6.
+- **Décisions** : D3, D4 A, D5-b A ; Q-RO-IA (a) [D]. **Dépend de** : T1, T4, T6 ; O-11, O-13, O-16.
 - **Fichiers** : `ProjectAssistantPanel.tsx`, `AnswerView.tsx` (nouveaux) ; `AssistantsTab.tsx` (une tranche à la fois
   avec `uc08-E2-b`, O-13) ; `contexts/project.ts` ; `tests/e2e/providers-assistant-projet.spec.ts` (nouveau).
 - **Essais** : e2e : accord, onglet, question, aperçu (éléments, requête exacte, mention fixe, classes autorisées),
@@ -1051,7 +1186,7 @@ avant les tranches de la session qui en dépendent : O-11 (zone de `UC31.moteur-
 
 - **Décisions** : D4 = A, D-AP-1 = C [D]. Aucune ouverte.
 - **Dépend de** : T1 (et T2 pour l'Administration) ; passe de `catalog.ts` et d'`access.test.ts` (une tranche à la fois
-  avec `uc08-RJ`, `sd-T1c`, `uc08-ACC-1b`) ; O-12, O-15 ; AC-8 fait (registre l. 380).
+  avec `uc08-RJ`, `sd-T1c`, `uc08-ACC-1b`) ; demandes bloquantes O-11, O-12, O-15, O-16 ; AC-8 fait (registre l. 380).
 - **Fichiers** : `src/core/contracts/api/providers.ts` (`answers`, `deleteAnswer`) ; `migrations.ts` (`0004_answers`,
   colonne `scope_project_id`, aucune clé étrangère ; empreinte au §11, entrée de l'intégrateur) ; `answers.ts` ;
   `ask-service.ts` ; `providers/index.ts` (`stationTables`, gestionnaires) ; `catalog.ts` (`answers`, `deleteAnswer` :
@@ -1081,7 +1216,10 @@ avant les tranches de la session qui en dépendent : O-11 (zone de `UC31.moteur-
     réalignement) : Y quitte le poste ; réponses d'Alix sur Y présentes, masquées, effaçables ;
   - **aucune fuite par `answers`** (AC-9) : recherche brute dans `answers` de Basile : aucune donnée des réponses
     d'Alix ;
-  - réponse gardée après réouverture ; poste qui rejoint → `provider_answers` vide ; plafond à la valeur courante +2.
+  - réponse gardée après réouverture ; poste qui rejoint → `provider_answers` vide ; plafond à la valeur courante +2 ;
+  - **lignes de catalogue** (défaut 5 de la relecture de la v9), dans `providers-answers-comptes.test.ts` :
+    `providers.answers` et `providers.deleteAnswer` de statut `always` (l'essai échoue si l'une est `precise` ou
+    `default`) ; leur garde est celle du service (compte choisi, auteur seul), essayée ci-dessus.
 - **Terminé** : critère serveur ; migration figée. **Taille** : 3 points.
 
 ### T6b — SUPPRIMÉE
@@ -1090,7 +1228,8 @@ Versement des réponses au dossier de récupération : sans objet depuis D-AP-1 
 
 ### T7 — Écran de l'assistant Administration : questions
 
-- **Décisions** : aucune ouverte. **Dépend de** : T2, T4, T5 (`AnswerView.tsx`), T6 ; `ProvidersPage.tsx` libre (AC-13).
+- **Décisions** : aucune ouverte. **Dépend de** : T2, T4, T5 (`AnswerView.tsx`), T6 ; O-11, O-16 ; `ProvidersPage.tsx`
+  libre (AC-13).
 - **Fichiers** : `AdminAssistantPanel.tsx` (nouveau) ; `ProvidersPage.tsx` (point de montage) ;
   `tests/e2e/providers-assistant-administration.spec.ts` (nouveau).
 - **Essais** : e2e : onglet absent sans accord ; modèle Essentiel par « Toutes les rubriques » ; question, aperçu,
@@ -1101,7 +1240,7 @@ Versement des réponses au dossier de récupération : sans objet depuis D-AP-1 
 
 - **Décisions** : D7 [D] : « Le droit d'interroger un assistant reste un droit attribuable dans les rôles ». Nature
   retenue [C] : celle de `providers.run`, écriture du groupe `providers`. T8 n'ajoute aucune ligne de catalogue.
-- **Dépend de** : T0 ; T1.
+- **Dépend de** : T0 ; T1 ; O-11, O-16.
 - **Fichiers** : `tests/integration/providers-ask-droits.test.ts` (nouveau). Aucun fichier de production. La nature et la
   portée des trois méthodes sont figées par T0 dans `access-precisions-m.test.ts` : T8 ne modifie plus ce fichier (hors
   zone) [C].
@@ -1113,7 +1252,7 @@ Versement des réponses au dossier de récupération : sans objet depuis D-AP-1 
 
 ### T9 — Propositions de création de l'assistant Projet
 
-- **Décisions** : D1 = B, D8 = A, Q-RO-IA (a) [D]. **Dépend de** : T1, T5, T6 ; O-12.
+- **Décisions** : D1 = B, D8 = A, Q-RO-IA (a) [D]. **Dépend de** : T1, T5, T6 ; O-11, O-12, O-16 (O-15 si T0n est intégrée).
 - **Fichiers** : `src/core/contracts/api/providers.ts` (`askPropose`) ; `providers/index.ts` ; `answer.ts` ; `ask-service.ts`
   (propositions dans `runServiceOperation({ kind: 'assistant', label })` ; `assertWritable` du projet à l'appel, comme
   `providers/service.ts:664`) ; `catalog.ts` (`askPropose` : écriture, projet) ; `ProjectAssistantPanel.tsx` ;
@@ -1128,8 +1267,9 @@ Versement des réponses au dossier de récupération : sans objet depuis D-AP-1 
   `provider_answers.justifications` ; après réouverture, l'auteur la retrouve, un second compte ne la voit nulle part ;
   `askRuns` d'un second compte sans identifiant de proposition (AC-9) ; projet clos → `askPropose` refusé ; compte de
   portée `partial`, rédacteur de sa réunion (Q-RO-IA) : `askPropose` refusé au service (message du §2.2.1 point 1) et par
-  le dispatcher, aucune proposition, aucune requête ; si T0n est intégrée, l'inventaire reste vert ; e2e : proposition
-  validée retrouvée sous le même identifiant, relance.
+  le dispatcher, aucune proposition, aucune requête ; **ligne de catalogue** : `providers.askPropose` de statut `precise`,
+  nature `write`, cible `project` (l'essai échoue sinon), refusée à l'Observateur sans requête ; si T0n est intégrée,
+  l'inventaire reste vert ; e2e : proposition validée retrouvée sous le même identifiant, relance.
 - **Terminé** : critère écran. **Taille** : 2 points.
 
 ### T10 — Modifications et changements d'état proposés — REPORTÉE
@@ -1140,7 +1280,7 @@ contexte, `baseRev` couvert par l'empreinte, transitions existantes ; 2 points (
 
 ### T11 — Proposition de brouillon de méthode dans le Studio
 
-- **Décisions** : D2 (B) [D]. **Dépend de** : T2, T3, T4, T7 ; O-12.
+- **Décisions** : D2 (B) [D]. **Dépend de** : T2, T3, T4, T7 ; O-11, O-12, O-16.
 - **Fichiers** : `src/core/contracts/api/providers.ts` (tâche `admin.methodDraft`, `MethodChangeProposal`) ; `ask.ts`,
   `consent.ts` (genre `method.draft-element`) ; `method-proposal.ts` ; `contexts/admin.ts`, `contexts/index.ts` ;
   `StudioAssistantInsert.tsx` ; `features/providers/index.tsx` (`studioInserts`) ; `providers-method-proposal.test.ts` ;
@@ -1155,7 +1295,7 @@ contexte, `baseRev` couvert par l'empreinte, transitions existantes ; 2 points (
 
 ### T12 — Aide à partir du guide
 
-- **Décisions** : D2 (E) [D]. **Dépend de** : T2, T7, T11 ; O-12.
+- **Décisions** : D2 (E) [D]. **Dépend de** : T2, T7, T11 ; O-11, O-12, O-16.
 - **Fichiers** : `guide-context.ts` ; `contexts/admin.ts`, `index.ts` ; `src/core/contracts/api/providers.ts`
   (`admin.guide`) ; `ask.ts`, `consent.ts` (genre `guide.sections`) ; `AdminAssistantPanel.tsx` ;
   `providers-admin-guide.test.ts` ; `providers-consent-assistants.test.ts` ;
@@ -1176,7 +1316,8 @@ Comptes, rôles, droits et journal : écartés par D2.
 - **Décisions** : D5 (a) = A, D8 = A, D-AP-2 = C [D]. Aucune ouverte. Choix [C] : R-TIT (§2.1 point 11), états admis
   et contrôle des propositions locales (§2.6 point 5).
 - **Dépend de** : T9 ; T5 ; T15 (ordre des contrats et des migrations) ; passe de `catalog.ts` et d'`access.test.ts` ;
-  ordre de `recovery-fields.ts` et `assert-writable-inventory.ts` avec `sync-documents` (R-INV) ; O-12, O-15 ; AC-8 fait.
+  ordre de `recovery-fields.ts` et `assert-writable-inventory.ts` avec `sync-documents` (R-INV) ; demandes bloquantes
+  O-11, O-12, O-15, O-16 ; AC-8 fait.
 - **Fichiers** : `src/core/contracts/api/assistantProposals.ts` (nouveau), `contracts/api/index.ts`, `providers.ts`
   (`askDrafts`, `discardAskDraft`) ; `publish.ts` ; `providers/index.ts` (gestionnaires, `diverged`,
   `provider_ask_drafts` en `stationTables`) ; `migrations.ts` (empreinte au §11) ; `ask-service.ts` ; `catalog.ts` ;
@@ -1184,7 +1325,9 @@ Comptes, rôles, droits et journal : écartés par D2.
   nouveau », « Abandonner », états du §2.6 point 2) ; `connectors-portees.test.ts`, `connectors-station.test.ts` (zone CF) ;
   `tests/unit/providers-assistant-proposals-declaration.test.ts` ; `providers-ask-equipe.test.ts` ;
   `providers-publish-titulaire.test.ts` ; `tests/e2e/providers-assistant-projet-equipe.spec.ts` ; **si T1c est déjà
-  intégrée** : `recovery-fields.ts` (classement d'`assistantProposals.publish`) et `providers-publish-recuperation.test.ts` ;
+  intégrée** : `recovery-fields.ts` (classement d'`assistantProposals.publish` ; et, T15 étant intégrée avant,
+  `providers.askDrafts` et `providers.discardAskDraft` en `'no-replicated-effect'`, R-INV a) et
+  `providers-publish-recuperation.test.ts` ;
   **si T0n est déjà intégrée** : `assert-writable-inventory.ts` (relevé de `publish.ts` s'il en a un). Journal des
   contrats : ligne proposée au §11 ; écrite par la coordination.
 - **Essais** (deux postes et un point ; Alix titulaire du jeton du premier poste, Basile non titulaire) :
@@ -1235,6 +1378,16 @@ Comptes, rôles, droits et journal : écartés par D2.
     explicite de l'ancienne opération en plus → aucune proposition en double ;
   - poste plus ancien : échec reçu « Opération inconnue » inscrit `failed`, non repris ; point plus ancien : opération
     refusée et conservée ;
+  - **copie servie au retour du projet** (défaut 8 de la relecture de la v9) : la publication d'Alix est `pending` quand le
+    projet quitte le poste, devient `local` / `out-of-scope` (`realign.ts:856-862`) ; elle avait en fait été appliquée au
+    point sans accusé et le second poste a accepté l'une des propositions ; projet revenu : « Publier de nouveau » →
+    `CONFLICT drafts_diverged` avec le message neutre exact du §2.6 point 5 ; aucune proposition créée ni en double au point
+    (l'essai échoue si une proposition est recréée sous un nouvel identifiant) ;
+  - **lignes de catalogue** (défaut 5), dans `providers-ask-equipe.test.ts` : `assistantProposals.publish` de statut
+    `precise`, nature `write`, cible `project`, refusée à l'Observateur sans requête ni opération ; `providers.askDrafts`
+    et `providers.discardAskDraft` de statut `always` ;
+  - **R-INV** (défaut 7) : si T1c est intégrée, l'inventaire des champs saisis reste vert avec `providers.askDrafts` et
+    `providers.discardAskDraft` classés `'no-replicated-effect'` (l'essai échoue si l'une manque) ; sinon T1c les classe ;
   - plafond de `access.test.ts` à la valeur courante +2.
 - **Terminé** : critère écran sur l'assemblage (deux postes). **Taille** : 8 points [H].
 
@@ -1242,8 +1395,8 @@ Comptes, rôles, droits et journal : écartés par D2.
 
 - **Décisions** : D3 [D]. Choix [C] : noms des interrupteurs, case d'envoi qui ne fait que réduire, liste des champs
   par classe, R-TIT en équipe.
-- **Dépend de** : T5 ; T6 ; T8 ; `ProvidersPage.tsx` libre (AC-13) ; O-12, O-15. T15 avant T14 pour leurs fichiers
-  communs ; AC-8 fait.
+- **Dépend de** : T5 ; T6 ; T8 ; `ProvidersPage.tsx` libre (AC-13) ; demandes bloquantes O-11, O-12, O-15, O-16. T15
+  avant T14 pour leurs fichiers communs ; AC-8 fait.
 - **Fichiers** : `src/core/contracts/api/assistantSettings.ts` (nouveau), `contracts/api/index.ts`, `providers.ts`
   (`dataSettings`) ; `migrations.ts` (`000N_data_settings` ; empreinte au §11) ; `providers/data-settings.ts` ;
   `providers/index.ts` (table `{ kind: 'workspace' }`, méthode captée) ; `ask-service.ts` (relecture du réglage après la
@@ -1262,7 +1415,9 @@ Comptes, rôles, droits et journal : écartés par D2.
   réécrit au nom d'un autre compte : sans effet) ; mode individuel : le réglage s'écrit sans opération au point
   et vaut pour les envois ; réglage identique : rien d'écrit ; heure qui ne dépasse pas l'en vigueur : `CONFLICT` à
   l'origine et au point, jamais au rejeu reçu ; poste plus ancien : échec reçu « Opération inconnue » ; si T1c est
-  intégrée, son inventaire reste vert et une entrée `operation` refusée ne contient que `classes`.
+  intégrée, son inventaire reste vert et une entrée `operation` refusée ne contient que `classes` ; **lignes de
+  catalogue** : `assistantSettings.setDataClasses` `precise`, nature `admin`, cible `workspace`, refusée au Responsable
+  de projet (préréglage sans administration, `presets.ts:21-24`) ; `providers.dataSettings` `precise`, nature `read`.
 - **Terminé** : critère écran. **Taille** : 3 points [H].
 
 ### T16 — Documentation, statut, registre (coordination, au fil des tranches)
@@ -1278,11 +1433,13 @@ Comptes, rôles, droits et journal : écartés par D2.
 
 - **Décisions** : D7 [D] ; nom retenu [C] : « Utilisation de l'IA » (D7 dit « par exemple »). Libellé actuel
   « Fournisseurs et assistants » (`catalog.ts:64`), non changé par `cf-CF0` [V].
-- **Dépend de** : T0 (même `catalog.ts`) ; une tranche à la fois avec `uc08-RJ`, `sd-T1c`, `uc08-ACC-1b` et les tranches de
-  `connecteurs-familles` sur `catalog.ts`, après relecture du registre de la coordination.
-- **Fichiers** : `src/core/access/catalog.ts:64` (libellé seul ; clé `providers` inchangée) ;
-  `tests/unit/providers-group-label.test.ts` (nouveau). `action-labels.ts:130` n'est **pas** modifié (O-7). Aucun essai
-  du dépôt ne cite « Fournisseurs et assistants » [V, `grep -rln`].
+- **Dépend de** : T0 (même `catalog.ts`) ; **demande bloquante O-16** (P-1 : rattacher le libellé du groupe à une ligne
+  `UC41.*`, proposition `UC41.accord-par-assistant`) ; une tranche à la fois avec `uc08-RJ`, `sd-T1c`, `uc08-ACC-1b` et les
+  tranches de `connecteurs-familles` sur `catalog.ts`, après relecture du registre de la coordination.
+- **Fichiers** : `src/core/access/catalog.ts:64` (libellé seul ; clé `providers` inchangée) ; `tests/unit/access.test.ts`
+  (un essai ajouté ; fichier partagé de la ligne AP, hors des essais `providers*` que la fiche M s'attribue [C]).
+  `action-labels.ts:130` n'est **pas** modifié (O-7). Aucun essai du dépôt ne cite « Fournisseurs et assistants » [V,
+  `grep -rln`].
 - **Essais** : l'éditeur de rôles et l'aperçu des permissions affichent « Utilisation de l'IA » et plus « Fournisseurs
   et assistants » (`PermissionsTable.tsx:5, 50, 158` lisent `ACCESS_GROUPS`) ; un rôle enregistré avant garde ses
   droits ; le Journal affiche toujours « Fournisseurs ».
@@ -1291,7 +1448,7 @@ Comptes, rôles, droits et journal : écartés par D2.
 ### T18 — Sources de modules : budget, phases, réunions (D3 et D9)
 
 - **Décisions** : D3 [D], D9 [D]. Lecture restrictive de D3 [C].
-- **Dépend de** : T1, T15 ; T5 (écran) ; O-12. Dans l'ordre de la session, après T14 (fichier commun
+- **Dépend de** : T1, T15 ; T5 (écran) ; O-11, O-12, O-16. Dans l'ordre de la session, après T14 (fichier commun
   `ProjectAssistantPanel.tsx`, sans dépendance de fond).
 - **Fichiers** : `contexts/modules.ts` ; `contexts/project.ts`, `contexts/classes.ts` ; `ask.ts`, `consent.ts` (trois
   genres) ; `src/core/contracts/api/assistantSettings.ts` (clés des sources, additif) ; `DataSettingsPanel.tsx` ;
@@ -1318,9 +1475,9 @@ Comptes, rôles, droits et journal : écartés par D2.
 | `src/core/contracts/api/index.ts` (hors zone, O-12) | T15 → T14 |
 | `src/core/contracts/api/assistantSettings.ts` (nouveau, O-12) | T15 → T18 |
 | `src/core/providers/ask.ts`, `consent.ts` | T0 → T11 → T12 → T15 → T18 ; **CF-IA** après T0, T3, T4 et T6, en série (AC-14) |
-| `providers/service.ts` | T0 (coordination) → **T0p** → T3 ; **`uc08-E2-b`** (après E2 et `ap-T0`) une tranche à la fois avec T0p et T3 (E2-b d'abord si elles sont prêtes ensemble [P]) ; aucune autre tranche de la session |
-| `providers/ask-service.ts` | T0 → T1 → T6 → T9 → T15 → T14 |
-| `providers/index.ts` | T0 → T6 → T9 → T15 → T14 |
+| `providers/service.ts` | T0 (coordination) → **T0p** → T3 ; **`uc08-E2-b`** (après E2 et `ap-T0`) une tranche à la fois avec T0p et T3, ordre inscrit par la coordination (O-13, bloquante ; E2-b d'abord si elles sont prêtes ensemble [P]) ; aucune autre tranche de la session |
+| `providers/ask-service.ts` | T0 → T0p (signature du constructeur, si `ap-T0` y remet `RunLedger`) → T1 → T6 → T9 → T15 → T14 |
+| `providers/index.ts` | T0 → T0p (remise de la passerelle, si `ap-T0` y remet `RunLedger`) → T6 → T9 → T15 → T14 |
 | `providers/migrations.ts` | T0 → T6 → T15 → T14 |
 | `tests/unit/migrations-frozen.test.ts` | entrées de l'intégrateur, une par intégration, dans l'ordre d'intégration (avec `connecteurs-familles`, `sync-documents`, `uc08-visibilite`) ; aucune tranche de la session ne modifie ce fichier |
 | `contexts/admin.ts` | T0 → T2 → T11 → T12 |
@@ -1328,7 +1485,7 @@ Comptes, rôles, droits et journal : écartés par D2.
 | `contexts/project.ts` | T0 → T1 → T5 → T15 → T18 |
 | `contexts/classes.ts` | T15 → T18 |
 | `ProvidersPage.tsx` | CF0 (intégrée) ; puis T4 → T7 → T15 de cette fiche et CF-V → CF-S → CF-D → CF-X de `connecteurs-familles`, une tranche à la fois, registre de la coordination relu avant chacune (AC-13) |
-| `AssistantsTab.tsx` | T4 → T5 ; `uc08-E2-b` (indice), une tranche à la fois (O-13) |
+| `AssistantsTab.tsx` | T4 → T5 ; `uc08-E2-b` (indice), une tranche à la fois, ordre inscrit par la coordination (O-13, bloquante) |
 | `ProjectAssistantPanel.tsx` | T5 → T9 → T15 → T14 → T18 |
 | `DataSettingsPanel.tsx` | T15 → T18 |
 | `AdminAssistantPanel.tsx` | T7 → T12 |
@@ -1343,10 +1500,11 @@ Comptes, rôles, droits et journal : écartés par D2.
 | `tests/integration/access-precisions-m.test.ts` (hors zone) | T0 (coordination) ; aucune tranche de la session |
 | `src/backend/modules/sync/recovery-fields.ts` (`sync-documents` T1c ; O-15) | T1c → … ; T15 et T14 à leur place dans la file ; si T1c vient après, elle classe leurs méthodes (R-INV a) |
 | `tests/integration/assert-writable-inventory.ts` (`sync-documents` T0n ; O-15) | T0n → T3 → T8 de `sync-documents`, CF8 ; T9 et T14 de cette fiche à leur place ; si T0n vient après, elle classe leurs relevés (R-INV b) |
-| `tests/unit/access.test.ts:108` (plafond) | T6 (+2) → T14 (+2), sur la valeur courante ; en série avec `sd-T1c` et les autres fiches (AC-12) |
+| `tests/unit/access.test.ts` (plafond l. 108 ; essai du libellé de T17) | T17 → T6 (+2) → T14 (+2), sur la valeur courante ; en série avec `sd-T1c` et les autres fiches (AC-12) |
 
 [H] Tableau repris de la v8 et corrigé à la main (T0p, E2-b, CF-V à CF-X, entrées de l'intégrateur, ordre
-T15 → T14 → T18, essais renommés). Non contrôlé par script.
+T15 → T14 → T18, essais renommés ; v10 : T0p sur `index.ts` et `ask-service.ts`, T17 sur `access.test.ts`). Non
+contrôlé par script.
 
 **Parallèles possibles** : T17 ∥ T0p (fichiers disjoints) ; T1 → T2 en série (moteur et `contexts/index.ts`) ; T4 ∥ T1
 ou T2 (fichiers disjoints) ; T6 avant T5 ; T9 ∥ T11 (contrat en série) ; T11 → T12 ; T15 avant T14 ; T18 après T15.
@@ -1354,20 +1512,26 @@ ou T2 (fichiers disjoints) ; T6 avant T5 ; T9 ∥ T11 (contrat en série) ; T11 
 ### 3.2 Ce qu'aucune tranche ne peut laisser à une suivante
 
 - T0 contient l'extraction de `fail` et la preuve que `run()` garde son comportement.
-- T0p contient la preuve que `prepare`, `preview` et `run()` gardent leur comportement, et l'essai de confinement de la
+- T0p contient la preuve que `prepare`, `preview` et `run()` gardent leur comportement (ordre des erreurs, aperçu
+  normalisé et empreinte recalculée), l'essai de non-régression Q-RO-IA de l'extraction et l'essai de confinement de la
   clé ; aucune tranche suivante ne lit le coffre hors de `service.ts`.
 - T3 contient le paramètre `assistants?` et ses essais sur l'accord enregistré ; T3 et T4 laissent l'accord des
-  connexions de transcription inchangé, avec un essai qui échoue sinon ; T3 contient l'essai de non-régression Q-RO-IA.
+  connexions de transcription inchangé, avec un essai qui échoue sinon ; T3 rejoue l'essai de non-régression Q-RO-IA
+  de T0p.
 - T1 contient la règle des types, la paire d'essais de l'accord, le refus sans compte choisi, le refus du compte partiel
-  (Q-RO-IA), l'essai de fuite du message du fournisseur sur la voie `ask` et l'essai « `askRuns` sans objet illisible ».
+  (Q-RO-IA), l'essai de fuite du message du fournisseur sur la voie `ask`, l'essai « `askRuns` sans objet illisible » et
+  l'essai de la portée d'`askRuns` sans `projectId`.
+- T2 contient l'essai à deux faces de Q-AP-ADM (compte partiel admis, aucune donnée de projet envoyée ni rendue).
 - T4, T5 et T7 viennent après T3 ; T11, T12, T15 et T18 ajoutent leur genre dans la même tranche.
 - T6 contient la relecture par `checkAccess`, la règle du compte choisi, la ligne de catalogue, le plafond, le schéma
   sans clé étrangère ni `project_id`, et les trois cas de réalignement (titulaire, autre compte, changement de
   titulaire) avec retour du projet.
 - T9 vient après T6 ; il classe le relevé `assertWritable` de `askPropose` si T0n est intégrée.
 - T14 contient `askDrafts` avec relecture des droits, R-TIT (titulaire lu par `sync.node`), les états admis de la
-  republication (dont `in-point-state`) et le contrôle des propositions locales, les trois cas de réalignement avec retour
-  du projet, la preuve que la justification ne part pas et, selon l'ordre, les classements R-INV.
+  republication (dont `in-point-state`) et le contrôle des propositions locales (message neutre de `drafts_diverged`), les
+  trois cas de réalignement avec retour du projet, la preuve que la justification ne part pas et, selon l'ordre, les
+  classements R-INV (dont `askDrafts` et `discardAskDraft`).
+- T6, T9, T14 et T15 contiennent l'essai de leurs lignes de catalogue.
 - T15 contient la relecture du réglage après la réponse et R-TIT.
 - T18 contient la liste blanche par module, bornée par D3 ; aucune source ne part avant elle.
 
@@ -1387,11 +1551,12 @@ entrée de `migrations-frozen.test.ts`.)
 intégration ; la coordination relance la session (registre l. 90).
 
 **Critère « prête »** (élargi, défaut b de la relecture v8) : une tranche est prête si aucune question ouverte ne la
-touche ; si ses fichiers sont disjoints de toute tranche **en construction ou déclarée prête**, de cette fiche **ou d'une
-autre** (registre de la coordination et fiches voisines au dépôt), ou si l'ordre entre elles est écrit (une à la fois) ;
-si elle est intégrable seule sans rouvrir un défaut ; si ses essais peuvent échouer ; et si ses fichiers sont dans la
-zone AP ou attribués par la coordination. « Prête [P] après X » : il ne lui manque que l'intégration des tranches X et,
-s'il y a lieu, un acte de coordination nommé, sans décision du propriétaire.
+touche ; si ses fichiers sont disjoints de toute tranche **en construction ou déclarée prête**, de cette fiche **ou
+d'une autre** (registre de la coordination et fiches voisines au dépôt), ou si l'ordre entre elles est écrit (une à la
+fois) ; si elle est intégrable seule sans rouvrir un défaut ; si ses essais peuvent échouer ; si ses fichiers sont dans
+la zone AP ou attribués par la coordination ; et si les demandes bloquantes du §6 qui la visent sont levées (P-1, P-4).
+« Prête [P] après X » : il ne lui manque que l'intégration des tranches X et la levée des demandes bloquantes qui la
+visent (actes de la coordination), sans décision du propriétaire.
 
 **Recouvrements de T0 avec les autres fiches, état du registre** [V] : `cf-CF0` intégrée, « `migrations-frozen.test.ts`
 libre » (l. 546-547) ; « La condition « après `uc08-E2` » est retirée (fiche `uc08-visibilite` v14 : fichiers
@@ -1415,11 +1580,14 @@ disjoints) ; `uc08-E2-b` vient après `ap-T0` » (l. 506 ; la v16 ne change pas 
   - Limites écrites : §2.11 (sans limite de durée, sauvegardes et exports, auteur désactivé).
 - **Q-PART [D]** (`DECISIONS.md:158`) : AC-15 et §2.2.1 point 1 ; O-9 clos.
 - **Q-CF-C [D]** (`DECISIONS.md:167`) : CF-IA dans la sortie ; elle reste après T6 (AC-14).
-- **Q-RO-IA [D]** (`DECISIONS.md:175`, 19 octobre au soir) : §2.2.1 point 1 bis ; essais T1, T3, T5, T9, T14 ; I-AP-1
-  (§4.4). Le partage du travail avec `uc08-visibilite` est écrit au point 1 bis : l'extraction et sa publication, qui
-  existent, sont gardées par RO-1 et RO-2 ; cette fiche refuse au compte partiel les demandes qu'elle crée.
+- **Q-RO-IA [D]** (`DECISIONS.md:175`, 19 octobre au soir) : §2.2.1 point 1 bis ; essais T0p, T1, T3, T5, T9, T14 ;
+  Q-AP-ADM pour l'assistant Administration. Le partage du travail avec `uc08-visibilite` est écrit au point 1 bis :
+  l'extraction et sa publication, qui existent, sont gardées par RO-1 et RO-2 ; cette fiche refuse au compte partiel les
+  demandes qu'elle crée.
 - **Q-RO [D]** (`DECISIONS.md:157`) : aucune tranche de cette fiche (acceptation par `proposals.accept`, RO-2).
 - **UC08-PERIMETRE [D]** (`DECISIONS.md:185`, 20 octobre) : ordre des fichiers partagés avec `uc08-visibilite` (§3.1).
+- **Q-AP-ADM [D]** (`DECISIONS.md:216`, 20 octobre, posée par la session AP) : « Autoriser » ; §2.2.1 point 1 bis, essai
+  de T2, §2.11, §4.4.
 
 ### 4.3 Ordre de construction de la session AP après T0
 
@@ -1428,60 +1596,65 @@ Ordre proposé par la consigne de la coordination : T17, T3, T1, T2, T4, puis T5
 **T6 avant T5** (T5 dépend de T6 : la réponse est retrouvée par `providers.answers` après relance) ; **T15 avant T14**
 (T14 dépend de T15 : ordre des contrats, des migrations et de `ProjectAssistantPanel.tsx`) ; T18 reste la dernière (elle
 dépend de T15 seule ; après T14 pour `ProjectAssistantPanel.tsx`). T8 garde sa place : elle ne partage aucun fichier et
-doit seulement précéder T15. « Prête [P] » : rien d'autre que les tranches précédentes et les actes nommés ne la bloque ;
-aucune n'attend une décision du propriétaire.
+doit seulement précéder T15. « Prête [P] après X » : il ne lui manque que l'intégration des tranches X et la levée des
+demandes bloquantes de la colonne suivante (actes de la coordination, P-1, P-4) ; aucune n'attend une décision du
+propriétaire.
 
-| # | Tranche | Fichiers (détail dans la tranche) | Dépend de | Prête ? | Ce qui la bloque encore | Fichiers partagés, une tranche à la fois |
+| # | Tranche | Fichiers (détail dans la tranche) | Dépend de | Prête ? | Demandes bloquantes et autres blocages | Fichiers partagés, une tranche à la fois |
 |---|---|---|---|---|---|---|
-| 1 | **T17** | `catalog.ts:64` ; `providers-group-label.test.ts` | T0 | **prête [P] dès T0 intégrée** | rien | `catalog.ts` (`uc08-RJ`, `sd-T1c`, `uc08-ACC-1b`, CF) |
-| 2 | **T0p** | `service.ts` ; `providers-connection-gateway`, `providers-secret-confinement` | T0 | **prête [P] dès T0 intégrée** | rien (annonce P-6 faite, AC-17 ; O-11 recommandé) | `service.ts` (`uc08-E2-b`, O-13) |
-| 3 | T3 | `contracts/api/providers.ts`, `service.ts`, `providers-consent-assistants` | T0, T0p | prête [P] après T0p | O-12 (contrat de `providers`) | `service.ts` (E2-b) |
-| 4 | T1 | `context-pack.ts`, `answer.ts`, `ask-service.ts`, `contexts/{project,index}.ts`, essais `providers-*` | T0, T0p, T3 | prête [P] après T3 | rien | — |
-| 5 | T2 | `admin-context.ts`, `contexts/{admin,index}.ts`, essais `providers-*` | T1 | prête [P] après T1 | rien (I-AP-1 signalée, non bloquante) | — |
-| 6 | T4 | `AssistantConsentChoices.tsx`, `ProvidersPage.tsx`, `AssistantsTab.tsx`, e2e | T3 | prête [P] après T3 | `ProvidersPage.tsx` libre de CF ; `AssistantsTab.tsx` libre d'E2-b (O-13) ; `parcours3` (O-15) | `ProvidersPage.tsx`, `AssistantsTab.tsx`, `tests/qualite/parcours3-…` |
-| 7 | T6 | `providers.ts`, `migrations.ts`, `answers.ts`, `ask-service.ts`, `index.ts`, `catalog.ts`, `access.test.ts`, `connectors-*`, essais | T1 (T2 pour l'Administration) | prête [P] après T2 | O-12, O-15 (`connectors-*`) | `catalog.ts`, `access.test.ts`, `connectors-*` ; empreinte `0004` (intégrateur) |
-| 8 | T5 | `ProjectAssistantPanel.tsx`, `AnswerView.tsx`, `AssistantsTab.tsx`, `contexts/project.ts`, e2e | T1, T4, T6 | prête [P] après T6 | `AssistantsTab.tsx` (E2-b) | `AssistantsTab.tsx` |
-| 9 | T7 | `AdminAssistantPanel.tsx`, `ProvidersPage.tsx`, e2e | T2, T4, T5, T6 | prête [P] après T5 | `ProvidersPage.tsx` libre de CF | `ProvidersPage.tsx` |
-| 10 | T8 | `providers-ask-droits.test.ts` | T0, T1 | prête [P] après T1 (placée ici) | rien | — |
-| 11 | T9 | `providers.ts`, `index.ts`, `answer.ts`, `ask-service.ts`, `catalog.ts`, `ProjectAssistantPanel.tsx`, essais | T1, T5, T6 | prête [P] après T5 | O-12 ; O-15 si T0n est intégrée | `catalog.ts` ; `assert-writable-inventory.ts` (si T0n) |
-| 12 | T11 | `providers.ts`, `ask.ts`, `consent.ts`, `method-proposal.ts`, `contexts/{admin,index}.ts`, `StudioAssistantInsert.tsx`, `features/providers/index.tsx`, essais | T2, T3, T4, T7 | prête [P] après T7 | O-12 | — |
-| 13 | T12 | `guide-context.ts`, `contexts/{admin,index}.ts`, `providers.ts`, `ask.ts`, `consent.ts`, `AdminAssistantPanel.tsx`, essais | T2, T7, T11 | prête [P] après T11 | O-12 ; [H] guide lisible côté serveur, à vérifier en premier (moment B s'il faut toucher `docs/guide/**`) | — |
-| 14 | T15 | contrats `assistantSettings.ts`, `index.ts`, `providers.ts` ; `migrations.ts`, `data-settings.ts`, `index.ts`, `ask-service.ts`, `contexts/*`, `ask.ts`, `consent.ts`, `catalog.ts`, écrans, essais | T5, T6, T8 | prête [P] après T12 (ordre) | O-12, O-15 (`connectors-*` ; `recovery-fields.ts` si T1c) | `ProvidersPage.tsx`, `catalog.ts`, `connectors-*` ; empreinte (intégrateur) |
-| 15 | T14 | contrats `assistantProposals.ts`, `index.ts`, `providers.ts` ; `publish.ts`, `index.ts`, `migrations.ts`, `ask-service.ts`, `catalog.ts`, `access.test.ts`, `ProjectAssistantPanel.tsx`, essais | T9, T5, T15 | prête [P] après T15 | O-12, O-15 (`connectors-*` ; inventaires de SD selon l'ordre) | `catalog.ts`, `access.test.ts`, `connectors-*`, `recovery-fields.ts`, `assert-writable-inventory.ts` ; empreinte |
-| 16 | T18 | `contexts/modules.ts`, `contexts/{project,classes}.ts`, `ask.ts`, `consent.ts`, `assistantSettings.ts`, écrans, essais | T1, T15 ; T5 | prête [P] après T14 (ordre) | O-12 ; [H] apport de la source « réunions » à vérifier au début | — |
+| 1 | **T17** | `catalog.ts:64` ; `tests/unit/access.test.ts` | T0 | prête [P] après T0 et O-16 | **O-16** | `catalog.ts` (`uc08-RJ`, `sd-T1c`, `uc08-ACC-1b`, CF), `access.test.ts` |
+| 2 | **T0p** | `service.ts` (et `index.ts` ou `ask-service.ts` selon `ap-T0`) ; `providers-connection-gateway`, `providers-secret-confinement`, `providers-extraction-partielle` | T0 | prête [P] après T0, O-11, O-13 et O-16 | **O-11, O-13, O-16** | `service.ts` (`uc08-E2-b`) |
+| 3 | T3 | `contracts/api/providers.ts`, `service.ts`, `providers-consent-assistants` | T0, T0p | prête [P] après T0p | O-11, **O-12**, O-13, O-16 | `service.ts` (E2-b) |
+| 4 | T1 | `context-pack.ts`, `answer.ts`, `ask-service.ts`, `contexts/{project,index}.ts`, essais `providers-*` | T0, T0p, T3 | prête [P] après T3 | O-11, O-16 | — |
+| 5 | T2 | `admin-context.ts`, `contexts/{admin,index}.ts`, essais `providers-*` | T1 | prête [P] après T1 | O-11, O-16 (Q-AP-ADM tranchée) | — |
+| 6 | T4 | `AssistantConsentChoices.tsx`, `ProvidersPage.tsx`, `AssistantsTab.tsx`, e2e | T3 | prête [P] après T3 | O-11, O-13, **O-15** (`parcours3`), O-16 ; `ProvidersPage.tsx` libre de CF | `ProvidersPage.tsx`, `AssistantsTab.tsx`, `tests/qualite/parcours3-…` |
+| 7 | T6 | `providers.ts`, `migrations.ts`, `answers.ts`, `ask-service.ts`, `index.ts`, `catalog.ts`, `access.test.ts`, `connectors-*`, essais | T1 (T2 pour l'Administration) | prête [P] après T2 | O-11, O-12, **O-15** (`connectors-*`), O-16 | `catalog.ts`, `access.test.ts`, `connectors-*` ; empreintes `0004` (intégrateur) |
+| 8 | T5 | `ProjectAssistantPanel.tsx`, `AnswerView.tsx`, `AssistantsTab.tsx`, `contexts/project.ts`, e2e | T1, T4, T6 | prête [P] après T6 | O-11, O-13, O-16 | `AssistantsTab.tsx` |
+| 9 | T7 | `AdminAssistantPanel.tsx`, `ProvidersPage.tsx`, e2e | T2, T4, T5, T6 | prête [P] après T5 | O-11, O-16 ; `ProvidersPage.tsx` libre de CF | `ProvidersPage.tsx` |
+| 10 | T8 | `providers-ask-droits.test.ts` | T0, T1 | prête [P] après T1 (placée ici) | O-11, O-16 | — |
+| 11 | T9 | `providers.ts`, `index.ts`, `answer.ts`, `ask-service.ts`, `catalog.ts`, `ProjectAssistantPanel.tsx`, essais | T1, T5, T6 | prête [P] après T5 | O-11, O-12, O-16 ; O-15 si T0n est intégrée | `catalog.ts` ; `assert-writable-inventory.ts` (si T0n) |
+| 12 | T11 | `providers.ts`, `ask.ts`, `consent.ts`, `method-proposal.ts`, `contexts/{admin,index}.ts`, `StudioAssistantInsert.tsx`, `features/providers/index.tsx`, essais | T2, T3, T4, T7 | prête [P] après T7 | O-11, O-12, O-16 | — |
+| 13 | T12 | `guide-context.ts`, `contexts/{admin,index}.ts`, `providers.ts`, `ask.ts`, `consent.ts`, `AdminAssistantPanel.tsx`, essais | T2, T7, T11 | prête [P] après T11 | O-11, O-12, O-16 ; [H] guide lisible côté serveur, à vérifier en premier (moment B s'il faut toucher `docs/guide/**`) | — |
+| 14 | T15 | contrats `assistantSettings.ts`, `index.ts`, `providers.ts` ; `migrations.ts`, `data-settings.ts`, `index.ts`, `ask-service.ts`, `contexts/*`, `ask.ts`, `consent.ts`, `catalog.ts`, écrans, essais | T5, T6, T8 | prête [P] après T12 (ordre) | O-11, O-12, **O-15** (`connectors-*` ; `recovery-fields.ts` si T1c), O-16 | `ProvidersPage.tsx`, `catalog.ts`, `connectors-*` ; empreintes (intégrateur) |
+| 15 | T14 | contrats `assistantProposals.ts`, `index.ts`, `providers.ts` ; `publish.ts`, `index.ts`, `migrations.ts`, `ask-service.ts`, `catalog.ts`, `access.test.ts`, `ProjectAssistantPanel.tsx`, essais | T9, T5, T15 | prête [P] après T15 | O-11, O-12, **O-15** (`connectors-*` ; inventaires de SD selon l'ordre), O-16 | `catalog.ts`, `access.test.ts`, `connectors-*`, `recovery-fields.ts`, `assert-writable-inventory.ts` ; empreintes |
+| 16 | T18 | `contexts/modules.ts`, `contexts/{project,classes}.ts`, `ask.ts`, `consent.ts`, `assistantSettings.ts`, écrans, essais | T1, T15 ; T5 | prête [P] après T14 (ordre) | O-11, O-12, O-16 ; [H] apport de la source « réunions » à vérifier au début | — |
 
 T16 au fil des tranches (coordination, lignes proposées au §11) ; T10 reportée ; T6b et T13 supprimées ; CF-IA
 (`connecteurs-familles`) après T6.
 
-**Fichiers hors zone** (ligne AP du registre, l. 90) : à attribuer par la coordination avant la tranche qui les touche.
+**Fichiers hors zone ou en double attribution** : à attribuer par la coordination avant la tranche qui les touche.
 
 | Fichier | Zone actuelle | Tranches | Demande |
 |---|---|---|---|
-| `src/core/contracts/api/providers.ts` | contrat ; en-tête « responsable : Chantier M » (l. 1-3) ; non listé dans la ligne AP | T3, T6, T9, T11, T12, T14, T15 | O-12 |
-| `src/core/contracts/api/{assistantProposals,assistantSettings}.ts` (nouveaux), `contracts/api/index.ts` | contrats (coordination) | T14, T15, T18 | O-12 |
-| `src/backend/modules/providers/**`, `src/core/providers/**` (hors `localEngine.ts`, `localStt.ts`, `transcription.ts`) | AP (l. 90) et encore `UC31.moteur-local` (M, l. 264) | T0p, T1 à T18 | O-11 (non bloquant, annonce P-6 faite) |
-| `providers/service.ts` (`run()`), `AssistantsTab.tsx` | AP ; touchés aussi par `uc08-E2-b` | T0p, T3, T4, T5 | O-13 (ordre) |
-| `tests/integration/connectors-portees.test.ts`, `connectors-station.test.ts` | CF (« essais `connectors*` », l. 87) | T6, T15, T14 | O-15 |
-| `tests/qualite/parcours3-reunion-assistee.spec.ts` | Q (chantier qualité) | T4 | O-15 |
-| `src/backend/modules/sync/recovery-fields.ts`, `tests/integration/assert-writable-inventory.ts` | SD (`sync-documents` T1c, T0n) | T9, T14, T15, selon R-INV | O-15 |
-| `tests/integration/access-precisions-m.test.ts` | T0 (coordination) ; registre l. 552 écrit `tests/unit/` | aucune de la session | O-14 |
+| `src/core/contracts/api/providers.ts` | contrat ; en-tête « responsable : Chantier M » (l. 1-3) ; fichiers attribués de M (`M-fournisseurs.md:154`) ; non listé dans la ligne AP | T3, T6, T9, T11, T12, T14, T15 | O-11, O-12 (bloquantes) |
+| `src/core/contracts/api/{assistantProposals,assistantSettings}.ts` (nouveaux), `contracts/api/index.ts` | contrats (coordination) | T14, T15, T18 | O-12 (bloquante) |
+| `src/core/providers/**`, `src/backend/modules/providers/**`, `src/renderer/features/providers/**`, essais `providers*` | AP (l. 90) ; fichiers attribués de M (`M-fournisseurs.md:155, 158-161`) ; `UC31.moteur-local` (M, l. 264) | T0p, T1 à T18 | O-11 (bloquante) |
+| `providers/service.ts` (`run()`), `AssistantsTab.tsx` | AP ; touchés aussi par `uc08-E2-b` (zone UC08, l. 89) | T0p, T3, T4, T5 | O-13 (bloquante) |
+| six fonctions `UC41.*` (registre l. 203-208) | COORD, « prévu » | toutes | O-16 (bloquante, P-1) |
+| `tests/integration/connectors-portees.test.ts`, `connectors-station.test.ts` | CF (« essais `connectors*` », l. 87) | T6, T15, T14 | O-15 (bloquante pour ces tranches) |
+| `tests/qualite/parcours3-reunion-assistee.spec.ts` | Q (chantier qualité) | T4 | O-15 (bloquante pour T4) |
+| `src/backend/modules/sync/recovery-fields.ts`, `tests/integration/assert-writable-inventory.ts` | SD (`sync-documents` T1c, T0n) | T9, T14, T15, selon R-INV | O-15 (bloquante si la tranche les touche) |
+| `tests/integration/access-precisions-m.test.ts` | T0 (coordination) ; registre l. 552 écrit `tests/unit/` | aucune de la session | O-14 (non bloquante) |
 
-### 4.4 Questions au propriétaire (v9)
+### 4.4 Questions au propriétaire (v10)
 
-**Aucune.** Aucune question métier ne bloque une tranche de cette fiche : D1 à D9, D-AP-1, D-AP-2, Q-PART, Q-CF-C, Q-RO et
-Q-RO-IA couvrent ce que les tranches construisent ; les choix restants sont techniques et réversibles ([C] du §5) ou des
-actes de la coordination (O-11 à O-15).
+**Une question posée, une réponse ; aucune ne reste ouverte.**
 
-**Interprétation signalée, sans question bloquante** :
+- **Q-AP-ADM** (posée par la session AP le 2026-10-20 ; défaut majeur de la relecture de la v9) : le refus de Q-RO-IA
+  (« toute autre demande à l'assistant lui est refusée ») vaut-il aussi pour l'assistant Administration, qui ne lit aucune
+  donnée de projet ? Exemple (repris de l'option présentée) : Camille, de portée partielle sur le projet Voirie, interroge
+  l'assistant Administration.
+  - **Réponse du propriétaire** [D] (`docs/DECISIONS.md:216`), mot pour mot : « Autoriser » — option présentée : « Le
+    refus ne vise que les demandes sur le projet. Camille garde l'assistant Administration si ses rôles le lui permettent,
+    puisqu'il ne lit aucune donnée du projet Voirie. »
+  - **Effets** : §2.2.1 point 1 bis ; essai à deux faces de T2 (compte partiel admis, aucune donnée de projet envoyée ni
+    rendue ; assistant Projet toujours refusé) ; §2.11 ; §5. L'interprétation I-AP-1 de la v9 est supprimée.
+  - Les autres options posées ne sont pas inscrites à `DECISIONS.md:216` ; cette fiche ne les recopie pas.
 
-- **I-AP-1** [H] (§2.2.1 point 1 bis) : Q-RO-IA dit « toute autre demande à l'assistant lui est refusée ». Cette fiche la
-  lit pour le projet où le compte est partiel : un tel compte ne peut pas interroger l'assistant Projet sur ce projet
-  (refusé par le point 1), mais garde l'assistant Administration (questions sur la configuration des méthodes publiées,
-  sans donnée de projet) si ses rôles le permettent, comme RO-2 de `uc08-visibilite` (« cible d'espace : hors
-  prédicat »). Exemple : Rémi, rédacteur de la réunion Copil du projet Alpha sans « Lire un projet », demande « Quels
-  états a le type Risque dans la méthode Simple ? » ; la demande part si ses rôles lui donnent « Envoyer une demande à un
-  assistant » pour l'espace. Si le propriétaire entend refuser aussi cette demande, T2 ajoute un refus (une règle et son
-  essai) ; rien de construit avant ne l'empêche.
+Aucune autre question métier ne bloque une tranche : D1 à D9, D-AP-1, D-AP-2, Q-PART, Q-CF-C, Q-RO, Q-RO-IA et Q-AP-ADM
+couvrent ce que les tranches construisent ; les choix restants sont techniques et réversibles ([C] du §5) ou des actes de
+la coordination (O-11 à O-16).
+
 - **O-6** (rappel, non bloquant) : reprise de T10 (modifications proposées), à poser au propriétaire après l'intégration
   de T14, sur l'usage réel des créations proposées.
 
@@ -1490,7 +1663,8 @@ actes de la coordination (O-11 à O-15).
 ## 5. Décisions du propriétaire
 
 Source : `docs/DECISIONS.md`, « Arbitrages du propriétaire — 18 octobre 2026 » (l. 135-143), « — 19 octobre 2026 »
-(l. 157, 158, 164, 167), réponses du 19 octobre au soir (l. 175) et du 20 octobre (l. 185). Textes mot pour mot.
+(l. 157, 158, 164, 167), réponses du 19 octobre au soir (l. 175) et du 20 octobre (l. 185), section de la session AP
+(l. 216). Textes mot pour mot.
 
 - **D1 [D]** : « B : l'assistant Projet répond aux questions sourcées, fait le point et propose des créations d'objets
   acceptées ou refusées par la personne ; les modifications viendront ensuite ; pas de portefeuille. » Effets : T9 ; T10
@@ -1525,11 +1699,16 @@ Source : `docs/DECISIONS.md`, « Arbitrages du propriétaire — 18 octobre 2026
   créerait ou modifierait un élément du projet. » Effet : aucune tranche de cette fiche (§4.2).
 - **Q-RO-IA [D]** (l. 175) : « (a) : un rédacteur de réunion à portée partielle peut faire extraire par l'assistant les
   actions de la transcription de sa réunion et publier ces propositions selon ses rôles ; il ne peut pas les accepter
-  (Q-RO) ; toute autre demande à l'assistant lui est refusée. » Effets : §2.2.1 point 1 bis ; T1, T3, T5, T9, T14 ;
-  I-AP-1.
+  (Q-RO) ; toute autre demande à l'assistant lui est refusée. » Effets : §2.2.1 point 1 bis ; T0p, T1, T3, T5, T9,
+  T14 ; Q-AP-ADM.
 - **UC08-PERIMETRE [D]** (l. 185) : « Tout garder : le périmètre de la fiche `uc08-visibilite` (sécurité et lecture seule,
   personnes désignées avec les trois modes, écrans) est construit en entier, dans l'ordre prévu (sécurité d'abord), sans
   report après la première version. » Effet : §3.1 (E2-b, RJ, ACC-1b, RO-2).
+- **Q-AP-ADM [D]** (l. 216, 2026-10-20) : « Question : le refus de Q-RO-IA (« toute autre demande à l'assistant lui est
+  refusée ») vaut-il aussi pour l'assistant Administration, qui ne lit aucune donnée de projet ? Réponse du propriétaire,
+  mot pour mot : « Autoriser » — option présentée : « Le refus ne vise que les demandes sur le projet. Camille garde
+  l'assistant Administration si ses rôles le lui permettent, puisqu'il ne lit aucune donnée du projet Voirie. » » Effets :
+  §2.2.1 point 1 bis ; T2 ; §2.11.
 
 **Autres arbitrages qui touchent cette fiche** (cités au §1.1) : D-SD-4, D-SD-9, D-UC08-2, D-UC08-5. **Non reportés** :
 Q-RO-SH, Q-DES-W, Q-DES-DOC (§1.1).
@@ -1539,8 +1718,9 @@ sources, libellés, place de l'écran Administration, noms des interrupteurs, le
 T8, nom retenu pour le groupe de droits, règles R-REC, R-INV et **R-TIT**, états admis de la republication, absence de
 clé étrangère, accord des connexions de transcription laissé tel quel, `ask` sans `assertWritable`, **passerelle
 `AssistantGateway` (T0p)**, **entrée de l'intégrateur pour `migrations-frozen.test.ts`**, **essais nommés `providers-*`**,
-**refus de l'aperçu au compte partiel**, **partage du travail Q-RO-IA avec `uc08-visibilite`** ; et l'interprétation
-I-AP-1 [H].
+**refus de l'aperçu au compte partiel**, **partage du travail Q-RO-IA avec `uc08-visibilite`**, **lecture différée de la
+clé dans T0p**, **puces conditionnelles de la section « Fichiers attribués »**, **essai du libellé de T17 dans
+`access.test.ts`**, **message neutre de `drafts_diverged`**, **portée d'`askRuns`**.
 
 ---
 
@@ -1550,26 +1730,33 @@ I-AP-1 [H].
 
 **Dépendances externes** : `catalog.ts` et `tests/unit/access.test.ts` (AC-3, AC-6, AC-12) ; `providers/service.ts` et
 `AssistantsTab.tsx` avec `uc08-E2-b` (AC-18) ; `ProvidersPage.tsx` avec CF-V, CF-S, CF-D, CF-X (AC-13) ; `ask.ts` et
-`consent.ts` avec CF-IA (AC-14) ; RO-1 et RO-2 de `uc08-visibilite` (AC-15, Q-RO-IA) ; `sync-documents` T1c
-(`recovery-fields.ts`) et T0n (`assert-writable-inventory.ts`), règle R-INV (AC-11, AC-16) ; zones et contrats à
-attribuer (O-11 à O-15) ; mécanisme des propositions du noyau et serveur simulé (inchangés) ; recette Windows 11 (12B) ;
-un vrai compte fourni par le propriétaire pour « vérifié sur un compte réel ».
+`consent.ts` avec CF-IA (AC-14) ; RO-1 et RO-2 de `uc08-visibilite` (AC-15, Q-RO-IA, Q-AP-ADM) ; `sync-documents` T1c
+(`recovery-fields.ts`) et T0n (`assert-writable-inventory.ts`), règle R-INV (AC-11, AC-16) ; zone et fiche du chantier M,
+fonctions `UC41.*`, contrats et fichiers d'autres zones à attribuer (O-11 à O-16) ; mécanisme des propositions du noyau
+et serveur simulé (inchangés) ; recette Windows 11 (12B) ; un vrai compte fourni par le propriétaire pour « vérifié sur un
+compte réel ».
 
 **Risques** : accord étendu en silence (T3 avant les écrans, genres par tranche) ; clé lue ou dupliquée hors de
-`service.ts` (T0p, essai de confinement) ; données d'un compte montrées à un autre (essais à deux comptes, au niveau du
-service, essais AC-9) ; données non lisibles envoyées par un module (T18) ; extraction retirée au rédacteur partiel par
-un changement du chemin d'envoi (essai de non-régression de T3) ; publication ou réglage d'un compte non titulaire perdu
-en silence (R-TIT, titulaire lu par `sync.node`, essais T14 et T15) ; doublon de propositions à la republication, dont
-après une inscription concordante (saut par identifiant, essais T14) ; réponses et brouillons retirés à tort au
-réalignement (schéma sans `project_id` ni clé étrangère, essais des trois cas) ; contenu d'un projet parti gardé sans
-limite et visible dans les sauvegardes (décision C, limite écrite) ; plafond des méthodes « toujours permises » franchi
-(T6, T14) ; régression du message du fournisseur par l'extraction de `fail` (T0) ; sources trompeuses et injection
-(limites écrites) ; contextes trop grands (bornes à mesurer [H]) ; recouvrements avec les fiches voisines (§3.1).
+`service.ts` (T0p, essai de confinement élargi) ; ordre des erreurs de `prepare` changé par la passerelle (T0p, lecture
+différée de la clé, essai dédié) ; données d'un compte montrées à un autre (essais à deux comptes, au niveau du service,
+essais AC-9, portée d'`askRuns`) ; données non lisibles envoyées par un module (T18) ; données de projet envoyées par
+l'assistant Administration à un compte partiel (essai de T2, Q-AP-ADM) ; extraction retirée au rédacteur partiel par un
+changement du chemin d'envoi (essai de non-régression de T0p, rejoué par T3) ; publication ou réglage d'un compte non
+titulaire perdu en silence (R-TIT, titulaire lu par `sync.node`, essais T14 et T15) ; doublon de propositions à la
+republication, dont après une inscription concordante ou au retour d'une copie servie (saut par identifiant, message
+neutre, essais T14) ; réponses et brouillons retirés à tort au réalignement (schéma sans `project_id` ni clé étrangère,
+essais des trois cas) ; contenu d'un projet parti gardé sans limite et visible dans les sauvegardes (décision C, limite
+écrite) ; ligne de catalogue fausse (essais des lignes dans T0, T6, T9, T14, T15) ; plafond des méthodes « toujours
+permises » franchi (T6, T14) ; régression du message du fournisseur par l'extraction de `fail` (T0) ; sources trompeuses,
+provenance non vérifiable au point et injection (limites écrites) ; contextes trop grands (bornes à mesurer [H]) ;
+recouvrements avec les fiches voisines et le chantier M (§3.1, demandes bloquantes).
 
 **Points ouverts [O]** :
 
-- **O-1** : `proposals.create` accepte `sourceKind: 'ai'` de tout appel direct (sonde S2) ; à traiter par la
-  coordination, à part. (`uc08-visibilite` E2 contrôle la source et le lien, jamais `sourceKind`.)
+- **O-1** : `proposals.create` accepte `sourceKind: 'ai'` de tout appel direct (sonde S2) ; de même, au point, une
+  opération `assistantProposals.publish` crée des propositions marquées « assistant » d'après ses seuls paramètres (§2.11,
+  défaut 9 de la relecture de la v9). À traiter par la coordination, à part. (`uc08-visibilite` E2 contrôle la source et
+  le lien, jamais `sourceKind`.) D-08 reste tenue : l'acceptation reste humaine.
 - **O-2 — CLOS** : message d'erreur du fournisseur (`90850a5c`). Reste au registre : avertissements de lecture de la
   réponse d'un assistant gardés tels quels (`assistants.ts`).
 - **O-3 — CLOS** : listes de modules filtrées par `fuites-historique-listes` (`e7c7ed4d`).
@@ -1577,7 +1764,9 @@ limite et visible dans les sauvegardes (décision C, limite écrite) ; plafond d
   au seul auteur : reprises ; (c) sans objet (D-AP-1 = C) ; (d) classement d'`assistantProposals.publish`
   `{ fields: [], counts: ['proposals'] }`, par la seconde des deux tranches intégrées (R-INV a) ; (e) texte de T1d à
   corriger : la fiche `assistants` n'emploie jamais `recoverableStation` ; (f) inscrire dans l'inventaire de T0n les
-  relevés futurs de cette fiche (`askPropose` en `exception`, `publish.ts` en `handled` s'il en a un), selon R-INV b.
+  relevés futurs de cette fiche (`askPropose` en `exception`, `publish.ts` en `handled` s'il en a un), selon R-INV b ;
+  (g) **nouveau** : classer aussi `providers.askDrafts` et `providers.discardAskDraft` en `'no-replicated-effect'` si T1c
+  vient après T14.
 - **O-6** (non bloquant) : reprise de T10. Recommandation [P] : la poser au propriétaire après l'intégration de T14,
   sur l'usage réel des créations proposées.
 - **O-7** : la page, le menu et le Journal gardent « Fournisseurs » (D7 ne vise que le groupe de droits).
@@ -1586,26 +1775,38 @@ limite et visible dans les sauvegardes (décision C, limite écrite) ; plafond d
 - **O-10 — demande à `connecteurs-familles`** (transmise, registre l. 545-546) : CF-IA dépend de T6 (stockage des
   réponses et justifications) ; l'écrire dans CF-IA et son tableau des dépendances ; CF-IA ne crée aucun stockage de
   réponses.
-- **O-11 — demande à la coordination (zone M)** : la ligne `UC31.moteur-local` (M, « en développement », l. 264) liste
-  encore `src/core/providers/**` et `src/backend/modules/providers/**`, conciliés « pour cette seule tranche » (`ap-T0`) ;
-  la ligne AP (l. 90) donne ces zones à la session. Inscrire la conciliation pour la session AP (M garde `localEngine.ts`,
-  `localStt.ts`, `transcription.ts`, la mesure R-34 et la recette hors ligne). Annonce P-6 faite (AC-17) ; non bloquant.
-- **O-12 — demande à la coordination (contrats)** : `src/core/contracts/api/providers.ts` (« Seul le responsable du
-  module modifie ce fichier », responsable écrit « Chantier M », l. 1-3) n'est pas dans la zone AP (l. 90) ; T3, T6, T9,
-  T11, T12, T14 et T15 l'étendent par ajout ; T14, T15 et T18 créent `assistantProposals.ts`, `assistantSettings.ts` et
-  une ligne de `contracts/api/index.ts`. Proposition [P] : l'inscrire comme fichier partagé de la zone AP, une tranche à
-  la fois, journal des contrats par la coordination, comme `connectors.ts` pour CF (l. 87). **Bloque T3 et les tranches
-  suivantes qui touchent un contrat**, jusqu'à l'inscription.
-- **O-13 — demande à la coordination (`uc08-E2-b`)** : E2-b modifie `providers/service.ts` (`run()`) et `AssistantsTab.tsx`,
-  dans la zone AP, absents des fichiers partagés de la ligne AP ; inscrire qui la construit et l'ordre (une tranche à la
-  fois avec T0p, T3, T4, T5 ; E2-b d'abord si elles sont prêtes ensemble [P]).
-- **O-14 — à corriger au registre** : l. 552 écrit `tests/unit/access-precisions-m.test.ts` ; le fichier est
-  `tests/integration/access-precisions-m.test.ts` [V, `find tests -name 'access-precisions*'`].
-- **O-15 — demande à la coordination (fichiers d'autres zones)** : `tests/integration/connectors-portees.test.ts`,
-  `connectors-station.test.ts` (zone CF, « essais `connectors*` », l. 87 : T6, T15, T14) ;
-  `tests/qualite/parcours3-reunion-assistee.spec.ts` (zone Q : T4) ; `src/backend/modules/sync/recovery-fields.ts` et
-  `tests/integration/assert-writable-inventory.ts` (SD, conditionnels : T9, T14, T15, R-INV). Attribution C-3 par tranche,
-  ou ligne de fichiers partagés.
+- **O-11 — demande à la coordination, BLOQUANTE (P-4) : zone et fiche du chantier M** (AC-17). Le chantier M (« actif »,
+  registre l. 70) s'attribue toute la zone de la session (`docs/chantiers/M-fournisseurs.md:152-168` : contrat
+  `providers.ts`, `src/core/providers/**`, `src/backend/modules/providers/**`, `src/renderer/features/providers/**`, essais
+  `providers*`, `tests/helpers/simulated/**`) ; l'en-tête du contrat nomme M (`providers.ts:1-3`) ; la fonction
+  `UC31.moteur-local` liste ces zones, conciliées « pour cette seule tranche » (`ap-T0`, l. 264). Demande : transférer à la
+  session AP, par un moment B (P-7 si M est relancé), les fichiers de ces zones sauf le moteur local de transcription
+  (`localEngine.ts`, `localStt.ts`, `transcription.ts`, chemin `providers.transcribe`) et la trousse R-34, qui restent à
+  M ; retirer ces chemins des « Fichiers attribués » de la fiche M ou les y rendre conditionnels ; corriger l'en-tête du
+  contrat ; inscrire la conciliation de `UC31.moteur-local` pour la session. **Bloque** toute tranche de la session sauf
+  T17. Annonce P-6 faite (AC-17).
+- **O-12 — demande à la coordination, bloquante pour les tranches à contrat : contrats** : `src/core/contracts/api/
+  providers.ts` n'est pas dans la ligne AP (l. 90) ; T3, T6, T9, T11, T12, T14 et T15 l'étendent par ajout ; T14, T15 et
+  T18 créent `assistantProposals.ts`, `assistantSettings.ts` et une ligne de `contracts/api/index.ts`. Proposition [P] :
+  l'inscrire comme fichier partagé de la zone AP, une tranche à la fois, journal des contrats par la coordination, comme
+  `connectors.ts` pour CF (l. 87).
+- **O-13 — demande à la coordination, BLOQUANTE pour T0p, T3, T4, T5 : `uc08-E2-b`** (AC-18) : E2-b modifie
+  `providers/service.ts` (`run()`) et `AssistantsTab.tsx`, de la zone AP et de la zone UC08 (l. 89), qu'aucune ligne ne
+  range parmi les partagés. Inscrire qui construit E2-b, ces deux fichiers comme partagés entre AP et UC08, et l'ordre
+  (une tranche à la fois avec T0p, T3, T4, T5 ; E2-b d'abord si elles sont prêtes ensemble [P]).
+- **O-14 — à corriger au registre, non bloquante** : l. 552 écrit `tests/unit/access-precisions-m.test.ts` ; le fichier
+  est `tests/integration/access-precisions-m.test.ts` [V, `find tests -name 'access-precisions*'`].
+- **O-15 — demande à la coordination, bloquante pour les tranches qui touchent ces fichiers : autres zones** :
+  `tests/integration/connectors-portees.test.ts`, `connectors-station.test.ts` (zone CF, « essais `connectors*` », l. 87 :
+  T6, T15, T14) ; `tests/qualite/parcours3-reunion-assistee.spec.ts` (zone Q : T4) ;
+  `src/backend/modules/sync/recovery-fields.ts` et `tests/integration/assert-writable-inventory.ts` (SD, conditionnels :
+  T9, T14, T15, R-INV). Attribution C-3 par tranche, ou ligne de fichiers partagés.
+- **O-16 (nouveau) — demande à la coordination, BLOQUANTE (P-1) : fonctions `UC41.*`** (AC-20) : les six fonctions
+  `UC41.*` sont à COORD (registre l. 203-208) alors que la session AP les construit. Demande, au choix de la coordination :
+  (a) déplacer les six lignes à AP, branche `claude/chantier-ap-assistants` [P, recommandé : la session construit et
+  livre] ; ou (b) écrire au registre que COORD en reste responsable et que AP construit pour elle, tranche par tranche.
+  Dans les deux cas, rattacher le libellé du groupe de droits (T17) à une ligne (proposition : `UC41.accord-par-assistant`).
+  **Bloque** toute tranche de la session, T17 comprise.
 
 ---
 
@@ -1616,9 +1817,9 @@ limite et visible dans les sauvegardes (décision C, limite écrite) ; plafond d
 | Tranche | Points | Remarque |
 |---|---|---|
 | T0 | 2 | extraction de `fail`, lignes de catalogue de ses trois méthodes ; construite par la coordination |
-| T0p | 1 | passerelle de connexion ; nouvelle en v9 [H] |
-| T1 | 5 | |
-| T2 | 2 | |
+| T0p | 2 | passerelle de connexion ; v9 : 1 ; +1 pour la lecture différée de la clé, les essais d'ordre des erreurs, d'empreinte et de non-régression Q-RO-IA [H] |
+| T1 | 5 | dont la portée d'`askRuns` |
+| T2 | 2 | dont l'essai Q-AP-ADM |
 | T3 | 2 | |
 | T4 | 2 | |
 | T5 | 2 | |
@@ -1631,15 +1832,15 @@ limite et visible dans les sauvegardes (décision C, limite écrite) ; plafond d
 | T11 | 3 | |
 | T12 | 2 | |
 | T13 | — | supprimée |
-| T14 | 8 | v7 : 7 ; +1 pour R-TIT, états admis et contrôle des propositions locales [H] ; l'essai `in-point-state` ne change pas l'estimation [H] |
+| T14 | 8 | v7 : 7 ; +1 pour R-TIT, états admis et contrôle des propositions locales [H] ; les essais ajoutés en v9 et v10 ne changent pas l'estimation [H] |
 | T15 | 3 | |
 | T16 | 1 | |
 | T17 | 1 | |
 | T18 | 2 | |
 
 **Totaux** (calculés ligne à ligne) : serveur sans préalable d'écran (T0, T0p, T3, T1, T2, T8) :
-2 + 1 + 2 + 5 + 2 + 1 = **13** ; avec T17 : 14 ; part de la session (sans T0) : 11, avec T17 : 12. Périmètre décidé :
-2 + 1 + 5 + 2 + 2 + 2 + 2 + 3 + 1 + 1 + 2 + 3 + 2 + 8 + 3 + 1 + 1 + 2 = **43** (v8 : 42 ; +1 pour T0p). Reporté : T10,
+2 + 2 + 2 + 5 + 2 + 1 = **14** ; avec T17 : 15 ; part de la session (sans T0) : 12, avec T17 : 13. Périmètre décidé :
+2 + 2 + 5 + 2 + 2 + 2 + 2 + 3 + 1 + 1 + 2 + 3 + 2 + 8 + 3 + 1 + 1 + 2 = **44** (v9 : 43 ; +1 pour T0p). Reporté : T10,
 2 points, plus 1 sur T14. Hors estimation : recette Windows 11 ; essai sur un vrai compte ; tranches de `sync-documents`.
 
 ---
@@ -1671,7 +1872,9 @@ Verdict « approuvée » avec 5 remarques mineures, reprises depuis la v4.
 v5 → v6 : T3 serveur avant T1 et T2 ; T4 écran de l'accord ; T6 après D-AP-1 ; T6b conditionnelle ; T14 après D-AP-2 ;
 T18 à trois sources. v7 → v8 : **T6b supprimée** ; T6 et T14 sans dépendance à T1d ; T14 à 8 points. v8 → v9 : **T0p
 ajoutée** (passerelle de connexion, 1 point) ; T0 construite par la coordination ; ordre de la session T6 → T5 et
-T15 → T14 → T18 ; essais nouveaux nommés `providers-*`.
+T15 → T14 → T18 ; essais nouveaux nommés `providers-*`. v9 → v10 : T0p à 2 points (lecture différée de la clé, essais
+d'ordre des erreurs, d'empreinte et de non-régression Q-RO-IA) ; essai de T17 dans `access.test.ts` ; demandes
+bloquantes O-11, O-13, O-15, O-16.
 
 ### 9.4 Relecture de la v5 (non approuvée : 2 majeurs, 8 mineurs), traitée en v6
 
@@ -1809,9 +2012,326 @@ Les autres visent des tranches non prêtes : RunLedger trop étroit pour T1 et T
 
 Fichier relu : /tmp/claude-0/-home-user-project-os-desktop/d0258111-12d8-5652-bc3a-b4e34ea7c1d9/scratchpad/patches20/fiches/assistants-projet-admin.md
 
+### 9.10 Ce qui avait changé de la v8 à la v9 (ancien §0 de la v9), reproduit
+
+1. **Défauts mineurs de la relecture de la v8 traités** (texte au §9.9 ; réponses au §10) :
+   - (a) **moment A d'`ap-T0`** : fait par la coordination (registre l. 539-553) ; CH-81 est « intégré (consigné
+     `f77c9ecb`) — statut corrigé le 2026-10-19 (moment A) » (l. 654) ; la zone de `UC31.moteur-local` est conciliée
+     **pour `ap-T0` seule** (l. 264). La v9 écrit cet état (§1.5), sans refaire le moment A, annonce (P-6) ce que la
+     session touchera dans `providers/**` et demande à la coordination d'étendre la conciliation à la session (O-11) ;
+   - (b) **recouvrements** repris du registre : `cf-CF0` intégrée ; condition « après `uc08-E2` » retirée (l. 506) ;
+     `sd-T1c`, `uc08-ACC-1b`, `uc08-E2-b` attendent `ap-T0` (l. 544-545, 555-556). Critère « prête » élargi aux tranches
+     des autres fiches (§4.1). Convention de `migrations-frozen.test.ts` accordée : **entrée de l'intégrateur** (§2.7) ;
+   - (c) **lignes de catalogue de T0** : la coordination a ajouté à T0 la table attendue d'`access-precisions-m.test.ts`
+     (registre l. 552 ; le fichier est au dépôt sous `tests/integration/`, O-14) ; contenu attendu de
+     `providers-ask-contract` écrit (T0) ;
+   - (d) **`RunLedger` trop étroit** : nouvelle tranche **T0p — passerelle de connexion**, première tranche de la session
+     sur `providers/service.ts` après T0 : connexion, adresse, clé liée à l'adresse, délai, épuration et relecture après
+     l'envoi exposés au moteur des questions par `AssistantGateway`, sans dupliquer la gestion des clés (§2.2.1). T1 et T2
+     ne touchent plus `service.ts` ; T3 vient après T0p sur ce fichier. T1 et T2 sont prêtes [P] dès leurs tranches
+     précédentes intégrées (§4.3) ;
+   - (e) **§2.6 point 5** : les opérations `local` / `in-point-state` ont un effet au point (écritures d'un poste non
+     inscrit, déjà dans l'état initial du point) ; elles sont admises ; la non-duplication vient du saut des propositions
+     présentes. Essai ajouté à T14 ; limite au §2.11 ;
+   - (f) **précédent de R-TIT** : `sendingHolder()` et `node().tokenAccountId` au lieu de `requireTokenHolder` (§1.2,
+     §2.1 point 11) ; essai de T14 et T15 qui échoue si la règle lit `sync_state.token_account` ;
+   - (g) **§1.5** : `mc30-essai` et `mc-essai-90` n'existent pas dans le dépôt partagé ; constat corrigé ; P-8 refaite sur
+     toutes les branches d'`origin`.
+2. **Décisions reportées** : Q-RO-IA (a) (`DECISIONS.md:175`), mot pour mot au §1.1 et au §5 ; règle au §2.2.1 point 1 bis
+   (ce qui est gardé existe déjà : `recordings.extractActions` ; qui fait quoi avec `uc08-visibilite`, RO-1 et RO-2) ;
+   essais dans T1, T3, T5, T9 et T14. Q-RO (b) (l. 157) et UC08-PERIMETRE (l. 185) reportés pour leur effet ; Q-RO-SH,
+   Q-DES-W et Q-DES-DOC ne touchent pas les assistants (§1.1).
+3. **D7** : T17 retient « Utilisation de l'IA » [C] (D7 dit « par exemple ») ; le libellé est encore « Fournisseurs et
+   assistants » (`catalog.ts:64`) ; `cf-CF0` ne l'a pas changé (commit `5b6cd1a6` : « groupe non renommé : D7 à sa
+   tranche »).
+4. **Ordre de construction de la session AP après T0** (§4.3) : T17, T0p, T3, T1, T2, T4, T6, T5, T7, T8, T9, T11, T12,
+   T15, T14, T18. Écarts à l'ordre proposé par la consigne : T0p ajoutée ; T6 avant T5 et T15 avant T14 (dépendances).
+5. **Zone de la session** : fichiers des tranches confrontés à la ligne AP du registre (l. 90) ; essais nouveaux nommés
+   `providers-*` [C] ; fichiers hors zone (contrats de `providers`, essais `connectors-*`, `tests/qualite/**`, inventaires
+   de `sync-documents`) listés au §4.3 avec leur demande à la coordination (O-11 à O-15, §6).
+6. **Livraisons** : la session AP ne modifie ni `docs/CONTRACTS.md`, ni `docs/STATUS.md`, ni le registre. Chaque tranche
+   propose ses lignes dans la section « Livraisons à intégrer » (§11), écrites par la coordination.
+7. **Questions au propriétaire** : aucune (§4.4). Une interprétation est signalée sans question bloquante (I-AP-1 :
+   assistant Administration et compte partiel).
+8. **Citations corrigées** : `sync/service.ts:1974` → 1972 (opérations `old-node`) ; `providers/service.ts:621-626` →
+   622-627 ; `ProvidersPage.tsx:74-82` → 74-83 ; `providers.spec.ts:91-93` → 98-100 ; `parcours3-reunion-assistee.spec.ts`
+   est sous `tests/qualite/` ; `access-precisions-m.test.ts` sous `tests/integration/`.
+9. **Historique** : l'ancien §0 (v7 → v8) passe au §9.7, les réponses à la relecture de la v7 (ancien §10) au §9.8, le
+   texte de la relecture de la v8 (ancienne annexe) au §9.9.
+
+### 9.11 Texte de la relecture de la v9 (r1, 2026-10-20), reproduit
+
+Fiche relue : `docs/conception/propositions-2026-10-17/assistants-projet-admin.md`, contenu identique dans l'arbre de travail et au commit
+`2ed0bf2c` (branche `claude/chantier-ap-assistants`). Code relu à `84004abf` : `2ed0bf2c` ne change que la fiche. Écart avec la v8 :
+`git diff 84004abf HEAD -- <fiche>`. Je n'ai modifié aucun fichier du dépôt. Seule commande d'écriture : `git fetch --all --prune`
+(références distantes seulement).
+
+##### Verdict : non approuvée
+
+Il y a 1 défaut majeur et 10 mineurs. Aucun défaut bloquant.
+
+Les numéros de ligne de la fiche renvoient à `assistants-projet-admin.md` au commit `2ed0bf2c`.
+
 ---
 
-## 10. Réponses à la relecture de la v8
+##### Défauts
+
+###### 1. Majeur : I-AP-1 lit Q-RO-IA de façon contestable et la range en [H], au lieu d'en faire une question au propriétaire
+
+- **Sections** : §2.2.1 point 1 bis (l. 475-478), §4.4 (l. 1469-1484), T2 (l. 1014), §4.3 ligne T2 (l. 1440), §2.11 (l. 835-836),
+  en-tête (l. 5 : « Questions au propriétaire : 0 »).
+- **Preuves** :
+  - La décision ne pose aucune réserve sur la cible. `docs/DECISIONS.md:175` : « […] il ne peut pas les accepter (Q-RO) ; **toute autre
+    demande à l'assistant lui est refusée.** » L'option posée au propriétaire dit la même chose
+    (`DECISIONS_A_PRENDRE.md:891`). La fiche, elle, garde l'assistant Administration au rédacteur partiel, selon ses rôles. Elle
+    choisit donc la lecture la plus permissive d'une phrase qui interdit.
+  - L'appui invoqué, RO-2 et sa « cible d'espace : hors prédicat » (`uc08-visibilite.md:1162-1164`), ne lit pas Q-RO-IA. C'est le
+    prédicat de la lecture seule de D-UC08-2, posé sur le projet de la cible. Quand `uc08-visibilite` traduit vraiment Q-RO-IA
+    (I-j, l. 294-296), elle range `providers.ask` parmi les demandes refusées, en le qualifiant d'« écriture sur le projet ». Elle
+    n'a pas examiné l'assistant Administration. Aucune fiche ni aucune décision ne tranche donc ce cas.
+  - La fiche contredit sa propre règle. Au §2.1 point 8 (l. 364-365) : « Décision non prise = rien de construit qui la préjuge [C].
+    Les choix de coordination prennent l'état le plus restrictif. » I-AP-1 retient l'état le moins restrictif, et T2 serait construite
+    dessus (« rien (I-AP-1 signalée, non bloquante) », l. 1440).
+  - Depuis le 2026-10-20, c'est la session AP qui pose ses questions au propriétaire et inscrit les réponses dans sa section
+    (`DECISIONS.md:187-190` ; `docs/chantiers/README.md` l. 6-7 sur `origin/claude/cool-curie-c6snmd`). La section « Assistants
+    (session AP) » est vide. « Signalée » ne renvoie donc à aucun canal réel.
+  - Aucun essai ne fige la conduite choisie. T2 n'essaie aucun compte partiel (l. 1019-1021), T7 non plus. Le §2.11 (l. 835-836)
+    ne dit pas qu'un compte partiel garde l'assistant Administration, alors que c'est le texte destiné au guide.
+  - Précédent : la relecture de la v5 a classé en majeur un comportement fixé sans décision (versement au dossier, §9.4).
+- **Correction attendue** :
+  - Poser la question (par exemple Q-AP-1) au propriétaire, avec ses options :
+    - (a) lecture de la fiche : refus projet par projet, Administration selon les rôles ;
+    - (b) assistant Administration refusé à un compte de portée `partial` sur au moins un projet de l'espace ;
+    - (c) autre bornage.
+  - Accompagner la question d'une recommandation et d'un exemple.
+  - D'ici la réponse, appliquer le §2.1 point 8 : T2 construit l'état restrictif, ou bien T2, T7, T11 et T12 passent « prêtes [P] après
+    Q-AP-1 ».
+  - Dans T2, ajouter un essai à deux faces qui fige la conduite retenue. Pour un compte partiel : refus avec message exact et aucune
+    requête, ou bien demande admise sans aucune donnée de projet.
+  - Mettre à jour le §2.11, l'en-tête (« Questions au propriétaire : 1 ») et le §5 (« Hors décision »).
+
+###### 2. Mineur : chevauchement avec le chantier M plus large que ne le dit O-11, classé « non bloquant », et invisible au contrôle automatique
+
+- **Sections** : AC-17 (l. 325-331), O-11 (l. 1589-1592), O-13 (l. 1599-1601), §4.3 ligne T0p (l. 1437), T0p « Dépend de »
+  (l. 925-928).
+- **Preuves** :
+  - Le chantier M est « actif » (registre l. 70). Sa fiche attribue en « Fichiers attribués (seuls modifiables) » toute la zone AP
+    (`docs/chantiers/M-fournisseurs.md:152-161`) :
+    - `src/core/contracts/api/providers.ts` ;
+    - `src/core/providers/**`, `src/backend/modules/providers/**`, `src/renderer/features/providers/**` ;
+    - les essais `providers*` ;
+    - `tests/helpers/simulated/**`.
+  - O-11 ne vise que la fonction `UC31.moteur-local` (registre l. 264), conciliée « pour cette seule tranche » (`ap-T0`).
+  - P-4 de `PROCEDURE.md` : « Un chevauchement à résoudre empêche d'attribuer ou d'intégrer la partie concernée. » O-11 ne peut donc
+    pas être « non bloquant » ni seulement « recommandé ».
+  - `node scripts/controle/check-overlaps.mjs --statique` signale « AP : aucune section « Fichiers attribués » ». Le contrôle ne voit
+    donc pas la zone AP, et son verdict « aucun chevauchement trouvé » ne couvre pas ce cas.
+  - `service.ts` et `AssistantsTab.tsx` relèvent aussi de la zone UC08 (« fichiers des tranches de la fiche », registre l. 89,
+    tranche E2-b). Ni la ligne UC08 ni la ligne AP ne les classent comme partagés. `uc08-visibilite.md:1403` renvoie l'ordre de
+    `service.ts` « au moment A » et ignore T0p.
+  - La fiche dit pourtant elle-même « ordre fixé par la coordination (O-13) » (l. 927), puis « rien » dans la colonne « Ce qui la
+    bloque encore » (l. 1437).
+- **Correction attendue** :
+  - Étendre O-11 à la fiche M : fichiers attribués et en-tête du contrat.
+  - Faire de O-11 et O-13 des actes de coordination nommés qui bloquent T0p, et les tranches suivantes sur ces fichiers, selon le
+    critère « prête [P] après X » du §4.1.
+  - Ajouter à la fiche une section « Fichiers attribués » en puces, pour que `check-overlaps --chantier AP` voie la zone.
+
+###### 3. Mineur : T0p, comportement « inchangé » de `prepare` non tenable tel qu'écrit, et essais qui ne peuvent pas échouer
+
+- **Sections** : §2.2.1 (l. 519-534), T0p (l. 929-948), T3 (l. 969-973), T1 (l. 992-995), §3.2 (l. 1357-1360).
+- **Preuves** :
+  - (a) Ordre des contrôles. `openAssistant` lit la clé à l'ouverture (l. 522-524). `prepare`, lui, contrôle la connexion
+    (`service.ts:658-662`), puis le projet, `assertWritable`, le type et la source (l. 663-673), et seulement ensuite la clé
+    (l. 674-677). Un seul `openAssistant` en tête de `prepare` déplace les erreurs de clé avant celles du projet. Exemple : projet
+    clos et clé absente donnent aujourd'hui l'erreur de `assertWritable` (l. 664), demain « Aucune clé enregistrée » (l. 677).
+    L'inverse déplacerait les erreurs de connexion. La phrase « sans changer son comportement » (l. 531) n'est pas tenable sans une
+    lecture différée de la clé.
+  - (b) L'essai « empreinte d'aperçu identique avant et après » (l. 936-937) ne peut pas échouer. L'empreinte inclut `r.id` et le
+    projet (`service.ts:689`), qui sont des identifiants aléatoires (`newId()`, l. 358). Aucune valeur de référence n'est donc
+    possible, et l'essai compare le nouveau code à lui-même.
+  - (c) Non-régression Q-RO-IA mal placée.
+    - T0p réécrit `prepare` et `run()`, que `recordings.extractActions` emprunte (`recordings/service.ts:1332, 1354`). Or l'essai du
+      rédacteur partiel n'est que dans T3, ce qui contredit la règle d'intégration (l. 849).
+    - L'essai équivalent de T1 (l. 993-995) ne peut pas échouer par les changements de T1, qui ne touche ni `service.ts` ni
+      `recordings`.
+- **Correction attendue** :
+  - Lire la clé au premier `build` ou `send` (ou ouvrir en deux temps), avec un essai : projet clos plus clé absente, ou liée à une
+    autre adresse, donnent la même erreur qu'à la tête.
+  - Empreinte : fixture à identifiants imposés et valeur relevée à la tête, ou bien recalcul par la formule écrite.
+  - Porter l'essai de non-régression Q-RO-IA dans T0p ; T3 le rejoue.
+
+###### 4. Mineur : confinement de la clé, essai lexical trop étroit, et branchement de la passerelle non attribué
+
+- **Sections** : T0p, essai `providers-secret-confinement` (l. 945-948) ; §2.2.1 (l. 531-533) ; §3.1 ligne `providers/index.ts`
+  (l. 1323).
+- **Preuves** :
+  - L'essai dispense `index.ts` en entier. Or `index.ts` tient `ctx.secrets` (`providers/index.ts:35`) et peut le remettre au
+    moteur des questions sans qu'aucun des quatre noms surveillés n'apparaisse dans `ask-service.ts`.
+  - `src/core/providers/**` n'est pas parcouru, alors que `readBoundSecret` y est exporté (`secret-binding.ts`) et que s'y trouvent
+    `ask.ts`, `consent.ts` et `answer.ts`.
+  - Ni T0p ni T1 ne listent `providers/index.ts`, qui doit remettre `AssistantGateway` au moteur. Ce branchement dépend de la forme
+    réelle d'`ap-T0`, et la fiche ne le dit pas.
+- **Correction attendue** :
+  - Vérifier aussi que `ctx.secrets` n'apparaît qu'à la construction de `ProviderService` ; interdire les imports de `app/secrets` et
+    de `secret-binding` hors de `service.ts` ; parcourir `src/core/providers/**`.
+  - Nommer la tranche qui branche la passerelle, et son fichier.
+
+###### 5. Mineur : le défaut (c) de la v8 n'est réglé que pour T0
+
+- **Sections** : §2.7 ligne « Précisions d'accès » (l. 759) ; T8 (l. 1105-1107) ; essais de T9 (l. 1126-1132), T14 et T15 ;
+  §3.1 (l. 1343).
+- **Preuves** :
+  - `access-precisions-m.test.ts` est fermé à la session. Pourtant T6, T9, T14 et T15 ajoutent des lignes de catalogue.
+  - Aucun essai ne fige leur nature ni leur portée. Une ligne `askPropose` de nature `read`, ou de portée espace, passerait les essais
+    de T9 (le refus « par proposition » porte sur l'écriture de service, pas sur la méthode). Même constat pour
+    `assistantProposals.publish` et `dataSettings`.
+- **Correction attendue** : dans l'essai `providers-*` de chaque tranche, vérifier `status`, `nature` et `target.kind`
+  (comme `access-precisions-m.test.ts:74-75`), avec le refus d'un préréglage qui n'a pas le droit.
+
+###### 6. Mineur : `askRuns` sans `projectId`, contenu de la liste non écrit (risque de fuite entre comptes)
+
+- **Sections** : §2.2.1, « Avertissements de la trace » (l. 501-503) ; AC-9 (l. 292-297) ; essai T1 (l. 1006-1008).
+- **Preuves** :
+  - Précédent : sans `projectId`, `providers.runs` rend les traces de tous les projets (`service.ts:1070-1080`), et `filterResult`
+    n'en retire que les propositions (`access/service.ts:1039-1047, 1321-1330`).
+  - La fiche ne dit pas si une ligne d'`askRuns` porte `projectId` ou `by_name`, ni si les traces des projets que l'appelant ne lit
+    pas sont exclues. Sur un poste partagé, Basile pourrait lister l'activité d'Alix sur un projet que seule Alix lit.
+- **Correction attendue** : écrire la règle. Sans `projectId` : traces de l'assistant Administration et des projets lus en entier
+  seulement, et jamais l'identifiant d'un projet non lu. Ajouter l'essai dans T1.
+
+###### 7. Mineur : R-INV, T14 ne classe pas ses deux méthodes non captées
+
+- **Sections** : §2.1 point 10 (l. 378-380), T14 « Fichiers » (l. 1186-1188).
+- **Preuves** :
+  - À partir de T15, `providers` déclare une table répliquée : chaque méthode non captée doit alors être classée,
+    « une entrée par méthode » (`sync-documents.md:1603-1606`).
+  - T14 vient après T15 et ajoute `providers.askDrafts` et `providers.discardAskDraft`, mais ne classe que
+    `assistantProposals.publish`. Si T1c est déjà intégrée, l'inventaire devient rouge.
+- **Correction attendue** : ajouter dans T14 les entrées `'no-replicated-effect'` des deux méthodes, ou bien écrire que T1c les classe.
+
+###### 8. Mineur : `drafts_diverged` affirme des faits que le poste ne sait pas
+
+- **Section** : §2.6 point 5 (l. 705-709).
+- **Preuves** :
+  - Scénario : la publication est `pending` quand le projet quitte le poste, puis passe `local` / `out-of-scope`
+    (`realign.ts:856-862`). Elle avait en fait été appliquée au point sans accusé, et un autre poste a accepté une des
+    propositions. Au retour du projet, la proposition est présente et acceptée dans la copie servie.
+  - Le poste refuse alors avec « déjà été traitée sur ce poste alors que sa publication n'a pas été acceptée par le point », deux
+    affirmations fausses. Le conseil « relancez la demande » recrée des propositions sous de nouveaux identifiants, donc des doublons.
+- **Correction attendue** : message neutre, conseil de vérifier l'onglet Propositions avant de relancer, et cas ajouté aux essais de
+  T14.
+
+###### 9. Mineur : provenance non vérifiable au point, limite non écrite
+
+- **Sections** : §2.6 points 6 et 7 ; §2.11.
+- **Preuves** :
+  - Au rejeu, `assistantProposals.publish` ne lit aucun brouillon (l. 710). Le point crée donc des propositions marquées
+    `sourceKind: 'ai'`, avec la mention fixe, à partir des seuls paramètres. Un poste modifié peut ainsi publier des propositions
+    « de l'assistant » qui n'en viennent pas.
+  - O-1 ne vise que `proposals.create`.
+- **Correction attendue** : écrire la limite au §2.11 et l'adosser à O-1 (D-08 reste tenue : l'acceptation reste humaine).
+
+###### 10. Mineur : citations et inexactitudes
+
+- §2.7 (l. 756) cite la convention de `connecteurs-familles` au « §3.4 ». La phrase citée est à la l. 3136, qui appartient au §3.5
+  (le §3.4 commence l. 3029, le §3.5 l. 3102). Le renvoi « registre l. 488-489 » vise en fait la l. 492 (« entrée de l'intégrateur,
+  une tranche à la fois »).
+- « 15 fichiers qui appellent `providers.enable` » (l. 45, 608, 967-968) : il y en a 16 à la tête, dont
+  `tests/e2e/recordings-micro.spec.ts`. Le « restent verts sans modification » de T3 doit le couvrir.
+- `recordings.test.ts` est ambigu : il existe sous `tests/unit` et sous `tests/integration`. La l. 938 citée est dans
+  `tests/integration`.
+- La liste de rejeu de T0p omet `tests/integration/providers-access.test.ts` et `tests/unit/providers-textes.test.ts`.
+- La justification « UC08-PERIMETRE : « sécurité d'abord » » (l. 926-927) étend la décision. Elle ordonne le périmètre de
+  `uc08-visibilite`, pas un ordre entre fiches. À marquer [P].
+- `MIGRATIONS_FINGERPRINTS_OUT` donne trois empreintes : SQL, lectures et texte (`migrations-frozen.test.ts:297-301`, tables
+  `INTEGRATED_READS` l. 244 et `INTEGRATED_SOURCES` l. 264). Le §2.7 et le §11 parlent d'« l'empreinte » au singulier.
+- §11 (l. 1852) : « Commit : à venir » est devenu `2ed0bf2c`.
+
+###### 11. Mineur : P-1, fonctions UC41.* toujours à COORD
+
+- **Section** : §11, « Mises à jour du registre proposées » (l. 1855).
+- **Preuves** : les six fonctions UC41.* sont « COORD | `claude/cool-curie-c6snmd` | prévu » (registre l. 203-208), alors que la
+  session AP les construit sur sa branche dès T0p. P-1 : « Une fonction qui change de mains change de ligne. »
+- **Correction attendue** : demander leur transfert à AP, ou écrire que COORD en reste responsable et que AP construit pour elle.
+
+---
+
+##### Synthèse
+
+**Vérifié** (lecture à `84004abf` ; fiche au commit `2ed0bf2c`) :
+- **Décisions** : D1 à D9, Q-RO, Q-PART, D-AP-1/D-AP-2, Q-CF-C, Q-RO-IA, UC08-PERIMETRE, D-SD-4, D-SD-9, D-UC08-2 et D-UC08-5 sont
+  cités mot pour mot. Comparaison faite par script contre `DECISIONS.md` ; numéros de ligne exacts.
+- **Citations de code** : une cinquantaine de numéros relus, tous exacts, notamment :
+  - `providers/service.ts:213-227, 479-489, 613-633, 654-702, 778-792, 806-810, 820-821, 1021, 1070-1081` ;
+  - `sync/service.ts:515-527, 837-853, 1009-1041, 1698-1704, 1956-1975, 2400, 2559-2562, 2666-2667` ;
+  - `realign.ts:849-866, 960` ; `journal.ts:59, 76, 80` ; `contracts/api/sync.ts:97-104, 138` ;
+  - `catalog.ts:64, 93, 419-430, 457, 458, 487, 492, 513` ; `decision.ts:52-63, 224-235` ; `reach.ts:61-65` ; `targets.ts:141-142` ;
+  - `access-precisions-m.test.ts:21-85` ; `access.test.ts:108` ; `recordings/shares.ts:20-21, 817, 884, 902, 1210-1220` ;
+    `authority.ts:1289` ;
+  - registre l. 90, 203-208, 264, 505-506, 539-556, 654, 656.
+- **P-8** refait après `git fetch --all --prune` : 16 branches d'`origin` non ancêtres de la tête, dont la nouvelle
+  `claude/chantier-cf-connecteurs` à `5500afbd`. Aucune ne touche `providers`, `access/catalog`, `migrations-frozen`, `access.test`,
+  `access-precisions`, `AssistantsTab`, `ProvidersPage` ni `partial-write`.
+
+**Bon dans la v9** :
+- les sept défauts de la v8 sont traités ;
+- R-TIT s'appuie désormais sur le bon modèle (`sendingHolder` / `node()`), avec un essai qui échoue si la règle lit `token_account` ;
+- le cas `in-point-state` est corrigé et essayé ;
+- le critère « prête » est élargi aux autres fiches ;
+- la zone de la session et les fichiers hors zone sont recensés (O-11 à O-15) ;
+- la section « Livraisons à intégrer » est présente ;
+- l'ordre après T0 est cohérent entre §3.1, §4.3 et les tranches, sans dépendance circulaire ;
+- la clé ne sort jamais de `service.ts` dans la conception de T0p.
+
+**Ce qui empêche l'approbation** : le seul défaut majeur, I-AP-1. La fiche fixe elle-même, contre la lettre de Q-RO-IA et contre son
+propre §2.1 point 8, qu'un rédacteur partiel garde l'assistant Administration. C'est une interprétation contestable d'une décision du
+propriétaire : elle doit devenir une question au propriétaire, posée par la session AP, et l'état restrictif doit s'appliquer en
+attendant.
+
+**À corriger aussi** :
+- le chevauchement avec le chantier M est plus large que O-11 ;
+- la fiche n'a pas de section « Fichiers attribués », ce qui aveugle le contrôle automatique ;
+- T0p est dite bloquée par « rien », alors qu'il lui faut O-11 et O-13 ;
+- T0p a deux essais à revoir (empreinte, non-régression Q-RO-IA) et un ordre de contrôles à préserver.
+
+**Ne bloquent pas** : T17 (prête dès `ap-T0` intégrée) et la conception de T0p sur le fond. **Non vérifié** : le contenu réel
+d'`ap-T0`, qui n'est sur aucune branche poussée ; je n'ai lancé ni sonde ni essai.
+
+---
+
+## 10. Réponses aux relectures
+
+### 10.1 Relecture hostile de la v9 (r1, 2026-10-20) : réponses de la v10
+
+Relecture de la v9 (commit `2ed0bf2c`) : non approuvée, 1 défaut majeur et 10 mineurs (texte au §9.11). Chaque défaut a été
+relu au code et aux documents de la tête `e9aec0ef` (fichier et ligne) avant traitement ; le code n'a pas changé depuis
+`84004abf`.
+
+| # | Gravité | Défaut | Verdict | Vérification et traitement |
+|---|---|---|---|---|
+| 1 | majeur | I-AP-1 : l'assistant Administration gardé au compte partiel par une interprétation [H] de Q-RO-IA, sans question au propriétaire | **confirmé ; question posée et tranchée** | La session a posé Q-AP-ADM le 2026-10-20 ; réponse inscrite à `docs/DECISIONS.md:216` : « Autoriser » (option : « Le refus ne vise que les demandes sur le projet. Camille garde l'assistant Administration si ses rôles le lui permettent, puisqu'il ne lit aucune donnée du projet Voirie. »). I-AP-1 supprimée. Citée mot pour mot au §1.1, §2.2.1 point 1 bis, §4.2, §4.4, §5. Essai à deux faces dans T2 (compte `partial` admis, recherche brute : aucune donnée de Voirie envoyée ni rendue ; assistant Projet refusé avec le message exact ; rôle sans le droit refusé ; rejeu par le dispatcher par la seconde intégrée de T2 et de RO-2). §2.11, en-tête (« 1 posée, répondue ; 0 ouverte »), §5 « Hors décision » mis à jour |
+| 2 | mineur | Chevauchement avec M plus large qu'O-11 ; « non bloquant » contraire à P-4 ; zone AP invisible à `check-overlaps` ; T0p bloquée par « rien » | **confirmé ; corrigé** | [V] registre l. 70 (M actif) ; `M-fournisseurs.md:152-168` (contrat, trois zones `providers`, essais `providers*`, `tests/helpers/simulated/**`) ; `providers.ts:1-3` ; registre l. 89 (zone UC08), l. 264 ; `uc08-visibilite.md:1403-1404`. O-11 étendue à la fiche M et à l'en-tête du contrat ; O-11, O-13 et O-16 **bloquantes** ; règle des demandes bloquantes (§3) ; T0p « prête [P] après T0, O-11, O-13 et O-16 » (§4.3). Section « Fichiers attribués » ajoutée (puces conditionnelles, `overlaps-lib.mjs:290-310`) ; `check-overlaps --statique` voit désormais la zone et rend « chevauchement à résoudre » (7 régressions de CH-57 et CH-58 entre AP et M) tant que la fiche M n'est pas mise à jour (O-11) : intégration de la v10 avec l'acte O-11 recommandée (AC-21, §11) |
+| 3 | mineur | T0p : ordre des contrôles de `prepare` changé ; essai d'empreinte qui ne peut pas échouer ; non-régression Q-RO-IA mal placée | **confirmé ; corrigé** | [V] `service.ts:658-662` (connexion), `:663-673` (projet, `assertWritable` l. 664, type, source), `:674-677` (clé) ; `:689` (empreinte avec `r.id` et projet) ; `newId()` l. 358 ; `recordings/service.ts:1332, 1354`. (a) Clé lue au premier `build`, `prepare` réécrit en deux temps ; essai « ordre des erreurs » (projet clos et clé absente ou liée à une autre adresse → erreur d'`assertWritable` de la tête). (b) Aperçu normalisé sans identifiants aléatoires, comparé à une référence relevée avant T0p ; empreinte recalculée par la formule de la l. 689 (`checksumOf`, `util/hash.ts:9`). (c) Essai de non-régression Q-RO-IA dans T0p (`providers-extraction-partielle`), rejoué par T3 ; retiré de T1 |
+| 4 | mineur | Confinement de la clé trop étroit ; branchement de la passerelle non attribué | **confirmé ; corrigé** | [V] `providers/index.ts:9` (import de type `SecretStore`), `:16-17, 35` (`ctx.secrets` remis au service) ; `core/providers/index.ts:8` (`export * from './secret-binding'`), `secret-binding.ts:29`. Règle « Interdit » du §2.2.1 élargie : noms, imports d'`app/secrets` et de `secret-binding`, `src/core/providers/**` parcouru, `ctx.secrets` seulement à la construction du service ; textes témoins négatifs. Branchement : T0p, par le chemin qu'`ap-T0` donne à `RunLedger` (`index.ts` ou constructeur d'`ask-service.ts`, ajoutés à T0p ; §3.1) |
+| 5 | mineur | Lignes de catalogue de T6, T9, T14, T15 non essayées | **confirmé ; corrigé** | [V] `access-precisions-m.test.ts:74-75` (contrôle `status`, nature, sorte de cible) ; `presets.ts:21-24` (Responsable de projet sans administration). Règle du catalogue complétée (§3) ; essais : T6 (`answers`, `deleteAnswer` `always`), T9 (`askPropose` `precise`, `write`, `project`, refusée à l'Observateur), T14 (`publish` `precise`, `write`, `project`, refusée à l'Observateur ; `askDrafts`, `discardAskDraft` `always`), T15 (`setDataClasses` `admin`, `workspace`, refusée au Responsable de projet ; `dataSettings` `read`) |
+| 6 | mineur | `askRuns` sans `projectId` : portée non écrite | **confirmé ; corrigé** | [V] `service.ts:1070-1081` (`runs()` sans filtre de projet) ; `access/service.ts:1039-1047, 1321-1330` (filtre des seules propositions). Règle écrite au §2.2.1 (Administration et projets lus en entier seulement, jamais l'identifiant ni le nom d'un projet non lu ou parti) ; essai dans T1 (Alpha, Bêta, retrait d'Alpha) |
+| 7 | mineur | R-INV : T14 ne classe pas `askDrafts` et `discardAskDraft` | **confirmé ; corrigé** | [V] `sync-documents.md:1601-1607` (« une entrée par méthode », `'no-replicated-effect'`). §2.1 point 10, fichiers et essais de T14, O-4 (g) |
+| 8 | mineur | `drafts_diverged` affirme des faits que le poste ne sait pas | **confirmé ; corrigé** | [V] `realign.ts:856-862` (`pending` → `local` / `out-of-scope`). Message neutre au §2.6 point 5 (« existe déjà et n'est plus en attente », conseil de vérifier l'onglet Propositions avant de relancer) ; essai « copie servie au retour du projet » dans T14 |
+| 9 | mineur | Provenance non vérifiable au point, limite non écrite | **confirmé ; corrigé** | [V] §2.6 point 6 (au rejeu, aucun brouillon lu) ; `recordings/shares.ts:909-916` (même mécanisme pour EC-54). Limite au §2.11 ; O-1 étendu ; D-08 rappelée |
+| 10 | mineur | Citations et inexactitudes | **confirmé ; corrigé** | [V] `connecteurs-familles.md:3102` (§3.5) et l. 3134-3136 ; registre l. 492 ; 16 fichiers appellent `providers.enable` (`grep -rl` ; `access-precisions-m.test.ts` ne fait que le citer) ; `tests/integration/recordings.test.ts:938` ; rejeu de T0p complété (`tests/integration/providers-access.test.ts`, `tests/unit/providers-textes.test.ts`) ; « E2-b d'abord » marqué [P] ; trois empreintes par migration (`migrations-frozen.test.ts:126, 244, 264, 297-301`) au §2.7 et au §11 ; §11 : v9 = `2ed0bf2c` |
+| 11 | mineur | P-1 : fonctions `UC41.*` toujours à COORD | **confirmé ; demande écrite** | [V] registre l. 203-208. La session ne modifie pas le registre : demande **O-16, bloquante** pour toute tranche (déplacer les lignes à AP [P, recommandé], ou écrire que COORD reste responsable et que AP construit pour elle) ; rattachement de T17 proposé à `UC41.accord-par-assistant` (AC-20) |
+
+**Aussi traité dans la v10** : T0p à 2 points, périmètre 44 (§7) ; essai de T17 déplacé dans `tests/unit/access.test.ts`
+(hors des essais `providers*` de la fiche M) ; §3.1 (T0p sur `index.ts` et `ask-service.ts` selon `ap-T0`) ; historique
+(§9.10, §9.11).
+
+**Ce que je n'ai pas vérifié moi-même** : aucune sonde ni aucun essai exécutés ; le contenu réel d'`ap-T0` (forme et
+emplacement de `RunLedger`, bouchons) reste invisible : le branchement de T0p et la référence d'aperçu sont à relever à son
+intégration ; les options de Q-AP-ADM autres que celle retenue ne sont pas inscrites au dépôt ; la lecture des puces
+conditionnelles par `check-overlaps` est vérifiée en mode `--statique` seulement.
+
+### 10.2 Relecture de la v8 (réponses de la v9, gardées)
 
 Relecture de la v8 (2026-10-19) : approuvée, 7 défauts mineurs (texte au §9.9). Chaque défaut a été relu au code et au
 registre de la tête `84004abf` (fichier et ligne) avant traitement. Les décisions du 19 octobre au soir et du 20 octobre
@@ -1845,16 +2365,26 @@ contrôlés par script ; le compte de 61 règles « toujours permises » est rep
 
 Une ligne par livraison de la session AP ; la coordination l'intègre et écrit elle-même le journal des contrats
 (`docs/CONTRACTS.md` §8), la ligne UC-41 de `docs/STATUS.md`, le registre et les entrées de `migrations-frozen.test.ts`
-(empreintes données ici).
+(les trois empreintes de chaque migration, SQL, lectures et texte, données ici).
 
 | Tranche | Commit | Fichiers | Ligne proposée pour le journal des contrats | Ligne proposée pour `STATUS.md` (UC-41) | Commandes et résultats |
 |---|---|---|---|---|---|
-| Fiche v9 | à venir | `docs/conception/propositions-2026-10-17/assistants-projet-admin.md` | aucune (aucun contrat changé) | aucune (aucune tranche de la fiche intégrée ; statut inchangé) | relectures `sed -n`, `grep -n`, `awk` à `84004abf` ; `git fetch --all --prune`, `git fetch --unshallow`, P-8 sur les 119 branches d'`origin` (15 non intégrées, aucune sur les fichiers de la fiche) ; aucun essai lancé (révision documentaire) |
+| Fiche v9 | `2ed0bf2c` | `docs/conception/propositions-2026-10-17/assistants-projet-admin.md` | aucune (aucun contrat changé) | aucune (aucune tranche de la fiche intégrée ; statut inchangé) | relectures `sed -n`, `grep -n`, `awk` à `84004abf` ; `git fetch --all --prune`, `git fetch --unshallow`, P-8 sur les 119 branches d'`origin` (15 non intégrées, aucune sur les fichiers de la fiche) ; aucun essai lancé ; relecture hostile r1 : non approuvée (1 majeur, 10 mineurs, §9.11) |
+| Fiche v10 | à venir | `docs/conception/propositions-2026-10-17/assistants-projet-admin.md` | aucune (aucun contrat changé) | aucune (statut inchangé) | relectures à `e9aec0ef` ; `git fetch --all --prune`, P-8 (122 branches d'`origin`, 17 non ancêtres, aucune sur les fichiers de la fiche) ; `node scripts/controle/check-overlaps.mjs --statique` : résultat ci-dessous ; aucun essai lancé |
 | | | | | | |
 
-**Mises à jour du registre proposées par la v9** (à écrire par la coordination, P-1, P-6) : O-11 (conciliation de la zone
-de `UC31.moteur-local` pour la session AP) ; O-12 (`src/core/contracts/api/providers.ts` et contrats nouveaux comme
-fichiers partagés de la zone AP) ; O-13 (`uc08-E2-b` sur `providers/service.ts` et `AssistantsTab.tsx`, ordre avec T0p,
-T3, T4, T5) ; O-14 (chemin `tests/integration/access-precisions-m.test.ts`, l. 552) ; O-15 (essais `connectors-*`,
-`tests/qualite/parcours3-reunion-assistee.spec.ts`, inventaires de `sync-documents`) ; tranche T0p ajoutée à la suite
-d'`ap-T0`.
+**Contrôle automatique de la v10** [V] : `node scripts/controle/check-overlaps.mjs --statique` sur l'arbre de travail de la
+v10 → « chevauchement à résoudre » (code 1) : 0 bloquant nouveau, 7 bloquants déjà connus (régressions de CH-57 et CH-58,
+tous entre AP et M), 136 « à examiner » (13 nouveaux, AP), 1 information (détail en AC-21). À la v9 : « aucun
+chevauchement trouvé » (code 0), AP invisible. **Conséquence pour l'intégration** : intégrer la v10 sans l'acte O-11 sur
+la fiche M rend `npm run lint:overlaps`, donc `npm run check`, rouge pour tout l'assemblage. Recommandation [P] :
+intégrer la v10 dans le même commit que la mise à jour de la fiche M (O-11) ; à défaut, garder la v10 sur la branche AP.
+
+**Mises à jour du registre proposées par la v10** (à écrire par la coordination, P-1, P-4, P-6) : **bloquantes** —
+O-11 (transfert à la session AP des zones `providers` de la fiche M, sauf le moteur local de transcription ; en-tête du
+contrat ; conciliation de `UC31.moteur-local`), O-13 (`uc08-E2-b` sur `providers/service.ts` et `AssistantsTab.tsx` :
+fichiers partagés AP–UC08, responsable et ordre), O-16 (fonctions `UC41.*` déplacées à AP, ou COORD responsable et AP
+constructeur ; rattachement de T17), O-12 (`src/core/contracts/api/providers.ts` et contrats nouveaux comme fichiers
+partagés de la zone AP), O-15 (essais `connectors-*`, `tests/qualite/parcours3-reunion-assistee.spec.ts`, inventaires de
+`sync-documents`, pour les tranches qui les touchent) ; **non bloquante** — O-14 (chemin
+`tests/integration/access-precisions-m.test.ts`, l. 552) ; tranche T0p ajoutée à la suite d'`ap-T0`.
