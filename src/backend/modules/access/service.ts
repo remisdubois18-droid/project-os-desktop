@@ -32,6 +32,7 @@ import type {
   CheckResult,
   ClosureOverview,
   FieldValues,
+  Item,
   MilestoneDecision,
   PhaseOverview,
   MigrationPlan,
@@ -91,6 +92,7 @@ import type { BackendModule, MeetingGuestPorts, ServiceWriteDecision, ServiceWri
 import { checksumOf } from '../../util/hash';
 import { relativeWithin } from '../../util/paths';
 import { copyReadGranted, guestReadGranted, projectReach } from './reach';
+import { citedItemOf, creationRecordOf, meetingCreations, proposalFor, reducedCreations, type CreationEventRow, type CreationRecord } from './citations';
 import { makePinVerifier, verifyPin } from './pin';
 
 /** Règles de toutes les méthodes connues (catalogue déduit, RC-03), calculées une fois. */
@@ -1781,36 +1783,103 @@ export class AccessService {
   }
 
   /**
-   * Détail d'une réunion (`meetings.get`) : objets produits (liens `produced_by`) et objet issu d'une proposition
-   * acceptée seulement s'ils sont lisibles (sinon l'objet issu vaut `null`, l'identifiant `resultItemId` de la
-   * proposition reste), alertes de similarité réduites (`filterAlerts`). Les propositions de la réunion, son ordre du
-   * jour, ses notes et ses comptes rendus sont le contenu de la réunion : rendus tels quels (limite écrite : l'intitulé
-   * d'un point repris d'un objet, ou le brouillon du compte rendu, peut citer un objet illisible — point ouvert).
-   * Charge (second et troisième tours) : comme `filterPreparation` — lecteur sans condition de tout l'espace : détail
-   * rendu sans décision une à une ; autres comptes : objets et cibles d'alerte relus par lots (`itemReader`).
+   * Détail d'une réunion (`meetings.get`, et les écritures qui le rendent : `updateNotes`, `setMeetingType`, `schedule`)
+   * pour un compte qui ne lit pas tout (tranche FRR, UC-08 M1-d ; fiche `uc08-visibilite` v17 §2.3 ; décisions du
+   * propriétaire du 18 octobre 2026, D-UC08-7 (1) et D-UC08-8 (b)). **La réunion montre ce qu'elle a écrit ; elle ne lit
+   * pas l'élément** — une seule fonction par information (`access/citations.ts`) :
+   * - objets produits (liens `produced_by`) et objet issu d'une proposition : rendus s'ils sont lisibles ; sinon, pour le
+   *   seul objet créé par l'acceptation d'une proposition **de création listée dans la réunion** (i1 restreint), entrée
+   *   réduite au titre consigné par son événement `created`, **au seul lecteur de la réunion** (D-UC08-7 (1) : « une
+   *   personne qui lit les réunions » ; un compte qui écrit la réunion sans la lire garde le retrait d'avant FRR) ; tout
+   *   autre objet illisible reste retiré — un lien `produced_by` posé par un tiers ne fait pas de la réunion un oracle
+   *   de titres — et l'objet issu d'une modification ou d'une transition illisible vaut `null` (son identifiant
+   *   `resultItemId` reste). **Une seule règle** pour `produced[]` et `resultItem` (`reducedCreations`), tirée des
+   *   propositions de la réunion et non de la liste des objets produits : l'entrée réduite est rendue que l'objet soit
+   *   supprimé ou non, en fin de `produced[]` (ordre des propositions) — la suppression d'un objet illisible, puis son
+   *   rétablissement, ne changent rien à la réponse (relecture hostile de FRR, majeur 1) ;
+   * - propositions (`proposalFor`) : création en attente ou rejetée entière (i3) ; création acceptée d'un objet
+   *   illisible sans ses champs (i2) ; modification ou transition d'un élément illisible sans champs, valeurs avant, état
+   *   visé, révision lue ni « périmée » (i6) ;
+   * - alertes de similarité réduites aux cibles lisibles (`filterAlerts`).
+   * Ordre du jour, notes, participants, pièces jointes et comptes rendus : contenu de la réunion, rendus tels quels (i5,
+   * i7 ; limite écrite : un point repris ou le compte rendu peut citer un objet illisible, décidé D-UC08-7 (1), D-UC08-8).
+   * Charge : lecteur sans condition de tout l'espace — détail rendu sans décision une à une ; autres comptes — objets,
+   * cibles d'alerte et événements `created` relus par lots (`itemReader`, `creationRecords`).
    */
   private filterMeetingDetail(detail: MeetingDetail, account: AccessAccount | null): MeetingDetail {
     if (this.readsEveryItem(account, null)) return detail;
-    const reads = this.itemReader(account, [...detail.produced.map((i) => i.id), ...detail.proposals.flatMap((mp) => this.meetingProposalIds(mp))]);
+    const reads = this.itemReader(account, [detail.meeting.id, ...detail.produced.map((i) => i.id), ...detail.proposals.flatMap((mp) => this.meetingProposalIds(mp))]);
+    const reduced = this.meetingReductions(detail.proposals, reads, detail.meeting.id);
     return {
       ...detail,
-      proposals: detail.proposals.map((mp) => this.reduceMeetingProposal(mp, reads)),
-      produced: detail.produced.filter((i) => reads.item(i.id)),
+      proposals: detail.proposals.map((mp) => this.reduceMeetingProposal(mp, reads, reduced)),
+      produced: [...detail.produced.filter((i) => reads.item(i.id)), ...reduced.values()],
     };
   }
 
-  /** Proposition rendue par `meetings.createProposal` : même réduction que dans le détail de la réunion. */
+  /**
+   * Proposition rendue par `meetings.createProposal` : même réduction que dans le détail de la réunion (réunion : la
+   * source de la proposition).
+   */
   private filterMeetingProposal(mp: MeetingProposal, account: AccessAccount | null): MeetingProposal {
-    return this.readsEveryItem(account, null) ? mp : this.reduceMeetingProposal(mp, this.itemReader(account, this.meetingProposalIds(mp)));
+    if (this.readsEveryItem(account, null)) return mp;
+    const meetingId = mp.proposal.sourceKind === 'meeting' ? mp.proposal.sourceId : null;
+    const reads = this.itemReader(account, [...(meetingId ? [meetingId] : []), ...this.meetingProposalIds(mp)]);
+    return this.reduceMeetingProposal(mp, reads, this.meetingReductions([mp], reads, meetingId));
   }
 
-  /** Objets et propositions qu'une proposition de réunion rend (objet issu, cibles de ses alertes). */
+  /**
+   * i1 : entrées réduites des objets illisibles créés par la réunion (`reducedCreations`), pour le seul lecteur de la
+   * réunion (D-UC08-7 (1)) ; vide pour un compte qui ne lit pas la réunion (rédacteur seul : retrait d'avant FRR).
+   * Titres consignés relus par lot (`creationRecords`).
+   */
+  private meetingReductions(proposals: readonly MeetingProposal[], reads: ItemReader, meetingId: string | null): Map<string, Item> {
+    if (!meetingId || !reads.item(meetingId)) return new Map();
+    const unread = [...meetingCreations(proposals).keys()].filter((id) => !reads.item(id));
+    return unread.length ? reducedCreations(proposals, (id) => reads.item(id), this.creationRecords(unread)) : new Map();
+  }
+
+  /** Objets et propositions qu'une proposition de réunion rend (élément cité, objet issu, cibles de ses alertes). */
   private meetingProposalIds(mp: MeetingProposal): string[] {
-    return [...(mp.resultItem ? [mp.resultItem.id] : []), ...mp.alerts.map((a) => a.targetId)];
+    const cited = citedItemOf(mp.proposal);
+    return [...(cited ? [cited] : []), ...(mp.resultItem ? [mp.resultItem.id] : []), ...mp.alerts.map((a) => a.targetId)];
   }
 
-  private reduceMeetingProposal(mp: MeetingProposal, reads: ItemReader): MeetingProposal {
-    return { ...mp, alerts: this.filterAlerts(mp.alerts, reads), resultItem: mp.resultItem && !reads.item(mp.resultItem.id) ? null : mp.resultItem };
+  /**
+   * Une proposition de la réunion pour ce compte : texte réduit selon la lecture de l'élément cité (`proposalFor`) ;
+   * objet issu rendu s'il est lisible ; pour une création acceptée d'un objet illisible, la même entrée que dans
+   * `produced[]` (`reduced`, `reducedCreations` : présente ou absente quel que soit l'état de l'objet, suppression
+   * comprise) ; `null` sinon ; alertes réduites.
+   */
+  private reduceMeetingProposal(mp: MeetingProposal, reads: ItemReader, reduced: ReadonlyMap<string, Item>): MeetingProposal {
+    const p = mp.proposal;
+    const cited = citedItemOf(p);
+    const createdUnread = p.kind === 'create' && p.status === 'accepted' && p.resultItemId !== null && !reads.item(p.resultItemId);
+    const resultItem = createdUnread ? (reduced.get(p.resultItemId!) ?? null) : !mp.resultItem || reads.item(mp.resultItem.id) ? mp.resultItem : null;
+    return { ...mp, proposal: proposalFor(p, cited !== null && reads.item(cited)), alerts: this.filterAlerts(mp.alerts, reads), resultItem };
+  }
+
+  /**
+   * Titres consignés (C-15) : événement `created` de chaque objet (`ItemService.create` ; historique en ajout seul, donc
+   * immuable), relu par lots (index `events_entity`). Le premier événement `created` d'un objet fait foi ; un objet sans
+   * événement lisible est absent du résultat — son entrée n'est pas rendue (refus prudent ; limite écrite : un poste
+   * dont l'historique ne porte pas la création ne rend pas le titre).
+   */
+  private creationRecords(ids: readonly string[]): Map<string, CreationRecord> {
+    const out = new Map<string, CreationRecord>();
+    const seen = new Set<string>();
+    const wanted = [...new Set(ids)];
+    for (let i = 0; i < wanted.length; i += 400) {
+      const chunk = wanted.slice(i, i + 400);
+      const marks = chunk.map(() => '?').join(', ');
+      for (const r of this.s.db.all<CreationEventRow>(`SELECT entity_id, project_id, data FROM events WHERE entity_kind = 'item' AND action = 'created' AND entity_id IN (${marks}) ORDER BY seq`, ...chunk)) {
+        if (seen.has(r.entity_id)) continue;
+        seen.add(r.entity_id);
+        const record = creationRecordOf(r);
+        if (record) out.set(r.entity_id, record);
+      }
+    }
+    return out;
   }
 
   /** Alertes de similarité (doublon, décision déjà prise) dont la cible — objet ou proposition — est lisible. */
