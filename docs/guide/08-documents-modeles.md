@@ -83,8 +83,9 @@ versions ne sont jamais remplacées.
   volumineuse) n’empêche pas le relevé des autres : il est nommé avec son motif, suivi des versions enregistrées.
 - Aucune taille maximale d’un document (décision D-SD-5 du 18 octobre 2026) : au-delà de 50 Mo, le fichier est enregistré
   en entier, mais son texte n’est pas indexé et son aperçu est indisponible (« trop gros pour le lecteur »). Si le disque
-  de l’espace est plein, rien n’est remplacé et le message le dit. Exception : un fichier OneNote de plus de 16 Mo reste
-  refusé pour l’instant (sa prise en charge sans texte, décision D-SD-14, est prévue).
+  de l’espace est plein, rien n’est remplacé et le message le dit. Un fichier OneNote de plus de 16 Mio est accepté de
+  même, sans passer par le lecteur OneNote : texte non indexé, aperçu indisponible, et sa version porte la mention
+  « texte non extrait : fichier trop gros pour le lecteur » (décision D-SD-14 du 19 octobre 2026).
 
 > En test, l’éditeur est simulé. L’ouverture réelle dans Word, Excel ou PowerPoint est à vérifier sur Windows
 > (recette `VERIFICATION_WINDOWS.md`, étapes H3 à H5).

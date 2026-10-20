@@ -16,7 +16,9 @@ import { conversionNote, exportPdf, PreviewStore, previewFileText, previewPdf, w
 import { exportPlanningPdf, exportProjectXml } from './planning-export';
 import { exportOfficeFile } from './office-export';
 import { DocumentService, type ExternalChange, type ExternalSyncParams, type ExternalSyncRefusal } from './service';
-import { oneStatus, readOne, snapshotOne, type OneSourceSnapshot } from './one';
+import { oneBeyondReader, oneStatus, readOne, snapshotOne, type OneSourceSnapshot } from './one';
+import { previewTooLarge } from './package';
+import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
 
 // Un refus peut contenir des pertes dérivées de la source : le contrôle s'applique aussi avant cette restitution.
 const readOneOutcome = (source: OneSourceSnapshot) => readOne(source).then(
@@ -44,7 +46,9 @@ function afterOneRead(ctx: ModuleContext, method: OneGuardMethod, params: ApiPar
  * automatique au retour admet l'identité réutilisable pour toutes les copies, une demande de la personne relit chacune ;
  * un document refusé (copie OneNote que le lecteur refuse, illisible ou modifiée pendant sa lecture) n'arrête pas le
  * relevé des suivants, il est signalé à la fin avec les versions enregistrées (`externalSyncResult`). Un espace ou un
- * compte changé pendant une lecture (`recheck`) arrête tout aussitôt : rien d'autre n'est relevé ni rendu.
+ * compte changé pendant une lecture (`recheck`) arrête tout aussitôt : rien d'autre n'est relevé ni rendu. Une copie
+ * OneNote de plus de 16 Mio (taille relevée avant toute lecture) ne passe pas par le lecteur : le service la relève sans
+ * texte, avec la note de la décision (T2c, D-SD-14 A).
  */
 async function syncWithOne(documents: DocumentService, params: ExternalSyncParams, recheck: () => Promise<void>, ids = documents.externalSyncIds(params)) {
   const recorded: ExternalChange[] = [];
@@ -55,7 +59,7 @@ async function syncWithOne(documents: DocumentService, params: ExternalSyncParam
     refused.push({ documentId, error: e });
   };
   for (const documentId of ids) {
-    if (documents.isOneDocument(documentId)) {
+    if (documents.isOneDocument(documentId) && !documents.oneCopyBeyondReader(documentId)) {
       let candidate: ReturnType<DocumentService['oneExternalSnapshot']>;
       try {
         candidate = documents.oneExternalSnapshot(documentId, params);
@@ -76,7 +80,8 @@ async function syncWithOne(documents: DocumentService, params: ExternalSyncParam
         refuse(documentId, e);
       }
     } else {
-      // Une lecture ONE précédente a pu céder le contrôle : toujours revérifier avant la suite du lot.
+      // Une lecture ONE précédente a pu céder le contrôle : toujours revérifier avant la suite du lot. Copie OneNote de
+      // plus de 16 Mio comprise : relevée sans lecteur par le service (`syncOne`).
       await recheck();
       try {
         const r = documents.syncExternalDocument(documentId, params);
@@ -128,6 +133,9 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.importFile': (p) => {
       const documents = d(); // Conserver la session de l’appel pendant la conversion asynchrone.
       if (extname(p.sourcePath).toLowerCase() === '.one') {
+        // T2c (D-SD-14 A) : taille relevée d'abord, sans suivre les liens ni lire ; au-delà de 16 Mio, chemin « trop gros
+        // pour le lecteur » (copie en flux, sans texte, avec la note de la décision), le lecteur n'est pas lancé.
+        if (oneBeyondReader(p.sourcePath)) return documents.importFile(p);
         const recheck = afterOneRead(ctx, 'documents.importFile', p), source = snapshotOne(p.sourcePath);
         return (async () => {
           const outcome = await readOneOutcome(source);
@@ -142,6 +150,15 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.importVersion': (p) => {
       const documents = d();
       if (extname(p.sourcePath).toLowerCase() === '.one') {
+        if (oneBeyondReader(p.sourcePath)) {
+          // Chemin « trop gros pour le lecteur » (T2c) : la copie de travail modifiée est d'abord conservée, comme ci-dessous.
+          const recheck = afterOneRead(ctx, 'documents.importVersion', p);
+          return (async () => {
+            await syncWithOne(documents, { documentId: p.documentId }, recheck);
+            await recheck();
+            return documents.importVersion(p);
+          })();
+        }
         const recheck = afterOneRead(ctx, 'documents.importVersion', p), source = snapshotOne(p.sourcePath);
         return (async () => {
           const outcome = await readOneOutcome(source);
@@ -164,6 +181,8 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.previewFile': (p) => {
       const documents = d(), version = documents.versionFile(p.documentId, p.versionId);
       if (extname(version.fileName).toLowerCase() !== '.one') return previewFileText(documents, p, version);
+      // Version de plus de 16 Mio (empreinte déjà contrôlée par `versionFile`) : aperçu indisponible, lecteur non lancé.
+      if (oneBeyondReader(version.path)) throw previewTooLarge(version.fileName, MAX_ONE_INPUT_BYTES);
       const recheck = afterOneRead(ctx, 'documents.previewFile', p), source = snapshotOne(version.path, version.sha256);
       return (async () => {
         const outcome = await readOneOutcome(source);
