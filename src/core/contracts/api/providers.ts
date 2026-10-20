@@ -14,14 +14,22 @@
  * - un assistant n'envoie que les données montrées par `providers.preview` (empreinte vérifiée par `providers.run`) et
  *   ne crée que des **propositions** (D-08), validées ou rejetées par un humain avec `proposals.accept`/`reject` ;
  * - aucun appel réseau sans action explicite (test, liste des modèles, envoi) ; aucun modèle figé ; coûts et limites
- *   jamais inventés (« inconnu » sauf saisie).
+ *   jamais inventés (« inconnu » sauf saisie) ;
+ * - assistants « Projet » et « Administration » (UC-41, fiche `assistants-projet-admin` v8, tranche T0 de la
+ *   coordination) : `providers.askPreview`, `providers.ask`, `providers.askRuns` (contrat seulement ; les moteurs
+ *   viennent avec T1 et T2, d'ici là `UNSUPPORTED`). Le serveur assemble le contexte : l'écran ne donne que la question
+ *   et le périmètre ; une demande porte sur un seul projet ou sur l'espace, jamais les deux. Les traces de ces demandes
+ *   (`askRuns`) ne portent ni question, ni réponse, ni référence, ni identifiant de proposition, ni avertissement libre.
  */
 import { z } from 'zod';
 import type { ProviderDescriptor, TranscriptionResult } from '../../providers/catalog';
 import type { ProviderStatus } from '../../providers/status';
 import type { AssistantDefinition, AssistantKind } from '../../providers/assistants';
+import type { AskAssistantDefinition, AskAssistantKind, AskTaskKey } from '../../providers/ask';
+import type { DataKind } from '../../providers/consent';
 import type { AssistantErrorKind, AssistantUsage, CapabilitySource, ModelCapabilityKey } from '../../providers/protocols';
 import { ASSISTANT_KINDS } from '../../providers/assistants';
+import { ADMIN_ASK_TASKS, ASK_ASSISTANT_KINDS, ASK_PERIMETER_TYPES_MAX, ASK_QUESTION_MAX, PROJECT_ASK_TASKS } from '../../providers/ask';
 import { MODEL_CAPABILITY_KEYS } from '../../providers/protocols';
 import type { FieldValues, Proposal } from '../entities';
 import { idSchema, noParams, revSchema, type ModuleApi } from './common';
@@ -73,6 +81,37 @@ const assistantInput = {
   /** Objet source facultatif (ex. la réunion), relié aux objets créés par validation. */
   sourceItemId: idSchema.optional(),
 };
+
+/** Question posée à un assistant (4 000 caractères au plus). */
+const askQuestion = z.string().trim().min(1).max(ASK_QUESTION_MAX);
+/**
+ * Périmètre d'une demande de projet : types d'objet choisis à l'envoi (un appel de lecture par type, D9). Seuls les
+ * types que le compte liste en entier sont envoyés (moteur T1) ; les classes (T15) et sources (T18) s'ajouteront ici.
+ */
+const askPerimeter = z.strictObject({
+  typeKeys: z
+    .array(z.string().min(1).max(80))
+    .min(1)
+    .max(ASK_PERIMETER_TYPES_MAX)
+    .refine((keys) => new Set(keys).size === keys.length, 'Un type figure deux fois dans le périmètre.'),
+});
+/** Demande à l'assistant Projet : un seul projet. */
+const askProjectInput = {
+  configId: idSchema,
+  assistant: z.literal('project'),
+  task: z.enum(PROJECT_ASK_TASKS),
+  projectId: idSchema,
+  perimeter: askPerimeter,
+  question: askQuestion,
+};
+/** Demande à l'assistant Administration : l'espace, jamais un projet (aucun `projectId`). */
+const askAdminInput = {
+  configId: idSchema,
+  assistant: z.literal('administration'),
+  task: z.enum(ADMIN_ASK_TASKS),
+  question: askQuestion,
+};
+const askFingerprint = z.string().min(1).max(128);
 
 export const providersParams = {
   /** Catalogue : fournisseurs décrits, état, activabilité, capacités ; assistants disponibles. */
@@ -152,8 +191,29 @@ export const providersParams = {
      */
     localWavPath: z.string().min(1).max(600).optional(),
   }),
-  /** Envois d'assistants (réussis et échoués), du plus récent au plus ancien. */
+  /**
+   * Envois d'assistants (réussis et échoués), du plus récent au plus ancien. Seulement les envois de `providers.run`
+   * (« Réunion — actions ») : les demandes de `providers.ask` sont listées par `providers.askRuns`.
+   */
   'providers.runs': z.strictObject({ projectId: idSchema.optional(), configId: idSchema.optional() }).optional(),
+  /**
+   * Aperçu d'une demande à l'assistant Projet ou Administration, sans envoi : données exactes qui seraient envoyées
+   * (contexte assemblé par le serveur selon les droits du compte), éléments non envoyés, empreinte à rendre à
+   * `providers.ask`. Union discriminée par `assistant`.
+   */
+  'providers.askPreview': z.discriminatedUnion('assistant', [z.strictObject(askProjectInput), z.strictObject(askAdminInput)]),
+  /**
+   * Envoi confirmé d'une demande (empreinte de l'aperçu) ; rend une réponse en texte simple avec ses sources vérifiées,
+   * jamais une écriture. Données changées depuis l'aperçu : `CONFLICT`, rien n'est envoyé.
+   */
+  'providers.ask': z.discriminatedUnion('assistant', [
+    z.strictObject({ ...askProjectInput, fingerprint: askFingerprint }),
+    z.strictObject({ ...askAdminInput, fingerprint: askFingerprint }),
+  ]),
+  /** Traces des demandes de `providers.ask` (sans contenu), du plus récent au plus ancien. */
+  'providers.askRuns': z
+    .strictObject({ projectId: idSchema.optional(), configId: idSchema.optional(), assistant: z.enum(ASK_ASSISTANT_KINDS).optional() })
+    .optional(),
 } as const;
 
 /* ------------------------------------------------------------------ Résultats */
@@ -210,7 +270,11 @@ export interface ProviderConfig {
    */
   vaultAvailable: boolean;
   enabled: boolean;
-  consent: { by: string; at: string; destination: string; dataSent: string[] } | null;
+  /**
+   * Accord sur les données envoyées. `assistants` et `kinds` (clés stables de `core/providers/consent.ts`) sont écrits
+   * pour une connexion d'assistant à partir de la tranche T3 ; absents dans un accord ancien (lu par la table figée).
+   */
+  consent: { by: string; at: string; destination: string; dataSent: string[]; assistants?: string[]; kinds?: string[] } | null;
   lastTest: ProviderTestResult | null;
   /** Conditions d'activation non remplies (vide : activable). */
   activationBlockers: string[];
@@ -224,6 +288,8 @@ export interface ProviderConfig {
 export interface ProvidersCatalog {
   providers: ProviderCatalogEntry[];
   assistants: AssistantDefinition[];
+  /** Assistants interrogés par `providers.ask` (Projet, Administration), leurs tâches et genres de données. */
+  askAssistants: AskAssistantDefinition[];
   capabilityLabels: Record<ModelCapabilityKey, string>;
   capabilitySourceLabels: Record<CapabilitySource, string>;
 }
@@ -282,6 +348,88 @@ export interface AssistantRunResult {
   drafts: AssistantDraft[];
 }
 
+/** Genre de données envoyé par une demande, par clé stable et libellé. */
+export interface AskDataKindEntry {
+  key: DataKind;
+  label: string;
+}
+
+/** Aperçu d'une demande à l'assistant Projet ou Administration (rien n'est envoyé). */
+export interface AskPreview {
+  config: { id: string; label: string; providerLabel: string; model: string; destination: string; sendsOutside: boolean };
+  assistant: { kind: AskAssistantKind; label: string };
+  task: { key: AskTaskKey; label: string };
+  /** Projet de la demande ; `null` pour l'assistant Administration (l'espace). */
+  projectId: string | null;
+  /** Genres de données envoyés par cette demande. */
+  dataKinds: AskDataKindEntry[];
+  /** Éléments envoyés, par type (ou par méthode pour l'Administration), avec leur nombre. */
+  sent: { label: string; count: number }[];
+  /**
+   * Éléments non envoyés : au-delà des bornes, le type et le nombre d'éléments lisibles non envoyés (`limit`) ; pour un
+   * droit manquant, le seul nom du type ou du module (`unreadable`, `count` toujours nul : jamais un nombre d'objets
+   * illisibles ni une référence).
+   */
+  notSent: { label: string; reason: 'limit' | 'unreadable'; count: number | null }[];
+  /** Mentions fixes montrées avec l'aperçu. */
+  notices: string[];
+  /** Adresse appelée, en-têtes (secrets masqués) et corps exact envoyé. */
+  request: { method: string; url: string; headers: Record<string, string>; body: string };
+  /** Nombre total de caractères envoyés. */
+  size: number;
+  /** Coûts et limites saisis, sinon « inconnu ». */
+  costs: string;
+  fingerprint: string;
+}
+
+/**
+ * Trace d'une demande de `providers.ask`, visible des autres comptes qui lisent le projet : **aucun contenu** (ni
+ * question, ni réponse, ni référence, ni identifiant de proposition, ni avertissement libre, ni message du fournisseur) ;
+ * seulement assistant, tâche, date, issue et compteurs.
+ */
+export interface AskRun {
+  id: string;
+  configId: string;
+  configLabel: string;
+  /** `null` pour l'assistant Administration. */
+  projectId: string | null;
+  assistant: AskAssistantKind;
+  task: AskTaskKey;
+  at: string;
+  outcome: 'answered' | 'failed';
+  errorKind: AssistantErrorKind | null;
+  counts: { sentChars: number; warnings: number; proposals: number };
+}
+
+/** Source citée par une réponse : `verified` si sa référence figure exactement dans le contexte envoyé. */
+export interface AskSourceRef {
+  ref: string;
+  verified: boolean;
+  /** Objet du projet ouvrable depuis la réponse (source vérifiée d'un objet), sinon `null`. */
+  itemId: string | null;
+}
+
+/** Réponse de l'assistant : texte simple, non officiel, rendu au seul compte qui a posé la question. */
+export interface AskAnswer {
+  text: string;
+  sources: AskSourceRef[];
+  /** Mentions fixes (« Une source citée montre d'où vient l'information, pas qu'elle est exacte. »). */
+  notices: string[];
+}
+
+export interface AskResult {
+  run: AskRun;
+  /** Réponse, `null` en cas d'échec. */
+  answer: AskAnswer | null;
+  /**
+   * Échec : message complet (épuré des secrets) rendu au seul appelant, dans la réponse de cet appel ; jamais stocké
+   * (la trace ne garde que sa nature). `null` sans échec.
+   */
+  error: string | null;
+  /** Avertissements complets, rendus au seul appelant (la trace n'en garde que le nombre). */
+  warnings: string[];
+}
+
 export interface TranscribeResult {
   result: TranscriptionResult;
   configLabel: string;
@@ -306,6 +454,14 @@ export interface ProvidersResults {
   'providers.preview': AssistantPreview;
   'providers.run': AssistantRunResult;
   'providers.runs': AssistantRun[];
+  'providers.askPreview': AskPreview;
+  'providers.ask': AskResult;
+  'providers.askRuns': AskRun[];
 }
+
+/** Paramètres d'une demande à l'assistant Projet ou Administration (aperçu). */
+export type AskInput = z.infer<(typeof providersParams)['providers.askPreview']>;
+/** Paramètres d'un envoi confirmé (avec l'empreinte de l'aperçu). */
+export type AskSendInput = z.infer<(typeof providersParams)['providers.ask']>;
 
 export type ProvidersApi = ModuleApi<typeof providersParams, ProvidersResults>;
