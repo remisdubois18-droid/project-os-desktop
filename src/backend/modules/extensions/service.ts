@@ -92,6 +92,7 @@ import {
   formatFingerprint,
   grantHostsText,
   permissionDef,
+  capabilityPermission,
   isUnscopedPermission,
   buildInstallPlan,
   type PackFacts,
@@ -132,6 +133,18 @@ export const EXTENSION_ENTITY = 'extension';
 const NEUTRAL_RUN_MESSAGE = 'Détail non présenté : cette exécution a touché un élément ou un projet que ce compte ne lit pas.';
 const NEUTRAL_CALL_TARGET = 'élément non présenté';
 const NEUTRAL_CALL_MESSAGE = 'Détail non présenté (élément ou projet que ce compte ne lit pas).';
+/**
+ * Capacité d'un appel d'une exécution masquée, quand son nom n'est pas une capacité connue du courtier : le nom est alors
+ * un texte choisi par l'extension (jusqu'à 64 caractères), donc un message libre au sens de SEC-2 (reprise A-AC-1).
+ */
+const NEUTRAL_CALL_CAPABILITY = 'capacité non présentée';
+/**
+ * Cible du journal que la relecture ne reconnaît pas : décidée comme un objet introuvable (cible non résolue, que seule
+ * une lecture de tout l'espace couvre ; ni la copie partielle ni l'invité ne l'accordent : aucun objet, aucune copie ni
+ * aucune réunion ne porte cet identifiant, hors du motif des identifiants de l'espace). Jamais la cible d'espace
+ * `{ projectId: null }`, que la copie partielle accorde (reprise A-BLQ-1).
+ */
+const UNKNOWN_TARGET_ID = 'cible inconnue du journal d’activité';
 
 interface ExtensionRow {
   id: string;
@@ -1989,8 +2002,9 @@ export class ExtensionService {
    * Journal d'activité, vu par le compte de l'appel (décision SEC-2 du propriétaire, chantier `sec-fuites-modules`,
    * correctif A) : toutes les exécutions restent listées (dates, compte, statut, nombres) ; pour une exécution qui a
    * touché un objet ou un projet que ce compte ne lit pas, le message libre, les objets écrits et, pour chacun de ses
-   * appels, la cible et le message sont remplacés par une mention neutre. Lecteur de tout l'espace et mode individuel :
-   * journal inchangé.
+   * appels, la cible et le message sont remplacés par une mention neutre, ainsi que le nom d'une capacité inconnue du
+   * courtier (texte choisi par l'extension). Lecteur de tout l'espace et mode individuel : journal inchangé. Aucun
+   * raccourci « lit tout » : chaque cible est décidée (avec mémoire), même pour le propriétaire (reprise A-BLQ-1).
    */
   activity(id: string, limit = 50): { runs: ExtensionRunRecord[]; calls: ExtensionCallRecord[] } {
     this.requireRow(id);
@@ -2003,12 +2017,14 @@ export class ExtensionService {
       : [];
     const reads = readDecider(this.s, 'extension');
     const records = runs.map((x) => this.runRecord(x));
-    const hidden = reads.everything() ? new Set<string>() : this.runsTouchingUnread(records, reads);
+    const hidden = this.runsTouchingUnread(records, reads);
     return {
       runs: records.map((r) => (hidden.has(r.id) ? { ...r, message: NEUTRAL_RUN_MESSAGE, appliedWrites: r.appliedWrites && { ...r.appliedWrites, items: [] } } : r)),
       calls: calls.map((c) => {
         const r = { runId: c.run_id, seq: c.seq, at: c.at, capability: c.capability, target: c.target, allowed: c.allowed === 1, code: c.code, message: c.message };
-        return hidden.has(c.run_id) ? { ...r, target: NEUTRAL_CALL_TARGET, message: NEUTRAL_CALL_MESSAGE } : r;
+        if (!hidden.has(c.run_id)) return r;
+        const known = capabilityPermission(c.capability) !== null || c.capability === 'isolation';
+        return { ...r, capability: known ? c.capability : NEUTRAL_CALL_CAPABILITY, target: NEUTRAL_CALL_TARGET, message: NEUTRAL_CALL_MESSAGE };
       }),
     };
   }
@@ -2016,7 +2032,7 @@ export class ExtensionService {
   /**
    * Exécutions qui ont désigné un projet ou un objet que le compte ne lit pas : TOUTES les cibles de leur journal (pas
    * seulement la page affichée), relues par `callDesignation`, et les objets écrits par politique. Cible inconnue :
-   * lecture de tout l'espace exigée.
+   * décidée comme un objet introuvable (`UNKNOWN_TARGET_ID`).
    */
   private runsTouchingUnread(records: ExtensionRunRecord[], reads: ReadDecider): Set<string> {
     const readable = (d: CallDesignation): boolean => {
@@ -2030,7 +2046,7 @@ export class ExtensionService {
         case 'item':
           return reads.item(d.itemId);
         case 'unknown':
-          return reads.everything();
+          return reads.item(UNKNOWN_TARGET_ID);
       }
     };
     const hidden = new Set<string>();
