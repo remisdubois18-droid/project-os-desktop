@@ -208,6 +208,8 @@ inscrit ses réponses **dans sa seule section** ci-dessous, mot pour mot, avec l
 
 | Code | Date | Décision |
 |---|---|---|
+| SEC-1 | 2026-10-20 | Question : un compte qui ne voit qu'une partie des objets importe un fichier ; une ligne « ACT-7 » est refusée si ACT-7 existe mais lui est caché, proposée en création si ACT-7 n'existe pas (indice d'existence). Réponse du propriétaire, mot pour mot : « Je comprend pas mais il ne faut pas de doublon ou de perte de données ». **Interprétation de la session (à confirmer par le propriétaire)** : l'option « comme s'ils n'existaient pas » est écartée (elle crée un second objet quand la ligne visait ACT-7) ; retenue : pour un compte partiel, toute référence qu'il ne lit pas, cachée ou inexistante, est refusée avec le même message, sans rien créer ni modifier ; le fichier source n'est pas touché, la ligne peut être reprise par un compte qui lit l'objet. |
+| SEC-2 | 2026-10-20 | Question : que doit voir, dans le journal d'activité des extensions, un compte qui lit le module mais pas tous les objets ? Réponse du propriétaire, mot pour mot : « Masquer ce qu'il ne lit pas (Recommandé) » — il voit toutes les exécutions (date, extension, statut) ; pour une exécution qui a touché un objet ou un projet qu'il ne lit pas, cibles, écritures et message libre sont remplacés par une mention neutre. |
 
 ### Assistants (session `AP`, branche `claude/chantier-ap-assistants`)
 
