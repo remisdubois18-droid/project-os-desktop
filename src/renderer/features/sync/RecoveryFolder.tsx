@@ -1,0 +1,229 @@
+/**
+ * Écran « Travail non retenu par l'équipe » (dossier de récupération ; tranche T1c de la fiche `sync-documents`, décision
+ * D-SD-9 A : « le travail jamais accepté par le point […] est gardé dans un dossier de récupération propre au poste,
+ * présenté à la personne, exportable et effaçable par elle ; rien n'est retiré sans son choix »). Entrées du compte choisi
+ * seulement, sur ce poste ; regroupées par sorte, méthode, projet et jour (« 12 × … » sur une ligne dépliable) ; le
+ * stockage reste une entrée par écriture (export et effacement une à une ou par groupe). Nom du projet et titre de l'objet
+ * en place : lus à l'affichage par le poste, seulement si le compte les lit encore ; sinon « projet dont l'accès a été
+ * retiré » et « objet de ce projet ». Libellé de l'écran à fixer par U (fiche §2.8).
+ */
+import { useState } from 'react';
+import type { SyncRecoveryItem, SyncRecoveryOpened } from '../../../core/contracts/api/sync';
+import { call } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { Button, formatDateTime } from '../../components/ui';
+
+/** Groupe d'entrées présenté sur une ligne : même sorte, même méthode, même projet, même jour. */
+export interface RecoveryGroup {
+  key: string;
+  items: SyncRecoveryItem[];
+}
+
+/** Regroupement à l'écran, ordre d'arrivée des entrées gardé. */
+export function groupRecoveryItems(items: readonly SyncRecoveryItem[]): RecoveryGroup[] {
+  const groups = new Map<string, RecoveryGroup>();
+  for (const it of items) {
+    const g = groups.get(it.groupKey) ?? { key: it.groupKey, items: [] };
+    g.items.push(it);
+    groups.set(it.groupKey, g);
+  }
+  return [...groups.values()];
+}
+
+const DAY = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+/** Projet tel qu'il est lu à l'affichage (jamais stocké). */
+export function projectText(it: SyncRecoveryItem): string {
+  if (it.projectName) return `projet « ${it.projectName} »`;
+  return it.originProjectId ? 'projet dont l’accès a été retiré' : 'espace';
+}
+
+function sizeText(n: number | null): string {
+  if (n === null) return '';
+  if (n < 1024) return `${n} o`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1).replace('.', ',')} Ko`;
+  return `${(n / 1024 / 1024).toFixed(1).replace('.', ',')} Mo`;
+}
+
+const OUTCOMES: Record<NonNullable<SyncRecoveryItem['outcome']>, string> = {
+  retained: 'acceptée ensuite au renvoi',
+  'retained-elsewhere': 'déjà retenue par l’équipe (autre dossier)',
+  refused: 'refusée au renvoi',
+  'replay-failed': 'acceptée, effet non appliqué ici',
+};
+
+/** Ligne d'une entrée : nature, libellé, objet, date, taille, motif, suite. */
+function EntryText({ it }: { it: SyncRecoveryItem }) {
+  return (
+    <>
+      <strong>{it.label}</strong> <span className="muted">({it.kindLabel})</span>
+      {it.entityId && <span> — {it.objectTitle ? `« ${it.objectTitle} »` : 'objet de ce projet'}</span>}
+      <span className="small muted">
+        {' '}
+        — {formatDateTime(it.at)}
+        {it.size !== null ? ` — ${sizeText(it.size)}` : ''}
+        {it.reasonLabel ? ` — ${it.reasonLabel}` : ''}
+        {it.outcome ? ` — suite : ${OUTCOMES[it.outcome]}` : ''}
+      </span>
+    </>
+  );
+}
+
+/**
+ * Groupes présentés (rendu sans appel : essai d'écran (21)). Un groupe de plusieurs entrées est une ligne dépliable ;
+ * « Exporter » et « Effacer » d'un groupe portent sur toutes ses entrées.
+ */
+export function RecoveryGroups({
+  items,
+  busy,
+  onOpen,
+  onExport,
+  onErase,
+}: {
+  items: readonly SyncRecoveryItem[];
+  busy: boolean;
+  onOpen: (id: string) => void;
+  onExport: (ids: string[]) => void;
+  onErase: (ids: string[], what: string) => void;
+}) {
+  return (
+    <ul className="recovery-groups" aria-label="Entrées du dossier de récupération">
+      {groupRecoveryItems(items).map((g) => {
+        const first = g.items[0]!;
+        const ids = g.items.map((i) => i.id);
+        const head = `${g.items.length > 1 ? `${g.items.length} × ` : ''}${first.label} — ${projectText(first)} — ${DAY.format(new Date(first.at))}`;
+        const actions = (
+          <span className="actions">
+            {g.items.length === 1 && (
+              <Button disabled={busy} onClick={() => onOpen(first.id)}>
+                Consulter
+              </Button>
+            )}
+            <Button disabled={busy} onClick={() => onExport(ids)}>
+              Exporter…
+            </Button>
+            <Button disabled={busy} onClick={() => onErase(ids, g.items.length > 1 ? `ces ${g.items.length} entrées` : 'cette entrée')}>
+              Effacer…
+            </Button>
+          </span>
+        );
+        return (
+          <li key={g.key} data-testid="recovery-group" data-count={g.items.length}>
+            {g.items.length > 1 ? (
+              <details>
+                <summary>
+                  {head} {actions}
+                </summary>
+                <ul>
+                  {g.items.map((it) => (
+                    <li key={it.id} data-testid="recovery-entry">
+                      <EntryText it={it} />{' '}
+                      <Button disabled={busy} onClick={() => onOpen(it.id)}>
+                        Consulter
+                      </Button>
+                      <Button disabled={busy} onClick={() => onErase([it.id], 'cette entrée')}>
+                        Effacer…
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ) : (
+              <p data-testid="recovery-entry">
+                <EntryText it={first} /> <span className="muted small">— {projectText(first)}</span> {actions}
+              </p>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export function RecoveryFolder({ version }: { version: number }) {
+  const [reload, setReload] = useState(0);
+  const list = useQuery(() => call('sync.recoveryList'), [version, reload]);
+  const [busy, setBusy] = useState(false);
+  const [opened, setOpened] = useState<SyncRecoveryOpened | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const act = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const open = (id: string) => act(async () => setOpened(await call('sync.recoveryOpen', { id })));
+  const exportIds = (ids: string[]) =>
+    act(async () => {
+      const destination = await call('shell.chooseDirectory', { title: 'Dossier où exporter le travail non retenu' });
+      if (!destination) return;
+      const r = await call('sync.recoveryExport', { ids, destination });
+      setNotice(`${r.files.length} fichier(s) exporté(s) dans ${destination}.`);
+    });
+  const erase = (ids: string[], what: string) =>
+    act(async () => {
+      if (!window.confirm(`Effacer ${what} du dossier de récupération ? C’est définitif : le travail gardé ici ne pourra plus être consulté ni exporté.`)) return;
+      const r = await call('sync.recoveryErase', { ids, confirm: true });
+      setOpened(null);
+      setNotice(`${r.erased} entrée(s) effacée(s).`);
+      setReload((n) => n + 1);
+    });
+  const eraseAll = () =>
+    act(async () => {
+      if (!window.confirm('Effacer tout votre travail non retenu gardé sur ce poste ? C’est définitif.')) return;
+      const r = await call('sync.recoveryErase', { all: true, confirm: true });
+      setOpened(null);
+      setNotice(`${r.erased} entrée(s) effacée(s).`);
+      setReload((n) => n + 1);
+    });
+  const items = list.data?.items ?? [];
+  return (
+    <section className="card" aria-label="Travail non retenu par l’équipe">
+      <h2>Travail non retenu par l’équipe</h2>
+      <p className="small muted">
+        Ce que vous avez fait sur ce poste et que le point n’a pas accepté (accès au projet retiré, écriture refusée, valeur du point rétablie) est gardé ici,
+        pour vous seul·e : rien n’est retiré sans votre choix. Exportez-le ou effacez-le quand vous le décidez.
+      </p>
+      {error && (
+        <p className="banner banner-warning" role="alert">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p className="banner banner-info" role="status">
+          {notice}
+        </p>
+      )}
+      {list.data && items.length === 0 && <p className="muted">Aucun travail non retenu gardé sur ce poste pour le compte choisi.</p>}
+      {items.length > 0 && (
+        <>
+          <p className="small muted">
+            {items.length} entrée(s), {sizeText(list.data!.totalBytes) || '0 o'} sur ce poste.{' '}
+            <Button disabled={busy} onClick={() => void eraseAll()}>
+              Tout effacer…
+            </Button>
+          </p>
+          <RecoveryGroups items={items} busy={busy} onOpen={(id) => void open(id)} onExport={(ids) => void exportIds(ids)} onErase={(ids, what) => void erase(ids, what)} />
+        </>
+      )}
+      {opened && (
+        <article className="card" aria-label="Entrée consultée">
+          <pre className="small">{opened.text}</pre>
+          <p className="small muted">Ajoutée au dossier le {formatDateTime(opened.item.createdAt)}.</p>
+          {opened.absolutePath && (
+            <Button disabled={busy} onClick={() => void act(async () => void (await call('shell.openPath', { path: opened.absolutePath! })))}>
+              Ouvrir le fichier gardé
+            </Button>
+          )}
+          <Button onClick={() => setOpened(null)}>Fermer</Button>
+        </article>
+      )}
+    </section>
+  );
+}
