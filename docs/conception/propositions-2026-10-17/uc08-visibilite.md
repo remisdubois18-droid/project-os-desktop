@@ -3,8 +3,9 @@
 > ce qui précède (`docs/DECISIONS.md` l. 240-326 ; journal mot pour mot `docs/revue/REVUE_2026-10-20.md` ; verdicts par ancienne décision
 > `docs/revue/droits-themes-2026-10-20.md`), ainsi que le plan de reprise validé le 2026-10-23 (`docs/revue/PLAN_REPRISE_2026-10-20.md`,
 > point (d), UC08). Statut : **à relire (v18)** — tour de relecture accordé en plus par le propriétaire. Branche
-> `claude/chantier-uc08-visibilite`, tête **`4f14dcde`** (fusion de la coordination `976bcdce`) ; `src/` et `tests/` y sont ceux de la
-> coordination [V : `git diff --stat origin/claude/cool-curie-c6snmd HEAD -- src tests` vide]. Seul ce fichier est modifié ; aucun commit ;
+> `claude/chantier-uc08-visibilite`, base **`4f14dcde`** (fusion de la coordination `976bcdce`) ; depuis, la session a commité deux
+> brouillons de cette fiche (`0abd3c7a`, `4fd1e604`), seuls changements ; `src/` et `tests/` y sont ceux de la coordination [V : `git diff
+> --stat origin/claude/cool-curie-c6snmd HEAD -- src tests` vide]. Seul ce fichier est modifié ; aucun commit ;
 > aucun code. Sondes dans deux arbres détachés de `4f14dcde` sous `/dev/shm/uc08v18/` (`node_modules` relié), retirés ensuite ; scripts et
 > sorties sous `/tmp/claude-0/-home-user-project-os-desktop/7ce8c1c8-8b01-572d-afee-6538344bbc7f/scratchpad/v18/` (hors dépôt).
 
@@ -35,7 +36,7 @@ mot ; **[C]** choix de la coordination (réversible) ; **[H]** hypothèse ; **[P
    créés comme rôles modifiables ; mode personnalisation = lignes modifiables par l'administrateur ; (e) migration additive (colonne
    `grid`), rôles existants inchangés tant que l'administrateur ne les convertit pas, et la portée reçue par un PC suit la grille.
 6. **Questions au propriétaire** : aucune indispensable (§4.4).
-7. **Chevauchements** (§3.11) : STU (ligne « Méthodes », STU-4), SEC (Journal SEC-2c, import par domaine SEC-3r, portefeuille), SD
+7. **Chevauchements** (§3.11) : STU (ligne « Méthodes », STU-4), SEC (Journal SEC-2c ; SEC-3 et SEC-4 refaits par domaine, SEC-3r ; portefeuille), SD
    (serveur qui vérifie la grille, portée reçue, écriture depuis une copie, génération au serveur), AP (IA refusée au compte de portée
    partielle en v1), CF (ligne « Importer et connecteurs »), PIL (« tout voir » pour valider et clôturer ; compte rendu Word ou PDF).
 
@@ -154,21 +155,41 @@ REV-DR-8 à REV-DR-12) et dans les mentions en italique de `docs/DECISIONS.md` [
   ne le lit pas ; variante `element` (défaut : `items.get`, ou `meetings.get` pour une réunion, `documents.get` pour un document géré) ou
   `strict` (`items.get` seul) ; la sonde b reconnaît l'élément par sa **ligne brute** et, dans `check()`, l'élément d'une entité de module ;
 - `UC08_ACCEPT=1` : sonde a, dans `decide` du noyau (deux voies), variante `valider` (écriture équivalente ou `proposals.accept`) ou
-  `strict` ; sonde b, dans `meetings.acceptProposal` seulement, stricte, lecture exigée aussi pour une création (forme retenue, §3.3).
+  `strict` ; sonde b, dans `meetings.acceptProposal` seulement, stricte, lecture exigée aussi pour une création (variante écartée, §3.3).
 
-| Cas (essai de sonde) | Tête | LIRE `element`, ACCEPT (sonde b) | Variantes strictes de la sonde a |
+| Cas (essai de sonde) | Tête | LIRE `element`, ACCEPT `valider` (forme retenue) | Variantes strictes (ACCEPT : sonde b) |
 |---|---|---|---|
 | Wil (écrit le type action, ne lit rien) : `items.update` d'une action « SECRET-E1 » | accepté, secret rendu | **refusé**, `readRequired: true`, rien rendu | refusé |
 | WilP (« Lire un projet », écrit les actions sans les lire) | accepté, secret rendu | **refusé** | refusé |
 | Sec (groupe `meetings` entier, sans `items.get`) : `meetings.updateNotes` | accepté | accepté (lit la réunion par `meetings.get`) | **refusé** |
 | Wo (écrit les réunions sans les lire) : `meetings.updateNotes` | accepté | **refusé** | refusé |
 | Lea (lit et écrit tout) : `items.update` | accepté | accepté (garde) | accepté |
-| Max (lit tout, groupe `meetings` en écriture) : `meetings.acceptProposal` d'une création d'action | accepté | **refusé** (`proposal_acceptance`) | refusé |
-| ValM (lit tout, `proposals.accept` sur les actions, `meetings.acceptProposal`) : idem | accepté | **refusé** | refusé (accepté en variante `valider`) |
-| Val (lit tout, `proposals.accept` sur les actions) : `proposals.accept` d'une création | accepté | accepté (voie inchangée) | refusé en variante stricte de la sonde a |
+| Max (lit tout, groupe `meetings` en écriture) : `meetings.acceptProposal` d'une création d'action | accepté | **refusé** | refusé (`proposal_acceptance`) |
+| ValM (lit tout, `proposals.accept` sur les actions, `meetings.acceptProposal`) : idem | accepté | accepté (« Valider ») | **refusé** |
+| Val (lit tout, `proposals.accept` sur les actions) : `proposals.accept` d'une création | accepté | accepté (voie inchangée) | refusé (sonde a stricte) |
 | Lea : `meetings.acceptProposal` | accepté | accepté (garde) | accepté |
 
-**Suites complètes** [V : `full-run.txt`, `full2-run.txt`, journaux `full.log`, `full2.log`] : ⟦RESULTATS⟧
+**Suites complètes** (`npx vitest run --maxWorkers=3`, sous la charge de deux autres suites complètes lancées en parallèle par les agents
+de REGEN et d'ACCEPT) [V : `full-run.txt`, `full2-run.txt`, journaux `full.log`, `full2.log`] :
+- **sonde a** (`UC08_LIRE=1 UC08_LIRE_SW=1 UC08_ACCEPT=1`, variantes `element` et `valider` ; 1 439 s) : 519 fichiers, 5 654 essais ;
+  **15 échecs dans 10 fichiers** : 10 d'environnement connus (`documents-one` ×4, `extensions-x3-securite` ×2, `extensions-x3` ×1,
+  `formats-pieces` ×2, `formats-matrix` ×1) ; 3 dépassements du délai de 20 s sous la charge (`connectors-guards` ×1,
+  `controle-chevauchements-portee` ×2 : verts rejoués seuls, avec et sans les gardes) ; **1 dû à LIRE** (`acces-fuites-preparation-divergences`,
+  cas Wo, l. 279) ; 1 dû à un défaut de la sonde a, corrigé par la sonde b (`acces-rattachement-reunion` l. 426 : `lookup.item` analyse les
+  champs d'une ligne corrompue et lève avant la décision, `INTERNAL` au lieu de `FORBIDDEN`). ACCEPT, variante `valider` sur les deux voies :
+  **aucun essai existant rouge** ; en variante stricte sur la voie `proposals.accept`, les deux acceptations de Val (`access-service-writes`,
+  P36-2, l. 175-176) le deviendraient. Journal : 9 refus de LIRE dans des cas qui attendaient déjà un refus, désormais donné par LIRE
+  (`access-recordings` : Max ×2, écriture sans lecture ; `access-review-r1` R7 : Carla ; `acces-canaux-reunion` C6c : Wil ;
+  `acces-fuites-preparation-divergences` : Typ ×3 et Pre ×1 sur `applyDivergence`, écriture de service) ; 5 écritures permises par la seule
+  lecture du module (`meetings-access` : Ana ×3 sur des points et participants ; `access-review-r3` T4 : Cid ×2 sur `documents.importVersion`),
+  qui seraient rouges en variante stricte ;
+- **sonde b** (LIRE `element` à ligne brute et élément de module ; ACCEPT stricte sur la seule voie des réunions ; 957 s) : 519 fichiers,
+  5 654 essais ; **13 échecs dans 9 fichiers** : les 10 d'environnement ; 2 dépassements sous la charge (`controle-chevauchements-portee`
+  ×1, `import-bornes-enregistrement` ×1 : mesure de durée, 1 126 ms pour une borne de 800 ; verts rejoués seuls avec les gardes) ; **1 dû à
+  LIRE**, le même cas Wo ; `acces-rattachement-reunion` vert (ligne brute). **Aucun refus d'ACCEPT dans toute la suite** : aucun essai
+  existant n'accepte en réunion sans pouvoir faire l'écriture. Journal : mêmes refus de LIRE dans des cas qui attendaient un refus ;
+  17 éléments reconnus par le module (16 acceptations et 1 rejet en réunion : `meetings-copies`, `meetings-guests`,
+  `acces-rattachement-reunion`), tous lus, aucun refus.
 
 **Sondes antérieures encore valables** : REGEN (tour 3, `pause-2026-10-20/sondes-t3/` : `regen-Zed`, `regen-Wno`, `regen-Zcr`, `regen-Rul`
 rouges ; gardes Lea, Typ, Lcr ; les 22 fichiers qui appellent `documents.generate` : 249 sur 249 verts sous la garde ; charge de
@@ -186,15 +207,17 @@ Contrôle fait le **2026-10-23** à `4f14dcde` [V : `git fetch --all --prune` (1
 | `claude/chantier-uc08-visibilite` | `4f14dcde` | 6 commits non intégrés, tous dans `docs/` (fiche, note de pause, rapports, sondes) |
 | `claude/chantier-sd-documents` | `18ea3355` | **`sd-T1c` en pause** (`b7298bdc`, `2bed4326`) : `src/core/access/catalog.ts` (+13 : quatre méthodes `sync.recovery*` toujours permises), `tests/unit/access.test.ts`, `sync/service.ts` ; tête de la file de `catalog.ts`, avant RJ et G1a |
 | `claude/chantier-ap-assistants`, `-cf-connecteurs`, `-sec-fuites-modules`, `-stu-studio-methodes` | `9969e0f5`, `1e6f63f7`, `72469e97`, `f0f9cb5c` | **aucun** fichier des tranches [V : `git log` vide sur ces chemins] ; fiche STU v1 : demande STU-4 (ligne « Méthodes ») ; fiche SEC : SEC-2c (Journal) demande sa place sur `access/service.ts` après LIRE |
-| `.claude/worktrees/agent-a287c302c7e58775d` (REGEN, verrouillé) | `4f14dcde` + travail non commité | `documents/service.ts` (+14) : décision de lecture avant `syncOne` pour une régénération, dans la transaction pour une création [V : `git diff`] |
-| `.claude/worktrees/agent-ab1526228d2dfe169` (ACCEPT, verrouillé) | `4f14dcde` + travail non commité | `meetings/service.ts` (`assertAcceptable`), `tests/integration/acces-acceptation-proposition.test.ts` (nouveau) [V : `git diff`, `git status`] |
+| `.claude/worktrees/agent-a287c302c7e58775d` (REGEN, verrouillé) | `9aa5d475` (commit de construction, non poussé) | `documents/service.ts` (+145), `tests/integration/acces-regeneration.test.ts` (nouveau) : décision de lecture avant `syncOne` pour une régénération, dans la transaction pour une création [V : `git show --stat`] |
+| `.claude/worktrees/agent-ab1526228d2dfe169` (ACCEPT, verrouillé) | `0c771547` (commit de construction, non poussé) + reprise en cours | `meetings/service.ts` (`assertAcceptable`), `tests/integration/acces-acceptation-proposition.test.ts` (nouveau) ; la reprise ajoute la branche « Valider » (`proposals.accept`) [V : `git show --stat`, `git diff`] |
 | `agent-a1d368c51bf0ee80c`, `agent-a3af460e754d95364` | `6c03a99c`, `90da5ace` | arbres d'E2-b et de FRR, terminés, intégrés |
 | Branches anciennes (`claude/chantier-a` à `-u`, `devin/*`, `codex/*`, `reprise/2026-10-14-*`) | — | sur ces fichiers, plus récent commit non intégré le **2026-10-13** [V] ; aucune branche SAV ni PIL poussée |
 
 Registre à `4f14dcde` : ligne UC08 l. 89 ; table « ordre de passage » l. 560-582 (`catalog.ts` l. 574 ; `providers/service.ts` l. 575 ;
 **`access/service.ts` l. 576 : `uc08-FRR` → `uc08-FIP-a` → `uc08-RO-2` → …** ; `docs/guide/**` l. 581 : `uc08-RO-2` → … ; zone SD l. 582) ;
 responsables C-3 l. 650-665 (`partial-write.ts` à `uc08-RO-1s`). Ces files citent RO-2 et RO-1s, supprimées : à réécrire (C-30, §4.3).
-`npm run lint:overlaps` : limite connue de la table des chevauchements coupée après CH-59 (registre l. 676-680).
+`npm run lint:overlaps` : « aucun chevauchement trouvé », avec la limite connue de la table des chevauchements coupée après CH-59
+(registre l. 676-680) ; `check-overlaps.mjs --chantier UC08` : « vérification incomplète » (fiche sans section « Fichiers attribués », voulu :
+les zones sont au registre ; le contrôle signale aussi « aucune base commune » avec l'assemblage, à examiner par la coordination) [V].
 
 ## 2. Conception [P]
 
@@ -346,7 +369,8 @@ attribution sur l'espace (un Responsable attribué sur un seul projet ne crée p
 | Comptes et droits ; Sauvegardes et export ; Connexions et réglages | M | A | A | A | A | A | A | A | A |
 
 Sources [D] et choix [P] : Administrateur = « toutes les capacités » (permission `all` gardée, méthodes sans précision et méthodes
-futures comprises) ; Responsable, Contributeur, Observateur : contenu actuel (`presets.ts` l. 19-38, 56-60) redit en lignes ; Importer et
+futures comprises) ; Responsable, Contributeur, Observateur : contenu actuel (`presets.ts` l. 19-38, 55-60) redit en lignes, sauf ce que les décisions ferment
+(importer, IA, connexions, sauvegardes) ; Importer et
 IA : Administrateur et Responsable seulement [D REV-DR-11, REV-IA-5 c] ; Méthodes : STU-4 et REV-ST-2 ; Modèles de documents : REV-DO-1 ;
 Sauvegardes : REV-DE-3 (a) ; Connexions : REV-DR-12 (f) ; Intervenant et Secrétaire « cochent « seulement ce qui le concerne » sur les
 actions » [D REV-DR-12 a, texte du bloc, `droits-themes` l. 417-420] ; Secrétaire : Réunions sur Modifier, il rédige, publie, transcrit et
@@ -466,8 +490,8 @@ l'administration ; (6) libellés à l'écran (« Valider » ; « Publier » sur 
   de l'élément à créer pour une acceptation en réunion.
 - **Refus décidés à blanc non tracés** : REGEN, ACCEPT, E2-b, règle 3 d'E2 et `applyDivergence` ne laissent pas de trace au journal des
   refus.
-- **Valideur avant la grille** : avec ACCEPT, le préréglage Valideur (sans « Créer un objet ») n'accepte plus en réunion une proposition de
-  création ; il l'accepte toujours par `proposals.accept` (P36-2) ; la case « Valider » de G1b lui rend l'acceptation en réunion.
+- **Valideur avant la grille** : il garde l'acceptation, en réunion comme hors réunion, par sa capacité `proposals.accept` décidée sur
+  l'élément (ACCEPT, branche « Valider ») ; la lecture d'un élément à créer n'est décidée qu'en réunion.
 - Rattachement à une réunion (E2) : critère « est une réunion » par le trait ; limite de la migration qui le retire (note d'E2).
 - « Vérifié » (R-30) demande Windows, deux postes réels et la recette humaine ; l'essai à deux vrais PC est reporté (REV-EQ-5 b).
 
@@ -537,7 +561,17 @@ T0 (`0489843f`), T1e (`53108180`), T8 (`989041f2`), E2 (`c674e4a3`), ACC-1a (`ac
     cible typée sans sujet → WilR (action qui le nomme) refusée ; permissions dérivées comptées → « Wil invité d'une réunion qui a produit
     l'action » passe ; point (2) retiré → l'écriture de service est accordée ; élément de module ignoré (b) → Wo modifie le point de l'ordre
     du jour ; `items.get` seul (variante stricte) → garde Sec rouge ; existence par `lookup.item` → cas de la ligne corrompue rouge.
-- **Essais existants qui deviennent rouges** [V : suite complète sous la sonde b, `full2-run.txt`] : ⟦RELEVE-LIRE⟧
+- **Essais existants qui deviennent rouges** [V : suites complètes sous les sondes a et b, §1.4] : **un seul cas**.
+
+  | Fichier (responsable) | Cas | Cause | Adaptation, par qui |
+  |---|---|---|---|
+  | `tests/integration/acces-fuites-preparation-divergences.test.ts` (COORD : chantier `fuites-preparation-divergences` intégré ; modifié par FRR) | « meetings.updateNotes et meetings.setMeetingType : même détail réduit que meetings.get (lecteur-rédacteur, rédacteur seul) », l. 279 | Wo écrit la réunion par une permission d'objet sans la lire : `meetings.updateNotes` lui est désormais refusé | **LIRE**, annonce P-6 : la partie Wo devient « refus `FORBIDDEN`, `readRequired: true`, notes inchangées, relues par l'administratrice » ; la partie Rui (lit et écrit la réunion) ne change pas ; la limite « Wo garde i2 et i6 » de FRR tombe (§9) |
+
+  **Verts dont le refus vient désormais de LIRE** (la revue de LIRE vérifie que le refus que chaque cas examine reste essayé par un
+  compte qui lit l'élément, sinon LIRE ajoute ce cas, annonce P-6) : `access-recordings` (Max, transcription et extraction en écriture
+  sans lecture), `access-review-r1` R7 (Carla), `acces-canaux-reunion` C6c (Wil, `proposals.create`), `acces-fuites-preparation-divergences`
+  (Typ ×3, Pre ×1 : `applyDivergence`, écriture de service). **Verts par la seule lecture du module**, rouges sous la variante stricte :
+  `meetings-access` (Ana : points et participants), `access-review-r3` T4 (Cid : `documents.importVersion`).
 - **Modèle et effort** : construction Opus 5.5, xhigh ; relecture Opus 5.5, xhigh. **Estimation** : 2 à 3,5 h.
 
 ### 3.2 REGEN : générer exige de lire chaque élément que le modèle utilise (UC08-REGEN, REV-DO-3 a) — en construction
@@ -557,7 +591,7 @@ T0 (`0489843f`), T1e (`53108180`), T8 (`989041f2`), E2 (`c674e4a3`), ACC-1a (`ac
   condition de tout le type.
 - **Où** : **avant toute écriture** — pour une régénération, avant la conservation d'une modification hors application (`syncOne(…,
   'refuse')`, l. 1690, qui peut enregistrer une version) ; pour une création, dans la transaction, après `buildRenderModel` (l. 1738) et
-  avant le premier fichier (l. 1741), le document créé étant annulé avec elle [V : arbre de construction, `git diff`]. Refus : aucun
+  avant le premier fichier (l. 1741), le document créé étant annulé avec elle [V : construction `9aa5d475`]. Refus : aucun
   fichier, aucune version, aucun événement.
 - **Refus** : `FORBIDDEN`, un seul message quel que soit l'élément illisible : « Génération refusée : le modèle reprend des éléments que le
   compte « X » ne peut pas lire ; celui qui génère un document complet doit pouvoir lire tout ce qu'il reprend. Demandez cette lecture à
@@ -570,8 +604,8 @@ T0 (`0489843f`), T1e (`53108180`), T8 (`989041f2`), E2 (`c674e4a3`), ACC-1a (`ac
   ou placée dans `access` à G1b, au choix de la coordination (C-32).
 - **Serveur** [D REV-DO-3 (a)] : le point ne rejoue pas `documents.generate` ; vérifier au serveur qu'une version générée l'a été par un
   compte qui lit tout ce que le modèle reprend relève de **SD** (dépôt de la version au point, `sync-server/authority.ts`) ; note P-9.
-- **Fichiers** : `src/backend/modules/documents/service.ts` (`generate` et fonctions privées) ; `tests/integration/acces-generation-lecture.test.ts`
-  (nouveau, hors des essais `documents*` de la zone SD). Aucun contrat, aucune migration, aucun écran (`GenerateDialog.tsx` l. 33 affiche
+- **Fichiers** : `src/backend/modules/documents/service.ts` (`generate` et fonctions privées) ; `tests/integration/acces-regeneration.test.ts`
+  (nouveau, nom retenu par la construction `9aa5d475`, hors des essais `documents*` de la zone SD). Aucun contrat, aucune migration, aucun écran (`GenerateDialog.tsx` l. 33 affiche
   l'erreur par le chemin commun).
 - **Essais** (repris de la v17, sonde du tour 3) : rouges **Zed** (« Lire un projet », lit et écrit les notes ; portée `entire`), **Wno**
   (portée `none`), **Zcr** (création), **Rul** (« @moi », une action ne le nomme pas), **RulF** (action terminée hors de la liste
@@ -581,39 +615,45 @@ T0 (`0489843f`), T1e (`53108180`), T8 (`989041f2`), E2 (`c674e4a3`), ACC-1a (`ac
   fichier (« aucune version de plus » échoue), message qui nomme l'élément ; charge : 1 500 actions sous 5 s.
 - **Modèle et effort** : construction Opus 5.5, xhigh ; relecture Opus 5.5, xhigh. **Estimation** : 2 à 3,5 h.
 
-### 3.3 ACCEPT : accepter exige le droit de créer ou de modifier l'élément visé, et de le voir (REV-RE-1, REV-DR-8) — en construction
+### 3.3 ACCEPT : accepter exige le droit de créer, de modifier ou de valider l'élément visé, et de le voir (REV-RE-1) — en construction
 
 - **UC.** UC-08, UC-29, UC-33, UC-36 ; [D] REV-RE-1 : « tout doit être géré avec les droits et les profils » ; REV-DR-8.
 - **Constat** [V : sonde v18] : `meetings.acceptProposal` est en `entity()` (`catalog.ts` l. 259), résolu au projet par l'historique ; la
   création ou la modification qu'elle porte passe par les services du noyau hors opération de service, donc sans décision
   (`session.authorizeServiceWrite` sans effet, `session.ts` l. 343-346). Max (lit tout, écrit les réunions) crée une action sans « Créer un
   objet ».
-- **Règle** [P, consigne de la session] : accepter en réunion n'est accordé que si le compte de l'appel peut faire **lui-même** l'écriture
-  que porte la proposition et **voir** l'élément visé, décidé à blanc (`decidedForCaller`, `core/proposals.ts` l. 160) sur la vraie cible,
-  avec les valeurs retenues :
-  - création : `items.create` et `items.get` sur l'élément à créer (projet, type, titre et champs de la proposition et des modifications de
-    l'acceptation, état initial du workflow, champs calculés) ;
-  - modification : `items.get` sur l'élément courant, `items.update` sur l'élément tel qu'il serait ;
-  - transition : `items.get`, `items.transition` vers l'état proposé.
+- **Règle** [P, consigne de la session ; REV-RE-1 : « Valider » ou « Modifier » sur le domaine créé] : accepter en réunion n'est accordé
+  que si le compte de l'appel **voit** l'élément visé et a, sur cet élément, **ou bien** le droit de faire lui-même l'écriture que porte la
+  proposition, **ou bien** la capacité propre « Accepter une proposition » (`proposals.accept`, décidée sur l'élément visé ou à créer,
+  P36-2 : la forme d'aujourd'hui de « Valider », que la case de la grille compilera) ; décidé à blanc (`decidedForCaller`,
+  `core/proposals.ts` l. 160) sur la vraie cible, avec les valeurs retenues :
+  - création : `items.create` (ou `proposals.accept`) et `items.get` sur l'élément à créer (projet, type, titre et champs de la proposition
+    et des modifications de l'acceptation, état initial du workflow, champs calculés) ;
+  - modification : `items.get` sur l'élément courant ; `items.update` sur l'élément tel qu'il serait (ou `proposals.accept`) ;
+  - transition : `items.get` ; `items.transition` vers l'état proposé (ou `proposals.accept`).
   Avant toute écriture ; élément visé introuvable : cible non résolue ; jamais au rejeu reçu (`attachmentCheckedHere`) ; à l'origine et au
-  point ; toujours accordé en mode individuel. Refus `FORBIDDEN`, un seul message sans titre ni valeur, `reason: 'proposal_acceptance'`.
-  **Aucune permission nouvelle** : la case « Valider » vient avec la grille (G1b : ACCEPT acceptera alors « écriture équivalente ou
-  `proposals.accept` sur l'élément », ce qui est le « Valider ou Modifier sur le domaine créé » de REV-RE-1). Le rejet ne change pas.
-- **Voie `proposals.accept`** : déjà décidée sur l'élément visé ou à créer par sa capacité propre (`catalog.ts` l. 202, P36-2), qui est le
-  « Valider » d'aujourd'hui ; elle n'est concernée que par « le voir » : pour un élément existant, LIRE l'exige ; pour une création,
-  lecture de l'élément à créer non décidée (limite jusqu'à G1b, où « Valider » compile la lecture) [P : aucun préréglage n'a
-  `proposals.accept` sans lecture].
-- **Écart relevé dans l'arbre de construction** [V : `git diff` de l'arbre `agent-ab1526228d2dfe169`, le 2026-10-23 vers 14 h 20 UTC] : la lecture de l'élément à
-  créer n'y est pas décidée pour une création ; la consigne (« et de le voir ») la demande ; à ajouter avant la livraison, ou à justifier
-  par la relecture (les valeurs rendues sont celles de la proposition, que le compte lit).
+  point ; toujours accordé en mode individuel. Avec LIRE, accepter en réunion exige aussi de lire la réunion (élément rendu par le
+  module). Refus `FORBIDDEN`, un seul message sans titre ni valeur, `reason: 'proposal_acceptance'`.
+  **Aucune permission nouvelle** : la case « Valider » vient avec la grille, qui la compile en `proposals.accept` sur les éléments de la
+  ligne ; ACCEPT n'a alors rien à changer. Le rejet ne change pas. Variante écartée : l'écriture équivalente seule (sonde b, stricte) ôterait
+  au préréglage Valideur, qui n'a ni « Créer » ni « Modifier un objet », l'acceptation en réunion jusqu'à la grille [V : ValM refusé].
+- **Voie `proposals.accept`** : déjà décidée sur l'élément visé ou à créer par sa capacité propre (`catalog.ts` l. 202, P36-2) ; elle
+  n'est concernée que par « le voir » : pour un élément existant, LIRE l'exige ; pour une création, la lecture de l'élément à créer n'est
+  pas décidée (limite jusqu'à G1b, où « Valider » compile la lecture) [P : aucun préréglage n'a `proposals.accept` sans lecture].
+- **Écart relevé dans l'arbre de construction** [V : `0c771547` et sa reprise en cours, `git diff` vers 15 h UTC] : la lecture de
+  l'élément à créer n'y est pas décidée pour une création ; la consigne (« et de le voir ») la demande ; à ajouter avant la livraison, ou à
+  justifier par la relecture (les valeurs rendues sont celles de la proposition, que le compte lit).
 - **Fichiers** : `src/backend/modules/meetings/service.ts` (`assertAcceptable`, appelé dans `acceptProposal` avant les alertes et
   `proposals.accept`) ; `tests/integration/acces-acceptation-proposition.test.ts` (nouveau) ; essais existants adaptés.
 - **Essais** : rouges **Max** (lit tout, groupe `meetings` en écriture) : acceptation d'une création d'action, d'une modification et d'une
   transition ; **MaxL** (écrit les actions sans les lire) : modification refusée ; **Cara** (« @moi », crée des actions à son nom) :
   création d'une action qui ne la nomme pas refusée ; gardes **Lea** et **Basile** (écrit les actions), Cara sur une action qui la nomme,
-  mode individuel, rejeu reçu ; mutations : contrôle retiré, valeurs de la proposition sans les modifications de l'acceptation (Cara
-  passe), lecture omise, écriture décidée sur le projet au lieu de l'élément, message qui nomme l'élément.
-- **Essais existants touchés** [V : sonde b, `full2-run.txt`] : ⟦RELEVE-ACCEPT⟧
+  mode individuel, rejeu reçu ; **ValM** (lit tout, `proposals.accept` sur les actions, `meetings.acceptProposal`) : accepté (branche
+  « Valider ») ; mutations : contrôle retiré, valeurs de la proposition sans les modifications de l'acceptation (Cara passe), lecture
+  omise, branche « Valider » décidée sur le projet au lieu de l'élément, écriture décidée sur le projet, message qui nomme l'élément.
+- **Essais existants touchés** [V : sondes a et b, §1.4] : **aucun**, ni sous la forme retenue (sonde a, deux voies) ni sous la variante
+  stricte de la voie des réunions (sonde b : aucun refus d'ACCEPT dans la suite) ; seule la variante stricte de la voie `proposals.accept`
+  (écartée) rendrait rouges les deux acceptations de Val (`access-service-writes`, P36-2, l. 175-176).
 - **Modèle et effort** : construction Opus 5.5, xhigh ; relecture Opus 5.5, xhigh. **Estimation** : 1,5 à 3 h.
 
 ### 3.4 RJ : rejet d'une proposition de réunion décidé sur la réunion — en file (`catalog.ts` : après `sd-T1c`)
@@ -682,14 +722,14 @@ T0 (`0489843f`), T1e (`53108180`), T8 (`989041f2`), E2 (`c674e4a3`), ACC-1a (`ac
 |---|---|---|---|---|
 | **G0** (coordination) | contrat du §2.2.2 et du §2.2.5 : types, schémas, `access.setGridLines`, paramètre `grid` de `createRole` et `updateRole`, ligne du journal des contrats | `src/core/contracts/api/access.ts`, `docs/CONTRACTS.md` | `tests/unit/access-contract.test.ts` (schémas : grille valide, case inconnue refusée, `mine` sur une ligne qui ne l'a pas refusé) | validation de ce format |
 | **G1a** (noyau pur) | lignes fournies (`domains.ts`), compilation (`grid.ts`), `line` et `level` du catalogue, neuf modèles (`presets.ts`), `personFieldsOf` (généralise `designationFieldsOf`) ; aucun branchement | `src/core/access/{domains,grid,catalog,presets,designation}.ts` (`domains.ts`, `grid.ts` nouveaux) | `acces-grille-compilation.test.ts` (nouveau) : chaque capacité précisée a une ligne et un niveau ; « Modifier » compile « Voir » ; `mine` ne compile ni création ni suppression ; neuf modèles = table du §2.2.4 (instantané) ; Administrateur = `all` ; `tests/unit/access.test.ts` (cinq clés → neuf, l. 227) | G0 ; `sd-T1c`, RJ (file de `catalog.ts`) |
-| **G1b** (branchement) | portée « trait » et port `concerns` (`decision.ts`, `targets.ts`) ; permissions effectives = grille ∪ avancées ; portée reçue (`reach.ts`) ; IA refusée au compte `partial` (§2.2.7, prédicat mémorisé) ; ACCEPT étendue à « Valider » ; écritures `meetings.*` en `entity()` passées en `moduleEntity()` ; délégation ; aperçu (`effective`) ; migration `access.0003_role_grid` ; création des neuf rôles à l'activation du mode équipe | `src/core/access/{decision,targets,delegation,catalog}.ts`, `src/backend/modules/access/{service,reach,index,migrations}.ts`, `meetings/service.ts` (ACCEPT) | `acces-grille-decision.test.ts` (nouveau) : Carla (Intervenante) fait avancer son action et dépose la nouvelle version du devis lié, ne supprime ni ne crée ; Rémi (Secrétaire) rédige, publie, transcrit, rejette, n'ouvre ni n'accepte l'action proposée ; Hugo (tout sauf décisions) ; Direction : portefeuille sans détail ; ValM accepte en réunion avec « Valider » ; IA refusée à Rémi (`partial`), permise à Bruno ; portée reçue `partial` pour « Projet » V + Décisions A (mutation : ancienne règle → `entire`) ; mémo du prédicat (compteur, mutation) ; `acces-sens-inchange` (rôle sans grille : décisions inchangées, instantané) ; rejeu au point réel | G1a ; LIRE, FIP-a (file d'`access/service.ts`) ; ACCEPT intégrée |
+| **G1b** (branchement) | portée « trait » et port `concerns` (`decision.ts`, `targets.ts`) ; permissions effectives = grille ∪ avancées ; portée reçue (`reach.ts`) ; IA refusée au compte `partial` (§2.2.7, prédicat mémorisé) ; lecture de l'élément à créer pour la voie `proposals.accept` ; écritures `meetings.*` en `entity()` passées en `moduleEntity()` ; délégation ; aperçu (`effective`) ; migration `access.0003_role_grid` ; création des neuf rôles à l'activation du mode équipe | `src/core/access/{decision,targets,delegation,catalog}.ts`, `src/backend/modules/access/{service,reach,index,migrations}.ts`, `core/proposals.ts` (lecture à la création) | `acces-grille-decision.test.ts` (nouveau) : Carla (Intervenante) fait avancer son action et dépose la nouvelle version du devis lié, ne supprime ni ne crée ; Rémi (Secrétaire) rédige, publie, transcrit, rejette, n'ouvre ni n'accepte l'action proposée ; Hugo (tout sauf décisions) ; Direction : portefeuille sans détail ; ValM accepte en réunion avec la case « Valider » ; IA refusée à Rémi (`partial`), permise à Bruno ; portée reçue `partial` pour « Projet » V + Décisions A (mutation : ancienne règle → `entire`) ; mémo du prédicat (compteur, mutation) ; `acces-sens-inchange` (rôle sans grille : décisions inchangées, instantané) ; rejeu au point réel | G1a ; LIRE, FIP-a (file d'`access/service.ts`) ; ACCEPT intégrée |
 | **G2** (écran) | grille dans « Membres et rôles » : lignes, trois niveaux, cases « le concerne » et « Valider », modèles, lecture approchée d'un rôle sans grille, mode personnalisation (lignes), mode avancé (éditeur actuel) ; R-51 : une ligne sur Aucun retire la rubrique du menu | `src/renderer/features/access/**` | `tests/unit-web/ux-grille-droits.test.ts`, e2e `tests/e2e/grille-droits.spec.ts` (Marc crée Carla Intervenante ; Carla fait avancer son action ; « Supprimer » absent) | G1b ; maquette montrée au propriétaire (contenu des modèles) |
 | **G3** (migration des espaces) | espace d'équipe existant : rôles inchangés, « Ajouter les modèles manquants », conversion d'un rôle avec l'écart affiché ; point et poste anciens (refus montré, travail gardé) | `src/backend/modules/access/service.ts` (conversion, écart), `src/renderer/features/access/RoleEditor.tsx` | `acces-grille-migration.test.ts` (espace d'essai d'avant G1b rouvert : décisions identiques, aucun rôle changé ; conversion : écart exact) ; essai de rejeu vers un point sans `grid` | G2 |
 | **G4b** (guides) | chapitre `13-comptes-equipe.md` (grille, modèles, personnalisation, exemples Carla, Rémi, Direction) ; cellules UC-08 et UC-36 de `etats.md` | `docs/guide/**`, `tests/unit/guide-limites-uc08.test.ts` | attentes et cas négatifs ; captures relues | G2 |
 
 Chevauchements : **STU** (ligne « Méthodes » : la demande STU-4 est reprise telle quelle au §2.2.1 ; stu-T2 lit la grille quand G1b est
-intégrée) ; **SEC** (SEC-2c, Journal filtré selon la grille : sur `access/service.ts` après LIRE ; SEC-3r, « rien créé dans une ligne
-d'éléments non vue en entier », lit `domains.ts` après G1a ; portefeuille : vrais chiffres de la Direction, après G1b) ; **SD** (serveur
+intégrée) ; **SEC** (SEC-2c, Journal filtré selon la grille : sur `access/service.ts` après LIRE ; SEC-3r (SEC-3 et SEC-4 refaits par domaine : « rien créé dans une
+ligne d'éléments non vue en entier ») lit `domains.ts` après G1a ; portefeuille : vrais chiffres de la Direction, après G1b) ; **SD** (serveur
 qui vérifie la grille, REV-DR-7 ; écriture depuis une copie, REV-DR-6, garde « copie reçue, en lecture seule » de `core/handlers.ts`
 l. 114-121 ; portée reçue de G1b ; génération au serveur ; message clair sur le PC d'un collègue, REV-DR-12 b) ; **AP** (IA refusée au compte
 `partial` : règle posée par G1b dans `check()`, sans toucher `providers/**` ; D5 (b) sur la copie reste à AP) ; **CF** (ligne « Importer
@@ -732,7 +772,8 @@ Reprises de la v17, sans la lecture seule de RO-2 ; « partiel » y garde son se
 | `src/core/access/{decision,targets,delegation,designation,presets}.ts`, `domains.ts`, `grid.ts` | G1a, G1b | une à la fois, avec `catalog.ts` |
 | `src/core/contracts/api/access.ts` | G0, puis T1g-n, T2a | coordination |
 | `src/core/access/partial-write.ts` et son essai | PW | `uc08-PW` seule |
-| `src/backend/modules/meetings/service.ts`, `guests.ts` | ACCEPT, FIP-a, G1b, T1g-n | `uc08-ACCEPT` → `uc08-FIP-a` → `uc08-G1b` → `uc08-T1g-n` |
+| `src/backend/modules/meetings/service.ts`, `guests.ts` | ACCEPT, FIP-a, T1g-n | `uc08-ACCEPT` → `uc08-FIP-a` → `uc08-T1g-n` |
+| `src/backend/modules/core/proposals.ts` | G1b (lecture à la création, voie `proposals.accept`) | file de `core/**` partagée avec STU (stu-T4, stu-T5 touchent d'autres fichiers) |
 | `src/backend/modules/documents/service.ts` (zone SD) | REGEN | `uc08-REGEN` (passage cédé), puis la file de SD |
 | `src/backend/modules/access/reach.ts` (lu par le point) | FIP-a, G1b | relecture par SD à G1b |
 | `docs/guide/**`, `guide-limites-uc08.test.ts` | G4a, FIP-b, G4b, T2b | `uc08-G4a` → `uc08-FIP-b` → `uc08-G4b` → `uc08-T2b` ; un tour à LIRE, REGEN ou ACCEPT si elle est intégrée après G4a |
@@ -782,7 +823,7 @@ l'historique ni `meetings.*` ; T2a et T2b annoncent ce que décide `check()`.
 | REV-DR-6, REV-DR-7 | écriture depuis son PC, serveur qui vérifie | SD ; G1b fournit la même décision au point |
 | REV-DR-11, REV-DO-3 (c) | ligne « Importer et connecteurs » ; fichier = Documents, dossier = Import | §2.2.1 ; SEC, CF |
 | REV-DR-12 (a) à (h) | modes et demande d'accès abandonnés ; CDC partiel reporté ; brouillon lisible des lecteurs des réunions ; invité réunion par réunion ; connexions à l'administrateur ; assistant Administration hors grille ; pas de droits par champ | §2.2 ; §8 |
-| REV-RE-1, REV-RE-2, REV-RE-5 | ACCEPT puis « Valider » ; ligne Enregistrements ; publier = Modifier sur les réunions | ACCEPT ; G1b ; §2.2.1 |
+| REV-RE-1, REV-RE-2, REV-RE-5 | ACCEPT : « Valider » (`proposals.accept` sur l'élément) ou « Modifier » (écriture équivalente), et voir ; ligne Enregistrements ; publier = Modifier sur les réunions | ACCEPT ; G1b ; §2.2.1 |
 | REV-PI-1, REV-PI-2, REV-PI-5 | « Valider » sur Phases ; portefeuille selon la grille, Direction voit les chiffres ; tout voir pour valider | §2.2.1 ; SEC ; PIL |
 | REV-DO-3 (a), (b), UC08-REGEN | générer exige de tout voir ; dépôt sans régénérer ni archiver avec « le concerne » | REGEN ; §2.2.2 |
 | REV-DE-3 (a), (b), REV-ST-2, REV-DO-1, REV-IA-3, REV-IA-5 | lignes et modèles par défaut | §2.2.1, §2.2.4 |
@@ -796,8 +837,8 @@ l'historique ni `meetings.*` ; T2a et T2b annoncent ce que décide `check()`.
   pour un document géré), sans permission dérivée ; l'élément d'une partie de réunion est la réunion ; la création n'est pas une
   modification d'un élément enregistré.
 - REGEN : les éléments utilisés sont ceux que lit la construction du modèle de rendu, tous les éléments d'un type listé compris.
-- ACCEPT : « voir » se décide aussi pour l'élément à créer, avec les valeurs retenues ; jusqu'à la grille, `proposals.accept` reste la
-  forme de « Valider » de sa propre voie, et ne vaut pas en réunion.
+- ACCEPT : « voir » se décide aussi pour l'élément à créer, avec les valeurs retenues ; jusqu'à la grille, `proposals.accept` décidée sur
+  l'élément est la forme de « Valider », en réunion comme hors réunion.
 - Grille : un type appartient à une seule ligne d'éléments ; « le concerne » ne crée jamais ; un participant compte s'il est relié à son
   compte ; la portée reçue `entire` exige de tout lire.
 - Neuf modèles : contenu proposé, montré au propriétaire avec la maquette (G2) ; aucun ne change un rôle existant.
@@ -810,7 +851,7 @@ sauf ce qui cite RO-2, RO-1s, ACC-1b, ACC-3, ACC-4 (C-30, C-33).
 - **C-30** (files du registre) : `access/service.ts` (l. 576) : `uc08-FRR` (intégrée `45794a5f`) → `uc08-LIRE` → `SEC-2c` →
   `uc08-FIP-a` → `uc08-G1b` → `uc08-G3` → `uc08-T1a` → `uc08-T1c` → `uc08-T1g-n` → `uc08-FIP-b` (si) → `uc08-T2a` → `sd-T4` ;
   `catalog.ts` (l. 574) : `sd-T1c` → `uc08-RJ` → `uc08-G1a` → `uc08-G1b`, puis les autres à leur tour ; `docs/guide/**` (l. 581) :
-  `uc08-G4a` → `uc08-FIP-b` → `uc08-G4b` → `uc08-T2b` ; ligne nouvelle `meetings/service.ts` : `uc08-ACCEPT` → `uc08-FIP-a` → `uc08-G1b` →
+  `uc08-G4a` → `uc08-FIP-b` → `uc08-G4b` → `uc08-T2b` ; ligne nouvelle `meetings/service.ts` : `uc08-ACCEPT` → `uc08-FIP-a` →
   `uc08-T1g-n` ; ligne nouvelle `documents/service.ts` : `uc08-REGEN`, puis SD. Retirer `uc08-RO-2`, `uc08-RO-1s`, `uc08-T1g-e` de la file
   d'`access/service.ts` (T1g-e est un écran).
 - **C-31** : C-3 d'`access/**` à COORD pour `uc08-LIRE`, `uc08-G1b`, `uc08-G3` (comme pour FIP-a, T1a, T1c, T1g-n, T2a) ; de
@@ -829,12 +870,8 @@ sauf ce qui cite RO-2, RO-1s, ACC-1b, ACC-3, ACC-4 (C-30, C-33).
 ### 4.4 Questions au propriétaire
 
 Aucune indispensable. Les choix de cette version découlent des réponses du 20 octobre ; le contenu des neuf modèles (§2.2.4) est montré
-au propriétaire avec la maquette de G2, comme la préparation de la revue le prévoyait, sans retenir de tranche. Si la relecture estime
-que le Valideur ne doit pas perdre l'acceptation en réunion avant la grille (§2.7), la question serait, en langage simple : « Avant la
-nouvelle grille des droits, un Valideur qui n'a pas le droit de créer d'actions peut-il encore accepter en réunion une action proposée ?
-Exemple : Valérie valide les propositions du comité ; la règle nouvelle lui demande le droit de créer l'action. Options : (1) Non, il
-lui faut le droit de créer, la case « Valider » viendra avec la grille (recommandé : c'est la règle « tout géré par les droits » et elle
-ne dure que jusqu'à la grille) ; (2) Oui, son droit d'accepter suffit dès maintenant. »
+au propriétaire avec la maquette de G2, comme la préparation de la revue le prévoyait (« à traiter avec la maquette de la grille, pas
+une question aujourd'hui »), sans retenir de tranche.
 
 ### 4.5 Points ouverts sans question
 
@@ -870,7 +907,7 @@ R-52 : « estimations en durée réelle » ; environ une heure par 100 lignes de
 | T1a, T1b, T1c, T1g-n, T1g-e | 6 à 9 h ; 3,5 à 5,5 h ; 2 à 3,5 h ; 5,5 à 8 h ; 1,5 à 2,5 h | G1b |
 | T2a, T2b | 3 à 4,5 h ; 6 à 10 h | G1b, T1g-n |
 
-Total : **68 à 107 h**, dont fuites 7 à 13 h et grille 27 à 42 h. La v17 (quatorze tranches) comptait 44,5 à 71 h sans la grille ; RO-2
+Total : **68 à 108,5 h**, dont fuites (LIRE, REGEN, ACCEPT) 5,5 à 10 h, nettoyage et guides (PW, G4a, RJ) 2,5 à 5 h et grille 27 à 42 h. La v17 (quatorze tranches) comptait 44,5 à 71 h sans la grille ; RO-2
 (6 à 9 h), RO-1s (1 à 2 h) et les reports (34,5 à 52,5 h, modes compris) sont retirés. Aucune bibliothèque nouvelle.
 
 ## 7. Reproduire les constats
@@ -920,8 +957,9 @@ la réunion selon les décisions du 18 octobre ; UC-08 M1-d, UC-29) sont **inté
   (REV-DR-9) ».
 - **Limites de FRR à faire acter** (relecture du tour 2 de FRR, mineurs 1 et 3) : `produced[]` d'un lecteur partiel plus large que celui
   d'un lecteur de tout (lien retiré ou objet supprimé : prix voulu de la non-déduction ; le commentaire « liens `produced_by` » de
-  `MeetingDetail.produced` ne vaut plus pour ce compte) ; ordre de `produced[]` ; Wo garde i2 et i6 ; provenance consignée au lieu de
-  `manual` ; A1 relève de la copie au point ; P4 (Rex, `proposals.reject`) fermé par LIRE.
+  `MeetingDetail.produced` ne vaut plus pour ce compte) ; ordre de `produced[]` ; Wo (écrit la réunion sans la lire) gardait i2 et i6 :
+  avec LIRE, son écriture est refusée ; provenance consignée au lieu de `manual` ; A1 relève de la copie au point ; P4 (Rex,
+  `proposals.reject`) fermé par LIRE.
 - **Registre** : `uc08-E2-b` et `uc08-FRR` « intégrées » avec l'empreinte `45794a5f` (règle O-20) ; `tests/integration/acces-rattachement-reunion.test.ts`
   (essai d'E2) modifié par E2-b avec l'accord de la session UC08 ; file de `providers/service.ts` ouverte à `ap-T3`, qui garde le contrôle
   d'E2-b en tête de `run()` et rejoue `acces-rattachement-envoi`.
