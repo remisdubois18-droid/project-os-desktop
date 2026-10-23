@@ -73,6 +73,11 @@ export function registerExtensionHost(app: object, host: ExtensionHost): void {
   hosts.set(app, host);
 }
 
+/** Débranche l'hôte (fermeture, essais) : sans hôte, la règle des extensions à code refuse le code (`code-rule.ts`). */
+export function unregisterExtensionHost(app: object): void {
+  hosts.delete(app);
+}
+
 export function extensionHostFor(app: object): ExtensionHost | null {
   return hosts.get(app) ?? null;
 }
