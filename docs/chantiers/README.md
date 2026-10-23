@@ -1,5 +1,7 @@
 # Chantiers parallèles
 
+> **PAUSE LEVÉE le 2026-10-23 (décision du propriétaire)** : plan de reprise validé (`docs/revue/PLAN_REPRISE_2026-10-20.md`), trois sessions nouvelles STU, SAV et PIL, un tour de relecture de plus pour la fiche UC08. Les avis ci-dessous sont historiques.
+>
 > **PAUSE GÉNÉRALE (décision du propriétaire, 2026-10-20 vers 16:30Z).** Tous les chantiers et sessions de domaine
 > (CF, SD, UC08, AP, SEC) sont arrêtés après sauvegarde de leur travail sur leur branche (commits « PAUSE (non livré) » et
 > note « Reprise après la pause du 2026-10-20 » dans chaque fiche). Ne relancer aucune session, n'intégrer aucune
