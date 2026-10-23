@@ -35,25 +35,25 @@ test('prérequis de jalon écrits au Studio, simulés, publiés puis appliqués 
   await phase1.getByRole('group', { name: /Éléments attendus dans la phase 1/ }).getByLabel('Actions').check();
   await phase1.getByLabel('Libellé (jalon de sortie de la phase 1)').fill('Validation du cadrage');
   await phase1.getByRole('group', { name: 'Ajouter un prérequis (jalon de sortie de la phase 1)' }).getByRole('button', { name: '+ Au moins N éléments…' }).click();
-  await expect(page.getByLabel('Sorte du prérequis 1')).toHaveValue('min_items');
-  await phase1.getByLabel('Texte affiché du prérequis 1').fill('Au moins une action du cadrage est terminée.');
+  await expect(phase1.getByLabel('Nature du prérequis 1, jalon de sortie de la phase 1')).toHaveValue('min_items');
+  await phase1.getByLabel('Texte affiché du prérequis 1, jalon de sortie de la phase 1').fill('Au moins une action du cadrage est terminée.');
   await phase1.getByLabel(/Dérogation permise/).check();
 
   // Jalon de clôture : « tous les éléments » sur les décisions. Exiger « En cours » est impossible (les décisions de la
   // Méthode simple n'ont aucun état en cours) : la simulation le signale ; « Terminé ou Annulé » est possible.
   const closure = page.locator('#studio-closure-card');
   await closure.getByRole('button', { name: '+ Tous les éléments…' }).click();
-  const types = closure.getByRole('group', { name: 'Types d’éléments concernés (prérequis 1)' });
+  const types = closure.getByRole('group', { name: 'Types d’éléments concernés (prérequis 1, jalon de clôture du projet)' });
   await types.getByLabel('Décisions').check();
   await types.getByLabel('Actions').uncheck();
-  await closure.getByLabel('Texte affiché du prérequis 1').fill('Aucune décision ne reste à instruire.');
+  await closure.getByLabel('Texte affiché du prérequis 1, jalon de clôture du projet').fill('Aucune décision ne reste à instruire.');
   await closure.getByLabel('Opérateur de la condition 1').selectOption('eq');
   await closure.getByLabel('Valeur de la condition 1').selectOption({ label: 'En cours' });
   await expect(page.getByText('Validation : aucune erreur bloquante.')).toBeVisible();
   await page.getByRole('tab', { name: 'Simulation' }).click();
   await expect(page.locator('.studio-finding-warning')).toContainText('« Aucune décision ne reste à instruire. » (jalon de clôture) ne peut jamais être rempli');
+  await expect(page.locator('.studio-finding-warning')).toContainText('aucun état de catégorie « En cours »');
   await page.getByRole('tab', { name: 'Phases' }).click();
-  await closure.getByLabel('Opérateur de la condition 1').selectOption('in');
   await closure.getByLabel('Opérateur de la condition 1').selectOption('neq');
   await closure.getByLabel('Valeur de la condition 1').selectOption({ label: 'À faire' });
   await page.getByRole('tab', { name: 'Simulation' }).click();

@@ -1,6 +1,6 @@
 # 5. Phases, jalons, changements et clôture
 
-Cas d’usage : UC-09, UC-19, UC-20, UC-22. [Retour au sommaire](README.md)
+Cas d’usage : UC-09, UC-12, UC-19, UC-20, UC-22. [Retour au sommaire](README.md)
 
 | Fonction | État (source : `STATUS.md`, commit `afef7f9`) |
 |---|---|
@@ -28,14 +28,16 @@ Dans **Méthodes**, ouvrez un brouillon, onglet **Phases**. Pour chaque phase :
   projet), la condition (par exemple « Catégorie d’état est égal à Terminé ») et le **texte affiché**, que verra la
   personne qui décide.
 
-En bas de l’onglet, le **Jalon de clôture du projet** se règle de la même façon. Sans prérequis, un jalon se franchit
+Après la liste des phases, le **Jalon de clôture du projet** se règle de la même façon (les éléments comptés sont alors
+tous ceux du projet). Sans prérequis, un jalon se franchit
 par simple décision. L’onglet **Simulation** signale un prérequis qui ne pourra jamais être rempli (par exemple
 « terminé » exigé d’un type dont le workflow n’a pas d’état terminé). La consultation d’une méthode publiée liste les
 éléments attendus et les prérequis de chaque jalon.
 
 Limites : un problème de validation sur le jalon de clôture ouvre l’onglet **Général** du brouillon, pas l’onglet
-**Phases** ; retirer un type, un champ ou un état ne retire pas les prérequis qui le citent : la validation le signale,
-corrigez-les.
+**Phases**. Retirer un type, un champ, un état ou une option ne retire pas les prérequis qui le citent : un type ou un
+champ disparu est signalé par la validation ; un état ou une option disparus ne sont signalés par la **Simulation** que
+si le prérequis ne peut plus du tout être rempli. Relisez les prérequis après un tel retrait.
 
 ## Suivre les phases
 

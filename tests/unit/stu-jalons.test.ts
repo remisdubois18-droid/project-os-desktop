@@ -100,13 +100,28 @@ describe('stu-T1 : édition des jalons', () => {
     expect(newCheck('all_items', { ...def, objectTypes: [] }, null)).toBeNull();
   });
 
-  it('changer de sorte garde types, portée et message', () => {
+  it('textes par défaut neutres (« éléments « Actions » », « terminés ou annulés »)', () => {
+    const def = base();
+    expect(newCheck('all_items', def, def.phases[0]!)!.message).toBe('Tous les éléments « Livrables » de la phase sont terminés ou annulés.');
+    expect(newCheck('min_items', def, null)!.message).toBe('Au moins 1 élément « Livrables » du projet est terminé.');
+  });
+
+  it('type proposé par défaut : un type qui peut être terminé est préféré à un type sans workflow', () => {
+    const def = base();
+    const phase = withDeliverableTypes(def.phases[0]!, ['note', 'livrable']);
+    expect(newCheck('all_items', def, phase)).toMatchObject({ typeKeys: ['livrable'] });
+    expect(milestoneProblems({ ...def, phases: [withExit(phase, { checks: [newCheck('all_items', def, phase)!] })] })).toEqual([]);
+  });
+
+  it('changer de nature garde types, portée et message', () => {
     const def = base();
     const all = newCheck('all_items', def, def.phases[0]!)!;
     const min = changeCheckKind({ ...all, message: 'Mon message' }, 'min_items', def, def.phases[0]!)!;
     expect(min).toMatchObject({ kind: 'min_items', typeKeys: ['livrable'], scope: 'phase', min: 1, message: 'Mon message' });
     const back = changeCheckKind({ ...min, condition: undefined } as PhaseCheck, 'all_items', def, def.phases[0]!)!;
     expect(back).toMatchObject({ kind: 'all_items', condition: { op: 'in', field: 'category' } });
+    expect(changeCheckKind(min, 'project', def, def.phases[0]!)).toMatchObject({ kind: 'project', message: 'Mon message' });
+    expect(changeCheckKind({ kind: 'project', condition: { op: 'filled', field: 'objectif' }, message: 'Projet' }, 'min_items', def, def.phases[0]!)).toMatchObject({ kind: 'min_items', message: 'Projet' });
   });
 
   it('liste éditable ↔ condition unique', () => {
@@ -141,6 +156,34 @@ describe('stu-T1 : simulation des prérequis (règle impossible_condition)', () 
     expect(f[0]!.severity).toBe('warning');
     expect(f[0]!.message).toContain('« Notes closes »');
     expect(f[0]!.message).toContain('type « Note »');
+    // Libellés français, jamais la clé interne de la catégorie.
+    expect(f[0]!.message).toContain('Catégorie d’état « Terminé » exigée');
+    expect(f[0]!.message).not.toMatch(/\bdone\b/);
+  });
+
+  it('catégorie absente du workflow, « renseignée » sans workflow, « différent de » impossible : messages en français', () => {
+    const def = base();
+    const mk = (typeKeys: string[], condition: PhaseCheck extends { condition?: infer C } ? C : never): PhaseCheck =>
+      ({ kind: 'all_items', typeKeys, scope: 'project', condition, message: 'm' }) as PhaseCheck;
+    const msg = (check: PhaseCheck) => sim(withClosure(def, { checks: [check] })).map((x) => x.message).join(' | ');
+    expect(msg(mk(['livrable'], { op: 'eq', field: 'category', value: 'active' }))).toContain('aucun état de catégorie « En cours »');
+    expect(msg(mk(['note'], { op: 'filled', field: 'category' }))).toContain('n’a pas de workflow');
+    const oneCat: MethodDefinition = { ...def, workflows: [{ ...def.workflows[0]!, states: [{ key: 'a_faire', label: 'À faire', category: 'todo' }] }] };
+    const neq: PhaseCheck = { kind: 'all_items', typeKeys: ['livrable'], scope: 'project', condition: { op: 'neq', field: 'category', value: 'todo' }, message: 'm' };
+    expect(sim(withClosure(oneCat, { checks: [neq] })).map((x) => x.message).join()).toContain('sont de catégorie « À faire »');
+  });
+
+  it('un vrai champ « category » du type : analyse prudente (aucune fausse alerte), champ réel proposé à l’édition', () => {
+    const def = base();
+    const withReal: MethodDefinition = {
+      ...def,
+      objectTypes: def.objectTypes.map((t) =>
+        t.key === 'livrable' ? { ...t, fields: [...t.fields, { key: 'category', label: 'Catégorie', type: 'enum', options: [{ key: 'bug', label: 'Bug' }] }] } : t,
+      ),
+    };
+    const check = newCheck('all_items', withReal, null)!;
+    expect(sim(withClosure(withReal, { checks: [check] }))).toEqual([]);
+    expect(checkFields(withReal, check).map((f) => f.label)).toEqual(['Nature', 'Catégorie']);
   });
 
   it('valeur hors des options d’une liste, sur la clôture et sur la fiche du projet', () => {

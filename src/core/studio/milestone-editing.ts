@@ -18,7 +18,7 @@ export type CheckKind = PhaseCheck['kind'];
 
 export const CHECK_KIND_LABELS: Record<CheckKind, string> = {
   all_items: 'Tous les éléments d’un type remplissent une condition',
-  min_items: 'Au moins un nombre d’éléments d’un type',
+  min_items: 'Un nombre minimal d’éléments d’un type',
   project: 'La fiche du projet remplit une condition',
 };
 
@@ -41,10 +41,19 @@ export function typeCategories(def: MethodDefinition, typeKey: string): StateCat
   return STATE_CATEGORIES.filter((c) => workflow?.states.some((s) => s.category === c));
 }
 
-/** Champs proposés dans les conditions d'un prérequis : catégorie d'état puis champs des types cités (union, sans doublon). */
+/** Un type cité porte-t-il un vrai champ nommé `category` ? Il prime alors sur la catégorie d'état quand il est renseigné. */
+export function hasRealCategoryField(def: MethodDefinition, typeKeys: string[]): boolean {
+  return typeKeys.some((k) => def.objectTypes.find((t) => t.key === k)?.fields.some((f) => f.key === 'category'));
+}
+
+/**
+ * Champs proposés dans les conditions d'un prérequis : catégorie d'état puis champs des types cités (union, sans doublon).
+ * Si un type cité a un vrai champ `category`, c'est lui qui est proposé (l'exécution lit ce champ quand il est renseigné,
+ * la catégorie d'état sinon : `core/domain/conditions.ts`) ; l'écran signale l'ambiguïté.
+ */
 export function checkFields(def: MethodDefinition, check: PhaseCheck): FieldDef[] {
   if (check.kind === 'project') return def.projectFields;
-  const out: FieldDef[] = [categoryField()];
+  const out: FieldDef[] = hasRealCategoryField(def, check.typeKeys) ? [] : [categoryField()];
   for (const key of check.typeKeys) {
     for (const f of def.objectTypes.find((t) => t.key === key)?.fields ?? []) if (!out.some((o) => o.key === f.key)) out.push(f);
   }
@@ -79,13 +88,23 @@ export function listToCondition(list: Condition[] | undefined): Condition | unde
 const CLOSED: Condition = { op: 'in', field: 'category', values: ['done', 'cancelled'] };
 const DONE: Condition = { op: 'eq', field: 'category', value: 'done' };
 
-/** Type proposé par défaut dans un nouveau prérequis : un livrable attendu de la phase, sinon un livrable, sinon le premier. */
+/**
+ * Type proposé par défaut dans un nouveau prérequis : un élément attendu de la phase, sinon un livrable, sinon le premier
+ * type ; à chaque étape, un type qui a un état « terminé » est préféré (sinon le prérequis par défaut serait impossible).
+ */
 function defaultTypeKey(def: MethodDefinition, phase: PhaseDef | null): string | undefined {
-  return (
-    phase?.deliverableTypes?.find((k) => def.objectTypes.some((t) => t.key === k)) ??
-    def.objectTypes.find((t) => t.traits.includes('deliverable'))?.key ??
-    def.objectTypes[0]?.key
-  );
+  const known = (k: string) => def.objectTypes.some((t) => t.key === k);
+  const finishable = (k: string) => typeCategories(def, k).includes('done');
+  const steps = [
+    (phase?.deliverableTypes ?? []).filter(known),
+    def.objectTypes.filter((t) => t.traits.includes('deliverable')).map((t) => t.key),
+    def.objectTypes.map((t) => t.key),
+  ];
+  for (const keys of steps) {
+    const k = keys.find(finishable);
+    if (k) return k;
+  }
+  return steps.find((keys) => keys.length > 0)?.[0];
 }
 
 /**
@@ -103,22 +122,24 @@ export function newCheck(kind: CheckKind, def: MethodDefinition, phase: PhaseDef
   }
   const typeKey = defaultTypeKey(def, phase);
   if (!typeKey) return null;
-  const label = def.objectTypes.find((t) => t.key === typeKey)!.pluralLabel.toLowerCase();
+  const label = def.objectTypes.find((t) => t.key === typeKey)!.pluralLabel;
   const scope = phase ? 'phase' : 'project';
+  const where = phase ? ' de la phase' : ' du projet';
   if (kind === 'all_items') {
-    return { kind, typeKeys: [typeKey], scope, condition: CLOSED, message: `Tous les ${label} ${phase ? 'de la phase ' : ''}sont terminés ou abandonnés.` };
+    return { kind, typeKeys: [typeKey], scope, condition: CLOSED, message: `Tous les éléments « ${label} »${where} sont terminés ou annulés.` };
   }
-  return { kind, typeKeys: [typeKey], scope, min: 1, condition: DONE, message: `Au moins un élément parmi les ${label} ${phase ? 'de la phase ' : ''}est terminé.` };
+  return { kind, typeKeys: [typeKey], scope, min: 1, condition: DONE, message: `Au moins 1 élément « ${label} »${where} est terminé.` };
 }
 
 /**
- * Change la sorte d'un prérequis en gardant ce qui reste valable (types, portée, message) ; la condition est reprise
- * quand elle a un sens pour la nouvelle sorte.
+ * Change la nature d'un prérequis en gardant ce qui reste valable (types, portée, message) ; la condition est reprise
+ * quand elle a un sens pour la nouvelle nature (jamais entre éléments et fiche du projet, dont les champs diffèrent).
  */
 export function changeCheckKind(check: PhaseCheck, kind: CheckKind, def: MethodDefinition, phase: PhaseDef | null): PhaseCheck | null {
   if (check.kind === kind) return check;
   const fresh = newCheck(kind, def, phase);
-  if (!fresh || kind === 'project' || check.kind === 'project' || fresh.kind === 'project') return fresh;
+  if (!fresh) return null;
+  if (kind === 'project' || check.kind === 'project' || fresh.kind === 'project') return { ...fresh, message: check.message };
   const base = { typeKeys: check.typeKeys, scope: check.scope, message: check.message };
   if (kind === 'all_items') return { kind, ...base, condition: check.condition ?? CLOSED };
   return { kind: 'min_items', ...base, min: 1, ...(check.condition ? { condition: check.condition } : {}) };
@@ -166,6 +187,33 @@ export function describeCheck(def: MethodDefinition, check: PhaseCheck, inPhase:
   return `Au moins ${check.min} élément(s) (${types}) ${where}${cond}`;
 }
 
+const catLabel = (c: string) => `« ${capitalize(CATEGORY_LABELS[c] ?? c)} »`;
+
+/**
+ * Impossibilités certaines portant sur la catégorie d'état, avec des libellés français (l'analyse générale citerait la clé
+ * interne) : catégorie exigée absente du workflow, catégorie exigée d'un type sans workflow, « différent de X » quand tous
+ * les états sont de catégorie X. Seules les conditions de premier niveau, ou réunies par « et », sont examinées.
+ */
+function categoryReasons(cond: Condition, cats: StateCategory[], typeLabel: string): string[] {
+  const parts = cond.op === 'all' ? cond.conditions : [cond];
+  const none = cats.length === 0 ? `le type « ${typeLabel} » n’a pas de workflow : son élément n’a jamais de catégorie d’état.` : '';
+  const out: string[] = [];
+  for (const c of parts) {
+    if (!('field' in c) || c.field !== 'category') continue;
+    if (c.op === 'filled' || (c.op === 'neq' && 'value' in c && c.value === null)) {
+      if (none) out.push(`« Catégorie d’état renseignée » est impossible : ${none}`);
+    } else if (c.op === 'eq' && 'value' in c && typeof c.value === 'string') {
+      if (!cats.includes(c.value as StateCategory)) out.push(none ? `Catégorie d’état ${catLabel(c.value)} exigée, mais ${none}` : `Le workflow du type « ${typeLabel} » n’a aucun état de catégorie ${catLabel(c.value)}.`);
+    } else if (c.op === 'in') {
+      const ok = c.values.filter((v) => typeof v === 'string' && cats.includes(v as StateCategory));
+      if (ok.length === 0) out.push(none ? `Catégories d’état ${c.values.map((v) => catLabel(String(v))).join(', ')} exigées, mais ${none}` : `Le workflow du type « ${typeLabel} » n’a aucun état de catégorie ${c.values.map((v) => catLabel(String(v))).join(' ou ')}.`);
+    } else if (c.op === 'neq' && 'value' in c && typeof c.value === 'string' && cats.length > 0 && cats.every((x) => x === c.value)) {
+      out.push(`Tous les états du workflow du type « ${typeLabel} » sont de catégorie ${catLabel(c.value)} : « différent de » est impossible.`);
+    }
+  }
+  return out;
+}
+
 export interface MilestoneProblem {
   path: string;
   message: string;
@@ -191,14 +239,15 @@ export function milestoneProblems(def: MethodDefinition): MilestoneProblem[] {
       const perType = check.typeKeys.flatMap((key) => {
         const type = def.objectTypes.find((t) => t.key === key);
         if (!type) return []; // type inconnu : signalé par la validation
+        // Un vrai champ « category » est lu quand il est renseigné, la catégorie d'état sinon (`core/domain/conditions.ts`) :
+        // impossible de conclure sur ce type, il n'est pas analysé (analyse prudente).
+        if (type.fields.some((f) => f.key === 'category')) return [{ type, reasons: [] as string[] }];
         const workflow = type.workflow ? def.workflows.find((w) => w.key === type.workflow) : undefined;
-        const reasons = impossibleReasons([check.condition!], {
-          typeLabel: type.label,
-          // Un vrai champ « category » du type prime sur le pseudo-champ (`core/domain/conditions.ts`, `valueOf`).
-          fields: type.fields.some((f) => f.key === 'category') ? type.fields : [categoryField(typeCategories(def, key)), ...type.fields],
-          states: workflow?.states ?? [],
-          fromState: null,
-        });
+        const cats = typeCategories(def, key);
+        const own = categoryReasons(check.condition!, cats, type.label);
+        const reasons = own.length
+          ? own
+          : impossibleReasons([check.condition!], { typeLabel: type.label, fields: [categoryField(cats), ...type.fields], states: workflow?.states ?? [], fromState: null });
         return [{ type, reasons }];
       });
       const impossible = perType.filter((p) => p.reasons.length > 0);
