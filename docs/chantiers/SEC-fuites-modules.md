@@ -4,6 +4,29 @@ Créée le 2026-10-20 par la coordination ; tenue ensuite par la session du chan
 C'est l'état de reprise si la session s'arrête.
 
 
+
+## Reprise du 2026-10-23 (après la revue complète du propriétaire)
+
+- **SEC-1 intégrée** par la coordination (`e4b4f8d8`, suite complète verte). Fusion de la coordination `eb3b7ab0` (tête lue
+  `976bcdc`) dans cette branche le 2026-10-23.
+- **Décisions de la revue qui concernent SEC** (`docs/DECISIONS.md`, « Revue complète du propriétaire (2026-10-20) » ;
+  journal `docs/revue/REVUE_2026-10-20.md` ; plan `docs/revue/PLAN_REPRISE_2026-10-20.md`) :
+  - grille Aucun / Voir / Modifier par domaine (REV-DR-3, 4), qui fait foi partout ; « pour modifier, il faut voir »,
+    partout, serveur compris (REV-DR-8) ;
+  - **REV-DR-11** : ligne « Importer et connecteurs », règle par domaine, fermée par défaut sauf Administrateur et
+    Responsable ; rien créé dans un domaine qu'on ne voit pas en entier — **remplace SEC-3 et en partie SEC-4** (à refaire
+    par domaine **après** le contrat de la grille fixé par la coordination) ;
+  - **REV-DO-3 (c)** : ajouter un fichier = ligne Documents, un dossier = ligne Import ;
+  - **REV-PI-2** : le portefeuille suit la grille, totaux cohérents avec ce que le compte voit ; le modèle Direction verra
+    les vrais chiffres sans détail (grille à venir : construire d'abord le filtrage) ;
+  - **REV-IA-3** : le Journal de l'espace suit la grille (fuite à fermer) ;
+  - **REV-IA-5 (a)** : extensions à code désactivées sous Windows et macOS.
+- **Ordre de travail** (plan §d, validé par le propriétaire selon la coordination) : 1) totaux du portefeuille (tranche
+  `SEC-2a`) ; 2) import de dossier sans trace du lot (`SEC-2b` ; `documents.importFile` demandé à SD) ; 3) Journal de
+  l'espace (`SEC-2c` ; passage C-3 sur `backup/audit.ts`, place dans la file d'`access/service.ts` à demander) ;
+  4) extensions à code sous Windows et macOS (`SEC-2d`) ; 5) SEC-3/SEC-4 par domaine (`SEC-3r`), après le contrat de la grille.
+- Question en attente du propriétaire (relayée par la coordination, plan §e.5) : sens de « rattacher » dans SEC-4.
+
 ## Reprise après la pause du 2026-10-20
 
 Pause générale demandée par le propriétaire (coordination, vers 16:30Z). État au moment de la pause :
