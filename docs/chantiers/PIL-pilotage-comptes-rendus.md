@@ -58,6 +58,13 @@ Zone inscrite par la coordination le 2026-10-23 (`70102898`, `REP-20261023-STU-S
 - 2026-10-23 : troisième relecture hostile (Opus 5.5, xhigh) : **« approuvée sous réserves »**, aucun bloquant, 4 majeurs (P1 à P4) et
   7 mineurs (§11) ; conditions : P4 avant le moment A de PIL-P, P1 à P3 avant l'envoi du contrat (CR-0) ; PIL-M, PIL-B, PIL-V en l'état.
 - 2026-10-23 : **fiche v3.1** : P1 à P11 intégrées (§11). Fiche prête pour l'inscription de la zone par la coordination.
+- 2026-10-23 : **pil-PIL-P** : moment A (contrôle ciblé 0 bloquant ; revue indépendante « aucun chevauchement trouvé », constats
+  C3, C4, C5, C7 pour la coordination : annoter `UC09.roles`, inscrire `sd-T0j` dans la file de `PhasesTab`/`BaselinesTab`, chemin
+  complet de `UC20.voir-tout-pilotage`, README et état de U et R) ; construction (`ab6a3762`, `7ba20295`) ; relecture hostile du code
+  (Opus 5.5, xhigh) : « approuvée sous réserves », R1 à R8 (deux essais incapables d'échouer, prouvé par mutation) ; reprise : essai
+  e2e du Studio sur un vrai champ « personne », gardes de source, valeur non textuelle tolérée, rôle relié au compte sans changer le
+  nom, aide reliée par `aria-describedby` et zone d'annonce toujours présente ; les deux essais repèrent maintenant la mutation
+  « liste donnée au Studio » (vérifié : e2e et unitaire rouges avec la mutation, verts sans).
 - 2026-10-23 15:54Z : réponse de la coordination reçue (`70102898`, `REP-20261023-STU-SAV-PIL-SEC.md` §3), vérifiée sur la branche de
   coordination et fusionnée : zone inscrite en passages conditionnels ; D-PIL-0 accordée (PIL-P, M, B) ; D-PIL-2 acceptée (PIL-V dans
   `access.check`, après `uc08-RO-2`, fonction unique) ; D-PIL-7 : passage, pas de transfert ; D-PIL-1 et 11 reportées au contrat de la
@@ -247,15 +254,17 @@ avant son contrat (« vous n'avez pas le droit de décider ce jalon »).
 - Un champ `person` d'un projet, d'un élément ou d'une proposition de réunion propose la **liste des comptes actifs**
   (`selectableAccounts`) en saisie (`<input list>` + `<datalist>`, natif, aucune bibliothèque) ; la saisie libre reste permise (Sophie,
   prestataire sans compte). Hors équipe : le nom du profil. Aucun autre nom n'est proposé (rien ne vient des éléments).
-- La liste est fournie **par un contexte React** posé par `WorkspaceLayout.tsx` (qui lit déjà `access.status`, l. 229) autour des pages
-  de l'espace, **sauf** la section Studio, où il est explicitement vidé : une lecture par changement de compte, pas par champ ;
+- La liste est fournie **par un contexte React** posé par `WorkspaceLayout.tsx` (qui lit déjà `access.status`, l. 101) autour d'une
+  **liste fermée d'écrans** : « Mon travail », « Réunions », « Projets » et la page d'un projet ; aucune rubrique (Studio compris)
+  ne le reçoit. Hors Studio, `FieldInput` ne sert aujourd'hui que dans ces écrans (fiche d'élément, fiche et création de projet,
+  dialogues des réunions) ; une rubrique future qui l'utiliserait n'aurait pas la liste (à ajouter alors explicitement) : une lecture par changement de compte, pas par champ ;
   `FieldInput` l'utilise s'il est présent. L'assistant de création de projet (`NewProjectWizard`, affiché depuis `ProjectsPage` et
   `MyWorkPage`, champ « Responsable du projet ») et les dialogues des réunions (`ProposalDialog`, `ReviewPanel`) l'ont donc. Le
   **Studio n'a pas ce contexte** : aucun nom de compte réel n'entre
   dans une définition de méthode (valeur par défaut d'un champ, simulation, formules ; D-03, REV-ST-3). STU est prévenue (D-PIL-13).
 - La valeur enregistrée reste **le nom** [P, réversible] : aucun changement de contrat ni migration ; la désignation et la charge
   comparent des noms ; choisir dans la liste garantit le nom exact. Un nom tapé qui ne diffère d'un compte que par la casse, les
-  espaces ou les accents affiche « Vouliez-vous dire « Carla » (compte de l'équipe) ? », sans rien corriger seul.
+  espaces, la ponctuation ou les accents (`normalizeLabel`, règle commune) affiche « Vouliez-vous dire « Carla » (compte de l'équipe) ? », sans rien corriger seul.
 - Rôles de projet : même saisie ; un nom de la liste envoie l'`accountId`. Contrôle serveur souhaité (compte actif, nom égal) :
   `core/phases.ts`, hors zone (D-PIL-10).
 - Équipe sans compte choisi sur le poste : les opérations sont refusées (`WorkspaceLayout`) ; la liste est quand même proposée.
@@ -265,7 +274,12 @@ avant son contrat (« vous n'avez pas le droit de décider ce jalon »).
 `src/renderer/components/people-context.tsx` (nouveaux), `src/renderer/shell/WorkspaceLayout.tsx` (C-3, pose du contexte),
 `src/renderer/features/projects/PhasesTab.tsx`, essais.
 
-**Essais.** `tests/unit-web/pil-champ-personne.test.tsx` : avec le contexte, liste = comptes actifs (pas les désactivés) ; sans contexte
+**Essais (tels que construits).** `tests/unit-web/pil-champ-personne.test.ts` (rendu statique ; gardes de source pour « aucune
+lecture par champ » et « contexte hors des rubriques », indices seulement) ; `tests/e2e/pil-champ-personne.spec.ts` : comptes actifs
+proposés (désactivé exclu), aide sur clic, nom libre gardé, assistant de création, champ « personne » du Studio sans liste, compte créé
+pendant que l'écran est ouvert puis proposé, rôle relié au compte puis délié, rôle déjà attribué au même nom relié au compte. **Non
+couvert** : la charge de Carla (aucune méthode fournie n'a la charge ; vérifiable avec une méthode de STU). Prévu à l'origine :
+`tests/unit-web/pil-champ-personne.test.tsx` : avec le contexte, liste = comptes actifs (pas les désactivés) ; sans contexte
 (Studio), aucune liste ; nom libre gardé tel quel ; aide pour « carla », pas pour « Sophie » ; hors équipe, nom du profil ; un seul
 `access.status` pour un écran à dix champs ; liste relue après un changement de compte et après la création d'un compte ; assistant
 de création de projet : la liste est proposée. `tests/e2e/pil-champ-personne.spec.ts` (nom **tapé**, la liste native ne se pilote pas) :

@@ -324,7 +324,8 @@ function ProjectRoles({ ctx, roles }: { ctx: ProjectContext; roles: ProjectRoleV
                           choices={people}
                           onChange={(v) => setDrafts({ ...drafts, [r.key]: v })}
                         />
-                        <Button size="sm" type="submit" disabled={draft.trim() === (r.person ?? '')}>
+                        {/* Aussi pour relier au compte un rôle déjà attribué au même nom sans compte (avant PIL-P). */}
+                        <Button size="sm" type="submit" disabled={draft.trim() === (r.person ?? '') && (choiceNamed(draft, people ?? [])?.accountId ?? null) === (r.accountId ?? null)}>
                           Enregistrer
                         </Button>
                       </form>
