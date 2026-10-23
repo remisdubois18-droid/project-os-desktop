@@ -5,7 +5,7 @@
  */
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { readFileSync } from 'node:fs';
+import layoutSource from '../../src/renderer/shell/WorkspaceLayout.tsx?raw';
 import { describe, expect, it, vi } from 'vitest';
 import type { FieldDef } from '../../src/core/contracts/method';
 
@@ -110,7 +110,7 @@ describe('PIL-P — personnes proposées', () => {
 
   it('le cadre de l’espace ne pose le contexte qu’autour des écrans des projets, de « Mon travail » et des réunions', () => {
     // Garde de structure (D-PIL-13) : les rubriques (`route.kind === 'section'`, dont le Studio) restent hors du contexte.
-    const src = readFileSync(new URL('../../src/renderer/shell/WorkspaceLayout.tsx', import.meta.url), 'utf8');
+    const src = layoutSource;
     const open = src.indexOf('<PeopleContext.Provider');
     const close = src.indexOf('</PeopleContext.Provider>');
     expect(open).toBeGreaterThan(-1);
