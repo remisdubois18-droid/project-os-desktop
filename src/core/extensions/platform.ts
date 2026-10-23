@@ -8,10 +8,13 @@
  * Windows et macOS reçoivent un texte nommé. La règle reste DISTINCTE d'une isolation momentanément indisponible sur une
  * plateforme vérifiée (option `--no-sandbox`, administrateur), qui ne bloque que l'exécution.
  *
- * Seule dérogation (C-2) : un hôte qui se DÉCLARE « hôte de qualification » (déclaration faite dans le processus
- * principal par l'hôte lui-même, `src/backend/modules/extensions/qualification.ts` ; jamais par un paquet, un paramètre
- * d'appel ou le client) et qui se dit disponible sous Windows lève la règle : c'est la recette de qualification Windows
- * (lot X4), qui n'est jamais le produit. Les extensions de contenu seul (méthodes, modèles, packs) ne sont pas soumises.
+ * Seule dérogation (C-2) : un hôte qui se DÉCLARE « hôte de qualification » et qui se dit disponible sous Windows lève
+ * la règle : c'est la recette de qualification Windows (lot X4), qui n'est jamais le produit. La déclaration se fait par la
+ * fonction de déclaration de `src/backend/modules/extensions/code-rule.ts`, appelée seulement par l'hôte de la recette
+ * lui-même (`tests/fixtures/extensions/windows-qualification/qualification-host.ts`, construit hors du paquet du
+ * produit) ; jamais par un paquet, un paramètre d'appel, le client, un réglage ou une variable d'environnement (essais de
+ * garde, dont le paquet construit du processus principal). Les extensions de contenu seul (méthodes, modèles, packs) ne
+ * sont pas soumises.
  *
  * L'hôte du processus principal (`src/main/extension-host/probe.ts`, `PLATFORM_ACTIVATION`) devrait lire la même
  * liste (demande D-SEC-6 de la fiche SEC) ; en attendant, ce module fait foi.
