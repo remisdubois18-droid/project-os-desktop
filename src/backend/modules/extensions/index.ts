@@ -7,6 +7,7 @@
  * lecture seule (`broker.ts`).
  */
 import type { ExtensionsApi } from '../../../core/contracts/api';
+import { withCodePlatformRule } from '../../../core/extensions';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { extensionsMigrations } from './migrations';
 import { NO_HOST_STATUS, extensionHostFor } from './host-port';
@@ -92,5 +93,5 @@ function withStation<H extends Record<string, (p: never) => unknown>>(ctx: Modul
 }
 
 function isolationWithoutSession(ctx: ModuleContext) {
-  return extensionHostFor(ctx.app)?.status() ?? NO_HOST_STATUS;
+  return withCodePlatformRule(extensionHostFor(ctx.app)?.status() ?? NO_HOST_STATUS);
 }
