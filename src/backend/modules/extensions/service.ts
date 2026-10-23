@@ -124,7 +124,7 @@ import { RunBroker } from './broker';
 import { parseGrantHosts, serializeGrantHosts, widenedOrigins } from './grant-hosts';
 import { codeRuleFor } from './code-rule';
 import { extensionHostFor } from './host-port';
-import { readDecider, type ReadDecider } from './reads';
+import { readDecider, UNKNOWN_TARGET_ID, type ReadDecider } from './reads';
 import { callDesignation, type CallDesignation } from './call-targets';
 import { UNSIGNED, verifyExtensionSignature } from './signature';
 
@@ -139,16 +139,8 @@ const NEUTRAL_CALL_MESSAGE = 'Détail non présenté (élément ou projet que ce
  * un texte choisi par l'extension (jusqu'à 64 caractères), donc un message libre au sens de SEC-2.
  */
 const NEUTRAL_CALL_CAPABILITY = 'capacité non présentée';
-/**
- * Cible du journal que la relecture ne reconnaît pas : décidée comme un objet introuvable (cible non résolue, que seule
- * une permission de lecture de tout l'espace couvre). Ni la copie partielle ni l'invité ne doivent l'accorder : aucun
- * objet, aucune copie ni aucune réunion ne doit porter cet identifiant. Il compte donc plus de 64 caractères, au-delà de
- * tout identifiant reçu d'un point de synchronisation (identifiants de copie bornés à 64 caractères par le protocole,
- * `src/core/sync/protocol.ts`) ; ses espaces le mettent en outre hors du motif des identifiants tirés par l'espace.
- * Jamais la cible d'espace `{ projectId: null }` sans objet, que la copie partielle accorde dès qu'un projet est détenu
- * en copie. Exportée pour l’essai qui vérifie que le protocole refuse une copie de cet identifiant.
- */
-export const UNKNOWN_TARGET_ID = 'cible inconnue du journal d’activité : aucun objet, aucune copie ni aucune réunion ne porte cet identifiant';
+/** Cible du journal que la relecture ne reconnaît pas : sentinelle « objet inconnu », définie dans `reads.ts` (voir là). */
+export { UNKNOWN_TARGET_ID };
 
 interface ExtensionRow {
   id: string;
