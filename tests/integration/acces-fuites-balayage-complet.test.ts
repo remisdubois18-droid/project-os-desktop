@@ -281,7 +281,7 @@ describe('balayage complet : motifs d’annulation de la liste des imports, docu
 /* ------------------------------------------------------------------ 3. Remarques mineures de la relecture */
 
 describe('remarques de la relecture du quatrième tour : empreinte réduite, charge à une seule contribution', () => {
-  it('aperçu d’import réduit : empreinte sans lien réversible avec celle du module (sonde PC) ; exécution refusée, même préfixe retiré', async () => {
+  it('aperçu d’import d’un compte partiel : empreinte sans lien réversible avec celle du mode individuel (sonde PC) ; exécution refusée, même préfixe retiré', async () => {
     const app = await workspace();
     const p = await app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
     const hidden = await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Action SECRET-EMPREINTE' });
@@ -296,8 +296,11 @@ describe('remarques de la relecture du quatrième tour : empreinte réduite, cha
     expect(seen.fingerprint).not.toBe(full.fingerprint);
     expect(seen.fingerprint).not.toContain(full.fingerprint);
     expect(seen.fingerprint).toMatch(/^[0-9a-f]{64}$/u);
+    // Décision SEC-1 (chantier `sec-fuites-modules`, essai `sec-imports-oracle`) : l'empreinte est celle du module sur les
+    // seuls objets lus ; la ligne unique (référence illisible) est en erreur : refus « Aucune ligne à importer »
+    // (`VALIDATION`, le même que pour une référence inexistante) au lieu du `CONFLICT` de l'empreinte réduite S1.
     for (const fingerprint of [seen.fingerprint, seen.fingerprint.replace(/^reduit-/u, '')]) {
-      await expect(app.call('imports.execute', { ...input, fingerprint })).rejects.toMatchObject({ code: 'CONFLICT' });
+      await expect(app.call('imports.execute', { ...input, fingerprint })).rejects.toMatchObject({ code: 'VALIDATION' });
     }
     await app.call('access.selectAccount', { accountId: owner.id });
     expect((await app.call('items.get', { id: hidden.id })).title).toBe('Action SECRET-EMPREINTE');
