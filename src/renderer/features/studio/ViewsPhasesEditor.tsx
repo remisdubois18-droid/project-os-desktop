@@ -327,11 +327,12 @@ export function PhasesEditor({ def, onChange }: { def: MethodDefinition; onChang
               {roles.length > 0 &&
                 (['owner', 'decider'] as const).map((as) => (
                   <div className="studio-label" key={as}>
-                    <label htmlFor={fid('phases', i, as === 'owner' ? 'ownerRole' : 'deciderRole')}>
+                    <label htmlFor={as === 'owner' ? fid('phases', i, 'ownerRole') : fid('phases', i, 'exit', 'deciderRole')}>
                       {as === 'owner' ? `Rôle pilote de la phase ${i + 1}` : `Rôle décideur du jalon de la phase ${i + 1}`}
                     </label>
                     <select
-                      id={fid('phases', i, as === 'owner' ? 'ownerRole' : 'deciderRole')}
+                      // Identifiant au chemin du contrat (`phases[i].exit.deciderRole`) : une erreur de validation y mène.
+                      id={as === 'owner' ? fid('phases', i, 'ownerRole') : fid('phases', i, 'exit', 'deciderRole')}
                       value={(as === 'owner' ? p.ownerRole : p.exit?.deciderRole) ?? ''}
                       onChange={(e) => setPhases(def.phases.map((x, j) => (j === i ? withPhaseRole(x, as, e.target.value) : x)))}
                     >
@@ -382,27 +383,6 @@ export function PhasesEditor({ def, onChange }: { def: MethodDefinition; onChang
       </form>
       <div className="studio-card" id="studio-closure-card">
         <MilestoneEditor def={def} milestone={def.closure} phase={null} base={['closure']} title="Jalon de clôture du projet" onChange={(closure) => onChange(withClosure(def, closure))} />
-        {roles.length > 0 && (
-          <div className="studio-label">
-            <label htmlFor={fid('closure', 'deciderRole')}>Rôle décideur de la clôture</label>
-            <select
-              id={fid('closure', 'deciderRole')}
-              value={def.closure?.deciderRole ?? ''}
-              onChange={(e) => {
-                const { deciderRole: _d, ...rest } = def.closure ?? { checks: [] };
-                const next = e.target.value ? { ...rest, deciderRole: e.target.value } : rest;
-                onChange(withClosure(def, next.checks.length || next.label || next.derogable || 'deciderRole' in next ? next : undefined));
-              }}
-            >
-              <option value="">— Aucun —</option>
-              {roles.map((r) => (
-                <option key={r.key} value={r.key}>
-                  {r.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
       </div>
       <ProjectRolesEditor def={def} onChange={onChange} />
     </div>
