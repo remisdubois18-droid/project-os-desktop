@@ -171,9 +171,12 @@ describe('charge du projet et charge partagée : ressources et charges des seuls
     expect(seen.alerts).toEqual([]);
     // Projet Alpha lu en entier : sa charge est celle du module.
     expect(await app.call('finance.workload', { projectId: alpha.id })).toEqual(individual.finance);
-    // Aucun oracle : c'est la charge partagée de l'administrateur une fois les objets de Beta supprimés.
+    // Aucun oracle : c'est la charge partagée de l'administrateur une fois les objets de Beta supprimés et Beta clôturé
+    // (SEC-2a, REV-PI-2 : Beta, absent de la liste des projets d'Eva, n'est plus une ligne de sa charge partagée).
+    expect(seen.projects.map((p) => p.projectName)).toEqual(['Alpha']);
     await app.call('access.selectAccount', { accountId: owner.id });
     for (const h of hidden) await app.call('items.delete', { id: h.id, rev: h.rev });
+    await app.call('projects.close', { id: beta.id, rev: (await app.call('projects.get', { id: beta.id })).project.rev, kind: 'approved', comment: 'Essai.' });
     expect(await shared()).toEqual(seen);
   }, 60_000);
 

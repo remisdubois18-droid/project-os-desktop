@@ -20,6 +20,10 @@
  * jamais : ligne illisible ou décision qui échoue (copie reçue corrompue) valent « non lu », comme dans `extensions`
  * (essai `sec-lectures-copie-illisible.test.ts`).
  *
+ * Tranche SEC-2a (REV-PI-2) : `lists` (liste des projets accordée) et `narrow` (lecture de portée « type » ou « objet »)
+ * reproduisent la règle de `projects.list` pour la synthèse et la charge partagée (`PortfolioService.seenItems`) ;
+ * `reads` est `row` sans exception (décision qui échoue = non lu).
+ *
  * Nature d'opération : « portfolio » est absente de `ServiceOperationKind` (contrat de la coordination, même point
  * ouvert que les natures « meeting » et « document ») ; la décision ne s'en sert que pour le libellé d'un message de
  * refus, jamais rendu ici. Un décideur par appel : il capture le compte actif, il n'est jamais conservé d'un appel à
@@ -77,7 +81,16 @@ export function readDecider(s: WorkspaceSession, kind: Kind) {
   const actor = s.actor;
   const operation = { kind, operationId: s.callInfo().operationId ?? newId(), accountId: actor.id, accountName: actor.name };
   // `action` est sans effet pour une méthode de lecture (décision de lecture d'`authorizeServiceWrite`).
-  const ask = (method: 'items.get' | 'projects.get', target: ServiceWriteTarget) => s.checkServiceWrite({ operation, action: 'update', method, target }).allowed;
+  const ask = (method: 'items.get' | 'items.list' | 'projects.get' | 'projects.list', target: ServiceWriteTarget) =>
+    s.checkServiceWrite({ operation, action: 'update', method, target }).allowed;
+  /** Décision qui échoue : refus (« non lu »), jamais une exception ni un message transmis. */
+  const safe = (f: () => boolean): boolean => {
+    try {
+      return f();
+    } catch {
+      return false;
+    }
+  };
   const memo = new Map<string, boolean>();
   const once = (key: string, f: () => boolean): boolean => {
     const known = memo.get(key);
@@ -98,6 +111,36 @@ export function readDecider(s: WorkspaceSession, kind: Kind) {
       once(
         `i|${r.id}`,
         () => d.allOfType(r.projectId, r.typeKey) || ask('items.get', { projectId: r.projectId, typeKey: r.typeKey, objectId: r.id, subject: { title: r.title, state: r.state, fields: r.fields } }),
+      ),
+    /** `row` qui ne lève jamais : décision qui échoue = non lu (tranche SEC-2a). */
+    reads: (r: ReadRow): boolean => safe(() => d.row(r)),
+    /**
+     * Liste des projets accordée (`projects.list`, capacité de portée quelconque : il suffit d'une permission sans règle
+     * sur une portée) ; refusée, le compte ne voit aucun projet (tranche SEC-2a).
+     */
+    lists: () => once('l', () => safe(() => ask('projects.list', { projectId: null }))),
+    /**
+     * Lecture de cet objet accordée par une permission de portée **« type » ou « objet »** de son projet (tranche SEC-2a) :
+     * c'est la condition de `projects.list` pour un projet dont le compte ne lit pas la fiche — « une lecture de portée
+     * plus étroite (type, objet) dans ce projet » **et** « au moins un élément lu » (`listsProject`, `partialSummary` du
+     * module `access`). Décidée sans lire les attributions, par deux décisions à blanc dont l'écart isole la portée :
+     * - « type » : `items.get` accordée sur le type et l'objet (valeurs comprises, règle évaluée), refusée sur le projet
+     *   seul (aucune portée « espace » ou « projet » n'accepte cet objet) — sans identifiant d'objet, la permission
+     *   dérivée « invité » ne joue pas ;
+     * - « objet » : `items.list` (hors des lectures de l'invité, `GUEST_READ_METHODS`) accordée sur l'objet, refusée sur
+     *   son type.
+     * Vrai seulement si une telle permission existe et accepte l'objet ; jamais vrai par une permission de l'espace ou
+     * du projet, avec ou sans règle (« @moi »), ni par une invitation. Écarts avec `projects.list` (toujours dans le sens
+     * « moins vu ») : voir `PortfolioService.seenItems`. Décision qui échoue : faux.
+     */
+    narrow: (r: ReadRow): boolean =>
+      once(`n|${r.id}`, () =>
+        safe(() => {
+          const subject = { title: r.title, state: r.state, fields: r.fields };
+          const p = r.projectId;
+          if (ask('items.get', { projectId: p, typeKey: r.typeKey, subject }) && !ask('items.get', { projectId: p, subject })) return true;
+          return ask('items.list', { projectId: p, typeKey: r.typeKey, objectId: r.id, subject }) && !ask('items.list', { projectId: p, typeKey: r.typeKey, subject });
+        }),
       ),
     /**
      * Lit l'objet de cet identifiant, relu par SQL (supprimé compris). Introuvable : cible non résolue (une lecture de
