@@ -65,6 +65,11 @@ Zone inscrite par la coordination le 2026-10-23 (`70102898`, `REP-20261023-STU-S
   e2e du Studio sur un vrai champ « personne », gardes de source, valeur non textuelle tolérée, rôle relié au compte sans changer le
   nom, aide reliée par `aria-describedby` et zone d'annonce toujours présente ; les deux essais repèrent maintenant la mutation
   « liste donnée au Studio » (vérifié : e2e et unitaire rouges avec la mutation, verts sans).
+- 2026-10-23 : **PIL-CR-0 v2** : seconde relecture hostile « approuvée sous réserves » (L1 à L12, §13) ; **§4.6 v2.1** : réserves
+  intégrées (marque déclarative contrôlée, `typeKey: 'cr.sections'`, copie qui garde les correspondances, filtrage à la source sans toucher
+  packs ni extensions, contrôles avant dépôt, export sans trace, `checkServiceWrite`, ancienne version refusant `generated` [V]) ;
+  proposition prête pour la coordination (D-PIL-11, D-PIL-15). (Le commit `2f86fe68` ne portait que le point 1, script interrompu ;
+  complété par le commit suivant.)
 - 2026-10-23 : **pil-PIL-P livrée sur la branche** (à intégrer par la coordination ; commits `ab6a3762`, `7ba20295`, `f2e33d3c`).
   - UC : UC-16, UC-20 (rôles), UC-36 ; décision REV-PI-3.
   - Fichiers : `src/renderer/components/{people-context,PersonInput}.tsx` (nouveaux) ; passages C-3 : `src/renderer/components/FieldInput.tsx`
@@ -424,23 +429,27 @@ et voisins (FORMATS, C-3), `src/backend/modules/documents/**` (SD, C-3, migratio
 **Essais [P].** Intégration : fichier rempli depuis la version 2 (pas le brouillon, pas la version 1) ; DOCX relu, balises remplies, sauts
 de ligne gardés ; source d'élément refusée à la liaison et à la publication ; pièce jointe créée une fois par version et format ; compte sans
 « Modifier » sur les réunions refusé ; compte qui ne lit pas la réunion refusé ; PDF sans LibreOffice : refus explicite ; `addAttachment`
-captée (copie entre PC) ; `renderMinutesFile` n'écrit rien dans l'espace ; participants tirés de la version publiée même après un
+captée (copie entre PC) ; (§4.6 fait foi : opération `createMinutesFile` unique, export direct) ; participants tirés de la version publiée même après un
 changement des participants ; export d'une pièce avec confirmation de remplacement ; ouverture en lecture seule. e2e (application de bureau) : Léa publie, crée le Word, l'exporte ; PDF si LibreOffice présent.
 
-### 4.6 PIL-CR-0 — Proposition de contrat pour la coordination (D-PIL-11, D-PIL-15) — v2
+### 4.6 PIL-CR-0 — Proposition de contrat pour la coordination (D-PIL-11, D-PIL-15) — v2.1
 
-Statut : **proposition [P] de PIL**, v2 du 2026-10-23 après relecture hostile (v1 « à réviser », K1 à K13, §12). **Cette section fait foi sur
-§4.5** pour tout ce qui diffère (sources, unicité, rangement, PDF). La coordination écrit le contrat (REP §3, point 10) ; accord de SD sur
-`documents/**` (migrations, copie des modèles entre PC, T4/T4p) et de FORMATS sur `core/documents/**` avant PIL-CR-1.
+Statut : **proposition [P] de PIL**, v2.1 du 2026-10-23 : v1 « à réviser » (K1 à K13, §12), v2 « approuvée sous réserves » (L1 à L12,
+§13), réserves intégrées ici ; **prête à transmettre**. **Cette section fait foi sur §4.5** pour tout ce qui diffère (sources, unicité,
+rangement, PDF). La coordination écrit le contrat (REP §3, point 10) ; accord de SD sur `documents/**` (migrations, copie des modèles entre
+PC, T4/T4p) et de FORMATS sur `core/documents/**` avant PIL-CR-1.
 
 Faits [V] : `document_templates` (`documents/migrations.ts:11-23`, `method_key`/`type_key` `NOT NULL`, `''` = « non associé » depuis
-0002, l. 100-101) ; `bindingSchema` (`contracts/api/documents.ts:434-444`) ; `meeting_minutes` fige le type, les sections, la date et
-l'auteur de publication, le motif et l'empreinte (`meetings/migrations.ts:78-88`), **pas** le titre ni les champs de la réunion ;
-`addAttachment` exige un projet modifiable et une réunion non annulée (`meetings/service.ts:252-255`) ; `ctx.files.stage` écrit dans
-`files/.contents/` sans ramasse-miettes (`content-store/store.ts:377-431`) ; le parcours « contenu déposé puis appel imbriqué hors
-opération » est celui de `modules/types.ts:605-615`, employé par `meetings/service.ts:917-918` ; `previewTemplate` est de clé
+0002, l. 100-101) ; `bindingSchema` (`contracts/api/documents.ts:434-444`, liste : `typeKey` et `filter` obligatoires) ; `meeting_minutes`
+fige la clé du type, les sections, la date et l'auteur de publication, le motif et l'empreinte (`meetings/migrations.ts:78-88`), **pas** le
+titre ni les champs de la réunion ; `addAttachment` exige un projet modifiable et une réunion non annulée (`meetings/service.ts:252-255`)
+et c'est un `strictObject` (`contracts/api/meetings.ts:339`) validé au rejeu avec le même schéma (`dispatcher.ts:188-198`) ;
+`ctx.files.stage` écrit dans `files/.contents/` sans ramasse-miettes (`content-store/store.ts:377-431`) ; le parcours « contenu déposé puis
+appel imbriqué hors opération » est celui de `modules/types.ts:605-615`, employé par `meetings/service.ts:917-918` ; **aucun moyen existant
+ne distingue cet appel imbriqué d'un appel de l'interface** (`runOutsideCall` sort du contexte, `call-context.ts:120-122` ; opération neuve
+de profondeur 0, `dispatcher.ts:200`, `:235` ; `ServiceOperationKind` fermé, `call-context.ts:17`) ; `previewTemplate` est de clé
 `templates`, portée projet facultative (`catalog.ts:292`) ; aucune méthode `meetings.openAttachment` (ouverture par `shell.openPath`,
-`SessionPanel.tsx:164`).
+`SessionPanel.tsx:164`) ; `documents.exportPdf` et `exportView` n'écrivent rien au journal (`conversions.ts:86-99`, `export-view.ts:72-139`).
 
 1. **Genre de modèle `minutes`.** Colonne `usage` (`'document' | 'minutes'`, défaut `'document'`) sur `document_templates`, par une
    migration **nouvelle dont le numéro est fixé par SD et le registre** au moment A de CR-1 (`documents.0004` à `0010` sont déjà prévus par
@@ -454,47 +463,60 @@ opération » est celui de `modules/types.ts:605-615`, employé par `meetings/se
    `LibraryEntry.usage` ajouté ; `associateTemplate` refuse un modèle `minutes`. Formats permis : **DOCX et ODT seulement**, sans contenu
    actif (refus à `importTemplate` **et** à `importTemplateVersion`, K11).
 2. **Balises d'un modèle `minutes`** — catalogue fermé et indépendant du type de réunion configuré :
-   - figées par la publication : `cr.version`, `cr.publie_le`, `cr.publie_par`, `cr.motif`, `cr.empreinte`, `cr.type` (type de réunion
-     publié), `cr.section.<genre>` (texte de la section publiée de ce genre, parmi `MINUTES_SECTION_KINDS`, `meetings.ts:34` ; plusieurs
-     sections du même genre : jointes dans l'ordre ; aucune : valeur manquante, signalée dans le `GenerationReport`) ;
-   - liste : `kind: 'list'` existant avec la source de liste `cr.sections` (colonnes `section.titre`, `section.texte`), `typeKey` absent
-     pour un modèle `minutes` (schéma : `typeKey` facultatif seulement dans ce cas) : rien n'est perdu à `importTemplateVersion` ni à la
-     copie (une sorte de liaison nouvelle l'aurait été, K6) ;
+   - figées par la publication : `cr.version`, `cr.publie_le`, `cr.publie_par`, `cr.motif`, `cr.empreinte`, `cr.type` (**clé** du type
+     figée, **libellé actuel** de la configuration, L8), `cr.section.<genre>` (texte de la section publiée de ce genre, parmi
+     `MINUTES_SECTION_KINDS`, `meetings.ts:34` ; plusieurs sections du même genre : jointes dans l'ordre ; aucune : valeur manquante,
+     signalée dans le `GenerationReport`) ;
+   - liste, **sans changement de schéma** (L2) : `kind: 'list'` avec la valeur réservée `typeKey: 'cr.sections'` (impossible comme clé de
+     type, `KEY_PATTERN`, `method.ts:21`), `filter: 'all'` imposé, colonnes `section.titre`, `section.texte` ; rien n'est perdu à
+     `importTemplateVersion` ni à la copie ;
    - **valeurs actuelles, dites comme telles** dans l'aide de l'écran des modèles : `reunion.titre`, `reunion.reference`, `reunion.date` ;
      **aucun** champ libre de la réunion (`reunion.champs.*` retiré : `participants` y rendrait les participants actuels, K5) ;
-   - existantes réutilisées : `project.name`, `project.code`, `generation.date`, `generation.author` (pas de doublon français, K12).
-   - Toute autre source refusée à `setBindings`, à la validation et à la publication d'un modèle `minutes` ; `cr.*` et `reunion.*` refusées
+   - existantes réutilisées : `project.name`, `project.code`, `generation.date`, `generation.author` (pas de doublon français, K12) ;
+   - fonctions propres à `minutes` dans `core/documents/sources.ts` : `minutesSourceCatalog()`, `validateMinutesBindings()`,
+     `buildMinutesRenderModel()` ; méthode de catalogue `documents.minutesSources` (sans méthode ni type) pour l'écran des modèles ;
+   - toute autre source refusée à `setBindings`, à la validation et à la publication d'un modèle `minutes` ; `cr.*` et `reunion.*` refusées
      dans un modèle `document`.
 3. **Aperçu.** Mode `'meeting'` de `previewTemplate` (`meetingId`, `version`) : la réunion est lue par `app.call('meetings.get')` **avec les
-   droits du compte** (un gestionnaire de modèles ne lit pas un compte rendu qu'il ne lit pas, K8) ; valeurs d'exemple sinon.
+   droits du compte** (un gestionnaire de modèles ne lit pas un compte rendu qu'il ne lit pas, K8) ; valeurs d'exemple sinon ; aperçu en
+   mode projet refusé pour un modèle `minutes`.
 4. **Modèle par défaut.** Entrée de bibliothèque `generique.compte_rendu_reunion` v1 (`usage = 'minutes'`, DOCX) : titre, référence et date
    de la réunion (valeurs actuelles), type publié, version, date et auteur de publication, motif, tableau des sections, pied « Compte rendu
    publié, version n, empreinte … ». Utilisé sans copie quand l'espace n'a aucun modèle `minutes` publié ; sinon l'écran propose les
    modèles `minutes` publiés, le plus récemment publié présélectionné, et le défaut en dernier.
 5. **Création et rangement : une seule opération serveur** `documents.createMinutesFile({ meetingId, version, templateId: id | null,
    format: 'docx' | 'odt' | 'pdf' })` → `{ attachment, minutesVersion, template: { id | null, name, version }, converter, report }`. Étapes :
-   lecture par `app.call('meetings.get')` (droits du compte) ; `project.*` seulement si le modèle l'emploie, lecture **décidée à blanc**
-   (non tracée) puis valeur manquante si refusée (K8) ; rendu dans un dossier privé (`mkdtemp`, 0700) avec le nom final
-   `CR-<référence>-v<n>.<ext>` (nettoyé ; `stage` prend le nom de base, K13), retiré en `finally` ; PDF par LibreOffice (délai et taille du
-   convertisseur existants : 120 s, 50 Mio) ; borne de la pièce jointe (100 Mio) ; puis `ctx.files.stage` et
-   `session.outsideOperation(() => ctx.app.call('meetings.addAttachment', { meetingId, projectId, fileRef, generated }))` : l'appel imbriqué
-   est contrôlé (droits du compte : « Modifier » sur la réunion) et **capté** pour la copie entre PC. La marque `generated = { minutesVersion,
-   format, templateId, templateVersion, sha256 }` est posée **par le serveur** ; `meetings.addAttachment` **refuse `generated` sur un appel
-   venu de l'interface** (seulement depuis cette opération ; le rejeu l'accepte tel quel) — moyen exact (contexte d'appel) à vérifier en CR-1,
-   sinon la marque est écrite « déclarative » (K3). Clé du catalogue : groupe `meetings`, **écriture**, portée `item('meetingId')` (K2 :
-   plus de rendu « lecture » qui laisserait des contenus orphelins ; un refus arrive avant `stage`).
-   **Unicité** contrôlée à l'origine seulement, **jamais au rejeu** : même (version, format, modèle, version du modèle) → la pièce existante
-   est rendue, sans nouvelle écriture ; deux PC hors ligne peuvent en créer deux, montrées comme telles (K4).
+   - lecture par `app.call('meetings.get')` (droits du compte) ; `project.*` seulement si le modèle l'emploie, lecture **décidée à blanc**
+     par `session.checkServiceWrite` (moyen déjà employé par `documents/service.ts:2577`, `:2627` ; pas de copie de `portfolio/reads.ts`,
+     L7), puis valeur manquante si refusée (K8) ;
+   - **avant tout dépôt** (L5) : `app.checkAccess('meetings.addAttachment')` et `editable.content` de la réunion lue, pour qu'un refus
+     prévisible ne laisse aucun contenu déposé ;
+   - rendu dans un dossier privé (`mkdtemp`, 0700) avec le nom final `CR-<référence>-v<n>.<ext>` (nettoyé ; `stage` prend le nom de base,
+     K13), retiré en `finally` ; PDF par LibreOffice (délai et taille du convertisseur existants : 120 s, 50 Mio) ; borne de la pièce jointe
+     (100 Mio) ;
+   - puis `ctx.files.stage` et `session.outsideOperation(() => ctx.app.call('meetings.addAttachment', { meetingId, projectId, fileRef,
+     generated }))` : l'appel imbriqué est contrôlé (droits du compte : « Modifier » sur la réunion) et **capté** pour la copie entre PC.
+   - Marque `generated = { minutesVersion, format, templateId, templateVersion, sha256 }` : faute de moyen pour distinguer l'appel imbriqué
+     (faits ci-dessus, L1), **marque déclarative** [P], contrôlée en cohérence par `addAttachment` (`generated.sha256` = empreinte du
+     `fileRef` ; version publiée existante de cette réunion ; format égal à l'extension) et montrée « déclarée » à l'écran. Variante pour la
+     coordination : une nature de service « document » (contrat `call-context.ts`) qui rendrait la marque prouvée. Un PC d'ancienne version
+     refuse (`VALIDATION`) une opération reçue qui porte `generated` (L11) : à décider avec SD (version du protocole, ou méthode nouvelle
+     `meetings.addGeneratedAttachment`).
+   - Clé du catalogue : groupe `meetings`, **écriture**, portée `item('meetingId')` (K2 : un refus arrive avant tout dépôt).
+   - **Unicité** contrôlée à l'origine seulement, **jamais au rejeu** : même (version, format, modèle, version du modèle) → la pièce existante
+     (non retirée) est rendue, avec **ses valeurs de création** (les valeurs actuelles `reunion.*`, `project.*` ont pu changer depuis) ; deux
+     PC hors ligne, ou deux appels simultanés sur un même PC, peuvent en créer deux, montrées comme telles (K4, L9).
+   - Limite (L5) : un échec de `addAttachment` après le dépôt (réunion annulée entre-temps) laisse un contenu déposé sans ramasse-miettes,
+     comme la forme `sourcePath` actuelle (`meetings/service.ts:910-918`).
 6. **Export direct** `documents.exportMinutesFile({ meetingId, version, templateId, format, targetPath, overwrite?: boolean })` → `{ path,
    sha256, size, replaced }` : même rendu, écrit **hors de l'espace** seulement (R-41 : remplacement avec `overwrite`), clé **lecture** de la
-   réunion ; permis sur un **projet clos ou archivé** ou une réunion annulée, où le rangement est impossible (K9) ; trace au journal de
-   l'export (méthode, réunion, version, format, empreinte ; jamais le chemin complet).
-7. **Pièces jointes générées** (D-PIL-15, zone réunions) : colonnes de la marque par une migration du module réunions (numéro fixé avec UC08,
-   `meetings.0004` prévu par UC08, et SD T0m) ; `Attachment.generated` à l'écran ; `meetings.exportAttachment({ id, targetPath, overwrite? })`
-   lit les octets **dans le magasin** (empreinte de la ligne), pas le fichier posé (K10) ; `meetings.attachmentPathToOpen({ id })` →
-   `{ path, readOnly }` sur le modèle de `documents.pathToOpen`, copie temporaire en lecture seule pour une pièce générée (K1). Clés :
-   lecture, portée la réunion. Schéma strict de méthode copiée entre PC : ajout du paramètre `generated` à vérifier avec SD (refus par un PC
-   d'ancienne version [H], K13).
+   réunion ; permis sur un **projet clos ou archivé** ou une réunion annulée, où le rangement est impossible (K9) ; **aucune trace au
+   journal**, comme `exportPdf` et `exportView` : une méthode de lecture n'écrit rien (L6).
+7. **Pièces jointes générées** (D-PIL-15, zone réunions) : colonnes de la marque par une migration du module réunions (numéro fixé avec UC08
+   et SD T0m ; `meetings.0004` d'UC08 retirée avec ACC-1b, L10) ; `Attachment.generated` à l'écran ;
+   `meetings.exportAttachment({ id, targetPath, overwrite? })` lit les octets **dans le magasin** (`FilesPort.pathOf`, empreinte de la ligne),
+   pas le fichier posé (K10) ; `meetings.attachmentPathToOpen({ id })` → `{ path, readOnly }` sur le modèle de `documents.pathToOpen`, copie
+   temporaire en lecture seule pour une pièce générée (K1). Clés : lecture, portée la réunion.
 8. **Erreurs** (`PosError`) : version absente ou non numérotée (D-SD-16 « en attente du serveur ») `NOT_FOUND` / `CONFLICT` ; modèle non publié
    ou d'un autre usage `VALIDATION` ; format différent du modèle (`docx`/`odt`) `VALIDATION` ; PDF sans convertisseur `UNSUPPORTED` (message
    de `converterStatus`, EC-05) ; délai ou taille du convertisseur `UNSUPPORTED` ; projet en lecture seule ou réunion annulée : refus de
@@ -504,11 +526,12 @@ opération » est celui de `modules/types.ts:605-615`, employé par `meetings/se
    `docs/guide/**`, D-PIL-6).
 
 Essais prévus (CR-1, CR-2) : §4.5 « Essais », plus : migration `usage` sur un espace existant (modèles gardés `document`) ; modèle `minutes`
-exclu des listes « non associé », de `LibraryPage` et des packs ; copie qui garde `usage` ; liste `cr.sections` gardée par
-`importTemplateVersion` ; source d'élément refusée à la publication d'un `minutes`, `cr.*` refusée dans un `document` ; aperçu refusé à qui
-ne lit pas la réunion ; `createMinutesFile` refusé avant tout `stage` sans « Modifier » (aucun contenu orphelin) ; `generated` refusé sur
-`meetings.addAttachment` direct ; rejeu d'une création sur un second PC (pas de `CONFLICT`) ; export direct d'un projet clos ;
-`exportAttachment` d'une pièce modifiée sur le disque (octets du magasin) ; ouverture en lecture seule ; modèle DOCM refusé.
+exclu de `listTemplates` par défaut (donc des packs et des extensions) ; copie qui garde `usage` et ses correspondances ; liste
+`cr.sections` gardée par `importTemplateVersion` ; source d'élément refusée à la publication d'un `minutes`, `cr.*` refusée dans un
+`document` ; aperçu refusé à qui ne lit pas la réunion, aperçu en mode projet d'un `minutes` refusé ; `createMinutesFile` refusé avant tout
+dépôt sans « Modifier » (aucun contenu orphelin) ; échec de `addAttachment` après dépôt (limite) ; marque incohérente (empreinte
+différente) refusée ; rejeu d'une création sur un second PC (pas de `CONFLICT`) ; export direct d'un projet clos ; `exportAttachment` d'une
+pièce modifiée sur le disque (octets du magasin) ; ouverture en lecture seule ; modèle DOCM refusé à l'import et à `importTemplateVersion`.
 
 ---
 
@@ -542,9 +565,9 @@ PIL ne touche ni `core/{phases,baselines}.ts`, ni `permissions.ts`, `catalog.ts`
 | D-PIL-5 | proposition | `Participants.tsx` : proposer les comptes par `selectableAccounts` revient à **inviter** un compte (lecture invité ouverte) ; à décider par la zone réunions. | rien |
 | D-PIL-6 | accepté (REP §3, 6) | Tour dans la file de `docs/guide/**` (chapitres 5 et 9) après les tranches. | fin |
 | D-PIL-7 | transfert refusé, passage accepté (REP §3, 7) | Transfert de `src/renderer/features/my-work/**` (`ERGO.mon-travail`) à PIL. | PIL-M |
-| D-PIL-8 | accepté sur le principe (REP §3, 8) ; clés à réécrire selon §4.6 v2 | Clés du catalogue de `documents.renderMinutesFile` (lecture de la réunion ; aucune écriture) et de `meetings.exportAttachment` (lecture de la réunion) : tour dans la file de `catalog.ts`. | PIL-CR-2 |
+| D-PIL-8 | accepté sur le principe (REP §3, 8) | Clés du catalogue (§4.6 v2.1) : `documents.createMinutesFile` (groupe `meetings`, écriture, `item('meetingId')`), `documents.exportMinutesFile`, `documents.minutesSources`, `meetings.exportAttachment`, `meetings.attachmentPathToOpen` (lecture) : tour dans la file de `catalog.ts`. | PIL-CR-2 |
 | D-PIL-10 | proposition | `phases.assignRole` : refuser un compte désactivé ou un nom différent du compte (`core/phases.ts`, COORD). | rien |
-| D-PIL-11 | reporté au moment A de PIL-CR-0 (REP §3, 10) : proposition §4.6 v2 | Contrat COORD : genre de modèle « Compte rendu de réunion » (non rattaché à une méthode), schéma de balises restreint (`reunion.*`, `projet.nom/code`, `cr.*`, listes `cr.sections`, `cr.participants` ; `bindingSchema` des listes sans `typeKey`), méthode `documents.renderMinutesFile` (paramètres, `fileRef` rendu) ; publication sans rattachement à une méthode (`requireAssociation`, `validateBindingsOf`, `validateBindings`), aperçu sur une réunion, migration de `document_templates`, écran des modèles. | PIL-CR-0, CR-1 |
+| D-PIL-11 | reporté au moment A de PIL-CR-0 (REP §3, 10) : proposition §4.6 v2.1 prête | Contrat COORD selon §4.6 v2.1 : `usage` des modèles (migration numérotée avec SD), balises figées ou actuelles, liste `typeKey: 'cr.sections'`, `documents.createMinutesFile`, `documents.exportMinutesFile`, `documents.minutesSources`, aperçu « sur une réunion », filtrage de `listTemplates` ; variante « nature de service document » (`call-context.ts`). | PIL-CR-0, CR-1 |
 | D-PIL-12 | transmis à UC08 et SD (REP §3, 11) | Écart : remise des pièces jointes de la réunion à l'invité **sur le PC** (D-SD-8 ; `reach.ts:108-109` ; le serveur commun les sert déjà, fiche SD l. 475, 2529), dont le fichier du compte rendu. À attribuer (SD, T5 ; UC08, FIP-b). | Paul le reçoit dans le logiciel |
 | D-PIL-13 | information | À STU : PIL-P n'active la liste des comptes que sous le contexte de la page du projet ; le Studio n'en a pas. | rien |
 | D-PIL-14 | rattaché à EC-05 (REP §3, 13) | Écart : PDF du compte rendu impossible sans LibreOffice (EC-05 ou écart nouveau). | rien |
@@ -664,3 +687,22 @@ Verdict « à réviser » (aucun bloquant, 9 majeurs). Traitement en §4.6 v2 :
 | K11 | mineur | Contenu actif d'un modèle | DOCX/ODT sans contenu actif |
 | K12 | mineur | §4.5/§4.6/§6 divergents ; balises en double | §4.6 fait foi ; §6 à jour des réponses de la REP ; balises existantes réutilisées |
 | K13 | mineur | Manques (erreurs, bornes, nommage, journal, choix du modèle, écrans, schéma copié) | Points 4, 5, 6, 8, 9 |
+
+## 13. Seconde relecture de PIL-CR-0 (v2, 2026-10-23) et suites
+
+Verdict « approuvée sous réserves ». Traitement en §4.6 v2.1 :
+
+| N° | Gravité | Constat (résumé) | Suite |
+|---|---|---|---|
+| L1 | majeur | Aucun moyen ne distingue l'appel imbriqué | [V] écrit ; marque déclarative contrôlée en cohérence ; variante « nature de service » pour COORD |
+| L2 | majeur | `typeKey` facultatif non exprimable | `typeKey: 'cr.sections'` réservé, `filter: 'all'` ; fonctions et méthode de catalogue propres |
+| L3 | majeur | Copie : correspondances perdues | Deux `minutes` = même cible ; essai |
+| L4 | majeur | Fichiers des packs et extensions hors zone | Filtrage à la source (`listTemplates`) ; packs et extensions non modifiés |
+| L5 | mineur | Contenu orphelin après dépôt | Contrôles avant dépôt ; limite et essai |
+| L6 | mineur | Journal de l'export direct | Aucune trace, comme `exportPdf`/`exportView` |
+| L7 | mineur | Lecture du projet à blanc | `session.checkServiceWrite` |
+| L8 | mineur | `cr.type` | Clé figée, libellé actuel |
+| L9 | mineur | Unicité et valeurs actuelles | Pièce rendue avec ses valeurs de création ; pièce retirée ignorée |
+| L10 | mineur | Textes périmés | §4.5, §6 et essais alignés |
+| L11 | mineur | Ancienne version refuse `generated` | [V] ; à décider avec SD |
+| L12 | mineur | Packs et extensions sans écart | Écart inscrit (point 1) |
