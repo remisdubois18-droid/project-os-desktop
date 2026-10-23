@@ -555,3 +555,23 @@ Posées par la session STU (outil de question à choix), options recommandées e
   `studio.css` ouverts à stu-T1 au §5 (NOUVEAU-STU-T1-6) ; §6 mis à jour (NOUVEAU-STU-T1-7). À signaler à la coordination :
   CH-40 à annoter (R/STU), double `CATEGORY_LABELS` (`conditions.ts:38`, `labels.ts:18`) préexistant, e2e de stu-T1 à rejouer
   au moment C de PIL (NOUVEAU-STU-T1-8). Construction de stu-T1 lancée.
+- 2026-10-23 : **stu-T1 livrée sur la branche** (commit de livraison ci-après ; commits « en cours » `81108c67`, `d0583353`).
+  Fichiers : `src/core/studio/milestone-editing.ts`, `src/renderer/features/studio/MilestoneEditor.tsx` (nouveaux, en propre) ;
+  passages annoncés (P-6) : `src/core/studio/simulation.ts` (appel de `milestoneProblems`, règle existante
+  `impossible_condition`), `src/renderer/features/studio/ViewsPhasesEditor.tsx` (éléments attendus, jalons, clôture ; bandeau ;
+  identifiant du sélecteur de décideur aligné sur `phases[i].exit.deciderRole`), `src/renderer/features/studio/MethodViewer.tsx`
+  (éléments attendus, prérequis, clôture), `docs/guide/05-phases-jalons.md` ; essais `tests/unit/stu-jalons.test.ts` (nouveau),
+  un cas ajouté à `tests/unit/studio-simulation.test.ts`, `tests/e2e/stu-jalons.spec.ts` (nouveau). Aucun changement de contrat.
+  Relecture hostile du code (agent Opus 5.5, xhigh) : « approuvable après corrections », 0 bloquant, 5 majeurs, 12 mineurs ;
+  majeurs corrigés (vrai champ `category` : analyse prudente et champ réel proposé ; affirmation fausse du guide et de la fiche
+  sur les états et options retirés ; sélecteur « décideur de la clôture » retiré, hors fiche et fonction de R ; messages en
+  français ; textes par défaut neutres), mineurs 6 à 10, 11 (aide de la clôture), 13, 14, 15, 17 corrigés ; mineur 12 (faux
+  négatifs) en partie (« renseignée » sans workflow, « différent de » impossible) ; mineur 16 : la décision par dérogation
+  n'est pas rejouée par l'e2e de stu-T1 (seule l'offre est vérifiée ; la décision reste couverte par `phases.spec.ts`).
+  Vérifications exécutées (Linux, conteneur) : essais capables d'échouer vérifiés par mutation (simulation débranchée : 3
+  échecs ; catégories non restreintes : 2 échecs ; e2e sur l'ancien `ViewsPhasesEditor.tsx` : échec) ; `npm run check` :
+  typage, frontières, chevauchements statiques réussis, essais 5 518 réussis, **7 échecs, tous du lecteur ONE**
+  (`documents-one`, `formats-pieces` ×2, `formats-matrix`), **identiques sur la base `70102898` sans STU** (même commande
+  sur un arbre détaché : 7 échecs) : environnement du conteneur (lecteur ONE non préparé) ; `npm run test:e2e` : 146 réussis,
+  5 ignorés, 1 échec `documents-one.spec.ts` (même cause) ; 14 parcours Studio, phases, rôles, migration, dépréciation
+  réussis. Non fait : essai par une personne, Windows. À rejouer au moment C de PIL : `stu-jalons.spec.ts`.
