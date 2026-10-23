@@ -65,6 +65,19 @@ Zone inscrite par la coordination le 2026-10-23 (`70102898`, `REP-20261023-STU-S
   e2e du Studio sur un vrai champ « personne », gardes de source, valeur non textuelle tolérée, rôle relié au compte sans changer le
   nom, aide reliée par `aria-describedby` et zone d'annonce toujours présente ; les deux essais repèrent maintenant la mutation
   « liste donnée au Studio » (vérifié : e2e et unitaire rouges avec la mutation, verts sans).
+- 2026-10-23 : **pil-PIL-P livrée sur la branche** (à intégrer par la coordination ; commits `ab6a3762`, `7ba20295`, `f2e33d3c`).
+  - UC : UC-16, UC-20 (rôles), UC-36 ; décision REV-PI-3.
+  - Fichiers : `src/renderer/components/{people-context,PersonInput}.tsx` (nouveaux) ; passages C-3 : `src/renderer/components/FieldInput.tsx`
+    (cas `person`), `src/renderer/shell/WorkspaceLayout.tsx` (contexte), `src/renderer/features/projects/PhasesTab.tsx` (rôles) ; essais
+    `tests/unit-web/pil-champ-personne.test.ts` (9), `tests/e2e/pil-champ-personne.spec.ts` (1).
+  - Vérifications exécutées sur `f2e33d3c` : `tsc` web et node 0 erreur ; `lint:boundaries` conforme ; `lint:overlaps` « aucun chevauchement
+    trouvé » ; `npm run check` (code avant la reprise R1-R8) : 5 511 essais verts, **7 rouges, tous antérieurs** (formats ONE :
+    `documents-one`, `formats-pieces` ×2, `formats-matrix` ; mêmes 7 rouges sur la base `70102898`, rejoués) ; unit-web sur le code final :
+    316/316 ; `npm run test:e2e` sur le code final : 146 verts, 5 ignorés, **1 rouge antérieur** (`documents-one.spec.ts`, même échec sur la
+    base `70102898`, rejoué). Essais capables d'échouer : unitaire 3/8 et e2e rouges sans le code ; mutation « liste au Studio » repérée.
+  - Limites : valeur enregistrée = nom (renommage, D-PIL-4) ; charge non vérifiée en e2e (aucune méthode fournie n'a la charge) ; liste
+    absente d'une rubrique future qui utiliserait `FieldInput` ; un compte désactivé ailleurs peut rester proposé jusqu'à la relecture
+    d'`access.status` (à chaque navigation) ; serveur : D-PIL-10.
 - 2026-10-23 : **pil-PIL-M**, moment A : revue indépendante « chevauchement à résoudre » (M-1 ordre de la file : PIL-M après
   l'intégration de PIL-P, règle O-20 ; M-2 témoins d'autres zones ; M-3 réglage mémorisé ; M-4 réutilisation ; M-5 fiche). Fiche v3.2 :
   aucun réglage mémorisé, aucun appel nouveau sur un droit `partial`, `meetings.get` hors des lectures « sautées », témoins listés,
