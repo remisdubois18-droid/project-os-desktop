@@ -1199,9 +1199,11 @@ export class ExtensionService {
   async enable(id: string): Promise<ExtensionDetail> {
     const r = this.requireRow(id);
     if (r.state !== 'disabled') throw new PosError('VALIDATION', r.state === 'active' ? 'Cette extension est déjà active.' : 'Cette extension est désinstallée : réinstallez-la depuis son fichier.');
-    // REV-IA-5 (a) : une version à code (contenu compris, SEC-6) n'est pas remise en service sur ce poste.
+    // REV-IA-5 (a) : une version à code (contenu compris, SEC-6) n'est pas remise en service sur ce poste. La règle ne
+    // vise que le code (seconde relecture SEC-2d, R-1) : manifeste illisible (état dégradé), réactivation comme avant la
+    // règle, sur toute plateforme ; le code reste refusé plus loin (exécution : `installedHasCode` réputé à code ; accord).
     const codeRefusal = this.codePlatformRefusal();
-    if (codeRefusal && this.currentManifest(r).execution) throw new PosError('UNSUPPORTED', `Réactivation refusée : ${codeRefusal}`);
+    if (codeRefusal && this.installedManifest(r)?.execution) throw new PosError('UNSUPPORTED', `Réactivation refusée : ${codeRefusal}`);
     let count: number;
     try {
       count = await this.reinstateDisabled(id);
@@ -1507,9 +1509,14 @@ export class ExtensionService {
     return codeRuleFor(this.app).refusal;
   }
 
+  /** Manifeste de la version en service, ou `null` s'il est illisible (ligne de version absente, contenu corrompu). */
+  private installedManifest(r: ExtensionRow): ExtensionManifest | null {
+    return parseJson<ExtensionManifest | null>(this.versionRows(r.id).find((v) => v.version === r.current_version)?.manifest ?? 'null', null);
+  }
+
   /** La version en service exécute du code ; manifeste illisible : réputé à code (la règle échoue fermée). */
   private installedHasCode(r: ExtensionRow): boolean {
-    const m = parseJson<ExtensionManifest | null>(this.versionRows(r.id).find((v) => v.version === r.current_version)?.manifest ?? 'null', null);
+    const m = this.installedManifest(r);
     return m === null || m.execution !== undefined;
   }
 
