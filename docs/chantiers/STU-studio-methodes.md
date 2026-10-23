@@ -1,14 +1,536 @@
 # Chantier STU — Studio et méthodes complètes
 
-Créée le 2026-10-23 par la coordination ; tenue ensuite par la session du chantier (branche `claude/chantier-stu-studio-methodes`).
-C'est l'état de reprise si la session s'arrête.
+Créée le 2026-10-23 par la coordination ; tenue ensuite par la session du chantier (branche `claude/chantier-stu-studio-methodes`,
+session lancée par `session_01DicSTsgHcvBZyier39WbgU`). C'est l'état de reprise si la session s'arrête.
 
-## Origine
+**UC** : UC-04 (méthodes prêtes à l'emploi), UC-09, UC-12, UC-13, UC-14 (jalons, simulation, partage, migration) ; UC-17,
+UC-18, UC-23, UC-32 seulement par le contenu des méthodes (blocs de modules d'exemple). UC-07, UC-08, UC-10, UC-11 : non
+touchés dans leur fonction (lignes restées à leur responsable) ; stu-T1 modifie toutefois le fichier de `UC08.vues-studio`
+(`ViewsPhasesEditor.tsx`), passage annoncé (P-6).
 
-Revue complète du propriétaire du 2026-10-20 (`docs/revue/REVUE_2026-10-20.md`) et plan de reprise validé le 2026-10-23
-(`docs/revue/PLAN_REPRISE_2026-10-20.md`) : chantiers (b) 4 et 6 du plan : méthodes complètes inspirées d'ITIL, PRINCE2, agile, Scrum, Kanban, cycle en V, PMBOK (REV-PI-4, avis juridique sur les noms avant construction) ; Studio : changement vers une copie de méthode, droits par défaut, prérequis des jalons, bloc a à g (REV-ST-1 à 3). Zone proposée : `src/core/studio/**`, `src/core/methods/builtin/**`, `src/renderer/features/studio/**`, packs de méthodes.
+Statut : **fiche de conception, version 3.1 (2026-10-23)**, après trois relectures hostiles (v1 : 2 bloquants, 9 majeurs,
+12 mineurs ; v2 : 1 bloquant, 8 majeurs, 8 mineurs ; v3 : 0 bloquant, 2 majeurs, 7 mineurs ; suites au §10) et sept réponses du propriétaire (texte des questions
+et réponses : annexe A). Aucune ligne de
+code modifiée. Légende : **[D]** décision du propriétaire ; **[V]** vérifié dans le code ou par commande ce jour ;
+**[H]** hypothèse ; **[P]** proposition de la session ; **[O]** point ouvert.
 
-## État
+## Origine et décisions
 
-Session lancée le 2026-10-23. Première étape : fiche de conception (périmètre, zone exacte, tranches, essais), relue
-adversairement, avant tout code ; zone inscrite au registre par la coordination après la fiche.
+| Id | Décision (mot pour mot ou résumé fidèle) | Source |
+|---|---|---|
+| REV-PI-4 [D] | « il me faut des méthodes complète de gestion de projet itil, prince, agile, scrum ... il faut qu'elle soit complète afin d'avoir les méthodes les plus réputé et utilisé pour être opérationnel tout de suite » (fusionnée avec D-Q1 : type Document) | `DECISIONS.md`, Pilotage |
+| REV-ST-1 [D] | Un projet peut changer de méthode « vers une copie de sa méthode » | `DECISIONS.md`, Studio |
+| REV-ST-2 [D] | Droits du Studio réglables dans la grille ; par défaut Voir pour tous, Modifier (brouillons, packs) pour le Responsable de projet, publier, déprécier et importer pour l'Administrateur | idem |
+| REV-ST-3 [D] | Bloc a à g acté (livrables, prérequis, dérogation, clôture réglables ; boutons absents ; import de pack = ligne « Méthodes » ; méthodes importées et packs partagés en équipe ; publication connectée, brouillon jamais écrasé ; rôles de projet = information ; export « sans mon nom ») | idem |
+| Q-STU-1 [D, 2026-10-23] | Noms des méthodes en attendant l'avis juridique : **« Mention tout de suite »** (exemple de la question : « Gestion par étapes (inspirée de PRINCE2®, marque de PeopleCert, non affiliée) ») — le propriétaire choisit de ne pas attendre l'avis pour la mention, contre la recommandation (noms neutres). Mise en forme [P] : mention courte dans le nom (limite de 120 caractères, §2), mention complète dans la description | session STU |
+| Q-STU-2 [D, 2026-10-23] | **Les huit méthodes** du §3.1 | session STU |
+| Q-STU-3 [D, 2026-10-23] | Valeurs d'exemple (échelles des risques, alerte budget, charge) dans les nouvelles méthodes : **« Oui, marquées exemple »** ; la Méthode simple reste sans valeur (dérogation explicite à R-06 pour ces méthodes seulement) | session STU |
+| Q-STU-4 [D, 2026-10-23] | Éléments de départ proposés à la création d'un projet : **« Oui, décochables »** | session STU |
+| Q-STU-5 [D, 2026-10-23] | Réunions : **« Types propres à chaque méthode »** pour les nouvelles méthodes ; Méthode simple et Méthode par phases gardent leur type unique (précise REV-RE-5 c) | session STU |
+| Q-STU-6 [D, 2026-10-23] | Installation : **« Sur demande »** : bibliothèque « Méthodes prêtes à l'emploi » ; l'administrateur ajoute à l'espace celles qu'il veut (contre la recommandation « d'office ») | session STU |
+| Q-STU-7 [D, 2026-10-23] | Validation du contenu métier : **« Relecture par l'IA suffit »** (relecture hostile par agent ; méthodes = exemples modifiables) | session STU |
+
+Le type « Document » et un cycle documentaire d'exemple dans ces méthodes relèvent de REV-PI-4 (fusion avec D-Q1, « type
+Document ») et de Q-STU-3 ; R-07 (aucun cycle imposé) reste tenue : la méthode est choisie, son cycle est modifiable.
+
+## 1. État réel vérifié (2026-10-23, tête `976bcdce`)
+
+### 1.1 Méthodes fournies
+
+- [V] Trois méthodes fournies : `builtin.simple` 1.3.0 (versions figées 1.0.0 à 1.2.0), `builtin.phases` 1.0.0,
+  `builtin.blank` 1.0.0 (`src/core/methods/builtin/index.ts`), installées d'office dans chaque espace
+  (`src/backend/modules/core/methods.ts:113-136`), empreintes épinglées (`tests/unit/builtin-frozen.test.ts`).
+- [V] Aucune n'a de type Document, risque, ligne budgétaire, charge, rôle de projet, tableau de bord composé ni bloc
+  `modules.*`. Les exemples existent à part, appliqués sur demande : `src/core/{risks,finance,documents}/recommended.ts`,
+  `src/core/meetings/examples.ts`.
+- [V] Le contrat de méthode (`src/core/contracts/method.ts`) porte déjà tout le reste : phases, livrables attendus
+  (`deliverableTypes`, affichage seulement : `PhasesTab.tsx:349`), jalons à prérequis (`all_items`, `min_items`, `project`),
+  dérogation, clôture, rôles de projet, tableau de bord. Il **ne** porte **pas** d'éléments de départ (Q-STU-4).
+- [V] Essais qui s'appliquent à toute méthode fournie et contraignent le contenu : `tests/unit/studio-simulation.test.ts:307-310`
+  (zéro alerte de simulation sur `BUILTIN_METHODS`), `tests/unit/risks.test.ts:207-217`.
+- [V] Les parcours à l'écran choisissent une méthode par libellé (`/Méthode simple/`, `/Méthode par phases/`,
+  `/Méthode vierge/` en mode strict, une vingtaine de fichiers dont `cockpit.spec.ts:15`, `migration.spec.ts:25`) ; le nom
+  accessible d'un choix comprend la description (`NewProjectWizard.tsx:195-211`). Aucun essai ne compte les méthodes.
+
+### 1.2 Studio, migration, équipe
+
+| Constat | Source [V] |
+|---|---|
+| Prérequis, `deliverableTypes`, `exit.derogable`, `closure` non éditables ; bandeau « ces prérequis ne se modifient pas encore ici » | `features/studio/ViewsPhasesEditor.tsx:266-269` |
+| Consultation sans livrables ni prérequis | `MethodViewer.tsx:204-219` |
+| Validation des prérequis (types et champs connus) existante | `src/core/domain/method-validation.ts:226-250` |
+| Simulation : gravités `warning` et `info` seulement ; aucun contrôle des prérequis de jalon ; rôle de projet non cité = alerte | `src/core/studio/simulation.ts:43-44, 336-347` |
+| Phrase « rôles = information, aucun droit » déjà à l'écran | `ViewsPhasesEditor.tsx:208-209`, `PhasesTab.tsx:284` |
+| Migration limitée à la même clé ; instantané et `project_migrations` sans clé ; annulation sans clé ; historique ne trace que la version ; messages « n'existe plus dans la version X » | `core/project-migration.ts:28-31, 43, 132, 144, 159, 204-258` ; `core/domain/migration.ts:117, 131` ; contrat `contracts/api/core.ts` |
+| Calcul d'impact `planMethodMigration` : compare deux définitions quelconques (réutilisable entre clés) | `src/core/domain/migration.ts` |
+| Filiation d'une copie non stockée (seulement `draft_created.data.from` au journal) | `methods.ts` `createDraft` |
+| Modèles de documents liés à **une** clé : `checkMethodVersion(methodKey, version)` ; `documents.generate` et l'aperçu refusent si la clé du projet diffère de celle du modèle : un changement de clé bloque la régénération | `documents/service.ts:1222-1231, 1353, 1705` ; `contracts/api/documents.ts:601` (zone SD) |
+| Tableau de bord personnel rangé par clé de méthode | `renderer/shell/menu/usePreferences.ts:134`, `core/ui/layout.ts:56, 75` |
+| `methods.updateDraft` sans révision ; conflits du point limités aux éléments | `core.ts:93`, `methods.ts:258-284`, `src/core/sync/conflicts.ts:1-13` |
+| `methods.importDefinition` (définition, pas de chemin) : **captée et répliquée** ; `studio.importPack` (chemin local) appelle `methods.importDefinition` en imbriqué et devient non capturable | `core.ts:104` ; `tests/integration/sync-capacites-equipe.test.ts:485-499` ; `studio.ts:43-47`, `backend/modules/studio/packs.ts:157-178`, `api/dispatcher.ts:242-246` |
+| Packs d'éléments non répliqués (module `packs` sans `replication`) ; réplication conçue par SD (T7, 13e de sa file) | `backend/modules/packs/index.ts` ; `origin/claude/chantier-sd-documents:docs/conception/propositions-2026-10-17/sync-documents.md` |
+| Rejeu de `projects.create` : la méthode doit exister sur le point ; aucun contrôle de version du logiciel dans le protocole | `core/projects.ts:225-227`, `sync-server/main.ts:39` |
+| Boutons du Studio non conditionnés aux droits ; aide existante | `StudioPage.tsx:55-64, 217-223, 258-281` ; `renderer/components/permissions.ts` ; aussi `features/packs/LibraryPage.tsx`, « Insérer depuis un pack » |
+| Export « sans mon nom » : contrat et service prêts (`anonymous`), écran absent ; essai de service existant | `contracts/api/studio.ts:28`, `studio/packs.ts:45`, `PackDialogs.tsx:33`, `tests/integration/studio.test.ts:48-52` |
+| Publication connectée (D-SD-12/15) : conçue par SD, non construite | `git grep D-SD-12 -- src` vide (assemblage et branche SD) |
+
+### 1.3 Branches non intégrées et chantiers voisins (P-8)
+
+- [V] Aucune branche de domaine (AP, CF, SD, SEC, UC08) ne modifie un fichier du Studio, des méthodes, des packs ou de la
+  migration.
+- [V] Conçus ailleurs, non construits : SD T7 (`packs.record`) ; AP T11 (proposition de brouillon de méthode, par
+  l'emplacement `studioInserts` de `DraftEditor.tsx` et `methods.updateDraft`) ; PIL : prédicat « lit chaque élément du
+  projet » partagé avec REGEN d'UC08 (`origin/claude/chantier-pil-pilotage-cr`, fiche PIL l. 280-284, demande D-PIL-2) et
+  case « Valider » sur Phases (PIL-B, PIL-V) ; U : ligne `ERGO.ecrans-prioritaires` prévoit « Méthodes (Studio) » après un
+  moment B (registre l. 309, fiche U l. 156) ; `NewProjectWizard.tsx`, `MigrationPanel.tsx`, `shell/menu/**` sont à U
+  (transfert CH-48).
+- [V] La grille des droits n'existe pas dans le code (`src/core/access/presets.ts` : cinq modèles). STU ne la construit pas.
+- [V] `node scripts/controle/check-overlaps.mjs --chantier STU` sur la v1 : « vérification incomplète » (section « Fichiers
+  attribués » non reconnue, base périmée). Corrigé en v2 (titre exact §5) ; à relancer par la coordination au moment A.
+
+## 2. Licences et noms
+
+Faits relevés le 2026-10-23 par recherche web [H tant que l'avis juridique n'est pas rendu] :
+
+| Référentiel | Constat et source | Conséquence |
+|---|---|---|
+| ITIL®, PRINCE2® | Marques enregistrées de PeopleCert ; usage des marques et du contenu réservé aux titulaires d'une licence ou d'une autorisation écrite (guide « Third Party Product Licensing », v4.0 du 03/12/2025 : <https://peoplecert.org/Organizations/Services/third-party-product-licensing-service>) | Aucun texte des manuels ; vocabulaire générique ; mention de référence dans le **nom affiché** par choix du propriétaire (Q-STU-1) ; **jamais dans la clé** |
+| PMBOK®, PMI® | Marques du Project Management Institute ; ses règles interdisent d'intégrer ses marques au nom d'un produit (<https://www.pmi.org/-/media/pmi/documents/public/pdf/about/press-media/trademark-usage-guidelines-new.pdf>) | Mention « inspirée du PMBOK® Guide » dans le nom affiché soumise au même avis ; termes usuels (initialisation, planification…) |
+| Scrum | Guide Scrum 2020 sous CC BY-SA 4.0 (<https://scrumguides.org/docs/scrumguide/v2020/2020-Scrum-Guide-US.pdf>) | **Aucune phrase** du guide reprise ; termes courants seulement |
+| Kanban, cycle en V, agile | Termes d'usage courant ; « Kanban Method » de tiers [H] | Noms d'usage |
+
+Règles de construction [P] : clés techniques neutres et définitives (`pret.*`, §3.1) ; nom affiché avec une mention courte
+« (inspirée de X®) » ; description qui commence par la mention complète « X® est une marque déposée de Y ; cette méthode
+n'est ni affiliée ni approuvée par Y ; aucun texte officiel n'est repris. » ; le nom tient en **105 caractères au plus**
+(limite du contrat : 120, `contracts/method.ts:37, 451` ; la copie ajoute « (copie) », `CreateDialogs.tsx:39`) et le nom
+proposé à la copie retire la parenthèse « (inspirée … ») ; aucune phrase des manuels ou du guide ; un essai vérifie que les
+marques n'apparaissent **que** dans le nom et la description (jamais dans clés, types, champs, états, réunions, éléments de
+départ), que la mention complète ouvre la description, et la longueur du nom.
+
+Portée réelle d'un repli si l'avis juridique est défavorable (à dire au propriétaire) : une nouvelle version de chaque
+méthode retire la mention, mais la version 1.0.0 reste dans les espaces où elle a été ajoutée (une version publiée ne se
+supprime pas ; elle peut être dépréciée), les projets épinglés sur elle la gardent jusqu'à leur migration, et les copies et
+packs exportés (D-29) gardent la mention dans leur nom et leur description.
+
+Écart au plan validé : `PLAN_REPRISE_2026-10-20.md:33, 73` prévoyait l'avis « avant construction ». Le propriétaire a
+répondu le 2026-10-23 « Mention tout de suite » à une question qui lui présentait ce risque : la construction n'attend
+pas l'avis ; la question juridique reste posée (demande STU-1).
+
+Proposition de rangée **n° 20** pour `docs/juridique/POINTS_A_VALIDER_LICENCE.md` (fichier de la coordination ; la n° 19
+existe) :
+
+> | 20 | Noms des méthodes prêtes à l'emploi inspirées de référentiels connus (REV-PI-4, Q-STU-1) | Le logiciel propose des méthodes **inspirées** de pratiques connues, écrites avec un vocabulaire générique, sans aucun texte des manuels officiels ni du Guide Scrum. Par choix du propriétaire du 2026-10-23, leur nom affiché contient une mention courte « (inspirée de PRINCE2®) » (de même ITIL®, PeopleCert, et PMBOK® Guide, PMI) et leur description commence par « PRINCE2® est une marque déposée de PeopleCert ; cette méthode n'est ni affiliée ni approuvée par PeopleCert ; aucun texte officiel n'est repris. » (1) Ces mentions sont-elles un usage permis d'une marque pour désigner l'objet du produit (règlement (UE) 2017/1001, art. 14 ; CPI, art. L. 713-6), dans un logiciel vendu ou distribué gratuitement (D-29), ou faut-il une licence du titulaire (programme payant de PeopleCert) ? (2) Si elle n'est pas permise, quelle forme l'est (description seulement, aucune mention) ? (3) Les termes « Scrum », « sprint », « carnet de produit », « Kanban », « cycle en V » sont-ils libres ? Le Guide Scrum est sous CC BY-SA 4.0 : sans aucune phrase reprise, aucune obligation n'en découle-t-elle ? (4) Les méthodes exportées par les utilisateurs (D-29) peuvent-elles circuler avec ces mentions ? |
+
+## 3. Contenu : les méthodes prêtes à l'emploi
+
+### 3.1 Les huit méthodes [D : Q-STU-2]
+
+| Clé (neutre, définitive) | Nom affiché | Idée |
+|---|---|---|
+| `pret.etapes` | Étapes contrôlées (inspirée de PRINCE2®) | Justification continue, étapes avec décision de poursuivre, tolérances d'exemple, registres (risques, problèmes, enseignements), comité de pilotage |
+| `pret.services` | Services et changements (inspirée d'ITIL®) | Mise en service d'un service informatique : demandes, incidents, problèmes, changements évalués et autorisés, mises en production, niveaux de service, amélioration continue |
+| `pret.iterations_courtes` | Scrum : itérations courtes | Carnet de produit, sprints, tâches, incréments, obstacles |
+| `pret.agile` | Agile itératif | Vision, versions, histoires utilisateur, itérations, démonstrations |
+| `pret.flux` | Kanban : flux continu | Flux à colonnes, classes de service, durée de traversée calculée, revue du flux |
+| `pret.cycle_v` | Cycle en V | Exigences, conceptions, réalisation, tests, intégration, validation, mise en service ; exigences reliées aux cas de test |
+| `pret.cinq_temps` | Management en cinq temps (inspirée du PMBOK® Guide) | Initialisation, planification, exécution, maîtrise, clôture ; parties prenantes, lots de travaux, changements, enseignements |
+| `pret.hybride` | Hybride : jalons et itérations | Cadrage et clôture par jalons, réalisation en itérations |
+
+Ni règle ni nom Exempleville ; pas de livrable « Expression de besoin » (l'exigence du cycle en V est un type d'élément).
+Les noms et descriptions ne contiennent jamais « Méthode simple », « Méthode par phases » ni « Méthode vierge » (sélecteurs
+des parcours existants ; essai de garde).
+
+### 3.2 Socle commun (critère de complétude, vérifié par essai)
+
+1. **Actions** : trait `action`, responsable (`roles.assignee`, champ personne), début, échéance, priorité, charge, état
+   « Bloquée » signalé, contrôle « échéance ≥ début ».
+2. **Décisions** : trait `decision`, instruction (décideur et date exigés pour « Prise »), réouverture motivée.
+3. **Réunions** : trait `meeting` + bloc `modules.meetings` avec les types propres à la méthode [D : Q-STU-5].
+4. **Documents** : trait `document`, champ « Nature du document » (liste d'exemples propres à la méthode), cycle
+   documentaire d'exemple. Les fichiers modèles (Word…) ne sont pas dans la méthode (module Documents, SD ; O-STU-3).
+5. **Risques** : trait `risk` + bloc `modules.risks` (valeurs de `ECHELLES.md`, marquées exemple) [D : Q-STU-3].
+6. **Budget** : enveloppe du projet, trait `cost`, cycle d'achat, bloc `modules.finance` (alerte d'exemple).
+7. **Charge** : bloc `workload` sur le type action (le validateur exige responsable et dates : vérifié par l'essai
+   d'intégration avec les modules réels).
+8. **Phases et jalons** : au moins une phase avec jalon à prérequis contrôlés et un jalon de clôture ; au moins deux
+   phases sauf `pret.flux` (une phase « Fonctionnement » encadrée par une clôture) ; dérogation permise.
+9. **Vues** : listes, Kanban des actions, planning, calendrier ; tableau de bord composé.
+10. **Rôles de projet** (information), **tous cités** par une phase ou un jalon (sinon alerte de simulation).
+11. **Éléments de départ** [D : Q-STU-4] : 3 à 8 par méthode (ex. « Rédiger la charte de projet », « Réunion de
+    lancement »), chacun coché ou non par défaut dans la méthode, la personne décochant ce qu'elle ne veut pas (stu-T7) ;
+    sans valeur de champ `person` ; valeurs conformes aux champs obligatoires et aux contrôles bloquants. **Le contrat des
+    éléments de départ (STU-3) doit être intégré avant de figer les versions 1.0.0** (sinon versions 1.1.0 et migrations).
+12. **Marquage « exemple, modifiable »** : description de la méthode, de chaque type porteur de valeurs d'exemple et de
+    chaque bloc de module : « Valeurs d'exemple, modifiables dans Méthodes ; aucune n'est une règle de votre organisation. »
+13. **Zéro alerte de simulation** (comme les méthodes fournies : `studio-simulation.test.ts:307-310`).
+
+Limites du contrat, assumées [V] : pas de limite d'en-cours par colonne (O-STU-4) ; pas de calcul entre éléments
+(vélocité, total des charges) ; pas de date du jour dans les formules ; le sprint est un type d'élément.
+
+## 4. Tranches
+
+Estimations en heures de session et en cycles (R-52). Ordre proposé : stu-T1 ; contrat des éléments de départ (STU-3) ;
+stu-T3a (bibliothèque, réservation `pret.`, 4 méthodes, éléments de départ inclus) ; stu-T3b ; stu-T7 (écran de
+création, chez U) ; stu-T2 (après le contrat de la grille, comme le veut le plan) ; stu-T4 et stu-T5 selon la file
+`core/**` (UC08) et les réponses de SD. Le masquage du bouton « Ajouter » de stu-T3 utilise dès maintenant
+`renderer/components/permissions.ts` (capacité `methods.importDefinition`), sans attendre la grille.
+
+### stu-T1 — Jalons au Studio (REV-ST-3 a ; UC-09, UC-12) — 5 à 7 h, 1 cycle
+
+- Éditeur : livrables attendus d'une phase (types cochés), prérequis d'un jalon (« tous les éléments de… », « au moins N
+  éléments de… », « fiche du projet… », portée phase ou projet, condition par `condition-builder.ts`), dérogation permise,
+  jalon de clôture ; bandeau « ne se modifient pas encore ici » retiré.
+- Consultation : livrables, prérequis, dérogation, clôture.
+- Simulation (gravité `warning`) : prérequis sur un type sans état de la catégorie exigée (ex. « terminé ») ; prérequis
+  sur un type qu'aucune vue ne montre ; condition jamais satisfaisable (champ `enum` comparé à une option absente) ;
+  jalon dérogeable sans prérequis. Exigence : `builtin.phases@1.0.0` (figée) reste à zéro alerte.
+- Rôles de projet (f) : rien à construire (phrase déjà affichée) ; l'essai « décideur sans droit » est laissé à PIL.
+- Guide : `docs/guide/05-phases-jalons.md` corrigé (file `docs/guide/**`).
+- Fichiers : `src/core/studio/milestone-editing.ts` (nouveau), `src/core/studio/simulation.ts`,
+  `features/studio/ViewsPhasesEditor.tsx`, `features/studio/MilestoneEditor.tsx` (nouveau), `MethodViewer.tsx`,
+  `labels.ts`, `studio.css` ; `tests/unit/stu-jalons.test.ts`, cas ajoutés à `tests/unit/studio-simulation.test.ts`,
+  `tests/e2e/stu-jalons.spec.ts`.
+- Essais capables d'échouer : une méthode faite **de zéro** au Studio, prérequis « au moins 1 livrable terminé » pour
+  sortir du Cadrage, publiée ; sur un projet réel, la décision de jalon est refusée, acceptée par dérogation motivée, puis
+  acceptée après validation du livrable ; redémarrage, prérequis conservés ; chaque règle de simulation a un cas positif et
+  un cas négatif ; rouge vérifié avant correctif (aujourd'hui la définition enregistrée n'a pas de `checks`).
+
+### stu-T3a / stu-T3b — Bibliothèque et méthodes prêtes à l'emploi (REV-PI-4, Q-STU-6 ; UC-04) — 17 à 20 h + 12 à 14 h, 2 cycles chacune
+
+- Bibliothèque [P] : `src/core/methods/library/**` (nouveau) : un fichier figé par méthode et version
+  (`<nom>-1.0.0.ts`, littéral autonome, sans dépendance vers `recommended.ts`), un index ; **pas** dans `BUILTIN_METHODS`
+  (rien d'installé d'office, Q-STU-6).
+- Ajout à l'espace [P] : l'écran « Méthodes » ouvre « Méthodes prêtes à l'emploi » (nom, idée, contenu résumé, mention
+  « exemples modifiables », « ajout définitif ; une version ajoutée peut ensuite être dépréciée ») ; « Ajouter à
+  l'espace » appelle **au premier niveau** `methods.importDefinition` avec la définition de la bibliothèque : droit
+  existant (administration, REV-ST-2), opération captée et répliquée en équipe.
+- **Réservation de l'espace de clés `pret.`** (changement de `core/**`, file UC08), **contrôlée seulement à l'appel local de
+  premier niveau** : `createDraft` refuse une clé `pret.*` et traite une source `pret.*` comme une source `builtin.*`
+  (copie, jamais « nouvelle version », `core/methods.ts:205`) ; `importDefinition` appelé depuis un écran n'accepte une clé
+  `pret.*` que si clé, version et empreinte égalent une entrée de la bibliothèque de cette installation ; `studio.importPack`
+  (`targetKey`) et `CreateDialogs.tsx` refusent le préfixe ; « Nouvelle version » masquée pour une méthode `pret.*`.
+- **Au rejeu** (opération reçue d'un autre poste, ou sur le point ; `sync/service.ts:2950-2975`), la réservation ne refuse
+  que le cas sûr : clé et version **connues** de la bibliothèque locale avec une empreinte différente. Une entrée inconnue
+  (bibliothèque locale plus ancienne) est acceptée telle quelle : la définition complète voyage, comme en v2. Un point ou un
+  poste antérieur à la réservation n'a aucun contrôle et accepte aussi. Essais : poste N−1 qui reçoit `pret.x@1.1.0` (accepté,
+  projet créé ensuite accepté) ; point N−1 (idem) ; rejeu d'une `pret.etapes@1.0.0` falsifiée (refusé et visible).
+- Parcours d'un refus en équipe (cas falsifié seulement) : l'ajout s'écrit d'abord sur le poste puis est capté ; un refus du
+  point arrive au tirage suivant, dans la liste des refus de la synchronisation et le dossier de récupération (même parcours
+  que tout refus du point), jamais dans le dialogue ; la ligne locale reste et le dialogue l'affiche « en conflit avec le
+  point ». Essai sur ce parcours.
+- Origine affichée : enregistrée `imported` (colonne à valeurs fermées, `core/migrations.ts:26`) ; affichée « Prête à
+  l'emploi » quand la clé commence par `pret.` (la réservation garantit l'empreinte) : aucune empreinte à ajouter au résumé ;
+  libellé du Journal « méthode prête à l'emploi ajoutée » (`core/methods.ts:338-344`, données de l'événement ; libellé dans
+  `src/core/journal/action-labels.ts`) ; assistant de
+  création (« · méthode de l'espace », `NewProjectWizard.tsx:207`, zone U) : demande STU-7.
+- États montrés par le dialogue (lecture de `methods.list({ includeDrafts: true })`, puis `methods.get` pour l'empreinte
+  quand la clé et la version existent) : absente → « Ajouter » ; ajoutée (même empreinte) → « Déjà dans l'espace » ;
+  dépréciée → « Remettre en service » (`methods.reinstate`, administration) ; **clé déjà prise** par une méthode de l'espace
+  (créée avant la réservation, pack importé, sauvegarde ancienne : empreinte différente) → « Clé déjà utilisée par une
+  méthode de l'espace », ajout impossible, explication ; en conflit avec le point → voir ci-dessus. Pas d'échec silencieux.
+- Méthodes `pret.*` déjà présentes et différentes de la bibliothèque : affichées avec leur origine réelle (« Importée » ou
+  « De l'espace »), pas « Prête à l'emploi » (affichage selon l'empreinte au `methods.get`, la liste se contente du préfixe
+  et la fiche de consultation corrige) ; elles gardent « Nouvelle version » seulement si leur origine est `user`.
+- Un projet passe à une version plus récente de la bibliothèque par la migration habituelle (même clé).
+- stu-T3a : bibliothèque, écran, `pret.etapes`, `pret.iterations_courtes`, `pret.flux`, `pret.cycle_v` ; stu-T3b : les
+  quatre autres.
+- Fichiers : `src/core/methods/library/**`, `src/core/studio/library.ts` (origine, résumé), `features/studio/LibraryDialog.tsx`
+  (nouveau), `StudioPage.tsx`, `CreateDialogs.tsx` ; `src/backend/modules/core/methods.ts` et `src/backend/modules/studio/packs.ts`
+  (réservation) ; essais ci-dessous ; page du guide « Méthodes prêtes à l'emploi » (file `docs/guide/**`).
+- Estimation : stu-T3a 17 à 20 h (réservation, dialogue d'états, essais de rejeu compris).
+- Essais capables d'échouer :
+  - `tests/unit/stu-bibliotheque.test.ts` : complétude §3.2 point par point pour chaque entrée ; `validateMethodDefinition`
+    sans erreur ; **zéro alerte** de simulation ; empreintes épinglées (version figée) et numéros jamais réutilisés ;
+    marques seulement dans nom et description, toujours avec la mention complète ; aucune clé `builtin.` ; aucune trace
+    « Exempleville », « Expression de besoin », « Méthode simple/par phases/vierge » ; témoin : retirer le bloc `risks` d'une
+    copie fait échouer l'essai.
+  - `tests/integration/stu-bibliotheque.test.ts` : ajout dans un espace neuf et dans un espace existant (méthodes fournies
+    et projets inchangés) ; second ajout sans effet ; `moduleBlockIssues` vide avec les modules réels ; projet créé avec
+    chaque méthode : action avec charge, risque coté, ligne budgétaire, réunion d'un type de la méthode, document, jalon
+    refusé puis accepté ; ajout répliqué vers un second point simulé, projet créé sur le second poste accepté par le point ;
+    **essais négatifs de la réservation** : brouillon `pret.x` refusé, import d'une définition `pret.etapes@1.0.0` modifiée
+    refusé, `targetKey` `pret.x` refusé, « Nouvelle version » absente ; ajout d'une version dépréciée → état « dépréciée »
+    affiché ; clé `pret.x` déjà prise dans l'espace → état « clé déjà utilisée » ; poste et point N−1 qui reçoivent une
+    entrée inconnue → acceptée ; définition `pret.*` falsifiée au rejeu → refus dans la liste des refus de la synchronisation ; deux administrateurs qui ajoutent la même
+    méthode hors ligne : le second rejeu est sans effet, et l'écart `created_by`/`created_at` entre postes est mesuré
+    (empreintes de tables) et soit corrigé (ajout idempotent qui garde la première trace), soit écrit comme limite.
+  - `tests/e2e/stu-bibliotheque.spec.ts` : Marc ajoute « Scrum » et « Cycle en V », crée un projet de chacune ; onglets
+    Risques, Budget, Réunions, Phases alimentés ; redémarrage réel ; Olga (Observatrice) ne voit pas « Ajouter ».
+  - Les essais existants qui appliquent une règle à `BUILTIN_METHODS` sont étendus à la bibliothèque (simulation,
+    `risks.test.ts:207-217`).
+
+### stu-T7 — Éléments de départ (Q-STU-4) — 5 à 7 h, 1 à 2 cycles ; attend le contrat
+
+- Contrat (coordination, demande STU-3), **avant** le gel des versions 1.0.0 de la bibliothèque. `MethodDefinitionSchema`
+  est strict (`contracts/method.ts:446`) : un champ de premier niveau nouveau rendrait la définition « mal formée » pour
+  toute installation plus ancienne (point au rejeu, poste, import d'un pack exporté, D-29). Deux options : (A) [P,
+  recommandée] bloc `modules.starter`, déjà toléré par les versions plus anciennes (schéma `contracts/method.ts:474`, bloc d'un
+  module inconnu conservé sans contrôle, `core/methods.ts:175-185`, migration indifférente) ; validé dans
+  `validateMethodDefinition` (les validateurs de blocs sont rangés par module, `workspace/manager.ts:111`) ; identifiant
+  `starter` réservé au journal des contrats, avec une garde contre un futur module de ce nom ; `ModulesEditor.tsx:641-695`
+  ne le range plus dans « Autres blocs conservés tels quels » (les versions plus anciennes l'y montreront : accepté) ; (B) champ `starterItems` et `formatVersion` 2
+  avec migration des définitions stockées. Contenu : type, titre, phase, valeurs d'exemple (aucun champ `person`), coché
+  par défaut ou non ; validation croisée : type et phase connus, valeurs conformes aux champs obligatoires et aux contrôles
+  bloquants du type.
+- Droits : créer les éléments exige le droit de créer dans ce projet ; aujourd'hui rien ne fait du créateur le responsable
+  du projet (`core/projects.ts:216-268`) : **dépend de REV-DE-3 b** (« le créateur devient responsable », grille). Le droit
+  ne se calcule qu'une fois le projet créé (`permissionFor(method, projectId)`) : l'étape vient **après** `projects.create`
+  (le projet existe, la liste est proposée) ; les types que le compte ne peut pas créer y sont grisés avec la raison.
+- Échec partiel (N+1 opérations, non atomique) : les éléments sont créés un par un ; un échec n'annule ni le projet ni les
+  éléments déjà créés ; l'écran liste ceux qui n'ont pas pu l'être, avec la raison, et propose de les recréer.
+- Assistant de création (`NewProjectWizard.tsx`, zone **U**, demande STU-7) : étape « Éléments de départ » ; création par
+  `items.create` après `projects.create`, au nom de la personne, avec ses droits ; rien créé si décoché.
+- Studio : édition des éléments de départ d'une méthode (`features/studio/`).
+- Fichiers : éditeur des éléments de départ au Studio `features/studio/StarterItemsEditor.tsx` (nouveau),
+  `src/core/studio/starter-items.ts` (nouveau) ; `NewProjectWizard.tsx` (U).
+- Essais : liste proposée, décocher un élément, éléments créés avec phase et valeurs ; refus propre si la personne n'a pas
+  le droit de créer ce type ; échec partiel simulé (un type refusé) : projet et autres éléments gardés, liste des échecs ;
+  validation refuse une valeur `person` et une valeur contraire à un contrôle bloquant ; méthode sans éléments de départ
+  inchangée ; une installation N−1 lit une définition qui porte `modules.starter`.
+
+### stu-T2 — Boutons selon les droits et export sans mon nom (REV-ST-3 b, c, g ; UC-13) — 3 à 4 h, 1 cycle ; après le contrat de la grille
+
+- Chaque bouton du Studio, de la bibliothèque des packs (`features/packs/LibraryPage.tsx`, zone G/COORD : demande) et
+  « Insérer depuis un pack » n'apparaît que si le compte a la capacité, via `renderer/components/permissions.ts` ;
+  correspondance ligne « Méthodes » → capacités donnée par le contrat de la grille.
+- Case « Exporter sans mon nom » dans `PackDialogs.tsx`.
+- Essais : `tests/e2e/stu-boutons.spec.ts` en équipe : Observatrice avec rôle sur tout l'espace (voit « Exporter »,
+  `catalog.ts:222`) puis sur un seul projet (ne le voit pas) ; Responsable (brouillons, pas « Publier ») ; Administrateur
+  (tout). Export sans nom **à l'écran** (case cochée, fichier sans auteur ; l'essai de service existant ne suffit pas).
+
+### stu-T4 — Changer de méthode vers une copie (REV-ST-1 ; UC-14) — 12 à 16 h, 2 à 3 cycles
+
+- Filiation par **clé** : colonne `derived_from_key` de `method_versions` (nouvelle migration `core`), remplie à la copie,
+  répliquée ; rattrapage des copies existantes depuis `draft_created.data.from` (essai de concordance des empreintes de
+  tables, `sync/concordance.ts`). La filiation **n'est pas** écrite dans le pack exporté : le format de pack est strict
+  (`core/studio/pack.ts:27`, illisible par une version plus ancienne), l'empreinte ne couvre que la méthode (filiation
+  falsifiable, `pack.ts:54, 102`) et une clé `user.*` n'a de sens que dans son espace. Limite écrite : une copie importée
+  d'un autre espace n'est pas une cible (O-STU-7).
+- Cible permise : méthode dont la filiation remonte, par copies successives, à la méthode du projet ; pas de retour vers
+  l'ancêtre (O-STU-1).
+- Contrat (STU-3) : `toKey` facultatif sur `projects.migrationPlan` et `projects.migrate`, filiation dans
+  `MethodVersionSummary` ; `project_migrations` + instantané avec `from_key`/`to_key` ; l'annulation remet clé, version et
+  phase ; historique et messages nomment la méthode, pas seulement la version.
+- Modèles de documents : génération et aperçu bloqués après changement de clé (`documents/service.ts:1353, 1705`) → demande à SD (STU-5 b)
+  d'accepter un modèle dont la clé est un ancêtre de celle du projet ; d'ici là, l'écran d'examen liste ces modèles et dit
+  qu'ils ne pourront plus servir à ce projet (limite écrite) ; **stu-T4 n'est pas déclarée finie sans la réponse de SD**
+  (dépendance dure, à placer dans la file de SD par la coordination).
+- Tableau de bord personnel : reporté de l'ancienne clé vers la nouvelle à l'acceptation (zone U `shell/menu/**` : demande).
+- Droit : migrer exige de voir tout le projet (REV-DR-8) : **réutilisation** du prédicat de PIL (D-PIL-2), pas une copie.
+- Version du logiciel : un point plus ancien refuse `toKey` (schéma strict) → message clair « mettez à jour le point
+  d'abord » (règle de mise à niveau, demande STU-8).
+- Fichiers : `src/backend/modules/core/{methods,project-migration,migrations,handlers,phases,projects}.ts` (file `core/**`),
+  `src/core/domain/migration.ts`, `contracts/api/core.ts`, `contracts/entities.ts`,
+  `MigrationPanel.tsx` (U), `tests/unit/migrations-frozen.test.ts` ; essais `tests/integration/stu-migration-copie.test.ts`,
+  `tests/e2e/stu-migration-copie.spec.ts`.
+- Essais capables d'échouer : Travaux (Méthode simple) → « Méthode Mairie » copiée : états à faire correspondre, valeurs
+  perdues confirmées, annulation qui rend clé, version et phase ; refus vers une méthode sans filiation ; refus d'annuler
+  après modification ; copie importée d'un autre espace refusée comme cible (limite) ; réplication de la migration et de la
+  filiation vers un second point simulé (empreintes de tables égales) ; lecteur partiel refusé.
+
+### stu-T5 — Brouillon jamais écrasé, publication connectée (REV-ST-3 e ; UC-13) — 8 à 10 h, 2 cycles ; partie équipe avec SD
+
+- Sur un poste : `methods.updateDraft` reçoit `baseChecksum` **facultatif** (les opérations déjà en file restent
+  acceptées) ; si le brouillon a changé, `CONFLICT` avec la version actuelle ; choix « garder la mienne », « prendre la
+  sienne », « copier la mienne dans un nouveau brouillon ».
+- Entre deux PC hors ligne : le conflit n'apparaît qu'au rejeu sur le point, et la détection des conflits du point ne
+  couvre que les éléments (`sync/conflicts.ts`) : demande à SD (STU-5 c) d'un conflit « brouillon de méthode » présenté
+  avec le même choix (jamais un refus silencieux vers le dossier de récupération). Sans place dans la file de SD, la
+  partie équipe de REV-ST-3 e reste non tenue : écrit comme tel au statut.
+- Publication connectée en équipe : mécanisme de D-SD-12/15 réutilisé quand SD l'aura construit.
+- Fichiers : `methods.ts` (file `core/**`), `contracts/api/core.ts`, `features/studio/DraftEditor.tsx` (avec AP T11 :
+  même fichier et même appel, demande STU-9) ; essais `tests/integration/stu-brouillon-conflit.test.ts` (un poste, puis
+  deux points simulés hors ligne), `tests/e2e/stu-brouillon-conflit.spec.ts`.
+
+### stu-T6 — Partage en équipe (REV-ST-3 d) — 3 à 4 h, 1 cycle
+
+- Méthode importée depuis un fichier : l'écran lit le pack (`studio.readPack`, aperçu étendu pour rendre la définition :
+  contrat `studio.ts`) puis appelle `methods.importDefinition` **au premier niveau** : captée et répliquée ; `studio.importPack`
+  reste pour la compatibilité.
+- Packs d'éléments : réplication = SD T7 (demande STU-5 a de l'avancer ; aucune construction par STU).
+- Limite : une méthode apportée par une extension passe par `studio.importPack` (`extensions/service.ts:779`, zone SEC) et
+  reste sur le poste ; écrite comme limite de REV-ST-3 d, demande STU-9.
+- Essai : `tests/integration/stu-partage-import.test.ts` : pack importé sur A, méthode reçue par B, projet créé sur B accepté.
+
+## Fichiers attribués (§5)
+
+Zone demandée à la coordination (moment A, et moment B avec U pour l'écran « Méthodes ») :
+
+- `docs/chantiers/STU-studio-methodes.md`
+- `src/core/methods/library/**`
+- `src/core/studio/milestone-editing.ts`
+- `src/core/studio/library.ts`
+- `src/core/studio/starter-items.ts`
+- `src/renderer/features/studio/MilestoneEditor.tsx`
+- `src/renderer/features/studio/LibraryDialog.tsx`
+- `src/renderer/features/studio/StarterItemsEditor.tsx`
+- `tests/unit/stu-*.test.ts`
+- `tests/integration/stu-*.test.ts`
+- `tests/e2e/stu-*.spec.ts`
+
+Partagés, une tranche à la fois, passages annoncés (P-6) selon la table d'ordre de passage (non relevés par le contrôle
+automatique s'ils sont seulement cités ici ; à inscrire par la coordination) :
+
+- `src/core/studio/simulation.ts` (COORD ; aussi dans la fiche R) — seulement les passages de stu-T1
+- `src/renderer/features/studio/ViewsPhasesEditor.tsx` (COORD : `UC08.vues-studio`, `UC09.phases-studio`, `UC09.date-suggeree` ; aussi dans la fiche R) — seulement les passages de stu-T1
+- `src/renderer/features/studio/MethodViewer.tsx` (COORD : `UC38.origine-visible`) — seulement les passages de stu-T1, T3
+- `src/renderer/features/studio/StudioPage.tsx` (COORD ; U : `ERGO.gains-rapides`, `ERGO.ecrans-prioritaires`) — seulement les passages de stu-T2, T3, T6
+- `src/renderer/features/studio/CreateDialogs.tsx`, `src/renderer/features/studio/PackDialogs.tsx`, `src/renderer/features/studio/labels.ts`, `src/renderer/features/studio/studio.css` (COORD) — seulement les passages de stu-T2, T3, T6
+- `src/renderer/features/studio/DraftEditor.tsx` (COORD ; AP T11) — seulement les passages de stu-T5, T7
+- `src/core/contracts/api/studio.ts`, `src/core/contracts/api/core.ts`, `src/core/contracts/entities.ts` (COORD, journal des contrats) — seulement les passages de stu-T4, T5, T6
+- `src/core/domain/migration.ts` (COORD) ; `src/core/domain/method-validation.ts` (COORD ; aussi dans la fiche R) — seulement les passages de stu-T4, T7
+- `src/core/contracts/method.ts` (COORD, journal des contrats ; option A ou B de STU-3) — seulement les passages de stu-T7
+- `src/renderer/features/studio/ModulesEditor.tsx` (COORD : `UC17.blocs-studio`) — seulement les passages de stu-T7
+- `src/core/journal/action-labels.ts` (COORD) — seulement les passages de stu-T3
+- `src/backend/modules/core/methods.ts`, `src/backend/modules/core/project-migration.ts`, `src/backend/modules/core/migrations.ts`, `src/backend/modules/core/handlers.ts`, `src/backend/modules/core/phases.ts`, `src/backend/modules/core/projects.ts` (file `core/**` avec UC08) — seulement les passages de stu-T3, T4, T5
+- `src/backend/modules/studio/packs.ts` (COORD) — seulement les passages de stu-T3, T6
+- `src/renderer/features/projects/NewProjectWizard.tsx`, `src/renderer/features/projects/MigrationPanel.tsx`, `src/renderer/shell/menu/usePreferences.ts` (U) — seulement les passages de stu-T4, T7, par demande à U
+- `src/renderer/features/packs/LibraryPage.tsx` (G) — seulement les passages de stu-T2, par demande
+- `tests/unit/studio-simulation.test.ts`, `tests/unit/risks.test.ts`, `tests/integration/studio.test.ts`, `tests/e2e/studio.spec.ts` (`:101, 206-230, 278-280`), `tests/unit/migrations-frozen.test.ts` (COORD) — seulement des cas ajoutés
+- `docs/guide/**` (file UC08) — seulement les pages des tranches
+
+Lignes de registre à transférer de COORD à STU : `UC12.simulation`, `UC13.studio-publication-packs` (et `UC09.phases-studio`
+si R et COORD l'acceptent) ; lignes nouvelles : `UC04.methodes-pretes`, `UC04.elements-depart`, `UC09.jalons-studio`,
+`UC12.simulation-jalons`, `UC13.boutons-droits`, `UC13.export-anonyme`, `UC13.brouillon-conflit`, `UC13.partage-import`,
+`UC14.migration-copie`. **Restent à COORD** : `UC07.studio-types-champs`, `UC08.vues-studio`, `UC08.sections-studio`,
+`UC10.studio-workflows`, `UC10.modeles-workflow`, `UC11.saisie-formules`, `UC11.ecarts-formules`, `UC12.regle-formulaire`,
+`UC13.impact-documentaire`, `UC13.emplacements-packs`, `UC38.origine-visible`, `UC09.date-suggeree`. Hors zone :
+`src/core/methods/builtin/**` et `tests/unit/builtin-frozen.test.ts` (rien à changer : Q-STU-6), `src/core/access/**`,
+`documents/**`, `sync/**`, `src/backend/modules/packs/**` (G), `tests/e2e/phases.spec.ts`.
+
+## 6. Demandes au coordinateur
+
+| Id | Statut | Objet | Bloque |
+|---|---|---|---|
+| STU-1 | en attente d'une réponse | Insérer la rangée n° 20 (§2) dans `POINTS_A_VALIDER_LICENCE.md` et la transmettre au propriétaire, avec la portée réelle d'un repli (§2 : la version 1.0.0, les projets épinglés, les copies et packs exportés gardent la mention) et la mise en forme [P] (mention courte dans le nom, complète en description) | rien (mention retirée par nouvelle version si avis défavorable) |
+| STU-2 | en attente d'une réponse | Moment A : inscrire la zone §5 et les lignes ; moment B avec U pour l'écran « Méthodes » (`ERGO.ecrans-prioritaires`) | toute construction |
+| STU-2b | en attente d'une réponse | Contrôle automatique sur la v3 (`check-overlaps --chantier STU --base origin/claude/cool-curie-c6snmd`, 2026-10-23) : 0 bloquant, 38 « à examiner » ; les fichiers partagés sont cités comme passages conditionnels (« seulement les passages de… »). Décisions de registre attendues : `simulation.ts`, `method-validation.ts`, `ViewsPhasesEditor.tsx`, `core/phases.ts` restent dans la zone du chantier R (actif) : passage partagé ou retrait ; `LibraryPage.tsx` (G) ; `docs/guide/**` (S) ; `NewProjectWizard.tsx`, `MigrationPanel.tsx`, `shell/menu/**` (U) | T1, T2, T4, T7 |
+| STU-3 | en attente d'une réponse | Contrats : éléments de départ, option A `modules.starter` ou B `formatVersion` 2 (avant le gel des versions 1.0.0, T3, T7) ; `toKey`, filiation, `from_key`/`to_key` (T4) ; `baseChecksum` facultatif (T5) ; rédaction par la coordination ou délégation avec relecture | T4, T5, T7 |
+| STU-4 | en attente d'une réponse | Ligne « Méthodes » de la grille, deux options : (A) Voir = consulter, exporter, lire les packs ; Modifier = brouillons et packs (`packs.create`) ; publier, déprécier, remettre, importer (`methods.importDefinition`, `studio.importPack`, `packs.import`, ajout depuis la bibliothèque) réservés à l'Administrateur par une case « Publier » ou par la ligne administrateur (la grille n'a que Aucun/Voir/Modifier) ; (B) `packs.import` dans Modifier. Recommandé : A (REV-ST-2 « importer pour l'Administrateur »). Pas de case « seulement ce qui le concerne » ; réglages `modules.finance` d'une méthode sur cette ligne | T2 |
+| STU-5 | en attente d'une réponse | À SD : (a) avancer T7 (packs) ; (b) modèle de document utilisable par un projet dont la méthode descend de celle du modèle ; (c) conflit « brouillon de méthode » au rejeu ; (d) mécanisme de publication connectée réutilisable | T6 (packs), T4 (fin), T5 (équipe) |
+| STU-6 | en attente d'une réponse | Places de STU dans les files `core/**` et `docs/guide/**` | guide de T1, T3 ; T4, T5 |
+| STU-7 | en attente d'une réponse | À U : étape « Éléments de départ » de l'assistant ; report du tableau de bord personnel à la migration ; `MigrationPanel.tsx` | T7, T4 |
+| STU-8 | en attente d'une réponse | Règle de mise à niveau en équipe (le point d'abord) et message d'un point plus ancien | T3, T4, T5, T6, T7 |
+| STU-9 | en attente d'une réponse | À AP et SEC : AP T11 et stu-T1/T5 touchent `DraftEditor.tsx` et `methods.updateDraft` (ordre à fixer) ; nouvelles alertes de simulation visibles dans l'inspection des extensions (`extensions/service.ts:452`, `core/extensions/plan.ts:163`, SEC) ; méthode d'une extension importée par `studio.importPack` (`extensions/service.ts:779`) non partagée en équipe ; une extension qui apporterait une méthode `pret.*` sera refusée par la réservation | T1, T3, T5, T6 |
+| STU-10 | en attente d'une réponse | À PIL : réutiliser le prédicat « lit chaque élément du projet » (D-PIL-2) pour la migration | T4 |
+| STU-11 | en attente d'une réponse | Reporter dans `DECISIONS.md` (et `QUESTIONS.md`, canal unique P-10) les réponses Q-STU-1 à Q-STU-7 avec le texte des questions (annexe A) ; noter leurs effets : écart au plan (avis juridique avant construction), dérogation à R-06 pour les méthodes prêtes à l'emploi, précision de REV-RE-5 c ; faire mettre à jour `ERGO.echelles-seuils` et le statut de `docs/ergonomie/ECHELLES.md` (U ou coordination) | avant le moment A |
+| STU-12 | en attente d'une réponse | Placer dans la file de SD les demandes STU-5 b (dépendance dure de stu-T4) et STU-5 c | fin de T4, partie équipe de T5 |
+
+## 7. Questions au propriétaire
+
+Posées et répondues le 2026-10-23 (§ Origine) : Q-STU-1 à Q-STU-7. Aucune autre en attente.
+
+## 8. Points ouverts
+
+- O-STU-1 : retour d'une copie vers la méthode d'origine : non permis par stu-T4 [P] ; à confirmer si un besoin apparaît.
+- O-STU-2 : copies faites avant stu-T4 dont le journal a été tronqué (restauration ancienne) : sans filiation.
+- O-STU-3 : fichiers modèles (Word…) d'exemple par méthode : tranche de SD, non demandée.
+- O-STU-4 : limite d'en-cours Kanban, calculs entre éléments : écarts du noyau à ouvrir (`ECARTS.md`).
+- O-STU-5 : recette humaine du Studio sous Windows 11 et à deux vrais PC : jamais faite ; aucun UC « vérifié » sans elle.
+- O-STU-6 : avis juridique (STU-1) : si défavorable, nouvelle version de chaque méthode sans mention ; portée réelle du
+  repli au §2 (la version 1.0.0, les projets épinglés, les copies et packs exportés gardent la mention).
+- O-STU-7 : une copie importée d'un autre espace n'est pas une cible de changement de méthode (filiation non transportée).
+
+## 9. Modèle et effort des agents (tableau de `docs/chantiers/README.md`)
+
+| Tâche | Modèle, effort |
+|---|---|
+| Fiche, révision | Opus 5.5, xhigh |
+| Relecture hostile (fiche, code, contenu des méthodes ; tient lieu de validation du contenu, Q-STU-7) | Opus 5.5, xhigh |
+| Construction (T4, T5 : accès aux données, au moins high) ; rédaction du contenu des méthodes | Opus 5.5, high |
+| Sondes, reproduction | Opus 5.5, medium |
+| Guide, registre, notes | Sonnet 5.5, medium |
+| Relevés mécaniques | Sonnet 5.5, low |
+
+## 10. Suite de la relecture hostile de la v1
+
+| Constat | Suite en v2 |
+|---|---|
+| B1 avis juridique avant construction ; clés `scrum`/`kanban` | Q-STU-1 répondue (mention tout de suite) ; clés neutres `pret.*` ; essai étendu à toutes les chaînes ; écart au plan écrit (§2) |
+| B2 un seul type de réunion (REV-RE-5 c) ; cycle documentaire (R-07) | Q-STU-5 répondue ; type Document par REV-PI-4/D-Q1 et Q-STU-3 |
+| M1 modèles de documents bloqués après changement de clé | §1.2, stu-T4, STU-5 b ; limite écrite |
+| M2 conflit de brouillon à deux PC | stu-T5 réécrite, STU-5 c, estimation relevée |
+| M3 méthodes importées déjà répliquées | §1.2 corrigé ; stu-T6 dans la zone STU ; packs seuls à SD |
+| M4 simulation sans gravité « erreur », zéro alerte exigé | critère « zéro alerte » ; règles redéfinies ; `phases@1.0.0` protégée |
+| M5 postes et point de versions différentes | bibliothèque par `importDefinition` (définition complète) ; STU-8 pour T4/T5 |
+| M6 chevauchement PIL, UC08 | prédicat de PIL réutilisé (STU-10) ; essai de droits laissé à PIL |
+| M7 zone contraire à P-1 ; U oublié | §5 réécrit ; lignes restant à COORD listées ; moment B avec U |
+| M8 effets oubliés de stu-T4 | annulation, historique, tableau de bord, filiation dans le pack, concordance, fichiers ; 12 à 16 h |
+| M9 contenu métier relu par IA seulement | Q-STU-7 répondue : relecture par IA suffit |
+| m1 à m12 | §1.1 corrigé ; rangée n° 20 ; sources citées ; essais T2 renforcés, LibraryPage ; essai de garde des sélecteurs ; Q-STU-6 ; exception Kanban écrite ; options de STU-4 ; T2 après la grille, T7 chez U ; titre §5 exact, contrôle à relancer ; AP T11 et SEC (STU-9) ; `phases.spec.ts` et `packs/**` hors zone, UC-07 retiré |
+
+### Relecture de la v2
+
+| Constat | Suite en v3 |
+|---|---|
+| B1 espace `pret.*` non réservé, « Nouvelle version » ouverte | réservation dans le noyau et le Studio, « Nouvelle version » masquée, essais négatifs (stu-T3) ; « aucune API nouvelle » retiré |
+| M1 origine par empreinte impossible avec les résumés | origine déduite du préfixe réservé ; Journal ; assistant (U, STU-7) |
+| M2 ajout d'une version dépréciée ou en conflit | dialogue à états, « Remettre en service », essais |
+| M3 éléments de départ après le gel ; schéma strict | contrat avant le gel ; option `modules.starter` tolérée par les versions plus anciennes ; STU-8 étendue ; essai N−1 |
+| M4 nom > 120 caractères ; repli inexact | mention courte (≤ 105, essai), mention complète en description, nom de copie sans parenthèse ; portée réelle du repli écrite |
+| M5 noms nus dans la zone | chemins complets, fichiers partagés listés, contrôle relancé |
+| M6 décisions sans trace hors fiche | annexe A (questions et réponses) ; STU-11 |
+| M7 filiation dans le pack | retirée ; limite O-STU-7 |
+| M8 droit de créer les éléments de départ | dépendance REV-DE-3 b ; validation des valeurs ; échec partiel décrit et essayé |
+| m1 à m8 | sept réponses ; UC-08 (fichier) ; masquage de stu-T3 par `permissions.ts` ; éléments cochés par la méthode ; `risks.test.ts` et essais du Studio en partagés, éditeur des éléments listé ; limite des extensions (STU-9) ; ajout hors ligne en double essayé ; `ECHELLES.md` (STU-11) |
+
+### Relecture de la v3
+
+| Constat | Suite en v3.1 |
+|---|---|
+| M1 réservation dépendante de la version de bibliothèque au rejeu | contrôle complet à l'appel local seulement ; au rejeu, refus du seul cas falsifié ; essais N−1 |
+| M2 refus du point attendu dans le dialogue | parcours réel du refus (liste des refus, état « en conflit avec le point ») |
+| m1 `modules.starter` incomplet | validation dans `validateMethodDefinition`, identifiant réservé, `ModulesEditor.tsx` et `method.ts` en partagés |
+| m2 trous de l'origine déduite | état « clé déjà utilisée », affichage selon l'empreinte, branche `createDraft` alignée sur `builtin.` |
+| m3 rangée n° 20 | réécrite avec la forme retenue ; portée du repli portée par STU-1 |
+| m4 droit calculé avant le projet | étape après `projects.create` |
+| m5 estimation | 17 à 20 h partout |
+| m6 fichiers omis | `action-labels.ts`, `ModulesEditor.tsx` ; extensions `pret.*` dans STU-9 |
+| m7 STU-2b | réécrite (résultat v3 seul, décisions de registre attendues) |
+
+## Annexe A — Questions posées au propriétaire le 2026-10-23 et réponses (mot pour mot)
+
+Posées par la session STU (outil de question à choix), options recommandées en premier.
+
+1. « ITIL, PRINCE2 et PMBOK sont des marques déposées. En attendant l'avis d'un juriste, quel nom affiche-t-on pour les
+   méthodes fournies ? » — options : « Noms neutres (Recommandé) », « Mention tout de suite » (« Ex. « Gestion par étapes
+   (inspirée de PRINCE2®, marque de PeopleCert, non affiliée) ». Plus parlant, mais risque juridique tant que l'avis
+   manque. »), « Prendre une licence ». **Réponse : « Mention tout de suite »** (Q-STU-1).
+2. « Quelles méthodes complètes faut-il fournir ? (toutes avec actions, décisions, réunions, documents, risques, budget,
+   charge, phases et jalons) » — options : « Les huit (Recommandé) », « Seulement les 4 citées », « Les 4 citées + Kanban
+   et V ». **Réponse : « Les huit (Recommandé) »** (Q-STU-2).
+3. « Le 27 septembre, vous aviez demandé qu'aucun seuil ne soit figé dans les méthodes fournies. Les nouvelles méthodes
+   complètes peuvent-elles contenir des valeurs d'exemple (échelles des risques, alerte budget à 90 %, charge en jours) ? »
+   — options : « Oui, marquées exemple (Recommandé) », « Non, modules vides ». **Réponse : « Oui, marquées exemple
+   (Recommandé) »** (Q-STU-3).
+4. « Pour être « opérationnel tout de suite » : à la création d'un projet, la méthode doit-elle proposer quelques éléments
+   de départ (ex. « Rédiger la charte de projet », « Réunion de lancement ») ? » — options : « Oui, décochables
+   (Recommandé) », « Non ». **Réponse : « Oui, décochables (Recommandé) »** (Q-STU-4).
+5. « Le 20 octobre vous avez acté « un seul type de réunion fourni, 3 exemples au Studio ». Une méthode complète (ex. Scrum)
+   a naturellement plusieurs réunions (planification, point quotidien, revue, rétrospective). Que fait-on pour les nouvelles
+   méthodes ? » — options : « Types propres à chaque méthode (Recommandé) », « Un seul type partout ». **Réponse : « Types
+   propres à chaque méthode (Recommandé) »** (Q-STU-5).
+6. « Les huit nouvelles méthodes : apparaissent-elles d'office dans tous les espaces (assistant de création avec 11 choix),
+   ou l'administrateur les ajoute-t-il ? » — options : « D'office (Recommandé) », « Sur demande ». **Réponse : « Sur
+   demande »** (Q-STU-6).
+7. « Le contenu de chaque méthode (types, états, prérequis des jalons, réunions, documents) contient des choix métier.
+   Comment le valide-t-on avant de le livrer ? » — options : « Je relis une fiche par méthode (Recommandé) », « Relecture
+   par l'IA suffit ». **Réponse : « Relecture par l'IA suffit »** (Q-STU-7).
+
+## Journal
+
+- 2026-10-23 : session lancée ; lectures obligatoires faites ; branche avancée sur `origin/claude/cool-curie-c6snmd`
+  (`976bcdce`) ; état réel relevé ; fiche v1 poussée.
+- 2026-10-23 : relecture hostile de la v1 (agent Opus 5.5, xhigh) : « approuvable après corrections » ; sept questions
+  posées au propriétaire et répondues (Q-STU-1 à Q-STU-7) ; fiche v2. Prochaine étape : relecture hostile de la v2, puis
+  inscription de la zone par la coordination (STU-2) ; aucune construction avant.
+- 2026-10-23 : section « Fichiers attribués » renommée pour le contrôle automatique ; résultat : 1 bloquant (`simulation.ts`, chantier R), 4 à examiner (demande STU-2b).
+- 2026-10-23 : relecture hostile de la v2 : « approuvable après corrections » (1 bloquant, 8 majeurs, 8 mineurs) ; fiche v3.
+  Brouillon hors dépôt de `pret.etapes` (scratchpad de la session) : validation, blocs risques, budget, réunions sans
+  problème, simulation à zéro alerte, avec les validateurs réels (`esbuild` + `node`).
+- 2026-10-23 : relecture hostile ciblée de la v3 : « approuvable après corrections », 0 bloquant, 2 majeurs, 7 mineurs ;
+  tous traités (v3.1, §10). Fiche prête pour le moment A de la coordination (STU-2).
+- 2026-10-23 : contrôle automatique sur la v3 (`check-overlaps --chantier STU --base origin/claude/cool-curie-c6snmd`) :
+  **0 bloquant**, 38 « à examiner » (fichiers partagés de COORD, R, S, U, G cités en passages conditionnels « seulement… » ;
+  décisions de registre attendues, STU-2 et STU-2b) ; verdict global « vérification incomplète » dû à des branches hors STU
+  (`codex/*` introuvables, branches anciennes sans base commune).
