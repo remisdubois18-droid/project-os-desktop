@@ -1,5 +1,25 @@
 # Chantiers parallèles
 
+> **PAUSE LEVÉE le 2026-10-23 (décision du propriétaire)** : plan de reprise validé (`docs/revue/PLAN_REPRISE_2026-10-20.md`), trois sessions nouvelles STU, SAV et PIL, un tour de relecture de plus pour la fiche UC08. Les avis ci-dessous sont historiques.
+>
+> **PAUSE GÉNÉRALE (décision du propriétaire, 2026-10-20 vers 16:30Z).** Tous les chantiers et sessions de domaine
+> (CF, SD, UC08, AP, SEC) sont arrêtés après sauvegarde de leur travail sur leur branche (commits « PAUSE (non livré) » et
+> note « Reprise après la pause du 2026-10-20 » dans chaque fiche). Ne relancer aucune session, n'intégrer aucune
+> livraison et ne lancer aucune tranche avant la reprise décidée par le propriétaire.
+>
+> Sauvegardes vérifiées par la coordination le 2026-10-20 à 17:05Z (branche poussée, session à l'arrêt, aucun agent actif) :
+>
+> | Session | Branche | Tête poussée | Note de reprise | Livré, non intégré | En cours (PAUSE, non livré) |
+> |---|---|---|---|---|---|
+> | CF | `claude/chantier-cf-connecteurs` | `31998413` | `docs/conception/propositions-2026-10-17/pause-2026-10-20/REPRISE.md` (branche CF) | — | CF1a, reprise 3 non relue (`3742db53`) ; défaut injecté d'un agent gardé en `.patch`, à ne pas appliquer |
+> | SD | `claude/chantier-sd-documents` | `598cd81c` | même chemin (branche SD) | sd-T3a-f (`3fc1dfe`, `c76c0dd`), relecture approuvée | sd-T1c à moitié (`b7298bdc`, `2bed4326`) ; fiche v18 refusée, v18.1 à écrire ; décisions Q-SD-20 à Q-SD-23 sur la branche |
+> | UC08 | `claude/chantier-uc08-visibilite` | `b6831e59` | même chemin (branche UC08) | uc08-E2-b (`5be81fe9`), uc08-FRR (`93c63c87`), relectures approuvées | fiche v17 tour 3 (`b85c3639`) ; décisions UC08-DESIGNE-LIT et UC08-E1-LIRE sur la branche |
+> | AP | `claude/chantier-ap-assistants` | `d49f907a` | en tête de la fiche `assistants-projet-admin.md` (branche AP) | — | ap-T0p construite, non relue (`f8ea7d5d`) |
+> | SEC | `claude/chantier-sec-fuites-modules` | `53cce43a` | en tête de `docs/chantiers/SEC-fuites-modules.md` (branche SEC) | — | SEC-1 (`53cce43a`) |
+>
+> Coordination : réparation des tables coupées du registre arrêtée avant toute modification
+> (`docs/chantiers/controle/notes/2026-10-20-reparation-tables/`).
+
 Coordination : session Claude Code de la branche `claude/cool-curie-c6snmd` (responsable des contrats, de
 l'intégration et de `docs/STATUS.md`). Chaque chantier travaille dans sa propre session Cloud, sur sa branche,
 dans ses fichiers, et consigne son avancement dans sa fiche : **c'est l'état de reprise si une session s'arrête**.
@@ -49,6 +69,9 @@ justifie jamais Opus xhigh.
 | UC08 — Visibilité selon les droits (session de domaine) | [uc08-visibilite.md](../conception/propositions-2026-10-17/uc08-visibilite.md) | `claude/chantier-uc08-visibilite` | `session_01MgXQ8QfbCvz6vjpEK7zy2f` | UC-08 | **actif** : fiche d'abord ; construction après intégration de E2, ACC-1a, T8-b, RO-1 |
 | AP — Assistants (session de domaine) | [assistants-projet-admin.md](../conception/propositions-2026-10-17/assistants-projet-admin.md) | `claude/chantier-ap-assistants` | `session_01R6PLPipb263d89YKc6EC7W` | UC-41 | **actif** : fiche d'abord ; construction après intégration d'`ap-T0` |
 | SEC — Fuites restantes des modules (session) | [SEC-fuites-modules.md](SEC-fuites-modules.md) (créée par la session) | `claude/chantier-sec-fuites-modules` | `session_01VSE5hr1MzBEhUeiS3MEjaq` | UC-36, UC-38, UC-21, UC-06 | **actif** |
+| STU — Studio et méthodes complètes (session de domaine) | [STU-studio-methodes.md](STU-studio-methodes.md) | `claude/chantier-stu-studio-methodes` | `session_01F6BeQHFWuenvmwnqaVrSLd` | UC-04, UC-07 à UC-14 (méthodes complètes, Studio) | **actif**, lancée le 2026-10-23 (plan de reprise) ; fiche d'abord |
+| SAV — Sauvegarde programmée et export (session de domaine) | [SAV-sauvegarde-export.md](SAV-sauvegarde-export.md) | `claude/chantier-sav-sauvegarde-export` | `session_01RnDD3hWEAQPNf9uFEEqCKK` | UC-03 | **actif**, lancée le 2026-10-23 (plan de reprise) ; fiche d'abord |
+| PIL — Pilotage et comptes rendus (session de domaine) | [PIL-pilotage-comptes-rendus.md](PIL-pilotage-comptes-rendus.md) | `claude/chantier-pil-pilotage-cr` | `session_01QoYNqNXPuTcauJe2rArdeW` | UC-15 à UC-22, UC-32 (compte rendu Word/PDF) | **actif**, lancée le 2026-10-23 (plan de reprise) ; fiche d'abord |
 | Coordination | `STATUS.md` | `claude/cool-curie-c6snmd` | `session_01DicSTsgHcvBZyier39WbgU` | contrats, noyau, écrans du noyau, méthodes fournies, intégration, suivi ; UC-09 (exécution), UC-14, UC-15, UC-19, UC-20, UC-22 ; Studio depuis la clôture de G (CTRL-10) ; registre des responsabilités | en cours |
 
 Session de coordination : `session_01DicSTsgHcvBZyier39WbgU`. Les sessions sont consultables dans claude.ai/code.
