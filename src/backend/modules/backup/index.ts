@@ -1,5 +1,6 @@
 /**
- * Module backend « backup » — responsable : Chantier A — Résilience de l'espace (UC-03, UC-37).
+ * Module backend « backup » — responsable : chantier SAV (UC-03, depuis le 2026-10-23 ; auparavant A, clos) ;
+ * gestionnaires `backup.audit*` (Journal, UC-37) : chantier SEC, par passage.
  * Migrations : aucune (le module ne stocke rien en base ; les sauvegardes automatiques sont des fichiers
  * sous `files/backup/auto/`). Méthodes d'API : `backup.*` (contrat : src/core/contracts/api/backup.ts).
  */
@@ -363,7 +364,13 @@ export const backupModule: BackendModule = {
             what: 'L’export',
             example: 'C:\\Users\\vous\\Documents\\export.json',
           });
-          const r = await exportData(s, target, ctl, p.privacy, { password: p.password });
+          // Export au choix (REV-DE-2) : chiffré par mot de passe, ou en clair seulement sur demande explicite
+          // (`plain: true`, après l'avertissement de l'écran). Le contrat exige l'un des deux ; vérifié encore ici :
+          // aucun chemin ne produit de clair faute de mot de passe.
+          if ((p.password !== undefined) === (p.plain === true)) {
+            throw new PosError('VALIDATION', 'Choisissez un export chiffré (mot de passe) ou en clair, l’un des deux seulement.');
+          }
+          const r = await exportData(s, target, ctl, p.privacy, p.password !== undefined ? { password: p.password } : null);
           if (ctx.app.currentSession === s && !s.isClosed) {
             s.tx(() =>
               s.record({
@@ -375,6 +382,8 @@ export const backupModule: BackendModule = {
                   path: r.path,
                   fileName: basename(r.path),
                   counts: r.counts,
+                  // REV-DE-2 : forme de l'export tracée dans les deux cas.
+                  encrypted: r.encrypted,
                   ...(r.replaced ? { replaced: true } : {}),
                   // EC-61 bis : l'export anonymisé est tracé comme tel (les pseudonymes ne livrent rien).
                   ...(r.anonymized ? { anonymized: true } : {}),
