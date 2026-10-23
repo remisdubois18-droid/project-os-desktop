@@ -315,3 +315,65 @@ Chaque passage : les 41 fichiers des connecteurs et des fuites d'accès, et en m
 
 Le passage 5 aurait été rouge avec l'ancien seuil (6 Mio) : le bruit sous charge reste au-dessus de 6 Mio pour les trois tours. Les
 pics du cas joué dans les 41 fichiers ne sont pas imprimés par le rapporteur par défaut ; le cas y est vert dans les cinq passages.
+
+# Relecture 4 (relecture adverse 4, 2026-10-23, « Verdict : approuvée »)
+
+Code relu : `1e6f63f7` (reprise 3 `ec0ea5d3` plus des fusions de la coordination qui ne touchent pas aux connecteurs), dans la
+copie `…/cf1a/sonde-r4`, retirée depuis. Méthode : `relecture-4/scripts/sonder4.py` (remplacement exact, `tsc -p tsconfig.node.json`,
+essais visés, puis les 43 fichiers des connecteurs et des fuites d'accès si tout est vert ; `git diff --quiet HEAD` vrai après chaque
+passage). Sorties : `relecture-4/defauts/<id>.txt`, `relecture-4/defauts/resultats.jsonl`, `relecture-4/defauts-journal.txt`.
+Détail et constats : `relecture-4.md`, §2 et §3.
+
+**Bilan** : 19 défauts (9 nommés rejoués, 10 inventés), `tsc` à 0 pour tous ; **17 rouges, N3 vert (M1), N4 vert (information I1)**.
+
+| Id | Défaut | Résultat |
+|---|---|---|
+| R5b-corps-gardes | corps des pages gardés jusqu'à la fin | rouge, R-5 b (pic) : 40,03 / 39,09 / 40,09 Mio |
+| R5b-octets-gardes | octets reçus (`res.body`) gardés jusqu'à la fin | rouge, R-5 b (pic) : 40,03 / 39,11 / 42,05 Mio |
+| W7 | avertissement de coupure dans l'empreinte (filtre retiré) | rouge, R-3 « avertissement de coupure hors de l'empreinte » |
+| K1 | coupures des colonnes non reliées comptées | rouge, unitaire et R-5 c |
+| K3 | forme exacte de la reprise 2 | rouge, 3 cas (W7, R-3, R-5 c) |
+| I2 | contrôle de `budget.deadline` retiré | rouge, R-6 budget |
+| J2 | budget contrôlé après l'échange | rouge, R-6 budget |
+| J1/W8 | avertissement figé à « 1 valeur(s) » | rouge, R-5 c |
+| Q | quota restant dans l'empreinte | rouge, R-3 « quota restant qui baisse » |
+| N1 | coupures comptées par ligne | rouge (unitaire : « expected 2 to be 3 ») |
+| N2 | `readRest` passe toutes les colonnes comme reliées | rouge, R-5 c |
+| **N3** | **avertissement de coupure à la première synchronisation seulement** (`if (cutWarning && first)`) | **vert : 55 sur 55, puis 588 sur 588 sur les 43 fichiers** (M1) ; rouge avec le témoin T1 (`relecture-4/defauts/N3-temoin-T1.txt`) |
+| N4 | empreinte d'une source sans aucun avertissement | vert : sans conséquence aujourd'hui (I1, aucune correction demandée) |
+| N5 | colonnes comptées décalées d'un rang | rouge (unitaire) |
+| N6 | sécurité : adresse suivante non contrôlée si elle commence par l'adresse configurée | rouge, 4 cas R-4 b |
+| N7 | sécurité : motif d'un refus qui reprend `www-authenticate` | rouge, R-8 « secret masqué » |
+| N8 | `<` au lieu de `<=` (10 000 caractères tout juste coupés) | rouge, 3 cas |
+| N9 | budget d'octets jamais décompté | rouge, R-5 b (50 pages) |
+| N10 | coupures de la dernière page non ajoutées | rouge, R-5 c |
+
+Témoins (`relecture-4/temoins/sonde-relecture-r4.test.ts`, jamais livré) : 3 sur 3 sur le code livré ; T1 rouge avec N3 ; T2 et T3
+sont des constats sur REV-DR-11 (création par un compte qui ne voit pas tout le projet), sans attente imposée.
+
+# Finitions (2026-10-23, d'après la relecture 4)
+
+Code et essais : un seul fichier changé, `tests/integration/connectors-rest.test.ts` (aucun code de production). Copie d'essai :
+`…/cf1a/sonde-fin`, recopie de `wt-cf1a` sans `.git`, dont `node_modules` est un dossier de liens vers celui du dépôt principal **sans
+`.vite` ni `.vite-temp`** ; aucun Vitest n'est lancé dans `wt-cf1a`. Méthode : `finitions-scripts/sonder-fin.py` (copie de
+`sonder4.py` ; rétablissement contrôlé par `diff -rq` de `src` et `tests` entre la copie et `wt-cf1a`). Sorties :
+`finitions/defauts/<id>.txt` et `finitions/defauts/resultats.jsonl`.
+
+**Ajouts** :
+- M1 : cas « coupure signalée aussi à une seconde synchronisation (relecture 4, M1, témoin T1) » dans le bloc R-5 : synchronisation
+  appliquée sans coupure (« Étiquettes » reliée à la description), puis cellule reliée de 12 000 caractères ; à l'analyse suivante,
+  `first` faux, aucun problème, avertissement exact « Source : 1 valeur(s) … ».
+- M2 : R-5 b (pic) s'arrête à la première mesure sous le seuil (`if (peak < 20 * MIB) break;`, forme
+  `relecture-4/proposition/r5b-arret-premiere-mesure.diff`). Même assertion (la meilleure de trois est sous le seuil si et seulement si
+  l'une l'est) ; un défaut reste mesuré trois fois.
+
+| Id | Défaut | `tsc` | Résultat | Raison | Sortie |
+|---|---|---|---|---|---|
+| N3 | avertissement de coupure à la première synchronisation seulement | 0 | **rouge**, 1 cas sur 56 : « seconde synchronisation » | « expected [] to deeply equal [ Array(1) ] » | `finitions/defauts/N3-coupure-premiere-seulement.txt` |
+| R5b-corps-gardes | corps des pages gardés (avec l'arrêt à la première mesure) | 0 | **rouge**, R-5 b (pic), 5 065 ms | pics 40,03 / 40,10 / 40,08 Mio ; « expected 41977830 to be less than 20971520 » | `finitions/defauts/R5b-corps-gardes.txt` |
+| R5b-octets-gardes | octets reçus gardés (avec l'arrêt à la première mesure) | 0 | **rouge**, R-5 b (pic), 5 517 ms | pics 40,03 / 39,11 / 40,09 Mio ; « expected 41008769 to be less than 20971520 » | `finitions/defauts/R5b-octets-gardes.txt` |
+
+Chaque passage est rétabli (`retabli: true`). Code sain, même copie : `connectors-rest.test.ts` 56 sur 56 ; R-5 b (pic) une seule
+lecture, pic 7,95 Mio, 1 729 ms (`finitions/rest-sain.txt`) ; sous 12 boucles `node` sur 4 cœurs : 6,45 Mio, 11 227 ms, vert
+(`finitions/r5b-sature-node12.txt` ; avant l'arrêt : 17,4 à 19,6 s sous 8 boucles, délai de 20 s dépassé sous 12 ; relecture 4,
+M2).

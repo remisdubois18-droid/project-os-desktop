@@ -451,7 +451,7 @@ describe('R-5 : bornes de la lecture', () => {
     expect(await items()).toEqual([]);
   });
 
-  it('R-5 b (pic, relecture 1, défaut 6) : pendant la lecture de 40 pages de 1 Mio, le pic du tas et des tampons reste sous 20 Mio (corps brut libéré page à page ; meilleure de trois mesures)', async () => {
+  it('R-5 b (pic, relecture 1, défaut 6) : pendant la lecture de 40 pages de 1 Mio, le pic du tas et des tampons reste sous 20 Mio (corps brut libéré page à page ; meilleure de trois mesures, arrêt à la première sous le seuil : relecture 4, M2)', async () => {
     const MIB = 1024 * 1024;
     const N = 40;
     rest().issues.push(...genericIssues(N));
@@ -463,6 +463,10 @@ describe('R-5 : bornes de la lecture', () => {
       expect(value.records).toBe(N);
       expect(rest().log).toHaveLength(N);
       peaks.push(peak);
+      // Meilleure de trois mesures : une mesure sous le seuil suffit, les suivantes ne changeraient pas le verdict (même
+      // assertion, durée divisée par trois sur le code sain ; un défaut reste mesuré trois fois, toutes au-dessus).
+      // Relecture 4, M2 : le cas restait sous son délai de 20 s sous charge réelle, plus sous saturation artificielle.
+      if (peak < 20 * MIB) break;
     }
     console.log(`R-5 b, pics pendant la lecture (Mio) : ${peaks.map((x) => (x / MIB).toFixed(2)).join(', ')}`);
     expect(Math.min(...peaks), 'pic pendant la lecture (meilleure de trois mesures)').toBeLessThan(20 * MIB);
@@ -497,6 +501,21 @@ describe('R-5 : bornes de la lecture', () => {
     const a = await analyse(id);
     expect(a.problems).toEqual([]);
     expect(sourceWarnings(a)).toEqual([cutWarning(2)]);
+  });
+
+  it('coupure signalée aussi à une seconde synchronisation (relecture 4, M1, témoin T1) : synchronisation appliquée sans coupure, puis cellule reliée de 12 000 caractères → avertissement « 1 valeur(s) » à l’analyse suivante (`first` faux)', async () => {
+    const sourceWarnings = (a: ConnectorAnalysis) => a.warnings.filter((w) => w.startsWith('Source : '));
+    rest().issues.push(...genericIssues(3));
+    const id = await createSource({ fields: [...FIELDS, { target: 'field:description', column: 'Étiquettes' }] });
+    const a = await analyse(id);
+    expect(a.problems).toEqual([]);
+    expect(sourceWarnings(a), 'aucune coupure à la première synchronisation').toEqual([]);
+    expect((await g.app.call('connectors.apply', { id, fingerprint: a.fingerprint, confirmDecisionsTaken: true })).outcome).toBe('applied');
+    rest().issues[0]!.labels = ['x'.repeat(12_000)];
+    const b = await analyse(id);
+    expect(b.first, 'seconde synchronisation').toBe(false);
+    expect(b.problems).toEqual([]);
+    expect(sourceWarnings(b)).toEqual(['Source : 1 valeur(s) de plus de 10\u202f000 caractères coupée(s) à la lecture ; une modification au-delà de cette longueur n’est pas vue.']);
   });
 });
 
