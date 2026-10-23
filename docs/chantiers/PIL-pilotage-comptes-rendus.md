@@ -65,6 +65,11 @@ Zone inscrite par la coordination le 2026-10-23 (`70102898`, `REP-20261023-STU-S
   e2e du Studio sur un vrai champ « personne », gardes de source, valeur non textuelle tolérée, rôle relié au compte sans changer le
   nom, aide reliée par `aria-describedby` et zone d'annonce toujours présente ; les deux essais repèrent maintenant la mutation
   « liste donnée au Studio » (vérifié : e2e et unitaire rouges avec la mutation, verts sans).
+- 2026-10-23 : **pil-PIL-M**, moment A : revue indépendante « chevauchement à résoudre » (M-1 ordre de la file : PIL-M après
+  l'intégration de PIL-P, règle O-20 ; M-2 témoins d'autres zones ; M-3 réglage mémorisé ; M-4 réutilisation ; M-5 fiche). Fiche v3.2 :
+  aucun réglage mémorisé, aucun appel nouveau sur un droit `partial`, `meetings.get` hors des lectures « sautées », témoins listés,
+  passage (pas transfert) ; demande **D-PIL-17** (file fichier par fichier ?). **PIL-M attend** l'intégration de PIL-P ou la réponse.
+- 2026-10-23 : **PIL-CR-0** : proposition de contrat rédigée (§4.6), à relire puis transmettre (D-PIL-11, D-PIL-15).
 - 2026-10-23 15:54Z : réponse de la coordination reçue (`70102898`, `REP-20261023-STU-SAV-PIL-SEC.md` §3), vérifiée sur la branche de
   coordination et fusionnée : zone inscrite en passages conditionnels ; D-PIL-0 accordée (PIL-P, M, B) ; D-PIL-2 acceptée (PIL-V dans
   `access.check`, après `uc08-RO-2`, fonction unique) ; D-PIL-7 : passage, pas de transfert ; D-PIL-1 et 11 reportées au contrat de la
@@ -287,29 +292,41 @@ Léa saisit « Carla » ; la charge de Carla n'est pas coupée en deux ; « Soph
 
 ### 4.3 PIL-M — « Mon travail » : ce qui me concerne d'abord (REV-PI-5 c)
 
-- Deux modes : **« Ce qui me concerne »** (par défaut) et **« Tous mes projets »** (contenu actuel) ; choix mémorisé sur le poste.
+- Deux modes : **« Ce qui me concerne »** (par défaut à chaque ouverture) et **« Tous mes projets »** (contenu actuel), par deux
+  boutons à bascule en tête de l'écran. **Aucun choix mémorisé** (v3.2, constat M-3 du moment A) : la décision demande « d'abord ce
+  qui vous concerne », pas un réglage ; ni `localStorage` (proscrit pour les choix d'interface, `MenuModelChoice`), ni changement du
+  contrat de disposition (`core/ui/layout.ts`, zone U). Un réglage mémorisé, s'il est demandé, passera par ce contrat (moment B).
 - « Me concerne » = **la définition de la grille**, sans troisième sens : élément désigné par `designatedOn` (champ `person` d'un type
   `action` égal à mon nom exact, Q-DES (b)) ; réunion dont je suis participant (REV-DR-10) ; proposition d'une telle réunion. Mon
   identité : en équipe, `currentAccount` (participant reconnu par **identifiant de compte**, élément par nom du compte) ; en individuel,
-  `profile.get().name` (participant et élément reconnus par nom). `designatedOn` est appelée, pas réécrite.
+  `profile.get().name` (participant et élément reconnus par nom, égalité stricte, sans `normalizeLabel`). `designatedOn` est appelée,
+  pas réécrite.
 - Une décision dont je suis seulement `decideur` (type sans trait `action`) n'est pas dans « me concerne » ; elle reste dans « Tous mes
   projets ». Si le propriétaire veut l'y voir, c'est la définition de la grille qui change (D-PIL-3).
-- Réunions : participants lus par `meetings.get` (ajoutée aux lectures vérifiées de `data.ts`) pour les seules réunions de la semaine ;
-  une réunion dont `meetings.get` est refusé n'est pas comptée (jamais d'appel tracé : `callIfAllowed`).
-- Limite [V relecture] : pour un compte dont la lecture du projet dépend d'une règle (« @moi ») ou d'un type, `readProjectRights`
-  rend `'partial'` et « Mon travail » saute aujourd'hui `items.list` et `meetings.list` (`data.ts:104`, `:122-127` ; `callIfAllowed`
-  s'abstient sur `partial`) : « Ce qui me concerne » serait vide pour lui. PIL-M appelle ces lectures pour un droit `partial` (elles
-  sont filtrées par le serveur, sans refus tracé pour une lecture de liste) ; à confirmer par l'essai, sinon limite écrite.
-- Rien ne me concerne (fréquent en individuel, où « responsable » est souvent vide) : message « Rien ne vous est attribué » et bouton
-  « Tous mes projets » ; en individuel, le mode par défaut est « Tous mes projets » tant que rien ne porte le nom du profil [P].
+- Réunions : participants lus par `meetings.get` pour les réunions de la semaine et les réunions sources des propositions en attente ;
+  `meetings.get` est ajoutée aux droits lus (`readProjectRights`) **sans** entrer dans les lectures « sautées » : le message « projet lu en
+  partie » et le mode « Tous mes projets » ne changent pas pour un compte sans `meetings.get` (témoin `ux-droits-sans-trace.spec.ts`).
+- Lecteur `partial` [V relecture] : « Mon travail » saute aujourd'hui `items.list` et `meetings.list` pour un droit `partial`
+  (`data.ts:104`, `:122-127`). **PIL-M ne change pas ce comportement** (v3.2, constat M-2 : appeler ces lectures modifierait les
+  messages de lecture partielle et les essais « zéro refus » d'autres zones) : pour ce compte, « Ce qui me concerne » est vide et le
+  dit. Limite R-8, à reprendre avec la grille (« seulement ce qui le concerne »).
+- Rien ne me concerne (fréquent en individuel, où « responsable » est souvent vide) : au premier affichage, l'écran montre « Tous mes
+  projets » avec la note « Rien ne vous est attribué dans vos projets actifs : tous vos projets sont affichés. » ; le bouton « Ce qui me
+  concerne » reste disponible. Même règle en équipe et en individuel.
 
-**Fichiers.** `src/renderer/features/my-work/{data.ts,MyWorkPage.tsx,MyWorkFullList.tsx}` (transfert, D-PIL-7), essais.
+**Fichiers.** `src/renderer/features/my-work/{data.ts,MyWorkPage.tsx,MyWorkFullList.tsx}` (passage C-3, zone IDENTITE, D-PIL-7) ;
+`src/renderer/components/permissions.ts` **non modifié** ; essais `tests/unit-web/pil-mon-travail-moi.test.ts`, `tests/e2e/pil-mon-travail.spec.ts`.
 
-**Essais.** `tests/unit-web/pil-mon-travail-moi.test.ts` : trois personnes ; « me concerne » : seulement les actions, réunions et
-propositions de Bruno ; « bruno » ne compte pas ; participant reconnu par compte même si son nom affiché diffère ; individuel : nom du
-profil, et repli sur « Tous mes projets » si rien ne porte ce nom ; lecteur partiel (règle « @moi » sur les actions, droit `partial`) : ses actions et ses réunions lisibles
-apparaissent, les autres non, aucun refus au journal. Témoins `ux-mon-travail-liste`, `ux-mon-travail-copie`, e2e `ux-mon-travail-liste.spec.ts` verts
-(adaptation annoncée si le mode par défaut les touche).
+**Essais.** Unitaire : trois personnes ; « me concerne » : seulement les actions, réunions et propositions de Bruno ; « bruno » ne compte
+pas ; participant reconnu par compte même si son nom affiché diffère ; individuel : nom du profil ; repli sur « Tous mes projets » avec la
+note si rien ne le concerne ; « Tous mes projets » inchangé. e2e : équipe, Bruno voit ses actions en retard puis, au clic, celles de
+l'équipe ; aucun refus au journal. **Témoins** (moment A, M-2), à garder verts sans adaptation si possible, sinon adaptation annoncée à leur
+responsable : `tests/unit-web/{ux-mon-travail-liste,ux-mon-travail-copie,ux-lecture-limitee,ux-changement-compte,ux-sortie-ecran,audit-identity-copies}.test.ts`,
+`tests/e2e/{ux-mon-travail-liste,ux-droits-sans-trace,uc08-lecture-limitee,ux-personnalisation}.spec.ts`. Le mode par défaut « me concerne »
+peut changer ce que ces e2e voient à l'arrivée : c'est le point à mesurer d'abord.
+
+**Ordre** (moment A, M-1) : `my-work/**` est dans la même rangée de la file que PIL-P (`pil-PIL-P` → `pil-PIL-M` → `pil-PIL-B`) ; règle O-20 :
+PIL-M ne commence qu'après l'**intégration** de PIL-P, sauf réponse contraire de la coordination (D-PIL-17).
 
 ### 4.4 PIL-V — Voir tout ce que cela reprend (REV-PI-5 d ; REV-DR-8)
 
@@ -395,6 +412,58 @@ de ligne gardés ; source d'élément refusée à la liaison et à la publicatio
 captée (copie entre PC) ; `renderMinutesFile` n'écrit rien dans l'espace ; participants tirés de la version publiée même après un
 changement des participants ; export d'une pièce avec confirmation de remplacement ; ouverture en lecture seule. e2e (application de bureau) : Léa publie, crée le Word, l'exporte ; PDF si LibreOffice présent.
 
+### 4.6 PIL-CR-0 — Proposition de contrat pour la coordination (D-PIL-11, D-PIL-15)
+
+Statut : **proposition [P] de PIL, 2026-10-23**, à relire puis à transmettre ; la coordination écrit le contrat (REP §3, point 10) ;
+l'accord de SD sur `documents/**` et de FORMATS sur `core/documents/**` est requis avant PIL-CR-1. Faits relevés [V] : `document_templates`
+(`documents/migrations.ts:11-23`, `method_key`/`type_key` `NOT NULL`, colonnes `origin`, `origin_ref` en 0002, `scope` en 0003) ; liaison
+`bindingSchema` (`contracts/api/documents.ts:434-444`, listes à `typeKey`) ; type « Réunion » des méthodes fournies : champs `date_reunion`,
+`lieu`, `participants`, `description` (`simple-1.3.0.ts:101-106`) ; version publiée : sections `{ key, kind, title, body }`
+(`core/meetings/minutes.ts:119-127`).
+
+1. **Genre de modèle.** Migration nouvelle `documents.0004_usage` (jamais une migration diffusée modifiée) :
+   `ALTER TABLE document_templates ADD COLUMN usage TEXT NOT NULL DEFAULT 'document' CHECK (usage IN ('document', 'minutes'))`.
+   Un modèle `minutes` garde `method_key = ''` et `type_key = ''` (colonnes `NOT NULL` inchangées) ; `TemplateSummary.usage` ajouté ;
+   `methodKey`/`typeKey` restent `null` pour lui. `documents.importTemplate` et `documents.copyTemplate` reçoivent `usage` facultatif
+   (`document` par défaut) ; `associateTemplate` refuse un modèle `minutes` (aucune méthode).
+2. **Balises d'un modèle `minutes`** (catalogue fermé, sans méthode : `minutesSourceCatalog()` dans `core/documents/sources.ts`) :
+   - scalaires : `reunion.titre`, `reunion.reference`, `reunion.date`, `reunion.type`, `reunion.champs.<clé>` (champs de l'objet réunion,
+     lus par `meetings.get`, ex. `lieu`), `cr.version`, `cr.publie_le`, `cr.publie_par`, `cr.motif`, `cr.empreinte`,
+     `cr.section.<clé>` (texte d'une section par sa clé, ex. `cr.section.participants`), `projet.nom`, `projet.code`, `generation.date`,
+     `generation.auteur` ;
+   - liste : nouveau genre de liaison `{ slot, kind: 'minutes-sections', label, columns: [{ column, source: 'section.titre' | 'section.texte' }] }`
+     (une ligne de tableau par section publiée, dans l'ordre) ; aucun `typeKey`. Les participants sont le **texte publié** de la section
+     « participants » (`cr.section.participants`), jamais les participants actuels (constat P6).
+   - Toute autre source est refusée à `setBindings`, à `validateBindings` et à la publication d'un modèle `minutes` ; une source `reunion.*`
+     ou `cr.*` est refusée dans un modèle `document`.
+3. **Publication et aperçu.** `requireAssociation`, `validateBindingsOf` et `validateBindings` traitent `usage = 'minutes'` contre le
+   catalogue fermé, sans méthode ; `documents.previewTemplate` reçoit `meetingId` et `version` facultatifs pour un modèle `minutes`
+   (valeurs d'exemple sinon).
+4. **Modèle par défaut.** Entrée de bibliothèque `generique.compte_rendu_reunion` v1 (`core/documents/library.ts`), `usage = 'minutes'` :
+   titre, référence, date, type, version et date de publication, publié par, motif, tableau des sections, pied « Compte rendu publié
+   version n, empreinte … ». Utilisé **sans copie** dans l'espace quand aucun modèle `minutes` publié n'existe (rien n'est écrit) ;
+   l'organisation importe le sien (charte), qui est alors proposé en premier.
+5. **Rendu.** `documents.renderMinutesFile({ meetingId, version, templateId?: id | null, format: 'docx' | 'odt' | 'pdf' })` →
+   `{ fileRef, fileName, sha256, size, minutesVersion, template: { id | null, name, version }, converter: string | null }`.
+   Lecture de la version par `app.call('meetings.get')` (droits du compte, vue de l'écran) ; `projet.*` par `app.call('projects.get')`
+   seulement si le modèle l'emploie (lecture vérifiée avant par l'écran) ; fichier rempli dans un dossier temporaire puis
+   `ctx.files.stage` ; **aucune écriture dans l'espace**, opération non captée. `format: 'pdf'` : conversion LibreOffice du DOCX rempli ;
+   sans convertisseur : `UNSUPPORTED` avec le message de `documents.converterStatus` (EC-05). Format du modèle (DOCX ou ODT) imposé pour
+   `docx`/`odt` (pas de conversion silencieuse). Clé du catalogue : groupe `meetings`, **lecture**, portée `item('meetingId')`.
+6. **Rangement** (D-PIL-15, zone réunions) : `meetings.addAttachment({ meetingId, projectId, fileRef, generated?: { minutesVersion,
+   format, sha256 } })` ; migration `meetings.000N_pieces_generees` : colonnes `generated_minutes_version INTEGER NULL`,
+   `generated_format TEXT NULL` ; une seconde pièce générée pour la même version et le même format rend la pièce existante (même
+   empreinte) ou un `CONFLICT` explicite si l'empreinte diffère (`generation.date`). `Attachment.generated` exposé à l'écran.
+7. **Export** : `meetings.exportAttachment({ id, targetPath, overwrite?: boolean })` → `{ path, sha256, size, replaced }` ; lecture de la
+   réunion ; remplacement d'un fichier existant seulement avec `overwrite` (R-41) ; clé du catalogue groupe `meetings`, lecture, portée
+   `item` résolue par la pièce.
+8. **Ouverture en lecture seule** d'une pièce générée : `meetings.openAttachment` existant, avec une copie temporaire en lecture seule pour
+   `generated` (choix de la zone réunions).
+
+Essais prévus pour CR-1 et CR-2 : §4.5 « Essais » ; plus : migration `documents.0004_usage` sur un espace existant (modèles gardés en
+`document`) ; modèle `minutes` refusé à `associateTemplate` ; source d'élément refusée à la publication d'un modèle `minutes` ; source `cr.*`
+refusée dans un modèle `document` ; `renderMinutesFile` sans écriture (empreinte de l'espace inchangée) ; export avec et sans `overwrite`.
+
 ---
 
 ## 5. Zone demandée au registre (moment A, par la coordination)
@@ -434,6 +503,7 @@ PIL ne touche ni `core/{phases,baselines}.ts`, ni `permissions.ts`, `catalog.ts`
 | D-PIL-13 | information | À STU : PIL-P n'active la liste des comptes que sous le contexte de la page du projet ; le Studio n'en a pas. | rien |
 | D-PIL-14 | en attente d'une réponse | Écart : PDF du compte rendu impossible sans LibreOffice (EC-05 ou écart nouveau). | rien |
 | D-PIL-15 | en attente d'une réponse | Contrat COORD et C-3 `meetings/**` : marque des pièces jointes générées (origine, version du compte rendu, format, empreinte ; migration du module réunions) et méthode `meetings.exportAttachment({ id, targetPath, overwrite })`. | PIL-CR-2 |
+| D-PIL-17 | en attente d'une réponse | Rangée de la file « PIL » (registre l. 609) : PIL-P, PIL-M et PIL-B touchent des fichiers **disjoints** ; la file vaut-elle fichier par fichier (PIL-M libre dès maintenant sur `my-work/**`) ou rangée entière (PIL-M après l'intégration de PIL-P, règle O-20) ? D'ici la réponse, PIL applique la rangée entière. | PIL-M, PIL-B |
 | D-PIL-16 | information | À UC08 et STU : la fonction « lit chaque élément vivant du projet » de PIL-V sert aussi REGEN et STU-10 (`projects.migrate`). | rien |
 
 D-PIL-9 (v2) est **retirée** : `'partial'` vaut déjà refus certain pour les méthodes à cible projet (§2.1).
