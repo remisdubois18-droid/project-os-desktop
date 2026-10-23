@@ -25,7 +25,7 @@
 import { chmodSync, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, isAbsolute, join } from 'node:path';
 import { CAPABILITY_PRECISIONS } from '../../../core/access/catalog';
-import { fileRefsOf, type FileRef } from '../../../core/contracts/capture';
+import { fileRefsOf, matchesMethodPattern, STATION_METHOD_PATTERNS, type FileRef } from '../../../core/contracts/capture';
 import type { SyncRecoveryItem, SyncRecoveryKind, SyncRecoveryList, SyncRecoveryOpened, SyncRecoveryOutcome } from '../../../core/contracts/api/sync';
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
@@ -201,6 +201,8 @@ export class RecoveryPlanner {
   readonly files: RecoveryFileCopy[] = [];
   readonly counts: RecoveryCounts = { contents: 0, operation: 0, refusedValue: 0 };
   private readonly withRefusedValue = new Set<string>();
+  /** Écritures « à envoyer » d'un projet perdu qui restent en attente après le report (`notePendingOnLostProject`). */
+  private readonly pendingOnLost = new Set<string>();
 
   constructor(
     private readonly o: {
@@ -220,6 +222,14 @@ export class RecoveryPlanner {
 
   get total(): number {
     return this.counts.contents + this.counts.operation + this.counts.refusedValue;
+  }
+
+  /**
+   * Écriture en attente qui porte sur un projet perdu sans être tenue « hors de votre portée » par le report du journal :
+   * son effet quitte la copie, sa réapplication échouera ; versée comme une écriture « hors de votre portée ».
+   */
+  notePendingOnLostProject(opId: string): void {
+    this.pendingOnLost.add(opId);
   }
 
   /** Entrées déjà gardées par la copie d'origine : reportées entières (lignes vides des entrées effacées comprises). */
@@ -372,7 +382,10 @@ export class RecoveryPlanner {
       else if (resendable) reason = 'effect-absent';
       else if (op.state === 'local' && op.reason !== 'in-point-state') reason = op.reason ?? 'local';
       else if (op.state === 'interrupted' && Number(op.transactions) > 0) reason = 'interrupted-partial';
-      if (reason === null || hasNoReplicatedEffect(op.method)) continue;
+      else if (op.state === 'pending' && this.pendingOnLost.has(op.id)) reason = 'out-of-scope';
+      // Méthodes du poste (`sync.*`, `access.selectAccount`… : `STATION_METHOD_PATTERNS`) : jamais captées ni versées
+      // (un `sync.syncNow` interrompu par l'échange du réalignement reste au journal, sans effet répliqué).
+      if (reason === null || hasNoReplicatedEffect(op.method) || matchesMethodPattern(op.method, STATION_METHOD_PATTERNS)) continue;
       if (resendable && cols.has('effect_absent')) db.run(`UPDATE sync_ops SET effect_absent = 1 WHERE id = ?`, op.id);
       if (this.withRefusedValue.has(op.id) || this.exists(op.id, 'operation', 'operation')) continue;
       this.addOperation(op, reason);

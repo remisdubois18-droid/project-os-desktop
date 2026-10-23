@@ -2829,6 +2829,10 @@ export class SyncService {
                     annotateRecoveryOutcome(this.s.db, r.id, 'retained-elsewhere');
                   } else annotateRecoveryOutcome(this.s.db, r.id, 'retained-elsewhere');
                 }
+              } else {
+                // Écriture déjà versée au dossier (en attente sur un projet perdu au réalignement) puis acceptée par le
+                // point (droit rendu entre-temps) : entrée annotée « retenue », jamais retirée ; sans entrée : rien.
+                annotateRecoveryOutcome(this.s.db, r.id, 'retained', { keep: true });
               }
               if (r.seq !== null) {
                 this.s.db.run(
