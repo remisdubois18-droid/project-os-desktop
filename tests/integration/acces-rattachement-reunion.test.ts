@@ -242,7 +242,7 @@ describe('règle 3 : source d’une proposition décidée à blanc, quel que soi
     expect(refused).toMatchObject({ code: 'FORBIDDEN', message: SOURCE_REFUSED });
   }, 60_000);
 
-  it('assistant direct (fournisseur simulé) : Direct, source Copil — aucune proposition, toutes refusées (rouge) ; sans source — propositions créées (garde)', async () => {
+  it('assistant direct (fournisseur simulé) : Direct, source Copil — refusé FORBIDDEN avant l’envoi, aucune requête (rouge) ; sans source — propositions créées (garde)', async () => {
     const w = await world();
     await w.as('Camille');
     const d = PROVIDER_CATALOG.find((x) => x.capability === 'assistant' && x.protocol === 'openai')!;
@@ -254,11 +254,13 @@ describe('règle 3 : source d’une proposition décidée à blanc, quel que soi
     await w.as('Direct');
     const input = { configId: c.id, projectId: w.alpha, assistant: 'meeting-actions' as const, targetTypeKey: 'action', text: 'Compte rendu : une action.' };
     const withSource = { ...input, sourceItemId: w.copil.id };
-    const ran = await w.app.call('providers.run', { ...withSource, fingerprint: (await w.app.call('providers.preview', withSource)).fingerprint });
-    expect(ran.proposals).toEqual([]);
-    expect(ran.run.warnings).toContain('Aucune proposition n’a pu être créée pour ce compte (droits).');
-    expect(JSON.stringify(ran.run.warnings)).toContain(SOURCE_REFUSED);
-    expect(JSON.stringify(ran.run.warnings)).not.toContain('Copil secret');
+    // E2 seule : la requête partait, puis chaque proposition était refusée par la règle 3. E2-b avance ce refus avant
+    // l'envoi (`providers.run`, avant `prepare`) : même code, même message, et aucune requête au fournisseur simulé.
+    const chats = () => server.requests.filter((r) => r.path.endsWith('/chat/completions')).length;
+    const fingerprint = (await w.app.call('providers.preview', withSource)).fingerprint;
+    const sent = chats();
+    expect(await failure(w.app.call('providers.run', { ...withSource, fingerprint }))).toEqual({ code: 'FORBIDDEN', message: SOURCE_REFUSED, details: { reason: 'proposal_source' } });
+    expect(chats()).toBe(sent);
     const plain = await w.app.call('providers.run', { ...input, fingerprint: (await w.app.call('providers.preview', input)).fingerprint });
     expect(plain.proposals.map((p) => [p.payload.title, p.sourceId])).toEqual([['Action de l’assistant', null]]);
   }, 60_000);

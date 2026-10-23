@@ -24,6 +24,9 @@
  * - Balayage : `meetings.checkProposal`, `meetings.createProposal` (alertes), `meetings.get` et les écritures qui rendent
  *   le même détail (`meetings.updateNotes`, `meetings.setMeetingType`, `meetings.schedule`) réduits de même ;
  *   `meetings.addAgendaPoint({ itemId })` exige de lire l'élément (même refus pour illisible et introuvable).
+ *   Tranche FRR (UC-08 M1-d, D-UC08-7 (1)) : l'objet produit par une proposition de création de la réunion, illisible,
+ *   n'est plus retiré mais réduit à sa référence et à son titre consigné (`expectReducedResult`) ; matrice complète des
+ *   canaux dans `acces-canaux-reunion.test.ts`.
  * - Invité relié à un compte (R-48, ADR-K11 (b)) : la permission dérivée « invité » compte comme au contrôle d'un appel —
  *   les objets produits par sa réunion restent rendus.
  * - Permission à règle (« @moi ») : jamais prise pour une lecture de tout le projet (raccourci « lit tout »).
@@ -41,6 +44,7 @@ import type { BackendModule, ModuleContext } from '../../src/backend/modules/typ
 import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { Binding } from '../../src/core/contracts/api/documents';
 import type { MeetingDetail } from '../../src/core/contracts/api/meetings';
+import type { Item } from '../../src/core/contracts/entities';
 import { newId } from '../../src/core/domain/ids';
 import { editDocx, setControlText, writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
@@ -86,6 +90,22 @@ async function failure(call: Promise<unknown>): Promise<{ code: unknown; message
 /* ------------------------------------------------------------------ Réunion : préparation, alertes, détail */
 
 const MEETING_SECRETS = ['Action cachée', 'Décision cachée', 'Proposition cachée', 'Suite cachée', 'Réunion précédente cachée', 'Résultat caché', 'Description secrète'];
+
+/**
+ * Tranche FRR (UC-08 M1-d ; décisions du 18 octobre 2026, D-UC08-7 (1) ; fiche `uc08-visibilite` §2.3, i1, i2) : l'objet
+ * créé par la proposition acceptée de la réunion est rendu au lecteur de la réunion qui ne le lit pas, **réduit** à sa
+ * référence et à son titre consigné (« Résultat caché » : titre retenu à l'acceptation, événement `created`) — ni
+ * champs, ni état, ni révision ; l'objet issu de la proposition est la même entrée, la proposition perd ses champs.
+ * Avant FRR, l'entrée était retirée en entier. L'objet lui-même reste fermé (`items.get`).
+ */
+function expectReducedResult(detail: MeetingDetail, result: Item) {
+  expect(detail.produced.map((i) => ({ id: i.id, ref: i.ref, title: i.title, state: i.state, fields: i.fields, rev: i.rev }))).toEqual([
+    { id: result.id, ref: result.ref, title: 'Résultat caché', state: null, fields: {}, rev: 0 },
+  ]);
+  const accepted = detail.proposals.find((x) => x.proposal.resultItemId === result.id)!;
+  expect(accepted.resultItem).toEqual(detail.produced[0]);
+  expect(accepted.proposal.payload).toEqual({ title: 'Action issue du copil', fields: {} });
+}
 
 async function meetingSetup(overrides: Parameters<TestEnv['makeApp']>[0] = {}) {
   env = testEnv();
@@ -160,7 +180,7 @@ describe('meetings.preparation : seules les entrées lisibles (Q-11)', () => {
   // Règle sur tout l'espace (avec « Lire un projet »), puis limitée au projet de la réunion : jamais « tout le projet ».
   for (const scope of ['espace', 'projet'] as const) {
     it(`lecteur à règle « @moi » (portée « ${scope} ») : ses seules actions (une règle ne vaut jamais « lit tout »)`, async () => {
-      const { app, p, meetingId, check, owner } = await meetingSetup();
+      const { app, p, meetingId, check, owner, result } = await meetingSetup();
       const project = { kind: 'project', projectId: p.id } as const;
       await member(
         app,
@@ -181,8 +201,7 @@ describe('meetings.preparation : seules les entrées lisibles (Q-11)', () => {
       expect(prep.sections.flatMap((s) => s.entries.map((e) => e.title))).toEqual(['Action de Mia']);
       expect(prep.previousMeeting).toBeNull();
       const detail = await app.call('meetings.get', { meetingId });
-      expect(detail.produced).toEqual([]);
-      expect(leaks(detail, ['Résultat caché'])).toEqual([]);
+      expectReducedResult(detail, result);
       expect(await app.call('meetings.checkProposal', check)).toEqual([]);
     }, 60_000);
   }
@@ -197,7 +216,7 @@ describe('meetings.preparation : seules les entrées lisibles (Q-11)', () => {
   }, 60_000);
 
   it('lecteur de tout un autre projet et de la seule réunion : ce projet entier ne vaut pas celui de la réunion', async () => {
-    const { app, meetingId, check, owner } = await meetingSetup();
+    const { app, meetingId, check, owner, result } = await meetingSetup();
     await app.call('access.selectAccount', { accountId: owner.id });
     const q = await app.call('projects.create', { name: 'Q', methodKey: 'builtin.simple' });
     await member(app, owner.id, 'Qui', [
@@ -207,7 +226,7 @@ describe('meetings.preparation : seules les entrées lisibles (Q-11)', () => {
     const prep = await app.call('meetings.preparation', { meetingId });
     expect(prep.sections.every((s) => s.entries.length === 0)).toBe(true);
     expect(leaks(prep, MEETING_SECRETS)).toEqual([]);
-    expect((await app.call('meetings.get', { meetingId })).produced).toEqual([]);
+    expectReducedResult(await app.call('meetings.get', { meetingId }), result);
     expect(await app.call('meetings.checkProposal', check)).toEqual([]);
   }, 60_000);
 
@@ -221,7 +240,7 @@ describe('meetings.preparation : seules les entrées lisibles (Q-11)', () => {
 });
 
 describe('balayage des réunions : alertes et détail réduits aux objets lisibles', () => {
-  it('meetings.checkProposal et meetings.get : ni titre voisin, ni objet produit illisible', async () => {
+  it('meetings.checkProposal et meetings.get : ni titre voisin ; objet produit illisible réduit à son titre consigné (FRR)', async () => {
     const { app, meetingId, check, owner, result } = await meetingSetup();
     await member(app, owner.id, 'Rui', [
       { grant: READ, scope: object(meetingId) },
@@ -231,12 +250,10 @@ describe('balayage des réunions : alertes et détail réduits aux objets lisibl
     const created = await app.call('meetings.createProposal', { meetingId, targetTypeKey: 'action', title: 'Action cachée' });
     expect(created.alerts).toEqual([]);
     const detail = await app.call('meetings.get', { meetingId });
-    expect(detail.produced).toEqual([]);
-    const accepted = detail.proposals.find((x) => x.proposal.resultItemId === result.id)!;
-    expect(accepted.proposal.status).toBe('accepted');
-    expect(accepted.resultItem).toBeNull();
+    expectReducedResult(detail, result);
+    expect(detail.proposals.find((x) => x.proposal.resultItemId === result.id)!.proposal.status).toBe('accepted');
     expect(detail.proposals.flatMap((x) => x.alerts)).toEqual([]);
-    expect(leaks(detail, ['Résultat caché', 'Action cachée »', 'Suite cachée', 'Réunion précédente cachée'])).toEqual([]);
+    expect(leaks(detail, ['Action cachée »', 'Suite cachée', 'Réunion précédente cachée'])).toEqual([]);
   }, 60_000);
 
   it('meetings.updateNotes et meetings.setMeetingType : même détail réduit que meetings.get (lecteur-rédacteur, rédacteur seul)', async () => {
@@ -249,18 +266,20 @@ describe('balayage des réunions : alertes et détail réduits aux objets lisibl
     const noted = await app.call('meetings.updateNotes', { meetingId, generalNotes: 'Notes de Rui' });
     const typed = await app.call('meetings.setMeetingType', { meetingId, meetingType: typeKey });
     for (const detail of [noted, typed]) {
-      expect(detail.produced).toEqual([]);
-      expect(detail.proposals.find((x) => x.proposal.resultItemId === result.id)!.resultItem).toBeNull();
+      expectReducedResult(detail, result);
       expect(detail.proposals.flatMap((x) => x.alerts)).toEqual([]);
-      expect(leaks(detail, ['Résultat caché', 'Action cachée »', 'Suite cachée'])).toEqual([]);
+      expect(leaks(detail, ['Action cachée »', 'Suite cachée'])).toEqual([]);
     }
     // Même réponse que la lecture de la réunion par ce compte.
     expect(typed).toEqual(await app.call('meetings.get', { meetingId }));
-    // Compte qui ne fait qu'écrire la réunion : aucun autre objet non plus.
+    // Compte qui ne fait qu'écrire la réunion, sans la lire : aucun autre objet non plus, ni le titre consigné de
+    // l'objet produit — D-UC08-7 (1) ne vise que « une personne qui lit les réunions » (relecture hostile de FRR, m1) :
+    // retrait d'avant FRR ; la proposition acceptée garde sa seule réduction (champs retirés, i2).
     await member(app, owner.id, 'Wo', [{ grant: WRITE, scope: object(meetingId) }]);
     const written = await app.call('meetings.updateNotes', { meetingId, generalNotes: 'Notes de Wo' });
     expect(written.produced).toEqual([]);
     expect(written.proposals.flatMap((x) => [x.resultItem, ...x.alerts]).filter(Boolean)).toEqual([]);
+    expect(written.proposals.find((x) => x.proposal.resultItemId === result.id)!.proposal.payload).toEqual({ title: 'Action issue du copil', fields: {} });
     expect(leaks(written, ['Résultat caché', 'Action cachée »', 'Suite cachée'])).toEqual([]);
   }, 60_000);
 
@@ -341,7 +360,7 @@ describe('réunions, troisième tour : invité, alertes de propositions, planifi
   }, 60_000);
 
   it('meetings.schedule : réponse réduite comme meetings.get (filtre appliqué à un détail qui porterait des objets produits)', async () => {
-    const { app, meetingId, owner, individual } = await meetingSetup();
+    const { app, meetingId, owner, individual, result } = await meetingSetup();
     expect(individual.detail.produced.length).toBeGreaterThan(0);
     await member(app, owner.id, 'Rui', [
       { grant: READ, scope: object(meetingId) },
@@ -353,8 +372,7 @@ describe('réunions, troisième tour : invité, alertes de propositions, planifi
     const access = accessService(app.requireSession());
     const asScheduled = access.filterResult('meetings.schedule', individual.detail, app.profile()) as MeetingDetail;
     expect(asScheduled).toEqual(access.filterResult('meetings.get', individual.detail, app.profile()));
-    expect(asScheduled.produced).toEqual([]);
-    expect(leaks(asScheduled, ['Résultat caché'])).toEqual([]);
+    expectReducedResult(asScheduled, result);
   }, 60_000);
 
   it('meetings.addAgendaPoint({ itemId }) : lecture exigée — même refus pour un élément illisible, d’un autre projet ou introuvable', async () => {
