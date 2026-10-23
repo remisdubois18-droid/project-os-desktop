@@ -141,7 +141,7 @@ export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
             <FormField
               label="Réunion source (facultatif)"
               htmlFor={`${uid}-source`}
-              hint="Les actions validées seront reliées à cette réunion (« Éléments produits par cette réunion »). Ses notes générales remplissent le texte s’il est vide ; rien n’est envoyé avant votre confirmation."
+              hint="Les actions validées seront reliées à cette réunion si votre compte peut y créer des propositions ; sinon rien n’est envoyé. Ses notes générales remplissent le texte s’il est vide ; rien n’est envoyé avant votre confirmation."
             >
               <select
                 id={`${uid}-source`}
