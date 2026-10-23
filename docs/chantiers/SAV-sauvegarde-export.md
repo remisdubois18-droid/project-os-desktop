@@ -444,7 +444,7 @@ Total ≈ **10,5 jours** de session, hors attente des demandes.
   - un export en clair nommé `.posexport` ou `.posbackup` est refusé (il paraîtrait chiffré) ; l'export chiffré garde le libre
     choix du nom (appelants existants en `.json`) ;
   - essais : Observateur refusé (`FORBIDDEN`, rien écrit) ; égalité clair / chiffré déchiffré sur un document de plus de 3 blocs
-    d'écriture ; contrat seul (`tests/unit/backup-export-contrat.test.ts`, 12 cas) ; e2e : en-tête POSENC vérifié, « Annuler »
+    d'écriture ; contrat seul (`tests/integration/backup-export-clair-contrat.test.ts`, 12 cas) ; e2e : en-tête POSENC vérifié, « Annuler »
     contrôlé après l'export suivant, mot de passe saisi effacé en passant au clair ;
   - écran : mot de passe effacé au passage au clair ; bouton de confirmation désactivé pendant une opération ; motif
     « .project-os-tmp » nommé dans l'avertissement ; commentaires d'`export.ts`, `crypto.ts` et du contrat corrigés.
