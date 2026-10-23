@@ -366,6 +366,11 @@ describe('SEC-2d — Linux reste inchangé (témoin)', () => {
     const msg = await refus(s.app.call('extensions.run', { id: ID }));
     expect(msg).toMatch(/--no-sandbox/);
     expect(msg).not.toMatch(/désactivées sous/);
+    // Seconde relecture (R-2) : sous Linux, l'exécution MANUELLE refusée faute d'isolation reste inscrite et tracée,
+    // comme avant la règle (seul le refus de plateforme précède l'inscription).
+    expect((await s.app.call('extensions.activity', { id: ID })).runs).toEqual([expect.objectContaining({ outcome: 'isolation_unavailable', calls: 0, endedAt: expect.any(String) })]);
+    const failed = (await s.app.call('history.list', { limit: 100 })).filter((h) => h.action === 'extensions.run_failed');
+    expect(failed).toHaveLength(1);
     // Planification : comportement d'avant (exécution tentée, refus tracé par l'exécution elle-même).
     expect((await runScheduledTick(s.app, FAR)).started).toEqual([ID]);
     expect(s.skippedEvents()).toEqual([]);

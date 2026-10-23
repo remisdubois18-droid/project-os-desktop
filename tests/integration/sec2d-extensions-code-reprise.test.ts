@@ -545,3 +545,155 @@ describe('m-1 — Linux inchangé sur un état dégradé', () => {
     expect((await s.app.call('extensions.enable', { id })).state).toBe('active');
   });
 });
+
+/* ================================================================== Seconde relecture (`revue2-2d.md`) : R-1 à R-4 */
+
+describe('R-1 — extension de CONTENU en état dégradé : réactivable partout, comme avant la règle (elle ne vise que le code)', () => {
+  const cases: [string, string, () => FakeHost | null][] = [
+    ['Linux, hôte disponible', 'linux', () => hostWith(statusFor('linux'))],
+    ['Linux, sans hôte', 'linux', () => null],
+    ['Windows, hôte du produit', 'win32', () => hostWith(statusFor('win32'))],
+    ['Windows, sans hôte', 'win32', () => null],
+    ['macOS, hôte du produit', 'darwin', () => hostWith(statusFor('darwin'))],
+  ];
+  it.each(cases)('%s : ligne de version courante absente, « Réactiver » rend l’extension active', async (_name, plat, makeHost) => {
+    const s = await setup(plat, makeHost());
+    const path = buildExtension(s.file('decl.posext'));
+    const i = await s.app.call('extensions.inspect', { path });
+    await s.app.call('extensions.install', { path, checksum: i.checksum });
+    const id = i.manifest!.id;
+    await s.app.call('extensions.disable', { id, reason: 'essai' });
+    s.app.currentSession!.db.run("UPDATE extensions SET current_version = '9.9.9' WHERE id = ?", id);
+    expect((await s.app.call('extensions.enable', { id })).state).toBe('active');
+  });
+
+  it('extension À CODE en état dégradé sous Windows : réactivée comme avant, mais toujours inexécutable (refus de plateforme, rien inscrit, rien confié à l’hôte, aucun accord)', async () => {
+    const s = await setup('win32', hostWith(statusFor('win32')));
+    await installOnLinux(s, 'exemple.lecture', ['data.read', 'schedule'], [SCHED]);
+    await s.app.call('extensions.disable', { id: 'exemple.lecture', reason: 'essai' });
+    s.app.currentSession!.db.run("UPDATE extensions SET current_version = '9.9.9' WHERE id = ?", 'exemple.lecture');
+    expect((await s.app.call('extensions.enable', { id: 'exemple.lecture' })).state).toBe('active');
+    expect(await refus(s.app.call('extensions.run', { id: 'exemple.lecture' }))).toMatch(/désactivées sous Windows/);
+    expect(await refus(s.app.call('extensions.grant', { id: 'exemple.lecture', grant: READ }))).not.toBeNull();
+    const tick = await runScheduledTick(s.app, FAR);
+    expect([tick.started, tick.skipped.map((x) => x.reason)]).toEqual([[], [expect.stringMatching(/désactivées sous Windows/)]]);
+    expect(await s.runs('exemple.lecture')).toEqual([]);
+    expect(s.host!.requests).toEqual([]);
+  });
+});
+
+describe('R-3 — la dérogation de qualification ne peut venir d’aucune donnée (gardes)', () => {
+  const RULE_FILES = ['src/backend/modules/extensions/code-rule.ts', 'src/core/extensions/platform.ts'];
+
+  it('NJ2 la règle ne lit ni l’environnement, ni un réglage, ni un fichier : imports limités, aucun accès au processus ni au système', () => {
+    const allowed: Record<string, string[]> = {
+      'src/backend/modules/extensions/code-rule.ts': ['../../../core/contracts/api/extensions', '../../../core/extensions', './host-port'],
+      'src/core/extensions/platform.ts': ['../contracts/api/extensions'],
+    };
+    for (const f of RULE_FILES) {
+      const src = readFileSync(f, 'utf8');
+      const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+      const imports = [...code.matchAll(/\bfrom\s+['"]([^'"]+)['"]/g)].map((m) => m[1]);
+      expect(imports, f).toEqual(allowed[f]);
+      expect(code, f).not.toMatch(/\bprocess\b|\bglobalThis\b|\bglobal\b|\brequire\s*\(|\bimport\s*\(|\benv\b|\bsettings?\b|\bReglages?\b|readFile|existsSync|statSync|\bfs\b|node:|electron|\bargv\b|commandLine/i);
+    }
+  });
+
+  it('NJ2 variables d’environnement plausibles posées : un hôte ordinaire au statut de la recette reste refusé', async () => {
+    const names = ['POS_EXTENSIONS_QUALIFICATION', 'POS_QUALIFICATION', 'PROJECT_OS_QUALIFICATION', 'POS_X4', 'QUALIFICATION'];
+    const keep = names.map((n) => [n, process.env[n]] as const);
+    try {
+      for (const n of names) process.env[n] = '1';
+      const s = await setup('win32', hostWith(QUALIFICATION_STATUS));
+      expect((await s.app.call('extensions.isolation')).available).toBe(false);
+      const path = buildCodeExtension(s.file('q.posext'), 'return 1;', { permissions: ['data.read'] });
+      expect((await s.app.call('extensions.inspect', { path })).installable).toBe(false);
+    } finally {
+      for (const [n, v] of keep) if (v === undefined) delete process.env[n]; else process.env[n] = v;
+    }
+  });
+
+  it('NJ4 paquet construit du processus principal (mêmes options que `scripts/build.mjs`) : aucune déclaration possible ; témoin : la recette X4 la contient', async () => {
+    const { build } = await import('esbuild');
+    const bundle = async (entry: string) =>
+      (await build({ entryPoints: [entry], bundle: true, platform: 'node', format: 'cjs', target: 'node22', external: ['electron'], write: false, outfile: 'paquet.js', logLevel: 'silent' })).outputFiles!.find((o) => o.path.endsWith('paquet.js'))!.text;
+    const declares = (js: string) => /declareQualificationHost|qualificationHosts\d*\.add\s*\(/.test(js);
+    const product = await bundle('src/main/main.ts');
+    expect(product).toMatch(/qualificationHosts\d*\.has\s*\(/); // la règle est bien dans le paquet (témoin de lecture)
+    expect(declares(product)).toBe(false);
+    expect(declares(await bundle('tests/fixtures/extensions/windows-qualification/main.ts'))).toBe(true);
+  }, 120_000);
+});
+
+describe.each(['win32', 'darwin'] as const)('R-4 — accords et planification sous %s', (plat) => {
+  const clear = new RegExp(`désactivées sous ${{ win32: 'Windows', darwin: 'macOS' }[plat]}`);
+  const ORIGIN = 'https://api.exemple.org';
+  const inputFor = (permission: string) => ({
+    permission,
+    scope: WS,
+    ...(permission === 'schedule' ? { schedule: { everyMinutes: 60 } } : {}),
+    ...(permission === 'network.hosts' ? { hosts: [ORIGIN] } : {}),
+  });
+
+  it('NJ5 chaque permission du catalogue : accord refusé par la règle, rien enregistré', async () => {
+    const { EXTENSION_PERMISSIONS } = await import('../../src/core/extensions');
+    const ids = EXTENSION_PERMISSIONS.filter((p) => p.available).map((p) => p.id);
+    expect(ids).toEqual(expect.arrayContaining(['data.read', 'data.write', 'data.apply', 'files.choose', 'network.hosts', 'ui.panel', 'schedule']));
+    const s = await setup(plat, hostWith(statusFor(plat)));
+    const keep = s.host!.isolation;
+    s.host!.isolation = statusFor('linux');
+    // « Appliquer sans confirmation » ne se déclare pas avec le réseau : deux extensions couvrent tout le catalogue.
+    const exts = [
+      { id: 'exemple.toutes', permissions: ids.filter((p) => p !== 'data.apply'), network: { hosts: [{ url: ORIGIN }] } },
+      { id: 'exemple.appliquer', permissions: ['data.read', 'data.write', 'data.apply'] },
+    ];
+    for (const e of exts) {
+      const path = buildCodeExtension(s.file(`${e.id}.posext`), 'return 1;', e);
+      const i = await s.app.call('extensions.inspect', { path });
+      expect(i.findings.filter((f) => f.severity === 'blocking')).toEqual([]);
+      await s.app.call('extensions.install', { path, checksum: i.checksum, acceptUnsigned: true });
+    }
+    s.host!.isolation = keep;
+    const tried: string[] = [];
+    for (const e of exts) {
+      for (const permission of e.permissions) {
+        const msg = await refus(s.app.call('extensions.grant', { id: e.id, grant: inputFor(permission) as never }));
+        expect(msg, `extensions.grant « ${permission} »`).toMatch(clear);
+        tried.push(permission);
+      }
+      expect((await s.app.call('extensions.get', { id: e.id })).grants.filter((g) => g.revokedAt === null)).toEqual([]);
+    }
+    expect([...new Set(tried)].sort()).toEqual([...ids].sort());
+  });
+
+  it('NJ6 planification accordée par un AUTRE compte (mode équipe) : motif de plateforme, une seule trace sur plusieurs échéances, rien lancé', async () => {
+    const s = await setup(plat, hostWith(statusFor('linux')));
+    const path = buildCodeExtension(s.file('t.posext'), 'return 1;', { permissions: ['schedule'], sign: { key: publisherKey(), publisher: 'Éditeur' } });
+    const i = await s.app.call('extensions.inspect', { path });
+    await s.app.call('extensions.install', { path, checksum: i.checksum });
+    const owner = (await s.app.call('access.enableTeam', { confirm: true })).currentAccount!;
+    const bob = await s.app.call('access.createAccount', { name: 'Bob' });
+    const role = await s.app.call('access.createRole', {
+      name: 'Extensions',
+      permissions: [
+        { grant: { kind: 'capability', method: 'extensions.grant' }, scope: WS },
+        { grant: { kind: 'capability', method: 'extensions.get' }, scope: WS },
+        { grant: { kind: 'capability', method: 'methods.list' }, scope: WS },
+        { grant: { kind: 'capability', method: 'documents.listTemplates' }, scope: WS },
+      ],
+    });
+    await s.app.call('access.assign', { accountId: bob.id, roleId: role.id, scope: WS });
+    await s.app.call('access.selectAccount', { accountId: bob.id });
+    const g = (await s.app.call('extensions.grant', { id: 'exemple.lecture', grant: SCHED })).grants.find((x) => x.permission === 'schedule')!;
+    expect(g.grantedBy).toBe('Bob');
+    await s.app.call('access.selectAccount', { accountId: owner.id });
+    s.host!.isolation = statusFor(plat);
+    const t1 = await runScheduledTick(s.app, FAR);
+    const t2 = await runScheduledTick(s.app, FARTHER);
+    expect([t1.started, t2.started]).toEqual([[], []]);
+    for (const t of [t1, t2]) expect(t.skipped.map((x) => x.reason)).toEqual([expect.stringMatching(clear)]);
+    const traces = s.app.currentSession!.db.all<{ data: string }>("SELECT data FROM events WHERE action = 'extensions.schedule_skipped'").map((e) => JSON.parse(e.data) as { reason: string; platformDisabled?: boolean });
+    expect(traces).toEqual([expect.objectContaining({ reason: expect.stringMatching(clear), platformDisabled: true })]);
+    expect(s.host!.requests).toEqual([]);
+  });
+});
