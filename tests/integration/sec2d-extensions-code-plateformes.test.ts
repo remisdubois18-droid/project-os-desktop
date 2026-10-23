@@ -3,6 +3,9 @@
  * TOUS les points d'entrée ; extensions de contenu seul installables et utilisables ; Linux strictement inchangé ; une
  * isolation momentanément indisponible (option `--no-sandbox`) reste distincte : elle ne bloque que l'exécution.
  *
+ * Reprise après relecture (C-1) : la règle échoue fermée (sans hôte ou plateforme non vérifiée : refus) ; essais
+ * complémentaires dans `sec2d-extensions-code-reprise.test.ts`.
+ *
  * Simulation de la plateforme : le backend ne connaît la plateforme que par `ExtensionHost.status()`. Le double d'hôte
  * `FakeHost` (il n'exécute aucun code) rend `platformStatus({ platform })`, fonction de production de l'hôte réel.
  * `host.requests` compte les exécutions confiées à l'hôte : sur une plateforme désactivée, il doit rester vide.
@@ -15,12 +18,12 @@ import { join } from 'node:path';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { registerExtensionHost } from '../../src/backend/modules/extensions/host-port';
+import { NO_HOST_STATUS, registerExtensionHost } from '../../src/backend/modules/extensions/host-port';
 import { runScheduledTick } from '../../src/backend/modules/extensions/scheduler';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { createSyncServer } from '../../src/backend/sync-server/server';
 import type { AccessScope } from '../../src/core/contracts/api/access';
-import { CODE_EXTENSIONS_DISABLED_PLATFORMS, codeExtensionsDisabledMessage } from '../../src/core/extensions';
+import { CODE_EXTENSIONS_DISABLED_PLATFORMS, CODE_EXTENSIONS_SUPPORTED_PLATFORMS, codeExtensionsDisabledMessage, codePlatformRefusal } from '../../src/core/extensions';
 import { platformStatus } from '../../src/main/extension-host/probe';
 import { EXT_METHOD_KEY, buildCodeExtension, buildExtension } from '../fixtures/extensions/builder';
 import { FakeHost } from '../fixtures/extensions/fake-host';
@@ -121,11 +124,24 @@ async function setup(platform: Plat | 'linux', noSandbox = false) {
 }
 
 describe('SEC-2d — règle unique (`src/core/extensions`)', () => {
-  it('Windows et macOS seulement ; Linux, plateforme inconnue et absence d’hôte : aucune règle', () => {
+  it('échec fermé (reprise C-1) : code admis sous Linux seulement ; Windows et macOS nommés ; plateforme inconnue, inattendue ou absence d’hôte : refus', () => {
+    expect(CODE_EXTENSIONS_SUPPORTED_PLATFORMS).toEqual(['linux']);
     expect(Object.keys(CODE_EXTENSIONS_DISABLED_PLATFORMS).sort()).toEqual(['darwin', 'win32']);
+    expect(codeExtensionsDisabledMessage('linux')).toBeNull();
     expect(codeExtensionsDisabledMessage('win32')).toBe(general('win32'));
     expect(codeExtensionsDisabledMessage('darwin')).toBe(general('darwin'));
-    for (const p of ['linux', 'inconnue', 'test', 'freebsd']) expect(codeExtensionsDisabledMessage(p)).toBeNull();
+    for (const p of ['inconnue', 'test', 'freebsd', '', 'Linux', 'linux ', '__proto__', 'constructor', 'hasOwnProperty']) {
+      expect(codeExtensionsDisabledMessage(p), JSON.stringify(p)).toMatch(/ne sont pas prises en charge sur ce système/);
+    }
+    // NO_HOST_STATUS (« inconnue ») : refusé ; sans hôte, le texte du refus est celui de l'absence d'hôte (essai de reprise).
+    expect(codeExtensionsDisabledMessage(NO_HOST_STATUS.platform)).not.toBeNull();
+    // Dérogation de la recette X4 : seulement un hôte DÉCLARÉ, disponible, sous Windows.
+    const q = { available: true, platform: 'win32', mechanism: 'm', reason: 'r' };
+    expect(codePlatformRefusal(q, { qualificationHost: true })).toBeNull();
+    expect(codePlatformRefusal(q)).toBe(general('win32'));
+    expect(codePlatformRefusal({ ...q, available: false }, { qualificationHost: true })).toBe(general('win32'));
+    expect(codePlatformRefusal({ ...q, platform: 'darwin' }, { qualificationHost: true })).toBe(general('darwin'));
+    expect(codePlatformRefusal({ ...q, platform: 'freebsd' }, { qualificationHost: true })).not.toBeNull();
   });
 });
 

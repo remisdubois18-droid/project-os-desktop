@@ -102,7 +102,6 @@ import {
   checkArchive,
   checkCompatibility,
   checkNewManifestFields,
-  codeExtensionsDisabledMessage,
   normalizeAppVersion,
   parseManifest,
   serializeManifest,
@@ -110,7 +109,6 @@ import {
   type MethodFacts,
   type PlannedEntry,
   type TemplateFacts,
-  withCodePlatformRule,
 } from '../../../core/extensions';
 import { METHOD_PACK_FORMAT, METHOD_PACK_FORMAT_VERSION, METHOD_PACK_MAX_BYTES, buildPack, serializePack } from '../../../core/studio/pack';
 import type { BackendApp } from '../../app/backend-app';
@@ -124,7 +122,8 @@ import { workspacePaths } from '../../workspace/layout';
 import type { WorkspaceSession } from '../../workspace/session';
 import { RunBroker } from './broker';
 import { parseGrantHosts, serializeGrantHosts, widenedOrigins } from './grant-hosts';
-import { NO_HOST_STATUS, extensionHostFor } from './host-port';
+import { codeRuleFor } from './code-rule';
+import { extensionHostFor } from './host-port';
 import { readDecider, type ReadDecider } from './reads';
 import { callDesignation, type CallDesignation } from './call-targets';
 import { UNSIGNED, verifyExtensionSignature } from './signature';
@@ -553,7 +552,17 @@ export class ExtensionService {
               : `Installation refusée : cette extension exécute du code. ${codeRefusal}`,
         });
       }
-      const all = [...findings, ...plan.findings, ...signature.findings, ...permissionRequests.findings];
+      // Reprise SEC-2d (m-2) : extension à code désactivée sur un poste où la règle refuse le code — la réactivation y est
+      // refusée ; le constat ne renvoie donc pas vers elle, il donne le chemin possible (désinstaller, puis installer).
+      const ruleRefusal = row?.state === 'disabled' && this.installedHasCode(row) ? this.codePlatformRefusal() : null;
+      const planFindings = ruleRefusal
+        ? plan.findings.map((f) =>
+            f.code === 'disabled'
+              ? { ...f, message: `Cette extension est désactivée dans l’espace et ne peut pas être réactivée sur ce poste : pour en installer une autre version, désinstallez-la d’abord, puis installez ce fichier. ${ruleRefusal}` }
+              : f,
+          )
+        : plan.findings;
+      const all = [...findings, ...planFindings, ...signature.findings, ...permissionRequests.findings];
       const inspection: ExtensionInspection = {
         path: requireAbsolute(path, EXTENSION_PATH_EXAMPLE),
         checksum: archive.checksum,
@@ -1191,8 +1200,8 @@ export class ExtensionService {
     const r = this.requireRow(id);
     if (r.state !== 'disabled') throw new PosError('VALIDATION', r.state === 'active' ? 'Cette extension est déjà active.' : 'Cette extension est désinstallée : réinstallez-la depuis son fichier.');
     // REV-IA-5 (a) : une version à code (contenu compris, SEC-6) n'est pas remise en service sur ce poste.
-    const codeRefusal = this.currentManifest(r).execution ? this.codePlatformRefusal() : null;
-    if (codeRefusal) throw new PosError('UNSUPPORTED', `Réactivation refusée : ${codeRefusal}`);
+    const codeRefusal = this.codePlatformRefusal();
+    if (codeRefusal && this.currentManifest(r).execution) throw new PosError('UNSUPPORTED', `Réactivation refusée : ${codeRefusal}`);
     let count: number;
     try {
       count = await this.reinstateDisabled(id);
@@ -1486,15 +1495,22 @@ export class ExtensionService {
   /* ------------------------------------------------------------ Extensions à code : exécution isolée (lot X2) */
 
   isolation(): IsolationStatus {
-    return withCodePlatformRule(extensionHostFor(this.app)?.status() ?? NO_HOST_STATUS);
+    return codeRuleFor(this.app).status;
   }
 
   /**
-   * Refus de la règle de plateforme (REV-IA-5 a, `src/core/extensions/platform.ts`), lue depuis le statut de l'hôte ;
-   * `null` ailleurs. Distinct d'une isolation momentanément indisponible, qui ne bloque que l'exécution.
+   * Refus de la règle de plateforme (REV-IA-5 a, `src/core/extensions/platform.ts`, `code-rule.ts`), lue depuis l'hôte
+   * branché ; échec FERMÉ (sans hôte, statut illisible, plateforme inattendue : refus). `null` seulement là où le code
+   * est admis. Distinct d'une isolation momentanément indisponible, qui ne bloque que l'exécution.
    */
   private codePlatformRefusal(): string | null {
-    return codeExtensionsDisabledMessage((extensionHostFor(this.app)?.status() ?? NO_HOST_STATUS).platform);
+    return codeRuleFor(this.app).refusal;
+  }
+
+  /** La version en service exécute du code ; manifeste illisible : réputé à code (la règle échoue fermée). */
+  private installedHasCode(r: ExtensionRow): boolean {
+    const m = parseJson<ExtensionManifest | null>(this.versionRows(r.id).find((v) => v.version === r.current_version)?.manifest ?? 'null', null);
+    return m === null || m.execution !== undefined;
   }
 
   /**
@@ -1688,9 +1704,10 @@ export class ExtensionService {
     panel: { placement: ExtensionPanelPlacement; projectId: string | null; accountId: string } | null,
   ): Promise<{ run: ExtensionRunRecord; result: unknown; draft: PanelDescription | null }> {
     const r = this.requireRow(id);
-    if (r.state === 'disabled' && this.codePlatformRefusal() && this.currentManifest(r).execution) {
-      throw new PosError('UNSUPPORTED', `Exécution impossible : ${this.codePlatformRefusal()!}`);
-    }
+    // REV-IA-5 (a), reprise SEC-2d (C-3, m-3) : la règle de plateforme passe AVANT tout (état, politique) et avant toute
+    // inscription : aucune exécution « refusée » n'est créée pour une extension à code sur un poste qui la refuse.
+    const codeRefusal = r.state !== 'uninstalled' ? this.codePlatformRefusal() : null;
+    if (codeRefusal && this.installedHasCode(r)) throw new PosError('UNSUPPORTED', `Exécution impossible : ${codeRefusal}`);
     if (r.state !== 'active') throw new PosError('VALIDATION', r.state === 'disabled' ? 'Cette extension est désactivée : réactivez-la pour l’exécuter.' : 'Cette extension est désinstallée.');
     const manifest = this.currentManifest(r);
     if (!manifest.execution) throw new PosError('VALIDATION', 'Cette extension n’exécute pas de code : elle apporte seulement du contenu.');
@@ -1714,8 +1731,7 @@ export class ExtensionService {
       this.finishRun(runId, r, { outcome: 'failed', message: policyProblem, isolation: null }, { calls: 0, refused: 0 });
       throw new PosError('VALIDATION', policyProblem, { runId });
     }
-    const host = extensionHostFor(this.app);
-    const status = withCodePlatformRule(host?.status() ?? NO_HOST_STATUS);
+    const { host, status } = codeRuleFor(this.app);
     if (!host || !status.available) {
       // Échec explicite, tracé, sans aucun repli (RC-02 corrigée).
       const message = `Exécution impossible : ${status.reason}`;

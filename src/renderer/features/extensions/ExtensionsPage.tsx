@@ -5,7 +5,6 @@
  */
 import { useState } from 'react';
 import type { ExtensionDetail } from '../../../core/contracts/api/extensions';
-import { codeExtensionsDisabledMessage } from '../../../core/extensions/platform';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
@@ -15,17 +14,12 @@ import { CreateDialog } from './CreateDialog';
 import { InstallDialog } from './InstallDialog';
 import { PolicyPanel } from './PolicyPanel';
 import { KIND_LABELS, METHOD_STATUS_LABELS, STATE_LABELS, STATE_TONES, capabilitiesText, signatureText } from './labels';
+import { useCodePlatformGate } from './code-platform';
 import './extensions.css';
 
 const refreshOn = (n: { entityKind: string }[]) => n.some((x) => ['extension', 'method', 'document_template'].includes(x.entityKind));
 
-/** REV-IA-5 (a) : texte du refus si ce poste désactive les extensions à code (plateforme de l'hôte), sinon `null`. */
-function useCodePlatformRefusal(): string | null {
-  const isolation = useQuery(() => call('extensions.isolation'), []);
-  return isolation.data ? codeExtensionsDisabledMessage(isolation.data.platform) : null;
-}
-
-/** Marque propre au poste : l'état commun de l'extension (partagé par l'équipe) n'est pas changé. */
+/** Marque propre au poste : l'état enregistré de l'extension n'est pas changé (aucune écriture). */
 function CodeOffBadge({ refusal }: { refusal: string }) {
   return (
     <Badge tone="warning" title={refusal}>
@@ -87,13 +81,17 @@ function ReasonDialog({
   );
 }
 
-function Detail({ ext, onChanged }: { ext: ExtensionDetail; onChanged: () => void }) {
+/** Détail d’une extension (exporté pour les essais de rendu de la règle de plateforme, reprise SEC-2d). */
+export function Detail({ ext, onChanged }: { ext: ExtensionDetail; onChanged: () => void }) {
   const toast = useToast();
   const [dialog, setDialog] = useState<'disable' | 'uninstall' | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const latest = ext.versions.find((v) => v.version === ext.version);
-  const refusal = useCodePlatformRefusal();
-  const codeOff = ext.kind === 'code' && ext.state !== 'uninstalled' ? refusal : null;
+  const gate = useCodePlatformGate();
+  const isCode = ext.kind === 'code' && ext.state !== 'uninstalled';
+  const codeOff = isCode ? gate.refusal : null;
+  // Fermé par défaut (reprise SEC-2d, m-4) : pas de « Réactiver » d'une extension à code tant que le statut manque.
+  const reactivationBlocked = isCode && gate.blocked;
   return (
     <section className="card extension-detail" aria-label={`Extension ${ext.name}`}>
       <header className="section-header">
@@ -108,7 +106,7 @@ function Detail({ ext, onChanged }: { ext: ExtensionDetail; onChanged: () => voi
         </h2>
         <div className="extension-actions">
           {ext.state === 'active' && <Button onClick={() => setDialog('disable')}>Désactiver…</Button>}
-          {ext.state === 'disabled' && !codeOff && (
+          {ext.state === 'disabled' && !reactivationBlocked && (
             <Button
               onClick={async () => {
                 setError(null);
@@ -237,7 +235,7 @@ function Detail({ ext, onChanged }: { ext: ExtensionDetail; onChanged: () => voi
 
 export function ExtensionsPage() {
   const list = useQuery(() => call('extensions.list'), [], refreshOn);
-  const codeRefusal = useCodePlatformRefusal();
+  const codeRefusal = useCodePlatformGate().refusal;
   const [selected, setSelected] = useState<string | null>(null);
   const detail = useQuery(() => (selected ? call('extensions.get', { id: selected }) : Promise.resolve(null)), [selected], refreshOn);
   const [dialog, setDialog] = useState<'install' | 'create' | null>(null);

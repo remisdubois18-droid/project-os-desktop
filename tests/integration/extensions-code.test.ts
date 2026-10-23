@@ -11,7 +11,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { registerExtensionHost } from '../../src/backend/modules/extensions/host-port';
+import { registerExtensionHost, unregisterExtensionHost } from '../../src/backend/modules/extensions/host-port';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule } from '../../src/backend/modules/types';
 import type { AccessScope } from '../../src/core/contracts/api/access';
@@ -67,6 +67,9 @@ beforeEach(async () => {
   await app.call('items.create', { projectId: p2, typeKey: 'action', title: 'Action du projet voisin' });
   decisionP2 = (await app.call('items.create', { projectId: p2, typeKey: 'decision', title: 'Décision voisine' })).id;
   host = new FakeHost();
+  // Reprise SEC-2d (C-1) : sans hôte branché, la règle des extensions à code échoue fermée (installation et accord
+  // refusés) ; l'hôte double est donc branché d'emblée, et retiré par les essais « sans hôte ».
+  registerExtensionHost(app, host);
 });
 afterEach(() => env.cleanup());
 
@@ -216,14 +219,17 @@ describe('accord explicite des permissions', () => {
 });
 
 describe('exécution : échec explicite sans environnement isolé vérifié', () => {
-  it('sans hôte branché : UNSUPPORTED, rien n’est exécuté, exécution tracée', async () => {
+  it('sans hôte branché : UNSUPPORTED, rien n’est exécuté ni inscrit ; installation refusée (règle fermée, reprise SEC-2d C-1)', async () => {
     await installCode(buildCodeExtension(file('code.posext'), CODE), { grants: [grantP1Actions] });
+    unregisterExtensionHost(app);
     expect(await app.call('extensions.isolation')).toMatchObject({ available: false });
     await expect(app.call('extensions.run', { id: 'exemple.lecture' })).rejects.toMatchObject({ code: 'UNSUPPORTED', message: expect.stringContaining('aucun repli') });
-    const activity = await app.call('extensions.activity', { id: 'exemple.lecture' });
-    expect(activity.runs).toEqual([expect.objectContaining({ outcome: 'isolation_unavailable', calls: 0, endedAt: expect.any(String) })]);
-    const history = await app.call('history.list', { limit: 100 });
-    expect(history.find((h) => h.action === 'extensions.run_failed')).toBeTruthy();
+    // Refus de la règle avant toute inscription (reprise SEC-2d, C-3 et m-3) : aucune exécution « refusée » créée.
+    expect((await app.call('extensions.activity', { id: 'exemple.lecture' })).runs).toEqual([]);
+    expect(host.requests).toEqual([]);
+    const other = await app.call('extensions.inspect', { path: buildCodeExtension(file('autre.posext'), CODE, { id: 'exemple.autre' }) });
+    expect(other.installable).toBe(false);
+    expect(other.findings.find((f) => f.code === 'code_platform_disabled')?.message).toMatch(/aucun repli/);
   });
 
   it('hôte branché mais isolation non disponible (plateforme non activée, bac à sable désactivé) : UNSUPPORTED, code jamais transmis', async () => {
