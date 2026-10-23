@@ -35,11 +35,15 @@ test('export chiffré par défaut, export en clair après l’avertissement', as
   await page.getByLabel('Confirmation').last().fill(PW);
   await page.getByRole('button', { name: 'Exporter les données (chiffré)…' }).click();
   await expect(page.getByText('Données exportées (chiffrées)')).toBeVisible();
-  expect(readFileSync(chiffre, 'utf8')).not.toContain('project-os/export');
+  // Enveloppe POSENC : première ligne = en-tête JSON `project-os/encrypted`, genre `export` ; document illisible.
+  const onDisk = readFileSync(chiffre, 'utf8');
+  expect(JSON.parse(onDisk.slice(0, onDisk.indexOf('\n')))).toMatchObject({ format: 'project-os/encrypted', kind: 'export' });
+  expect(onDisk).not.toContain('project-os/export');
 
-  // En clair : avertissement obligatoire ; « Annuler » n'écrit rien.
-  const clair = join(sorties, 'export.json');
-  await stubSave(app, clair);
+  // En clair : avertissement obligatoire ; « Annuler » n'écrit rien (vérifié après l'export suivant, vers un autre nom).
+  const annule = join(sorties, 'annule.json');
+  await stubSave(app, annule);
+  await page.getByLabel('Mot de passe de l’export').fill('saisi-puis-abandonne');
   await page.getByRole('radio', { name: /En clair/ }).check();
   await expect(page.getByLabel('Mot de passe de l’export')).toHaveCount(0);
   await page.getByRole('button', { name: 'Exporter les données en clair…' }).click();
@@ -47,11 +51,16 @@ test('export chiffré par défaut, export en clair après l’avertissement', as
   await expect(warning).toContainText('lisible par quiconque l’obtient');
   await warning.getByRole('button', { name: 'Annuler' }).click();
   await expect(warning).toBeHidden();
-  expect(existsSync(clair)).toBe(false);
+  const clair = join(sorties, 'export.json');
+  await stubSave(app, clair);
 
   await page.getByRole('button', { name: 'Exporter les données en clair…' }).click();
   await page.getByRole('dialog', { name: 'Exporter en clair ?' }).getByRole('button', { name: 'Exporter en clair' }).click();
   await expect(page.getByText('Données exportées (en clair)')).toBeVisible();
   expect(JSON.parse(readFileSync(clair, 'utf8'))).toMatchObject({ format: 'project-os/export' });
+  expect(existsSync(annule)).toBe(false);
+  // Le mot de passe saisi n'est pas conservé : revenir à « Chiffré » montre des champs vides.
+  await page.getByRole('radio', { name: /Chiffré par un mot de passe/ }).check();
+  await expect(page.getByLabel('Mot de passe de l’export')).toHaveValue('');
   await app.close();
 });
