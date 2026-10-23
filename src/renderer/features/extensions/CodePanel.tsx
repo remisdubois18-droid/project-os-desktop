@@ -11,6 +11,7 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { APPLY_NETWORK_WARNING, SCHEDULE_MAX_MINUTES, SCHEDULE_MIN_MINUTES, grantHostsText, isUnscopedPermission } from '../../../core/extensions/permissions';
+import { codeExtensionsDisabledMessage } from '../../../core/extensions/platform';
 import { AppliedWritesNotice } from './AppliedWrites';
 import { RUN_OUTCOME_LABELS, RUN_OUTCOME_TONES } from './labels';
 
@@ -279,6 +280,8 @@ export function CodePanel({ ext }: { ext: ExtensionDetail }) {
   const activeGrants = ext.grants.filter((g) => g.revokedAt === null);
   // Accord d'un autre poste (ou de l'espace sur un poste inscrit) : inerte ici, la permission reste à accorder (EC-46).
   const ungranted = (manifest?.permissions ?? []).filter((p) => !activeGrants.some((g) => g.permission === p && g.onThisStation));
+  // REV-IA-5 (a) : plateforme où le code est désactivé — refus affiché, ni exécution ni accord proposés.
+  const platformRefusal = isolation.data ? codeExtensionsDisabledMessage(isolation.data.platform) : null;
 
   const run = async () => {
     setRunning(true);
@@ -301,7 +304,12 @@ export function CodePanel({ ext }: { ext: ExtensionDetail }) {
         Fichier <code>{manifest?.execution?.entry}</code>, exécuté seulement dans un environnement isolé par le système et vérifié avant chaque exécution ;
         lecture seule, par les seules permissions accordées ; chaque appel est tracé.
       </p>
-      {isolation.data && (
+      {platformRefusal && (
+        <div className="banner banner-warning" role="note" aria-label="Extension désactivée sur ce poste">
+          <strong>Désactivée sur ce poste :</strong> {platformRefusal}
+        </div>
+      )}
+      {isolation.data && !platformRefusal && (
         <div className={`banner ${isolation.data.available ? 'banner-info' : 'banner-warning'}`} aria-label="Environnement isolé">
           <strong>{isolation.data.available ? 'Environnement isolé disponible' : 'Aucun environnement isolé vérifié sur ce poste'} :</strong> {isolation.data.reason}
         </div>
@@ -385,6 +393,7 @@ export function CodePanel({ ext }: { ext: ExtensionDetail }) {
         </div>
       )}
       {ext.state !== 'uninstalled' &&
+        !platformRefusal &&
         ungranted.map((p) => (
           <Button key={p} size="sm" onClick={() => setGrantFor(p)}>
             Accorder « {p} »…
@@ -403,7 +412,7 @@ export function CodePanel({ ext }: { ext: ExtensionDetail }) {
             ))}
           </select>
         </FormField>
-        <Button variant="primary" disabled={running || ext.state !== 'active'} onClick={() => void run()}>
+        <Button variant="primary" disabled={running || ext.state !== 'active' || platformRefusal !== null} onClick={() => void run()}>
           Exécuter
         </Button>
         {running && (
@@ -500,7 +509,7 @@ export function CodePanel({ ext }: { ext: ExtensionDetail }) {
           </table>
         </div>
       )}
-      {grantFor && <GrantDialog ext={ext} permission={grantFor} onClose={() => setGrantFor(null)} />}
+      {grantFor && !platformRefusal && <GrantDialog ext={ext} permission={grantFor} onClose={() => setGrantFor(null)} />}
     </section>
   );
 }

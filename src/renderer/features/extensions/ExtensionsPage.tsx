@@ -5,6 +5,7 @@
  */
 import { useState } from 'react';
 import type { ExtensionDetail } from '../../../core/contracts/api/extensions';
+import { codeExtensionsDisabledMessage } from '../../../core/extensions/platform';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
@@ -17,6 +18,21 @@ import { KIND_LABELS, METHOD_STATUS_LABELS, STATE_LABELS, STATE_TONES, capabilit
 import './extensions.css';
 
 const refreshOn = (n: { entityKind: string }[]) => n.some((x) => ['extension', 'method', 'document_template'].includes(x.entityKind));
+
+/** REV-IA-5 (a) : texte du refus si ce poste désactive les extensions à code (plateforme de l'hôte), sinon `null`. */
+function useCodePlatformRefusal(): string | null {
+  const isolation = useQuery(() => call('extensions.isolation'), []);
+  return isolation.data ? codeExtensionsDisabledMessage(isolation.data.platform) : null;
+}
+
+/** Marque propre au poste : l'état commun de l'extension (partagé par l'équipe) n'est pas changé. */
+function CodeOffBadge({ refusal }: { refusal: string }) {
+  return (
+    <Badge tone="warning" title={refusal}>
+      Désactivée sur ce poste
+    </Badge>
+  );
+}
 
 function ReasonDialog({
   title,
@@ -76,15 +92,23 @@ function Detail({ ext, onChanged }: { ext: ExtensionDetail; onChanged: () => voi
   const [dialog, setDialog] = useState<'disable' | 'uninstall' | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const latest = ext.versions.find((v) => v.version === ext.version);
+  const refusal = useCodePlatformRefusal();
+  const codeOff = ext.kind === 'code' && ext.state !== 'uninstalled' ? refusal : null;
   return (
     <section className="card extension-detail" aria-label={`Extension ${ext.name}`}>
       <header className="section-header">
         <h2>
           {ext.name} <span className="muted">v{ext.version}</span> <Badge tone={STATE_TONES[ext.state]}>{STATE_LABELS[ext.state]}</Badge>
+          {codeOff && (
+            <>
+              {' '}
+              <CodeOffBadge refusal={codeOff} />
+            </>
+          )}
         </h2>
         <div className="extension-actions">
           {ext.state === 'active' && <Button onClick={() => setDialog('disable')}>Désactiver…</Button>}
-          {ext.state === 'disabled' && (
+          {ext.state === 'disabled' && !codeOff && (
             <Button
               onClick={async () => {
                 setError(null);
@@ -108,6 +132,11 @@ function Detail({ ext, onChanged }: { ext: ExtensionDetail; onChanged: () => voi
         </div>
       </header>
       <ErrorBanner error={error} />
+      {codeOff && (
+        <div className="banner banner-warning" role="note">
+          {codeOff} Cette extension reste visible ; elle peut être désactivée ou désinstallée, mais ni exécutée, ni réactivée, ni recevoir de permission sur ce poste.
+        </div>
+      )}
       {ext.description && <p>{ext.description}</p>}
       <ul className="small">
         <li>
@@ -208,6 +237,7 @@ function Detail({ ext, onChanged }: { ext: ExtensionDetail; onChanged: () => voi
 
 export function ExtensionsPage() {
   const list = useQuery(() => call('extensions.list'), [], refreshOn);
+  const codeRefusal = useCodePlatformRefusal();
   const [selected, setSelected] = useState<string | null>(null);
   const detail = useQuery(() => (selected ? call('extensions.get', { id: selected }) : Promise.resolve(null)), [selected], refreshOn);
   const [dialog, setDialog] = useState<'install' | 'create' | null>(null);
@@ -265,6 +295,11 @@ export function ExtensionsPage() {
                   <td>{e.version}</td>
                   <td>
                     <Badge tone={STATE_TONES[e.state]}>{STATE_LABELS[e.state]}</Badge>
+                    {codeRefusal && e.kind === 'code' && e.state !== 'uninstalled' && (
+                      <div>
+                        <CodeOffBadge refusal={codeRefusal} />
+                      </div>
+                    )}
                     {e.incomplete && <div className="small text-warning">installation incomplète</div>}
                   </td>
                   <td>{capabilitiesText(e.capabilities)}</td>

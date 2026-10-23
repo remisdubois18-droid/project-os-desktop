@@ -102,6 +102,7 @@ import {
   checkArchive,
   checkCompatibility,
   checkNewManifestFields,
+  codeExtensionsDisabledMessage,
   normalizeAppVersion,
   parseManifest,
   serializeManifest,
@@ -109,6 +110,7 @@ import {
   type MethodFacts,
   type PlannedEntry,
   type TemplateFacts,
+  withCodePlatformRule,
 } from '../../../core/extensions';
 import { METHOD_PACK_FORMAT, METHOD_PACK_FORMAT_VERSION, METHOD_PACK_MAX_BYTES, buildPack, serializePack } from '../../../core/studio/pack';
 import type { BackendApp } from '../../app/backend-app';
@@ -538,6 +540,19 @@ export class ExtensionService {
         });
         for (const r of permissionRequests.requests) if (r.permission === 'data.apply') r.granted = false;
       }
+      // REV-IA-5 (a), SEC-6 : sur une plateforme où le code est désactivé, tout paquet qui contient du code est refusé
+      // en entier (contenu compris : rien n'est installé à moitié) ; un paquet de contenu seul reste installable.
+      const codeRefusal = manifest.execution ? this.codePlatformRefusal() : null;
+      if (codeRefusal) {
+        findings.push({
+          severity: 'blocking',
+          code: 'code_platform_disabled',
+          message:
+            manifest.contributions.length > 0
+              ? `Installation refusée : ce paquet contient du code en plus de son contenu ; il est refusé en entier, rien n’est installé. ${codeRefusal}`
+              : `Installation refusée : cette extension exécute du code. ${codeRefusal}`,
+        });
+      }
       const all = [...findings, ...plan.findings, ...signature.findings, ...permissionRequests.findings];
       const inspection: ExtensionInspection = {
         path: requireAbsolute(path, EXTENSION_PATH_EXAMPLE),
@@ -703,6 +718,8 @@ export class ExtensionService {
         throw new PosError('CONFLICT', 'Le fichier de l’extension a changé depuis son inspection : inspectez-le de nouveau avant de l’installer.');
       }
       const manifest = inspection.manifest!;
+      const platformFinding = inspection.findings.find((f) => f.code === 'code_platform_disabled');
+      if (platformFinding) throw new PosError('UNSUPPORTED', platformFinding.message);
       if (!inspection.installable) {
         throw new PosError(
           'VALIDATION',
@@ -1173,6 +1190,9 @@ export class ExtensionService {
   async enable(id: string): Promise<ExtensionDetail> {
     const r = this.requireRow(id);
     if (r.state !== 'disabled') throw new PosError('VALIDATION', r.state === 'active' ? 'Cette extension est déjà active.' : 'Cette extension est désinstallée : réinstallez-la depuis son fichier.');
+    // REV-IA-5 (a) : une version à code (contenu compris, SEC-6) n'est pas remise en service sur ce poste.
+    const codeRefusal = this.currentManifest(r).execution ? this.codePlatformRefusal() : null;
+    if (codeRefusal) throw new PosError('UNSUPPORTED', `Réactivation refusée : ${codeRefusal}`);
     let count: number;
     try {
       count = await this.reinstateDisabled(id);
@@ -1317,6 +1337,9 @@ export class ExtensionService {
 
   /** Contrôle d'un accord demandé ; aucune écriture. */
   private async checkGrant(manifest: ExtensionManifest, g: GrantInput): Promise<CheckedGrant> {
+    // REV-IA-5 (a) : premier contrôle (accord, installation avec accords, poste qui a reçu l'extension).
+    const codeRefusal = manifest.execution ? this.codePlatformRefusal() : null;
+    if (codeRefusal) throw new PosError('UNSUPPORTED', `Permission refusée : ${codeRefusal}`);
     const problem = stationProblem(await this.refreshStation());
     if (problem) throw new PosError('UNSUPPORTED', problem);
     if (!manifest.execution) throw new PosError('VALIDATION', 'Cette extension n’exécute pas de code : aucune permission ne peut lui être accordée.');
@@ -1463,7 +1486,15 @@ export class ExtensionService {
   /* ------------------------------------------------------------ Extensions à code : exécution isolée (lot X2) */
 
   isolation(): IsolationStatus {
-    return extensionHostFor(this.app)?.status() ?? NO_HOST_STATUS;
+    return withCodePlatformRule(extensionHostFor(this.app)?.status() ?? NO_HOST_STATUS);
+  }
+
+  /**
+   * Refus de la règle de plateforme (REV-IA-5 a, `src/core/extensions/platform.ts`), lue depuis le statut de l'hôte ;
+   * `null` ailleurs. Distinct d'une isolation momentanément indisponible, qui ne bloque que l'exécution.
+   */
+  private codePlatformRefusal(): string | null {
+    return codeExtensionsDisabledMessage((extensionHostFor(this.app)?.status() ?? NO_HOST_STATUS).platform);
   }
 
   /**
@@ -1567,6 +1598,23 @@ export class ExtensionService {
           );
         };
         if (!r || r.state !== 'active') continue; // désactivée ou désinstallée : rien (l'accord est retiré à la désinstallation)
+        // REV-IA-5 (a) : plateforme où le code est désactivé — report sans créer d'exécution ; une seule trace par accord.
+        const codeRefusal = this.codePlatformRefusal();
+        if (codeRefusal) {
+          out.skipped.push({ extensionId: g.extension_id, reason: codeRefusal });
+          if (!this.s.isClosed && !this.platformSkipTraced(g.id)) {
+            this.s.tx(() =>
+              this.s.record({
+                projectId: null,
+                entityKind: EXTENSION_ENTITY,
+                entityId: g.extension_id,
+                action: 'extensions.schedule_skipped',
+                data: { summary: `Exécutions planifiées de l’extension ${g.extension_id} non lancées sur ce poste : ${codeRefusal}`, grantId: g.id, reason: codeRefusal, platformDisabled: true },
+              }),
+            );
+          }
+          continue;
+        }
         if (!withinCeiling(this.s, ceiling, 'schedule', { kind: 'workspace' })) {
           skip('planification hors du plafond des accords de l’espace');
           continue;
@@ -1597,6 +1645,16 @@ export class ExtensionService {
     } finally {
       this.ticking = false;
     }
+  }
+
+  /** Report d'un accord de planification pour la règle de plateforme déjà tracé (une trace au plus par accord). */
+  private platformSkipTraced(grantId: string): boolean {
+    return (
+      this.s.db.get<{ one: number }>(
+        "SELECT 1 AS one FROM events WHERE action = 'extensions.schedule_skipped' AND entity_kind = ? AND json_extract(data, '$.grantId') = ? AND json_extract(data, '$.platformDisabled') = 1 LIMIT 1",
+        EXTENSION_ENTITY, grantId,
+      ) !== undefined
+    );
   }
 
   /** Arrête les exécutions en cours de l'extension (processus détruit, jetons invalidés) ; retourne leur nombre. */
@@ -1630,6 +1688,9 @@ export class ExtensionService {
     panel: { placement: ExtensionPanelPlacement; projectId: string | null; accountId: string } | null,
   ): Promise<{ run: ExtensionRunRecord; result: unknown; draft: PanelDescription | null }> {
     const r = this.requireRow(id);
+    if (r.state === 'disabled' && this.codePlatformRefusal() && this.currentManifest(r).execution) {
+      throw new PosError('UNSUPPORTED', `Exécution impossible : ${this.codePlatformRefusal()!}`);
+    }
     if (r.state !== 'active') throw new PosError('VALIDATION', r.state === 'disabled' ? 'Cette extension est désactivée : réactivez-la pour l’exécuter.' : 'Cette extension est désinstallée.');
     const manifest = this.currentManifest(r);
     if (!manifest.execution) throw new PosError('VALIDATION', 'Cette extension n’exécute pas de code : elle apporte seulement du contenu.');
@@ -1654,7 +1715,7 @@ export class ExtensionService {
       throw new PosError('VALIDATION', policyProblem, { runId });
     }
     const host = extensionHostFor(this.app);
-    const status = host?.status() ?? NO_HOST_STATUS;
+    const status = withCodePlatformRule(host?.status() ?? NO_HOST_STATUS);
     if (!host || !status.available) {
       // Échec explicite, tracé, sans aucun repli (RC-02 corrigée).
       const message = `Exécution impossible : ${status.reason}`;
@@ -1835,6 +1896,9 @@ export class ExtensionService {
       entry = null;
     }
     const sig = storedSignature(this.versionRows(r.id).find((v) => v.version === r.current_version)?.signature ?? null);
+    // REV-IA-5 (a) : le refus de la plateforme est dit d'emblée au panneau, sans attendre une exécution refusée.
+    const platformRefusal = this.codePlatformRefusal();
+    const platformIssue = platformRefusal ? { outcome: 'isolation_unavailable' as const, message: `Exécution impossible : ${platformRefusal}` } : null;
     const network = this.grantRows(r.id).filter((g) => this.grantHere(g) && g.permission === 'network.hosts').flatMap((g) => (parseGrantHosts(g.hosts) ?? []).map((h) => h.origin));
     return {
       extensionId: r.id,
@@ -1847,7 +1911,7 @@ export class ExtensionService {
       instanceId: entry?.instanceId ?? null,
       description: entry?.description ?? null,
       publishedAt: entry?.publishedAt ?? null,
-      lastIssue: entry ? null : (this.panelIssues.get(key) ?? null),
+      lastIssue: entry ? null : (platformIssue ?? this.panelIssues.get(key) ?? null),
       networkOrigins: [...new Set(network)].sort(),
     };
   }
