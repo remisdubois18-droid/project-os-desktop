@@ -5,6 +5,8 @@ C'est l'état de reprise si la session s'arrête.
 
 
 
+- **UC** : UC-08, UC-12, UC-19, UC-21, UC-36, UC-37, UC-38
+
 ## Reprise du 2026-10-23 (après la revue complète du propriétaire)
 
 - **SEC-1 intégrée** par la coordination (`e4b4f8d8`, suite complète verte). Fusion de la coordination `eb3b7ab0` (tête lue
@@ -64,6 +66,40 @@ C'est l'état de reprise si la session s'arrête.
   `access/service.ts` (`filterHistoryEvents`), file UC08.
 - **D-SEC-6 (`src/main/extension-host/probe.ts`)** : lire la même règle de plateforme que `src/core/extensions` (SEC-2d).
 
+
+Réponse de la coordination (2026-10-23, `docs/coordination/reponses/REP-20261023-STU-SAV-PIL-SEC.md` §4) : D-SEC-1 transmis à
+SD ; D-SEC-2, D-SEC-3, D-SEC-6 acceptés ; D-SEC-4 accepté en partie (copie du décideur tolérée dans `audit.ts`, emplacement
+commun reporté) ; D-SEC-5 attribué à UC08.
+
+**Moment A des tranches SEC-2** (2026-10-23) : `check-overlaps --chantier SEC --base HEAD` : 0 bloquant (« vérification
+incomplète » due aux seules branches `codex/*` absentes, comme pour les autres sessions) ; revue indépendante (Opus 5.5 xhigh,
+clone complet, branches de tranche) : SEC-2a et SEC-2e « aucun chevauchement trouvé » ; **SEC-2c et SEC-2d « chevauchement à
+résoudre »** :
+- SEC-2c avait créé `backup/reads.ts` (zone SAV) : **corrigé** (`3dabf50f`, décideur recopié dans `audit.ts`, dette D-SEC-4) ;
+  reste `backup/index.ts` (aide `audit` et gestionnaires `backup.audit*`, poussé avant son rang) → D-SEC-10 ;
+- SEC-2d touche des écrans et une fixture de N sans passage → D-SEC-8, et trois fichiers de la recette Windows modifiés aussi
+  par la branche non intégrée `codex/resolution-windows-x4` (N/WIN-X4, 13 commits) → D-SEC-9 ; `probe.ts` (D-SEC-6) n'est pas
+  encore aligné : deux listes de plateformes coexistent.
+
+Demandes nouvelles :
+- **D-SEC-8** : passage C-3 de `SEC-2d` sur `src/renderer/features/extensions/{CodePanel.tsx,ExtensionPanels.tsx,ExtensionsPage.tsx,code-platform.ts}`
+  et `tests/fixtures/extensions/fake-host.ts` (N, non relancé) ; régularisation de `AppliedWrites.tsx` (SEC-1, déjà intégré).
+- **D-SEC-9** : arbitrage avec `codex/resolution-windows-x4` (N/WIN-X4) sur `tests/fixtures/extensions/windows-qualification/{cases,qualification-host}.ts`
+  et `tests/integration/windows-extension-qualification.test.ts` ; relecture de la dérogation `declareQualificationHost` (seul
+  l'hôte de recette X4 l'appelle ; absente du produit construit, vérifié par la seconde relecture) par le responsable de la
+  recette ; mise à jour de CORR-WIN-X4 (parcours `product_closed`).
+- **D-SEC-10** : ordre sur `backup/index.ts` : `SEC-2c` avant `SAV-1` (SEC-2c prête et poussée, SAV sans code sur ce fichier) ;
+  sinon SEC-2c attend `SAV-1` et sera refaite sur sa tête.
+- **D-SEC-11 (UC08, `access/service.ts`)** : une décision de lecture « à blanc » refusée (`checkServiceWrite`, branche lecture)
+  fabrique le texte du refus, coûteux (~70 µs) ; le portefeuille d'un compte partiel en fait des milliers : `portfolio.overview`
+  ~4,8 s (30 permissions de type, 12 000 objets) au lieu de 257 ms. Refus à blanc sans message (une ligne, essayée par la
+  relecture : ×1,5 à ×2,9 du mode individuel). **Recommandation de SEC : intégrer SEC-2a après D-SEC-11**, ou accepter le coût
+  par écrit. Une lecture par lots (port commun, D-SEC-4) le réduirait encore.
+- **Information UC08** : SEC-2c ne touche pas `access/service.ts` (la fiche UC08 v18 lui donne un rang inutile) ; règles du
+  Journal (SEC-2c) et de `history.list` (D-SEC-5) à rendre communes ; essais `sec2*` à rejouer à `uc08-LIRE` et `uc08-G1b`.
+- **Information SAV** : D-8 couvert en partie par SEC-2c (`backup.created`, `data.exported` sans projet : administrateur seul,
+  SEC-5) ; rangement sous « Sauvegardes et exports » : SEC-3r (grille). [O-1] (export CSV du Journal en clair) : non traité.
+
 ## Reprise après la pause du 2026-10-20
 
 Pause générale demandée par le propriétaire (coordination, vers 16:30Z). État au moment de la pause :
@@ -104,6 +140,32 @@ Ce sont des **constats à confirmer** (hypothèses), pas des défauts prouvés :
 - Exclus : `src/backend/modules/access/service.ts` (`sd-T3a`, puis `uc08-FRR`), `src/backend/modules/documents/**` (`sd-T2c`),
   `src/backend/modules/core/**` (`uc08-E2`), `recordings/**` et `meetings/**` (UC08), `sync/**` (SD). Un correctif qui en aurait
   besoin est décrit ici pour la coordination, sans toucher ces fichiers.
+
+## Fichiers attribués
+
+Proposés par la session le 2026-10-23, à inscrire par la coordination (P-10) : zone C-3 du 2026-10-20 et passages accordés le
+2026-10-23 (`docs/coordination/reponses/REP-20261023-STU-SAV-PIL-SEC.md` §4), une tranche à la fois. Toute puce dont le chemin
+est aussi cité par une autre fiche (N, K, R, DATA, ODB, WIN-X4, SAV, coordination) porte « seulement » : attribution
+conditionnelle, jamais un transfert. Les puces marquées « demande » attendent la réponse de la coordination (D-SEC-8 à D-SEC-11) ;
+rien n'y est intégré avant.
+
+- `docs/chantiers/SEC-fuites-modules.md`, `docs/chantiers/SEC/**`
+- `tests/integration/sec-{portfolio-cibles,portfolio-activite,portfolio-lectures,lectures-copie-illisible,extensions-accords,extensions-panneaux,extensions-activite,extensions-reprise,imports-oracle,imports-documents}.test.ts`
+- `tests/integration/sec2a-*.test.ts`, `tests/integration/sec2b-*.test.ts`, `tests/integration/sec2c-*.test.ts`, `tests/integration/sec2d-*.test.ts`, `tests/integration/sec2e-*.test.ts`, `tests/e2e/sec2c-*.spec.ts`
+- `src/backend/modules/portfolio/**` (seulement les tranches de SEC, zone C-3 ; aussi cité par la fiche R, non relancée)
+- `src/backend/modules/extensions/**` (seulement les tranches de SEC, zone C-3 ; aussi cité par les fiches N et K, non relancées)
+- `src/core/extensions/**` (seulement les tranches de SEC, zone C-3 ; aussi cité par la fiche N, non relancée)
+- `src/backend/modules/imports/**` (seulement les tranches de SEC, zone C-3 ; aussi cité par les fiches DATA et ODB)
+- `src/backend/modules/backup/audit.ts` (seulement `SEC-2c`, passage C-3, D-SEC-4)
+- `src/backend/modules/backup/index.ts` (seulement l'aide `audit` et les gestionnaires `backup.audit*`, `SEC-2c`, à son rang dans la table d'ordre de passage ; demande D-SEC-10 sur l'ordre avec `SAV-1`)
+- `src/core/access/catalog.ts` (seulement `sec-SEC-2a-cat`, à son tour dans la file, après l'intégration de `SEC-2a`, D-SEC-3)
+- `src/main/extension-host/probe.ts` (seulement `SEC-2d`, passage C-3, D-SEC-6)
+- `src/renderer/features/imports/{DocumentsImport,ImportsTab}.tsx` (seulement `SEC-2b`, passage C-3, D-SEC-2)
+- `src/renderer/features/extensions/AppliedWrites.tsx` (seulement la mention neutre du bandeau de `SEC-1`, zone N ; demande D-SEC-8)
+- `src/renderer/features/extensions/{CodePanel.tsx,ExtensionPanels.tsx,ExtensionsPage.tsx,code-platform.ts}` (seulement `SEC-2d`, zone N ; demande D-SEC-8)
+- `tests/fixtures/extensions/fake-host.ts` (seulement `SEC-2d`, zone N ; demande D-SEC-8)
+- `tests/fixtures/extensions/windows-qualification/{cases,qualification-host}.ts`, `tests/integration/windows-extension-qualification.test.ts` (seulement `SEC-2d`, zone WIN-X4 de N, branche `codex/resolution-windows-x4` non intégrée ; demande D-SEC-9)
+- témoins : `tests/integration/{acces-fuites-imports-apercu,acces-fuites-balayage-complet,acces-fuites-balayage,acces-fuites-charge-colonnes,capture-precablage,portfolio-bench,extensions-code}.test.ts` (seulement les cas de portefeuille, extensions et imports qu'une tranche de SEC fait changer, chaque assertion changée commentée et annoncée au journal de la fiche)
 
 ## Fichiers touchés par la session (information ; pas une attribution contrôlée)
 
