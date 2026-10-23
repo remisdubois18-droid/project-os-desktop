@@ -4,7 +4,8 @@
  * docs/chantiers/A-resilience.md. Lecture par les services du noyau ; aucune écriture dans l'espace.
  *
  * CH-100 (levée de la limite CH-85) : le document est sérialisé **au fil de l'eau** dans l'enveloppe
- * POSENC — chaque section est écrite élément par élément, jamais le document entier en un seul tampon
+ * POSENC — ou, export en clair choisi après avertissement (REV-DE-2, SAV-1), directement dans le fichier —
+ * chaque section est écrite élément par élément, jamais le document entier en un seul tampon
  * mémoire. La sortie produite est octet-pour-octet la forme `JSON.stringify(doc, null, 2)` de l'écriture
  * en mémoire historique (mêmes clés, même ordre, même indentation 2) : les lecteurs existants
  * (`decryptPayload`, tests, consommateurs tiers) restent compatibles.

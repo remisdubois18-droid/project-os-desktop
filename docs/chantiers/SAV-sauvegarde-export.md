@@ -435,6 +435,58 @@ Total ≈ **10,5 jours** de session, hors attente des demandes.
   `tests/e2e/resilience.spec.ts` (U) est rejoué sans modification ; l'extension `.posexport` reste dans `features/backup/` et
   dans l'appel de `prepareExportTarget` (option `extension`), pas dans `src/core/backup/format.ts`.
 
+### SAV-1 — construction et relecture (2026-10-23)
+
+- Construite (`5437881c`), relue (agent distinct, Opus 5.5 xhigh, lecture seule, sondes et mutations) : **« approuvée sous
+  réserve »**, aucun bloquant ; corrections intégrées dans le commit suivant :
+  - journal `data.exported` d'un export **en clair** sans chemin (nom seul) : le Journal est lisible par tout compte qui lit
+    l'espace (le chemin des exports chiffrés et des sauvegardes reste, comme avant : D-8 étendue à `data.exported`) ;
+  - un export en clair nommé `.posexport` ou `.posbackup` est refusé (il paraîtrait chiffré) ; l'export chiffré garde le libre
+    choix du nom (appelants existants en `.json`) ;
+  - essais : Observateur refusé (`FORBIDDEN`, rien écrit) ; égalité clair / chiffré déchiffré sur un document de plus de 3 blocs
+    d'écriture ; contrat seul (`tests/unit/backup-export-contrat.test.ts`, 12 cas) ; e2e : en-tête POSENC vérifié, « Annuler »
+    contrôlé après l'export suivant, mot de passe saisi effacé en passant au clair ;
+  - écran : mot de passe effacé au passage au clair ; bouton de confirmation désactivé pendant une opération ; motif
+    « .project-os-tmp » nommé dans l'avertissement ; commentaires d'`export.ts`, `crypto.ts` et du contrat corrigés.
+- Essais vus rouges : 4 des 5 essais d'intégration et l'e2e sur le code d'origine ; le refus « ni l'un ni l'autre » sur une
+  mutation qui retire les deux barrières ; journal sans chemin et extensions réservées sur une mutation chacun.
+- **Limites écrites** : un remplacement confirmé garde les droits du fichier remplacé (0600 seulement à la création, Linux) ;
+  sous Windows, droits hérités du dossier ; temporaire en clair possible après un arrêt brutal **ou** si sa suppression
+  échoue après la publication par lien (`publishWithoutReplace`), à ajouter à D-9 ; le dialogue n'annonce pas son texte aux
+  lecteurs d'écran (`Modal` sans `aria-describedby`, `components/ui.tsx` de U : D-17) ; l'extension n'est que proposée par la
+  fenêtre (Linux GTK n'en ajoute pas).
+- Échecs de la suite complète **sans lien** avec SAV-1 : 7 essais du lecteur OneNote facultatif (`documents-one`,
+  `formats-pieces` ×2, `formats-matrix`), identiques sur l'assemblage `70102898` seul (arbre temporaire) : composant non préparé
+  dans ce conteneur.
+
+**Demandes nées de SAV-1** :
+
+| Id | Fichier (responsable) | Demande |
+|---|---|---|
+| D-8 (étendue) | SEC (Journal) | Le chemin de `data.exported` (export chiffré) et de `backup.created` est lisible par tout compte qui lit le Journal. |
+| D-9 (étendue) | `util/files.ts`, `util/export-target.ts` (COORD / R) | Temporaire resté si sa suppression échoue après `publishWithoutReplace` (second nom du même contenu en clair). |
+| D-15 | `tests/qualite/params.ts` (Q) | Le générateur de paramètres saute les champs facultatifs ; un objet raffiné (`backup.exportData`) n'est plus sondé par `droits-balayage.spec.ts` (« non sondé », sans échec). Essayer les littéraux facultatifs quand l'objet est refusé. Le refus est couvert par l'essai SAV-1 en attendant. |
+| D-16 | `docs/formats/POSENC.md` (COORD) | L. 4-5 : l'export JSON n'est en POSENC que s'il est chiffré (REV-DE-2). |
+| D-17 | `src/renderer/components/ui.tsx` (U) | `Modal` : `aria-describedby` vers le corps du dialogue. |
+| D-18 | journal des contrats (COORD) | Inscrire la modification de `backup.exportData` (`password` facultatif, `plain`, `.refine`). |
+
+**Texte pour le guide (D-6), section « Exporter » de `docs/guide/02-espace-sauvegarde.md`** (remplace le premier paragraphe) :
+
+> Menu **Sauvegarde et restauration**, carte **Exporter les données** : fichier JSON reprenant tout l'espace (méthodes,
+> projets, objets, liens, propositions, historique et tables des modules) **ainsi que les journaux du poste** (opérations de
+> synchronisation, tests et exécutions des assistants, envois des connecteurs, appels d'extensions — aucun secret de coffre
+> n'y figure jamais). À ne pas confondre avec la sauvegarde `.posbackup`, toujours complète et toujours chiffrée, qui sert à
+> restaurer l'espace. Deux formes au choix :
+>
+> - **Chiffré par un mot de passe (recommandé, par défaut)** : choisissez un mot de passe de l'export (8 caractères minimum,
+>   confirmé), puis **Exporter les données (chiffré)…** ; fichier `.posexport` (enveloppe POSENC), illisible sans son mot de
+>   passe, aucune récupération possible.
+> - **En clair, lisible par un autre logiciel** : **Exporter les données en clair…**, puis confirmez l'avertissement. Le
+>   fichier `.json` est lisible par quiconque l'obtient ; il contient les données de tous les comptes (cochez
+>   l'anonymisation pour remplacer leurs noms) et des données propres à ce PC. Si l'application s'arrête pendant l'écriture,
+>   supprimez le fichier temporaire « … .project-os-tmp » resté dans le dossier choisi. Le Journal note l'export sans dire
+>   où il a été rangé.
+
 ## Journal
 
 - 2026-10-23 : lectures obligatoires et revue ; état réel relevé ; 295 essais rejoués, verts ; fiche v1 poussée (`ffbea6ed`).
@@ -443,3 +495,5 @@ Total ≈ **10,5 jours** de session, hors attente des demandes.
   fiche v2.1 (corrections intégrées). Remise à la coordination pour l'inscription de la zone et les demandes D-0 à D-10.
 - 2026-10-23 : zone inscrite (`70102898`) ; moment A de SAV-1 : vérification incomplète (D-11 à D-14), construction de SAV-1
   sur la branche, intégration d'`index.ts` en attente.
+- 2026-10-23 : SAV-1 construite (`5437881c`), relue (approuvée sous réserve), corrections intégrées ; suite complète et e2e
+  du domaine rejoués (§ SAV-1).
