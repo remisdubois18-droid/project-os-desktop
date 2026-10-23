@@ -23,6 +23,7 @@ import { toEvent } from '../core/history';
 import { parseJson } from '../../util/json';
 import { buildEdges, computeProjectRow, computeSharedWorkload, computeTotals, DEPENDENCY_KIND, DEPENDENCY_RULES, portfolioRules, REPLACEMENT_END_LABEL, type PortfolioPhasesView } from '../../../core/portfolio';
 import type { WorkspaceSession } from '../../workspace/session';
+import { PORTFOLIO_READ, readDecider, type ReadDecider } from './reads';
 
 interface CapacityRow {
   resource: string;
@@ -174,7 +175,7 @@ class ReadCache {
   private readonly defs = new Map<string, MethodDefinition>();
   private readonly itemsByProject = new Map<string, Item[]>();
   private readonly itemById = new Map<string, Item | null>();
-  private readonly endByItemId = new Map<string, LinkEnd | null>();
+  private readonly endByLink = new Map<string, LinkEnd | null>();
   /** Type et états par clé, par définition (EC-19 : accès direct en place des `find` répétés). */
   private readonly typeLookups = new Map<MethodDefinition, Map<string, { type: ObjectTypeDef; states: Map<string, WorkflowStateDef> }>>();
   readonly projects: ProjectSummary[];
@@ -286,22 +287,26 @@ class ReadCache {
   }
 
   /**
-   * Extrémité de remplacement désignant cet objet cible (lot L5-4, §1 du REP) : une ligne `link_ends` existe et
-   * `items` ne détient pas l'objet — même condition structurelle que `isReplacementEnd` (MC108 ; le vrai objet
-   * primerait, D4). La charge D8 (référence, titre, état, catégorie, « supprimé ») est la seule donnée rendue.
+   * Extrémité de remplacement de **ce lien** désignant cet objet (lot L5-4, §1 du REP) : la ligne `link_ends` du lien
+   * existe et `items` ne détient pas l'objet — même condition structurelle que `isReplacementEnd` (MC108 ; le vrai objet
+   * primerait, D4), même lecture que la charge `toEnd` jointe par l'historique (`link_id` et objet). Jamais la ligne d'un
+   * autre lien vers le même objet ; lien retiré (extrémité partie en CASCADE) : rien. La charge D8 (référence, titre,
+   * état, catégorie, « supprimé ») est la seule donnée rendue.
    */
-  replacementEnd(itemId: string): LinkEnd | null {
-    if (!this.endByItemId.has(itemId)) {
+  linkEnd(linkId: string, itemId: string): LinkEnd | null {
+    const key = `${linkId}|${itemId}`;
+    if (!this.endByLink.has(key)) {
       const r = this.s.db.get<LinkEndRow>(
         `SELECT e.item_id, e.project_id, e.ref, e.title, e.state_label, e.category, e.deleted, e.computed_at
          FROM link_ends e
-         WHERE e.item_id = ? AND NOT EXISTS (SELECT 1 FROM items i WHERE i.id = e.item_id)
+         WHERE e.link_id = ? AND e.item_id = ? AND NOT EXISTS (SELECT 1 FROM items i WHERE i.id = e.item_id)
          LIMIT 1`,
+        linkId,
         itemId,
       );
-      this.endByItemId.set(itemId, r ? toLinkEnd(r) : null);
+      this.endByLink.set(key, r ? toLinkEnd(r) : null);
     }
-    return this.endByItemId.get(itemId)!;
+    return this.endByLink.get(key)!;
   }
 }
 
@@ -329,7 +334,7 @@ export class PortfolioService {
   /**
    * Liens de dépendance possédés par les projets donnés (chaque lien appartient au projet de son objet aval) :
    * même lecture que `links.list` projet par projet, regroupée en une requête par lot et ordre conservé (EC-19).
-   * Les extrémités de remplacement (`link_ends`, objet cible absent — même condition que `replacementEnds`) sont
+   * Les extrémités de remplacement (`link_ends`, objet cible absent — même condition que `ReadCache.linkEnd`) sont
    * jointes dans la même passe.
    */
   private ownedLinks(projectIds: readonly string[]): Link[] {
@@ -407,25 +412,40 @@ export class PortfolioService {
     return out;
   }
 
-  private describeEvent(ev: HistoryEvent, cache: ReadCache): string {
+  /**
+   * Résumé de la dernière activité d'un projet. Chantier SEC (correctif E) : un objet n'est cité (référence, titre) que si
+   * le compte de l'appel le lit (`reads`, décision `items.get` à blanc) — un lien vers l'objet d'un autre projet illisible,
+   * ou l'événement d'un objet caché lu par un lecteur de l'historique du projet, le nommaient. Objet illisible : même repli
+   * qu'un objet introuvable. La charge D8 d'une extrémité de remplacement suit la même règle (ci-dessous). Le
+   * texte stocké de l'événement (`data.summary`) suit la règle de l'historique (inchangé).
+   */
+  private describeEvent(ev: HistoryEvent, cache: ReadCache, reads: ReadDecider): string {
     const summary = (ev.data as { summary?: unknown } | null)?.summary;
     if (typeof summary === 'string' && summary.trim()) return summary;
     const action = ACTION_LABELS[ev.action] ?? ev.action;
     if (ev.entityKind === 'item') {
       const found = cache.item(ev.entityId);
-      if (found) return `${action} : ${found.item.ref} « ${found.item.title} »`;
+      if (found && reads.row(found.item)) return `${action} : ${found.item.ref} « ${found.item.title} »`;
     }
     if (ev.entityKind === 'project') return `${action} du projet`;
     if (ev.entityKind === 'link') {
       // Extrémités résolues à la lecture (lot L5-4) : objet réel d'abord (D4), sinon la charge D8 servie par le
       // lien — référence et titre seuls, marqués ; jamais de nom ni de statut de projet cible (rien au-delà de la charge).
+      // Extrémité que le compte ne lit pas : non citée, repli « <action> d'un lien » (comme une extrémité introuvable).
+      // Charge D8 (objet absent du poste, extrémité de remplacement) : règle stricte de la conception du chantier SEC —
+      // citée seulement à qui lit l'objet lui-même (`reads.item` : lecteur de tout l'espace, ou détenteur de la copie de
+      // cet objet), qui lit déjà l'objet. À tout autre compte, lecteur du projet du lien ou de son historique
+      // compris, elle n'est jamais citée : repli neutre. L'extension au résumé de la règle des dépendances vers un projet
+      // non lu (Q-13, registre R-48) n'est pas une décision du propriétaire ; `portfolio.dependencies`, qui sert la charge
+      // au lecteur du projet dépendant, n'est pas concerné. Charge lue sur le lien de l'événement seul
+      // (`ReadCache.linkEnd`) : jamais celle d'un autre lien vers le même objet ; lien retiré : repli neutre.
       const d = (ev.data ?? {}) as { fromId?: unknown; toId?: unknown; kind?: unknown };
       const text = (id: unknown): { label: string; charge: boolean } | null => {
         if (typeof id !== 'string') return null;
         const found = cache.item(id);
-        if (found) return { label: `${found.item.ref} « ${found.item.title} »`, charge: false };
-        const end = cache.replacementEnd(id);
-        return end ? { label: `${end.ref} « ${end.title} »`, charge: true } : null;
+        if (found) return reads.row(found.item) ? { label: `${found.item.ref} « ${found.item.title} »`, charge: false } : null;
+        const end = cache.linkEnd(ev.entityId, id);
+        return end && reads.item(id) ? { label: `${end.ref} « ${end.title} »`, charge: true } : null;
       };
       const from = text(d.fromId);
       const to = text(d.toId);
@@ -442,13 +462,16 @@ export class PortfolioService {
    * Synthèse du portefeuille. Optimisation EC-19 (lot R4) : tant que la base n'a pas changé (même marque, même date du
    * jour, même filtre), la synthèse précédente est rendue (copie) sans être recalculée ; toute écriture, locale ou d'une
    * autre connexion, la fait recalculer. Le résultat est identique au calcul complet (banc `portfolio-bench.test.ts`).
+   * Chantier SEC (correctif E) : la synthèse dépend du compte de l'appel (résumés de la dernière activité) ; le compte fait
+   * partie de la clé — sans lui, la synthèse d'un compte serait servie à un autre sur le même poste.
    */
   overview(today: string, includeClosed: boolean): PortfolioOverview {
-    const key = `${this.dbStamp()}|${today}|${includeClosed}`;
+    const keyOf = () => `${this.dbStamp()}|${today}|${includeClosed}|${this.s.actor.id}`;
+    const key = keyOf();
     if (this.overviewCache?.key === key) return structuredClone(this.overviewCache.value);
     const value = this.computeOverview(today, includeClosed);
     // Marque relue après le calcul : une écriture pendant le calcul (impossible dans le même fil, mais sans coût) invalide.
-    if (`${this.dbStamp()}|${today}|${includeClosed}` === key) this.overviewCache = { key, value: structuredClone(value) };
+    if (keyOf() === key) this.overviewCache = { key, value: structuredClone(value) };
     return value;
   }
 
@@ -466,6 +489,7 @@ export class PortfolioService {
 
     const phases = this.phaseViews(selected, cache);
     const lastEvents = cache.lastEvents(ids);
+    const reads = readDecider(this.s, PORTFOLIO_READ);
     const rows = selected.map((p) => {
       const def = cache.def(p);
       const lastEvent = lastEvents.get(p.id) ?? null;
@@ -477,7 +501,7 @@ export class PortfolioService {
           items: cache.liveItems(p.id),
           phases: phases.get(p.id) ?? null,
           lastEvent,
-          lastEventSummary: lastEvent ? this.describeEvent(lastEvent, cache) : undefined,
+          lastEventSummary: lastEvent ? this.describeEvent(lastEvent, cache, reads) : undefined,
           dependencyConflicts: conflictsByProject.get(p.id) ?? 0,
         },
         today,
@@ -523,8 +547,18 @@ export class PortfolioService {
     if (!cache.project(projectId)) this.s.projects.get(projectId); // NOT_FOUND
     const q = normalize(query?.trim() ?? '');
     const lim = limit ?? 50;
+    // Chantier SEC (correctif D) : la décision de lecture du compte précède la limite. Le filtre d'accès (gardé) ne
+    // s'appliquait qu'après la coupe : un compte partiel recevait moins de cibles lisibles qu'il n'en existe et, en
+    // faisant varier `limit` ou `query`, apprenait combien d'objets illisibles précèdent le premier qu'il lit, et si un
+    // objet (ou un projet) illisible porte un texte donné. La réponse ne dépend plus que des objets lus : les `lim`
+    // premières cibles lisibles, dans l'ordre d'avant. Mode individuel et lecteur de tout : projet et objets accordés
+    // d'un bloc, aucune décision par objet, réponse identique.
+    const reads = readDecider(this.s, PORTFOLIO_READ);
     const out: DependencyTarget[] = [];
-    const projects = this.selected(cache, false).sort((a, b) => Number(b.id === projectId) - Number(a.id === projectId));
+    // Projets que le compte ne lit pas (« Lire un projet », règle du filtre d'accès) : écartés d'un bloc, avant tout chargement.
+    const projects = this.selected(cache, false)
+      .filter((p) => reads.project(p.id))
+      .sort((a, b) => Number(b.id === projectId) - Number(a.id === projectId));
     cache.preloadItems(projects.map((p) => p.id));
     for (const p of projects) {
       const lookup = cache.typeInfo(cache.def(p));
@@ -542,6 +576,8 @@ export class PortfolioService {
           projectName: p.name,
         };
         if (q && !normalize(`${t.ref} ${t.title} ${t.projectName} ${t.typeLabel}`).includes(q)) continue;
+        // Texte d'abord (coût : une décision par candidat retenu), puis décision `items.get` avant de compter vers la limite.
+        if (!reads.row(it)) continue;
         out.push(t);
         // Même troncature que `slice(0, lim)` : les `lim` premiers retenus, dans l'ordre de parcours (EC-19).
         if (out.length >= lim) return out;
