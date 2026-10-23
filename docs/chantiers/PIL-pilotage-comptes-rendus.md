@@ -445,10 +445,14 @@ opération » est celui de `modules/types.ts:605-615`, employé par `meetings/se
 1. **Genre de modèle `minutes`.** Colonne `usage` (`'document' | 'minutes'`, défaut `'document'`) sur `document_templates`, par une
    migration **nouvelle dont le numéro est fixé par SD et le registre** au moment A de CR-1 (`documents.0004` à `0010` sont déjà prévus par
    SD ; entrée ajoutée à `INTEGRATED` de `migrations-frozen.test.ts` par la coordination) ; `usage` inscrit dans les tables répliquées et
-   locales des tranches T4/T4p de SD. Un modèle `minutes` n'est jamais « non associé » : les filtres `association`, `CreateDialog`,
-   `LibraryPage` et la création de packs l'**excluent** (packs : refusé en v1). `copyTemplate` et `addFromLibrary` **héritent** de `usage`
-   (jamais changé par la copie) ; `LibraryEntry.usage` ajouté ; `associateTemplate` refuse un modèle `minutes`. Formats permis : **DOCX et
-   ODT seulement**, sans contenu actif (refus à l'import, K11).
+   locales des tranches T4/T4p de SD. Un modèle `minutes` n'est jamais « non associé ». **Filtrage à la source** (L4) :
+   `documents.listTemplates` rend `usage = 'document'` par défaut, `usage: 'minutes'` sur demande ; ni les packs (`packs/service.ts`, zone G)
+   ni les extensions (`CreateDialog`, `extensions/service.ts`, zone N) ne sont modifiés : ils ne voient plus les modèles `minutes`. Écart
+   inscrit (règle 10, L12) : modèles `minutes` hors des packs et des extensions en v1. `copyTemplate` et `addFromLibrary` **héritent** de
+   `usage` (jamais changé par la copie) ; deux modèles `minutes` sont « même cible » pour `copyTemplate`, qui garde donc leurs
+   correspondances (`documents/service.ts:1033-1038` les perdrait sinon, L3) et refuse `methodKey`/`typeKey` sur une copie `minutes` ;
+   `LibraryEntry.usage` ajouté ; `associateTemplate` refuse un modèle `minutes`. Formats permis : **DOCX et ODT seulement**, sans contenu
+   actif (refus à `importTemplate` **et** à `importTemplateVersion`, K11).
 2. **Balises d'un modèle `minutes`** — catalogue fermé et indépendant du type de réunion configuré :
    - figées par la publication : `cr.version`, `cr.publie_le`, `cr.publie_par`, `cr.motif`, `cr.empreinte`, `cr.type` (type de réunion
      publié), `cr.section.<genre>` (texte de la section publiée de ce genre, parmi `MINUTES_SECTION_KINDS`, `meetings.ts:34` ; plusieurs
