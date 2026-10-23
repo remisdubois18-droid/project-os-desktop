@@ -324,6 +324,14 @@ Total ≈ **9,5 jours** de session, hors attente des demandes.
   Observateur ; priorité entre opérations ; bandeau comptant l'instantané en clair et les copies ; dépendance au contrat de
   la grille ; restauration sans méthode pour le dossier synchronisé. Mineurs 12 à 19 (§ 2, étiquettes [D]/[P], CH-87,
   rotation, temporaire en clair, minuteur, essais, estimations). **Tous repris dans la v2** (§ 2, 4, 5, 6, 7, 9).
+- **Contrôle automatique sur la v2** : `node scripts/controle/check-overlaps.mjs --chantier SAV --base origin/claude/cool-curie-c6snmd`
+  (la base par défaut de l'outil, `devin/preparation-locale` `6d2fb07`, est périmée : elle imputait à SAV 442 commits déjà
+  intégrés). Résultat : 2 bloquants (U `features/backup/**`, DATA `archive.ts`) et 7 à examiner (DATA `index.ts`,
+  coordination `UC03.export-complet` et `UC03.restaurer-copie`, UC-02/03/36 partagés), **tous déclarés au § 6** ; aucun
+  autre. Verdict de l'outil « vérification incomplète » à cause des fiches d'autres chantiers sans section « Fichiers
+  attribués » (CF, SD, UC08, SEC, STU, PIL) : le chevauchement avec SEC n'est donc pas détectable par l'outil, il est déclaré
+  à la main (§ 6). Le motif de K `tests/unit/sync*.test.ts` attrapait l'essai de la v2 : renommé
+  `backup-dossier-synchronise.test.ts`.
 - **Tour 2 (v2)** : à faire.
 
 ## Journal
