@@ -20,9 +20,12 @@
  * jamais : ligne illisible ou décision qui échoue (copie reçue corrompue) valent « non lu », comme dans `extensions`
  * (essai `sec-lectures-copie-illisible.test.ts`).
  *
- * Tranche SEC-2a (REV-PI-2) : `lists` (liste des projets accordée) et `narrow` (lecture de portée « type » ou « objet »)
- * reproduisent la règle de `projects.list` pour la synthèse et la charge partagée (`PortfolioService.seenItems`) ;
- * `reads` est `row` sans exception (décision qui échoue = non lu).
+ * Tranche SEC-2a (REV-PI-2) : `lists` (liste des projets accordée) et `narrow` (preuve d'une lecture ordinaire de
+ * portée « type » ou « objet », hors invitation) servent la règle « projet vu » de la synthèse et de la charge partagée
+ * (`PortfolioService.seenItems`), qui ne voit jamais plus que `projects.list` ; `reads` est `row` sans exception
+ * (décision qui échoue = non lu). Reprise après relecture (AC-1) : une lecture tenue d'une invitation (permission
+ * dérivée « invité », port `meetingGuests` du module des réunions, reçu en paramètre) ne prouve jamais une lecture
+ * ordinaire ; `items.list` seule sur un objet ne prouve plus rien.
  *
  * Nature d'opération : « portfolio » est absente de `ServiceOperationKind` (contrat de la coordination, même point
  * ouvert que les natures « meeting » et « document ») ; la décision ne s'en sert que pour le libellé d'un message de
@@ -32,7 +35,7 @@
 import type { FieldValues } from '../../../core/contracts/entities';
 import { newId } from '../../../core/domain/ids';
 import type { WorkspaceSession } from '../../workspace/session';
-import type { ServiceWriteInput, ServiceWriteTarget } from '../types';
+import type { MeetingGuestPorts, ServiceWriteInput, ServiceWriteTarget } from '../types';
 
 type Kind = ServiceWriteInput['operation']['kind'];
 
@@ -77,11 +80,19 @@ function readRow(s: WorkspaceSession, id: string): ReadRow | null | undefined {
 
 export type ReadDecider = ReturnType<typeof readDecider>;
 
-export function readDecider(s: WorkspaceSession, kind: Kind) {
+/**
+ * Port des invitations du poste (module des réunions), tel que le module `access` le consulte pour la permission dérivée
+ * « invité » (`guestReadGranted` : même port, `ctx.app.modules`) : `null`, aucun module ne le fournit (aucune lecture
+ * n'est alors tenue d'une invitation) ; `undefined`, inconnu de l'appelant — refus prudent : toute lecture accordée sur
+ * un objet précis est alors tenue pour une invitation possible (`narrow` ne s'y fie pas).
+ */
+export type GuestPort = MeetingGuestPorts | null | undefined;
+
+export function readDecider(s: WorkspaceSession, kind: Kind, guestPort?: GuestPort) {
   const actor = s.actor;
   const operation = { kind, operationId: s.callInfo().operationId ?? newId(), accountId: actor.id, accountName: actor.name };
   // `action` est sans effet pour une méthode de lecture (décision de lecture d'`authorizeServiceWrite`).
-  const ask = (method: 'items.get' | 'items.list' | 'projects.get' | 'projects.list', target: ServiceWriteTarget) =>
+  const ask = (method: 'items.get' | 'projects.get' | 'projects.list', target: ServiceWriteTarget) =>
     s.checkServiceWrite({ operation, action: 'update', method, target }).allowed;
   /** Décision qui échoue : refus (« non lu »), jamais une exception ni un message transmis. */
   const safe = (f: () => boolean): boolean => {
@@ -99,12 +110,29 @@ export function readDecider(s: WorkspaceSession, kind: Kind) {
     memo.set(key, v);
     return v;
   };
+  /**
+   * Le compte est-il (peut-être) invité à cet objet (réunion, objet qu'elle a produit, pièce jointe) ? Port inconnu ou
+   * qui échoue : oui (prudent) ; aucun port : non.
+   */
+  const guest = (objectId: string): boolean => {
+    if (guestPort === null) return false;
+    if (guestPort === undefined) return true;
+    try {
+      return guestPort.guestsOf(s, objectId).includes(actor.id);
+    } catch {
+      return true;
+    }
+  };
   const d = {
     /** Lit la fiche du projet (« Lire un projet » : même règle que le filtre d'accès des listes du portefeuille). */
     project: (id: string) => once(`p|${id}`, () => ask('projects.get', { projectId: id })),
     /** Lit tout objet du projet, sans condition (raccourci : n'accorde que ce que la décision objet par objet accorderait). */
     allItems: (id: string) => once(`a|${id}`, () => ask('items.get', { projectId: id })),
-    /** Lit tout objet d'un type du projet, sans condition (même raccourci). */
+    /**
+     * Lit tout objet d'un type du projet, sans condition (même raccourci). Cible sans objet ni valeurs : ni l'invitation
+     * (cible objet), ni la copie partielle (cible résolue), ni une permission à règle ne l'accordent — seulement une
+     * permission **sans règle** de portée « espace », « projet » ou « type ».
+     */
     allOfType: (id: string, typeKey: string) => once(`t|${id}|${typeKey}`, () => d.allItems(id) || ask('items.get', { projectId: id, typeKey })),
     /** Lit cet objet (ligne connue du module, supprimée comprise). */
     row: (r: ReadRow) =>
@@ -120,26 +148,30 @@ export function readDecider(s: WorkspaceSession, kind: Kind) {
      */
     lists: () => once('l', () => safe(() => ask('projects.list', { projectId: null }))),
     /**
-     * Lecture de cet objet accordée par une permission de portée **« type » ou « objet »** de son projet (tranche SEC-2a) :
-     * c'est la condition de `projects.list` pour un projet dont le compte ne lit pas la fiche — « une lecture de portée
-     * plus étroite (type, objet) dans ce projet » **et** « au moins un élément lu » (`listsProject`, `partialSummary` du
-     * module `access`). Décidée sans lire les attributions, par deux décisions à blanc dont l'écart isole la portée :
-     * - « type » : `items.get` accordée sur le type et l'objet (valeurs comprises, règle évaluée), refusée sur le projet
-     *   seul (aucune portée « espace » ou « projet » n'accepte cet objet) — sans identifiant d'objet, la permission
-     *   dérivée « invité » ne joue pas ;
-     * - « objet » : `items.list` (hors des lectures de l'invité, `GUEST_READ_METHODS`) accordée sur l'objet, refusée sur
-     *   son type.
-     * Vrai seulement si une telle permission existe et accepte l'objet ; jamais vrai par une permission de l'espace ou
-     * du projet, avec ou sans règle (« @moi »), ni par une invitation. Écarts avec `projects.list` (toujours dans le sens
-     * « moins vu ») : voir `PortfolioService.seenItems`. Décision qui échoue : faux.
+     * Cet objet est lu par une permission **ordinaire** de portée « type » ou « objet » de son projet (tranche SEC-2a,
+     * reprise AC-1) : preuve, pour un projet dont le compte ne lit pas la fiche, des deux conditions de `projects.list`
+     * (`listsProject` du module `access`) — une lecture de portée plus étroite (type, objet) dans ce projet
+     * (`readsWithin`) **et** un objet vivant lu par la décision ordinaire d'`items.get` (`readableItemsOf`, qui ignore
+     * invitations et copies). Décidée sans lire les attributions, par des décisions à blanc dont l'écart isole la portée
+     * (les règles ne portent que sur le titre, l'état et les valeurs — `subject` —, jamais sur le type) :
+     * - précondition : l'objet est lu (`row`) ;
+     * - « type » : `items.get` accordée sur le type avec les valeurs de l'objet, refusée sur le projet avec les mêmes
+     *   valeurs — seule une permission de portée « type » (de ce projet, ou de tout projet) accepte l'une sans l'autre ;
+     *   sans identifiant d'objet, ni l'invitation ni la copie ne jouent ;
+     * - « objet » : `items.get` accordée sur l'objet, refusée sur son type avec les mêmes valeurs, **et le compte n'est pas
+     *   invité à l'objet** (`guest` : l'invitation est la seule permission dérivée sur une cible objet résolue) — seule une
+     *   permission de portée « objet » l'accorde alors.
+     * Jamais vrai par une permission de l'espace ou du projet (avec ou sans règle), par une invitation, ni par une autre
+     * capacité qu'`items.get` (`items.list` seule sur l'objet : relecture, compte G2/G4). Écarts avec `projects.list`,
+     * toujours « moins vu » : voir `PortfolioService.seenItems`. Décision qui échoue : faux.
      */
     narrow: (r: ReadRow): boolean =>
       once(`n|${r.id}`, () =>
         safe(() => {
+          if (!d.row(r)) return false;
           const subject = { title: r.title, state: r.state, fields: r.fields };
-          const p = r.projectId;
-          if (ask('items.get', { projectId: p, typeKey: r.typeKey, subject }) && !ask('items.get', { projectId: p, subject })) return true;
-          return ask('items.list', { projectId: p, typeKey: r.typeKey, objectId: r.id, subject }) && !ask('items.list', { projectId: p, typeKey: r.typeKey, subject });
+          if (ask('items.get', { projectId: r.projectId, typeKey: r.typeKey, subject })) return !ask('items.get', { projectId: r.projectId, subject });
+          return !guest(r.id);
         }),
       ),
     /**
