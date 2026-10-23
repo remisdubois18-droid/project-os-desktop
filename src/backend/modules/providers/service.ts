@@ -23,6 +23,7 @@ import type { TranscribeResult } from '../../../core/contracts/api/providers';
 import type { FieldValues, Proposal } from '../../../core/contracts/entities';
 import { PosError, errorMessages } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
+import { EXTRACTION_SEND } from '../../../core/access/partial-write';
 import { findType } from '../../../core/domain/method-model';
 import {
   ASK_ASSISTANTS,
@@ -816,6 +817,19 @@ export class ProviderService {
   }
 
   async run(p: AssistantInput & { fingerprint: string }): Promise<AssistantRunResult> {
+    // E2-b (UC-08, fiche `uc08-visibilite`) : réunion source d'un appel direct, décidée **avant** `prepare` et avant tout
+    // envoi — règle 3 d'E2 (`assertCitableSource`, même refus `FORBIDDEN` et même message pour une source inconnue, d'un
+    // autre projet ou non accessible ; jamais au rejeu reçu, toujours accordée en mode individuel). Seule exception :
+    // l'envoi imbriqué de l'extraction des actions d'une transcription, reconnu par la méthode de premier niveau de
+    // l'opération posée par le dispatcher (`callInfo()`), jamais par un paramètre du client (`recordingGuard.defer`
+    // compris, relecture m8). Méthode reprise de `EXTRACTION_SEND` (règle 5 de RO-1) : une seule écriture. En mode
+    // individuel, les propositions de l'extraction sont créées ici et passent par la règle 3 ; en équipe, la publication
+    // des brouillons les crée sans source (`sourceId: null`, `recordingShares.publishProposals`), donc sans rattachement.
+    if (p.sourceItemId) {
+      const info = this.s.callInfo();
+      const extraction = info.method === EXTRACTION_SEND.topLevelMethod && info.depth > 0;
+      if (!extraction) this.s.proposals.assertCitableSource(p.projectId, p.sourceItemId);
+    }
     const prepared = this.prepare(p);
     if (prepared.preview.fingerprint !== p.fingerprint) {
       throw new PosError('CONFLICT', 'Les données à envoyer ou le réglage ont changé depuis l’aperçu : rien n’a été envoyé. Revoyez l’aperçu puis confirmez.');
