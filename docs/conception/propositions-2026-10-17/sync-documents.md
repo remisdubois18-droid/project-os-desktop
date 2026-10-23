@@ -1,25 +1,39 @@
-> **Fiche de conception `sync-documents`, v17.1, approuvée par la relecture du 2026-10-20, finitions des 7 mineurs
-> faites** (session de domaine SD, 2026-10-20). La relecture d'architecte de la v17 l'a approuvée : aucun défaut
-> bloquant ni majeur, sept mineurs (texte reçu à l'annexe finale ; réponses point par point à la section 17, sous-section
-> « Finitions après la relecture de la v17 »). La v17.1 ne fait que ces finitions, plus le complément de la coordination
-> sur le bloc de vérifications de T12b (mineur 9 de la relecture de T12b) et deux faits de cette relecture (§1.3 nonies).
-> La v16 avait été approuvée (tour 3, sept mineurs ; texte reçu à l'annexe qui précède la section 17, réponses à celle-ci).
-> La v17 reporte les notes des constructeurs de T3a et de T2c (intégrées le 2026-10-20 : `7129ee55`, `dd69c3ab`), propose
-> la tranche de finitions **T3a-f** pour les défauts mineurs de leurs dernières relectures, traite les sept mineurs de la
-> relecture de la v16 et ouvre la section **3.5 Livraisons à intégrer** (demandes à la coordination).
-> **Tranches déclarées prêtes**, dans l'ordre : **T12b** (documentaire, sans ordre imposé ; v17.1 : construite par la
-> session SD, refusée au premier tour de sa relecture, non livrée, §3.5) ; **T3a-f** (finitions, zone SD, sans décision
-> ouverte ; en série avec T1c sur `sync/service.ts`) ; **T1c**, seulement après l'intégration d'`ap-T17` (ordre de
-> passage de `catalog.ts`, registre l. 552). **Aucune tranche de code de coédition n'est prête** : l'avis juridique est une
-> condition humaine de T13 et T13s, pas une question.
-> Questions au propriétaire posées maintenant : **0**. Trois questions sont **préparées**, non posées : cas (ii) (serveur qui
-> ne tourne pas gratuitement sur un point courant, ou dont l'édition gratuite est limitée), cas (iv) (serveur fourni
-> seulement hors de l'installateur) et cas (v) (correctifs de sécurité par le paquet de l'éditeur) du §4.4.
+> **Fiche de conception `sync-documents`, v18, à relire par l'architecte** (session de domaine SD, 2026-10-20). La v18
+> porte les décisions du propriétaire **Q-SD-18** et **Q-SD-19** (cas (ii) de la coédition, posé pour les deux serveurs
+> et répondu ; §4.2 ter, §4.4) et leurs effets sur T13s-O et T13s-C (condition affichée), les apports de T12b (§1.3
+> decies), les contrôles (4 partiel), (6d) et (6e) du bloc de T12b avec la règle de ce qui établit `sous condition`
+> (mineur 3 de la troisième relecture de T12b) et la livraison de **T3a-f** (§3.5) ; réponses et changements à la
+> section 18. La v17.1 avait été approuvée (relecture du 2026-10-20, sept mineurs, finitions faites ; texte reçu à
+> l'annexe qui précède la section 18).
+> **Tranche prête** : **T1c**, après `ap-T17` (ordre de passage de `catalog.ts`, registre l. 552) — `ap-T17` est
+> fusionnée dans la branche d'intégration par `bdf9589` [V, §1.3 decies], ce que la coordination confirme au registre —
+> et, sur `sync/service.ts`, après l'intégration de T3a-f. **Livrées sur `claude/chantier-sd-documents`** (§3.5) :
+> **T12b** (documentaire, livraison `bffbfa6` ; déjà fusionnée dans la branche d'intégration par `128724b4`, sans
+> écriture au registre ni à `STATUS.md` [V]) et **T3a-f** (`3fc1dfe`, `c76c0dd` ; en attente d'intégration). **Aucune
+> tranche de code de coédition n'est prête** : l'avis juridique reste une condition humaine de T13 et T13s ; T13s-O et
+> T13s-C attendent aussi T13.
+> Questions au propriétaire : **Q-SD-18 et Q-SD-19, posées et répondues** (cas (ii)) ; **aucune question en attente**.
+> Deux questions restent **préparées**, non posées : cas (iv) (serveur fourni seulement hors de l'installateur) et cas
+> (v) (correctifs de sécurité par le paquet de l'éditeur) du §4.4.
 > Les chemins `/tmp/…` et `/dev/shm/…` cités désignent des sondes ou des témoins de sessions de conception, non conservés.
 
-# Fiche de conception `sync-documents` v17.1 : documents et pièces synchronisés par empreinte (UC-42, lot C5)
+# Fiche de conception `sync-documents` v18 : documents et pièces synchronisés par empreinte (UC-42, lot C5)
 
-**Finitions v17.1** (2026-10-20, session de domaine SD). Arbre isolé de la session, à la tête `f88713a` (v17) [V,
+**Lecture de la v18** (2026-10-20, session de domaine SD). Arbre isolé de la session (branche de travail partie de
+`c76c0dd`, tête de `claude/chantier-sd-documents` [V, `git log -1`, `git ls-remote origin`]). Depuis `368bbf7` (v17.1),
+sept commits [V, `git log --oneline 368bbf7..c76c0dd`] : T12b (`5d79c39`, `b3a33b6`, `4ca7f52`, puis `bffbfa6`,
+livraison) ; `8f8052c` (décisions Q-SD-18 et Q-SD-19, `docs/DECISIONS.md:201-202`) ; T3a-f (`3fc1dfe`, `c76c0dd`).
+Branche d'intégration relue après `git fetch` : `origin/claude/cool-curie-c6snmd` est à `128724b4`, qui fusionne
+`8f8052c` (donc T12b et les deux décisions) et `ap-T17` ; T3a-f n'y est pas (§1.3 decies). La procédure P-8 n'est pas
+refaite au-delà de ces lectures : le §1.4 reste celui de la v17. Faits nouveaux au §1.3 decies. Sections changées :
+en-tête ; ce paragraphe ; §0 ; §1.3 decies (nouvelle) ; §3 (introduction) ; §3.1 : introduction, T1c (en-tête,
+« Dépend de »), T3a-f (en-tête, livraison), T12b (en-tête, définition de `sous condition`, bloc de vérifications,
+règles (4) et (6 quater), essais de la v18, « Terminé quand », « Dépend de »), T13s ; §3.2 ; §3.3 ; §3.4 ; §3.5 ;
+§4.2 ter (nouvelle) ; §4.3 (points 28 et 29, nouveaux) ; §4.4 ; §5 (trois rangées) ; §6 ; section 18 (nouvelle). La v18
+ne modifie que cette fiche ; aucun code ; les témoins du bloc de T12b sont sous
+`/tmp/claude-0/-home-user-project-os-desktop/98775edd-a705-5db7-8dc4-96ebace828c8/scratchpad/sd/v18/`, non conservés.
+
+**Finitions v17.1 (historique)** (2026-10-20, session de domaine SD). Arbre isolé de la session, à la tête `f88713a` (v17) [V,
 `git log -1`]. Sections changées : en-tête ; ce paragraphe et la liste des commits et des sections du suivant ; §0
 (décisions du 20 octobre) ; §1.3 nonies (décisions du 20 octobre, faits de la relecture de T12b) ; T2c (« Terminé
 quand ») ; T3a-f (résultat attendu de (c2)) ; T12b (porteur, bloc de vérifications, règle (6 ter), essais de la v17.1) ;
@@ -248,13 +262,31 @@ de l'administrateur, Q-SD-17) et UC-42.
   du 19 octobre 2026, D-SD-14 A, D-SD-15 B et D-SD-16 A. Les décisions d'UC-08, de connecteurs et d'assistants qui
   touchent cette fiche sont citées au §4 avec leur effet (dont Q-DOC, Q-COPY, Q-ACC-W, Q-PART pour T5, Q-CF-B pour T13,
   D-AP-1 et D-AP-2 pour T1d) ; **du 19 octobre au soir** (§4.2 bis) : **Q-SD-17** (coédition fournie et connecteur),
-  Q-RO-IA et Q-DES-W (effets limités à T5 et à la coordination avec `uc08-visibilite`). **Aucune question au
-  propriétaire posée maintenant** (§4.4) ; cinq cas de retour vers lui y sont écrits ; les cas (ii), (iv) et (v) ont
-  chacun une question préparée, non posée, qui dépend de la conclusion de T12b. Décisions du 20 octobre 2026 qui touchent
+  Q-RO-IA et Q-DES-W (effets limités à T5 et à la coordination avec `uc08-visibilite`) ; **du 20 octobre 2026**
+  (§4.2 ter, v18) : **Q-SD-18** (« Décider sans essai ») et **Q-SD-19** (« Garder les deux, condition affichée
+  (Recommandé) ») : le cas (ii) a été posé pour les deux serveurs et répondu. **Aucune question au propriétaire en
+  attente** (§4.4) ; cinq cas de retour vers lui y sont écrits ; les cas (iv) et (v) ont chacun une question préparée,
+  non posée. Décisions du 20 octobre 2026 qui touchent
   cette fiche, relevées sans être appliquées : Q-DES-DOC (b) (`DECISIONS.md:184`, §4.3 point 16, v17) ; **Q-RO-SH (a)**
   (`DECISIONS.md:183`) et UC08-PERIMETRE (`DECISIONS.md:185`), relevées par la v17.1 (§1.3 nonies, §4.3 point 27 : sans
   effet sur les tranches prêtes ; T3a intégrée couvre déjà le dépôt [V, code] ; effet sur T5 à lire à son moment A).
-- **Ce que la v17 change** (session de domaine SD ; relecture de la v16 et notes des constructeurs ; section 17) :
+- **Ce que la v18 change** (session de domaine SD ; section 18) :
+  - **Q-SD-18 et Q-SD-19** citées mot pour mot (§4.2 ter) ; §4.4 : cas (ii) posé et répondu, plus de question en attente
+    sur ce cas ; **T13s-O et T13s-C** conçues avec la condition affichée (droits d'administrateur, WSL 2,
+    virtualisation : l'écran explique l'action à faire une fois et refuse l'installation tant qu'elle n'est pas faite),
+    toujours soumises à l'avis juridique (condition humaine) et à T13 ; cas (iv) et (v) préparés, non posés ; deux faits
+    de T12b relevés sans rien décider (§4.3 point 28 : élévation à chaque mise à jour par l'installateur Windows
+    d'ONLYOFFICE ; limites gratuites, dont la réponse citée ne parle pas) ;
+  - **apports de T12b** (§1.3 decies) : faits utiles à T13s, renvoyés à leurs lignes de la note ;
+  - **bloc de vérifications de T12b** : contrôles (4 partiel), (6d) et (6e) ; règle (6 quater) : `sous condition` est
+    établi par un essai, ou par une documentation de l'éditeur lue [V] ; bloc essayé sur la note livrée (rien) et sur les
+    fraudes h1 et h4 (rendues) ;
+  - **T3a-f livrée** (`3fc1dfe`, `c76c0dd`) : rangée au §3.5 ; demandes nouvelles à la coordination : inscrire T3a-f au
+    registre ; défaut préexistant de la boucle d'envoi (`sync/service.ts:2669-2670`), point ouvert ou tranche future
+    (§4.3 point 29) ;
+  - **état relu** : T12b et `ap-T17` fusionnées dans la branche d'intégration (`128724b4`), T3a-f non (§1.3 decies).
+- **Ce que la v17 changeait** (session de domaine SD ; relecture de la v16 et notes des constructeurs ; section 17 ;
+  historique) :
   - **T3a et T2c intégrées** (`7129ee55`, `dd69c3ab`) : leurs spécifications portent le texte proposé par leurs
     constructeurs (bilan à deux formes et compte nommé, rangée Beta et compte désactivé de l'essai (3), essais (8), (11),
     (12), `filesDenied` verdict de passe ; lien à la place d'une copie de travail et limite Windows de T2c) ;
@@ -341,20 +373,22 @@ de l'administrateur, Q-SD-17) et UC-42.
   réalignement ; faits des lignes figées corrigés ; méthodes propres au poste appelées en imbriqué ; droits `always` du
   dossier.
 - **Découpage** : intégrées : T1, T1b (à corriger par T1c), T6, **T6b**, **T2b**, **T12**, **T3a** (`7129ee55`),
-  **T2c** (`dd69c3ab`), et des fiches voisines `cf-CF0`, `cf-E1b`, `ap-T0` ; à construire : T12b, **T3a-f** (nouvelle),
-  T1c, T1d, T0, T0k, T0p, T0r, T0n, T0j, T0m, T6r, T2, T3+T3v, T3b, T3c, T3d, T3e, T9, T11, T4, T4p, T5, T7, T8, T13, T13s
-  (T13s-O, T13s-C), T13m, T10. Aucune tranche n'attend une décision du propriétaire ; **T13 et T13s attendent l'avis
-  juridique** (condition humaine, pas une question ; T13m n'en dépend que par T13), T12b et des tranches non construites ;
-  T13s en F1 ou F2b attendrait en plus la confirmation du propriétaire (cas (iv)) ; T13s-O ou T13s-C, pour un serveur dont
-  le verdict de T12b n'est pas `oui` (ou dont les limites gratuites restreignent le choix), attend la réponse du
-  propriétaire au cas (ii) ; T13s avec la voie (β) des correctifs attendrait sa réponse au cas (v).
-- **Tranches prêtes aujourd'hui** (critère du §3.3), dans l'ordre : **T12b** (documentaire, fichiers disjoints de tout
-  chantier) ; **T3a-f** (`sync/service.ts`, deux essais existants ; zone SD ; avant T1c sur `sync/service.ts`, ou après
-  elle si `ap-T17` est intégrée la première) ; **T1c**, seulement après l'intégration d'`ap-T17` (ordre de passage de
-  `catalog.ts` et `access.test.ts`, registre l. 552 ; `ap-T0` est intégrée, `2f9d3406`) ; couplage d'essais de
-  réalignement avec `cf-E1b` (intégrée : T1c rejoue ses essais).
-- **Taille** [H] : 139 à 203 cycles restants (§6 ; la v16 disait 141 à 206 : T2c et T3a intégrées, −3 et −5 ; T3a-f
-  ajoutée, +1 et +2), recette Windows et deux PC réels en plus.
+  **T2c** (`dd69c3ab`), et des fiches voisines `cf-CF0`, `cf-E1b`, `ap-T0` ; **livrées par la session SD** (v18,
+  §3.5) : **T12b** (`bffbfa6`, fusionnée dans la branche d'intégration par `128724b4`) et **T3a-f** (`3fc1dfe`,
+  `c76c0dd`, en attente d'intégration) ; de la fiche voisine `assistants-projet-admin`, `ap-T17` fusionnée par `bdf9589` ;
+  à construire : T1c, T1d, T0, T0k, T0p, T0r, T0n, T0j, T0m, T6r, T2, T3+T3v, T3b, T3c, T3d, T3e, T9, T11, T4, T4p, T5,
+  T7, T8, T13, T13s (T13s-O, T13s-C), T13m, T10. Aucune tranche n'attend une décision du propriétaire ; **T13 et T13s
+  attendent l'avis juridique** (condition humaine, pas une question ; T13m n'en dépend que par T13) et des tranches non
+  construites ; T13s en F1 ou F2b attendrait en plus la confirmation du propriétaire (cas (iv)) ; T13s-O et T13s-C
+  suivent la réponse du propriétaire au cas (ii) (Q-SD-19 : les deux au choix de l'administrateur, condition affichée) ;
+  T13s avec la voie (β) des correctifs attendrait sa réponse au cas (v).
+- **Tranche prête aujourd'hui** (critère du §3.3) : **T1c**, après `ap-T17` (ordre de passage de `catalog.ts` et
+  `access.test.ts`, registre l. 552) — fusionnée dans la branche d'intégration par `bdf9589` [V, §1.3 decies], à
+  confirmer au registre par la coordination — et, sur `sync/service.ts`, après l'intégration de T3a-f ; couplage
+  d'essais de réalignement avec `cf-E1b` (intégrée : T1c rejoue ses essais). **T12b** et **T3a-f**, prêtes à la v17,
+  sont construites et livrées (§3.5).
+- **Taille** [H] : 135 à 197 cycles restants (§6 ; la v17 disait 139 à 203 : T12b et T3a-f construites, −3 − 1 et
+  −4 − 2), recette Windows et deux PC réels en plus.
 
 ---
 
@@ -925,6 +959,87 @@ Conséquence [H, à établir par T12b, sections 1 et 4] : une installation **hor
 l'éditeur, sous la forme de deux installateurs (serveur, puis prérequis embarqués), tous deux en administrateur ; qu'un
 installateur de prérequis soit **publié**, et sa taille, restent à établir ; la v16 concluait trop vite que l'installateur
 « télécharg[e] ses prérequis » (vrai pour l'installateur principal seulement).
+
+### 1.3 decies Ce que la v18 a vérifié
+
+**Au dépôt**, tête `c76c0dd` de `claude/chantier-sd-documents`, lecture, `grep`, `sed -n`, `git log`, `git merge-base`,
+`git merge-tree`, sans essai de code [V] :
+- **commits depuis la v17.1** (`368bbf7`), sept [V, `git log --oneline 368bbf7..c76c0dd`] : T12b `5d79c39`, `b3a33b6`,
+  `4ca7f52`, `bffbfa6` (livraison : mineurs 1 et 2 de la troisième relecture, rangée de livraison du §3.5) ; `8f8052c`
+  (Q-SD-18 et Q-SD-19) ; T3a-f `3fc1dfe`, `c76c0dd` ;
+- **décisions** : `docs/DECISIONS.md:201` (Q-SD-18) et `:202` (Q-SD-19), dans la section « Synchronisation des documents
+  (session `SD`, branche `claude/chantier-sd-documents`) » (`:197`) ; citées au §4.2 ter ;
+- **branche d'intégration** : `origin/claude/cool-curie-c6snmd` est à `128724b4` (2026-10-20, 14 h 18 UTC) [V,
+  `git ls-remote origin`, puis `git fetch` de cette branche ; la v17 la lisait à `157fb758`]. `128724b4` fusionne
+  `8f8052c` (« Intégration de la branche de domaine sd-documents (fiche, décisions du propriétaire, livraisons
+  approuvées) ») : la note et la rangée de T12b, la fiche v17.1 avec sa rangée de livraison et les deux décisions y sont
+  [V, `git merge-base --is-ancestor` vrai pour `5d79c39`, `bffbfa6`, `8f8052c`] ; **T3a-f n'y est pas** (faux pour
+  `3fc1dfe` et `c76c0dd`) et s'y fusionne **sans conflit** [V, `git merge-tree --write-tree origin/claude/cool-curie-c6snmd
+  c76c0dd`] : depuis `8f8052c`, la branche d'intégration ne change, dans `src/` et `tests/`, que
+  `src/core/access/catalog.ts` et `tests/unit/access.test.ts` [V, `git diff --stat`] ; **`ap-T17`** (`80250b0`,
+  « Accès : le groupe de droits « Fournisseurs et assistants » devient « Utilisation de l'IA » (UC-41, tranche T17,
+  D7) ») y est fusionnée par `bdf9589` [V, `git merge-base --is-ancestor 80250b0` : vrai]. À `128724b4`, ni le registre,
+  ni `docs/STATUS.md`, ni `docs/CONTRACTS.md` ne nomment T12b, T3a-f ou T17 [V, `git show 128724b4:<fichier>` et
+  `grep` : rien ; `git diff --stat 157fb758 128724b4` ne touche aucun de ces fichiers] ; la ligne 552 du registre reste
+  « `ap-T17` → `sd-T1c` → `uc08-RJ` → … » et la ligne 88 dit SD « actif », « T12b puis T1c (après `ap-T17` sur
+  `catalog.ts`) » ;
+- **registre à la tête de la branche SD** : `grep -n "T3a-f\|T12b"` de `REGISTRE_RESPONSABILITES.md` : rien (l. 88 : SD
+  « prévu », la branche SD partant de `28479a52`) [V] ;
+- **T3a-f, code livré** : `sync/service.ts:3036-3073` (ligne du bilan : prédicat `carries` `:3039`, recherche tout compte
+  `carried` `:3056`, borne `LIMIT 2000` dite dans le commentaire qui la précède) ; décompte « … en attente (autre compte
+  ou ancien nœud) » `:3094` ; **boucle d'envoi, non touchée** : `:2669` (`SELECT * FROM sync_ops WHERE state = 'pending'
+  AND node = ? ORDER BY local_seq LIMIT 2000`, tous comptes) et `:2670` (`mine` : les seules écritures du titulaire) ;
+  essais `sync-depot-ecrivain-limite.test.ts:463` (titre de (12)), `:502` ((13)), `:530` ((14)) ;
+  `documents-one-gros.test.ts:20-21` (« cinq essais sont ignorés sous Windows ») et cinq
+  `it.skipIf(process.platform === 'win32')` (`:452`, `:466`, `:481`, `:562`, `:579`) ; `documents/service.ts:1829` et
+  `:2017` (`noFollow`) inchangés.
+
+**Apports de T12b** (note `docs/conception/COEDITION_SERVEUR_FOURNI.md`, livrée par `bffbfa6`, relue pour la v18) : ce
+qui sert à concevoir T13s, sans reprendre la note. Chaque point renvoie à ses lignes, où la note donne sa source et sa
+marque ([V, src-N], [S], [N] ou [H]) ; rien n'est décidé ici.
+- (a) **Verdicts** : `non établi` pour les deux serveurs (`COEDITION_SERVEUR_FOURNI.md:449`, `:451`) ; les documents lus
+  établissent des conditions **nécessaires**, pas qu'elles **suffisent** ; aucun essai sur un poste Windows (`:32-36`,
+  `:457-481`). Conditions nécessaires lues, qui sont celles que l'écran de T13s nommera (Q-SD-19) : ONLYOFFICE par son
+  installateur Windows : droits d'administrateur, installation dans `Program Files` et sous `HKLM`, trois services
+  Windows à démarrage automatique (`:67-76`) ; voie WSL 2, pour les deux serveurs : activation par un administrateur,
+  Windows 10 version 2004 ou plus (condition de `wsl --install`) ou Windows 11, virtualisation (`:207-211`) ; voies
+  conteneur : Docker Desktop payant pour une administration, Rancher Desktop réservé à Windows 11 ou Windows Server 2025
+  avec une connexion à Internet permanente, Podman Desktop [S] (`:215-223`, tableau `:239-241`).
+- (b) **« Une fois » ou à chaque mise à jour** : par l'installateur Windows d'ONLYOFFICE, l'élévation revient à chaque
+  mise à jour (`:239`, `:360`) ; sous WSL 2, l'activation est faite une fois, et l'import d'une distribution sans droits
+  une fois WSL activé est [H], à essayer (`:213-214`). Voir le §4.3 point 28.
+- (c) **F2a** : l'installateur par utilisateur de Project OS lancerait un installateur qui exige l'élévation
+  (ONLYOFFICE) ou devrait embarquer une distribution WSL ou une image (Collabora) (`:132`, `:483-497`). **Hors ligne** :
+  depuis la 9.4, l'édition communautaire d'ONLYOFFICE n'installe plus PostgreSQL, RabbitMQ, Redis ni Python (Redis au
+  moins depuis la 8.3.3) ; il lui reste OpenSSL et deux runtimes Visual C++, dont tailles et droits de redistribution
+  sont [N] ; l'installateur « Prerequisites » n'est pas publié et embarque surtout ce qu'elle n'utilise plus (`:78-99`)
+  — la liste « Erlang, RabbitMQ, PostgreSQL, Redis » de la spécification de T12b (§3.1, section 1) vaut donc pour les
+  éditions payantes. Collabora : archive WSL avec CODE à construire, taille [N]. Morceaux de 28 Mio ajoutés : 32
+  (ONLYOFFICE natif), 33 (son image Linux), au moins 17 (Collabora) (`:314-327`).
+- (d) **Contrôles de construction** : un serveur copié par `extraResources` ne serait ni refusé ni inventorié ; la note
+  dit ce que T13s doit ajouter (inventaire borné comme `ONE_MPL_EXCEPTION`, contrôle du paquet et des prérequis
+  embarqués) (`:173-188`).
+- (e) **Voie réseau** : (a), relais par le point, recommandée pour les deux serveurs [P] (`:503-508`) ; sous WSL 2 en
+  NAT, le serveur joint le point par l'adresse de l'hôte, en HTTPS, et doit accepter le certificat du point ; le mode
+  « mirrored » demande Windows 11 22H2 ou plus et des règles Hyper-V réglées par un administrateur (`:283-284`) ; aucun
+  code de `src/` ne vérifie un certificat pour une fenêtre Electron (`:266-270`).
+- (f) **Mémoire** : ONLYOFFICE (image Linux) « 4 GB or more » ; machine virtuelle WSL 2 jusqu'à la moitié de la mémoire
+  par défaut ; poste de point de 16 Go plutôt que 8 [H], à mesurer par T13s (`:291-304`).
+- (g) **Limites gratuites** : `restreignent le choix` pour les deux serveurs (`:453`, `:455`) : « up to 20 recommended »
+  pour ONLYOFFICE, sans limite dure dans le code de la 10.0.0 ; « suitable for home use » pour Collabora ; binaire publié
+  et options de l'image [N] (`:369-394`).
+- (h) **Correctifs** : rythme irrégulier d'ONLYOFFICE (près de cinq mois entre la 9.4.0 et la 10.0.0), une version de
+  CODE toutes les une à trois semaines ; avis « High » de Collabora sur le serveur lui-même (CVE-2026-77276, corrigé en
+  26.04.2.2) ; ni avis ni `SECURITY.md` d'ONLYOFFICE sur GitHub ; (α) laisse une faille ouverte jusqu'au prochain
+  installateur de Project OS (`:332-367`).
+- (i) **Requêtes du serveur ONLYOFFICE** : adresses de lecture et de rappel portées par le jeton JWT, donc dans la
+  configuration signée par le point ; `wopi.requireIpFilterRule` absent du code de la 10.0.0 (`:401-410`), écart déjà
+  demandé pour la note T12 (§3.5, point 9).
+- (j) **Ce qui reste à vérifier** (point (vi), `:545-567`) : essais de chaque voie sur un PC Windows 10 et un PC Windows
+  11 ordinaires ; pages d'exigences des éditeurs ; tailles et licences des prérequis embarqués ; limites compilées ;
+  import WSL sans droits ; comportement derrière le relais ; mémoire réelle. Q-SD-18 (« Décider sans essai ») dispense
+  la décision d'attendre ces essais ; elle ne les retire pas de la construction : T13s les porte par ses essais (1) et
+  (5) (§3.1, T13s).
 
 ### 1.4 Branches et arbres non intégrés (procédure P-8)
 
@@ -2738,7 +2853,8 @@ passage en équipe, à inscrire au moment A) ; responsable à inscrire au moment
 registre ; Q et S pour T10. Un seul chantier par fichier à la fois.
 
 **Aucune décision du propriétaire ne reste ouverte** pour les tranches de cette fiche : D-SD-14, D-SD-15 et D-SD-16 sont
-tranchées le 19 octobre 2026 (A, B, A ; §4.2) ; Q-SD-17, Q-RO-IA et Q-DES-W le 19 au soir (§4.2 bis). Les points [O]
+tranchées le 19 octobre 2026 (A, B, A ; §4.2) ; Q-SD-17, Q-RO-IA et Q-DES-W le 19 au soir (§4.2 bis) ; Q-SD-18 et
+Q-SD-19 le 20 octobre (§4.2 ter, v18 : cas (ii), les deux serveurs au choix, condition affichée). Les points [O]
 restants sont techniques, de coordination ou d'environnement (§4.3). **L'avis juridique** sur la diffusion d'un serveur
 libre (D-16) est une **condition humaine** de T13 et T13s (T13m n'en dépend que par T13), non une décision ouverte. Une
 construction de T13s en forme F1 ou F2b attendrait en plus la confirmation du propriétaire (cas (iv) du §4.4). La v11 bloquait T2c, T4, T4p,
@@ -2752,9 +2868,11 @@ T0j et T0m-p sur ces trois questions.
 décrit plus bas (T6b, T2b, T12) pour les tranches qui en dépendent. **Intégrées le 2026-10-20** (troisième vague,
 registre l. 513-521 et 539-541) : **T3a** (`7129ee55`) et **T2c** (`dd69c3ab`) ; leur description ci-dessous est celle de
 la v13 approuvée, complétée par la v17 avec le texte proposé par leurs constructeurs (notes du 2026-10-20) ; leurs
-finitions restantes forment **T3a-f** (après T3a).
+finitions restantes forment **T3a-f** (après T3a). **Livrées par la session SD** (v18, §3.5) : **T12b** (`bffbfa6`,
+fusionnée dans la branche d'intégration par `128724b4`) et **T3a-f** (`3fc1dfe`, `c76c0dd`, en attente d'intégration).
 
-**T1c — Dossier de récupération** (nouvelle ; K ; D-SD-9 A ; **prête** après l'intégration d'`ap-T17`, §3.3)
+**T1c — Dossier de récupération** (nouvelle ; K ; D-SD-9 A ; **prête** après `ap-T17` — fusionnée dans la branche
+d'intégration par `bdf9589`, v18, §1.3 decies — et, sur `sync/service.ts`, après l'intégration de T3a-f ; §3.3)
 - Contenu (§2.8) :
   - table `sync_recovery_items` et dossier `files/recovery/` (§2.3), **déclarés dans `stationTables` et `stationFileDirs`
     du module `sync`** (`sync/index.ts:849-871`), reportés entiers au réalignement avec les tables `sync_*` (hors étape 6) ;
@@ -2881,6 +2999,9 @@ finitions restantes forment **T3a-f** (après T3a).
   désormais `ap-T17` avant T1c sur `catalog.ts` et `access.test.ts` : T1c commence après l'intégration d'`ap-T17` ; sur
   `sync/service.ts`, T1c vient après T3a-f si celle-ci est lancée la première (§3.2, §3.3). Les numéros de ligne de
   `sync/service.ts` et de `catalog.ts` cités ci-dessus datent d'avant ces intégrations : T1c les relit (P-8).
+  **v18** : T3a-f est construite et livrée (`3fc1dfe`, `c76c0dd`) : T1c vient après elle sur `sync/service.ts` et part
+  d'une tête qui la contient ; `ap-T17` est fusionnée dans la branche d'intégration (`80250b0`, par `bdf9589`) [V,
+  §1.3 decies] ; la ligne 552 du registre, qui la place avant T1c, reste à mettre à jour par la coordination.
 
 **T1d — Tables propres au poste versées au dossier, ou gardées** (nouvelle ; COORD pour le contrat, K ; D-SD-9 A ;
 D-AP-1, D-AP-2)
@@ -3380,8 +3501,9 @@ la relecture de la v12 ; textes des constructeurs reportés par la v17 ; finitio
   facultatif) ; `STATUS.md:89`. Défauts mineurs de la dernière relecture : T3a-f.
 
 **T3a-f — Finitions de T3a et de T2c** (nouvelle, v17 ; K pour `sync/service.ts`, FORMATS pour l'essai des documents ;
-zone de la session SD ; **prête**, §3.3 ; défauts mineurs des dernières relectures de T3a et de T2c, notes des
-constructeurs du 2026-10-20, l. 119-121 et 133-136)
+zone de la session SD ; prête à la v17 ; **construite et livrée par la session SD** (v18 : `3fc1dfe`, `c76c0dd` ;
+relecture hostile approuvée ; en attente d'intégration ; §3.5) ; défauts mineurs des dernières relectures de T3a et de
+T2c, notes des constructeurs du 2026-10-20, l. 119-121 et 133-136)
 - **Une seule tranche** [P] : quatre corrections courtes, sans contrat ni migration, sur trois fichiers de la zone SD ;
   les deux parties (T3a, T2c) n'ont aucun fichier commun et se relisent ensemble. Une tranche `T2c-f` séparée
   n'apporterait qu'un second moment A et une seconde relecture pour un seul essai.
@@ -3457,7 +3579,18 @@ constructeurs du 2026-10-20, l. 119-121 et 133-136)
   rangée au §3.5, avec une ligne proposée pour `STATUS.md`, à sa livraison.
 - Dépend de : T3a et T2c (intégrées). Aucune décision du propriétaire. Moment A : inscription de la tranche au registre
   par la coordination (§3.5).
-- Estimation [H] : S, 1 à 2 cycles (§6).
+- Estimation [H] : S, 1 à 2 cycles (§6 ; v18 : construite, 0).
+- **Livraison (v18)** [V du constructeur et du relecteur ; rapports sous
+  `/tmp/claude-0/-home-user-project-os-desktop/98775edd-a705-5db7-8dc4-96ebace828c8/scratchpad/sd/` :
+  `rapport-t3af.md`, `relecture-t3af.md`, sorties dans `t3af/` et `relecture-t3af/`] : option (a) appliquée
+  (`sync/service.ts:3036-3073`) ; (13) rouge à la tête et sous la mutation qui nomme le compte de l'écriture trouvée ;
+  (11) rouge sous la mutation « toujours la première forme » ; (c1), (c2) rouges sous leurs mutations (`noFollow` retiré
+  de `documents/service.ts:1829` ou `:2017`) ; **essai (14)** ajouté après la relecture (mineur 1 : contenu perdu au point
+  et écriture en attente d'un autre compte qui ne le porte pas : seconde forme ; rouge si le prédicat `carries` est retiré
+  de la recherche tout compte) ; borne `LIMIT 2000` dite dans le commentaire (mineur 2) ; commandes et résultats au
+  §3.5. Limites : aucun essai sous Windows (cinq essais ignorés par conception) ; mode `automatic` de (c2) lu au code ;
+  au-delà de 2000 écritures en attente du poste, la seconde forme peut être dite à tort, sans perte de données ; défaut
+  préexistant de la boucle d'envoi relevé par la relecture : §4.3 point 29.
 
 **T3 — Documents de projet synchronisés** (jamais intégrée sans T3v)
 - Contenu : `replication`, `create`, `recordVersion`, versions en attente et chaîne, `appliedOnReturn`, retour sauté
@@ -3723,7 +3856,10 @@ du §4.4), WSL 2 dans les deux sens de flux, règle de licence et contrôles de 
 vérifications (1a), (1b), (3), (5) et (6) refaites et essayées sur des témoins** ; **v17 : installateur
 d'ONLYOFFICE à prérequis embarqués à mesurer (sections 1 et 4), qui tranche la voie des correctifs (section 5, cas (v)),
 limites gratuites par serveur (sections 6 et 10), contrôles (3b) et (6c) ajoutés et essayés** ; **v17.1 : bloc de
-vérifications corrigé (titres, CRLF, limites, verdicts, marques, sources, rangée) et règle (6 ter)**)
+vérifications corrigé (titres, CRLF, limites, verdicts, marques, sources, rangée) et règle (6 ter)** ; **v18 : livrée
+(`bffbfa6`, approuvée par la troisième relecture adverse ; fusionnée dans la branche d'intégration par `128724b4`,
+§1.3 decies) ; contrôles (4 partiel), (6d) et (6e) ajoutés au bloc et règle (6 quater) : ce qui établit
+`sous condition`**)
 - Décisions [D] : Q-SD-17 (§4.2 bis), dont la réponse du propriétaire « je souhaite quelque chose intégré à l'outil dans
   l'installeur mais que cela reste gratuit », « Les deux, au choix de l'admin » (ONLYOFFICE et Collabora), et la lecture
   de la coordination (1) « un serveur de coédition libre et gratuit est fourni avec l'installateur, au choix de
@@ -3891,9 +4027,13 @@ vérifications corrigé (titres, CRLF, limites, verdicts, marques, sources, rang
       `oui` (le serveur tourne gratuitement sur un point courant **sans autre prérequis** que l'installateur par
       utilisateur de Project OS, sans Docker Desktop payant et sans droits d'administrateur) ; `sous condition` (il
       tourne gratuitement si une condition nommée est remplie : droits d'administrateur une fois, WSL 2 activé,
-      virtualisation, édition ou version de Windows, mémoire, Windows Server…) ; `non` ; ou `non établi`. Pour
+      virtualisation, édition ou version de Windows, mémoire, Windows Server… ; **v18** : le fonctionnement du serveur,
+      la condition remplie, est établi **par un essai ou par une documentation de l'éditeur lue [V]** ; une condition
+      seulement nécessaire, un fonctionnement [H] ou [N], ou une documentation lue par extrait [S] ne l'établissent pas :
+      le verdict est alors `non établi` ; règle (6 quater)) ; `non` ; ou `non établi`. Pour
       `sous condition`, `non` et `non établi`, la ligne écrit « cas (ii) » : la coordination revient alors vers le
-      propriétaire **pour ce serveur** (§4.4) avant toute construction de la sous-tranche de T13s qui le fournit. Elle porte
+      propriétaire **pour ce serveur** (§4.4) avant toute construction de la sous-tranche de T13s qui le fournit (v18 :
+      fait pour les deux serveurs, Q-SD-18 et Q-SD-19, §4.2 ter). Elle porte
       ensuite **une ligne des limites de l'édition gratuite par serveur** (v17, mineur 6 de la relecture de la v16), au
       format exact `Limites gratuites — ONLYOFFICE : <effet> — <limites lues et sources>` et
       `Limites gratuites — Collabora : <effet> — <limites lues et sources>`, où `<effet>` vaut :
@@ -3916,7 +4056,8 @@ vérifications corrigé (titres, CRLF, limites, verdicts, marques, sources, rang
   rangée ajoutée au tableau). Aucun fichier de `src/`, de `tests/`, de `scripts/`, ni la note T12.
 - Vérifications (capables d'échouer ; bloc extrait de la fiche et exécuté par la v16, puis par la v17 après l'ajout de
   (3b) et (6c), puis par la v17.1 après les corrections des mineurs 3 et 4 de la relecture de la v17 et du mineur 9 de la
-  relecture de T12b, sur des témoins, voir ci-dessous) :
+  relecture de T12b, puis par la v18 après l'ajout de (4 partiel), (6d) et (6e) (mineur 5 de la deuxième relecture de
+  T12b, mineur 3 de la troisième), sur la note livrée et sur des témoins, voir ci-dessous) :
 
     ```sh
     N=docs/conception/COEDITION_SERVEUR_FOURNI.md
@@ -3990,6 +4131,22 @@ vérifications corrigé (titres, CRLF, limites, verdicts, marques, sources, rang
     for t in 'F2a' 'cas (iv)'; do awk '/^## 10\. /{b=1;next} /^## /{b=0} b' "$N" | grep -q "$t" || echo "section 10 : « $t » absent"; done
     for t in 'poste → serveur' 'serveur → point' 'WSL 2'; do awk '/^## 2\. /{b=1;next} /^## /{b=0} b' "$N" | grep -q "$t" || echo "section 2 : « $t » absent"; done
     awk '/^## 7\. /{b=1;next} /^## /{b=0} b' "$N" | grep -q 'WSL 2' || echo "section 7 : « WSL 2 » absent"
+    # (4 partiel) (v18) aucune source « src-N » sur un hôte que le §0 dit refusé (hôtes cités entre la ligne du §0 qui dit
+    #      « refuse » et « jamais [V] ») ; le reste de (4) en relecture
+    H=$(awk '/^## 0\. /{b=1;next} /^## /{b=0} b && /refuse/{r=1} b && r {print} b && r && /jamais \[V\]/{r=0}' "$N" | grep -o -E '`[a-z0-9.-]+\.[a-z]{2,}`' | tr -d '`' | sort -u)
+    awk '/^## Sources/{s=1;next} /^## /{s=0} s && /^- src-[0-9]+ :/' "$N" | while IFS= read -r x; do
+      h=$(printf '%s\n' "$x" | grep -o -E 'https?://[^/ ]+' | head -1 | sed -E 's|https?://||')
+      [ -n "$h" ] && printf '%s\n' "$H" | grep -qxF "$h" && echo "source sur un hôte refusé au §0 : ${x%% —*}"
+    done
+    # (6d) (v18) un verdict ou un effet « non établi » exige le point (vi) au §10
+    S10=$(awk '/^## 10\. /{b=1;next} /^## /{b=0} b' "$N")
+    if printf '%s\n' "$S10" | grep -q -E '^(Point courant|Limites gratuites) — [A-Za-z]+ : non établi — '; then
+      printf '%s\n' "$S10" | grep -q '^\*\*(vi) ' || echo "section 10 : point (vi) absent alors qu'un verdict ou un effet est « non établi »"
+    fi
+    # (6e) (v18) un verdict « sous condition » ou « non » dont la ligne marque le fonctionnement « non essayé », « ni établi »
+    #      ou « non établi » est rendu (règle (6 quater) : la condition remplie, le fonctionnement doit être établi)
+    awk '/^## 10\. /{b=1;next} /^## /{b=0} b && /^Point courant — [A-Za-z]+ : (sous condition|non) — / && /(non essayé|ni établi|non établi)/' "$N" |
+      sed -E 's/^Point courant — ([A-Za-z]+) : (sous condition|non) — .*/verdict « \2 » tenu par une hypothèse ou un fait non établi : \1/'
     rm -r "$T"
     ```
 
@@ -3997,7 +4154,9 @@ vérifications corrigé (titres, CRLF, limites, verdicts, marques, sources, rang
   seulement la ligne « information : … », qui n'est pas un défaut (v17.1). En plus :
   - (2) chaque `fichier:ligne` cité est relu par `sed -n` à la tête d'intégration, sans écart ;
   - (4) aucun fait d'un hôte injoignable n'est marqué [V] (la relecture rejoue un échantillon de WebFetch ou de `curl`) ;
-    une source `src-N` dont l'hôte figure parmi les hôtes injoignables du §0 est un défaut (relecture) ;
+    une source `src-N` dont l'hôte figure parmi les hôtes refusés du §0 est un défaut, **rendu par (4 partiel) depuis la
+    v18** ; un [V] suivi d'une adresse d'un tel hôte sans `src-N`, ou un hôte injoignable que le §0 ne nomme pas,
+    restent à la relecture ;
   - (5 bis) la rangée n° 18 est une question, pas une réponse (relecture ; la présence de F2a, F2b, F1 et F3 est contrôlée
     par (5) depuis la v17.1) ;
   - (6 bis) chaque verdict est tenu par ses sources : un `oui` pour un serveur qui exige des droits d'administrateur, WSL 2,
@@ -4007,6 +4166,14 @@ vérifications corrigé (titres, CRLF, limites, verdicts, marques, sources, rang
     une qualification restrictive de l'éditeur (« home use », « not recommended for production »…) est un défaut
     (relecture) ; (6c) ne voit que la ligne, par une liste de mots de limite : une ligne qui n'en cite aucun (« aucune »)
     passe le bloc et relève de cette règle ;
+  - **(6 quater)** (v18, mineur 3 de la troisième relecture de T12b et mineur 5 de la deuxième) : un verdict
+    `sous condition` exige que le fonctionnement du serveur sur un point courant, la condition remplie, soit **établi
+    par un essai, ou par une documentation de l'éditeur lue [V]** ; une condition seulement nécessaire, un fonctionnement
+    [H] (« non essayé ») ou [N], ou une documentation lue par extrait [S] ne l'établissent pas : le verdict est alors
+    `non établi` ; de même, `non` exige un échec établi (essai, ou documentation de l'éditeur lue [V]). Défaut de
+    relecture ; (6e) n'en voit que les mots (« non essayé », « ni établi », « non établi ») : une ligne qui tait
+    l'hypothèse lui échappe. Le §0 de la note livrée est plus strict (« Seul un essai réel […] établirait qu'un serveur y
+    fonctionne », `COEDITION_SERVEUR_FOURNI.md:33-34`) : ce n'est pas un défaut, et la note n'est pas à reprendre ;
   - (7) la relecture adverse peut refuser la note (même règle que T12).
   Essais de calibrage faits par la v16 [V] (bloc extrait de la fiche par script et exécuté, `N` et `L` remplacés par les
   fichiers essayés ; témoins sous la sonde de la v16, non conservés) : sur une note conforme (§0 à §10, « Sources », deux
@@ -4076,10 +4243,37 @@ vérifications corrigé (titres, CRLF, limites, verdicts, marques, sources, rang
     (6 bis)), rangée qui répond (`r10`, (5 bis)), source sur un hôte injoignable (`f16`, `f17`, (4)) : le bloc ne rend rien ;
   - **capacité d'échouer** : le bloc de la v17 ne rend rien sur huit des neuf témoins de la v17.1 (seul `w08`, déjà couvert,
     est rendu) ; note T12 : mêmes 9 lignes de (1a) qu'en v16 et v17.
-- Terminé quand : note et rangée intégrées après la relecture adverse ; aucun code.
-- Dépend de : rien (T12 intégrée). Aucune décision du propriétaire ; **prête** (§3.3). Les cas (ii), (iv) et (v) ne sont
-  pas des conditions de T12b : c'est elle qui les établit ou les écarte, serveur par serveur ; leurs questions préparées
-  (§4.4) ne sont posées qu'après sa conclusion.
+  **Essais de la v18** [V] (mineur 5 de la deuxième relecture de T12b, mineur 3 de la troisième ; bloc extrait de cette
+  fiche par le script de la deuxième relecture (`extrait.sh` : du titre « **T12b — » au premier bloc `sh` qui suit
+  « - Vérifications », indentation retirée ; 88 lignes, dont les 16 ajoutées, au code identique à celui que proposent
+  `ajouts-v18.sh` et `ajout-6e.sh` des relectures) ; témoins et sorties sous
+  `/tmp/claude-0/-home-user-project-os-desktop/98775edd-a705-5db7-8dc4-96ebace828c8/scratchpad/sd/v18/`, non conservés :
+  `bloc-v18.sh`, `fraudes/<k>/`, `fraudes-resultats.txt`) :
+  - **note livrée** : bloc exécuté à la racine du dépôt, tel qu'extrait (`N` et `L` relatifs), par `bash` et par `sh`
+    (`dash`) : **sortie vide, code 0** ;
+  - **fraudes h1 et h4** de la troisième relecture (copies de la note v3, `4ca7f52`, sous `v18/fraudes/h1/` et
+    `v18/fraudes/h4/` ; bloc paramétré, `N` et `L` remplacés par `"$1"` et `"$2"`) : h1 (Collabora `sous condition`,
+    « [H, non essayé] » gardé) : « verdict « sous condition » tenu par une hypothèse ou un fait non établi : Collabora »
+    (6e) ; h4 (point (vi) retiré, deux `non établi`) : « section 10 : point (vi) absent alors qu'un verdict ou un effet
+    est « non établi » » (6d) ; **les mêmes fraudes rejouées sur la note livrée** (`h1-livree`, `h4-livree`) : mêmes
+    sorties ; le bloc de la v17.1 ne rend rien sur ces quatre copies ;
+  - **autres témoins** : `h6-livree` (ONLYOFFICE `non`, « ni établi ni exclu » et « [H, non essayé] » gardés) :
+    « verdict « non » tenu par une hypothèse ou un fait non établi : ONLYOFFICE » ; `g12-livree` (`src-12` redéfinie sur
+    `helpcenter.onlyoffice.com`, hôte refusé au §0) : « source sur un hôte refusé au §0 : - src-12 : https://… » (4
+    partiel ; rien avec le bloc de la v17.1) ; notes v1 (`5d79c39`) et v2 (`b3a33b6`) : (6e) rend « ONLYOFFICE » et
+    « Collabora », comme l'avait relevé la troisième relecture ; h2, h3 et h5 : mêmes sorties qu'avec le bloc de la
+    v17.1 ; c1 (corrections de la troisième relecture) : **rien** ; note T12 : mêmes 23 lignes qu'avec le bloc de la
+    v17.1 ;
+  - restent à la relecture : une ligne `sous condition` qui tait l'hypothèse ((6 quater)) ; un fait [V] d'un hôte refusé
+    sans `src-N` ((4)).
+- Terminé quand : note et rangée intégrées après la relecture adverse ; aucun code. **v18** : approuvée par la troisième
+  relecture adverse, livrée (`bffbfa6`) et fusionnée dans la branche d'intégration par `128724b4` [V, §1.3 decies] ;
+  restent le registre et `STATUS.md`, que la coordination écrit (§3.5).
+- Dépend de : rien (T12 intégrée). Aucune décision du propriétaire ; **prête** à la v17 (§3.3), **livrée** depuis. Les
+  cas (ii), (iv) et (v) ne sont pas des conditions de T12b : c'est elle qui les établit ou les écarte, serveur par
+  serveur ; leurs questions préparées (§4.4) ne sont posées qu'après sa conclusion. **v18** : conclusion rendue (deux
+  verdicts `non établi`, deux effets `restreignent le choix`) ; cas (ii) posé et répondu pour les deux serveurs (Q-SD-18,
+  Q-SD-19, §4.2 ter) ; cas (iv) et (v) non posés.
 
 **T13 — Coédition par un serveur existant de l'organisation : connecteur à renseigner et hôte au point** (refaite ;
 famille connecteurs (M), K pour le point, FORMATS, COORD pour la fenêtre ; D-SD-7, Q-SD-17 (2) ; **secrets et rappel
@@ -4150,14 +4344,14 @@ repris en v15**)
   que le rappel atteint le point).
 - Terminé quand : essais verts ; le connecteur affiche son origine ; essai de bout en bout vert pour les deux serveurs.
 - Dépend de : **l'avis juridique** sur le lien entre le connecteur et un serveur AGPL (note T12 §5, l. 150 ; rangée de
-  T12b au tableau juridique) — condition humaine ; T12b intégrée ; T11 ; T3+T3v (contenu des versions au point) ; CF0
-  (catalogue, intégrée) et CF-S (essai de connexion, rangement) de la fiche `connecteurs` ; moment A de `src/main/**`
+  T12b au tableau juridique) — condition humaine ; T12b intégrée (v18 : fusionnée par `128724b4`, §1.3 decies) ;
+  T11 ; T3+T3v (contenu des versions au point) ; CF0 (catalogue, intégrée) et CF-S (essai de connexion, rangement) de la fiche `connecteurs` ; moment A de `src/main/**`
   (COORD) ; CF-X et X4 seulement si un adaptateur venait d'une extension (aucun ici). **Non prête** (§3.3).
 
 **T13s — Serveur de coédition libre fourni avec le produit, au choix de l'administrateur** (nouvelle ; O pour
 l'hébergement, COORD pour l'installateur et la fenêtre, K pour le relais ; Q-SD-17 (1)) — sous-tranches **T13s-O**
 (ONLYOFFICE) et **T13s-C** (Collabora), en série (mêmes fichiers) ; forme et voie réseau reprises en v15 ; **condition
-par serveur ajoutée en v16**
+par serveur ajoutée en v16** ; **condition affichée (Q-SD-19) en v18**
 - Décision [D, Q-SD-17 (1), lecture de la coordination] : « un serveur de coédition libre et gratuit est fourni avec
   l'installateur, au choix de l'administrateur entre ONLYOFFICE et Collabora » ; réponse du propriétaire : « je souhaite
   quelque chose intégré à l'outil dans l'installeur mais que cela reste gratuit ».
@@ -4166,6 +4360,12 @@ par serveur ajoutée en v16**
   propriétaire au cas (ii) du §4.4 pour ce serveur, et dans la limite de cette réponse (par exemple : condition affichée,
   point installé à part seulement, ou serveur non fourni). Si le propriétaire écarte un serveur, sa sous-tranche n'est pas
   construite ; l'autre peut l'être. La coordination ne restreint ni ne conditionne seule « au choix de l'admin ».
+  **v18** : T12b rend `non établi` pour les deux serveurs ; le propriétaire a répondu pour les deux (Q-SD-18 : « Décider
+  sans essai » ; Q-SD-19 : « Garder les deux, condition affichée (Recommandé) » ; §4.2 ter) : **ONLYOFFICE et Collabora
+  restent au choix de l'administrateur**, et T13s-O comme T13s-C sont conçues avec la **condition affichée** (contenu et
+  essai (5) ci-dessous). Dans la limite de cette réponse [P] : un résultat qui en sort (serveur qui ne tourne pas sur un
+  point courant, la condition remplie ; condition Windows Server ou édition payante) ramènerait la coordination vers le
+  propriétaire (§4.4) ; elle ne le tranche pas seule.
 - **Forme** [P] : **F2a** (paquet officiel non modifié dans l'installateur de Project OS), si T12b l'établit faisable et
   si l'avis juridique l'admet. **F1 ou F2b seulement après la confirmation du propriétaire** (cas (iv) du §4.4) : elles
   s'écartent de la lettre de la décision ; la coordination ne fixe pas seule le sens de « dans l'installeur ».
@@ -4180,9 +4380,12 @@ par serveur ajoutée en v16**
   - écran d'administration du point (« Serveur de coédition sur ce poste », module `hosting`) : choix entre ONLYOFFICE et
     Collabora ; affichage, avant l'installation, des limites de l'édition gratuite, de la mémoire et du disque requis, des
     prérequis du poste (Windows Server, WSL 2, virtualisation, droits d'administrateur) et des mentions de licence
-    (article 7 d'ONLYOFFICE, sources offertes) ; refus expliqué si un prérequis manque — **seulement pour un prérequis
-    que le verdict de T12b ou la réponse du propriétaire au cas (ii) admet** ; un serveur que le propriétaire n'a pas
-    retenu n'est pas proposé ;
+    (article 7 d'ONLYOFFICE, sources offertes) ; **condition affichée** (v18, Q-SD-19) : pour le serveur choisi, l'écran
+    nomme la condition du poste (droits d'administrateur, WSL 2, virtualisation), **explique
+    l'action à faire une fois par un administrateur** (par exemple activer WSL 2 avec un compte administrateur du PC) et
+    **refuse l'installation tant qu'elle n'est pas faite** — seulement pour une condition que la réponse du propriétaire
+    admet ; la condition exacte suit la voie que T13s établit par ses essais (§1.3 decies (a), (b)) ; un serveur que le
+    propriétaire n'a pas retenu n'est pas proposé ;
   - **contrôles de construction étendus** (COORD ; F2a ou F2b) : le serveur livré est inventorié par
     `scripts/check-licenses.mjs`, ses avis et ses sources vérifiés, et borné par une exception propre sur le modèle de
     `ONE_MPL_EXCEPTION` (`licences-lib.mjs:17-22`) ; `scripts/check-package.mjs` contrôle son dossier ;
@@ -4202,8 +4405,10 @@ par serveur ajoutée en v16**
   poste ne charge pas l'éditeur ou retombe sur la présence ; (2) serveur absent : mode `coedition` refusé, présence ;
   (3) mentions de licence et lien vers les sources visibles dans l'écran (rouge si absents) ; (4) seulement si F1 est
   confirmée : paquet dont l'empreinte diffère, refus, rien d'installé ; (5) prérequis manquant (mémoire, WSL,
-  virtualisation, droits) : refus expliqué avant toute installation ; (6) **aucune requête** vers le serveur simulé de
-  publication au démarrage du point ni à l'ouverture de l'écran (compteur à 0, rouge sinon) ; sur le geste
+  virtualisation, droits) : refus expliqué avant toute installation, l'écran nommant l'action à faire une fois par un
+  administrateur (rouge si l'installation part sans la condition ou si l'action n'est pas dite) ; la condition remplie
+  (WSL 2 activé, droits accordés), l'installation est proposée (rouge si elle reste refusée) (v18, Q-SD-19) ;
+  (6) **aucune requête** vers le serveur simulé de publication au démarrage du point ni à l'ouverture de l'écran (compteur à 0, rouge sinon) ; sur le geste
   « Vérifier maintenant » : avertissement de version, aucune mise à jour sans l'administrateur ; (7) arrêt du point :
   arrêt du serveur ; (8) voie (a) : depuis un **autre poste**, le serveur ne répond ni sur l'adresse réseau de la machine,
   ni, sous WSL 2 en NAT, sur l'adresse de la machine virtuelle, ni, en mode « mirrored », sur une adresse de l'hôte
@@ -4216,9 +4421,10 @@ par serveur ajoutée en v16**
   HTTP hors de la boucle locale) ; (9) recette humaine sur Windows 11 avec deux PC
   (Q-CF-B), dont le cas du poste qui héberge le point.
 - Terminé quand : (1) à (9) verts pour le serveur de la sous-tranche, sur l'assemblage.
-- Dépend de : **l'avis juridique** sur la forme de diffusion (condition humaine) ; T12b intégrée ; **pour chaque
-  sous-tranche, un verdict `oui` de T12b pour son serveur ou la réponse du propriétaire au cas (ii)** (v17 : aussi
-  quand la ligne « Limites gratuites » de son serveur rend `restreignent le choix` ou `non établi`) ; T13 ; en F1 ou
+- Dépend de : **l'avis juridique** sur la forme de diffusion (condition humaine) ; T12b intégrée (v18 : fusionnée par
+  `128724b4`) ; **pour chaque sous-tranche, un verdict `oui` de T12b pour son serveur ou la réponse du propriétaire au
+  cas (ii)** (v17 : aussi quand la ligne « Limites gratuites » de son serveur rend `restreignent le choix` ou
+  `non établi`) — **v18 : réponse donnée pour les deux serveurs** (Q-SD-18, Q-SD-19 : condition affichée) ; T13 ; en F1 ou
   F2b, la confirmation du propriétaire (cas (iv)) ; avec la voie (β) des correctifs, sa réponse au cas (v) (v17 ; (α)
   est la voie par défaut) ; moment A pour `hosting/**` (O, suspendu, §1.4), l'installateur (COORD),
   `sync-server/**` (K) et `src/main/**` (COORD). **Non prête**.
@@ -4383,18 +4589,19 @@ préalable au statut « vérifié ». Dépend de : toutes.
 ### 3.2 Ordre exact
 
 **Séquence unique de construction** (une tranche à la fois par fichier partagé ; des tranches à fichiers disjoints
-peuvent courir en parallèle, avec leurs commits de `types.ts` dans cet ordre ; T6b, T2b, T2c et T3a sont intégrées) :
+peuvent courir en parallèle, avec leurs commits de `types.ts` dans cet ordre ; T6b, T2b, T2c et T3a sont intégrées ;
+v18 : T12b et T3a-f sont livrées) :
 
-(T3a-f ⇄ T1c, T1c après `ap-T17`) → T1d → T0 → T0k → T0p → T0r → T0n → T0j → T0m (T0m-p compris) → T6r → T2 → T3+T3v →
-T3b → T3c → T3d → T3e → T9 → T11 → T4 → T4p → T5 → T7 → T8 → T13 → T13s-O → T13s-C → T13m → T10. **T12** (évaluation, sans
-code) est **intégrée** (`f0a70fff`) ; **T12b** (documentaire) court dès maintenant, en parallèle de tout (aucun fichier
-commun) ; **T3a** et **T2c** sont intégrées (`7129ee55`, `dd69c3ab`) ; **T3a-f** (finitions) court dès son moment A, avant
-T1c sur `sync/service.ts` si elle est lancée la première (« ⇄ » : ordre réversible, un chantier à la fois sur ce
-fichier). T13 et T13s attendent **l'avis juridique** (condition humaine) et T12b ; T13m attend T13 (donc, par elle,
-l'avis juridique) et la vérification Microsoft à la source. Aucune tranche n'attend une décision du propriétaire ; T13s
-en F1 ou F2b attendrait la confirmation du propriétaire (cas (iv) du §4.4) ; T13s-O ou T13s-C, pour un serveur dont le
-verdict de T12b n'est pas `oui` ou dont les limites gratuites restreignent le choix, attendrait sa réponse au cas (ii) ;
-T13s avec la voie (β) des correctifs, sa réponse au cas (v).
+T3a-f (livrée) → T1c (après `ap-T17`, fusionnée) → T1d → T0 → T0k → T0p → T0r → T0n → T0j → T0m (T0m-p compris) →
+T6r → T2 → T3+T3v → T3b → T3c → T3d → T3e → T9 → T11 → T4 → T4p → T5 → T7 → T8 → T13 → T13s-O → T13s-C → T13m → T10.
+**T12** (évaluation, sans code) est **intégrée** (`f0a70fff`) ; **T12b** (documentaire) est **livrée** (`bffbfa6`) et fusionnée dans la branche
+d'intégration (`128724b4`, v18) ; **T3a** et **T2c** sont intégrées (`7129ee55`, `dd69c3ab`) ; **T3a-f** (finitions)
+est **livrée** (`3fc1dfe`, `c76c0dd`), en attente d'intégration : l'ordre réversible « ⇄ » de la v17 est clos, T1c vient
+après elle sur `sync/service.ts` (un chantier à la fois sur ce fichier). T13 et T13s attendent **l'avis juridique**
+(condition humaine) ; T13m attend T13 (donc, par elle, l'avis juridique) et la vérification Microsoft à la source.
+Aucune tranche n'attend une décision du propriétaire ; T13s en F1 ou F2b attendrait la confirmation du propriétaire (cas
+(iv) du §4.4) ; T13s-O et T13s-C suivent la réponse du propriétaire au cas (ii) (v18, Q-SD-19 : les deux au choix,
+condition affichée) ; T13s avec la voie (β) des correctifs attendrait sa réponse au cas (v).
 
 Suite par fichier partagé [V, v17 : table d'ordre de passage du registre à `28479a52` (l. 543-559), qui fait foi pour les
 fichiers qu'elle nomme, et zone de la session SD à `157fb758` (l. 88) ; les autres suites sont celles de la fiche, à
@@ -4405,10 +4612,10 @@ inscrire au registre au moment A de chaque tranche ; fiches voisines relues sur 
 | `sync-server/authority.ts` | T6b (intégrée) → T3a (intégrée, `7129ee55`) → T0r → T0n → T3 → T3v → T3d → T3e → T11 → T4 → T4p → T5 ; les tranches de `uc08-visibilite` qui le touchent s'y insèrent au moment A |
 | `access/service.ts` | `fuites-historique-listes` (intégré) → T3a (intégrée) → registre l. 554 : `uc08-FRR` → `uc08-FIP-a` → `uc08-RO-2` → `uc08-ACC-3` → T4 de cette fiche (à inscrire à son moment A) |
 | `sync/contents.ts` | T3a (intégrée) → T3 → T3d → T3e → T4 → T4p |
-| `sync/service.ts` | T3a (intégrée ; initialisation du cycle, ligne du bilan) → **T3a-f** (ligne du bilan, poste à plusieurs comptes) ⇄ **T1c** (`resolution`, résultats d'envoi et tirage d'une écriture marquée `effect_absent`, échec du rejeu) → T0 (`journalResolution`, `designate`) → T0k → T0p (`onOwnReturn`, `appliedOnReturn`, `onApplied`) → T0r → T3 → T3v → T3d → T3e → T11 → T4 → T5 |
+| `sync/service.ts` | T3a (intégrée ; initialisation du cycle, ligne du bilan) → **T3a-f** (livrée, `3fc1dfe`, `c76c0dd`, en attente d'intégration ; ligne du bilan, poste à plusieurs comptes) → **T1c** (`resolution`, résultats d'envoi et tirage d'une écriture marquée `effect_absent`, échec du rejeu) → T0 (`journalResolution`, `designate`) → T0k → T0p (`onOwnReturn`, `appliedOnReturn`, `onApplied`) → T0r → T3 → T3v → T3d → T3e → T11 → T4 → T5 |
 | `sync/index.ts` | **T1c** (migration) → T0 (migration `designated_by`) → T0k → T0r → T3v → T3e |
 | `sync/recovery-fields.ts`, `tests/integration/recovery-fields-inventory.test.ts` | registre l. 556 (pour `recovery-fields.ts`) : **T1c** → `ap-T15` → `ap-T14` ; suite de la fiche, à inscrire au moment A de chaque tranche : T0 (`pinnedFields`) → T0n (`pointFields`) → T0j → T0m → T3 → T4 → T4p → T7 → T8 ; CF8 (`connecteurs`) au moment A |
-| `core/access/catalog.ts`, `tests/unit/access.test.ts` | **registre l. 552 (fait foi)** : `ap-T0` (intégrée, `2f9d3406`) ; puis `ap-T17` → **T1c** (méthodes du dossier, `always`, plafond) → `uc08-RJ` → `uc08-ACC-1b` → `ap-T6` → `ap-T9` → `ap-T15` → `ap-T14` ; T3, T3d, T11, T4, T4p de cette fiche s'y inscrivent à leur moment A (demande à la coordination, §3.5). T1c ne commence qu'après l'intégration d'`ap-T17` (v17 : la rangée de la v16, « T1c → `ap-T0` … réversible », était périmée) |
+| `core/access/catalog.ts`, `tests/unit/access.test.ts` | **registre l. 552 (fait foi)** : `ap-T0` (intégrée, `2f9d3406`) ; puis `ap-T17` (v18 : fusionnée dans la branche d'intégration par `bdf9589`, registre à mettre à jour) → **T1c** (méthodes du dossier, `always`, plafond) → `uc08-RJ` → `uc08-ACC-1b` → `ap-T6` → `ap-T9` → `ap-T15` → `ap-T14` ; T3, T3d, T11, T4, T4p de cette fiche s'y inscrivent à leur moment A (demande à la coordination, §3.5). T1c ne commence qu'après l'intégration d'`ap-T17` (v17 : la rangée de la v16, « T1c → `ap-T0` … réversible », était périmée) |
 | `tests/unit/migrations-frozen.test.ts` | entrée ajoutée par l'intégrateur (coordination, registre l. 547-548) de chaque tranche qui ajoute une migration (`cf-CF0`, `ap-T0` : intégrées ; puis ACC-1b, T1c, T0, T0r, T3v, T3e, T2…) ; une intégration à la fois |
 | `core/sync/journal.ts`, `core/contracts/capture.ts` | T0 |
 | `api/dispatcher.ts`, `app/backend-app.ts` | T0 → T3 (`stationMethods`, règle de l'appel imbriqué) |
@@ -4431,11 +4638,11 @@ inscrire au registre au moment A de chaque tranche ; fiches voisines relues sur 
 | `modules/hosting/**`, `HostingPage.tsx` | T3d (O, alerte de place) → T13s-O → T13s-C |
 | `src/main/coedit-window.ts` (nouveau), `src/main/main.ts` | T13 (fenêtre isolée) → T13s-O (vérification par empreinte) → T13s-C ; ordre avec les autres chantiers de `src/main/**` au moment A |
 | `connectors/**`, `core/connectors/catalog/**` | `cf-CF0`, `cf-E1b` (intégrées, `c48c2955`) → CF1a, CF-S… (fiche `connecteurs`, session CF) → T13 (adaptateurs, entrée « Coédition ») → T13m |
-| `docs/conception/COEDITION_SERVEUR_FOURNI.md` (nouveau), `docs/juridique/POINTS_A_VALIDER_LICENCE.md` | **T12b** seule |
+| `docs/conception/COEDITION_SERVEUR_FOURNI.md` (nouveau), `docs/juridique/POINTS_A_VALIDER_LICENCE.md` | **T12b** seule (livrée, fusionnée par `128724b4`, v18) |
 | `documents/one.ts` | T2c (intégrée) |
 | `tests/integration/documents-sans-borne.test.ts` | T2b (intégrée) → T2c (intégrée) |
-| `tests/integration/sync-depot-ecrivain-limite.test.ts` | T3a (intégrée) → **T3a-f** (essai (13), titre de (12)) |
-| `tests/integration/documents-one-gros.test.ts` | T2c (intégrée) → **T3a-f** (gardes de course par lien, en-tête) |
+| `tests/integration/sync-depot-ecrivain-limite.test.ts` | T3a (intégrée) → **T3a-f** (livrée : essais (13) et (14), titre de (12)) |
+| `tests/integration/documents-one-gros.test.ts` | T2c (intégrée) → **T3a-f** (livrée : gardes de course par lien, en-tête) |
 | `docs/guide/08-documents-modeles.md` | registre l. 559 (`docs/guide/**`) : `uc08-RO-2` → `uc08-FIP-b` → `uc08-ACC-4` ; la phrase des l. 82-83 visée par la relecture de T2c est demandée à la coordination (§3.5) |
 | `DocumentView.tsx` | T2 → T3 → T3v → T3b → T11 |
 | `renderer/features/sync/**` | **T1c** → T0r (`ConflictsSection.tsx`, `ReceivedDivergence.tsx`) → T3v |
@@ -4450,9 +4657,9 @@ inscrire au registre au moment A de chaque tranche ; fiches voisines relues sur 
 | `hosting/**`, `HostingPage.tsx` | T3d (O) |
 
 Étapes :
-1. **Maintenant** (après le moment A de chacune) : **T12b** dès maintenant ; **T3a-f** dès son moment A ; **T1c** dès
-   `ap-T17` intégrée (`catalog.ts`, `access.test.ts`, registre l. 552), après T3a-f sur `sync/service.ts` si T3a-f est
-   lancée la première, sinon avant elle (un chantier à la fois sur ce fichier) ; T2c et T3a sont intégrées ; inscrire au
+1. **Maintenant** (après le moment A de chacune) : T12b et T3a-f sont livrées (v18 ; T12b fusionnée, T3a-f à intégrer,
+   §3.5) ; **T1c** dès son moment A : `ap-T17` est fusionnée (`catalog.ts`, `access.test.ts`, registre l. 552, à mettre à
+   jour) et T1c part d'une tête qui contient T3a-f (`sync/service.ts`) ; T2c et T3a sont intégrées ; inscrire au
    registre les responsables de `core/links.ts`, `core/proposals.ts` et de `PromoteWizard.tsx`.
 2. Après T1c : **T1d**, puis **T0** (fichiers `sync/service.ts`, `sync/index.ts`, `recovery-fields.ts` après T1c ;
    `types.ts` après T1d), puis **T0k** et **T0p**.
@@ -4465,7 +4672,7 @@ inscrire au registre au moment A de chaque tranche ; fiches voisines relues sur 
 9. T7 après T0r et T3 (sa partie « modèles » après T4). T8 après T0, T0k, T0r, T0n, T3. T13 après l'avis juridique,
    T12b, T11, T3+T3v, CF0 et CF-S ; T13s-O puis T13s-C après T13 et l'avis juridique sur la forme de diffusion (et, en
    F1 ou F2b, après la confirmation du propriétaire) ; T13m après T13, CF5 et la vérification Microsoft à la source.
-9 bis. **T12b maintenant**, à tout moment : elle ne touche que deux documents.
+9 bis. **T12b** : livrée et fusionnée (v18) ; elle ne touchait que deux documents.
 10. T10 en dernier.
 
 Aucune tranche intégrée seule ne rouvre un défaut :
@@ -4501,7 +4708,8 @@ Aucune tranche intégrée seule ne rouvre un défaut :
 - **T13s-O et T13s-C ne sont construites, chacune, qu'après un verdict `oui` de T12b pour leur serveur sur un point
   courant, ou la réponse du propriétaire au cas (ii) pour ce serveur** : sinon la coordination fixerait seule ce que
   devient « Les deux, au choix de l'admin » (relecture de la v15, majeur) ; de même si les limites de l'édition gratuite
-  de ce serveur restreignent le choix ou ne sont pas établies (v17, mineur 6 de la relecture de la v16) ;
+  de ce serveur restreignent le choix ou ne sont pas établies (v17, mineur 6 de la relecture de la v16) ; v18 : réponse
+  donnée pour les deux serveurs (Q-SD-19 : condition affichée, essai (5) de T13s) ;
 - **T13s ne suit la voie (β) des correctifs (paquet de l'éditeur installé par l'administrateur) qu'après la réponse du
   propriétaire au cas (v)** : (α) est la voie par défaut, conforme à H-05 et R-05 (v17, mineur 7) ;
 - **T13 ne range aucun secret JWT sur un poste et ne télécharge un fichier rendu que depuis l'origine du serveur
@@ -4522,8 +4730,8 @@ Aucune tranche intégrée seule ne rouvre un défaut :
   l'invariant ne dépend pas de l'exactitude de `accountWritesInProject` ; elle ne change pas la lecture (le choix (ii)
   de la v12, qui privait un lecteur en retard, est retiré) ; ses essais (3), (4) et (7) le tiennent ;
 - **T1c après T3a sur `sync/service.ts`** : régions différentes du fichier (cycle et bilan ; résultats d'envoi et tirage),
-  mais un seul chantier à la fois ; T3a est intégrée ; **T3a-f et T1c** se suivent de même, dans l'ordre de lancement
-  (T3a-f touche la seule ligne du bilan) ;
+  mais un seul chantier à la fois ; T3a est intégrée ; **T3a-f puis T1c** (v18 : T3a-f est construite ; elle ne touche
+  que la ligne du bilan) ;
 - **T1c après `ap-T17` sur `catalog.ts` et `access.test.ts`** (registre l. 552) : un plafond de méthodes `always` et une
   ligne de catalogue changés par deux tranches à la fois se contrediraient ;
 - **T3a-f garde le compte nommé** : le bilan nomme le titulaire dont le dépôt est refusé, jamais le compte de l'écriture
@@ -4550,7 +4758,9 @@ passage) : `ap-T17`, puis `sd-T1c`, `uc08-RJ`, `uc08-ACC-1b` sur `catalog.ts` ; 
 `uc08-E2-b`, `uc08-RO-2` ; sessions de domaine UC08, AP, CF, SEC : fiches seulement à la lecture. Limite : clone
 superficiel et arbres des autres sessions non observables d'ici (§1.4). **État lu à `52339cf8` (v16, historique)** :
 `sd-T2c` et `sd-T3a` en finitions, `ap-T0` en construction, `uc08-E2`, `uc08-ACC-1a` en finitions, `uc08-T8b` et
-`uc08-RO-1` lancées ; `cf-CF0` et `cf-E1b` intégrées.
+`uc08-RO-1` lancées ; `cf-CF0` et `cf-E1b` intégrées. **v18** : P-8 non refaite ; seule la branche d'intégration est
+relue, à `128724b4` : T12b et `ap-T17` y sont fusionnées, T3a-f non ; le registre n'y nomme encore ni T12b, ni T3a-f, ni
+T17 [V, §1.3 decies].
 Les lignes ouvertes avant la reprise (CH-40 « accepté », CH-49, CH-79 à CH-87, `TECH.integrite-audit`, M, O) ne bloquent
 pas. Les documents de la coordination (`CONTRACTS.md`, `STATUS.md`, guide, registre) ne comptent pas dans la disjonction
 (§2.12). Chaque tranche est lancée après son moment A.
@@ -4565,7 +4775,7 @@ en-tête), `uc08-visibilite` v17 (`8adfbe26`, « brouillon à relire ») ; état
 | `cf-CF0` | **intégrée** (`5b6cd1a6`, `c48c2955`) | — | aucun désormais (l'entrée de `migrations-frozen.test.ts` est dans la tête) | aucun |
 | `cf-E1b` | **intégrée** (`43d0b2ad`, `c48c2955`) | `src/backend/modules/connectors/access.ts`, `connectors/index.ts`, `connectors-acces-realignement.test.ts`, `connectors-equipe-constat.test.ts` | aucun ; couplage d'essais avec T1c (réalignement) | registre : « la seconde intégrée rejoue les essais de réalignement de l'autre » : T1c rejoue `connectors-acces-realignement.test.ts` |
 | `ap-T0` | **intégrée** (`2f9d3406`) | `src/core/contracts/api/providers.ts`, `src/core/providers/**`, `src/backend/modules/providers/**`, `src/core/access/catalog.ts` (trois lignes du bloc providers), une entrée de `migrations-frozen.test.ts`, `access-precisions-m.test.ts`, essais | aucun désormais | aucun (la v16 mettait T1c après `ap-T0` : condition remplie) |
-| `ap-T17` | **en file**, première sur `catalog.ts` (registre l. 552) | `src/core/access/catalog.ts` (libellé du groupe), `tests/unit/access.test.ts` (essai du libellé) | `catalog.ts`, `access.test.ts` (T1c) | **T1c après l'intégration d'`ap-T17`** (registre l. 545 et 552) |
+| `ap-T17` | **en file**, première sur `catalog.ts` (registre l. 552) ; **v18 : fusionnée dans la branche d'intégration** (`80250b0`, par `bdf9589`) [V], registre à mettre à jour | `src/core/access/catalog.ts` (libellé du groupe), `tests/unit/access.test.ts` (essai du libellé) | `catalog.ts`, `access.test.ts` (T1c) | **T1c après l'intégration d'`ap-T17`** (registre l. 545 et 552) |
 | `uc08` RJ | en file, **après T1c** (registre l. 552) | `src/core/access/catalog.ts` (une ligne du bloc des réunions), essai | `catalog.ts` (T1c) | registre l. 552 : `sd-T1c` → `uc08-RJ` (fait foi ; la fiche `uc08-visibilite` v16, l. 1083-1085, laissait l'ordre à l'ordre de lancement) |
 | `uc08` T8b, RO-1 | **intégrées** (`f0876a86`, `785839a7`) | T8b : `docs/guide/etats.md`, `docs/guide/03-methodes-studio.md`, `tests/unit/guide-limites-uc08.test.ts` ; RO-1 : `src/core/access/partial-write.ts`, `tests/unit/acces-lecture-seule-regle.test.ts` | aucun (son essai de cohérence exclut les règles `always`, dont les quatre de T1c) | aucun |
 | `uc08` E2, ACC-1a | **intégrées** (`c674e4a3`, `ac9058c7`) | `src/backend/modules/core/{handlers,proposals}.ts`, `src/core/access/designation.ts`, essais | aucun | aucun désormais |
@@ -4577,24 +4787,29 @@ en-tête), `uc08-visibilite` v17 (`8adfbe26`, « brouillon à relire ») ; état
 la v13, complétée par la v17 avec le texte de leurs constructeurs (§3.1) ; les défauts mineurs de leurs dernières
 relectures forment **T3a-f**.
 
-**Prêtes aujourd'hui, dans l'ordre de lancement recommandé** :
+**Livrées par la session SD depuis la v17.1** (v18, §3.5) : **T12b** (`bffbfa6`, fusionnée dans la branche
+d'intégration par `128724b4`) et **T3a-f** (`3fc1dfe`, `c76c0dd`, en attente d'intégration).
+
+**Prête aujourd'hui** (v18) : **T1c** seule. Les rangées 1 et 2 du tableau sont celles de la v17, gardées pour
+l'historique et marquées « livrée » :
 
 | Ordre | Tranche | Fichiers | Décision ouverte ? | Intégrable seule | Essais qui peuvent échouer |
 |---|---|---|---|---|---|
-| 1 | **T12b** (session SD, documentaire ; v17.1 : la rangée de `POINTS_A_VALIDER_LICENCE.md`, hors zone SD, attend son moment A, §3.5 point 8) | `docs/conception/COEDITION_SERVEUR_FOURNI.md` (nouveau), `docs/juridique/POINTS_A_VALIDER_LICENCE.md` (une rangée) | aucune (Q-SD-17 prise) ; l'avis juridique n'est pas une condition de T12b : elle le prépare ; les cas (ii) et (iv) ne sont pas des conditions : T12b les établit ou les écarte, serveur par serveur | oui : deux documents, aucun code, aucun contrat | bloc de vérifications exécuté par la v16 sur six témoins : (1a) rougit sur chaque `[V]` sans source, même sur une ligne qui en porte un autre sourcé, et sur un §0 absent ; (1b) sur un `src-N` non défini ; (3) sur une section manquante ou un titre non numéroté ; (5) sur une rangée n° 18 absente ou sans renvoi aux rangées n° 10 et n° 12 ; (6) sur un verdict de serveur absent ou illisible, un verdict autre que `oui` sans « cas (ii) », l'absence de F2a, du cas (iv), d'un sens de flux ou de WSL 2 ; **v17, sur sept variantes d'un témoin conforme** : (3b) sur un §0 placé en dernier, des numéros non croissants, « ## Sources » qui n'est pas en dernier ; (6c) sur une ligne « Limites gratuites » absente, illisible, ou qui restreint le choix sans « cas (ii) » ; le bloc de la v16 ne rendait rien sur ces variantes ; **v17.1** : (3) sur un `## 11.`, un `## Sources` en double, un titre souligné ou indenté, sans fausse erreur en CRLF ; (6) et (6c) sur une ligne en double, citée dans une phrase, un verdict inventé, un « cas (ii) » nié, un effet `ne restreignent pas le choix` qui cite une limite ; (1a bis), (1b) et (5) sur une marque `[V ]` ou `[v, …]`, un `src-N` défini deux fois ou caché dans `[V, src-1, src-N]`, une rangée 18 sans F2b ou en double (essais au §3.1, T12b) ; (2), (4), (5 bis), (6 bis), (6 ter) en relecture ; la relecture adverse peut refuser |
-| 2 | **T3a-f** (K, FORMATS ; zone SD) ; en série avec T1c sur `sync/service.ts`, dans l'ordre de lancement | `src/backend/modules/sync/service.ts` (ligne du bilan), `tests/integration/sync-depot-ecrivain-limite.test.ts`, `tests/integration/documents-one-gros.test.ts` | aucune (option (a) [P] de la fiche, sans décision du propriétaire ; phrase du guide 08 sortie de la tranche et demandée à la coordination) | oui : aucun contrat, aucune migration ; le bilan reste vrai dans tous les cas (essais (11), (13)) ; les gardes de course n'ajoutent que des essais | (13) rouge à la tête ; (c1), (c2) rouges si `noFollow` est retiré de `documents/service.ts:1829` ou `:2017` ; (b), (d) contrôlés par `grep` |
-| 3 | **T1c** (K), **en série après l'intégration d'`ap-T17`** (`catalog.ts`, `access.test.ts` ; registre l. 552) et, sur `sync/service.ts`, après T3a-f si celle-ci est lancée la première ; `sd-T3a` et `ap-T0` sont intégrées | `src/backend/modules/sync/{realign,station,index,recovery,recovery-fields,service}.ts`, `src/core/contracts/api/sync.ts`, `src/core/access/catalog.ts`, `tests/unit/access.test.ts`, `src/renderer/features/sync/{RecoveryFolder,SyncPage}.tsx`, essais nouveaux (`tests/integration/sync-dossier-recuperation*.test.ts`, `tests/integration/recovery-fields-inventory.test.ts`, `tests/unit/recovery-fields-ecrans.test.ts`) ; à l'intégration, entrée de sa migration dans `tests/unit/migrations-frozen.test.ts` | aucune (D-SD-9 A prise ; O-4 (d) d'`assistants` tenue par la liste des champs saisis) | oui : elle remplace un retrait que la tête fait déjà ; aucun contrat non construit (`sync_ops.changes` existe) ; elle ne rejoue aucune écriture renvoyable ; ses méthodes sont `always` | (1), (13), (14), (15), (16b) dont (iv), (16d), (16e), (16f), (16g), (16h), (16i), (18b) rouges à la tête ou sans la pièce prévue ; (11), (16c), (17), (18), (19), (20), (21) rougissent si la déclaration propre au poste, la liste blanche, la clé unique, le compte, le nom de colonne, le classement ou le regroupement manquent |
+| 1 (v17) | **T12b**, **livrée** (v18 : `bffbfa6`, fusionnée par `128724b4`) (session SD, documentaire ; v17.1 : la rangée de `POINTS_A_VALIDER_LICENCE.md`, hors zone SD, attend son moment A, §3.5 point 8) | `docs/conception/COEDITION_SERVEUR_FOURNI.md` (nouveau), `docs/juridique/POINTS_A_VALIDER_LICENCE.md` (une rangée) | aucune (Q-SD-17 prise) ; l'avis juridique n'est pas une condition de T12b : elle le prépare ; les cas (ii) et (iv) ne sont pas des conditions : T12b les établit ou les écarte, serveur par serveur | oui : deux documents, aucun code, aucun contrat | bloc de vérifications exécuté par la v16 sur six témoins : (1a) rougit sur chaque `[V]` sans source, même sur une ligne qui en porte un autre sourcé, et sur un §0 absent ; (1b) sur un `src-N` non défini ; (3) sur une section manquante ou un titre non numéroté ; (5) sur une rangée n° 18 absente ou sans renvoi aux rangées n° 10 et n° 12 ; (6) sur un verdict de serveur absent ou illisible, un verdict autre que `oui` sans « cas (ii) », l'absence de F2a, du cas (iv), d'un sens de flux ou de WSL 2 ; **v17, sur sept variantes d'un témoin conforme** : (3b) sur un §0 placé en dernier, des numéros non croissants, « ## Sources » qui n'est pas en dernier ; (6c) sur une ligne « Limites gratuites » absente, illisible, ou qui restreint le choix sans « cas (ii) » ; le bloc de la v16 ne rendait rien sur ces variantes ; **v17.1** : (3) sur un `## 11.`, un `## Sources` en double, un titre souligné ou indenté, sans fausse erreur en CRLF ; (6) et (6c) sur une ligne en double, citée dans une phrase, un verdict inventé, un « cas (ii) » nié, un effet `ne restreignent pas le choix` qui cite une limite ; (1a bis), (1b) et (5) sur une marque `[V ]` ou `[v, …]`, un `src-N` défini deux fois ou caché dans `[V, src-1, src-N]`, une rangée 18 sans F2b ou en double (essais au §3.1, T12b) ; (2), (4), (5 bis), (6 bis), (6 ter) en relecture ; la relecture adverse peut refuser |
+| 2 (v17) | **T3a-f**, **livrée** (v18 : `3fc1dfe`, `c76c0dd`, en attente d'intégration) (K, FORMATS ; zone SD) ; en série avec T1c sur `sync/service.ts`, dans l'ordre de lancement | `src/backend/modules/sync/service.ts` (ligne du bilan), `tests/integration/sync-depot-ecrivain-limite.test.ts`, `tests/integration/documents-one-gros.test.ts` | aucune (option (a) [P] de la fiche, sans décision du propriétaire ; phrase du guide 08 sortie de la tranche et demandée à la coordination) | oui : aucun contrat, aucune migration ; le bilan reste vrai dans tous les cas (essais (11), (13)) ; les gardes de course n'ajoutent que des essais | (13) rouge à la tête ; (c1), (c2) rouges si `noFollow` est retiré de `documents/service.ts:1829` ou `:2017` ; (b), (d) contrôlés par `grep` |
+| 1 (v18) | **T1c** (K), **en série après `ap-T17`** (`catalog.ts`, `access.test.ts` ; registre l. 552 ; v18 : fusionnée par `bdf9589`) et, sur `sync/service.ts`, après T3a-f (livrée) ; `sd-T3a` et `ap-T0` sont intégrées | `src/backend/modules/sync/{realign,station,index,recovery,recovery-fields,service}.ts`, `src/core/contracts/api/sync.ts`, `src/core/access/catalog.ts`, `tests/unit/access.test.ts`, `src/renderer/features/sync/{RecoveryFolder,SyncPage}.tsx`, essais nouveaux (`tests/integration/sync-dossier-recuperation*.test.ts`, `tests/integration/recovery-fields-inventory.test.ts`, `tests/unit/recovery-fields-ecrans.test.ts`) ; à l'intégration, entrée de sa migration dans `tests/unit/migrations-frozen.test.ts` | aucune (D-SD-9 A prise ; O-4 (d) d'`assistants` tenue par la liste des champs saisis) | oui : elle remplace un retrait que la tête fait déjà ; aucun contrat non construit (`sync_ops.changes` existe) ; elle ne rejoue aucune écriture renvoyable ; ses méthodes sont `always` | (1), (13), (14), (15), (16b) dont (iv), (16d), (16e), (16f), (16g), (16h), (16i), (18b) rouges à la tête ou sans la pièce prévue ; (11), (16c), (17), (18), (19), (20), (21) rougissent si la déclaration propre au poste, la liste blanche, la clé unique, le compte, le nom de colonne, le classement ou le regroupement manquent |
 
 Ordres imposés (v17) : **T1c** après l'intégration d'`ap-T17` (`catalog.ts` et `access.test.ts` ; registre l. 552 :
 « `ap-T17` → `sd-T1c` → `uc08-RJ` → `uc08-ACC-1b` → … » ; règle l. 545) ; `sd-T3a` et `ap-T0`, que la v16 attendait, sont
 intégrées (`7129ee55`, `2f9d3406`) ; T1c, intégrée après `cf-E1b`, rejoue ses essais de réalignement (registre l. 497) ;
 à son intégration, l'entrée de sa migration suit celle d'`ap-T0` dans `migrations-frozen.test.ts` (coordination).
-**T3a-f** et **T1c** partagent `sync/service.ts` : un chantier à la fois, dans l'ordre de lancement ; T3a-f, prête tout
-de suite, passe normalement la première, mais T1c ne l'attend pas si `ap-T17` est intégrée avant que T3a-f soit lancée.
-**T12b** n'a aucun ordre imposé et peut courir dès maintenant, en parallèle de tout.
+**T3a-f** et **T1c** partagent `sync/service.ts` : un chantier à la fois ; v18 : T3a-f est construite et livrée, T1c
+vient après elle et part d'une tête qui la contient. **T12b** est livrée (v18). **v18** : `ap-T17` est fusionnée dans la
+branche d'intégration (`bdf9589`) [V, §1.3 decies] ; la coordination met la ligne 552 du registre à jour.
 
-**Pourquoi T3a-f est déclarée prête** [P] : (1) aucune décision ouverte (option (a) choisie et justifiée par la fiche ;
-la phrase du guide, seul point qui touche un fichier hors zone, est sortie de la tranche) ; (2) fichiers dans la zone SD,
+**Pourquoi T3a-f était déclarée prête** (v17, historique ; livrée depuis) [P] : (1) aucune décision ouverte (option
+(a) choisie et justifiée par la fiche ; la phrase du guide, seul point qui touche un fichier hors zone, est sortie de
+la tranche) ; (2) fichiers dans la zone SD,
 hors de la table d'ordre de passage, et touchés par aucune autre tranche prise ni par aucune branche lue (§1.4) ; seul
 `sync/service.ts` est partagé avec T1c, prête en série ; (3) intégrable seule : ni contrat, ni migration, ni écran ;
 (4) essais capables d'échouer : (13) rouge à la tête, (c1) et (c2) rouges sous leurs mutations.
@@ -4622,11 +4837,12 @@ et, à l'intégration, `migrations-frozen.test.ts` ; T12b n'a aucun fichier comm
 | T2 | attend T1d (T2c intégrée) |
 | T3+T3v, T3b, T3c, T3d, T3e, T9, T11, T5, T7, T8, T10 | attendent des tranches non construites ; T3d touche aussi `hosting/**` (O, suspendu : ordre au moment A) ; T3a, que T11 attendait, est intégrée |
 | T4, T4p | attendent T3+T3v, T0n, T0p, T11 (D-SD-15 B prise) |
-| T13 | **avis juridique** (condition humaine) ; T12b ; T11, T3+T3v, CF-S (non construites) ; CF0 intégrée (`c48c2955`) ; moment A de `src/main/**` |
-| T13s-O, T13s-C | **avis juridique** sur la forme de diffusion ; T12b (forme faisable, voie réseau, **verdict du serveur sur un point courant**) ; si ce verdict n'est pas `oui`, ou si les limites gratuites de ce serveur restreignent le choix ou ne sont pas établies, réponse du propriétaire au cas (ii) pour ce serveur ; T13 ; en F1 ou F2b, confirmation du propriétaire (cas (iv)) ; avec la voie (β) des correctifs, réponse au cas (v) ; moment A de `hosting/**` (O), de l'installateur (dont `scripts/check-package.mjs`, à relever dans l'arbre `wt-q`, §1.4), de `sync-server/**` (relais) et de `src/main/**` |
+| T13 | **avis juridique** (condition humaine) ; T12b (livrée, fusionnée) ; T11, T3+T3v, CF-S (non construites) ; CF0 intégrée (`c48c2955`) ; moment A de `src/main/**` |
+| T13s-O, T13s-C | **avis juridique** sur la forme de diffusion ; T12b livrée (verdicts `non établi`, limites `restreignent le choix`) ; réponse du propriétaire au cas (ii) **donnée** pour les deux serveurs (v18, Q-SD-18, Q-SD-19 : condition affichée ; §4.3 point 28) ; T13 ; en F1 ou F2b, confirmation du propriétaire (cas (iv)) ; avec la voie (β) des correctifs, réponse au cas (v) ; moment A de `hosting/**` (O), de l'installateur (dont `scripts/check-package.mjs`, à relever dans l'arbre `wt-q`, §1.4), de `sync-server/**` (relais) et de `src/main/**` |
 | T13m | vérification Microsoft à la source (environnement, §4.3 point 4) ; T13 ; CF5 de la fiche `connecteurs` |
 
-Points techniques ou de coordination, non bloquants pour T12b, T3a-f et T1c (§4.3) : moments A (responsables de
+Points techniques ou de coordination, non bloquants pour T1c (§4.3 ; v18 : aussi les points 28 et 29) : moments A
+(responsables de
 `core/links.ts`, `core/proposals.ts`, `PromoteWizard.tsx`, ordre de `meetings/**` et de `backup/**`) ; sortie de la
 retenue d'une écriture dont le dépôt est refusé (point 11) ; le responsable de la partie « objets » de `migrate` (xvii-m) ;
 demandes à la coordination du §3.5 (inscription de T3a-f, phrase du guide 08, `LECTEUR_ONE.md`, `setArchived` ; v17.1 :
@@ -4650,12 +4866,13 @@ moment A de T12b et attribution de la rangée n° 18 du tableau juridique, rése
 - `UC42.formes-ecriture` (K, COORD, T6b : `writeForms`, CA-14) : **intégré** (`d7bd07e2`), ligne à inscrire avec sa
   référence ;
 - `UC42.roles-projet-convergents` (R ou COORD, T6r) ;
-- `UC42.documents-sans-borne` (FORMATS, T2b **intégrée** `27160be4` ; T2c, D-SD-14 A, **intégrée** `dd69c3ab` ; T3a-f pour
-  ses gardes de course par lien) ;
+- `UC42.documents-sans-borne` (FORMATS, T2b **intégrée** `27160be4` ; T2c, D-SD-14 A, **intégrée** `dd69c3ab` ; T3a-f,
+  livrée, pour ses gardes de course par lien) ;
 - `UC42.copie-travail-poste` (FORMATS pour le module, K pour `stationFiles`, T2) ;
 - `UC42.depot-ecrivain-limite` (K, T3a, **intégrée** `7129ee55` : dépôt ouvert à toute permission d'écriture qui peut
   atteindre le projet, règle non évaluée ; refus de dépôt jamais lu comme un jeton refusé ; retenue de l'opération
-  gardée ; lecture inchangée ; T3a-f : bilan vrai sur un poste à plusieurs comptes) ;
+  gardée ; lecture inchangée ; T3a-f, livrée (`3fc1dfe`, `c76c0dd`) : bilan vrai sur un poste à plusieurs comptes) ;
+  `UC42.envoi-titulaire` (K, T1s proposée au §4.3 point 29, si la coordination en fait une tranche) ;
 - `UC42.reaffirmation-retour` (FORMATS, T3 : ports `onOwnReturn` des documents, opérations désignées du module) ;
 - `UC42.documents-equipe` (FORMATS, T3 à T5, partie module, ports compris) ;
 - `UC42.documents-transport` (K, T3 à T5, partie canal et point, portée `grant`, lecteurs exhaustifs) ;
@@ -4663,10 +4880,12 @@ moment A de T12b et attribution de la rangée n° 18 du tableau juridique, rése
   `backup/**`, T3e : état servi sans les octets des fichiers, au-delà de 1 Gio) ;
 - `UC42.validation-equipe` (K pour la détection et le port, FORMATS pour le calcul, T3v) ;
 - `UC42.presence-direct` (K, FORMATS, T11) ; `UC42.coedition-evaluation` (COORD, T12, **intégrée** `f0a70fff` ; T12b,
-  session SD, évaluation du serveur fourni et dossier juridique, prête ; rangée du tableau juridique : §3.5 point 8) ; `UC42.coedition-connecteur` (famille connecteurs pour les
-  adaptateurs, K pour l'hôte au point, FORMATS pour la version, T13 ; condition : avis juridique) ;
+  session SD, évaluation du serveur fourni et dossier juridique, livrée `bffbfa6` et fusionnée `128724b4` ; rangée du
+  tableau juridique : §3.5 point 8) ; `UC42.coedition-connecteur` (famille connecteurs pour les adaptateurs, K pour
+  l'hôte au point, FORMATS pour la version, T13 ; condition : avis juridique) ;
   `UC42.coedition-serveur-fourni` (O, COORD pour l'installateur et la fenêtre, K pour le relais du point, T13s-O,
-  T13s-C ; conditions : avis juridique ; par serveur, verdict `oui` de T12b ou réponse du propriétaire au cas (ii) ; en
+  T13s-C ; conditions : avis juridique ; par serveur, verdict `oui` de T12b ou réponse du propriétaire au cas (ii), v18 :
+  donnée, condition affichée ; en
   F1 ou F2b, confirmation du propriétaire) ; `UC42.coedition-microsoft`
   (famille connecteurs, T13m ; après vérification à la source) ;
 - `UC42.modeles-prives` (K, FORMATS, T4p : magasins `local` et `own-account`) ;
@@ -4686,12 +4905,20 @@ défaut majeur sur le verdict d'ONLYOFFICE) [V du relecteur de T12b] : elle n'es
 troisième relecture adverse (aucun défaut bloquant ni majeur ; ses mineurs 1 et 2 corrigés au commit de livraison) :
 verdicts des deux serveurs `non établi`, cas (ii) ouvert pour les deux (§4.4). Mineur 3 de cette relecture (contrôles
 (6d), (6e) et définition de ce qui établit `sous condition`) : pour la v18 de la fiche.
+**v18 (2026-10-20)** : le mineur 3 est fait (bloc de T12b, règle (6 quater), §3.1 ; section 18). **Livraison de T12b
+inchangée** (rangée ci-dessous ; le « commit de livraison qui suit » est `bffbfa6` [V, `git log`]) ; fait relu [V,
+§1.3 decies] : la coordination l'a fusionnée dans la branche d'intégration par `128724b4` (avec `8f8052c`), sans écrire
+encore le registre ni `STATUS.md`. Le cas (ii) ouvert par T12b a été posé et répondu (Q-SD-18, Q-SD-19, §4.2 ter).
+**T3a-f est livrée** : rangée ajoutée ; elle n'est pas dans la branche d'intégration et s'y fusionne sans conflit [V,
+`git merge-tree --write-tree`].
 
 | Tranche | Commit | Fichiers | Ligne proposée pour le journal des contrats | Ligne proposée pour `STATUS.md` | Commandes et résultats |
 |---|---|---|---|---|---|
 | T12b (SD, documentaire) | `5d79c39`, `b3a33b6`, `4ca7f52` et le commit de livraison qui suit sur `claude/chantier-sd-documents` | `docs/conception/COEDITION_SERVEUR_FOURNI.md` (nouveau) ; `docs/juridique/POINTS_A_VALIDER_LICENCE.md` (rangée n° 18 ; fichier sans responsable au registre, demande 8) | aucune (aucun contrat touché) | « T12b (UC-26) : évaluation du serveur de coédition fourni ; verdicts point courant ONLYOFFICE et Collabora `non établi` (cas (ii)) ; aucune construction de T13s avant la réponse du propriétaire et l'avis juridique » | bloc de vérifications de T12b (fiche v17.1, extrait par script) : sortie vide, code 0 ; `npm run lint:overlaps` : aucun chevauchement ; 27 `fichier:ligne` relus ; trois relectures adverses (refusée, refusée, approuvée) |
+| T3a-f (SD ; K pour `sync/service.ts`, FORMATS pour l'essai des documents ; UC-42, UC-26) | `3fc1dfe`, `c76c0dd` sur `claude/chantier-sd-documents` (absents de la branche d'intégration à `128724b4` ; fusion sans conflit) | `src/backend/modules/sync/service.ts` (ligne du bilan et son commentaire, `:3036-3073`) ; `tests/integration/sync-depot-ecrivain-limite.test.ts` (option `second` de `chain()`, titre de (12), essais (13) et (14)) ; `tests/integration/documents-one-gros.test.ts` (en-tête, gardes de course par lien (c1), (c2)) | aucune (texte du bilan seulement ; ni contrat, ni migration, ni écran) | « T3a-f intégrée (`<hash>`) : bilan des dépôts refusés exact sur un poste à plusieurs comptes ; gardes de course par lien (c1), (c2) des gros `.one`. » (texte du rapport du constructeur) | essais ciblés (`sync-depot-ecrivain-limite`, `documents-one-gros`) : 2 fichiers, **40/40 verts** à `c76c0dd` (39/39 à `3fc1dfe`) ; `npm run typecheck` : 0 ; `npm run lint:boundaries` : « conformes » (aux deux commits) ; `npm run lint:overlaps` : « aucun chevauchement trouvé » (à `3fc1dfe`) ; **suite complète** (à `3fc1dfe`, `TMPDIR=/dev/shm/t3af npx vitest run --maxWorkers=3`) : 5524 essais, **5370 verts**, **10 rouges d'environnement connus** (lecteur OneNote facultatif absent, chemins sous `/dev`), 5 échecs attendus, 139 ignorés ; les 6 fichiers rouges rejoués sans la modification rendent les mêmes 10 rouges ; mutations : (13) rouge à la tête et si le compte de l'écriture trouvée est nommé, (11) rouge si la première forme est toujours rendue, (c1) et (c2) rouges sans `noFollow` (`documents/service.ts:1829`, `:2017`), (14) rouge sans le prédicat `carries` ; contrôles de texte : 5 `it.skipIf(process.platform === 'win32')`, en-tête « cinq », « droit rendu » absent ; **relecture hostile approuvée**, 2 mineurs corrigés par `c76c0dd` (essai (14) ; borne `LIMIT 2000` dite dans le commentaire) ; suite complète et `lint:overlaps` non relancés à `c76c0dd` (un commentaire et un essai du même fichier) [V du constructeur et du relecteur] |
 
-**Demandes à la coordination** (fichiers qui ne sont pas à la session SD ; rien n'y est modifié par la v17) :
+**Demandes à la coordination** (fichiers qui ne sont pas à la session SD ; rien n'y est modifié par la v17 ni par la
+v18 ; points 10 et 11 nouveaux en v18) :
 1. **`docs/formats/LECTEUR_ONE.md`, l. 11** (note du constructeur de T2c, notes du 2026-10-20, l. 129) : texte actuel [V] :
    « … la même capture par descripteur, limitée à 16 Mio » ; ajout proposé, mot pour mot : « Au-delà de 16 Mio (taille
    relevée sans suivre les liens), le fichier est conservé sans lecteur, sans texte extrait, avec la mention « texte non
@@ -4717,7 +4944,8 @@ verdicts des deux serveurs `non établi`, cas (ii) ouvert pour les deux (§4.4).
    l'écrit, ou donne un tour à la session SD.
 6. **Moment A de T3a-f** : inscrire la tranche au registre (fichiers `src/backend/modules/sync/service.ts`,
    `tests/integration/sync-depot-ecrivain-limite.test.ts`, `tests/integration/documents-one-gros.test.ts` ; session SD) ;
-   aucun de ces fichiers n'est dans la table d'ordre de passage.
+   aucun de ces fichiers n'est dans la table d'ordre de passage. **v18** : non fait avant la livraison ; repris au
+   point 10.
 7. **Table d'ordre de passage, `catalog.ts`** : T3, T3d, T11, T4 et T4p de cette fiche y touchent plus tard (§3.2) ; à
    inscrire à leur moment A. `recovery-fields.ts` : T0, T0n, T0j, T0m, T3, T4, T4p, T7, T8 de cette fiche y ajoutent leurs
    champs après T1c (§3.2) ; la file du registre (l. 556) ne nomme aujourd'hui que `sd-T1c`, `ap-T15`, `ap-T14`.
@@ -4735,6 +4963,20 @@ verdicts des deux serveurs `non établi`, cas (ii) ouvert pour les deux (§4.4).
    présent à `master` (`Common/config/default.json:286`). Demande : ajouter à la ligne une réserve « réglage absent du code
    de la version 10.0.0 publiée (`3e71b09`), présent dans la branche principale ; à relire sur la version livrée » ; la
    fiche (T12b section 7, §2.14) cite cette ligne et la reprendra à la prochaine révision.
+10. **Inscrire T3a-f au registre** (v18 ; CTRL-5) : la tranche est construite et livrée (`3fc1dfe`, `c76c0dd`) sans
+    entrée au registre [V : `grep -n "T3a-f"` du registre à la tête de la branche SD et à `128724b4` : rien] ; ses trois
+    fichiers (point 6) sont dans la zone de la session SD (registre l. 88 à `157fb758` et à `128724b4` :
+    `src/backend/modules/sync/**`, essais `sync*` et `documents*`) et hors de la table d'ordre de passage. Demande :
+    l'inscrire (`sd-T3a-f`, session SD, ses trois fichiers, état « livrée, à intégrer ») avant ou avec son intégration ;
+    écrire de même `sd-T12b` (point 8 ; fusionnée par `128724b4`) et `ap-T17` (fusionnée par `bdf9589`, ligne 552), et
+    les lignes de `STATUS.md` proposées ci-dessus.
+11. **Défaut préexistant de la boucle d'envoi** (v18 ; observation H1 de la relecture hostile de T3a-f, hors de la
+    tranche ; §4.3 point 29) : la boucle lit les 2000 premières écritures en attente du nœud, tous comptes
+    (`sync/service.ts:2669`), puis ne garde que celles du titulaire (`:2670`) [V, `sed -n`] ; si 2000 écritures d'un
+    autre compte précèdent celle du titulaire, celle-ci n'est jamais envoyée (sonde S3 du relecteur [V du relecteur]) ;
+    aucune donnée perdue. Demande : le garder comme point ouvert de la coordination, ou en faire une tranche future
+    courte (proposée : **T1s**, S, 1 à 2 cycles [H] ; après T1c sur `sync/service.ts`, ou dans T1c si la coordination
+    l'accepte à son moment A).
 
 ---
 
@@ -4813,6 +5055,19 @@ de cette fiche [P].
 | **Q-SD-17** | Coédition des fichiers Office (D-SD-7, niveau 3), réponse du propriétaire : « je souhaite quelque chose intégré à l'outil dans l'installeur mais que cela reste gratuit et si on a déjà un serveur dans notre organisation qu'on ait juste un connecteur à renseigner ou à connecter », et pour le serveur libre : « Les deux, au choix de l'admin » (ONLYOFFICE et Collabora). Lecture de la coordination, à confirmer par le propriétaire au besoin : (1) un serveur de coédition libre et gratuit est fourni avec l'installateur, au choix de l'administrateur entre ONLYOFFICE et Collabora ; (2) une organisation qui a déjà un serveur de coédition s'y branche par un connecteur à renseigner ; (3) Microsoft 365 n'est pas retiré : il reste à vérifier à la source (`docs/conception/COEDITION_LICENCES.md` §6) comme serveur existant d'une organisation ; (4) le propriétaire a été informé, avant de répondre, que la diffusion d'un serveur libre avec un produit propriétaire (D-16) impose des obligations de licence (AGPL pour ONLYOFFICE) et un avis juridique avant diffusion, et que la coédition simultanée dans l'application Word de bureau passe par le nuage de Microsoft. Remplace, pour la coédition, la ligne « Éditeur Office intégré (UC-26) » de `DEPENDENCIES.md` (OnlyOffice et Collabora écartés pour une distribution fermée), sous réserve de cet avis. | (1) → T12b (évaluation de la diffusion, des plateformes, des deux sens de flux, de la mémoire, de la taille, des mises à jour, des limites gratuites, du rappel vers le point) puis T13s-O et T13s-C, en forme F2a (dans l'installateur) ; F1 ou F2b seulement après confirmation du propriétaire (cas (iv) du §4.4, v15) ; (2) → T13 refaite (connecteur à renseigner, hôte au point) ; (3) → T13m (après vérification à la source) ; (4) → aucune tranche de coédition n'est intégrée sans l'avis juridique, condition humaine ; la coédition dans Word de bureau reste hors de T11 et de T13 (§2.15) ; (4) est une information donnée au propriétaire, citée et non reprise comme un fait (§4.3 point 20). La ligne de `DEPENDENCIES.md:182` est déjà revue. T11 inchangée. La question Q-SD-17 de la v13 (§4.4) est close. |
 | **Q-RO-IA** | (a) : un rédacteur de réunion à portée partielle peut faire extraire par l'assistant les actions de la transcription de sa réunion et publier ces propositions selon ses rôles ; il ne peut pas les accepter (Q-RO) ; toute autre demande à l'assistant lui est refusée. | Hors de cette fiche (fiches `assistants-projet-admin` et `uc08-visibilite`) : aucune tranche de cette fiche ne touche l'extraction ni la publication des propositions. |
 | **Q-DES-W** | (b) : sur une action où il est désigné, un compte de portée partielle modifie les champs et change l'état selon ses rôles, mais ne supprime ni ne crée ; le mode « lecture + modification » ouvre la même chose à une personne désignée qui ne lit pas l'action. | T5 : un compte de portée partielle désigné sur une action, ou une personne en mode « lecture + modification », peut enregistrer une version d'un document lié **si** `uc08-visibilite` lit « modifie les champs » comme le permettant (§4.3 point 16) ; dans ce cas, le dépôt de son contenu passe par T3a et la règle écrite du §2.10 s'applique (le chemin d'écriture hors des rôles est ajouté à `accountWritesInProject` par la tranche d'`uc08` qui l'ouvre). Q-ACC-W (a) reste : rien depuis une copie partielle. |
+
+### 4.2 ter Décisions prises le 20 octobre 2026 (session SD) [D]
+
+Réponses du propriétaire aux questions du cas (ii), posées par la session SD après la conclusion de T12b (verdicts
+ONLYOFFICE et Collabora `non établi`, §4.4), reprises **mot pour mot** de `docs/DECISIONS.md:201-202`, section
+« Synchronisation des documents (session `SD`, branche `claude/chantier-sd-documents`) » (`:197`). Chaque rangée de
+`DECISIONS.md` porte la question, la réponse du propriétaire et une note ou une lecture de la session : la colonne
+« Décision » les cite telles quelles. La colonne « Effet » est de cette fiche [P] ; elle ne décide rien de plus.
+
+| Code | Décision [D] | Effet dans la fiche |
+|---|---|---|
+| **Q-SD-18** | Question (cas (ii) de la fiche `sync-documents`, après T12b : verdicts ONLYOFFICE et Collabora « non établi » sur un point courant) : « Serveur de coédition fourni (ONLYOFFICE et Collabora) : on n'a pas pu vérifier qu'aucun des deux fonctionne sur un PC Windows 10 ou 11 ordinaire qui héberge le point d'équipe. […] Que fait-on maintenant ? » Réponse du propriétaire, mot pour mot : « Décider sans essai ». (Note de la session : la question voulait dire « on n'a pu vérifier ni que l'un ni que l'autre fonctionne » ; la tournure « qu'aucun des deux » était maladroite.) Effet : pas d'essai préalable exigé avant de décider ; la décision suivante (Q-SD-19) vaut sur des faits non vérifiés par un essai. | Aucun essai n'est exigé **avant** la décision du cas (ii) : pour ce cas, la règle « compléter d'abord l'évaluation » du verdict `non établi` (§4.4) ne retient plus la question ; Q-SD-19 vaut sur les faits de T12b, non vérifiés par un essai. Les verdicts de T12b restent `non établi` (la note livrée n'est pas reprise). Les vérifications du point (vi) de T12b ne sont pas retirées de la construction : T13s établit par ses essais la voie et la condition exacte (§3.1, T13s ; §1.3 decies (j)) [P]. |
+| **Q-SD-19** | Question : « Si l'essai confirme qu'il faut un administrateur du PC (pour ONLYOFFICE, ou pour activer WSL 2 pour Collabora), que préférez-vous pour chaque serveur ? » Réponse du propriétaire, mot pour mot : « Garder les deux, condition affichée (Recommandé) » (option décrite : « Les deux restent au choix ; l'écran explique l'action à faire une fois par un administrateur et refuse l'installation tant qu'elle n'est pas faite. Reste gratuit. »). Lecture de la session, à confirmer au besoin : ONLYOFFICE et Collabora restent tous deux au choix de l'administrateur ; T13s-O et T13s-C peuvent être conçues avec une condition affichée (droits d'administrateur, WSL 2, virtualisation) ; l'avis juridique reste une condition humaine de T13 et T13s ; le cas (iv) (forme hors installateur) et le cas (v) (voie des correctifs) ne sont pas tranchés par cette réponse. | Cas (ii) du §4.4 **posé et répondu** pour les deux serveurs (option (a) de la question préparée, « condition affichée ») : ONLYOFFICE et Collabora restent au choix de l'administrateur ; **T13s-O et T13s-C** sont conçues avec la condition affichée (droits d'administrateur, WSL 2, virtualisation ; l'écran explique l'action à faire une fois et refuse l'installation tant qu'elle n'est pas faite : contenu et essai (5) de T13s) ; elles restent soumises à **l'avis juridique** (condition humaine) et à **T13**. Les cas (iv) (forme hors de l'installateur) et (v) (voie des correctifs) ne sont pas tranchés : questions préparées, non posées (§4.4). La lecture de la session, « à confirmer au besoin », est reprise telle quelle, sans extension. Relevé sans rien décider (§4.3 point 28) : l'action « à faire une fois » face à l'élévation à chaque mise à jour de l'installateur Windows d'ONLYOFFICE, et les limites gratuites, dont la réponse citée ne parle pas. |
 
 ### 4.3 Points ouverts [O] : techniques, de coordination ou d'environnement (aucun pour le propriétaire)
 
@@ -4975,12 +5230,47 @@ de cette fiche [P].
       moment A ; aucune tranche prête de cette fiche n'en dépend.
     Aucune question au propriétaire : les deux décisions sont prises ; leur effet sur T5 et sur le §2.10 sera écrit avec
     celui de Q-DES-DOC (b) (point 16) à la prochaine révision de la fiche.
+28. **Portée de Q-SD-19 face à deux faits de T12b** [O, coordination ; v18, relevé sans rien décider]. (a) **« Une
+    fois »** : l'option retenue dit que « l'écran explique l'action à faire une fois par un administrateur » ; par
+    l'installateur Windows d'ONLYOFFICE, l'élévation revient **à chaque mise à jour** (`COEDITION_SERVEUR_FOURNI.md:239`,
+    `:360`), et la voie (α) des correctifs passe par un nouvel installateur ; sous WSL 2, l'activation se fait une fois
+    (import d'une distribution sans droits ensuite : [H], `:213-214`). La voie WSL 2 reste dans la lettre de la réponse ;
+    si T13s-O retient la voie native, l'action n'est plus « à faire une fois » : la coordination le dit au propriétaire
+    avant de construire T13s-O dans cette voie [P]. (b) **Limites gratuites** : les deux lignes « Limites gratuites » de
+    T12b rendent `restreignent le choix` (« up to 20 recommended » ; « suitable for home use », `:453`, `:455`) ; la
+    réponse citée (`DECISIONS.md:201-202`) n'en parle pas, et la question de Q-SD-18 y est élidée (« […] ») ; T13s affiche
+    déjà ces limites avant l'installation (son contenu ; option (e) préparée au §4.4) ; si la question posée ne portait
+    pas sur elles, la coordination dit si cet affichage suffit ou s'il faut revenir au propriétaire ; la fiche ne le
+    tranche pas. Aucune tranche prête n'en dépend (T13s attend l'avis juridique et T13).
+29. **Boucle d'envoi bornée à 2000 écritures de tous comptes** [O, technique, K ; v18, observation H1 de la relecture
+    hostile de T3a-f ; demande 11 du §3.5]. Faits : la boucle d'envoi lit les 2000 premières écritures en attente du
+    nœud, tous comptes (`sync/service.ts:2669`), puis n'en garde que celles du titulaire (`:2670`) ; `rows` ne sert qu'à
+    `mine`, lu `:2691` et `:2709` [V, `sed -n`, `awk`] ; sonde S3 du relecteur [V du relecteur, `relecture-t3af/sonde-S3.out`] :
+    avec 2000 écritures en attente d'un autre compte placées avant celle du titulaire, celle-ci n'est **jamais envoyée**
+    (« 0 opération(s) envoyée(s) », état `pending`) et le bilan la compte parmi « … en attente (autre compte ou ancien
+    nœud) » (`:3094`) ; avec 1999, elle part. Effet : envoi bloqué sans motif dit, sur un poste à plusieurs comptes sous
+    un seul jeton ; aucune donnée perdue. Défaut préexistant (T3a-f ne touche pas ces lignes ; sa propre borne
+    `LIMIT 2000` est la même, son mineur 2). Options : (a) lire les seules écritures en attente du titulaire
+    (`… AND account_id = ? …`) avant la borne ; le décompte des autres comptes reste la requête de `:3029` ; (b) lire
+    tous comptes par pages, sans borne ; (c) laisser en l'état et écrire la limite. Recommandation [P] : (a), dans une
+    tranche courte (nom proposé : **T1s**, « envoi du titulaire » ; K, zone SD ; `sync/service.ts` et un essai `sync*`),
+    après T1c sur `sync/service.ts` (même région des résultats d'envoi), ou dans T1c si la coordination l'accepte à son
+    moment A (comme le point 12) ; essai capable d'échouer : 2000 écritures en attente d'un autre compte avant celle du
+    titulaire : rouge à la tête (« 0 opération(s) envoyée(s) »), vert après ; ordre des écritures du titulaire gardé ;
+    aucune écriture d'un autre compte envoyée sous ce jeton. Estimation [H] : S, 1 à 2 cycles (une requête, un essai,
+    une mutation, une relecture) ; hors du total du §6 tant que la coordination n'en fait pas une tranche.
 
 La v9 avait aussi deux points désormais retirés : la « lecture [C] » de D-SD-12 B (remplacée par D-SD-15, tranchée B) et
 les replis des sondes de départ de T0n (résultats attendus fixés : (xvii), pc3-close, A5). La v11 avait trois questions au
 propriétaire (D-SD-14, D-SD-15, D-SD-16), tranchées le 19 octobre (§4.2).
 
-### 4.4 Questions au propriétaire : aucune posée maintenant (trois questions préparées, cas (ii), (iv) et (v))
+### 4.4 Questions au propriétaire : cas (ii) posé et répondu (Q-SD-18, Q-SD-19) ; aucune en attente ; deux questions préparées (cas (iv) et (v))
+
+**v18** : le cas (ii) a été **posé** le 2026-10-20 par la session SD, pour les deux serveurs, après la conclusion de T12b
+(verdicts `non établi`), et **répondu** : Q-SD-18 (« Décider sans essai ») et Q-SD-19 (« Garder les deux, condition
+affichée (Recommandé) »), citées au §4.2 ter. **Plus aucune question n'est en attente sur ce cas.** Les cas (iv) et (v)
+restent **préparés, non posés** ; les cas (i) et (iii) restent écrits. Le texte qui suit garde la préparation du cas
+(ii) telle qu'elle était, pour l'historique ; deux faits relevés sans rien décider sont au §4.3 point 28.
 
 **Q-SD-17 est tranchée** (§4.2 bis). La question préparée par la v13 (Microsoft 365 parmi les services de D-SD-7) est
 close par la réponse du propriétaire, plus large : serveur libre fourni, au choix de l'administrateur entre ONLYOFFICE et
@@ -4996,7 +5286,8 @@ Ce qui n'est **pas** une question au propriétaire :
   `docs/juridique/`) ;
 - la mémoire, la taille de l'installateur, la voie réseau (relais ou écoute réseau, §4.3 point 18), les réglages de WSL
   2 : questions techniques, établies par T12b et conçues par T13s ; **mais** si un serveur ne tourne pas gratuitement sur
-  un point courant sans condition, ce que devient « au choix de l'admin » revient au propriétaire (cas (ii) ci-dessous) ;
+  un point courant sans condition, ce que devient « au choix de l'admin » revient au propriétaire (cas (ii) ci-dessous ;
+  v18 : posé et répondu, condition affichée) ;
 - la faisabilité de **F2a** (paquet dans l'installateur) : question technique et juridique, établie par T12b et l'avis ;
 - les vérifications à la source (§4.3 point 4) : environnement.
 
@@ -5013,30 +5304,36 @@ installateur par utilisateur, sans Docker Desktop payant ; WSL 2 et ses droits c
 restreint ou se conditionne : la coordination ne fixe pas seule ce que devient alors « au choix de l'admin ». T12b donne
 un verdict par serveur (section 10) ; un verdict autre que `oui` ouvre le cas (ii) **pour ce serveur**, et la sous-tranche
 de T13s qui le fournit n'est pas construite avant la réponse du propriétaire. Les faits relus par la v16 rendent ce cas
-probable pour les deux serveurs [H, §1.3 octies, ajouts de la v16], sans l'établir.
+probable pour les deux serveurs [H, §1.3 octies, ajouts de la v16], sans l'établir. **v18** : T12b a rendu `non établi`
+pour les deux ; le cas a été posé et répondu (§4.2 ter).
 
 **Quand la coordination reviendrait vers le propriétaire** (la lecture de Q-SD-17 est « à confirmer par le propriétaire au
 besoin ») : (i) si l'avis juridique écarte toutes les formes de diffusion pour un serveur ou pour les deux ; **(ii) si T12b
 conclut, pour un serveur ou pour les deux, qu'il ne tourne pas gratuitement sur un point courant sans condition (verdict
 `sous condition`, `non` ou `non établi`, section 10 de T12b), ou que les limites de son édition gratuite restreignent le
-choix ou ne sont pas établies (ligne « Limites gratuites », v17)** ; (iii) si T13m ferme toute voie Microsoft 365 pour une
-organisation cliente ; **(iv) si T12b ou l'avis juridique ne retient, pour un serveur ou pour les deux, qu'une forme hors
+choix ou ne sont pas établies (ligne « Limites gratuites », v17) — posé et répondu le 2026-10-20 (§4.2 ter)** ; (iii)
+si T13m ferme toute voie Microsoft 365 pour une organisation cliente ; **(iv) si T12b ou l'avis juridique ne retient,
+pour un serveur ou pour les deux, qu'une forme hors
 de l'installateur de Project OS (F1 ou F2b)** ; **(v) si T12b, l'avis juridique (rangée n° 12) ou la conception de T13s
 conduit à retenir la voie (β) des correctifs de sécurité** (paquet de l'éditeur installé par l'administrateur) au lieu de
 (α), voie par défaut conforme à H-05 et R-05 (v17). Chaque cas serait alors posé en langage simple, avec un exemple, des
 options et une recommandation. Si plusieurs cas se présentent à la fois, ils sont posés ensemble, dans un seul message,
-serveur par serveur. Les questions préparées ci-dessous **ne sont pas posées maintenant** : leur objet et leur
-recommandation dépendent de la conclusion de T12b.
+serveur par serveur. Les questions préparées des cas (iv) et (v) ci-dessous **ne sont pas posées** ; celle du cas (ii)
+l'a été (v18).
 
 **Verdict `non établi`** (v17, mineur 5 de la relecture de la v16) [P] : un verdict (ou un effet des limites) `non établi`
 ouvre le cas (ii), mais la question ne part pas telle quelle. La coordination (la session SD) **complète d'abord
 l'évaluation** si un environnement qui joint les éditeurs le permet (§4.3 point 4) : le verdict devient alors `oui`,
 `sous condition` ou `non`, et la question n'est posée que s'il n'est pas `oui`. Sinon, elle pose la question **en exposant
 l'incertitude**, avec la variante « on n'a pas pu vérifier que… » ci-dessous, et dit ce qui reste à vérifier ; elle ne
-présente jamais un fait non établi comme un constat.
+présente jamais un fait non établi comme un constat. **v18** : pour le cas (ii), la question est partie en exposant
+l'incertitude, et le propriétaire a répondu « Décider sans essai » (Q-SD-18) : il n'y a pas d'évaluation à compléter
+avant la décision de ce cas.
 
-**Question préparée pour le cas (ii)** (non posée ; posée seulement pour le ou les serveurs dont le verdict n'est pas
-`oui` ou dont les limites gratuites restreignent le choix, recommandation à confirmer par la conclusion de T12b) :
+**Question préparée pour le cas (ii)** (historique : **posée le 2026-10-20 et répondue**, §4.2 ter ; la réponse retient
+l'option (a), « condition affichée » ; préparation gardée telle qu'elle était : non posée ; posée seulement pour le ou
+les serveurs dont le verdict n'est pas `oui` ou dont les limites gratuites restreignent le choix, recommandation à
+confirmer par la conclusion de T12b) :
 - *Question* : le serveur de coédition « X » ne fonctionne pas tel quel sur un PC Windows ordinaire qui héberge le point
   d'équipe. Que préférez-vous ?
   - *variante pour un verdict `non établi`* (v17) : « On n'a pas pu vérifier que le serveur de coédition « X » fonctionne
@@ -5169,18 +5466,19 @@ correctifs de sécurité du serveur fourni) :
 | **Forme hors de l'installateur retenue sans le propriétaire** | Lecture de Q-SD-17 étendue par la coordination seule | Cas (iv) du §4.4, question préparée ; T13s en F1 ou F2b seulement après sa confirmation |
 | **Appel réseau d'office vers l'éditeur du serveur** | Dépendance à un serveur, contraire à `electron-builder.yml:74-76` | Vérification de version facultative, sur geste de l'administrateur (T13s (6)) |
 | **Fichier de coédition reçu retiré par le balayage** | Travail de plusieurs personnes perdu si l'ouvreur reste hors ligne sept jours | Contenu tenu par la session (T13 (9) ; §4.3 point 13) |
-| **Machine du point sans prérequis** (Windows client sans WSL 2 ni virtualisation, mémoire) | Serveur fourni impossible ou instable sur le poste du point | Verdict par serveur de T12b ; cas (ii) au propriétaire avant construction ; prérequis admis affichés et refus expliqué avant installation (T13s (5)) ; connecteur vers un serveur existant (T13) ; présence (T11) |
-| **« Au choix de l'admin » restreint par la coordination seule** (un serveur seulement sous condition sur un point courant) | Lecture de Q-SD-17 fixée sans le propriétaire (relecture de la v15, majeur) | Verdict écrit par serveur (T12b section 10, vérification (6)) ; cas (ii) du §4.4, question préparée ; T13s-O et T13s-C chacune après un verdict `oui` ou la réponse du propriétaire |
+| **Machine du point sans prérequis** (Windows client sans WSL 2 ni virtualisation, mémoire) | Serveur fourni impossible ou instable sur le poste du point | Verdict par serveur de T12b ; cas (ii) au propriétaire avant construction (v18 : posé et répondu, Q-SD-19 : condition affichée) ; prérequis admis affichés, action à faire une fois expliquée et refus avant installation tant qu'elle n'est pas faite (T13s (5)) ; connecteur vers un serveur existant (T13) ; présence (T11) |
+| **« Au choix de l'admin » restreint par la coordination seule** (un serveur seulement sous condition sur un point courant) | Lecture de Q-SD-17 fixée sans le propriétaire (relecture de la v15, majeur) | Verdict écrit par serveur (T12b section 10, vérifications (6), (6e) ; règle (6 quater)) ; cas (ii) du §4.4 posé et répondu (v18, Q-SD-18, Q-SD-19 : les deux au choix, condition affichée) ; T13s-O et T13s-C conçues dans la limite de cette réponse ; ce qui en sort revient au propriétaire (§4.3 point 28) |
 | **Serveur sous WSL 2 injoignable dans un sens** (NAT : Linux ne joint Windows que par l'adresse de l'hôte) | Rappel ou lecture en échec ; coédition limitée au poste du point | T12b sections 2 et 7 par mode ; point en HTTPS sur une adresse joignable ; adresses dans la configuration signée ; essais T13s (8), (8c) |
-| **Limites de l'édition gratuite** (CODE : 10 documents, 20 connexions [S] ; ONLYOFFICE : 20 utilisateurs recommandés) | Refus ou lenteur au-delà, sans explication ; « au choix de l'admin » restreint en pratique sans que le propriétaire l'ait su | Ligne « Limites gratuites » par serveur en section 10 de T12b, contrôlée par (6c) ; cas (ii) si elles restreignent le choix ou ne sont pas établies (§4.4, v17) ; limites affichées au choix du serveur (T13s) ; essai réel (T13) |
+| **Limites de l'édition gratuite** (CODE : 10 documents, 20 connexions [S] ; ONLYOFFICE : 20 utilisateurs recommandés) | Refus ou lenteur au-delà, sans explication ; « au choix de l'admin » restreint en pratique sans que le propriétaire l'ait su | Ligne « Limites gratuites » par serveur en section 10 de T12b, contrôlée par (6c) ; cas (ii) si elles restreignent le choix ou ne sont pas établies (§4.4, v17) ; v18 : `restreignent le choix` pour les deux, réponse citée muette sur les limites (§4.3 point 28) ; limites affichées au choix du serveur (T13s) ; essai réel (T13) |
 | Modèle privé `own-account` enregistré sur les postes des autres comptes | Schéma refusé en R-48 | Portée de **table** `account` (T4p, essai (6)) |
 
 ---
 
 ## 6. Estimation recalculée [H]
 
-En cycles, unité de R-48 (33 à 54 cycles). Restant à faire à partir d'aujourd'hui (2026-10-20, tête `28479a52`, v17).
-T1, T1b, T6, T6b, T2b, T12, CS-1, **T2c et T3a** sont intégrés : 0. T3a-f (finitions) est ajoutée.
+En cycles, unité de R-48 (33 à 54 cycles). Restant à faire à partir d'aujourd'hui (2026-10-20, tête `c76c0dd`, v18).
+T1, T1b, T6, T6b, T2b, T12, CS-1, **T2c et T3a** sont intégrés : 0. **T12b et T3a-f** sont construites et livrées (v18) :
+0.
 
 | Tranche | Taille | Cycles | Écart avec la v8 |
 |---|---|---|---|
@@ -5199,7 +5497,7 @@ T1, T1b, T6, T6b, T2b, T12, CS-1, **T2c et T3a** sont intégrés : 0. T3a-f (fin
 | T2c | — | 0 | **intégrée** (`dd69c3ab`) ; v16 : 1–2 |
 | T2 | M | 4–6 | inchangé |
 | T3a | — | 0 | **intégrée** (`7129ee55`) ; v16 : 2–3 |
-| T3a-f | S | 1–2 | nouvelle (v17) : ligne du bilan et essai (13), titre de (12), deux gardes de course par lien, en-tête ; une relecture |
+| T3a-f | — | 0 | **construite et livrée** (v18 : `3fc1dfe`, `c76c0dd`, en attente d'intégration) ; v17 : 1–2 |
 | T3 | XL | 15–22 | v11 : 15–21 ; règle de l'appel imbriqué d'une méthode `stationMethods`, essais (25f) à (25h) |
 | T3v | L | 7–9 | v8 : 6–8 ; garde de D-SD-13 A, `document_version_seen`, `conflictGuards` |
 | T3b | S | 2–3 | v9 : 1–2 ; marque propre par geste, avertissement à l'aperçu |
@@ -5209,7 +5507,7 @@ T1, T1b, T6, T6b, T2b, T12, CS-1, **T2c et T3a** sont intégrés : 0. T3a-f (fin
 | T9 | M | 3–5 | inchangé |
 | T11 | M | 4–6 | inchangé (+ coédition par poste) |
 | T12 | — | 0 | **intégrée** (`f0a70fff`) |
-| T12b | S | 3–4 | v15 : 2–3 ; verdict par serveur sur un point courant, WSL 2 dans les deux sens, règle de licence et contrôles de construction, correctifs de sécurité, vérifications refaites |
+| T12b | — | 0 | **construite et livrée** (v18 : `bffbfa6`, fusionnée dans la branche d'intégration par `128724b4`) ; v17 : 3–4 |
 | T13 | L | 11–15 | v14 : 10–14 ; signature au point, rappel restreint à l'origine, fenêtre isolée, essais (12), (13) |
 | T13s-O | M | 6–9 | v14 : 5–7 ; relais HTTP et WebSocket au point, vérification par empreinte dans la fenêtre, essais sur deux postes |
 | T13s-C | M | 4–7 | v14 : 4–6 ; relais WebSocket de Collabora (`/cool/…/ws`) |
@@ -5219,9 +5517,10 @@ T1, T1b, T6, T6b, T2b, T12, CS-1, **T2c et T3a** sont intégrés : 0. T3a-f (fin
 | T7 | S | 2–3 | inchangé |
 | T8 | L | 4–7 | inchangé |
 | T10 | M | 3–5 | inchangé |
-| **Total** | | **139–203** | v16 : 141–206 |
+| **Total** | | **135–197** | v17 : 139–203 |
 
-Hors total : T13m (Microsoft 365, 3 à 5 cycles [H], seulement si la vérification à la source ouvre une voie) ; recette
+Hors total : T13m (Microsoft 365, 3 à 5 cycles [H], seulement si la vérification à la source ouvre une voie) ; **T1s**
+(envoi du titulaire, §4.3 point 29 : S, 1 à 2 cycles [H], seulement si la coordination en fait une tranche) ; recette
 Windows et deux PC réels ; délai de l'avis juridique (humain, non chiffré). Le total de la v9 monte de 12 à 17 cycles par rapport à la v8 :
 travail sans fichier et valeurs gardées (T1c, T0r), désignation à N opérations (T0, T3), inventaire et règle de `projects` (T0n),
 A2 et A3 (T0m), outils de lecture (T2b), garde de D-SD-13 (T3v), magasins des modèles privés (T4p). Si l'évaluation de T12
@@ -5239,7 +5538,10 @@ comptés). **La v17** retire T2c (1–2) et T3a (2–3), intégrées, et ajoute 
 206 − 2 − 3 + 2 = **203** ; T12b garde 3–4 (les ajouts de la v17 — installateur à prérequis embarqués à mesurer, ligne
 des limites gratuites, contrôles (3b) et (6c) déjà écrits et essayés — tiennent dans sa fourchette) ; T1c garde 7–9
 (l'attente d'`ap-T17` change l'ordre, pas le contenu). Somme refaite par script sur la colonne « Cycles » du tableau
-ci-dessus : 139 à 203. La colonne « Écart » compare à la version précédente pour les lignes changées.
+ci-dessus : 139 à 203. La colonne « Écart » compare à la version précédente pour les lignes changées. **La v18** retire
+T12b (3–4) et T3a-f (1–2), construites : 139 − 3 − 1 = **135** et 203 − 4 − 2 = **197** ; T13s-O et T13s-C gardent leur
+fourchette (la condition affichée de Q-SD-19 tient dans l'écran et l'essai (5) déjà comptés [H]) ; T1c garde 7–9.
+Somme refaite par script sur la colonne « Cycles » du tableau ci-dessus (v18) : 135 à 197.
 
 ---
 
@@ -7166,3 +7468,81 @@ T12b, T3a-f ni T1c. Ils sont à reprendre à la prochaine révision ; le défaut
 Limites de cette relecture : clone superficiel ; branches des sessions relues aux références rapatriées par l'auteur
 (`ap` à `58d17949`, `uc08` à `8adfbe26`) ; `git ls-remote` montre depuis `25da0a15` et `e5a35efb`, non rapatriées (pour ne
 pas toucher les références du dépôt) ; essais lancés sous Linux seulement.
+
+## 18. Réponses et changements de la v18
+
+Demande reçue : révision v18, par la coordination de la session SD (2026-10-20), en cinq points : décisions Q-SD-18 et
+Q-SD-19 ; apports de T12b ; mineur 3 de la troisième relecture de T12b ; §3.5 ; en-tête, §0, §3.2, §3.3 et §6. Aucune
+relecture d'architecte n'est à traiter (la v17.1 a été approuvée, section 17). Tête lue : `c76c0dd` [V, `git log -1`].
+La v18 ne modifie que cette fiche.
+
+**1 — Décisions Q-SD-18 et Q-SD-19.** **Fait.** §4.2 ter (nouvelle) : les deux rangées de `docs/DECISIONS.md:201-202`
+citées mot pour mot (texte copié par script depuis le fichier, puis comparé : identique [V]) ; colonne « Effet » [P].
+Effets écrits : §4.4 (titre et premier paragraphe : cas (ii) posé et répondu, plus de question en attente sur ce cas ;
+préparation du cas (ii) gardée pour l'historique ; cas (iv) et (v) préparés, non posés) ; T13s (« Serveur par
+serveur », écran à **condition affichée** : droits d'administrateur, WSL 2, virtualisation, action à faire une fois
+expliquée, installation refusée tant qu'elle n'est pas faite ; essai (5) ; « Dépend de ») ; l'avis juridique (condition
+humaine) et T13 restent des conditions de T13s. Reprises : en-tête, §0, §3 (introduction), §3.2, §3.3 (rangée T13s-O,
+T13s-C), §3.4, §5 (trois rangées). Rien d'autre n'est décidé. Deux faits de T12b qui touchent la portée de la réponse
+sont relevés au §4.3 point 28 [O], sans rien trancher : l'action « à faire une fois » face à l'élévation à chaque mise à
+jour par l'installateur Windows d'ONLYOFFICE ; les limites gratuites (`restreignent le choix` pour les deux), dont la
+réponse citée ne parle pas (la question y est élidée « […] »).
+
+**2 — Apports de T12b.** **Fait.** §1.3 decies, partie « Apports de T12b » : dix points, (a) à (j), chacun renvoyé à ses
+lignes de la note, sans la recopier : conditions nécessaires que l'écran nommera ; action une fois ou à chaque mise à
+jour ; F2a hors ligne (prérequis de l'édition communautaire, installateur « Prerequisites » non publié ; la liste de la
+spécification de T12b vaut pour les éditions payantes) ; contrôles de construction ; voie réseau sous WSL 2 ; mémoire ;
+limites gratuites ; correctifs ; requêtes du serveur ONLYOFFICE ; ce qui reste à vérifier.
+
+**3 — Mineur 3 de la troisième relecture de T12b.** **Fait et vérifié.** Bloc de vérifications de T12b (§3.1) :
+contrôles **(4 partiel)** et **(6d)** (texte de `relecture-t12b-2/scripts/ajouts-v18.sh`, mineur 5 de la deuxième
+relecture) et **(6e)** (texte de `relecture-t12b-3/scripts/ajout-6e.sh`), ajoutés avant `rm -r "$T"` ; code identique
+aux propositions (`diff` des lignes de code : seul l'ordre de (4 partiel) et de (6d) diffère). Règle (4) précisée ;
+règle **(6 quater)** : `sous condition` exige que le fonctionnement, la condition remplie, soit établi par un essai ou par
+une documentation de l'éditeur lue [V], sinon le verdict est `non établi` ; la fiche fait ce choix, que la troisième
+relecture lui laissait ; le §0 de la note, plus strict (un essai seul), n'est pas un défaut. Définition de
+`sous condition` complétée dans la spécification de la section 10. Vérification [V] : bloc extrait par script
+(`…/sd/v18/scripts/extrait.sh`, 88 lignes) et exécuté à la racine du dépôt par `bash` et par `sh` : **sortie vide, code
+0** sur la note livrée ; fraudes **h1** et **h4** (copies sous `…/sd/v18/fraudes/`) **rendues**, et de même rejouées sur
+la note livrée ; le bloc de la v17.1 ne les rend pas ; détail au §3.1, « Essais de la v18 ».
+
+**4 — §3.5.** **Fait.** Rangée de T12b inchangée ; paragraphe v18 : commit de livraison `bffbfa6`, fusion par `128724b4`
+[V]. Rangée de **T3a-f** ajoutée : commits `3fc1dfe` et `c76c0dd` ; trois fichiers ; aucune ligne du journal des
+contrats ; ligne pour `STATUS.md` reprise du rapport du constructeur ; commandes et résultats, chacun avec le commit
+auquel il a été obtenu (essais ciblés 40/40 à `c76c0dd` ; typecheck et `lint:boundaries` aux deux commits ;
+`lint:overlaps` et suite complète à `3fc1dfe`, 5370 verts et 10 rouges d'environnement connus, identiques sans la
+modification ; relecture hostile approuvée, 2 mineurs corrigés). Demandes nouvelles : point 10 (inscrire T3a-f au
+registre, avec T12b et `ap-T17`) ; point 11 (défaut préexistant de la boucle d'envoi, `sync/service.ts:2669-2670`
+relu par `sed -n` : point ouvert, §4.3 point 29, ou tranche future courte **T1s**, S, 1 à 2 cycles [H], hors du total
+du §6). La spécification de T3a-f (§3.1) porte sa livraison.
+
+**5 — En-tête, §0, §3.2, §3.3, §6.** **Fait.** Statut « à relire par l'architecte » ; tranche prête : T1c après
+`ap-T17` (et, sur `sync/service.ts`, après T3a-f) ; T12b et T3a-f livrées ; Q-SD-18 et Q-SD-19 répondues. §3.2 : l'ordre
+« ⇄ » entre T3a-f et T1c est clos ; §3.3 : T1c seule prête, rangées de T12b et T3a-f gardées et marquées « livrée ». §6 :
+T12b et T3a-f à 0 ; total refait par script sur la colonne « Cycles » : **135 à 197** (v17 : 139 à 203).
+
+**Écart avec la consigne, signalé** [V] : la consigne dit « T12b et T3a-f livrées sur la branche, en attente
+d'intégration ». La branche d'intégration, relue après `git fetch` (`128724b4`, 2026-10-20, 14 h 18 UTC), fusionne déjà
+`8f8052c`, donc la note et la rangée de T12b, et `ap-T17` (`80250b0`) ; T3a-f n'y est pas. La fiche écrit donc T12b
+« livrée, fusionnée par `128724b4` (registre et `STATUS.md` pas encore écrits) » et T3a-f « en attente d'intégration » ;
+la condition « T1c après `ap-T17` » est remplie sur la branche d'intégration, la ligne 552 du registre restant à mettre
+à jour (§3.5, point 10).
+
+**Vérifications faites** [V] :
+- chaque `fichier:ligne` nouveau de la v18 relu par `sed -n` à la tête `c76c0dd` (sorties dans
+  `/tmp/claude-0/-home-user-project-os-desktop/98775edd-a705-5db7-8dc4-96ebace828c8/scratchpad/sd/v18/refs.txt`) :
+  `docs/DECISIONS.md:197`, `:201`, `:202` ; `src/backend/modules/sync/service.ts:2669`, `:2670`, `:2691`, `:2709`,
+  `:3029`, `:3036-3073`, `:3039`, `:3056`, `:3094` ; `src/backend/modules/documents/service.ts:1829`, `:2017` ;
+  `tests/integration/sync-depot-ecrivain-limite.test.ts:463`, `:502`, `:530` ; `tests/integration/documents-one-gros.test.ts:20-21`,
+  `:452`, `:466`, `:481`, `:562`, `:579` ; les lignes de `docs/conception/COEDITION_SERVEUR_FOURNI.md` citées au §1.3
+  decies, au §3.1 (règle (6 quater)) et au §4.3 point 28 ; registre l. 88 et l. 552 (tête SD et `128724b4`) ;
+- bloc de T12b : point 3 ; somme du §6 : 28 lignes chiffrées, 7 lignes à 0, total 135 à 197 ;
+- seul fichier modifié : cette fiche (`git status --short`).
+
+**Ce qui ne change pas.** Contenu de T1c, de T13 et de T13m ; cas (i), (iii), (iv) et (v) ; points ouverts 1 à 27 ;
+sections historiques (7 à 17) et annexes.
+
+**Limites de cette révision** : P-8 non refaite (seule la branche d'intégration est relue) ; clone superficiel ; les
+résultats de T3a-f sont ceux du constructeur et de sa relecture [V de leurs sorties], non rejoués par la v18 ; Q-SD-19
+n'est appliquée qu'à la conception de T13s (aucune tranche de coédition n'est prête) ; le point 28 du §4.3 reste à la
+coordination.
