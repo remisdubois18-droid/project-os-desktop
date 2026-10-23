@@ -2096,6 +2096,12 @@ export class ExtensionService {
    * courtier (texte choisi par l'extension). Lecteur de tout l'espace et mode individuel : journal inchangé. Aucun
    * raccourci « lit tout » : chaque cible est décidée (avec mémoire), même pour le propriétaire (la cible d'espace,
    * accordée par une copie partielle, ne prouve pas qu'un compte lit tout).
+   *
+   * Invité de réunion (tranche SEC-2e, même méthode que le Journal de l'espace, SEC-2c) : le journal d'activité est un
+   * historique ; un objet que le compte ne tient que d'une invitation (réunion, objet produit, pièce jointe : port
+   * `meetingGuests.guestsOf` du module des réunions, relu des modules installés) n'y vaut pas lecture — l'exécution qui
+   * l'a touché est masquée comme pour un non-lecteur (`reads.ts`, option `invited`). Un invité qui a aussi un vrai droit
+   * de lecture la voit comme avant. Les panneaux (`panels`) gardent la décision de `items.get`, invitation comprise.
    */
   activity(id: string, limit = 50): { runs: ExtensionRunRecord[]; calls: ExtensionCallRecord[] } {
     this.requireRow(id);
@@ -2106,7 +2112,9 @@ export class ExtensionService {
           ...runs.map((x) => x.id),
         )
       : [];
-    const reads = readDecider(this.s, 'extension');
+    const guests = this.app.modules.find((m) => m.meetingGuests)?.meetingGuests ?? null;
+    const accountId = this.s.actor.id;
+    const reads = readDecider(this.s, 'extension', guests ? (objectId) => guests.guestsOf(this.s, objectId).includes(accountId) : undefined);
     const records = runs.map((x) => this.runRecord(x));
     const hidden = this.runsTouchingUnread(records, reads);
     return {
