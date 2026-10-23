@@ -25,6 +25,21 @@
  * Un décideur par appel : il capture le compte actif, il n'est jamais conservé d'un appel à l'autre. Règle d'emploi :
  * décider AVANT de tester l'existence (un objet introuvable est refusé à un compte partiel, comme un objet qu'il ne lit
  * pas).
+ *
+ * Écart voulu avec les copies `imports` et `portfolio` (tranche SEC-2e, même méthode que `backup/reads.ts`, SEC-2c) :
+ * option `invited`, passée par le seul journal d'activité (`ExtensionService.activity`). La décision de lecture
+ * d'`access` accorde `items.get` à l'invité d'une réunion (permission dérivée « invité » : la réunion, l'objet qu'elle a
+ * produit, une pièce jointe) ; or le journal d'activité est un historique, et `history.list` est volontairement exclu
+ * des lectures d'invité (`access/reach.ts`, `GUEST_READ_METHODS`). Avec `invited` (port `meetingGuests.guestsOf` relu
+ * par l'appelant), un objet dont le compte est invité n'est tenu pour lu que par une lecture **hors invitation** : tout le
+ * type dans le projet, ou la décision `items.get` sur la même cible sans identifiant d'objet (type et valeurs : les
+ * règles des rôles sont évaluées ; la permission dérivée « invité », qui exige un objet, n'y entre pas). Objet absent des
+ * tables (pièce jointe) dont le compte est invité : redécidé sur la cible d'espace sans objet — accordée au mode
+ * individuel, à l'administrateur et au lecteur de tout l'espace (vues strictement inchangées), mais aussi, limite
+ * écrite, à un compte partiel dès que le poste détient une copie (`backup/reads.ts` refuse ce cas, au prix d'un écart
+ * possible pour un administrateur invité). Limite prudente commune : une permission de portée « objet » sur un objet
+ * dont le compte est aussi invité n'est pas reconnue (non lu). Sans `invited` (panneaux, libellés d'accords) : décision
+ * de `items.get` telle quelle, invitation comprise — un panneau ne rend que ce qu'un appel direct rendrait.
  */
 import type { FieldValues } from '../../../core/contracts/entities';
 import { newId } from '../../../core/domain/ids';
@@ -46,12 +61,21 @@ export interface ReadRow {
 
 export type ReadDecider = ReturnType<typeof readDecider>;
 
-export function readDecider(s: WorkspaceSession, kind: Kind) {
+export function readDecider(s: WorkspaceSession, kind: Kind, invited?: (objectId: string) => boolean) {
   const actor = s.actor;
   const operation = { kind, operationId: s.callInfo().operationId ?? newId(), accountId: actor.id, accountName: actor.name };
   // `action` est sans effet pour une méthode de lecture (décision de lecture d'`authorizeServiceWrite`).
   const ask = (method: 'items.get' | 'projects.get', target: ServiceWriteTarget) => s.checkServiceWrite({ operation, action: 'update', method, target }).allowed;
   const memo = new Map<string, boolean>();
+  // Invitation illisible (le port lève) : tenue pour une invitation — seule une lecture hors invitation compte alors.
+  const isInvited = (id: string): boolean => {
+    if (!invited) return false;
+    try {
+      return invited(id);
+    } catch {
+      return true;
+    }
+  };
   const once = (k: string, f: () => boolean): boolean => {
     let v = memo.get(k);
     if (v === undefined) memo.set(k, (v = f()));
@@ -64,9 +88,15 @@ export function readDecider(s: WorkspaceSession, kind: Kind) {
     allItems: (id: string) => once(`a|${id}`, () => ask('items.get', { projectId: id })),
     /** Lit tout objet d'un type du projet, sans condition (même raccourci). */
     allOfType: (id: string, t: string) => once(`t|${id}|${t}`, () => d.allItems(id) || ask('items.get', { projectId: id, typeKey: t })),
-    /** Lit cet objet (ligne connue, supprimée comprise). */
+    /** Lit cet objet (ligne connue, supprimée comprise) ; avec `invited`, hors invitation (voir l'en-tête). */
     row: (r: ReadRow) =>
-      once(`i|${r.id}`, () => d.allOfType(r.projectId, r.typeKey) || ask('items.get', { projectId: r.projectId, typeKey: r.typeKey, objectId: r.id, subject: { title: r.title, state: r.state, fields: r.fields } })),
+      once(`i|${r.id}`, () => {
+        if (d.allOfType(r.projectId, r.typeKey)) return true;
+        const subject = { title: r.title, state: r.state, fields: r.fields };
+        if (!ask('items.get', { projectId: r.projectId, typeKey: r.typeKey, objectId: r.id, subject })) return false;
+        // Lecture accordée, peut-être par la seule invitation : redécidée sans identifiant d'objet (aucune dérivée « invité »).
+        return !isInvited(r.id) || ask('items.get', { projectId: r.projectId, typeKey: r.typeKey, subject });
+      }),
     /**
      * Lit l'objet de cet identifiant (supprimés compris) ; introuvable : cible non résolue (seule une lecture de tout
      * l'espace, ou la copie de cet objet, la couvre). Ligne lue en SQL, mémoire consultée d'abord ; un objet qui ne se
@@ -82,7 +112,7 @@ export function readDecider(s: WorkspaceSession, kind: Kind) {
           'SELECT id, project_id, type_key, title, state, fields FROM items WHERE id = ?',
           id,
         );
-        if (!r) return once(`i|${id}`, () => ask('items.get', { projectId: null, objectId: id }));
+        if (!r) return once(`i|${id}`, () => ask('items.get', { projectId: null, objectId: id }) && (!isInvited(id) || ask('items.get', { projectId: null })));
         return d.row({ id: r.id, projectId: r.project_id, typeKey: r.type_key, title: r.title, state: r.state, fields: parseJson<FieldValues>(r.fields, {}) });
       } catch {
         return once(`i|${id}`, () => false);
