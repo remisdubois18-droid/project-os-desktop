@@ -15,6 +15,28 @@ boutons du pilotage absents sans droit, « Mon travail », référence de consta
 compte rendu en Word ou PDF avec un modèle (REV-RE-4). Zone proposée par la coordination : écrans et services du pilotage,
 génération du compte rendu (passage C-3 sur `documents/**` avec SD).
 
+- **UC** : UC-15, UC-16, UC-18, UC-19, UC-20, UC-22, UC-32, UC-36
+
+## Fichiers attribués
+
+Zone inscrite par la coordination le 2026-10-23 (`70102898`, `REP-20261023-STU-SAV-PIL-SEC.md` §3), en passages conditionnels seulement.
+
+- `docs/chantiers/PIL-pilotage-comptes-rendus.md`
+- `tests/unit-web/pil-*`
+- `tests/integration/pil-*`
+- `tests/e2e/pil-*`
+- `src/renderer/components/PersonInput.tsx`
+- `src/renderer/components/people-context.tsx`
+- `src/renderer/components/FieldInput.tsx` (seulement le passage de PIL-P, zone U)
+- `src/renderer/shell/WorkspaceLayout.tsx` (seulement le passage de PIL-P, zone U)
+- `src/renderer/features/projects/PhasesTab.tsx` (seulement les passages de PIL-P et PIL-B, zone R)
+- `src/renderer/features/projects/ClosurePanel.tsx` (seulement le passage de PIL-B)
+- `src/renderer/features/projects/BaselinesTab.tsx` (seulement le passage de PIL-B)
+- `src/renderer/features/finance/WorkloadTab.tsx` (seulement le passage de PIL-B)
+- `src/renderer/features/portfolio/WorkloadPanel.tsx` (seulement le passage de PIL-B)
+- `src/renderer/features/my-work/**` (seulement le passage de PIL-M, zone IDENTITE)
+- `src/backend/modules/access/service.ts` (seulement le passage de PIL-V, à son rang de file)
+
 ## État (journal)
 
 - 2026-10-23 : session lancée ; branche alignée sur `origin/claude/cool-curie-c6snmd` (`976bcdce`) ; `npm ci` fait.
@@ -35,7 +57,13 @@ génération du compte rendu (passage C-3 sur `documents/**` avec SD).
   précisé (participants par compte ou par nom).
 - 2026-10-23 : troisième relecture hostile (Opus 5.5, xhigh) : **« approuvée sous réserves »**, aucun bloquant, 4 majeurs (P1 à P4) et
   7 mineurs (§11) ; conditions : P4 avant le moment A de PIL-P, P1 à P3 avant l'envoi du contrat (CR-0) ; PIL-M, PIL-B, PIL-V en l'état.
-- 2026-10-23 : **fiche v3.1** (ce document) : P1 à P11 intégrées (§11). Fiche prête pour l'inscription de la zone par la coordination.
+- 2026-10-23 : **fiche v3.1** : P1 à P11 intégrées (§11). Fiche prête pour l'inscription de la zone par la coordination.
+- 2026-10-23 15:54Z : réponse de la coordination reçue (`70102898`, `REP-20261023-STU-SAV-PIL-SEC.md` §3), vérifiée sur la branche de
+  coordination et fusionnée : zone inscrite en passages conditionnels ; D-PIL-0 accordée (PIL-P, M, B) ; D-PIL-2 acceptée (PIL-V dans
+  `access.check`, après `uc08-RO-2`, fonction unique) ; D-PIL-7 : passage, pas de transfert ; D-PIL-1 et 11 reportées au contrat de la
+  grille ; D-PIL-12 transmise (UC08, SD) ; D-PIL-14 rattachée à EC-05. Puce « **UC** » et section « Fichiers attribués » ajoutées ;
+  `check-overlaps --chantier PIL --base origin/claude/cool-curie-c6snmd` : **0 bloquant** (verdict « vérification incomplète » dû
+  aux seules branches `codex/*` absentes ; constats « à examiner » : attributions doubles conditionnelles attendues, UC partagés).
 
 ---
 
