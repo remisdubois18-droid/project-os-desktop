@@ -193,8 +193,8 @@ création, chez U) ; stu-T2 (après le contrat de la grille, comme le veut le pl
 - Guide : `docs/guide/05-phases-jalons.md` corrigé (file `docs/guide/**`, à son tour).
 - Limites écrites (moment A, NOUVEAU-STU-T1-3 et 4, sans moment B) : un problème de validation sur `closure.*` ouvre
   l'onglet « Général » et non « Phases » (`paths.ts`, non modifié) ; retirer un type, un champ ou un état ne nettoie pas
-  les prérequis qui le citent (`editing.ts`, non modifié) : la validation le signale (« cite un type inconnu ») et la
-  personne corrige ; le texte d'aide de `ConditionsEditor.tsx` parle de « transition » (non modifié) : l'éditeur des
+  les prérequis qui le citent (`editing.ts`, non modifié) : un type ou un champ disparu est signalé par la validation, un
+  état ou une option disparus seulement par la simulation et seulement si le prérequis devient impossible ; le texte d'aide de `ConditionsEditor.tsx` parle de « transition » (non modifié) : l'éditeur des
   prérequis l'encadre de sa propre explication.
 - Fichiers : `src/core/studio/milestone-editing.ts` (nouveau), `src/core/studio/simulation.ts`,
   `features/studio/ViewsPhasesEditor.tsx`, `features/studio/MilestoneEditor.tsx` (nouveau), `MethodViewer.tsx`,
