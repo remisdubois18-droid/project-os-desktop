@@ -1,5 +1,11 @@
 # Coordination — protocole des questions, réponses et livraisons
 
+> **PAUSE LEVÉE le 2026-10-23 (décision du propriétaire)** : plan de reprise validé (`docs/revue/PLAN_REPRISE_2026-10-20.md`), trois sessions nouvelles STU, SAV et PIL, un tour de relecture de plus pour la fiche UC08. Les avis ci-dessous sont historiques.
+>
+> **PAUSE GÉNÉRALE (décision du propriétaire, 2026-10-20 vers 16:30Z).** Jusqu'à la reprise décidée par le
+> propriétaire : aucune réponse n'est envoyée, aucune session n'est relancée, aucune question n'est traitée par la veille
+> ni par une session. Les questions en attente restent en attente.
+
 Publié le 2026-09-27 par la coordination (session `session_01DicSTsgHcvBZyier39WbgU`, branche de référence
 `claude/cool-curie-c6snmd`). Ce dossier est la **seule boîte de questions** du projet. Tout agent (coordination,
 chantier, veille horaire) et le propriétaire s'y réfèrent.
