@@ -163,7 +163,9 @@ export function readDecider(s: WorkspaceSession, kind: Kind, guestPort?: GuestPo
      *   permission de portée « objet » l'accorde alors.
      * Jamais vrai par une permission de l'espace ou du projet (avec ou sans règle), par une invitation, ni par une autre
      * capacité qu'`items.get` (`items.list` seule sur l'objet : relecture, compte G2/G4). Écarts avec `projects.list`,
-     * toujours « moins vu » : voir `PortfolioService.seenItems`. Décision qui échoue : faux.
+     * toujours « moins vu » : voir `PortfolioService.seenItems` — dont l'objet aussi lu par une permission à règle
+     * remplie de portée espace ou projet : la branche « type » rend alors faux et la branche « objet » n'est pas tentée
+     * (formes X4, X5, X16 de la seconde relecture). Décision qui échoue : faux.
      */
     narrow: (r: ReadRow): boolean =>
       once(`n|${r.id}`, () =>
