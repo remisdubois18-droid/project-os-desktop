@@ -140,7 +140,11 @@ export function RecoveryGroups({
   );
 }
 
-export function RecoveryFolder({ version }: { version: number }) {
+/**
+ * `onlyIfNotEmpty` : rien n'est rendu tant que le dossier du compte choisi est vide (espace individuel, ou sorti de
+ * l'équipe : les entrées gardées restent présentées, D-SD-9 A).
+ */
+export function RecoveryFolder({ version, onlyIfNotEmpty = false }: { version: number; onlyIfNotEmpty?: boolean }) {
   const [reload, setReload] = useState(0);
   const list = useQuery(() => call('sync.recoveryList'), [version, reload]);
   const [busy, setBusy] = useState(false);
@@ -183,6 +187,7 @@ export function RecoveryFolder({ version }: { version: number }) {
       setReload((n) => n + 1);
     });
   const items = list.data?.items ?? [];
+  if (onlyIfNotEmpty && items.length === 0 && !opened && !notice) return null;
   return (
     <section className="card" aria-label="Travail non retenu par l’équipe">
       <h2>Travail non retenu par l’équipe</h2>

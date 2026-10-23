@@ -19,21 +19,17 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
 import { createSyncServer } from '../../src/backend/sync-server/server';
-import type { SyncRecoveryItem } from '../../src/core/contracts/api/sync';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { newId } from '../../src/core/domain/ids';
 import { withRecommendedDocuments } from '../../src/core/documents/recommended';
 import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { simpleMethod } from '../../src/core/methods/builtin';
 import { formatHlc, initialHlc } from '../../src/core/sync/hlc';
-import { RecoveryGroups } from '../../src/renderer/features/sync/RecoveryFolder';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
@@ -204,7 +200,8 @@ describe('T1c — dossier de récupération : contenus, écritures sans fichier,
     expect(res).toMatchObject({ ok: true, realigned: true });
     // (1) Contenu dans le dossier, octets et empreinte égaux ; plus de `contentsUnsentDropped` (compté retiré à la tête).
     const contents = rowsOf(s.b).filter((r) => r.kind === 'contents');
-    expect(contents.map((r) => [r.item_key, r.sha256, r.account_id, r.origin_project_id])).toEqual([[piece.sha256, piece.sha256, s.bob.id, null]]);
+    // Projet d'origine : `projectId` épinglé aux paramètres de la pièce (projet de la réunion), jamais son nom.
+    expect(contents.map((r) => [r.item_key, r.sha256, r.account_id, r.origin_project_id])).toEqual([[piece.sha256, piece.sha256, s.bob.id, s.beta]]);
     const kept = readFileSync(join(s.wsB, ...contents[0]!.file_path!.split('/')));
     expect(sha(kept)).toBe(piece.sha256);
     expect(existsSync(join(s.wsB, 'files', '.contents', piece.sha256))).toBe(false);
@@ -397,6 +394,9 @@ describe('T1c — valeurs gardées et champs réellement saisis', () => {
     expect(item().title).toBe('  Titre en place  ');
     // (i) `ItemEditor.tsx:174` : `id`, `rev`, `title` = titre en place, `fields` = un seul champ changé.
     await s.b.call('items.update', { id: s.itemB, rev: item().rev, title: item().title, fields: { priorite: 'haute' } });
+    // (i bis) `ItemEditor.tsx` passe aussi `phase` quand la personne en choisit une : ici la phase en place, inchangée.
+    const phase = s.b.requireSession().db.get<{ phase: string | null }>('SELECT phase FROM items WHERE id = ?', s.itemB)!.phase;
+    await s.b.call('items.update', { id: s.itemB, rev: item().rev, title: item().title, fields: { priorite: 'normale' }, phase });
     // Champ calculé (`duree`, formule) recalculé : dans les changements, jamais dans les paramètres.
     await s.b.call('items.update', { id: s.itemB, rev: item().rev, title: item().title, fields: { debut: '2026-11-02', echeance: '2026-11-06' } });
     // (ii) `ProjectSheet.tsx:47` : `name`, `code` (`trim() || null`), `description` en place, `fields` = un champ changé.
@@ -423,9 +423,10 @@ describe('T1c — valeurs gardées et champs réellement saisis', () => {
     expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, realigned: true });
     const v = (id: string) => payloadOf(entryOf(s.b, id)!).values;
     expect(v(updates[0]!.id)).toEqual({ 'fields.priorite': 'haute' });
-    expect(v(updates[1]!.id)).toEqual({ 'fields.debut': '2026-11-02', 'fields.echeance': '2026-11-06' });
+    expect(v(updates[1]!.id)).toEqual({ 'fields.priorite': 'normale' });
+    expect(v(updates[2]!.id)).toEqual({ 'fields.debut': '2026-11-02', 'fields.echeance': '2026-11-06' });
     expect(v(projUpdate.id)).toEqual({ 'fields.objectif': 'Objectif saisi sur B' });
-    expect(v(updates[2]!.id)).toEqual({ title: 'Titre renommé sur B' });
+    expect(v(updates[3]!.id)).toEqual({ title: 'Titre renommé sur B' });
     expect(v(whitelist)).toEqual({ title: 'Saisi témoin', 'fields.priorite': 'basse' });
     // Nulle part : titre, nom, code, description en place ; paramètres non déclarés ; clé calculée.
     const out = join(s.root, 'export');
@@ -491,10 +492,15 @@ describe('T1c — dédoublonnage, comptes, droits, regroupement', () => {
     const first = rowsOf(s.b);
     expect(first.filter((r) => r.origin_project_id === s.beta).length).toBe(2);
     // Deuxième réalignement : projet Gamma attribué puis réalignement ; troisième : Gamma retiré.
+    // Gamma est créé et servi avant d'être attribué à Bob : B ne le reçoit pas, puis son attribution élargit la portée
+    // (réalignement) ; Beta reste perdu pendant les deux réalignements suivants.
     const gamma = (await s.a.call('projects.create', { name: 'Gamma', methodKey: 'exemple.recuperation' })).id;
+    expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true });
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true });
     const assignGamma = await s.a.call('access.assign', { accountId: s.bob.id, roleId: s.rw.id, scope: { kind: 'project', projectId: gamma } });
     expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true });
-    expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, realigned: true });
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, realigned: true, recovered: 0 });
+    expect(s.b.requireSession().db.get('SELECT 1 AS x FROM projects WHERE id = ?', gamma)).toBeTruthy();
     // (19) Lignes du projet perdu reportées telles quelles (rouge si elles suivaient le filtre par projet de l'étape 6).
     expect(rowsOf(s.b)).toEqual(first);
     await s.b.call('sync.recoveryErase', { ids: [first[0]!.id], confirm: true });
@@ -569,7 +575,7 @@ describe('T1c — dédoublonnage, comptes, droits, regroupement', () => {
     expect(await s.b.call('sync.recoveryErase', { ids: [list[0]!.id], confirm: true })).toEqual({ erased: 1 });
   });
 
-  it('(21) écran : douze écritures d’une même méthode de connecteur, d’un même projet et d’un même jour sur une ligne dépliable ; effacer le groupe retire les douze ; l’export les garde une à une', async () => {
+  it('(21) douze écritures d’une même méthode de connecteur, d’un même projet et d’un même jour sur une ligne dépliable ; effacer le groupe retire les douze ; l’export les garde une à une', async () => {
     const s = await chain();
     const connection = 'connexion-beta';
     const now = new Date().toISOString();
@@ -588,14 +594,10 @@ describe('T1c — dédoublonnage, comptes, droits, regroupement', () => {
     expect(items).toHaveLength(12);
     expect(new Set(items.map((i) => i.groupKey)).size).toBe(1);
     expect(items.every((i) => i.originProjectId === s.beta)).toBe(true);
-    // Une seule ligne dépliable de douze entrées ; libellé de la méthode, projet (accès retiré), jour.
-    const html = renderToStaticMarkup(createElement(RecoveryGroups, { items: items as SyncRecoveryItem[], busy: false, onOpen: () => undefined, onExport: () => undefined, onErase: () => undefined }));
-    expect(html.match(/data-testid="recovery-group"/g)).toHaveLength(1);
-    expect(html).toContain('data-count="12"');
-    expect(html).toContain('<details>');
-    expect(html).toContain('12 × ');
-    expect(html).toContain('projet dont l’accès a été retiré');
-    expect(html.match(/data-testid="recovery-entry"/g)).toHaveLength(12);
+    // Une seule clé de regroupement (sorte, méthode, projet, jour) : l'écran les présente sur une ligne dépliable (rendu de
+    // ces entrées : `tests/unit-web/sync-dossier-recuperation-ecran.test.ts`, qui reprend leur forme exacte).
+    expect(items[0]).toMatchObject({ kind: 'operation', label: 'Exécuter une connexion distante', projectName: null, objectTitle: null });
+    expect(items[0]!.groupKey).toBe(['operation', 'connectors.run', s.beta, items[0]!.at.slice(0, 10)].join('|'));
     // Export : une entrée par écriture ; effacer le groupe retire les douze.
     const out = join(s.root, 'export');
     mkdirSync(out);

@@ -88,9 +88,14 @@ export function SyncPage() {
             État : <Badge tone="warning">{s.statusLabel}</Badge>
           </p>
           {!s.available ? (
-            <p className="banner banner-info" role="note">
-              {s.reason}
-            </p>
+            <>
+              <p className="banner banner-info" role="note">
+                {s.reason}
+              </p>
+              {/* Après une sortie d'équipe, le travail non retenu gardé sur ce poste reste présenté (D-SD-9 A) ; rien en
+                  mode individuel sans entrée. */}
+              <RecoveryFolder version={version} onlyIfNotEmpty />
+            </>
           ) : (
             <>
               <section className="card" aria-label="Adresse du point">

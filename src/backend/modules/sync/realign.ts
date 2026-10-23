@@ -909,10 +909,17 @@ export function reportStationData(opts: {
             // Contenus désignés par l'écriture (T1b), état **après** ce report : encore à envoyer (en attente, ou locale
             // renvoyable) et sur un projet qui n'est pas perdu → reportés ; non acceptée par le point (ni `applied`, ni
             // effet déjà dans l'état du point) → comptés à part s'ils ne sont pas reportés.
+            // Écriture encore « à envoyer » qui porte sur un projet perdu sans être tenue « hors de votre portée » (un de
+            // ses paramètres n'est pas un objet perdu : `typeKey`, titre…) : son effet quitte la copie et sa réapplication
+            // échouera (« à appliquer au retour », puis « hors de votre portée » au cycle suivant). Son entrée `operation`
+            // est versée ici, depuis la copie d'origine encore entière (T1c, D-SD-9 A), au lieu d'attendre un réalignement
+            // suivant qui pourrait ne jamais venir.
+            const stillToSend = row.state === 'pending' || (row.state === 'local' && (row.reason === 'old-node' || row.reason === 'not-registered'));
+            const bearsOnLost = stillToSend && opBearsOnLostProject(oldDb, lookup, r as unknown as OpRowLike, kept, pointServed, accountId);
+            if (row.state === 'pending' && bearsOnLost) recovery.notePendingOnLostProject(String(r.id));
             const refs = opFileRefsOf(r.params);
             if (!refs.length) continue;
-            const stillToSend = row.state === 'pending' || (row.state === 'local' && (row.reason === 'old-node' || row.reason === 'not-registered'));
-            if (stillToSend && !opBearsOnLostProject(oldDb, lookup, r as unknown as OpRowLike, kept, pointServed, accountId)) for (const h of refs) toSendRefs.add(h.sha256);
+            if (stillToSend && !bearsOnLost) for (const h of refs) toSendRefs.add(h.sha256);
             if (row.state !== 'applied' && row.reason !== 'in-point-state') {
               const projectId = projectParamOf(r.params);
               for (const h of refs) {
