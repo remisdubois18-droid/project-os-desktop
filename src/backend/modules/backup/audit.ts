@@ -22,7 +22,8 @@
  *   invitation » de `reads.ts` (option `invited`, port `meetingGuests.guestsOf` fourni par `index.ts`) ;
  * - genres « Comptes et droits » portant un projet (`access_*`) : le motif d'un refus (`message`, rédigé pour le compte
  *   refusé avec les noms de projets que lui voit) n'est jamais rendu (relecture C-1) ; et toute donnée hors contenu
- *   d'objet (`OBJECT_CONTENT_EVENTS`) qui nomme un autre projet que le compte ne lit pas (`projects.get`) est neutre.
+ *   d'objet (`OBJECT_CONTENT_EVENTS`) qui nomme un autre projet que le compte ne lit pas (`projects.get`) est neutre —
+ *   nom actuel ou passé (création, renommages inscrits au Journal ; seconde relecture M2-1).
  * Ce filtrage précède tout le reste : total, position (`offset`), pagination, filtre de texte (appliqué au texte rendu
  * de l'événement — sujet, projet, auteur, action, identifiant, changements et données après réduction —, jamais aux
  * données retirées), facettes et export CSV. Filtres de projet, de genre, d'auteur
@@ -679,8 +680,12 @@ class AccountJournal {
   private readonly reads: ReadDecider;
   private readonly entire = new Map<string, boolean>();
 
-  /** Projets que le compte ne lit pas (`projects.get`), nom non vide : relus une fois par appel. */
-  private unread: { id: string; name: string }[] | null = null;
+  /**
+   * Projets que le compte ne lit pas (`projects.get`) et leurs noms non vides, actuel et passés (relecture M2-1 : nom à
+   * la création et avant/après chaque renommage, lus dans les événements `project:created` et `project:updated` du
+   * projet) : relus une fois par appel.
+   */
+  private unread: { id: string; names: string[] }[] | null = null;
 
   /** `invited` : le compte est invité de cet objet (port des réunions) — lecture hors invitation exigée (`reads.ts`). */
   constructor(
@@ -694,12 +699,31 @@ class AccountJournal {
   private namesUnreadProject(r: Row): boolean {
     if (!this.unread) {
       const all = this.s.db.all<{ id: string; name: string }>('SELECT id, name FROM projects');
-      this.unread = all.filter((p) => p.name.trim() !== '' && !this.reads.project(p.id));
+      this.unread = all.filter((p) => !this.reads.project(p.id)).map((p) => ({ id: p.id, names: this.namesOf(p.id, p.name) })).filter((p) => p.names.length > 0);
     }
     const others = this.unread.filter((p) => p.id !== r.project_id);
     if (others.length === 0) return false;
     const strings = [...stringsOf(parseJson<unknown>(r.changes, []), stringsOf(dataOf(r.data), new Set()))];
-    return others.some((p) => strings.some((x) => x.includes(p.name)));
+    return others.some((p) => p.names.some((name) => strings.some((x) => x.includes(name))));
+  }
+
+  /** Noms non vides d'un projet : l'actuel, celui de sa création et ceux d'avant et d'après chaque renommage. */
+  private namesOf(projectId: string, current: string): string[] {
+    const names = new Set<string>([current]);
+    const rows = this.s.db.all<{ action: string; changes: string | null; data: string | null }>(
+      `SELECT action, changes, data FROM events WHERE entity_id = ? AND entity_kind = 'project' AND action IN ('created', 'updated')`,
+      projectId,
+    );
+    for (const e of rows) {
+      if (e.action === 'created' && typeof dataOf(e.data).name === 'string') names.add(dataOf(e.data).name as string);
+      const changes = parseJson<unknown>(e.changes, []);
+      for (const c of Array.isArray(changes) ? changes : []) {
+        const ch = c as { field?: unknown; before?: unknown; after?: unknown } | null;
+        if (ch?.field !== 'name') continue;
+        for (const v of [ch.before, ch.after]) if (typeof v === 'string') names.add(v);
+      }
+    }
+    return [...names].map((n) => n.trim()).filter((n) => n !== '');
   }
 
   /** Lit tout le projet : sa fiche et chaque objet, supprimés compris, sans condition. */
