@@ -477,6 +477,62 @@ describe('SEC-2a reprise — projet du portefeuille ⊆ projet de `projects.list
     expect(JSON.stringify(ov)).not.toMatch(/Cadrage|cadrage|PHZ/);
     expect(row.progress.applicable && row.progress.value.counted).toBe(1);
   }, 60_000);
+
+  it('ENVELOPPE (seconde relecture, MIN-1 / M4) : lignes budgétaires lues sans la fiche — ni enveloppe, ni alerte, ni dépassement tiré de l’enveloppe', async () => {
+    const w = await worldWithMeeting();
+    // Enveloppe (champ de la fiche) inférieure au prévu ; la ligne seule ne dépasse pas son prévu (engagé 900 ≤ 1 000).
+    const card = (await w.app.call('projects.get', { id: w.travaux.id })).project;
+    await w.app.call('projects.update', { id: w.travaux.id, rev: card.rev, fields: { ...card.fields, enveloppe_budgetaire: 777 } });
+    await w.app.call('items.create', { projectId: w.travaux.id, typeKey: 'ligne_budgetaire', title: 'Ligne lue', fields: { montant_prevu: 1000, montant_engage: 900 } });
+    // Témoin : pour le lecteur de la fiche, l'enveloppe fait le dépassement.
+    const owner = (await w.app.call('portfolio.overview', { today })).rows.find((r) => r.projectId === w.travaux.id)!;
+    expect(owner.budget.applicable && owner.budget.value.overrun).toBe(true);
+    expect(JSON.stringify(owner.budget)).toMatch(/Enveloppe budgétaire/);
+    await member(w.app, w.owner.id, 'Bea', [group('portfolio'), listProjects, readType('ligne_budgetaire', w.travaux.id)]);
+    await expect(w.app.call('projects.get', { id: w.travaux.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(await seenNames(w.app)).toEqual(['Travaux']);
+    const row = (await w.app.call('portfolio.overview', { today })).rows.find((r) => r.projectId === w.travaux.id)!;
+    expect(row.budget.applicable && { planned: row.budget.value.planned, committed: row.budget.value.committed }).toEqual({ planned: 1000, committed: 900 });
+    expect(JSON.stringify(row.budget)).not.toMatch(/777|Enveloppe|enveloppe/);
+    // Le bit `overrun` est tiré de la fiche non lue s'il est vrai ici : il doit rester faux.
+    expect(row.budget.applicable && row.budget.value.overrun).toBe(false);
+    expect(total(await w.app.call('portfolio.overview', { today }), 'budgetOverrun')).toBe('0');
+  }, 60_000);
+
+  it('PORT DES INVITATIONS (seconde relecture, MIN-2 / M1) : port qui lève ou inconnu — échec fermé, Comité jamais vu par G2', async () => {
+    const w = await worldWithMeeting();
+    const real = w.app.modules.find((m) => m.meetingGuests)?.meetingGuests ?? null;
+    expect(real).not.toBeNull();
+    const throwing = {
+      ...real!,
+      guestsOf: () => {
+        throw new Error('port des invitations en panne');
+      },
+    };
+    // Compte G2 de la matrice : invité à la réunion, `items.list` sur elle.
+    const acc = await w.app.call('access.createAccount', { name: 'Gino' });
+    const role = await w.app.call('access.createRole', { name: 'Rôle de Gino', permissions: [group('portfolio'), listProjects, capability('items.list', { kind: 'object', objectId: w.meeting.id })] });
+    await w.app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
+    await w.app.call('meetings.addParticipant', { meetingId: w.meeting.id, accountId: acc.id });
+    await w.app.call('access.selectAccount', { accountId: acc.id });
+    expect(await seenNames(w.app)).toEqual([]);
+    const s = w.app.requireSession();
+    const names = (port: unknown) => {
+      const svc = new PortfolioService(s, port as never);
+      return { rows: svc.overview(today, true).rows.map((r) => r.name), shared: svc.workload('week', true).projects.map((p) => p.projectName) };
+    };
+    // Témoin de sensibilité : sans port (aucun module des réunions), l'invitation n'est pas écartée — Comité est rendu.
+    expect(names(null).rows).toEqual(['Comité']);
+    for (const [label, port] of [
+      ['réel', real],
+      ['inconnu', undefined],
+      ['qui lève', throwing],
+    ] as const) {
+      expect({ label, ...names(port) }).toEqual({ label, rows: [], shared: [] });
+    }
+    // Au décideur : la preuve étroite de la réunion n'est jamais donnée par un port qui lève.
+    expect(readDecider(s, PORTFOLIO_READ, throwing).narrow(s.items.get(w.meeting.id))).toBe(false);
+  }, 60_000);
 });
 
 /**

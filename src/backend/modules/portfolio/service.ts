@@ -363,8 +363,12 @@ export class PortfolioService {
    * Une lecture tenue d'une invitation, `items.list` seule sur un objet, une lecture de portée espace ou projet (avec ou
    * sans règle) ne rendent donc jamais un projet visible. Écarts connus, toujours « moins vu » : lecture étroite d'une
    * autre capacité qu'`items.get` (`risks.register` sur un type, `items.list` sur un objet) qui accompagne une lecture
-   * ordinaire de portée espace ou projet ; objet lu à la fois par invitation et par une permission « objet » ; lecture
-   * de tous les objets du projet sans « Lire un projet » ; projet détenu en copie partielle. Essais :
+   * ordinaire de portée espace ou projet ; lecture étroite par `items.get` (portée « objet », ou « type » avec ou sans
+   * règle) d'un objet aussi lu par une permission à règle **remplie** de portée espace ou projet (profil « @moi sur
+   * l'espace » plus un objet partagé : la branche « type » de `narrow` voit le projet accordé avec les mêmes valeurs et
+   * rend faux, la branche « objet » n'est pas tentée — formes X4, X5, X16 de la seconde relecture) ; objet lu à la fois
+   * par invitation et par une permission « objet » ; lecture de tous les objets du projet sans « Lire un projet » ;
+   * projet détenu en copie partielle. Un port de lecture d'`access` (D-SEC-4) rendrait la règle exacte. Essais :
    * `tests/integration/sec2a-portefeuille-totaux.test.ts` (« ÉQUIVALENCE », « MATRICE »).
    *
    * Coût (AC-2) : une décision par projet (fiche, tous les objets), puis par (projet, type) (`allOfType`), et par objet
