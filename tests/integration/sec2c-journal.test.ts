@@ -12,6 +12,10 @@
  * Configuration (modèle actuel des rôles, la grille n'étant pas encore construite ; sonde du 2026-10-23) : Rémi a
  * « Historique et journal : lire » sur l'espace et lit seulement les actions du projet Travaux ; Léa lit tout le projet
  * Travaux (lectures attribuées sur ce projet) ; Marc est administrateur.
+ *
+ * Reprise après relecture hostile (`scratchpad/sec2/revue-2c.md`) : B-1 (invité de réunion : une lecture tenue de la
+ * seule invitation n'ouvre jamais le Journal), C-1 (motif d'un refus d'un autre compte et nom d'un projet non lu
+ * neutres ; filtre de texte sur le texte rendu), C-2 (garde-fous R5 de la relecture repris ici).
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -122,6 +126,16 @@ async function unfiltered<T>(s: WorkspaceSession, f: () => Promise<T>): Promise<
     s.writeAuthorizer = saved;
   }
 }
+
+/** Compte doté d'un rôle (permissions données) attribué sur une portée. */
+async function account(app: BackendApp, name: string, permissions: AccessPermission[], scope: { kind: 'workspace' } | { kind: 'project'; projectId: string } = WS) {
+  const a = await app.call('access.createAccount', { name });
+  const role = await app.call('access.createRole', { name: `Rôle de ${name}`, permissions });
+  await app.call('access.assign', { accountId: a.id, roleId: role.id, scope });
+  return a;
+}
+
+const HISTORY: AccessPermission = { grant: { kind: 'group', group: 'history', nature: 'read' }, scope: WS };
 
 const leaks = (text: string, hiddenIds: string[]) => [...SECRETS, ...hiddenIds].filter((x) => text.includes(x));
 
@@ -294,5 +308,130 @@ describe('SEC-2c — le Journal de l’espace suit ce que le compte lit (REV-IA-
     expect(csv.rows).toBe(visible);
     console.log('SEC-2c coût', JSON.stringify({ evenements: adminPage.total, visibles: page.total, adminMs, adminCsvMs, queryMs, lastMs, facetsMs, csvMs }));
     expect(queryMs).toBeLessThan(5_000);
+  }, 120_000);
+
+  it('B-1 invité de réunion : la lecture tenue de l’invitation n’ouvre pas le Journal ; un compte qui lit la réunion la voit', async () => {
+    const { app, s, ids, hiddenIds } = await setup();
+    const { remi } = await team(app, ids);
+    const { meeting } = await app.call('meetings.schedule', { projectId: ids.cache, title: 'Copil secret', date: '2026-10-10' });
+    await app.call('meetings.addAgendaPoint', { meetingId: meeting.id, itemId: ids.cachee });
+    await app.call('meetings.updateNotes', { meetingId: meeting.id, generalNotes: 'Notes confidentielles du copil' });
+    const meetingType = (await app.call('items.get', { id: meeting.id })).typeKey;
+    // Zoé lit les réunions du projet caché (portée « type ») ; Yan les lit par une règle sur le titre (décision « hors
+    // invitation » évaluée sur les valeurs de l'objet) ; tous deux sont aussi participants, comme Rémi.
+    const zoe = await account(app, 'Zoé', [HISTORY, { grant: { kind: 'group', group: 'items', nature: 'read' }, scope: { kind: 'type', typeKey: meetingType, projectId: ids.cache } }]);
+    const yan = await account(app, 'Yan', [HISTORY, { grant: { kind: 'group', group: 'items', nature: 'read' }, scope: { kind: 'project', projectId: ids.cache }, rule: { op: 'eq', field: 'title', value: 'Copil secret' } }]);
+    for (const a of [remi, zoe, yan]) await app.call('meetings.addParticipant', { meetingId: meeting.id, accountId: a.id });
+    const meetingSeqs = s.db.all<{ seq: number }>('SELECT seq FROM events WHERE entity_id = ? ORDER BY seq DESC', meeting.id).map((r) => Number(r.seq));
+    expect(meetingSeqs.length).toBeGreaterThanOrEqual(4);
+
+    // Rémi : invité (l'objet de la réunion lui est accordé par la permission dérivée), mais rien de la réunion ni du
+    // projet caché dans le Journal — consultation, filtres, facettes, export.
+    await as(app, remi.id);
+    expect(await app.call('items.get', { id: meeting.id }).then(() => 'accordé', (e: { code: string }) => e.code)).toBe('accordé');
+    const secrets = [...hiddenIds, meeting.id, 'Copil secret', 'Notes confidentielles'];
+    const page = await app.call('backup.auditQuery', { limit: 200 });
+    expect(page.events.filter((e) => e.entityId === meeting.id)).toEqual([]);
+    expect(page.events.filter((e) => e.projectId !== ids.travaux)).toEqual([]);
+    expect(leaks(JSON.stringify(page), secrets)).toEqual([]);
+    for (const params of [{ projectId: ids.cache }, { text: 'Copil' }, { text: meeting.id }, { elementTypes: ['meeting'] }]) {
+      const r = await app.call('backup.auditQuery', { ...params, limit: 200 });
+      expect({ params, total: r.total }).toEqual({ params, total: 0 });
+    }
+    const facets = await app.call('backup.auditFacets');
+    expect(facets.projects.map((p) => p.id)).toEqual([ids.travaux]);
+    expect(leaks(JSON.stringify(facets), secrets)).toEqual([]);
+    expect(leaks((await csvOf(app, 'journal-invite.csv')).text, secrets)).toEqual([]);
+
+    // Zoé et Yan lisent vraiment la réunion : tous ses événements leur sont rendus (contenu de la réunion compris).
+    for (const reader of [zoe, yan]) {
+      await as(app, reader.id);
+      const r = await app.call('backup.auditQuery', { limit: 200 });
+      expect({ reader: reader.name, seqs: r.events.filter((e) => e.entityId === meeting.id).map((e) => e.seq) }).toEqual({ reader: reader.name, seqs: meetingSeqs });
+      expect(JSON.stringify(r)).toContain('Copil secret');
+      expect((await app.call('backup.auditQuery', { text: 'Copil', limit: 200 })).total).toBeGreaterThan(0);
+    }
+  }, 120_000);
+
+  it('C-1 refus d’un autre compte et projet non lu nommé : données neutres, filtre de texte sur le texte rendu', async () => {
+    const { app, ids } = await setup();
+    const { lea, marc } = await team(app, ids);
+    const bob = await account(app, 'Bob', [{ grant: { kind: 'nature', nature: 'read' }, scope: WS }], { kind: 'project', projectId: ids.cache });
+    // Événement d'un module du projet Travaux qui nomme le projet caché.
+    insertEvent(app.requireSession(), { id: 'evt-nomme-cache', projectId: ids.travaux, kind: 'project', entityId: ids.travaux, action: 'module.depends', data: { summary: 'Dépend du projet « Projet caché »' } });
+    await as(app, bob.id);
+    const refused = await app.call('items.get', { id: ids.action }).then(() => 'accordé', (e: { code: string; message: string }) => `${e.code}: ${e.message}`);
+    // Le motif rédigé pour Bob nomme le projet qu'il lit.
+    expect(refused).toContain('Projet caché');
+
+    await as(app, lea.id);
+    expect(await app.call('projects.get', { id: ids.cache }).then(() => 'accordé', (e: { code: string }) => e.code)).toBe('FORBIDDEN');
+    const page = await app.call('backup.auditQuery', { projectId: ids.travaux, limit: 200 });
+    const denial = page.events.find((e) => e.entityKind === 'access_denial')!;
+    expect(denial.subject).toBe('Refus : « Lire un objet » (items.get) pour le compte « Bob »');
+    expect((denial.data as { message: string }).message).toBe('Motif du refus non présenté : rédigé pour le compte refusé, il peut nommer ce que ce compte-ci ne lit pas.');
+    expect(page.events.find((e) => e.id === 'evt-nomme-cache')!.data).toEqual({ summary: 'Événement « module.depends » : détail non présenté (il nomme un projet que ce compte ne lit pas)' });
+    expect(JSON.stringify(page).includes('Projet caché')).toBe(false);
+    // Filtre de texte : sur le texte rendu seulement (aucun oracle), et il trouve ce qui est rendu.
+    for (const text of ['caché', 'Dépend', 'accordée seulement']) {
+      const r = await app.call('backup.auditQuery', { projectId: ids.travaux, text, limit: 200 });
+      expect({ text, total: r.total }).toEqual({ text, total: 0 });
+      expect((await csvOf(app, `journal-lea-${r.total}-${text.length}.csv`, { projectId: ids.travaux, text })).rows).toBe(0);
+    }
+    expect((await app.call('backup.auditQuery', { projectId: ids.travaux, text: 'Refus : « Lire', limit: 200 })).events.map((e) => e.id)).toEqual([denial.id]);
+    expect((await app.call('backup.auditQuery', { projectId: ids.travaux, text: 'nomme un projet', limit: 200 })).events.map((e) => e.id)).toEqual(['evt-nomme-cache']);
+
+    // L'administrateur garde le motif et les données d'origine.
+    await as(app, marc.id);
+    const admin = await app.call('backup.auditQuery', { projectId: ids.travaux, limit: 200 });
+    expect((admin.events.find((e) => e.id === denial.id)!.data as { message: string }).message).toContain('Projet caché');
+    expect(admin.events.find((e) => e.id === 'evt-nomme-cache')!.data).toEqual({ summary: 'Dépend du projet « Projet caché »' });
+  }, 120_000);
+
+  it('garde-fous de la relecture (R5) : lecteur de la fiche sans tous les objets, proposition, report d’écart, extrémité absente, autre projet, une seule capacité d’administration', async () => {
+    const { app, s, ids } = await setup();
+    const prop = await app.call('proposals.create', { projectId: ids.travaux, sourceKind: 'manual', targetTypeKey: 'action', payload: { title: 'Proposition secrète' } });
+    // (a) objet disparu et genre inconnu du projet : lecteur de tout le projet seulement.
+    insertEvent(s, { id: 'r5-disparu', projectId: ids.travaux, kind: 'item', entityId: 'itm-disparu-r5', action: 'updated', data: { title: 'Disparu secret' } });
+    insertEvent(s, { id: 'r5-capacite', projectId: ids.travaux, kind: 'finance_capacity', entityId: 'cap-1', action: 'finance.capacity_set', data: { summary: 'Capacité secrète 77777' } });
+    // (b) lien vers une extrémité absente des tables.
+    insertEvent(s, { id: 'r5-lien-absent', projectId: ids.travaux, kind: 'link', entityId: 'lnk-absent', action: 'created', data: { fromId: ids.action, toId: 'itm-absent', kind: 'relates' } });
+    // (c) événement sur l'action lue citant une proposition du projet (lue seulement par le lecteur de tout le projet).
+    insertEvent(s, { id: 'r5-cite-prop', projectId: ids.travaux, kind: 'item', entityId: ids.action, action: 'module.cite', data: { proposal: prop.id, note: 'Proposition secrète' } });
+    // (d) report d'écart sur un élément lu : réduit pour qui ne lit pas tout le projet.
+    insertEvent(s, {
+      id: 'r5-divergence',
+      projectId: ids.travaux,
+      kind: 'document',
+      entityId: ids.action,
+      action: 'documents.divergence_applied',
+      data: { ref: 'DOC-1', version: 2, summary: 'Écart secret 66666 reporté', field: 'montant_prevu', value: 66666 },
+    });
+    // (e) événement inscrit au projet caché mais qui désigne l'action lue (objet d'un autre projet que l'événement).
+    insertEvent(s, { id: 'r5-autre-projet', projectId: ids.cache, kind: 'item', entityId: ids.action, action: 'updated', data: { title: 'Action visible' } });
+    const marc = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
+    await app.call('access.selectAccount', { accountId: marc.id });
+    // Lit la fiche du projet Travaux et ses actions, pas tous ses objets.
+    const partiel = await account(app, 'Partiel', [
+      HISTORY,
+      { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: { kind: 'project', projectId: ids.travaux } },
+      { grant: { kind: 'group', group: 'items', nature: 'read' }, scope: { kind: 'type', typeKey: 'action', projectId: ids.travaux } },
+    ]);
+    const uneCapacite = await account(app, 'UneCapacité', [HISTORY, { grant: { kind: 'capability', method: 'backup.create' }, scope: WS }]);
+    await as(app, partiel.id);
+    expect(await app.call('projects.get', { id: ids.travaux }).then(() => 'accordé', (e: { code: string }) => e.code)).toBe('accordé');
+    const page = await app.call('backup.auditQuery', { limit: 200 });
+    const txt = JSON.stringify(page);
+    const shown = page.events.map((e) => e.id);
+    expect(['r5-disparu', 'r5-capacite', 'r5-lien-absent', 'r5-autre-projet'].filter((id) => shown.includes(id))).toEqual([]);
+    expect(shown).toContain('r5-cite-prop');
+    expect(shown).toContain('r5-divergence');
+    expect(['Disparu secret', '77777', 'itm-absent', 'Proposition secrète', prop.id, '66666', 'Écart secret', 'Projet caché'].filter((x) => txt.includes(x))).toEqual([]);
+    expect(page.total).toBe(page.events.length);
+    // Une seule capacité d'administration ne fait pas un administrateur : aucun événement sans projet, pas d'intégrité.
+    await as(app, uneCapacite.id);
+    const one = await app.call('backup.auditQuery', { limit: 200 });
+    expect(one.events.filter((e) => e.projectId === null)).toEqual([]);
+    await expect(app.call('backup.auditIntegrity')).rejects.toMatchObject({ code: 'FORBIDDEN' });
   }, 120_000);
 });

@@ -18,6 +18,17 @@
  *
  * Nature d'opération : « backup » est absente de `ServiceOperationKind` (contrat de la coordination, même point ouvert
  * que « portfolio ») ; la décision ne s'en sert que pour le libellé d'un message de refus, jamais rendu ici.
+ *
+ * Écart voulu avec `portfolio/reads.ts` (reprise SEC-2c, relecture B-1) : option `invited`. La décision de lecture
+ * d'`access` accorde `items.get` à l'invité d'une réunion (permission dérivée « invité » : la réunion, l'objet qu'elle a
+ * produit, une pièce jointe) ; or `history.list` est volontairement exclu de ces lectures (`access/reach.ts`,
+ * `GUEST_READ_METHODS` : l'historique de la réunion contournerait la neutralisation du document invité). Avec `invited`
+ * (port `meetingGuests.guestsOf` relu par l'appelant), un objet dont le compte est invité n'est tenu pour lu que par une
+ * lecture **hors invitation** : tout le type dans le projet, ou la décision `items.get` sur une cible sans identifiant
+ * d'objet (type et valeurs de l'objet : les règles des rôles sont évaluées ; la permission dérivée « invité », qui exige
+ * un objet, et la « copie partielle », qui exige une cible non résolue, n'y entrent pas). Limite prudente : une
+ * permission de portée « objet » sur un objet dont le compte est aussi invité n'est pas reconnue (non lu). Objet absent
+ * des tables dont le compte est invité (pièce jointe) : non lu.
  */
 import type { FieldValues } from '../../../core/contracts/entities';
 import { newId } from '../../../core/domain/ids';
@@ -67,12 +78,21 @@ function readRow(s: WorkspaceSession, id: string): ReadRow | null | undefined {
 
 export type ReadDecider = ReturnType<typeof readDecider>;
 
-export function readDecider(s: WorkspaceSession, kind: Kind) {
+export function readDecider(s: WorkspaceSession, kind: Kind, invited?: (objectId: string) => boolean) {
   const actor = s.actor;
   const operation = { kind, operationId: s.callInfo().operationId ?? newId(), accountId: actor.id, accountName: actor.name };
   // `action` est sans effet pour une méthode de lecture (décision de lecture d'`authorizeServiceWrite`).
   const ask = (method: 'items.get' | 'projects.get', target: ServiceWriteTarget) => s.checkServiceWrite({ operation, action: 'update', method, target }).allowed;
   const memo = new Map<string, boolean>();
+  // Invitation illisible (le port lève) : tenue pour une invitation — seule une lecture hors invitation compte alors.
+  const isInvited = (id: string): boolean => {
+    if (!invited) return false;
+    try {
+      return invited(id);
+    } catch {
+      return true;
+    }
+  };
   const once = (key: string, f: () => boolean): boolean => {
     const known = memo.get(key);
     if (known !== undefined) return known;
@@ -87,12 +107,15 @@ export function readDecider(s: WorkspaceSession, kind: Kind) {
     allItems: (id: string) => once(`a|${id}`, () => ask('items.get', { projectId: id })),
     /** Lit tout objet d'un type du projet, sans condition (même raccourci). */
     allOfType: (id: string, typeKey: string) => once(`t|${id}|${typeKey}`, () => d.allItems(id) || ask('items.get', { projectId: id, typeKey })),
-    /** Lit cet objet (ligne connue du module, supprimée comprise). */
+    /** Lit cet objet (ligne connue du module, supprimée comprise) ; avec `invited`, hors invitation (voir l'en-tête). */
     row: (r: ReadRow) =>
-      once(
-        `i|${r.id}`,
-        () => d.allOfType(r.projectId, r.typeKey) || ask('items.get', { projectId: r.projectId, typeKey: r.typeKey, objectId: r.id, subject: { title: r.title, state: r.state, fields: r.fields } }),
-      ),
+      once(`i|${r.id}`, () => {
+        if (d.allOfType(r.projectId, r.typeKey)) return true;
+        const subject = { title: r.title, state: r.state, fields: r.fields };
+        if (!ask('items.get', { projectId: r.projectId, typeKey: r.typeKey, objectId: r.id, subject })) return false;
+        // Lecture accordée, peut-être par la seule invitation : redécidée sans identifiant d'objet (aucune dérivée).
+        return !isInvited(r.id) || ask('items.get', { projectId: r.projectId, typeKey: r.typeKey, subject });
+      }),
     /**
      * Lit l'objet de cet identifiant, relu par SQL (supprimé compris). Introuvable : cible non résolue (une lecture de
      * tout l'espace, ou la copie détenue de cet objet, la couvre ; comme l'appel direct). Objet qui ne se relit plus, ou
@@ -106,7 +129,7 @@ export function readDecider(s: WorkspaceSession, kind: Kind) {
       try {
         const r = readRow(s, id);
         if (r === null) return once(`i|${id}`, () => false);
-        if (r === undefined) return once(`i|${id}`, () => ask('items.get', { projectId: null, objectId: id }));
+        if (r === undefined) return once(`i|${id}`, () => ask('items.get', { projectId: null, objectId: id }) && !isInvited(id));
         return d.row(r);
       } catch {
         return once(`i|${id}`, () => false);
