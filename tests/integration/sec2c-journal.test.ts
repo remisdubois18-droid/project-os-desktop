@@ -16,11 +16,17 @@
  * Reprise après relecture hostile (`scratchpad/sec2/revue-2c.md`) : B-1 (invité de réunion : une lecture tenue de la
  * seule invitation n'ouvre jamais le Journal), C-1 (motif d'un refus d'un autre compte et nom d'un projet non lu
  * neutres ; filtre de texte sur le texte rendu), C-2 (garde-fous R5 de la relecture repris ici).
+ *
+ * Finition après seconde relecture (`scratchpad/sec2/revue2-2c.md`, C2-1) : essais T1 et T2 (objet produit par la
+ * réunion, réunion supprimée ; invité qui a aussi un vrai droit), T5 et T6 (nom d'un projet non lu dans les seuls
+ * changements, champ `error` d'un module), T8 (port des invités qui lève) repris ici ; M2-1 (ancien nom d'un projet
+ * renommé, neutre comme le nouveau).
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { decryptPayload } from '../../src/backend/modules/backup/crypto';
+import { BACKUP_READ, readDecider } from '../../src/backend/modules/backup/reads';
 import type { WorkspaceSession } from '../../src/backend/workspace/session';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { AuditEvent } from '../../src/core/contracts/api/backup';
@@ -433,5 +439,96 @@ describe('SEC-2c — le Journal de l’espace suit ce que le compte lit (REV-IA-
     const one = await app.call('backup.auditQuery', { limit: 200 });
     expect(one.events.filter((e) => e.projectId === null)).toEqual([]);
     await expect(app.call('backup.auditIntegrity')).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  }, 120_000);
+
+  it('C2-1 (T1, T2) invité : objet produit par la réunion et réunion supprimée — rien au Journal ; invité qui a aussi un vrai droit voit l’objet, pas la réunion', async () => {
+    const { app, s, ids } = await setup();
+    const { meeting } = await app.call('meetings.schedule', { projectId: ids.cache, title: 'Copil secret', date: '2026-10-10' });
+    const { meeting: effacee } = await app.call('meetings.schedule', { projectId: ids.cache, title: 'Réunion effacée secrète', date: '2026-10-11' });
+    const produit = await app.call('items.create', { projectId: ids.cache, typeKey: 'action', title: 'Produit secret', fields: { responsable: 'Rémi' } });
+    s.links.create({ projectId: ids.cache, fromId: produit.id, toId: meeting.id, kind: 'produced_by' });
+    await app.call('items.update', { id: produit.id, rev: produit.rev, title: 'Produit secret v2' });
+    const { remi, marc } = await team(app, ids);
+    // Moi lit, sur l'espace, les objets dont il est le responsable (règle « @moi ») : un vrai droit, hors invitation.
+    const moi = await account(app, 'Moi', [HISTORY, { grant: { kind: 'group', group: 'items', nature: 'read' }, scope: WS, rule: { op: 'eq', field: 'responsable', value: '@moi' } }]);
+    for (const a of [remi, moi]) {
+      await app.call('meetings.addParticipant', { meetingId: meeting.id, accountId: a.id });
+      await app.call('meetings.addParticipant', { meetingId: effacee.id, accountId: a.id });
+    }
+    const row = await app.call('items.get', { id: effacee.id });
+    await app.call('items.delete', { id: effacee.id, rev: row.rev });
+    expect(s.db.all('SELECT 1 FROM events WHERE entity_id = ?', produit.id).length).toBeGreaterThanOrEqual(2);
+
+    // T1 : Rémi, invité, lit l'objet produit (permission dérivée « invité ») ; le Journal n'en rend rien.
+    await as(app, remi.id);
+    expect(await app.call('items.get', { id: produit.id }).then(() => 'accordé', (e: { code: string }) => e.code)).toBe('accordé');
+    const page = await app.call('backup.auditQuery', { limit: 200 });
+    expect(page.events.filter((e) => [produit.id, meeting.id, effacee.id].includes(e.entityId))).toEqual([]);
+    expect(leaks(JSON.stringify(page), ['Produit secret', 'Copil secret', 'Réunion effacée', produit.id, meeting.id, effacee.id])).toEqual([]);
+    expect(page.events.every((e) => e.projectId === ids.travaux)).toBe(true);
+    for (const text of ['Produit', 'secret', produit.id]) {
+      expect({ text, total: (await app.call('backup.auditQuery', { text, limit: 5 })).total }).toEqual({ text, total: 0 });
+    }
+    expect((await app.call('backup.auditFacets')).projects.map((p) => p.id)).toEqual([ids.travaux]);
+
+    // T2 : l'objet produit est confié à Moi, invité lui aussi : tous les événements de l'objet (vrai droit), aucun de
+    // la réunion ni de la réunion supprimée (invitation seule).
+    await as(app, marc.id);
+    const cur = await app.call('items.get', { id: produit.id });
+    await app.call('items.update', { id: produit.id, rev: cur.rev, fields: { responsable: 'Moi' } });
+    await as(app, moi.id);
+    const seen = (await app.call('backup.auditQuery', { limit: 200 })).events.map((e) => e.entityId);
+    expect(seen.filter((x) => x === produit.id).length).toBe(s.db.all('SELECT 1 FROM events WHERE entity_id = ?', produit.id).length);
+    expect(seen.filter((x) => x === meeting.id || x === effacee.id)).toEqual([]);
+  }, 120_000);
+
+  it('C2-1 (T5, T6) et M2-1 : nom d’un projet non lu dans les seuls changements, dans le champ « error » d’un module, ancien nom d’un projet renommé — neutres', async () => {
+    const { app, s, ids } = await setup();
+    insertEvent(s, { id: 'evt-chg', projectId: ids.travaux, kind: 'project', entityId: ids.travaux, action: 'module.linked', changes: [{ field: 'partenaire', before: null, after: 'Projet caché' }], data: { summary: 'Partenaire ajouté' } });
+    insertEvent(s, { id: 'evt-err', projectId: ids.travaux, kind: 'connector_sync', entityId: 'sync-1', action: 'created', data: { summary: 'Synchronisation échouée', error: 'Opération refusée … accordée seulement sur le projet « Projet caché »' } });
+    // Événements de Travaux qui citent un projet par un nom qu'il a quitté (création, puis premier renommage).
+    const autre = await app.call('projects.create', { name: 'Chantier Alpha', methodKey: 'builtin.simple' });
+    insertEvent(s, { id: 'evt-ancien-1', projectId: ids.travaux, kind: 'connector_sync', entityId: 'sync-2', action: 'created', data: { summary: 'Échec', error: 'accordée seulement sur le projet « Chantier Alpha »' } });
+    const a1 = await app.call('projects.get', { id: autre.id });
+    await app.call('projects.update', { id: autre.id, rev: a1.project.rev, name: 'Chantier Bêta' });
+    insertEvent(s, { id: 'evt-ancien-2', projectId: ids.travaux, kind: 'project', entityId: ids.travaux, action: 'module.linked', changes: [{ field: 'partenaire', before: null, after: 'Chantier Bêta' }] });
+    const a2 = await app.call('projects.get', { id: autre.id });
+    await app.call('projects.update', { id: autre.id, rev: a2.project.rev, name: 'Chantier Gamma' });
+    // Témoin : un nom qu'aucun projet n'a jamais porté reste rendu.
+    insertEvent(s, { id: 'evt-libre', projectId: ids.travaux, kind: 'connector_sync', entityId: 'sync-3', action: 'created', data: { summary: 'Synchronisation de « Chantier Delta »' } });
+    const { lea } = await team(app, ids);
+    await as(app, lea.id);
+    expect(await app.call('projects.get', { id: autre.id }).then(() => 'accordé', (e: { code: string }) => e.code)).toBe('FORBIDDEN');
+    const page = await app.call('backup.auditQuery', { projectId: ids.travaux, limit: 200 });
+    const txt = JSON.stringify(page);
+    expect(['Projet caché', 'Chantier Alpha', 'Chantier Bêta', 'Chantier Gamma'].filter((x) => txt.includes(x))).toEqual([]);
+    const byId = (id: string) => page.events.find((e) => e.id === id)!;
+    expect(byId('evt-chg').changes).toEqual([]);
+    expect(byId('evt-chg').data).toEqual({ summary: 'Événement « module.linked » : détail non présenté (il nomme un projet que ce compte ne lit pas)' });
+    expect(byId('evt-err').data).toEqual({ summary: 'Événement « created » : détail non présenté (il nomme un projet que ce compte ne lit pas)' });
+    expect(byId('evt-ancien-1').data).toEqual(byId('evt-err').data);
+    expect(byId('evt-ancien-2').changes).toEqual([]);
+    expect(byId('evt-libre').data).toEqual({ summary: 'Synchronisation de « Chantier Delta »' });
+    for (const text of ['caché', 'Partenaire', 'partenaire', 'Synchronisation échouée', 'accordée seulement', 'Chantier Alpha', 'Bêta', 'Gamma']) {
+      expect({ text, total: (await app.call('backup.auditQuery', { projectId: ids.travaux, text, limit: 5 })).total }).toEqual({ text, total: 0 });
+    }
+    expect((await app.call('backup.auditQuery', { projectId: ids.travaux, text: 'module.linked', limit: 5 })).total).toBe(2);
+    expect((await app.call('backup.auditQuery', { projectId: ids.travaux, text: 'Chantier Delta', limit: 5 })).total).toBe(1);
+  }, 120_000);
+
+  it('C2-1 (T8) port des invités qui lève : tenu pour une invitation (décideur seul) ; sans le port, l’invitation compte', async () => {
+    const { app, s, ids } = await setup();
+    const { meeting } = await app.call('meetings.schedule', { projectId: ids.cache, title: 'Copil secret', date: '2026-10-10' });
+    const { remi } = await team(app, ids);
+    await app.call('meetings.addParticipant', { meetingId: meeting.id, accountId: remi.id });
+    await as(app, remi.id);
+    const throwing = readDecider(s, BACKUP_READ, () => {
+      throw new Error('port en panne');
+    });
+    expect(throwing.item(meeting.id)).toBe(false);
+    expect(throwing.item(ids.action)).toBe(true);
+    expect(throwing.item('itm-introuvable')).toBe(false);
+    // Témoin : sans l'option, la lecture d'invité compte (variante de `portfolio`).
+    expect(readDecider(s, BACKUP_READ).item(meeting.id)).toBe(true);
   }, 120_000);
 });
