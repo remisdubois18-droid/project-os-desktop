@@ -353,20 +353,20 @@ Zone demandée à la coordination (moment A, et moment B avec U pour l'écran «
 Partagés, une tranche à la fois, passages annoncés (P-6) selon la table d'ordre de passage (non relevés par le contrôle
 automatique s'ils sont seulement cités ici ; à inscrire par la coordination) :
 
-- `src/core/studio/simulation.ts` (COORD ; aussi dans la fiche R) — stu-T1
-- `src/renderer/features/studio/ViewsPhasesEditor.tsx` (COORD : `UC08.vues-studio`, `UC09.phases-studio`, `UC09.date-suggeree` ; aussi dans la fiche R) — stu-T1
-- `src/renderer/features/studio/MethodViewer.tsx` (COORD : `UC38.origine-visible`) — stu-T1, T3
-- `src/renderer/features/studio/StudioPage.tsx` (COORD ; U : `ERGO.gains-rapides`, `ERGO.ecrans-prioritaires`) — stu-T2, T3, T6
-- `src/renderer/features/studio/CreateDialogs.tsx`, `src/renderer/features/studio/PackDialogs.tsx`, `src/renderer/features/studio/labels.ts`, `src/renderer/features/studio/studio.css` (COORD) — stu-T2, T3, T6
-- `src/renderer/features/studio/DraftEditor.tsx` (COORD ; AP T11) — stu-T5, T7
-- `src/core/contracts/api/studio.ts`, `src/core/contracts/api/core.ts`, `src/core/contracts/entities.ts` (COORD, journal des contrats) — stu-T4, T5, T6
-- `src/core/domain/migration.ts` (COORD) ; `src/core/domain/method-validation.ts` (COORD ; aussi dans la fiche R) — stu-T4, T7
-- `src/backend/modules/core/methods.ts`, `src/backend/modules/core/project-migration.ts`, `src/backend/modules/core/migrations.ts`, `src/backend/modules/core/handlers.ts`, `src/backend/modules/core/phases.ts`, `src/backend/modules/core/projects.ts` (file `core/**` avec UC08) — stu-T3, T4, T5
-- `src/backend/modules/studio/packs.ts` (COORD) — stu-T3, T6
-- `src/renderer/features/projects/NewProjectWizard.tsx`, `src/renderer/features/projects/MigrationPanel.tsx`, `src/renderer/shell/menu/usePreferences.ts` (U) — stu-T4, T7, par demande à U
-- `src/renderer/features/packs/LibraryPage.tsx` (G) — stu-T2, par demande
-- `tests/unit/studio-simulation.test.ts`, `tests/unit/risks.test.ts`, `tests/integration/studio.test.ts`, `tests/e2e/studio.spec.ts` (`:101, 206-230, 278-280`), `tests/unit/migrations-frozen.test.ts` (COORD) — cas ajoutés
-- `docs/guide/**` (file UC08) — pages des tranches
+- `src/core/studio/simulation.ts` (COORD ; aussi dans la fiche R) — seulement les passages de stu-T1
+- `src/renderer/features/studio/ViewsPhasesEditor.tsx` (COORD : `UC08.vues-studio`, `UC09.phases-studio`, `UC09.date-suggeree` ; aussi dans la fiche R) — seulement les passages de stu-T1
+- `src/renderer/features/studio/MethodViewer.tsx` (COORD : `UC38.origine-visible`) — seulement les passages de stu-T1, T3
+- `src/renderer/features/studio/StudioPage.tsx` (COORD ; U : `ERGO.gains-rapides`, `ERGO.ecrans-prioritaires`) — seulement les passages de stu-T2, T3, T6
+- `src/renderer/features/studio/CreateDialogs.tsx`, `src/renderer/features/studio/PackDialogs.tsx`, `src/renderer/features/studio/labels.ts`, `src/renderer/features/studio/studio.css` (COORD) — seulement les passages de stu-T2, T3, T6
+- `src/renderer/features/studio/DraftEditor.tsx` (COORD ; AP T11) — seulement les passages de stu-T5, T7
+- `src/core/contracts/api/studio.ts`, `src/core/contracts/api/core.ts`, `src/core/contracts/entities.ts` (COORD, journal des contrats) — seulement les passages de stu-T4, T5, T6
+- `src/core/domain/migration.ts` (COORD) ; `src/core/domain/method-validation.ts` (COORD ; aussi dans la fiche R) — seulement les passages de stu-T4, T7
+- `src/backend/modules/core/methods.ts`, `src/backend/modules/core/project-migration.ts`, `src/backend/modules/core/migrations.ts`, `src/backend/modules/core/handlers.ts`, `src/backend/modules/core/phases.ts`, `src/backend/modules/core/projects.ts` (file `core/**` avec UC08) — seulement les passages de stu-T3, T4, T5
+- `src/backend/modules/studio/packs.ts` (COORD) — seulement les passages de stu-T3, T6
+- `src/renderer/features/projects/NewProjectWizard.tsx`, `src/renderer/features/projects/MigrationPanel.tsx`, `src/renderer/shell/menu/usePreferences.ts` (U) — seulement les passages de stu-T4, T7, par demande à U
+- `src/renderer/features/packs/LibraryPage.tsx` (G) — seulement les passages de stu-T2, par demande
+- `tests/unit/studio-simulation.test.ts`, `tests/unit/risks.test.ts`, `tests/integration/studio.test.ts`, `tests/e2e/studio.spec.ts` (`:101, 206-230, 278-280`), `tests/unit/migrations-frozen.test.ts` (COORD) — seulement des cas ajoutés
+- `docs/guide/**` (file UC08) — seulement les pages des tranches
 
 Lignes de registre à transférer de COORD à STU : `UC12.simulation`, `UC13.studio-publication-packs` (et `UC09.phases-studio`
 si R et COORD l'acceptent) ; lignes nouvelles : `UC04.methodes-pretes`, `UC04.elements-depart`, `UC09.jalons-studio`,
