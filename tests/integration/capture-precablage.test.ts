@@ -664,7 +664,11 @@ describe('P3-2 : décision d’accès des écritures de service', () => {
     expect(refused.status).toBe('error');
     expect(JSON.stringify(refused.errors)).toContain('Écriture refusée pour ce compte');
     expect(preview.rows.find((row) => row.title === 'Action permise')!.status).toBe('create');
-    expect(seen.every((i) => i.operation.kind === 'import' && i.operation.accountName === 'Profil a' && i.method === 'items.create' && i.action === 'create')).toBe(true);
+    // Chantier SEC : l'import décide aussi « à blanc » les lectures du compte (`items.get` / `projects.get`, module
+    // `imports/reads.ts`) par la même décision ; seules les écritures sont examinées ici.
+    const writes = seen.filter((i) => i.method !== 'items.get' && i.method !== 'projects.get');
+    expect(writes.length).toBeGreaterThan(0);
+    expect(writes.every((i) => i.operation.kind === 'import' && i.operation.accountName === 'Profil a' && i.method === 'items.create' && i.action === 'create')).toBe(true);
 
     await app.call('imports.execute', { target: { projectId: project.id }, sourcePath: csv, typeKey: 'action', fingerprint: preview.fingerprint });
     const titles = (await app.call('items.list', { projectId: project.id })).map((i) => i.title).sort();
