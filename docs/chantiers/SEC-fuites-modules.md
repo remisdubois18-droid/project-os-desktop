@@ -25,7 +25,44 @@ C'est l'état de reprise si la session s'arrête.
   `SEC-2a`) ; 2) import de dossier sans trace du lot (`SEC-2b` ; `documents.importFile` demandé à SD) ; 3) Journal de
   l'espace (`SEC-2c` ; passage C-3 sur `backup/audit.ts`, place dans la file d'`access/service.ts` à demander) ;
   4) extensions à code sous Windows et macOS (`SEC-2d`) ; 5) SEC-3/SEC-4 par domaine (`SEC-3r`), après le contrat de la grille.
-- Question en attente du propriétaire (relayée par la coordination, plan §e.5) : sens de « rattacher » dans SEC-4.
+- Question relayée par la coordination (plan §e.5), sens de « rattacher » dans SEC-4 : **répondue** (SEC-7, « Déjà présent,
+  ignoré »). Décisions nouvelles du 2026-10-23 : SEC-5 (événements sans projet du Journal : administrateur seul), SEC-6
+  (paquet mixte sous Windows/macOS : refusé en entier), SEC-7.
+- **Sondes du 2026-10-23** (Opus 5.5 high ; rapports et essais sondes versionnés dans `docs/chantiers/SEC/sondes-2026-10-23/`,
+  essais en `.ts.txt`, hors suite) — toutes **confirment** :
+  - 2a portefeuille : totaux de `overview` sur tous les projets alors que les lignes sont filtrées (T1) ; ligne d'un projet
+    non lu ; avancement et « Décisions attendues » comptant des objets non lus (T2) ; `workload` nomme un projet non lu
+    (T4b) ; `excluded.count` compte un projet clos non lu. Correctif possible entièrement dans `portfolio/**`. « Léa privée
+    du portefeuille de son projet » : `portfolio.overview/workload/dependencies` visent l'espace sans `anyScope`
+    (`src/core/access/catalog.ts` ~328-336, contrat de la coordination) — **demande à la coordination**, à intégrer
+    **après** le correctif du module (sinon Léa recevrait tout). Infirmés : titres d'objets, dépendances, export `.vsdx`.
+  - 2b import de dossier : `documents.importFile` (groupe `documents`) crée avant le refus de `imports.recordDocuments`
+    (groupe `imports`) ; documents sans lot ; second clic = doublon (lecture du code) ; `importFile` en appel direct
+    contourne aussi SEC-4. **Le module imports ne peut pas l'empêcher** : demande à SD (ci-dessous) et à H pour l'écran.
+  - 2c Journal : `backup.auditQuery`, `auditExportCsv`, `auditFacets`, `auditIntegrity` rendent tout (28 événements au lieu
+    de 20, budget ancien/nouveau, projet non lu, total et pagination) ; aucun cas dans `filterResult`. **`history.list` fuit
+    aussi** dans cette configuration (il exige le droit Historique, pas la lecture de l'objet) — hors zone SEC, à
+    attribuer. Correctif proposé dans `backup/audit.ts` (filtrer avant de compter et paginer).
+  - 2d extensions à code : le code n'est jamais exécuté sous Windows/macOS (verrou unique dans `runInternal`), mais
+    installation, réactivation, accord de permission, paquet mixte, réception par synchronisation, liste des panneaux et
+    écran (« Exécuter », « Accorder ») laissent croire le contraire ; chaque échéance planifiée inscrit un refus.
+
+### Demandes à la coordination (2026-10-23)
+
+- **D-SEC-1 (SD, `documents/**`)** : dans `documents.importFile` (`src/backend/modules/documents/service.ts`), quand la
+  provenance est un import (`origin.kind === 'import'`), décider à blanc `imports.recordDocuments` sur le projet et refuser
+  aussi pour un compte partiel (critère d'`imports/service.ts`), **avant** toute lecture de la source (chemin `.one`
+  compris). Essai rouge : `docs/chantiers/SEC/sondes-2026-10-23/sec2b-sonde-import-dossier.ts.txt` (3 rouges, 3 témoins).
+  Rapport : `sonde-2b.md` §5.
+- **D-SEC-2 (H ou attribution nouvelle, écran)** : `src/renderer/features/imports/DocumentsImport.tsx` et `ImportsTab.tsx` :
+  vérifier le droit avant d'enchaîner les appels, bouton absent sans le droit (REV-DO-3 e), plus de doublon au second clic.
+- **D-SEC-3 (contrat, `catalog.ts`)** : `anyScope` pour `portfolio.overview`, `workload`, `dependencies` (Léa, REV-PI-2),
+  à intégrer après `SEC-2a`.
+- **D-SEC-4 (`backup/audit.ts`)** : inscrire au registre le passage C-3 de `src/backend/modules/backup/audit.ts` à SEC
+  (plan §a et §c) pour `SEC-2c` ; et un emplacement commun du décideur de lecture à blanc (quatrième copie sinon).
+- **D-SEC-5 (`history.list`)** : attribuer la fuite de `history.list` (droit Historique sans lecture de l'objet) — fichier
+  `access/service.ts` (`filterHistoryEvents`), file UC08.
+- **D-SEC-6 (`src/main/extension-host/probe.ts`)** : lire la même règle de plateforme que `src/core/extensions` (SEC-2d).
 
 ## Reprise après la pause du 2026-10-20
 
