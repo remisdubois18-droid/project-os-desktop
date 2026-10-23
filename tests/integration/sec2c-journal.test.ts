@@ -26,7 +26,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { decryptPayload } from '../../src/backend/modules/backup/crypto';
-import { BACKUP_READ, readDecider } from '../../src/backend/modules/backup/reads';
+import { BACKUP_READ, readDecider } from '../../src/backend/modules/backup/audit';
 import type { WorkspaceSession } from '../../src/backend/workspace/session';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { AuditEvent } from '../../src/core/contracts/api/backup';
