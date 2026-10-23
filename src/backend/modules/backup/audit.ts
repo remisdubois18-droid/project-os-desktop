@@ -16,9 +16,16 @@
  * - données d'un événement rendu qui citent un objet ou une proposition que le compte ne lit pas : réduites selon les
  *   règles de `reduceObjectEvents` du module `access` (« Historique d'un objet lu sans tout le projet »), reproduites ici
  *   (l'import entre modules est interdit) ; une proposition n'est tenue pour lue que par le lecteur de tout son projet
- *   (plus strict que la décision d'`access`, qui résout la cible de la proposition).
- * Ce filtrage précède tout le reste : total, position (`offset`), pagination, filtre de texte (appliqué à ce qui est
- * rendu, après réduction — jamais aux données retirées), facettes et export CSV. Filtres de projet, de genre, d'auteur
+ *   (plus strict que la décision d'`access`, qui résout la cible de la proposition) ;
+ * - lecture d'un objet tenue de la seule invitation à une réunion (réunion, objet produit, pièce jointe) : jamais
+ *   comptée (reprise, relecture B-1) — `access/reach.ts` exclut `history.list` des lectures d'invité ; décision « hors
+ *   invitation » de `reads.ts` (option `invited`, port `meetingGuests.guestsOf` fourni par `index.ts`) ;
+ * - genres « Comptes et droits » portant un projet (`access_*`) : le motif d'un refus (`message`, rédigé pour le compte
+ *   refusé avec les noms de projets que lui voit) n'est jamais rendu (relecture C-1) ; et toute donnée hors contenu
+ *   d'objet (`OBJECT_CONTENT_EVENTS`) qui nomme un autre projet que le compte ne lit pas (`projects.get`) est neutre.
+ * Ce filtrage précède tout le reste : total, position (`offset`), pagination, filtre de texte (appliqué au texte rendu
+ * de l'événement — sujet, projet, auteur, action, identifiant, changements et données après réduction —, jamais aux
+ * données retirées), facettes et export CSV. Filtres de projet, de genre, d'auteur
  * et de dates : colonnes de l'événement lui-même (ou type de son objet, lu), appliqués en SQL avant le filtrage, ce qui
  * revient au même. Le contrôle d'intégrité, qui rend le nombre et les numéros de tous les événements, est réservé à
  * l'administrateur (voir `integrityForCaller`).
@@ -28,7 +35,10 @@
  * capacités) ; un tel compte peut de toute façon sauvegarder l'espace entier. Pas de raccourci par une lecture de
  * l'espace : la permission dérivée « copie partielle » l'accorde à un compte partiel (`reads.ts`). Mode individuel (ou
  * aucune décision installée) : tout est accordé, donc administrateur. Administrateur et mode individuel : résultats
- * strictement inchangés (chemin d'origine, essai `sec2c-journal.test.ts`).
+ * strictement inchangés (chemin d'origine, essai `sec2c-journal.test.ts`). Point ouvert (relecture M-1, décision D-1) :
+ * `access` reconnaît l'administrateur à « toutes les capacités » sur l'espace sans règle (`grant.kind === 'all'`,
+ * invariant de délégation), que ce module ne peut pas lire sans un port d'`access` ; « gère les droits »
+ * (`access.assign` seul) serait moins prudent (la délégation ne lui donne pas toutes les lectures).
  */
 import { API_MODULE_PARAMS } from '../../../core/contracts/api';
 import { MANAGE_CAPABILITY, buildRules } from '../../../core/access';
@@ -46,6 +56,7 @@ import { readMigrations } from './archive';
 import { throwIfAborted, type RunControl } from './operation';
 import { BACKUP_READ, readDecider, type ReadDecider } from './reads';
 import { expectedSchemaObjects, type MigrationsModule, type SchemaObject } from './schema';
+import type { MeetingGuestPorts } from '../types';
 
 /** Genres d'éléments dont le sujet affiché est le résumé du module (demandes K-1, M-1). */
 const SUMMARY_SUBJECT = /^(access_|provider)/;
@@ -143,7 +154,14 @@ function whereClause(f: AuditFilters): { sql: string; params: unknown[] } {
 }
 
 export class AuditService {
-  constructor(private readonly s: WorkspaceSession) {}
+  /**
+   * `guests` : port des invités du module des réunions (`index.ts` le relit des modules installés) ; absent, aucune
+   * invitation n'est connue — comme pour `access`, qui n'accorde alors aucune lecture d'invité.
+   */
+  constructor(
+    private readonly s: WorkspaceSession,
+    private readonly guests: MeetingGuestPorts | null = null,
+  ) {}
 
   private get db(): Db {
     return this.s.db;
@@ -249,23 +267,33 @@ export class AuditService {
    * filtré. Une par appel : elle capture le compte actif et mémorise ses décisions le temps de l'appel.
    */
   private journal(): AccountJournal | null {
-    return administers(this.s) ? null : new AccountJournal(this.s);
+    if (administers(this.s)) return null;
+    const guests = this.guests;
+    const accountId = this.s.actor.id;
+    return new AccountJournal(this.s, guests ? (objectId) => guests.guestsOf(this.s, objectId).includes(accountId) : undefined);
   }
 
   /**
    * Événements rendus au compte, par lots (ordre décroissant des numéros), filtres appliqués : SQL pour les colonnes de
-   * l'événement, puis filtrage du compte et réduction, puis filtre de texte sur ce qui est rendu (SEC-2c). Parcours par
-   * numéro (`e.seq < ?`) : coût linéaire, sans `OFFSET` croissant.
+   * l'événement, puis filtrage du compte et réduction, puis filtre de texte sur le texte rendu de l'événement (SEC-2c ;
+   * relecture C-1 : sujet, nom du projet, auteur, action, identifiant, changements et données tels que `enrich` les
+   * rend). Parcours par numéro (`e.seq < ?`) : coût linéaire, sans `OFFSET` croissant.
    */
   private *visible(f: AuditFilters, journal: AccountJournal, batch = 500): Generator<Row[]> {
     const { text, ...columns } = f;
     const w = whereClause(columns);
     const where = w.sql ? `${w.sql} AND e.seq < ?` : 'WHERE e.seq < ?';
+    const wanted = text ? asciiLower(text) : null;
     for (let before = Number.MAX_SAFE_INTEGER; ; ) {
       const rows = this.db.all<Row>(`SELECT ${COLUMNS} ${FROM} ${where} ORDER BY e.seq DESC LIMIT ?`, ...w.params, before, batch);
       if (rows.length === 0) return;
       before = Number(rows.at(-1)!.seq);
-      yield journal.keep(rows, text);
+      const kept = journal.keep(rows);
+      if (wanted === null) yield kept;
+      else {
+        const shown = this.enrich(kept);
+        yield kept.filter((_, i) => renderedText(shown[i]!).some((c) => asciiLower(c).includes(wanted)));
+      }
       if (rows.length < batch) return;
     }
   }
@@ -632,8 +660,16 @@ function stringsOf(value: unknown, out: Set<string>, depth = 0): Set<string> {
 /** Minuscules ASCII seulement : le `LIKE` de SQLite (sans ICU) ne confond que les lettres ASCII. */
 const asciiLower = (x: string) => x.replace(/[A-Z]/g, (c) => c.toLowerCase());
 
-/** Colonnes cherchées par le filtre de texte (mêmes que la requête SQL de `whereClause`). */
-const textColumns = (r: Row) => [r.action, r.actor_name, r.entity_id, r.changes, r.data, r.item_ref, r.item_title, r.project_name];
+/**
+ * Texte rendu d'un événement, cherché par le filtre de texte d'un compte qui n'est pas administrateur (relecture C-1) :
+ * ce que la consultation et le CSV montrent (mêmes colonnes que la requête SQL de `whereClause`, prises après
+ * réduction ; référence et titre de l'objet par le sujet).
+ */
+const renderedText = (e: AuditEvent): string[] =>
+  [e.action, e.actorName, e.entityId, e.subject, e.projectName, JSON.stringify(e.changes), e.data === null ? null : JSON.stringify(e.data)].filter((c): c is string => c !== null);
+
+/** Motif d'un refus d'un autre compte, jamais rendu à un compte qui n'est pas administrateur (relecture C-1). */
+const NEUTRAL_DENIAL_MESSAGE = 'Motif du refus non présenté : rédigé pour le compte refusé, il peut nommer ce que ce compte-ci ne lit pas.';
 
 /**
  * Lecture du Journal par un compte qui n'est pas administrateur (voir l'en-tête du fichier). Décisions à blanc
@@ -643,8 +679,27 @@ class AccountJournal {
   private readonly reads: ReadDecider;
   private readonly entire = new Map<string, boolean>();
 
-  constructor(private readonly s: WorkspaceSession) {
-    this.reads = readDecider(s, BACKUP_READ);
+  /** Projets que le compte ne lit pas (`projects.get`), nom non vide : relus une fois par appel. */
+  private unread: { id: string; name: string }[] | null = null;
+
+  /** `invited` : le compte est invité de cet objet (port des réunions) — lecture hors invitation exigée (`reads.ts`). */
+  constructor(
+    private readonly s: WorkspaceSession,
+    invited?: (objectId: string) => boolean,
+  ) {
+    this.reads = readDecider(s, BACKUP_READ, invited);
+  }
+
+  /** Le texte (données et changements) nomme-t-il un autre projet que celui de l'événement, que le compte ne lit pas ? */
+  private namesUnreadProject(r: Row): boolean {
+    if (!this.unread) {
+      const all = this.s.db.all<{ id: string; name: string }>('SELECT id, name FROM projects');
+      this.unread = all.filter((p) => p.name.trim() !== '' && !this.reads.project(p.id));
+    }
+    const others = this.unread.filter((p) => p.id !== r.project_id);
+    if (others.length === 0) return false;
+    const strings = [...stringsOf(parseJson<unknown>(r.changes, []), stringsOf(dataOf(r.data), new Set()))];
+    return others.some((p) => strings.some((x) => x.includes(p.name)));
   }
 
   /** Lit tout le projet : sa fiche et chaque objet, supprimés compris, sans condition. */
@@ -713,26 +768,39 @@ class AccountJournal {
   }
 
   /**
-   * Événements de ce lot rendus au compte, dans l'ordre, données réduites ; `text` : filtre de texte appliqué ensuite,
-   * à ce qui est rendu (jamais aux données retirées : aucun oracle de texte).
+   * Événements de ce lot rendus au compte, dans l'ordre, données réduites (le filtre de texte est appliqué ensuite, au
+   * texte rendu : `AuditService.visible`).
    */
-  keep(rows: Row[], text?: string): Row[] {
+  keep(rows: Row[]): Row[] {
     const others = this.owners(rows.filter((r) => r.project_id !== null && r.entity_kind !== 'item' && r.entity_kind !== 'link' && r.entity_kind !== 'project').map((r) => r.entity_id)).items;
     const shown = rows.filter((r) => this.shown(r, others));
     const data = new Map(shown.map((r) => [r, dataOf(r.data)]));
     const known = this.owners(shown.flatMap((r) => this.cited(r, data.get(r)!)));
     // Objet ou proposition cité : lu par sa décision (objet), ou par la lecture de tout son projet (proposition).
     const either = (id: string) => (known.items.has(id) ? this.reads.item(id) : known.proposals.has(id) && this.readsEntireProject(known.proposals.get(id)!));
-    const kept = shown.map((r) => this.reduce(r, data.get(r)!, either, (id) => known.items.has(id) || known.proposals.has(id)));
-    if (!text) return kept;
-    const wanted = asciiLower(text);
-    return kept.filter((r) => textColumns(r).some((c) => c !== null && asciiLower(c).includes(wanted)));
+    return shown.map((r) => this.neutralNames(this.reduce(r, data.get(r)!, either, (id) => known.items.has(id) || known.proposals.has(id))));
+  }
+
+  /**
+   * Relecture C-1 : hors contenu d'objet (`OBJECT_CONTENT_EVENTS`, contenu de l'objet lu, rendu tel quel comme dans
+   * `access`), un événement dont les données ou les changements, après réduction, nomment un autre projet que le
+   * compte ne lit pas est rendu neutre. Comparaison par inclusion du nom : un faux positif rend neutre un événement
+   * lisible (sens prudent), jamais l'inverse.
+   */
+  private neutralNames(r: Row): Row {
+    if (OBJECT_CONTENT_EVENTS.has(`${r.entity_kind}:${r.action}`) || !this.namesUnreadProject(r)) return r;
+    return { ...r, changes: '[]', data: JSON.stringify({ summary: `Événement « ${r.action} » : détail non présenté (il nomme un projet que ce compte ne lit pas)` }) };
   }
 
   /** Événement réduit (règles de `reduceObjectEvents` d'`access`) : ce qu'il cite d'un élément non lu en est retiré. */
-  private reduce(r: Row, data: Record<string, unknown>, either: (id: string) => boolean, known: (id: string) => boolean): Row {
-    const key = `${r.entity_kind}:${r.action}`;
-    if (OBJECT_CONTENT_EVENTS.has(key)) return r;
+  private reduce(original: Row, originalData: Record<string, unknown>, either: (id: string) => boolean, known: (id: string) => boolean): Row {
+    const key = `${original.entity_kind}:${original.action}`;
+    if (OBJECT_CONTENT_EVENTS.has(key)) return original;
+    // Comptes et droits (relecture C-1) : le motif d'un refus est rédigé pour le compte refusé (noms de projets que lui
+    // voit, valeurs de l'objet visé) — jamais rendu ; le reste des données suit la règle d'une action inconnue.
+    const denial = original.entity_kind.startsWith('access_') && 'message' in originalData;
+    const data = denial ? { ...originalData, message: NEUTRAL_DENIAL_MESSAGE } : originalData;
+    const r: Row = denial ? { ...original, data: JSON.stringify(data) } : original;
     const withData = (next: Record<string, unknown>, changes = r.changes): Row => ({ ...r, changes, data: JSON.stringify(next) });
     if (key === 'meeting:meetings.proposal_accepted') {
       // Alertes dont la cible est lue ; nombre d'alertes du résumé ramené aux alertes rendues.
