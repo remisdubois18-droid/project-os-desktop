@@ -95,7 +95,7 @@ REV-DR-8 à REV-DR-12) et dans les mentions en italique de `docs/DECISIONS.md` [
   `rejectProposal`, `publishMinutes`, `projects.close`, l. 40-54).
 - **Contrat** (`src/core/contracts/api/access.ts`, 362 lignes) : `AccessScope` l. 29-33 (espace, projet, type, objet) ; `ProjectReach`
   l. 46-47 ; `CapabilitySelector` l. 66-70 ; `AccessPermission` l. 72-80 ; `AccessRole` l. 93-102 ; `AccessPreset` l. 114-119 ; schémas
-  l. 216-246 ; `access.createRole`, `updateRole` l. 288-302.
+  l. 220-245 ; `access.createRole`, `updateRole` l. 304-318.
 - **Décision** (`src/core/access/decision.ts`, 288 lignes) : `intersectScope` l. 36, `scopeCovers` l. 52 (portée de type : cible typée
   seulement, l. 58-59), `selectorCovers` l. 65, `bindMe` (« @moi ») l. 81, `grantsFor` l. 150, `decide` l. 205, `effectiveCapability`
   l. 267. **Cibles** (`targets.ts`) : `CallTarget` l. 56-65 ; `TargetLookup` l. 67-88 ; `resolveTarget` l. 134-216 ; `resolveCallTarget`
@@ -109,14 +109,14 @@ REV-DR-8 à REV-DR-12) et dans les mentions en italique de `docs/DECISIONS.md` [
   fichiers sources l. 805-824 ; **`if (decision.allowed) return;` l. 825** ; trace l. 830 ; détails du refus l. 832-838) ; refus de l'aperçu
   d'un modèle avec les données d'un projet l. 1229 ; `readGranted` l. 1739 ; `readsEveryItem` l. 1898 ; `listsProject` l. 2276,
   `listedMemo` l. 2285 ; `accountReach` l. 2393, `reachFor` l. 2399 ; `effective` l. 3266.
-- **Écritures de service** : `decideServiceWrite` (`src/core/access/service-writes.ts` l. 28-50) ; `session.checkServiceWrite` et
+- **Écritures de service** : `decideServiceWrite` (`src/core/access/service-writes.ts` l. 26-50) ; `session.checkServiceWrite` et
   `authorizeServiceWrite` (`src/backend/workspace/session.ts` l. 335, 343 : **sans effet hors d'une opération de service**, un appel direct
   étant contrôlé par le dispatcher) ; `ServiceWriteDecision.details?: unknown` (`src/backend/modules/types.ts` l. 688).
 - **Propositions** (`src/backend/modules/core/proposals.ts`) : `designatedObject` l. 130 (ligne brute), `decidedForCaller` l. 160 ;
   `accept` l. 381 ; `decide` l. 448-531 (`authorizeServiceWrite('decide', 'proposals.accept', …)` l. 459, sans effet hors service, puis
   `items.create` l. 474, `items.update` l. 492, `items.transition` l. 504). **Réunions** (`src/backend/modules/meetings/service.ts`) :
   `meetingOfProposal` l. 1085 ; **`acceptProposal` l. 1108-1127** (appelle `proposals.accept`, l. 1113) ; `rejectProposal` l. 1129 ;
-  cible des appels `meetings.*` : `meetings/access.ts` l. 26-49 (point, participant, pièce jointe, proposition → la réunion).
+  cible des appels `meetings.*` : `meetings/access.ts` l. 23-49 (point, participant, pièce jointe, proposition → la réunion, l. 35-40).
 - **Documents** (`src/backend/modules/documents/service.ts`, zone SD) : `previewTemplate` l. 1342 ; `dataContext` l. 1400-1409 (tous les
   éléments vivants du projet) ; `docContext` l. 1422 ; **`generate` l. 1682** : conservation d'une modification hors application **avant la
   transaction** (`syncOne(documentId, 'refuse')`, l. 1690, qui peut enregistrer une version), contexte l. 1737, `buildRenderModel`
@@ -285,8 +285,9 @@ export interface AccessPreset { /* existant */ grid: AccessGrid }
   n'existe que sur les lignes marquées « oui » et restreint **la case entière** (voir et modifier) à ce qui concerne le compte. Une case
   absente vaut Aucun.
 - **Compilation** (`compileGrid(grid, lines): AccessPermission[]`, fonction pure de `grid.ts`) : pour chaque ligne et chaque niveau accordé,
-  une permission par sélecteur de la ligne (groupe et nature, ou capacité), de portée espace (ligne d'espace), projet (ligne de projet) ou
-  « trait » (ligne d'éléments), avec `mine: true` si la case le porte. **Avec `mine`, « Modifier » ne compile que ce qui fait avancer** :
+  une permission par sélecteur de la ligne (groupe et nature, ou capacité), de portée espace (lignes de projet et d'espace : l'attribution
+  la restreint au projet, comme pour les préréglages d'aujourd'hui) ou « trait » (ligne d'éléments ; `intersectScope` la restreint de même),
+  avec `mine: true` si la case le porte. **Avec `mine`, « Modifier » ne compile que ce qui fait avancer** :
   `items.update`, `items.transition`, `documents.importVersion`, `documents.syncExternal` (nouvelle version), et pour une réunion ses
   écritures sauf `schedule` [D REV-DR-10 : « sans créer ni supprimer » ; REV-DO-3 b : ni régénérer ni archiver] ; jamais `items.create`,
   `delete`, `restore`, `proposals.create` d'une création, `documents.generate`, `importFile`, `setArchived`.
@@ -322,21 +323,23 @@ ordinaires de l'espace** (`fromPreset` = leur clé), que l'administrateur modifi
 d'où « Rétablir le modèle d'origine » et « Ajouter les modèles manquants ». Clés : les cinq actuelles et `intervenant`,
 `secretaire-comite`, `direction`, `gestionnaire-financier`.
 
-A = Aucun, V = Voir, M = Modifier, +c = seulement ce qui le concerne, +v = Valider.
+A = Aucun, V = Voir, M = Modifier, +c = seulement ce qui le concerne, +v = Valider. Une ligne d'espace n'a d'effet que pour une
+attribution sur l'espace (un Responsable attribué sur un seul projet ne crée pas de projet).
 
 | Ligne | Admin. | Resp. de projet | Contributeur | Valideur | Observateur | Intervenant | Secr. de comité | Direction | Gest. financier |
 |---|---|---|---|---|---|---|---|---|---|
 | Projet | M | M | V | V | V | A | A | V | V |
 | Phases et jalons | M+v | M+v | V | V+v | V | A | A | V | V |
 | Actions | M+v | M+v | M | V+v | V | M+c | V+c | A | V |
-| Décisions ; Risques ; Autres éléments | M+v | M+v | M | V+v | V | V+c | A | A | V |
+| Décisions | M+v | M+v | M | V+v | V | V+c | A | A | V |
+| Risques ; Autres éléments | M+v | M+v | M | V+v | V | M+c | A | A | V |
 | Budget et charge | M+v | M+v | V | V+v | V | A | A | A | M+v |
 | Réunions | M | M | M | V | V | V+c | M | A | A |
 | Enregistrements et transcriptions | M | M | V | V | V | A | M | A | A |
 | Documents | M | M | M | V | V | M+c | V+c | A | V |
 | Importer et connecteurs ; Utilisation de l'IA | M | M | A | A | A | A | A | A | A |
 | Historique et journal | V | V | V | V | V | V | V | A | V |
-| Portefeuille | M | V | A | V | V | A | A | V | M |
+| Portefeuille | M | M | V | V | V | A | A | V | M |
 | Créer un projet | M | M | A | A | A | A | A | A | A |
 | Méthodes et Studio | M+v | M | V | V | V | V | V | V | V |
 | Modèles de documents | M+v | M | V | V | V | A | V | A | V |
@@ -490,12 +493,12 @@ T0 (`0489843f`), T1e (`53108180`), T8 (`989041f2`), E2 (`c674e4a3`), ACC-1a (`ac
   sur la cible, ou, pour un élément dont le type porte le trait `meeting`, `meetings.get`, et pour le trait `document`, `documents.get` —
   la lecture qui rend cet élément dans son module [V : Sec lit la réunion par `meetings.get` et reçoit déjà l'élément entier dans
   `MeetingDetail.meeting`]. Aucune permission dérivée (invité, copie) n'en tient lieu : la surface d'un invité est bornée à la copie
-  (`GUEST_READ_METHODS`, `reach.ts` l. 103-122), et une écriture lui rendrait le détail de la réunion. Jamais au rejeu reçu ; mode
+  (`GUEST_READ_METHODS`, `reach.ts` l. 114-122), et une écriture lui rendrait le détail de la réunion. Jamais au rejeu reçu ; mode
   individuel inchangé ; lectures et méthodes « toujours permises » hors de la règle.
 - **Élément visé** : (a) `target.objectId` s'il a une ligne dans la table `items` (suppression logique comprise), reconnue **par sa ligne
   brute**, sans analyser ses champs (§2.6) ; (b) sinon, dans `check()`, l'élément rendu par le module qui connaît l'identifiant
   (`lookupWith(modules).moduleTarget`) : la réunion d'un point d'ordre du jour, d'un participant, d'une pièce jointe ou d'une proposition de
-  réunion (`meetings/access.ts` l. 36-44) — sans quoi Wo modifierait un point de l'ordre du jour d'une réunion qu'il ne lit pas.
+  réunion (`meetings/access.ts` l. 35-40) — sans quoi Wo modifierait un point de l'ordre du jour d'une réunion qu'il ne lit pas.
 - **Où** : (1) `check()`, après la décision ordinaire, les permissions dérivées et les fichiers sources, avant `if (decision.allowed)
   return;` (l. 825) ; (2) `authorizeServiceWrite`, après une décision de service accordée (l. 628), pour une cible d'élément, hors rejeu
   reçu : les écritures de service (connecteur, import, extension, assistant, report d'un écart) et les décisions à blanc des modules
@@ -515,7 +518,7 @@ T0 (`0489843f`), T1e (`53108180`), T8 (`989041f2`), E2 (`c674e4a3`), ACC-1a (`ac
 - **Fichiers** : `src/backend/modules/access/service.ts` (`check`, `authorizeServiceWrite`, `readsElement`) ; nouveau
   `tests/integration/acces-lire-pour-modifier.test.ts` ; essais existants adaptés (relevé ci-dessous). Aucun contrat, aucune migration ;
   guides : clause écrite par G4a.
-- **Lancement** : prête. File d'`access/service.ts` : `uc08-FRR` (intégrée `45794a5f`) → **`uc08-LIRE`** → `sec-SEC-2c` → `uc08-FIP-a` →
+- **Lancement** : prête. File d'`access/service.ts` : `uc08-FRR` (intégrée `45794a5f`) → **`uc08-LIRE`** → `SEC-2c` → `uc08-FIP-a` →
   `uc08-G1b` → … (C-30) ; C-3 d'`access/**` à COORD pour `uc08-LIRE` (C-31). Aucune autre tranche en construction sur ce fichier [V : §1.5].
 - **Essais** (`acces-lire-pour-modifier`, mode équipe ; « rouge » : échoue avant LIRE ; chaque refus vérifie `readRequired: true`, l'absence
   de tout contenu de l'élément dans la réponse d'erreur et l'élément inchangé, relu par l'administratrice) :
@@ -600,7 +603,7 @@ T0 (`0489843f`), T1e (`53108180`), T8 (`989041f2`), E2 (`c674e4a3`), ACC-1a (`ac
   « Valider » d'aujourd'hui ; elle n'est concernée que par « le voir » : pour un élément existant, LIRE l'exige ; pour une création,
   lecture de l'élément à créer non décidée (limite jusqu'à G1b, où « Valider » compile la lecture) [P : aucun préréglage n'a
   `proposals.accept` sans lecture].
-- **Écart relevé dans l'arbre de construction** [V : `git diff` de `agent-ab1526228d2dfe169` à 14 h 25 UTC] : la lecture de l'élément à
+- **Écart relevé dans l'arbre de construction** [V : `git diff` de l'arbre `agent-ab1526228d2dfe169`, le 2026-10-23 vers 14 h 20 UTC] : la lecture de l'élément à
   créer n'y est pas décidée pour une création ; la consigne (« et de le voir ») la demande ; à ajouter avant la livraison, ou à justifier
   par la relecture (les valeurs rendues sont celles de la proposition, que le compte lit).
 - **Fichiers** : `src/backend/modules/meetings/service.ts` (`assertAcceptable`, appelé dans `acceptProposal` avant les alertes et
@@ -619,7 +622,7 @@ T0 (`0489843f`), T1e (`53108180`), T8 (`989041f2`), E2 (`c674e4a3`), ACC-1a (`ac
   l'acceptation ne change pas ») ; devenu automatique avec la grille (ligne Réunions), mais la décision ne voit pas encore le type : RJ en
   est la condition, pour la grille comme pour les rôles d'aujourd'hui.
 - **Comportement** [V : `t2-RJ` ; ligne rejouée sur toute la suite, aucun essai existant changé, `full-rj.txt`] : `catalog.ts` l. 260,
-  `entity()` → `moduleEntity()` ; le module rend la réunion de la proposition (`meetings/access.ts` l. 36-44), typée par `fromModule` ;
+  `entity()` → `moduleEntity()` ; le module rend la réunion de la proposition (`meetings/access.ts` l. 35-40), typée par `fromModule` ;
   proposition hors réunion : même « Cette proposition ne provient pas d'une réunion. » (`meetings/service.ts` l. 1088) ;
   `meetings.acceptProposal` ne change pas. Avec LIRE, le rejet exige aussi de lire la réunion.
 - **Suite à G1b** [P] : les autres écritures `meetings.*` en `entity()` (points, participants, pièces jointes : `catalog.ts` l. 247-256) ont
@@ -688,7 +691,7 @@ Chevauchements : **STU** (ligne « Méthodes » : la demande STU-4 est reprise t
 intégrée) ; **SEC** (SEC-2c, Journal filtré selon la grille : sur `access/service.ts` après LIRE ; SEC-3r, « rien créé dans une ligne
 d'éléments non vue en entier », lit `domains.ts` après G1a ; portefeuille : vrais chiffres de la Direction, après G1b) ; **SD** (serveur
 qui vérifie la grille, REV-DR-7 ; écriture depuis une copie, REV-DR-6, garde « copie reçue, en lecture seule » de `core/handlers.ts`
-l. 114-122 ; portée reçue de G1b ; génération au serveur ; message clair sur le PC d'un collègue, REV-DR-12 b) ; **AP** (IA refusée au compte
+l. 114-121 ; portée reçue de G1b ; génération au serveur ; message clair sur le PC d'un collègue, REV-DR-12 b) ; **AP** (IA refusée au compte
 `partial` : règle posée par G1b dans `check()`, sans toucher `providers/**` ; D5 (b) sur la copie reste à AP) ; **CF** (ligne « Importer
 et connecteurs » ; règle par domaine des connecteurs) ; **PIL** (« tout voir » pour valider, clôturer, photographier, REV-PI-5 d ; boutons
 du pilotage, REV-PI-5 b ; compte rendu avec un modèle, même prédicat que REGEN).
@@ -724,7 +727,7 @@ Reprises de la v17, sans la lecture seule de RO-2 ; « partiel » y garde son se
 
 | Fichier | Tranches (dans l'ordre) | File proposée (C-30) |
 |---|---|---|
-| `src/backend/modules/access/service.ts` | LIRE, FIP-a, G1b, G3, T1a, T1c, T1g-n, FIP-b (si), T2a | `uc08-FRR` (intégrée) → **`uc08-LIRE`** → `sec-SEC-2c` → `uc08-FIP-a` → `uc08-G1b` → `uc08-G3` → `uc08-T1a` → `uc08-T1c` → `uc08-T1g-n` → `uc08-FIP-b` (si) → `uc08-T2a` → `sd-T4` |
+| `src/backend/modules/access/service.ts` | LIRE, FIP-a, G1b, G3, T1a, T1c, T1g-n, FIP-b (si), T2a | `uc08-FRR` (intégrée) → **`uc08-LIRE`** → `SEC-2c` → `uc08-FIP-a` → `uc08-G1b` → `uc08-G3` → `uc08-T1a` → `uc08-T1c` → `uc08-T1g-n` → `uc08-FIP-b` (si) → `uc08-T2a` → `sd-T4` |
 | `src/core/access/catalog.ts`, `tests/unit/access.test.ts` | RJ, G1a, G1b, T1a, T1g-n, T2a | `sd-T1c` → `uc08-RJ` → `uc08-G1a` → `uc08-G1b` ; puis, à leur tour, T1a, T1g-n, T2a (UC08) et `ap-T6`, `ap-T9`, `ap-T15`, `ap-T14` (AP) |
 | `src/core/access/{decision,targets,delegation,designation,presets}.ts`, `domains.ts`, `grid.ts` | G1a, G1b | une à la fois, avec `catalog.ts` |
 | `src/core/contracts/api/access.ts` | G0, puis T1g-n, T2a | coordination |
@@ -804,7 +807,7 @@ l'historique ni `meetings.*` ; T2a et T2b annoncent ce que décide `check()`.
 Réponses déjà données (passage `c08a1ac9`, registre l. 560-582 et 650-665) : C-3, C-21, O-20, O-21, C-22 (v17) ; elles restent valables
 sauf ce qui cite RO-2, RO-1s, ACC-1b, ACC-3, ACC-4 (C-30, C-33).
 
-- **C-30** (files du registre) : `access/service.ts` (l. 576) : `uc08-FRR` (intégrée `45794a5f`) → `uc08-LIRE` → `sec-SEC-2c` →
+- **C-30** (files du registre) : `access/service.ts` (l. 576) : `uc08-FRR` (intégrée `45794a5f`) → `uc08-LIRE` → `SEC-2c` →
   `uc08-FIP-a` → `uc08-G1b` → `uc08-G3` → `uc08-T1a` → `uc08-T1c` → `uc08-T1g-n` → `uc08-FIP-b` (si) → `uc08-T2a` → `sd-T4` ;
   `catalog.ts` (l. 574) : `sd-T1c` → `uc08-RJ` → `uc08-G1a` → `uc08-G1b`, puis les autres à leur tour ; `docs/guide/**` (l. 581) :
   `uc08-G4a` → `uc08-FIP-b` → `uc08-G4b` → `uc08-T2b` ; ligne nouvelle `meetings/service.ts` : `uc08-ACCEPT` → `uc08-FIP-a` → `uc08-G1b` →
