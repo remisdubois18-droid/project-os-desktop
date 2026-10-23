@@ -34,10 +34,12 @@
  * par l'appelant), un objet dont le compte est invité n'est tenu pour lu que par une lecture **hors invitation** : tout le
  * type dans le projet, ou la décision `items.get` sur la même cible sans identifiant d'objet (type et valeurs : les
  * règles des rôles sont évaluées ; la permission dérivée « invité », qui exige un objet, n'y entre pas). Objet absent des
- * tables (pièce jointe) dont le compte est invité : redécidé sur la cible d'espace sans objet — accordée au mode
- * individuel, à l'administrateur et au lecteur de tout l'espace (vues strictement inchangées), mais aussi, limite
- * écrite, à un compte partiel dès que le poste détient une copie (`backup/reads.ts` refuse ce cas, au prix d'un écart
- * possible pour un administrateur invité). Limite prudente commune : une permission de portée « objet » sur un objet
+ * tables (pièce jointe) dont le compte est invité : redécidé comme un objet inconnu (`UNKNOWN_TARGET_ID`, cible non
+ * résolue : ni copie, ni invité, ni objet) — accordé au seul compte qui lit tout l'espace par une décision ordinaire
+ * (mode individuel, administrateur, lecteur de tout l'espace : vues strictement inchangées), refusé à tout compte
+ * partiel, que le poste détienne une copie ou non (reprise SEC-2e : la cible d'espace sans objet, employée d'abord, est
+ * accordée par la copie partielle). Aussi prudent que `backup/reads.ts` (`&& !invité`), sans y masquer l'administrateur
+ * ni le lecteur de tout l'espace invités. Limite prudente commune : une permission de portée « objet » sur un objet
  * dont le compte est aussi invité n'est pas reconnue (non lu). Sans `invited` (panneaux, libellés d'accords) : décision
  * de `items.get` telle quelle, invitation comprise — un panneau ne rend que ce qu'un appel direct rendrait.
  */
@@ -48,6 +50,18 @@ import type { WorkspaceSession } from '../../workspace/session';
 import type { ServiceWriteInput, ServiceWriteTarget } from '../types';
 
 type Kind = ServiceWriteInput['operation']['kind'];
+
+/**
+ * Cible du journal que la relecture ne reconnaît pas : décidée comme un objet introuvable (cible non résolue, que seule
+ * une permission de lecture de tout l'espace couvre). Ni la copie partielle ni l'invité ne doivent l'accorder : aucun
+ * objet, aucune copie ni aucune réunion ne doit porter cet identifiant. Il compte donc plus de 64 caractères, au-delà de
+ * tout identifiant reçu d'un point de synchronisation (identifiants de copie bornés à 64 caractères par le protocole,
+ * `src/core/sync/protocol.ts`) ; ses espaces le mettent en outre hors du motif des identifiants tirés par l'espace.
+ * Jamais la cible d'espace `{ projectId: null }` sans objet, que la copie partielle accorde dès qu'un projet est détenu
+ * en copie. Exportée pour l’essai qui vérifie que le protocole refuse une copie de cet identifiant. Définie ici (et non dans
+ * `service.ts`, qui la réexporte) : `item` la reprend pour un objet absent des tables dont le compte est invité (SEC-2e).
+ */
+export const UNKNOWN_TARGET_ID = 'cible inconnue du journal d’activité : aucun objet, aucune copie ni aucune réunion ne porte cet identifiant';
 
 /** Colonnes d'un objet utiles à la décision (règles de portée sur le titre, l'état ou les valeurs : « @moi »…). */
 export interface ReadRow {
@@ -112,7 +126,11 @@ export function readDecider(s: WorkspaceSession, kind: Kind, invited?: (objectId
           'SELECT id, project_id, type_key, title, state, fields FROM items WHERE id = ?',
           id,
         );
-        if (!r) return once(`i|${id}`, () => ask('items.get', { projectId: null, objectId: id }) && (!isInvited(id) || ask('items.get', { projectId: null })));
+        if (!r) {
+          // Absent des tables (pièce jointe…) et compte invité : redécidé sur un objet INCONNU (sentinelle), jamais sur la
+          // cible d'espace sans objet (que la copie partielle accorde dès qu'un projet est détenu en copie).
+          return once(`i|${id}`, () => ask('items.get', { projectId: null, objectId: id }) && (!isInvited(id) || ask('items.get', { projectId: null, objectId: UNKNOWN_TARGET_ID })));
+        }
         return d.row({ id: r.id, projectId: r.project_id, typeKey: r.type_key, title: r.title, state: r.state, fields: parseJson<FieldValues>(r.fields, {}) });
       } catch {
         return once(`i|${id}`, () => false);

@@ -49,7 +49,7 @@ async function code(p: Promise<unknown>): Promise<string> {
   }
 }
 
-async function setup() {
+async function setup(o: { attachment?: boolean } = {}) {
   env = testEnv();
   const app = env.makeApp();
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'espace'), name: 'Espace' });
@@ -93,13 +93,24 @@ async function setup() {
     await ctx.call('projects.get', { projectId: alpha.id });
     return null;
   });
+  // R5 (reprise, sur demande) : ne lit qu'une pièce jointe de la réunion — identifiant absent de la table `items`.
+  let attachmentId: string | null = null;
+  if (o.attachment) {
+    const src = join(env.root, 'piece.txt');
+    writeFileSync(src, 'contenu');
+    attachmentId = (await app.call('meetings.addAttachment', { meetingId: m.id, sourcePath: src })).id;
+    await launch('pieceJointe', async (ctx) => {
+      await ctx.call('items.get', { id: attachmentId });
+      throw new Error('NOTE-PJ : pièce jointe relue par l’extension');
+    });
+  }
   const individual: Activity = await app.call('extensions.activity', { id: ID });
   const csvBeta = join(env.root, 'beta.csv');
   writeFileSync(csvBeta, ['Référence;Titre', `${betaAction.ref};Action Beta réimportée`, 'ZZ-999;Inexistant'].join('\n'));
   const betaParams = { target: { projectId: beta.id }, sourcePath: csvBeta, typeKey: 'action' };
   const individualPreview: ImportPreview = await app.call('imports.preview', betaParams);
   const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-  return { app, host, alpha, action, m, beta, betaParams, runs, individual, individualPreview, owner };
+  return { app, host, alpha, action, m, beta, betaParams, runs, individual, individualPreview, owner, attachmentId };
 }
 
 async function member(app: BackendApp, ownerId: string, name: string, meetingId: string | null, permissions: AccessPermission[] = ROLE) {
@@ -221,6 +232,10 @@ describe('SEC-2e — invité de réunion hors du journal d’activité ; nom de 
       expect(pv.project).toEqual({ ...full.project, name: UNREAD_PROJECT });
       expect(JSON.stringify(pv)).not.toContain('SECRET-PNAME');
     }
+    // Note (relecture SEC-2e) : pour Ivy, l'absence de « SECRET-PNAME » ne tient que parce qu'elle a l'ÉCRITURE des
+    // actions (la simulation de la ligne passe). Sans écriture, le refus de simulation de la ligne nomme le projet (règle
+    // `listsProject` d'`access` : elle liste Alpha par sa lecture des actions), alors que `project.name` est neutre (règle
+    // `projects.get` du module) — point ouvert P-1, non une fuite.
     // Ivy lit l'action : la ligne est rapprochée ; l'empreinte (calculée sur l'aperçu neutre) vaut à l'exécution.
     await as(s.app, ivy.id);
     const pv: ImportPreview = await s.app.call('imports.preview', params);
@@ -239,5 +254,116 @@ describe('SEC-2e — invité de réunion hors du journal d’activité ; nom de 
     expect(await s.app.call('imports.preview', s.betaParams)).toEqual(s.individualPreview);
     await as(s.app, reader.id);
     expect(await s.app.call('imports.preview', s.betaParams)).toEqual(s.individualPreview);
+  }, 60_000);
+
+  // ---------------------------------------------------------------- Reprise après relecture (J1 à J4)
+
+  it('extensions.activity : pièce jointe (absente des tables) — invité masqué comme le non-invité, avec ou sans copie partielle sur le poste', async () => {
+    const s = await setup({ attachment: true });
+    const gil = await member(s.app, s.owner.id, 'Gil', s.m.id);
+    const eve = await member(s.app, s.owner.id, 'Eve', null);
+    const lou = await member(s.app, s.owner.id, 'Lou', s.m.id, [group('extensions'), { grant: READ, scope: WS }]);
+    await as(s.app, s.owner.id);
+    await s.app.call('meetings.addParticipant', { meetingId: s.m.id, accountId: s.owner.id });
+    expect(table(s, s.individual).pieceJointe).toBe('clair');
+    expect(JSON.stringify(s.individual)).toContain('NOTE-PJ');
+    const look = async () => {
+      const out: Record<string, Activity> = {};
+      for (const [n, a] of [['gil', gil.id], ['eve', eve.id], ['lou', lou.id], ['owner', s.owner.id]] as const) {
+        await as(s.app, a);
+        out[n] = await s.app.call('extensions.activity', { id: ID });
+      }
+      return out;
+    };
+    const check = (seen: Record<string, Activity>) => {
+      expect(table(s, seen.eve!).pieceJointe).toBe('masquée');
+      expect(table(s, seen.gil!).pieceJointe).toBe('masquée');
+      expect(JSON.stringify(seen.gil)).not.toContain('NOTE-PJ');
+      expect(JSON.stringify(seen.gil)).not.toContain(s.attachmentId!);
+      expect(seen.gil).toEqual(seen.eve);
+      expect(seen.lou).toEqual(s.individual);
+      expect(seen.owner).toEqual(s.individual);
+    };
+    check(await look());
+    // Poste qui détient une copie partielle d'un projet sans lien avec Alpha : la cible d'espace sans objet devient
+    // accordée à tout compte (permission dérivée « copie partielle ») — elle ne doit pas servir à redécider l'invité.
+    s.app.requireSession().db.run(
+      'INSERT INTO sync_copy_documents (kind, id, seq, document, received_at) VALUES (?, ?, ?, ?, ?)',
+      'project', 'p-copie', 1, JSON.stringify({ projectId: 'p-copie', name: 'Projet copié', methodPart: { key: 'builtin.simple' } }), '2026-10-09T10:00:00Z',
+    );
+    check(await look());
+  }, 60_000);
+
+  it('extensions.activity : port des invités qui lève → tenu pour une invitation (prudent) : l’invité seul reste masqué', async () => {
+    const s = await setup();
+    const gil = await member(s.app, s.owner.id, 'Gil', s.m.id);
+    const eve = await member(s.app, s.owner.id, 'Eve', null);
+    const port = s.app.modules.find((m) => m.meetingGuests)!.meetingGuests!;
+    const original = port.guestsOf;
+    // Le port ne lève que pour le journal d'activité (appelant direct dans `extensions`) ; la décision d'`access` le lit
+    // normalement — sans quoi la lecture par invitation serait refusée en amont et l'essai ne prouverait rien.
+    let thrown = 0;
+    port.guestsOf = (session, objectId) => {
+      const caller = (new Error().stack ?? '').split('\n')[2] ?? '';
+      if (caller.includes('modules/extensions/')) {
+        thrown++;
+        throw new Error('port des invités illisible (essai)');
+      }
+      return original(session, objectId);
+    };
+    try {
+      await as(s.app, gil.id);
+      expect((await s.app.call('items.get', { id: s.m.id })).id).toBe(s.m.id);
+      const seenGil: Activity = await s.app.call('extensions.activity', { id: ID });
+      expect(thrown).toBeGreaterThan(0);
+      await as(s.app, eve.id);
+      const seenEve: Activity = await s.app.call('extensions.activity', { id: ID });
+      expect(table(s, seenGil)).toEqual({ reunionSeule: 'masquée', reunionModifiee: 'masquée', reunionsDuProjet: 'masquée', projet: 'masquée' });
+      expect(JSON.stringify(seenGil)).not.toContain('NOTE-R1');
+      expect(seenGil).toEqual(seenEve);
+      // Administrateur : décision ordinaire, le port illisible n'y change rien.
+      await as(s.app, s.owner.id);
+      expect(await s.app.call('extensions.activity', { id: ID })).toEqual(s.individual);
+    } finally {
+      port.guestsOf = original;
+    }
+  }, 60_000);
+
+  it('extensions.activity : compte NON invité qui lit la réunion par une permission d’objet → vue inchangée, même si la réunion a des invités', async () => {
+    const s = await setup();
+    await member(s.app, s.owner.id, 'Gil', s.m.id); // la réunion a au moins un invité
+    const kim = await member(s.app, s.owner.id, 'Kim', null, [...ROLE, { grant: READ, scope: { kind: 'object', objectId: s.m.id } }]);
+    await as(s.app, kim.id);
+    expect((await s.app.call('items.get', { id: s.m.id })).id).toBe(s.m.id);
+    expect(table(s, await s.app.call('extensions.activity', { id: ID }))).toEqual({ reunionSeule: 'clair', reunionModifiee: 'clair', reunionsDuProjet: 'masquée', projet: 'masquée' });
+  }, 60_000);
+
+  it('imports.preview : empreinte d’un compte qui ne lit pas le projet indépendante du nom réel (aucun oracle de hachage)', async () => {
+    const s = await setup();
+    const IMPORTS_ONLY = [group('imports'), group('imports', 'write')];
+    const eve = await member(s.app, s.owner.id, 'Eve', null, IMPORTS_ONLY);
+    const csv = join(env.root, 'import.csv');
+    writeFileSync(csv, ['Référence;Titre', `${s.action.ref};Action réimportée`, 'ZZ-999;Inexistant'].join('\n'));
+    const params = { target: { projectId: s.alpha.id }, sourcePath: csv, typeKey: 'action' };
+    const previews = async () => {
+      await as(s.app, eve.id);
+      const e: ImportPreview = await s.app.call('imports.preview', params);
+      await as(s.app, s.owner.id);
+      const o: ImportPreview = await s.app.call('imports.preview', params);
+      return { e, o };
+    };
+    const before = await previews();
+    // Nom changé à révision égale (écriture directe : seule la donnée nommée varie).
+    const db = s.app.requireSession().db;
+    const rev = db.get<{ rev: number }>('SELECT rev FROM projects WHERE id = ?', s.alpha.id)!.rev;
+    db.run('UPDATE projects SET name = ? WHERE id = ?', 'Alpha AUTRE-NOM', s.alpha.id);
+    expect(db.get<{ rev: number }>('SELECT rev FROM projects WHERE id = ?', s.alpha.id)!.rev).toBe(rev);
+    const after = await previews();
+    // Témoin : pour le propriétaire, le nom entre dans l'empreinte (l'essai est sensible au nom).
+    expect(after.o.project.name).toBe('Alpha AUTRE-NOM');
+    expect(after.o.fingerprint).not.toBe(before.o.fingerprint);
+    // Eve : aperçu ET empreinte identiques — le hachage ne porte que l'aperçu neutre.
+    expect(after.e.project.name).toBe(UNREAD_PROJECT);
+    expect(after.e).toEqual(before.e);
   }, 60_000);
 });
