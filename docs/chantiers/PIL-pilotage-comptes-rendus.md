@@ -22,10 +22,17 @@ génération du compte rendu (passage C-3 sur `documents/**` avec SD).
   compte rendu et génération), points clés revérifiés à la main.
 - 2026-10-23 : fiche v1 poussée (`PIL-fiche`). Relecture hostile indépendante (Opus 5.5, xhigh) : **« à réviser »**, 23 constats
   (1 bloquant, 11 majeurs, 11 mineurs ; §9). Constats décisifs revérifiés par PIL : 1, 2, 3, 8, 9 exacts.
-- 2026-10-23 : **fiche v2** (ce document) : tous les constats traités (§9). Changements de fond : PIL-V passe dans la décision
+- 2026-10-23 : **fiche v2** : tous les constats traités (§9). Changements de fond : PIL-V passe dans la décision
   d'accès (`access.check`), plus dans les services ; le fichier du compte rendu devient un **document géré relié à la réunion**
   (plus une pièce jointe, que l'invité ne reçoit pas) ; PDF seulement fidèle au modèle ; « me concerne » = définition de la grille,
-  sans troisième sens ; PIL-B attend la distinction « accordé ailleurs / sous condition ». Seconde relecture à faire. Aucun code.
+  sans troisième sens ; PIL-B attend la distinction « accordé ailleurs / sous condition ». Aucun code.
+- 2026-10-23 : seconde relecture hostile (Opus 5.5, xhigh) : **« à réviser »**, 14 constats N1 à N14 (1 bloquant, 5 majeurs,
+  8 mineurs ; §10) ; deux sondes exécutées par le relecteur (cible « projet » : `partial` = refus certain). N1 revérifié par PIL :
+  **aucune méthode fournie n'a de type de document**.
+- 2026-10-23 : **fiche v3** (ce document) : le compte rendu en fichier ne dépend plus de la méthode (modèle de compte rendu propre,
+  fichier rangé en pièce jointe de la réunion, remise à l'invité = écart à construire) ; D-PIL-9 retirée (`partial` = absent pour
+  les méthodes à cible projet, figé par essai) ; liste des comptes par un fournisseur de contexte, Studio exclu ; « me concerne »
+  précisé (participants par compte ou par nom). Troisième relecture à faire.
 
 ---
 
@@ -35,7 +42,7 @@ génération du compte rendu (passage C-3 sur `documents/**` avec SD).
 
 | Id | Décision | Ce que PIL en fait |
 |---|---|---|
-| REV-PI-1 | Case « Valider » sur la ligne Phases : décider un jalon, clôturer, rouvrir ; « Modifier » : dates, référence, archiver | **Utilisateur** de la grille (contrat COORD, construction UC08) : PIL demande la répartition des méthodes (D-PIL-1) et y branche ses écrans. |
+| REV-PI-1 | Case « Valider » sur la ligne Phases [D] : décider un jalon, clôturer, rouvrir [D, lecture de la coordination] ; « Modifier » : dates, référence, archiver [P de la revue C, option 1] | **Utilisateur** de la grille (contrat COORD, construction UC08) : PIL demande la répartition des méthodes (D-PIL-1) et y branche ses écrans. |
 | REV-PI-3 | Liste des comptes + saisie libre pour le champ « personne » | Tranche **PIL-P**. |
 | REV-PI-5 a | Référence de simple constat permise à tout moment | Déjà vrai [V] ; essai qui le fige (PIL-B) ; guide (D-PIL-6). |
 | REV-PI-5 b | Boutons du pilotage absents, avec une note, sans droit | Tranche **PIL-B**. |
@@ -74,11 +81,11 @@ D-UC08-7 (1) et D-UC08-8 (comptes rendus rendus tels quels au lecteur de la réu
 | `projects.closureOverview`, `projects.close` | `phases.ts:380`, `:397` | l. 163-164 |
 | `projects.reopen`, `archive`, `unarchive` | `phases.ts:443`, `:447`, `:451` | l. 165-167 |
 | `baselines.list`, `capture`, `compare` | `src/backend/modules/core/baselines.ts:50`, `:55`, `:123` | l. 170-172, `milestones` |
-| `finance.setCapacity` (portée projet), `portfolio.setCapacity` (portée **espace**) | `finance/service.ts:100`, `portfolio/service.ts:616` | l. 326, 337 |
+| `finance.setCapacity` (portée projet), `portfolio.setCapacity` (portée **espace**) | `finance/service.ts:100`, `portfolio/service.ts:616` | l. 327, 338 |
 
 - Appel direct : contrôlé par `access.check` selon le catalogue ; un refus y est inscrit au journal (`recordDenial`,
   `access/service.ts:743-870`). Un `FORBIDDEN` levé dans un service n'est pas inscrit (et un `record` dans la même transaction est
-  annulé). `access.check` n'est pas rejoué pour une opération reçue d'un autre PC (`receivedReplayCovers`, l. 756), un contrôle
+  annulé). `access.check` n'est pas rejoué pour une opération reçue d'un autre PC (`receivedReplayCovers`, appelée l. 758), un contrôle
   placé dans un service le serait.
 - **Aucun contrôle « voir tout ce que cela reprend »** : prérequis (`phases.ts:127`) et instantané (`baselines.ts:75`, coût l. 104)
   lisent tous les éléments ; seul un masquage de la réponse existe (`filterModuleView`, `access/service.ts:1150-1165`).
@@ -86,10 +93,12 @@ D-UC08-7 (1) et D-UC08-8 (comptes rendus rendus tels quels au lecteur de la réu
   `imports`) ; l'en-tête demande un emplacement commun. Raccourci **par type** (`allOfType`, `reads.ts:91-92`), comme REGEN.
 - `modules/core` ne peut pas importer `access` (`lint:boundaries`).
 - **Pas de grille dans le code.** Modèle Valideur actuel : `phases.decide`, `projects.close`, sans `projects.reopen`.
-- **`'partial'` ne veut pas dire « sous condition » seulement** : `grantsFor` ignore la cible (`core/access/decision.ts:150-174`,
-  `:267-285`) ; un droit accordé sur un **autre** projet rend `'partial'` (sonde de la relecture : Léa, responsable de Travaux,
-  `phases.decide` `partial` sur Voirie, où l'appel est refusé ; même cas pour `portfolio.setCapacity` avec un droit limité à un
-  projet, `tests/unit/access.test.ts:191`).
+- **Pour les méthodes du pilotage, `'partial'` = refus certain** : elles ont une cible « projet » seule (`project()` du catalogue,
+  `targets.ts:138-146`) ; `decide` (`decision.ts:220-236`) refuse alors une portée type ou objet et toute règle, faute d'objet ;
+  l'aperçu (`grantsFor`, qui ignore la cible, `decision.ts:150-174`) rend `'partial'`. Sonde de la seconde relecture : neuf méthodes
+  du pilotage × quatre cas (droit sur un autre projet, sur un type, sur un objet, règle « @moi ») et `portfolio.setCapacity` :
+  toujours `'partial'` à l'aperçu, refus à l'appel (ex. Léa, responsable de Travaux, sur Voirie). `readProjectRights` traite déjà
+  `'partial'` comme refus.
 
 ### 2.2 Écrans du pilotage
 
@@ -133,7 +142,12 @@ D-UC08-7 (1) et D-UC08-8 (comptes rendus rendus tels quels au lecteur de la réu
   `core/meetings/guest.ts:99`). Un document relié `produced_by` à la réunion est dans `guestsOf` (`meetings/guests.ts:25-29`).
 - `meetings.addAttachment` est captée pour la copie entre PC (`meetings/index.ts:75-77`) ; le module `documents` n'a pas de
   `replication` (`documents/index.ts:219-220`) [V relecture].
-- La méthode simple n'a aucun type de document.
+- **Aucune** méthode fournie (`simple`, `phases`, vierge) n'a de type de document (`simple.ts:11-15` : retiré avant diffusion, « en
+  attente d'une décision humaine »). En équipe, le lien `produced_by` est réservé : `links.create` le refuse à tout compte
+  (`core/handlers.ts:126-143`, règle 1 d'uc08-E2) ; seul `ProposalService.decide` le pose. Une liste de balises porte un `typeKey`
+  d'élément (`contracts/api/documents.ts:434-444`).
+- Pièces jointes : `meetings.addAttachment` accepte un `fileRef` (`contracts/api/meetings.ts:339-344`), captée pour la copie entre PC ;
+  un module appelle l'API par `app.call` avec le contrôle du compte (précédent `extensions/broker.ts:409-433`).
 
 ### 2.6 Branches non intégrées (P-8)
 
@@ -147,22 +161,22 @@ prévoit des tranches sur `core/phases.ts`, `decide`, `close`, `capture` (T0n, T
 
 | Tranche | Objet | UC | Attend | Estimation |
 |---|---|---|---|---|
-| **PIL-B** | Boutons du pilotage absents avec note ; référence de constat figée | UC-19, 20, 22, 18, 21, 08 | D-PIL-0 ; D-PIL-9 (« accordé ailleurs ») | 5 à 7 h, 1 cycle |
+| **PIL-P** | Champ personne : comptes + saisie libre ; rôles reliés au compte | UC-16, 18, 20, 36 | D-PIL-0 ; C-3 `FieldInput.tsx`, `ProjectPage.tsx` | 4 à 6 h, 1 cycle |
 | **PIL-M** | « Mon travail » : ce qui me concerne d'abord | UC-15 | D-PIL-0, D-PIL-7 | 4 à 6 h, 1 cycle |
-| **PIL-P** | Champ personne : comptes + saisie libre ; rôles reliés au compte | UC-16, 18, 20, 36 | D-PIL-0 ; C-3 `FieldInput.tsx` | 3 à 5 h, 1 cycle |
-| **PIL-V** | Décider, clôturer, photographier exige de lire tout le projet | UC-19, 20, 22, 08 | D-PIL-2 (place dans la file d'`access/service.ts` ou tranche UC08) | 4 à 6 h, 1 cycle, + attente de la file |
-| **PIL-CR-0** | Contrat détaillé du compte rendu en document (sources, port, droits) ; fiche relue | UC-32, 23, 25 | REGEN conçue (UC08) | 3 à 4 h |
-| **PIL-CR-1** | Sources réunion/compte rendu, modèle par défaut, génération | UC-32, 23, 25 | PIL-CR-0 ; contrat COORD (port, sources) ; C-3 `documents/**` (SD, après REGEN), `core/documents/**` (FORMATS) | 8 à 12 h, 2 cycles |
-| **PIL-CR-2** | « Créer le document du compte rendu », export Word/PDF, rangement | UC-32, 30, 25 | PIL-CR-1 ; tour sur `catalog.ts` (D-PIL-8) ; C-3 `meetings/**`, `MinutesPanel.tsx` | 6 à 8 h, 1 à 2 cycles |
+| **PIL-B** | Boutons du pilotage absents avec note ; référence de constat figée | UC-19, 20, 22, 18, 21, 08 | D-PIL-0 | 4 à 6 h, 1 cycle |
+| **PIL-V** | Décider, clôturer, photographier exige de lire tout le projet | UC-19, 20, 22, 08 | D-PIL-2 (rang dans la file d'`access/service.ts`, ou tranche UC08) | 4 à 6 h, 1 cycle, + file |
+| **PIL-CR-0** | Contrat du modèle de compte rendu (genre de modèle, balises, méthode d'API) ; fiche relue | UC-32, 23, 25 | D-PIL-11 (contrat COORD) | 3 à 4 h |
+| **PIL-CR-1** | Modèle de compte rendu par défaut, remplissage depuis la version publiée, Word/ODT, PDF par LibreOffice | UC-32, 23, 25 | PIL-CR-0 ; C-3 `core/documents/**` (FORMATS), `documents/**` (SD) | 8 à 12 h, 2 cycles |
+| **PIL-CR-2** | « Créer le fichier » sur une version publiée, rangement en pièce jointe, export | UC-32, 30 | PIL-CR-1 ; C-3 `MinutesPanel.tsx` ; tour sur `catalog.ts` (D-PIL-8) | 4 à 6 h, 1 cycle |
 
-Ordre [P] : PIL-P → PIL-M → PIL-B → PIL-V → PIL-CR-0 → CR-1 → CR-2. PIL-P et PIL-M n'attendent que la dérogation D-PIL-0 ;
-PIL-B attend aussi D-PIL-9. Les attentes externes (files de `catalog.ts`, `access/service.ts`, `documents/service.ts`, REGEN,
-contrat de la grille) ne sont pas estimables par PIL ; la durée propre est de 33 à 48 h, 8 à 9 cycles.
+Ordre [P] : PIL-P → PIL-M → PIL-B → PIL-V → PIL-CR-0 → CR-1 → CR-2. Durée propre : 31 à 46 h, 8 à 9 cycles. Attentes non estimables par
+PIL : contrat de la grille (D-PIL-0), files de `catalog.ts` et d'`access/service.ts`, contrat COORD (D-PIL-11), remise des pièces
+jointes à l'invité (écart, D-PIL-12 ; SD et UC08 : copie des documents et pièces jointes entre PC, tranche T5 de SD, FIP-b d'UC08).
 
 **Plan de reprise** : « STU, SAV, PIL : fiche d'abord, relue, **après le contrat de la grille** » (`PLAN_REPRISE`, (d)). PIL-P,
-PIL-M et PIL-B ne dépendent pas du contrat (les écrans lisent les permissions effectives) ; PIL demande une dérogation écrite
-pour ces trois tranches (D-PIL-0). Sans elle, PIL attend le contrat. Les notes des écrans n'emploient pas le vocabulaire de la
-grille avant son contrat (« vous n'avez pas le droit de décider ce jalon »).
+PIL-M et PIL-B ne dépendent pas du contrat (les écrans lisent les permissions effectives) ; PIL demande une dérogation écrite pour
+ces trois tranches (D-PIL-0). Sans elle, PIL attend le contrat. Les notes des écrans n'emploient pas le vocabulaire de la grille
+avant son contrat (« vous n'avez pas le droit de décider ce jalon »).
 
 ---
 
@@ -170,132 +184,143 @@ grille avant son contrat (« vous n'avez pas le droit de décider ce jalon »).
 
 ### 4.1 PIL-B — Boutons absents sans droit (REV-PI-5 a, b ; D-UC08-3)
 
-- Un bouton d'écriture du pilotage est **absent** si le refus est certain : décision `'no'`, ou droit accordé seulement **sur un
-  autre projet** (D-PIL-9). Il reste si la décision est accordée ou soumise à une condition réelle. Le statut du projet reste
-  vérifié comme aujourd'hui.
+- Un bouton d'écriture du pilotage est **absent** quand le refus est certain. Pour ces méthodes à cible « projet » seule, c'est le
+  cas de `'no'` **et** de `'partial'` (§2.1) : PIL lit les droits par `readProjectRights` (déjà existant, un chargement par projet,
+  `'partial'` = refus) ou `permissionFor`, sans fonction nouvelle ni changement de `permissions.ts`. Un essai fige « cible projet :
+  `partial` ⇒ refus » pour que la grille ne le casse pas en silence. Le statut du projet reste vérifié comme aujourd'hui.
 - Une note par panneau, à la place des boutons retirés : « Vous pouvez consulter les phases ; vous n'avez pas le droit de décider
   ce jalon ni de changer sa date. » Aucune note ne cite un élément.
 - Correspondance : `PhasesTab` (« Décider le jalon… » `phases.decide` ; date prévue et « Utiliser cette date » `phases.plan` ; rôle
   `phases.assignRole`) ; `ClosurePanel` (`projects.close`, `reopen`, `archive`, `unarchive`) ; `BaselinesTab` (`baselines.capture`) ;
   `WorkloadTab` (`finance.setCapacity`) ; `WorkloadPanel` (`portfolio.setCapacity`, portée espace).
-- Chargement : une fonction `permissionsFor(methods, projectId)` (un `access.status` et un `access.myPermissions` par projet)
-  ajoutée à `permissions.ts` (C-3 demandé), plutôt qu'une copie. Rechargement au changement de compte.
-- Lecteur partiel du projet : **pas** de retrait au titre de PIL-V (un lecteur dont la lecture dépend d'une règle peut lire chaque
-  élément ; le refus n'est pas certain).
+- Lecteur partiel du projet : **pas** de retrait au titre de PIL-V (un compte dont la lecture dépend d'une règle peut lire chaque
+  élément : refus non certain).
 - REV-PI-5 a : essai qui fige la référence de constat ; bulle de `BaselinesTab` vérifiée.
 
 **Fichiers.** `src/renderer/features/projects/{PhasesTab,ClosurePanel,BaselinesTab}.tsx`, `src/renderer/features/finance/WorkloadTab.tsx`,
-`src/renderer/features/portfolio/WorkloadPanel.tsx`, `src/renderer/components/permissions.ts` (C-3), essais.
+`src/renderer/features/portfolio/WorkloadPanel.tsx`, essais.
 
 **Essais (échouent sur la tête actuelle).**
-- `tests/unit-web/pil-boutons-droits.test.tsx` : cinq écrans, faux `call` : refus de chaque méthode tour à tour → bouton absent,
-  note présente ; accordé → présent ; condition réelle → présent ; **accordé sur un autre projet seulement → absent** ; hors
-  équipe → présents ; projet clôturé puis archivé : boutons de statut corrects ; changement de compte : droits rechargés.
-- `tests/e2e/pil-boutons-droits.spec.ts` : équipe ; Observateur sur un projet par phases : ni « Décider le jalon… » ni
-  « Clôturer » ; Valideur : « Décider le jalon… » présent, date prévue absente, et sur le projet **clôturé** « Rouvrir » et
-  « Archiver » absents ; Léa (responsable de Travaux) sur Voirie : aucun bouton ; aucun refus au journal pendant le parcours.
+- `tests/unit-web/pil-boutons-droits.test.tsx` : cinq écrans, faux `call` : `'no'` puis `'partial'` pour chaque méthode → bouton
+  absent, note présente ; accordé → présent ; hors équipe → présents ; projet clôturé puis archivé : boutons de statut corrects ;
+  changement de compte : droits rechargés.
+- `tests/integration/pil-cible-projet.test.ts` : pour chaque méthode du pilotage, droit sur un autre projet, sur un type, sur un
+  objet, règle « @moi » : aperçu `partial` **et** appel refusé (fige l'hypothèse de PIL-B).
+- `tests/e2e/pil-boutons-droits.spec.ts` : équipe ; Observateur sur un projet par phases : ni « Décider le jalon… » ni « Clôturer » ;
+  Valideur : « Décider le jalon… » présent, date prévue absente, et sur le projet clôturé « Rouvrir » et « Archiver » absents ; Léa
+  (responsable de Travaux) sur Voirie : aucun bouton ; aucun refus au journal pendant le parcours.
 - `tests/integration/pil-reference-constat.test.ts` : trois références sans demande de changement, acceptées et numérotées.
 
 ### 4.2 PIL-P — Champ personne : comptes + saisie libre (REV-PI-3)
 
-- Un champ `person` propose la **liste des comptes actifs** (`selectableAccounts`) en saisie (`<input list>` + `<datalist>`, natif,
-  aucune bibliothèque) ; la saisie libre reste permise (Paul, prestataire sans compte). Hors équipe : le nom du profil.
-  PIL ne propose **pas** d'autres noms (rien qui viendrait d'éléments).
+- Un champ `person` d'un projet, d'un élément ou d'une proposition de réunion propose la **liste des comptes actifs**
+  (`selectableAccounts`) en saisie (`<input list>` + `<datalist>`, natif, aucune bibliothèque) ; la saisie libre reste permise (Sophie,
+  prestataire sans compte). Hors équipe : le nom du profil. Aucun autre nom n'est proposé (rien ne vient des éléments).
+- La liste est fournie **par un contexte React** posé par la page du projet (`ProjectPage.tsx`) : une lecture d'`access.status` par
+  écran, pas par champ ; `FieldInput` l'utilise s'il est présent. Le **Studio n'a pas ce contexte** : aucun nom de compte réel n'entre
+  dans une définition de méthode (valeur par défaut d'un champ, simulation, formules ; D-03, REV-ST-3). STU est prévenue (D-PIL-13).
 - La valeur enregistrée reste **le nom** [P, réversible] : aucun changement de contrat ni migration ; la désignation et la charge
   comparent des noms ; choisir dans la liste garantit le nom exact. Un nom tapé qui ne diffère d'un compte que par la casse, les
   espaces ou les accents affiche « Vouliez-vous dire « Carla » (compte de l'équipe) ? », sans rien corriger seul.
-- Le changement est fait dans `FieldInput` (cas `person`) : les neuf écrans qui l'utilisent en profitent sans paramètre nouveau.
-- Rôles de projet : même saisie ; un nom choisi dans la liste envoie l'`accountId`. Contrôle serveur souhaité (compte actif, nom
-  égal) : `core/phases.ts`, hors zone, demandé (D-PIL-10).
+- Rôles de projet : même saisie ; un nom de la liste envoie l'`accountId`. Contrôle serveur souhaité (compte actif, nom égal) :
+  `core/phases.ts`, hors zone (D-PIL-10).
+- Équipe sans compte choisi sur le poste : les opérations sont refusées (`WorkspaceLayout`) ; la liste est quand même proposée.
 - Limite écrite : un compte renommé ne se retrouve plus dans les champs déjà remplis (D-PIL-4).
 
-**Fichiers.** `src/renderer/components/FieldInput.tsx` (C-3, zone U), `src/renderer/components/PersonInput.tsx` (nouveau),
+**Fichiers.** `src/renderer/components/FieldInput.tsx` (C-3, zone U), `src/renderer/components/PersonInput.tsx` et
+`src/renderer/components/people-context.tsx` (nouveaux), `src/renderer/features/projects/ProjectPage.tsx` (C-3, pose du contexte),
 `src/renderer/features/projects/PhasesTab.tsx`, essais.
 
-**Essais.** `tests/unit-web/pil-champ-personne.test.tsx` : liste = comptes actifs (pas les désactivés) ; nom libre gardé tel quel ;
-aide pour « carla », pas pour « Paul » ; hors équipe, nom du profil ; aucun appel de lecture d'éléments. `tests/e2e/pil-champ-personne.spec.ts` :
-Léa choisit « Carla » ; la charge de Carla n'est pas coupée en deux ; « Paul » tapé accepté ; rôle « décideur » relié au compte.
+**Essais.** `tests/unit-web/pil-champ-personne.test.tsx` : avec le contexte, liste = comptes actifs (pas les désactivés) ; sans contexte
+(Studio), aucune liste ; nom libre gardé tel quel ; aide pour « carla », pas pour « Sophie » ; hors équipe, nom du profil ; un seul
+`access.status` pour un écran à dix champs. `tests/e2e/pil-champ-personne.spec.ts` (nom **tapé**, la liste native ne se pilote pas) :
+Léa saisit « Carla » ; la charge de Carla n'est pas coupée en deux ; « Sophie » acceptée ; rôle « décideur » relié au compte.
 
 ### 4.3 PIL-M — « Mon travail » : ce qui me concerne d'abord (REV-PI-5 c)
 
 - Deux modes : **« Ce qui me concerne »** (par défaut) et **« Tous mes projets »** (contenu actuel) ; choix mémorisé sur le poste.
-- « Me concerne » = **la définition de la grille**, sans troisième sens : élément désigné par `designatedOn` (champ `person` d'un
-  type `action` égal à mon nom exact, Q-DES (b)) ; réunion dont je suis participant (REV-DR-10) ; proposition d'une telle réunion.
-  Nom : `currentAccount.name` (équipe), `profile.get().name` (individuel). `designatedOn` est appelée, pas réécrite.
-- Conséquence assumée : une décision dont je suis seulement `decideur` (type sans trait `action`) n'est pas dans « me concerne » ;
-  elle reste dans « Tous mes projets ». Si le propriétaire veut l'y voir, c'est la définition de la grille qui change (D-PIL-3).
-- Réunions : participants lus par `meetings.get` pour les seules réunions de la semaine (encart existant ; quelques appels).
-- Rien ne me concerne : message et bouton « Tous mes projets ».
+- « Me concerne » = **la définition de la grille**, sans troisième sens : élément désigné par `designatedOn` (champ `person` d'un type
+  `action` égal à mon nom exact, Q-DES (b)) ; réunion dont je suis participant (REV-DR-10) ; proposition d'une telle réunion. Mon
+  identité : en équipe, `currentAccount` (participant reconnu par **identifiant de compte**, élément par nom du compte) ; en individuel,
+  `profile.get().name` (participant et élément reconnus par nom). `designatedOn` est appelée, pas réécrite.
+- Une décision dont je suis seulement `decideur` (type sans trait `action`) n'est pas dans « me concerne » ; elle reste dans « Tous mes
+  projets ». Si le propriétaire veut l'y voir, c'est la définition de la grille qui change (D-PIL-3).
+- Réunions : participants lus par `meetings.get` (ajoutée aux lectures vérifiées de `data.ts`) pour les seules réunions de la semaine ;
+  une réunion dont `meetings.get` est refusé n'est pas comptée (jamais d'appel tracé : `callIfAllowed`).
+- Rien ne me concerne (fréquent en individuel, où « responsable » est souvent vide) : message « Rien ne vous est attribué » et bouton
+  « Tous mes projets » ; en individuel, le mode par défaut est « Tous mes projets » tant que rien ne porte le nom du profil [P].
 
 **Fichiers.** `src/renderer/features/my-work/{data.ts,MyWorkPage.tsx,MyWorkFullList.tsx}` (transfert, D-PIL-7), essais.
 
 **Essais.** `tests/unit-web/pil-mon-travail-moi.test.ts` : trois personnes ; « me concerne » : seulement les actions, réunions et
-propositions de Bruno ; « bruno » ne compte pas (nom exact) ; individuel : nom du profil ; « Tous mes projets » : tout. Témoins
-`ux-mon-travail-liste`, `ux-mon-travail-copie` et l'e2e `ux-mon-travail-liste.spec.ts` gardés verts (adaptation annoncée si le mode
-par défaut les touche).
+propositions de Bruno ; « bruno » ne compte pas ; participant reconnu par compte même si son nom affiché diffère ; individuel : nom du
+profil, et repli sur « Tous mes projets » si rien ne porte ce nom ; lecteur partiel (droit `partial` sur `meetings.get`) : aucune
+erreur, réunions illisibles absentes. Témoins `ux-mon-travail-liste`, `ux-mon-travail-copie`, e2e `ux-mon-travail-liste.spec.ts` verts
+(adaptation annoncée si le mode par défaut les touche).
 
 ### 4.4 PIL-V — Voir tout ce que cela reprend (REV-PI-5 d ; REV-DR-8)
 
 - `phases.decide`, `projects.close`, `baselines.capture` refusés, en équipe, au compte qui **ne lit pas chaque élément vivant du
   projet** et sa fiche. Prédicat « lit chaque élément », jamais « portée `entire` » (règle de REGEN). Message sans oracle : « Décider
   ce jalon demande de voir tous les éléments du projet. »
-- **Placement** : dans la décision d'accès (`access.check`), comme toute autre règle d'accès : le refus est inscrit au journal par
-  `recordDenial` (un seul événement, celui de l'appel) et **n'est pas rejoué** pour une opération reçue d'un autre PC
-  (`receivedReplayCovers`). PIL ne touche donc pas `core/{phases,baselines}.ts` (où passent les tranches T0n, T0j, T6r de SD).
-- Décision à blanc par le port de lecture commun (D-PIL-2), raccourci **par type** (comme `allOfType` et REGEN).
-- Pourquoi « tout le projet » : la photo reprend tout ; un prérequis peut porter sur un type entier. Un calcul plus fin reste
-  possible plus tard sans changer la règle.
-- Hors champ : `reopen`, `archive`, `plan`, `assignRole` (rien de repris) ; mode individuel (tout est lu).
-- Serveur commun (REV-DR-7) : la même règle devra y être vérifiée ; transmis à SD (R-4).
+- **Placement** : dans la décision d'accès (`access.check`) : refus inscrit par `recordDenial` (un événement, celui de l'appel), **pas
+  rejoué** pour une opération reçue d'un autre PC (`receivedReplayCovers`). PIL ne touche pas `core/{phases,baselines}.ts`.
+- **Une seule fonction** dans `access` (« le compte lit-il chaque élément vivant de ce projet ? », lecture par `itemReader`, raccourci
+  par type comme `allOfType`), exposée en port à REGEN pour qu'il n'y ait pas deux mises en œuvre du prédicat (D-PIL-2).
+- Pourquoi « tout le projet » : la photo reprend tout ; un prérequis peut porter sur un type entier. Un calcul plus fin reste possible.
+- Hors champ : `reopen`, `archive`, `plan`, `assignRole` ; mode individuel.
+- Serveur commun (REV-DR-7) : même règle à vérifier ; transmis à SD (R-4).
 
-**Fichiers.** `src/backend/modules/access/service.ts` (file : rang à fixer par la coordination, D-PIL-2 ; ou tranche confiée à UC08,
-même fichier, même prédicat que REGEN), essais.
+**Fichiers.** `src/backend/modules/access/service.ts` (rang à fixer, ou tranche confiée à UC08, D-PIL-2), essais.
 
-**Essais.** `tests/integration/pil-voir-tout.test.ts` : compte avec les trois droits mais une règle de lecture limitée à un type :
-trois `FORBIDDEN`, rien d'écrit, **un** refus au journal par appel ; même compte lisant tout : trois succès ; compte qui lit tout
-par une règle (« @moi » partout) : accepté ; mode individuel : succès ; opération reçue d'un autre PC rejouée telle quelle ; mesure
-du temps sur 1 500 éléments (seuil 1 s, à confirmer). Témoins `phases`, `baselines`, `access-phase-roles` verts.
+**Essais.** `tests/integration/pil-voir-tout.test.ts` : compte avec les trois droits mais une lecture limitée à un type : trois
+`FORBIDDEN`, rien d'écrit, un refus au journal par appel ; lisant tout : trois succès ; lisant tout par une règle (« @moi » partout) :
+accepté ; individuel : succès ; opération reçue rejouée telle quelle ; temps sur 1 500 éléments (seuil 1 s à confirmer). Témoins
+`phases`, `baselines`, `access-phase-roles` verts.
 
 ### 4.5 PIL-CR — Compte rendu en Word ou PDF avec un modèle (REV-RE-4)
 
 **Décidé [D]** : fichier Word ou PDF à partir de la version publiée, avec un modèle de l'organisation, rangé comme document de la
-réunion. **Usage principal** : remettre le compte rendu à quelqu'un qui n'utilise pas le logiciel (Paul sans compte) → fichier
-**exporté** puis envoyé par la personne (R-48 Q-8 : le logiciel n'envoie rien à un nom sans compte). Usage second : un invité de la
-réunion qui a un compte le lit dans le logiciel (D-SD-8).
+réunion ; l'invité (Paul, prestataire invité **avec son compte**) le reçoit (D-SD-8, Q-DOC). Exemple du propriétaire : « Léa publie le
+compte rendu du comité du 12 mars, clique « Créer le fichier », et l'envoie par messagerie au prestataire extérieur ».
 
-**Architecture [P], à arrêter en PIL-CR-0.**
-1. **Le compte rendu en fichier est un document géré** de la réunion : un élément d'un type de document de la méthode, relié
-   `produced_by` à la réunion (déjà dans `guestsOf`), versionné, généré par `documents.generate` comme tout document. Une version
-   publiée du compte rendu = une version du document. Pas de pièce jointe (non remise à l'invité, §2.5).
-2. **Modèle** : un modèle de document ordinaire rattaché à ce type (REV-DO-1, contrat inchangé), avec des **sources nouvelles**
-   résolues depuis la réunion reliée : `reunion.titre|date|lieu|type|reference`, `cr.version|publie_le|publie_par|motif`, listes
-   `cr.sections` (titre, texte) et `cr.participants` (nom, présence). Lecture par un **port du module réunions** déclaré dans
-   `modules/types.ts` (précédent `MeetingGuestPorts`). Modèle par défaut fourni : `generique.compte_rendu` v2 (bibliothèque).
-3. **Méthode sans type de document** (méthode simple) : le bouton n'est pas proposé et l'écran dit pourquoi (« la méthode du projet
-   n'a pas de type de document ; demandez à l'administrateur ») ; les méthodes de STU en auront (REV-PI-4). [O] : à confirmer
-   avec STU que chaque méthode complète a un type « Document ».
-4. **PDF** : seulement fidèle au modèle, par LibreOffice installé (`documents.exportPdf` existant). Sans LibreOffice, Word reste
-   possible et l'écran le dit ; **pas** de PDF à mise en page fixe (c'était l'option 2, non retenue par le propriétaire).
-5. **Sources limitées (R-CR-1)** : un document dont le type sert au compte rendu ne reçoit que `reunion.*`, `cr.*`, le nom et le code
-   du projet et `generation.*` (refus à l'association des sources), pour qu'un modèle importé ne fasse pas entrer des éléments du
-   projet dans un fichier lu par tout lecteur de la réunion et remis à l'invité (Q-DOC). La version publiée elle-même est rendue
-   telle quelle au lecteur de la réunion (D-UC08-7 (1)) : pas de fuite nouvelle. REGEN s'applique à `generate` comme au reste.
-6. **Droits** : créer ou régénérer le document du compte rendu = droits de `documents.generate` (REGEN compris) **et** lecture de la
-   réunion ; bouton absent sans droit (règle de PIL-B). Le choix d'exiger aussi « Modifier » sur les réunions est à arrêter en
-   CR-0 avec la grille (D-PIL-8).
-7. **Interface** : `MinutesPanel`, sur une version publiée : « Créer le document… » (modèle présélectionné) puis « Exporter en
-   Word… » / « Exporter en PDF… » (hors de l'espace, remplacement après confirmation, R-41).
-8. Équipe : le document passe par la copie des documents (zone SD) ; « en attente du serveur » (D-SD-16) : un document ne se crée
-   que pour une version numérotée.
+**Architecture [P], indépendante de la méthode du projet** (aucune méthode fournie n'a de type de document, §2.5 ; règle 10).
+1. **Modèle de compte rendu** : un **genre de modèle nouveau** de la bibliothèque de documents (« Compte rendu de réunion »), non
+   rattaché à une méthode ni à un type, géré par Admin et Responsable (REV-DO-1), importable depuis le fichier Word de l'organisation
+   (inspection du contenu actif existante). Ses balises ne peuvent **que** désigner la réunion et sa version publiée : `reunion.titre|
+   date|lieu|type|reference`, `projet.nom|code`, `cr.version|publie_le|publie_par|motif`, listes `cr.sections` (titre, texte) et
+   `cr.participants` (nom, présence), `generation.*`. Aucune source d'élément du projet : le fichier ne peut rien contenir de plus que la
+   version publiée, que tout lecteur de la réunion lit déjà telle quelle (D-UC08-7 (1)) ; **par construction**, pas de fuite nouvelle
+   (N3) ni de changement de domaine (N4 : le fichier est une pièce de la réunion, pas un document du domaine « Documents »).
+   Modèle par défaut fourni (neutre, sans charte), présélectionné. Contrat COORD (genre de modèle, schéma de balises) : D-PIL-11.
+2. **Création** : méthode nouvelle du module `documents` (il possède modèles, remplissage `wordml`/`odf`, conversion), par exemple
+   `documents.createMinutesFile({ meetingId, version, templateId, format: 'docx' | 'odt' | 'pdf' })` : lit la version publiée par
+   `app.call('meetings.get')` **avec les droits du compte** (aucun port nouveau, même vue que l'écran), remplit le modèle, puis range le
+   fichier par `app.call('meetings.addAttachment', { meetingId, fileRef })` (contrôle du compte, capture pour la copie entre PC). Nom :
+   `CR-<référence>-v<n>.<ext>` ; une seule pièce par version et par format (seconde demande : la pièce existante est rendue).
+3. **Immuable** : une pièce jointe ne se modifie pas (ni import de version, ni relevé externe) ; elle peut être retirée et recréée à
+   l'identique depuis la version publiée. Empreinte et n° de version du compte rendu dans le nom et dans le pied du fichier (N5).
+4. **PDF** : par LibreOffice installé, fidèle au modèle (comme `documents.exportPdf`). Sans LibreOffice, Word et ODT restent possibles et
+   l'écran le dit ; pas de PDF à mise en page fixe (option non retenue). Limite inscrite à l'écart EC-05 (formats des suites, conversion
+   facultative) ou à un écart nouveau (D-PIL-14).
+5. **Droits** : créer le fichier = « Modifier » sur les réunions (ajouter une pièce, comme publier, REV-RE-5 a) ; lire = lire la
+   réunion (pièce de la réunion). Clé du catalogue au groupe `meetings`, portée la réunion (tour de file, D-PIL-8). Bouton absent sans
+   droit (règle de PIL-B).
+6. **Interface** : `MinutesPanel`, sur une version publiée : « Créer le fichier… » (Word, ODT, PDF ; modèle) ; le fichier apparaît dans
+   les pièces jointes, d'où on l'ouvre ou l'**exporte** hors de l'espace pour l'envoyer (remplacement après confirmation, R-41).
+7. **Invité** : la remise des pièces jointes à l'invité n'est pas construite (`reach.ts:108-109`) : Paul ne reçoit le fichier dans le
+   logiciel que lorsqu'elle le sera. C'est un **écart à construire** (D-SD-8 la décide déjà), pas une réduction : demande D-PIL-12 (SD et
+   UC08). En attendant, Léa l'exporte et l'envoie (usage principal de REV-RE-4).
+8. Équipe : « en attente du serveur » (D-SD-16) : un fichier ne se crée que pour une version numérotée.
 
-**Fichiers [P].** CR-1 : `src/core/documents/sources.ts`, `library.ts` (FORMATS, C-3), `src/backend/modules/documents/**` (SD, C-3,
-après REGEN), `src/backend/modules/types.ts` (déclaration du port : COORD). CR-2 : `src/backend/modules/meetings/**` (fourniture du
-port ; C-3 COORD), `src/renderer/features/meetings/MinutesPanel.tsx` (U, C-3), tour sur `catalog.ts` si une clé est nécessaire.
+**Fichiers [P].** CR-1 : `src/core/documents/**` (balises, modèle par défaut ; FORMATS, C-3), `src/backend/modules/documents/**` (SD, C-3),
+`src/core/contracts/api/documents.ts` (COORD). CR-2 : `src/renderer/features/meetings/MinutesPanel.tsx` (U, C-3), tour sur `catalog.ts`.
+Aucun changement dans `meetings/**` backend (appels par l'API).
 
-**Essais [P].** Intégration : document généré depuis la version 2 (pas le brouillon, pas la version 1) ; DOCX relu, balises remplies,
-sauts de ligne gardés ; source d'élément refusée à l'association ; lien `produced_by` posé ; invité avec compte : `documents.get`
-accordé ; compte sans droit : refus ; REGEN. e2e (application de bureau) : Léa publie, crée le document, l'exporte en Word ; PDF si
-LibreOffice présent, sinon message.
+**Essais [P].** Intégration : fichier rempli depuis la version 2 (pas le brouillon, pas la version 1) ; DOCX relu, balises remplies, sauts
+de ligne gardés ; modèle avec une balise d'élément refusé à l'import ; pièce jointe créée une fois par version et format ; compte sans
+« Modifier » sur les réunions refusé ; compte qui ne lit pas la réunion refusé ; PDF sans LibreOffice : refus explicite ; opération
+captée (copie entre PC). e2e (application de bureau) : Léa publie, crée le Word, l'exporte ; PDF si LibreOffice présent.
 
 ---
 
@@ -304,52 +329,57 @@ LibreOffice présent, sinon message.
 | Chemin | Responsable actuel [V registre] | Demande |
 |---|---|---|
 | `src/renderer/features/projects/{PhasesTab,ClosurePanel,BaselinesTab}.tsx` | COORD (UC20, UC22, UC19), écrans confiés à U (CH-48) | PIL |
+| `src/renderer/features/projects/ProjectPage.tsx` | COORD, U ; dernier passage `uc08-T0` | C-3 (PIL-P : pose du contexte) |
 | `src/renderer/features/finance/WorkloadTab.tsx`, `src/renderer/features/portfolio/WorkloadPanel.tsx` | E clos / COORD, U | C-3 (PIL-B) |
-| `src/renderer/components/permissions.ts` | IDENTITE (`UC36.comptes-droits`), U | C-3 (PIL-B : `permissionsFor`) |
-| `src/renderer/components/FieldInput.tsx`, `src/renderer/components/PersonInput.tsx` (nouveau) | U (CH-48) | C-3 (PIL-P) |
-| `src/renderer/features/my-work/**` | IDENTITE (`ERGO.mon-travail`, branche `codex/corrections-identite` absente du dépôt) | transfert (D-PIL-7) |
+| `src/renderer/components/FieldInput.tsx` ; `PersonInput.tsx`, `people-context.tsx` (nouveaux) | U (CH-48) | C-3 / PIL (PIL-P) |
+| `src/renderer/features/my-work/**` | IDENTITE (`ERGO.mon-travail`, branche absente du dépôt) | transfert (D-PIL-7) |
 | `src/backend/modules/access/service.ts` | file de passage (UC08…) | rang pour PIL-V, ou PIL-V confiée à UC08 (D-PIL-2) |
-| `src/core/documents/{sources,library}.ts`, `src/backend/modules/documents/**` | FORMATS ; SD | C-3 au moment A de PIL-CR-1 |
-| `src/backend/modules/meetings/**`, `src/renderer/features/meetings/MinutesPanel.tsx` | COORD (C-3 UC08), U | C-3 au moment A de PIL-CR-2 |
+| `src/core/documents/**` (balises, modèle par défaut), `src/backend/modules/documents/**` | FORMATS ; SD | C-3 au moment A de PIL-CR-1 |
+| `src/renderer/features/meetings/MinutesPanel.tsx` | U | C-3 au moment A de PIL-CR-2 |
 | `tests/unit-web/pil-*`, `tests/integration/pil-*`, `tests/e2e/pil-*` | — | PIL |
 
-PIL ne touche ni `core/{phases,baselines}.ts`, ni `catalog.ts`, `presets.ts`, `decision.ts`, `designation.ts`, ni `portfolio/**`
-backend, hors d'un tour inscrit.
+PIL ne touche ni `core/{phases,baselines}.ts`, ni `permissions.ts`, `catalog.ts`, `presets.ts`, `decision.ts`, `designation.ts`, ni
+`meetings/**` backend, ni `portfolio/**` backend, hors d'un tour inscrit.
 
 ## 6. Demandes au coordinateur
 
 | Id | Statut | Demande | Bloque |
 |---|---|---|---|
 | D-PIL-0 | en attente d'une réponse | Dérogation au plan de reprise (d) pour PIL-P, PIL-M, PIL-B avant le contrat de la grille (écrans sur les permissions effectives, vocabulaire neutre). | PIL-P, M, B |
-| D-PIL-1 | en attente d'une réponse | Contrat de la grille, ligne « Phases, jalons et clôture » : Voir = `phases.overview`, `projects.closureOverview`, `baselines.list`, `baselines.compare` ; Modifier = `phases.plan`, `phases.assignRole`, `baselines.capture`, `projects.archive`, `projects.unarchive` ; Valider = `phases.decide`, `projects.close`, `projects.reopen`. Capacités : ligne « Budget et charge » (`portfolio.setCapacity` : portée espace). | notes définitives de PIL-B |
-| D-PIL-2 | en attente d'une réponse | PIL-V dans `access.check` : rang dans la file d'`access/service.ts`, ou tranche confiée à UC08 (même prédicat et même port que REGEN). Port de lecture commun (décision à blanc, raccourci par type) : qui le pose, où. | PIL-V |
-| D-PIL-3 | en attente d'une réponse | « Me concerne » de « Mon travail » = désignation de la grille + réunions dont on est participant ; une décision dont on est seulement décideur n'y figure pas. À porter au propriétaire si la coordination juge que REV-PI-5 c l'exige. | rien (PIL-M construite sur cette définition) |
+| D-PIL-1 | en attente d'une réponse | Contrat de la grille, ligne « Phases, jalons et clôture » : Voir = `phases.overview`, `projects.closureOverview`, `baselines.list`, `baselines.compare` ; Modifier = `phases.plan`, `phases.assignRole`, `baselines.capture`, `projects.archive`, `projects.unarchive` ; Valider = `phases.decide`, `projects.close`, `projects.reopen`. Capacités : ligne « Budget et charge » (`portfolio.setCapacity` : portée espace). Garder « cible projet : `partial` ⇒ refus » ou le dire. | notes définitives de PIL-B |
+| D-PIL-2 | en attente d'une réponse | PIL-V dans `access.check` : rang dans la file d'`access/service.ts`, ou tranche UC08. Une seule fonction « lit chaque élément vivant du projet » dans `access`, exposée en port à REGEN. | PIL-V |
+| D-PIL-3 | en attente d'une réponse | « Me concerne » = désignation de la grille + réunions dont on est participant ; une décision dont on est seulement décideur n'y figure pas. À porter au propriétaire si REV-PI-5 c l'exige. | rien |
 | D-PIL-4 | proposition | Champ `person` → référence de compte (renommage) : changement de contrat partagé, hors PIL. | rien |
 | D-PIL-5 | proposition | `Participants.tsx` : proposer les comptes par `selectableAccounts` revient à **inviter** un compte (lecture invité ouverte) ; à décider par la zone réunions. | rien |
 | D-PIL-6 | en attente d'une réponse | Tour dans la file de `docs/guide/**` (chapitres 5 et 9) après les tranches. | fin |
 | D-PIL-7 | en attente d'une réponse | Transfert de `src/renderer/features/my-work/**` (`ERGO.mon-travail`) à PIL. | PIL-M |
-| D-PIL-8 | en attente d'une réponse | Compte rendu en document : droits exigés (génération + lecture de la réunion, ou + « Modifier » sur les réunions) et éventuelle clé du catalogue (tour de file). | PIL-CR-2 |
-| D-PIL-9 | en attente d'une réponse | `access.myPermissions` : distinguer « accordé sur un autre projet » de « accordé sous condition » (`decision.ts`, `grantsFor` ignore la cible) ; C-3 au responsable de `core/access/**`. | PIL-B |
+| D-PIL-8 | en attente d'une réponse | Clé du catalogue de `documents.createMinutesFile` (groupe `meetings`, écriture, portée la réunion) : tour dans la file de `catalog.ts`. | PIL-CR-2 |
 | D-PIL-10 | proposition | `phases.assignRole` : refuser un compte désactivé ou un nom différent du compte (`core/phases.ts`, COORD). | rien |
-| D-PIL-11 | en attente d'une réponse | Contrat COORD pour PIL-CR-1 : port de lecture du compte rendu publié dans `modules/types.ts` ; sources `reunion.*`, `cr.*` et leur restriction. | PIL-CR-1 |
+| D-PIL-11 | en attente d'une réponse | Contrat COORD : genre de modèle « Compte rendu de réunion » (non rattaché à une méthode), schéma de balises restreint (`reunion.*`, `projet.nom/code`, `cr.*`, listes `cr.sections`, `cr.participants` ; `bindingSchema` des listes sans `typeKey`), méthode `documents.createMinutesFile` (paramètres, résultat). | PIL-CR-0, CR-1 |
+| D-PIL-12 | en attente d'une réponse | Écart : remise des pièces jointes de la réunion à l'invité (D-SD-8 ; `reach.ts:108-109`), dont le fichier du compte rendu. À attribuer (SD, T5 ; UC08, FIP-b). | Paul le reçoit dans le logiciel |
+| D-PIL-13 | information | À STU : PIL-P n'active la liste des comptes que sous le contexte de la page du projet ; le Studio n'en a pas. | rien |
+| D-PIL-14 | en attente d'une réponse | Écart : PDF du compte rendu impossible sans LibreOffice (EC-05 ou écart nouveau). | rien |
 
-Questions au propriétaire : **aucune** à ce stade. Choix montrés au rapport : nom enregistré plutôt qu'identifiant ; PDF seulement
-avec LibreOffice ; compte rendu en document géré (bouton absent pour une méthode sans type de document) ; « me concerne » sans les
-décisions dont on est seulement décideur.
+D-PIL-9 (v2) est **retirée** : `'partial'` vaut déjà refus certain pour les méthodes à cible projet (§2.1).
+
+Questions au propriétaire : **aucune** à ce stade. Choix montrés au rapport : nom enregistré plutôt qu'identifiant ; PDF seulement avec
+LibreOffice ; fichier du compte rendu en pièce jointe de la réunion, remise à l'invité à construire ; « me concerne » sans les décisions
+dont on est seulement décideur.
 
 ## 7. Risques et limites
 
 - R-1 : nom exact pour « me concerne » et la charge (atténué par PIL-P).
 - R-2 : renommage d'un compte (D-PIL-4).
-- R-3 : PIL-B dépend de D-PIL-9 ; sans elle, bouton affiché à Léa sur Voirie (refus certain).
+- R-3 : si la grille rend un jour `'partial'` pour une vraie condition sur une méthode à cible projet, PIL-B cacherait un bouton permis ;
+  l'essai `pil-cible-projet` le signalera.
 - R-4 : PIL-V et le serveur commun (REV-DR-7) ; D-SD-16 : à transmettre à SD.
 - R-5 : coût de PIL-V sur un gros projet (mesuré dans l'essai).
-- R-6 : PDF impossible sans LibreOffice (annoncé ; Word reste).
-- R-7 : remise à l'invité d'un document que sa règle masquerait : FIP-b (UC08), non construite.
+- R-6 : PDF impossible sans LibreOffice (écart D-PIL-14).
+- R-7 : Paul ne reçoit le fichier dans le logiciel qu'après l'écart D-PIL-12.
 
 ## 8. Suite
 
-Seconde relecture hostile de la v2 ; puis inscription de la zone par la coordination et réponses aux demandes ; puis PIL-P (moment A,
+Troisième relecture hostile de la v3 ; puis inscription de la zone par la coordination et réponses aux demandes ; puis PIL-P (moment A,
 contrôle des chevauchements, essais capables d'échouer, relecture hostile, `npm run verify`, identifiant dans le titre du commit).
 
 ## 9. Relecture hostile de la v1 (2026-10-23) et suites
@@ -381,3 +411,24 @@ Verdict « à réviser ». Constats et traitement en v2 :
 | 21 | mineur | `pilot-rights.ts` intenable | `permissionsFor` dans `permissions.ts` (C-3) |
 | 22 | mineur | Persona Paul | Paul sans compte = fichier exporté (§4.5) |
 | 23 | mineur | Estimations sans attentes | §3 : attentes nommées, non estimées |
+
+## 10. Seconde relecture hostile (v2, 2026-10-23) et suites
+
+Verdict « à réviser » ; deux sondes exécutées par le relecteur. Traitement en v3 :
+
+| N° | Gravité | Constat (résumé) | Suite |
+|---|---|---|---|
+| N1 | bloquant | Aucune méthode fournie n'a de type de document : PIL-CR inutilisable | Modèle de compte rendu propre, sans méthode ni type ; fichier en pièce jointe (§4.5) |
+| N2 | majeur | `produced_by` réservé ; `generate` sans réunion ; listes à `typeKey` | Plus de `produced_by` ni de `generate` ; méthode nouvelle et schéma de balises au contrat (D-PIL-11) |
+| N3 | majeur | « Type qui sert au compte rendu » indéfini | Genre de modèle distinct, balises restreintes par construction |
+| N4 | majeur | Lecture par le domaine Documents sans voir la réunion | Le fichier est une pièce de la réunion : lu par qui lit la réunion |
+| N5 | majeur | Versions du document ≠ version publiée | Pièce jointe immuable, version et empreinte dans le nom et le pied |
+| N6 | majeur | `partial` = refus certain pour les méthodes à cible projet ; D-PIL-9 inutile | D-PIL-9 retirée ; `readProjectRights` ; essai `pil-cible-projet` |
+| N7 | mineur | `FieldInput` dans le Studio ; coût ; `datalist` en e2e | Contexte posé par `ProjectPage`, Studio exclu ; une lecture par écran ; nom tapé en e2e ; D-PIL-13 |
+| N8 | mineur | Participants : comparaison, `meetings.get`, mode individuel | Précisé (§4.3) ; essai lecteur partiel |
+| N9 | mineur | Deux mises en œuvre du prédicat | Une fonction dans `access`, port pour REGEN (D-PIL-2) |
+| N10 | mineur | Dépendances SD absentes | §3 (T5, FIP-b, D-PIL-12) |
+| N11 | mineur | Repères faux | Corrigés (§2.1) |
+| N12 | mineur | Persona Paul | Paul = invité avec compte ; Sophie = sans compte |
+| N13 | mineur | PDF sans LibreOffice = écart | D-PIL-14 |
+| N14 | mineur | « Modifier : dates, référence, archiver » marqué [D] | Marqué [P] (§1.1) |
