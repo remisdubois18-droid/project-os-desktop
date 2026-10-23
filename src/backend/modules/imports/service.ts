@@ -87,6 +87,9 @@ import { parseVCards, vcardTable } from '../../../core/imports/vcard';
 
 export const IMPORT_ENTITY = 'import';
 
+/** Nom rendu pour un projet que le compte ne lit pas (SEC-2e) : même mot que les refus du contrôle d'accès. */
+const UNREAD_PROJECT_NAME = '(projet non visible)';
+
 interface BatchRow {
   id: string;
   project_id: string;
@@ -625,9 +628,14 @@ export class ImportService {
     }
 
     const rows = plan.rows.map(toPreviewRow);
+    // Nom du projet (tranche SEC-2e) : rendu au seul compte qui lit le projet (« Lire un projet », `projects.get` décidé à
+    // blanc, sans trace ; une invitation de réunion n'y entre pas : la cible ne porte aucun objet) ; sinon mention neutre,
+    // même mot que les refus du contrôle d'accès. Forme du contrat inchangée ; mode individuel, administrateur et lecteur
+    // du projet : nom réel, réponse inchangée.
+    const projectName = project ? (account!.reads.project(project.id) ? project.name : UNREAD_PROJECT_NAME) : '';
     const preview: Omit<ImportPreview, 'fingerprint'> = {
       project: project
-        ? { id: project.id, name: project.name, methodKey: method.key, methodVersion: method.version, isNew: false }
+        ? { id: project.id, name: projectName, methodKey: method.key, methodVersion: method.version, isNew: false }
         : { id: null, name: 'newProject' in p.target ? p.target.newProject.name : '', methodKey: method.key, methodVersion: method.version, isNew: true },
       type: { key: type.key, label: type.label },
       source: {
