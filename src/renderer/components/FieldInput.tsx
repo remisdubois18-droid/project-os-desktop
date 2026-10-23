@@ -121,7 +121,8 @@ export function FieldInput({
     case 'url':
       return <input {...common} type="url" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} />;
     case 'person':
-      return <PersonInput {...common} value={(value as string) ?? ''} onChange={(v) => onChange(v)} choices={people} />;
+      // Valeur non textuelle (donnée ancienne ou importée) : montrée vide plutôt que d'interrompre l'écran.
+      return <PersonInput {...common} value={typeof value === 'string' ? value : ''} onChange={(v) => onChange(v)} choices={people} />;
     case 'text':
     default:
       return <input {...common} type="text" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} />;

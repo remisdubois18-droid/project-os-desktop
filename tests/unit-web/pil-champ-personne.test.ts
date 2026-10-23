@@ -1,11 +1,16 @@
 /**
  * Tranche PIL-P (REV-PI-3 : liste des comptes de l'équipe + saisie libre) : personnes proposées dans les champs « personne »,
- * aide « Vouliez-vous dire », absence de liste hors contexte (Studio), aucune lecture par champ. Rendu statique ; le parcours
- * complet (équipe, rôle de projet relié au compte, charge) est dans `tests/e2e/pil-champ-personne.spec.ts`.
+ * aide « Vouliez-vous dire », absence de liste hors contexte, valeur non textuelle tolérée. Rendu statique (les effets ne
+ * s'exécutent pas : les gardes « aucune lecture par champ » et « contexte hors des rubriques » sont des gardes de source,
+ * des indices et non des preuves). Le parcours réel (équipe, Studio sans liste, rôle relié au compte, compte créé puis
+ * proposé) est dans `tests/e2e/pil-champ-personne.spec.ts`.
  */
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import layoutSource from '../../src/renderer/shell/WorkspaceLayout.tsx?raw';
+import fieldInputSource from '../../src/renderer/components/FieldInput.tsx?raw';
+import personInputSource from '../../src/renderer/components/PersonInput.tsx?raw';
+import peopleSource from '../../src/renderer/components/people-context.tsx?raw';
 import { describe, expect, it, vi } from 'vitest';
 import type { FieldDef } from '../../src/core/contracts/method';
 
@@ -89,6 +94,7 @@ describe('PIL-P — personnes proposées', () => {
     expect(closeChoice('lea', twins)).toBeNull();
     const html = render(person, 'carla', people);
     expect(html).toContain('Vouliez-vous dire « Carla » (compte de l’équipe) ?');
+    expect(html).toContain('aria-describedby="f-person-near"');
     expect(html).toContain('Utiliser « Carla »');
   });
 
@@ -100,17 +106,33 @@ describe('PIL-P — personnes proposées', () => {
     expect(choiceNamed('Léa', [{ name: 'Léa', accountId: 'a' }, { name: 'Léa', accountId: 'b' }])).toBeNull();
   });
 
-  it('aucune lecture par champ : dix champs « personne » rendus sans un seul appel', () => {
+  it('aucune lecture par champ : le champ « personne » ne lit rien lui-même (garde de source)', () => {
     calls.length = 0;
     const people = peopleFrom(team, null);
     const fields = Array.from({ length: 10 }, (_, i) => createElement(FieldInput, { key: i, def: person, id: `p${i}`, value: '', onChange: () => {} }));
     renderToStaticMarkup(createElement(PeopleContext.Provider, { value: people }, ...fields));
     expect(calls).toEqual([]);
+    // Le rendu statique n'exécute pas les effets : la garde porte aussi sur les sources (ni client d'API ni requête).
+    for (const src of [fieldInputSource, personInputSource, peopleSource]) {
+      expect(src).not.toMatch(/from '\.\.\/api\//);
+      expect(src).not.toMatch(/\b(useQuery|call)\(/);
+    }
+  });
+
+  it('valeur non textuelle dans un champ « personne » : montrée vide, sans erreur', () => {
+    for (const v of [42, ['Carla'], true]) {
+      const html = renderToStaticMarkup(
+        createElement(PeopleContext.Provider, { value: peopleFrom(team, null) }, createElement(FieldInput, { def: person, id: 'f', value: v as never, onChange: () => {} })),
+      );
+      expect(html).toContain('value=""');
+    }
   });
 
   it('le cadre de l’espace ne pose le contexte qu’autour des écrans des projets, de « Mon travail » et des réunions', () => {
     // Garde de structure (D-PIL-13) : les rubriques (`route.kind === 'section'`, dont le Studio) restent hors du contexte.
     const src = layoutSource;
+    // Un seul fournisseur dans le cadre (un second, autour des rubriques, serait vu ici) ; le Studio est vérifié en e2e.
+    expect(src.split('<PeopleContext.Provider').length - 1).toBe(1);
     const open = src.indexOf('<PeopleContext.Provider');
     const close = src.indexOf('</PeopleContext.Provider>');
     expect(open).toBeGreaterThan(-1);

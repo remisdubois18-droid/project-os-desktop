@@ -13,6 +13,7 @@ export function PersonInput({
   value,
   onChange,
   choices,
+  'aria-describedby': describedBy,
   ...rest
 }: InputProps & {
   id: string;
@@ -22,10 +23,23 @@ export function PersonInput({
   choices: readonly PersonChoice[] | null;
 }) {
   const listId = `${id}-people`;
-  const near = choices ? closeChoice(value, choices) : null;
+  const nearId = `${id}-person-near`;
+  const near = choices && !rest.disabled ? closeChoice(value, choices) : null;
+  // Zone d'annonce toujours présente (un lecteur d'écran annonce un changement de contenu, pas une zone qui apparaît) ;
+  // reliée à la saisie seulement quand elle propose un nom.
+  const described = [describedBy, near ? nearId : null].filter(Boolean).join(' ') || undefined;
   return (
     <>
-      <input {...rest} id={id} type="text" list={choices && choices.length > 0 ? listId : undefined} autoComplete="off" value={value} onChange={(e) => onChange(e.target.value)} />
+      <input
+        {...rest}
+        id={id}
+        type="text"
+        list={choices && choices.length > 0 ? listId : undefined}
+        autoComplete="off"
+        aria-describedby={described}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
       {choices && choices.length > 0 && (
         <datalist id={listId}>
           {choices.map((c) => (
@@ -33,14 +47,16 @@ export function PersonInput({
           ))}
         </datalist>
       )}
-      {near && !rest.disabled && (
-        <div className="hint" role="status" data-person-near={near.name}>
-          Vouliez-vous dire « {near.name} »{near.accountId ? ' (compte de l’équipe)' : ''} ?{' '}
-          <button type="button" className="link-button" onClick={() => onChange(near.name)}>
-            Utiliser « {near.name} »
-          </button>
-        </div>
-      )}
+      <span className="person-near small" id={nearId} role="status" data-person-near={near?.name}>
+        {near && (
+          <>
+            Vouliez-vous dire « {near.name} »{near.accountId ? ' (compte de l’équipe)' : ''} ?{' '}
+            <button type="button" className="link-button" onClick={() => onChange(near.name)}>
+              Utiliser « {near.name} »
+            </button>
+          </>
+        )}
+      </span>
     </>
   );
 }
