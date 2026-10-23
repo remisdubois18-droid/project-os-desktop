@@ -1,10 +1,42 @@
 /**
  * Journal d'audit de l'espace (UC-37) : consultation filtrée, export CSV, contrôle d'intégrité.
  * Lecture seule sur les tables du noyau (`events`, `items`, `projects`, `proposals`) : aucune écriture.
+ *
+ * Le Journal suit ce que le compte lit (chantier SEC, tranche SEC-2c ; REV-IA-3, SEC-5). En mode équipe, pour un compte
+ * qui n'est pas administrateur, un événement n'est rendu que si le compte lit son élément, décidé « à blanc »
+ * (`reads.ts`, sans trace au Journal) :
+ * - événement sans projet (comptes, rôles, attributions, réglages, méthodes, espace) : administrateur seul (SEC-5) ;
+ * - objet : décision `items.get` sur sa ligne, supprimé compris ; objet absent des tables (purgé, migré, copie réduite) :
+ *   seulement au lecteur de tout le projet (fiche et chaque objet, sans condition) ;
+ * - projet : `projects.get` ;
+ * - lien : les deux extrémités lues (une extrémité absente des tables : cible non résolue, accordée seulement par une
+ *   lecture qui la couvre ; un lien sans extrémités connues : lecteur de tout le projet) ;
+ * - tout autre genre (proposition, réunion, document, capacité, refus d'accès, module futur) : la lecture de son objet
+ *   si l'identifiant de l'élément en désigne un du même projet, sinon la lecture de tout le projet ;
+ * - données d'un événement rendu qui citent un objet ou une proposition que le compte ne lit pas : réduites selon les
+ *   règles de `reduceObjectEvents` du module `access` (« Historique d'un objet lu sans tout le projet »), reproduites ici
+ *   (l'import entre modules est interdit) ; une proposition n'est tenue pour lue que par le lecteur de tout son projet
+ *   (plus strict que la décision d'`access`, qui résout la cible de la proposition).
+ * Ce filtrage précède tout le reste : total, position (`offset`), pagination, filtre de texte (appliqué à ce qui est
+ * rendu, après réduction — jamais aux données retirées), facettes et export CSV. Filtres de projet, de genre, d'auteur
+ * et de dates : colonnes de l'événement lui-même (ou type de son objet, lu), appliqués en SQL avant le filtrage, ce qui
+ * revient au même. Le contrôle d'intégrité, qui rend le nombre et les numéros de tous les événements, est réservé à
+ * l'administrateur (voir `integrityForCaller`).
+ *
+ * Administrateur : compte auquel la décision à blanc accorde, sur tout l'espace, chaque capacité d'administration du
+ * catalogue (`ADMIN_METHODS`, gestion des droits en tête) — ce que donne le préréglage « Administrateur » (toutes les
+ * capacités) ; un tel compte peut de toute façon sauvegarder l'espace entier. Pas de raccourci par une lecture de
+ * l'espace : la permission dérivée « copie partielle » l'accorde à un compte partiel (`reads.ts`). Mode individuel (ou
+ * aucune décision installée) : tout est accordé, donc administrateur. Administrateur et mode individuel : résultats
+ * strictement inchangés (chemin d'origine, essai `sec2c-journal.test.ts`).
  */
+import { API_MODULE_PARAMS } from '../../../core/contracts/api';
+import { MANAGE_CAPABILITY, buildRules } from '../../../core/access';
 import type { AuditEvent, AuditFacets, AuditIntegrity, AuditPage } from '../../../core/contracts/api/backup';
 import type { Change } from '../../../core/contracts/entities';
+import { PosError } from '../../../core/contracts/errors';
 import { CSV_BOM, csvLines } from '../../../core/domain/csv';
+import { newId } from '../../../core/domain/ids';
 import { journalActionText } from '../../../core/journal/action-labels';
 import type { Db } from '../../db/sqlite';
 import { parseJson } from '../../util/json';
@@ -12,6 +44,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { retiredStationEventRanges } from '../sync/station';
 import { readMigrations } from './archive';
 import { throwIfAborted, type RunControl } from './operation';
+import { BACKUP_READ, readDecider, type ReadDecider } from './reads';
 import { expectedSchemaObjects, type MigrationsModule, type SchemaObject } from './schema';
 
 /** Genres d'éléments dont le sujet affiché est le résumé du module (demandes K-1, M-1). */
@@ -57,12 +90,16 @@ interface Row {
   item_ref: string | null;
   item_title: string | null;
   item_type: string | null;
+  /** Projet de l'objet de l'événement (ligne de `items`), pour le filtrage d'un compte (SEC-2c) ; jamais rendu. */
+  item_project: string | null;
   project_name: string | null;
 }
 
 const FROM = `FROM events e
   LEFT JOIN items i ON e.entity_kind = 'item' AND i.id = e.entity_id
   LEFT JOIN projects p ON p.id = e.project_id`;
+
+const COLUMNS = 'e.*, i.ref AS item_ref, i.title AS item_title, i.type_key AS item_type, i.project_id AS item_project, p.name AS project_name';
 
 const likeEscape = (s: string) => `%${s.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
@@ -115,8 +152,7 @@ export class AuditService {
   private rows(f: AuditFilters, limit: number, offset: number): Row[] {
     const w = whereClause(f);
     return this.db.all<Row>(
-      `SELECT e.*, i.ref AS item_ref, i.title AS item_title, i.type_key AS item_type, p.name AS project_name
-       ${FROM} ${w.sql} ORDER BY e.seq DESC LIMIT ? OFFSET ?`,
+      `SELECT ${COLUMNS} ${FROM} ${w.sql} ORDER BY e.seq DESC LIMIT ? OFFSET ?`,
       ...w.params,
       limit,
       offset,
@@ -208,16 +244,61 @@ export class AuditService {
     });
   }
 
+  /**
+   * Lecture du Journal par le compte de l'appel (SEC-2c) ; `null` : administrateur ou mode individuel, rien n'est
+   * filtré. Une par appel : elle capture le compte actif et mémorise ses décisions le temps de l'appel.
+   */
+  private journal(): AccountJournal | null {
+    return administers(this.s) ? null : new AccountJournal(this.s);
+  }
+
+  /**
+   * Événements rendus au compte, par lots (ordre décroissant des numéros), filtres appliqués : SQL pour les colonnes de
+   * l'événement, puis filtrage du compte et réduction, puis filtre de texte sur ce qui est rendu (SEC-2c). Parcours par
+   * numéro (`e.seq < ?`) : coût linéaire, sans `OFFSET` croissant.
+   */
+  private *visible(f: AuditFilters, journal: AccountJournal, batch = 500): Generator<Row[]> {
+    const { text, ...columns } = f;
+    const w = whereClause(columns);
+    const where = w.sql ? `${w.sql} AND e.seq < ?` : 'WHERE e.seq < ?';
+    for (let before = Number.MAX_SAFE_INTEGER; ; ) {
+      const rows = this.db.all<Row>(`SELECT ${COLUMNS} ${FROM} ${where} ORDER BY e.seq DESC LIMIT ?`, ...w.params, before, batch);
+      if (rows.length === 0) return;
+      before = Number(rows.at(-1)!.seq);
+      yield journal.keep(rows, text);
+      if (rows.length < batch) return;
+    }
+  }
+
   query(f: AuditFilters & { limit?: number | undefined; offset?: number | undefined }): AuditPage {
     const limit = f.limit ?? 50;
     const offset = f.offset ?? 0;
+    const journal = this.journal();
+    if (journal) {
+      // Compte qui n'est pas administrateur : total, position et page comptés sur les seuls événements rendus.
+      const { limit: _l, offset: _o, ...filters } = f;
+      const page: Row[] = [];
+      let total = 0;
+      for (const rows of this.visible(filters, journal)) {
+        for (const r of rows) {
+          if (total >= offset && page.length < limit) page.push(r);
+          total++;
+        }
+      }
+      return { events: this.enrich(page), total, limit, offset };
+    }
     const w = whereClause(f);
     const total = Number(this.db.get<{ n: number }>(`SELECT COUNT(*) AS n ${FROM} ${w.sql}`, ...w.params)?.n ?? 0);
     return { events: this.enrich(this.rows(f, limit, offset)), total, limit, offset };
   }
 
-  /** Tous les événements correspondant aux filtres, par lots (export). */
+  /** Tous les événements correspondant aux filtres, par lots (export) ; ceux que le compte lit seulement (SEC-2c). */
   *all(f: AuditFilters, batch = 500): Generator<AuditEvent[]> {
+    const journal = this.journal();
+    if (journal) {
+      for (const rows of this.visible(f, journal, batch)) if (rows.length > 0) yield this.enrich(rows);
+      return;
+    }
     for (let offset = 0; ; offset += batch) {
       const rows = this.rows(f, batch, offset);
       if (rows.length === 0) return;
@@ -227,23 +308,62 @@ export class AuditService {
   }
 
   facets(): AuditFacets {
+    const journal = this.journal();
+    if (journal) return this.facetsOf(this.visibleFacts(journal));
     const projects = this.db.all<{ id: string; name: string }>(
       'SELECT DISTINCT p.id, p.name FROM events e JOIN projects p ON p.id = e.project_id ORDER BY p.name',
     );
-    const actors = this.db
-      .all<{ id: string; name: string | null }>(
-        `SELECT e.actor_id AS id,
-                (SELECT e2.actor_name FROM events e2 WHERE e2.actor_id = e.actor_id ORDER BY e2.seq DESC LIMIT 1) AS name
-         FROM events e WHERE e.actor_id IS NOT NULL GROUP BY e.actor_id`,
-      )
-      .map((a) => ({ id: a.id, name: a.name ?? a.id }))
-      .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
-
+    const actors = this.db.all<{ id: string; name: string | null }>(
+      `SELECT e.actor_id AS id,
+              (SELECT e2.actor_name FROM events e2 WHERE e2.actor_id = e.actor_id ORDER BY e2.seq DESC LIMIT 1) AS name
+       FROM events e WHERE e.actor_id IS NOT NULL GROUP BY e.actor_id`,
+    );
     const kinds = this.db.all<{ k: string }>('SELECT DISTINCT entity_kind AS k FROM events ORDER BY entity_kind').map((r) => r.k);
     const itemTypes = this.db.all<{ type_key: string; method_key: string; method_version: string }>(
       `SELECT DISTINCT i.type_key, p.method_key, p.method_version
        FROM events e JOIN items i ON e.entity_kind = 'item' AND i.id = e.entity_id JOIN projects p ON p.id = i.project_id`,
     );
+    const hasWorkspaceEvents = !!this.db.get('SELECT 1 AS x FROM events WHERE project_id IS NULL LIMIT 1');
+    return this.facetsOf({ projects, actors, kinds, itemTypes, hasWorkspaceEvents });
+  }
+
+  /**
+   * Valeurs des facettes tirées des seuls événements rendus au compte (SEC-2c) : mêmes formes que les requêtes de
+   * `facets` (projets existants triés par nom, auteur nommé par son dernier événement rendu, genres triés, types des
+   * objets existants de projets existants). Aucun événement sans projet n'est rendu à un tel compte (SEC-5).
+   */
+  private visibleFacts(journal: AccountJournal): FacetFacts {
+    const known = new Map(this.db.all<{ id: string; name: string; method_key: string; method_version: string }>('SELECT id, name, method_key, method_version FROM projects').map((p) => [p.id, p]));
+    const projects = new Map<string, string>();
+    const actors = new Map<string, string | null>();
+    const kinds = new Set<string>();
+    const itemTypes = new Map<string, { type_key: string; method_key: string; method_version: string }>();
+    let hasWorkspaceEvents = false;
+    for (const rows of this.visible({}, journal)) {
+      for (const r of rows) {
+        if (r.project_id === null) hasWorkspaceEvents = true;
+        else if (known.has(r.project_id)) projects.set(r.project_id, known.get(r.project_id)!.name);
+        if (r.actor_id !== null && !actors.has(r.actor_id)) actors.set(r.actor_id, r.actor_name);
+        kinds.add(r.entity_kind);
+        const p = r.item_project === null ? undefined : known.get(r.item_project);
+        if (r.entity_kind === 'item' && r.item_type !== null && p) {
+          itemTypes.set(`${r.item_type}\u0000${p.method_key}\u0000${p.method_version}`, { type_key: r.item_type, method_key: p.method_key, method_version: p.method_version });
+        }
+      }
+    }
+    const binary = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+    return {
+      projects: [...projects].map(([id, name]) => ({ id, name })).sort((a, b) => binary(a.name, b.name)),
+      actors: [...actors].map(([id, name]) => ({ id, name })),
+      kinds: [...kinds].sort(binary),
+      itemTypes: [...itemTypes.values()],
+      hasWorkspaceEvents,
+    };
+  }
+
+  private facetsOf(facts: FacetFacts): AuditFacets {
+    const { projects, kinds, itemTypes, hasWorkspaceEvents } = facts;
+    const actors = facts.actors.map((a) => ({ id: a.id, name: a.name ?? a.id })).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
     const typeLabels = new Map<string, Set<string>>();
     for (const t of itemTypes) {
       let label = t.type_key;
@@ -265,8 +385,25 @@ export class AuditService {
       }
       elementTypes.push({ value: k, label: ENTITY_KIND_LABELS[k] ?? k });
     }
-    const hasWorkspaceEvents = !!this.db.get('SELECT 1 AS x FROM events WHERE project_id IS NULL LIMIT 1');
     return { projects, actors, elementTypes, hasWorkspaceEvents };
+  }
+
+  /**
+   * Contrôle d'intégrité demandé par l'appel d'API `backup.auditIntegrity` (SEC-2c) : il rend le nombre, le premier et
+   * le dernier numéro de **tous** les événements et les lacunes de la numérotation — le volume du Journal entier, dont les
+   * événements que le compte ne lit pas. Ramené aux seuls événements rendus, il n'aurait plus de sens (une lacune à chaque
+   * événement retiré) et dirait encore combien d'événements manquent ; il est donc réservé à l'administrateur, choix le
+   * plus prudent (l'écran du Journal n'affiche alors pas la ligne d'intégrité). `integrity` reste l'appel interne, sans
+   * contrôle du compte.
+   */
+  integrityForCaller(modules: readonly MigrationsModule[]): AuditIntegrity {
+    if (!administers(this.s)) {
+      throw new PosError(
+        'FORBIDDEN',
+        'Le contrôle d’intégrité porte sur tout le Journal de l’espace, y compris les événements que ce compte ne lit pas : il est réservé à l’administrateur.',
+      );
+    }
+    return this.integrity(modules);
   }
 
   /**
@@ -412,4 +549,211 @@ function csvRow(e: AuditEvent): unknown[] {
 function fmt(v: unknown): string {
   if (v === null || v === undefined) return '(vide)';
   return typeof v === 'string' ? v : JSON.stringify(v);
+}
+
+/* ------------------------------------------------------------------ Journal d'un compte (SEC-2c ; REV-IA-3, SEC-5) */
+
+/** Valeurs brutes des facettes, avant libellés et tris communs (`facetsOf`). */
+interface FacetFacts {
+  projects: { id: string; name: string }[];
+  actors: { id: string; name: string | null }[];
+  kinds: string[];
+  itemTypes: { type_key: string; method_key: string; method_version: string }[];
+  hasWorkspaceEvents: boolean;
+}
+
+let adminMethods: string[] | null = null;
+
+/**
+ * Capacités d'administration du catalogue (nature « administration », hors capacités toujours permises), la gestion des
+ * droits (`MANAGE_CAPABILITY`) en tête : c'est le refus le plus courant, décidé d'abord. Calculées une fois.
+ */
+function adminCapabilities(): string[] {
+  if (!adminMethods) {
+    const methods = [...buildRules(API_MODULE_PARAMS).values()].filter((r) => r.status !== 'always' && r.nature === 'admin').map((r) => r.method);
+    adminMethods = [MANAGE_CAPABILITY, ...methods.filter((m) => m !== MANAGE_CAPABILITY)];
+  }
+  return adminMethods;
+}
+
+/**
+ * Le compte de l'appel est administrateur (voir l'en-tête) : la décision à blanc lui accorde, sur tout l'espace, chaque
+ * capacité d'administration. Décisions sans trace (`session.checkServiceWrite`, branche ordinaire : aucune permission
+ * dérivée pour une capacité d'administration). Mode individuel, ou aucune décision installée : vrai.
+ */
+function administers(s: WorkspaceSession): boolean {
+  const actor = s.actor;
+  const operation = { kind: BACKUP_READ, operationId: s.callInfo().operationId ?? newId(), accountId: actor.id, accountName: actor.name };
+  return adminCapabilities().every((method) => s.checkServiceWrite({ operation, action: 'update', method, target: { projectId: null } }).allowed);
+}
+
+/**
+ * Actions dont les données ne citent que leur objet, ou le contenu de cet objet : rendues telles quelles. Copie de
+ * `OBJECT_CONTENT_EVENTS` du module `access` (« Historique d'un objet lu sans tout le projet »), à garder alignée.
+ */
+const OBJECT_CONTENT_EVENTS = new Set([
+  ...['created', 'updated', 'transitioned', 'deleted', 'restored', 'migrated', 'migration_reverted'].map((a) => `item:${a}`),
+  ...[
+    'scheduled',
+    'type_changed',
+    'agenda_added',
+    'agenda_updated',
+    'agenda_moved',
+    'agenda_removed',
+    'notes_updated',
+    'participant_added',
+    'participant_updated',
+    'participant_removed',
+    'attachment_added',
+    'attachment_removed',
+    'proposal_rejected',
+    'minutes_generated',
+    'minutes_edited',
+    'minutes_published',
+  ].map((a) => `meeting:meetings.${a}`),
+  ...['generated', 'new_version_after_validation', 'imported', 'version_imported', 'external_change', 'archived', 'unarchived'].map((a) => `document:documents.${a}`),
+]);
+
+/** Données d'un événement telles que le filtrage les lit (objet JSON, sinon vide). */
+const dataOf = (raw: string | null): Record<string, unknown> => {
+  const d = parseJson<unknown>(raw, null);
+  return d && typeof d === 'object' && !Array.isArray(d) ? (d as Record<string, unknown>) : {};
+};
+
+/** Chaînes d'une valeur JSON (profondeur bornée) : identifiants candidats d'une action inconnue (copie d'`access`). */
+function stringsOf(value: unknown, out: Set<string>, depth = 0): Set<string> {
+  if (depth > 8) return out;
+  if (typeof value === 'string') out.add(value);
+  else if (Array.isArray(value)) for (const v of value) stringsOf(v, out, depth + 1);
+  else if (value && typeof value === 'object') for (const v of Object.values(value)) stringsOf(v, out, depth + 1);
+  return out;
+}
+
+/** Minuscules ASCII seulement : le `LIKE` de SQLite (sans ICU) ne confond que les lettres ASCII. */
+const asciiLower = (x: string) => x.replace(/[A-Z]/g, (c) => c.toLowerCase());
+
+/** Colonnes cherchées par le filtre de texte (mêmes que la requête SQL de `whereClause`). */
+const textColumns = (r: Row) => [r.action, r.actor_name, r.entity_id, r.changes, r.data, r.item_ref, r.item_title, r.project_name];
+
+/**
+ * Lecture du Journal par un compte qui n'est pas administrateur (voir l'en-tête du fichier). Décisions à blanc
+ * mémorisées le temps de l'appel ; lignes d'objets et de propositions citées relues par lots.
+ */
+class AccountJournal {
+  private readonly reads: ReadDecider;
+  private readonly entire = new Map<string, boolean>();
+
+  constructor(private readonly s: WorkspaceSession) {
+    this.reads = readDecider(s, BACKUP_READ);
+  }
+
+  /** Lit tout le projet : sa fiche et chaque objet, supprimés compris, sans condition. */
+  private readsEntireProject(projectId: string): boolean {
+    let v = this.entire.get(projectId);
+    if (v === undefined) {
+      v = this.reads.project(projectId) && this.reads.allItems(projectId);
+      this.entire.set(projectId, v);
+    }
+    return v;
+  }
+
+  /** Projet de chaque objet et de chaque proposition de ces identifiants (absents : non connus). */
+  private owners(ids: Iterable<string>): { items: Map<string, string>; proposals: Map<string, string> } {
+    const items = new Map<string, string>();
+    const proposals = new Map<string, string>();
+    const wanted = [...new Set(ids)];
+    for (let i = 0; i < wanted.length; i += 400) {
+      const chunk = wanted.slice(i, i + 400);
+      const marks = chunk.map(() => '?').join(', ');
+      for (const x of this.s.db.all<{ id: string; project_id: string }>(`SELECT id, project_id FROM items WHERE id IN (${marks})`, ...chunk)) items.set(x.id, x.project_id);
+      for (const x of this.s.db.all<{ id: string; project_id: string }>(`SELECT id, project_id FROM proposals WHERE id IN (${marks})`, ...chunk)) proposals.set(x.id, x.project_id);
+    }
+    return { items, proposals };
+  }
+
+  /** Le compte lit cet objet du projet de l'événement (ligne connue : décision `items.get`, supprimé compris). */
+  private readsObjectOf(r: Row, owner: string | undefined, projectId: string): boolean {
+    if (owner === undefined) return this.readsEntireProject(projectId);
+    return owner === projectId && this.reads.item(r.entity_id);
+  }
+
+  /** L'événement est rendu au compte (avant réduction de ses données). */
+  private shown(r: Row, owners: Map<string, string>): boolean {
+    const projectId = r.project_id;
+    // SEC-5 : événement sans projet (comptes, rôles, réglages, méthodes, espace) — administrateur seul.
+    if (projectId === null) return false;
+    switch (r.entity_kind) {
+      case 'item':
+        return this.readsObjectOf(r, r.item_project ?? undefined, projectId);
+      case 'project':
+        return r.entity_id === projectId && this.reads.project(projectId);
+      case 'link': {
+        const d = dataOf(r.data);
+        if (typeof d.fromId !== 'string' || typeof d.toId !== 'string') return this.readsEntireProject(projectId);
+        return this.reads.item(d.fromId) && this.reads.item(d.toId);
+      }
+      default:
+        return this.readsObjectOf(r, owners.get(r.entity_id), projectId);
+    }
+  }
+
+  /** Identifiants cités par les données d'un événement rendu (règles de `reduceObjectEvents`). */
+  private cited(r: Row, data: Record<string, unknown>): string[] {
+    const key = `${r.entity_kind}:${r.action}`;
+    if (OBJECT_CONTENT_EVENTS.has(key)) return [];
+    if (key === 'meeting:meetings.proposal_accepted') {
+      const alerts = Array.isArray(data.alertsAtDecision) ? (data.alertsAtDecision as { targetId?: unknown }[]) : [];
+      return alerts.flatMap((a) => (typeof a?.targetId === 'string' ? [a.targetId] : []));
+    }
+    if (key === 'document:documents.divergence_applied') return [];
+    // Action inconnue : toute chaîne de ses données ou de ses changements, sauf son propre élément.
+    const strings = stringsOf(parseJson<unknown>(r.changes, []), stringsOf(data, new Set()));
+    strings.delete(r.entity_id);
+    return [...strings];
+  }
+
+  /**
+   * Événements de ce lot rendus au compte, dans l'ordre, données réduites ; `text` : filtre de texte appliqué ensuite,
+   * à ce qui est rendu (jamais aux données retirées : aucun oracle de texte).
+   */
+  keep(rows: Row[], text?: string): Row[] {
+    const others = this.owners(rows.filter((r) => r.project_id !== null && r.entity_kind !== 'item' && r.entity_kind !== 'link' && r.entity_kind !== 'project').map((r) => r.entity_id)).items;
+    const shown = rows.filter((r) => this.shown(r, others));
+    const data = new Map(shown.map((r) => [r, dataOf(r.data)]));
+    const known = this.owners(shown.flatMap((r) => this.cited(r, data.get(r)!)));
+    // Objet ou proposition cité : lu par sa décision (objet), ou par la lecture de tout son projet (proposition).
+    const either = (id: string) => (known.items.has(id) ? this.reads.item(id) : known.proposals.has(id) && this.readsEntireProject(known.proposals.get(id)!));
+    const kept = shown.map((r) => this.reduce(r, data.get(r)!, either, (id) => known.items.has(id) || known.proposals.has(id)));
+    if (!text) return kept;
+    const wanted = asciiLower(text);
+    return kept.filter((r) => textColumns(r).some((c) => c !== null && asciiLower(c).includes(wanted)));
+  }
+
+  /** Événement réduit (règles de `reduceObjectEvents` d'`access`) : ce qu'il cite d'un élément non lu en est retiré. */
+  private reduce(r: Row, data: Record<string, unknown>, either: (id: string) => boolean, known: (id: string) => boolean): Row {
+    const key = `${r.entity_kind}:${r.action}`;
+    if (OBJECT_CONTENT_EVENTS.has(key)) return r;
+    const withData = (next: Record<string, unknown>, changes = r.changes): Row => ({ ...r, changes, data: JSON.stringify(next) });
+    if (key === 'meeting:meetings.proposal_accepted') {
+      // Alertes dont la cible est lue ; nombre d'alertes du résumé ramené aux alertes rendues.
+      const all = Array.isArray(data.alertsAtDecision) ? (data.alertsAtDecision as { targetId?: unknown }[]) : [];
+      const alerts = all.filter((a) => typeof a?.targetId === 'string' && either(a.targetId));
+      if (alerts.length === all.length) return r;
+      const suffix = (n: number) => (n > 0 ? ` malgré ${n} alerte(s) à vérifier` : '');
+      const summary = typeof data.summary === 'string' ? data.summary : '';
+      const base = summary.endsWith(suffix(all.length)) ? summary.slice(0, -suffix(all.length).length) : `Proposition acceptée : ${String(data.itemRef ?? '')}`;
+      return withData({ ...data, alertsAtDecision: alerts, summary: `${base}${suffix(alerts.length)}` });
+    }
+    if (key === 'document:documents.divergence_applied') {
+      if (r.project_id !== null && this.readsEntireProject(r.project_id)) return r;
+      return withData({
+        ref: data.ref,
+        version: data.version,
+        summary: `Valeur du document v${String(data.version ?? '?')} reportée dans la donnée de référence (détail non présenté : ce compte ne lit pas tout le projet)`,
+      });
+    }
+    // Action inconnue : neutre dès qu'un objet ou une proposition connus, non lus, y sont désignés.
+    if (!this.cited(r, data).some((id) => known(id) && !either(id))) return r;
+    return withData({ summary: `Événement « ${r.action} » : détail non présenté (il désigne un élément que ce compte ne lit pas)` }, '[]');
+  }
 }
