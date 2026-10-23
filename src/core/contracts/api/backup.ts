@@ -81,6 +81,7 @@ export const backupParams = {
       overwrite: z.boolean().optional(),
       privacy: z.strictObject({ anonymizeOthers: z.boolean().optional() }).optional(),
     })
+    // `.refine` : `.shape` reste lisible (zod 4), mais `.omit`, `.pick` et `.partial` ne s'appliquent plus à ce schéma.
     .refine((p) => (p.password !== undefined) !== (p.plain === true), 'Choisissez un export chiffré (mot de passe) ou en clair, l’un des deux seulement.'),
   /** Sauvegardes automatiques créées avant migration dans l'espace ouvert (plus récentes d'abord). */
   'backup.listAutomatic': noParams,

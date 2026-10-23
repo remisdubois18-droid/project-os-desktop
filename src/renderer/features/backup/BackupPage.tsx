@@ -162,7 +162,7 @@ export function BackupPage() {
               <h2 id="backup-result-title">Données exportées</h2>
               <p className="backup-path">{result.path}</p>
               <p>
-                {formatBytes(result.size)} · JSON « project-os/export » v1 {result.encrypted ? 'chiffré (POSENC v1)' : 'en clair, lisible par tout logiciel'}
+                {formatBytes(result.size)} · JSON « project-os/export » v1 {result.encrypted ? 'chiffré (POSENC v1)' : 'en clair (JSON non chiffré)'}
                 {result.replaced ? ' · fichier existant remplacé' : ''}
               </p>
             </>
@@ -259,7 +259,18 @@ export function BackupPage() {
               par un mot de passe (recommandé)
             </label>
             <label className="checkbox">
-              <input type="radio" name="backup-export-form" checked={exportPlain} onChange={() => setExportPlain(true)} disabled={running} /> En
+              <input
+                type="radio"
+                name="backup-export-form"
+                checked={exportPlain}
+                onChange={() => {
+                  // Mot de passe jamais conservé : effacé en passant à l'export en clair.
+                  setExportPw('');
+                  setExportPw2('');
+                  setExportPlain(true);
+                }}
+                disabled={running}
+              /> En
               clair, lisible par un autre logiciel
             </label>
           </fieldset>
@@ -348,6 +359,7 @@ export function BackupPage() {
               <Button onClick={() => setPlainWarning(false)}>Annuler</Button>
               <Button
                 variant="danger"
+                disabled={running}
                 onClick={() => {
                   setPlainWarning(false);
                   void exportData(true);
@@ -364,7 +376,10 @@ export function BackupPage() {
             {anonymize ? ' (leurs noms seront remplacés par des pseudonymes)' : ' (cochez l’anonymisation pour remplacer leurs noms)'}, et des
             données propres à ce PC.
           </p>
-          <p className="muted small">Si l’application s’arrête brutalement pendant l’écriture, un fichier temporaire en clair peut rester dans le dossier choisi : supprimez-le.</p>
+          <p className="muted small">
+            Si l’application s’arrête brutalement pendant l’écriture, un fichier temporaire en clair dont le nom finit par
+            « .project-os-tmp » peut rester dans le dossier choisi : supprimez-le.
+          </p>
         </Modal>
       )}
     </div>

@@ -5,7 +5,9 @@
  * - exactement l'un de `password` ou `plain: true` : ni l'un ni l'autre, ou les deux → `VALIDATION`, rien écrit
  *   (un oubli de mot de passe ne produit jamais un fichier en clair) ;
  * - en clair : même document `project-os/export` v1 que l'export chiffré déchiffré (hors date d'export et
- *   ligne de journal de l'export précédent), aucun en-tête POSENC, fichier privé sous Linux ;
+ *   ligne de journal de l'export précédent), sur plusieurs blocs d'écriture, aucun en-tête POSENC, fichier créé
+ *   en 0600 sous Linux (un remplacement garde les droits du fichier remplacé) ; journal sans le chemin ;
+ * - Observateur refusé en équipe ; extension d'un fichier chiffré refusée pour un export en clair ;
  * - anonymisation des autres comptes aussi en clair ; journal `data.exported` avec `encrypted` dans les deux cas ;
  * - remplacement seulement confirmé (R-41) ; annulation : ni fichier ni temporaire.
  */
@@ -54,6 +56,12 @@ describe('export au choix (SAV-1, REV-DE-2)', () => {
 
   it('en clair : même document que l’export chiffré, sans enveloppe, journal « encrypted: false »', async () => {
     const { app, sorties } = await populate();
+    // Document de plusieurs blocs d'écriture (seuil de vidage : 256 Kio) : l'égalité porte sur le flux entier.
+    const db = app.requireSession().db;
+    db.exec('CREATE TABLE clair_remplissage (id TEXT, payload TEXT)');
+    db.transaction(() => {
+      for (let i = 0; i < 200; i++) db.run('INSERT INTO clair_remplissage (id, payload) VALUES (?, ?)', `r-${i}`, `${i}-${'z'.repeat(4096)}`);
+    });
     const chiffre = join(sorties, 'export.posexport');
     const clair = join(sorties, 'export.json');
     const r1 = await app.call('backup.exportData', { destination: chiffre, password: PW });
@@ -61,6 +69,7 @@ describe('export au choix (SAV-1, REV-DE-2)', () => {
     expect(r1.encrypted).toBe(true);
     expect(r2).toMatchObject({ path: clair, encrypted: false, replaced: false, anonymized: false });
     expect(r2.size).toBe(statSync(clair).size);
+    expect(r2.size).toBeGreaterThan(3 * 256 * 1024);
 
     const raw = readFileSync(clair, 'utf8');
     expect(raw.startsWith('{')).toBe(true);
@@ -74,6 +83,10 @@ describe('export au choix (SAV-1, REV-DE-2)', () => {
 
     const exported = (await app.call('backup.auditQuery', {})).events.filter((e) => e.action === 'data.exported');
     expect(exported.map((e) => (e.data as { encrypted?: unknown }).encrypted).sort()).toEqual([false, true]);
+    // Le Journal, lisible par tout compte qui lit l'espace, ne dit pas où se trouve l'export en clair.
+    const plainEvent = exported.find((e) => (e.data as { encrypted?: unknown }).encrypted === false)!;
+    expect(plainEvent.data).toMatchObject({ fileName: 'export.json' });
+    expect(JSON.stringify(plainEvent.data)).not.toContain(sorties);
   });
 
   it('en clair anonymisé : les autres comptes sont remplacés par des pseudonymes', async () => {
@@ -97,6 +110,29 @@ describe('export au choix (SAV-1, REV-DE-2)', () => {
     expect(accounts.rows.map((a) => a.id)).not.toContain(bernard.id);
     const item = (doc.items as { title: string; createdBy: string }[]).find((i) => i.title === 'Écrite par elle')!;
     expect(item.createdBy).toMatch(/^Personne \d+$/);
+  });
+
+  it('en équipe, un Observateur ne peut exporter ni en clair ni chiffré : rien écrit', async () => {
+    const { app, sorties } = await populate();
+    const status = await app.call('access.enableTeam', { confirm: true });
+    const olga = await app.call('access.createAccount', { name: 'Olga' });
+    const observer = await app.call('access.createRole', { name: 'Observateur', fromPreset: 'observateur' });
+    await app.call('access.assign', { accountId: olga.id, roleId: observer.id, scope: { kind: 'workspace' } });
+    await app.call('access.selectAccount', { accountId: olga.id });
+    await expect(app.call('backup.exportData', { destination: join(sorties, 'o.json'), plain: true })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(app.call('backup.exportData', { destination: join(sorties, 'o.posexport'), password: PW })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(readdirSync(sorties)).toEqual([]);
+    await app.call('access.selectAccount', { accountId: status.currentAccount!.id });
+  });
+
+  it('un export en clair ne porte jamais l’extension d’un fichier chiffré', async () => {
+    const { app, sorties } = await populate();
+    for (const name of ['export.posexport', 'EXPORT.PosExport', 'export.posbackup']) {
+      await expect(app.call('backup.exportData', { destination: join(sorties, name), plain: true })).rejects.toMatchObject({ code: 'VALIDATION' });
+    }
+    expect(readdirSync(sorties)).toEqual([]);
+    // L'export chiffré garde le choix du nom (compatibilité des appelants existants en « .json »).
+    await expect(app.call('backup.exportData', { destination: join(sorties, 'chiffre.json'), password: PW })).resolves.toMatchObject({ encrypted: true });
   });
 
   it('remplacement seulement confirmé ; jamais dans l’espace ; dossier absent refusé', async () => {

@@ -370,6 +370,11 @@ export const backupModule: BackendModule = {
           if ((p.password !== undefined) === (p.plain === true)) {
             throw new PosError('VALIDATION', 'Choisissez un export chiffré (mot de passe) ou en clair, l’un des deux seulement.');
           }
+          // Un export en clair ne porte jamais un nom réservé aux fichiers chiffrés : il paraîtrait protégé.
+          const lower = basename(target.path).toLowerCase();
+          if (p.plain === true && (lower.endsWith('.posexport') || lower.endsWith(`.${BACKUP_EXTENSION}`))) {
+            throw new PosError('VALIDATION', 'Un export en clair ne peut pas porter l’extension d’un fichier chiffré (.posexport, .posbackup) : choisissez par exemple un nom en « .json ».', { path: target.path });
+          }
           const r = await exportData(s, target, ctl, p.privacy, p.password !== undefined ? { password: p.password } : null);
           if (ctx.app.currentSession === s && !s.isClosed) {
             s.tx(() =>
@@ -379,7 +384,9 @@ export const backupModule: BackendModule = {
                 entityId: s.info.id,
                 action: 'data.exported',
                 data: {
-                  path: r.path,
+                  // Export en clair : le Journal, lisible par tout compte qui lit l'espace, n'indique pas où trouver
+                  // le fichier lisible (nom seul ; relecture SAV-1, demande D-8 à SEC pour le reste du Journal).
+                  ...(r.encrypted ? { path: r.path } : {}),
                   fileName: basename(r.path),
                   counts: r.counts,
                   // REV-DE-2 : forme de l'export tracée dans les deux cas.
