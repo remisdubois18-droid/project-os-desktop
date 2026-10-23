@@ -409,9 +409,37 @@ Total ≈ **10,5 jours** de session, hors attente des demandes.
 - **v2.1** : corrections du tour 2 seulement ; le verdict « approuvée sous réserve » porte sur ces corrections. Les
   tranches de code feront chacune l'objet de leur propre relecture.
 
+### Moment A de SAV-1 (2026-10-23)
+
+- Contrôle `check-overlaps --chantier SAV --base origin/claude/cool-curie-c6snmd` : 8 `HORS_ATTRIBUTION` et 3 `MODIF_CONCURRENTE`
+  **faux positifs** : le commit `5e12c9e7` de cette branche est une recopie par erreur du commit de coordination `70102898`
+  (même arbre `56645f63`, même parent, même patch-id ; erreur de SAV : `--amend` après une fusion en avance rapide ; la
+  réécriture forcée a été refusée, la fusion `3e5087e4` rattache `70102898` ; effet net nul, vérifié par la revue).
+  Proposition à CTRL/COORD : ignorer dans l'outil les commits dont le patch-id est déjà dans l'assemblage.
+- Revue indépendante (agent distinct, Opus 5.5 xhigh, lecture seule) : **« vérification incomplète »**. Aucune seconde
+  implémentation de l'export en clair dans aucune branche ; `export-target.ts` non modifié ailleurs ; SEC ne touche pas
+  `backup.ts`. Constats à trancher par la coordination (demandes D-11 à D-14) :
+  - **D-11 (NOUVEAU-2)** : SEC-2c est **déjà construite** sur la branche SEC (`ece3bdc1`, `68297d69`, tête `3d187b4f`) et modifie
+    `backup/index.ts` (l. 32 et l. 391-420, gestionnaires `backup.audit*`), alors que l'ordre O-5 (publié à 15:48, après ces
+    commits) met SAV-1 d'abord. Ordre à confirmer et livrer aux deux sessions. SAV-1 ne touche ni la l. 32 ni les l. 388-420, ni
+    la signature ou le comportement de `writePosencExport` (appelée par `backup.auditExportCsv`) ; fusion à blanc avec SEC au
+    moment C.
+  - **D-12 (NOUVEAU-3)** : `src/backend/modules/backup/reads.ts` (nouveau, SEC-2c) tombe dans la zone SAV telle qu'inscrite
+    (`backup/**` sauf `audit.ts`, `integrity.ts`) ; proposition : à SEC en C-3 comme `audit.ts`, retiré de la zone SAV. SAV n'y
+    touche pas.
+  - **D-13 (NOUVEAU-4)** : état réel de DATA à inscrire (branche `codex/corrections-access` jamais poussée ; rien d'attendu après
+    `88be8801`, ancêtre de l'assemblage ; `index.ts` inchangé depuis) — c'est ce point qui rend la vérification incomplète.
+  - **D-14 (NOUVEAU-6)** : `STATUS.md` l. 50 donne UC-03 à « A (intégré) » ; à aligner sur les lignes passées à SAV.
+- **Parties bloquées (P-4)** : intégration de `backup/index.ts` jusqu'à D-11 et D-13. **Parties libres** : contrat (hors
+  `audit*`), `export.ts`, `features/backup/**`, essais nouveaux. SAV-1 se construit sur la branche en évitant les lignes de SEC ;
+  `tests/e2e/resilience.spec.ts` (U) est rejoué sans modification ; l'extension `.posexport` reste dans `features/backup/` et
+  dans l'appel de `prepareExportTarget` (option `extension`), pas dans `src/core/backup/format.ts`.
+
 ## Journal
 
 - 2026-10-23 : lectures obligatoires et revue ; état réel relevé ; 295 essais rejoués, verts ; fiche v1 poussée (`ffbea6ed`).
 - 2026-10-23 : relecture hostile tour 1 : refusée ; contrôle automatique : vérification incomplète (format) ; fiche v2.
 - 2026-10-23 : fusion de l'assemblage `976bcdce` ; contrôle sur la bonne base ; relecture tour 2 : approuvée sous réserve ;
   fiche v2.1 (corrections intégrées). Remise à la coordination pour l'inscription de la zone et les demandes D-0 à D-10.
+- 2026-10-23 : zone inscrite (`70102898`) ; moment A de SAV-1 : vérification incomplète (D-11 à D-14), construction de SAV-1
+  sur la branche, intégration d'`index.ts` en attente.
