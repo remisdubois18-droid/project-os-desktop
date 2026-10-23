@@ -51,6 +51,8 @@ import { withinCeiling, type Ceiling } from './ceiling';
 import { INDIVIDUAL_STATION, grantOnStation, type StationView } from './station';
 import { extensionFetchFor, type AddressRefusal } from './network';
 import { parseGrantHosts } from './grant-hosts';
+import { readDecider } from './reads';
+import { callTarget } from './call-targets';
 import type { BackendApp } from '../../app/backend-app';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -401,7 +403,7 @@ export class RunBroker {
     switch (capability) {
       case 'projects.get': {
         const projectId = p.projectId as string;
-        setTarget(`projet ${projectId}`);
+        setTarget(callTarget.project(projectId));
         // Fiche du projet : comportement de K — seule une portée « espace » ou « projet » la couvre.
         if (!coversIn(scopes, { projectId })) throw outOfScope();
         const detail = await this.app.call('projects.get', { id: projectId });
@@ -410,7 +412,7 @@ export class RunBroker {
       case 'items.list': {
         const projectId = p.projectId as string;
         const asked = p.typeKeys as string[] | undefined;
-        setTarget(`objets du projet ${projectId}${asked ? ` (types ${asked.join(', ')})` : ''}`);
+        setTarget(callTarget.items(projectId, asked));
         if (asked ? asked.some((t) => !reachable(projectId, t)) : !reachable(projectId)) {
           // Sous une portée « objet », ce refus dépend d'une donnée (le projet de l'objet) : réponse unique (R2-N-7).
           throw scopes.some((x) => x.kind === 'object') ? unavailable('hors de la portée de l’accord (portée « objet »)') : outOfScope();
@@ -423,7 +425,7 @@ export class RunBroker {
       }
       case 'items.get': {
         const id = p.id as string;
-        setTarget(`objet ${id}`);
+        setTarget(callTarget.item(id));
         const peek = this.peekItem(id);
         const target = peek ? { projectId: peek.projectId, typeKey: peek.typeKey, objectId: id } : null;
         // Absent ou hors de l'accord : même réponse, sans appel à l'API.
@@ -453,12 +455,13 @@ export class RunBroker {
   /**
    * `ui.panel` (ADR-N8) : description du panneau d'où l'exécution est lancée, seulement dans une exécution lancée depuis
    * ce panneau par une personne ; au plus `PANEL_RENDERS_PER_RUN` rendus (le dernier remplace) ; schéma fermé ; portée
-   * de l'accord couvrant l'emplacement ; chaque lien vérifié comme `items.get` (accords `data.read`, projet du panneau),
-   * refus = description entière refusée avec la réponse unique. Rien n'est publié ici : le service publie à l'issue.
+   * de l'accord couvrant l'emplacement ; chaque lien vérifié comme `items.get` (accords `data.read`, projet du panneau,
+   * lecture par le compte de l'exécution), refus = description entière refusée avec la réponse unique. Rien n'est publié
+   * ici : le service publie à l'issue.
    */
   private uiRender(p: Record<string, unknown>, setTarget: (t: string) => void) {
     const panel = this.run.panel;
-    setTarget(`panneau (${panel ? (panel.placement === 'project' ? `projet ${panel.projectId}` : 'accueil de l’espace') : 'aucun'})`);
+    setTarget(callTarget.panel(panel));
     if (this.run.trigger !== 'panel' || !panel) {
       throw new Refusal('trigger', 'Un panneau ne se décrit que dans une exécution lancée depuis ce panneau par une personne.');
     }
@@ -473,10 +476,13 @@ export class RunBroker {
     }
     // Liens : seulement si la version exécutée demande aussi `data.read` (RX-3) ; sinon, aucun lien n'est admis.
     const reads = this.run.permissions.includes('data.read') ? this.scopes('data.read') : [];
+    // Lecture du compte de l'exécution (chantier `sec-fuites-modules`, correctif B ; `handle` a vérifié que le compte
+    // actif est celui de l'exécution) : décision à blanc, sans trace ; mode individuel : tout est lu.
+    const account = readDecider(this.s, 'extension');
     for (const itemId of panelLinkedItems(parsed.data)) {
       const peek = this.peekItem(itemId);
-      // Objet supprimé : comme absent (M3-N-7), même réponse unique.
-      const target = peek && !peek.deleted ? { projectId: peek.projectId, typeKey: peek.typeKey, objectId: itemId } : null;
+      // Objet supprimé, ou que le compte ne lit pas : comme absent (M3-N-7), même réponse unique et même trace.
+      const target = peek && !peek.deleted && account.item(itemId) ? { projectId: peek.projectId, typeKey: peek.typeKey, objectId: itemId } : null;
       // Lien d'un panneau de projet : objets de ce projet seulement ; toujours dans les accords de lecture.
       const allowed = target && (panel.placement !== 'project' || target.projectId === panel.projectId) && reads.some((x) => scopeCovers(x, target));
       if (!allowed) throw unavailable(`lien vers ${target ? 'un objet hors de la portée du panneau ou de l’accord' : 'un objet absent'}`);
@@ -499,12 +505,12 @@ export class RunBroker {
     let params: Record<string, unknown>;
     if (kind === 'create') {
       target = { projectId: p.projectId as string, typeKey: p.targetTypeKey as string };
-      setTarget(`proposition de création (${target.typeKey}) dans le projet ${target.projectId}`);
+      setTarget(callTarget.creation(target.typeKey, target.projectId));
       if (!scopes.some((x) => scopeCovers(x, target))) throw new Refusal('scope', 'Création hors du périmètre accordé : la proposition est refusée.');
       params = { projectId: target.projectId, targetTypeKey: target.typeKey, payload: { title: p.title as string, ...(p.fields ? { fields: p.fields as Record<string, never> } : {}) } };
     } else {
       const itemId = p.itemId as string;
-      setTarget(`proposition de ${kind === 'update' ? 'modification' : 'changement d’état'} de l’objet ${itemId}`);
+      setTarget(callTarget.change(kind, itemId));
       const peek = this.peekItem(itemId);
       // Objet absent ou hors de l'accord : même réponse, sans appel à l'API (l'existence n'est pas révélée).
       if (!peek || !scopes.some((x) => scopeCovers(x, { projectId: peek.projectId, typeKey: peek.typeKey, objectId: itemId }))) {
