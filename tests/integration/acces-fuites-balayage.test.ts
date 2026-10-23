@@ -252,6 +252,11 @@ describe('portfolio.overview : prochain jalon d’un objet illisible (S6, mutati
     // SEC-2a (REV-PI-2) : le prochain jalon est calculé sur les seuls objets lus — le jalon illisible n'existe pas pour
     // Pia (avant : « Jalon porté par un élément du projet », sans libellé, date ni objet).
     expect(row(seen).nextMilestone).toEqual({ applicable: true, value: null });
+    // Relecture SEC-2a (AC-3, A1) : la neutralisation du filtre d'accès reste éprouvée seule (mutation M13), par un appel
+    // direct sur la synthèse du module **non** réduite (celle du mode individuel, où le jalon illisible figure).
+    const filtered = accessService(app.requireSession()).filterResult('portfolio.overview', individual, profileOf(app)) as typeof individual;
+    expect(leaks(filtered, ['SECRET-JALON', '2031-03-17', ms.id])).toEqual([]);
+    expect(row(filtered).nextMilestone).toEqual({ ...row(individual).nextMilestone, value: { label: 'Jalon porté par un élément du projet', date: null, late: false, item: null, source: 'item' } });
     await member(app, owner.id, 'Lou', [ALL]);
     expect(await overview()).toEqual(individual);
   }, 60_000);
