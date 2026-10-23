@@ -19,8 +19,10 @@ Revue complète du propriétaire du 2026-10-20 (`docs/revue/REVUE_2026-10-20.md`
 ## État
 
 - 2026-10-23 : fiche v1 (`ffbea6ed`) **refusée** par la relecture hostile (2 bloquants, 9 majeurs, 8 mineurs, § 12).
-- 2026-10-23 : **fiche v2** (cette version) : conception du stockage et de la publication refaite, droits resserrés,
-  chevauchements DATA, U, SEC déclarés. À relire (tour 2) avant tout code. Zone inscrite au registre par la coordination
+- 2026-10-23 : fiche v2 : conception du stockage et de la publication refaite, droits resserrés,
+  chevauchements DATA, U, SEC déclarés ; tour 2 : approuvée sous réserve.
+- 2026-10-23 : **fiche v2.1** (cette version) : réserves du tour 2 intégrées (§ 12). **Prête pour l'inscription** ; aucun code
+  avant l'inscription de la zone et la levée des chevauchements (§ 6). Zone inscrite au registre par la coordination
   après approbation ; d'ici là, SAV ne modifie que cette fiche.
 
 ## 1. Décisions qui s'appliquent
@@ -40,7 +42,7 @@ Revue complète du propriétaire du 2026-10-20 (`docs/revue/REVUE_2026-10-20.md`
 | EC-61 bis [D] | Export avec autres comptes anonymisés, au choix. | Gardé pour les deux formes d'export. |
 | REV-DR-8, REV-PI-5 b [D] | « Pour modifier, il faut voir » ; boutons absents sans droit. | § 4.D, tranche à part après le contrat de la grille. |
 | REV-IA-3 [D] | Le Journal suit la grille (fuite à fermer par SEC). | `audit.ts`, les méthodes `backup.audit*` (schémas, types, gestionnaires) restent à SEC. |
-| Plan de reprise (d) [D, validé 2026-10-23] | « STU, SAV, PIL : fiche d'abord, relue, **après le contrat de la grille** ». | La partie droits (D-1, SAV-8) attend ce contrat ; le reste n'en dépend pas (§ 7). |
+| Plan de reprise (d) [D, validé 2026-10-23] | « STU, SAV, PIL : fiche d'abord, relue, **après le contrat de la grille** ». | [H] Lecture de SAV, **à confirmer par la coordination** : seuls les droits (D-1, SAV-8, et la nature `admin` de `freshness` et `scheduleGet`, qui dépend du sens de « Voir » et « Modifier » dans la grille) attendent ce contrat ; le reste n'en dépend pas (§ 7). |
 
 ## 2. État réel vérifié (2026-10-23, tête `eb3b7ab`)
 
@@ -115,41 +117,54 @@ Contrôle automatique `node scripts/controle/check-overlaps.mjs --chantier SAV` 
      « en attente du compte qui a programmé ». Un refus d'accès réel (droit retiré) met l'état « non autorisé » et suspend les
      tentatives jusqu'à un nouveau réglage, un changement de compte ou une réouverture : au plus **une** ligne `access.denied`
      par ouverture.
-   - **Jamais d'écrasement** : nom `<nom de l'espace> <AAAA-MM-JJ HHhMMmSS> <8 premiers caractères de l'id d'espace>
-     (programmée).posbackup` (nom portable) ; l'archive est publiée par `publishWithoutReplace` (`util/files.ts` l. 305, lien
-     dur puis contrôle, aucune course) — option ajoutée à `createArchive` (`noReplace`), la sauvegarde manuelle garde son
-     comportement ; nom pris : nouvel essai avec ` (2)`, ` (3)`… Raison du manifeste gardée à `manual` (compatibilité, § 2) ;
-     la programmation se lit dans le nom et le journal (`backup.created`, `data.scheduled: true`).
+   - **Jamais d'écrasement**, sans dépendre des liens physiques (refusés par une clé FAT/exFAT ou un partage ; le repli de
+     `publishWithoutReplace` contrôle puis renomme et **remplace** un fichier apparu entre-temps, prouvé par la sonde du
+     tour 2) : nom `<nom de l'espace> <AAAA-MM-JJ HHhMMmSS> <8 derniers caractères de l'id d'espace> (programmée).posbackup`
+     (nom portable ; les 8 premiers d'un UUID v7 ne sont qu'un horodatage) ; **au moment de la publication seulement**,
+     réservation du nom par création exclusive (`open(…, 'wx')`, fichier vide) — nom pris : ` (2)`, ` (3)`… sur la réservation,
+     sans refaire l'archive — puis renommage du temporaire **sur notre réservation**, avec les nouvelles tentatives de
+     `renameWithRetrySync` (antivirus). Une réservation vide laissée par un arrêt brutal est retirée au passage suivant
+     (seulement si vide et présente dans l'état). Option `reserveName` ajoutée à `createArchive` ; la sauvegarde manuelle garde
+     son comportement. Raison du manifeste gardée à `manual` (compatibilité, § 2) ; la programmation se lit dans le nom et le
+     journal (`backup.created`, `data.scheduled: true`).
    - **État écrit pour l'espace sauvegardé** (identifiant pris au début), même si l'espace courant a changé à la fin.
    - **Mode équipe** : la sauvegarde copie la réplique de ce PC, qui peut être en retard sur le point ; l'écran le dit.
-6. **Une opération longue à la fois.** Priorité au geste de la personne : si une sauvegarde programmée est en cours, le message
+6. **Une opération longue à la fois.** Pas de préemption : si une sauvegarde programmée est en cours, le message
    de refus des autres opérations dit « une sauvegarde programmée est en cours (x %) : annulez-la depuis « Sauvegarde et
    restauration » ou attendez sa fin » (message de `operation.ts`, repris par `hosting.createLocal`, le passage en équipe et
    l'export CSV du journal, qui rendent l'erreur telle quelle) ; l'indicateur de progression est visible dans l'écran et dans
    le panneau du bandeau avec « Annuler ». Annuler une sauvegarde programmée la **reporte à l'échéance suivante** (pas de
    nouvelle tentative 30 min plus tard). Si une autre opération est en cours au moment de l'échéance, le passage attend le
-   suivant. Limite connue : la copie de la base (`VACUUM INTO`) est synchrone et fige brièvement l'interface sur un gros
-   espace, comme une sauvegarde manuelle.
+   suivant. `BackupProgress` reçoit un champ `scheduled: boolean` pour écrire ce message et l'indicateur. **Annulation** :
+   `backup.cancel` reste toujours permise pour l'opération qu'on a lancée ; pour une sauvegarde **programmée**, seul un compte
+   qui a le droit de sauvegarder l'annule (contrôle dans le gestionnaire, sans changer le catalogue) ; un autre compte reçoit
+   un refus explicite. Limite connue : la copie de la base (`VACUUM INTO`) et la dérivation scrypt (≈ 1 s) sont synchrones et
+   figent brièvement l'interface à chaque passage, comme une sauvegarde manuelle.
 7. **Rotation** (« garder les N dernières » ; le propriétaire a cité « les 10 dernières » ; N de 1 à 99 et « tout garder » par
    défaut sont des propositions [P]). Après une sauvegarde programmée **réussie et relue**, sont effacées seulement les plus
    anciennes **de la liste des fichiers écrits par la programmation pour cet espace et ce dossier**. Pour chaque fichier, la
    liste garde nom, taille, date, **sel et préfixe de nonce de l'en-tête POSENC** (tirés au sort par fichier,
    `crypto.ts` l. 105-113). Un fichier n'est effacé que si : dossier de destination inchangé et pas un lien ni une jonction
    (chemin réel égal au chemin enregistré), fichier ordinaire (pas un lien), même taille, en-tête `kind: 'posbackup'` avec le
-   même sel et le même préfixe. Sinon il est retiré de la liste **sans être effacé**. Liste bornée (N + 20 ; au-delà, les plus
-   anciennes sortent de la liste sans effacement). Jamais une sauvegarde manuelle, d'un autre espace, d'un autre PC, renommée ou
+   même sel et le même préfixe. Sinon il est retiré de la liste **sans être effacé**. Liste bornée à N + 20 (« tout garder » :
+   200) ; au-delà, les plus anciennes sortent de la liste sans effacement. Un effacement qui échoue (fichier retenu, `EBUSY`,
+   clé retirée) ne met pas la sauvegarde en échec : le fichier reste dans la liste et sera retenté après la réussite suivante. Jamais une sauvegarde manuelle, d'un autre espace, d'un autre PC, renommée ou
    étrangère. Chaque effacement au journal (`backup.pruned`, nom). Baisser N : l'écran demande confirmation (« 8 sauvegardes
    seront effacées après la prochaine réussite ») ; rien n'est effacé avant la sauvegarde suivante réussie.
 8. **Bandeau des 7 jours.** Dernière sauvegarde réussie = la plus récente de : journal de l'espace (`events`, action
    `backup.created` avec `data.encrypted = true`, `entity_id` = identifiant de l'espace courant ; lecture SQL simple, sans
    `audit.ts`) et `lastSuccessAt` du réglage. Ne comptent pas : instantané interne en clair, sauvegarde automatique avant
    mise à jour, sauvegardes de l'espace d'origine d'une copie (autre identifiant). Copie restaurée à l'identique : elle hérite
-   des lignes antérieures à la sauvegarde restaurée (le bandeau vient donc plus tôt, jamais plus tard). Bandeau si plus de
-   7 jours, ou jamais sauvegardé et espace créé il y a plus de 7 jours ; seuil fixe (décision). Texte : « Dernière sauvegarde
+   des lignes antérieures à la sauvegarde restaurée (le bandeau vient donc plus tôt, jamais plus tard). Copie restaurée
+   « comme copie » (nouvel identifiant, date de création conservée) : l'âge se compte depuis `backup.restored_as_copy`, texte
+   « Cette copie n'a pas encore été sauvegardée ». Bandeau si plus de 7 jours, ou jamais sauvegardé et espace créé (ou copie
+   restaurée) il y a plus de 7 jours ; seuil fixe (décision). Texte : « Dernière sauvegarde
    réussie il y a 12 jours » / « Cet espace n'a jamais été sauvegardé » + cause si la programmation échoue (« clé USB absente
    depuis mardi ») + « Sauvegarder maintenant » / « Programmer » ; « Plus tard » le masque jusqu'au prochain démarrage.
-   Affiché par `modulePanels` (placement `workspace`) : « Mon travail » et liste des projets ; un emplacement au-dessus de
-   tout écran (D-3) reste un confort. Méthode réservée (§ 4.D) : rien n'est lu par un compte sans le droit.
+   Affiché par `modulePanels` (placement `workspace`) : « Mon travail » et liste des projets, **sous la liste, en bas de
+   page** — ce n'est pas un vrai bandeau : REV-DE-1 ne sera déclaré « fait » qu'avec l'emplacement en tête d'écran (D-3) ;
+   d'ici là, limite écrite. Méthode réservée (§ 4.D) ; l'écran lit d'abord `access.myPermissions` (toujours permise) et
+   **n'appelle pas** `backup.freshness` ni `scheduleGet` sans le droit : aucun `access.denied` en parcourant les écrans.
 9. **Pas de clé de secours (REV-DE-3 c).** Aucun moyen de relire le mot de passe ; l'écran dit « Notez ce mot de passe
    ailleurs : sur un autre PC il sera demandé, aucune récupération n'est possible » et demande « J'ai noté le mot de passe ».
    Changer le mot de passe ne vaut que pour les sauvegardes suivantes.
@@ -160,6 +175,18 @@ Contrôle automatique `node scripts/controle/check-overlaps.mjs --chantier SAV` 
 12. **Échecs** (dossier absent, disque plein, droits du système, coffre) : cause en clair, nouvelle tentative toutes les
     30 minutes [P] application ouverte ; **une** ligne de journal par série (`backup.scheduled_failed`, première après une
     réussite). Rien de partiel à destination (temporaire supprimé ; essais d'interruption existants).
+13. **Contenu des lignes de journal** : le Journal est lisible par tout compte qui lit l'espace (`catalog.ts` l. 207) et rend
+    `data` en entier ; `backup.created` y porte déjà le chemin. Les actions nouvelles n'y mettent **ni dossier, ni chemin, ni
+    cause** : `backup.schedule_set` (`{ rhythm, keep }`), `backup.schedule_cleared` (`{}`), `backup.scheduled_failed`
+    (`{ kind: 'destination' | 'disk' | 'vault' | 'access' | 'other' }`), `backup.pruned` (`{ count }`) ; `backup.created`
+    programmé garde la forme actuelle (`fileName` seul ajouté par SAV, pas le chemin). La cause détaillée reste dans l'état
+    réservé (`scheduleGet`). Le chemin déjà inscrit par la sauvegarde manuelle relève de SEC (rangement des événements
+    `backup.*` sous la ligne « Sauvegardes et exports », REV-IA-3) : demande D-8.
+14. **Fichier de réglage** : une seule instance de l'application par session du système (`main.ts` l. 170) écrit
+    `programmation.json` ; protection sous Windows par l'héritage des droits NTFS du dossier des réglages (CH-102), pas par
+    le mode 0600. Fichier illisible : copie gardée à côté (`programmation.illisible-<date>.json`), état « réglage illisible »
+    affiché, rien n'est sauvegardé ni effacé jusqu'à un nouveau réglage. Profil du poste réinitialisé (nouvel identifiant) :
+    état « autre compte » expliqué (« le profil de ce PC a changé : confirmez la programmation »).
 
 ### 4.B Export au choix (REV-DE-2) [P sauf mention]
 
@@ -168,22 +195,36 @@ Contrôle automatique `node scripts/controle/check-overlaps.mjs --chantier SAV` 
   comptes (sauf noms anonymisés si vous cochez la case) et des données propres à ce PC. » ; « Exporter en clair » / « Annuler ».
 - Contrat : `backup.exportData` reçoit **soit** `password`, **soit** `plain: true` ; ni l'un ni l'autre, ou les deux :
   `VALIDATION`, rien écrit. Un oubli de mot de passe ne produit jamais un fichier en clair.
-- En clair : même document `project-os/export` v1, écrit en flux dans un temporaire **du module**, privé (0600), nommé
-  `.export-en-cours-<aléa>` dans le dossier de destination, puis publié (remplacement seulement si confirmé, R-41) ; un
-  temporaire de ce préfixe laissé par un arrêt brutal est supprimé au prochain export vers ce dossier. `ExportResult.encrypted:
-  false` ; journal `data.exported` avec `encrypted` dans les deux cas.
+- En clair : même document `project-os/export` v1, écrit en flux par l'**aide commune** `streamExportFile`
+  (`export-target.ts`, R-41 : « aucune seconde écriture atomique »), comme l'export chiffré. Demande D-9 au responsable de
+  l'aide (R, ligne `UC25.remplacer-export`) : option de temporaire privé avec marqueur (processus et nom du poste) et
+  nettoyage des temporaires orphelins sur le modèle de `cleanStaleTemps` (jamais celui d'un autre poste encore vivant).
+  Limite écrite d'ici là : après un arrêt brutal, un temporaire **en clair** peut rester dans le dossier de destination ;
+  l'avertissement le dit. `ExportResult.encrypted: false` ; journal `data.exported` avec `encrypted` dans les deux cas.
 - Noms proposés : chiffré `… export.posexport` (n'est pas du JSON lisible ; filtre « Export chiffré Project OS »), en clair
   `… export.json`. L'ouverture d'un `.posexport` par Project OS n'est pas prévue (inchangé).
-- Hors périmètre : export CSV du journal (SEC) [O-1] ; la sauvegarde `.posbackup` reste toujours chiffrée.
+- Hors périmètre : export CSV du journal (SEC) [O-1].
+- **Sauvegarde toujours chiffrée (REV-DE-2)** : aujourd'hui `backup.create` sans mot de passe sous un nom autre que
+  `.posbackup` écrit une archive complète en clair, et l'interface peut l'appeler directement (§ 2) — ce qui contourne
+  l'avertissement de l'export en clair. Correction proposée (tranche SAV-1b) : l'archive en clair n'est acceptée que pour un
+  **appel imbriqué** (`depth ≥ 1`, `workspace/call-context.ts` l. 89 : `hosting.createLocal`, `hosting.createPoint`) ou dans
+  le processus du point (`desktop: false`, `sync-server/authority.ts` l. 554-561) ; un appel direct de l'écran sans mot de
+  passe est refusé (`VALIDATION`). Effet : l'e2e `team-setup.spec.ts` l. 207-208 (chantier P) doit passer par
+  `hosting.createPoint` ou un mot de passe — demande D-7. [O-6] à confirmer par la coordination (comportement dont dépendent
+  d'autres chantiers).
 
 ### 4.C Dossier synchronisé (REV-DE-3 e) [P]
 
-- Fonction pure `detectSyncedFolder(path, { env, platform, home })` → `null` ou `{ service, root }` dans
-  `src/backend/modules/backup/synced-folder.ts` : chemin réel sous une racine OneDrive (`%OneDrive%`,
+- Fonction `detectSyncedFolder(path, { env, platform, home, realpath })` → `null` ou `{ service, root }` dans
+  `src/backend/modules/backup/synced-folder.ts`. Le dossier proposé pour un nouvel espace **n'existe pas encore** : la
+  fonction prend **le plus proche parent existant**, en calcule le chemin réel (seul accès au système de fichiers, injecté
+  pour les essais ; jamais de liste d'un dossier, jamais le chemin réel rendu à l'appelant), puis compare **le texte** de ce
+  chemin aux racines connues : chemin sous une racine OneDrive (`%OneDrive%`,
   `%OneDriveCommercial%`, `%OneDriveConsumer%`, dossiers `OneDrive`/`OneDrive - <organisation>` du profil, « Documents »
   redirigé compris) ; Dropbox, Google Drive (« Mon Drive », « My Drive »), iCloud Drive, Nextcloud, ownCloud, pCloud, Box
-  reconnus par leur dossier racine sous le profil ou leur variable. Jamais d'exception ni de réseau. Limite écrite : service
-  non reconnu non signalé.
+  reconnus par leur dossier racine sous le profil ou leur variable. Jamais d'exception ni de réseau. Limites écrites : service
+  non reconnu non signalé ; bibliothèques SharePoint synchronisées (dossier au nom de l'organisation sous le profil, hors
+  `%OneDriveCommercial%`) reconnues seulement si leur racine est sous un dossier « <organisation> » déclaré par OneDrive [H].
 - Dossier du PC proposé : `<profil>/Project OS/<nom>` s'il n'est pas lui-même synchronisé ; sinon avertissement seul.
 - Méthode `backup.checkDirectory({ path, name? })` → `{ synced, alternative }`, **toujours permise** (réglage du poste, sans
   donnée de l'espace, utilisable sans espace ouvert) : employée par la restauration (zone SAV, ouverte aussi depuis l'accueil)
@@ -196,6 +237,9 @@ Contrôle automatique `node scripts/controle/check-overlaps.mjs --chantier SAV` 
 - Méthodes nouvelles **toutes `admin`** du groupe « Sauvegardes et exports » (réglage, lecture du réglage, retrait, lancement,
   fraîcheur pour le bandeau), sauf `checkDirectory` (toujours permise). Lecture du réglage en `admin` : le dossier, le rythme
   et `lastError` ne sont pas montrés à un Observateur (tous les modèles lisent tout l'espace, § 2).
+- **Dès SAV-2 et SAV-4** (sans attendre la grille) : l'écran lit `access.myPermissions` et n'appelle une méthode réservée
+  que si le compte l'a ; essai : zéro `access.denied` pour un Observateur qui parcourt « Mon travail », la liste des projets et
+  l'écran des sauvegardes.
 - `BackupPage` : en équipe, cartes « Sauvegarder », « Restaurer », « Exporter », « Programmer » **absentes** pour un compte
   sans le droit (lu par `access.myPermissions`), phrase « réservé à l'administrateur de l'espace » ; « Vérifier » reste. Le
   serveur reste la seule barrière. Tranche SAV-8, **après le contrat de la grille** (ligne « Sauvegardes et exports »).
@@ -221,6 +265,8 @@ Ajouts seulement, dans des blocs séparés des méthodes `backup.audit*` (SEC) :
 'backup.freshness': noParams,                         // { lastSuccessAt, days, due } (admin)
 'backup.checkDirectory': z.strictObject({ path: filePath, name: z.string().trim().max(120).optional() }),
 // backup.exportData : password facultatif + plain: z.literal(true).optional(), exactement l'un des deux
+// BackupProgress : champ `scheduled: boolean` (message de refus et indicateur, § 4.A.6)
+// backup.create sans mot de passe : réservé aux appels imbriqués et au processus du point (SAV-1b, [O-6])
 ```
 
 `BackupSchedule` : `configured`, `directory`, `rhythm`, `keep`, `nextDueAt`, `lastSuccessAt`, `lastAttemptAt`, `lastError`,
@@ -237,6 +283,9 @@ Ajouts seulement, dans des blocs séparés des méthodes `backup.audit*` (SEC) :
 | DATA (actif au registre ; branche `codex/corrections-access` absente) | `backup/archive.ts`, `backup/index.ts` (`CORR-DATA.md` l. 20-22, ligne `UC03.sauvegarde`), `archive.ts` et `crypto.ts` (l. 832) | Retirer ces chemins de DATA et déplacer `UC03.sauvegarde` vers SAV (ligne déplacée, DATA prévenue). |
 | U (actif, CH-48) | `src/renderer/features/backup/**`, `BackupPage.tsx` (l. 832), essais `tests/unit-web/backup-autos-chargement.test.ts`, `backup-annulation-reste.test.ts` | Transfert de `features/backup/**` et de ces deux essais à SAV (moment B) ; `tests/e2e/resilience.spec.ts` reste à U, SAV écrit son propre e2e. |
 | Coordination (lignes `UC03.export-complet`, `UC03.restaurer-copie`, registre l. 237-238) | `backup/export.ts`, `contracts/api/backup.ts`, `features/backup/RestoreBackupDialog.tsx` | Lignes déplacées vers SAV (fonctions intégrées, SAV les reprend avec leurs essais). |
+| A (clos ; ligne `UC03.flux-zip64`, registre l. 115) | `backup/operation.ts`, `backup/stream-zip.ts`, `backup.progress`, `backup.cancel` | Ligne déplacée vers SAV (SAV modifie `operation.ts` : message de refus, marqueur `scheduled`, annulation réservée). |
+| R (ligne `UC25.remplacer-export`, registre l. 279) | `src/backend/util/export-target.ts` | Reste à R / coordination ; SAV l'emploie sans le modifier ; option de temporaire privé demandée (D-9). |
+| COORD (ligne TECH.ecriture-atomique) | `src/backend/util/files.ts` | Non modifié : la réservation de nom est écrite dans `archive.ts` (zone SAV). |
 | SEC (actif) | `backup/audit.ts` ; dans `index.ts` les gestionnaires `backup.audit*` ; dans `backup.ts` les schémas et types `backup.audit*` | `audit.ts` à SEC. `index.ts` et `backup.ts` : fichiers **partagés par passage**, ordre fixé par la coordination (proposé : passage de SEC pour la fuite du Journal d'abord s'il est prêt, sinon SAV-1 d'abord, chaque passage annoncé dans les deux fiches) ; SAV ne touche à aucune ligne `audit*`. Modifications du contrat au journal des contrats de la coordination. |
 
 ## Fichiers attribués
@@ -256,12 +305,21 @@ Proposés, **à inscrire par la coordination** (rien n'est modifié avant) :
 | Id | Fichier (responsable) | Demande | Bloque |
 |---|---|---|---|
 | D-0 | registre, `CORR-DATA.md`, CH-48 | Résoudre les trois chevauchements ci-dessus ; mettre l'en-tête « responsable » de `backup.ts`/`index.ts` à SAV. | inscription |
-| D-1 | `src/core/access/catalog.ts` (file UC08) et **contrat de la grille** (COORD) | Précisions (texte § 9) ; ranger les méthodes dans la ligne « Sauvegardes et exports ». Sans précision, la règle par défaut ferme déjà en équipe (sûr) mais `checkDirectory` serait refusée en équipe : nécessaire avant SAV-6 en équipe. | SAV-8 ; `checkDirectory` en équipe |
+| D-1 | `src/core/access/catalog.ts` (**file de la coordination** : `sd-T1c` → `uc08-RJ` → …, registre l. 574) et **contrat de la grille** (COORD) | Un rang dans la file ; précisions (texte § 9) ; ranger les méthodes dans la ligne « Sauvegardes et exports » ; garder `backup.inspect` (« Vérifier ») ouvert à tous sous la grille (REV-DE-3 a). Sans précision, la règle par défaut ferme déjà en équipe (sûr) mais `checkDirectory` serait refusée en équipe. | SAV-8 ; `checkDirectory` en équipe |
 | D-2 | `src/renderer/shell/Welcome.tsx` (COORD / U) | Appeler `backup.checkDirectory` sur le dossier proposé à la création et afficher l'avertissement + « Utiliser <dossier du PC> ». SAV fournit le composant d'affichage dans `features/backup/` (exporté, comme `RestoreBackupDialog`). | création d'espace (SAV-6) |
 | D-3 | `features/types.ts` (COORD) + `shell/WorkspaceLayout.tsx` (U) | Confort : emplacement de bandeau de module au-dessus de tout écran. | non |
 | D-4 | `src/main/main.ts`, `src/backend/modules/types.ts`, `backend-app.ts` (COORD) | Crochet de fermeture avec progression et « Fermer sans sauvegarder ». | SAV-7 seulement |
 | D-5 | `src/core/journal/action-labels.ts` (COORD) | Libellés : « Programmation de la sauvegarde », « Programmation retirée », « Échec de la sauvegarde programmée », « Ancienne sauvegarde effacée (garder les N dernières) ». | libellés du Journal |
 | D-6 | `docs/guide/02-espace-sauvegarde.md`, `docs/STATUS.md` (COORD / S) | Mise à jour après intégration ; texte fourni par SAV. | — |
+| D-7 | `tests/e2e/team-setup.spec.ts` (P) | Produire l'archive initiale par `hosting.createPoint` ou avec un mot de passe, si [O-6] est accepté. | SAV-1b |
+| D-8 | SEC (Journal, REV-IA-3) | Ranger les événements `backup.*` sous la ligne « Sauvegardes et exports » : le chemin de `backup.created` est aujourd'hui lisible par tout compte qui lit le Journal. | — (fuite existante, signalée) |
+| D-9 | `src/backend/util/export-target.ts` (R / COORD) | Option de temporaire privé avec marqueur et nettoyage des orphelins pour `streamExportFile`. | limite levée de SAV-1 |
+| D-10 | `docs/chantiers/README.md` (COORD) | Ligne SAV : UC-03, UC-02, UC-36. | — |
+
+**Lignes proposées au registre (moment A, étape 3), état `prévu`, responsable SAV** :
+`UC03.sauvegarde-programmee` (SAV-2 à SAV-5, SAV-7), `UC03.export-au-choix` (SAV-1), `UC03.sauvegarde-toujours-chiffree`
+(SAV-1b), `UC02.dossier-synchronise` (SAV-6), `UC03.boutons-absents` (SAV-8) ; lignes déplacées : `UC03.sauvegarde`,
+`UC03.flux-zip64`, `UC03.export-complet`, `UC03.restaurer-copie`.
 
 ## 7. Tranches (chiffrage demandé par REV-DE-1)
 
@@ -272,18 +330,20 @@ de relecture et de reprise par tranche.
 
 | Id | Contenu | Essais principaux (doivent pouvoir échouer) | Estim. |
 |---|---|---|---|
-| **SAV-1** | Export au choix : contrat (`password` XOR `plain`), écriture en clair, temporaire privé et nettoyé, journal `encrypted`, écran (choix + avertissement), extension `.posexport`. | ni l'un ni l'autre / les deux → `VALIDATION`, rien écrit ; en clair : JSON parsable dont les sections égalent celles d'un export chiffré **fait juste avant sur une copie figée** (journal comparé hors des lignes `data.exported`) ; anonymisé : noms et identifiants des autres comptes absents des sections structurées et des colonnes d'auteur (portée garantie par CH-67, pas le texte libre) ; remplacement non confirmé → `CONFLICT` ; annulation → ni fichier ni temporaire ; temporaire d'un arrêt simulé supprimé au suivant ; droits 0600 du temporaire (Linux) ; e2e : export en clair impossible sans l'avertissement. | 1 j |
+| **SAV-1** | Export au choix : contrat (`password` XOR `plain`), écriture en clair par `streamExportFile`, journal `encrypted`, écran (choix + avertissement), extension `.posexport`. | ni l'un ni l'autre / les deux → `VALIDATION`, rien écrit ; en clair : JSON parsable dont les sections égalent celles d'un export chiffré **fait juste avant sur une copie figée** (journal comparé hors des lignes `data.exported`) ; anonymisé : noms et identifiants des autres comptes absents des sections structurées et des colonnes d'auteur (portée garantie par CH-67, pas le texte libre) ; remplacement non confirmé → `CONFLICT` ; annulation → ni fichier ni temporaire ; e2e : export en clair impossible sans l'avertissement. | 1 j |
+| **SAV-1b** | Sauvegarde toujours chiffrée (si [O-6] accepté) : archive en clair seulement pour un appel imbriqué ou le processus du point. | appel direct sans mot de passe vers `x.zip` → `VALIDATION`, rien écrit ; `hosting.createLocal` et l'état initial du point fonctionnent toujours ; e2e `team-setup` adapté (D-7). | 0,5 j |
 | **SAV-2** | Réglage : contrat, `programmation.json`, mot de passe au coffre, refus sans coffre chiffré, dossier refusé dans l'espace, retrait, états `moved`, `password-missing`, `vault-locked`. | clair accepté → refus, rien gardé ; coffre applicatif verrouillé → `vault-locked`, réglage lisible ; bascule trousseau → coffre applicatif, puis `vault.forget` → `password-missing` ; mot de passe absent de la réponse, du journal et de `programmation.json` (recherche de la chaîne) ; dossier dans l'espace (lien compris) → refus ; deux espaces séparés ; copie à l'identique ailleurs → `moved` ; Observateur → `scheduleGet` refusé. | 1,5 j |
-| **SAV-3** | Exécution : minuteur (application de bureau seulement), premier passage différé, échéances et rattrapage, changement d'heure, compte qui a programmé, publication sans remplacement, état de l'espace sauvegardé. | horloge injectée : vendredi 11:59 rien, 12:00 une, 12:05 rien ; trois échéances manquées → une ; 2026-10-25 (heure d'hiver) et 2027-03-28 (heure d'été) ; **fichier créé au nom cible pendant l'écriture jamais remplacé** ; aucun écrit avec un autre compte actif et **zéro** `access.denied` ; droit retiré → une seule `access.denied` par ouverture ; fichier relu par `backup.inspect` ; minuteur absent avec `desktop: false`. | 1,5 j |
-| **SAV-4** | Échecs, priorité, bandeau : série d'échecs, nouvelle tentative, message de refus des autres opérations, annulation qui reporte, `backup.freshness`, panneau `modulePanels`. | dossier supprimé → `failing`, une ligne de journal pour deux échecs, réussite au retour ; `hosting.createLocal` pendant un passage → message qui nomme la sauvegarde programmée ; annulation → aucune tentative avant l'échéance suivante ; bandeau à 7 j + 1 min, pas à 6 j 23 h ; instantané en clair, sauvegarde automatique et sauvegarde de l'espace d'origine (copie) **ignorés** ; Observateur → `freshness` refusé. | 1,5 j |
+| **SAV-3** | Exécution : minuteur (application de bureau seulement), premier passage différé, échéances et rattrapage, changement d'heure, compte qui a programmé, publication sans remplacement, état de l'espace sauvegardé. | horloge injectée : vendredi 11:59 rien, 12:00 une, 12:05 rien ; trois échéances manquées → une ; 2026-10-25 (heure d'hiver) et 2027-03-28 (heure d'été) ; **fichier créé au nom cible pendant l'écriture jamais remplacé**, avec échec du lien physique injecté (`EPERM`, `EISDIR`) et sans ; réservation vide d'un arrêt simulé retirée, réservation non vide jamais touchée ; nom pris → ` (2)` sans refaire l'archive ; aucun écrit avec un autre compte actif et **zéro** `access.denied` ; droit retiré → une seule `access.denied` par ouverture ; fichier relu par `backup.inspect` ; minuteur absent avec `desktop: false`. | 1,5 j |
+| **SAV-4** | Échecs, priorité, bandeau : série d'échecs, nouvelle tentative, message de refus des autres opérations, annulation qui reporte, `backup.freshness`, panneau `modulePanels`. | dossier supprimé → `failing`, une ligne de journal pour deux échecs, réussite au retour ; `hosting.createLocal` pendant un passage → message qui nomme la sauvegarde programmée ; annulation → aucune tentative avant l'échéance suivante ; bandeau à 7 j + 1 min, pas à 6 j 23 h ; instantané en clair, sauvegarde automatique et sauvegarde de l'espace d'origine (copie) **ignorés** ; Observateur → `freshness` refusé côté serveur, et **zéro** `access.denied` en parcourant les écrans (l'écran n'appelle pas) ; annulation d'une programmée par un compte sans droit → refus ; copie restaurée : âge compté depuis la restauration ; lignes de journal sans chemin ni cause (recherche du dossier dans `events`) ; `programmation.json` corrompu → état « réglage illisible », copie gardée, rien effacé. | 2 j |
 | **SAV-5** | Rotation « garder les N dernières ». | N = 2, quatre passages → deux plus récents restent ; manuelle, étrangère, POSENC étrangère **de même taille**, autre espace dans le même dossier : jamais effacés ; dossier remplacé par un lien ou une jonction → rien effacé ; échec → rien effacé ; baisse de N → rien avant la réussite suivante ; `backup.pruned`. | 1 j |
-| **SAV-6** | Dossier synchronisé : `synced-folder.ts`, `backup.checkDirectory`, restauration, programmation, composant pour D-2. | table de chemins Windows et Linux (OneDrive personnel et professionnel, Documents redirigé, Dropbox, faux positif « OneDrive-notes » hors profil, casse, lien) ; proposition seulement si non synchronisée ; e2e restauration avec `OneDrive` simulé. | 1 j |
+| **SAV-6** | Dossier synchronisé : `synced-folder.ts`, `backup.checkDirectory`, restauration, programmation, composant pour D-2. | table de chemins Windows et Linux (OneDrive personnel et professionnel, Documents redirigé, Dropbox, faux positif « OneDrive-notes » hors profil, casse, lien, **dossier proposé inexistant sous une racine OneDrive**) ; proposition seulement si non synchronisée ; e2e restauration avec `OneDrive` simulé. | 1 j |
 | **SAV-7** | « À la fermeture » (après D-4). | fermeture → sauvegarde puis sortie ; « Fermer sans sauvegarder » → sortie, rien de partiel ; échec → fermeture jamais bloquée. | 1 j |
 | **SAV-8** | Boutons absents (après le contrat de la grille et D-1). | compte sans droit en équipe : cartes absentes, « Vérifier » présente ; usage seul : tout présent. | 0,5 j |
 | **SAV-9** | Intégration : texte du guide (D-6), `npm run verify` sur l'assemblage, fiche, registre. | suite complète verte. | 0,5 j |
 
-Ordre : SAV-1 → SAV-2 → SAV-3 → SAV-4 → SAV-5 → SAV-6 ; SAV-7 et SAV-8 dès leurs dépendances levées ; SAV-9.
-Total ≈ **9,5 jours** de session, hors attente des demandes.
+Ordre : SAV-1 (après le passage de SEC sur `backup.ts` et `index.ts`, ou avant lui selon [O-5]) → SAV-1b (si [O-6]) → SAV-2 →
+SAV-3 → SAV-4 → SAV-5 → SAV-6 ; SAV-7 et SAV-8 dès leurs dépendances levées ; SAV-9.
+Total ≈ **10,5 jours** de session, hors attente des demandes.
 
 ## 8. Limites, risques, hypothèses
 
@@ -314,6 +374,8 @@ Total ≈ **9,5 jours** de session, hors attente des demandes.
 - [O-3] « À la fermeture » dépend de D-4 ; refusé, il reste quotidien et hebdomadaire.
 - [O-4] REV-DE-3 d (homonyme à l'import) : cité dans le plan (b) 5, exclu par la consigne de lancement ; à confirmer pour SEC.
 - [O-5] Ordre de passage avec SEC sur `index.ts` et `backup.ts`.
+- [O-6] Sauvegarde complète en clair réservée aux appels internes (SAV-1b, REV-DE-2) : comportement dont dépendent P et O.
+- [O-7] REV-DE-1 n'est « fait » qu'avec le bandeau en tête d'écran (D-3) ; d'ici là le panneau en bas de page est une limite.
 
 ## 12. Relecture hostile
 
@@ -323,7 +385,7 @@ Total ≈ **9,5 jours** de session, hors attente des demandes.
   chevauchements DATA, U, SEC non déclarés ; mauvais compte et `access.denied` en série ; lecture du réglage ouverte à un
   Observateur ; priorité entre opérations ; bandeau comptant l'instantané en clair et les copies ; dépendance au contrat de
   la grille ; restauration sans méthode pour le dossier synchronisé. Mineurs 12 à 19 (§ 2, étiquettes [D]/[P], CH-87,
-  rotation, temporaire en clair, minuteur, essais, estimations). **Tous repris dans la v2** (§ 2, 4, 5, 6, 7, 9).
+  rotation, temporaire en clair, minuteur, essais, estimations). Repris dans la v2 ; le tour 2 a montré que six reprises étaient insuffisantes (ci-dessous).
 - **Contrôle automatique sur la v2** : `node scripts/controle/check-overlaps.mjs --chantier SAV --base origin/claude/cool-curie-c6snmd`
   (la base par défaut de l'outil, `devin/preparation-locale` `6d2fb07`, est périmée : elle imputait à SAV 442 commits déjà
   intégrés). Résultat : 2 bloquants (U `features/backup/**`, DATA `archive.ts`) et 7 à examiner (DATA `index.ts`,
@@ -332,9 +394,24 @@ Total ≈ **9,5 jours** de session, hors attente des demandes.
   attribués » (CF, SD, UC08, SEC, STU, PIL) : le chevauchement avec SEC n'est donc pas détectable par l'outil, il est déclaré
   à la main (§ 6). Le motif de K `tests/unit/sync*.test.ts` attrapait l'essai de la v2 : renommé
   `backup-dossier-synchronise.test.ts`.
-- **Tour 2 (v2)** : à faire.
+- **Tour 2 (v2, `2d16c922`)** : agent distinct, Opus 5.5 xhigh, lecture seule, avec une sonde sur `publishWithoutReplace`
+  (lien refusé : le repli remplace un fichier apparu entre-temps ; `EISDIR` sans repli). Verdict **« fiche approuvée sous
+  réserve des corrections listées »**, aucun bloquant. Majeurs : (1) publication dépendant des liens physiques → réservation
+  de nom par création exclusive (§ 4.A.5) ; (2) temporaire d'export propre au module, doublon de l'aide commune R-41 →
+  `streamExportFile` + D-9 (§ 4.B) ; (3) réserve du réglage à l'administrateur contournée par le Journal → lignes sans chemin
+  ni cause + D-8 (§ 4.A.13) ; (4) `access.denied` en série depuis l'écran → lecture de `access.myPermissions` avant l'appel dès
+  SAV-2 (§ 4.A.8, 4.D) ; (5) détection sur un dossier inexistant → plus proche parent existant (§ 4.C) ; (6) sauvegarde en
+  clair encore possible depuis l'écran → SAV-1b et [O-6] (§ 4.B). Mineurs 7 à 16 : chevauchements A, R et COORD, file de
+  `catalog.ts`, lignes « prévu » (§ 6) ; 8 derniers caractères de l'id ; noms ` (2)` à la publication ; copie restaurée ;
+  panneau en bas de page [O-7] ; fichier illisible, instance unique, NTFS (§ 4.A.14) ; annulation réservée, figement scrypt,
+  `BackupProgress.scheduled` (§ 4.A.6) ; bornes et échec d'effacement (§ 4.A.7) ; « Vérifier » ouvert sous la grille,
+  interprétation [H] de la dépendance, ordre avec SEC, UC du README (D-1, § 1, § 7, D-10). **Tous intégrés dans la v2.1.**
+- **v2.1** : corrections du tour 2 seulement ; le verdict « approuvée sous réserve » porte sur ces corrections. Les
+  tranches de code feront chacune l'objet de leur propre relecture.
 
 ## Journal
 
 - 2026-10-23 : lectures obligatoires et revue ; état réel relevé ; 295 essais rejoués, verts ; fiche v1 poussée (`ffbea6ed`).
 - 2026-10-23 : relecture hostile tour 1 : refusée ; contrôle automatique : vérification incomplète (format) ; fiche v2.
+- 2026-10-23 : fusion de l'assemblage `976bcdce` ; contrôle sur la bonne base ; relecture tour 2 : approuvée sous réserve ;
+  fiche v2.1 (corrections intégrées). Remise à la coordination pour l'inscription de la zone et les demandes D-0 à D-10.
