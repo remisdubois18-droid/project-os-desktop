@@ -691,3 +691,9 @@ Posées par la session STU (outil de question à choix), options recommandées e
   point réels) : approuvable après corrections ; suites au §10. Contenu des quatre méthodes corrigé avant le gel ; empreintes
   ré-épinglées. Essais : 6 nouveaux essais d'intégration, tous en échec sur le contenu précédent (vérifié en rétablissant les
   fichiers de `HEAD`) ; e2e `stu-bibliotheque` vert.
+- 2026-10-24 : **stu-T3a livrée sur la branche** (commits `f6b0e038`, `04207cc5`, `9651b371`, corrections de la relecture et ce
+  commit de livraison). UC-04 (méthodes prêtes à l'emploi, quatre sur huit ; stu-T3b pour les quatre autres). `npm run check` :
+  typage, frontières, chevauchements conformes ; 5 598 essais réussis ; **7 échecs, tous du lecteur ONE**, identiques à la base.
+  `npm run test:e2e` : 149 réussis, 5 ignorés, **1 échec : `documents-one`** (même cause, connu). Versions 1.0.0 figées
+  (empreintes épinglées dans `tests/unit/stu-bibliotheque.test.ts`). **Intégration seulement après celle de stu-C1** (contrat des
+  éléments de départ, partie bloquée du moment A). Jamais essayé par une personne ni sous Windows (O-STU-5).
