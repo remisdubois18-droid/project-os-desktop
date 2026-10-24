@@ -589,6 +589,23 @@ Construction `35f89436` ; relecture hostile (agent distinct, Opus 5.5 xhigh, lec
   (version future acceptée, schéma non strict, borne, droits du dossier, erreur de lecture, passage tardif, indication par
   espace, identifiants ; comparaison brute ou résolue de la variable, variable relative, « ..x », profil résolu, SharePoint,
   UNC).
+**Relecture ciblée des corrections (`dffaddf9`, 2026-10-24)** : « corrections approuvées sous réserve », aucun bloquant
+(42 mutations, 29 tuées). Repris dans le commit suivant :
+- indication « illisible » levée aussi par un retrait ou une prise d'acte (`acknowledge`), jamais montrée à un espace né après
+  l'incident (`get(id, since)`), retirée pour tous au-delà de 1000 prises d'acte (jamais un refus) ;
+- `suggestLocalAlternative` garde le nom entier (« Projets (2026) ») et refuse un nom qui n'est pas un seul nom de dossier ;
+- `update` ne change que l'état (dernière réussite, tentative, erreur, série, réservation, fichiers) ; le réglage est repris de
+  l'entrée courante ; `set` refuse un réglage d'un autre poste (`host`) ;
+- mise de côté : remise en place avec reprises, erreur `PosError` explicite, essai par échec injecté ; toute version numérique
+  supérieure à 1 en lecture seule ; chemins absolus de Windows exigés avec lecteur ou partage (`isPortableAbsolute`) ; dates par
+  `z.iso.datetime()` ;
+- SharePoint : ni « OneDrive - Personal », ni une organisation dont OneDrive est hors du profil ; code mort retiré ; Google
+  Drive seulement à la racine d'un lecteur (rétabli) ; « // » filtré sous Windows seulement ; limites écrites (lecteur réseau
+  attribué résolu, `\\?\`, dossier local au nom de l'organisation) ;
+- 13 mutations nouvelles, 13 tuées ; 56 essais.
+- **Point ouvert pour SAV-3** : comparer `host` sans tenir compte de la casse et demander confirmation à l'écran s'il diffère.
+- Couplage accepté : `schedule-store.ts` importe `renameWithRetrySync` d'`archive.ts` (même module, déjà chargé) plutôt
+  qu'une seconde copie ; déplacement vers `util/files.ts` à proposer à la coordination si un autre module en a besoin.
 - **D-24** (COORD, `util/files.ts`) : temporaires `<fichier>.tmp-<pid>` de `writePrivateFileDurable` laissés par un arrêt
   brutal jamais retirés (mineur 12).
 - Contrôle des chevauchements de cette construction : `--base 68f61cc46` (fusion de l'assemblage dans la branche) : 0 bloquant.
