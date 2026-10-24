@@ -75,13 +75,15 @@ export function ExportDialog({ method, onClose }: { method: MethodVersionSummary
       <form id="studio-export-form" onSubmit={submit}>
         <ErrorBanner error={error} />
         <p className="muted">
-          Le pack contient la définition complète de cette version, son auteur, sa date et son empreinte d’intégrité. Il peut être importé dans un autre espace
+          Le pack contient la définition complète de cette version, son auteur (sauf si vous cochez « Exporter sans mon nom »), sa date et son empreinte d’intégrité. Il peut être importé dans un autre espace
           sans remplacer aucune version existante.
         </p>
         <label className="studio-check">
-          <input type="checkbox" checked={anonymous} disabled={busy} onChange={(e) => setAnonymous(e.target.checked)} /> Exporter sans mon nom
+          <input type="checkbox" checked={anonymous} disabled={busy} aria-describedby="studio-export-anon-hint" onChange={(e) => setAnonymous(e.target.checked)} /> Exporter sans mon nom
         </label>
-        <p className="hint small">Coché, le pack n’indique pas d’auteur : votre nom n’y figure pas.</p>
+        <p className="hint small" id="studio-export-anon-hint">
+          Coché, le champ « auteur » du pack reste vide. Un nom écrit dans la méthode elle-même (description, textes) y reste.
+        </p>
         <FormField label="Fichier de destination" htmlFor="studio-export-path" hint={`Chemin complet, par exemple …/${fileName}`}>
           <div className="input-row">
             <input id="studio-export-path" value={path} onChange={(e) => { setPath(e.target.value); setExisting(false); }} />
