@@ -610,6 +610,26 @@ Construction `35f89436` ; relecture hostile (agent distinct, Opus 5.5 xhigh, lec
   brutal jamais retirés (mineur 12).
 - Contrôle des chevauchements de cette construction : `--base 68f61cc46` (fusion de l'assemblage dans la branche) : 0 bloquant.
 
+### SAV-3, parties libres (2026-10-24)
+
+Moment A (revue indépendante, Opus 5.5 xhigh, lecture seule) : **« chevauchement à résoudre »** limité à l'**intégration** de
+la publication par réservation dans `archive.ts` : fonction transversale de COORD (`TECH.ecriture-atomique`) réécrite sous
+une forme que `publishWithoutReplace` n'offre pas (aucune dépendance aux liens physiques, nom libre « (n) ») — **D-25** :
+la coordination inscrit le partage (entrée CH « accepté ») ou reprend la fonction dans `util/files.ts` ; et elle signale à SD
+(`sd-T3e`, fiche `sync-documents.md`) qu'`archive.ts` est à SAV (CH-110) — **D-26**. Réutilisations obligatoires appliquées :
+`portableFileName` et `isPortableSegment` (`core/domain/archive-paths.ts`), `ScheduleRhythm`/`HHMM` de `schedule-store.ts`.
+Aucun calcul d'échéance existant (extensions et point : intervalle fixe, sans heure locale ni rattrapage).
+
+Construit, sans toucher `index.ts` ni `backup.ts` (D-23) :
+- `schedule.ts` : `slotOn` (heure locale ; heure absente → première minute valide), `lastSlot`, `nextSlot`, `isDue` (rattrapage
+  unique, échéance antérieure au réglage ignorée, nouvelle tentative 30 min après un échec, annulation qui reporte),
+  `scheduledFileName` (nom portable, fin de l'identifiant) ; aucun champ nouveau dans le réglage ;
+- `archive.ts` : `publishOnReservedName` (réservation `wx`, « (n) » au moment de la publication, renommage sur la réservation
+  avec reprises, réservation vide retirée en cas d'échec, annonce de la réservation à l'appelant) et option `publish` de
+  `createArchive` (la sauvegarde manuelle garde le renommage qui remplace, confirmé par la fenêtre d'enregistrement) ;
+- essais `tests/integration/backup-schedule-echeances.test.ts` (14, fuseau Europe/Paris, changements d'heure du 2026-10-25 et
+  du 2027-03-28, publication réelle par `createArchive` puis `backup.inspect`) ; mutations : 11 sur 11 détectées.
+
 ## Journal
 
 - 2026-10-23 : lectures obligatoires et revue ; état réel relevé ; 295 essais rejoués, verts ; fiche v1 poussée (`ffbea6ed`).
@@ -624,3 +644,4 @@ Construction `35f89436` ; relecture hostile (agent distinct, Opus 5.5 xhigh, lec
 - 2026-10-24 : SAV-1 intégrée par la coordination ; accord du propriétaire pour construire SAV-2 à SAV-5 ; moment A de SAV-2.
 - 2026-10-24 : moment A de SAV-2 : chevauchement à résoudre (ordre de passage, D-23) ; parties libres construites.
 - 2026-10-24 : parties libres de SAV-2 et SAV-6 construites (`35f89436`), relues (approuvées sous réserve), corrigées.
+- 2026-10-24 : moment A de SAV-3 (partie libre) ; `schedule.ts` et la publication par réservation construits.
