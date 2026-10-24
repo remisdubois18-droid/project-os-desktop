@@ -8,7 +8,7 @@
  * retiré » et « objet de ce projet ». Libellé de l'écran à fixer par U (fiche §2.8).
  */
 import { useState } from 'react';
-import type { SyncRecoveryItem, SyncRecoveryOpened } from '../../../core/contracts/api/sync';
+import type { SyncConflict, SyncRecoveryItem, SyncRecoveryOpened } from '../../../core/contracts/api/sync';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, formatDateTime } from '../../components/ui';
@@ -140,9 +140,40 @@ export function RecoveryGroups({
   );
 }
 
-export function RecoveryFolder({ version }: { version: number }) {
+/** Texte d'un conflit fermé par le réalignement (fiche §2.8 ; libellé [P], à fixer par U). */
+export const REALIGNED_CONFLICT_TEXT = 'valeur du point rétablie ; votre valeur est dans le dossier de récupération';
+
+/**
+ * Conflits fermés par le réalignement (`resolution = 'realigned'`) dont la valeur de ce poste est gardée dans une entrée du
+ * compte choisi (mineur 6 de la relecture de T1c) : le conflit disparaît des conflits ouverts, l'écran dit pourquoi et
+ * mène à l'entrée (« Consulter la valeur gardée »). Rendu sans appel (essai d'écran).
+ */
+export function RealignedConflicts({ conflicts, items, busy, onOpen }: { conflicts: readonly SyncConflict[]; items: readonly SyncRecoveryItem[]; busy: boolean; onOpen: (id: string) => void }) {
+  const kept = new Set(items.map((i) => i.id));
+  const shown = conflicts.filter((c) => c.resolution === 'realigned' && !!c.recoveryItemId && kept.has(c.recoveryItemId));
+  if (!shown.length) return null;
+  return (
+    <ul className="small" aria-label="Conflits fermés par le réalignement">
+      {shown.map((c) => (
+        <li key={c.id} data-testid="recovery-realigned-conflict">
+          Conflit « {c.kindLabel} »{c.resolvedAt ? ` (${formatDateTime(c.resolvedAt)})` : ''} : {REALIGNED_CONFLICT_TEXT}.{' '}
+          <Button disabled={busy} onClick={() => onOpen(c.recoveryItemId!)}>
+            Consulter la valeur gardée
+          </Button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * `onlyIfNotEmpty` : rien n'est rendu tant que le dossier du compte choisi est vide (espace individuel, ou sorti de
+ * l'équipe : les entrées gardées restent présentées, D-SD-9 A).
+ */
+export function RecoveryFolder({ version, onlyIfNotEmpty = false }: { version: number; onlyIfNotEmpty?: boolean }) {
   const [reload, setReload] = useState(0);
   const list = useQuery(() => call('sync.recoveryList'), [version, reload]);
+  const resolved = useQuery(() => call('sync.conflicts', { state: 'resolved' }), [version, reload]);
   const [busy, setBusy] = useState(false);
   const [opened, setOpened] = useState<SyncRecoveryOpened | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -183,6 +214,7 @@ export function RecoveryFolder({ version }: { version: number }) {
       setReload((n) => n + 1);
     });
   const items = list.data?.items ?? [];
+  if (onlyIfNotEmpty && items.length === 0 && !opened && !notice) return null;
   return (
     <section className="card" aria-label="Travail non retenu par l’équipe">
       <h2>Travail non retenu par l’équipe</h2>
@@ -209,6 +241,7 @@ export function RecoveryFolder({ version }: { version: number }) {
               Tout effacer…
             </Button>
           </p>
+          <RealignedConflicts conflicts={resolved.data ?? []} items={items} busy={busy} onOpen={(id) => void open(id)} />
           <RecoveryGroups items={items} busy={busy} onOpen={(id) => void open(id)} onExport={(ids) => void exportIds(ids)} onErase={(ids, what) => void erase(ids, what)} />
         </>
       )}
