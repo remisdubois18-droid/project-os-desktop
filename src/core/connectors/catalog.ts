@@ -97,7 +97,7 @@ function calendarDate(s: unknown): boolean {
 export function verificationComplete(d: ConnectorLabelInput): boolean {
   const v = d.verification;
   if (d.status !== 'simulated') return false;
-  if (v === undefined) return false;
+  if (v == null) return false; // `null` (hors du type, fichier écrit à la main) refusé comme l'absence, sans exception
   if (typeof d.id !== 'string' || d.id === '') return false;
   if (!calendarDate(v.date)) return false;
   if (typeof v.run !== 'string' || !/^\d+$/.test(v.run)) return false;
@@ -106,7 +106,7 @@ export function verificationComplete(d: ConnectorLabelInput): boolean {
   if (v.platform !== 'windows') return false;
   if (v.basis !== (d.transport === 'file' ? 'tests du dépôt' : 'serveur simulé')) return false;
   const h = v.humanRecipe;
-  if (h !== undefined && !(calendarDate(h.date) && typeof h.by === 'string' && h.by.trim() !== '')) return false;
+  if (h !== undefined && !(h !== null && calendarDate(h.date) && typeof h.by === 'string' && h.by.trim() !== '')) return false;
   if (OFFICE_FILE_ENTRIES.includes(d.id) && h === undefined) return false;
   return true;
 }
