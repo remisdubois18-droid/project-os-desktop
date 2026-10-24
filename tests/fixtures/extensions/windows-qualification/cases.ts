@@ -152,13 +152,18 @@ export async function runCases(root: string, input: string, record: (r: CaseResu
     try {
       registerExtensionHost(backend, ordinary);
       const before = BrowserWindow.getAllWindows().length;
-      step = 'INSTALL_ON_ORDINARY_HOST';
-      const p = await install('throw new Error("CODE_MUST_NOT_EXECUTE");');
-      step = 'RUN_ON_ORDINARY_HOST';
+      // Reprise SEC-2d (C-2) : sur l'hôte ORDINAIRE du produit sous Windows, la règle « code refusé sous Windows » ferme
+      // déjà l'installation (constat bloquant, refus) : aucune extension à code n'entre, rien n'est exécuté.
+      step = 'INSPECT_ON_ORDINARY_HOST';
       assert.equal(ordinary.status().available, false);
-      await assert.rejects(backend.call('extensions.run', { id: p.id }), { code: 'UNSUPPORTED' });
-      const a = await backend.call('extensions.activity', { id: p.id });
-      assert.equal(a.runs[0]?.outcome, 'isolation_unavailable'); assert.equal(a.calls.length, 0);
+      const closedId = 'qualification.product_closed';
+      const closedPath = buildCodeExtension(join(work, `${closedId}-${++serial}.posext`), 'throw new Error("CODE_MUST_NOT_EXECUTE");', { id: closedId, name: 'Synthetic X4 extension', sign: { key } });
+      const closed = await backend.call('extensions.inspect', { path: closedPath });
+      assert.equal(closed.installable, false); assert(closed.findings.some((f) => f.code === 'code_platform_disabled'));
+      step = 'INSTALL_ON_ORDINARY_HOST';
+      await assert.rejects(backend.call('extensions.install', { path: closedPath, checksum: closed.checksum, grants: readGrants() }), { code: 'UNSUPPORTED' });
+      assert.equal((await backend.call('extensions.isolation')).available, false);
+      assert.equal((await backend.call('extensions.list')).some((e) => e.id === closedId), false);
       assert.equal(BrowserWindow.getAllWindows().length, before);
       record({ id: 'product_closed', outcome: 'PASS', attempted: true, positiveControl: true, code: 'PRODUCT_WIN32_INACTIVE', durationMs: 0, evidence: { calls: 0, newWindows: 0 } });
     } finally { ordinary.dispose(); }

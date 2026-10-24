@@ -5,6 +5,9 @@
  * WebDAV (l'analyse envoie un `GET`, le test un `PROPFIND`) et un tableur « entrant » s'applique comme un tableur ordinaire.
  * Genres `rest` et tableur entrant seulement : les cas CardDAV, LDAP, flux et Git sont chacun dans leur fichier
  * (`connectors-usage-guard-<genre>.test.ts`), que leur tranche inverse. Ce fichier est repris par CF1a puis CF-W.
+ * CF1a (essai R-9 a) : le genre `rest` est traité par la version (module `sources/rest.ts`) et le sens `incoming` aussi ;
+ * aucune entrée du catalogue de la version ne porte de descripteur : une source `gitlab-issues` est refusée par la règle 5,
+ * et une source rangée sans sens par la règle 2 (motifs exacts du §2.18).
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -29,7 +32,7 @@ describe('règle d’usage : création', () => {
         remote: { kind: 'rest', url: `${g.dav.url}/api/v4/`, auth: 'bearer', source: { descriptor: 'gitlab-issues', version: 1, params: { project: 'groupe/projet' } } },
         spreadsheet: { ...SOURCE_CONFIG, direction: 'incoming' },
       }),
-    ).rejects.toMatchObject({ code: 'VALIDATION', message: 'Le connecteur « rest » n’est pas encore testé : il ne peut pas être utilisé. Rien n’est lu ni écrit.' });
+    ).rejects.toMatchObject({ code: 'VALIDATION', message: 'Ce connecteur n’est pas encore testé : il ne peut pas être utilisé. Rien n’est lu ni écrit.' });
     expect(await g.app.call('connectors.list', { projectId: g.projectId })).toEqual([]);
     expect(g.dav.log).toEqual([]);
   });
@@ -70,7 +73,7 @@ describe('règle d’usage : connexion rangée sous une forme non traitée (vers
   it('connexion `rest` rangée : refusée partout, 0 requête (à la tête : un seul `GET` à l’analyse), fichier intact ; retrait permis', async () => {
     const id = await webdavConnection(g);
     storeSource(g, id, 'rest', { source: { descriptor: 'gitlab-issues', version: 1, params: { project: 'groupe/projet' } } });
-    await expectRefusedEverywhere(g, id, /^Le connecteur « rest » n’est pas encore testé/);
+    await expectRefusedEverywhere(g, id, /^Ce connecteur n’est pas encore testé : il ne peut pas être utilisé\. Rien n’est lu ni écrit\.$/);
   });
 
   it('connexion `rest` rangée après une synchronisation : historique, détail de la synchronisation et secret restent permis, sans requête', async () => {
@@ -78,13 +81,13 @@ describe('règle d’usage : connexion rangée sous une forme non traitée (vers
     const a = await g.app.call('connectors.analyse', { id });
     const sync = await g.app.call('connectors.apply', { id, fingerprint: a.fingerprint });
     storeSource(g, id, 'rest', { source: { descriptor: 'gitlab-issues', version: 1, params: { project: 'groupe/projet' } } });
-    await expectRefusedEverywhere(g, id, /^Le connecteur « rest » n’est pas encore testé/, { syncId: sync.id });
+    await expectRefusedEverywhere(g, id, /^Ce connecteur n’est pas encore testé : il ne peut pas être utilisé\. Rien n’est lu ni écrit\.$/, { syncId: sync.id });
   });
 
   it('connexion `rest` rangée sans sens ni descripteur : refusée partout, 0 requête', async () => {
     const id = await webdavConnection(g);
     storeForm(g, id, { remote: (r) => ({ ...r, kind: 'rest' }) });
-    await expectRefusedEverywhere(g, id, /^Le connecteur « rest » n’est pas encore testé/);
+    await expectRefusedEverywhere(g, id, /^Une source « rest » est toujours entrante : connexion inutilisable\. Rien n’est lu ni écrit\.$/);
   });
 
   it('genre inconnu de cette version : refusé partout, 0 requête', async () => {
@@ -152,7 +155,7 @@ describe('règle d’usage : connexion rangée sous une forme non traitée (vers
     const c = await g.app.call('connectors.get', { id });
     await expect(g.app.call('connectors.update', { id, rev: c.rev, spreadsheet: PROJECT_MASTERED })).rejects.toMatchObject({
       code: 'VALIDATION',
-      message: expect.stringMatching(/^Le connecteur « rest » n’est pas encore testé/),
+      message: expect.stringMatching(/^Une source « rest » est toujours entrante : connexion inutilisable\. Rien n’est lu ni écrit\.$/),
     });
     expect((await g.app.call('connectors.get', { id })).rev).toBe(c.rev);
   });
