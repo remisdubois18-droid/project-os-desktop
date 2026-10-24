@@ -7,10 +7,16 @@
  *
  * Cet essai relit la source des deux écrans : rouge si un écran passe à `items.update` ou à `projects.update` une clé que
  * (16b) ne rejoue pas — tant que (16b) ne la couvre pas (clé ajoutée à `REPLAYED` et à l'appel rejoué).
+ *
+ * Forme `whole` (« valeur entière », minor 4 de la seconde relecture de T1c) : la règle ne verse rien quand un appel porte
+ * plusieurs paramètres écrits (`writes`). Chaque appel des écrans (`src/renderer/**`) à une méthode `whole` doit donc
+ * porter **exactement un** paramètre de `writes` : rouge si un écran en envoie plusieurs ensemble (la saisie serait
+ * perdue sans bruit) ou aucun.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { RECOVERY_FIELDS } from '../../src/backend/modules/sync/recovery-fields';
 
 const ROOT = join(__dirname, '..', '..');
 const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8');
@@ -99,5 +105,45 @@ describe('T1c (16b-src) — paramètres des écrans rejoués par (16b)', () => {
     expect(literalKeys(' id, code: code.trim() || null, description ')).toEqual(['id', 'code', 'description']);
     // Rouge si un écran ajoute une clé : la comparaison stricte la voit.
     expect(literalKeys(' id: 1, rev: 2, title: t, fields: f, priority: p ')).toContain('priority');
+  });
+});
+
+/** Fichiers `.tsx`/`.ts` des écrans. */
+function rendererFiles(dir = join(ROOT, 'src', 'renderer')): string[] {
+  const out: string[] = [];
+  for (const n of readdirSync(dir, { withFileTypes: true })) {
+    const p = join(dir, n.name);
+    if (n.isDirectory()) out.push(...rendererFiles(p));
+    else if (/\.tsx?$/.test(n.name)) out.push(p);
+  }
+  return out;
+}
+
+/** Appels d'écran d'une méthode `whole` qui ne portent pas exactement un paramètre écrit. */
+export function wholeDefects(method: string, writes: readonly string[], calls: { file: string; keys: string[] }[]): string[] {
+  return calls.filter((c) => c.keys.filter((k) => writes.includes(k)).length !== 1).map((c) => `${c.file} : ${method} {${c.keys.join(', ')}}`);
+}
+
+describe('T1c (16b-src, forme `whole`) — appels des écrans des réunions : un seul paramètre écrit par appel', () => {
+  const whole = Object.entries(RECOVERY_FIELDS).filter(([, e]) => e.kind === 'whole') as [string, { kind: 'whole'; writes: readonly string[] }][];
+  const files = rendererFiles().map((f) => ({ file: relative(ROOT, f), src: readFileSync(f, 'utf8') }));
+
+  it('méthodes `whole` connues : notes générales et points de l’ordre du jour', () => {
+    expect(whole.map(([m]) => m).sort()).toEqual(['meetings.updateAgendaPoint', 'meetings.updateNotes']);
+  });
+
+  for (const [method, entry] of whole) {
+    it(`${method} : chaque appel des écrans porte exactement un paramètre de « ${entry.writes.join(', ')} »`, () => {
+      const calls = files.flatMap(({ file, src }) => screenCalls(src, method).map((keys) => ({ file, keys })));
+      expect(calls.length, `aucun appel ${method} dans les écrans`).toBeGreaterThan(0);
+      expect(wholeDefects(method, entry.writes, calls)).toEqual([]);
+    });
+  }
+
+  it('rouge si un écran envoie deux paramètres écrits ensemble (ou aucun)', () => {
+    const writes = ['title', 'notes', 'uncertain'];
+    expect(wholeDefects('meetings.updateAgendaPoint', writes, [{ file: 'X.tsx', keys: literalKeys(' id: point.id, title: value, notes ') }])).toEqual(['X.tsx : meetings.updateAgendaPoint {id, title, notes}']);
+    expect(wholeDefects('meetings.updateAgendaPoint', writes, [{ file: 'X.tsx', keys: ['id'] }])).toHaveLength(1);
+    expect(wholeDefects('meetings.updateAgendaPoint', writes, [{ file: 'X.tsx', keys: ['id', 'notes'] }])).toEqual([]);
   });
 });

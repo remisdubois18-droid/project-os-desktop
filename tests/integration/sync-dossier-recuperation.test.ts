@@ -351,6 +351,25 @@ describe('T1c — dossier de récupération : contenus, écritures sans fichier,
     expect(opened.text).toContain('projet dont l’accès a été retiré');
   });
 
+  it('(3 ter) export d’une écriture dont le dossier gardé contient un lien (minor 2 de la seconde relecture) : refus avant toute écriture, destination vide', async () => {
+    const s = await chain();
+    const src = join(s.root, 'doc-b.txt');
+    writeFileSync(src, 'DOCUMENT FAIT SUR B');
+    await s.b.call('documents.importFile', { projectId: s.beta, typeKey: 'document', sourcePath: src, title: 'Document de B' });
+    await loseBeta(s);
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, realigned: true });
+    const entry = rowsOf(s.b).find((r) => r.kind === 'operation' && r.file_path)!;
+    expect(entry).toBeTruthy();
+    const kept = join(s.wsB, ...entry.file_path!.split('/'));
+    writeFileSync(join(s.root, 'secret.txt'), 'SECRET HORS DOSSIER');
+    symlinkSync(join(s.root, 'secret.txt'), join(kept, 'lien'));
+    const out = join(s.root, 'export-3ter');
+    mkdirSync(out);
+    // Le JSON de l'entrée passerait en premier : rouge si le lien n'est vu qu'à la copie du dossier (écriture partielle).
+    await expect(s.b.call('sync.recoveryExport', { ids: [entry.id], destination: out })).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect(readdirSync(out)).toEqual([]);
+  });
+
   it('(13 bis) textes saisis des réunions d’un projet perdu (majeur 2 de la relecture) : notes générales et notes d’un point gardées, jamais une valeur en place renvoyée telle quelle', async () => {
     const s = await chain();
     const point = await s.a.call('meetings.addAgendaPoint', { meetingId: s.meetingBeta, title: 'Point de Beta' });
@@ -537,6 +556,38 @@ describe('T1c — valeurs gardées et champs réellement saisis', () => {
     expect(after.map((r) => [r.id, r.kind])).toEqual([[first[0]!.id, 'refused-value']]);
     expect(after[0]!.erased_at).not.toBeNull();
     expect((await s.b.call('sync.recoveryList')).items).toEqual([]);
+  });
+
+  it('(17 ter) écriture gardée d’abord par une entrée `operation` (valeur servie égale à la sienne), puis valeur du point changée et second réalignement (minor 1 de la seconde relecture) : une seule entrée ; après effacement, rien n’est versé de nouveau', async () => {
+    for (const erase of [false, true]) {
+      const s = await chain();
+      const opId = await conflictOnAlpha(s);
+      await s.b.call('sync.syncNow');
+      // L'équipe adopte la valeur refusée de B : au premier réalignement, la valeur servie égale `mine` (aucune valeur
+      // gardée), l'écriture `refused` reçoit son entrée `operation`.
+      await s.a.call('items.update', { id: s.itemA, rev: (await s.a.call('items.get', { id: s.itemA })).rev, title: 'Valeur de B' });
+      expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true });
+      await loseBeta(s);
+      expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, realigned: true });
+      const first = rowsOf(s.b).filter((r) => r.origin_operation_id === opId);
+      expect(first.map((r) => r.kind)).toEqual(['operation']);
+      if (erase) await s.b.call('sync.recoveryErase', { ids: [first[0]!.id], confirm: true });
+      // L'équipe change la valeur, puis second réalignement : la valeur du poste diffère de nouveau de l'état servi.
+      await s.a.call('items.update', { id: s.itemA, rev: (await s.a.call('items.get', { id: s.itemA })).rev, title: 'Troisième valeur' });
+      expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true });
+      const gamma = await gainGamma(s);
+      expect(gamma.result).toMatchObject({ ok: true, realigned: true, recovered: 0 });
+      const after = rowsOf(s.b).filter((r) => r.origin_operation_id === opId);
+      expect(after.map((r) => [r.id, r.kind]), erase ? 'entrée effacée' : 'entrée présente').toEqual([[first[0]!.id, 'operation']]);
+      expect(after[0]!.erased_at !== null).toBe(erase);
+      expect((await s.b.call('sync.recoveryList')).items.filter((i) => i.id !== first[0]!.id && i.label === first[0]!.label)).toEqual([]);
+      server?.closeAllConnections?.();
+      await new Promise<void>((r) => server!.close(() => r()));
+      server = null;
+      authority?.close();
+      authority = null;
+      env.cleanup();
+    }
   });
 
   it('(14 ter) conflit d’une opération reçue (proposition acceptée au point, non appliquée ici : sans compte) puis réalignement (majeur 3 de la relecture) : aucune entrée que personne ne verrait ; conflit gardé ouvert et présenté', async () => {
