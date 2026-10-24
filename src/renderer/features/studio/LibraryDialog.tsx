@@ -60,7 +60,7 @@ function EntryCard({ entry, state, failed, canAdd, canReinstate, busy, onAdd, on
         <li>Éléments : {summary.types.join(', ')}</li>
         <li>Phases : {summary.phases.join(' → ') || 'aucune'}</li>
         <li>Réunions : {summary.meetings.join(', ') || 'type générique'}</li>
-        <li>{summary.starters} élément(s) de départ prévus ; leur proposition à la création d’un projet arrive dans une prochaine version</li>
+        <li>{summary.starters} élément(s) de départ proposés, décochables, à la création d’un projet</li>
       </ul>
       <details className="studio-details">
         <summary>Description complète</summary>

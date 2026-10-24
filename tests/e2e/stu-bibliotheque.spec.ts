@@ -62,6 +62,7 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Portail habitants');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Passer cette étape' }).click();
   await expect(page.getByRole('list', { name: 'Phases du projet' }).locator('[aria-current="step"]')).toContainText('Lancement');
   await page.getByRole('tab', { name: 'Risques', exact: true }).click();
   await expect(page.locator('[data-risks="registre"]')).toContainText('Aucun risque');
@@ -93,6 +94,7 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Refonte de la billetterie');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Passer cette étape' }).click();
   await expect(page.getByRole('list', { name: 'Phases du projet' }).locator('[aria-current="step"]')).toContainText('Exigences');
   await page.getByRole('tab', { name: 'Phases et jalons' }).click();
   await expect(page.locator('.check-ko').first()).toContainText('Au moins une exigence est validée.');
@@ -104,6 +106,7 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Portail des associations');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Passer cette étape' }).click();
   await expect(page.getByRole('list', { name: 'Phases du projet' }).locator('[aria-current="step"]')).toContainText('Cadrage');
   await page.getByRole('tab', { name: 'Phases et jalons' }).click();
   await expect(page.locator('.check-ko').first()).toContainText('Objectifs et périmètre sont écrits.');
