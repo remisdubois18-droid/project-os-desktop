@@ -15,6 +15,7 @@
  */
 import type { MeetingSummary } from '../../../core/contracts/api/meetings';
 import { designatedOn } from '../../../core/access/designation';
+import { MY_WORK_ENCARTS } from '../../../core/ui/templates';
 import type { ProjectSummary, Proposal } from '../../../core/contracts/entities';
 import { computeCockpit, type CockpitEntry } from '../../../core/domain/cockpit';
 import { addDays, formatDateFr, toIsoDate } from '../../../core/domain/dates';
@@ -89,7 +90,7 @@ export function scopeWork(w: MyWork, scope: MyWorkScope): MyWork {
  * Vrai si au moins une ligne d'un encart **affiché** me concerne (sinon l'écran montre « Tous mes projets » au premier affichage) ;
  * `encarts` : clés des encarts visibles (disposition R-51), tous par défaut.
  */
-export function hasMine(w: MyWork, encarts: readonly string[] = ['overdue', 'meetings-week', 'decisions', 'proposals']): boolean {
+export function hasMine(w: MyWork, encarts: readonly string[] = MY_WORK_ENCARTS): boolean {
   const shown = new Set(encarts);
   return scopeWork(w, 'mine').projects.some(
     (p) =>
@@ -101,11 +102,55 @@ export function hasMine(w: MyWork, encarts: readonly string[] = ['overdue', 'mee
 }
 
 /**
- * « Ce qui me concerne » peut être incomplet : un projet lu en partie (lecture sautée ou en échec) ou dont les participants des
- * réunions ne sont pas lisibles (`meetings.get` refusé). L'écran le dit au lieu d'affirmer que rien ne concerne la personne.
+ * Pourquoi « Ce qui me concerne » peut être incomplet (G6) : `rights` — lecture sautée faute de droit, ou participants des réunions
+ * illisibles (`meetings.get` refusé) ; `errors` — lecture en échec (erreur, pas un droit). L'écran le dit au lieu d'affirmer que rien
+ * ne concerne la personne.
  */
-export function mineMayBeIncomplete(w: MyWork): boolean {
-  return w.projects.some((p) => p.skipped.length > 0 || p.failed.length > 0 || p.mine?.meetingsUnread === true);
+export function mineCoverage(w: MyWork): { rights: boolean; errors: boolean } {
+  return {
+    rights: w.projects.some((p) => p.skipped.length > 0 || p.mine?.meetingsUnread === true),
+    errors: w.projects.some((p) => p.failed.length > 0),
+  };
+}
+
+/**
+ * Mémoire du mode de « Mon travail » pour la personne de l'écran (PIL-M) : mode par défaut figé au premier chargement qui a des
+ * projets, choix fait pendant la visite. `person` : clé de la personne (`''` sans identité connue : rien n'est figé, seul un choix
+ * explicite est gardé).
+ */
+export interface ScopeMemory {
+  person: string;
+  initial: MyWorkScope | null;
+  chosen: MyWorkScope | null;
+}
+
+/** Clé de la personne d'un chargement ; `null` sans identité (aucun compte choisi, aucun nom, lecture en échec). */
+export function personKeyOf(w: MyWork): string | null {
+  return w.me ? `${w.me.accountId ?? ''}|${w.me.name}` : null;
+}
+
+/** Mode par défaut selon les données : tout si rien de ce qui est affiché ne concerne la personne, sinon ce qui la concerne. */
+export function defaultScope(w: MyWork, encarts: readonly string[]): MyWorkScope {
+  return w.activeCount > 0 && !hasMine(w, encarts) ? 'all' : 'mine';
+}
+
+/**
+ * Mémoire après un chargement : inchangée pour la même personne (le mode ne bouge jamais seul à une relecture) ; remise à zéro
+ * quand la personne change ; mode par défaut figé seulement avec une identité et au moins un projet (G1, G3).
+ */
+export function nextScopeMemory(mem: ScopeMemory | null, w: MyWork | undefined, encarts: readonly string[]): ScopeMemory | null {
+  if (!w) return mem;
+  const key = personKeyOf(w);
+  if (key === null) return mem?.person === '' ? mem : null;
+  if (mem?.person === key && mem.initial !== null) return mem;
+  const chosen = mem?.person === key ? mem.chosen : null;
+  if (w.activeCount === 0) return chosen === null ? null : { person: key, initial: null, chosen };
+  return { person: key, initial: defaultScope(w, encarts), chosen };
+}
+
+/** Mode affiché : choix de la visite, sinon mode figé, sinon calculé sur les données (aucun affichage intermédiaire). */
+export function scopeOf(mem: ScopeMemory | null, w: MyWork | undefined, encarts: readonly string[]): MyWorkScope {
+  return mem?.chosen ?? mem?.initial ?? (w ? defaultScope(w, encarts) : 'mine');
 }
 
 /**
@@ -177,7 +222,9 @@ export async function loadMyWork(resolveMe?: () => Promise<Me | null>): Promise<
   const isLatest = generations.start();
   const today = toIsoDate(new Date());
   const weekEnd = addDays(today, 6);
-  const rights = await readProjectRights(RIGHTS, isLatest);
+  const rights = await readProjectRights(resolveMe ? RIGHTS : READS, isLatest);
+  // Écran quitté ou chargement dépassé : pas de lecture d'identité (G4).
+  rights.ensureCurrent();
   const me = resolveMe ? await resolveMe() : null;
   rights.ensureCurrent();
   const projects = await call('projects.list', { status: ['active'] });

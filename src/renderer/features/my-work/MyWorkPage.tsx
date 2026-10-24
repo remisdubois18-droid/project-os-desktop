@@ -23,7 +23,23 @@ import { requestMeeting } from '../../shell/menu/meeting-request';
 import { ModulePanels } from '../projects/module-panels';
 import { NewProjectWizard } from '../projects/NewProjectWizard';
 import { ListErrorNotice } from '../projects/partial-read-notice';
-import { cancelMyWork, currentPerson, hasMine, loadMyWork, mineMayBeIncomplete, rowMeta, scopeWork, workRows, type MyWork, type MyWorkListKind, type MyWorkScope } from './data';
+import {
+  cancelMyWork,
+  currentPerson,
+  hasMine,
+  loadMyWork,
+  mineCoverage,
+  nextScopeMemory,
+  personKeyOf,
+  rowMeta,
+  scopeOf,
+  scopeWork,
+  workRows,
+  type MyWork,
+  type MyWorkListKind,
+  type MyWorkScope,
+  type ScopeMemory,
+} from './data';
 import { MyWorkFullList } from './MyWorkFullList';
 
 const ENCART_LABELS: Record<string, string> = {
@@ -108,27 +124,20 @@ export function MyWorkPage() {
   const home = prefs?.home;
   const encarts = home ? visibleEncarts(home) : [...MY_WORK_ENCARTS];
   const openItem = (projectId: string, itemId: string) => navigate({ kind: 'project', projectId, itemId });
-  // Mode (PIL-M) : choix de la personne pendant cette visite, sinon mode par défaut fixé au premier chargement de cette personne
-  // (« ce qui me concerne », ou tout si rien ne la concerne dans les encarts affichés) ; jamais changé seul par une relecture ;
-  // remis à zéro quand la personne change (changement de compte).
+  // Mode (PIL-M) : choix de la personne pendant cette visite, sinon mode par défaut figé au premier chargement de cette personne
+  // qui a des projets ; jamais changé seul par une relecture ; remis à zéro quand la personne change (`nextScopeMemory`).
   const loaded: MyWork | undefined = data.data;
-  const personKey = loaded ? `${loaded.me?.accountId ?? ''}|${loaded.me?.name ?? ''}` : null;
-  const [chosen, setChosen] = useState<{ person: string; scope: MyWorkScope } | null>(null);
-  const [initial, setInitial] = useState<{ person: string; scope: MyWorkScope } | null>(null);
+  const [memory, setMemory] = useState<ScopeMemory | null>(null);
+  const nextMemory = nextScopeMemory(memory, loaded, encarts);
   useEffect(() => {
-    // Figé seulement quand il y a des projets : un espace encore vide ne décide pas du mode des visites suivantes.
-    if (!loaded || personKey === null || loaded.activeCount === 0 || initial?.person === personKey) return;
-    setInitial({ person: personKey, scope: computedInitial ?? 'mine' });
-    setChosen(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded, personKey]);
-  const chosenScope = chosen && chosen.person === personKey ? chosen.scope : null;
-  // Avant que l'effet ne le fige, le mode par défaut est calculé sur place (pas d'affichage intermédiaire) ; ensuite il ne bouge plus.
-  const computedInitial: MyWorkScope | null = loaded ? (loaded.activeCount > 0 && !hasMine(loaded, encarts) ? 'all' : 'mine') : null;
-  const initialScope = initial && initial.person === personKey ? initial.scope : computedInitial;
-  const scope: MyWorkScope = chosenScope ?? initialScope ?? 'mine';
-  const fallback = chosenScope === null && initialScope === 'all';
-  const setChosenScope = (next: MyWorkScope) => personKey !== null && setChosen({ person: personKey, scope: next });
+    if (nextMemory !== memory) setMemory(nextMemory);
+  }, [nextMemory, memory]);
+  const scope: MyWorkScope = scopeOf(nextMemory, loaded, encarts);
+  const setChosenScope = (chosen: MyWorkScope) =>
+    setMemory({ person: (loaded && personKeyOf(loaded)) ?? '', initial: nextMemory?.initial ?? null, chosen });
+  // Note de repli (G2) : seulement quand, sur les données du moment, rien de ce qui est affiché ne concerne la personne.
+  const fallback = !!loaded && scope === 'all' && nextMemory?.chosen == null && loaded.activeCount > 0 && !hasMine(loaded, encarts);
+  const coverage = loaded ? mineCoverage(loaded) : { rights: false, errors: false };
   const w: MyWork | undefined = loaded ? scopeWork(loaded, scope) : undefined;
   const mineTail = scope === 'mine' ? ' qui vous concerne' : '';
 
@@ -323,12 +332,14 @@ export function MyWorkPage() {
       )}
       {fallback && loaded && (
         <p className="muted small" role="status" data-testid="my-work-scope-note">
-          {mineMayBeIncomplete(loaded)
-            ? 'Rien de ce qui vous concerne ne demande votre attention, parmi ce que votre compte peut lire : tous vos projets sont affichés.'
-            : 'Rien de ce qui vous concerne ne demande votre attention dans vos projets actifs : tous vos projets sont affichés.'}
+          {!loaded.me
+            ? 'Votre compte ou votre nom n’est pas connu de cet écran : tous vos projets sont affichés.'
+            : coverage.rights
+              ? 'Rien de ce qui vous concerne ne demande votre attention, parmi ce que votre compte peut lire : tous vos projets sont affichés.'
+              : 'Rien de ce qui vous concerne ne demande votre attention dans vos projets actifs : tous vos projets sont affichés.'}
         </p>
       )}
-      {scope === 'mine' && !fallback && loaded && mineMayBeIncomplete(loaded) && (
+      {scope === 'mine' && loaded && coverage.rights && (
         <p className="muted small" role="status" data-testid="my-work-scope-partial">
           « Ce qui me concerne » ne couvre que ce que votre compte peut lire.
         </p>
