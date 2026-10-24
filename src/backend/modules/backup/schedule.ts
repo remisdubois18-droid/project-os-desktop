@@ -25,9 +25,14 @@
  * Limite écrite : le fuseau du poste est lu par le moteur au démarrage ; un changement de fuseau pendant que l'application
  * tourne ne vaut qu'après son redémarrage (au pire une sauvegarde de plus ou un décalage de quelques heures).
  */
+import { lstatSync, unlinkSync } from 'node:fs';
+import { join } from 'node:path';
 import { isPortableSegment, portableFileName } from '../../../core/domain/archive-paths';
 import { BACKUP_EXTENSION } from '../../../core/backup/format';
-import { HHMM, type ScheduleEntry, type ScheduleRhythm } from './schedule-store';
+import { PosError } from '../../../core/contracts/errors';
+import { isWithinDirectory, realPathOf } from '../../util/paths';
+import { peekPosencHeader } from './crypto';
+import { HHMM, SCHEDULE_FILES_MAX, type ScheduleEntry, type ScheduleRhythm, type ScheduleWrittenFile } from './schedule-store';
 
 /** Délai avant la première nouvelle tentative après un échec, application ouverte ; doublé à chaque échec de la série. */
 export const SCHEDULE_RETRY_MS = 30 * 60 * 1000;
@@ -154,4 +159,102 @@ export function scheduledFileName(workspaceName: string, workspaceId: string, at
   const file = `${name} ${stamp} ${tag} (programmée).${BACKUP_EXTENSION}`;
   if (!isPortableSegment(file)) throw new Error('Nom de sauvegarde programmée non portable.');
   return file;
+}
+
+/* ------------------------------------------------------------------ rotation « garder les N dernières » (SAV-5) */
+
+/** Fichiers gardés dans la liste au-delà de N (les plus anciens en sortent sans être effacés). */
+export const ROTATION_LIST_MARGIN = 20;
+
+export interface PruneResult {
+  /** Liste à enregistrer dans l'état. */
+  files: ScheduleWrittenFile[];
+  /** Effacés (identité vérifiée). */
+  deleted: string[];
+  /** Sortis de la liste **sans être effacés** (identité non prouvée, introuvable, au-delà de la borne). */
+  dropped: string[];
+  /** À effacer mais l'effacement a échoué (fichier retenu, support retiré) : gardés dans la liste pour la fois suivante. */
+  kept: string[];
+}
+
+const sameDirectory = (a: string, b: string) => (process.platform === 'win32' || process.platform === 'darwin' ? a.toLowerCase() === b.toLowerCase() : a === b);
+
+/**
+ * Rotation « garder les N dernières » (R-14, REV-DE-1 : rien n'est effacé sauf ce choix explicite). À appeler **seulement
+ * après une sauvegarde programmée réussie et relue**, dont le fichier est déjà dans `files`. `keep: null` (tout garder, par
+ * défaut) : rien n'est touché. Sinon, parmi les seuls fichiers de la liste (jamais une sauvegarde manuelle, automatique,
+ * étrangère, d'un autre espace ou d'un autre poste), les plus anciens au-delà de N sont effacés un par un, chacun seulement
+ * si : le dossier de destination est le même dossier réel que celui de l'écriture et n'est pas un lien ; le fichier est
+ * ordinaire (pas un lien), hors de l'espace, de même taille, et porte un en-tête POSENC `posbackup` de même sel et même
+ * préfixe de nonce ; et qu'il n'a pas changé entre le contrôle et l'effacement (même appareil, même nœud). Sinon il sort de
+ * la liste sans être effacé. Un seul `unlink`, jamais d'effacement récursif. La liste est bornée à N + 20.
+ */
+export function pruneScheduledFiles(
+  input: { files: readonly ScheduleWrittenFile[]; keep: number | null; destination: string; workspaceDir: string },
+  /** Effacement d'un fichier (essais : injection d'un échec). */
+  unlink: (path: string) => void = unlinkSync,
+): PruneResult {
+  const files = [...input.files];
+  const result: PruneResult = { files, deleted: [], dropped: [], kept: [] };
+  if (input.keep === null) {
+    result.files = files.slice(-SCHEDULE_FILES_MAX);
+    return result;
+  }
+  const byAge = [...files].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const candidates = byAge.slice(0, Math.max(0, byAge.length - input.keep));
+  let destinationReal: string | null = null;
+  try {
+    if (!lstatSync(input.destination).isSymbolicLink() && lstatSync(input.destination).isDirectory()) destinationReal = realPathOf(input.destination);
+  } catch {
+    destinationReal = null;
+  }
+  const remove = new Set<ScheduleWrittenFile>();
+  for (const f of candidates) {
+    if (destinationReal === null || !sameDirectory(f.directory, destinationReal)) {
+      // Dossier changé, absent (clé retirée) ou devenu un lien : rien n'est effacé ; le fichier reste listé (le dossier peut
+      // revenir) jusqu'à ce que la borne N + 20 le fasse sortir de la liste.
+      result.kept.push(f.name);
+      continue;
+    }
+    const path = join(destinationReal, f.name);
+    try {
+      if (isWithinDirectory(input.workspaceDir, path)) throw new Error('dans l’espace');
+      const st = lstatSync(path);
+      if (!st.isFile() || st.size !== f.size) throw new Error('fichier différent');
+      const header = peekPosencHeader(path);
+      if (!header || header.kind !== 'posbackup' || header.kdf.salt !== f.salt || header.cipher.noncePrefix !== f.noncePrefix) throw new Error('en-tête différent');
+      const again = lstatSync(path);
+      if (again.dev !== st.dev || again.ino !== st.ino || again.size !== st.size || !again.isFile()) throw new Error('fichier remplacé');
+    } catch (e) {
+      // Identité non prouvée (ou fichier disparu) : jamais effacé, sorti de la liste.
+      if (PosError.is(e) || e instanceof Error) {
+        remove.add(f);
+        result.dropped.push(f.name);
+        continue;
+      }
+      throw e;
+    }
+    try {
+      unlink(path);
+      remove.add(f);
+      result.deleted.push(f.name);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') {
+        remove.add(f);
+        result.dropped.push(f.name);
+      } else {
+        result.kept.push(f.name);
+      }
+    }
+  }
+  let left = files.filter((f) => !remove.has(f));
+  const bound = input.keep + ROTATION_LIST_MARGIN;
+  if (left.length > bound) {
+    const sorted = [...left].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    const out = new Set(sorted.slice(0, left.length - bound));
+    for (const f of out) result.dropped.push(f.name);
+    left = left.filter((f) => !out.has(f));
+  }
+  result.files = left;
+  return result;
 }
