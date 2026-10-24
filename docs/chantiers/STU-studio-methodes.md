@@ -808,3 +808,9 @@ Posées par la session STU (outil de question à choix), options recommandées e
   d'introduction (« son auteur, sauf si… »), aide reliée à la case (`aria-describedby`), aide exacte (« le champ auteur reste
   vide ; un nom écrit dans la méthode y reste »), e2e du remplacement d'un fichier existant case cochée ; O-STU-11 ouvert.
 
+- 2026-10-24 : **stu-T2a livrée sur la branche** (commits `610bf41f`, `0b8b21b2` et ce commit de livraison). UC-13
+  (`UC13.export-anonyme`, REV-ST-3 g) : case « Exporter sans mon nom » à l'écran. Fichier : `PackDialogs.tsx` (passage de stu-T2) ;
+  e2e `stu-export-anonyme` (avec nom, sans nom, remplacement case cochée, aide reliée) et `studio.spec.ts` verts. `npm run check` :
+  conformes ; 6 048 réussis ; 7 échecs du lecteur ONE (environnement). Corrections de la relecture faites ensuite (texte et e2e
+  seulement ; typage 0, e2e vert). Découpage à confirmer par la coordination (STU-17). Jamais essayé par une personne ni sous
+  Windows (O-STU-5).
