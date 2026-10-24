@@ -16,8 +16,10 @@
  * garde, dont le paquet construit du processus principal). Les extensions de contenu seul (méthodes, modèles, packs) ne
  * sont pas soumises.
  *
- * L'hôte du processus principal (`src/main/extension-host/probe.ts`, `PLATFORM_ACTIVATION`) devrait lire la même
- * liste (demande D-SEC-6 de la fiche SEC) ; en attendant, ce module fait foi.
+ * L'hôte du processus principal (`src/main/extension-host/probe.ts`, `PLATFORM_ACTIVATION`, `platformStatus`) lit ces
+ * listes et ce texte (D-SEC-6, tranche SEC-2g) : ce module est la seule source ; l'hôte ajoute seulement, après ce
+ * texte, sa mention « aucun repli » (et, sur une plateforme de qualification, que seule la recette y mesure l'isolation),
+ * et ne peut que refuser davantage (plateforme admise sans sonde de l'hôte : fermée).
  */
 import type { IsolationStatus } from '../contracts/api/extensions';
 
