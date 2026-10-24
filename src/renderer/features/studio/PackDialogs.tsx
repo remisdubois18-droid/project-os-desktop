@@ -26,13 +26,15 @@ export function ExportDialog({ method, onClose }: { method: MethodVersionSummary
   const [error, setError] = useState<ApiError | null>(null);
   const [existing, setExisting] = useState(false);
   const [busy, setBusy] = useState(false);
+  // REV-ST-3 g (stu-T2a) : export sans le nom de la personne comme auteur (paramètre `anonymous` du contrat).
+  const [anonymous, setAnonymous] = useState(false);
   const fileName = `${method.key}-${method.version}.json`;
 
   const run = async (overwrite: boolean) => {
     setBusy(true);
     setError(null);
     try {
-      const r = await call('studio.exportPack', { key: method.key, version: method.version, path: path.trim(), overwrite });
+      const r = await call('studio.exportPack', { key: method.key, version: method.version, path: path.trim(), overwrite, ...(anonymous ? { anonymous: true } : {}) });
       toast.success(`Pack exporté : ${r.path}`);
       onClose();
     } catch (e) {
@@ -76,6 +78,10 @@ export function ExportDialog({ method, onClose }: { method: MethodVersionSummary
           Le pack contient la définition complète de cette version, son auteur, sa date et son empreinte d’intégrité. Il peut être importé dans un autre espace
           sans remplacer aucune version existante.
         </p>
+        <label className="studio-check">
+          <input type="checkbox" checked={anonymous} disabled={busy} onChange={(e) => setAnonymous(e.target.checked)} /> Exporter sans mon nom
+        </label>
+        <p className="hint small">Coché, le pack n’indique pas d’auteur : votre nom n’y figure pas.</p>
         <FormField label="Fichier de destination" htmlFor="studio-export-path" hint={`Chemin complet, par exemple …/${fileName}`}>
           <div className="input-row">
             <input id="studio-export-path" value={path} onChange={(e) => { setPath(e.target.value); setExisting(false); }} />
