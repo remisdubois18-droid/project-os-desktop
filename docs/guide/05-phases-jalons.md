@@ -1,11 +1,12 @@
 # 5. Phases, jalons, changements et clôture
 
-Cas d’usage : UC-09, UC-19, UC-20, UC-22. [Retour au sommaire](README.md)
+Cas d’usage : UC-09, UC-12, UC-19, UC-20, UC-22. [Retour au sommaire](README.md)
 
 | Fonction | État (source : `STATUS.md`, commit `afef7f9`) |
 |---|---|
 | Phases, livrables, jalons de sortie — UC-09 | Vérifié sous Linux (e2e `phases.spec.ts`) |
 | Rôles de projet (pilote de phase, décideur de jalon), information seulement — UC-09 (chantier R, lot R7) | `STATUS.md` : « rôles de projet intégrés (Linux) » ; e2e `phase-roles.spec.ts` (sans capture) ; aucun droit attaché aux rôles |
+| Éléments attendus, prérequis des jalons, dérogation et clôture réglés au Studio — UC-09, UC-12 (chantier STU, tranche stu-T1) | Sur la branche du chantier STU, non intégré : essai e2e `stu-jalons.spec.ts` (Linux) ; non essayé par une personne ni sous Windows |
 | Durée indicative d’une phase et date de jalon suggérée — UC-09 | Vérifié sous Linux (e2e `milestone-suggestion.spec.ts`) |
 | Décision de jalon : validé, avec réserves, refusé, dérogation — UC-20 | Vérifié sous Linux (e2e `phases.spec.ts`) |
 | Demandes de changement, références, comparaison — UC-19 | Vérifié sous Linux (e2e `baselines.spec.ts`) |
@@ -13,7 +14,30 @@ Cas d’usage : UC-09, UC-19, UC-20, UC-22. [Retour au sommaire](README.md)
 | Clôture, archivage, réouverture — UC-22 | Vérifié sous Linux (e2e `phases.spec.ts`) |
 
 Les exemples de ce chapitre utilisent la **Méthode par phases** fournie (Cadrage → Réalisation → Clôture). Ses phases,
-livrables et prérequis sont des exemples ; vous pouvez les modifier dans le Studio.
+livrables et prérequis sont des exemples : une méthode fournie ne se modifie pas, copiez-la dans le Studio pour les
+changer (voir ci-dessous).
+
+## Régler les jalons dans le Studio
+
+Dans **Méthodes**, ouvrez un brouillon, onglet **Phases**. Pour chaque phase :
+
+- **Éléments attendus dans la phase** : cochez les types d’éléments à produire pendant la phase (livrables, actions…).
+- **Jalon de sortie** : un **libellé** facultatif, la case **Dérogation permise** (passage motivé quand des prérequis
+  manquent), et des **prérequis** ajoutés par **+ Tous les éléments…**, **+ Au moins N éléments…** ou **+ Fiche du
+  projet…**. Pour chaque prérequis, choisissez les types concernés, les éléments comptés (ceux de la phase ou tout le
+  projet), la condition (par exemple « Catégorie d’état est égal à Terminé ») et le **texte affiché**, que verra la
+  personne qui décide.
+
+Après la liste des phases, le **Jalon de clôture du projet** se règle de la même façon (les éléments comptés sont alors
+tous ceux du projet). Sans prérequis, un jalon se franchit
+par simple décision. L’onglet **Simulation** signale un prérequis qui ne pourra jamais être rempli (par exemple
+« terminé » exigé d’un type dont le workflow n’a pas d’état terminé). La consultation d’une méthode publiée liste les
+éléments attendus et les prérequis de chaque jalon.
+
+Limites : un problème de validation sur le jalon de clôture ouvre l’onglet **Général** du brouillon, pas l’onglet
+**Phases**. Retirer un type, un champ, un état ou une option ne retire pas les prérequis qui le citent : un type ou un
+champ disparu est signalé par la validation ; un état ou une option disparus ne sont signalés par la **Simulation** que
+si le prérequis ne peut plus du tout être rempli. Relisez les prérequis après un tel retrait.
 
 ## Suivre les phases
 

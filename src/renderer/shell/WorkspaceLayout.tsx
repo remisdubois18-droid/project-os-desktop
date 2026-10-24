@@ -12,6 +12,7 @@ import { Button, FormField, Modal } from '../components/ui';
 import { MenuIcon } from '../components/icons';
 import { NetworkShareNotice } from './NetworkShareNotice';
 import { useToast } from '../components/toast';
+import { PeopleContext, peopleFrom } from '../components/people-context';
 import { workspaceSections } from '../features/registry';
 import { ProjectPage } from '../features/projects/ProjectPage';
 import { ProjectsPage } from '../features/projects/ProjectsPage';
@@ -106,6 +107,8 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
     [],
     (n) => n.some((x) => x.entityKind === 'project' || x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
   );
+  // Personnes proposées dans les champs « personne » (PIL-P) : comptes actifs de l'équipe, ou le nom du profil hors équipe.
+  const people = useMemo(() => peopleFrom(access.data, profile.data?.name), [access.data, profile.data?.name]);
   const toast = useToast();
   const [editingName, setEditingName] = useState<string | null>(null);
 
@@ -284,8 +287,14 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           </button>
           {workspace.networkShare && <NetworkShareNotice />}
           {showModelChoice(prefs, choiceDismissed) && <MenuModelChoice prefs={prefs} available={available} right={rights.right} onClose={dismissModelChoice} />}
-          {route.kind === 'my-work' && <MyWorkPage />}
-          {route.kind === 'meetings' && <AllMeetingsPage />}
+          {/* Liste des personnes : écrans des projets, de « Mon travail » et des réunions seulement ; les rubriques (Studio
+              compris) ne la reçoivent pas (D-PIL-13). */}
+          <PeopleContext.Provider value={people}>
+            {route.kind === 'my-work' && <MyWorkPage />}
+            {route.kind === 'meetings' && <AllMeetingsPage />}
+            {route.kind === 'projects' && <ProjectsPage />}
+            {route.kind === 'project' && <ProjectPage key={route.projectId} projectId={route.projectId} initialTab={route.tab} initialItemId={route.itemId} />}
+          </PeopleContext.Provider>
           {route.kind === 'all-sections' && (
             <AllSectionsPage
               entries={available.filter((e) => e.key !== SHELL_KEYS.all)}
@@ -296,8 +305,6 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             />
           )}
           {route.kind === 'help' && <HelpPage />}
-          {route.kind === 'projects' && <ProjectsPage />}
-          {route.kind === 'project' && <ProjectPage key={route.projectId} projectId={route.projectId} initialTab={route.tab} initialItemId={route.itemId} />}
           {route.kind === 'section' && current && current.render()}
         </div>
       </div>

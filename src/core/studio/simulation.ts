@@ -14,6 +14,8 @@
  * - `formula_problem`     formule de champ calculé dont le résultat serait toujours vide ou incohérent (UC-11) ;
  * - `form_section`        mise en page de formulaire (UC-08) déroutante : sections de même intitulé (alerte), toutes
  *                         repliées ou champ obligatoire dans une section repliée (information).
+ * Les prérequis de jalon (phases et clôture) jamais remplissables sont signalés sous `impossible_condition`
+ * (`milestone-editing.ts`, stu-T1).
  *
  * Les transitions dont les conditions sont impossibles ne comptent pas dans l'accessibilité, sauf si elles
  * sont dérogeables (UC-11) : un prérequis impossible rend donc aussi visibles les états qu'il isole.
@@ -23,6 +25,7 @@
 import type { MethodDefinition, ObjectTypeDef, TransitionDef, WorkflowDef } from '../contracts/method';
 import { impossibleReasons } from './condition-analysis';
 import { checkExpression } from './expression-editing';
+import { milestoneProblems } from './milestone-editing';
 
 export const SIMULATION_RULES = [
   'unreachable_state',
@@ -332,6 +335,9 @@ export function simulateMethod(def: MethodDefinition): SimulationReport {
       }
     }
   });
+
+  // Prérequis de jalon jamais remplissables (UC-12, stu-T1) : même règle que les conditions de transition impossibles.
+  for (const p of milestoneProblems(def)) findings.push({ rule: 'impossible_condition', severity: 'warning', path: p.path, message: p.message });
 
   // Rôles de projet (ADR-R7, chantier R) : rôle jamais référencé, phases sans pilote quand des rôles existent.
   const roles = def.projectRoles ?? [];
