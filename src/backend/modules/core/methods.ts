@@ -19,6 +19,7 @@ import { validateMethodDefinition } from '../../../core/domain/method-validation
 import { bumpMinor, compareSemver, maxSemver } from '../../../core/domain/semver';
 import { slugify } from '../../../core/domain/text';
 import { BUILTIN_METHODS } from '../../../core/methods/builtin';
+import { copyName, isLibraryKey, libraryEntry, matchesLibrary } from '../../../core/studio/library';
 import { checksumOf } from '../../util/hash';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound } from './errors';
@@ -205,19 +206,22 @@ export class MethodService {
       if (params.key !== undefined) {
         if (!METHOD_KEY_PATTERN.test(params.key)) throw new PosError('VALIDATION', 'Clé de méthode invalide.', [{ path: 'key', message: 'Clé invalide.' }]);
         if (params.key.startsWith('builtin.')) throw new PosError('VALIDATION', 'Le préfixe « builtin. » est réservé aux méthodes fournies.');
+        // Réservation contrôlée à l'appel local seulement : un rejeu reçu d'un poste plus ancien est appliqué tel quel.
+        if (isLibraryKey(params.key) && !this.s.callInfo().replayed) throw new PosError('VALIDATION', 'Le préfixe « pret. » est réservé aux méthodes prêtes à l’emploi.');
       }
       if (params.version !== undefined && !SEMVER_PATTERN.test(params.version)) {
         throw new PosError('VALIDATION', 'Version attendue au format MAJEUR.MINEUR.CORRECTIF.');
       }
 
-      if (source && (params.key === undefined || params.key === source.key) && !source.key.startsWith('builtin.')) {
+      // Une méthode fournie ou prête à l'emploi se copie (nouvelle clé) ; seule une méthode de l'espace reçoit une nouvelle version.
+      if (source && (params.key === undefined || params.key === source.key) && !source.key.startsWith('builtin.') && !isLibraryKey(source.key)) {
         // Nouvelle version d'une méthode de l'utilisateur.
         key = source.key;
         const versions = this.s.db.all<{ version: string }>('SELECT version FROM method_versions WHERE method_key = ?', key).map((r) => r.version);
         version = params.version ?? bumpMinor(maxSemver(versions) ?? source.version);
         definition = { ...structuredClone(source.definition), key, version, name: params.name ?? source.definition.name };
       } else {
-        const name = params.name ?? (source ? `${source.name} (copie)` : 'Nouvelle méthode');
+        const name = params.name ?? (source ? copyName(source.name) : 'Nouvelle méthode');
         key = params.key ?? this.uniqueKey(`user.${slugify(name)}`);
         if (params.key !== undefined && this.s.db.get('SELECT 1 FROM method_versions WHERE method_key = ?', key)) {
           throw new PosError('CONFLICT', `Une méthode utilise déjà la clé ${key}.`);
@@ -310,6 +314,8 @@ export class MethodService {
         if (existing && existing.checksum === checksumOf(def)) return { record: this.record(existing), created: false };
         throw new PosError('VALIDATION', 'Le préfixe « builtin. » est réservé aux méthodes fournies avec le logiciel.');
       }
+      const library = isLibraryKey(def.key);
+      if (library) this.assertLibraryDefinition(def);
       const checksum = checksumOf(def);
       const existing = this.s.db.get<MethodRow>(`${SELECT} WHERE m.method_key = ? AND m.version = ?`, def.key, def.version);
       if (existing) {
@@ -341,11 +347,31 @@ export class MethodService {
         projectId: null,
         entityKind: 'method',
         entityId: `${def.key}@${def.version}`,
-        action: 'imported',
+        // Méthode prête à l'emploi ajoutée depuis la bibliothèque : action distincte au Journal (stu-T3a).
+        ...(library ? { action: 'library_added' } : { action: 'imported' }),
         data: warnings.length ? { checksum, moduleWarnings: warnings.length } : { checksum },
       });
       return warnings.length ? { record: this.get(def.key, def.version), created: true, warnings } : { record: this.get(def.key, def.version), created: true };
     });
+  }
+
+  /**
+   * Espace réservé `pret.` (méthodes prêtes à l'emploi, stu-T3a). Appel qui n'est pas un rejeu, quelle que soit sa
+   * profondeur (écran, extension qui importe un pack) : la définition doit être exactement une entrée de la bibliothèque de
+   * cette installation. Rejeu (opération reçue d'un autre poste, ou sur le point) : seul le cas sûr est refusé — clé et
+   * version connues de la bibliothèque locale avec un autre contenu ; une entrée inconnue (bibliothèque locale plus
+   * ancienne) est acceptée telle quelle, la définition complète voyageant avec l'opération.
+   */
+  private assertLibraryDefinition(def: MethodDefinition): void {
+    const known = libraryEntry(def.key, def.version);
+    if (this.s.callInfo().replayed && !known) return;
+    if (matchesLibrary(def)) return;
+    throw new PosError(
+      'VALIDATION',
+      known
+        ? `La méthode « ${def.key} » ${def.version} ne correspond pas à la méthode prête à l’emploi du même nom : le préfixe « pret. » est réservé, importez-la sous une autre clé.`
+        : `Le préfixe « pret. » est réservé aux méthodes prêtes à l’emploi de cette installation : « ${def.key} » ${def.version} n’en fait pas partie. Mettez à jour le logiciel, ou importez la méthode sous une autre clé.`,
+    );
   }
 
   publish(key: string, version: string): MethodVersionRecord {
