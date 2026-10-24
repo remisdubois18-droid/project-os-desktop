@@ -1,5 +1,6 @@
 /**
- * CONTRAT DE MODULE « backup » — responsable : Chantier A — Résilience de l'espace (UC-03, UC-37).
+ * CONTRAT DE MODULE « backup » — responsable : chantier SAV (UC-03, depuis le 2026-10-23 ; auparavant A, clos) ;
+ * schémas et types `backup.audit*` : chantier SEC (Journal, REV-IA-3), par passage.
  * Les méthodes de ce module sont préfixées par `backup.`. Seul le responsable du module modifie ce fichier.
  *
  * - Sauvegarde, inspection, restauration, export lisible (UC-03) ;
@@ -58,8 +59,11 @@ export const backupParams = {
     copy: z.strictObject({ name: z.string().trim().min(1).max(120).optional() }).optional(),
   }),
   /**
-   * Export **chiffré** (POSENC v1 `kind: 'export'`, mot de passe obligatoire) de toutes les données
-   * de l'espace ouvert : le document JSON `project-os/export` v1 est le contenu déchiffré.
+   * Export de toutes les données de l'espace ouvert (document JSON `project-os/export` v1), **au choix**
+   * (REV-DE-2, chantier SAV) : **chiffré** (POSENC v1 `kind: 'export'`) avec `password`, ou **en clair** avec
+   * `plain: true`, que l'interface ne propose qu'après un avertissement confirmé. Exactement l'un des deux :
+   * ni l'un ni l'autre, ou les deux, est refusé (`VALIDATION`) — un mot de passe oublié ne produit jamais
+   * un fichier en clair.
    * Hors de l'espace ; un fichier existant n'est remplacé que si la personne l'a confirmé dans la fenêtre
    * d'enregistrement (`overwrite`, venu de `shell.chooseSaveTarget` ; décision R-41, aide commune `export-target.ts`),
    * de façon atomique ; dossier de destination absent : refus.
@@ -69,12 +73,16 @@ export const backupParams = {
    * Absent : export complet, inchangé. Sans effet sur `backup.create` (.posbackup toujours complet) ni
    * `backup.auditExportCsv`.
    */
-  'backup.exportData': z.strictObject({
-    destination: filePath,
-    password: backupPassword,
-    overwrite: z.boolean().optional(),
-    privacy: z.strictObject({ anonymizeOthers: z.boolean().optional() }).optional(),
-  }),
+  'backup.exportData': z
+    .strictObject({
+      destination: filePath,
+      password: backupPassword.optional(),
+      plain: z.literal(true).optional(),
+      overwrite: z.boolean().optional(),
+      privacy: z.strictObject({ anonymizeOthers: z.boolean().optional() }).optional(),
+    })
+    // `.refine` : `.shape` reste lisible (zod 4), mais `.omit`, `.pick` et `.partial` ne s'appliquent plus à ce schéma.
+    .refine((p) => (p.password !== undefined) !== (p.plain === true), 'Choisissez un export chiffré (mot de passe) ou en clair, l’un des deux seulement.'),
   /** Sauvegardes automatiques créées avant migration dans l'espace ouvert (plus récentes d'abord). */
   'backup.listAutomatic': noParams,
   /** Progression de l'opération longue en cours (sauvegarde, vérification, restauration, export), ou `null`. */
@@ -152,7 +160,7 @@ export interface RestoreResult {
 export interface ExportResult {
   path: string;
   size: number;
-  /** Enveloppe POSENC (toujours `true` depuis SEC-01). */
+  /** Enveloppe POSENC ; `false` : export en clair choisi après avertissement (`plain`, REV-DE-2). */
   encrypted: boolean;
   /** `tables` : tables reprises ligne à ligne (phases, jalons, références, données des modules ; écart EC-28). */
   counts: { methods: number; projects: number; items: number; links: number; proposals: number; events: number; files: number; tables: number };
