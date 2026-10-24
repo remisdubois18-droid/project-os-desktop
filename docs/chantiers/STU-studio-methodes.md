@@ -434,6 +434,7 @@ si R et COORD l'acceptent) ; lignes nouvelles : `UC04.methodes-pretes`, `UC04.el
 | STU-11 | accepté en partie : report dans `DECISIONS.md` fait ; `QUESTIONS.md` et `ECHELLES.md` reportés (REP §1.12) | Reporter dans `DECISIONS.md` (et `QUESTIONS.md`, canal unique P-10) les réponses Q-STU-1 à Q-STU-7 avec le texte des questions (annexe A) ; noter leurs effets : écart au plan (avis juridique avant construction), dérogation à R-06 pour les méthodes prêtes à l'emploi, précision de REV-RE-5 c ; faire mettre à jour `ERGO.echelles-seuils` et le statut de `docs/ergonomie/ECHELLES.md` (U ou coordination) | avant le moment A |
 | STU-12 | transmis à SD (REP §1.13) | Placer dans la file de SD les demandes STU-5 b (dépendance dure de stu-T4) et STU-5 c | fin de T4, partie équipe de T5 |
 | STU-14 | nouvelle (moment A de stu-T3b) | Tour de file `docs/guide/**` pour la section « Méthodes prêtes à l'emploi » étendue aux huit méthodes (stu-T3b) ; à défaut, intégrer stu-T3b sans la section du guide (texte gardé dans la fiche) | intégration de stu-T3b |
+| STU-16 | nouvelle (moment A de stu-T7, 2026-10-24) | (1) Inscrire stu-T7 dans la file `core/**` (registre l. 603) pour brancher `starterBlockIssues` dans `moduleBlockIssues` (`core/methods.ts:179` : validation au Studio, avertissement à l'import, refus à la publication), et la placer par rapport à `uc08-ACCEPT` ; (2) tour dans la file `docs/guide/**` (le guide dit « un projet démarre vide ») ; (3) confirmer O-STU-10 avant l'intégration de stu-T3b et de stu-T7 | branchement du contrôle ; intégration de T7 |
 | STU-15 | nouvelle (moment A de stu-T6, 2026-10-24) | (1) Ordre des tranches (registre l. 604 : `T1 → T3a → T3b → T7 → T2 → T4 → T6`) : permettre stu-T6 juste après stu-T3b, ou confirmer l'ordre ; (2) file des contrats (registre l. 606) : ajouter stu-T6 (champ facultatif `definition` de `PackPreview`, `contracts/api/studio.ts`, ajout additif) ; (3) `docs/CONTRACTS.md` §8 : une ligne pour stu-T6 et la ligne de stu-C1, intégré sans ligne au journal ; (4) droits : `methods.importDefinition` (groupe `methods`) remplace `studio.importPack` (groupe `studio`) pour l'import depuis un fichier : un compte délégué par « Studio (packs de méthodes) » perdrait cet import (à traiter avec STU-4) | lancement de stu-T6 |
 | STU-13 | en attente d'une réponse | À AP (P-9) : le bloc `modules.starter` (stu-C1) n'est pas un bloc « non reconnu » ; le message de l'assistant d'administration qui l'annonce « non envoyé » devient inexact (revue du moment A de stu-C1, C7) | rien chez STU |
 
@@ -755,4 +756,13 @@ Posées par la session STU (outil de question à choix), options recommandées e
   (demande STU-15). stu-T6 n'est pas lancée ; essais prévus revus : passer par `studio.readPack` puis `preview.definition`, contraste
   avec `studio.importPack` resté sur le poste (motif `local-path`), e2e de l'import ; relancer `studio.spec.ts`. Tranche suivante
   dans l'ordre : stu-T7.
+- 2026-10-24 : moment A de stu-T7. Contrôle automatique : 0 bloquant (vérification incomplète : 7 branches `codex/*` absentes).
+  Revue indépendante (agent Opus 5.5, xhigh, lecture seule) : « chevauchement à résoudre » — **libres** : étape de l'assistant
+  (`NewProjectWizard.tsx`, passage C-3), éditeur du Studio (`StarterItemsEditor.tsx`, `ModulesEditor.tsx`, file de STU), essais ;
+  **bloqué** : branchement de `starterBlockIssues` dans `core/methods.ts` (stu-T7 absente de la file `core/**`, demande STU-16) ;
+  `method-validation.ts` écarté (refuserait l'import d'un bloc futur, contre la règle d'évolution du contrat). REV-DE-3 b (G1c, UC08)
+  non construite : droit calculé après `projects.create` ; « partiel » affiché « selon le type », un refus va à la liste des échecs.
+  Contraintes : étape montrée seulement si la méthode a des éléments de départ (`ux-premier-projet` attend « Étape 1 sur 2 ») ;
+  `ProjectsPage.tsx` et `MyWorkPage.tsx` non modifiés (`onCreated` différé dans l'assistant) ; `module-blocks.ts` non modifié.
+  Intégration de T7 après celle de T3b.
 
