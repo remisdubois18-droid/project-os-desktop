@@ -536,6 +536,27 @@ plus proche parent existant : **réutiliser `realPathOf` de `src/backend/util/pa
 `suggestLocalAlternative` part du nom déjà nettoyé par `workspace.suggestDirectory` (pas de second `sanitizeFileName`) ; fonction
 pure sans import d'un autre fichier du module ; limites à écrire (casse sous macOS, racine qui est un lien).
 
+### Moment A de SAV-2 (2026-10-24)
+
+Revue indépendante (agent distinct, Opus 5.5 xhigh, lecture seule) : **« chevauchement à résoudre »**, uniquement sur l'ordre de
+passage. Aucune autre implémentation de la programmation (ni `programmation.json`, ni `backup.schedule*`, ni `schedule-pw`, sur
+aucune branche ni dans l'historique). Appeler `vault.status` par `ctx.app.call` est un usage légitime (méthode toujours permise,
+jamais captée, sans valeur de secret ; même définition « utilisable » que `VaultManager.state()` ; sans `VaultManager`, ne capter
+que la méthode inconnue ; ne jamais rendre `vaultPath`). Employer `callIfAllowed` / `isAllowed`
+(`src/renderer/components/permissions.ts`) sans les modifier.
+
+- **D-23 (ORD-1)** : la règle O-20 (une tranche ne commence sur un fichier en file que si la précédente est intégrée) et la
+  rangée `backup/index.ts`, `backup.ts` (`SAV-1` → `SAV-1b` → `SAV-2`) bloquent SAV-2 sur ces deux fichiers tant que SAV-1b
+  attend D-19 à D-21. La consigne « poursuis SAV-2 » est venue du message programmé de la coordination du 2026-10-24 à 20:43Z ;
+  elle n'est écrite ni dans `REP-20261024-INTEGRATION-STU-SAV-PIL.md` ni dans la table. Demande : réécrire la rangée, par exemple
+  `SAV-1` ✔ → `sec-SEC-2c` (livrée, non intégrée) → `SAV-2` → `SAV-3` … → `SAV-1b` (après D-19 à D-21). SAV-2 placera ses
+  gestionnaires loin du bloc `audit*` (après `backup.listAutomatic`).
+- **CAT-1** : le rang « `SAV-2` (six clés) » de la file de `catalog.ts` n'est pas utilisé par SAV-2 (aucune précision écrite par SAV).
+- **D-22** rappelée : reporter l'accord du propriétaire dans `docs/DECISIONS.md`.
+- **Construit en attendant (parties libres)** : `schedule-store.ts` (réglage et état sous `settingsDir/backup/`), lecture de l'état
+  du coffre, clé du mot de passe ; `synced-folder.ts` (partie libre de SAV-6) ; leurs essais. Aucun branchement dans `index.ts`,
+  `backup.ts`, l'écran ni `Welcome.tsx`.
+
 ## Journal
 
 - 2026-10-23 : lectures obligatoires et revue ; état réel relevé ; 295 essais rejoués, verts ; fiche v1 poussée (`ffbea6ed`).
@@ -548,3 +569,4 @@ pure sans import d'un autre fichier du module ; limites à écrire (casse sous m
   du domaine rejoués (§ SAV-1).
 - 2026-10-24 : moment A de SAV-1b : chevauchement à résoudre (D-19 à D-21) ; SAV-1b en attente, aucun code écrit.
 - 2026-10-24 : SAV-1 intégrée par la coordination ; accord du propriétaire pour construire SAV-2 à SAV-5 ; moment A de SAV-2.
+- 2026-10-24 : moment A de SAV-2 : chevauchement à résoudre (ordre de passage, D-23) ; parties libres construites.
