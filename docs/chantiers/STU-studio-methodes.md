@@ -786,3 +786,13 @@ Posées par la session STU (outil de question à choix), options recommandées e
 - 2026-10-24 : relecture hostile du code de stu-T7 (agent Opus 5.5, xhigh, lecture seule) : approuvable après corrections ;
   suites au §10.
 
+- 2026-10-24 : **stu-T7 livrée sur la branche** (commits `a899a4f8`, `54edd9b0`, `de2714c9` et ce commit de livraison). UC-04
+  (`UC04.elements-depart`) : éléments de départ proposés, décochables, à la création d'un projet ; édités au Studio. Fichiers :
+  `src/core/studio/starter-items.ts`, `src/renderer/features/studio/StarterItemsEditor.tsx` (nouveau) ; passages
+  `NewProjectWizard.tsx` (C-3), `ModulesEditor.tsx`, `DraftEditor.tsx`, `LibraryDialog.tsx` ; guide (en attente du tour STU-16 (2)) ;
+  essais `stu-depart` (unitaire, intégration, e2e), `stu-bibliotheque.spec.ts` adapté. `npm run check` : typage, frontières,
+  chevauchements conformes ; 6 047 réussis ; 8 échecs : 7 du lecteur ONE (environnement, identiques à la base) et 1 de la règle
+  des textes de U (« (s) », causé par cette tranche) **corrigé** ensuite (`de2714c9` ; essai et `tests/unit-web` : 349/349).
+  `npm run test:e2e` après correction : 154 réussis, 5 ignorés, 1 échec connu `documents-one`. **Non fait** : contrôle du bloc à
+  l'import et à la publication par le noyau (STU-16 (1)). Intégration après celle de stu-T3b (même branche, O-STU-10). Jamais
+  essayé par une personne ni sous Windows (O-STU-5).
