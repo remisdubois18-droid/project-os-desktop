@@ -30,7 +30,11 @@
  * - lecture des droits en échec → message propre (jamais « le compte a changé »), lot enregistré si la relecture finale
  *   confirme le compte et son droit ;
  * - un fichier à motif n'est jamais importé, même coché ;
- * - N1 : pour un compte partiel sans droit du lot, le motif SEC-4 passe avant le motif SEC-2b.
+ * - N1 : pour un compte partiel sans droit du lot, le motif SEC-4 passe avant le motif SEC-2b ;
+ * - relecture 3 (bloquant) : les lignes « ignoré » d'un fichier rapproché (« Déjà présent », correspondance gagnée
+ *   depuis la lecture) ne portent ni la référence ni le titre du document : Rita, qui lit le lot mais pas ce document,
+ *   ne les trouve pas dans `imports.get` ; le compte du clic garde le détail à l'écran (`report.matches`) ;
+ * - « J'ai pris note » n'oublie que les rappels affichés (un rappel retenu après l'affichage reste à montrer).
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -52,6 +56,7 @@ interface FolderImportReport {
   batch: ImportBatchDetail | null;
   batchError: { code: string; message: string } | null;
   accountId: string | null | undefined;
+  matches: { fileName: string; ref: string; title: string; gained: boolean }[];
 }
 type ImportFolder = (
   projectId: string,
@@ -67,6 +72,10 @@ let clientCall: (method: string, params?: unknown) => Promise<unknown>;
 let resetExpectedAccount: () => void;
 let rememberUnrecorded: (projectId: string, report: FolderImportReport) => void;
 let unrecordedFor: (projectId: string, accountId: string | undefined) => FolderImportReport[];
+let forgetUnrecorded: (projectId: string, accountId: string | undefined, shown?: readonly FolderImportReport[]) => void;
+/** Messages neutres des lignes « ignoré » d'un fichier rapproché (recopiés de l'écran). */
+const ALREADY_PRESENT = 'Déjà présent dans le projet.';
+const GAINED_SKIP = 'Non importé : le dossier ou le projet a changé depuis la lecture ; relisez le dossier.';
 
 const WS = { kind: 'workspace' } as const;
 const group = (g: string, nature: 'read' | 'write'): AccessPermission => ({ grant: { kind: 'group', group: g, nature }, scope: WS });
@@ -184,11 +193,12 @@ describe('SEC-2b — reprise : import de dossier arrêté au changement de compt
     };
     resetExpectedAccount = client.resetExpectedAccount;
     clientCall = client.call;
-    ({ importFolder, defaultSelection, rememberUnrecorded, unrecordedFor } = (await import(RUNTIME.screen)) as {
+    ({ importFolder, defaultSelection, rememberUnrecorded, unrecordedFor, forgetUnrecorded } = (await import(RUNTIME.screen)) as {
       importFolder: ImportFolder;
       defaultSelection: typeof defaultSelection;
       rememberUnrecorded: typeof rememberUnrecorded;
       unrecordedFor: typeof unrecordedFor;
+      forgetUnrecorded: typeof forgetUnrecorded;
     });
     env = testEnv();
     app = env.makeApp();
@@ -542,9 +552,14 @@ describe('SEC-2b — reprise : import de dossier arrêté au changement de compt
     expect([...selected]).toEqual(['Y.docx', 'Z.docx']); // Y n'existait pas encore à la lecture
     const r2 = await importFolder(projectId, again!, again!.typeKey!, selected);
     expect(r2.rows).toEqual([
-      { fileName: 'X.docx', outcome: 'skipped', message: 'Déjà présent : DOC-1 « X »' },
-      { fileName: 'Y.docx', outcome: 'skipped', message: 'Non importé : depuis la lecture du dossier, un document porte ce titre : DOC-2 « Y ».' },
+      { fileName: 'X.docx', outcome: 'skipped', message: ALREADY_PRESENT },
+      { fileName: 'Y.docx', outcome: 'skipped', message: GAINED_SKIP },
       expect.objectContaining({ fileName: 'Z.docx', outcome: 'created' }),
+    ]);
+    // Le détail (référence, titre) reste à l'écran, au compte du clic.
+    expect(r2.matches).toEqual([
+      { fileName: 'X.docx', ref: 'DOC-1', title: 'X', gained: false },
+      { fileName: 'Y.docx', ref: 'DOC-2', title: 'Y', gained: true },
     ]);
     expect(await state(projectId, ownerId)).toEqual({ refs: ['DOC-1 X', 'DOC-2 Y', 'DOC-3 Z'], untraced: [], batches: 2 });
   }, 60_000);
@@ -584,4 +599,87 @@ describe('SEC-2b — reprise : import de dossier arrêté au changement de compt
     expect(selected.size).toBe(0);
     await ritaFull();
   }, 60_000);
+
+  it('relecture 3 — lot lu par Rita, qui ne lit pas le document rapproché : ni sa référence ni son titre (correspondance gagnée, « Déjà présent »)', async () => {
+    const projectId = await newProject();
+    const dirA = folder(['Visible.docx', 'Cachette.docx']);
+    const first = await open(ownerId, projectId, dirA);
+    expect([...first.selected].sort()).toEqual(['Cachette.docx', 'Visible.docx']);
+    // Entre la lecture et le clic, un autre import crée « Cachette » (DOC-1).
+    const other = await open(ownerId, projectId, folder(['Cachette.docx']));
+    const b1 = await importFolder(projectId, other.scan, other.scan.typeKey!, other.selected);
+    expect(b1.created.map((c) => `${c.ref} ${c.title}`)).toEqual(['DOC-1 Cachette']);
+    // Lot 2 : Cachette a gagné DOC-1 depuis la lecture (ligne « ignoré »), Visible devient DOC-2.
+    const r2 = await importFolder(projectId, first.scan, first.scan.typeKey!, first.selected);
+    const visible = r2.created.find((c) => c.fileName === 'Visible.docx')!;
+    expect(r2.rows.find((r) => r.fileName === 'Cachette.docx')).toEqual({ fileName: 'Cachette.docx', outcome: 'skipped', message: GAINED_SKIP });
+    expect(r2.matches).toEqual([{ fileName: 'Cachette.docx', ref: 'DOC-1', title: 'Cachette', gained: true }]);
+    // Lot 3 : relecture du même dossier, rien de coché : deux lignes « Déjà présent » (SEC-7).
+    const third = await open(ownerId, projectId, dirA);
+    const r3 = await importFolder(projectId, third.scan, third.scan.typeKey!, new Set());
+    expect(r3.rows.map((r) => r.message)).toEqual([ALREADY_PRESENT, ALREADY_PRESENT]);
+    expect(r3.matches.map((m) => `${m.fileName} ${m.ref} ${m.title}`).sort()).toEqual(['Cachette.docx DOC-1 Cachette', 'Visible.docx DOC-2 Visible']);
+    // Lot 4 : « Zcachette » gagne un document pendant l'appel du 1er fichier (relecture avant le fichier suivant).
+    const dirD = folder(['Alpha.docx', 'Zcachette.docx']);
+    const fourth = await open(ownerId, projectId, dirD);
+    let hiddenZ = '';
+    before = onFile(1, async () => {
+      before = null;
+      const z = await open(ownerId, projectId, folder(['Zcachette.docx']));
+      hiddenZ = (await importFolder(projectId, z.scan, z.scan.typeKey!, z.selected)).created[0]!.ref;
+    });
+    const r4 = await importFolder(projectId, fourth.scan, fourth.scan.typeKey!, fourth.selected);
+    before = null;
+    expect(r4.rows.map((r) => [r.fileName, r.outcome, r.message ?? null])).toEqual([
+      ['Alpha.docx', 'created', null],
+      ['Zcachette.docx', 'skipped', GAINED_SKIP],
+    ]);
+    expect(r4.matches).toEqual([{ fileName: 'Zcachette.docx', ref: hiddenZ, title: 'Zcachette', gained: true }]);
+    // Rita : lit les projets, les imports et le seul document Visible.
+    await setRita([group('projects', 'read'), group('imports', 'read'), { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId: visible.itemId } }]);
+    try {
+      await as(ritaId);
+      await expect(app.call('items.get', { id: b1.created[0]!.itemId })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+      const cases = [
+        { batch: r2.batch!, file: 'Cachette.docx', ref: 'DOC-1', title: 'Cachette' },
+        { batch: r3.batch!, file: 'Cachette.docx', ref: 'DOC-1', title: 'Cachette' },
+        { batch: r4.batch!, file: 'Zcachette.docx', ref: hiddenZ, title: 'Zcachette' },
+      ];
+      for (const c of cases) {
+        const seen = await app.call('imports.get', { id: c.batch.id });
+        // Hors du nom de fichier (enregistré tel quel, limite du noyau), rien ne cite le document caché ni son titre.
+        const hiddenRows = seen.rows.filter((r) => r.title === c.file);
+        expect(hiddenRows).toHaveLength(1);
+        expect(hiddenRows[0]).toMatchObject({ outcome: 'skipped', itemId: null, ref: null });
+        const text = JSON.stringify(seen.rows.map((r) => ({ ...r, title: r.title === c.file ? '<nom du fichier>' : r.title })));
+        expect(text).not.toMatch(new RegExp(`${c.ref}(?!\\d)`));
+        expect(text).not.toContain(c.title);
+        expect([GAINED_SKIP, ALREADY_PRESENT]).toContain(hiddenRows[0]!.message);
+      }
+    } finally {
+      await as(ownerId);
+      await ritaFull();
+    }
+  }, 60_000);
+
+  it('« J’ai pris note » n’oublie que les rappels affichés : un rappel retenu après l’affichage reste à montrer', () => {
+    const mk = (ref: string): FolderImportReport => ({
+      refused: null,
+      rows: [],
+      created: [{ fileName: `${ref}.docx`, itemId: `id-${ref}`, ref, title: ref }],
+      interrupted: 'arrêt',
+      batch: null,
+      batchError: { code: 'CONFLICT', message: 'x' },
+      accountId: ownerId,
+      matches: [],
+    });
+    const projectId = 'P-note';
+    rememberUnrecorded(projectId, mk('DOC-7'));
+    rememberUnrecorded(projectId, { ...mk('DOC-9'), accountId: brunoId });
+    const shown = unrecordedFor(projectId, ownerId); // affiché au montage
+    rememberUnrecorded(projectId, mk('DOC-8')); // import encore en vol, retenu après l'affichage
+    forgetUnrecorded(projectId, ownerId, shown);
+    expect(unrecordedFor(projectId, ownerId).flatMap((r) => r.created.map((c) => c.ref))).toEqual(['DOC-8']);
+    expect(unrecordedFor(projectId, brunoId).flatMap((r) => r.created.map((c) => c.ref))).toEqual(['DOC-9']);
+  });
 });
