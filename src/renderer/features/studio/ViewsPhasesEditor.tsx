@@ -6,7 +6,9 @@ import { VIEW_KINDS, type MethodDefinition, type PhaseDef, type ProjectRoleDef, 
 import { move, uniqueKey, withoutUnavailableCards } from '../../../core/studio/editing';
 import { moduleColumnsFor } from '../../../core/domain/view-columns';
 import { Button } from '../../components/ui';
+import { withClosure, withDeliverableTypes, withExit } from '../../../core/studio/milestone-editing';
 import { BUILTIN_COLUMNS, VIEW_KIND_LABELS } from './labels';
+import { DeliverableTypesEditor, MilestoneEditor } from './MilestoneEditor';
 import { fid } from './paths';
 
 function ViewCard({ def, vi, onChange }: { def: MethodDefinition; vi: number; onChange: (def: MethodDefinition) => void }) {
@@ -265,7 +267,7 @@ export function PhasesEditor({ def, onChange }: { def: MethodDefinition; onChang
     <div id="studio-phases">
       <div className="banner banner-info">
         Phases : le déroulement des projets de cette méthode. Chaque projet passe d’une phase à la suivante par une décision de jalon (onglet
-        « Phases » du projet), avec les prérequis déclarés par la méthode ; ces prérequis ne se modifient pas encore ici et sont conservés. La
+        « Phases » du projet) ; les éléments attendus, les prérequis de chaque jalon, la dérogation et le jalon de clôture se règlent ici. La
         durée indicative, facultative, sert seulement à suggérer la date d’un jalon : chaque projet garde sa date libre.
       </div>
       {def.phases.length === 0 && <p className="muted">Aucune phase : la méthode n’impose pas de déroulement.</p>}
@@ -325,11 +327,12 @@ export function PhasesEditor({ def, onChange }: { def: MethodDefinition; onChang
               {roles.length > 0 &&
                 (['owner', 'decider'] as const).map((as) => (
                   <div className="studio-label" key={as}>
-                    <label htmlFor={fid('phases', i, as === 'owner' ? 'ownerRole' : 'deciderRole')}>
+                    <label htmlFor={as === 'owner' ? fid('phases', i, 'ownerRole') : fid('phases', i, 'exit', 'deciderRole')}>
                       {as === 'owner' ? `Rôle pilote de la phase ${i + 1}` : `Rôle décideur du jalon de la phase ${i + 1}`}
                     </label>
                     <select
-                      id={fid('phases', i, as === 'owner' ? 'ownerRole' : 'deciderRole')}
+                      // Identifiant au chemin du contrat (`phases[i].exit.deciderRole`) : une erreur de validation y mène.
+                      id={as === 'owner' ? fid('phases', i, 'ownerRole') : fid('phases', i, 'exit', 'deciderRole')}
                       value={(as === 'owner' ? p.ownerRole : p.exit?.deciderRole) ?? ''}
                       onChange={(e) => setPhases(def.phases.map((x, j) => (j === i ? withPhaseRole(x, as, e.target.value) : x)))}
                     >
@@ -343,6 +346,15 @@ export function PhasesEditor({ def, onChange }: { def: MethodDefinition; onChang
                   </div>
                 ))}
             </div>
+            <DeliverableTypesEditor def={def} phase={p} index={i} onChange={(keys) => setPhases(def.phases.map((x, j) => (j === i ? withDeliverableTypes(x, keys) : x)))} />
+            <MilestoneEditor
+              def={def}
+              milestone={p.exit}
+              phase={p}
+              base={['phases', i, 'exit']}
+              title={`Jalon de sortie de la phase ${i + 1}`}
+              onChange={(exit) => setPhases(def.phases.map((x, j) => (j === i ? withExit(x, exit) : x)))}
+            />
             <div className="studio-card-actions">
               <code className="studio-key">{p.key}</code>
               <Button size="sm" variant="ghost" aria-label={`Monter la phase ${p.label}`} disabled={i === 0} onClick={() => setPhases(move(def.phases, i, -1))}>
@@ -369,6 +381,9 @@ export function PhasesEditor({ def, onChange }: { def: MethodDefinition; onChang
           Ajouter la phase
         </Button>
       </form>
+      <div className="studio-card" id="studio-closure-card">
+        <MilestoneEditor def={def} milestone={def.closure} phase={null} base={['closure']} title="Jalon de clôture du projet" onChange={(closure) => onChange(withClosure(def, closure))} />
+      </div>
       <ProjectRolesEditor def={def} onChange={onChange} />
     </div>
   );

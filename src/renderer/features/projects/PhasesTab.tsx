@@ -10,6 +10,8 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { PersonInput } from '../../components/PersonInput';
+import { choiceNamed, usePeople } from '../../components/people-context';
 import type { ProjectContext } from '../types';
 import { StateBadge } from './StateBadge';
 import { findWorkflow } from '../../../core/domain/method-model';
@@ -266,10 +268,13 @@ function ProjectRoles({ ctx, roles }: { ctx: ProjectContext; roles: ProjectRoleV
   const [error, setError] = useState<ApiError | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const writable = ctx.project.status === 'active';
+  // Personnes proposées (PIL-P) : un nom choisi parmi les comptes de l'équipe relie le rôle à ce compte (`accountId`).
+  const people = usePeople();
   const assign = async (r: ProjectRoleView, person: string | null) => {
     setError(null);
+    const account = person && people ? choiceNamed(person, people) : null;
     try {
-      await call('phases.assignRole', { projectId: ctx.project.id, roleKey: r.key, person });
+      await call('phases.assignRole', { projectId: ctx.project.id, roleKey: r.key, person, ...(account?.accountId ? { accountId: account.accountId } : {}) });
       setDrafts(({ [r.key]: _d, ...rest }) => rest);
       toast.success(person ? `Rôle « ${r.label} » attribué à ${person}` : `Attribution du rôle « ${r.label} » retirée`);
     } catch (e) {
@@ -311,8 +316,16 @@ function ProjectRoles({ ctx, roles }: { ctx: ProjectContext; roles: ProjectRoleV
                           void assign(r, draft.trim() || null);
                         }}
                       >
-                        <input aria-label={`Personne du rôle « ${r.label} »`} value={draft} maxLength={200} onChange={(e) => setDrafts({ ...drafts, [r.key]: e.target.value })} />
-                        <Button size="sm" type="submit" disabled={draft.trim() === (r.person ?? '')}>
+                        <PersonInput
+                          id={`project-role-${r.key}`}
+                          aria-label={`Personne du rôle « ${r.label} »`}
+                          value={draft}
+                          maxLength={200}
+                          choices={people}
+                          onChange={(v) => setDrafts({ ...drafts, [r.key]: v })}
+                        />
+                        {/* Aussi pour relier au compte un rôle déjà attribué au même nom sans compte (avant PIL-P). */}
+                        <Button size="sm" type="submit" disabled={draft.trim() === (r.person ?? '') && (choiceNamed(draft, people ?? [])?.accountId ?? null) === (r.accountId ?? null)}>
                           Enregistrer
                         </Button>
                       </form>

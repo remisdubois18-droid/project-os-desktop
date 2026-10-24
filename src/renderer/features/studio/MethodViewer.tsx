@@ -4,6 +4,7 @@ import type { FieldDef, MethodDefinition } from '../../../core/contracts/method'
 import { displayValue } from '../../../core/domain/fields';
 import { describeCondition, describeConditions, describeExpression } from '../../../core/studio/condition-builder';
 import { simulateMethod } from '../../../core/studio/simulation';
+import { describeCheck } from '../../../core/studio/milestone-editing';
 import { formSections, TRAIT_LABELS } from '../../../core/domain/method-model';
 import { moduleColumns } from '../../../core/domain/view-columns';
 import { Badge, formatDateTime } from '../../components/ui';
@@ -212,11 +213,39 @@ export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
                 {p.label}
                 {p.description && <span className="muted small"> — {p.description}</span>}
                 {p.suggestedDurationDays && <span className="muted small"> · durée indicative : {p.suggestedDurationDays} jour{p.suggestedDurationDays > 1 ? 's' : ''} (date de jalon suggérée, jamais imposée)</span>}
+                {p.deliverableTypes && p.deliverableTypes.length > 0 && (
+                  <div className="small" data-deliverables>
+                    Éléments attendus : {p.deliverableTypes.map((k) => def.objectTypes.find((t) => t.key === k)?.pluralLabel ?? k).join(', ')}
+                  </div>
+                )}
+                <MilestoneSummary def={def} milestone={p.exit} inPhase title={`Jalon de sortie${p.exit?.label ? ` « ${p.exit.label} »` : ''}`} />
               </li>
             ))}
           </ol>
         )}
+        <h3>Clôture du projet</h3>
+        <MilestoneSummary def={def} milestone={def.closure} inPhase={false} title={`Jalon de clôture${def.closure?.label ? ` « ${def.closure.label} »` : ''}`} />
       </section>
+    </div>
+  );
+}
+
+/** Prérequis d'un jalon (UC-09, stu-T1) : contrôlés avant la décision, qui reste humaine. */
+function MilestoneSummary({ def, milestone, inPhase, title }: { def: MethodDefinition; milestone: MethodDefinition['closure']; inPhase: boolean; title: string }) {
+  const checks = milestone?.checks ?? [];
+  return (
+    <div className="small" data-milestone>
+      {title} : {checks.length === 0 ? 'simple décision, sans prérequis' : `${checks.length} prérequis contrôlé(s) avant la décision`}
+      {milestone?.derogable ? ', dérogation motivée permise' : ''}.
+      {checks.length > 0 && (
+        <ul>
+          {checks.map((c, j) => (
+            <li key={j}>
+              « {c.message} » — <span className="muted">{describeCheck(def, c, inPhase)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
