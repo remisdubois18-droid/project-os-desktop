@@ -1356,6 +1356,15 @@ export class SyncService {
     for (const id of new Set(tx.notices.map((n) => n.entityId))) {
       this.s.db.run('INSERT INTO sync_received_entities (op_id, entity_id, account_id) VALUES (?, ?, ?) ON CONFLICT (op_id, entity_id) DO NOTHING', tx.operationId, id, r.accountId);
     }
+    // Écriture de ce poste dont un réalignement avait retiré l'effet (`effect_absent`, T1c) : marque levée et entrée
+    // annotée **dans la transaction du rejeu** (mineur 3 de la relecture de T1c) — un arrêt entre le rejeu et la suite du
+    // tirage ne la fait jamais rejouer une seconde fois (au tirage suivant, elle est « connue »). Limite : un rejeu qui
+    // échoue **après** une transaction validée (aucun module ne le produit aujourd'hui) laisse la marque levée ; le tirage
+    // (plus bas) passe alors `sync_received` à `failed` et annote l'entrée « rejeu raté » — jamais un second rejeu.
+    if (this.effectAbsent(tx.operationId)) {
+      this.s.db.run(`UPDATE sync_ops SET effect_absent = 0 WHERE id = ?`, tx.operationId);
+      annotateRecoveryOutcome(this.s.db, tx.operationId, 'retained', { keep: true });
+    }
     if (this.s.db.get('SELECT 1 AS x FROM sync_received WHERE id = ?', tx.operationId)) return;
     this.s.db.run(
       `INSERT INTO sync_received (id, point_seq, method, account_name, account_id, outcome, error, received_at) VALUES (?, ?, ?, ?, ?, 'applied', NULL, ?)`,
@@ -2829,6 +2838,10 @@ export class SyncService {
                     annotateRecoveryOutcome(this.s.db, r.id, 'retained-elsewhere');
                   } else annotateRecoveryOutcome(this.s.db, r.id, 'retained-elsewhere');
                 }
+              } else {
+                // Écriture déjà versée au dossier (en attente sur un projet perdu au réalignement) puis acceptée par le
+                // point (droit rendu entre-temps) : entrée annotée « retenue », jamais retirée ; sans entrée : rien.
+                annotateRecoveryOutcome(this.s.db, r.id, 'retained', { keep: true });
               }
               if (r.seq !== null) {
                 this.s.db.run(
@@ -3012,14 +3025,17 @@ export class SyncService {
             }
             if (absent) {
               if (r.ok) {
-                // Effet appliqué : marque levée, entrée annotée (« retenue ailleurs » déjà posée au renvoi : gardée).
+                // Effet appliqué : marque levée, entrée annotée (« retenue ailleurs » déjà posée au renvoi : gardée). Déjà fait
+                // dans la transaction du rejeu (`receiveInReplay`) ; ici pour un rejeu sans aucune écriture (effet déjà là).
                 this.s.tx(() => {
                   this.s.db.run(`UPDATE sync_ops SET effect_absent = 0 WHERE id = ?`, op.id);
                   annotateRecoveryOutcome(this.s.db, op.id, 'retained', { keep: true });
                 });
               } else {
-                // Rejeu raté : la marque reste, l'échec est consigné (ligne « own » de la réception passée à `failed`, avec
-                // son motif) et compté « reçue non appliquée » — jamais compté reçu ; entrée annotée, rien n'est retiré.
+                // Rejeu raté : la marque reste, l'échec est consigné (ligne « own » de la réception passée à `failed`, avec son
+                // motif) et compté « reçue non appliquée » — jamais compté reçu ; entrée annotée, rien n'est retiré. (Rejeu
+                // raté **après** une transaction validée — aucun module ne le produit pour une opération reçue aujourd'hui :
+                // la marque a été levée par cette transaction, l'effet est en partie là ; l'entrée dit « rejeu raté ».)
                 this.s.tx(() => {
                   this.s.db.run(`UPDATE sync_received SET outcome = 'failed', error = ? WHERE id = ?`, JSON.stringify({ code: r.error.code, message: r.error.message }), op.id);
                   annotateRecoveryOutcome(this.s.db, op.id, 'replay-failed', { message: r.error.message });

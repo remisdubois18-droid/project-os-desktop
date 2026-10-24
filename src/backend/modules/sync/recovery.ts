@@ -23,14 +23,17 @@
  *   effacer (seule action qui retire, avec confirmation).
  */
 import { chmodSync, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { basename, isAbsolute, join } from 'node:path';
+import { basename, join } from 'node:path';
 import { CAPABILITY_PRECISIONS } from '../../../core/access/catalog';
-import { fileRefsOf, type FileRef } from '../../../core/contracts/capture';
+import { fileRefsOf, matchesMethodPattern, STATION_METHOD_PATTERNS, type FileRef } from '../../../core/contracts/capture';
 import type { SyncRecoveryItem, SyncRecoveryKind, SyncRecoveryList, SyncRecoveryOpened, SyncRecoveryOutcome } from '../../../core/contracts/api/sync';
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
 import { JOURNAL_REASON_LABELS, JOURNAL_STATE_LABELS, sameValue } from '../../../core/sync';
 import type { Db } from '../../db/sqlite';
+import { copyExportFile, prepareExportTarget, writeExportFile, type ExportTarget } from '../../util/export-target';
+import { copyFileAtomic } from '../../util/files';
+import { refuseInsideDirectory, requireAbsolute } from '../../util/paths';
 import { workspacePaths } from '../../workspace/layout';
 import type { WorkspaceSession } from '../../workspace/session';
 import { enteredValues, hasNoReplicatedEffect, type RecoveryChange } from './recovery-fields';
@@ -201,6 +204,8 @@ export class RecoveryPlanner {
   readonly files: RecoveryFileCopy[] = [];
   readonly counts: RecoveryCounts = { contents: 0, operation: 0, refusedValue: 0 };
   private readonly withRefusedValue = new Set<string>();
+  /** Écritures « à envoyer » d'un projet perdu qui restent en attente après le report (`notePendingOnLostProject`). */
+  private readonly pendingOnLost = new Set<string>();
 
   constructor(
     private readonly o: {
@@ -220,6 +225,14 @@ export class RecoveryPlanner {
 
   get total(): number {
     return this.counts.contents + this.counts.operation + this.counts.refusedValue;
+  }
+
+  /**
+   * Écriture en attente qui porte sur un projet perdu sans être tenue « hors de votre portée » par le report du journal :
+   * son effet quitte la copie, sa réapplication échouera ; versée comme une écriture « hors de votre portée ».
+   */
+  notePendingOnLostProject(opId: string): void {
+    this.pendingOnLost.add(opId);
   }
 
   /** Entrées déjà gardées par la copie d'origine : reportées entières (lignes vides des entrées effacées comprises). */
@@ -318,16 +331,27 @@ export class RecoveryPlanner {
       const fields = parseJson<{ key: string; mine: unknown; theirs: unknown }[]>(c.fields, []);
       const kept = fields.filter((f) => f && typeof f.key === 'string' && f.mine !== undefined && differsFromServed(db, c.entity_kind, c.entity_id, f));
       if (!kept.length) continue;
+      // Conflit d'une opération qui n'est pas une écriture de ce poste (opération **reçue** non appliquée ici :
+      // `recordConflict(op.id, null, …)`, compte nul) : ce n'est pas un travail de ce poste jamais accepté, et une entrée
+      // sans compte ne serait présentée à personne. Il reste reporté et ouvert, comme avant T1c (majeur 3 de la relecture
+      // de T1c ; essai (14 ter)).
+      const op = hasTable(this.o.oldDb, 'sync_ops') ? this.o.oldDb.get<{ method: string; account_id: string | null; at: string }>(`SELECT method, account_id, at FROM sync_ops WHERE id = ?`, c.op_id) : undefined;
+      const accountId = c.account_id ?? op?.account_id ?? null;
+      if (!op || !accountId) continue;
       if (this.exists(c.op_id, 'refused-value', c.id)) {
         this.withRefusedValue.add(c.op_id);
         continue;
       }
-      const op = this.o.oldDb.get<{ method: string; account_id: string; at: string }>(`SELECT method, account_id, at FROM sync_ops WHERE id = ?`, c.op_id);
+      // Écriture déjà gardée par une entrée `operation` (réalignement précédent, où la valeur servie égalait la sienne),
+      // ligne effacée comprise : sa valeur est déjà au dossier, ou son effacement a été choisi — rien n'est versé de
+      // nouveau ; le conflit reste tel quel (minor 1 de la seconde relecture de T1c, essai (17 ter)). Pendant de
+      // `hasRefusedValue` : une seule entrée par écriture, dans les deux sens.
+      if (this.exists(c.op_id, 'operation', 'operation')) continue;
       const id = newId();
       const payload = {
-        method: op?.method ?? null,
-        methodLabel: methodLabel(op?.method),
-        at: op?.at ?? c.detected_at,
+        method: op.method,
+        methodLabel: methodLabel(op.method),
+        at: op.at,
         conflictKind: c.kind,
         entity: { kind: c.entity_kind, id: c.entity_id },
         values: Object.fromEntries(kept.map((f) => [f.key, f.mine ?? null])),
@@ -336,11 +360,11 @@ export class RecoveryPlanner {
       this.insert({
         id,
         kind: 'refused-value',
-        account_id: c.account_id ?? op?.account_id ?? null,
+        account_id: accountId,
         origin_project_id: c.project_id,
         entity_kind: c.entity_kind,
         entity_id: c.entity_id,
-        label: methodLabel(op?.method),
+        label: methodLabel(op.method),
         payload: stored.text,
         size: null,
         sha256: null,
@@ -372,11 +396,25 @@ export class RecoveryPlanner {
       else if (resendable) reason = 'effect-absent';
       else if (op.state === 'local' && op.reason !== 'in-point-state') reason = op.reason ?? 'local';
       else if (op.state === 'interrupted' && Number(op.transactions) > 0) reason = 'interrupted-partial';
-      if (reason === null || hasNoReplicatedEffect(op.method)) continue;
+      else if (op.state === 'pending' && this.pendingOnLost.has(op.id)) reason = 'out-of-scope';
+      // Méthodes du poste (`sync.*`, `access.selectAccount`… : `STATION_METHOD_PATTERNS`) : jamais captées ni versées
+      // (un `sync.syncNow` interrompu par l'échange du réalignement reste au journal, sans effet répliqué).
+      if (reason === null || hasNoReplicatedEffect(op.method) || matchesMethodPattern(op.method, STATION_METHOD_PATTERNS)) continue;
       if (resendable && cols.has('effect_absent')) db.run(`UPDATE sync_ops SET effect_absent = 1 WHERE id = ?`, op.id);
-      if (this.withRefusedValue.has(op.id) || this.exists(op.id, 'operation', 'operation')) continue;
+      if (this.hasRefusedValue(op.id) || this.exists(op.id, 'operation', 'operation')) continue;
       this.addOperation(op, reason);
     }
+  }
+
+  /**
+   * Écriture déjà gardée par la valeur de son conflit (`refused-value`) : versée par ce report, ou par un réalignement
+   * précédent (ligne reportée par `carryExisting`, **ligne effacée comprise**). Le conflit d'un réalignement précédent est
+   * déjà `realigned` et n'est plus relu par `addRefusedValues` : sans la lecture de la table, l'écriture (`refused` au
+   * journal) recevrait une seconde entrée, ou serait versée de nouveau après son effacement (bloquant 1 de la relecture
+   * de T1c ; essai (17 bis)).
+   */
+  private hasRefusedValue(opId: string): boolean {
+    return this.withRefusedValue.has(opId) || !!this.o.prepDb.get(`SELECT 1 AS x FROM sync_recovery_items WHERE origin_operation_id = ? AND kind = 'refused-value'`, opId);
   }
 
   private addOperation(op: OpFacts, reason: string): void {
@@ -384,7 +422,7 @@ export class RecoveryPlanner {
     const params = parseJson<unknown>(op.params, null);
     const createdIds = parseJson<unknown[]>(op.created_ids, []).filter((x): x is string => typeof x === 'string');
     const changes = parseJson<RecoveryChange[] | null>(op.changes ?? null, null);
-    const { values, counts } = enteredValues(op.method, params, { created: createdIds.length > 0, changes: Array.isArray(changes) ? changes : null });
+    const { values, counts } = enteredValues(op.method, params, { created: createdIds.length > 0, changes: Array.isArray(changes) ? changes : null, transactions: Number(op.transactions) });
     const entity = this.entityOf(params, createdIds);
     // Fichiers des objets créés présents dans la copie d'origine et absents de la copie préparée (`objectFileDirs`).
     const files: string[] = [];
@@ -636,32 +674,51 @@ export class RecoveryService {
     return { item, payload, text: readableText(item, payload), absolutePath: absolute && existsSync(absolute) ? absolute : null };
   }
 
-  /** Export vers un dossier choisi : fichier pour un contenu, JSON de la ligne stockée pour une écriture ou une valeur. */
+  /**
+   * Export vers un dossier choisi : fichier pour un contenu, JSON de la ligne stockée pour une écriture ou une valeur, et
+   * dossier des fichiers gardés d'une écriture. Règle commune des exports (R-41, V7-08, `util/export-target.ts`), majeur 4
+   * de la relecture de T1c : jamais dans le dossier de l'espace ouvert (chemin réel) ; chaque nom est libre (« nom (2) »),
+   * un nom déjà pris par **n'importe quelle** entrée du dossier, lien pendant compris, n'est jamais réutilisé ni suivi ;
+   * chaque fichier est contrôlé par `prepareExportTarget` puis écrit par création atomique (`writeExportFile`,
+   * `copyExportFile`, `copyFileAtomic`), jamais en remplaçant un fichier ; un lien dans un dossier gardé est refusé.
+   * Tout est contrôlé avant la première écriture.
+   */
   async export(ids: readonly string[], destination: string): Promise<{ files: string[] }> {
-    if (!isAbsolute(destination) || !statSync(destination, { throwIfNoEntry: false })?.isDirectory()) {
+    const workspaceDir = this.s.info.directory;
+    const dest = requireAbsolute(destination, EXPORT_EXAMPLE);
+    refuseInsideDirectory(workspaceDir, dest, EXPORT_WHAT);
+    if (!statSync(dest, { throwIfNoEntry: false })?.isDirectory()) {
       throw new PosError('VALIDATION', 'Choisissez un dossier existant pour l’export.', [{ path: 'destination', message: 'Dossier existant attendu.' }]);
     }
     const rows = [...new Set(ids)].map((id) => this.row(id));
-    const written: string[] = [];
+    const reserved = new Set<string>();
+    const target = (name: string) => prepareExportTarget(join(dest, freeName(dest, name, reserved)), { workspaceDir, what: EXPORT_WHAT, example: EXPORT_EXAMPLE });
+    type Step = { kind: 'copy'; source: string; to: ExportTarget } | { kind: 'json'; text: string; to: ExportTarget } | { kind: 'tree'; source: string; to: string };
+    const steps: Step[] = [];
     for (const r of rows) {
       const short = r.id.slice(0, 8);
-      const source = r.file_path ? join(this.s.info.directory, ...r.file_path.split('/')) : null;
+      const source = r.file_path ? join(workspaceDir, ...r.file_path.split('/')) : null;
       if (r.kind === 'contents' && source && existsSync(source)) {
-        const target = freeName(destination, safeName(r.label) || `${short}.bin`);
-        copyFileSync(source, target);
-        // Copie exportée : à la personne, modifiable (le contenu gardé au dossier est en lecture seule).
-        chmodSync(target, 0o644);
-        written.push(target);
+        refuseLinks(source);
+        steps.push({ kind: 'copy', source, to: target(safeName(r.label) || `${short}.bin`) });
         continue;
       }
-      const target = freeName(destination, `${safeName(r.label) || 'entree'}-${short}.json`);
       const stored = { id: r.id, kind: r.kind, label: r.label, reason: r.reason, createdAt: r.created_at, entity: { kind: r.entity_kind, id: r.entity_id }, originProjectId: r.origin_project_id, outcome: r.outcome, outcomeAt: r.outcome_at, payload: parseJson<unknown>(r.payload, null) };
-      writeFileSync(target, `${JSON.stringify(stored, null, 2)}\n`);
-      written.push(target);
+      steps.push({ kind: 'json', text: `${JSON.stringify(stored, null, 2)}\n`, to: target(`${safeName(r.label) || 'entree'}-${short}.json`) });
       if (source && existsSync(source)) {
-        const dir = freeName(destination, `${safeName(r.label) || 'entree'}-${short}`);
-        cpSync(source, dir, { recursive: true });
-        written.push(dir);
+        refuseLinks(source);
+        const dir = join(dest, freeName(dest, `${safeName(r.label) || 'entree'}-${short}`, reserved));
+        refuseInsideDirectory(workspaceDir, dir, EXPORT_WHAT);
+        steps.push({ kind: 'tree', source, to: dir });
+      }
+    }
+    const written: string[] = [];
+    for (const step of steps) {
+      if (step.kind === 'copy') written.push((await copyExportFile(step.source, step.to, EXPORT_FAILURE)).path);
+      else if (step.kind === 'json') written.push(writeExportFile(step.to, step.text, EXPORT_FAILURE).path);
+      else {
+        await copyTreeForExport(step.source, step.to);
+        written.push(step.to);
       }
     }
     return { files: written };
@@ -717,14 +774,45 @@ function safeName(name: string): string {
     .slice(0, 120);
 }
 
-/** Nom libre dans un dossier : jamais d'écrasement (« nom (2).ext »). */
-function freeName(dir: string, name: string): string {
+/** Nom libre dans un dossier : jamais d'écrasement (« nom (2).ext ») ; une entrée existante, lien pendant compris
+ * (`lstat`, jamais suivi), ou un nom déjà retenu par cet export n'est jamais réutilisé. */
+function freeName(dir: string, name: string, reserved: Set<string>): string {
   const dot = name.lastIndexOf('.');
   const stem = dot > 0 ? name.slice(0, dot) : name;
   const ext = dot > 0 ? name.slice(dot) : '';
-  let candidate = join(dir, name);
-  for (let i = 2; existsSync(candidate); i++) candidate = join(dir, `${stem} (${i})${ext}`);
+  const taken = (n: string) => reserved.has(n) || !!lstatSync(join(dir, n), { throwIfNoEntry: false });
+  let candidate = name;
+  for (let i = 2; taken(candidate); i++) candidate = `${stem} (${i})${ext}`;
+  reserved.add(candidate);
   return candidate;
+}
+
+const EXPORT_WHAT = 'L’export du travail non retenu';
+const EXPORT_EXAMPLE = 'C:\\Dossier\\export';
+const EXPORT_FAILURE = 'L’export du travail non retenu a échoué : rien n’a été remplacé.';
+
+/** Un lien (symbolique, jonction) dans un fichier ou un dossier gardé n'est jamais suivi à l'export. */
+function refuseLinks(path: string): void {
+  const st = lstatSync(path);
+  if (st.isSymbolicLink()) throw new PosError('CONFLICT', 'Un lien se trouve dans le travail gardé : rien n’a été exporté.', { path });
+  if (st.isDirectory()) for (const name of readdirSync(path)) refuseLinks(join(path, name));
+}
+
+/** Copie d'un dossier gardé vers un **nouveau** dossier (création exclusive), fichier par fichier, par copie atomique. */
+async function copyTreeForExport(source: string, target: string): Promise<void> {
+  try {
+    mkdirSync(target);
+  } catch (e) {
+    throw new PosError('CONFLICT', `Le dossier « ${basename(target)} » existe déjà : rien n’a été remplacé.`, { path: target, message: e instanceof Error ? e.message : String(e) });
+  }
+  for (const name of readdirSync(source)) {
+    const from = join(source, name);
+    const to = join(target, name);
+    const st = lstatSync(from);
+    if (st.isSymbolicLink()) throw new PosError('CONFLICT', 'Un lien se trouve dans le travail gardé : il n’est pas exporté.', { path: from });
+    if (st.isDirectory()) await copyTreeForExport(from, to);
+    else await copyFileAtomic(from, to, { failure: EXPORT_FAILURE });
+  }
 }
 
 /** Lecture d'un fichier gardé (essais, consultation). */
