@@ -232,6 +232,41 @@ responsabilités de la coordination (`UC21.export-graphe`, `TECH.capture-operati
 
 ## Livraisons à intégrer
 
+### Tranches SEC-2 livrées à intégrer (état au 2026-10-24)
+
+Chaque tranche : sonde rouge à la tête, correctif, essais capables d'échouer (défauts réinjectés détectés), relecture
+hostile Opus 5.5 xhigh jusqu'à « approuvé ». Branche fusionnée avec l'assemblage de la coordination `34932a51` (`31fb59e2`,
+`backup/index.ts` fusionné sans conflit après SAV-1).
+
+| Tranche | Commits (branche SEC) | Objet | Relecture | Point d'intégration |
+|---|---|---|---|---|
+| **SEC-2c** Journal de l'espace (REV-IA-3, SEC-5) | `ece3bdc1`, `68297d69`, `ddcf02a9`, `3dabf50f` | `backup.auditQuery/auditFacets/auditExportCsv` filtrés avant total, pagination, facettes et export ; événements sans projet et motifs de refus d'autrui réservés à l'administrateur ; lecture tenue d'une seule invitation exclue ; noms (anciens compris) d'un projet non lu neutralisés ; `auditIntegrity` réservé à l'administrateur | approuvé au 2e tour | **livrée** ; `backup/audit.ts` (C-3, D-SEC-4) et aide `audit` de `backup/index.ts` (D-SEC-10, après SAV-1) ; e2e `tests/e2e/sec2c-journal.spec.ts` |
+| **SEC-2d** extensions à code sous Windows/macOS (REV-IA-5 a, SEC-6) | `7099f438`, `74a18180`, `14580a8e` | règle unique `src/core/extensions/platform.ts`, fermée par défaut (Linux seul, avec hôte) ; installation, paquet mixte (refusé en entier), réactivation, accord, exécution, planification, panneaux, écran ; contenu seul inchangé ; recette X4 par `declareQualificationHost` (absente du produit construit) | approuvé au 2e tour | **livrée** ; écrans et `fake-host.ts` de N (D-SEC-8, CH-112) ; recette WIN-X4 avant `codex/resolution-windows-x4` (D-SEC-9) ; `probe.ts` (D-SEC-6) **non encore aligné** : deux listes de plateformes |
+| **SEC-2e** lecture d'invité, nom de projet (SEC-2) | `e86b5626`, `fdfc5d35` | `extensions.activity` : exécution qui n'a touché que ce que le compte tient d'une invitation masquée ; pièce jointe absente des tables sur un poste en copie ; `imports.preview` : nom d'un projet non vu masqué | approuvé au 2e tour | **livrée** |
+| **SEC-2f** nom d'un projet listé (SEC-9) | `ea69dc27` | l'aperçu d'import affiche le nom d'un projet que le compte voit dans `projects.list` (règle prudente du portefeuille) | approuvé au 1er tour | **livrée** |
+| **SEC-2a** totaux du portefeuille (REV-PI-2) | `323aa569`, `5d97c81f`, `5080bdb5` | `overview` et `workload` sur les seuls projets vus (jamais plus que `projects.list`) et objets lus ; totaux = somme des lignes ; agrégats, `excluded`, conflits, code et phase d'un projet non lu | approuvé au 2e tour | **livrée, avec décision du propriétaire SEC-8 « Intégrer tout de suite »** (2026-10-24) : la lenteur (jusqu'à ~5 s pour un compte partiel à 30 permissions de type sur 12 000 objets, ~0,9-1,4 s sinon ; administrateur et mode individuel non ralentis) est une limite écrite, levée par D-SEC-11 (UC08). **Écart à arbitrer** : la coordination demandait (2026-10-24) de ne pas intégrer avant D-SEC-11 ; le propriétaire a choisi l'inverse le même jour — la session SEC suit la décision du propriétaire et le signale ici. `sec-SEC-2a-cat` (D-SEC-3) après l'intégration. |
+
+SEC-2b (import de dossier sans trace) : **non construite dans la zone SEC** — le correctif est dans `documents.importFile`
+(D-SEC-1, transmis à SD) et l'écran d'import (D-SEC-2, passage accordé, à construire). SEC-3r : attend le contrat de la grille.
+
+**Vérifications sur la branche** (`31fb59e2` puis SEC-2f `ea69dc27`) : `npm run typecheck` 0 erreur ; `lint:boundaries`
+conformes ; `lint:overlaps` aucun chevauchement ; suite complète `TMPDIR=/dev/shm/sec npx vitest run --maxWorkers=3` sur
+`31fb59e2` : 5 659 passés, 10 échecs dans 6 fichiers, tous d'environnement connus (`documents-one`, `formats-pieces` ×2,
+`formats-matrix` : lecteur OneNote absent ; `extensions-x3*` : TMPDIR de /dev, verts sans TMPDIR) ; après SEC-2f, essais
+ciblés 305 passés. e2e : extensions (15 passés, 1 sauté hôte non root) et Journal (`sec2c-journal` + `access`, 2/2) lancés par
+les agents sur les arbres de tranche.
+
+**Ligne proposée pour `ACCESS_NOTICES`** : « Journal de l'espace : chaque compte n'y voit que les événements des éléments qu'il
+lit ; les événements sans projet, les motifs de refus des autres et le contrôle d'intégrité sont réservés à l'administrateur.
+Extensions qui exécutent du code : désactivées sous Windows et macOS (les extensions de contenu restent utilisables). »
+
+**Restent ouverts** (hors zone ou décision) : D-SEC-1 (SD), D-SEC-5 et D-SEC-11 (UC08), `probe.ts` (D-SEC-6), emplacement commun
+des quatre décideurs de lecture (D-SEC-4) ; `listsProject` (`access/service.ts`) ne vérifie pas « Lister les projets » : le
+message d'erreur d'une ligne d'aperçu peut nommer un projet à un compte à lecture étroite (hors zone, pour UC08) ; un compte qui
+ouvre la fiche sans lister voit le nom dans l'aperçu (déjà donné par `projects.get`) ; « une exécution manuelle refusée n'est
+plus inscrite » (SEC-2d) : ADR-N1 à corriger avec N.
+
+
 **Tranche SEC-1 (2026-10-20)** — UC-08 (droits), UC-21/UC-36 (portefeuille), UC-12/UC-19 (imports), UC-37/UC-38
 (extensions). 15 commits, de `f053947` à `e5d717d` (puis fusion de la coordination `edff5a0`), un par correctif ou tour :
 
