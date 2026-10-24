@@ -6,8 +6,10 @@
  *    pour un non-lecteur (même méthode que le Journal de l'espace, SEC-2c : `history.list` est exclu des lectures
  *    d'invité). Un invité qui a aussi un vrai droit de lecture la voit comme avant. `extensions.panels` garde la
  *    sémantique de `items.get` (invitation comprise).
- * 2. `imports.preview` — le nom d'un projet que le compte ne lit pas (`projects.get` refusé ; une invitation de réunion
- *    n'y entre pas) est remplacé par une mention neutre ; forme du contrat inchangée, exécution possible.
+ * 2. `imports.preview` — le nom d'un projet que le compte ne liste pas (une invitation de réunion n'y entre pas) est
+ *    remplacé par une mention neutre ; forme du contrat inchangée, exécution possible. Règle élargie par la tranche
+ *    SEC-2f (décision SEC-9 du propriétaire, 2026-10-24) : un projet que le compte voit dans `projects.list` sans lire sa
+ *    fiche (`projects.get` refusé) est nommé — essais `sec2f-nom-projet-liste.test.ts`.
  *
  * Mode individuel, administrateur et lecteur de tout : réponses strictement inchangées (`toEqual`), invitations
  * comprises. L'hôte est le DOUBLE DE TEST `FakeHost` (aucune isolation).
@@ -211,7 +213,7 @@ describe('SEC-2e — invité de réunion hors du journal d’activité ; nom de 
     expect(JSON.stringify(seen)).not.toContain(s.action.id);
   }, 60_000);
 
-  it('imports.preview : nom d’un projet non lu → mention neutre (invité ou non) ; forme inchangée ; exécution possible', async () => {
+  it('imports.preview : nom d’un projet non listé → mention neutre (invité ou non) ; listé sans la fiche → nommé (SEC-9) ; exécution possible', async () => {
     const s = await setup();
     const IMPORTS_ONLY = [group('imports'), group('imports', 'write')];
     const gil = await member(s.app, s.owner.id, 'Gil', s.m.id, IMPORTS_ONLY);
@@ -229,13 +231,16 @@ describe('SEC-2e — invité de réunion hors du journal d’activité ; nom de 
       await as(s.app, acc.id);
       expect(await code(s.app.call('projects.get', { id: s.alpha.id }))).toBe('FORBIDDEN');
       const pv: ImportPreview = await s.app.call('imports.preview', params);
+      if (acc === ivy) {
+        // Tranche SEC-2f (décision SEC-9) : Ivy liste Alpha par sa lecture des actions — le nom est montré, comme dans
+        // le refus de simulation d'une ligne (règle `listsProject` d'`access`) : point ouvert P-1 de la relecture SEC-2e
+        // levé (même règle des deux côtés).
+        expect(pv.project).toEqual(full.project);
+        continue;
+      }
       expect(pv.project).toEqual({ ...full.project, name: UNREAD_PROJECT });
       expect(JSON.stringify(pv)).not.toContain('SECRET-PNAME');
     }
-    // Note (relecture SEC-2e) : pour Ivy, l'absence de « SECRET-PNAME » ne tient que parce qu'elle a l'ÉCRITURE des
-    // actions (la simulation de la ligne passe). Sans écriture, le refus de simulation de la ligne nomme le projet (règle
-    // `listsProject` d'`access` : elle liste Alpha par sa lecture des actions), alors que `project.name` est neutre (règle
-    // `projects.get` du module) — point ouvert P-1, non une fuite.
     // Ivy lit l'action : la ligne est rapprochée ; l'empreinte (calculée sur l'aperçu neutre) vaut à l'exécution.
     await as(s.app, ivy.id);
     const pv: ImportPreview = await s.app.call('imports.preview', params);
