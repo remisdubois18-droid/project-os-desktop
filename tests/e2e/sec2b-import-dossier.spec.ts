@@ -5,10 +5,16 @@
  *    Rita (lignes Documents et Import) le voient ;
  * 2. droit du lot retiré pendant que l'écran est ouvert : clic sur « Importer » → refus clair, aucun document créé ;
  * 3. droit du lot retiré pendant l'import (entre le 1er et le 2e fichier) : l'écran relit les droits avant chaque
- *    fichier et s'arrête — 1 seul document créé (reprise R3) ; compte rendu « lot non enregistré » qui le nomme ; plus de
- *    bouton d'import ; « Relister les fichiers » : le document créé est reconnu, non coché → aucun doublon ;
+ *    fichier et s'arrête — 1 seul document créé (reprise R3), resté sans lot comme tout document déjà créé par l'import ;
+ *    compte rendu « lot non enregistré » qui le nomme ; plus de bouton d'import ; « Relister les fichiers » : le document
+ *    créé est reconnu, non coché → aucun doublon ;
  * 4. ligne Documents retirée pendant l'appel du 2e fichier : « Annuler » est désactivé pendant l'import (reprise R4) ;
  *    refus du noyau, import arrêté, lot tracé, refus rappelé au compte rendu.
+ * Second essai, écran quitté (navigation) pendant l'appel retenu du 2e fichier :
+ * 5. même compte : le démontage arrête la boucle (aucun 3e `documents.importFile`), lot des 2 documents enregistré ;
+ * 6. compte changé (Rita) pendant cet appel : refus `account_changed`, lot non enregistré, le document déjà créé reste
+ *    sans lot ; rappel à la réouverture de l'écran d'import du projet, au seul compte du clic (pas à Rita), jusqu'à
+ *    « J'ai pris note ».
  * Le retrait d'un droit « pendant l'import » est fait par le noyau réel (changement de rôle par l'administrateur), au
  * moment exact où l'écran envoie son 2e `documents.importFile` (appel en vol) ou juste après son 1er (entre deux
  * fichiers) : le canal IPC du processus principal est enveloppé pour ce seul essai (aucun appel n'est simulé ni sa
@@ -222,5 +228,127 @@ test('import d’un dossier : bouton absent sans droit, refus sans création, co
   await expect(page.getByRole('alert').first()).toContainText('Import arrêté après un refus');
   await expect(page.getByRole('button', { name: /^Importer \d/ })).toHaveCount(0);
   expect(await documentsOf(projects[2]!.id)).toEqual({ refs: ['DOC-1'], batches: 1 });
+  await app.close();
+});
+
+test('import d’un dossier, écran quitté pendant l’import : boucle arrêtée au démontage ; documents sans lot rappelés au seul compte du clic', async () => {
+  const s = sandbox();
+  const docs = join(s.root, 'Dossier projet');
+  mkdirSync(docs);
+  for (const name of ['Note de cadrage.txt', 'Planning.txt', 'Budget.txt']) writeFileSync(join(docs, name), `Contenu de ${name}`);
+  const { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Équipe');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Equipe'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  await nav.getByRole('button', { name: 'Aide', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Aide', exact: true })).toBeVisible();
+
+  await api(page, 'methods.importDefinition', { definition: documentsSimpleMethod() });
+  const projects = [] as { id: string }[];
+  for (const name of ['Delta', 'Epsilon']) projects.push(await api<{ id: string }>(page, 'projects.create', { name, methodKey: 'exemple.simple_documents' }));
+  const owner = (await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true })).currentAccount.id;
+  const rita = await api<{ id: string }>(page, 'access.createAccount', { name: 'Rita' });
+  const ritaRole = await api<{ id: string }>(page, 'access.createRole', { name: 'Rôle de Rita', permissions: [readAll, write('documents'), write('imports')] });
+  await api(page, 'access.assign', { accountId: rita.id, roleId: ritaRole.id, scope: WS });
+  const selectAccount = async (id: string, name: string) => {
+    await api(page, 'access.selectAccount', { accountId: id });
+    await expect(page.getByTestId('current-account')).toContainText(name);
+  };
+  const openImports = async (project: string) => {
+    await page.locator('.sidebar-sub').getByRole('button', { name: project }).click();
+    await page.getByRole('tab', { name: 'Imports' }).click();
+    await expect(page.getByRole('button', { name: 'Importer un fichier…' })).toBeVisible();
+  };
+  const openFolderScreen = async () => {
+    await page.getByRole('button', { name: 'Importer des documents…' }).click();
+    await expect(page.getByRole('heading', { name: 'Importer des documents existants' })).toBeVisible();
+  };
+  const listFolder = async () => {
+    await openFolderScreen();
+    await stubOpenDialog(app, docs);
+    await page.getByRole('button', { name: 'Parcourir…' }).click();
+    await expect(page.locator('tr[data-file="Budget.txt"]')).toBeVisible();
+  };
+  const documentsOf = async (projectId: string, back: string) => {
+    const [items, batches] = (await asOwner(app, { owner, back }, [
+      { method: 'items.list', params: { projectId } },
+      { method: 'imports.list', params: { projectId } },
+    ])) as [{ ref: string }[], unknown[]];
+    return { refs: items.map((i) => i.ref), batches: batches.length };
+  };
+  /** Quitter l'écran par la navigation (sans dossier lu, l'écran n'a pas de bouton « Annuler »). */
+  const leave = async () => {
+    await nav.getByRole('button', { name: 'Aide', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Aide', exact: true })).toBeVisible();
+  };
+  /** Clic sur « Importer », 2e fichier retenu, écran quitté par la navigation, puis appel relâché. */
+  const importThenLeave = async () => {
+    await page.getByRole('button', { name: 'Importer 3 documents' }).click();
+    await expect(page.getByRole('button', { name: 'Annuler' })).toBeDisabled();
+    await app.evaluate(async () => {
+      const g = globalThis as unknown as { __posRelease?: () => void };
+      while (!g.__posRelease) await new Promise((r) => setTimeout(r, 20));
+    });
+    await nav.getByRole('button', { name: 'Aide', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Aide', exact: true })).toBeVisible();
+    await app.evaluate(() => {
+      const g = globalThis as unknown as { __posRelease?: () => void };
+      const release = g.__posRelease!;
+      delete g.__posRelease;
+      release();
+    });
+  };
+
+  // 5. Même compte : le démontage arrête la boucle avant le 3e fichier ; le lot des 2 documents créés est enregistré.
+  await openImports('Delta');
+  await listFolder();
+  await asOwner(app, { owner, back: owner }, [], 'second-file', true);
+  await importThenLeave();
+  await expect.poll(() => documentsOf(projects[0]!.id, owner), { timeout: 15_000 }).toEqual({ refs: ['DOC-1', 'DOC-2'], batches: 1 });
+  await page.waitForTimeout(500);
+  expect(await documentsOf(projects[0]!.id, owner)).toEqual({ refs: ['DOC-1', 'DOC-2'], batches: 1 });
+  // Lot enregistré : rien à rappeler.
+  await openImports('Delta');
+  await openFolderScreen();
+  await expect(page.getByTestId('imports-docs-unrecorded')).toHaveCount(0);
+  await leave();
+
+  // 6. Compte changé (Rita) pendant l'appel retenu du 2e fichier : refusé, lot non enregistré, DOC-1 sans lot.
+  await openImports('Epsilon');
+  await listFolder();
+  await asOwner(app, { owner, back: rita.id }, [], 'second-file', true);
+  await importThenLeave();
+  await expect(page.getByTestId('current-account')).toContainText('Rita');
+  await expect.poll(() => documentsOf(projects[1]!.id, rita.id), { timeout: 15_000 }).toEqual({ refs: ['DOC-1'], batches: 0 });
+  // Rappel à la réouverture, au compte du clic.
+  await selectAccount(owner, 'root');
+  await openImports('Epsilon');
+  await openFolderScreen();
+  const reminder = page.getByTestId('imports-docs-unrecorded');
+  await expect(reminder).toContainText('Un import précédent s’est arrêté après que l’écran a été quitté : 1 document a été créé et reste dans le projet, sans lot d’import qui le rattache :');
+  await expect(reminder.getByRole('listitem')).toHaveText(['DOC-1 « Budget » (fichier Budget.txt)']);
+  await expect(reminder).toContainText('jamais enregistré au nom d’un autre compte');
+  await leave();
+  // Jamais à un autre compte.
+  await selectAccount(rita.id, 'Rita');
+  await openImports('Epsilon');
+  await openFolderScreen();
+  await expect(page.getByRole('heading', { name: 'Importer des documents existants' })).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(page.getByTestId('imports-docs-unrecorded')).toHaveCount(0);
+  await leave();
+  // Toujours là pour le compte du clic, jusqu'à « J'ai pris note ».
+  await selectAccount(owner, 'root');
+  await openImports('Epsilon');
+  await openFolderScreen();
+  await page.getByTestId('imports-docs-unrecorded').getByRole('button', { name: 'J’ai pris note' }).click();
+  await expect(page.getByTestId('imports-docs-unrecorded')).toHaveCount(0);
+  await leave();
+  await openImports('Epsilon');
+  await openFolderScreen();
+  await page.waitForTimeout(300);
+  await expect(page.getByTestId('imports-docs-unrecorded')).toHaveCount(0);
   await app.close();
 });

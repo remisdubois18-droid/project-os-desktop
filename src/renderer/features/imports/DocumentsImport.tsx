@@ -15,12 +15,21 @@
  * documents déjà créés (ils restent), sans jamais dire que rien n'a été fait. Après un import, le bouton reste
  * désactivé : un second import passe par une nouvelle lecture du dossier (nouveau lot ; les documents créés y sont
  * reconnus par leur titre, non cochés).
- * Limite (non atomique, comme `permissionFor`) : un changement reçu pendant l'appel d'un fichier laisse ce fichier
- * créé ; au plus un document par changement reste alors sans lot. Ce n'est pas une protection : le noyau contrôle
- * chaque appel (`documents.importFile` relève de SD, demande D-SEC-1).
+ * Au clic et avant chaque fichier suivant (mode équipe), un fichier coché qui a gagné depuis la lecture un document de
+ * même titre (créé entre-temps, hors de cet import) n'est pas importé : ligne « ignoré » du lot (R4 résiduel).
+ * Une lecture des droits qui échoue vaut refus, avec son propre message (jamais « le compte a changé ») ; le lot n'est
+ * enregistré que si une relecture finale réussit et confirme le compte du clic et son droit.
+ * Limite (non atomique, comme `permissionFor`) : au plus un document est créé après le changement (celui dont l'appel
+ * est en vol). Si le changement retire le droit du lot ou change le compte, le lot n'est pas enregistré (un lot d'import
+ * s'enregistre une seule fois, à la fin, et jamais au nom d'un autre compte) : **tous** les documents déjà créés par cet
+ * import restent sans lot. Écran encore ouvert : le compte rendu les nomme. Écran quitté (un changement de compte passe
+ * toujours par « Membres ») : l'import est retenu en mémoire de la fenêtre et rappelé à la réouverture de l'écran
+ * d'import du même projet, au seul compte du clic ; ce rappel est perdu à la fermeture de l'application, et rien ne le
+ * montre à un autre compte ni dans l'historique des imports. Ce n'est pas une protection : le noyau contrôle chaque
+ * appel (`documents.importFile` relève de SD, demande D-SEC-1).
  */
 import { useEffect, useRef, useState } from 'react';
-import type { DocumentScan, ImportBatchDetail } from '../../../core/contracts/api/imports';
+import type { DocumentCandidate, DocumentScan, ImportBatchDetail } from '../../../core/contracts/api/imports';
 import { ApiError, call, isAccountChanged, toApiError } from '../../api/client';
 import { loadGenerations, permissionFor, type Permission } from '../../components/permissions';
 import { plural } from '../../components/text';
@@ -48,6 +57,32 @@ export interface FolderImportReport {
   batch: ImportBatchDetail | null;
   /** Lot non enregistré (refus, compte changé ou erreur) alors que l'import a commencé. */
   batchError: ApiError | null;
+  /** Compte du clic (`undefined` en mode individuel, `null` si les droits n'ont pas pu être lus au clic). */
+  accountId: string | null | undefined;
+}
+
+/**
+ * Imports arrêtés écran quitté avec des documents créés sans lot (SEC-2b, limite) : retenus en mémoire de la fenêtre,
+ * par projet, et rappelés à la réouverture de l'écran au seul compte du clic. Perdus à la fermeture de l'application.
+ */
+const unrecorded = new Map<string, FolderImportReport[]>();
+
+/** Retient un import arrêté écran quitté s'il laisse des documents sans lot. */
+export function rememberUnrecorded(projectId: string, report: FolderImportReport): void {
+  if (report.batch || report.created.length === 0 || report.accountId === null) return;
+  unrecorded.set(projectId, [...(unrecorded.get(projectId) ?? []), report]);
+}
+
+/** Imports retenus pour ce projet et ce compte (jamais ceux d'un autre compte). */
+export function unrecordedFor(projectId: string, accountId: string | undefined): FolderImportReport[] {
+  return (unrecorded.get(projectId) ?? []).filter((r) => r.accountId === accountId);
+}
+
+/** Le compte a pris note : les rappels de ce projet pour ce compte sont oubliés. */
+export function forgetUnrecorded(projectId: string, accountId: string | undefined): void {
+  const rest = (unrecorded.get(projectId) ?? []).filter((r) => r.accountId !== accountId);
+  if (rest.length) unrecorded.set(projectId, rest);
+  else unrecorded.delete(projectId);
 }
 
 const RECORD_METHOD = 'imports.recordDocuments';
@@ -58,6 +93,7 @@ const RECORD_REFUSAL = `Import refusé : votre compte n’a pas la permission «
 const CREATE_REFUSAL = `Import refusé : votre compte n’a pas la permission « Importer un document » sur ce projet. ${NOTHING}`;
 const SCAN_REFUSAL = `Import refusé : le dossier n’a pas pu être relu avant l’import. ${NOTHING}`;
 const LEFT_REFUSAL = `Import non commencé : l’écran d’import a été quitté. ${NOTHING}`;
+const READ_REFUSAL = `Import refusé : les droits de votre compte n’ont pas pu être lus. ${NOTHING}`;
 const changedRefusal = (fileName: string, problem: string) =>
   `Import refusé : depuis la lecture du dossier, « ${fileName} » ne peut plus être importé (${problem}). ${NOTHING} Relisez le dossier.`;
 const NEXT = 'les fichiers suivants n’ont pas été importés.';
@@ -66,9 +102,13 @@ const LEFT_STOP = `Import arrêté : l’écran d’import a été quitté ; ${N
 const RECORD_STOP = `Import arrêté : votre compte n’a plus la permission « Enregistrer des documents importés » sur ce projet ; ${NEXT}`;
 const CREATE_STOP = `Import arrêté : votre compte n’a plus la permission « Importer un document » sur ce projet ; ${NEXT}`;
 const SCAN_STOP = `Import arrêté : le dossier n’a pas pu être relu ; ${NEXT}`;
+const READ_STOP = `Import arrêté : les droits de votre compte n’ont pas pu être relus ; ${NEXT}`;
 const motiveStop = (fileName: string, problem: string) => `Import arrêté : « ${fileName} » ne peut plus être importé (${problem}) ; ${NEXT}`;
 const ACCOUNT_BATCH = 'Le lot d’import n’a pas été enregistré : le compte de ce poste a changé pendant l’import (un lot n’est jamais enregistré au nom d’un autre compte).';
 const RECORD_LOST = 'Le lot d’import n’a pas été enregistré : votre compte n’a plus la permission « Enregistrer des documents importés » sur ce projet.';
+const READ_LOST = 'Le lot d’import n’a pas été enregistré : les droits de votre compte n’ont pas pu être relus (un lot n’est enregistré qu’une fois le compte du clic et son droit confirmés).';
+const gainedMatch = (match: { ref: string; title: string }) =>
+  `Non importé : depuis la lecture du dossier, un document porte ce titre : ${match.ref} « ${match.title} ».`;
 
 /** Droit lu sans trace ; une lecture qui échoue vaut refus (prudent : rien n'est proposé ni créé). */
 async function right(method: string, projectId: string): Promise<Permission> {
@@ -93,7 +133,10 @@ export function defaultSelection(scan: DocumentScan): Set<string> {
   return new Set(scan.files.filter((f) => !f.problem && !f.match).map((f) => f.fileName));
 }
 
-/** Compte et droits du moment, lus sans trace. `accountId` : `undefined` en mode individuel. Échec : tout refusé. */
+/**
+ * Compte et droits du moment, lus sans trace. `accountId` : `undefined` en mode individuel. `null` : la lecture a
+ * échoué (tout est refusé, avec son propre message : rien ne dit que le compte a changé).
+ */
 interface Situation {
   accountId: string | null | undefined;
   record: Permission;
@@ -101,7 +144,7 @@ interface Situation {
   scan: Permission;
 }
 
-async function situation(projectId: string): Promise<Situation> {
+async function situation(projectId: string): Promise<Situation | null> {
   try {
     const status = await call('access.status');
     if (!status.team) return { accountId: undefined, record: 'yes', create: 'yes', scan: 'yes' };
@@ -112,36 +155,49 @@ async function situation(projectId: string): Promise<Situation> {
     };
     return { accountId: status.currentAccount?.id ?? null, record: of(RECORD_METHOD), create: of(CREATE_METHOD), scan: of(SCAN_METHOD) };
   } catch {
-    return { accountId: null, record: 'no', create: 'no', scan: 'no' };
+    return null;
   }
 }
 
-/** Motifs actuels des fichiers du dossier (relecture sans trace) ; `null` si la relecture échoue. */
-async function motives(projectId: string, scan: DocumentScan, typeKey: string): Promise<Map<string, string | null> | null> {
+type Fresh = Map<string, Pick<DocumentCandidate, 'problem' | 'match'>>;
+
+/** Motifs et correspondances actuels des fichiers du dossier (relecture sans trace) ; `null` si la relecture échoue. */
+async function motives(projectId: string, scan: DocumentScan, typeKey: string): Promise<Fresh | null> {
   try {
     const fresh = await call('imports.scanDocuments', { projectId, directory: scan.directory, typeKey });
-    return new Map(fresh.files.map((f) => [f.fileName, f.problem]));
+    return new Map(fresh.files.map((f) => [f.fileName, { problem: f.problem, match: f.match }]));
   } catch {
     return null;
   }
 }
 
 /** Motif actuel d'un fichier ; un fichier disparu du dossier en a un. */
-function motiveOf(current: Map<string, string | null>, fileName: string): string | null {
-  return current.has(fileName) ? current.get(fileName)! : 'fichier absent du dossier';
+function motiveOf(current: Fresh, fileName: string): string | null {
+  return current.has(fileName) ? current.get(fileName)!.problem : 'fichier absent du dossier';
+}
+
+/**
+ * Document de même titre apparu depuis la lecture du dossier (R4 résiduel) : le fichier n'en avait pas à la lecture, en
+ * a un maintenant, et ce n'est pas un document créé par cet import (deux fichiers de même titre restent importés).
+ */
+function gainedOf(current: Fresh, file: DocumentCandidate, createdIds: ReadonlySet<string>) {
+  const match = current.get(file.fileName)?.match ?? null;
+  return !file.match && match && !createdIds.has(match.itemId) ? match : null;
 }
 
 /**
  * Enchaînement de l'écran.
  * 1. Au clic : compte et droits (lot, création, relecture du dossier) lus sans trace, puis dossier relu ; un droit
- *    absent ou un fichier coché qui porte désormais un motif → refus, aucun appel d'écriture.
+ *    absent, une lecture en échec ou un fichier coché qui porte désormais un motif → refus, aucun appel d'écriture. Un
+ *    fichier coché qui a gagné depuis la lecture un document de même titre n'est pas importé (ligne « ignoré »).
  * 2. Chaque fichier coché sans motif (un fichier à motif n'est jamais importé, même coché) part par
  *    `documents.importFile` avec la provenance du lot. Avant chaque fichier suivant : écran toujours ouvert
- *    (`isCurrent`), même compte, deux droits, motif du fichier relus ; sinon arrêt, fichiers suivants « ignorés ». Un
- *    refus `FORBIDDEN` ou `account_changed` sur un fichier arrête aussi l'import.
- * 3. Le lot : jamais si le compte a changé (il serait enregistré au nom d'un autre compte) ; droit du lot relu avant
- *    l'appel (sans lui, l'appel n'est pas fait, aucun refus inscrit). Écran quitté : la boucle s'arrête, le lot des
- *    fichiers déjà créés est enregistré (même compte, droit relu) pour qu'ils restent tracés.
+ *    (`isCurrent`), même compte, deux droits, motif et correspondance du fichier relus ; sinon arrêt, fichiers suivants
+ *    « ignorés ». Un refus `FORBIDDEN` ou `account_changed` sur un fichier arrête aussi l'import.
+ * 3. Le lot : jamais si le compte a changé (il serait enregistré au nom d'un autre compte) ni si les droits n'ont pas pu
+ *    être relus ; droit du lot relu avant l'appel (sans lui, l'appel n'est pas fait, aucun refus inscrit). Écran
+ *    quitté : la boucle s'arrête, le lot des fichiers déjà créés est enregistré (même compte, droit relu) pour qu'ils
+ *    restent tracés ; sinon l'écran retient l'import pour le rappeler (`rememberUnrecorded`).
  */
 export async function importFolder(
   projectId: string,
@@ -151,36 +207,49 @@ export async function importFolder(
   onProgress: (text: string) => void = () => undefined,
   isCurrent: () => boolean = () => true,
 ): Promise<FolderImportReport> {
-  const report: FolderImportReport = { refused: null, rows: [], created: [], interrupted: null, batch: null, batchError: null };
+  const report: FolderImportReport = { refused: null, rows: [], created: [], interrupted: null, batch: null, batchError: null, accountId: null };
   const start = await situation(projectId);
+  if (!start) return { ...report, refused: READ_REFUSAL };
+  report.accountId = start.accountId;
   if (start.record !== 'yes') return { ...report, refused: RECORD_REFUSAL };
   if (start.create === 'no') return { ...report, refused: CREATE_REFUSAL };
   if (start.scan === 'no') return { ...report, refused: SCAN_REFUSAL };
-  const files = scan.files.filter((f) => selected.has(f.fileName) && !f.problem);
   const first = await motives(projectId, scan, typeKey);
   if (!first) return { ...report, refused: SCAN_REFUSAL };
-  for (const f of files) {
+  const createdIds = new Set<string>();
+  /** Fichiers cochés qui ont gagné un document de même titre depuis la lecture : non importés, motif de la ligne. */
+  const gained = new Map<string, string>();
+  for (const f of scan.files) {
+    if (!selected.has(f.fileName) || f.problem) continue;
     const problem = motiveOf(first, f.fileName);
     if (problem) return { ...report, refused: changedRefusal(f.fileName, problem) };
+    const match = gainedOf(first, f, createdIds);
+    if (match) gained.set(f.fileName, gainedMatch(match));
   }
+  const files = scan.files.filter((f) => selected.has(f.fileName) && !f.problem && !gained.has(f.fileName));
   if (!isCurrent()) return { ...report, refused: LEFT_REFUSAL };
 
-  /** Avant un fichier suivant : la raison d'arrêter, ou `null`. */
-  const recheck = async (fileName: string): Promise<{ text: string; account?: true } | null> => {
+  /** Avant un fichier suivant : la raison d'arrêter, celle de ne pas importer ce seul fichier, ou `null`. */
+  const recheck = async (file: DocumentCandidate): Promise<{ text: string; account?: true } | { skip: string } | null> => {
     if (!isCurrent()) return { text: LEFT_STOP };
     const now = await situation(projectId);
+    if (!now) return { text: READ_STOP };
     if (now.accountId !== start.accountId) return { text: ACCOUNT_STOP, account: true };
     if (now.record !== 'yes') return { text: RECORD_STOP };
     if (now.create === 'no') return { text: CREATE_STOP };
+    let match: { ref: string; title: string } | null = null;
     if (now.accountId !== undefined) {
       // Mode équipe : le motif peut changer avec les droits (compte devenu partiel, SEC-4).
       if (now.scan === 'no') return { text: SCAN_STOP };
       const current = await motives(projectId, scan, typeKey);
       if (!current) return { text: SCAN_STOP };
-      const problem = motiveOf(current, fileName);
-      if (problem) return { text: motiveStop(fileName, problem) };
+      const problem = motiveOf(current, file.fileName);
+      if (problem) return { text: motiveStop(file.fileName, problem) };
+      match = gainedOf(current, file, createdIds);
     }
-    return isCurrent() ? null : { text: LEFT_STOP };
+    // Dernier contrôle juste avant l'appel : l'écran a pu être quitté pendant ces lectures (compte choisi dans « Membres »).
+    if (!isCurrent()) return { text: LEFT_STOP };
+    return match ? { skip: gainedMatch(match) } : null;
   };
 
   let stop: { text: string; account?: true; skipped: string } | null = null;
@@ -190,8 +259,16 @@ export async function importFolder(
       report.rows.push({ fileName: f.fileName, outcome: 'skipped', message: f.problem ?? (f.match ? `Déjà présent : ${f.match.ref} « ${f.match.title} »` : 'Non sélectionné') });
       continue;
     }
+    if (gained.has(f.fileName)) {
+      report.rows.push({ fileName: f.fileName, outcome: 'skipped', message: gained.get(f.fileName)! });
+      continue;
+    }
     if (!stop && index > 0) {
-      const reason = await recheck(f.fileName);
+      const reason = await recheck(f);
+      if (reason && 'skip' in reason) {
+        report.rows.push({ fileName: f.fileName, outcome: 'skipped', message: reason.skip });
+        continue;
+      }
       if (reason) stop = { ...reason, skipped: 'Non importé : import arrêté.' };
     }
     if (stop) {
@@ -208,6 +285,7 @@ export async function importFolder(
         title: f.title,
         origin: { kind: 'import', importId: scan.batchId, sourceLabel: `${f.fileName} (dossier « ${folderName(scan.directory)} »)` },
       });
+      createdIds.add(doc.item.id);
       report.rows.push({ fileName: f.fileName, outcome: 'created', itemId: doc.item.id });
       report.created.push({ fileName: f.fileName, itemId: doc.item.id, ref: doc.item.ref, title: doc.item.title });
     } catch (e) {
@@ -224,6 +302,10 @@ export async function importFolder(
     return report;
   }
   const end = await situation(projectId);
+  if (!end) {
+    report.batchError = new ApiError('INTERNAL', READ_LOST);
+    return report;
+  }
   if (end.accountId !== start.accountId) {
     report.interrupted ??= ACCOUNT_STOP;
     report.batchError = new ApiError('CONFLICT', ACCOUNT_BATCH);
@@ -268,6 +350,25 @@ export function DocumentsImport({ ctx, onFinished }: { ctx: ProjectContext; onFi
   /** Écran quitté : l'import en cours cesse d'appeler le noyau avant le fichier suivant (R1, R4). */
   const [generations] = useState(loadGenerations);
   useEffect(() => () => generations.cancel(), [generations]);
+  /** Imports arrêtés écran quitté, documents laissés sans lot : rappelés au seul compte du clic (limite SEC-2b). */
+  const [reminder, setReminder] = useState<{ accountId: string | undefined; reports: FolderImportReport[] } | null>(null);
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      try {
+        const status = await call('access.status');
+        const accountId = status.team ? status.currentAccount?.id : undefined;
+        if (status.team && !accountId) return;
+        const reports = unrecordedFor(ctx.project.id, accountId);
+        if (live && reports.length) setReminder({ accountId, reports });
+      } catch {
+        // Lecture du compte en échec : pas de rappel (il n'est jamais montré sans compte confirmé).
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [ctx.project.id]);
 
   const analyse = async (dir: string, type: string | null) => {
     setError(null);
@@ -301,7 +402,11 @@ export function DocumentsImport({ ctx, onFinished }: { ctx: ProjectContext; onFi
     setProgress('Vérification des droits…');
     try {
       const report = await importFolder(ctx.project.id, scan, typeKey, selected, setProgress, isCurrent);
-      if (!isCurrent()) return;
+      if (!isCurrent()) {
+        // Écran quitté : des documents créés sans lot seraient muets ; ils sont rappelés à la réouverture.
+        rememberUnrecorded(ctx.project.id, report);
+        return;
+      }
       if (report.refused) setError(new ApiError('FORBIDDEN', report.refused));
       else if (report.batch) {
         setInterrupted(report.interrupted);
@@ -338,6 +443,15 @@ export function DocumentsImport({ ctx, onFinished }: { ctx: ProjectContext; onFi
     <section className="imports-card" aria-labelledby="imports-docs-title">
       <h2 id="imports-docs-title">Importer des documents existants</h2>
       <p className="small muted">Chaque fichier devient un document du projet (version 1), géré par le module Documents. Les sous-dossiers ne sont pas parcourus.</p>
+      {reminder && (
+        <UnrecordedReminder
+          reports={reminder.reports}
+          onDismiss={() => {
+            forgetUnrecorded(ctx.project.id, reminder.accountId);
+            setReminder(null);
+          }}
+        />
+      )}
       <ErrorBanner error={error} />
       <FormField label="Dossier" htmlFor="imports-docs-dir" required>
         <div className="input-row">
@@ -420,6 +534,31 @@ export function DocumentsImport({ ctx, onFinished }: { ctx: ProjectContext; onFi
         </>
       )}
     </section>
+  );
+}
+
+/** Rappel d'imports arrêtés écran quitté (SEC-2b, limite) : documents créés par ce compte, restés sans lot. */
+function UnrecordedReminder({ reports, onDismiss }: { reports: FolderImportReport[]; onDismiss: () => void }) {
+  const created = reports.flatMap((r) => r.created);
+  return (
+    <div className="banner banner-error" role="alert" data-testid="imports-docs-unrecorded">
+      <strong>
+        {created.length > 1
+          ? `Un import précédent s’est arrêté après que l’écran a été quitté : ${created.length} documents ont été créés et restent dans le projet, sans lot d’import qui les rattache :`
+          : 'Un import précédent s’est arrêté après que l’écran a été quitté : 1 document a été créé et reste dans le projet, sans lot d’import qui le rattache :'}
+      </strong>
+      <ul aria-label="Documents créés sans lot">
+        {created.map((c) => (
+          <li key={c.itemId}>
+            {c.ref} « {c.title} » (fichier {c.fileName})
+          </li>
+        ))}
+      </ul>
+      {[...new Set(reports.map((r) => r.batchError?.message).filter(Boolean))].map((m) => (
+        <div key={m}>{m}</div>
+      ))}
+      <Button onClick={onDismiss}>J’ai pris note</Button>
+    </div>
   );
 }
 
