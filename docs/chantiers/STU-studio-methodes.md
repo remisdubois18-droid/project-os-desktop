@@ -311,7 +311,9 @@ création, chez U) ; stu-T2 (après le contrat de la grille, comme le veut le pl
 - Chaque bouton du Studio, de la bibliothèque des packs (`features/packs/LibraryPage.tsx`, zone G/COORD : demande) et
   « Insérer depuis un pack » n'apparaît que si le compte a la capacité, via `renderer/components/permissions.ts` ;
   correspondance ligne « Méthodes » → capacités donnée par le contrat de la grille.
-- Case « Exporter sans mon nom » dans `PackDialogs.tsx`.
+- Case « Exporter sans mon nom » dans `PackDialogs.tsx` — **découpée en stu-T2a** (2026-10-24, demande STU-17) : sans lien avec
+  les droits, construite avant le contrat de la grille ; e2e `tests/e2e/stu-export-anonyme.spec.ts`. Le reste (boutons selon
+  les droits) devient **stu-T2b**, toujours après le contrat de la grille.
 - Essais : `tests/e2e/stu-boutons.spec.ts` en équipe : Observatrice avec rôle sur tout l'espace (voit « Exporter »,
   `catalog.ts:222`) puis sur un seul projet (ne le voit pas) ; Responsable (brouillons, pas « Publier ») ; Administrateur
   (tout). Export sans nom **à l'écran** (case cochée, fichier sans auteur ; l'essai de service existant ne suffit pas).
@@ -434,6 +436,7 @@ si R et COORD l'acceptent) ; lignes nouvelles : `UC04.methodes-pretes`, `UC04.el
 | STU-11 | accepté en partie : report dans `DECISIONS.md` fait ; `QUESTIONS.md` et `ECHELLES.md` reportés (REP §1.12) | Reporter dans `DECISIONS.md` (et `QUESTIONS.md`, canal unique P-10) les réponses Q-STU-1 à Q-STU-7 avec le texte des questions (annexe A) ; noter leurs effets : écart au plan (avis juridique avant construction), dérogation à R-06 pour les méthodes prêtes à l'emploi, précision de REV-RE-5 c ; faire mettre à jour `ERGO.echelles-seuils` et le statut de `docs/ergonomie/ECHELLES.md` (U ou coordination) | avant le moment A |
 | STU-12 | transmis à SD (REP §1.13) | Placer dans la file de SD les demandes STU-5 b (dépendance dure de stu-T4) et STU-5 c | fin de T4, partie équipe de T5 |
 | STU-14 | nouvelle (moment A de stu-T3b) | Tour de file `docs/guide/**` pour la section « Méthodes prêtes à l'emploi » étendue aux huit méthodes (stu-T3b) ; à défaut, intégrer stu-T3b sans la section du guide (texte gardé dans la fiche) | intégration de stu-T3b |
+| STU-17 | nouvelle (moment A de stu-T2a, 2026-10-24) | Découpage de stu-T2 : `stu-T2a` (case « Exporter sans mon nom », `PackDialogs.tsx` seul, ligne `UC13.export-anonyme`) prend le rang de `stu-T2` (registre l. 604) ; `stu-T2b` (boutons selon les droits, ligne `UC13.boutons-droits`) garde ce rang avec les passages G et P (l. 611) et la condition du contrat de la grille | intégration de stu-T2a |
 | STU-16 | nouvelle (moment A de stu-T7, 2026-10-24) | (1) Inscrire stu-T7 dans la file `core/**` (registre l. 603) pour brancher `starterBlockIssues` dans `moduleBlockIssues` (`core/methods.ts:179` : validation au Studio, avertissement à l'import, refus à la publication), et la placer par rapport à `uc08-ACCEPT` ; (2) tour dans la file `docs/guide/**` (le guide dit « un projet démarre vide ») ; (3) confirmer O-STU-10 avant l'intégration de stu-T3b et de stu-T7 | branchement du contrôle ; intégration de T7 |
 | STU-15 | nouvelle (moment A de stu-T6, 2026-10-24) | (1) Ordre des tranches (registre l. 604 : `T1 → T3a → T3b → T7 → T2 → T4 → T6`) : permettre stu-T6 juste après stu-T3b, ou confirmer l'ordre ; (2) file des contrats (registre l. 606) : ajouter stu-T6 (champ facultatif `definition` de `PackPreview`, `contracts/api/studio.ts`, ajout additif) ; (3) `docs/CONTRACTS.md` §8 : une ligne pour stu-T6 et la ligne de stu-C1, intégré sans ligne au journal ; (4) droits : `methods.importDefinition` (groupe `methods`) remplace `studio.importPack` (groupe `studio`) pour l'import depuis un fichier : un compte délégué par « Studio (packs de méthodes) » perdrait cet import (à traiter avec STU-4) | lancement de stu-T6 |
 | STU-13 | en attente d'une réponse | À AP (P-9) : le bloc `modules.starter` (stu-C1) n'est pas un bloc « non reconnu » ; le message de l'assistant d'administration qui l'annonce « non envoyé » devient inexact (revue du moment A de stu-C1, C7) | rien chez STU |
@@ -796,3 +799,7 @@ Posées par la session STU (outil de question à choix), options recommandées e
   `npm run test:e2e` après correction : 154 réussis, 5 ignorés, 1 échec connu `documents-one`. **Non fait** : contrôle du bloc à
   l'import et à la publication par le noyau (STU-16 (1)). Intégration après celle de stu-T3b (même branche, O-STU-10). Jamais
   essayé par une personne ni sous Windows (O-STU-5).
+- 2026-10-24 : moment A de stu-T2a (revue indépendante, agent Sonnet, lecture seule) : « aucun chevauchement » ; aucune autre
+  branche ne construit la case ; `PackDialogs.tsx` touché seulement par STU depuis le 2026-10-23 ; rang de stu-T2 atteint (T1, T3a,
+  T3b, T7 livrées) ; découpage annoncé ici et demandé à la coordination (STU-17) ; aucun changement de contrat (`anonymous` existe).
+
