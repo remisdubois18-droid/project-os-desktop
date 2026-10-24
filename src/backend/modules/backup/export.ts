@@ -4,13 +4,14 @@
  * docs/chantiers/A-resilience.md. Lecture par les services du noyau ; aucune écriture dans l'espace.
  *
  * CH-100 (levée de la limite CH-85) : le document est sérialisé **au fil de l'eau** dans l'enveloppe
- * POSENC — chaque section est écrite élément par élément, jamais le document entier en un seul tampon
+ * POSENC — ou, export en clair choisi après avertissement (REV-DE-2, SAV-1), directement dans le fichier —
+ * chaque section est écrite élément par élément, jamais le document entier en un seul tampon
  * mémoire. La sortie produite est octet-pour-octet la forme `JSON.stringify(doc, null, 2)` de l'écriture
  * en mémoire historique (mêmes clés, même ordre, même indentation 2) : les lecteurs existants
  * (`decryptPayload`, tests, consommateurs tiers) restent compatibles.
  */
 import { createHash } from 'node:crypto';
-import { statSync } from 'node:fs';
+import { closeSync, fsyncSync, openSync, statSync, writeSync } from 'node:fs';
 import type { ExportResult } from '../../../core/contracts/api/backup';
 import type { Change, HistoryEvent, Item, Link, LinkEnd, MethodVersionRecord, Project, Proposal } from '../../../core/contracts/entities';
 import type { StateCategory } from '../../../core/contracts/method';
@@ -260,6 +261,35 @@ export async function writePosencExport(
   });
 }
 
+/**
+ * Écrit un export texte **en clair** en flux (REV-DE-2, chantier SAV) : seulement quand la personne l'a choisi
+ * après un avertissement (`backup.exportData` avec `plain: true`). Même aide commune que l'export chiffré
+ * (`streamExportFile`, R-41 : temporaire exclusif propre à l'appel, publication sans remplacement non
+ * confirmé) ; le producteur n'écrit que dans le temporaire fourni. Interrompu : temporaire supprimé, rien à
+ * la destination. Limite écrite (demande D-9) : après un arrêt brutal du processus, le temporaire en clair
+ * peut rester dans le dossier de destination.
+ */
+export async function writePlainExport(
+  target: ExportTarget,
+  failure: string,
+  produce: (emit: TextEmit) => void | Promise<void>,
+): Promise<ExportWritten> {
+  return streamExportFile(target, failure, async (temp) => {
+    const fd = openSync(temp, 'wx', 0o600);
+    try {
+      const out = new BufferedEmit((b) => {
+        let done = 0;
+        while (done < b.length) done += writeSync(fd, b, done, b.length - done);
+      });
+      await produce((s) => out.write(s));
+      out.flush();
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+  });
+}
+
 /* ------------------------------------------------------------------ sérialiseur JSON en flux */
 
 /** `JSON.stringify(v, null, 2)` dont les lignes après la première portent `prefix` (indentation courante). */
@@ -429,7 +459,8 @@ const ANONYMIZATION_DOC =
  * document seul — jamais d'écriture dans l'espace.
  *
  * Écriture en flux (CH-100) : le JSON est produit élément par élément dans l'enveloppe POSENC du
- * temporaire — le document entier n'existe jamais en mémoire ni en clair sur disque. Deux sources
+ * temporaire — le document entier n'existe jamais en mémoire ni en clair sur disque — ou, export en clair
+ * choisi (`encryption` nul, REV-DE-2), directement dans le temporaire en clair. Deux sources
  * selon l'option :
  * - export complet : itérateurs paresseux (pages SQL `seq`/`rowid`, listes par projet) — mémoire
  *   bornée à une page et à un élément sérialisé ;
@@ -442,8 +473,11 @@ export async function exportData(
   target: ExportTarget,
   ctl: RunControl | undefined,
   privacy: { anonymizeOthers?: boolean } | undefined,
-  /** Chiffrement POSENC obligatoire (CH-85 / SEC-01) : jamais de JSON en clair sur disque, même temporaire. */
-  encryption: { password: string },
+  /**
+   * Chiffrement POSENC (CH-85 / SEC-01) par défaut ; `null` : export **en clair** choisi après avertissement
+   * (REV-DE-2), écrit par `writePlainExport`.
+   */
+  encryption: { password: string } | null,
 ): Promise<ExportResult> {
   const methods = s.methods.list({ includeDrafts: true }).map((m) => s.methods.get(m.key, m.version));
   const projects = s.projects.list().map(({ counts: _c, methodName: _m, ...p }) => p);
@@ -504,7 +538,7 @@ export async function exportData(
   const transform = anonymizer ? (anonymizer.deep as (e: any) => any) : ((e: unknown) => e as any);
   // Comptes par section : éléments effectivement émis pendant l'écriture en flux.
   let counts: ExportResult['counts'] = { methods: 0, projects: 0, items: 0, links: 0, proposals: 0, events: 0, files: 0, tables: 0 };
-  const written = await writePosencExport(target, 'export', encryption.password, 'Impossible d’écrire l’export à l’emplacement choisi.', async (emit) => {
+  const produce = async (emit: TextEmit) => {
     counts = await writeExportDocument(
       emit,
       s,
@@ -517,11 +551,13 @@ export async function exportData(
       transform,
       ctl,
     );
-  });
+  };
+  const failure = 'Impossible d’écrire l’export à l’emplacement choisi.';
+  const written = encryption !== null ? await writePosencExport(target, 'export', encryption.password, failure, produce) : await writePlainExport(target, failure, produce);
   return {
     path: written.path,
     size: written.size,
-    encrypted: true,
+    encrypted: encryption !== null,
     replaced: written.replaced,
     anonymized: anonymizer !== null,
     counts,
