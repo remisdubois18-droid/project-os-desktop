@@ -3,22 +3,19 @@
  * stu-C1) — type, titre, phase, valeurs d'exemple, réunion typée, coché ou non par défaut. Ils sont proposés, décochables, à
  * la création d'un projet. Contrôle par `starterBlockIssues` (logique pure du noyau, mêmes règles que `items.create`), lu ici
  * directement : le branchement dans la validation des blocs de modules du noyau attend la file `core/**` (demande STU-16).
+ *
+ * Règle d'évolution du contrat : le bloc est modifié **sur place** — un élément illisible (version plus récente) et les
+ * propriétés inconnues du bloc ou d'un élément sont conservés tels quels ; seul l'élément touché est réécrit.
  */
 import { useState, type FormEvent } from 'react';
 import type { FieldValue } from '../../../core/contracts/entities';
 import { STARTER_MODULE_ID, type MethodDefinition, type StarterItemDef } from '../../../core/contracts/method';
 import { resolveMeetingsConfig } from '../../../core/meetings/config';
 import { move, uniqueKey } from '../../../core/studio/editing';
-import { setModuleBlock } from '../../../core/studio/module-blocks';
-import { starterBlockIssues, starterExampleFields, starterItems } from '../../../core/studio/starter-items';
+import { starterBlockIssues, starterExampleFields, starterRows, unknownStarterProps, withStarterItems } from '../../../core/studio/starter-items';
 import { FieldInput } from '../../components/FieldInput';
 import { Badge, Button } from '../../components/ui';
 import { fid } from './paths';
-
-/** Bloc réécrit avec ces éléments ; plus aucun élément → bloc retiré (le contrat exige au moins un élément). */
-function withItems(def: MethodDefinition, items: StarterItemDef[]): MethodDefinition {
-  return setModuleBlock(def, STARTER_MODULE_ID, items.length > 0 ? { items } : undefined);
-}
 
 function StarterItemCard({
   def,
@@ -43,7 +40,7 @@ function StarterItemCard({
   const id = (part: string) => fid('modules', STARTER_MODULE_ID, 'items', index, part);
   const setField = (key: string, value: FieldValue | undefined) => {
     const fields = { ...(item.fields ?? {}) };
-    if (value === undefined || value === null || value === '') delete fields[key];
+    if (value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0)) delete fields[key];
     else fields[key] = value;
     const next: StarterItemDef = { ...item, fields };
     if (Object.keys(fields).length === 0) delete next.fields;
@@ -58,28 +55,28 @@ function StarterItemCard({
         <label htmlFor={id('title')}>Titre</label>
         <input id={id('title')} value={item.title} maxLength={200} onChange={(e) => onChange({ ...item, title: e.target.value })} />
       </div>
-      {!isMeeting && (
-        <div className="studio-label">
-          <label htmlFor={id('phase')}>Phase</label>
-          <select
-            id={id('phase')}
-            value={typeof item.phase === 'string' ? item.phase : ''}
-            onChange={(e) => {
-              const next = { ...item };
-              if (e.target.value) next.phase = e.target.value;
-              else delete next.phase;
-              onChange(next);
-            }}
-          >
-            <option value="">Phase courante du projet</option>
-            {def.phases.map((p) => (
-              <option key={p.key} value={p.key}>
-                {p.label}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
+      <div className="studio-label">
+        <label htmlFor={id('phase')}>Phase</label>
+        <select
+          id={id('phase')}
+          value={typeof item.phase === 'string' ? `p:${item.phase}` : item.phase === null ? 'none' : ''}
+          onChange={(e) => {
+            const next = { ...item };
+            if (e.target.value.startsWith('p:')) next.phase = e.target.value.slice(2);
+            else if (e.target.value === 'none') next.phase = null;
+            else delete next.phase;
+            onChange(next);
+          }}
+        >
+          <option value="">Phase courante du projet</option>
+          <option value="none">Hors phase (transverse)</option>
+          {def.phases.map((p) => (
+            <option key={p.key} value={`p:${p.key}`}>
+              {p.label}
+            </option>
+          ))}
+        </select>
+      </div>
       {isMeeting && (
         <div className="studio-label">
           <label htmlFor={id('meetingType')}>Type de réunion</label>
@@ -108,8 +105,33 @@ function StarterItemCard({
           <FieldInput def={{ ...f, required: false }} id={id(`fields-${f.key}`)} value={(item.fields ?? {})[f.key] as FieldValue | undefined} onChange={(v) => setField(f.key, v)} />
         </div>
       ))}
+      {unknownStarterProps(item).length > 0 && (
+        <p className="banner banner-warning">
+          Propriété(s) inconnue(s) de cette version du logiciel : {unknownStarterProps(item).join(', ')}. Elles empêchent la publication.{' '}
+          <Button
+            size="sm"
+            onClick={() => {
+              const next = { ...item } as Record<string, unknown>;
+              for (const k of unknownStarterProps(item)) delete next[k];
+              onChange(next as unknown as StarterItemDef);
+            }}
+          >
+            Retirer ces propriétés
+          </Button>
+        </p>
+      )}
       <label className="studio-check">
-        <input type="checkbox" checked={item.checked !== false} onChange={(e) => onChange({ ...item, checked: e.target.checked })} /> Proposé coché à la création d’un projet
+        <input
+          type="checkbox"
+          checked={item.checked !== false}
+          onChange={(e) => {
+            const next = { ...item };
+            if (e.target.checked) delete next.checked; // coché par défaut : propriété absente
+            else next.checked = false;
+            onChange(next);
+          }}
+        />{' '}
+        Proposé coché à la création d’un projet
       </label>
       <div className="studio-row">
         <Button size="sm" disabled={index === 0} aria-label={`Monter « ${item.title} »`} onClick={() => onMove(-1)}>
@@ -135,30 +157,34 @@ export function StarterItemsEditor({
   onChange: (def: MethodDefinition) => void;
   onNavigate: (path: string | undefined) => void;
 }) {
-  const items = starterItems(def);
+  const { block, rows } = starterRows(def);
+  const raws = rows.map((r) => r.raw);
   const issues = starterBlockIssues(def);
-  const [typeKey, setTypeKey] = useState(def.objectTypes[0]?.key ?? '');
+  // Un type qui exige une référence ne peut pas servir d'élément de départ (refusé par le contrôle) : non proposé.
+  const types = def.objectTypes.filter((t) => !t.fields.some((f) => f.required && f.type === 'reference' && !f.formula));
+  const [typeKey, setTypeKey] = useState(types[0]?.key ?? '');
   const [title, setTitle] = useState('');
-  const block = def.modules?.[STARTER_MODULE_ID];
+  const raw = def.modules?.[STARTER_MODULE_ID];
   const add = (e: FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !typeKey) return;
-    const key = uniqueKey(title, items.map((i) => i.key));
-    onChange(withItems(def, [...items, { key, typeKey, title: title.trim() }]));
+    const taken = rows.flatMap((r) => (r.ok ? [r.item.key] : typeof (r.raw as { key?: unknown } | null)?.key === 'string' ? [(r.raw as { key: string }).key] : []));
+    const key = uniqueKey(title, taken);
+    onChange(withStarterItems(def, block, [...raws, { key, typeKey, title: title.trim() }]));
     setTitle('');
   };
   return (
     <section className="studio-card studio-module" id={fid('modules', STARTER_MODULE_ID)} aria-label="Éléments de départ">
       <h3>
         Éléments de départ{' '}
-        {block === undefined ? <Badge tone="neutral">Aucun</Badge> : issues.length > 0 ? <Badge tone="warning">À corriger</Badge> : <Badge tone="success">Valides</Badge>}
+        {raw === undefined ? <Badge tone="neutral">Aucun</Badge> : issues.length > 0 ? <Badge tone="warning">À corriger</Badge> : <Badge tone="success">Valides</Badge>}
       </h3>
       <p className="muted">
         Éléments proposés, décochables, à la création d’un projet de cette méthode (actions, documents, réunions…). Ce sont des exemples : un
         élément de départ ne nomme aucune personne et ne fixe aucune date ; une personne ou une date obligatoire est demandée à la création.
       </p>
       {issues.length > 0 && (
-        <div className="banner banner-error" role="alert">
+        <div className="banner banner-error">
           <strong>{issues.length} problème(s) dans les éléments de départ :</strong>
           <ul className="studio-issues">
             {issues.map((i, n) => (
@@ -171,28 +197,39 @@ export function StarterItemsEditor({
           </ul>
         </div>
       )}
-      {block !== undefined && items.length === 0 && (
-        <p className="banner banner-warning">Bloc illisible : il est conservé tel quel. Ajoutez un élément pour le remplacer.</p>
+      {raw !== undefined && block === null && (
+        <p className="banner banner-warning">Bloc illisible : il est conservé tel quel. Ajouter un élément le remplace.</p>
       )}
       <ul className="studio-list" aria-label="Éléments de départ de la méthode">
-        {items.map((item, i) => (
-          <StarterItemCard
-            key={item.key}
-            def={def}
-            item={item}
-            index={i}
-            count={items.length}
-            onChange={(next) => onChange(withItems(def, items.map((x, j) => (j === i ? next : x))))}
-            onMove={(delta) => onChange(withItems(def, move(items, i, delta)))}
-            onRemove={() => onChange(withItems(def, items.filter((_, j) => j !== i)))}
-          />
-        ))}
+        {rows.map((row, i) =>
+          row.ok ? (
+            <StarterItemCard
+              key={`${row.item.key}-${i}`}
+              def={def}
+              item={row.item}
+              index={i}
+              count={rows.length}
+              onChange={(next) => onChange(withStarterItems(def, block, raws.map((x, j) => (j === i ? next : x))))}
+              onMove={(delta) => onChange(withStarterItems(def, block, move(raws, i, delta)))}
+              onRemove={() => onChange(withStarterItems(def, block, raws.filter((_, j) => j !== i)))}
+            />
+          ) : (
+            <li key={`illisible-${i}`} className="studio-card" data-starter-item-unreadable="">
+              <p className="banner banner-warning">
+                Élément de départ illisible par cette version du logiciel (créé par une version plus récente ?) : il est conservé tel quel.
+              </p>
+              <Button size="sm" variant="danger" aria-label={`Retirer l’élément de départ illisible ${i + 1}`} onClick={() => onChange(withStarterItems(def, block, raws.filter((_, j) => j !== i)))}>
+                Retirer
+              </Button>
+            </li>
+          ),
+        )}
       </ul>
       <form className="studio-add" onSubmit={add} aria-label="Ajouter un élément de départ">
         <div className="studio-label">
           <label htmlFor="studio-starter-new-type">Type du nouvel élément de départ</label>
           <select id="studio-starter-new-type" value={typeKey} onChange={(e) => setTypeKey(e.target.value)}>
-            {def.objectTypes.map((t) => (
+            {types.map((t) => (
               <option key={t.key} value={t.key}>
                 {t.label}
               </option>
