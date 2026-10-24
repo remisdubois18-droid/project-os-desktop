@@ -733,3 +733,10 @@ Posées par la session STU (outil de question à choix), options recommandées e
 - 2026-10-24 : relecture hostile du contenu de stu-T3b (agent Opus 5.5, xhigh, lecture seule) : approuvable après corrections ;
   suites au §10, avec une correction des versions 1.0.0 de stu-T3a (livrée, non intégrée) révélée par le nouvel essai générique.
 
+- 2026-10-24 : **stu-T3b livrée sur la branche** (commits `9b9674df`, `5e3da4d4`, `0c6b63fd` et ce commit de livraison), avec la
+  correction des 1.0.0 de stu-T3a. UC-04 : les huit méthodes prêtes à l'emploi de Q-STU-2. `npm run check` : typage, frontières,
+  chevauchements conformes ; 5 637 essais réussis ; **7 échecs, tous du lecteur ONE** (environnement, identiques à la base).
+  E2e : `stu-bibliotheque` vert (projet Hybride compris) ; suite e2e entière non relancée (aucun fichier d'interface touché depuis
+  la passe complète de stu-T3a : 149 réussis, 1 échec connu `documents-one`). Versions 1.0.0 des huit méthodes figées (empreintes).
+  **Intégration seulement après celle de stu-C1**, avec ou après stu-T3a ; section du guide selon la demande STU-14. Jamais essayé
+  par une personne ni sous Windows (O-STU-5).
