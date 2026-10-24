@@ -144,15 +144,40 @@ describe('corrections de la relecture du 2026-10-24', () => {
     expect(detectSyncedFolder('/data/marc/Dropbox/E', { platform: 'linux', home: '/home/lien', env: {}, resolve })).toMatchObject({ service: 'Dropbox', root: '/data/marc/Dropbox' });
   });
 
-  it('proposition du PC : bornée, prudente, nom fourni, numéro existant retiré', () => {
+  it('proposition du PC : bornée, prudente, nom fourni gardé entier et contrôlé', () => {
     const always = { ...win(), exists: () => true };
     expect(suggestLocalAlternative('C:\\Users\\marc\\OneDrive\\Projets', always)).toBeNull();
+    let calls = 0;
+    expect(suggestLocalAlternative('C:\\Users\\marc\\OneDrive\\Projets', { ...win(), exists: () => (calls++, true) })).toBeNull();
+    expect(calls).toBeLessThanOrEqual(100);
     const throwing = { ...win(), exists: () => { throw new Error('EACCES'); } };
     expect(suggestLocalAlternative('C:\\Users\\marc\\OneDrive\\Projets', throwing)).toBeNull();
     expect(suggestLocalAlternative('C:\\Users\\marc\\OneDrive\\x', { ...win(), name: 'Travaux' })).toBe('C:\\Users\\marc\\Project OS\\Travaux');
-    expect(suggestLocalAlternative('C:\\Users\\marc\\OneDrive\\Projets (2)', win())).toBe('C:\\Users\\marc\\Project OS\\Projets');
+    expect(suggestLocalAlternative('C:\\Users\\marc\\OneDrive\\Projets (2026)', win())).toBe('C:\\Users\\marc\\Project OS\\Projets (2026)');
+    expect(suggestLocalAlternative('C:\\x', { ...win(), name: 'Budget (3)' })).toBe('C:\\Users\\marc\\Project OS\\Budget (3)');
+    for (const name of ['..\\..\\Windows', 'a/b', 'C:\\Temp', 'Projets.', 'Projets ', ' Projets', '..']) {
+      expect(suggestLocalAlternative('C:\\x', { ...win(), name })).toBeNull();
+    }
     expect(suggestLocalAlternative('relatif\\Projets', win())).toBeNull();
     expect(suggestLocalAlternative('C:\\', { ...win(), name: '' })).toBeNull();
     expect(suggestLocalAlternative('C:\\x', { ...win(), name: '.' })).toBeNull();
+  });
+});
+
+describe('corrections de la relecture ciblée du 2026-10-24 (détection)', () => {
+  it('SharePoint : ni « OneDrive - Personal », ni une organisation dont OneDrive est hors du profil', () => {
+    expect(detectSyncedFolder('C:\\Users\\marc\\Personal\\Lib\\E', win({ OneDrive: 'C:\\Users\\marc\\OneDrive - Personal' }))).toBeNull();
+    expect(detectSyncedFolder('C:\\Users\\marc\\Ville\\Lib\\E', win({ OneDriveCommercial: 'D:\\Synchro\\OneDrive - Ville' }))).toBeNull();
+    expect(detectSyncedFolder('C:\\Users\\marc\\Ville\\Lib\\E', win({ OneDriveCommercial: 'C:\\Users\\marc\\OneDrive - Ville' }))).toMatchObject({ service: 'OneDrive (SharePoint)' });
+  });
+
+  it('Google Drive seulement à la racine d’un lecteur (lecteur réseau résolu en partage : non)', () => {
+    const resolve = (p: string) => p.replace(/^Z:\\/i, '\\\\srv\\part\\');
+    expect(detectSyncedFolder('Z:\\Mon Drive\\E', { ...win(), resolve })).toBeNull();
+    expect(detectSyncedFolder('G:\\Mon Drive\\E', win())).toMatchObject({ service: 'Google Drive' });
+  });
+
+  it('sous POSIX, « // » en tête n’est pas un partage', () => {
+    expect(detectSyncedFolder('//Users/marc/Dropbox/x', { platform: 'darwin', home: '/Users/marc', env: {}, resolve: id })).toMatchObject({ service: 'Dropbox' });
   });
 });

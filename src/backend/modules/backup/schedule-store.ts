@@ -16,13 +16,18 @@
  * - JSON invalide ou sans version : fichier gardé à côté (`programmation.illisible-<date>-<aléa>.json`), jamais écrasé,
  *   et l'indication « réglage illisible » rendue pour **chaque** espace jusqu'à ce qu'il refasse son réglage ;
  * - entrée d'un espace invalide : cet espace seul est « illisible » (entrée gardée telle quelle), les autres restent.
- * `get` peut donc écrire (mise de côté d'un fichier illisible).
+ * `get` peut donc écrire (mise de côté d'un fichier illisible). L'indication se lève par un nouveau réglage, un retrait ou
+ * une prise d'acte (`acknowledge`), et ne vaut pas pour un espace né après l'incident.
+ *
+ * Point ouvert pour SAV-3 : comparer `host` sans tenir compte de la casse (noms de machine Windows) et, s'il diffère,
+ * demander confirmation à l'écran plutôt que d'arrêter en silence (renommage du poste, deux postes issus d'une même image).
+ * `renameWithRetrySync` vient d'`archive.ts` (même module, déjà chargé par le module) plutôt que d'une seconde copie.
  *
  * Règle de format : tout champ ajouté à une entrée ou au fichier fait passer `version` à 2 (une version 1 lira alors le
  * fichier en lecture seule au lieu de le réécrire sans ce champ).
  */
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { z } from 'zod';
@@ -37,13 +42,23 @@ export const SCHEDULE_FORMAT_VERSION = 1;
 /** Heure locale « HH:MM » (00:00 à 23:59). */
 export const HHMM = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 /** Horodatage ISO 8601 en UTC, comme `Date.toISOString()`. */
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/);
-const absolutePath = z.string().min(1).max(4096).refine((p) => isAbsolute(p), 'Chemin absolu attendu.');
+const isoDate = z.iso.datetime();
+/**
+ * Chemin absolu de ce poste. Sous Windows, avec un lecteur (`C:\…`) ou un partage (`\\serveur\partage\…`) : `\media` ou
+ * `/media` (relatifs au lecteur courant) sont refusés. Borne : longueur maximale d'un chemin Windows étendu.
+ */
+export function isPortableAbsolute(path: string, platform: NodeJS.Platform = process.platform): boolean {
+  if (platform === 'win32') return /^[A-Za-z]:[\\/]/.test(path) || /^\\\\[^\\/]+\\[^\\/]+/.test(path);
+  return isAbsolute(path);
+}
+const absolutePath = z.string().min(1).max(32767).refine((p) => isPortableAbsolute(p), 'Chemin absolu attendu.');
 /** Identifiant d'espace utilisable comme clé (mêmes caractères que les clés du coffre ; jamais une clé héritée). */
 const WORKSPACE_ID = /^[A-Za-z0-9._:@-]{1,64}$/;
 const RESERVED_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 /** Fichiers écrits gardés dans l'état, au plus (la rotation de SAV-5 travaille dessous). */
 export const SCHEDULE_FILES_MAX = 200;
+/** Espaces qui ont pris acte d'un incident, au plus ; au-delà, l'indication est retirée pour tous (jamais un refus). */
+export const SCHEDULE_CLEARED_MAX = 1000;
 
 const rhythmSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('daily'), time: z.string().regex(HHMM) }),
@@ -93,7 +108,7 @@ const unreadableSchema = z.strictObject({
   keptAs: z.string().min(1).max(255),
   at: isoDate,
   /** Espaces qui ont refait leur réglage depuis l'incident : l'indication ne vaut plus pour eux. */
-  clearedFor: z.array(z.string().min(1).max(64)).max(1000),
+  clearedFor: z.array(z.string().min(1).max(64)).max(SCHEDULE_CLEARED_MAX),
 });
 export type ScheduleUnreadable = z.infer<typeof unreadableSchema>;
 
@@ -119,6 +134,9 @@ export interface ScheduleRead {
   newer: boolean;
 }
 
+/** Champs d'état qu'un passage programmé met à jour ; les champs du réglage ne changent qu'au réglage (`set`). */
+export type ScheduleState = Pick<ScheduleEntry, 'lastSuccessAt' | 'lastAttemptAt' | 'lastError' | 'failureStreak' | 'pendingReservation' | 'files'>;
+
 /** Clé du mot de passe de la sauvegarde programmée dans la vue du coffre du module (`backup/…`, `KEY_PATTERN`). */
 export const schedulePasswordKey = (workspaceId: string) => `backup/schedule-pw-${requireWorkspaceId(workspaceId)}`;
 
@@ -142,6 +160,8 @@ export class ScheduleStore {
     settingsDir: string,
     private readonly now: () => Date = () => new Date(),
     readonly host: string = hostname(),
+    /** Écriture du fichier (essais : injection d'un échec). */
+    private readonly writeFile: (path: string, content: string) => void = writePrivateFileDurable,
   ) {
     this.dir = join(settingsDir, SCHEDULE_DIR);
     this.file = join(this.dir, SCHEDULE_FILE);
@@ -165,7 +185,8 @@ export class ScheduleStore {
       return this.setAside();
     }
     const version = (json as { version?: unknown } | null)?.version;
-    if (typeof version === 'number' && Number.isInteger(version) && version > SCHEDULE_FORMAT_VERSION) {
+    // Tout nombre supérieur à la version connue (2, 2.5, l'infini) : écrit par un logiciel plus récent.
+    if (typeof version === 'number' && version > SCHEDULE_FORMAT_VERSION) {
       return { newer: true, workspaces: new Map(), unreadable: null };
     }
     const parsed = fileSchema.safeParse(json);
@@ -182,19 +203,28 @@ export class ScheduleStore {
     const at = this.now().toISOString();
     const keptAs = `programmation.illisible-${at.replace(/[:.]/g, '-')}-${randomBytes(4).toString('hex')}.json`;
     const target = join(this.dir, keptAs);
-    if (existsSync(target)) throw new PosError('INTERNAL', 'Mise de côté du réglage illisible impossible (nom déjà pris).', { keptAs });
-    renameWithRetrySync(this.file, target);
+    const failed = (e: unknown) =>
+      new PosError('INTERNAL', 'Le réglage illisible de la sauvegarde programmée n’a pas pu être mis de côté ; il n’a pas été modifié.', {
+        keptAs,
+        code: (e as NodeJS.ErrnoException)?.code ?? null,
+      });
+    if (existsSync(target)) throw failed(null);
+    try {
+      renameWithRetrySync(this.file, target);
+    } catch (e) {
+      throw failed(e);
+    }
     const fresh: Loaded = { newer: false, workspaces: new Map(), unreadable: { keptAs, at, clearedFor: [] } };
     try {
       this.write(fresh);
     } catch (e) {
-      // Écriture impossible (disque plein) : le fichier d'origine reprend sa place, l'incident n'est pas oublié.
+      // Écriture impossible (disque plein) : le fichier d'origine reprend sa place (avec reprises), l'incident n'est pas oublié.
       try {
-        renameSync(target, this.file);
+        renameWithRetrySync(target, this.file);
       } catch {
-        /* la copie reste sous son nom de mise de côté */
+        /* la copie reste sous son nom de mise de côté, signalée par l'erreur */
       }
-      throw e;
+      throw failed(e);
     }
     return fresh;
   }
@@ -202,7 +232,7 @@ export class ScheduleStore {
   private write(data: Loaded): void {
     mkdirSync(this.dir, { recursive: true, mode: 0o700 });
     const content = { version: SCHEDULE_FORMAT_VERSION, workspaces: Object.fromEntries(data.workspaces), unreadable: data.unreadable };
-    writePrivateFileDurable(this.file, JSON.stringify(fileSchema.parse(content), null, 2));
+    this.writeFile(this.file, JSON.stringify(fileSchema.parse(content), null, 2));
   }
 
   private writable(): Loaded {
@@ -213,16 +243,36 @@ export class ScheduleStore {
     return data;
   }
 
-  /** Réglage de l'espace (ou `null`), indication « illisible » pour cet espace, version plus récente. */
-  get(workspaceId: string): ScheduleRead {
+  /**
+   * Réglage de l'espace (ou `null`), indication « illisible » pour cet espace, version plus récente. `since` : date de
+   * création de l'espace (ou de la copie restaurée) ; un espace né après l'incident n'avait pas de réglage à perdre.
+   */
+  get(workspaceId: string, since?: string): ScheduleRead {
     requireWorkspaceId(workspaceId);
     const data = this.load();
     if (data.newer) return { entry: null, unreadable: null, newer: true };
     const raw = data.workspaces.get(workspaceId);
     const parsed = raw === undefined ? null : entrySchema.safeParse(raw);
     if (parsed && !parsed.success) return { entry: null, unreadable: { keptAs: null, at: null }, newer: false };
-    const fileIncident = data.unreadable && !data.unreadable.clearedFor.includes(workspaceId) ? { keptAs: data.unreadable.keptAs, at: data.unreadable.at } : null;
-    return { entry: parsed ? parsed.data : null, unreadable: fileIncident, newer: false };
+    const u = data.unreadable;
+    const concerned = u && !u.clearedFor.includes(workspaceId) && !(since !== undefined && since > u.at);
+    return { entry: parsed ? parsed.data : null, unreadable: concerned ? { keptAs: u.keptAs, at: u.at } : null, newer: false };
+  }
+
+  /** Prend acte de l'indication « illisible » pour cet espace (la personne ne veut pas refaire de programmation). */
+  acknowledge(workspaceId: string): void {
+    requireWorkspaceId(workspaceId);
+    const data = this.writable();
+    if (this.clear(data, workspaceId)) this.write(data);
+  }
+
+  /** Lève l'indication pour l'espace ; au-delà de la borne, la retire pour tous. Vrai si quelque chose a changé. */
+  private clear(data: Loaded, workspaceId: string): boolean {
+    const u = data.unreadable;
+    if (!u || u.clearedFor.includes(workspaceId)) return false;
+    if (u.clearedFor.length >= SCHEDULE_CLEARED_MAX) data.unreadable = null;
+    else u.clearedFor.push(workspaceId);
+    return true;
   }
 
   /** Enregistre le réglage complet de l'espace (nouveau réglage : l'indication « illisible » ne vaut plus pour lui). */
@@ -234,27 +284,41 @@ export class ScheduleStore {
     } catch (e) {
       return asPosError(e);
     }
+    if (valid.host !== this.host) throw new PosError('VALIDATION', 'Le réglage de la sauvegarde programmée doit être fait sur ce poste.', { host: valid.host });
     const data = this.writable();
     data.workspaces.set(workspaceId, valid);
-    if (data.unreadable && !data.unreadable.clearedFor.includes(workspaceId)) data.unreadable.clearedFor.push(workspaceId);
+    this.clear(data, workspaceId);
     this.write(data);
   }
 
   /**
    * Met à jour l'état d'un réglage (passage programmé) **seulement s'il est toujours celui du passage** (`configuredAt`
-   * attendu) : un réglage retiré ou refait entre-temps n'est jamais modifié par un passage tardif (`null`). La liste des
+   * attendu) : un réglage retiré ou refait entre-temps n'est jamais modifié par un passage tardif (`null`). `fn` ne rend que
+   * les champs d'état : le réglage lui-même (dossier, rythme, compte, poste…) est repris de l'entrée courante. La liste des
    * fichiers écrits est bornée (les plus anciens sortent de la liste sans être effacés).
    */
-  update(workspaceId: string, expectedConfiguredAt: string, fn: (entry: ScheduleEntry) => ScheduleEntry): ScheduleEntry | null {
+  update(workspaceId: string, expectedConfiguredAt: string, fn: (state: ScheduleState, entry: ScheduleEntry) => ScheduleState): ScheduleEntry | null {
     requireWorkspaceId(workspaceId);
     const data = this.writable();
     const raw = data.workspaces.get(workspaceId);
     const current = raw === undefined ? null : entrySchema.safeParse(raw);
     if (!current?.success || current.data.configuredAt !== expectedConfiguredAt) return null;
-    const changed = fn(structuredClone(current.data));
+    const c = current.data;
+    const state = fn(
+      { lastSuccessAt: c.lastSuccessAt, lastAttemptAt: c.lastAttemptAt, lastError: c.lastError, failureStreak: c.failureStreak, pendingReservation: c.pendingReservation, files: [...c.files] },
+      structuredClone(c),
+    );
     let next: ScheduleEntry;
     try {
-      next = entrySchema.parse({ ...changed, files: changed.files.slice(-SCHEDULE_FILES_MAX) });
+      next = entrySchema.parse({
+        ...c,
+        lastSuccessAt: state.lastSuccessAt,
+        lastAttemptAt: state.lastAttemptAt,
+        lastError: state.lastError,
+        failureStreak: state.failureStreak,
+        pendingReservation: state.pendingReservation,
+        files: Array.isArray(state.files) ? state.files.slice(-SCHEDULE_FILES_MAX) : state.files,
+      });
     } catch (e) {
       return asPosError(e);
     }
@@ -263,14 +327,17 @@ export class ScheduleStore {
     return next;
   }
 
-  /** Retire le réglage de l'espace ; `false` s'il n'y en avait pas. Aucun fichier de sauvegarde n'est touché. */
+  /**
+   * Retire le réglage de l'espace (et prend acte de l'indication « illisible ») ; `false` s'il n'y avait pas de réglage.
+   * Aucun fichier de sauvegarde n'est touché.
+   */
   remove(workspaceId: string): boolean {
     requireWorkspaceId(workspaceId);
     const data = this.writable();
-    if (!data.workspaces.has(workspaceId)) return false;
-    data.workspaces.delete(workspaceId);
-    this.write(data);
-    return true;
+    const had = data.workspaces.delete(workspaceId);
+    const cleared = this.clear(data, workspaceId);
+    if (had || cleared) this.write(data);
+    return had;
   }
 }
 

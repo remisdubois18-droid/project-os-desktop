@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { VaultManager } from '../../src/backend/app/vault';
-import { SCHEDULE_FILES_MAX, ScheduleStore, scheduleVaultState, schedulePasswordKey, type ScheduleEntry } from '../../src/backend/modules/backup/schedule-store';
+import { SCHEDULE_CLEARED_MAX, SCHEDULE_FILES_MAX, ScheduleStore, isPortableAbsolute, scheduleVaultState, schedulePasswordKey, type ScheduleEntry } from '../../src/backend/modules/backup/schedule-store';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -36,7 +36,7 @@ const written = (i: number) => ({ directory: abs('media', 'cle'), name: `s-${i}.
 
 function setup() {
   env = testEnv();
-  return new ScheduleStore(env.settingsDir, () => new Date('2026-10-24T09:00:00.000Z'));
+  return new ScheduleStore(env.settingsDir, () => new Date('2026-10-24T09:00:00.000Z'), 'poste-dsi');
 }
 
 describe('réglage de la programmation sur le poste (SAV-2)', () => {
@@ -201,5 +201,78 @@ describe('état du coffre vu par la programmation (SAV-2)', () => {
     expect(called).toBe(false);
     expect(await scheduleVaultState(async () => ({ status: 'inconnu' }), true, () => true)).toBe('none');
     expect(await scheduleVaultState(async () => ({}), true, () => true)).toBe('none');
+  });
+});
+
+describe('corrections de la relecture ciblée du 2026-10-24', () => {
+  it('indication « illisible » : levée par un retrait ou une prise d’acte ; jamais pour un espace né après l’incident', () => {
+    const store = setup();
+    mkdirSync(store.dir, { recursive: true });
+    writeFileSync(store.file, '{');
+    const at = store.get('ws-a').unreadable!.at!;
+    expect(store.remove('ws-a')).toBe(false);
+    expect(store.get('ws-a').unreadable).toBeNull();
+    store.acknowledge('ws-b');
+    expect(store.get('ws-b').unreadable).toBeNull();
+    expect(store.get('ws-c').unreadable).not.toBeNull();
+    expect(store.get('ws-c', '2027-01-01T00:00:00.000Z').unreadable).toBeNull();
+    expect(store.get('ws-c', at).unreadable).not.toBeNull();
+  });
+
+  it('au-delà de la borne des prises d’acte, l’indication est retirée pour tous, sans refus', () => {
+    const store = setup();
+    mkdirSync(store.dir, { recursive: true });
+    writeFileSync(store.file, '{');
+    store.get('ws-0');
+    const data = JSON.parse(readFileSync(store.file, 'utf8'));
+    data.unreadable.clearedFor = Array.from({ length: SCHEDULE_CLEARED_MAX }, (_, i) => `ws-${i}`);
+    writeFileSync(store.file, JSON.stringify(data));
+    expect(() => store.set('ws-nouveau', entry())).not.toThrow();
+    expect(store.get('ws-autre').unreadable).toBeNull();
+  });
+
+  it('mise de côté : si le fichier neuf ne s’écrit pas, l’original reprend sa place et l’erreur est explicite', () => {
+    env = testEnv();
+    const failing = new ScheduleStore(env.settingsDir, () => new Date('2026-10-24T09:00:00.000Z'), 'poste-dsi', () => {
+      throw Object.assign(new Error('disque plein'), { code: 'ENOSPC' });
+    });
+    mkdirSync(failing.dir, { recursive: true });
+    writeFileSync(failing.file, '{ abîmé');
+    expect(() => failing.get('ws-a')).toThrow(expect.objectContaining({ code: 'INTERNAL', details: expect.objectContaining({ code: 'ENOSPC' }) }));
+    expect(readFileSync(failing.file, 'utf8')).toBe('{ abîmé');
+    expect(readdirSync(failing.dir)).toEqual(['programmation.json']);
+  });
+
+  it('toute version numérique supérieure : lecture seule', () => {
+    const store = setup();
+    mkdirSync(store.dir, { recursive: true });
+    for (const text of ['{"version":2.5,"workspaces":{}}', '{"version":1e309,"workspaces":{}}']) {
+      writeFileSync(store.file, text);
+      expect(store.get('ws-a').newer).toBe(true);
+      expect(readFileSync(store.file, 'utf8')).toBe(text);
+    }
+  });
+
+  it('un passage ne change que l’état, jamais le réglage', () => {
+    const store = setup();
+    store.set('ws-a', entry());
+    const t0 = '2026-10-24T10:00:00.000Z';
+    const r = store.update('ws-a', t0, (st) => ({ ...st, destination: '/ailleurs', configuredAt: '2030-01-01T00:00:00.000Z', failureStreak: 2 }) as never);
+    expect(r).toMatchObject({ destination: entry().destination, configuredAt: t0, failureStreak: 2 });
+    expect(() => store.update('ws-a', t0, (st) => ({ ...st, files: undefined as never }))).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
+    expect(() => store.update('ws-a', t0, (st) => ({ ...st, pendingReservation: { path: 'relatif.posbackup', at: t0 } }))).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
+    expect(() => store.update('ws-a', t0, (st) => ({ ...st, files: [{ ...written(1), directory: 'relatif' }] }))).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
+    expect(() => store.update('ws-a', t0, (st) => ({ ...st, lastAttemptAt: '2026-99-99T99:99:99Z' }))).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
+  });
+
+  it('réglage d’un autre poste refusé ; chemins absolus sous Windows', () => {
+    const store = setup();
+    expect(() => store.set('ws-a', entry({ host: 'autre-poste' }))).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
+    expect(isPortableAbsolute('C:\\Users\\marc', 'win32')).toBe(true);
+    expect(isPortableAbsolute('\\\\serveur\\partage\\x', 'win32')).toBe(true);
+    expect(isPortableAbsolute('\\media\\cle', 'win32')).toBe(false);
+    expect(isPortableAbsolute('/media/cle', 'win32')).toBe(false);
+    expect(isPortableAbsolute('C:relatif', 'win32')).toBe(false);
+    expect(isPortableAbsolute('/media/cle', 'linux')).toBe(true);
   });
 });

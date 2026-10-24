@@ -7,13 +7,16 @@
  * dossier proposé n'existant pas encore) comparé aux racines connues : variables de OneDrive, dossiers racines des services
  * sous le profil (profil pris tel quel et résolu), bibliothèques SharePoint synchronisées (`<profil>\<organisation>\…`, où
  * `<organisation>` vient d'un `OneDrive - <organisation>` connu), lecteur virtuel de Google Drive, `~/Library/CloudStorage`
- * sous macOS. Aucune liste de dossier, jamais d'exception ; un chemin relatif ou réseau (UNC, aucune résolution : pas d'accès
- * au serveur) rend `null`. Fonction sans import d'un autre fichier du module : déplaçable vers une aide commune.
+ * sous macOS. Aucune liste de dossier, jamais d'exception ; un chemin relatif ou, sous Windows, réseau (UNC, aucune
+ * résolution : pas d'accès au serveur) rend `null`. Fonction sans import d'un autre fichier du module : déplaçable vers une
+ * aide commune.
  *
  * Limites écrites : un service non reconnu n'est pas signalé (MEGA, Sync, Tresorit, Proton Drive, pCloud en lecteur virtuel,
  * Google Drive en dossier miroir, Dropbox déplacée hors du profil, « Bureau et Documents » d'iCloud sous macOS) ; une
- * bibliothèque SharePoint n'est reconnue que si le nom de l'organisation est connu par OneDrive (variable ou chemin) ; une
- * racine qui est un lien n'est reconnue que par son nom ou sa cible connue ; la casse est ignorée sous Windows et macOS
+ * bibliothèque SharePoint n'est reconnue que si l'organisation est connue par une variable de OneDrive dont la racine est
+ * dans le profil, et un dossier local du profil au nom de l'organisation est alors signalé aussi (faux positif accepté) ; une
+ * racine qui est un lien n'est reconnue que par son nom ou sa cible connue ; un lecteur réseau attribué (`Z:\…`) est résolu
+ * (le système peut interroger le serveur) ; `\\?\…` n'est pas reconnu ; la casse est ignorée sous Windows et macOS
  * (systèmes de fichiers par défaut).
  */
 import { existsSync } from 'node:fs';
@@ -76,6 +79,12 @@ function within(root: string, path: string, platform: NodeJS.Platform): boolean 
   return rel === '' || (rel !== '..' && !rel.startsWith(`..${p.sep}`) && !p.isAbsolute(rel));
 }
 
+/** Même dossier (casse repliée comme `within`). */
+function sameDir(a: string, b: string, platform: NodeJS.Platform): boolean {
+  const p = api(platform);
+  return within(a, b, platform) && p.relative(p.resolve(a), p.resolve(b)).split(p.sep).filter((x) => x !== '').length === 0;
+}
+
 /** Segments de `path` sous `base` (vide si `path` n'est pas sous `base`). */
 function segmentsUnder(base: string, path: string, platform: NodeJS.Platform): string[] {
   if (!within(base, path, platform)) return [];
@@ -97,14 +106,15 @@ export function detectSyncedFolder(path: string, opts: SyncedFolderOptions = {})
     const resolve = opts.resolve ?? realPathOf;
     const p = api(platform);
     // Chemin relatif (dépendrait du dossier courant) ou réseau (la résolution interrogerait le serveur) : rien n'est dit.
-    if (!p.isAbsolute(path) || /^(?:\\\\|\/\/)/.test(path)) return null;
+    if (!p.isAbsolute(path) || (platform === 'win32' && /^[\\/]{2}/.test(path))) return null;
     const real = resolve(path);
     const orgs = new Set<string>();
     for (const v of ONEDRIVE_VARS) {
       const root = env[v];
       if (!root || !p.isAbsolute(root)) continue;
       const org = /^OneDrive - (.+)$/i.exec(p.basename(root))?.[1];
-      if (org) orgs.add(org.toLowerCase());
+      // « OneDrive - Personal » est le OneDrive personnel, pas une organisation ; racine hors du profil : pas de bibliothèque.
+      if (org && !/^personal$/i.test(org) && (sameDir(p.dirname(root), home, platform) || sameDir(p.dirname(resolve(root)), resolve(home), platform))) orgs.add(org.toLowerCase());
       if (within(root, real, platform) || within(resolve(root), real, platform)) return { service: 'OneDrive', root };
     }
     const same = (a: string, b: string) => (platform === 'win32' || platform === 'darwin' ? a.toLowerCase() === b.toLowerCase() : a === b);
@@ -113,11 +123,7 @@ export function detectSyncedFolder(path: string, opts: SyncedFolderOptions = {})
       if (underHome.length === 0) continue;
       const top = underHome[0]!;
       const hit = HOME_ROOTS.find((r) => r.test.test(top));
-      if (hit) {
-        const org = /^OneDrive - (.+)$/i.exec(top)?.[1];
-        if (org) orgs.add(org.toLowerCase());
-        return { service: hit.service, root: p.join(base, top) };
-      }
+      if (hit) return { service: hit.service, root: p.join(base, top) };
       // Bibliothèque SharePoint synchronisée par OneDrive : `<profil>\<organisation>\<bibliothèque>`.
       if (orgs.has(top.toLowerCase()) && underHome.length >= 2) return { service: 'OneDrive (SharePoint)', root: p.join(base, top) };
       if (platform === 'darwin' && same(top, 'Library') && underHome.length >= 3) {
@@ -133,7 +139,8 @@ export function detectSyncedFolder(path: string, opts: SyncedFolderOptions = {})
     if (platform === 'win32') {
       const parsed = win32.parse(real);
       const first = real.slice(parsed.root.length).split(win32.sep)[0] ?? '';
-      if (GOOGLE_DRIVE_TOP.test(first)) return { service: 'Google Drive', root: win32.join(parsed.root, first) };
+      // Seulement à la racine d'un lecteur (`G:\`) : jamais un partage réseau (`\\srv\part\Mon Drive`) ni `\Mon Drive`.
+      if (/^[A-Za-z]:[\\/]$/.test(parsed.root) && GOOGLE_DRIVE_TOP.test(first)) return { service: 'Google Drive', root: win32.join(parsed.root, first) };
     }
     return null;
   } catch {
@@ -146,10 +153,10 @@ const ALTERNATIVE_TRIES = 100;
 
 /**
  * Dossier du PC proposé à la place d'un dossier synchronisé : `<profil>/Project OS/<nom>`, où `<nom>` est `name` s'il est
- * fourni, sinon le dernier segment du dossier proposé (déjà nettoyé par `workspace.suggestDirectory` : aucun second
- * nettoyage ici ; un suffixe « (n) » déjà présent est retiré avant de renuméroter), numéroté « (n) » s'il existe, comme la
- * proposition de l'accueil. `null` : chemin relatif, nom vide, dossier lui-même synchronisé, aucune proposition libre ou
- * existence illisible. Réservée au dossier d'un **espace** : pour la destination d'une sauvegarde, un dossier synchronisé
+ * fourni (nom de dossier déjà nettoyé par l'appelant, comme `workspace.suggestDirectory`), sinon le dernier segment du
+ * dossier proposé, gardé tel quel (« Projets (2026) » reste entier), numéroté « (n) » s'il existe, comme la proposition de
+ * l'accueil. `null` : chemin relatif, nom vide ou qui n'est pas un seul nom de dossier (séparateur, `:`, `..`, point ou
+ * espace final), dossier lui-même synchronisé, aucune proposition libre ou existence illisible. Réservée au dossier d'un **espace** : pour la destination d'une sauvegarde, un dossier synchronisé
  * est seulement signalé (une archive chiffrée dans le nuage est une copie hors du PC valable).
  */
 export function suggestLocalAlternative(suggested: string, opts: SyncedFolderOptions & { name?: string } = {}): string | null {
@@ -159,9 +166,8 @@ export function suggestLocalAlternative(suggested: string, opts: SyncedFolderOpt
     if (!p.isAbsolute(suggested)) return null;
     const home = opts.home ?? homedir();
     const exists = opts.exists ?? existsSync;
-    const raw = (opts.name ?? p.basename(p.resolve(suggested))).trim();
-    const name = raw.replace(/ \(\d+\)$/, '');
-    if (name === '' || name === '.' || name === '..') return null;
+    const name = opts.name ?? p.basename(p.resolve(suggested));
+    if (name === '' || name === '.' || name === '..' || /[\\/:]/.test(name) || /[. ]$/.test(name) || name !== name.trim() || p.basename(name) !== name) return null;
     const base = p.join(home, 'Project OS');
     let candidate = p.join(base, name);
     for (let i = 2; exists(candidate); i++) {
