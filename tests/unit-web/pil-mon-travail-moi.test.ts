@@ -24,7 +24,7 @@ vi.mock('../../src/renderer/api/client', () => ({
   },
 }));
 
-const { hasMine, loadMyWork, scopeWork } = await import('../../src/renderer/features/my-work/data');
+const { cancelMyWork, currentPerson, hasMine, loadMyWork, mineMayBeIncomplete, scopeWork } = await import('../../src/renderer/features/my-work/data');
 
 const today = toIsoDate(new Date());
 const item = (id: string, typeKey: string, state: string, fields: Record<string, unknown>): Item =>
@@ -46,11 +46,13 @@ const participants: Record<string, { name: string; accountId: string | null }[]>
   m3: [{ name: 'Bruno', accountId: null }],
 };
 
-function setup(opts: { team: boolean; account?: { id: string; name: string } | null; profile?: string; meetingsGet?: boolean }) {
-  const granted = ['projects.get', 'items.list', 'meetings.list', 'proposals.list', ...(opts.meetingsGet === false ? [] : ['meetings.get'])];
+function setup(opts: { team: boolean; account?: { id: string; name: string } | null; profile?: string; meetingsGet?: boolean; itemsList?: 'granted' | 'partial' }) {
+  const granted = ['projects.get', 'meetings.list', 'proposals.list', ...(opts.meetingsGet === false ? [] : ['meetings.get'])];
   handlers = {
     'access.status': () => ({ team: opts.team, currentAccount: opts.team ? (opts.account ?? null) : null, selectableAccounts: [] }),
-    'access.myPermissions': () => ({ capabilities: granted.map((method) => ({ method, decision: 'granted' })) }),
+    'access.myPermissions': () => ({
+      capabilities: [...granted.map((method) => ({ method, decision: 'granted' })), { method: 'items.list', decision: opts.itemsList ?? 'granted' }],
+    }),
     'profile.get': () => ({ name: opts.profile ?? '' }),
     'projects.list': () => [{ id: 'p1', name: 'Travaux', status: 'active' }],
     'projects.get': () => ({ project: { id: 'p1' }, method: { definition: simpleMethod_1_3_0 } }),
@@ -68,7 +70,7 @@ beforeEach(() => {
 describe('PIL-M — « Mon travail » : ce qui me concerne', () => {
   it('équipe : les actions désignées au nom exact, les réunions où le compte participe et leurs propositions', async () => {
     setup({ team: true, account: { id: 'acc-bruno', name: 'Bruno' } });
-    const w = await loadMyWork();
+    const w = await loadMyWork(currentPerson);
     expect(w.me).toEqual({ name: 'Bruno', accountId: 'acc-bruno' });
     const mine = scopeWork(w, 'mine').projects[0]!;
     expect(mine.overdue.map((e) => e.id)).toEqual(['a1']); // « bruno » (casse) ne désigne pas Bruno
@@ -80,7 +82,7 @@ describe('PIL-M — « Mon travail » : ce qui me concerne', () => {
 
   it('« Tous mes projets » : les données telles qu’avant PIL-M, lectures sautées inchangées', async () => {
     setup({ team: true, account: { id: 'acc-bruno', name: 'Bruno' } });
-    const w = await loadMyWork();
+    const w = await loadMyWork(currentPerson);
     const all = scopeWork(w, 'all').projects[0]!;
     expect(all.overdue.map((e) => e.id).sort()).toEqual(['a1', 'a2', 'a3']);
     expect(all.decisions.map((e) => e.id)).toEqual(['d1']);
@@ -92,7 +94,7 @@ describe('PIL-M — « Mon travail » : ce qui me concerne', () => {
 
   it('sans le droit `meetings.get` : aucun appel, aucune lecture sautée de plus, aucune réunion « à moi »', async () => {
     setup({ team: true, account: { id: 'acc-bruno', name: 'Bruno' }, meetingsGet: false });
-    const w = await loadMyWork();
+    const w = await loadMyWork(currentPerson);
     expect(calls).not.toContain('meetings.get');
     const p = w.projects[0]!;
     expect(p.skipped).toEqual([]);
@@ -102,7 +104,7 @@ describe('PIL-M — « Mon travail » : ce qui me concerne', () => {
 
   it('individuel : le nom du profil désigne ; participant reconnu par son nom exact', async () => {
     setup({ team: false, profile: 'Bruno' });
-    const w = await loadMyWork();
+    const w = await loadMyWork(currentPerson);
     expect(w.me).toEqual({ name: 'Bruno', accountId: null });
     const mine = scopeWork(w, 'mine').projects[0]!;
     expect(mine.overdue.map((e) => e.id)).toEqual(['a1']);
@@ -112,12 +114,64 @@ describe('PIL-M — « Mon travail » : ce qui me concerne', () => {
 
   it('rien ne concerne la personne, ou aucun compte choisi : `hasMine` faux (l’écran montre tous ses projets)', async () => {
     setup({ team: false, profile: 'Zoé' });
-    expect(hasMine(await loadMyWork())).toBe(false);
+    expect(hasMine(await loadMyWork(currentPerson))).toBe(false);
     setup({ team: true, account: null });
     calls.length = 0;
-    const w = await loadMyWork();
+    const w = await loadMyWork(currentPerson);
     expect(w.me).toBeNull();
     expect(hasMine(w)).toBe(false);
     expect(calls).not.toContain('meetings.get');
+  });
+
+  it('sans résolveur (autres appelants) : aucune lecture d’identité ni de participants, suite d’appels d’avant PIL-M', async () => {
+    setup({ team: true, account: { id: 'acc-bruno', name: 'Bruno' } });
+    const w = await loadMyWork();
+    expect(w.me).toBeNull();
+    expect(calls).not.toContain('profile.get');
+    expect(calls).not.toContain('meetings.get');
+    expect(calls.filter((c) => c === 'access.status')).toHaveLength(1); // celle de `readProjectRights` seulement
+  });
+
+  it('lecture de l’identité en échec : rien ne concerne, l’écran reste chargé', async () => {
+    setup({ team: false, profile: 'Bruno' });
+    handlers['profile.get'] = () => {
+      throw new Error('profil illisible');
+    };
+    const w = await loadMyWork(currentPerson);
+    expect(w.me).toBeNull();
+    expect(w.projects).toHaveLength(1);
+    expect(hasMine(w)).toBe(false);
+  });
+
+  it('lecteur partiel (`items.list` partiel) ou sans `meetings.get` : « me concerne » dit incomplet, jamais « rien ne vous est attribué »', async () => {
+    setup({ team: true, account: { id: 'acc-bruno', name: 'Bruno' }, itemsList: 'partial' });
+    const partial = await loadMyWork(currentPerson);
+    expect(partial.projects[0]!.skipped).toContain('items.list');
+    expect(mineMayBeIncomplete(partial)).toBe(true);
+    setup({ team: true, account: { id: 'acc-bruno', name: 'Bruno' }, meetingsGet: false });
+    expect(mineMayBeIncomplete(await loadMyWork(currentPerson))).toBe(true);
+    setup({ team: true, account: { id: 'acc-bruno', name: 'Bruno' } });
+    expect(mineMayBeIncomplete(await loadMyWork(currentPerson))).toBe(false);
+  });
+
+  it('seuls les encarts affichés comptent pour le repli (disposition R-51)', async () => {
+    setup({ team: true, account: { id: 'acc-bruno', name: 'Bruno' } });
+    const w = await loadMyWork(currentPerson);
+    expect(hasMine(w, ['overdue'])).toBe(true);
+    expect(hasMine(w, ['decisions'])).toBe(false); // seule la décision (non désignée) serait affichée
+  });
+
+  it('chargement dépassé pendant la lecture des participants : arrêt, aucune lecture de réunion de plus', async () => {
+    setup({ team: true, account: { id: 'acc-bruno', name: 'Bruno' } });
+    let first = true;
+    handlers['meetings.get'] = (p) => {
+      if (first) {
+        first = false;
+        cancelMyWork(); // écran quitté pendant la première lecture
+      }
+      return { participants: participants[(p as { meetingId: string }).meetingId] ?? [] };
+    };
+    await expect(loadMyWork(currentPerson)).rejects.toMatchObject({ name: 'SupersededLoadError' });
+    expect(calls.filter((c) => c === 'meetings.get')).toHaveLength(1);
   });
 });

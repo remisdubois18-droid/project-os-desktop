@@ -43,7 +43,7 @@ export interface ProjectWork {
   /** Méthodes dont l'appel a échoué (erreur, pas un refus de droit). */
   failed: string[];
   /** Ce qui me concerne (PIL-M) : éléments désignés et réunions où je suis participant, parmi ce qui est lu ; absent = rien. */
-  mine?: { itemIds: string[]; meetingIds: string[] };
+  mine?: { itemIds: string[]; meetingIds: string[]; meetingsUnread?: boolean };
 }
 
 export interface MyWork {
@@ -85,9 +85,27 @@ export function scopeWork(w: MyWork, scope: MyWorkScope): MyWork {
   };
 }
 
-/** Vrai si au moins une ligne d'un encart me concerne (sinon l'écran montre « Tous mes projets » au premier affichage). */
-export function hasMine(w: MyWork): boolean {
-  return scopeWork(w, 'mine').projects.some((p) => p.overdue.length + p.decisions.length + p.meetings.length + p.proposals.length > 0);
+/**
+ * Vrai si au moins une ligne d'un encart **affiché** me concerne (sinon l'écran montre « Tous mes projets » au premier affichage) ;
+ * `encarts` : clés des encarts visibles (disposition R-51), tous par défaut.
+ */
+export function hasMine(w: MyWork, encarts: readonly string[] = ['overdue', 'meetings-week', 'decisions', 'proposals']): boolean {
+  const shown = new Set(encarts);
+  return scopeWork(w, 'mine').projects.some(
+    (p) =>
+      (shown.has('overdue') && p.overdue.length > 0) ||
+      (shown.has('decisions') && p.decisions.length > 0) ||
+      (shown.has('meetings-week') && p.meetings.length > 0) ||
+      (shown.has('proposals') && p.proposals.length > 0),
+  );
+}
+
+/**
+ * « Ce qui me concerne » peut être incomplet : un projet lu en partie (lecture sautée ou en échec) ou dont les participants des
+ * réunions ne sont pas lisibles (`meetings.get` refusé). L'écran le dit au lieu d'affirmer que rien ne concerne la personne.
+ */
+export function mineMayBeIncomplete(w: MyWork): boolean {
+  return w.projects.some((p) => p.skipped.length > 0 || p.failed.length > 0 || p.mine?.meetingsUnread === true);
 }
 
 /**
@@ -151,12 +169,16 @@ const generations = loadGenerations();
 /** À appeler quand l'écran « Mon travail » est quitté : le chargement en cours cesse d'appeler le noyau. */
 export const cancelMyWork = (): void => generations.cancel();
 
-export async function loadMyWork(): Promise<MyWork> {
+/**
+ * `resolveMe` (PIL-M) : lecture de la personne de l'écran, faite **après** le début du chargement (un écran quitté n'appelle plus
+ * rien) ; absente, aucune lecture d'identité et rien ne « concerne » (suite d'appels inchangée pour les autres appelants).
+ */
+export async function loadMyWork(resolveMe?: () => Promise<Me | null>): Promise<MyWork> {
   const isLatest = generations.start();
   const today = toIsoDate(new Date());
   const weekEnd = addDays(today, 6);
   const rights = await readProjectRights(RIGHTS, isLatest);
-  const me = await currentPerson();
+  const me = resolveMe ? await resolveMe() : null;
   rights.ensureCurrent();
   const projects = await call('projects.list', { status: ['active'] });
   // Projets lus en parallèle (chargement court : moins de temps exposé à un changement de compte, mesuré,
@@ -165,12 +187,19 @@ export async function loadMyWork(): Promise<MyWork> {
   return { today, weekEnd, projects: rows, activeCount: projects.length, me };
 }
 
-/** Compte courant en équipe ; nom du profil hors équipe ; `null` en équipe sans compte choisi ou sans nom. */
-async function currentPerson(): Promise<Me | null> {
-  const status = await call('access.status');
-  if (status.team) return status.currentAccount ? { name: status.currentAccount.name, accountId: status.currentAccount.id } : null;
-  const name = (await call('profile.get')).name.trim();
-  return name ? { name, accountId: null } : null;
+/**
+ * Personne de l'écran : compte courant en équipe ; nom du profil hors équipe ; `null` en équipe sans compte choisi, sans nom, ou si
+ * la lecture échoue (« Mon travail » reste affiché en entier plutôt que de tomber).
+ */
+export async function currentPerson(): Promise<Me | null> {
+  try {
+    const status = await call('access.status');
+    if (status.team) return status.currentAccount ? { name: status.currentAccount.name, accountId: status.currentAccount.id } : null;
+    const name = (await call('profile.get')).name.trim();
+    return name ? { name, accountId: null } : null;
+  } catch {
+    return null;
+  }
 }
 
 async function loadProject(project: ProjectSummary, rights: ProjectRights, today: string, weekEnd: string, me: Me | null): Promise<ProjectWork> {
@@ -211,6 +240,7 @@ async function loadProject(project: ProjectSummary, rights: ProjectRights, today
   const itemIds = me && def ? items.filter((i) => designatedOn({ typeKey: i.typeKey, subject: { fields: i.fields } }, me.name, def)).map((i) => i.id) : [];
   const toCheck = [...new Set([...week.map((m) => m.item.id), ...proposals.filter((x) => x.sourceKind === 'meeting' && x.sourceId).map((x) => x.sourceId!)])];
   const meetingIds: string[] = [];
+  const meetingsUnread = !!me && toCheck.length > 0 && !can('meetings.get');
   if (me && toCheck.length > 0 && can('meetings.get')) {
     for (const meetingId of toCheck) {
       rights.ensureCurrent();
@@ -231,6 +261,6 @@ async function loadProject(project: ProjectSummary, rights: ProjectRights, today
     proposals,
     skipped,
     failed,
-    mine: { itemIds, meetingIds },
+    mine: { itemIds, meetingIds, meetingsUnread },
   };
 }
