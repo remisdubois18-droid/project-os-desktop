@@ -30,7 +30,12 @@ function refuseInsideWorkspace(ctx: ModuleContext, target: string, what: string)
 }
 
 const knownMigrations = (ctx: ModuleContext) => ctx.app.modules.flatMap((m) => m.migrations.map((x) => x.id));
-const audit = (s: WorkspaceSession) => s.service('backup.audit', (x) => new AuditService(x));
+/**
+ * Service du Journal de la session ; port des invités du module des réunions relu des modules installés (SEC-2c, reprise
+ * B-1 : une lecture tenue de la seule invitation n'ouvre pas le Journal — voir `audit.ts`).
+ */
+const audit = (ctx: ModuleContext, s: WorkspaceSession) =>
+  s.service('backup.audit', (x) => new AuditService(x, ctx.app.modules.find((m) => m.meetingGuests)?.meetingGuests ?? null));
 const autoDir = (directory: string) => join(directory, ...AUTO_BACKUP_DIR.split('/'));
 
 /** Causes liées à la longueur du chemin, pour lesquelles la longueur est citée (revue MC79-CO-9). */
@@ -404,8 +409,8 @@ export const backupModule: BackendModule = {
       'backup.progress': () => ops.progress(),
       'backup.cancel': () => ({ cancelled: ops.cancel() }),
 
-      'backup.auditQuery': (p) => audit(ctx.requireSession()).query(p),
-      'backup.auditFacets': () => audit(ctx.requireSession()).facets(),
+      'backup.auditQuery': (p) => audit(ctx, ctx.requireSession()).query(p),
+      'backup.auditFacets': () => audit(ctx, ctx.requireSession()).facets(),
       'backup.auditExportCsv': (p) =>
         // Opération longue comme les autres exports (CH-100) : progression consultable, annulation
         // coopérative — le temporaire interrompu est supprimé, jamais de CSV partiel à destination.
@@ -424,11 +429,11 @@ export const backupModule: BackendModule = {
           // clair sur disque, jamais le document entier en mémoire — un lot de lignes à la fois.
           let rows = 0;
           const written = await writePosencExport(target, 'audit-csv', p.password, 'Impossible d’écrire le fichier à l’emplacement choisi.', (emit) => {
-            rows = audit(s).streamCsv(filters, emit, ctl);
+            rows = audit(ctx, s).streamCsv(filters, emit, ctl);
           });
           return { path: written.path, rows, replaced: written.replaced, encrypted: true };
         }),
-      'backup.auditIntegrity': () => audit(ctx.requireSession()).integrity(ctx.app.modules),
+      'backup.auditIntegrity': () => audit(ctx, ctx.requireSession()).integrityForCaller(ctx.app.modules),
     };
   },
 };
