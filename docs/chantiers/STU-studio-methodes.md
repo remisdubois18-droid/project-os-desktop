@@ -740,3 +740,6 @@ Posées par la session STU (outil de question à choix), options recommandées e
   la passe complète de stu-T3a : 149 réussis, 1 échec connu `documents-one`). Versions 1.0.0 des huit méthodes figées (empreintes).
   **Intégration seulement après celle de stu-C1**, avec ou après stu-T3a ; section du guide selon la demande STU-14. Jamais essayé
   par une personne ni sous Windows (O-STU-5).
+- 2026-10-24 22:29Z : message de la coordination : **stu-T3a intégrée** (fusion `e1edf134` jusqu'à `f219f7db` ; stu-T3b exclu ;
+  REP-20261024-INTEGRATION-SOIR). La correction des 1.0.0 de stu-T3a (Scrum, Kanban, Cycle en V) est livrée dans stu-T3b, sur
+  l'assemblage. Assemblage `9cb46cde` fusionné (`02b3c67b`) sans conflit ; typage 0 ; essais STU 106/106.
