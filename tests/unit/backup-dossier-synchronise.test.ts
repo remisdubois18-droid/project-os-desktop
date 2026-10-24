@@ -5,7 +5,7 @@
  */
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, win32 } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { detectSyncedFolder, suggestLocalAlternative } from '../../src/backend/modules/backup/synced-folder';
 
@@ -95,5 +95,64 @@ describe('dossier du PC proposé à la place', () => {
   it('aucune proposition si le profil lui-même est synchronisé', () => {
     const opts = { ...win({ OneDrive: 'C:\\Users\\marc' }) };
     expect(suggestLocalAlternative('C:\\Users\\marc\\Documents\\Project OS\\X', opts)).toBeNull();
+  });
+});
+
+describe('corrections de la relecture du 2026-10-24', () => {
+  it('bibliothèque SharePoint synchronisée sous <profil>\\<organisation>', () => {
+    const env = { OneDriveCommercial: 'C:\\Users\\marc\\OneDrive - Ville de Montluçon' };
+    expect(detectSyncedFolder('C:\\Users\\marc\\Ville de Montluçon\\DSI - Documents\\Project OS\\E', win(env))).toMatchObject({ service: 'OneDrive (SharePoint)' });
+    // Organisation connue par le seul chemin d'un dossier OneDrive : non reconnue sans variable (limite écrite).
+    expect(detectSyncedFolder('C:\\Users\\marc\\Ville de Montluçon\\DSI - Documents\\E', win())).toBeNull();
+    // Le dossier de l'organisation lui-même (sans bibliothèque) n'est pas une bibliothèque.
+    expect(detectSyncedFolder('C:\\Users\\marc\\Ville de Montluçon', win(env))).toBeNull();
+  });
+
+  it('un enfant nommé « ..x » sous la racine est sous la racine', () => {
+    // Hors du profil : seule la variable peut reconnaître le dossier.
+    expect(detectSyncedFolder('D:\\OD\\..x\\E', win({ OneDrive: 'D:\\OD' }))).toMatchObject({ service: 'OneDrive' });
+    expect(detectSyncedFolder('/data/od/..cache/E', { platform: 'linux', home: '/home/marc', env: { OneDrive: '/data/od' }, resolve: id })).toMatchObject({ service: 'OneDrive' });
+  });
+
+  it('chemin relatif ou réseau : rien n’est dit, sans résolution', () => {
+    let resolved = 0;
+    const counting = { ...win({ OneDrive: 'OneDrive' }), resolve: (p: string) => (resolved++, p) };
+    expect(detectSyncedFolder('OneDrive\\x', counting)).toBeNull();
+    expect(detectSyncedFolder('\\\\serveur\\partage\\OneDrive\\x', counting)).toBeNull();
+    expect(resolved).toBe(0);
+    // Variable relative : jamais résolue contre le dossier courant.
+    expect(detectSyncedFolder(win32.resolve('OneDrive', 'x'), win({ OneDrive: 'OneDrive' }))).toBeNull();
+  });
+
+  it('variable OneDrive comparée telle quelle et résolue', () => {
+    const mapped = (m: Record<string, string>) => (p: string) => m[p] ?? p;
+    // Racine qui est un lien : le chemin réel du dossier est sous la cible de la variable.
+    const viaTarget = { ...win({ OneDrive: 'C:\\Users\\marc\\OneDrive' }), resolve: mapped({ 'C:\\Users\\marc\\OneDrive': 'E:\\Nuage\\OneDrive' }) };
+    expect(detectSyncedFolder('E:\\Nuage\\OneDrive\\x', viaTarget)).toMatchObject({ service: 'OneDrive' });
+    // Racine résolue ailleurs, chemin resté sous le texte de la variable.
+    const viaText = { ...win({ OneDrive: 'D:\\OD' }), resolve: mapped({ 'D:\\OD': 'F:\\autre' }) };
+    expect(detectSyncedFolder('D:\\OD\\x', viaText)).toMatchObject({ service: 'OneDrive' });
+  });
+
+  it('macOS : casse ignorée aussi pour Library et CloudStorage', () => {
+    const mac = { platform: 'darwin' as const, home: '/Users/marc', env: {}, resolve: id };
+    expect(detectSyncedFolder('/Users/marc/library/cloudstorage/OneDrive-Perso/E', mac)).toMatchObject({ service: 'OneDrive' });
+  });
+
+  it('profil résolu : un profil vu par un lien est reconnu', () => {
+    const resolve = (p: string) => p.replace(/^\/home\/lien/, '/data/marc');
+    expect(detectSyncedFolder('/data/marc/Dropbox/E', { platform: 'linux', home: '/home/lien', env: {}, resolve })).toMatchObject({ service: 'Dropbox', root: '/data/marc/Dropbox' });
+  });
+
+  it('proposition du PC : bornée, prudente, nom fourni, numéro existant retiré', () => {
+    const always = { ...win(), exists: () => true };
+    expect(suggestLocalAlternative('C:\\Users\\marc\\OneDrive\\Projets', always)).toBeNull();
+    const throwing = { ...win(), exists: () => { throw new Error('EACCES'); } };
+    expect(suggestLocalAlternative('C:\\Users\\marc\\OneDrive\\Projets', throwing)).toBeNull();
+    expect(suggestLocalAlternative('C:\\Users\\marc\\OneDrive\\x', { ...win(), name: 'Travaux' })).toBe('C:\\Users\\marc\\Project OS\\Travaux');
+    expect(suggestLocalAlternative('C:\\Users\\marc\\OneDrive\\Projets (2)', win())).toBe('C:\\Users\\marc\\Project OS\\Projets');
+    expect(suggestLocalAlternative('relatif\\Projets', win())).toBeNull();
+    expect(suggestLocalAlternative('C:\\', { ...win(), name: '' })).toBeNull();
+    expect(suggestLocalAlternative('C:\\x', { ...win(), name: '.' })).toBeNull();
   });
 });
