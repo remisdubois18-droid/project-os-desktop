@@ -2,7 +2,8 @@
  * stu-T7 — Éléments de départ (Q-STU-4, UC-04). Au Studio, une copie de « Scrum : itérations courtes » montre ses éléments
  * de départ et en reçoit un de plus ; publiée, elle propose à la création d'un projet une étape « Éléments de départ » :
  * élément décoché par défaut non créé, élément décoché par la personne non créé, date de réunion demandée, éléments créés
- * dans le projet. Une étape passée ne crée rien. Une méthode sans éléments de départ garde un assistant en deux étapes.
+ * dans le projet ; une date manquante est signalée sans rien envoyer ; Échap après modification demande confirmation. Une
+ * étape passée ne crée rien. Une méthode sans éléments de départ garde un assistant en deux étapes.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -70,7 +71,17 @@ test('éléments de départ : édités au Studio, proposés et décochables à l
   await expect(list.locator('[data-starter]')).toHaveCount(6);
   await expect(list.locator('[data-starter="premier_carnet"] input[type="checkbox"]')).not.toBeChecked();
   await list.locator('[data-starter="definition_termine"] input[type="checkbox"]').uncheck();
-  await list.locator('[data-starter="planification"]').getByLabel('Date').fill('2026-11-09');
+  // Date de la réunion manquante : rien n'est envoyé, le champ est signalé.
+  await dialog.getByRole('button', { name: 'Créer les éléments cochés' }).click();
+  const date = list.locator('[data-starter="planification"]').getByLabel(/^Date — Planification du sprint 1/);
+  await expect(date).toHaveAttribute('aria-invalid', 'true');
+  await expect(list.locator('[data-starter="planification"]')).toContainText('Obligatoire.');
+  expect(await titles(page, 'Portail des familles')).toEqual([]);
+  // Échap après une modification : confirmation demandée ; refusée, l'étape reste ouverte.
+  page.once('dialog', (d) => void d.dismiss());
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('wizard-step')).toHaveText('Étape 3 sur 3');
+  await date.fill('2026-11-09');
   await dialog.getByRole('button', { name: 'Créer les éléments cochés' }).click();
   await expect(dialog).toBeHidden();
   expect(await titles(page, 'Portail des familles')).toEqual(

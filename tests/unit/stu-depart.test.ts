@@ -14,6 +14,9 @@ import {
   starterFieldsToAsk,
   starterItems,
   starterRequest,
+  starterRows,
+  unknownStarterProps,
+  withStarterItems,
 } from '../../src/core/studio/starter-items';
 
 const def: MethodDefinition = {
@@ -26,6 +29,7 @@ const def: MethodDefinition = {
         { key: 'action', typeKey: 'action', title: 'Recenser', fields: { priorite: 'haute' }, checked: false },
         { key: 'transverse', typeKey: 'decision', title: 'Choisir', phase: null },
         { key: 'lancement', typeKey: 'reunion', title: 'Lancement', meetingType: 'generique' },
+        { key: 'revue', typeKey: 'reunion', title: 'Revue de cadrage', phase: 'cadrage' },
       ],
     },
   },
@@ -66,6 +70,34 @@ describe('stu-T7 : création des éléments de départ', () => {
     expect(req.method).toBe('meetings.schedule');
     expect(req.params).toMatchObject({ projectId: 'p1', typeKey: 'reunion', title: 'Lancement', date: '2026-11-04', meetingType: 'generique' });
     expect((req.params as { fields?: Record<string, unknown> }).fields?.[dateKey]).toBeUndefined();
+  });
+
+  it('réunion avec phase : la phase suit par `thenPhase` (meetings.schedule n’en a pas) ; sans phase : rien', () => {
+    expect(starterRequest(def, item('revue'), 'p1')).toMatchObject({ method: 'meetings.schedule', thenPhase: 'cadrage' });
+    expect('thenPhase' in starterRequest(def, item('lancement'), 'p1')).toBe(false);
+  });
+
+  it('éditeur du Studio : modification sur place, élément illisible et propriétés futures conservés (règle d’évolution)', () => {
+    const future: MethodDefinition = {
+      ...def,
+      modules: {
+        ...def.modules,
+        [STARTER_MODULE_ID]: { affichage: 'liste', items: [{ key: 'a', typeKey: 'action', title: 'A' }, { key: 'b', typeKey: 'action', title: 'B', checked: 'selon_profil' }, { key: 'c', typeKey: 'action', title: 'C', ordre: 3 }] },
+      },
+    };
+    const { block, rows } = starterRows(future);
+    expect(rows.map((r) => r.ok)).toEqual([true, false, true]);
+    expect(unknownStarterProps((rows[2] as { item: StarterItemDef }).item)).toEqual(['ordre']);
+    // Le titre de « a » change : « b » (illisible), « ordre » de « c » et « affichage » du bloc restent.
+    const raws = rows.map((r) => r.raw);
+    const edited = withStarterItems(future, block, raws.map((x, i) => (i === 0 ? { ...(rows[0] as { item: StarterItemDef }).item, title: 'A bis' } : x)));
+    expect(edited.modules![STARTER_MODULE_ID]).toEqual({
+      affichage: 'liste',
+      items: [{ key: 'a', typeKey: 'action', title: 'A bis' }, { key: 'b', typeKey: 'action', title: 'B', checked: 'selon_profil' }, { key: 'c', typeKey: 'action', title: 'C', ordre: 3 }],
+    });
+    // Dernier élément retiré : bloc retiré seulement s'il ne porte rien d'autre.
+    expect(withStarterItems(future, block, []).modules![STARTER_MODULE_ID]).toEqual({ affichage: 'liste', items: [] });
+    expect(withStarterItems(def, starterRows(def).block, []).modules?.[STARTER_MODULE_ID]).toBeUndefined();
   });
 
   it('champs d’exemple éditables : ni personne, ni date, ni référence, ni calculé', () => {

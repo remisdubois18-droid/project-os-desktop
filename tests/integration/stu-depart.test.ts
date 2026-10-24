@@ -24,7 +24,11 @@ async function workspace(): Promise<BackendApp> {
 
 /** Même aiguillage que l'assistant de création (`NewProjectWizard.tsx`). */
 async function send(app: BackendApp, req: StarterRequest): Promise<{ id: string }> {
-  if (req.method === 'meetings.schedule') return (await app.call('meetings.schedule', req.params as never)).meeting;
+  if (req.method === 'meetings.schedule') {
+    const created = (await app.call('meetings.schedule', req.params as never)).meeting;
+    if (req.thenPhase !== undefined && created.phase !== req.thenPhase) return app.call('items.update', { id: created.id, rev: created.rev, phase: req.thenPhase });
+    return created;
+  }
   return app.call('items.create', req.params as never);
 }
 
@@ -65,6 +69,7 @@ describe('stu-T7 : éléments de départ dans un projet réel', () => {
             { key: 'note', typeKey: 'livrable', title: 'Note de cadrage', phase: 'cadrage' },
             { key: 'lancement', typeKey: 'reunion', title: 'Lancement' },
             { key: 'choix', typeKey: 'decision', title: 'Choisir le pilotage' },
+            { key: 'revue', typeKey: 'reunion', title: 'Revue de réalisation', phase: 'realisation' },
           ],
         },
       },
@@ -83,6 +88,13 @@ describe('stu-T7 : éléments de départ dans un projet réel', () => {
     expect(outcomes.note).toBe('créé');
     expect(outcomes.choix).toBe('créé');
     expect(outcomes.lancement).not.toBe('créé');
+    expect(outcomes.revue).not.toBe('créé'); // date manquante aussi
+    // Réunion avec sa date et sa phase : rattachée à la phase demandée, pas à la phase courante.
+    const revue = starterItems(def).find((i) => i.key === 'revue')!;
+    const dateKey = def.objectTypes.find((t) => t.key === 'reunion')!.roles!.date!;
+    const created = await send(app, starterRequest(def, revue, project.id, { [dateKey]: '2026-11-20' }));
+    expect((await app.call('items.get', { id: created.id })).phase).toBe('realisation');
+    await app.call('items.delete', { id: created.id, rev: (await app.call('items.get', { id: created.id })).rev });
     expect((await app.call('projects.get', { id: project.id })).project.name).toBe('Partiel');
     expect((await app.call('items.list', { projectId: project.id })).map((i) => i.title).sort()).toEqual(['Choisir le pilotage', 'Note de cadrage']);
   });
