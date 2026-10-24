@@ -82,6 +82,7 @@ test('boutons du pilotage absents sans droit, présents avec le droit, aucun ref
   await expect(notes.filter({ hasText: 'vous n’avez pas le droit de saisir les capacités du projet' })).toBeVisible();
   await expect(page.locator('tr[data-resource="Lou"] [data-finance="capacite-lecture"]')).toHaveText('—');
   await expect(page.locator('tr[data-resource="Lou"] input')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Ajouter une capacité' })).toHaveCount(0);
   await page.getByRole('tab', { name: 'Fiche projet', exact: true }).click();
   await expect(notes.filter({ hasText: 'vous n’avez pas le droit de clôturer le projet' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Clôturer le projet…' })).toHaveCount(0);
@@ -95,6 +96,7 @@ test('boutons du pilotage absents sans droit, présents avec le droit, aucun ref
   await expect(page.getByRole('button', { name: 'Décider le jalon…' })).toBeVisible();
   await expect(page.getByLabel(/^Date prévue du jalon/)).toHaveCount(0);
   await expect(notes.filter({ hasText: 'vous n’avez pas le droit de les modifier' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Utiliser la date suggérée/ })).toHaveCount(0);
   await nav.getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Clôturés', exact: true }).click();
   await page.locator('.project-card', { hasText: 'Archives 2025' }).click();
@@ -109,10 +111,12 @@ test('boutons du pilotage absents sans droit, présents avec le droit, aucun ref
   await open('Travaux', 'Phases et jalons');
   await expect(page.getByRole('button', { name: 'Décider le jalon…' })).toBeVisible();
   await expect(page.getByLabel(/^Date prévue du jalon/).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Utiliser la date suggérée/ }).first()).toBeVisible();
   await expect(notes).toHaveCount(0);
   await open('Voirie', 'Phases et jalons');
-  await expect(page.getByRole('button', { name: 'Décider le jalon…' })).toHaveCount(0);
+  // Note d'abord (droits lus), puis l'absence du bouton (sinon l'absence ne prouverait rien).
   await expect(notes.filter({ hasText: 'vous n’avez pas le droit de le décider' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Décider le jalon…' })).toHaveCount(0);
   await nav.getByRole('button', { name: 'Portefeuille', exact: true }).click();
   await page.getByRole('tab', { name: 'Charge partagée' }).click();
   await expect(notes.filter({ hasText: 'vous n’avez pas le droit de saisir les capacités partagées' })).toBeVisible();
