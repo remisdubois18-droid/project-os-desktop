@@ -369,9 +369,10 @@ export interface AskPreview {
   /**
    * Éléments non envoyés : au-delà des bornes, le type et le nombre d'éléments lisibles non envoyés (`limit`) ; pour un
    * droit manquant, le seul nom du type ou du module (`unreadable`, `count` toujours nul : jamais un nombre d'objets
-   * illisibles ni une référence).
+   * illisibles ni une référence). Union discriminée par `reason` (tranche T0p) : `limit` porte toujours un nombre,
+   * `unreadable` jamais.
    */
-  notSent: { label: string; reason: 'limit' | 'unreadable'; count: number | null }[];
+  notSent: ({ label: string; reason: 'limit'; count: number } | { label: string; reason: 'unreadable'; count: null })[];
   /** Mentions fixes montrées avec l'aperçu. */
   notices: string[];
   /** Adresse appelée, en-têtes (secrets masqués) et corps exact envoyé. */
