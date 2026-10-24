@@ -14,6 +14,7 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import type { ModulePanelContext } from '../types';
 import { AppliedWritesNotice } from './AppliedWrites';
+import { useCodePlatformGate } from './code-platform';
 import { loadExtensionPanels } from './panels-load';
 import { RUN_OUTCOME_LABELS } from './labels';
 
@@ -68,7 +69,10 @@ export function PanelFrame({ view, ctx, onChange }: { view: ExtensionPanelView; 
       onChange();
     }
   };
-  const disabled = busy || view.running;
+  // REV-IA-5 (a), reprise SEC-2d (C-3) : poste où le code est refusé — « Afficher », « Actualiser » et les actions sont
+  // désactivés (aucune exécution refusée inscrite par un clic) ; fermé aussi tant que le statut n'a pas répondu (m-4).
+  const gate = useCodePlatformGate();
+  const disabled = busy || view.running || gate.blocked;
   const name = safeName(view.name);
   return (
     <article className="extension-panel" aria-label={`Panneau de l’extension ${view.extensionId}`}>
