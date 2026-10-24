@@ -518,6 +518,24 @@ limite d'usage) : **« chevauchement à résoudre »**. Aucun code de SAV-1b n'e
   `call-context.ts` ; essai `desktop: true` (refus au premier niveau, `hosting.createLocal` qui passe) et `desktop: false`.
 - **D-12** : `backup/reads.ts` a disparu de la tête SEC (`3dabf50f`) ; la demande est sans objet si SEC le confirme.
 
+### Décision du propriétaire sur le chiffrage (2026-10-24)
+
+Question posée par SAV (AskUserQuestion, 2026-10-24 vers 21:30Z, après l'annonce de la coordination « le chiffrage est présenté
+au propriétaire ») : « Sauvegarde programmée […] environ 6 jours de travail pour le cœur […] et 10,5 jours pour tout le chantier.
+On construit ? » — options « Oui, construire (Recommandé) », « Rappel seulement », « Attendre ». **Réponse du propriétaire, mot pour
+mot : « Oui, construire (Recommandé) »** (avec les réglages par défaut proposés : chaque vendredi à 12:00, tout garder). REV-DE-1
+(« coût à chiffrer avant de construire ») est donc levé pour SAV-2 à SAV-5. **À reporter par la coordination dans `docs/DECISIONS.md`**
+(SAV ne modifie pas ce fichier) : demande D-22.
+
+Réponses de la coordination du 2026-10-24 (`REP-20261024-INTEGRATION-STU-SAV-PIL.md`) : SAV-1 intégrée (`f36593d4`) ; D-11 SAV
+d'abord ; D-12 sans objet ; D-13 rien attendu de DATA (CH-111) ; D-14 fait ; « poursuis SAV-2 » (SAV-1b reste en attente de
+D-19 à D-21, sans réponse à ce jour).
+
+Moment A de la partie libre de SAV-6 (revue indépendante, 2026-10-24) : « chevauchement à résoudre » limité à la remontée vers le
+plus proche parent existant : **réutiliser `realPathOf` de `src/backend/util/paths.ts`** (COORD), ne pas réécrire la boucle ;
+`suggestLocalAlternative` part du nom déjà nettoyé par `workspace.suggestDirectory` (pas de second `sanitizeFileName`) ; fonction
+pure sans import d'un autre fichier du module ; limites à écrire (casse sous macOS, racine qui est un lien).
+
 ## Journal
 
 - 2026-10-23 : lectures obligatoires et revue ; état réel relevé ; 295 essais rejoués, verts ; fiche v1 poussée (`ffbea6ed`).
@@ -529,3 +547,4 @@ limite d'usage) : **« chevauchement à résoudre »**. Aucun code de SAV-1b n'e
 - 2026-10-23 : SAV-1 construite (`5437881c`), relue (approuvée sous réserve), corrections intégrées ; suite complète et e2e
   du domaine rejoués (§ SAV-1).
 - 2026-10-24 : moment A de SAV-1b : chevauchement à résoudre (D-19 à D-21) ; SAV-1b en attente, aucun code écrit.
+- 2026-10-24 : SAV-1 intégrée par la coordination ; accord du propriétaire pour construire SAV-2 à SAV-5 ; moment A de SAV-2.
