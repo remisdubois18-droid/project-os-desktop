@@ -1,0 +1,352 @@
+/**
+ * Descripteur d'une source REST (fiche `connecteurs-familles` §2.4, tranche CF1a) : une **donnée** validée par un schéma,
+ * jamais du code. Pointeurs JSON (RFC 6901) bornés, aucune expression. Le descripteur dit où lire (chemin sous l'adresse
+ * de base, paramètres, requête), comment paginer et comment convertir chaque enregistrement en ligne d'un tableau
+ * (identifiant distant, puis une colonne par pointeur).
+ *
+ * Deux couches pour l'adresse (§2.4, « Deux couches ») : `resourceUrl` **construit et encode** l'adresse de la première
+ * page sous la racine de l'adresse de base, sans la contrôler ; le contrôle (même origine, sous le chemin de base) est
+ * fait par l'échange du service (`exchange`, `remote.ts`) avant tout envoi. `resourceUrl` refuse seulement, en seconde
+ * défense, un segment du chemin qui vaut « . » ou « .. » une fois les valeurs substituées (la règle 6 de la règle d'usage,
+ * `sourceValuesProblem`, les refuse d'abord).
+ *
+ * Lecture seule : une clé `write` est refusée (l'écriture d'une source est la tranche CF-W) ; l'authentification
+ * `oauth2` est refusée avec son motif (tranche CF5). Noyau pur : n'importe que `src/core/**` et `zod`.
+ */
+import { z } from 'zod';
+import { PosError } from '../contracts/errors';
+import { canonicalJson } from '../domain/canonical';
+import type { CsvTable } from '../imports/csv';
+import { CONNECTOR_FAMILIES } from './catalog';
+
+/** Colonne des identifiants distants d'une source : la seule clé d'une ligne (jamais le titre, jamais une référence). */
+export const SOURCE_ID_COLUMN = 'Identifiant';
+/**
+ * Longueur maximale d'une cellule lue : au-delà, la valeur est coupée. Les coupures des **colonnes reliées** sont comptées
+ * (`recordsOfPage`, `cut`), puis signalées par l'analyse (avertissement, hors de l'empreinte d'application) : une différence
+ * au-delà de cette longueur ne se voit pas (relecture 2, défaut 7). Une colonne non reliée n'est jamais synchronisée : sa
+ * coupure n'est ni comptée ni signalée (relecture 3, défaut 2). L'identifiant n'est jamais coupé (`SOURCE_ID_MAX`, refus).
+ */
+export const SOURCE_CELL_MAX = 10_000;
+/** Longueur maximale d'un identifiant distant. */
+export const SOURCE_ID_MAX = 200;
+
+const NOTHING = 'Rien n’est lu ni écrit.';
+const sourceKey = z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/, 'Clé invalide : minuscules, chiffres, « - » et « _ », 64 caractères au plus.');
+/** Pointeur JSON (RFC 6901) borné : 200 caractères et 16 segments au plus ; `~` seulement dans `~0` et `~1`. */
+const POINTER = /^(?:\/(?:[^~/]|~[01])*)*$/;
+const pointer = z
+  .string()
+  .max(200)
+  .regex(POINTER, 'Pointeur JSON invalide (RFC 6901).')
+  .refine((p) => p.split('/').length <= 17, 'Pointeur JSON trop profond (16 segments au plus).');
+
+/**
+ * Motif d'une valeur saisie : expression régulière bornée, compilable **sous la forme qu'emploie le navigateur** pour
+ * l'attribut HTML `pattern` (`^(?:motif)$`, drapeau `v`) ; la règle 6 la compile de même (`fullMatch`). Un motif
+ * permis en `u` mais refusé en `v` (trait d'union non échappé dans une classe, comme `[a-z0-9-]`) serait ignoré par le
+ * formulaire : il est refusé ici (relecture 1 de CF1a, défaut 7).
+ */
+export function patternCompiles(p: string): boolean {
+  try {
+    new RegExp(`^(?:${p})$`, 'v');
+    return true;
+  } catch {
+    return false;
+  }
+}
+const pattern = z
+  .string()
+  .min(1)
+  .max(200)
+  .refine(patternCompiles, 'Motif invalide : expression régulière attendue, compilable avec le drapeau « v » du navigateur (échappez « - » dans une classe : « [a-z0-9\\-] »).');
+const descriptorValue = z.strictObject({ key: sourceKey, label: z.string().trim().min(1).max(100), pattern });
+
+/** En-têtes fixes jamais permis : ils porteraient un secret ou changeraient la destination (comparaison sans casse). */
+export function forbiddenHeader(name: string): boolean {
+  const n = name.trim().toLowerCase();
+  return n === 'authorization' || n === 'cookie' || n === 'host' || n.startsWith('proxy-');
+}
+
+const COLUMN_KINDS = ['text', 'date', 'datetime', 'list', 'url'] as const;
+const PAGINATION_KINDS = ['link-header', 'next-page-header', 'offset-total', 'body-cursor', 'odata-next-link'] as const;
+
+export const restSourceDescriptorSchema = z
+  .strictObject({
+    format: z.literal('project-os/connector-descriptor'),
+    formatVersion: z.literal(1),
+    id: sourceKey,
+    /** Entier ; augmente à tout changement de colonnes ou de pointeurs. */
+    version: z.number().int().min(1),
+    label: z.string().trim().min(1).max(200),
+    family: z.enum(CONNECTOR_FAMILIES),
+    alsoFamilies: z.array(z.enum(CONNECTOR_FAMILIES)).max(6).optional(),
+    baseUrl: z.strictObject({ suggested: z.string().max(2000).nullable(), hint: z.string().max(500) }),
+    auth: z
+      .array(z.enum(['bearer', 'basic', 'oauth2']))
+      .min(1)
+      .max(3)
+      .refine((a) => !a.includes('oauth2'), 'L’authentification « oauth2 » n’est pas encore traitée par cette version : jeton ou identifiant seulement.'),
+    tokenHint: z.string().max(500),
+    headers: z
+      .record(z.string().regex(/^[A-Za-z0-9-]{1,64}$/, 'Nom d’en-tête invalide.'), z.string().max(500).regex(/^[^\r\n]*$/, 'Valeur d’en-tête sur une seule ligne.'))
+      .refine((h) => Object.keys(h).length <= 20, '20 en-têtes au plus.')
+      .refine((h) => !Object.keys(h).some(forbiddenHeader), 'En-tête interdit dans un descripteur : Authorization, Cookie, Host et Proxy-* ne sont jamais fixés par un descripteur.')
+      .optional(),
+    resource: z.strictObject({
+      /** Chemin sous l'adresse de base ; `{clé}` est remplacé par la valeur encodée du paramètre. */
+      path: z
+        .string()
+        .min(1)
+        .max(500)
+        .regex(/^[^?#\\\s]+$/, 'Chemin invalide : ni « ? », ni « # », ni espace.')
+        .refine((p) => !p.includes('://'), 'Le chemin est relatif à l’adresse de base.')
+        .refine((p) => !p.split('/').some((s) => s === '.' || s === '..'), 'Le chemin ne contient ni « . » ni « .. ».'),
+      params: z.array(descriptorValue).max(10),
+      query: z.record(z.string().min(1).max(64), z.string().max(500)).refine((q) => Object.keys(q).length <= 20, '20 paramètres de requête au plus.'),
+      filters: z.array(descriptorValue).max(10).optional(),
+    }),
+    pagination: z.strictObject({
+      kind: z.enum(PAGINATION_KINDS),
+      pageSize: z.number().int().min(1).max(1000),
+      cursorPointer: pointer.optional(),
+      nextLinkPointer: pointer.optional(),
+      /** Format interne jusqu'à CF-X (`offset-total`) : pointeur du total dans le corps. */
+      totalPointer: pointer.optional(),
+      /** Format interne jusqu'à CF-X : paramètre de requête du décalage (`offset-total`, défaut `offset`). */
+      offsetParam: z.string().regex(/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/).optional(),
+      /** Format interne jusqu'à CF-X : paramètre de requête du curseur (`body-cursor`, défaut : dernier segment du pointeur). */
+      cursorParam: z.string().regex(/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/).optional(),
+    }),
+    records: z.strictObject({
+      at: pointer,
+      id: pointer,
+      skipIf: z.array(pointer).max(10).optional(),
+      columns: z
+        .array(z.strictObject({ label: z.string().trim().min(1).max(100), pointer, as: z.enum(COLUMN_KINDS), listItem: pointer.optional() }))
+        .min(1)
+        .max(50),
+    }),
+    docsUrl: z.string().max(500),
+    checkedAgainst: z.string().max(200),
+  })
+  .superRefine((d, ctx) => {
+    const keys = new Set(d.resource.params.map((p) => p.key));
+    for (const m of d.resource.path.matchAll(/\{([^}]*)\}/g)) {
+      if (!keys.has(m[1]!)) ctx.addIssue({ code: 'custom', path: ['resource', 'path'], message: `Paramètre « ${m[1]} » du chemin non déclaré.` });
+    }
+    const labels = new Set<string>([SOURCE_ID_COLUMN.toLowerCase()]);
+    for (const c of d.records.columns) {
+      const l = c.label.trim().toLowerCase();
+      if (labels.has(l)) ctx.addIssue({ code: 'custom', path: ['records', 'columns'], message: `Colonne « ${c.label} » en double (ou nommée comme la colonne des identifiants).` });
+      labels.add(l);
+    }
+    if (d.pagination.kind === 'body-cursor' && !d.pagination.cursorPointer) ctx.addIssue({ code: 'custom', path: ['pagination'], message: 'Pagination par curseur : `cursorPointer` est obligatoire.' });
+    if (d.pagination.kind === 'offset-total' && !d.pagination.totalPointer) ctx.addIssue({ code: 'custom', path: ['pagination'], message: 'Pagination par décalage : `totalPointer` est obligatoire.' });
+  });
+
+export type RestSourceDescriptor = z.infer<typeof restSourceDescriptorSchema>;
+export type DescriptorPagination = RestSourceDescriptor['pagination'];
+
+/**
+ * Lecture d'un descripteur (texte JSON ou objet) : descripteur validé, ou refus `VALIDATION` avec le motif du premier
+ * écart en message et chaque écart en détail. Une clé `write` est refusée avec son propre motif (lecture seule).
+ */
+export function parseDescriptor(json: unknown): RestSourceDescriptor {
+  let value: unknown = json;
+  if (typeof json === 'string') {
+    try {
+      value = JSON.parse(json);
+    } catch {
+      throw new PosError('VALIDATION', 'Descripteur de connecteur refusé : texte JSON illisible.');
+    }
+  }
+  if (value !== null && typeof value === 'object' && !Array.isArray(value) && 'write' in value) {
+    throw new PosError('VALIDATION', 'Descripteur de connecteur refusé : l’écriture vers une source (« write ») n’est pas traitée par cette version ; un descripteur décrit une lecture seule.');
+  }
+  const r = restSourceDescriptorSchema.safeParse(value);
+  if (r.success) return r.data;
+  const issues = r.error.issues.map((i) => ({ message: `${i.path.join('.') || '(racine)'} : ${i.message}` }));
+  throw new PosError('VALIDATION', `Descripteur de connecteur refusé : ${issues[0]!.message}`, issues);
+}
+
+/** Valeur désignée par un pointeur JSON (RFC 6901 : `~1` vaut « / », `~0` vaut « ~ ») ; `undefined` si absente. */
+export function pointerGet(doc: unknown, ptr: string): unknown {
+  if (ptr === '') return doc;
+  let cur: unknown = doc;
+  for (const raw of ptr.split('/').slice(1)) {
+    const token = raw.replace(/~1/g, '/').replace(/~0/g, '~');
+    if (Array.isArray(cur)) {
+      if (!/^(0|[1-9][0-9]*)$/.test(token)) return undefined;
+      cur = cur[Number(token)];
+    } else if (cur !== null && typeof cur === 'object') {
+      if (!Object.prototype.hasOwnProperty.call(cur, token)) return undefined;
+      cur = (cur as Record<string, unknown>)[token];
+    } else return undefined;
+    if (cur === undefined) return undefined;
+  }
+  return cur;
+}
+
+/** Valeurs rangées d'une source (`remote.source`) : paramètres du chemin, filtres facultatifs. */
+export interface SourceValuesInput {
+  params: Record<string, string>;
+  filters?: Record<string, string> | undefined;
+}
+
+const DOT_SEGMENT = /^\.{1,2}$/;
+
+/**
+ * Adresse de la première page : chemin du descripteur résolu sous la **racine** de l'adresse de base (le chemin de base
+ * terminé par « / », ajouté s'il manque), valeurs des paramètres encodées par `encodeURIComponent`, requête du
+ * descripteur et filtres renseignés ajoutés. Ne contrôle ni l'origine ni le chemin de base (c'est l'échange du service).
+ * Seconde défense : `INTERNAL` si un segment du chemin vaut « . » ou « .. » une fois les valeurs substituées.
+ */
+export function resourceUrl(base: string, d: Pick<RestSourceDescriptor, 'resource'>, values: SourceValuesInput): string {
+  const path = d.resource.path.replace(/\{([a-z][a-z0-9_-]*)\}/g, (_m, k: string) => encodeURIComponent(values.params[k] ?? ''));
+  if (path.split('/').some((seg) => DOT_SEGMENT.test(seg))) {
+    throw new PosError('INTERNAL', 'Adresse de la source refusée : un segment du chemin vaut « . » ou « .. ». Rien n’est lu ni écrit.');
+  }
+  const root = base.trim();
+  const url = new URL(path.replace(/^\/+/, ''), root.endsWith('/') ? root : `${root}/`);
+  for (const [k, v] of Object.entries(d.resource.query)) url.searchParams.set(k, v);
+  for (const f of d.resource.filters ?? []) {
+    const v = values.filters?.[f.key];
+    if (v !== undefined && v !== '') url.searchParams.set(f.key, v);
+  }
+  return url.toString();
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+/** Même forme et même drapeau que l'attribut HTML `pattern` du formulaire (`^(?:motif)$`, drapeau `v`). */
+const fullMatch = (p: string, v: string): boolean => new RegExp(`^(?:${p})$`, 'v').test(v);
+
+/**
+ * Règle 6 de la règle d'usage (§2.18) : valeurs rangées d'une source contre son descripteur. Version différente, clé
+ * inconnue, valeur manquante ou hors motif, valeur de paramètre égale à « . » ou « .. » → motif ; `null` : valeurs
+ * conformes. `source` est lu tel que rangé (JSON jamais validé à la lecture).
+ */
+export function sourceValuesProblem(d: Pick<RestSourceDescriptor, 'version' | 'resource'>, source: unknown): string | null {
+  if (!isRecord(source)) return `Valeurs de la source illisibles : connexion inutilisable. ${NOTHING}`;
+  if (source.version !== d.version) return `Le connecteur a changé : vérifiez les correspondances (descripteur en version ${d.version}, connexion réglée en version ${typeof source.version === 'number' ? source.version : '?'}). ${NOTHING}`;
+  const params = isRecord(source.params) ? source.params : null;
+  if (!params) return `Valeurs des paramètres de la source illisibles : connexion inutilisable. ${NOTHING}`;
+  const declared = new Map(d.resource.params.map((p) => [p.key, p]));
+  for (const k of Object.keys(params)) if (!declared.has(k)) return `Paramètre « ${k} » inconnu de ce connecteur : connexion inutilisable. ${NOTHING}`;
+  for (const p of d.resource.params) {
+    const v = params[p.key];
+    if (typeof v !== 'string' || v === '') return `Valeur manquante pour « ${p.label} » : connexion inutilisable. ${NOTHING}`;
+    if (DOT_SEGMENT.test(v)) return `Valeur refusée pour « ${p.label} » : « . » et « .. » désignent un autre chemin. ${NOTHING}`;
+    if (!fullMatch(p.pattern, v)) return `Valeur de « ${p.label} » hors de la forme attendue (${p.pattern}) : connexion inutilisable. ${NOTHING}`;
+  }
+  if (source.filters !== undefined) {
+    if (!isRecord(source.filters)) return `Valeurs des filtres de la source illisibles : connexion inutilisable. ${NOTHING}`;
+    const filters = new Map((d.resource.filters ?? []).map((f) => [f.key, f]));
+    for (const [k, v] of Object.entries(source.filters)) {
+      const f = filters.get(k);
+      if (!f) return `Filtre « ${k} » inconnu de ce connecteur : connexion inutilisable. ${NOTHING}`;
+      if (typeof v !== 'string') return `Valeur du filtre « ${f.label} » illisible : connexion inutilisable. ${NOTHING}`;
+      if (v !== '' && !fullMatch(f.pattern, v)) return `Valeur du filtre « ${f.label} » hors de la forme attendue (${f.pattern}) : connexion inutilisable. ${NOTHING}`;
+    }
+  }
+  return null;
+}
+
+/** Colonnes du tableau d'une source : l'identifiant distant, puis une colonne par pointeur du descripteur. */
+export function descriptorHeaders(d: Pick<RestSourceDescriptor, 'records'>): string[] {
+  return [SOURCE_ID_COLUMN, ...d.records.columns.map((c) => c.label)];
+}
+
+/** Enregistrements d'une page, en lignes (identifiant, puis colonnes) ; `skipped` : enregistrements écartés par `skipIf`. */
+export interface PageRecords {
+  rows: string[][];
+  skipped: number;
+  /** Cellules des colonnes reliées coupées à `SOURCE_CELL_MAX` caractères (les autres colonnes sont coupées sans compte). */
+  cut: number;
+}
+
+function scalarText(v: unknown): string {
+  if (v === undefined || v === null) return '';
+  if (typeof v === 'string') return v;
+  if (typeof v === 'number' || typeof v === 'boolean') return String(v);
+  return canonicalJson(v);
+}
+
+function cellOf(value: unknown, as: (typeof COLUMN_KINDS)[number], listItem: string | undefined): string {
+  if (value === undefined || value === null) return '';
+  switch (as) {
+    case 'list': {
+      const items = Array.isArray(value) ? value : [value];
+      return items
+        .map((it) => scalarText(listItem !== undefined ? pointerGet(it, listItem) : it).trim())
+        .filter((s) => s !== '')
+        .join('; ');
+    }
+    case 'date': {
+      const s = scalarText(value).trim();
+      return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : s;
+    }
+    default:
+      return scalarText(value);
+  }
+}
+
+/**
+ * Lignes d'une page : la liste désignée par `records.at`, chaque enregistrement écarté si l'un des pointeurs de `skipIf`
+ * désigne une valeur vraie, identifiant distant en texte (chaîne ou nombre, jamais vide), colonnes converties selon
+ * `as`, cellules bornées ; `cut` ne compte que les cellules coupées des colonnes reliées (`linked`, libellés : celles de la
+ * forme canonique). Réponse sans liste ou enregistrement sans identifiant : refus `VALIDATION` (rien n'est conclu).
+ */
+export function recordsOfPage(d: Pick<RestSourceDescriptor, 'records'>, body: unknown, linked: readonly string[]): PageRecords {
+  const list = pointerGet(body, d.records.at);
+  if (!Array.isArray(list)) throw new PosError('VALIDATION', `Réponse de la source inattendue : aucune liste d’enregistrements à « ${d.records.at || '/'} ». Rien n’est conclu ni écrit.`);
+  const rows: string[][] = [];
+  let skipped = 0;
+  let cut = 0;
+  const counted = d.records.columns.map((c) => linked.includes(c.label));
+  const bound = (s: string, i: number) => {
+    if (s.length <= SOURCE_CELL_MAX) return s;
+    if (counted[i]) cut++;
+    return `${s.slice(0, SOURCE_CELL_MAX - 1)}…`;
+  };
+  for (const rec of list) {
+    if ((d.records.skipIf ?? []).some((p) => {
+      const v = pointerGet(rec, p);
+      return v !== undefined && v !== null && v !== false;
+    })) {
+      skipped++;
+      continue;
+    }
+    const raw = pointerGet(rec, d.records.id);
+    const id = typeof raw === 'string' ? raw : typeof raw === 'number' && Number.isFinite(raw) ? String(raw) : '';
+    if (id === '' || id.length > SOURCE_ID_MAX) {
+      throw new PosError('VALIDATION', `Réponse de la source inattendue : un enregistrement n’a pas d’identifiant lisible à « ${d.records.id} ». Rien n’est conclu ni écrit.`);
+    }
+    rows.push([id, ...d.records.columns.map((c, i) => bound(cellOf(pointerGet(rec, c.pointer), c.as, c.listItem), i))]);
+  }
+  return { rows, skipped, cut };
+}
+
+/** Comparaison par code de caractère (indépendante de la langue du poste). */
+const byCode = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * Tableau d'une source et sa **forme canonique** (§2.3, « Empreinte d'une source ») : lignes triées par identifiant
+ * distant (comparaison par code de caractère ; à identifiant égal, par contenu), rang (`line`) = rang dans cet ordre
+ * (l'en-tête est la ligne 1). La forme canonique réduit chaque ligne à l'identifiant et aux colonnes reliées (`linked`),
+ * en JSON à clés triées : l'ordre des pages et les colonnes non reliées n'y entrent pas.
+ */
+export function sourceTable(headers: string[], rows: string[][], linked: readonly string[]): { table: CsvTable; canonical: string } {
+  const sorted = [...rows].sort((a, b) => byCode(a[0]!, b[0]!) || byCode(JSON.stringify(a), JSON.stringify(b)));
+  const table: CsvTable = { headers, headerLine: 1, rows: sorted.map((cells, i) => ({ line: i + 2, cells, issue: null })), emptyLines: 0, issues: [] };
+  return { table, canonical: canonicalSource(headers, sorted, linked) };
+}
+
+/** Forme canonique seule (voir `sourceTable`) : identifiant et colonnes reliées, lignes triées, JSON à clés triées. */
+export function canonicalSource(headers: string[], rows: string[][], linked: readonly string[]): string {
+  const keep = headers.map((h, i) => ({ h, i })).filter(({ h, i }) => i === 0 || linked.includes(h));
+  const reduced = rows.map((cells) => Object.fromEntries(keep.map(({ h, i }) => [h, cells[i] ?? ''])));
+  const key = (r: Record<string, string>) => r[headers[0]!] ?? '';
+  reduced.sort((a, b) => byCode(key(a), key(b)) || byCode(canonicalJson(a), canonicalJson(b)));
+  return canonicalJson(reduced);
+}

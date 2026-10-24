@@ -16,6 +16,12 @@
  *   contenu ; tout échec après l'écriture distante remet la version précédente en place (sinon la cause est tracée).
  * - Politique d'écriture (RC-01, RC-04) : `run` applique sans confirmation ce que la politique de la connexion
  *   autorise, par le même chemin ; toute opération sensible est rendue à la confirmation (`core/connectors/policy.ts`).
+ * - Source d'enregistrements entrante (tranche CF1a, fiche `connecteurs-familles` §2.3 à §2.6) : une connexion de tableur
+ *   dont `remote.kind` est un genre de source est lue par son module (`sources/<genre>.ts`) avant l'analyse, en lecture
+ *   seule ; le tableau lu passe par le même moteur en mode `incoming` (identifiant distant exact, tous les maîtres « la
+ *   source », rien n'est jamais écrit vers la source). L'empreinte de la source est celle de sa forme canonique ; les
+ *   champs variables d'une lecture (quota restant, pages) n'entrent pas dans l'empreinte d'application. L'application
+ *   relit la source ; son passage à blanc doit rendre « rien à écrire ». Confirmation manuelle seulement (`SOURCE_MANUAL`).
  */
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, isAbsolute, join, relative } from 'node:path';
@@ -41,7 +47,7 @@ import type {
   SpreadsheetConfig,
   SyncChoices,
 } from '../../../core/contracts/api/connectors';
-import { CONNECTOR_MAX_BYTES } from '../../../core/contracts/api/connectors';
+import { CONNECTOR_MAX_BYTES, SOURCE_REMOTE_KINDS } from '../../../core/contracts/api/connectors';
 import type { Item, Project } from '../../../core/contracts/entities';
 import { PosError, errorMessages, type Issue } from '../../../core/contracts/errors';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
@@ -75,10 +81,15 @@ import {
 } from '../../../core/connectors';
 import { newId } from '../../../core/domain/ids';
 import { OWN_UID_SUFFIX } from './caldav';
-import { DEFAULT_USAGE_CONTEXT, usageProblem, type UsageContext } from './usable';
+import { usageProblem, type UsageContext } from './usable';
+import { usageContextFor } from './descriptor-source';
+import { sourceOf, type SourceReadContext, type SourceReading } from './sources/index';
+import { SOURCE_CELL_MAX, SOURCE_ID_COLUMN, descriptorHeaders } from '../../../core/connectors/descriptor';
+import { jsonEqual } from '../../../core/domain/canonical';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { importTargets, suggestMapping } from '../../../core/imports';
 import { icsTable } from '../../../core/imports/ics';
+import { formatCount } from '../../../core/imports/csv';
 import { checksumOf, sha256 } from '../../util/hash';
 import { isWithinDirectory } from '../../util/paths';
 import { parseJson } from '../../util/json';
@@ -217,8 +228,11 @@ const POLICY_WITHOUT_ACCOUNT = 'La politique a été enregistrée sans le compte
 /** Annulation volontaire de la simulation des écritures (aucune trace). */
 class RollbackSimulation extends Error {}
 
-/** Fichier distant lu avant l'analyse, ou cause lisible d'une lecture impossible. */
-type Snapshot = RemoteSnapshot | { error: string };
+/** Fichier distant (ou source d'enregistrements) lu avant l'analyse, ou cause lisible d'une lecture impossible. */
+type Snapshot = RemoteSnapshot | { error: string } | { source: SourceReading };
+
+/** Budget de temps de la lecture d'une source pendant une analyse (fiche `connecteurs-familles` §2.5). */
+const SOURCE_READ_BUDGET_MS = 5 * 60_000;
 
 /** Passage à blanc d'une application distante : contenu exact à écrire (`null` : fichier inchangé), horodatage de l'agenda. */
 class DryRun {
@@ -292,6 +306,9 @@ type Config = { spreadsheet: SpreadsheetConfig } | { calendar: CalendarConfig };
 const incomingCalendar = (cfg: Config): IncomingCalendarConfig | null => 'calendar' in cfg && cfg.calendar.direction === 'incoming' ? cfg.calendar : null;
 const calendarSheet = (cfg: IncomingCalendarConfig): SpreadsheetConfig => ({ typeKey: cfg.typeKey, idColumn: 'UID', fields: cfg.fields.map((f) => ({ ...f, master: 'file' })), ...(cfg.valueMappings ? { valueMappings: cfg.valueMappings } : {}) });
 const INCOMING_MANUAL = 'Un agenda entrant utilise un fichier local et une confirmation manuelle de chaque synchronisation.';
+/** Source d'enregistrements entrante (tranche CF1a) : aucune application par politique au premier lot. */
+export const SOURCE_MANUAL = 'Une source d’enregistrements se synchronise sur confirmation dans cette version.';
+const isSourceKind = (kind: unknown) => typeof kind === 'string' && (SOURCE_REMOTE_KINDS as readonly string[]).includes(kind);
 
 /** Lecture bornée et stricte, par l’unique adaptateur ICS de l’import. Aucune écriture. */
 function readIncomingCalendar(path: string) {
@@ -313,11 +330,17 @@ interface Analysis {
   project: Project;
   def: MethodDefinition;
   items: Item[];
-  sheet?: { type: ObjectTypeDef; config: SpreadsheetConfig; file: ExchangeFile | null; rows: PlannedSheetRow[]; incomingUids?: string[] };
+  /**
+   * `incomingUids` : clé exacte de chaque ligne d'un tableau entrant (UID d'un agenda local, identifiant distant d'une
+   * source), rangée dans le lien ; `incomingKind` dit lequel.
+   */
+  sheet?: { type: ObjectTypeDef; config: SpreadsheetConfig; file: ExchangeFile | null; rows: PlannedSheetRow[]; incomingUids?: string[]; incomingKind?: 'calendar' | 'source' };
   calendar?: { config: OutgoingCalendarConfig; ics: (stamp: string) => string; links: Map<string, CalendarLinkBase & { itemId: string | null }> };
   fileSha: string | null;
   /** Changement d'encodage annoncé par l'analyse (`null` : aucun) ; l'application refuse un encodage réel différent. */
   encodingNote?: string | null;
+  /** Avertissement de coupure d'une source (`null` : aucun) : montré, mais hors de l'empreinte d'application. */
+  cutWarning?: string | null;
 }
 
 const EMPTY_COUNTS: ConnectorSyncCounts = { toProject: 0, toFile: 0, unchanged: 0, conflicts: 0, unresolved: 0, errors: 0, signals: 0 };
@@ -351,9 +374,41 @@ export class ConnectorService {
   constructor(
     private readonly s: WorkspaceSession,
     private readonly secrets: SecretStore,
-    /** Accès de la règle d'usage au catalogue (fiche `connecteurs-familles` §2.18) ; remplaçable dans les essais du moteur. */
-    private readonly usage: UsageContext = DEFAULT_USAGE_CONTEXT,
+    /**
+     * Accès de la règle d'usage au catalogue et aux descripteurs (fiche `connecteurs-familles` §2.18, §2.4) ; le même
+     * contexte sert à la règle (règles 5 et 6) et à la lecture d'une source. Remplaçable dans les essais du moteur.
+     */
+    private readonly usage: UsageContext = usageContextFor(s),
   ) {}
+
+  /** Libellé d'une source : celui de son descripteur, sinon l'hôte de l'outil. */
+  private sourceLabel(r: ConnectionRow): string {
+    const remote = this.remoteOf(r);
+    return (remote?.source ? this.usage.descriptorOf?.(remote.source.descriptor)?.descriptor.label : undefined) ?? hostOf(r.file_path);
+  }
+
+  /** Connexion à une source d'enregistrements (genre réseau de source), d'après la forme rangée. */
+  private isSource(r: ConnectionRow): boolean {
+    return r.transport === 'webdav' && isSourceKind(this.remoteOf(r)?.kind);
+  }
+
+  /**
+   * Contexte de lecture d'une source (§3.2, CF1a, point 6) : descripteur jugé par la règle d'usage (`this.usage`),
+   * valeurs rangées, colonnes reliées, budget. Descripteur introuvable (impossible après `assertUsable`) : `INTERNAL`.
+   */
+  private sourceContext(r: ConnectionRow, remote: RemoteConfig, secret: string | null): SourceReadContext {
+    const available = remote.kind === 'rest' && remote.source ? (this.usage.descriptorOf?.(remote.source.descriptor) ?? null) : null;
+    if (!available || !remote.source) throw new PosError('INTERNAL', 'Descripteur de la source introuvable : rien n’est lu ni écrit.');
+    const cfg = this.config(r);
+    return {
+      remote,
+      secret,
+      descriptor: available.descriptor,
+      values: { params: remote.source.params, ...(remote.source.filters ? { filters: remote.source.filters } : {}) },
+      linked: 'spreadsheet' in cfg ? cfg.spreadsheet.fields.map((f) => f.column) : [],
+      budget: { maxBytes: CONNECTOR_MAX_BYTES, deadline: Date.now() + SOURCE_READ_BUDGET_MS },
+    };
+  }
 
   /**
    * Règle d'usage (tranche CF0, `usable.ts`) sur la connexion **telle que rangée** : JSON de la base lu sans
@@ -449,8 +504,12 @@ export class ConnectorService {
     const remote = this.remoteOf(r);
     if (!remote) throw new PosError('VALIDATION', 'Cette connexion utilise un fichier local : aucun serveur à tester.');
     const at = this.s.now();
+    const source = this.isSource(r);
+    if (source) this.sourceContext(r, remote, null);
     try {
-      const steps = (await remoteProbe(remote, this.secretOf(r))).map((x) => ({ ...x, detail: this.scrub(r.id, x.detail) }));
+      // Source : un `GET` de la première page (module de la source), jamais `PROPFIND`.
+      const raw = source ? await sourceOf(remote.kind)!.probe(this.sourceContext(r, remote, this.secretOf(r))) : await remoteProbe(remote, this.secretOf(r));
+      const steps = raw.map((x) => ({ ...x, detail: this.scrub(r.id, x.detail) }));
       const failed = steps.find((x) => !x.ok);
       return { ok: !failed, at, steps, error: failed ? failed.detail : null };
     } catch (e) {
@@ -466,6 +525,7 @@ export class ConnectorService {
       if (r.archived_at) throw new PosError('IMMUTABLE', 'Cette connexion est retirée : elle ne se modifie plus.');
       this.assertUsable(r);
       if (incomingCalendar(this.config(r)) && p.policy.mode !== 'confirm') throw new PosError('VALIDATION', INCOMING_MANUAL);
+      if (this.isSource(r) && p.policy.mode !== 'confirm') throw new PosError('VALIDATION', SOURCE_MANUAL);
       const stored: StoredPolicy | null = p.policy.mode === 'policy' ? { ...p.policy, configuredBy: this.s.actor.name, configuredById: this.s.actor.id, configuredAt: this.s.now(), scope: this.scopeOf(r) } : null;
       this.s.db.run('UPDATE connector_connections SET policy = ?, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?', stored ? JSON.stringify(stored) : null, this.s.now(), this.s.actor.name, r.id);
       const what = stored
@@ -538,13 +598,19 @@ export class ConnectorService {
     return out;
   }
 
-  /** Lecture du fichier distant avant l'analyse ; une lecture impossible devient un problème lisible de l'analyse. */
+  /**
+   * Lecture du fichier distant (ou de la source) avant l'analyse ; une lecture impossible devient un problème lisible de
+   * l'analyse. Une source est lue par son module, avec le descripteur que la règle d'usage a jugé.
+   */
   private async snapshot(r: ConnectionRow): Promise<Snapshot | undefined> {
     const remote = this.remoteOf(r);
     if (!remote) return undefined;
+    const source = this.isSource(r);
+    if (source) this.sourceContext(r, remote, null);
     try {
       const problems = remoteProblems(remote);
       if (problems.length) return { error: problems.join(' ') };
+      if (source) return { source: await sourceOf(remote.kind)!.read(this.sourceContext(r, remote, this.secretOf(r))) };
       return await remoteGet(remote, this.secretOf(r));
     } catch (e) {
       return { error: this.scrub(r.id, errorMessages(e).join(' ')) };
@@ -562,6 +628,8 @@ export class ConnectorService {
     const r = this.row(id);
     this.assertUsable(r);
     if (incomingCalendar(this.config(r))) return { applied: false, reasons: [INCOMING_MANUAL], analysis: this.analyseFull(id, {}).public, sync: null };
+    // Source : jamais appliquée par politique (lecture faite pour montrer l'analyse, rien n'est écrit).
+    if (this.isSource(r)) return { applied: false, reasons: [SOURCE_MANUAL], analysis: this.analyseFull(id, {}, await this.snapshot(r)).public, sync: null };
     const stored = this.storedPolicy(r);
     const snap = await this.snapshot(r);
     const account = this.policyAccount(stored);
@@ -671,29 +739,46 @@ export class ConnectorService {
   /** Contrôles communs à la création et à la modification d'une connexion. */
   private validate(project: Project, kind: ConnectorKind, filePath: string, cfg: Config, selfId: string | null, remote: RemoteConfig | null = null): void {
     const issues: string[] = [];
+    // Source d'enregistrements (CF1a) : ni format de fichier d'échange ni feuille ; identifiant distant et colonnes du descripteur.
+    const source = !!remote && isSourceKind(remote.kind);
     if (remote) {
       issues.push(...remoteProblems(remote));
       if (remote.kind === 'caldav' && kind !== 'calendar') issues.push('Une connexion CalDAV porte un agenda, pas un tableur d’échange.');
       if (remote.kind === 'caldav' && !connectorActivatable('caldav')) issues.push('Le connecteur CalDAV n’est pas encore testé : il ne peut pas être utilisé.');
-      if (kind === 'spreadsheet' && 'spreadsheet' in cfg && exchangeFormat(filePath) === 'xlsx' && !cfg.spreadsheet.sheet) {
+      if (!source && kind === 'spreadsheet' && 'spreadsheet' in cfg && exchangeFormat(filePath) === 'xlsx' && !cfg.spreadsheet.sheet) {
         issues.push('Classeur distant : nommez la feuille synchronisée (elle ne peut pas être lue avant la première analyse).');
       }
     } else if (!isAbsolute(filePath)) issues.push('Choisissez un fichier par son chemin complet.');
     const ext = extname(pathPart(filePath)).toLowerCase();
-    if (kind === 'spreadsheet' && !exchangeFormat(filePath)) issues.push(EXCHANGE_FORMAT_MESSAGE);
-    if (kind === 'spreadsheet' && 'spreadsheet' in cfg && cfg.spreadsheet.sheet && exchangeFormat(filePath) !== 'xlsx') {
+    if (kind === 'spreadsheet' && !source && !exchangeFormat(filePath)) issues.push(EXCHANGE_FORMAT_MESSAGE);
+    if (kind === 'spreadsheet' && 'spreadsheet' in cfg && cfg.spreadsheet.sheet && (source || exchangeFormat(filePath) !== 'xlsx')) {
       issues.push('Le choix d’une feuille ne vaut que pour un classeur Excel (.xlsx) : retirez-le ou choisissez un classeur.');
+    }
+    if (source && 'spreadsheet' in cfg) {
+      if (cfg.spreadsheet.idColumn !== SOURCE_ID_COLUMN) issues.push(`La colonne des identifiants d’une source est « ${SOURCE_ID_COLUMN} » (identifiant distant de chaque enregistrement).`);
+      const d = remote!.source ? this.usage.descriptorOf?.(remote!.source.descriptor)?.descriptor : undefined;
+      if (d) {
+        const headers = descriptorHeaders(d);
+        for (const f of cfg.spreadsheet.fields) {
+          if (!headers.includes(f.column)) issues.push(`La colonne « ${f.column} » n’est pas lue par ce connecteur (colonnes : ${headers.slice(1).join(', ')}).`);
+        }
+      }
     }
     if (kind === 'calendar' && remote?.kind !== 'caldav' && ext !== '.ics') issues.push('L’agenda est un fichier iCalendar (extension .ics).');
     if (!remote && isWithinDirectory(this.s.info.directory, filePath)) issues.push('Le fichier d’échange doit être hors du dossier de l’espace (celui-ci est géré par Project OS).');
     const same = this.s.db
-      .all<{ id: string; label: string; file_path: string; transport: string }>('SELECT id, label, file_path, transport FROM connector_connections WHERE archived_at IS NULL')
-      // Même fichier : chacun « dans » l'autre, selon la règle commune (chemin réel, casse sous Windows) ; même adresse distante.
-      .find((c) =>
-        c.id !== selfId &&
-        (remote ? c.transport === 'webdav' && c.file_path === filePath : c.transport !== 'webdav' && isWithinDirectory(c.file_path, filePath) && isWithinDirectory(filePath, c.file_path)),
-      );
-    if (same) issues.push(`Ce fichier est déjà utilisé par la connexion « ${same.label} » : un fichier n’appartient qu’à une connexion.`);
+      .all<{ id: string; label: string; file_path: string; transport: string; remote: string | null }>('SELECT id, label, file_path, transport, remote FROM connector_connections WHERE archived_at IS NULL')
+      // Même fichier : chacun « dans » l'autre, selon la règle commune (chemin réel, casse sous Windows) ; même adresse
+      // distante. Source (CF1a) : la **même** source seulement (même adresse de base, même genre, même descripteur et mêmes valeurs).
+      .find((c) => {
+        if (c.id === selfId) return false;
+        if (!remote) return c.transport !== 'webdav' && isWithinDirectory(c.file_path, filePath) && isWithinDirectory(filePath, c.file_path);
+        if (c.transport !== 'webdav' || c.file_path !== filePath) return false;
+        const other = parseJson<{ kind?: unknown; source?: unknown } | null>(c.remote ?? 'null', null);
+        if (!source && !isSourceKind(other?.kind)) return true;
+        return other?.kind === remote.kind && jsonEqual(other?.source ?? null, remote.source ?? null);
+      });
+    if (same) issues.push(source ? `Cette source est déjà lue par la connexion « ${same.label} » : une source n’appartient qu’à une connexion.` : `Ce fichier est déjà utilisé par la connexion « ${same.label} » : un fichier n’appartient qu’à une connexion.`);
     if (kind === 'spreadsheet') {
       if (!('spreadsheet' in cfg)) issues.push('Décrivez les correspondances du tableur d’échange.');
       else {
@@ -999,7 +1084,10 @@ export class ConnectorService {
     const remote = conn.transport === 'webdav';
     if (remote && !snap) throw new PosError('INTERNAL', 'Connexion réseau : le fichier distant doit être lu avant l’analyse.');
     const snapError = snap && 'error' in snap ? snap.error : null;
-    const snapBytes = snap && !('error' in snap) ? snap.bytes : null;
+    const snapBytes = snap && 'bytes' in snap ? snap.bytes : null;
+    // Source d'enregistrements (CF1a) : tableau lu par le module de la source, en lecture seule.
+    const isSrc = this.isSource(conn);
+    const reading = snap && 'source' in snap ? snap.source : null;
     if (conn.archived_at) throw new PosError('IMMUTABLE', 'Cette connexion est retirée : elle ne se synchronise plus.');
     const project = this.s.projects.get(conn.project_id);
     const def = this.s.projects.methodOf(project);
@@ -1030,6 +1118,9 @@ export class ConnectorService {
       if (incoming) {
         try { agenda = readIncomingCalendar(conn.file_path); problems.push(...agenda.problems); }
         catch (e) { problems.push(...errorMessages(e)); }
+      } else if (isSrc) {
+        if (snapError) problems.push(snapError);
+        else if (!reading) throw new PosError('INTERNAL', 'Source d’enregistrements : elle doit être lue avant l’analyse.');
       } else if (format === 'xlsx' && !config.sheet) {
         problems.push('Choisissez la feuille synchronisée du classeur (« Modifier » la connexion) : sans elle, un changement d’ordre des onglets ferait synchroniser une autre feuille.');
       } else {
@@ -1046,7 +1137,8 @@ export class ConnectorService {
         type,
         config,
         ...(incoming ? { mode: 'calendar-incoming' as const, cancelledKeys: new Set(agenda?.table.rows.filter((r) => r.cells[7]?.toUpperCase() === 'CANCELLED').map((r) => r.cells[0]!) ?? []) } : {}),
-        table: problems.length ? { headers: [], headerLine: 0, rows: [], emptyLines: 0, issues: [] } : agenda?.table ?? file?.table ?? null,
+        ...(isSrc ? { mode: 'incoming' as const } : {}),
+        table: problems.length ? { headers: [], headerLine: 0, rows: [], emptyLines: 0, issues: [] } : agenda?.table ?? reading?.table ?? file?.table ?? null,
         unreadable: problems.length > 0,
         items,
         links: links.map((l) => ({ itemId: l.item_id!, rowKey: l.row_key ?? '', base: parseJson<SheetLink['base']>(l.base, {}) })),
@@ -1060,6 +1152,12 @@ export class ConnectorService {
       const rows = allProblems.length ? [] : plan.rows;
       const warnings = [...plan.warnings];
       if (incoming) warnings.push('Agenda entrant : fichier conservé à l’identique, seuls les champs associés sont repris. Dates civiles, heures et fuseaux restent distincts ; fin de journée entière exclusive. Récurrences refusées. Annulations et disparitions signalées sans supprimer ni modifier l’objet.');
+      if (isSrc) warnings.push('Source entrante, en lecture seule : rien n’est jamais écrit dans l’outil ; seuls les champs associés sont repris. Un enregistrement absent de la source est signalé, jamais supprimé.');
+      // Cellules des colonnes reliées coupées à la lecture (relecture 2, défaut 7) : signalées, jamais en silence ; une
+      // différence au-delà de la coupure ne se voit pas. L'avertissement reste hors de l'empreinte d'application (relecture
+      // 3, défaut 2) : seules les données lues y entrent.
+      const cutWarning = isSrc && reading && reading.cut > 0 ? `Source : ${reading.cut} valeur(s) de plus de ${formatCount(SOURCE_CELL_MAX)} caractères coupée(s) à la lecture ; une modification au-delà de cette longueur n’est pas vue.` : null;
+      if (cutWarning) warnings.push(cutWarning);
       // Décision d'accès des écritures (D3-3, P31-15) : la simulation des écritures du noyau, au nom du compte de
       // l'opération, présente chaque refus sur sa ligne ; une ligne refusée n'est ni appliquée ni réécrite.
       // CF-E1a (R5 borné) : une seule simulation des écritures du noyau (refus d'accès, références obtenues par les
@@ -1116,18 +1214,45 @@ export class ConnectorService {
           warnings.push('La feuille contient un tableau mis en forme : les lignes ajoutées le suivent sans l’étendre ; étendez-le depuis votre tableur si besoin.');
         }
       }
+      const remoteSource = isSrc ? this.remoteOf(conn)?.source : undefined;
       result = {
         conn,
         project,
         def,
         items,
-        fileSha: agenda?.sha256 ?? file?.sha256 ?? null,
+        // Source : empreinte de la forme canonique (identifiant et colonnes reliées), jamais des octets reçus.
+        fileSha: agenda?.sha256 ?? reading?.sha256 ?? file?.sha256 ?? null,
         encodingNote,
-        sheet: { type, config, file, rows, ...(incoming ? { incomingUids: agenda?.table.rows.map((r) => r.cells[0]!) ?? [] } : {}) },
+        cutWarning,
+        sheet: {
+          type,
+          config,
+          file,
+          rows,
+          ...(incoming ? { incomingUids: agenda?.table.rows.map((r) => r.cells[0]!) ?? [], incomingKind: 'calendar' as const } : {}),
+          ...(isSrc ? { incomingUids: reading?.table.rows.map((r) => r.cells[0]!) ?? [], incomingKind: 'source' as const } : {}),
+        },
         public: {
           connection: summary,
+          ...(isSrc && reading
+            ? { source: { kind: this.remoteOf(conn)!.kind as NonNullable<ConnectorAnalysis['source']>['kind'], descriptor: remoteSource ? { id: remoteSource.descriptor, version: remoteSource.version } : null, pages: reading.pages, records: reading.records, quotaRemaining: reading.quotaRemaining } }
+            : {}),
           first,
-          file: {
+          file: isSrc
+            ? {
+                // Forme tabulaire normalisée de la source : adresse de base, libellé du descripteur, forme canonique.
+                path: conn.file_path,
+                fileName: this.sourceLabel(conn),
+                exists: !!reading,
+                format: 'csv',
+                sheet: null,
+                size: reading?.size ?? null,
+                sha256: reading?.sha256 ?? null,
+                headers: reading?.table.headers ?? [],
+                dataRows: reading?.table.rows.length ?? 0,
+                changedOutside: false,
+              }
+            : {
             path: conn.file_path,
             fileName,
             exists: !!(agenda || file),
@@ -1150,7 +1275,7 @@ export class ConnectorService {
             allProblems.length === 0 &&
             fileProblems.length === 0 &&
             !first &&
-            (!incoming || rows.every((r) => r.status === 'unchanged')) &&
+            (!(incoming || isSrc) || rows.every((r) => r.status === 'unchanged')) &&
             rows.every((r) => !r.op && !r.fileOp && (!r.linkOp || r.linkOp.kind === 'set')) &&
             rows.every((r) => r.status === 'unchanged' || r.status === 'signal' || r.status === 'skip') &&
             rows.every((r) => r.kind !== 'matched' || !r.linkOp),
@@ -1217,8 +1342,11 @@ export class ConnectorService {
         },
       };
     }
-    // Première synchronisation d'une connexion réseau : l'hôte et l'envoi hors du poste sont rappelés avant confirmation (m3).
-    if (remote && result.public.problems.length === 0) {
+    // Source (CF1a) : rien n'est envoyé ni écrit vers l'outil ; la première lecture est rappelée avant confirmation.
+    if (isSrc && result.public.problems.length === 0 && result.public.first) {
+      result.public.warnings.unshift(`Première synchronisation avec l’outil ${hostOf(conn.file_path)} : lecture seule, rien n’y est écrit ; les objets lus ne sont créés dans le projet qu’après votre confirmation.`);
+    } else if (remote && !isSrc && result.public.problems.length === 0) {
+      // Première synchronisation d'une connexion réseau : l'hôte et l'envoi hors du poste sont rappelés avant confirmation (m3).
       const endpoint = checkEndpoint(conn.file_path, this.remoteOf(conn)?.allowInsecure ?? false);
       const notice = serverNotice({
         host: endpoint.host ?? conn.file_path,
@@ -1230,9 +1358,14 @@ export class ConnectorService {
       });
       if (notice) result.public.warnings.unshift(notice);
     }
-    const { fingerprint: _omit, connection: _c, ...shown } = result.public;
+    // Empreinte d'application : l'analyse montrée, sauf les champs variables d'une lecture de source (quota restant,
+    // nombre de pages), qui changent d'une requête à l'autre sans que les données changent (relecture v13, tour 3,
+    // défaut 1) ; les enregistrements lus, eux, y entrent (forme canonique, lignes, nombre d'enregistrements). L'avertissement
+    // de coupure n'y entre pas non plus (relecture 3, défaut 2) : il décrit la lecture, pas les données appliquées.
+    const { fingerprint: _omit, connection: _c, source: readSource, ...shown } = result.public;
+    const cutWarning = result.cutWarning ?? null;
     result.public.fingerprint = checksumOf({
-      shown,
+      shown: readSource ? { ...shown, warnings: shown.warnings.filter((w) => w !== cutWarning), source: { kind: readSource.kind, descriptor: readSource.descriptor, records: readSource.records } } : shown,
       connection: [conn.id, conn.rev],
       file: result.fileSha,
       revisions: items.map((i) => [i.id, i.rev, i.deletedAt]),
@@ -1282,6 +1415,12 @@ export class ConnectorService {
         dry = e;
       }
       if (!dry || !snap || 'error' in snap) throw new PosError('INTERNAL', 'Préparation de la synchronisation distante impossible : rien n’a été modifié.');
+      // Source (CF1a) : jamais d'écriture vers l'outil ; le passage à blanc doit rendre « rien à écrire ». L'application
+      // se fait alors comme pour un fichier local (rien à remettre en état sur le serveur), sur la source relue.
+      if ('source' in snap) {
+        if (dry.content !== null) throw new PosError('INTERNAL', 'Écriture vers une source refusée : rien n’a été modifié.');
+        return this.applyCore(p, { mode, snapshot: snap, expectContent: null, stamp: dry.stamp });
+      }
       let writtenEtag: string | null = null;
       if (dry.content) {
         try {
@@ -1308,7 +1447,7 @@ export class ConnectorService {
           this.recordFailure(analysis, syncId, cause, null, this.howOf(conn, mode));
           throw PosError.is(error) ? error : new PosError('INTERNAL', `La synchronisation a échoué : ${cause}. Rien n’a été modifié.`);
         }
-        const message = `La synchronisation a échoué après l’écriture du fichier distant : ${cause}. Project OS n’a pas été modifié, mais le fichier « ${fileNameOf(conn.file_path)} » ${snap.bytes ? 'a été réécrit' : 'a été créé'} sur le serveur et ${why}${previousCopy ? ` ; la version précédente est conservée dans l’espace : ${this.relativeCopy(previousCopy)}` : ''}.`;
+        const message = `La synchronisation a échoué après l’écriture du fichier distant : ${cause}. Project OS n’a pas été modifié, mais le fichier « ${fileNameOf(conn.file_path)} » ${'bytes' in snap && snap.bytes ? 'a été réécrit' : 'a été créé'} sur le serveur et ${why}${previousCopy ? ` ; la version précédente est conservée dans l’espace : ${this.relativeCopy(previousCopy)}` : ''}.`;
         this.recordFailure(analysis, syncId, message, { fileAfter: this.stateSha(conn, dry.content!), previousCopy: previousCopy ? this.relativeCopy(previousCopy) : null }, this.howOf(conn, mode));
         throw new PosError('INTERNAL', message);
       }
@@ -1319,6 +1458,7 @@ export class ConnectorService {
 
   private applyCore(p: ApplyParams, io: ApplyIo): ConnectorSyncDetail {
     if (io.mode !== 'confirmed' && incomingCalendar(this.config(this.row(p.id)))) throw new PosError('VALIDATION', INCOMING_MANUAL);
+    if (io.mode !== 'confirmed' && this.isSource(this.row(p.id))) throw new PosError('VALIDATION', SOURCE_MANUAL);
     const a = this.analyseFull(p.id, p.choices ?? {}, io.snapshot, this.writeAccount(this.row(p.id), io.mode));
     const pub = a.public;
     if (pub.problems.length) throw new PosError('VALIDATION', 'La synchronisation ne peut pas être appliquée.', pub.problems.map((message) => ({ message })));
@@ -1370,7 +1510,7 @@ export class ConnectorService {
         const content = a.sheet ? (rendered?.bytes ?? null) : new TextEncoder().encode(a.calendar!.ics(stamp));
         const toWrite = content !== null && (a.calendar ? !pub.nothingToDo : true) ? content : null;
         // Une source entrante peut changer pendant les écritures du noyau : le dernier contrôle reste dans la transaction.
-        if (a.sheet?.incomingUids && readIncomingCalendar(a.conn.file_path).sha256 !== a.fileSha) throw new PosError('CONFLICT', 'L’agenda a changé pendant la synchronisation : rien n’a été modifié dans le projet.');
+        if (a.sheet?.incomingKind === 'calendar' && readIncomingCalendar(a.conn.file_path).sha256 !== a.fileSha) throw new PosError('CONFLICT', 'L’agenda a changé pendant la synchronisation : rien n’a été modifié dans le projet.');
         if (io.dryRun) throw new DryRun(toWrite, a, stamp);
         if (toWrite !== null) {
           if (remote) {
@@ -1378,7 +1518,7 @@ export class ConnectorService {
             if (!io.expectContent || !sameBytes(toWrite, io.expectContent)) {
               throw new PosError('CONFLICT', 'Le projet a changé pendant l’écriture du fichier distant : rien n’a été modifié dans le projet. Relancez l’analyse.');
             }
-            const before = io.snapshot && !('error' in io.snapshot) ? io.snapshot.bytes : null;
+            const before = io.snapshot && 'bytes' in io.snapshot ? io.snapshot.bytes : null;
             if (before) {
               mkdirSync(dirname(backupAbs), { recursive: true });
               writeFileSync(backupAbs, before);
@@ -1402,7 +1542,7 @@ export class ConnectorService {
           by_name: this.s.actor.name,
           outcome: 'applied',
           error: null,
-          file_name: fileNameOf(a.conn.file_path),
+          file_name: a.public.file.fileName,
           file_before: a.fileSha,
           file_after: fileAfter ?? a.fileSha,
           previous_copy: previousCopy,
@@ -1458,7 +1598,7 @@ export class ConnectorService {
   }
 
   private summaryText(a: Analysis, c: ConnectorSyncCounts, pending: number): string {
-    const file = fileNameOf(a.conn.file_path);
+    const file = a.public.file.fileName;
     if (a.calendar) return `Agenda « ${a.conn.label} » exporté dans « ${file} » : ${a.public.file.dataRows} événement(s), ${c.toFile} changement(s)`;
     return (
       `Synchronisation « ${a.conn.label} » (${file}) : ${c.toProject} ligne(s) reportée(s) dans le projet, ${c.toFile} dans le fichier, ` +
@@ -1687,7 +1827,7 @@ export class ConnectorService {
           by_name: this.s.actor.name,
           outcome: 'failed',
           error: cause,
-          file_name: fileNameOf(a.conn.file_path),
+          file_name: a.public.file.fileName,
           file_before: a.fileSha,
           file_after: file?.fileAfter ?? null,
           previous_copy: file?.previousCopy ?? null,

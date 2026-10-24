@@ -1409,6 +1409,152 @@ export class DocumentService {
     };
   }
 
+  /**
+   * Sources d'une régénération (`documents.generate` avec `documentId`), résolues **sans rien écrire** comme le fait la
+   * transaction de `generate` (dernière version publiée du modèle ou version demandée, projet, document), pour décider
+   * la lecture de chaque élément repris avant la conservation de la copie de travail (`syncOne`). Toute validation qui
+   * échoue rend `null` : la transaction rend alors son propre refus, ou décide elle-même la lecture si elle continue.
+   */
+  private regenerationSources(p: { projectId: string; templateId: string; documentId: string; templateVersion?: number | undefined }): { bindings: Binding[]; ctx: DataContext } | null {
+    try {
+      const t = this.templateRow(p.templateId);
+      if (t.archived_at) return null;
+      this.requireAssociation(t, 'générer un document');
+      const published = this.templateVersions(t.id).filter((v) => v.status === 'published');
+      const tv = p.templateVersion ? published.find((v) => Number(v.version) === p.templateVersion) : published[published.length - 1];
+      if (!tv) return null;
+      const project = this.s.projects.get(p.projectId);
+      this.s.projects.assertWritable(project);
+      if (project.methodKey !== t.method_key) return null;
+      const def = this.s.projects.methodOf(project);
+      const type = this.documentType(def, t.type_key);
+      const c = this.docContext(p.documentId);
+      if (c.item.projectId !== project.id || c.item.typeKey !== t.type_key) return null;
+      this.assertDocWritable(c);
+      return { bindings: parseJson<Binding[]>(tv.bindings, []), ctx: this.dataContext(project, def, type, c.item, null) };
+    } catch (e) {
+      if (PosError.is(e)) return null;
+      throw e;
+    }
+  }
+
+  /**
+   * UC08-REGEN (REV-DR-8, REV-DO-3 (a)) : « celui qui génère le CDC complet doit tout voir ». Une génération qui remplit
+   * un modèle avec les objets du projet n'est permise qu'au compte de l'appel qui **lit chaque élément que le
+   * remplissage reprend** — jamais « portée `entire` » (détenir « Lire un projet ») ni « lit tout l'espace ». Éléments
+   * repris, déduits des correspondances comme le fait `buildRenderModel` :
+   * - la fiche du projet si une correspondance lit `project.*` (`projects.get`) ;
+   * - le document si une correspondance lit `doc.*` (`items.get` ; création : l'élément créé dans la transaction) ;
+   * - pour chaque liste, **tous** les éléments vivants du type listé, quel que soit le filtre ouverts/terminés (un élément
+   *   écarté par le filtre dirait son état par son absence) ;
+   * - tout identifiant d'un champ « référence » repris (fiche, document, colonne d'un élément du type listé), que
+   *   l'élément soit vivant, supprimé, d'un autre projet ou inconnu (aucun oracle d'existence) : un élément vivant du
+   *   projet est rendu « réf. — titre » (`fieldText`) ;
+   * - correspondance d'une sorte inconnue (calcul impossible) : la fiche et tous les éléments vivants du projet.
+   * Chaque lecture est décidée **à blanc** (`checkServiceWrite`, aucune écriture ni trace) pour le compte de l'appel :
+   * même décision qu'un appel direct de cette lecture, permissions dérivées comprises (`authorizeServiceWrite`).
+   * Charge : par type listé, une décision sur le type dans le projet (cible sans objet), accordée seulement à une lecture
+   * sans condition de tout le type ; sinon une décision par élément. Refus : `FORBIDDEN`, un seul message qui ne nomme ni
+   * l'élément illisible, ni son type, ni leur nombre (aucun oracle). Jamais au rejeu reçu (le point fait foi). Mode
+   * individuel : toute lecture accordée, comportement inchangé.
+   */
+  private assertReadsEveryUsedItem(bindings: Binding[], ctx: DataContext): void {
+    const info = this.s.callInfo();
+    if (info.replayed && info.replaySource === 'received') return;
+    const actor = this.s.actor;
+    type WriteCheck = Parameters<WorkspaceSession['checkServiceWrite']>[0];
+    // Nature « document » : absente de `ServiceOperationKind` (même construction qu'`applyDivergence`).
+    const operation = {
+      kind: 'document' as string as WriteCheck['operation']['kind'],
+      operationId: info.operationId ?? ctx.doc?.id ?? ctx.project.id,
+      accountId: actor.id,
+      accountName: actor.name,
+      label: `Génération du document ${ctx.doc?.ref ?? ''}`.trim(),
+    };
+    const reads = (method: string, target: WriteCheck['target']) => this.s.checkServiceWrite({ operation, action: 'update', method, target }).allowed;
+    const itemTarget = (it: Item): WriteCheck['target'] => ({ projectId: it.projectId, typeKey: it.typeKey, objectId: it.id, subject: { title: it.title, state: it.state, fields: it.fields } });
+    const live = ctx.items.filter((it) => !it.deletedAt);
+    const byId = new Map(live.map((it) => [it.id, it]));
+    let sheet = false;
+    let everything = false;
+    const types = new Set<string>();
+    const designated = new Set<string>();
+    const designate = (f: FieldDef | undefined, raw: FieldValue | undefined) => {
+      if (f?.type === 'reference' && typeof raw === 'string' && raw !== '') designated.add(raw);
+    };
+    let usesDoc = false;
+    for (const b of bindings as readonly { kind: string }[]) {
+      if (b.kind === 'scalar') {
+        const p = parseSource((b as Extract<Binding, { kind: 'scalar' }>).source);
+        if (!p) continue;
+        if (p.scope === 'project') {
+          sheet = true;
+          if ('field' in p) designate(ctx.def.projectFields.find((f) => f.key === p.field), ctx.project.fields[p.field]);
+        } else if (p.scope === 'doc' && ctx.doc) {
+          usesDoc = true;
+          if ('field' in p) designate(ctx.docType.fields.find((f) => f.key === p.field), ctx.doc.fields[p.field]);
+        }
+      } else if (b.kind === 'list') {
+        const lb = b as Extract<Binding, { kind: 'list' }>;
+        const type = findType(ctx.def, lb.typeKey);
+        if (!type) continue;
+        types.add(lb.typeKey);
+        const refColumns = lb.columns
+          .map((c) => parseColumn(c.source))
+          .flatMap((pc) => (pc && 'field' in pc ? [type.fields.find((f) => f.key === pc.field)] : []))
+          .filter((f): f is FieldDef => f?.type === 'reference');
+        if (refColumns.length === 0) continue;
+        for (const it of live) if (it.typeKey === lb.typeKey) for (const f of refColumns) designate(f, it.fields[f.key]);
+      } else {
+        everything = true;
+      }
+    }
+    if (everything) {
+      sheet = true;
+      for (const it of live) types.add(it.typeKey);
+    }
+    const typeRead = new Map<string, boolean>();
+    const readsType = (typeKey: string) => {
+      let r = typeRead.get(typeKey);
+      if (r === undefined) typeRead.set(typeKey, (r = reads('items.get', { projectId: ctx.project.id, typeKey })));
+      return r;
+    };
+    const decided = new Set<string>();
+    const readsItem = (it: Item) => {
+      if (decided.has(it.id) || readsType(it.typeKey)) return true;
+      if (!reads('items.get', itemTarget(it))) return false;
+      decided.add(it.id);
+      return true;
+    };
+    // Identifiant brut d'un champ « référence » repris : décidé comme `items.get` sur lui, qu'il désigne un élément vivant
+    // du projet (texte rendu « réf. — titre »), supprimé, d'un autre projet ou inconnu (rendu tel quel) — la décision ne
+    // dépend que de l'identifiant, jamais du texte rendu (même règle que `filterDivergences`) : accepter la génération
+    // pour un élément supprimé et la refuser pour un élément vivant dirait au compte, qui ne le lit pas, s'il existe.
+    const readsDesignated = (id: string) => {
+      const it = byId.get(id);
+      if (it) return readsItem(it);
+      let found: Item | null = null;
+      try {
+        found = this.s.items.get(id);
+      } catch (e) {
+        if (!PosError.is(e) || e.code !== 'NOT_FOUND') throw e;
+      }
+      return reads('items.get', found ? itemTarget(found) : { projectId: null, objectId: id });
+    };
+    const unread =
+      (sheet && !reads('projects.get', { projectId: ctx.project.id })) ||
+      (usesDoc && ctx.doc !== null && !readsItem(ctx.doc)) ||
+      [...types].some((t) => !readsType(t) && live.some((it) => it.typeKey === t && !readsItem(it))) ||
+      [...designated].some((id) => !readsDesignated(id));
+    if (unread) {
+      throw new PosError(
+        'FORBIDDEN',
+        `Génération refusée : le modèle reprend des éléments que le compte « ${actor.name} » ne peut pas lire ; celui qui génère un document complet doit pouvoir lire tout ce qu’il reprend. Demandez cette lecture à une personne qui gère les droits de l’espace.`,
+        { capability: 'documents.generate', reason: 'generation_unread' },
+      );
+    }
+  }
+
   /* ============================================================ Documents */
 
   private details(documentId: string): DetailsRow | undefined {
@@ -1687,7 +1833,17 @@ export class DocumentService {
     // Une modification hors application non encore enregistrée est conservée d'abord : rien n'est perdu. Décision
     // prise sur les octets relus (jamais une empreinte mémorisée) : la copie de travail va être remplacée ; copie
     // présente mais illisible : génération refusée.
-    if (p.documentId) this.syncOne(p.documentId, 'refuse');
+    // UC08-REGEN (tranche REGEN) : la lecture de chaque élément repris est décidée avant toute écriture, donc avant cette
+    // conservation (qui peut enregistrer une version) ; sources non résolues ici : décidée dans la transaction.
+    let readsChecked = false;
+    if (p.documentId) {
+      const sources = this.regenerationSources(p as typeof p & { documentId: string });
+      if (sources) {
+        this.assertReadsEveryUsedItem(sources.bindings, sources.ctx);
+        readsChecked = true;
+      }
+      this.syncOne(p.documentId, 'refuse');
+    }
     const written: string[] = [];
     try {
       const result = this.s.tx(() => {
@@ -1736,6 +1892,9 @@ export class DocumentService {
         const slots = parseJson<TemplateSlot[]>(tv.slots, []);
         const ctx = this.dataContext(project, def, type, item, version);
         const built = buildRenderModel(bindings, ctx);
+        // UC08-REGEN : création (document créé dans cette transaction, annulé avec elle) ou régénération dont les
+        // sources n'ont pas été résolues avant la conservation — avant le premier fichier écrit.
+        if (!readsChecked) this.assertReadsEveryUsedItem(bindings, ctx);
         const { relativePath, fileName } = this.versionPath(details, version);
         const target = this.abs(relativePath);
         mkdirSync(join(target, '..'), { recursive: true });
