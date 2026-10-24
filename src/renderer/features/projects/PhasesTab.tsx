@@ -44,7 +44,10 @@ export const PILOT_WRITES = [
 export type PilotWrite = (typeof PILOT_WRITES)[number];
 export type PilotRights = (method: PilotWrite) => boolean;
 
-/** Droits du pilotage du compte courant sur ce projet ; `null` tant qu'ils ne sont pas lus (aucun bouton d'écriture affiché). */
+/**
+ * Droits du pilotage du compte courant sur ce projet ; `null` tant qu'ils ne sont pas lus (aucun bouton d'écriture affiché). Lecture
+ * des droits en échec : le refus n'est plus certain, les boutons restent (comportement d'avant PIL-B ; le noyau décide à l'appel).
+ */
 export function usePilotRights(project: { id: string; copy?: true }): PilotRights | null {
   // Rendu dans un objet : une fonction rendue telle quelle serait prise par `setState` pour une mise à jour et appelée.
   const q = useQuery(
@@ -55,13 +58,14 @@ export function usePilotRights(project: { id: string; copy?: true }): PilotRight
     [project.id, project.copy],
     (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
   );
+  if (q.error && !q.data) return () => true;
   return q.data?.can ?? null;
 }
 
 /** Note qui remplace des boutons retirés faute de droit (vocabulaire neutre jusqu'au contrat de la grille, D-PIL-0). */
 export function NoRightNote({ children }: { children: ReactNode }) {
   return (
-    <p className="small muted" data-pilot-note>
+    <p className="small muted" role="note" data-pilot-note>
       {children}
     </p>
   );

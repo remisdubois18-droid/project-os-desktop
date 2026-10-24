@@ -7,11 +7,18 @@
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
+import type { MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod } from '../../src/core/methods/builtin';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
 afterEach(() => env.cleanup());
+
+/** Méthode par phases avec un rôle de projet réel (`sponsor`), pour un appel `phases.assignRole` valide. */
+const method: MethodDefinition = { ...structuredClone(phasesMethod), key: 'exemple.pil', version: '1.0.0', name: 'Phases (essai PIL-B)', projectRoles: [{ key: 'sponsor', label: 'Sponsor' }] };
+
+/** Refus du contrôle d'accès (et non un refus métier, qui peut aussi porter le code FORBIDDEN) : il nomme la capacité refusée. */
+const accessDenied = (m: string) => ({ code: 'FORBIDDEN', details: expect.objectContaining({ capability: m }) });
 
 /** Écritures du pilotage et un appel minimal pour chacune (le refus d'accès précède toute validation métier). */
 const METHODS = [
@@ -31,8 +38,9 @@ describe('PIL-B : écritures du pilotage, cible « projet » seule', () => {
     env = testEnv();
     const app = env.makeApp();
     await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
-    const travaux = await app.call('projects.create', { name: 'Travaux', methodKey: phasesMethod.key, methodVersion: phasesMethod.version });
-    const voirie = await app.call('projects.create', { name: 'Voirie', methodKey: phasesMethod.key, methodVersion: phasesMethod.version });
+    await app.call('methods.importDefinition', { definition: method });
+    const travaux = await app.call('projects.create', { name: 'Travaux', methodKey: method.key, methodVersion: method.version });
+    const voirie = await app.call('projects.create', { name: 'Voirie', methodKey: method.key, methodVersion: method.version });
     const action = await app.call('items.create', { projectId: travaux.id, typeKey: 'action', title: 'Commander', fields: { responsable: 'Lou' } });
     const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
     const reader = await app.call('access.createRole', { name: 'Lecture', fromPreset: 'observateur' });
@@ -75,9 +83,27 @@ describe('PIL-B : écritures du pilotage, cible « projet » seule', () => {
       const view = (await app.call('access.myPermissions', { projectId: travaux.id })).capabilities;
       for (const m of METHODS) {
         expect(view.find((c) => c.method === m)?.decision, `${label} : aperçu de ${m}`).toBe('partial');
-        await expect(app.call(m as never, params(m) as never), `${label} : appel de ${m}`).rejects.toMatchObject({ code: 'FORBIDDEN' });
+        await expect(app.call(m as never, params(m) as never), `${label} : appel de ${m}`).rejects.toMatchObject(accessDenied(m));
       }
       await app.call('access.selectAccount', { accountId: owner.id });
     }
+
+    // Témoin positif : le même droit accordé sur le projet lui-même donne `granted` et aucun refus d'accès (un refus métier reste
+    // possible, ex. jalon sans prérequis : il ne nomme pas la capacité).
+    const full = await app.call('access.createAccount', { name: 'Lou plein' });
+    const fullRole = await app.call('access.createRole', { name: 'Pilotage (projet)', permissions: METHODS.map((m) => ({ grant: { kind: 'capability', method: m }, scope: { kind: 'project', projectId: travaux.id } })) });
+    await app.call('access.assign', { accountId: full.id, roleId: fullRole.id, scope: { kind: 'workspace' } });
+    await app.call('access.assign', { accountId: full.id, roleId: reader.id, scope: { kind: 'workspace' } });
+    await app.call('access.selectAccount', { accountId: full.id });
+    const view = (await app.call('access.myPermissions', { projectId: travaux.id })).capabilities;
+    for (const m of METHODS) {
+      expect(view.find((c) => c.method === m)?.decision, `plein : aperçu de ${m}`).toBe('granted');
+      const error = await app.call(m as never, params(m) as never).then(
+        () => null,
+        (e: { details?: { capability?: string } }) => e,
+      );
+      expect(error?.details?.capability, `plein : appel de ${m}`).toBeUndefined();
+    }
+    await app.call('access.selectAccount', { accountId: owner.id });
   });
 });
