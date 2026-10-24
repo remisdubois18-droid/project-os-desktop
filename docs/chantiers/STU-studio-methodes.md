@@ -462,6 +462,8 @@ Posées et répondues le 2026-10-23 (§ Origine) : Q-STU-1 à Q-STU-7. Aucune au
   stu-T3b »). Sans danger tant qu'aucun espace réel ne porte l'assemblage du 2026-10-24 au soir. Sinon, un poste à l'ancien contenu
   et un point au nouveau se refuseraient mutuellement l'ajout (contrôle « falsifiée » au rejeu) : il faudrait alors publier ces
   trois corrections en **1.0.1** et rétablir les 1.0.0 intégrées. À confirmer par la coordination avant l'intégration de stu-T3b.
+- O-STU-11 : l'export d'un pack d'éléments de la bibliothèque (`features/packs/LibraryPage.tsx:208`, zone G) n'a pas la case
+  « Exporter sans mon nom » ; REV-ST-3 g la couvre-t-elle aussi ? À traiter avec le passage de stu-T2b sur ce fichier si oui.
 - O-STU-9 : « valeurs d'exemple » ne peut pas être marqué dans les blocs de modules (risques, budget, réunions) : le contrat
   n'a pas de champ de description pour ces blocs ; seule la description de la méthode et des types porte la mention.
 
@@ -802,4 +804,7 @@ Posées par la session STU (outil de question à choix), options recommandées e
 - 2026-10-24 : moment A de stu-T2a (revue indépendante, agent Sonnet, lecture seule) : « aucun chevauchement » ; aucune autre
   branche ne construit la case ; `PackDialogs.tsx` touché seulement par STU depuis le 2026-10-23 ; rang de stu-T2 atteint (T1, T3a,
   T3b, T7 livrées) ; découpage annoncé ici et demandé à la coordination (STU-17) ; aucun changement de contrat (`anonymous` existe).
+- 2026-10-24 : relecture hostile de stu-T2a (agent Sonnet, lecture seule) : approuvable après corrections ; corrigé : texte
+  d'introduction (« son auteur, sauf si… »), aide reliée à la case (`aria-describedby`), aide exacte (« le champ auteur reste
+  vide ; un nom écrit dans la méthode y reste »), e2e du remplacement d'un fichier existant case cochée ; O-STU-11 ouvert.
 

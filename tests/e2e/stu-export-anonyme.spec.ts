@@ -33,5 +33,14 @@ test('export d’un pack avec puis sans mon nom', async () => {
   const anonymous = await exportTo(join(s.root, 'sans-nom.json'), true);
   expect(JSON.parse(anonymous).author).toBe('');
   expect(anonymous).not.toContain('Camille Martin');
+  // Fichier existant remplacé, case cochée : toujours sans auteur ; l'aide est reliée à la case.
+  await page.getByRole('button', { name: 'Exporter…' }).click();
+  await dialog.getByLabel('Exporter sans mon nom').check();
+  await expect(dialog.getByLabel('Exporter sans mon nom')).toHaveAccessibleDescription(/le champ « auteur » du pack reste vide/);
+  await dialog.getByLabel('Fichier de destination').fill(join(s.root, 'avec-nom.json'));
+  await dialog.getByRole('button', { name: 'Exporter' }).click();
+  await dialog.getByRole('button', { name: 'Remplacer le fichier existant' }).click();
+  await expect(dialog).toBeHidden();
+  expect(JSON.parse(readFileSync(join(s.root, 'avec-nom.json'), 'utf8')).author).toBe('');
   await app.close();
 });
