@@ -10,6 +10,7 @@ import { starterCheckedByDefault, starterFieldsToAsk, starterItems, starterReque
 import { applyFormulas } from '../../../core/domain/expressions';
 import { initialFieldValues, isEmpty, missingRequired } from '../../../core/domain/fields';
 import { compareSemver } from '../../../core/domain/semver';
+import { plural } from '../../../core/domain/text';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { FieldInput } from '../../components/FieldInput';
@@ -155,7 +156,7 @@ function StarterItemsStep({ def, projectId, onDone }: { def: MethodDefinition; p
       </p>
       {failures.length > 0 && (
         <p className="banner banner-warning" role="status">
-          {failures.length} élément(s) n’ont pas pu être créés : la raison est indiquée sous chacun. Le projet et les autres éléments sont gardés.
+          {plural(failures.length, 'élément n’a pas pu être créé : la raison est indiquée dessous', 'éléments n’ont pas pu être créés : la raison est indiquée sous chacun')}. Le projet et les autres éléments sont gardés.
         </p>
       )}
       <ul className="starter-items" aria-label="Éléments de départ" ref={listRef}>
