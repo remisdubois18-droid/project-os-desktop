@@ -5,13 +5,19 @@
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createArchive, publishOnReservedName, RESERVED_NAME_TRIES } from '../../src/backend/modules/backup/archive';
-import { SCHEDULE_RETRY_MS, isDue, lastSlot, nextSlot, scheduledFileName, slotOn } from '../../src/backend/modules/backup/schedule';
+import { FUTURE_SLACK_MS, SCHEDULE_RETRY_MAX_MS, SCHEDULE_RETRY_MS, isDue, lastSlot, nextSlot, retryDelay, scheduledFileName, slotOn } from '../../src/backend/modules/backup/schedule';
+import { execFileSync } from 'node:child_process';
+import { buildSync } from 'esbuild';
 import type { ScheduleEntry } from '../../src/backend/modules/backup/schedule-store';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
+// Fuseau fixé avant tout calcul du fichier (les constantes plus bas en dépendent) ; vitest lance un processus par fichier
+// (`pool: 'forks'`), où le changement de `TZ` est pris en compte. D'autres fuseaux : processus enfants, plus bas.
 const previousTz = process.env.TZ;
+process.env.TZ = 'Europe/Paris';
 beforeAll(() => {
   process.env.TZ = 'Europe/Paris';
 });
@@ -23,8 +29,8 @@ afterAll(() => {
 /** Heure locale de Paris (le fuseau du processus est Europe/Paris pendant ces essais). */
 const local = (y: number, mo: number, d: number, h = 0, mi = 0) => new Date(y, mo - 1, d, h, mi, 0, 0);
 const iso = (d: Date) => d.toISOString();
-type State = Pick<ScheduleEntry, 'rhythm' | 'configuredAt' | 'lastSuccessAt' | 'lastAttemptAt' | 'lastError'>;
-const friday: State = { rhythm: { kind: 'weekly', day: 5, time: '12:00' }, configuredAt: iso(local(2026, 10, 1, 9)), lastSuccessAt: null, lastAttemptAt: null, lastError: null };
+type State = Pick<ScheduleEntry, 'rhythm' | 'configuredAt' | 'lastSuccessAt' | 'lastAttemptAt' | 'lastError' | 'failureStreak'>;
+const friday: State = { rhythm: { kind: 'weekly', day: 5, time: '12:00' }, configuredAt: iso(local(2026, 10, 1, 9)), lastSuccessAt: null, lastAttemptAt: null, lastError: null, failureStreak: 0 };
 
 describe('échéances en heure locale (SAV-3)', () => {
   it('chaque vendredi à 12:00 : 11:59 rien, 12:00 une sauvegarde, rien ensuite jusqu’au vendredi suivant', () => {
@@ -59,7 +65,7 @@ describe('échéances en heure locale (SAV-3)', () => {
   });
 
   it('échec : nouvelle tentative 30 minutes après ; annulation : rien avant l’échéance suivante', () => {
-    const failed: State = { ...friday, configuredAt: iso(local(2026, 10, 20)), lastAttemptAt: iso(local(2026, 10, 23, 12, 0)), lastError: { kind: 'destination', message: 'clé absente', at: iso(local(2026, 10, 23, 12, 0)) } };
+    const failed: State = { ...friday, configuredAt: iso(local(2026, 10, 20)), lastAttemptAt: iso(local(2026, 10, 23, 12, 0)), lastError: { kind: 'destination', message: 'clé absente', at: iso(local(2026, 10, 23, 12, 0)) }, failureStreak: 1 };
     expect(isDue(failed, new Date(local(2026, 10, 23, 12, 0).getTime() + SCHEDULE_RETRY_MS - 60_000))).toEqual({ due: false });
     expect(isDue(failed, new Date(local(2026, 10, 23, 12, 0).getTime() + SCHEDULE_RETRY_MS))).toMatchObject({ due: true, reason: 'retry' });
     const cancelled: State = { ...failed, lastError: null };
@@ -182,5 +188,122 @@ describe('publication sur un nom réservé (SAV-3)', () => {
     const manual = await createArchive({ ...base, destination: target });
     expect(manual.path).toBe(target);
     expect(readFileSync(target, 'utf8')).not.toBe('existant');
+  });
+});
+
+describe('corrections de la relecture du 2026-10-24 (SAV-3)', () => {
+  it('arrêt brutal pendant une sauvegarde : état inchangé, la sauvegarde reste due', () => {
+    // Règle d'écriture : `lastAttemptAt` n'est écrit qu'à la fin d'une tentative ; un passage interrompu n'a rien écrit.
+    const before: State = { ...friday, lastSuccessAt: iso(local(2026, 10, 16, 12, 2)), lastAttemptAt: iso(local(2026, 10, 16, 12, 0)) };
+    for (const now of [local(2026, 10, 23, 14, 0), local(2026, 10, 26, 9, 0), local(2026, 10, 30, 11, 59)]) {
+      expect(isDue(before, now)).toMatchObject({ due: true });
+    }
+  });
+
+  it('dates de l’état dans le futur (horloge avancée puis corrigée) : ignorées, la programmation continue', () => {
+    const now = local(2026, 10, 30, 12, 5);
+    expect(isDue({ ...friday, lastSuccessAt: iso(local(2027, 1, 1)) }, now)).toMatchObject({ due: true });
+    expect(isDue({ ...friday, configuredAt: iso(local(2027, 1, 1)) }, now)).toMatchObject({ due: true });
+    const futureFailure: State = { ...friday, lastAttemptAt: iso(local(2027, 1, 1)), lastError: { kind: 'disk', message: 'plein', at: iso(local(2027, 1, 1)) }, failureStreak: 1 };
+    expect(isDue(futureFailure, now)).toMatchObject({ due: true });
+    // Dans la marge : prise en compte (petit écart d'horloge entre deux lectures).
+    expect(isDue({ ...friday, lastSuccessAt: iso(new Date(now.getTime() + FUTURE_SLACK_MS)) }, now)).toEqual({ due: false });
+    // Date illisible : ignorée.
+    expect(isDue({ ...friday, lastAttemptAt: 'illisible' }, now)).toMatchObject({ due: true });
+  });
+
+  it('tentatives espacées selon la série d’échecs, au plus 4 h', () => {
+    expect([1, 2, 3, 4, 5, 20].map(retryDelay)).toEqual([SCHEDULE_RETRY_MS, 2 * SCHEDULE_RETRY_MS, 4 * SCHEDULE_RETRY_MS, SCHEDULE_RETRY_MAX_MS, SCHEDULE_RETRY_MAX_MS, SCHEDULE_RETRY_MAX_MS]);
+    const t = local(2026, 10, 23, 12, 0);
+    const third: State = { ...friday, configuredAt: iso(local(2026, 10, 20)), lastAttemptAt: iso(t), lastError: { kind: 'disk', message: 'plein', at: iso(t) }, failureStreak: 3 };
+    expect(isDue(third, new Date(t.getTime() + 4 * SCHEDULE_RETRY_MS - 1000))).toEqual({ due: false });
+    expect(isDue(third, new Date(t.getTime() + 4 * SCHEDULE_RETRY_MS))).toMatchObject({ due: true, reason: 'retry' });
+  });
+
+  it('réglage refait après un échec (lettre de la clé changée) : l’échéance non couverte reste due', () => {
+    const t = local(2026, 10, 23, 12, 0);
+    const refait: State = { ...friday, configuredAt: iso(local(2026, 10, 23, 12, 10)), lastAttemptAt: iso(t), lastError: { kind: 'destination', message: 'clé absente', at: iso(t) }, failureStreak: 1 };
+    expect(isDue(refait, local(2026, 10, 23, 12, 15))).toEqual({ due: false });
+    expect(isDue(refait, new Date(t.getTime() + SCHEDULE_RETRY_MS))).toMatchObject({ due: true, reason: 'retry' });
+    // Sans échec en cours, une échéance antérieure au réglage ne compte pas.
+    expect(isDue({ ...refait, lastError: null }, local(2026, 10, 23, 13, 0))).toEqual({ due: false });
+  });
+
+  it('bornes : réglage à l’heure exacte de l’échéance, réussite à l’heure exacte', () => {
+    const slot = local(2026, 10, 23, 12, 0);
+    expect(isDue({ ...friday, configuredAt: iso(slot) }, local(2026, 10, 23, 12, 1))).toEqual({ due: false });
+    expect(isDue({ ...friday, configuredAt: iso(new Date(slot.getTime() - 1)) }, local(2026, 10, 23, 12, 1))).toMatchObject({ due: true });
+    expect(isDue({ ...friday, lastSuccessAt: iso(slot), lastAttemptAt: iso(local(2026, 10, 16, 12)) }, local(2026, 10, 23, 12, 1))).toEqual({ due: false });
+    expect(isDue({ ...friday, lastSuccessAt: iso(new Date(slot.getTime() - 1)), lastAttemptAt: iso(local(2026, 10, 16, 12)) }, local(2026, 10, 23, 12, 1))).toMatchObject({ due: true });
+  });
+
+  it('rythme ou heure invalides : refus explicite', () => {
+    expect(() => slotOn(local(2026, 10, 23), '25:99')).toThrow();
+    expect(() => lastSlot({ kind: 'weekly', day: 8, time: '12:00' }, local(2026, 10, 23))).toThrow();
+    expect(() => nextSlot({ kind: 'daily', time: 'abc' }, local(2026, 10, 23))).toThrow();
+  });
+
+  it('nom : invisibles et inversion d’affichage retirés, NFC, longueur bornée', () => {
+    const at = local(2026, 10, 23, 12, 0);
+    const name = scheduledFileName('Projet\u202Egnp.exe\u200B', 'abcdefgh', at);
+    expect(name).toBe('Projetgnp.exe 2026-10-23 12h00m00 abcdefgh (programmée).posbackup');
+    expect(scheduledFileName('Cafe\u0301', 'abcdefgh', at).startsWith('Caf\u00e9 ')).toBe(true);
+    const long = scheduledFileName('x'.repeat(500), 'abcdefgh', at);
+    expect(long.split(' ')[0]!.length).toBeLessThanOrEqual(60);
+  });
+
+  it('autres fuseaux, dans des processus enfants (Lord Howe, Santiago, New York, Kolkata)', () => {
+    const out = join(tmpdir(), `sav-schedule-${process.pid}.cjs`);
+    buildSync({ entryPoints: ['src/backend/modules/backup/schedule.ts'], bundle: true, platform: 'node', format: 'cjs', outfile: out, logLevel: 'error' });
+    const probe = (tz: string, code: string) =>
+      execFileSync(process.execPath, ['-e', `const s=require(${JSON.stringify(out)});${code}`], { env: { ...process.env, TZ: tz }, encoding: 'utf8' }).trim();
+    // Lord Howe : heure d'été d'une demi-heure (2026-10-04, 02:00 → 02:30).
+    expect(probe('Australia/Lord_Howe', "process.stdout.write(s.slotOn(new Date(2026,9,4),'02:15').toISOString())")).toBe('2026-10-03T15:30:00.000Z');
+    // Santiago : minuit absent (2026-09-06, 00:00 → 01:00).
+    expect(probe('America/Santiago', "const d=s.slotOn(new Date(2026,8,6),'00:30');process.stdout.write(d.getHours()+':'+d.getMinutes()+' '+d.getDate())")).toBe('1:0 6');
+    // New York : 2027-03-14, 02:30 absente → 03:00 ; 2026-11-01, 01:30 en double → première.
+    expect(probe('America/New_York', "process.stdout.write(s.slotOn(new Date(2027,2,14),'02:30').toISOString()+' '+s.slotOn(new Date(2026,10,1),'01:30').toISOString())")).toBe('2027-03-14T07:00:00.000Z 2026-11-01T05:30:00.000Z');
+    // Kolkata : décalage fixe de 5 h 30.
+    expect(probe('Asia/Kolkata', "process.stdout.write(s.slotOn(new Date(2026,9,23),'12:00').toISOString())")).toBe('2026-10-23T06:30:00.000Z');
+  });
+});
+
+describe('publication réservée : réservation annoncée, échec de l’annonce, dernier nom libre (SAV-3)', () => {
+  let env: TestEnv;
+  afterEach(() => env?.cleanup());
+  const dir = () => {
+    env = testEnv();
+    const d = join(env.root, 'cle');
+    mkdirSync(d, { recursive: true });
+    return d;
+  };
+
+  it('à l’annonce, la réservation existe et est vide, l’archive est encore à sa place', () => {
+    const d = dir();
+    const a = join(d, 'temp');
+    writeFileSync(a, 'archive');
+    let seen: { size: number; archive: boolean } | null = null;
+    publishOnReservedName(a, join(d, 'E.posbackup'), (p) => {
+      seen = { size: readFileSync(p).length, archive: existsSync(a) };
+    });
+    expect(seen).toEqual({ size: 0, archive: true });
+  });
+
+  it('annonce qui lève : réservation retirée, archive intacte, erreur remontée', () => {
+    const d = dir();
+    const a = join(d, 'temp');
+    writeFileSync(a, 'archive');
+    expect(() => publishOnReservedName(a, join(d, 'E.posbackup'), () => { throw new Error('état non écrit'); })).toThrow('état non écrit');
+    expect(existsSync(join(d, 'E.posbackup'))).toBe(false);
+    expect(readFileSync(a, 'utf8')).toBe('archive');
+  });
+
+  it('seul le dernier nom essayé est libre : il est employé', () => {
+    const d = dir();
+    writeFileSync(join(d, 'E.posbackup'), '0');
+    for (let n = 2; n < RESERVED_NAME_TRIES; n++) writeFileSync(join(d, `E (${n}).posbackup`), String(n));
+    const a = join(d, 'temp');
+    writeFileSync(a, 'archive');
+    expect(publishOnReservedName(a, join(d, 'E.posbackup'))).toBe(join(d, `E (${RESERVED_NAME_TRIES}).posbackup`));
   });
 });

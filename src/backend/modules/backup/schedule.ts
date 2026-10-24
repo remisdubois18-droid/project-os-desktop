@@ -8,23 +8,50 @@
  * **Rattrapage unique** : seule la dernière échéance passée compte ; trois vendredis manqués (poste éteint, espace fermé)
  * donnent une seule sauvegarde au premier passage suivant. Écart assumé avec les planificateurs du point (O,
  * `hosting/backup-schedule.ts`) et des extensions (N, `extensions/scheduler.ts`), qui ne rattrapent rien : ici, « sans y
- * penser » le demande. Une échéance antérieure au réglage ne compte pas. Après un échec, nouvelle tentative toutes les
- * `SCHEDULE_RETRY_MS` ; après une annulation (tentative sans erreur et sans réussite), rien avant l'échéance suivante.
+ * penser » le demande. Une échéance antérieure au réglage ne compte pas, sauf si un échec la laisse non couverte (réglage
+ * refait après « clé absente », par exemple une lettre de lecteur changée). Après un échec, nouvelle tentative espacée :
+ * 30 min, puis le double à chaque échec de la série, au plus 4 h (un disque plein ou une archive trop grande pour une clé
+ * FAT32 ne relance pas une sauvegarde complète toutes les 30 min) ; après une annulation, rien avant l'échéance suivante.
+ *
+ * **Règle d'écriture de l'état (pour l'appelant, SAV-3)** : `lastAttemptAt` n'est écrit qu'à la **fin** d'une tentative,
+ * avec son issue — réussite : `lastSuccessAt` et `lastAttemptAt` à l'heure de fin, `lastError` à `null`, série remise à
+ * zéro ; échec : `lastError`, `lastAttemptAt` à l'heure de fin, série + 1 ; annulation **demandée par la personne** :
+ * `lastAttemptAt` à l'heure de fin, `lastError` à `null`. Un arrêt brutal, une fermeture de l'application ou un abandon non
+ * demandé n'écrit rien : la sauvegarde reste due. Une sauvegarde manuelle ne compte pas (sa destination diffère).
+ *
+ * Dates de l'état dans le futur (horloge du poste avancée puis corrigée) : au-delà de `now` + `FUTURE_SLACK_MS`, elles sont
+ * ignorées (jamais une programmation coupée en silence) ; une date illisible aussi. Un rythme invalide lève.
+ *
+ * Limite écrite : le fuseau du poste est lu par le moteur au démarrage ; un changement de fuseau pendant que l'application
+ * tourne ne vaut qu'après son redémarrage (au pire une sauvegarde de plus ou un décalage de quelques heures).
  */
 import { isPortableSegment, portableFileName } from '../../../core/domain/archive-paths';
 import { BACKUP_EXTENSION } from '../../../core/backup/format';
-import type { ScheduleEntry, ScheduleRhythm } from './schedule-store';
+import { HHMM, type ScheduleEntry, type ScheduleRhythm } from './schedule-store';
 
-/** Délai entre deux tentatives après un échec, application ouverte. */
+/** Délai avant la première nouvelle tentative après un échec, application ouverte ; doublé à chaque échec de la série. */
 export const SCHEDULE_RETRY_MS = 30 * 60 * 1000;
+/** Délai maximal entre deux tentatives d'une série d'échecs. */
+export const SCHEDULE_RETRY_MAX_MS = 4 * 60 * 60 * 1000;
+/** Marge au-delà de laquelle une date de l'état postérieure à `now` est ignorée. */
+export const FUTURE_SLACK_MS = 10 * 60 * 1000;
+/** Jours examinés autour de `now` (un fuseau peut sauter un jour du calendrier). */
+const SEARCH_DAYS = 15;
 /** Longueur bornée de la partie « nom de l'espace » du fichier. */
 const NAME_MAX = 60;
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const isoWeekday = (d: Date) => d.getDay() || 7;
 
+function requireRhythm(rhythm: ScheduleRhythm): void {
+  if (!HHMM.test(rhythm.time) || (rhythm.kind === 'weekly' && !(Number.isInteger(rhythm.day) && rhythm.day >= 1 && rhythm.day <= 7))) {
+    throw new Error('Rythme de sauvegarde programmée invalide.');
+  }
+}
+
 /** Échéance du jour civil local de `day` (minuit local) : l'heure de `time`, ou la première minute valide qui suit. */
 export function slotOn(day: Date, time: string): Date {
+  if (!HHMM.test(time)) throw new Error('Heure de sauvegarde programmée invalide.');
   const [h, m] = time.split(':').map(Number) as [number, number];
   const y = day.getFullYear();
   const mo = day.getMonth();
@@ -43,9 +70,10 @@ const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDat
 const dayShift = (d: Date, days: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + days);
 const matches = (rhythm: ScheduleRhythm, day: Date) => rhythm.kind === 'daily' || isoWeekday(day) === rhythm.day;
 
-/** Dernière échéance passée ou égale à `now`, ou `null` (au plus 8 jours en arrière). */
+/** Dernière échéance passée ou égale à `now`, ou `null`. */
 export function lastSlot(rhythm: ScheduleRhythm, now: Date): Date | null {
-  for (let i = 0; i <= 8; i++) {
+  requireRhythm(rhythm);
+  for (let i = 0; i <= SEARCH_DAYS; i++) {
     const day = dayShift(startOfDay(now), -i);
     if (!matches(rhythm, day)) continue;
     const at = slotOn(day, rhythm.time);
@@ -56,7 +84,8 @@ export function lastSlot(rhythm: ScheduleRhythm, now: Date): Date | null {
 
 /** Prochaine échéance strictement après `now`. */
 export function nextSlot(rhythm: ScheduleRhythm, now: Date): Date {
-  for (let i = 0; i <= 8; i++) {
+  requireRhythm(rhythm);
+  for (let i = 0; i <= SEARCH_DAYS; i++) {
     const day = dayShift(startOfDay(now), i);
     if (!matches(rhythm, day)) continue;
     const at = slotOn(day, rhythm.time);
@@ -68,31 +97,58 @@ export function nextSlot(rhythm: ScheduleRhythm, now: Date): Date {
 
 export type DueReason = 'slot' | 'retry';
 
+/** Délai avant la tentative suivante après `streak` échecs consécutifs (30 min, 1 h, 2 h, 4 h, puis 4 h). */
+export function retryDelay(streak: number): number {
+  const n = Math.max(1, Math.floor(streak));
+  return Math.min(SCHEDULE_RETRY_MS * 2 ** Math.min(n - 1, 10), SCHEDULE_RETRY_MAX_MS);
+}
+
+/** Date de l'état utilisable : lisible et pas dans le futur au-delà de la marge, sinon `null` (ignorée). */
+function stateTime(value: string | null, now: Date): number | null {
+  if (value === null) return null;
+  const t = Date.parse(value);
+  return Number.isFinite(t) && t <= now.getTime() + FUTURE_SLACK_MS ? t : null;
+}
+
 /**
- * Une sauvegarde est-elle due maintenant ? Oui si la dernière échéance passée est postérieure au réglage, qu'aucune
- * sauvegarde n'a réussi depuis, et qu'aucune tentative n'a eu lieu depuis — ou que la dernière tentative a échoué il y a
- * au moins `SCHEDULE_RETRY_MS`. Une tentative sans erreur ni réussite (annulée) attend l'échéance suivante.
+ * Une sauvegarde est-elle due maintenant ? Voir l'en-tête : dernière échéance passée, postérieure au réglage (ou laissée
+ * non couverte par un échec), sans réussite ni tentative depuis — ou dernière tentative en échec depuis au moins le délai
+ * de la série. Une tentative sans erreur ni réussite (annulée par la personne) attend l'échéance suivante.
  */
 export function isDue(
-  entry: Pick<ScheduleEntry, 'rhythm' | 'configuredAt' | 'lastSuccessAt' | 'lastAttemptAt' | 'lastError'>,
+  entry: Pick<ScheduleEntry, 'rhythm' | 'configuredAt' | 'lastSuccessAt' | 'lastAttemptAt' | 'lastError' | 'failureStreak'>,
   now: Date,
 ): { due: false } | { due: true; slot: Date; reason: DueReason } {
   const slot = lastSlot(entry.rhythm, now);
-  if (!slot || slot.getTime() <= Date.parse(entry.configuredAt)) return { due: false };
-  if (entry.lastSuccessAt && Date.parse(entry.lastSuccessAt) >= slot.getTime()) return { due: false };
-  if (!entry.lastAttemptAt || Date.parse(entry.lastAttemptAt) < slot.getTime()) return { due: true, slot, reason: 'slot' };
-  if (entry.lastError && now.getTime() - Date.parse(entry.lastAttemptAt) >= SCHEDULE_RETRY_MS) return { due: true, slot, reason: 'retry' };
+  if (!slot) return { due: false };
+  const at = slot.getTime();
+  const success = stateTime(entry.lastSuccessAt, now);
+  const attempt = stateTime(entry.lastAttemptAt, now);
+  const configured = stateTime(entry.configuredAt, now);
+  const failing = entry.lastError !== null && attempt !== null && attempt >= at;
+  if (configured !== null && at <= configured && !failing) return { due: false };
+  if (success !== null && success >= at) return { due: false };
+  if (attempt === null || attempt < at) return { due: true, slot, reason: 'slot' };
+  if (failing && now.getTime() - attempt >= retryDelay(entry.failureStreak)) return { due: true, slot, reason: 'retry' };
   return { due: false };
 }
 
 /**
+ * Caractères invisibles ou qui inversent l'affichage (U+202E : « …exe.png » affiché pour un nom finissant par « gnp.exe »),
+ * largeur nulle, DEL : retirés du nom de l'espace avant la règle commune, qui les garde (demande D-27 à son responsable).
+ */
+const INVISIBLE = /[\u007f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g;
+
+/**
  * Nom du fichier d'une sauvegarde programmée : `<espace> <AAAA-MM-JJ HHhMMmSS> <8 derniers caractères de l'id>
- * (programmée).posbackup`, en heure locale, nom portable (règle commune `portableFileName`). Les 8 derniers caractères de
- * l'identifiant (aléatoires dans un UUID v7, les premiers n'étant qu'un horodatage) distinguent deux espaces de même nom
- * dans un même dossier.
+ * (programmée).posbackup`, nom portable (règle commune `portableFileName`, NFC, invisibles retirés). `at` est l'**heure de
+ * création** de l'archive en heure locale (égale au `createdAt` du manifeste), jamais l'échéance : un rattrapage du lundi
+ * porte la date du lundi. Les 8 derniers caractères de l'identifiant (aléatoires dans un UUID v7, les premiers n'étant
+ * qu'un horodatage) distinguent deux espaces de même nom dans un même dossier. L'appelant enregistre dans l'état le nom
+ * **final** rendu par la publication (« (2) » compris) : la rotation de SAV-5 s'appuie sur l'état, jamais sur ce motif.
  */
 export function scheduledFileName(workspaceName: string, workspaceId: string, at: Date): string {
-  const name = portableFileName(workspaceName, 'Espace', NAME_MAX);
+  const name = portableFileName(workspaceName.normalize('NFC').replace(INVISIBLE, ''), 'Espace', NAME_MAX);
   const stamp = `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())} ${pad(at.getHours())}h${pad(at.getMinutes())}m${pad(at.getSeconds())}`;
   const tag = portableFileName(workspaceId.slice(-8), 'espace', 8);
   const file = `${name} ${stamp} ${tag} (programmée).${BACKUP_EXTENSION}`;
