@@ -105,7 +105,19 @@ describe('catalogue des capacités déduit des méthodes (RC-03)', () => {
     // le code local d'un compte vit dans le coffre du poste et le réglage « code exigé » dans
     // `access_station_settings`, jamais dans les données de l'espace ; l'épreuve elle-même applique les
     // preuves (code actuel ou capacité de gérer les comptes), aucune permission d'espace n'est accordée.
-    expect(always.length).toBeLessThanOrEqual(61);
+    // 65 (tranche T1c de `sync-documents`, D-SD-9 A) : `sync.recoveryList`, `sync.recoveryOpen`, `sync.recoveryExport`
+    // (lecture) et `sync.recoveryErase` (écriture) — dossier de récupération propre au poste, entrées du compte choisi
+    // seulement, présentées même après un retrait de droits (comme `sync.journal` et `sync.conflicts`) ; motif vérifié
+    // ci-dessous.
+    expect(always.length).toBeLessThanOrEqual(65);
+    const recovery = always.filter((r) => r.method.startsWith('sync.recovery'));
+    expect(recovery.map((r) => [r.method, r.nature]).sort()).toEqual([
+      ['sync.recoveryErase', 'write'],
+      ['sync.recoveryExport', 'read'],
+      ['sync.recoveryList', 'read'],
+      ['sync.recoveryOpen', 'read'],
+    ]);
+    for (const r of recovery) expect(r.always, r.method).toMatch(/même après un retrait de droits.*seules les entrées du compte choisi/);
     const layout = always.filter((r) => r.method.startsWith('ui.'));
     expect(layout.map((r) => r.method).sort()).toEqual(['ui.adoptTemplate', 'ui.getPreferences', 'ui.listTemplates', 'ui.resetPreferences', 'ui.setPreferences', 'ui.setStationPreferences']);
     for (const r of layout) expect(r.always, r.method).toMatch(/jamais celle d’un autre compte/);
