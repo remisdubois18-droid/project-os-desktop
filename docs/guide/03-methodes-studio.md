@@ -36,6 +36,24 @@ sur **Méthodes** revient au catalogue (non vérifié sous Windows).
 
 La zone « Validation de la méthode » signale les erreurs en continu ; cliquer sur une erreur amène au champ en cause.
 
+## Méthodes prêtes à l’emploi
+
+> Chantier STU, tranche stu-T3a : sur la branche du chantier, non intégré. Essais automatiques sous Linux
+> (`stu-bibliotheque`) ; jamais essayé par une personne ni sous Windows.
+
+**Méthodes prêtes à l’emploi…** (en haut du catalogue) présente des méthodes complètes, inspirées des approches les plus
+utilisées : **Étapes contrôlées (inspirée de PRINCE2®)**, **Scrum : itérations courtes**, **Kanban : flux continu**,
+**Cycle en V**. Chacune apporte actions, décisions, réunions (avec leurs propres types de réunion), documents, risques,
+budget, charge, phases et jalons. Chacune décrit aussi quelques éléments de départ ; leur proposition à la création d’un
+projet n’est pas encore construite (tranche stu-T7) : aujourd’hui, un projet démarre vide. Aucune n’est installée
+d’office : un compte qui a le droit d’importer une méthode (par défaut l’administrateur) clique sur **Ajouter à l’espace** ; l’ajout est définitif (une version ajoutée peut être dépréciée, puis remise en
+service) et partagé avec les autres postes en équipe. Au catalogue, son origine est **Prête à l’emploi**.
+
+Toutes les valeurs sont des exemples : pour les adapter, **copiez** la méthode (une méthode prête à l’emploi ne reçoit
+pas de nouvelle version dans l’espace, comme une méthode fournie). Les clés commençant par `pret.` sont réservées à ces
+méthodes. PRINCE2® est une marque de son titulaire ; ces méthodes n’en reprennent aucun
+texte et ne sont ni affiliées ni approuvées.
+
 ## Types d’objets et champs
 
 Onglet **Types d’objets** : **Nouveau type d’objet**, puis, pour un type, **Libellé du nouveau champ**, **Type du
