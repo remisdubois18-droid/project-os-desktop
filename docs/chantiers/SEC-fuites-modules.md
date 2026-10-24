@@ -234,6 +234,12 @@ responsabilités de la coordination (`UC21.export-graphe`, `TECH.capture-operati
 
 ### Tranches SEC-2 livrées à intégrer (état au 2026-10-24)
 
+**Intégrées le 2026-10-24** par la coordination (fusion `536fd49c`, jusqu'à `eaadadfe`) : SEC-2a, 2c, 2d, 2e, 2f, 2g ;
+dérogation `declareQualificationHost` relue et acceptée ; lenteur de SEC-2a écrite comme limite (STATUS UC-21) jusqu'à
+D-SEC-11 (UC08). **Reste à intégrer : SEC-2b** (`e3b7f8f5`, `7fafbee9`, `46b02e96`, `67123e98`, fiche `52cb7528`) ; suite
+complète sur `52cb7528` : 5 701 passés, 10 échecs d'environnement connus seulement (`documents-one`, `formats-*`,
+`extensions-x3*`). Assemblage `9cb46cde` fusionné ensuite (`ce25bff3`). Suivante : SEC-3r, après le contrat de la grille.
+
 Chaque tranche : sonde rouge à la tête, correctif, essais capables d'échouer (défauts réinjectés détectés), relecture
 hostile Opus 5.5 xhigh jusqu'à « approuvé ». Branche fusionnée avec l'assemblage de la coordination `34932a51` (`31fb59e2`,
 `backup/index.ts` fusionné sans conflit après SAV-1).
