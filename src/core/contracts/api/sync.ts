@@ -529,8 +529,13 @@ export const syncParams = {
    */
   'sync.recoveryList': noParams,
   'sync.recoveryOpen': z.strictObject({ id: z.string().min(1).max(64) }),
-  /** Exporte des entrées vers un dossier choisi : fichier pour un contenu, JSON lisible pour une écriture ou une valeur. */
-  'sync.recoveryExport': z.strictObject({ ids: z.array(z.string().min(1).max(64)).min(1).max(1000), destination: z.string().min(1).max(4096) }),
+  /**
+   * Exporte des entrées vers un dossier choisi : fichier pour un contenu, JSON lisible pour une écriture ou une valeur.
+   * `destination` : chemin complet d'un dossier existant, forme des chemins de fichier des autres exports (1024 caractères
+   * au plus) ; règle commune des exports (R-41, V7-08) : jamais dans le dossier de l'espace ouvert (`VALIDATION`), aucun
+   * fichier remplacé, aucun lien suivi.
+   */
+  'sync.recoveryExport': z.strictObject({ ids: z.array(z.string().min(1).max(64)).min(1).max(1000), destination: z.string().min(1).max(1024) }),
   /** Efface des entrées (ou toutes celles du compte), avec confirmation, irréversible : seule action qui retire. */
   'sync.recoveryErase': z.union([
     z.strictObject({ ids: z.array(z.string().min(1).max(64)).min(1).max(1000), confirm: z.literal(true) }),

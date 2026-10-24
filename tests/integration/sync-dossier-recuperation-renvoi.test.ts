@@ -7,9 +7,9 @@
  * retirable). Une « restauration comme copie » est faite comme `sync-relance-lk3.test.ts` : copie du dossier de B
  * pendant qu'une écriture y attend (le dossier copié la garde « ancien nœud »), puis inscription de la copie.
  *
- * Essais de la fiche couverts ici : (5), (9), (16f), (16g), (16h), (16i).
+ * Essais de la fiche couverts ici : (5), (9), (16f), (16g), (16h), (16i) ; reprise après relecture : (16h bis), (16j).
  */
-import { cpSync, existsSync, readFileSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
@@ -284,6 +284,62 @@ describe('T1c — écritures renvoyables d’un projet gardé (16f à 16i)', () 
     expect(entryOf(s.b, id)).toMatchObject({ reason: 'effect-absent', outcome: null });
     expect([s.a, s.p].map(capacity)).toEqual([5, 5]);
   });
+  it('(16h bis) l’origine envoie après l’état servi de la copie, puis la copie renvoie avant de tirer : doublon dont le numéro dépasse le dernier tiré — marque gardée au renvoi, effet appliqué au tirage, « retenue ailleurs » (mineur 1 de la relecture)', async () => {
+    const s = await chain();
+    const { id, op } = await writeOnAlpha(s, 'Envoyée par l’origine après la copie');
+    await restoreAsCopy(s);
+    await loseBetaAndRealign(s);
+    expect(opRow(s.b, id)).toMatchObject({ effect_absent: 1 });
+    const lastSeq = Number(db(s.b).get<{ value: string }>(`SELECT value FROM sync_state WHERE key = 'last_seq'`)!.value);
+    const pushed = await authority!.push({ accountId: s.bob.id, accountName: 'Bob', active: true }, { node: op.node, ops: [op] });
+    expect(pushed.results[0]).toMatchObject({ id, status: 'applied' });
+    expect((pushed.results[0] as { seq: number }).seq).toBeGreaterThan(lastSeq);
+    // Renvoi : doublon d'origine appliquée, servi après l'état de la copie → la marque reste (rouge si elle était levée
+    // sans rejeu : l'effet manquerait durablement), le tirage du même cycle rejoue l'opération.
+    const resent = await s.b.call('sync.syncNow', { resend: [id] });
+    expect(resent).toMatchObject({ ok: true, refused: 0, receivedFailed: 0 });
+    expect(titleOf(s.b, s.itemA)).toBe('Envoyée par l’origine après la copie');
+    expect(opRow(s.b, id)).toMatchObject({ state: 'applied', effect_absent: 0 });
+    expect(entryOf(s.b, id)).toMatchObject({ outcome: 'retained-elsewhere', erased_at: null });
+    expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true });
+    expect([s.a, s.b, s.p].map((x) => titleOf(x, s.itemA))).toEqual(['Envoyée par l’origine après la copie', 'Envoyée par l’origine après la copie', 'Envoyée par l’origine après la copie']);
+  });
+
+  it('(16j) arrêt entre le rejeu et la suite du tirage (mineur 3 de la relecture) : l’écriture marquée n’est jamais rejouée une seconde fois ; marque levée et entrée annotée avec le rejeu', async () => {
+    const s = await chain();
+    const { id } = await writeOnAlpha(s, 'Rejouée une seule fois');
+    await restoreAsCopy(s);
+    await loseBetaAndRealign(s);
+    expect(opRow(s.b, id)).toMatchObject({ effect_absent: 1 });
+    // Arrêt simulé : la première transaction ouverte après que le rejeu a posé l'effet (hors de toute transaction) échoue,
+    // comme un arrêt du processus entre la transaction du rejeu et la suite du tirage (`last_seq` non avancé).
+    const session = s.b.requireSession();
+    const original = session.tx.bind(session);
+    let armed = true;
+    session.tx = (<T>(fn: () => T): T => {
+      if (armed && !session.db.inTransaction && titleOf(s.b, s.itemA) === 'Rejouée une seule fois') {
+        armed = false;
+        throw new Error('arrêt simulé après le rejeu');
+      }
+      return original(fn);
+    }) as typeof session.tx;
+    try {
+      await s.b.call('sync.syncNow', { resend: [id] });
+    } catch {
+      /* arrêt simulé : l'appel peut échouer */
+    }
+    session.tx = original as typeof session.tx;
+    expect(armed).toBe(false);
+    // Effet posé ; marque déjà levée et entrée annotée dans la transaction du rejeu (rouge si levées après, à part).
+    expect(titleOf(s.b, s.itemA)).toBe('Rejouée une seule fois');
+    expect(opRow(s.b, id)).toMatchObject({ effect_absent: 0 });
+    expect(entryOf(s.b, id)).toMatchObject({ outcome: 'retained' });
+    // Reprise : le point sert de nouveau l'opération (`last_seq` non avancé) ; elle est « connue », jamais rejouée.
+    const again = await s.b.call('sync.syncNow');
+    expect(again).toMatchObject({ ok: true, received: 0, receivedFailed: 0 });
+    expect(entryOf(s.b, id)).toMatchObject({ outcome: 'retained' });
+    expect(db(s.b).get<{ outcome: string }>('SELECT outcome FROM sync_received WHERE id = ?', id)!.outcome).not.toBe('failed');
+  });
 });
 
 describe('T1c — sortie d’équipe et restaurations (5), (9)', () => {
@@ -296,9 +352,16 @@ describe('T1c — sortie d’équipe et restaurations (5), (9)', () => {
     return { count: rows.length, files: rows.flatMap((r) => (r.file_path ? [r.file_path] : [])) };
   }
 
-  it('(5) sortie d’équipe puis restauration comme copie : le dossier est présent', async () => {
+  it('(5) sortie d’équipe puis restauration comme copie : le dossier est présent, lignes et fichiers (pièce gardée comprise)', async () => {
     const s = await chain();
+    // Pièce d'une réunion de Beta en attente (sorte `contents`, mineur 5 de la relecture : (5) vérifie aussi un fichier).
+    const src = join(s.root, 'piece-5.txt');
+    writeFileSync(src, 'PIECE GARDEE APRES SORTIE');
+    const meeting = (await s.b.call('meetings.schedule', { projectId: s.beta, title: 'Réunion Beta', date: '2026-10-21' })).meeting.id;
+    await s.b.call('meetings.addAttachment', { meetingId: meeting, sourcePath: src });
     const before = await withEntries(s);
+    const contents = db(s.b).get<{ file_path: string }>(`SELECT file_path FROM sync_recovery_items WHERE kind = 'contents'`)!;
+    expect(before.files).toContain(contents.file_path);
     const listed = (await s.b.call('sync.recoveryList')).items.map((i) => i.id).sort();
     expect(listed).toHaveLength(before.count);
     // Sortie d'équipe et sauvegarde : gestes de l'administratrice sur ce poste.
@@ -317,12 +380,12 @@ describe('T1c — sortie d’équipe et restaurations (5), (9)', () => {
     await s.b.call('access.selectAccount', { accountId: s.bob.id });
     expect((await s.b.call('sync.recoveryList')).items.map((i) => i.id).sort()).toEqual(listed);
     for (const f of before.files) expect(existsSync(join(target, ...f.split('/')))).toBe(true);
+    expect(readFileSync(join(target, ...contents.file_path.split('/')), 'utf8')).toBe('PIECE GARDEE APRES SORTIE');
   });
 
   it('(9) sauvegarde puis restauration sur place : le dossier est rendu (lignes et fichiers)', async () => {
     const s = await chain();
     const src = join(s.root, 'piece.txt');
-    const { writeFileSync } = await import('node:fs');
     writeFileSync(src, 'PIECE GARDEE');
     const meeting = (await s.b.call('meetings.schedule', { projectId: s.beta, title: 'Réunion Beta', date: '2026-10-21' })).meeting.id;
     await s.b.call('meetings.addAttachment', { meetingId: meeting, sourcePath: src });

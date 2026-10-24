@@ -10,7 +10,12 @@
  * - une méthode classée n'existe plus, ou est une méthode du poste ;
  * - un champ déclaré n'est pas dans le schéma des paramètres de sa méthode (`fields.*` exige le paramètre `fields`) ;
  * - une clé paramétrée nomme un paramètre absent du schéma ;
- * - une entrée `update` a un champ sans clé de changement, ou une entrée `no-replicated-effect` n'écrit pas sa raison.
+ * - une entrée `update` a un champ sans clé de changement, ou une entrée `no-replicated-effect` n'écrit pas sa raison ;
+ * - une entrée `whole` (« valeur entière ») nomme un paramètre écrit absent du schéma, ou verse un champ qu'elle ne
+ *   déclare pas écrit.
+ *
+ * Les clés de changement déclarées sont, elles, vérifiées sur une chaîne réelle par l'essai (20 bis)
+ * (`sync-dossier-recuperation.test.ts`) : une clé mal nommée y est rouge.
  *
  * Chaque tranche qui ajoute une méthode d'écriture la classe dans la même tranche (ordre de passage du registre pour
  * `recovery-fields.ts`). À partir de T0 (`pinnedFields`) et de T0n (`pointFields`), ces tranches ajoutent ici leur
@@ -88,6 +93,12 @@ function defects(list: Readonly<Record<string, RecoveryFields>>): string[] {
       continue;
     }
     for (const c of entry.counts ?? []) if (!keys.has(c)) problems.push(`compte hors schéma : ${method}.${c}`);
+    if (entry.kind === 'whole') {
+      // « Valeur entière » : chaque paramètre écrit est dans le schéma ; chaque champ versé est un paramètre écrit.
+      if (!entry.writes.length) problems.push(`paramètres écrits absents : ${method}`);
+      for (const w of entry.writes) if (!keys.has(w)) problems.push(`paramètre écrit hors schéma : ${method}.${w}`);
+      for (const f of declaredFieldsOf(entry)) if (!entry.writes.includes(f.path)) problems.push(`champ versé hors des paramètres écrits : ${method}.${f.path}`);
+    }
     for (const f of declaredFieldsOf(entry)) {
       const base = f.path === 'fields.*' ? 'fields' : f.path;
       if (!keys.has(base)) problems.push(`champ hors schéma : ${method}.${f.path}`);
@@ -142,6 +153,21 @@ describe('T1c (20) — liste des champs saisis : structure', () => {
   it('rouge si une entrée `update` a un champ sans clé de changement, ou une méthode « sans effet répliqué » sans raison', () => {
     expect(defects({ ...RECOVERY_FIELDS, 'items.update': { kind: 'update', fields: [{ path: 'title', key: ' ' }] } })).toContain('clé de changement absente : items.update.title');
     expect(defects({ ...RECOVERY_FIELDS, 'connectors.create': { kind: 'no-replicated-effect', reason: '' } })).toContain('raison absente : connectors.create');
+  });
+
+  it('rouge si une entrée « valeur entière » nomme un paramètre écrit hors schéma, ou verse un champ qu’elle ne déclare pas écrit', () => {
+    expect(defects({ ...RECOVERY_FIELDS, 'meetings.updateNotes': { kind: 'whole', writes: ['generalNotes', 'notesInconnues'], fields: ['generalNotes'] } })).toContain('paramètre écrit hors schéma : meetings.updateNotes.notesInconnues');
+    expect(defects({ ...RECOVERY_FIELDS, 'meetings.updateAgendaPoint': { kind: 'whole', writes: ['title'], fields: ['title', 'notes'] } })).toContain('champ versé hors des paramètres écrits : meetings.updateAgendaPoint.notes');
+  });
+
+  it('« valeur entière » : versée seulement si l’opération a écrit et si le champ est le seul paramètre écrit présent', () => {
+    const facts = { created: false, changes: null };
+    expect(enteredValues('meetings.updateNotes', { meetingId: 'r', generalNotes: 'Texte' }, { ...facts, transactions: 1 }).values).toEqual({ generalNotes: 'Texte' });
+    expect(enteredValues('meetings.updateNotes', { meetingId: 'r', generalNotes: 'Texte' }, { ...facts, transactions: 0 }).values).toEqual({});
+    expect(enteredValues('meetings.updateAgendaPoint', { id: 'p', notes: 'N' }, { ...facts, transactions: 1 }).values).toEqual({ notes: 'N' });
+    expect(enteredValues('meetings.updateAgendaPoint', { id: 'p', title: ' T ' }, { ...facts, transactions: 1 }).values).toEqual({ title: 'T' });
+    expect(enteredValues('meetings.updateAgendaPoint', { id: 'p', title: 'En place', notes: 'N' }, { ...facts, transactions: 1 }).values).toEqual({});
+    expect(enteredValues('meetings.updateAgendaPoint', { id: 'p', notes: 'N', uncertain: true }, { ...facts, transactions: 1 }).values).toEqual({});
   });
 
   it('rouge si une méthode classée n’existe plus ou est une méthode du poste', () => {

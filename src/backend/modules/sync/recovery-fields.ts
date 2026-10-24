@@ -15,6 +15,12 @@
  *   sans elle, une valeur du point stockée sans `trim` (import, connecteur) et renvoyée telle quelle par un écran
  *   (`ItemEditor.tsx`, `ProjectSheet.tsx`) serait comptée écrite. Changements absents (opération qui touche plusieurs
  *   entités, ou bornée) : aucune valeur, seulement le libellé, la date et le motif (limite écrite) ;
+ * - `whole` (« valeur entière », majeur 2 de la relecture de T1c) : méthode dont l'événement ne porte qu'un résumé (pas de
+ *   changements par clé : réunions), mais qui **écrit tel quel** (normalisation déclarée) le paramètre saisi et **n'écrit
+ *   rien** quand tous les paramètres qu'elle écrit (`writes`) égalent la valeur en place. Un champ déclaré est versé
+ *   seulement si l'opération a écrit (au moins une transaction comptée : `sync_ops.transactions > 0`) **et** s'il est le
+ *   **seul** paramètre de `writes` présent : il est alors forcément celui qui a changé. Plusieurs paramètres de `writes`
+ *   présents : rien n'est versé (l'un d'eux peut être la valeur en place, renvoyée telle quelle) ;
  * - `none` : rien de saisi à verser (libellé, date, motif ; au plus le **nombre** d'éléments de tableaux nommés) ;
  * - `no-replicated-effect` : la méthode n'écrit que des données propres au poste (tables `stationTables`, dossiers
  *   `stationFileDirs`, coffre du poste) ou rien du tout : le réalignement ne lui retire aucun effet, aucune entrée.
@@ -25,7 +31,11 @@
  * rien (liste blanche) ; l'essai de structure `tests/integration/recovery-fields-inventory.test.ts` refuse une méthode non
  * classée, un champ absent du schéma de ses paramètres, une clé paramétrée par un paramètre absent. Chaque tranche qui
  * ajoute une méthode d'écriture la classe dans la même tranche (ordre de passage du registre). Les changements des
- * réunions ne sont pas tenus par leurs événements (résumé seul) : leurs modifications sont classées `none` (limite).
+ * réunions ne sont pas tenus par leurs événements (résumé seul) : `meetings.updateNotes` et `meetings.updateAgendaPoint`
+ * sont classées `whole` ; `meetings.saveMinutesDraft` (texte fusionné, sections non changées possibles),
+ * `meetings.updateParticipant` et `meetings.setMeetingType` restent `none` : **limite écrite**, leur texte saisi n'est
+ * gardé qu'au journal (`sync_ops.params`) tant que le module des réunions n'écrit pas ses changements par clé (demande à
+ * la tranche des réunions, T0m).
  */
 import { sameValue } from '../../../core/sync/conflicts';
 
@@ -44,6 +54,7 @@ export interface RecoveryFieldSpec {
 export type RecoveryFields =
   | { kind: 'create'; fields: readonly (string | RecoveryFieldSpec)[]; counts?: readonly string[] }
   | { kind: 'update'; fields: readonly (string | RecoveryFieldSpec)[]; counts?: readonly string[] }
+  | { kind: 'whole'; fields: readonly (string | RecoveryFieldSpec)[]; writes: readonly string[]; counts?: readonly string[] }
   | { kind: 'none'; counts?: readonly string[] }
   | { kind: 'no-replicated-effect'; reason: string };
 
@@ -51,6 +62,7 @@ const create = (...fields: (string | RecoveryFieldSpec)[]): RecoveryFields => ({
 const update = (...fields: (string | RecoveryFieldSpec)[]): RecoveryFields => ({ kind: 'update', fields });
 const none = (counts?: readonly string[]): RecoveryFields => (counts ? { kind: 'none', counts } : { kind: 'none' });
 const station = (reason: string): RecoveryFields => ({ kind: 'no-replicated-effect', reason });
+const whole = (writes: readonly string[], ...fields: (string | RecoveryFieldSpec)[]): RecoveryFields => ({ kind: 'whole', fields, writes });
 const trim = (path: string): RecoveryFieldSpec => ({ path, normalize: 'trim' });
 
 const STATION_CONNECTION = 'n’écrit que les connexions de ce poste (`connector_connections`, `connector_links`, `connector_syncs`, dossier `files/connectors`), propres au poste';
@@ -84,7 +96,9 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'projects.revertMigration': none(),
   'baselines.capture': create('label'),
   'phases.decide': create('kind', 'comment', 'reserves'),
-  'phases.plan': update({ path: 'plannedEnd' }),
+  // `core/phases.ts` : clé `phases.<phaseKey>.plannedEnd` (changement du projet, seule entité notifiée) ; majeur 1 de la
+  // relecture de T1c (la clé par défaut `plannedEnd` n'était jamais écrite : la date saisie n'était jamais gardée).
+  'phases.plan': update({ path: 'plannedEnd', key: 'phases.{phaseKey}.plannedEnd' }),
   // `core/phases.ts` : `person?.trim() || null`, clé `roles.<roleKey>` (changement de la seule entité notifiée, le projet).
   'phases.assignRole': update({ path: 'person', key: 'roles.{roleKey}', normalize: 'trim-empty-null' }),
   'items.create': create('title', 'fields.*', 'phase'),
@@ -103,9 +117,11 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   /* ------------------------------------------------------------ Réunions */
   'meetings.schedule': create('title', 'date', 'meetingType', 'fields.*'),
   'meetings.setMeetingType': none(),
-  'meetings.updateNotes': none(),
+  // `meetings/service.ts` : `generalNotes` écrit tel quel, rien si égal (majeur 2 de la relecture de T1c).
+  'meetings.updateNotes': whole(['generalNotes'], 'generalNotes'),
   'meetings.addAgendaPoint': create('title'),
-  'meetings.updateAgendaPoint': none(),
+  // `meetings/service.ts` : `title?.trim() || title en place`, `notes` tel quel, `uncertain` ; rien si tout est égal.
+  'meetings.updateAgendaPoint': whole(['title', 'notes', 'uncertain'], trim('title'), 'notes'),
   'meetings.moveAgendaPoint': none(),
   'meetings.removeAgendaPoint': none(),
   'meetings.addParticipant': create('name', 'role', 'attendance'),
@@ -304,7 +320,7 @@ export function keyParamsOf(spec: RecoveryFieldSpec): string[] {
 
 /** Champs déclarés d'une entrée (vide pour `none` et `no-replicated-effect`). */
 export function declaredFieldsOf(entry: RecoveryFields): RecoveryFieldSpec[] {
-  return entry.kind === 'create' || entry.kind === 'update' ? entry.fields.map(specOf) : [];
+  return entry.kind === 'create' || entry.kind === 'update' || entry.kind === 'whole' ? entry.fields.map(specOf) : [];
 }
 
 /**
@@ -312,7 +328,11 @@ export function declaredFieldsOf(entry: RecoveryFields): RecoveryFieldSpec[] {
  * seulement ceux que l'opération a réellement écrits (règle en tête du fichier). Méthode non classée : rien (liste
  * blanche). `counts` : nombre d'éléments des tableaux déclarés.
  */
-export function enteredValues(method: string, rawParams: unknown, facts: { created: boolean; changes: readonly RecoveryChange[] | null }): { values: Record<string, unknown>; counts: Record<string, number> } {
+export function enteredValues(
+  method: string,
+  rawParams: unknown,
+  facts: { created: boolean; changes: readonly RecoveryChange[] | null; transactions?: number },
+): { values: Record<string, unknown>; counts: Record<string, number> } {
   const values: Record<string, unknown> = {};
   const counts: Record<string, number> = {};
   const entry = Object.prototype.hasOwnProperty.call(RECOVERY_FIELDS, method) ? RECOVERY_FIELDS[method]! : null;
@@ -323,6 +343,15 @@ export function enteredValues(method: string, rawParams: unknown, facts: { creat
     if (Array.isArray(v)) counts[c] = v.length;
   }
   if (entry.kind === 'none') return { values, counts };
+  if (entry.kind === 'whole') {
+    // Écrit au moins une fois, et seul paramètre écrit présent : c'est lui qui a changé ; valeur telle que la méthode l'écrit.
+    if (!(Number(facts.transactions ?? 0) > 0)) return { values, counts };
+    const present = entry.writes.filter((w) => params[w] !== undefined);
+    if (present.length !== 1) return { values, counts };
+    const spec = entry.fields.map(specOf).find((f) => f.path === present[0]);
+    if (spec) values[spec.path] = normalized(params[spec.path], spec.normalize);
+    return { values, counts };
+  }
   const fieldsParam = params.fields !== null && typeof params.fields === 'object' && !Array.isArray(params.fields) ? (params.fields as Record<string, unknown>) : {};
   if (entry.kind === 'create') {
     if (!facts.created) return { values, counts };
