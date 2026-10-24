@@ -12,6 +12,7 @@ import { Badge, Button, ErrorBanner, FormField, Modal, formatDateTime } from '..
 import { useToast } from '../../components/toast';
 import { APPLY_NETWORK_WARNING, SCHEDULE_MAX_MINUTES, SCHEDULE_MIN_MINUTES, grantHostsText, isUnscopedPermission } from '../../../core/extensions/permissions';
 import { AppliedWritesNotice } from './AppliedWrites';
+import { useCodePlatformGate } from './code-platform';
 import { RUN_OUTCOME_LABELS, RUN_OUTCOME_TONES } from './labels';
 
 const refreshOn = (n: { entityKind: string }[]) => n.some((x) => x.entityKind === 'extension');
@@ -266,7 +267,7 @@ function GrantDialog({ ext, permission, onClose }: { ext: ExtensionDetail; permi
 
 export function CodePanel({ ext }: { ext: ExtensionDetail }) {
   const toast = useToast();
-  const isolation = useQuery(() => call('extensions.isolation'), []);
+  const gate = useCodePlatformGate();
   const projects = useQuery(() => call('projects.list'), []);
   const activity = useQuery(() => call('extensions.activity', { id: ext.id, limit: 20 }), [ext.id], refreshOn);
   const [projectId, setProjectId] = useState('');
@@ -279,6 +280,10 @@ export function CodePanel({ ext }: { ext: ExtensionDetail }) {
   const activeGrants = ext.grants.filter((g) => g.revokedAt === null);
   // Accord d'un autre poste (ou de l'espace sur un poste inscrit) : inerte ici, la permission reste à accorder (EC-46).
   const ungranted = (manifest?.permissions ?? []).filter((p) => !activeGrants.some((g) => g.permission === p && g.onThisStation));
+  // REV-IA-5 (a) : plateforme où le code est refusé — refus affiché, ni exécution ni accord proposés. Fermé par défaut
+  // (reprise SEC-2d, m-4) : tant que le statut de l'isolation n'a pas répondu, rien de cela n'est proposé non plus.
+  const platformRefusal = gate.refusal;
+  const codeBlocked = gate.blocked;
 
   const run = async () => {
     setRunning(true);
@@ -301,10 +306,22 @@ export function CodePanel({ ext }: { ext: ExtensionDetail }) {
         Fichier <code>{manifest?.execution?.entry}</code>, exécuté seulement dans un environnement isolé par le système et vérifié avant chaque exécution ;
         lecture seule, par les seules permissions accordées ; chaque appel est tracé.
       </p>
-      {isolation.data && (
-        <div className={`banner ${isolation.data.available ? 'banner-info' : 'banner-warning'}`} aria-label="Environnement isolé">
-          <strong>{isolation.data.available ? 'Environnement isolé disponible' : 'Aucun environnement isolé vérifié sur ce poste'} :</strong> {isolation.data.reason}
+      {platformRefusal && (
+        <div className="banner banner-warning" role="note" aria-label="Extension désactivée sur ce poste">
+          <strong>Désactivée sur ce poste :</strong> {platformRefusal}
         </div>
+      )}
+      {gate.status && !platformRefusal && (
+        <div className={`banner ${gate.status.available ? 'banner-info' : 'banner-warning'}`} aria-label="Environnement isolé">
+          <strong>{gate.status.available ? 'Environnement isolé disponible' : 'Aucun environnement isolé vérifié sur ce poste'} :</strong> {gate.status.reason}
+        </div>
+      )}
+      {!gate.status && (
+        <p className="small muted" role="status">
+          {gate.unreadable
+            ? 'L’état de l’environnement isolé de ce poste n’a pas pu être lu : exécution et permissions indisponibles.'
+            : 'Vérification de l’environnement isolé de ce poste…'}
+        </p>
       )}
       <ErrorBanner error={error} />
 
@@ -333,7 +350,9 @@ export function CodePanel({ ext }: { ext: ExtensionDetail }) {
                     {g.schedule && (
                       <div className="small">
                         Toutes les {g.schedule.everyMinutes} min, sous le compte {g.grantedBy}
-                        {g.schedule.nextDueAt ? ` — prochaine échéance : ${formatDateTime(g.schedule.nextDueAt)}` : ''}
+                        {/* Reprise SEC-2d (m-5) : aucune échéance annoncée là où rien ne sera lancé. */}
+                        {g.schedule.nextDueAt && !codeBlocked ? ` — prochaine échéance : ${formatDateTime(g.schedule.nextDueAt)}` : ''}
+                        {codeBlocked && platformRefusal ? ' — non lancée sur ce poste' : ''}
                       </div>
                     )}
                   </td>
@@ -385,6 +404,7 @@ export function CodePanel({ ext }: { ext: ExtensionDetail }) {
         </div>
       )}
       {ext.state !== 'uninstalled' &&
+        !codeBlocked &&
         ungranted.map((p) => (
           <Button key={p} size="sm" onClick={() => setGrantFor(p)}>
             Accorder « {p} »…
@@ -403,7 +423,7 @@ export function CodePanel({ ext }: { ext: ExtensionDetail }) {
             ))}
           </select>
         </FormField>
-        <Button variant="primary" disabled={running || ext.state !== 'active'} onClick={() => void run()}>
+        <Button variant="primary" disabled={running || ext.state !== 'active' || codeBlocked} onClick={() => void run()}>
           Exécuter
         </Button>
         {running && (
@@ -500,7 +520,7 @@ export function CodePanel({ ext }: { ext: ExtensionDetail }) {
           </table>
         </div>
       )}
-      {grantFor && <GrantDialog ext={ext} permission={grantFor} onClose={() => setGrantFor(null)} />}
+      {grantFor && !codeBlocked && <GrantDialog ext={ext} permission={grantFor} onClose={() => setGrantFor(null)} />}
     </section>
   );
 }

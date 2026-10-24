@@ -244,7 +244,13 @@ export interface SyncConflict {
   fields: { key: string; base: unknown; mine: unknown; theirs: unknown }[];
   detectedAt: string;
   state: 'open' | 'resolved';
-  resolution: 'mine' | 'theirs' | 'manual' | 'acknowledge' | null;
+  /**
+   * `realigned` (tranche T1c de `sync-documents`, D-SD-9 A) : conflit reporté par un réalignement de la copie ; la valeur du
+   * point y est rétablie et la valeur de ce poste est gardée dans le dossier de récupération (`recoveryItemId`). Ajout.
+   */
+  resolution: 'mine' | 'theirs' | 'manual' | 'acknowledge' | 'realigned' | null;
+  /** Entrée du dossier de récupération qui garde la valeur de ce poste (`resolution = 'realigned'`), sinon absent. Ajout facultatif. */
+  recoveryItemId?: string | null;
   resolvedBy: string | null;
   resolvedAt: string | null;
   /**
@@ -253,6 +259,75 @@ export interface SyncConflict {
    * et c'est dit (revues MC10-K-4, MC12-K-3).
    */
   choices: ('mine' | 'theirs' | 'manual' | 'acknowledge')[];
+}
+
+/**
+ * Dossier de récupération (tranche T1c de `sync-documents`, décision D-SD-9 A du propriétaire) : « le travail jamais
+ * accepté par le point (accès au projet perdu, écriture refusée) est gardé dans un dossier de récupération propre au
+ * poste, présenté à la personne, exportable et effaçable par elle ; rien n'est retiré sans son choix. » Sortes d'entrée :
+ * `contents` (contenu du magasin d'une écriture non acceptée), `operation` (écriture de ce poste ni acceptée ni
+ * réappliquée après un réalignement, avec ou sans fichier), `refused-value` (valeur saisie remplacée par celle du point) ;
+ * `station-row`, `working-copy` et `document` sont réservées aux tranches T1d, T2 et T3c.
+ */
+export const SYNC_RECOVERY_KINDS = ['contents', 'operation', 'refused-value', 'station-row', 'working-copy', 'document'] as const;
+export type SyncRecoveryKind = (typeof SYNC_RECOVERY_KINDS)[number];
+
+/**
+ * Suite d'une écriture renvoyable gardée au dossier (jamais un retrait) : `retained` acceptée ensuite au renvoi,
+ * `retained-elsewhere` déjà retenue par l'équipe (envoyée depuis un autre dossier), `refused` refusée au renvoi,
+ * `replay-failed` acceptée mais son effet n'a pas pu être appliqué ici au tirage.
+ */
+export const SYNC_RECOVERY_OUTCOMES = ['retained', 'retained-elsewhere', 'refused', 'replay-failed'] as const;
+export type SyncRecoveryOutcome = (typeof SYNC_RECOVERY_OUTCOMES)[number];
+
+/**
+ * Entrée du dossier de récupération, présentée à son seul compte auteur sur ce poste. Le nom du projet et le titre de
+ * l'objet tels qu'ils sont en place ne sont jamais stockés : lus à l'affichage, seulement si le compte les lit encore
+ * (`null` sinon : « projet dont l'accès a été retiré », « objet de ce projet »).
+ */
+export interface SyncRecoveryItem {
+  id: string;
+  kind: SyncRecoveryKind;
+  kindLabel: string;
+  /** Libellé de la méthode (catalogue d'accès) ou nom du fichier. */
+  label: string;
+  /** Méthode de l'écriture d'origine, si l'entrée en vient. */
+  method: string | null;
+  /** Motif (raison du journal, ou `refused-value`). */
+  reason: string | null;
+  reasonLabel: string | null;
+  /** Date de l'écriture d'origine (sinon celle de l'entrée). */
+  at: string;
+  createdAt: string;
+  size: number | null;
+  sha256: string | null;
+  /** Vrai si l'entrée garde un fichier ou un dossier sous `files/recovery/`. */
+  hasFile: boolean;
+  entityKind: string | null;
+  entityId: string | null;
+  originProjectId: string | null;
+  projectName: string | null;
+  objectTitle: string | null;
+  outcome: SyncRecoveryOutcome | null;
+  outcomeAt: string | null;
+  /** Clé de regroupement à l'écran : sorte, méthode, projet et jour. */
+  groupKey: string;
+}
+
+export interface SyncRecoveryList {
+  items: SyncRecoveryItem[];
+  /** Place prise sur ce poste par les entrées du compte choisi (octets). */
+  totalBytes: number;
+}
+
+export interface SyncRecoveryOpened {
+  item: SyncRecoveryItem;
+  /** Contenu stocké de l'entrée (JSON lisible) : jamais une donnée du point. */
+  payload: Record<string, unknown> | null;
+  /** Lecture en texte de l'entrée. */
+  text: string;
+  /** Fichier ou dossier gardé, à ouvrir en lecture seule ; `null` sans fichier. */
+  absolutePath: string | null;
 }
 
 export interface SyncRunResult {
@@ -276,6 +351,11 @@ export interface SyncRunResult {
    * refusé ou interrompu (la copie précédente est conservée) ; absent = aucun réalignement tenté ce cycle.
    */
   realigned?: boolean;
+  /**
+   * Éléments du travail de ce poste non retenu par l'équipe versés au dossier de récupération par le réalignement de ce
+   * cycle (T1c, D-SD-9 A) ; absent sans réalignement effectué. Ajout facultatif.
+   */
+  recovered?: number;
 }
 
 export const syncParams = {
@@ -442,6 +522,25 @@ export const syncParams = {
    * répond une erreur lisible.
    */
   'sync.fetchCopyAttachment': z.strictObject({ copyKind: z.literal('meeting'), copyId: z.string().min(1).max(64), attachmentId: z.string().min(1).max(64) }),
+  /**
+   * Dossier de récupération (T1c, D-SD-9 A) : entrées du **compte choisi** seulement, sur ce poste ; une entrée d'un autre
+   * compte n'existe pas pour lui (`NOT_FOUND`). Méthodes du poste (`sync.*`), jamais captées ; toujours permises
+   * (`core/access/catalog.ts`), même après un retrait de droits.
+   */
+  'sync.recoveryList': noParams,
+  'sync.recoveryOpen': z.strictObject({ id: z.string().min(1).max(64) }),
+  /**
+   * Exporte des entrées vers un dossier choisi : fichier pour un contenu, JSON lisible pour une écriture ou une valeur.
+   * `destination` : chemin complet d'un dossier existant, forme des chemins de fichier des autres exports (1024 caractères
+   * au plus) ; règle commune des exports (R-41, V7-08) : jamais dans le dossier de l'espace ouvert (`VALIDATION`), aucun
+   * fichier remplacé, aucun lien suivi.
+   */
+  'sync.recoveryExport': z.strictObject({ ids: z.array(z.string().min(1).max(64)).min(1).max(1000), destination: z.string().min(1).max(1024) }),
+  /** Efface des entrées (ou toutes celles du compte), avec confirmation, irréversible : seule action qui retire. */
+  'sync.recoveryErase': z.union([
+    z.strictObject({ ids: z.array(z.string().min(1).max(64)).min(1).max(1000), confirm: z.literal(true) }),
+    z.strictObject({ all: z.literal(true), confirm: z.literal(true) }),
+  ]),
 } as const;
 
 /**
@@ -478,6 +577,10 @@ export interface SyncResults {
   'sync.leave': { status: SyncStatus; message: string };
   'sync.conflicts': SyncConflict[];
   'sync.resolveConflict': SyncConflict;
+  'sync.recoveryList': SyncRecoveryList;
+  'sync.recoveryOpen': SyncRecoveryOpened;
+  'sync.recoveryExport': { files: string[] };
+  'sync.recoveryErase': { erased: number };
 }
 
 export type SyncApi = ModuleApi<typeof syncParams, SyncResults>;

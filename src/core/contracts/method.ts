@@ -475,6 +475,60 @@ export const MethodDefinitionSchema = z.strictObject({
 });
 export type MethodDefinition = z.infer<typeof MethodDefinitionSchema>;
 
+/* ------------------------------------------------------- Éléments de départ */
+
+/**
+ * Éléments de départ d'une méthode (décision Q-STU-4, tranche de contrat `stu-C1`, option A de la réponse de la
+ * coordination du 2026-10-23) : bloc `modules.starter`. Identifiant RÉSERVÉ : aucun module ne doit s'appeler `starter`
+ * (garde par essai, `tests/unit/stu-starter.test.ts`). Ce bloc n'appartient à aucun module : son contrôle est une fonction
+ * du noyau (`core/studio/starter-items.ts`), appelée par le Studio et, à partir de la tranche `stu-T7`, à l'import et à la
+ * publication (exception à « chaque module valide son propre bloc », inscrite au journal des contrats).
+ *
+ * Proposés à la création d'un projet, chacun coché ou non par défaut, décochables : rien n'est créé sans la personne
+ * (D-03, R-06). L'ordre du tableau est l'ordre proposé et l'ordre de création (références A-1, A-2…). Exemples
+ * modifiables, jamais une règle du noyau.
+ *
+ * Évolution : une version future ne peut ajouter que des propriétés FACULTATIVES qu'une version présente peut ignorer sans
+ * danger (une installation plus ancienne les conserve et les ignore). Une propriété qui changerait le sens d'un élément
+ * (état, condition, lien) exige un marqueur de format dans le bloc. On écrit avec les schémas stricts ; on lit avec les
+ * schémas ouverts, élément par élément.
+ */
+export const STARTER_MODULE_ID = 'starter' as const;
+
+const starterItemShape = {
+  /** Identifiant stable de l'élément de départ, unique dans le bloc (suivi entre versions de la méthode, provenance). */
+  key: keySchema,
+  /** Type de l'élément à créer (clé d'un type de la méthode). */
+  typeKey: keySchema,
+  title: z.string().trim().min(1, 'Titre obligatoire.').max(200, 'Titre trop long (200 caractères au plus).'),
+  /** Phase de rattachement (clé d'une phase) ; `null` : élément transverse, sans phase ; absente : phase courante. */
+  phase: keySchema.nullable().optional(),
+  /**
+   * Valeurs d'exemple. Jamais de personne, de date, de référence ni de champ calculé : une personne ou une date
+   * obligatoire du type est demandée à la création du projet.
+   */
+  fields: z.record(keySchema, z.unknown()).optional(),
+  /** Coché par défaut dans la liste proposée (vrai si absent). */
+  checked: z.boolean().optional(),
+  /** Type de réunion (`modules.meetings`) d'un élément de trait `meeting` ; absent : premier type de la méthode. */
+  meetingType: keySchema.optional(),
+  /** Explication montrée à la personne qui crée le projet. */
+  description: z.string().max(2000, 'Explication trop longue (2 000 caractères au plus).').optional(),
+};
+
+/** Schéma d'écriture (bibliothèque, Studio) : toute propriété inconnue est une erreur (faute de frappe). */
+export const StarterItemSchema = z.strictObject(starterItemShape);
+export type StarterItemDef = z.infer<typeof StarterItemSchema>;
+
+export const StarterBlockSchema = z.strictObject({
+  items: z.array(StarterItemSchema).min(1, 'Au moins un élément de départ.').max(50, 'Cinquante éléments de départ au plus.'),
+});
+export type StarterBlockDef = z.infer<typeof StarterBlockSchema>;
+
+/** Schémas de lecture : les propriétés d'une version future sont acceptées et conservées. */
+export const StarterItemReadSchema = z.looseObject(starterItemShape);
+export const StarterBlockReadSchema = z.looseObject({ items: z.array(z.unknown()) });
+
 /** Statut d'une version de méthode stockée dans un espace. */
 export const METHOD_STATUSES = ['draft', 'published', 'deprecated'] as const;
 export type MethodStatus = (typeof METHOD_STATUSES)[number];

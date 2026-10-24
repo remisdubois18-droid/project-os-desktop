@@ -10,32 +10,48 @@
  * lirait une connexion `rest` comme un fichier WebDAV (`GET`, puis `PUT` si le corps se lit comme un tableur).
  *
  * Refus, dans l'ordre :
- * 1. genre réseau non traité par la version (CF0 : tout sauf `webdav` et `caldav`) ;
+ * 1. genre réseau non traité par la version : ni `webdav`, ni `caldav`, ni un genre de source dont le module déclare
+ *    `capabilities.implemented` (CF1a : `rest` seul, `sources/rest.ts`) ;
  * 2. équivalence du sens du tableur : un genre de source ⇔ (`kind = 'spreadsheet'` et `spreadsheet.direction` égal à une
  *    valeur **traitée par la version**, par comparaison exacte) ; un sens sur une connexion locale, WebDAV ou CalDAV est
- *    refusé ; en CF0, aucune valeur n'est traitée ; `calendar.direction` (agenda ICS) est hors de cette règle ;
+ *    refusé ; CF1a traite `incoming` (CF-W ajoutera `both`) ; `calendar.direction` (agenda ICS) est hors de cette règle ;
  * 3. source entrante : tout maître vaut « la source » (`file`) ;
  * 4. `remote.source` présent ⇔ `remote.kind = 'rest'` ;
- * 5. entrée de catalogue absente ou non activable (`designed`).
- * La règle 6 (descripteur, version, valeurs des paramètres) est ajoutée par CF1a.
+ * 5. entrée de catalogue absente ou non activable (`designed`) ;
+ * 6. (CF1a) source REST : descripteur absent du contexte, version différente, valeur de paramètre ou de filtre manquante,
+ *    inconnue ou hors motif, valeur de paramètre égale à « . » ou « .. » (`sourceValuesProblem`). Le descripteur jugé est
+ *    celui que rend `ctx.descriptorOf`, le même que lit la lecture de la source (`service.ts`).
  *
  * Les valeurs sont lues telles que rangées (JSON de la base, jamais validé à la lecture) : la règle ne suppose aucune
  * forme et refuse tout ce qu'elle ne reconnaît pas.
  */
 import { SOURCE_REMOTE_KINDS, type ConnectorKind } from '../../../core/contracts/api/connectors';
 import { connectorActivatable } from '../../../core/connectors/catalog';
+import { sourceValuesProblem } from '../../../core/connectors/descriptor';
+import type { AvailableDescriptor } from './descriptor-source';
+import { sourceOf } from './sources/index';
 
-/** Genres réseau traités par cette version (règle 1). CF1a remplace cette liste par les capacités des modules de source. */
+/** Genres réseau de fichier traités par cette version (règle 1) ; les genres de source sont traités selon leur module. */
 export const TREATED_REMOTE_KINDS: readonly string[] = ['webdav', 'caldav'];
-/** Valeurs de `spreadsheet.direction` traitées par cette version (règle 2) : aucune en CF0 ; `incoming` en CF1a, `both` en CF-W. */
-export const TREATED_SOURCE_DIRECTIONS: readonly string[] = [];
+/** Valeurs de `spreadsheet.direction` traitées par cette version (règle 2) : `incoming` (CF1a) ; CF-W ajoutera `both`. */
+export const TREATED_SOURCE_DIRECTIONS: readonly string[] = ['incoming'];
+
+/** Règle 1 : genre réseau traité par la version (fichier WebDAV, agenda CalDAV, ou source dont le module est traité). */
+export function treatedRemoteKind(kind: string): boolean {
+  return TREATED_REMOTE_KINDS.includes(kind) || !!sourceOf(kind)?.capabilities.implemented;
+}
 
 /** Accès de la règle au catalogue (remplaçable dans les essais du moteur). */
 export interface UsageContext {
   /** L'entrée de catalogue existe et son état permet l'usage. */
   activatable(entryId: string): boolean;
-  /** Entrée de catalogue qui porte un descripteur REST ; `null` : aucune (CF0 : toujours `null`). */
+  /** Entrée de catalogue qui porte un descripteur REST ; `null` : aucune. */
   entryOfDescriptor(descriptorId: string): string | null;
+  /**
+   * Descripteur disponible (règle 6 et lecture de la source), `null` : aucun. Facultatif : sans lui, toute source REST
+   * est refusée (`DEFAULT_USAGE_CONTEXT`, contextes d'essai de CF0).
+   */
+  descriptorOf?(descriptorId: string): AvailableDescriptor | null;
 }
 
 export const DEFAULT_USAGE_CONTEXT: UsageContext = {
@@ -59,7 +75,7 @@ export function usageProblem(kind: ConnectorKind | string, remote: unknown, conf
   const sheet = isRecord(config) && isRecord(config.spreadsheet) ? config.spreadsheet : null;
 
   // 1. Genre réseau non traité par la version (tout genre inconnu compris).
-  if (remoteKind !== null && !TREATED_REMOTE_KINDS.includes(remoteKind)) {
+  if (remoteKind !== null && !treatedRemoteKind(remoteKind)) {
     return `Le connecteur « ${remoteKind} » n’est pas encore testé : il ne peut pas être utilisé. ${NOTHING_DONE}`;
   }
 
@@ -95,5 +111,14 @@ export function usageProblem(kind: ConnectorKind | string, remote: unknown, conf
     entry = descriptor ? ctx.entryOfDescriptor(descriptor) : null;
   } else entry = remoteKind;
   if (!entry || !ctx.activatable(entry)) return `Ce connecteur n’est pas encore testé : il ne peut pas être utilisé. ${NOTHING_DONE}`;
+
+  // 6. Source REST : descripteur disponible, même version, valeurs conformes (CF1a).
+  if (remoteKind === 'rest') {
+    const descriptor = (net!.source as Record<string, unknown>).descriptor as string;
+    const available = ctx.descriptorOf?.(descriptor) ?? null;
+    if (!available) return `Le descripteur « ${descriptor} » n’est pas disponible dans cette version : connexion inutilisable. ${NOTHING_DONE}`;
+    const problem = sourceValuesProblem(available.descriptor, net!.source);
+    if (problem) return problem;
+  }
   return null;
 }

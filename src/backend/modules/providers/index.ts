@@ -1,12 +1,14 @@
 /**
- * Module backend « providers » — responsable : Chantier M — Fournisseurs (UC-39 outils, UC-40, UC-41).
- * Migrations : identifiants `providers.NNNN_nom`. Méthodes d'API : `providers.*` (contrat :
- * src/core/contracts/api/providers.ts). Secrets : vue du coffre du poste `ctx.secrets`, clés `providers/<connexion>`.
- * Catalogue des fournisseurs, connexions (désactivées par défaut), test de connexion, activation après accord sur les
- * données envoyées, assistant « Réunion — actions » qui ne crée que des propositions (D-08). Assistants « Projet » et
- * « Administration » (UC-41, tranche T0 de la fiche `assistants-projet-admin` v8) : trois gestionnaires branchés sur le
- * moteur des questions (`ask-service.ts`, bouchon `UNSUPPORTED` jusqu'à T1 et T2), qui passe par le registre des
- * envois de `ProviderService` (`runLedger()`).
+ * Module backend « providers » — responsable : session de domaine AP (UC-40, UC-41), depuis le 2026-10-20 ; restent au
+ * chantier M (O-19, CH-104) `localEngine.ts`, `core/providers/{localStt,transcription}.ts` et tout le chemin
+ * `providers.transcribe` (UC-31, moteurs local et externe). Une tranche à la fois (registre, ordre de passage des
+ * fichiers partagés). Migrations : identifiants `providers.NNNN_nom`. Méthodes d'API : `providers.*` (contrat :
+ * src/core/contracts/api/providers.ts). Secrets : vue du coffre du poste `ctx.secrets`, clés `providers/<connexion>`,
+ * passée au seul `ProviderService` (essai `providers-secret-confinement`). Catalogue des fournisseurs, connexions
+ * (désactivées par défaut), test de connexion, activation après accord sur les données envoyées, assistant « Réunion —
+ * actions » qui ne crée que des propositions (D-08). Assistants « Projet » et « Administration » (UC-41, tranche T0 de
+ * la fiche `assistants-projet-admin` v8) : trois gestionnaires branchés sur le moteur des questions (`ask-service.ts`,
+ * bouchon `UNSUPPORTED` jusqu'à T1 et T2), qui passe par le registre des envois de `ProviderService` (`runLedger()`).
  */
 import type { ProvidersApi } from '../../../core/contracts/api';
 import type { SecretStore } from '../../app/secrets';

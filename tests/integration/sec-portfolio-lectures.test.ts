@@ -66,9 +66,11 @@ describe('SEC — décideur de lecture à blanc du portefeuille', () => {
     const stamp = () => `${s.db.get<{ n: number }>('SELECT total_changes() AS n')!.n}/${s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM events')!.n}`;
     const before = stamp();
     const reads = readDecider(s, PORTFOLIO_READ);
-    expect(Object.keys(reads).sort()).toEqual(['allItems', 'allOfType', 'item', 'project', 'row']);
+    // SEC-2a : liste des projets (`lists`), lecture étroite (`narrow`) et `row` sans exception (`reads`) — aucun « lit tout ».
+    expect(Object.keys(reads).sort()).toEqual(['allItems', 'allOfType', 'item', 'lists', 'narrow', 'project', 'reads', 'row']);
     const ids = [lou.id, zoe.id, 'absent-xyz', 'itm-copie'];
     const dry = ids.map((id) => reads.item(id));
+    expect([reads.lists(), reads.narrow(zoe), reads.reads(zoe)]).toEqual([true, false, false]);
     const dryAll = reads.allItems(alpha.id);
     const dryProject = reads.project(alpha.id);
     expect(stamp()).toBe(before); // décisions à blanc : rien d'écrit, aucun refus inscrit

@@ -13,6 +13,7 @@ import { newId } from '../../../core/domain/ids';
 import { validateMethodDefinition } from '../../../core/domain/method-validation';
 import { METHOD_PACK_MAX_BYTES, buildPack, parsePack, serializePack, type ParsedPack } from '../../../core/studio/pack';
 import { simulateMethod } from '../../../core/studio/simulation';
+import { isLibraryKey, matchesLibrary } from '../../../core/studio/library';
 import { checksumOf } from '../../util/hash';
 import { refuseInsideDirectory, requireAbsolute } from '../../util/paths';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -85,6 +86,13 @@ function readPackFile(path: string): ParsedPack {
 }
 
 function installState(s: WorkspaceSession, def: MethodDefinition): { install: PackInstallState; message: string } {
+  if (isLibraryKey(def.key) && !matchesLibrary(def)) {
+    // Méthode prête à l'emploi falsifiée ou inconnue de cette installation : refusée (une extension aussi, par `plan.ts`).
+    return {
+      install: 'reserved',
+      message: 'Le préfixe « pret. » est réservé aux méthodes prêtes à l’emploi de cette installation : importez la méthode sous une autre clé.',
+    };
+  }
   if (def.key.startsWith('builtin.')) {
     const existing = s.methods.list({ includeDrafts: true }).find((m) => m.key === def.key && m.version === def.version);
     if (existing && s.methods.get(def.key, def.version).checksum === checksumOf(def)) {
@@ -115,7 +123,7 @@ function installState(s: WorkspaceSession, def: MethodDefinition): { install: Pa
 
 function suggestKey(s: WorkspaceSession, key: string): string {
   const taken = new Set(s.methods.list({ includeDrafts: true }).map((m) => m.key));
-  const base = key.startsWith('builtin.') ? `user.${key.slice('builtin.'.length)}` : `${key}_importee`;
+  const base = key.startsWith('builtin.') ? `user.${key.slice('builtin.'.length)}` : isLibraryKey(key) ? `user.${key.slice('pret.'.length)}` : `${key}_importee`;
   let candidate = base;
   for (let i = 2; taken.has(candidate); i++) candidate = `${base}_${i}`;
   return candidate;
@@ -169,6 +177,9 @@ export function importPack(
     }
     if (params.targetKey.startsWith('builtin.')) {
       throw new PosError('VALIDATION', 'Le préfixe « builtin. » est réservé aux méthodes fournies avec le logiciel.');
+    }
+    if (isLibraryKey(params.targetKey)) {
+      throw new PosError('VALIDATION', 'Le préfixe « pret. » est réservé aux méthodes prêtes à l’emploi.');
     }
     def = { ...def, key: params.targetKey };
   }

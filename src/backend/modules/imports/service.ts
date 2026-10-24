@@ -77,7 +77,7 @@ import { isMspdi, mspdiResourceTable, mspdiTaskTable, parseMspdi } from '../../.
 import { type AccessResult } from '../../../core/imports/access';
 import { readAccess, WORK_DIRECTORY_LEFT } from './access';
 import { readOdb } from './odb';
-import { readDecider, type ReadDecider } from './reads';
+import { readDecider, type GuestPort, type ReadDecider } from './reads';
 import type { OdbResult } from '../../../core/imports/odb';
 import { typedCellDisplay, typedMappingDiagnostics, typedTableToCsv } from '../../../core/imports/typed-table';
 import { readBoundedFile } from '../../util/bounded-file';
@@ -86,6 +86,9 @@ import type { AccessComponentIdentity, OdbComponentIdentity, TypedImportDiagnost
 import { parseVCards, vcardTable } from '../../../core/imports/vcard';
 
 export const IMPORT_ENTITY = 'import';
+
+/** Nom rendu pour un projet que le compte ne liste pas (SEC-2e, SEC-9) : même mot que les refus du contrôle d'accès. */
+const UNREAD_PROJECT_NAME = '(projet non visible)';
 
 interface BatchRow {
   id: string;
@@ -263,7 +266,15 @@ const CSV_MAX_RECORDS = 2 * (IMPORT_MAX_ROWS + 1);
 const fr = (n: number): string => n.toLocaleString('fr-FR');
 
 export class ImportService {
-  constructor(private readonly s: WorkspaceSession, private readonly assertActive: () => void = () => {}) {}
+  /**
+   * `guests` : port des invitations du poste (`meetingGuests`, fourni par `index.ts` depuis `ctx.app.modules`, comme le
+   * portefeuille) ; omis, inconnu — refus prudent dans la règle « projet listé » (`reads.narrow`, `listedProject`).
+   */
+  constructor(
+    private readonly s: WorkspaceSession,
+    private readonly assertActive: () => void = () => {},
+    private readonly guests?: GuestPort,
+  ) {}
 
   private checkActive(): void {
     if (this.s.isClosed) throw new PosError('CONFLICT', 'L’espace a été fermé pendant la lecture ; relancez l’aperçu.');
@@ -513,8 +524,37 @@ export class ImportService {
    * Conservateur : un compte qui lit tout par une règle (même toujours vraie) ou par des portées « objet » est partiel.
    */
   private partialAccount(projectId: string, def: MethodDefinition): { reads: ReadDecider; partial: boolean } {
-    const reads = readDecider(this.s, 'import');
+    const reads = readDecider(this.s, 'import', this.guests);
     return { reads, partial: !def.objectTypes.every((t) => reads.allOfType(projectId, t.key)) };
+  }
+
+  /**
+   * Le projet figure-t-il dans la liste des projets du compte (`projects.list`) ? Décision SEC-9 du propriétaire
+   * (2026-10-24) : le nom d'un projet listé est montré dans l'aperçu, même si le compte ne lit pas sa fiche. Règle de
+   * `projects.list` (`filterResult` et `listsProject` du module `access`, sans port de lecture — D-SEC-4) reproduite
+   * comme la règle « projet vu » du portefeuille (`PortfolioService.seenItems`, tranche SEC-2a), décisions à blanc sans
+   * trace : jamais plus large que `projects.list`, plus étroite en cas de doute (nom masqué). Nom montré si
+   * - « Lire un projet » est accordé (`reads.project`, même décision que le filtre de la liste) : le compte lit déjà le
+   *   nom par `projects.get` ; règle de la tranche SEC-2e, inchangée — y compris pour un compte, atypique, qui lirait la
+   *   fiche sans « Lister les projets » (seul écart « plus que `projects.list` », sans rien révéler que `projects.get`
+   *   ne rende) ;
+   * - sinon, si la liste des projets est accordée (`reads.lists`) et, sans lecture sans condition de tous les objets
+   *   (`allItems` refusé ; accordé sans la fiche : non listé, prudent), un objet vivant (`objects` : `items.list` sans les supprimés) dont le type est lu sans
+   *   condition (`allOfType` : seule une permission sans règle de portée « type » l'accorde alors), ou un objet lu dont
+   *   la lecture ordinaire de portée « type » ou « objet », hors invitation, est prouvée (`reads.narrow`).
+   * Une invitation de réunion, `items.list` seule sur un objet, une lecture de portée espace ou projet (avec ou sans
+   * règle) ne rendent donc jamais le nom. Écarts connus, toujours « moins listé » : ceux de `seenItems` (dont le projet
+   * détenu en copie partielle, listé par `projects.list` mais non ici). Décision qui échoue : non listé.
+   */
+  private listedProject(projectId: string, objects: readonly Item[], reads: ReadDecider): boolean {
+    if (reads.project(projectId)) return true;
+    if (!reads.lists() || reads.allItems(projectId)) return false;
+    for (const i of objects) {
+      if (i.deletedAt) continue;
+      if (reads.allOfType(projectId, i.typeKey)) return true;
+      if (reads.reads(i) && reads.narrow(i)) return true;
+    }
+    return false;
   }
 
   private targetContext(target: ImportTarget, typeKey: string): Analysis['context'] {
@@ -625,9 +665,14 @@ export class ImportService {
     }
 
     const rows = plan.rows.map(toPreviewRow);
+    // Nom du projet (tranches SEC-2e, SEC-2f ; décision SEC-9) : rendu au compte qui voit le projet dans sa liste des
+    // projets (`listedProject` : même décision que `projects.list`, plus étroite en cas de doute ; une invitation de
+    // réunion n'y entre pas) ; sinon mention neutre, même mot que les refus du contrôle d'accès. Forme du contrat
+    // inchangée ; mode individuel, administrateur et lecteur de tout : nom réel, réponse inchangée.
+    const projectName = project ? (this.listedProject(project.id, all, account!.reads) ? project.name : UNREAD_PROJECT_NAME) : '';
     const preview: Omit<ImportPreview, 'fingerprint'> = {
       project: project
-        ? { id: project.id, name: project.name, methodKey: method.key, methodVersion: method.version, isNew: false }
+        ? { id: project.id, name: projectName, methodKey: method.key, methodVersion: method.version, isNew: false }
         : { id: null, name: 'newProject' in p.target ? p.target.newProject.name : '', methodKey: method.key, methodVersion: method.version, isNew: true },
       type: { key: type.key, label: type.label },
       source: {

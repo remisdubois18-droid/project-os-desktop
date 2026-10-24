@@ -122,8 +122,9 @@ import { workspacePaths } from '../../workspace/layout';
 import type { WorkspaceSession } from '../../workspace/session';
 import { RunBroker } from './broker';
 import { parseGrantHosts, serializeGrantHosts, widenedOrigins } from './grant-hosts';
-import { NO_HOST_STATUS, extensionHostFor } from './host-port';
-import { readDecider, type ReadDecider } from './reads';
+import { codeRuleFor } from './code-rule';
+import { extensionHostFor } from './host-port';
+import { readDecider, UNKNOWN_TARGET_ID, type ReadDecider } from './reads';
 import { callDesignation, type CallDesignation } from './call-targets';
 import { UNSIGNED, verifyExtensionSignature } from './signature';
 
@@ -138,16 +139,8 @@ const NEUTRAL_CALL_MESSAGE = 'Détail non présenté (élément ou projet que ce
  * un texte choisi par l'extension (jusqu'à 64 caractères), donc un message libre au sens de SEC-2.
  */
 const NEUTRAL_CALL_CAPABILITY = 'capacité non présentée';
-/**
- * Cible du journal que la relecture ne reconnaît pas : décidée comme un objet introuvable (cible non résolue, que seule
- * une permission de lecture de tout l'espace couvre). Ni la copie partielle ni l'invité ne doivent l'accorder : aucun
- * objet, aucune copie ni aucune réunion ne doit porter cet identifiant. Il compte donc plus de 64 caractères, au-delà de
- * tout identifiant reçu d'un point de synchronisation (identifiants de copie bornés à 64 caractères par le protocole,
- * `src/core/sync/protocol.ts`) ; ses espaces le mettent en outre hors du motif des identifiants tirés par l'espace.
- * Jamais la cible d'espace `{ projectId: null }` sans objet, que la copie partielle accorde dès qu'un projet est détenu
- * en copie. Exportée pour l’essai qui vérifie que le protocole refuse une copie de cet identifiant.
- */
-export const UNKNOWN_TARGET_ID = 'cible inconnue du journal d’activité : aucun objet, aucune copie ni aucune réunion ne porte cet identifiant';
+/** Cible du journal que la relecture ne reconnaît pas : sentinelle « objet inconnu », définie dans `reads.ts` (voir là). */
+export { UNKNOWN_TARGET_ID };
 
 interface ExtensionRow {
   id: string;
@@ -538,7 +531,30 @@ export class ExtensionService {
         });
         for (const r of permissionRequests.requests) if (r.permission === 'data.apply') r.granted = false;
       }
-      const all = [...findings, ...plan.findings, ...signature.findings, ...permissionRequests.findings];
+      // REV-IA-5 (a), SEC-6 : sur une plateforme où le code est désactivé, tout paquet qui contient du code est refusé
+      // en entier (contenu compris : rien n'est installé à moitié) ; un paquet de contenu seul reste installable.
+      const codeRefusal = manifest.execution ? this.codePlatformRefusal() : null;
+      if (codeRefusal) {
+        findings.push({
+          severity: 'blocking',
+          code: 'code_platform_disabled',
+          message:
+            manifest.contributions.length > 0
+              ? `Installation refusée : ce paquet contient du code en plus de son contenu ; il est refusé en entier, rien n’est installé. ${codeRefusal}`
+              : `Installation refusée : cette extension exécute du code. ${codeRefusal}`,
+        });
+      }
+      // Reprise SEC-2d (m-2) : extension à code désactivée sur un poste où la règle refuse le code — la réactivation y est
+      // refusée ; le constat ne renvoie donc pas vers elle, il donne le chemin possible (désinstaller, puis installer).
+      const ruleRefusal = row?.state === 'disabled' && this.installedHasCode(row) ? this.codePlatformRefusal() : null;
+      const planFindings = ruleRefusal
+        ? plan.findings.map((f) =>
+            f.code === 'disabled'
+              ? { ...f, message: `Cette extension est désactivée dans l’espace et ne peut pas être réactivée sur ce poste : pour en installer une autre version, désinstallez-la d’abord, puis installez ce fichier. ${ruleRefusal}` }
+              : f,
+          )
+        : plan.findings;
+      const all = [...findings, ...planFindings, ...signature.findings, ...permissionRequests.findings];
       const inspection: ExtensionInspection = {
         path: requireAbsolute(path, EXTENSION_PATH_EXAMPLE),
         checksum: archive.checksum,
@@ -703,6 +719,8 @@ export class ExtensionService {
         throw new PosError('CONFLICT', 'Le fichier de l’extension a changé depuis son inspection : inspectez-le de nouveau avant de l’installer.');
       }
       const manifest = inspection.manifest!;
+      const platformFinding = inspection.findings.find((f) => f.code === 'code_platform_disabled');
+      if (platformFinding) throw new PosError('UNSUPPORTED', platformFinding.message);
       if (!inspection.installable) {
         throw new PosError(
           'VALIDATION',
@@ -1173,6 +1191,11 @@ export class ExtensionService {
   async enable(id: string): Promise<ExtensionDetail> {
     const r = this.requireRow(id);
     if (r.state !== 'disabled') throw new PosError('VALIDATION', r.state === 'active' ? 'Cette extension est déjà active.' : 'Cette extension est désinstallée : réinstallez-la depuis son fichier.');
+    // REV-IA-5 (a) : une version à code (contenu compris, SEC-6) n'est pas remise en service sur ce poste. La règle ne
+    // vise que le code (seconde relecture SEC-2d, R-1) : manifeste illisible (état dégradé), réactivation comme avant la
+    // règle, sur toute plateforme ; le code reste refusé plus loin (exécution : `installedHasCode` réputé à code ; accord).
+    const codeRefusal = this.codePlatformRefusal();
+    if (codeRefusal && this.installedManifest(r)?.execution) throw new PosError('UNSUPPORTED', `Réactivation refusée : ${codeRefusal}`);
     let count: number;
     try {
       count = await this.reinstateDisabled(id);
@@ -1317,6 +1340,9 @@ export class ExtensionService {
 
   /** Contrôle d'un accord demandé ; aucune écriture. */
   private async checkGrant(manifest: ExtensionManifest, g: GrantInput): Promise<CheckedGrant> {
+    // REV-IA-5 (a) : premier contrôle (accord, installation avec accords, poste qui a reçu l'extension).
+    const codeRefusal = manifest.execution ? this.codePlatformRefusal() : null;
+    if (codeRefusal) throw new PosError('UNSUPPORTED', `Permission refusée : ${codeRefusal}`);
     const problem = stationProblem(await this.refreshStation());
     if (problem) throw new PosError('UNSUPPORTED', problem);
     if (!manifest.execution) throw new PosError('VALIDATION', 'Cette extension n’exécute pas de code : aucune permission ne peut lui être accordée.');
@@ -1463,7 +1489,27 @@ export class ExtensionService {
   /* ------------------------------------------------------------ Extensions à code : exécution isolée (lot X2) */
 
   isolation(): IsolationStatus {
-    return extensionHostFor(this.app)?.status() ?? NO_HOST_STATUS;
+    return codeRuleFor(this.app).status;
+  }
+
+  /**
+   * Refus de la règle de plateforme (REV-IA-5 a, `src/core/extensions/platform.ts`, `code-rule.ts`), lue depuis l'hôte
+   * branché ; échec FERMÉ (sans hôte, statut illisible, plateforme inattendue : refus). `null` seulement là où le code
+   * est admis. Distinct d'une isolation momentanément indisponible, qui ne bloque que l'exécution.
+   */
+  private codePlatformRefusal(): string | null {
+    return codeRuleFor(this.app).refusal;
+  }
+
+  /** Manifeste de la version en service, ou `null` s'il est illisible (ligne de version absente, contenu corrompu). */
+  private installedManifest(r: ExtensionRow): ExtensionManifest | null {
+    return parseJson<ExtensionManifest | null>(this.versionRows(r.id).find((v) => v.version === r.current_version)?.manifest ?? 'null', null);
+  }
+
+  /** La version en service exécute du code ; manifeste illisible : réputé à code (la règle échoue fermée). */
+  private installedHasCode(r: ExtensionRow): boolean {
+    const m = this.installedManifest(r);
+    return m === null || m.execution !== undefined;
   }
 
   /**
@@ -1567,6 +1613,23 @@ export class ExtensionService {
           );
         };
         if (!r || r.state !== 'active') continue; // désactivée ou désinstallée : rien (l'accord est retiré à la désinstallation)
+        // REV-IA-5 (a) : plateforme où le code est désactivé — report sans créer d'exécution ; une seule trace par accord.
+        const codeRefusal = this.codePlatformRefusal();
+        if (codeRefusal) {
+          out.skipped.push({ extensionId: g.extension_id, reason: codeRefusal });
+          if (!this.s.isClosed && !this.platformSkipTraced(g.id)) {
+            this.s.tx(() =>
+              this.s.record({
+                projectId: null,
+                entityKind: EXTENSION_ENTITY,
+                entityId: g.extension_id,
+                action: 'extensions.schedule_skipped',
+                data: { summary: `Exécutions planifiées de l’extension ${g.extension_id} non lancées sur ce poste : ${codeRefusal}`, grantId: g.id, reason: codeRefusal, platformDisabled: true },
+              }),
+            );
+          }
+          continue;
+        }
         if (!withinCeiling(this.s, ceiling, 'schedule', { kind: 'workspace' })) {
           skip('planification hors du plafond des accords de l’espace');
           continue;
@@ -1597,6 +1660,16 @@ export class ExtensionService {
     } finally {
       this.ticking = false;
     }
+  }
+
+  /** Report d'un accord de planification pour la règle de plateforme déjà tracé (une trace au plus par accord). */
+  private platformSkipTraced(grantId: string): boolean {
+    return (
+      this.s.db.get<{ one: number }>(
+        "SELECT 1 AS one FROM events WHERE action = 'extensions.schedule_skipped' AND entity_kind = ? AND json_extract(data, '$.grantId') = ? AND json_extract(data, '$.platformDisabled') = 1 LIMIT 1",
+        EXTENSION_ENTITY, grantId,
+      ) !== undefined
+    );
   }
 
   /** Arrête les exécutions en cours de l'extension (processus détruit, jetons invalidés) ; retourne leur nombre. */
@@ -1630,6 +1703,10 @@ export class ExtensionService {
     panel: { placement: ExtensionPanelPlacement; projectId: string | null; accountId: string } | null,
   ): Promise<{ run: ExtensionRunRecord; result: unknown; draft: PanelDescription | null }> {
     const r = this.requireRow(id);
+    // REV-IA-5 (a), reprise SEC-2d (C-3, m-3) : la règle de plateforme passe AVANT tout (état, politique) et avant toute
+    // inscription : aucune exécution « refusée » n'est créée pour une extension à code sur un poste qui la refuse.
+    const codeRefusal = r.state !== 'uninstalled' ? this.codePlatformRefusal() : null;
+    if (codeRefusal && this.installedHasCode(r)) throw new PosError('UNSUPPORTED', `Exécution impossible : ${codeRefusal}`);
     if (r.state !== 'active') throw new PosError('VALIDATION', r.state === 'disabled' ? 'Cette extension est désactivée : réactivez-la pour l’exécuter.' : 'Cette extension est désinstallée.');
     const manifest = this.currentManifest(r);
     if (!manifest.execution) throw new PosError('VALIDATION', 'Cette extension n’exécute pas de code : elle apporte seulement du contenu.');
@@ -1653,8 +1730,7 @@ export class ExtensionService {
       this.finishRun(runId, r, { outcome: 'failed', message: policyProblem, isolation: null }, { calls: 0, refused: 0 });
       throw new PosError('VALIDATION', policyProblem, { runId });
     }
-    const host = extensionHostFor(this.app);
-    const status = host?.status() ?? NO_HOST_STATUS;
+    const { host, status } = codeRuleFor(this.app);
     if (!host || !status.available) {
       // Échec explicite, tracé, sans aucun repli (RC-02 corrigée).
       const message = `Exécution impossible : ${status.reason}`;
@@ -1835,6 +1911,9 @@ export class ExtensionService {
       entry = null;
     }
     const sig = storedSignature(this.versionRows(r.id).find((v) => v.version === r.current_version)?.signature ?? null);
+    // REV-IA-5 (a) : le refus de la plateforme est dit d'emblée au panneau, sans attendre une exécution refusée.
+    const platformRefusal = this.codePlatformRefusal();
+    const platformIssue = platformRefusal ? { outcome: 'isolation_unavailable' as const, message: `Exécution impossible : ${platformRefusal}` } : null;
     const network = this.grantRows(r.id).filter((g) => this.grantHere(g) && g.permission === 'network.hosts').flatMap((g) => (parseGrantHosts(g.hosts) ?? []).map((h) => h.origin));
     return {
       extensionId: r.id,
@@ -1847,7 +1926,7 @@ export class ExtensionService {
       instanceId: entry?.instanceId ?? null,
       description: entry?.description ?? null,
       publishedAt: entry?.publishedAt ?? null,
-      lastIssue: entry ? null : (this.panelIssues.get(key) ?? null),
+      lastIssue: entry ? null : (platformIssue ?? this.panelIssues.get(key) ?? null),
       networkOrigins: [...new Set(network)].sort(),
     };
   }
@@ -2009,6 +2088,12 @@ export class ExtensionService {
    * courtier (texte choisi par l'extension). Lecteur de tout l'espace et mode individuel : journal inchangé. Aucun
    * raccourci « lit tout » : chaque cible est décidée (avec mémoire), même pour le propriétaire (la cible d'espace,
    * accordée par une copie partielle, ne prouve pas qu'un compte lit tout).
+   *
+   * Invité de réunion (tranche SEC-2e, même méthode que le Journal de l'espace, SEC-2c) : le journal d'activité est un
+   * historique ; un objet que le compte ne tient que d'une invitation (réunion, objet produit, pièce jointe : port
+   * `meetingGuests.guestsOf` du module des réunions, relu des modules installés) n'y vaut pas lecture — l'exécution qui
+   * l'a touché est masquée comme pour un non-lecteur (`reads.ts`, option `invited`). Un invité qui a aussi un vrai droit
+   * de lecture la voit comme avant. Les panneaux (`panels`) gardent la décision de `items.get`, invitation comprise.
    */
   activity(id: string, limit = 50): { runs: ExtensionRunRecord[]; calls: ExtensionCallRecord[] } {
     this.requireRow(id);
@@ -2019,7 +2104,9 @@ export class ExtensionService {
           ...runs.map((x) => x.id),
         )
       : [];
-    const reads = readDecider(this.s, 'extension');
+    const guests = this.app.modules.find((m) => m.meetingGuests)?.meetingGuests ?? null;
+    const accountId = this.s.actor.id;
+    const reads = readDecider(this.s, 'extension', guests ? (objectId) => guests.guestsOf(this.s, objectId).includes(accountId) : undefined);
     const records = runs.map((x) => this.runRecord(x));
     const hidden = this.runsTouchingUnread(records, reads);
     return {

@@ -1,0 +1,205 @@
+/**
+ * Sonde SEC-2b (chantier `sec-fuites-modules` ; UC-06) — import d'un dossier de documents par un compte qui n'a pas le
+ * droit d'enregistrer le lot. Essai sonde : il AFFIRME le comportement attendu et doit être rouge à la tête tant que le
+ * défaut existe ; aucun correctif n'accompagne ce fichier.
+ *
+ * Constat (revue du domaine D, `docs/revue/domaine-D-2026-10-20.md`, sonde 3) : l'écran
+ * `src/renderer/features/imports/DocumentsImport.tsx` (fonction `run`) enchaîne `imports.scanDocuments` (lecture, groupe
+ * `imports`), `documents.importFile` fichier par fichier avec la provenance `{ kind: 'import', importId: lot }` (écriture,
+ * groupe `documents`), puis `imports.recordDocuments` (écriture, groupe `imports`). Un Contributeur (modèle de rôle
+ * `contributeur`, `src/core/access/presets.ts`) a les deux premiers droits, pas le troisième : les documents sont créés,
+ * le lot est refusé, rien ne trace l'import.
+ *
+ * Attendu (cohérence d'un import de dossier ; décisions REV-DR-11 « Importer et connecteurs » et REV-DO-3 (c) « ajouter
+ * un fichier = ligne Documents, un dossier = ligne Import ») : soit tout le lot est accepté ET tracé, soit rien n'est
+ * créé. Invariant vérifié côté serveur, quel que soit l'écran : aucun document du projet ne porte une provenance
+ * d'import (`origin.kind === 'import'`) dont le lot n'est pas enregistré avec ce document en ligne « créé ».
+ * Non-régressions : un fichier ajouté seul, sans provenance d'import, reste un ajout de la ligne Documents ;
+ * l'administrateur importe et trace le lot ; un compte qui a la ligne Import sans la ligne Documents ne crée rien et
+ * trace un lot en erreur.
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import type { AccessPermission } from '../../src/core/contracts/api/access';
+import { documentsSimpleMethod } from '../fixtures/example-methods';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+const WS = { kind: 'workspace' } as const;
+const group = (g: string, nature: 'read' | 'write'): AccessPermission => ({ grant: { kind: 'group', group: g, nature }, scope: WS });
+
+type Row = { fileName: string; outcome: 'created' | 'skipped' | 'error'; itemId?: string; message?: string };
+
+describe('SEC-2b — import d’un dossier de documents : tout le lot tracé, ou rien de créé', () => {
+  let env: TestEnv;
+  let app: BackendApp;
+  let ownerId: string;
+  let brunoId: string;
+  let ninaId: string;
+  let ivanId: string;
+  let n = 0;
+
+  const as = async (accountId: string) => app.call('access.selectAccount', { accountId });
+  const newProject = async () => {
+    await as(ownerId);
+    return (await app.call('projects.create', { name: `Projet ${++n}`, methodKey: 'exemple.simple_documents' })).id;
+  };
+  const folder = (names: string[]) => {
+    const dir = join(env.root, `dossier-${++n}`);
+    mkdirSync(dir);
+    for (const name of names) writeFileSync(join(dir, name), `contenu ${name}`);
+    return dir;
+  };
+
+  /** Rejoue `DocumentsImport.run` (l. 56-86) tel que l'écran l'enchaîne : chaque refus est capté, comme à l'écran. */
+  async function importLikeScreen(projectId: string, directory: string) {
+    const scan = await app.call('imports.scanDocuments', { projectId, directory });
+    const results: Row[] = [];
+    for (const f of scan.files) {
+      if (f.problem || f.match) {
+        results.push({ fileName: f.fileName, outcome: 'skipped', message: f.problem ?? 'Déjà présent' });
+        continue;
+      }
+      try {
+        const doc = await app.call('documents.importFile', {
+          projectId,
+          typeKey: scan.typeKey!,
+          sourcePath: f.path,
+          title: f.title,
+          origin: { kind: 'import', importId: scan.batchId, sourceLabel: `${f.fileName} (dossier « dossier »)` },
+        });
+        results.push({ fileName: f.fileName, outcome: 'created', itemId: doc.item.id });
+      } catch (e) {
+        results.push({ fileName: f.fileName, outcome: 'error', message: String((e as { message?: unknown }).message) });
+      }
+    }
+    let recorded: { ok: true; counts: Record<string, number> } | { ok: false; code: unknown };
+    try {
+      const batch = await app.call('imports.recordDocuments', { projectId, batchId: scan.batchId, directory, typeKey: scan.typeKey!, results });
+      recorded = { ok: true, counts: batch.counts };
+    } catch (e) {
+      recorded = { ok: false, code: (e as { code?: unknown }).code };
+    }
+    return { scan, results, recorded };
+  }
+
+  /** Vu par l'administrateur : documents à provenance d'import dont le lot n'est pas tracé avec eux en ligne « créé ». */
+  async function untracedImports(projectId: string, back: string) {
+    await as(ownerId);
+    try {
+      const items = await app.call('items.list', { projectId });
+      const untraced: string[] = [];
+      for (const i of items) {
+        if (i.origin.kind !== 'import') continue;
+        let traced = false;
+        try {
+          const batch = await app.call('imports.get', { id: i.origin.importId });
+          traced = batch.projectId === projectId && batch.rows.some((r) => r.outcome === 'created' && r.itemId === i.id);
+        } catch {
+          traced = false;
+        }
+        if (!traced) untraced.push(`${i.ref} « ${i.title} »`);
+      }
+      return { count: items.length, untraced, batches: (await app.call('imports.list', { projectId })).length };
+    } finally {
+      await as(back);
+    }
+  }
+
+  beforeAll(async () => {
+    env = testEnv();
+    app = env.makeApp();
+    await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Équipe' });
+    await app.call('methods.importDefinition', { definition: documentsSimpleMethod() });
+    ownerId = (await app.call('access.enableTeam', { confirm: true })).currentAccount!.id;
+    const member = async (name: string, role: Parameters<BackendApp['call']>[1]) => {
+      await as(ownerId);
+      const acc = await app.call('access.createAccount', { name });
+      const r = await app.call('access.createRole', role as never);
+      await app.call('access.assign', { accountId: acc.id, roleId: r.id, scope: WS });
+      return acc.id;
+    };
+    // Bruno : modèle de rôle Contributeur, tel quel (lectures ; écriture des groupes items, links, meetings, documents).
+    brunoId = await member('Bruno', { name: 'Contributeur', fromPreset: 'contributeur' });
+    // Nina : compte partiel (ne lit que le type `document`) avec les lignes Documents et Import en écriture (SEC-4).
+    ninaId = await member('Nina', {
+      name: 'Rôle de Nina',
+      permissions: [group('projects', 'read'), group('imports', 'read'), group('imports', 'write'), group('documents', 'read'), group('documents', 'write'), { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'document' } }],
+    });
+    // Ivan : toutes les lectures et la ligne Import en écriture, sans la ligne Documents en écriture.
+    ivanId = await member('Ivan', { name: 'Rôle d’Ivan', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: WS }, group('imports', 'write')] });
+  }, 120_000);
+  afterAll(() => env?.cleanup());
+
+  it('Bruno (Contributeur) rejoue l’écran : lot refusé ⇒ aucun document créé (à la tête : documents créés, lot absent)', async () => {
+    const projectId = await newProject();
+    const dir = folder(['Compte rendu.docx', 'Planning.docx']);
+    await as(brunoId);
+    const { scan, recorded } = await importLikeScreen(projectId, dir);
+    // Préalables observés à la tête (comportement d'accès, non visé par le correctif) :
+    expect(scan.files.map((f) => f.problem)).toEqual([null, null]);
+    expect(recorded).toEqual({ ok: false, code: 'FORBIDDEN' });
+    // Attendu : soit tout le lot accepté et tracé, soit rien de créé.
+    const seen = await untracedImports(projectId, brunoId);
+    expect(seen.untraced).toEqual([]);
+    expect(seen).toEqual({ count: 0, untraced: [], batches: 0 });
+  }, 60_000);
+
+  it('Bruno appelle directement documents.importFile avec une provenance d’import : refusé ou tracé, jamais une provenance d’import orpheline', async () => {
+    const projectId = await newProject();
+    const dir = folder(['Note.docx']);
+    await as(brunoId);
+    const scan = await app.call('imports.scanDocuments', { projectId, directory: dir });
+    try {
+      await app.call('documents.importFile', { projectId, typeKey: scan.typeKey!, sourcePath: scan.files[0]!.path, title: 'Note', origin: { kind: 'import', importId: scan.batchId, sourceLabel: 'Note.docx (dossier « dossier »)' } });
+    } catch {
+      /* un refus est une issue attendue */
+    }
+    expect((await untracedImports(projectId, brunoId)).untraced).toEqual([]);
+  }, 60_000);
+
+  it('non-régression (REV-DO-3 c) : Bruno ajoute un fichier seul, sans provenance d’import — ligne Documents, accepté', async () => {
+    const projectId = await newProject();
+    const dir = folder(['Fiche.docx']);
+    await as(brunoId);
+    const doc = await app.call('documents.importFile', { projectId, typeKey: 'document', sourcePath: join(dir, 'Fiche.docx'), title: 'Fiche' });
+    expect(doc.item.origin).toEqual({ kind: 'manual' });
+    expect(await untracedImports(projectId, brunoId)).toEqual({ count: 1, untraced: [], batches: 0 });
+  }, 60_000);
+
+  it('Nina (compte partiel, SEC-4) : l’écran ne coche rien, mais documents.importFile direct avec provenance d’import ne crée pas de document au lot non tracé', async () => {
+    const projectId = await newProject();
+    const dir = folder(['Neuf.docx']);
+    await as(ninaId);
+    const scan = await app.call('imports.scanDocuments', { projectId, directory: dir });
+    expect(scan.files.filter((f) => !f.problem && !f.match)).toEqual([]);
+    let created: string | null = null;
+    try {
+      created = (await app.call('documents.importFile', { projectId, typeKey: scan.typeKey!, sourcePath: scan.files[0]!.path, title: 'Neuf', origin: { kind: 'import', importId: scan.batchId, sourceLabel: 'Neuf.docx (dossier « dossier »)' } })).item.id;
+    } catch {
+      /* refus attendu */
+    }
+    if (created) {
+      await expect(app.call('imports.recordDocuments', { projectId, batchId: scan.batchId, directory: dir, typeKey: scan.typeKey!, results: [{ fileName: 'Neuf.docx', outcome: 'created', itemId: created }] })).rejects.toMatchObject({ code: 'VALIDATION' });
+    }
+    expect((await untracedImports(projectId, ninaId)).untraced).toEqual([]);
+  }, 60_000);
+
+  it('non-régression : l’administrateur importe le dossier, lot tracé avec chaque document créé', async () => {
+    const projectId = await newProject();
+    const dir = folder(['A.docx', 'B.docx']);
+    const { recorded } = await importLikeScreen(projectId, dir);
+    expect(recorded).toEqual({ ok: true, counts: expect.objectContaining({ created: 2 }) });
+    expect(await untracedImports(projectId, ownerId)).toEqual({ count: 2, untraced: [], batches: 1 });
+  }, 60_000);
+
+  it('non-régression : Ivan (ligne Import sans ligne Documents) — aucun document créé, lot tracé en erreur', async () => {
+    const projectId = await newProject();
+    const dir = folder(['C.docx']);
+    await as(ivanId);
+    const { recorded } = await importLikeScreen(projectId, dir);
+    expect(recorded).toEqual({ ok: true, counts: expect.objectContaining({ created: 0, error: 1 }) });
+    expect(await untracedImports(projectId, ivanId)).toEqual({ count: 0, untraced: [], batches: 1 });
+  }, 60_000);
+});

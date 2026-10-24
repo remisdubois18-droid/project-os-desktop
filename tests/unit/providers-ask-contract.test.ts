@@ -2,15 +2,18 @@
  * Contrat commun des assistants « Projet » et « Administration » (fiche `assistants-projet-admin` v8, §2.7, tranche T0) :
  * paramètres de `providers.askPreview`, `providers.ask` et `providers.askRuns` (union discriminée par `assistant` ;
  * un seul projet pour le Projet, jamais de projet pour l'Administration ; question bornée ; empreinte exigée à l'envoi),
- * catalogue `askAssistants`, gestionnaires déclarés et précisions d'accès des trois méthodes.
+ * catalogue `askAssistants`, gestionnaires déclarés et précisions d'accès des trois méthodes. Tranche T0p : union
+ * discriminée de `notSent` (`AskPreview` du contrat, `AskContext` interne), vérifiée par `npm run typecheck`
+ * (`tsconfig.node.json` couvre `tests`) : une directive `@ts-expect-error` devenue inutile fait échouer le typage.
  */
 import { describe, expect, it } from 'vitest';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { providersModule } from '../../src/backend/modules/providers';
+import type { AskContext } from '../../src/backend/modules/providers/contexts/types';
 import { ProviderService } from '../../src/backend/modules/providers/service';
 import { CAPABILITY_PRECISIONS } from '../../src/core/access/catalog';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
-import { providersParams } from '../../src/core/contracts/api/providers';
+import { providersParams, type AskPreview } from '../../src/core/contracts/api/providers';
 import { ASK_ASSISTANTS, ASK_QUESTION_MAX } from '../../src/core/providers';
 
 const ok = (method: keyof typeof providersParams, value: unknown) => providersParams[method].safeParse(value).success;
@@ -118,5 +121,34 @@ describe('catalogue, gestionnaires et précisions d’accès', () => {
     expect(pick('providers.askPreview')).toEqual(['read', 'providers', { kind: 'project', param: 'projectId' }, null]);
     expect(pick('providers.ask')).toEqual(['write', 'providers', { kind: 'project', param: 'projectId' }, null]);
     expect(pick('providers.askRuns')).toEqual(['read', 'providers', { kind: 'optionalProject', param: 'projectId' }, null]);
+  });
+});
+
+describe('notSent : union discriminée par `reason` (tranche T0p)', () => {
+  it('AskPreview : `limit` porte un nombre, `unreadable` jamais ; les deux autres formes ne compilent pas', () => {
+    type Entry = AskPreview['notSent'][number];
+    const limit: Entry = { label: 'Action', reason: 'limit', count: 12 };
+    const unreadable: Entry = { label: 'Risque', reason: 'unreadable', count: null };
+    // @ts-expect-error — droit manquant : jamais un nombre d'objets illisibles.
+    const unreadableCounted: Entry = { label: 'Risque', reason: 'unreadable', count: 3 };
+    // @ts-expect-error — au-delà des bornes : le nombre d'éléments non envoyés est toujours donné.
+    const limitUncounted: Entry = { label: 'Action', reason: 'limit', count: null };
+    const kept: AskPreview['notSent'] = [limit, unreadable];
+    expect(kept.map((e) => (e.reason === 'limit' ? e.count + 0 : e.count))).toEqual([12, null]);
+    expect([unreadableCounted, limitUncounted]).toHaveLength(2);
+  });
+
+  it('AskContext (interface interne des constructeurs de contexte) : même union', () => {
+    type Entry = AskContext['notSent'][number];
+    const limit: Entry = { label: 'Action', reason: 'limit', count: 12 };
+    const unreadable: Entry = { label: 'Risque', reason: 'unreadable', count: null };
+    // @ts-expect-error — droit manquant : jamais un nombre d'objets illisibles.
+    const unreadableCounted: Entry = { label: 'Risque', reason: 'unreadable', count: 3 };
+    // @ts-expect-error — au-delà des bornes : le nombre d'éléments non envoyés est toujours donné.
+    const limitUncounted: Entry = { label: 'Action', reason: 'limit', count: null };
+    // Le contexte assemblé se recopie tel quel dans l'aperçu (T1, T2) : les deux types restent assignables.
+    const preview: AskPreview['notSent'] = [limit, unreadable] satisfies AskContext['notSent'];
+    expect(preview).toEqual([limit, unreadable]);
+    expect([unreadableCounted, limitUncounted]).toHaveLength(2);
   });
 });

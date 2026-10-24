@@ -5,6 +5,7 @@ import { displayValue } from '../../../core/domain/fields';
 import { describeCondition, describeConditions, describeExpression } from '../../../core/studio/condition-builder';
 import { simulateMethod } from '../../../core/studio/simulation';
 import { describeCheck } from '../../../core/studio/milestone-editing';
+import { matchesLibrary } from '../../../core/studio/library';
 import { formSections, TRAIT_LABELS } from '../../../core/domain/method-model';
 import { moduleColumns } from '../../../core/domain/view-columns';
 import { Badge, formatDateTime } from '../../components/ui';
@@ -257,7 +258,8 @@ export function MethodViewer({ record }: { record: MethodVersionRecord }) {
     <>
       <p className="project-meta">
         <Badge tone={STATUS_TONES[record.status]}>{STATUS_LABELS[record.status]}</Badge>
-        <Badge>{ORIGIN_LABELS[record.origin]}</Badge>
+        {/* Méthode prête à l'emploi : seulement si le contenu est exactement celui de la bibliothèque (stu-T3a). */}
+        {record.origin === 'imported' && matchesLibrary(record.definition) ? <span data-origin="pret"><Badge>Prête à l’emploi</Badge></span> : <Badge>{ORIGIN_LABELS[record.origin]}</Badge>}
         {extensionOrigin && <span className="small muted" data-origin="extension">{extensionOrigin}</span>}
         <code className="studio-key">{record.key}</code>
         <span className="small muted">

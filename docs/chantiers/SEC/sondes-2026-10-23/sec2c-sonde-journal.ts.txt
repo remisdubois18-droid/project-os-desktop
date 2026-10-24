@@ -1,0 +1,187 @@
+/**
+ * Sonde SEC-2c (REV-IA-3, « Le Journal suit la grille ») — essai **rouge à la tête attendu**, sans correctif.
+ *
+ * Constat à prouver (préparation de la revue, domaine F, B.2 ; plan de reprise : « Rémi lit budget ancien/nouveau ») :
+ * le Journal de l'espace (`backup.auditQuery`, `backup.auditExportCsv`, `backup.auditFacets`) rend à un compte qui a
+ * « Consulter le journal » sur l'espace les événements d'un projet ou d'un objet qu'il ne lit pas, avec leurs données
+ * (titre, valeurs avant/après d'une ligne budgétaire), et ses compteurs (`total`, nombre de lignes de l'export) en
+ * trahissent l'existence.
+ *
+ * Configuration (modèle actuel des rôles, la grille Aucun / Voir / Modifier n'étant pas encore construite) : Rémi a
+ * « Historique et journal : lire » sur l'espace (Marc lui ouvre le Journal) et lit seulement les actions du projet
+ * Travaux (portée type). Il ne lit ni les lignes budgétaires de Travaux, ni le projet « Projet caché ».
+ * Affirmations : aucun événement ni donnée d'un objet ou projet non lu dans la consultation, l'export CSV, les filtres
+ * (texte, type, projet) et les compteurs ; témoin positif : les événements de l'action lue restent rendus.
+ * Observations seulement (journalisées, non affirmées) : événements d'espace sans projet, contrôle d'intégrité,
+ * comparaison avec `history.list` (règle `filterHistoryEvents`).
+ */
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { decryptPayload } from '../../src/backend/modules/backup/crypto';
+import { PORTFOLIO_READ, readDecider } from '../../src/backend/modules/portfolio/reads';
+import type { AccessPermission } from '../../src/core/contracts/api/access';
+import type { MethodDefinition } from '../../src/core/contracts/method';
+import { withRecommendedFinance } from '../../src/core/finance';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+let env: TestEnv;
+afterEach(() => env?.cleanup());
+
+const PW = 'mot-de-passe-de-test';
+const WS = { kind: 'workspace' } as const;
+
+/** Textes et valeurs propres aux éléments que Rémi ne lit pas : aucun ne doit sortir du Journal. */
+const SECRETS = ['Toiture secrète', '98765', '43210', 'Ligne effacée secrète', '55555', 'Projet caché', 'Action cachée', 'Objet disparu secret'];
+
+async function setup() {
+  env = testEnv();
+  const app = env.makeApp();
+  await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Mairie' });
+  const draft = await app.call('methods.createDraft', { from: { key: 'builtin.simple', version: '1.3.0' }, key: 'test.finance', name: 'Méthode avec budget' });
+  const def: MethodDefinition = withRecommendedFinance(draft.definition);
+  await app.call('methods.updateDraft', { key: draft.key, version: draft.version, definition: def });
+  await app.call('methods.publish', { key: draft.key, version: draft.version });
+
+  // Travaux : une action (lue par Rémi), une ligne budgétaire modifiée (non lue), une ligne supprimée (non lue), un lien
+  // de l'action vers la ligne budgétaire.
+  const travaux = await app.call('projects.create', { name: 'Travaux', methodKey: draft.key });
+  const action = await app.call('items.create', { projectId: travaux.id, typeKey: 'action', title: 'Action visible' });
+  const ligne = await app.call('items.create', { projectId: travaux.id, typeKey: 'ligne_budgetaire', title: 'Toiture secrète', fields: { categorie: 'materiel', montant_prevu: 98765 } });
+  const ligne2 = await app.call('items.update', { id: ligne.id, rev: ligne.rev, fields: { montant_prevu: 43210 } });
+  const effacee = await app.call('items.create', { projectId: travaux.id, typeKey: 'ligne_budgetaire', title: 'Ligne effacée secrète', fields: { categorie: 'materiel', montant_prevu: 55555 } });
+  await app.call('items.delete', { id: effacee.id, rev: effacee.rev });
+  await app.call('links.create', { projectId: travaux.id, fromId: action.id, toId: ligne.id, kind: 'relates' });
+  // Projet caché : aucune lecture pour Rémi.
+  const cache = await app.call('projects.create', { name: 'Projet caché', methodKey: 'builtin.simple' });
+  const cachee = await app.call('items.create', { projectId: cache.id, typeKey: 'action', title: 'Action cachée' });
+
+  // Objet disparu des tables (ligne retirée hors de ce poste : migration, copie réduite…) : un événement de Travaux sur
+  // un identifiant absent de `items`, avec ses données — ajout seul, les protections du Journal le permettent.
+  const s = app.requireSession();
+  s.db.run(
+    `INSERT INTO events (id, at, actor_id, actor_name, project_id, entity_kind, entity_id, action, changes, data)
+     VALUES ('evt-disparu', '2026-10-23T08:00:00Z', NULL, 'Marc', ?, 'item', 'itm-disparu', 'updated', ?, ?)`,
+    travaux.id,
+    JSON.stringify([{ field: 'title', before: 'Objet disparu secret', after: 'Objet disparu secret (bis)' }]),
+    JSON.stringify({ ref: 'LB-99', title: 'Objet disparu secret', typeKey: 'ligne_budgetaire' }),
+  );
+
+  // Équipe : Marc (propriétaire) puis Rémi.
+  const marc = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
+  await app.call('access.selectAccount', { accountId: marc.id });
+  const remi = await app.call('access.createAccount', { name: 'Rémi' });
+  const permissions: AccessPermission[] = [
+    { grant: { kind: 'group', group: 'history', nature: 'read' }, scope: WS },
+    { grant: { kind: 'group', group: 'items', nature: 'read' }, scope: { kind: 'type', typeKey: 'action', projectId: travaux.id } },
+  ];
+  const role = await app.call('access.createRole', { name: 'Rôle de Rémi', permissions });
+  await app.call('access.assign', { accountId: remi.id, roleId: role.id, scope: WS });
+  await app.call('access.selectAccount', { accountId: remi.id });
+  await app.call('access.status');
+
+  const hiddenIds = [ligne.id, effacee.id, cache.id, cachee.id, 'itm-disparu'];
+  return { app, s, travaux, cache, action, ligne: ligne2, effacee, cachee, hiddenIds };
+}
+
+/** Fuites relevées dans un texte : secrets et identifiants cachés présents. */
+const leaks = (text: string, hiddenIds: string[]) => [...SECRETS, ...hiddenIds].filter((x) => text.includes(x));
+
+/** Résultat d'un appel, ou son refus (`FORBIDDEN` admis comme réponse sans fuite). */
+async function attempt<T>(f: () => Promise<T>): Promise<T | { refused: string }> {
+  try {
+    return await f();
+  } catch (e) {
+    return { refused: String((e as { code?: string }).code ?? (e as Error).message) };
+  }
+}
+
+describe('SEC-2c — sonde : le Journal de l’espace suit ce que le compte lit (REV-IA-3)', () => {
+  it('consultation, filtres, compteurs et export CSV : rien d’un objet ou projet non lu', async () => {
+    const { app, s, travaux, cache, action, hiddenIds } = await setup();
+
+    // Préalable : Rémi lit l'action, pas la ligne budgétaire, ni la ligne supprimée, ni le projet caché (décision à blanc,
+    // sans refus inscrit au Journal).
+    const reads = readDecider(s, PORTFOLIO_READ);
+    expect([action.id, ...hiddenIds.filter((id) => id !== cache.id && id !== 'itm-disparu')].map((id) => reads.item(id))).toEqual([true, false, false, false]);
+    expect(reads.project(cache.id)).toBe(false);
+
+    const found: Record<string, unknown> = {};
+
+    // 1. Consultation sans filtre.
+    const page = await app.call('backup.auditQuery', { limit: 200 });
+    const pageText = JSON.stringify(page.events);
+    found.consultation = leaks(pageText, hiddenIds);
+    found.totalContreRendus = { total: page.total, rendus: page.events.length };
+    found.evenementsCaches = page.events
+      .filter((e) => e.projectId === cache.id || hiddenIds.includes(e.entityId) || leaks(JSON.stringify(e), hiddenIds).length > 0)
+      .map((e) => `${e.seq} ${e.entityKind} ${e.action} « ${e.subject} » ${JSON.stringify(e.changes)}`);
+    // Témoin positif (option 1 de la décision : chacun voit les changements de ce qu'il voit) : l'action lue reste rendue.
+    found.temoinAction = page.events.some((e) => e.entityId === action.id);
+
+    // 2. Filtres : projet caché, texte, type d'objet non lu ; pagination.
+    const parProjet = await attempt(() => app.call('backup.auditQuery', { projectId: cache.id, limit: 200 }));
+    // Sans fuite : refus `FORBIDDEN`, ou aucun événement et un total nul.
+    found.filtreProjetCache = 'refused' in parProjet ? parProjet : { total: parProjet.total, fuites: leaks(JSON.stringify(parProjet.events), hiddenIds) };
+    const projetCacheSansFuite = 'refused' in parProjet ? parProjet.refused === 'FORBIDDEN' : parProjet.total === 0 && parProjet.events.length === 0;
+    const parTexte = await app.call('backup.auditQuery', { text: 'Toiture', limit: 200 });
+    found.filtreTexte = { total: parTexte.total, rendus: parTexte.events.length };
+    const parType = await app.call('backup.auditQuery', { elementTypes: ['item:ligne_budgetaire'], limit: 200 });
+    found.filtreType = { total: parType.total, rendus: parType.events.length };
+    const surTravaux = await app.call('backup.auditQuery', { projectId: travaux.id, limit: 200 });
+    found.travaux = { total: surTravaux.total, fuites: leaks(JSON.stringify(surTravaux.events), hiddenIds) };
+    // Pagination : la dernière page (offset au-delà des événements visibles) ne doit rien rendre de plus.
+    const visibles = page.events.filter((e) => leaks(JSON.stringify(e), hiddenIds).length === 0 && e.projectId !== cache.id).length;
+    const auDela = await app.call('backup.auditQuery', { limit: 200, offset: visibles });
+    found.pageAuDela = { total: auDela.total, rendus: auDela.events.length, fuites: leaks(JSON.stringify(auDela.events), hiddenIds) };
+
+    // 3. Export CSV (chiffré ; texte relu au déchiffrement).
+    const dest = join(env.root, 'journal-remi.csv');
+    const exp = await attempt(() => app.call('backup.auditExportCsv', { destination: dest, password: PW }));
+    if ('refused' in exp) found.export = exp;
+    else {
+      const csv = (await decryptPayload(dest, { password: PW })).plain.toString('utf8');
+      found.export = { lignes: exp.rows, fuites: leaks(csv, hiddenIds) };
+    }
+
+    // 4. Filtres proposés à l'écran (`auditFacets`) : noms de projets et d'auteurs.
+    const facets = await app.call('backup.auditFacets');
+    found.facettes = leaks(JSON.stringify(facets), hiddenIds);
+
+    // Observations (non affirmées) : événements d'espace sans projet, intégrité, `history.list`.
+    const espace = page.events.filter((e) => e.projectId === null).map((e) => `${e.entityKind}:${e.action} « ${e.subject} »`);
+    const integrite = await app.call('backup.auditIntegrity');
+    const history = await attempt(() => app.call('history.list', { limit: 1000 }));
+    const historyTravaux = await attempt(() => app.call('history.list', { projectId: travaux.id, limit: 1000 }));
+    console.log(
+      'SEC-2c observations',
+      JSON.stringify(
+        {
+          found,
+          evenementsEspace: espace,
+          integrite: { events: integrite.events, lastSeq: integrite.lastSeq, ok: integrite.ok },
+          historyList: 'refused' in history ? history : { rendus: history.length, fuites: leaks(JSON.stringify(history), hiddenIds) },
+          historyListTravaux: 'refused' in historyTravaux ? historyTravaux : { rendus: historyTravaux.length, fuites: leaks(JSON.stringify(historyTravaux), hiddenIds) },
+          facettes: { projets: facets.projects.map((p) => p.name), types: facets.elementTypes.map((t) => t.value), auteurs: facets.actors.map((a) => a.name) },
+        },
+        null,
+        2,
+      ),
+    );
+
+    // Affirmations (rouges à la tête attendues) : toutes réunies pour un seul relevé lisible.
+    expect(found).toEqual({
+      consultation: [],
+      totalContreRendus: { total: page.events.length, rendus: page.events.length },
+      evenementsCaches: [],
+      temoinAction: true,
+      filtreProjetCache: projetCacheSansFuite ? found.filtreProjetCache : 'refus FORBIDDEN, ou total 0 et aucun événement',
+      filtreTexte: { total: 0, rendus: 0 },
+      filtreType: { total: 0, rendus: 0 },
+      travaux: { total: expect.any(Number), fuites: [] },
+      pageAuDela: { total: visibles, rendus: 0, fuites: [] },
+      export: { lignes: page.events.length, fuites: [] },
+      facettes: [],
+    });
+  }, 120_000);
+});

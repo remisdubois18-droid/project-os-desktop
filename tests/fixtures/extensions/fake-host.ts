@@ -20,7 +20,12 @@ export interface ProgramContext {
 export type Program = (ctx: ProgramContext) => Promise<unknown>;
 
 export class FakeHost implements ExtensionHost {
-  isolation: IsolationStatus = { available: true, platform: 'test', mechanism: 'double de test (aucune isolation)', reason: 'Double de test.' };
+  /**
+   * Plateforme annoncée : `linux`, seule plateforme où la règle des extensions à code (`src/core/extensions/platform.ts`)
+   * admet le code ; elle échoue fermée pour toute autre valeur (reprise SEC-2d, C-1). Les essais d'une autre plateforme
+   * remplacent ce statut.
+   */
+  isolation: IsolationStatus = { available: true, platform: 'linux', mechanism: 'double de test (aucune isolation)', reason: 'Double de test.' };
   program: Program = async () => null;
   /** Requêtes « coupées par l'isolation » rendues avec l'issue (X4-3). */
   blockedRequests = 0;

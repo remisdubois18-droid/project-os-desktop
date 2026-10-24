@@ -36,8 +36,8 @@ export interface AskContext {
   entries: ContextEntry[];
   /** Éléments envoyés, par type (ou par méthode), et leur nombre. */
   sent: { label: string; count: number }[];
-  /** Éléments non envoyés (bornes : type et nombre ; droit manquant : nom seul, nombre nul). */
-  notSent: { label: string; reason: 'limit' | 'unreadable'; count: number | null }[];
+  /** Éléments non envoyés (bornes : type et nombre ; droit manquant : nom seul, nombre nul) ; même union que `AskPreview.notSent`. */
+  notSent: ({ label: string; reason: 'limit'; count: number } | { label: string; reason: 'unreadable'; count: null })[];
   reads: ContextRead[];
 }
 

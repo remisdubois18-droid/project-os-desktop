@@ -23,7 +23,7 @@ import { toEvent } from '../core/history';
 import { parseJson } from '../../util/json';
 import { buildEdges, computeProjectRow, computeSharedWorkload, computeTotals, DEPENDENCY_KIND, DEPENDENCY_RULES, portfolioRules, REPLACEMENT_END_LABEL, type PortfolioPhasesView } from '../../../core/portfolio';
 import type { WorkspaceSession } from '../../workspace/session';
-import { PORTFOLIO_READ, readDecider, type ReadDecider } from './reads';
+import { PORTFOLIO_READ, readDecider, type GuestPort, type ReadDecider } from './reads';
 
 interface CapacityRow {
   resource: string;
@@ -62,6 +62,9 @@ const ACTION_LABELS: Record<string, string> = {
 };
 
 const ACTIVE: ProjectStatus[] = ['active'];
+
+/** Phase d'un projet vu sans « Lire un projet » (tranche SEC-2a) : retirée, comme du résumé projeté de la liste des projets. */
+const PHASE_NOT_READ = 'Phase réservée aux lecteurs du projet.';
 
 const normalize = foldText;
 
@@ -314,7 +317,19 @@ export class PortfolioService {
   /** Dernière synthèse calculée et l'état de la base qui l'a produite (EC-19, lot R4). */
   private overviewCache: { key: string; value: PortfolioOverview } | null = null;
 
-  constructor(private readonly s: WorkspaceSession) {}
+  /**
+   * `guests` : port des invitations du poste (`meetingGuests`, fourni par `index.ts` depuis `ctx.app.modules`) ;
+   * omis, inconnu — refus prudent dans la règle « projet vu » (`reads.narrow`).
+   */
+  constructor(
+    private readonly s: WorkspaceSession,
+    private readonly guests?: GuestPort,
+  ) {}
+
+  /** Décideur de lecture à blanc de l'appel (mémoire de l'appel seulement). */
+  private decider(): ReadDecider {
+    return readDecider(this.s, PORTFOLIO_READ, this.guests);
+  }
 
   /**
    * Marque de l'état de la base : `total_changes()` compte toute ligne écrite par cette connexion (même dans une
@@ -329,6 +344,68 @@ export class PortfolioService {
 
   private selected(cache: ReadCache, includeClosed: boolean): ProjectSummary[] {
     return cache.projects.filter((p) => includeClosed || ACTIVE.includes(p.status)).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  }
+
+  /**
+   * Objets vivants que le compte de l'appel lit dans ce projet, s'il **voit** le projet ; `null` sinon (chantier SEC,
+   * tranche SEC-2a ; REV-PI-2 : « le portefeuille suit la grille, totaux cohérents avec ce que le compte voit » — avant
+   * la grille, les décisions d'aujourd'hui font foi). Décisions à blanc (`reads`, sans trace au Journal), mémorisées le
+   * temps de l'appel ; décision qui échoue : objet non lu.
+   *
+   * **Projet vu ⊆ `projects.list`** (reprise AC-1 ; la règle de `projects.list` est `filterResult` et `listsProject`
+   * du module `access`, sans port de lecture — D-SEC-4 —, d'où une règle plus étroite, jamais plus large) : liste des
+   * projets accordée (`reads.lists`), puis
+   * - « Lire un projet » accordé (même décision que le filtre de la liste : projet listé en entier) ;
+   * - ou, sans la fiche et sans lecture sans condition de tous les objets du projet (`allItems` refusé) : un type lu
+   *   sans condition (`allOfType` : seule une permission sans règle de portée « type » l'accorde alors — lecture de
+   *   portée type dans ce projet, et chaque objet vivant du type lu par la décision ordinaire), ou un objet lu dont la
+   *   lecture ordinaire de portée « type » ou « objet », hors invitation, est prouvée (`reads.narrow`).
+   * Une lecture tenue d'une invitation, `items.list` seule sur un objet, une lecture de portée espace ou projet (avec ou
+   * sans règle) ne rendent donc jamais un projet visible. Écarts connus, toujours « moins vu » : lecture étroite d'une
+   * autre capacité qu'`items.get` (`risks.register` sur un type, `items.list` sur un objet) qui accompagne une lecture
+   * ordinaire de portée espace ou projet ; lecture étroite par `items.get` (portée « objet », ou « type » avec ou sans
+   * règle) d'un objet aussi lu par une permission à règle **remplie** de portée espace ou projet (profil « @moi sur
+   * l'espace » plus un objet partagé : la branche « type » de `narrow` voit le projet accordé avec les mêmes valeurs et
+   * rend faux, la branche « objet » n'est pas tentée — formes X4, X5, X16 de la seconde relecture) ; objet lu à la fois
+   * par invitation et par une permission « objet » ; lecture de tous les objets du projet sans « Lire un projet » ;
+   * projet détenu en copie partielle. Un port de lecture d'`access` (D-SEC-4) rendrait la règle exacte. Essais :
+   * `tests/integration/sec2a-portefeuille-totaux.test.ts` (« ÉQUIVALENCE », « MATRICE »).
+   *
+   * Coût (AC-2) : une décision par projet (fiche, tous les objets), puis par (projet, type) (`allOfType`), et par objet
+   * seulement pour un type qui n'est pas lu en entier ; la preuve `narrow` n'est cherchée que sur un objet lu, et plus
+   * dès que le projet est vu. Mode individuel, lecteur de tout le projet (fiche et objets sans condition) : tous les
+   * objets, sans décision une à une (même tableau qu'avant). `probe` : seule l'appartenance compte (projets écartés par
+   * le filtre) — rendu dès que le projet est vu, objets non chargés si la fiche suffit.
+   */
+  private seenItems(cache: ReadCache, p: ProjectSummary, reads: ReadDecider, probe = false): { items: Item[]; whole: boolean } | null {
+    if (!reads.lists()) return null;
+    const card = reads.project(p.id);
+    // Tous les objets lus sans condition : vu avec sa fiche ; sans elle, aucune lecture étroite ne se prouve (moins vu).
+    if (reads.allItems(p.id)) return card ? { items: probe ? [] : cache.liveItems(p.id), whole: true } : null;
+    if (probe && card) return { items: [], whole: false };
+    let seen = card;
+    const items: Item[] = [];
+    for (const i of cache.liveItems(p.id)) {
+      if (reads.allOfType(p.id, i.typeKey)) seen = true;
+      else if (!reads.reads(i)) continue;
+      else if (!seen) seen = reads.narrow(i);
+      items.push(i);
+      if (probe && seen) break;
+    }
+    return seen ? { items, whole: false } : null;
+  }
+
+  /**
+   * Projets vus parmi ceux donnés (`seenItems`) : objets lus de chacun, lecture de la fiche (`card`), lecture de tout le
+   * projet (`whole` : fiche et objets sans condition).
+   */
+  private seenProjects(cache: ReadCache, projects: readonly ProjectSummary[], reads: ReadDecider): { project: ProjectSummary; card: boolean; whole: boolean; items: Item[] }[] {
+    if (!reads.lists()) return [];
+    cache.preloadItems(projects.map((p) => p.id));
+    return projects.flatMap((project) => {
+      const seen = this.seenItems(cache, project, reads);
+      return seen ? [{ project, card: reads.project(project.id), ...seen }] : [];
+    });
   }
 
   /**
@@ -475,39 +552,58 @@ export class PortfolioService {
     return value;
   }
 
+  /**
+   * Chantier SEC, tranche SEC-2a : la synthèse est calculée sur les seuls projets que le compte voit et, dans chacun, sur
+   * les seuls objets qu'il lit (`seenProjects`) — compteurs, avancement, risques, budget, prochain jalon porté par un
+   * objet ; conflits de dépendance comptés si l'objet aval est lu ; projets écartés par le filtre comptés parmi les
+   * projets vus ; totaux = règle du module appliquée aux lignes rendues. Le filtre d'accès, appliqué ensuite, ne trouve
+   * plus de désignation d'objet illisible à retirer. Projet vu sans « Lire un projet » : ligne alignée sur le résumé
+   * projeté de `projects.list` (`partialSummary` du module `access`) — ni code, ni fiche (enveloppe budgétaire), ni phase
+   * (« non applicable », raison dite), ni dernière activité. Mode individuel, lecteur de tout : inchangé.
+   */
   private computeOverview(today: string, includeClosed: boolean): PortfolioOverview {
     const cache = new ReadCache(this.s);
-    const selected = this.selected(cache, includeClosed);
-    const ids = selected.map((p) => p.id);
+    const reads = this.decider();
+    const candidates = this.selected(cache, includeClosed);
     // Chargement groupé avant tout calcul : mêmes lignes que les lectures projet par projet (EC-19).
-    cache.preloadItems(ids);
+    const seen = this.seenProjects(cache, candidates, reads);
+    const ids = seen.map((x) => x.project.id);
+    const whole = new Set(seen.filter((x) => x.whole).map((x) => x.project.id));
     const links = this.ownedLinks(ids);
     cache.ensureItems(links.flatMap((l) => [l.fromId, l.toId]));
     const edges = buildEdges(links, cache, today);
     const conflictsByProject = new Map<string, number>();
-    for (const e of edges) if (e.conflicts.length) conflictsByProject.set(e.downstream.projectId, (conflictsByProject.get(e.downstream.projectId) ?? 0) + 1);
+    for (const e of edges) {
+      if (!e.conflicts.length) continue;
+      // Objet aval (porteur du lien) lu : lecteur de tout le projet, sinon décision sur l'objet (supprimé compris).
+      if (!whole.has(e.downstream.projectId) && !reads.item(e.downstream.itemId)) continue;
+      conflictsByProject.set(e.downstream.projectId, (conflictsByProject.get(e.downstream.projectId) ?? 0) + 1);
+    }
 
-    const phases = this.phaseViews(selected, cache);
-    const lastEvents = cache.lastEvents(ids);
-    const reads = readDecider(this.s, PORTFOLIO_READ);
-    const rows = selected.map((p) => {
+    const cards = seen.filter((x) => x.card).map((x) => x.project);
+    const phases = this.phaseViews(cards, cache);
+    const lastEvents = cache.lastEvents(cards.map((p) => p.id));
+    const rows = seen.map(({ project: p, card, items }) => {
       const def = cache.def(p);
-      const lastEvent = lastEvents.get(p.id) ?? null;
-      return computeProjectRow(
+      const lastEvent = card ? (lastEvents.get(p.id) ?? null) : null;
+      const row = computeProjectRow(
         {
-          project: p,
+          // Fiche non lue : champs retirés comme dans le résumé projeté de la liste des projets.
+          project: card ? p : { ...p, code: null, description: '', fields: {}, currentPhase: null },
           methodName: p.methodName,
           def,
-          items: cache.liveItems(p.id),
-          phases: phases.get(p.id) ?? null,
+          items,
+          phases: card ? (phases.get(p.id) ?? null) : null,
           lastEvent,
           lastEventSummary: lastEvent ? this.describeEvent(lastEvent, cache, reads) : undefined,
           dependencyConflicts: conflictsByProject.get(p.id) ?? 0,
         },
         today,
       );
+      return card || def.phases.length === 0 ? row : { ...row, phase: { applicable: false as const, reason: PHASE_NOT_READ } };
     });
-    const excluded = cache.projects.filter((p) => !selected.includes(p));
+    // Projets écartés par le filtre : seulement ceux que le compte voit (même règle ; appartenance seule, `probe`).
+    const excluded = cache.projects.filter((p) => !candidates.includes(p) && this.seenItems(cache, p, reads, true) !== null);
     return {
       today,
       includeClosed,
@@ -553,7 +649,7 @@ export class PortfolioService {
     // objet (ou un projet) illisible porte un texte donné. La réponse ne dépend plus que des objets lus : les `lim`
     // premières cibles lisibles, dans l'ordre d'avant. Mode individuel et lecteur de tout : projet et objets accordés
     // d'un bloc, aucune décision par objet, réponse identique.
-    const reads = readDecider(this.s, PORTFOLIO_READ);
+    const reads = this.decider();
     const out: DependencyTarget[] = [];
     // Projets que le compte ne lit pas (« Lire un projet », règle du filtre d'accès) : écartés d'un bloc, avant tout chargement.
     const projects = this.selected(cache, false)
@@ -586,11 +682,16 @@ export class PortfolioService {
     return out.slice(0, lim);
   }
 
+  /**
+   * Charge partagée. Chantier SEC, tranche SEC-2a : seuls les projets que le compte voit (même règle que la synthèse,
+   * `seenProjects`), chacun sur les seuls objets qu'il lit ; le filtre d'accès (`sharedWorkloadOfReadItems`) recalcule
+   * alors sur les mêmes entrées. Mode individuel, lecteur de tout : inchangée.
+   */
   workload(period: WorkloadPeriodKind, includeClosed: boolean): SharedWorkload {
     const cache = new ReadCache(this.s);
-    const selected = this.selected(cache, includeClosed);
-    cache.preloadItems(selected.map((p) => p.id));
-    const projects = selected.map((p) => ({ project: p as Project, def: cache.def(p), items: cache.liveItems(p.id) }));
+    const reads = this.decider();
+    const seen = this.seenProjects(cache, this.selected(cache, includeClosed), reads);
+    const projects = seen.map(({ project, items }) => ({ project: project as Project, def: cache.def(project), items }));
     return computeSharedWorkload(projects, period, this.capacities(), includeClosed);
   }
 

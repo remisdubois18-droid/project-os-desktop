@@ -4,6 +4,10 @@
  * disposition du compte (ADR-U1 v3). Le bouton « Nouveau projet » garde son nom ; les panneaux d'espace des extensions
  * restent affichés (jamais masqués, R-51). Au-delà de douze éléments, « Voir les N éléments » ouvre la liste complète
  * de la catégorie (UI-09, `MyWorkFullList`) — le treizième élément est atteignable comme le premier.
+ *
+ * « Ce qui me concerne » d'abord (tranche PIL-M, REV-PI-5 c) : à chaque ouverture, l'écran montre ce qui concerne la personne
+ * (`scopeWork`) ; « Tous mes projets » montre tout. Aucun choix mémorisé. Si rien ne la concerne, le premier affichage montre tous
+ * ses projets avec une note ; le bouton « Ce qui me concerne » reste disponible.
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import type { HomeLayout } from '../../../core/ui/layout';
@@ -19,7 +23,23 @@ import { requestMeeting } from '../../shell/menu/meeting-request';
 import { ModulePanels } from '../projects/module-panels';
 import { NewProjectWizard } from '../projects/NewProjectWizard';
 import { ListErrorNotice } from '../projects/partial-read-notice';
-import { cancelMyWork, loadMyWork, rowMeta, workRows, type MyWork, type MyWorkListKind } from './data';
+import {
+  cancelMyWork,
+  currentPerson,
+  hasMine,
+  loadMyWork,
+  mineCoverage,
+  nextScopeMemory,
+  personKeyOf,
+  rowMeta,
+  scopeOf,
+  scopeWork,
+  workRows,
+  type MyWork,
+  type MyWorkListKind,
+  type MyWorkScope,
+  type ScopeMemory,
+} from './data';
 import { MyWorkFullList } from './MyWorkFullList';
 
 const ENCART_LABELS: Record<string, string> = {
@@ -96,7 +116,7 @@ export function MyWorkPage() {
   useEffect(() => () => cancelMyWork(), []);
   // Relu seulement quand ce qu'il montre peut changer : projets, éléments, réunions, propositions, droits, espace
   // (MC73-UB-7) ; jamais pour une préférence d'interface.
-  const data = useQuery(loadMyWork, [], (n) => n.some((x) => RELOAD_KINDS.test(x.entityKind)));
+  const data = useQuery(() => loadMyWork(currentPerson), [], (n) => n.some((x) => RELOAD_KINDS.test(x.entityKind)));
   const [creating, setCreating] = useState(false);
   const [customizing, setCustomizing] = useState(false);
   // Liste complète ouverte (UI-09) : catégorie de l'encart tronqué, ou rien.
@@ -104,7 +124,22 @@ export function MyWorkPage() {
   const home = prefs?.home;
   const encarts = home ? visibleEncarts(home) : [...MY_WORK_ENCARTS];
   const openItem = (projectId: string, itemId: string) => navigate({ kind: 'project', projectId, itemId });
-  const w: MyWork | undefined = data.data;
+  // Mode (PIL-M) : choix de la personne pendant cette visite, sinon mode par défaut figé au premier chargement de cette personne
+  // qui a des projets ; jamais changé seul par une relecture ; remis à zéro quand la personne change (`nextScopeMemory`).
+  const loaded: MyWork | undefined = data.data;
+  const [memory, setMemory] = useState<ScopeMemory | null>(null);
+  const nextMemory = nextScopeMemory(memory, loaded, encarts);
+  useEffect(() => {
+    if (nextMemory !== memory) setMemory(nextMemory);
+  }, [nextMemory, memory]);
+  const scope: MyWorkScope = scopeOf(nextMemory, loaded, encarts);
+  const setChosenScope = (chosen: MyWorkScope) =>
+    setMemory({ person: (loaded && personKeyOf(loaded)) ?? '', initial: nextMemory?.initial ?? null, chosen });
+  // Note de repli (G2) : seulement quand, sur les données du moment, rien de ce qui est affiché ne concerne la personne.
+  const fallback = !!loaded && scope === 'all' && nextMemory?.chosen == null && loaded.activeCount > 0 && !hasMine(loaded, encarts);
+  const coverage = loaded ? mineCoverage(loaded) : { rights: false, errors: false };
+  const w: MyWork | undefined = loaded ? scopeWork(loaded, scope) : undefined;
+  const mineTail = scope === 'mine' ? ' qui vous concerne' : '';
 
   const render: Record<string, () => ReactNode> = {
     overdue: () => {
@@ -112,7 +147,7 @@ export function MyWorkPage() {
       return (
         <DashboardCard title="En retard" count={rows.length} testId="my-work-overdue">
           {rows.length === 0 ? (
-            <p className="muted small">Aucun élément en retard.</p>
+            <p className="muted small">Aucun élément en retard{mineTail}.</p>
           ) : (
             <ul className="cockpit-list">
               {rows.slice(0, 12).map(({ p, e }) => (
@@ -143,8 +178,8 @@ export function MyWorkPage() {
           {rows.length === 0 ? (
             <p className="muted small">
               {w?.projects.some((p) => p.skipped.includes('meetings.list') || p.failed.includes('meetings.list'))
-                ? 'Aucune réunion dans les sept prochains jours, dans les projets que votre compte peut lire.'
-                : 'Aucune réunion dans les sept prochains jours.'}
+                ? `Aucune réunion${mineTail} dans les sept prochains jours, dans les projets que votre compte peut lire.`
+                : `Aucune réunion${mineTail} dans les sept prochains jours.`}
             </p>
           ) : (
             <ul className="cockpit-list">
@@ -175,7 +210,7 @@ export function MyWorkPage() {
       return (
         <DashboardCard title="Décisions à prendre" count={rows.length} testId="my-work-decisions">
           {rows.length === 0 ? (
-            <p className="muted small">Aucune décision en attente.</p>
+            <p className="muted small">Aucune décision en attente{mineTail}.</p>
           ) : (
             <ul className="cockpit-list">
               {rows.slice(0, 12).map(({ p, e }) => (
@@ -205,7 +240,7 @@ export function MyWorkPage() {
       return (
         <DashboardCard title="Propositions à valider" count={total} testId="my-work-proposals">
           {rows.length === 0 ? (
-            <p className="muted small">Aucune proposition en attente.</p>
+            <p className="muted small">Aucune proposition en attente{mineTail}.</p>
           ) : (
             <ul className="cockpit-list">
               {rows.map((p) => (
@@ -234,7 +269,9 @@ export function MyWorkPage() {
       <header className="page-header">
         <div>
           <h1>Mon travail</h1>
-          <p className="muted">Ce qui demande votre attention dans vos projets actifs.</p>
+          <p className="muted">
+            {scope === 'mine' ? 'Ce qui vous concerne dans vos projets actifs.' : 'Ce qui demande votre attention dans vos projets actifs.'}
+          </p>
         </div>
         <div className="page-header-actions">
           <Button onClick={() => setCustomizing(!customizing)} aria-expanded={customizing}>
@@ -284,6 +321,30 @@ export function MyWorkPage() {
         </EmptyState>
       )}
       {w && w.activeCount > 0 && (
+        <div className="view-toolbar" role="group" aria-label="Étendue de « Mon travail »">
+          <Button size="sm" variant={scope === 'mine' ? 'primary' : 'secondary'} aria-pressed={scope === 'mine'} onClick={() => setChosenScope('mine')}>
+            Ce qui me concerne
+          </Button>
+          <Button size="sm" variant={scope === 'all' ? 'primary' : 'secondary'} aria-pressed={scope === 'all'} onClick={() => setChosenScope('all')}>
+            Tous mes projets
+          </Button>
+        </div>
+      )}
+      {fallback && loaded && (
+        <p className="muted small" role="status" data-testid="my-work-scope-note">
+          {!loaded.me
+            ? 'Votre compte ou votre nom n’est pas connu de cet écran : tous vos projets sont affichés.'
+            : coverage.rights
+              ? 'Rien de ce qui vous concerne ne demande votre attention, parmi ce que votre compte peut lire : tous vos projets sont affichés.'
+              : 'Rien de ce qui vous concerne ne demande votre attention dans vos projets actifs : tous vos projets sont affichés.'}
+        </p>
+      )}
+      {scope === 'mine' && loaded && coverage.rights && (
+        <p className="muted small" role="status" data-testid="my-work-scope-partial">
+          « Ce qui me concerne » ne couvre que ce que votre compte peut lire.
+        </p>
+      )}
+      {w && w.activeCount > 0 && (
         <div className="cockpit-grid cockpit-grid-2 my-work-grid">
           {encarts.map((k) => (
             <div key={k}>{render[k]?.()}</div>
@@ -310,6 +371,7 @@ export function MyWorkPage() {
           kind={fullList}
           title={ENCART_LABELS[fullList] ?? fullList}
           work={w}
+          scope={scope}
           onClose={() => setFullList(null)}
           onOpen={(projectId, itemId) => {
             setFullList(null);
