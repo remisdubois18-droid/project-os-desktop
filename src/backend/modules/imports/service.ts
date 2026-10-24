@@ -181,6 +181,14 @@ const PARTIAL_IMPORT_REFUSAL =
 const PARTIAL_DOCUMENT_REFUSAL =
   'Ce compte ne peut, par import, que rattacher des fichiers aux documents qu’il voit : ce fichier ne correspond à aucun d’eux, il n’est pas importé. Créez le document à l’écran, ou faites faire l’import complet par un compte qui voit tout le projet.';
 
+/**
+ * Fichier d'un dossier refusé à un compte qui peut créer des documents sans pouvoir enregistrer le lot (tranche SEC-2b ;
+ * REV-DO-3 c, « un dossier = ligne Import ») : l'écran créerait les documents puis verrait le lot refusé (documents sans
+ * trace d'import). Un seul message par fichier ; il ne parle que des droits du compte, jamais des données du projet.
+ */
+const NO_BATCH_DOCUMENT_REFUSAL =
+  'Ce compte n’a pas la permission « Enregistrer des documents importés » sur ce projet : l’import d’un dossier lui est fermé, ce fichier n’est pas importé et aucun document n’est créé. Faites faire l’import par un compte qui a ce droit (ligne Import).';
+
 /** Fichier rattaché, pour un compte partiel, au document lu de même titre (SEC-4) : non importé à nouveau. */
 const attachedDocument = (m: { ref: string; title: string }): string =>
   `Rattaché au document ${m.ref} « ${m.title} », déjà présent : non importé à nouveau (ce compte ne crée pas de document par import).`;
@@ -1197,6 +1205,11 @@ export class ImportService {
     // nouveau. Aucun fichier n'est alors importable : l'assistant ne coche ni n'importe un fichier qui porte un motif.
     // Non partiel (mode individuel, lecteur de tout) : réponse inchangée.
     const account = this.partialAccount(project.id, def);
+    // Tranche SEC-2b : un compte qui peut créer des documents (`documents.importFile`, ligne Documents) sans pouvoir
+    // enregistrer le lot (`imports.recordDocuments`, ligne Import) créerait les documents avant le refus du lot : aucun
+    // fichier ne lui est importable. Décisions à blanc, sans trace. Un compte qui ne peut créer aucun document n'est pas
+    // concerné (rien ne serait créé) : réponse inchangée.
+    const untraceable = !this.mayWrite('imports.recordDocuments', { projectId: project.id }) && this.mayWrite('documents.importFile', { projectId: project.id, typeKey: type.key });
     const all = this.s.items.list({ projectId: project.id, typeKeys: [type.key] });
     const existing = account.partial ? all.filter((i) => account.reads.row(i)) : all;
     const byTitle = new Map(existing.map((i) => [normalizeLabel(i.title), i]));
@@ -1210,9 +1223,25 @@ export class ImportService {
       if (name.startsWith('~$') || name.startsWith('.')) problem = 'Fichier temporaire ou caché : non importé.';
       else if (size === 0) problem = 'Fichier vide : non importé.';
       else if (account.partial) problem = same ? attachedDocument(same) : PARTIAL_DOCUMENT_REFUSAL;
+      else if (untraceable) problem = NO_BATCH_DOCUMENT_REFUSAL;
       return { fileName: name, path, size, extension, title: title.slice(0, 500), match: same ? { itemId: same.id, ref: same.ref, title: same.title } : null, problem };
     });
     return { batchId: newId(), directory: p.directory, types: types.map((t) => ({ key: t.key, label: t.label })), typeKey: type.key, files };
+  }
+
+  /**
+   * Le compte de l'appel peut-il appeler la méthode d'écriture `method` sur `target` (création) ? Décision à blanc
+   * (`checkServiceWrite`, décision ordinaire d'un appel direct), sans trace ni écriture ; mode individuel : oui. Une
+   * décision qui échoue vaut refus.
+   */
+  private mayWrite(method: 'imports.recordDocuments' | 'documents.importFile', target: { projectId: string; typeKey?: string }): boolean {
+    const actor = this.s.actor;
+    const operation = { kind: 'import' as const, operationId: this.s.callInfo().operationId ?? newId(), accountId: actor.id, accountName: actor.name };
+    try {
+      return this.s.checkServiceWrite({ operation, action: 'create', method, target }).allowed;
+    } catch {
+      return false;
+    }
   }
 
   recordDocuments(p: {
