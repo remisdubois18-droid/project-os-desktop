@@ -650,6 +650,25 @@ distincts ; autres appelants de `createArchive` inchangés). Repris dans le comm
   libre, longueur) ; mutations : 12 détectées sur 13 (la 13e, « date illisible », est équivalente).
 - **D-27** (COORD, `core/domain/archive-paths.ts`) : `portableFileName` garde U+202E, la largeur nulle et DEL.
 
+### SAV-5, partie libre (2026-10-24)
+
+Moment A (revue indépendante, Opus 5.5 xhigh, lecture seule) : **« aucun chevauchement trouvé »** ; aucune rotation « N
+dernières » ailleurs (O : archive roulante unique ; réalignement : sauvegardes automatiques gardées ; dossier de récupération
+de SD : effacement demandé, dans l'espace) ; réutiliser `realPathOf`, `isWithinDirectory`, `peekPosencHeader`, un seul
+`unlink`, jamais d'effacement récursif ; aucune décision ne contredit l'effacement sur choix explicite.
+
+Construit dans `schedule.ts` : `pruneScheduledFiles` (rien si « tout garder » ; seulement les fichiers de la liste de l'état,
+les plus anciens au-delà de N ; effacement seulement si le dossier réel est le même et n'est pas un lien, fichier ordinaire,
+hors de l'espace, même taille, en-tête POSENC `posbackup` de même sel et même préfixe de nonce, inchangé entre le contrôle et
+l'effacement ; sinon sorti de la liste sans effacement ; dossier changé ou clé retirée : rien effacé, liste gardée ; échec
+d'effacement : gardé dans la liste ; liste bornée à N + 20). Le branchement (appel après une réussite relue, ligne
+`backup.pruned`, confirmation à l'écran quand on baisse N) attend D-23.
+
+Essais `tests/integration/backup-schedule-rotation.test.ts` (10, sur de vraies sauvegardes chiffrées) ; mutations : 10 sur
+12 détectées, les 2 autres équivalentes (contrôle « lien » du dossier, déjà refusé par `lstat` qui ne dit jamais « dossier »
+pour un lien ; contrôle « fichier ordinaire », couvert en pratique par la taille, `lstat` d'un lien donnant la longueur de
+son chemin).
+
 ## Journal
 
 - 2026-10-23 : lectures obligatoires et revue ; état réel relevé ; 295 essais rejoués, verts ; fiche v1 poussée (`ffbea6ed`).
@@ -666,3 +685,4 @@ distincts ; autres appelants de `createArchive` inchangés). Repris dans le comm
 - 2026-10-24 : parties libres de SAV-2 et SAV-6 construites (`35f89436`), relues (approuvées sous réserve), corrigées.
 - 2026-10-24 : moment A de SAV-3 (partie libre) ; `schedule.ts` et la publication par réservation construits.
 - 2026-10-24 : SAV-3 (parties libres) relue (approuvée sous réserve), corrigée.
+- 2026-10-24 : moment A de SAV-5 (partie libre) : aucun chevauchement ; rotation construite.
