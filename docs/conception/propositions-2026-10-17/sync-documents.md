@@ -1,4 +1,38 @@
-> **Fiche de conception `sync-documents`, v18.2, à relire** (session de domaine SD, 2026-10-24). La v18.2 corrige le
+> **Fiche de conception `sync-documents`, v18.3, à relire** (session de domaine SD, 2026-10-24 au soir). La v18.3 corrige
+> le défaut majeur et les mineurs A2 à A6 de la partie (A), et le défaut majeur et les mineurs B2 à B4 de la partie (B),
+> de la relecture hostile de la v18.2 et du chiffrage (tous deux refusés le 2026-10-24 ; texte complet à l'annexe qui
+> suit la section 18 ter ; réponses à la section 18 quater) :
+> - **`sd-FUITE-PC` : marque d'ouverture bornée** (majeur A1) : la marque ne vaut que dans la même ouverture de Project OS
+>   et tant que son compte n'a pas quitté le poste ; la règle du compte unique s'efface devant la marque d'un autre compte
+>   posée sur la dernière version. Correction prototypée par le relecteur, **vérifiée dans un arbre jetable** contre ses
+>   essais (R1), (R2), (R3) et ceux de la fiche, puis précisée par la session (marque périmée, marque posée avec un seul
+>   compte, copie verrouillée : essais (R8), (R8b), (R9), rouges sous la correction du relecteur, verts sous la règle de
+>   la v18.3) ; huit mutations exécutées ; prix écrit (essai (4b) : la titulaire qui revient après un autre compte dépose
+>   sa modification avec la mention) ; limite (L1) et question D-FUITE-1 réécrites ;
+> - mineurs A2 à A6 : essai (2) par les bits d'écriture (vrai sous root), (6d) en garde ; entrée « sans effet répliqué »
+>   de `sync/recovery-fields.ts` pour l'ouverture : **`sd-FUITE-PC` touche `sync/**`** (cette entrée), après `sd-T1c`
+>   dans la file de ce fichier (§3.5, demande 21) ; droit « selon l'élément » : rien de perdu (le relevé d'un projet lui
+>   est déjà refusé, essai (11c)), limite écrite ; copie verrouillée, coût de la relecture, base de la marque face à T2 et
+>   T3 ; `uc08-REGEN` poussée (`5b62df41`) sans cession inscrite : demande à la coordination selon `PROCEDURE.md`, essai
+>   (12) tenu par REGEN et exécuté (demande 13) ;
+> - **chiffrage** (`sync-documents-chiffrage-2026-10-23.md`) : D-CH-1 et D-CH-2 rendues exclusives (le dépôt de Carla n'est
+>   que dans D-CH-1, avec ses prérequis) ; coût **avant la sortie, tout compris : 124,5 à 192,5 cycles** [H] avec les
+>   options recommandées, sans double compte (la v18.2 donnait 87 à 130, partiel) ; files du registre à `34932a51`,
+>   lignes ancrées ; archive de SAV pour `sd-HEBERGE` (demande 22) ; rencontre de `sd-PC-COLLEGUE` et de `sd-FUITE-PC` ;
+>   D-CH-3 à choix multiple ; **D-CH-5** préparée (Carla et le nom d'un autre).
+> **Ordre de la session** (§3.3) : **T1c** (en construction ; sa relecture hostile est en cours dans un autre arbre ;
+> livraison après elle et après la marque « intégré » de `sd-T3a-f`) → **`sd-FUITE-PC`** (après `uc08-REGEN` sur
+> `documents/service.ts`, demande 13, et après `sd-T1c` sur `recovery-fields.ts`, demande 21) → **`sd-SRV-VERIF`** (après
+> `uc08-LIRE` et la validation du chiffrage). Le §2.8 et T1c ne sont pas touchés par cette révision.
+> **Questions au propriétaire** : aucune posée ; **préparées, non posées** (§4.4) : **D-FUITE-1** (réécrite, à poser avant
+> le moment A de `sd-FUITE-PC`) et **D-CH-1 à D-CH-5** (chiffrage, à présenter par la coordination après la relecture du
+> chiffrage corrigé et sa validation). Conditions humaines inchangées : l'avis juridique sur le lien entre le connecteur
+> et un serveur AGPL (T13) ; la validation du chiffrage (plan, (e) 4) ; la confirmation des lectures de REV-EQ-2 à 4 et de
+> REV-IA-1 (plan, (e) 2) ; le matériel de l'essai à deux vrais PC (REV-EQ-5 (b)). **Taille** (§6) : **129 à 187** cycles
+> [H] ; tranches chiffrées hors total : 46 à 76,5 ; avant la sortie, tout compris : 124,5 à 192,5.
+> Les chemins `/tmp/…` et `/dev/shm/…` cités désignent des sondes ou des témoins de sessions de conception, non conservés.
+>
+> *En-tête de la v18.2 (historique) :* Fiche de conception `sync-documents`, v18.2, à relire (session de domaine SD, 2026-10-24). La v18.2 corrige le
 > défaut majeur et les sept mineurs de la relecture de la v18.1 (refusée le 2026-10-23 ; texte complet à l'annexe qui suit
 > la section 18 bis ; réponses à la section 18 ter) :
 > - **`sd-FUITE-PC` reconçue selon Q-SD-24** (question posée par la session le 2026-10-23, réponse « Ne rien enregistrer
@@ -48,7 +82,20 @@
 > vrais PC (REV-EQ-5 (b) : reporté ; UC-42 non « vérifié »).
 > Les chemins `/tmp/…` et `/dev/shm/…` cités désignent des sondes ou des témoins de sessions de conception, non conservés.
 
-# Fiche de conception `sync-documents` v18.2 : documents et pièces synchronisés par empreinte (UC-42, lot C5)
+# Fiche de conception `sync-documents` v18.3 : documents et pièces synchronisés par empreinte (UC-42, lot C5)
+
+**Lecture de la v18.3** (2026-10-24 au soir, session de domaine SD). Arbre principal de la session, branche
+`claude/chantier-sd-documents` à `0a75f449` (fusion de l'intégration `34932a51` dans la branche) [V, `git log -1`] ;
+`git fetch --all --prune` le 2026-10-24 au soir : intégration `origin/claude/cool-curie-c6snmd` à `34932a51` (déjà dans la
+branche), UC08 à `0568e518` (fiche v19, à relire ; REGEN poussée à `5b62df41`) ; détail au §1.3 terdecies. La v18.3 ne
+modifie que cette fiche et le chiffrage du 2026-10-23 ; aucun code du dépôt ; les essais ont été exécutés dans deux
+arbres jetables, retirés ensuite. **Le §2.8 et la tranche T1c ne sont pas touchés** (relecture hostile de `sd-T1c` en
+cours ailleurs ; ils seront mis à jour après son verdict). Sections changées : en-tête (celui de la v18.2 est gardé en
+historique) ; titre ; ce paragraphe ; §0 ; §1.3 duodecies (un renvoi annoté) ; §1.3 terdecies (nouvelle) ; §1.5 (rangée de
+REGEN) ; §3.1 : **`sd-FUITE-PC`**, tranches chiffrées (`sd-PC-COLLEGUE`, `sd-HEBERGE`, version allégée), T2 et T3
+(« Terminé ») ; §3.2 ; §3.3 ; §3.4 ; §3.5 (introduction, demandes 13, 20, 21 et 22) ; §4.3 (points 35 et 36) ; §4.4
+(D-FUITE-1, D-CH-1 à D-CH-5) ; §5 ; §6 ; annexe nouvelle (relecture de la v18.2 et du chiffrage, texte complet) ; section
+18 quater (nouvelle).
 
 **Lecture de la v18.2** (2026-10-24, session de domaine SD). Arbre principal de la session, branche
 `claude/chantier-sd-documents` à `4a7e33c3` [V, `git log -1`] ; `git fetch --all --prune` le 2026-10-24 : intégration
@@ -341,13 +388,27 @@ la liste « Intégrées depuis la v16 » s'arrête à `28479a52` (depuis : T12b 
   Q-SD-21 sans objet), REV-EQ-2 à REV-EQ-5, REV-DR-6 à REV-DR-12, REV-DO-3 (a) à (g), REV-IA-1, et les anciennes
   décisions citées par la fiche que la revue remplace ou reporte (annotations de `DECISIONS.md`) ; **du 23 octobre
   2026, session SD** (§4.2 ter, v18.2) : **Q-SD-24** (« Ne rien enregistrer seul, demander (Recommandé) » : modification
-  d'auteur inconnu sur un PC partagé). **v18.2 : questions préparées, non posées** (§4.4) : D-FUITE-1, D-CH-1 à D-CH-4.
+  d'auteur inconnu sur un PC partagé). **v18.2 : questions préparées, non posées** (§4.4) : D-FUITE-1, D-CH-1 à D-CH-4 ;
+  **v18.3** : D-FUITE-1 réécrite, D-CH-5 ajoutée.
   (v18.1 :) **Aucune question au propriétaire en attente** (§4.4) : les cas (ii), (iv) et (v) sont clos, sans objet ; restent écrits les cas (i) (avis
   juridique sur le lien connecteur ↔ serveur AGPL) et (iii) (Microsoft 365). Décisions UC08 du 20 octobre (Q-DES-DOC (b),
   Q-RO-SH (a), UC08-PERIMETRE, UC08-SIMPLIFIER, UC08-RO-IMPORT) : effets écrits au §1.3 undecies (mineur 3 de la
   relecture de la v18) ; leur cœur est remplacé par la grille (REV-DR-9, REV-DR-10, REV-DR-11, REV-DR-12 (a)).
+- **Ce que la v18.3 change** (session de domaine SD, 2026-10-24 au soir ; section 18 quater ; relecture hostile de la
+  v18.2 et du chiffrage, refusés : (A) un majeur, mineurs A2 à A6 ; (B) un majeur, mineurs B2 à B4 ; annexe) :
+  - **`sd-FUITE-PC` : marque bornée** (majeur A1) : K1 ne vaut que dans la même ouverture de Project OS et tant que son
+    compte n'a pas quitté le poste ; K0 s'efface devant la marque d'un autre compte sur la dernière version ; trois
+    précisions de la session, essayées ((b0), (b1) dans tous les modes, marque périmée) ; prix écrit ((4b), (L6)) ; (L1)
+    réécrite ; essais (R1) à (R9), (11b), (11c) ; huit mutations exécutées ; S, 3 à 5 cycles ;
+  - **mineurs** : (2) par les bits, (6d) en garde ; entrée de `recovery-fields.ts` et file après `sd-T1c` ; droit
+    `partial` (déjà refusé aujourd'hui, (L5)) ; copie verrouillée, coût de la relecture, base face à T2 et T3 ; REGEN
+    poussée sans cession inscrite (demande 13, essai (12) exécuté) ; renvois ancrés ; ligne « à chiffrer » du §0 corrigée ;
+  - **chiffrage** : D-CH-1 et D-CH-2 exclusives ; coût avant la sortie tout compris **124,5 à 192,5** ; files du registre
+    à `34932a51` ; archive de SAV ; rencontre `sd-PC-COLLEGUE` / `sd-FUITE-PC` ; D-CH-3 à choix multiple ; D-CH-5 ;
+  - **P-8** du 2026-10-24 au soir (§1.3 terdecies) ; **§6** refait par script : **129 à 187** (v18.2 : 129 à 186) ;
+    tranches chiffrées hors total : 46 à 76,5.
 - **Ce que la v18.2 change** (session de domaine SD, 2026-10-24 ; section 18 ter ; relecture de la v18.1 refusée : 1
-  majeur, 7 mineurs, annexe) :
+  majeur, 7 mineurs, annexe ; historique, corrigé par la v18.3 là où la section 18 quater le dit) :
   - **`sd-FUITE-PC` reconçue selon Q-SD-24** (majeur) : auteur connu seulement s'il n'y a qu'un auteur possible dans le
     logiciel (mode individuel, un seul compte actif) ou par la marque d'ouverture valide du compte qui agit ; sinon rien
     n'est enregistré tout seul, le document est signalé « modifié hors du logiciel, auteur inconnu », et seul
@@ -494,18 +555,20 @@ la liste « Intégrées depuis la v16 » s'arrête à `28479a52` (depuis : T12b 
   Q-SD-22) et **T3a-f** (`fdb6bc69` ; registre encore « prévu », §3.5 demande 12) ; des fiches voisines, `cf-CF0`,
   `cf-E1b`, `ap-T0`, `ap-T17` (`bdf95890`), `uc08-E2-b` et `uc08-FRR` (`45794a5`) ; **en construction** : T1c (reprise
   depuis `2bed432`, non livrée) ; **retirée** : T13s (T13s-O, T13s-C ; Q-SD-22, REV-EQ-1) ; **nouvelle** : `sd-FUITE-PC` ;
-  **à chiffrer** (étape 3 du plan de reprise, aucune estimation ici) : `sd-SRV-VERIF`, `sd-ECRIT-COPIE`,
-  `sd-PC-COLLEGUE`, `sd-JETON-PC`, `sd-HEBERGE`, `sd-CERT`, `sd-DOC-ECRAN`, première version allégée des documents en
-  équipe ; à construire : T1d, T0, T0k, T0p, T0r, T0n, T0j, T0m, T6r, T2, T3+T3v, T3b, T3c, T3d, T3e, T9, T11, T4, T4p,
+  **chiffrées** (étape 3 du plan de reprise ; estimations hors total, chiffrage §8 ; v18.3 : la v18.2 écrivait encore
+  ici « à chiffrer (…, aucune estimation ici) », relecture de la v18.2, minor A6) : `sd-SRV-VERIF`, `sd-ECRIT-COPIE`,
+  `sd-PC-COLLEGUE`, `sd-JETON-PC`, `sd-HEBERGE`, `sd-CERT`, `sd-DOC-ECRAN`, et la première version allégée des documents
+  en équipe (livrable, pas une tranche) ; à construire : T1d, T0, T0k, T0p, T0r, T0n, T0j, T0m, T6r, T2, T3+T3v, T3b, T3c, T3d, T3e, T9, T11, T4, T4p,
   T5, T7, T8, T13, T13m, T10 (et T1s, si la coordination en fait une tranche). **v18.2** : `sd-FUITE-PC` attend D-FUITE-1
   (préparée, §4.4) avant son moment A ; v18.1 : aucune tranche n'attendait une question au
   propriétaire ; **T13 attend l'avis juridique** sur le lien entre le connecteur et un serveur AGPL (condition humaine ;
   T13m n'en dépend que par T13) et des tranches non construites ; `sd-SRV-VERIF` et `sd-ECRIT-COPIE` attendent la
   validation de leur chiffrage par le propriétaire (plan de reprise, (e) 4).
-- **Ordre de la session** (§3.3, **v18.2**) : (1) **T1c**, en construction ; (2) **`sd-FUITE-PC`**, après son moment A
-  (D-FUITE-1 posée avant), son tour sur `documents/service.ts` (`uc08-REGEN` d'abord) ; (3) **`sd-SRV-VERIF`**, après
-  `uc08-LIRE` et la validation de son chiffrage ; le chiffrage est fait, relu et livré (demande 20), et ne retarde plus
-  la fuite. Ordre de la v18.1 (historique) : (1) **T1c**, en construction (reprise depuis `2bed432`) : elle est la
+- **Ordre de la session** (§3.3, **v18.3**) : (1) **T1c**, en construction ; (2) **`sd-FUITE-PC`**, après son moment A
+  (D-FUITE-1 posée avant), son tour sur `documents/service.ts` (`uc08-REGEN` d'abord, demande 13) et sur
+  `recovery-fields.ts` (après `sd-T1c`, demande 21) ; (3) **`sd-SRV-VERIF`**, après `uc08-LIRE` et la validation de son
+  chiffrage ; le chiffrage, corrigé après la relecture hostile, est à relire puis à livrer (demande 20) ; il ne retarde
+  pas la fuite. Ordre de la v18.2 (historique) : le même, sans la file de `recovery-fields.ts`. Ordre de la v18.1 (historique) : (1) **T1c**, en construction (reprise depuis `2bed432`) : elle est la
   suivante sur `catalog.ts` et `access.test.ts` (`ap-T17` intégrée `bdf95890` ; registre à `976bcdce`, l. 574) et la
   première sur `recovery-fields.ts` (l. 578) ; elle est **livrée** après sa relecture hostile, et seulement quand
   `sd-T3a-f` est marquée « intégré » au registre avec son empreinte (O-20 ; fusion `fdb6bc69` faite [V], marque à écrire,
@@ -513,9 +576,10 @@ la liste « Intégrées depuis la v16 » s'arrête à `28479a52` (depuis : T12b 
   plan de reprise), rendu à la coordination et validé par le propriétaire ; (3) **`sd-FUITE-PC`**, après son moment A et
   son tour sur `documents/service.ts` (ordre proposé : `uc08-REGEN` → `sd-FUITE-PC`, demande 13) ; (4) **`sd-SRV-VERIF`**
   (serveur qui vérifie tout), après la validation de son chiffrage ; puis la suite du §3.2.
-- **Taille** [H] : **129 à 186** cycles restants (§6, somme refaite par script ; v18.1 : 128 à 185 ; v18 : 135 à 197 ;
-  v18.2 : `sd-FUITE-PC` à 3–4) ; hors total : les tranches chiffrées (46 à 76, chiffrage §8), T13m, T1s, la recette
-  Windows et l'essai à deux vrais PC.
+- **Taille** [H] : **129 à 187** cycles restants (§6, somme refaite par script ; v18.2 : 129 à 186 ; v18.1 : 128 à 185 ;
+  v18 : 135 à 197 ; v18.3 : `sd-FUITE-PC` à 3–5) ; hors total : les tranches chiffrées (46 à 76,5, chiffrage §8), T13m,
+  T1s, la recette Windows et l'essai à deux vrais PC ; **avant la sortie, tout compris** (chiffrage §7, fin ; options
+  recommandées) : 124,5 à 192,5.
 
 ---
 
@@ -1292,7 +1356,7 @@ chiffrage SD du 2026-10-23 ») [V, `git log -1`] ; aucun code du dépôt modifi�
   (§3.1, « Constat exécuté »). Copies des essais et sorties dans le dossier de la session
   (`…/scratchpad/sd/v18-2/`), non conservées.
 - **Constat nouveau** [V, lecture] : déclarer `replication` sur `documents` change la raison de non-capture de ses
-  méthodes (`dispatcher.ts:72-74`, `:245`) ; sans effet sur les appelants imbriqués d'aujourd'hui (`packs/service.ts:154`,
+  méthodes (`dispatcher.ts:72-74`, `:245` ; v18.3 : `declared` est en l. 71 et `undeclared` en l. 74, minor A6) ; sans effet sur les appelants imbriqués d'aujourd'hui (`packs/service.ts:154`,
   `:301-303` ; `extensions/service.ts:388`, `:464`, `:787`) ; règle (g) de `sd-FUITE-PC`.
 - **Q-SD-24** posée par la session SD le 2026-10-23 et répondue (`DECISIONS.md:209` à `4a7e33c3`) ; citée mot pour mot
   au §4.2 ter (comparée par script, section 18 ter).
@@ -1306,6 +1370,50 @@ chiffrage SD du 2026-10-23 ») [V, `git log -1`] ; aucun code du dépôt modifi�
   `ALLOW_PRIVATE_IP_ADDRESS` (l. 218) ; T13, aide « Voie ».
 - **Bloc de vérifications de T12b** (relecture de la v18.1, consigne) : extrait par script de la fiche v18.2 (88 lignes,
   identiques à celles de la v18.1), exécuté à la racine par `bash` puis par `sh` : **sortie vide, code 0**.
+
+### 1.3 terdecies Ce que la v18.3 a vérifié (2026-10-24 au soir)
+
+Arbre principal de la session, branche `claude/chantier-sd-documents` à `0a75f449` (« Merge remote-tracking branch
+'origin/claude/cool-curie-c6snmd' ») [V, `git log -1`] ; aucun code du dépôt modifié par cette révision.
+- **Têtes après `git fetch --all --prune`** (2026-10-24 au soir) [V, `git log`, `git rev-parse`] : intégration
+  `origin/claude/cool-curie-c6snmd` à **`34932a51`** (« Coordination : résultats des vérifications de l'intégration stu-T1,
+  SAV-1, pil-PIL-P »), ancêtre de `0a75f449` (`git merge-base --is-ancestor` : vrai) ; registre identique à celui de la
+  branche SD (`diff` vide) ; UC08 de `1dd06a78` à **`0568e518`** (`e904a8e8` UC08-V18-SUITE, « fuites d'abord » ;
+  **`5b62df41` `uc08-REGEN`**, 2026-10-24 20:22 Z ; `96e57bcf` et `0568e518`, fiche `uc08-visibilite` v19, « à relire ») ;
+  STU, SAV, PIL, AP, SEC, CF : fiches et code hors de la zone de cette fiche.
+- **P-8** [V, `git diff --name-only origin/claude/cool-curie-c6snmd...<branche>` sur `documents/**`,
+  `renderer/features/documents/**`, `contracts/api/documents.ts`, `sync/recovery-fields.ts`, `migrations-frozen.test.ts`,
+  pour toutes les branches `origin/claude/*`] : seules UC08 (`documents/service.ts`, REGEN) et SD (`recovery-fields.ts`,
+  T1c) y touchent. Clone superficiel ; arbres des autres sessions non observables (`uc08-REGEN-f`, `ba3586e3` [N]).
+- **REGEN lue et exécutée** [V] : `documents/service.ts` +161 lignes (`regenerationSources`, l. 1418 ;
+  `assertReadsEveryUsedItem`, l. 1461 ; décision avant `this.syncOne(p.documentId, 'refuse')`, l. 1838-1846 ; décision
+  dans la transaction si les sources ne sont pas résolues, l. 1897) et `tests/integration/acces-regeneration.test.ts`
+  (+385, cas « copie de travail modifiée hors application », l. 241) ; second arbre jetable à `5b62df41`
+  (`…/sd/v18-3/wt-regen`, `node_modules` lié, `package-lock.json` identique ; retiré) : **17 sur 17** verts ; avec le
+  prototype de la règle v18.3 de `sd-FUITE-PC` par-dessus : **46 sur 48** (seuls rouges : les anciens (2) et (4b) de la
+  v18.2, remplacés) ; fusion à blanc textuelle de `5b62df41` sur `34932a51` et sur `0a75f449` : sans conflit
+  (`git merge-tree --write-tree`, code 0) ; `documents/**` identique à `976bcdce` sur les deux têtes.
+- **Registre à `34932a51`** [V] : files de `catalog.ts` (l. 594), `access/service.ts` (l. 596), `recovery-fields.ts`
+  (l. 598), `documents/{index,managed}.ts` et `authority.ts` (l. 602), `backup/index.ts` (l. 608) ; **aucune rangée pour
+  `documents/service.ts`** ni livraison de la cession à REGEN (demande 13) ; `sd-T3a-f` encore « prévu » (l. 343, 626 ;
+  demande 12) ; ligne `UC03.sauvegarde-toujours-chiffree` (SAV-1b, « prévu », l. 325).
+- **Réponse de la coordination** (`docs/coordination/reponses/REP-20261024-INTEGRATION-STU-SAV-PIL.md`, §3) [V] :
+  Q-SD-24 lue ; chiffrage : « relecture hostile par la session SD » d'abord, présenté ensuite avec celui de SAV.
+- **Essais exécutés** (arbre jetable `git worktree add --detach` à `0a75f449` sous `…/scratchpad/sd/v18-3/wt`,
+  `node_modules` lié depuis `.claude/worktrees/agent-aa2b131d81e7d744b` (même `package-lock.json`, 293 entrées avant et
+  après) ; `TMPDIR=/dev/shm/v183 npx vitest run …` ; arbre retiré ensuite) : prototype du relecteur rejoué (diff
+  identique au sien), règle v18.3, mutations, suites `documents*`, essais (11b) et (11c) : résultats au §3.1,
+  `sd-FUITE-PC`, « Constat exécuté de la v18.3 ». Copies des essais, scripts et sorties dans `…/scratchpad/sd/v18-3/`,
+  non conservées.
+- **Code relu pour la v18.3** [V, `sed -n` à `0a75f449` ; REGEN à `5b62df41`] : `access/service.ts:635-639`, `:2563`,
+  `:2576`, `:2596-2600` ; `documents/index.ts:98` ; `documents/service.ts:259-269`, `:606-616`, `:633-650`,
+  `:2220-2228` ; `dispatcher.ts:71`, `:74`, `:245` ; `sync/recovery.ts:364-380` ; `sync/realign.ts:999` ;
+  `sync/recovery-fields.ts:61`, `:190`, `:262`, `:361-363` ; `core/access/decision.ts:57-60`, `:229-232` ;
+  `renderer/components/permissions.ts:7-10` ; `sync-server/main.ts:45` ; `authority.ts:2499` ;
+  `POINT_SYNCHRONISATION.md:157-162` ; fiche SAV l. 207-214 et 334.
+- **Totaux** : `…/sd/v18-3/scripts/totaux.py` (fiche §6 et chiffrage §3.4, §7, §8) : tout conforme (section 18 quater).
+- **Bloc de vérifications de T12b** : extrait par script de cette fiche, exécuté à la racine par `bash` puis par `sh` :
+  section 18 quater.
 
 ### 1.4 Branches et arbres non intégrés (procédure P-8)
 
@@ -1470,7 +1578,7 @@ chiffrage SD du 2026-10-23 ») [V, `git log -1`] ; aucun code du dépôt modifi�
 | `connecteurs` (CF-E0, CF-E1a, CF-E1b, CF8) | `connectors/**` (chantier M) | Les écritures de connecteurs seront captées par CF8 (D-CF-6 B) : CF8 passe les appels `pending-capture` de l'inventaire de T0n à `handled` (§2.2) |
 | `sd-T3a-f` (**intégrée** par `fdb6bc69` le 2026-10-20 [V] ; registre à `976bcdce` : « prévu », l. 323 et 597-600 ; v18.1) | `sync/service.ts` (ligne du bilan), `sync-depot-ecrivain-limite.test.ts`, `documents-one-gros.test.ts` | T1c n'attend plus que la marque « intégré » de T3a-f pour sa livraison (O-20 ; §3.5, demande 12) |
 | `uc08-E2-b`, `uc08-FRR` (**intégrées** par `45794a5`), SEC-1 (**intégrée** par `e4b4f8d`) (v18.1) | `providers/**`, `access/service.ts`, `access/citations.ts` ; `imports/**`, `portfolio/**`, `extensions/**` | Aucun fichier de cette fiche ; `uc08-FRR` ouvre la file d'`access/service.ts` (registre l. 576), devant `sd-T4` |
-| `uc08-REGEN` (fiche `uc08-visibilite`, tour 3, branche UC08 : « prête dès l'attribution C-3 ») (v18.1) | `documents/service.ts` (`generate` et une fonction privée nouvelle), `tests/integration/acces-generation-lecture.test.ts` | Cession C-3 du passage de `documents/service.ts` demandée (§3.5, demande 13) ; ordre proposé avec `sd-FUITE-PC` |
+| `uc08-REGEN` (fiche `uc08-visibilite`, tour 3, branche UC08 : « prête dès l'attribution C-3 ») (v18.1 ; **v18.3** : poussée à `5b62df41`, finitions `-f` non poussées) | `documents/service.ts` (`generate` et une fonction privée nouvelle ; v18.3 : deux, +161 lignes), `tests/integration/acces-generation-lecture.test.ts` (v18.3 : `acces-regeneration.test.ts`, +385) | Cession C-3 du passage de `documents/service.ts` demandée (§3.5, demande 13) ; ordre proposé avec `sd-FUITE-PC` ; v18.3 : cession toujours non inscrite (registre à `34932a51`) ; partie bloquée jusqu'au moment B de la coordination (P-4) ; essai (12) tenu par REGEN |
 | Construction de `sd-T1c` (reprise le 2026-10-23 ; arbre `.claude/worktrees/agent-aa2b131d81e7d744b`, verrouillé, `4ee9cde7` « WIP … à écraser ») (v18.1) | `sync/{realign,recovery,service}.ts`, essais de T1c | Aucun fichier de `sd-FUITE-PC` ni de cette révision ; T1c reste la seule tranche de la fiche sur `sync/**` jusqu'à sa livraison |
 | Sessions STU, SAV, PIL (créées le 2026-10-23 ; fiches v1 sur leurs branches) (v18.1) | fiches seulement ; PIL-CR-1 demandera C-3 sur `documents/**` (génération du compte rendu, « après REGEN d'UC08 sur `generate` si elle passe avant ») ; STU lit `documents/migrations.ts:15-24` sans l'écrire | Aucun fichier commun aujourd'hui ; PIL-CR-1 prend son rang sur `documents/service.ts` à son moment A |
 
@@ -3704,7 +3812,10 @@ lecteur ». » ; **intégrée** le 2026-10-20, `dd69c3ab` ; finitions restantes 
   antérieure à `0004` : copie retirée ; (3) espace migré : lignes remplies, relevé inchangé ; (4) texte de recherche
   après redémarrage ; (5) réalignement : copie d'un projet gardé reportée, d'un projet perdu **versée au dossier** (premier
   essai qui peut passer pour cette sorte : la v8 le plaçait dans T1c, avant que la table de base et de référence existe).
-- Terminé : mode individuel identique ; parcours prouvé.
+- Terminé : mode individuel identique ; parcours prouvé ; **v18.3** (relecture de la v18.2, minor A5) : la marque
+  d'ouverture de `sd-FUITE-PC` (base : identifiant de la dernière version) est reportée sur la **référence** de la copie
+  (`ref_version_id`) ; la marque peut rejoindre `document_working_copies` ; essais (4b), (8b), (R1) à (R9) de
+  `sd-FUITE-PC` rejoués.
 - Dépend de : T1d (`recoverableStation`) ; T2c (même fichier `documents/service.ts` ; intégrée, `dd69c3ab`). Aucune
   décision du propriétaire.
 
@@ -3920,8 +4031,10 @@ T2c, notes des constructeurs du 2026-10-20, l. 119-121 et 133-136)
   préexistant de la boucle d'envoi relevé par la relecture : §4.3 point 29.
 
 **`sd-FUITE-PC` — PC partagé : une modification n'est jamais enregistrée au nom d'un autre** (nouvelle en v18.1 ;
-**reconçue en v18.2 selon Q-SD-24** ; FORMATS pour `documents/**` et `renderer/features/documents/**`, zone SD ;
-REV-DO-3 (d) ; plan de reprise, l. 21 ; UC-26, UC-27 ; estimation [H] : S, **3 à 4 cycles** (v18.1 : 2 à 3 ; §6))
+**reconçue en v18.2 selon Q-SD-24** ; **v18.3 : marque d'ouverture bornée** (relecture de la v18.2, majeur A1) et entrée
+du dossier de récupération (minor A3) ; FORMATS pour `documents/**` et `renderer/features/documents/**`, zone SD ; K pour
+une entrée de `sync/recovery-fields.ts` (v18.3) ; REV-DO-3 (d) ; plan de reprise, l. 21 ; UC-26, UC-27 ; estimation
+[H] : S, **3 à 5 cycles** (v18.2 : 3 à 4 ; v18.1 : 2 à 3 ; §6))
 - **Décisions** [D] :
   - **Q-SD-24** (`docs/DECISIONS.md:209` à `4a7e33c3`), citée mot pour mot (§4.2 ter) : question « Sur un PC partagé par
     plusieurs personnes, un document de l'équipe a été modifié directement dans Word, sans passer par Project OS. Le
@@ -3941,9 +4054,11 @@ REV-DO-3 (d) ; plan de reprise, l. 21 ; UC-26, UC-27 ; estimation [H] : S, **3 �
     individuel à plusieurs comptes (contrôle d'accès activé sans synchronisation).
   - **Lecture de la session** [C], à confirmer au besoin (question préparée **D-FUITE-1**, §4.4, non posée) : Q-SD-24 vise
     une modification que le logiciel **ne peut attribuer à personne** (« personne ne l'a ouvert depuis Project OS ») ; elle
-    ne change rien quand un seul auteur est possible dans le logiciel (mode individuel, ou un seul compte actif), ni
-    pour la personne qui a ouvert le document par « Ouvrir pour modifier » et qui revient dans Project OS (règle K1
-    ci-dessous) ; le cas d'un PC d'équipe utilisé par une seule personne est l'objet de D-FUITE-1.
+    ne change rien quand un seul auteur est possible dans le logiciel (mode individuel, ou un seul compte actif **sans
+    marque d'un autre compte sur la dernière version**, v18.3), ni pour la personne qui a ouvert le document par « Ouvrir
+    pour modifier » et qui revient **dans la même ouverture de Project OS, sans avoir laissé la place à un autre
+    compte** (règle K1 ci-dessous, bornée en v18.3) ; le cas d'un PC d'équipe utilisé par une seule personne est l'objet
+    de D-FUITE-1.
 - **Cause vérifiée** [V, lecture du code à `4a7e33c3`, identique à `976bcdce` pour `documents/**` et
   `renderer/features/documents/**` (`git diff --stat 976bcdce 4a7e33c3` ne touche que `sync/**`, `catalog.ts`,
   `contracts/api/sync.ts`, `features/sync/**` et des essais de T1c) ; constat de la coordination par sonde,
@@ -3982,43 +4097,104 @@ REV-DO-3 (d) ; plan de reprise, l. 21 ; UC-26, UC-27 ; estimation [H] : S, **3 �
   le relevé automatique du compte lui-même s'arrêtait (régression d'UC-27 pour tous) ; (iii) avec un seul compte, une
   copie ouverte hors de l'application devenait « d'origine inconnue » (régression du mode individuel) ; (iv) une copie
   d'origine inconnue, puis régénérer, importer une version ou archiver : comportement non écrit.
-- **Règle de la v18.2** [P, application de Q-SD-24 ; le moyen exact est le choix du constructeur] :
+- **Pourquoi la marque de la v18.2 est bornée** (v18.3 ; relecture de la v18.2, majeur A1, texte complet à l'annexe qui
+  suit la section 18 ter) : la marque K1 de la v18.2 n'avait **pas de fin**. Ni le changement du compte choisi
+  (`access.selectAccount`), ni la fermeture de Project OS ne la fermaient, et le choix du compte est gardé d'un démarrage
+  à l'autre (`access_local_choices`, lu par `currentAccount`, `src/backend/modules/access/service.ts:635-639`). Une
+  modification faite **plus tard, hors du logiciel, par une autre personne** (fichiers récents de Word, Explorateur)
+  partait donc au nom de la titulaire : c'est le cas même de Q-SD-24 (« personne ne l'a ouvert depuis Project OS »).
+  Et K0 passait outre la marque d'un autre compte : après la désactivation des autres comptes, le travail de Léa
+  devenait « de Camille ». Essais (R1), (R2), (R3) du relecteur : rouges sous la règle de la v18.2, rejoués par la
+  session (« Constat exécuté » ci-dessous).
+- **Règle de la v18.2, bornée en v18.3** [P, application de Q-SD-24 ; v18.3 : correction prototypée par le relecteur
+  (K1 et K0 bornés), plus trois précisions de la session, essayées ; le moyen exact est le choix du constructeur] :
   - **Auteur connu ou inconnu.** Une modification de la copie de travail (copie différente de la dernière version,
     octets relus) a un **auteur connu**, pour le compte A qui agit, dans deux cas seulement :
     - **(K0) un seul auteur possible dans le logiciel** : mode individuel (contrôle d'accès non activé : réglage `team`
       de `access_settings` différent de `'1'`) ou espace d'équipe à **un seul compte actif** (`access_accounts`) ; lus
       en SQL, comme le font déjà d'autres modules sans importer `access` (`sync/service.ts:579-586`,
-      `meetings/guests.ts:8`) ; l'auteur est A : **comportement d'aujourd'hui, inchangé** (essais (8c), (8d)) ;
+      `meetings/guests.ts:8`) ; **v18.3 : sauf si la marque d'un autre compte porte sur la dernière version** : la règle
+      du compte unique s'efface devant elle (un compte désactivé depuis a pu ouvrir et modifier la copie ; essai (R3)) ;
+      une marque d'un autre compte posée sur une version plus ancienne n'est plus valide ((b4)) et ne compte pas : après
+      le dépôt (avec la mention) de la modification de Léa, Camille, seul compte actif, retrouve le relevé automatique
+      (essai (R8) ; précision de la session : la correction du relecteur, qui regardait toute marque d'un autre compte,
+      bloquait ce document pour toujours, essai (R8) rouge sous elle) ; l'auteur est A : **comportement d'aujourd'hui**
+      (essais (8c), (8d)) ;
     - **(K1) marque d'ouverture valide de A** : A a ouvert la copie par « Ouvrir pour modifier » quand elle était égale à
       la dernière version, et aucune version n'a été enregistrée depuis, sauf par le relevé de ses propres modifications
-      (réarmement, (b4)).
+      (réarmement, (b4)) ; **v18.3 : la marque ne vaut que dans la même ouverture de l'espace et tant que son compte n'a
+      pas quitté le poste** : elle garde l'ouverture de l'espace où elle a été posée (une session de Project OS : le
+      service du module est créé une fois par ouverture, `documents/index.ts:98`) et l'instant du choix du compte en cours
+      sur ce profil (`access_local_choices.chosen_at`, écrit par `access.selectAccount`, `access/service.ts:2563`,
+      `:2576` ; ligne retirée par `access.leaveAccount`, `:2596-2600` ; lu en SQL comme `access_settings`) ; un autre
+      compte choisi (même brièvement), le compte quitté, ou Project OS fermé puis rouvert rendent la marque invalide
+      (essais (R1), (R1b), (R2)).
     Dans tous les autres cas, l'auteur est **inconnu** (Q-SD-24), y compris quand **un autre compte** a la marque : le
     logiciel sait qui a ouvert, pas qui a tapé ; pour Bruno, la modification faite après une ouverture par Léa est
     « hors du logiciel, auteur inconnu », avec l'information « ouvert pour modification par Léa le … ».
+    **Prix de la borne** (v18.3, écrit ; relecture de la v18.2, majeur A1) : Léa qui a ouvert le document, a laissé la
+    place à Bruno (ou fermé Project OS) et revient trouve **sa propre** modification « auteur inconnu » : rien n'est
+    enregistré tout seul ; elle la dépose par « Enregistrer comme nouvelle version », à son nom, **avec la mention**
+    (essai (4b), récrit : la v18.2 finissait par « Léa revient : v2 à son nom »). Pour l'éviter, elle clique de nouveau
+    « Ouvrir pour modifier » **avant** de reprendre la saisie dans Word : la copie encore égale, la marque est reposée
+    (essai (R2b)). Variante écartée [P] : figer l'empreinte de la copie au changement de compte et garder la marque si la
+    copie y est restée égale (plus confortable ; mais il faut une écriture au changement de compte, dans
+    `access/service.ts` (file d'UC08) ou par un port de plus : coût de contrat) ; l'option (b) de D-FUITE-1 garderait,
+    elle, la marque d'une session à l'autre sur un PC déclaré personnel.
   - **(a) ouvrir sans pouvoir écrire, c'est consulter** (v18.1, inchangé) : sans `versionId`, `pathToOpen` rend la
     dernière version, en lecture seule, comme pour un document figé (`:2216-2219`), quand le compte ne peut pas écrire ce
     document ; décision prise à blanc, la même que pour un appel de `documents.syncExternal` sur ce document (mécanisme
     `checkServiceWrite` que le module emploie déjà pour le report d'un écart, `service.ts:2496-2530`) ; `pathToOpen` reste
-    une lecture : `catalog.ts` n'est pas touché ; la marque n'est pas touchée.
+    une lecture : `catalog.ts` n'est pas touché ; la marque n'est pas touchée. **Rencontre avec `sd-PC-COLLEGUE`**
+    (v18.3, relecture de la v18.2, minor B3) : quand cette tranche chiffrée existera, un compte qui n'est pas titulaire du
+    jeton d'un PC d'équipe n'y écrira rien, documents compris ; « peut écrire » comprendra alors cette règle, que
+    `sd-PC-COLLEGUE` ajoute à `pathToOpen` (chiffrage §4, essai (8)) : Carla, sur le PC de Marc, reçoit la consultation,
+    jamais la copie de travail ni la marque (sinon elle ne pourrait jamais déposer son travail).
   - **(b) marque d'ouverture, propre au poste** : une table du module `documents` (nom proposé
-    `document_edit_marks` : document, compte, nom du compte, instant, version de base), **déclarée dans `stationTables`**
-    (relecture de la v18.1, mineur 2 ; la v18.1 la mettait dans `document_details`, que T3 synchronisera) ; une ligne par
-    document ; jamais copiée vers le point ni par `sync.join` (`sync/station.ts:1-6`, `stationDataOf`). Règles :
-    - (b1) `pathToOpen` sans version, pour un compte A qui peut écrire : copie absente → recréée depuis la dernière
+    `document_edit_marks` : document, compte, nom du compte, instant, **identifiant** de la version de base
+    (`document_versions.id`, jamais son numéro ; v18.3, minor A5), **ouverture de l'espace** et **instant du choix du
+    compte** (v18.3, K1)), **déclarée dans `stationTables`** (relecture de la v18.1, mineur 2 ; la v18.1 la mettait dans
+    `document_details`, que T3 synchronisera) et **née d'une migration** (`documents/migrations.ts`) : constat v18.3, une
+    table créée à l'exécution par le prototype fait refuser la restauration d'une sauvegarde (« objets de schéma non
+    conformes : table « document_edit_marks » inattendue », essai `documents.test.ts` « sauvegarde puis restauration »,
+    vert à la tête) ; une ligne par document ; jamais copiée vers le point ni par `sync.join` (`sync/station.ts:1-6`,
+    `stationDataOf`). **Base de la marque face à T2 et T3** (v18.3, minor A5) : la base est la dernière version tant que
+    la copie de travail n'a pas de référence propre ; T2 (référence `ref_version_id`, `document_working_copies`, §2.5) et
+    T3 (version reçue d'un autre poste, copie « en retard ») reportent la règle sur la **référence de la copie** : sinon
+    une version arrivée d'un autre PC rendrait « auteur inconnu » la modification de la titulaire ; la marque peut alors
+    rejoindre la table de T2 (écrit dans le « Terminé » de T2 et de T3). Règles :
+    - (b0) **v18.3** (précision de la session, essai (R9)) : auteur connu pour A (K0 ou K1) → la copie de travail est
+      rendue **sans relire ses octets**, comme aujourd'hui (`:2220-2228`), marque inchangée ; c'est aussi le cas d'une
+      copie **verrouillée** par l'éditeur où la titulaire travaille (la correction du relecteur rendait alors la
+      consultation à la titulaire elle-même : essai (R9) rouge sous elle) ;
+    - (b1) sinon, `pathToOpen` sans version, pour un compte A qui peut écrire : copie absente → recréée depuis la dernière
       version, comme aujourd'hui (`:2220-2227`), puis marque posée ; copie **égale** à la dernière version (octets
-      relus) → marque := (A, dernière version) ; la copie de travail est rendue ;
-    - (b2) copie **modifiée**, auteur connu pour A (K0 ou K1) → copie de travail rendue, marque inchangée ;
+      relus) → marque := (A, dernière version, ouverture, choix du compte) ; la copie de travail est rendue ; **v18.3 :
+      dans tous les modes**, aussi avec un seul compte actif (sinon la marque d'un compte désactivé, restée sur la
+      dernière version, bloquerait le compte restant : essai (R8b), rouge sous la correction du relecteur) ;
+    - (b2) copie **modifiée**, auteur connu pour A (K0 ou K1) → copie de travail rendue, marque inchangée (v18.3 : c'est
+      (b0)) ;
     - (b3) copie **modifiée**, auteur inconnu pour A → **la marque n'est pas touchée** ; la dernière version est rendue
       en lecture seule, avec la raison `modified-unknown-author` ; l'écran dit : « Ce document a été modifié hors du
       logiciel, auteur inconnu : il s'ouvre en consultation. Pour reprendre la modification, enregistrez d'abord la copie
       modifiée (« Enregistrer comme nouvelle version », à votre nom, avec la mention « modification faite hors du
-      logiciel »). » ;
+      logiciel »). » ; **v18.3 (minor A5)** : copie présente mais **illisible** (verrou de l'éditeur ; `checkFile` rend
+      `'unreadable'`, `service.ts:633-650`) et auteur inconnu pour A → même consultation, marque intacte, raison
+      `working-copy-locked` : « La copie de travail est ouverte ailleurs : le document s'ouvre en consultation. Fermez-la,
+      puis réessayez. » (essai (R9) : Bruno) ;
     - (b4) **réarmement** : un relevé qui enregistre une modification d'auteur connu par K1 (relevé automatique,
       « Vérifier les fichiers modifiés », « Enregistrer comme nouvelle version », conservation avant un geste) porte la
       marque de A sur la nouvelle version : Léa enregistre dans Word et revient autant de fois qu'elle le veut, chaque
       fois une version automatique à son nom (essai (8b)) ; toute autre version (génération, import d'une version, dépôt
-      d'une modification d'auteur inconnu) laisse la marque sur sa version : elle n'est plus valide ;
+      d'une modification d'auteur inconnu) laisse la marque sur sa version : elle n'est plus valide ; v18.3 : dans tous les
+      modes, avec l'ouverture et le choix du compte en cours ;
     - (b5) jamais : écraser la marque d'un autre compte sur une copie modifiée ; adopter une copie modifiée sans marque.
+    - **Coût de la relecture** (v18.3, minor A5) : (b1) et (b3) relisent toute la copie, au plus une fois par ouverture
+      d'un compte sans marque valide ; (b0) ne relit rien (mode individuel, compte unique, titulaire de la marque). C'est le
+      coût de « Relire » un document, mesuré par le module : 58 à 68 ms pour 20 Mo sur un poste Linux d'essai, fichiers en
+      mémoire ; environ 1,7 s pour 20 Mo sur un partage réseau à 100 Mbit/s, calculé (`documents/service.ts:606-616`,
+      mesure du 2026-10-16) ; sans borne de taille (D-SD-5), il croît avec le fichier : environ 3 s pour 1 Gio au même
+      débit [H, extrapolé, non mesuré].
   - **(c) enregistrement selon Q-SD-24** :
     - **auteur connu** (K0, K1) : comme aujourd'hui, sur les quatre chemins (relevé automatique, « Vérifier les fichiers
       modifiés », « Enregistrer comme nouvelle version », conservations avant régénération, import d'une version et
@@ -4041,7 +4217,8 @@ REV-DO-3 (d) ; plan de reprise, l. 21 ; UC-26, UC-27 ; estimation [H] : S, **3 �
   - **(e) contrat** (commit de contrat additif en tête de tranche, §2.12 ; journal par la coordination) : `DocumentSummary`
     et `DocumentDetail` gagnent l'auteur de la copie modifiée (`'known'`, `'unknown'`, ou absent si la copie n'est pas
     modifiée) et l'ouverture pour modification (compte et instant, ou absente) ; `documents.pathToOpen` rend en plus une
-    raison facultative (`cannot-write`, `modified-unknown-author`) ; aucune méthode nouvelle ;
+    raison facultative (`cannot-write`, `modified-unknown-author`, et v18.3 `working-copy-locked`) ; aucune méthode
+    nouvelle ;
   - **(f) écran** : « Consulter » pour qui ne peut pas modifier (droit lu sans trace par `permissionFor`, comme
     `ItemEditor.tsx:102-106`) ; bandeau « Document modifié hors du logiciel, auteur inconnu » avec le bouton et la phrase
     de la mention ; **relevé automatique lancé seulement si le compte peut relever** (relecture de la v18.1, mineur 2) :
@@ -4050,29 +4227,68 @@ REV-DO-3 (d) ; plan de reprise, l. 21 ; UC-26, UC-27 ; estimation [H] : S, **3 �
     (`access/service.ts:841-872`, `DENIAL_REPEAT_MS` l. 117) ; `syncExternalChanges` lit d'abord
     `permissionFor('documents.syncExternal', projectId)` pour le déclencheur « retour » ; droit « selon l'élément »
     (`partial`) : pas de relevé automatique, prudence de `callIfAllowed` (`src/renderer/components/permissions.ts:41-44`) ;
-    le bouton « Vérifier les fichiers modifiés » suit le même droit ;
+    le bouton « Vérifier les fichiers modifiés » suit le même droit ; **v18.3 (relecture de la v18.2, minor A4)** : un
+    droit `partial` vient d'une permission à règle, ou limitée à un type ou à un objet (`permissions.ts:7-10`) ; la grille
+    (« seulement ce qui le concerne », REV-DR-10) les rendra courants. Fait vérifié [V, essai (11c), exécuté, vert à la
+    tête] : **le relevé d'un projet est déjà refusé aujourd'hui à un tel compte** (`FORBIDDEN` : une portée de type ou
+    d'objet ne couvre pas une cible de projet, `src/core/access/decision.ts:57-60`, et une permission à règle est écartée
+    faute d'objet, `:229-232`) : chaque retour dans la fenêtre lui donne un message d'erreur et une trace de refus ; la
+    règle (f) les retire, sans perte ; il garde « Enregistrer comme nouvelle version » sur chaque document qu'il peut
+    modifier (la cible est alors le document, `catalog.ts:307`), y compris pour sa propre modification (K1 : version à
+    son nom, sans la mention). Limite écrite (L5). Alternative écartée [P] : relever un à un les documents que la liste
+    montre modifiés : `documents.syncExternal({ documentId })` est le **dépôt** (mode `deposit`), qui enregistrerait une
+    modification d'auteur inconnu avec la mention sans que personne l'ait demandé (contraire à Q-SD-24) ; il faudrait un
+    paramètre de plus au contrat ;
   - **(g) déclaration propre au poste : conséquence sur la capture** [V, lecture, 2026-10-24] : déclarer `replication`
     sur le module `documents` fait passer la raison de non-capture de ses méthodes de `undeclared` à `declared`
-    (`src/backend/api/dispatcher.ts:72-74`) ; or un appel imbriqué de raison `declared` rend l'opération appelante non
+    (`src/backend/api/dispatcher.ts:71` pour `declared`, `:74` pour `undeclared` ; v18.3 : la v18.2 citait `:72-74`,
+    minor A6) ; or un appel imbriqué de raison `declared` rend l'opération appelante non
     capturable même sans écriture (`:245`, seule `undeclared` sans écriture en est exemptée). Appelants imbriqués à la
     tête : `packs/service.ts:154` et `:301-303` (module `packs` sans `replication`, donc déjà non capté) et
     `extensions/service.ts:388`, `:464`, `:787`… (`extensions.*` déjà non captées, `extensions/index.ts:39`) : **aucun
     effet aujourd'hui**. La déclaration suit le modèle du module `ui` (`ui/index.ts:62` : `stationTables` et
     `uncapturedMethods: ['ui.*']`) : `stationTables` (la marque) et `uncapturedMethods: ['documents.*']` ; un essai le garde
     ((9b)) ; T3, qui déclarera toutes les méthodes `documents.*`, reprend cette déclaration (§3.2).
+  - **(g bis) l'ouverture n'est pas versée au dossier de récupération** (v18.3 ; relecture de la v18.2, minor A3) [V,
+    essai (R5) exécuté sur un poste inscrit à un point réel] : l'écriture de la marque fait de « Ouvrir pour modifier »
+    une opération journalisée « locale » (`sync_ops`, méthode `documents.pathToOpen`, raison `declared` une fois la
+    déclaration faite) ; au réalignement, `addOperations` (`src/backend/modules/sync/recovery.ts:364-380`, appelé par
+    `sync/realign.ts:999`) verse au dossier toute opération `local` sauf méthode « sans effet répliqué »
+    (`hasNoReplicatedEffect`, `sync/recovery-fields.ts:361-363`) : sans entrée, **chaque ouverture deviendrait une entrée
+    « travail non accepté »**. La tranche ajoute à `recovery-fields.ts` l'entrée
+    `'documents.pathToOpen': station('marque d’ouverture de ce poste (`document_edit_marks`), propre au poste')`, sur le
+    modèle de `ui.setStationPreferences` (`recovery-fields.ts:262`). **`sd-FUITE-PC` touche donc `sync/**`** (cette seule
+    entrée) : elle prend son tour **après `sd-T1c`** dans la file de ce fichier (registre à `34932a51`, identique à
+    `0a75f449`, l. 598 : « `sd-T1c` → `ap-T15` → `ap-T14` (R-INV) ; les tranches de SD qui y ajoutent leurs champs après
+    `sd-T1c` […] s'inscrivent ici à leur moment A, à leur rang ») ; inscription demandée (§3.5, demande 21). L'essai de
+    structure de T1c (`tests/integration/recovery-fields-inventory.test.ts`, en construction, absent de la branche SD
+    [V, `ls`]) doit accepter une lecture classée `station` (précédent : `access.catalog`, `recovery-fields.ts:190`,
+    classé `READING`, l. 61) [N].
   - **Limites écrites** :
-    - (L1) le logiciel ne sait pas qui tape : la marque dit qui a **ouvert la copie par le logiciel en dernier**, quand
-      elle était égale à la dernière version. Si Léa a laissé Word ouvert et que Bruno ouvre la même copie **inchangée**
-      par « Ouvrir pour modifier », la marque passe à Bruno ; un enregistrement fait ensuite dans la fenêtre de Léa sera
-      relevé au nom de Bruno. Il faut pour cela deux personnes sur la même session Windows au même moment ; l'historique
-      dit le passage de la marque (« ouvert pour modification par Bruno ; ouverture précédente par Léa le … ») ;
+    - (L1) **le logiciel ne sait pas qui tape** (v18.3, réécrite ; relecture de la v18.2, majeur A1 : la v18.2 disait
+      « deux personnes sur la même session Windows au même moment », faux tant que la marque n'avait pas de fin). La
+      marque dit qui a ouvert la copie par le logiciel, dans **cette** ouverture de Project OS, sous **ce** choix de
+      compte. Reste une fuite : **deux personnes qui travaillent au même moment sous le compte choisi**. Exemple : Léa
+      ouvre le compte rendu par « Ouvrir pour modifier », puis part déjeuner sans quitter son compte ; Marc tape dans la
+      fenêtre de Word restée ouverte et enregistre ; au retour dans Project OS, la version part au nom de Léa. De même, si
+      Léa a laissé Word ouvert et que Bruno, devenu le compte choisi, ouvre la copie encore **inchangée**, la marque passe
+      à Bruno, et un enregistrement fait ensuite dans la fenêtre de Léa part au nom de Bruno (essai (R7)). L'historique dit
+      chaque ouverture (« ouvert pour modification par Bruno ; ouverture précédente par Léa le … »). Parade, dite à
+      l'écran et au guide : quitter son compte (ou fermer Project OS) avant de laisser le PC ;
     - (L2) alternative écartée [P] : une copie de travail par compte ; elle change UC-26 (deux copies d'un même document
       sur un poste), le chemin de travail (`document_details.working_path`) que T2 et T3 synchronisent, et ne règle pas
       l'Explorateur ;
     - (L3) mode individuel et espace à un seul compte actif : inchangés, y compris pour une modification faite par une
       autre personne sur le PC (le logiciel n'a qu'une identité possible) ;
     - (L4) avant de déposer une copie d'auteur inconnu, la personne voit la dernière version, pas la copie modifiée ;
-      un aperçu de la copie modifiée relève de `sd-DOC-ECRAN` [O].
+      un aperçu de la copie modifiée relève de `sd-DOC-ECRAN` [O] ;
+    - (L5) **droit « selon l'élément »** (v18.3, minor A4) : un compte dont le droit de relevé est `partial` n'a ni relevé
+      automatique ni « Vérifier les fichiers modifiés » (comme aujourd'hui, où ils lui sont refusés : essai (11c)) ; il
+      enregistre ses modifications document par document (« Enregistrer comme nouvelle version », à son nom, sans la
+      mention quand il a la marque) : limite d'UC-27 pour ces comptes, sans régression ;
+    - (L6) **prix de la borne de K1** (v18.3) : après un changement de compte ou une fermeture de Project OS, la titulaire
+      retrouve sa modification « auteur inconnu » et la dépose avec la mention, sauf si elle a cliqué de nouveau « Ouvrir
+      pour modifier » avant de reprendre (essais (4b), (R1b), (R2b)).
 - **Essais capables d'échouer** (fichier nouveau `tests/integration/documents-pc-partage.test.ts` ; comptes Camille
   (administratrice), Olga (Observatrice), Léa et Bruno (Contributeurs) sur un même espace ; « Explorateur » : copie écrite
   par le système de fichiers, sans « Ouvrir pour modifier »). Classement (relecture de la v18.1, mineur 2) : **[R]** rouge
@@ -4080,15 +4296,19 @@ REV-DO-3 (d) ; plan de reprise, l. 21 ; UC-26, UC-27 ; estimation [H] : S, **3 �
   rouge sous sa mutation ([G exéc.] : mutation exécutée) :
   (1) [R] Olga : `pathToOpen({ documentId })` rend `readOnly: true` et le chemin d'une **version**, jamais la copie de
   travail ;
-  (2) [R] le fichier rendu à Olga n'est pas inscriptible (`fs.accessSync(chemin, fs.constants.W_OK)` lève une erreur
-  hors Windows ; attribut lecture seule sous Windows) ;
+  (2) [R] le fichier rendu à Olga n'a **aucun bit d'écriture** : `(fs.statSync(chemin).mode & 0o222) === 0` (v18.3,
+  relecture de la v18.2, minor A2 : la v18.2 testait `fs.accessSync(chemin, W_OK)`, que root obtient sur un fichier en
+  `0444` : l'essai ne pouvait pas passer dans l'environnement de construction, qui tourne en root ; sous Windows, Node
+  rend l'attribut lecture seule par ces mêmes bits [N, non essayé sous Windows]) ;
   (3) [R] Explorateur ; Bruno : relevé automatique, puis « Vérifier les fichiers modifiés » : **aucune version** ; [R lu]
   la fiche dit l'auteur inconnu (champ nouveau du contrat) ;
   (3b) [R] Explorateur, puis Bruno « Ouvrir pour modifier » : consultation de la dernière version (b3) ; relevé
   automatique : aucune version ;
   (4) [R] Léa ouvre (`pathToOpen`) et modifie ; Bruno relève (automatique) : aucune version ;
   (4b) [R] Léa ouvre et modifie ; Bruno « Ouvrir pour modifier » : consultation, marque de Léa inchangée ; Bruno relève :
-  aucune version ; Léa revient dans la fenêtre : v2 à son nom ;
+  aucune version ; Léa revient : **aucune version toute seule** (elle a laissé la place à Bruno : K1 n'est plus valide) ;
+  son « Enregistrer comme nouvelle version » : v2 à son nom, **avec la mention** (v18.3 : prix de la borne, écrit ; la
+  v18.2 finissait par « v2 à son nom ») ;
   (5) [R] Léa ouvre et modifie ; Bruno régénère, importe une version, archive : chaque geste refusé, aucune version, copie
   intacte (empreinte égale) — trois cas ;
   (6) [R] Explorateur ; Bruno « Enregistrer comme nouvelle version » : v2 à son nom, note « Modification faite hors du
@@ -4096,8 +4316,9 @@ REV-DO-3 (d) ; plan de reprise, l. 21 ; UC-26, UC-27 ; estimation [H] : S, **3 �
   et l'historique nomme Léa comme ouvreuse ;
   (6b) [R] Explorateur ; Bruno régénère, importe une version, archive : refusés, aucune version, copie intacte — trois
   cas ;
-  (6d) [R lu] Olga (ne peut pas modifier) « Enregistrer comme nouvelle version » : refus `FORBIDDEN` (droit d'aujourd'hui),
-  aucune version ;
+  (6d) [G] Olga (ne peut pas modifier) « Enregistrer comme nouvelle version » : refus `FORBIDDEN` (droit d'aujourd'hui :
+  `documents.syncExternal` est une écriture, `domaine-D-2026-10-20.md:348-350`), aucune version ; garde verte à la tête
+  (v18.3, minor A2 : la v18.2 la classait « [R lu] ») ; rouge si le dépôt de (c) ne demande plus le droit d'écrire ;
   (7) [R lu] OneNote au-delà de 16 Mio (sans lecteur, tourne partout) et en deçà (lecteur ; ignoré si le lecteur est
   absent, comme `documents-one*`) : mêmes résultats que (4), (6) et (6b) (`oneExternalSnapshot` et `syncPreparedOne` ne
   lisent aucune marque, `service.ts:2144-2186`) ;
@@ -4118,13 +4339,51 @@ REV-DO-3 (d) ; plan de reprise, l. 21 ; UC-26, UC-27 ; estimation [H] : S, **3 �
   du projet (`DocumentView.tsx:189`, `:224`) ;
   (11) [R] lectrice : retour dans la fenêtre : **aucun appel** de `documents.syncExternal`, donc aucun refus inscrit
   (`tests/unit-web`, `syncExternalChanges` avec `call` simulé : `access.status` en équipe, droit refusé) ;
-  (12) [conditionnel, après `uc08-REGEN`] génération refusée par la règle de REGEN alors que la copie est modifiée
-  (auteur connu) : **aucune version créée** (essai de REGEN rejoué par `sd-FUITE-PC`, §3.5 demande 13).
+  (12) [G, sur la branche de REGEN] génération refusée par la règle de REGEN alors que la copie est modifiée
+  (auteur connu) : **aucune version créée** ; v18.3 (relecture de la v18.2, minor A6) : c'est l'essai de REGEN
+  `tests/integration/acces-regeneration.test.ts:241` (« copie de travail modifiée hors application : le refus passe
+  avant sa conservation, aucune version de plus, copie gardée »), à `5b62df41` ; **exécuté** par la session : vert sur
+  REGEN seule (17 sur 17) et vert avec le prototype de cette règle par-dessus (§1.3 terdecies) ; `sd-FUITE-PC` le rejoue
+  à son tour (§3.5 demande 13) ;
+  **essais ajoutés en v18.3** (relecture de la v18.2 ; (R1) à (R7) : essais du relecteur, repris ; (R1b), (R2b), (R8),
+  (R8b), (R9), (11b), (11c) : essais de la session) :
+  (R1) [R] Léa ouvre, modifie et revient (v2) ; puis Olga devient le compte du poste et modifie la copie par les fichiers
+  récents de Word ; Léa revient : **rien** à son nom ;
+  (R1b) [R] Léa ouvre, modifie et revient (v2) ; Project OS est fermé ; la copie est modifiée ; Project OS rouvert, Léa
+  toujours choisie : aucune version toute seule ; son dépôt : v3 « Léa » avec la mention ;
+  (R2) [R] Léa ouvre sans modifier ; Bruno devient le compte du poste ; la copie est modifiée pendant sa session (son
+  relevé : rien) ; Léa revient : rien à son nom ;
+  (R2b) [G] Léa ouvre ; Bruno devient le compte du poste ; Léa revient et clique de nouveau « Ouvrir pour modifier »
+  (copie égale) ; elle modifie : v2 automatique à son nom, sans mention ;
+  (R3) [R] Léa ouvre et modifie ; Camille désactive les autres comptes (un seul compte actif) : le relevé de Camille
+  n'enregistre rien, la version 1 reste la seule ;
+  (R5) [G] poste inscrit à un point réel : « Ouvrir pour modifier » ne laisse aucune opération versable au dossier de
+  récupération (ligne `sync_ops` absente, ou méthode classée « sans effet répliqué ») ; vert à la tête (aucune ligne) ;
+  (R6) [R] marque perdue (table vidée) : Léa revient : rien tout seul ; son dépôt porte la mention ;
+  (R7) [G] limite (L1) : Léa ouvre (copie égale), Bruno ouvre aussi (copie égale) ; la fenêtre de Léa enregistre : v2
+  au nom de Bruno (limite écrite, gardée pour qu'elle reste connue) ;
+  (R8) [R] Léa ouvre et modifie ; Camille, seul compte actif, ne relève rien ; elle dépose : v2 « Camille » avec la
+  mention ; nouvelle modification par l'Explorateur : v3 automatique « Camille », sans mention ;
+  (R8b) [G] Léa ouvre (sans modifier) ; Camille, seul compte actif, ouvre (copie égale), modifie : v2 automatique
+  « Camille » ;
+  (R9) [R] copie verrouillée (simulée par un dossier au même chemin : `readDigest` rend `'unreadable'`,
+  `service.ts:259-269`) : Léa, titulaire de la marque, reçoit sa copie de travail ; Bruno, la consultation ; la marque
+  reste à Léa ;
+  (11b) [R] compte au droit `partial` (`tests/unit-web`) : retour dans la fenêtre : aucun appel de
+  `documents.syncExternal` ;
+  (11c) [G] Dora (écrit les seuls documents du type « note ») : droit de relevé `partial` ; relevé du projet refusé
+  `FORBIDDEN` dès aujourd'hui ; son « Enregistrer comme nouvelle version » sur sa propre modification : v2 « Dora »,
+  sans la mention.
   **Mutations exigées à la relecture** (chacune rend au moins un essai rouge) : décision de (a) retirée → (1), (2) ;
   marque jamais écrite → (4b), (8b), (8e) ; **marque écrasée à l'ouverture** ((b3) retirée) → (3b), (4b) ; **marque
   effacée par une version de son titulaire** ((b4) retirée) → (8b) ; règle sans condition de mode → (8c), (8d) ; test de
   l'auteur retiré d'une conservation → (5) et (6b) de ce geste ; mention absente → (6) ; OneNote → (7) ; garde de l'écran
-  → (10), (11) ; déclaration propre au poste retirée → (9) ; `uncapturedMethods` retiré → (9b).
+  → (10), (11) ; déclaration propre au poste retirée → (9) ; `uncapturedMethods` retiré → (9b) ; **v18.3, mutations
+  exécutées** (§1.3 terdecies) : **marque sans fin** (K1 sans ouverture ni choix du compte) → (R1), (R1b), (R2), (4b) ;
+  marque sans ouverture → (R1b) ; marque sans choix du compte → (R1), (R2), (4b) ; **K0 sans regarder la marque** →
+  (R3), (R8) ; K0 qui regarde aussi une marque périmée (correction du relecteur) → (R8) ; (b0) retiré (copie relue même
+  pour l'auteur connu) → (R9) ; (b1) seulement à plusieurs comptes actifs → (R8b) ; entrée de `recovery-fields.ts`
+  retirée → (R5) ; garde de l'écran pour `partial` retirée → (11b).
 - **Constat exécuté** [V, 2026-10-24 ; arbre jetable `git worktree add --detach` à `4a7e33c3` sous le dossier de la
   session, `node_modules` lié depuis l'arbre de construction de T1c (même `package-lock.json`, `diff` vide) ; arbre retiré
   ensuite ; essais de la session, non livrés : le constructeur les reprend] :
@@ -4140,25 +4399,59 @@ REV-DO-3 (d) ; plan de reprise, l. 21 ; UC-26, UC-27 ; estimation [H] : S, **3 �
     (`expected [ [ 'documents.syncExternal', … ] ] to deeply equal []`).
   Non exécutés : (3) (champ du contrat), (6c), (6d), (7), (9), (9b), (10), (12) ; suite complète non relancée (aucun code
   du dépôt changé).
+- **Constat exécuté de la v18.3** [V, 2026-10-24 ; arbre jetable `git worktree add --detach` à `0a75f449` sous le
+  dossier de la session (`…/scratchpad/sd/v18-3/wt`), `node_modules` lié depuis l'arbre de construction de T1c (même
+  `package-lock.json`) ; arbre retiré ensuite ; prototype de la règle (scripts du relecteur `proto.py`, `proto2.py`,
+  puis `proto3.py` de la session et l'entrée de `recovery-fields.ts`), jamais livré ; essais de la session dans
+  `…/sd/v18-3/`, non livrés] :
+  - **correction du relecteur seule** (diff identique à son `proto-plus-correction.diff`) : essais de la v18.2, (R1) à
+    (R7) et (R5) : **21 verts, 3 rouges** ((2) sous root, (4b) au prix de la borne, (R5) sans l'entrée) ; essais de la
+    v18.3 : **(R8), (R8b), (R9) rouges** (marque périmée qui bloque, marque non posée avec un seul compte, copie
+    verrouillée rendue en consultation à sa titulaire) ;
+  - **règle v18.3** (correction du relecteur et précisions K0, (b0), (b1), (b4) ; entrée de `recovery-fields.ts`) :
+    **29 verts sur 31** ; les deux rouges sont les anciens (2) et (4b) de la v18.2, remplacés par leurs versions v18.3,
+    vertes ; (11c) verte ; (11b) rouge (l'écran n'est pas prototypé) ;
+  - **à la tête** : (2), (4b), (R1), (R1b), (R2), (R3), (R8), (R9), (11b) rouges, chacun pour sa raison ; (R6) rouge
+    (la table de la marque n'existe pas à la tête) ; (R2b), (R5), (R7), (R8b), (11c) verts ;
+  - **mutations** (huit, `…/sd/v18-3/scripts/mut.py`) : chacune rend au moins un essai rouge (liste ci-dessus) ;
+  - **suites `documents*`** sous le prototype : 204 sur 209 ; les 4 rouges de `documents-one.test.ts` le sont aussi à
+    la tête (lecteur OneNote facultatif absent du conteneur) ; le rouge de `documents.test.ts` (« sauvegarde puis
+    restauration ») vient de la table créée à l'exécution par le prototype : vert à la tête ; d'où la migration exigée
+    en (b).
 - **Fichiers** : FORMATS (zone SD) : `src/backend/modules/documents/{service,index,migrations}.ts`,
   `src/core/contracts/api/documents.ts` (commit de contrat, journal par la coordination),
   `src/renderer/features/documents/{DocumentView,DocumentsTab}.tsx`, `tests/integration/documents-pc-partage.test.ts`
-  (nouveau), `tests/unit-web/documents-releve-droit.test.ts` (nouveau, essai (11)), `tests/unit-web/documents-releve.test.ts`
-  (adapté : la lecture du droit précède l'appel du relevé « retour » ; mineur 2 de la relecture de la v18.1),
-  `tests/e2e/documents.spec.ts` si l'essai (10) y passe (FORMATS, registre l. 179-181) ; à l'intégration, entrée de la
-  migration dans `tests/unit/migrations-frozen.test.ts` (coordination). Ni `sync/**`, ni `catalog.ts`, ni
-  `access/service.ts`.
-- **Ordre de passage** : `documents/service.ts` : ordre proposé `uc08-REGEN` → `sd-FUITE-PC` (§3.5, demande 13).
-  **Couplage écrit** (relecture de la v18.1, mineur 3) : les deux tranches touchent `generate` au même endroit ; la
-  conservation (`service.ts:1690`) s'exécute **avant** la transaction de `generate`, donc hors de son annulation ; REGEN
-  place sa décision avant elle pour une régénération (fiche `uc08-visibilite` v18, `1dd06a78`, l. 592-595, à relire) ;
-  `sd-FUITE-PC` ajoute, au même endroit, le refus « auteur inconnu » ; la seconde rejoue l'essai de la première, avec le
-  cas (12). `documents/index.ts` : `uc08-FIP-a` y passe à son tour (registre l. 582 à `976bcdce`), rang fixé au moment A
-  de chacune. `DocumentView.tsx`, `DocumentsTab.tsx`, `documents/migrations.ts` : zone SD, aucune autre tranche prise (P-8
-  du 2026-10-24, §1.3 duodecies). Dans la fiche : après la livraison de T1c (§3.3).
-- **Terminé quand** : (1) à (11) verts sur l'assemblage, (12) vert si `uc08-REGEN` est intégrée ; mutations faites ;
-  relecture hostile approuvée ; titres des commits avec `sd-FUITE-PC` (O-20).
-- **Dépend de** : rien de non construit ; décisions prises (REV-DO-3 (d), Q-SD-24) ; **D-FUITE-1** (§4.4), préparée, à
+  (nouveau ; (R5) dans `tests/integration/documents-pc-partage-poste.test.ts`, nouveau, sur le modèle de
+  `extensions-station.test.ts`), `tests/unit-web/documents-releve-droit.test.ts` (nouveau, essais (11) et (11b)),
+  `tests/unit-web/documents-releve.test.ts` (adapté : la lecture du droit précède l'appel du relevé « retour » ; mineur 2
+  de la relecture de la v18.1), `tests/e2e/documents.spec.ts` si l'essai (10) y passe (FORMATS ; registre à
+  `0a75f449`, l. 179 et 181, lignes `UC25.generation` et `UC27.versions-recherche` ; v18.3 : la v18.2 écrivait « l.
+  179-181 » sans commit, minor A6) ; K : **une entrée de `src/backend/modules/sync/recovery-fields.ts`** (v18.3, (g
+  bis) ; file du registre, après `sd-T1c`) ; à l'intégration, entrée de la migration dans
+  `tests/unit/migrations-frozen.test.ts` (coordination). Ni `catalog.ts`, ni `access/service.ts` ; de `sync/**`, cette
+  seule entrée (v18.3 : la v18.2 écrivait « Ni `sync/**` », minor A3).
+- **Ordre de passage** : `documents/service.ts` : ordre proposé `uc08-REGEN` (et ses finitions `uc08-REGEN-f`, v18.3)
+  → `sd-FUITE-PC` (§3.5, demande 13). **Couplage écrit** (relecture de la v18.1, mineur 3) : la conservation
+  (`service.ts:1690` à `0a75f449`) s'exécute **avant** la transaction de `generate`, donc hors de son annulation.
+  **v18.3** (relecture de la v18.2, minor A6 ; REGEN poussée à `5b62df41`, lue et exécutée) : REGEN place sa décision
+  **avant** `this.syncOne(p.documentId, 'refuse')` (`documents/service.ts:1838-1846` à `5b62df41` : `regenerationSources`,
+  l. 1418, puis `assertReadsEveryUsedItem`, l. 1461) ; le refus « auteur inconnu » de `sd-FUITE-PC` vit **dans**
+  `syncOne`, mode `refuse` : il vient naturellement après, et `sd-FUITE-PC` n'a rien à écrire dans `generate` ; les deux
+  ne se gênent plus que par le fichier (une tranche à la fois) ; fusion à blanc textuelle de `5b62df41` sur
+  l'intégration et sur la branche SD : sans conflit (`git merge-tree`, code 0). Quand REGEN ne résout pas ses sources
+  avant la conservation (`regenerationSources` rend `null`), elle décide dans la transaction (l. 1897), après la
+  conservation : cas de REGEN (sa fiche dit que la transaction rend alors son propre refus), sans effet sur l'essai (12).
+  `sync/recovery-fields.ts` (v18.3) : **après `sd-T1c`**, à son rang dans la file du registre (l. 598 à `34932a51`),
+  demande 21. `documents/index.ts` : `uc08-FIP-a` y passe à son tour (registre l. 602 à `34932a51` ; l. 582 à
+  `976bcdce`), rang fixé au moment A de chacune. `DocumentView.tsx`, `DocumentsTab.tsx`, `documents/migrations.ts` : zone
+  SD, aucune autre tranche prise (P-8 du 2026-10-24, §1.3 terdecies). Dans la fiche : après la livraison de T1c (§3.3),
+  qui est aussi la condition de son passage sur `recovery-fields.ts`.
+- **Terminé quand** : (1) à (11), (11b), (11c), (R1) à (R9) verts sur l'assemblage ((2) par les bits d'écriture, vrai
+  aussi sous root), (12) vert si `uc08-REGEN` est intégrée ; mutations faites (dont les huit de la v18.3) ; suites
+  `documents*` et `sync-dossier-recuperation*` vertes ; relecture hostile approuvée ; titres des commits avec
+  `sd-FUITE-PC` (O-20).
+- **Dépend de** : **T1c intégrée** (file de `recovery-fields.ts`, v18.3) ; son tour sur `documents/service.ts` (après
+  REGEN, demande 13) ; décisions prises (REV-DO-3 (d), Q-SD-24) ; **D-FUITE-1** (§4.4), préparée, réécrite en v18.3, à
   poser par la coordination avant le moment A (l'option recommandée est Q-SD-24 appliquée telle quelle ; l'autre ajoute un
   réglage et un essai). Pas de dépendance à la grille : la décision « peut écrire ce document » est celle d'aujourd'hui et
   suivra la grille quand celle-ci remplacera les rôles.
@@ -4166,22 +4459,24 @@ REV-DO-3 (d) ; plan de reprise, l. 21 ; UC-26, UC-27 ; estimation [H] : S, **3 �
 **Tranches ouvertes par la revue du 2026-10-20, chiffrées le 2026-10-23** (v18.1 ; plan de reprise, (b) 2 et 3, (c) SD,
 (d) SD point 3) [P]. **v18.2** : le chiffrage est fait et intégré **par renvoi** : `docs/conception/propositions-2026-10-17/sync-documents-chiffrage-2026-10-23.md`
 (proposition [P] ; relu par la session le 2026-10-24, corrections écrites en tête de ce document et à la section 18 ter ;
-à livrer à la coordination, §3.5 demande 20). Le serveur qui vérifie tout et l'écriture depuis une copie ne sont **pas
+**v18.3** : relecture hostile du 2026-10-24 refusée (majeur B1, mineurs B2 à B4), corrigé, section 18 quater ; à
+relire, puis à livrer à la coordination, §3.5 demande 20). Le serveur qui vérifie tout et l'écriture depuis une copie ne sont **pas
 conçus en détail ici** : le chiffrage en donne la conception sommaire, le découpage en sous-tranches (`-a` à `-d`), les
 essais clés et l'estimation [H] ; le propriétaire le valide avant toute construction de `sd-SRV-VERIF` et de
-`sd-ECRIT-COPIE` (plan, (e) 4). Ses décisions repérées **D-CH-1 à D-CH-4** sont reprises au §4.4 (préparées, non posées).
-Les estimations ci-dessous sont celles du chiffrage (§8), **hors du total du §6** jusqu'à cette validation.
+`sd-ECRIT-COPIE` (plan, (e) 4). Ses décisions repérées **D-CH-1 à D-CH-5** (v18.3 : D-CH-5 nouvelle) sont reprises au
+§4.4 (préparées, non posées). Les estimations ci-dessous sont celles du chiffrage (§8), **hors du total du §6** jusqu'à
+cette validation.
 
 | Tranche | Décisions [D] | Ce qu'elle fait (constat de départ) | Zone, fichiers probables | Dépend de | Estimation |
 |---|---|---|---|---|---|
 | **`sd-SRV-VERIF`** — le serveur commun vérifie tout | REV-DR-7 « Oui, en priorité (Recommandé) » ; REV-DR-8 « Oui, partout (Recommandé) » ; REV-DO-3 (a) côté serveur | le point refait, pour chaque écriture reçue, la décision « pour modifier, il faut voir » sur sa cible, et la règle de génération quand les documents passeront par lui ; constat : une écriture envoyée avec le jeton de Carla sur une décision qu'elle ne voit pas a été acceptée [V de la coordination, `equipe-2026-10-20.md:79-82`] ; cause [V, chiffrage §1.1] : `decide` ne juge que la capacité appelée (`src/core/access/decision.ts:205-245`) ; « lire pour modifier » est conçu par `uc08-LIRE` (UC08), que SD ne duplique pas (CTRL-5) | K : `sync-server/authority.ts` (`uc08-FIP-b` y prend aussi son tour, registre l. 582), essais au point ; la règle de la grille est posée dans `access/service.ts` par UC08 (chiffrage §1.3) | `uc08-LIRE` intégrée ; chiffrage validé ; contrat de la grille (coordination) pour `-c` ; T3 pour `-d` | **7 à 13** [H] (`-a` 3–5, `-b` 1–2, `-c` 2–4, `-d` 1–2 ; chiffrage §1.6) |
 | **`sd-ECRIT-COPIE`** — modifier depuis son propre PC sur une copie partielle | REV-DR-6 (« Depuis son propre PC (Recommandé) ») ; REV-DR-9 ; REV-DR-10 ; REV-DO-3 (b) ; REV-EQ-5 (e) | la copie partielle devient modifiable selon la grille : écriture « en attente du serveur » (classe α), envoyée, vérifiée par le point ; refus au dossier de récupération avec le motif ; dépôt d'une nouvelle version d'un document lié ; en v1, aucun envoi à l'IA d'une copie partielle (message, AP) ; aujourd'hui toute écriture sur une copie est refusée (`core/handlers.ts:113-124`) [V, chiffrage §2.1] | K : `sync/**` (`copies.ts`, capture), `sync-server/**` ; COORD : `core/handlers.ts` ; FORMATS : `documents/**` (dépôt depuis la copie) ; écrans | `sd-SRV-VERIF-a`, `-b`, T1c, T0r, contrat de la grille ; pour les réunions, T0m ; pour les documents liés, T3, T3v et T5 ; chiffrage validé ; D-CH-1 | **23 à 37** [H] (`-a` 7–11, `-b` 9–14, `-c` 3–5, `-d` 4–7 ; option recommandée de D-CH-1 sans `-d` : 19 à 30 ; chiffrage §2.6) |
-| **`sd-PC-COLLEGUE`** — message clair sur le PC d'un collègue | REV-DR-12 (b) | sur un poste d'équipe dont le jeton est celui d'un autre compte, le compte ouvert voit ce qu'il lit, ne modifie rien, et lit « faites-le depuis votre PC » ; aujourd'hui sa saisie est acceptée et ne part jamais [V de la coordination, `equipe-2026-10-20.md:331`] | K : `sync/{index,service}.ts` (contrôle d'appel par le contrat `guardApi` existant) ; écrans ; champ additif de `SyncStatus` si le bandeau le demande (point de contrat à voir avec la coordination) | T1c (même `sync/service.ts`) ; **pas `sd-JETON-PC`** : le titulaire du jeton du poste existe déjà (`sendingHolder`, `sync/service.ts:838-852` à `4a7e33c3`) [V ; v18.2 : la v18.1 écrivait « `sd-JETON-PC` », corrigé d'après le chiffrage §4] | **2 à 3** [H] (chiffrage §4) |
+| **`sd-PC-COLLEGUE`** — message clair sur le PC d'un collègue | REV-DR-12 (b) | sur un poste d'équipe dont le jeton est celui d'un autre compte, le compte ouvert voit ce qu'il lit, ne modifie rien, et lit « faites-le depuis votre PC » ; aujourd'hui sa saisie est acceptée et ne part jamais [V de la coordination, `equipe-2026-10-20.md:331`] | K : `sync/{index,service}.ts` (contrôle d'appel par le contrat `guardApi` existant) ; écrans ; champ additif de `SyncStatus` si le bandeau le demande (point de contrat à voir avec la coordination) | T1c (même `sync/service.ts`) ; **pas `sd-JETON-PC`** : le titulaire du jeton du poste existe déjà (`sendingHolder`, `sync/service.ts:838-852` à `4a7e33c3`) [V ; v18.2 : la v18.1 écrivait « `sd-JETON-PC` », corrigé d'après le chiffrage §4] ; **v18.3** (relecture hostile, minor B3) : `sd-FUITE-PC` sur `documents/service.ts` : sur le PC de Marc, « Ouvrir pour modifier » rend à Carla la consultation, jamais la copie de travail ni la marque (chiffrage §4, essai (8)) | **2 à 3,5** [H] (chiffrage §4 ; v18.2 : 2 à 3) |
 | **`sd-JETON-PC`** — un jeton par PC, retirable | REV-EQ-4 « Plusieurs PC par personne » | un jeton par PC, chacun nommé et retirable ; plus de révocation des autres jetons du compte (`authority.ts:2404-2406`) ; conflits entre les PC d'un même compte présentés comme les autres ; remplace « un jeton par compte » (CH-97, jamais inscrite) | K : `sync-server/{authority,server}.ts`, `contracts/api/sync.ts` (`sync.revokeAccountToken` : `:497` sur la branche SD à `4a7e33c3`, qui porte le contrat de T1c ; `:417` à `976bcdce` et à `70102898` ; relecture de la v18.1, mineur 6), `core/sync/protocol.ts`, une ligne de `catalog.ts`, écrans de l'équipe (zone P, C-3) | chiffrage validé ; lecture de REV-EQ-4 (« un jeton par PC, retirable ») confirmée (plan, (e) 2 ; §4.3 point 34) ; rang sur `authority.ts` après `sd-SRV-VERIF-b` ; D-CH-4 | **4 à 6** [H] (option 1 de D-CH-4 : +0,5 à 1 ; chiffrage §3.2) |
-| **`sd-HEBERGE`** — poste du serveur commun et hébergements | REV-EQ-2 ; REV-EQ-3 | au choix selon l'infrastructure : machine dédiée allumée en permanence où le serveur commun démarre sans le logiciel (aujourd'hui arrêté avec lui, `hosting/service.ts:551`), PC d'un compte qui voit tout, PC réservé (remplace R-48 Q-17 : refus seulement si un autre exemplaire du même espace est récent, `:283-300`) ; serveur physique, VM, cloud ou VPS renseignables (aujourd'hui trois profils « conçu », `sync/service.ts:100-127`) ; aucun hébergeur imposé (D-26) | O (zone `hosting/**`, suspendue) : attribution demandée (§3.5, demande 19) ; `point-admin/{cli,archive}.ts`, `HostingPage.tsx`, `deploy/point/**`, `docs/exploitation/POINT_SYNCHRONISATION.md` | chiffrage validé ; lectures de REV-EQ-2 et REV-EQ-3 confirmées (plan, (e) 2 ; §4.3 point 34) ; attribution ; `sd-CERT` ; SAV (archive sans données du poste) ; D-CH-3 | **6 à 9** [H] (option recommandée de D-CH-3 ; chiffrage §3.1) |
+| **`sd-HEBERGE`** — poste du serveur commun et hébergements | REV-EQ-2 ; REV-EQ-3 | au choix selon l'infrastructure : machine dédiée allumée en permanence où le serveur commun démarre sans le logiciel (aujourd'hui arrêté avec lui, `hosting/service.ts:551`), PC d'un compte qui voit tout, PC réservé (remplace R-48 Q-17 : refus seulement si un autre exemplaire du même espace est récent, `:283-300`) ; serveur physique, VM, cloud ou VPS renseignables (aujourd'hui trois profils « conçu », `sync/service.ts:100-127`) ; aucun hébergeur imposé (D-26) | O (zone `hosting/**`, suspendue) : attribution demandée (§3.5, demande 19) ; `point-admin/{cli,archive}.ts`, `HostingPage.tsx`, `deploy/point/**`, `docs/exploitation/POINT_SYNCHRONISATION.md` | chiffrage validé ; lectures de REV-EQ-2 et REV-EQ-3 confirmées (plan, (e) 2 ; §4.3 point 34) ; attribution ; `sd-CERT` ; archive d'état initial sans données du poste, **qu'aucune tranche de SAV ne porte** et que SAV-1b réserve aux appels imbriqués (v18.3, minor B3 ; §3.5 demande 22) ; D-CH-3 (v18.3 : à choix multiple) | **6 à 9** [H] (option (1) de D-CH-3, archive comprise ; chiffrage §3.1) |
 | **`sd-CERT`** — certificat créé depuis le logiciel | REV-EQ-5 (d) | « Créer le certificat » dans l'écran d'hébergement, empreinte affichée ; aujourd'hui fichiers PEM fabriqués hors du logiciel (`HostingPage.tsx:213-216`, `POINT_SYNCHRONISATION.md:202-246`) ; composant de création à choisir et sa **licence évaluée avant adoption** (règle du dépôt) | O (zone `hosting/**`) : demande 19 ; `point-admin/{certificate,cli}.ts`, `hosting/service.ts`, `HostingPage.tsx` | chiffrage validé ; attribution ; encodeur interne sans dépendance [P] (sinon évaluation de la licence d'une bibliothèque) | **2 à 4** [H] (chiffrage §3.3) |
 | **`sd-DOC-ECRAN`** — écran Documents selon les droits, signaux | REV-DO-3 (e), (f), (g) | (e) boutons de modification absents pour qui ne peut pas modifier (D-UC08-3 ; aujourd'hui selon l'état du projet, `DocumentView.tsx:189`, `:223`) ; (f) copie temporaire restée après un export ou un aperçu signalée (seul l'export XLSB porte `warnings` aujourd'hui, `domaine-D-2026-10-20.md:378-379`) ; (g) OneNote illisible sous Windows signalé sur demande, liste « Modifié hors application » | FORMATS (zone SD) : `renderer/features/documents/**`, `documents/**`, `contracts/api/documents.ts` (`warnings` additif) | `sd-FUITE-PC` (même écran, même passage de `documents/service.ts`) | **2 à 4** [H] (chiffrage §5) |
-| **Première version allégée des documents en équipe** (livrable du chiffrage, pas une tranche) | REV-EQ-5 (c), texte acté : « la coordination vous présente une **première version allégée et chiffrée** (ce qui pourrait venir après la sortie) ; D-SD-0 reste la cible et rien n'est retiré sans votre accord » (`equipe-2026-10-20.md:311-312`) | **présentée au propriétaire par la coordination** ; découpe du **reste du chantier des documents en équipe** (« 125 à 181 cycles » selon la coordination, `equipe-2026-10-20.md:86`, `:199`, `:227-228` ; 129 à 186 au §6 de la v18.2) — non pas de T3 à T8 seules (v18.1, corrigé : relecture de la v18.1, mineur 7) — en ce qui vient avant et après la sortie ; dit que le dépôt d'un document lié depuis son PC (REV-DR-6, REV-DR-10) en fait partie dans l'option recommandée (`domaine-D-2026-10-20.md:423-424`) ; **rien n'est retiré de D-SD-0 sans l'accord du propriétaire** (D-CH-2, §4.4) | cette fiche et le chiffrage (§3.4) | chiffrage ; D-CH-2 | avant la sortie **87 à 130**, après **47 à 65** [H] (chiffrage §3.4, refait par script en v18.2) |
+| **Première version allégée des documents en équipe** (livrable du chiffrage, pas une tranche) | REV-EQ-5 (c), texte acté : « la coordination vous présente une **première version allégée et chiffrée** (ce qui pourrait venir après la sortie) ; D-SD-0 reste la cible et rien n'est retiré sans votre accord » (`equipe-2026-10-20.md:311-312`) | **présentée au propriétaire par la coordination** ; découpe du **reste du chantier des documents en équipe** (« 125 à 181 cycles » selon la coordination, `equipe-2026-10-20.md:86`, `:199`, `:227-228` ; 129 à 186 au §6 de la v18.2, 129 à 187 en v18.3) — non pas de T3 à T8 seules (v18.1, corrigé : relecture de la v18.1, mineur 7) — en ce qui vient avant et après la sortie ; répond à la coordination sur le dépôt d'un document lié depuis son PC (REV-DR-6, REV-DR-10 ; `domaine-D-2026-10-20.md:423-424`) par **D-CH-1** (v18.3 : il fait partie de son option recommandée ; D-CH-2 ne le traite plus) ; **rien n'est retiré de D-SD-0 sans l'accord du propriétaire** (D-CH-2, §4.4) | cette fiche et le chiffrage (§3.4) | chiffrage ; D-CH-2 (v18.3 : sans le dépôt de Carla, réglé par D-CH-1 seule) | documents en équipe avant la sortie **84 à 126**, après **47 à 65** [H] (chiffrage §3.4) ; **avant la sortie, tout compris** (serveur qui vérifie tout, écriture depuis une copie, PC d'un collègue, jetons, hébergement, options recommandées) : **124,5 à 192,5** (chiffrage §7, fin ; v18.3, relecture hostile, majeur B1 : la v18.2 donnait 87 à 130, partiel) |
 
 Ce qui n'est **pas** ouvert ici : la fuite de la régénération (REV-DO-3 (a)) est la tranche `uc08-REGEN` d'UC08, par
 cession du passage de `documents/service.ts` (§3.5, demande 13) ; son pendant au serveur viendra avec T3 et
@@ -4268,7 +4563,11 @@ connecteurs » (REV-DR-11) relèvent de la grille (coordination) et des imports 
   nul) ; (25h) une méthode captée qui appelle `sync.status` ou `workspace.current` en imbriqué garde le comportement actuel
   (`STATION_METHOD_PATTERNS` inchangés).
   E2e : version de A ouvrable sur B.
-- Terminé : critère C5 satisfait sur l'assemblage sous Linux, **avec T3v intégrée dans le même moment**.
+- Terminé : critère C5 satisfait sur l'assemblage sous Linux, **avec T3v intégrée dans le même moment** ; **v18.3**
+  (relecture de la v18.2, minor A5) : une version reçue d'un autre poste (copie « en retard ») ne rend pas « auteur
+  inconnu » la modification de la titulaire d'une marque valide de `sd-FUITE-PC` : K0, K1 et le relevé comparent la
+  copie à sa **référence**, pas à la dernière version acceptée (essai nouveau, deux postes) ; la déclaration propre au
+  poste de `sd-FUITE-PC` et son entrée de `recovery-fields.ts` sont reprises (§3.1, (g), (g bis)).
 - Dépend de : T0, T0k, T0p, T0r, T0n (inventaire), T1c, T1d, T2, T2c, T3a ; T2b et T6b intégrées (le module documents
   est en forme P) ; D-SD-0, D-SD-1, D-SD-4 C, D-SD-5, D-SD-13, D-SD-14 prises [D]. D-SD-4 C : aucune tranche de reprise des espaces existants.
 
@@ -5204,7 +5503,8 @@ peuvent courir en parallèle, avec leurs commits de `types.ts` dans cet ordre ; 
 sont intégrées ; T13s est retirée ; v18.1) :
 
 T1c (en construction ; livrée après sa relecture et la marque « intégré » de T3a-f) → **`sd-FUITE-PC`** (après
-`uc08-REGEN` sur `documents/service.ts`, ordre proposé ; D-FUITE-1 posée avant son moment A) → **`sd-SRV-VERIF`** (après
+`uc08-REGEN` sur `documents/service.ts`, ordre proposé ; v18.3 : après `sd-T1c` sur `recovery-fields.ts` ; D-FUITE-1
+posée avant son moment A) → **`sd-SRV-VERIF`** (après
 `uc08-LIRE` et la validation de son chiffrage) → T1d → T0 → T0k → T0p → T0r → T0n → T0j → T0m (T0m-p
 compris) → T6r → T2 → T3+T3v → T3b → T3c → T3d → T3e → T9 → T11 → T4 → T4p → T5 → T7 → T8 → T13 → T13m → T10 ; les
 autres tranches chiffrées prennent leur rang à la validation du chiffrage (ordre proposé : chiffrage §6) ; T1s (§4.3
@@ -5236,7 +5536,7 @@ inscrire au registre au moment A de chaque tranche ; fiches voisines relues sur 
 | `sync/contents.ts` | T3a (intégrée) → T3 → T3d → T3e → T4 → T4p |
 | `sync/service.ts` | T3a (intégrée ; initialisation du cycle, ligne du bilan) → **T3a-f** (intégrée, `fdb6bc69` ; registre « prévu », demande 12 ; ligne du bilan, poste à plusieurs comptes) → **T1c** (`resolution`, résultats d'envoi et tirage d'une écriture marquée `effect_absent`, échec du rejeu) → T0 (`journalResolution`, `designate`) → T0k → T0p (`onOwnReturn`, `appliedOnReturn`, `onApplied`) → T0r → T3 → T3v → T3d → T3e → T11 → T4 → T5 ; **v18.1** : T1s (§4.3 point 29) après T1c ; `sd-ECRIT-COPIE` et `sd-PC-COLLEGUE` (chiffrées en v18.2) à leur rang |
 | `sync/index.ts` | **T1c** (migration) → T0 (migration `designated_by`) → T0k → T0r → T3v → T3e |
-| `sync/recovery-fields.ts`, `tests/integration/recovery-fields-inventory.test.ts` | registre à `976bcdce`, l. 578 (pour `recovery-fields.ts`) : **T1c** → `ap-T15` → `ap-T14` ; suite de la fiche, à inscrire au moment A de chaque tranche : T0 (`pinnedFields`) → T0n (`pointFields`) → T0j → T0m → T3 → T4 → T4p → T7 → T8 ; CF8 (`connecteurs`) au moment A |
+| `sync/recovery-fields.ts`, `tests/integration/recovery-fields-inventory.test.ts` | registre à `976bcdce`, l. 578 (pour `recovery-fields.ts` ; l. 598 à `34932a51`, v18.3) : **T1c** → `ap-T15` → `ap-T14` ; suite de la fiche, à inscrire au moment A de chaque tranche : **`sd-FUITE-PC`** (v18.3 : une entrée « sans effet répliqué » pour `documents.pathToOpen`, §3.1 (g bis), demande 21) → T0 (`pinnedFields`) → T0n (`pointFields`) → T0j → T0m → T3 → T4 → T4p → T7 → T8 ; CF8 (`connecteurs`) au moment A |
 | `core/access/catalog.ts`, `tests/unit/access.test.ts` | **registre à `976bcdce`, l. 574 (fait foi)** : `ap-T0` (intégrée, `2f9d3406`) ; `ap-T17` (**intégrée** `bdf95890`) → **T1c** (méthodes du dossier, `always`, plafond) → `uc08-RJ` ; puis, « à leur tour » (C-21), `uc08-T1a`, `uc08-T1g-n`, `uc08-T2a` et `ap-T6`, `ap-T9`, `ap-T15`, `ap-T14`, une à la fois dans l'ordre de leur moment A ; `uc08-ACC-1b` retirée ; T3, T3d, T11, T4, T4p et T13 de cette fiche s'y inscrivent à leur moment A (demande 7, inscrite). v18.1 : `ap-T17` est intégrée, T1c peut passer (la v18 citait la l. 552 à `28479a52` et écrivait « registre à mettre à jour » : fait) |
 | `tests/unit/migrations-frozen.test.ts` | entrée ajoutée par l'intégrateur (coordination, registre l. 547-548) de chaque tranche qui ajoute une migration (`cf-CF0`, `ap-T0` : intégrées ; puis T1c, `sd-FUITE-PC` (table propre au poste de la marque d'ouverture ; v18.1 : « colonnes »), T0, T0r, T3v, T3e, T2… ; v18.1 : `uc08-ACC-1b` retirée) ; une intégration à la fois |
 | `core/sync/journal.ts`, `core/contracts/capture.ts` | T0 |
@@ -5255,7 +5555,7 @@ inscrire au registre au moment A de chaque tranche ; fiches voisines relues sur 
 | `sync/reduced.ts` | T2 → T4 |
 | `sync/scopes.ts` | T4 → T4p |
 | `backup/**`, `core/backup/format.ts` | T3e (CH-80, CH-81, CH-85 : ordre au moment A) |
-| `documents/service.ts`, `documents/index.ts` | T2b (intégrée) → T2c (intégrée, `dd69c3ab`) → **`uc08-REGEN`** (`service.ts` seulement : `generate` et une fonction nouvelle ; cession C-3 demandée, §3.5 demande 13 ; v18.2 : couplage avec `sd-FUITE-PC` au même endroit de `generate`, avant la conservation `:1690`) → **`sd-FUITE-PC`** (`service.ts` ; `index.ts` : déclaration `replication` propre au poste et relevé OneNote) → `sd-DOC-ECRAN` (chiffrée en v18.2) → T2 → T3 → T3v → T3b → T3c → T3d → T11 → T4 → T4p → T13 ; `uc08-FIP-a` passe sur `documents/index.ts` à son tour (registre l. 582) ; PIL-CR-1 et un correctif d'`importFile` (SEC, décrit pour la coordination) demandent leur rang à leur moment A (v18.1) |
+| `documents/service.ts`, `documents/index.ts` | T2b (intégrée) → T2c (intégrée, `dd69c3ab`) → **`uc08-REGEN`** (`service.ts` seulement : `generate` et deux fonctions nouvelles ; cession C-3 demandée, §3.5 demande 13 ; **v18.3** : poussée sur la branche UC08 à `5b62df41` sans cession inscrite ; ses finitions `uc08-REGEN-f`, commitées dans leur arbre (`ba3586e3`, non poussé [N]), dans le même passage ; sa décision précède `syncOne(…, 'refuse')`, l. 1838-1846 à `5b62df41` : `sd-FUITE-PC` n'a rien à écrire dans `generate`) → **`sd-FUITE-PC`** (`service.ts` ; `index.ts` : déclaration `replication` propre au poste et relevé OneNote) → `sd-PC-COLLEGUE` (v18.3 : `pathToOpen`, chiffrée) → `sd-DOC-ECRAN` (chiffrée en v18.2) → T2 → T3 → T3v → T3b → T3c → T3d → T11 → T4 → T4p → T13 ; `uc08-FIP-a` passe sur `documents/index.ts` à son tour (registre l. 582 à `976bcdce`, l. 602 à `34932a51`) ; PIL-CR-1, un correctif d'`importFile` (SEC, décrit pour la coordination) et `uc08-REGEN-P` (v18.3 : fiche UC08 v19, `0568e518`, à relire : remplace la boucle de REGEN par la fonction de `pil-PIL-V`) demandent leur rang à leur moment A (v18.1) |
 | `sync-server/**` (routes de coédition), `core/sync/protocol.ts` | … → T11 → T4 → T4p → T5 → **T13** (hôte de coédition, signature, rappel restreint, `coedit-v1`) ; T13s-O et T13s-C retirées (v18.1) |
 | `modules/hosting/**`, `HostingPage.tsx` | T3d (O, alerte de place) ; v18.1 : T13s retirée ; `sd-HEBERGE` et `sd-CERT` (chiffrées en v18.2 ; zone O suspendue, attribution demandée, §3.5 demande 19) |
 | `src/main/coedit-window.ts` (nouveau), `src/main/main.ts` | T13 (fenêtre isolée) ; T13s retirée (v18.1) ; ordre avec les autres chantiers de `src/main/**` au moment A |
@@ -5279,10 +5579,12 @@ inscrire au registre au moment A de chaque tranche ; fiches voisines relues sur 
 | `hosting/**`, `HostingPage.tsx` | T3d (O) |
 
 Étapes :
-1. **Maintenant** (v18.2) : **T1c** en construction (reprise) ; livrée après sa relecture hostile et la marque
-   « intégré » de T3a-f au registre (demande 12) ; le **chiffrage** est fait et relu : livré à la coordination
-   (demande 20), validé par le propriétaire pour `sd-SRV-VERIF` et `sd-ECRIT-COPIE` ; puis **`sd-FUITE-PC`** à son tour
-   sur `documents/service.ts` (après `uc08-REGEN`, ordre proposé, demande 13 ; D-FUITE-1 posée avant son moment A) ;
+1. **Maintenant** (v18.2 ; v18.3 : inchangé, sauf les deux files de `sd-FUITE-PC`) : **T1c** en construction (reprise) ;
+   livrée après sa relecture hostile et la marque « intégré » de T3a-f au registre (demande 12) ; le **chiffrage** est
+   fait, relu par la session, refusé par la relecture hostile et corrigé (v18.3) : à relire, puis livré à la
+   coordination (demande 20), validé par le propriétaire pour `sd-SRV-VERIF` et `sd-ECRIT-COPIE` ; puis
+   **`sd-FUITE-PC`** à son tour sur `documents/service.ts` (après `uc08-REGEN`, ordre proposé, demande 13) et sur
+   `recovery-fields.ts` (après `sd-T1c`, demande 21) ; D-FUITE-1 posée avant son moment A ;
    puis **`sd-SRV-VERIF`** après `uc08-LIRE` et la validation de son chiffrage. (v18.1 : le chiffrage était l'étape 2.) T12b, T3a-f, T2c et T3a sont intégrées ; `ap-T17` aussi (`catalog.ts`, l. 574).
    Inscrire au registre les responsables de `core/links.ts`, `core/proposals.ts` et de `PromoteWizard.tsx`.
 2. Après T1c : **T1d**, puis **T0** (fichiers `sync/service.ts`, `sync/index.ts`, `recovery-fields.ts` après T1c ;
@@ -5327,13 +5629,20 @@ Aucune tranche intégrée seule ne rouvre un défaut :
 - **T13 n'offre aucune installation ni administration d'un serveur, et chaque champ de ses adaptateurs a son aide « où
   trouver cette donnée »** (Q-SD-23 ; essais (14) et (16)) ;
 - **`sd-FUITE-PC` ne passe sur `documents/service.ts` qu'à son tour** (ordre proposé : `uc08-REGEN` d'abord, §3.5
-  demande 13) : deux tranches à la fois sur ce fichier se gêneraient dans `generate` (conservation de la copie, `:1690`,
-  hors de la transaction, et décision de lecture de REGEN, placée avant elle) ; la seconde rejoue l'essai de la première,
-  avec le cas « génération refusée, copie modifiée : aucune version » (essai (12)) ;
+  demande 13) : deux tranches à la fois sur ce fichier se gêneraient (v18.2 : dans `generate`, conservation `:1690` hors
+  de la transaction et décision de lecture de REGEN avant elle ; v18.3 : REGEN, poussée à `5b62df41`, décide avant
+  `syncOne(…, 'refuse')` et `sd-FUITE-PC` ne touche que `syncOne`) ; la seconde rejoue l'essai de la première, avec le
+  cas « génération refusée, copie modifiée : aucune version » (essai (12), `acces-regeneration.test.ts:241` à
+  `5b62df41`, vert avec le prototype de `sd-FUITE-PC` par-dessus) ;
+- **`sd-FUITE-PC` ne passe sur `recovery-fields.ts` qu'après `sd-T1c`** (v18.3, relecture de la v18.2, minor A3 ;
+  registre l. 598 à `34932a51`) : sans son entrée « sans effet répliqué », chaque « Ouvrir pour modifier » d'un poste
+  inscrit deviendrait une entrée du dossier de récupération (essai (R5)) ;
 - **`sd-FUITE-PC` n'enregistre jamais tout seul une modification d'auteur inconnu** (Q-SD-24) : l'auteur n'est connu que
-  par K0 (un seul auteur possible : mode individuel ou un seul compte actif) ou par la marque valide du compte qui agit
-  (K1) ; sinon seul « Enregistrer comme nouvelle version » l'enregistre, au nom de qui clique, avec la mention ; une
-  ouverture n'écrase jamais la marque d'un autre ; un relevé du titulaire réarme sa marque (essais (3) à (6b), (8b)) ;
+  par K0 (un seul auteur possible : mode individuel ou un seul compte actif, **sans marque d'un autre compte sur la
+  dernière version**, v18.3) ou par la marque valide du compte qui agit (K1, **valable dans la même ouverture de
+  Project OS et tant que son compte n'a pas quitté le poste**, v18.3) ; sinon seul « Enregistrer comme nouvelle
+  version » l'enregistre, au nom de qui clique, avec la mention ; une ouverture n'écrase jamais la marque d'un autre ; un
+  relevé du titulaire réarme sa marque (essais (3) à (6b), (8b), (R1) à (R9)) ;
 - **`sd-FUITE-PC` déclare la marque propre au poste sans rendre `documents.*` capturables** (`uncapturedMethods:
   ['documents.*']`, essai (9b)) : la raison de non-capture passe de `undeclared` à `declared`, sans effet sur les appelants
   imbriqués d'aujourd'hui (`dispatcher.ts:245` ; §3.1, (g)) ; T3 reprend la déclaration ;
@@ -5413,7 +5722,7 @@ en-tête), `uc08-visibilite` v17 (`8adfbe26`, « brouillon à relire ») ; état
 | `uc08` FRR | **intégrée** (`45794a5`, v18.1) | `src/backend/modules/access/service.ts`, `access/citations.ts` (nouveau), essais | aucun | aucun ; ouvre la file d'`access/service.ts` (l. 576) |
 | `uc08` ACC-1b | **retirée** (reportée par UC08-SIMPLIFIER, C-21 ; registre à `976bcdce`, l. 574 ; v18.1) | — | aucun | aucun |
 | `cf` CF1a (session CF, seule tranche déclarée prête de sa fiche à la tête de sa branche `4cd5738a`) | non lancée | `src/core/connectors/**`, `src/backend/modules/connectors/{remote,usable,service}.ts`, `sources/**`, écrans et essais `connectors*` | aucun | aucun |
-| `uc08` REGEN (fiche `uc08-visibilite`, tour 3, branche UC08 ; v18.1 ; **v18.2** : fiche v18 `1dd06a78`, à relire) | v18.1 : « prête dès l'attribution C-3 » ; v18.2 : « en construction » selon la fiche UC08 (arbre `agent-a287c302c7e58775d`, `9aa5d475` non poussé, l. 210 et 792 ; non visible d'ici [N]) ; cession demandée, non inscrite au registre à `70102898` (§3.5, demande 13 ; §4.3 point 36) | `src/backend/modules/documents/service.ts` (`generate`, une fonction privée nouvelle ; fiche UC08 v18 : « +145 »), essai nouveau (`acces-regeneration.test.ts` selon la fiche v18, l. 210 ; `acces-generation-lecture.test.ts` au tour 3) | `documents/service.ts` (`sd-FUITE-PC`), **au même endroit de `generate`** : la décision de REGEN et le refus « auteur inconnu » se placent tous deux avant la conservation `:1690` (v18.1 : « fonctions disjointes », faux) | ordre proposé : `uc08-REGEN` → `sd-FUITE-PC` ; essai (12) |
+| `uc08` REGEN (fiche `uc08-visibilite`, tour 3, branche UC08 ; v18.1 ; **v18.2** : fiche v18 `1dd06a78`, à relire ; **v18.3** : fiche v19 `0568e518`, à relire) | v18.1 : « prête dès l'attribution C-3 » ; v18.2 : « en construction » selon la fiche UC08 (arbre `agent-a287c302c7e58775d`, `9aa5d475` non poussé, l. 210 et 792 ; non visible d'ici [N]) ; **v18.3 : poussée** sur `origin/claude/chantier-uc08-visibilite` à **`5b62df41`** (2026-10-24 20:22 Z ; « approuvée au second tour » selon la fiche UC08 v19), finitions `uc08-REGEN-f` dans leur arbre (`ba3586e3`, non poussé [N]) ; **cession toujours non inscrite** au registre à `34932a51` (§3.5, demande 13 ; §4.3 point 36) | `src/backend/modules/documents/service.ts` (`generate`, deux fonctions privées nouvelles : `regenerationSources`, `assertReadsEveryUsedItem` ; +161 lignes à `5b62df41`), essai nouveau `tests/integration/acces-regeneration.test.ts` (+385 lignes) | `documents/service.ts` (`sd-FUITE-PC`) ; v18.2 : « au même endroit de `generate` » ; **v18.3** : REGEN décide avant `syncOne(…, 'refuse')` (l. 1838-1846 à `5b62df41`), le refus « auteur inconnu » vit dans `syncOne` : même fichier, fonctions distinctes ; fusion à blanc sans conflit | ordre proposé : `uc08-REGEN` (et `-f`) → `sd-FUITE-PC` ; essai (12) = `acces-regeneration.test.ts:241` |
 | `uc08` FIP-a, FIP-b (v18.1) | à leur moment A | `documents/{index,managed}.ts` (FIP-a), `sync-server/authority.ts` (FIP-b) | `documents/index.ts` (`sd-FUITE-PC`) ; `authority.ts` (`sd-SRV-VERIF`, `sd-JETON-PC`) | rang fixé au moment A de chacune (registre l. 582) |
 | PIL-CR-1 (fiche PIL v1, branche PIL ; v18.1) | fiche à relire | `documents/**` (génération du compte rendu ; C-3 demandée à SD), `core/documents/**` | `documents/service.ts` | à son moment A, « après REGEN d'UC08 sur `generate` si elle passe avant » (fiche PIL) |
 
@@ -5425,14 +5734,14 @@ relectures forment **T3a-f**.
 d'intégration par `128724b4`) et **T3a-f** (`3fc1dfe`, `c76c0dd`, en attente d'intégration). **v18.1** : toutes deux
 **intégrées** (`128724b4`, `fdb6bc69`).
 
-**Ordre de la session à la reprise** (v18.1 ; **v18.2** : rangée 2 recentrée selon le plan, rangée 3 refaite ; plan de
-reprise, l. 67-68 ; consigne de la session) :
+**Ordre de la session à la reprise** (v18.1 ; **v18.2** : rangée 2 recentrée selon le plan, rangée 3 refaite ; **v18.3** :
+rangées 2 et 3 mises à jour après la relecture de la v18.2 ; plan de reprise, l. 67-68 ; consigne de la session) :
 
 | Ordre | Travail | Fichiers | Décision ouverte ? | Intégrable seule | Essais qui peuvent échouer |
 |---|---|---|---|---|---|
 | 1 | **T1c** (K), en construction ; **livraison** après sa relecture hostile **et** la marque « intégré » de `sd-T3a-f` au registre (O-20 ; §3.5, demande 12) | ceux de la rangée de la v18 ci-dessous | aucune | oui (rangée de la v18) | ceux de la rangée de la v18 |
-| 2 | **Chiffrage** (étape 3 du plan de reprise : « chiffrage REV-DR-6, 7, 9 », c'est-à-dire `sd-SRV-VERIF` et `sd-ECRIT-COPIE`) : **fait** le 2026-10-23 (`4a7e33c3`), **relu** le 2026-10-24 (v18.2), **à livrer** à la coordination (§3.5, demande 20), validé par le propriétaire avant toute construction de ces deux tranches (plan, (e) 4). **v18.2** (relecture de la v18.1, mineur 7) : la v18.1 chiffrait huit sujets **avant** `sd-FUITE-PC` ; le plan ne met avant la fuite que REV-DR-6, 7 et 9 ; les autres sujets (`sd-PC-COLLEGUE`, `sd-JETON-PC`, `sd-HEBERGE`, `sd-CERT`, `sd-DOC-ECRAN`, version allégée) sont chiffrés dans le même document, déjà fait : ils ne retardent pas `sd-FUITE-PC` ; la version allégée est **présentée au propriétaire par la coordination**, et rien n'est retiré de D-SD-0 sans son accord (D-CH-2) | `docs/conception/propositions-2026-10-17/sync-documents-chiffrage-2026-10-23.md` | D-CH-1 à D-CH-4 préparées, non posées (§4.4) ; lectures REV-EQ-2 à 4 à confirmer (§4.3 point 34) | — (documentaire) | — |
-| 3 | **`sd-FUITE-PC`** (FORMATS, zone SD), **reconçue en v18.2 selon Q-SD-24**, après son moment A et son tour sur `documents/service.ts` | `src/backend/modules/documents/{service,index,migrations}.ts`, `src/core/contracts/api/documents.ts`, `src/renderer/features/documents/{DocumentView,DocumentsTab}.tsx`, `tests/integration/documents-pc-partage.test.ts` (nouveau), `tests/unit-web/documents-releve-droit.test.ts` (nouveau), `tests/unit-web/documents-releve.test.ts` (adapté), `tests/e2e/documents.spec.ts` si l'essai (10) y passe ; entrée de `migrations-frozen.test.ts` | **Q-SD-24** [D] (règle « auteur inconnu » ; v18.1 : « question à poser avant le moment A » selon la relecture, mineur 1 : posée et répondue) ; **D-FUITE-1** (§4.4), préparée, à poser avant le moment A | oui : un contrat additif, une migration (table propre au poste), une déclaration `replication` sans méthode captée, aucun fichier d'une autre tranche prise | **rouges à la tête, exécutés** : (1), (2), (3), (3b), (4), (4b), (5) ×3, (6), (6b) ×3, (11) ; **rouges à la tête par lecture** : (3) (champ du contrat), (6c), (6d), (7), (9), (10) ; **gardes** vertes à la tête, rouges sous leur mutation : (8b), (8c), (8d), (8e) (mutation exécutée), (8f), (9b) ; (12) après REGEN (§3.1) |
+| 2 | **Chiffrage** (étape 3 du plan de reprise : « chiffrage REV-DR-6, 7, 9 », c'est-à-dire `sd-SRV-VERIF` et `sd-ECRIT-COPIE`) : **fait** le 2026-10-23 (`4a7e33c3`), **relu** le 2026-10-24 (v18.2), **refusé** par la relecture hostile demandée par la coordination (REP-20261024, §3) et **corrigé** (v18.3 : D-CH-1 et D-CH-2 exclusives, coût « avant la sortie » tout compris, files du registre à `34932a51`, archive de SAV, D-CH-3 à choix multiple, D-CH-5), **à relire**, puis **à livrer** à la coordination (§3.5, demande 20), validé par le propriétaire avant toute construction de ces deux tranches (plan, (e) 4). **v18.2** (relecture de la v18.1, mineur 7) : la v18.1 chiffrait huit sujets **avant** `sd-FUITE-PC` ; le plan ne met avant la fuite que REV-DR-6, 7 et 9 ; les autres sujets (`sd-PC-COLLEGUE`, `sd-JETON-PC`, `sd-HEBERGE`, `sd-CERT`, `sd-DOC-ECRAN`, version allégée) sont chiffrés dans le même document, déjà fait : ils ne retardent pas `sd-FUITE-PC` ; la version allégée est **présentée au propriétaire par la coordination**, et rien n'est retiré de D-SD-0 sans son accord (D-CH-2) | `docs/conception/propositions-2026-10-17/sync-documents-chiffrage-2026-10-23.md` | D-CH-1 à D-CH-5 préparées, non posées (§4.4) ; lectures REV-EQ-2 à 4 à confirmer (§4.3 point 34) | — (documentaire) | — |
+| 3 | **`sd-FUITE-PC`** (FORMATS, zone SD ; K pour une entrée de `recovery-fields.ts`), **reconçue en v18.2 selon Q-SD-24**, **marque bornée en v18.3**, après son moment A, son tour sur `documents/service.ts` (après REGEN) et sur `recovery-fields.ts` (après la livraison et l'intégration de T1c) | `src/backend/modules/documents/{service,index,migrations}.ts`, `src/core/contracts/api/documents.ts`, `src/renderer/features/documents/{DocumentView,DocumentsTab}.tsx`, **une entrée de `src/backend/modules/sync/recovery-fields.ts`** (v18.3), `tests/integration/documents-pc-partage.test.ts` (nouveau), `tests/integration/documents-pc-partage-poste.test.ts` (nouveau, (R5)), `tests/unit-web/documents-releve-droit.test.ts` (nouveau), `tests/unit-web/documents-releve.test.ts` (adapté), `tests/e2e/documents.spec.ts` si l'essai (10) y passe ; entrée de `migrations-frozen.test.ts` | **Q-SD-24** [D] (règle « auteur inconnu » ; v18.1 : « question à poser avant le moment A » selon la relecture, mineur 1 : posée et répondue) ; **D-FUITE-1** (§4.4), préparée, réécrite en v18.3, à poser avant le moment A | oui : un contrat additif, une migration (table propre au poste), une déclaration `replication` sans méthode captée, une entrée « sans effet répliqué », aucun fichier d'une autre tranche prise | **rouges à la tête, exécutés** : (1), (2), (3), (3b), (4), (4b), (5) ×3, (6), (6b) ×3, (11), et en v18.3 (R1), (R1b), (R2), (R3), (R6), (R8), (R9), (11b) ; **rouges à la tête par lecture** : (3) (champ du contrat), (6c), (7), (9), (10) ; **gardes** vertes à la tête, rouges sous leur mutation : (8b), (8c), (8d), (8e) (mutation exécutée), (8f), (9b), et en v18.3 (6d), (R2b), (R5), (R7), (R8b), (11c) ; (12) : essai de REGEN, vert à `5b62df41` avec le prototype par-dessus (§3.1) ; huit mutations de la v18.3 exécutées |
 | 4 | **`sd-SRV-VERIF`** (K), après `uc08-LIRE` et la validation de son chiffrage | chiffrage §1.3 (v18.2) : `-a` essais au point seulement (`tests/integration/point-verifie-tout*.ts`) ; `-b` `sync-server/authority.ts`, `sync/service.ts`, commit de contrat (genre de conflit) ; `-c` `authority.ts` (dépôt) ; `-d` avec T3 | aucune (REV-DR-7, REV-DR-8) ; chiffrage à valider | oui, sous-tranche par sous-tranche (chiffrage §1.3) | chiffrage §1.5 : au minimum le constat de la revue (écriture envoyée avec le jeton de Carla sur une décision qu'elle ne voit pas : refusée ; acceptée à la tête [V de la coordination]) ; inventaire rouge si une méthode captée manque |
 
 **Prête à la v18** (historique) : **T1c** seule. Les rangées 1 et 2 du tableau sont celles de la v17, gardées pour
@@ -5474,7 +5783,11 @@ et, à l'intégration, `migrations-frozen.test.ts` ; T12b n'a aucun fichier comm
 `sd-FUITE-PC` touche aussi `generate`, au même endroit que REGEN (avant la conservation `service.ts:1690`, exécutée hors
 de la transaction) ; d'où l'ordre, l'essai (12) et la livraison de la cession à UC08 (demande 13). P-8 refaite le
 2026-10-24 (`git fetch --all --prune`) : aucune branche ne touche `documents/**`, `renderer/features/documents/**` ni
-`contracts/api/documents.ts` (§1.3 duodecies).
+`contracts/api/documents.ts` (§1.3 duodecies). **v18.3** (P-8 refaite le 2026-10-24 au soir, §1.3 terdecies) : la seule
+branche non intégrée qui touche `documents/**` est UC08 (`5b62df41`, REGEN : `documents/service.ts`, +161 lignes, et
+`acces-regeneration.test.ts`) ; REGEN décide avant `syncOne(…, 'refuse')` : `sd-FUITE-PC` n'a plus rien à écrire dans
+`generate` ; seule la branche SD (T1c) touche `recovery-fields.ts`, d'où l'ordre `sd-T1c` → `sd-FUITE-PC` sur ce
+fichier (demande 21).
 
 **Non prêtes, avec la raison** :
 
@@ -5494,7 +5807,7 @@ de la transaction) ; d'où l'ordre, l'essai (12) et la livraison de la cession �
 | T13 | **avis juridique** sur le lien entre le connecteur et un serveur AGPL (condition humaine) ; T11, T3+T3v, CF-S (non construites) ; CF0 intégrée (`c48c2955`) ; moment A de `src/main/**` ; tours de `catalog.ts` et de `docs/guide/**` (v18.1 : T12b n'est plus une condition) |
 | T13s-O, T13s-C | **retirées** (v18.1 ; Q-SD-22, REV-EQ-1 ; §3.1) |
 | T13m | vérification Microsoft à la source (environnement, §4.3 point 4) ; T13 ; CF5 de la fiche `connecteurs` |
-| Tranches chiffrées (`sd-SRV-VERIF`, `sd-ECRIT-COPIE`, `sd-PC-COLLEGUE`, `sd-JETON-PC`, `sd-HEBERGE`, `sd-CERT`, `sd-DOC-ECRAN` ; v18.1 ; v18.2 : chiffrées) | validation du chiffrage par le propriétaire (plan, (e) 4 ; D-CH-1 à D-CH-4) ; `sd-SRV-VERIF` attend aussi `uc08-LIRE` ; `sd-ECRIT-COPIE` attend `sd-SRV-VERIF-a` et `-b`, T1c, T0r et le contrat de la grille ; `sd-PC-COLLEGUE`, T1c ; `sd-JETON-PC` et `sd-HEBERGE`, la confirmation des lectures de REV-EQ-2 à 4 (§4.3 point 34) ; `sd-HEBERGE` et `sd-CERT`, l'attribution de `hosting/**` (zone O suspendue, §3.5 demande 19) ; `sd-DOC-ECRAN`, `sd-FUITE-PC` (même écran) |
+| Tranches chiffrées (`sd-SRV-VERIF`, `sd-ECRIT-COPIE`, `sd-PC-COLLEGUE`, `sd-JETON-PC`, `sd-HEBERGE`, `sd-CERT`, `sd-DOC-ECRAN` ; v18.1 ; v18.2 : chiffrées) | relecture du chiffrage corrigé (v18.3) puis validation par le propriétaire (plan, (e) 4 ; D-CH-1 à D-CH-5) ; `sd-HEBERGE` : archive sans données du poste (demande 22) ; `sd-PC-COLLEGUE` : après `sd-FUITE-PC` sur `documents/service.ts` (v18.3) ; `sd-SRV-VERIF` attend aussi `uc08-LIRE` ; `sd-ECRIT-COPIE` attend `sd-SRV-VERIF-a` et `-b`, T1c, T0r et le contrat de la grille ; `sd-PC-COLLEGUE`, T1c ; `sd-JETON-PC` et `sd-HEBERGE`, la confirmation des lectures de REV-EQ-2 à 4 (§4.3 point 34) ; `sd-HEBERGE` et `sd-CERT`, l'attribution de `hosting/**` (zone O suspendue, §3.5 demande 19) ; `sd-DOC-ECRAN`, `sd-FUITE-PC` (même écran) |
 
 Points techniques ou de coordination, non bloquants pour T1c (§4.3 ; v18 : aussi les points 28 et 29 ; v18.1 : points 30
 à 33, et points 18, 19, 21 et 28 clos) : moments A
@@ -5546,7 +5859,9 @@ moment A de T12b et attribution de la rangée n° 18 du tableau juridique, rése
 - `UC42.replication-packs` (G, T7) ; `UC42.replication-imports` (DATA, T8) ; ERGO (U, T9) ;
 - **v18.1** : `UC26.documents-pc-partage` (FORMATS, zone SD, `sd-FUITE-PC` : lecture seule sans droit, jamais au nom
   d'un autre, REV-DO-3 (d) ; **v18.2** : rien d'enregistré tout seul pour une modification d'auteur inconnu, Q-SD-24 ;
-  marque d'ouverture propre au poste ; « prévu » à son moment A) ; à inscrire « prévu » après la validation du chiffrage :
+  marque d'ouverture propre au poste ; **v18.3** : marque valable dans la même ouverture de Project OS et tant que son
+  compte n'a pas quitté le poste ; entrée « sans effet répliqué » de `sync/recovery-fields.ts` (K, file après `sd-T1c`) ;
+  « prévu » à son moment A) ; à inscrire « prévu » après la validation du chiffrage :
   `UC42.serveur-verifie-tout` (K, `sd-SRV-VERIF`), `UC42.ecriture-depuis-copie` (K, FORMATS, `sd-ECRIT-COPIE`),
   `UC42.pc-collegue` (K, `sd-PC-COLLEGUE`), `UC42.jeton-par-pc` (K, `sd-JETON-PC`), `UC42.hebergements-choix` et
   `UC42.certificat-logiciel` (responsable selon l'attribution de `hosting/**`, demande 19 ; `sd-HEBERGE`, `sd-CERT`),
@@ -5585,6 +5900,12 @@ documentaire nouveau : le **chiffrage** du 2026-10-23, relu (demande 20). Statut
 2026-10-23 vise STU, SAV, PIL et SEC, et **transmet à SD** des demandes, §4.3 point 35) ; `sd-T3a-f` est encore
 « Inscrite, prévu » (registre à `70102898`, l. 626) : demande 12 gardée ; la cession à `uc08-REGEN` n'est pas inscrite :
 demande 13 complétée (couplage, livraison selon P-9).
+**v18.3 (2026-10-24)** : aucune tranche de code livrée (T1c en construction ; sa relecture hostile est en cours dans un
+autre arbre). Statut relu à `34932a51` (après `git fetch --all --prune`) : la coordination a répondu sur le chiffrage
+(`REP-20261024-INTEGRATION-STU-SAV-PIL.md`, §3 : « relecture hostile par la session SD » d'abord, présentation au
+propriétaire ensuite, avec celui de SAV) : faite, refusée, corrigée (demande 20) ; `sd-T3a-f` encore « prévu »
+(l. 343 et 626) : demande 12 gardée ; **`uc08-REGEN` poussée (`5b62df41`) sans cession inscrite** : demande 13 complétée
+selon `PROCEDURE.md` ; demandes nouvelles 21 (file de `recovery-fields.ts`) et 22 (archive de SAV).
 
 | Tranche | Commit | Fichiers | Ligne proposée pour le journal des contrats | Ligne proposée pour `STATUS.md` | Commandes et résultats |
 |---|---|---|---|---|---|
@@ -5592,8 +5913,9 @@ demande 13 complétée (couplage, livraison selon P-9).
 | T3a-f (SD ; K pour `sync/service.ts`, FORMATS pour l'essai des documents ; UC-42, UC-26) | `3fc1dfe`, `c76c0dd` sur `claude/chantier-sd-documents` (absents de la branche d'intégration à `128724b4` ; fusion sans conflit) | `src/backend/modules/sync/service.ts` (ligne du bilan et son commentaire, `:3036-3073`) ; `tests/integration/sync-depot-ecrivain-limite.test.ts` (option `second` de `chain()`, titre de (12), essais (13) et (14)) ; `tests/integration/documents-one-gros.test.ts` (en-tête, gardes de course par lien (c1), (c2)) | aucune (texte du bilan seulement ; ni contrat, ni migration, ni écran) | « T3a-f intégrée (`<hash>`) : bilan des dépôts refusés exact sur un poste à plusieurs comptes ; gardes de course par lien (c1), (c2) des gros `.one`. » (texte du rapport du constructeur) | essais ciblés (`sync-depot-ecrivain-limite`, `documents-one-gros`) : 2 fichiers, **40/40 verts** à `c76c0dd` (39/39 à `3fc1dfe`) ; `npm run typecheck` : 0 ; `npm run lint:boundaries` : « conformes » (aux deux commits) ; `npm run lint:overlaps` : « aucun chevauchement trouvé » (à `3fc1dfe`) ; **suite complète** (à `3fc1dfe`, `TMPDIR=/dev/shm/t3af npx vitest run --maxWorkers=3`) : 5524 essais, **5370 verts**, **10 rouges d'environnement connus** (lecteur OneNote facultatif absent, chemins sous `/dev`), 5 échecs attendus, 139 ignorés ; les 6 fichiers rouges rejoués sans la modification rendent les mêmes 10 rouges ; mutations : (13) rouge à la tête et si le compte de l'écriture trouvée est nommé, (11) rouge si la première forme est toujours rendue, (c1) et (c2) rouges sans `noFollow` (`documents/service.ts:1829`, `:2017`), (14) rouge sans le prédicat `carries` ; contrôles de texte : 5 `it.skipIf(process.platform === 'win32')`, en-tête « cinq », « droit rendu » absent ; **relecture hostile approuvée**, 2 mineurs corrigés par `c76c0dd` (essai (14) ; borne `LIMIT 2000` dite dans le commentaire) ; suite complète et `lint:overlaps` non relancés à `c76c0dd` (un commentaire et un essai du même fichier) [V du constructeur et du relecteur] |
 
 **Demandes à la coordination** (fichiers qui ne sont pas à la session SD ; rien n'y est modifié par la v17, la v18, la
-v18.1 ni la v18.2 ; points 10 et 11 nouveaux en v18 ; 12 à 19 nouveaux en v18.1 ; **20 nouveau en v18.2, 13 complété** ;
-statut de chacune à `976bcdce`, relu à `70102898` en v18.2 : inchangé) :
+v18.1, la v18.2 ni la v18.3 ; points 10 et 11 nouveaux en v18 ; 12 à 19 nouveaux en v18.1 ; 20 nouveau en v18.2, 13
+complété ; **21 et 22 nouveaux en v18.3, 13 et 20 complétés** ; statut de chacune à `976bcdce`, relu à `70102898` en
+v18.2 et à `34932a51` en v18.3 : inchangé, sauf la réponse sur le chiffrage, demande 20) :
 1. **`docs/formats/LECTEUR_ONE.md`, l. 11** (note du constructeur de T2c, notes du 2026-10-20, l. 129) : texte actuel [V] :
    « … la même capture par descripteur, limitée à 16 Mio » ; ajout proposé, mot pour mot : « Au-delà de 16 Mio (taille
    relevée sans suivre les liens), le fichier est conservé sans lecteur, sans texte extrait, avec la mention « texte non
@@ -5711,6 +6033,31 @@ statut de chacune à `976bcdce`, relu à `70102898` en v18.2 : inchangé) :
       à `976bcdce`, aucune tranche n'est sur ce fichier [V, P-8, §1.3 undecies] ;
     - **côté serveur** (« PC et serveur ») : aucun document ne passe aujourd'hui par le point ; la règle de génération au
       serveur viendra avec T3 et `sd-SRV-VERIF` (zone SD), sans cession.
+    - **v18.3 : REGEN poussée sans cession inscrite** (relecture de la v18.2, minor A6) [V, `git fetch --all --prune` le
+      2026-10-24, `git log`, `git diff`] : `uc08-REGEN` est sur `origin/claude/chantier-uc08-visibilite` à `5b62df41`
+      (2026-10-24 20:22 Z), +161 lignes dans `documents/service.ts` et `tests/integration/acces-regeneration.test.ts`
+      (+385) ; la fiche UC08 v19 (`0568e518`, à relire) la dit « approuvée au second tour », annonce des finitions
+      `uc08-REGEN-f` (`ba3586e3`, non poussé [N]) et un passage plus tardif `uc08-REGEN-P`, et écrit : « passage de
+      `documents/service.ts` à `uc08-REGEN`, `-f`, `-P` (cédé par SD) à inscrire » (l. 802). Le registre à `34932a51`
+      n'a **aucune rangée** pour `documents/service.ts` et aucune livraison de cession. **Demande, selon `PROCEDURE.md`** :
+      (1) la partie « `documents/service.ts` » de REGEN est **bloquée** tant que la cession n'est pas attribuée (P-4 :
+      « un chevauchement à résoudre empêche d'attribuer ou d'intégrer la partie concernée » ; moment C, point 4 :
+      « Intégrer seulement si la branche ne contient aucune partie bloquée ») ; (2) la coordination fait le **moment B**
+      de la cession (« Le chantier n'élargit jamais seul : il écrit sa demande » : faite par SD, demande 13, et par UC08,
+      fiche v19 l. 802) : registre mis à jour (rangée d'ordre de passage `uc08-REGEN` (et `-f`) → `sd-FUITE-PC` → …),
+      contrôle ciblé `node scripts/controle/check-overlaps.mjs --chantier UC08` et `--chantier SD`, revue indépendante
+      (`MOMENT = élargissement`) ; (3) consigne livrée **à chaque session** (UC08 et SD) avec preuve dans
+      `docs/coordination/LIVRAISONS.md` (moment B, point 4 ; P-10) et recopiée dans les deux fiches (P-9) ; (4) au
+      **moment C** de REGEN, fusion à blanc complète et `npm run verify`. Position de la session SD (zone SD) : rien ne
+      s'oppose à la cession pour REGEN et ses finitions `-f`, dans le périmètre lu à `5b62df41` (`generate`,
+      `regenerationSources`, `assertReadsEveryUsedItem`, l'essai) ; `uc08-REGEN-P` demande son propre rang à son moment
+      A ; la coordination tranche. Faits vérifiés pour elle : fusion à blanc textuelle de `5b62df41` sur
+      `origin/claude/cool-curie-c6snmd` (`34932a51`) et sur la branche SD (`0a75f449`) : **sans conflit** (`git
+      merge-tree --write-tree`, code 0) ; `documents/**` identique à `976bcdce` sur les deux ; essais de REGEN à
+      `5b62df41` : 17 sur 17 verts, et verts avec le prototype de `sd-FUITE-PC` par-dessus (§1.3 terdecies).
+    - **Effet sur l'essai (12)** (v18.3) : il n'est plus « conditionnel » : c'est l'essai de REGEN
+      `acces-regeneration.test.ts:241`, vert à `5b62df41` ; `sd-FUITE-PC` le rejoue à son tour ; l'ordre de la décision
+      de REGEN (avant `syncOne(…, 'refuse')`) rend inutile toute écriture de `sd-FUITE-PC` dans `generate`.
 14. **`docs/STATUS.md:73` (UC-26)** (v18.1 ; relevé aussi par la coordination, `domaine-D-2026-10-20.md:396-397`) : le
     texte dit encore « aucune coédition construite : T13 et T13s attendent l'avis juridique » ; proposé : « coédition :
     connecteur seulement, aucun serveur fourni (Q-SD-22, Q-SD-23, REV-EQ-1) ; T13s retirée ; T13 réécrite (solutions
@@ -5741,19 +6088,37 @@ statut de chacune à `976bcdce`, relu à `70102898` en v18.2 : inchangé) :
     tranches (moment B, P-1), ou rang laissé à O ; à faire après le chiffrage, avant leur moment A.
 20. **Livraison du chiffrage du 2026-10-23** (v18.2 ; plan de reprise, (d) SD point 3 et (e) 4 ; relecture de la v18.1,
     mineur 7) : document `docs/conception/propositions-2026-10-17/sync-documents-chiffrage-2026-10-23.md`, commit
-    `4a7e33c3` (proposition, non relue), **relu et corrigé** par le commit de cette v18.2 (totaux refaits par script : 46 à
+    `4a7e33c3` (proposition, non relue), **relu et corrigé** par le commit de la v18.2 (totaux refaits par script : 46 à
     76 cycles [H] pour les treize tranches nouvelles, 49 à 80 avec le rappel de `sd-FUITE-PC` ; version allégée : 87 à 130
-    avant la sortie, 47 à 65 après). **Demandé à la coordination** : (a) l'accepter comme livrable de l'étape 3 du plan
+    avant la sortie, 47 à 65 après ; **v18.3** : 46 à 76,5 et 49 à 81,5 ; documents en équipe 84 à 126 avant la sortie,
+    sans le dépôt de Carla ; avant la sortie, tout compris : 124,5 à 192,5 ; voir la fin de ce point). **Demandé à la coordination** : (a) l'accepter comme livrable de l'étape 3 du plan
     ou dire ce qui manque ; (b) le **présenter au propriétaire** pour validation avant toute construction de
     `sd-SRV-VERIF` et `sd-ECRIT-COPIE` (plan, (e) 4), avec la **première version allégée** (REV-EQ-5 (c) : « la
     coordination vous présente […] ; D-SD-0 reste la cible et rien n'est retiré sans votre accord ») et les questions
-    préparées **D-CH-1 à D-CH-4** (chiffrage §7 ; fiche §4.4), en un seul message ; (c) faire confirmer en même temps les
-    lectures de REV-EQ-2 à REV-EQ-4 et de REV-IA-1 (plan, (e) 2 ; §4.3 point 34), dont dépendent `sd-JETON-PC` et
+    préparées **D-CH-1 à D-CH-4** (v18.3 : **D-CH-1 à D-CH-5**) (chiffrage §7 ; fiche §4.4), en un seul message ; (c) faire
+    confirmer en même temps les lectures de REV-EQ-2 à REV-EQ-4 et de REV-IA-1 (plan, (e) 2 ; §4.3 point 34), dont
+    dépendent `sd-JETON-PC` et
     `sd-HEBERGE` ; (d) dire si la règle « secret de coédition au point » (T13 (d)) doit revenir au propriétaire ;
     (e) inscrire au registre, à leur moment A, les lignes proposées (§3.4) et les rangs de l'ordre de passage proposés
     (chiffrage §6) ; (f) ses points ouverts pour la coordination (chiffrage §9, dont le responsable de « voir pour
     modifier » et le rang de `uc08-LIRE`). Preuve attendue : une entrée de `docs/coordination/LIVRAISONS.md` (P-10). La
-    session SD ne pose aucune de ces questions elle-même.
+    session SD ne pose aucune de ces questions elle-même. **v18.3** : la coordination a demandé « d'abord une relecture
+    hostile » (`REP-20261024-INTEGRATION-STU-SAV-PIL.md`, §3) : faite le 2026-10-24, **refusée** (majeur B1 : D-CH-1 et
+    D-CH-2 se recouvraient sur le dépôt de Carla, coût « avant la sortie » partiel ; mineurs B2 à B4), corrigée par la
+    v18.3 (section 18 quater) ; **à relire** avant la présentation ; questions désormais **D-CH-1 à D-CH-5** ; coût avant
+    la sortie, tout compris, avec les options recommandées : **124,5 à 192,5** cycles [H] (chiffrage §7, fin).
+21. **File de `src/backend/modules/sync/recovery-fields.ts`** (v18.3 ; relecture de la v18.2, minor A3) : `sd-FUITE-PC` y
+    ajoute une entrée (`'documents.pathToOpen': station(…)`, §3.1 (g bis)). La file du registre (l. 598 à `34932a51`)
+    est « `sd-T1c` → `ap-T15` → `ap-T14` (R-INV) ; les tranches de SD qui y ajoutent leurs champs après `sd-T1c` […]
+    s'inscrivent ici à leur moment A, à leur rang ». Demande : inscrire `sd-FUITE-PC` dans cette file **après `sd-T1c`**,
+    à son moment A ; son rang face à `ap-T15` et `ap-T14` suit l'ordre des moments A (une à la fois) ; la coordination
+    tranche. La session SD ne modifie pas le registre.
+22. **Archive d'état initial sans données du poste pour `sd-HEBERGE`** (v18.3 ; relecture hostile du chiffrage, minor B3 ;
+    chiffrage §3.1 et §9 point 8) : aucune tranche de SAV ne la porte (fiche SAV à `34932a51`), et SAV-1b (ligne
+    `UC03.sauvegarde-toujours-chiffree`, registre l. 325) réserve l'archive en clair aux appels imbriqués et au
+    processus du point. Demande : la rattacher à une tranche de SAV (P-9 : demande recopiée dans la fiche SAV et livrée à
+    sa session), ou donner à `sd-HEBERGE` un passage C-3 sur `backup/archive.ts` après SAV-1b (file `backup/index.ts`,
+    l. 608) ; le chiffrage compte 1 cycle pour elle dans `sd-HEBERGE`.
 
 ---
 
@@ -6176,13 +6541,22 @@ mot pour mot de `docs/DECISIONS.md` à `976bcdce` ; effet [P]) :
     une révision suivante, en proposant un rang (« La zone de SD prime », l. 80). Effet déjà connu sur cette fiche :
     D-SEC-1 et PIL-CR-1 demandent un passage sur `documents/service.ts`, dont la file est proposée par la demande 13 du
     §3.5 (`uc08-REGEN` → `sd-FUITE-PC` → …) ; la fonction unique « lit chaque élément vivant du projet » (registre à
-    `70102898`, ligne `UC20.voir-tout-pilotage`) sera « port pour REGEN » : sans effet sur `sd-FUITE-PC`.
-36. **`uc08-REGEN` dite « en construction » avant l'inscription de la cession** [O, coordination ; v18.2]. La fiche
-    `uc08-visibilite` v18 (`1dd06a78`, à relire) écrit REGEN « en construction » dans
-    `.claude/worktrees/agent-a287c302c7e58775d`, commit `9aa5d475` « non poussé » (l. 210, l. 792) ; ni cet arbre ni ce
-    commit ne sont visibles d'ici [N, `git worktree list`, `git cat-file`] ; le registre à `70102898` n'inscrit pas encore
-    la cession demandée (§3.5, demande 13 ; aucune rangée d'ordre pour `documents/service.ts`). La coordination inscrit la
-    cession (moment B, P-9) avant d'intégrer REGEN ; `sd-FUITE-PC` n'est pas en construction.
+    `70102898`, ligne `UC20.voir-tout-pilotage`) sera « port pour REGEN » : sans effet sur `sd-FUITE-PC`. **v18.3** :
+    REGEN est poussée (`5b62df41`) ; la fiche UC08 v19 (`0568e518`, à relire) prévoit `uc08-REGEN-P`, qui remplacera la
+    boucle de REGEN par cette fonction (passage de plus sur `documents/service.ts`, rang à son moment A, demande 13) ;
+    toujours sans effet sur la règle de `sd-FUITE-PC` (elle ne touche pas `generate`). Ces demandes restent non traitées
+    par la v18.3 (consigne limitée à la relecture de la v18.2).
+36. **`uc08-REGEN` construite et poussée avant l'inscription de la cession** [O, coordination ; v18.2 ; **v18.3** :
+    relecture de la v18.2, minor A6]. v18.2 : la fiche `uc08-visibilite` v18 (`1dd06a78`) écrivait REGEN « en
+    construction » dans `.claude/worktrees/agent-a287c302c7e58775d`, commit `9aa5d475` « non poussé » (l. 210, l. 792),
+    non visible d'ici [N]. **v18.3** [V, `git fetch --all --prune` le 2026-10-24] : REGEN est **poussée** sur
+    `origin/claude/chantier-uc08-visibilite` à `5b62df41` (2026-10-24 20:22 Z ; le fetch de la v18.2 était antérieur) :
+    `documents/service.ts` +161 lignes, `acces-regeneration.test.ts` +385 ; la fiche UC08 v19 (`0568e518`) la dit
+    approuvée et annonce `uc08-REGEN-f` (`ba3586e3`, non poussé [N]) et `uc08-REGEN-P` ; c'est la seule branche non
+    intégrée qui touche `documents/**` (le §1.3 duodecies et la v18.2 disaient « non visible d'ici [N] » : dépassé).
+    Le registre à `34932a51` n'inscrit toujours pas la cession : la partie `documents/service.ts` de REGEN est bloquée
+    jusqu'au moment B de la coordination (P-4) ; demande 13 complétée selon `PROCEDURE.md` (§3.5) ; `sd-FUITE-PC` n'est
+    pas en construction. L'essai (12) est tenu par REGEN (`acces-regeneration.test.ts:241`), exécuté vert.
 37. **Numéros de ligne de `docs/DECISIONS.md`** [O, coordination ; v18.2] : la fiche cite ses lignes à `976bcdce` dans les
     sections non changées ; à `4a7e33c3` (tête de la branche SD), Q-SD-24 est insérée à la l. 209 : toute ligne de
     `976bcdce` à partir de la l. 209 avance d'une ligne (UC08-RELIRE-DOC `:219`, « priment » `:245`, REV-DR-7 `:258`,
@@ -6193,56 +6567,80 @@ La v9 avait aussi deux points désormais retirés : la « lecture [C] » de D-SD
 les replis des sondes de départ de T0n (résultats attendus fixés : (xvii), pc3-close, A5). La v11 avait trois questions au
 propriétaire (D-SD-14, D-SD-15, D-SD-16), tranchées le 19 octobre (§4.2).
 
-### 4.4 Questions au propriétaire : Q-SD-24 posée et répondue ; D-FUITE-1 et D-CH-1 à D-CH-4 préparées, non posées ; cas (ii), (iv) et (v) clos sans objet
+### 4.4 Questions au propriétaire : Q-SD-24 posée et répondue ; D-FUITE-1 et D-CH-1 à D-CH-5 préparées, non posées ; cas (ii), (iv) et (v) clos sans objet
 
 **v18.2** : la session SD a posé le 2026-10-23 la question du §4.3 point 30, que la relecture de la v18.1 jugeait métier
 (mineur 1) : réponse **Q-SD-24** (§4.2 ter), appliquée à `sd-FUITE-PC` (§3.1). **Questions préparées, non posées** (la
 session ne les pose pas ; la coordination les présente au propriétaire, après la validation du chiffrage pour les
 D-CH) :
 
-**D-FUITE-1 — Sur le PC d'une personne de l'équipe, faut-il demander aussi quand le document a été ouvert hors de
-Project OS ?** (suite de Q-SD-24 ; à poser avant le moment A de `sd-FUITE-PC`)
-- *Ce que Project OS sait* : il ne sait pas qui utilise un PC ; il sait combien de comptes l'espace connaît, et qui a
-  ouvert un document par « Ouvrir pour modifier ». Sans contrôle d'accès, ou avec un seul compte, rien ne change
-  (personne d'autre ne peut être l'auteur dans le logiciel) ; la personne qui a ouvert le document par « Ouvrir pour
-  modifier » et qui revient dans Project OS garde l'enregistrement automatique à son nom (lecture de la session : Q-SD-24
-  vise un document « que personne n'a ouvert depuis Project OS »).
-- *Exemple* : Léa travaille seule sur son portable ; l'espace d'équipe connaît dix comptes. Elle ouvre le compte rendu
-  par un double-clic dans l'Explorateur Windows, le modifie dans Word, puis revient dans Project OS.
+**D-FUITE-1 — Sur un PC qu'une seule personne utilise, faut-il quand même demander avant d'enregistrer une modification
+faite hors de Project OS ?** (suite de Q-SD-24 ; à poser avant le moment A de `sd-FUITE-PC` ; **v18.3** : réécrite après
+la relecture de la v18.2, majeur A1 ; la v18.2 disait que la personne qui revient « garde l'enregistrement automatique à
+son nom » sans limite, et qu'« avec un seul compte, rien ne change » : inexact)
+- *Ce que Project OS sait* : il ne sait pas qui est devant le PC, ni qui tape dans Word. Il sait combien de comptes
+  l'espace connaît, quel compte est choisi sur le PC, et qui a cliqué « Ouvrir pour modifier ». La règle prévue
+  (Q-SD-24) :
+  - sans contrôle d'accès, ou avec un seul compte actif : l'enregistrement reste automatique, comme aujourd'hui ; sauf si
+    un autre compte, désactivé depuis, avait ouvert ce document : il faut alors l'enregistrer à la main, une fois ;
+  - Léa, qui a cliqué « Ouvrir pour modifier », garde l'enregistrement automatique à son nom **tant qu'elle n'a pas
+    quitté Project OS ni laissé la place à un autre compte** ;
+  - dans tous les autres cas, Project OS signale « document modifié hors du logiciel, auteur inconnu » et n'enregistre
+    rien tout seul ; une personne qui a le droit de modifier clique « Enregistrer comme nouvelle version » : la version
+    est à son nom, avec la mention « modification faite hors du logiciel ».
+- *Exemple* : Léa travaille seule sur son portable ; l'espace d'équipe connaît dix comptes. Le soir, elle ferme Project
+  OS mais laisse le compte rendu ouvert dans Word ; le lendemain matin, elle le termine, l'enregistre, puis rouvre
+  Project OS. (Même chose si elle l'ouvre par un double-clic dans l'Explorateur Windows.)
 - *Options* :
-  - **(a) Demander aussi (Recommandé)** : Project OS signale « document modifié hors du logiciel, auteur inconnu » ; Léa
-    clique « Enregistrer comme nouvelle version » ; la version est à son nom, avec la mention « modification faite hors
-    du logiciel ». Quand elle ouvre par « Ouvrir pour modifier », rien ne change. Coût : compris dans `sd-FUITE-PC`.
-  - **(b) Un réglage « ce PC n'est utilisé que par moi »** : sur ce PC, l'enregistrement reste automatique à son nom, même
-    pour un document ouvert depuis l'Explorateur. Risque : si quelqu'un d'autre utilise ce PC, sa modification part au
-    nom de Léa (la fuite revient sur ce PC). Coût : +0,5 à 1 cycle [H].
-- *Recommandation* [P] : (a) : c'est Q-SD-24 appliquée telle quelle, sans réglage de plus ; le coût pour Léa est un clic,
-  seulement quand elle n'est pas passée par Project OS.
+  - **(a) Demander aussi (Recommandé)** : Project OS signale « auteur inconnu » ; Léa clique « Enregistrer comme nouvelle
+    version » ; la version est à son nom, avec la mention « modification faite hors du logiciel ». Pour éviter ce clic,
+    elle repasse par « Ouvrir pour modifier » quand elle rouvre Project OS, avant de reprendre dans Word. Coût : compris
+    dans `sd-FUITE-PC`.
+  - **(b) Un réglage « ce PC n'est utilisé que par moi »** : sur ce PC, l'enregistrement reste automatique au nom du
+    compte choisi, même après une fermeture de Project OS ou une ouverture par l'Explorateur. Risque : si quelqu'un
+    d'autre utilise ce PC sans changer de compte, sa modification part au nom de Léa (la fuite revient, sur ce PC
+    seulement). Coût : +0,5 à 1 cycle [H].
+- *Recommandation* [P] : (a) : c'est Q-SD-24 appliquée telle quelle, sans réglage à oublier ; le prix pour Léa est un
+  clic, seulement quand elle n'est pas passée par « Ouvrir pour modifier » depuis la dernière ouverture de Project OS.
 
-**D-CH-1 à D-CH-4** (chiffrage du 2026-10-23, §7, **renvoi** ; relues par la v18.2 : langage simple, exemple, options et
-recommandation présents [V, lecture] ; coûts refaits par script, chiffrage §8) :
+**D-CH-1 à D-CH-5** (chiffrage du 2026-10-23, §7, **renvoi** ; relues par la v18.2 : langage simple, exemple, options et
+recommandation présents [V, lecture] ; coûts refaits par script, chiffrage §8 ; **v18.3** (relecture hostile du
+chiffrage) : D-CH-1 et D-CH-2 rendues exclusives (le dépôt de Carla n'est que dans D-CH-1), coût « avant la sortie » tout
+compris ajouté, D-CH-3 à choix multiple, D-CH-5 nouvelle) :
 - **D-CH-1** — Quand on ne voit qu'une partie d'un projet, que peut-on modifier depuis son propre PC dès la première
   version ? Exemple : Carla fait avancer « Relancer le fournisseur », Rémi rédige le compte rendu du 12 mars, Carla
   dépose le devis, Rémi voudrait créer la réunion d'avril. Recommandé : (1) ses éléments, ses réunions et le dépôt d'un
   document lié ; créer ou supprimer depuis une copie après la première version (19 à 30 cycles [H]) ; autres options :
-  (2) tout ce que la grille marque « Modifier » (23 à 37) ; (3) ses éléments et le dépôt seulement (10 à 16).
+  (2) tout ce que la grille marque « Modifier » (23 à 37) ; (3) ses éléments et le dépôt seulement (10 à 16). v18.3 :
+  **seule question sur le dépôt de Carla** ; ses prérequis hors des documents en équipe (`sd-ECRIT-COPIE-a`,
+  `sd-SRV-VERIF-a`, `-b`, `-d`) : 12 à 20 cycles, écrits à côté de son coût.
 - **D-CH-2** — Documents en équipe : que garde-t-on pour la sortie ? (REV-EQ-5 (c) : présentée par la coordination ; rien
   n'est retiré de D-SD-0 sans l'accord du propriétaire.) Exemple : Bruno reçoit le CDC généré par Léa et dépose sa
   version 2, mais ne peut pas le régénérer sur son PC tant que les modèles ne voyagent pas. Recommandé : (1) version
-  allégée, dépôt de Carla compris (avant la sortie 87 à 130 cycles [H], après 47 à 65) ; autres : (2) la même sans le
-  dépôt de Carla (84 à 125) ; (3) tout D-SD-0 avant la sortie (134 à 195).
-- **D-CH-3** — Sur une machine dédiée, comment le serveur commun démarre-t-il sans le logiciel ? Exemple : la mairie
-  l'installe sur une machine virtuelle du service informatique. Recommandé : (1) le logiciel prépare un « kit
-  d'installation » que le service informatique installe comme service, sans droit d'administrateur demandé par le
-  logiciel (6 à 9 cycles [H]) ; autres : (2) le logiciel installe lui-même le service sur ce PC Windows, avec un
-  administrateur à l'installation et à chaque mise à jour (8 à 12) ; (3) démarrage à l'ouverture de la session Windows
-  (7 à 10).
+  allégée (avant la sortie 84 à 126 cycles [H], après 47 à 65) ; autre : (2) tout D-SD-0 avant la sortie (131 à 191).
+  v18.3 : sans le dépôt de Carla (D-CH-1) ; la v18.2 proposait « dépôt de Carla compris » (87 à 130), « sans » (84 à
+  125) et « tout D-SD-0 » (134 à 195).
+- **D-CH-3** — Sur une machine dédiée, quelles façons de démarrer le serveur commun sans le logiciel faut-il proposer ?
+  (v18.3 : plusieurs réponses possibles, REV-EQ-2 « laisser le choix selon l'infrastructure ».) Exemple : la mairie
+  l'installe sur une machine virtuelle du service informatique. (1) le logiciel prépare un « kit d'installation » que
+  le service informatique installe comme service, sans droit d'administrateur demandé par le logiciel (recommandé,
+  toujours proposé : 6 à 9 cycles [H]) ; en plus, au choix : (2) l'installation du service par le logiciel sur un PC
+  Windows, avec un administrateur à l'installation et à chaque mise à jour (+2 à +3) ; (3) le démarrage à l'ouverture
+  de la session Windows (+1).
 - **D-CH-4** — Qui peut retirer un PC de l'équipe ? Exemple : Léa perd son portable un dimanche. Recommandé : (1)
   l'administrateur, et la personne elle-même pour ses propres PC (4,5 à 7 cycles [H]) ; autre : (2) l'administrateur
   seul (4 à 6).
-Ces quatre questions dépendent de lectures de la revue encore « à confirmer » (§4.3 point 34, pour D-CH-3 et D-CH-4) et
-de la validation du chiffrage (plan, (e) 4) ; la coordination les présente ensemble, en un seul message, après cette
-validation.
+- **D-CH-5** (v18.3, relecture hostile du chiffrage, minor B4 : la v18.2 en faisait une lecture [P] laissée à la
+  coordination) — Carla peut-elle confier à quelqu'un d'autre une action qu'elle fait avancer ? Exemple : avant ses
+  congés, Carla voudrait mettre le nom de Bruno à la place du sien sur « Relancer le fournisseur ». Recommandé : (1) oui,
+  comme les autres champs (pas de droits par champ, REV-DR-12 (h)) ; l'écran la prévient que l'action quittera son PC ;
+  coût compris ; autres : (2) retirer son nom seulement (+1 à 2 cycles [H]) ; (3) non (+1 à 2).
+- **Coût avant la sortie, tout compris** (v18.3 ; chiffrage §7, fin ; sans double compte) : **124,5 à 192,5** cycles [H]
+  avec les options recommandées (socle 32–48, documents gardés 52–78, serveur qui vérifie tout 7–13, écriture depuis une
+  copie 19–30, PC d'un collègue 2–3,5, jetons 4,5–7, hébergement et certificat 8–13) ; après la sortie 47–65.
+Ces cinq questions dépendent de lectures de la revue encore « à confirmer » (§4.3 point 34, pour D-CH-3 et D-CH-4), de
+la relecture du chiffrage corrigé (v18.3) et de sa validation (plan, (e) 4) ; la coordination les présente ensemble, en
+un seul message, après cette validation.
 
 **v18.1** (historique) : **aucune question en attente**. Le défaut majeur de la relecture de la v18 (cas (ii) compté comme
 entièrement répondu) a été réglé par les questions de suivi **Q-SD-20** (administrateur à chaque mise à jour) et
@@ -6459,19 +6857,22 @@ correctifs de sécurité du serveur fourni) :
 | (**sans objet depuis la v18.1** : aucun serveur fourni, T13s retirée) **Serveur sous WSL 2 injoignable dans un sens** (NAT : Linux ne joint Windows que par l'adresse de l'hôte) | Rappel ou lecture en échec ; coédition limitée au poste du point | T12b sections 2 et 7 par mode ; point en HTTPS sur une adresse joignable ; adresses dans la configuration signée ; essais T13s (8), (8c) |
 | (**sans objet depuis la v18.1** : aucun serveur fourni, T13s retirée) **Limites de l'édition gratuite** (CODE : 10 documents, 20 connexions [S] ; ONLYOFFICE : 20 utilisateurs recommandés) | Refus ou lenteur au-delà, sans explication ; « au choix de l'admin » restreint en pratique sans que le propriétaire l'ait su | Ligne « Limites gratuites » par serveur en section 10 de T12b, contrôlée par (6c) ; cas (ii) si elles restreignent le choix ou ne sont pas établies (§4.4, v17) ; v18 : `restreignent le choix` pour les deux, réponse citée muette sur les limites (§4.3 point 28) ; limites affichées au choix du serveur (T13s) ; essai réel (T13) |
 | Modèle privé `own-account` enregistré sur les postes des autres comptes | Schéma refusé en R-48 | Portée de **table** `account` (T4p, essai (6)) |
-| **Modification enregistrée au nom d'un autre** (PC partagé ; v18.1 ; v18.2 : règle de Q-SD-24) | Version « de Bruno » qui porte le travail d'Olga ; trace fausse (D-Q14, REV-DO-3 (d)) | `sd-FUITE-PC` v18.2 : lecture seule sans droit ; aucune version enregistrée toute seule pour une modification d'auteur inconnu ; dépôt explicite avec la mention ; marque propre au poste jamais écrasée, réarmée par son titulaire ; essais (1) à (12) ; limite écrite (L1) : deux personnes sur la même session Windows au même moment |
-| **Régression du relevé automatique** (v18.2 ; défauts (ii) et (iii) de la relecture de la v18.1) | Versions « hors application » plus enregistrées pour le compte lui-même ou en mode individuel (UC-27) | règles K0 et K1 ; gardes (8b) à (8e), rouges sous mutation (exécuté) ; D-FUITE-1 préparée pour le PC d'équipe utilisé par une seule personne |
+| **Modification enregistrée au nom d'un autre** (PC partagé ; v18.1 ; v18.2 : règle de Q-SD-24 ; v18.3 : marque bornée) | Version « de Bruno » qui porte le travail d'Olga ; trace fausse (D-Q14, REV-DO-3 (d)) ; v18.2 : modification faite plus tard hors du logiciel au nom de la titulaire d'une marque sans fin, ou d'un compte unique malgré la marque d'un autre (relecture de la v18.2, majeur A1) | `sd-FUITE-PC` v18.3 : lecture seule sans droit ; aucune version enregistrée toute seule pour une modification d'auteur inconnu ; dépôt explicite avec la mention ; marque propre au poste jamais écrasée, réarmée par son titulaire, **valable dans la même ouverture de Project OS et tant que son compte n'a pas quitté le poste** ; K0 effacé par la marque d'un autre compte sur la dernière version ; essais (1) à (12), (R1) à (R9), huit mutations exécutées ; limite écrite (L1, réécrite) : deux personnes qui travaillent au même moment sous le compte choisi |
+| **Régression du relevé automatique** (v18.2 ; défauts (ii) et (iii) de la relecture de la v18.1 ; v18.3 : prix de la borne) | Versions « hors application » plus enregistrées pour le compte lui-même ou en mode individuel (UC-27) ; v18.3 : après un changement de compte ou une fermeture de Project OS, sa propre modification devient « auteur inconnu » (dépôt avec la mention) | règles K0 et K1 ; gardes (8b) à (8e), (R2b), (R8b), rouges sous mutation (exécuté) ; prix écrit ((4b), (L6)) ; D-FUITE-1 préparée, réécrite, pour le PC d'équipe utilisé par une seule personne |
+| **Ouverture versée au dossier de récupération** (v18.3 ; relecture de la v18.2, minor A3) | Chaque « Ouvrir pour modifier » d'un poste inscrit devient une entrée « travail non accepté » au réalignement | entrée « sans effet répliqué » de `recovery-fields.ts` (§3.1 (g bis)) ; essai (R5), rouge sans elle (exécuté) ; passage après `sd-T1c` (demande 21) |
+| **Relecture de la copie à chaque ouverture** (v18.3, minor A5) | Attente à « Ouvrir pour modifier » sur une grosse copie ou un partage réseau | relecture seulement sans marque valide ((b0)) ; coût écrit (§3.1 (b)) ; copie verrouillée : consultation pour les autres, copie rendue à la titulaire (essai (R9)) |
 | **Déclaration `replication` du module `documents`** (v18.2) | Méthodes `documents.*` captées par erreur, ou opération appelante rendue non capturable par un appel imbriqué (`dispatcher.ts:245`) | `uncapturedMethods: ['documents.*']` ; essai (9b) ; appelants imbriqués relus (`packs`, `extensions` : déjà non captés) ; T3 reprend la déclaration |
 | **Champ du connecteur sans aide « où trouver cette donnée »** (v18.1) | Administrateur bloqué, connexion abandonnée (Q-SD-23) | Aide déclarée par l'adaptateur pour chaque champ, essai de structure (14) de T13 ; aides relues à la source |
 | **Serveur commun qui accepte une écriture que le compte ne voit pas** (v18.1) | Écriture non autorisée acceptée au point (REV-DR-7, REV-DR-8 ; constat [V] de la coordination) | `sd-SRV-VERIF`, en priorité après la validation de son chiffrage |
-| **Deux tranches à la fois sur `documents/service.ts`** (`uc08-REGEN`, `sd-FUITE-PC`, PIL-CR-1 ; v18.1 ; v18.2 : et D-SEC-1) | Corrections qui se contredisent dans `generate` (même endroit, avant la conservation `:1690`) ou dans le relevé | Rangée nouvelle de la table d'ordre de passage, livraison de la cession selon P-9 et essai (12) (§3.5, demande 13) |
+| **Deux tranches à la fois sur `documents/service.ts`** (`uc08-REGEN`, `sd-FUITE-PC`, PIL-CR-1 ; v18.1 ; v18.2 : et D-SEC-1 ; v18.3 : REGEN poussée à `5b62df41` sans cession inscrite, `-f` et `-P` annoncées) | Corrections qui se contredisent dans `generate` (même endroit, avant la conservation `:1690`) ou dans le relevé ; v18.3 : intégration d'une partie non attribuée | Rangée nouvelle de la table d'ordre de passage, moment B et livraison de la cession selon P-9 et P-10, partie bloquée jusque-là (P-4), essai (12) (§3.5, demande 13) ; v18.3 : REGEN décide avant `syncOne`, fusion à blanc sans conflit, (12) exécuté vert |
 
 ---
 
 ## 6. Estimation recalculée [H]
 
-En cycles, unité de R-48 (33 à 54 cycles). Restant à faire à partir d'aujourd'hui (v18.2 : 2026-10-24, tête
-`4a7e33c3` de la branche SD, intégration à `70102898` ; v18.1 : 2026-10-23, têtes `18ea335` et `976bcdce`). T1, T1b, T6, T6b, T2b, T12, CS-1, T2c, T3a, **T12b et T3a-f** sont intégrés : 0. **T13s** est retirée :
+En cycles, unité de R-48 (33 à 54 cycles). Restant à faire à partir d'aujourd'hui (v18.3 : 2026-10-24 au soir, tête
+`0a75f449` de la branche SD, intégration à `34932a51` ; v18.2 : 2026-10-24, tête `4a7e33c3` de la branche SD,
+intégration à `70102898` ; v18.1 : 2026-10-23, têtes `18ea335` et `976bcdce`). T1, T1b, T6, T6b, T2b, T12, CS-1, T2c, T3a, **T12b et T3a-f** sont intégrés : 0. **T13s** est retirée :
 0.
 
 | Tranche | Taille | Cycles | Écart avec la v8 |
@@ -6492,7 +6893,7 @@ En cycles, unité de R-48 (33 à 54 cycles). Restant à faire à partir d'aujour
 | T2 | M | 4–6 | inchangé |
 | T3a | — | 0 | **intégrée** (`7129ee55`) ; v16 : 2–3 |
 | T3a-f | — | 0 | **intégrée** (`fdb6bc69`, v18.1) ; v17 : 1–2 |
-| sd-FUITE-PC | S | 3–4 | v18.1 : 2–3 ; +1, +1 (v18.2, Q-SD-24) : marque propre au poste (déclaration `stationTables` et garde de la capture), règles K0 et K1, réarmement, dépôt avec la mention, refus des trois gestes, relevé automatique selon le droit (écran et essai `unit-web`), environ vingt essais et leurs mutations |
+| sd-FUITE-PC | S | 3–5 | v18.1 : 2–3 ; +1, +1 (v18.2, Q-SD-24) : marque propre au poste (déclaration `stationTables` et garde de la capture), règles K0 et K1, réarmement, dépôt avec la mention, refus des trois gestes, relevé automatique selon le droit (écran et essai `unit-web`), environ vingt essais et leurs mutations ; +0, +1 (v18.3, relecture de la v18.2) : marque bornée (ouverture, choix du compte), K0 effacé par la marque d'un autre compte, (b0), entrée de `recovery-fields.ts` et son passage après T1c, essai sur un poste inscrit, treize essais et huit mutations de plus |
 | T3 | XL | 15–22 | v11 : 15–21 ; règle de l'appel imbriqué d'une méthode `stationMethods`, essais (25f) à (25h) |
 | T3v | L | 7–9 | v8 : 6–8 ; garde de D-SD-13 A, `document_version_seen`, `conflictGuards` |
 | T3b | S | 2–3 | v9 : 1–2 ; marque propre par geste, avertissement à l'aperçu |
@@ -6512,16 +6913,17 @@ En cycles, unité de R-48 (33 à 54 cycles). Restant à faire à partir d'aujour
 | T7 | S | 2–3 | inchangé |
 | T8 | L | 4–7 | inchangé |
 | T10 | M | 3–5 | inchangé |
-| **Total** | | **129–186** | v18.1 : 128–185 ; v18 : 135–197 |
+| **Total** | | **129–187** | v18.2 : 129–186 ; v18.1 : 128–185 ; v18 : 135–197 |
 
 Hors total : T13m (Microsoft 365, 3 à 5 cycles [H], seulement si la vérification à la source ouvre une voie) ; **T1s**
 (envoi du titulaire, §4.3 point 29 : S, 1 à 2 cycles [H], seulement si la coordination en fait une tranche) ; recette
 Windows et deux PC réels (essai à deux vrais PC reporté, REV-EQ-5 (b)) ; délai de l'avis juridique (humain, non
 chiffré) ; **tranches chiffrées le 2026-10-23** de la revue du 2026-10-20 (`sd-SRV-VERIF`, `sd-ECRIT-COPIE`,
-`sd-PC-COLLEGUE`, `sd-JETON-PC`, `sd-HEBERGE`, `sd-CERT`, `sd-DOC-ECRAN`) : **46 à 76 cycles** [H] (chiffrage, §8, somme
-refaite par script en v18.2 ; 42 à 69 selon l'option recommandée de D-CH-1, sans `sd-ECRIT-COPIE-d`), **hors total**
-jusqu'à la validation du propriétaire (plan, (e) 4) ; la première version allégée n'est pas une tranche (chiffrage §3.4 :
-découpe du total ci-dessus). Le total de la v9 monte de 12 à 17 cycles par rapport à la v8 :
+`sd-PC-COLLEGUE`, `sd-JETON-PC`, `sd-HEBERGE`, `sd-CERT`, `sd-DOC-ECRAN`) : **46 à 76,5 cycles** [H] (chiffrage, §8,
+somme refaite par script en v18.3 ; v18.2 : 46 à 76 ; 42 à 69,5 selon l'option recommandée de D-CH-1, sans
+`sd-ECRIT-COPIE-d`), **hors total** jusqu'à la validation du propriétaire (plan, (e) 4) ; la première version allégée
+n'est pas une tranche (chiffrage §3.4 : découpe du total ci-dessus). **Avant la sortie, tout compris** (v18.3 ;
+chiffrage §7, fin ; options recommandées, sans double compte) : **124,5 à 192,5** cycles [H] ; après la sortie : 47 à 65. Le total de la v9 monte de 12 à 17 cycles par rapport à la v8 :
 travail sans fichier et valeurs gardées (T1c, T0r), désignation à N opérations (T0, T3), inventaire et règle de `projects` (T0n),
 A2 et A3 (T0m), outils de lecture (T2b), garde de D-SD-13 (T3v), magasins des modèles privés (T4p). Si l'évaluation de T12
 écarte un service, T13 est réduit d'autant.
@@ -6550,6 +6952,10 @@ réécrite et de `sd-FUITE-PC`. T1c garde 7–9 (en construction, sans rapport) 
 **La v18.2** porte `sd-FUITE-PC` à 3–4 (+1, +1 ; règle de Q-SD-24, marque propre au poste et sa déclaration, essais
 doublés) : 128 + 1 = **129** et 185 + 1 = **186** ; somme refaite par script sur la colonne « Cycles » (v18.2) : voir la
 section 18 ter. T1c garde 7–9 (construction reprise dans un autre arbre ; aucun rapport reçu par cette révision).
+**La v18.3** porte `sd-FUITE-PC` à 3–5 (+0, +1 ; marque bornée, entrée de `recovery-fields.ts` et son passage, essais et
+mutations de la relecture de la v18.2) : 129 + 0 = **129** et 186 + 1 = **187** ; somme refaite par script sur la colonne
+« Cycles » (v18.3, `…/sd/v18-3/scripts/totaux.py`) : voir la section 18 quater. T1c garde 7–9 (relecture hostile en
+cours dans un autre arbre ; aucun rapport reçu par cette révision).
 
 ---
 
@@ -9514,3 +9920,607 @@ coordination, rien retiré de D-SD-0 sans l'accord du propriétaire, « 125 à 1
 reprend) ; (3) (champ du contrat), (6c), (6d), (7), (9), (9b), (10) et (12) non exécutés ; suite complète et
 `lint:overlaps` non relancés ; D-FUITE-1 et D-CH-1 à D-CH-4 non posées ; l'état de REGEN n'est pas vérifiable d'ici ; les
 demandes transmises à SD le 2026-10-23 ne sont pas traitées (§4.3 point 35) ; clone superficiel.
+
+---
+
+## Annexe — relecture hostile d'architecte de la v18.2 et du chiffrage (2026-10-24), texte reçu ; réponses à la section 18 quater
+
+Texte reçu, recopié tel quel (`…/scratchpad/sd/relecture-v18-2.md`, 463 lignes) ; ses titres de niveau 1, 2 et 3 sont
+rendus aux niveaux 4, 5 et 6 ; ses lignes de séparation sont gardées. Ses numéros « fiche l. N » et ses renvois au
+registre sont ceux de la v18.2 (`930fc86`) et de la tête `0a75f449`. Ses fichiers (prototype, essais (R1) à (R7),
+sorties) sont dans `…/scratchpad/sd/relecture-v18-2/`, non conservés.
+
+Verdict (A) : refusée
+Verdict (B) : refusé
+
+Relecture hostile (architecte), le 2026-10-24, par un agent distinct de l'auteur, de :
+- (A) la fiche `sync-documents` v18.2 (commit `930fc86`), diff relu en entier (`git diff 4a7e33c3 930fc86`, 1922 lignes) ;
+- (B) le chiffrage `sync-documents-chiffrage-2026-10-23.md` dans sa version de `930fc86` (685 lignes).
+
+Lecture seule sur `/home/user/project-os-desktop`, branche `claude/chantier-sd-documents`, tête `0a75f449`. Les deux
+documents sont identiques entre `930fc86` et `0a75f449` (`git diff --quiet`). Le code cité est identique entre
+`4a7e33c3`, `b258c5e` et `0a75f449` pour `documents/**`, `features/documents/**`, `access/**`, `api/**`, `sync/**`,
+`sync-server/**`, `hosting/**` et `point-admin/**` (`git diff --stat` vide).
+
+Sources lues :
+- relecture v18.1 (365 l.), rapport de l'auteur `sd/rapport-v18-2.md` et ses essais `sd/v18-2/*.test.ts`, rapport
+  initial du chiffrage ;
+- `DECISIONS.md` (section SD, Q-SD-24, revue complète), `REVUE_2026-10-20.md`, `domaine-D-2026-10-20.md`,
+  `equipe-2026-10-20.md`, `droits-themes-2026-10-20.md`, `PLAN_REPRISE_2026-10-20.md` ;
+- registre, `PROCEDURE.md`, `REP-20261024-INTEGRATION-STU-SAV-PIL.md`.
+
+Travaux, scripts et sorties : `/tmp/claude-0/-home-user-project-os-desktop/98775edd-a705-5db7-8dc4-96ebace828c8/scratchpad/sd/relecture-v18-2/`.
+Le journal brut de la relecture est dans le fichier `journal.md` de ce même dossier.
+
+Bilan :
+- **(A)** : aucun **bloquant**, **un majeur**, six **minor**. La v18.2 corrige bien les quatre volets du majeur de la
+  v18.1 (prouvé par un prototype fidèle). Mais sa marque d'ouverture n'a pas de fin : la fuite revient dans le cas même de
+  Q-SD-24.
+- **(B)** : aucun **bloquant**, **un majeur**, quatre **minor**. Les 63 constats [V] relus sont conformes et toutes les
+  sommes sont justes. Mais deux des questions préparées se recouvrent, et le chiffre « avant la sortie » donné au
+  propriétaire est incomplet.
+
+---
+
+#### (A) Fiche `sync-documents` v18.2
+
+##### Méthode : prototype de la règle v18.2 confronté au code réel
+
+- **Arbre jetable** : `git worktree add --detach …/relecture-v18-2/wt 0a75f449`, `node_modules` lié depuis
+  `agent-aa2b131d81e7d744b` (`package-lock.json` identique). Il a été retiré ensuite (`git worktree remove --force`,
+  `prune`, `/dev/shm/rv182` supprimé). `git status` de l'arbre principal est vide et le `node_modules` source est intact
+  (293 entrées).
+- **Prototype** (`scripts/proto.py` → `proto.diff`, 58 lignes dans `documents/service.ts`) : il met en œuvre K0, K1,
+  (a) (par `checkServiceWrite`), (b1) à (b5) et (c) (rien enregistré tout seul, `CONFLICT` sur régénérer, importer et
+  archiver, mode `deposit` avec la mention).
+  - **Fidélité.** Les 17 essais de l'auteur, rejoués sous le prototype, donnent **16 verts sur 17**
+    (`auteur-sous-prototype.out`). Les 13 rouges de la tête passent au vert, les 4 gardes restent vertes. Seul (2)
+    reste rouge (minor 2).
+- **Essais de la relecture** (`relecture-v18-2-fuite.test.ts`, `relecture-v18-2-journal.test.ts`, copies gardées).
+  Chaque essai écrit le résultat qu'exige Q-SD-24.
+
+| Essai | Tête `0a75f449` | Prototype v18.2 | Prototype + correction proposée |
+|---|---|---|---|
+| (R1) Léa ouvre, modifie et revient : v2 ; plus tard, Olga modifie par les fichiers récents de Word ; Léa revient | rouge | **rouge** : v3 « Lea », qui contient le texte d'Olga | vert |
+| (R2) Léa ouvre sans modifier ; Bruno devient le compte du poste ; la copie est modifiée pendant sa session ; Léa revient | rouge | **rouge** : v2 « Lea » | vert |
+| (R3) Léa ouvre et modifie ; Camille désactive les autres comptes (un seul compte actif, K0) | rouge | **rouge** : v2 « Camille », qui contient le travail de Léa | vert |
+| (R4) fichier rendu à Olga : bits d'écriture absents, mais `accessSync(W_OK)` réussit sous root | rouge | vert (constat) | vert |
+| (R5) poste inscrit à un point réel : « Ouvrir pour modifier » écrit-il une opération du journal versée au dossier de récupération ? | vert (aucune ligne) | **rouge** : ligne `sync_ops` `documents.pathToOpen`, `local` ; `hasNoReplicatedEffect` = `false` | (non rejoué) |
+| (R6) marque perdue (table vidée) | — | vert : rien tout seul ; dépôt avec la mention | vert |
+| (R7) limite L1 de la fiche (deux ouvertures, fenêtre de Léa) | — | vert : relevé au nom de Bruno (limite écrite) | vert |
+
+Sorties : `essais-tete.out`, `essais-prototype.out`, `essais-prototype-2.out`, `journal-tete.out`,
+`journal-prototype.out`, `correction-proposee.out`.
+
+##### Défauts de (A)
+
+###### **majeur** A1 — La marque d'ouverture (K1) n'a pas de fin : une modification faite plus tard hors du logiciel, par une autre personne, est enregistrée au nom de la titulaire ; K0 passe outre la marque d'un autre compte
+
+Fiche §3.1, `sd-FUITE-PC`, « Règle de la v18.2 » (K0, K1, b4), « Limites écrites » (L1). Repris au §4.4 (D-FUITE-1,
+« Ce que Project OS sait ») et à la section 18 ter.
+
+**Preuve.**
+
+(i) **K1 : la marque ne s'arrête qu'à une version d'un autre geste.**
+- La fiche définit (K1) ainsi : « A a ouvert la copie par « Ouvrir pour modifier » quand elle était égale à la dernière
+  version, et aucune version n'a été enregistrée depuis, sauf par le relevé de ses propres modifications (réarmement,
+  (b4)) ».
+- Rien ne la ferme : ni le changement du compte choisi sur le poste (`access.selectAccount`), ni la fermeture de
+  Project OS, ni le temps.
+- Le choix du compte est gardé d'un démarrage à l'autre (`access_local_choices`, `access/service.ts:635-639`).
+- Donc, sur un PC partagé, **toute** modification faite hors du logiciel après la dernière ouverture de Léa est
+  « d'auteur connu » pour Léa, des jours plus tard. Elle part toute seule à son nom au prochain relevé automatique.
+- C'est exactement le cas de Q-SD-24 : « le compte rendu a changé, mais personne ne l'a ouvert depuis Project OS ».
+  Marc ou Olga rouvrent le fichier par les documents récents de Word ou par l'Explorateur.
+- Pour OneNote, c'est pire : le classeur reste ouvert dans OneNote, qui l'enregistre de lui-même pour quiconque
+  l'utilise.
+
+(ii) **Les deux essais exécutés sous le prototype** (fidèle : 16 essais de l'auteur sur 17 verts) :
+- (R1) donne v3 « Lea » avec le texte d'Olga ;
+- (R2) donne v2 « Lea » pour une modification faite pendant la session de Bruno.
+
+La limite L1 de la fiche est donc fausse dans sa portée. Elle dit : « Il faut pour cela deux personnes sur la même
+session Windows au même moment ». Ni (R1) ni (R2) n'ont lieu « au même moment ».
+
+(iii) **K0 contredit (b5).**
+- (K0) traite l'espace « à un seul compte actif » comme un espace à un seul auteur. Or un compte désactivé a pu
+  ouvrir le document et le modifier.
+- (R3) : Léa ouvre et modifie, puis Camille désactive les autres comptes. Le relevé de Camille enregistre v2
+  « Camille » avec le travail de Léa, alors que la marque de Léa est sur le document.
+- C'est contraire à (b5) (« jamais : écraser la marque d'un autre compte ») et à « jamais au nom d'un autre »
+  (REV-DO-3 (d)).
+- Même effet après `access.disableTeam` : le travail en cours d'un compte part au nom du profil du poste.
+
+(iv) **D-FUITE-1 énonce K1 et K0 comme des faits.** Le texte préparé pour le propriétaire dit :
+- « la personne qui a ouvert le document par « Ouvrir pour modifier » et qui revient dans Project OS garde
+  l'enregistrement automatique à son nom » ;
+- « avec un seul compte, rien ne change (personne d'autre ne peut être l'auteur dans le logiciel) ».
+
+Après (i) à (iii), ces deux phrases sont inexactes.
+
+**Ce qui est bien corrigé** (prouvé sous le prototype) : les volets (i) à (iv) du majeur de la v18.1.
+- Marque jamais écrasée : (3b) et (4b).
+- Réarmement : (8b).
+- Mode individuel inchangé : (8c) et (8d).
+- Gestes refusés : (5) et (6b).
+- Dépôt avec la mention : (6).
+
+**Correction** (appliquer Q-SD-24 sans question de plus : quand le logiciel ne peut pas savoir, il demande) :
+- **(K1')** La marque ne vaut que **dans la même ouverture de l'espace et tant que son compte n'a pas quitté le poste**.
+  - Moyen prototypé : identifiant de la session de l'espace et `access_local_choices.chosen_at`, lus en SQL comme
+    `sync/service.ts:579-586` le fait déjà.
+  - Variante plus confortable, à coût de contrat : figer l'empreinte de la copie au changement de compte. Au retour,
+    la titulaire n'est l'autrice que si la copie est restée égale à cette empreinte.
+- **(K0')** « Un seul auteur possible » seulement si aucune marque d'un **autre** compte n'existe sur ce document.
+- Récrire **L1** : deux personnes qui travaillent au même moment sous le compte choisi.
+- Ajouter **(R1), (R2) et (R3)** aux essais, avec les mutations « marque sans fin » et « K0 sans regarder la marque ».
+- **Prix à écrire** : l'essai (4b) de l'auteur ne peut plus finir par « Léa revient : v2 à son nom ». Léa dépose avec
+  la mention, sauf si la variante du gel est retenue.
+- Prototype de cette correction (`scripts/proto2.py`, `proto-plus-correction.diff`) : **21 verts sur 23**.
+  - (R1), (R2) et (R3) sont verts ; les gardes (8b) à (8e) aussi.
+  - Restent rouges : (2), qui relève du minor 2, et (4b), qui est le prix ci-dessus.
+- Mettre D-FUITE-1 à jour en langage simple. La phrase devient : « … garde l'enregistrement automatique à son nom tant
+  qu'elle n'a pas quitté Project OS ni laissé la place à un autre compte ».
+  - L'option (b) (« ce PC n'est utilisé que par moi ») peut alors aussi garder la marque d'une session à l'autre.
+  - La recommandation reste (a).
+
+###### **minor** A2 — L'essai (2) ne peut pas passer dans l'environnement de construction ; (6d) est mal classé
+
+**Preuve.**
+- **(2)** utilise `fs.accessSync(chemin, W_OK)`. Le conteneur tourne en root (`id -u` = 0), et root obtient W_OK sur
+  un fichier en `0444`. L'essai (R4) le montre : le fichier rendu à Olga est en lecture seule, avec aucun bit
+  d'écriture, et pourtant W_OK réussit.
+  - Sous le prototype, (2) reste donc rouge alors que la règle est appliquée.
+  - Or « Terminé quand » exige « (1) à (11) verts » : la tranche ne pourrait jamais être déclarée finie ici.
+- **(6d)** est classé « [R lu] » (rouge à la tête par lecture). Mais son texte dit « refus `FORBIDDEN` (droit
+  d'aujourd'hui) » : `documents.syncExternal` est une écriture, refusée à Olga aujourd'hui
+  (`domaine-D-2026-10-20.md:348-350`). C'est une garde verte à la tête.
+
+**Correction.**
+- (2) : vérifier les bits (`(statSync(p).mode & 0o222) === 0`) hors Windows, et l'attribut lecture seule sous
+  Windows.
+- (6d) : le classer [G].
+
+###### **minor** A3 — La marque écrite par `pathToOpen` crée une opération « locale » à chaque ouverture, versée au dossier de récupération ; `sync/recovery-fields.ts` manque à la tranche
+
+**Preuve** [V, essai (R5) exécuté sur un poste inscrit à un point réel, sur le modèle de `extensions-station.test.ts`] :
+- sous le prototype, « Ouvrir pour modifier » écrit une ligne `sync_ops`, méthode `documents.pathToOpen`, état `local`
+  (raison `undeclared`, puis `declared` une fois `uncapturedMethods` posé). À la tête, aucune ligne.
+- Au réalignement, `addOperations` (`sync/recovery.ts:364-378`, appelé par `realign.ts:999`) verse au dossier toute
+  opération `local`, sauf si `hasNoReplicatedEffect(method)`. Pour `documents.pathToOpen`, cette fonction rend `false`.
+  Le précédent est `ui.setStationPreferences`, classé `station(…)` (`recovery-fields.ts:262`).
+- Donc chaque ouverture devient une entrée « travail non accepté » du dossier de récupération.
+- Le point (g) de la fiche ne traite que la capture des appels imbriqués. Les fichiers de la tranche disent « Ni
+  `sync/**` ».
+- `recovery-fields.ts` a sa file au registre : `sd-T1c` → `ap-T15` → `ap-T14`, puis les tranches de SD « à leur
+  rang » (registre l. 598 à `0a75f449`).
+
+**Correction.**
+- Ajouter `'documents.pathToOpen': station('marque d'ouverture de ce poste (document_edit_marks), propre au poste')`.
+- Inscrire `sd-FUITE-PC` dans la file de `recovery-fields.ts`, après T1c.
+- Ajouter l'essai (R5) (poste inscrit : aucune entrée versée pour une ouverture).
+- Corriger la liste des fichiers, le §3.2 et le §3.4.
+
+###### **minor** A4 — Relevé automatique selon le droit : la régression des droits « selon l'élément » n'est pas écrite
+
+**Preuve.**
+- La règle (f) dit : « droit « selon l'élément » (`partial`) : pas de relevé automatique […] ; le bouton « Vérifier
+  les fichiers modifiés » suit le même droit ».
+- `permissionFor` rend `partial` pour toute permission à règle, ou limitée à un type ou à un objet
+  (`permissions.ts:7-10`).
+- Avec la grille (« seulement ce qui le concerne », REV-DR-10), ces droits deviendront courants.
+- Un tel rédacteur perdrait alors le relevé automatique **et** le bouton de vérification, même pour ses propres
+  modifications (K1).
+- Cette régression d'UC-27 n'est écrite ni dans les limites, ni dans les essais.
+
+**Correction.**
+- Écrire la limite.
+- Garder le bouton « Enregistrer comme nouvelle version » par document, qui reste permis.
+- Ajouter l'essai (11b) : compte `partial`, aucun appel automatique, le dépôt par document marche.
+- Ou bien tenter le relevé document par document pour ceux que la liste montre modifiés.
+
+###### **minor** A5 — Cas non écrits de la marque : copie verrouillée, coût de la relecture, base de la marque face à T2 et T3
+
+**Preuve.**
+- **Copie verrouillée.** (b1) et (b3) relisent les octets à chaque « Ouvrir pour modifier ». Le cas d'une copie
+  présente mais illisible (verrou de Word, que le code prévoit : `checkFile`, `'unreadable'`) n'est pas écrit.
+  - Mon prototype rend la consultation ; la fiche ne dit rien.
+- **Coût.** D-SD-5 ne borne pas la taille : relire toute la copie à chaque ouverture a un coût qui n'est pas écrit.
+- **Base de la marque face à T2 et T3.** La marque a pour base « la dernière version ». Or le §2.5 de la même fiche
+  fait comparer la copie à sa **référence** (`ref_version_id`, `ref_sha256`), et non à la dernière version acceptée.
+  - Une version reçue d'un autre poste laisse la copie « en retard » sans la remplacer.
+  - Avec la règle écrite, la modification de Léa deviendrait alors « auteur inconnu » dès qu'une version arrive d'un
+    autre PC : régression d'UC-42, le domaine de la fiche.
+  - « Version de base » n'est pas non plus dite identifiant ou numéro (risque après un réalignement).
+
+**Correction.**
+- Copie illisible : consultation, marque non touchée.
+- Écrire le coût de la relecture.
+- Base de la marque : l'identifiant de la version. T2 et T3 reportent la règle sur la référence de la copie de travail
+  (`document_working_copies`), et la marque peut y rejoindre la table de T2. À écrire dans le « Terminé quand » de T2 et
+  T3.
+
+###### **minor** A6 — Faits nouveaux depuis `930fc86`, et petites incohérences
+
+**Preuve** [V, `git fetch --all --prune` le 2026-10-24, après le commit de la fiche].
+
+- **`uc08-REGEN` est poussée** sur `origin/claude/chantier-uc08-visibilite` à `5b62df41` (commit du 2026-10-24
+  20:22 Z ; la fiche est de 20:54 Z, mais son fetch est antérieur).
+  - Elle ajoute 161 lignes à `documents/service.ts` et un essai, `acces-regeneration.test.ts` (+385).
+  - `regenerationSources` et `assertReadsEveryUsedItem` passent **avant** `syncOne(…, 'refuse')`.
+  - L'essai (12) est donc tenu par REGEN sur son chemin principal [V, lecture]. Le refus « auteur inconnu » de
+    `sd-FUITE-PC` vient naturellement après.
+  - C'est désormais la seule branche non intégrée qui touche `documents/**`. Ce que disaient le §1.3 duodecies et le
+    point 36 (« non visible d'ici [N] ») est donc dépassé.
+  - REGEN a été construite **sans que la cession C-3 soit inscrite** au registre à `0a75f449`. C'est à la
+    coordination de le régler, avant intégration (demande 13, P-9).
+- **UC08-V18-SUITE** (branche UC08, `e904a8e8`) : « fuites d'abord » ; LIRE est en construction, la grille attend un
+  tour de plus.
+- **§0** : la liste « **à chiffrer** (…, aucune estimation ici) » contredit l'ajout v18.2 juste avant (« chiffrées »).
+- **Renvois approximatifs** :
+  - `dispatcher.ts:72-74` : `'declared'` est en l. 71 ;
+  - « registre l. 179-181 » n'est ancré à aucun commit, et `documents.spec.ts` y est en l. 178 et 180 à `976bcdce`,
+    en l. 179 et 181 à `0a75f449`.
+
+**Correction.**
+- Mettre à jour le §1.3, la demande 13 et les points 35 et 36 avec REGEN `5b62df41`.
+- Récrire la ligne du §0.
+- Ancrer les deux renvois.
+
+##### Vérifications faites pour (A)
+
+1. **Majeur de la v18.1, sous le prototype** :
+   - (i) marque écrasée : corrigé, (3b) et (4b) ;
+   - (ii) marque effacée : corrigé, (8b) ;
+   - (iii) un seul compte : corrigé, (8c) et (8d), mais voir A1 (iii) ;
+   - (iv) gestes sur une copie d'auteur inconnu : corrigé, (5) et (6b).
+
+   Nouvelle fuite : A1.
+2. **Les 7 mineurs de la v18.1** :
+   - mineur 1 : **traité** (Q-SD-24 posée, §3.3 rangée 3, essai (6) inconditionnel) ;
+   - mineur 2 : **traité** (table propre au poste, essais reclassés, `documents.spec.ts`, relevé selon le droit, essai
+     (11) exécuté), mais voir A2, A3 et A4 ;
+   - mineur 3 : **traité** (couplage écrit, essai (12), livraison P-9 citée mot pour mot de `PROCEDURE.md:29`, `:56`) ;
+   - mineur 4 : **traité** (T13 (d), point 34, conditions reportées) ;
+   - mineur 5 : **traité** (essai (14) par type dérivé et mutation, essai (16) récrit, `IP_FILTER_RULES`) ;
+   - mineur 6 : **traité** (bloc marqué historique ; `sync.ts:497`/`:417` relus à `0a75f449`, `976bcdce` et
+     `70102898` ; annotation d'UC08-PERIMETRE identique à `DECISIONS.md:185` (`976bcdce`), par `grep -F`) ;
+   - mineur 7 : **traité** (ordre selon le plan, version allégée « présentée par la coordination ; rien retiré sans
+     l'accord » ; 125 à 181 est le reste du chantier).
+3. **Q-SD-24 mot pour mot** (`scripts/qsd24.py`, `qsd24.out`) :
+   - `DECISIONS.md:209` est identique à `4a7e33c3`, `930fc86` et `0a75f449` ;
+   - la rangée du §4.2 ter est égale à la 3ᵉ cellule ;
+   - question, réponse et option sont retrouvées mot pour mot au §3.1 ; l'en-tête est conforme.
+4. **D-FUITE-1 et D-CH-1 à D-CH-4** : préparées, **non posées** ; langage simple, exemple, options, coût et option
+   recommandée ; rien n'est décidé à la place du propriétaire (D-FUITE-1 est posée avant le moment A). Réserves :
+   - D-FUITE-1 doit suivre A1 (iv) ;
+   - D-CH-1 à D-CH-4 : voir (B).
+5. **§6** (`scripts/somme6.py`) : 27 lignes chiffrées, 9 à 0, aucun doublon, **129–186** égale à la ligne Total.
+   Calculs du texte justes (128+1, 185+1).
+6. **Bloc de T12b** (`scripts/bloc_t12b.py`, extraction indépendante) :
+   - 88 lignes (fiche l. 4660-4747), identiques à celles de la v18.1 (`b258c5e`) ;
+   - exécuté à la racine par `bash` puis par `sh` : **code 0, sortie vide** (`bloc-bash.out`, `bloc-sh.out`,
+     0 octet).
+7. **`fichier:ligne` relus** (`sed -n` à `0a75f449`, ou `git show` au commit cité). 64 renvois, tous conformes sur le
+   fond, sauf les deux renvois approximatifs du minor A6.
+   - **`documents/service.ts`** : `:2201-2229`, `:2216-2219`, `:2220-2227`, `:2228`, `:1923`, `:1898`, `:1590-1629`,
+     `:1627`, `:1998-2052`, `:2041`, `:2063-2077`, `:2144-2162`, `:2165-2186`, `:2177`, `:117`/`:120`, `:1690`,
+     `:1959`, `:2266`, `:2496-2530`.
+   - **Autres fichiers de code** :
+     - `catalog.ts:307-308` (SD) et `:300-301` (`976bcdce`) ;
+     - `DocumentView.tsx:189`, `:194-197`, `:224`, `:234-238` ; `DocumentsTab.tsx:47-50`, `:63`, `:78-91` ;
+     - `sync/station.ts:1-6` ; `sync/service.ts:579-586`, `:838-852` ; `meetings/guests.ts:8` ;
+     - `ItemEditor.tsx:102-106` ; `access/service.ts:117`, `:841-872` ; `permissions.ts:41-44` ;
+     - `dispatcher.ts:245` ; `packs/service.ts:154`, `:301-303` ; `extensions/service.ts:388`, `:464`, `:787` ;
+     - `extensions/index.ts:39` ; `ui/index.ts:62` ; `types.ts:284-291`.
+   - **Documents** :
+     - `domaine-D:159`, `:271-272`, `:348-350` ; `REVUE:161` ; `DECISIONS:219` (`4a7e33c3`) ;
+     - `PLAN:21`, `:67-68` ; registre l. 582 (`976bcdce`) ; `PROCEDURE:29`, `:56` ;
+     - fiche UC08 `1dd06a78`, l. 210, 592-595, 792.
+   - **Appelants imbriqués de `documents.*`** recherchés en plus : (g) est exact.
+8. **P-8** : seule la branche UC08 (REGEN) touche `documents/**`. Aucune ne touche `recovery-fields.ts` (minor A6).
+
+---
+
+#### (B) Chiffrage du 2026-10-23 (version de `930fc86`)
+
+##### Défauts de (B)
+
+###### **majeur** B1 — D-CH-1 et D-CH-2 se recouvrent, et le coût « avant la sortie » présenté au propriétaire est incomplet
+
+**Preuve** [`scripts/chiffrage.py`, `chiffrage.out`].
+
+- **Le même dépôt est dans deux questions.**
+  - Le dépôt d'un document lié par Carla (`sd-ECRIT-COPIE-c`) est **dans** l'option recommandée de D-CH-1 (« (1) ses
+    éléments, ses réunions et le dépôt d'un document lié », 19 à 30).
+  - Et D-CH-2 demande à nouveau s'il est gardé (« (1) … dépôt de Carla compris » / « (2) la même, sans le dépôt de
+    Carla »).
+  - Le propriétaire peut donc répondre D-CH-1 (1) et D-CH-2 (2) : les réponses se contredisent.
+- **Le chiffre « 87 à 130 » est partiel.** D-CH-2 (1) annonce « Avant la sortie : **87 à 130 cycles** » (§3.4, §7).
+  Ce total ne compte pas :
+  - les prérequis du dépôt qu'il inclut : `sd-ECRIT-COPIE-a`, `sd-SRV-VERIF-a`, `-b` et `-d`, soit **12 à 20** ;
+  - les autres tranches chiffrées, dont le serveur qui vérifie tout, décidé « en priorité » (REV-DR-7) : SRV-VERIF a-d,
+    ECRIT-COPIE a et b, PC-COLLEGUE, JETON-PC, HEBERGE et CERT, soit **37 à 60**, plus 0,5 à 1 pour D-CH-4 (1).
+- **Ce qui manque au total.** Si ces tranches passent avant la sortie, le coût réel avec les options recommandées est
+  de **124,5 à 191** cycles.
+- **Les deux totaux ne s'additionnent pas.** Le §0 donne deux totaux : 49 à 80 et 87 à 130. Ils comptent tous deux
+  `sd-FUITE-PC`, `sd-DOC-ECRAN` et `sd-ECRIT-COPIE-c`, soit 8 à 13 en double.
+- **Arithmétique juste.** Toutes les sommes du document sont exactes : la faute est de présentation. Mais c'est sur
+  ces chiffres que le propriétaire validera le chiffrage (plan, (e) 4).
+
+**Correction.**
+- Retirer le dépôt de Carla de D-CH-2 : c'est D-CH-1 qui le règle. Ou bien écrire D-CH-2 « sous réserve de D-CH-1 ».
+- Ajouter un tableau unique « avant la sortie », par option, sans double compte : socle, documents allégés, serveur qui
+  vérifie tout, écriture depuis une copie selon D-CH-1, PC d'un collègue, jetons, hébergement selon D-CH-3.
+- Écrire les prérequis du dépôt de Carla à côté de son coût.
+
+###### **minor** B2 — Les files d'ordre de passage (§6) ne suivent pas le registre à `70102898`, et manquent `recovery-fields.ts` pour `sd-FUITE-PC`
+
+**Preuve.**
+- Le §6 cite « registre l. 574 / 576 / 578 / 582 » sans commit. Ce sont les lignes de `976bcdce`. Le chiffrage dit
+  pourtant avoir relu l'intégration à `70102898`, où ces rangées sont en l. 594, 596, 598 et 602 (encore vrai à
+  `0a75f449`).
+- À `70102898`, les files contiennent en plus des passages que le §6 omet :
+  - pour `catalog.ts` : `SAV-2`, `sec-SEC-2a-cat` et `pil-PIL-CR-2` ;
+  - pour `access/service.ts` : `pil-PIL-V` (fonction unique « lit chaque élément vivant », port pour REGEN) et la
+    correction de `history.list` (D-SEC-5).
+- La file de `recovery-fields.ts` ne prévoit pas `sd-FUITE-PC` (minor A3).
+
+**Correction.** Ancrer les lignes, reprendre les files du registre courant et ajouter le passage de `sd-FUITE-PC` sur
+`recovery-fields.ts`.
+
+###### **minor** B3 — Risques oubliés : `sd-HEBERGE` dépend d'une archive que SAV ne porte pas ; `sd-PC-COLLEGUE` et `sd-FUITE-PC` se rencontrent
+
+**Preuve.**
+- **Archive de SAV.** `sd-HEBERGE` « dépend de SAV pour l'archive sans données du poste ». La fiche SAV ne contient
+  aucune demande de SD (`grep` : aucune mention de l'état initial ni de `POS_SYNC_ARCHIVE`).
+  - SAV-1b (« sauvegarde toujours chiffrée », `UC03.sauvegarde-toujours-chiffree`, prévue) réserve l'archive en
+    clair aux appels imbriqués et au processus du point.
+  - Or le premier démarrage d'un serveur dédié passe par une archive déposée (`POINT_SYNCHRONISATION.md:157-162`,
+    `sync-server/main.ts:45`). Le kit de D-CH-3 en dépend.
+  - Ce risque n'est pas chiffré.
+- **PC d'un collègue.** `sd-PC-COLLEGUE` refuse à l'appel toute écriture d'un compte qui n'est pas titulaire du jeton,
+  documents compris (essai (6)). Mais le point (a) de `sd-FUITE-PC` décide « peut écrire » sur les seuls droits.
+  - Sur le PC de Marc, Carla recevrait donc la copie de travail et la marque.
+  - Elle ne pourrait jamais déposer son travail : seul Marc le pourrait, à son nom, avec la mention.
+
+**Correction.**
+- Demander à la coordination de rattacher l'archive sans données du poste (claire ou chiffrée) à une tranche de SAV,
+  et la compter dans `sd-HEBERGE`.
+- Écrire dans `sd-PC-COLLEGUE` que `pathToOpen` ouvre en consultation quand les écritures depuis ce PC seraient
+  refusées, avec un essai.
+
+###### **minor** B4 — D-CH-3 se lit comme un choix unique, alors que REV-EQ-2 dit « laisser le choix » ; une lecture [P] touche une règle métier
+
+**Preuve.**
+- **D-CH-3.** REV-EQ-2 dit : « il faut laissé le choix selon l'infrastructure ». D-CH-3 propose trois options qui se
+  lisent comme exclusives.
+  - Pourtant le §8 dit : « Les options 2 et 3 de D-CH-3 ajoutent 1 à 3 cycles ». Cumul ou remplacement ? Le texte ne
+    le dit pas.
+- **Lecture [P] sur Carla.** La lecture « Carla peut retirer son nom d'une action ou **y mettre celui d'un autre** »
+  (§1.2 (d), §7) confie du travail à autrui. REV-DR-10 dit « faire avancer sans créer ni supprimer ». C'est une règle
+  métier, déduite de REV-DR-12 (h) (pas de droits par champ).
+
+**Correction.**
+- D-CH-3 : poser une question à choix multiple (« lesquels proposer »), avec le coût de chaque ajout.
+- Lecture sur Carla : la préparer en question (D-CH-5), plutôt que de laisser la coordination juger seule qu'il ne
+  s'agit pas d'une règle métier.
+
+##### Vérifications faites pour (B)
+
+1. **Constats [V] relus par `sed -n`** à `0a75f449` (identiques à `b258c5e`). 63 renvois, **tous conformes** :
+   - **`authority.ts`** : `:746` (rejeu sous le compte du jeton), `:853-863`, `:1118` (`FORBIDDEN` devient
+     `right-removed`), `:1287-1299`, `:1779-1786`, `:2032-2040`, `:2402-2407` (un seul jeton par compte),
+     `:2465-2470`, `:120` (16 nœuds) ;
+   - **`dispatcher.ts`** : `:207-209` (« Opération non rejouable »), `:276-285` (contrôles avant le gestionnaire) ;
+   - **`access/service.ts`** : `:569-571`, `:589-593`, `:701-715`, `:758`, `:767`, `:2393` ;
+   - **`core/access`** : `decision.ts:205-245` ; `catalog.ts:190`, `:192` ; `partial-write.ts:1-12`,
+     `designation.ts:1-5` ;
+   - **`sync`** :
+     - `protocol.ts:168-180` ; `copies.ts:1-18` ; `recovery.ts:52-60` ;
+     - `sync/service.ts:100-104`, `:838-852`, `:1699-1705`, `:2676`, `:3137` ;
+     - `server.ts:222-223` ; `contracts/api/sync.ts:495-497`, et `:415-417` à `976bcdce` et à `70102898` ;
+     - `sync-jetons-b16.test.ts:244` ;
+   - **Autres fichiers de code** :
+     - `providers/service.ts:26`, `:830` ; `core/handlers.ts:113-124` ; `access/index.ts:93-97`, `:109-117` ;
+     - `providers/contexts/project.ts:1-15` ; `hosting/service.ts:283-300`, `:346`, `:471`, `:551` ;
+     - `launcher.ts:9-12` ; `certificate.ts:10-14` ; `HostingPage.tsx:211-218` ; `cli.ts:6-8` ; `types.ts:740-743` ;
+     - `PromoteWizard.tsx:184-199` ; `office-export.ts:37`, `:66` ; `contracts/api/documents.ts:694` ;
+   - **Documents** :
+     - `POINT_SYNCHRONISATION.md:12-29`, `:157-162` ;
+     - `equipe:79-82`, `:316-317`, `:331` ; `droits-themes:208`, `:290`, `:299` ; `domaine-D:423-424` ;
+     - `DECISIONS.md` REV-DR-6 à 8 et REV-DO-3, aux trois commits (`b258c5e` 256-258/316, `4a7e33c3` 257-259/317,
+       `0a75f449` 275-277/335).
+2. **Sommes** (`scripts/chiffrage.py`) : toutes justes.
+   - §8 : 14 lignes, **49–80** ; 46–76 sans `sd-FUITE-PC` ; 42–69 et 45–73 sans `-d`.
+   - §3.4 : socle 32–48, documents 50–73, nouveau 5–9, **87–130** avant la sortie, 47–65 après.
+   - Socle + documents + après = 129–186 = §6 de la fiche, sans tranche oubliée.
+   - D-CH-1 : 19–30, 23–37, 10–16. D-CH-2 : 87–130, 84–125, 134–195. D-CH-4 : +0,5 à 1.
+3. **Estimations [H]** : chacune a sa raison de varier, et les essais clés sont capables d'échouer. Rien d'inventé
+   n'a été trouvé. Corrections de l'auteur du 2026-10-24 vérifiées :
+   - `EXTRACTION_SEND` : bien lu par `providers/service.ts:26` et `:830` ;
+   - lignes UC08 : à `1dd06a78`, l. 510-575, 534-536, 564-568, 893, 927, 457, cohérentes avec ce que le chiffrage en
+     dit.
+4. **Cohérence avec UC08** :
+   - `uc08-LIRE` est bien prérequis de `sd-SRV-VERIF-a`, et SD ne duplique pas la règle (CTRL-5) ;
+   - fait nouveau : LIRE est désormais en construction (UC08-V18-SUITE) ;
+   - le contrat de la grille (COORD) est prérequis de `-c` et de la sémantique d'ECRIT-COPIE : il attend un tour de
+     plus ;
+   - `hosting/**` est suspendu, demande 19 : cohérent.
+5. **Décisions présentées comme du propriétaire** :
+   - D-CH-1, D-CH-2 et D-CH-4 le sont à juste titre (coût et règle d'usage) ; D-CH-3 aussi, sous la réserve B4 ;
+   - « aucune décision » pour `sd-CERT` : justifié, puisque l'encodeur interne n'a pas de licence à évaluer ;
+   - la lecture du point 31 est marquée [P] ;
+   - la coordination (REP-20261024, §3) demandait cette relecture hostile avant présentation.
+
+---
+
+#### Synthèse
+
+**Pour approuver (A)** :
+- borner la marque d'ouverture (K1') et subordonner K0 aux marques d'un autre compte (K0') ;
+- récrire L1 et D-FUITE-1 ;
+- ajouter (R1) à (R3) et leurs mutations (majeur A1) ;
+- corriger l'essai (2) et le classement de (6d) ;
+- classer `documents.pathToOpen` « sans effet répliqué » dans `recovery-fields.ts`, avec son passage et l'essai (R5) ;
+- écrire la régression `partial`, le cas de la copie verrouillée et la base de la marque face à T2 et T3 ;
+- intégrer REGEN `5b62df41` (minors A2 à A6).
+
+La correction est courte et prototypée : 21 essais sur 23 verts. Son prix, à écrire, est (4b).
+
+**Pour approuver (B)** :
+- dédoublonner D-CH-1 et D-CH-2 sur le dépôt de Carla ;
+- donner un coût consolidé « avant la sortie » sans double compte (124,5 à 191 avec les options recommandées si tout
+  passe avant la sortie) (majeur B1) ;
+- remettre les files au registre courant ;
+- rattacher l'archive de SAV ;
+- traiter la rencontre de PC-COLLEGUE et FUITE-PC ;
+- revoir la forme de D-CH-3 et préparer la question sur Carla (minors B2 à B4).
+
+**Ce qui tient** :
+- Q-SD-24 est citée mot pour mot et appliquée dans son principe ;
+- les quatre volets du majeur de la v18.1 sont corrigés ;
+- le mode individuel n'a pas de régression ((8c) et (8d) verts sous le prototype) ;
+- le §6 et toutes les sommes du chiffrage sont justes ;
+- le bloc de T12b donne une sortie vide ;
+- les 64 renvois de la fiche et les 63 du chiffrage relus sont conformes, à deux approximations près.
+
+**Limites de cette relecture** :
+- prototype écrit par moi : il est fidèle aux essais de l'auteur, mais ce n'est pas la construction ;
+- (7) OneNote, (9), (9b), (10) et (12) non exécutés : (12) est tenu par lecture de REGEN `5b62df41` ;
+- suite complète et `lint:overlaps` non relancés ; clone superficiel ;
+- aucun essai Windows (attribut lecture seule, verrous de Word) ;
+- références distantes de T13 non relues.
+
+Aucune décision n'est prise ici. Les questions D-FUITE-1 et D-CH-1 à D-CH-4 restent préparées, non posées.
+
+---
+
+## 18 quater. Réponses à la relecture hostile de la v18.2 et du chiffrage (v18.3)
+
+**Relecture reçue** (2026-10-24, relecture hostile d'architecte, agent distinct de l'auteur ; fiche v18.2 `930fc86` et
+chiffrage dans sa version de `930fc86`) : **(A) refusée**, **(B) refusé** ; aucun défaut bloquant ; (A) **un majeur**
+(A1) et les mineurs **A2 à A6** ; (B) **un majeur** (B1) et les mineurs **B2 à B4** (le bilan de la relecture annonce
+six et quatre mineurs ; son texte en détaille cinq et trois, tous traités ici). Texte complet à l'annexe qui précède.
+**Consigne de la v18.3** (session SD) : corriger A1 avec la correction prototypée par le relecteur, la vérifier dans un
+arbre jetable contre (R1), (R2), (R3) et les essais de la fiche, écrire l'effet sur (4b), réécrire L1 et D-FUITE-1 ;
+corriger A2 à A6, B1 à B4 ; reporter les totaux par script ; en-tête v18.3, cette section, annexe ; vérifier chaque
+`fichier:ligne` cité ; exécuter le bloc de T12b ; **ne toucher ni au §2.8 ni à T1c** (relecture de `sd-T1c` en cours
+ailleurs). Base : `claude/chantier-sd-documents` à `0a75f449` ; un seul commit ; rien n'est poussé.
+
+**Majeur A1 — la marque d'ouverture n'avait pas de fin ; K0 passait outre la marque d'un autre compte.** **Juste.
+Corrigé** par la correction prototypée par le relecteur, **vérifiée** par la session, puis **précisée** sur trois points
+que ses essais n'atteignaient pas (§3.1, `sd-FUITE-PC`) :
+- **(K1) bornée** : la marque ne vaut que dans la même ouverture de l'espace (le service du module est créé une fois par
+  ouverture, `documents/index.ts:98`) et tant que son compte n'a pas quitté le poste (instant `chosen_at` du choix en
+  cours, `access/service.ts:2576`, retiré par `leaveAccount`, `:2596-2600`) ; essais (R1), (R2) du relecteur, et (R1b)
+  de la session (Project OS fermé puis rouvert, même compte choisi : le cas que le seul changement de compte ne couvre
+  pas) ;
+- **(K0) effacé par la marque d'un autre compte** posée sur la dernière version : essai (R3) ;
+- **précisions de la session**, chacune essayée rouge sous la correction du relecteur et verte sous la règle v18.3 :
+  (a) une marque d'un autre compte sur une version plus ancienne ne compte pas (sinon, après le dépôt avec la mention,
+  le compte unique restait bloqué pour toujours : essai (R8)) ; (b) la marque est posée et réarmée dans tous les modes
+  (sinon la marque d'un compte désactivé bloquait le compte restant : essai (R8b)) ; (c) l'auteur connu reçoit sa copie
+  sans relecture (b0) (sinon une copie verrouillée par son propre éditeur lui était rendue en consultation : essai (R9)) ;
+- **prix écrit** : (4b) récrit (la titulaire qui revient après un autre compte dépose avec la mention) ; remède essayé
+  (R2b) ; limite (L6) ; variante du gel de l'empreinte écartée, raison écrite (écriture au changement de compte, coût de
+  contrat) ;
+- **(L1) réécrite** : la fuite qui reste est celle de deux personnes qui travaillent au même moment sous le compte
+  choisi, avec un exemple (Léa part déjeuner, Marc tape dans sa fenêtre de Word) ; parade dite ;
+- **D-FUITE-1 réécrite** (§4.4) en langage simple, avec la règle telle qu'elle est (« tant qu'elle n'a pas quitté
+  Project OS ni laissé la place à un autre compte » ; le compte unique et la marque d'un compte désactivé), un exemple
+  (Project OS fermé le soir, Word resté ouvert), deux options et l'option recommandée (a) ; **non posée** ;
+- repris au §0, au §3.2, au §3.3, au §3.4, au §5, au §6 (`sd-FUITE-PC` 3 à 5) et dans l'en-tête.
+
+**Minor A2 — essai (2) impossible sous root ; (6d) mal classé.** **Juste. Corrigé** : (2) vérifie les bits d'écriture
+(`(statSync(p).mode & 0o222) === 0`), vert sous la règle et sous root, rouge à la tête (exécuté) ; (6d) devient une garde
+[G], verte à la tête.
+
+**Minor A3 — l'ouverture devient une opération « locale » versée au dossier de récupération.** **Juste. Corrigé** :
+(g bis) au §3.1 ; entrée `'documents.pathToOpen': station(…)` de `recovery-fields.ts` ; **`sd-FUITE-PC` touche
+`sync/**`** (cette seule entrée) et passe **après `sd-T1c`** dans la file de ce fichier (registre l. 598 à `34932a51` ;
+§3.5, demande 21) ; fichiers, §3.2, §3.3, §3.4, « Dépend de » corrigés ; essai (R5) du relecteur rejoué : rouge sans
+l'entrée, vert avec (mutation exécutée) ; l'essai de structure de T1c, en construction, doit accepter une lecture classée
+`station` [N].
+
+**Minor A4 — droit « selon l'élément ».** **Juste en partie. Corrigé.** La limite n'était pas écrite : elle l'est (L5),
+avec l'essai (11b) (aucun appel automatique pour un compte `partial`, rouge à la tête, exécuté). Mais ce n'est pas une
+régression d'UC-27 : **le relevé d'un projet est déjà refusé aujourd'hui à un tel compte** (une portée de type ou d'objet
+ne couvre pas une cible de projet, `decision.ts:57-60` ; une règle est écartée faute d'objet, `:229-232`) [V, essai
+(11c), exécuté, vert à la tête : décision `partial`, relevé du projet `FORBIDDEN`, dépôt du document permis, à son nom,
+sans la mention]. La règle (f) retire donc un message d'erreur et une trace de refus, sans rien retirer ; le bouton
+« Enregistrer comme nouvelle version » reste. L'autre voie du relecteur (relever document par document) est écartée :
+`documents.syncExternal({ documentId })` est le dépôt, qui enregistrerait sans qu'on le demande une modification d'auteur
+inconnu (contraire à Q-SD-24).
+
+**Minor A5 — copie verrouillée, coût de la relecture, base de la marque face à T2 et T3.** **Juste. Corrigé** : copie
+illisible (verrou) et auteur inconnu → consultation, marque intacte, raison `working-copy-locked` (b3) ; titulaire de la
+marque → sa copie, sans relecture (b0) ; essai (R9) ; coût écrit d'après la mesure du module (`documents/service.ts:606-616`) ;
+base = identifiant de la version ; T2 et T3 reportent la règle sur la référence de la copie (« Terminé » de T2 et de T3) ;
+constat de plus : la table doit naître d'une migration (sinon la restauration d'une sauvegarde refuse l'espace).
+
+**Minor A6 — faits nouveaux et renvois.** **Juste. Corrigé** : REGEN poussée à `5b62df41` lue et exécutée (§1.3
+terdecies) ; **demande 13 complétée selon `PROCEDURE.md`** : partie bloquée jusqu'à la cession (P-4), moment B de la
+coordination, consigne aux deux sessions avec `LIVRAISONS.md` (P-9, P-10), moment C avec fusion à blanc ; position de la
+session SD écrite (rien ne s'oppose à la cession pour REGEN et `-f` ; `-P` à son moment A) ; **effet sur (12)** : c'est
+l'essai de REGEN (`acces-regeneration.test.ts:241`), vert à `5b62df41` et avec le prototype de `sd-FUITE-PC` par-dessus ;
+REGEN décide avant `syncOne(…, 'refuse')`, donc `sd-FUITE-PC` n'écrit rien dans `generate` ; §1.5, §3.2, §3.3, §4.3
+points 35 et 36, §5 mis à jour ; UC08-V18-SUITE et la fiche UC08 v19 relevées ; §0 : la ligne « à chiffrer (…, aucune
+estimation ici) » est corrigée ; renvois ancrés : `dispatcher.ts:71` (`declared`) et `:74` (`undeclared`) ; registre
+l. 179 et 181 à `0a75f449` pour `documents.spec.ts`.
+
+**Majeur B1 — D-CH-1 et D-CH-2 se recouvraient ; coût « avant la sortie » partiel.** **Juste. Corrigé** (chiffrage §3.4,
+§7, §8 ; fiche §3.1, §4.4, §6) : D-CH-1 est **la seule** question sur le dépôt de Carla ; D-CH-2 ne porte plus que sur
+la découpe des documents en équipe (options : version allégée, 84 à 126 avant la sortie ; tout D-SD-0, 131 à 191) ;
+prérequis du dépôt de Carla écrits à côté de son coût (12 à 20 hors documents en équipe ; 15 à 25 avec lui) ; **tableau
+unique « avant la sortie »**, par bloc et par option, sans double compte (aucune tranche comptée deux fois, vérifié par
+script) : **124,5 à 192,5** cycles avec les options recommandées (le relecteur trouvait 124,5 à 191 avec les chiffres
+de la v18.2 ; l'écart vient de `sd-FUITE-PC` à 3–5 et de `sd-PC-COLLEGUE` à 2–3,5) ; après la sortie : 47 à 65.
+
+**Minor B2 — files du §6.** **Juste. Corrigé** : files reprises du registre à `34932a51` (identique à celui de
+`0a75f449`), lignes ancrées (594, 596, 598, 602, 608) ; `SAV-2`, `sec-SEC-2a-cat`, `pil-PIL-CR-2`, `pil-PIL-V` et la
+correction de `history.list` ajoutés ; passage de `sd-FUITE-PC` sur `recovery-fields.ts`.
+
+**Minor B3 — archive de SAV ; rencontre de `sd-PC-COLLEGUE` et de `sd-FUITE-PC`.** **Juste. Corrigé** : archive sans
+données du poste : aucune tranche de SAV, SAV-1b réserve l'archive en clair aux appels imbriqués ; le kit produit son état
+initial par un appel imbriqué ; demande à la coordination (§3.5, demande 22 ; chiffrage §9 point 8) ; 1 cycle compté
+dans `sd-HEBERGE` ; risque et essai écrits. Rencontre : sur le PC de Marc, « Ouvrir pour modifier » rend à Carla la
+consultation (`sd-PC-COLLEGUE`, essai (8), +0,5 au haut de sa fourchette ; passage après `sd-FUITE-PC` sur
+`documents/service.ts`) ; dit aussi au (a) de `sd-FUITE-PC`.
+
+**Minor B4 — D-CH-3 et la lecture sur Carla.** **Juste. Corrigé** : D-CH-3 est une question à choix multiple
+(« quelles façons proposer », coût de chaque ajout ; recommandé : le kit, toujours proposé) ; « Carla peut mettre le nom
+d'un autre » devient **D-CH-5**, préparée en langage simple, avec un exemple, trois options et l'option recommandée
+(oui, comme les autres champs), **non posée**.
+
+**Vérifications de la v18.3** (commandes exécutées le 2026-10-24 au soir) :
+1. **Correction de A1 vérifiée** (arbre jetable `…/sd/v18-3/wt` à `0a75f449`, `node_modules` lié, `package-lock.json`
+   identique ; `TMPDIR=/dev/shm/v183 npx vitest run …`) : prototype du relecteur rejoué (`proto.py`, `proto2.py` : diff
+   identique au sien) : essais de la v18.2 et (R1) à (R7) : 21 verts, 3 rouges ((2), (4b), (R5)), comme lui ; essais de
+   la v18.3 : (R8), (R8b), (R9) rouges ; règle v18.3 (`proto3.py`, entrée de `recovery-fields.ts`) : **29 sur 31** verts,
+   les deux rouges étant les anciens (2) et (4b), remplacés par leurs versions v18.3, vertes ; (11c) verte, (11b) rouge
+   (écran non prototypé) ; à la tête : (2), (4b), (R1), (R1b), (R2), (R3), (R6), (R8), (R9), (11b) rouges ; (R2b), (R5),
+   (R7), (R8b), (11c) verts ; **huit mutations**, chacune rouge sur au moins un essai ; suites `documents*` : 204 sur 209
+   (4 rouges d'environnement de `documents-one`, aussi à la tête ; 1 rouge de la table sans migration, vert à la tête).
+2. **REGEN** (second arbre jetable `…/sd/v18-3/wt-regen` à `5b62df41`) : 17 sur 17 ; avec le prototype de
+   `sd-FUITE-PC` : 46 sur 48 (anciens (2), (4b)) ; `git merge-tree --write-tree` de `5b62df41` sur `34932a51` et sur
+   `0a75f449` : code 0.
+3. **Totaux** : `python3 -I …/sd/v18-3/scripts/totaux.py` : **tout conforme** : §6 de la fiche, 27 lignes chiffrées, 9 à 0,
+   aucun doublon, somme **129–187** égale à la ligne « Total » ; chiffrage §8 : 14 lignes, **49–81,5**, 46–76,5 sans
+   `sd-FUITE-PC`, 45–74,5 et 42–69,5 sans `sd-ECRIT-COPIE-d` ; §3.4 : socle 32–48, documents 50–74, écran 2–4, **84–126**,
+   après 47–65 ; D-CH-1 : 19–30, 23–37, 10–16 ; prérequis du dépôt 12–20, avec lui 15–25 ; D-CH-2 : 84–126, 131–191 ;
+   D-CH-3 : 6–9, les trois 9–13 ; D-CH-4 : 4,5–7 ; tableau « avant la sortie » : somme des blocs écrits = ligne écrite =
+   recalcul = **124,5–192,5**, aucun double compte.
+4. **`fichier:ligne`** : `python3 -I …/sd/v18-3/scripts/renvois.py` : **57 renvois** nouveaux ou repris par la v18.3
+   (fiche et chiffrage), relus aux commits cités (`0a75f449`, `34932a51`, `5b62df41`, `0568e518`) : **0 écart**.
+5. **Bloc de T12b** : extrait par script de cette fiche (88 lignes, identiques à celles de la v18.2), exécuté à la racine
+   par `bash` puis par `sh` : **code 0, sortie vide**.
+6. **§2.8 et T1c** : identiques à `0a75f449` (comparaison par script des deux sections).
+7. **P-8** : §1.3 terdecies.
+
+**Limites** : aucun code du dépôt n'est changé ; le prototype n'est pas la construction (contrat, écran et raison
+`working-copy-locked` non prototypés) ; aucun essai sous Windows (bits d'écriture, verrous de Word) ; (R1b) ferme et
+rouvre l'espace dans le même processus (pas un redémarrage de l'application) ; (3) (champ du contrat), (6c), (7), (9),
+(9b), (10) toujours non exécutés ; suite complète et `lint:overlaps` non relancés ; `uc08-REGEN-f` (`ba3586e3`) non
+visible [N] ; demandes 12, 13, 20, 21 et 22 sans réponse de la coordination ; D-FUITE-1 et D-CH-1 à D-CH-5 non posées ;
+le chiffrage corrigé est à relire avant sa présentation ; clone superficiel.
