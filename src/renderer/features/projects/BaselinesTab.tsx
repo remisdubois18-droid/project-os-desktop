@@ -252,7 +252,7 @@ function CaptureDialog({ ctx, baselines, onClose }: { ctx: ProjectContext; basel
       <FormField
         label="Demande de changement approuvée"
         htmlFor="baseline-change"
-        hint={candidates.length === 0 ? 'Aucune demande approuvée sans référence : la référence ne sera liée à aucun changement.' : 'Laissez « Aucune » pour une référence initiale ou de simple constat.'}
+        hint={candidates.length === 0 ? 'Aucune demande approuvée sans référence : la référence ne sera liée à aucun changement.' : 'Choisissez « Aucune » pour une référence initiale ou de simple constat.'}
       >
         <select
           id="baseline-change"
@@ -309,9 +309,9 @@ export function BaselinesTab({ ctx }: { ctx: ProjectContext }) {
         </div>
         {ctx.project.status === 'active' && can && !can('baselines.capture') && <NoRightNote>Vous pouvez consulter et comparer les références ; vous n’avez pas le droit d’en créer.</NoRightNote>}
         <p className="small muted">
-          Une référence fige le périmètre et le planning à un instant donné. Une demande de changement approuvée fonde une nouvelle référence ; une
-          référence de simple constat, sans demande de changement, est aussi possible à tout moment. Les précédentes restent consultables et
-          comparables.
+          Une référence fige le périmètre et le planning à un instant donné. Une demande de changement approuvée fonde une nouvelle référence
+          {ctx.project.status === 'active' ? ' ; une référence de simple constat, sans demande de changement, est aussi possible à tout moment' : ''}.
+          Les précédentes restent consultables et comparables.
         </p>
         {pending.length > 0 && (
           <div className="banner banner-info" role="status">

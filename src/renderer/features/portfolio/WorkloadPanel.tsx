@@ -301,12 +301,14 @@ export function WorkloadPanel({ includeClosed }: { includeClosed: boolean }) {
   const projectCapacities = useProjectCapacities(w?.projects);
   // Capacité partagée (portée espace) : saisie seulement avec le droit sur l'espace entier ; un droit limité à un projet (`partial`)
   // est refusé à l'appel (PIL-B, D-UC08-3). Aucune saisie tant que le droit n'est pas lu.
-  const right = useQuery(
+  const rightQuery = useQuery(
     () => permissionFor('portfolio.setCapacity'),
     [],
     (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
-  ).data;
-  const canEdit = right === 'yes';
+  );
+  const right = rightQuery.data;
+  // Lecture du droit en échec : refus non certain, saisie gardée (le noyau décide à l'appel).
+  const canEdit = right === 'yes' || (right === undefined && !!rightQuery.error);
   return (
     <div className="portfolio-panel" data-portfolio="charge">
       <p className="portfolio-applied" role="note" data-portfolio="capacite-appliquee">
