@@ -1,8 +1,9 @@
 /**
  * CF-V, partie code (fiche `connecteurs-familles` §3.3) : attribut de vérification et libellé qualifié des connecteurs.
  * Chaque cas V-1 à V-5 et chaque contrôle de `verificationComplete` a un défaut nommé qui le rend rouge (D1 à D23 de la
- * fiche, §3.3 ; plus E1 à E5 et E7 de la relecture 5, défaut M1 : sous-cas V-3 (l) à (p) et V-5 (d)). Aucune entrée du
- * catalogue de la version ne reçoit l'attribut (D-CF-1 : pas de recette réelle) : les essais injectent leurs entrées.
+ * fiche, §3.3 ; plus E1 à E5 et E7 de la relecture 5, défaut M1 : sous-cas V-3 (l) à (p) et V-5 (d) ; plus N1 à N5, N11 de
+ * la relecture 1 de la construction et F1 à F3 des finitions 1 : sous-cas V-3 (q) à (x) et V-6). Aucune entrée du catalogue
+ * de la version ne reçoit l'attribut (D-CF-1 : pas de recette réelle) : les essais injectent leurs entrées.
  */
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -46,7 +47,7 @@ function versionEntry(id: string): ConnectorCatalogDescriptor {
   return d;
 }
 /** Une valeur hors du type (pour un sous-cas de forme) : l'attribut vient d'un fichier écrit à la main. */
-function loose(v: Record<string, unknown>): ConnectorVerification {
+function loose(v: Record<string, unknown> | null): ConnectorVerification {
   return v as unknown as ConnectorVerification;
 }
 
@@ -71,6 +72,16 @@ const V3: [string, ConnectorLabelInput][] = [
   ['(n) deux e2e dont un mal formé', testEntry({ verification: { ...COMPLETE, e2e: ['tests/e2e/connectors.spec.ts', 'providers'] } })],
   ['(o) run sans chiffre en tête', testEntry({ verification: { ...COMPLETE, run: 'a39000000000' } })],
   ['(p) recette humaine de date invalide hors fichier Office', testEntry({ verification: { ...COMPLETE, humanRecipe: { date: '2026-02-30', by: RECIPE.by } } })],
+  // Relecture 1 de la construction, défaut M1 : ancres et forme écrites (N1 à N5, plus F1 pour l'ancre de début de la date).
+  ['(q) e2e suivi d’un suffixe', testEntry({ verification: { ...COMPLETE, e2e: ['tests/e2e/connectors.spec.ts.bak'] } })],
+  ['(r) e2e précédé d’un préfixe', testEntry({ verification: { ...COMPLETE, e2e: ['x/tests/e2e/connectors.spec.ts'] } })],
+  ['(s) e2e qui remonte d’un dossier', testEntry({ verification: { ...COMPLETE, e2e: ['tests/e2e/../connectors.spec.ts'] } })],
+  ['(t) date suivie d’un suffixe', testEntry({ verification: { ...COMPLETE, date: '2026-11-02x' } })],
+  ['(u) date précédée d’un préfixe', testEntry({ verification: { ...COMPLETE, date: 'x2026-11-02' } })],
+  ['(v) identifiant vide', testEntry({ id: '', verification: COMPLETE })],
+  // Relecture 1, information I2 (F2, F3) : `null`, hors du type, est refusé sans exception (le catalogue servi calcule chaque libellé).
+  ['(w) attribut null', testEntry({ verification: loose(null) })],
+  ['(x) recette humaine null hors fichier Office', testEntry({ verification: loose({ ...COMPLETE, humanRecipe: null }) })],
 ];
 // V-4
 const SHEET = versionEntry('file-spreadsheet');
@@ -184,5 +195,26 @@ describe('CF-V : attribut de vérification et libellé qualifié', () => {
   it('V-5 (d) : entrée d’essai « verified » (état des fournisseurs) avec attribut complet : non qualifiée, libellé du fournisseur', () => {
     expect(verificationComplete(VERIFIED)).toBe(false);
     expect(connectorStatusLabel(VERIFIED)).toBe('vérifié sur un compte réel');
+  });
+
+  // Relecture 1 de la construction, information I1 (N11) : le catalogue servi (`connectors.catalog`) transmet l'attribut au libellé.
+  it('V-6 : catalogue servi, entrée testée du catalogue (caldav) qui porte l’attribut : libellé qualifié exact, attribut transmis, activation inchangée', async () => {
+    vi.resetModules();
+    vi.doMock('../../src/core/connectors/catalog/caldav', async (importOriginal) => {
+      const real = await importOriginal<typeof import('../../src/core/connectors/catalog/caldav')>();
+      return { caldavEntries: real.caldavEntries.map((e) => ({ ...e, verification: COMPLETE })) };
+    });
+    try {
+      const svc = await import('../../src/backend/modules/connectors/service');
+      const served = svc.connectorCatalog();
+      const e = served.find((c) => c.id === 'caldav');
+      expect(e?.verification).toEqual(COMPLETE); // témoin : l'attribut est bien posé et transmis
+      expect(e?.statusLabel).toBe('vérifié (serveur simulé, application assemblée, recette Windows du 2026-11-02, exécution 39000000000)');
+      expect(e?.activatable).toBe(true);
+      expect(served.filter((c) => c.verification !== undefined).map((c) => c.id)).toEqual(['caldav']);
+    } finally {
+      vi.doUnmock('../../src/core/connectors/catalog/caldav');
+      vi.resetModules();
+    }
   });
 });
