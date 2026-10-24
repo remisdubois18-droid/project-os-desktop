@@ -1,0 +1,307 @@
+/**
+ * SONDE SEC-2d (non livrée comme correctif) — REV-IA-5 (a) : « Extensions à code désactivées sous Windows et macOS ».
+ * Affirme, pour win32 puis darwin, un REFUS CLAIR à chaque point d'entrée d'une extension À CODE (les extensions
+ * déclaratives restent utilisables), et que Linux reste inchangé. Rouge à la tête là où le code laisse passer.
+ *
+ * Simulation de la plateforme : le backend ne lit jamais `process.platform` pour décider ; il ne connaît la plateforme
+ * que par `ExtensionHost.status()` (port `host-port.ts`). L'hôte réel (`src/main/extension-host/host.ts`) calcule ce
+ * statut par la fonction de production `platformStatus` (`probe.ts`) avec `process.platform`. Ici, un double d'hôte
+ * (`FakeHost`, qui n'exécute aucun code) rend `platformStatus({ platform: <simulée> })` : même décision, même texte que
+ * le produit. L'option `platform` de l'application (rendue par `app.info`) est aussi simulée. `host.requests` compte
+ * les exécutions que le backend a confiées à l'hôte : sur une plateforme désactivée, il doit rester vide.
+ *
+ * Écran : `CodePanel` rendu en HTML statique (`react-dom/server`), données fournies par une simulation de `useQuery`
+ * (les données viennent du backend de l'essai, plateforme simulée).
+ */
+import { join } from 'node:path';
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { registerExtensionHost } from '../../src/backend/modules/extensions/host-port';
+import { runScheduledTick } from '../../src/backend/modules/extensions/scheduler';
+import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
+import { createSyncServer } from '../../src/backend/sync-server/server';
+import type { AccessScope } from '../../src/core/contracts/api/access';
+import { platformStatus } from '../../src/main/extension-host/probe';
+import { ToastProvider } from '../../src/renderer/components/toast';
+import { CodePanel } from '../../src/renderer/features/extensions/CodePanel';
+import { buildCodeExtension, buildExtension } from '../fixtures/extensions/builder';
+import { FakeHost } from '../fixtures/extensions/fake-host';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+/* ------------------------------------------------------------------ Simulation de l'écran (données de l'essai) */
+
+const screen = vi.hoisted(() => ({ data: {} as Record<string, unknown> }));
+vi.mock('../../src/renderer/api/client', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../src/renderer/api/client')>();
+  return { ...real, call: (method: string) => ({ __method: method }), onAppEvent: () => () => undefined };
+});
+vi.mock('../../src/renderer/api/hooks', () => ({
+  useQuery: (fetcher: () => unknown) => {
+    const m = (fetcher() as { __method: string }).__method;
+    return { data: screen.data[m], error: null, loading: false, reload: () => undefined };
+  },
+}));
+
+/* ------------------------------------------------------------------ Plateforme simulée et critère « refus clair » */
+
+type Plat = 'win32' | 'darwin';
+const LABEL: Record<Plat, string> = { win32: 'Windows', darwin: 'macOS' };
+const statusFor = (platform: string) => platformStatus({ platform, noSandboxSwitch: false, weakeningSwitches: [], uid: platform === 'win32' ? undefined : 1001 });
+
+/** Refus clair : nomme la plateforme, dit qu'il s'agit des extensions à code et qu'elles sont désactivées/refusées. */
+function estClair(msg: string | null | undefined, plat: Plat): boolean {
+  if (!msg) return false;
+  return msg.includes(LABEL[plat]) && /extensions? à code/i.test(msg) && /désactiv|pas activée|refus|impossible/i.test(msg);
+}
+function expectClair(msg: string | null | undefined, plat: Plat, where: string): void {
+  expect.soft(msg ?? '(aucun refus : le point d’entrée laisse passer)', `${where} : refus clair attendu sous ${LABEL[plat]}`).toSatisfy((m: string) => estClair(m, plat));
+}
+/** Message du refus, ou `null` si l'appel réussit (le point d'entrée laisse passer). */
+async function refus(p: Promise<unknown>): Promise<string | null> {
+  try {
+    await p;
+    return null;
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e);
+  }
+}
+
+const ID = 'exemple.lecture';
+const WS: AccessScope = { kind: 'workspace' };
+const READ = { permission: 'data.read', scope: WS };
+const PANEL = { permission: 'ui.panel', scope: WS };
+const SCHED = { permission: 'schedule', scope: WS, schedule: { everyMinutes: 60 } };
+const FAR = '2100-01-01T00:00:00.000Z';
+
+let env: TestEnv | null = null;
+const servers: Server[] = [];
+afterEach(async () => {
+  for (const s of servers.splice(0)) {
+    s.closeAllConnections?.();
+    await new Promise<void>((r) => s.close(() => r()));
+  }
+  env?.cleanup();
+  env = null;
+  screen.data = {};
+});
+
+/** Espace ouvert, hôte simulé ; l'extension est d'abord installée « sous Linux » quand l'essai le demande. */
+async function setup(platform: Plat | 'linux') {
+  env = testEnv();
+  const app = env.makeApp({ platform });
+  await app.call('workspace.create', { directory: join(env.workspacesDir, 'espace'), name: 'Espace' });
+  const projectId = (await app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
+  const host = new FakeHost();
+  host.isolation = statusFor(platform);
+  registerExtensionHost(app, host);
+  const file = (n: string) => join(env!.root, n);
+  /** Installe une extension à code comme sur un poste Linux, puis rend la plateforme simulée. */
+  const installedOnLinux = async (permissions: string[], grants: { permission: string; scope: AccessScope; schedule?: { everyMinutes: number } }[]) => {
+    const keep = host.isolation;
+    host.isolation = statusFor('linux');
+    const path = buildCodeExtension(file(`code-${permissions.join('-')}.posext`), 'return 1;', { permissions });
+    const i = await app.call('extensions.inspect', { path });
+    expect(i.findings.filter((f) => f.severity === 'blocking')).toEqual([]);
+    await app.call('extensions.install', { path, checksum: i.checksum, acceptUnsigned: true, grants });
+    host.isolation = keep;
+  };
+  return { app, host, projectId, file, installedOnLinux };
+}
+
+/* ================================================================== win32 puis darwin */
+
+describe.each(['win32', 'darwin'] as const)('SEC-2d — extensions à code sous %s : refus clair à chaque point d’entrée', (plat) => {
+  it('0. statut de l’isolation (`extensions.isolation`) : indisponible, motif clair', async () => {
+    const s = await setup(plat);
+    const st = await s.app.call('extensions.isolation');
+    expect(st.available).toBe(false);
+    expectClair(st.reason, plat, 'extensions.isolation');
+  });
+
+  it('1. installation : inspection non installable avec constat clair, installation refusée ; déclarative inchangée', async () => {
+    const s = await setup(plat);
+    // Témoin : une extension déclarative s'installe normalement.
+    const decl = buildExtension(s.file('decl.posext'));
+    const di = await s.app.call('extensions.inspect', { path: decl });
+    expect(di.installable).toBe(true);
+    await s.app.call('extensions.install', { path: decl, checksum: di.checksum });
+
+    const path = buildCodeExtension(s.file('code.posext'), 'return 1;', { permissions: ['data.read'] });
+    const i = await s.app.call('extensions.inspect', { path });
+    const blocking = i.findings.filter((f) => f.severity === 'blocking').map((f) => f.message);
+    expectClair(blocking.find((m) => estClair(m, plat)), plat, 'extensions.inspect (constat bloquant)');
+    expect.soft(i.installable, 'extensions.inspect : installable').toBe(false);
+    const msg = await refus(s.app.call('extensions.install', { path, checksum: i.checksum, acceptUnsigned: true, grants: [] }));
+    expectClair(msg, plat, 'extensions.install');
+    expect((await s.app.call('extensions.list')).map((e) => e.id)).not.toContain(ID);
+  });
+
+  it('2. activation : réactiver une extension à code (installée ailleurs, puis désactivée) est refusé clairement', async () => {
+    const s = await setup(plat);
+    await s.installedOnLinux(['data.read'], []);
+    await s.app.call('extensions.disable', { id: ID, reason: 'essai' });
+    const msg = await refus(s.app.call('extensions.enable', { id: ID }));
+    expectClair(msg, plat, 'extensions.enable');
+    expect((await s.app.call('extensions.get', { id: ID })).state).toBe('disabled');
+  });
+
+  it('3. station : accorder une permission sur ce poste (`checkGrant`, `station.ts`) est refusé clairement', async () => {
+    const s = await setup(plat);
+    await s.installedOnLinux(['data.read'], []);
+    const msg = await refus(s.app.call('extensions.grant', { id: ID, grant: READ }));
+    expectClair(msg, plat, 'extensions.grant');
+    expect((await s.app.call('extensions.get', { id: ID })).grants.filter((g) => g.revokedAt === null)).toEqual([]);
+  });
+
+  it('4. exécution manuelle : refus clair, aucun code confié à l’hôte', async () => {
+    const s = await setup(plat);
+    await s.installedOnLinux(['data.read'], [READ]);
+    const msg = await refus(s.app.call('extensions.run', { id: ID, input: { projectId: s.projectId } }));
+    expectClair(msg, plat, 'extensions.run');
+    expect(s.host.requests).toHaveLength(0);
+  });
+
+  it('5. exécution planifiée (`scheduler.ts`) : rien n’est confié à l’hôte, le refus tracé est clair', async () => {
+    const s = await setup(plat);
+    await s.installedOnLinux(['schedule'], [SCHED]);
+    const tick = await runScheduledTick(s.app, FAR);
+    const act = await s.app.call('extensions.activity', { id: ID });
+    const msgs = [...tick.skipped.map((x) => x.reason), ...act.runs.filter((r) => r.trigger === 'schedule').map((r) => r.message)];
+    expect(s.host.requests).toHaveLength(0);
+    expectClair(msgs.find((m) => estClair(m, plat)) ?? msgs.join(' | '), plat, 'planification (report ou exécution tracée)');
+  });
+
+  it('6. import d’un paquet contenant du code (méthode + code) : annoncé clairement à l’inspection, aucun accord possible', async () => {
+    const s = await setup(plat);
+    const path = buildExtension(s.file('mixte.posext'), { id: 'exemple.mixte', code: 'return 1;', permissions: ['data.read'] });
+    const i = await s.app.call('extensions.inspect', { path });
+    expect(i.execution).not.toBeNull();
+    // Gravité laissée au propriétaire (refus du paquet entier, ou contenu installé et code désactivé) : un constat clair suffit ici.
+    expectClair(i.findings.map((f) => f.message).find((m) => estClair(m, plat)), plat, 'extensions.inspect (paquet mixte)');
+    const msg = await refus(s.app.call('extensions.install', { path, checksum: i.checksum, acceptUnsigned: true, grants: [READ] }));
+    expectClair(msg, plat, 'extensions.install avec accord (paquet mixte)');
+  });
+
+  it('7. réception par synchronisation (poste Linux → point → poste qui rejoint) : refus clair sur le poste reçu', async () => {
+    env = testEnv();
+    const root = env.root;
+    const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
+    const station = (name: string, platform: string) => {
+      const a = env!.makeApp({ settingsDir: join(root, `reglages-${name}`), defaultWorkspacesDir: join(root, 'espaces'), defaultUserName: name, platform });
+      const h = new FakeHost();
+      h.isolation = statusFor(platform);
+      registerExtensionHost(a, h);
+      return { app: a, host: h };
+    };
+    const A = station('Camille', 'linux');
+    await A.app.call('workspace.create', { directory: join(root, 'espaces', 'A'), name: 'Équipe' });
+    const projectId = (await A.app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
+    const path = buildCodeExtension(join(root, 'lecture.posext'), 'return 1;', { permissions: ['data.read'] });
+    const i = await A.app.call('extensions.inspect', { path });
+    await A.app.call('extensions.install', { path, checksum: i.checksum, acceptUnsigned: true, grants: [READ] });
+    const camilleId = (await A.app.call('access.enableTeam', { confirm: true })).currentAccount!.id;
+    const archive = join(root, 'etat-initial.zip');
+    await A.app.call('backup.create', { destination: archive });
+    const P = station('Point', 'linux');
+    await openPointWorkspace(P.app, join(root, 'point'), archive);
+    const server = createSyncServer({ token: BOOT, host: '127.0.0.1', authority: new PointAuthority(P.app, join(root, 'point')) });
+    servers.push(server);
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    await A.app.call('sync.configure', { url, profile: 'poste' });
+
+    const B = station('Poste-B', plat);
+    await B.app.call('sync.join', { url, profile: 'poste', token: (await A.app.call('sync.issueAccountToken', { accountId: camilleId, bootstrapToken: BOOT })).token, directory: join(root, 'espaces', 'B') });
+    await B.app.call('access.selectAccount', { accountId: camilleId });
+    // L'extension à code est bien reçue sur le poste simulé.
+    expect((await B.app.call('extensions.get', { id: ID })).kind).toBe('code');
+    expectClair(await refus(B.app.call('extensions.run', { id: ID, input: { projectId } })), plat, 'poste reçu : extensions.run');
+    expectClair(await refus(B.app.call('extensions.grant', { id: ID, grant: READ })), plat, 'poste reçu : extensions.grant');
+    expect(B.host.requests).toHaveLength(0);
+  });
+
+  it('8. panneaux : panneau listé seulement avec un refus clair ; action refusée clairement, rien confié à l’hôte', async () => {
+    const s = await setup(plat);
+    await s.installedOnLinux(['ui.panel', 'data.read'], [PANEL, READ]);
+    const views = await s.app.call('extensions.panels', { placement: 'project', projectId: s.projectId });
+    for (const v of views) expectClair(v.lastIssue?.message, plat, 'extensions.panels (panneau proposé)');
+    let msg: string | null = null;
+    try {
+      const r = await s.app.call('extensions.panelAction', { id: ID, placement: 'project', projectId: s.projectId });
+      msg = r.run.outcome === 'completed' ? null : r.run.message;
+    } catch (e) {
+      msg = e instanceof Error ? e.message : String(e);
+    }
+    expectClair(msg, plat, 'extensions.panelAction');
+    expect(s.host.requests).toHaveLength(0);
+  });
+
+  it('9. écran (`CodePanel`) : refus affiché, « Exécuter » et « Accorder » non proposés', async () => {
+    const s = await setup(plat);
+    await s.installedOnLinux(['data.read'], []);
+    const ext = await s.app.call('extensions.get', { id: ID });
+    screen.data = {
+      'extensions.isolation': await s.app.call('extensions.isolation'),
+      'projects.list': await s.app.call('projects.list'),
+      'extensions.activity': await s.app.call('extensions.activity', { id: ID }),
+    };
+    const html = renderToStaticMarkup(createElement(ToastProvider, null, createElement(CodePanel, { ext })));
+    const text = html.replace(/<[^>]+>/g, ' ');
+    expectClair(text, plat, 'écran : texte du panneau');
+    const runButton = /<button[^>]*>Exécuter<\/button>/.exec(html)?.[0] ?? '';
+    expect(runButton, 'écran : bouton « Exécuter » présent').not.toBe('');
+    expect.soft(runButton, 'écran : « Exécuter » désactivé').toContain('disabled=""');
+    expect(text, 'écran : « Accorder » non proposé').not.toMatch(/Accorder «/);
+  });
+
+  it('10. texte du refus (proposition) : sans référence interne de lot, et rappelle que les extensions de contenu restent utilisables', async () => {
+    const reason = statusFor(plat).reason;
+    expect.soft(reason, 'référence interne').not.toMatch(/\blot X\d|\(lot /);
+    expect(reason, 'extensions de contenu').toMatch(/extensions de contenu/i);
+  });
+});
+
+/* ================================================================== Linux inchangé */
+
+describe('SEC-2d — Linux reste inchangé (témoin)', () => {
+  it('installation, activation, accord, exécution, planification, panneau, paquet mixte et écran passent', async () => {
+    const s = await setup('linux');
+    expect((await s.app.call('extensions.isolation')).available).toBe(true);
+    // Installation + accords (lecture, panneau, planification).
+    const path = buildCodeExtension(s.file('code.posext'), 'return 1;', { permissions: ['data.read', 'ui.panel', 'schedule'] });
+    const i = await s.app.call('extensions.inspect', { path });
+    expect(i.installable).toBe(true);
+    await s.app.call('extensions.install', { path, checksum: i.checksum, acceptUnsigned: true, grants: [PANEL, SCHED] });
+    // Activation.
+    await s.app.call('extensions.disable', { id: ID, reason: 'essai' });
+    expect((await s.app.call('extensions.enable', { id: ID })).state).toBe('active');
+    // Accord sur le poste.
+    expect((await s.app.call('extensions.grant', { id: ID, grant: READ })).grants.some((g) => g.permission === 'data.read' && g.revokedAt === null)).toBe(true);
+    // Exécution.
+    expect((await s.app.call('extensions.run', { id: ID, input: { projectId: s.projectId } })).run.outcome).toBe('completed');
+    // Planification.
+    expect((await runScheduledTick(s.app, FAR)).started).toEqual([ID]);
+    // Panneau.
+    const views = await s.app.call('extensions.panels', { placement: 'project', projectId: s.projectId });
+    expect(views.map((v) => [v.extensionId, v.lastIssue])).toEqual([[ID, null]]);
+    expect((await s.app.call('extensions.panelAction', { id: ID, placement: 'project', projectId: s.projectId })).run.outcome).toBe('completed');
+    expect(s.host.requests).toHaveLength(3);
+    // Paquet mixte (méthode + code) : installable.
+    const mixte = buildExtension(s.file('mixte.posext'), { id: 'exemple.mixte', code: 'return 1;', permissions: ['data.read'] });
+    const mi = await s.app.call('extensions.inspect', { path: mixte });
+    expect(mi.findings.filter((f) => f.severity === 'blocking')).toEqual([]);
+    // Écran : « Exécuter » actif, « Accorder » proposé pour une permission non accordée.
+    await s.app.call('extensions.revoke', { id: ID, grantId: (await s.app.call('extensions.get', { id: ID })).grants.find((g) => g.permission === 'data.read' && g.revokedAt === null)!.id, reason: 'essai' });
+    const ext = await s.app.call('extensions.get', { id: ID });
+    screen.data = { 'extensions.isolation': await s.app.call('extensions.isolation'), 'projects.list': [], 'extensions.activity': { runs: [], calls: [] } };
+    const html = renderToStaticMarkup(createElement(ToastProvider, null, createElement(CodePanel, { ext })));
+    const runButton = /<button[^>]*>Exécuter<\/button>/.exec(html)?.[0] ?? '';
+    expect(runButton).not.toBe('');
+    expect(runButton).not.toContain('disabled');
+    expect(html).toMatch(/Accorder « data\.read »/);
+  });
+});

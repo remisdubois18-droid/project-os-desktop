@@ -37,6 +37,7 @@ const readProject = (projectId: string): AccessPermission => ({ grant: READ, sco
 const readType = (typeKey: string, projectId: string): AccessPermission => ({ grant: READ, scope: { kind: 'type', typeKey, projectId } });
 const readHistory = (projectId: string): AccessPermission => ({ grant: { kind: 'group', group: 'history', nature: 'read' }, scope: { kind: 'project', projectId } });
 const readAll: AccessPermission = { grant: READ, scope: WS };
+const readCard = (projectId: string): AccessPermission => ({ grant: { kind: 'capability', method: 'projects.get' }, scope: { kind: 'project', projectId } });
 const today = '2026-10-20';
 
 async function workspace() {
@@ -89,7 +90,8 @@ describe('SEC E — portfolio.overview : la dernière activité ne cite pas un o
     await app.call('items.update', { id: dec.id, rev: dec.rev, title: 'Décision SECRET-INTRA modifiée' });
     expect(await summaryOf(app, alpha.id)).toBe(`Modification : ${dec.ref} « Décision SECRET-INTRA modifiée »`);
     const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    await member(app, owner.id, 'Tia', [group('portfolio'), readHistory(alpha.id), readType('action', alpha.id)]);
+    // Fiche d'Alpha lue (« Lire un projet » seul) : depuis SEC-2a, un projet vu sans sa fiche n'a pas de dernière activité.
+    await member(app, owner.id, 'Tia', [group('portfolio'), readHistory(alpha.id), readType('action', alpha.id), readCard(alpha.id)]);
     expect(await summaryOf(app, alpha.id)).toBe('Modification');
     // Contrôle après la lecture sondée : le refus est inscrit à l'historique d'Alpha et en deviendrait la dernière activité.
     await expect(app.call('items.get', { id: dec.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
@@ -162,7 +164,8 @@ describe('SEC E — décision sur l’objet et charge D8', () => {
       await member(w.app, w.owner.id, `Compte ${seen.length}`, permissions);
       seen.push([name, await summaryOf(w.app, w.alpha.id)]);
     }
-    expect(seen).toEqual(profiles.map(([name]) => [name, 'Création d’un lien']));
+    // Sans la fiche d'Alpha : ni résumé ni dernière activité (SEC-2a, résumé projeté de la liste des projets).
+    expect(seen).toEqual(profiles.map(([name]) => [name, name.endsWith('sans la fiche') ? undefined : 'Création d’un lien']));
     expect(JSON.stringify(seen)).not.toMatch(/B-12|SECRET-D8|hors de la copie/);
     // `portfolio.dependencies` n'est pas concerné : il sert la charge au lecteur du projet dépendant (inchangé).
     await member(w.app, w.owner.id, 'Lou', [group('portfolio'), readProject(w.alpha.id)]);

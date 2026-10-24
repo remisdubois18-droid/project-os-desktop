@@ -125,9 +125,12 @@ function filesOf(directory: string): string[] {
  * Audit « rien hors portée » sur tout `files/` du poste (base lue telle quelle) : un contenu du magasin doit être désigné
  * par une pièce jointe présente d'un projet lu (`readable`) ou par la référence d'une écriture de ce poste encore à
  * envoyer sur un projet lu ; un fichier de réunion doit appartenir à une réunion présente d'un projet lu ; aucun fichier ne
- * porte une marque confidentielle d'un projet non lu. Seule exception, écrite : `files/backup/auto/`, sauvegardes
+ * porte une marque confidentielle d'un projet non lu. Exceptions, écrites : `files/backup/auto/`, sauvegardes
  * automatiques **du poste** (jamais servies), gardées par R-14 et la limite Q-16 (« les sauvegardes déjà faites gardent
- * les données ») — leur contenu n'est pas lu ici.
+ * les données ») — leur contenu n'est pas lu ici ; `files/recovery/<entrée>/` (tranche T1c, D-SD-9 A), le **travail de ce
+ * poste** jamais accepté par le point, gardé pour la personne : chaque fichier doit y appartenir à une entrée présente du
+ * dossier, et aucun n'y porte une donnée du point d'un projet non lu (marque `VIVE_BETA`) ; la marque du travail en
+ * attente de ce poste (`ATTENTE_BETA`) y est permise.
  */
 function auditFiles(directory: string, db: { get<T>(sql: string, ...p: unknown[]): T | undefined; all<T>(sql: string, ...p: unknown[]): T[] }, readable: ReadonlySet<string>): string[] {
   const violations: string[] = [];
@@ -142,6 +145,13 @@ function auditFiles(directory: string, db: { get<T>(sql: string, ...p: unknown[]
     const top = seg[1];
     const id = seg[2] ?? '';
     let ok = false;
+    if (top === 'recovery') {
+      ok = !!db.get('SELECT 1 AS x FROM sync_recovery_items WHERE id = ? AND erased_at IS NULL', id);
+      if (!ok) violations.push(rel);
+      const own = readFileSync(join(directory, rel)).toString('latin1');
+      if (own.includes(VIVE_BETA)) violations.push(`${rel} (contient « ${VIVE_BETA} »)`);
+      continue;
+    }
     if (top === '.contents') {
       const lines = db.all<{ project_id: string }>('SELECT project_id FROM meeting_attachments WHERE sha256 = ?', id);
       ok = lines.some((l) => readable.has(l.project_id)) || pendingRefs.has(id);
@@ -268,18 +278,21 @@ describe('réalignement : sauvegardes automatiques du poste et magasin des conte
     // Constat 1 (R-14, Q-16) : sauvegardes automatiques du poste gardées, contenu et date ; temporaire gardé aussi.
     expect.soft(autoBackups(s.wsB), 'sauvegardes du poste').toEqual(TEMOINS_INTACTS);
     // Constat 2 (T1b) : (1) contenu de la pièce vivante de Beta retiré ; (4) contenu de la pièce en attente sur Beta non
-    // reporté ; (2) contenu joint aussi à Alpha gardé ; (3) contenu de la pièce en attente sur Alpha reporté.
+    // reporté au magasin (T1c : gardé au dossier de récupération, ci-dessous) ; (2) contenu joint aussi à Alpha gardé ;
+    // (3) contenu de la pièce en attente sur Alpha reporté.
     expect.soft(dbB().get('SELECT 1 AS x FROM meeting_attachments WHERE id = ?', s.liveBeta.id), 'ligne vivante de Beta').toBeUndefined();
     expect.soft(inStore(s.wsB, s.liveBeta.sha256), 'contenu vivant de Beta').toBe(false);
     expect.soft(inStore(s.wsB, pendingBeta.sha256), 'contenu en attente sur Beta').toBe(false);
     expect.soft(inStore(s.wsB, s.communeAlpha.sha256), 'contenu commun').toBe(true);
     expect.soft(inStore(s.wsB, pendingAlpha.sha256), 'contenu en attente sur Alpha').toBe(true);
-    // Bilan : les deux contenus de Beta comptés, dont celui du travail de ce poste non accepté par le point (D-SD-9) ; le
-    // contenu en attente d'Alpha reporté depuis la copie d'origine (absent de l'état servi : son écriture n'y est pas).
+    // Bilan : le contenu vivant de Beta compté retiré ; celui du travail de ce poste non accepté par le point gardé au
+    // dossier de récupération (T1c, D-SD-9 A : plus compté retiré) ; le contenu en attente d'Alpha reporté depuis la copie
+    // d'origine (absent de l'état servi : son écriture n'y est pas).
     const trace = JSON.parse(dbB().get<{ data: string }>(`SELECT data FROM events WHERE action = 'sync.realigned' ORDER BY seq DESC LIMIT 1`)!.data) as Record<string, unknown>;
-    expect.soft(trace, 'trace sync.realigned').toMatchObject({ contentsCarried: 1, contentsDropped: 2, contentsUnsentDropped: 1, autoBackupsCarried: 2 });
-    expect.soft(res.message, 'bilan').toContain('2 contenu(s) du magasin');
-    expect.soft(res.message, 'bilan').toContain('dont 1 d’une écriture de ce poste non acceptée par le point');
+    expect.soft(trace, 'trace sync.realigned').toMatchObject({ contentsCarried: 1, contentsDropped: 1, recoveredByKind: { contents: 1 }, autoBackupsCarried: 2 });
+    expect.soft(res.message, 'bilan').toContain('1 contenu(s) du magasin');
+    expect.soft(res.message, 'bilan').toContain('gardé(s) dans le dossier de récupération');
+    expect.soft(dbB().all(`SELECT item_key FROM sync_recovery_items WHERE kind = 'contents'`), 'dossier de récupération').toEqual([{ item_key: pendingBeta.sha256 }]);
     expect.soft(auditFiles(s.wsB, dbB(), new Set([s.alpha])), 'audit rien hors portée').toEqual([]);
 
     // Synchronisation suivante : la pièce en attente d'Alpha part ; celle de Beta n'est jamais envoyée (gardée au journal
@@ -337,9 +350,10 @@ describe('réalignement : sauvegardes automatiques du poste et magasin des conte
     expect.soft(inStore(s.wsB, pendingBeta.sha256), 'contenu en attente sur Beta').toBe(false);
     expect.soft(inStore(s.wsB, s.liveBeta.sha256), 'contenu vivant de Beta').toBe(false);
     expect.soft(inStore(s.wsB, pendingAlpha.sha256), 'contenu en attente sur Alpha').toBe(true);
-    // Bilan : vivants de Beta et de Delta, en attente sur Beta et sur Delta — dont 2 d'une écriture non acceptée (D-SD-9).
-    expect.soft(lastRealigned(dbB()), 'trace sync.realigned').toMatchObject({ contentsCarried: 1, contentsDropped: 4, contentsUnsentDropped: 2, autoBackupsCarried: 2 });
-    expect.soft(res.message, 'bilan').toContain('4 contenu(s) du magasin');
+    // Bilan : vivants de Beta et de Delta comptés retirés ; en attente sur Beta et sur Delta (écritures non acceptées) gardés
+    // au dossier de récupération (T1c, D-SD-9 A).
+    expect.soft(lastRealigned(dbB()), 'trace sync.realigned').toMatchObject({ contentsCarried: 1, contentsDropped: 2, recoveredByKind: { contents: 2 }, autoBackupsCarried: 2 });
+    expect.soft(res.message, 'bilan').toContain('2 contenu(s) du magasin');
     expect.soft(auditFiles(s.wsB, dbB(), new Set([s.alpha])), 'audit rien hors portée').toEqual([]);
     expect.soft(storeTexts(s.wsB).filter((t) => [VIVE_DELTA, ATTENTE_DELTA].includes(t)), 'magasin sans contenu de Delta').toEqual([]);
 

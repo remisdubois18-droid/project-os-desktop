@@ -9,6 +9,7 @@ import { METHOD_KEY_PATTERN } from '../../../core/contracts/method';
 import { ApiError, call, toApiError } from '../../api/client';
 import { Badge, Button, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { isLibraryKey } from '../../../core/studio/library';
 import { FindingsList } from './SimulationPanel';
 import { ORIGIN_LABELS, STATUS_LABELS } from './labels';
 
@@ -170,7 +171,7 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
   };
 
   const needsOtherKey = preview?.install === 'conflict' || preview?.install === 'reserved';
-  const keyInvalid = needsOtherKey && (!METHOD_KEY_PATTERN.test(targetKey) || targetKey.startsWith('builtin.') || targetKey === preview?.key);
+  const keyInvalid = needsOtherKey && (!METHOD_KEY_PATTERN.test(targetKey) || targetKey.startsWith('builtin.') || isLibraryKey(targetKey) || targetKey === preview?.key);
 
   const doImport = async () => {
     if (!preview) return;

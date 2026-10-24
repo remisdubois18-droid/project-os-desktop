@@ -10,7 +10,9 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { AccessPermission, AccessScope } from '../../src/core/contracts/api/access';
+import { registerExtensionHost } from '../../src/backend/modules/extensions/host-port';
 import { buildCodeExtension } from '../fixtures/extensions/builder';
+import { FakeHost } from '../fixtures/extensions/fake-host';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -39,6 +41,8 @@ async function member(app: BackendApp, ownerId: string, name: string, permission
 async function setup() {
   env = testEnv();
   const app = env.makeApp();
+  // Reprise SEC-2d (C-1) : sans hôte branché, la règle des extensions à code refuse l'installation et l'accord.
+  registerExtensionHost(app, new FakeHost());
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Équipe' });
   const alpha = await app.call('projects.create', { name: 'Projet Alpha', methodKey: 'builtin.simple' });
   const beta = await app.call('projects.create', { name: 'Projet SECRET-EXT', methodKey: 'builtin.simple' });

@@ -3,7 +3,8 @@
  * profil d'hébergement décrit par ses faits, jeton de ce poste (coffre du poste), essai de connexion ; mission 3 :
  * inscription de ce poste (nœud gardé dans le coffre), synchronisation, journal des opérations (« écrite localement, non
  * synchronisée », refusées, interrompues ; opérations reçues non appliquées) ; écrans C7 (d) point déménagé et (e) sortie
- * de ce poste (`PointMoveLeave`). Rien n'est activé pour un espace individuel.
+ * de ce poste (`PointMoveLeave`) ; tranche T1c de `sync-documents` : travail non retenu par l'équipe (dossier de
+ * récupération, `RecoveryFolder`, D-SD-9 A). Rien n'est activé pour un espace individuel.
  */
 import { useId, useState } from 'react';
 import type { SyncHostingProfile } from '../../../core/contracts/api/sync';
@@ -14,6 +15,7 @@ import { useToast } from '../../components/toast';
 import { CertificateField, certificateParam, displayPin, removePinParams } from './CertificateField';
 import { ConflictsSection } from './ConflictsSection';
 import { PointMoveLeave } from './PointMoveLeave';
+import { RecoveryFolder } from './RecoveryFolder';
 import { ContentProblems, HolderNotice, ReceivedDivergence } from './ReceivedDivergence';
 
 const NODE_LABELS = {
@@ -86,9 +88,14 @@ export function SyncPage() {
             État : <Badge tone="warning">{s.statusLabel}</Badge>
           </p>
           {!s.available ? (
-            <p className="banner banner-info" role="note">
-              {s.reason}
-            </p>
+            <>
+              <p className="banner banner-info" role="note">
+                {s.reason}
+              </p>
+              {/* Après une sortie d'équipe, le travail non retenu gardé sur ce poste reste présenté (D-SD-9 A) ; rien en
+                  mode individuel sans entrée. */}
+              <RecoveryFolder version={version} onlyIfNotEmpty />
+            </>
           ) : (
             <>
               <section className="card" aria-label="Adresse du point">
@@ -255,6 +262,7 @@ export function SyncPage() {
                 </section>
               )}
               {s.available && <ConflictsSection run={run} busy={busy} version={version} />}
+              {s.available && <RecoveryFolder version={version} />}
               <PointMoveLeave
                 status={s}
                 nodeLabel={(state) => NODE_LABELS[state]}

@@ -13,31 +13,62 @@
  *   bac à sable (`--no-sandbox`, `--disable-seccomp-filter-sandbox`, `--disable-namespace-sandbox`,
  *   `--single-process`…) rendent l'exécution indisponible avant toute création de processus.
  * - Windows : `app.getAppMetrics()` du processus : `sandboxed` et niveau d'intégrité `untrusted` ou `low`. Plateforme
- *   non activée tant que la recette Windows (X4) n'a pas exécuté le plan de vérification.
+ *   non activée (REV-IA-5 a) ; seule la recette de qualification Windows, distincte du produit, mesure ce processus.
  * - macOS : non activée.
+ *
+ * Les plateformes admises et le texte des refus ne sont PAS décidés ici : ils viennent de la règle unique
+ * `src/core/extensions/platform.ts` (SEC-2d), lue aussi par le backend et l'écran (D-SEC-6, tranche SEC-2g).
  */
 import { readFileSync, readlinkSync } from 'node:fs';
 import type { IsolationCheck, IsolationReport, IsolationStatus } from '../../core/contracts/api/extensions';
+import {
+  CODE_EXTENSIONS_DISABLED_PLATFORMS,
+  CODE_EXTENSIONS_SUPPORTED_PLATFORMS,
+  CODE_QUALIFICATION_PLATFORMS,
+  codeExtensionsDisabledMessage,
+} from '../../core/extensions/platform';
 
 export const MECHANISM = 'Processus de rendu Chromium en bac à sable, dédié à l’exécution ; Worker sans API réseau ni stockage';
 
 /**
- * Plateformes où l'exécution est activée. Une plateforme n'est activée qu'après l'exécution du plan de vérification
- * (`docs/conception/EXTENSIONS_CODE.md` §4) sur elle : Linux vérifié le 2026-09-28 (chantier N, utilisateur non root) ;
- * Windows et macOS : non vérifiés.
+ * Description de la sonde de l'hôte, pour une plateforme où la règle admet le code ET où le plan de vérification
+ * (`docs/conception/EXTENSIONS_CODE.md` §4) a été exécuté : Linux vérifié le 2026-09-28 (chantier N, utilisateur non
+ * root). Ce n'est pas une liste d'admission : une plateforme admise par la règle sans sonde décrite ici reste fermée.
  */
-export const PLATFORM_ACTIVATION: Readonly<Record<string, { active: boolean; reason: string }>> = {
-  linux: { active: true, reason: 'Linux : bac à sable Chromium (seccomp-bpf, espaces de noms), vérifié sur le processus avant chaque exécution.' },
-  win32: {
-    active: false,
-    reason:
-      'Windows : l’isolation des extensions à code n’est pas encore vérifiée par la recette Windows (lot X4) ; leur exécution n’y est pas activée, le code de l’extension n’est pas exécuté, aucun repli. Les extensions de contenu restent utilisables.',
-  },
-  darwin: {
-    active: false,
-    reason: 'macOS : l’isolation des extensions à code n’est pas vérifiée ; leur exécution n’y est pas activée, le code de l’extension n’est pas exécuté, aucun repli.',
-  },
-};
+const HOST_PROBE_REASONS: Readonly<Record<string, string>> = Object.freeze({
+  linux: 'Linux : bac à sable Chromium (seccomp-bpf, espaces de noms), vérifié sur le processus avant chaque exécution.',
+});
+
+/** Mention de l'hôte ajoutée au texte du refus de la règle (contrat « Exécution impossible : … aucun repli »). */
+const HOST_NO_FALLBACK = 'Le code de l’extension n’est pas exécuté, aucun repli.';
+
+const own = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
+
+/**
+ * Activation pour une plateforme, déduite de la règle unique : refusée par la règle → texte du refus de la règle, à
+ * l'identique, suivi de la mention de l'hôte ; admise par la règle mais sans sonde de l'hôte → fermée.
+ */
+function activationFor(platform: string): { active: boolean; reason: string } {
+  const refusal = codeExtensionsDisabledMessage(platform);
+  if (refusal !== null) {
+    // Plateforme de qualification (recette Windows) : seule exception, déclarée par l’hôte de la recette, jamais le produit.
+    const label = typeof platform === 'string' && own(CODE_EXTENSIONS_DISABLED_PLATFORMS, platform) ? CODE_EXTENSIONS_DISABLED_PLATFORMS[platform] : undefined;
+    const qualification = label && CODE_QUALIFICATION_PLATFORMS.includes(platform) ? ` Seule la recette ${label} de qualification, distincte du produit, y mesure l’isolation.` : '';
+    return { active: false, reason: `${refusal}${qualification} ${HOST_NO_FALLBACK}` };
+  }
+  const probe = own(HOST_PROBE_REASONS, platform) ? HOST_PROBE_REASONS[platform] : undefined;
+  return probe
+    ? { active: true, reason: probe }
+    : { active: false, reason: `L’hôte n’a aucune sonde de l’isolation pour ce système. ${HOST_NO_FALLBACK}` };
+}
+
+/**
+ * Plateformes connues de la règle (`src/core/extensions/platform.ts`) et leur activation : plus de liste propre à
+ * l'hôte. Toute autre plateforme est refusée par `platformStatus` (règle fermée par défaut).
+ */
+export const PLATFORM_ACTIVATION: Readonly<Record<string, { active: boolean; reason: string }>> = Object.freeze(
+  Object.fromEntries([...CODE_EXTENSIONS_SUPPORTED_PLATFORMS, ...Object.keys(CODE_EXTENSIONS_DISABLED_PLATFORMS)].map((p) => [p, Object.freeze(activationFor(p))])),
+);
 
 /** Options de lancement de Chromium qui désactivent ou affaiblissent le bac à sable des processus de rendu. */
 export const WEAKENING_SWITCHES = [
@@ -64,7 +95,7 @@ export interface ProbeEnv {
 
 /** Disponibilité avant toute création de processus. */
 export function platformStatus(env: ProbeEnv): IsolationStatus {
-  const activation = PLATFORM_ACTIVATION[env.platform] ?? { active: false, reason: `Plateforme « ${env.platform} » : isolation non vérifiée ; exécution non activée, aucun repli.` };
+  const activation = activationFor(env.platform);
   const unavailable = (reason: string): IsolationStatus => ({ available: false, platform: env.platform, mechanism: null, reason });
   if (!activation.active) return unavailable(activation.reason);
   if (env.noSandboxSwitch) {

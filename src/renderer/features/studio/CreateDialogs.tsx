@@ -9,6 +9,7 @@ import { bumpMinor, maxSemver } from '../../../core/domain/semver';
 import { slugify } from '../../../core/domain/text';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
+import { copyName, isLibraryKey } from '../../../core/studio/library';
 
 import { confirmLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 
@@ -36,7 +37,7 @@ export function CreateDialog({
   onClose: () => void;
   onCreated: (record: MethodVersionRecord) => void;
 }) {
-  const initialName = request.kind === 'blank' ? '' : request.kind === 'copy' ? `${request.from.name} (copie)` : request.from.name;
+  const initialName = request.kind === 'blank' ? '' : request.kind === 'copy' ? copyName(request.from.name) : request.from.name;
   const [name, setName] = useState(initialName);
   const [key, setKey] = useState<string | null>(null);
   const versions = request.kind === 'version' ? methods.filter((m) => m.key === request.from.key).map((m) => m.version) : [];
@@ -48,7 +49,7 @@ export function CreateDialog({
   useDirtyGuard(() => snapshot !== savedSnapshot.current);
   const close = () => { if (!busy && confirmLeaveGuards()) onClose(); };
   const effectiveKey = key ?? uniqueMethodKey(name || 'nouvelle methode', methods);
-  const keyInvalid = request.kind !== 'version' && (!METHOD_KEY_PATTERN.test(effectiveKey) || effectiveKey.startsWith('builtin.'));
+  const keyInvalid = request.kind !== 'version' && (!METHOD_KEY_PATTERN.test(effectiveKey) || effectiveKey.startsWith('builtin.') || isLibraryKey(effectiveKey));
   const versionInvalid = !SEMVER_PATTERN.test(version);
 
   const title =
@@ -93,8 +94,10 @@ export function CreateDialog({
             Le brouillon reprend le contenu de la version {request.from.version}. Les projets existants resteront sur leur version tant qu’ils n’auront pas été migrés.
           </p>
         )}
-        {request.kind === 'copy' && request.from.origin === 'builtin' && (
-          <p className="muted">La méthode fournie reste intacte : la copie est une nouvelle méthode de l’espace, modifiable librement.</p>
+        {request.kind === 'copy' && (request.from.origin === 'builtin' || isLibraryKey(request.from.key)) && (
+          <p className="muted">
+            La méthode {request.from.origin === 'builtin' ? 'fournie' : 'prête à l’emploi'} reste intacte : la copie est une nouvelle méthode de l’espace, modifiable librement.
+          </p>
         )}
         <FormField label="Nom de la méthode" htmlFor="studio-create-name" required>
           <input id="studio-create-name" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} required />
@@ -104,7 +107,7 @@ export function CreateDialog({
             label="Clé technique"
             htmlFor="studio-create-key"
             hint="Identifiant stable de la méthode, utilisé pour les versions et l’échange de packs."
-            error={keyInvalid ? 'Clé invalide : minuscules, chiffres, « _ » et « . », sans le préfixe « builtin. ».' : undefined}
+            error={keyInvalid ? 'Clé invalide : minuscules, chiffres, « _ » et « . », sans les préfixes réservés « builtin. » et « pret. ».' : undefined}
           >
             <input id="studio-create-key" value={effectiveKey} maxLength={120} onChange={(e) => setKey(e.target.value)} />
           </FormField>
