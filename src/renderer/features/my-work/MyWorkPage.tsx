@@ -4,6 +4,10 @@
  * disposition du compte (ADR-U1 v3). Le bouton « Nouveau projet » garde son nom ; les panneaux d'espace des extensions
  * restent affichés (jamais masqués, R-51). Au-delà de douze éléments, « Voir les N éléments » ouvre la liste complète
  * de la catégorie (UI-09, `MyWorkFullList`) — le treizième élément est atteignable comme le premier.
+ *
+ * « Ce qui me concerne » d'abord (tranche PIL-M, REV-PI-5 c) : à chaque ouverture, l'écran montre ce qui concerne la personne
+ * (`scopeWork`) ; « Tous mes projets » montre tout. Aucun choix mémorisé. Si rien ne la concerne, le premier affichage montre tous
+ * ses projets avec une note ; le bouton « Ce qui me concerne » reste disponible.
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import type { HomeLayout } from '../../../core/ui/layout';
@@ -19,7 +23,7 @@ import { requestMeeting } from '../../shell/menu/meeting-request';
 import { ModulePanels } from '../projects/module-panels';
 import { NewProjectWizard } from '../projects/NewProjectWizard';
 import { ListErrorNotice } from '../projects/partial-read-notice';
-import { cancelMyWork, loadMyWork, rowMeta, workRows, type MyWork, type MyWorkListKind } from './data';
+import { cancelMyWork, hasMine, loadMyWork, rowMeta, scopeWork, workRows, type MyWork, type MyWorkListKind, type MyWorkScope } from './data';
 import { MyWorkFullList } from './MyWorkFullList';
 
 const ENCART_LABELS: Record<string, string> = {
@@ -104,7 +108,12 @@ export function MyWorkPage() {
   const home = prefs?.home;
   const encarts = home ? visibleEncarts(home) : [...MY_WORK_ENCARTS];
   const openItem = (projectId: string, itemId: string) => navigate({ kind: 'project', projectId, itemId });
-  const w: MyWork | undefined = data.data;
+  // Mode choisi par la personne pendant cette visite ; `null` : par défaut (ce qui me concerne, ou tout si rien ne la concerne).
+  const [chosenScope, setChosenScope] = useState<MyWorkScope | null>(null);
+  const loaded: MyWork | undefined = data.data;
+  const fallback = chosenScope === null && !!loaded && loaded.activeCount > 0 && !hasMine(loaded);
+  const scope: MyWorkScope = chosenScope ?? (fallback ? 'all' : 'mine');
+  const w: MyWork | undefined = loaded ? scopeWork(loaded, scope) : undefined;
 
   const render: Record<string, () => ReactNode> = {
     overdue: () => {
@@ -234,9 +243,19 @@ export function MyWorkPage() {
       <header className="page-header">
         <div>
           <h1>Mon travail</h1>
-          <p className="muted">Ce qui demande votre attention dans vos projets actifs.</p>
+          <p className="muted">
+            {scope === 'mine' ? 'Ce qui vous concerne dans vos projets actifs.' : 'Ce qui demande votre attention dans vos projets actifs.'}
+          </p>
         </div>
         <div className="page-header-actions">
+          <div role="group" aria-label="Étendue de « Mon travail »">
+            <Button variant={scope === 'mine' ? 'primary' : undefined} aria-pressed={scope === 'mine'} onClick={() => setChosenScope('mine')}>
+              Ce qui me concerne
+            </Button>
+            <Button variant={scope === 'all' ? 'primary' : undefined} aria-pressed={scope === 'all'} onClick={() => setChosenScope('all')}>
+              Tous mes projets
+            </Button>
+          </div>
           <Button onClick={() => setCustomizing(!customizing)} aria-expanded={customizing}>
             Personnaliser
           </Button>
@@ -282,6 +301,13 @@ export function MyWorkPage() {
         >
           Choisissez une méthode fournie ou la méthode vierge, puis donnez un nom au projet.
         </EmptyState>
+      )}
+      {fallback && (
+        <p className="muted small" role="status" data-testid="my-work-scope-note">
+          {loaded?.me
+            ? `Rien ne vous est attribué dans vos projets actifs (« ${loaded.me.name} ») : tous vos projets sont affichés.`
+            : 'Aucun compte ni nom n’est associé à ce poste : tous vos projets sont affichés.'}
+        </p>
       )}
       {w && w.activeCount > 0 && (
         <div className="cockpit-grid cockpit-grid-2 my-work-grid">
