@@ -342,6 +342,11 @@ export class RecoveryPlanner {
         this.withRefusedValue.add(c.op_id);
         continue;
       }
+      // Écriture déjà gardée par une entrée `operation` (réalignement précédent, où la valeur servie égalait la sienne),
+      // ligne effacée comprise : sa valeur est déjà au dossier, ou son effacement a été choisi — rien n'est versé de
+      // nouveau ; le conflit reste tel quel (minor 1 de la seconde relecture de T1c, essai (17 ter)). Pendant de
+      // `hasRefusedValue` : une seule entrée par écriture, dans les deux sens.
+      if (this.exists(c.op_id, 'operation', 'operation')) continue;
       const id = newId();
       const payload = {
         method: op.method,
