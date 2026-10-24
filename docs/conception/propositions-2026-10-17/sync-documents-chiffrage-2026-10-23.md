@@ -5,9 +5,40 @@
 > de `sd-SRV-VERIF` et de `sd-ECRIT-COPIE` (plan, (e) 4). **Aucun code écrit, aucune décision prise, aucune question
 > posée.** **Relu par la session SD le 2026-10-24** (relecture hostile légère, avec la v18.2 de la fiche
 > `sync-documents.md`, qui l'intègre par renvoi : §3.1, §4.4, §6, §3.5 demande 20) ; corrections ci-dessous et dans le
-> texte, marquées « (corrigé le 2026-10-24) ». **Non validé** ; à livrer à la coordination (fiche, §3.5 demande 20).
+> texte, marquées « (corrigé le 2026-10-24) ». **Relecture hostile d'architecte** (agent distinct, 2026-10-24, version
+> de `930fc86`) : **refusé** (un majeur B1, mineurs B2 à B4 ; texte complet en annexe de la fiche, après la section
+> 18 ter) ; **corrigé par la v18.3** de la fiche (2026-10-24), marques « (v18.3) » ; **à relire** ; **non validé** ; à
+> livrer à la coordination après cette relecture (fiche, §3.5 demande 20).
 
-**Relecture du 2026-10-24** (session SD, v18.2 de la fiche ; code relu par `sed -n` à `4a7e33c3`, identique à `b258c5e`
+**Corrections de la v18.3** (relecture hostile de la version de `930fc86` ; totaux refaits par script :
+`python3 -I <scratchpad>/sd/v18-3/scripts/totaux.py`, qui lit ce document et le §6 de la fiche) :
+- **B1 (majeur), D-CH-1 et D-CH-2 se recouvraient** : le dépôt d'un document lié par Carla (`sd-ECRIT-COPIE-c`) était dans
+  l'option recommandée de D-CH-1 **et** dans les options de D-CH-2. **Rendues exclusives** : D-CH-1 est la seule question
+  sur l'écriture depuis une copie (dépôt de Carla compris) ; D-CH-2 ne porte plus que sur la découpe des documents en
+  équipe (§3.4, §7). Le chiffre « avant la sortie » donné au propriétaire était **partiel** (87 à 130 : ni les prérequis
+  du dépôt de Carla, ni le serveur qui vérifie tout, décidé « en priorité ») : **tableau unique « avant la sortie »**, par
+  bloc et par option, sans double compte (§7, fin) : **124,5 à 192,5 cycles** [H] avec les options recommandées ; les
+  prérequis du dépôt de Carla sont écrits à côté de son coût (D-CH-1).
+- **B2** : files du §6 reprises du registre à la tête de l'intégration (`34932a51`, identique au registre de la branche SD
+  à `0a75f449`), lignes ancrées (l. 594, 596, 598, 602, 608) ; passages oubliés ajoutés (`SAV-2`, `sec-SEC-2a-cat`,
+  `pil-PIL-CR-2` sur `catalog.ts` ; `pil-PIL-V` et la correction de `history.list` sur `access/service.ts`) ; passage de
+  `sd-FUITE-PC` sur `recovery-fields.ts` (fiche v18.3, minor A3).
+- **B3** : `sd-HEBERGE` dépend d'une archive d'état initial sans données du poste qu'aucune tranche de SAV ne porte, et
+  SAV-1b réserve l'archive en clair aux appels imbriqués et au processus du point : risque, essai et demande à la
+  coordination écrits (§3.1, §9 point 8) ; rencontre de `sd-PC-COLLEGUE` et de `sd-FUITE-PC` sur un PC d'équipe : écrite,
+  essai (8), +0,5 au haut de la fourchette de `sd-PC-COLLEGUE` (§4).
+- **B4** : D-CH-3 devient une question à choix multiple (« lesquels proposer », REV-EQ-2 : « laisser le choix selon
+  l'infrastructure »), coût de chaque ajout ; la lecture [P] « Carla peut mettre le nom d'un autre » devient la question
+  **D-CH-5**, préparée, **non posée** (§7).
+- Fait nouveau de la fiche (v18.3) : `sd-FUITE-PC` à **3 à 5** (v18.2 : 3 à 4 ; marque bornée, entrée de
+  `recovery-fields.ts`, essais de la relecture) ; totaux du §8 : **49 à 81,5** (14 lignes), 46 à 76,5 pour les 13
+  tranches nouvelles.
+- Réponse de la coordination [V, `docs/coordination/reponses/REP-20261024-INTEGRATION-STU-SAV-PIL.md`, §3, branche
+  d'intégration à `34932a51`] : « la coordination demande d'abord une relecture hostile par la session SD ; il sera
+  présenté au propriétaire ensuite, avec celui de SAV (SAV-2 à SAV-5) » : la relecture est faite (refusée), la v18.3 la
+  corrige ; une relecture de la v18.3 précède la présentation.
+
+**Relecture du 2026-10-24** (historique : relecture légère de la session SD, v18.2 de la fiche ; code relu par `sed -n` à `4a7e33c3`, identique à `b258c5e`
 pour `src/` ; `git fetch --all --prune` fait : intégration à `70102898`, UC08 à `1dd06a78`) :
 - **Corrigé** : (1) §1.1 point 9 : `partial-write.ts` n'est pas « sans appelant » : ses fonctions n'en ont pas, mais sa
   constante `EXTRACTION_SEND` est lue par `src/backend/modules/providers/service.ts:26` et `:830` [V] ; même nuance au
@@ -64,29 +95,37 @@ ici : 27 lignes). UC08 chiffre en heures : les deux unités ne s'additionnent pa
 
 ## 0. En bref
 
-- **Total du chiffrage : 49 à 80 cycles [H]** (14 lignes, somme refaite par script au §8 ; corrigé le 2026-10-24, v1 :
-  48 à 79), dont **46 à 76** pour les 13 tranches nouvelles et **`sd-FUITE-PC` 3 à 4** (v1 : 2 à 3), chiffrée au §6 de la
-  fiche (rappel ; reconçue par la v18.2 selon Q-SD-24). Le serveur qui vérifie
-  tout : **7 à 13** ; modifier depuis sa copie : **23 à 37** (dont 4 à 7 pour une part que le propriétaire peut reporter,
-  D-CH-1) ; un jeton par PC : **4 à 6** ; hébergements : **6 à 9** ; certificat : **2 à 4** ; PC d'un collègue :
-  **2 à 3** ; écran Documents : **2 à 4**.
+- **Total du chiffrage : 49 à 81,5 cycles [H]** (14 lignes, somme refaite par script au §8 ; v18.3 : `sd-FUITE-PC` et
+  `sd-PC-COLLEGUE` ; corrigé le 2026-10-24 : 49 à 80 ; v1 : 48 à 79), dont **46 à 76,5** pour les 13 tranches nouvelles
+  et **`sd-FUITE-PC` 3 à 5** (v18.2 : 3 à 4 ; v1 : 2 à 3), chiffrée au §6 de la fiche (rappel ; reconçue par la v18.2
+  selon Q-SD-24, marque bornée par la v18.3). Le serveur qui vérifie tout : **7 à 13** ; modifier depuis sa copie :
+  **23 à 37** (dont 4 à 7 pour une part que le propriétaire peut reporter, D-CH-1) ; un jeton par PC : **4 à 6** ;
+  hébergements : **6 à 9** ; certificat : **2 à 4** ; PC d'un collègue : **2 à 3,5** (v18.3 : 2 à 3) ; écran Documents :
+  **2 à 4**.
+- **Avant la sortie, tout compris** (v18.3, relecture hostile, majeur B1 ; tableau unique au §7, fin) : **124,5 à 192,5
+  cycles** [H] avec les options recommandées (socle d'équipe, documents allégés, écran Documents, serveur qui vérifie tout,
+  écriture depuis une copie selon D-CH-1, PC d'un collègue, jetons selon D-CH-4, hébergement et certificat selon D-CH-3),
+  sans double compte ; après la sortie : **47 à 65**.
 - **Ce qui fait varier le plus** : la forme du contrat de la grille (coordination), la date d'intégration de
   `uc08-LIRE` (UC08), la réutilisation du mécanisme « en attente du point » de T0j pour l'écriture sur une copie, et la
   réponse à D-CH-1 (portée de l'écriture depuis une copie en v1).
-- **Première version allégée des documents en équipe** (REV-EQ-5 (c)) : avant la sortie **87 à 130 cycles** (corrigé le
-  2026-10-24 ; socle d'équipe 32 à 48, documents allégés 55 à 82, dépôt de Carla compris) ; après la sortie **47 à 65 cycles** (gros fichiers,
-  modèles synchronisés, packs, interface, présence, connecteur de coédition) ; D-SD-0 reste la cible (§4.4).
+- **Première version allégée des documents en équipe** (REV-EQ-5 (c)) : socle d'équipe 32 à 48, documents allégés et
+  écran Documents 52 à 78 : **84 à 126 cycles** avant la sortie (v18.3 : sans le dépôt de Carla, qui relève de D-CH-1 ;
+  la v18.2 écrivait « 87 à 130, dépôt de Carla compris ») ; après la sortie **47 à 65 cycles** (gros fichiers, modèles
+  synchronisés, packs, interface, présence, connecteur de coédition) ; D-SD-0 reste la cible (§4.4).
 - **Décisions du propriétaire repérées** (formulées au §7, **non posées**) : **D-CH-1** portée de « modifier depuis son PC »
-  en v1 ; **D-CH-2** découpe de la version allégée et place du dépôt de Carla ; **D-CH-3** démarrage du serveur commun
-  sans le logiciel ; **D-CH-4** qui peut retirer un PC. Plus la validation de ce chiffrage (plan, (e) 4). Un point qui
-  semblait une question (Carla qui retire son propre nom d'une action) est déjà réglé par REV-DR-12 (h) selon la lecture
-  [P] du §1.2 ; la coordination le confirme avec la grille.
+  en v1, **dépôt de Carla compris** (seule question qui le règle, v18.3) ; **D-CH-2** découpe des documents en équipe
+  (sans le dépôt de Carla, v18.3) ; **D-CH-3** façons de démarrer le serveur commun sans le logiciel, à choix multiple
+  (v18.3) ; **D-CH-4** qui peut retirer un PC ; **D-CH-5** (v18.3, relecture hostile, minor B4) Carla peut-elle mettre le
+  nom d'un autre sur une action qu'elle fait avancer. Plus la validation de ce chiffrage (plan, (e) 4). (v18.2 : « un point
+  qui semblait une question […] est déjà réglé par REV-DR-12 (h) selon la lecture [P] du §1.2 » : retiré, c'est D-CH-5.)
 - **Lecture du point 31 de la fiche (§4.3)** confirmée par la conception [P] : une écriture faite sur une copie n'est
   **appliquée ni au point ni à la copie** avant l'acceptation du serveur ; la valeur saisie est seulement **montrée « en
   attente du serveur »** ; un refus va au dossier de récupération avec son motif. Aucune question au propriétaire.
 - **Ordre proposé** (§6) : `uc08-LIRE` (UC08) → `sd-SRV-VERIF-a`, `-b` → `sd-PC-COLLEGUE` → `sd-JETON-PC` ; en parallèle,
-  après l'attribution de `hosting/**` (demande 19 de la fiche), `sd-CERT` → `sd-HEBERGE` ; après la grille,
-  `sd-SRV-VERIF-c` puis `sd-ECRIT-COPIE-a` ; `sd-ECRIT-COPIE-b` après T0m ; `-c` et `sd-SRV-VERIF-d` après T3, T3v et T5.
+  après l'attribution de `hosting/**` (demande 19 de la fiche), `sd-CERT` → `sd-HEBERGE` (et l'archive sans données du
+  poste rattachée à SAV, v18.3) ; après la grille, `sd-SRV-VERIF-c` puis `sd-ECRIT-COPIE-a` ; `sd-ECRIT-COPIE-b` après
+  T0m ; `-c` et `sd-SRV-VERIF-d` après T3, T3v et T5.
 
 ---
 
@@ -145,9 +184,11 @@ et serveur, priorité) » (`docs/revue/REVUE_2026-10-20.md`, `docs/DECISIONS.md:
   n'est pas dans la liste du compte.
 - (d) les **règles de la grille au point** : « seulement ce qui le concerne » = faire avancer **sans créer ni supprimer**
   (REV-DR-10) ; « Modifier comprend Voir » pour les cibles hors de LIRE (création dans un domaine, liens, propositions de
-  réunion, capacités, projet). Lecture [P] sur l'état « après » : Carla peut retirer son nom d'une action ou y mettre
-  celui d'un autre, car REV-DR-12 (h) exclut les droits par champ ; le serveur juge la règle sur l'élément **tel qu'il
-  était** ; l'écran la prévient que l'action quittera son PC. À confirmer par la coordination avec la grille.
+  réunion, capacités, projet). Le serveur juge la règle sur l'élément **tel qu'il était** (avant l'écriture). Question
+  **D-CH-5** (§7 ; v18.3, relecture hostile, minor B4 : la v18.2 en faisait une lecture [P] « Carla peut retirer son nom
+  d'une action ou y mettre celui d'un autre », laissée au jugement de la coordination ; confier une action à autrui est
+  une règle métier) : Carla peut-elle mettre le nom d'un autre sur une action qu'elle fait avancer ? Préparée, non posée ;
+  `sd-SRV-VERIF-c` applique la réponse.
 - (e) **dépôt d'un contenu** : exiger au moins une lecture dans le projet (portée `partial` ou `entire`,
   `accountReach`, `access/service.ts:2393`), sans toucher `access/service.ts`.
 - (f) **génération au serveur** (REV-DO-3 (a)) : sans objet tant que les documents ne passent pas par le point ; avec T3,
@@ -313,7 +354,8 @@ avant l'acceptation (3 rouge : la copie garderait la valeur refusée).
 
 ### 2.7 Décision du propriétaire
 
-**D-CH-1** (§7). La lecture « rien n'est appliqué sans le serveur » ne demande pas de question (§0).
+**D-CH-1** (§7) ; c'est la seule question qui décide du dépôt de Carla (`sd-ECRIT-COPIE-c`, v18.3). La lecture « rien
+n'est appliqué sans le serveur » ne demande pas de question (§0).
 
 ---
 
@@ -350,20 +392,38 @@ Fichiers : `src/backend/modules/hosting/**`, `src/backend/point-admin/{cli,archi
 migration `hosting` (marque « PC réservé »), essais `hosting-*.test.ts`. Contrats : `contracts/api/hosting.ts` (préparer
 le kit, déclarer le PC réservé) ; deux lignes de `catalog.ts` (file du registre) ; `HOSTING_PROFILES` (K, `sync/service.ts`,
 texte). Dépend de : `sd-CERT` (le kit porte le certificat) ; **SAV** pour l'archive sans données du poste
-(`backup/**`) ; D-CH-3.
+(`backup/**`) ; D-CH-3. **v18.3** (relecture hostile, minor B3) : cette archive n'est portée par **aucune tranche de
+SAV** [V, fiche SAV à `34932a51` : ni demande de SD, ni « données du poste »] ; or le premier démarrage d'un serveur
+dédié passe par une archive déposée (`docs/exploitation/POINT_SYNCHRONISATION.md:157-162` : « une sauvegarde d'espace
+contient aussi les données propres au poste […] le fichier déposé les contient » ; `src/backend/sync-server/main.ts:45`,
+`openPointWorkspace(app, dataDir, env.POS_SYNC_ARCHIVE)`) ; le point les écarte au chargement (`restoreWithoutStationData`,
+`authority.ts:2499`), pas le fichier. Et **SAV-1b** (« sauvegarde toujours chiffrée », ligne
+`UC03.sauvegarde-toujours-chiffree`, « prévu », registre l. 325) réserve l'archive en clair aux appels imbriqués
+(`hosting.createLocal`, `hosting.createPoint`) et au processus du point (`docs/chantiers/SAV-sauvegarde-export.md:207-214`,
+`:334`) : un kit qui demanderait une sauvegarde en clair depuis l'écran serait refusé. Le kit produit donc son état
+initial par un appel imbriqué de `hosting.*` (comme `hosting.createPoint`), sans les données du poste ; il faut pour cela
+une option « sans données du poste » de l'archive (`backup/archive.ts`, zone SAV, file de `backup/index.ts` du registre
+l. 608). Demande à la coordination (§9 point 8 ; fiche §3.5 demande 22) : la rattacher à une tranche de SAV, ou donner à
+`sd-HEBERGE` un passage C-3 sur `backup/archive.ts` après SAV-1b.
 
 **Risques** : droits d'administrateur sous Windows (service) ; WinSW non distribué par le projet ; aucune recette réelle
 possible sans le matériel ni l'accord de dépense du propriétaire (REV-EQ-5 (b)) : la tranche finit « conçu, testé sous
-Linux » ; jeton d'amorçage à ne jamais écrire dans un fichier lisible par d'autres.
+Linux » ; jeton d'amorçage à ne jamais écrire dans un fichier lisible par d'autres ; **archive d'état initial** (v18.3) :
+sans tranche de SAV ni passage, le kit ne peut produire qu'une sauvegarde complète, qui porte les données du poste
+(enregistrements, transcriptions, choix locaux) et que SAV-1b refusera en clair depuis l'écran.
 
 **Essais clés** : (1) un compte qui voit tout lance le point même avec un autre exemplaire de l'espace ; un compte qui ne
 voit pas tout, sur un PC non déclaré réservé, est refusé avec un message ; **rouge à la tête** (règle actuelle) ;
-(2) le kit produit les fichiers attendus, sans jeton d'amorçage en clair ni donnée propre au poste dans l'état initial ;
+(2) le kit produit les fichiers attendus, sans jeton d'amorçage en clair ni donnée propre au poste dans l'état initial
+(v18.3 : y compris après SAV-1b : l'état initial est produit par un appel imbriqué, jamais par une sauvegarde en clair
+demandée depuis l'écran ; rouge si l'archive déposée contient une table de `stationTables`) ;
 (3) le kit démarre seul par Node sous Linux et un poste le rejoint par adresse et empreinte (comme
 `point-package.test.ts`) ; (4) fermer l'application ne l'arrête pas ; (5) l'écran ne dit jamais « vérifié » sans recette.
 
-**Estimation [H] : 6 à 9 cycles** (option recommandée de D-CH-3). Varie : service installé par le logiciel (option 2)
-+2 à +3 ; démarrage à l'ouverture de session (option 3) +1 ; archive sans données du poste déjà fournie par SAV −1.
+**Estimation [H] : 6 à 9 cycles** (option (1) de D-CH-3, seule recommandée), dont environ 1 pour l'archive sans données du
+poste faite par `sd-HEBERGE` en passage C-3 sur `backup/archive.ts` (v18.3 ; à défaut d'une tranche de SAV). Varie :
+ajout de l'option (2) de D-CH-3 (service installé par le logiciel) +2 à +3 ; ajout de l'option (3) (démarrage à
+l'ouverture de session) +1 ; archive fournie par une tranche de SAV −1 (hors de ce chiffrage, chez SAV).
 
 **Décision** : **D-CH-3** (§7).
 
@@ -456,14 +516,16 @@ pourrait venir après la sortie) ; D-SD-0 reste la cible et rien n'est retiré s
 coordination : dire si le dépôt d'un document lié par l'intervenante depuis son PC en fait partie
 (`domaine-D-2026-10-20.md:423-424`).
 
-**Découpe proposée [P]** (valeurs du §6 de la fiche, sommes refaites par script) :
+**Découpe proposée [P]** (valeurs du §6 de la fiche, sommes refaites par script ; **v18.3** (relecture hostile, majeur
+B1) : le dépôt de Carla n'est plus dans cette découpe : il relève de D-CH-1 seule ; le coût « avant la sortie » tout
+compris est au §7, fin) :
 
 | Bloc | Tranches | Cycles [H] |
 |---|---|---|
 | Socle d'équipe (sert aussi aux réunions, jalons, refus ; non documentaire) | T1c, T1d, T0, T0k, T0p, T0r, T0n, T0j, T0m, T6r | 32–48 |
-| Documents allégés, avant la sortie (fiche) | `sd-FUITE-PC`, T2, T3, T3v, T3b, T3c, T3e, T5, T8, T10 | 50–73 (corrigé le 2026-10-24 ; v1 : 49–72) |
-| Documents allégés, avant la sortie (nouveau) | `sd-DOC-ECRAN`, `sd-ECRIT-COPIE-c` (dépôt de Carla) | 5–9 |
-| **Total avant la sortie** | | **87–130** (v1 : 86–129) |
+| Documents allégés, avant la sortie (fiche) | `sd-FUITE-PC`, T2, T3, T3v, T3b, T3c, T3e, T5, T8, T10 | 50–74 (v18.3 : `sd-FUITE-PC` 3–5 ; v18.2 : 50–73 ; v1 : 49–72) |
+| Documents allégés, avant la sortie (nouveau) | `sd-DOC-ECRAN` | 2–4 (v18.3 ; v18.2 : 5–9 avec `sd-ECRIT-COPIE-c`) |
+| **Total avant la sortie (documents en équipe)** | | **84–126** (v18.2 : 87–130, dépôt de Carla compris ; v1 : 86–129) |
 | Après la sortie (D-SD-0 reste la cible) | T3d, T4, T4p, T7, T9, T11, T13 | 47–65 |
 
 Ce qu'on attend en différant (limites écrites) : **T3d** — un fichier de plus de 128 Mio reste sur son PC avec un message
@@ -473,10 +535,11 @@ propre à chaque PC ; **T11** — pas d'affichage « Léa modifie ce document »
 signalées (T3) ; **T13** — pas de connecteur de coédition (il attend aussi l'avis juridique). Gardés avant la sortie :
 **T3e** (sans lui, un espace de plus d'environ 1 Gio de documents ne peut plus accueillir un PC) et **T8** (sans lui, un
 import fait sur un PC n'arrive pas chez les autres) ; **T3b** et **T3c** (avertissement des macros, D-SD-6 ; travail non
-accepté, D-SD-9) ; **le dépôt de Carla** (sans lui, REV-DR-6 et REV-DR-10 ne s'appliquent pas aux documents liés : Carla
-devrait passer par un PC qui détient le document, ce que `sd-PC-COLLEGUE` interdit).
+accepté, D-SD-9). **Le dépôt de Carla** (sans lui, REV-DR-6 et REV-DR-10 ne s'appliquent pas aux documents liés : Carla
+devrait passer par un PC qui détient le document, ce que `sd-PC-COLLEGUE` interdit) est réglé par **D-CH-1** (v18.3 :
+c'est la seule question qui en décide ; ses prérequis y sont écrits).
 
-**Décision** : **D-CH-2** (§7).
+**Décision** : **D-CH-2** (§7), sans le dépôt de Carla (v18.3).
 
 ---
 
@@ -497,17 +560,24 @@ et lit un message clair (« faites-le depuis votre PC ») » (`equipe-2026-10-20
    auprès du point aussi (`requireTokenHolder`) [V, `sync/service.ts:1699-1705`].
 4. Les écritures des documents ne sont pas captées (module sans réplication) : elles restent sur le PC où elles sont
    faites ; le risque d'auteur sur un PC partagé est `sd-FUITE-PC` (fiche §3.1).
+5. **Rencontre avec `sd-FUITE-PC`** (v18.3, relecture hostile, minor B3) : `sd-FUITE-PC` décide « peut écrire » sur les
+   seuls droits (fiche §3.1, (a)) et rend alors à Carla, sur le PC de Marc, la copie de travail et la marque
+   d'ouverture ; `sd-PC-COLLEGUE` refusera ensuite tout dépôt de Carla sur ce PC (essai (6)) : elle ne pourrait jamais
+   déposer son travail, seul Marc le pourrait, à son nom, avec la mention.
 
 **Ce qui manque [P]** : en mode équipe, quand le titulaire du jeton est confirmé et que le compte choisi est un autre,
 **refus à l'appel** de toute écriture des données de l'espace (nature écriture ou administration, hors méthodes
 « toujours » et propres au poste, jamais pour un rejeu), avec le message « Ce PC est relié au serveur commun par le
 compte « Marc » : vos modifications n'en partiraient pas. Faites-les depuis votre PC. » ; bandeau à l'écran ; boutons de
 modification absents ; les écritures déjà en attente d'un autre compte restent présentées et versables au dossier par la
-personne. Titulaire non confirmé, mode individuel, compte titulaire : inchangés.
+personne. Titulaire non confirmé, mode individuel, compte titulaire : inchangés. **v18.3** : sur ce PC, « Ouvrir pour
+modifier » rend à Carla la **consultation** (dernière version en lecture seule, raison `cannot-write`), jamais la copie de
+travail ni la marque : « peut écrire » de `pathToOpen` (`sd-FUITE-PC`, (a)) comprend la règle de cette tranche.
 
 **Découpage** : une tranche `sd-PC-COLLEGUE` (K, zone SD). Fichiers : `sync/{index,service}.ts` (contrôle d'appel du
 module `sync`, par le contrat `guardApi` existant), un écran de `features/sync/**` (bandeau), essai nouveau
-`sync-pc-collegue.test.ts`. Contrats : aucun si `guardApi` suffit ; sinon un champ additif de `SyncStatus` pour le
+`sync-pc-collegue.test.ts` ; v18.3 : `documents/service.ts` (`pathToOpen`, lecture du titulaire confirmé du jeton par
+un port ou en SQL, au choix du constructeur), à son tour dans la file de ce fichier, après `sd-FUITE-PC`. Contrats : aucun si `guardApi` suffit ; sinon un champ additif de `SyncStatus` pour le
 bandeau (`contracts/api/sync.ts`, COORD) — point de contrat à voir avec la coordination, comme le dit la fiche. Dépend
 de : T1c (même `sync/service.ts`) ; **pas** de `sd-JETON-PC` : le titulaire par PC existe déjà [V, point 1].
 
@@ -518,10 +588,12 @@ serveur commun utilisé par d'autres comptes ; message mal compris.
 jamais envoyé) ; (2) Carla lit ses actions ; (3) réglages du poste et dossier de récupération permis ; (4) une écriture
 de Carla faite sur son PC et reçue du point s'applique sur le PC de Marc ; (5) Marc, mode individuel, titulaire non
 confirmé : inchangés ; (6) une écriture de document par Carla sur ce PC est refusée aussi ; (7) bandeau et boutons
-absents (essai d'écran). Mutation : garde des rejeux retirée → (4) rouge.
+absents (essai d'écran) ; (8) (v18.3) PC de Marc, Carla choisie, document qu'elle peut modifier : « Ouvrir pour
+modifier » rend la consultation, aucune marque écrite ; rouge si `pathToOpen` ne lit que les droits. Mutation : garde des
+rejeux retirée → (4) rouge ; lecture du titulaire retirée de `pathToOpen` → (8) rouge.
 
-**Estimation [H] : 2 à 3 cycles.** Varie : +1 si la coordination veut ce refus dans `access/service.ts` (file d'UC08)
-plutôt que dans le module `sync`.
+**Estimation [H] : 2 à 3,5 cycles** (v18.3 : +0,5 au haut de la fourchette pour `pathToOpen` et l'essai (8) ; v18.2 : 2 à
+3). Varie : +1 si la coordination veut ce refus dans `access/service.ts` (file d'UC08) plutôt que dans le module `sync`.
 **Décision** : aucune.
 
 ---
@@ -531,7 +603,9 @@ plutôt que dans le module `sync`.
 - **`sd-FUITE-PC`** (REV-DO-3 (d)) : conçue et chiffrée par la fiche (§3.1) ; cause vérifiée [V, relu ici :
   `documents/service.ts:2201-2229` rend la copie de travail avec `readOnly: false` sans regarder le droit ; la version
   est inscrite au nom du compte qui relève, `:1627`]. (Corrigé le 2026-10-24) **reconçue par la v18.2 de la fiche selon
-  Q-SD-24** (relecture de la v18.1 refusée sur sa correction) : S, **3 à 4 cycles** [H] (v1 : 2 à 3).
+  Q-SD-24** (relecture de la v18.1 refusée sur sa correction) ; **v18.3** : marque d'ouverture bornée (relecture de la
+  v18.2, majeur A1), entrée de `sync/recovery-fields.ts` (minor A3) : S, **3 à 5 cycles** [H] (v18.2 : 3 à 4 ; v1 : 2
+  à 3).
 - **`sd-DOC-ECRAN`** (REV-DO-3 (e), (f), (g)) : (e) boutons de modification absents pour qui ne peut pas modifier
   (aujourd'hui selon l'état du projet seulement [V, `src/renderer/features/documents/DocumentView.tsx:189`, `:222-224`,
   `:262-275`] ; même moyen que `ItemEditor.tsx:102-106`, `permissionFor`) ; (f) copie temporaire restée après un export
@@ -548,22 +622,26 @@ plutôt que dans le module `sync`.
 
 Règle du registre (`docs/chantiers/controle/REGISTRE_RESPONSABILITES.md`, « Fichiers partagés entre sessions ») : une
 tranche ne commence sur un fichier de la table qu'après l'intégration de la précédente. Propositions [P], à inscrire par
-la coordination au moment A de chaque tranche :
+la coordination au moment A de chaque tranche. **v18.3** (relecture hostile, minor B2) : files reprises du registre à la
+tête de l'intégration, **`34932a51`** (identique au registre de la branche SD à `0a75f449`, `diff` vide) ; numéros de
+ligne de ce commit ; la v18.2 citait les lignes de `976bcdce` (l. 574, 576, 578, 582) sans commit et omettait des
+passages inscrits depuis.
 
 | Fichier | File actuelle (registre ou fiche) | Rang proposé pour les tranches chiffrées |
 |---|---|---|
-| `src/backend/sync-server/authority.ts` (zone SD) | T6b, T3a intégrées → T0r → T0n → T3 → … ; `uc08-FIP-b` à son moment A (registre l. 582) | `sd-SRV-VERIF-b` → `sd-JETON-PC` → (T0r…) ; `sd-SRV-VERIF-c` après la grille ; `sd-ECRIT-COPIE-b` après T0m ; `sd-SRV-VERIF-d` avec ou après T3 ; `uc08-FIP-b` rangée au moment A, une à la fois |
+| `src/backend/sync-server/authority.ts` (zone SD) | T6b, T3a intégrées → T0r → T0n → T3 → … (fiche §3.2) ; registre à `34932a51`, l. 602 : `uc08-FIP-a` (`documents/{index,managed}.ts`) et `uc08-FIP-b` (`authority.ts`) « y prennent leur tour, attribution C-3 avec SD […] leur rang est inscrit ici au moment A de chacune » | `sd-SRV-VERIF-b` → `sd-JETON-PC` → (T0r…) ; `sd-SRV-VERIF-c` après la grille ; `sd-ECRIT-COPIE-b` après T0m ; `sd-SRV-VERIF-d` avec ou après T3 ; `uc08-FIP-b` rangée au moment A, une à la fois |
 | `src/backend/sync-server/server.ts`, `core/sync/protocol.ts` | K | `sd-SRV-VERIF-b` (genre de conflit) → `sd-JETON-PC` (routes) |
-| `src/backend/modules/access/service.ts` | `uc08-FRR` (intégrée) → `uc08-FIP-a` → `uc08-RO-2` → … (registre l. 576) ; `uc08-LIRE` à inscrire après FRR (fiche UC08) | aucune tranche chiffrée n'y écrit [P] ; `sd-SRV-VERIF-a` attend `uc08-LIRE` ; la règle de la grille y est posée par UC08 |
-| `src/core/access/catalog.ts`, `tests/unit/access.test.ts` | `ap-T17` (intégrée) → `sd-T1c` → `uc08-RJ` → tranches UC08 et AP « à leur tour » (l. 574) | `sd-JETON-PC`, `sd-CERT`, `sd-HEBERGE` (une ligne chacune) à leur moment A, après le **contrat de la grille** (qui réécrit ce fichier) |
+| `src/backend/modules/access/service.ts` | registre à `34932a51`, l. 596 : `uc08-FRR` → `uc08-FIP-a` → `uc08-RO-2` → `uc08-T1a` → `uc08-T1c` → `uc08-T1g-n` → `uc08-FIP-b` (si elle touche ce fichier) → `uc08-T2a` ; puis `sd-T4` à son moment A ; **2026-10-23** : après `uc08-RO-2`, `pil-PIL-V` (« fonction unique « lit chaque élément vivant du projet » », port pour REGEN) et la correction de `history.list` (D-SEC-5, attribuée à UC08) « à leur tour » ; `uc08-LIRE` à inscrire (fiche UC08) | aucune tranche chiffrée n'y écrit [P] ; `sd-SRV-VERIF-a` attend `uc08-LIRE` ; la règle de la grille y est posée par UC08 |
+| `src/core/access/catalog.ts`, `tests/unit/access.test.ts` | registre à `34932a51`, l. 594 : `ap-T17` (intégrée) → `sd-T1c` → `uc08-RJ` ; puis « à leur tour » les tranches d'UC08 et d'AP ; **2026-10-23** : `SAV-2`, `sec-SEC-2a-cat` (après `SEC-2a`) et `pil-PIL-CR-2` « à leur tour », dans l'ordre de leur moment A | `sd-JETON-PC`, `sd-CERT`, `sd-HEBERGE` (une ligne chacune) à leur moment A, après le **contrat de la grille** (qui réécrit ce fichier), à leur tour parmi ces tranches |
 | `src/backend/modules/sync/service.ts` | T3a-f (intégrée) → T1c → (T1s) → T0 → … | `sd-PC-COLLEGUE` après T1c (et T1s si elle existe) ; `sd-ECRIT-COPIE-a` après T0j si elle réemploie son schéma |
 | `src/backend/modules/core/handlers.ts` (COORD) | — | `sd-ECRIT-COPIE-a` (branche « copie », C-3) |
 | `src/backend/modules/types.ts`, `src/core/contracts/api/sync.ts` (COORD, commit de contrat) | T1c (contrat `5c63a0f`), T0… | `sd-SRV-VERIF-b`, `sd-JETON-PC`, `sd-ECRIT-COPIE-a`, `-b`, `-d` : un commit de contrat en tête de chacune (§2.12 de la fiche) |
-| `src/backend/modules/documents/service.ts`, `DocumentView.tsx`, `DocumentsTab.tsx` | `uc08-REGEN` → `sd-FUITE-PC` → `sd-DOC-ECRAN` → T2 → T3 … (fiche §3.2) | inchangé ; `sd-ECRIT-COPIE-c` après T5 |
+| `src/backend/modules/documents/service.ts`, `DocumentView.tsx`, `DocumentsTab.tsx` | aucune rangée au registre à `34932a51` (cession demandée, fiche §3.5 demande 13) ; fiche §3.2 : `uc08-REGEN` (poussée `5b62df41`, finitions `-f`) → `sd-FUITE-PC` → `sd-DOC-ECRAN` → T2 → T3 … | inchangé ; `sd-PC-COLLEGUE` (`pathToOpen`, v18.3) après `sd-FUITE-PC` ; `sd-ECRIT-COPIE-c` après T5 |
 | `src/backend/modules/hosting/**`, `HostingPage.tsx`, `point-admin/**`, `deploy/point/**` (zone O, suspendue) | T3d (O) | attribution (demande 19), puis `sd-CERT` → `sd-HEBERGE` ; T3d ensuite |
 | `src/renderer/features/team-setup/**` (zone P) | — | `sd-JETON-PC` (C-3 avec P) |
 | `tests/unit/migrations-frozen.test.ts` (COORD) | une intégration à la fois | entrées de `sd-HEBERGE` (marque « PC réservé ») et `sd-ECRIT-COPIE-a` (table en attente) |
-| `src/backend/modules/sync/recovery-fields.ts` | `sd-T1c` → `ap-T15` → `ap-T14` (l. 578) | `sd-ECRIT-COPIE-b` s'y inscrit si elle classe des champs de réunion de plus |
+| `src/backend/modules/sync/recovery-fields.ts` | registre à `34932a51`, l. 598 : `sd-T1c` → `ap-T15` → `ap-T14` (R-INV) ; « les tranches de SD qui y ajoutent leurs champs après `sd-T1c` […] s'inscrivent ici à leur moment A, à leur rang » | v18.3 : **`sd-FUITE-PC`** (une entrée « sans effet répliqué » pour `documents.pathToOpen`, fiche §3.1 (g bis)) après `sd-T1c`, à son rang (fiche §3.5 demande 21) ; `sd-ECRIT-COPIE-a` et `-b` s'y inscrivent si elles classent des méthodes ou des champs de plus |
+| `src/backend/modules/backup/archive.ts`, `backup/index.ts` (zone SAV) | registre à `34932a51`, l. 608 : `SAV-1` → `SAV-1b` → `SAV-2` → … | v18.3 : option « sans données du poste » de l'archive pour `sd-HEBERGE` : tranche de SAV, ou passage C-3 de `sd-HEBERGE` après `SAV-1b` (demande ; §9 point 8) |
 
 **Dépendances avec les autres sessions** : **UC08** — `uc08-LIRE` (prérequis de `sd-SRV-VERIF-a`), `uc08-REGEN` (avant
 `sd-FUITE-PC`), la construction de la grille (prérequis de `sd-SRV-VERIF-c`), `uc08-FIP-b` (rang sur `authority.ts`) ;
@@ -573,7 +651,8 @@ sur une copie partielle » dans le moteur ; essai commun avec `sd-ECRIT-COPIE-a`
 passeront par le point (D-CF-6, CF8) : l'inventaire de `sd-SRV-VERIF-a` les classe « en attente de capture » jusque-là.
 **SEC** — import d'un dossier par domaine (REV-DR-11) et correctif d'`importFile` sur `documents/service.ts` (rang à
 leur moment A) ; Journal de l'espace (hors de ce chiffrage). **SAV** — archive d'état initial sans données du poste pour
-`sd-HEBERGE`. **COORD** — contrat de la grille, commits de contrat, entrées de migration, ranks du registre, demande 19.
+`sd-HEBERGE`, qu'aucune tranche de SAV ne porte (v18.3, §9 point 8). **COORD** — contrat de la grille, commits de
+contrat, entrées de migration, rangs du registre, demande 19.
 
 Lignes de fonctions proposées au registre (reprises du §3.4 de la fiche) : `UC42.serveur-verifie-tout` (K,
 `sd-SRV-VERIF`), `UC42.ecriture-depuis-copie` (K, FORMATS, `sd-ECRIT-COPIE`), `UC42.pc-collegue` (K, `sd-PC-COLLEGUE`),
@@ -587,7 +666,8 @@ Lignes de fonctions proposées au registre (reprises du §3.4 de la fiche) : `UC
 À présenter par la coordination, après validation de ce chiffrage. Chaque question est écrite pour être lue telle quelle.
 
 **D-CH-1 — Quand on ne voit qu'une partie d'un projet, que peut-on modifier depuis son propre PC dès la première
-version ?** (suite de REV-DR-9, « coût à chiffrer »)
+version ?** (suite de REV-DR-9, « coût à chiffrer » ; v18.3 : **seule question sur le dépôt de Carla** ; ce qui n'est pas
+retenu vient après la première version)
 - *Exemple* : Carla fait avancer « Relancer le fournisseur » ; Rémi rédige et publie le compte rendu du comité du
   12 mars ; Carla dépose la nouvelle version du devis ; Rémi voudrait aussi créer la réunion d'avril.
 1. **Ses éléments, ses réunions et le dépôt d'un document lié ; créer ou supprimer depuis une copie viendra après la
@@ -597,32 +677,44 @@ version ?** (suite de REV-DR-9, « coût à chiffrer »)
    réunion d'avril depuis son PC. Coût : **23 à 37 cycles** [H] (`-d` en plus).
 3. **Ses éléments et le dépôt d'un document lié seulement ; les réunions de Rémi après la première version.** Rémi
    rédige le compte rendu depuis un PC qui voit tout le projet. Coût : **10 à 16 cycles** [H].
+- *Ce que coûte le dépôt de Carla, avec ce qu'il demande* (v18.3, relecture hostile, majeur B1) : le dépôt lui-même
+  (`sd-ECRIT-COPIE-c`) coûte 3 à 5 cycles, mais il ne se construit qu'avec ses prérequis : faire avancer ses éléments
+  depuis sa copie (`sd-ECRIT-COPIE-a`, 7 à 11, compris dans les options 1 à 3), le serveur qui vérifie tout
+  (`sd-SRV-VERIF-a`, `-b`, `-d`, 5 à 9, comptés au tableau ci-dessous, bloc « serveur ») et les documents en équipe (T3,
+  T3v, T5, comptés dans D-CH-2) ; prérequis hors des documents en équipe : **12 à 20 cycles** ; dépôt et prérequis :
+  **15 à 25**.
 
-**D-CH-2 — Documents en équipe : que garde-t-on pour la sortie ?** (REV-EQ-5 (c) ; rien n'est retiré sans votre accord)
+**D-CH-2 — Documents en équipe : que garde-t-on pour la sortie ?** (REV-EQ-5 (c) ; rien n'est retiré sans votre accord ;
+v18.3 : le dépôt de Carla n'est plus dans cette question, c'est D-CH-1 qui le règle)
 - *Exemple* : Léa importe le modèle du CDC sur son PC ; avec la version allégée, Bruno reçoit le CDC généré par Léa,
   l'ouvre et dépose sa version 2, mais il ne peut pas régénérer le CDC sur son propre PC tant que les modèles ne
   voyagent pas.
-1. **Version allégée, dépôt de Carla compris (recommandé)** : socle d'équipe, documents synchronisés et validation,
-   copie de travail, macros signalées, travail non accepté, espaces de plus de 1 Gio, fichier remis à la demande, imports,
-   écran Documents selon les droits, dépôt d'un document lié depuis sa copie. Avant la sortie : **87 à 130 cycles** ;
-   après : gros fichiers, modèles qui voyagent, packs, disposition de l'écran, « Léa modifie ce document », connecteur de
-   coédition (**47 à 65 cycles**).
-2. **La même, sans le dépôt de Carla** : Carla dépose le devis depuis un PC qui détient le document (pas le PC d'un
-   collègue, REV-DR-12 (b)). Avant la sortie : **84 à 125 cycles**.
-3. **Tout D-SD-0 avant la sortie** : **134 à 195 cycles** (fiche, plus l'écran Documents et le dépôt de Carla ; chiffres
-   de D-CH-2 corrigés le 2026-10-24 : `sd-FUITE-PC` à 3–4).
+1. **Version allégée (recommandé)** : socle d'équipe, documents synchronisés et validation, copie de travail, macros
+   signalées, travail non accepté, espaces de plus de 1 Gio, fichier remis à la demande, imports, écran Documents selon les
+   droits. Avant la sortie : **84 à 126 cycles** ; après : gros fichiers, modèles qui voyagent, packs, disposition de
+   l'écran, « Léa modifie ce document », connecteur de coédition (**47 à 65 cycles**).
+2. **Tout D-SD-0 avant la sortie** : **131 à 191 cycles** (fiche, plus l'écran Documents).
+(v18.2, historique : options « dépôt de Carla compris » 87 à 130, « sans le dépôt de Carla » 84 à 125, « tout D-SD-0 »
+134 à 195 ; recouvrement avec D-CH-1 relevé par la relecture hostile, majeur B1.)
 
-**D-CH-3 — Sur une machine dédiée allumée en permanence, comment le serveur commun démarre-t-il sans le logiciel ?**
-(REV-EQ-2, REV-EQ-3)
+**D-CH-3 — Sur une machine dédiée allumée en permanence, quelles façons de démarrer le serveur commun sans le logiciel
+faut-il proposer ?** (REV-EQ-2 : « il faut laissé le choix selon l'infrastructure » ; REV-EQ-3 ; **v18.3** (relecture
+hostile, minor B4) : **plusieurs réponses possibles** ; chaque façon retenue est proposée à l'administrateur, qui choisit
+selon son infrastructure ; la v18.2 se lisait comme un choix unique)
 - *Exemple* : la mairie installe le serveur commun sur une machine virtuelle du service informatique ; personne n'ouvre
-  Project OS dessus.
-1. **Le logiciel prépare un « kit d'installation » (fichiers du serveur, réglages, certificat, instructions pas à pas)
-   que le service informatique installe comme service, sur un serveur physique, une machine virtuelle, un serveur en
-   ligne ou un VPS ; le logiciel ne demande aucun droit d'administrateur (recommandé).** Coût : **6 à 9 cycles** [H].
-2. **Le logiciel installe lui-même le service sur ce PC Windows** : un administrateur du PC est nécessaire à
-   l'installation et à chaque mise à jour. Coût : **8 à 12 cycles** [H].
-3. **Le serveur démarre à l'ouverture de la session Windows** (sans administrateur) : la machine doit rester allumée,
-   session ouverte. Coût : **7 à 10 cycles** [H].
+  Project OS dessus. Une petite association, elle, garde allumé un vieux PC sous Windows, sans service informatique.
+- Dans tous les cas, l'administrateur peut aussi faire tourner le serveur sur le PC d'un compte qui voit tout, ou sur un
+  PC réservé (REV-EQ-2) : c'est le socle de `sd-HEBERGE`, compté dans chaque coût ci-dessous.
+1. **Un « kit d'installation » préparé par le logiciel** (fichiers du serveur, réglages, certificat, instructions pas à
+   pas), que le service informatique installe comme service, sur un serveur physique, une machine virtuelle, un serveur
+   en ligne ou un VPS ; le logiciel ne demande aucun droit d'administrateur (**recommandé**, toujours proposé). Coût :
+   **6 à 9 cycles** [H] (socle compris).
+2. **En plus, l'installation du service par le logiciel sur ce PC Windows** : un administrateur du PC est nécessaire à
+   l'installation et à chaque mise à jour. Coût de l'ajout : **+2 à +3 cycles** [H].
+3. **En plus, le démarrage à l'ouverture de la session Windows** (sans administrateur) : la machine doit rester allumée,
+   session ouverte. Coût de l'ajout : **+1 cycle** [H].
+- *Recommandation* [P] : (1) ; (2) et (3) peuvent s'y ajouter, chacune avec son coût ; les trois ensemble : 9 à 13 cycles.
+  (v18.2, historique : coûts écrits comme des totaux exclusifs, 6 à 9, 8 à 12, 7 à 10.)
 
 **D-CH-4 — Qui peut retirer un PC de l'équipe ?** (REV-EQ-4)
 - *Exemple* : Léa perd son portable un dimanche.
@@ -630,9 +722,42 @@ version ?** (suite de REV-DR-9, « coût à chiffrer »)
    de bureau, sans attendre Marc. Coût : **4,5 à 7 cycles** [H] (`sd-JETON-PC` compris).
 2. **L'administrateur seul**, comme aujourd'hui : Léa appelle Marc lundi. Coût : **4 à 6 cycles** [H].
 
-Hors question (lecture [P] à confirmer par la coordination avec la grille) : Carla peut retirer son nom d'une action ou y
-mettre celui d'un autre (« faire avancer » ; REV-DR-12 (h) : pas de droits par champ) ; l'écran la prévient que l'action
-quittera son PC. Si la coordination juge que c'est une règle métier nouvelle, elle la pose au propriétaire avec la grille.
+**D-CH-5 — Carla peut-elle confier à quelqu'un d'autre une action qu'elle fait avancer ?** (v18.3, relecture hostile,
+minor B4 : la v18.2 en faisait une lecture [P] laissée à la coordination ; c'est une règle métier ; REV-DR-10 : « faire
+avancer sans créer ni supprimer » ; REV-DR-12 (h) : pas de droits par champ)
+- *Exemple* : Carla ne voit que ce qui la concerne. Elle est nommée sur « Relancer le fournisseur » ; avant ses congés,
+  elle voudrait y mettre le nom de Bruno à la place du sien.
+1. **Oui, comme les autres champs (recommandé)** : « faire avancer » comprend changer les personnes nommées ; l'écran la
+   prévient que l'action ne sera plus sur son PC si elle n'y est plus nommée ; l'historique garde que c'est Carla qui l'a
+   confiée. Coût : compris (`sd-SRV-VERIF-c` et la grille).
+2. **Elle peut retirer son nom, pas mettre celui d'un autre** : une règle propre à ce champ (exception à « pas de droits
+   par champ »). Coût : **+1 à +2 cycles** [H] (règle à l'appel et au serveur, essais).
+3. **Non** : changer les personnes nommées demande « Modifier » sur tout le projet ; Carla demande à Léa. Coût : **+1 à +2
+   cycles** [H] (même règle, dans l'autre sens).
+- *Recommandation* [P] : (1) : c'est la règle sans exception (REV-DR-12 (h)), et l'action reste tracée ; (2) et (3)
+  ajoutent un droit par champ, que la revue a écarté.
+
+**Coût « avant la sortie », tout compris, sans double compte** (v18.3 ; relecture hostile, majeur B1 : la v18.2 donnait
+87 à 130, sans les prérequis du dépôt de Carla ni le serveur qui vérifie tout ; sommes refaites par script,
+`<scratchpad>/sd/v18-3/scripts/totaux.py`) :
+
+| Bloc | Tranches | Réglé par | Option recommandée | Autres options |
+|---|---|---|---|---|
+| Socle d'équipe | T1c, T1d, T0, T0k, T0p, T0r, T0n, T0j, T0m, T6r | décidé (D-SD-0) | 32–48 | — |
+| Documents en équipe, partie gardée | `sd-FUITE-PC`, T2, T3, T3v, T3b, T3c, T3e, T5, T8, T10, `sd-DOC-ECRAN` | D-CH-2 | (1) 52–78 | (2) tout D-SD-0 : 99–143 |
+| Serveur qui vérifie tout | `sd-SRV-VERIF-a`, `-b`, `-c`, `-d` | décidé (REV-DR-7 « en priorité », REV-DR-8, REV-DO-3 (a)) | 7–13 | — |
+| Écrire depuis sa copie (dépôt de Carla compris) | `sd-ECRIT-COPIE-a`, `-b`, `-c` (et `-d`) | D-CH-1 | (1) 19–30 | (2) 23–37 ; (3) 10–16 |
+| PC d'un collègue | `sd-PC-COLLEGUE` | décidé (REV-DR-12 (b)) | 2–3,5 | — |
+| Un jeton par PC | `sd-JETON-PC` | D-CH-4 | (1) 4,5–7 | (2) 4–6 |
+| Hébergements et certificat | `sd-HEBERGE`, `sd-CERT` | D-CH-3 | (1) 8–13 | + (2) : +2 à +3 ; + (3) : +1 |
+| Carla et le nom d'un autre | (dans `sd-SRV-VERIF-c`) | D-CH-5 | (1) 0 | (2) ou (3) : +1 à +2 |
+| **Total avant la sortie** | | | **124,5–192,5** | |
+| Après la sortie (D-SD-0 reste la cible) | T3d, T4, T4p, T7, T9, T11, T13 | D-CH-2 | 47–65 | (2) : 0 |
+
+Chaque tranche n'est comptée qu'une fois : `sd-FUITE-PC` et `sd-DOC-ECRAN` dans les documents, `sd-ECRIT-COPIE-c` dans
+l'écriture depuis une copie, `sd-SRV-VERIF-d` dans le serveur. Le reste du chantier des documents (§6 de la fiche,
+**129 à 187**) est la somme du socle, des documents gardés sans `sd-DOC-ECRAN` et de l'après-sortie. Hors total :
+`uc08-LIRE` (UC08, en heures), le message de l'assistant (AP), T13m, T1s, la recette Windows et l'essai à deux vrais PC.
 
 ---
 
@@ -646,26 +771,30 @@ quittera son PC. Si la coordination juge que c'est une règle métier nouvelle, 
 | `sd-SRV-VERIF-d` | 1–2 | T3, `uc08-REGEN` | non |
 | `sd-ECRIT-COPIE-a` | 7–11 | `sd-SRV-VERIF-a`, `-b`, T1c, contrat de la grille ; validation du chiffrage | oui : D-CH-1 |
 | `sd-ECRIT-COPIE-b` | 9–14 | `-a`, T0m, T0r | oui : D-CH-1 |
-| `sd-ECRIT-COPIE-c` | 3–5 | `-a`, T3, T3v, T5, `sd-SRV-VERIF-d` | oui : D-CH-1, D-CH-2 |
+| `sd-ECRIT-COPIE-c` | 3–5 | `-a`, T3, T3v, T5, `sd-SRV-VERIF-d` | oui : D-CH-1 (v18.3 : seule ; la v18.2 ajoutait D-CH-2) |
 | `sd-ECRIT-COPIE-d` | 4–7 | `-a`, `-b` | oui : D-CH-1 |
-| `sd-PC-COLLEGUE` | 2–3 | T1c (même `sync/service.ts`) | non |
+| `sd-PC-COLLEGUE` | 2–3,5 | T1c (même `sync/service.ts`) ; `sd-FUITE-PC` (`pathToOpen`, v18.3) | non |
 | `sd-JETON-PC` | 4–6 | validation du chiffrage ; rang sur `authority.ts` ; C-3 zone P | oui : D-CH-4 |
-| `sd-HEBERGE` | 6–9 | attribution de `hosting/**` (demande 19) ; `sd-CERT` ; SAV (archive) | oui : D-CH-3 |
+| `sd-HEBERGE` | 6–9 | attribution de `hosting/**` (demande 19) ; `sd-CERT` ; SAV (archive sans données du poste : tranche ou passage à demander, §9 point 8) | oui : D-CH-3 |
 | `sd-CERT` | 2–4 | attribution de `hosting/**` | non |
 | `sd-DOC-ECRAN` | 2–4 | `sd-FUITE-PC` | non |
-| `sd-FUITE-PC` (rappel, fiche) | 3–4 | `uc08-REGEN` sur `documents/service.ts` | non (Q-SD-24 répondue ; D-FUITE-1 préparée, fiche §4.4) |
+| `sd-FUITE-PC` (rappel, fiche) | 3–5 | `uc08-REGEN` sur `documents/service.ts` ; `sd-T1c` sur `recovery-fields.ts` (v18.3) | non (Q-SD-24 répondue ; D-FUITE-1 préparée, fiche §4.4) |
 
-**Total refait par script** (colonne « Cycles bas–haut » de ce tableau) : **49 à 80 cycles** sur 14 lignes (corrigé le
-2026-10-24 ; v1 : 48 à 79), dont **46 à 76** pour les 13 tranches nouvelles (sans `sd-FUITE-PC`, déjà au §6 de la
-fiche). Selon D-CH-1 (option recommandée), `sd-ECRIT-COPIE-d` (4 à 7) sort de la première version : **45 à 73** sur 13
-lignes (v1 : 44 à 72) ; 42 à 69 pour les tranches nouvelles seules. Les options 2 et 3 de
-D-CH-3 ajoutent 1 à 3 cycles ; l'option 1 de D-CH-4, 0,5 à 1. Hors total : `uc08-LIRE` (UC08, chiffrée en heures), le
-message de l'assistant (AP), la recette Windows et l'essai à deux vrais PC (REV-EQ-5 (b), reporté).
+**Total refait par script** (colonne « Cycles bas–haut » de ce tableau) : **49 à 81,5 cycles** sur 14 lignes (v18.3 ;
+corrigé le 2026-10-24 : 49 à 80 ; v1 : 48 à 79), dont **46 à 76,5** pour les 13 tranches nouvelles (sans `sd-FUITE-PC`,
+déjà au §6 de la fiche). Selon D-CH-1 (option recommandée), `sd-ECRIT-COPIE-d` (4 à 7) sort de la première version :
+**45 à 74,5** sur 13 lignes (v18.2 : 45 à 73 ; v1 : 44 à 72) ; 42 à 69,5 pour les tranches nouvelles seules. D-CH-3 : l'ajout
+de l'option (2) coûte 2 à 3 cycles, celui de l'option (3), 1 ; l'option 1 de D-CH-4, 0,5 à 1 ; les options (2) et (3)
+de D-CH-5, 1 à 2. **Avant la sortie, tout compris** (options recommandées) : **124,5 à 192,5** (§7, fin). Hors total :
+`uc08-LIRE` (UC08, chiffrée en heures), le message de l'assistant (AP), la recette Windows et l'essai à deux vrais PC
+(REV-EQ-5 (b), reporté).
 
 Script de contrôle : `python3 -I <scratchpad>/sd/chiffrage/somme.py docs/conception/propositions-2026-10-17/sync-documents-chiffrage-2026-10-23.md`
 (lit le tableau ci-dessus, somme les bornes basses et hautes ; scratchpad de la session, non conservé). Relecture du
 2026-10-24 : `python3 -I <scratchpad>/sd/v18-2/scripts/totaux.py <fiche> <ce chiffrage>` (même somme, plus le §6 de la
-fiche et la version allégée recalculée depuis ce §6).
+fiche et la version allégée recalculée depuis ce §6). **v18.3** : `python3 -I <scratchpad>/sd/v18-3/scripts/totaux.py`
+(lit ce tableau, le §6 de la fiche et le tableau « avant la sortie » du §7 ; recalcule chaque bloc et chaque option et
+les compare au texte).
 
 ---
 
@@ -682,4 +811,13 @@ fiche et la version allégée recalculée depuis ce §6).
 6. **Valeurs portées forgeables** (prérequis vus, sections d'un compte rendu) : limite écrite gardée (fiche §2.14) ;
    l'inventaire de `sd-SRV-VERIF-a` les classe « exception, raison écrite ».
 7. **Version suivante de la fiche** : reporter ces tranches au §3.1, leurs rangs au §3.2, leurs chiffres au §6 (hors
-   total jusqu'à la validation du propriétaire). **Fait par la v18.2** (2026-10-24), par renvoi à ce document.
+   total jusqu'à la validation du propriétaire). **Fait par la v18.2** (2026-10-24), par renvoi à ce document ; v18.3 :
+   chiffres et questions mis à jour.
+8. **Archive d'état initial sans données du poste** (v18.3, relecture hostile, minor B3) : condition de `sd-HEBERGE`
+   (kit de D-CH-3) ; aucune tranche de SAV ne la porte, et SAV-1b réserve l'archive en clair aux appels imbriqués et au
+   processus du point (§3.1). Demandé : la rattacher à une tranche de SAV (archive « sans données du poste », claire par
+   appel imbriqué ou chiffrée), ou donner à `sd-HEBERGE` un passage C-3 sur `backup/archive.ts` après SAV-1b, et la
+   compter dans `sd-HEBERGE` (1 cycle compris dans 6 à 9).
+9. **Rangs sur `recovery-fields.ts` et `documents/service.ts`** (v18.3) : `sd-FUITE-PC` après `sd-T1c` sur
+   `recovery-fields.ts` ; `sd-PC-COLLEGUE` après `sd-FUITE-PC` sur `documents/service.ts` (fiche §3.5, demandes 13 et
+   21).
