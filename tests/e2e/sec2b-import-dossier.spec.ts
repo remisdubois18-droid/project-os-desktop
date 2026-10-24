@@ -7,7 +7,8 @@
  * 3. droit du lot retiré pendant l'import (entre le 1er et le 2e fichier) : l'écran relit les droits avant chaque
  *    fichier et s'arrête — 1 seul document créé (reprise R3), resté sans lot comme tout document déjà créé par l'import ;
  *    compte rendu « lot non enregistré » qui le nomme ; plus de bouton d'import ; « Relister les fichiers » : le document
- *    créé est reconnu, non coché → aucun doublon ;
+ *    créé est reconnu, non coché → aucun doublon ; second import : la ligne du lot dit seulement « Déjà présent dans le
+ *    projet. » (ni référence ni titre, relecture 3), le détail DOC-1 « Budget » n'est affiché qu'à l'écran ;
  * 4. ligne Documents retirée pendant l'appel du 2e fichier : « Annuler » est désactivé pendant l'import (reprise R4) ;
  *    refus du noyau, import arrêté, lot tracé, refus rappelé au compte rendu.
  * Second essai, écran quitté (navigation) pendant l'appel retenu du 2e fichier :
@@ -210,7 +211,16 @@ test('import d’un dossier : bouton absent sans droit, refus sans création, co
   await expect(page.getByLabel('Importer Planning.txt')).toBeChecked();
   await expect(page.getByRole('button', { name: 'Importer 2 documents' })).toBeEnabled();
   expect(await documentsOf(projects[1]!.id)).toEqual({ refs: ['DOC-1'], batches: 0 });
-  await page.getByRole('button', { name: 'Annuler' }).click();
+  // Second import : le fichier déjà présent est « ignoré » ; le lot ne cite pas le document (relecture 3), l'écran oui.
+  await page.getByRole('button', { name: 'Importer 2 documents' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'document' })).toHaveText('2 documents importés, 1 ignoré, 0 en erreur.');
+  await expect(page.getByTestId('imports-docs-matches').locator('li')).toHaveText(['Budget.txt : DOC-1 « Budget »']);
+  const budgetRow = page.locator('tr', { hasText: 'Déjà présent dans le projet.' });
+  await expect(budgetRow).toHaveCount(1);
+  await expect(budgetRow).not.toContainText('DOC-1');
+  await expect(budgetRow).not.toContainText('« Budget »');
+  expect(await documentsOf(projects[1]!.id)).toEqual({ refs: ['DOC-1', 'DOC-2', 'DOC-3'], batches: 1 });
+  await page.getByRole('button', { name: 'Fermer' }).click();
 
   // 4. Ligne Documents retirée entre le 1er et le 2e fichier : import arrêté, lot tracé, refus rappelé.
   await openImports('Gamma');
