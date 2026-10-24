@@ -3,8 +3,41 @@
 > **Statut : proposition de la session SD [P]**, pour la coordination (étape 3 du plan de reprise,
 > `docs/revue/PLAN_REPRISE_2026-10-20.md`, (d) SD point 3). Le propriétaire valide ce chiffrage avant toute construction
 > de `sd-SRV-VERIF` et de `sd-ECRIT-COPIE` (plan, (e) 4). **Aucun code écrit, aucune décision prise, aucune question
-> posée.** La fiche `sync-documents.md` (v18.1, en relecture) n'est pas modifiée : ce document la complète ; la version
-> suivante de la fiche reprendra ses chiffres au §6 et ses tranches au §3.1 si la coordination les accepte.
+> posée.** **Relu par la session SD le 2026-10-24** (relecture hostile légère, avec la v18.2 de la fiche
+> `sync-documents.md`, qui l'intègre par renvoi : §3.1, §4.4, §6, §3.5 demande 20) ; corrections ci-dessous et dans le
+> texte, marquées « (corrigé le 2026-10-24) ». **Non validé** ; à livrer à la coordination (fiche, §3.5 demande 20).
+
+**Relecture du 2026-10-24** (session SD, v18.2 de la fiche ; code relu par `sed -n` à `4a7e33c3`, identique à `b258c5e`
+pour `src/` ; `git fetch --all --prune` fait : intégration à `70102898`, UC08 à `1dd06a78`) :
+- **Corrigé** : (1) §1.1 point 9 : `partial-write.ts` n'est pas « sans appelant » : ses fonctions n'en ont pas, mais sa
+  constante `EXTRACTION_SEND` est lue par `src/backend/modules/providers/service.ts:26` et `:830` [V] ; même nuance au
+  §6 (« caducs ») ; (2) renvois à la fiche UC08 : les lignes citées (l. 78, 81, 847-895, 849-867) et deux chiffres
+  (« cinq fichiers et 28 cas », « 3,3 s ») ne se retrouvent ni à `4fd1e604` ni à `1dd06a78` ; « lire pour modifier » est
+  le §3.1 de la fiche UC08 v18 (`1dd06a78`, l. 510-575) ; elle compte **un seul** essai existant rougi (l. 564-568) ;
+  « 28 cas existants » est RO-2 (l. 927) ; « 3,3 s » est retiré [N] ; (3) `docs/DECISIONS.md:257-258` et `:316` étaient
+  justes à `b258c5e` ; à `4a7e33c3`, Q-SD-24 est insérée à la l. 209 : `:258-259` et `:317` ; (4) `contracts/api/sync.ts:495-497`
+  est la ligne de la branche SD (contrat de T1c) : `:415-417` à `976bcdce` et `70102898` ; (5) `sd-FUITE-PC` n'est plus
+  « rien de changé » : la v18.2 de la fiche la reconçoit selon Q-SD-24 (3 à 4 cycles) ; d'où les totaux refaits par
+  script (`<scratchpad>/sd/v18-2/scripts/totaux.py`, qui recalcule aussi la version allégée depuis le §6 de la fiche) :
+  **49 à 80** (14 lignes), 46 à 76 pour les 13 tranches nouvelles, 45 à 73 sans `sd-ECRIT-COPIE-d` ; version allégée
+  avant la sortie **87 à 130**, après 47 à 65 ; D-CH-2 : 87 à 130, 84 à 125, 134 à 195.
+- **Relu, conforme** [V, `sed -n`] : `authority.ts:746`, `:853-863`, `:1118`, `:1287-1299`, `:1779-1800`, `:2032-2075`,
+  `:2404-2406`, `:2465-2483`, `:68-111`, `:120` ; `dispatcher.ts:207-209`, `:276-285` ; `access/service.ts:569-571`,
+  `:589-593`, `:701-715`, `:758`, `:767`, `:2393` ; `decision.ts:205-245` ; `catalog.ts:190`, `:192` (branche SD) ;
+  `protocol.ts:168-180` ; `contracts/api/sync.ts:224` ; `conflicts.ts:368` ; `copies.ts:1-18` ; `handlers.ts:113-124` ;
+  `access/index.ts:95`, `:111` ; `recovery.ts:52-60` (T1c, branche SD) ; `providers/contexts/project.ts:1-15` ;
+  `hosting/service.ts:283-300`, `:346`, `:471`, `:551` ; `launcher.ts:9-12` ; `POINT_SYNCHRONISATION.md:12-29`,
+  `:157-162` ; `sync/service.ts:100-130`, `:838-852`, `:1699-1705`, `:2676`, `:3137` (branche SD) ; `server.ts:222-223` ;
+  `PromoteWizard.tsx:184-199` ; `sync-jetons-b16.test.ts:244` ; `certificate.ts:10-38` ; `HostingPage.tsx:211-218` ;
+  `cli.ts:6-8` ; `types.ts:742` (seul `access` fournit `guardApi`, `access/index.ts:116`) ; `DocumentView.tsx:189`,
+  `:222-224`, `:262-275` ; `office-export.ts:37`, `:66` ; `contracts/api/documents.ts:694` ;
+  `equipe-2026-10-20.md:79-82`, `:316-317`, `:331` ; `droits-themes-2026-10-20.md:208`, `:290`, `:299` ;
+  `domaine-D-2026-10-20.md:423-424`.
+- **Décisions repérées** D-CH-1 à D-CH-4 (§7) : préparées, non posées, en langage simple, avec un exemple, des options et
+  une recommandation [V, lecture] ; reprises par renvoi au §4.4 de la fiche. Lectures de REV-EQ-2 à REV-EQ-4 encore « à
+  confirmer » (plan, (e) 2 ; fiche §4.3 point 34) : condition de `sd-JETON-PC` et `sd-HEBERGE`.
+- **Limites de cette relecture** : estimations [H] non rejouées ; références distantes relues seulement pour src-b
+  (fiche, T13) ; aucun essai des tranches chiffrées.
 
 Marques (celles de la fiche) : **[V]** vérifié (code relu par `sed -n` à la tête citée, ou commande) ; **[D]** décision du
 propriétaire ; **[C]** choix ou lecture de la coordination ; **[H]** hypothèse, dont toutes les estimations ; **[P]**
@@ -21,7 +54,8 @@ proposition de ce chiffrage ; **[O]** point ouvert ; **[N]** non vérifié.
   `documents/**`, `contracts/api/{sync,hosting}.ts`, `features/{hosting,sync,documents}/**` : **aucun fichier** ; seule la
   branche SD (T1c) touche `sync/**`, `catalog.ts`, `contracts/api/sync.ts` [V]. Les références distantes n'ont pas été
   rafraîchies (pas de `git fetch` ici ; têtes datées du 2026-10-23). La règle « lire pour modifier » est **conçue** par
-  UC08 (`uc08-LIRE`), pas construite [V, fiche UC08 sur `origin/claude/chantier-uc08-visibilite`, l. 847-895].
+  UC08 (`uc08-LIRE`), pas construite [V, fiche UC08 sur `origin/claude/chantier-uc08-visibilite` ; (corrigé le
+  2026-10-24) §3.1 « LIRE », l. 510-575 à `1dd06a78` ; la v1 de ce chiffrage citait l. 847-895, introuvables].
 
 **Unité** : le **cycle**, unité de R-48 et du §6 de la fiche (128 à 185 cycles avant ce chiffrage, refait par script
 ici : 27 lignes). UC08 chiffre en heures : les deux unités ne s'additionnent pas.
@@ -30,16 +64,17 @@ ici : 27 lignes). UC08 chiffre en heures : les deux unités ne s'additionnent pa
 
 ## 0. En bref
 
-- **Total du chiffrage : 48 à 79 cycles [H]** (14 lignes, somme refaite par script au §8), dont **46 à 76** pour les
-  13 tranches nouvelles et **`sd-FUITE-PC` 2 à 3**, déjà chiffrée au §6 de la fiche (rappel). Le serveur qui vérifie
+- **Total du chiffrage : 49 à 80 cycles [H]** (14 lignes, somme refaite par script au §8 ; corrigé le 2026-10-24, v1 :
+  48 à 79), dont **46 à 76** pour les 13 tranches nouvelles et **`sd-FUITE-PC` 3 à 4** (v1 : 2 à 3), chiffrée au §6 de la
+  fiche (rappel ; reconçue par la v18.2 selon Q-SD-24). Le serveur qui vérifie
   tout : **7 à 13** ; modifier depuis sa copie : **23 à 37** (dont 4 à 7 pour une part que le propriétaire peut reporter,
   D-CH-1) ; un jeton par PC : **4 à 6** ; hébergements : **6 à 9** ; certificat : **2 à 4** ; PC d'un collègue :
   **2 à 3** ; écran Documents : **2 à 4**.
 - **Ce qui fait varier le plus** : la forme du contrat de la grille (coordination), la date d'intégration de
   `uc08-LIRE` (UC08), la réutilisation du mécanisme « en attente du point » de T0j pour l'écriture sur une copie, et la
   réponse à D-CH-1 (portée de l'écriture depuis une copie en v1).
-- **Première version allégée des documents en équipe** (REV-EQ-5 (c)) : avant la sortie **86 à 129 cycles** (socle
-  d'équipe 32 à 48, documents allégés 54 à 81, dépôt de Carla compris) ; après la sortie **47 à 65 cycles** (gros fichiers,
+- **Première version allégée des documents en équipe** (REV-EQ-5 (c)) : avant la sortie **87 à 130 cycles** (corrigé le
+  2026-10-24 ; socle d'équipe 32 à 48, documents allégés 55 à 82, dépôt de Carla compris) ; après la sortie **47 à 65 cycles** (gros fichiers,
   modèles synchronisés, packs, interface, présence, connecteur de coédition) ; D-SD-0 reste la cible (§4.4).
 - **Décisions du propriétaire repérées** (formulées au §7, **non posées**) : **D-CH-1** portée de « modifier depuis son PC »
   en v1 ; **D-CH-2** découpe de la version allégée et place du dépôt de Carla ; **D-CH-3** démarrage du serveur commun
@@ -59,7 +94,8 @@ ici : 27 lignes). UC08 chiffre en heures : les deux unités ne s'additionnent pa
 
 Décisions [D] : REV-DR-7 « Oui, en priorité (Recommandé) » ; REV-DR-8 « Oui, partout (Recommandé) » (grille,
 personnalisation, serveur commun, génération de documents, envoi à l'IA) ; REV-DO-3 (a) « Générer exige de tout voir (PC
-et serveur, priorité) » (`docs/revue/REVUE_2026-10-20.md`, `docs/DECISIONS.md:257-258`, `:316`).
+et serveur, priorité) » (`docs/revue/REVUE_2026-10-20.md`, `docs/DECISIONS.md:257-258`, `:316` à `b258c5e` ; `:258-259`,
+`:317` à `4a7e33c3`, corrigé le 2026-10-24).
 
 ### 1.1 État réel vérifié
 
@@ -81,7 +117,10 @@ et serveur, priorité) » (`docs/revue/REVUE_2026-10-20.md`, `docs/DECISIONS.md:
 5. **« Lire pour modifier » est conçu par UC08** (`uc08-LIRE`, décision UC08-E1-LIRE) dans `check()` et
    `authorizeServiceWrite` : toute écriture dont la cible est un élément enregistré exige la lecture de cet élément, pour
    tout compte, « jamais au rejeu reçu », donc **aussi au rejeu du point** ; hors de sa règle : la création, `links.delete`,
-   `meetings.acceptProposal`, les cibles d'espace [V, lecture, fiche UC08 l. 849-867] ; non construite [V, P-8].
+   `meetings.acceptProposal`, les cibles d'espace [V, lecture ; (corrigé le 2026-10-24) fiche UC08 v18, `1dd06a78`,
+   l. 534-536 : hors de la règle, « la création […], les cibles d'espace et de projet sans objet, les entités qui ne sont
+   pas des éléments (lien, connexion, lot d'import, attribution) » ; l'acceptation d'une proposition relève d'ACCEPT] ;
+   non construite [V, P-8].
 6. **Un refus `FORBIDDEN` au point devient « droit retiré »**, avec le projet de l'élément, même quand le compte n'a
    jamais eu ce droit [V, `authority.ts:1118`]. Un genre de conflit inconnu d'un poste plus ancien est ignoré sans casser
    la synchronisation, le refus restant au journal [V, `src/core/sync/protocol.ts:168-180`].
@@ -90,9 +129,11 @@ et serveur, priorité) » (`docs/revue/REVUE_2026-10-20.md`, `docs/DECISIONS.md:
 8. **Conflits par nœud** [V, `authority.ts:853-863`] et contrôles d'état des modules au rejeu du point (R-ECR-7a, fiche
    §2.2) : existants. Les valeurs calculées à l'origine et portées (prérequis vus d'une décision, sections d'un compte
    rendu) peuvent être forgées par un auteur qui écrit : limite écrite (fiche §2.14).
-9. **Règle de partie partielle sans appelant** : `partial-write.ts` (lecture seule du compte partiel, D-UC08-2) et
-   `designation.ts` n'ont aucun appelant [V, `src/core/access/partial-write.ts:7-11`, `designation.ts:2-5`, `grep`] ;
-   D-UC08-2 est remplacée par REV-DR-9 : elles ne servent pas au serveur.
+9. **Règle de partie partielle sans appelant** : les fonctions de `partial-write.ts` (lecture seule du compte partiel,
+   D-UC08-2) et de `designation.ts` n'ont aucun appelant [V, `src/core/access/partial-write.ts:7-11`, `designation.ts:2-5`,
+   `grep`] ; (corrigé le 2026-10-24) la constante `EXTRACTION_SEND` de `partial-write.ts` est lue par
+   `src/backend/modules/providers/service.ts:26`, `:830` [V] ; D-UC08-2 est remplacée par REV-DR-9 : ces fonctions ne
+   servent pas au serveur.
 
 ### 1.2 Ce qui manque
 
@@ -126,10 +167,12 @@ et serveur, priorité) » (`docs/revue/REVUE_2026-10-20.md`, `docs/DECISIONS.md:
 
 - **Fausse complétude** : un inventaire écrit à la main oublie la méthode ajoutée demain. Parade : liste générée du
   catalogue et des déclarations de capture, essai rouge sur une méthode absente.
-- **Essais existants rougis par LIRE** (cinq fichiers et 28 cas selon UC08, fiche UC08 l. 78) : à la charge d'UC08 ; `-a`
-  ne commence qu'après eux.
+- **Essais existants rougis par LIRE** (corrigé le 2026-10-24 : **un seul cas** selon la fiche UC08 v18, `1dd06a78`,
+  l. 564-568 ; la v1 écrivait « cinq fichiers et 28 cas », chiffre de RO-2, l. 927) : à la charge d'UC08 ; `-a` ne
+  commence qu'après.
 - **Fuite par le refus** (titre, projet, valeurs dans le message ou le conflit) ; **coût au point** : une décision de
-  lecture de plus par écriture (UC08 mesure 3,3 s avec mémo sur sa sonde la plus lourde, fiche UC08 l. 81).
+  lecture de plus par écriture (fiche UC08 v18, `1dd06a78`, l. 893 : « LIRE au plus deux décisions par écriture » ; la
+  mesure « 3,3 s » de la v1 n'est pas retrouvée : retirée, [N]).
 - **Changement du contrat de la grille** pendant la construction de `-c`.
 
 ### 1.5 Essais clés capables d'échouer
@@ -339,7 +382,8 @@ remplace « un jeton par compte » (CH-97, jamais inscrite au registre).
    `authority.ts:853-863`].
 4. Écran : émission et révocation par compte dans l'assistant de mise en place (zone P) [V,
    `src/renderer/features/team-setup/PromoteWizard.tsx:184-199`] ; contrats `sync.issueAccountToken`,
-   `sync.revokeAccountToken` [V, `src/core/contracts/api/sync.ts:495-497`].
+   `sync.revokeAccountToken` [V, `src/core/contracts/api/sync.ts:495-497` sur la branche SD ; `:415-417` à `976bcdce` et
+   `70102898`, corrigé le 2026-10-24].
 5. Essai qui fige l'ancienne règle : « émission administrative : le jeton sortant en grâce est révoqué sur-le-champ » [V,
    `tests/integration/sync-jetons-b16.test.ts:244`].
 
@@ -417,9 +461,9 @@ coordination : dire si le dépôt d'un document lié par l'intervenante depuis s
 | Bloc | Tranches | Cycles [H] |
 |---|---|---|
 | Socle d'équipe (sert aussi aux réunions, jalons, refus ; non documentaire) | T1c, T1d, T0, T0k, T0p, T0r, T0n, T0j, T0m, T6r | 32–48 |
-| Documents allégés, avant la sortie (fiche) | `sd-FUITE-PC`, T2, T3, T3v, T3b, T3c, T3e, T5, T8, T10 | 49–72 |
+| Documents allégés, avant la sortie (fiche) | `sd-FUITE-PC`, T2, T3, T3v, T3b, T3c, T3e, T5, T8, T10 | 50–73 (corrigé le 2026-10-24 ; v1 : 49–72) |
 | Documents allégés, avant la sortie (nouveau) | `sd-DOC-ECRAN`, `sd-ECRIT-COPIE-c` (dépôt de Carla) | 5–9 |
-| **Total avant la sortie** | | **86–129** |
+| **Total avant la sortie** | | **87–130** (v1 : 86–129) |
 | Après la sortie (D-SD-0 reste la cible) | T3d, T4, T4p, T7, T9, T11, T13 | 47–65 |
 
 Ce qu'on attend en différant (limites écrites) : **T3d** — un fichier de plus de 128 Mio reste sur son PC avec un message
@@ -484,9 +528,10 @@ plutôt que dans le module `sync`.
 
 ## 5. Rappels : `sd-FUITE-PC` et `sd-DOC-ECRAN` (même écran)
 
-- **`sd-FUITE-PC`** (REV-DO-3 (d)) : conçue et chiffrée par la fiche (§3.1 ; S, **2 à 3 cycles** [H]) ; cause vérifiée
-  [V, relu ici : `documents/service.ts:2201-2229` rend la copie de travail avec `readOnly: false` sans regarder le droit ;
-  la version est inscrite au nom du compte qui relève, `:1627`]. Rien de changé.
+- **`sd-FUITE-PC`** (REV-DO-3 (d)) : conçue et chiffrée par la fiche (§3.1) ; cause vérifiée [V, relu ici :
+  `documents/service.ts:2201-2229` rend la copie de travail avec `readOnly: false` sans regarder le droit ; la version
+  est inscrite au nom du compte qui relève, `:1627`]. (Corrigé le 2026-10-24) **reconçue par la v18.2 de la fiche selon
+  Q-SD-24** (relecture de la v18.1 refusée sur sa correction) : S, **3 à 4 cycles** [H] (v1 : 2 à 3).
 - **`sd-DOC-ECRAN`** (REV-DO-3 (e), (f), (g)) : (e) boutons de modification absents pour qui ne peut pas modifier
   (aujourd'hui selon l'état du projet seulement [V, `src/renderer/features/documents/DocumentView.tsx:189`, `:222-224`,
   `:262-275`] ; même moyen que `ItemEditor.tsx:102-106`, `permissionFor`) ; (f) copie temporaire restée après un export
@@ -522,7 +567,8 @@ la coordination au moment A de chaque tranche :
 
 **Dépendances avec les autres sessions** : **UC08** — `uc08-LIRE` (prérequis de `sd-SRV-VERIF-a`), `uc08-REGEN` (avant
 `sd-FUITE-PC`), la construction de la grille (prérequis de `sd-SRV-VERIF-c`), `uc08-FIP-b` (rang sur `authority.ts`) ;
-`partial-write.ts` et RO-2 deviennent caducs avec REV-DR-9 (révision de leur fiche). **AP** — garde et message « pas d'IA
+la règle de `partial-write.ts` et RO-2 deviennent caduques avec REV-DR-9 (révision de leur fiche ; la fiche UC08 v18 retire
+la règle et garde `EXTRACTION_SEND`, `1dd06a78`, l. 457 ; corrigé le 2026-10-24). **AP** — garde et message « pas d'IA
 sur une copie partielle » dans le moteur ; essai commun avec `sd-ECRIT-COPIE-a`. **CF** — les écritures des connecteurs
 passeront par le point (D-CF-6, CF8) : l'inventaire de `sd-SRV-VERIF-a` les classe « en attente de capture » jusque-là.
 **SEC** — import d'un dossier par domaine (REV-DR-11) et correctif d'`importFile` sur `documents/service.ts` (rang à
@@ -558,12 +604,13 @@ version ?** (suite de REV-DR-9, « coût à chiffrer »)
   voyagent pas.
 1. **Version allégée, dépôt de Carla compris (recommandé)** : socle d'équipe, documents synchronisés et validation,
    copie de travail, macros signalées, travail non accepté, espaces de plus de 1 Gio, fichier remis à la demande, imports,
-   écran Documents selon les droits, dépôt d'un document lié depuis sa copie. Avant la sortie : **86 à 129 cycles** ;
+   écran Documents selon les droits, dépôt d'un document lié depuis sa copie. Avant la sortie : **87 à 130 cycles** ;
    après : gros fichiers, modèles qui voyagent, packs, disposition de l'écran, « Léa modifie ce document », connecteur de
    coédition (**47 à 65 cycles**).
 2. **La même, sans le dépôt de Carla** : Carla dépose le devis depuis un PC qui détient le document (pas le PC d'un
-   collègue, REV-DR-12 (b)). Avant la sortie : **83 à 124 cycles**.
-3. **Tout D-SD-0 avant la sortie** : **133 à 194 cycles** (fiche, plus l'écran Documents et le dépôt de Carla).
+   collègue, REV-DR-12 (b)). Avant la sortie : **84 à 125 cycles**.
+3. **Tout D-SD-0 avant la sortie** : **134 à 195 cycles** (fiche, plus l'écran Documents et le dépôt de Carla ; chiffres
+   de D-CH-2 corrigés le 2026-10-24 : `sd-FUITE-PC` à 3–4).
 
 **D-CH-3 — Sur une machine dédiée allumée en permanence, comment le serveur commun démarre-t-il sans le logiciel ?**
 (REV-EQ-2, REV-EQ-3)
@@ -606,16 +653,19 @@ quittera son PC. Si la coordination juge que c'est une règle métier nouvelle, 
 | `sd-HEBERGE` | 6–9 | attribution de `hosting/**` (demande 19) ; `sd-CERT` ; SAV (archive) | oui : D-CH-3 |
 | `sd-CERT` | 2–4 | attribution de `hosting/**` | non |
 | `sd-DOC-ECRAN` | 2–4 | `sd-FUITE-PC` | non |
-| `sd-FUITE-PC` (rappel, fiche) | 2–3 | `uc08-REGEN` sur `documents/service.ts` | non |
+| `sd-FUITE-PC` (rappel, fiche) | 3–4 | `uc08-REGEN` sur `documents/service.ts` | non (Q-SD-24 répondue ; D-FUITE-1 préparée, fiche §4.4) |
 
-**Total refait par script** (colonne « Cycles bas–haut » de ce tableau) : **48 à 79 cycles** sur 14 lignes, dont
-**46 à 76** pour les 13 tranches nouvelles (sans `sd-FUITE-PC`, déjà au §6 de la fiche). Selon D-CH-1 (option
-recommandée), `sd-ECRIT-COPIE-d` (4 à 7) sort de la première version : **44 à 72** sur 13 lignes. Les options 2 et 3 de
+**Total refait par script** (colonne « Cycles bas–haut » de ce tableau) : **49 à 80 cycles** sur 14 lignes (corrigé le
+2026-10-24 ; v1 : 48 à 79), dont **46 à 76** pour les 13 tranches nouvelles (sans `sd-FUITE-PC`, déjà au §6 de la
+fiche). Selon D-CH-1 (option recommandée), `sd-ECRIT-COPIE-d` (4 à 7) sort de la première version : **45 à 73** sur 13
+lignes (v1 : 44 à 72) ; 42 à 69 pour les tranches nouvelles seules. Les options 2 et 3 de
 D-CH-3 ajoutent 1 à 3 cycles ; l'option 1 de D-CH-4, 0,5 à 1. Hors total : `uc08-LIRE` (UC08, chiffrée en heures), le
 message de l'assistant (AP), la recette Windows et l'essai à deux vrais PC (REV-EQ-5 (b), reporté).
 
 Script de contrôle : `python3 -I <scratchpad>/sd/chiffrage/somme.py docs/conception/propositions-2026-10-17/sync-documents-chiffrage-2026-10-23.md`
-(lit le tableau ci-dessus, somme les bornes basses et hautes ; scratchpad de la session, non conservé).
+(lit le tableau ci-dessus, somme les bornes basses et hautes ; scratchpad de la session, non conservé). Relecture du
+2026-10-24 : `python3 -I <scratchpad>/sd/v18-2/scripts/totaux.py <fiche> <ce chiffrage>` (même somme, plus le §6 de la
+fiche et la version allégée recalculée depuis ce §6).
 
 ---
 
@@ -632,4 +682,4 @@ Script de contrôle : `python3 -I <scratchpad>/sd/chiffrage/somme.py docs/concep
 6. **Valeurs portées forgeables** (prérequis vus, sections d'un compte rendu) : limite écrite gardée (fiche §2.14) ;
    l'inventaire de `sd-SRV-VERIF-a` les classe « exception, raison écrite ».
 7. **Version suivante de la fiche** : reporter ces tranches au §3.1, leurs rangs au §3.2, leurs chiffres au §6 (hors
-   total jusqu'à la validation du propriétaire).
+   total jusqu'à la validation du propriétaire). **Fait par la v18.2** (2026-10-24), par renvoi à ce document.
