@@ -9,6 +9,7 @@ import { bumpMinor, maxSemver } from '../../../core/domain/semver';
 import { slugify } from '../../../core/domain/text';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
+import { isLibraryKey } from '../../../core/studio/library';
 
 import { confirmLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 
@@ -36,7 +37,9 @@ export function CreateDialog({
   onClose: () => void;
   onCreated: (record: MethodVersionRecord) => void;
 }) {
-  const initialName = request.kind === 'blank' ? '' : request.kind === 'copy' ? `${request.from.name} (copie)` : request.from.name;
+  // Copie d'une méthode prête à l'emploi : la mention « (inspirée de …) » n'est pas reprise dans le nom (stu-T3a, Q-STU-1).
+  const copyName = (name: string) => `${name.replace(/\s*\(inspirée d[^)]*\)\s*$/, '')} (copie)`;
+  const initialName = request.kind === 'blank' ? '' : request.kind === 'copy' ? copyName(request.from.name) : request.from.name;
   const [name, setName] = useState(initialName);
   const [key, setKey] = useState<string | null>(null);
   const versions = request.kind === 'version' ? methods.filter((m) => m.key === request.from.key).map((m) => m.version) : [];
@@ -48,7 +51,7 @@ export function CreateDialog({
   useDirtyGuard(() => snapshot !== savedSnapshot.current);
   const close = () => { if (!busy && confirmLeaveGuards()) onClose(); };
   const effectiveKey = key ?? uniqueMethodKey(name || 'nouvelle methode', methods);
-  const keyInvalid = request.kind !== 'version' && (!METHOD_KEY_PATTERN.test(effectiveKey) || effectiveKey.startsWith('builtin.'));
+  const keyInvalid = request.kind !== 'version' && (!METHOD_KEY_PATTERN.test(effectiveKey) || effectiveKey.startsWith('builtin.') || isLibraryKey(effectiveKey));
   const versionInvalid = !SEMVER_PATTERN.test(version);
 
   const title =

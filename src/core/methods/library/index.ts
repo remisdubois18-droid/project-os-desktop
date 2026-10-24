@@ -1,0 +1,33 @@
+/**
+ * Bibliothèque des méthodes prêtes à l'emploi (REV-PI-4, décisions Q-STU-1 à Q-STU-7 ; tranches stu-T3a et stu-T3b).
+ * Ces méthodes ne sont **jamais installées d'office** (Q-STU-6) : l'administrateur les ajoute à l'espace depuis
+ * « Méthodes ». Clés dans l'espace réservé `pret.` (aucune méthode d'espace ne peut le prendre).
+ *
+ * Chaque version est un fichier figé `<nom>-<version>.ts`, définition littérale autonome : une fois livrée, elle ne change
+ * plus (empreinte épinglée, `tests/unit/stu-bibliotheque.test.ts`) ; une évolution est une nouvelle version, ajoutée ici.
+ * Valeurs d'exemple, modifiables après ajout (en copiant la méthode) ; aucune règle d'organisation.
+ */
+import type { MethodDefinition } from '../../contracts/method';
+import { cycleV_1_0_0 } from './cycle-v-1.0.0';
+import { etapes_1_0_0 } from './etapes-1.0.0';
+import { flux_1_0_0 } from './flux-1.0.0';
+import { iterationsCourtes_1_0_0 } from './iterations-courtes-1.0.0';
+
+/** Préfixe réservé des clés de la bibliothèque. */
+export const METHOD_LIBRARY_PREFIX = 'pret.' as const;
+
+export interface MethodLibraryEntry {
+  definition: MethodDefinition;
+  /** Idée de la méthode en une phrase, montrée avant l'ajout. */
+  idea: string;
+}
+
+/** Une entrée par version ; la plus récente d'une clé en premier. */
+export const METHOD_LIBRARY: readonly MethodLibraryEntry[] = [
+  { definition: etapes_1_0_0, idea: 'Projet découpé en étapes ; à chaque fin d’étape, un comité vérifie que le projet reste justifié et décide de poursuivre.' },
+  { definition: iterationsCourtes_1_0_0, idea: 'Produit construit par sprints courts : carnet de produit, objectif de sprint, revue et rétrospective.' },
+  { definition: flux_1_0_0, idea: 'Travail en flux continu sur un tableau, sans itérations fixes ; on limite le travail en cours et on améliore le flux.' },
+  { definition: cycleV_1_0_0, idea: 'Exigences, conception et réalisation, puis vérification en miroir par les tests jusqu’à la recette.' },
+];
+
+export { cycleV_1_0_0, etapes_1_0_0, flux_1_0_0, iterationsCourtes_1_0_0 };
