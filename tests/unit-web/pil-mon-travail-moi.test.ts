@@ -24,7 +24,8 @@ vi.mock('../../src/renderer/api/client', () => ({
   },
 }));
 
-const { cancelMyWork, currentPerson, hasMine, loadMyWork, mineMayBeIncomplete, scopeWork } = await import('../../src/renderer/features/my-work/data');
+const { cancelMyWork, currentPerson, hasMine, loadMyWork, mineCoverage, nextScopeMemory, scopeOf, scopeWork } = await import('../../src/renderer/features/my-work/data');
+type MyWork = Awaited<ReturnType<typeof loadMyWork>>;
 
 const today = toIsoDate(new Date());
 const item = (id: string, typeKey: string, state: string, fields: Record<string, unknown>): Item =>
@@ -130,6 +131,8 @@ describe('PIL-M — « Mon travail » : ce qui me concerne', () => {
     expect(calls).not.toContain('profile.get');
     expect(calls).not.toContain('meetings.get');
     expect(calls.filter((c) => c === 'access.status')).toHaveLength(1); // celle de `readProjectRights` seulement
+    // Droits lus sans `meetings.get` (G5) : accordés pour l'espace, aucune relecture par projet (MC73-UB-7 gardé).
+    expect(calls.filter((c) => c === 'access.myPermissions')).toHaveLength(1);
   });
 
   it('lecture de l’identité en échec : rien ne concerne, l’écran reste chargé', async () => {
@@ -147,11 +150,11 @@ describe('PIL-M — « Mon travail » : ce qui me concerne', () => {
     setup({ team: true, account: { id: 'acc-bruno', name: 'Bruno' }, itemsList: 'partial' });
     const partial = await loadMyWork(currentPerson);
     expect(partial.projects[0]!.skipped).toContain('items.list');
-    expect(mineMayBeIncomplete(partial)).toBe(true);
+    expect(mineCoverage(partial)).toEqual({ rights: true, errors: false });
     setup({ team: true, account: { id: 'acc-bruno', name: 'Bruno' }, meetingsGet: false });
-    expect(mineMayBeIncomplete(await loadMyWork(currentPerson))).toBe(true);
+    expect(mineCoverage(await loadMyWork(currentPerson)).rights).toBe(true);
     setup({ team: true, account: { id: 'acc-bruno', name: 'Bruno' } });
-    expect(mineMayBeIncomplete(await loadMyWork(currentPerson))).toBe(false);
+    expect(mineCoverage(await loadMyWork(currentPerson))).toEqual({ rights: false, errors: false });
   });
 
   it('seuls les encarts affichés comptent pour le repli (disposition R-51)', async () => {
@@ -173,5 +176,69 @@ describe('PIL-M — « Mon travail » : ce qui me concerne', () => {
     };
     await expect(loadMyWork(currentPerson)).rejects.toMatchObject({ name: 'SupersededLoadError' });
     expect(calls.filter((c) => c === 'meetings.get')).toHaveLength(1);
+  });
+
+  it('écran quitté pendant la lecture des droits : aucune lecture d’identité (G4)', async () => {
+    setup({ team: false, profile: 'Bruno' });
+    const status = handlers['access.status']!;
+    handlers['access.status'] = (p) => {
+      cancelMyWork();
+      return status(p);
+    };
+    await expect(loadMyWork(currentPerson)).rejects.toMatchObject({ name: 'SupersededLoadError' });
+    expect(calls).not.toContain('profile.get');
+  });
+});
+
+describe('PIL-M — mode de l’écran (mémoire par personne)', () => {
+  const enc = ['overdue', 'meetings-week', 'decisions', 'proposals'];
+  const work = (me: { name: string; accountId: string | null } | null, activeCount: number, mineIds: string[]): MyWork =>
+    ({
+      today,
+      weekEnd: today,
+      activeCount,
+      me,
+      projects: activeCount
+        ? [{ project: { id: 'p1' }, overdue: [{ id: 'a1' }, { id: 'a2' }], decisions: [], meetings: [], proposals: [], skipped: [], failed: [], mine: { itemIds: mineIds, meetingIds: [] } }]
+        : [],
+    }) as unknown as MyWork;
+  const lea = { name: 'Léa', accountId: 'acc-lea' };
+  const bruno = { name: 'Bruno', accountId: 'acc-bruno' };
+
+  it('mode par défaut figé au premier chargement avec projets ; une relecture ne le change pas', () => {
+    let mem = nextScopeMemory(null, work(lea, 1, []), enc);
+    expect(mem).toMatchObject({ initial: 'all', chosen: null });
+    expect(scopeOf(mem, work(lea, 1, []), enc)).toBe('all');
+    const reloaded = work(lea, 1, ['a1']); // une action la concerne maintenant
+    mem = nextScopeMemory(mem, reloaded, enc);
+    expect(scopeOf(mem, reloaded, enc)).toBe('all');
+  });
+
+  it('espace sans projet : rien n’est figé ; le premier chargement avec projets décide', () => {
+    let mem = nextScopeMemory(null, work(lea, 0, []), enc);
+    expect(mem).toBeNull();
+    mem = nextScopeMemory(mem, work(lea, 1, ['a1']), enc);
+    expect(mem).toMatchObject({ initial: 'mine' });
+  });
+
+  it('changement de personne : mémoire remise à zéro (choix et mode par défaut)', () => {
+    let mem = nextScopeMemory(null, work(lea, 1, []), enc);
+    mem = { ...mem!, chosen: 'mine' };
+    mem = nextScopeMemory(mem, work(bruno, 1, ['a1']), enc);
+    expect(mem).toMatchObject({ person: 'acc-bruno|Bruno', initial: 'mine', chosen: null });
+  });
+
+  it('sans identité : rien n’est figé, le mode suit les données ; un choix explicite est gardé (G3)', () => {
+    let mem = nextScopeMemory(null, work(null, 1, []), enc);
+    expect(mem).toBeNull();
+    expect(scopeOf(mem, work(null, 1, []), enc)).toBe('all');
+    mem = { person: '', initial: null, chosen: 'mine' };
+    mem = nextScopeMemory(mem, work(null, 1, []), enc);
+    expect(scopeOf(mem, work(null, 1, []), enc)).toBe('mine');
+  });
+
+  it('le choix de la visite l’emporte sur le mode figé', () => {
+    const mem = { ...nextScopeMemory(null, work(lea, 1, ['a1']), enc)!, chosen: 'all' as const };
+    expect(scopeOf(nextScopeMemory(mem, work(lea, 1, ['a1']), enc), work(lea, 1, ['a1']), enc)).toBe('all');
   });
 });
