@@ -210,7 +210,7 @@ Contrôle automatique `node scripts/controle/check-overlaps.mjs --chantier SAV` 
   **appel imbriqué** (`depth ≥ 1`, `workspace/call-context.ts` l. 89 : `hosting.createLocal`, `hosting.createPoint`) ou dans
   le processus du point (`desktop: false`, `sync-server/authority.ts` l. 554-561) ; un appel direct de l'écran sans mot de
   passe est refusé (`VALIDATION`). Effet : l'e2e `team-setup.spec.ts` l. 207-208 (chantier P) doit passer par
-  `hosting.createPoint` ou un mot de passe — demande D-7. [O-6] à confirmer par la coordination (comportement dont dépendent
+  une archive chiffrée déchiffrée dans l'essai (`hosting.createPoint` n'existe pas) — demande D-7. [O-6] à confirmer par la coordination (comportement dont dépendent
   d'autres chantiers).
 
 ### 4.C Dossier synchronisé (REV-DE-3 e) [P]
@@ -487,6 +487,37 @@ Total ≈ **10,5 jours** de session, hors attente des demandes.
 >   supprimez le fichier temporaire « … .project-os-tmp » resté dans le dossier choisi. Le Journal note l'export sans dire
 >   où il a été rangé.
 
+### Moment A de SAV-1b (2026-10-24) — **en attente**
+
+Revue indépendante (agent distinct, Opus 5.5 xhigh, lecture seule ; la première tentative du 2026-10-23 s'est arrêtée sur une
+limite d'usage) : **« chevauchement à résoudre »**. Aucun code de SAV-1b n'est écrit. Constats :
+
+- **D-19 (C-3, moment B)** : le refus d'une archive en clair au premier niveau dans l'application de bureau casserait, outre
+  `tests/e2e/team-setup.spec.ts` (P, passage inscrit), quatre e2e lancés par `npm run verify` et la recette Windows —
+  `tests/e2e/connectors-equipe-bandeau.spec.ts` l. 86 (CF), `tests/e2e/uc08-copie-regle.spec.ts` l. 98 (UC08/U),
+  `tests/e2e/access-consequences-reach.spec.ts` l. 215 et `tests/e2e/copie-partielle.spec.ts` l. 131 (CORR-QA) — et la suite
+  qualité de Q (`tests/qualite/aides.ts` l. 279, `roles-projet-equipe.spec.ts` l. 58, `coffre-restart.spec.ts` l. 33,
+  `equipe-deux-instances.spec.ts` l. 65), qui créent toutes `etat-initial.zip` par `backup.create` sans mot de passe depuis le
+  pont de l'application. Demande : étendre le passage C-3 de SAV-1b à ces fichiers (annonce à CF, UC08/U, QA, Q), avec **une
+  aide d'essai commune** (archive chiffrée puis `decryptPayload` vers le `.zip`) à un emplacement fixé par la coordination,
+  plutôt que six recopies ; ou les faire adapter par leurs responsables avant l'intégration.
+- **D-20 (C-5, décision à compléter)** : après SAV-1b, l'application de bureau n'a plus aucun moyen de produire, à un endroit
+  choisi, l'archive complète en clair qu'un **point distant** attend (`POS_SYNC_ARCHIVE`, restaurée sans mot de passe :
+  `sync/station.ts`, `authority.ts`) ; `docs/exploitation/POINT_SYNCHRONISATION.md` l. 41, 130, 157-158 dit d'amorcer un point
+  distant avec une `.posbackup` de l'écran, qui y serait refusée (défaut antérieur à SAV [H], non rejoué). O-6 a été acceptée
+  sans examiner ce cas. Pistes : mot de passe accepté par le point pour l'archive initiale (zone SD/O) ; ou geste « archive
+  initiale pour un point » réservé, avec avertissement. À trancher avant de déclarer REV-DE-2 « fait » ; question au
+  propriétaire seulement si la coordination la juge nécessaire.
+- **D-21 (C-2)** : la table d'ordre de passage exige que SAV-1 soit **intégrée** avant que SAV-1b touche `index.ts` et
+  `backup.ts`. Demande : SAV-1b peut-elle s'empiler sur SAV-1 sur la branche, ou attend-elle l'intégration ? (avec D-11 :
+  ordre SEC-2c / SAV ; SEC a de son côté une demande D-SEC-10 d'ordre inverse.) Fusions à blanc SAV × SEC : sans conflit.
+- **C-4** : la ligne `UC03.sauvegarde-toujours-chiffree` cite `archive.ts` ; le changement porte en réalité sur
+  `index.ts` (gestionnaire), `backup.ts` (commentaire), un essai et les e2e de D-19. `hosting.createPoint` n'existe pas
+  (erreur de la fiche, corrigée ici) : seule la voie « archive chiffrée puis déchiffrée » est possible pour les essais.
+- **C-6 (retenu pour la construction)** : lire la profondeur par le port public `session.callInfo().depth`, pas
+  `call-context.ts` ; essai `desktop: true` (refus au premier niveau, `hosting.createLocal` qui passe) et `desktop: false`.
+- **D-12** : `backup/reads.ts` a disparu de la tête SEC (`3dabf50f`) ; la demande est sans objet si SEC le confirme.
+
 ## Journal
 
 - 2026-10-23 : lectures obligatoires et revue ; état réel relevé ; 295 essais rejoués, verts ; fiche v1 poussée (`ffbea6ed`).
@@ -497,3 +528,4 @@ Total ≈ **10,5 jours** de session, hors attente des demandes.
   sur la branche, intégration d'`index.ts` en attente.
 - 2026-10-23 : SAV-1 construite (`5437881c`), relue (approuvée sous réserve), corrections intégrées ; suite complète et e2e
   du domaine rejoués (§ SAV-1).
+- 2026-10-24 : moment A de SAV-1b : chevauchement à résoudre (D-19 à D-21) ; SAV-1b en attente, aucun code écrit.
