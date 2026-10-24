@@ -19,7 +19,7 @@ import { validateMethodDefinition } from '../../../core/domain/method-validation
 import { bumpMinor, compareSemver, maxSemver } from '../../../core/domain/semver';
 import { slugify } from '../../../core/domain/text';
 import { BUILTIN_METHODS } from '../../../core/methods/builtin';
-import { isLibraryKey, libraryEntry, matchesLibrary } from '../../../core/studio/library';
+import { copyName, isLibraryKey, libraryEntry, matchesLibrary } from '../../../core/studio/library';
 import { checksumOf } from '../../util/hash';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound } from './errors';
@@ -206,7 +206,8 @@ export class MethodService {
       if (params.key !== undefined) {
         if (!METHOD_KEY_PATTERN.test(params.key)) throw new PosError('VALIDATION', 'Clé de méthode invalide.', [{ path: 'key', message: 'Clé invalide.' }]);
         if (params.key.startsWith('builtin.')) throw new PosError('VALIDATION', 'Le préfixe « builtin. » est réservé aux méthodes fournies.');
-        if (isLibraryKey(params.key)) throw new PosError('VALIDATION', 'Le préfixe « pret. » est réservé aux méthodes prêtes à l’emploi.');
+        // Réservation contrôlée à l'appel local seulement : un rejeu reçu d'un poste plus ancien est appliqué tel quel.
+        if (isLibraryKey(params.key) && !this.s.callInfo().replayed) throw new PosError('VALIDATION', 'Le préfixe « pret. » est réservé aux méthodes prêtes à l’emploi.');
       }
       if (params.version !== undefined && !SEMVER_PATTERN.test(params.version)) {
         throw new PosError('VALIDATION', 'Version attendue au format MAJEUR.MINEUR.CORRECTIF.');
@@ -220,7 +221,7 @@ export class MethodService {
         version = params.version ?? bumpMinor(maxSemver(versions) ?? source.version);
         definition = { ...structuredClone(source.definition), key, version, name: params.name ?? source.definition.name };
       } else {
-        const name = params.name ?? (source ? `${source.name} (copie)` : 'Nouvelle méthode');
+        const name = params.name ?? (source ? copyName(source.name) : 'Nouvelle méthode');
         key = params.key ?? this.uniqueKey(`user.${slugify(name)}`);
         if (params.key !== undefined && this.s.db.get('SELECT 1 FROM method_versions WHERE method_key = ?', key)) {
           throw new PosError('CONFLICT', `Une méthode utilise déjà la clé ${key}.`);

@@ -9,7 +9,7 @@ import { bumpMinor, maxSemver } from '../../../core/domain/semver';
 import { slugify } from '../../../core/domain/text';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
-import { isLibraryKey } from '../../../core/studio/library';
+import { copyName, isLibraryKey } from '../../../core/studio/library';
 
 import { confirmLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 
@@ -37,8 +37,6 @@ export function CreateDialog({
   onClose: () => void;
   onCreated: (record: MethodVersionRecord) => void;
 }) {
-  // Copie d'une méthode prête à l'emploi : la mention « (inspirée de …) » n'est pas reprise dans le nom (stu-T3a, Q-STU-1).
-  const copyName = (name: string) => `${name.replace(/\s*\(inspirée d[^)]*\)\s*$/, '')} (copie)`;
   const initialName = request.kind === 'blank' ? '' : request.kind === 'copy' ? copyName(request.from.name) : request.from.name;
   const [name, setName] = useState(initialName);
   const [key, setKey] = useState<string | null>(null);
@@ -96,8 +94,10 @@ export function CreateDialog({
             Le brouillon reprend le contenu de la version {request.from.version}. Les projets existants resteront sur leur version tant qu’ils n’auront pas été migrés.
           </p>
         )}
-        {request.kind === 'copy' && request.from.origin === 'builtin' && (
-          <p className="muted">La méthode fournie reste intacte : la copie est une nouvelle méthode de l’espace, modifiable librement.</p>
+        {request.kind === 'copy' && (request.from.origin === 'builtin' || isLibraryKey(request.from.key)) && (
+          <p className="muted">
+            La méthode {request.from.origin === 'builtin' ? 'fournie' : 'prête à l’emploi'} reste intacte : la copie est une nouvelle méthode de l’espace, modifiable librement.
+          </p>
         )}
         <FormField label="Nom de la méthode" htmlFor="studio-create-name" required>
           <input id="studio-create-name" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} required />
@@ -107,7 +107,7 @@ export function CreateDialog({
             label="Clé technique"
             htmlFor="studio-create-key"
             hint="Identifiant stable de la méthode, utilisé pour les versions et l’échange de packs."
-            error={keyInvalid ? 'Clé invalide : minuscules, chiffres, « _ » et « . », sans le préfixe « builtin. ».' : undefined}
+            error={keyInvalid ? 'Clé invalide : minuscules, chiffres, « _ » et « . », sans les préfixes réservés « builtin. » et « pret. ».' : undefined}
           >
             <input id="studio-create-key" value={effectiveKey} maxLength={120} onChange={(e) => setKey(e.target.value)} />
           </FormField>

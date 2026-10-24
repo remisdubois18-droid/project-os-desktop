@@ -22,7 +22,7 @@ export const flux_1_0_0: MethodDefinition = {
   projectFields: [
     { key: 'service', label: 'Service rendu', type: 'longtext', description: 'Ce que le flux livre et à qui. Exemple : « traitement des demandes d’évolution du site ».' },
     { key: 'responsable_flux', label: 'Responsable du flux', type: 'person' },
-    { key: 'limite_en_cours', label: 'Limite de travail en cours (cartes)', type: 'number', min: 1, defaultValue: 5, description: 'Nombre maximal de cartes « En cours » visé par l’équipe. Exemple : 5. ' + EX },
+    { key: 'limite_en_cours', label: 'Limite de travail en cours (cartes)', type: 'number', min: 1, description: 'Nombre maximal de cartes « En cours » visé par l’équipe, fixé à la mise en place. Exemple : 5. ' + EX },
     { key: 'enveloppe_budgetaire', label: 'Enveloppe budgétaire', type: 'number', min: 0 },
     { key: 'date_debut', label: 'Date de début', type: 'date' },
   ],
@@ -53,11 +53,12 @@ export const flux_1_0_0: MethodDefinition = {
           ],
         },
         { key: 'debut', label: 'Début', type: 'date' },
-        { key: 'fin', label: 'Fin', type: 'date' },
+        { key: 'echeance', label: 'Échéance', type: 'date', description: 'Date à tenir, surtout pour la classe « À date fixe ».' },
+        { key: 'fin', label: 'Fin', type: 'date', description: 'Date où la carte est réellement terminée.' },
         { key: 'duree_traversee', label: 'Durée de traversée (jours)', type: 'number', description: 'Calculée : jours entre le début et la fin.', formula: { op: 'days_between', from: { field: 'debut' }, to: { field: 'fin' } } },
         { key: 'charge', label: 'Charge (j)', type: 'number', min: 0 },
       ],
-      roles: { start: 'debut', due: 'fin', assignee: 'responsable', priority: 'classe_service', description: 'description' },
+      roles: { start: 'debut', due: 'echeance', assignee: 'responsable', priority: 'classe_service', description: 'description' },
       rules: [
         {
           key: 'fin_apres_debut',
@@ -343,7 +344,7 @@ export const flux_1_0_0: MethodDefinition = {
         derogable: true,
         deciderRole: 'demandeur',
         checks: [
-          { kind: 'min_items', typeKeys: ['document'], scope: 'phase', min: 1, condition: done, message: 'Les règles du flux sont écrites et validées.' },
+          { kind: 'min_items', typeKeys: ['document'], scope: 'project', min: 1, condition: { op: 'all', conditions: [done, { op: 'eq', field: 'nature', value: 'politique_flux' }] }, message: 'Les règles du flux sont écrites et validées.' },
           { kind: 'project', condition: { op: 'filled', field: 'limite_en_cours' }, message: 'La limite de travail en cours est fixée.' },
         ],
       },
@@ -366,13 +367,13 @@ export const flux_1_0_0: MethodDefinition = {
     derogable: true,
     deciderRole: 'demandeur',
     checks: [
-      { kind: 'all_items', typeKeys: ['amelioration'], scope: 'project', condition: closed, message: 'Aucune amélioration ne reste en essai.' },
+      { kind: 'all_items', typeKeys: ['amelioration'], scope: 'project', condition: { op: 'neq', field: 'state', value: 'en_essai' }, message: 'Aucune amélioration ne reste en essai.' },
       { kind: 'all_items', typeKeys: ['decision'], scope: 'project', condition: closed, message: 'Aucune décision ne reste à instruire.' },
     ],
   },
   views: [
     { key: 'tableau', label: 'Tableau', kind: 'kanban', typeKeys: ['carte'] },
-    { key: 'cartes', label: 'Cartes', kind: 'list', typeKeys: ['carte'], columns: ['ref', 'title', 'state', 'classe_service', 'responsable', 'duree_traversee'] },
+    { key: 'cartes', label: 'Cartes', kind: 'list', typeKeys: ['carte'], columns: ['ref', 'title', 'state', 'classe_service', 'responsable', 'echeance', 'duree_traversee'] },
     { key: 'planning', label: 'Planning', kind: 'timeline', typeKeys: ['carte'] },
     { key: 'calendrier', label: 'Calendrier', kind: 'calendar', typeKeys: ['carte', 'reunion'] },
     { key: 'ameliorations', label: 'Améliorations du flux', kind: 'list', typeKeys: ['amelioration'], columns: ['ref', 'title', 'state', 'changement', 'effet'] },
