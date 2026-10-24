@@ -7,12 +7,13 @@
 import { useState } from 'react';
 import { Button, Modal } from '../../components/ui';
 import { plural } from '../../components/text';
-import { filterWorkRows, listCoverage, rowMeta, workRows, type MyWork, type MyWorkListKind } from './data';
+import { filterWorkRows, listCoverage, rowMeta, workRows, type MyWork, type MyWorkListKind, type MyWorkScope } from './data';
 
 export function MyWorkFullList({
   kind,
   title,
   work,
+  scope = 'all',
   onOpen,
   onClose,
   initialQuery = '',
@@ -22,6 +23,8 @@ export function MyWorkFullList({
   /** Libellé de la catégorie (« En retard », « Décisions à prendre »). */
   title: string;
   work: MyWork;
+  /** Étendue de la liste (PIL-M) : ce qui concerne la personne, ou tous ses projets (défaut). */
+  scope?: MyWorkScope;
   /** Ouvre la fiche de l'élément dans son projet. */
   onOpen: (projectId: string, itemId: string) => void;
   onClose: () => void;
@@ -43,7 +46,9 @@ export function MyWorkFullList({
 
   return (
     <Modal title={title} onClose={onClose} wide>
-      <p className="muted small">Éléments des projets actifs accessibles à votre compte.</p>
+      <p className="muted small">
+        {scope === 'mine' ? 'Éléments qui vous concernent, dans les projets actifs accessibles à votre compte.' : 'Éléments des projets actifs accessibles à votre compte.'}
+      </p>
       <div className="view-toolbar" role="group" aria-label="Filtres de la liste">
         <label className="sr-only" htmlFor={`${base}-search`}>
           Rechercher

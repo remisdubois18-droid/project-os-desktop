@@ -54,7 +54,7 @@ test('« Mon travail » : ce qui me concerne d’abord, puis « Tous mes projets
 
   // Léa (administratrice) : rien ne lui est attribué → tous ses projets, avec la note de repli.
   await nav.getByRole('button', { name: 'Mon travail', exact: true }).click();
-  await expect(page.getByTestId('my-work-scope-note')).toContainText('Rien ne vous est attribué dans vos projets actifs (« Léa Martin »)');
+  await expect(page.getByTestId('my-work-scope-note')).toContainText('Rien de ce qui vous concerne ne demande votre attention dans vos projets actifs');
   await expect(page.getByRole('button', { name: 'Tous mes projets' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-cockpit="my-work-overdue"]')).toContainText('Relancer le fournisseur');
   await expect(page.locator('[data-cockpit="my-work-overdue"]')).toContainText('Chiffrer la reprise');
@@ -79,6 +79,10 @@ test('« Mon travail » : ce qui me concerne d’abord, puis « Tous mes projets
   await expect(page.getByRole('button', { name: 'Tous mes projets' })).toHaveAttribute('aria-pressed', 'true');
   await expect(overdue).toContainText('Chiffrer la reprise');
   await expect(meetings).toContainText('Point budget');
+  // La relecture (notification) ne change pas le mode choisi.
+  await api(page, 'items.create', { projectId: travaux.id, typeKey: 'action', title: 'Action ajoutée', fields: { responsable: 'Carla', echeance: '2000-01-10' } });
+  await expect(overdue).toContainText('Action ajoutée');
+  await expect(page.getByRole('button', { name: 'Tous mes projets' })).toHaveAttribute('aria-pressed', 'true');
 
   // Aucun choix mémorisé : retour à « Ce qui me concerne » à la visite suivante.
   await nav.getByRole('button', { name: 'Aide', exact: true }).click();

@@ -23,7 +23,7 @@ import { requestMeeting } from '../../shell/menu/meeting-request';
 import { ModulePanels } from '../projects/module-panels';
 import { NewProjectWizard } from '../projects/NewProjectWizard';
 import { ListErrorNotice } from '../projects/partial-read-notice';
-import { cancelMyWork, hasMine, loadMyWork, rowMeta, scopeWork, workRows, type MyWork, type MyWorkListKind, type MyWorkScope } from './data';
+import { cancelMyWork, currentPerson, hasMine, loadMyWork, mineMayBeIncomplete, rowMeta, scopeWork, workRows, type MyWork, type MyWorkListKind, type MyWorkScope } from './data';
 import { MyWorkFullList } from './MyWorkFullList';
 
 const ENCART_LABELS: Record<string, string> = {
@@ -100,7 +100,7 @@ export function MyWorkPage() {
   useEffect(() => () => cancelMyWork(), []);
   // Relu seulement quand ce qu'il montre peut changer : projets, éléments, réunions, propositions, droits, espace
   // (MC73-UB-7) ; jamais pour une préférence d'interface.
-  const data = useQuery(loadMyWork, [], (n) => n.some((x) => RELOAD_KINDS.test(x.entityKind)));
+  const data = useQuery(() => loadMyWork(currentPerson), [], (n) => n.some((x) => RELOAD_KINDS.test(x.entityKind)));
   const [creating, setCreating] = useState(false);
   const [customizing, setCustomizing] = useState(false);
   // Liste complète ouverte (UI-09) : catégorie de l'encart tronqué, ou rien.
@@ -108,12 +108,29 @@ export function MyWorkPage() {
   const home = prefs?.home;
   const encarts = home ? visibleEncarts(home) : [...MY_WORK_ENCARTS];
   const openItem = (projectId: string, itemId: string) => navigate({ kind: 'project', projectId, itemId });
-  // Mode choisi par la personne pendant cette visite ; `null` : par défaut (ce qui me concerne, ou tout si rien ne la concerne).
-  const [chosenScope, setChosenScope] = useState<MyWorkScope | null>(null);
+  // Mode (PIL-M) : choix de la personne pendant cette visite, sinon mode par défaut fixé au premier chargement de cette personne
+  // (« ce qui me concerne », ou tout si rien ne la concerne dans les encarts affichés) ; jamais changé seul par une relecture ;
+  // remis à zéro quand la personne change (changement de compte).
   const loaded: MyWork | undefined = data.data;
-  const fallback = chosenScope === null && !!loaded && loaded.activeCount > 0 && !hasMine(loaded);
-  const scope: MyWorkScope = chosenScope ?? (fallback ? 'all' : 'mine');
+  const personKey = loaded ? `${loaded.me?.accountId ?? ''}|${loaded.me?.name ?? ''}` : null;
+  const [chosen, setChosen] = useState<{ person: string; scope: MyWorkScope } | null>(null);
+  const [initial, setInitial] = useState<{ person: string; scope: MyWorkScope } | null>(null);
+  useEffect(() => {
+    // Figé seulement quand il y a des projets : un espace encore vide ne décide pas du mode des visites suivantes.
+    if (!loaded || personKey === null || loaded.activeCount === 0 || initial?.person === personKey) return;
+    setInitial({ person: personKey, scope: computedInitial ?? 'mine' });
+    setChosen(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, personKey]);
+  const chosenScope = chosen && chosen.person === personKey ? chosen.scope : null;
+  // Avant que l'effet ne le fige, le mode par défaut est calculé sur place (pas d'affichage intermédiaire) ; ensuite il ne bouge plus.
+  const computedInitial: MyWorkScope | null = loaded ? (loaded.activeCount > 0 && !hasMine(loaded, encarts) ? 'all' : 'mine') : null;
+  const initialScope = initial && initial.person === personKey ? initial.scope : computedInitial;
+  const scope: MyWorkScope = chosenScope ?? initialScope ?? 'mine';
+  const fallback = chosenScope === null && initialScope === 'all';
+  const setChosenScope = (next: MyWorkScope) => personKey !== null && setChosen({ person: personKey, scope: next });
   const w: MyWork | undefined = loaded ? scopeWork(loaded, scope) : undefined;
+  const mineTail = scope === 'mine' ? ' qui vous concerne' : '';
 
   const render: Record<string, () => ReactNode> = {
     overdue: () => {
@@ -121,7 +138,7 @@ export function MyWorkPage() {
       return (
         <DashboardCard title="En retard" count={rows.length} testId="my-work-overdue">
           {rows.length === 0 ? (
-            <p className="muted small">Aucun élément en retard.</p>
+            <p className="muted small">Aucun élément en retard{mineTail}.</p>
           ) : (
             <ul className="cockpit-list">
               {rows.slice(0, 12).map(({ p, e }) => (
@@ -152,8 +169,8 @@ export function MyWorkPage() {
           {rows.length === 0 ? (
             <p className="muted small">
               {w?.projects.some((p) => p.skipped.includes('meetings.list') || p.failed.includes('meetings.list'))
-                ? 'Aucune réunion dans les sept prochains jours, dans les projets que votre compte peut lire.'
-                : 'Aucune réunion dans les sept prochains jours.'}
+                ? `Aucune réunion${mineTail} dans les sept prochains jours, dans les projets que votre compte peut lire.`
+                : `Aucune réunion${mineTail} dans les sept prochains jours.`}
             </p>
           ) : (
             <ul className="cockpit-list">
@@ -184,7 +201,7 @@ export function MyWorkPage() {
       return (
         <DashboardCard title="Décisions à prendre" count={rows.length} testId="my-work-decisions">
           {rows.length === 0 ? (
-            <p className="muted small">Aucune décision en attente.</p>
+            <p className="muted small">Aucune décision en attente{mineTail}.</p>
           ) : (
             <ul className="cockpit-list">
               {rows.slice(0, 12).map(({ p, e }) => (
@@ -214,7 +231,7 @@ export function MyWorkPage() {
       return (
         <DashboardCard title="Propositions à valider" count={total} testId="my-work-proposals">
           {rows.length === 0 ? (
-            <p className="muted small">Aucune proposition en attente.</p>
+            <p className="muted small">Aucune proposition en attente{mineTail}.</p>
           ) : (
             <ul className="cockpit-list">
               {rows.map((p) => (
@@ -248,14 +265,6 @@ export function MyWorkPage() {
           </p>
         </div>
         <div className="page-header-actions">
-          <div role="group" aria-label="Étendue de « Mon travail »">
-            <Button variant={scope === 'mine' ? 'primary' : undefined} aria-pressed={scope === 'mine'} onClick={() => setChosenScope('mine')}>
-              Ce qui me concerne
-            </Button>
-            <Button variant={scope === 'all' ? 'primary' : undefined} aria-pressed={scope === 'all'} onClick={() => setChosenScope('all')}>
-              Tous mes projets
-            </Button>
-          </div>
           <Button onClick={() => setCustomizing(!customizing)} aria-expanded={customizing}>
             Personnaliser
           </Button>
@@ -302,11 +311,26 @@ export function MyWorkPage() {
           Choisissez une méthode fournie ou la méthode vierge, puis donnez un nom au projet.
         </EmptyState>
       )}
-      {fallback && (
+      {w && w.activeCount > 0 && (
+        <div className="view-toolbar" role="group" aria-label="Étendue de « Mon travail »">
+          <Button size="sm" variant={scope === 'mine' ? 'primary' : 'secondary'} aria-pressed={scope === 'mine'} onClick={() => setChosenScope('mine')}>
+            Ce qui me concerne
+          </Button>
+          <Button size="sm" variant={scope === 'all' ? 'primary' : 'secondary'} aria-pressed={scope === 'all'} onClick={() => setChosenScope('all')}>
+            Tous mes projets
+          </Button>
+        </div>
+      )}
+      {fallback && loaded && (
         <p className="muted small" role="status" data-testid="my-work-scope-note">
-          {loaded?.me
-            ? `Rien ne vous est attribué dans vos projets actifs (« ${loaded.me.name} ») : tous vos projets sont affichés.`
-            : 'Aucun compte ni nom n’est associé à ce poste : tous vos projets sont affichés.'}
+          {mineMayBeIncomplete(loaded)
+            ? 'Rien de ce qui vous concerne ne demande votre attention, parmi ce que votre compte peut lire : tous vos projets sont affichés.'
+            : 'Rien de ce qui vous concerne ne demande votre attention dans vos projets actifs : tous vos projets sont affichés.'}
+        </p>
+      )}
+      {scope === 'mine' && !fallback && loaded && mineMayBeIncomplete(loaded) && (
+        <p className="muted small" role="status" data-testid="my-work-scope-partial">
+          « Ce qui me concerne » ne couvre que ce que votre compte peut lire.
         </p>
       )}
       {w && w.activeCount > 0 && (
@@ -336,6 +360,7 @@ export function MyWorkPage() {
           kind={fullList}
           title={ENCART_LABELS[fullList] ?? fullList}
           work={w}
+          scope={scope}
           onClose={() => setFullList(null)}
           onOpen={(projectId, itemId) => {
             setFullList(null);
