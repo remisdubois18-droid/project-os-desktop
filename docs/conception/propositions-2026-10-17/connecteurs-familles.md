@@ -4956,9 +4956,15 @@ commit de livraison de la session** (e2e et suite complète) :
     rétablis ; R-5 b (pic) vert en 11,2 s sous 12 boucles actives sur 4 cœurs ;
   - reprise 2 de la fiche (fiche seule) : `npm run lint:overlaps` code 0 (sortie dans le compte rendu de la reprise 2) ; sonde de CF-V
     (§3.3), sans effet sur CF1a.
-  - **À faire par la session avant la poussée** : e2e (`connectors-sources`, `connectors`, `connectors-webdav`, `providers` ; non rejoués
-    depuis la reprise 2 ; les finitions ne touchent ni l'interface ni les specs) et suite complète, dans une copie dont `node_modules`
-    exclut `.vite` et `.vite-temp` (§5, point 57) ; sans appliquer le `.patch` du défaut injecté. M1 et M2 sont faits.
+  - **commit de livraison, rejoué par la session le 2026-10-24 à `abae1a3a`** (arbre `wt-cf1a`, `.patch` du défaut injecté non
+    appliqué) : `node scripts/build.mjs` code 0 ; e2e `connectors-sources`, `connectors`, `connectors-webdav`, `providers` : **6 sur 6
+    verts** (Electron 44.7.0 ; avec `TMPDIR` sous le bloc-notes, Electron ne démarre pas, chemin trop long : rejoués avec le `TMPDIR`
+    par défaut) ; suite Vitest complète (`TMPDIR=/dev/shm/…`, `--maxWorkers=3`) : 525 fichiers, **5 618 réussis**, 10 échecs dans six
+    fichiers, tous des échecs d'environnement connus : `documents-one` ×4, `formats-pieces` ×2, `formats-matrix` ×1 (composants
+    absents), `extensions-x3` ×1 et `extensions-x3-securite` ×2 (`TMPDIR` sous `/dev` ; 30 sur 30 avec le `TMPDIR` assigné, relecture 5).
+    Limite : cette suite a tourné dans `wt-cf1a`, dont `node_modules` est un lien vers le dépôt principal ; elle a donc écrit les caches
+    `.vite` et `.vite-temp` du dépôt principal (§5, point 57, non respecté pour ce passage ; aucun fichier suivi touché). Relecture 5
+    (finitions et fiche) : approuvée, un mineur (M1 : six mutations de CF-V à couvrir quand CF-V sera construite).
 - **Écarts à la conception** (inchangés depuis la reprise 2, plus la reprise 3) : `nextPage(pagination, page, state)` reçoit l'objet
   `pagination` du descripteur ; `pagination.offsetParam` et `cursorParam` ajoutés au format interne (comme `totalPointer`) ;
   `resourceUrl` prend `{ params, filters }` et ajoute les filtres renseignés ; `sourceCreateRequest` accepte `valueMappings`,
