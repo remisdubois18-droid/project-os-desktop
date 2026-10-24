@@ -159,6 +159,110 @@ describe('stu-T3a : chaque méthode pilote un projet réel', () => {
   }
 });
 
+const lib = (key: string) => METHOD_LIBRARY.find((e) => e.definition.key === key)!.definition;
+
+/** Projet d'une méthode de la bibliothèque, ajoutée à l'espace. */
+async function projectWith(key: string, fields: Record<string, unknown> = {}) {
+  const app = await workspace();
+  await app.call('methods.importDefinition', { definition: lib(key) });
+  const project = await app.call('projects.create', { name: 'Essai', methodKey: key, fields: fields as never });
+  const rev = async () => (await app.call('projects.get', { id: project.id })).project.rev;
+  /** Passe la phase : validation si tous les prérequis sont remplis, sinon dérogation motivée. */
+  const derogate = async (phaseKey: string) => {
+    const { canApprove } = await app.call('phases.overview', { projectId: project.id });
+    return app.call('phases.decide', { projectId: project.id, rev: await rev(), phaseKey, kind: canApprove ? 'approved' : 'derogation', comment: 'Essai' });
+  };
+  const move = async (id: string, to: string, comment?: string) => {
+    const item = await app.call('items.get', { id });
+    return app.call('items.transition', { id, rev: item.rev, to, ...(comment ? { comment } : {}) });
+  };
+  const check = async (message: string) => (await app.call('phases.overview', { projectId: project.id })).checks.find((c) => c.message === message);
+  return { app, project, rev, derogate, move, check };
+}
+
+describe('stu-T3a : les prérequis vérifient ce qu’ils annoncent (relecture hostile)', () => {
+  it('jalon refusé puis accepté : Étapes contrôlées, lancement accepté une fois justification et commanditaire renseignés', async () => {
+    const { app, project, rev } = await projectWith('pret.etapes');
+    await expect(app.call('phases.decide', { projectId: project.id, rev: await rev(), phaseKey: 'lancement', kind: 'approved' })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await app.call('projects.update', { id: project.id, rev: await rev(), fields: { justification: 'Réduire les délais.', commanditaire: 'Alex Durand' } as never });
+    const after = await app.call('phases.decide', { projectId: project.id, rev: await rev(), phaseKey: 'lancement', kind: 'approved' });
+    expect(after.current).toBe('preparation');
+  });
+
+  it('Étapes contrôlées : une décision du comité à chaque fin d’étape de livraison (deux étapes d’exemple)', async () => {
+    const def = lib('pret.etapes');
+    const steps = def.phases.filter((p) => p.key.startsWith('etape_'));
+    expect(steps.map((p) => p.label)).toEqual(['Étape de livraison 1', 'Étape de livraison 2']);
+    for (const p of steps) {
+      expect(p.exit?.deciderRole).toBe('comite');
+      expect(p.exit?.checks.map((c) => c.message)).toContain('Tous les produits de l’étape sont approuvés ou abandonnés.');
+    }
+    expect(def.objectTypes.find((t) => t.key === 'probleme')!.traits).not.toContain('change');
+  });
+
+  it('Kanban : un document « Autre » validé ne vaut pas règles du flux ; la limite d’en-cours n’est pas fixée d’office', async () => {
+    const { app, project, move, check } = await projectWith('pret.flux');
+    const msg = 'Les règles du flux sont écrites et validées.';
+    expect((await check('La limite de travail en cours est fixée.'))?.ok).toBe(false);
+    const autre = await app.call('items.create', { projectId: project.id, typeKey: 'document', title: 'Note', fields: { nature: 'autre' } as never });
+    await move(autre.id, 'valide');
+    expect((await check(msg))?.ok).toBe(false);
+    const regles = await app.call('items.create', { projectId: project.id, typeKey: 'document', title: 'Règles', fields: { nature: 'politique_flux' } as never });
+    await move(regles.id, 'valide');
+    expect((await check(msg))?.ok).toBe(true);
+  });
+
+  it('Cycle en V : contrôles par niveau ; un test de validation préparé aux exigences et non exécuté bloque la recette', async () => {
+    const { app, project, derogate, move, check } = await projectWith('pret.cycle_v');
+    // Préparé en miroir pendant les exigences.
+    const validation = await app.call('items.create', { projectId: project.id, typeKey: 'cas_test', title: 'Recette de la déclaration', fields: { niveau: 'validation' } as never });
+    for (const phase of ['exigences', 'conception_generale', 'conception_detaillee']) await derogate(phase);
+    // Réalisation : un test de validation ouvert ne bloque pas les tests unitaires.
+    expect((await check('Tous les tests unitaires sont réussis ou abandonnés.'))?.ok).toBe(true);
+    const unitaire = await app.call('items.create', { projectId: project.id, typeKey: 'cas_test', title: 'Calcul', fields: { niveau: 'unitaire' } as never });
+    expect((await check('Tous les tests unitaires sont réussis ou abandonnés.'))?.ok).toBe(false);
+    await app.call('items.update', { id: unitaire.id, rev: unitaire.rev, fields: { resultat_obtenu: 'OK' } as never });
+    await move(unitaire.id, 'reussi');
+    expect((await check('Tous les tests unitaires sont réussis ou abandonnés.'))?.ok).toBe(true);
+    await derogate('realisation');
+    await derogate('integration');
+    // Recette : le test de validation préparé aux exigences, non exécuté, bloque ; aucun test réussi non plus.
+    expect((await check('Tous les tests de validation sont réussis ou abandonnés.'))?.ok).toBe(false);
+    expect((await check('Au moins un test de validation est réussi.'))?.ok).toBe(false);
+    const v = await app.call('items.get', { id: validation.id });
+    await app.call('items.update', { id: v.id, rev: v.rev, fields: { resultat_obtenu: 'Conforme' } as never });
+    await move(v.id, 'reussi');
+    expect((await check('Tous les tests de validation sont réussis ou abandonnés.'))?.ok).toBe(true);
+    expect((await check('Au moins un test de validation est réussi.'))?.ok).toBe(true);
+    // Un document quelconque validé ne vaut pas procès-verbal de recette.
+    const autre = await app.call('items.create', { projectId: project.id, typeKey: 'document', title: 'Note', fields: { nature: 'autre' } as never });
+    await move(autre.id, 'valide');
+    expect((await check('Le procès-verbal de recette est validé.'))?.ok).toBe(false);
+  });
+
+  it('Scrum : des éléments prêts puis commencés comptent encore pour le lancement ; « Sprint 1 » de départ sans objectif prérempli', async () => {
+    const { app, project, move, check } = await projectWith('pret.iterations_courtes');
+    const msg = 'Au moins trois éléments du carnet sont prêts (ou déjà commencés).';
+    const ids: string[] = [];
+    for (const t of ['Un', 'Deux', 'Trois']) {
+      const h = await app.call('items.create', { projectId: project.id, typeKey: 'histoire', title: t, fields: { criteres_acceptation: 'OK' } as never });
+      await move(h.id, 'prete');
+      ids.push(h.id);
+    }
+    await move(ids[0]!, 'en_cours');
+    expect((await check(msg))?.ok).toBe(true);
+    expect(starterItems(lib('pret.iterations_courtes')).find((i) => i.key === 'premier_sprint')?.fields).toBeUndefined();
+  });
+
+  it('copie par l’API : la marque ne passe ni dans le nom ni dans la clé', async () => {
+    const app = await workspace();
+    await app.call('methods.importDefinition', { definition: etapes });
+    const copy = await app.call('methods.createDraft', { from: { key: 'pret.etapes', version: '1.0.0' } });
+    expect(copy.name).toBe('Étapes contrôlées (copie)');
+    expect(copy.key).toBe('user.etapes_controlees_copie');
+  });
+});
+
 describe('stu-T3a : partage en équipe par le point', () => {
   const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
 
@@ -207,8 +311,8 @@ describe('stu-T3a : partage en équipe par le point', () => {
     expect(await b.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0 });
   });
 
-  it('point à la bibliothèque plus ancienne : entrée inconnue acceptée au rejeu ; entrée connue falsifiée refusée', async () => {
-    const { a } = await team();
+  it('point et poste B à la bibliothèque plus ancienne : entrée inconnue acceptée au rejeu, projet créé ensuite sur B ; entrée connue falsifiée refusée', async () => {
+    const { a, b } = await team();
     const library = METHOD_LIBRARY as MethodLibraryEntry[];
     // Poste plus récent : la bibliothèque de A a une entrée que celle du point n'a pas (même processus : on la retire avant le rejeu).
     const nouvelle: MethodDefinition = { ...structuredClone(etapes), key: 'pret.nouvelle', name: 'Nouvelle' };
@@ -219,6 +323,11 @@ describe('stu-T3a : partage en équipe par le point', () => {
       library.pop();
     }
     expect(await a.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0 });
+    // B (même bibliothèque ancienne) reçoit l'entrée inconnue, l'accepte, puis s'en sert ; le point accepte le projet.
+    expect(await b.call('sync.syncNow')).toMatchObject({ ok: true, receivedFailed: 0 });
+    expect((await b.call('methods.get', { key: 'pret.nouvelle', version: '1.0.0' })).status).toBe('published');
+    await b.call('projects.create', { name: 'Sur B', methodKey: 'pret.nouvelle' });
+    expect(await b.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0 });
 
     // Entrée connue du point avec un autre contenu : refusée au rejeu.
     const falsifiee: MethodDefinition = { ...structuredClone(etapes), description: 'Contenu différent.' };
