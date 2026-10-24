@@ -65,6 +65,20 @@ Zone inscrite par la coordination le 2026-10-23 (`70102898`, `REP-20261023-STU-S
   e2e du Studio sur un vrai champ « personne », gardes de source, valeur non textuelle tolérée, rôle relié au compte sans changer le
   nom, aide reliée par `aria-describedby` et zone d'annonce toujours présente ; les deux essais repèrent maintenant la mutation
   « liste donnée au Studio » (vérifié : e2e et unitaire rouges avec la mutation, verts sans).
+- 2026-10-24 20:42Z : message de la coordination reçu (déclencheur « COORD → PIL »), vérifié sur l'assemblage : **pil-PIL-P intégrée**
+  (`b9912490`, assemblage `34932a51`, registre `UC16.personne-comptes` « intégré ») ; D-PIL-17 sans objet ; assemblage fusionné (avance
+  rapide), `npm ci`. Moment A de PIL-M : M-1 levé par l'intégration ; aucune branche ne touche `my-work/**` ; contrôle ciblé 0 bloquant.
+- 2026-10-24 : **pil-PIL-M** construite (`5d60e2a3`) ; relecture hostile du code (Opus 5.5, xhigh) : **« à reprendre »**, F-1 à F-10 :
+  F-1 bloquant, 8 témoins d'autres zones rouges (`ux-lecture-limitee`, `ux-changement-compte`, `ux-sortie-ecran`) à cause des lectures
+  d'identité ajoutées dans `loadMyWork`. Reprise (`ce301494`) : identité lue par un résolveur passé par l'écran (`loadMyWork(currentPerson)`),
+  après le début du chargement ; sans résolveur, suite d'appels inchangée (témoins verts sans adaptation) ; lecture d'identité tolérante
+  (F-1) ; note de repli sans affirmation fausse et « parmi ce que votre compte peut lire » si la lecture est incomplète (F-2) ; textes vides
+  et liste complète selon le mode (F-3) ; mode par défaut figé par personne au premier chargement avec projets, remis à zéro au changement
+  de compte (F-4, F-5) ; seuls les encarts affichés comptent (F-7) ; bascule dans `view-toolbar`, `size="sm"` (F-8) ; essais ajoutés
+  (F-9 : dépassement pendant la lecture des participants, lecteur partiel, échec d'identité, encarts) ; M8 de la relecture = mutation
+  équivalente (`call` ne lève jamais `SupersededLoadError`). Limites : coût des `meetings.get` (F-6, un appel par réunion de la semaine ou
+  source de proposition, séquentiel, à chaque relecture) ; l'en-tête de `src/core/access/designation.ts` dit « sans appelant », devenu faux
+  (fichier d'une autre zone, non modifié : à corriger par son responsable, F-10).
 - 2026-10-23 : **PIL-CR-0 v2** : seconde relecture hostile « approuvée sous réserves » (L1 à L12, §13) ; **§4.6 v2.1** : réserves
   intégrées (marque déclarative contrôlée, `typeKey: 'cr.sections'`, copie qui garde les correspondances, filtrage à la source sans toucher
   packs ni extensions, contrôles avant dépôt, export sans trace, `checkServiceWrite`, ancienne version refusant `generated` [V]) ;
@@ -312,7 +326,7 @@ Léa saisit « Carla » ; la charge de Carla n'est pas coupée en deux ; « Soph
 
 ### 4.3 PIL-M — « Mon travail » : ce qui me concerne d'abord (REV-PI-5 c)
 
-- Deux modes : **« Ce qui me concerne »** (par défaut à chaque ouverture) et **« Tous mes projets »** (contenu actuel), par deux
+- Deux modes : **« Ce qui me concerne »** (par défaut à chaque ouverture ; construit, voir le journal du 2026-10-24) et **« Tous mes projets »** (contenu actuel), par deux
   boutons à bascule en tête de l'écran. **Aucun choix mémorisé** (v3.2, constat M-3 du moment A) : la décision demande « d'abord ce
   qui vous concerne », pas un réglage ; ni `localStorage` (proscrit pour les choix d'interface, `MenuModelChoice`), ni changement du
   contrat de disposition (`core/ui/layout.ts`, zone U). Un réglage mémorisé, s'il est demandé, passera par ce contrat (moment B).
