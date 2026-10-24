@@ -567,6 +567,24 @@ défaut dans trois de ses méthodes — Scrum (« Sprints », « Clôture »), K
 « Intégration ») validables sur un projet vide. Ajouts : au moins un sprint terminé, notes de version validées à la clôture ; au
 moins une carte terminée ; au moins un test unitaire, puis d'intégration, réussi. Empreintes ré-épinglées.
 
+### Relecture hostile du code de stu-T7 (2026-10-24, sur `a899a4f8`)
+
+Verdict : « approuvable après corrections », aucun bloquant, 3 majeurs et 8 mineurs (sondes unitaires, d'intégration et e2e).
+
+| Constat | Suite |
+|---|---|
+| M1 étape 3 fermée sans avertir, saisie perdue ; Échap pendant la création | fermeture impossible pendant la création ; Échap, croix ou fond avec des éléments cochés non créés → confirmation ; « Passer cette étape » sans modification → sans confirmation ; e2e |
+| M2 champ obligatoire vide envoyé, raison perdue | contrôle des champs demandés avant tout envoi (« Obligatoire. », `aria-invalid`, focus) ; problèmes du noyau affichés et reliés au champ ; bandeau du nombre d'échecs ; focus sur le premier échec ; e2e |
+| M3 éditeur qui perd un élément ou une propriété d'une version future | modification sur place (`starterRows`, `withStarterItems` dans `core/studio/starter-items.ts`) : élément illisible conservé (retirable), propriétés inconnues du bloc et des éléments gardées ; essai unitaire |
+| m1 le noyau publie un bloc invalide ; guide trop affirmatif | limite assumée (STU-16) ; guide : « au Studio », import par fichier non contrôlé |
+| m2 propriété future : publication bloquée sans correction possible | bouton « Retirer ces propriétés » sur l'élément (clé gardée) |
+| m3 réunion avec phase rattachée à la phase courante | `thenPhase` : phase donnée par `items.update` après `meetings.schedule` ; essai d'intégration |
+| m4 élément « hors phase » indistinct | option « Hors phase (transverse) » au Studio ; « hors phase » dans l'assistant |
+| m5 écritures parasites | `checked` absent quand coché ; liste vide retirée (un « non » explicite d'une case oui/non reste une valeur) |
+| m6 définition relue pendant l'étape 3 | définition figée au moment de `projects.create` |
+| m7 « Enregistrer et fermer » saute l'étape 3 | non proposé quand la méthode a des éléments de départ |
+| m8 essais et accessibilité | libellé « <champ> — <élément> » ; bandeau d'erreur de l'éditeur sans `role="alert"` ; types exigeant une référence non proposés ; e2e « date manquante », « Échap » ; guide modifié en attente du tour STU-16 (2) : à retirer de l'intégration si le tour n'est pas accordé. Non couverts par un essai : droits `no`/`partial` à l'écran (mêmes fonctions que les autres écrans), réessai à l'écran (couvert en intégration) |
+
 ## Annexe A — Questions posées au propriétaire le 2026-10-23 et réponses (mot pour mot)
 
 Posées par la session STU (outil de question à choix), options recommandées en premier.
@@ -765,4 +783,6 @@ Posées par la session STU (outil de question à choix), options recommandées e
   Contraintes : étape montrée seulement si la méthode a des éléments de départ (`ux-premier-projet` attend « Étape 1 sur 2 ») ;
   `ProjectsPage.tsx` et `MyWorkPage.tsx` non modifiés (`onCreated` différé dans l'assistant) ; `module-blocks.ts` non modifié.
   Intégration de T7 après celle de T3b.
+- 2026-10-24 : relecture hostile du code de stu-T7 (agent Opus 5.5, xhigh, lecture seule) : approuvable après corrections ;
+  suites au §10.
 
