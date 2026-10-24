@@ -626,3 +626,21 @@ Posées par la session STU (outil de question à choix), options recommandées e
   valide son propre bloc » : contrôle par le noyau (core/studio/starter-items.ts), branché à l'import et à la publication par
   stu-T7 | formatVersion inchangé, aucune migration ; une version antérieure conserve le bloc sans contrôle ni effet ; les
   versions présentes ignorent les propriétés futures facultatives (règle d'évolution dans le contrat)`.
+- 2026-10-24 20:43Z : message de la coordination reçu (rappel programmé) : **stu-T1 intégrée** (fusion `2cb7f0d5` ; suite 5 591
+  réussis, échecs d'environnement connus ; e2e `stu-jalons` vert) ; fusion de l'assemblage `34932a51` dans la branche (`cb8be08c`).
+- 2026-10-24 : moment A de stu-T3a. Contrôle automatique : 0 bloquant. Revue indépendante (agent Opus 5.5, xhigh, lecture seule) :
+  « chevauchement à résoudre » limité : **file `core/**` libre** (aucune branche active ne touche `src/backend/modules/core/**`) ;
+  aucune autre implémentation d'une bibliothèque de méthodes ; **partie bloquée** : figer les versions `pret.*@1.0.0` (contenu
+  définitif, empreintes épinglées) et intégrer stu-T3a tant que stu-C1 n'est pas livré, inscrit au journal des contrats et
+  intégré ; signature de `journalActionText` (zone SEC) ; contrat `sync` et dossier de récupération (SD) ; toute API nouvelle.
+  Choix de construction de la session, suite à la revue : commits de stu-T3a séparés de ceux de stu-C1 ; réservation `pret.`
+  contrôlée pour **tout appel qui n'est pas un rejeu, quelle que soit sa profondeur** (une extension passe par `studio.readPack`
+  puis `studio.importPack` imbriqués) et état d'installation `reserved` pour une méthode `pret.*` falsifiée, que `plan.ts`
+  (zone SEC) refuse déjà, sans modification chez SEC ; au rejeu, refus du seul cas falsifié (clé et version connues de la
+  bibliothèque locale, empreinte différente), visible par `sync.syncNow().refused` seulement (aucun appui sur le dossier de
+  récupération, non intégré) ; libellé du Journal par un **code d'action distinct** (`library_added`) et une entrée de libellé,
+  sans changer la signature de `journalActionText` ; noms distincts de la bibliothèque des modèles de documents
+  (`METHOD_LIBRARY`, `MethodLibraryEntry`) ; aucune API nouvelle ; origine affichée par un attribut distinct
+  (`data-origin="pret"`), « Fournie » et « Importée » inchangées ; fichiers déclarés (passages conditionnels déjà au §5) :
+  `PackDialogs.tsx`, `MethodViewer.tsx`, `labels.ts`. Essais existants : seulement des cas ajoutés ; responsable de
+  `tests/unit/risks.test.ts` à confirmer par la coordination (registre : E, clos).
