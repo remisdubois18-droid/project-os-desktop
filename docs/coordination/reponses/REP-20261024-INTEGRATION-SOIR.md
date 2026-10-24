@@ -42,4 +42,11 @@ pas entré.
 
 ## 3. Vérifications sur l'assemblage [V]
 
-Résultats ajoutés ci-dessous après exécution.
+Exécutées le 2026-10-24 sur l'arbre des sept fusions (`1bd09f37`) :
+
+- `npm run -s typecheck` : code 0 ; `lint:boundaries` : conformes ; `lint:overlaps` : « aucun chevauchement trouvé ».
+- Suite complète `TMPDIR=/dev/shm/x npx vitest run --maxWorkers=3` : **6 036 passés**, 4 échecs dans 3 fichiers, tous
+  d'environnement connus : `extensions-x3`, `extensions-x3-securite` (relancés avec le TMPDIR par défaut : 30/30 passés),
+  `formats-matrix` (preuve ODB absente du conteneur).
+- e2e `connectors-sources`, `pil-mon-travail`, `sec2c-journal`, `stu-bibliotheque`, `sync-dossier-recuperation`,
+  `extensions-applied`, `extensions-code` : **9/9 passés**.
