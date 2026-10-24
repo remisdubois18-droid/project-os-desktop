@@ -5070,7 +5070,17 @@ commit de livraison de la session** (e2e et suite complète) :
 **Tranche `cf-CF-V`** — Passage à « vérifié », partie code : attribut de vérification et libellé qualifié des connecteurs, aucun
 connecteur vérifié (UC-39, `UC39.libelle-verifie`) — construite le 2026-10-24 par la session CF ; **relecture adverse de la
 construction : relecture 1 approuvée le 2026-10-24** (deux mineurs, M1 et M2, traités par les finitions 1 ; informations I1, I2 et I5
-faites, I3, I4 et I6 laissées [P] ci-dessous) ; prête à intégrer :
+faites, I3, I4 et I6 laissées [P] ci-dessous) ; **relecture 2 (finitions 1) approuvée le 2026-10-24** (aucun bloquant ni
+majeur, aucun essai incapable d'échouer ; deux mineurs écrits ci-dessous en limites, sans correction de code) ; prête à intégrer :
+- **Couplage d'essais (relecture 2, M1)** : V-6 lit `connectorCatalog()` de `src/backend/modules/connectors/service.ts` (fichier de
+  la file commune). Toute tranche qui touche `service.ts` rejoue `tests/unit/connectors-verification.test.ts` et met V-6 à jour si
+  elle change le catalogue servi.
+- **Limite des essais (relecture 2, M2)** [V, sonde de la relecture] : les bornes « 7 à 40 caractères » de la tête et les
+  quantificateurs de la date `AAAA-MM-JJ` n'ont pas de cas propre (défauts G1 à G5 verts ; le code est juste). À couvrir par deux
+  cas positifs et trois sous-cas avant la tranche d'exécution de CF-V, qui écrira le premier attribut réel.
+- **Suite complète** (session, 2026-10-24, copie `git archive` de `1ca4185f` sous `/dev/shm`, `node_modules` en liens sans `.vite`) :
+  530 fichiers, **5 696 réussis**, 10 échecs : 9 d'environnement connus (`documents-one` ×4, `formats-pieces` ×2, `formats-matrix` ×1,
+  `extensions-x3*` ×3) et `formats-excel-production` ×1, propre à la copie (« not a git repository » ; 8 sur 8 dans l'arbre).
 - **Commits** [V, `git log --oneline 415815a0..cfv-build`, branche locale `cfv-build` partie de `415815a0` =
   `claude/chantier-cf-connecteurs`, **non poussée**] : `70434736` « cf-CF-V : essais d'abord — attribut de vérification et libellé
   qualifié (rouges à la tête) » ; `1020bc10` « cf-CF-V : attribut de vérification, verificationComplete et libellé qualifié (UC-39,
