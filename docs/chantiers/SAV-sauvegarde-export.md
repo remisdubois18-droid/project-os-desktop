@@ -124,7 +124,7 @@ Contrôle automatique `node scripts/controle/check-overlaps.mjs --chantier SAV` 
      réservation du nom par création exclusive (`open(…, 'wx')`, fichier vide) — nom pris : ` (2)`, ` (3)`… sur la réservation,
      sans refaire l'archive — puis renommage du temporaire **sur notre réservation**, avec les nouvelles tentatives de
      `renameWithRetrySync` (antivirus). Une réservation vide laissée par un arrêt brutal est retirée au passage suivant
-     (seulement si vide et présente dans l'état). Option `reserveName` ajoutée à `createArchive` ; la sauvegarde manuelle garde
+     (seulement si vide et présente dans l'état). Option `publish` ajoutée à `createArchive` (`publishOnReservedName`) ; la sauvegarde manuelle garde
      son comportement. Raison du manifeste gardée à `manual` (compatibilité, § 2) ; la programmation se lit dans le nom et le
      journal (`backup.created`, `data.scheduled: true`).
    - **État écrit pour l'espace sauvegardé** (identifiant pris au début), même si l'espace courant a changé à la fin.
@@ -630,6 +630,26 @@ Construit, sans toucher `index.ts` ni `backup.ts` (D-23) :
 - essais `tests/integration/backup-schedule-echeances.test.ts` (14, fuseau Europe/Paris, changements d'heure du 2026-10-25 et
   du 2027-03-28, publication réelle par `createArchive` puis `backup.inspect`) ; mutations : 11 sur 11 détectées.
 
+**Relecture hostile de SAV-3, parties libres (`075aff6e`, 2026-10-24)** : « approuvée sous réserve », aucun bloquant (sondes
+dans 8 fuseaux dont Lord Howe, Santiago, Beyrouth, Kolkata : calcul juste ; 24 processus simultanés sur un même nom : 24 noms
+distincts ; autres appelants de `createArchive` inchangés). Repris dans le commit suivant :
+- **Règle d'écriture de l'état** (en-tête de `schedule.ts`, à appliquer par le branchement) : `lastAttemptAt` n'est écrit qu'à
+  la **fin** d'une tentative avec son issue ; un arrêt brutal ou une fermeture n'écrit rien (la sauvegarde reste due) ; seule
+  une annulation demandée par la personne reporte à l'échéance suivante ; une sauvegarde manuelle ne compte pas.
+- **Dates dans le futur** (horloge avancée puis corrigée) ou illisibles : ignorées au-delà de 10 min (`FUTURE_SLACK_MS`) —
+  la programmation ne se coupe jamais en silence ; même règle à appliquer au bandeau (SAV-4).
+- **Tentatives espacées** selon la série d'échecs : 30 min, 1 h, 2 h, puis 4 h au plus (disque plein, archive trop grande pour
+  une clé FAT32).
+- **Réglage refait après un échec** (lettre de clé changée) : l'échéance non couverte reste due.
+- Rythme et heure validés (erreur explicite) ; recherche sur 15 jours (fuseau qui saute un jour) ; nom : NFC, caractères
+  invisibles et d'inversion d'affichage retirés (D-27 : à signaler au responsable de `core/domain/archive-paths.ts`), `at` =
+  heure de création, l'appelant enregistre le nom final ; réservation : nom suivant sur EPERM, EACCES, EBUSY ; limites écrites
+  (fichier vide possible après un arrêt brutal entre réservation et état ; renommage sur réservation, antivirus, OneDrive, SMB
+  à la recette Windows ; changement de fuseau pris au redémarrage). Écart de la fiche corrigé : l'option s'appelle `publish`.
+- Essais : 25 (dont processus enfants dans quatre fuseaux, bornes, annonce de la réservation, annonce qui lève, dernier nom
+  libre, longueur) ; mutations : 12 détectées sur 13 (la 13e, « date illisible », est équivalente).
+- **D-27** (COORD, `core/domain/archive-paths.ts`) : `portableFileName` garde U+202E, la largeur nulle et DEL.
+
 ## Journal
 
 - 2026-10-23 : lectures obligatoires et revue ; état réel relevé ; 295 essais rejoués, verts ; fiche v1 poussée (`ffbea6ed`).
@@ -645,3 +665,4 @@ Construit, sans toucher `index.ts` ni `backup.ts` (D-23) :
 - 2026-10-24 : moment A de SAV-2 : chevauchement à résoudre (ordre de passage, D-23) ; parties libres construites.
 - 2026-10-24 : parties libres de SAV-2 et SAV-6 construites (`35f89436`), relues (approuvées sous réserve), corrigées.
 - 2026-10-24 : moment A de SAV-3 (partie libre) ; `schedule.ts` et la publication par réservation construits.
+- 2026-10-24 : SAV-3 (parties libres) relue (approuvée sous réserve), corrigée.
