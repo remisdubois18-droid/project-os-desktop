@@ -213,7 +213,8 @@ function writeTarget(t: CallTarget): ServiceWriteTarget {
  * Élément visé tel qu'il est (`current`, absent pour une création) et tel qu'il serait écrit (`next`) avec les valeurs
  * retenues : proposition et modifications de l'acceptation ; création : état initial du workflow et champs calculés ;
  * modification : valeurs après modification (titre seulement s'il est proposé ou retenu, comme `decide`) ; transition :
- * état proposé. Élément visé introuvable : cible non résolue (seule une permission sur tout l'espace la couvre).
+ * l'élément tel qu'il est (`next === current`, voir plus bas). Élément visé introuvable : cible non résolue (seule une
+ * permission sur tout l'espace la couvre).
  */
 function acceptanceStates(s: WorkspaceSession, p: Proposal, overrides: AcceptanceOverrides): { current: ServiceWriteTarget | null; next: ServiceWriteTarget } {
   if (p.kind === 'create') {
@@ -228,17 +229,17 @@ function acceptanceStates(s: WorkspaceSession, p: Proposal, overrides: Acceptanc
   // Ligne brute (`designatedObject`) : jamais `ItemService.get`, qui répondrait autrement (introuvable, ligne corrompue)
   // avant la décision.
   const current: ServiceWriteTarget = p.targetItemId ? designatedObject(s, p.targetItemId).target : { projectId: null, objectId: p.id };
+  // Transition (choix de la session, finition `uc08-ACCEPT-f`, n-2) : décidée sur l'élément **tel qu'il est**, comme
+  // l'appel direct `items.transition` (dispatcher, cible `item`) ; décider aussi sur l'état visé empêcherait un compte
+  // sous la règle « état = à faire » de faire avancer la moindre action.
+  if (p.kind === 'transition') return { current, next: current };
   let next: ServiceWriteTarget = current;
   if (current.subject && current.projectId && current.typeKey) {
-    if (p.kind === 'transition') {
-      next = { ...current, subject: { ...current.subject, state: p.toState } };
-    } else {
-      const type = findType(s.projects.methodOf(s.projects.get(current.projectId)), current.typeKey);
-      const title = overrides?.title?.trim() || (p.expected?.title !== undefined ? p.payload.title : current.subject.title);
-      const patch = { ...p.payload.fields, ...(overrides?.fields ?? {}) };
-      const fields = type ? applyFormulas(type.fields, applyFieldPatch(type.fields, current.subject.fields, patch).values, title) : { ...current.subject.fields, ...patch };
-      next = { ...current, subject: { title, state: current.subject.state, fields } };
-    }
+    const type = findType(s.projects.methodOf(s.projects.get(current.projectId)), current.typeKey);
+    const title = overrides?.title?.trim() || (p.expected?.title !== undefined ? p.payload.title : current.subject.title);
+    const patch = { ...p.payload.fields, ...(overrides?.fields ?? {}) };
+    const fields = type ? applyFormulas(type.fields, applyFieldPatch(type.fields, current.subject.fields, patch).values, title) : { ...current.subject.fields, ...patch };
+    next = { ...current, subject: { title, state: current.subject.state, fields } };
   }
   return { current, next };
 }
@@ -249,14 +250,15 @@ function acceptanceStates(s: WorkspaceSession, p: Proposal, overrides: Acceptanc
  * dérivées comprises pour la lecture, toujours accordée en mode individuel), **avant toute écriture** ; jamais refaite au
  * rejeu d'une opération reçue (le point fait foi), faite à l'origine et au point. Accordée si :
  * - « Lire un objet » (`items.get`) est accordé sur l'élément tel qu'il est (modification, transition) **et** tel qu'il
- *   serait écrit (valeurs retenues ; création comprise : REV-DR-8, « Modifier comprend Voir ») ;
+ *   serait écrit (valeurs retenues ; création comprise : REV-DR-8, « Modifier comprend Voir ») ; une transition est
+ *   décidée, partout, sur l'élément tel qu'il est seulement (comme `items.transition` en appel direct) ;
  * - **et** l'une des branches (REV-RE-1 : « Valider » ou « Modifier ») :
  *   - « Valider » : la décision de `proposals.accept` sur sa cible du catalogue (règle de cible du catalogue elle-même,
  *     `resolveTarget` : élément visé, ou projet, type et valeurs proposées d'une création) **et** sur la même cible avec
  *     l'élément tel qu'il serait écrit (valeurs retenues, modifications de l'acceptation comprises) ;
  *   - « écriture » (voie `meeting` seulement ; la voie du noyau est déjà décidée sur « Accepter une proposition » par le
- *     dispatcher) : `items.create` sur l'élément à créer ; `items.update` ou `items.transition` sur l'élément tel qu'il
- *     est **et** tel qu'il serait.
+ *     dispatcher) : `items.create` sur l'élément à créer ; `items.update` sur l'élément tel qu'il est **et** tel qu'il
+ *     serait ; `items.transition` sur l'élément tel qu'il est.
  * Refus : `FORBIDDEN`, un message unique par voie (`ACCEPTANCE_REFUSED`), `reason: 'proposal_acceptance'`.
  */
 export function assertAcceptance(s: WorkspaceSession, p: Proposal, overrides: AcceptanceOverrides, path: 'meeting' | 'core'): void {
@@ -264,7 +266,7 @@ export function assertAcceptance(s: WorkspaceSession, p: Proposal, overrides: Ac
   const label = `Acceptation d’une proposition (${p.id})`;
   const allowed = (action: ServiceWriteAction, method: string, target: ServiceWriteTarget) => decidedForCaller(s, action, method, target, label);
   const { current, next } = acceptanceStates(s, p, overrides);
-  const states = current ? [current, next] : [next];
+  const states = current ? (next === current ? [current] : [current, next]) : [next];
   const catalog = writeTarget(resolveTarget(CAPABILITY_PRECISIONS['proposals.accept']!.target, { id: p.id }, acceptanceLookup(s, p)));
   const written: ServiceWriteTarget = catalog.subject && next.subject ? { ...catalog, subject: next.subject } : catalog;
   const reads = () => states.every((t) => allowed('update', 'items.get', t));

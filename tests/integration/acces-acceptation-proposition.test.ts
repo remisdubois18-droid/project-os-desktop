@@ -163,6 +163,12 @@ async function world() {
   await add('Rtr', { Réunions: [...MEET, READ_ALPHA], Actions: [ruled('items.transition', 'state', 'en_cours')] });
   await add('Cara', { Réunions: MEET, Actions: [{ ...ruled('items.get', 'priorite', 'haute'), grant: READ }, { grant: { kind: 'capability', method: 'items.create' }, scope: type('action') }] });
   await add('Nor', { Réunions: MEET, Actions: [{ ...ruled('items.get', 'priorite', 'normale'), grant: READ }, { grant: { kind: 'capability', method: 'items.update' }, scope: type('action') }] });
+  // Seconde relecture (n-2, n-3).
+  await add('Sta', { Réunions: [...MEET, READ_ALPHA], Actions: [ruled('items.transition', 'state', 'a_faire')] });
+  await add('Sto', { Réunions: [...MEET, READ_ALPHA], Valider: [ruled('proposals.accept', 'state', 'a_faire')] });
+  await add('Hid', { Réunions: MEET, Actions: [{ ...ruled('items.get', 'priorite', 'haute'), grant: READ }, { grant: { kind: 'capability', method: 'items.update' }, scope: type('action') }] });
+  await add('Avw', { Réunions: [...MEET, READ_ALPHA], Actions: [ruled('proposals.accept', 'priorite', 'normale'), { grant: { kind: 'capability', method: 'items.update' }, scope: type('action') }] });
+  await add('Ini', { Réunions: MEET, Actions: [{ ...ruled('items.get', 'state', 'a_faire'), grant: READ }, { grant: { kind: 'capability', method: 'items.create' }, scope: type('action') }] });
   await a.call('access.selectAccount', { accountId: camille.id });
 
   const crea = (await a.call('meetings.createProposal', { meetingId: copil.id, targetTypeKey: 'action', title: 'Action proposée en Copil', fields: { priorite: 'haute' } })).proposal;
@@ -420,6 +426,46 @@ describe('uc08-ACCEPT : relecture hostile (S1 à S6, cas Cara) — valeurs reten
     expect([maj, crea]).toEqual([REFUSED_CORE, REFUSED_CORE]);
     expect(leaks([maj, crea], w)).toEqual([]);
     expect(snapshot(w)).toEqual(before);
+  }, 60_000);
+});
+
+describe('uc08-ACCEPT-f : finitions de la seconde relecture (n-2, n-3)', () => {
+  it('garde (n-2) : transition décidée sur l’élément tel qu’il est — Sto (« Accepter une proposition » sous « état = à faire ») accepte par les deux voies, Sta (« Changer l’état » sous « état = à faire ») accepte en réunion, comme leur appel direct', async () => {
+    const w = await world();
+    await w.as('Sta');
+    expect((await w.a.call('meetings.acceptProposal', { id: w.trans.id })).item.state).toBe('en_cours');
+    const w2 = await world();
+    await w2.as('Sto');
+    expect((await w2.a.call('meetings.acceptProposal', { id: w2.trans.id })).item.state).toBe('en_cours');
+    const w3 = await world();
+    await w3.as('Sto');
+    expect((await w3.a.call('proposals.accept', { id: w3.trans.id })).item.state).toBe('en_cours');
+  }, 120_000);
+
+  it('rouge à la tête, garde (n-3, A2) : Hid (lit seulement les actions « haute », modifie les actions) accepte le passage de SECRETE de « normale » à « haute » — refusé : l’élément tel qu’il est n’est pas lu', async () => {
+    const w = await world();
+    await w.as('Hid');
+    expect((await failure(w.a.call('items.get', { id: w.secrete.id }))).code).toBe('FORBIDDEN');
+    const before = snapshot(w);
+    const f = await failure(w.a.call('meetings.acceptProposal', { id: w.maj.id }));
+    expect(f).toEqual(REFUSED);
+    expect(leaks(f, w)).toEqual([]);
+    expect(snapshot(w)).toEqual(before);
+  }, 60_000);
+
+  it('garde (n-3, A3) : Avw (« Accepter une proposition » sous « priorité normale », « Modifier un objet ») — la voie du noyau refuse la modification vers « haute » (pas de branche écriture), la voie des réunions l’accepte (branche écriture)', async () => {
+    const w = await world();
+    await w.as('Avw');
+    const before = snapshot(w);
+    expect(await failure(w.a.call('proposals.accept', { id: w.maj.id }))).toEqual(REFUSED_CORE);
+    expect(snapshot(w)).toEqual(before);
+    expect((await w.a.call('meetings.acceptProposal', { id: w.maj.id })).item.fields).toMatchObject({ priorite: 'haute' });
+  }, 60_000);
+
+  it('garde (n-3, A7) : Ini (lit seulement les actions « à faire », en crée) accepte une création — lecture décidée avec l’état initial du workflow', async () => {
+    const w = await world();
+    await w.as('Ini');
+    expect((await w.a.call('meetings.acceptProposal', { id: w.crea.id })).item.state).toBe('a_faire');
   }, 60_000);
 });
 
