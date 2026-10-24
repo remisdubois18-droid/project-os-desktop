@@ -1,22 +1,27 @@
-> **Proposition de conception v14, révisée le 2026-10-23 par la session de domaine AP (UC-41), tête `9969e0f5`.** Statut :
-> **à relire par l'architecte.** La v14 réduit la fiche à la première version (v1) que le propriétaire a choisie (REV-IA-4,
-> « Simplifier la v1 (Recommandé) ») et reporte les décisions de la revue du 2026-10-20 qui la touchent (REV-IA-1, REV-IA-2,
-> REV-IA-5 c et d, REV-DR-9). Tranches : `ap-T0` et `ap-T17` **intégrées** ; `ap-T0p` **en reprise** après une relecture
-> hostile non approuvée (autre session, code non relu ici) ; T3 prête [P] après T0p. Questions au propriétaire : deux
-> nouvelles, écrites au §4.4 et non posées (Q-AP-1, Q-AP-2). L'historique (v4 à v13, relectures, réponses, annexes,
-> conception gelée de l'après-v1) est dans le fichier compagnon `assistants-projet-admin-historique.md`.
+> **Proposition de conception v14.1, révisée le 2026-10-24 par la session de domaine AP (UC-41), tête `adbd4213`.**
+> Statut : **v14.1 : à relire par l'architecte.** La v14 (commit `adbd4213`) a réduit la fiche à la première version
+> (v1) choisie par le propriétaire (REV-IA-4). La v14.1 reporte ses réponses à Q-AP-1, Q-AP-2 et Q-AP-3
+> (`docs/DECISIONS.md:239-241`) : le réglage de l'IA est celui de l'espace, la clé est celle de l'espace ou de chaque
+> compte, au choix de l'administrateur, et elle voyage chiffrée d'un PC à l'autre. T19 est réécrite et reste bloquée
+> par une demande nouvelle à la coordination (O-31 : mécanisme commun de clés chiffrées). Tranches : `ap-T0` et `ap-T17`
+> **intégrées** ; `ap-T0p` **en reprise** (autre session, code non relu ici) ; T3 prête [P] après T0p. Deux questions
+> restantes, écrites au §4.4, non posées (Q-AP-4, Q-AP-5). L'historique est dans le fichier compagnon
+> `assistants-projet-admin-historique.md` (textes remplacés de la v14 : partie M).
 
 **Pause** (historique) : pause générale du 2026-10-20, sauvegarde `f8ea7d5d` et `d49f907a` ; levée par le propriétaire le
 2026-10-23 (`eb3b7ab0`) ; la note de reprise de la v13 est dans le compagnon (partie A).
 
-# Fiche de conception `assistants-projet-admin` v14 : assistants « Projet » et « Administration », première version (UC-41)
+# Fiche de conception `assistants-projet-admin` v14.1 : assistants « Projet » et « Administration », première version (UC-41)
 
-- **Dépôt** : branche `claude/chantier-ap-assistants`, tête relue `9969e0f5`. Elle fusionne `origin/claude/cool-curie-c6snmd`
-  du 2026-10-23 : décisions de la revue reportées dans `docs/DECISIONS.md` (`bae076f7`), intégrations `fdb6bc69` (SD),
-  `45794a5f` (UC08 : `uc08-E2-b`, `uc08-FRR`), `e4b4f8d8` (SEC), pause levée (`eb3b7ab0`). La v13 est le commit `de282bd5`.
-- **Mode** : révision documentaire par la session AP. Deux fichiers modifiés : cette fiche et son compagnon (nouveau). Aucun
-  code, rien commité. Une autre session relit le code d'`ap-T0p` (`f8ea7d5d`) sans rien écrire ; cette révision ne le relit
-  pas. Commandes : `grep -rn`, `git show --stat`, `git merge-base --is-ancestor`, `npm run lint:overlaps` (§11).
+- **Dépôt** : branche `claude/chantier-ap-assistants`, tête relue `adbd4213` (commit de la v14 et des lignes Q-AP-1 à
+  Q-AP-3 de `docs/DECISIONS.md`). Entre `9969e0f5` (lectures de code de la v14) et `adbd4213`, seuls `DECISIONS.md`, la
+  fiche et son compagnon changent [V, `git diff --stat`] : les renvois au code de la v14 restent valables. La v14 a fusionné
+  `origin/claude/cool-curie-c6snmd` du 2026-10-23 (`bae076f7`, `fdb6bc69`, `45794a5f`, `e4b4f8d8`, `eb3b7ab0`).
+- **Mode** : révision documentaire par la session AP. Deux fichiers modifiés : cette fiche et son compagnon. Aucun code,
+  rien commité. L'arbre de travail porte des modifications non commitées d'une autre session, qui relit le code d'`ap-T0p`
+  (`src/backend/modules/providers/index.ts`, `tests/unit/providers-secret-confinement.test.ts`) : non touchées ; les
+  lignes citées de ces fichiers sont lues à la tête (`git show HEAD:`). Commandes : `grep -rn`, `git show`, `git diff
+  --stat`, `git grep` sur les 126 branches distantes, `node -e` (essai de `node:crypto`), `npm run lint:overlaps` (§11).
 - **Légende** : **[V]** vérifié (code, essai, document) ; **[D]** décision confirmée du propriétaire ; **[C]** choix de
   coordination, réversible ; **[H]** hypothèse ou interprétation ; **[P]** proposition de cette fiche ; **[O]** point
   ouvert.
@@ -27,52 +32,49 @@
   `docs/chantiers/controle/REGISTRE_RESPONSABILITES.md` (ligne AP l. 90 ; fonctions l. 204-213, 226-227 ; note de limite
   l. 325-330 ; table d'ordre de passage l. 560-582 ; intégrations du 2026-10-20 l. 584-681 ; CH-104 l. 723) ;
   `scripts/controle/overlaps-lib.mjs:128, 294-311`. Le code relu à `9969e0f5` est cité au §1.2.
+- **Lu pour la v14.1** [V] : `docs/DECISIONS.md` l. 31 (D-23), 234-241 (section « Assistants »), 274 (REV-EQ-4), 322
+  (REV-IA-1) ; registre l. 88 (zone SD), 194 et 311 (`vault.ts` à IDENTITE), 222 (`TECH.coffre-secrets`, coordination) ;
+  à `adbd4213` : `src/backend/app/secrets.ts`, `src/backend/app/vault.ts` (l. 1-60, 418-540),
+  `src/core/providers/secret-binding.ts`, `src/backend/modules/sync/{index,service,station}.ts` (en-têtes, `sync_ops`,
+  clés du coffre), `src/backend/sync-server/authority.ts` (l. 1-80, 420-440), déclarations `replication` des modules,
+  `src/backend/modules/backup/crypto.ts` (l. 1-40), `src/backend/modules/extensions/signature.ts` (l. 1-10) ; constats au
+  §1.2 et au §2.6.
 
 ---
 
-## 0. Ce qui change depuis la v13
+## 0. Ce qui change depuis la v14
 
-1. **Périmètre réduit à la v1** (REV-IA-4, §1.1). Classement de chaque tranche au §3.1. **Après la v1** : T9 (propositions
-   de création), T11 (brouillon de méthode), T12 (aide à partir du guide), T14 (publication des propositions dans
-   l'équipe), T18 (budget, phases, réunions), et T10, déjà reportée : 17 points sur 43, comme l'annonçait la revue.
-   **En v1** : T0, T0p, T3, T1, T2, T4, T6, T5, T7, T8, T15, T16, T17, plus la tranche nouvelle T19. Leur conception figée
-   pour l'après-v1 est gardée dans le compagnon (partie E) ; la fiche n'en garde qu'un résumé (§3.2).
-2. **Q-RO-IA reportée** (REV-DR-9) : retirée de T1, T3 et T5 ; l'essai `providers-extraction-partielle` de T3 est retiré.
-   La fiche ne fige plus rien sur l'extraction par un compte de portée partielle ; la fiche `uc08-visibilite` la refuse en
-   v1 (§2.2.1, point 1).
-3. **Tranche nouvelle T19** (REV-IA-1) : connexions d'IA réglées « pour toute l'équipe » ou « pour ce PC », clés dans le
-   coffre de chaque PC. Le mode « PC par PC » est le code d'aujourd'hui [V] ; le mode « équipe » est à construire.
-   Deux questions au propriétaire la bloquent (Q-AP-1 : qui saisit la clé ; Q-AP-2 : ce que couvre le choix), §4.4.
-4. **T8 réécrite** (REV-IA-5 c) : essais des droits par défaut de la ligne « Utilisation de l'IA » dans les neuf modèles.
-   Les défauts sont dans `src/core/access/presets.ts`, hors de la zone AP ; demande **O-26** à la coordination (§2.7, §6).
-5. **REV-IA-5 d** : le code n'estime aucun prix [V, §1.2] ; pas de tranche nouvelle ; un essai le fige dans T1 et T3.
-6. **REV-IA-2** : l'essai avec un vrai compte est reporté ; aucune connexion n'est « vérifiée sur un compte réel » en v1
-   (§2.11).
-7. **T6** sans colonne `justifications` (D8 suit les propositions, après la v1) ; **T15** sans sources de modules, sans
-   dépendance à T8, T9 ni T14.
-8. **`uc08-E2-b` intégrée** [V] : commit de tranche `5be81fe9`, intégration `45794a5f` sur `claude/cool-curie-c6snmd`
-   (`git merge-base --is-ancestor`). T3 est débloquée sur `service.ts`. Le registre ne la marque pas encore « intégré »
-   avec son empreinte (règle O-20) : demande **O-25**. Les numéros de ligne de `service.ts` sont relus (E2-b ajoute 14
-   lignes au début de `run()`).
-9. **Liste du 20 octobre** : corrections vérifiées une à une au §4.3 ; écart du contrôle automatique signalé (demande
-   **O-23**).
-10. **Relecture hostile d'`ap-T0p`** (non approuvée ; reprise dans une autre session, sur l'essai de confinement et
-    l'en-tête d'`index.ts`) : règle « Interdit » du §2.2.1 réécrite selon la lecture large retenue ; renvois à
-    `providers/index.ts` corrigés (+2 lignes après la reprise) ; vérifications du constructeur résumées au §11, sans renvoi
-    au rapport, que la coordination supprime au commit de livraison ; demandes **O-24** (le coffre d'un module lisible par
-    tout autre, `backend-app.ts:114`), **O-30** (annonce P-6 à M) ; **O-23** complétée (renvois `service.ts:1046` et
-    `index.ts:60` du registre) ; ligne du journal proposée pour T0p corrigée (« v14 », non « v12 »).
-11. **Écarts relevés dans les documents de la revue** (demande **O-29**) : le détail de REV-IA-4 (ce qui est en v1, ce qui
-    vient après) n'est pas dans `docs/DECISIONS.md` (l. 325 : « Plan AP à réduire. ») mais dans
-    `domaine-F-2026-10-20.md:344-349` ; D1, D2, D5 (a) et D8 (l. 135, 136, 139, 142) ne portent pas la mention « reportée
-    après la v1 ». La lecture de REV-IA-1 figure parmi les lectures « à confirmer en fin de revue »
-    (`PLAN_REPRISE_2026-10-20.md`, (e) 2) ; aucune trace de cette confirmation n'a été trouvée [O].
-12. **Simplification** : la note de pause, les anciens §0 et §0.1, la section inactive « Ancienne zone en attente »,
-    l'ancien §1.5 détaillé (AC-1 à AC-24), l'ancien §4.4, les demandes levées (O-11 à O-16, O-18 à O-21), l'estimation de
-    la v13, les §9 et §10, les contrôles automatiques des v12 à v13 et l'annexe sont dans le compagnon. La section
-    « Fichiers attribués » est gardée intacte ; seule sa première puce cite en plus le compagnon, pour qu'elle couvre les
-    deux fichiers. Son paragraphe d'ouverture garde les renvois de la v13 (« §1.5 (AC-21) » : compagnon, partie D ;
-    « §2.7 » : §2.8 de la v14). Le §11 est gardé.
+Le §0 de la v14 (ce qui changeait depuis la v13) est dans le compagnon, partie M.2.
+
+1. **Réponses du propriétaire** [D] : Q-AP-1 « Léa elle-même (Recommandé) », Q-AP-2 « Le réglage ou les clé ne dépendent
+   pas du pc mais du compte ou de l'espace », Q-AP-3 « Choix de Marc (Recommandé) » (`docs/DECISIONS.md:239-241`). Elles
+   sont citées mot pour mot au §4.4 et au §1.1, et retirées des questions ouvertes.
+2. **Lecture retenue** [C, consigne de la coordination pour la v14.1] : le réglage d'une connexion (adresse, modèle,
+   accord, données envoyées) est celui de **l'espace** ; la clé est **de l'espace** ou **de chaque compte**, au choix de
+   l'administrateur, connexion par connexion ; Q-AP-1 vaut pour le mode « clé de chaque compte ». En équipe, le mode
+   « PC par PC » de REV-IA-1 et ses « secrets dans le coffre de chaque PC » sont remplacés ; en usage individuel, rien ne
+   change [P]. D-23 (« clés dans le coffre du poste ») et REV-IA-1 sont à annoter par la coordination (O-29 c, O-31 d).
+3. **§2.6 et T19 réécrites** : connexions d'IA de l'espace ; **clés chiffrées pour leurs destinataires** [P] (clé de PC,
+   enveloppes X25519, HKDF-SHA-256, AES-256-GCM dans `node:crypto`, serveur qui ne lit jamais la clé, destinataires,
+   retrait, rotation, révocation, liaison à l'adresse conservée, vue de l'administrateur sans la clé, essais avec défauts
+   injectés). Relu au code [V, §1.2] : aucun secret répliqué ni chiffré pour un destinataire, dans `src` et dans les 126
+   branches distantes ; le point rejoue chaque opération et le poste garde ses paramètres en clair (`sync_ops.params`) ;
+   un seul jeton par compte aujourd'hui ; REV-EQ-4 (« Un jeton par PC ») ni construite ni inscrite au registre.
+4. **Demandes à la coordination** : **O-31** (nouvelle, bloquante pour T19) : un seul mécanisme de clés chiffrées pour
+   AP, CF et SD, un responsable par part, un ordre, O-24 levée d'abord ; **O-27** réécrite (réglage de l'espace commun,
+   sans les clés) ; **O-26** (b) (méthodes de clé de T19, « Ma clé » sous « Utilisation de l'IA ») et **O-29** (c)
+   (annotations de REV-IA-1 et D-23) mises à jour.
+5. **T15** : réglage d'espace confirmé par Q-AP-2 ; T15 n'attend plus Q-AP-2. **T4** : l'accord d'une connexion de
+   l'espace est donné une fois par l'administrateur ; T4 ne construit pas le champ de clé (T19). **T7** : inchangée ; le
+   message de clé absente vient du serveur.
+6. **§2.11 Limites** : la clé n'est plus confinée au PC ; ce que cela change pour l'utilisateur et pour la sécurité.
+7. **Ordre de la v1 (§4.2) et estimation (§7)** : T19 bloquée par O-26, O-27 et O-31, puis par le mécanisme commun
+   (hors AP) ; part AP de T19 : 6 points [H] au lieu de 5 ; mécanisme commun : 5 à 8 points [H], hors AP.
+8. **Questions restantes** (§4.4, non posées) : Q-AP-4 (clé déjà remise à un PC qui perd le droit) et Q-AP-5 (clé de
+   l'espace sur un PC au coffre non chiffré), avec option recommandée.
+9. **Compagnon, partie M** : en-tête, §0, §2.6, T19, §4.4, O-27 et contrôle automatique (§11) de la v14, copiés sans
+   changement.
+10. **Non relu** : le code d'`ap-T0p` et sa reprise (autre session, modifications non commitées dans l'arbre).
 
 ---
 
@@ -134,8 +136,16 @@ et `docs/CONTRACTS.md` (coordination : entrée de l'intégrateur et journal, §2
   pour la v1 (2026-10-20) : l'IA ne travaille pas sur une copie partielle.* »
 - **[D] REV-IA-1** : réponse du propriétaire, mot pour mot, « laissé le choix » (`REVUE_2026-10-20.md:170`) ;
   `DECISIONS.md:322` : « Laisser le choix » ; lecture de la coordination : « Réglage commun à l'équipe ou PC par PC, au choix
-  de l'administrateur ; secrets dans le coffre de chaque PC. » [O] Cette lecture est parmi celles « à confirmer en fin de
-  revue » (`PLAN_REPRISE_2026-10-20.md`, (e) 2).
+  de l'administrateur ; secrets dans le coffre de chaque PC. » **Modifiée par Q-AP-2 et Q-AP-3** (ci-dessous) : en
+  équipe, ni « PC par PC » ni « secrets dans le coffre de chaque PC » (§2.6). L'annotation de la l. 322 est demandée à
+  la coordination (O-29 c).
+- **[D] Q-AP-1, Q-AP-2, Q-AP-3** (`DECISIONS.md:239-241`, 2026-10-23 et 2026-10-24 ; texte entier au §4.4). Réponses du
+  propriétaire, mot pour mot : Q-AP-1 « Léa elle-même (Recommandé) » ; Q-AP-2 « Le réglage ou les clé ne dépendent pas
+  du pc mais du compte ou de l'espace » ; Q-AP-3 « Choix de Marc (Recommandé) ». Effet écrit à la l. 241 : « remplace,
+  pour les clés, la partie « secrets dans le coffre de chaque PC » de REV-IA-1 ; Q-AP-1 (« Léa elle-même ») vaut pour le
+  mode « clé de chaque compte » ». Lecture de la fiche : §2.6.
+- **[D] REV-EQ-4** (`DECISIONS.md:274`) : « Plusieurs PC par personne » ; lecture : « Un jeton par PC, retirable ;
+  remplace « un jeton par compte » (CH-97). » Elle conditionne le mode « clé de chaque compte » sur plusieurs PC (§2.6).
 - **[D] REV-IA-2** (`DECISIONS.md:323`) : « À voir plus tard » ; lecture : « Reporté ; un essai réel demande une clé d'API
   du propriétaire ou un moteur local ; aucune clé sans son accord. »
 - **[D] REV-IA-5** : réponse « Tout acter (Recommandé) » (`REVUE_2026-10-20.md:174`) ; `DECISIONS.md:326` : « Bloc a à d
@@ -152,10 +162,11 @@ et `docs/CONTRACTS.md` (coordination : entrée de l'intégrateur et journal, §2
   D5 (b) ; D1 et D2 pour leur part v1 ; Q-AP-ADM (`DECISIONS.md:238`, « Autoriser »), confirmée « reste valable » par la
   revue (`droits-themes-2026-10-20.md:400`).
 - **[D] Socle** : D-07 (`DECISIONS.md:15`, « IA facultative, de préférence locale lorsque possible ») ; D-08 (l. 16) ;
-  D-23 (l. 31 : « clés dans le coffre du poste ; données envoyées, coûts et limites présentés ») ; D-25 (l. 33 : « les 42
+  D-23 (l. 31 : « clés dans le coffre du poste ; données envoyées, coûts et limites présentés »), **remplacée pour les clés
+  de l'IA en équipe par Q-AP-3** (annotation demandée, O-31 d) et gardée en usage individuel ; D-25 (l. 33 : « les 42
   cas d'usage vérifiés »).
 
-### 1.2 Code existant (relu à `9969e0f5`)
+### 1.2 Code existant (relu à `9969e0f5` ; la ligne « Clé » et les cinq dernières, à `adbd4213`)
 
 | Élément | Où | Constat [V] |
 |---|---|---|
@@ -164,11 +175,11 @@ et `docs/CONTRACTS.md` (coordination : entrée de l'intégrateur et journal, §2
 | « Réunion — actions » | `service.ts:759-769` (`openAssistant`), `771-812` (`prepare` : `assertWritable` l. 774, clé l. 787), `814-816` (`preview`), `819` (`run` ; bloc E2-b l. 820-832 ; relecture de la connexion l. 923-926) | E2-b (intégrée) refuse, avant `prepare`, une réunion source non citable |
 | Registre des envois | `service.ts:217-255` (types), `1187-1240` (`runLedger()`) | `send` (l. 1224-1230) ne compare pas l'origine de `spec` à la connexion ; le commentaire l. 1189 (« Aucune méthode ne rend la clé ») est inexact, `spec` la porte |
 | Moteur des questions | `ask-service.ts` (44 lignes) ; `contexts/{types,index,project,admin}.ts` | bouchons `UNSUPPORTED` ; `notSent` en union discriminée dans le contrat (`providers.ts:375`) depuis `f8ea7d5d` (T0p, non livrée) |
-| Réglages par PC | `providers/index.ts:36-39` ; `sync/station.ts:1-7` | trois tables propres au poste, méthodes `providers.*` non captées ; ces tables sont retirées quand un poste rejoint l'équipe. **Chaque PC a ses propres réglages** : c'est le mode « PC par PC » de REV-IA-1. Rien n'existe pour un réglage commun |
+| Réglages par PC | `providers/index.ts:36-39` ; `sync/station.ts:1-7` | trois tables propres au poste, méthodes `providers.*` non captées ; ces tables sont retirées quand un poste rejoint l'équipe. **Chaque PC a ses propres réglages**, comportement que Q-AP-2 et Q-AP-3 remplacent en équipe. Rien n'existe pour un réglage de l'espace |
 | Droits | `core/access/catalog.ts:64, 410-431` | groupe `providers`, libellé « Utilisation de l’IA » ; administration : `create`, `update`, `archive`, `setKey`, `clearKey`, `enable`, `disable` (l. 414-420) ; écriture : `test`, `run`, `ask` (l. 421, 423, 426) ; lecture : `catalog`, `list`, `get` à toute portée (l. 411-413), `preview`, `runs`, `askPreview`, `askRuns` (l. 422, 424, 425, 427) |
 | Préréglages | `core/access/presets.ts:14-59` | cinq préréglages (les neuf modèles de REV-DR-4 ne sont pas construits). Administrateur : tout (l. 17) ; Responsable de projet : lectures et écritures (l. 24) ; Contributeur (l. 27-38), Valideur (l. 40-53), Observateur (l. 56-59) : lectures seulement pour `providers`. Aujourd'hui, ces trois-là **préparent** l'aperçu et listent les traces, mais **n'envoient pas** |
 | Coûts | contrat `providers.ts:61-62, 310-311, 382-383` ; `service.ts:809, 1206` ; `ProviderDialog.tsx:242-243` ; `ProvidersPage.tsx:118` ; `AssistantsTab.tsx:197` ; `core/providers/catalog.ts:14` | texte libre `costNote` saisi par l'administrateur, sinon « inconnu (aucune information saisie ; consultez les conditions du fournisseur) ». **Aucun prix n'est calculé** ; aucun essai ne le fige (`grep -rln costNote tests` : aucun fichier). L'écran « Fournisseurs » dit « inconnus (aucune information saisie) », l'aperçu « inconnu (…) » |
-| Clé | `service.ts:586-590` (`secretFor`) ; `core/providers/secret-binding.ts` | clé dans le coffre du poste, liée à l'adresse de la connexion |
+| Clé | `service.ts:286` (clé `providers/<connexion>`), `556-569` (`setKey` : `bindSecret` l. 566, historique « enregistrée dans le coffre du poste (jamais dans l’espace) » l. 567), `586-590` (`secretFor`) ; `core/providers/secret-binding.ts` | clé dans le coffre du poste, liée à l'adresse de la connexion ; à l'usage, une clé liée à une autre adresse n'est jamais envoyée (`readBoundSecret`, `SECRET_OTHER_ADDRESS`) |
 | Titulaire du jeton | `sync/service.ts:515` (`holderOf`), `837` (`sendingHolder`), `1014-1041` (`node`), `2562`, `2670` ; `sync-server/authority.ts:1289` ; contrat `sync.ts:138` | le poste n'envoie que les opérations du titulaire confirmé ; le point refuse celles d'un autre compte (base de la règle R-TIT) |
 | Réalignement | `sync/realign.ts:951` (étape 6), `993` (étape 8) | ligne d'une table propre au poste retirée si sa colonne `project_id` vise un projet perdu ; dépendante orpheline retirée par clé étrangère (base de R-REC) |
 | Réglage d'espace répliqué, précédent | `recordings/index.ts:69, 115-116, 222` ; `catalog.ts:461` | `recording_share_auto_retention`, portée espace, méthode captée, administration |
@@ -176,6 +187,11 @@ et `docs/CONTRACTS.md` (coordination : entrée de l'intégrateur et journal, §2
 | Copies partielles | `core/contracts/entities.ts:134, 284` | `copy: true` (D5 b) |
 | Inventaires de SD | `sync/recovery-fields.ts`, `tests/integration/assert-writable-inventory.ts` | **absents** à `9969e0f5` (`sd-T1c` et `sd-T0n` non intégrées) |
 | Essais qui citent `providers.enable` | `grep -rln providers.enable tests` | 24 fichiers (16 relevés en v12) |
+| Coffre du poste | `app/secrets.ts:1-10`, `119` (`scopedSecrets`) ; `app/vault.ts:1-26` ; `ModuleContext.secrets` (`modules/types.ts:105-109`) | secrets « jamais dans un espace de travail, une sauvegarde, un export ni le dépôt » ; chaque module ne voit que `<module>/…` ; coffre actif : trousseau du système, coffre applicatif à mot de passe, ou clair sous risque accepté et tracé (CH-87) |
+| Point et opérations captées | `sync-server/authority.ts:1-6` ; `sync/index.ts:44-48` (`sync_ops.params`) | le point rejoue chaque opération reçue par le même backend ; le poste garde les paramètres des opérations captées en clair. **Une clé passée en paramètre d'une opération captée serait lue par le serveur et gardée sur chaque poste** |
+| Jeton de synchronisation | `sync/index.ts:4-5` ; `sync/service.ts:535-546` ; `sync-server/authority.ts:10, 429` | jeton et secret du nœud dans le coffre du poste, liés à l'adresse (`bindSecret`) ; **un seul jeton par compte** (« mono-poste », CH-97). REV-EQ-4 (un jeton par PC) : aucune ligne au registre, aucun code dans les branches (`git grep`) |
+| Secret répliqué ou chiffré pour un destinataire | `grep -rn secret` dans `sync/**`, `sync-server/**`, `core/sync/**` ; `git grep` (X25519, `diffieHellman`, `createECDH`, enveloppes) sur les 126 branches distantes (dernier `git fetch` : 2026-10-24 20:31Z) | **aucun**. Connecteurs (`connectors/index.ts:36-38`), extensions (`extensions/index.ts:39`), hébergement (`hosting/index.ts:58`) : tables propres au poste, méthodes non captées, secrets au coffre du poste |
+| Primitives de chiffrement | `extensions/signature.ts:6` (Ed25519) ; `backup/crypto.ts:1-25` (AES-256-GCM, scrypt) ; `package.json:39` (Electron 44.7.0) | tout par `node:crypto`, sans bibliothèque tierce ; X25519, HKDF-SHA-256 et AES-256-GCM essayés dans la session (Node 22.22.0, chiffrement puis déchiffrement justes) ; même API sous Electron 44 [H, non essayé] |
 
 Les autres constats de la v13 (comptes d'un poste, invité, portée `entire`, propositions, réalignement détaillé) sont
 dans le compagnon (partie D), relus à `84004abf` ou `25da0a15` ; la tranche qui s'en sert les relit.
@@ -186,7 +202,8 @@ dans le compagnon (partie D), relus à `84004abf` ou `25da0a15` ; la tranche qui
 2. Une seule case d'accord pour tous les assistants, jamais relue à l'envoi.
 3. Aucune réponse gardée (pas de table).
 4. Aucun choix des données envoyées par l'administrateur (D3).
-5. Aucun réglage commun à l'équipe : chaque PC est réglé à part (REV-IA-1, mode « équipe »).
+5. Aucun réglage de l'espace : chaque PC est réglé à part, et sa clé ne le quitte jamais ; rien ne chiffre une clé pour
+   un autre PC (Q-AP-2, Q-AP-3, §2.6).
 6. Les droits par défaut de « Utilisation de l'IA » laissent l'aperçu aux autres modèles (REV-IA-5 c) ; les neuf modèles
    n'existent pas.
 7. Finitions du registre des envois (T0p, en reprise ; puis T3).
@@ -202,7 +219,8 @@ dans le compagnon (partie D), relus à `84004abf` ou `25da0a15` ; la tranche qui
 - Fonctions du registre à AP [V, l. 204-213] : `UC40.fournisseurs`, `UC41.assistants-ia` (intégrées, réalisées par M),
   `UC41.assistant-projet`, `UC41.assistant-administration`, `UC41.accord-par-assistant`, `UC41.reglage-donnees-ia`,
   `UC41.modules-en-option` (prévues), `UC41.publication-equipe` (prévue ; après la v1), `UC41.libelle-groupe-ia`
-  (intégrée `bdf95890`). Aucune ligne pour le réglage d'équipe ou par PC (T19) : à inscrire au moment A de T19 (O-27).
+  (intégrée `bdf95890`). Aucune ligne pour les connexions de l'espace (T19) : à inscrire au moment A de T19 (O-27) ;
+  aucune ligne pour un mécanisme de clés chiffrées, ni dans le registre ni dans les branches [V, §1.2] : O-31.
   `UC41.modules-en-option` [H] : à lire comme les modules d'assistant facultatifs (D-07) ; la v14 n'y rattache aucune
   tranche nouvelle.
 
@@ -237,14 +255,19 @@ Toute cette section est une **proposition** [P], sauf mention [D], [V] ou [C].
 11. **Règle R-INV** [C] : pour la liste des champs saisis de SD (`sync/recovery-fields.ts`, `sd-T1c`), la seconde des deux
     tranches intégrées classe l'entrée et porte son essai. Entrées de la v1 : `assistantSettings.setDataClasses`
     (T15 : `{ fields: ['classes'] }`), les méthodes non captées `providers.*` (`'no-replicated-effect'`, dès T15) et les
-    méthodes captées de T19. Aucune tranche de la v1 n'ajoute de relevé `assertWritable` (`ask` n'en appelle pas) [C].
+    méthodes captées de T19 (connexions de l'espace, enveloppes de clés ; aucune ne porte de clé en clair). Aucune
+    tranche de la v1 n'ajoute de relevé `assertWritable` (`ask` n'en appelle pas) [C].
 12. **Règle R-TIT** [C, restrictive et réversible] : à l'origine seulement, une écriture captée de cette fiche
     (`assistantSettings.*`, T15 et T19) lit `ctx.app.call('sync.node').tokenAccountId` ; s'il est non nul et différent du
     compte choisi : `FORBIDDEN`, rien d'écrit, aucune opération. Message : « Ce réglage se fait sous le compte titulaire du
     jeton de ce poste : le réglage d'un autre compte ne partirait pas vers l'équipe. » Modèle : `sendingHolder()` et
     `node().tokenAccountId` (`sync/service.ts:837, 1014-1041`), jamais `sync_state.token_account`. Titulaire `null` : pas de
     refus.
-13. **Décision non prise = rien de construit qui la préjuge** [C] : T19 attend Q-AP-1 et Q-AP-2.
+13. **Décision non prise = rien de construit qui la préjuge** [C] : T19 attend la réponse de la coordination (O-26,
+    O-27, O-31) et le mécanisme commun de clés chiffrées, hors AP.
+14. **Une clé ne passe jamais en clair hors du PC où elle est saisie** [P] : ni en paramètre d'une opération captée, ni
+    au point, ni dans une table répliquée, une sauvegarde ou un message ; elle voyage seulement chiffrée pour ses PC
+    destinataires (§2.6).
 
 ### 2.2 Assistant Projet : questions et point (T1, T5)
 
@@ -352,8 +375,8 @@ l'adresse), `send`, puis `unchanged` et `checkConsent` relus ; échec par `recor
 - **Où** : table `provider_data_settings`, portée espace, **répliquée**, dernière ligne gagnante (`id`, `classes`,
   `set_at`, `set_by_account_id`), sur le modèle de `recording_share_auto_retention`. Méthode captée hors de
   `providers.*` : `assistantSettings.setDataClasses({ classes })` ; lecture `providers.dataSettings()` (non captée).
-  Absence de ligne = minimum. Ce choix vaut pour **tout l'espace**, dans les deux modes de REV-IA-1 [P, à confirmer par
-  Q-AP-2].
+  Absence de ligne = minimum. Ce choix vaut pour **tout l'espace**, sur tous les PC [D, Q-AP-2 : « Le réglage ou les clé
+  ne dépendent pas du pc mais du compte ou de l'espace » ; lecture « espace, non compte » : C, consigne de la v14.1].
 - **Mode individuel** : la ligne s'écrit sans opération au point. Réglage identique : rien d'écrit. Heure qui ne dépasse
   pas l'en vigueur : `CONFLICT` à l'origine et au point ; au rejeu reçu, l'ordre du point s'applique.
 - **Effet sur l'envoi** : un champ n'est inclus que si l'interrupteur est coché et si la personne l'a laissé coché à
@@ -410,8 +433,10 @@ nouvel accord. »
 - **Écran** (T4) : une case par assistant, aucune cochée d'avance, au moins une, pour une connexion d'assistant ; une case
   n'est montrée que pour un assistant dont le moteur est intégré ; « Renouveler l'accord » dès qu'une tâche d'un
   assistant nommé n'est pas couverte. Changement d'adresse ou de modèle : accord retiré (comportement existant).
-- **Connexion d'équipe** (T19) : l'accord est donné une fois par l'administrateur, avec la connexion, et vaut sur tous les
-  PC [P].
+- **Connexion de l'espace** (T19) : l'accord est donné une fois par l'administrateur, avec la connexion, et vaut sur tous
+  les PC et pour tous les comptes [P, conforme à Q-AP-2] ; en mode « clé de chaque compte », Léa ne change pas l'accord
+  en saisissant sa clé (Q-AP-1 : « Elle ne peut rien changer d'autre »). Un changement d'adresse ou de modèle retire
+  l'accord sur tous les PC.
 
 ### 2.5 Réponses gardées pour leur seul auteur (D4 = A, D-AP-1 = C, T6)
 
@@ -436,38 +461,113 @@ le poste, masqués et effaçables par leur auteur, et redeviennent lisibles (et 
 - **Réalignement** (D-AP-1 = C) : la ligne est reportée entière, quel que soit le compte ; masquée tant que le projet est
   absent ; de nouveau lisible pour son auteur quand le projet revient et qu'il le relit. Trois cas essayés (T6).
 
-### 2.6 Connexions d'IA : pour toute l'équipe ou pour ce PC (REV-IA-1, T19)
+### 2.6 Connexions d'IA de l'espace ; clé de l'espace ou de chaque compte, chiffrée pour ses destinataires (T19)
 
-[D] REV-IA-1 : « laissé le choix » ; lecture : « Réglage commun à l'équipe ou PC par PC, au choix de l'administrateur ;
-secrets dans le coffre de chaque PC. »
+**Décisions** [D] : REV-IA-1, « Laisser le choix » (`DECISIONS.md:322`) ; Q-AP-2, mot pour mot : « Le réglage ou les clé
+ne dépendent pas du pc mais du compte ou de l'espace » (l. 240) ; Q-AP-3 : « Choix de Marc (Recommandé) » (l. 241),
+option décrite ainsi : « Pour chaque connexion, Marc choisit : « clé de l'espace » (il la saisit une fois, tous ceux qui
+ont le droit « Utilisation de l'IA » s'en servent sur tous les PC) ou « clé de chaque compte » (Léa saisit sa propre clé
+une fois et la retrouve sur tout PC où elle ouvre son compte). » ; Q-AP-1 : « Léa elle-même (Recommandé) » (l. 239), qui
+vaut pour le mode « clé de chaque compte » (l. 241). Texte entier : §4.4.
 
-- **Aujourd'hui** [V, §1.2] : chaque PC a ses connexions (tables propres au poste, méthodes non captées, retirées à la
-  jonction) ; seul l'administrateur les règle (`catalog.ts:414-420`) ; la clé est dans le coffre du PC, liée à l'adresse.
-  Le mode « PC par PC » est donc **déjà construit** : l'administrateur règle chaque PC en y ouvrant son compte.
-- **Mode « équipe »** [P, à construire et à chiffrer, T19] :
-  - une connexion « pour toute l'équipe » est une ligne **répliquée** de portée espace (table nouvelle, par exemple
-    `provider_shared_configs`) : fournisseur, adresse, modèle, options sans clé (délai, jetons, version d'API, liaison non
-    chiffrée acceptée, coûts saisis), activation et accord par assistant (§2.4) ; dernière ligne gagnante par révision ;
-  - écritures par des méthodes **captées** hors de `providers.*` (espace `assistantSettings.*`, comme T15), réservées à
-    l'administrateur (REV-DR-12 f, ligne de la grille : O-26), sous R-TIT ; le point vérifie le droit du compte, comme
-    pour toute opération captée ;
-  - sur chaque PC, la connexion d'équipe apparaît dans « Fournisseurs » et sert comme une connexion du poste ; elle n'est
-    utilisable qu'avec une clé dans le coffre **de ce PC** (`providers/<connexion>`, liée à l'adresse) ; sans clé, le
-    message existant : « Aucune clé enregistrée dans le coffre du poste pour cette connexion. » ; un moteur local
-    (Ollama, LM Studio) n'a pas de clé ;
-  - **la clé ne voyage jamais** (D-23, REV-IA-1) : ni dans la ligne répliquée, ni au point, ni dans les sauvegardes ;
-  - qui saisit la clé sur le PC de Léa : **Q-AP-1** ; ce que couvre le choix (connexion par connexion ou espace entier,
-    données envoyées) : **Q-AP-2** ;
-  - « Tester la connexion » se fait sur chaque PC, avec sa clé (UC08-TEST-ASSIST) ;
-  - changement d'adresse ou de modèle : accord retiré sur tous les PC ; la clé liée à l'ancienne adresse n'est plus
-    envoyée (`secret-binding.ts`) ;
-  - poste plus ancien : « Opération inconnue », jamais repris.
-- **Choix de forme** [H, au moment A de T19] : table répliquée lue avec les tables du poste, ou projection locale dans
-  `provider_configs` (qui garde la clé étrangère `provider_runs.config_id`). À trancher avec la mesure, sans changer le
-  comportement décrit.
-- **Même mécanisme pour les connexions et les extensions** : la question 1 de la revue couvrait aussi les connexions
-  (CF) et les extensions (SEC) (`domaine-F-2026-10-20.md:289-307`, annexe C l. 499-501). Un seul contrat de « réglage
-  d'équipe » est souhaitable avant T19 : demande **O-27** à la coordination.
+**Lecture retenue** [C, consigne de la coordination pour la v14.1 ; annotations de REV-IA-1 et de D-23 : O-29 c, O-31 d] :
+
+- le **réglage** d'une connexion (fournisseur, adresse, modèle, options, accord par assistant, et les données envoyées de
+  T15) est celui de **l'espace** : le même sur tous les PC, pour tous les comptes ; seul l'administrateur le règle
+  (REV-DR-12 f) ; en équipe, le mode « PC par PC » de REV-IA-1 n'existe plus ;
+- la **clé** suit l'un de deux modes, choisi par l'administrateur **connexion par connexion** : « clé de l'espace » ou
+  « clé de chaque compte » ; dans ce second mode, toute personne qui a « Utilisation de l'IA » saisit sa propre clé et
+  ne change rien d'autre (Q-AP-1 : « Elle ne peut rien changer d'autre (adresse, modèle, données envoyées) ») ;
+- un moteur local (Ollama, LM Studio) n'a pas de clé : une connexion de l'espace vers `localhost` vise le moteur de
+  chaque PC, qui l'a ou ne l'a pas ;
+- **usage individuel** (aucun serveur d'équipe) : rien ne change, la clé reste dans le coffre du PC (D-23, code
+  d'aujourd'hui) [P].
+
+**Ce que fait le code aujourd'hui** [V, §1.2] : connexions, essais et traces propres au poste, retirés quand un poste
+rejoint l'équipe ; clé au coffre du poste, liée à l'adresse ; coffre jamais dans un espace, une sauvegarde ni un export ;
+jeton de synchronisation au coffre, lui aussi lié à l'adresse. Le point rejoue chaque opération par le même backend, et
+chaque poste garde les paramètres des opérations captées en clair (`sync_ops.params`) : une clé passée en paramètre
+serait lue par le serveur. **Aucun mécanisme** de secret répliqué ou chiffré pour un destinataire n'existe, ni dans
+`src`, ni dans les 126 branches distantes. Aujourd'hui, un compte n'a qu'un jeton, donc qu'un PC relié au serveur
+(« mono-poste ») ; REV-EQ-4 n'est pas construite.
+
+**Mécanisme proposé : clés chiffrées pour leurs destinataires** [P, à relire par SEC ; commun à AP, CF et SD, demande
+**O-31**]. Le mot « PC » désigne un poste relié au serveur de l'équipe.
+
+1. **Clé de PC.** À sa jonction, chaque PC crée une paire de clés X25519. La **clé privée** reste dans le coffre de ce PC,
+   sous une clé réservée au socle, jamais lisible d'un module, de l'API ni de l'écran [P ; suppose O-24 levée, sinon tout
+   module la lirait par `ctx.app['vault']`]. La **clé publique** est inscrite dans un **annuaire des PC** répliqué : PC,
+   compte titulaire du jeton, empreinte courte, protection du coffre (« chiffré » ou « en clair »), date [P, part SD].
+2. **Enveloppe.** La clé d'API est d'abord liée à son adresse (`bindSecret(clé, origine)`, inchangé), puis chiffrée
+   **pour chaque PC destinataire** : X25519 avec une clé éphémère, HKDF-SHA-256, AES-256-GCM, tout dans `node:crypto`
+   (aucune dépendance nouvelle ; Ed25519 et AES-256-GCM y servent déjà [V]). Donnée authentifiée : espace, connexion,
+   version de la clé, mode, PC destinataire et, en mode compte, compte. Une enveloppe recopiée sur une autre connexion, un
+   autre PC ou un autre compte ne s'ouvre pas.
+3. **Le serveur ne lit jamais la clé.** La clé en clair n'entre que par une méthode **non captée** du poste
+   (`providers.setSpaceKey`, `providers.setOwnKey`, dans `providers.*`, déjà non capté [V]) ; celle-ci chiffre sur place,
+   puis appelle par le dispatcher la méthode **captée** `assistantSettings.putKeyEnvelopes`, dont les paramètres ne portent
+   que des enveloppes [P ; capture d'un appel imbriqué à vérifier avec SD au moment A, H]. Le point, ses sauvegardes,
+   l'état initial qu'il fournit, `sync_ops`, l'historique et le Journal ne gardent que des enveloppes. Le point n'est
+   jamais destinataire.
+4. **Destinataires.**
+   - « clé de l'espace » : les PC des comptes qui ont « Utilisation de l'IA » sur l'espace ;
+   - « clé de chaque compte » : les seuls PC du compte qui l'a saisie ; l'administrateur n'en est pas destinataire ;
+   - au rejeu, le point refuse une opération qui adresse une enveloppe à un PC dont le compte n'a pas le droit, ou, en
+     mode compte, à un PC d'un autre compte : il voit les destinataires, jamais la clé [P] ;
+   - un PC dont le coffre est en clair (risque accepté, CH-87) ne reçoit pas la clé de l'espace [P, option recommandée de
+     Q-AP-5] ; sa propre clé de compte y reste permise, à son risque, comme aujourd'hui.
+5. **Remise à un destinataire nouveau** (droit ouvert, PC nouveau, PC qui rejoint). Seul un PC qui détient déjà la clé
+   peut la chiffrer pour un autre. Mode espace : un PC d'administrateur (« Régler les connexions »), quand un
+   administrateur y est le compte choisi et que le coffre est ouvert, sans geste ou par le bouton « Remettre la clé aux PC
+   en attente » [P ; opération captée lancée sans geste à trancher avec SD : O-31 g]. Mode compte : un autre PC du même
+   compte. En attendant, le PC affiche : « La clé de cette connexion arrivera quand un PC d'administrateur se connectera
+   au serveur de l'équipe. » ; en mode compte : « Votre clé arrivera quand un autre de vos PC qui la connaît se connectera
+   au serveur de l'équipe. Vous pouvez aussi la saisir de nouveau ici. »
+6. **Usage.** À l'envoi, `secretFor` (`service.ts:586-590`) ouvre l'enveloppe adressée à ce PC (en mode compte : et au
+   compte choisi) par une fonction du socle qui ne rend jamais la clé privée du PC, puis appelle `readBoundSecret` avec
+   l'adresse de la connexion de l'espace. La clé n'existe en clair qu'en mémoire, le temps de l'envoi : jamais dans le
+   coffre, une table, une trace, une sauvegarde ni un message. Un autre compte du même PC n'ouvre jamais l'enveloppe d'un
+   compte (cloison, §2.1 point 6). Le droit « Utilisation de l'IA » reste contrôlé à chaque envoi par le dispatcher.
+7. **Retrait d'un droit, d'un compte ou d'un PC** (REV-EQ-4 : jeton « retirable »). À sa synchronisation suivante, un PC
+   d'administrateur retire les enveloppes des destinataires qui n'y ont plus droit (opération captée) ; reçue, cette
+   opération retire l'enveloppe du PC concerné, qui ne peut plus l'ouvrir. Un PC éteint, ou un logiciel modifié, peut avoir
+   gardé la clé : **seul un changement de clé chez le fournisseur l'annule à coup sûr**. L'administrateur voit : « La clé
+   « Mistral » a été remise à 1 PC qui n'y a plus droit (PC de Bruno) : changez-la chez le fournisseur, puis saisissez la
+   nouvelle. » Ce qui suit (avertir ou arrêter la connexion) : Q-AP-4, option recommandée « avertir ».
+8. **Rotation.** L'administrateur (mode espace) ou la personne (mode compte) saisit une clé nouvelle : version n + 1,
+   enveloppes pour les destinataires du moment, anciennes retirées ; une version dépassée n'est plus ouverte.
+9. **Révocation et changement de mode.** « Retirer la clé » retire toutes les enveloppes de la connexion (mode espace) ou
+   du compte (mode compte) : plus aucun envoi jusqu'à une clé nouvelle. Changer de mode retire les enveloppes de l'ancien
+   mode ; en mode compte, chacun saisit ensuite la sienne.
+10. **Liaison à l'adresse** (`bindSecret`, `secret-binding.ts`, lecture seule) **conservée** : l'origine est dans
+    l'enveloppe chiffrée et authentifiée. Un changement d'adresse de la connexion de l'espace retire l'accord sur tous les
+    PC et rend la clé « à ressaisir » (`SECRET_OTHER_ADDRESS`) : aucune requête ne part vers le nouvel hôte avec
+    l'ancienne clé, même si le point a été modifié.
+11. **Ce que voit l'administrateur** (`providers.keyRecipients`, lecture réservée à « Régler les connexions ») : mode,
+    version, date et auteur de la saisie ; PC destinataires (nom, compte, empreinte courte, date de remise) ; PC en
+    attente et motif (« aucun PC d'administrateur connecté », « coffre en clair ») ; PC qui l'ont reçue et n'y ont plus
+    droit ; en mode compte, pour chaque compte, « clé saisie le … » ou « aucune clé ». **Jamais** la clé, un fragment, sa
+    longueur ni une enveloppe. Historique et Journal sans clé (« clé de l'espace saisie », « remise à 3 PC », « retirée ») ;
+    le message de `setKey` (« enregistrée dans le coffre du poste (jamais dans l’espace) », `service.ts:567`) reste celui
+    de l'usage individuel.
+12. **Connexions d'avant le travail en équipe** [P] : sur le PC d'origine, une connexion du poste reste utilisable sur ce
+    seul PC, marquée « réglée sur ce PC seulement » ; l'administrateur la « partage avec l'équipe » en choisissant le mode
+    de clé (la clé du coffre du PC est alors chiffrée pour les destinataires). Un PC qui rejoint perd ses connexions du
+    poste, comme aujourd'hui.
+
+**Forme des données** [P] : tables répliquées de portée espace : `provider_space_connections` (réglage sans clé, accord,
+mode de clé, révision, dernière ligne gagnante) et `provider_key_envelopes` (connexion, mode, version, compte en mode
+compte, PC destinataire, empreinte, enveloppe, auteur, date ; aucune colonne en clair). L'annuaire des PC est au mécanisme
+commun (SD). Table répliquée lue avec `provider_configs`, ou projection locale qui garde la clé étrangère
+`provider_runs.config_id` : à trancher au moment A, avec la mesure [H]. Écritures captées hors de `providers.*`
+(`assistantSettings.*`), sous R-TIT ; poste plus ancien : « Opération inconnue », jamais reprise.
+
+**Connexions de transcription** [H] : la réponse de Q-AP-2 est générale ; T19 vise les connexions d'assistant ; celles de
+transcription (UC-31) suivraient le même mécanisme, dans une tranche coordonnée avec M (O-31 f).
+
+**Même mécanisme ailleurs** : les connecteurs (CF) et les extensions (SEC) gardent aussi leurs secrets au coffre du poste
+[V, §1.2]. Un seul mécanisme de réglage de l'espace (O-27) et un seul mécanisme de clés chiffrées (O-31) sont demandés
+avant T19 ; aucune part n'est construite dans la seule zone AP.
 
 ### 2.7 Droits par défaut et prix (REV-IA-5 c et d)
 
@@ -497,14 +597,15 @@ secrets dans le coffre de chaque PC. »
 
 | Contrat | Fichier | Changement | Tranche |
 |---|---|---|---|
-| API `providers` | `src/core/contracts/api/providers.ts` | T0 (intégrée) ; T0p : `notSent` en union ; T3 : `assistants?` de `enable`, `AssistantPreview.consentGaps` ; T6 : `answers`, `deleteAnswer` ; T15 : `dataSettings` ; T19 : portée d'une connexion dans `list` et `get` | T0p → T3 → T6 → T15 → T19 |
-| API `assistantSettings` (nouveau) | `src/core/contracts/api/assistantSettings.ts`, ligne d'`index.ts` | `setDataClasses` (captée) ; méthodes des connexions d'équipe (captées) | T15 → T19 |
+| API `providers` | `src/core/contracts/api/providers.ts` | T0 (intégrée) ; T0p : `notSent` en union ; T3 : `assistants?` de `enable`, `AssistantPreview.consentGaps` ; T6 : `answers`, `deleteAnswer` ; T15 : `dataSettings` ; T19 : portée et mode de clé d'une connexion dans `list` et `get`, `setSpaceKey`, `setOwnKey`, `clearSpaceKey`, `clearOwnKey`, `deliverPendingKeys` (non captées), `keyRecipients` (lecture) | T0p → T3 → T6 → T15 → T19 |
+| API `assistantSettings` (nouveau) | `src/core/contracts/api/assistantSettings.ts`, ligne d'`index.ts` | `setDataClasses` (captée) ; connexions de l'espace et `putKeyEnvelopes`, `dropKeyEnvelopes` (captées, enveloppes seulement) | T15 → T19 |
 | Genres et tâches | `core/providers/consent.ts`, `ask.ts` | `checkConsent`, `checkPreviewConsent` (T3) ; trois genres de classes (T15) | T3 → T15 |
 | Registre des envois | `providers/service.ts:217-255, 1187-1240` | consigne sur `spec`, contrôle d'origine de `send` (T3) | T3 |
-| Migrations `providers` | `providers/migrations.ts` ; gel par l'intégrateur dans `migrations-frozen.test.ts` | `0004_answers` (T6), `000N_data_settings` (T15), `000N_shared_configs` (T19) | T6 → T15 → T19 |
-| Réplication | `providers/index.ts` | `provider_answers` propre au poste (T6) ; `provider_data_settings` (T15) et connexions d'équipe (T19) répliquées ; espace capté `assistantSettings.*` | T6, T15, T19 |
-| Précisions d'accès | `core/access/catalog.ts` ; `tests/unit/access.test.ts` | T6 : `answers`, `deleteAnswer` toujours permises (plafond +2) ; T15 : `setDataClasses` (administration), `dataSettings` (lecture) ; T19 : méthodes des connexions d'équipe (administration) ; ligne de la grille : O-26 | T6 → T15 → T19 |
+| Migrations `providers` | `providers/migrations.ts` ; gel par l'intégrateur dans `migrations-frozen.test.ts` | `0004_answers` (T6), `000N_data_settings` (T15), `000N_space_connections` et `000N_key_envelopes` (T19) | T6 → T15 → T19 |
+| Réplication | `providers/index.ts` | `provider_answers` propre au poste (T6) ; `provider_data_settings` (T15), `provider_space_connections` et `provider_key_envelopes` (T19) répliquées ; espace capté `assistantSettings.*` | T6, T15, T19 |
+| Précisions d'accès | `core/access/catalog.ts` ; `tests/unit/access.test.ts` | T6 : `answers`, `deleteAnswer` toujours permises (plafond +2) ; T15 : `setDataClasses` (administration), `dataSettings` (lecture) ; T19 : méthodes des connexions de l'espace et de la clé de l'espace (administration), `setOwnKey`, `clearOwnKey` (« Utilisation de l'IA », Q-AP-1) ; ligne de la grille : O-26 | T6 → T15 → T19 |
 | Liste des champs saisis (SD) | `sync/recovery-fields.ts` | entrées de T15 et T19 (R-INV) | après `sd-T1c` |
+| Clés chiffrées pour leurs destinataires (commun, **hors AP**) | à fixer par la coordination (O-31) : fonction d'ouverture du socle dans `ModuleContext`, clé de PC au coffre, annuaire des PC, contrôle au point | contrat et construction hors AP ; T19 l'emploie, sans le modifier | avant T19 |
 
 Le journal des contrats (`docs/CONTRACTS.md` §8) est écrit par la coordination ; chaque tranche propose sa ligne au §11.
 
@@ -513,7 +614,8 @@ Le journal des contrats (`docs/CONTRACTS.md` §8) est écrit par la coordination
 `ask-service.ts` (moteur, T1) ; `contexts/project.ts`, `contexts/admin.ts` (T1, T2) ; `context-pack.ts`, `answer.ts` (T1) ;
 `admin-context.ts` (T2) ; `answers.ts` (T6) ; `AssistantConsentChoices.tsx` (T4) ; `ProjectAssistantPanel.tsx`,
 `AnswerView.tsx` (T5) ; `AdminAssistantPanel.tsx` (T7) ; `assistantSettings.ts`, `data-settings.ts`, `contexts/classes.ts`,
-`DataSettingsPanel.tsx` (T15) ; `shared-connections.ts` [P] (T19) ; essais `providers-*`.
+`DataSettingsPanel.tsx` (T15) ; `space-connections.ts`, `space-keys.ts`, `OwnKeyField.tsx`, `KeyRecipientsPanel.tsx` [P]
+(T19) ; essais `providers-*`.
 
 ### 2.10 Compatibilité et sécurité
 
@@ -522,8 +624,9 @@ Le journal des contrats (`docs/CONTRACTS.md` §8) est écrit par la coordination
 - Accords anciens : `meeting-actions` seulement, pour les genres que leurs libellés nomment.
 - Droits du compte à chaque lecture ; cloison entre comptes à l'écran et à l'API ; portée d'un projet ou de l'espace,
   jamais les deux ; données réduites par défaut et choisies par l'administrateur ; accord par assistant et par genre ;
-  écritures captées sous R-TIT ; secrets lus seulement par `service.ts` ; `spec` jamais gardé ni rendu ; clé jamais
-  répliquée ; injection par les données : limite écrite ; Ollama et LM Studio marchent hors ligne.
+  écritures captées sous R-TIT ; secrets lus seulement par `service.ts` ; `spec` jamais gardé ni rendu ; en équipe, clé
+  répliquée **seulement chiffrée pour ses PC destinataires**, jamais lisible par le serveur (T19, O-31) ; en usage
+  individuel, clé au coffre du PC ; injection par les données : limite écrite ; Ollama et LM Studio marchent hors ligne.
 
 ### 2.11 Limites connues (à écrire dans le guide, T16)
 
@@ -548,7 +651,25 @@ Le journal des contrats (`docs/CONTRACTS.md` §8) est écrit par la coordination
   réunion (O-22) ; l'envoi depuis une transcription est refusé avant réseau.
 - L'accord par assistant ne vise pas les connexions de transcription.
 - En équipe, sans compte choisi, aucune méthode de l'assistant ne répond ; seul le titulaire du jeton du poste règle les
-  données envoyées et les connexions d'équipe (R-TIT).
+  données envoyées et les connexions de l'espace, et saisit sur ce PC une clé qui partira vers l'équipe (R-TIT).
+- **La clé n'est plus confinée au PC** (Q-AP-3 ; T19, après O-31). En usage individuel, rien ne change : la clé reste
+  dans le coffre du PC.
+  - *Pour l'utilisateur.* En mode « clé de l'espace », Marc saisit la clé une fois ; chacun de ceux qui ont « Utilisation
+    de l'IA » s'en sert sur ses PC sans la connaître ni la voir. En mode « clé de chaque compte », Léa saisit sa clé une
+    fois et la retrouve sur ses autres PC ; Marc ne la voit pas et ne s'en sert pas. Un PC nouveau ne reçoit la clé
+    qu'après la connexion d'un PC qui la détient (un PC d'administrateur, ou un autre PC de Léa) : il peut attendre ; le
+    message le dit. Changer l'adresse d'une connexion oblige à ressaisir la clé, pour tous. Tant que REV-EQ-4 n'est pas
+    construite, un compte n'a qu'un PC relié au serveur : « tout PC où elle ouvre son compte » se réduit à ce PC.
+  - *Pour la sécurité.* La clé quitte le PC où elle a été saisie : chiffrée, elle est sur le serveur de l'équipe, dans ses
+    sauvegardes et sur tous les PC, mais seul un PC destinataire peut l'ouvrir ; le serveur ne la lit jamais. Chaque PC
+    destinataire peut l'utiliser : un PC volé dont le coffre est ouvert, ou un logiciel modifié, la livre. Retirer un
+    droit n'efface pas à coup sûr une clé déjà remise (PC éteint, logiciel modifié) : seul un changement de clé chez le
+    fournisseur l'annule (Q-AP-4). Un serveur d'équipe modifié par une personne malveillante pourrait inscrire un faux PC
+    dans l'annuaire et recevoir la clé de l'espace par un PC d'administrateur : la liste des PC destinataires, avec leur
+    empreinte, le montre à l'administrateur, qui peut le retirer [P ; limite à relire par SEC]. Le chiffrement ne protège
+    pas d'un droit mal attribué. Un PC au coffre en clair ne reçoit pas la clé de l'espace (Q-AP-5, option recommandée).
+    Une clé de compte gardée sur un PC partagé n'est séparée des autres comptes de ce PC que par la cloison du logiciel
+    (code de compte facultatif, CH-96).
 - Le groupe de droits s'affiche « Utilisation de l’IA » ; sa clé `providers` reste ; les anciens événements « Rôle » du
   Journal gardent l'ancien libellé.
 
@@ -601,7 +722,7 @@ nouveaux verts, aucun essai existant cassé (ou mis à jour dans la tranche, ann
 | T7 | Écran de l'assistant Administration | **v1** | REV-IA-4 ; UC-41 (écran) |
 | T8 | Droits par défaut de « Utilisation de l'IA » (essais) | **v1, réécrite** | D7 ; REV-IA-5 c |
 | T15 | Choix des données envoyées par l'administrateur (classes) | **v1, réduite** | REV-IA-4 « le choix des données envoyées par l'administrateur » ; D3 |
-| T19 | Connexions d'IA pour toute l'équipe ou pour ce PC | **v1, nouvelle** | REV-IA-1 |
+| T19 | Connexions d'IA de l'espace ; clé de l'espace ou de chaque compte | **v1, réécrite (v14.1)** | REV-IA-1 ; Q-AP-1, Q-AP-2, Q-AP-3 |
 | T16 | Documentation, statut, registre (coordination) | **v1** | restitution ; limites du §2.11 |
 | T17 | Libellé « Utilisation de l’IA » | **v1, intégrée** (`bdf95890`) | D7 |
 | T9 | Propositions de création de l'assistant Projet | **après la v1** | REV-IA-4 « les propositions de création » |
@@ -751,6 +872,10 @@ comblé par T0p.
   avec un accord texte seul, envoi parti ; connexion de transcription : aucune case d'assistant, essais `local-stt`,
   `recordings`, `recordings-micro` verts sans modification ; écran de la réunion : essai porté par la tranche qui affiche
   `consentGaps` (O-22), ou par T4 si O-22 passe avant.
+- **Connexion de l'espace** (T19, après T4) : les mêmes cases servent à l'administrateur, une fois, pour toute l'équipe
+  (§2.4) ; T4 ne construit ni le choix du mode de clé ni le champ « Ma clé » (Q-AP-1), qui relèvent de T19 et attendent
+  O-31. T4 garde le champ de clé d'aujourd'hui (`ProviderDialog.tsx`, coffre du PC), qui reste celui de l'usage
+  individuel.
 - **Terminé** : critère écran. **Taille** : 2 points.
 
 ### T6 — Réponses gardées, visibles de leur seul auteur
@@ -790,6 +915,8 @@ comblé par T0p.
   `tests/e2e/providers-assistant-administration.spec.ts` (nouveau).
 - **Essais** : e2e : onglet absent sans accord ; modèle Essentiel par « Toutes les rubriques » ; question, aperçu, réponse
   sourcée ; échec listé sans le message du fournisseur ; relance.
+- **Clé absente** (v14.1) : T7 ne change pas ; le message d'une clé absente ou en attente (§2.6 point 5) vient du
+  serveur, et le panneau l'affiche comme toute erreur ; son essai e2e est porté par T19.
 - **Terminé** : critère écran. **Taille** : 1 point.
 
 ### T8 — Droits par défaut de « Utilisation de l'IA » : essais (D7, REV-IA-5 c)
@@ -809,11 +936,12 @@ comblé par T0p.
 
 ### T15 — Choix des données envoyées par l'administrateur (D3, classes)
 
-- **Décisions** : D3 [D] ; R-TIT [C] ; portée du réglage : tout l'espace [P, Q-AP-2]. Les sources de modules sont après la
+- **Décisions** : D3 [D] ; Q-AP-2 [D] : le réglage « ne dépend pas du pc » ; il est celui de **l'espace**, le même pour
+  tous les comptes et sur tous les PC [lecture C, consigne de la v14.1] ; R-TIT [C]. Les sources de modules sont après la
   v1 (T18).
 - **Dépend de** : T5, T6 ; `catalog.ts` après `ap-T6` ; `recovery-fields.ts` après `sd-T1c` (registre l. 578) ;
-  `connectors-*` à son tour (l. 580) ; `ProvidersPage.tsx` après `cf-CF-X` (l. 577 ; demande O-28) ; Q-AP-2 (seulement si
-  l'option 3 est retenue) ; ligne de la grille de `setDataClasses` (O-26).
+  `connectors-*` à son tour (l. 580) ; `ProvidersPage.tsx` après `cf-CF-X` (l. 577 ; demande O-28) ; ligne de la grille
+  de `setDataClasses` (O-26). Q-AP-2 répondue : T15 ne l'attend plus. T15 ne dépend pas de T19 ni d'O-31.
 - **Fichiers** : `src/core/contracts/api/assistantSettings.ts` (nouveau), ligne de `contracts/api/index.ts`, `providers.ts`
   (`dataSettings`) ; `migrations.ts` (`000N_data_settings` ; empreintes au §11) ; `providers/data-settings.ts` ;
   `providers/index.ts` (table de portée espace, méthode captée) ; `ask-service.ts` (relecture du réglage après la
@@ -828,35 +956,69 @@ comblé par T0p.
   entre l'aperçu et la réponse → réponse non rendue ; réglage répliqué sur le second poste et retrouvé après réouverture ;
   R-TIT (administrateur non titulaire → `FORBIDDEN`, rien d'écrit ; `sync_state.token_account` réécrit sans effet) ; mode
   individuel sans opération au point ; réglage identique : rien d'écrit ; heure dépassée : `CONFLICT` ; poste plus
-  ancien : « Opération inconnue » ; inventaire de SD vert ; lignes de catalogue.
+  ancien : « Opération inconnue » ; inventaire de SD vert ; lignes de catalogue ; **réglage de l'espace** (Q-AP-2) : un
+  second compte du même PC et un compte d'un autre PC lisent le même réglage, et aucune méthode ne règle les classes pour
+  un seul compte ou un seul PC (l'essai échoue si `provider_data_settings` est déclarée propre au poste).
 - **Terminé** : critère écran. **Taille** : 3 points [H].
 
-### T19 — Connexions d'IA pour toute l'équipe ou pour ce PC (REV-IA-1) — nouvelle
+### T19 — Connexions d'IA de l'espace ; clé de l'espace ou de chaque compte (REV-IA-1, Q-AP-1 à Q-AP-3) — réécrite
 
-- **Décisions** : REV-IA-1 [D, lecture à confirmer : O], REV-DR-12 (f), D6, D-23 [D] ; R-TIT [C]. **Bloquée** par
-  Q-AP-1 et Q-AP-2 (§4.4), par la ligne de la grille des méthodes nouvelles (O-26) et par le choix d'un mécanisme commun
-  avec CF et SEC (O-27).
+- **Décisions** : REV-IA-1, Q-AP-1, Q-AP-2, Q-AP-3, REV-EQ-4, REV-DR-12 (f), D6 [D] ; D-23 remplacée pour les clés de l'IA
+  en équipe [D, Q-AP-3 ; annotation O-31 d] ; lecture du §2.6 [C] ; mécanisme de clés chiffrées [P] ; R-TIT [C].
+- **Bloquée** tant que la coordination n'a pas répondu à **O-31** (mécanisme commun de clés chiffrées : contrat,
+  responsables, ordre), **O-27** (réglage de l'espace commun avec CF et SEC ; ligne de fonction) et **O-26** (lignes de la
+  grille), puis tant que le mécanisme commun n'est pas intégré (hors AP) et qu'O-24 n'est pas levée. Le mode « clé de
+  chaque compte » sur **plusieurs** PC attend en plus REV-EQ-4 ; sans elle, il marche sur le seul PC relié au compte.
+  Q-AP-4 et Q-AP-5 (§4.4) ne bloquent pas : T19 peut partir avec leurs options recommandées, réversibles [C].
 - **Dépend de** : T15 (contrat `assistantSettings.ts`, migrations, `catalog.ts`, `recovery-fields.ts`, dans cet ordre) ;
-  T4 (cases d'accord réutilisées) ; `service.ts` (`openAssistant`, `secretFor`, `list`) : rang à demander dans la file de
-  `service.ts` à son moment A ; `ProvidersPage.tsx` : rang à demander à son moment A.
-- **Ce qui existe** [V] : le mode « PC par PC » (§2.6). La tranche n'y change rien.
-- **Au moment A** : la clé reste lue par `service.ts` seul (`shared-connections.ts` ne nomme ni `secrets` ni
-  `ProviderService`, règle « Interdit ») ; le texte des puces de `catalog.ts`, `connectors-*` et `recovery-fields.ts` de
-  la section « Fichiers attribués » ajoute T19 (leurs motifs de chemins couvrent déjà ces fichiers).
-- **Fichiers** [P] : `providers/migrations.ts` (`000N_shared_configs`) ; `providers/index.ts` (table répliquée de portée
-  espace, méthodes captées) ; `providers/shared-connections.ts` (nouveau) ; `service.ts` (connexion d'équipe lue comme une
-  connexion du poste ; clé du coffre de ce PC) ; `assistantSettings.ts`, `providers.ts` (portée d'une connexion) ;
-  `catalog.ts` ; `recovery-fields.ts` ; `connectors-portees.test.ts`, `connectors-station.test.ts` ; `ProviderDialog.tsx`,
-  `ProvidersPage.tsx` ; essais `tests/integration/providers-connexions-equipe.test.ts`,
-  `tests/e2e/providers-connexions-equipe.spec.ts`.
-- **Essais** [P] (deux postes et un point) : Marc crée une connexion « pour toute l'équipe » → elle apparaît sur le PC de
-  Léa, sans clé : envoi refusé avec le message existant, aucune requête ; clé saisie selon Q-AP-1 → envoi admis ; la clé
-  n'est ni dans `sync_ops`, ni au point, ni sur l'autre poste, ni dans une sauvegarde (recherche brute) ; changement
-  d'adresse par Marc → accord retiré et clé non envoyée sur les deux PC ; Léa (non administratrice) ne peut ni créer ni
-  modifier une connexion d'équipe (refus, aucune opération) ; R-TIT ; connexion « pour ce PC » : invisible sur l'autre
-  poste ; poste plus ancien : « Opération inconnue » ; moteur local sans clé utilisable sur chaque PC.
-- **Terminé** : critère écran sur l'assemblage (deux postes) ; l'essai à deux vrais PC reste reporté (REV-EQ-5).
-  **Taille** : 5 points [H], à chiffrer au moment A.
+  T4 (cases d'accord) ; mécanisme commun (O-31) ; `service.ts` (`secretFor`, `setKey`, `list`) : rang à demander dans sa
+  file au moment A ; `ProvidersPage.tsx` : rang à demander au moment A.
+- **Ce qui ne change pas** : usage individuel (clé au coffre du PC, essais existants verts) ; la règle « Interdit »
+  (§2.2.1) : la clé n'est lue que par `service.ts`.
+- **Au moment A** : P-8 sur les branches (`git grep` des mots du mécanisme, comme au §1.2) ; `providers-secret-confinement`
+  adapté pour admettre la fonction d'ouverture du socle dans `service.ts` seul et sa construction dans `providers/index.ts`
+  (après la reprise d'`ap-T0p`, une tranche à la fois) ; texte des puces de « Fichiers attribués » pour `catalog.ts`,
+  `connectors-*` et `recovery-fields.ts` : T19 ajoutée (leurs motifs couvrent déjà ces fichiers) ; ligne
+  `UC41.connexions-espace` inscrite (O-27).
+- **Fichiers** [P] : `providers/migrations.ts` (`000N_space_connections`, `000N_key_envelopes`) ; `providers/index.ts`
+  (tables répliquées, méthodes captées) ; `providers/space-connections.ts`, `providers/space-keys.ts` (nouveaux ; ni
+  `secrets`, ni `ProviderService`, ni `bindSecret`) ; `service.ts` (`secretFor` ouvre l'enveloppe ; `setSpaceKey`,
+  `setOwnKey`, `clearSpaceKey`, `clearOwnKey`, `deliverPendingKeys`, `keyRecipients`) ; `assistantSettings.ts`,
+  `providers.ts` ; `catalog.ts` ; `recovery-fields.ts` ; `connectors-portees.test.ts`, `connectors-station.test.ts` ;
+  `ProviderDialog.tsx` (mode de clé), `ProvidersPage.tsx` (montage), `OwnKeyField.tsx` (« Ma clé »),
+  `KeyRecipientsPanel.tsx` (destinataires) ; essais `tests/integration/providers-connexions-espace.test.ts`,
+  `tests/integration/providers-cles-chiffrees.test.ts`, `tests/unit/providers-secret-confinement.test.ts` (adapté),
+  `tests/e2e/providers-connexions-espace.spec.ts`.
+- **Essais** [P] (deux postes et un point ; clé témoin cherchée en clair, en base64 et en hexadécimal). Chaque essai
+  nomme le **défaut injecté** qui doit le faire échouer :
+  1. clé de l'espace : Marc règle « Mistral », Léa (droit ouvert) envoie depuis son PC ; clé absente de la base et de
+     `sync_ops` des deux postes, de la base, des opérations et des sauvegardes du point, de l'état initial, des
+     `.posbackup` et exports des postes, de `events`, des traces et des messages ; présente dans le seul en-tête reçu par
+     le serveur simulé du fournisseur. Défauts : enveloppe non chiffrée ; clé passée en paramètre de l'opération captée ;
+  2. Bruno (droit fermé) : aucune enveloppe pour son PC ; envoi refusé sans requête ; opération forgée qui lui adresse une
+     enveloppe : refusée au point. Défaut : contrôle des destinataires retiré du rejeu ;
+  3. enveloppe recopiée sur une autre connexion, un autre PC ou un autre compte : non ouverte, aucune requête. Défaut :
+     donnée authentifiée réduite à l'enveloppe ;
+  4. adresse changée par Marc : accord retiré sur les deux PC, clé « à ressaisir », second serveur simulé sans requête.
+     Défaut : `readBoundSecret` contourné ;
+  5. clé de chaque compte : Léa saisit la sienne ; aucun PC de Marc n'en reçoit l'enveloppe ; un autre compte du PC de
+     Léa ne s'en sert pas ; Bruno, sans le droit, ne voit pas le champ (Q-AP-1). Défauts : destinataires « tous les PC » ;
+     ouverture sans contrôle du compte choisi ;
+  6. droit retiré à Léa : enveloppes retirées à la synchronisation suivante d'un PC d'administrateur, envoi refusé,
+     avertissement à l'administrateur (Q-AP-4, option recommandée) ; droit rendu : clé remise. Défaut : retrait oublié ;
+  7. rotation : version dépassée jamais ouverte ; révocation : aucun envoi ; changement de mode : enveloppes de l'ancien
+     mode retirées. Défaut : version non comparée ;
+  8. PC qui rejoint : message d'attente exact ; clé remise après la synchronisation du PC de Marc ; PC au coffre en clair :
+     pas de clé de l'espace (Q-AP-5, option recommandée). Défaut : protection du coffre ignorée ;
+  9. vue de l'administrateur : clé et enveloppes absentes de `keyRecipients`, `list` et `get` (recherche brute). Défaut :
+     enveloppe rendue ;
+  10. R-TIT ; poste plus ancien : « Opération inconnue » ; usage individuel inchangé ; moteur local sans clé sur chaque
+      PC ; connexion d'avant le travail en équipe utilisable sur son seul PC jusqu'à son partage.
+- **Terminé** : critère écran sur l'assemblage (deux postes et un point) ; relecture adverse par SEC ; l'essai à deux
+  vrais PC reste reporté (REV-EQ-5) ; UC-40 et UC-41 non « vérifiés » sans la recette Windows.
+- **Taille** : **6 points [H]** pour la part AP (connexions de l'espace : 2 ; clés chiffrées, usage et retraits : 3 ;
+  écrans : 1), à chiffrer au moment A. Hors AP, non comptés au §7 : mécanisme commun, 5 à 8 points [H] (O-31), et
+  REV-EQ-4.
 
 ### T16 — Documentation, statut, registre (coordination, au fil des tranches)
 
@@ -902,7 +1064,8 @@ bloquer la file] : demande O-28.
 
 **Fichiers propres à la session**, ordre de la fiche [P] : contrat `providers.ts` : T0p → T3 → T6 → T15 → T19 ;
 `assistantSettings.ts` : T15 → T19 ; `consent.ts`, `ask.ts` : T3 → T15 ; `ask-service.ts` : T1 → T6 → T15 ;
-`providers/index.ts` : T0p → T6 → T15 → T19 ; `migrations.ts` : T6 → T15 → T19 ; `contexts/index.ts` : T1 → T2 ;
+`providers/index.ts` : T0p → T6 → T15 → T19 ; `migrations.ts` : T6 → T15 → T19 ; `providers-secret-confinement.test.ts` :
+T0p → T19 ; `ProviderDialog.tsx` : T19 seule ; `contexts/index.ts` : T1 → T2 ;
 `contexts/project.ts` : T1 → T5 → T15 ; `ProjectAssistantPanel.tsx` : T5 → T15 ; `AnswerView.tsx` : T5 → T7.
 `tests/unit/migrations-frozen.test.ts` et `docs/CONTRACTS.md` restent à la coordination.
 
@@ -921,7 +1084,9 @@ grille.
 - T6 : relecture par `checkAccess`, compte choisi, schéma sans clé étrangère ni `project_id`, trois cas de réalignement,
   lignes de catalogue et plafond.
 - T15 : relecture du réglage après la réponse, R-TIT, classements R-INV.
-- T19 : aucune clé répliquée (recherche brute), accord retiré sur tous les PC au changement d'adresse, R-TIT.
+- T19 : aucune clé en clair hors du PC de saisie (recherche brute, avec ses défauts injectés), destinataires contrôlés
+  au point, enveloppe liée à sa connexion, à son PC et à son compte, retrait au changement de droit, accord retiré et clé
+  « à ressaisir » au changement d'adresse, vue de l'administrateur sans la clé, R-TIT.
 
 ---
 
@@ -934,7 +1099,9 @@ grille.
 - **Prête [P] après** : T3, après l'intégration de T0p ; condition formelle : `uc08-E2-b` marquée « intégré » au registre
   (O-25).
 - **En file** (prêtes [P] dès que la précédente est intégrée) : T1, T2, T4, T6, T5, T7, T15.
-- **Bloquées** : T8 (grille, O-26) ; T19 (Q-AP-1, Q-AP-2, O-26, O-27).
+- **Bloquées** : T8 (grille, O-26) ; T19 (réponse de la coordination à O-26, O-27 et O-31, puis mécanisme commun
+  intégré et O-24 levée ; REV-EQ-4 pour le mode « clé de chaque compte » sur plusieurs PC). Q-AP-1, Q-AP-2 et Q-AP-3
+  sont répondues et ne bloquent plus rien.
 
 **Critère « prête »** : aucune question ouverte ne la touche ; ses fichiers sont disjoints de toute tranche en
 construction ou prête, ou l'ordre est écrit ; elle est intégrable seule sans rouvrir un défaut ; ses essais peuvent
@@ -953,11 +1120,17 @@ contrôle d'activation est fait.
 | 5 | T6 | `providers.ts`, `migrations.ts`, `answers.ts`, `ask-service.ts`, `index.ts`, `catalog.ts`, `access.test.ts`, `connectors-*`, essais | T1, T2 | prête [P] après T2 et la file de `catalog.ts` | `sd-T1c` et `uc08-RJ` non intégrées ; tour des moments A ; O-26 si la grille change `catalog.ts` avant | `catalog.ts` (l. 574) ; `connectors-*` (l. 580) |
 | 6 | T5 | `ProjectAssistantPanel.tsx`, `AnswerView.tsx`, `AssistantsTab.tsx`, e2e | T1, T4, T6 | prête [P] après T6 | celles de T6 | `AssistantsTab.tsx` : après `ap-T4` (l. 575) |
 | 7 | T7 | `AdminAssistantPanel.tsx`, `ProvidersPage.tsx`, e2e | T2, T4, T5, T6 | prête [P] après T5 | celles de T6 | `ProvidersPage.tsx` : après `ap-T4` (l. 577) |
-| 8 | T15 | `assistantSettings.ts`, `providers.ts`, `migrations.ts`, `data-settings.ts`, `index.ts`, `ask-service.ts`, `contexts/*`, `ask.ts`, `consent.ts`, `catalog.ts`, `recovery-fields.ts`, écrans, essais | T5, T6 | prête [P] après T7 et la file de `ProvidersPage.tsx` | `cf-CF-S`, `cf-CF-D`, `cf-CF-X` avant elle sur `ProvidersPage.tsx` (O-28) ; `sd-T1c` ; O-26 ; Q-AP-2 (option 3 seulement) | `catalog.ts` après `ap-T6` ; `ProvidersPage.tsx` après `cf-CF-X` ; `recovery-fields.ts` après `sd-T1c` ; `connectors-*` |
+| 8 | T15 | `assistantSettings.ts`, `providers.ts`, `migrations.ts`, `data-settings.ts`, `index.ts`, `ask-service.ts`, `contexts/*`, `ask.ts`, `consent.ts`, `catalog.ts`, `recovery-fields.ts`, écrans, essais | T5, T6 | prête [P] après T7 et la file de `ProvidersPage.tsx` | `cf-CF-S`, `cf-CF-D`, `cf-CF-X` avant elle sur `ProvidersPage.tsx` (O-28) ; `sd-T1c` ; O-26 (Q-AP-2 répondue : plus d'attente) | `catalog.ts` après `ap-T6` ; `ProvidersPage.tsx` après `cf-CF-X` ; `recovery-fields.ts` après `sd-T1c` ; `connectors-*` |
 | 9 | T8 | `providers-ask-droits.test.ts` | T1 ; grille | **bloquée** | contrat de la grille et neuf modèles (O-26) | aucune |
-| 10 | T19 | `migrations.ts`, `index.ts`, `shared-connections.ts`, `service.ts`, `assistantSettings.ts`, `providers.ts`, `catalog.ts`, `recovery-fields.ts`, `connectors-*`, `ProviderDialog.tsx`, `ProvidersPage.tsx`, essais | T15, T4 | **bloquée** | Q-AP-1, Q-AP-2 ; O-26 ; O-27 ; lecture de REV-IA-1 à confirmer | rangs à demander : `service.ts`, `ProvidersPage.tsx` ; `catalog.ts`, `recovery-fields.ts`, `connectors-*` après T15 |
+| 10 | T19 | `migrations.ts`, `index.ts`, `space-connections.ts`, `space-keys.ts`, `service.ts`, `assistantSettings.ts`, `providers.ts`, `catalog.ts`, `recovery-fields.ts`, `connectors-*`, `ProviderDialog.tsx`, `ProvidersPage.tsx`, `OwnKeyField.tsx`, `KeyRecipientsPanel.tsx`, essais | T15, T4 ; mécanisme commun (hors AP) | **bloquée** | réponse de la coordination à O-31, O-27, O-26 ; construction du mécanisme commun (coordination, SD ; relecture SEC) ; O-24 ; REV-EQ-4 pour plusieurs PC par compte | rangs à demander : `service.ts`, `ProvidersPage.tsx` ; `catalog.ts`, `recovery-fields.ts`, `connectors-*` après T15 |
 
 T16 au fil des tranches. Aucune tranche de la v1 n'attend une tranche après la v1.
+
+**Ordre proposé autour de T19** [P, à fixer par la coordination, O-31 c] : 1. réponse de la coordination (O-31, O-27,
+O-26 ; annotations de D-23 et de REV-IA-1) ; 2. O-24 levée ; 3. mécanisme commun et ses essais (hors AP) ; 4. T19 ;
+5. clés des connecteurs (CF), avec le même mécanisme. REV-EQ-4 peut venir avant ou après T19 : tant qu'elle n'est pas
+construite, le mode « clé de chaque compte » ne sert que sur le seul PC relié au compte. T1 à T15 ne dépendent d'aucune de ces étapes ; T19 reste
+la dernière tranche de la v1.
 
 ### 4.3 Corrections de la liste du 20 octobre, vérifiées
 
@@ -971,41 +1144,89 @@ T16 au fil des tranches. Aucune tranche de la v1 n'attend une tranche après la 
 
 ### 4.4 Questions au propriétaire
 
-Deux questions, écrites ici pour la coordination ou la session qui les posera ; **non posées**. Elles bloquent T19 seule
-(Q-AP-2 touche T15 seulement par son option 3).
+**Posées et répondues** (v14.1). Texte cité mot pour mot depuis `docs/DECISIONS.md`, section « Assistants (session
+`AP`…) », une ligne par question. Les brouillons de la v14 (Q-AP-1 et Q-AP-2, non posées alors) sont dans le compagnon,
+partie M.5. Ces trois questions ne sont plus ouvertes.
 
-**Q-AP-1 (REV-IA-1). Quand Marc règle l'IA « une fois pour toute l'équipe », qui saisit la clé d'API sur le PC de Léa ?**
+**Q-AP-1** (Qui saisit la clé sur le PC de Léa) — `docs/DECISIONS.md:239`, 2026-10-23 :
 
-Vous avez choisi de laisser à l'administrateur le choix entre un réglage pour toute l'équipe et un réglage PC par PC, et
-les clés restent dans le coffre de chaque PC. Une clé ne voyage donc jamais d'un PC à l'autre : il faut la saisir sur
-chaque PC. Exemple : Marc règle « Mistral » pour toute l'équipe ; sur son PC, Léa voit l'assistant prêt, mais sans clé.
+> Question posée : « Vous avez décidé que l'administrateur peut régler l'IA « une fois pour toute l'équipe », et que les
+> clés d'API restent dans le coffre de chaque PC. Une clé ne passe donc jamais d'un PC à l'autre : il faut la saisir sur
+> chaque PC. Exemple : Marc (administrateur) règle « Mistral » pour toute l'équipe ; sur son PC, Léa voit l'assistant
+> prêt, mais sans clé. Qui saisit la clé sur le PC de Léa ? » Options : « Léa elle-même (Recommandé) » — « Toute
+> personne qui a le droit « Utilisation de l'IA » colle sur son propre PC la clé d'une connexion réglée par Marc. Elle
+> ne peut rien changer d'autre (adresse, modèle, données envoyées). Marc lui donne la clé hors du logiciel ; Bruno, sans
+> ce droit, ne voit pas le champ. » ; « Marc seulement » — « Marc ouvre son compte sur chaque PC et y saisit la clé
+> lui-même. Pour dix PC, Marc passe dix fois. » ; « Au choix de Marc » — « Marc décide connexion par connexion : par
+> exemple, Léa saisit la clé de « Mistral », mais seul Marc saisit celle d'« Azure ». » Réponse du propriétaire, mot
+> pour mot : « Léa elle-même (Recommandé) ». Lecture à confirmer avec Q-AP-2 : la réponse à Q-AP-2 dit que les clés ne
+> dépendent pas du PC.
 
-1. **Léa elle-même (recommandé).** Toute personne qui a la ligne « Utilisation de l'IA » colle, sur son propre PC, la clé
-   d'une connexion que Marc a réglée pour l'équipe ; elle ne peut rien changer d'autre (adresse, modèle, données
-   envoyées, accord). Exemple : Marc remet la clé à Léa hors du logiciel ; Léa la colle une fois ; Bruno, sans la ligne,
-   ne voit pas le champ. Léa pourrait aussi y mettre sa propre clé du même service.
-2. **Marc seulement.** Marc ouvre son compte sur chaque PC et y saisit la clé. Exemple : pour dix PC, Marc passe dix fois.
-3. **Au choix de Marc, connexion par connexion**, entre 1 et 2. Exemple : Léa saisit la clé de « Mistral », mais seul
-   Marc saisit celle d'« Azure ».
+**Q-AP-2** (Ce que couvre le choix) — `docs/DECISIONS.md:240`, 2026-10-23 :
 
-**Q-AP-2 (REV-IA-1). Le choix « pour toute l'équipe » ou « PC par PC » se fait-il connexion par connexion ou une fois pour
-tout l'espace, et vaut-il aussi pour les données envoyées ?**
+> Question posée : « Le choix « pour toute l'équipe » ou « PC par PC » se fait-il connexion par connexion, ou une fois
+> pour tout l'espace ? Et vaut-il aussi pour les données envoyées à l'IA (textes longs, personnes, montants) ? Exemple :
+> Marc veut « Mistral » pour toute l'équipe, et Léa veut en plus le moteur local « Ollama » sur son seul PC. » Options :
+> « Par connexion (Recommandé) » ; « Tout l'espace, connexions » ; « Tout l'espace, tout ». Réponse du propriétaire
+> (texte libre), mot pour mot : « Le réglage ou les clé ne dépendent pas du pc mais du compte ou de l'espace ». Réponse
+> qui modifie REV-IA-1 (« secrets dans le coffre de chaque PC ») : précision demandée au propriétaire (Q-AP-3).
 
-Les données envoyées sont les cases de votre décision du 18 octobre : textes longs, personnes, montants. Exemple : Marc
-veut « Mistral » pour toute l'équipe, et Léa veut en plus le moteur local « Ollama » sur son seul PC.
+**Q-AP-3** (Précision de Q-AP-2 : la clé de l'espace ou de chaque compte) — `docs/DECISIONS.md:241`, 2026-10-24 :
 
-1. **Connexion par connexion ; les données envoyées valent toujours pour toute l'équipe (recommandé).** À la création
-   d'une connexion, Marc choisit « pour toute l'équipe » ou « pour ce PC ». Exemple : « Mistral » pour l'équipe,
-   « Ollama » sur le seul PC de Léa ; les cases « montants » ou « personnes » cochées par Marc valent sur tous les PC.
-2. **Une fois pour tout l'espace, pour les connexions seulement.** Toutes les connexions sont d'équipe, ou toutes sont
-   propres à chaque PC ; les cases des données valent partout. Exemple : en « PC par PC », Marc règle « Mistral » sur
-   chacun des dix PC, mais coche « montants » une seule fois.
-3. **Une fois pour tout l'espace, pour tout.** En « PC par PC », les connexions et les cases des données se règlent sur
-   chaque PC. Exemple : Marc coche « montants » sur le PC de Léa seulement.
+> Précision de Q-AP-2. Question posée : « Vous avez répondu que « le réglage ou les clés ne dépendent pas du PC mais du
+> compte ou de l'espace ». Cela change votre décision du 20 octobre (« clés dans le coffre de chaque PC ») : la clé
+> devra voyager, chiffrée, d'un PC à l'autre par le serveur de l'équipe. Exemple : Marc saisit la clé « Mistral » sur
+> son PC. Que se passe-t-il pour Léa, qui ouvre l'application sur un autre PC ? » Options : « Choix de Marc (Recommandé)
+> » — « Pour chaque connexion, Marc choisit : « clé de l'espace » (il la saisit une fois, tous ceux qui ont le droit «
+> Utilisation de l'IA » s'en servent sur tous les PC) ou « clé de chaque compte » (Léa saisit sa propre clé une fois et
+> la retrouve sur tout PC où elle ouvre son compte). C'est la lecture de « du compte ou de l'espace ». » ; « Toujours
+> l'espace » ; « Toujours le compte » ; « Garder « chaque PC » ». Réponse du propriétaire, mot pour mot : « Choix de
+> Marc (Recommandé) ». Effet : remplace, pour les clés, la partie « secrets dans le coffre de chaque PC » de REV-IA-1 ;
+> Q-AP-1 (« Léa elle-même ») vaut pour le mode « clé de chaque compte ».
 
-**Questions déjà répondues** : Q-AP-ADM (2026-10-20, « Autoriser ») ; texte entier dans `docs/DECISIONS.md:238` et dans le
-compagnon (partie F). **Aucune autre question métier ne bloque une tranche de la v1** : les autres choix sont techniques
-et réversibles ([C]) ou des actes de la coordination (§6).
+**Effet dans la fiche** : §2.6 (lecture retenue et mécanisme), T15 (réglage de l'espace), T19 (réécrite), §2.11
+(limites). La lecture « réglage de l'espace ; clé de l'espace ou de chaque compte, au choix de l'administrateur,
+connexion par connexion » est celle de la consigne de la coordination [C] ; l'annotation de REV-IA-1 (l. 322) et de D-23
+(l. 31) est demandée (O-29 c, O-31 d).
+
+**Déjà répondue** : Q-AP-ADM (2026-10-20, « Autoriser ») ; texte entier dans `docs/DECISIONS.md:238` et dans le
+compagnon (partie F).
+
+**Questions restantes** : deux, écrites ici pour la coordination ou la session qui les posera ; **non posées**. Aucune ne
+bloque une tranche : T19 peut partir avec l'option recommandée de chacune, réversible [C]. Elles ne valent qu'en équipe.
+
+**Q-AP-4 (suite de Q-AP-3). Quand Marc retire à quelqu'un le droit « Utilisation de l'IA », que devient la clé de l'espace
+déjà remise à son PC ?**
+
+Le logiciel retire la clé de ce PC dès qu'il se connecte au serveur de l'équipe. Mais un PC resté éteint, ou un logiciel
+modifié, peut l'avoir gardée : seul un changement de clé chez le fournisseur la rend inutile à coup sûr. Exemple : Marc
+retire le droit à Bruno, qui a quitté le service ; le portable de Bruno est éteint dans un tiroir.
+
+1. **Avertir Marc et lui proposer de changer la clé (recommandé).** L'IA continue de marcher pour les autres. Marc voit :
+   « La clé « Mistral » a été remise au PC de Bruno, qui n'y a plus droit : changez-la chez Mistral, puis saisissez la
+   nouvelle. » Exemple : Marc crée une nouvelle clé chez Mistral et la colle une fois ; l'ancienne ne marche plus nulle
+   part, même sur le portable de Bruno.
+2. **Arrêter la connexion pour tous jusqu'à une nouvelle clé.** Plus sûr, mais l'IA s'arrête pour toute l'équipe tant que
+   Marc n'a pas saisi la nouvelle clé. Exemple : un retrait fait le vendredi soir laisse l'équipe sans assistant jusqu'au
+   lundi.
+
+**Q-AP-5 (suite de Q-AP-3). La clé de l'espace peut-elle être remise à un PC dont le coffre des secrets n'est pas
+chiffré ?**
+
+Sur un PC sans trousseau du système ni coffre protégé par un mot de passe, son utilisateur peut accepter de garder ses
+secrets en clair (décision de sécurité CH-87). La clé de l'espace appartient à toute l'équipe ; sur ce PC, quiconque lit
+le disque pourrait l'ouvrir. Exemple : Léa a accepté le coffre en clair sur son vieux portable ; Marc a réglé « Mistral »
+avec une clé de l'espace.
+
+1. **Non (recommandé).** Le portable de Léa ne reçoit pas la clé de l'espace. Léa voit : « Votre coffre n'est pas chiffré :
+   la clé de l'équipe ne vous est pas remise. Choisissez un coffre chiffré dans les réglages de sécurité. » Marc voit ce
+   PC « en attente : coffre en clair ». Exemple : Léa crée un coffre protégé par mot de passe ; la clé arrive à la
+   connexion suivante d'un PC de Marc. Sa propre clé (mode « clé de chaque compte ») reste permise, à son risque.
+2. **Oui, avec un avertissement à Marc.** Le portable reçoit la clé ; Marc voit « clé remise à un PC dont le coffre est en
+   clair ». Exemple : Léa se sert de l'assistant tout de suite ; la clé est lisible par qui ouvre son disque.
+
+**Pas d'autre question métier** : les autres choix de T19 (algorithmes, forme des tables, remise sans geste, connexions
+de transcription, responsables) sont techniques et réversibles [P], [C] ou relèvent de la coordination (O-31).
 
 ---
 
@@ -1044,6 +1265,10 @@ Source : `docs/DECISIONS.md`. Pour la revue du 2026-10-20 : §1.1.
 - **Q-AP-ADM** (l. 238) : réponse « Autoriser » — option retenue : « Le refus ne vise que les demandes sur le projet.
   Camille garde l'assistant Administration si ses rôles le lui permettent, puisqu'il ne lit aucune donnée du projet
   Voirie. » T2 (question entière : `DECISIONS.md:238` ; compagnon, partie F).
+- **Q-AP-1** (l. 239) : « Léa elle-même (Recommandé) » ; **Q-AP-2** (l. 240) : « Le réglage ou les clé ne dépendent pas
+  du pc mais du compte ou de l'espace » ; **Q-AP-3** (l. 241) : « Choix de Marc (Recommandé) ». T15, T19 ; texte entier
+  au §4.4.
+- **REV-IA-1** (l. 322) et **D-23** (l. 31) : modifiées, pour les clés de l'IA en équipe, par Q-AP-2 et Q-AP-3 (§1.1).
 - **Remplacées ou sans objet pour cette fiche** : D-UC08-2 et Q-PART (remplacées par REV-DR-9) ; UC08-PERIMETRE
   (remplacée par UC08-SIMPLIFIER, puis par la grille).
 
@@ -1052,20 +1277,23 @@ libellés ; place de l'écran Administration ; noms des interrupteurs ; lecture 
 R-TIT ; absence de clé étrangère ; accord des connexions de transcription laissé tel quel ; `ask` sans `assertWritable` ;
 consigne sur `spec` et contrôle d'origine de `send` ; essais nommés `providers-*` ; cases d'accord des seuls assistants
 dont le moteur est intégré ; liste blanche de l'assistant Administration ; portée d'`askRuns` ; lecture « Aucun » de
-« fermée » (REV-IA-5 c, à confirmer par la grille) ; portée « tout l'espace » du réglage D3 (à confirmer par Q-AP-2).
+« fermée » (REV-IA-5 c, à confirmer par la grille) ; lecture « espace, non compte » du réglage de Q-AP-2 (consigne de la
+coordination) ; mécanisme de clés chiffrées, destinataires, remise, retrait et vue de l'administrateur (§2.6, [P]).
 
 ---
 
 ## 6. Risques et points ouverts
 
 **Risques** : accord étendu en silence (T3 avant les écrans ; genres par tranche) ; clé lue hors de `service.ts`, ou `spec`
-gardé, rendu ou détourné vers un autre hôte (T0p, T3, T1) ; clé répliquée par une connexion d'équipe (T19 : recherche
-brute) ; aperçu qui promet un envoi que l'accord refusera (T3, O-22) ; données d'un compte montrées à un autre (T1, T6) ;
+gardé, rendu ou détourné vers un autre hôte (T0p, T3, T1) ; clé de l'espace ou d'un compte lisible par le serveur de
+l'équipe ou par un PC non destinataire, ou gardée par un PC qui a perdu le droit (T19, O-31 : recherche brute, défauts
+injectés, Q-AP-4) ; faux PC inscrit par un serveur modifié (limite, §2.11) ; mécanisme de clés construit deux fois par
+AP, CF et SD (O-31) ; aperçu qui promet un envoi que l'accord refusera (T3, O-22) ; données d'un compte montrées à un autre (T1, T6) ;
 données de projet envoyées par l'assistant Administration (T2) ; réglage d'un compte non titulaire perdu en silence
 (R-TIT) ; réponses retirées à tort au réalignement (T6) ; ligne de catalogue fausse ; plafond franchi (T6) ; droits par
 défaut non conformes à REV-IA-5 c tant que la grille n'est pas construite (T8) ; T15 retenue par trois tranches de CF sur
 `ProvidersPage.tsx` (O-28) ; code 0 de `lint:overlaps` pris pour une couverture complète (§3, O-23) ; coffre lisible
-par tout module (O-24, hors zone) ; aucun fournisseur essayé avec un vrai compte (REV-IA-2, limite).
+par tout module (O-24, hors zone ; avec T19, la clé privée de chaque PC le serait aussi) ; aucun fournisseur essayé avec un vrai compte (REV-IA-2, limite).
 
 **Points ouverts et demandes** [O] :
 
@@ -1097,19 +1325,27 @@ par tout module (O-24, hors zone) ; aucun fournisseur essayé avec un vrai compt
   `ctx.app['vault']?.store.get('connectors/x')` compile [constat de la relecture hostile d'`ap-T0p`, non recompilé ici ;
   lignes relues, V]. L'essai de confinement de T0p ne couvre que les fichiers d'AP. Remède à choisir par la coordination
   (membre `#vault` réellement privé, ou `ModuleContext.app` typé par une interface sans le coffre), avec un essai.
+  **v14.1** : préalable de T19 (O-31 c) : la clé privée de chaque PC, gardée au coffre, serait sinon lisible de tout
+  module.
 - **O-25 (nouveau) — au registre** : marquer `uc08-E2-b` « intégré `45794a5f` » (commit de tranche `5be81fe9`) dans la
   table d'ordre de passage (l. 575) ou dans une ligne de fonction, selon la règle O-20 ; condition formelle du départ de
   T3. Les notes de la coordination le disent déjà (`PLAN_REPRISE_2026-10-20.md`, l. 6-7 ; (d) AP point 4).
 - **O-26 (nouveau) — au contrat de la grille (coordination)** : (a) méthodes de la ligne « Utilisation de l'IA »
   (proposé [P] : `preview`, `run`, `runs`, `askPreview`, `ask`, `askRuns` ; `catalog`, `list`, `get` à toute portée) ;
   (b) méthodes de « Régler les connexions » (proposé : `create`, `update`, `archive`, `setKey`, `clearKey`, `enable`,
-  `disable`, `assistantSettings.setDataClasses`, méthodes de T19 ; `setKey` selon Q-AP-1) ; (c) place de `providers.test`
+  `disable`, `assistantSettings.setDataClasses`, et pour T19 : connexions de l'espace, `setSpaceKey`, `clearSpaceKey`,
+  `deliverPendingKeys`, `keyRecipients`, `putKeyEnvelopes`, `dropKeyEnvelopes`) ; en v14.1, Q-AP-1 répondue : `setOwnKey`
+  et `clearOwnKey` (« Ma clé », mode « clé de chaque compte ») sous « Utilisation de l'IA », jamais sous « Régler les
+  connexions » ; (c) place de `providers.test`
   (UC08-TEST-ASSIST : « ligne de l'espace « Réglages de l'IA » », `droits-themes-2026-10-20.md:401`) ; (d) défauts des
   neuf modèles selon REV-IA-5 c, lecture « Aucun » pour les sept autres ; (e) si T6 et T15 doivent attendre le contrat de
   la grille sur `catalog.ts`.
-- **O-27 (nouveau) — à la coordination** : REV-IA-1 couvre aussi les connexions (CF) et les extensions (SEC) ; fixer un
-  seul mécanisme de « réglage d'équipe » (table répliquée, méthodes captées, clé jamais répliquée, R-TIT) avant T19, et
-  inscrire une ligne de fonction pour T19 au registre (par exemple `UC41.connexions-equipe`).
+- **O-27 (réécrite en v14.1) — à la coordination, bloquante pour T19** : REV-IA-1 et Q-AP-2 touchent aussi les
+  connexions (CF) et les extensions (SEC). Fixer un seul mécanisme de **réglage de l'espace** (table répliquée de portée
+  espace, méthodes captées hors de l'espace de méthodes du module, dernière ligne gagnante par révision, R-TIT, « Opération
+  inconnue » sur un poste plus ancien, connexions d'avant le travail en équipe) avant T19 ; les **clés** n'en relèvent
+  plus : O-31. Inscrire une ligne de fonction pour T19 (par exemple `UC41.connexions-espace`). Texte de la v14 :
+  compagnon, partie M.6.
 - **O-28 (nouveau) — à la coordination** : (a) `ProvidersPage.tsx` : laisser `ap-T15` passer avant `cf-CF-S` si elle est
   prête la première (même règle « à leur tour » que `catalog.ts`), car T15 n'y ajoute qu'un point de montage ; (b) T9 et
   T14, après la v1, restent inscrites dans les files de `catalog.ts`, `assert-writable-inventory.ts`,
@@ -1117,13 +1353,43 @@ par tout module (O-24, hors zone) ; aucun fournisseur essayé avec un vrai compt
   lancées.
 - **O-29 (nouveau) — à la coordination** : (a) écrire dans `docs/DECISIONS.md` (l. 325) le détail de REV-IA-4 ou un
   renvoi à `domaine-F-2026-10-20.md:344-349` ; (b) porter la mention « reportée après la v1 (REV-IA-4) » sur D1 (créations
-  proposées), D2 (brouillon de méthode, guide), D5 (a) et D8 (l. 135, 136, 139, 142) ; (c) dire si la lecture de REV-IA-1
-  (`PLAN_REPRISE_2026-10-20.md`, (e) 2) est confirmée.
+  proposées), D2 (brouillon de méthode, guide), D5 (a) et D8 (l. 135, 136, 139, 142) ; (c) **réécrit en v14.1** : la
+  lecture de REV-IA-1 n'a plus à être confirmée, Q-AP-2 et Q-AP-3 la modifient ; annoter REV-IA-1 (l. 322) : en équipe,
+  « PC par PC » et « secrets dans le coffre de chaque PC » remplacés par Q-AP-2 et Q-AP-3 ; même annotation pour D-23
+  (O-31 d).
 - **O-30 (nouveau) — annonce P-6 à M, par la coordination** : l'essai `providers-secret-confinement` (T0p) lit aussi les
   fichiers du moteur local de transcription, qui restent à M (`src/backend/modules/providers/localEngine.ts`,
   `src/core/providers/localStt.ts`, `src/core/providers/transcription.ts`, CH-104) : une tranche de M qui y nommerait
   `secrets`, `SecretStore`, `ProviderService`, `rawSecret` ou `bindSecret` ferait échouer l'essai. À annoncer à M ; le
-  cas échéant, M demande à AP d'adapter l'essai (une tranche à la fois).
+  cas échéant, M demande à AP d'adapter l'essai (une tranche à la fois). **v14.1** : T19 adapte aussi cet essai (§3.3).
+- **O-31 (nouveau en v14.1) — à la coordination, bloquante pour T19** : **clés chiffrées pour leurs destinataires**,
+  mécanisme commun. Q-AP-3 fait voyager les clés d'API de l'IA d'un PC à l'autre ; rien ne le permet aujourd'hui [V,
+  §1.2 : aucun secret répliqué ni chiffré pour un destinataire, dans `src` et dans les 126 branches ; le point lit les
+  paramètres des opérations captées]. Les connecteurs (CF) et le jeton de synchronisation (SD) gardent leurs secrets au
+  coffre du poste. Le mécanisme touche SD (synchronisation, point), SEC (fuites, O-24, coffre) et CF (clés des
+  connecteurs) : il ne doit pas être construit dans la seule zone AP. Demande :
+  (a) **un seul mécanisme**, conçu une fois (proposition au §2.6) : clé de PC au coffre, annuaire des PC répliqué,
+  enveloppe chiffrée pour un PC (X25519, HKDF-SHA-256, AES-256-GCM, `node:crypto`), donnée authentifiée (espace, objet,
+  version, PC, compte), ouverture par une fonction du socle qui ne rend jamais la clé privée, contrôle des destinataires au
+  rejeu par le point, retrait, version, historique sans clé ;
+  (b) **un responsable par part** [C proposé] : contrat d'ouverture dans `ModuleContext` et clé de PC au coffre : la
+  coordination (`TECH.coffre-secrets`, registre l. 222), avec IDENTITE pour `src/backend/app/vault.ts` (l. 194, 311) ;
+  annuaire des PC, rejeu et contrôle des destinataires au point : SD (`src/backend/modules/sync/**`,
+  `src/backend/sync-server/**`, `src/core/sync/**`, l. 88) ; usage pour les connexions d'IA : AP (T19) ; pour les
+  connecteurs : CF, ensuite ; relecture adverse : SEC. Lignes de fonction nouvelles, par exemple `TECH.cles-chiffrees`
+  et `UC41.connexions-espace` ;
+  (c) **ordre** [P] : 1. contrat écrit, responsables nommés ; 2. O-24 levée ; 3. mécanisme commun et ses essais (défauts
+  injectés : enveloppe en clair, clé en paramètre capté, destinataire non contrôlé) ; 4. T19 ; 5. connecteurs (CF).
+  REV-EQ-4 (un jeton par PC) avant le mode « clé de chaque compte » sur plusieurs PC ;
+  (d) annoter D-23 (l. 31) et la ligne `TECH.coffre-secrets` du registre (« jamais dans un espace ») : en équipe, les clés
+  de l'IA sont dans l'espace, chiffrées pour leurs PC destinataires ; en usage individuel, rien ne change ;
+  (e) dire qui construit REV-EQ-4 : aucune ligne au registre, aucun code dans les branches [V] ;
+  (f) dire si les connexions de transcription (UC-31, M) suivent la même règle [H : oui, la réponse de Q-AP-2 est
+  générale] et, si oui, dans quelle tranche ;
+  (g) trancher : remise aux PC en attente par une opération captée lancée sans geste, sur un PC d'administrateur, ou par
+  le seul bouton « Remettre la clé aux PC en attente » ;
+  (h) taille [H] : 5 à 8 points hors AP (clé de PC et ouverture : 1 à 2 ; annuaire et contrôle au point : 3 ; essais à
+  deux postes et un point, défauts injectés : 1 à 3).
 - **Après la v1** : O-4 (demandes à SD pour T14) et O-6 (reprise de T10) : compagnon, partie G.
 
 ---
@@ -1148,12 +1414,13 @@ par tout module (O-24, hors zone) ; aucun fournisseur essayé avec un vrai compt
 | T16 | 1 | coordination |
 | T17 | 1 | intégrée |
 | **v1, périmètre de la v13** | **26** | 43 − 17 |
-| T19 (nouvelle) | 5 [H] | bloquée (Q-AP-1, Q-AP-2) ; à chiffrer |
-| **v1 avec T19** | **31** | dont 4 faits ou en reprise (T0, T17, T0p) |
+| T19 (réécrite en v14.1) | 6 [H] | bloquée (O-26, O-27, O-31 ; mécanisme commun) ; à chiffrer au moment A |
+| **v1 avec T19** | **32** | dont 4 faits ou en reprise (T0, T17, T0p) |
 | Après la v1 : T9, T11, T12, T14, T18 | 2 + 3 + 2 + 8 + 2 = **17** | REV-IA-4 |
 | T10 | (2) | reportée, hors total |
 
-Hors estimation : recette Windows 11 ; essai sur un vrai compte (REV-IA-2) ; tranches de la grille, de SD et de CF.
+Hors estimation : recette Windows 11 ; essai sur un vrai compte (REV-IA-2) ; tranches de la grille, de SD et de CF ;
+mécanisme commun de clés chiffrées, 5 à 8 points [H] (O-31 h) ; REV-EQ-4.
 
 ---
 
@@ -1169,7 +1436,7 @@ empreintes de migration). Aucune annonce « terminé » sans intégration sur le
 ## 9. Historique des relectures
 
 Déplacé dans le compagnon `assistants-projet-admin-historique.md` : partie I (relectures des v4 à v11), partie L (relecture
-de la v12 et son traitement en v12.1). La v13 n'a pas été relue. La v14 est à relire par l'architecte.
+de la v12 et son traitement en v12.1). La v13 et la v14 n'ont pas été relues. La v14.1 est à relire par l'architecte.
 
 ## 10. Réponses aux relectures
 
@@ -1195,7 +1462,8 @@ livraisons d'autres constructeurs, déjà intégrées ou en cours.
 | Fiche v12.1 | `370eefdc` | idem | aucune | aucune | relectures à `80250b0c` ; état cible d'O-19 simulé sur une copie jetable : `npm run lint:overlaps` code 0 ; sur le dépôt : code 0 (132 « à examiner », 1 information) |
 | `ap-T0p` (construite par une autre session) | à venir (sauvegarde `f8ea7d5d`, « PAUSE (non livré) ») | `src/core/contracts/api/providers.ts` et `src/backend/modules/providers/contexts/types.ts` (union `notSent`) ; `src/backend/modules/providers/index.ts` (en-tête seul) ; `tests/integration/providers-run-ledger.test.ts` (coffre d'essai qui compte ses lectures, 1 cas d'épuration, 5 cas de refus du registre) ; `tests/unit/providers-ask-contract.test.ts` (2 cas de type, quatre `@ts-expect-error`) ; `tests/unit/providers-secret-confinement.test.ts` (nouveau, 7 cas, analyseur lexical) | ligne proposée ci-dessous | aucune (aucun UC revendiqué) | **vérifications du constructeur** (2026-10-20, non refaites par cette fiche) : 6 fichiers ciblés, 60 essais verts ; tous les essais `providers*`, 15 fichiers, 135 essais verts ; `typecheck` et `lint:boundaries` : code 0 ; `lint:overlaps` : code 0 ; suite complète : 5 387 passés, 10 échecs d'environnement connus (`documents-one` 4, `formats-pieces` 2, `formats-matrix` 1, `extensions-x3` 1, `extensions-x3-securite` 2), aucun `providers` ; défauts injectés pris, chacun par son essai (L3, `notSent` relâché dans le contrat et dans `types.ts`, quatre refus du registre retirés, lecture du coffre ajoutée à `connection`, trois fuites du coffre). **Relecture hostile : non approuvée** ; reprise en cours dans une autre session (`providers-secret-confinement.test.ts`, en-tête d'`index.ts`, +2 lignes). **Limite** : contrôle de texte, non par le compilateur |
 | Fiche v13 | `de282bd5` | idem | aucune | aucune | relectures à `e6403753` ; `npm run lint:overlaps` : code 0, 0 bloquant, 130 « à examiner », 7 informations, plus de `UC_HORS_FICHE` ; non relue |
-| Fiche v14 (et compagnon, nouveau) | à venir | `docs/conception/propositions-2026-10-17/assistants-projet-admin.md`, `docs/conception/propositions-2026-10-17/assistants-projet-admin-historique.md` | aucune | aucune (aucune tranche nouvelle intégrée) | relectures à `9969e0f5` (§1.2) ; `npm run lint:overlaps` : voir « Contrôle automatique de la v14 » ; à relire par l'architecte |
+| Fiche v14 (et compagnon, nouveau) | `adbd4213` | `docs/conception/propositions-2026-10-17/assistants-projet-admin.md`, `docs/conception/propositions-2026-10-17/assistants-projet-admin-historique.md` | aucune | aucune (aucune tranche nouvelle intégrée) | relectures à `9969e0f5` (§1.2) ; `npm run lint:overlaps` : code 0, 0 bloquant, 130 « à examiner », 7 informations (compagnon, partie M.7) ; non relue |
+| Fiche v14.1 (et compagnon, partie M) | à venir | `docs/conception/propositions-2026-10-17/assistants-projet-admin.md`, `docs/conception/propositions-2026-10-17/assistants-projet-admin-historique.md` | aucune | aucune (aucune tranche nouvelle intégrée) | relectures à `adbd4213` (§1.2, §2.6) ; `git grep` sur les 126 branches distantes ; essai de `node:crypto` ; `npm run lint:overlaps` : voir « Contrôle automatique de la v14.1 » ; à relire par l'architecte |
 
 **Ligne proposée pour T0p** (à son intégration) : journal des contrats — « `src/core/contracts/api/providers.ts` (session
 AP, tranche T0p de la fiche `assistants-projet-admin` v14, périmètre inchangé depuis la v13) : `AskPreview.notSent`
@@ -1203,18 +1471,23 @@ devient une union discriminée (`limit` avec un nombre, `unreadable` avec `count
 interne `AskContext.notSent`. Resserrement sans producteur ni consommateur à la date du changement (méthodes encore
 `UNSUPPORTED`). » ; `STATUS.md` : aucune (aucun UC revendiqué).
 
-**Mises à jour du registre** (P-1, P-4, P-6, P-9) à faire par la coordination : O-23 à O-30 (§6) ; à l'intégration
+**Mises à jour du registre** (P-1, P-4, P-6, P-9) à faire par la coordination : O-23 à O-31 (§6 ; O-27 réécrite, O-31 nouvelle en v14.1) ; à l'intégration
 d'`ap-T0p` : la marquer « intégré » avec son empreinte (O-20) ; O-17 et O-22, non bloquantes, restent.
 
-**Contrôle automatique de la v14** [V, arbre de travail à `9969e0f5`, fiche et compagnon non commités ; les contrôles des
-v12, v12.1 et v13 sont dans le compagnon, partie K] :
+**Contrôle automatique de la v14.1** [V, arbre de travail à `adbd4213`, fiche et compagnon non commités ; le contrôle
+de la v14 est dans le compagnon, partie M.7 ; ceux des v12 à v13, partie K] :
 - `npm run lint:overlaps` : **code 0**, « aucun chevauchement trouvé » ; 0 bloquant nouveau, 0 bloquant déjà connu, 130
-  « à examiner », 7 informations, comme avant la révision (mesuré aussi sur la v13, même arbre). Les constats qui
-  touchent AP sont ceux déjà conclus : partages avec K, Q et IDENTITE (`access.test.ts`, `recovery-fields.ts`,
-  `parcours3`, `catalog.ts`), `TECH.contrat-k14-c5` sur `contracts/api/index.ts`, `UC_PARTAGE` UC-40 et UC-41, six
-  informations `ATTRIBUTION_DOUBLE · CH-104` et le partage conditionnel K–AP de `sync/**`. Le chemin du compagnon,
-  ajouté à la première puce, ne crée aucun constat.
+  « à examiner », 7 informations, comme avant la révision (mesuré sur le même arbre avant toute modification). Les
+  constats qui touchent AP sont ceux de la v14 : partages avec K, Q et IDENTITE (`access.test.ts`, `recovery-fields.ts`,
+  `parcours3`, `catalog.ts`), `TECH.contrat-k14-c5` sur `contracts/api/index.ts`, `UC_PARTAGE` UC-40 et UC-41, le
+  partage conditionnel K–AP de `sync/**` et six informations liées à CH-104 : cinq `ATTRIBUTION_DOUBLE · CH-104` et une
+  `FICHIER_HORS_ATTRIBUTION · CH-104` (`UC31.transcription`, `src/core/providers/catalog.ts`) ; la v14 les écrivait
+  « six `ATTRIBUTION_DOUBLE` ». La section « Fichiers attribués » n'a pas changé.
 - **Portée** : ce code 0 ne couvre ni les entrées de « Chevauchements connus » après CH-59 ni les rangées de la table des
   responsabilités après `UC30.conservation-audit` (§3, O-23) ; il ne lit pas le code d'`ap-T0p`.
 - `check-overlaps --chantier AP --base origin/claude/cool-curie-c6snmd` n'est pas lancé : il lirait la fiche poussée
-  (v13), pas cette révision non commitée.
+  (v14), pas cette révision non commitée.
+- **Recherches de la v14.1** (§1.2) : `git grep -l -i -E "x25519|diffieHellman|createECDH|secret_envelopes|shared_secrets|sealed_key|wrapKey|enveloppe de clé|device_keys|station_keys"`
+  sur `src` de chacune des 126 branches distantes : aucun fichier ; `git grep -E "jeton par (PC|poste)|REV-EQ-4"` sur
+  `src` et `docs/conception` des mêmes branches : aucun fichier ; essai de `node:crypto` (X25519, HKDF-SHA-256,
+  AES-256-GCM avec donnée authentifiée) sous Node 22.22.0 : déchiffrement juste. Aucun essai du produit lancé.
