@@ -8,7 +8,8 @@ import { STARTER_MODULE_ID, type MethodDefinition } from '../../src/core/contrac
 import { blankMethod, phasesMethod_1_0_0 } from '../../src/core/methods/builtin';
 import { starterBlockIssues, starterFieldsToAsk, starterItems } from '../../src/core/studio/starter-items';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
-import { FEATURES } from '../../src/renderer/features/registry';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 const withStarter = (block: unknown, def: MethodDefinition = phasesMethod_1_0_0): MethodDefinition => ({
   ...structuredClone(def),
@@ -31,7 +32,14 @@ describe('stu-C1 : contrat des éléments de départ', () => {
   it('identifiant `starter` réservé : aucun module (noyau ou interface) ni espace d’API ne le porte (garde par essai)', () => {
     expect(STARTER_MODULE_ID).toBe('starter');
     expect(BACKEND_MODULES.map((m) => m.id)).not.toContain(STARTER_MODULE_ID);
-    expect(FEATURES.map((f) => f.id)).not.toContain(STARTER_MODULE_ID);
+    // Modules d'interface : lus comme texte (les essais typés pour Node n'importent pas l'interface).
+    const dir = join('src', 'renderer', 'features');
+    const ids = readdirSync(dir, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .flatMap((d) => readdirSync(join(dir, d.name)).filter((f) => /^index\.tsx?$/.test(f)).map((f) => readFileSync(join(dir, d.name, f), 'utf8')))
+      .flatMap((text) => [...text.matchAll(/^\s*id: '([^']+)'/gm)].map((m) => m[1]));
+    expect(ids.length).toBeGreaterThan(10);
+    expect(ids).not.toContain(STARTER_MODULE_ID);
     expect(Object.keys(API_MODULE_PARAMS)).not.toContain(STARTER_MODULE_ID);
   });
 
