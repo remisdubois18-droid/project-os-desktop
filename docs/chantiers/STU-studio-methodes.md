@@ -452,6 +452,11 @@ Posées et répondues le 2026-10-23 (§ Origine) : Q-STU-1 à Q-STU-7. Aucune au
 - O-STU-7 : une copie importée d'un autre espace n'est pas une cible de changement de méthode (filiation non transportée).
 - O-STU-8 : un poste qui refuse une opération que le point a déjà acceptée (méthode `pret.*` falsifiée, sonde S7) garde une
   divergence durable avec le point ; la fiche l'accepte comme limite ; décision à confirmer par la coordination ou par SD.
+- O-STU-10 : stu-T3a est intégrée avec l'ancien contenu de `pret.iterations_courtes`, `pret.flux` et `pret.cycle_v` en 1.0.0 ;
+  stu-T3b change ce contenu **sous le même numéro** (accepté par la coordination le 2026-10-24 : « livre ce correctif dans
+  stu-T3b »). Sans danger tant qu'aucun espace réel ne porte l'assemblage du 2026-10-24 au soir. Sinon, un poste à l'ancien contenu
+  et un point au nouveau se refuseraient mutuellement l'ajout (contrôle « falsifiée » au rejeu) : il faudrait alors publier ces
+  trois corrections en **1.0.1** et rétablir les 1.0.0 intégrées. À confirmer par la coordination avant l'intégration de stu-T3b.
 - O-STU-9 : « valeurs d'exemple » ne peut pas être marqué dans les blocs de modules (risques, budget, réunions) : le contrat
   n'a pas de champ de description pour ces blocs ; seule la description de la méthode et des types porte la mention.
 
