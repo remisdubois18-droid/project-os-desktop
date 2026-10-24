@@ -424,8 +424,8 @@ si R et COORD l'acceptent) ; lignes nouvelles : `UC04.methodes-pretes`, `UC04.el
 | STU-9 | tranché : `ap-T11`, `stu-T5`, `stu-T7` dans l'ordre de leur moment A (REP §1.10) | À AP et SEC : AP T11 et stu-T1/T5 touchent `DraftEditor.tsx` et `methods.updateDraft` (ordre à fixer) ; nouvelles alertes de simulation visibles dans l'inspection des extensions (`extensions/service.ts:452`, `core/extensions/plan.ts:163`, SEC) ; méthode d'une extension importée par `studio.importPack` (`extensions/service.ts:779`) non partagée en équipe ; une extension qui apporterait une méthode `pret.*` sera refusée par la réservation | T1, T3, T5, T6 |
 | STU-10 | accepté : fonction unique du module d'accès, écrite par PIL ou UC08 (REP §1.11) | À PIL : réutiliser le prédicat « lit chaque élément du projet » (D-PIL-2) pour la migration | T4 |
 | STU-11 | accepté en partie : report dans `DECISIONS.md` fait ; `QUESTIONS.md` et `ECHELLES.md` reportés (REP §1.12) | Reporter dans `DECISIONS.md` (et `QUESTIONS.md`, canal unique P-10) les réponses Q-STU-1 à Q-STU-7 avec le texte des questions (annexe A) ; noter leurs effets : écart au plan (avis juridique avant construction), dérogation à R-06 pour les méthodes prêtes à l'emploi, précision de REV-RE-5 c ; faire mettre à jour `ERGO.echelles-seuils` et le statut de `docs/ergonomie/ECHELLES.md` (U ou coordination) | avant le moment A |
-| STU-13 | en attente d'une réponse | À AP (P-9) : le bloc `modules.starter` (stu-C1) n'est pas un bloc « non reconnu » ; le message de l'assistant d'administration qui l'annonce « non envoyé » devient inexact (revue du moment A de stu-C1, C7) | rien chez STU |
 | STU-12 | transmis à SD (REP §1.13) | Placer dans la file de SD les demandes STU-5 b (dépendance dure de stu-T4) et STU-5 c | fin de T4, partie équipe de T5 |
+| STU-13 | en attente d'une réponse | À AP (P-9) : le bloc `modules.starter` (stu-C1) n'est pas un bloc « non reconnu » ; le message de l'assistant d'administration qui l'annonce « non envoyé » devient inexact (revue du moment A de stu-C1, C7) | rien chez STU |
 
 ## 7. Questions au propriétaire
 
@@ -594,12 +594,35 @@ Posées par la session STU (outil de question à choix), options recommandées e
   de pack) ; capacité d'échouer vérifiée par mutation (interdit « responsable » retiré, contrôles bloquants ignorés : échecs) ;
   **essai réel sur la version précédente** : le même parcours d'intégration, dans un arbre détaché à `70102898` (sans stu-C1),
   passe (2/2) : une installation qui ne connaît pas le bloc le conserve.
-  Texte proposé pour le journal des contrats (à inscrire par la coordination) : « 2026-10-24 — `method.ts` : ajout additif
-  `STARTER_MODULE_ID = 'starter'` (identifiant réservé, aucun module ne peut le porter), `StarterItemSchema`, `StarterBlockSchema`
-  (bloc `modules.starter`, éléments de départ, décision Q-STU-4) ; schémas ouverts aux propriétés inconnues ; exception à
-  « chaque module valide son propre bloc » : contrôlé par le noyau (`core/studio/starter-items.ts`) ; `formatVersion` inchangé ;
-  aucune migration. »
   Limites (revue du moment A) : jusqu'à stu-T7, le Studio range `starter` dans « Autres blocs conservés tels quels »
   (`ModulesEditor.tsx`), sans édition ni retrait, et la publication ne contrôle pas encore le bloc (C10) ; une réunion de départ
   sera créée par `meetings.schedule` (type de réunion) et un document sans fichier (C6, à stu-T7) ; l'assistant d'administration
   d'AP annonce « blocs non reconnus : non envoyés » pour `starter` (C7) : à transmettre à AP (demande STU-13).
+- 2026-10-24 : relecture hostile de stu-C1 (agent Opus 5.5, xhigh) : « approuvable après corrections », 0 bloquant,
+  6 majeurs, 10 mineurs, tous traités : (1) contrôles bloquants évalués comme `items.create`, sans catégorie d'état
+  substituée ; (2) contrôles dépendant d'une date ou d'une personne demandée à la création vérifiés à la création ;
+  `starterFieldsToAsk` exporté pour stu-T7 ; (3) personne obligatoire demandée à la création comme la date (plus d'impasse),
+  référence obligatoire : type refusé ; (4) schéma **strict à l'écriture** (`StarterItemSchema`, `StarterBlockSchema`, type
+  sans signature d'index : une faute de frappe est signalée) et **ouvert à la lecture** (`StarterItemReadSchema`,
+  `StarterBlockReadSchema`), lecture élément par élément ; règle d'évolution écrite dans le contrat (seules des propriétés
+  facultatives ignorables ; sinon marqueur de format) ; (5) **clé stable `key`** obligatoire et unique, `phase: null`
+  (élément transverse), ordre du tableau = ordre de création, doublons signalés ; (6) essai « oracle » : chaque élément d'un
+  bloc déclaré correct est réellement créé (`items.create`, `meetings.schedule`, valeurs demandées fournies), un refus du
+  contrôle est le même que celui de la création ; cas ajoutés (statut, type sans workflow, liste à choix multiples, bloc non
+  objet, propriété future d'élément, relecture de la version 1.1.0) ; mineurs : personnes désignées par les modules (propriétaire
+  d'un risque, ressource de la charge), `mailto:`, valeurs vides permises, messages français, types de réunion résolus comme
+  `meetings.schedule`, contrôles évalués seulement sans autre problème avec le chemin `rules.<clé>`, clés de `fields` contrôlées,
+  garde étendue aux modules d'interface, commentaires exacts. Mutations vérifiées (catégorie substituée ; report des contrôles
+  retiré ; interdit « responsable » retiré ; contrôles ignorés) : chacune fait échouer un essai.
+  Limites restantes (écrites pour stu-T7) : `meetings.schedule` n'a pas de paramètre de phase : une réunion de départ rattachée
+  à une autre phase que la courante demandera `meetings.schedule` puis `items.update` (non atomique) ou une évolution du
+  contrat des réunions ; une personne écrite dans un texte libre (« participants », description) n'est pas détectable ; les
+  réplications vers un point et la sauvegarde-restauration ne sont pas essayées par stu-C1 (bloc dans la définition, déjà
+  couverte par ces essais généraux).
+  Ligne proposée pour le journal des contrats (format Date | Contrat | Changement | Compatibilité), à inscrire par la
+  coordination : `2026-10-24 | src/core/contracts/method.ts | Ajout additif : STARTER_MODULE_ID = 'starter' (identifiant
+  réservé, garde par essai), schémas StarterItemSchema / StarterBlockSchema (écriture, stricts) et StarterItemReadSchema /
+  StarterBlockReadSchema (lecture, ouverts) du bloc modules.starter (éléments de départ, Q-STU-4) ; exception à « chaque module
+  valide son propre bloc » : contrôle par le noyau (core/studio/starter-items.ts), branché à l'import et à la publication par
+  stu-T7 | formatVersion inchangé, aucune migration ; une version antérieure conserve le bloc sans contrôle ni effet ; les
+  versions présentes ignorent les propriétés futures facultatives (règle d'évolution dans le contrat)`.
