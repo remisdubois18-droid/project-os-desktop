@@ -475,6 +475,48 @@ export const MethodDefinitionSchema = z.strictObject({
 });
 export type MethodDefinition = z.infer<typeof MethodDefinitionSchema>;
 
+/* ------------------------------------------------------- Éléments de départ */
+
+/**
+ * Éléments de départ d'une méthode (décision Q-STU-4, tranche de contrat `stu-C1`, option A de la réponse de la
+ * coordination du 2026-10-23) : bloc `modules.starter`, identifiant RÉSERVÉ — aucun module ne peut s'appeler
+ * `starter`. Ce bloc est validé par le noyau (`core/studio/starter-items.ts`), pas par un module : exception à la règle
+ * « chaque module valide son propre bloc », inscrite au journal des contrats.
+ *
+ * Proposés à la création d'un projet, chacun coché ou non par défaut, décochables : rien n'est créé sans la personne
+ * (D-03, R-06). Exemples modifiables, jamais une règle du noyau.
+ *
+ * Compatibilité : une installation qui ne connaît pas ce bloc le conserve tel quel (bloc d'un module inconnu, `modules`
+ * reste un enregistrement libre) ; les schémas acceptent des propriétés inconnues, pour qu'une version future puisse
+ * ajouter des propriétés sans que les versions présentes refusent la définition.
+ */
+export const STARTER_MODULE_ID = 'starter' as const;
+
+export const StarterItemSchema = z.looseObject({
+  /** Type de l'élément à créer (clé d'un type de la méthode). */
+  typeKey: keySchema,
+  title: z.string().trim().min(1, 'Titre obligatoire.').max(200),
+  /** Phase de rattachement (clé d'une phase de la méthode) ; absente : phase courante à la création. */
+  phase: keySchema.optional(),
+  /**
+   * Valeurs d'exemple ; jamais de personne, de date, de référence ni de champ calculé. Une date obligatoire du type est
+   * demandée à la personne au moment de la création du projet.
+   */
+  fields: z.record(z.string(), z.unknown()).optional(),
+  /** Coché par défaut dans la liste proposée (vrai si absent). */
+  checked: z.boolean().optional(),
+  /** Type de réunion (`modules.meetings`) pour un élément de trait `meeting` ; absent : premier type de la méthode. */
+  meetingType: keySchema.optional(),
+  /** Explication montrée à la personne qui crée le projet. */
+  description: z.string().max(2000).optional(),
+});
+export type StarterItemDef = z.infer<typeof StarterItemSchema>;
+
+export const StarterBlockSchema = z.looseObject({
+  items: z.array(StarterItemSchema).min(1, 'Au moins un élément de départ.').max(50),
+});
+export type StarterBlockDef = z.infer<typeof StarterBlockSchema>;
+
 /** Statut d'une version de méthode stockée dans un espace. */
 export const METHOD_STATUSES = ['draft', 'published', 'deprecated'] as const;
 export type MethodStatus = (typeof METHOD_STATUSES)[number];
