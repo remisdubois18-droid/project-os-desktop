@@ -644,3 +644,10 @@ Posées par la session STU (outil de question à choix), options recommandées e
   (`data-origin="pret"`), « Fournie » et « Importée » inchangées ; fichiers déclarés (passages conditionnels déjà au §5) :
   `PackDialogs.tsx`, `MethodViewer.tsx`, `labels.ts`. Essais existants : seulement des cas ajoutés ; responsable de
   `tests/unit/risks.test.ts` à confirmer par la coordination (registre : E, clos).
+- 2026-10-24 : **stu-C1 livrée sur la branche** (commits `30d4a690`, `8d3d6654`, `469f3a90` et ce commit de livraison ; base
+  fusionnée `34932a51`). Fichiers : `src/core/contracts/method.ts` (ajout additif, passage de la rangée « contrats »),
+  `src/core/studio/starter-items.ts` (nouveau, en propre), `tests/unit/stu-starter.test.ts`, `tests/integration/stu-starter.test.ts`
+  (nouveaux) ; aucun fichier hors de ceux annoncés au moment A. `npm run check` sur l'état fusionné : typage, frontières,
+  chevauchements statiques conformes ; 5 558 essais réussis ; **7 échecs, tous du lecteur ONE**, identiques à la base (environnement
+  du conteneur). Aucun écran : pas d'e2e propre ; suite e2e non relancée (aucun fichier d'interface touché). Ligne du journal des
+  contrats proposée plus haut (à inscrire par la coordination) ; demande STU-13 à transmettre à AP.
