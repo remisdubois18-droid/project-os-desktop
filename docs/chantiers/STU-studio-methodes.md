@@ -181,11 +181,21 @@ création, chez U) ; stu-T2 (après le contrat de la grille, comme le veut le pl
   éléments de… », « fiche du projet… », portée phase ou projet, condition par `condition-builder.ts`), dérogation permise,
   jalon de clôture ; bandeau « ne se modifient pas encore ici » retiré.
 - Consultation : livrables, prérequis, dérogation, clôture.
-- Simulation (gravité `warning`) : prérequis sur un type sans état de la catégorie exigée (ex. « terminé ») ; prérequis
-  sur un type qu'aucune vue ne montre ; condition jamais satisfaisable (champ `enum` comparé à une option absente) ;
-  jalon dérogeable sans prérequis. Exigence : `builtin.phases@1.0.0` (figée) reste à zéro alerte.
+- Simulation : **aucun identifiant de règle nouveau** (choix du moment A, constat NOUVEAU-STU-T1-1 : sinon
+  `SimulationPanel.tsx` et la forme des constats de `studio.readPack` changeraient). Un prérequis jamais satisfaisable est
+  signalé sous la règle existante `impossible_condition` (gravité `warning`, chemin `phases[i].exit.checks[j]` ou
+  `closure.checks[j]`), par **réutilisation** de `impossibleReasons` (`condition-analysis.ts`) avec un champ synthétique
+  « Catégorie d'état » limité aux catégories réellement présentes dans le workflow du type : par exemple « terminé » exigé
+  d'un type sans état terminé, ou d'un type sans workflow ; valeur hors des options. Pour « tous les éléments », un type
+  impossible suffit ; pour « au moins N », il faut que tous les types cités le soient. Le type sans vue reste couvert par
+  `type_without_view` (information). Exigence : `builtin.phases@1.0.0` (figée) reste à zéro alerte.
 - Rôles de projet (f) : rien à construire (phrase déjà affichée) ; l'essai « décideur sans droit » est laissé à PIL.
-- Guide : `docs/guide/05-phases-jalons.md` corrigé (file `docs/guide/**`).
+- Guide : `docs/guide/05-phases-jalons.md` corrigé (file `docs/guide/**`, à son tour).
+- Limites écrites (moment A, NOUVEAU-STU-T1-3 et 4, sans moment B) : un problème de validation sur `closure.*` ouvre
+  l'onglet « Général » et non « Phases » (`paths.ts`, non modifié) ; retirer un type, un champ ou un état ne nettoie pas
+  les prérequis qui le citent (`editing.ts`, non modifié) : un type ou un champ disparu est signalé par la validation, un
+  état ou une option disparus seulement par la simulation et seulement si le prérequis devient impossible ; le texte d'aide de `ConditionsEditor.tsx` parle de « transition » (non modifié) : l'éditeur des
+  prérequis l'encadre de sa propre explication.
 - Fichiers : `src/core/studio/milestone-editing.ts` (nouveau), `src/core/studio/simulation.ts`,
   `features/studio/ViewsPhasesEditor.tsx`, `features/studio/MilestoneEditor.tsx` (nouveau), `MethodViewer.tsx`,
   `labels.ts`, `studio.css` ; `tests/unit/stu-jalons.test.ts`, cas ajoutés à `tests/unit/studio-simulation.test.ts`,
@@ -375,7 +385,7 @@ automatique s'ils sont seulement cités ici ; à inscrire par la coordination) :
 - `src/renderer/features/studio/ViewsPhasesEditor.tsx` (COORD : `UC08.vues-studio`, `UC09.phases-studio`, `UC09.date-suggeree` ; aussi dans la fiche R) — seulement les passages de stu-T1
 - `src/renderer/features/studio/MethodViewer.tsx` (COORD : `UC38.origine-visible`) — seulement les passages de stu-T1, T3
 - `src/renderer/features/studio/StudioPage.tsx` (COORD ; U : `ERGO.gains-rapides`, `ERGO.ecrans-prioritaires`) — seulement les passages de stu-T2, T3, T6
-- `src/renderer/features/studio/CreateDialogs.tsx`, `src/renderer/features/studio/PackDialogs.tsx`, `src/renderer/features/studio/labels.ts`, `src/renderer/features/studio/studio.css` (COORD) — seulement les passages de stu-T2, T3, T6
+- `src/renderer/features/studio/CreateDialogs.tsx`, `src/renderer/features/studio/PackDialogs.tsx`, `src/renderer/features/studio/labels.ts`, `src/renderer/features/studio/studio.css` (COORD) — seulement les passages de stu-T1, T2, T3, T6
 - `src/renderer/features/studio/DraftEditor.tsx` (COORD ; AP T11) — seulement les passages de stu-T5, T7
 - `src/core/contracts/api/studio.ts`, `src/core/contracts/api/core.ts`, `src/core/contracts/entities.ts` (COORD, journal des contrats) — seulement les passages de stu-T4, T5, T6
 - `src/core/domain/migration.ts` (COORD) ; `src/core/domain/method-validation.ts` (COORD ; aussi dans la fiche R) — seulement les passages de stu-T4, T7
@@ -402,19 +412,19 @@ si R et COORD l'acceptent) ; lignes nouvelles : `UC04.methodes-pretes`, `UC04.el
 
 | Id | Statut | Objet | Bloque |
 |---|---|---|---|
-| STU-1 | en attente d'une réponse | Insérer la rangée n° 20 (§2) dans `POINTS_A_VALIDER_LICENCE.md` et la transmettre au propriétaire, avec la portée réelle d'un repli (§2 : la version 1.0.0, les projets épinglés, les copies et packs exportés gardent la mention) et la mise en forme [P] (mention courte dans le nom, complète en description) | rien (mention retirée par nouvelle version si avis défavorable) |
-| STU-2 | en attente d'une réponse | Moment A : inscrire la zone §5 et les lignes ; moment B avec U pour l'écran « Méthodes » (`ERGO.ecrans-prioritaires`) | toute construction |
-| STU-2b | en attente d'une réponse | Contrôle automatique sur la v3 (`check-overlaps --chantier STU --base origin/claude/cool-curie-c6snmd`, 2026-10-23) : 0 bloquant, 38 « à examiner » ; les fichiers partagés sont cités comme passages conditionnels (« seulement les passages de… »). Décisions de registre attendues : `simulation.ts`, `method-validation.ts`, `ViewsPhasesEditor.tsx`, `core/phases.ts` restent dans la zone du chantier R (actif) : passage partagé ou retrait ; `LibraryPage.tsx` (G) ; `docs/guide/**` (S) ; `NewProjectWizard.tsx`, `MigrationPanel.tsx`, `shell/menu/**` (U) | T1, T2, T4, T7 |
-| STU-3 | en attente d'une réponse | Contrats : éléments de départ, option A `modules.starter` ou B `formatVersion` 2 (avant le gel des versions 1.0.0, T3, T7) ; `toKey`, filiation, `from_key`/`to_key` (T4) ; `baseChecksum` facultatif (T5) ; rédaction par la coordination ou délégation avec relecture | T4, T5, T7 |
-| STU-4 | en attente d'une réponse | Ligne « Méthodes » de la grille, deux options : (A) Voir = consulter, exporter, lire les packs ; Modifier = brouillons et packs (`packs.create`) ; publier, déprécier, remettre, importer (`methods.importDefinition`, `studio.importPack`, `packs.import`, ajout depuis la bibliothèque) réservés à l'Administrateur par une case « Publier » ou par la ligne administrateur (la grille n'a que Aucun/Voir/Modifier) ; (B) `packs.import` dans Modifier. Recommandé : A (REV-ST-2 « importer pour l'Administrateur »). Pas de case « seulement ce qui le concerne » ; réglages `modules.finance` d'une méthode sur cette ligne | T2 |
-| STU-5 | en attente d'une réponse | À SD : (a) avancer T7 (packs) ; (b) modèle de document utilisable par un projet dont la méthode descend de celle du modèle ; (c) conflit « brouillon de méthode » au rejeu ; (d) mécanisme de publication connectée réutilisable | T6 (packs), T4 (fin), T5 (équipe) |
-| STU-6 | en attente d'une réponse | Places de STU dans les files `core/**` et `docs/guide/**` | guide de T1, T3 ; T4, T5 |
-| STU-7 | en attente d'une réponse | À U : étape « Éléments de départ » de l'assistant ; report du tableau de bord personnel à la migration ; `MigrationPanel.tsx` | T7, T4 |
-| STU-8 | en attente d'une réponse | Règle de mise à niveau en équipe (le point d'abord) et message d'un point plus ancien | T3, T4, T5, T6, T7 |
-| STU-9 | en attente d'une réponse | À AP et SEC : AP T11 et stu-T1/T5 touchent `DraftEditor.tsx` et `methods.updateDraft` (ordre à fixer) ; nouvelles alertes de simulation visibles dans l'inspection des extensions (`extensions/service.ts:452`, `core/extensions/plan.ts:163`, SEC) ; méthode d'une extension importée par `studio.importPack` (`extensions/service.ts:779`) non partagée en équipe ; une extension qui apporterait une méthode `pret.*` sera refusée par la réservation | T1, T3, T5, T6 |
-| STU-10 | en attente d'une réponse | À PIL : réutiliser le prédicat « lit chaque élément du projet » (D-PIL-2) pour la migration | T4 |
-| STU-11 | en attente d'une réponse | Reporter dans `DECISIONS.md` (et `QUESTIONS.md`, canal unique P-10) les réponses Q-STU-1 à Q-STU-7 avec le texte des questions (annexe A) ; noter leurs effets : écart au plan (avis juridique avant construction), dérogation à R-06 pour les méthodes prêtes à l'emploi, précision de REV-RE-5 c ; faire mettre à jour `ERGO.echelles-seuils` et le statut de `docs/ergonomie/ECHELLES.md` (U ou coordination) | avant le moment A |
-| STU-12 | en attente d'une réponse | Placer dans la file de SD les demandes STU-5 b (dépendance dure de stu-T4) et STU-5 c | fin de T4, partie équipe de T5 |
+| STU-1 | accepté (REP-20261023-STU-SAV-PIL-SEC §1.1) | Insérer la rangée n° 20 (§2) dans `POINTS_A_VALIDER_LICENCE.md` et la transmettre au propriétaire, avec la portée réelle d'un repli (§2 : la version 1.0.0, les projets épinglés, les copies et packs exportés gardent la mention) et la mise en forme [P] (mention courte dans le nom, complète en description) | rien (mention retirée par nouvelle version si avis défavorable) |
+| STU-2 | accepté (REP §1.2) | Moment A : inscrire la zone §5 et les lignes ; moment B avec U pour l'écran « Méthodes » (`ERGO.ecrans-prioritaires`) | toute construction |
+| STU-2b | tranché (REP §1.3) : passages conditionnels ; transferts de `UC12.simulation`, `UC13.studio-publication-packs`, `UC09.phases-studio` refusés | Contrôle automatique sur la v3 (`check-overlaps --chantier STU --base origin/claude/cool-curie-c6snmd`, 2026-10-23) : 0 bloquant, 38 « à examiner » ; les fichiers partagés sont cités comme passages conditionnels (« seulement les passages de… »). Décisions de registre attendues : `simulation.ts`, `method-validation.ts`, `ViewsPhasesEditor.tsx`, `core/phases.ts` restent dans la zone du chantier R (actif) : passage partagé ou retrait ; `LibraryPage.tsx` (G) ; `docs/guide/**` (S) ; `NewProjectWizard.tsx`, `MigrationPanel.tsx`, `shell/menu/**` (U) | T1, T2, T4, T7 |
+| STU-3 | accepté, option A ; contrat écrit par STU en tranche `stu-C1` avant stu-T3a (REP §1.4) | Contrats : éléments de départ, option A `modules.starter` ou B `formatVersion` 2 (avant le gel des versions 1.0.0, T3, T7) ; `toKey`, filiation, `from_key`/`to_key` (T4) ; `baseChecksum` facultatif (T5) ; rédaction par la coordination ou délégation avec relecture | T4, T5, T7 |
+| STU-4 | reporté au contrat de la grille (REP §1.5) | Ligne « Méthodes » de la grille, deux options : (A) Voir = consulter, exporter, lire les packs ; Modifier = brouillons et packs (`packs.create`) ; publier, déprécier, remettre, importer (`methods.importDefinition`, `studio.importPack`, `packs.import`, ajout depuis la bibliothèque) réservés à l'Administrateur par une case « Publier » ou par la ligne administrateur (la grille n'a que Aucun/Voir/Modifier) ; (B) `packs.import` dans Modifier. Recommandé : A (REV-ST-2 « importer pour l'Administrateur »). Pas de case « seulement ce qui le concerne » ; réglages `modules.finance` d'une méthode sur cette ligne | T2 |
+| STU-5 | transmis à SD (REP §1.6) | À SD : (a) avancer T7 (packs) ; (b) modèle de document utilisable par un projet dont la méthode descend de celle du modèle ; (c) conflit « brouillon de méthode » au rejeu ; (d) mécanisme de publication connectée réutilisable | T6 (packs), T4 (fin), T5 (équipe) |
+| STU-6 | accepté (REP §1.7) | Places de STU dans les files `core/**` et `docs/guide/**` | guide de T1, T3 ; T4, T5 |
+| STU-7 | accepté en passages C-3 (REP §1.8) | À U : étape « Éléments de départ » de l'assistant ; report du tableau de bord personnel à la migration ; `MigrationPanel.tsx` | T7, T4 |
+| STU-8 | accepté comme règle technique (REP §1.9) | Règle de mise à niveau en équipe (le point d'abord) et message d'un point plus ancien | T3, T4, T5, T6, T7 |
+| STU-9 | tranché : `ap-T11`, `stu-T5`, `stu-T7` dans l'ordre de leur moment A (REP §1.10) | À AP et SEC : AP T11 et stu-T1/T5 touchent `DraftEditor.tsx` et `methods.updateDraft` (ordre à fixer) ; nouvelles alertes de simulation visibles dans l'inspection des extensions (`extensions/service.ts:452`, `core/extensions/plan.ts:163`, SEC) ; méthode d'une extension importée par `studio.importPack` (`extensions/service.ts:779`) non partagée en équipe ; une extension qui apporterait une méthode `pret.*` sera refusée par la réservation | T1, T3, T5, T6 |
+| STU-10 | accepté : fonction unique du module d'accès, écrite par PIL ou UC08 (REP §1.11) | À PIL : réutiliser le prédicat « lit chaque élément du projet » (D-PIL-2) pour la migration | T4 |
+| STU-11 | accepté en partie : report dans `DECISIONS.md` fait ; `QUESTIONS.md` et `ECHELLES.md` reportés (REP §1.12) | Reporter dans `DECISIONS.md` (et `QUESTIONS.md`, canal unique P-10) les réponses Q-STU-1 à Q-STU-7 avec le texte des questions (annexe A) ; noter leurs effets : écart au plan (avis juridique avant construction), dérogation à R-06 pour les méthodes prêtes à l'emploi, précision de REV-RE-5 c ; faire mettre à jour `ERGO.echelles-seuils` et le statut de `docs/ergonomie/ECHELLES.md` (U ou coordination) | avant le moment A |
+| STU-12 | transmis à SD (REP §1.13) | Placer dans la file de SD les demandes STU-5 b (dépendance dure de stu-T4) et STU-5 c | fin de T4, partie équipe de T5 |
 
 ## 7. Questions au propriétaire
 
@@ -534,3 +544,34 @@ Posées par la session STU (outil de question à choix), options recommandées e
   **0 bloquant**, 38 « à examiner » (fichiers partagés de COORD, R, S, U, G cités en passages conditionnels « seulement… » ;
   décisions de registre attendues, STU-2 et STU-2b) ; verdict global « vérification incomplète » dû à des branches hors STU
   (`codex/*` introuvables, branches anciennes sans base commune).
+- 2026-10-23 15:54Z : LIV-20261023-STU-SAV-PIL-SEC reçu (rappel programmé de la coordination) : zone inscrite, réponses aux
+  demandes (§6 mis à jour) ; fusion de `origin/claude/cool-curie-c6snmd` (`70102898`).
+- 2026-10-23 : moment A de stu-T1. Contrôle automatique `check-overlaps --chantier STU` : 0 bloquant, 45 à examiner,
+  « vérification incomplète » (branches `codex/*` absentes, branches sans base commune). Revue indépendante (agent Opus 5.5,
+  xhigh, lecture seule) : « chevauchement à résoudre » limité à un nouvel identifiant de règle de simulation
+  (`SimulationPanel.tsx` non inscrit) ; aucune seconde implémentation, fonctions réellement absentes partout. Décision de la
+  session : option (b), réutilisation de la règle `impossible_condition` ; `paths.ts`, `editing.ts`, `condition-builder.ts`,
+  `ConditionsEditor.tsx`, `condition-analysis.ts`, `DraftEditor.tsx` non modifiés (limites écrites au §4) ; `labels.ts` et
+  `studio.css` ouverts à stu-T1 au §5 (NOUVEAU-STU-T1-6) ; §6 mis à jour (NOUVEAU-STU-T1-7). À signaler à la coordination :
+  CH-40 à annoter (R/STU), double `CATEGORY_LABELS` (`conditions.ts:38`, `labels.ts:18`) préexistant, e2e de stu-T1 à rejouer
+  au moment C de PIL (NOUVEAU-STU-T1-8). Construction de stu-T1 lancée.
+- 2026-10-23 : **stu-T1 livrée sur la branche** (commit de livraison ci-après ; commits « en cours » `81108c67`, `d0583353`).
+  Fichiers : `src/core/studio/milestone-editing.ts`, `src/renderer/features/studio/MilestoneEditor.tsx` (nouveaux, en propre) ;
+  passages annoncés (P-6) : `src/core/studio/simulation.ts` (appel de `milestoneProblems`, règle existante
+  `impossible_condition`), `src/renderer/features/studio/ViewsPhasesEditor.tsx` (éléments attendus, jalons, clôture ; bandeau ;
+  identifiant du sélecteur de décideur aligné sur `phases[i].exit.deciderRole`), `src/renderer/features/studio/MethodViewer.tsx`
+  (éléments attendus, prérequis, clôture), `docs/guide/05-phases-jalons.md` ; essais `tests/unit/stu-jalons.test.ts` (nouveau),
+  un cas ajouté à `tests/unit/studio-simulation.test.ts`, `tests/e2e/stu-jalons.spec.ts` (nouveau). Aucun changement de contrat.
+  Relecture hostile du code (agent Opus 5.5, xhigh) : « approuvable après corrections », 0 bloquant, 5 majeurs, 12 mineurs ;
+  majeurs corrigés (vrai champ `category` : analyse prudente et champ réel proposé ; affirmation fausse du guide et de la fiche
+  sur les états et options retirés ; sélecteur « décideur de la clôture » retiré, hors fiche et fonction de R ; messages en
+  français ; textes par défaut neutres), mineurs 6 à 10, 11 (aide de la clôture), 13, 14, 15, 17 corrigés ; mineur 12 (faux
+  négatifs) en partie (« renseignée » sans workflow, « différent de » impossible) ; mineur 16 : la décision par dérogation
+  n'est pas rejouée par l'e2e de stu-T1 (seule l'offre est vérifiée ; la décision reste couverte par `phases.spec.ts`).
+  Vérifications exécutées (Linux, conteneur) : essais capables d'échouer vérifiés par mutation (simulation débranchée : 3
+  échecs ; catégories non restreintes : 2 échecs ; e2e sur l'ancien `ViewsPhasesEditor.tsx` : échec) ; `npm run check` :
+  typage, frontières, chevauchements statiques réussis, essais 5 518 réussis, **7 échecs, tous du lecteur ONE**
+  (`documents-one`, `formats-pieces` ×2, `formats-matrix`), **identiques sur la base `70102898` sans STU** (même commande
+  sur un arbre détaché : 7 échecs) : environnement du conteneur (lecteur ONE non préparé) ; `npm run test:e2e` : 146 réussis,
+  5 ignorés, 1 échec `documents-one.spec.ts` (même cause) ; 14 parcours Studio, phases, rôles, migration, dépréciation
+  réussis. Non fait : essai par une personne, Windows. À rejouer au moment C de PIL : `stu-jalons.spec.ts`.

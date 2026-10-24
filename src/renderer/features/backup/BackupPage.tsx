@@ -3,13 +3,16 @@ import { useState } from 'react';
 import type { BackupInfo, BackupInspection } from '../../../core/contracts/api/backup';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { Badge, Button, EmptyState, ErrorBanner, formatDateTime } from '../../components/ui';
+import { Badge, Button, EmptyState, ErrorBanner, Modal, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { RestoreBackupDialog } from './RestoreBackupDialog';
-import { BACKUP_FILTERS, InspectionSummary, OperationProgress, SummaryLine, cancelledMessage, defaultBackupName, formatBytes, isCancelled, useBackupProgress } from './common';
+import { BACKUP_FILTERS, EXPORT_EXTENSION, InspectionSummary, OperationProgress, SummaryLine, cancelledMessage, defaultBackupName, formatBytes, isCancelled, useBackupProgress } from './common';
 import './backup.css';
 
-type Result = { kind: 'created'; info: BackupInfo } | { kind: 'inspected'; info: BackupInspection } | { kind: 'exported'; path: string; size: number; replaced: boolean };
+type Result =
+  | { kind: 'created'; info: BackupInfo }
+  | { kind: 'inspected'; info: BackupInspection }
+  | { kind: 'exported'; path: string; size: number; replaced: boolean; encrypted: boolean };
 
 /** Erreur « mot de passe requis » d'un fichier chiffré (details.passwordRequired, module backup). */
 const asksPassword = (e: unknown) => !!(e as { details?: { passwordRequired?: unknown } } | null)?.details?.passwordRequired;
@@ -29,6 +32,9 @@ export function BackupPage() {
   const [createPw2, setCreatePw2] = useState('');
   const [exportPw, setExportPw] = useState('');
   const [exportPw2, setExportPw2] = useState('');
+  // REV-DE-2 (SAV-1) : export chiffré par défaut ; « en clair » seulement après l'avertissement confirmé.
+  const [exportPlain, setExportPlain] = useState(false);
+  const [plainWarning, setPlainWarning] = useState(false);
   /** Fichier en attente d'un mot de passe avant vérification (enveloppe chiffrée). */
   const [inspectPending, setInspectPending] = useState<string | null>(null);
   const [inspectPw, setInspectPw] = useState('');
@@ -84,23 +90,35 @@ export function BackupPage() {
       }
     });
 
-  const exportData = () =>
+  const exportData = (plain: boolean) =>
     run('Export en cours…', async () => {
       // Destination choisie par la fenêtre du système (R-41) : `replaceConfirmed` dit si la personne a confirmé le
       // remplacement d'un fichier existant ; il est passé en `overwrite` au service, qui seul écrit.
-      const target = await call('shell.chooseSaveTarget', {
-        title: 'Exporter les données de l’espace (JSON chiffré)',
-        defaultPath: defaultBackupName(ws.data?.name ?? 'Espace', 'json', 'export'),
-        filters: [{ name: 'Export JSON chiffré', extensions: ['json'] }],
-      });
+      const target = await call('shell.chooseSaveTarget', plain
+        ? {
+            title: 'Exporter les données de l’espace (JSON en clair)',
+            defaultPath: defaultBackupName(ws.data?.name ?? 'Espace', 'json', 'export'),
+            filters: [{ name: 'Export JSON en clair', extensions: ['json'] }],
+          }
+        : {
+            title: 'Exporter les données de l’espace (chiffré)',
+            defaultPath: defaultBackupName(ws.data?.name ?? 'Espace', EXPORT_EXTENSION, 'export'),
+            filters: [{ name: 'Export chiffré Project OS', extensions: [EXPORT_EXTENSION] }],
+          });
       if (!target) return;
       // EC-61 bis : case d'anonymisation décochée par défaut (export complet) ; cochée, les autres comptes
       // sont remplacés par des pseudonymes stables « Personne N » dans le fichier produit.
-      const r = await call('backup.exportData', { destination: target.path, password: exportPw, overwrite: target.replaceConfirmed, privacy: { anonymizeOthers: anonymize } });
+      const privacy = { anonymizeOthers: anonymize };
+      const r = await call(
+        'backup.exportData',
+        plain
+          ? { destination: target.path, plain: true, overwrite: target.replaceConfirmed, privacy }
+          : { destination: target.path, password: exportPw, overwrite: target.replaceConfirmed, privacy },
+      );
       setExportPw('');
       setExportPw2('');
-      setResult({ kind: 'exported', path: r.path, size: r.size, replaced: r.replaced });
-      toast.success(`Données exportées (chiffrées)${r.anonymized ? ' (autres comptes anonymisés)' : ''}${r.replaced ? ' : fichier existant remplacé' : ''}`);
+      setResult({ kind: 'exported', path: r.path, size: r.size, replaced: r.replaced, encrypted: r.encrypted });
+      toast.success(`Données exportées (${r.encrypted ? 'chiffrées' : 'en clair'})${r.anonymized ? ' (autres comptes anonymisés)' : ''}${r.replaced ? ' : fichier existant remplacé' : ''}`);
     });
 
   return (
@@ -144,7 +162,7 @@ export function BackupPage() {
               <h2 id="backup-result-title">Données exportées</h2>
               <p className="backup-path">{result.path}</p>
               <p>
-                {formatBytes(result.size)} · JSON « project-os/export » v1 chiffré (POSENC v1)
+                {formatBytes(result.size)} · JSON « project-os/export » v1 {result.encrypted ? 'chiffré (POSENC v1)' : 'en clair (JSON non chiffré)'}
                 {result.replaced ? ' · fichier existant remplacé' : ''}
               </p>
             </>
@@ -223,7 +241,7 @@ export function BackupPage() {
         </section>
         <section className="card backup-card" aria-labelledby="backup-export">
           <h2 id="backup-export">Exporter les données</h2>
-          <p className="muted">Fichier JSON chiffré : méthodes, projets, objets, liens, propositions et historique.</p>
+          <p className="muted">Document JSON : méthodes, projets, objets, liens, propositions et historique.</p>
           <p className="muted small">
             L’export contient toutes les données de l’espace, y compris celles des autres comptes (historique,
             opérations de synchronisation, transcriptions) : à remettre seulement à une personne ayant le droit de
@@ -234,19 +252,50 @@ export function BackupPage() {
             données des autres comptes (recommandé pour transmettre l’export)
           </label>
           <p className="muted small">Cochée : noms et identifiants des autres comptes remplacés par « Personne 1 », « Personne 2 »… ; votre nom reste. Décochée : export complet.</p>
-          <div className="form-field">
-            <label htmlFor="backup-export-pw">Mot de passe de l’export</label>
-            <input id="backup-export-pw" type="password" autoComplete="off" value={exportPw} onChange={(e) => setExportPw(e.target.value)} />
-          </div>
-          <div className="form-field">
-            <label htmlFor="backup-export-pw2">Confirmation</label>
-            <input id="backup-export-pw2" type="password" autoComplete="off" value={exportPw2} onChange={(e) => setExportPw2(e.target.value)} />
-          </div>
-          {exportPw2.length > 0 && exportPw !== exportPw2 && <p className="field-error">Les deux mots de passe ne correspondent pas.</p>}
-          <p className="muted small">8 caractères minimum ; sans ce mot de passe le fichier est illisible, aucune récupération possible.</p>
-          <Button disabled={running || !passwordOk(exportPw, exportPw2)} onClick={() => void exportData()}>
-            Exporter les données (JSON chiffré)…
-          </Button>
+          <fieldset className="form-field">
+            <legend>Forme de l’export</legend>
+            <label className="checkbox">
+              <input type="radio" name="backup-export-form" checked={!exportPlain} onChange={() => setExportPlain(false)} disabled={running} /> Chiffré
+              par un mot de passe (recommandé)
+            </label>
+            <label className="checkbox">
+              <input
+                type="radio"
+                name="backup-export-form"
+                checked={exportPlain}
+                onChange={() => {
+                  // Mot de passe jamais conservé : effacé en passant à l'export en clair.
+                  setExportPw('');
+                  setExportPw2('');
+                  setExportPlain(true);
+                }}
+                disabled={running}
+              /> En
+              clair, lisible par un autre logiciel
+            </label>
+          </fieldset>
+          {!exportPlain && (
+            <>
+              <div className="form-field">
+                <label htmlFor="backup-export-pw">Mot de passe de l’export</label>
+                <input id="backup-export-pw" type="password" autoComplete="off" value={exportPw} onChange={(e) => setExportPw(e.target.value)} />
+              </div>
+              <div className="form-field">
+                <label htmlFor="backup-export-pw2">Confirmation</label>
+                <input id="backup-export-pw2" type="password" autoComplete="off" value={exportPw2} onChange={(e) => setExportPw2(e.target.value)} />
+              </div>
+              {exportPw2.length > 0 && exportPw !== exportPw2 && <p className="field-error">Les deux mots de passe ne correspondent pas.</p>}
+              <p className="muted small">8 caractères minimum ; sans ce mot de passe le fichier est illisible, aucune récupération possible.</p>
+              <Button disabled={running || !passwordOk(exportPw, exportPw2)} onClick={() => void exportData(false)}>
+                Exporter les données (chiffré)…
+              </Button>
+            </>
+          )}
+          {exportPlain && (
+            <Button disabled={running} onClick={() => setPlainWarning(true)}>
+              Exporter les données en clair…
+            </Button>
+          )}
         </section>
       </div>
 
@@ -301,6 +350,38 @@ export function BackupPage() {
       </section>
 
       {restore && <RestoreBackupDialog initialPath={restore.path} onClose={() => setRestore(null)} />}
+      {plainWarning && (
+        <Modal
+          title="Exporter en clair ?"
+          onClose={() => setPlainWarning(false)}
+          footer={
+            <>
+              <Button onClick={() => setPlainWarning(false)}>Annuler</Button>
+              <Button
+                variant="danger"
+                disabled={running}
+                onClick={() => {
+                  setPlainWarning(false);
+                  void exportData(true);
+                }}
+              >
+                Exporter en clair
+              </Button>
+            </>
+          }
+        >
+          <p>Le fichier sera lisible par quiconque l’obtient : aucun mot de passe ne le protège.</p>
+          <p>
+            Il contient toutes les données de l’espace, y compris celles des autres comptes
+            {anonymize ? ' (leurs noms seront remplacés par des pseudonymes)' : ' (cochez l’anonymisation pour remplacer leurs noms)'}, et des
+            données propres à ce PC.
+          </p>
+          <p className="muted small">
+            Si l’application s’arrête brutalement pendant l’écriture, un fichier temporaire en clair dont le nom finit par
+            « .project-os-tmp » peut rester dans le dossier choisi : supprimez-le.
+          </p>
+        </Modal>
+      )}
     </div>
   );
 }
