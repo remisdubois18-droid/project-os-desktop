@@ -51,7 +51,7 @@ export const services_1_0_0: MethodDefinition = {
       refPrefix: 'CH',
       titleLabel: 'Changement demandé',
       description: 'Modification du service ou de son infrastructure, évaluée et autorisée avant réalisation. ' + EX,
-      traits: ['change'],
+      traits: [],
       workflow: 'changement',
       fields: [
         {
@@ -59,7 +59,7 @@ export const services_1_0_0: MethodDefinition = {
           label: 'Catégorie',
           type: 'enum',
           defaultValue: 'normal',
-          description: 'Standard : préautorisé et répétitif ; normal : évalué puis autorisé ; urgent : autorisé en procédure accélérée. ' + EX,
+          description: 'Standard : répétitif et déjà maîtrisé, autorisé sans nouvelle évaluation ; normal : évalué puis autorisé ; urgent : évalué puis autorisé au plus vite, par exemple en comité restreint. ' + EX,
           options: [
             { key: 'standard', label: 'Standard' },
             { key: 'normal', label: 'Normal' },
@@ -67,13 +67,14 @@ export const services_1_0_0: MethodDefinition = {
           ],
         },
         { key: 'demandeur', label: 'Demandeur', type: 'person' },
+        { key: 'responsable', label: 'Responsable du changement', type: 'person' },
         { key: 'description', label: 'Description', type: 'longtext' },
         { key: 'impact', label: 'Impact évalué', type: 'longtext', description: 'Effets sur le service et ses utilisateurs, risques, interruption prévue.' },
         { key: 'plan_retour', label: 'Plan de retour arrière', type: 'longtext', description: 'Comment revenir à l’état précédent si le changement échoue.' },
         { key: 'date_prevue', label: 'Date prévue', type: 'date' },
         { key: 'bilan', label: 'Bilan après réalisation', type: 'longtext' },
       ],
-      roles: { assignee: 'demandeur', date: 'date_prevue', description: 'description' },
+      roles: { assignee: 'responsable', date: 'date_prevue', description: 'description' },
     },
     {
       key: 'mise_en_production',
@@ -363,6 +364,8 @@ export const services_1_0_0: MethodDefinition = {
         { key: 'realise', label: 'Réalisé, à revoir', category: 'active' },
         { key: 'clos', label: 'Clos', category: 'done' },
         { key: 'refuse', label: 'Refusé', category: 'cancelled' },
+        { key: 'retire', label: 'Retiré', category: 'cancelled' },
+        { key: 'echoue', label: 'Échoué, retour arrière', category: 'cancelled', color: '#b91c1c' },
       ],
       transitions: [
         {
@@ -375,7 +378,18 @@ export const services_1_0_0: MethodDefinition = {
           ],
         },
         { from: ['evalue'], to: 'autorise', label: 'Autoriser', commentRequired: true },
+        {
+          from: ['enregistre'],
+          to: 'autorise',
+          label: 'Autoriser (changement standard)',
+          conditions: [
+            { op: 'eq', field: 'categorie', value: 'standard', message: 'Seul un changement standard est autorisé sans évaluation.' },
+            { op: 'filled', field: 'plan_retour', message: 'Décrivez le plan de retour arrière.' },
+          ],
+        },
         { from: ['autorise'], to: 'realise', label: 'Déclarer réalisé' },
+        { from: ['autorise'], to: 'retire', label: 'Retirer', commentRequired: true },
+        { from: ['realise'], to: 'echoue', label: 'Déclarer échoué (retour arrière fait)', commentRequired: true },
         { from: ['realise'], to: 'clos', label: 'Clore après revue', conditions: [{ op: 'filled', field: 'bilan', message: 'Écrivez le bilan après réalisation.' }] },
         { from: ['enregistre', 'evalue'], to: 'refuse', label: 'Refuser', commentRequired: true },
         { from: ['refuse'], to: 'enregistre', label: 'Rouvrir', commentRequired: true },
@@ -393,7 +407,7 @@ export const services_1_0_0: MethodDefinition = {
         { key: 'annulee', label: 'Annulée', category: 'cancelled' },
       ],
       transitions: [
-        { from: ['planifiee'], to: 'en_cours', label: 'Démarrer' },
+        { from: ['planifiee'], to: 'en_cours', label: 'Démarrer', conditions: [{ op: 'filled', field: 'changement', message: 'Indiquez le changement autorisé que livre cette mise en production.' }] },
         { from: ['en_cours'], to: 'reussie', label: 'Réussie', conditions: [{ op: 'filled', field: 'verifications', message: 'Notez les vérifications faites.' }] },
         { from: ['en_cours'], to: 'retour_arriere', label: 'Retour arrière', commentRequired: true },
         { from: ['planifiee'], to: 'annulee', label: 'Annuler', commentRequired: true },
@@ -525,7 +539,7 @@ export const services_1_0_0: MethodDefinition = {
   phases: [
     {
       key: 'conception',
-      label: 'Conception du service',
+      label: 'Préparation du service',
       description: 'Décrire le service, convenir des engagements, préparer la transition.',
       deliverableTypes: ['engagement', 'document'],
       suggestedDurationDays: 30,
@@ -542,7 +556,7 @@ export const services_1_0_0: MethodDefinition = {
     },
     {
       key: 'transition',
-      label: 'Transition',
+      label: 'Mise en œuvre',
       description: 'Réaliser les changements autorisés et les mettre en production avec un retour arrière possible.',
       deliverableTypes: ['changement', 'mise_en_production', 'action'],
       ownerRole: 'chef_projet',
@@ -551,7 +565,8 @@ export const services_1_0_0: MethodDefinition = {
         derogable: true,
         deciderRole: 'comite_changements',
         checks: [
-          { kind: 'all_items', typeKeys: ['changement'], scope: 'project', condition: closed, message: 'Tous les changements sont clos ou refusés.' },
+          { kind: 'min_items', typeKeys: ['changement'], scope: 'project', min: 1, condition: done, message: 'Au moins un changement est clos après revue.' },
+          { kind: 'all_items', typeKeys: ['changement'], scope: 'project', condition: closed, message: 'Tous les changements sont clos, refusés, retirés ou échoués.' },
           { kind: 'min_items', typeKeys: ['mise_en_production'], scope: 'project', min: 1, condition: done, message: 'Au moins une mise en production a réussi.' },
         ],
       },
@@ -569,6 +584,7 @@ export const services_1_0_0: MethodDefinition = {
         deciderRole: 'responsable_service',
         checks: [
           { kind: 'all_items', typeKeys: ['incident'], scope: 'project', condition: { op: 'any', conditions: [closed, { op: 'in', field: 'gravite', values: ['moyenne', 'basse'] }] }, message: 'Aucun incident critique ou de gravité haute ne reste ouvert.' },
+          { kind: 'all_items', typeKeys: ['engagement'], scope: 'project', condition: { op: 'any', conditions: [{ op: 'not', condition: done }, { op: 'filled', field: 'mesure' }] }, message: 'Chaque engagement convenu a sa mesure constatée.' },
           { kind: 'min_items', typeKeys: ['document'], scope: 'project', min: 1, condition: { op: 'all', conditions: [done, { op: 'eq', field: 'nature', value: 'bilan_demarrage' }] }, message: 'Le bilan du démarrage est validé.' },
         ],
       },
@@ -585,7 +601,7 @@ export const services_1_0_0: MethodDefinition = {
   },
   views: [
     { key: 'engagements', label: 'Engagements de service', kind: 'list', typeKeys: ['engagement'], columns: ['ref', 'title', 'state', 'indicateur', 'cible', 'mesure'] },
-    { key: 'changements', label: 'Changements', kind: 'list', typeKeys: ['changement'], columns: ['ref', 'title', 'state', 'categorie', 'demandeur', 'date_prevue'] },
+    { key: 'changements', label: 'Changements', kind: 'list', typeKeys: ['changement'], columns: ['ref', 'title', 'state', 'categorie', 'responsable', 'date_prevue'] },
     { key: 'tableau_changements', label: 'Tableau des changements', kind: 'kanban', typeKeys: ['changement'] },
     { key: 'mises_en_production', label: 'Mises en production', kind: 'list', typeKeys: ['mise_en_production'], columns: ['ref', 'title', 'state', 'changement', 'debut', 'fin'] },
     { key: 'incidents', label: 'Incidents', kind: 'list', typeKeys: ['incident'], columns: ['ref', 'title', 'state', 'gravite', 'traitant'] },
@@ -673,7 +689,7 @@ export const services_1_0_0: MethodDefinition = {
     starter: {
       items: [
         { key: 'fiche_service', typeKey: 'document', title: 'Décrire le service', phase: 'conception', fields: { nature: 'catalogue', description: 'Ce que fait le service, pour qui, ses heures et ses contacts.' } },
-        { key: 'premier_engagement', typeKey: 'engagement', title: 'Disponibilité du service', phase: 'conception', fields: { indicateur: 'Disponibilité mensuelle', cible: '99 % des heures ouvrées' }, checked: false },
+        { key: 'premier_engagement', typeKey: 'engagement', title: 'Disponibilité du service', phase: 'conception', fields: { indicateur: 'Disponibilité mensuelle' }, checked: false },
         { key: 'plan_transition', typeKey: 'document', title: 'Établir le plan de transition', phase: 'conception', fields: { nature: 'plan_transition' } },
         { key: 'comite', typeKey: 'reunion', title: 'Premier comité des changements', meetingType: 'comite_changements' },
       ],
