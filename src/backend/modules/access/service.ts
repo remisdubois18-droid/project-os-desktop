@@ -116,6 +116,9 @@ export const ACCESS_NOTICES: string[] = [
 /** Délai pendant lequel un refus identique n'est pas réinscrit (le suivant indique le nombre de répétitions). */
 const DENIAL_REPEAT_MS = 60_000;
 
+/** Refus d'une lecture décidée à blanc (D-SEC-11) : texte fixe, jamais rendu au client, sans nom ni élément. */
+const BLANK_READ_REFUSAL = 'Lecture refusée (décision à blanc).';
+
 /** Libellé d'un projet absent de la liste des projets du compte, dans un refus ou un aperçu (R3-K-4, M2R1-K-1). */
 const MASKED_PROJECT = '(projet non visible)';
 
@@ -626,6 +629,9 @@ export class AccessService {
     // Décision sans résoudre les noms (second tour d'`acces-resume-projet`, charge : `UNRESOLVED_NAMES`) ; un refus
     // est redécidé (logique pure, même sens) avec la règle de la liste des projets du compte (`listsProject`).
     if (decideServiceWrite({ ...common, projectName: UNRESOLVED_NAMES }).allowed) return { allowed: true };
+    // D-SEC-11 (tranche uc08-BLANC) : une lecture décidée à blanc et refusée n'a pas de message rendu (les modules n'en
+    // gardent que le sens) — il n'est pas fabriqué (liste des projets du compte, noms) : même sens, sans son coût.
+    if (readRule && readRule.nature === 'read' && readRule.status !== 'always') return { allowed: false, message: BLANK_READ_REFUSAL };
     const visible = this.listedMemo(account);
     const verdict = decideServiceWrite({ ...common, projectName: (id) => (visible(id) ? this.projectName(id) : MASKED_PROJECT) });
     return verdict.allowed ? verdict : { allowed: false, message: verdict.message, details: verdict.details };
