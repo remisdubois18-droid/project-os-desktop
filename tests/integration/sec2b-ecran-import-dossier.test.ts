@@ -40,6 +40,8 @@ interface FolderImportReport {
 }
 let folderImportAllowed: (projectId: string) => Promise<boolean>;
 let importFolder: (projectId: string, scan: DocumentScan, typeKey: string, selected: ReadonlySet<string>) => Promise<FolderImportReport>;
+/** Sélection par défaut de l'écran lui-même (`defaultSelection`), pas une copie. */
+let defaultSelection: (scan: DocumentScan) => Set<string>;
 let resetExpectedAccount: () => void;
 
 const WS = { kind: 'workspace' } as const;
@@ -116,13 +118,17 @@ describe('SEC-2b — écran d’import d’un dossier : rien de créé hors lot'
   /** Ce que l'écran fait : examen du dossier, sélection par défaut (ou forcée), puis `importFolder`. */
   async function screen(projectId: string, dir: string, force = false) {
     const scan = await app.call('imports.scanDocuments', { projectId, directory: dir });
-    const selected = new Set(scan.files.filter((f) => force || (!f.problem && !f.match)).map((f) => f.fileName));
+    const selected = force ? new Set(scan.files.map((f) => f.fileName)) : defaultSelection(scan);
     return { scan, selected, report: await importFolder(projectId, scan, scan.typeKey!, selected) };
   }
 
   beforeAll(async () => {
     ({ resetExpectedAccount } = (await import(RUNTIME.client)) as { resetExpectedAccount: typeof resetExpectedAccount });
-    ({ folderImportAllowed, importFolder } = (await import(RUNTIME.screen)) as { folderImportAllowed: typeof folderImportAllowed; importFolder: typeof importFolder });
+    ({ folderImportAllowed, importFolder, defaultSelection } = (await import(RUNTIME.screen)) as {
+      folderImportAllowed: typeof folderImportAllowed;
+      importFolder: typeof importFolder;
+      defaultSelection: typeof defaultSelection;
+    });
     env = testEnv();
     app = env.makeApp();
     current = app;

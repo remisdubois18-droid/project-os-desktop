@@ -4,13 +4,15 @@
  * 1. Bruno (Contributeur : ligne Documents sans ligne Import) : « Importer des documents… » absent ; l'administrateur et
  *    Rita (lignes Documents et Import) le voient ;
  * 2. droit du lot retiré pendant que l'écran est ouvert : clic sur « Importer » → refus clair, aucun document créé ;
- * 3. droit du lot retiré pendant l'import (entre deux fichiers) : compte rendu « lot non enregistré » qui nomme les
- *    documents créés ; plus de bouton d'import ; « Relister les fichiers » : fichiers reconnus, rien de coché → aucun
- *    doublon ;
- * 4. ligne Documents retirée pendant l'import : import arrêté, lot tracé, refus rappelé au compte rendu.
+ * 3. droit du lot retiré pendant l'import (entre le 1er et le 2e fichier) : l'écran relit les droits avant chaque
+ *    fichier et s'arrête — 1 seul document créé (reprise R3) ; compte rendu « lot non enregistré » qui le nomme ; plus de
+ *    bouton d'import ; « Relister les fichiers » : le document créé est reconnu, non coché → aucun doublon ;
+ * 4. ligne Documents retirée pendant l'appel du 2e fichier : « Annuler » est désactivé pendant l'import (reprise R4) ;
+ *    refus du noyau, import arrêté, lot tracé, refus rappelé au compte rendu.
  * Le retrait d'un droit « pendant l'import » est fait par le noyau réel (changement de rôle par l'administrateur), au
- * moment exact où l'écran envoie son 2e `documents.importFile` : le canal IPC du processus principal est enveloppé pour
- * ce seul essai (aucun appel n'est simulé ni sa réponse remplacée).
+ * moment exact où l'écran envoie son 2e `documents.importFile` (appel en vol) ou juste après son 1er (entre deux
+ * fichiers) : le canal IPC du processus principal est enveloppé pour ce seul essai (aucun appel n'est simulé ni sa
+ * réponse remplacée).
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -46,11 +48,19 @@ type Step = { method: string; params?: unknown } | { setRole: string; permission
  * Fait, dans le processus principal et d'un seul tenant, des appels au nom de l'administrateur (`owner`), puis reprend
  * le compte `back` : l'écran ne voit pas l'administrateur (son onglet et son état restent), seulement les notifications.
  * `when: 'second-file'` : le faire au moment où l'écran envoie son 2e `documents.importFile` (l'appel part ensuite tel
- * quel ; une seule fois). Rend les résultats des appels (`when: 'now'`).
+ * quel ; une seule fois) ; `hold` : attendre d'abord `__posRelease()` (l'import reste en cours). `when: 'after-first-file'` :
+ * le faire juste après l'exécution du 1er `documents.importFile`, avant sa réponse (l'écran le voit avant le fichier
+ * suivant). Rend les résultats des appels (`when: 'now'`).
  */
-async function asOwner(app: ElectronApplication, ids: { owner: string; back: string }, steps: Step[], when: 'now' | 'second-file' = 'now'): Promise<unknown[]> {
+async function asOwner(
+  app: ElectronApplication,
+  ids: { owner: string; back: string },
+  steps: Step[],
+  when: 'now' | 'second-file' | 'after-first-file' = 'now',
+  hold = false,
+): Promise<unknown[]> {
   return app.evaluate(
-    async ({ ipcMain, BrowserWindow }, { ids, steps, when }) => {
+    async ({ ipcMain, BrowserWindow }, { ids, steps, when, hold }) => {
       type Handler = (event: unknown, payload: { method: string; params?: unknown }) => Promise<{ ok: boolean; data?: unknown; error?: { message: string } }>;
       const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, Handler> })._invokeHandlers;
       const original = handlers.get('pos:invoke')!;
@@ -75,16 +85,26 @@ async function asOwner(app: ElectronApplication, ids: { owner: string; back: str
       let files = 0;
       ipcMain.removeHandler('pos:invoke');
       ipcMain.handle('pos:invoke', async (event, payload: { method: string; params?: unknown }) => {
-        if (payload?.method === 'documents.importFile' && ++files === 2) {
+        if (payload?.method !== 'documents.importFile') return original(event, payload);
+        ++files;
+        if (when === 'after-first-file' && files === 1) {
+          const r = await original(event, payload);
           ipcMain.removeHandler('pos:invoke');
           ipcMain.handle('pos:invoke', original as never);
+          await run(event);
+          return r;
+        }
+        if (when === 'second-file' && files === 2) {
+          ipcMain.removeHandler('pos:invoke');
+          ipcMain.handle('pos:invoke', original as never);
+          if (hold) await new Promise<void>((resolve) => ((globalThis as unknown as { __posRelease: () => void }).__posRelease = resolve));
           await run(event);
         }
         return original(event, payload);
       });
       return [];
     },
-    { ids, steps, when },
+    { ids, steps, when, hold },
   );
 }
 
@@ -160,37 +180,44 @@ test('import d’un dossier : bouton absent sans droit, refus sans création, co
   await expect(page.getByRole('button', { name: 'Importer un fichier…' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Importer des documents…' })).toHaveCount(0);
 
-  // 3. Droit du lot retiré entre le 1er et le 2e fichier : compte rendu exact, puis aucun doublon.
+  // 3. Droit du lot retiré entre le 1er et le 2e fichier : arrêt avant le 2e (1 document créé), compte rendu exact, puis
+  //    aucun doublon.
   await asOwner(app, ids, [ritaWrites(['documents', 'imports'])]);
   await openImports('Beta');
   await listFolder();
-  await asOwner(app, ids, [ritaWrites(['documents'])], 'second-file');
+  await asOwner(app, ids, [ritaWrites(['documents'])], 'after-first-file');
   await page.getByRole('button', { name: 'Importer 3 documents' }).click();
   const incomplete = page.getByTestId('imports-docs-incomplete');
   await expect(incomplete).toBeVisible();
   await expect(incomplete.getByRole('alert')).toContainText('Le lot d’import n’a pas été enregistré');
-  await expect(page.getByTestId('imports-docs-created-count')).toHaveText('3 documents ont été créés avant ce refus et restent dans le projet, sans lot d’import qui les rattache :');
-  await expect(page.getByTestId('imports-docs-created').locator('li')).toHaveText([
-    'DOC-1 « Budget » (fichier Budget.txt)',
-    'DOC-2 « Note de cadrage » (fichier Note de cadrage.txt)',
-    'DOC-3 « Planning » (fichier Planning.txt)',
-  ]);
+  await expect(incomplete.getByRole('alert')).toContainText('Import arrêté : votre compte n’a plus la permission « Enregistrer des documents importés »');
+  await expect(page.getByTestId('imports-docs-created-count')).toHaveText('1 document a été créé et reste dans le projet, sans lot d’import qui le rattache :');
+  await expect(page.getByTestId('imports-docs-created').locator('li')).toHaveText(['DOC-1 « Budget » (fichier Budget.txt)']);
   await expect(page.getByRole('button', { name: /^Importer \d/ })).toHaveCount(0);
-  expect(await documentsOf(projects[1]!.id)).toEqual({ refs: ['DOC-1', 'DOC-2', 'DOC-3'], batches: 0 });
-  // Le droit du lot revient (pour relire et constater l'absence de doublon) : nouvelle lecture, rien de coché.
+  expect(await documentsOf(projects[1]!.id)).toEqual({ refs: ['DOC-1'], batches: 0 });
+  // Le droit du lot revient (pour relire et constater l'absence de doublon) : nouvelle lecture ; le document créé est
+  // reconnu et non coché, seuls les deux fichiers jamais importés le sont.
   await asOwner(app, ids, [ritaWrites(['documents', 'imports'])]);
   await page.getByRole('button', { name: 'Relister les fichiers' }).click();
   await expect(page.locator('tr[data-file="Budget.txt"]')).toContainText('Un document porte déjà ce titre : DOC-1');
   await expect(page.getByLabel('Importer Budget.txt')).not.toBeChecked();
-  await expect(page.getByRole('button', { name: 'Importer 0 document' })).toBeDisabled();
-  expect(await documentsOf(projects[1]!.id)).toEqual({ refs: ['DOC-1', 'DOC-2', 'DOC-3'], batches: 0 });
+  await expect(page.getByLabel('Importer Planning.txt')).toBeChecked();
+  await expect(page.getByRole('button', { name: 'Importer 2 documents' })).toBeEnabled();
+  expect(await documentsOf(projects[1]!.id)).toEqual({ refs: ['DOC-1'], batches: 0 });
   await page.getByRole('button', { name: 'Annuler' }).click();
 
   // 4. Ligne Documents retirée entre le 1er et le 2e fichier : import arrêté, lot tracé, refus rappelé.
   await openImports('Gamma');
   await listFolder();
-  await asOwner(app, ids, [ritaWrites(['imports'])], 'second-file');
+  await asOwner(app, ids, [ritaWrites(['imports'])], 'second-file', true);
   await page.getByRole('button', { name: 'Importer 3 documents' }).click();
+  // Import en cours (2e fichier retenu) : « Annuler » est désactivé (R4), l'écran ne se ferme pas sur un import en cours.
+  await expect(page.getByRole('button', { name: 'Annuler' })).toBeDisabled();
+  await app.evaluate(async () => {
+    const g = globalThis as unknown as { __posRelease?: () => void };
+    while (!g.__posRelease) await new Promise((r) => setTimeout(r, 20));
+    g.__posRelease();
+  });
   await expect(page.getByRole('status').filter({ hasText: 'document importé' })).toHaveText('1 document importé, 1 ignoré, 1 en erreur.');
   await expect(page.getByRole('alert').first()).toContainText('Import arrêté après un refus');
   await expect(page.getByRole('button', { name: /^Importer \d/ })).toHaveCount(0);
