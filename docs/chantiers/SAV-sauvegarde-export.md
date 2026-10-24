@@ -215,7 +215,7 @@ Contrôle automatique `node scripts/controle/check-overlaps.mjs --chantier SAV` 
 
 ### 4.C Dossier synchronisé (REV-DE-3 e) [P]
 
-- Fonction `detectSyncedFolder(path, { env, platform, home, realpath })` → `null` ou `{ service, root }` dans
+- Fonction `detectSyncedFolder(path, { env, platform, home, resolve, exists })` → `null` ou `{ service, root }` dans
   `src/backend/modules/backup/synced-folder.ts`. Le dossier proposé pour un nouvel espace **n'existe pas encore** : la
   fonction prend **le plus proche parent existant**, en calcule le chemin réel (seul accès au système de fichiers, injecté
   pour les essais ; jamais de liste d'un dossier, jamais le chemin réel rendu à l'appelant), puis compare **le texte** de ce
@@ -557,6 +557,42 @@ que la méthode inconnue ; ne jamais rendre `vaultPath`). Employer `callIfAllowe
   du coffre, clé du mot de passe ; `synced-folder.ts` (partie libre de SAV-6) ; leurs essais. Aucun branchement dans `index.ts`,
   `backup.ts`, l'écran ni `Welcome.tsx`.
 
+### SAV-2 et SAV-6, parties libres — relecture (2026-10-24)
+
+Construction `35f89436` ; relecture hostile (agent distinct, Opus 5.5 xhigh, lecture seule, 28 mutations sur copies) :
+**« approuvée sous réserve »**, aucun bloquant ; corrections dans le commit suivant :
+
+- **Lecture du réglage** : fichier absent → vide ; erreur du système (droits, antivirus, dossier à la place du fichier) →
+  l'erreur remonte, rien n'est renommé ; **version plus récente → lecture seule** (rien rendu ni modifié, `CONFLICT` « mettez
+  le logiciel à jour ») ; JSON invalide → gardé à côté sous un nom unique (date + aléa), renommage avec reprises, remis en place
+  si l'écriture du fichier neuf échoue ; **entrées validées une à une** (une entrée invalide ne fait perdre que son espace).
+  Règle écrite : tout champ ajouté fait passer la version à 2.
+- **Indication « illisible » par espace** (`clearedFor`) : le réglage d'un espace ne la lève pas pour les autres.
+- **Identifiants d'espace** : motif des clés du coffre, `__proto__`, `constructor`, `prototype` refusés ; `Map` interne.
+- **Schéma prêt pour SAV-3 et SAV-5** : `host` (nom de la machine : un profil itinérant qui suit la personne ne sauvegarde pas
+  sans confirmation), `files[].directory`, `pendingReservation`, `update(id, configuredAt attendu, …)` (un passage tardif
+  n'écrit rien dans un réglage refait), liste des fichiers rognée à 200 ; dates ISO et chemins absolus exigés ; erreurs de
+  validation rendues en `PosError`.
+- **État du coffre** : plus de comparaison de textes d'erreur ; l'appelant dit si `vault.status` est enregistrée
+  (`ctx.app.dispatcher.methods()`).
+- **Dossier synchronisé** : bibliothèques SharePoint (`<profil>\<organisation>\<bibliothèque>`, organisation tirée de
+  `OneDrive - <organisation>`) ; règle « ..x » de `util/paths.ts` ; profil comparé tel quel et résolu ; chemin relatif ou UNC →
+  `null` sans résolution (aucun accès au serveur) ; casse ignorée sous macOS aussi pour `Library`/`CloudStorage` ;
+  proposition bornée (100), prudente (erreur → `null`), nom fourni accepté, « (n) » existant retiré.
+- **Limites écrites** (en-tête de `synced-folder.ts`) : MEGA, Sync, Tresorit, Proton Drive, pCloud en lecteur virtuel, Google
+  Drive en dossier miroir, Dropbox hors du profil, « Bureau et Documents » d'iCloud ; SharePoint seulement si l'organisation
+  est connue par une variable de OneDrive.
+- **Décision de conception (constat 20)** : pour la **destination** de la sauvegarde programmée, un dossier synchronisé est
+  seulement **signalé** (une archive chiffrée dans le nuage est une copie hors du PC valable) ; la proposition d'un dossier du
+  PC est réservée au dossier d'un **espace** (création, restauration).
+- Essais : 10 (magasin) et 37 (détection) ; mutations rejouées : 8 sur 8 du magasin et 7 sur 7 de la détection détectées
+  (version future acceptée, schéma non strict, borne, droits du dossier, erreur de lecture, passage tardif, indication par
+  espace, identifiants ; comparaison brute ou résolue de la variable, variable relative, « ..x », profil résolu, SharePoint,
+  UNC).
+- **D-24** (COORD, `util/files.ts`) : temporaires `<fichier>.tmp-<pid>` de `writePrivateFileDurable` laissés par un arrêt
+  brutal jamais retirés (mineur 12).
+- Contrôle des chevauchements de cette construction : `--base 68f61cc46` (fusion de l'assemblage dans la branche) : 0 bloquant.
+
 ## Journal
 
 - 2026-10-23 : lectures obligatoires et revue ; état réel relevé ; 295 essais rejoués, verts ; fiche v1 poussée (`ffbea6ed`).
@@ -570,3 +606,4 @@ que la méthode inconnue ; ne jamais rendre `vaultPath`). Employer `callIfAllowe
 - 2026-10-24 : moment A de SAV-1b : chevauchement à résoudre (D-19 à D-21) ; SAV-1b en attente, aucun code écrit.
 - 2026-10-24 : SAV-1 intégrée par la coordination ; accord du propriétaire pour construire SAV-2 à SAV-5 ; moment A de SAV-2.
 - 2026-10-24 : moment A de SAV-2 : chevauchement à résoudre (ordre de passage, D-23) ; parties libres construites.
+- 2026-10-24 : parties libres de SAV-2 et SAV-6 construites (`35f89436`), relues (approuvées sous réserve), corrigées.
