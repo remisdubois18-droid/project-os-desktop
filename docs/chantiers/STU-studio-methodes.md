@@ -389,7 +389,7 @@ automatique s'ils sont seulement cités ici ; à inscrire par la coordination) :
 - `src/renderer/features/studio/DraftEditor.tsx` (COORD ; AP T11) — seulement les passages de stu-T5, T7
 - `src/core/contracts/api/studio.ts`, `src/core/contracts/api/core.ts`, `src/core/contracts/entities.ts` (COORD, journal des contrats) — seulement les passages de stu-T4, T5, T6
 - `src/core/domain/migration.ts` (COORD) ; `src/core/domain/method-validation.ts` (COORD ; aussi dans la fiche R) — seulement les passages de stu-T4, T7
-- `src/core/contracts/method.ts` (COORD, journal des contrats ; option A ou B de STU-3) — seulement les passages de stu-T7
+- `src/core/contracts/method.ts` (COORD, journal des contrats ; option A retenue) — seulement les passages de stu-C1, stu-T7
 - `src/renderer/features/studio/ModulesEditor.tsx` (COORD : `UC17.blocs-studio`) — seulement les passages de stu-T7
 - `src/core/journal/action-labels.ts` (COORD) — seulement les passages de stu-T3
 - `src/backend/modules/core/methods.ts`, `src/backend/modules/core/project-migration.ts`, `src/backend/modules/core/migrations.ts`, `src/backend/modules/core/handlers.ts`, `src/backend/modules/core/phases.ts`, `src/backend/modules/core/projects.ts` (file `core/**` avec UC08) — seulement les passages de stu-T3, T4, T5
@@ -424,6 +424,7 @@ si R et COORD l'acceptent) ; lignes nouvelles : `UC04.methodes-pretes`, `UC04.el
 | STU-9 | tranché : `ap-T11`, `stu-T5`, `stu-T7` dans l'ordre de leur moment A (REP §1.10) | À AP et SEC : AP T11 et stu-T1/T5 touchent `DraftEditor.tsx` et `methods.updateDraft` (ordre à fixer) ; nouvelles alertes de simulation visibles dans l'inspection des extensions (`extensions/service.ts:452`, `core/extensions/plan.ts:163`, SEC) ; méthode d'une extension importée par `studio.importPack` (`extensions/service.ts:779`) non partagée en équipe ; une extension qui apporterait une méthode `pret.*` sera refusée par la réservation | T1, T3, T5, T6 |
 | STU-10 | accepté : fonction unique du module d'accès, écrite par PIL ou UC08 (REP §1.11) | À PIL : réutiliser le prédicat « lit chaque élément du projet » (D-PIL-2) pour la migration | T4 |
 | STU-11 | accepté en partie : report dans `DECISIONS.md` fait ; `QUESTIONS.md` et `ECHELLES.md` reportés (REP §1.12) | Reporter dans `DECISIONS.md` (et `QUESTIONS.md`, canal unique P-10) les réponses Q-STU-1 à Q-STU-7 avec le texte des questions (annexe A) ; noter leurs effets : écart au plan (avis juridique avant construction), dérogation à R-06 pour les méthodes prêtes à l'emploi, précision de REV-RE-5 c ; faire mettre à jour `ERGO.echelles-seuils` et le statut de `docs/ergonomie/ECHELLES.md` (U ou coordination) | avant le moment A |
+| STU-13 | en attente d'une réponse | À AP (P-9) : le bloc `modules.starter` (stu-C1) n'est pas un bloc « non reconnu » ; le message de l'assistant d'administration qui l'annonce « non envoyé » devient inexact (revue du moment A de stu-C1, C7) | rien chez STU |
 | STU-12 | transmis à SD (REP §1.13) | Placer dans la file de SD les demandes STU-5 b (dépendance dure de stu-T4) et STU-5 c | fin de T4, partie équipe de T5 |
 
 ## 7. Questions au propriétaire
@@ -575,3 +576,30 @@ Posées par la session STU (outil de question à choix), options recommandées e
   sur un arbre détaché : 7 échecs) : environnement du conteneur (lecteur ONE non préparé) ; `npm run test:e2e` : 146 réussis,
   5 ignorés, 1 échec `documents-one.spec.ts` (même cause) ; 14 parcours Studio, phases, rôles, migration, dépréciation
   réussis. Non fait : essai par une personne, Windows. À rejouer au moment C de PIL : `stu-jalons.spec.ts`.
+- 2026-10-24 : moment A de stu-C1. Contrôle automatique : 0 bloquant (mêmes « à examiner », verdict « vérification
+  incomplète » des branches `codex/*`). Revue indépendante (agent Opus 5.5, xhigh, lecture seule) : « chevauchement à
+  résoudre » limité aux passages non inscrits sur `src/core/domain/method-validation.ts` (et `manager.ts` de DATA,
+  `core/methods.ts` de la file `core/**`) ; aucune implémentation existante d'éléments de départ ; identifiant `starter` libre ;
+  option A confirmée par lecture (bloc d'un module inconnu conservé partout). Décision de la session : **aucun de ces trois
+  fichiers n'est touché** ; contrat dans `method.ts` (rangée « contrats », libre) ; contrôle dans `src/core/studio/starter-items.ts`
+  (zone propre), branché sur l'avertissement à l'import et le refus à la publication par stu-T7, à son tour dans la file
+  `core/**` (sémantique des blocs de modules, écart EC-15).
+- 2026-10-24 : **stu-C1 construite** : `StarterItemSchema`, `StarterBlockSchema`, `STARTER_MODULE_ID` (`src/core/contracts/method.ts`,
+  schémas tolérant les propriétés inconnues pour les versions futures) ; `starterItems`, `starterBlockIssues`
+  (`src/core/studio/starter-items.ts`) : structure, type, phase, type de réunion connus ; interdits (personne, responsable même
+  en texte, date, référence, champ calculé, champ inconnu) ; mêmes fonctions que la création d'un élément (`initialFieldValues`,
+  `applyFormulas`, `missingRequired`, `evaluateRules`) ; une date obligatoire est demandée à la création du projet (stu-T7).
+  Essais : `tests/unit/stu-starter.test.ts` (7, dont la garde « aucun module ni espace d'API nommé `starter` »),
+  `tests/integration/stu-starter.test.ts` (2 : brouillon, publication, copie, nouvelle version, migration, import, aller-retour
+  de pack) ; capacité d'échouer vérifiée par mutation (interdit « responsable » retiré, contrôles bloquants ignorés : échecs) ;
+  **essai réel sur la version précédente** : le même parcours d'intégration, dans un arbre détaché à `70102898` (sans stu-C1),
+  passe (2/2) : une installation qui ne connaît pas le bloc le conserve.
+  Texte proposé pour le journal des contrats (à inscrire par la coordination) : « 2026-10-24 — `method.ts` : ajout additif
+  `STARTER_MODULE_ID = 'starter'` (identifiant réservé, aucun module ne peut le porter), `StarterItemSchema`, `StarterBlockSchema`
+  (bloc `modules.starter`, éléments de départ, décision Q-STU-4) ; schémas ouverts aux propriétés inconnues ; exception à
+  « chaque module valide son propre bloc » : contrôlé par le noyau (`core/studio/starter-items.ts`) ; `formatVersion` inchangé ;
+  aucune migration. »
+  Limites (revue du moment A) : jusqu'à stu-T7, le Studio range `starter` dans « Autres blocs conservés tels quels »
+  (`ModulesEditor.tsx`), sans édition ni retrait, et la publication ne contrôle pas encore le bloc (C10) ; une réunion de départ
+  sera créée par `meetings.schedule` (type de réunion) et un document sans fichier (C6, à stu-T7) ; l'assistant d'administration
+  d'AP annonce « blocs non reconnus : non envoyés » pour `starter` (C7) : à transmettre à AP (demande STU-13).
