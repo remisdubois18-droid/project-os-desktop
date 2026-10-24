@@ -6,6 +6,9 @@
  * les synchronisations (`syncs`, `getSync`) et le retrait restent permis ».
  * Partagé par `connectors-usage-guard.test.ts`, `connectors-usage-guard-catalogue.test.ts` (règle 5) et les quatre fichiers
  * par genre (`-carddav`, `-ldap`, `-feed`, `-git`), que leurs tranches inversent chacune de leur côté sans toucher ce fichier.
+ * Option `rest` (tranche CF1a) : démarre aussi le serveur REST simulé (profil générique) à côté du serveur WebDAV, le rend
+ * en `g.rest`, le remet à zéro avant chaque essai, et `expectRefusedEverywhere` exige alors aussi son journal vide. Sans
+ * elle, rien ne change pour les fichiers qui l'emploient (`connectors-rest.test.ts` l'emploie).
  */
 import { afterAll, afterEach, beforeAll, beforeEach, expect } from 'vitest';
 import { join } from 'node:path';
@@ -17,6 +20,7 @@ import type { BackendModule, ModuleContext } from '../../src/backend/modules/typ
 import type { SpreadsheetConfig } from '../../src/core/contracts/api/connectors';
 import { CSV_BOM, csvLines } from '../../src/core/domain/csv';
 import { startSimulatedWebdav, type SimulatedWebdav } from '../helpers/simulated/webdav-server';
+import { startSimulatedRest, type SimulatedRest } from '../helpers/simulated/rest-server';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 export const PASSWORD = 'mot-de-passe-application-SIMULE';
@@ -34,6 +38,8 @@ export const SOURCE_CONFIG: SpreadsheetConfig = {
 
 export interface GuardEnv {
   dav: SimulatedWebdav;
+  /** Serveur REST simulé (option `rest`), sinon absent. */
+  rest?: SimulatedRest;
   env: TestEnv;
   app: BackendApp;
   access: ModuleContext;
@@ -66,19 +72,25 @@ function withUsage(m: BackendModule, usage: UsageContext): BackendModule {
 
 /**
  * Inscrit les crochets de l'essai et rend l'environnement courant (serveur commun, espace neuf à chaque essai).
- * `usage` : accès de la règle d'usage au catalogue, à la place de celui de la version (`DEFAULT_USAGE_CONTEXT`).
+ * `usage` : accès de la règle d'usage au catalogue, à la place de celui de la version (`usageContextFor(session)`).
+ * `rest` : serveur REST simulé démarré aussi (`g.rest`).
  */
-export function useGuardEnvironment(options: { usage?: UsageContext } = {}): GuardEnv {
+export function useGuardEnvironment(options: { usage?: UsageContext; rest?: boolean } = {}): GuardEnv {
   const g = {} as GuardEnv;
   const contexts = new Map<string, ModuleContext>();
   beforeAll(async () => {
     g.dav = await startSimulatedWebdav();
+    if (options.rest) g.rest = await startSimulatedRest();
   });
-  afterAll(() => g.dav.close());
+  afterAll(async () => {
+    await g.dav.close();
+    await g.rest?.close();
+  });
   beforeEach(async () => {
     g.dav.files.clear();
     g.dav.log.length = 0;
     g.dav.set({ auth: `basic:alice:${PASSWORD}`, failNext: {}, delayMs: 0, noEtag: false, redirect: false, slowBodyMs: 0, hooks: {} });
+    g.rest?.reset();
     g.env = testEnv();
     contexts.clear();
     g.app = g.env.makeApp({
@@ -137,6 +149,7 @@ export async function expectRefusedEverywhere(g: GuardEnv, id: string, motive: R
   const before = new Map(g.dav.files);
   const label = (await g.app.call('connectors.get', { id })).label;
   g.dav.log.length = 0;
+  if (g.rest) g.rest.log.length = 0;
   const refused = { code: 'VALIDATION', message: expect.stringMatching(motive) };
   const rev = () => g.app.call('connectors.get', { id }).then((c) => c.rev);
   await expect(g.app.call('connectors.testRemote', { id }), 'test').rejects.toMatchObject(refused);
@@ -146,6 +159,7 @@ export async function expectRefusedEverywhere(g: GuardEnv, id: string, motive: R
   await expect(g.app.call('connectors.setPolicy', { id, rev: await rev(), policy: { mode: 'confirm' } }), 'politique').rejects.toMatchObject(refused);
   await expect(g.app.call('connectors.update', { id, rev: await rev(), label: 'Nouveau nom' }), 'modification d’un libellé').rejects.toMatchObject(refused);
   expect(g.dav.log.map((l) => `${l.method} ${l.path}`), 'aucune requête').toEqual([]);
+  if (g.rest) expect(g.rest.log.map((l) => `${l.method} ${l.path}`), 'aucune requête REST').toEqual([]);
   expect(g.dav.files, 'fichier distant intact').toEqual(before);
   // Lire et retirer une connexion inutilisable restent permis.
   expect((await g.app.call('connectors.get', { id })).label, 'libellé inchangé').toBe(label);
@@ -158,7 +172,9 @@ export async function expectRefusedEverywhere(g: GuardEnv, id: string, motive: R
   expect((await g.app.call('connectors.setSecret', { id, secret: PASSWORD })).hasSecret, 'secret enregistré').toBe(true);
   await expect(g.app.call('connectors.testRemote', { id }), 'toujours refusée, secret enregistré de nouveau').rejects.toMatchObject(refused);
   expect(g.dav.log, 'aucune requête pour lire ni pour le secret').toEqual([]);
+  if (g.rest) expect(g.rest.log, 'aucune requête REST pour lire ni pour le secret').toEqual([]);
   const archived = await g.app.call('connectors.archive', { id, rev: await rev(), reason: 'Forme non traitée par cette version' });
   expect(archived.archivedAt).not.toBeNull();
   expect(g.dav.log, 'aucune requête, retrait compris').toEqual([]);
+  if (g.rest) expect(g.rest.log, 'aucune requête REST, retrait compris').toEqual([]);
 }
