@@ -2,6 +2,8 @@
 import type { FieldValue } from '../../core/contracts/entities';
 import type { FieldDef } from '../../core/contracts/method';
 import { displayValue } from '../../core/domain/fields';
+import { usePeople } from './people-context';
+import { PersonInput } from './PersonInput';
 
 export interface ReferenceOption {
   id: string;
@@ -34,6 +36,8 @@ export function FieldInput({
   'aria-labelledby'?: string | undefined;
   'aria-invalid'?: boolean | undefined;
 }) {
+  // Personnes proposées (PIL-P, REV-PI-3) : seulement sous le contexte posé par le cadre de l'espace ; jamais au Studio.
+  const people = usePeople();
   const common = { id, name: def.key, disabled, 'aria-describedby': describedBy, 'aria-invalid': invalid, 'aria-required': def.required === true || undefined };
   if (def.formula) {
     const shown = displayValue(def, value ?? null);
@@ -116,8 +120,10 @@ export function FieldInput({
       );
     case 'url':
       return <input {...common} type="url" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} />;
-    case 'text':
     case 'person':
+      // Valeur non textuelle (donnée ancienne ou importée) : montrée vide plutôt que d'interrompre l'écran.
+      return <PersonInput {...common} value={typeof value === 'string' ? value : ''} onChange={(v) => onChange(v)} choices={people} />;
+    case 'text':
     default:
       return <input {...common} type="text" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} />;
   }

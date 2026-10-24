@@ -2150,3 +2150,10 @@ ONE F1 Linux et XLSB F2 partiels intégrés ; rapports et preuves dans RAPPORT_R
 COORD propose relance ONE-ENGINE WindowsCLI, P6septchemins annoncés dans fiche.
 Même propriétaireFORMATS ; compte/JobN, workflowCOORD, XLSBFORMATS distincts.
 Pas de nouvelle adoptionAspose ; aucune qualification ni activation anticipée.
+
+### LIV-20261023-STU-SAV-PIL-SEC
+
+Zones de STU, SAV et PIL inscrites au registre ; réponses aux demandes de STU, SAV, PIL et SEC : `docs/coordination/reponses/REP-20261023-STU-SAV-PIL-SEC.md`.
+Fiches fusionnées sans code (STU `5a5bc87d`, SAV `0bdaabbd`, PIL `195e2db8`) ; fiche SEC `1bb0a3e9` copiée seule (commit PAUSE sur sa branche).
+Transfert à SAV de `features/backup/**` (U) et de `backup/{archive,index}.ts` (DATA) : CH-110 « accepté ». Preuve : `npm run lint:overlaps` code 0 ;
+contrôles ciblés STU, SAV, PIL, SEC sans bloquant (vérification incomplète : branches `codex/*` absentes). Consigne à transmettre à chaque session par la coordination.
