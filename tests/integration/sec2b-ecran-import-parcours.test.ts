@@ -5,17 +5,30 @@
  * vrai client de l'interface. Le pont de test est fidèle au preload : `app.invoke` avec le compte attendu (garde U-16 a),
  * notifications `data.changed` branchées sur `app.onChange` (le client observe les changements de compte). `before`
  * agit pendant l'appel (avant son exécution : appel déjà parti), `after` entre deux appels (après l'exécution, avant la
- * réponse : l'écran voit le changement avant son appel suivant).
+ * réponse : l'écran voit le changement avant son appel suivant). `fail` simule la panne d'une lecture (sans l'exécuter).
+ *
+ * Limite (exacte, mesurée ici) : au plus un document est créé après le changement (celui dont l'appel est en vol) ; si le
+ * changement retire le droit du lot ou change le compte, le lot n'est pas enregistré et **tous** les documents déjà
+ * créés par l'import restent sans lot ; le compte rendu les nomme si l'écran est encore ouvert ; s'il a été quitté,
+ * l'écran retient l'import en mémoire de la fenêtre et le rappelle à sa réouverture, au seul compte du clic.
  *
  * Affirmé :
  * - F1 (R1) : compte changé pendant l'import (appel en vol, ou entre deux fichiers) → aucun appel d'écriture au nom du
  *   nouveau compte, aucun lot enregistré à son nom ; écran quitté → la boucle s'arrête, le lot des fichiers créés est
  *   enregistré (tous tracés) ;
- * - R3 : droit du lot retiré entre deux fichiers → arrêt avant le fichier suivant (1 document sans lot au plus, aucun
- *   refus inscrit) ; droit de création retiré entre deux fichiers → arrêt, lot tracé ;
+ * - R3 : droit du lot retiré entre deux fichiers → arrêt avant le fichier suivant (le document déjà créé reste sans lot,
+ *   aucun refus inscrit) ; droit de création retiré entre deux fichiers → arrêt, lot tracé ;
+ * - limite : droit du lot retiré pendant l'appel du 3e fichier sur 4 → 3 documents sans lot, tous nommés ; compte changé
+ *   écran quitté → tous sans lot, rappel retenu pour le seul compte du clic ;
  * - F3 (R2) : compte devenu partiel (SEC-4) entre l'examen et le clic → refus, rien de créé ; entre deux fichiers → arrêt
- *   (1 document sans lot au plus) ;
- * - F4 (R4) : écran quitté puis rouvert pendant l'import → aucun doublon ;
+ *   (le document déjà créé reste sans lot) ;
+ * - F4 (R4) : écran quitté puis rouvert pendant l'import → aucun doublon ; dossier relu par un second écran pendant
+ *   l'appel d'un fichier → le fichier créé entre-temps n'est pas réimporté (R4 résiduel, correspondance relue au clic) ;
+ *   deux fichiers de même titre dans un même import restent importés ;
+ * - écran quitté pendant les lectures qui précèdent un fichier → aucun appel d'écriture du nouveau compte (contrôle final
+ *   de la relecture) ; écran quitté pendant les lectures du clic → import non commencé ;
+ * - lecture des droits en échec → message propre (jamais « le compte a changé »), lot enregistré si la relecture finale
+ *   confirme le compte et son droit ;
  * - un fichier à motif n'est jamais importé, même coché ;
  * - N1 : pour un compte partiel sans droit du lot, le motif SEC-4 passe avant le motif SEC-2b.
  */
@@ -38,6 +51,7 @@ interface FolderImportReport {
   interrupted: string | null;
   batch: ImportBatchDetail | null;
   batchError: { code: string; message: string } | null;
+  accountId: string | null | undefined;
 }
 type ImportFolder = (
   projectId: string,
@@ -51,6 +65,8 @@ let importFolder: ImportFolder;
 let defaultSelection: (scan: DocumentScan) => Set<string>;
 let clientCall: (method: string, params?: unknown) => Promise<unknown>;
 let resetExpectedAccount: () => void;
+let rememberUnrecorded: (projectId: string, report: FolderImportReport) => void;
+let unrecordedFor: (projectId: string, accountId: string | undefined) => FolderImportReport[];
 
 const WS = { kind: 'workspace' } as const;
 const group = (g: string, nature: 'read' | 'write'): AccessPermission => ({ grant: { kind: 'group', group: g, nature }, scope: WS });
@@ -70,11 +86,14 @@ type Hook = ((method: string, params: unknown) => Promise<void>) | null;
 let current: BackendApp | null = null;
 let before: Hook = null;
 let after: Hook = null;
+/** Panne simulée d'une lecture : l'appel n'est pas exécuté, le client reçoit une erreur. */
+let fail: ((method: string) => boolean) | null = null;
 const log: { method: string; ok: boolean; code?: string; actor: string }[] = [];
 const bridge = {
   platform: process.platform,
   invoke: async (method: string, params: unknown, options?: { expectedAccountId?: string | null }) => {
     if (before) await before(method, params);
+    if (fail?.(method)) return { ok: false, error: { code: 'INTERNAL', message: 'panne simulée' } };
     const actor = current!.requireSession().actor.name;
     const r = await current!.invoke(method as never, params as never, options);
     log.push({ method, ok: r.ok, code: r.ok ? undefined : r.error.code, actor });
@@ -165,7 +184,12 @@ describe('SEC-2b — reprise : import de dossier arrêté au changement de compt
     };
     resetExpectedAccount = client.resetExpectedAccount;
     clientCall = client.call;
-    ({ importFolder, defaultSelection } = (await import(RUNTIME.screen)) as { importFolder: ImportFolder; defaultSelection: typeof defaultSelection });
+    ({ importFolder, defaultSelection, rememberUnrecorded, unrecordedFor } = (await import(RUNTIME.screen)) as {
+      importFolder: ImportFolder;
+      defaultSelection: typeof defaultSelection;
+      rememberUnrecorded: typeof rememberUnrecorded;
+      unrecordedFor: typeof unrecordedFor;
+    });
     env = testEnv();
     app = env.makeApp();
     current = app;
@@ -194,8 +218,16 @@ describe('SEC-2b — reprise : import de dossier arrêté au changement de compt
   beforeEach(() => {
     before = null;
     after = null;
+    fail = null;
     log.length = 0;
   });
+  /** Hook qui agit une seule fois, au k-ième appel de `m`. */
+  const onCall = (m: string, k: number, act: () => Promise<void>): Hook => {
+    let seen = 0;
+    return async (method) => {
+      if (method === m && ++seen === k) await act();
+    };
+  };
 
   it('F1 — compte changé pendant l’appel du 2e fichier : arrêt, aucun appel d’écriture au nom du nouveau compte, aucun lot', async () => {
     const projectId = await newProject();
@@ -219,8 +251,8 @@ describe('SEC-2b — reprise : import de dossier arrêté au changement de compt
     expect(report.batch).toBeNull();
     expect(report.batchError?.message).toMatch(/jamais enregistré au nom d’un autre compte/);
     expect(writes()).toEqual(['documents.importFile Testeur ok', 'documents.importFile Bruno CONFLICT']);
-    // Le document créé sous l'administrateur avant le changement reste sans lot (au plus un par changement) ; le compte
-    // rendu le nomme. Bruno n'a rien créé.
+    // Le document créé sous l'administrateur avant le changement reste sans lot (le lot n'est pas enregistré : tous les
+    // documents déjà créés par l'import restent sans lot) ; le compte rendu le nomme. Bruno n'a rien créé.
     expect(report.created.map((c) => c.ref)).toEqual(['DOC-1']);
     expect(await state(projectId, ownerId)).toEqual({ refs: ['DOC-1 A'], untraced: ['DOC-1 A par Testeur'], batches: 0 });
   }, 60_000);
@@ -283,7 +315,7 @@ describe('SEC-2b — reprise : import de dossier arrêté au changement de compt
     expect(await state(projectId, ownerId)).toEqual({ refs: ['DOC-1 A'], untraced: [], batches: 1 });
   }, 60_000);
 
-  it('R3 — droit du lot retiré entre deux fichiers : arrêt avant le fichier suivant, 1 document sans lot, aucun refus inscrit', async () => {
+  it('R3 — droit du lot retiré entre deux fichiers : arrêt avant le fichier suivant, le document déjà créé reste sans lot, aucun refus inscrit', async () => {
     await ritaFull();
     const projectId = await newProject();
     const { scan, selected } = await open(ritaId, projectId, folder(['A.docx', 'B.docx', 'C.docx']));
@@ -333,7 +365,7 @@ describe('SEC-2b — reprise : import de dossier arrêté au changement de compt
     expect(await state(projectId, ritaId)).toEqual({ refs: [], untraced: [], batches: 0 });
   }, 60_000);
 
-  it('F3 — compte devenu partiel entre deux fichiers : arrêt avant le fichier suivant (1 document sans lot au plus)', async () => {
+  it('F3 — compte devenu partiel entre deux fichiers : arrêt avant le fichier suivant (le document déjà créé reste sans lot)', async () => {
     await ritaFull();
     const projectId = await newProject();
     const { scan, selected } = await open(ritaId, projectId, folder(['N1.docx', 'N2.docx', 'N3.docx']));
@@ -370,6 +402,160 @@ describe('SEC-2b — reprise : import de dossier arrêté au changement de compt
     expect(second!.created.map((c) => c.fileName)).toEqual(['Y.docx', 'Z.docx']);
     const seen = await state(projectId, ownerId);
     expect(seen).toEqual({ refs: ['DOC-1 X', 'DOC-2 Y', 'DOC-3 Z'], untraced: [], batches: 2 });
+  }, 60_000);
+
+  it('limite — droit du lot retiré pendant l’appel du 3e fichier sur 4 : 1 document créé après le changement, les 3 documents de l’import sans lot, tous nommés', async () => {
+    await ritaFull();
+    const projectId = await newProject();
+    const { scan, selected } = await open(ritaId, projectId, folder(['A.docx', 'B.docx', 'C.docx', 'D.docx']));
+    before = onFile(3, async () => {
+      const hook = before;
+      before = null;
+      await setRita([READALL, group('documents', 'write')]);
+      before = hook;
+    });
+    const d0 = denials();
+    const report = await importFolder(projectId, scan, scan.typeKey!, selected);
+    before = null;
+    expect(report.rows.map((r) => [r.fileName, r.outcome])).toEqual([
+      ['A.docx', 'created'],
+      ['B.docx', 'created'],
+      ['C.docx', 'created'],
+      ['D.docx', 'skipped'],
+    ]);
+    expect(report.interrupted).toMatch(/plus la permission « Enregistrer des documents importés »/);
+    expect(report.batchError?.message).toMatch(/lot d’import n’a pas été enregistré/);
+    expect(report.created.map((c) => c.ref)).toEqual(['DOC-1', 'DOC-2', 'DOC-3']);
+    expect(writes()).toEqual(['documents.importFile Rita ok', 'documents.importFile Rita ok', 'documents.importFile Rita ok']);
+    expect(denials()).toBe(d0);
+    expect((await state(projectId, ritaId)).untraced).toEqual(['DOC-1 A par Rita', 'DOC-2 B par Rita', 'DOC-3 C par Rita']);
+  }, 60_000);
+
+  it('limite — écran quitté et compte changé pendant l’appel du 3e fichier : tous les documents sans lot, rappel retenu pour le seul compte du clic', async () => {
+    const projectId = await newProject();
+    const { scan, selected } = await open(ownerId, projectId, folder(['A.docx', 'B.docx', 'C.docx', 'D.docx']));
+    let mounted = true;
+    after = onFile(3, async () => {
+      after = null;
+      mounted = false; // « Membres » : l'écran est démonté…
+      await clientCall('access.selectAccount', { accountId: brunoId }); // … puis Bruno est choisi
+    });
+    const report = await importFolder(projectId, scan, scan.typeKey!, selected, undefined, () => mounted);
+    expect(writes()).toEqual(['documents.importFile Testeur ok', 'documents.importFile Testeur ok', 'documents.importFile Testeur ok']);
+    expect(report.interrupted).toMatch(/^Import arrêté : l’écran d’import a été quitté/);
+    expect(report.batch).toBeNull();
+    expect(report.batchError?.message).toMatch(/jamais enregistré au nom d’un autre compte/);
+    expect(report.accountId).toBe(ownerId);
+    expect((await state(projectId, ownerId)).untraced).toEqual(['DOC-1 A par Testeur', 'DOC-2 B par Testeur', 'DOC-3 C par Testeur']);
+    // Ce que fait l'écran quitté (`run`) : l'import est retenu ; rappelé à l'administrateur, jamais à Bruno.
+    rememberUnrecorded(projectId, report);
+    expect(unrecordedFor(projectId, brunoId)).toEqual([]);
+    expect(unrecordedFor(projectId, ownerId).flatMap((r) => r.created.map((c) => c.ref))).toEqual(['DOC-1', 'DOC-2', 'DOC-3']);
+  }, 60_000);
+
+  it('écran quitté et Bruno choisi pendant la relecture du dossier avant le 2e fichier : contrôle final, aucun appel d’écriture de Bruno', async () => {
+    const projectId = await newProject();
+    const { scan, selected } = await open(ownerId, projectId, folder(['A.docx', 'B.docx', 'C.docx']));
+    let mounted = true;
+    // 1er `imports.scanDocuments` : relecture du clic ; 2e : relecture avant le 2e fichier (après exécution, avant réponse).
+    after = onCall('imports.scanDocuments', 2, async () => {
+      after = null;
+      mounted = false;
+      await clientCall('access.selectAccount', { accountId: brunoId });
+    });
+    const report = await importFolder(projectId, scan, scan.typeKey!, selected, undefined, () => mounted);
+    expect(report.rows.map((r) => r.outcome)).toEqual(['created', 'skipped', 'skipped']);
+    expect(report.interrupted).toMatch(/^Import arrêté : l’écran d’import a été quitté/);
+    expect(writes()).toEqual(['documents.importFile Testeur ok']);
+    expect(log.filter((l) => l.actor === 'Bruno').map((l) => l.method)).not.toContain('documents.importFile');
+  }, 60_000);
+
+  it('écran quitté pendant les lectures du clic : import non commencé, aucun appel d’écriture, aucun lot', async () => {
+    const projectId = await newProject();
+    const { scan, selected } = await open(ownerId, projectId, folder(['A.docx', 'B.docx']));
+    let mounted = true;
+    after = onCall('imports.scanDocuments', 1, async () => {
+      after = null;
+      mounted = false;
+    });
+    const d0 = denials();
+    const report = await importFolder(projectId, scan, scan.typeKey!, selected, undefined, () => mounted);
+    expect(report.refused).toBe('Import non commencé : l’écran d’import a été quitté. Aucun document n’a été créé.');
+    expect(writes()).toEqual([]);
+    expect(denials()).toBe(d0);
+    expect(await state(projectId, ownerId)).toEqual({ refs: [], untraced: [], batches: 0 });
+  }, 60_000);
+
+  it('lecture des droits en échec avant le 2e fichier (même compte) : message propre, jamais « le compte a changé », lot enregistré après relecture', async () => {
+    const projectId = await newProject();
+    const { scan, selected } = await open(ownerId, projectId, folder(['A.docx', 'B.docx', 'C.docx']));
+    let reads = 0;
+    fail = (m) => m === 'access.myPermissions' && ++reads === 2;
+    const report = await importFolder(projectId, scan, scan.typeKey!, selected);
+    fail = null;
+    expect(report.interrupted).toBe('Import arrêté : les droits de votre compte n’ont pas pu être relus ; les fichiers suivants n’ont pas été importés.');
+    expect(report.rows.map((r) => r.outcome)).toEqual(['created', 'skipped', 'skipped']);
+    expect(report.batch?.counts).toEqual(expect.objectContaining({ created: 1, skipped: 2 }));
+    expect(writes()).toEqual(['documents.importFile Testeur ok', 'imports.recordDocuments Testeur ok']);
+    expect(await state(projectId, ownerId)).toEqual({ refs: ['DOC-1 A'], untraced: [], batches: 1 });
+  }, 60_000);
+
+  it('lecture des droits en échec au clic, puis à la fin : refus propre ; lot non enregistré avec son propre motif', async () => {
+    const projectId = await newProject();
+    const dir = folder(['A.docx', 'B.docx']);
+    let { scan, selected } = await open(ownerId, projectId, dir);
+    fail = (m) => m === 'access.status';
+    const refused = await importFolder(projectId, scan, scan.typeKey!, selected);
+    fail = null;
+    expect(refused.refused).toBe('Import refusé : les droits de votre compte n’ont pas pu être lus. Aucun document n’a été créé.');
+    expect(writes()).toEqual([]);
+    // Lectures du clic (1), avant le 2e fichier (2) réussies ; la relecture finale (3) échoue.
+    ({ scan, selected } = await open(ownerId, projectId, dir));
+    let reads = 0;
+    fail = (m) => m === 'access.myPermissions' && ++reads === 3;
+    const report = await importFolder(projectId, scan, scan.typeKey!, selected);
+    fail = null;
+    expect(report.interrupted).toBeNull();
+    expect(report.batch).toBeNull();
+    expect(report.batchError?.message).toBe('Le lot d’import n’a pas été enregistré : les droits de votre compte n’ont pas pu être relus (un lot n’est enregistré qu’une fois le compte du clic et son droit confirmés).');
+    expect(report.created.map((c) => c.ref)).toEqual(['DOC-1', 'DOC-2']);
+    expect(writes()).toEqual(['documents.importFile Testeur ok', 'documents.importFile Testeur ok']);
+  }, 60_000);
+
+  it('R4 résiduel — dossier relu par un second écran pendant l’appel de Y, second import ensuite : Y n’est pas réimporté (correspondance relue au clic)', async () => {
+    const projectId = await newProject();
+    const dir = folder(['X.docx', 'Y.docx', 'Z.docx']);
+    const first = await open(ownerId, projectId, dir);
+    let mounted = true;
+    let again: DocumentScan | null = null;
+    before = onFile(2, async () => {
+      const hook = before;
+      before = null;
+      mounted = false; // premier écran démonté, nouvel écran : lecture faite avant l'exécution de l'appel de Y
+      again = (await clientCall('imports.scanDocuments', { projectId, directory: dir })) as DocumentScan;
+      before = hook;
+    });
+    const r1 = await importFolder(projectId, first.scan, first.scan.typeKey!, first.selected, undefined, () => mounted);
+    before = null;
+    expect(r1.created.map((c) => c.fileName)).toEqual(['X.docx', 'Y.docx']);
+    const selected = defaultSelection(again!);
+    expect([...selected]).toEqual(['Y.docx', 'Z.docx']); // Y n'existait pas encore à la lecture
+    const r2 = await importFolder(projectId, again!, again!.typeKey!, selected);
+    expect(r2.rows).toEqual([
+      { fileName: 'X.docx', outcome: 'skipped', message: 'Déjà présent : DOC-1 « X »' },
+      { fileName: 'Y.docx', outcome: 'skipped', message: 'Non importé : depuis la lecture du dossier, un document porte ce titre : DOC-2 « Y ».' },
+      expect.objectContaining({ fileName: 'Z.docx', outcome: 'created' }),
+    ]);
+    expect(await state(projectId, ownerId)).toEqual({ refs: ['DOC-1 X', 'DOC-2 Y', 'DOC-3 Z'], untraced: [], batches: 2 });
+  }, 60_000);
+
+  it('deux fichiers de même titre dans un même import : tous deux importés (la correspondance gagnée par cet import ne compte pas)', async () => {
+    const projectId = await newProject();
+    const { scan, selected } = await open(ownerId, projectId, folder(['Plan.docx', 'Plan.txt']));
+    expect(selected.size).toBe(2);
+    const report = await importFolder(projectId, scan, scan.typeKey!, selected);
+    expect(report.rows.map((r) => r.outcome)).toEqual(['created', 'created']);
+    expect(await state(projectId, ownerId)).toEqual({ refs: ['DOC-1 Plan', 'DOC-2 Plan'], untraced: [], batches: 1 });
   }, 60_000);
 
   it('un fichier à motif n’est jamais importé, même coché', async () => {
