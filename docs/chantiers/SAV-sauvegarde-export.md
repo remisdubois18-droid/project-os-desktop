@@ -409,9 +409,91 @@ Total ≈ **10,5 jours** de session, hors attente des demandes.
 - **v2.1** : corrections du tour 2 seulement ; le verdict « approuvée sous réserve » porte sur ces corrections. Les
   tranches de code feront chacune l'objet de leur propre relecture.
 
+### Moment A de SAV-1 (2026-10-23)
+
+- Contrôle `check-overlaps --chantier SAV --base origin/claude/cool-curie-c6snmd` : 8 `HORS_ATTRIBUTION` et 3 `MODIF_CONCURRENTE`
+  **faux positifs** : le commit `5e12c9e7` de cette branche est une recopie par erreur du commit de coordination `70102898`
+  (même arbre `56645f63`, même parent, même patch-id ; erreur de SAV : `--amend` après une fusion en avance rapide ; la
+  réécriture forcée a été refusée, la fusion `3e5087e4` rattache `70102898` ; effet net nul, vérifié par la revue).
+  Proposition à CTRL/COORD : ignorer dans l'outil les commits dont le patch-id est déjà dans l'assemblage.
+- Revue indépendante (agent distinct, Opus 5.5 xhigh, lecture seule) : **« vérification incomplète »**. Aucune seconde
+  implémentation de l'export en clair dans aucune branche ; `export-target.ts` non modifié ailleurs ; SEC ne touche pas
+  `backup.ts`. Constats à trancher par la coordination (demandes D-11 à D-14) :
+  - **D-11 (NOUVEAU-2)** : SEC-2c est **déjà construite** sur la branche SEC (`ece3bdc1`, `68297d69`, tête `3d187b4f`) et modifie
+    `backup/index.ts` (l. 32 et l. 391-420, gestionnaires `backup.audit*`), alors que l'ordre O-5 (publié à 15:48, après ces
+    commits) met SAV-1 d'abord. Ordre à confirmer et livrer aux deux sessions. SAV-1 ne touche ni la l. 32 ni les l. 388-420, ni
+    la signature ou le comportement de `writePosencExport` (appelée par `backup.auditExportCsv`) ; fusion à blanc avec SEC au
+    moment C.
+  - **D-12 (NOUVEAU-3)** : `src/backend/modules/backup/reads.ts` (nouveau, SEC-2c) tombe dans la zone SAV telle qu'inscrite
+    (`backup/**` sauf `audit.ts`, `integrity.ts`) ; proposition : à SEC en C-3 comme `audit.ts`, retiré de la zone SAV. SAV n'y
+    touche pas.
+  - **D-13 (NOUVEAU-4)** : état réel de DATA à inscrire (branche `codex/corrections-access` jamais poussée ; rien d'attendu après
+    `88be8801`, ancêtre de l'assemblage ; `index.ts` inchangé depuis) — c'est ce point qui rend la vérification incomplète.
+  - **D-14 (NOUVEAU-6)** : `STATUS.md` l. 50 donne UC-03 à « A (intégré) » ; à aligner sur les lignes passées à SAV.
+- **Parties bloquées (P-4)** : intégration de `backup/index.ts` jusqu'à D-11 et D-13. **Parties libres** : contrat (hors
+  `audit*`), `export.ts`, `features/backup/**`, essais nouveaux. SAV-1 se construit sur la branche en évitant les lignes de SEC ;
+  `tests/e2e/resilience.spec.ts` (U) est rejoué sans modification ; l'extension `.posexport` reste dans `features/backup/` et
+  dans l'appel de `prepareExportTarget` (option `extension`), pas dans `src/core/backup/format.ts`.
+
+### SAV-1 — construction et relecture (2026-10-23)
+
+- Construite (`5437881c`), relue (agent distinct, Opus 5.5 xhigh, lecture seule, sondes et mutations) : **« approuvée sous
+  réserve »**, aucun bloquant ; corrections intégrées dans le commit suivant :
+  - journal `data.exported` d'un export **en clair** sans chemin (nom seul) : le Journal est lisible par tout compte qui lit
+    l'espace (le chemin des exports chiffrés et des sauvegardes reste, comme avant : D-8 étendue à `data.exported`) ;
+  - un export en clair nommé `.posexport` ou `.posbackup` est refusé (il paraîtrait chiffré) ; l'export chiffré garde le libre
+    choix du nom (appelants existants en `.json`) ;
+  - essais : Observateur refusé (`FORBIDDEN`, rien écrit) ; égalité clair / chiffré déchiffré sur un document de plus de 3 blocs
+    d'écriture ; contrat seul (`tests/integration/backup-export-clair-contrat.test.ts`, 12 cas) ; e2e : en-tête POSENC vérifié, « Annuler »
+    contrôlé après l'export suivant, mot de passe saisi effacé en passant au clair ;
+  - écran : mot de passe effacé au passage au clair ; bouton de confirmation désactivé pendant une opération ; motif
+    « .project-os-tmp » nommé dans l'avertissement ; commentaires d'`export.ts`, `crypto.ts` et du contrat corrigés.
+- Essais vus rouges : 4 des 5 essais d'intégration et l'e2e sur le code d'origine ; le refus « ni l'un ni l'autre » sur une
+  mutation qui retire les deux barrières ; journal sans chemin et extensions réservées sur une mutation chacun.
+- **Limites écrites** : un remplacement confirmé garde les droits du fichier remplacé (0600 seulement à la création, Linux) ;
+  sous Windows, droits hérités du dossier ; temporaire en clair possible après un arrêt brutal **ou** si sa suppression
+  échoue après la publication par lien (`publishWithoutReplace`), à ajouter à D-9 ; le dialogue n'annonce pas son texte aux
+  lecteurs d'écran (`Modal` sans `aria-describedby`, `components/ui.tsx` de U : D-17) ; l'extension n'est que proposée par la
+  fenêtre (Linux GTK n'en ajoute pas).
+- Échecs de la suite complète **sans lien** avec SAV-1 : 7 essais du lecteur OneNote facultatif (`documents-one`,
+  `formats-pieces` ×2, `formats-matrix`), identiques sur l'assemblage `70102898` seul (arbre temporaire) : composant non préparé
+  dans ce conteneur.
+
+**Demandes nées de SAV-1** :
+
+| Id | Fichier (responsable) | Demande |
+|---|---|---|
+| D-8 (étendue) | SEC (Journal) | Le chemin de `data.exported` (export chiffré) et de `backup.created` est lisible par tout compte qui lit le Journal. |
+| D-9 (étendue) | `util/files.ts`, `util/export-target.ts` (COORD / R) | Temporaire resté si sa suppression échoue après `publishWithoutReplace` (second nom du même contenu en clair). |
+| D-15 | `tests/qualite/params.ts` (Q) | Le générateur de paramètres saute les champs facultatifs ; un objet raffiné (`backup.exportData`) n'est plus sondé par `droits-balayage.spec.ts` (« non sondé », sans échec). Essayer les littéraux facultatifs quand l'objet est refusé. Le refus est couvert par l'essai SAV-1 en attendant. |
+| D-16 | `docs/formats/POSENC.md` (COORD) | L. 4-5 : l'export JSON n'est en POSENC que s'il est chiffré (REV-DE-2). |
+| D-17 | `src/renderer/components/ui.tsx` (U) | `Modal` : `aria-describedby` vers le corps du dialogue. |
+| D-18 | journal des contrats (COORD) | Inscrire la modification de `backup.exportData` (`password` facultatif, `plain`, `.refine`). |
+
+**Texte pour le guide (D-6), section « Exporter » de `docs/guide/02-espace-sauvegarde.md`** (remplace le premier paragraphe) :
+
+> Menu **Sauvegarde et restauration**, carte **Exporter les données** : fichier JSON reprenant tout l'espace (méthodes,
+> projets, objets, liens, propositions, historique et tables des modules) **ainsi que les journaux du poste** (opérations de
+> synchronisation, tests et exécutions des assistants, envois des connecteurs, appels d'extensions — aucun secret de coffre
+> n'y figure jamais). À ne pas confondre avec la sauvegarde `.posbackup`, toujours complète et toujours chiffrée, qui sert à
+> restaurer l'espace. Deux formes au choix :
+>
+> - **Chiffré par un mot de passe (recommandé, par défaut)** : choisissez un mot de passe de l'export (8 caractères minimum,
+>   confirmé), puis **Exporter les données (chiffré)…** ; fichier `.posexport` (enveloppe POSENC), illisible sans son mot de
+>   passe, aucune récupération possible.
+> - **En clair, lisible par un autre logiciel** : **Exporter les données en clair…**, puis confirmez l'avertissement. Le
+>   fichier `.json` est lisible par quiconque l'obtient ; il contient les données de tous les comptes (cochez
+>   l'anonymisation pour remplacer leurs noms) et des données propres à ce PC. Si l'application s'arrête pendant l'écriture,
+>   supprimez le fichier temporaire « … .project-os-tmp » resté dans le dossier choisi. Le Journal note l'export sans dire
+>   où il a été rangé.
+
 ## Journal
 
 - 2026-10-23 : lectures obligatoires et revue ; état réel relevé ; 295 essais rejoués, verts ; fiche v1 poussée (`ffbea6ed`).
 - 2026-10-23 : relecture hostile tour 1 : refusée ; contrôle automatique : vérification incomplète (format) ; fiche v2.
 - 2026-10-23 : fusion de l'assemblage `976bcdce` ; contrôle sur la bonne base ; relecture tour 2 : approuvée sous réserve ;
   fiche v2.1 (corrections intégrées). Remise à la coordination pour l'inscription de la zone et les demandes D-0 à D-10.
+- 2026-10-23 : zone inscrite (`70102898`) ; moment A de SAV-1 : vérification incomplète (D-11 à D-14), construction de SAV-1
+  sur la branche, intégration d'`index.ts` en attente.
+- 2026-10-23 : SAV-1 construite (`5437881c`), relue (approuvée sous réserve), corrections intégrées ; suite complète et e2e
+  du domaine rejoués (§ SAV-1).
