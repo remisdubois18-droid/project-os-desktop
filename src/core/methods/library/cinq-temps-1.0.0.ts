@@ -105,12 +105,13 @@ export const cinqTemps_1_0_0: MethodDefinition = {
       workflow: 'changement',
       fields: [
         { key: 'demandeur', label: 'Demandeur', type: 'person' },
+        { key: 'responsable', label: 'Responsable de l’instruction', type: 'person' },
         { key: 'description', label: 'Changement demandé', type: 'longtext' },
         { key: 'impact_delai', label: 'Impact sur le délai (jours)', type: 'number' },
         { key: 'impact_cout', label: 'Impact sur le coût', type: 'number' },
         { key: 'impact_perimetre', label: 'Impact sur le périmètre', type: 'longtext' },
       ],
-      roles: { assignee: 'demandeur', description: 'description' },
+      roles: { assignee: 'responsable', description: 'description' },
     },
     {
       key: 'enseignement',
@@ -492,6 +493,7 @@ export const cinqTemps_1_0_0: MethodDefinition = {
         checks: [
           { kind: 'project', condition: { op: 'all', conditions: [{ op: 'filled', field: 'objectifs' }, { op: 'filled', field: 'perimetre' }] }, message: 'Objectifs et périmètre sont écrits.' },
           { kind: 'min_items', typeKeys: ['partie_prenante'], scope: 'project', min: 1, message: 'Au moins une partie prenante est identifiée.' },
+          { kind: 'min_items', typeKeys: ['document'], scope: 'project', min: 1, condition: { op: 'all', conditions: [done, { op: 'eq', field: 'nature', value: 'charte' }] }, message: 'La charte de projet est validée.' },
         ],
       },
     },
@@ -507,7 +509,7 @@ export const cinqTemps_1_0_0: MethodDefinition = {
         derogable: true,
         deciderRole: 'commanditaire',
         checks: [
-          { kind: 'min_items', typeKeys: ['lot'], scope: 'project', min: 1, message: 'Le périmètre est découpé en lots de travaux.' },
+          { kind: 'min_items', typeKeys: ['lot'], scope: 'project', min: 1, condition: { op: 'in', field: 'category', values: ['todo', 'active', 'done'] }, message: 'Le périmètre est découpé en lots de travaux (non abandonnés).' },
           { kind: 'min_items', typeKeys: ['document'], scope: 'project', min: 1, condition: { op: 'all', conditions: [done, { op: 'eq', field: 'nature', value: 'plan_management' }] }, message: 'Le plan de management est validé.' },
         ],
       },
@@ -516,14 +518,16 @@ export const cinqTemps_1_0_0: MethodDefinition = {
       key: 'execution',
       label: 'Exécution et maîtrise',
       description: 'Produire les livrables ; mesurer les écarts de délai, de coût et de périmètre ; arbitrer les changements.',
-      deliverableTypes: ['livrable', 'action', 'changement'],
+      deliverableTypes: ['livrable', 'action', 'changement', 'document'],
       ownerRole: 'chef_projet',
       exit: {
         label: 'Livrables acceptés',
         derogable: true,
         deciderRole: 'commanditaire',
         checks: [
+          { kind: 'min_items', typeKeys: ['livrable'], scope: 'project', min: 1, condition: done, message: 'Au moins un livrable est accepté.' },
           { kind: 'all_items', typeKeys: ['livrable'], scope: 'project', condition: closed, message: 'Tous les livrables sont acceptés ou abandonnés.' },
+          { kind: 'min_items', typeKeys: ['document'], scope: 'project', min: 1, condition: { op: 'all', conditions: [done, { op: 'eq', field: 'nature', value: 'pv_acceptation' }] }, message: 'Le procès-verbal d’acceptation est validé.' },
           { kind: 'all_items', typeKeys: ['changement'], scope: 'project', condition: closed, message: 'Aucune demande de changement ne reste en cours d’arbitrage.' },
         ],
       },
@@ -538,7 +542,10 @@ export const cinqTemps_1_0_0: MethodDefinition = {
       exit: {
         label: 'Clôture approuvée',
         deciderRole: 'commanditaire',
-        checks: [{ kind: 'min_items', typeKeys: ['enseignement'], scope: 'project', min: 1, message: 'Au moins un enseignement est consigné.' }],
+        checks: [
+          { kind: 'min_items', typeKeys: ['enseignement'], scope: 'project', min: 1, condition: { op: 'in', field: 'category', values: ['todo', 'done'] }, message: 'Au moins un enseignement est consigné (noté ou partagé).' },
+          { kind: 'min_items', typeKeys: ['document'], scope: 'project', min: 1, condition: { op: 'all', conditions: [done, { op: 'eq', field: 'nature', value: 'rapport_cloture' }] }, message: 'Le rapport de clôture est validé.' },
+        ],
       },
     },
   ],
@@ -559,7 +566,7 @@ export const cinqTemps_1_0_0: MethodDefinition = {
     { key: 'kanban', label: 'Kanban', kind: 'kanban', typeKeys: ['action'] },
     { key: 'planning', label: 'Planning', kind: 'timeline', typeKeys: ['lot', 'livrable', 'action'] },
     { key: 'calendrier', label: 'Calendrier', kind: 'calendar', typeKeys: ['livrable', 'action', 'reunion'] },
-    { key: 'changements', label: 'Changements', kind: 'list', typeKeys: ['changement'], columns: ['ref', 'title', 'state', 'demandeur', 'impact_delai', 'impact_cout'] },
+    { key: 'changements', label: 'Changements', kind: 'list', typeKeys: ['changement'], columns: ['ref', 'title', 'state', 'demandeur', 'responsable', 'impact_delai', 'impact_cout'] },
     { key: 'enseignements', label: 'Enseignements', kind: 'list', typeKeys: ['enseignement'], columns: ['ref', 'title', 'state'] },
     { key: 'decisions', label: 'Décisions', kind: 'list', typeKeys: ['decision'], columns: ['ref', 'title', 'state', 'decideur', 'date_decision'] },
     { key: 'documents', label: 'Documents', kind: 'list', typeKeys: ['document'], columns: ['ref', 'title', 'state', 'nature', 'redacteur', 'echeance'] },

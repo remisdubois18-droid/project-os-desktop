@@ -453,6 +453,7 @@ export const agile_1_0_0: MethodDefinition = {
         derogable: true,
         deciderRole: 'porteur',
         checks: [
+          { kind: 'min_items', typeKeys: ['iteration'], scope: 'project', min: 1, condition: done, message: 'Au moins une itération est terminée.' },
           { kind: 'all_items', typeKeys: ['iteration'], scope: 'project', condition: closed, message: 'Aucune itération ne reste en cours ou planifiée.' },
           { kind: 'min_items', typeKeys: ['version_produit'], scope: 'project', min: 1, condition: done, message: 'Au moins une version est livrée.' },
         ],
@@ -468,7 +469,10 @@ export const agile_1_0_0: MethodDefinition = {
       exit: {
         label: 'Produit remis',
         deciderRole: 'porteur',
-        checks: [{ kind: 'all_items', typeKeys: ['document'], scope: 'phase', condition: closed, message: 'Les documents de clôture sont validés ou abandonnés.' }],
+        checks: [
+          { kind: 'min_items', typeKeys: ['document'], scope: 'project', min: 1, condition: { op: 'all', conditions: [done, { op: 'eq', field: 'nature', value: 'guide_utilisateur' }] }, message: 'Le guide utilisateur est validé.' },
+          { kind: 'all_items', typeKeys: ['document'], scope: 'phase', condition: closed, message: 'Les documents de clôture sont validés ou abandonnés.' },
+        ],
       },
     },
   ],
