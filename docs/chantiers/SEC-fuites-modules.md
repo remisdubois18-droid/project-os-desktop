@@ -3,6 +3,94 @@
 Créée le 2026-10-20 par la coordination ; tenue ensuite par la session du chantier (branche `claude/chantier-sec-fuites-modules`).
 C'est l'état de reprise si la session s'arrête.
 
+
+
+## Reprise du 2026-10-23 (après la revue complète du propriétaire)
+
+- **SEC-1 intégrée** par la coordination (`e4b4f8d8`, suite complète verte). Fusion de la coordination `eb3b7ab0` (tête lue
+  `976bcdc`) dans cette branche le 2026-10-23.
+- **Décisions de la revue qui concernent SEC** (`docs/DECISIONS.md`, « Revue complète du propriétaire (2026-10-20) » ;
+  journal `docs/revue/REVUE_2026-10-20.md` ; plan `docs/revue/PLAN_REPRISE_2026-10-20.md`) :
+  - grille Aucun / Voir / Modifier par domaine (REV-DR-3, 4), qui fait foi partout ; « pour modifier, il faut voir »,
+    partout, serveur compris (REV-DR-8) ;
+  - **REV-DR-11** : ligne « Importer et connecteurs », règle par domaine, fermée par défaut sauf Administrateur et
+    Responsable ; rien créé dans un domaine qu'on ne voit pas en entier — **remplace SEC-3 et en partie SEC-4** (à refaire
+    par domaine **après** le contrat de la grille fixé par la coordination) ;
+  - **REV-DO-3 (c)** : ajouter un fichier = ligne Documents, un dossier = ligne Import ;
+  - **REV-PI-2** : le portefeuille suit la grille, totaux cohérents avec ce que le compte voit ; le modèle Direction verra
+    les vrais chiffres sans détail (grille à venir : construire d'abord le filtrage) ;
+  - **REV-IA-3** : le Journal de l'espace suit la grille (fuite à fermer) ;
+  - **REV-IA-5 (a)** : extensions à code désactivées sous Windows et macOS.
+- **Ordre de travail** (plan §d, validé par le propriétaire selon la coordination) : 1) totaux du portefeuille (tranche
+  `SEC-2a`) ; 2) import de dossier sans trace du lot (`SEC-2b` ; `documents.importFile` demandé à SD) ; 3) Journal de
+  l'espace (`SEC-2c` ; passage C-3 sur `backup/audit.ts`, place dans la file d'`access/service.ts` à demander) ;
+  4) extensions à code sous Windows et macOS (`SEC-2d`) ; 5) SEC-3/SEC-4 par domaine (`SEC-3r`), après le contrat de la grille.
+- Question relayée par la coordination (plan §e.5), sens de « rattacher » dans SEC-4 : **répondue** (SEC-7, « Déjà présent,
+  ignoré »). Décisions nouvelles du 2026-10-23 : SEC-5 (événements sans projet du Journal : administrateur seul), SEC-6
+  (paquet mixte sous Windows/macOS : refusé en entier), SEC-7.
+- **Sondes du 2026-10-23** (Opus 5.5 high ; rapports et essais sondes versionnés dans `docs/chantiers/SEC/sondes-2026-10-23/`,
+  essais en `.ts.txt`, hors suite) — toutes **confirment** :
+  - 2a portefeuille : totaux de `overview` sur tous les projets alors que les lignes sont filtrées (T1) ; ligne d'un projet
+    non lu ; avancement et « Décisions attendues » comptant des objets non lus (T2) ; `workload` nomme un projet non lu
+    (T4b) ; `excluded.count` compte un projet clos non lu. Correctif possible entièrement dans `portfolio/**`. « Léa privée
+    du portefeuille de son projet » : `portfolio.overview/workload/dependencies` visent l'espace sans `anyScope`
+    (`src/core/access/catalog.ts` ~328-336, contrat de la coordination) — **demande à la coordination**, à intégrer
+    **après** le correctif du module (sinon Léa recevrait tout). Infirmés : titres d'objets, dépendances, export `.vsdx`.
+  - 2b import de dossier : `documents.importFile` (groupe `documents`) crée avant le refus de `imports.recordDocuments`
+    (groupe `imports`) ; documents sans lot ; second clic = doublon (lecture du code) ; `importFile` en appel direct
+    contourne aussi SEC-4. **Le module imports ne peut pas l'empêcher** : demande à SD (ci-dessous) et à H pour l'écran.
+  - 2c Journal : `backup.auditQuery`, `auditExportCsv`, `auditFacets`, `auditIntegrity` rendent tout (28 événements au lieu
+    de 20, budget ancien/nouveau, projet non lu, total et pagination) ; aucun cas dans `filterResult`. **`history.list` fuit
+    aussi** dans cette configuration (il exige le droit Historique, pas la lecture de l'objet) — hors zone SEC, à
+    attribuer. Correctif proposé dans `backup/audit.ts` (filtrer avant de compter et paginer).
+  - 2d extensions à code : le code n'est jamais exécuté sous Windows/macOS (verrou unique dans `runInternal`), mais
+    installation, réactivation, accord de permission, paquet mixte, réception par synchronisation, liste des panneaux et
+    écran (« Exécuter », « Accorder ») laissent croire le contraire ; chaque échéance planifiée inscrit un refus.
+
+### Demandes à la coordination (2026-10-23)
+
+- **D-SEC-1 (SD, `documents/**`)** : dans `documents.importFile` (`src/backend/modules/documents/service.ts`), quand la
+  provenance est un import (`origin.kind === 'import'`), décider à blanc `imports.recordDocuments` sur le projet et refuser
+  aussi pour un compte partiel (critère d'`imports/service.ts`), **avant** toute lecture de la source (chemin `.one`
+  compris). Essai rouge : `docs/chantiers/SEC/sondes-2026-10-23/sec2b-sonde-import-dossier.ts.txt` (3 rouges, 3 témoins).
+  Rapport : `sonde-2b.md` §5.
+- **D-SEC-2 (H ou attribution nouvelle, écran)** : `src/renderer/features/imports/DocumentsImport.tsx` et `ImportsTab.tsx` :
+  vérifier le droit avant d'enchaîner les appels, bouton absent sans le droit (REV-DO-3 e), plus de doublon au second clic.
+- **D-SEC-3 (contrat, `catalog.ts`)** : `anyScope` pour `portfolio.overview`, `workload`, `dependencies` (Léa, REV-PI-2),
+  à intégrer après `SEC-2a`.
+- **D-SEC-4 (`backup/audit.ts`)** : inscrire au registre le passage C-3 de `src/backend/modules/backup/audit.ts` à SEC
+  (plan §a et §c) pour `SEC-2c` ; et un emplacement commun du décideur de lecture à blanc (quatrième copie sinon).
+- **D-SEC-5 (`history.list`)** : attribuer la fuite de `history.list` (droit Historique sans lecture de l'objet) — fichier
+  `access/service.ts` (`filterHistoryEvents`), file UC08.
+- **D-SEC-6 (`src/main/extension-host/probe.ts`)** : lire la même règle de plateforme que `src/core/extensions` (SEC-2d).
+
+## Reprise après la pause du 2026-10-20
+
+Pause générale demandée par le propriétaire (coordination, vers 16:30Z). État au moment de la pause :
+
+- **Tranche SEC-1** (fuites de `portfolio`, `extensions`, `imports`) : **faite et livrée à intégrer**, rien à moitié.
+  Correctifs `f053947` → `e5d717d` ; fusions de la coordination `edff5a0` (157fb75) puis `ba94e41` (`c08a1ac9`) ; dernier
+  commit avant la pause `a577140`. Détail, vérifications et points pour la coordination : section « Livraisons à intégrer ».
+- **Aucun agent en cours** à la pause : sondes, conception, constructions, reprises et quatre tours de relecture hostile
+  tous terminés ; dernière relecture hostile **approuvée**, ses deux derniers points corrigés (`9a51ff2`, `31fb33b`).
+  Rapports d'agents (non versionnés, scratchpad du conteneur, perdus si le conteneur est repris) : leur substance est
+  recopiée dans cette fiche. Les quatre essais sondes du début (rouges à la tête d'origine, non livrés) sont gardés pour
+  mémoire dans `docs/chantiers/pause-2026-10-20/SEC/` (extension `.ts.txt`, hors suite d'essais).
+- **Suite complète** (sur `edff5a0`) : 5 435 passés, 10 échecs, tous d'environnement (lecteur OneNote absent, `extensions-x3*`
+  sous TMPDIR /dev), identiques sur la coordination seule. Sur `ba94e41` : seulement les essais ciblés (566 passés, 3 échecs
+  `extensions-x3*` d'environnement, verts sans TMPDIR), typecheck 0, frontières et chevauchements conformes.
+- **Questions au propriétaire en attente** : aucune posée sans réponse. À confirmer à l'occasion (non posée) : sens de
+  « rattacher » dans SEC-4 (compris « déjà présent, ignoré », sans nouvelle version).
+- **Messages de la coordination** : passage `c08a1ac9` **intégré** (fusion `ba94e41`) ; décision UC08-RO-IMPORT **examinée,
+  sans contradiction** (voir « Cohérence avec UC08-RO-IMPORT » plus bas) ; proposition « Fichiers attribués » examinée et
+  laissée à la coordination (attributions anciennes en double) ; identifiant de tranche dans les titres : appliqué depuis
+  `a577140`.
+- **À faire à la reprise, dans l'ordre** : 1) fusionner la branche de coordination ; 2) attendre l'intégration de SEC-1
+  par la coordination et corriger ce qu'elle demanderait ; 3) suivre les points hors zone transmis (`documents.importFile`,
+  historique `extensions.run_failed`, commentaires d'`access/service.ts`) seulement si la coordination les attribue ;
+  4) éventuel raccourci de performance du journal d'activité (proposé, non posé).
+- **Tâches programmées** : la session n'en a créé aucune (rien à désactiver).
+
 ## Origine
 
 Points restés ouverts après les chantiers `fuites-historique-listes` (`e7c7ed4d`) et `fuites-preparation-divergences`

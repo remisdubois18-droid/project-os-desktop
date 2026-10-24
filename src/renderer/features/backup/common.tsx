@@ -9,6 +9,9 @@ import { plural } from '../../components/text';
 
 export const BACKUP_FILTERS = [{ name: 'Sauvegarde Project OS', extensions: ['posbackup'] }];
 
+/** Extension proposée pour l'export **chiffré** (enveloppe POSENC, pas du JSON lisible ; REV-DE-2, SAV-1). */
+export const EXPORT_EXTENSION = 'posexport';
+
 export const formatBytes = formatBytesFr;
 
 const pad = (n: number) => String(n).padStart(2, '0');
