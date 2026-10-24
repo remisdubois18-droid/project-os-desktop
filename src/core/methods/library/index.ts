@@ -12,6 +12,10 @@ import { cycleV_1_0_0 } from './cycle-v-1.0.0';
 import { etapes_1_0_0 } from './etapes-1.0.0';
 import { flux_1_0_0 } from './flux-1.0.0';
 import { iterationsCourtes_1_0_0 } from './iterations-courtes-1.0.0';
+import { agile_1_0_0 } from './agile-1.0.0';
+import { cinqTemps_1_0_0 } from './cinq-temps-1.0.0';
+import { hybride_1_0_0 } from './hybride-1.0.0';
+import { services_1_0_0 } from './services-1.0.0';
 
 /** Préfixe réservé des clés de la bibliothèque. */
 export const METHOD_LIBRARY_PREFIX = 'pret.' as const;
@@ -28,6 +32,10 @@ export const METHOD_LIBRARY: readonly MethodLibraryEntry[] = [
   { definition: iterationsCourtes_1_0_0, idea: 'Produit construit par sprints courts : carnet de produit, objectif de sprint, revue et rétrospective.' },
   { definition: flux_1_0_0, idea: 'Travail en flux continu sur un tableau, sans itérations fixes ; on limite le travail en cours et on améliore le flux.' },
   { definition: cycleV_1_0_0, idea: 'Exigences, conception et réalisation, puis vérification en miroir par les tests jusqu’à la recette.' },
+  { definition: services_1_0_0, idea: 'Mise en service et vie d’un service : engagements de service, changements arbitrés, incidents et problèmes, démarrage accompagné.' },
+  { definition: agile_1_0_0, idea: 'Vision partagée, carnet ordonné par la valeur, itérations courtes terminées par une démonstration, versions livrées régulièrement.' },
+  { definition: cinqTemps_1_0_0, idea: 'Initialisation, planification, exécution avec maîtrise des écarts, clôture ; lots de travaux, parties prenantes, changements arbitrés.' },
+  { definition: hybride_1_0_0, idea: 'Cadrage, conception et recette validés par jalons ; réalisation en itérations courtes sur un carnet ordonné.' },
 ];
 
-export { cycleV_1_0_0, etapes_1_0_0, flux_1_0_0, iterationsCourtes_1_0_0 };
+export { agile_1_0_0, cinqTemps_1_0_0, cycleV_1_0_0, etapes_1_0_0, flux_1_0_0, hybride_1_0_0, iterationsCourtes_1_0_0, services_1_0_0 };

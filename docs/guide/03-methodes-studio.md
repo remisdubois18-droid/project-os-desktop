@@ -38,12 +38,13 @@ La zone « Validation de la méthode » signale les erreurs en continu ; cliquer
 
 ## Méthodes prêtes à l’emploi
 
-> Chantier STU, tranche stu-T3a : sur la branche du chantier, non intégré. Essais automatiques sous Linux
+> Chantier STU, tranches stu-T3a et stu-T3b : sur la branche du chantier, non intégrées. Essais automatiques sous Linux
 > (`stu-bibliotheque`) ; jamais essayé par une personne ni sous Windows.
 
 **Méthodes prêtes à l’emploi…** (en haut du catalogue) présente des méthodes complètes, inspirées des approches les plus
 utilisées : **Étapes contrôlées (inspirée de PRINCE2®)**, **Scrum : itérations courtes**, **Kanban : flux continu**,
-**Cycle en V**. Chacune apporte actions, décisions, réunions (avec leurs propres types de réunion), documents, risques,
+**Cycle en V**, **Services et changements (inspirée d’ITIL®)**, **Agile itératif**, **Management de projet (inspirée du
+PMBOK® Guide)** et **Hybride : jalons et itérations**. Chacune apporte actions, décisions, réunions (avec leurs propres types de réunion), documents, risques,
 budget, charge, phases et jalons. Chacune décrit aussi quelques éléments de départ ; leur proposition à la création d’un
 projet n’est pas encore construite (tranche stu-T7) : aujourd’hui, un projet démarre vide. Aucune n’est installée
 d’office : un compte qui a le droit d’importer une méthode (par défaut l’administrateur) clique sur **Ajouter à l’espace** ; l’ajout est définitif (une version ajoutée peut être dépréciée, puis remise en
@@ -51,7 +52,7 @@ service) et partagé avec les autres postes en équipe. Au catalogue, son origin
 
 Toutes les valeurs sont des exemples : pour les adapter, **copiez** la méthode (une méthode prête à l’emploi ne reçoit
 pas de nouvelle version dans l’espace, comme une méthode fournie). Les clés commençant par `pret.` sont réservées à ces
-méthodes. PRINCE2® est une marque de son titulaire ; ces méthodes n’en reprennent aucun
+méthodes. ITIL®, PRINCE2® (PeopleCert) et PMBOK® (Project Management Institute) sont des marques de leurs titulaires ; ces méthodes n’en reprennent aucun
 texte et ne sont ni affiliées ni approuvées.
 
 ## Types d’objets et champs

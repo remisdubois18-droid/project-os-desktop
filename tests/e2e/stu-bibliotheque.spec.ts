@@ -30,7 +30,8 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
 
   await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
   const list = dialog.getByRole('list', { name: 'Méthodes prêtes à l’emploi' });
-  await expect(list.locator('[data-library]')).toHaveCount(4);
+  await expect(list.locator('[data-library]')).toHaveCount(8);
+  await expect(list.locator('[data-library="pret.services"]')).toContainText('Services et changements (inspirée d’ITIL®)');
   await expect(list.locator('[data-library="pret.etapes"]')).toContainText('Étapes contrôlées (inspirée de PRINCE2®)');
   await expect(list.locator('[data-library="pret.etapes"]')).toContainText('Pas encore dans l’espace');
   await dialog.getByRole('button', { name: 'Ajouter à l’espace « Scrum : itérations courtes »' }).click();

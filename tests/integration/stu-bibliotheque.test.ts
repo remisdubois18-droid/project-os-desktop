@@ -254,6 +254,33 @@ describe('stu-T3a : les prérequis vérifient ce qu’ils annoncent (relecture h
     expect(starterItems(lib('pret.iterations_courtes')).find((i) => i.key === 'premier_sprint')?.fields).toBeUndefined();
   });
 
+  // stu-T3b : un document validé d'une autre nature ne remplit pas un prérequis qui nomme un document précis.
+  for (const [key, before, message, nature] of [
+    ['pret.hybride', [], 'La note de cadrage est validée.', 'note_cadrage'],
+    ['pret.hybride', ['cadrage'], 'La conception générale est validée.', 'conception_generale'],
+    ['pret.cinq_temps', ['initialisation'], 'Le plan de management est validé.', 'plan_management'],
+    ['pret.services', ['conception', 'transition'], 'Le bilan du démarrage est validé.', 'bilan_demarrage'],
+  ] as const) {
+    it(`${key} : « ${message} » exige un document de cette nature`, async () => {
+      const { app, project, derogate, move, check } = await projectWith(key);
+      for (const phase of before) await derogate(phase);
+      const autre = await app.call('items.create', { projectId: project.id, typeKey: 'document', title: 'Note', fields: { nature: 'autre' } as never });
+      await move(autre.id, 'valide');
+      expect((await check(message))?.ok).toBe(false);
+      const bon = await app.call('items.create', { projectId: project.id, typeKey: 'document', title: 'Le bon', fields: { nature } as never });
+      await move(bon.id, 'valide');
+      expect((await check(message))?.ok).toBe(true);
+    });
+  }
+
+  it('stu-T3b Agile : un élément prêt puis commencé compte encore pour la vision partagée', async () => {
+    const { app, project, move, check } = await projectWith('pret.agile');
+    const h = await app.call('items.create', { projectId: project.id, typeKey: 'histoire', title: 'Un', fields: { criteres_acceptation: 'OK' } as never });
+    await move(h.id, 'prete');
+    await move(h.id, 'en_cours');
+    expect((await check('Au moins un élément du carnet est prêt (ou déjà commencé).'))?.ok).toBe(true);
+  });
+
   it('copie par l’API : la marque ne passe ni dans le nom ni dans la clé', async () => {
     const app = await workspace();
     await app.call('methods.importDefinition', { definition: etapes });
