@@ -49,6 +49,10 @@ Fusions `--no-ff` sans conflit sur `70102898`. Vérifications sur l'arbre assemb
 
 ## 4. Vérifications sur l'assemblage [V]
 
-Voir le commit de coordination qui porte ce fichier : `npm run -s typecheck` 0 ; `lint:boundaries` conformes ; `lint:overlaps`
-« aucun chevauchement trouvé » ; suite complète et e2e `stu-jalons`, `export-au-choix`, `pil-champ-personne` : résultats dans
-le message du commit et dans `docs/STATUS.md`.
+Exécutées le 2026-10-24 sur `8d1cdd3a` (arbre des trois fusions) :
+
+- `npm run -s typecheck` : code 0 ; `npm run -s lint:boundaries` : conformes ; `npm run -s lint:overlaps` : « aucun chevauchement trouvé ».
+- Suite complète `TMPDIR=/dev/shm/x npx vitest run --maxWorkers=3` : **5 591 passés**, 4 échecs dans 3 fichiers, tous
+  d'environnement connus : `extensions-x3`, `extensions-x3-securite` (relancés avec le TMPDIR par défaut : 30/30 passés) et
+  `formats-matrix` (preuve ODB absente du conteneur).
+- e2e `stu-jalons`, `export-au-choix`, `pil-champ-personne` : **3/3 passés**.
