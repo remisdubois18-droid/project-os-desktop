@@ -1358,8 +1358,9 @@ export class SyncService {
     }
     // Écriture de ce poste dont un réalignement avait retiré l'effet (`effect_absent`, T1c) : marque levée et entrée
     // annotée **dans la transaction du rejeu** (mineur 3 de la relecture de T1c) — un arrêt entre le rejeu et la suite du
-    // tirage ne la fait jamais rejouer une seconde fois (au tirage suivant, elle est « connue »). Un rejeu raté ensuite
-    // remet la marque (tirage, plus bas).
+    // tirage ne la fait jamais rejouer une seconde fois (au tirage suivant, elle est « connue »). Limite : un rejeu qui
+    // échoue **après** une transaction validée (aucun module ne le produit aujourd'hui) laisse la marque levée ; le tirage
+    // (plus bas) passe alors `sync_received` à `failed` et annote l'entrée « rejeu raté » — jamais un second rejeu.
     if (this.effectAbsent(tx.operationId)) {
       this.s.db.run(`UPDATE sync_ops SET effect_absent = 0 WHERE id = ?`, tx.operationId);
       annotateRecoveryOutcome(this.s.db, tx.operationId, 'retained', { keep: true });
