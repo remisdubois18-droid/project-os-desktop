@@ -164,7 +164,7 @@ function explain(e: unknown, action: string, details: Record<string, unknown>): 
 const sleepSync = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
 /** Renommage avec nouveaux essais : sous Windows, un antivirus ou l'indexation retient brièvement les fichiers neufs. */
-function renameWithRetrySync(from: string, to: string): void {
+export function renameWithRetrySync(from: string, to: string): void {
   for (let attempt = 0; ; attempt++) {
     try {
       renameSync(from, to);

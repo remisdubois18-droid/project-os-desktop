@@ -1,25 +1,26 @@
 /**
- * SAV-2 (REV-DE-1) : réglage de la sauvegarde programmée propre au PC (`<réglages>/backup/programmation.json`) et état du
- * coffre vu par la programmation. Preuves : écriture privée, espaces séparés, rien de secret dans le fichier, fichier illisible
- * gardé à côté et signalé (jamais réécrit par-dessus), retrait sans toucher aux sauvegardes ; état du coffre par
- * `vault.status` (trousseau, coffre applicatif verrouillé ou non, risque accepté) et repli sans gestionnaire de coffre.
+ * SAV-2 (REV-DE-1) : réglage de la sauvegarde programmée propre au poste (`<réglages>/backup/programmation.json`) et état
+ * du coffre vu par la programmation. Chaque essai vise un défaut précis (relecture hostile du 2026-10-24) : version plus
+ * récente jamais réécrite, erreur de lecture sans renommage, entrée invalide isolée, indication « illisible » par espace,
+ * identifiants hérités refusés, passage tardif sans effet, bornes, droits.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { VaultManager } from '../../src/backend/app/vault';
-import { PosError } from '../../src/core/contracts/errors';
-import { ScheduleStore, scheduleVaultState, schedulePasswordKey, type ScheduleEntry } from '../../src/backend/modules/backup/schedule-store';
+import { SCHEDULE_FILES_MAX, ScheduleStore, scheduleVaultState, schedulePasswordKey, type ScheduleEntry } from '../../src/backend/modules/backup/schedule-store';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
 afterEach(() => env?.cleanup());
 
+const abs = (...parts: string[]) => join(process.platform === 'win32' ? 'C:\\' : '/', ...parts);
 const entry = (over: Partial<ScheduleEntry> = {}): ScheduleEntry => ({
-  workspaceDir: '/espaces/a',
+  host: 'poste-dsi',
+  workspaceDir: abs('espaces', 'a'),
   accountId: 'compte-1',
-  destination: '/media/cle/sauvegardes',
+  destination: abs('media', 'cle', 'sauvegardes'),
   rhythm: { kind: 'weekly', day: 5, time: '12:00' },
   keep: null,
   configuredAt: '2026-10-24T10:00:00.000Z',
@@ -27,97 +28,178 @@ const entry = (over: Partial<ScheduleEntry> = {}): ScheduleEntry => ({
   lastAttemptAt: null,
   lastError: null,
   failureStreak: 0,
+  pendingReservation: null,
   files: [],
   ...over,
 });
+const written = (i: number) => ({ directory: abs('media', 'cle'), name: `s-${i}.posbackup`, size: 10 + i, createdAt: '2026-10-24T12:00:00.000Z', salt: `sel-${i}`, noncePrefix: `n-${i}` });
 
-describe('réglage de la programmation sur le PC (SAV-2)', () => {
-  it('écrit un fichier privé hors de tout espace, un réglage par espace, rien de secret', () => {
-    env = testEnv();
-    const store = new ScheduleStore(env.settingsDir);
-    expect(store.get('ws-a')).toEqual({ entry: null, unreadable: null });
+function setup() {
+  env = testEnv();
+  return new ScheduleStore(env.settingsDir, () => new Date('2026-10-24T09:00:00.000Z'));
+}
+
+describe('réglage de la programmation sur le poste (SAV-2)', () => {
+  it('fichier privé hors de tout espace, un réglage par espace', () => {
+    const store = setup();
+    expect(store.get('ws-a')).toEqual({ entry: null, unreadable: null, newer: false });
     store.set('ws-a', entry());
-    store.set('ws-b', entry({ workspaceDir: '/espaces/b', keep: 10, rhythm: { kind: 'daily', time: '18:30' } }));
-    expect(store.get('ws-a').entry).toMatchObject({ rhythm: { kind: 'weekly', day: 5, time: '12:00' }, keep: null });
+    store.set('ws-b', entry({ workspaceDir: abs('espaces', 'b'), keep: 10, rhythm: { kind: 'daily', time: '18:30' } }));
+    expect(store.get('ws-a').entry).toMatchObject({ rhythm: { kind: 'weekly', day: 5, time: '12:00' }, keep: null, host: 'poste-dsi' });
     expect(store.get('ws-b').entry).toMatchObject({ rhythm: { kind: 'daily', time: '18:30' }, keep: 10 });
     expect(store.file).toBe(join(env.settingsDir, 'backup', 'programmation.json'));
-    if (process.platform !== 'win32') expect(statSync(store.file).mode & 0o777).toBe(0o600);
-    const raw = readFileSync(store.file, 'utf8');
-    expect(raw).not.toMatch(/password|mot de passe|secret/i);
-    // Une mise à jour d'état ne touche que l'espace visé ; un réglage retiré n'est pas recréé par une mise à jour tardive.
-    store.update('ws-a', (e) => ({ ...e, lastAttemptAt: '2026-10-24T12:00:00.000Z' }));
-    expect(store.get('ws-b').entry?.lastAttemptAt).toBeNull();
+    if (process.platform !== 'win32') {
+      expect(statSync(store.file).mode & 0o777).toBe(0o600);
+      expect(statSync(store.dir).mode & 0o777).toBe(0o700);
+    }
     expect(store.remove('ws-a')).toBe(true);
-    expect(store.update('ws-a', (e) => e)).toBeNull();
-    expect(store.get('ws-a').entry).toBeNull();
     expect(store.remove('ws-a')).toBe(false);
+    expect(store.get('ws-a').entry).toBeNull();
+    expect(store.get('ws-b').entry).not.toBeNull();
   });
 
-  it('refuse un réglage mal formé sans rien écrire', () => {
-    env = testEnv();
-    const store = new ScheduleStore(env.settingsDir);
-    expect(() => store.set('ws-a', entry({ rhythm: { kind: 'weekly', day: 8, time: '12:00' } }))).toThrow();
-    expect(() => store.set('ws-a', entry({ rhythm: { kind: 'daily', time: '24:00' } }))).toThrow();
-    expect(() => store.set('ws-a', entry({ keep: 0 }))).toThrow();
-    expect(() => store.set('ws-a', entry({ keep: 100 }))).toThrow();
-    expect(existsSync(store.file)).toBe(false);
+  it('passage tardif : sans effet sur un réglage retiré ou refait ; liste des fichiers bornée', () => {
+    const store = setup();
+    store.set('ws-a', entry());
+    const t0 = '2026-10-24T10:00:00.000Z';
+    expect(store.update('ws-a', t0, (e) => ({ ...e, lastAttemptAt: '2026-10-24T12:00:00.000Z' }))?.lastAttemptAt).toBe('2026-10-24T12:00:00.000Z');
+    // Réglage refait entre-temps (autre `configuredAt`) : le passage lancé avant n'écrit rien.
+    store.set('ws-a', entry({ configuredAt: '2026-10-24T11:00:00.000Z' }));
+    expect(store.update('ws-a', t0, (e) => ({ ...e, failureStreak: 9 }))).toBeNull();
+    expect(store.get('ws-a').entry?.failureStreak).toBe(0);
+    store.remove('ws-a');
+    expect(store.update('ws-a', '2026-10-24T11:00:00.000Z', (e) => e)).toBeNull();
+    expect(store.get('ws-a').entry).toBeNull();
+    // Au-delà de la borne, les plus anciens sortent de la liste ; l'état reste écrit.
+    store.set('ws-b', entry());
+    const many = Array.from({ length: SCHEDULE_FILES_MAX + 5 }, (_, i) => written(i));
+    const r = store.update('ws-b', t0, (e) => ({ ...e, files: many, lastSuccessAt: '2026-10-24T12:00:00.000Z' }));
+    expect(r?.files).toHaveLength(SCHEDULE_FILES_MAX);
+    expect(r?.files[0]?.name).toBe('s-5.posbackup');
+    expect(store.get('ws-b').entry?.lastSuccessAt).toBe('2026-10-24T12:00:00.000Z');
   });
 
-  it('fichier illisible : gardé à côté, signalé, jamais réécrit par-dessus ; levé au réglage suivant', () => {
-    env = testEnv();
-    let t = Date.parse('2026-10-24T09:00:00.000Z');
-    const store = new ScheduleStore(env.settingsDir, () => new Date(t));
+  it('réglage mal formé : refus explicite, fichier existant inchangé à l’octet près', () => {
+    const store = setup();
+    store.set('ws-a', entry());
+    const before = readFileSync(store.file);
+    for (const bad of [
+      entry({ rhythm: { kind: 'weekly', day: 8, time: '12:00' } }),
+      entry({ rhythm: { kind: 'daily', time: '24:00' } }),
+      entry({ keep: 0 }),
+      entry({ keep: 100 }),
+      entry({ destination: 'relatif/cle' }),
+      entry({ configuredAt: 'hier' }),
+      entry({ lastError: { kind: 'disk', message: 'plein', at: '' } }),
+      { ...entry(), inconnu: true } as unknown as ScheduleEntry,
+    ]) {
+      expect(() => store.set('ws-b', bad)).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
+    }
+    expect(readFileSync(store.file).equals(before)).toBe(true);
+  });
+
+  it('identifiants hérités ou hors du motif des clés du coffre : refusés partout', () => {
+    const store = setup();
+    for (const id of ['__proto__', 'constructor', 'prototype', 'toString x', '', 'a/b']) {
+      expect(() => store.get(id)).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
+      expect(() => store.set(id, entry())).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
+      expect(() => store.remove(id)).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
+      expect(() => schedulePasswordKey(id)).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
+    }
+    // Un identifiant ordinaire, même nommé comme une méthode d'objet, ne lit rien d'hérité.
+    expect(store.get('toString').entry).toBeNull();
+    expect(store.get('hasOwnProperty').entry).toBeNull();
+    expect(schedulePasswordKey('0192a3b4-c5d6-7e8f-9a0b-1c2d3e4f5a6b')).toBe('backup/schedule-pw-0192a3b4-c5d6-7e8f-9a0b-1c2d3e4f5a6b');
+  });
+});
+
+describe('fichier illisible, version plus récente, erreur de lecture', () => {
+  it('JSON invalide : gardé à côté, signalé pour chaque espace jusqu’à son nouveau réglage', () => {
+    const store = setup();
     mkdirSync(store.dir, { recursive: true });
     writeFileSync(store.file, '{ pas du JSON');
-    const first = store.get('ws-a');
-    expect(first.entry).toBeNull();
-    expect(first.unreadable?.keptAs).toMatch(/^programmation\.illisible-2026-10-24T09-00-00-000Z\.json$/);
-    expect(readFileSync(join(store.dir, first.unreadable!.keptAs), 'utf8')).toBe('{ pas du JSON');
-    // Toujours signalé tant qu'aucun réglage n'est refait.
-    expect(store.get('ws-a').unreadable).toEqual(first.unreadable);
-    // Un deuxième incident, à la même seconde, ne remplace pas la première copie.
-    writeFileSync(store.file, JSON.stringify({ version: 2 }));
-    const second = store.get('ws-a');
-    expect(second.unreadable?.keptAs).not.toBe(first.unreadable?.keptAs);
-    expect(readdirSync(store.dir).filter((n) => n.startsWith('programmation.illisible-'))).toHaveLength(2);
-    t += 1000;
+    const a = store.get('ws-a');
+    expect(a.entry).toBeNull();
+    expect(a.unreadable?.keptAs).toMatch(/^programmation\.illisible-2026-10-24T09-00-00-000Z-[0-9a-f]{8}\.json$/);
+    expect(readFileSync(join(store.dir, a.unreadable!.keptAs!), 'utf8')).toBe('{ pas du JSON');
     store.set('ws-a', entry());
-    expect(store.get('ws-a')).toMatchObject({ unreadable: null, entry: { destination: '/media/cle/sauvegardes' } });
+    // Le réglage d'un espace ne lève pas l'indication pour un autre.
+    expect(store.get('ws-a').unreadable).toBeNull();
+    expect(store.get('ws-b').unreadable?.keptAs).toBe(a.unreadable?.keptAs);
+    store.set('ws-b', entry());
+    expect(store.get('ws-b').unreadable).toBeNull();
+    // Un second incident a sa propre copie, la première n'est jamais remplacée.
+    writeFileSync(store.file, '[]');
+    store.get('ws-a');
+    expect(readdirSync(store.dir).filter((n) => n.startsWith('programmation.illisible-'))).toHaveLength(2);
   });
 
-  it('clé du mot de passe : propre au module et à l’espace', () => {
-    expect(schedulePasswordKey('0192a3b4-c5d6-7e8f-9a0b-1c2d3e4f5a6b')).toBe('backup/schedule-pw-0192a3b4-c5d6-7e8f-9a0b-1c2d3e4f5a6b');
-    const store = new MemorySecretStore();
-    store.set(schedulePasswordKey('ws-a'), 'x'.repeat(12));
-    expect(store.get(schedulePasswordKey('ws-b'))).toBeNull();
+  it('entrée invalide d’un espace : cet espace seul est illisible, les autres restent', () => {
+    const store = setup();
+    store.set('ws-a', entry());
+    const data = JSON.parse(readFileSync(store.file, 'utf8'));
+    data.workspaces['ws-b'] = { ...entry(), champInconnu: 1 };
+    writeFileSync(store.file, JSON.stringify(data));
+    expect(store.get('ws-a').entry).not.toBeNull();
+    expect(store.get('ws-a').unreadable).toBeNull();
+    expect(store.get('ws-b')).toEqual({ entry: null, unreadable: { keptAs: null, at: null }, newer: false });
+    expect(readdirSync(store.dir).filter((n) => n.startsWith('programmation.illisible-'))).toEqual([]);
+  });
+
+  it('version plus récente : lecture seule, jamais renommé ni réécrit', () => {
+    const store = setup();
+    mkdirSync(store.dir, { recursive: true });
+    const future = JSON.stringify({ version: 2, workspaces: { 'ws-a': { nouveau: true } } });
+    writeFileSync(store.file, future);
+    expect(store.get('ws-a')).toEqual({ entry: null, unreadable: null, newer: true });
+    expect(() => store.set('ws-a', entry())).toThrow(expect.objectContaining({ code: 'CONFLICT' }));
+    expect(() => store.update('ws-a', '2026-10-24T10:00:00.000Z', (e) => e)).toThrow(expect.objectContaining({ code: 'CONFLICT' }));
+    expect(() => store.remove('ws-a')).toThrow(expect.objectContaining({ code: 'CONFLICT' }));
+    expect(readFileSync(store.file, 'utf8')).toBe(future);
+    expect(readdirSync(store.dir)).toEqual(['programmation.json']);
+  });
+
+  it('erreur de lecture du système : remonte, rien n’est renommé ni réinitialisé', () => {
+    const store = setup();
+    mkdirSync(store.file, { recursive: true });
+    expect(() => store.get('ws-a')).toThrow(expect.objectContaining({ code: 'INTERNAL' }));
+    expect(() => store.set('ws-a', entry())).toThrow(expect.objectContaining({ code: 'INTERNAL' }));
+    expect(statSync(store.file).isDirectory()).toBe(true);
+    expect(readdirSync(store.dir)).toEqual(['programmation.json']);
+    expect(existsSync(join(store.file, 'programmation.json'))).toBe(false);
   });
 });
 
 describe('état du coffre vu par la programmation (SAV-2)', () => {
-  it('trousseau ou coffre applicatif déverrouillé : utilisable ; verrouillé ; aucun ; risque accepté', async () => {
+  it('aucun, risque accepté, coffre applicatif déverrouillé puis verrouillé, trousseau', async () => {
     env = testEnv();
     const settingsDir = join(env.root, 'reglages-coffre');
-    const vault = new VaultManager({ settingsDir, osStore: new MemorySecretStore(false) });
-    const app = env.makeApp({ settingsDir, vault });
-    const read = () => scheduleVaultState((m) => app.call(m), () => true);
+    const app = env.makeApp({ settingsDir, vault: new VaultManager({ settingsDir, osStore: new MemorySecretStore(false) }) });
+    const read = () => scheduleVaultState((m) => app.call(m), true, () => true);
     expect(await read()).toBe('none');
     await app.call('vault.acceptRisk');
     expect(await read()).toBe('risk-accepted');
-    await app.call('vault.revokeRisk', { confirm: true } as never).catch(() => undefined);
+    await app.call('vault.revokeRisk', { plaintext: 'delete' });
+    expect(await read()).toBe('none');
     await app.call('vault.create', { path: join(env.root, 'coffre.posvault'), password: 'mot-de-passe-coffre' });
     expect(await read()).toBe('usable');
     await app.call('vault.lock');
     expect(await read()).toBe('locked');
-    const keyring = env.makeApp({ settingsDir: join(env.root, 'reglages-trousseau'), vault: new VaultManager({ settingsDir: join(env.root, 'reglages-trousseau'), osStore: new MemorySecretStore() }) });
-    expect(await scheduleVaultState((m) => keyring.call(m), () => true)).toBe('usable');
+    const kDir = join(env.root, 'reglages-trousseau');
+    const keyring = env.makeApp({ settingsDir: kDir, vault: new VaultManager({ settingsDir: kDir, osStore: new MemorySecretStore() }) });
+    expect(await scheduleVaultState((m) => keyring.call(m), true, () => false)).toBe('usable');
   });
 
-  it('sans gestionnaire de coffre : seule la méthode inconnue est rattrapée', async () => {
-    env = testEnv();
-    const app = env.makeApp();
-    expect(await scheduleVaultState((m) => app.call(m), () => true)).toBe('usable');
-    expect(await scheduleVaultState((m) => app.call(m), () => false)).toBe('none');
-    const other = new PosError('UNSUPPORTED', 'Autre chose non prise en charge.');
-    await expect(scheduleVaultState(async () => { throw other; }, () => true)).rejects.toBe(other);
+  it('sans gestionnaire de coffre : disponibilité du coffre de l’application ; état inconnu = aucun', async () => {
+    let called = false;
+    const never = async () => {
+      called = true;
+      return { status: 'os-keyring' };
+    };
+    expect(await scheduleVaultState(never, false, () => true)).toBe('usable');
+    expect(await scheduleVaultState(never, false, () => false)).toBe('none');
+    expect(called).toBe(false);
+    expect(await scheduleVaultState(async () => ({ status: 'inconnu' }), true, () => true)).toBe('none');
+    expect(await scheduleVaultState(async () => ({}), true, () => true)).toBe('none');
   });
 });

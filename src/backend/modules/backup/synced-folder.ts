@@ -5,12 +5,16 @@
  *
  * Détection **textuelle** sur le chemin réel (`realPathOf`, aide commune : l'ancêtre existant le plus proche est résolu, le
  * dossier proposé n'existant pas encore) comparé aux racines connues : variables de OneDrive, dossiers racines des services
- * sous le profil, lecteur virtuel de Google Drive, `~/Library/CloudStorage` sous macOS. Aucun accès réseau, aucune liste de
- * dossier, jamais d'exception. Fonction pure (sans import d'un autre fichier du module) : déplaçable vers une aide commune.
+ * sous le profil (profil pris tel quel et résolu), bibliothèques SharePoint synchronisées (`<profil>\<organisation>\…`, où
+ * `<organisation>` vient d'un `OneDrive - <organisation>` connu), lecteur virtuel de Google Drive, `~/Library/CloudStorage`
+ * sous macOS. Aucune liste de dossier, jamais d'exception ; un chemin relatif ou réseau (UNC, aucune résolution : pas d'accès
+ * au serveur) rend `null`. Fonction sans import d'un autre fichier du module : déplaçable vers une aide commune.
  *
- * Limites écrites : un service non reconnu n'est pas signalé ; une bibliothèque SharePoint synchronisée n'est reconnue que
- * sous un dossier racine reconnu ; une racine qui est un lien n'est reconnue que par son nom ou sa cible connue ; la casse est
- * ignorée sous Windows et macOS (systèmes de fichiers par défaut).
+ * Limites écrites : un service non reconnu n'est pas signalé (MEGA, Sync, Tresorit, Proton Drive, pCloud en lecteur virtuel,
+ * Google Drive en dossier miroir, Dropbox déplacée hors du profil, « Bureau et Documents » d'iCloud sous macOS) ; une
+ * bibliothèque SharePoint n'est reconnue que si le nom de l'organisation est connu par OneDrive (variable ou chemin) ; une
+ * racine qui est un lien n'est reconnue que par son nom ou sa cible connue ; la casse est ignorée sous Windows et macOS
+ * (systèmes de fichiers par défaut).
  */
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -68,7 +72,8 @@ function within(root: string, path: string, platform: NodeJS.Platform): boolean 
   const p = api(platform);
   const fold = platform === 'win32' || platform === 'darwin' ? (s: string) => s.toLowerCase() : (s: string) => s;
   const rel = p.relative(fold(p.resolve(root)), fold(p.resolve(path)));
-  return rel === '' || (!rel.startsWith('..') && !p.isAbsolute(rel));
+  // Règle commune (`util/paths.ts`) : « ..x » sous la racine est un enfant, pas une remontée.
+  return rel === '' || (rel !== '..' && !rel.startsWith(`..${p.sep}`) && !p.isAbsolute(rel));
 }
 
 /** Segments de `path` sous `base` (vide si `path` n'est pas sous `base`). */
@@ -91,30 +96,44 @@ export function detectSyncedFolder(path: string, opts: SyncedFolderOptions = {})
     const home = opts.home ?? homedir();
     const resolve = opts.resolve ?? realPathOf;
     const p = api(platform);
+    // Chemin relatif (dépendrait du dossier courant) ou réseau (la résolution interrogerait le serveur) : rien n'est dit.
+    if (!p.isAbsolute(path) || /^(?:\\\\|\/\/)/.test(path)) return null;
     const real = resolve(path);
+    const orgs = new Set<string>();
     for (const v of ONEDRIVE_VARS) {
       const root = env[v];
-      if (root && p.isAbsolute(root) && (within(root, real, platform) || within(resolve(root), real, platform))) return { service: 'OneDrive', root };
+      if (!root || !p.isAbsolute(root)) continue;
+      const org = /^OneDrive - (.+)$/i.exec(p.basename(root))?.[1];
+      if (org) orgs.add(org.toLowerCase());
+      if (within(root, real, platform) || within(resolve(root), real, platform)) return { service: 'OneDrive', root };
     }
-    const underHome = segmentsUnder(home, real, platform);
-    if (underHome.length > 0) {
+    const same = (a: string, b: string) => (platform === 'win32' || platform === 'darwin' ? a.toLowerCase() === b.toLowerCase() : a === b);
+    for (const base of new Set([home, resolve(home)])) {
+      const underHome = segmentsUnder(base, real, platform);
+      if (underHome.length === 0) continue;
       const top = underHome[0]!;
       const hit = HOME_ROOTS.find((r) => r.test.test(top));
-      if (hit) return { service: hit.service, root: p.join(home, top) };
-      if (platform === 'darwin' && top === 'Library' && underHome.length >= 3) {
-        if (underHome[1] === 'CloudStorage') {
+      if (hit) {
+        const org = /^OneDrive - (.+)$/i.exec(top)?.[1];
+        if (org) orgs.add(org.toLowerCase());
+        return { service: hit.service, root: p.join(base, top) };
+      }
+      // Bibliothèque SharePoint synchronisée par OneDrive : `<profil>\<organisation>\<bibliothèque>`.
+      if (orgs.has(top.toLowerCase()) && underHome.length >= 2) return { service: 'OneDrive (SharePoint)', root: p.join(base, top) };
+      if (platform === 'darwin' && same(top, 'Library') && underHome.length >= 3) {
+        if (same(underHome[1]!, 'CloudStorage')) {
           const cloud = CLOUD_STORAGE.find((r) => r.test.test(underHome[2]!));
-          if (cloud) return { service: cloud.service, root: p.join(home, 'Library', 'CloudStorage', underHome[2]!) };
+          if (cloud) return { service: cloud.service, root: p.join(base, 'Library', 'CloudStorage', underHome[2]!) };
         }
-        if (underHome[1] === 'Mobile Documents' && underHome[2] === 'com~apple~CloudDocs') {
-          return { service: 'iCloud Drive', root: p.join(home, 'Library', 'Mobile Documents', 'com~apple~CloudDocs') };
+        if (same(underHome[1]!, 'Mobile Documents') && same(underHome[2]!, 'com~apple~CloudDocs')) {
+          return { service: 'iCloud Drive', root: p.join(base, 'Library', 'Mobile Documents', 'com~apple~CloudDocs') };
         }
       }
     }
     if (platform === 'win32') {
       const parsed = win32.parse(real);
       const first = real.slice(parsed.root.length).split(win32.sep)[0] ?? '';
-      if (/^[A-Za-z]:\\$/.test(parsed.root) && GOOGLE_DRIVE_TOP.test(first)) return { service: 'Google Drive', root: win32.join(parsed.root, first) };
+      if (GOOGLE_DRIVE_TOP.test(first)) return { service: 'Google Drive', root: win32.join(parsed.root, first) };
     }
     return null;
   } catch {
@@ -122,19 +141,35 @@ export function detectSyncedFolder(path: string, opts: SyncedFolderOptions = {})
   }
 }
 
+/** Propositions numérotées essayées au plus, comme la limite de bon sens d'un dossier proposé. */
+const ALTERNATIVE_TRIES = 100;
+
 /**
- * Dossier du PC proposé à la place d'un dossier synchronisé : `<profil>/Project OS/<nom>`, où `<nom>` est le dernier
- * segment du dossier proposé (déjà nettoyé par `workspace.suggestDirectory` : aucun second nettoyage ici), numéroté
- * « (n) » s'il existe déjà, comme la proposition de l'accueil. `null` si ce dossier serait lui-même synchronisé.
+ * Dossier du PC proposé à la place d'un dossier synchronisé : `<profil>/Project OS/<nom>`, où `<nom>` est `name` s'il est
+ * fourni, sinon le dernier segment du dossier proposé (déjà nettoyé par `workspace.suggestDirectory` : aucun second
+ * nettoyage ici ; un suffixe « (n) » déjà présent est retiré avant de renuméroter), numéroté « (n) » s'il existe, comme la
+ * proposition de l'accueil. `null` : chemin relatif, nom vide, dossier lui-même synchronisé, aucune proposition libre ou
+ * existence illisible. Réservée au dossier d'un **espace** : pour la destination d'une sauvegarde, un dossier synchronisé
+ * est seulement signalé (une archive chiffrée dans le nuage est une copie hors du PC valable).
  */
-export function suggestLocalAlternative(suggested: string, opts: SyncedFolderOptions = {}): string | null {
-  const platform = opts.platform ?? process.platform;
-  const p = api(platform);
-  const home = opts.home ?? homedir();
-  const exists = opts.exists ?? existsSync;
-  const name = p.basename(p.resolve(suggested)) || 'Mon espace';
-  const base = p.join(home, 'Project OS');
-  let candidate = p.join(base, name);
-  for (let i = 2; exists(candidate); i++) candidate = p.join(base, `${name} (${i})`);
-  return detectSyncedFolder(candidate, opts) ? null : candidate;
+export function suggestLocalAlternative(suggested: string, opts: SyncedFolderOptions & { name?: string } = {}): string | null {
+  try {
+    const platform = opts.platform ?? process.platform;
+    const p = api(platform);
+    if (!p.isAbsolute(suggested)) return null;
+    const home = opts.home ?? homedir();
+    const exists = opts.exists ?? existsSync;
+    const raw = (opts.name ?? p.basename(p.resolve(suggested))).trim();
+    const name = raw.replace(/ \(\d+\)$/, '');
+    if (name === '' || name === '.' || name === '..') return null;
+    const base = p.join(home, 'Project OS');
+    let candidate = p.join(base, name);
+    for (let i = 2; exists(candidate); i++) {
+      if (i > ALTERNATIVE_TRIES) return null;
+      candidate = p.join(base, `${name} (${i})`);
+    }
+    return detectSyncedFolder(candidate, opts) ? null : candidate;
+  } catch {
+    return null;
+  }
 }
